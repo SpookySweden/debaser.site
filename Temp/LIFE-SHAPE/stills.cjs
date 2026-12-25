@@ -1,0 +1,4 @@
+/* THE FIRST STILLS: five from outside, the same side, one eye, one scale of light; the sixth from within the last place. node --max-old-space-size=5000 Temp/LIFE-SHAPE/stills.cjs <out folder> [--only 12,27,40,48,50,within] [--n 480]; then sheet.py */
+'use strict';
+const { bench, opt, say, view } = require('./kit.cjs'), { painter } = require('./draw.cjs'), out = process.argv[2], b = bench({ n: Number(opt('n', 480)) }), draw = painter(b);
+for (const q of opt('only', '12,27,40,48,50,within').split(',')) { const within = q === 'within', m = within ? 50 : Number(q), p = b.points(m, within ? { read: { some: 1, thin: 25 } } : {}, within ? '-all' : ''), r = within ? draw(p, 50, { slide: Math.PI, unit: 1, from: 0.42, lens: 0.95, look: { gain: 7, mist: 0.1, haze: 1.2, budget: 700000 } }) : draw(p, m); view.png(`${out}/${q}.png`, r.px, r.w, r.h, 2, 0xff050703); say(`${q}: ${r.lit.toFixed(1)} in 100 lit, ${r.drawn} points`); }

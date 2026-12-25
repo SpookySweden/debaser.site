@@ -48,7 +48,7 @@ const MORE = [3.17e-3, 2.78e-3, 2.4e-3, 2.03e-3, 1.67e-3, 1.39e-3, 1.1e-3, 1.0e-
 const HAIR = { more: 2, at: 25 };
 const TAU = 2 * Math.PI;
 /** The strength of a wave of thickness, for a box of 1. */
-function strengthOf(k: number): number {
+export function strengthOf(k: number): number {
   const waves = k / TAU;
   const t = Math.min(MORE.length - 1.001, Math.max(0, 2 * Math.log2(waves)));
   const i = Math.floor(t);

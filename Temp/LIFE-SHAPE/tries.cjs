@@ -1,0 +1,5 @@
+/* Several looks of the same points on one sheet. node Temp/LIFE-SHAPE/tries.cjs <out.png> --minute 27 --looks '[{},{"gain":5}]' [--name] [--across 2] [--eye '{}'] */
+'use strict';
+const { bench, opt, view } = require('./kit.cjs'), { painter } = require('./draw.cjs'), b = bench({ n: Number(opt('n', 480)), set: JSON.parse(opt('set', '{}')) }), w = Number(opt('w', 600)), h = Number(opt('h', 323)), draw = painter(b, { w, h }), looks = JSON.parse(opt('looks', '[{}]')), across = Number(opt('across', 2)), W = w * across + 4 * (across - 1), rows = Math.ceil(looks.length / across), H = h * rows + 4 * (rows - 1), sheet = new Uint32Array(W * H).fill(0xff333333);
+looks.forEach((l, i) => { const m = l.minute ?? Number(opt('minute', 27)), r = draw(b.points(m, {}, opt('name', '')), m, { look: l, ...(l.eye ?? {}) }), x = (i % across) * (w + 4), y = Math.floor(i / across) * (h + 4); for (let v = 0; v < h; v += 1) sheet.set(r.px.subarray(v * w, (v + 1) * w), (y + v) * W + x); console.log(i, JSON.stringify(l), `${r.lit.toFixed(1)} in 100 lit, ${r.drawn} points`); });
+view.png(process.argv[2], sheet, W, H, Number(opt('by', 2)), 0xff050703);

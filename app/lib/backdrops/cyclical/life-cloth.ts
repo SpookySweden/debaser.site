@@ -1,0 +1,192 @@
+import { fft3 } from './block-fields';
+import { growthAt } from './cycle';
+import { room, ROUND, turnedTo, type RoundRipples } from './life-ripples';
+import { GENTLE } from './rails';
+import { CENTRE, GROW, KEEP, strengthAt } from './web-cloth';
+import { gathered } from './web-gather';
+import { FINE } from './web-hull';
+import { FOLD_MOST, MUCH, PIECE, PLACES, RANKS, READINGS, type Grains, type Reading } from './web-points';
+import { pointsOf } from './web-points-fast';
+import { ease, LATTICES, type Lattice } from './web-ripples';
+
+/**
+ * THE LIFE OF THE SHAPE, its cloth: the round whole gathered on TWO CHARTS that keep angles, one about the centre and one about the point farthest from it, each a little over half of it. The web's own gathering and its own
+ * reading do the work (`web-gather.ts`, `web-points-fast.ts`): a chart is a box to them.
+ *
+ * WHY THREADS MEET AT THE SEAM. On a chart the push is a slope divided by the scale squared, and that is no slope of anything: taken as one (as the bench did) each chart is wrong the other way, most where they meet. So the
+ * nearest thing that IS a slope is gathered, and what is left over, which is broad and smooth, is put back after (`mend`). And a piece's way is kept as a way ON THE SKIN, which means the same to both charts.
+ */
+export const CHART = { n: 256, /** From its middle to a side: 1 is halfway round the whole. */ wide: 1.35, /** From here on out the push dies away, to the side. */ calm: 1.12, /** How wide the seam is: a tenth of the way. */ band: 0.1, mend: 64, /** THE LAST PLACE has a third chart, finer: from the middle to its side; and where the other one takes over (tangent of half the angle: 0.25 is 28 degrees). In the drawing round the centre it is spread over the whole outer skin. */ last: 0.42, seam: 0.25 };
+/** The charts: about the centre, about the point farthest from it, and the finer one there. */
+const CHARTS = [{ pole: 1, wide: CHART.wide }, { pole: -1, wide: CHART.wide }, { pole: -1, wide: CHART.last }] as const;
+/** THE WEB GROWS BY THE HOUR: without the head start the map has at its opening. */
+export const lifeMoves = (minute: number): number => GROW * GENTLE.share * growthAt(minute / 60);
+
+/** A chart as the gathering and the reading know a box. */
+const BOX: Lattice = { name: 'A', dim: [CHART.n, CHART.n, CHART.n], cell: 2 / CHART.n, from: [-1, -1, -1], round: true, reach: 110, edge: 0 };
+export function onChart<T>(run: () => T): T {
+  const all = LATTICES as unknown as Lattice[];
+  const [box] = all;
+  all[0] = BOX;
+  try {
+    return run();
+  } finally {
+    all[0] = box;
+  }
+}
+/** The potential on a chart, as the skin has it (map widths²). */
+export function readChart(r: RoundRipples, pole: number, wide: number): Float32Array {
+  const { kernel, free } = r;
+  const n = CHART.n ** 3;
+  const rot = free;
+  const out = free + 64;
+  room(kernel, out + n * 4);
+  new Float32Array(kernel.memory.buffer, rot, 16).set(r.rot);
+  const list = new Float32Array(kernel.memory.buffer, out, n);
+  list.fill(0);
+  for (const f of [r.wide, r.fine]) kernel.chart(out, f.at, CHART.n, wide, pole, rot, f.per, 1e9);
+  return list.slice();
+}
+/** What is gathered on a chart: the potential as a slope can have it, over the scale squared (chart widths²), and what is to be put back. Both for a growth of 1. */
+export type ChartPush = { T: Float32Array; mend: Float32Array };
+export function pushOf(phi: Float32Array, amp: number, wide: number): ChartPush {
+  const { n, mend: m } = CHART;
+  const calm = (CHART.calm / CHART.wide) * wide;
+  const CELL = (2 * wide) / n;
+  const many = n / m;
+  const by = amp / (ROUND.radius * ROUND.radius);
+  const at = (i: number): number => (i - n / 2) * CELL;
+  // Its level means nothing: the one that leaves least over.
+  let [sum, all] = [0, 0];
+  const low = new Float64Array(m * m * m);
+  for (let z = 0, i = 0; z < n; z += 1) for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1, i += 1) {
+    const q = at(x) ** 2 + at(y) ** 2 + at(z) ** 2;
+    if (q < 0.6 * wide * wide) {
+      sum += phi[i];
+      all += 1;
+    }
+  }
+  const level = sum / all;
+  for (let z = 0; z < m; z += 1) for (let y = 0; y < m; y += 1) for (let x = 0; x < m; x += 1) {
+    // (About the square's own corner, as it is read.)
+    let v = 0;
+    for (let q = 0; q < 8; q += 1) v += phi[((((z * many + (q >> 2) * 2 - 1) & (n - 1)) * n + ((y * many + ((q >> 1) & 1) * 2 - 1) & (n - 1))) * n) + ((x * many + (q & 1) * 2 - 1) & (n - 1))];
+    low[(z * m + y) * m + x] = v / 8 - level;
+  }
+  const calmed = (r: number): number => 1 - ease((r - calm) / (wide - calm));
+  // The leftover: -(potential) x the slope of 1 / scale², as waves, taken apart into what is a slope and what isn't.
+  const W = [0, 1, 2].map(() => ({ re: new Float64Array(m ** 3), im: new Float64Array(m ** 3) }));
+  for (let z = 0, i = 0; z < m; z += 1) for (let y = 0; y < m; y += 1) for (let x = 0; x < m; x += 1, i += 1) {
+    const p = [x, y, z].map((v) => at(v * many));
+    const q = p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
+    const k = -low[i] * by * (1 + q) * calmed(Math.sqrt(q));
+    for (let a = 0; a < 3; a += 1) W[a].re[i] = k * p[a];
+  }
+  for (const { re, im } of W) fft3(re, im, m, m, m, false);
+  const K = Float64Array.from({ length: m }, (_, i) => (i === m / 2 ? 0 : (Math.PI * (i < m / 2 ? i : i - m)) / wide));
+  const X = { re: new Float64Array(m ** 3), im: new Float64Array(m ** 3) };
+  for (let z = 0, i = 0; z < m; z += 1) for (let y = 0; y < m; y += 1) for (let x = 0; x < m; x += 1, i += 1) {
+    const k = [K[x], K[y], K[z]];
+    const k2 = k[0] * k[0] + k[1] * k[1] + k[2] * k[2];
+    if (k2 === 0) continue;
+    const re = k.reduce((s, v, a) => s + v * W[a].re[i], 0) / k2;
+    const im = k.reduce((s, v, a) => s + v * W[a].im[i], 0) / k2;
+    // (The slope of X is i k X, which is to be k (k·w) / k².)
+    X.re[i] = im;
+    X.im[i] = -re;
+    for (let a = 0; a < 3; a += 1) {
+      W[a].re[i] -= k[a] * re;
+      W[a].im[i] -= k[a] * im;
+    }
+  }
+  for (const { re, im } of [...W, X]) fft3(re, im, m, m, m, true);
+  const mend = new Float32Array(m ** 3 * 3);
+  for (let i = 0; i < m ** 3; i += 1) for (let a = 0; a < 3; a += 1) mend[i * 3 + a] = W[a].re[i];
+  const T = new Float32Array(n ** 3);
+  const edge = (v: number): number => ease((wide - Math.abs(v)) / (wide - calm));
+  for (let z = 0, i = 0; z < n; z += 1) for (let y = 0; y < n; y += 1) {
+    const [w0, v0] = [Math.floor(z / many), Math.floor(y / many)];
+    const [fw, fv] = [z / many - w0, y / many - v0];
+    const part = edge(at(z)) * edge(at(y));
+    for (let x = 0; x < n; x += 1, i += 1) {
+      const u0 = Math.floor(x / many);
+      const fu = x / many - u0;
+      const q = at(x) ** 2 + at(y) ** 2 + at(z) ** 2;
+      let k = 0;
+      for (let c = 0; c < 8; c += 1) k += (c & 1 ? fu : 1 - fu) * ((c >> 1) & 1 ? fv : 1 - fv) * (c >> 2 ? fw : 1 - fw) * X.re[(((w0 + (c >> 2)) & (m - 1)) * m + ((v0 + ((c >> 1) & 1)) & (m - 1))) * m + ((u0 + (c & 1)) & (m - 1))];
+      T[i] = ((phi[i] - level) * by * ((1 + q) * (1 + q)) / 4) * part * edge(at(x)) + k;
+    }
+  }
+  return { T, mend };
+}
+/** The charts' pushes: once a cycle. `finest`: the last place's too. */
+export const pushesOf = (r: RoundRipples, finest = true): ChartPush[] => CHARTS.slice(0, finest ? 3 : 2).map(({ pole, wide }) => pushOf(readChart(r, pole, wide), r.amp, wide));
+
+/** The cloth of a minute, read: single points of the skin. `at`: four numbers each, the last towards the centre. `much`: how much matter it stands for (a piece of `PIECE` wide: 1). `fold`: how far its cloth has fallen in, 0 to 255. `rank`: how soon it is among few (`RANKS`). */
+export type RoundPoints = { minute: number; count: number; at: Float32Array; much: Float32Array; fold: Uint8Array; rank: Uint8Array; far: number };
+export type ReadingLike = Partial<Reading>;
+export function roundCloth(r: RoundRipples, pushes: readonly ChartPush[], minute: number, { read = {}, moves = lifeMoves(minute), mass = strengthAt(minute), band = CHART.band, mended = true }: { read?: ReadingLike; moves?: number; mass?: number; band?: number; /** The claims' planted fault: what is no slope is left out. */ mended?: boolean } = {}): RoundPoints {
+  const { n, mend: m } = CHART;
+  const n3 = n ** 3;
+  const { kernel, free } = r;
+  // The kernel's memory after the ripples: each chart's ways, what is put back, and what comes out.
+  const many = pushes.length;
+  const [WAYS, MEND] = [n3 * 6, m ** 3 * 12];
+  const offs = free;
+  const mends = offs + many * WAYS;
+  const to = mends + many * MEND;
+  const lit = to + many * WAYS;
+  room(kernel, lit + many * n3 + 16);
+  pushes.forEach(({ T, mend }, k) => {
+    const { pole, wide } = CHARTS[k];
+    const cell = (2 * wide) / n;
+    const add = mass === 0 || k === 2 ? null : (list: Float32Array): void => {
+      const much = CENTRE.mass * mass;
+      const { radius } = ROUND;
+      for (let z = 0, i = 0; z < n; z += 1) for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1, i += 1) {
+        const [a, b, c] = [(x - n / 2) * cell, (y - n / 2) * cell, (z - n / 2) * cell];
+        const q = a * a + b * b + c * c;
+        const s = 2 / (1 + q);
+        const along = (a * r.mass[0] + b * r.mass[1] + c * r.mass[2]) * s + (pole * (1 - q)) / (1 + q) * r.mass[3];
+        if (along < 0.2) continue;
+        const d = radius * Math.acos(Math.min(1, along));
+        list[i] += (much * Math.exp((-d * d) / CENTRE.wide)) / Math.sqrt(d * d + CENTRE.soft * CENTRE.soft) / (radius * radius * s * s * cell * cell);
+      }
+    };
+    const g = onChart(() => gathered(T, moves / (cell * cell), BOX, KEEP.far, add));
+    new Int16Array(kernel.memory.buffer, offs + k * WAYS, n3 * 3).set(g.off);
+    new Float32Array(kernel.memory.buffer, mends + k * MEND, m ** 3 * 3).set(mended ? mend.map((v) => v * moves) : new Float32Array(m ** 3 * 3));
+  });
+  const parts: { grains: Grains; pole: number; wide: number }[] = [];
+  let far = 0;
+  for (let k = 0; k < many; k += 1) {
+    // (The finer one lies within half the whole: what it is told of the other side it never asks.)
+    const o = k === 0 ? 1 : 0;
+    far = Math.max(far, kernel.bake(offs + k * WAYS, offs + o * WAYS, mends + k * MEND, mends + o * MEND, m, n, CHARTS[k].wide, CHARTS[k].pole, FINE, band, to + k * WAYS, lit + k * n3));
+  }
+  if (many > 2) kernel.nest(to + WAYS, lit + n3, CHARTS[1].wide, to + 2 * WAYS, lit + 2 * n3, CHARTS[2].wide, n, FINE, CHART.seam, 2 * band);
+  for (let k = 0; k < many; k += 1) {
+    const cloth = { minute, at: [{ off: new Int16Array(kernel.memory.buffer, to + k * WAYS, n3 * 3), hot: new Uint16Array(0), far, lit: new Uint8Array(kernel.memory.buffer, lit + k * n3, n3) }] } as unknown as Parameters<typeof pointsOf>[0];
+    parts.push({ pole: CHARTS[k].pole, wide: CHARTS[k].wide, grains: onChart(() => pointsOf(cloth, { ...READINGS[0], ...read })) });
+  }
+  const count = parts.reduce((s, p) => s + p.grains.count, 0);
+  const out: RoundPoints = { minute, count, at: new Float32Array(count * 4), much: new Float32Array(count), fold: new Uint8Array(count), rank: new Uint8Array(count), far };
+  let j = 0;
+  for (const { grains: g, pole, wide } of parts) for (let b = 0; b < g.held.length; b += 1) for (let k = 0; k < RANKS; k += 1) for (let i = g.first[b * RANKS + k]; i < g.first[b * RANKS + k + 1]; i += 1, j += 1) {
+    const v = g.at[i];
+    const p = [v & 1023, (v >>> 10) & 1023, v >>> 20].map((q, a) => (g.box[b * 3 + a] + ((q + 0.5) / PLACES) * g.brick) * wide);
+    const q = p[0] * p[0] + p[1] * p[1] + p[2] * p[2];
+    const s = 2 / (1 + q);
+    out.at[j * 4] = p[0] * s;
+    out.at[j * 4 + 1] = p[1] * s;
+    out.at[j * 4 + 2] = p[2] * s;
+    out.at[j * 4 + 3] = (pole * (1 - q)) / (1 + q);
+    // (Its piece of cloth is as large as the chart is there.)
+    const size = ROUND.radius * wide * s;
+    out.much[j] = 2 ** (MUCH.from + g.much[i] / MUCH.steps) * size * size * size;
+    out.fold[j] = g.fold[i];
+    out.rank[j] = k;
+  }
+  return out;
+}
+export { FOLD_MOST, PIECE, turnedTo };
