@@ -296,6 +296,17 @@ facts.push('3: inside the oval, out to its edge, long axis = tilt, short/long = 
     must(wrong === 0, `7: ${wrong} galaxies were given another's stamp`);
     must(rest > 0 && rest < 90, `7: at rest all 300 have their own size after ${rest} pictures`);
     must(Buffer.compare(Buffer.from(spread.get('spiral', 'spiral', 7, 20, FLAT, TILT).dens), Buffer.from(ST.makeStamp('spiral', 'spiral', 7, 20, FLAT, TILT).dens)) === 0, '7: and it is the one it would have had');
+    // The same picture asked again before the next step: the very same stamps, however many still wait.
+    const twice = ST.makeCache();
+    twice.begin(ST.STAMPS.made);
+    const ask = (cells) => Array.from({ length: 300 }, (_, seed) => twice.get('spiral', 'spiral', seed, cells + (seed % 5), FLAT, TILT));
+    let other = 0;
+    for (const cells of [9, 14, 15]) {
+      twice.begin(ST.STAMPS.made);
+      const [a, b] = [ask(cells), ask(cells)];
+      other += a.filter((s, n) => s !== b[n]).length;
+    }
+    must(other === 0, `7: a picture drawn twice gives ${other} galaxies another stamp the second time`);
     const all = ST.makeCache();
     all.begin(0);
     must(all.get('spiral', 'spiral', 5, 17, FLAT, TILT, true).half === 17, '7: whole is made now, whatever it takes');

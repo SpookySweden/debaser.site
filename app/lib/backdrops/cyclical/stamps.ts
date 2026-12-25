@@ -214,8 +214,7 @@ export function makeCache(): { begin(cells: number): void; get(look: Look, kind:
       };
       const half = Math.max(STAMPS.least, Math.min(STAMPS.half, Math.round(cells)));
       if (whole || spare >= costOf(half, flat) || kept.has(`${look}|${kind}|${seed}|${half}|${tiltStep}|${flatStep}`)) return find(half);
-      const near = last.get(seed);
-      if (near === undefined) return find(STAMPS.least);
+      const near = last.get(seed) ?? find(STAMPS.least);
       const far = Math.max(half / near.half, near.half / half) > 1.25;
       return far && spare + STAMPS.more >= costOf(half, flat) ? find(half) : near;
     },
