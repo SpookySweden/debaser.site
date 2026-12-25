@@ -99,7 +99,7 @@ const smooth = (a: number, b: number, x: number): number => { const t = Math.max
  * through is matter. As many are drawn as the disc has room for: all once its reach is `room` cells wide.
  */
 const GRAINS = { many: 6000, room: 230, light: 190 };
-const RUNGS = 512;
+export const RUNGS = 512;
 const SOFTER = 5;
 export type Dust = { system: StarSystem | null; gear: number; /** How much there is of it, as the table was made. */ much: number; /** How far the eye has opened to it (1: not at all). */ open: number; far: number; thin: Float32Array; /** The same, each softer than the last by twice as much: for a disc so far off that a tile of the sheet is wider than its lanes (or they broke into dashes). */ soft: Float32Array[]; /** The plane it lies in at each rung (its normal): that of the worlds nearest there. */ plane: Float32Array; /** How far those lean from the middle one, at the most. */ lean: number; nx: number; ny: number; nz: number; /** Its grains (`GRAINS`), three places and a light each, in the numbers its table is told in. */ grains: Float32Array };
 /** How much dust a system of so many years (in the book's steps of 42 million) has left: most is ground up and gone in its first few hundred million; what its belts still grind stays, a few hundredths. */
@@ -216,7 +216,7 @@ function softened(dust: Dust): void {
   }
 }
 /** How high it lies, as a share of how far out; how strongly its grains throw light on forward. */
-const HIGH = 0.036;
+export const HIGH = 0.036;
 const ON = 0.7;
 /** How much a grain throws this way, by the angle (its cosine) between the line of sight and the line from the sun to it: from straight on to straight back, in so many steps for each half. */
 const PHASES = 512;

@@ -25,10 +25,11 @@ import { VEIL } from './nebula/kept';
 import { dustStands } from './nebula/live';
 import { nearly } from './near-ways';
 import { passingSuns } from './one-light';
+import { dustPassing } from './dust-passing';
 import { type Band, bandComes, bandGrains, bandInto, bandNow, bandStep, newBand, skiesOf } from './sky-band';
 import { type Dust, type Faint, dustGrains, dustInto, dustLeft, faintSheet, layFaint, newDust, spreadFaint } from './system-dust';
 import type { StarState } from './state';
-import { gearOfSystem, sunIn } from './whereabouts';
+import { gearOfSystem, sunIn, visitTarget } from './whereabouts';
 
 /** NEAR WAYS: each sky's band and dust, and the sheets their light is summed on. */
 type Near = { sheet: Faint | null; coarse: Faint | null; dust: Dust; band: Band };
@@ -71,6 +72,7 @@ function drawPassing(f: DrawBodies, pixels: Uint32Array, share: number): void {
   const inks = old > 0.6 ? [sunColour(0.1, 0.3), sunColour(0.25, 0.5), mix(sunColour(0.35, 0.4), white, 0.5), sunColour(0.15, 0.7)] : [sunColour(0.9, 0.3), sunColour(0.25, 0.5), white, sunColour(0.12, 0.7), mix(sunColour(0.4, 0.4), white, 0.5), sunColour(0.75, 0.2)];
   passingSuns(pixels, w, h, gcam, (portrait.field?.seed ?? 0) | 0, crowd, { x: goal.x + sb.off[k * 3], y: goal.y + sb.off[k * 3 + 1], z: goal.z + sb.off[k * 3 + 2] }, share, inks, keptMarks(w));
 }
+const goalAt = { x: 0, y: 0, z: 0 };
 /** The dust of the system one is in, laid over what is behind it. `share`: how much of it is to be seen. */
 function drawSystemDust(f: DrawBodies, pixels: Uint32Array, share: number): void {
   const { state, sb, w, h, sunColour, white } = f;
@@ -92,6 +94,9 @@ function drawSystemDust(f: DrawBodies, pixels: Uint32Array, share: number): void
   // (One of the two has it: the coarse one, from near and inside. All of one ink.)
   layFaint(pixels, w, h, coarse.any ? coarse : sheet, share * shines, keptMarks(w));
   dustGrains(pixels, w, h, kept.dust, camera, sx, sy, sz, ink, share * shines, keptMarks(w));
+  // (And the nearest go by: on the scale of how far off the world is that one goes to, or the sun.)
+  const { visit } = state, to = visit !== null && visit.planet >= 0 ? visitTarget(state, visit, goalAt) : null;
+  dustPassing(pixels, w, h, kept.dust, camera, sx, sy, sz, to === null ? Math.hypot(sx, sy, sz) : Math.hypot(to.x - camera.x, to.y - camera.y, to.z - camera.z), share * shines, mix(ink, white, 0.3), keptMarks(w));
 }
 
 /**
