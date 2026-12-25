@@ -2,7 +2,8 @@
 
 Branch `claude/journey-one-wheel`, beside `claude/journey`. **The key: `?journey=1`** (`app/lib/backdrops/journey-key.ts`; `&land=soft` without a real card). Newest ride on top.
 
-## Read this first: this is a side branch, `claude/journey-one-wheel`
+## Read this first: STOPPED. This is a side branch, `claude/journey-one-wheel`
+**Stopped because two keepers on one branch undo each other's work,** and the other one has the feedback's ear. `claude/journey` is theirs from here on; it is as they left it.
 **There were two keepers.** This one pushed `claude/journey` up to fc71d2e5c (rides 1 and 2, and the join for a third). From 16:30Z another session went on from there on the same branch and rode 3b and 3, the ones THE VIEW has judged. Neither knew of the other. So as not to break into its work, nothing of this was pushed there. Everything here comes after fc71d2e5c and beside the other's; **this ride isn't the judged ride 3.**
 
 **What the keeper of `claude/journey` may want from here**
@@ -156,7 +157,7 @@ Universe 0, cycle 500, minute 24 of 60, the clock at a twentieth of its pace; ga
 To ride: `node Temp/JOURNEY/ride.cjs --build`, then `--part in|out|under --to <folder>` side by side, then `strip.cjs <folder> <rides/date-time> --before <the last ride>`.
 
 ## Proved
-**As this is pushed, only the types are done over the last mends** (`ce7144a0b`, `1dd1665bd`). What stands below was found just before them and is running again now; the next commit says how it came out.
+All of this was run over the code as it stands here, after the last mends.
 - **Without the key every picture is `main`'s, cell for cell:** the whole of the one-wheel ride against `main` 07b229dc5: 1,604 pictures in 27 scenes, none differs. `NEAR_WAYS` left on, on purpose: seen at the first picture (at the first join).
 - **But not every word:** the map is 2 billion light-years wide instead of 93, also without the key. It comes with `one-cloth`, which has no switch for it, as was decided for the map. In two scenes looked through word by word the ruler and the distances in the corner are all that differ.
 - **With the key all seven switches are on before the sky makes its world;** five planted faults, each seen. `node Temp/check-journey.cjs --plants [--same <a folder with main in it>]`.
