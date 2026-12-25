@@ -121,3 +121,18 @@ What I take to happen: when it is linked, the browser translates it for one pict
 **The second visit** keeps both translations of `close` as it is (0.05 s and nothing). My new form was translated anew at the second visit, 34 s, in the background; I don't know why, and it hurts nobody, but look at it once.
 **Whoever writes such a program next** (the clouds, the country): one output, or it is translated twice.
 Page: `Temp/swift-ground/twice.cjs` on `claude/think-swift-ground`; it holds the words for the packing and the taking apart.
+
+## 14:57Z, 715a4ea52: the record's edges bring the line over 16; one reading does what ten do
+**The row:** turning 18.4, falling 16.7, from 160 m 16.7 (they were 12.7, 12.0 and 9.5), standing 14.0, walking 13.8, from 4 km 8.2. The country should wait till this is cured.
+
+**The cause.** In `landF` each cell asks up to ten chance patches: four to tear an edge aside (`aside`), four to fray it (`kindInk`), one to choose between two skins. Each is a reading and a dozen sums before it. Without them: from 160 m 3.9 ms less, from 4 km 3.2 to 5.2, standing 1.2 to 1.5.
+
+**The cure, timed and looked at** (three steps, each holds by itself):
+1. **Two numbers out of each reading.** `uChances` has held pairs since the map came (`chancePairs`); `patches` reads only the first. A `vec2 pair(...)` beside it, the same words with `.rg`, takes the place of each `vec2(patches(.. a ..), patches(.. b ..))`. Wins 0.4 to 1.4 ms.
+2. **Ask only where kinds really mix:** `top < 0.8` in `kindInk` in place of 0.97, `< 0.9` before the tearing in place of 0.995. Another 0.2 to 0.8.
+3. **One reading for both.** The pair that tears the edge frays it too: `tornBy = pair(local, j, n, vec2(1.0)) - 0.5; aside = 3.0 * tornBy`, one size of patch and not two; in `kindInk` `vec2 f = tornBy` in place of its loop. Another 0.4 to 0.6.
+
+All three: **from 160 m 16.5 -> 13.7, from 4 km 8.7 -> 6.4, standing 14.8 -> 13.8.** Side by side at 160 m and 4 km I can hardly tell them apart; single cells at the edges lie otherwise. The land's judge of looks should see them before they go in: I send the pictures.
+
+**It isn't enough by itself.** Turning would come to some 17 (reckoned). What else is new and dear I look for next; from 160 m the near things and the light on them take 6.7 ms of the 16.5, and there are many more trees now.
+Page: `Temp/swift-ground/record-one.cjs` on `claude/think-swift-ground` has the exact words.
