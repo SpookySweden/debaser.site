@@ -9,7 +9,7 @@ import { LATTICES } from './web-ripples';
  * Pure: whole sums alone, so every browser has the same.
  */
 export const BORN = { /** How large a galaxy is by where it began (hollow, rope, knot): great ones need much matter about them. */ size: [0.1, 0.45, 1], /** The light's own law is steep, and the eye's isn't: light by this power of how fast it burns. */ eye: 0.35 };
-type Potential = { at: Float32Array; lattice: 0 | 2; amp: number };
+type Potential = { at: Float32Array; lattice: 0 | 1; amp: number };
 
 /** The least two of the three stretches of a symmetric table (xx, yy, zz, xy, xz, yz), least first, into `out`. */
 function leastTwo(a: number, d: number, f: number, b: number, e: number, g: number, out: Float64Array): void {
@@ -31,7 +31,7 @@ export function bornAt({ at, lattice, amp }: Potential, x: number, y: number, z:
   const l = LATTICES[lattice];
   const [nx, ny, nz] = l.dim;
   // (Over as much as a rope is wide: its hairs don't decide when it lights.)
-  const wide = lattice === 2 ? 3 : 1;
+  const wide = lattice === 1 ? 3 : 2;
   const [a, b, c] = [x, y, z].map((v, q) => Math.round((v - l.from[q]) / l.cell));
   const id = (i: number, j: number, k: number): number => at[((((c + k * wide) % nz) + nz) % nz * ny + ((((b + j * wide) % ny) + ny) % ny)) * nx + ((((a + i * wide) % nx) + nx) % nx)];
   const by = amp / (l.cell * wide * (l.cell * wide));

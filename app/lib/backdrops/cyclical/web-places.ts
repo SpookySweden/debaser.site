@@ -30,8 +30,8 @@ export function placesAt(cloth: Cloth, { id, q, weigh }: Asked): Places {
 /** When each of them lights and how long it burns: once for a list. Those that began in the block by the block's own ripples, those beside it by the box's. */
 export function livesFor({ q, dice }: Asked, { at, amp }: Ripples): Lives | undefined {
   if (dice === undefined) return undefined;
-  const [far, own] = [{ at: at[0], lattice: 0, amp } as const, { at: at[2], lattice: 2, amp } as const];
-  const { from, dim, cell } = LATTICES[2];
+  const [far, own] = [{ at: at[0], lattice: 0, amp } as const, { at: at[1], lattice: 1, amp } as const];
+  const { from, dim, cell } = LATTICES[1];
   const inBlock = (i: number): boolean => [0, 1, 2].every((c) => q[i * 3 + c] >= from[c] && q[i * 3 + c] < from[c] + dim[c] * cell);
   return livesOf((i) => (inBlock(i) ? own : far), q, dice);
 }

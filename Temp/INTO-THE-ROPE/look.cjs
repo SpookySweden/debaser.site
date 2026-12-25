@@ -1,0 +1,9 @@
+/* The points of a patch as they fall in the window, by their thickness, with the map's galaxies on them. node look.cjs <out> [--only 0] */
+'use strict';
+const M = require('./bend.cjs'), { K, G, camera, wayIn, bendAll, levelOne } = M, { W, H, png } = K, out = process.argv[2], only = Number(K.opt('only', 0)), v8 = require('node:v8');
+const one = levelOne(), inner = G.filter((g) => g.found && g.x > 0.2 && g.x < 0.8 && g.y > 0.12 && g.y < 0.38), g = inner[Math.floor([0.23, 0.51, 0.83][only] * inner.length)], its = wayIn(g, one);
+for (const [k, zoom] of [[2, 4], [3, 16], [4, 48]]) { const cam = camera(g, zoom), a = new Float32Array(W * H), pts = bendAll(its.patches[k - 2].raw, its.levels.slice(0, k)); let n = 0; for (let i = 0; i < pts.length; i += 3) { const [u, v, off] = cam.at(pts[i], pts[i + 1], pts[i + 2]); if (Math.abs(off * zoom - 1) > 0.2 || !(u >= 0 && v >= 0 && u < W && v < H)) continue; a[(v | 0) * W + (u | 0)] += 1; n += 1; }
+  const s = Float32Array.from(a).sort(), px = new Uint32Array(W * H); console.log(zoom, n, 'points in the window; cells empty', (100 * s.findIndex((v) => v > 0) / s.length).toFixed(0), 'half', s[s.length >> 1], 'top', s[s.length - 1]);
+  for (let i = 0; i < px.length; i += 1) { const t = Math.min(1, Math.log2(1 + a[i]) / Math.log2(1 + s[Math.floor(s.length * 0.998)])), v = Math.round(20 + 200 * t); px[i] = a[i] === 0 ? 0xff000000 : (0xff000000 | (v << 16) | ((v >> 1) << 8) | (v >> 0)) >>> 0; }
+  for (const o of G) { const [u, v, off] = cam.at(o.x, o.y, o.z); if (Math.abs(off * zoom - 1) > 0.2) continue; const r = o === g ? 3 : 1; for (let y = -r; y <= r; y += 1) for (let x = -r; x <= r; x += 1) { const [X, Y] = [(u | 0) + x, (v | 0) + y]; if (X >= 0 && Y >= 0 && X < W && Y < H && (Math.abs(x) === r || Math.abs(y) === r)) px[Y * W + X] = o === g ? 0xffffffff : o.on ? 0xff40ffff : 0xffffff40; } }
+  png(`${out}/look-${only}-${zoom}.png`, px, W, H, 1); }

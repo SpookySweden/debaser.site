@@ -1,0 +1,12 @@
+/* How crisp and how long the threads of a picture of the shape are (as `Temp/WHOLE/shape-crisp.cjs` counts, on claude/think-whole-1224-c49399): ridges are cells brighter by more than a third than both cells three away, across some line;
+   their share of the light, and how long one runs on (cells at 600 x 323, by their number). `ridges(lum, w, h)`: { light, run }. Also: node Temp/ONE-MORE-ROLL/crisp.cjs <pictures, each cell twice as large> */
+'use strict';
+function ridges(l, W, H) {
+  const n = W * H, g = new Float32Array(n), R = new Uint8Array(n), seen = new Uint8Array(n); let all = 0, on = 0, run = 0, sum = 0;
+  for (let y = 1; y < H - 1; y += 1) for (let x = 1; x < W - 1; x += 1) { let s = 0; for (let b = -1; b < 2; b += 1) for (let a = -1; a < 2; a += 1) s += l[(y + b) * W + x + a] * (a ? 1 : 2) * (b ? 1 : 2); g[y * W + x] = s / 16; }
+  for (let y = 5; y < H - 5; y += 1) for (let x = 5; x < W - 5; x += 1) { const i = y * W + x, c = g[i]; all += Math.max(0, c); if (c < 40) continue; for (const [a, b] of [[1, 0], [0, 1], [1, 1], [1, -1]]) { const o = (b * W + a) * (a && b ? 2 : 3); if (c > 1.35 * g[i + o] && c > 1.35 * g[i - o]) { R[i] = 1; on += c; break; } } }
+  for (let i = 0; i < n; i += 1) { if (!R[i] || seen[i]) continue; const q = [i]; seen[i] = 1; let [x0, x1, y0, y1, m] = [1e9, 0, 1e9, 0, 0]; while (q.length) { const j = q.pop(), x = j % W, y = (j / W) | 0; m += 1; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); for (let b = -1; b < 2; b += 1) for (let a = -1; a < 2; a += 1) { const k = j + b * W + a; if (R[k] && !seen[k]) { seen[k] = 1; q.push(k); } } } run += m * Math.hypot(x1 - x0, y1 - y0); sum += m; }
+  return { light: (100 * on) / all, run: sum === 0 ? 0 : run / sum };
+}
+module.exports = { ridges };
+if (require.main === module) (async () => { const sharp = require('sharp'); for (const f of process.argv.slice(2)) { const { data, info } = await sharp(f).removeAlpha().raw().toBuffer({ resolveWithObject: true }), [W, H] = [info.width / 2, info.height / 2], l = new Float32Array(W * H); for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { const o = (y * 2 * info.width + x * 2) * 3; l[y * W + x] = data[o] + data[o + 1] + data[o + 2] - 15; } const r = ridges(l, W, H); console.log(require('node:path').basename(f).padEnd(20), `light on ridges ${r.light.toFixed(0)} in 100; one runs on ${r.run.toFixed(0)} cells`); } })();

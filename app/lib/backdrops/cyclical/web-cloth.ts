@@ -1,8 +1,8 @@
 import { growthAt } from './cycle';
 import { GENTLE } from './rails';
-import { FINE, gatherAtOnce, type Gathered } from './web-hull';
+import { gathered, liesLent } from './web-gather';
+import { FINE, type Gathered } from './web-hull';
 import { LIFE } from './web-life';
-import { roomFor } from './web-room';
 import { ease, LATTICES, MIDDLE, SIDE, sizeOf, type Lattice, type Ripples } from './web-ripples';
 
 /**
@@ -12,14 +12,17 @@ import { ease, LATTICES, MIDDLE, SIDE, sizeOf, type Lattice, type Ripples } from
 
 /** Of the way past its thread a dot still goes: a knot has a body. From far; and in the room, which is the block's own lattice (it hands over to the coarser one at its faces, so nothing steps). */
 export const KEEP = { far: 0.12, room: 0.2 };
-/** How much farther this web gathers than the gentle map does: in three directions the cloth would else fold only once in most places, and there would be walls where the eye wants threads. One number for all three lattices: the whole is one web and one law. */
+/**
+ * HOW FAR THIS WEB GATHERS against the gentle map: twice as far. One number for the whole web, near and far. (At 1, the map's own, its galaxies lie 3 cells from the nearest thread and not 5; but the great ropes are not
+ * there: tried on 25 December, `docs/lanes/one-more-roll/FEEDBACK.md`, 09:23Z.)
+ */
 export const GROW = 2;
-/** How far places have moved at a minute: the gentle map's own law (`movesAt` in `rails.ts`), `GROW` times; for every cycle, those before `GENTLE_FROM` too. */
-export const movesAt = (minute: number): number => GROW * GENTLE.share * (GENTLE.open + (1 - GENTLE.open) * growthAt(minute / 60));
+/** How far places have moved at a minute: the gentle map's own law (`movesAt` in `rails.ts`), `grow` times; for every cycle, those before `GENTLE_FROM` too. */
+export const movesAt = (minute: number, grow = GROW): number => grow * GENTLE.share * (GENTLE.open + (1 - GENTLE.open) * growthAt(minute / 60));
 
 /** THE CENTRE: nothing tells it before `from`; then a mass gathers there, a part of it by `seen`, all of it by `full` (minutes). `mass`, `soft`, `wide` in map widths. */
 export const CENTRE = { from: 20, seen: 27, part: 0.1, full: 36, mass: 0.0025, soft: 0.05, wide: 0.08, /** No nearer the block than this: it lies far outside all that can be seen. */ off: 0.38, /** And no farther from its middle: the block lies inside the shape, off its middle. */ within: 0.84 };
-export type Centre = { /** Where its mass begins in the cloth. */ from: readonly [number, number, number]; /** Where the knot stands. */ place: readonly [number, number, number]; /** How many threads lead to it. */ threads: number; /** The shape's middle: some way from here to the map's own block, so that both lie well within it, and the centre not dead in the middle, where it would give itself away. */ middle: readonly [number, number, number] };
+export type Centre = { /** Where its mass begins in the cloth. */ from: readonly [number, number, number]; /** Where the knot stands. */ place: readonly [number, number, number]; /** The shape's middle: some way from here to the map's own block, so that both lie well within it, and the centre not dead in the middle, where it would give itself away. */ middle: readonly [number, number, number] };
 /** How far from the centre to the block's middle the shape's own middle lies. */
 const BETWEEN = 0.36;
 const middleOf = (place: readonly [number, number, number]): [number, number, number] => [0, 1, 2].map((q) => place[q] + BETWEEN * nearest(MIDDLE[q] - place[q])) as [number, number, number];
@@ -33,45 +36,45 @@ export function strengthAt(minute: number): number {
 export const nearest = (d: number): number => d - SIDE * Math.round(d / SIDE);
 
 /** The cloth at one minute. */
-export type Cloth = { minute: number; at: readonly [Gathered, Gathered, Gathered] };
+export type Cloth = { minute: number; at: readonly [Gathered, Gathered] };
 
 /** One lattice gathered; the centre's mass goes in before the cloth folds, so that the threads themselves turn to it. */
-export function gatherLattice(ripples: Ripples, k: number, minute: number, centre: Centre | null, into: Gathered | null = null): Gathered {
+export function gatherLattice(ripples: Ripples, k: number, minute: number, centre: Centre | null, lent = false): Gathered {
   const l = LATTICES[k];
   const by = (movesAt(minute) * ripples.amp) / (l.cell * l.cell);
   const strength = centre === null ? 0 : strengthAt(minute);
   // (The block's lattice lies too far from the centre to feel it: `off`, `wide`.)
-  if (centre === null || strength === 0 || l.name === 'C') return gatherAtOnce(ripples.at[k], by, l, l.reach, l.name === 'C' ? KEEP.room : KEEP.far, null, into);
-  // (Its room is the last part of the gathering's own.)
-  const extra = new Float32Array(roomFor(sizeOf(l) * 20), sizeOf(l) * 16, sizeOf(l)).fill(0);
+  if (centre === null || strength === 0 || l.name === 'C') return gathered(ripples.at[k], by, l, l.name === 'C' ? KEEP.room : KEEP.far, null, lent);
   const M = (CENTRE.mass * strength) / (l.cell * l.cell);
   const [nx, ny, nz] = l.dim;
   const soft = CENTRE.soft * CENTRE.soft;
+  // (Each way's own distance², and its share of how the pull dies away.)
   const ways = [0, 1, 2].map((q) => Float64Array.from({ length: l.dim[q] }, (_, i) => {
     const d = nearest(l.from[q] + i * l.cell - centre.from[q]);
     return d * d;
   }));
   const [DX, DY, DZ] = ways;
-  for (let z = 0, i = 0; z < nz; z += 1) {
-    for (let y = 0; y < ny; y += 1) {
+  const [EX, EY, EZ] = ways.map((way) => way.map((v) => Math.exp(-v / CENTRE.wide)));
+  const add = (T: Float32Array): void => {
+    for (let z = 0, i = 0; z < nz; z += 1) for (let y = 0; y < ny; y += 1) {
       const far = DZ[z] + DY[y];
       if (far >= 0.6) {
         i += nx;
         continue;
       }
+      const much = M * EZ[z] * EY[y];
       for (let x = 0; x < nx; x += 1, i += 1) {
         const q = far + DX[x];
-        if (q < 0.6) extra[i] = (M / Math.sqrt(q + soft)) * Math.exp(-q / CENTRE.wide);
+        if (q < 0.6) T[i] += (much * EX[x]) / Math.sqrt(q + soft);
       }
     }
-  }
-  return gatherAtOnce(ripples.at[k], by, l, l.reach, KEEP.far, extra, into);
+  };
+  return gathered(ripples.at[k], by, l, KEEP.far, add, lent);
 }
-/** `into`: a cloth that is done with, whose room is used again. */
-export function clothAt(ripples: Ripples, minute: number, centre: Centre | null, into: Cloth | null = null): Cloth {
-  const at = [0, 1, 2].map((k) => gatherLattice(ripples, k, minute, centre, into?.at[k])) as [Gathered, Gathered, Gathered];
+/** `lent`: good only until the next is asked for (`gathered`). */
+export function clothAt(ripples: Ripples, minute: number, centre: Centre | null, lent = false): Cloth {
+  const at = [0, 1].map((k) => gatherLattice(ripples, k, minute, centre, lent)) as [Gathered, Gathered];
   handOver(1, at[0], at[1]);
-  handOver(2, at[1], at[2]);
   live(at, minute);
   return { minute, at };
 }
@@ -174,7 +177,7 @@ export function movedBy(cloth: Cloth, x: number, y: number, z: number, out: Floa
   const X = MIDDLE[0] + nearest(x - MIDDLE[0]);
   const Y = MIDDLE[1] + nearest(y - MIDDLE[1]);
   const Z = MIDDLE[2] + nearest(z - MIDDLE[2]);
-  const k = inside(LATTICES[2], X, Y, Z) ? 2 : inside(LATTICES[1], X, Y, Z) ? 1 : 0;
+  const k = inside(LATTICES[1], X, Y, Z) ? 1 : 0;
   read(LATTICES[k], cloth.at[k], X, Y, Z, out);
   return out;
 }
@@ -192,109 +195,102 @@ export function carry(q: readonly [number, number, number], minute: number, befo
   return out;
 }
 
-/** How much lies in each square of the whole box, by its coarsest lattice. */
-export function liesOf({ off }: Gathered): Float32Array {
+/** How much lies in each part of the whole box (1: even), by its own lattice: `COARSE` parts each way, twice as wide as its squares. */
+const COARSE = 128;
+export function liesOf(g: Gathered): Float32Array {
   const l = LATTICES[0];
+  const { off } = g;
   const [nx, ny, nz] = l.dim;
-  const out = new Float32Array(sizeOf(l));
+  const n = COARSE;
+  const quick = liesLent(g, l, nx / n);
+  if (quick !== null) return quick;
+  const out = new Float32Array(n * n * n);
+  const by = n / nx;
+  const much = by * by * by;
   for (let z = 0, i = 0; z < nz; z += 1) for (let y = 0; y < ny; y += 1) for (let x = 0; x < nx; x += 1, i += 1) {
-    const u = x + off[i * 3] / FINE;
-    const v = y + off[i * 3 + 1] / FINE;
-    const w = z + off[i * 3 + 2] / FINE;
+    const u = (x + off[i * 3] / FINE) * by;
+    const v = (y + off[i * 3 + 1] / FINE) * by;
+    const w = (z + off[i * 3 + 2] / FINE) * by;
     const [a, b, c] = [Math.floor(u), Math.floor(v), Math.floor(w)];
     const [fu, fv, fw] = [u - a, v - b, w - c];
-    for (let q = 0; q < 8; q += 1) out[(((c + (q >> 2) + nz) % nz) * ny + ((b + ((q >> 1) & 1) + ny) % ny)) * nx + ((a + (q & 1) + nx) % nx)] += (q & 1 ? fu : 1 - fu) * ((q >> 1) & 1 ? fv : 1 - fv) * (q >> 2 ? fw : 1 - fw);
+    for (let q = 0; q < 8; q += 1) out[((((c + (q >> 2)) & (n - 1)) * n + ((b + ((q >> 1) & 1)) & (n - 1))) * n) + ((a + (q & 1)) & (n - 1))] += much * (q & 1 ? fu : 1 - fu) * ((q >> 1) & 1 ? fv : 1 - fv) * (q >> 2 ? fw : 1 - fw);
   }
   return out;
 }
 
-/** On balls of these sizes about a knot its threads are counted (map widths): the farther out they still are, the more they count. */
-const BALLS = [0.07, 0.11, 0.16, 0.22];
-const WAYS = 700;
+/** A great knot is weighed over so much about it (map widths), and its middle found within so much; near the bounds of where it may stand (`CENTRE.off`, `within`) it counts less and less, over so much. */
+const KNOT = { wide: 0.07, about: 0.06, soft: 0.1 };
 /**
- * THE KNOT MOST THREADS LEAD TO, in the box's own cloth without any centre: round each of the heaviest, how many separate thick places there are on balls of growing size.
- * A tie (within a twentieth): the one that ends the hour heaviest.
+ * THE HEAVIEST GREAT KNOT of the box's own cloth at 27:00, without any centre. Weighed over a good tenth of a map: so it hangs on the long waves alone, and is the same however finely the cloth is read. (Until 25 December it
+ * was the one most threads led to; how many one counts hangs on the reading, and the same waves on twice as many squares had another centre in eight cycles of ten.)
  */
 export function chooseCentre(ripples: Ripples): Centre {
-  const l = LATTICES[0];
-  const [n] = l.dim;
-  const early = gatherLattice(ripples, 0, 27, null);
-  const run = (lies: Float32Array): Float32Array => {
-    let now = lies;
-    for (const s of [1, n, n * n]) {
-      const next = new Float32Array(now.length);
-      const wide = s * n;
-      for (let i = 0; i < now.length; i += 1) {
-        const at = Math.floor(i / s) % n;
-        next[i] = (now[at > 0 ? i - s : i - s + wide] + now[i] + now[at < n - 1 ? i + s : i + s - wide]) / 3;
-      }
-      now = next;
+  const l = { from: LATTICES[0].from, cell: SIDE / COARSE };
+  const n = COARSE;
+  const early = gatherLattice(ripples, 0, 27, null, true);
+  const lies = liesOf(early);
+  // (Weighed on half as many squares: what is that large needs no more.)
+  const m = n / 2;
+  let now = new Float32Array(m * m * m);
+  for (let z = 0, i = 0; z < n; z += 1) for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1, i += 1) now[((z >> 1) * m + (y >> 1)) * m + (x >> 1)] += lies[i] / 8;
+  const passes = Math.round((1.5 * KNOT.wide * KNOT.wide) / (4 * l.cell * l.cell));
+  for (let pass = 0; pass < passes; pass += 1) for (const s of [1, m, m * m]) {
+    const next = new Float32Array(now.length);
+    const wide = s * m;
+    for (let i = 0; i < now.length; i += 1) {
+      const at = Math.floor(i / s) % m;
+      next[i] = (now[at > 0 ? i - s : i - s + wide] + now[i] + now[at < m - 1 ? i + s : i + s - wide]) / 3;
     }
-    return now;
-  };
-  const lies = run(liesOf(early));
-  const ending = run(liesOf(gatherLattice(ripples, 0, 50, null)));
-  const id = (x: number, y: number, z: number): number => (fold(z, n) * n + fold(y, n)) * n + fold(x, n);
-  const knots: { x: number; y: number; z: number; v: number; end: number; score: number; threads: number }[] = [];
-  for (let z = 0; z < n; z += 1) for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1) {
-    const v = lies[id(x, y, z)];
-    if (v < 3) continue;
-    let top = true;
-    for (let q = 0; q < 125 && top; q += 1) if (lies[id(x + (q % 5) - 2, y + (Math.floor(q / 5) % 5) - 2, z + Math.floor(q / 25) - 2)] > v) top = false;
-    if (!top) continue;
-    const off = [0, 1, 2].map((q) => Math.abs(nearest(l.from[q] + [x, y, z][q] * l.cell - MIDDLE[q])) - (q === 0 ? 0.5 : 0.25));
-    const way = Math.sqrt([0, 1, 2].reduce((sum, q) => sum + nearest(l.from[q] + [x, y, z][q] * l.cell - MIDDLE[q]) * nearest(l.from[q] + [x, y, z][q] * l.cell - MIDDLE[q]), 0));
-    if (Math.max(...off) < CENTRE.off || way > CENTRE.within) continue;
-    let end = 0;
-    for (let q = 0; q < 125; q += 1) end = Math.max(end, ending[id(x + (q % 5) - 2, y + (Math.floor(q / 5) % 5) - 2, z + Math.floor(q / 25) - 2)]);
-    knots.push({ x, y, z, v, end, score: 0, threads: 0 });
+    now = next;
   }
-  knots.sort((p, q) => q.v - p.v || p.z - q.z || p.y - q.y || p.x - q.x);
-  const asked = knots.slice(0, 80);
-  const ways = Array.from({ length: WAYS }, (_, i) => {
-    const y = 1 - (2 * (i + 0.5)) / WAYS;
-    const s = Math.sqrt(1 - y * y);
-    return [s * Math.cos(i * 2.399963), y, s * Math.sin(i * 2.399963)];
-  });
-  const beside = ways.map((p) => ways.map((q, j) => [j, p[0] * q[0] + p[1] * q[1] + p[2] * q[2]]).filter(([, v]) => v > 0.975).map(([j]) => j));
-  for (const knot of asked) {
-    for (const r of BALLS) {
-      const on = ways.map((d) => lies[id(Math.round(knot.x + (d[0] * r) / l.cell), Math.round(knot.y + (d[1] * r) / l.cell), Math.round(knot.z + (d[2] * r) / l.cell))] > 2.2);
-      const seen = new Uint8Array(WAYS);
-      let many = 0;
-      for (let i = 0; i < WAYS; i += 1) {
-        if (!on[i] || seen[i] === 1) continue;
-        many += 1;
-        const todo = [i];
-        seen[i] = 1;
-        while (todo.length > 0) for (const j of beside[todo.pop() as number]) if (on[j] && seen[j] === 0) {
-          seen[j] = 1;
-          todo.push(j);
-        }
-      }
-      knot.score += many * r;
-      knot.threads = Math.max(knot.threads, many);
-    }
+  let best = 0;
+  let at = [0, 0, 0];
+  for (let z = 0, i = 0; z < m; z += 1) for (let y = 0; y < m; y += 1) for (let x = 0; x < m; x += 1, i += 1) {
+    if (now[i] <= best) continue;
+    const p = [x, y, z].map((v, q) => l.from[q] + (2 * v + 0.5) * l.cell);
+    const d = p.map((v, q) => nearest(v - MIDDLE[q]));
+    const off = Math.max(...d.map((v, q) => Math.abs(v) - (q === 0 ? 0.5 : 0.25)));
+    const way = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    const much = now[i] * ease((off - CENTRE.off) / KNOT.soft) * ease((CENTRE.within - way) / KNOT.soft);
+    if (much > best) [best, at] = [much, p];
   }
   // (A cycle without one that fits: the middle of the shape is then a place with no knot yet, and one gathers there.)
-  if (asked.length === 0) {
+  if (best === 0) {
     const bare = [MIDDLE[0], MIDDLE[1] - 1.1, MIDDLE[2]] as const;
-    return { place: bare, from: bare, threads: 0, middle: middleOf(bare) };
+    return { place: bare, from: bare, middle: middleOf(bare) };
   }
-  const best = Math.max(...asked.map((knot) => knot.score));
-  const [knot] = asked.filter(({ score }) => score >= 0.95 * best).sort((p, q) => q.end - p.end);
+  // Its own middle: to where most of what lies about it is, and again from there.
+  const reach = Math.ceil(KNOT.about / l.cell);
+  for (let round = 0; round < 12; round += 1) {
+    const [a, b, c] = at.map((v, q) => Math.round((v - l.from[q]) / l.cell));
+    const sum = [0, 0, 0, 0];
+    for (let k = -reach - 1; k <= reach + 1; k += 1) for (let j = -reach - 1; j <= reach + 1; j += 1) for (let i = -reach - 1; i <= reach + 1; i += 1) {
+      const d = [a + i, b + j, c + k].map((v, q) => l.from[q] + v * l.cell - at[q]);
+      const near = 1 - (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]) / (KNOT.about * KNOT.about);
+      if (near <= 0) continue;
+      const v = lies[(fold(c + k, n) * n + fold(b + j, n)) * n + fold(a + i, n)] * near;
+      for (let q = 0; q < 3; q += 1) sum[q] += v * d[q];
+      sum[3] += v;
+    }
+    if (sum[3] <= 0) break;
+    at = at.map((v, q) => v + sum[q] / sum[3]);
+  }
+  const knot = { x: (at[0] - l.from[0]) / l.cell, y: (at[1] - l.from[1]) / l.cell, z: (at[2] - l.from[2]) / l.cell };
   // Where in the cloth what lies there began: there its mass is put.
   let [sx, sy, sz, many] = [0, 0, 0, 0];
-  for (let z = 0, i = 0; z < n; z += 1) for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1, i += 1) {
-    const d = [early.off[i * 3], early.off[i * 3 + 1], early.off[i * 3 + 2]].map((v) => v / FINE);
-    const way = [x + d[0] - knot.x, y + d[1] - knot.y, z + d[2] - knot.z].map((v) => v - n * Math.round(v / n));
-    if (way[0] * way[0] + way[1] * way[1] + way[2] * way[2] >= 4) continue;
-    sx -= d[0];
-    sy -= d[1];
-    sz -= d[2];
+  const [ax, ay, az] = LATTICES[0].dim;
+  const by = n / ax;
+  const off1 = (v: number): number => v - n * Math.round(v / n);
+  for (let z = 0, i = 0; z < az; z += 1) for (let y = 0; y < ay; y += 1) for (let x = 0; x < ax; x += 1, i += 1) {
+    const [dx, dy, dz] = [(early.off[i * 3] / FINE) * by, (early.off[i * 3 + 1] / FINE) * by, (early.off[i * 3 + 2] / FINE) * by];
+    const [u, v, w] = [off1(x * by + dx - knot.x), off1(y * by + dy - knot.y), off1(z * by + dz - knot.z)];
+    if (u * u + v * v + w * w >= 4) continue;
+    sx -= dx;
+    sy -= dy;
+    sz -= dz;
     many += 1;
   }
   const place = [l.from[0] + knot.x * l.cell, l.from[1] + knot.y * l.cell, l.from[2] + knot.z * l.cell] as const;
   const began = [sx, sy, sz].map((v) => (v / Math.max(1, many)) * l.cell);
-  return { place, from: [place[0] + began[0], place[1] + began[1], place[2] + began[2]], threads: knot.threads, middle: middleOf(place) };
+  return { place, from: [place[0] + began[0], place[1] + began[1], place[2] + began[2]], middle: middleOf(place) };
 }

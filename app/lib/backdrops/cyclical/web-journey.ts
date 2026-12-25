@@ -100,7 +100,7 @@ const ofNow = (m: Moment | null, state: OmegaState): m is Moment => m !== null &
 function hold(web: Web): void {
   const { before, after } = web;
   web.caster ??= newCaster();
-  const of = (m: Moment | null, late: boolean): Shown[] => (m === null ? [] : m.grains.map((grains, k) => web.shown.find((s) => s.grains === grains) ?? { grains, level: k as 0 | 1 | 2, falling: fallingOf(grains, m.centre.middle, (m.n * 2.39996) % 6.28318), late }).map((s) => ({ ...s, late })));
+  const of = (m: Moment | null, late: boolean): Shown[] => (m === null ? [] : m.grains.map((grains, k) => web.shown.find((s) => s.grains === grains) ?? { grains, level: k as 0 | 1, falling: fallingOf(grains, m.centre.middle, (m.n * 2.39996) % 6.28318), late }).map((s) => ({ ...s, late })));
   web.shown = [...of(before, false), ...of(after, true)];
   web.caster.hold(web.shown);
   if (before !== null && web.seats !== null && before.places?.id === web.seats.id) {
@@ -149,7 +149,7 @@ function ask(web: Web, state: OmegaState): void {
   if (web.helper === null) {
     web.helper = startWebHelper((reply) => hear(web, reply), ({ ripples }) => {
       // (Its own copy: the ripples themselves go on to the web's helper.)
-      if (ripples.at[2] !== undefined) web.hairs.first = { n: ripples.n, u: ripples.u, at: ripples.at[2].slice(), amp: ripples.amp };
+      if (ripples.at[1] !== undefined) web.hairs.first = { n: ripples.n, u: ripples.u, at: ripples.at[1].slice(), amp: ripples.amp };
     });
     if (web.helper !== null) helping.add(web.helper);
     else {

@@ -1,0 +1,4 @@
+/* The whole map as the page has it (W), at a minute. node Temp/ONE-MORE-ROLL/chart.cjs <out.png> [--n 480] [--minute 27] [--w 600] [--h 323] [--by 2] */
+'use strict';
+const view = require('../THE-VIEW/load.cjs'), opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; }, e = view.engine(), w = Number(opt('w', 600)), h = Number(opt('h', 323)), minute = Number(opt('minute', 27)), values = e.values({ detail: 'high', minutes: 60 }), px = new Uint32Array(w * h);
+e.clock.now = e.moment(Number(opt('n', 480)), minute / 60, 60); const env = { w, h, pointer: null, solids: [], random: view.random(7), ground: 0xff050703, still: true }, state = e.V.surveyEngine.init(env, values); e.V.surveyEngine.action(state, e.V.SURVEY_ACTION, values, env); e.V.surveyEngine.step(state, values, env); e.V.surveyEngine.render(state, values, px, e.palette, env); view.png(process.argv[2], px, w, h, Number(opt('by', 2)));

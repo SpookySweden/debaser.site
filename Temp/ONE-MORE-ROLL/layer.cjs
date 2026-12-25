@@ -1,0 +1,5 @@
+/* THE LAYER ABOUT DEPTH 0 ALONE, with the map's galaxies on it as they stand (blue-white dots). node --max-old-space-size=4000 Temp/ONE-MORE-ROLL/layer.cjs <out> [--grow 1+] [--minute 27] [--deep 0.01] */
+'use strict';
+const L = require('./law.cjs'), { K, W, H, opt } = L, C = K.lib('cyclical/web-cloth.ts'), g = opt('grow', '1+').split(',')[0], minute = Number(opt('minute', 27)), a = L.layer(C, minute, parseFloat(g), g.endsWith('+')), px = new Uint32Array(W * H);
+const mix = (t) => { const c = t < 0.5 ? [3 + 260 * t, 7 + 80 * t, 5 + 240 * t] : [133 + 240 * (t - 0.5), 47 + 260 * (t - 0.5), 125 - 60 * (t - 0.5)]; return (0xff000000 | (Math.min(255, c[2]) << 16) | (Math.min(255, c[1]) << 8) | Math.min(255, c[0])) >>> 0; };
+for (let i = 0; i < a.length; i += 1) px[i] = mix(Math.max(0, Math.min(1, Math.log2(a[i] + 1e-6) / 5 + 0.15))); K.png(`${process.argv[2]}/layer-${g}.png`, px, W, H, 2); for (const [x, y] of L.galaxies(minute).list) px[Math.floor(y * W) * W + Math.floor(x * W)] = 0xffffe8c0; K.png(`${process.argv[2]}/layer-${g}-dots.png`, px, W, H, 2);
