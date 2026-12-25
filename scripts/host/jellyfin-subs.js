@@ -1,8 +1,8 @@
 /*
  * LUKE'S SERVER's subtitles on the room's SUBS key, and its own bottom bar out of the way (Luke, 2026-12-25: one bar in a
  * room, ours). Added to Jellyfin's own page beside the room's remote by the bridge on SERVER
- * (`G:\MEDIA-HOST\debaser-bridge\`, which serves this file as /debaser/subs.js, with `__ALLOWED__` made the list of sites
- * allowed to frame it). The site's side is app/lib/watch/jellyfin-player.ts.
+ * (`G:\MEDIA-HOST\debaser-bridge\`, which serves this file as /debaser/subs.js, writing into it the list of sites allowed
+ * to frame it). The site's side is app/lib/watch/jellyfin-player.ts.
  *
  * It does nothing until the page framing it speaks, and speaks only to debaser.site. It asks Jellyfin's own player, in this
  * page, for the film's subtitle tracks and to switch them, so a pick reaches this viewer's player only: nothing is sent to
