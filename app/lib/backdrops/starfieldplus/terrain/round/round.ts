@@ -7,14 +7,15 @@
  */
 import { ABOVE, CHANCE, CORNER_TEXELS, PROGRAMS, SKIN, chances } from './words';
 import type { Near } from './near';
+import { Air } from './air-mist';
 import { Far, farStrength } from './far';
-import { bare, thrownBack, type Way } from './shade';
+import { DISC, bare, thrownBack, type Way } from './shade';
 import { CORE, FAINT, FLOATS, FACES, RADIUS, SIDE, MESHES, cornersOf, dot, makeNode, meshFor, meshIndex, nameOf, pick, placeIn, splitAt, unhidden, type Eye, type Node, type Pick, type Square, type Three } from './squares';
 
 /** Where squares come from: what is there now, or null; `ask` tells what is wanted next, the first the most. */
 export type Source = { get(l: number, f: number, i: number, j: number): Square | null; ask(names: readonly string[]): void };
 /** Everything about colour and light, as numbers: `inksFor`, `lightOn`, `airForCard` and the sky give them (`look.ts`). */
-export type Look = { ink: Float32Array; grown: Float32Array; /** What lies close by, before what stands on it shades it (`MATTERS`). */ matters: Float32Array; sun: Three; sunInk: Three; skyInk: Three; there: Three; round: Three; air: { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } };
+export type Look = { ink: Float32Array; grown: Float32Array; /** What lies close by, before what stands on it shades it (`MATTERS`). */ matters: Float32Array; sun: Three; /** How still and clear the night was, 0 to 1 (for the morning's mist, `air-mist.ts`); not told: it was. */ still?: number; sunInk: Three; skyInk: Three; there: Three; round: Three; air: { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } };
 export type Knobs = { stepCells: number; deepest: number; faces: number; skins: number; ease: number; most: number; looks: number };
 /** The most a picture may hold: this lane's budget (BRIEF, 1, and what the small chip said since). */
 export const BUDGET = { faces: 300_000, skinLooks: 33_000 };
@@ -57,13 +58,15 @@ export class Round {
   private rows = new Float32Array(SLOTS * 20);
   /** HOW HIGH THE SHADE STANDS over the land under the eye, anywhere on the ball (`far.ts`). */
   readonly far = new Far((l, f, i, j) => this.source.get(l, f, i, j), (names) => this.source.ask(names));
+  /** The mist, and how much of the air on the way lies in shade. */
+  readonly air = new Air();
   constructor(readonly source: Source, public look: Look) {}
 
   /** The card was lost, or is another: all of it is made again as it is asked for. */
   lost(): void {
     this.card = null; this.near?.lost(); this.skins.clear(); this.free = []; this.slots = [];
     const clear = (n: Node): void => { n.slot = -1; n.risen = 0; n.kids?.forEach(clear); };
-    this.far.lost(); this.roots.forEach(clear); this.fresh = true;
+    this.far.lost(); this.air.lost(); this.roots.forEach(clear); this.fresh = true;
   }
 
   /** Its own picture is made anew (another number of looks at an edge). */
@@ -238,6 +241,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     if (this.near !== null && this.near.wets(eye)) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, own.m); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, own.u.f); gl.blitFramebuffer(0, 0, eye.w, eye.h, 0, 0, eye.w, eye.h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, own.m); this.near.water(gl, eye, this.look, own.u.t); }
     const copy = (from: WebGLFramebuffer, to: WebGLFramebuffer): void => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to); gl.blitFramebuffer(0, 0, eye.w, eye.h, 0, 0, eye.w, eye.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); };
     copy(own.m, own.f[0]);
+    if (this.shaded(eye) && this.air.wanted(eye, this.look, this.far)) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, own.m); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, own.u.f); gl.blitFramebuffer(0, 0, eye.w, eye.h, 0, 0, eye.w, eye.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST); const A = 2 / Math.log2(FAR / NEAR); this.air.draw(gl, eye, this.look, this.far, own.u.t[1], c.chances, [0, 0, A, -1 - A * Math.log2(NEAR)], this.near?.shade?.disc ?? DISC, own.f[0]); }
     // What is shown is kept (own.f[1]), for the next picture to go on from while the eye is still.
     const { p, at } = c.P.lay, bind = (now2: WebGLTexture, was: WebGLTexture, most: number): void => { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, was); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, now2); gl.uniform1f(at.uMost, most); };
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(p); gl.bindVertexArray(c.none); gl.uniform1i(at.uNow, 0); gl.uniform1i(at.uWas, 1);
