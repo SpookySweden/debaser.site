@@ -32,7 +32,7 @@ export function sideOf(S: Square): Side {
 export type Row = { row: Float32Array; base: number; low: number; high: number; off: [number, number] };
 /** THINGS ANYWHERE: what stands there is asked of the same helpers: the names (`thingsName`), the first the most; in whose frame; the height their sheet is told from; and how many have come of this helper's (what is on its way isn't made again). */
 export type ThingsAsked = { at: Three; base: number; want: string[]; got: number };
-export type LandAsked = { give?: Square; want?: string[]; things?: ThingsAsked };
+export type LandAsked = { give?: Square; want?: string[]; things?: ThingsAsked; /** So many squares it may keep (LAND FOR EVERYBODY's one limit; never said: its own). */ most?: { made: number; grown: number } };
 export type LandMade = { name: string; square?: Square; row?: Row; things?: Things1; /** It hasn't (or no more) the grown square of this name. */ lacks?: string };
 
 /** A square's own place from its name; `C` before it: a node's. */
@@ -48,7 +48,7 @@ export class LandHand {
   private made = new Map<string, Square>();
   private readonly roots: Node[] = [0, 1, 2, 3, 4, 5].map((f) => makeNode(0, f, 0, 0, null));
   /** The most it keeps: finer squares (0.65 MB each where the layers are known), grown ones, nodes in its tree. */
-  constructor(private readonly say: (m: LandMade, give: ArrayBuffer[]) => void, private readonly most = { made: 110, grown: 160 }) {}
+  constructor(private readonly say: (m: LandMade, give: ArrayBuffer[]) => void, private most = { made: 110, grown: 160 }) {}
   /* ---- THINGS ANYWHERE: a slice of a job between two pieces of land. */
   private things: ThingsAsked | null = null;
   private doing: { name: string; steps: Generator<undefined, Things1> } | null = null;
@@ -79,6 +79,7 @@ export class LandHand {
   /** One piece of land, and a little of what stands on it (all of a slice, where no land is wanted). False: nothing is left. */
   goOn(): boolean { const land = this.want.length > 0 && this.piece(), things = this.stand(land ? 2 : 7); return land || things || this.want.length > 0; }
   take(m: LandAsked): void {
+    if (m.most !== undefined) this.most = m.most;
     if (m.things !== undefined) this.hear(m.things);
     if (m.give !== undefined) { const S = m.give, n = nameOf(S.l, S.f, S.i, S.j); this.grown.delete(n); this.grown.set(n, S); if (this.grown.size > this.most.grown) { const old = this.grown.keys().next().value as string; this.grown.delete(old); this.say({ name: '', lacks: old }, []); } }
     // (The newest wish list is the one that counts: whoever turned away wants the old one no more.)
@@ -130,8 +131,8 @@ export class LandHelpers implements Source {
   failed = false;
   /** Pieces that have come, and wishes that are out. */
   readonly told = { came: 0, out: 0 };
-  constructor(private readonly grown: Source, start: () => LandThread, many = 2) {
-    for (let k = 0; k < many; k += 1) { const t = start(); t.onmessage = (e) => this.hear(e.data, k); t.onerror = (e) => { e.preventDefault?.(); this.end(); this.failed = true; }; this.threads.push(t); this.has.push(new Set()); this.said.push(''); }
+  constructor(private readonly grown: Source, start: () => LandThread, many = 2, most: LandAsked['most'] = undefined) {
+    for (let k = 0; k < many; k += 1) { const t = start(); if (most !== undefined) t.postMessage({ most }); t.onmessage = (e) => this.hear(e.data, k); t.onerror = (e) => { e.preventDefault?.(); this.end(); this.failed = true; }; this.threads.push(t); this.has.push(new Set()); this.said.push(''); }
   }
   end(): void { for (const t of this.threads) { t.onmessage = null; t.terminate(); } this.threads = []; this.squares.clear(); this.rows.clear(); }
   /* ---- THINGS ANYWHERE: beside the land's own wishes, so that neither list strikes the other out. */

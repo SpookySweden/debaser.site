@@ -4,7 +4,7 @@
  *   the first four files    when one chooses that world or its galaxy, or its disc is wider than 40 cells
  *   the land's code, helpers and the card's programs     when that world itself is followed, or so wide
  *   the other files         as one falls (`./land-for-all-on.ts` asks for them)
- * Whatever doesn't come, or doesn't fit, is today's ground, and nobody is told. Two minutes after one has left the world all of it is let go but its small sheet.
+ * Whatever doesn't come, or doesn't fit, is today's ground, and nobody is told. Two minutes after one has left the world, or as soon as one has come to another, all of it is let go but its small sheet.
  */
 import { clickedTo } from './cyclical/click-go';
 import type { OmegaState } from './cyclical/dive';
@@ -98,7 +98,9 @@ export function makeWatch(): LandWatch {
       const near = (WATCHED.near = nearTo(state, one));
       // (Two minutes: from having been there; in its galaxy alone the four files wait as they came, and no longer once one has gone from that.)
       if (near === 'there' || (near === 'chosen' && hand?.holds !== true)) lastNear = now;
-      if (now - lastNear > RULES.left) { if (first !== null || hand?.holds === true) letGo(false); return; }
+      // (Two minutes are long: come to another world before that, one has left this one.)
+      const visit = near === 'there' ? null : (state.galaxy?.visit ?? null), elsewhere = visit !== null && visit.planet >= 0 && visit.arrive >= 1 && state.rung === 'galaxy';
+      if (elsewhere || now - lastNear > RULES.left) { if (hand?.holds === true || now - lastNear > RULES.left) if (first !== null || hand?.holds === true) letGo(false); return; }
       if (near === 'no' || (near === 'chosen' && hand !== null)) return;
       if (first === null && !coming && hand?.holds !== true) fetchFirst(one);
       if (near !== 'there') return;
