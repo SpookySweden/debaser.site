@@ -13,8 +13,8 @@ const hash = (a: number, b: number, c: number, d: number): number => {
 };
 const part = (h: number): number => h / 4294967296;
 
-/** How many of each at the most, and how they lie. `heart`: its crowd thins out by `tight`. `halo`: balls, the most of them in an old galaxy, a young one has `few` of that. `disc`: clusters among its suns. */
-export const KNOTS = { heart: 2600, tight: 0.045, flat: 0.62, stream: 1000, halo: 260, few: 0.25, disc: 3600, size: [0.0005, 0.0024] as readonly [number, number] };
+/** How many of each at the most, and how they lie. `heart`: its crowd thins out by `tight`. `halo`: balls, the most of them in an old galaxy, a young one has `few` of that. `disc`: clusters among its suns. `loose`: how many of both a small galaxy that is no disc has. */
+export const KNOTS = { heart: 2600, tight: 0.045, flat: 0.62, stream: 1000, halo: 260, few: 0.25, disc: 3600, size: [0.0005, 0.0024] as readonly [number, number], loose: [3, 160] as readonly [number, number] };
 /** The most suns a cluster has, and five numbers for each: where, in its own radii (thick in the middle), how bright, its ink. One set for all of them, turned for each. */
 export const BALL = 512;
 export function ballTable(): Float32Array {
@@ -59,11 +59,12 @@ export function ownSuns(seed: number): { readonly list: Float32Array; readonly h
 
 /**
  * Its clusters, eight numbers each: where, how large, how many suns, how bright, the first of its inks (0: old, 16: young), its own number. The halo's first (`halo` of them), as many between any distance and twice that; then the disc's,
- * where its suns stand. By the one law: `young`, what the galaxy has left, says how many are young, and how bright those still are.
+ * where its suns stand. By the one law: `young`, what the galaxy has left, says how many are young, and how bright those still are; `loose`: 0 a disc, 1 a loose heap.
  */
-export function clusters(seed: number, map: Float32Array, young: number): { readonly list: Float32Array; readonly halo: number; readonly many: number } {
-  const halo = Math.round(KNOTS.halo * (1 - (1 - KNOTS.few) * Math.min(1, young * 1.5)));
-  const list = new Float32Array((halo + KNOTS.disc) * 8);
+export function clusters(seed: number, map: Float32Array, young: number, loose = 0): { readonly list: Float32Array; readonly halo: number; readonly many: number } {
+  const halo = Math.round((KNOTS.halo * (1 - (1 - KNOTS.few) * Math.min(1, young * 1.5))) * (1 - loose) + KNOTS.loose[0] * loose);
+  const disc = Math.round(KNOTS.disc * (1 - loose) + KNOTS.loose[1] * loose);
+  const list = new Float32Array((halo + disc) * 8);
   for (let n = 0; n < halo; n += 1) {
     const r = 0.1 * 14 ** part(hash(seed, n, 41, 1));
     const [u, t] = [part(hash(seed, n, 41, 2)) * 2 - 1, part(hash(seed, n, 41, 3)) * TAU];
@@ -71,7 +72,7 @@ export function clusters(seed: number, map: Float32Array, young: number): { read
     list.set([r * q * Math.cos(t), r * u, r * q * Math.sin(t), 0.0013 + 0.002 * part(hash(seed, n, 41, 4)), BALL, 1, 0, hash(seed, n, 41, 5) & 0xffff], n * 8);
   }
   let many = halo;
-  for (let n = 0; n < KNOTS.disc; n += 1) {
+  for (let n = 0; n < disc; n += 1) {
     const [r, t] = [Math.sqrt(part(hash(seed, n, 61, 1))), part(hash(seed, n, 61, 2)) * TAU];
     const [x, z] = [r * Math.cos(t), r * Math.sin(t)];
     const [i, j] = [Math.floor((x / BOX + 0.5) * SIDE), Math.floor((z / BOX + 0.5) * SIDE)];
@@ -83,7 +84,7 @@ export function clusters(seed: number, map: Float32Array, young: number): { read
     // (An old galaxy's young clusters have gone out: what is left of them is a few old suns.)
     const lit = isYoung ? Math.min(1, young * 2) : 1;
     if (lit < 0.05) continue;
-    const y = (part(hash(seed, n, 61, 5)) + part(hash(seed, n, 61, 6)) - 1) * (isYoung ? 0.012 : 0.04);
+    const y = (part(hash(seed, n, 61, 5)) + part(hash(seed, n, 61, 6)) - 1) * ((isYoung ? 0.012 : 0.04) + 0.2 * loose);
     const luck = part(hash(seed, n, 61, 7));
     list.set([x, y, z, KNOTS.size[0] + (KNOTS.size[1] - KNOTS.size[0]) * luck ** 1.3, 40 + 420 * part(hash(seed, n, 61, 8)) ** 2, lit, isYoung ? 16 : 0, hash(seed, n, 61, 9) & 0xffff], many * 8);
     many += 1;

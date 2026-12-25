@@ -35,6 +35,7 @@ import { seenWays, waysOf } from './in-view';
 import { HEARTH } from './hearth';
 import { amongShare, drawAmong, hearthNow } from './hearth-live';
 import { glowIn } from '../cyclical/glow';
+import { smallNow } from './arms-small';
 
 /**
  * Nebulae: great faint clouds of colour among the systems, drawn as a sparse ordered dither every other cell (so even one that
@@ -455,13 +456,15 @@ export function* drawBehind(f: OpenFrame) {
     // HEARTH: seen from outside in its own light, today's body is what is left of it.
     const ask = HEARTH.on && state.features.omega && !gasBody && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'gases' || SEEING.layer === 'heat') ? { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), way: SEEING.layer, mist: glowIn(values) } : null;
     const asked = ask === null ? null : hearthNow(state, portrait, camera, pixels, w, h, ask);
-    hearth = asked?.by ?? 0;
+    // GALAXY SUNS: a small galaxy from within, by its own suns (`arms-small.ts`): as it comes, today's round glows and body go, as they do for HEARTH; its clouds stay.
+    const small = asked !== null && SEEING.layer === 'natural' ? smallNow(state, portrait, camera, pixels, w, h, { palette, ground: farGround, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), whole: asked.by }) : null;
+    hearth = Math.max(asked?.by ?? 0, small?.there ?? 0);
     cloudsLeft = asked?.clouds ?? 1;
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
     // (HEARTH: as it comes the grains go one by one, each as bright as ever till it goes: dimmer and still there they cost as much, and hung before the disc as a veil.)
-    const body = asked?.body ?? 1;
+    const body = Math.min(asked?.body ?? 1, 1 - (small?.there ?? 0));
     // (THE LIGHT STAYS: nor are they drawn twice, as this body's and as the galaxy's own light.)
-    const among = ask === null ? 0 : amongShare(portrait, ask, hearth, along);
+    const among = ask === null ? 0 : amongShare(portrait, ask, asked?.by ?? 0, along);
     const twice = 1 - BODY_LENT * among;
     const kept = twice * Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along) * body * (1 - 0.85 * (1 - body));
     const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
@@ -486,11 +489,12 @@ export function* drawBehind(f: OpenFrame) {
       tones: gasBody ? GAS_TONES : undefined,
       care: still ? 1 : state.care.share,
       tints: asked?.tints ?? undefined,
-      tinted: hearth,
+      tinted: asked?.by ?? 0,
     });
     asked?.draw();
     // THE LIGHT STAYS: what is not drawn from outside any more is its suns round one.
     if (ask !== null) drawAmong(portrait, camera, pixels, w, h, ask, among);
+    small?.draw();
     const jetsOf = gasBody ? undefined : state.holes.find((hole) => hole.giant === true);
     if (jetsOf !== undefined) {
       const was = jetsOf.truly === undefined ? jetsOf : { ...jetsOf, truly: undefined };
