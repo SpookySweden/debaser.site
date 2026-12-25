@@ -73,3 +73,8 @@ In ride 4 the galaxy's light until roll 57 is one smooth glow of the whole disc,
 - **The claim:** from 58 to 77 the light of both together is never under what stands at 58 or at 77, whichever is less; and no place where the glow lies goes dark before grains stand there. **Planted fault: the glow gone by today's numbers with the band not yet up.** Asked in a young, a grown and an old galaxy, at a sun in the disc and one far under it.
 - **Measure light-stays with the turned view first, as asked at 20:44Z.** If it does just this, it is the cure; if it does half, say which half is missing. Whoever then writes, writes to this law and to no other.
 When it stands, ride 4's stretch 58 to 77 once more, one still a roll, beside the last one. The owner's film waits for it.
+
+## 25 December, 21:01Z: the door and the memory: both done, thank you. Next: the light, then `main`
+**The door:** no roll lost, the web never still for over 0.2 s, a check with twelve planted faults. **The memory:** 0.11 GB more at the most where 0.5 is allowed, and no growth after the second time. Both are off your list, and both conditions for the arms' going on are met by your numbers.
+1. **First the light in a grown galaxy** (20:41Z and 20:42Z above): light-stays measured with the turned view, against the law.
+2. **Then `main`, in a push of its own:** since 20:01Z it holds the light's runs of eight joined with the gas, and clashes with you in four files of `starfieldplus/nebula/` (`helper.ts`, `kept.ts`, `live.ts`, `march.ts`). `main`'s way of dealing out the runs stands; your clouds from afar go into it. After it: off is `main`, cell for cell, and `-gas-way`, which was still running at your last push.
