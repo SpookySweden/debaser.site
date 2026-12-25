@@ -101,6 +101,9 @@ def gather(web, q0, es, et, wide, gap=1/500, mesh=.0014, strip=.5, calm=0., say=
     Q = (np.asarray(q0)+Sx.ravel()[:, None]*es+T.ravel()[:, None]*et); V = np.zeros((n, 3), np.float32); hot = np.zeros(n, np.float32); A = Q*web.P+web.mid
     for k, (tile, cell) in enumerate(web.tiles):
         if k and cell/web.P < .72*gap: break
+        if k == 0 and calm*web.P/cell > .3:                        # the page's own block of ripples as well, wave by wave: only for this cloth, the web that pushes it stays as it is
+            from scipy.ndimage import gaussian_filter
+            tile = gaussian_filter(tile, (calm*web.P/cell,)*3+(0,), mode='wrap')
         cubic(tile, A[:, 0], A[:, 1], A[:, 2], 0., 0., 0., 1/cell, V, web.amp*fine**k*np.exp(-.5*(calm*web.P/cell*2)**2 if k else 0.), True)
     # the strips: each two steps wide, weighed by a cosine, so that their squares sum to one everywhere
     many = max(1, int(round(wide[1]/strip))); step = nt/many; strips = []
