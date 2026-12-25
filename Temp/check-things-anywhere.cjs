@@ -15,6 +15,7 @@ const PLANTS = [
   { red: 'WATER', what: 'a stretch that is in the square with its lower end', at: [['things-made.ts', 'mine = inside(B, (knots[o] - 16 + X0) * UNIT, (knots[o + 1] - 16 + Y0) * UNIT)', 'mine = inside(B, (knots[p] - 16 + X0) * UNIT + 9, (knots[p + 1] - 16 + Y0) * UNIT)']] },
   { red: 'LOST', what: 'the land leaves its rivers to water that never came', at: [['things-held.ts', 'const w = this.wants.get(\'W\'); if (w === undefined) return 0;', 'const w = this.wants.get(\'W\'); if (w !== null) return 300;']] },
   { red: 'SEEN', what: 'only the tiles there are at the start are known to the list', at: [['call-up.ts', 'const room = Math.max(cut.tiles, cut.big.length);', 'const room = cut.tiles;']] },
+  { red: 'BACK', what: 'what was turned away is wished for again', at: [['things-held.ts', 'w === undefined ? 1e9 :', 'w !== null ? 1e9 :']] },
   { red: 'BACK', what: 'the old frame kept for good', at: [['things-held.ts', '- d * d)) < FRAME) return now;', '- d * d)) < 1e9) return now;']] },
   { red: 'BACK', what: 'a frame that stays level as it was where one began', at: [['near.ts', 'this.held !== null ? this.held.stand(eye, this.F) :', 'this.held === undefined ? [0, 0, 0] :']] },
   { red: 'BACK', what: 'the dice thrown by the frame', at: [['things-made.ts', 'const c = name[1] as Class, [l,', '(land as any).seed = 7 + (Math.abs(Math.round(at[0] * 1e6)) % 9973); const c = name[1] as Class, [l,']] },
