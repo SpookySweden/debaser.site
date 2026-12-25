@@ -7,8 +7,8 @@ export { D, H, W };
  * half as fine: so together they never come round, and wherever one looks there is always a finer one under it.
  */
 export type Tile = { /** A potential for a growth of 1, in map widths² (its slope is the push). */ at: Float32Array; dim: readonly [number, number, number]; cell: number };
-/** `side`: squares each way. `cell`: how wide a tile's squares are; 0 is the block's own lattice. `more`: by how much every doubling adds to how strongly it is rippled (0: every size falls in at about the same time). `strong`: against the block's own at `at` waves a map. */
-export const TILE = { side: 64, cell: (k: number): number => 1 / 256 / (1 << k), more: 0.2, strong: 2.5, at: 40 };
+/** `side`: squares each way. `cell`: how wide a tile's squares are; 0 is the block's own lattice. `more`: by how much every doubling adds to how strongly it is rippled (0: every size falls in at about the same time). `strong`: against the block's own at `at` waves a map. `until`: from so many waves on it grows by `after` with every doubling (0: every size alike; less: what is finer was smoothed out by its own warmth). */
+export const TILE = { side: 64, cell: (k: number): number => 1 / 256 / (1 << k), more: 0.2, strong: 2.5, at: 40, until: 1e9, after: 0 };
 const TAU = 2 * Math.PI;
 /** `a` to the `b`, by sums that are the same in every browser once the helper has put its own in (`web-same.ts`; `**` is not). */
 export const pow = (a: number, b: number): number => Math.exp(b * Math.log(a));
@@ -17,7 +17,8 @@ const block = (k: number): number => (1.0e-3 * (1 + 2 * (k / TAU / 25) * (k / TA
 /** The strength of a wave of thickness, for a box of 1: the block's law as far as `at`, then steady. */
 export function strengthOf(k: number): number {
   const k0 = TAU * TILE.at;
-  return k <= k0 ? block(k) : TILE.strong * block(k0) * pow(k / k0, TILE.more - 3);
+  const k1 = TAU * TILE.until;
+  return k <= k0 ? block(k) : TILE.strong * block(k0) * pow(k / k0, TILE.more - 3) * (k > k1 ? pow(k / k1, TILE.after - TILE.more) : 1);
 }
 /** How much of a wave a tile's squares hold, squared (`heldBy` in `web-ripples.ts`). */
 const held = (k2: number, cell: number): number => (k2 >= (Math.PI / cell) * (Math.PI / cell) ? 0 : Math.exp(-0.25 * k2 * cell * cell));
