@@ -21,7 +21,7 @@ export type Station = { wide: number; w: number; h: number; /** Where the eye st
 export type TowardStep = { key: string; done: boolean; /** Nothing to be made: the web under the map isn't there. */ failed?: boolean; station: Station | null; /** With the first of them: the halo's stars. */ stars: Float32Array | null; ms: number };
 
 /** `wider`: a picture covers so much more than the window, for the way to the next is as long. */
-export const STATIONS = { wider: 1.3, step: Math.SQRT2, coarse: 4, fine: 5, dots: 700_000, mesh: 128 };
+export const STATIONS = { wider: 1.3, step: Math.SQRT2, coarse: 4, fine: 5, dots: 700_000, mesh: 128, stars: 0.35 };
 /** How the cloth is laid: of what is hot only the cold share shows as thread, and about the galaxy it is gone. */
 export const CLOTH = { cold: HAZE.half, rim: HALO.rim };
 /** For the benches: what the last way was made of. */
@@ -119,6 +119,8 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
     for (let i = 0; i < far.length; i += 1) {
       far[i] = lit[i * 4] > 0 ? far[i] / lit[i * 4] : 0.5;
       if (there < 1) for (let c = 0; c < 4; c += 1) lit[i * 4 + c] *= there;
+      // (Its small galaxies fainter than in the web alone: the one steered at is the brightest thing on its strand.)
+      for (let c = 2; c < 4; c += 1) lit[i * 4 + c] *= STATIONS.stars;
     }
     const seen: HaloEye = { ...eye, at: at.map((v) => v * ly), focal: w / 2 / lens, w: w1, h: h1, size: size * ly, wide: (wide * w1) / w };
     const before = new Float32Array(w1 * h1);

@@ -89,6 +89,7 @@ export function towardOver(pixels: Uint32Array, state: OmegaState, env: EngineEn
     its.towardPane(pixels, state, env, palette, way);
     return;
   }
+  its.towardAway();
   const soon = its.towardSoon === undefined ? null : its.waySoon(state);
   if (soon !== null) its.towardSoon?.(state, env, soon);
 }

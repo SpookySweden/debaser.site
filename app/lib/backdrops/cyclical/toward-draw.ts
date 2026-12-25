@@ -137,45 +137,67 @@ export function hazeSeen({ at: list, wide: cell }: Haze, { at, right, down, ahea
   return { lit, w: w4, h: h4 };
 }
 /** Both hazes laid on: the web's, and the galaxy's own thin hot gas, warm, wide, thinning as a halo's does. `outer`, `inner`: its inks. */
-export function hazeOver(px: Uint32Array, { at, right, down, w, h, focal, size, wide }: HaloEye, halo: number, outer: Ink, inner: Ink, much: number, web: { lit: Float32Array; w: number; h: number; /** Made from farther off or nearer: so many times wider a picture, of so many cells (`from`). */ grows?: number; from?: readonly [number, number] } | null): void {
-  const { core, by, much: most, from, to } = DRAWN.haze;
+export function hazeOver(px: Uint32Array, { at, right, down, w, h, focal, size, wide }: HaloEye, halo: number, outer: Ink, inner: Ink, much: number, web: { lit: Float32Array; w: number; h: number; /** Made from farther off or nearer: so many times wider a picture, about so many cells (`from`, twice the galaxy's place in it). */ grows?: number; from?: readonly [number, number] } | null): void {
+  const { core, by, much: most, from, to, web: webs } = DRAWN.haze;
   const comes = ease(Math.log2(3.6e6 / wide) / 2.2) * much * most;
   const c = core * (halo / 7.2e5);
   // (Where the galaxy is on the screen.)
   const [cx, cy] = [w / 2 - (at[0] * right[0] * focal) / size, h / 2 - (at[1] * down[1] * focal) / size];
   const [grows, from1] = [web?.grows ?? 1, web?.from ?? [w, h]];
-  // (How bright by how thick: read off a table, for it is asked for every cell.)
-  const glow = new Float32Array(256);
-  for (let i = 0; i < 256; i += 1) glow[i] = DRAWN.haze.web * Math.pow(Math.max(0, Math.min(1, (i / 8 - 12 - from) / (to - from))), 1.7);
-  for (let y = 0, i = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, i += 1) {
+  // (Nothing in it has an edge: worked out on every fourth cell, and evenly between. Two numbers: how much, and that times how warm.)
+  const [w4, h4] = [(w >> 2) + 2, (h >> 2) + 2];
+  if (SMOKE.at.length < w4 * h4 * 2) SMOKE.at = new Float32Array(w4 * h4 * 2);
+  const net = SMOKE.at;
+  for (let j = 0, o = 0; j < h4; j += 1) for (let i = 0; i < w4; i += 1, o += 2) {
+    const [x, y] = [i * 4 + 0.5 - cx, j * 4 + 0.5 - cy];
     let v = 0;
     let t = 0.15;
     if (comes > 0) {
-      const r = (Math.sqrt((x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - cy) * (y + 0.5 - cy)) / focal) * size;
+      const r = (Math.sqrt(x * x + y * y) / focal) * size;
       v = comes * Math.exp(-by * Math.log(1 + (r / c) * (r / c)));
       t = 1 / (1 + (r / c) * 0.8);
     }
     if (web !== null) {
-      const a = Math.max(0, Math.min(web.w - 1.001, (from1[0] / 2 + (x - cx) / grows) / 4));
-      const b = Math.max(0, Math.min(web.h - 1.001, (from1[1] / 2 + (y - cy) / grows) / 4));
-      const [k, j] = [a | 0, b | 0];
-      const o = j * web.w + k;
-      const [p, q] = [a - k, b - j];
-      const m = (web.lit[o] * (1 - p) + web.lit[o + 1] * p) * (1 - q) + (web.lit[o + web.w] * (1 - p) + web.lit[o + web.w + 1] * p) * q;
-      if (m > 1e-3) {
-        const g = glow[Math.max(0, Math.min(255, Math.floor((Math.log2(m) + 12) * 8)))];
-        t = (t * v + 0.3 * g) / Math.max(1e-6, v + g);
-        v = 1 - (1 - v) * (1 - g);
-      }
+      const a = Math.max(0, Math.min(web.w - 1.001, (from1[0] / 2 + x / grows) / 4));
+      const b = Math.max(0, Math.min(web.h - 1.001, (from1[1] / 2 + y / grows) / 4));
+      const [k, l] = [a | 0, b | 0];
+      const q = l * web.w + k;
+      const [p, r] = [a - k, b - l];
+      const m = (web.lit[q] * (1 - p) + web.lit[q + 1] * p) * (1 - r) + (web.lit[q + web.w] * (1 - p) + web.lit[q + web.w + 1] * p) * r;
+      const g = m > 1e-3 ? webs * Math.pow(Math.max(0, Math.min(1, (Math.log2(m) - from) / (to - from))), 1.7) : 0;
+      t = (t * v + 0.3 * g) / Math.max(1e-6, v + g);
+      v = 1 - (1 - v) * (1 - g);
     }
-    const s = Math.floor(v * 32 + BAYER[(y & 3) * 4 + (x & 3)]) / 32;
-    if (s > 0) px[i] = laidOver(px[i], [0, 1, 2].map((n) => outer[n] + (inner[n] - outer[n]) * t) as unknown as Ink, s);
+    net[o] = v;
+    net[o + 1] = v * t;
+  }
+  const [a0, a1, a2] = outer;
+  const [b0, b1, b2] = [inner[0] - a0, inner[1] - a1, inner[2] - a2];
+  for (let y = 0, i = 0; y < h; y += 1) {
+    const f = (y & 3) / 4;
+    const row = (y >> 2) * w4 * 2;
+    const under = row + w4 * 2;
+    const bayer = (y & 3) * 4;
+    for (let x = 0; x < w; x += 1, i += 1) {
+      const o = (x >> 2) * 2;
+      const e = (x & 3) / 4;
+      const v = (net[row + o] * (1 - e) + net[row + o + 2] * e) * (1 - f) + (net[under + o] * (1 - e) + net[under + o + 2] * e) * f;
+      const s = ((v * 32 + BAYER[bayer + (x & 3)]) | 0) / 32;
+      if (s <= 0) continue;
+      const t = ((net[row + o + 1] * (1 - e) + net[row + o + 3] * e) * (1 - f) + (net[under + o + 1] * (1 - e) + net[under + o + 3] * e) * f) / v;
+      const was = px[i];
+      const [r0, g0, l0] = [was & 255, (was >>> 8) & 255, (was >>> 16) & 255];
+      const [r1, g1, l1] = [r0 + (a0 + b0 * t - r0) * s, g0 + (a1 + b1 * t - g0) * s, l0 + (a2 + b2 * t - l0) * s];
+      px[i] = (0xff000000 | ((l1 > l0 ? l1 : l0) << 16) | ((g1 > g0 ? g1 : g0) << 8) | (r1 > r0 ? r1 : r0)) >>> 0;
+    }
   }
 }
+const SMOKE = { at: new Float32Array(0), light: new Float32Array(0), ink: new Uint8Array(0) };
 /** The stars of its dwarfs and torn streams. `inks`: blue, white, amber, rose. Far off a whole dwarf is one mark, as bright as it is near. */
 export function starsOver(px: Uint32Array, { stars }: Pick<Halo, 'stars'>, { at, right, down, ahead, focal, w, h, size, wide }: HaloEye, inks: readonly Ink[]): void {
-  const light = new Float32Array(w * h);
-  const ink = new Uint8Array(w * h);
+  if (SMOKE.light.length !== w * h) Object.assign(SMOKE, { light: new Float32Array(w * h), ink: new Uint8Array(w * h) });
+  const { light, ink } = SMOKE;
+  light.fill(0);
   // (From where the galaxy is a mark they would lie round it as a ring, brighter than it: there they are gone.)
   const arcs = ease(Math.log2(3.4e6 / wide) / 1.3);
   // (A star is worth less the wider the picture: a dwarf's many then fall into one cell and add up to a mark.)

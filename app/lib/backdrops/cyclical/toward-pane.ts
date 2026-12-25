@@ -6,7 +6,7 @@ import { wideOf as haloWide, type Age, type Galaxy } from './toward-halo';
 import { inkDepth, STATIONS, type Station, type TowardAsked } from './toward-make';
 import { inLight, inMaps } from './toward-pull';
 import type { Way } from './toward-way';
-import { underGoes } from './under-pane';
+import { PANE as UNDER, underGoes } from './under-pane';
 import { newCaster, type Caster } from './web-cast';
 import { ease } from './web-ripples';
 import { HOUR } from './web-words';
@@ -32,7 +32,12 @@ export const PANE = {
 type There = { station: Station; age: number };
 type Pane = { key: string; way: string; minute: number; off: readonly [number, number]; asked: TowardAsked; done: boolean; out: boolean; failed: number; there: There[]; before: There[]; stars: Float32Array | null; tick: number; caster: Caster; web: Uint32Array };
 let pane: Pane | null = null;
-export const endToward = (): void => void (pane = null);
+export const endToward = (): void => {
+  pane = null;
+  UNDER.left = 1;
+};
+/** On the map, or among the galaxy's stars: the web under the map is whole again. */
+export const towardAway = (): void => void (UNDER.left = 1);
 /** Something is still to come. */
 export const towardMakes = (): boolean => pane !== null && !pane.done;
 /** For the benches. */
@@ -80,6 +85,8 @@ function byOf(it: Station, at: readonly number[], size: number, focal: number, w
 export function towardSoon(state: OmegaState, env: EngineEnv, way: Way): void {
   const { w, h } = env;
   const minute = state.cosmos.rails.f * 60;
+  // (Before the map's last zoom the web under it is all there; past that `towardPane` says how much.)
+  UNDER.left = 1;
   if (minute < HOUR.from || minute >= HOUR.to) return;
   const off = [way.centre.x - w / 2, way.centre.y - h / 2] as const;
   const name = `${state.cosmos.u} ${state.cosmos.n} ${way.dot} ${w} ${h}`;
@@ -112,6 +119,8 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
   if (pane === null) return;
   const its = pane;
   const share = towardShare(way);
+  // (One web, not two: what this one has taken over the other no longer lays.)
+  UNDER.left = 1 - share;
   if (share <= 0) return;
   const lens = its.asked.lens;
   const size = inMaps(way.wide) / (2 * lens);
@@ -149,16 +158,20 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
   // (Light over light: the map's own galaxies and the one steered at stand in it.)
   const s = Math.round(share * 256);
   const floor = ground >>> 0;
+  const [g0, g1, g2] = [floor & 255, (floor >>> 8) & 255, (floor >>> 16) & 255];
   for (let i = 0; i < web.length; i += 1) {
-    const v = web[i] >>> 0;
+    const v = web[i];
     if (v === floor) continue;
-    const under = pixels[i] === 0 ? floor : pixels[i] >>> 0;
-    let to = 0xff000000;
-    for (let c = 0; c < 24; c += 8) {
-      const [a, b, g] = [(under >>> c) & 255, (v >>> c) & 255, (floor >>> c) & 255];
-      const its2 = g + (((b - g) * s) >> 8);
-      to |= (its2 > a ? its2 : a) << c;
+    const under = pixels[i];
+    let [a, b, c] = [g0, g1, g2];
+    if (under !== 0) {
+      a = under & 255;
+      b = (under >>> 8) & 255;
+      c = (under >>> 16) & 255;
     }
-    pixels[i] = to >>> 0;
+    const x = g0 + ((((v & 255) - g0) * s) >> 8);
+    const y = g1 + ((((v >>> 8) & 255) - g1) * s >> 8);
+    const z = g2 + ((((v >>> 16) & 255) - g2) * s >> 8);
+    pixels[i] = (0xff000000 | ((z > c ? z : c) << 16) | ((y > b ? y : b) << 8) | (x > a ? x : a)) >>> 0;
   }
 }
