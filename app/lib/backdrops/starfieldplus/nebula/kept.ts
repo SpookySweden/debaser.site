@@ -39,6 +39,8 @@ export type Tile = Frame & {
   readonly kh: number;
   /** (Only till the tiles round you are joined: how much was seen at each knot.) */
   readonly much?: Float32Array;
+  /** Of a picture from outside: its depths ever smoother, for when it is bent (`steady`). Made where the picture is, by the helper. */
+  readonly levels?: readonly Level[];
 };
 /** Knots along the side of a tile round you. */
 const ROUND_KNOTS = 13;
@@ -257,7 +259,15 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
     under[at] = (whole0 === 0 ? 0 : onPage(mix(ground, hue, (whole0 / TONES) * paled[at]), ground) & 0xffffff) | (Math.round(Math.max(0, Math.min(1, (tone - whole0 - clear / 2) / (1 - clear))) * 255) << 24);
     over[at] = second | (hides << 24);
   }
-  return { ...f, under, over, near: flat ? sums : knotted(sums, weighs, kw, kh, f.plane), much: flat ? weighs : undefined, kw, kh };
+  const made: Tile = { ...f, under, over, near: flat ? sums : knotted(sums, weighs, kw, kh, f.plane), much: flat ? weighs : undefined, kw, kh };
+  if (flat || kw < 2 || kh < 2) return made;
+  // (Here and not on the page: there it was work in five pictures for every one that came, at rest too, and three milliseconds of the dearest of them on a laptop, 2026-12-25.)
+  const levels: Level[] = [];
+  for (let n = 0; n <= SMOOTHEST; n += 1) {
+    levelAt(made, levels, n);
+    yield;
+  }
+  return { ...made, levels };
 }
 /** The knots made smooth, and those with nothing at them given what their neighbours have (none has any: the cloud's middle). */
 function knotted(sums: Float32Array, weighs: Float32Array, kw: number, kh: number, plane: number): Float32Array {
@@ -421,14 +431,14 @@ export class Stand implements From {
 }
 export class Piece implements Tile {
   nx: number; ny: number; nz: number; rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; plane: number; left: number; low: number; wide: number; high: number; w: number; h: number; kw: number; kh: number;
-  under: Int32Array; over: Int32Array; near: Float32Array;
+  under: Int32Array; over: Int32Array; near: Float32Array; levels: readonly Level[] | undefined;
   constructor(t: Tile, near = t.near) {
     this.nx = 0.5; this.ny = 0.5; this.nz = 0.5;
     this.rx = 0.5; this.ry = 0.5; this.rz = 0.5;
     this.ux = 0.5; this.uy = 0.5; this.uz = 0.5;
     this.plane = 0.5; this.left = 0.5; this.low = 0.5; this.wide = 0.5; this.high = 0.5;
     this.w = t.w; this.h = t.h; this.kw = t.kw; this.kh = t.kh;
-    this.under = t.under; this.over = t.over; this.near = near;
+    this.under = t.under; this.over = t.over; this.near = near; this.levels = near === t.near ? t.levels : undefined;
     this.nx = t.nx; this.ny = t.ny; this.nz = t.nz;
     this.rx = t.rx; this.ry = t.ry; this.rz = t.rz;
     this.ux = t.ux; this.uy = t.uy; this.uz = t.uz;
@@ -586,6 +596,7 @@ type Steadied = { levels: Level[]; x: number; y: number; z: number; tiles: reado
 const steadied = new WeakMap<readonly Tile[], Steadied>();
 /** A picture's depths, each time twice as widely smoothed as the last (the first: as they are). */
 const WIDEST = 8;
+const SMOOTHEST = 4;
 /** (How many of those were made, all told: the checks read how many come in one picture.) */
 export const LEVELS = { made: 0 };
 function levelAt(t: Tile, levels: Level[], n: number): Level {
@@ -659,18 +670,11 @@ function drawnOut(t: Tile, { near, steep, top, low, high }: Level, dx: number, d
   }
   return Math.sqrt(most);
 }
-/** Made for a picture that lies ready, one a call, so none is left to make in the picture that first bends it (all of them in one, beside its first laying, were a hitch). Whether there was one to make. */
-export function readied(tiles: readonly Tile[]): boolean {
-  const t = tiles[0];
-  if (t === undefined || t.plane === 0 || t.kw < 2 || t.kh < 2) return false;
-  const { levels } = steadiedOf(tiles);
-  if (2 ** (levels.length - 2) >= WIDEST) return false;
-  drawnOut(t, levelAt(t, levels, levels.length), 0, 0, 0);
-  return true;
-}
 function steadiedOf(tiles: readonly Tile[]): Steadied {
   let mine = steadied.get(tiles);
-  if (mine === undefined) steadied.set(tiles, (mine = { levels: [], x: NaN, y: NaN, z: NaN, tiles, own: [] }));
+  // (Its own levels, if they are of these depths. Without any they are made as they are wanted.)
+  const its = tiles[0].levels;
+  if (mine === undefined) steadied.set(tiles, (mine = { levels: its !== undefined && its[0].near === tiles[0].near ? [...its] : [], x: NaN, y: NaN, z: NaN, tiles, own: [] }));
   return mine;
 }
 function steady(c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number): readonly Tile[] {
