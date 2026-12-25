@@ -22,7 +22,7 @@ export const roundOf = (depth: number, way: number): { leaves: number; along: nu
 /** Every fourth leaf (of those there are: every `stands`th) comes first and stands for four till the others are there, then every second, then the rest: so a picture is whole after a quarter of the work, and gets finer. */
 export const rankOf = (number: number, stands: number): number => (number % (4 * stands) === 0 ? 0 : number % (2 * stands) === 0 ? 1 : 2);
 /** WHERE MANY FALL INTO ONE PLACE, a great rope, every second is enough, or every fourth, and so on: one behind the other they are a wash, and nobody can tell them apart. And there each is pressed together so much that it needs fewer dots. No more than so many leaves, of so many squares each. */
-const CROWD = { leaves: 10, blocks: 500 };
+export const CROWD = { leaves: 10, blocks: 500 };
 /** The leaves of a run that end in its ball, by their rank and in that the ones with most to show first. `wide`: the run's picture (map widths). */
 export function leavesOf(run: Pick<Run, 'q' | 'r' | 'd' | 'dots'>, depth: number, wide: number, way: number, reach = LEAF.reach): Leaf[] {
   const { q, r, d, dots } = run;

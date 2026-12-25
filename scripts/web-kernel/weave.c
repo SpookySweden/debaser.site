@@ -102,7 +102,7 @@ OUT void sliced(const float *in, int cells, int slices, float *lit, float *far) 
 /** IN A GREAT HEAP what is near takes the light of what is behind (lane C's law, `HAZE` in Temp/WEAVE-C/look.py): all light is divided by one and how thick matter lies on average `r` cells about, against `haze`. So the thickest keeps its drawing; where little lies nothing changes. `room`: two numbers a cell. */
 OUT void hazed(float *lit, int w, int h, int r, float haze, float *room) {
   float *a = room, *b = room + w * h; for (int i = 0; i < w * h; i += 1) a[i] = lit[i * 4]; const float by = 1.0f / (2 * r + 1);
-  for (int pass = 0; pass < 2; pass += 1) {
+  for (int pass = 0; pass < 3; pass += 1) {
     for (int y = 0; y < h; y += 1) { const float *p = a + y * w; float *q = b + y * w, s = p[0] * (r + 1); for (int x = 1; x <= r; x += 1) s += p[x < w ? x : w - 1]; for (int x = 0; x < w; x += 1) { q[x] = s * by; s += p[x + r + 1 < w ? x + r + 1 : w - 1] - p[x - r > 0 ? x - r : 0]; } }
     for (int x = 0; x < w; x += 1) { float s = b[x] * (r + 1); for (int y = 1; y <= r; y += 1) s += b[(y < h ? y : h - 1) * w + x]; for (int y = 0; y < h; y += 1) { a[y * w + x] = s * by; s += b[(y + r + 1 < h ? y + r + 1 : h - 1) * w + x] - b[(y - r > 0 ? y - r : 0) * w + x]; } }
   }
