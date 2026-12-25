@@ -1,0 +1,11 @@
+dots in all cloths: 76.0 million
+384 cells wide, depth 1: 728 ms, of it laying the cloth 369 ms
+384 cells wide, depth 2: 531 ms, of it laying the cloth 155 ms
+384 cells wide, depth 3: 1461 ms, of it laying the cloth 701 ms
+384 cells wide, depth 4: 1865 ms, of it laying the cloth 733 ms
+384 cells wide, depth 5: 2366 ms, of it laying the cloth 1047 ms
+600 cells wide, depth 1: 867 ms, of it laying the cloth 350 ms
+600 cells wide, depth 2: 951 ms, of it laying the cloth 310 ms
+600 cells wide, depth 3: 1810 ms, of it laying the cloth 877 ms
+600 cells wide, depth 4: 2704 ms, of it laying the cloth 1221 ms
+600 cells wide, depth 5: 3745 ms, of it laying the cloth 2131 ms

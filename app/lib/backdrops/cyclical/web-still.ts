@@ -1,0 +1,136 @@
+import { laidOut, type Cloth, type Net } from './web-net';
+import { goneAt, halfOf, holdLeaf, holdNone, join, sharesOf, slicesOf, THROW, throwWoven, type Held } from './web-throw';
+import { newWeaveRoom, type WeaveRoom, type Woven } from './web-weave';
+import { newRoom, type Room } from './web-zoom';
+
+/**
+ * THE WEB AT REST: a picture made of the cloth itself and not of points, by a helper of its own, for exactly the view one rests at. Every piece of cloth is laid over all the cells it covers, so a hollow is a net and no grain, and
+ * a rope is woven. It takes a second or two; the page then goes over into it (`web-near.ts`), and at the first move back to its points.
+ * What comes back is no picture yet but four numbers a cell, the same as the points lay down when one moves: matter (even matter is 1), heat times matter, and the galaxies' light and that times their dice. The page inks both alike.
+ */
+export type View = { /** In map widths: the eye's three ways. */ right: readonly number[]; down: readonly number[]; ahead: readonly number[]; lens: number; /** How far off what one looks at is. */ size: number; w: number; h: number; /** How deep one looks (`depthOf`). */ depth: number; /** How finely (1: as at rest). */ fine: number };
+/** A cloth in a view: which, how wide a picture its depth is made for, where the eye stands from its middle, how far on its way it is, and the ball it is drawn in, or beyond (`ball` less than nothing). */
+export type Piece = { id: number; width: number; at: readonly number[]; runs: number; middle: readonly number[]; ball: number };
+/** `half`: how deep the layer in full light is, before and behind, in widths of the picture. `gap`: a bright galaxy to a cube of even matter so wide (map widths). `shine`: how bright they are, by depth. `finest`: into how many places a width of even matter is cut. */
+export const LAYER = { half: 0.1, gap: 1 / 2800, shine: [0, 0, 0, 0, 1.1, 2, 2], finest: 220, less: 0.36, top: 16, most: 28, /** So many places are cut at the most at rest: where rope fills the picture, each piece is hidden among a hundred others and may be coarser. */ places: 7e6 };
+/** Between two depths. */
+export const byDepth = (list: readonly number[], depth: number): number => {
+  const d = Math.max(1, Math.min(list.length - 1, depth));
+  const k = Math.min(list.length - 2, Math.floor(d));
+  return list[k] + (list[k + 1] - list[k]) * (d - k);
+};
+/** A galaxy to so much even matter (map widths, one way), where the picture is so wide: from farther off than the fourth depth the few brightest stand for all. */
+export const gapOf = (width: number): number => Math.max(LAYER.gap, width / 32);
+/** What the kernel is told of an eye. `parent`: how wide a run's parent is (map widths). */
+export function toldOf({ right, down, ahead, lens, size, w, h, depth }: View, { at, middle, ball }: Piece, parent: number): Float32Array {
+  const width = 2 * lens * size;
+  const focal = w / 2 / lens;
+  const mass = parent * parent * parent;
+  const shine = byDepth(LAYER.shine, depth);
+  const gap = gapOf(width);
+  // (Even matter in the layer weighs 1 in a cell: the layer's falling off to its ends leaves three quarters of it.)
+  return Float32Array.from([...at, ...right, ...down, ...ahead, focal, size * 0.1, size - LAYER.half * width, 1 / (2 * LAYER.half * width), (mass * focal * focal) / (1.5 * LAYER.half * width), shine > 0 ? mass / (gap * gap * gap) : 0, shine, w / 2, h / 2, ...middle, ball]);
+}
+/**
+ * THE DOOR: how a cloth is drawn, behind one name (`docs/lanes/web-fidelity/DOOR.md`). `lay` adds a cloth, as it is seen, to four numbers a cell (`lit`: matter, even matter in the layer being 1; heat times matter; its galaxies' light; that times their dice) and to `far` (how deep in the layer, 0 to 1, times matter).
+ * `make`, if there is one, is asked once when a cloth comes, and what it hands back is given to every `lay` of that cloth: whatever is dear and the same from every side belongs there.
+ */
+export type Seen = { room: Room; /** The net, in the kernel. */ net: number; cloth: Cloth; made: unknown; piece: Piece; view: View; lit: number; far: number };
+export type Weaver = { make?: (cloth: Cloth, room: Room, net: number) => unknown; lay: (seen: Seen) => void };
+export const WEAVER: { now: Weaver } = { now: { lay: (seen) => layThick(seen) } };
+export type StillAsked = { /** The net, told once; a cloth, told once each by a number of its own, and which of them are still wanted. */ net?: Net; cloth?: { id: number; its: Cloth }; live?: readonly number[]; /** A leaf of a patch, woven (`web-loom.ts`); `stage`: so far that way of it has come (`web-loom.ts`). */ leaf?: { name: number; wide: number; woven: Woven; way: number; stage: number }; /** The pieces are to be drawn of their leaves; how deep each patch lies. */ woven?: readonly number[]; view?: View; /** The cloths in it, the finest first: where it ends the coarser goes on. */ pieces?: readonly Piece[] };
+/** How thick matter lies in the thinnest tenth of a picture (doublings over even matter). */
+export function thinnest(lit: Float32Array): number {
+  const some = new Float32Array(Math.floor(lit.length / 28));
+  for (let i = 0; i < some.length; i += 1) some[i] = lit[i * 28];
+  some.sort();
+  return Math.log2((some[Math.floor(some.length * 0.1)] ?? 0) + 0.02);
+}
+export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: Float32Array; ms: number; deep?: number; least?: number } | null {
+  const leaves = new Map<number, { held: Held; there: boolean[] }>();
+  let loose: WeaveRoom | null = null;
+  let room: Room | null = null;
+  let net = 0;
+  const cloths = new Map<number, { its: Cloth; made: unknown }>();
+  return ({ net: told, cloth, live, leaf, woven, view, pieces = [] }) => {
+    room ??= newRoom(1024);
+    if (told !== undefined) {
+      net = room.take(told.at.byteLength);
+      new Float32Array(room.memory.buffer, net, told.at.length).set(told.at);
+    }
+    if (cloth !== undefined) cloths.set(cloth.id, { its: cloth.its, made: WEAVER.now.make?.(cloth.its, room, net) });
+    if (live !== undefined) for (const its of [cloths, leaves]) for (const id of its.keys()) if (!live.includes(id)) its.delete(id);
+    if (leaf !== undefined && (live !== undefined || cloths.has(leaf.name))) {
+      const its = leaves.get(leaf.name) ?? { held: holdNone(leaf.wide), there: [false, false, false] };
+      leaves.set(leaf.name, its);
+      holdLeaf(its.held, leaf.woven);
+      its.held.stage[leaf.way] = leaf.stage;
+      its.there[leaf.way] = leaf.stage >= 0;
+    }
+    if (view !== undefined && woven !== undefined) {
+      const t1 = performance.now();
+      loose ??= newWeaveRoom(256);
+      const into = slicesOf(loose, view.w, view.h);
+      const [bright, off] = [new Float32Array(view.w * view.h * 4), new Float32Array(view.w * view.h)];
+      const width = 2 * view.lens * view.size;
+      const deep = 2 * Math.max(THROW.half, ...pieces.map((piece, i) => halfOf((piece.width / width) * (4 >> Math.max(0, Math.min(...(leaves.get(piece.id)?.held.stage.filter((s) => s >= 0) ?? [2]), 2))), goneAt(view.depth, woven[i]))));
+      pieces.forEach((piece, i) => {
+        const its = leaves.get(piece.id);
+        const before = leaves.get(pieces[i + 1]?.id ?? -1);
+        if (its !== undefined && before !== undefined && its.held.leaves.some((it) => !it.joined)) join(its.held, before.held);
+        if (its !== undefined) throwWoven(its.held, into, piece, view, goneAt(view.depth, woven[i]), sharesOf(view.ahead, its.there), deep);
+      });
+      into.put(bright, off);
+      for (let i = 0; i < off.length; i += 1) off[i] = bright[i * 4] > 0 ? off[i] / bright[i * 4] : 0.5;
+      return { lit: bright, far: off, ms: performance.now() - t1, deep, least: thinnest(bright) };
+    }
+    if (view === undefined || net === 0 || !cloths.has(pieces[0]?.id ?? -1)) return null;
+    const t0 = performance.now();
+    const { memory } = room;
+    const start = room.mark();
+    const cells = view.w * view.h;
+    const lit = room.take(cells * 16);
+    const far = room.take(cells * 4);
+    new Float32Array(memory.buffer, lit, cells * 4).fill(0);
+    new Float32Array(memory.buffer, far, cells).fill(0);
+    for (const piece of pieces) {
+      const its = cloths.get(piece.id);
+      if (its !== undefined) WEAVER.now.lay({ room, net, cloth: its.its, made: its.made, piece, view, lit, far });
+    }
+    const out = new Float32Array(memory.buffer, lit, cells * 4).slice();
+    const deep = new Float32Array(memory.buffer, far, cells).slice();
+    for (let i = 0; i < cells; i += 1) deep[i] = out[i * 4] > 0 ? deep[i] / out[i * 4] : 0.5;
+    room.back(start);
+    return { lit: out, far: deep, ms: performance.now() - t0 };
+  };
+}
+/** The cloth of a run itself, every piece between eight dots: what is drawn until another weaver takes its place. */
+function layThick({ room, net, cloth: its, piece, view, lit, far }: Seen): void {
+  const { run, memory } = room;
+  const across = 2 * view.lens * view.size;
+  const mark = room.mark();
+  const laid = laidOut(room, net, its, piece.width, piece.runs);
+  const e = room.take(112);
+  new Float32Array(memory.buffer, e, 25).set(toldOf(view, piece, its.d * its.r));
+  // How thick it lies about each piece: laid into squares, a 40th of the picture wide.
+  const side = 64;
+  const cell = (1.6 * across) / side;
+  const mesh = room.take(32);
+  new Int32Array(memory.buffer, mesh, 4).set([side, side, side, 0]);
+  new Float32Array(memory.buffer, mesh + 16, 4).set([...[0, 1, 2].map((c) => piece.at[c] + view.ahead[c] * view.size - (cell * side) / 2), 1 / cell]);
+  const thick = room.take(side * side * side * 4);
+  const cut = room.take(laid.parents);
+  const dots = room.take(its.dots.byteLength);
+  new Float32Array(memory.buffer, dots, its.dots.length).set(its.dots);
+  const fine = (its.d * its.r * LAYER.finest * view.fine) / across;
+  run.laid(mesh, dots, its.dots.length / 4, (its.d / cell) * (its.d / cell) * (its.d / cell), thick);
+  const most = LAYER.places * view.fine;
+  let by = fine;
+  for (let i = 0; i < 4; i += 1) {
+    const all = run.sought(laid.carrier, laid.q, laid.parents, e, view.w, view.h, mesh, thick, by, LAYER.less, LAYER.top, cut);
+    if (all <= most) break;
+    by *= 0.9 * Math.cbrt(most / all);
+  }
+  run.weft(laid.carrier, laid.q, cut, laid.parents, e, view.w, view.h, lit, far, LAYER.most, fine, LAYER.top);
+  room.back(mark);
+}

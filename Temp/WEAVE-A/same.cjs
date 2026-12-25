@@ -1,0 +1,5 @@
+// The maker beside lane C's own: one cloth, dot by dot, and where the time goes. node same.cjs <webs folder> 4-0 [their.f32] [key=value ...]
+"use strict";
+const fs = require("fs"), M = require("./maker.cjs"), [, , webs, name, theirs, ...more] = process.argv, c = JSON.parse(fs.readFileSync(`${__dirname}/cloths.json`))[name], room = M.newRoom(), web = M.webOf(`${webs}/n${name[0]}`);
+const g = M.gather(room, web, { ...c, ...Object.fromEntries(more.map((v) => v.split("=")).map(([a, b]) => [a, +b])) }); console.log(`${name}: ${g.ns} x ${g.nt}, ${(g.P.length / 4e6).toFixed(2)} million dots of it, ${(g.ms / 1000).toFixed(1)} s, ${(g.squares / 1e6).toFixed(0)} million squares, ${(g.most / 2 ** 20).toFixed(0)} MB`); for (const [k, v] of Object.entries(g.T)) console.log(`  ${k.padEnd(26)} ${(v / 1000).toFixed(2)} s`);
+if (process.env.OUT) { const [a, v] = M.sheet(g); fs.writeFileSync(process.env.OUT, Buffer.from(a.buffer)); fs.writeFileSync(`${process.env.OUT}v`, Buffer.from(v.buffer)); } process.exit(0);
