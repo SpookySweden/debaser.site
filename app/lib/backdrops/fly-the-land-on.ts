@@ -356,7 +356,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   let empty: ImageData | null = null, bytes = new Uint8Array(0);
   /** THE CARD'S OWN BALL, at its turn among the things of the page: what the card has drawn is read back into the page's cells, so what lies before it is drawn over it. False: there is no card, or its land isn't laid yet. */
   const byCard = (d: From, look: Look, r: number, pixels: Uint32Array, w: number, h: number): boolean => {
-    if (files === null || prepared === null) return false;
+    if (files === null || prepared === null || (over !== null && on !== prepared)) return false; // (Never from another world's ground: the card has one land at a time.)
     if (prepared !== on || round === null) round = over_(prepared, look);
     const drawer = round, up = (Math.hypot(...d.at) - 1) * RADIUS, aside = (d.cx - w / 2) * d.cell, below = (d.cy - h / 2) * d.cell; drawer.look = look;
     if (drawer.helpers === null && boot !== null && source !== null) drawer.helpers = new LandHelpers(source, boot.startLand);
@@ -391,11 +391,15 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     ink(world) {
       if (dead || sheet === null || !world || world !== prepared || stood === null) return null;
       if (point !== null) return point;
-      const d = before({ ...stood, cx: POINT + 1, cy: POINT + 1, r: POINT, away: Math.max(60, stood.away), camera: undefined }), side = 2 * POINT + 2, cells = new Uint32Array(side * side); drawAfar(cells, side, side, sheet, lookNow(litOver(unit(d.at), d.sun, 60), d.sun, d.ahead, stood.palette, heat, world.thick), d);
-      const { lx, ly, lz } = stood, l = Math.hypot(lx, ly, lz) || 1, sum = [0, 0, 0]; let many = 0;
-      for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1) {
-        const c = cells[y * side + x], u = (x + 0.5 - side / 2) / POINT, v = (y + 0.5 - side / 2) / POINT, deep = 1 - u * u - v * v; if (c === 0 || deep <= 0 || u * lx + v * ly - Math.sqrt(deep) * lz < 0.13 * l) continue;
-        sum[0] += c & 255; sum[1] += (c >>> 8) & 255; sum[2] += (c >>> 16) & 255; many += 1;
+      // (Nine times over, a third of a cell aside each time: by one alone the point changed its colour whenever a single cell of the small ball went from sea to land.)
+      const { lx, ly, lz } = stood, l = Math.hypot(lx, ly, lz) || 1, side = 2 * POINT + 4, cells = new Uint32Array(side * side), sum = [0, 0, 0]; let many = 0;
+      for (let k = 0; k < 9; k += 1) {
+        const cx = POINT + 1.5 + (k % 3) / 3, cy = POINT + 1.5 + Math.floor(k / 3) / 3, d = before({ ...stood, cx, cy, r: POINT, away: Math.max(60, stood.away), camera: undefined }); cells.fill(0);
+        drawAfar(cells, side, side, sheet, lookNow(litOver(unit(d.at), d.sun, 60), d.sun, d.ahead, stood.palette, heat, world.thick), d);
+        for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1) {
+          const c = cells[y * side + x], u = (x + 0.5 - cx) / POINT, v = (y + 0.5 - cy) / POINT, deep = 1 - u * u - v * v; if (c === 0 || deep <= 0 || u * lx + v * ly - Math.sqrt(deep) * lz < 0.13 * l) continue;
+          sum[0] += c & 255; sum[1] += (c >>> 8) & 255; sum[2] += (c >>> 16) & 255; many += 1;
+        }
       }
       return many === 0 ? null : (point = pixel(Math.round(sum[0] / many), Math.round(sum[1] / many), Math.round(sum[2] / many)));
     },

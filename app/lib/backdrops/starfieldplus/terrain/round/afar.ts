@@ -22,9 +22,9 @@ export const SAMPLES = SIZES.reduce((s, n) => s + 6 * n * n, 0);
 const BALL = { steep: 60, rim: 2.8 } as const;
 
 /** The sixteen inks in four bits: PAPER's names without its gaps. */
-const OF16 = PAPER.map((n, k) => (n === '' ? -1 : k)).filter((k) => k >= 0), TO16 = PAPER.map((_, k) => OF16.indexOf(k));
+const OF16 = Uint8Array.from(PAPER.map((n, k) => (n === '' ? -1 : k)).filter((k) => k >= 0)), TO16 = PAPER.map((_, k) => OF16.indexOf(k));
 /** A slope's six bits, as the card's sheet has its eight: finer where it is small, up to 0.3. */
-const MOST = 0.3, lean6 = (g: number): number => Math.round(Math.sign(g) * Math.sqrt(Math.min(Math.abs(g), MOST) / MOST) * 31) + 32, leanOf6 = Array.from({ length: 64 }, (_, k) => { const x = (k - 32) / 31; return x * Math.abs(x) * MOST; });
+const MOST = 0.3, lean6 = (g: number): number => Math.round(Math.sign(g) * Math.sqrt(Math.min(Math.abs(g), MOST) / MOST) * 31) + 32, LEAN = Float64Array.from({ length: 64 }, (_, k) => { const x = (k - 32) / 31; return x * Math.abs(x) * MOST; });
 /** How far the coast is: sixteenths of a sample of level 0. */
 const FINE = 16;
 
@@ -136,15 +136,15 @@ export function fromDisc(cx: number, cy: number, r: number, away: number, M: Arr
 const smooth = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** What of the light goes by how high the sun stands, and what of the air by how flat one looks: told once for a look, read at every cell. */
 const SUNS = 1024, WAYS = 512;
-type Tables = { look: Look; day: Float64Array; floor: Float64Array; fade: Float64Array; dusk: Float64Array; air: Float64Array; there: Float64Array };
+type Tables = { look: Look; inks: Float64Array; day: Float64Array; floor: Float64Array; fade: Float64Array; dusk: Float64Array; air: Float64Array; there: Float64Array };
 let told: Tables | null = null;
 function tablesFor(look: Look): Tables {
   if (told !== null && told.look === look) return told;
-  const day = new Float64Array(SUNS * 3), floor = new Float64Array(SUNS), fade = new Float64Array(SUNS), dusk = new Float64Array(SUNS), air = new Float64Array(WAYS * 3), there = new Float64Array(WAYS * 3), up = through(look.air), { uAirClean: C, uAirLow: L, uAirBend: B } = look.air, V = [0, 0, 0];
+  const day = new Float64Array(SUNS * 3), floor = new Float64Array(SUNS * 3), fade = new Float64Array(SUNS), dusk = new Float64Array(SUNS), air = new Float64Array(WAYS * 3), there = new Float64Array(WAYS * 3), up = through(look.air), { uAirClean: C, uAirLow: L, uAirBend: B } = look.air, V = [0, 0, 0];
   for (let k = 0; k < SUNS; k += 1) {
     const z = ((k + 0.5) / SUNS) * 2 - 1, sky = 0.05 + 0.95 * smooth(-0.2, 0.1, z), sun = Math.min(0.6822, Math.max(0, z) * 1.22) * smooth(-0.03, 0.06, z);
     for (let c = 0; c < 3; c += 1) day[k * 3 + c] = look.skyInk[c] * sky + look.sunInk[c] * sun;
-    floor[k] = smooth(0, 0.3, z); fade[k] = 0.7 * (1 - smooth(0.08, 0.5, z)); dusk[k] = 0.04 + 0.96 * smooth(-0.15, 0.2, z);
+    for (let c = 0; c < 3; c += 1) floor[k * 3 + c] = (LIGHTS.floor[c] / 255) * smooth(0, 0.3, z); fade[k] = 0.7 * (1 - smooth(0.08, 0.5, z)); dusk[k] = 0.04 + 0.96 * smooth(-0.15, 0.2, z);
   }
   const own = { none: B[1] < 0.5, clean: [C[0], C[1], C[2]] as const, high: C[3], low: [L[0], L[1], L[2]] as const, lowHigh: L[3], bend: B[0] }, R = RADIUS / 1000;
   for (let k = 0; k < WAYS; k += 1) {
@@ -152,22 +152,25 @@ function tablesFor(look: Look): Tables {
     const down = (k + 0.5) / WAYS, across = 1 - down * down, far = Math.sqrt(R * R * down * down + 90 * (90 + 2 * R)) - R * down; veil(own, 90, 0, far, V);
     for (let c = 0; c < 3; c += 1) { air[k * 3 + c] = Math.max(0, 1 - (1 - V[c]) * up[c]) * smooth(0.95, 1, across); there[k * 3 + c] = look.round[c] + (look.there[c] - look.round[c]) * across * across; }
   }
-  return (told = { look, day, floor, fade, dusk, air, there });
+  return (told = { look, inks: Float64Array.from(look.paper), day, floor, fade, dusk, air, there });
 }
 /** A patch's own number, 0 to 1, fixed to the ground. */
 const chance = (k: number): number => { let h = Math.imul(k ^ 0x9e3779b9, 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 const CHANCES = SIZES.map((n) => Float32Array.from({ length: 6 * n * n }, (_, k) => chance(k + n * 7919)));
-const Q = new Uint16Array(4);
+const Q = new Uint16Array(4), INKS = PAPER.length, RIM = BALL.rim * FINE, { lit: LIT, dark: DARK } = LIGHTS;
 
 /** THE SMALL BALL into the page's cells (as `pixel` packs them). How many cells it laid. */
 export function drawAfar(pixels: Uint32Array, w: number, h: number, sheet: Uint16Array, look: Look, d: From): number {
-  const { cx, cy, sun: S, at: O, right: E, down: G, ahead: H, cell: wide } = d, r = cellsOf(d), T = tablesFor(look), { day, floor, fade, dusk, air, there } = T, P = look.paper, [O0, O1, O2] = O, D2 = dot(O, O) - 1, e0_ = E[0] * wide, e1_ = E[1] * wide, e2_ = E[2] * wide, g0_ = G[0] * wide, g1_ = G[1] * wide, g2_ = G[2] * wide;
+  const { cx, cy, sun: S, at: O, right: E, down: G, ahead: H, cell: wide } = d, r = cellsOf(d), T = tablesFor(look), { day, floor, fade, dusk, air, there } = T, P = T.inks, [O0, O1, O2] = O, D2 = dot(O, O) - 1, e0_ = E[0] * wide, e1_ = E[1] * wide, e2_ = E[2] * wide, g0_ = G[0] * wide, g1_ = G[1] * wide, g2_ = G[2] * wide;
   // Which sizes: the ball's own, and how much of the finer one there still is.
-  const lie = Math.min(3, Math.max(0, Math.log2(AFAR.from / r))), s = Math.min(2, Math.floor(lie)), finer = 1 - (lie - s), n = SIZES[s], m = n / 2, A = STARTS[s], B = STARTS[s + 1], luck = CHANCES[s + 1], half = n / 2, rim = BALL.rim * FINE, flattest = 1 - 0.95;
+  const lie = Math.min(3, Math.max(0, Math.log2(AFAR.from / r))), s = Math.min(2, Math.floor(lie)), finer = 1 - (lie - s), n = SIZES[s], m = n / 2, A = STARTS[s], B = STARTS[s + 1], luck = CHANCES[s + 1], half = n / 2, flattest = 1 - 0.95;
   // (Where it lies in the picture: a ball aside of straight ahead is a little longer than wide, so by its middle and a fifth more than its radius there.)
   const oz = -dot(O, H), mx = cx - dot(O, E) / oz / wide, my = cy - dot(O, G) / oz / wide, aside = Math.hypot(mx - cx, my - cy) * wide, reach = r * (1 + 1.5 * aside), x0 = Math.max(0, Math.floor(mx - reach)), x1 = Math.min(w - 1, Math.ceil(mx + reach)), y0 = Math.max(0, Math.floor(my - reach)), y1 = Math.min(h - 1, Math.ceil(my + reach)); let laid = 0;
   if (!(oz > 0)) return 0;
-  for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
+  for (let y = y0; y <= y1; y += 1) {
+    // (No farther out in a row than the ball can reach.)
+    const wide_ = Math.sqrt(Math.max(0, (reach + 1) * (reach + 1) - (y + 0.5 - my) * (y + 0.5 - my))), from = Math.max(x0, Math.floor(mx - wide_)), to = Math.min(x1, Math.ceil(mx + wide_));
+    for (let x = from; x <= to; x += 1) {
     // A CELL TAKES THE INK MOST OF ITS FOUR QUARTERS HAVE (the first of them where two have as many), and how those lean.
     let many = 0, thin = 0, a0 = 0, a1 = 0, a2 = 0, X = 0, Y = 0, Z = 0, level = 0;
     for (let q = 0; q < 4; q += 1) {
@@ -180,29 +183,30 @@ export function drawAfar(pixels: Uint32Array, w: number, h: number, sheet: Uint1
       if (in_ < flattest * l2) { const flat = (deep / Math.sqrt(l2)) * WAYS, k = (flat | 0) * 3; thin += 1; level += flat; a0 += air[k]; a1 += air[k + 1]; a2 += air[k + 2]; } // (The line of air on the rim is thinner than a cell: of each quarter its own.)
     }
     if (many < 2) continue; // (Half the cell at the least, or it is sky.)
-    let best = Q[0], most = 0; for (let q = 0; q < many; q += 1) { let c = 0; for (let o = q; o < many; o += 1) if (((Q[o] ^ Q[q]) & 15) === 0) c += 1; if (c > most) { most = c; best = Q[q]; } }
+    let best = Q[0], most = 0; const alike = many === 4 && (((best ^ Q[1]) | (best ^ Q[2]) | (best ^ Q[3])) & 15) === 0; if (!alike) for (let q = 0; q < many; q += 1) { let c = 0; for (let o = q; o < many; o += 1) if (((Q[o] ^ Q[q]) & 15) === 0) c += 1; if (c > most) { most = c; best = Q[q]; } }
     let ink = OF16[best & 15]; const sea = ink >= NUMBER.SHALLOWS;
     // Its middle: how high the sun stands there (and, on the rim, how flat one looks).
     const part = 1 / many; X *= part; Y *= part; Z *= part; const sz = X * S[0] + Y * S[1] + Z * S[2], k = Math.min(SUNS - 1, Math.max(0, ((sz + 1) * (SUNS / 2)) | 0)), way = thin === 0 ? 0 : Math.min(WAYS - 1, (level / thin) | 0);
     let light = 1;
-    if (sea) { if (ink !== NUMBER.SHALLOWS) { let near = 0; for (let q = 0; q < many; q += 1) if (((Q[q] ^ best) & 15) === 0) near += (Q[q] >> 4) - rim; if (near < 0) ink = NUMBER.SHALLOWS; } }
+    if (sea) { if (ink !== NUMBER.SHALLOWS) { let near = 0; for (let q = 0; q < many; q += 1) if (((Q[q] ^ best) & 15) === 0) near += (Q[q] >> 4) - RIM; if (near < 0) ink = NUMBER.SHALLOWS; } }
     else if (sz > 0.01 && ink !== NUMBER.FRESH) {
-      let gx = 0, gy = 0, all = 0; for (let q = 0; q < many; q += 1) if (((Q[q] ^ best) & 15) === 0) { gx += leanOf6[(Q[q] >> 4) & 63]; gy += leanOf6[Q[q] >> 10]; all += 1; }
+      let gx = 0, gy = 0, all = 0; if (alike) { all = 4; gx = LEAN[(Q[0] >> 4) & 63] + LEAN[(Q[1] >> 4) & 63] + LEAN[(Q[2] >> 4) & 63] + LEAN[(Q[3] >> 4) & 63]; gy = LEAN[Q[0] >> 10] + LEAN[Q[1] >> 10] + LEAN[Q[2] >> 10] + LEAN[Q[3] >> 10]; } else for (let q = 0; q < many; q += 1) if (((Q[q] ^ best) & 15) === 0) { gx += LEAN[(Q[q] >> 4) & 63]; gy += LEAN[Q[q] >> 10]; all += 1; }
       gx *= BALL.steep / all; gy *= BALL.steep / all;
       const ax = X < 0 ? -X : X, ay = Y < 0 ? -Y : Y, az = Z < 0 ? -Z : Z, F = FACES[ax >= ay && ax >= az ? (X > 0 ? 0 : 1) : ay >= az ? (Y > 0 ? 2 : 3) : Z > 0 ? 4 : 5];
       // (East-like and north-like there, as the card has them: along the face's right, and square to it.)
       const on = F[3] * X + F[4] * Y + F[5] * Z; let e0 = F[3] - X * on, e1 = F[4] - Y * on, e2 = F[5] - Z * on; const len = 1 / Math.sqrt(e0 * e0 + e1 * e1 + e2 * e2); e0 *= len; e1 *= len; e2 *= len;
       let n0 = Y * e2 - Z * e1, n1 = Z * e0 - X * e2, n2 = X * e1 - Y * e0; if (n0 * F[6] + n1 * F[7] + n2 * F[8] < 0) { n0 = -n0; n1 = -n1; n2 = -n2; }
       const se = S[0] * e0 + S[1] * e1 + S[2] * e2, sn = S[0] * n0 + S[1] * n1 + S[2] * n2, flat = Math.sqrt(se * se + sn * sn) || 1, low = sz < 0.64 ? sz : 0.64, got = (low - ((gx * se + gy * sn) / flat) * Math.sqrt(1 - low * low)) / Math.sqrt(1 + gx * gx + gy * gy) / low;
-      light = got > LIGHTS.lit ? 2 : got < LIGHTS.dark ? 0 : 1;
+      light = got > LIT ? 2 : got < DARK ? 0 : 1;
     }
-    const o = (light * PAPER.length + ink) * 3, plain = (PAPER.length + ink) * 3; let cell = 0xff000000;
+    const o = (light * INKS + ink) * 3, plain = (INKS + ink) * 3; let cell = 0xff000000;
     for (let q = 0; q < 3; q += 1) {
       let i = P[o + q]; if (light === 0) i += (P[plain + q] - i) * fade[k];
-      i *= day[k * 3 + q]; if (!sea) { const f = (LIGHTS.floor[q] / 255) * floor[k]; if (i < f) i = f; }
+      i *= day[k * 3 + q]; if (!sea) { const f = floor[k * 3 + q]; if (i < f) i = f; }
       if (thin > 0) i += (there[way * 3 + q] * dusk[k] - i) * ((q === 0 ? a0 : q === 1 ? a1 : a2) / many); cell |= (i >= 1 ? 255 : i <= 0 ? 0 : (i * 255 + 0.5) | 0) << (q * 8);
     }
     pixels[y * w + x] = cell >>> 0; laid += 1;
+    }
   }
   return laid;
 }
