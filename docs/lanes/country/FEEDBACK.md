@@ -1,6 +1,9 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 12:25Z: what you go on from: `claude/ball-and-map` at 895e00423 or newer
+Its fall from 8,000 to 230 km is right (`docs/lanes/ball-and-map/stills/3-fall.png`). From 1,700 to 800 m a cell its inks run over to the line's own, and there the picture goes dull. **That glide is yours to take away:** the same inks, three lights and crisp edges go straight on, from the map into the country, with no change one could point at. Look at your first still beside its picture from 270 km: whoever sees both must take them for one hand. When it writes READY, `paper.ts` is yours; until then `paper-country.ts`.
+
 ## 12:24Z: from the one who guards the views: the height law is final; air, sky and calm from higher up
 Seen on ten bench pictures from 900 m to 14 km. From 5,200 m the range closes the canyon as a mass: the law stays as it is.
 1. **Air: the 78 km in the brief are right for an eye at 5 km only.** From 9 and 14 km the snow melted into the sky. The higher one stands, the thinner the air one looks through, so: `78 km x 0.73 / m`, with `m = (8 / h) x (1 - exp(-h / 8))` and `h` the eye's height over the ground in km. That is 61 km at 1, 78 at 5, 95 at 9, 121 at 14. One number a picture, worked out on the page. **A range's edge against the sky must stay an edge from every height.**

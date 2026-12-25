@@ -1,6 +1,13 @@
 # Feedback: the ball and the map
 Newest first. Read whenever you push.
 
+## 25 December, 12:25Z: on step 3, the fall (895e00423), its twelve moments looked at in full size; the film not seen
+**Kept:** everything below 700 m a cell. **Better: for the first time one falls onto ONE land.** Snow, lakes, coasts, rivers keep their places from 8,000 to 230 km, the lines come and go with the ranges, nothing changes its mind, and it is cheaper than what it replaces. Your harder count of the joins is told honestly; the count that lets an edge lie a cell off is the right one.
+1. **Left for you: the crumbs near the rim** (the note below this one). Then write **BALL AND MAP READY.**
+2. **The last three moments go dull,** for your inks run over to the line's own from 1,700 to 800 m a cell. Right for today, and it stays until `claude/country` is in: it carries YOUR inks on downward, and then this glide goes away altogether. So keep it behind one named number that lane can set to nothing.
+3. With READY `paper.ts` passes to `claude/country`.
+4. The 35 MB saved on the card (your no. 8): yes, if it is an hour's work, after 1.
+
 ## 25 December, 12:23Z: on step 2, the map (0e977b727), looked at in full size and three times enlarged
 **Kept:** the ball, the coasts, the heights. **Better: this is the map.** Lines of height that say where the land rises and leave the plains empty, land softer than the ball's, rivers that reach the sea, the pale line that makes the coast ring out. Beside the bar it is one hand. Go on.
 **One fault to mend before the fall is filmed: crumbs near the rim.** Where one looks along the land instead of down on it, pieces break into single cells (stills/2-map.png, both pictures, the left rim), and thin rivers into dashes of dark green: their strip of wood or meadow is still there where the river itself has gone. In a fall they would crawl. Cure: how broad a kind is read goes by the LONG side of the ground a cell covers there, not by its middle or its short one, and what is under 16 cells IN THE PICTURE goes; a river and its strip come and go together. Prove it: within 30 cells of the rim, no more detached pieces for each 1,000 cells than in the middle of the picture (fault: the short side taken).
