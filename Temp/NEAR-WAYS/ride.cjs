@@ -51,10 +51,10 @@ function cast() {
   for (let i = 0; i < cycle.matter.n; i += 1) {
     if (places.home[i] !== 0 || places.kind[i] !== 1) continue;
     const life = F.stageOf(F.fateOf(F.fateAt(cycle, i, F.newFate())), c.minute / 60);
-    if (c.stage.includes(life.stage)) fit.push(i);
+    if (c.stage.includes(life.stage) && cycle.swallow[i] > c.minute / 60 + 0.12) fit.push(i);
   }
   let best = null;
-  for (let n = 0; n < 6 && n < fit.length; n += 1) {
+  for (let n = 0; n < 3 && n < fit.length; n += 1) {
     const dot = fit[(n * 7919) % fit.length], state = enter(dot), g = state.galaxy;
     g.systems.slice(0, 320).forEach((s, k) => {
       if (s.planets.length < 3 || g.sb.how[k] !== 0) return;
@@ -129,9 +129,9 @@ const REST = Number(process.env.REST || 48);
 const act = (name) => D.omegaEngine.action(state, name, values, env);
 /** One roll, the pointer on what one goes to; if it sets off a flight, stills through it. */
 function roll(inward, planet) {
-  const p = spot(planet) ?? { x: W / 2, y: H / 2 };
-  const [x, y] = [Math.max(2, Math.min(W - 3, p.x)), Math.max(2, Math.min(H - 3, p.y))];
-  env.pointer = { x, y, down: false };
+  // (On the way to a sun the pointer rests nowhere: a roll goes nearer to what is followed. On to a world it is on the world.)
+  const p = planet < 0 ? null : spot(planet);
+  env.pointer = p === null ? null : { x: Math.max(2, Math.min(W - 3, p.x)), y: Math.max(2, Math.min(H - 3, p.y)), down: false };
   act(inward ? 'wheel-in' : 'wheel-out');
   let q = 0;
   while (g.visit !== null && g.visit.arrive < 1 && q < 40) { go(12); q += 1; if (q % 2 === 0) still(`flight, ${(q * 0.2).toFixed(1)} s after the roll`); }
@@ -149,7 +149,7 @@ const down = () => { const away = St.terrainAway(g), p = g.systems[who.sun].plan
 /** From the sun's side on to the world: rolls until the world is wide enough to point at, then at it. */
 function wayIn(stills) {
   let last = null, same = 0;
-  for (let n = 0; n < 160 && !down(); n += 1) {
+  for (let n = 0; n < 160 && !down() && state.rung === 'galaxy'; n += 1) {
     const w = spot(who.planet), on = g.visit?.planet ?? -1;
     // (The hand goes over to the world once the whole system is before one: its picture about as wide as the view.)
     const to = on >= 0 || (w !== null && g.visit !== null && g.visit.zoom <= 1.05 && w.x > 4 && w.x < W - 4 && w.y > 4 && w.y < H - 4) ? who.planet : -1;
@@ -171,6 +171,7 @@ function wayOut(stills, rolls = 200) {
 }
 (async () => {
   const t0 = Date.now();
+  if (way === 'cast') return;
   if (way === 'in') { among(); still('among the suns'); wayIn(true); }
   else if (way === 'out') { among(); wayIn(false); still('where the land begins'); wayOut(true); }
   else if (way === 'click') {
