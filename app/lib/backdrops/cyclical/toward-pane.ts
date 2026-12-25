@@ -1,0 +1,164 @@
+import { dye, type EngineEnv, type Palette } from '../engine';
+import type { OmegaState } from './dive';
+import { baseOf } from './lift';
+import { hazeOver, starsOver, type HaloEye } from './toward-draw';
+import { wideOf as haloWide, type Age, type Galaxy } from './toward-halo';
+import { inkDepth, STATIONS, type Station, type TowardAsked } from './toward-make';
+import { inLight, inMaps } from './toward-pull';
+import type { Way } from './toward-way';
+import { underGoes } from './under-pane';
+import { newCaster, type Caster } from './web-cast';
+import { ease } from './web-ripples';
+import { HOUR } from './web-words';
+
+/**
+ * FROM THE ROPE TO ONE GALAXY, the page's side: what lies between the map's last roll and the galaxy whole, laid into the picture. The helper that makes the web under the map goes on to a row of pictures from half a doubling to half a doubling
+ * (`toward-make.ts`); here the two about where one is are carried to it, each cell by its own depth, and inked as one web; over that its haze, its dwarfs and torn streams. Till they are there the web under the map stays: soft, never black.
+ */
+export const PANE = {
+  /** The web under the map goes over into this between these widths (light-years). */
+  comes: [1.25e7, 7.6e6] as readonly number[],
+  /** From the first width to the last a picture is made (light-years). */
+  from: 1.6e7, to: 1.4e5,
+  /** So many steps for a picture that has just come to be all there. */
+  rises: 60,
+  /** Of the hour that long after it was made, or with the galaxy elsewhere on the screen by so much of its width, they are made again. */
+  lasts: 1.5, off: 0.12,
+  /** How heavy a galaxy's halo is (suns), and its scale radius against an ordinary spiral's: by kind (Behroozi 2019, from its suns' weight). */
+  halo: { dwarf: 1e11, spiral: 1.3e12, giant: 6e12 } as Record<Way['kind'], number>,
+  /** When its threads come whole, and from when on none do (minutes of the hour). */
+  ages: [15, 31] as readonly number[],
+};
+type There = { station: Station; age: number };
+type Pane = { key: string; way: string; minute: number; off: readonly [number, number]; asked: TowardAsked; done: boolean; out: boolean; failed: number; there: There[]; before: There[]; stars: Float32Array | null; tick: number; caster: Caster; web: Uint32Array };
+let pane: Pane | null = null;
+export const endToward = (): void => void (pane = null);
+/** Something is still to come. */
+export const towardMakes = (): boolean => pane !== null && !pane.done;
+/** For the benches. */
+export const towardThere = (): number => pane?.there.length ?? 0;
+
+const between = (v: number, [from, to]: readonly number[]): number => ease(Math.max(0, Math.min(1, Math.log(v / from) / Math.log(to / from))));
+/** Which way its disc is turned, from how it stands on the screen: its long half `tilt` from level, `flat` its short half over its long. */
+const upOf = ({ tilt, flat }: Way): readonly number[] => {
+  const s = Math.sqrt(Math.max(0, 1 - flat * flat));
+  return [-Math.sin(tilt) * s, Math.cos(tilt) * s, -flat];
+};
+const ageAt = (minute: number): Age => (minute < PANE.ages[0] ? 'young' : minute < PANE.ages[1] ? 'grown' : 'old');
+/** The widths of the row, the nearest to where one is first, then what one comes to rolling on. */
+function widesFrom(wide: number): number[] {
+  const all: number[] = [];
+  for (let v = PANE.from; v > PANE.to / STATIONS.step; v /= STATIONS.step) all.push(v);
+  return all.sort((a, b) => (Math.abs(Math.log(a / wide)) + (a < wide ? 0 : 0.2)) - (Math.abs(Math.log(b / wide)) + (b < wide ? 0 : 0.2)));
+}
+/** The map's own lens: its picture is as wide as it is far off, by the window's shape. */
+const lensOf = (w: number, h: number): number => w / 2 / baseOf(w, h);
+
+function ask(its: Pane): void {
+  const goes = underGoes();
+  if (its.done || its.out || goes === null || !goes.idle || goes.pin !== its.asked.pin) return;
+  its.out = true;
+  goes.helper.toward(its.asked, (step) => {
+    its.out = false;
+    if (step === null || step.failed === true) {
+      // (The web under the map was on its way elsewhere: asked again a little later.)
+      its.failed = 90;
+      return;
+    }
+    if (step.key !== its.key) return;
+    its.done = step.done;
+    if (step.stars !== null) its.stars = step.stars;
+    if (step.station !== null) its.there.push({ station: step.station, age: 0 });
+  });
+}
+/** A picture of a place carried to where one is (`over` in kernel.c). */
+function byOf(it: Station, at: readonly number[], size: number, focal: number, w: number, h: number): number[] {
+  const f = 1 / focal;
+  return [0, 0, 1, f, 0, (-w / 2) * f, 0, f, (-h / 2) * f, at[0] - it.at[0], at[1] - it.at[1], it.size - size, it.focal, it.size, (it.deep * it.size * (it.w / 2)) / it.focal];
+}
+/** On the way there, or nearly: what is wanted is asked for. */
+export function towardSoon(state: OmegaState, env: EngineEnv, way: Way): void {
+  const { w, h } = env;
+  const minute = state.cosmos.rails.f * 60;
+  if (minute < HOUR.from || minute >= HOUR.to) return;
+  const off = [way.centre.x - w / 2, way.centre.y - h / 2] as const;
+  const name = `${state.cosmos.u} ${state.cosmos.n} ${way.dot} ${w} ${h}`;
+  const moved = pane !== null && Math.max(Math.abs(off[0] - pane.off[0]), Math.abs(off[1] - pane.off[1])) > PANE.off * w;
+  if (pane === null || pane.way !== name || Math.abs(minute - pane.minute) > PANE.lasts || (moved && pane.done)) {
+    const suns = PANE.halo[way.kind];
+    const galaxy: Galaxy = { seed: way.seed, suns, disc: way.size, up: upOf(way), age: ageAt(minute) };
+    const key = `${name} ${minute.toFixed(3)} ${off.map(Math.round).join(' ')}`;
+    const kept = pane !== null && pane.way === name ? (pane.there.length > 0 ? pane.there : pane.before) : [];
+    pane = { key, way: name, minute, off, asked: { key, pin: way.dot, galaxy, scale: haloWide(suns) / 12, minute, until: minute, w, h, lens: lensOf(w, h), off, wides: widesFrom(way.wide) }, done: false, out: false, failed: 0, there: [], before: kept, stars: pane !== null && pane.way === name ? pane.stars : null, tick: state.cosmos.tick, caster: pane?.caster ?? newCaster(), web: pane?.web ?? new Uint32Array(0) };
+  }
+  const its = pane;
+  const steps = env.still === true ? 1000 : Math.max(0, Math.min(30, state.cosmos.tick - its.tick));
+  its.tick = state.cosmos.tick;
+  for (const it of its.there) it.age = Math.min(1, it.age + steps / PANE.rises);
+  its.failed = Math.max(0, its.failed - Math.max(1, steps));
+  if (its.failed === 0) ask(its);
+}
+const rgb = (palette: Palette, name: Parameters<typeof dye>[1]): [number, number, number] => [0, 8, 16].map((by) => (dye(palette, name) >>> by) & 255) as [number, number, number];
+const mixed = (a: readonly number[], b: readonly number[], t: number): [number, number, number] => a.map((v, i) => v + (b[i] - v) * t) as [number, number, number];
+/** How much of the way's own web stands in the picture (the rest is the web under the map). */
+export function towardShare(way: Way): number {
+  if (pane === null) return 0;
+  const most = [...pane.there, ...pane.before].reduce((v, { station, age }) => (station.wide * STATIONS.wider >= way.wide && station.wide <= way.wide * 3 ? Math.max(v, pane?.before.some((it) => it.station === station) ? 1 : age) : v), 0);
+  return between(way.wide, PANE.comes) * ease(most);
+}
+export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEnv, palette: Palette, way: Way): void {
+  towardSoon(state, env, way);
+  const { w, h } = env;
+  if (pane === null) return;
+  const its = pane;
+  const share = towardShare(way);
+  if (share <= 0) return;
+  const lens = its.asked.lens;
+  const size = inMaps(way.wide) / (2 * lens);
+  const focal = w / 2 / lens;
+  const at = [(-(way.centre.x - w / 2) * size) / focal, (-(way.centre.y - h / 2) * size) / focal];
+  // The next wider picture, whole; and over it the next narrower, the more the nearer one is to it. What was made before stands till those are there.
+  const pick = (list: readonly There[]): { it: There; much: number }[] => {
+    const sorted = [...list].sort((a, b) => b.station.wide - a.station.wide);
+    const i = sorted.findLastIndex((it) => it.station.wide >= way.wide * 0.999);
+    const [far, near] = [sorted[Math.max(0, i)], sorted[Math.max(0, i) + 1]];
+    if (far === undefined) return [];
+    const t = near === undefined || i < 0 ? 0 : Math.log(far.station.wide / way.wide) / Math.log(far.station.wide / near.station.wide);
+    return [{ it: far, much: 1 }, ...(near === undefined || t <= 0 ? [] : [{ it: near, much: ease(Math.min(1, t * 1.15)) }])];
+  };
+  const old = its.before.length > 0 && !(its.done && its.there.every((it) => it.age >= 1)) ? pick(its.before) : [];
+  if (old.length === 0) its.before = [];
+  const now = pick(its.there).map(({ it, much }) => ({ it, much: old.length > 0 || much < 1 ? much * ease(it.age) : much }));
+  const seen = [...old, ...now];
+  if (seen.length === 0) return;
+  const ground = state.cosmos.ground === 0 ? 0xff000000 : state.cosmos.ground;
+  if (its.web.length !== w * h) its.web = new Uint32Array(w * h);
+  const { web, caster } = its;
+  web.fill(ground);
+  const look = { about: [0, 0, 0], open: 1, near: 0, clear: 1, haze: 1, from: 1, cap: 8, cut: null } as const;
+  const eye = { at: [0, 0, 0], right: [1, 0, 0], down: [0, 1, 0], ahead: [0, 0, 1], lens } as const;
+  const rests = seen.map(({ it: { station: s }, much }) => ({ lit: s.lit, far: s.far, w: s.w, h: s.h, much, by: byOf(s, at, size, focal, w, h), whole: true, woven: true, least: s.least }));
+  caster.paint(web, w, h, 0, eye, look, { light: 1 }, palette, ground, state.cosmos.rails.f * 60, 0, Object.assign([], { depth: inkDepth(way.wide), rests }), null);
+  const halo = its.asked.galaxy;
+  const its1: HaloEye = { at: [...at.map(inLight), -inLight(size)], right: eye.right, down: eye.down, ahead: eye.ahead, focal, w, h, size: inLight(size), wide: way.wide };
+  const last = seen[seen.length - 1].it.station;
+  const grows = last.wide / way.wide;
+  const [violet, rose, amber] = [rgb(palette, 'orchid'), rgb(palette, 'light-red'), rgb(palette, 'tangerine')];
+  hazeOver(web, its1, haloWide(halo.suns), mixed(violet, rose, 0.45), mixed(rose, amber, 0.6), halo.age === 'young' ? 0.5 : halo.age === 'old' ? 1.35 : 1, { lit: last.haze, w: last.hw, h: last.hh, grows, from: [last.w - (2 * last.at[0] * last.focal) / last.size, last.h - (2 * last.at[1] * last.focal) / last.size] });
+  if (its.stars !== null) starsOver(web, { stars: its.stars }, its1, [rgb(palette, 'light-blue'), rgb(palette, 'vellum'), amber, rose]);
+  // (Light over light: the map's own galaxies and the one steered at stand in it.)
+  const s = Math.round(share * 256);
+  const floor = ground >>> 0;
+  for (let i = 0; i < web.length; i += 1) {
+    const v = web[i] >>> 0;
+    if (v === floor) continue;
+    const under = pixels[i] === 0 ? floor : pixels[i] >>> 0;
+    let to = 0xff000000;
+    for (let c = 0; c < 24; c += 8) {
+      const [a, b, g] = [(under >>> c) & 255, (v >>> c) & 255, (floor >>> c) & 255];
+      const its2 = g + (((b - g) * s) >> 8);
+      to |= (its2 > a ? its2 : a) << c;
+    }
+    pixels[i] = to >>> 0;
+  }
+}

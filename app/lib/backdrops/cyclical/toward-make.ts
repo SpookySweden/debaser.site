@@ -1,5 +1,5 @@
-import { gasInto, hazeSeen, type HaloEye } from './toward-draw';
-import { edgeOf, haloOf, type Galaxy, type Halo } from './toward-halo';
+import { gasInto, hazeSeen, risen, type HaloEye } from './toward-draw';
+import { edgeOf, HALO, haloOf, type Galaxy, type Halo } from './toward-halo';
 import { HAZE, hazeOf, type Haze } from './toward-haze';
 import { EVEN, MAP_WIDE, pullOf } from './toward-pull';
 import type { UnderCloth } from './under-hairs';
@@ -107,8 +107,8 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
     const there = left * left * (3 - 2 * left);
     if (there > 0) {
       const alone = wide * STATIONS.wider * 1.1 + (2 * Math.abs(off[0]) * wide) / w < 2 * ball * ly;
-      const pieces = alone ? [{ it: held[5], ball: -edge, gone: 1 }] : [{ it: held[5], ball, gone: goneAt(depth, 5) }, { it: held[4], ball: -ball, gone: 1 }];
-      for (const { it, ball: b, gone } of pieces) throwWoven(it, into, { at, ball: b, middle: [0, 0, 0], cold: HAZE.half }, view, gone, [0, 0, 1], deep);
+      const pieces = alone ? [{ it: held[5], ball: -edge, gone: 1, rim: HALO.rim }] : [{ it: held[5], ball, gone: goneAt(depth, 5) }, { it: held[5], ball: edge, gone: goneAt(depth, 5), rim: HALO.rim, less: true }, { it: held[4], ball: -ball, gone: 1 }];
+      for (const { it, ball: b, ...more } of pieces as { it: Held; ball: number; gone: number; rim?: number; less?: boolean }[]) throwWoven(it, into, { at, ball: b, middle: [0, 0, 0], cold: HAZE.half, rim: more.rim, less: more.less }, view, more.gone, [0, 0, 1], deep);
       into.put(lit, far);
     } else into.put(lit, far);
     for (let i = 0; i < far.length; i += 1) {
@@ -121,6 +121,7 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
     gasInto(lit, halo as Halo, seen);
     // (The gas lies about the galaxy, in the middle of the depth.)
     for (let i = 0; i < before.length; i += 1) if (lit[i * 4] > before[i]) far[i] = (far[i] * before[i] + 0.5 * (lit[i * 4] - before[i])) / lit[i * 4];
+    risen(lit, wide);
     const glow = hazeSeen(haze as Haze, seen, ly, (halo as Halo).edge);
     if (there < 1) for (let i = 0; i < glow.lit.length; i += 1) glow.lit[i] *= there;
     return { wide, w: w1, h: h1, at: aside, size, focal: w / 2 / lens, deep, lit, far, least: thinnest(lit), haze: glow.lit, hw: glow.w, hh: glow.h };
