@@ -1,7 +1,7 @@
 import { fft3 } from './block-fields';
 import { movesAt } from './web-cloth';
 import { pow, type Tile } from './web-zoom-law';
-import { FALL, slopeOf, wholeRun, type Law, type Room } from './web-zoom';
+import { FALL, wholeRun, type Law, type Room } from './web-zoom';
 
 /**
  * THE FINE NET OF THE HOLLOWS, AND THE THREADS OF A ROPE. What is small falls together long before what is large does, and is then carried along by it. So the fine is gathered once, by itself, by the same gravity, in a box that goes
@@ -51,7 +51,7 @@ function ripplesOf(seed: number): Tile {
 }
 export function netOf(room: Room, seed: number): Net {
   const tile = ripplesOf(seed);
-  const law: Law = { amp: 1, tiles: [{ tile, slope: slopeOf(room, tile) }], kernel: room, seed: () => seed };
+  const law: Law = { amp: 1, tiles: [tile], kernel: room, seed: () => seed };
   const was = FALL.tame;
   FALL.tame = NET.tame;
   const run = wholeRun(law, Array.from({ length: NET.steps + 1 }, (_, s) => pow(NET.first, 1 - s / NET.steps)), NET.dim[0], NET.dim);

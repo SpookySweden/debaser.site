@@ -1,0 +1,29 @@
+/* What seam.cjs can leave out: [file, line, instead]. */
+'use strict';
+const SHARE = ['toward-pane.ts', '  const share = shareOf(way);', '  const share = (globalThis as { __share?: number }).__share ?? shareOf(way);'];
+module.exports = {
+  /** (Not left out: which patches and pictures of the map's web there are, for the bench.) */
+  near: [['under-pane.ts', '  const first = near.patches.find((it) => it.patch.depth === DEPTHS.first && !it.goes);\n  if (first === undefined) return null;', '  (globalThis as { __its?: Pane }).__its = its;\n  const first = near.patches.find((it) => it.patch.depth === DEPTHS.first && !it.goes);\n  if (first === undefined) return null;'], ['under-pane.ts', '      caster.glide(web, w, h, rests, ground,', '      (globalThis as { __laid?: object }).__laid = { rests, slow: performance.now() - BEGUN.at, even };\n      caster.glide(web, w, h, rests, ground,']],
+  /** (Not left out but told: how much of the way's web is laid, for the benches.) */
+  told: [SHARE],
+  /** Nothing of the way to one galaxy is ever asked for: the web under the map alone. */
+  way: [['toward-pane.ts', '  if (its.done || its.out || goes === null', '  if (its.done || its.out || goes !== undefined || goes === null']],
+  /** Leaves drawn afresh have twice the matter again, and all at once at 1.6 times. */
+  twice: [['web-throw.ts', 'KEEPS, (some * leaf.step * leaf.step)', 'KEEPS, (some * leaf.stands * leaf.step * leaf.step)'], ['web-throw.ts', 'afresh: [2.2, 3.2]', 'afresh: [1.599, 1.6]']],
+  /** What that way keeps isn't taken off what the leaves may have. */
+  hold: [['web-hold.ts', '(PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes', '0) * MB']],
+  /** The leaves lie by the depth one is at, never earlier. */
+  early: [['under-pane.ts', 'early: [0.15, 0.3]', 'early: [0, 0]']],
+  /** No strand is looked for, no patch slides. */
+  slide: [['under-pane.ts', 'const MOVES = [0.035, 0.05]', 'const MOVES = [0, 0]']],
+  /** The galaxy doesn't pull. */
+  pull: [['toward-pull.ts', 'const much = (mass * g) / top / (4 * Math.PI);', 'const much = (0 * mass * g) / top / (4 * Math.PI);']],
+  /** The way's pictures as large as the map is at its widest, whatever the hour. */
+  widest: [['toward-pane.ts', 'const by = WIDTH.widest / widthAt(f);', 'const by = 1 + 0 * f * WIDTH.widest * widthAt(f);']],
+  /** Leaves are never drawn afresh from their dots, however near. */
+  afresh: [['web-throw.ts', 'afresh: [2.2, 3.2]', 'afresh: [1e8, 1e9]']],
+  /** The way's cloth isn't laid by the map's bend. */
+  bend: [['toward-make.ts', 'bend = !had.to ? null :', 'bend = had.to !== undefined ? null :']],
+  /** The galaxy pulls all it can at every width; and the way's own light and inks everywhere. */
+  own: [['toward-make.ts', 'near: [8e6, 1.8e6]', 'near: [8e9, 1.8e9]']],
+};

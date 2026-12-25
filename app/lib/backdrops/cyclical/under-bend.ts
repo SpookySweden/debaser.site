@@ -327,8 +327,9 @@ function seenBy({ from, cell, dim: [nx, ny, nz], at }: Lies, place: Float64Array
 /** Run together with the squares beside, so that single points are no strands. */
 export function softened(lies: Lies): Lies {
   const { at, dim: [nx, ny] } = lies;
+  const from = new Float32Array(at.length);
   for (const step of [1, nx, nx * ny]) {
-    const from = at.slice();
+    from.set(at);
     for (let i = step; i < at.length - step; i += 1) at[i] = 0.25 * from[i - step] + 0.5 * from[i] + 0.25 * from[i + step];
   }
   return lies;
@@ -337,8 +338,9 @@ export function softened(lies: Lies): Lies {
 export function stoodOut(lies: Lies, r = 5): Lies {
   const { at, dim: [nx, ny, nz] } = lies;
   let now = at;
-  for (const [step, n] of [[1, nx], [nx, ny], [nx * ny, nz]]) {
-    const to = new Float32Array(at.length);
+  const rooms = [new Float32Array(at.length), new Float32Array(at.length)];
+  for (const [pass, [step, n]] of [[1, nx], [nx, ny], [nx * ny, nz]].entries()) {
+    const to = rooms[pass % 2];
     for (let i = 0; i < at.length; i += 1) {
       if (Math.floor(i / step) % n !== 0) continue;
       let sum = 0;

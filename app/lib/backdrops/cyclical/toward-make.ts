@@ -1,16 +1,19 @@
 import { dye, type Palette } from '../engine';
-import { newCaster } from './web-cast';
+import { newCaster, type Caster } from './web-cast';
 import { gasInto, hazeOver, hazeSeen, risen, type HaloEye } from './toward-draw';
 import { edgeOf, HALO, haloOf, wideOf as haloWide, type Galaxy, type Halo } from './toward-halo';
 import { HAZE, hazeOf, matterOf, type Haze } from './toward-haze';
 import { EVEN, MAP_WIDE, pullOf } from './toward-pull';
+import { bentLeaf } from './under-bend';
+import type { Laid } from './web-strands';
 import type { UnderCloth } from './under-hairs';
 import { wideOf } from './web-hairs';
 import { leavesOf, rankOf, type Leaf } from './web-leaves';
+import { together } from './web-loom';
 import { thinnest } from './web-still';
-import { goneAt, halfOf, holdLeaf, holdNone, join, slicesOf, THROW, throwWoven, type Held } from './web-throw';
-import { gather, newWeaveRoom, partsOf, type Ground, type WeaveRoom, type Woven } from './web-weave';
-import { FLOWS, nearer, type Run } from './web-zoom';
+import { goneAt, halfOf, holdLeaf, holdNone, letGo, setsOut, slicesOf, THROW, throwWoven, type Held } from './web-throw';
+import { gathered, partsOf, threadRoom, type Ground, type Woven } from './web-weave';
+import { nearer, type Run } from './web-zoom';
 
 /**
  * FROM THE ROPE TO ONE GALAXY, the helper's side. One goes straight in and straight out about one galaxy; so the way is a row of PLACES TO LOOK FROM, half a doubling apart, and at each the cloth is drawn once (`Station`). The page carries the two nearest
@@ -19,7 +22,7 @@ import { FLOWS, nearer, type Run } from './web-zoom';
  */
 export type TowardAsked = { /** The way it belongs to: another one begins anew. */ key: string; /** How wide the map is (light-years): the page tells it (`WEB_LY`). */ ly: number; pin: number; galaxy: Galaxy; /** Its halo's scale radius (light-years). */ scale: number; minute: number; until: number; w: number; h: number; /** The map's own lens (`Eye.lens`). */ lens: number; /** The page's dyes and its ground, for the ink. */ palette: Palette; ground: number; /** Where the galaxy is on the screen, from its middle (cells). */ off: readonly [number, number]; /** How wide the pictures are (light-years), those looked at first before the others. */ wides: readonly number[] };
 /** A picture of the cloth from one place, a little wider than the window. */
-export type Station = { wide: number; w: number; h: number; /** Where the eye stood from the galaxy: right, down (map widths), and how far off. */ at: readonly [number, number]; size: number; focal: number; deep: number; /** Its colours, inked here once (red, green, blue, 0 to 255; the fourth: more than the bare ground), and how deep each cell's matter lies. */ lit: Float32Array; far: Float32Array };
+export type Station = { wide: number; w: number; h: number; /** Where the eye stood from the galaxy: right, down (map widths), and how far off. */ at: readonly [number, number]; size: number; focal: number; deep: number; /** Its colours, inked here once (red, green, blue, a byte each), and how deep each cell's matter lies. */ ink: Uint32Array; far: Float32Array };
 export type TowardStep = { key: string; done: boolean; /** Nothing to be made: the web under the map isn't there. */ failed?: boolean; station: Station | null; /** 1: of the quick row; 2: of the whole one, which takes its place. */ phase?: 1 | 2; /** With the first of them: the halo's stars. */ stars: Float32Array | null; ms: number };
 
 /** `wider`: a picture covers so much more than the window, for the way to the next is as long. */
@@ -28,19 +31,38 @@ export const STATIONS = { wider: 1.3, /** And near the galaxy, where its own sky
 export const CLOTH = { cold: HAZE.half, rim: HALO.rim };
 /** For the benches: what the last way was made of. */
 export const MADE_OF: { now: Work | null } = { now: null };
-type Work = { key: string; near: Run | null; ground: { coarse: Ground | null; fine: Ground } | null; /** The coarser cloth's run, when it is wanted. */ coarser: (() => { ground: Ground; leaves: Leaf[] }) | null; leaves: { k: 4 | 5; leaf: Leaf; first: boolean }[]; phase: 1 | 2; dealt: 0 | 1 | 2; many: Record<4 | 5, number>; held: Record<4 | 5, Held>; joined: boolean; /** The run's matter to the leaves'. */ evens: number; /** The finer cloth's leaves, till its matter is dealt out. */ woven: Woven[]; halo: Halo | null; haze: Haze | null; made: Set<number>; told: boolean };
+type Work = { key: string; near: Run | null; ground: { coarse: Ground | null; fine: Ground; /** The finer one without the galaxy's pull. */ free: Ground } | null; /** The coarser cloth's run, when it is wanted. */ coarser: (() => { ground: Ground; leaves: Leaf[] }) | null; leaves: { k: 4 | 5; leaf: Leaf; first: boolean }[]; phase: 1 | 2; dealt: 0 | 1 | 2; many: Record<4 | 5, number>; /** Both in one kernel, which goes with them once the row is whole. */ held: Record<4 | 5, Held>; /** The run's matter to the leaves'. */ evens: number; /** The finer cloth's leaves, till its matter is dealt out. */ woven: Pick<Woven, 'kept' | 'step' | 'stands' | 'wide'>[]; halo: Halo | null; haze: Haze | null; made: Set<number>; told: boolean };
 
+/**
+ * ONE CLOTH WITH THE MAP'S. Where the web under the map hands over (`near[0]`, light-years, and wider) a picture here is made by that one's own rules: the same leaves, laid by the same bend, drawn into strands by the same tide, all of its matter in the same inks. What this way has of its own comes from nothing as one
+ * comes nearer, all of it at `near[1]`, by nearness alone and the same on the way out: the galaxy's pull (each thread sets out from where the map has it: `setsOut`), what is hot going over from thread to haze, the darker ground.
+ */
+export const OWN = { near: [8e6, 1.8e6] as readonly [number, number], /** The deepest inks the web under the map has (`INKED` in `web-still.ts`), and how bright its small galaxies are (`PANE.shine` in `under-pane.ts`). */ inks: 3.5, stars: 0.5 };
+export const ownAt = (wide: number): number => {
+  const t = Math.max(0, Math.min(1, Math.log(OWN.near[0] / wide) / Math.log(OWN.near[0] / OWN.near[1])));
+  return t * t * (3 - 2 * t);
+};
 /** The finer cloth is whole within so much of its picture. */
 const BALL = 0.6;
 /** A picture so narrow that the finer cloth fills it. */
 const aloneAt = (wide: number, { off, w }: TowardAsked): boolean => wide * (wide < STATIONS.turned.from ? STATIONS.turned.wider : STATIONS.wider) * 1.1 + (2 * Math.abs(off[0]) * wide) / w < 2 * BALL * wideOf(5) * MAP_WIDE.ly;
-export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked) => TowardStep {
-  let room: WeaveRoom | null = null;
-  let loose: WeaveRoom | null = null;
+/** `asked` null: nobody is on the way any more; all of it is let go. */
+export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked | null) => TowardStep {
   let work: Work | null = null;
+  let bend: NonNullable<Laid['bend']> | null = null;
+  /** One for the whole row: each picture begins in it as in a new one. */
+  let caster: Caster | null = null;
+  const free = (): void => {
+    if (work !== null) letGo(threadRoom(), [work.held[4], work.held[5]], () => true);
+  };
   const step = (asked: TowardAsked): Omit<TowardStep, 'key' | 'ms'> => {
     MAP_WIDE.ly = asked.ly;
-    if (work === null || work.key !== asked.key) work = { key: asked.key, near: null, ground: null, coarser: null, leaves: [], phase: 1, dealt: 0, many: { 4: 0, 5: 0 }, held: { 4: holdNone(wideOf(4)), 5: holdNone(wideOf(5)) }, joined: false, evens: 1, woven: [], halo: null, haze: null, made: new Set(), told: false };
+    if (work === null || work.key !== asked.key) {
+      // (Whatever another way left lies there no more; and all of it is made and thrown in the thread's one kernel.)
+      const room = threadRoom();
+      free();
+      work = { key: asked.key, near: null, ground: null, coarser: null, leaves: [], phase: 1, dealt: 0, many: { 4: 0, 5: 0 }, held: { 4: holdNone(wideOf(4), room), 5: holdNone(wideOf(5), room) }, evens: 1, woven: [], halo: null, haze: null, made: new Set(), told: false };
+    }
     const its = work;
     MADE_OF.now = its;
     const going = { done: false, station: null, stars: null };
@@ -51,30 +73,26 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
       // (Of the moment it was asked for: without the step the chain runs on.)
       const gs = had.gs.slice(0, had.steps + 1);
       const { law, at } = had;
+      bend = !had.to ? null : { levels: had.levels, to: had.to };
       const mesh = [STATIONS.mesh, STATIONS.mesh, STATIONS.mesh] as const;
-      const [flows, pull] = [FLOWS.on, law.pull];
-      FLOWS.on = true;
+      const { pull } = law;
+      law.pull = null;
+      const above4 = had.runs[4] ?? nearer(law, above, at, 0.68 * wideOf(4), gs, STATIONS.dots, mesh);
+      const free = nearer(law, above4, at, 0.68 * wideOf(5), gs, STATIONS.dots, mesh);
       law.pull = pullOf(at, asked.galaxy.suns, asked.scale, gs[gs.length - 1]);
       try {
         // (The web under the map has the fourth depth already: the finer cloth is made of that. A run of its own for the coarser cloth comes when its leaves are wanted.)
-        its.near = nearer(law, had.runs[4] ?? nearer(law, above, at, 0.68 * wideOf(4), gs, STATIONS.dots, mesh, true), at, 0.68 * wideOf(5), gs, STATIONS.dots, mesh, true);
+        its.near = nearer(law, had.runs[4] ?? nearer(law, above, at, 0.68 * wideOf(4), gs, STATIONS.dots, mesh), at, 0.68 * wideOf(5), gs, STATIONS.dots, mesh);
       } finally {
-        FLOWS.on = flows;
         law.pull = pull;
       }
       const ground = (near: Run, far: Run, k: 4 | 5): Ground => ({ law, near, far, gs, middle: at, wide: wideOf(k), depth: k });
       const outer = had.runs[4] ?? above;
-      its.ground = { fine: ground(its.near, outer, 5), coarse: null };
+      its.ground = { fine: ground(its.near, outer, 5), free: ground(free, outer, 5), coarse: null };
       its.coarser = () => {
-        const was = FLOWS.on;
-        FLOWS.on = true;
-        try {
-          const far = nearer(law, above, at, 0.68 * wideOf(4), gs, STATIONS.dots, mesh, true);
-          const list = leavesOf(far, 4, wideOf(4), 2).filter((leaf) => rankOf(leaf.number, leaf.stands) < 2);
-          return { ground: ground(far, above, 4), leaves: list };
-        } finally {
-          FLOWS.on = was;
-        }
+        const far = nearer(law, above, at, 0.68 * wideOf(4), gs, STATIONS.dots, mesh);
+        const list = leavesOf(far, 4, wideOf(4), 2).filter((leaf) => rankOf(leaf.number, leaf.stands) < 2);
+        return { ground: ground(far, above, 4), leaves: list };
       };
       // (One looks along the depth all the way: only the leaves square to it are ever seen. Every fourth first, of the coarser cloth no more than every second.)
       const fine = leavesOf(its.near, 5, wideOf(5), 2);
@@ -89,13 +107,33 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
     const quick = its.phase === 1;
     const wanted = (k: 4 | 5): boolean => its.leaves.some((it) => it.k === k && (!quick || it.first));
     const weave = (k: 4 | 5): Omit<TowardStep, 'key' | 'ms'> => {
-      const at = its.leaves.findIndex((it) => it.k === k && (!quick || it.first));
-      const [next] = its.leaves.splice(at, 1);
-      room ??= newWeaveRoom(512);
+      const mine = its.leaves.filter((it) => it.k === k && (!quick || it.first));
+      const next = mine.slice(0, together(mine.map(({ leaf }) => leaf)));
+      its.leaves = its.leaves.filter((it) => !next.includes(it));
+      const room = threadRoom();
       const ground = its.ground as NonNullable<Work['ground']>;
-      const woven = partsOf(room, gather(room, k === 5 ? ground.fine : (ground.coarse as Ground), next.leaf), its.many[k], true);
-      holdLeaf(its.held[k], woven);
-      if (k === 5) its.woven.push(woven);
+      const come: Woven[] = [];
+      /** (One cloth, one bend, one tide: a strand of it lies where the map's own web has it.) */
+      const cut = (of: Ground, take: (woven: Woven) => void): void => {
+        const laid: Laid = { ground: of, bend: bend ?? undefined };
+        gathered(room, of, next.map(({ leaf }) => leaf), (sheet) => {
+          if (bend !== null) {
+            bentLeaf(bend.levels, sheet.at, sheet.middle, bend.to, sheet.wide);
+            sheet.middle = bend.to;
+          }
+          take(partsOf(room, sheet, its.many[k], true, laid));
+        });
+      };
+      // (Where its dots lie without the pull: from there they set out.)
+      const from: Int16Array[] = [];
+      if (k === 5) cut(ground.free, ({ kept }) => void from.push(kept ?? new Int16Array(0)));
+      cut(k === 5 ? ground.fine : (ground.coarse as Ground), (woven) => void come.push(woven));
+      // (They stay in the same kernel: laid there when what they were made in has been given back.)
+      for (const [i, woven] of come.entries()) {
+        const leaf = holdLeaf(its.held[k], woven);
+        if (k === 5) setsOut(its.held[k], leaf, from[i]);
+        if (k === 5) its.woven.push({ kept: woven.kept, step: woven.step, stands: woven.stands, wide: woven.wide });
+      }
       if (!wanted(k)) its.held[k].stage[2] = quick ? 0 : k === 5 ? 2 : 1;
       return going;
     };
@@ -118,10 +156,6 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
       return going;
     }
     if (near === undefined && wanted(4)) return weave(4);
-    if (!quick && !its.joined) {
-      join(its.held[5], its.held[4]);
-      its.joined = true;
-    }
     const wide = near ?? row[0];
     if (wide === undefined) {
       if (!quick) return { ...going, done: true };
@@ -163,13 +197,15 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
     const depth = Math.min(6, 1 + Math.log(ly / wide) / Math.log(4));
     const eye = { right: [1, 0, 0], down: [0, 1, 0], ahead: [0, 0, 1] };
     const view = { ...eye, lens: (lens * w1) / w, size, w: w1, h: h1, depth, fine: 1 };
-    loose ??= newWeaveRoom(256);
-    const into = slicesOf(loose, w1, h1);
+    const into = slicesOf(held[5].room, w1, h1);
     const [lit, far] = [new Float32Array(w1 * h1 * 4), new Float32Array(w1 * h1)];
     // (The map's own camera: it looks straight down the depth, and a galaxy beside the middle is seen from beside.)
     const aside = [0, 1].map((c) => (-off[c] * 2 * lens * size) / w) as [number, number];
     const at = [...aside, -size];
     const edge = edgeOf(galaxy.suns) / ly;
+    const own = ownAt(wide);
+    // (Of what is hot less and less shows as thread.)
+    const cold = own <= 0 ? 0 : CLOTH.cold / (own * own);
     const ball = BALL * wideOf(5);
     // (Nearer than the cloth's own end what is left of it stands before one and behind: it goes.)
     const left = Math.max(0, Math.min(1, (wide / edgeOf(galaxy.suns) - 0.5) / 0.8));
@@ -177,16 +213,16 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
     const there = left * left * (3 - 2 * left);
     if (there > 0) {
       const alone = aloneAt(wide, asked);
-      const pieces = alone ? [{ it: held[5], ball: -edge, gone: 1, rim: CLOTH.rim }] : [{ it: held[5], ball, gone: goneAt(depth, 5) }, { it: held[5], ball: edge, gone: goneAt(depth, 5), rim: CLOTH.rim, less: true }, { it: held[4], ball: -ball, gone: 1 }];
-      for (const { it, ball: b, ...more } of pieces as { it: Held; ball: number; gone: number; rim?: number; less?: boolean }[]) throwWoven(it, into, { at, ball: b, middle: [0, 0, 0], cold: CLOTH.cold, rim: more.rim, less: more.less }, view, more.gone, [0, 0, 1], deep);
+      const pieces = alone ? [{ it: held[5], ball: -edge, gone: own, rim: CLOTH.rim }] : [{ it: held[5], ball, gone: own }, { it: held[5], ball: edge, gone: own, rim: CLOTH.rim, less: true }, { it: held[4], ball: -ball, gone: 1 }];
+      for (const { it, ball: b, ...more } of pieces as { it: Held; ball: number; gone: number; rim?: number; less?: boolean }[]) throwWoven(it, into, { at, ball: b, middle: [0, 0, 0], cold, rim: more.rim, less: more.less }, view, more.gone, [0, 0, 1], deep);
       into.put(lit, far);
     } else into.put(lit, far);
     for (let i = 0; i < far.length; i += 1) {
       far[i] = lit[i * 4] > 0 ? far[i] / lit[i * 4] : 0.5;
       if (there < 1) for (let c = 0; c < 4; c += 1) lit[i * 4 + c] *= there;
-      for (let c = 0; c < 2; c += 1) lit[i * 4 + c] *= evens;
+      for (let c = 0; c < 2; c += 1) lit[i * 4 + c] *= own * evens + 1 - own;
       // (Its small galaxies fainter than in the web alone: the one steered at is the brightest thing on its strand.)
-      for (let c = 2; c < 4; c += 1) lit[i * 4 + c] *= STATIONS.stars;
+      for (let c = 2; c < 4; c += 1) lit[i * 4 + c] *= OWN.stars + (STATIONS.stars - OWN.stars) * own;
     }
     const seen: HaloEye = { ...eye, at: at.map((v) => v * ly), focal: w / 2 / lens, w: w1, h: h1, size: size * ly, wide: (wide * w1) / w };
     const before = new Float32Array(w1 * h1);
@@ -196,14 +232,15 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
     for (let i = 0; i < before.length; i += 1) if (lit[i * 4] > before[i]) far[i] = (far[i] * before[i] + 0.5 * (lit[i * 4] - before[i])) / lit[i * 4];
     risen(lit, wide);
     const glow = hazeSeen(haze as Haze, seen, ly, (halo as Halo).edge);
-    if (there < 1) for (let i = 0; i < glow.lit.length; i += 1) glow.lit[i] *= there;
+    if (there * own < 1) for (let i = 0; i < glow.lit.length; i += 1) glow.lit[i] *= there * own;
     // (Within a great knot all of the picture lies in it: the eye takes to that, and sees where there is more.)
     const middle = glow.lit.slice().sort()[glow.lit.length >> 1];
     const eases = 1 / Math.max(1, middle / 2.2);
     if (eases < 1) for (let i = 0; i < glow.lit.length; i += 1) glow.lit[i] *= eases;
     // THE INK, once and here: the page only carries it. (Painted twice: the first time says how warm all of it is, which the second goes by.)
     const px = new Uint32Array(w1 * h1).fill(ground);
-    const caster = newCaster();
+    caster ??= newCaster();
+    caster.anew?.();
     const look = { about: [0, 0, 0], open: 1, near: 0, clear: 1, haze: 1, from: 1, cap: 8, cut: null } as const;
     const rests = [{ lit, far, w: w1, h: h1, much: 1, by: [0, 0, 1, 1, 0, -w1 / 2, 0, 1, -h1 / 2, 0, 0, 0, 1, 1, 0], whole: true, woven: true, least: thinnest(lit) }];
     for (let turn = 0; turn < 2; turn += 1) caster.paint(px, w1, h1, 0, { at: [0, 0, 0], right: [1, 0, 0], down: [0, 1, 0], ahead: [0, 0, 1], lens }, look, { light: 1 }, palette, ground, minute, 0, Object.assign([], { depth: inkDepth(wide), rests }), null);
@@ -211,21 +248,28 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
     const mixed = (a: readonly number[], b: readonly number[], t: number): [number, number, number] => a.map((v, i) => v + (b[i] - v) * t) as [number, number, number];
     const [violet, rose, amber] = [rgb('orchid'), rgb('light-red'), rgb('tangerine')];
     hazeOver(px, seen, haloWide(galaxy.suns), mixed(violet, rose, 0.45), mixed(rose, amber, 0.6), galaxy.age === 'young' ? 0.5 : galaxy.age === 'old' ? 1.35 : 1, [{ much: 1, lit: glow.lit, w: glow.w, h: glow.h, grows: 1, from: [w1 + 2 * off[0], h1 + 2 * off[1]] }]);
-    for (let i = 0; i < px.length; i += 1) {
-      const v = px[i];
-      lit[i * 4] = v & 255;
-      lit[i * 4 + 1] = (v >>> 8) & 255;
-      lit[i * 4 + 2] = (v >>> 16) & 255;
-      lit[i * 4 + 3] = 1;
-    }
-    return { wide, w: w1, h: h1, at: aside, size, focal: w / 2 / lens, deep, lit, far };
+    return { wide, w: w1, h: h1, at: aside, size, focal: w / 2 / lens, deep, ink: px, far };
   }
+  const over = (): void => {
+    free();
+    MADE_OF.now = work = null;
+    caster = null;
+  };
   return (asked) => {
     const t0 = performance.now();
+    if (asked === null) {
+      over();
+      return { key: '', done: true, station: null, stars: null, ms: 0 };
+    }
     const got = step(asked);
+    // (The whole row is there: nothing of what it was made of is asked for again.)
+    if (got.done) over();
     return { ...got, key: asked.key, ms: performance.now() - t0 };
   };
 }
-export const towardLists = ({ station, stars }: TowardStep): ArrayBuffer[] => [...(station === null ? [] : [station.lit.buffer, station.far.buffer]), ...(stars === null ? [] : [stars.buffer])] as ArrayBuffer[];
-/** How deep one looks in the inks of a depth, at a width. */
-export const inkDepth = (wide: number): number => Math.min(5.6, 1 + Math.log(MAP_WIDE.ly / wide) / Math.log(4));
+export const towardLists = ({ station, stars }: TowardStep): ArrayBuffer[] => [...(station === null ? [] : [station.ink.buffer, station.far.buffer]), ...(stars === null ? [] : [stars.buffer])] as ArrayBuffer[];
+/** How deep one looks in the inks of a depth, at a width: where the web under the map hands over, in that one's own. */
+export const inkDepth = (wide: number): number => {
+  const depth = Math.min(5.6, 1 + Math.log(MAP_WIDE.ly / wide) / Math.log(4));
+  return Math.min(OWN.inks, depth) + (depth - Math.min(OWN.inks, depth)) * ownAt(wide);
+};

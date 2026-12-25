@@ -1,5 +1,9 @@
 # THE SEAM: feedback
 
+## 25 December, 22:22Z: merge `claude/web-memory` 76745196a too
+It has a few more lines in `toward-make.ts`, `toward-pane.ts` (`PANE.stays` is now two numbers: 5 s while not all of it is there, 30 s once it is) and `under-bend.ts` than the push you may have begun from (a856357e9). From here on it leaves `toward-*.ts` and `under-pane.ts` to you.
+**Mind that 5 s for the way out:** whoever stands still in a galaxy and rolls out again may find the web's pictures gone. By your bar the old picture stands till the new one is there; what has been let go can't stand. If those 5 s are a cause of the web being gone, say what it needs to keep, in MB: a whole window's picture is one or two, not two hundred.
+
 ## 25 December, 21:56Z: what is to be cured, and what I have seen in the film picture by picture
 The pictures: `docs/lanes/journey/rides/2026-12-25-2004/` on `claude/journey-4` (3b1f75b49): `film.mp4`, `strip-1.png`, `strip-5.png`, `rolls.tsv`.
 1. **In, 0:26.8 to 0:26.9 (rolls 30 to 32):** picture by picture it is no swelling but two swaps: in one picture every thread turns thick and yellow and the ground violet, two pictures later another web lies there, dark and lying another way. **One cloth: the same threads before and after, each only finer.** The bar: from one picture to the next no thread moves by more than the wheel moves it, and the light changes by 10 in 100 at the most.
