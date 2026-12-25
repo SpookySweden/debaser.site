@@ -22,7 +22,7 @@ export const LOOK = { on: true, dust: [0.7, 1.55] as Two, lumps: [0.6, 1] as Two
  */
 /** (`toe` is never nought: where there is no gas at all it is divided by, and the picture was black.) */
 export const LOOK_ARMS = {
-  young: { dust: [0.5, 1.3] as Two, old: [0.27, 0.02] as Two, cold: [0.55, 0.3] as Two, toe: [0.01, 0.9] as Two, young: [0, 0.1] as Two, births: [0, 0.06] as Two, blue: [1.3, 3.5] as Two, heart: [1, 0.15] as Two },
+  young: { dust: [0.5, 1.3] as Two, old: [0.27, 0.05] as Two, cold: [0.55, 0.3] as Two, toe: [0.01, 0.9] as Two, young: [0, 0.1] as Two, births: [0, 0.06] as Two, blue: [1.3, 3.5] as Two, heart: [1, 0.15] as Two },
   old: { dust: [0.7, 1.9] as Two, old: [0.27, 0.1] as Two, cold: [0.05, 0.008] as Two, toe: [0.01, 0.45] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 0.8] as Two, heart: [1, 0.12] as Two },
 };
 /** From so high over the disc (radii) to so little: the march's look, and the heart's glow. */
@@ -250,7 +250,7 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   shifted(P, W, H, w, h, every);
   if (turns !== 3) k.march(W, H, 0, 1);
   // (The eye closes a little where all is bright, a cloud one stands beside, and opens where all is dark: so no roll is a flash.)
-  const opens = Math.max(EYE.least, Math.min(ARMS.on ? EYE.suns : EYE.most, ((EYE.rests * (0.35 + 0.65 * inside.glow)) / Math.max(0.01, k.level(W * H))) ** EYE.much)) ** near;
+  const opens = Math.max(EYE.least, Math.min(ARMS.on ? EYE.suns + (EYE.most - EYE.suns) * Math.min(1, inside.young) : EYE.most, ((EYE.rests * (0.35 + 0.65 * inside.glow)) / Math.max(0.01, k.level(W * H))) ** EYE.much)) ** near;
   const picture = new Uint32Array(buffer, k.at(6), w * h);
   picture.set(pixels.length === w * h ? pixels : pixels.subarray(0, w * h));
   k.lay(w, h, W, H, every, share, ground >>> 0, veil, opens);
