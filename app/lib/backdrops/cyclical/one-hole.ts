@@ -570,28 +570,37 @@ export function thrown(hole: Hole, meal: Meal, q: number, from: number, now: num
 
 const BLACK = pixel(0, 0, 0);
 const luma = (p: number): number => 3 * (p & 255) + 6 * ((p >>> 8) & 255) + ((p >>> 16) & 255);
-const BEST = new Map<number, number>();
-/** Of the dots in `DOTS` only what is seen of them is left: the brightest in each cell, of those behind their hole and of those before it. */
+/** A table of cells, by a number made of where they are: which round it was last written in, the cell, the dot. Large enough for a ring's cells to seldom meet. */
+const BEST = { bits: 13, round: 0, at: new Int32Array(1 << 13), cell: new Float64Array(1 << 13), dot: new Int32Array(1 << 13) };
+/** Of the dots in `DOTS` only what is seen of them is left: the brightest in each cell, of those behind their hole and of those before it. (More of them than the table has room for: they stay as they are, and are laid one by one.) */
 export function onlySeen(ground: number): void {
-  BEST.clear();
+  const { at, cell, dot, bits } = BEST;
+  if (DOTS.n > at.length / 2) return;
+  const { x, y, z, ink, light, who } = DOTS;
+  const round = (BEST.round += 1);
+  const last = at.length - 1;
   let n = 0;
   for (let k = 0; k < DOTS.n; k += 1) {
-    const [x, y, z] = [Math.floor(DOTS.x[k]), Math.floor(DOTS.y[k]), DOTS.z[k]];
-    const ink = mix(ground, DOTS.ink[k], DOTS.light[k]);
-    const cell = ((x + 8192) * 16384 + y + 8192) * 2 + (z >= 0 ? 1 : 0);
-    let at = BEST.get(cell);
-    if (at === undefined) {
-      at = n;
+    const a = Math.floor(x[k]);
+    const b = Math.floor(y[k]);
+    const own = light[k] >= 1 ? ink[k] : mix(ground, ink[k], light[k]);
+    const name = ((a + 8192) * 16384 + b + 8192) * 2 + (z[k] >= 0 ? 1 : 0);
+    let h = Math.imul(name | 0, 0x9e3779b1) >>> (32 - bits);
+    while (at[h] === round && cell[h] !== name) h = (h + 1) & last;
+    let to = dot[h];
+    if (at[h] !== round) {
+      at[h] = round;
+      cell[h] = name;
+      dot[h] = to = n;
       n += 1;
-      BEST.set(cell, at);
-    } else if (luma(ink) <= luma(DOTS.ink[at])) continue;
+    } else if (luma(own) <= luma(ink[to])) continue;
     // (Never past the one that is being read: there are no more of them than were read.)
-    DOTS.x[at] = x + 0.5;
-    DOTS.y[at] = y + 0.5;
-    DOTS.z[at] = z;
-    DOTS.light[at] = 1;
-    DOTS.ink[at] = ink;
-    DOTS.who[at] = DOTS.who[k];
+    x[to] = a + 0.5;
+    y[to] = b + 0.5;
+    z[to] = z[k];
+    light[to] = 1;
+    ink[to] = own;
+    who[to] = who[k];
   }
   DOTS.n = n;
 }
