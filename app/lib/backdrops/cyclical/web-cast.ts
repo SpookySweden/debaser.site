@@ -101,7 +101,7 @@ export type Stars = { at: Float32Array; count: number };
 /** THE INKS OF THE FINER RUNS, out of the flat pictures they come from. By depth: from and to on the scale of thickness (doublings; even matter is 0), and how much of its own light the web has beside its galaxies. */
 export const STRAND = { thin: [-2, -2, -2.1, -1.6, -1.2, -4.5, -4.5], thick: [4.6, 4.6, 5.2, 7, 5, 6.9, 6.9], glow: [1, 1, 1, 1, 0.75, 0.42, 0.42], /** How much of the hot gas about ropes and knots, and of the light of the page's own galaxies. */ gas: [0.15, 0.15, 0.2, 0.7, 1, 1, 1], stars: [0.5, 0.5, 0.5, 0.5, 0.8, 1, 1], budget: 110_000 };
 /** The same for a picture woven of thin sheets: lane C's own scale (`Temp/WEAVE-C/look.py`), read off the flat pictures. */
-export const WOVEN = { thin: [-2.5, -2.5, -3, -3.7, -4.4, -5, -5], thick: [4.6, 4.6, 5.7, 8.1, 8.6, 8.1, 8.1], gas: [1, 1, 1, 1, 1, 0.35, 0.35], /** (At the fifth so little of the hot gas: more is a brown veil between its threads.) And how much of its own light it has. */ glow: [1, 1, 1, 1, 0.75, 0.55, 0.55], /** Its beginning lies so far under the thinnest tenth of a picture, but goes no more than so far above its own. */ under: 0.8, most: 4.5 };
+export const WOVEN = { thin: [-2.5, -2.5, -3, -3.7, -4.4, -5, -5], thick: [5.6, 5.6, 5.7, 8.1, 8.6, 8.1, 8.1], gas: [1, 1, 1, 1, 1, 1, 1], /** Its beginning lies so far under the thinnest tenth of a picture, but goes no more than so far above its own. */ under: 0.8, most: 4.5 };
 /** The inks of such a point by its byte, straight: 0 to 250 cold to hot; 255 a galaxy. */
 export const THREAD = { ink: Float32Array.from({ length: 256 }, (_, i) => (i > 250 ? 1 : 0.1 + 0.66 * (i / 250))), glow: Float32Array.from({ length: 256 }, () => 0), all: 1.5, budget: 45_000, hide: 0.02, dot: 1.6 };
 const HEATS = Float32Array.from({ length: 256 }, (_, i) => 2 ** (BYTES.heat.from + i / BYTES.heat.steps));
@@ -276,7 +276,7 @@ export function newCaster(): Caster {
   }
 
   /** One laying of points told to the kernel. `on`: over what lies there already. */
-  function tell(list: readonly Shown[], w: number, h: number, turned: number, eye: Eye, look: Look, light: number, finerAt: readonly number[], /** The web itself; a finer run as matter; or points with an ink of their own, over what lies there already. */ strand: 'web' | 'fine' | 'thread', measure = 1, lone = 0): void {
+  function tell(list: readonly Shown[], w: number, h: number, turned: number, eye: Eye, look: Look, light: number, finerAt: readonly number[], /** The web itself; a finer run as matter; or points with an ink of their own, over what lies there already. */ strand: 'web' | 'fine' | 'thread', measure = 1, /** (`LONE`; 0: as warm as it is.) */ lone = 0): void {
     fadesOf(look);
     const F = new Float32Array(memory.buffer);
     const I = new Int32Array(memory.buffer);
@@ -417,7 +417,7 @@ export function newCaster(): Caster {
     const least = rests.reduce((was, rest) => was + ((rest.least ?? -9) - was) * rest.much, -9);
     const above = Math.max(0, Math.min(WOVEN.most, wove * (least - WOVEN.under - byDepth(WOVEN.thin, depth))));
     floor = floor < 0 ? above : floor + (above - floor) * 0.05;
-    last.set([scaled(STRAND.thin, WOVEN.thin) + floor, scaled(STRAND.thick, WOVEN.thick), scaled(STRAND.glow, WOVEN.glow), much, ...(warmth ?? [0, 0, 0]), minute], told / 4);
+    last.set([scaled(STRAND.thin, WOVEN.thin) + floor, scaled(STRAND.thick, WOVEN.thick), byDepth(STRAND.glow, depth), much, ...(warmth ?? [0, 0, 0]), minute], told / 4);
     last[told / 4 + 11] = scaled(STRAND.gas, WOVEN.gas);
     its.woven(sized.fine, sized.pixels, w, h, told, seven, seen, sized.room);
     const read = [...last.subarray(told / 4 + 8, told / 4 + 11)];
