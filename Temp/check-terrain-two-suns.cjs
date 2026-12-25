@@ -33,7 +33,7 @@ const PLANTS = [
   { n: 6, red: 'DIM', what: 'a dim sun lights its ground as dim as a disc far off', at: [[T, 'Math.max(0, lit) ** 0.35 * t', 'Math.max(0, lit) * t']] },
   { n: 7, red: 'SLOPES', what: 'every slope in the level ground’s colour', at: [[G, 'sSide[s] = LIT.side * bare;', 'sSide[s] = LIT.level * bare;']] },
   { n: 8, red: 'SEA', what: 'one path of light', at: [[G, 'if (gl2 > gl) {', 'if (false) {']] },
-  { n: 9, red: 'SKY', what: "the sky goes by the first sun's colours alone", at: [[G, 'ofTwo = by2 / (', 'ofTwo = 0 * by2 / (']] },
+  { n: 9, red: 'SKY', what: "the sky goes by the first sun's colours alone", at: [[G, 'ofTwo = by2 / (', 'ofTwo = 0 * by2 / ('], [G, 'const high2 = second.lit2 * (', 'const high2 = 0 * second.lit2 * (']] },
   { n: 10, red: 'SKY', what: "the sky's light goes with the first sun", at: [[G, 'const dayLit = second === undefined ? dayAt(mu1) : Math.max(', 'const dayLit = second === undefined ? dayAt(mu1) : Math.min(']] },
   { n: 11, red: 'DISC', what: 'the sky goes over it', at: [[G, 'if (others === null) return;', 'return;']] },
   { n: 13, red: 'SHADOW', what: 'the shadows stay when their sun has set', at: [[G, 'return high * k <= 0 ? -1 : sunward(g, detail, qx, qy, qz, p[0], p[1], p[2], mu, sunLon, drift) * high * k;', 'return sunward(g, detail, qx, qy, qz, p[0], p[1], p[2], Math.max(mu, 0), sunLon, drift);']] },
