@@ -155,7 +155,8 @@ export function unrolled(run: Run, place: V3, reach: number): Run {
     if (off[0] * off[0] + off[1] * off[1] + off[2] * off[2] < reach * reach) some.push(i * 75 + c);
   }
   const q2 = new Int32Array(some.length * 3);
-  const [a, b] = [new Float32Array(some.length * r3), new Float32Array(some.length * r3)];
+  const a = new Float32Array(some.length * r3);
+  const b = on === dots ? a : new Float32Array(some.length * r3);
   some.forEach((v, j) => {
     const i = Math.floor(v / 75);
     const s = sides[v % 75];
@@ -166,7 +167,7 @@ export function unrolled(run: Run, place: V3, reach: number): Run {
       b[j * r3 + o] = on[i * r3 + o] + by;
     }
   });
-  return { ...run, q: q2, dots: a, on: on === dots ? a : b, count: a.length / 4, middle: place, above: true };
+  return { ...run, q: q2, dots: a, on: b, count: a.length / 4, middle: place, above: true };
 }
 /** A run's cloth, counted from the ball's own middle (`moved`: how far that has gone from the run's). */
 function clothFrom({ q, r, d, dots, on }: Run, moved: readonly number[], grown: readonly [number, number]): Cloth {

@@ -109,14 +109,15 @@ function calmer(slope: Float32Array, dim: readonly number[], by: number): void {
   let step = 4;
   for (const n of dim) {
     const row = step * n;
-    // (A row at a time, set aside: so the whole needs no second place.)
-    const from = new Float32Array(row);
-    for (let b = 0; b < slope.length; b += row) {
-      from.set(slope.subarray(b, b + row));
-      for (let i = 0; i < row; i += 1) {
-        let sum = (share[0] / all) * from[i];
-        for (let j = 1; j <= reach; j += 1) sum += (share[j] / all) * (from[(i + j * step) % row] + from[(i - j * step + row) % row]);
-        slope[b + i] = sum;
+    // (So many rows side by side at a time, set aside: the whole needs no second place.)
+    const wide = Math.min(step, 4096);
+    const from = new Float32Array(wide * n);
+    for (let b = 0; b < slope.length; b += row) for (let a = 0; a < step; a += wide) {
+      for (let k = 0; k < n; k += 1) from.set(slope.subarray(b + a + k * step, b + a + k * step + wide), k * wide);
+      for (let k = 0; k < n; k += 1) for (let i = 0; i < wide; i += 1) {
+        let sum = (share[0] / all) * from[k * wide + i];
+        for (let j = 1; j <= reach; j += 1) sum += (share[j] / all) * (from[((k + j) % n) * wide + i] + from[((k - j + n) % n) * wide + i]);
+        slope[b + a + k * step + i] = sum;
       }
     }
     step = row;

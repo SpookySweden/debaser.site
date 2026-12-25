@@ -35,7 +35,8 @@ type Work = { key: string; near: Run | null; ground: { coarse: Ground | null; fi
 const BALL = 0.6;
 /** A picture so narrow that the finer cloth fills it. */
 const aloneAt = (wide: number, { off, w }: TowardAsked): boolean => wide * (wide < STATIONS.turned.from ? STATIONS.turned.wider : STATIONS.wider) * 1.1 + (2 * Math.abs(off[0]) * wide) / w < 2 * BALL * wideOf(5) * MAP_WIDE.ly;
-export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked) => TowardStep {
+/** `asked` null: nobody is on the way any more; all of it is let go. */
+export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked | null) => TowardStep {
   let work: Work | null = null;
   /** One for the whole row: each picture begins in it as in a new one. */
   let caster: Caster | null = null;
@@ -219,15 +220,20 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
     hazeOver(px, seen, haloWide(galaxy.suns), mixed(violet, rose, 0.45), mixed(rose, amber, 0.6), galaxy.age === 'young' ? 0.5 : galaxy.age === 'old' ? 1.35 : 1, [{ much: 1, lit: glow.lit, w: glow.w, h: glow.h, grows: 1, from: [w1 + 2 * off[0], h1 + 2 * off[1]] }]);
     return { wide, w: w1, h: h1, at: aside, size, focal: w / 2 / lens, deep, ink: px, far };
   }
+  const over = (): void => {
+    free();
+    MADE_OF.now = work = null;
+    caster = null;
+  };
   return (asked) => {
     const t0 = performance.now();
+    if (asked === null) {
+      over();
+      return { key: '', done: true, station: null, stars: null, ms: 0 };
+    }
     const got = step(asked);
     // (The whole row is there: nothing of what it was made of is asked for again.)
-    if (got.done) {
-      free();
-      MADE_OF.now = work = null;
-      caster = null;
-    }
+    if (got.done) over();
     return { ...got, key: asked.key, ms: performance.now() - t0 };
   };
 }
