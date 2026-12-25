@@ -30,6 +30,7 @@ const CLAIMS = {
   21: ['the band\'s points are dealt as suns are: twice as bright, some two and a half times fewer, few bright and many faint; and off the plane they stand on black', [`${SP}band-make.ts`, 'Math.min(1, LAW.least * Math.max(1e-9, dealt(k, 4)) ** (-1 / LAW.steep))', '0.38 + 0.62 * dealt(k, 4) ** 3']],
   22: ['no upright columns: what is dark at one height of the band is not dark at the others too, and the dark goes on along the plane further than across it', [`${SP}band-make.ts`, 'foldsAt(folds, 0.36 * x + 0.48 * y - 0.8 * z, 0.6 * y - 0.8 * x, 0.48 * x + 0.64 * y + 0.6 * z)', 'foldsAt(folds, x, y, z)']],
   23: ['the heart from beside a world is no glow over a third of the sky, and nowhere greener than it is red', [`${SP}sky-band.ts`, 'seen * of ** (sooner - 1)', 'seen', 'red * Math.min(a[i + 1] / a[i], 0.57 + 0.29 * of)', '(a[i + 1] - a[all + 1]) * through']],
+  24: ['before the galaxy\'s heart a cloud has no black crumbs about it: where its gas is thin the even light behind it is dimmed, never holed, and where it is thickest it is black', [`${SP}system-dust.ts`, 'const at = start + y * w + x, was = cells[at];', "const at = start + y * w + x, was = cells[at]; if (hidden !== null && (require('./nebula/live').dustStands(w, h)[at] & 0x01000000) !== 0) continue;", 'if (a + b1 + c + d < 4) {', 'if (false) {']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
@@ -188,6 +189,27 @@ function one(c, planted) {
     const sheet = V.dustStands(T.w, T.h); if (sheet === null) return fail('no cloud was laid');
     let under = 0, dim = 0; for (const q of sheet) if ((q & Ke.VEIL) !== 0) { under += 1; const l = most(q); if (l > 0 && l < 36) dim += 1; }
     say(under > 200 && dim / under < Number(process.env.DIM || 0.1), `${dim} of ${under} cells under a cloud's dust have a faint light of their own`);
+  }
+  if (c === '24') {
+    const T = stand('middle', { ...small, w: 600, h: 323 }), { g, who, St, w, h } = T, V = T.K.at('starfieldplus/nebula/live'), Ke = T.K.at('starfieldplus/nebula/kept'), s = g.systems[who.sun], yaw = Math.atan2(-s.x, -s.z);
+    St.goTo(g, who.sun, T.gv()); for (let q = 0; q < 700 && g.visit.arrive < 1; q += 60) T.go(60, 60); T.point(null);
+    for (let k = 0; k < 150; k += 1) { Object.assign(g.visit, { zoom: 20, shown: 20, yaw, pitch: -0.05 }); T.go(1, 1); }
+    // (What the light behind the clouds adds, by itself: the sun one is at stands before them, and so does its dust.)
+    const D = T.K.at('starfieldplus/system-dust'), lay = D.layFaint, added = new Float32Array(w * h); D.layFaint = (px, ...rest) => { if ((rest[5] ?? null) === null) return lay(px, ...rest); const was = px.slice(); lay(px, ...rest); for (let i = 0; i < px.length; i += 1) added[i] = most(px[i]) - most(was[i]); };
+    T.draw(); D.layFaint = lay;
+    const sheet = V.dustStands(w, h); if (sheet === null) return fail('no cloud was laid');
+    const hides = (at) => (sheet[at] & Ke.VEIL) !== 0; let thin = 0, crumbs = 0, thick = 0, light = 0;
+    for (let y = 4; y < h - 4; y += 1) for (let x = 4; x < w - 4; x += 1) {
+      const at = y * w + x; if (!hides(at) || (sheet[at] & 0xffffff) !== 0) continue;
+      let n = 0; for (let j = -3; j <= 3; j += 1) for (let i = -3; i <= 3; i += 1) if (hides(at + j * w + i)) n += 1;
+      if (n >= 47) { thick += 1; light += added[at]; }
+      if (n > 12) continue;
+      // (Thin gas, and every open cell beside it is lit: so is it, then.)
+      let least = 255; for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) if (!hides(at + j * w + i)) least = Math.min(least, most(T.pixels[at + j * w + i]));
+      if (least < 30) continue;
+      thin += 1; if (most(T.pixels[at]) < least / 3) crumbs += 1;
+    }
+    say(thin > 60 && crumbs / thin < 0.05 && thick > 20 && light / thick < 3 && added.some((v) => v > 30), `${crumbs} black of ${thin} cells of thin gas before the light; where it is thickest ${(light / Math.max(1, thick)).toFixed(1)} of 255 comes through, ${(added.reduce((p, q) => p + q, 0) / added.length).toFixed(1)} over the whole picture (${thick} cells)`);
   }
   if (c === '10') {
     const T = stand('middle', small), B = T.K.at('starfieldplus/sky-band'), H = T.K.at('starfieldplus/band-helper'), { g, who } = T; H.bandThread.start = null;

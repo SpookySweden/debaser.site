@@ -28,13 +28,38 @@ const PART = 65536;
 const REST = Int32Array.from({ length: 256 }, (_, n) => Math.round(256 * (1 - n / 255) ** 2));
 const INKS = new Int32Array(32);
 const inkOf = (r: number, g: number, b: number): number => 0xff000000 | (Math.min(255, b) << 16) | (Math.min(255, g) << 8) | Math.min(255, r);
+/** Dust that hides so much of a cell's fellows lets nothing through: a cloud's thickest is laid with a tenth of its cells left out (`nebula/kept.ts` VEILED), and that tenth of a galaxy's heart was no black. */
+const WHOLE = 0.88;
+/** On every fourth cell's corner: how much light the dust before it lets through (1: all). Made anew by each `dustLets`. */
+let lets = new Float32Array(0);
 /**
- * The sheet laid as light added to what stands there, the less the brighter that is; never on a world (`kept`: a mark for every cell, or null), nor where something hides it (`hidden`: a sheet, and the mark `by` on it).
+ * How much the clouds' dust lets through, evenly: it is laid as a scatter of cells that hide, as many of them as its share, and that is right for a sun, there or not; even light behind it had black crumbs. So at each corner
+ * the share of the eight by eight cells round it, which goes evenly from corner to corner. `gone`: how many cells of each four by four hide (`nebula/kept.ts` putSheet).
+ */
+function dustLets(gone: Uint8Array, w: number, h: number): Float32Array {
+  const across = Math.ceil(w / 4) + 1, down = Math.ceil(h / 4) + 1, each = 1 / (64 * WHOLE);
+  if (lets.length !== across * down) lets = new Float32Array(across * down);
+  // (A last four by four not whole, and past the edge, is as the one before it.)
+  const right = Math.max(0, (w >> 2) - 1), low = Math.max(0, (h >> 2) - 1);
+  for (let y = 0; y < down; y += 1) {
+    const row = y * across, here = Math.min(y, low) * across, over = Math.min(Math.max(0, y - 1), low) * across;
+    let left = gone[here] + gone[over];
+    for (let x = 0; x < across; x += 1) {
+      const k = x < right ? x : right, mine = gone[here + k] + gone[over + k], n = left + mine;
+      lets[row + x] = n === 0 ? 1 : Math.max(0, 1 - n * each);
+      left = mine;
+    }
+  }
+  return lets;
+}
+/**
+ * The sheet laid as light added to what stands there, the less the brighter that is; never on a world (`kept`: a mark for every cell, or null), and dimmed by the dust before it (`hidden`: how many cells of each four by four that hides), as evenly as the light itself is (`dustLets`).
  * In whole numbers, four by four cells at a time, those lit first first: where there is little light only the few cells that take any are looked at.
  */
-export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint, share: number, kept: Uint8Array | null, hidden: Int32Array | null = null, by = 0): void {
+export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint, share: number, kept: Uint8Array | null, hidden: Uint8Array | null = null): void {
   if (!sheet.any || share <= 0) return;
   const { tile, across, r, g, b, ink: only } = sheet, cells = new Int32Array(pixels.buffer, pixels.byteOffset, pixels.length);
+  const lets4 = hidden === null ? null : dustLets(hidden, w, h), across4 = Math.ceil(w / 4) + 1;
   const wide = Math.ceil(w / tile), by16 = (share * PART) / STEP, dim = STEP / 6 / share, small = 1 / tile;
   const top = Math.max(only & 255, (only >>> 8) & 255, (only >>> 16) & 255, 1);
   let hr = ((only & 255) / top) * STEP, hg = (((only >>> 8) & 255) / top) * STEP, hb = (((only >>> 16) & 255) / top) * STEP;
@@ -54,14 +79,22 @@ export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint
       const left = tx * tile + x0, above = ty * tile + y0;
       if (left >= w || above >= h) continue;
       // (How bright its first cell is, and by how much more each beside and under it; the brightest is at one of its corners.)
-      const base = (first + down * y0 + side * x0 + turn * (x0 * y0 + (x0 + y0) * 0.5)) | 0, over = (side + turn * (y0 + 0.5)) | 0, under = (down + turn * (x0 + 0.5)) | 0, both = turn | 0;
-      const right = base + over * 3, low = base + under * 3, far = right + under * 3 + both * 9;
+      let base = (first + down * y0 + side * x0 + turn * (x0 * y0 + (x0 + y0) * 0.5)) | 0, over = (side + turn * (y0 + 0.5)) | 0, under = (down + turn * (x0 + 0.5)) | 0, both = turn | 0;
+      let right = base + over * 3, low = base + under * 3, far = right + under * 3 + both * 9;
+      if (lets4 !== null) {
+        const o = (above >> 2) * across4 + (left >> 2), a = lets4[o], b1 = lets4[o + 1], c = lets4[o + across4], d = lets4[o + across4 + 1];
+        if (a + b1 + c + d < 4) {
+          // (The light of its four corners, each by what comes through there, and evenly between them again.)
+          base = (base * a) | 0; right *= b1; low *= c; far *= d;
+          over = ((right - base) / 3) | 0; under = ((low - base) / 3) | 0; both = ((far - right - low + base) / 9) | 0;
+          right = base + over * 3; low = base + under * 3; far = right + under * 3 + both * 9;
+        }
+      }
       const most = Math.max(base, right, low, far), whole = left + 4 <= w && above + 4 <= h, start = above * w + left;
       for (let k = 0, from = 2048; k < 16 && from < most; k += 1, from += 4096) {
         const x = ORDER[k] & 3, y = ORDER[k] >> 2, on = (base + over * x + (under + both * x) * y - from + 65535) >> 16;
         if (on <= 0 || (!whole && (left + x >= w || above + y >= h))) continue;
         const at = start + y * w + x, was = cells[at];
-        if (hidden !== null && (hidden[at] & by) !== 0) continue;
         if ((was & 0xffffff) === 0) {
           cells[at] = INKS[on > 31 ? 31 : on];
           continue;
