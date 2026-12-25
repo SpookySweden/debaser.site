@@ -157,12 +157,13 @@ if (process.argv.includes('--plants')) {
     const conf = { kind: 'ocean', over };
     const cells = (s, f) => { const v = []; for (let y = 66; y < 100; y += 1) for (let x = 60; x < 260; x += 1) { const i = y * W + x; if (s.ground[i] === 1 && isSea(s.kind[i])) v.push(f(s.px[i])); } return v; };
     const [to, off] = [shot(conf, [-0.06, 0]), shot(conf, [-0.06, 180])];
-    const sky = (s, f) => { const v = []; for (let y = 30; y < 50; y += 1) for (let x = 60; x < 260; x += 1) v.push(f(s.px[y * W + x])); return mean(v); };
-    const [a, b, c, d] = [mean(cells(to, lum)), mean(cells(off, lum)), mean(cells(to, warm)), mean(cells(off, warm))];
+    // (Its colour by the horizon, where it mirrors the sky right over it: farther down its waves turn to the higher sky, which is bluer since that is lit by a sun already down, `overhead.ts`.)
+    const strip = (s, rows, ground) => { const v = []; for (let y = rows[0]; y < rows[1]; y += 1) for (let x = 60; x < 260; x += 1) { const i = y * W + x; if ((s.ground[i] === 1) === ground) v.push(warm(s.px[i])); } return mean(v); };
+    const [a, b, c, d, mirrored] = [mean(cells(to, lum)), mean(cells(off, lum)), strip(to, [62, 74], true), strip(off, [62, 74], true), strip(to, [46, 58], false)];
     // Evenly: the sea's own mean light, the sun going down.
     const run = []; fly(L, { path: 'still', away: 1.006, frames: 160, W, H, clouds: false, sunInk: WHITE, ...conf, suns: (n, q) => ({ first: way(q, [0.45 - (0.6 * Math.max(0, n)) / 160, 100]) }) }, (f) => { if (f.n % 4 === 0) { let sum = 0; for (let i = 90 * W; i < f.px.length; i += 1) sum += lum(f.px[i]); run.push(sum / (f.px.length - 90 * W)); } });
     const step = Math.max(...run.slice(1).map((x, i) => Math.abs(x - run[i])));
-    claim('SEA', a > 1.6 * b && c > d + 0.05 && c > 0.5 * sky(to, warm) && step < 9, `after sunset its light is ${a.toFixed(0)} toward the glow and ${b.toFixed(0)} away from it, red over blue ${c.toFixed(2)} and ${d.toFixed(2)} (the sky over it ${sky(to, warm).toFixed(2)}); from day to dusk (${run[0].toFixed(0)} to ${run.at(-1).toFixed(0)}) at most ${step.toFixed(1)} in four pictures (9)`);
+    claim('SEA', a > 1.6 * b && c > d + 0.05 && c > 0.5 * mirrored && step < 9, `after sunset its light is ${a.toFixed(0)} toward the glow and ${b.toFixed(0)} away from it, red over blue ${c.toFixed(2)} and ${d.toFixed(2)} (the sky it mirrors ${mirrored.toFixed(2)}); from day to dusk (${run[0].toFixed(0)} to ${run.at(-1).toFixed(0)}) at most ${step.toFixed(1)} in four pictures (9)`);
   }
   if (wants('MOON') || wants('STARS')) {
     const conf = { away: 1.012 };

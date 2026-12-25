@@ -1185,6 +1185,45 @@ test('WatchList: back with a free copy playing, it opens once; after that, shutt
     floating.closeFloating();
   }
 });
+// (2026-12-25: 92b732917 counted four embeds that may not have the title, so WATCH said 6 for a film with 2 servers.)
+test('WatchList: the number never counts an embed nobody knows to play, and does not jump while VidSrc is asked', () => {
+  const { WatchList } = require('./owed-render/components/KinoSources.js');
+  const list = (state, serverCount, tmdbId = 603) =>
+    visible(
+      draw(el(WatchList, { sources: null, title: 'A Film', audio: null, serverCount, vidsrc: { kinoTitle: { type: 'movie', tmdbId: 603 } } }), {
+        WatchList: slots(true),
+        useVidsrcAvailable: slots(state === 'loading' ? null : { type: 'movie', tmdbId, state }),
+      }),
+    );
+  assert.ok(list('loading', 2).includes('[ WATCH · 2 '), 'still asking: the two servers');
+  assert.ok(!list('loading', 2).includes('VIDSRC'), 'still asking: not offered yet');
+  assert.ok(list('unavailable', 2).includes('[ WATCH · 2 ') && !list('unavailable', 2).includes('VIDSRC'), 'VidSrc has not got it: the two servers');
+  assert.ok(!list('unavailable', 2).includes('NO SERVER HAS THIS.'), 'two servers have it');
+  assert.ok(list('available', 2).includes('[ WATCH · 3 ') && list('available', 2).includes('▶ VIDSRC'), 'VidSrc has it: listed and counted');
+  assert.ok(list('available', 2, 604).includes('[ WATCH · 2 ') && !list('available', 2, 604).includes('VIDSRC'), 'the answer kept is about another title: still asking');
+  assert.ok(!list('loading', 0).includes('WATCH') && !list('loading', 0).includes('NO SERVER'), 'nothing known yet: no key, and nothing said');
+  assert.ok(list('unavailable', 0).includes('NO SERVER HAS THIS.') && !list('unavailable', 0).includes('WATCH'), 'nobody has it: said, once everybody has answered');
+  for (const dead of ['2EMBED', 'EMBED.SU', 'MULTIEMBED', 'AUTOEMBED']) assert.ok(!list('available', 2).includes(dead), `${dead} is not offered: it can't play here`);
+});
+test('WatchList: best first: the server on top while it has the pick, under VidSrc when it has not', () => {
+  const { WatchList } = require('./owed-render/components/KinoSources.js');
+  const order = (serversLast) => {
+    const html = visible(draw(el(WatchList, { sources: null, title: 'A Show', audio: null, serverCount: 1, serversLast, servers: el('p', null, 'HIS SERVER'), vidsrc: { kinoTitle: { type: 'tv', tmdbId: 603 }, season: 1, episode: 2 } }), { WatchList: slots(true), useVidsrcAvailable: slots({ type: 'tv', tmdbId: 603, state: 'available' }) }));
+    assert.ok(html.includes('▶ VIDSRC S1E2') && html.includes('HIS SERVER'), 'both listed, the episode named');
+    return html.indexOf('HIS SERVER') < html.indexOf('▶ VIDSRC');
+  };
+  assert.equal(order(false), true);
+  assert.equal(order(true), false);
+});
+test('VidSrc: its player gets the picked episode and no sandbox, which it refuses to start in', () => {
+  const { floatingForLink } = require('./owed-render/lib/watch/own-screen.js');
+  const { vidsrcTvEmbed } = require('./owed-render/lib/web/vidsrc-embeds.js');
+  const url = vidsrcTvEmbed(12609, 1, 2);
+  assert.equal(url, 'https://vidsrc.sh/embed/tv/12609/1/2');
+  const entry = floatingForLink({ url, kind: 'embed', title: 'x' }, 'x', 'https://debaser.site');
+  assert.equal(entry.player.src, url);
+  assert.equal(entry.player.sandbox, undefined);
+});
 test('WebMediaRow: third-party words are text, never markup', () => {
   const html = row({ ...FILM, title: '<img src=x onerror=alert(1)>' });
   assert.ok(!html.includes('<img src=x'));
@@ -1277,11 +1316,14 @@ test('WebMediaRow: a show picks season and episode; a server without that episod
   assert.equal(floating.floatingState().entry.player.src, 'https://owed-one.test/play/tv/1399/1/1');
   floating.closeFloating();
 });
-test('WebMediaRow: KinoRow, TMDB\'s details and its link, its real seasons only, and says no server has it', () => {
+test('WebMediaRow: KinoRow, TMDB\'s details and its link, its real seasons only; no "NO SERVER" because embed sources cover it', () => {
   const html = draw(el(KinoRow, { item: KINO, titleId: 'kino-title' }));
   const words = visible(html);
   // Updated on purpose 2026-11-14 (Luke's list M8): the TMDB link is the small ↗ in the poster's corner.
-  for (const word of ['A Film Nobody Holds', 'SHOW', 'DRAMA', 'SEASON 1', 'EPISODE 8', 'NO SERVER HAS THIS.', 'NOT ENDORSED, CERTIFIED, OR OTHERWISE APPROVED BY TMDB.']) assert.ok(words.includes(word), word);
+  // (2026-12-25, dc7fa8529+92b732917: "NO SERVER HAS THIS." hidden for any KINO item with a TMDB ID, because VidSrc and
+  // fallback embed sources can play it. Luke: "no server has this needs to be removed next to titles that are actually available".)
+  for (const word of ['A Film Nobody Holds', 'SHOW', 'DRAMA', 'SEASON 1', 'EPISODE 8', 'NOT ENDORSED, CERTIFIED, OR OTHERWISE APPROVED BY TMDB.']) assert.ok(words.includes(word), word);
+  assert.ok(!words.includes('NO SERVER HAS THIS.'), 'a KINO title with a TMDB ID does not say NO SERVER: embed sources cover it');
   // (Its seasons are a picker since VIDSRC, 2026-12-23, no longer a line of words.)
   for (const word of ['SEASON 0', 'EPISODE 9']) assert.ok(!words.includes(word), word + ': the specials are not a season here, and a season has no more episodes than TMDB says');
   assert.match(html, /<a href="https:\/\/www\.themoviedb\.org\/movie\/603"[^>]*aria-label="&quot;A Film Nobody Holds&quot; on TMDB \(opens a new tab\)"[^>]*data-thumb-open/);
@@ -1576,7 +1618,7 @@ test('WebStream: each row is drawn by its kind: a server\'s title with its keys,
   const html = draw(el(WebStream), arrived([FILM, KINO]));
   const words = visible(html);
   assert.ok(words.includes('[ WATCH · 2 ▾ ]'), 'the server row has its WATCH key, shut');
-  assert.ok(words.includes('NO SERVER HAS THIS.'));
+  assert.ok(!words.includes('NO SERVER HAS THIS.'), 'the KINO row does not say NO SERVER: embed sources cover it (2026-12-25)');
   assert.ok(html.includes('id="web-row-owed_one-film-1"') && html.includes('id="web-row-kino-film-2"'));
 });
 test('WebStream: when nothing arrived it says so, for the stream and for a search', () => {

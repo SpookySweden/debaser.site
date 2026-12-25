@@ -35,7 +35,7 @@ const PLANTS = {
   // A loose body widened but not laid on the sun (the sphere bypassed).
   'sphere-bypassed': ['sim.ts', 'seenNear(FREE_OWN, FREE_OFFSET, b.r * size, -2, FREE_SPHERES, 1, at);', 'at.x = FREE_OWN.x; at.y = FREE_OWN.y; at.z = FREE_OWN.z;', /4\. A WORLD LET LOOSE/],
   // The camera's target for a visited world left at today's place while the world is drawn widened (it misses the world).
-  'target-not-widened': ['sim.ts', 'stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out, true);', 'out.x += orbitAt.x; out.y += orbitAt.y; out.z += orbitAt.z;', /5\. THE SIX PLACES/],
+  'target-not-widened': ['sim.ts', 'stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out, visit.way === undefined);', 'out.x += orbitAt.x; out.y += orbitAt.y; out.z += orbitAt.z;', /5\. THE SIX PLACES/],
   // The SIZE knob still read while trueSun is on.
   'size-knob-still-read': ['sim.ts', 'sunIn(state) !== 1 ? 1 : 0.5 + 0.5 * num(values, \'size\')', 'false ? 1 : 0.5 + 0.5 * num(values, \'size\')', /6\. SIZE/],
   // The SIZE knob left in OMEGA's list while trueSun is on (a dead control).

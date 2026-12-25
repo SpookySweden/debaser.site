@@ -1,1 +1,55 @@
 # Feedback for the gas world, newest at the foot. Read it whenever you push.
+
+## 08:14Z: all four sheets looked at in full size
+**The balls are splendid:** the Jupiter, the ringed one with its shadow, the hot one with glowing gaps: worlds by their causes, each its own. A third of the ball and the belt's edge carry on from it as they should. Go on that way into the page. But the last two depths decide this lane, and they aren't there yet:
+1. **"Between them" is a flat band under a flat band.** It must close round one: towers near by at both sides, higher than one stands, in light and in their own shadow; a canyon of clear air between them, with a deeper, darker deck far below; one thunder tower through all three; the sun a dull spot; far ones paler by the air between. Depth on every side, as in the site's own star-birth clouds from within, which got the best mark of all ways.
+2. **"Over the towers" is blocks:** the cloud is told in squares of five cells and more. Cells one can count belong to the ball's distance; here a tower needs edges of one cell, billows of three or four sizes, a lit side and a shadow on the deck. Two or three towers near by, not a row on the horizon.
+3. The horizon is a level line with crumbs on it: from there it is some hundreds of kilometres of weather, thinning out in haze.
+4. The ringed one's ring itself is missing from the whole ball; only its shadow is there. (On purpose? Then say so.)
+5. Belts: a few more eddies and white ovals along the edges on the whole ball, by the same air; and check that a slow turner has few.
+6. The page's own worlds have their colours by today's book (green, rose, violet). Say which gas world of the page becomes which of yours, and why, in a table: nobody should lose a world he knows without a cause that can be named.
+
+## 08:46Z: from a flat band to a canyon of cloud in half an hour: now it's a place
+Towers at both sides, light and own shadow, a deck far below: that's the way that closes round one. It's with the owner. Go into the page with it; on the way, in this order:
+1. **They look like rock:** hard edges, one dull skin, no light through them. Cloud is lit THROUGH: thin rims bright against the sun, soft where it's thin, frayed heads, veils drawn out by the wind; and air between near and far ones, so that each farther one is paler and warmer.
+2. The far deck is one even crumble to the horizon: weather there comes in streets, gaps and fronts, by the belts one saw from above.
+3. The great storm one could see from outside must be found from inside: a wall of it on the horizon when one goes down beside it.
+4. The ring itself is still missing on the whole ball.
+5. Times early: the towers at 600 x 323.
+
+## 10:42Z: looked at bench-1 and bench-4 of f2457e273 in full size
+A great step: one world from the ball to the deep, and the towers are clouds now. Left, in this order:
+1. **The ring ends in blocks** where the ball's shadow cuts it, and its shadow on the ball is a row of blocks. Both by the cell, with the sun's width for a soft edge.
+2. **Over a belt's edge** it looks like crusted ground: hard little ridges, evenly strewn. From there one should see decks: broad calm sheets, a few tall heads casting long shadows, the belt's edge as a step down.
+3. The swirls on a near tower look painted on. A cloud's folds are its own bumps, smaller towards its edge.
+4. The world keeps its own colour through the switch: say in the report by what cause today's green one is brown now, or keep it green.
+5. Speed: one in twenty under 18 at 600 x 323 while rolling from 0.04 to 0.01.
+
+## 12:56Z: all four worlds in full size: this is nearly what it shall be
+The ring is right now, gap, shadow and all; the folds are a cloud's own; from the whole ball to among the towers it is one world. Before the owner sees it, two things:
+1. **Over a belt's edge** (and a third of the ball, lower half): small hard pimples and crusts strewn on a smooth sheet still say ROCK. From there no single tower should show at all but the few great ones: streets of cloud, long and soft-edged ALONG the wind, sheet over sheet. Look at it beside your own picture of the towers: the same matter from farther off.
+2. **"Between them", with the ring:** a patch of white and orange specks in the middle of the picture, where two clouds meet. Find the cause.
+Then the film anew: from the whole ball down between the towers and back, 25 seconds, new alone, at 1200 wide, and the measuring page for a real card.
+
+## 13:33Z: 3.1 is on its way to the owner
+As soon as the film stands say GAS WORLD 3 READY: it is the next thing he sees.
+
+## 13:55Z, 25 December: your films and stills stay on your branch
+- **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
+
+# 14:13Z, 25 December, on film.mp4 of 83b4e1ab1, picture by picture in full size: THE WAY BACK UP
+**Kept, and right:** down among the clouds (10 to 15 s) is the best there is: great soft swellings, light from above, blue going to black. The ring with its gap. The streets of cloud from high up. Don't touch their look.
+**Not finished, all of it while one moves, most of it on the way out:**
+1. **A ghost.** At 16.6 s the clouds that were near still hang in the sky over the horizon as a film of dots, in their old shapes. A cloud goes out of the picture because one leaves it behind, smaller and lower; it is never faded out where it stood.
+2. **Seams and columns.** At 15 to 17 s straight upright dark lines and columns three cells wide stand in the clouds (right of the middle; the one at the top left is a torn strip with white in it). At any speed of the hand a cloud keeps cloud's edges: rather fewer folds while one moves than any upright line.
+3. **White crumbs.** At 7.4 and 18.2 s a torn white line runs along the rims of the gaps, a cell or two wide. A thin rim is bright because light comes through: it goes over softly into the cloud behind it.
+4. **At 19 to 20 s** upright rows of single dots stand over the ball.
+5. **The ball at 2 to 4 s** goes flat and grey between "a world with belts" and "streets of cloud": its belts, folds and storms must stay to be read while they grow.
+**Speed:** 600 x 323 is 16.5 / 22.4 against 14 / 18. By causes: what one sees behind a near cloud isn't worked out; the far deck is kept while the view turns by little; two helpers share the picture. The ball with its ring and the belts first, as your table says.
+**Prove it on the film itself:** a claim that counts upright runs of more than 8 cells of one step in light, and one for dots of cloud above the horizon where no cloud stands; both seen red on today's film. Then the same 25 seconds anew.
+
+## 18:24Z, 25 December: your film of 18:04Z looked at in full size: it's nearly the owner's
+**Kept, and splendid:** the ball, the fall over the curve, the towers in jade with their own shade, the white thunder head through the deck, veils going by, the dark brown deep; and the way up is calm. Two small things stand between it and the owner:
+1. **The dotted circles on the ball** (first and last picture: a large dashed ring lies over the belts, a second one at the edge). They read as a mark of the screen and not as weather. A storm is told by its own swirl and tone; so no dotted outline at all, at any distance. If they come from the page's own drawing of storms, leave them out where the new way is on.
+2. **Loose white specks over the thunder head** (9.5 s: a short line of five or six cells hanging over its crown; 15.9 s again): nothing white without a cloud under it. And the short upright edge of 14 cells at 16.6 s, your own point 4.
+**Then:** the film anew, the same way, named `film.mp4`, with **GAS FILM** in the commit's subject. After it, not before: the six pairs by turns (pictures over 35 ms counted, the worst of all), and what the page holds in memory beside `main`'s before the fall, down there, and two minutes after one has left. Last commit's subject: **GAS WORLD READY**.

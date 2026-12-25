@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { applyMoves, type Move } from '../../lib/project-space/order';
 import { getProjectRepository } from '../../lib/project-space/repository';
 import type { OpenProject, ProjectItem, ProjectRepository, ProjectViewer, ShelfId } from '../../lib/project-space/types';
 import { useAuth } from '../AuthProvider';
@@ -53,7 +54,9 @@ export function useOpenProject(slug: string) {
 /** The rows of one shelf, read again after every change. */
 export function useShelfItems(repository: ProjectRepository, projectId: string, shelf: ShelfId, onChanged: () => void) {
   const [items, setItems] = useState<ProjectItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Two faults, kept apart: one of reading goes when a reading works, one of doing stays until something else is done.
+  const [readFault, setReadFault] = useState<string | null>(null);
+  const [fault, setError] = useState<string | null>(null);
   const [asked, setAsked] = useState(0);
 
   useEffect(() => {
@@ -63,20 +66,52 @@ export function useShelfItems(repository: ProjectRepository, projectId: string, 
       .then((rows) => {
         if (cancelled) return;
         setItems(rows);
-        setError(null);
+        setReadFault(null);
       })
       .catch((caught: unknown) => {
-        if (!cancelled) setError(faultWords(caught, 'THE SHELF DID NOT LOAD.'));
+        if (!cancelled) setReadFault(faultWords(caught, 'THE SHELF DID NOT LOAD.'));
       });
     return () => {
       cancelled = true;
     };
   }, [asked, projectId, repository, shelf]);
 
+  /** Reads the rows again, where the number of them has not changed. */
+  const reread = useCallback(() => setAsked((value) => value + 1), []);
   const changed = useCallback(() => {
-    setAsked((value) => value + 1);
+    setError(null);
+    reread();
     onChanged();
-  }, [onChanged]);
+  }, [onChanged, reread]);
 
-  return { items, error, setError, changed };
+  return { items, setItems, error: fault ?? readFault, setError, changed, reread };
+}
+
+type MoveTarget = { setItems: Dispatch<SetStateAction<ProjectItem[] | null>>; setError: (words: string | null) => void; reread: () => void };
+
+/** Draws a move at once, saves moves one after another, and reads the rows again once the last is in. */
+export function useMoves(repository: ProjectRepository, { setItems, setError, reread }: MoveTarget) {
+  const saving = useRef<Promise<void>>(Promise.resolve());
+  const waiting = useRef(0);
+
+  return useCallback(
+    (rows: ProjectItem[], moves: Move[]) => {
+      if (moves.length === 0) return;
+      setItems(applyMoves(rows, moves));
+      setError(null);
+      waiting.current += 1;
+      saving.current = saving.current.then(async () => {
+        let fault: string | null = null;
+        try {
+          for (const one of moves) await repository.moveItem(one.id, one);
+        } catch (caught: unknown) {
+          fault = faultWords(caught, 'IT WAS NOT MOVED.');
+        }
+        waiting.current -= 1;
+        if (waiting.current === 0) reread();
+        if (fault !== null) setError(fault);
+      });
+    },
+    [repository, reread, setError, setItems],
+  );
 }

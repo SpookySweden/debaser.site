@@ -156,35 +156,35 @@
   --dye-observatory-quiet: #9ab8ff;
 }
 
-/* The colours by job, as the fallback theme (tigerbread-crumb) sets them. The theme switcher writes the
+/* The colours by job, as the fallback theme (observatory) sets them. The theme switcher writes the
    chosen theme over these on <html>. Tailwind's own palette is switched off: only these names exist. */
 @theme {
   --color-*: initial;
-  --color-ink: #2a1607;
-  --color-ink-plate: #000000;
+  --color-ink: #e6e1ee;
+  --color-ink-plate: #04070f;
   --color-ink-bar: #ffffff;
-  --color-accent-ink: #8a390a;
-  --color-ink-quiet: #55331a;
-  --color-paper: #fbefd9;
-  --color-chrome: #3a1f0c;
-  --color-chrome-dark: #f2ddb9;
-  --color-hardware: #000000;
-  --color-ena: #76370f;
-  --color-ena-deep: #1a1525;
-  --color-sun: #e9a34e;
-  --color-pointed: #f6d08f;
-  --color-pointed-quiet: #ffffff;
-  --color-sun-pale: #f2ddb9;
-  --color-ice: #f2ddb9;
-  --color-ice-pale: #f2ddb9;
-  --color-bubble: #ee9152;
+  --color-accent-ink: #f6c35e;
+  --color-ink-quiet: #9ab8ff;
+  --color-paper: #0b1224;
+  --color-chrome: #04070f;
+  --color-chrome-dark: #111a33;
+  --color-hardware: #04070f;
+  --color-ena: #2e3f73;
+  --color-ena-deep: #04070f;
+  --color-sun: #f6c35e;
+  --color-pointed: #1c2a55;
+  --color-pointed-quiet: #1c2a55;
+  --color-sun-pale: #0b1224;
+  --color-ice: #0b1224;
+  --color-ice-pale: #111a33;
+  --color-bubble: #9ab8ff;
   --color-bubble-pale: #e6004c;
-  --color-focus-ring: #8a390a;
-  --color-focus-ring-accent: #8a390a;
+  --color-focus-ring: #9ab8ff;
+  --color-focus-ring-accent: #e6e1ee;
   --color-barred: #e6004c;
-  --color-queue-played-ink: #8c0027;
-  --color-queue-now-ink: #0b521b;
-  --color-queue-next-ink: #1d3ca6;
+  --color-queue-played-ink: #ff5c7a;
+  --color-queue-now-ink: #28c745;
+  --color-queue-next-ink: #7ea6ff;
   --color-cover-card: #3d3c44;
   --color-cover-card-title: #e1ff00;
   --color-cover-card-ink: #ffb7e6;
@@ -199,11 +199,11 @@
   --color-mark-green: #28c745;
   --color-mark-blue: #7ea6ff;
   --color-mark-red: #ff5c7a;
-  --color-acid: #f0c062;
-  --color-acid-pale: #f2ddb9;
-  --color-desktop: #b5622a;
-  --color-desktop-dither: #5c2b0f;
-  --color-accent: #8a390a;
+  --color-acid: #e6e1ee;
+  --color-acid-pale: #111a33;
+  --color-desktop: #04070f;
+  --color-desktop-dither: #111a33;
+  --color-accent: #f6c35e;
 }
 /* END GENERATED COLOURS */
 
@@ -268,6 +268,8 @@
   --text-show-line: min(calc(48px * var(--scale-type)), 2.5vw);
   --text-show-corner: min(calc(40px * var(--scale-type)), 2.1vw);
   --text-show-card: min(calc(28px * var(--scale-type)), 1.45vw);
+  /* The words of a galaxy's map (globals.css, `post-name`): as much larger as the window is wider, so they read from a chair on any of them. */
+  --text-map-name: max(calc(20px * var(--scale-type)), 1.5vw);
   /* The steps below carry their own line spacing (Tailwind's `text-sm` and friends): mostly the phone's
      size for a key, and the page headings. */
   --text-sm: calc(0.875rem * var(--scale-type));

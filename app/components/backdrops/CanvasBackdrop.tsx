@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { FromBackdropThread, ToBackdropThread } from '../../lib/backdrops/backdrop.worker';
 import { BLOCK_FADES } from '../../lib/backdrops/cyclical/block-words';
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette, type Reading } from '../../lib/backdrops/engine';
+import { CYCLE_EPOCH } from '../../lib/backdrops/cyclical/cycle';
+import { LAND_HOUR, landAsked } from '../../lib/backdrops/fly-the-land';
 import { autoDots } from '../../lib/backdrops/cyclical/auto-near';
 import type { Values } from '../../lib/backdrops/knobs';
 import { makeRest, setProbe } from '../../lib/backdrops/probe';
@@ -218,6 +220,18 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (!rest.fresh(id)) return;
       setProbe(text === null || at === null ? null : { text, x: at.x, y: at.y });
     };
+    // FLY THE LAND: `?land=1` in the address, for OMEGA behind the page.
+    const land = engine.id === 'cyclical' && !stage ? landAsked(window.location.search) : null;
+    let line: HTMLElement | null = null;
+    // (Its picture is always of one hour of the universe: OMEGA's own words say that hour too, not the real clock's.)
+    const opened = Date.now();
+    const tellHour = () => setPictureAt(CYCLE_EPOCH + LAND_HOUR * 3_600_000 + Date.now() - opened);
+    if (land !== null) tellHour();
+    const hourly = land === null ? null : setInterval(tellHour, 1000);
+    const landLine = (words: string) => {
+      line ??= element.parentElement?.appendChild(Object.assign(document.createElement('p'), { className: 'fixed top-16 left-4 bg-paper px-2 text-label text-ink' })) ?? null;
+      if (line !== null) line.textContent = words;
+    };
     const tell = (message: ToBackdropThread, transfer: Transferable[] = []) => thread?.postMessage(message, transfer);
     if (thread !== null) {
       thread.onmessage = (event: MessageEvent<FromBackdropThread>) => {
@@ -230,6 +244,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         // PHOTO's picture, made on the thread: saved from here, where the app's own save is. Not a step's reply.
         if (reply.type === 'picture') {
           savePicture(reply.blob);
+          return;
+        }
+        // FLY THE LAND: its line in the corner (made here, and only once it has something to say).
+        if (reply.type === 'land') {
+          landLine(reply.words);
           return;
         }
         // The hover label's answer (CYCLICAL OMEGA): kept only if the pointer has not moved since it was asked. Not a step's reply.
@@ -265,7 +284,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       env = { w, h, pointer: null, solids: readSolids(cell, w, h, stage), random: Math.random, still };
       if (thread !== null) {
         // The thread makes the world and sizes the canvas (a canvas handed over can't be sized from here).
-        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground }, offscreen === null ? [] : [offscreen]);
+        tell({ type: 'init', engine: engine.id, canvas: offscreen ?? undefined, w, h, values, solids: env.solids, palette, ground, ...(land === null ? {} : { land }) }, offscreen === null ? [] : [offscreen]);
         offscreen = null;
         sent = { values, palette, ground, solids: env.solids };
         working = false;
@@ -295,7 +314,15 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (scene !== undefined) tellBackdropScene(scene);
     };
     /** The world let settle out of sight, and one picture of it; OMEGA's own words are of that picture's moment. */
+    let gone = false;
     const settle = () => {
+      const files = engine.files?.() ?? null;
+      if (files !== null) {
+        void files.then(() => {
+          if (!gone) settle();
+        });
+        return;
+      }
       if (stills) env.solids = readSolids(cell, env.w, env.h, stage);
       for (let n = 0; n < engine.stillSteps && state !== null; n += 1) engine.step(state, values, env);
       paint();
@@ -378,7 +405,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     const wheelOver = (event: WheelEvent) => {
       // A crash mark under the pointer (CyclicalMarks) takes hover and click but never the wheel: the roll goes on to the sky.
       // (A storm's name, StormTags, the same: through the one roller, or a trackpad's every few pixels would be a notch.)
-      const overMark = onMark(event.target) || (event.target instanceof Element && event.target.closest('[data-storm-tags]') !== null);
+      const overMark = onMark(event.target) || (event.target instanceof Element && event.target.closest('[data-storm-tags], [data-post-names]') !== null);
       if ((!overMark && !onBare(event.target)) || event.deltaY === 0) return;
       const notches = engine.id === 'cyclical' ? roller(event.deltaY, event.deltaMode, event.timeStamp) : Math.sign(event.deltaY);
       if (stills) env.pointer = { x: event.clientX / cell, y: event.clientY / cell, down: false };
@@ -475,6 +502,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       const stopHidden = stage ? () => undefined : subscribeToSiteHidden(again);
       window.addEventListener('resize', again);
       return () => {
+        gone = true;
         if (waiting !== null) clearTimeout(waiting);
         stopScenes();
         stopTheme();
@@ -669,6 +697,11 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       window.removeEventListener('keydown', releaseAnywhere, { capture: true });
       window.removeEventListener('resize', build);
       setBackdropMeters([]);
+      line?.remove();
+      if (hourly !== null) {
+        clearInterval(hourly);
+        setPictureAt(null);
+      }
       if (engine.probe !== undefined) setProbe(null);
       if (engine.card !== undefined) setBackdropCard(null);
       if (engine.marks !== undefined) setBackdropMarks(null, cell);

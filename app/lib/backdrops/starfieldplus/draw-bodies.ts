@@ -14,7 +14,9 @@ import { darkOf } from './hole-far';
 import { SKY, skyHear, skyLights } from './sky';
 import { GROUND, GROUND_FROM, groundView, nightTexture } from './ground';
 import { GAS_DECK, NO_DECK, anomalyGround, cloudTops, deckOf, deckRays, ringNear } from './giants';
+import { drawGasWorld } from './gas/live';
 import { INSIDE, stampDisc, type Felt, drawInside, groundSeen } from './inside';
+import { LAND } from '../fly-the-land';
 import { TERRAIN, eyeSky, isEyeBody, terrainDraw, terrainWorld } from './terrain';
 import { GAS_HEART } from './portrait';
 import { over, rippleDraw, rippleOf, rungOf } from './zoomfx';
@@ -36,10 +38,16 @@ import { LIMB_FROM, SKY_FROM } from './framing';
 import { takeHeard } from './hear';
 import { PLANET_SPIN, type StarState, airClock, gasTime, holeTime, simTime, worldClock } from './state';
 import { terrainAway } from './step-ground';
+import { skyAir } from './edits';
+import { gone } from './loose';
+import { nearly } from './near-ways';
+import { learnInks } from './own-ink';
+import { SEEING } from '../seeing/looking';
 import { stormAir, stormRings } from './storms';
 import { laidOn, overPage } from './on-page';
 import { type NightLight, moonlight } from './terrain/nightlight';
-import { NO_MOON, moonsOut, slowed, stretched } from './whereabouts';
+import { NO_MOON, face, moonsOut, slowed, stretched } from './whereabouts';
+import { GAS_WAY } from './gas/way';
 
 /** Where the world whose ground is drawn is, from its first sun. */
 const HERE: Vec = { x: 0, y: 0, z: 0 };
@@ -325,6 +333,21 @@ export function drawBodies(f: AddBodies) {
     // (HEARTH: from outside, the heart's light stands round its hole, not behind it: bent, it was hollow.)
     else if (holesShown > 0 && f.hearth < 0.5) bendRim(pixels, w, h, lensX[k], lensY[k], lensDisc[k], bandGlow);
   };
+  // (NEAR WAYS: the worlds' own colours learnt, out of sight, while none is near enough to show its land.)
+  if (nearly('colour') && state.features.omega && state.features.terrain && SEEING.layer === 'natural' && visiting >= 0 && state.visit?.heart === undefined && f.rulerSun === visiting && terrainNow === null && !gone(sb, visiting) && !(followedAway < 40)) {
+    const system = state.systems[visiting], itsHeat = heatSeen(state, visiting, system.heat);
+    const itsInk = landSun(palette, state.sb.how[visiting] === DWARF ? white : sunColour(itsHeat, (system.heat * 7.3) % 1, visiting));
+    learnInks(state, visiting, followedPlanet, state.visit !== null && Math.abs(state.visit.zoom / state.visit.shown - 1) < 0.01, still, (p) => {
+      const planet = system.planets[p], climate = WEATHER.on ? weatherOf(state, visiting, p) : null;
+      return {
+        colour: planetColour(planet.tone, visiting, planet.a), sun: itsInk, airHeight: skyAir(planet), palette: landPalette(palette), inks: groundInks(palette), clock: state.clock,
+        airClock: airClock(state), manmade: false, weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },
+      };
+    }, (p) => {
+      for (let n = 0; n < drawn; n += 1) if (s.kind[n] === 1 && s.system[n] === visiting && (s.which[n] - 1) % 16 === p) return { lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], spin: s.spun[n], tilt: s.tilt[n], frame: s.frame.slice(n * 9, n * 9 + 9) };
+      return null;
+    });
+  }
   let lensNext = 0;
   // OMEGA's burning sun is not drawn where the planet followed will cover it (but whole if a hole between bends it).
   let front = -1;
@@ -467,13 +490,32 @@ export function drawBodies(f: AddBodies) {
     const drawDeck = (part: number) => low !== null && (deck === GAS_DECK ? cloudTops : anomalyGround)(pixels, w, h, s.sx[n], s.sy[n], r, part, low);
     // (INSIDE A STORM: a giant under thick cloud is drawn a row in eight: `veil.ts`. Not while one rung ripples over another.)
     const veil = INSIDE.on && deck === GAS_DECK && state.features.omega && (entry === null || rippleOf(entry, state.clock) >= 1) ? veilOf(state.storms, w, h, state.clock) : null;
+    // (A WORLD FROM AFAR: with FLY THE LAND's key a world whose land it draws is its small ball from 2.5 cells on, followed or not.)
+    const its = LAND.hand === null || s.kind[n] !== 1 || s.system[n] < 0 ? null : state.terrain.worlds.get(`${s.system[n]}:${(s.which[n] - 1) % 16}:-1`);
+    const afar = !terraHere && !!its && LAND.hand?.small(its, { r, away, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], spin: spun, tilt: s.tilt[n], frame, palette: landPalette(palette) }) === true;
+    // INTO A GAS WORLD (`gas/`, `GAS_WAY.on`): one drawer from ball to deep, in place of the disc, its night, its weather, its cloud tops and its air.
+    let gassy = false;
     const drawPlanet = (close: boolean) => {
+      if (close && own && !terraHere && s.bands[n] > 0 && frame !== undefined) {
+        const planet = state.systems[s.system[n]];
+        // (Its ring is a band, and its own; so small that one can't tell, the dots every ring is.)
+        const dots = ring >= 0 && r < 22;
+        if (dots && GAS_WAY.on) drawRing(pixels, state, n, ring, size, true, close);
+        gassy = drawGasWorld(pixels, w, h, state, { n, mine, focal, frame, facing: followedAway < LIMB_FROM && mine ? face : realCamera, black: black === 0 ? pixel(0, 0, 0) : black, pale, sun: sunColour(heatSeen(state, s.system[n], planet.heat), (planet.heat * 7.3) % 1, s.system[n]), clock: airClock(state), still, second, size }, () => drawPlanetOld(close));
+        if (gassy) {
+          if (dots) drawRing(pixels, state, n, ring, size, false, close);
+          return;
+        }
+      }
+      drawPlanetOld(close);
+    };
+    const drawPlanetOld = (close: boolean) => {
       const ringDots = ring >= 0 && (low === null || groundPart === 0);
       if (ringDots && !terraHere) drawRing(pixels, state, n, ring, size, true, close);
       // TERRAIN (R1206-09, hook H1): with its gate on (or this state's `features.terrain`: CYCLICAL OMEGA's), the planet followed, rocky with no bands, is drawn by the terrain (its
       // disc, night side, ground and clouds, from tiles), in place of the four draws below. Gas giants and anomalies keep
       // today's (`terrainWorld` gives none for them), as does every planet with the gate off.
-      const world = close && (state.features.terrain || TERRAIN.on) && mine && s.kind[n] === 1 && s.bands[n] === 0 && s.system[n] >= 0 ? terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) : null;
+      const world = afar && its ? its : close && (state.features.terrain || TERRAIN.on) && mine && s.kind[n] === 1 && s.bands[n] === 0 && s.system[n] >= 0 ? terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) : null;
       if (world !== null) {
         const system = state.systems[s.system[n]];
         const climate = WEATHER.on ? weatherOf(state, s.system[n], (s.which[n] - 1) % 16) : null;
@@ -503,6 +545,7 @@ export function drawBodies(f: AddBodies) {
             ? {}
             : { second: { x: second.x, y: second.y, z: second.z, lit1: second.lit1, lit2: second.lit2, ink: landSun(palette, second.ink), ...heatsHere(n, system.heat), ...(terraHere && terrainNow !== null ? { discs: othersSeen(system, s.system[n], placeOnOrbit(system.planets[(s.which[n] - 1) % 16], simTime(state), HERE), simTime(state), terrainNow.face, drawn, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))), suns: othersThere(system, HERE, simTime(state), terrainNow.face, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))) } : {}) } }),
           airHeight: s.air[n],
+          lived: state.age,
           palette: landPalette(palette),
           inks: groundInks(palette),
           clock: state.clock,
@@ -545,12 +588,14 @@ export function drawBodies(f: AddBodies) {
       if (ringDots) drawRing(pixels, state, n, ring, size, false, close);
     };
     const part = entry === null ? 1 : rippleOf(entry, state.clock);
-    if (terraHere) drawPlanet(true);
+    // (A WORLD FROM AFAR: nothing changes on the way to such a world, so no ripple with its pale front runs over it.)
+    if (terraHere || afar) drawPlanet(true);
+    else if (GAS_WAY.on && part < 1 && entry !== null && entry.from >= 1 && level >= 1 && own && s.bands[n] > 0) drawPlanet(true); // (No seam runs over a world whose look hasn't changed.)
     else if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * (ring >= 0 ? 2.3 : 1.15) + 3, part, (entry.from >= 1) === (level >= 1) ? null : () => drawPlanet(entry.from >= 1), () => drawPlanet(level >= 1));
     else drawPlanet(level >= 1);
     // INSIDE A STORM (OMEGA's, `inside.ts`): seen through the storms, from low down; over the ground here, over a giant after its air.
     const inside = (): void => {
-      if (!INSIDE.on || !state.features.omega || !mine || frame === undefined || (level < 1 && !terraHere)) return;
+      if (gassy || !INSIDE.on || !state.features.omega || !mine || frame === undefined || (level < 1 && !terraHere)) return;
       const planet = (s.which[n] - 1) % 16;
       const grid = WEATHER.on ? state.weather.grids.get(state.storms.key) : undefined;
       if (grid === undefined || state.storms.key !== s.system[n] * 16 + planet) return;
@@ -578,12 +623,13 @@ export function drawBodies(f: AddBodies) {
         });
       }
     };
-    if (!INSIDE.on || !overAir) rings();
+    if (gassy ? followedAway > 1.03 : !INSIDE.on || !overAir) rings();
+    if (gassy && overAir) hearAir(f, n);
     if (terrainNow !== null && s.kind[n] === 1 && s.system[n] === visiting && r >= 0.25 && r < 3) neighbourStar(pixels, w, h, s.sx[n], s.sy[n], r, mix(s.colour[n], white, 0.35), white);
     // INTO THE AIR (DESCENT push 4): under SKYLINE, the sky over the followed planet's horizon fills with its air (over what
     // is farther, drawn already; under what is nearer, drawn after). Its bands are a rung, picked by where the zoom is going,
     // so a new band ripples in from the horizon.
-    if (AIR.on && mine && s.kind[n] === 1 && s.air[n] > 0 && !terraHere) {
+    if (AIR.on && mine && s.kind[n] === 1 && s.air[n] > 0 && !terraHere && !gassy) {
       const d = descentOf(followedAway);
       if (d > 0) {
         const going = descentOf(1 + (followedAway - 1) / ah);
@@ -603,7 +649,7 @@ export function drawBodies(f: AddBodies) {
         }
       }
     }
-    if (INSIDE.on && overAir) {
+    if (INSIDE.on && overAir && !gassy) {
       inside();
       rings();
       if (state.features.skySound && state.features.omega && AIR.on && SKY.on && s.air[n] > 0 && mine) {
@@ -612,7 +658,7 @@ export function drawBodies(f: AddBodies) {
       }
     }
     // A ringed giant's ring across the sky, over its air (or the day would hide it).
-    if (low !== null && ring >= 0 && groundPart > 0) ringNear(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, low);
+    if (low !== null && ring >= 0 && groundPart > 0 && !gassy) ringNear(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, low);
     // SKY SOUND under TERRAIN's camera (OMEGA's `features.skySound` only): down in the air the terrain view is the sky, so
     // nothing of the air sky is drawn over it, but its wind, storm and lightning are heard as they would be, as far down as
     // the terrain camera is.

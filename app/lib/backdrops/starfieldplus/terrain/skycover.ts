@@ -32,6 +32,8 @@ const DEPTH_KIND: Partial<Record<World['kind'], [number, number]>> = {
   ice: [0.3, 0.7],
   desert: [0.3, 0.85],
   ocean: [0.6, 1],
+  salt: [0.3, 0.85],
+  drowned: [0.6, 1],
   volcanic: [0.7, 1],
   temperate: [0.45, 1],
   eye: [0.45, 0.9],

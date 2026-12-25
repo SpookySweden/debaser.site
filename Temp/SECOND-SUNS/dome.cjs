@@ -7,8 +7,9 @@ const [W, H] = [240, 136], S = 'sunair.ts', { LAWS } = require('./dome-laws.cjs'
 const un = (v) => { const l = Math.hypot(...v); return v.map((c) => c / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const eye = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255), LIN = Float64Array.from({ length: 256 }, (_, n) => (n / 255) ** 2.2), lin = (c) => 1000 * (0.2126 * LIN[c & 255] + 0.7152 * LIN[(c >>> 8) & 255] + 0.0722 * LIN[(c >>> 16) & 255]);
 /** The dome at one depth of air, every two degrees, evening off and on: { ups, seen: { 'on?/degrees': { all, light, full, bands } } }. */
-function domeOf(depth, edits = []) {
-const L = load({ plants: edits.map(([from, to]) => [S, from, to]) });
+function domeOf(depth, edits = [], high = true) {
+// (`high` false: without the blue overhead, terrain/overhead.ts: the gold by itself.)
+const L = load({ plants: [...edits.map(([from, to]) => [S, from, to]), ...(high ? [] : [['overhead.ts', 'HIGH_AIR = { on: true', 'HIGH_AIR = { on: false']])] });
 const g = un([0.3, 0.5, 0.81]), over = { g, t: un(cross(g, [0, 0, 1])) }, ups = Array.from({ length: 18 }, (_, k) => 25 - 2 * k);
 // The looks that cover it: eight round at 17 degrees up (from under the horizon to 45), three at 72. (Toward the sun and with one's back to it the far land under the horizon is in them.)
 const LOOKS = [...[0, 45, 90, 135, 180, 225, 270, 315].map((a) => [a, 17]), ...[0, 120, 240].map((a) => [a, 72])].map((q) => q.map((v) => (v * Math.PI) / 180));

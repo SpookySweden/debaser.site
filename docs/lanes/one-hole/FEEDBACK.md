@@ -25,3 +25,200 @@ Good work, and nothing jumps in the new ending. Rings differ now. Two things lef
 
 ## 04:14Z: seen: the kernels, every cell bent once
 The table at the head of your report still says 1.6 to 2.1 times; what is it with the kernels in? Put the newest there, live, drawn out, with one hole, and say what still costs. If the ending is within 14 / 18 at 600 x 323 on your machine, call it READY and list the rest as open.
+
+## 14:10Z, 25 December: THE CARRY-ON. Go on; this comes before other side roads
+The owner asked for four things about the black holes: they must not stand still, they must not pop when they are taken, how light bends round them must convince and be easy to read, and they should be as neat as the old ones were. The popping is solved. The other three are not yet, and I have measured why. Two pictures are beside this file: `TURNS.png` (left as it is, right as wanted) and `GROWS.png` (left as it is, right as wanted).
+
+### Where to begin
+**Not from `claude/one-hole`.** `claude/ending-swift` (defcd8ba4) has all of it and five more commits that made the ending cheaper: with both helper threads 9.1 / 12.5 ms at 46:00, 10.0 / 14.8 at 47:00, 11.2 / 14.4 at 49:00 (600 x 323, one of GitHub's computers). So your "not within 14 / 18" no longer holds there. Without helper threads it is still 16 to 19 / 21 to 26. New branch: **`claude/one-hole-2`, from `claude/ending-swift`**, then join main at once. Two places clash:
+- `pair-map.ts`: main's block (`laidOf`), but with your `mapSpread(state.n, m.start)` for `spreadAt(m.start)` and your `around` for `nearOn`.
+- `sim.ts`: two import lines; keep what the joined file uses of both.
+
+### 1. The ring must be SEEN to turn
+Its dots do go round. But they are strewn so evenly that nothing can be followed, and the only thing that stands out, the bright side, stands still. That is why it looks static.
+**Measure it:** light by angle round the hole (72 parts, each the mean of five), 4 seconds; take off each part's own mean; what is left, against the ring's mean light. As it is: 0.41 in a hole 60 cells across, 0.24 in one 18 across. In `TURNS.png`, right: 0.66 and 0.42, with as many dots (2,750 against 2,600).
+**The cause to build:** a galaxy goes in in PIECES, stretches of its own arms. The stars of one piece keep one distance and one lifetime, so the piece stays a lump, goes round, and is drawn out into an arc over two or three rounds, because its inner side is quicker. A few pieces are heavy, most are light. In the bench:
+- two thirds of a galaxy's stars go by their piece, one third as today (the ring's body; without it the ring is only wires);
+- the piece is `floor(l1 * l1 * 5)`; its distance is dealt once for the piece, each star 0.18 of today's unevenness off it; its lifetime is dealt once for the piece;
+- `RING.longer` 0.08 for 0.13, and 1.7 times as many stars, so the number of dots stays.
+These are a beginning, not a law: choose by eye. In the ending, where hundreds go in, the last few heavy ones must still stand out.
+**The same change three times:** `starsOf`, `settled` and the kernel's `stars.c`; SHORT WAY and KERNELS must go on saying "the same cells".
+
+### 2. The disc must be neat, by the ring's own light
+Light from the ring's far half comes to us over the hole AND under it. The second way is worked out by `bent` already but falls behind the disc, because `BEND.half` is 4.5. With about 2.2 it shows as a thin, uneven gold arc close under the disc (`TURNS.png`, top right). With the near half in front and the far half above, the black disc is then round and clean at one look, and nobody has drawn an outline. On the live map near a hole (32:00) one can't make out the disc today: that is the place to look at. The arc must have gaps and be weaker than the ring; the whole-circle check holds for it too. A sharp inner edge of the ring helps as much: thin out the few dots between ring and disc.
+
+### 3. The great dark must GROW in the picture
+The owner's own wish for the ending was that the one mass gets bigger. By the law it does: its edge goes from 1.7 to 3.7 widths of the map between 47:30 and 50:36. But the view goes along with it (`HOLDS` in `drawing-out.ts`), so on the picture it comes in within three seconds, up to 35 in 100, and then stands still for almost half a minute. In the resting view it can hardly be seen at all: its edge lies on the picture's border.
+**Instead:** the view goes along with only a part of the edge's way. In the bench `massMiddle` is `max(fallen(far, t), e + 0.5 - (0.2 + 0.3 * u))`, where `e` is the edge and `u` runs from 0 to 1 while `e` goes from 1.5 to 3.25. In the whole view the dark then stands a fifth of the picture in at first and half of it at the end; in the resting view it comes in and grows to half (`GROWS.png`: 49:36, 50:12, 50:36). Look that the gold of the band stays in the picture: if it leaves at the right, end at 45 in 100 instead of 50. No jump where the two halves of the `max` meet: smooth it over a few seconds. The check for it: from 47:48 to 50:36 the edge only ever goes outward on the picture, and never by more than your step for a picture.
+
+### 4. What never pops: keep it so
+Your steps check stays as it is and gets three more things: a piece that comes in, a piece that ends (each fades over at least half a second, star by star), and the arc under the disc when a hole is taken by another or by the dark. Break each once.
+
+### 5. The cost
+- **The ending:** the numbers above must not go up. Points 1 to 3 add no dots but the arc's.
+- **The resting map** is what is left: 1 to 3 ms more than today, near a hole 27 to 52 in 100 more. It should cost nothing more. The rings' helper thread only works for the whole view of the ending: let it make the live map's rings too, for the next picture. At rest a hole's ring is a few dozen dots, so work out only the pieces that cover a cell.
+- **Without helper threads** the ending is over the limit. There, first drop the third of stars that is only the ring's body, never the pieces.
+- Table as before: live, drawn out, with one hole; 384 x 216, 480 x 258, 600 x 323; DETAIL HIGH, a cycle of 10 minutes. Add the resting map and near a hole. No verdict from you: the last word is a timing at the owner's own machine.
+
+### Order, and when you are done
+1. The join, both switches off: main cell for cell. Push.
+2. Points 1 and 2 on your bench, one hole at 60, 18 and 6 cells, 10 seconds at real pace. Push at once: I look at it before you go on to all the rest.
+3. The live map 31:00 to 33:00, at rest and near; then point 3 and the ending 46:00 to 51:00.
+4. Points 4 and 5, the report, `ONE HOLE READY`. **Both switches stay off:** `MASS.on` and `ONE_HOLE.on` go on together, in one small commit, after the owner's word.
+
+The owner is shown only the finished look, so films go into `docs/lanes/one-hole/` for us, not to the owner.
+
+### 14:07Z, on the two pictures, seen in full size
+- **`TURNS.png`:** right, the pieces can be followed and the disc is neater. But the ring has lost its body: left, its bright side is a broad glowing sweep and its far side stands full. Keep that fullness (more of the light in the third that is only the body, or the pieces broader) and have the pieces on top of it. It shall look richer than today's, not thinner.
+- **`GROWS.png`:** the growing is right, but on a still the dark at the left looks like a picture that ends there: straight, empty, without an edge of its own. It has to be SEEN as one immense hole: its edge straight, as `ONE-DARK` has it (struck here: "curved"), the light behind it heaped and drawn out along that edge as `bent` has it for the small ones, and what falls in going redder and slower as it nears. All of it by the law that is there, nothing laid over.
+- Where the last dark lies, seen from inside the map and from outside the whole, is being settled in `docs/lanes/life-of-the-shape`. Points 1, 2 and 4 don't wait for it; look into this file again before point 3.
+
+### 14:10Z: THE WAY INTO THE DARK is missing in `GROWS.png`, and it is the best of the whole ending. Before point 3
+The measure is `BAND.png` beside this file; its look has its yes. What goes into the dark goes by stages: as it was, one last gold flare, drawn long, red, brown without light, blue points, then a silver edge that waves and bulges, and only behind it black. In `GROWS.png`, right, the dark has pushed the gold and the red out of the picture, and the silver edge is a few loose points: what is left is blue points beside a black field.
+- **The whole way stays in the picture as long as there is matter to go it**, from the first dark to the last island: gold and red to be seen at 49:36 and 50:12, as in `BAND.png`'s lowest row. The dark may grow only as far as the way still fits beside it; if it doesn't fit, the way gets narrower, never cut off, or the dark ends at 40 or 45 in 100.
+- **No line at the edge** (struck here: an order for one line of light; the ending without lines has the yes). `BAND.png` is the measure for the stages, not for its line.
+- At 50:36 little is left to fall: there it may be nearly empty.
+Stills at 48:24, 49:36, 50:12, 50:36 beside `BAND.png`, in the resting and in the whole view, before any film.
+
+## 14:21Z, 25 December: point 3 in numbers. They stand over the ones in point 3, and `GROWS.png` is new
+**One width for the band and one place for the edge, the same for every view, and every stage stays in the picture:** as it was, gold, drawn long, red, brown, blue points, black. `GROWS.png`: left the resting view, right the whole one; 48:24, 49:36, 50:12, 50:36.
+- **The band:** `wide: 0.2` of the map's width once it has grown in, instead of `0.18 * edge` (`nowOf` in `mass-holes.ts`). Today it goes from 0.30 to 0.67 as the edge goes out. The resting picture shows only 0.30 of the map's width, so the band has never fitted into it.
+- **The edge:** `massMiddle = max(fallen(far, t), e + 0.5 - (0.28 + 0.145 * u))`, `u` from 0 to 1 while the edge `e` goes from 1.5 to 3.25.
+
+| | Resting: the edge stands at | the band ends at | (today's band alone) | Whole: the edge | the band ends at | (today's band alone) |
+|---|---|---|---|---|---|---|
+| 48:24 | outside, 9 off | 58 | (124) | 34 | 52 | (33) |
+| 49:36 | 9 | 76 | (163) | 39 | 57 | (44) |
+| 50:12 | 23 | 90 | (193) | 43 | 61 | (52) |
+| 50:36 | 25 | 92 | (225) | 43 | 61 | (60) |
+
+All in hundredths of the picture's width. In the resting view the dark comes in at about 49:10 and reaches a quarter of the picture: more doesn't fit beside the whole way, and the way comes first. In the whole view it could go to 60, but the edge must be one place for all views, so it doesn't. After 50:36 there is nothing left to fall, and the dark takes the rest.
+**What it costs the look:** in the whole view the band is narrower than now, 18 in 100 of the picture instead of 33 to 60. If it looks pressed together there, 0.22 with an end at 0.42 instead of 0.425 is the most the resting view bears.
+**Smooth the `max`** over about 5 seconds of the hour; between 47:30 and 47:48 the edge comes in quickly, and that may stay so.
+**Checks:** from 48:00 to 50:36 the edge never goes back on the picture. At 49:36 and 50:12, in both views, there are galaxies in the picture in each fifth of the band, the gold one included. The same galaxy is at the same stage at the same moment in both views. Break each once.
+**The edge has no line.** The owner's yes went to `NO-LINE.png`, which came after `BAND.png`: from `BAND.png` take the stages, not its silver line. A horizon gives no light. One sees the edge by the blue points lying thickest right at it, by its bulges where a hole joins, and by the black behind. If it reads too loosely, let more of the matter that went in lie there; never draw it.
+**The edge stays straight**, in the whole view too: everything falls by its way along the fall alone, and the map's and the whole's dates agree only so. What makes it one immense hole to the eye is not a curve but what happens beside it: things go redder and slower, and their light lies thickest right at it. It is bent only where a hole joins.
+
+### And THE BLOCK
+With `MASS.on` there is no heaviest hole (`coast.heaviest` is -1), so `darkDateAt` in `block-dark.ts` gives Infinity: off its first cut THE BLOCK would have no dark at all, and what no hole takes would stay. There it must take the map's own date for its place along the fall (`edgeDateAt` with `coast.side`), the same at every depth, because the edge is straight. Check: with `MASS.on`, a place at depth 0.2 has the same date as the one at depth 0 (`x` 0.5: 47:57). Break it once.
+
+## 15:29Z, 25 December: your first two pushes, looked at in full size. Good; the small rings first, then go on
+**The join:** ten pictures of two universes, both switches off, the same as main's to the last cell. One leftover: `baseOf` is imported in `sim.ts` and no longer used.
+
+**The big ring (60 cells) is right.** It has kept its body and one can follow the pieces: at 7 s the red arc on the left and the white one on the right are what the brief meant. Pieces of ONE arm, and galaxies of unequal weight, are better than what I had. Counted on your film: what moves is 0.35 to 0.45 of the ring's mean light, before it was 0.15 to 0.20. The disc is clean.
+
+**The small ring (6 cells) has got worse, and the brief asks that a ring be read and seen to turn at just that size.** Counted round the hole in 36 parts, how many have any light in them:
+| | As it was: mean, least | Now: mean, least | Most lit cells coming or going in one picture, was / now |
+|---|---|---|---|
+| 60 cells | 100, 100 in 100 | 100, 100 | 2 / 3 in 100 |
+| 18 | 93, 81 | 85, 72 | 9 / 11 |
+| 6 | 55, 42 | **49, 28** | 18 / **31** |
+
+At 6 cells one sees a few dots blinking, not a tilted ring. Your 0.78 there is that blinking. So, before the live map:
+1. **The smaller the ring, the more of it is body.** At 6 cells about two thirds body and one third pieces, sliding to your three quarters of pieces at 40 cells and more. The body fills the ring round, the pieces are brighter on it, never the only thing there.
+2. **As many body dots as the ring covers cells,** so that at 6 cells at least 80 in 100 of the way round has light at every moment, at 18 cells 90. By my estimate a ring of 6 cells covers some 30 to 40, so this costs little.
+3. **Nothing blinks:** at 6 and 18 cells no more than 10 in 100 of the lit cells come or go in one picture. A dot that crosses from one cell to the next counts as both, so measure it, don't guess. If it can't be reached, say what you get.
+4. Make these two the check for small rings, and break each once.
+
+**The second picture of the thread** under the disc is an even violet half circle, at 18 and 6 cells the clearest thing there. It is light that is really there, but it reads as drawn. The threads of the map are looser than the bench's, so look at it on the live map near a hole; if it is as even there, let it have gaps as your arc has them.
+
+**The arc of the ring's own light** is hardly to be told from the ring's near half: the disc is clean without it. Keep it if it costs next to nothing, otherwise leave it out.
+
+Next: the small rings, then the live map 31:00 to 33:00 at rest and near, then point 3 by the numbers above. Push each film as it is done.
+
+## 16:02Z, 25 December: 439b8fa87 looked at in full size. The rings are done; now the films
+**The small rings are right.** At 18 and at 6 cells one sees a neat, tilted ring at once, with its bright side, and at 6 cells a white piece going round it. The strokes instead of dots are the better idea. Leave them.
+**My measure was wrong, yours is right.** What I called "come or go" at 15:29Z was only the change in HOW MANY cells are lit, not which. Half of (new + gone) is the proper count: 36 before, 19 now at 6 cells. The bar of 10 falls; keep 19 as the limit in the check, so that it doesn't get worse. One thing remains: counted only by light one can see (over 36 of 255), the ring of 6 cells is filled 67 in 100 of the way round on average and 50 at the least, against your 86 with any light. If it costs nothing, make its body a little brighter.
+
+**Near a hole on the live map** (`live-32-00.png`, top): much better. The disc is black and round at one look, the ring hot and full.
+1. **The arc under it is too even.** One cell thick, equally bright, nearly half a circle: it reads as a hoop hung under the hole. It is squeezed light of the whole ring, so let it have the ring's own unevenness: brighter on the side that comes towards us, nearly nothing on the other, broken where the ring has gaps, and at most half as bright as the ring. If it still reads as a line, leave it out: the disc is clean without it.
+
+**The growing dark** (`grows.png`): edge and band stand where they should, and every stage is there. Before the film:
+2. **The brown of the band ends in a ruled, level line** at 49:36, in the resting view at the foot of the patch (and at the red one in the whole view beside it). By its look it is the border between the map and its copy below; I have not looked it up in the code. Let it thin out unevenly over some 20 cells, or let the copy go on from it.
+3. **Late rings have become wires:** in the resting view from 49:36 on a hungry ring is one thin dotted line, where it was a dull red ring with some breadth. Light galaxies leave too little body. A hole that is hungry is dim and red, but keeps its breadth: give the body the same number of cells it covers, as for the small rings, and only make it darker.
+
+**Next, in this order:** 1 to 3; then two films at real pace, the live map 31:00 to 33:00 at rest and near, and the ending 46:00 to 51:00 in both views; then the cost (point 5), with the strokes in it. I look at the films the moment they are there.
+
+## 16:35Z, 25 December: 1055e8303 looked at in full size. All three are right; one old fault found, with its cause. Then the films
+The arc is a faint, broken glow and no hoop any more; the band thins out unevenly; the hungry rings are dim and broad.
+
+**The edge of the dark has a ruled piece with two corners** (`after-16-02.png`, resting, 49:36: some 110 rows exactly one above the other). It is older than your lane and only shows now that the dark stands in the picture. The cause is in `drawHoles` (`mass-draw.ts`): the neck between the dark and a hole that goes in (`joined`) swells out by up to a quarter of its width, but the loop stops one cell past the hole's own rim (`to`), so the swelling is cut off.
+The mend, tried on your commit: add to `to` the sum over `row` of `Math.max(2, d.r * 0.9 * d.near) / 4`. `NECK.png`: left as it is, right mended; the longest ruled run at 49:36 falls from 106 rows to 18, and the dark is one round swelling. (At 50:12 there is a run of 104 rows as well: that one is the straight edge itself, and right.)
+Check: while a hole is going in, no run of more than 30 rows on the picture where the edge should be curved. Break it by the old `to`. The steps check must stay green: the swelling comes out farther now.
+**Look at in the film:** the smaller hole close beside that swelling (at the foot of `NECK.png`) stands almost at the dark and the dark takes no notice of it, because nearness is counted from the straight edge and not from where the dark stands in that row. If it looks wrong in motion, count from there; if not, leave it.
+
+**Now the two films** at real pace: the live map 31:00 to 33:00 at rest and near; the ending 46:00 to 51:00 in the resting and in the whole view. Then the table of point 5: you write that the rings cost no more than before the pieces, and I should like to see it beside the live map.
+
+## 16:41Z, 25 December: the four films (b60573153), looked at and counted picture by picture. This is it; five small things
+**The resting map is the best of all:** today one hardly finds the holes, now each is a small, tilted, glowing ring, all of them different. **The ending moves without a break:** the gold runs along the threads as they go in, the rings lean over to the dark, the dark grows. In the whole view the light of the picture never changes by more than 3 in 100 from one picture to the next.
+
+1. **The bent light round a hole goes out too fast** when it comes near the dark: whole view, 49:02, the big hole at the left; its arcs above and below are there and a fifth of a second later gone. `drawHoles` weakens the bend by `0.8 * one.near`, and `near` rises quickly. Let it fade over at least a second at real pace. That is what is left of the old popping.
+2. **A name flashes up in the ending**, resting view, 49:11: SPIRAL GALAXY, two pictures later GIANT GALAXY, then nothing. Three pictures in all. While the map is drawn out no name should come up by itself; and a name that does come up stays at least a second. If today's map does the same, say so: then it isn't yours.
+3. **The film of the resting map has small steps at 31:30, 32:00, 32:15 and 32:30 exactly.** If those are the joints of the film's parts, all is well, but then two runs of the same moment are not the same picture. Compare 32:00 from a run that began at 31:00 with one that began at 31:59, cell for cell, and say what differs.
+4. **The ring may come closer to the disc.** Near a hole on the live map the black disc still stands out less than in today's drawing, because a wide dark gap lies between it and the ring. By the nature of the thing the gap is small: what one sees as black is about 2.6 times the hole's own radius wide, and the hot matter comes in to about 3. So `RING.inner` about 1.2 instead of 1.5, and `roomAt` with 1.4 instead of 2.4. Tried on my bench on your commit: the ring is fuller and holds the disc. See that small rings stay as they are; you have just got them right.
+5. **The ruled edge** where a big hole goes in: `NECK.png` and the section above. The films are from before it.
+
+Then the table of point 5 of the carry-on (you write that the live map costs no more than today's: show it, all three windows), the checks, and `ONE HOLE READY`.
+**One question to answer in the report:** can `ONE_HOLE.on` go on by itself, with today's ending (`MASS.on` off)? If the ending looks right that way too, the new holes needn't wait for the new ending. Stills at 38:00, 44:00, 47:00 and 50:00 will do.
+
+## After the films: PART THEM. The new holes first, by themselves; the new ending after
+This is no longer a question but the order: the holes go on with today's ending as soon as they are right, the new ending follows. It changes what comes first.
+
+**Two switches, four states.** Each must be right by itself:
+| `ONE_HOLE.on` | `MASS.on` | What it is | What proves it |
+|---|---|---|---|
+| off | off | as today | main, cell for cell |
+| **on** | **off** | **the first landing** | a check of its own, below |
+| off | on | never goes live, but nothing may break | the same cells as `claude/ending-swift` in that state |
+| on | on | the second landing | your checks as they are |
+
+**The first landing, what is new in it:** from 36:00 to 51:00 the new holes meet TODAY's ending. There the dark spreads from the map's heaviest hole, has no drawn edge, and a hole it reaches fades with its ring (`JOINED` in `rim-look.ts`). So look at these, and prove them:
+- A hole that the dark reaches must not pop: disc, ring and bent light go together, over at least a second at real pace. The heaviest goes last.
+- What today's ending takes by its edge and not by a hole is no meal: it feeds no ring.
+- Your steps check from 36:00 to 51:00 in this state too, with its own planted fault.
+- The rings' helper thread sets `ONE_HOLE.on` for itself: with `MASS.on` off it must either draw today's ending right or not be asked.
+- Pointing at a hole, going to one and into one, THE BLOCK and the other ways of seeing (WEIGHT, HEAT, GASES): one look each. THE BLOCK keeps today's dark here.
+- The opening after it is main's, cell for cell, from where no hole is left.
+
+**Which points belong to which:** to the first landing 3 and 4 above, the cost of the live map and of today's ending with the new holes, and point 1 as far as it shows there. To the second 1, 2 and 5, and the cost of the new ending. 2 only comes sooner if today's map does it too.
+
+**The order now:**
+1. Point 4, then 3. Then the state on / off with the list above.
+2. **A film of ten seconds:** the map at rest, 31:00 to 32:00 at real pace, today at the left and new at the right, in one run and not in parts. This one is for the owner once it is right, so take care over it: no words on it but TODAY and NEW. Beside it one of today's ending with the new holes, 44:00 to 51:00, for us.
+3. The table: live map at rest (33:00), near a hole (32:00) and today's ending (44:00, 47:00, 49:00), old holes against new by turns, 384 x 216, 480 x 258 and **600 x 323**, DETAIL HIGH, a cycle of 10 minutes, with helper threads and without. Say which commit and which line of command, for it will be timed again in the owner's own window.
+4. The checks, the report, last commit: **`HOLES READY`**, both switches still off.
+5. Only then the ending: 1, 2, 5, its film in the whole view 46:00 to 51:00, its table, `ONE HOLE READY`.
+
+## 17:25Z, 25 December: the films anew (6fb31ddd5), counted again. Four points are done, the fifth isn't yours
+- **The ring close to the disc:** right, on the bench, near a hole and at rest. **The ruled edge:** round now, at 49:36 and after. **The name:** gone.
+- **The bent light at 49:02** now lets go over some 0.6 seconds instead of 0.2, while the hole itself slides into the dark. It no longer pops. Leave it.
+- **The small steps at 31:30, 32:00, 32:15 and 32:30:** today's side of your film has them as well (the 32:30 one plainly), so they come from the film being made in parts, and from something in today's map that goes by what was drawn before. Not yours, drop it. But that is why the film for the owner must be made **in one run**.
+- **The new holes with today's ending** (`by-itself.png`): right in all four stills. I counted at 47:00: the two bright ones really swallow much, the dim one little.
+
+**What is left for `HOLES READY`** (see "PART THEM" above, which came after your push): the steps from 36:00 to 51:00 with `MASS.on` off; the ten-second film in one run; the table; the one look each at pointing, going in, THE BLOCK and the other ways of seeing. Nothing about the look of the holes is open any more: please don't change it again.
+
+## 18:20Z, 25 December: the first landing (38204f199) looked at and counted. The look is right; one fault in the saving, then the table
+- **The film for the owner** (`HOLES-today-new.mp4`): right, and in one run it has no steps at all (0.3 in 100 the greatest, today's side 0.4). It is made once more at the very end if point 1 changes a picture.
+- **Today's ending with the new holes:** right. The rings go with their holes, nothing pops; the greatest changes on the new side are smaller than on today's. Your own check with its five faults is what was wanted.
+1. **All tiny rings are worked out in the SAME picture, not a third at a time.** I measured twelve of them in the owner's film: in every third picture each changes by 20 to 70 cells, in the two between by 1 to 3, and all twelve in the same one. So the work comes in one lump every third picture, just where the 95th in 100 is measured, and all rings tick together. The cause, as I read it: `left` is dealt by `one.id % TINY.each` only the FIRST time; once a view has changed, `all.has(one.id)` is true and they all start again with `TINY.each - 1`. Let it go by a count of pictures instead: a ring is worked out when `(picture + one.id) % TINY.each` is 0, and whenever the view or the time has gone past. Check: over 30 pictures at rest, and again after one roll in and out, no picture works out more than a third of them and one. Break it by today's line.
+2. **At 44:50 both sides of the ending's film step by some 5 in 100 of the lit cells** (today's by 4). If that is a joint of the film's parts, drop it. If not, it is a fault of the live map: one line in the report, not yours to mend.
+
+**Left for `HOLES READY`:** 1; the table (none is written down anywhere yet: live map at rest, near a hole, today's ending; old against new by turns; three windows; with and without helpers; middle and 95th); the one look each at pointing, going in, THE BLOCK, WEIGHT, HEAT and GASES; `npm run verify` and the checks.
+
+## 18:21Z, 25 December: how the table is to be made (a new bar for every such thing)
+The owner sees jolts, and a middle doesn't show them. So for `HOLES READY`, old holes against new, after point 1 above is mended:
+- **Six pairs by turns** (old, new, old, new ...) for each scene and window; for each side the middle, the 95th in 100, **how many pictures took over 35 ms, and the worst of all**. Say how many pictures were counted, and leave none out but those before the first one is drawn.
+- **The memory** beside main's after five minutes at rest with the new holes on: what the engine holds, both sides, on one machine, one after the other. Your stars' table and the kept tiny rings are in it. If it grows from minute to minute, say so first.
+- The scenes stay: the map at rest (33:00), near a hole (32:00), today's ending (44:00, 47:00, 49:00); 384 x 216, 480 x 258, 600 x 323; with helper threads and without; DETAIL HIGH, a cycle of 10 minutes.
+- You measure the engine in plain node, so call it the engine's memory and time. The page itself is measured afterwards in a browser at the owner's own machine; give the commit and the command line for that.
+Where a picture took over 35 ms with the new holes and not with the old, say which one and what it was doing.
+
+## 19:12Z, 25 December: 3e43984f0 read and checked. The first landing is right; two things of the trade, then `HOLES READY`
+A clear and honest report. Checked by me: both switches off, ten pictures of two universes are the same as the main you stand on, to the last cell; the tiny rings now take turns (the twelve I measured are spread over all three pictures); the owner's film has no steps.
+**The cost:** over all fifteen scenes together 68 pictures over 35 ms with the new holes and 69 without, of 9,000 a side: no more jolts than today. At rest they cost 0.6 to 2.8 ms more at the middle. Leave it; the owner's own machine decides.
+**Left:**
+1. **Main is some 940 commits ahead of you.** Join it now. When I tried it, only `docs/omega-files.md` clashed; keep both sides' lines. Then the check of the four states once more, for main has moved under you.
+2. **`npm run verify` and the checks your files can affect, on the joined code.** Your report doesn't name them. Say which are red and whether main has the same.
+Then the commit **`HOLES READY`**, both switches off. The joined code changes no picture, so no new films.
+
+After that the second landing: its cost at 46:00 (22 ms with both helpers) is the first thing there. Don't begin it before `HOLES READY` is pushed.
