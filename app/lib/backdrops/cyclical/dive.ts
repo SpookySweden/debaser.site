@@ -1277,7 +1277,7 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
   }
   if (stand.steps <= DIVE.unseen && PICTURE.late) return;
   if (stand.own !== values) Object.assign(stand, { own: values, laid: layFor(stand.place, stand.seed, values).laid });
-  if (!practise(stand, env)) return;
+  if (!practise(state, stand, env)) return;
   stand.steps += 1;
   // (THE LONG RED GLOW: held in view on the web, it ages with its dot.)
   if (stand.steps % PHASE_EVERY === 0) {
@@ -1309,7 +1309,7 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
  */
 const PRACTISED = { done: false, palette: {} as Palette };
 const practising = (state: OmegaState): boolean => typeof state.stand?.first === 'object';
-function* practice({ galaxy, seed, laid }: Stand, env: EngineEnv): Steps<void> {
+function* practice(state: OmegaState, { galaxy, dot, seed, laid }: Stand, env: EngineEnv): Steps<void> {
   const alone = { ...env, pointer: null, solids: [], random: () => 0.5 };
   const values = skyValues(galaxy, seed, laid);
   const { w, h } = galaxy;
@@ -1330,18 +1330,27 @@ function* practice({ galaxy, seed, laid }: Stand, env: EngineEnv): Steps<void> {
     yield;
   }
   let n = 0;
-  for (const _ of renderSteps(galaxy, values, new Uint32Array(w * h), PRACTISED.palette, alone)) {
+  const whole = new Uint32Array(w * h);
+  for (const _ of renderSteps(galaxy, values, whole, PRACTISED.palette, alone)) {
     n += 1;
     if (n % 2 === 0) yield _;
   }
+  // (And laid over the web, half of it: `renderWeb`.)
+  if (whole.length !== stood.length || PRACTISED.palette.white === undefined) return;
+  yield;
+  stood.set(whole);
+  if (ONE_LIGHT.on) grainsLeft(state, dot, 0.5, PRACTISED.palette, env);
+  yield;
+  laidOver(whole.fill(PRACTISED.palette.white), 0.5);
+  stood.fill(0);
 }
-function practise(stand: Stand, env: EngineEnv): boolean {
+function practise(state: OmegaState, stand: Stand, env: EngineEnv): boolean {
   if (stand.steps !== DIVE.unseen - 1 || stand.first === 'done' || env.still === true) return true;
   if (stand.first === undefined) {
     if (PRACTISED.done || WARM.drawn >= WARM.most) return true;
     // (A sky the warm-up has half drawn is given up: the two would leave their stages in each other's way.)
     PICTURES.n += 1;
-    stand.first = practice(stand, env);
+    stand.first = practice(state, stand, env);
   }
   const from = CYCLICAL_CLOCK.perf();
   if (stand.first.next().done === true) {
@@ -1586,7 +1595,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   if (state.rung === 'cosmos') standStep(state, values, env);
   if (state.rung === 'in' && state.galaxy !== null) fromDot(state.cosmos, state.galaxy, state.dot, galaxyValues(state, values), env, true);
   // (ONE COST A PICTURE: while it is made ready, the galaxy gone into waits for the next one, and for its first picture to be practised.)
-  const waits = state.rung === 'in' && state.fade <= DIVE.unseen && (PICTURE.late || (!!state.stand && !practise(state.stand, env)));
+  const waits = state.rung === 'in' && state.fade <= DIVE.unseen && (PICTURE.late || (!!state.stand && !practise(state, state.stand, env)));
   const galaxy = waits ? null : state.galaxy;
   if (galaxy !== null) {
     // D7: stepped in every phase, POINT B included (the layer's `stepped` is not read).
@@ -1842,6 +1851,10 @@ function renderWeb(state: OmegaState, values: Values, pixels: Uint32Array, palet
   cosmos.standIn = { dot: stand.dot, left: ONE_LIGHT.on ? grainsLeft(state, stand.dot, share, palette, env) : 1 - share };
   cyclicalEngine.render(cosmos, values, pixels, palette, env);
   cosmos.standIn = null;
+  laidOver(pixels, share);
+}
+/** So much of its picture (`stood`) over the web's. */
+function laidOver(pixels: Uint32Array, share: number): void {
   // (Till it is wholly there its dim cells hide none of the map's grains.)
   const over = ONE_LIGHT.on && share < 1;
   for (let n = 0; n < pixels.length; n += 1) if (stood[n] !== 0 && spots[n] < share && (!over || lightOf(stood[n]) >= lightOf(pixels[n]))) pixels[n] = stood[n];

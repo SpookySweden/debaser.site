@@ -131,9 +131,10 @@ if (only.includes('4')) {
     } : null);
     const px = new Uint32Array(p.me.px.length);
     const { galaxy } = stand;
-    from ??= { camera: { ...galaxy.camera }, visit: { ...galaxy.visit } };
+    from ??= { camera: { ...galaxy.camera }, visit: { ...galaxy.visit }, outer: { p: galaxy.outer.p, sun: galaxy.outer.sun } };
     Object.assign(galaxy.camera, from.camera);
     Object.assign(galaxy.visit, from.visit);
+    Object.assign(galaxy.outer, from.outer);
     p.F.starfieldplusEngine.render(galaxy, p.D.skyValues(galaxy, stand.seed, stand.laid), px, p.me.palette, p.me.env);
     return { hash: hash(px), lit: px.reduce((n, c) => n + (c === 0 ? 0 : 1), 0), steps: p.drawn.steps.get(galaxy), px };
   });
