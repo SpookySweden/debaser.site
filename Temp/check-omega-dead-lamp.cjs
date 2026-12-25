@@ -1,0 +1,105 @@
+/**
+ * A DEAD SUN'S LIGHT ON THE CLOUDS NEAR IT (app/lib/backdrops/cyclical/dead-lamps.ts; nebula/volume.ts guests), 2026-12-25:
+ *   BOOK   how bright and when, from the book alone: nothing before it dies and after its shell has gone, nothing of a sun that ends another way, never more than a sixth of its height from one tick to the next, the heavier the
+ *          ember the brighter, and on the scale of the clouds' own lamps (a sun like ours 0.076, one of 1,700 Suns 1.14)
+ *   BIT    with no guest a cloud is lit to the last bit as by the code before it
+ *   LIT    a dark cloud's side to it has the light, its far side hardly any
+ *   SOFT   its hard light comes up out of nothing: next to no guest is next to no change, and no place leaps on the way up
+ *   GOES   on the page: it comes and goes, and after it the cloud is as dark as before
+ *   WAITS  a guest that comes while the helper is silent changes nothing in the picture that is up (NEBULA LOOK's find)
+ *   NEAR   on the way in, from six of the cloud's sizes to within it, its light stays: never less of it than half of what it is from afar, and none is made up where there is no guest
+ *   PAST   one you fly past or through on the way to a star beyond it has no more of its own light for a guest than without one (NEBULA LOOK's find)
+ *   FAR    on the way in from outside, from five of its sizes to one and a half, the side the guest does not shine on is as it is without one
+ * Plants (--plants, or LAMP_PLANT=name): each red at its own claim.   node Temp/check-omega-dead-lamp.cjs [--only LIT,SOFT]
+ */
+'use strict';
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawn, spawnSync } = require('node:child_process'), { loader } = require('./SPLIT-OMEGA/same-sky.cjs');
+const LIB = 'app/lib/backdrops/', V = `${LIB}starfieldplus/nebula/volume.ts`, LIVE = `${LIB}starfieldplus/nebula/live.ts`, H = `${LIB}starfieldplus/nebula/helper.ts`, M = `${LIB}starfieldplus/nebula/march.ts`, KEPT = `${LIB}starfieldplus/nebula/kept.ts`, D = `${LIB}cyclical/dead-lamps.ts`;
+const PLANTS = {
+  everyend: ['BOOK', D, 'if (end !== END.ring && end !== END.bared) return 0;', 'if (end === 99) return 0;'],
+  atonce: ['BOOK', D, '* rises *', '* 1 *'],
+  eats: ['BIT', V, '  const lamps = guests.length === 0 ? v.lamps : [...v.lamps, ...guests];', '  const lamps = [...v.lamps, { x: 0.9, y: 0, z: 0, heat: 1, power: 1e-6 }];'],
+  everywhere: ['LIT', V, '* Math.exp(-sum * dust);', '* (l < own_ ? Math.exp(-sum * dust) : 1 + r2);'],
+  leaps: ['SOFT', V, 'const [low, lowPale] = l < own_ ?', 'const [low, lowPale] = l < 99 ?'],
+  stayslit: ['GOES', LIVE, "${stood.guests ?? ''}", ''],
+  notasked: ['GOES', H, "${(guests ?? []).map((g) => `/${g.x},${g.y},${g.z},${g.heat},${g.power}`).join('')}", ''],
+  pales: ['NEAR', LIVE, '** strengthOf(lentBy(near.stood.guestsAt?.(painted / TICKS)))', '** 2.6'],
+  passes: ['PAST', LIVE, 'passedBy(near) ** OWN * paleBy(near) **', '(passedBy(near) * paleBy(near)) **'],
+  asmade: ['FAR', KEPT, 'paleAt(off) ** ((OWN - 1) * lent * own)', '1'],
+  palesround: ['NEAR', KEPT, 'OWN - (OWN - 1) * lent * (1 - own)', 'OWN * 4'],
+  farside: ['GOES', KEPT, 'paleAt(off) ** ((OWN - 1) * lent * own)', '1'],
+  allown: ['NEAR', M, 'sSky / (sLit + sGlow)', '1'],
+  ofnow: ['WAITS', LIVE, 'guestsAt?.(painted / TICKS)', 'guestsAt?.(now.tick / TICKS)'],
+  oldair: ['GOES', M, '/${v.lightings ?? 0}`', '`'],
+};
+let ROOT = path.join(__dirname, '..'); const name = process.env.LAMP_PLANT;
+if (process.argv.includes('--plants')) {
+  const left = Object.keys(PLANTS); let bad = 0; const one = () => new Promise((done) => { const n = left.shift(); if (n === undefined) return done(false); const c = spawn(process.execPath, [__filename, '--only', PLANTS[n][0]], { env: { ...process.env, LAMP_PLANT: n } }); let out = ''; c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('close', () => { const red = out.split('\n').find((l) => l.startsWith(`FAIL ${PLANTS[n][0]}`)); if (!red) bad += 1; console.log(`${red ? 'caught' : 'MISSED'} ${n}: ${(red ?? out.slice(-300)).slice(0, 260)}`); done(true); }); });
+  void Promise.all([0, 1, 2, 3].map(async () => { while (await one()); })).then(() => process.exit(bad === 0 ? 0 : 1));
+} else {
+  if (name) { const [, file, from, to] = PLANTS[name], copy = fs.mkdtempSync(path.join(os.tmpdir(), 'dead-lamp-')); fs.cpSync(path.join(ROOT, 'app', 'lib'), path.join(copy, 'app', 'lib'), { recursive: true }); const s = fs.readFileSync(path.join(copy, file), 'utf8').replace(/\r\n/g, '\n'); if (s.split(from).length !== 2) throw new Error(`the plant finds no place: ${name}`); fs.writeFileSync(path.join(copy, file), s.replace(from, () => to)); ROOT = copy; process.on('exit', () => fs.rmSync(copy, { recursive: true, force: true })); }
+  const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : null, wants = (n) => only === null || only.includes(n); let bad = 0;
+  const claim = (n, good, said) => { if (!good) { bad += 1; console.error(`AssertionError: ${n}: ${said}`); } console.log(`${good ? 'ok  ' : 'FAIL'} ${n.padEnd(5)} ${said}`); };
+  const L = loader(ROOT), VO = L.of('starfieldplus/nebula/volume.ts'), MK = L.of('starfieldplus/nebula/makers.ts'), DL = L.of('cyclical/dead-lamps.ts'), { END } = L.of('cyclical/sun-fate.ts'), TICK = 1 / 512, side = 48;
+  const DARK = { kind: 'dark', seed: 1167491264, along: 0.6, long: 1.6, thick: 0.6, dusty: 1, lamps: [], sky: [0.4, 0.1, 0.2, 5200, 1] }, BIRTH = { kind: 'birth', seed: 3, along: 0.5, long: 1.5, thick: 0.5, dusty: 1, lamps: [{ x: 0.1, y: 0.25, z: 0, heat: 0.95, power: 1 }] };
+  const GUEST = (power) => ({ x: 0.72, y: 0.05, z: -0.35, heat: 1, power }), block = (LL, m) => { const k = LL.of('starfieldplus/nebula/volume.ts'); return k.finish(LL.of('starfieldplus/nebula/makers.ts').makeNebula({ ...m, side })); }, lit = (v, age, guests) => { VO.finish(VO.lightVolume(v, age, () => true, guests)); return v; };
+  if (wants('BOOK')) {
+    const ends = [END.ring, END.bared, END.blast, END.fades, END.dark, END.ring], book = { end: Uint8Array.from(ends), dies: Int32Array.from(ends, () => 500), mass: Int32Array.from([1400, 1400, 9000, 900, 14000, 2400]) }, at = (k, step) => DL.heartNow(book, k, step / 1200), run = (k) => Array.from({ length: 60 }, (_, n) => at(k, 490 + (n * 1200) / 512));
+    const [ring, heavy] = [run(0), run(5)], top = Math.max(...ring), step = Math.max(...ring.slice(1).map((v, n) => Math.abs(v - ring[n]))) / top, others = Math.max(...[2, 3, 4].flatMap(run)), out = [at(0, 499), at(0, 500), at(0, 500 + DL.SHINES + 1)];
+    claim('BOOK', out.every((v) => v === 0) && others === 0 && step < 1 / 6 && Math.max(...heavy) > 1.3 * top && Math.abs(DL.lampOfLight(1) - 0.076) < 1e-9 && Math.abs(DL.lampOfLight(1700) - 1.14) < 0.03, `a ring's heart of 1.4 gives ${top.toFixed(2)} at its height, one of 2.4 ${Math.max(...heavy).toFixed(2)} (the hottest lamp 1.14); before, at and after ${out}; others ${others}; from a tick to the next ${step.toFixed(3)} of its height at most (0.167)`);
+  }
+  if (wants('BIT')) {
+    const base = '601fe174d', git = (...a) => spawnSync('git', a, { cwd: path.join(__dirname, '..'), maxBuffer: 1e9 }); if (git('cat-file', '-e', `${base}^{commit}`).status !== 0) git('fetch', '-q', '--depth', '1', 'origin', 'claude/dots-glow-edge-held');
+    const from = git('cat-file', '-e', `${base}^{commit}`).status === 0 ? base : 'FETCH_HEAD', old = fs.mkdtempSync(path.join(os.tmpdir(), 'dead-lamp-base-')), tar = git('archive', from, 'app/lib'); fs.writeFileSync(path.join(old, 'a.tar'), tar.stdout); spawnSync('tar', ['-xf', 'a.tar'], { cwd: old });
+    const B = loader(old), VB = B.of('starfieldplus/nebula/volume.ts'); let other = 0, all = 0; for (const m of [DARK, BIRTH]) for (const age of [0.03, 0.4]) { const [a, b] = [block(L, m), block(B, m)]; VO.finish(VO.lightVolume(a, age)); VB.finish(VB.lightVolume(b, age)); for (const k of ['lit', 'hard', 'ways', 'falls', 'torn']) for (let i = 0; i < a[k].length; i += 1) { all += 1; other += Number(!Object.is(a[k][i], b[k][i])); } }
+    fs.rmSync(old, { recursive: true, force: true }); claim('BIT', other === 0 && all > 5e5, `two clouds at two ages, ${all} numbers of their light: ${other} others than by the code before it`);
+  }
+  if (wants('LIT')) {
+    const [v, w] = [lit(block(L, DARK), 0.03, [GUEST(1)]), lit(block(L, DARK), 0.03, [])], { m } = v, got = [[0, 0], [0, 0]]; let none = 0;
+    for (let k = 0, at = 0; k < m; k += 1) for (let j = 0; j < m; j += 1) for (let i = 0; i < m; i += 1, at += 1) { const x = ((i + 0.5) / m) * 2 - 1; none = Math.max(none, w.lit[at * 2]); if (Math.abs(x) < 0.3 || Math.abs(x) > 0.8) continue; const h = got[x > 0 ? 0 : 1]; h[0] += v.lit[at * 2]; h[1] += 1; }
+    const [near, far] = got.map(([s, n]) => s / n); claim('LIT', none === 0 && near > 0.3 && far < 0.2 * near, `with its heart on one side of a dark cloud that side has ${near.toFixed(2)}, the far one ${far.toFixed(3)} (a fifth); with none ${none}`);
+  }
+  if (wants('SOFT')) {
+    const v = block(L, BIRTH), hard = (p) => { lit(v, 0.4, p > 0 ? [GUEST(p)] : []); return v.hard.slice(); }, off = (a, b) => a.reduce((s, x, i) => (i % 3 === 2 ? s : Math.max(s, Math.abs(Math.max(-1, Math.min(1, x)) - Math.max(-1, Math.min(1, b[i]))))), 0);
+    const none = hard(0), first = off(hard(1e-4), none); const many = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 3) n += Number(Math.abs(Math.max(-1, Math.min(1, a[i])) - Math.max(-1, Math.min(1, b[i]))) > 0.5); return n / (a.length / 3); };
+    // (By the ticks of its rise, eleven of them.)
+    let [was, most] = [none, 0]; for (let k = 1; k <= 11; k += 1) { const t = k / 11, now = hard(1.2 * t * t * (3 - 2 * t)); most = Math.max(most, many(now, was)); was = now; }
+    claim('SOFT', first < 0.01 && most < 0.1, `a guest of a ten-thousandth changes how stripped the gas is by ${first.toFixed(4)} at most (0.01); as it rises, from a tick to the next no more than ${(100 * most).toFixed(1)} in 100 places change by a quarter of the way or more (10)`);
+  }
+  if (['GOES', 'NEAR', 'WAITS', 'PAST', 'FAR'].some(wants)) {
+    const page = (making) => {
+      const LL = loader(ROOT), Y = LL.of('starfieldplus/nebula/live.ts'), HP = LL.of('starfieldplus/nebula/helper.ts'), E = LL.of('engine.ts'), LY = LL.of('seeing/layers.ts'), line = []; Y.NEBULAE.on = true;
+      HP.nebulaThread.start = () => { const answers = [], helper = HP.makeHelper((m) => answers.push(m), () => 0), it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => line.push(() => { helper.take(structuredClone(m)); while (helper.more()) helper.goOn(); while (answers.length > 0) it.onmessage?.({ data: answers.shift() }); }) }; return it; };
+      const [WW, HH] = [160, 90], palette = Object.fromEntries(E.DYES.map((n, k) => [n, E.pixel(120 + ((k * 97) % 136), 60 + ((k * 57) % 196), 60 + ((k * 151) % 196))])), sky = {}, p = { f: 0.4, now: 100, power: () => 0, px: null, camera: { x: 0, y: 0, z: -600, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 88 } };
+      Y.standNebulae(sky, () => { const has = p.power(p.f) > 0; return { f: p.f, clouds: [{ name: 'a', made: '8', making, x: 0, y: 0, z: 0, size: 150, ageAt: () => 0.03, changes: has, on: making.lamps.map(() => true), guests: has ? '+7' : '', guestsAt: (f) => (p.power(f) > 0 ? [GUEST(p.power(f))] : []) }] }; });
+      p.draw = (dt = 1 / 60) => { p.now += dt; p.px = new Uint32Array(WW * HH); Y.drawNebulae(sky, p.px, WW, HH, p.camera, { eye: LY.eyeOf('natural', palette), inks: 'natural', ground: E.pixel(3, 7, 5), expose: 1, still: false, now: p.now, to: p.to ?? { x: 0, y: 0, z: 0 } }); let s = 0; for (const c of p.px) s += (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); p.sides = [0, 0]; for (let i = 0; i < p.px.length; i += 1) p.sides[i % WW < WW * 0.42 ? 0 : i % WW > WW * 0.58 ? 1 : 0] += i % WW >= WW * 0.42 && i % WW <= WW * 0.58 ? 0 : (p.px[i] & 255) + ((p.px[i] >>> 8) & 255) + ((p.px[i] >>> 16) & 255); return s / (3 * WW * HH); };
+      p.settle = (n = 420) => { let l = 0; for (let k = 0; k < n; k += 1) { l = p.draw(); while (!p.silent && line.length > 0) line.shift()(); } return l; }; return p;
+    };
+    if (wants('GOES')) {
+      const p = page(DARK); p.camera.z = -330; const before = p.settle(), bare = p.sides; p.power = (f) => Math.max(0, 1 - Math.abs(f - (0.4 + 13 * TICK)) / (12 * TICK)); let top = 0, jump = 0, last = before;
+      for (let k = 0; k <= 26 * 40; k += 1) { p.f = 0.4 + (k / 40) * TICK; const l = p.settle(1); top = Math.max(top, l); jump = Math.max(jump, Math.abs(l - last)); last = l; } const after = p.settle();
+      // (And past its end at one go, as a hand on the time does.)
+      p.f = 0.4 + 13 * TICK; const high = p.settle(), lit2 = p.sides; p.f = 0.6; const leapt = p.settle();
+      claim('GOES', lit2[1] > 1.3 * bare[1] && Math.abs(lit2[0] - bare[0]) < 0.12 * bare[0] && Math.abs(leapt - before) < 0.01 * before && Math.abs(after - before) < 0.01 * before && jump < 0.12 * (top - before), `a dark cloud's picture is ${before.toFixed(2)} of 255 before, ${top.toFixed(2)} at its height (the side it stands on ${(lit2[1] / bare[1]).toFixed(2)} times as bright, over 1.3; the far one ${(lit2[0] / bare[0]).toFixed(2)}, within 0.12 of what it was), ${after.toFixed(2)} after it has gone (as before); ${high.toFixed(2)} and then past its end at one go ${leapt.toFixed(2)}; from a picture to the next ${jump.toFixed(3)} at most (${(0.12 * (top - before)).toFixed(3)})`);
+    }
+    if (wants('WAITS')) {
+      const p = page(DARK); p.camera.z = -330; p.power = (f) => (f > 0.4 + 2 * TICK ? 1 : 0); const before = p.settle(); p.silent = true; p.f = 0.4 + 6 * TICK; /* (it comes after the hour the picture that is up was painted for) */ const waits = p.settle(60); p.silent = false; const then = p.settle();
+      claim('WAITS', Math.abs(waits - before) < 0.005 * before && then > 1.05 * before, `a dark cloud's picture is ${before.toFixed(2)} of 255, ${waits.toFixed(2)} a second after a guest has come while the helper is silent (as before), and ${then.toFixed(2)} once it has answered`);
+    }
+    if (wants('PAST')) {
+      const [a, b] = [page(DARK), page(DARK)]; b.power = () => 1; const said = []; for (const q of [a, b]) { q.to = { x: 0, y: 0, z: 4000 }; q.camera.z = -400; q.settle(); q.silent = true; } /* (in one flight, with only its picture from outside: where you stop, the sky round you is painted anew) */
+      for (const off of [1.6, 1.2, 1, 0.8, 0.6]) { for (const q of [a, b]) { q.camera.z = -150 * off; q.draw(); } said.push([off, b.sides[0] / Math.max(0.01, a.sides[0]), a.sides[0]]); }
+      claim('PAST', said.every(([, r]) => r < 1.25) && said.every(([, , own]) => own > 1000), `flown at toward a star beyond it, the side the guest does not shine on against the same without one: ${said.map(([o, r, own]) => `${o}: ${r.toFixed(2)} (of ${own.toFixed(2)})`).join('; ')} (1.25 at most)`);
+    }
+    if (wants('FAR')) {
+      const [a, b] = [page(DARK), page(DARK)]; b.power = () => 1; const said = []; for (const off of [5, 4, 3.4, 3, 2.6, 2.3, 2, 1.7, 1.5]) { for (const q of [a, b]) { q.camera.z = -150 * off; q.settle(); } said.push([off, b.sides[0] / Math.max(0.01, a.sides[0])]); }
+      claim('FAR', said.every(([, r]) => r < 1.2 && r > 0.85), `the side the guest does not shine on against the same without one, on the way in: ${said.map(([o, r]) => `${o}: ${r.toFixed(2)}`).join('; ')} (0.85 to 1.2)`);
+    }
+    if (wants('NEAR')) {
+      const [a, b] = [page(DARK), page(DARK)]; b.power = () => 1; const said = []; let bright = null;
+      for (const off of [6, 4, 3, 2, 1.6, 1.3, 1.1, 0.9, 0.6, 0.3]) { for (const q of [a, b]) { const back = [0.5, 0.15, -0.853], g = GUEST(1), [fx, fy, fz] = back.map((c) => -c), l = Math.hypot(fx, fz); Object.assign(q.camera, { x: 150 * (g.x + back[0] * off), y: 150 * (g.y + back[1] * off), z: 150 * (g.z + back[2] * off), fx, fy, fz, rx: fz / l, ry: 0, rz: -fx / l, ux: (-fx * fy) / l, uy: l, uz: (-fz * fy) / l }); q.to = { x: 150 * g.x, y: 150 * g.y, z: 150 * g.z }; } a.settle(260); b.settle(260); let [x, y, n] = [0, 0, 0]; const by = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); for (let i = 0; i < a.px.length; i += 1) { if (a.px[i] === 0 && b.px[i] === 0) continue; n += 1; x += by(a.px[i]); y += by(b.px[i]); } const more = (y - x) / (3 * Math.max(1, n)); bright ??= more; said.push([off, more, x / (3 * Math.max(1, n))]); }
+      claim('NEAR', bright > 2 && said.every(([, more]) => more > 0.5 * bright), `what it adds to a cell of the cloud, on the way in to it: ${said.map(([o, more, own]) => `${o}: ${more.toFixed(1)} (its own ${own.toFixed(1)})`).join('; ')} (never under half of the first)`);
+    }
+  }
+  process.exit(bad === 0 ? 0 : 1);
+}
