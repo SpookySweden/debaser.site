@@ -1,0 +1,31 @@
+# Feedback
+Newest first. Read whenever you push.
+
+## 15:29Z: four things that belong to the rehearsal; the first changes the land of every world
+**1. LAND THAT STANDS 28 KM HIGH: found, and it is yours to mend, for it may only change on that same day.** Measured (`Temp/one-land/too-high.cjs`, `too-high-2.cjs` on `claude/think-one-land-1225`): neither the rain nor the ladder makes it. The world's own height is so before any of them, in `planet.ts`, `bakeLevels`:
+`w.landScale = 0.9 / (quantile(raw, 0.99) - w.sea)`. The line above it says "the highest 1% of the LAND reaches about 0.9", but `raw` holds the whole ball, sea and all. On a world with 27 in 100 of land that is the highest 3.7 in 100 of the land; the peaks begin above the mark, and `lin ^ 1.7` (`LAND_BEND`) then throws them up. So it is worst where there is little land.
+**The cure isn't another quantile** (that would lower all land of such a world, its climate and rivers with it) **but what rock can bear:** a range spreads under its own weight, some 9 km high on a world like ours. Right after `Math.pow(lin, by)`, in heights of 6,100 m: with `h0 = 0.9`, `Hm = 1.5` and `x = (h - h0) / (Hm - h0)`, for `h > h0`: `h = h0 + (Hm - h0) * x / (1 + x)`; and the slope times `1 / (1 + x)^2` (it goes into `bend`). Only + - * /. Reckoned:
+
+| Highest land, m | `temperate:3` | `temperate:0` | `temperate:8` | `temperate:6` | `ocean:1` | `temperate:2` |
+|---|---|---|---|---|---|---|
+| today | 28,280 | 17,148 | 15,300 | 16,800 | 12,900 | 6,700 |
+| with it | 8,640 | 8,280 | 8,160 | 8,260 | 7,940 | 6,400 |
+
+Of the land under 5,500 m not one sample changes, and no height overtakes another: coasts and the order of all peaks stay. Snow, rain shadow and ice on the very highest ranges do change. If a world tells its weight, `Hm` goes down as it goes up.
+**It changes today's globe as well,** for `planet.ts` is everybody's: so behind a switch, on with the bones, off to the last bit. The board's ball, map and coast are looked at with it.
+**2. The beds are those of `claude/land-beds` (`pile.ts`, 112eb96b2); the bones' own (`bones-beds.ts`) aren't laid.** Seen side by side: only with these has dry land a table and a crisp wall. So rehearse `GROWN.bones` and `GROWN.pile` together, never one alone. What rock lies at a place is asked of `rockAt`, not `rockIn`.
+**3. What the first landing waits.** The beds take 33, 44 to 66, 47, 32 and 30 ms a piece on the five levels: some 200 ms for one way down, and one lands on five to nine pieces a level. Reckoned 0.6 to 1 s more with two helpers, and by the slowest helper more. **Measure it:** from the first roll to the finest land under one's feet, with and without, on four cores. Over a second more, the two dear levels come first in the queue.
+**4. The tables at `temperate:8` have no river 600 m below them yet.** That is the bones' depth of a river (`GRADE`, see `land-bones`, 14:55Z), not the beds'. Look at that place after its next push; until both are there it isn't the second landing.
+
+## 15:10Z: one step more: does everybody who asks for a height get the same land?
+A check that looks for words can't tell. There are at least four ways to a height today, and on the day the land changes each of them must change with it:
+| Who asks | By which way |
+|---|---|
+| the page's camera, today's globe, what stands or lives on a world | the door, `land-at.ts` |
+| the new ground, METRE, the record, near things | the ladder's pieces (`grown/pieces.ts`, `deep.ts`), read by themselves |
+| the page behind its key, prepared world | files packed beforehand |
+| shades, rivers, lakes, a hand's strokes | squares and lines made out of one of these and KEPT |
+
+**So before step 7 of the brief, a claim of its own:** 1,000 places on three worlds, half of them on rivers, walls and shores, each asked by all four ways at the same fineness: one height within a hundredth of that sample's own width, one kind of water. With the bones off and with them on. Planted faults: the switch on in the helper and not on the page; one packed file of the old land left. Write down which of the four don't agree TODAY already: that list is worth having now, in the rehearsal.
+Whatever is kept (skins, sums, the browser's own store of strokes and lakes) carries the land's name or number in its key, so that nothing of the old land is ever found again under the new one.
+

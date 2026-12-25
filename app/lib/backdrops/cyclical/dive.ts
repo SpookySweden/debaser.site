@@ -75,6 +75,7 @@ import { heartShareAt, spreadAt, yearsAt } from './cosmology';
 import { gasValues } from './field';
 import { GLOW, glowOf, glowValues, type Glow } from './glow';
 import { GROUND, SCALES, STRIPS, WAYS } from './readout';
+import { gasSaid } from '../starfieldplus/gas/live';
 import { groundStep, LOW, never, newGroundWords, SHARE_MS, viewOf, type GroundWords } from './ground-words';
 import { awayOf, terrainWorld } from '../starfieldplus/terrain';
 import { easedShare, heldShare, HOUR_S, timeHeld, readSandboxAction, REWIND_ACTION, REWIND_S, speedNow, worldPace, worldSince, worldUntil, type SimClock } from './sandbox';
@@ -2266,6 +2267,9 @@ function groundLook(galaxy: StarState, still: boolean): void {
 }
 /** ...as quiet readings, for the corner's line (`readout.ts` `groundLine`). */
 function groundReadings(galaxy: StarState): Reading[] {
+  // INTO A GAS WORLD: how far down its decks one is, how much air lies over one, and how warm it is.
+  const air = gasSaid(galaxy);
+  if (air !== null) return [{ id: 'gas-deck', label: 'IN ITS CLOUDS', value: air.deck, most: 5, quiet: true }, { id: 'gas-km', label: 'OVER ITS CLOUDS', value: air.km, most: Math.max(1, air.km), quiet: true }, { id: 'gas-bar', label: 'PRESSURE', value: air.bar, most: 20, quiet: true }, { id: 'gas-warm', label: 'WARMTH', value: air.celsius, most: 3000, quiet: true }];
   const said = GROUND_OF.get(galaxy)?.said ?? null;
   if (said === null) return [];
   const quiet = true as const;
