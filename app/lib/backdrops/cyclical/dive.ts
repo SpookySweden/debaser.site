@@ -166,7 +166,7 @@ export const GALAXY_DAY_S = 86_400;
  * `life`: the dot's fate as the dive found it (`rephase` reads it at the universe's moment), and the cycle it is of (`n`); null for
  * a galaxy whose dot is gone, with `of` the cycle it was of where that is known (`survey.ts`).
  */
-export type GalaxyPhase = { place: Place; age: number | undefined; own: Values | null; laid: Values; tick: number; time?: number; life: Life | null; of?: number };
+export type GalaxyPhase = { place: Place; age: number | undefined; own: Values | null; laid: Values; /** Steps while the clock stood, and the clock at the last one (sixtieths of a second). */ tick: number; now?: number; time?: number; life: Life | null; of?: number };
 
 export type Rung = 'cosmos' | 'in' | 'galaxy';
 
@@ -1539,8 +1539,13 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     // D7: stepped in every phase, POINT B included (the layer's `stepped` is not read).
     const phase = state.phase;
     if (phase !== null && phase !== undefined && state.rung === 'galaxy') {
-      phase.tick += 1;
-      if (phase.tick % AGE_EVERY === 0) rephase(state, values, env, phase.tick >= PHASE_EVERY);
+      // (SAME FOR ALL: at the clock's own quarters of a second, not so long after you came in, or two people have two hours up to a second apart. Where the clock stands, by the steps.)
+      const now = Math.floor((CYCLICAL_CLOCK.now() * 60) / 1000 + 1e-3);
+      const was = phase.now ?? now;
+      const passed = (every: number): boolean => Math.floor(now / every) !== Math.floor(was / every);
+      phase.tick = now === was ? phase.tick + 1 : 0;
+      phase.now = now;
+      if (passed(AGE_EVERY) || (phase.tick > 0 && phase.tick % AGE_EVERY === 0)) rephase(state, values, env, passed(PHASE_EVERY) || phase.tick >= PHASE_EVERY);
       if (phase.tick >= PHASE_EVERY) phase.tick = 0;
     }
     // (X3: a click on a coming crash eases a fast TIME down to 1 for the last of the way to it.)
