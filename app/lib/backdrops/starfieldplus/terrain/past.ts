@@ -12,7 +12,7 @@ import { GRAD, hash32, snoise, stream, type Noise } from './noise';
 /** The switch. Off: every world as it was, to the last bit. `wet`, of its own and only beside `on`: worlds with water too, where their crust never moved. */
 export const PASTS = { on: false as boolean, wet: false as boolean };
 /**
- * Whether a world's crust stands still, so that its ground is old and keeps its past: water is what lets plates slide (Regenauer-Lieb, Yuen & Branlund 2001), and it has to be water, not ice. A crust that moves is made new
+ * Whether a world's crust stands still, so that its ground is old and keeps its past: water is what lets plates slide (m: Regenauer-Lieb, Yuen & Branlund 2001), and it has to be water, not ice. A crust that moves is made new
  * every few hundred million years: of an Earth's great basins none is left.
  */
 export const standsStill = (water: number, light: number): boolean => water < 0.2 || light < 0.33;
@@ -71,6 +71,8 @@ export type Past = {
 export type Causes = { seed: number; radius: number; light: number; thick: number; age: number; axis: number; locked: boolean; tide: number; /** Its share of sea, whether it is of metal, and how fast it turns (unset: none, rock, slowly). */ water?: number; iron?: boolean; spin?: number };
 
 /* ------------------------------------------------------------------ the numbers, and where they are from */
+// Looked up on 2026-12-25: Neukum's first two numbers, Neumann's basins, how melting falls with a world's weight (Dorn et al. 2018), Mercury's 7 km (Byrne et al. 2014) and its 27 in 100 of smooth plains. The others are from
+// memory with the names they go by, and nobody has held them against the papers yet: marked (m).
 
 /** An Earth's radius in the universe's lengths (its worlds are 1.75 to 4.5 Earths wide). */
 const EARTH = 0.08;
@@ -83,23 +85,23 @@ const YEARS = 10;
 const STORM = 1.9;
 const STORM_FALLS = 6.93;
 const RAIN = 8.38e-4;
-/** The Moon's crust stood some 0.15 after the beginning (Nemchin et al. 2009: its oldest crystals, 4.42 to 4.36). */
+/** The Moon's crust stood some 0.15 after the beginning (m: Nemchin et al. 2009: its oldest crystals, 4.42 to 4.36). */
 const MOON_CRUST = 0.15;
-/** ...and has 74 basins 200 km and more across (Neumann et al. 2015, GRAIL): on a ball of 1,737 km a rim 0.0576 from the middle. */
-const MOON_BASINS = 74;
-const MOON_FROM = 200 / 2 / 1737;
-/** HOW SIZES FALL: over 64 km across, as many as are over D: D^-2.2 (Hartmann 1984, 2005): twice as wide, 4.6 times fewer. */
+/** ...and has 43 basins over 300 km across (Neumann et al. 2015, from its pull; as counted in arXiv 2303.17736): on a ball of 1,737 km a rim 0.0864 from the middle. */
+const MOON_BASINS = 43;
+const MOON_FROM = 300 / 2 / 1737;
+/** HOW SIZES FALL: over 64 km across, as many as are over D: D^-2.2 (m: Hartmann 1984, 2005): twice as wide, 4.6 times fewer. */
 export const FALLS = 2.2;
 /** The smallest hit the list holds; smaller ones are dealt by the lattice. */
 export const LISTED = 0.05;
 /** No basin wider than this: the Moon's South Pole-Aitken (2,500 km) is 0.72 of its radius, Mars' Borealis over 1. */
 const WIDEST = 0.95;
-/** Rays: Tycho's (85 km) are seen to 1,500 km and more: 35 of its radii. Copernicus' (0.8 old) just still are (Hawke et al. 2004). */
+/** Rays: Tycho's (85 km) are seen to 1,500 km and more: 35 of its radii. Copernicus' (0.8 old) just still are (m: Hawke et al. 2004). */
 const RAY_REACH = 34;
 const RAY_LASTS = 0.9;
 /** The smallest hit whose rays one can see on a ball. */
 const RAYED = 0.013;
-/** Ice lasts thousands of millions of years under some 120 degrees over nothing (Vasavada, Paige & Wood 1999; under a little dust): ground that the sun stands over at light 1 has 394. */
+/** Ice lasts thousands of millions of years under some 120 degrees over nothing (m: Vasavada, Paige & Wood 1999; under a little dust): ground that the sun stands over at light 1 has 394. */
 const FROST = 3.141592653589793 * (120 / 394) * (120 / 394) * (120 / 394) * (120 / 394);
 /** A ball shrinks as it cools: Mercury by 5 to 7 km of its 2,440 (Byrne et al. 2014; older reckonings 1 to 2), and has some thousand scarps for it, of which a ball shows the greatest dozen. */
 const SCARPS = 12;
@@ -168,7 +170,7 @@ function netOver(list: readonly Happening[], past: Past): void {
 
 /** Everywhere (the ball is 2 across). */
 const ALL = 3;
-/** So deep is a hit whose rim is this far out, on this world: Pike's law for the Moon (1977: depth 1.044 D^0.301 km), kept in this land's own tall scale, and lower where a heavier world pulls more. */
+/** So deep is a hit whose rim is this far out, on this world: Pike's law for the Moon (m: 1977: depth 1.044 D^0.301 km), kept in this land's own tall scale, and lower where a heavier world pulls more. */
 export const deepOf = (size: number, earths: number): number => Math.min(0.95, 0.4 * power(size / 0.05, 0.301)) * power(1.75 / Math.max(1, earths), 0.35);
 /** Its rim over the ground round it: 0.236 D^0.399 of the same law, to its depth. */
 export const RIM = 0.34;
@@ -176,9 +178,9 @@ export const RIM = 0.34;
 /** (biome.ts's own law of the wind's belts, which asks this file and so can't be asked from it: `Temp/check-world-pasts.cjs` holds the two together.) */
 export const beltsOf = (spin: number): number => Math.max(1, Math.min(6, Math.floor(3 * Math.sqrt(Math.max(0.01, spin) / 0.08) + 0.5)));
 export const ageOf = (c: Causes): number => c.age * YEARS;
-/** The larger a world, the longer till its crust stands: the Moon's 0.15, an Earth's first grains 0.1 to 0.15 (Wilde et al. 2001); four and a half Earths wide 0.28. */
+/** The larger a world, the longer till its crust stands: the Moon's 0.15, an Earth's first grains 0.1 to 0.15 (m: Wilde et al. 2001); four and a half Earths wide 0.28. */
 const crustOf = (earths: number): number => 0.1 + 0.04 * earths;
-/** The share of ground that lava floods when all of it is out: the Moon 17 in 100, Mercury 27 (Head et al. 2011), Venus 80. Past an Earth and a half less and less melts, for the weight on it (Noack, Rivoldini & Van Hoolst 2017; Dorn, Noack & Rozel 2018). */
+/** The share of ground that lava floods when all of it is out: the Moon 17 in 100, Mercury 27, Venus 80 (m). Past an Earth and a half less and less melts, for the weight on it (Dorn, Noack & Rozel 2018: most at two to three Earths' weight, nothing past seven). */
 const floodAll = (earths: number): number => Math.min(0.75, 0.55 * power(1.5 / Math.max(1.5, earths), 1.5));
 
 /** Reads the ground before it had a past, seen with so wide a sample. */
@@ -257,7 +259,7 @@ export function pastOf(c: Causes, ground: Ground): Past {
   // HEAT INSIDE. It comes up from some 0.4 after the crust on, the later the larger the world, and floods what lies low then, most where the crust is thin: on the side whose land is the lower.
   const out = age - crust;
   const kneaded = Math.min(1, c.tide);
-  // WHERE IT COMES OUT. Under a hot face the crust is thin and lava comes up everywhere; under a cold one it is thick, the heat gathers below one place and comes out there for good (Mars: O'Neill et al. 2007), once the
+  // WHERE IT COMES OUT. Under a hot face the crust is thin and lava comes up everywhere; under a cold one it is thick, the heat gathers below one place and comes out there for good (m: as on Mars), once the
   // crust has had time to thicken. Past 2.8 Earths wide nothing so tall could stand.
   const cold = c.light < 0.6 && earths < 2.8 && out > 1.5;
   const flooded = Math.min(0.85, floodAll(earths) * (out / (out + 0.7)) * (cold ? 0.45 : 1) + 0.25 * kneaded) * (past.dead ? 1 : 0); // (Where there is water its lava lies under the sea, and the sea says where the shore is.)
@@ -408,7 +410,7 @@ const golden = (n: number): [number, number] => {
 
 /** What the last `pastAt` found, read straight after it: how the ground's own slope is to be multiplied and what is added to it; then 1 where lava lies on top; then the place itself. */
 export const PAST = new Float64Array(8);
-const MOST = 48;
+const MOST = 96;
 const IN = new Int32Array(MOST);
 const FAR = new Float64Array(MOST);
 /** Small craters' height and slope, by how many of the things that reach here came before each. */
@@ -575,7 +577,7 @@ function basin(e: Happening, q: number, fp: number): void {
   B[2] = GONE * (1 - step(0.9, 1.7, q));
   B[3] = -GONE * stepSlope(0.9, 1.7, q);
   if (q >= 1) {
-    // What it threw out, thinner with the third power of the way (McGetchin et al. 1973); at the end of its reach nothing.
+    // What it threw out, thinner with the third power of the way (m: McGetchin et al. 1973); at the end of its reach nothing.
     const t = (q - 1) / 1;
     const end = t >= 1 ? 0 : (1 - t) * (1 - t);
     const thin = 1 / (q * q * q);
@@ -595,7 +597,7 @@ function basin(e: Happening, q: number, fp: number): void {
     const dby = 0.35 + 0.65 * stepSlope(1 - wide, 1, u);
     B[0] = -deep + (deep + rim) * by;
     B[1] = q <= foot ? 0 : ((deep + rim) * dby) / (1 - foot);
-    // A peak in the middle; from some 0.09 on a ring instead at half its width (Baker et al. 2011), and in the greatest a third between.
+    // A peak in the middle; from some 0.09 on a ring instead at half its width (m: Baker et al. 2011), and in the greatest a third between.
     if (size < 0.09) {
       const c = 0.16;
       if (size >= 0.02 && q < c) { const v = 1 - (q * q) / (c * c); B[0] += deep * 0.45 * v * v; B[1] -= (deep * 0.45 * 4 * v * q) / (c * c); }
@@ -727,7 +729,7 @@ export const frostAt = (p: Past, x: number, y: number, z: number, tear: number):
 const windOf = (p: Past, y: number): number => { const a = Math.abs(y); /* (A belt is an even share of the way to the pole; the arc of a sine by a short sum.) */ const arc = a > 0.7071 ? 1.5707963267948966 - arcOf(Math.sqrt(1 - a * a)) : arcOf(a); return Math.floor((arc / 1.5707963267948966) * p.belts) % 2 === 0 ? -1 : 1; };
 const arcOf = (v: number): number => { const q = v * v; return v * (1 + q * (1 / 6 + q * (3 / 40 + q * (15 / 336 + q * (105 / 3456 + q * 0.0224))))); };
 /**
- * WHAT THIN AIR DOES: where two belts of wind meet the sand they carry falls, pale, in a broken band round the ball; and in the lee of a hit's rim it lies in a tail, down the wind (Mars: Greeley & Thompson 2003). 1 where sand lies.
+ * WHAT THIN AIR DOES: where two belts of wind meet the sand they carry falls, pale, in a broken band round the ball; and in the lee of a hit's rim it lies in a tail, down the wind (m: as on Mars). 1 where sand lies.
  */
 export function sandAt(p: Past, x: number, y: number, z: number, h: number, tear: number): number {
   if (p.belts === 0) return 0;
@@ -766,7 +768,9 @@ export function rayAt(p: Past, x: number, y: number, z: number): number {
     const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (d > e.long || d < 1e-9) continue;
     const tear = snoise(p.lobes, x * 19 + 3, y * 19, z * 19) + 0.6 * snoise(p.lobes, x * 47, y * 47 + 9, z * 47);
-    if (d < e.size + (0.02 + 0.5 * e.size) * (1 + 0.7 * tear)) return 2;
+    // (The floor of a wide one is its own melt, no dust; and its bright blanket is no wider than some 0.05.)
+    if (e.size > 0.06 && d < e.size * 0.78) return 0;
+    if (d < e.size + Math.min(0.05, 0.02 + 0.5 * e.size) * (1 + 0.7 * tear)) return 2;
     // Which way it lies from the hit, along the ground there.
     let tx = x - c * e.x;
     let ty = y - c * e.y;
