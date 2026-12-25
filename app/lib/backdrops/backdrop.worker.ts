@@ -1,8 +1,11 @@
+import { GROWN_FIRE } from './starfieldplus/terrain/grown/fire';
 import { omegaDoor } from './cyclical/block-door';
 import { fluidEngine } from './fluid/sim';
+import { byCard } from './last-hand-switch';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
 import { starfieldplusEngine } from './starfieldplus/sim';
+import { landFiles } from './starfieldplus/terrain/grown/switch';
 import type { Box, Engine, EngineEnv, Palette, Reading } from './engine';
 import type { Values } from './knobs';
 
@@ -55,6 +58,11 @@ export type FromBackdropThread =
 // TERRAIN BAKE2: in a real worker, the terrain's bake helpers (two more threads) are registered; a Node check has no WorkerGlobalScope.
 if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./starfieldplus/terrain/bake-boot').catch(() => {}); // (a chunk that fails to load: the terrain bakes alone, as it always did)
 
+// The grown land's files, before the first world is looked at (nothing while its switch is off).
+if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void landFiles();
+// FIRE AND TIME's helper, the same way, and only with its switch on.
+if (GROWN_FIRE.on && typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./starfieldplus/terrain/grown/fire-boot').catch(() => {}); // (No scars then.)
+
 const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
   fluid: fluidEngine as Engine<unknown>,
   starfieldplus: starfieldplusEngine as Engine<unknown>,
@@ -96,7 +104,7 @@ function draw(): void {
   env.ground = ground;
   engine.render(state, values, pixels, palette, env);
   if (ground !== 0) for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0) pixels[i] = ground;
-  context.putImageData(image, 0, 0);
+  if (!byCard(context, image)) context.putImageData(image, 0, 0);
 }
 
 self.onmessage = (event: MessageEvent<ToBackdropThread>) => {

@@ -20,10 +20,18 @@
  * climate.ts stays the weather's brain (clouds and storms over time); these are the year's means the land is shaped by.
  * When hook H5 lands, climate.ts reads its seas from `planet.ts`, so the two agree.
  */
+import { drownedGround } from './drowned';
+import { GROWN as BY_RAIN } from './grown/by-rain';
 import { lives, type Water } from './grown/life';
+import { LAID, LIES } from './grown/reefs';
+import { bandsAt } from './grown/thirst';
 import { EYE, eyeHeat, eyeMu, eyeWet, isEyed, twilightOf } from './eye';
-import { OUT, RELIEF, sample, type World } from './planet';
+import { leftAt } from './grown/floor';
+import { CLIMATE_DOOR } from './grown/seas';
+import { OUT, RELIEF, sampleBefore, type World } from './planet';
 import { snoise } from './noise';
+import { saltGround } from './salt';
+import { isBare, seamAt } from './shattered';
 
 /** The biomes, as numbers (one byte a sample in the tiles). */
 export const BIOME = {
@@ -54,13 +62,78 @@ export const BIOME = {
   MARE: 24,
   DUNES: 25,
   SALT: 26,
+  // What a dried sea left (grown/dry.ts): its mud, its pink rim, its red one, the ridges of its salt.
+  MUD: 27,
+  BLUSH: 28,
+  BLOOM: 29,
+  CRUST: 30,
+  // (GROWN.dunes, grown/dunes.ts: a desert's bare ground between its dunes; the tints it has from too high to see them; sand on a white pan.)
+  BARE: 31,
+  THIN_SAND: 32,
+  HALF_SAND: 33,
+  SALT_SAND: 34,
+  // (...and the sand of the dunes itself: DUNES' ink, but loose, so no rock wall is drawn on its steep sides.)
+  LOOSE_SAND: 35,
+  // THIRST (grown/thirst.ts): grass and bare ground by turns, too fine to tell apart from here: three quarters, half and a quarter green, on cool ground and on hot.
+  BELT_3: 36,
+  BELT_2: 37,
+  BELT_1: 38,
+  BELT_HOT_3: 39,
+  BELT_HOT_2: 40,
+  BELT_HOT_1: 41,
+  // (...and seen nearer: a band itself, or the bare ground between two, and how much of the belt is green there. How far they stand apart is the picture's: `BELTS`.)
+  BAND_3_GREEN: 42,
+  BAND_3_BARE: 43,
+  BAND_2_GREEN: 44,
+  BAND_2_BARE: 45,
+  BAND_1_GREEN: 46,
+  BAND_1_BARE: 47,
+  BAND_HOT_3_GREEN: 48,
+  BAND_HOT_3_BARE: 49,
+  BAND_HOT_2_GREEN: 50,
+  BAND_HOT_2_BARE: 51,
+  BAND_HOT_1_GREEN: 52,
+  BAND_HOT_1_BARE: 53,
+  // What a sea that shrank left besides (grown/floor.ts): the finer, darker mud of its deeper floor, and its last water where most of it has gone, shallow and deep.
+  SILT: 54,
+  BRINE: 55,
+  BRINE_DEEP: 56,
+  // ...and a crack in that mud (RUST is a desert's cliffs).
+  CRACK: 57,
+  // Coral just under the water (grown/reefs.ts): water still, the palest of it.
+  REEF: 58,
 } as const;
-export const BIOMES = 27;
+/** How many kinds of ground there are: counted, never written down. */
+export const BIOMES = Object.keys(BIOME).length;
 export const BIOME_NAMES = Object.keys(BIOME) as readonly (keyof typeof BIOME)[];
+/**
+ * Those in-between kinds: their green, their bare ground, how much of the belt is green there, and how green the place itself is once it is seen whole. Their inks are mixed of the two's (palette.ts
+ * `mixBelts`): all of the belt's one tone from so far that a band is too small to draw, and the nearer one comes the more each place its own.
+ */
+export const BELTS: readonly (readonly [kind: number, green: number, bare: number, share: number, own: number])[] = [
+  [BIOME.BELT_3, BIOME.GRASS, BIOME.COLD_DESERT, 0.75, 0.75],
+  [BIOME.BELT_2, BIOME.GRASS, BIOME.COLD_DESERT, 0.5, 0.5],
+  [BIOME.BELT_1, BIOME.GRASS, BIOME.COLD_DESERT, 0.25, 0.25],
+  [BIOME.BELT_HOT_3, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.75, 0.75],
+  [BIOME.BELT_HOT_2, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.5, 0.5],
+  [BIOME.BELT_HOT_1, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.25, 0.25],
+  [BIOME.BAND_3_GREEN, BIOME.GRASS, BIOME.COLD_DESERT, 0.75, 1],
+  [BIOME.BAND_3_BARE, BIOME.GRASS, BIOME.COLD_DESERT, 0.75, 0],
+  [BIOME.BAND_2_GREEN, BIOME.GRASS, BIOME.COLD_DESERT, 0.5, 1],
+  [BIOME.BAND_2_BARE, BIOME.GRASS, BIOME.COLD_DESERT, 0.5, 0],
+  [BIOME.BAND_1_GREEN, BIOME.GRASS, BIOME.COLD_DESERT, 0.25, 1],
+  [BIOME.BAND_1_BARE, BIOME.GRASS, BIOME.COLD_DESERT, 0.25, 0],
+  [BIOME.BAND_HOT_3_GREEN, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.75, 1],
+  [BIOME.BAND_HOT_3_BARE, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.75, 0],
+  [BIOME.BAND_HOT_2_GREEN, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.5, 1],
+  [BIOME.BAND_HOT_2_BARE, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.5, 0],
+  [BIOME.BAND_HOT_1_GREEN, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.25, 1],
+  [BIOME.BAND_HOT_1_BARE, BIOME.SAVANNA, BIOME.HOT_DESERT, 0.25, 0],
+];
 export type Biome = (typeof BIOME)[keyof typeof BIOME];
 
 /** Under the sea (any of these). */
-export const isSea = (b: number): boolean => b <= BIOME.SEA_ICE;
+export const isSea = (b: number): boolean => b <= BIOME.SEA_ICE || b === BIOME.BRINE || b === BIOME.BRINE_DEEP || b === BIOME.REEF;
 
 /** The grid of climate means: rows of latitude (south to north) by columns round. */
 export const MEAN_LAT = 48;
@@ -108,6 +181,9 @@ const KIND_HEAT: Partial<Record<World['kind'], readonly [number, number]>> = {
   volcanic: [30, 80],
   // (Only once EDIT has set it turning: its eye closes, and it has belts and poles as any world.)
   eye: [10, 22],
+  drowned: [20, 28],
+  salt: [22, 40],
+  shattered: [27, 36],
 };
 
 const mean = new WeakMap<World, Means>();
@@ -139,6 +215,10 @@ function sunshine(s: number, axis: number): number {
   return 1 - k * 0.5 * (3 * s * s - 1);
 }
 
+/** How many belts of wind a world has from its equator to a pole, and which way the nth from the equator blows (1 east, -1 west). The rain here and the dunes (grown/dunes.ts) both ask. */
+export const beltsOf = (spin: number): number => Math.max(1, Math.min(6, Math.round(3 * Math.sqrt(Math.max(0.01, spin) / 0.08))));
+export const beltWind = (n: number): number => (n % 2 === 0 ? -1 : 1);
+
 /** The grid's footprint when its heights are measured (the grid is about 4 degrees a cell). */
 const MEANS_FOOTPRINT = 0.05;
 
@@ -164,7 +244,7 @@ function* bakeSteps(w: World, heights?: Float32Array): Generator<undefined, Mean
   const global = (eyed ? twilightOf(w) : Math.min(most, Math.max(least, physics))) - (w.age > 0.85 ? (w.age - 0.85) * 200 : 0);
   const spread = POLE_SPREAD * (1 + 0.3 * (1 - air));
   // Wind belts per hemisphere: three at a middling spin, more the faster it turns.
-  const belts = Math.max(1, Math.min(6, Math.round(3 * Math.sqrt(Math.max(0.01, w.spin) / 0.08))));
+  const belts = beltsOf(w.spin);
   const belt = 90 / belts;
   const sea = new Uint8Array(cells);
 
@@ -175,11 +255,11 @@ function* bakeSteps(w: World, heights?: Float32Array): Generator<undefined, Mean
     const c = Math.cos((lat * Math.PI) / 180);
     const t = heatAt(w, global, spread, s);
     // The belt nearest the equator blows west (trade winds), the next east, and so on.
-    wind[j] = Math.floor(Math.abs(lat) / belt) % 2 === 0 ? -1 : 1;
+    wind[j] = beltWind(Math.floor(Math.abs(lat) / belt));
     for (let i = 0; i < MEAN_LON; i += 1) {
       const lon = ((i + 0.5) / MEAN_LON) * Math.PI * 2;
       const k = j * MEAN_LON + i;
-      const h = heights !== undefined ? heights[k] : sample(w, c * Math.cos(lon), s, c * Math.sin(lon), MEANS_FOOTPRINT, false);
+      const h = heights !== undefined ? heights[k] : sampleBefore(w, c * Math.cos(lon), s, c * Math.sin(lon), MEANS_FOOTPRINT, false);
       height[k] = h;
       sea[k] = w.hasSea && h < 0 ? 1 : 0;
       heat[k] = eyed ? eyeHeat(global, eyeMu(c * Math.cos(lon))) : t;
@@ -269,6 +349,9 @@ function readMeans(grid: Float32Array, x: number, y: number, z: number): number 
   return top * (1 - ty) + bottom * ty;
 }
 
+/** How far aside (radians, for a noise of 1): some half of a cell of that net. */
+const RAIN_ASIDE = 0.045;
+
 /** The temperature and wetness at a point and height (the last `climateAt`), read straight after it. */
 export const CLIMATE = new Float64Array(2);
 
@@ -290,8 +373,27 @@ export function climateAt(w: World, x: number, y: number, z: number, h: number):
   if (w.hasSea && h < 0) t = t * 0.75 + m.global * 0.25;
   CLIMATE[0] = t - LAPSE * Math.max(0, h);
   // (An EYE world's wetness is worked out here, not read off the grid: its rings are rings, and its land wet and dry in patches.)
-  CLIMATE[1] = Math.min(1, Math.max(0, eyed ? eyeWet(eyeMu(x)) * (1 + 0.45 * mid) + 0.05 * n : readMeans(m.wet, x, y, z) + 0.08 * n));
+  // (LANDS TOGETHER 2: the rain is known on a net four degrees wide, and read straight between its cells, so a border by the rain ran dead straight along them for a way. On land that rain has made, where
+  // who lives there is asked, it is read a little aside, by the noise that is there already.)
+  let [rx, ry, rz] = [x, y, z];
+  if (w.grown && BY_RAIN.rain && !eyed) {
+    rx += RAIN_ASIDE * (n + 0.6 * fine);
+    ry += RAIN_ASIDE * (mid - 0.6 * fine);
+    rz += RAIN_ASIDE * (slow + 0.6 * fine);
+    const long = Math.sqrt(rx * rx + ry * ry + rz * rz);
+    rx /= long;
+    ry /= long;
+    rz /= long;
+  }
+  CLIMATE[1] = Math.min(1, Math.max(0, eyed ? eyeWet(eyeMu(x)) * (1 + 0.45 * mid) + 0.05 * n : readMeans(m.wet, rx, ry, rz) + 0.08 * n));
 }
+
+// (THE SEAS THAT SHRINK, grown/seas.ts: their book asks for it here.)
+CLIMATE_DOOR.steps = meansSteps;
+CLIMATE_DOOR.at = (w, x, y, z) => {
+  climateAt(w, x, y, z, 0);
+  return [CLIMATE[0], CLIMATE[1]];
+};
 
 /**
  * The footprint a biome's slope is measured at (radians, about 25 km on an Earth), whatever the footprint drawn: slope grows
@@ -312,9 +414,13 @@ const floesAt = (w: World, x: number, y: number, z: number): number =>
 /**
  * The biome at a point of the unit sphere, its height `h` (from `sample`) and slope (radii per radian along the ground, the
  * size of `sample`'s slope times RELIEF), with `jitter` 0 to 1 (the ground-tied dither there; 0.5 for none). Reads the plate
- * edge `sample` left in OUT for volcanic worlds' lava, so call it straight after `sample` for that point. `water`: grown/water.ts `waterAt` there.
+ * edge `sample` left in OUT for volcanic worlds' lava, so call it straight after `sample` for that point. `water`: grown/water.ts `waterAt` there. `fp`: how fine it is looked at (what a shrunken sea left has lines that come in as one comes nearer).
  */
-export function biomeAt(w: World, x: number, y: number, z: number, h: number, slope: number, jitter = 0.5, water: Water | null = null): Biome {
+export function biomeAt(w: World, x: number, y: number, z: number, h: number, slope: number, jitter = 0.5, water: Water | null = null, fp = BIOME_FOOTPRINT): Biome {
+  // SALT WORLDS: three grounds, by the shape alone (before the climate, whose first reading samples other places).
+  if (w.kind === 'salt') return BIOME[saltGround(w)];
+  // (REEFS AND RINGS, grown/reefs.ts: what lies here, for the same reason.)
+  const laid = w.reefs === undefined ? 0 : LAID[0];
   climateAt(w, x, y, z, h);
   const j = jitter - 0.5;
   const t = CLIMATE[0] + JITTER_HEAT * 2 * j;
@@ -331,9 +437,23 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
     return h < 0.05 ? BIOME.MIRROR : BIOME.METAL;
   }
 
+  // SHATTERED WORLDS (shattered.ts): lava in the seams between plates that part, its cooling crust and burnt rock beside it; black rock on the plates, paler where they are raised: a young world, dark, with a glow, and no snow.
+  if (w.kind === 'shattered') {
+    const seam = seamAt(w, x, y, z, OUT[4], OUT[5] < 0, jitter);
+    if (seam === 3 || (seam > 0 && h >= 0)) return seam === 3 ? BIOME.LAVA : seam === 2 ? BIOME.RUST : BIOME.BASALT;
+    if (h >= 0) return isBare(w, x, y, z, h, OUT[6], jitter) ? BIOME.ROCK : BIOME.BASALT;
+  }
+
+  // THE SEAS THAT SHRINK (grown/floor.ts): what one left on its floor, and brine.
+  if (w.seas !== undefined) {
+    const left = leftAt(w, x, y, z, h, fp, CLIMATE[0]);
+    if (left !== null) return BIOME[left];
+  }
+
   if (w.hasSea && h < 0) {
     const warm = CLIMATE[0] + 15;
     if (warm < -FLOES || (warm < FLOES && warm < FLOES * floesAt(w, x, y, z))) return BIOME.SEA_ICE;
+    if (laid === LIES.rim || laid === LIES.coast) return BIOME.REEF;
     if (h > -0.07 + 0.03 * j) return BIOME.SHELF;
     return h > -0.45 ? BIOME.SEA : BIOME.DEEP;
   }
@@ -355,6 +475,12 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
     return h < 0.3 + 0.1 * j ? BIOME.DUNES : BIOME.HOT_DESERT;
   }
 
+  // DROWNED WORLDS: their land is all their own (no snow on a stack).
+  if (w.kind === 'drowned') return BIOME[drownedGround(w, x, y, z, h, slope, t + LAPSE * h, j)];
+
+  // A string's islands (grown/reefs.ts): banks of sand on a rim; bare rock on top of a young peak.
+  if (laid === LIES.rim) return BIOME.SAND;
+  if (laid === LIES.hill && h > PEAK + 0.05 * j + PEAK_RAGGED * snoise(w.ridgeNoise, x * 95 + 2.2, y * 95 - 7.4, z * 95 + 5.8)) return t < -3 ? BIOME.SNOW : BIOME.ROCK;
   // Snow and bare rock by height, temperature and slope.
   if (t < -12 + 4 * j) return wet > 0.05 ? (steep ? BIOME.ROCK : w.kind === 'ice' || h < 0.5 ? BIOME.ICE : BIOME.SNOW) : BIOME.COLD_DESERT;
   if (h > 0.25 && t < -3) return steep ? BIOME.ROCK : BIOME.SNOW;
@@ -363,12 +489,13 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
   if (w.hasSea && h < 0.003 + 0.002 * j && t > 2) return w.kind === 'desert' ? BIOME.DUNES : BIOME.SAND;
 
   if (w.kind === 'desert') {
-    if (h < 0.06 + 0.04 * j && wet < 0.25) return BIOME.SALT;
-    if (wet < 0.35) return t > 8 ? BIOME.DUNES : BIOME.COLD_DESERT;
+    // (Where the seas shrink, a pan is the floor of one that dried, and nothing else is.)
+    if (w.seas === undefined && h < 0.06 + 0.04 * j && wet < 0.25) return riverside(w, x, y, z, slope, water) ?? BIOME.SALT;
+    if (wet < 0.35) return riverside(w, x, y, z, slope, water) ?? (t > 8 ? BIOME.DUNES : BIOME.COLD_DESERT);
   }
 
   // WHO LIVES WHERE (grown/life.ts): each kind of life where it lives best (the climate as it is, no dither: its edges are ragged by themselves).
-  if (w.grown) return BIOME[lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water)];
+  if (w.grown) return BIOME[lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water, w.thirst ? bandsAt : null)];
   // The Whittaker table.
   if (t < 0) return wet < 0.12 ? BIOME.COLD_DESERT : BIOME.TUNDRA;
   if (t < 8) {
@@ -388,6 +515,16 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
   return BIOME.JUNGLE;
 }
 
+/** WHO LIVES WHERE on a sand world: its sand and its pans are bare whatever the rain, but where a river waters them (and has washed the salt out of its banks); there who lives there is asked as anywhere. Undefined: nobody, it stays as it is. */
+function riverside(w: World, x: number, y: number, z: number, slope: number, water: Water | null): Biome | undefined {
+  if (!w.grown || water === null || (water.stream <= 0 && water.lake <= 0)) return undefined;
+  const who = BIOME[lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water)];
+  return who === BIOME.HOT_DESERT || who === BIOME.COLD_DESERT || who === BIOME.TUNDRA ? undefined : who;
+}
+/** A string's young peak is bare from this height up, give or take. */
+const PEAK = 0.4;
+const PEAK_RAGGED = 0.06;
+
 const FROZEN: ReadonlySet<number> = new Set([BIOME.ICE, BIOME.SNOW, BIOME.TUNDRA, BIOME.SEA_ICE]);
 /** Whether water on this kind of ground at a place of height `h` is ice. (WHO LIVES WHERE: moss lives where it thaws too, so on its ground the warmth is asked.) */
 export const frozenAt = (w: World, b: number, x: number, y: number, z: number, h: number): boolean => {
@@ -396,9 +533,11 @@ export const frozenAt = (w: World, b: number, x: number, y: number, z: number, h
   return CLIMATE[0] < 0;
 };
 
+/** (And a belt at least half green.) */
+const TOWN_BELTS: ReadonlySet<number> = new Set(BELTS.filter(([, , , share]) => share >= 0.5).map(([kind]) => kind));
 /** Where life's lights may be (MAN-MADE): coasts, rivers and plains; never ice, high rock, open desert or sea. */
 export function lightsCanBe(b: number): boolean {
-  return b === BIOME.SAND || b === BIOME.GRASS || b === BIOME.SAVANNA || b === BIOME.FOREST || b === BIOME.WETLAND || b === BIOME.JUNGLE || b === BIOME.BOREAL;
+  return b === BIOME.SAND || b === BIOME.GRASS || b === BIOME.SAVANNA || b === BIOME.FOREST || b === BIOME.WETLAND || b === BIOME.JUNGLE || b === BIOME.BOREAL || TOWN_BELTS.has(b);
 }
 
 /** Slope in radii per radian from `sample`'s OUT (its slope parts are heights per radian). */

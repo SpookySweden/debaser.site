@@ -17,11 +17,29 @@ function envOverrides() {
   return o;
 }
 
+/**
+ * Switches turned on in memory for a check of what is behind them, in this process and in every thread and process it starts:
+ * SWITCH_ON=NEW_KINDS.salt,GROWN.dry (docs/lanes/dried-sea/). The files are not touched.
+ */
+function switched(text) {
+  let t = text;
+  for (const one of (process.env.SWITCH_ON ?? '').split(',').filter(Boolean)) {
+    const [name, key] = one.split('.');
+    // (GROWN.thirst is a box in a box, filled where it is a law of its own: thirst.ts.)
+    if (one === 'GROWN.thirst') t = t.replace('GROWN.thirst = { on: false };', 'GROWN.thirst = { on: true };');
+    t = t.replace(new RegExp(`(export const ${name}(?:: [^=]*)? = \\{[^}]*?\\b${key}: )false`), '$1true');
+  }
+  return t;
+}
+/** Turn switches on for a check (before it loads anything): all three new kinds, and more by name. */
+const switchOn = (...names) => { process.env.SWITCH_ON = [...new Set([...(process.env.SWITCH_ON ?? '').split(','), ...names])].filter(Boolean).join(','); };
+const KINDS_ON = ['NEW_KINDS.salt', 'NEW_KINDS.drowned', 'NEW_KINDS.shattered'];
+
 function makeLoader(overrides = envOverrides()) {
   const cache = new Map();
   function load(file) {
     if (cache.has(file)) return cache.get(file).exports;
-    const text = fs.readFileSync(overrides[file] ?? file, 'utf8');
+    const text = switched(fs.readFileSync(overrides[file] ?? file, 'utf8'));
     const js = ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
     const mod = { exports: {} };
     cache.set(file, mod);
@@ -29,7 +47,7 @@ function makeLoader(overrides = envOverrides()) {
     const req = (spec) => {
       if (!spec.startsWith('.')) return require(spec);
       const base = path.resolve(dir, spec);
-      for (const candidate of [base + '.ts', path.join(base, 'index.ts')]) if (overrides[candidate] !== undefined || fs.existsSync(candidate)) return load(candidate);
+      for (const candidate of [base + '.ts', path.join(base, 'index.ts')]) if (fs.existsSync(candidate)) return load(candidate);
       throw new Error(`cannot find ${spec} from ${file}`);
     };
     new Function('module', 'exports', 'require', js)(mod, mod.exports, req);
@@ -38,4 +56,4 @@ function makeLoader(overrides = envOverrides()) {
   return load;
 }
 
-module.exports = { makeLoader, envOverrides, ROOT, TERRAIN };
+module.exports = { switchOn, KINDS_ON, makeLoader, envOverrides, ROOT, TERRAIN };
