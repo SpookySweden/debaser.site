@@ -18,8 +18,12 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/record-alive` | **in** (0c2f56604) |
 | P1, the first parcel for `main` | **ready** on `claude/the-line-p1` |
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
-| `claude/things-anywhere` | **in** (ac014b00c), asked for by nobody yet: section 11 |
+| `claude/things-anywhere` | in (ac014b00c), **switched off**: section 12 |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 12. Things anywhere put behind its switch, off (FEEDBACK 16:55Z)
+**It was my mistake:** the line is closed until all six views are under 16 ms, and nobody had opened it. `round/things-switch.ts`, `ANYWHERE`, false. **Off, every program's words, land and near things, are letter for letter those of the push before it** (compared: the only change it had made was 45 letters in how the sheet of leaves is asked), and `round.anywhere` does nothing. Its own check switches it on for itself. A switch and not a taking back, for a join taken back would be skipped by git when its turn comes.
+**So this push can be timed as a2079d1fc:** since that one the land's programs differ in one place, how far a whole face's skirt hangs (`min(iUp.w, 1e8)`, world-afar's mend, asked for at 15:12Z); the near things' in none. A hand on the land and a world from afar have programs of their own that nobody makes until they are asked for. **From here on nothing joins until the table is there.** What is ready stands on copies.
 
 ## 11. Joined things anywhere (ac014b00c), asked for by nobody yet
 **Kept:** all ten views, 0 cells differ. **Better:** stones, grass, trees and water can be made square by square wherever one lands, by the land's helpers (`round/things-made.ts`, `things-held.ts`; `near.held`). **Worse:** nothing. The page doesn't call it: with a landing that is packed, as today's, nothing of it runs.

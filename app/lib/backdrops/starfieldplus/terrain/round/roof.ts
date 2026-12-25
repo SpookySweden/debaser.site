@@ -4,6 +4,7 @@
  */
 import type { CallUp } from './call-up';
 import type { Part } from './near';
+import { ANYWHERE } from './things-switch';
 
 const N = 1024, STEP = 0.625, HALF = (N * STEP) / 2, SPREAD = 2;
 /** How much of a square metre one tuft's blades cover, a metre tall (`near-words.ts`: how wide and how many). */
@@ -48,6 +49,6 @@ export class Roof {
   }
 }
 /** What of the sky a place sees past the leaves over it, and how thick the grass stands there: x, y. `w`: metres in the frame, its height told from the base. */
-export const ROOF_WORDS = `uniform highp sampler2D uRoof; uniform highp vec3 uRoofAt;
-vec2 roofOver(vec3 w) { vec2 u = w.xy / ${(N * STEP).toFixed(1)} + 0.5, e = abs(u - 0.5 - uRoofAt.xy); if (max(e.x, e.y) > uRoofAt.z) return vec2(1.0, 0.0); vec4 a = texture(uRoof, u); if (a.x < 0.002) return vec2(1.0, a.w); float mid = a.y / a.x, deep = 1.7 * a.z / a.x, over = clamp((mid + deep - w.z) / (2.0 * deep), 0.0, 1.0); return vec2(exp(-0.55 * a.x * over), a.w); }
+export const ROOF_WORDS = `uniform highp sampler2D uRoof;${ANYWHERE ? ' uniform highp vec3 uRoofAt;' : ''}
+vec2 roofOver(vec3 w) { vec2 u = w.xy / ${(N * STEP).toFixed(1)} + 0.5, e = abs(u - 0.5${ANYWHERE ? ' - uRoofAt.xy' : ''}); if (max(e.x, e.y) > ${ANYWHERE ? 'uRoofAt.z' : '0.498'}) return vec2(1.0, 0.0); vec4 a = texture(uRoof, u); if (a.x < 0.002) return vec2(1.0, a.w); float mid = a.y / a.x, deep = 1.7 * a.z / a.x, over = clamp((mid + deep - w.z) / (2.0 * deep), 0.0, 1.0); return vec2(exp(-0.55 * a.x * over), a.w); }
 `;
