@@ -70,9 +70,13 @@ export class HandKeys {
     if (this.held.has('lower') && aim !== null) { this.wait -= dt; if (this.wait <= 0) { this.wait = 1 / PITS; const s = rounded({ x: aim.x, y: aim.y, r: Math.min(this.half, 60), deep: Math.min(this.half, 60) * PIT, at: this.now }); this.hand().dig(s); this.keep(s); } }
     return this.now;
   }
+  /** How the newest lake stands; nothing where there is none. */
+  lake(): string { const L = this.round.hand?.lakes ?? null; if (L === null || L.list.length === 0) return ''; const q = L.stands(L.list.length - 1); if (q.basin === null) return ''; return q.full ? 'THE LAKE RUNS OVER' : `THE LAKE IS ${(q.level - q.basin.low).toFixed(1)} M DEEP, ${Math.max(0, q.basin.sill - q.level).toFixed(1)} M TO THE RIM`; }
+  /** How high the rock is by now that is just rising (metres); null: none is. */
+  get rises(): number | null { return this.rising?.up ?? null; }
   /** Words on keys, no pictures. `name`: what a key is called on this page. */
   words(name: Record<HandKey, string>): string {
-    if (!this.on) return ''; const L = this.round.hand?.lakes ?? null, wide = Math.round(this.half * 2), s = this.rising, lake = L === null || L.list.length === 0 ? '' : ((): string => { const q = L.stands(L.list.length - 1); if (q.basin === null) return ''; return q.full ? ' · THE LAKE RUNS OVER' : ` · THE LAKE IS ${(q.level - q.basin.low).toFixed(1)} M DEEP, ${Math.max(0, q.basin.sill - q.level).toFixed(1)} M TO THE RIM`; })();
+    if (!this.on) return ''; const wide = Math.round(this.half * 2), s = this.rising, says = this.lake(), lake = says === '' ? '' : ` · ${says}`;
     return `${name.raise} RAISE ROCK${s === null ? '' : ` ${s.up.toFixed(0)} M`} · ${name.lower} LOWER · ${name.back} TAKE BACK · ${name.hurry} HURRY THE CLOCK · WHEEL ${wide} M WIDE${lake}`;
   }
   /** The ring, over the picture that is there. */

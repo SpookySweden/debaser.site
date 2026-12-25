@@ -8,7 +8,7 @@
 import { ABOVE, CHANCE, CORNER_TEXELS, PROGRAMS, SKIN, chancePairs, lakePrograms } from './words';
 import { Choice } from './choose';
 import { sideOf, type LandHelpers } from './land-helper';
-import { Programs, type Program } from './programs';
+import { Ahead, Programs, type Program, type Use } from './programs';
 import type { Near } from './near';
 import type { Drawer, Hand } from './hand';
 import { PAPER_FROM, PAPER_LEVELS, RIVERS, paleOf, through, toLine } from './paper';
@@ -59,10 +59,15 @@ export class Round {
   near: Near | null = null;
   /** Who digs and heaps (`hand.ts`); null: nobody. Every square goes through it. */
   hand: Hand | null = null;
-  /** Whose land it is just now: the helpers', or the page's own. Once something is dug the page makes all of it: a helper knows of no stroke, neither in a square nor in a row of corners. */
-  get helped(): LandHelpers | null { const H = this.helpers; return H === null || H.failed || (this.hand !== null && this.hand.strokes.length > 0) ? null : H; }
+  /** Who makes the land just now: the helpers, or the page alone. (A helper knows of no stroke, neither in a square nor in a row of corners: `byHand`.) */
+  get helped(): LandHelpers | null { const H = this.helpers; return H === null || H.failed ? null : H; }
   private raw = (l: number, f: number, i: number, j: number): Square | null => (this.helped ?? this.source).get(l, f, i, j);
-  readonly squareOf = (l: number, f: number, i: number, j: number): Square | null => (this.hand === null ? this.raw(l, f, i, j) : this.hand.square(l, f, i, j, this.raw));
+  /** The bare land as the page makes it itself, with all its numbers: what strokes are taken into. */
+  private readonly bareLand = (l: number, f: number, i: number, j: number): Square | null => this.source.get(l, f, i, j);
+  /** Does any stroke lie on this square? Only such land the page makes itself; all other is the same with strokes or without, so it comes from the helpers as ever. */
+  byHand(l: number, f: number, i: number, j: number): boolean { return this.hand !== null && this.hand.lies(l, f, i, j); }
+  bySelf(l: number, f: number, i: number, j: number): Square | null { return this.hand === null ? this.bareLand(l, f, i, j) : this.hand.square(l, f, i, j, this.bareLand); }
+  readonly squareOf = (l: number, f: number, i: number, j: number): Square | null => (this.hand !== null && (this.helped === null || this.hand.lies(l, f, i, j)) ? this.hand.square(l, f, i, j, this.bareLand) : this.raw(l, f, i, j));
   /** ...and for whoever reads the land beside the drawer (`shade.ts`). */
   private readonly dugLand: Source = { get: (l, f, i, j) => this.squareOf(l, f, i, j), ask: (names) => (this.helped ?? this.source).ask(names) };
   private readonly drawer: Drawer = {
@@ -97,7 +102,7 @@ export class Round {
 
   /** The card was lost, or is another: all of it is made again as it is asked for. */
   lost(): void {
-    this.card = null; this.closeAt = 'no'; this.rocky = null; this.near?.lost(); for (const s of this.skins.values()) s.gone = true; this.skins.clear(); this.choice.lost(); this.hand?.lost(); this.hand?.lakes?.lost(); this.free = []; this.slots = [];
+    this.card = null; this.closeAt = 'no'; this.rocky = null; this.counts = null; this.near?.lost(); for (const s of this.skins.values()) s.gone = true; this.skins.clear(); this.choice.lost(); this.hand?.lost(); this.hand?.lakes?.lost(); this.free = []; this.slots = [];
     const clear = (n: Node): void => { n.slot = -1; n.risen = 0; n.kids?.forEach(clear); };
     this.far.lost(); this.roots.forEach(clear); this.fresh = true;
   }
@@ -192,7 +197,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
   }
 
   /** Asks the programs still out whether they are done. False: some without which no land can be drawn aren't. */
-  private awake(): boolean { const c = this.card; if (c === null) return false; c.programs.look(); this.tryClose(c.gl); this.rocky?.look(); return c.programs.has(NEEDED); }
+  private awake(): boolean { const c = this.card; if (c === null) return false; c.programs.look(); this.tryClose(c.gl); if (this.rocky?.ready === false) this.rocky.look(this.usedAt); else this.near?.rocks?.look((name) => (c.own === null ? null : (this.near as Near).usedAt(name, { into: c.own.m, w: c.own.w, h: c.own.h }))); return c.programs.has(NEEDED); }
   /**
    * THE FIRST USE OF `close` COUNTS AS WELL as its making: a card may put a program together only when it is drawn with. So it draws one cell of nothing as soon as it is there, and no ground is made with it before the card says that this is done.
    * (A card that can't say when a program is ready is waited for as ever: there it counts at once.)
@@ -213,10 +218,20 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
   /** Can a square's skin be made just now? (The ground at one's feet has the longest program: until it is done such a square waits, and the one over it is drawn, as for any that is late.) */
   bakes(S: Square): boolean { return this.card !== null && (S.layers === undefined ? this.card.P.skin !== undefined : this.closeReady); }
   /** The second programs (`lake-words.ts`), for land that a rock or a lake touches: asked for when the first rock rises, or beforehand by whoever takes the rock in hand; they come in the background like all others (`programs.ts`). Until one is there such a piece is drawn by the dig's or the plain one: the rock stands, its blocks and the lake's water come with it. */
-  private rocky: Programs | null = null;
-  readyRocks(gl: WebGL2RenderingContext): void { if (this.rocky === null || this.rocky.gl !== gl) this.rocky = new Programs(gl, 'rocks', Object.entries(lakePrograms())); }
+  private rocky: Ahead | null = null;
+  readyRocks(gl: WebGL2RenderingContext): void { if (this.rocky === null || this.rocky.gl !== gl) { const { land, cast, paper } = lakePrograms(); this.rocky = new Ahead(gl, 'rocks', { land, cast, paper }, ['dug', 'castDug'], (name) => this.card?.P[name]); } this.near?.readyRocks(gl); }
+  /** Where each of them will be drawn with: the picture itself, the map's (no edges smoothed), the sun's square. */
+  private readonly usedAt = (name: string): Use | null => { const c = this.card, own = c?.own ?? null; if (c === null || own === null) return null; const { gl } = c, go = (): void => gl.drawElementsInstanced(gl.TRIANGLES, 3, gl.UNSIGNED_SHORT, 0, 1), sun = name.startsWith('cast'); if (sun) { const S = this.near?.shade ?? null; return S === null ? { into: own.m, w: own.w, h: own.h, corners: c.mesh, go } : S.usedAt(c.mesh, go); } return { into: name === 'paper' ? own.u.f : own.m, w: own.w, h: own.h, corners: c.mesh, go }; };
+  /** Is the card just putting one of these together? Then no picture can come, and whoever shows them keeps the last. */
+  busyWithRocks(): boolean { return this.rocky?.through() === true || this.near?.rocks?.through() === true; }
+  /** The dig's own two for a piece with rock in it, until the rocks' are there: only once they have been drawn with. */
+  private dugFor(name: 'dug' | 'castDug', laked: boolean): Program | undefined { const P = this.card?.P[name]; return this.rocky === null || this.rocky.done[name] !== undefined ? P : laked ? undefined : P; }
+  /** Is all of it there? (For whoever watches; nobody has to wait.) */
+  get rocksReady(): boolean { return this.rocky?.ready === true && this.near?.rocks?.ready !== false; }
   /** One of them, if it is done. */
-  private rock(gl: WebGL2RenderingContext, name: 'land' | 'cast' | 'count' | 'paper'): Program | undefined { this.readyRocks(gl); return (this.rocky as Programs).done[name]; }
+  private rock(gl: WebGL2RenderingContext, name: 'land' | 'cast' | 'count' | 'paper'): Program | undefined { this.readyRocks(gl); if (name === 'count') { this.counts ??= new Programs(gl, 'rocks', [['count', lakePrograms().count]]); this.counts.look(); return this.counts.done.count; } return (this.rocky as Ahead).done[name]; }
+  /** (Only the bench counts looks.) */
+  private counts: Programs | null = null;
   /** One node's corners onto the card (`choose.ts`). */
   sendCorners(gl: WebGL2RenderingContext, slot: number, row: Float32Array): void { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, (this.card as NonNullable<Round['card']>).corners); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, slot, CORNER_TEXELS, 1, gl.RGBA, gl.FLOAT, row); }
   /** One picture's work before it is drawn: `dt` seconds since the last. What is drawn, what is made ready and what is given up for it: `choose.ts`. Its canvas or frame is bound again after. */
@@ -224,7 +239,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     this.start(gl); this.far.dt = dt; if (this.near !== null) this.near.far = this.far; if (gl.isContextLost()) return;
     if (!this.awake()) { this.told.waiting = 1; gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, eye.w, eye.h); return; } // (Its programs aren't translated yet: nothing is chosen, made or drawn, and nobody waits.)
     this.calm = calmFrom(eye.up ?? 0); this.cell = eye.cell; if (this.hand !== null) { this.hand.go(dt); this.hand.sink(this.roots); if (this.hand.fresh) this.choice.wake(); } // (What is dug changes how low and how high a piece is, and so what is chosen.)
-    this.choice.prepare(gl, eye, dt, most); this.hand?.water?.go(dt, this.raw, (names) => (this.helped ?? this.source).ask(names)); this.hand?.lakes?.work(this.raw, (names) => (this.helped ?? this.source).ask(names)); this.hand?.keep(this.drawer, this.raw, eye.at, this.look.sun);
+    this.choice.prepare(gl, eye, dt, most); this.hand?.water?.go(dt, this.raw, (names) => (this.helped ?? this.source).ask(names)); this.hand?.lakes?.work(this.raw, (names) => (this.helped ?? this.source).ask(names)); this.hand?.keep(this.drawer, this.bareLand, eye.at, this.look.sun);
     gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, eye.w, eye.h);
   }
 
@@ -302,7 +317,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     gl.bindVertexArray(c.mesh); gl.bindBuffer(gl.ARRAY_BUFFER, c.each); gl.bufferSubData(gl.ARRAY_BUFFER, 0, rows, 0, q * 20);
     for (let kind = 0; kind < parts; kind += 1) { const paper = kind === 1 || kind === 4, dug = kind === 2, laked = kind > 2;
     if (!lots.some((n, k) => n > 0 && Math.floor(k / P) === kind)) continue;
-    const { p, at } = (laked ? this.rock(gl, way !== null ? 'cast' : count ? 'count' : paper ? 'paper' : 'land') : undefined) ?? (way !== null ? ((dug || laked ? c.P.castDug : null) ?? c.P.cast) : count ? c.P.count : paper ? c.P.paper : (dug || laked ? c.P.dug : null) ?? c.P.land); gl.useProgram(p);
+    const { p, at } = (laked ? this.rock(gl, way !== null ? 'cast' : count ? 'count' : paper ? 'paper' : 'land') : undefined) ?? (way !== null ? ((dug || laked ? this.dugFor('castDug', laked) : null) ?? c.P.cast) : count ? c.P.count : paper ? c.P.paper : (dug || laked ? this.dugFor('dug', laked) : null) ?? c.P.land); gl.useProgram(p);
     if (paper) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.sheets); gl.uniform1i(at.uSheet, 1); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.ways); gl.uniform1i(at.uWays, 2); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.broad); gl.uniform1i(at.uBroad, 5); gl.uniform3fv(at.uPale, paleOf(look.paper)); gl.uniform3fv(at.uTurn, toLine(look.paper, look.ink)); gl.uniform3fv(at.uInks, look.paper); gl.uniform1f(at.uCell, eye.cell); gl.uniform3fv(at.uThrough, through(look.air)); }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.corners); gl.uniform1i(at.uCorners, 0); if (!paper) (['uA', 'uB'] as const).forEach((u, k) => { gl.activeTexture(gl.TEXTURE1 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[k]); gl.uniform1i(at[u], k + 1); }); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.rivers); gl.uniform1i(at.uW, 3); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[2]); gl.uniform1i(at.uK, 7); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.cuts); gl.uniform1i(at.uCut, 6); gl.uniform3fv(at.uKinds, [0, 4, 8, 1, 13].flatMap((k) => [look.ink[k * 3], look.ink[k * 3 + 1], look.ink[k * 3 + 2]])); /* (THE LAND'S RECORD) */ gl.uniform3f(at.uWater, look.ink[39], look.ink[40], look.ink[41]); gl.uniform3f(at.uShallow, look.ink[42], look.ink[43], look.ink[44]); gl.uniform3f(at.uSea, look.ink[45], look.ink[46], look.ink[47]);
     if (paper) { /* (no near thing's shadow falls on a map) */ } else if (way === null) this.shadeFor(gl, at, eye); else this.near?.square(gl, at, way);

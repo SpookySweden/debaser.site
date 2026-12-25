@@ -24,6 +24,8 @@ export const MOST = 32;
 export const LIMIT = { ms: 2, skins: 2 };
 /** Seconds a stroke that is taken back takes to go. */
 const SINKS = 1.2;
+/** A rock that rises or sinks throws its shadow anew each time it has gone by so much of its height: to tell the sun's squares again costs more than all else, and in one picture after another it halved their number. */
+const THROWS = 0.12;
 /** Rocks whose light is told face by face (`lake-words.ts`), at the most: the newest. */
 export const STANDING = 24;
 const COARSEST = 7, NET = 16, KEPT = 256;
@@ -155,20 +157,26 @@ export class Hand {
   /** A stroke: the card is told in this very picture. What can be seen is chosen by how high things are, so tiles and nodes there are loosened at once; they are taken up in their turn. */
   dig(s: Stroke): void {
     if (this.ghost !== null) { this.later.push(s); return; } if (s.rock === true) this.floor = ROCKY; const n = this.strokes.length; this.strokes.push(s); for (let b = Math.floor((s.y - s.r) / NET); b <= Math.floor((s.y + s.r) / NET); b += 1) for (let a = Math.floor((s.x - s.r) / NET); a <= Math.floor((s.x + s.r) / NET); a += 1) { const k = a * 1048576 + b, had = this.net.get(k); if (had === undefined) this.net.set(k, [n]); else had.push(n); }
-    this.call?.loosen(s.x, s.y, s.r, s.deep); this.fell?.dug(s); if (s.rock !== true) this.pool?.dug(s); this.lakes?.came(s, n); this.moved.push([s.x, s.y, s.r, s.rock === true ? 'rock' : 'dug']); this.fresh = true;
+    this.call?.loosen(s.x, s.y, s.r, s.deep); this.fell?.dug(s); if (s.rock !== true) this.pool?.dug(s); this.lakes?.came(s, n); this.moved.push([s.x, s.y, s.r, s.rock !== true ? 'dug' : this.settled ? 'stands' : 'rock']); this.fresh = true;
   }
   private sunk = 0;
   /** THE ROCK THAT IS JUST RISING, while the key is held: only the card knows it, and it may change at every picture. Let go (`letGo`), it is a stroke like any other. */
   live: Stroke | null = null;
   private livesIn = false;
   /** Rock comes up at a place, by now so high (`up`, metres); `most`: how high it may get, so that what is seen is chosen for that from the start. */
-  rise(x: number, y: number, r: number, up: number, most: number): void { const had = this.live; if (had === null || had.x !== x || had.y !== y || had.r !== r) { this.livesIn = false; this.live = { x, y, r, deep: -most, rock: true }; this.lakes?.rises(this.live); } if (this.up !== up) this.moved.push([x, y, r, 'dug']); this.up = up; this.fresh = true; }
+  rise(x: number, y: number, r: number, up: number, most: number): void { const had = this.live; if (had === null || had.x !== x || had.y !== y || had.r !== r) { this.livesIn = false; this.live = { x, y, r, deep: -most, rock: true }; this.lakes?.rises(this.live); this.threw = 0; } if (Math.abs(this.threw - up) >= (up >= most ? 1e-6 : most * THROWS)) { this.threw = up; this.moved.push([x, y, r, 'dug']); } this.up = up; this.fresh = true; }
   private up = 0;
+  /** How high it was when its shadow was last told. */
+  private threw = 0;
   /** `as`: how a stroke is written down (`hand-store.ts`), so that it is the same one when it comes back. */
-  letGo(at: number, as: (s: Stroke) => Stroke = (s) => s): Stroke | null { const s = this.live; this.live = null; if (s === null || this.up < 0.5) { this.lakes?.rises(null); return null; } const done = as({ ...s, deep: -this.up, at }); this.lakes?.rises(null); this.dig(done); return done; }
+  letGo(at: number, as: (s: Stroke) => Stroke = (s) => s): Stroke | null { const s = this.live; this.live = null; if (s === null || this.up < 0.5) { this.lakes?.rises(null); return null; } const done = as({ ...s, deep: -this.up, at }); this.lakes?.rises(null); this.settled = Math.abs(this.threw - this.up) < THROWS * -s.deep; if (this.threw !== this.up) this.owes = done; this.dig(done); this.settled = false; return done; }
+  /** The stroke that is just taken in has thrown its shadow close by already, as it rose. */
+  private settled = false;
+  /** ...all but its last step: that is told in the picture after, so that no picture pays for everything. */
+  private owes: Stroke | null = null;
   /** A moment goes by, before anything is drawn: what falls falls on, its shadow with it. */
   private dt = 0;
-  go(dt: number): void { this.dt += dt; this.pool?.go(dt); if (this.fell !== null && this.fell.go(dt, this.moved)) this.fresh = true; }
+  go(dt: number): void { if (this.owes !== null) { this.moved.push([this.owes.x, this.owes.y, this.owes.r, 'dug']); this.owes = null; } this.dt += dt; this.pool?.go(dt); if (this.fell !== null && this.fell.go(dt, this.moved)) this.fresh = true; }
   /**
    * How high the land lies at a place, everything dug: out of the finest squares that are always told alike (10 cm a sample), or, until those are here, out of coarser ones. The same number for everybody.
    */
@@ -187,6 +195,7 @@ export class Hand {
   private ghost: { s: Stroke; pieces: (string | Node | number)[]; left: number } | null = null;
   /** How much of the ghost still stands. */
   private ghostUp = 1;
+  private ghostThrew = 1;
   /** The helper begins again with the strokes that are left. */
   private anew = false;
   private readonly rowsWas = new Map<number, Float32Array>();
@@ -206,10 +215,10 @@ export class Hand {
       // (Coarse ones are made first, for a finer skin reads the slopes and heights of those above it: so they lie at the list's end.)
       const walk = (m: Node): void => { if (m.l >= floorOf(s)) { if (m.slot >= 0 && this.touches(m.l, m.f, m.si, m.sj, s, 8)) { pieces.push(m); this.tookNode.set(m, n + 1); } if (!had.has(m.square) && d.has(m.square) && this.touches(m.l, m.f, m.si, m.sj, lit, 8)) { had.add(m.square); pieces.push(m.square); this.tookSkin.set(m.square, n + 1); } } if (m.kids !== null) for (const c of m.kids) walk(c); }; for (const m of d.roots) walk(m);
       const level = (p: string | Node | number): number => (typeof p === 'number' ? 99 : typeof p === 'string' ? Number(p.split('/')[0]) : p.l + 0.5); pieces.sort((a, b) => level(b) - level(a)); this.call?.touched(s.x, s.y, s.r, (t) => { this.tookTile[t] = n + 1; pieces.unshift(t); });
-      this.ghost = { s, pieces, left: 1 }; this.ghostUp = 1; this.scan = this.first = this.before = n; if (!strokes.some((o, i) => i < n && o.rock === true)) this.floor = COARSEST; return;
+      this.ghost = { s, pieces, left: 1 }; this.ghostUp = this.ghostThrew = 1; this.scan = this.first = this.before = n; if (!strokes.some((o, i) => i < n && o.rock === true)) this.floor = COARSEST; return;
     }
     const g = this.ghost, n = this.count; if (g.pieces.length > 0) { const t0 = this.now(); for (let did = 0; g.pieces.length > 0 && (did === 0 || this.now() - t0 < this.limit.ms * 2); did += 1) { if (!this.unmake(g.pieces[g.pieces.length - 1], d, raw)) break; g.pieces.pop(); } this.fresh = true; return; }
-    g.left -= dt / SINKS; const u = Math.max(0, g.left); this.ghostUp = u * u * (3 - 2 * u); this.moved.push([g.s.x, g.s.y, g.s.r, 'dug']); this.fresh = true; this.lakes?.ebbs(g.s, this.ghostUp); if (g.left > 0) return;
+    g.left -= dt / SINKS; const u = Math.max(0, g.left); this.ghostUp = u * u * (3 - 2 * u); if (this.ghostThrew - this.ghostUp >= THROWS || g.left <= 0) { this.ghostThrew = this.ghostUp; this.moved.push([g.s.x, g.s.y, g.s.r, 'dug']); } this.fresh = true; this.lakes?.ebbs(g.s, this.ghostUp); if (g.left > 0) return;
     strokes.pop(); if (g.s.rock === true) this.moved.push([g.s.x, g.s.y, g.s.r, 'rock']); this.ghost = null; this.ghostUp = 1; this.sunk = n; for (const [k, v] of this.tookSkin) if (v > n) this.tookSkin.set(k, n); for (let t = 0; t < this.tookTile.length; t += 1) if (this.tookTile[t] > n) this.tookTile[t] = n; const clamp = (m: Node): void => { if ((this.tookNode.get(m) ?? 0) > n) this.tookNode.set(m, n); m.kids?.forEach(clamp); }; d.roots.forEach(clamp); this.lakes?.went(); for (const s of this.later.splice(0)) this.dig(s);
   }
   /** One piece made as if the ghost had never been; false: its land isn't here yet. */
@@ -225,8 +234,8 @@ export class Hand {
   }
   /** Something was dug since the last picture, or falls. */
   fresh = false;
-  /** Where, for the shadows (`shade.ts`, change): the ground was dug, a tree is falling, or it has come to lie. */
-  readonly moved: [number, number, number, 'dug' | 'falls' | 'lies' | 'rock'][] = [];
+  /** Where, for the shadows (`shade.ts`, change): the ground was dug, a tree is falling, or it has come to lie; `stands`: a rock whose shadow close by is there, and which now counts for the land's own far shade. */
+  readonly moved: [number, number, number, 'dug' | 'falls' | 'lies' | 'rock' | 'stands'][] = [];
 
   /** Where a stroke lies on a face, in halves of the face from its corner; null: it isn't on it. */
   private spot(f: number, s: Stroke): readonly [number, number] | null {
@@ -241,6 +250,8 @@ export class Hand {
   lacks(l: number, f: number, i: number, j: number, had: number): boolean {
     const step = (2 * RADIUS) / (4 ** l * CORE); for (let k = this.first + had, n = this.first + this.many; k < n; k += 1) { const s = this.strokes[k]; if (this.touches(l, f, i, j, s, EDGE + 2 + ((Math.abs(s.deep) * 50 + s.r) * 1.6) / step)) return true; } return false; /* (50: how far the look walks at the most, `dugLook`.) */
   }
+  /** Does any stroke that counts lie on a square, as `square` would take it in? */
+  lies(l: number, f: number, i: number, j: number): boolean { const n = this.count; if (n === 0 || l < this.floor) return false; for (const s of this.on(l, f, i, j, 0)) if (l >= floorOf(s)) return true; return false; }
   /** Which strokes from `n` on touch a square, in their order. */
   private *on(l: number, f: number, i: number, j: number, n: number): Generator<Stroke> {
     const { strokes } = this, last = this.count; if (last - n <= 64) { for (let k = n; k < last; k += 1) if (this.touches(l, f, i, j, strokes[k], EDGE + 2)) yield strokes[k]; return; }

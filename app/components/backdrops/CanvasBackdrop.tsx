@@ -6,6 +6,7 @@ import { BLOCK_FADES } from '../../lib/backdrops/cyclical/block-words';
 import { DYES, pixelFromHex, type Box, type Engine, type EngineEnv, type Palette, type Reading } from '../../lib/backdrops/engine';
 import { CYCLE_EPOCH } from '../../lib/backdrops/cyclical/cycle';
 import { LAND_HOUR, landAsked } from '../../lib/backdrops/fly-the-land';
+import { handLine, handRoad, tellHandLine } from '../../lib/backdrops/land-hand';
 import { autoDots } from '../../lib/backdrops/cyclical/auto-near';
 import type { Values } from '../../lib/backdrops/knobs';
 import { makeRest, setProbe } from '../../lib/backdrops/probe';
@@ -218,7 +219,8 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       probeOut = false;
       const at = rest.at;
       if (!rest.fresh(id)) return;
-      setProbe(text === null || at === null ? null : { text, x: at.x, y: at.y });
+      // (Not beside the ring of the hand on the land: that says what is under the pointer there.)
+      setProbe(text === null || at === null || handLine().shown ? null : { text, x: at.x, y: at.y });
     };
     // FLY THE LAND: `?land=1` in the address, for OMEGA behind the page.
     const land = engine.id === 'cyclical' && !stage ? landAsked(window.location.search) : null;
@@ -233,6 +235,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (line !== null) line.textContent = words;
     };
     const tell = (message: ToBackdropThread, transfer: Transferable[] = []) => thread?.postMessage(message, transfer);
+    const stopHand = land === null ? null : handRoad((ask) => tell({ type: 'hand', ask }));
     if (thread !== null) {
       thread.onmessage = (event: MessageEvent<FromBackdropThread>) => {
         const reply = event.data;
@@ -249,6 +252,12 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
         // FLY THE LAND: its line in the corner (made here, and only once it has something to say).
         if (reply.type === 'land') {
           landLine(reply.words);
+          return;
+        }
+        // ...and what its hand's line of words is to say (`LandHand.tsx`).
+        if (reply.type === 'hand') {
+          tellHandLine(reply.says);
+          if (reply.says.shown) setProbe(null);
           return;
         }
         // The hover label's answer (CYCLICAL OMEGA): kept only if the pointer has not moved since it was asked. Not a step's reply.
@@ -698,6 +707,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       window.removeEventListener('resize', build);
       setBackdropMeters([]);
       line?.remove();
+      stopHand?.();
       if (hourly !== null) {
         clearInterval(hourly);
         setPictureAt(null);

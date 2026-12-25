@@ -12,6 +12,7 @@ import { FarFirst } from './far-first';
 import { GREAT } from './great-switch';
 import type { Part, Things } from './near';
 import type { Look } from './round';
+import type { Use } from './programs';
 import { Roof } from './roof';
 import { RADIUS, dot, type Eye, type Square, type Three } from './squares';
 
@@ -72,7 +73,7 @@ export class Shade {
   /** Where, all of it together. */
   private where: [number, number, number, number] | null = null;
   /** `what`: the ground dug (`hand.ts`), a tree falling, or something that changed for good. */
-  change(x: number, y: number, r: number, what: 'dug' | 'falls' | 'lies' | 'rock' = 'lies'): void { const g = this.where, m = r + 7; this.where = g === null ? [x - m, y - m, x + m, y + m] : [Math.min(g[0], x - m), Math.min(g[1], y - m), Math.max(g[2], x + m), Math.max(g[3], y + m)]; this.changed = true; if (what === 'lies') this.roof.change(x, y, r); const far = this.first ?? this.far; if (what === 'rock') far.rocked(); else if (what !== 'falls') far.dug(); }
+  change(x: number, y: number, r: number, what: 'dug' | 'falls' | 'lies' | 'rock' | 'stands' = 'lies'): void { if (what === 'stands') { (this.first ?? this.far).rocked(); return; } const g = this.where, m = r + 7; this.where = g === null ? [x - m, y - m, x + m, y + m] : [Math.min(g[0], x - m), Math.min(g[1], y - m), Math.max(g[2], x + m), Math.max(g[3], y + m)]; this.changed = true; if (what === 'lies') this.roof.change(x, y, r); const far = this.first ?? this.far; if (what === 'rock') far.rocked(); else if (what !== 'falls') far.dug(); }
 
   private start(gl: WebGL2RenderingContext): ShadeCard {
     if (this.card !== null && this.card.gl === gl) return this.card; if (this.card !== null) this.lost(); gl.activeTexture(gl.TEXTURE8);
@@ -152,6 +153,8 @@ export class Shade {
     }
     [c.shade[0], c.shade[1], c.shade[0], c.shade[1]].forEach((t, k) => { gl.activeTexture(gl.TEXTURE8 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.bindSampler(8 + k, k < 2 ? c.compare : c.raw); }); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.roof.texture); gl.activeTexture(gl.TEXTURE0);
   }
+  /** Where a program that throws a shadow is drawn with (`programs.ts`, Use): the near square's own spare layer, with nothing but depth. Null: there are no squares yet. */
+  usedAt(corners: WebGLVertexArrayObject, go: () => void): Use | null { const c = this.card; if (c === null) return null; const { gl } = c, layer = [0, 1, 2].find((l) => l !== this.near.now?.layer && l !== this.near.was?.layer) ?? 0; gl.bindFramebuffer(gl.FRAMEBUFFER, c.frame); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, c.shade[0], 0, layer); return { into: c.frame, w: this.near.size, h: this.near.size, corners, go }; }
   /** Nothing of it is left bound. */
   clear(gl: WebGL2RenderingContext): void { for (let k = 0; k < 6; k += 1) { gl.activeTexture(gl.TEXTURE8 + k); gl.bindTexture(k < 5 ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, null); gl.bindSampler(8 + k, null); } gl.activeTexture(gl.TEXTURE0); }
 }

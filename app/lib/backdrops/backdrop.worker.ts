@@ -3,7 +3,7 @@ import { omegaDoor } from './cyclical/block-door';
 import { CYCLE_EPOCH } from './cyclical/cycle';
 import { CYCLICAL_CLOCK } from './cyclical/sim';
 import { fluidEngine } from './fluid/sim';
-import { LAND, LAND_HOUR, sendForLand, type LandKey } from './fly-the-land';
+import { LAND, LAND_HOUR, sendForLand, type HandAsk, type HandSays, type LandKey } from './fly-the-land';
 import { byCard } from './last-hand-switch';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
@@ -44,6 +44,8 @@ export type ToBackdropThread =
   /** `shot`: with STARFIELDPLUS's PHOTO, what only the page knows for the picture (`./starfieldplus/photo.ts`). */
   | { type: 'action'; name: string; shot?: Shot }
   | { type: 'press'; x: number; y: number; move?: boolean }
+  /** FLY THE LAND: a key of the hand's (only ever sent with its key). */
+  | { type: 'hand'; ask: HandAsk }
   /** The hover label's question (`Engine.probe`): what is under this cell. `id` comes back with the answer. */
   | { type: 'probe'; x: number; y: number; id: number };
 
@@ -58,7 +60,9 @@ export type FromBackdropThread =
   | { type: 'picture'; blob: Blob }
   | { type: 'probed'; id: number; text: string | null }
   /** FLY THE LAND's line for the corner. */
-  | { type: 'land'; words: string };
+  | { type: 'land'; words: string }
+  /** ...and what its hand's line is to say. */
+  | { type: 'hand'; says: HandSays };
 
 // TERRAIN BAKE2: in a real worker, the terrain's bake helpers (two more threads) are registered; a Node check has no WorkerGlobalScope.
 if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./starfieldplus/terrain/bake-boot').catch(() => {}); // (a chunk that fails to load: the terrain bakes alone, as it always did)
@@ -154,7 +158,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (!kept) state = engine.init(env, values);
       image = context.createImageData(message.w, message.h);
       pixels = new Uint32Array(image.data.buffer);
-      if (message.land !== undefined) sendForLand(message.land, (words) => say({ type: 'land', words }));
+      if (message.land !== undefined) sendForLand(message.land, (words) => say({ type: 'land', words }), (says) => say({ type: 'hand', says }));
       return;
     }
     if (engine === null || state === null) {
@@ -186,6 +190,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
         shot = null;
       }
     } else if (message.type === 'press') engine.press?.(state, message.x, message.y, values, env, message.move === true);
+    else if (message.type === 'hand') LAND.hand?.hand(message.ask);
     else if (message.type === 'probe') say({ type: 'probed', id: message.id, text: engine.probe?.(state, message.x, message.y, values, env) ?? null });
   } catch (failure) {
     say({ type: 'failed', message: failure instanceof Error ? failure.message : String(failure) });
