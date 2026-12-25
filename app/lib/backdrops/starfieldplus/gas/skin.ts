@@ -10,7 +10,7 @@ import { STREET, streets } from './streets';
 
 export const WINDOW = 512;
 export const LEVELS = 10;
-type Level = { cells: Uint8Array; /** What tone its tops are from over them (`topRow`). */ tops: Uint8Array; /** How high each square stands (`heightOf`). */ high: Uint8Array; /** The sun on each square (128: as on a level one), for which sun it was worked out, and how far that has come. */ lit: Uint8Array; sun: number; next: number; /** Which stretches of 32 squares of each row still want their light. */ dim: Uint8Array; /** The window's corner, in this level's squares (its rows and columns are kept rolled round). */ x: number; y: number; /** Which rows are made for that corner. */ rowX: Int32Array; rowY: Int32Array; done: boolean; /** Where anything stands (`standing`), by tiles of `1 << tile` squares a side: each row's own, and all rows' with their neighbours'. */ tile: number; row: Uint8Array; stands: Uint8Array; /** Which rows have changed since the kernel last read them (`tops.ts`). */ fresh: Uint8Array };
+export type Level = { cells: Uint8Array; /** What tone its tops are from over them (`topRow`). */ tops: Uint8Array; /** How high each square stands (`heightOf`). */ high: Uint8Array; /** The sun on each square (128: as on a level one), for which sun it was worked out, and how far that has come. */ lit: Uint8Array; sun: number; next: number; /** Which stretches of 32 squares of each row still want their light. */ dim: Uint8Array; /** The window's corner, in this level's squares (its rows and columns are kept rolled round). */ x: number; y: number; /** Which rows are made for that corner. */ rowX: Int32Array; rowY: Int32Array; done: boolean; /** Where anything stands (`standing`), by tiles of `1 << tile` squares a side: each row's own, and all rows' with their neighbours'. */ tile: number; row: Uint8Array; stands: Uint8Array; /** Which rows have changed since the kernel last read them (`tops.ts`). */ fresh: Uint8Array };
 export type Skin = { readonly air: GasAir; readonly curls: Curls; readonly levels: Level[]; /** The finest level that may be read, going over from one to the next evenly. */ fine: number };
 
 /** The whole ball with its curls, level 0 (a twentieth of a second's work: the helper does it). */
@@ -173,6 +173,8 @@ function fillRow(air: GasAir, curls: Curls, l: number, from: number, row: number
   if (l >= HEADS_FROM) stampHeads(air, curls, l, from, row, many, out, at, mask);
 }
 
+/** A level's window with nothing in it yet. */
+export const newLevel = (l: number): Level => ({ cells: new Uint8Array(WINDOW * WINDOW * 4), tops: new Uint8Array(WINDOW * WINDOW), high: new Uint8Array(WINDOW * WINDOW), lit: new Uint8Array(WINDOW * WINDOW).fill(128), sun: -1, next: 0, dim: new Uint8Array(WINDOW * (WINDOW >> 5)), x: 0, y: 0, rowX: new Int32Array(WINDOW).fill(-(1 << 30)), rowY: new Int32Array(WINDOW).fill(-(1 << 30)), done: false, tile: Math.min(5, Math.max(2, l - 1)), row: new Uint8Array(WINDOW * (WINDOW >> 2)), stands: new Uint8Array((WINDOW >> 2) ** 2), fresh: new Uint8Array(WINDOW).fill(1) });
 /**
  * The windows brought round the place (`x`, `y`, in the map's squares) as far as level `want`, at most `rows` rows made; says how many it made. Coarse levels first: what is far is
  * wanted before what is near.
@@ -181,7 +183,7 @@ export function tend(skin: Skin, x: number, y: number, want: number, rows: numbe
   let left = rows, lamp = Math.max(12, rows / 4);
   const top = Math.min(LEVELS, Math.ceil(want));
   for (let l = 1; l <= top; l += 1) {
-    if (skin.levels[l] === undefined) skin.levels[l] = { cells: new Uint8Array(WINDOW * WINDOW * 4), tops: new Uint8Array(WINDOW * WINDOW), high: new Uint8Array(WINDOW * WINDOW), lit: new Uint8Array(WINDOW * WINDOW).fill(128), sun: -1, next: 0, dim: new Uint8Array(WINDOW * (WINDOW >> 5)), x: 0, y: 0, rowX: new Int32Array(WINDOW).fill(-(1 << 30)), rowY: new Int32Array(WINDOW).fill(-(1 << 30)), done: false, tile: Math.min(5, Math.max(2, l - 1)), row: new Uint8Array(WINDOW * (WINDOW >> 2)), stands: new Uint8Array((WINDOW >> 2) ** 2), fresh: new Uint8Array(WINDOW).fill(1) };
+    if (skin.levels[l] === undefined) skin.levels[l] = newLevel(l);
     const level = skin.levels[l];
     // (The corner goes in hops, so a slow drift asks for nothing most pictures.)
     const cx = Math.round((x * (1 << l) - WINDOW / 2) / 32) * 32, cy = Math.round((y * (1 << l) - WINDOW / 2) / 16) * 16;

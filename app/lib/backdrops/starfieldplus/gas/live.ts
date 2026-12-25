@@ -10,6 +10,7 @@ import { scratch } from '../draw-lists';
 import { drawGas, drawGasRing, type GasView } from './draw';
 import { type GasLook, dyedBy, gasOf } from './looks';
 import { skinOf } from './helper';
+import { wakeRows } from './rows';
 import type { Skin } from './skin';
 import { DEEP, GAS_WAY, PAGE_LEAST, SHARE_LEAST, heightAt, ringPart, shareAt } from './way';
 
@@ -84,6 +85,8 @@ function practise(skin: Skin, look: GasLook): boolean {
 /** When each world's air came, so that it comes in over a moment and not at a blow. */
 const came = new WeakMap<Skin, number>();
 const COMES = 0.9;
+/** How high over the tops the windows' thread is woken (radii; the first window is wanted from some 1.2). */
+const WAKES = 6;
 let under = new Uint32Array(0);
 
 export type GasHere = { n: number; mine: boolean; focal: number; frame: ArrayLike<number>; facing: { rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; fx: number; fy: number; fz: number }; black: number; pale: number; sun: number; clock: number; still: boolean; second?: { x: number; y: number; z: number; lit2: number; ink: number }; size: number };
@@ -98,6 +101,8 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
   if (skin === null) return false;
   if (!here.still && practise(skin, one.look)) return false;
   const v = viewOf(w, h, state, here), look = ownLook(one.look, s.colour[n]);
+  // (Its windows are made in a thread of their own, told of the world before the first is wanted.)
+  if (here.mine && !here.still && v.height < WAKES) wakeRows(skin);
   let since = came.get(skin);
   if (since === undefined) came.set(skin, (since = here.still ? -Infinity : state.clock));
   const part = Math.min(1, Math.max(0, (state.clock - since) / COMES));

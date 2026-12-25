@@ -6,7 +6,8 @@
 import { pixel } from '../../engine';
 import type { GasLook } from './looks';
 import { FAR, NONE, RING, TONES, less, PASS, lookAll, ringRound, ringShown, ringWas, tendRing } from './near';
-import { LEVELS, WINDOW, type Skin, calm, ready, tend } from './skin';
+import { LEVELS, WINDOW, type Skin, calm, ready } from './skin';
+import { tendRows } from './rows';
 import { type Room, levelsTo, roomFor } from './tops';
 import { DEEP } from './way';
 
@@ -188,7 +189,7 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
   // (While a ring of near clouds is being made the map's rows give way to it: an old ring shows, a map a little coarse hardly does.)
   const ringing = RING.made > 0;
   RING.made = 0;
-  DONE.rows = tend(skin, camX, camY, want, ringing && v.still !== true ? rows / 2 : rows, LINE);
+  DONE.rows = tendRows(skin, camX, camY, want, ringing && v.still !== true ? rows / 2 : rows, LINE, v.still === true);
   const have = ready(skin, want);
   // (A level that has just come is gone over to in a few pictures.)
   skin.fine = v.still === true || skin.fine > have ? have : Math.min(have, skin.fine + 0.12);
