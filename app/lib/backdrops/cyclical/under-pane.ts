@@ -77,6 +77,11 @@ export const underGoes = (): { helper: UnderHelper; pin: number; idle: boolean }
   return pane === null || pane.failed || pane.helper === null || last === undefined ? null : { helper: pane.helper, pin: last.pin, idle: pane.asking === null };
 };
 
+/** How far the galaxy's own piece of cloth lies beside it now (map widths, right, down and behind): the finest patch is slid so that the nearest strand runs through it. */
+export const underSlid = (): V3 => {
+  const last = pane?.near.patches.filter((it) => !it.goes && it.patch.depth > 0).at(-1)?.patch as UnderPatch | undefined;
+  return last?.slid === undefined ? [0, 0, 0] : [last.slid[0] - last.asked[0], last.slid[1] - last.asked[1], last.slid[2] - last.asked[2]];
+};
 /** Something more is being made for what is looked at now. */
 export const underMakes = (): boolean => pane !== null && !pane.failed && (pane.asking !== null || pane.came.length > 0 || pane.near.rest.waits);
 
