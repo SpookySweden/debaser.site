@@ -1,0 +1,8 @@
+in (?journey=1&land=soft): 44 stills; as deep as the web goes
+  no error
+
+out (?journey=1&land=soft&web=out): 7 stills; back at the map
+  no error
+
+under (?journey=1&land=soft&web=under): 162 stills; stopped at its time, 14 minutes, at "into a rope", 36 billion ly wide
+  no error

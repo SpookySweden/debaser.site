@@ -1,0 +1,214 @@
+roll	stretch	distance	lit	changes	counted	mark
+0	the whole web	3.50 of the box	22.6	34.6		
+1	the whole web	2.80 of the box	33.7	48.0		
+2	web behind web	2.24 of the box	41.9	61.1		
+3	web behind web	1.79 of the box	55.1	65.0		
+4	web behind web	1.43 of the box	56.1	60.3		
+5	web behind web	1.15 of the box	47.0	53.4		
+6	web behind web	0.92 of the box	43.8	52.7		
+7	in the web	1.3 billion ly wide	45.5	52.8		
+8	in the web	1.2 billion ly wide	43.2	47.8		
+9	in the web	920 million ly wide	36.5	43.9		
+10	in the web	720 million ly wide	35.2	42.7		
+11	in the web	590 million ly wide	32.9	37.6		
+12	in the web	470 million ly wide	25.3	29.1		
+13	in the web	420 million ly wide	22.6	22.1		
+14	in the web	420 million ly wide	22.3	57.2		
+15	in the web	420 million ly wide	100.0	49.7		
+16	in the web	310 million ly wide	100.0	66.7		
+17	in the web	300 million ly wide	100.0	57.5		
+18	in the web	300 million ly wide	100.0	67.9		
+19	in the web	250 million ly wide	100.0	66.5		
+20	in the web	200 million ly wide	100.0	69.5		
+21	in the web	170 million ly wide	100.0	74.1		
+22	in the web	140 million ly wide	100.0	74.8		
+23	in the web	110 million ly wide	100.0	69.1		
+24	in the web	85 million ly wide	100.0	59.5		
+25	in the web	75 million ly wide	100.0	20.5		
+26	in the web	75 million ly wide	100.0	70.3		
+27	in the web	60 million ly wide	100.0	73.9		
+28	in the web	48 million ly wide	100.0	73.6		
+29	in the web	39 million ly wide	100.0	77.2		
+30	in the web	31 million ly wide	100.0	76.1		
+31	in the web	25 million ly wide	100.0	72.7		
+32	in the web	20 million ly wide	100.0	48.0		
+33	in the web	19 million ly wide	100.0	21.5		
+34	in the web	19 million ly wide	100.0	73.4		
+35	in the web	15 million ly wide	100.0	71.8		
+36	in the web	12 million ly wide	99.8	70.6		
+37	in the web	9.7 million ly wide	99.5	69.4		
+38	in the web	7.7 million ly wide	99.0	62.6		
+39	in the web	6.2 million ly wide	98.7	71.5		
+40	in the web	5.4 million ly wide	99.5	21.3		
+41	in the web	5.4 million ly wide	99.4	41.1		
+42	in the web	5.4 million ly wide	99.9	10.5		
+43	in the web	5.4 million ly wide	99.9	91.5		
+44	the whole web	3.05 maps wide	21.7	29.5	CUT	
+45	past the map	2.44 maps wide	27.3	48.2		
+46	past the map	1.96 maps wide	45.3	58.4		
+47	past the map	1.56 maps wide	48.2	53.3		
+48	past the map	1.25 maps wide	34.6	38.3		
+49	past the map	1.00 maps wide	14.8	3.7		
+50	past the map	1.00 maps wide	14.8	26.0		
+51	the map	the whole map	14.3	26.1	CUT	
+52	the map	the whole map	14.1	26.2		
+53	the map	the whole map	14.8	25.4		
+54	the map	the whole map	14.1	24.4		
+55	the map	the whole map	14.5	21.7		
+56	the map	81 billion ly wide	11.4	16.3		
+57	the map	65 billion ly wide	7.5	10.7		
+58	into a rope	52 billion ly wide	4.2	5.9		
+59	into a rope	41 billion ly wide	1.9	2.8	black	
+60	into a rope	33 billion ly wide	1.0	1.8	black same	
+61	into a rope	26 billion ly wide	0.8	26.1	black	
+62	into a rope	21 billion ly wide	27.7	40.3		
+63	into a rope	17 billion ly wide	30.7	37.3		
+64	into a rope	14 billion ly wide	23.9	29.2		
+65	into a rope	11 billion ly wide	17.2	20.9		
+66	into a rope	8.7 billion ly wide	11.0	15.5		
+67	into a rope	6.9 billion ly wide	7.0	10.9		
+68	to a galaxy	5.5 billion ly wide	4.7	7.7		
+69	to a galaxy	4.4 billion ly wide	3.4	5.6		
+70	to a galaxy	3.5 billion ly wide	2.4	4.1	black	
+71	to a galaxy	2.8 billion ly wide	1.9	3.0	black	
+72	to a galaxy	2.3 billion ly wide	1.4	2.3	black	
+73	to a galaxy	1.9 billion ly wide	1.4	1.8	black same	
+74	among the arms	546.24 x the system off	0.9	0.4	black	
+75	among the arms	545.84 x the system off	0.9	1.3	black same	
+76	among the arms	309770.12 x the system off	1.4	2.1	black	
+77	among the arms	247816.52 x the system off	2.1	3.1	black	
+78	among the arms	198253.87 x the system off	3.1	4.7		
+79	among the arms	158399.93 x the system off	4.8	6.8		
+80	among the arms	126719.94 x the system off	7.5	10.2		
+81	among the arms	101505.47 x the system off	11.6	16.7		
+82	among the arms	81100.61 x the system off	18.3	25.8		
+83	among the arms	64963.61 x the system off	28.4	33.4		
+84	among the arms	51970.89 x the system off	38.7	41.9		
+85	among the arms	41523.54 x the system off	50.8	39.8		
+86	among the arms	33218.83 x the system off	46.4	45.0		
+87	among the arms	26609.10 x the system off	14.0	15.2		
+88	among the arms	21334.12 x the system off	20.5	19.4		
+89	among the arms	17008.16 x the system off	25.3	22.9		
+90	among the arms	13623.90 x the system off	29.0	25.7		
+91	among the arms	10885.22 x the system off	30.7	29.9		
+92	among the arms	8719.25 x the system off	36.3	38.3		
+93	among the arms	6975.44 x the system off	36.1	35.5		
+94	among the arms	5573.21 x the system off	40.8	35.5		
+95	among the arms	4452.43 x the system off	37.8	27.4		
+96	among the arms	3566.84 x the system off	40.7	27.8		
+97	among the arms	2854.49 x the system off	39.1	28.9		
+98	among the arms	2280.68 x the system off	41.3	31.4		
+99	among the arms	1826.22 x the system off	45.5	32.3		
+100	among the arms	1460.98 x the system off	46.0	34.3		
+101	among the arms	1169.20 x the system off	42.0	32.2		
+102	among the arms	935.75 x the system off	47.1	30.6		
+103	among the arms	748.98 x the system off	46.5	34.0		
+104	among the arms	599.19 x the system off	45.1	36.1		
+105	among the arms	478.84 x the system off	60.5	47.4		
+106	among the arms	368.01 x the system off	69.9	46.6		
+107	among the arms	253.38 x the system off	69.7	51.4		
+108	among the arms	158.76 x the system off	70.0	51.3		
+109	among the arms	99.46 x the system off	69.7	43.2		
+110	among the arms	61.99 x the system off	69.4	43.8		
+111	its suns	38.72 x the system off	69.4	42.1		
+112	its suns	24.22 x the system off	78.2	40.8		
+113	its suns	15.12 x the system off	77.4	45.3		
+114	its suns	9.47 x the system off	75.5	35.8		
+115	its suns	5.92 x the system off	73.0	31.0		
+116	one sun	3.87 x the system off	69.9	25.7		
+117	one sun	2.85 x the system off	66.1	29.7		
+118	its worlds	its world not yet a cell	58.6	36.4		
+119	its worlds	its world not yet a cell	64.5	45.6		
+120	its worlds	its world not yet a cell	79.3	43.9		
+121	its worlds	its world not yet a cell	80.9	33.0		
+122	its worlds	its world not yet a cell	75.9	39.7		
+123	its worlds	462.0 radii off	76.9	68.6		
+124	its worlds	288.1 radii off	84.2	77.3		
+125	its worlds	181.2 radii off	100.0	82.5		
+126	its worlds	112.3 radii off	100.0	76.7		
+127	its worlds	70.4 radii off	80.7	42.8		
+128	its worlds	44.5 radii off	85.9	54.1		
+129	its worlds	31.6 radii off	96.6	55.6		
+130	its worlds	24.6 radii off	99.8	65.1		
+131	its worlds	19.7 radii off	95.4	55.7		
+132	the ball	15.8 radii off	93.8	67.1		
+133	the ball	12.6 radii off	94.4	56.8		
+134	the ball	10.1 radii off	88.6	60.8		
+135	the ball	8.1 radii off	82.3	64.7		
+136	the ball	6.5 radii off	88.8	77.7		
+137	the ball	5.2 radii off	92.9	63.8		
+138	the ball	4.1 radii off	90.6	56.4		
+139	the ball	3.2 radii off	89.4	54.9		
+140	the ball	2.5 radii off	93.8	44.5		
+141	the ball	8649 km up	94.8	86.8		
+142	the ball	8766 km up	47.9	58.9	CUT	
+143	the ball	5518 km up	76.4	90.1		
+144	the ball	2669 km up	99.9	83.9		
+145	the ball	1473 km up	99.0	71.2		
+146	the ball	955 km up	99.8	80.8		
+147	the ball	448 km up	86.6	78.4		
+148	the clouds	247 km up	100.0	66.0		
+149	the clouds	160 km up	100.0	66.7		
+150	the clouds	75 km up	100.0	64.5		
+151	the clouds	41 km up	100.0	68.4		
+152	the clouds	23 km up	100.0	61.8		
+153	the clouds	15 km up	100.0	67.9		
+154	the country	7.0 km up	100.0	66.1		
+155	the country	3.8 km up	100.0	60.7		
+156	the country	2.5 km up	100.0	72.2		
+157	the country	1.2 km up	100.0	68.1		
+158	the country	0.8 km up	100.0	73.2		
+159	the country	0.4 km up	100.0	73.2		
+160	the country	0.2 km up	100.0	73.4		
+161	the country	0.1 km up	100.0	76.0		
+162	the bank	59.7 m up	100.0	71.0		
+163	the bank	40.0 m up	100.0	74.9		
+164	the bank	18.1 m up	100.0	75.7		
+165	the bank	11.7 m up	100.0	83.3		
+166	the bank	5.5 m up	100.0	82.5		
+167	the bank	3.6 m up	100.0	86.9		
+168	the bank	1.7 m up	100.0	33.0		
+169	the bank	1.7 m up	100.0	14.1		
+170	the bank	1.7 m up	100.0	10.2		
+171	the bank	1.7 m up	100.0	8.7		
+172	the bank	1.7 m up	100.0	94.0		
+173	out: the bank	9.0 m up	100.0	92.9		
+174	out: the bank	52.2 m up	100.0	89.2		
+175	out: the country	0.4 km up	100.0	86.5		
+176	out: the country	1.2 km up	100.0	89.2		
+177	out: the clouds	13 km up	100.0	73.6		
+178	out: the clouds	76 km up	100.0	93.7		
+179	out: the ball	450 km up	86.8	98.0		
+180	out: the ball	2691 km up	99.9	93.3		
+181	out: the ball	8903 km up	99.0	95.6		
+182	out: the ball	2.2 radii off	95.4	66.5	CUT	
+183	out: the ball	3.7 radii off	81.2	70.2		
+184	out: the ball	7.3 radii off	99.3	32.8		
+185	out: the ball	14.3 radii off	99.8	96.8		
+186	out: its worlds	27.9 radii off	99.9	57.8		
+187	out: its worlds	60.4 radii off	100.0	59.7		
+188	out: its worlds	238.7 radii off	97.6	69.2		
+189	out: its worlds	its world not yet a cell	85.0	56.4		
+190	out: its worlds	its world not yet a cell	77.0	51.4		
+191	out: its worlds	1.00 x the system off	38.2	21.4		
+192	out: one sun	1.95 x the system off	14.0	8.5		
+193	out: its suns	4.41 x the system off	9.0	5.4		
+194	out: its suns	17.86 x the system off	4.6	3.2		
+195	out: among the arms	73.13 x the system off	2.3	3.4	black	
+196	out: among the arms	293.05 x the system off	4.0	4.2		
+197	out: among the arms	646.38 x the system off	0.3	0.6	black	
+198	out: among the arms	1262.46 x the system off	0.3	0.6	black	
+199	out: among the arms	2134.69 x the system off	0.4	4.7	black	
+200	out: among the arms	3114.56 x the system off	4.4	34.5		
+201	out: among the arms	4721.80 x the system off	34.2	32.4		
+202	out: among the arms	7787.80 x the system off	22.2	22.3		
+203	out: among the arms	13828.56 x the system off	7.3	6.6		
+204	out: among the arms	25778.87 x the system off	1.3	1.4	black	
+205	out: among the arms	49245.71 x the system off	0.5	0.9	black	
+206	out: among the arms	95420.46 x the system off	0.5	0.8	black	
+207	out: among the arms	185843.78 x the system off	0.3	0.6	black	
+208	out: to a galaxy	2.5 billion ly wide	0.3	1.5	black	
+209	out: to a galaxy	4.8 billion ly wide	1.2	17.4	black	
+210	out: into a rope	9.4 billion ly wide	19.0	44.2		
+211	out: into a rope	18 billion ly wide	38.0	51.8		
+212	out: into a rope	36 billion ly wide	33.0			

@@ -1,0 +1,25 @@
+{
+  "": "THE ONE WAY every ride takes (docs/lanes/journey/BRIEF.md). `went` was found at the first ride and is taken ever after; changed only with a word in REPORT.md. `cycle` counts hours of `minutes` minutes from OMEGA's first, `minute` is where in that hour the ride begins, `pace` how fast its clock runs against a real one. The universe is the hour's own. The landing is the land's own prepared one.",
+  "cycle": 500,
+  "minute": 24,
+  "minutes": 60,
+  "pace": 0.05,
+  "wants": {
+    "kind": "spiral",
+    "stage": [
+      "burning"
+    ],
+    "worlds": [
+      "temperate"
+    ]
+  },
+  "went": {
+    "u": 0,
+    "n": 500,
+    "galaxy": 8813,
+    "sun": 8,
+    "sunName": "RACY-33",
+    "world": 3,
+    "landing": "the land's own prepared one (public/land/)"
+  }
+}
