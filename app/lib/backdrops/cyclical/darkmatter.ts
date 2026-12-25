@@ -468,7 +468,7 @@ export function keepBare(round: Round, pixels: Uint32Array): void {
 }
 
 /** The view, as `sim.ts`'s `View` has it: of what lies lowest, the web and its black holes (`lift.ts`). `seen`: the zoom the galaxies over it are seen at (unset: the same). */
-export type DarkView = { readonly seen?: number; readonly tick?: number; /** How long a cycle lasts on the sparks' clock (ms). */ readonly lasts?: number; /** The clock is everybody's (not SANDBOX's, nor on its way back from it). */ readonly shared?: boolean; /** The clock runs so fast that a bright moment would be a flash: no soup (`soup.ts`). */ readonly fast?: boolean; /** DETAIL under HIGH. */ readonly rough?: boolean; /** WHOLE's picture (`Round`). */ readonly round?: Round; readonly s: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number; readonly z: number; readonly cx: number; readonly cy: number; readonly k?: number };
+export type DarkView = { readonly seen?: number; readonly tick?: number; /** How long a cycle lasts on the sparks' clock (ms). */ readonly lasts?: number; /** The clock is everybody's (not SANDBOX's, nor on its way back from it). */ readonly shared?: boolean; /** The view was moved by hand (`View`). */ readonly free?: boolean; /** The clock runs so fast that a bright moment would be a flash: no soup (`soup.ts`). */ readonly fast?: boolean; /** DETAIL under HIGH. */ readonly rough?: boolean; /** WHOLE's picture (`Round`). */ readonly round?: Round; readonly s: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number; readonly z: number; readonly cx: number; readonly cy: number; readonly k?: number };
 
 /** Which cells of the frame this file lit (a cell lit and not marked is a galaxy's or a hole's). */
 let mark = new Uint8Array(0);
@@ -1470,14 +1470,14 @@ function vault(pixels: Uint32Array, w: number, h: number, one: { x: number; y: n
 const SPARK = { steps: 26, step: 0.0022, life: 11_000, tail: 3 };
 /**
  * A spark, and its road from out along a thread in to its galaxy (universe units). SAME FOR ALL: which galaxy's it is, and where that stood, is of the moment it set
- * out, whoever looks and since when; its road is led by the field shown (`now`), going over from the one before (`was`) as the far light does. `of`: that field.
+ * out, whoever looks and since when; its road is led by the field shown (`now`), going over from the one before (`was`) as the far light does. `of`: that field; `free`: dealt in a view moved by hand (home again, it is dealt anew).
  */
-type Spark = { key: number; dot: number; x: number; y: number; side: number; step: number; of: Field | null; at: number; was: Float32Array; now: Float32Array };
+type Spark = { key: number; dot: number; x: number; y: number; side: number; step: number; free: boolean; of: Field | null; at: number; was: Float32Array; now: Float32Array };
 
 /** `f`: the share of the cycle it set out at; `step`: how far it goes a stretch, by the zoom of then. */
 function makeSpark(key: number, cycle: Cycle, f: number, step: number, view: DarkView, w: number, h: number): Spark {
   const room = (): Float32Array => new Float32Array(2 * (SPARK.steps + 1));
-  const out: Spark = { key, dot: -1, x: 0, y: 0, side: 1, step, of: null, at: -1, was: room(), now: room() };
+  const out: Spark = { key, dot: -1, x: 0, y: 0, side: 1, step, free: view.free === true, of: null, at: -1, was: room(), now: room() };
   const { matter } = cycle;
   const { place } = seatsOf(cycle);
   for (let tries = 0; tries < 40 && out.dot < 0; tries += 1) {
@@ -1528,7 +1528,7 @@ function sparks(own: Spark[], pixels: Uint32Array, w: number, h: number, view: D
     const t = clock / SPARK.life + j * 0.6180339;
     const key = dealt(j, Math.floor(t), cycle.n) >>> 1;
     let spark = own[j];
-    if (spark === undefined || spark.key !== key) {
+    if (spark === undefined || spark.key !== key || (spark.free && view.free !== true)) {
       const out = view.lasts === undefined ? rails.f : Math.max(OPENING.dust, rails.f - ((t - Math.floor(t)) * SPARK.life) / view.lasts);
       // (The zoom of then: at rest it goes with the spread, `sim.ts` RESTS.)
       const z = view.z * (spreadAt(rails.f) / spreadAt(out));

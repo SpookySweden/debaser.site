@@ -380,7 +380,7 @@ export type Root = {
   aim: { dot: number; px: number; py: number; at: number; dx: number; dy: number; follow?: boolean } | null;
   /** Aimed at a galaxy of another height, the zoom reads otherwise though the picture is the same (`lift.ts`): what goes by the zoom alone (the haze, the light) takes this (a logarithm) off it, easing to nothing. */
   lag: number;
-  /** SAME FOR ALL (`RESTS`): how far apart the galaxies were drawn at the last step (`spreadOf`); unset before the first. */
+  /** SAME FOR ALL (`RESTS`): how far apart the galaxies were drawn at the last step (`spreadOf`); unset before the first, -1 for a root whose camera another hand sets (WHOLE's). */
   apart?: number;
   /** WHOLE's own (`survey.ts`), while it draws: its picture is laid again beside itself, to the window's edges. */
   round?: Round;
@@ -2693,14 +2693,16 @@ export function follow(state: CyclicalState, was: Followed): void {
 
 /**
  * SAME FOR ALL: the map at rest is the whole web as it is NOW, for whoever has not moved it, however long ago they came. (Until then it kept the zoom of the
- * moment it was opened at, or 1 once a cycle had turned: two people saw one web at two sizes.) A view moved by hand is left alone. `on` false: as it was.
+ * moment it was opened at, or 1 once a cycle had turned: two people saw one web at two sizes.) A view moved by hand keeps its place; rolled out all the way it is as wide as
+ * everybody's again, wherever it was dragged to. `on` false: as it was.
  */
 export const RESTS = { on: true };
 function restCam(root: Root, k: number): void {
+  if (root.apart === -1) return;
   const was = root.apart ?? k;
   root.apart = k;
   const to = root.camTo;
-  if (!RESTS.on || HOME.on || was === k || root.roamed || to.z !== 1 / was || to.x !== HOME_CAM.x || to.y !== HOME_CAM.y) return;
+  if (!RESTS.on || HOME.on || was === k || to.z !== 1 / was) return;
   root.camTo = { ...to, z: 1 / k };
   root.cam = root.cam.z === to.z ? { ...root.cam, z: 1 / k } : { ...root.cam, z: (root.cam.z * was) / k };
 }

@@ -181,7 +181,7 @@ function start(state: OmegaState, values: Values, env: EngineEnv): void {
   // (The whole web already, dragged somewhere: the chart keeps its middle there.)
   const whole = from.z * spreadNow(cosmos) <= 1.001;
   const to = whole && left.roamed ? { x: from.x, y: from.y, z: 1 } : { ...MIDDLE };
-  const own: Root = { ...newRoot(), sandbox: left.sandbox, pokes: left.pokes, heat: left.heat, heated: left.heated, ease: WEB_EASE, roamed: true };
+  const own: Root = { ...newRoot(), sandbox: left.sandbox, pokes: left.pokes, heat: left.heat, heated: left.heated, ease: WEB_EASE, roamed: true, apart: -1 };
   const survey: Survey = { mode: 'out', at: 0, steps: stepsFor(state, from, env), left, own, from, to, picked, n, detail, about: null, shot: null, tick: 0, drawn: 0, swaps: new Map(), rolls: [] };
   SURVEYS.set(state, survey);
   cosmos.root = own;
