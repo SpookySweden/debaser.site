@@ -43,18 +43,26 @@ const COUNTED = 500;
 export function kindsOn(w: World): Uint32Array {
   let count = counts.get(w);
   if (count === undefined) {
-    count = new Uint32Array(BIOMES);
-    for (let n = 0; n < COUNTED; n += 1) {
-      const y = 1 - (2 * (n + 0.5)) / COUNTED;
-      const out = Math.sqrt(1 - y * y);
-      const x = Math.cos(n * 2.399963) * out;
-      const z = Math.sin(n * 2.399963) * out;
-      const h = sampleBare(w, x, y, z, 0.02, true);
-      count[biomeAt(w, x, y, z, h, slopeOfOut() * (w.eight ? 3 : 1))] += 1;
-    }
-    counts.set(w, count);
+    const steps = kindsSteps(w);
+    while (steps.next().done !== true);
+    count = counts.get(w) as Uint32Array;
   }
   return count;
+}
+/** ...the same in small bites, while a world is made, once its means are (biome.ts `meansSteps`). */
+export function* kindsSteps(w: World): Generator<undefined, void> {
+  if (counts.has(w)) return;
+  const count = new Uint32Array(BIOMES);
+  for (let n = 0; n < COUNTED; n += 1) {
+    if (n > 0 && n % 20 === 0) yield;
+    const y = 1 - (2 * (n + 0.5)) / COUNTED;
+    const out = Math.sqrt(1 - y * y);
+    const x = Math.cos(n * 2.399963) * out;
+    const z = Math.sin(n * 2.399963) * out;
+    const h = sampleBare(w, x, y, z, 0.02, true);
+    count[biomeAt(w, x, y, z, h, slopeOfOut() * (w.eight ? 3 : 1))] += 1;
+  }
+  counts.set(w, count);
 }
 
 /** The commonest of a family on this world (by the counts), or -1 where it has none of it. */
