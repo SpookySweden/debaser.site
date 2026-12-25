@@ -16,8 +16,12 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const { block, sky } = require('./BLOCK/run.cjs');
 
-const CAUGHT_BY = { holes: 'who', home: 'who', seed: 'who', life: 'who', flat: 'who', line: 'who', meters: 'look', boxes: 'room', strip: 'room', blink: 'blink', dust: 'look', wrong: 'hand', beside: 'hand', back: 'in', stays: 'end' };
+/** Faults only seen with the room over the cut (`--room`). */
+const ROOMED = ['mute'];
+const CAUGHT_BY = { mute: 'hand', holes: 'who', home: 'who', seed: 'who', life: 'who', flat: 'who', line: 'who', meters: 'look', boxes: 'room', strip: 'room', blink: 'blink', dust: 'look', wrong: 'hand', beside: 'hand', back: 'in', stays: 'end' };
 const PLANTS = {
+  // The room over a cut at rest, and nothing under it answering.
+  mute: ['block.ts', 'b.off > 0 && !(REST.room && b.cut !== null && !b.cut.leaving);', 'b.off > 0;'],
   // The cut's holes are the map's own; HOME's numbers given away; a newcomer's seed by its number; its life not its own; no heights; the cut's own meters; a galaxy that is not the map's stayed in; the universe not put back for the way home; no dust; a cut left standing at POINT B.
   holes: ['block-cut.ts', 'map.holes.map((hole) => ({ ...hole }))', '[...map.holes]'],
   home: ['block-cut.ts', 'if (isHomePatch(...highPatchOf(m.qx[i], m.qy[i]))) continue;', ''],
@@ -44,7 +48,7 @@ if (process.argv.includes('--plants')) {
   const { spawnSync } = require('node:child_process');
   let missed = 0;
   for (const [name, by] of Object.entries(CAUGHT_BY)) {
-    const run = spawnSync(process.execPath, [__filename, '--only', by, '--plant', name], { encoding: 'utf8', maxBuffer: 1 << 26 });
+    const run = spawnSync(process.execPath, [__filename, '--only', by, '--plant', name, ...(ROOMED.includes(name) ? ['--room'] : [])], { encoding: 'utf8', maxBuffer: 1 << 26 });
     if (run.status !== 0) missed += 1;
     console.log(`${run.status === 0 ? 'caught    ' : 'NOT CAUGHT'} ${name}\n${run.stdout.split('\n').filter((line) => /^ {2}RED/.test(line)).slice(0, 2).join('\n')}${run.stderr.split('\n').filter((line) => /Error/.test(line)).slice(0, 2).join('\n')}`);
   }
@@ -62,6 +66,10 @@ const e = block(
       },
 );
 const { B, F, L, R, C, S, V, BLOCK } = e;
+// (LETTING GO CHANGES NOTHING: on the page the room is drawn over the cut, `check-omega-block.cjs`, rest. What is asked here is the cut itself; with `--room` what the hand does is asked with the room over it.)
+B.REST.room = process.argv.includes('--room');
+/** Whether it stands on a cut that is a map (under the room, or drawn itself). */
+const stands = (b) => b.cut !== null && !b.cut.leaving && (B.REST.room ? b.off >= 1 : b.off <= 0);
 const { W, H } = R;
 const G = e.lib('cyclical/galaxies.ts');
 const P = e.lib('cyclical/places.ts');
@@ -105,10 +113,10 @@ function onCut(angle = 45, options = {}) {
     run.act(BLOCK.turn);
     for (let k = 0; k < 2000 && Math.abs(run.b.angle - from) < by - 3; k += 1) run.step(1, 0);
     run.act(BLOCK.turnStop);
-    for (let k = 0; k < 300 && !(run.b.cut !== null && run.b.off <= 0); k += 1) run.step(1, 0);
+    for (let k = 0; k < 300 && !stands(run.b); k += 1) run.step(1, 0);
   };
   run.turnTo(angle);
-  assert.ok(run.b.cut !== null && run.b.off <= 0, 'at rest on a cut');
+  assert.ok(stands(run.b), 'at rest on a cut');
   return run;
 }
 /** Every typed array of a cycle, copied. */
@@ -354,7 +362,7 @@ part('blink', () => {
   ok(lineOff < 8 && jumpOff < 0.08, `setting off from a cut: no line beside it (${lineOff} alike in a row), and from picture to picture its light changes by ${(100 * jumpOff).toFixed(1)} in 100 at most`);
   run.act(BLOCK.turnStop);
   const [lineOn, jumpOn] = watch(90);
-  ok(run.b.cut !== null && run.b.off <= 0 && lineOn < 8 && jumpOn < 0.08, `coming to rest on one: the same (${lineOn}, ${(100 * jumpOn).toFixed(1)} in 100)`);
+  ok(stands(run.b) && lineOn < 8 && jumpOn < 0.08, `coming to rest on one: the same (${lineOn}, ${(100 * jumpOn).toFixed(1)} in 100)`);
 });
 
 /** Rolled in at galaxy `i` of what is on the chart until inside it. */
@@ -482,7 +490,7 @@ part('hand', () => {
   const a = (angle * Math.PI) / 180;
   const [dy, dz] = [near(run.b.middle.y - from.y, H), near(run.b.middle.z - from.z, F.D)];
   ok(run.b.angle === angle && Math.hypot(near(run.b.middle.x - from.x, W), dy, dz) > 0.03 && Math.abs(dz * Math.cos(a) - dy * Math.sin(a)) < 1e-9, `pulled, it slides along its own cut, as far turned (${run.b.angle.toFixed(1)} degrees)`);
-  ok(run.b.cut !== null && run.b.off <= 0 && Math.abs(run.b.cut.map.slice.turn.y - run.b.middle.y) < 1e-12, 'and comes to rest as a map of the new place');
+  ok(stands(run.b) && Math.abs(run.b.cut.map.slice.turn.y - run.b.middle.y) < 1e-12, 'and comes to rest as a map of the new place');
 
   // Beside the chart the block goes on: the chart's own hand is not there.
   {
@@ -574,7 +582,7 @@ part('end', () => {
   Object.assign(other.values, { detail: 'medium' });
   other.step(3, 0);
   ok(other.b.cut === null || other.b.cut.map.cycle === other.state.cosmos.cycle, 'at another DETAIL the old cut is let go');
-  for (let k = 0; k < 400 && !(other.b.cut !== null && other.b.off <= 0); k += 1) other.step(1, 0);
+  for (let k = 0; k < 400 && !stands(other.b); k += 1) other.step(1, 0);
   ok(other.b.cut !== null && other.b.cut.map.cycle.matter.n === other.b.cut.first.cycle.matter.n && other.b.cut.first.cycle.matter.n < 18000, `and made again of the ${other.b.cut?.first.cycle.matter.n} there are at it`);
 });
 
