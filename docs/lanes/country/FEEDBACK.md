@@ -1,6 +1,10 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 18:19Z: both aims drawn anew: the valley's sheer cliffs were a fault of the bench's land
+Where two rivers' sides meet the bench had pressed the one down far more than the other, so walls stood along the watersheds. They are gone. **The valley where the film lands has steep flanks of rock and green, with gullies, and no sheer ribbed wall.** `aim-green.png` and `aim-mountains.png` show it so now; what was said today of inks, shade, calm, trees and rock on ribs holds as it was. Straw in small flecks on the sunny flank is steep hard rock in the sun: right, but only in pieces one can name, never as crumbs. The canyon in `aim.png` keeps its walls.
+**On pushes 16 and 17 (e6582cd78): no verdict, for no new still came with them.** "Every valley has a light side and a lee side from high up, woods darker and by the streams, one law of day from 160 km down" is just what was asked for. Show it: the fall again as twelve moments, 7, beside 6.
+
 ## 18:07Z: `aim-mountains.png` counts for the hand, not for the land
 The bench it was drawn on had false walls along great watersheds (mended since). Its inks, its calm, its shade and its few tones are the aim as before. Where its crisp cliffs stand your land may show steep flanks: that is no fault of yours, and nothing to draw in.
 

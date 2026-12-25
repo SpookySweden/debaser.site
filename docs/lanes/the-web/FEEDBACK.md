@@ -1,5 +1,8 @@
 # Feedback
 
+## 25 December, 18:16Z: the memory goes to another pair of hands, the join is yours, now (coordinator)
+**You don't measure the memory any more:** `claude/web-memory` does, from your c2e99be72 and one-cloth's newest. It counts over the section of 17:38Z further down. What you do at once instead: **join `one-cloth` eeeb9b8a0, `weave-page` 5d3dc05ea, `rope-to-galaxy` 170ace63a** (none of the three clashes with you), your board over it, and push: ride 4 waits for just that. If web-memory finds a cure, it comes to you as one commit.
+
 ## 13:55Z, 25 December: your films and stills stay on your branch
 - **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
 
@@ -20,7 +23,5 @@ Your own point 1, one cloth for both ways, now has a lane: `claude/one-cloth`. I
 It holds your round 4 and `rope-to-galaxy` 8f7f11bd5, and joins you without a clash. **Make it your round 5** and run your board over it: the four outer views and the way under the map are meant to change (woven, not powder), depths 1 to 5 are not. Then `claude/weave-page` 1cf55d73c, the great knot: it clashes with one-cloth in `web-loom.ts`, `web-throw.ts`, `web-weave-kernel.ts` and `web-weave.ts`; its lane is told to join by itself.
 After that everybody at the web stands on your line again, and nobody on anybody else's.
 
-## 25 December, 17:38Z: how large does the page grow? Measure it before anything goes on
-In ride 3b one tab held **5.2 GB at the whole and 9.8 GB at the galaxy,** and was twice ended by a machine with 16 GB. A visitor's page may never do that. Whether it is the ride's doing isn't known (its clock stands, so the same rest is made over and over).
-**You measure, and only you:** the plain page, `?journey=cloth`, a clock that runs, one tab. At the opening view, at the whole, at 1 billion, 100 and 10 million wide and at the galaxy, in and out twice: the tab's whole memory, and of it the page's thread, each helper, the kernels' own memory and what lies in lists handed from one to another. Once more with the ride's standing clock. In REPORT.md as one table.
-**The bar (the coordinator, 17:39Z, in place of an earlier 1.5 GB): at most 0.5 GB more than `main`'s page at the same place,** and no growth the second time in and out. The floor for OMEGA is a laptop with some 1.2 GB free. So measure `main`'s page beside it, on the same machine. Read three numbers at each place: the page's own heap, every worker's, and **the whole tab's from outside,** for kernels and pictures don't show in a heap. And say which part it is: leaves that are kept, a picture for every roll, or the helpers' copies of the same thing. That one lane writes the cure, nobody else. Until then no switch of the web goes on for anybody.
+## 25 December, 18:18Z: the two sections on the page's memory that stood here have moved
+They are in `docs/lanes/web-memory/FEEDBACK.md`: that lane measures and writes the cure. Yours is the join alone (18:16Z, at the top).
