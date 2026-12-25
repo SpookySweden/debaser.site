@@ -3,7 +3,7 @@
 const L = require('./land.cjs'), D = Math.PI / 180, W = 600, H = 323;
 const COST = { square: 6.5, row: 0.3, skin: 0.25, lay: 0.03, choose: 1.1 };
 /** A card that does nothing and says yes. `did(name, args)` hears of it. */
-function noCard(did = () => {}) { const kept = {}; return new Proxy(kept, { get(t, k) { if (k in t) return t[k]; if (typeof k !== 'string') return undefined; if (k === k.toUpperCase()) return (t[k] = k); return (t[k] = { isContextLost: () => false, getProgramParameter: (_, w) => (w === 'LINK_STATUS' || w === 'COMPLETION_STATUS_KHR' ? true : 0), getExtension: () => ({ COMPLETION_STATUS_KHR: 'COMPLETION_STATUS_KHR' }), getParameter: () => 2048, getSyncParameter: () => 'SIGNALED' }[k] ?? ((...a) => { did(k, a); return {}; })); }, set(t, k, v) { t[k] = v; return true; } }); }
+function noCard(did = () => {}) { const kept = {}; return new Proxy(kept, { get(t, k) { if (k in t) return t[k]; if (typeof k !== 'string') return undefined; if (k === k.toUpperCase()) return (t[k] = k); return (t[k] = { isContextLost: () => false, getProgramParameter: (_, w) => (w === 'LINK_STATUS' || w === 'COMPLETION_STATUS_KHR' ? true : 0), getExtension: () => ({ COMPLETION_STATUS_KHR: 'COMPLETION_STATUS_KHR' }), getSyncParameter: () => 'SIGNALED' /* (what was asked of it is done at once: without this the drawer waited for good, and no ground of level 8 and finer was ever made) */, getParameter: () => 2048, getSyncParameter: () => 'SIGNALED' }[k] ?? ((...a) => { did(k, a); return {}; })); }, set(t, k, v) { t[k] = v; return true; } }); }
 /** The eye's ways (seconds): as Temp/swift-ground/late.js has them. */
 const plain = (e) => (L.LAWFUL ? { ...e, tall: 1 } : e); // (THE COUNTRY's eyes have no height for the whole picture any more; the way before knows nothing else: land.cjs, LAW.)
 function moves(R, P) { const at = (yaw, back, up = 1.7, pitch = -5) => plain(R.eyeAt(P.at, P.height, up, P.yaw + yaw * D, pitch * D, 74, W, H, back));
@@ -28,7 +28,7 @@ async function world() {
     return { one: (one / all) * 193800, two: (two / all) * 193800, holes: (holes / all) * 193800 }; }
   return { asked: new Set(), R, land, square, finerOf, late, ideal, why, lastM: () => M1, roots, moves: moves(R, land.PLACE) };
 }
-const MEMO = ['land-helper.ts', 'const S = finerOf(P, i, j); this.made', 'const S = (globalThis as unknown as { FINER: typeof finerOf }).FINER(P, i, j); this.made'];
+const MEMO = ['land-helper.ts', 'this.made.set(name, finerOf(P, i, j))', 'this.made.set(name, (globalThis as unknown as { FINER: typeof finerOf }).FINER(P, i, j))'];
 /** One way through one movement. way: 'old' | 'new'. `plants`: into the new way's files; `many`: helpers. */
 async function run(w, way, move, { seconds = 5, plants = [], many = 2, tune = null, every = 4, knobs = {}, each = null } = {}) {
   const R = L.drawer(way === 'old' ? [] : [...plants, MEMO], way === 'old'), look = { ...w.land.LOOK, ink: Float32Array.from(w.land.LOOK.ink), grown: Float32Array.from(w.land.LOOK.grown), matters: Float32Array.from(w.land.LOOK.matters) }; let now = 0, spent = 0, made = 0; globalThis.FINER = (P, i, j) => { made += 1; return w.finerOf(P, i, j); };

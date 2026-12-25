@@ -26,6 +26,26 @@ import { mix, pixel } from '../engine';
  * is still to be caught up (SMOOTH ROLLS, 2026-12-22: past the hand-over the web went twice as fast as the galaxy had).
  */
 export const ROLL_PACE = Math.log(1.25) / 3;
+/** OMEGA: the zoom drawn follows the wheel as the cosmos's web does (0.3 of the way a thirtieth of a second, on its logarithm: `step-visit.ts` easeZoom). */
+export const ROAD_EASE = 1 - Math.sqrt(0.7);
+/** M1: the most the zoom drawn moves in a frame (C's 1.2x: what is followed grows or shrinks no faster on the screen). */
+export const MOST_ZOOM = Math.log(1.2);
+/**
+ * INTO A GAS WORLD, near its clouds: a roll sets off softly, each step so much faster than the last at the most (its logarithm), and is on its usual pace some three steps later. Near by a
+ * roll takes the view half its height in a moment: at a blow it is a jerk, and nobody could foretell it (`gas/rings.ts` works out what is near for where the camera will be).
+ */
+const SETS_OFF = 0.006;
+/** ...and the most it moves in a step there: a flurry of rolls (ten a second) is a glide between the heads, a single roll hardly comes to it. */
+const GLIDES = 0.029;
+export const softly = (step: number, last: number): number => (step > 0 ? Math.min(step, Math.max(0, last) + SETS_OFF, GLIDES) : Math.max(step, Math.min(0, last) - SETS_OFF, -GLIDES));
+/** How many steps (sixtieths of a second) after the wheel the view sets off there: as long as it takes to work out what is near for the new place. Without it the first pictures of every roll were torn. */
+export const HEARD = 6;
+/** Where the zoom drawn will be in `steps` more, near those clouds, the wheel left as it is (`last`: its last step, the logarithm; `heard`: what the wheel said in the last `HEARD` steps, the next to be followed first). */
+export function zoomIn(zoom: number, shown: number, last: number, steps: number, heard: readonly number[] = []): number {
+  let at = Math.log(shown), pace = last;
+  for (let n = 0; n < steps; n += 1) { pace = softly(Math.max(-MOST_ZOOM, Math.min(MOST_ZOOM, (Math.log(heard[n] ?? zoom) - at) * ROAD_EASE)), pace); at += pace; }
+  return Math.exp(at);
+}
 
 /** The spring: how fast (radians a second) and how damped. One roll (x1.22) then overshoots 4% and settles in 0.6 s. */
 export const SPRING = { omega: 14.5, damping: 0.435 };
