@@ -29,7 +29,7 @@ const PLANTS = [
   ['WHOLE over the turn forgets its cycle', `${C}dive.js`, '?? phase.of ??', '??', 'WHOLE over the turn'],
   ['its place on the web that is gone is still said', `${C}dive.js`, '(life.n === n && state.cosmos.n === n)', 'true', 'a web that is gone'],
   ['its years run on through the stillness', `${C}dive.js`, "phase.place.stage === 'swallowed' ? phase.place.years", 'true ? phase.place.years', 'its years'],
-  ['the view measured on the box at its widest', `${C}width-words.js`, 'viewLy * trueShare(f)', 'viewLy', 'ALL only when'],
+  ['the view measured on the box at its widest', `${C}width-words.js`, 'viewLy * trueShare(f)', 'viewLy', 'never ALL'],
   ['the nearest galaxy measured at the widest, in the corner', `${C}readout.js`, 'apart * share', 'apart', 'one distance'],
   ['the nearest galaxy measured at the widest, in both', `${C}width-words.js`, 'const distanceShare = (f) =>', 'const distanceShare = (f) => 1; const unused = (f) =>', 'not at its widest'],
   ["the heart at its size at the cycle's end", `${C}dive.js`, 'reading.value = heart.suns', 'void 0', 'the hover says'],

@@ -1,4 +1,4 @@
-import { LEAF, rankOf, roundOf, waysOf, type Leaf, type V3 } from './web-leaves';
+import { LEAF, perOf, rankOf, roundOf, waysOf, type Leaf, type V3 } from './web-leaves';
 import { WEAVE_KERNEL } from './web-weave-kernel';
 import { pow, TILE } from './web-zoom-law';
 import { tileAt, type Law, type Low, type Room, type Run } from './web-zoom';
@@ -51,7 +51,7 @@ export const putWhole = (room: WeaveRoom, list: ArrayLike<number>): number => {
 /** How it is gathered. `mesh`: a strip's squares at the end (picture widths; `early`: so much wider at the first step). `strip`: how wide a strip began (where the dots lie wider apart, by as much wider: such a leaf is pressed together as much); `least`: so many squares each has at the least, on average; `fills`: its mesh has at the most so many squares to a dot; `lap`: what share of that two lie over one another. `fine`: how much stronger every finer tile of ripples is, `tame`: what lies thicker pulls by its logarithm. `calm`: ripples shorter than that are left out, by depth.
  * `pass`, `parts`: IN A HEAP matter flies through one another. Where a leaf's dots pass each other by more than `pass` of a picture in one of the web's steps, that step goes in parts, at the most so many: in one leap across the heap they would come down anywhere, and a leaf be torn to a wash (12 cells between two that were neighbours; 2 so).
  * `clots`, `heap`: what meets is slowed by `stick`; where matter lies thicker still, by more, up to `clots` where it lies `heap` times the even: so a knot is drawn together into threads that run into it. */
-export const WEAVE = { mesh: 0.0018, early: 0.8, slack: 1.35, strip: 0.5, lap: 0.25, least: 60, fills: 5, fine: 1.15, tame: 1.5, calm: [0.003, 0.003, 0.0018, 0, 0, 0], soft: 1.25, stick: 4, cool: 0.5, pass: 0.12, parts: 4, clots: 8, heap: 24 };
+export const WEAVE = { mesh: 0.0018, early: 0.8, slack: 1.35, strip: 0.5, lap: 0.25, least: 60, fills: 5, fine: 1.15, tame: 1.5, calm: [0.003, 0.003, 0.0018, 0, 0, 0, 0, 0, 0], soft: 1.25, stick: 4, cool: 0.5, pass: 0.12, parts: 4, clots: 8, heap: 24 };
 /** What the web hands a sheet: its finest run, the one round that (the same, where it is the block itself), and the law of its ripples. `ends`: how many of the steps lie before now. */
 export type Ground = { law: Law; near: Run; far: Run; gs: readonly number[]; /** The place it is all counted from, its picture's width (map widths). */ middle: V3; wide: number; depth: number };
 /** A gathered sheet: its dots, in squares: x y z heat, in picture widths from the ground's middle; and how they move, with what a dot weighs. */
@@ -136,7 +136,7 @@ export function gather(room: WeaveRoom, { law, near, far, gs, middle: mid, wide:
   const first = [0, 0, 0];
   first[a] = 0.5 * gap - mid[a] / P;
   first[b] = 0.5 * gap - mid[b] / P;
-  first[way] = number / LEAF.per - mid[way] / P;
+  first[way] = number / perOf(depth) - mid[way] / P;
   // (Its squares are counted from the first row there is.)
   let [u0, v0, v1] = [1e9, 1e9, -1e9];
   for (let i = 0; i < which.length; i += 2) {
@@ -329,7 +329,7 @@ const firstOf = (which: Int32Array): readonly [number, number] => {
 };
 
 /** How a sheet is cut. `boxes`: so many a way over `reach` (picture widths) each way. `cells`: parts to a picture's width, `per`: so many at the most in one of a rope's cells, from three leaves together. `gap`: a galaxy to a cube of even matter so wide (map widths); `stars`: from which depth on they are dealt, and which: those of a `luck` from so much to so much (the brightest have least). A finer depth has all those of the ones before, and its own. `on`: they shine where matter has drawn together: on a piece of leaf less than so many times as thick as it began one is as faint as one of so much more luck, by the power `by`; those with more than `none` aren't kept, by depth; `seen`: of a leaf that has more than so many (one through a heap may have a million) only the brightest are. `most`: a leaf that fills a heap would come to twenty million parts: it is cut into about so many, each worth as much more. */
-export const PARTS = { boxes: 24, reach: 0.8, cells: 380, per: 3, loose: 96, gap: 1 / 2000, stars: [{ depth: 3, luck: [0, 1 / 32] }, { depth: 4, luck: [1 / 32, 1] }, { depth: 5, luck: [1, 9] }], on: 5, by: 1.6, none: [6, 6, 6, 6, 6, 20], seen: 24000, most: 4.5e6 };
+export const PARTS = { boxes: 24, reach: 0.8, cells: 380, per: 3, loose: 96, gap: 1 / 2000, stars: [{ depth: 3, luck: [0, 1 / 32] }, { depth: 4, luck: [1 / 32, 1] }, { depth: 5, luck: [1, 9] }], on: 5, by: 1.6, none: [6, 6, 6, 6, 6, 20, 20, 20, 20], seen: 24000, most: 4.5e6 };
 /** A sheet ready to be thrown: eight numbers a part, in boxes, with the balls those lie in; and its galaxies, eight numbers each (`weave.c`). */
 export type Woven = { /** Its rank, for how many leaves it stands and how far apart its dots lie (`web-leaves.ts`). */ rank: number; stands: number; step: number; depth: number; way: number; number: number; /** Where it is counted from, and its picture's width (map widths). */ middle: V3; wide: number; /** Its squares, and the first of them; its dots, if a finer one may set out from it. */ blocks: Int32Array; begins: readonly [number, number]; kept: Int16Array | null; count: number; first: Int32Array; balls: Float32Array; parts: Uint16Array; stars: Float32Array };
 const mixed = (a: number, b: number): number => {
@@ -338,8 +338,34 @@ const mixed = (a: number, b: number): number => {
   return (t ^ (t >>> 14)) >>> 0;
 };
 const fold = (v: number, n: number): number => ((v % n) + n) % n;
+/** THE GALAXIES BEYOND THE MAP: as many to its own leaf's ground as the map has (`all` to a map's width squared), on the other leaves of the box a few; anywhere on the cloth, as the map's are, and always the same ones. */
+export const BEYOND = { all: 36_000, others: 0.1 };
+function boxStars({ leaf: { way, number, blocks: which, step, seen = which.length / 2 }, at, wide }: Sheet): Float32Array {
+  const gap = (wide / LEAF.dots) * step;
+  const rate = BEYOND.all * gap * gap * (way === 2 && number === 0 ? 1 : BEYOND.others);
+  const [u1, v1] = firstOf(which);
+  const id = idsOf(which);
+  const out: number[] = [];
+  for (let b = 0; b < seen; b += 1) for (let j = 0; j < SIDE; j += 1) for (let i = 0; i < SIDE; i += 1) {
+    const [u, v] = [which[b * 2] * SIDE + i, which[b * 2 + 1] * SIDE + j];
+    const name = mixed(mixed(u + 7919 * (number * 3 + way), 71), v);
+    let many = Math.floor(rate);
+    if (name / 4294967296 < rate - many) many += 1;
+    for (let q = 0; q < many; q += 1) {
+      const [fu, fv, luck, dice] = [1, 2, 3, 4].map((c) => mixed(name + c * 7919, q * 31 + c) / 4294967296);
+      const dot = (x: number, y: number): number => ((id.get(idOf((u + x) >> 5, (v + y) >> 5)) as number) * SIDE * SIDE + ((v + y) & 31) * SIDE + ((u + x) & 31)) * 4;
+      const four = [dot(0, 0), dot(1, 0), dot(0, 1), dot(1, 1)];
+      const p = [0, 1, 2].map((c) => (at[four[0] + c] * (1 - fu) + at[four[1] + c] * fu) * (1 - fv) + (at[four[2] + c] * (1 - fu) + at[four[3] + c] * fu) * fv);
+      // (By their dice they are as old as most of the map's: gold, a few white and blue.)
+      out.push(...p, luck, u + fu - u1 * SIDE, v + fv - v1 * SIDE, 0, 0.6 + 2 * dice);
+    }
+  }
+  return Float32Array.from(out);
+}
 /** ITS GALAXIES, by the matter and by where on the even beginning they are: the same ones for everybody, from every side, and in the finer depth the same again, dealt out among its four leaves. */
-function starsOf({ leaf: { depth, way, number, blocks: which, step }, at }: Sheet): Float32Array {
+function starsOf(sheet: Sheet): Float32Array {
+  const { leaf: { depth, way, number, blocks: which, step }, at } = sheet;
+  if (depth === 0) return boxStars(sheet);
   const out: number[] = [];
   const id = idsOf(which);
   const [u1, v1] = firstOf(which);
@@ -400,7 +426,7 @@ function starsOf({ leaf: { depth, way, number, blocks: which, step }, at }: Shee
   return Float32Array.from(out);
 }
 /** A sheet cut into its parts: every piece between four dots a part to a cell. `laid`: about so many leaves lie in one rope: together they give no cell more parts than one can see. */
-export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9): Woven {
+export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9, /** Its heat is only what it lost where it met others (`toward-haze.ts`). */ lost = false): Woven {
   const { run, take } = room;
   const start = room.mark();
   const { boxes, reach, loose } = PARTS;
@@ -441,7 +467,7 @@ export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9): Woven {
   const parts = take(most * 16);
   const where = take(most * 2);
   const all = boxes * boxes * boxes;
-  const count = run.cut(at, go, mine, next, blocks, gap * gap, box, m, PARTS.cells, per * Math.min(1, PARTS.most / coming), reach, boxes, parts, where, most);
+  const count = run.cut(at, go, mine, next, leaf.seen ?? blocks, gap * gap, box, m, PARTS.cells, per * Math.min(1, PARTS.most / coming), reach, boxes, parts, where, most, lost ? 1 : 0);
   const first = take((all + 1) * 4);
   const balls = take(all * 32);
   const out = take((count + 8) * 16);
