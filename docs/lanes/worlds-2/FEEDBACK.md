@@ -1,6 +1,24 @@
 # WORLDS 2: feedback, newest first
 World pasts and climate first go on as one lane, `claude/worlds-2`. What still counts of their two pages stands here; the old pages are closed.
 
+## 25 December, 22:31Z: READY is right (4435ea037). The verdict, and the true test upright
+| Twenty worlds, turned and lit otherwise, three strangers | Now | Today |
+|---|---|---|
+| right, of 60 | **51** | 44 |
+| right and sure of it | **41** | 28 |
+| sure and wrong | **0** | 2 |
+| without the kept ones: right, of 45 | **42** | 35 |
+| ...and sure | **33** | 21 |
+
+**That is what these lanes were for: worlds are known more often, more surely, and never wrongly.** All three want to go to 26 and to 19; then 31, 45, 50, 40, 48, 16, 13. The walls no two cuts of which are alike, an ice that cracks where it is still whole, dust that is weathered rock: causes, all of it, and one sees them. Your report says what isn't right before anybody asks. Thank you.
+**Your work ends here; what follows is for whoever goes on, none of it stands in the way:**
+- 5 (dry on paper with clouds and two seas) mixes two hands: "craters under clouds and seas". Paper for the dry ones waits until `land-without-water` has shores.
+- Blue lines on 8, 9, 12, 39, 48 read as a map's rivers to one of three: cracks want to end in points, part in twos, and carry a pale raised rim on the older ones.
+- Brown dashes on 8, 9, 39: noise. Longer and fewer, all with the wind.
+- 35 and 24: pale round spots "pasted on"; their edge torn, their ink nearer the ground's.
+- 31's dark floor is one flat sheet: a few drowned rings and ridges in it, in the ink one step up.
+- The sea's glint is the same zigzag on every sea. (Not yours: today's ground.)
+
 ## 25 December, 21:04Z: the clouds judged again with north up, and my verdict of 19:33Z corrected
 Drawn by your own bench, `fifty.sh ... all upright`, rounds 2 (072c4fe11) and 3 (193efb70c), fifteen worlds with weather laid over each other. **On its side the sheet had made round 2 look worse than it was.**
 | | Better in round 2 | Better in round 3 |

@@ -89,3 +89,23 @@ So among an hour's candidates a landing with 2.5 and more wins over one without,
 - **Small machines keep today's ground until there is a lighter land for them** (a laptop with some 1.2 GB free can't hold this one). So rule 5, who can't, doesn't, takes the memory in: by what the page can know, the card's name and what it grants, `deviceMemory` where a browser tells it, and pictures that stay over 25 ms.
 - **The lighter land is only on paper so far:** the ground's coats at half their size beyond the near ring, and near things to a shorter distance. Not less for everybody. Nothing of it is built before 1.0 stands.
 - **For whoever builds here:** squares go into the one store with its limit in bytes (`terrain/round/kept.ts`, with that branch), never into a second one beside it; and each MB on the card counts two to three times on a small chip (`docs/lanes/fly-the-land/FEEDBACK.md`).
+
+## 22:30Z, 25 December: A LIGHTER LAND FOR SMALL MACHINES, ON PAPER (nothing of it is built or measured)
+**For 1.2 GB free. By these sums it needs some 450 MB over the page without the land; today's land needs 1.56 GB at the bank, once at rest.** With the page itself (some 410 MB) that makes about 860 of the 1,200. How far a card of another make goes over what is asked of it isn't known; the sums take 2.2 to 3.3 times, as measured on one small Intel chip.
+
+| On the card, MB asked for | today | lighter |
+|---|---|---|
+| coats, heights, rivers, cuts | 173 (400 places in full, 442 KB each) | 43 (48 near ones in full; 200 beyond at half size, 111 KB each) |
+| the map's three | 39 | 7 (half size; let go near the ground) |
+| corners of the pieces | 45 | 11 (half as many, 16 bits) |
+| near things' rows | 46 | 12 (to a shorter distance, 16 bits) |
+| shadows, far nets, roof | 80 | 36 (half as fine, one far net less, no roof) |
+| **together; really, at 2.2 to 3.3 times** | **383; 840 to 1,260** | **108; 240 to 360** |
+
+In the tab the land holds some 420 MB today; lighter it would be about 175 (the sky's store 45 for 90 MB, one helper with 40 for two with 85, half the things). That one is a guess, not a sum.
+
+**What one would see:** ground beyond the near ring half as finely coated, softer shadows, small things ending sooner, no shade under the leaves' roof. Heights, rivers, causes and what stands where stay the same: it is the same world.
+
+**Who gets it:** by what the page can know: the card's name and what it grants, `deviceMemory`, pictures over 25 ms. Until it exists, small machines keep today's ground.
+
+**The same sums for everybody's land,** at 2.5 times what is asked: the map's sheets let go near the ground 98 MB; corners in 16 bits 56; near things' rows in 16 bits 58; rivers and cuts only where there is water some 45; 360 places for 400 43; heights in 16 bits 32. Together some 330: from 1.56 to about **1.2 GB** over the page. The aim of 1.0 needs some 200 more, out of the tab or the shadows.
