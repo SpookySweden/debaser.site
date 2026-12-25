@@ -125,7 +125,7 @@ const PLANTS = {
   ICE: [['terrain/sea-ice.ts', 'const thaws = 1.5 * taken', 'const thaws = 0 * taken']],
   LINES: [['terrain/sea-ice.ts', 'const least = DRAWN * fp;', 'const least = 0 * fp;']],
   FACES: [['terrain/sea-ice.ts', 'const aged = 1.3 * goes * taken', 'const aged = 0 * goes * taken']],
-  STEPS: [['terrain/palette.ts', "[BIOME.OLD_ICE]: ['moon-ink', 'royal-blue', 0.56,", "[BIOME.OLD_ICE]: ['moon-ink', 'royal-blue', 0.3,"]],
+  STEPS: [['terrain/palette.ts', "[BIOME.OLD_ICE]: ['moon-ink', 'royal-blue', 0.6,", "[BIOME.OLD_ICE]: ['moon-ink', 'royal-blue', 0.3,"]],
   RANGES: [['terrain/biome.ts', "if (w.first !== undefined && CLIMATE_FIRST.ice && t < -3) {", "if (t < -12) return BIOME.ICE;\n  if (w.first !== undefined && CLIMATE_FIRST.ice && t < -3) {"]],
   LAND_OFF: [['terrain/planet.ts', 'if (CLIMATE_FIRST.on && body.kind', 'if (body.kind']],
   LAND_KEPT: [['terrain/kept.ts', 'return KEPT_WORLDS.has(body) || KEPT_SYSTEMS', 'return KEPT_SYSTEMS']],
