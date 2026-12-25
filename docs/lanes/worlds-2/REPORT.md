@@ -100,7 +100,7 @@ A height on a dead world costs 3.2 to 5.3 thousandths of a millisecond (today 5.
 - `Temp/check-world-pasts.cjs`: 27 claims, `Temp/check-climate-first.cjs`: 40, each with its fault planted and seen red. New: AGED, SHADE, SMALLS, GORGE, GULLIES, NOSEA, HUE_DRY, SECTIONS and more on the walls; LINES, FACES, STEPS; LEAN, PARTS, SIDES, CRUMBS, COVER; NO_GREEN, DUST, BORDER; HEAPS, LOWS, ONE_EYE.
 - `Temp/worlds-2/off.cjs` on `main` and here: the same.
 - Older checks of ground, weather, seeing and edits: 42 after the first round, all green but the two above; 36 of them once more in the second round, before the last clouds and the last walls; the six that these touch once more at the very end (terrain, the clean ice, clouds, broken cloud, world clock, snow). Six had planted faults or a claim that no longer fitted: five are aimed at the lines as they are now (`turns-ground`, `pale-ice`, `r8-look`, `snow`, and the climate's own OFF, which leaves out a body's `tide`), and old ice got a little more mint, for its lit tone no longer leaned to its sun (`starfield-terrain`). `omega-ground-words` reads the clock: red once with twelve others beside it, green alone.
-- `npm run verify` passes; types clean, lint without errors.
+- `npm run verify` passes; types clean, lint without errors. After the last joining of `main`: types, lint and the same 60 pictures with all off, once more.
 
 ## For whoever joins
 - New here beside the two lanes' own lists: in `past.ts` `wornBy`, `deepNow`, `rimNow`, `lineAt`, `underMountain`; in `rivers.ts` `paidLakes`; in `climate.ts` `swingOf`, `riseRows`; in `globe.ts` `leanRows`; `docs/omega-files.md` two rows.
