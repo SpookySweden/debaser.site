@@ -27,6 +27,9 @@ const arg = (n, or) => { const i = process.argv.indexOf(n); return i < 0 ? or : 
 const SWITCHES = {
   arms: ['starfieldplus/arms.ts', (m) => m.ARMS.on],
   'their way down': ['starfieldplus/posts.ts', (m) => m.POSTS.on],
+  'light-stays': ['starfieldplus/light-stays.ts', (m) => m.STAYS.on],
+  'nebula-near': ['starfieldplus/nebula/live.ts', (m) => m.MET.near && m.MET.inside && m.MET.dark],
+  'the road to a cloud': ['cyclical/road.ts', (m) => m.CLOUD_ROAD.on],
   'near-ways': ['starfieldplus/near-ways.ts', (m) => m.NEAR_WAYS.on],
   'gas-world': ['starfieldplus/gas/way.ts', (m) => m.GAS_WAY.on],
 };
@@ -59,7 +62,8 @@ function told(root, extra, down = false) {
       L.of('journey-land.ts').dueForLand = () => true;
       globalThis.self.onmessage({ data: { type: 'step', steps: 1, pointer: null, meters: false } });
     }
-    return { land, atMake, after: read(), failed: replies.find((r) => r.type === 'failed')?.message ?? null, key: L.of('journey-key.ts').journeyKey };
+    const S = L.of('cyclical/sim.ts');
+    return { hour: Math.abs(S.CYCLICAL_CLOCK.now() - L.of('cyclical/cycle.ts').CYCLE_EPOCH - fly.LAND_HOUR * 3_600_000) < 600_000, land, atMake, after: read(), failed: replies.find((r) => r.type === 'failed')?.message ?? null, key: L.of('journey-key.ts').journeyKey };
   } finally { Object.assign(globalThis, was); }
 }
 /** What is wrong with a tree's key: an empty list where nothing is. */
@@ -73,13 +77,15 @@ function key(root) {
     if (plain.atMake?.[n] || plain.after[n]) wrong.push(`${n} is on without the key`);
     if (!open.atMake?.[n]) wrong.push(`${n} is off when the world is made, with the key`);
   }
-  // THE WEB: one of its three ways with the key, and as ever without. THE LAND: sent for at once by its own key, and with this one not till one is on the way to a world.
-  const L = loader(root), W = L.of('cyclical/web-words.ts'), U = L.of('cyclical/under-words.ts');
-  for (const [s, want] of [['', '---'], ['?journey=1', 'i--'], ['?journey=1&web=in', 'i--'], ['?journey=1&web=out', '-o-'], ['?journey=1&web=under', '--u'], ['?journey=out', '-o-'], ['?journey=under', '--u'], ['?web=under', '---'], ['?journey=toward', '---']]) {
-    const got = (W.journeyAsked(s) ? 'i' : '-') + (W.outAsked(s) ? 'o' : '-') + (U.underAsked(s) ? 'u' : '-');
+  // THE WEB: the one cloth and the way on to one galaxy with the key, and as ever without; never two webs at once. THE LAND: sent for at once by its own key, and with this one not till one is on the way to a world.
+  const L = loader(root), W = L.of('cyclical/web-words.ts'), U = L.of('cyclical/under-words.ts'), T = L.of('cyclical/toward-words.ts');
+  for (const [s, want] of [['', '----'], ['?journey=1', '-out'], ['?journey=1&land=soft', '-out'], ['?journey=cloth', '-ou-'], ['?journey=in', 'i---'], ['?journey=out', '-o--'], ['?journey=under', '--u-'], ['?journey=toward', '---t'], ['?land=1', '----']]) {
+    const got = (W.journeyAsked(s) ? 'i' : '-') + (W.outAsked(s) ? 'o' : '-') + (U.underAsked(s) ? 'u' : '-') + (T.towardAsked(s) ? 't' : '-');
     if (got !== want) wrong.push(`"${s}" opens ${got} of the web, not ${want}`);
   }
   for (const [n, extra, want] of [['neither key', {}, false], ['its own key', { land: 'soft' }, true], ['the journey', { land: 'soft', journey: 'all' }, false]]) if (told(root, extra).land !== want) wrong.push(`with ${n} the land is ${want ? 'not ' : ''}sent for at the start`);
+  if (told(root, { land: 'soft', journey: 'all' }).hour) wrong.push("with the journey the land's own hour is there from the start");
+  if (!told(root, { land: 'soft' }).hour) wrong.push("the land's own key hasn't its hour");
   if (told(root, { land: 'soft', journey: 'all' }, true).land !== true) wrong.push('with the journey the land never comes, on the way to a world');
   return wrong;
 }
@@ -104,7 +110,7 @@ const FAULTS = {
   'a switch forgotten': () => broken('journey-key.ts', LINE(), ''),
   'the thread never opens them': () => broken('backdrop.worker.ts', '      if (message.journey !== undefined) openAll();\n', ''),
   'the land sent for too early': () => broken('backdrop.worker.ts', 'if (message.journey === undefined) sendNow();', 'sendNow();'),
-  'two ways of the web at once': () => broken('cyclical/under-words.ts', "webWay(search) === 'under'", 'webWay(search) !== null'),
+  'two webs at once': () => broken('cyclical/web-words.ts', "JOURNEY.on || new", "JOURNEY.on || journeyKey(search) !== null || new"),
   'a switch left on': () => broken('starfieldplus/gas/way.ts', 'on: false', 'on: true'),
 };
 if (arg('--one', null) !== null) {
