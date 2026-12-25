@@ -107,19 +107,21 @@ export const SLOTS = 17, BALLS = 0, PEBBLES = 3, TUFTS = 5, WOOD = 11, LEAVES = 
 const STEPS = 24;
 
 export class CallUp {
-  constructor(readonly cut: Cut, readonly parts: readonly Part[]) {}
+  constructor(readonly cut: Cut, readonly parts: readonly Part[]) { this.ages = new Uint8Array(cut.tiles); this.loose = new Uint8Array(cut.tiles); }
   /** The list: thing numbers (24 bits; the upper eight are kept free for how often a thing's tile has been changed), slot after slot: where each begins, and how many. */
   ids = new Uint32Array(1 << 18);
   readonly start = new Uint32Array(SLOTS); readonly many = new Uint32Array(SLOTS);
   /** What the last list was made of. */
   readonly told = { things: 0, looked: 0 };
+  /** THE HAND (`hand.ts`): how many of the strokes the card is told each tile has taken already, and which tiles lack some: their boxes are loosened, and which shape a stone has is left to the card. */
+  readonly ages: Uint8Array; private readonly loose: Uint8Array; private tag = 0;
   /** What was found, in runs: the first thing, how many, and slot and step in one. */
   private runs = 0; private runAt = new Uint32Array(1 << 15); private runN = new Uint32Array(1 << 15); private runK = new Uint16Array(1 << 15);
   private readonly count = new Uint32Array(SLOTS * STEPS);
 
   private run(at: number, n: number, k: number): void {
     if (this.runs === this.runAt.length) { const wider = <T extends Uint32Array | Uint16Array>(a: T, b: T): T => { b.set(a); return b; }, l = this.runs * 2; this.runAt = wider(this.runAt, new Uint32Array(l)); this.runN = wider(this.runN, new Uint32Array(l)); this.runK = wider(this.runK, new Uint16Array(l)); }
-    this.runAt[this.runs] = at; this.runN[this.runs] = n; this.runK[this.runs] = k; this.runs += 1; this.count[k] += n;
+    this.runAt[this.runs] = at + this.tag; this.runN[this.runs] = n; this.runK[this.runs] = k; this.runs += 1; this.count[k] += n;
   }
 
   /** THE LIST for one picture, or (`light`) for the sun's square, out of the first `lotsN` parts that near.ts has found. How many things it holds. */
@@ -153,10 +155,11 @@ export class CallUp {
         need *= 0.9995; // (The card reckons in shorter numbers.)
         const a = from[t], e = from[t + 1]; let lo = a, hi = e; if (R[lo] <= need) continue;
         if (R[e - 1] > need) lo = e; else { while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (R[mid] > need) lo = mid; else hi = mid; } lo += 1; }
-        let step = far < 0.5 ? 0 : (Math.log2(far) * 2 + 2) | 0; if (step >= STEPS) step = STEPS - 1;
+        this.tag = this.ages[t] * 16777216; let step = far < 0.5 ? 0 : (Math.log2(far) * 2 + 2) | 0; if (step >= STEPS) step = STEPS - 1;
         if (balls < 0 || (!light && big[t] * px < 0.999 * ball * (far > 0.3 ? far : 0.3))) { if (slot >= 0) this.run(a, lo - a, slot * STEPS + step); continue; }
         if (light) { this.run(a, lo - a, balls * STEPS + step); continue; }
         // A tile with stones large enough for their full shape: each goes where it belongs, its neighbours with it as long as they are alike.
+        if (this.loose[t] === 1) { if (slot >= 0) this.run(a, lo - a, slot * STEPS + step); this.run(a, lo - a, balls * STEPS + step); continue; }
         let was = 0, since = a;
         for (let i = a; i <= lo; i += 1) {
           let is = 0; if (i < lo) { const r = i * 8, u = F[r] - ex, v = F[r + 1] - ey, z = F[r + 2] - ez, d = Math.sqrt(u * u + v * v + z * z), cells = (Math.abs(F[r + 3]) * px) / (d > 0.3 ? d : 0.3); is = cells < ball * 0.999 ? 1 : cells > ball * 1.001 ? 2 : 3; }
@@ -170,6 +173,15 @@ export class CallUp {
     for (let r = 0, n = this.runs; r < n; r += 1) { const k = runK[r]; let to = count[k], i = runAt[r]; for (const e = i + runN[r]; i < e; i += 1) ids[to++] = i; count[k] = to; }
     this.told.things = at; this.told.looked = looked; return at;
   }
+
+  /** Every tile with something to lower (trees stand on their roots) that comes within a circle. */
+  touched(x: number, y: number, r: number, f: (t: number) => void): void {
+    const { box, first } = this.cut; for (let k = 0; k < this.parts.length; k += 1) { const p = this.parts[k]; if (p.what === 'wood' || p.what === 'leaf' || p.x > x + r + 1 || p.x + p.size < x - r - 1 || p.y > y + r + 1 || p.y + p.size < y - r - 1) continue; for (let t = first[k]; t < first[k + 1]; t += 1) { const b = t * 6; if (box[b] <= x + r && box[b + 3] >= x - r && box[b + 1] <= y + r && box[b + 4] >= y - r) f(t); } }
+  }
+  /** A stroke was made: what lies there is `deep` lower at the most (or higher), and is looked for so until its tile has taken it. */
+  loosen(x: number, y: number, r: number, deep: number): void { const { box, part } = this.cut; let last = -1; this.touched(x, y, r, (t) => { const k = part[t], p = this.parts[k]; this.loose[t] = 1; if (deep > 0) box[t * 6 + 2] -= deep; else box[t * 6 + 5] -= deep; if (k !== last) { last = k; if (deep > 0) p.lo -= deep; else p.hi -= deep; } }); }
+  /** A tile whose rows were changed: sorted and boxed again, and sent. */
+  anew(t: number): void { settle(this.cut, this.parts[this.cut.part[t]].what, t); this.loose[t] = 0; if (!this.changed.includes(t)) this.changed.push(t); }
 
   /** The tiles changed since the card last had them. */
   readonly changed: number[] = [];

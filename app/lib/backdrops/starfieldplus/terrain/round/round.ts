@@ -7,6 +7,7 @@
  */
 import { ABOVE, CORNER_TEXELS, PROGRAMS, SKIN } from './words';
 import type { Near } from './near';
+import type { Drawer, Hand } from './hand';
 import { CORE, FAINT, FLOATS, FACES, RADIUS, SIDE, MESHES, cornersOf, dot, makeNode, meshFor, meshIndex, nameOf, pick, placeIn, splitAt, unhidden, type Eye, type Node, type Pick, type Square, type Three } from './squares';
 
 /** Where squares come from: what is there now, or null; `ask` tells what is wanted next, the first the most. */
@@ -36,13 +37,18 @@ export class Round {
   knobs: Knobs = { ...KNOBS };
   /** What stands and lies there; null: the bare land. */
   near: Near | null = null;
+  /** Who digs and heaps (`hand.ts`); null: nobody. Every square goes through it. */
+  hand: Hand | null = null;
+  private raw = (l: number, f: number, i: number, j: number): Square | null => this.source.get(l, f, i, j);
+  private squareOf = (l: number, f: number, i: number, j: number): Square | null => (this.hand === null ? this.raw(l, f, i, j) : this.hand.square(l, f, i, j, this.raw));
+  private readonly drawer: Drawer = { roots: this.roots, has: (name) => this.skins.has(name), shown: this.shown, share: ({ node: n, far }) => { if (n.l === 0) return 0; const t = Math.min(1, Math.max(0, (((far + n.wide / 2) / splitAt(n.wide * 2, this.cell, this.step)) * (n.g === 2 * n.l + 1 ? 1 : 0.5) - 0.55) / 0.41)); return t * t * (3 - 2 * t); /* (as landV shares them out, vHow) */ }, skin: (S, name) => { if (this.card !== null) this.bake(this.card.gl, S, name, (this.skins.get(name) as Skin).layer, false); }, corners: (n, S, A) => { const c = this.card; if (c === null) return; const { gl } = c; this.base[n.slot] = cornersOf(n, S, A, this.row); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.corners); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, n.slot, CORNER_TEXELS, 1, gl.RGBA, gl.FLOAT, this.row); } };
   private skins = new Map<string, Skin>();
   private free: number[] = [];
   private slots: (Node | null)[] = [];
   private base = new Float32Array(SLOTS);
   /** Nothing has been seen yet (the first pictures, a card given back, an eye that was put elsewhere): what comes needn't rise. */
   fresh = true;
-  private frame = 0;
+  private frame = 0; private cell = 0.002;
   /** How many cells wide a step may be in this picture. */
   private step = KNOBS.stepCells;
   /** How wrong, in cells, a node may be drawn with fewer corners. */
@@ -54,7 +60,7 @@ export class Round {
 
   /** The card was lost, or is another: all of it is made again as it is asked for. */
   lost(): void {
-    this.card = null; this.near?.lost(); this.skins.clear(); this.free = []; this.slots = [];
+    this.card = null; this.near?.lost(); this.hand?.lost(); this.skins.clear(); this.free = []; this.slots = [];
     const clear = (n: Node): void => { n.slot = -1; n.risen = 0; n.kids?.forEach(clear); };
     this.roots.forEach(clear); this.fresh = true;
   }
@@ -125,11 +131,12 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     gl.bindFramebuffer(gl.FRAMEBUFFER, c.riverFrame); gl.viewport(0, 0, SKIN, SKIN); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
     if (bars.length > 0) { gl.useProgram(c.P.river.p); gl.bindVertexArray(c.bars); gl.bindBuffer(gl.ARRAY_BUFFER, c.bar); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(bars), gl.STREAM_DRAW); gl.enable(gl.BLEND); gl.blendEquation(gl.MAX); gl.blendFunc(gl.ONE, gl.ONE); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, bars.length / 6); gl.disable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); }
     // The skin itself.
-    const near_ = S.layers !== undefined, { p, at } = near_ ? c.P.close : c.P.skin, side = 2 / 4 ** S.l, F = FACES[S.f], layers = new Float32Array(ABOVE + 1), place = new Float32Array((ABOVE + 1) * 3); let many = 0;
+    const near_ = S.layers !== undefined, { p, at } = near_ ? c.P.close : c.P.skin, side = 2 / 4 ** S.l, F = FACES[S.f], layers = new Float32Array(ABOVE + 1), place = new Float32Array((ABOVE + 1) * 3); let many = 0; const names: string[] = [name];
     gl.useProgram(p); gl.bindVertexArray(c.none);
-    for (let e = 0; e <= ABOVE && e <= S.l; e += 1) { const k = 4 ** e, i = Math.floor(S.i / k), j = Math.floor(S.j / k), s = e === 0 ? layer : this.skins.get(nameOf(S.l - e, S.f, i, j))?.layer; if (s === undefined) break; layers[e] = s; place[e * 3] = ((S.i - i * k) * CORE) / k; place[e * 3 + 1] = ((S.j - j * k) * CORE) / k; place[e * 3 + 2] = 1 / k; many += 1; }
+    for (let e = 0; e <= ABOVE && e <= S.l; e += 1) { const k = 4 ** e, i = Math.floor(S.i / k), j = Math.floor(S.j / k), s = e === 0 ? layer : this.skins.get(nameOf(S.l - e, S.f, i, j))?.layer; if (s === undefined) break; if (e > 0) names.push(nameOf(S.l - e, S.f, i, j)); layers[e] = s; place[e * 3] = ((S.i - i * k) * CORE) / k; place[e * 3 + 1] = ((S.j - j * k) * CORE) / k; place[e * 3 + 2] = 1 / k; many += 1; }
     [[gl.TEXTURE_2D_ARRAY, c.h, 'uH'], [gl.TEXTURE_2D, c.kind, 'uKind'], [gl.TEXTURE_2D, c.river, 'uRiver'], [gl.TEXTURE_2D_ARRAY, c.skin[1], 'uB']].forEach(([t, x, u], k) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(t as number, x as WebGLTexture); gl.uniform1i(at[u as string], k); });
     gl.uniform1i(at.uMany, many); gl.uniform1fv(at.uLayer, layers); gl.uniform3fv(at.uPlace, place); gl.uniform1f(at.uStep, step); gl.uniform3f(at.uAt, -1 + S.i * side, -1 + S.j * side, side / CORE);
+    if (this.hand === null) gl.uniform1i(at.uStrokes, 0); else this.hand.tellSkin(gl, at, S, names);
     gl.uniform4f(at.uParent, many > 1 ? place[3] : 0, many > 1 ? place[4] : 0, 0, many > 1 ? layers[1] : -1);
     gl.uniform4f(at.uSun, look.sun[0], look.sun[1], look.sun[2], tallAt(splitAt(side * RADIUS, 0.0025, this.knobs.stepCells) * 0.5));
     if (S.layers !== undefined && S.cut !== undefined && S.up !== undefined) {
@@ -149,7 +156,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     gl.activeTexture(gl.TEXTURE0);
     for (let m = 0; m < 3; m += 1) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.frames[m]); for (let k = 0; k < 2; k += 1) { gl.readBuffer(gl.COLOR_ATTACHMENT0 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[k]); gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, m, 0, 0, layer, 0, 0, SKIN >> m, SKIN >> m); } }
     gl.bindFramebuffer(gl.FRAMEBUFFER, c.frames[0]); gl.readBuffer(gl.COLOR_ATTACHMENT2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.rivers); gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, 0, 0, SKIN, SKIN);
-    this.skins.set(name, { layer, seen: this.frame, sun: [...look.sun], name });
+    this.skins.set(name, { layer, seen: this.frame, sun: [...look.sun], name }); this.hand?.madeSkin(name);
     this.told.made += 1;
   }
 
@@ -157,19 +164,19 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
   private fetch(gl: WebGL2RenderingContext, most: number): void {
     const c = this.card as NonNullable<Round['card']>, ask: string[] = []; const more = this.fresh ? 3 : 1; let skins = most * more, corners = most > this.knobs.skins ? SLOTS : CORNERS_A_PICTURE * more; // (Nothing is shown yet: a card given back may fill faster.)
    
-    const get = (l: number, f: number, i: number, j: number): Square | null => { const s = this.source.get(l, f, i, j); if (s === null) ask.push(nameOf(l, f, i, j)); return s; };
+    const get = (l: number, f: number, i: number, j: number): Square | null => { const s = this.squareOf(l, f, i, j); if (s === null) ask.push(nameOf(l, f, i, j)); return s; };
     for (const { node: n, far } of this.missing) {
       const S = get(n.l, n.f, n.si, n.sj), up = n.parent; if (S === null) continue;
       if (up !== null) this.touch(up);
       if (!this.skins.has(n.square) && skins > 0) { if (n.l > 0 && !this.skins.has(nameOf(n.l - 1, n.f, n.si >> 2, n.sj >> 2))) continue; const layer = this.layerFor(); if (layer < 0) continue; this.bake(gl, S, n.square, layer, false); skins -= 1; }
       if (n.slot < 0 && corners > 0) {
         const A = up === null ? null : get(up.l, up.f, up.si, up.sj); if (up !== null && A === null) continue;
-        n.seen = this.frame; const slot = this.slotFor(); if (slot < 0) continue; this.base[slot] = cornersOf(n, S, A, this.row); this.slots[slot] = n; n.slot = slot; n.risen = up === null || this.fresh || far >= 1e9 ? 1 : 0; /* (past the edge nobody sees it come) */ corners -= 1; this.told.corners += 1;
+        n.seen = this.frame; const slot = this.slotFor(); if (slot < 0) continue; this.base[slot] = cornersOf(n, S, A, this.row); this.slots[slot] = n; n.slot = slot; this.hand?.madeNode(n); n.risen = up === null || this.fresh || far >= 1e9 ? 1 : 0; /* (past the edge nobody sees it come) */ corners -= 1; this.told.corners += 1;
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.corners); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, slot, CORNER_TEXELS, 1, gl.RGBA, gl.FLOAT, this.row);
       }
     }
     // The sun has gone on: the oldest shadows first, with what is left.
-    if (skins > 0 && this.told.waiting === 0) { let old: Pick | null = null, off = 0.99995; for (const p of this.drawn) { const s = this.skins.get(p.node.square); if (s !== undefined) { const d = dot(s.sun, this.look.sun); if (d < off) { off = d; old = p; } } } if (old !== null) { const n = (old as Pick).node, S = this.source.get(n.l, n.f, n.si, n.sj); if (S !== null) this.bake(gl, S, n.square, (this.skins.get(n.square) as Skin).layer, true); } }
+    if (skins > 0 && this.told.waiting === 0) { let old: Pick | null = null, off = 0.99995; for (const p of this.drawn) { const s = this.skins.get(p.node.square); if (s !== undefined) { const d = dot(s.sun, this.look.sun); if (d < off) { off = d; old = p; } } } if (old !== null) { const n = (old as Pick).node, S = this.squareOf(n.l, n.f, n.si, n.sj); if (S !== null) this.bake(gl, S, n.square, (this.skins.get(n.square) as Skin).layer, this.hand === null); } }
     if (ask.length > 0) this.source.ask(ask);
     this.told.waiting = this.missing.filter((m) => m.far < 1e9).length;
   }
@@ -184,14 +191,14 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     // THE BUDGET IS NEVER PASSED: where there is too much land in sight, first flat nodes may do with fewer corners, then all steps grow a little wider; and both go back when they may.
     // They go back only as far as still fits, tried now and then: else a full picture would swing to and fro with the eye still.
     const look = (): void => { pick(this.roots, eye, this.step, this.knobs.deepest, this.ready, this.drawn, this.missing, this.held); unhidden(this.drawn, eye, this.shown); }, over = (): boolean => this.facesOf(eye) > this.knobs.faces;
-    look();
+    this.cell = eye.cell; this.hand?.sink(this.roots); look();
     // (Where nothing was shown a picture ago, neither a piece nor what it lies on, nobody sees it come: it is whole at once, and so are its kids that are there.)
     for (let turn = 0, some = true; some && turn < 12; turn += 1) { some = false; for (const { node: n } of this.drawn) if (n.risen < 1) { let q: Node | null = n; while (q !== null && this.shownAt.get(q) !== this.frame - 1) q = q.parent; if (q === null) { n.risen = 1; some = true; } } if (some) look(); }
     if (over()) for (let t = 0; t < 40; t += 1) { while (over() && this.faint < FAINT[1]) this.faint = Math.min(FAINT[1], this.faint + 0.01); if (!over()) break; this.step *= 1.03; look(); }
     else if (this.step > this.knobs.stepCells) { if (this.frame % 6 === 0) { const was = this.step; this.step = Math.max(this.knobs.stepCells, was * 0.93); look(); if (over()) { this.step = was; look(); } } }
     else if (this.faint > FAINT[0]) { const was = this.faint; this.faint = Math.max(FAINT[0], was - 0.004); if (over()) this.faint = was; }
     for (const p of this.drawn) this.touch(p.node);
-    this.fetch(gl, most);
+    this.fetch(gl, most); this.hand?.keep(this.drawer, this.raw, eye.at, this.look.sun);
     // (One that should have given way to its kids long ago is behind: it rises the faster, up to six times, the farther behind it is.)
     for (const { node: n } of this.drawn) this.shownAt.set(n, this.frame);
     for (const { node: n, part, far } of this.drawn) if (part < 0 && n.risen < 1 && !this.held.has(n)) n.risen = Math.min(1, n.risen + (dt / this.knobs.ease) * Math.min(6, Math.max(1, (splitAt(n.wide, eye.cell, this.step) / Math.max(1e-3, far) / 1.8) ** 2)));
@@ -217,7 +224,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
   /** The land over what is in `into`. It is drawn by itself first; a cell it doesn't cover is left as it is. */
   draw(gl: WebGL2RenderingContext, eye: Eye, into: WebGLFramebuffer | null = null): void {
     const c = this.card; if (c === null || c.gl !== gl || gl.isContextLost()) return;
-    const own = this.ownFor(gl, eye.w, eye.h), now = `${eye.at}|${eye.ahead}|${eye.right}|${eye.tall}`, still = this.was === now; this.was = now; this.near?.prepare(gl, eye, this.look);
+    const own = this.ownFor(gl, eye.w, eye.h), now = `${eye.at}|${eye.ahead}|${eye.right}|${eye.tall}`, still = this.was === now && this.hand?.fresh !== true; this.was = now; /* (What is dug is there at once, it doesn't come softly.) */ this.near?.prepare(gl, eye, this.look);
     gl.bindFramebuffer(gl.FRAMEBUFFER, own.m); gl.viewport(0, 0, eye.w, eye.h); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     this.near?.draw(gl, eye, this.look); this.land(gl, eye); // (What stands before the land first: what it hides is then never worked out.)
     // The water last, over what lies under it: it reads the picture as it is so far.
@@ -235,15 +242,15 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
   /** The faces themselves, into what is bound, with its depth. `count`: each look adds one step of red instead. */
   land(gl: WebGL2RenderingContext, eye: Eye, count = false): void {
     const c = this.card; if (c === null || c.gl !== gl || gl.isContextLost()) return;
-    const { look, rows, told } = this; let q = 0, faces = 0; told.levels = []; told.finest = 0; told.step = this.step; told.faint = this.faint;
+    const { look, rows, told, hand } = this; let q = 0, faces = 0; told.levels = []; told.finest = 0; told.step = this.step; told.faint = this.faint;
     const lots = MESHES.map(() => 0);
     for (let m = 0; m < MESHES.length; m += 1) for (const pick of this.shown) {
       const n = pick.node; if (meshFor(pick, eye, this.faint) !== m) continue;
       const s = this.skins.get(n.square), a = n.l === 0 ? s : this.skins.get(nameOf(n.l - 1, n.f, n.si >> 2, n.sj >> 2)); if (s === undefined || a === undefined || n.slot < 0 || q >= SLOTS) continue;
-      const base = this.base[n.slot], r = RADIUS + base * eye.tall, { step, x, y } = placeIn(n), o = q * 20, fades = n.l === 0 ? -1 : n.g === 2 * n.l + 1 ? 1 : 0;
-      rows[o] = n.mid[0] * r - eye.at[0]; rows[o + 1] = n.mid[1] * r - eye.at[1]; rows[o + 2] = n.mid[2] * r - eye.at[2]; rows[o + 3] = n.slot;
+      const above = hand === null || n.l < 2 ? '' : nameOf(n.l - 2, n.f, n.si >> 4, n.sj >> 4), base = this.base[n.slot], r = RADIUS + base * eye.tall, { step, x, y } = placeIn(n), o = q * 20, fades = n.l === 0 ? -1 : n.g === 2 * n.l + 1 ? 1 : 0;
+      rows[o] = n.mid[0] * r - eye.at[0]; rows[o + 1] = n.mid[1] * r - eye.at[1]; rows[o + 2] = n.mid[2] * r - eye.at[2]; rows[o + 3] = n.slot + (hand === null ? 0 : 4096 * hand.nodeAge(n));
       rows[o + 4] = n.mid[0]; rows[o + 5] = n.mid[1]; rows[o + 6] = n.mid[2]; rows[o + 7] = n.g === 0 ? 1e12 : splitAt(n.wide * 2, eye.cell, this.step);
-      rows[o + 8] = s.layer + 512 * n.l; rows[o + 9] = x; rows[o + 10] = y; rows[o + 11] = step; rows[o + 12] = n.risen; rows[o + 13] = n.risen; rows[o + 14] = n.f + 8 * (n.si & 1023) + 8192 * (n.sj & 1023); rows[o + 15] = fades; rows[o + 16] = base; rows[o + 17] = a.layer; rows[o + 18] = (n.si & 3) * (CORE / 4); rows[o + 19] = (n.sj & 3) * (CORE / 4);
+      rows[o + 8] = s.layer + 512 * n.l + (hand === null ? 0 : 8192 * (hand.skinAge(n.square) + 33 * hand.skinAge(above))); rows[o + 9] = x; rows[o + 10] = y; rows[o + 11] = step; rows[o + 12] = n.risen; rows[o + 13] = n.risen; rows[o + 14] = n.f + 8 * (n.si & 1023) + 8192 * (n.sj & 1023); rows[o + 15] = fades; rows[o + 16] = base; rows[o + 17] = a.layer + (hand === null ? 0 : 512 * hand.skinAge(a.name) + 32768 * (this.skins.get(above)?.layer ?? 511)); rows[o + 18] = (n.si & 3) * (CORE / 4); rows[o + 19] = (n.sj & 3) * (CORE / 4);
       q += 1; lots[m] += 1; faces += MESHES[m].faces; told.levels[n.l] = (told.levels[n.l] ?? 0) + 1; told.finest = Math.max(told.finest, n.g);
     }
     told.nodes = q; told.faces = faces; if (q === 0) return;
@@ -251,6 +258,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     gl.useProgram(p); gl.bindVertexArray(c.mesh); gl.bindBuffer(gl.ARRAY_BUFFER, c.each); gl.bufferSubData(gl.ARRAY_BUFFER, 0, rows, 0, q * 20);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.corners); gl.uniform1i(at.uCorners, 0); (['uA', 'uB'] as const).forEach((u, k) => { gl.activeTexture(gl.TEXTURE1 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[k]); gl.uniform1i(at[u], k + 1); }); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.rivers); gl.uniform1i(at.uW, 3); gl.uniform3f(at.uWater, look.ink[39], look.ink[40], look.ink[41]); gl.uniform3f(at.uShallow, look.ink[42], look.ink[43], look.ink[44]); gl.uniform3f(at.uSea, look.ink[45], look.ink[46], look.ink[47]);
     const sun = this.near?.forLand() ?? null; gl.uniform1i(at.uShade, 4); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, sun === null ? this.noShade(gl) : sun.texture); if (sun === null) gl.uniform4f(at.uS, 0, 0, 0, 0); else { gl.uniform4f(at.uS, ...sun.at); gl.uniform3fv(at.uSU, sun.su); gl.uniform3fv(at.uSV, sun.sv); gl.uniform3fv(at.uTo, sun.to); }
+    if (hand === null) gl.uniform1i(at.uStrokes, 0); else { hand.tell(gl, at, eye.at); const M = look.matters; gl.uniform3f(at.uSoil, M[12], M[13], M[14]); if (hand.many > 0) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.h); } } gl.uniform1i(at.uH, 5);
     const face = this.near?.face(eye) ?? null; if (face === null) gl.uniform4f(at.uFace, 0, 0, 0, 0); else gl.uniform4f(at.uFace, ...face);
     const { right: R, down: D, ahead: H } = eye; gl.uniformMatrix3fv(at.uLook, false, [R[0], D[0], H[0], R[1], D[1], H[1], R[2], D[2], H[2]]); gl.uniform4f(at.uLens, 2 / (eye.w * eye.cell), 2 / (eye.h * eye.cell), A, -1 - A * Math.log2(NEAR));
     gl.uniform4f(at.uEye, Math.max(0, high / 1000), eye.tall, SKIRT, 0); gl.uniform3f(at.uFrom, E[0] / 1000, E[1] / 1000, E[2] / 1000); gl.uniform1f(at.uTall, eye.tall); gl.uniform3fv(at.uSun, look.sun); gl.uniform3fv(at.uRights, FACES.flatMap((v) => v.slice(3, 6))); gl.uniform3fv(at.uFaceUps, FACES.flatMap((v) => v.slice(6, 9)));

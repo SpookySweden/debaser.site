@@ -5,6 +5,7 @@
  */
 import { VEIL_FOR_CARD } from '../one-air';
 import { ACROSS, LEAN } from './call-up';
+import { SINK } from './hand';
 
 const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DShadow;
@@ -37,9 +38,9 @@ vec3 inked(vec3 ink, float sun, float up) { float day = smoothstep(-0.03, 0.06, 
 `;
 const PLAIN = `void main() { }`;
 
-const STONE = `uniform vec2 uSpan; uniform float uSoft; /* (over how much a stone grows in: always the same half a cell of its size) */
+const STONE = `${SINK}uniform vec2 uSpan; uniform float uSoft; /* (over how much a stone grows in: always the same half a cell of its size) */
 struct Stone { vec3 r; float over, size, own, cells, round; int h; vec2 n; };
-Stone stoneOf() { Stone s; vec4 aS = row(0), aH = row(1); s.r = from(aS.xyz); s.round = aS.w < 0.0 ? 1.0 : 0.0; s.size = abs(aS.w); s.h = int(aH.x); s.n = aH.yz; s.over = aH.w; s.own = float((s.h >> 16) & 255) / 255.0; s.cells = s.size * uPx.x / max(0.3, length(s.r)); return s; }
+Stone stoneOf() { Stone s; vec4 aS = sunk(row(0)), aH = row(1); s.r = from(aS.xyz); s.round = aS.w < 0.0 ? 1.0 : 0.0; s.size = abs(aS.w); s.h = int(aH.x); s.n = aH.yz; s.over = aH.w; s.own = float((s.h >> 16) & 255) / 255.0; s.cells = s.size * uPx.x / max(0.3, length(s.r)); return s; }
 float come(Stone s) { return smooth1((s.cells * uTell - 0.62 - 0.42 * fract(s.own * 7.31)) / (0.55 * uSoft)); }
 `;
 const stoneV = `${HEAD}${EYE}${STONE}
@@ -88,12 +89,11 @@ void main() { float q = dot(vQ, vQ); if (vRound < 0.5) { vec2 a = abs(vQ); q = m
   if (vRound < 0.5) n = floor(n * 1.6 + vec3(vH & 7, (vH >> 3) & 7, (vH >> 6) & 7) / 8.0) + 0.5; n = normalize(n); oC = vec4(stoneInk(n, vOwn, vRound, vR, wetOf(vOver, vOwn, n.z), 0.0, 0.0), 1); }`;
 
 /** What grows, a tuft at a time: its blades are worked out from its own number. Farther off fewer are left, the same ones always, and those a little broader for those that went. */
-const bladeV = `${HEAD}${EYE}
-uniform float uBlades, uTime, uWind; uniform vec2 uFull;
+const bladeV = `${HEAD}${EYE}${SINK}uniform float uBlades, uTime, uWind; uniform vec2 uFull;
 out vec3 vR; flat out int vOn; flat out float vTone; out float vUp; out vec2 vWay; out float vEdge; flat out float vBloom, vShape;
 const float WIDE[13] = float[13](0.0, 0.0, 0.0, 0.0, 0.0, 0.020, 0.014, 0.026, 0.020, 0.026, 0.0, 0.0, 0.020), LEAN[13] = float[13](${LEAN.map((v) => v.toFixed(2)).join(', ')}), MANY[13] = float[13](0.0, 0.0, 0.0, 0.0, 0.0, 9.0, 11.0, 13.0, 10.0, 6.0, 0.0, 0.0, 7.0);
 void main() {
-  vec4 aT = row(0), aU = row(1); /* x, y, z, what; rank, tall, number, in flower */
+  vec4 aT = sunk(row(0)), aU = row(1); /* x, y, z, what; rank, tall, number, in flower */
   gl_Position = vec4(0, 0, -9, 1); int id = gl_VertexID, b = id / 5, k = id % 5; vOn = int(aT.w); int h = int(aU.z); vR = vec3(0); vTone = vUp = vEdge = vBloom = vShape = 0.0; vWay = vec2(0);
   float many = max(3.0, floor(MANY[vOn] * uBlades + 0.5)); if (float(b) >= many) return;
   vec3 r0 = from(aT.xyz); float d = length(r0), full = uFull.x * (vOn == 9 ? 1.6 : 1.0), u = min(1.0, full * full / (d * d)) * smooth1((uFull.y - d) / (uFull.y * 0.33)), size = smooth1((u - aU.x) / (0.35 * u + 1e-9)); if (size <= 0.0) return;

@@ -1,0 +1,35 @@
+/**
+ * THE DIG (docs/lanes/dig/BRIEF.md): somebody digs, and the hole is there in the very next picture. Each picture is held against the same land made from nothing with everything dug, by a drawer without a hand and by this check's own sums
+ * (Temp/dig/page.js), so two of the hand's own pictures can't agree and both be wrong. In the bench's browser, without a graphics card. It reads round/hand.ts and the lines that hang on it in round.ts, words.ts, near.ts, near-words.ts, call-up.ts.
+ *   PIT, FIVE, FALL, HEAP, AWAY, LOW   one pit; five hands at once; a collapse of 14 strokes; a heap; a heap taken away again; a heap under a low sun: 95 in 100 of the cells that change are right in the first picture, 98.5 in the sixth, and none is wrong
+ *          once all is kept (shadows among them: what is dug away has none in the same picture)
+ *   LONG   a stroke in every picture, twenty long: never more than 32 on the card, and right right after the last
+ *   SAME   the land is the same to the last bit however and whenever its strokes were taken in, and within a millimetre of plain sums over 150 strokes
+ *   LOST   the card lost in the midst of it and given back
+ *   (BODIES: in every scene, what lies there against its first rows with every stroke once: within a millimetre.)
+ *   node Temp/check-dig.cjs [--only PIT,HEAP] [--plants]      three side by side; the first run makes things and land (five minutes)
+ */
+const fs = require('node:fs'), path = require('node:path'), { spawn } = require('node:child_process'), { stage, ready } = require('./call-up/stage.cjs');
+const args = process.argv.slice(2), opt = (n) => { const i = args.indexOf(`--${n}`); return i < 0 ? null : args[i + 1]; }, HAND = 'round/hand.ts';
+const on = async (plants, f, ...a) => { const S = await stage({ plants, withLand: true, more: fs.readFileSync(path.join(__dirname, 'dig/page.js'), 'utf8') }); try { const r = await S.run(f, ...a); if (S.wrong.length) throw new Error(S.wrong[0]); return r; } finally { await S.close(); } };
+const PLANTS = [
+  { red: 'PIT', what: "the card isn't told", say: 'untold' }, { red: 'HEAP', what: 'the land is told, what lies there not', at: [['round/near.ts', 'else this.hand.tell(gl, at, null);', 'else gl.uniform1i(at.uStrokes, 0);']] },
+  { red: 'AWAY', what: 'a stroke taken twice by what lies there', at: [[HAND, 'this.tookTile[t] = n; c.anew(t);', 'this.tookTile[t] = n - 1; c.anew(t);']] }, { red: 'HEAP', what: "a skin that doesn't know which strokes it has", at: [[HAND, 'madeSkin(name: string): void { this.tookSkin.set(name, this.strokes.length); }', 'madeSkin(name: string): void { void name; }']] },
+  { red: 'LOW', what: 'the shadows of the picture before', at: [['round/near.ts', "this.hand.fresh = false; this.shadeAt = ''; this.drawnAt = -99;", 'this.hand.fresh = false;']] }, { red: 'LOW', what: "the hill's shade isn't walked anew on the card", at: [[HAND, 'o.z = mix(lit.x - lit.z, lit.x - lit.y, vHow.x); return o;', 'return o;']] },
+  { red: 'SAME', what: 'a stroke looked up only where it begins', at: [[HAND, 'a <= Math.floor((s.x + s.r) / NET); a += 1) { const k', 'a <= Math.floor((s.x - s.r) / NET); a += 1) { const k']] }, { red: 'LOST', what: 'the card back, and the strokes forgotten', at: [['round/round.ts', 'this.hand === null ? this.raw(l, f, i, j) : this.hand', 'this.hand === null || this.fresh ? this.raw(l, f, i, j) : this.hand']] },
+];
+const scene = (name, o = {}) => async (plants, say) => {
+  const r = await on(plants, 'scene', name, { ...o, fault: say }), n = r.changes, right = (k) => 100 * (1 - r.wrong[k] / n), t = `${n} cells change; right in the first picture ${right(0).toFixed(1)}`; if (n < 1000) throw new Error(`nobody would see it: ${n} cells`); if (say) throw new Error(t);
+  const all = `${t}, in the third ${right(2).toFixed(1)}, the sixth ${right(5).toFixed(1)}; all kept ${r.kept} pictures on: ${r.end} cells wrong, things ${r.bodies.mm.toFixed(3)} mm off (${r.bodies.moved}); at the most ${r.active} strokes on the card`; if (right(0) < 95 || right(5) < 98.5 || r.end > 0.002 * n || r.bodies.mm > 1 || r.over || r.first !== r.strokes) throw new Error(all); return all; };
+const CLAIMS = {
+  PIT: scene('one pit'), FIVE: scene('five hands'), FALL: scene('collapse'), HEAP: scene('heap'), AWAY: scene('heap away', { after: ['heap'] }), LOW: scene('heap', { yaw: 14, pitch: -12, sun: [-1, 0.3, 12] }),
+  async LONG(plants) { const r = await on(plants, 'scene', 'twenty long', { more: 7 }), n = r.changes, at = (k) => 100 * (1 - r.wrong[k] / n), t = `${n} cells change; right in the picture of the last stroke ${at(19).toFixed(1)}, six on ${at(25).toFixed(1)}; ${r.active} strokes on the card at the most; in the end ${r.end} cells wrong, things ${r.bodies.mm.toFixed(3)} mm off`; if (at(19) < 95 || at(25) < 98.5 || r.end > 0.002 * n || r.active > 32 || r.over || r.bodies.mm > 1) throw new Error(t); return t; },
+  async SAME(plants) { const r = await on(plants, 'same'), t = `${r.squares} squares, ${r.dug} dug by 150 strokes: ${r.differ} numbers differ; ${r.mm.toFixed(3)} mm from plain sums at the most`; if (r.differ || r.dug < 20 || r.mm > 1) throw new Error(t); return t; },
+  async LOST(plants) { const r = await on(plants, 'lostDug'), t = `lost with ${r.waiting} pieces waiting; given back: ${r.wrong} cells wrong of ${r.changes}`; if (r.wrong > 5 || r.waiting < 10 || r.changes < 1000) throw new Error(t); return t; },
+};
+if (opt('one')) (async () => { const [name, plant] = opt('one').split(','), P = plant === '' ? null : PLANTS[+plant]; let r; try { r = { ok: true, t: await CLAIMS[name](P?.at ?? [], P?.say ?? '') }; } catch (e) { r = { ok: false, t: String(e.message ?? e).split('\n')[0] }; } process.send(r); process.disconnect(); process.exit(0); })();
+else (async () => {
+  ready(true); const only = opt('only')?.split(',') ?? Object.keys(CLAIMS), t0 = Date.now(), jobs = args.includes('--plants') ? PLANTS.flatMap((P, k) => (only.includes(P.red) ? [[P.red, k]] : [])) : only.map((n) => [n, '']); let bad = 0; if (jobs.length === 0) throw new Error('nothing to look at');
+  const hands = Array.from({ length: Math.min(3, jobs.length) }, async () => { while (jobs.length) { const j = jobs.shift(), t = Date.now(), r = await new Promise((ok) => { let said = null; const c = spawn(process.execPath, [__filename, '--one', j.join(',')], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] }); c.on('message', (m) => { said = m; }); c.on('exit', () => ok(said ?? { ok: false, t: 'it ended without a word' })); }), s = `(${((Date.now() - t) / 1000).toFixed(0)} s)`;
+    if (j[1] === '') { if (!r.ok) bad += 1; console.log(`${r.ok ? 'ok  ' : 'RED '} ${j[0].padEnd(5)} ${r.t} ${s}`); } else { const lame = !r.ok && /^not once in|ended without|ROUND|is not a function|page\.evaluate/.test(r.t); if (r.ok || lame) bad += 1; console.log(`${lame ? 'NOT PLANTED' : r.ok ? 'NOT SEEN' : 'caught  '} ${j[0].padEnd(5)} ${PLANTS[j[1]].what}: ${r.t} ${s}`); } } }); await Promise.all(hands); console.log(bad === 0 ? `all hold, ${((Date.now() - t0) / 1000).toFixed(0)} s` : `${bad} do not hold`); process.exit(bad === 0 ? 0 : 1);
+})();
