@@ -179,7 +179,7 @@ function* greatRing(seed: number): Generator<void, Gases, void> {
   const random = seeded((seed ^ 0x6a5) >>> 0);
   const great = coldRing(t, seed);
   const flat = axesOf(0.05 * random(), random() * 6.283);
-  const cold = yield* ring(great.gas, 'cold', flat, [195, 465, 7], [98, 5], [96, 144]);
+  const cold = yield* ring(great.gas, 'cold', flat, [195, 465, 5], [98, 4], [96, 144]);
   const knots: Knot[] = [];
   for (const { x, y, z, size } of great.births) {
     const folds = new Uint8Array(KNOT ** 3);
@@ -200,7 +200,7 @@ function* smallOnes(seed: number, root: number): Generator<void, Gases, void> {
   const { small } = PLACES;
   // (The small ring is tipped well out of the galaxy's plane, as ours is; each stream a little out of that again.)
   const [tip, turn] = [0.45 + 0.35 * random(), random() * 6.283];
-  const little = yield* ring(smallRing(t, seed), 'small', axesOf(tip, turn), [2.6, 10.4, 5], [2.1, 4], [72, 224]);
+  const little = yield* ring(smallRing(t, seed), 'small', axesOf(tip, turn), [2.6, 10.4, 4], [2.1, 3], [72, 224]);
   const streams: Surface[] = [];
   const to = Math.min(0.6 * small.from, small.to * root);
   const first = random() * 6.283;

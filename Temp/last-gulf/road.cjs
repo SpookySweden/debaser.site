@@ -23,6 +23,7 @@ function begin({ on = true, kind = 'spiral', nth = 3, hour = 20, ground = 'black
   G.LAST_GULF.on = on;
   L.of('starfieldplus/last-gulf-help').GULF_NOW.on = true;
   const p = K.into(L, { kind, nth, hour, ground, w, h, values, suns });
+  Object.assign(p, { alone: p.step, hand: hand ?? (() => {}) });
   if (hand !== null) { const { step } = p; p.step = (n = 1) => { for (let k = 0; k < n; k += 1) { step(1); hand(); } }; for (let k = 0; k < 40; k += 1) { p.step(1); p.draw(); } }
   K.stand(p, K.nearest(p)[sun].k, { aside: middle ? 0 : 0.3, rise: middle ? 0 : 0.1 });
   if (hand !== null) for (let k = 0; k < 60; k += 1) { p.step(1); p.draw(); }
