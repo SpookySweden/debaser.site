@@ -249,3 +249,9 @@ On the land as it is on main (from f19615870) the check drew: WALKING 51 skins, 
 
 # 16:55Z: THE LINE IS STILL CLOSED. things-anywhere (3903a8742) came too early
 Nobody has opened it: all six views under 16 ms on the small chip first (a2079d1fc has no table yet), then one join a push, each timed before the next. Put things-anywhere behind its switch, off, as it stands, or take the join back by a commit; whichever leaves the picture and the time of a2079d1fc. Its turn is P5 in ORDER.md.
+
+## 17:34Z: the last three checks on a2079d1fc, as far as they came
+All three ran out of time at GitHub.
+- **`check-round-ground`:** red are PLACES (from 160 m 4.5 in 100 places lie over half a cell off) and STILL (from 4 km single cells of the bare land change by up to 123 steps while one stands). GROUND, GRAIN, SQUARE and FLOWERS hold; SKYLINE, SKIRTS, BEHIND and BUDGET hold in the two of four parts I read.
+- **`check-dig`:** red are FIVE, AWAY, LOW, HELP and SUN: 94 to 96 of 100 changed cells are right in the first picture after the stroke. PIT, FALL, HEAP and HELPED hold.
+- **`check-calm-meadow`:** no result in 55 minutes.
