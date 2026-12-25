@@ -29,7 +29,8 @@ const noise = (x, y, s) => {
 const told = (size, cell) => ease(4, 8, size / cell);
 
 // THE LAND: hills with valleys in them at every size from 14 km down to 60 m, all from one sum.
-const VALLEYS = [[14000, 0.13, 11], [4100, 0.11, 12], [1150, 0.1, 13], [330, 0.09, 14], [95, 0.07, 15]];
+// (size, how much its water counts, seed: the smaller a reason the less it counts, or the border would be all crumbs.)
+const VALLEYS = [[14000, 0.15, 11], [4100, 0.1, 12], [1150, 0.066, 13], [330, 0.044, 14], [95, 0.026, 15]];
 const line = (x, y, size, s) => noise(x / size + 0.35 * noise(x / size / 0.6, y / size / 0.6, s + 50), y / size + 0.35 * noise(x / size / 0.6 + 9, y / size / 0.6, s + 51), s);
 /** A valley's floor is where the noise passes nought: 1 on its line, 0 on the ridge. `low` is its mean, kept where it is too small to be seen. */
 const LOW = 0.3;
@@ -47,12 +48,13 @@ const trend = (x, y) => -x / 60000 + 0.1 * noise(x / 21000, y / 21000, 3) + 0.05
 function offer(x, y, cell) {
   let m = trend(x, y);
   for (const [size, much, s] of VALLEYS) {
-    const k = told(size * 0.5, cell); if (k <= 0) continue;
+    // (By how WIDE the floor is, a fifth of the valley, and not by the valley's own size: else it comes in as a hair.)
+    const k = told(size * 0.22, cell); if (k <= 0) continue;
     const n = line(x, y, size, s); const e = size * 0.06;
     const north = (line(x, y + e, size, s) ** 2 - n * n) / 0.12; // (The slope away from the sun keeps its water.)
     m += k * much * ((floorOf(n) - LOW) * 1.25 + 0.55 * clamp(north, -1, 1));
   }
-  for (const [size, much, s] of [[1700, 0.07, 21], [260, 0.07, 22], [48, 0.06, 23]]) { const k = told(size * 0.7, cell); if (k > 0) m += k * much * plate(x, y, size, s); }
+  for (const [size, much, s] of [[1700, 0.05, 21], [260, 0.04, 22], [48, 0.036, 23]]) { const k = told(size * 0.5, cell); if (k > 0) m += k * much * plate(x, y, size, s); }
   return m;
 }
 /** The same share, told by a noise with no cause: five sizes between. */
@@ -60,11 +62,11 @@ function rag(x, y, cell, from, to) { let m = 0; for (let size = from, much = 0.1
 
 // LIGHT: a low sun from the north-west, the same for all four.
 function light(x, y, cell) { let l = 0; for (const [size, , s] of VALLEYS) { const k = told(size * 0.5, cell); if (k <= 0) continue; const e = Math.max(size * 0.03, cell); l += k * (Math.abs(line(x + e, y + e, size, s)) - Math.abs(line(x - e, y - e, size, s))) * 1.15; } return clamp(1 - l, 0.62, 1.2); }
-const INK = { wood: [44, 84, 60], floor: [70, 84, 52], crown: [58, 106, 62], bush: [122, 132, 72], grass: [173, 172, 98], dry: [203, 178, 118], stone: [168, 152, 130] };
+const INK = { wood: [44, 84, 60], floor: [70, 84, 52], crown: [58, 106, 62], bush: [104, 126, 66], grass: [173, 172, 98], dry: [203, 178, 118], stone: [168, 152, 130] };
 const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 
 /** Trees, bushes and tufts, for every way alike once they can be seen: a site to each square; it stands where the place offers enough. `where(x, y)` says what it offers. */
-const SORTS = [{ every: 6.4, wide: [2.1, 3.6], need: 0.0, slack: 0.1, ink: 'crown', high: 9, s: 41 }, { every: 3.1, wide: [0.55, 1.15], need: -0.075, slack: 0.12, ink: 'bush', high: 1.6, s: 45 }, { every: 0.75, wide: [0.1, 0.27], need: -0.2, slack: 0.3, ink: 'grass', high: 0.3, s: 49 }, { every: 1.3, wide: [0.07, 0.3], need: 0.02, slack: -0.35, ink: 'stone', high: 0.15, s: 53 }];
+const SORTS = [{ every: 6.4, wide: [1.5, 4.1], need: -0.012, slack: 0.15, ink: 'crown', high: 9, s: 41 }, { every: 3.1, wide: [0.55, 1.15], need: -0.06, slack: 0.14, ink: 'bush', high: 1.6, s: 45 }, { every: 0.75, wide: [0.1, 0.27], need: -0.2, slack: 0.3, ink: 'grass', high: 0.3, s: 49 }, { every: 1.3, wide: [0.07, 0.3], need: 0.02, slack: -0.35, ink: 'stone', high: 0.15, s: 53 }];
 function things(x, y, cell, where) {
   let top = null; let shade = false;
   for (const T of SORTS) {
@@ -78,8 +80,8 @@ function things(x, y, cell, where) {
       const along = (dx + dy) * 0.7071; const across = Math.abs(dx - dy) * 0.7071; const r = r0 * grown;
       const on = Math.hypot(dx, dy) < r * (1 + 0.16 * noise(Math.atan2(dy, dx) * 1.6 + I, J, 9)); const under = along > 0 && along < T.high * 1.7 && across < r * 0.85;
       if (!on && !under) continue;
-      const o = where(X, Y) - T.need; if (T.slack > 0 ? o + (hash(I, J, T.s + 3) - 0.5) * T.slack < 0 : -o < hash(I, J, T.s + 3) * 0.5) continue;
-      if (on) { const lit = 1 - 0.34 * clamp((dx + dy) / (1.6 * r), -1, 1); if (top === null || T.high > top.high) top = { ink: mix(INK[T.ink], INK.crown, T.ink === 'grass' ? hash(I, J, 7) * 0.35 : 0), lit, high: T.high }; } else if (top === null || T.high > top.high) shade = true;
+      const o = where(X, Y, I, J, T.s) - T.need; if (T.slack > 0 ? o + (hash(I, J, T.s + 3) - 0.5) * T.slack < 0 : -o < hash(I, J, T.s + 3) * 0.5) continue;
+      if (on) { const lit = 1 - 0.34 * clamp((dx + dy) / (1.6 * r), -1, 1); if (top === null || T.high > top.high) top = { ink: mix(INK[T.ink], T.ink === 'crown' ? INK.wood : INK.crown, hash(I, J, 7) * (T.ink === 'crown' ? 0.75 : 0.3)), lit, high: T.high }; } else if (top === null || T.high > top.high) shade = true;
     }
     if (top !== null) break;
   }
@@ -96,12 +98,14 @@ const WAYS = {
   CAUSES(x, y, cell) { const m = offer(x, y, cell); return { share: m > 0 ? 1 : 0, m }; },
 };
 const names = Object.keys(WAYS);
-const near = { NOW: (x, y) => WAYS.NOW(x, y, 0.2).m, CUT: (x, y) => WAYS.CUT(x, y, 0.2).m, GRAIN: (x, y) => { const g = WAYS.GRAIN(x, y, 0.2); return g.share > 0.5 ? 0.06 : g.m - 0.12; }, CAUSES: (x, y) => offer(x, y, 0.2) };
+const kept = (f) => { const all = new Map(); return (x, y, I, J, s) => { const k = `${I},${J},${s}`; let v = all.get(k); if (v === undefined) { v = f(x, y); all.set(k, v); } return v; }; };
+const near = { NOW: kept((x, y) => WAYS.NOW(x, y, 0.2).m), CUT: kept((x, y) => WAYS.CUT(x, y, 0.2).m), GRAIN: kept((x, y) => { const g = WAYS.GRAIN(x, y, 0.2); return g.share > 0.5 ? 0.06 : g.m - 0.12; }), CAUSES: kept((x, y) => offer(x, y, 0.2)) };
 
 /** The middle of every picture: where, along the way east, the causes' own border lies at the finest. */
-let CX = -30000; { let last = 1; for (let x = -9000; x < 30000; x += 40) { const m = offer(x, 0, 24); if (last > 0 && m <= 0 && x > -6000) { CX = x; break; } last = m; } }
+const MID = {}; for (const [way, f] of [['CUT', (x) => WAYS.CUT(x, 0, 1).m], ['CAUSES', (x) => offer(x, 0, 1)]]) { let best = 0; let bend = 9; for (let x = -8000; x < 16000; x += 20) { const a = f(x - 160); const b = f(x + 160); const m = f(x); if (a > 0.02 && b < -0.02 && Math.abs(m) < bend) { bend = Math.abs(m); best = x; } } MID[way] = best; } MID.NOW = MID.CUT; MID.GRAIN = MID.CUT; let CX = 0;
 const share = {}; const pictures = {};
 for (const way of names) CELLS.forEach((cell, c) => {
+  CX = MID[way];
   const px = Buffer.alloc(W * H * 3); const kind = new Float32Array(W * H); const close = cell <= 1.2;
   for (let j = 0; j < H; j += 1) for (let i = 0; i < W; i += 1) {
     const x = CX + (i + 0.5 - W / 2) * cell; const y = (j + 0.5 - H / 2) * cell; const s = WAYS[way](x, y, cell); kind[j * W + i] = s.share;
@@ -118,7 +122,7 @@ for (const way of names) CELLS.forEach((cell, c) => {
 // THE MEASURES.
 const said = [];
 for (const way of names) {
-  const row = { way };
+  CX = MID[way]; const row = { way, middle: CX };
   row.neither = CELLS.map((_, c) => { let n = 0; for (const v of share[`${way}:${c}`]) if (v > 0.1 && v < 0.9) n += 1; return Math.round((100 * n) / (W * H)); });
   row.crumbs = CELLS.map((_, c) => { const k = share[`${way}:${c}`]; const seen = new Uint8Array(W * H); let small = 0; for (let p = 0; p < W * H; p += 1) { if (seen[p]) continue; const me = k[p] > 0.5; const todo = [p]; seen[p] = 1; let n = 0; let rim = false; while (todo.length) { const q = todo.pop(); n += 1; const i = q % W; const j = (q - i) / W; if (i === 0 || j === 0 || i === W - 1 || j === H - 1) rim = true; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + a; const J = j + b; if (I < 0 || J < 0 || I >= W || J >= H) continue; const r = J * W + I; if (!seen[r] && k[r] > 0.5 === me) { seen[r] = 1; todo.push(r); } } } if (n < 9 && !rim) small += 1; } return small; });
   // A picture against the mean of the next nearer one, over the ground both show.
