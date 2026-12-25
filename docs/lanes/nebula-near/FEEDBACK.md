@@ -164,3 +164,36 @@ Your branch starts from `main` of 19:45Z. Since then two things have landed in t
 3. **Coming, not on `main` yet:** that light goes out in one click between 1.03 and 0.94 of the cloud's size. Another session is mending it, in `paledBy`, `sight` or `put`. Don't mend it on your branch, and don't wait for it.
 
 After the join: `node Temp/check-omega-nebula-live.cjs` and `node Temp/check-omega-dead-lamp.cjs` with your switches off, and off must be `main` cell for cell again. Say in the report which `main` you joined. Your commits up to db3da9f15 have been seen but not judged: the verdict comes on the state you report.
+
+## 22:22Z, 25 December: the verdict on 625a470be (round 4), and ROUND 5: the look, on four clouds
+**Round 4 is excellent work:** a third to a half less laying with every cell the same, a true stopwatch, and an honest line on where it is only just in the bar. The owner's machines time it next; that isn't yours to wait for.
+
+I drew your state on FOUR star-birth clouds, today beside new beside the truth: yours, and one each in galaxies 1, 2 and 3 (`ride.cjs` with `galaxy=1`, `2`, `3`, both ways, `truth=` the same rolls). Walls, pillars and the red rims are splendid on all of them.
+
+**I take one sentence back:** "from about 1.3 inward it is right, don't touch any of that" (18:54Z) was said of ONE cloud, the one your rule was fitted to. On the others it isn't right everywhere. From now on every claim about the look is made on all four.
+
+Pictures: `docs/lanes/nebula-near/round5/`. What is marked *guess* I read or suppose; it isn't measured.
+
+### In this order
+1. **From afar it is too soft, on all four** (`afar-first-cloud.jpg`, `afar-galaxy-3.jpg`: rows today, new, truth). Today's page is the finer one there. The finest picture that still holds by your own measure should stand, whichever kind it is. *Guess:* `STAGES.begins` 3.2 lets a picture made ahead, with dots of several cells, take the place of the finer one from outside.
+2. **And the dark goes grey.** Between about 3.5 and 1.3 the dark red heart of your first cloud is gone: truth and today's page both have it, the new one has a grey-brown wash there. On the way out (1.35, 2.20) the red threads on its dim side are missing too. That isn't softness alone: light lies where there is none. See whether it goes away with point 1; if not, find what fills it.
+3. **The right-angled corner at 0.79** (`corner-at-0.79.jpg`). You left `steady` out for pictures kept in depths because they aren't bent by `BENDS`; but they ARE moved by their depths, and that is what draws the corner. Try it by the tile, on each of the three depths.
+4. **An "eye" round a star** (`eye-and-specks.jpg`, above; left the page, right the truth; galaxy 3 at 0.52, and galaxy 2 at 0.77). In bright haze the star's glow is cut out with a hard rim: a flat blue disc in a pale ring. The truth is a soft light with no edge. *Guess:* the star's glow is let through or not by one threshold of how much the haze hides; it should fade by how much it hides.
+5. **Pale specks in swirls** (the same picture, below; galaxy 1 at 0.60, fainter in galaxy 2 and round the star of your first cloud). Single bright dots along curves in even haze; the truth has none. *Guess:* the fine fire or the rounding of tones, where the haze passes from one tone to the next.
+6. **Flat rings in the haze** (`flat-rings-galaxy-2.jpg`, at 0.77): steps of one tone with edges, where the truth goes over softly. Scatter between the tones, as the finer pictures do.
+
+If one of 4 to 6 turns out to be on today's page as well, say so and leave it.
+
+### Then
+- **Memory.** Some 90 MB more in the cloud, and it isn't given back. Let the helper rest when no cloud is near, as you propose; a small far cloud may then keep the picture it has. Aim: far out again for two minutes, no more than 10 MB over `main`.
+- **Fewer rows at rest:** yes, you may, as today's page does when little moves. The condition: no comb and no flicker, seen in a film of ten seconds at rest beside the one with every row.
+- **Times stay in the bar of 19:58Z,** on the same three windows. A better look that breaks it isn't done; say what it costs.
+
+### READY means
+- The same sheet for all four clouds: 3.5, 2.8, 2.1, 1.6, 1.3, 1.0, 0.8, 0.6, 0.45, and the way out; today, new, truth. Your numbers beside it (fine edges, red, how much other than the truth), today's too.
+- `main` joined, switches off = `main` cell for cell, the checks as in round 4, and a planted fault for each of 1 to 6 that you mend.
+- **At the end, and only once 1 to 4 are done: twenty seconds for the owner.** Today left, new right, the same flight at the same moments: in to the star by single turns of the wheel, a rest there, and out again. The window of 600 x 323 cells, large enough to see the dots, on near-black, no words but "today" and "new". Two of them: your first cloud and the one in galaxy 3. On these the owner says yes or no, so look at every second of them yourself first, and write down what isn't right yet.
+
+## 22:48Z, 25 December: two things for round 5, one of them good news
+- **THE OWNER'S LAPTOP HAS SPOKEN on 625a470be** (480 x 258, six pairs beside its own `main`, middle / one in twenty): way in 11.1 / 16.8 to 11.6 / 17.0, at rest 10.4 / 15.2 to **10.0 / 14.1**, way out 10.9 / 16.2 to 11.4 / 17.4. In the bar everywhere, and at rest quicker than today's page. His window follows. So your way of laying carries; keep it.
+- **A lead for point 5, the pale specks.** The picture they are in (galaxy 1, cloud 1654020008, roll 26, 0.60 off) was taken at the one stop of all I drew where NOTHING stood: no sky round you, and no picture kept in depths either (`sky false`, `stages .. of 0.00`). What is seen there is the soft look alone, and it is an even violet glow with specks where the truth has folds. So two questions: why does nothing hold there, and does the soft look make the specks by itself? In galaxy 2 they are fainter, and there a picture does stand, so it may not be the whole answer.
