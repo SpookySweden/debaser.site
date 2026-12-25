@@ -102,7 +102,7 @@ function measured(px, w, h, cx, cy, r) {
 /** How much two shapes lie on each other: what is lit in both, of what is lit in either (lit: a sixth of its brightest places). */
 const overlap = (a, b) => { const lit = (p) => { const top = [...p].sort((q, s) => s - q)[40]; return p.map((q) => (q > top / 6 ? 1 : 0)); }; const [m, n] = [lit(a), lit(b)]; let [both, either] = [0, 0]; for (let i = 0; i < m.length; i += 1) { both += m[i] & n[i]; either += m[i] | n[i]; } return both / Math.max(1, either); };
 
-/** The marks of the unborn, and a flash, by how far off one is. (Asked of the engine that draws the suns. In OMEGA's own picture a faint round glow is left at such a sun, of 17 by 16 cells and two tones, older than this and not found yet, 2026-12-25.) */
+/** The marks of the unborn, and a flash, by how far off one is. (Asked of the engine that draws the suns. In OMEGA's own picture the book decides whether a sun is born yet, whatever a check has set.) */
 function marks(g, k, draw, palette, ground) {
   const NOW = K.at('starfieldplus/sun-now'), P = K.at('starfieldplus/powers'), W = K.at('starfieldplus/whereabouts'), [w, h] = [480, 270], { book, f } = NOW.livedBy(g), now = f * 1200, other = (a, b) => a.reduce((n, c, i) => n + Number(c !== b[i]), 0), s = g.systems[k];
   // (Of another sun than the one you are at: with that one gone the whole view is another. One that shines on the picture now, and what is seen of it is one place.)

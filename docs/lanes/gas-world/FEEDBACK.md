@@ -16,3 +16,23 @@ Towers at both sides, light and own shadow, a deck far below: that's the way tha
 3. The great storm one could see from outside must be found from inside: a wall of it on the horizon when one goes down beside it.
 4. The ring itself is still missing on the whole ball.
 5. Times early: the towers at 600 x 323.
+
+## 10:42Z: looked at bench-1 and bench-4 of f2457e273 in full size
+A great step: one world from the ball to the deep, and the towers are clouds now. Left, in this order:
+1. **The ring ends in blocks** where the ball's shadow cuts it, and its shadow on the ball is a row of blocks. Both by the cell, with the sun's width for a soft edge.
+2. **Over a belt's edge** it looks like crusted ground: hard little ridges, evenly strewn. From there one should see decks: broad calm sheets, a few tall heads casting long shadows, the belt's edge as a step down.
+3. The swirls on a near tower look painted on. A cloud's folds are its own bumps, smaller towards its edge.
+4. The world keeps its own colour through the switch: say in the report by what cause today's green one is brown now, or keep it green.
+5. Speed: one in twenty under 18 at 600 x 323 while rolling from 0.04 to 0.01.
+
+## 12:56Z: all four worlds in full size: this is nearly what it shall be
+The ring is right now, gap, shadow and all; the folds are a cloud's own; from the whole ball to among the towers it is one world. Before the owner sees it, two things:
+1. **Over a belt's edge** (and a third of the ball, lower half): small hard pimples and crusts strewn on a smooth sheet still say ROCK. From there no single tower should show at all but the few great ones: streets of cloud, long and soft-edged ALONG the wind, sheet over sheet. Look at it beside your own picture of the towers: the same matter from farther off.
+2. **"Between them", with the ring:** a patch of white and orange specks in the middle of the picture, where two clouds meet. Find the cause.
+Then the film anew: from the whole ball down between the towers and back, 25 seconds, new alone, at 1200 wide, and the measuring page for a real card.
+
+## 13:33Z: 3.1 is on its way to the owner
+As soon as the film stands say GAS WORLD 3 READY: it is the next thing he sees.
+
+## 13:55Z, 25 December: your films and stills stay on your branch
+- **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.

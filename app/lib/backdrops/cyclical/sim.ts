@@ -15,7 +15,7 @@ import { bendWebToHoles, type UniverseFrame } from './web-bend';
 import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
 import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
-import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
+import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { BY_EDGE } from './drawing-in';
@@ -30,7 +30,9 @@ import { behindLight, DARK, drawEnding, drawRise, drawUnseen, ENDING, keepBare, 
 import { drawBent } from './darkweb';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
-import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
+import { grainsFor, LIES, lightAt, lightOf, ONE_LIGHT } from './one-light';
+import { dwarfSwarm, GIANT, giantOf, giantSwarm, readyGiants, swarmAt, type Swarm } from './giants';
+import { lookOf, makeCache, stampable, stampAt, STAMPS, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
 import { SOUP, webShows } from './soup';
 import { weighLight, weighSmall, weighWeb } from '../seeing/weigh-web';
@@ -80,7 +82,7 @@ export const ZOOM = { most: 48, step: 1.25, smudgeFrom: 3, smudge: 0.28, ease: 0
  * inside its core. At most `cells` cells of shaped smudge a frame in all: past that, the ones farthest from the middle of the
  * screen are drawn at the plain size.
  */
-export const SMUDGE = { sizes: [0.65, 1.35] as readonly number[], swarm: { density: 1, power: 2.5, dim: 0.5, core: 0.4 }, size: [0.6, 1, 1.5] as readonly number[], most: 96, shapeFrom: 16, blend: 11, heartFrom: 32, cells: 60_000, flat: 0.5, faint: 0.55, boost: 0.7, longer: 0.5, halo: 1.3, dim: 0.65, middle: 0.35, middleTo: 0.3, core: 0.8 };
+export const SMUDGE = { sizes: [0.65, 1.35] as readonly number[], swarm: { density: 1, power: 2.5, dim: 0.5, core: 0.4 }, size: [0.6, 1, 1.5] as readonly number[], most: 96, shapeFrom: 16, blend: 11, heartFrom: 32, flat: 0.5, faint: 0.55, boost: 0.7, longer: 0.5, halo: 1.3, dim: 0.65, middle: 0.35, middleTo: 0.3, core: 0.8 };
 
 /**
  * The seam for `bendRim` (OMEGA-STRUCTURE part 2, `starfieldplus/lensing.ts`, STARFIELD's lane): how a hole whose disc is
@@ -303,7 +305,7 @@ export type CyclicalState = {
    */
   gooLayer: Uint32Array;
   gooBack: Uint32Array;
-  /** The galaxies of one frame at the oval rung, gathered so SMUDGE.cells can pick which are shaped. */
+  /** The galaxies of one frame at the oval rung, gathered so that the farthest are drawn first. */
   crowd: Crowd;
   gooFrozen: Float32Array;
   gooStale: boolean;
@@ -587,6 +589,7 @@ function makeNext(state: CyclicalState): void {
 }
 
 export function stepCyclical(state: CyclicalState, values: Values, env: EngineEnv): void {
+  stampsAgain(state);
   const root = state.root;
   // AUTO's ladder times from the first step after a picture to the end of the next picture (what the thread does a frame).
   if (root.frameFrom < 0) root.frameFrom = CYCLICAL_CLOCK.perf();
@@ -1526,6 +1529,7 @@ function smudgeAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: num
   const y0 = Math.max(0, Math.floor(cy - r));
   const y1 = Math.min(h - 1, Math.ceil(cy + r));
   const r2 = r * r;
+  let hit = r > SMUDGE_SURE;
   for (let y = y0; y <= y1; y += 1) {
     const dy = y + 0.5 - cy;
     const b = (y & 3) << 2;
@@ -1534,10 +1538,17 @@ function smudgeAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: num
       const d2 = dx * dx + dy * dy;
       if (d2 >= r2) continue;
       const fade = 1 - d2 / r2;
-      if (fade * fade > BAYER[b + (x & 3)] && (part === 0 || grainOf(x - gx, y - gy, trait + 3) >= part)) pixels[y * w + x] = colour;
+      if (fade * fade > BAYER[b + (x & 3)] && (part === 0 || grainOf(x - gx, y - gy, trait + 3) >= part)) {
+        pixels[y * w + x] = colour;
+        hit = true;
+      }
     }
   }
+  // (So small that it fell between the dither's lit places: one cell, as the dot it was a roll ago. Till 2026-12-25 it went out there.)
+  if (!hit && part === 0 && ONE_LIGHT.on && gx >= 0 && gx < w && gy >= 0 && gy < h) pixels[gy * w + gx] = colour;
 }
+/** Past this half a smudge always hits some. */
+const SMUDGE_SURE = 3;
 
 /** A dot's trait: its galaxy's kind (bits 0-1: 0 dwarf, 1 spiral, 2 giant), 4: it has a heart, bits 3-7: its tilt (32 steps of a half turn), bits 8-10: its size (7b: 0.65 to 1.35 times the kind's, in eight steps). */
 export const TRAIT_PLAIN = 1;
@@ -1563,14 +1574,12 @@ export function traitsOf(cycle: Cycle): Uint16Array {
   return out;
 }
 
-/** The smudges of one frame at the oval rung, gathered so the cap can pick which are shaped (`SMUDGE.cells`). */
+/** The smudges of one frame at the oval rung, gathered so that the farthest are drawn first. */
 export type Crowd = {
   n: number;
   shaped: number;
   stood?: number;
   left?: number;
-  /** UV1a: the view is panning fast this frame (plain ovals, no stamps). */
-  moving?: boolean;
   /** UV1a: how many galaxies were stamped this frame, and their dots (the first `stamped`). */
   stamped?: number;
   stampedDots?: number[];
@@ -1580,16 +1589,15 @@ export type Crowd = {
   r: Float32Array;
   colour: Uint32Array;
   trait: Uint16Array;
-  away: Float32Array;
   zoom: Float32Array;
   /** UV1a: the matter dot (-1: none), and its light as `drawDeep` gave it (-1: its ink as it is). */
   dot: Int32Array;
   light: Float32Array;
 };
 export function newCrowd(): Crowd {
-  return { n: 0, shaped: 0, x: new Float32Array(0), y: new Float32Array(0), r: new Float32Array(0), colour: new Uint32Array(0), trait: new Uint16Array(0), away: new Float32Array(0), zoom: new Float32Array(0), dot: new Int32Array(0), light: new Float32Array(0) };
+  return { n: 0, shaped: 0, x: new Float32Array(0), y: new Float32Array(0), r: new Float32Array(0), colour: new Uint32Array(0), trait: new Uint16Array(0), zoom: new Float32Array(0), dot: new Int32Array(0), light: new Float32Array(0) };
 }
-export function crowdAdd(c: Crowd, x: number, y: number, r: number, colour: number, trait: number, away: number, zoom: number, dot = -1, light = -1): void {
+export function crowdAdd(c: Crowd, x: number, y: number, r: number, colour: number, trait: number, zoom: number, dot = -1, light = -1): void {
   if (c.n === c.x.length) {
     const size = Math.max(1024, c.n * 2);
     const grow = <T extends Float32Array | Uint32Array | Uint16Array | Int32Array>(a: T): T => {
@@ -1602,7 +1610,6 @@ export function crowdAdd(c: Crowd, x: number, y: number, r: number, colour: numb
     c.r = grow(c.r);
     c.colour = grow(c.colour);
     c.trait = grow(c.trait);
-    c.away = grow(c.away);
     c.zoom = grow(c.zoom);
     c.dot = grow(c.dot);
     c.light = grow(c.light);
@@ -1613,7 +1620,6 @@ export function crowdAdd(c: Crowd, x: number, y: number, r: number, colour: numb
   c.r[n] = r;
   c.colour[n] = colour;
   c.trait[n] = trait;
-  c.away[n] = away;
   c.zoom[n] = zoom;
   c.dot[n] = dot;
   c.light[n] = light;
@@ -1657,12 +1663,13 @@ function shapeCells(r: number, trait: number, long: number): number {
 }
 
 /**
- * The crowd drawn, the farthest first, each at its own zoom. Past `SMUDGE.cells` of shaped cells in all, the ones nearest the middle of the
- * screen are shaped and the rest drawn plain, at the size a smudge always had (`plain`). `crowd.shaped` is the cells shaped.
- * `last`: these are the picture's galaxies, remembered for the next one's cap (a meeting's own two are not).
+ * The crowd drawn, the farthest first, each at its own zoom and in its own shape, however many there are. `crowd.shaped` is the cells shaped.
  * UV1a: with `ink` (an `InkSource`: the colours its galaxies are read from) a shaped galaxy is its stamp inside the same oval where `stampable` says so.
+ * WHAT A GALAXY LOOKS LIKE IS ITS OWN AFFAIR (2026-12-25): till then only the 64 biggest had their grains, only 60,000 cells in all were shaped and the
+ * rest were flat discs, and a fast pan made ovals of them all. In a thick knot (370 at once) one after another went from grains to disc and back as
+ * others passed it, up to 18 times on one roll in. Nothing here asks what the others do any more (Temp/GRAINS/flips.cjs, cost.cjs).
  */
-export function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, ink: InkSource | null = null, last = true): void {
+export function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, ink: InkSource | null = null): void {
   // (What of it is on the screen.)
   const cellsOf = (j: number): number => {
     const r = c.r[j] * longOf(c.zoom[j]) * SMUDGE.halo;
@@ -1670,23 +1677,8 @@ export function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, i
     const down = Math.min(h, c.y[j] + r) - Math.max(0, c.y[j] - r);
     return across <= 0 || down <= 0 ? 0 : shapeCells(c.r[j], c.trait[j], longOf(c.zoom[j])) * Math.min(1, (across * down) / (4 * r * r));
   };
-  let total = 0;
-  for (let j = 0; j < c.n; j += 1) total += cellsOf(j);
-  let limit = Infinity;
-  if (total > SMUDGE.cells) {
-    const order = Array.from({ length: c.n }, (_, j) => j).sort((a, b) => c.away[a] - c.away[b]);
-    let used = 0;
-    for (const j of order) {
-      used += cellsOf(j);
-      if (used > SMUDGE.cells) {
-        limit = c.away[j];
-        break;
-      }
-    }
-  }
   let drawn = 0;
   c.stamped = 0;
-  const allowed = ink === null ? null : stampsAllowed(c, limit, pixels);
   let flat = true;
   for (let j = 1; flat && j < c.n; j += 1) flat = c.zoom[j] === c.zoom[0];
   const order = Array.from({ length: c.n }, (_, j) => j);
@@ -1701,21 +1693,19 @@ export function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, i
       continue;
     }
     const going = ink === null || c.dot[j] < 0 ? null : goingNow(ink.state, c.dot[j]);
-    const stood = going === null ? left : Math.min(left, going.left);
-    if (c.away[j] >= limit) smudgeAt(pixels, w, h, c.x[j], c.y[j], Math.min(SMUDGE.most, ZOOM.smudge * zoom), c.colour[j], 1 - stood, c.trait[j]);
-    else if (ink !== null && going !== null && going.shown < 1) {
-      drawn += goingDraw(c, j, pixels, w, h, ink, going, left, allowed !== null && allowed[j] !== 0, SMUDGE.cells - drawn);
+    if (ink !== null && going !== null && going.shown < 1) {
+      drawn += goingDraw(c, j, pixels, w, h, ink, going, left);
     } else {
       // (Coming near enough it turns from a plain smudge into its shape, grain by grain.)
       const part = zoom >= SMUDGE.shapeFrom ? 1 : (zoom - SMUDGE.blend) / (SMUDGE.shapeFrom - SMUDGE.blend);
       if (part < 1) smudgeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], part, c.trait[j]);
-      const stamp = ink === null || allowed === null || allowed[j] === 0 ? null : stampFor(c, j, ink, SMUDGE.cells - drawn);
+      const stamp = ink === null ? null : stampFor(c, j, ink);
       if (stamp === null) shapeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], c.trait[j], zoom, longOf(zoom), Math.min(part, left));
       else {
         // UV1a: the halo round it as the oval's, then its own grains in the oval, then the core and heart on top.
         const shown = Math.min(part, left);
         shapeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], c.trait[j], zoom, longOf(zoom), shown, false);
-        stampAt(pixels, w, h, c.x[j], c.y[j], stamp, STAMP_NOW.cells, STAMP_NOW.ink, STAMP_NOW.young, shown);
+        grainsAt(pixels, w, h, c.x[j], c.y[j], stamp, shown);
         coreAt(pixels, w, h, c.x[j], c.y[j], c.colour[j], c.trait[j], zoom, STAMP_NOW.cells, shown);
         (c.stampedDots ??= [])[c.stamped] = c.dot[j];
         (c.stampedStamps ??= [])[c.stamped] = stamp;
@@ -1725,14 +1715,13 @@ export function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, i
     }
   }
   c.shaped = drawn;
-  if (ink !== null && last) STAMPED_LAST.set(pixels, new Set((c.stampedDots ?? []).slice(0, c.stamped)));
 }
 
 /**
  * THE DRAWING IN: one the edge of the dark is coming for. Grain by grain its own look gives way to an oval of the same light, which turns to the
  * coast and is drawn out along it; past its date the oval is a dotted stroke, going. Returns its share of the crowd's cells.
  */
-function goingDraw(c: Crowd, j: number, pixels: Uint32Array, w: number, h: number, ink: InkSource, going: Going, left: number, stamped: boolean, spare: number): number {
+function goingDraw(c: Crowd, j: number, pixels: Uint32Array, w: number, h: number, ink: InkSource, going: Going, left: number): number {
   const zoom = c.zoom[j];
   const { cycle, rails } = ink.state;
   const long = longOf(zoom);
@@ -1742,9 +1731,9 @@ function goingDraw(c: Crowd, j: number, pixels: Uint32Array, w: number, h: numbe
   if (part < 1) smudgeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], Math.max(part, 1 - going.left), c.trait[j]);
   const stroke = strokeOf(cycle, rails.matterX[c.dot[j]], rails.matterY[c.dot[j]], going);
   shapeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], c.trait[j], zoom, long, Math.min(shown, going.left * (going.shown > 0 ? 1 : 0.5)), true, stroke);
-  const stamp = own > 0 && stamped ? stampFor(c, j, ink, spare) : null;
+  const stamp = own > 0 ? stampFor(c, j, ink) : null;
   if (stamp !== null) {
-    stampAt(pixels, w, h, c.x[j], c.y[j], stamp, STAMP_NOW.cells, STAMP_NOW.ink, STAMP_NOW.young, Math.min(shown, own));
+    grainsAt(pixels, w, h, c.x[j], c.y[j], stamp, Math.min(shown, own));
     coreAt(pixels, w, h, c.x[j], c.y[j], c.colour[j], c.trait[j], zoom, STAMP_NOW.cells, Math.min(shown, own), going.light);
   }
   return shapeCells(c.r[j], c.trait[j], long);
@@ -1790,10 +1779,22 @@ export function shapeAt(pixels: Uint32Array, w: number, h: number, cx: number, c
   const edge = colour;
   const middle = shade(mix(colour, CORE, SMUDGE.middle), stroke?.light ?? 1);
   const h2 = halo * halo;
+  // (From where to where a row crosses it: a flat one lying aslant fills a small part of the square round it. A cell to spare at either end; each is asked all the same.)
+  const [ia, ib] = [1 / (a * a), 1 / (b * b)];
+  const [qa, qb, qc] = [cos * cos * ia + sin * sin * ib, cos * sin * (ia - ib), sin * sin * ia + cos * cos * ib];
   for (let y = y0; y <= y1; y += 1) {
     const dy = y + 0.5 - cy;
     const row = (y & 3) << 2;
-    for (let x = x0; x <= x1; x += 1) {
+    const wide = qb * qb * dy * dy - qa * (qc * dy * dy - h2);
+    if (wide <= -1e-9) continue;
+    const [middleX, halfX] = [cx - (qb * dy) / qa, Math.sqrt(Math.max(0, wide)) / qa];
+    const last = Math.min(x1, Math.ceil(middleX + halfX) + 1);
+    // (Its halo alone: over the oval inside it, where nothing is drawn, in one step.)
+    const inside = body ? 0 : qb * qb * dy * dy - qa * (qc * dy * dy - 1);
+    const halfIn = inside > 0 ? Math.sqrt(inside) / qa : 0;
+    const [over, to] = halfIn > 3 ? [Math.ceil(middleX - halfIn) + 1, Math.floor(middleX + halfIn) - 2] : [0, -1];
+    for (let x = Math.max(x0, Math.floor(middleX - halfX) - 2); x <= last; x += 1) {
+      if (x >= over && x < to) x = to;
       const dx = x + 0.5 - cx;
       const u = (dx * cos + dy * sin) / a;
       const v = (dy * cos - dx * sin) / b;
@@ -1827,12 +1828,14 @@ export function shapeAt(pixels: Uint32Array, w: number, h: number, cx: number, c
   if (body) coreAt(pixels, w, h, cx, cy, colour, trait, zoom, a, part, stroke?.light);
 }
 
+/** How many cells across the core of one `a` cells long is. */
+const acrossOf = (a: number): number => (a >= 7 ? 3 : a >= 3.5 ? 2 : 1);
 /** A shaped galaxy's bright core (two or three cells, two tones above what is behind it) and its heart: the last of `shapeAt`, and drawn over a stamp. */
 export function coreAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, colour: number, trait: number, zoom: number, a: number, part: number, light = 1): void {
   const kind = trait & 3;
   if (kind === 0 || a < 2 || part < 0.5) return;
   // The core: two or three cells across, bright, and always two tones above what is behind it.
-  const across = a >= 7 ? 3 : a >= 3.5 ? 2 : 1;
+  const across = acrossOf(a);
   const ix = Math.floor(cx) - ((across - 1) >> 1);
   const iy = Math.floor(cy) - ((across - 1) >> 1);
   // (`light`, THE DRAWING IN: a core goes out with the rest of it.)
@@ -1886,7 +1889,6 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
   const shaped = view.z >= SMUDGE.shapeFrom;
   const crowd = state.crowd;
   crowd.n = 0;
-  crowd.moving = pannedFast(pixels, false, s, ox, oy, 1);
   const edge = free ? 0 : -1;
   const dwarfs = DWARFS.on ? dwarfsOf(cycle) : null;
   const pairs = pairsAt(state);
@@ -1918,13 +1920,13 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
       const reachR = shaped ? r * longOf(view.z) * SMUDGE.halo * (band !== null && rails.f > band.from[i] ? drawnOut : 1) + 1 : r;
       for (const sx of copiesOf(fx, ws, w, reachR, true)) {
         for (const sy of copiesOf(fy, hs, h, reachR, true)) {
-          if (shaped) crowdAdd(crowd, sx, sy, r, colour, trait, (sx - w / 2) * (sx - w / 2) + (sy - h / 2) * (sy - h / 2), view.z, i);
+          if (shaped) crowdAdd(crowd, sx, sy, r, colour, trait, view.z, i);
           else smudgeAt(pixels, w, h, sx, sy, r, colour, band === null ? 0 : 1 - goingNow(state, i).left, trait);
         }
       }
     }
   }
-  if (shaped) crowdDraw(crowd, pixels, w, h, { state, heat, floor: 0 });
+  if (shaped) crowdDraw(crowd, pixels, w, h, { state, heat, floor: 0, whole: still });
 }
 
 /** A galaxy's ink: its colour by what it has left, its light by how hard it burns now (and how hard you stirred it). `older`
@@ -1974,50 +1976,45 @@ function setSparkle(state: CyclicalState, env: EngineEnv, real: number): void {
 /**
  * UV1a: what a stamp reads its colours from. `light`/`floor` are `drawDeep`'s (a galaxy's light against the floor), `heat` the stirring.
  */
-type InkSource = { state: CyclicalState; heat: Float32Array | null; floor: number };
+type InkSource = { state: CyclicalState; heat: Float32Array | null; floor: number; /** A picture that stands by itself: every stamp is made for it. */ whole?: boolean };
 /**
- * UV1a's look: a step of age (of POTENTIAL_STEPS' 32), how far a bright cell goes to white, the pan (cells a frame) that is gliding fast,
- * the most stamps a frame (the biggest on the screen; coordinator-1218 2026-12-18: the cost goes with the count) and how far down the
- * ranks one stamped last frame keeps its stamp (so two of a size do not swap a stamp for an oval every frame).
+ * UV1a's look: a step of age (of POTENTIAL_STEPS' 32) and how far a bright cell goes to white.
  */
-export const STAMP_LOOK = { age: 4, bright: 0.55, pan: 3, most: 64, keep: 8 };
-let ALLOWED = new Uint8Array(0);
-/** The dots stamped in the last frame drawn into each picture (the cap's memory). */
-const STAMPED_LAST = new WeakMap<Uint32Array, Set<number>>();
-/**
- * Which of the crowd may be stamped this frame: of those shaped (nearer than `limit`), the STAMP_LOOK.most biggest on the screen, and
- * any stamped last frame in this picture that is still within the top most + keep.
- */
-function stampsAllowed(c: Crowd, limit: number, pixels: Uint32Array): Uint8Array {
-  const last = STAMPED_LAST.get(pixels);
-  if (ALLOWED.length < c.n) ALLOWED = new Uint8Array(Math.max(1024, c.n * 2));
-  const sizeOf = (j: number): number => ((c.trait[j] & 3) === 1 ? c.r[j] * longOf(c.zoom[j]) : c.r[j]);
-  const shaped: number[] = [];
-  for (let j = 0; j < c.n; j += 1) {
-    ALLOWED[j] = 0;
-    if (c.colour[j] !== 0 && c.away[j] < limit && c.dot[j] >= 0) shaped.push(j);
-  }
-  if (shaped.length > STAMP_LOOK.most) shaped.sort((a, b) => sizeOf(b) - sizeOf(a));
-  const kept = STAMP_LOOK.most + STAMP_LOOK.keep;
-  for (let q = 0; q < Math.min(kept, shaped.length); q += 1) {
-    if (q < STAMP_LOOK.most || (last !== undefined && last.has(c.dot[shaped[q]]))) ALLOWED[shaped[q]] = 1;
-  }
-  return ALLOWED;
+export const STAMP_LOOK = { age: 4, bright: 0.55 };
+/** Each sky's own stamps: which are made and which still wait hangs on the way it came, and on nothing another sky did. */
+const STAMPS_KEPT = new WeakMap<CyclicalState, ReturnType<typeof makeCache>>();
+function stampsOf(state: CyclicalState): ReturnType<typeof makeCache> {
+  let kept = STAMPS_KEPT.get(state);
+  if (kept === undefined) STAMPS_KEPT.set(state, (kept = makeCache()));
+  return kept;
 }
-const STAMPS_KEPT = makeCache();
+/** So many stamps may be made again: once a step, not once a picture, so that a picture drawn twice is the same twice. */
+export const stampsAgain = (state: CyclicalState): void => stampsOf(state).begin(STAMPS.made);
 /** The stamp drawn now: its long half in cells, the galaxy's twelve colours (four ages by three tones), its young share. */
-export const STAMP_NOW = { cells: 0, young: 0, tones: new Uint32Array(12), ink: (tone: number, shift: number): number => STAMP_NOW.tones[(shift + 1) * 3 + tone - 1] };
+export const STAMP_NOW = { cells: 0, young: 0, gain: 1, tones: new Uint32Array(12), ink: (tone: number, shift: number): number => STAMP_NOW.tones[(shift + 1) * 3 + tone - 1] };
 /** A galaxy's light as `drawDeep` puts it on the floor (-1: its ink as it is). */
 export function litOf(ink: number, light: number, floor: number): number {
   if (light < 0) return ink;
   return light < 1 ? mix(floor, ink, light) : shade(ink, Math.min(light, 255 / Math.max(1, ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255)));
 }
+/** The giant or the dwarf drawn now, and the light its suns are to have (null: another galaxy, or its stamp). */
+const SWARM_NOW: { swarm: Swarm | null; want: number; older: number; shines: number[] } = { swarm: null, want: 0, older: 0, shines: [0, 0, 0, 0, 0, 0] };
+const swarmInk = (tone: number, older: boolean): number => STAMP_NOW.ink(tone, older ? 1 : 0);
+/** The least half (cells) a galaxy is drawn sun by sun at. */
+export const SWARM_FROM = 2;
+const NO_CELLS = { dens: new Uint8Array(0), shift: new Int8Array(0) };
+/** The galaxy `stampFor` was asked for last, put down: a giant and a dwarf sun by sun (`giants.ts`), another by its stamp. */
+function grainsAt(pixels: Uint32Array, w: number, h: number, x: number, y: number, stamp: Stamp, part: number): void {
+  const { swarm, want, older, shines } = SWARM_NOW;
+  if (swarm !== null) swarmAt(pixels, w, h, x, y, STAMP_NOW.cells, swarm, want, LIES, swarmInk, shines, older, part);
+  else stampAt(pixels, w, h, x, y, stamp, STAMP_NOW.cells, STAMP_NOW.ink, STAMP_NOW.young, part, STAMP_NOW.gain);
+}
 /**
  * Crowd member `j`'s stamp if it is stamped (GALAXY-LIFE 15.2: its own dealt arms, from the seed the dive enters), or null for the
- * plain oval. Sets STAMP_NOW to what `stampAt` reads. `left`: the frame's shaped cells still to spend.
+ * plain oval. Sets STAMP_NOW to what `stampAt` reads.
  * `always`: a stamp however small it is (GALAXIES MEET's two).
  */
-export function stampFor(c: Crowd, j: number, source: InkSource, left: number, always = false): Stamp | null {
+export function stampFor(c: Crowd, j: number, source: InkSource, always = false): Stamp | null {
   const i = c.dot[j];
   if (i < 0) return null;
   const trait = c.trait[j];
@@ -2029,10 +2026,15 @@ export function stampFor(c: Crowd, j: number, source: InkSource, left: number, a
   // The oval as `shapeAt` draws it: a spiral long and flat, turned by its trait; a giant and a dwarf round.
   const a = kindIx === 1 ? r * long : r;
   const flat = kindIx === 1 ? SMUDGE.flat / long : 1;
-  if (!always && !stampable(look, a, flat, { gliding: c.moving === true, left })) return null;
+  // EACH GIANT ITS OWN, and each dwarf: no stamp, its own suns one by one (from where there is room for more than a cell or two).
+  const swarms = !always && kindIx !== 1 && GIANT.on && ONE_LIGHT.on && STAMPS.on;
+  if (!always && !(swarms ? a >= SWARM_FROM : stampable(look, a, flat))) return null;
   const tilt = kindIx === 1 ? (((trait >> 3) & 31) * Math.PI) / 32 : 0;
   const { state, heat, floor } = source;
-  const stamp = STAMPS_KEPT.get(look, kind, galaxySeed(state.u, state.n, state.cycle.matter, i), a, flat, tilt);
+  const seed = galaxySeed(state.u, state.n, state.cycle.matter, i);
+  const giant = swarms && kindIx === 2 ? giantOf(state.cycle, patchIndexOf(state.cycle.matter.qx[i], state.cycle.matter.qy[i]), state.rails.f, allMeetings(state.cycle)) : null;
+  SWARM_NOW.swarm = giant !== null ? giantSwarm(giant, seed) : swarms ? dwarfSwarm(seed) : null;
+  const stamp: Stamp = swarms ? { look, seed, n: 0, half: Math.round(a), flat: giant?.flat ?? 1, tilt: giant?.lean ?? 0, arms: 0, bar: false, sense: 0, ...NO_CELLS } : stampsOf(state).get(look, kind, seed, a, flat, tilt, always || source.whole === true);
   const light = c.light[j];
   const going = goingNow(state, i).light;
   for (let s = -1; s <= 2; s += 1) {
@@ -2045,28 +2047,22 @@ export function stampFor(c: Crowd, j: number, source: InkSource, left: number, a
   const m = Math.min(1, Math.sqrt(state.rails.friction[i] * BURN_FULL));
   STAMP_NOW.young = state.rails.potential[i] * m;
   STAMP_NOW.cells = a;
+  // A GALAXY'S LIGHT IS ONE SUM: as many grains as the light takes that it has at this distance, its core's taken off (`coreAt`).
+  STAMP_NOW.gain = 1;
+  if (swarms) {
+    const across = kindIx === 0 ? 0 : acrossOf(a);
+    SWARM_NOW.want = Math.max(0, lightAt(kind, c.colour[j], c.zoom[j]) * a * a - across * across * lightOf(mix(c.colour[j], CORE, SMUDGE.core)));
+    // (From the one colour its smudge has to its older suns' as its own sky comes.)
+    // (A dwarf's suns are all of one age.)
+    SWARM_NOW.older = kindIx === 0 ? 0 : smooth(Math.min(1, Math.max(0, Math.log(c.zoom[j] / ONE_LIGHT.from) / Math.log(ONE_LIGHT.full / ONE_LIGHT.from))));
+    for (let tone = 1; tone <= 3; tone += 1) for (const old of [false, true]) SWARM_NOW.shines[tone - 1 + (old ? 3 : 0)] = lightOf(swarmInk(tone, old));
+  } else if (ONE_LIGHT.on && !always && stamp.thick !== undefined) {
+    const across = kindIx === 0 ? 0 : acrossOf(a);
+    const core = across * across * lightOf(mix(c.colour[j], CORE, SMUDGE.core));
+    STAMP_NOW.gain = grainsFor(stamp.thick, stamp.half, flat, STAMP_NOW.tones, STAMP_NOW.young, Math.max(0, lightAt(kind, c.colour[j], c.zoom[j]) - core / (a * a)));
+  }
   return stamp;
 }
-/** Where the web stood last frame in each picture drawn into (UV1a: a fast pan draws plain ovals). */
-const LAST_PAN = new WeakMap<Uint32Array, { deep: boolean; s: number; ox: number; oy: number }>();
-/**
- * Whether the web has panned fast since the last frame drawn into `pixels`: by the same drawing (`deep`), at a size `s` that nearly
- * holds (a zoom is not a pan), its place (`ox`, `oy`, times `cells` a unit) moved at least STAMP_LOOK.pan cells.
- */
-function pannedFast(pixels: Uint32Array, deep: boolean, s: number, ox: number, oy: number, cells: number): boolean {
-  const pan = LAST_PAN.get(pixels);
-  let dx = pan === undefined ? 0 : Math.abs(ox - pan.ox);
-  let dy = pan === undefined ? 0 : Math.abs(oy - pan.oy);
-  if (deep) {
-    // (The deep view's place goes round the map: the short way.)
-    dx = Math.min(dx, Math.abs(W - dx));
-    dy = Math.min(dy, Math.abs(H - dy));
-  }
-  const fast = pan !== undefined && pan.deep === deep && Math.abs(s - pan.s) <= Math.abs(s) * 1e-3 && Math.max(dx, dy) * cells >= STAMP_LOOK.pan;
-  LAST_PAN.set(pixels, { deep, s, ox, oy });
-  return fast;
-}
-
 /**
  * The web in depth (DIVE part 3; Luke, 2026-12-11: "weeding through the universe on the way to it"): each galaxy at its own zoom
  * (`./lift.ts`), so those nearer than the one you go to grow and slide out past the edges and those beyond it stay behind, dimmer.
@@ -2077,7 +2073,6 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
   const floor = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
   const crowd = state.crowd;
   crowd.n = 0;
-  crowd.moving = pannedFast(pixels, true, view.height, view.x, view.y, baseOf(w, h) * view.seen * (view.k ?? 1));
   crowd.stood = -1;
   crowd.left = state.standIn?.left;
   const band = bandNow(state);
@@ -2095,7 +2090,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
     if (zoom < ZOOM.smudgeFrom && (x < 0 || x >= w || y < 0 || y >= h)) continue;
     // (Of no colour, it is not drawn, but has its share of the crowd's cells: the rest look the same without it.)
     if (i === skip) {
-      crowdAdd(crowd, x, y, smudgeRadius(zoom, traits[i]) * lens, 0, traits[i], (x - w / 2) * (x - w / 2) + (y - h / 2) * (y - h / 2), zoom);
+      crowdAdd(crowd, x, y, smudgeRadius(zoom, traits[i]) * lens, 0, traits[i], zoom);
       continue;
     }
     const light = placed.light[n] * (lens === 1 ? 1 : besideRide(state, i, zoom));
@@ -2109,10 +2104,10 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
     }
     const r = smudgeRadius(zoom, traits[i]) * (lens === 1 ? 1 : lensFor(state, i));
     if (i === state.standIn?.dot) crowd.stood = crowd.n;
-    if (zoom >= SMUDGE.blend) crowdAdd(crowd, x, y, r, colour, traits[i], (x - w / 2) * (x - w / 2) + (y - h / 2) * (y - h / 2), zoom, i, light);
+    if (zoom >= SMUDGE.blend) crowdAdd(crowd, x, y, r, colour, traits[i], zoom, i, light);
     else smudgeAt(pixels, w, h, x, y, r, colour, band === null ? 0 : 1 - goingNow(state, i).left, traits[i]);
   }
-  crowdDraw(crowd, pixels, w, h, { state, heat, floor });
+  crowdDraw(crowd, pixels, w, h, { state, heat, floor, whole: still });
   if (jobs.length > 0) drawPairs(state, pixels, view, heat, floor, jobs);
 }
 /** How far past the screen's edges a galaxy may stand and still show on it: the biggest one's long half, halo and all. */
@@ -3202,7 +3197,11 @@ function greatListOf(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept
     makeLastBlue(cycle, all);
     return list;
   };
-  if (inNode()) return made(meetingsOf(cycle));
+  if (inNode()) {
+    const list = made(meetingsOf(cycle));
+    readyGiants(cycle);
+    return list;
+  }
   const scope = globalThis as { requestIdleCallback?: (go: (d: { timeRemaining(): number }) => void) => number };
   greatBite = GREAT_BITE.asked;
   if (greatBuilding !== cycle) {
@@ -3218,6 +3217,7 @@ function greatListOf(cycle: Cycle & HolePlaces): { all: readonly Meeting[]; kept
       else {
         made(all);
         greatBuilding = null;
+        later(() => readyGiants(cycle));
       }
     };
     later(go);

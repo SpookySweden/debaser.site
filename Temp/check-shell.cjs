@@ -237,7 +237,7 @@ assert.equal((nav.match(/hidden lg:inline-flex/g) ?? []).length, 0, 'no key wait
 const headerSource = require('node:fs').readFileSync('app/lib/ui/modules.ts', 'utf8'); // Updated on purpose 2026-11-06 (Luke): the band's keys are the modules, and a first draw shows those that start on.
 const headerBlock = headerSource.slice(headerSource.indexOf('export const MODULES'), headerSource.indexOf('];', headerSource.indexOf('export const MODULES')));
 const HEADER_ITEMS = [...headerBlock.matchAll(/\{ key: '(\w+)', label: '([^']+)', href: '([^']+)', group: '\w+', startsOn: true/g)].map(([, key, label, href]) => ({ key, label, href }));
-assert.ok(HEADER_ITEMS.some((item) => item.key === 'forum'), 'the band has the board on it');
+assert.ok(HEADER_ITEMS.some((item) => item.key === 'home'), 'the band has PROJECTS on it (Sweden\'s defaults, 2026-12-25)');
 assert.deepEqual(
   [...nav.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>([^<]+)</g)].map(([, href, label]) => ({ href, label })),
   HEADER_ITEMS.map(({ href, label }) => ({ href, label })),
