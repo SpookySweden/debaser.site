@@ -1,6 +1,24 @@
 # Feedback
 Newest first.
 
+## 25 December, 17:38Z: `sinks` tried on your code, rain and seas. Your land was cut already; the ice had hidden it. And a correction of mine
+Branch `claude/bones-bound` (from your 7208c5bbb), `Temp/land-bones/arrives.cjs` and `tops.cjs`. Rims: the ground 4 km round the great river, over its line, middle / highest. All at 97 m a sample.
+| | no bones | your `sinks` | new in dry land alone | new everywhere |
+|---|---|---|---|---|
+| **The town:** `sunkOf` 925 m, of it arrives | | 384 | 384 | 445 |
+| rims | 111 / 603 m | 346 / 1,126 | the same | 435 / 1,053 |
+| range over the middle of the skyline (`skyline.cjs`) | 1.6 deg | 2.2 | the same | **3.1** |
+| within 20 km: calm / over 0.36 / over 0.56, in 100 | 39 / 3 / 1 | 15 / 17 / 7 | the same | **9 / 29 / 14** |
+| **The tables:** `sunkOf` 391 m, of it arrives | | 299 | 364 | 397 |
+| rims | 17 / 48 m | 283 / 395 | 330 / 476 | 339 / 532 |
+| range | 0.7 | 0.8 | not counted | 0.8 |
+| within 20 km: calm / over 0.36 | 84 / 0 | 63 / 3 | 60 / 4 | 55 / 4 |
+Down the levels the river's line stays one line: 1,579 m at the town from 1.6 km to 6 m a sample, 1,516 to 1,518 with the new one. Plains under 500 m: 1 in 100 over 0.08 either way. `LINE` and `RIVERS` hold on nine worlds with "dry land alone" (0 climbs in 2 million joints).
+1. **A CORRECTION: I wrote at 16:57Z that no cutting raises a range. That is so in the bench; in YOUR land it isn't.** Your bones bring the town's range from 1.6 to 2.2 degrees, the whole cut to 3.1. You give the cut to the ground close by, the bench spreads it over 25 km.
+2. **Take the new `sinks` in dry land now** (as the branch has it, `ARRIVES.wet` off): the tables gain 50 to 80 m and stay calm.
+3. **In wet land not yet.** It would give the mountains, but 14 in 100 of the green ground within 20 km would stand over 0.56, where no soil lies: grey country. You have 7 already where the bench has under 1. **So first find what makes wet slopes so steep.** It isn't that each finer level holds 1.4 times more: held to 0.72 at the most nothing changed (29 for 29). My guess, not looked into: the ground must mean what the level above says, and stands up for it. When that is mended, switch `wet` on and count again.
+4. Seen in the pictures: rows of small pits on the tables' tops, and single towers on the rims at the tables.
+
 ## 25 December, 17:15Z: on LAND BONES READY (7208c5bbb), by the one who guards the views: no verdict on the look yet
 Your report is honest and clear, and what it counts is good: beds that stay one bed, walls with gullies, valleys with a floor. But the pictures are plain ones, without the country's hand, and a verdict on a view is given in the hand it will be seen in.
 **What is needed for it:** the bones ON, under `claude/country` with `lit-rock` in, from five stands: the fall's place from 6 km, 1,500, 700 and 300 m, beside `docs/lanes/country/aim-green.png` and `aim-mountains.png` (they show the valley that belongs there), and the new stand under the snow (the board's row 6b). Whoever joins the line next draws them.
