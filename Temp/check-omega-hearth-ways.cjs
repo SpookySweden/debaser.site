@@ -52,6 +52,8 @@ const test = {
     let tick = 0; const own = performance.now; performance.now = () => (tick += 0.01);
     const film = (root, way, hearth, p) => {
       tick = 1000; const me = side(root, { hearth, plants: p, before: (L) => { try { L('cyclical/glow.ts').GLOW.on = false; } catch { /* code from before it */ } } }), g = [], keep = () => { const px = me.draw(); g.push([hearth ? wholeOf(me) : 0, hash(px)]); };
+      // (Not the far sparks of dead suns: they were made smaller after it, 2026-12-25, `check-omega-one-shell.cjs`; on neither side.)
+      me.L('starfieldplus/draw-ends.ts').GLIDE.on = false;
       // (Asked for as the page does: the settings' own reader lets no `layer` by.)
       see(me, way); for (let k = 0; k < 4; k += 1) { me.step(); keep(); }
       into(me, dotOf(me, 'spiral', 1)); keep();
