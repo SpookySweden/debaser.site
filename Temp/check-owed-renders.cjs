@@ -1196,14 +1196,33 @@ test('WatchList: the number never counts an embed nobody knows to play, and does
       }),
     );
   assert.ok(list('loading', 2).includes('[ WATCH · 2 '), 'still asking: the two servers');
-  assert.ok(!list('loading', 2).includes('VIDSRC') && !list('loading', 2).includes('2EMBED'), 'still asking: no embed offered yet');
-  assert.ok(list('unavailable', 2).includes('[ WATCH · 2 '), list('unavailable', 2));
-  assert.ok(list('unavailable', 2).includes('2EMBED'), 'VidSrc has not got it: the fallbacks are offered');
-  assert.ok(list('available', 2).includes('[ WATCH · 3 '), list('available', 2));
-  assert.ok(list('available', 2).includes('VIDSRC') && list('available', 2).includes('2EMBED'), 'VidSrc has it: it, and the fallbacks beside it');
+  assert.ok(!list('loading', 2).includes('VIDSRC'), 'still asking: not offered yet');
+  assert.ok(list('unavailable', 2).includes('[ WATCH · 2 ') && !list('unavailable', 2).includes('VIDSRC'), 'VidSrc has not got it: the two servers');
+  assert.ok(!list('unavailable', 2).includes('NO SERVER HAS THIS.'), 'two servers have it');
+  assert.ok(list('available', 2).includes('[ WATCH · 3 ') && list('available', 2).includes('▶ VIDSRC'), 'VidSrc has it: listed and counted');
   assert.ok(list('available', 2, 604).includes('[ WATCH · 2 ') && !list('available', 2, 604).includes('VIDSRC'), 'the answer kept is about another title: still asking');
-  assert.ok(!list('loading', 0).includes('WATCH'), 'nothing known yet: no key');
-  assert.ok(list('unavailable', 0).includes('[ WATCH · 4 '), 'only the fallbacks: the key has to be there');
+  assert.ok(!list('loading', 0).includes('WATCH') && !list('loading', 0).includes('NO SERVER'), 'nothing known yet: no key, and nothing said');
+  assert.ok(list('unavailable', 0).includes('NO SERVER HAS THIS.') && !list('unavailable', 0).includes('WATCH'), 'nobody has it: said, once everybody has answered');
+  for (const dead of ['2EMBED', 'EMBED.SU', 'MULTIEMBED', 'AUTOEMBED']) assert.ok(!list('available', 2).includes(dead), `${dead} is not offered: it can't play here`);
+});
+test('WatchList: best first: the server on top while it has the pick, under VidSrc when it has not', () => {
+  const { WatchList } = require('./owed-render/components/KinoSources.js');
+  const order = (serversLast) => {
+    const html = visible(draw(el(WatchList, { sources: null, title: 'A Show', audio: null, serverCount: 1, serversLast, servers: el('p', null, 'HIS SERVER'), vidsrc: { kinoTitle: { type: 'tv', tmdbId: 603 }, season: 1, episode: 2 } }), { WatchList: slots(true), useVidsrcAvailable: slots({ type: 'tv', tmdbId: 603, state: 'available' }) }));
+    assert.ok(html.includes('▶ VIDSRC S1E2') && html.includes('HIS SERVER'), 'both listed, the episode named');
+    return html.indexOf('HIS SERVER') < html.indexOf('▶ VIDSRC');
+  };
+  assert.equal(order(false), true);
+  assert.equal(order(true), false);
+});
+test('VidSrc: its player gets the picked episode and no sandbox, which it refuses to start in', () => {
+  const { floatingForLink } = require('./owed-render/lib/watch/own-screen.js');
+  const { vidsrcTvEmbed } = require('./owed-render/lib/web/vidsrc-embeds.js');
+  const url = vidsrcTvEmbed(12609, 1, 2);
+  assert.equal(url, 'https://vidsrc.sh/embed/tv/12609/1/2');
+  const entry = floatingForLink({ url, kind: 'embed', title: 'x' }, 'x', 'https://debaser.site');
+  assert.equal(entry.player.src, url);
+  assert.equal(entry.player.sandbox, undefined);
 });
 test('WebMediaRow: third-party words are text, never markup', () => {
   const html = row({ ...FILM, title: '<img src=x onerror=alert(1)>' });
