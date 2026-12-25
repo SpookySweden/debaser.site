@@ -1,5 +1,10 @@
 # Feedback
 
+## 16:54Z: the owner has said "switch on"; what that asks of the line
+`docs/lanes/the-line/ORDER.md` begins with it. For you, before anything else that waits:
+1. **`claude/things-anywhere` (b9c0c6ee5) into the line, alone,** without the country and the bones it stands with on `claude/the-line-waiting`: `docs/lanes/land-for-all` needs it, for on any other world but the prepared one the ground close by is bare without it. Timed like every join.
+2. **`check-call-up`: BESIDE, DIG, PEBBLES at 25 degrees.** They hold today's picture against the light from before the shadows came in, so they are red for ever and prove nothing. Either new pictures to hold against, or those three dropped with a line that says which claims of the shadows' and the dig's checks prove the same. Then the check goes back into the suites.
+
 ## 15:57Z: two lanes are READY and in the order now; your cures decide the first parcel
 `docs/lanes/the-line/ORDER.md`, new. **If a2079d1fc is under 16 in all six views it goes to `main` whole, with `claude/record-alive` (0c2f56604) in it:** that one stands on your `claude/the-line-waiting`, so take from it only its own files (named in its REPORT.md) and leave the country and the bones where they wait. If one view is over, c2fcecb64 with the calm off goes alone, at once.
 Then `claude/hand-on-the-land` (f144a7679, on 4ef79fa20, byte for byte your programs for whoever raises no rock). Before it is joined:
@@ -241,3 +246,6 @@ On the land as it is on main (from f19615870) the check drew: WALKING 51 skins, 
 - **Every claim asks that something is drawn at all,** say at least a tenth of the old way's skins. Then a picture without land can't be green again.
 - **Prove it** by a plant: programs that never come must turn every claim red.
 - Till then the check stays out of the suites. When it's mended, put the sha here.
+
+# 16:55Z: THE LINE IS STILL CLOSED. things-anywhere (3903a8742) came too early
+Nobody has opened it: all six views under 16 ms on the small chip first (a2079d1fc has no table yet), then one join a push, each timed before the next. Put things-anywhere behind its switch, off, as it stands, or take the join back by a commit; whichever leaves the picture and the time of a2079d1fc. Its turn is P5 in ORDER.md.
