@@ -11,7 +11,8 @@
  *        veil        the veil mixed in over the picture              -> VEIL
  *        flash       half the cells flipped for one frame            -> JUMP
  *      and, rolled all the way into a galaxy and out again (which the clean engine does with its colours held: no COLOUR):
- *        oval        the galaxy left an oval on the web, not drawn from its own sky -> COLOUR
+ *        oval        the galaxy left as the map's grains on the web, not drawn from its own sky -> OWN (COLOUR till 2026-12-25: the grains have its light and colours too now)
+ *        dye         inside the galaxy everything in one green -> COLOUR
  *   3. the film is made (a PNG with its signature, more than one frame).
  * What the meter finds in the dive itself (the clock hand-over, the veil, the picked galaxy leaving the pointer) is not asserted
  * here: that is what it is for, and it is red on the engine as it stands until the dive is mended. Run it on any tree or commit:
@@ -58,7 +59,11 @@ const switched = run(['--nostrip', '--colours'], true);
 // (One at least: rolled in as far as a planet, the steady drive out never pauses, and STARFIELDPLUS steps off a planet only after one.)
 ok((switched.out.match(/^colours /gm) ?? []).length >= 1, `rolled all the way in, the meter looked at the switch\n${switched.out}`);
 ok(!/FAIL COLOUR:/.test(switched.out), `and the colours are held through them\n${switched.out}`);
-const oval = run(['--nostrip', '--plant', 'oval'], true);
-ok(oval.code === 1 && /FAIL COLOUR:/.test(oval.out), `plant oval: caught by COLOUR\n${oval.out}`);
-console.log(`  plant oval: ${oval.out.split('\n').find((line) => line.startsWith('FAIL COLOUR:')).slice(0, 200)}`);
-console.log(`ok: ${passed} things held (the meter passes a clean web stretch and catches ${Object.keys(PLANTS).length + 1} planted faults)`);
+ok(!/FAIL OWN:/.test(switched.out), `and on the web's side of them the galaxy is drawn from its own sky\n${switched.out}`);
+const WHOLE = { oval: 'OWN', dye: 'COLOUR' };
+for (const [plant, rule] of Object.entries(WHOLE)) {
+  const r = run(['--nostrip', '--plant', plant], true);
+  ok(r.code === 1 && new RegExp(`FAIL ${rule}:`).test(r.out), `plant ${plant}: caught by ${rule}\n${r.out}`);
+  console.log(`  plant ${plant}: ${r.out.split('\n').find((line) => line.startsWith(`FAIL ${rule}:`)).slice(0, 200)}`);
+}
+console.log(`ok: ${passed} things held (the meter passes a clean web stretch and catches ${Object.keys(PLANTS).length + Object.keys(WHOLE).length} planted faults)`);
