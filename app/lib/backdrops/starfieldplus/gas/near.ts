@@ -274,15 +274,19 @@ function gather(s: NearSight, from: number, to: number): void {
   grid(TOWER_GRID, ends, 81, (x, y, e, n, i, j) => {
     const o = read(x, y), t = cells[o + 3];
     if (t <= TOWER_FROM) return;
-    const strong = clamp01((t - TOWER_FROM) / (255 - TOWER_FROM)), top = 0.16 + 0.62 * strong + 0.16 * draw(i, j, 83), r0 = 0.36 + 0.22 * strong + 0.12 * draw(i, j, 84), dust = cells[o + 1] * 0.45;
+    const strong = clamp01((t - TOWER_FROM) / (255 - TOWER_FROM)), top = 0.16 + 0.62 * strong + 0.16 * draw(i, j, 83), r0 = 0.36 + 0.22 * strong + 0.12 * draw(i, j, 84), ice = cells[o], dust = cells[o + 1], deck = topOf(ice);
+    // (It is white where its fresh ice has risen clear of the deck; down in it, it is of the deck's own stuff. White all the way down it showed as pale scraps between the heads it stands among.)
+    const fresh = (z: number): number => { const f = clamp01((z - deck) / 0.28 + 0.45); return f * f * (3 - 2 * f); };
     let z = -0.92, a = draw(i, j, 85) * 6.283, ce = e, cn = n;
     for (let k = 0; k < 9 && z < top; k += 1) {
       const up = clamp01((z + 0.92) / (top + 0.92)), r = r0 * (1.08 - 0.62 * up + 0.42 * clamp01((up - 0.72) / 0.28)) * (0.85 + 0.3 * draw(i, j, 90 + k));
       const under = z < -0.25 ? 0.7 : 1, lit = under * (1 - 0.35 * (z > 0 ? 0 : shaded(x, y, z)));
-      put(ce, cn, r, z, 0.9, 4, 205 + 45 * up, dust, lit, draw(i, j, 100 + k));
+      const f = fresh(z);
+      put(ce, cn, r, z, 0.9, 4, ice + (205 + 45 * up - ice) * f, dust * (1 - 0.55 * f), lit, draw(i, j, 100 + k));
       for (let q = 0; q < 4; q += 1) {
         const w = a + q * 1.57 + draw(i, j, 110 + k * 5 + q), b = r * (0.42 + 0.22 * draw(i, j, 150 + k * 5 + q));
-        put(ce + Math.cos(w) * r * 0.78, cn + Math.sin(w) * r * 0.78, b, z + r * (0.7 * draw(i, j, 190 + k * 5 + q) - 0.2), 0.95, 4, 210 + 40 * up, dust, lit, draw(i, j, 230 + k * 5 + q));
+        const zq = z + r * (0.7 * draw(i, j, 190 + k * 5 + q) - 0.2), g = fresh(zq);
+        put(ce + Math.cos(w) * r * 0.78, cn + Math.sin(w) * r * 0.78, b, zq, 0.95, 4, ice + (210 + 40 * up - ice) * g, dust * (1 - 0.55 * g), lit, draw(i, j, 230 + k * 5 + q));
       }
       z += r * 0.78; a += 1.1;
       ce += Math.cos(a) * r * 0.16; cn += Math.sin(a) * r * 0.16;
