@@ -15,12 +15,30 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/world-afar` | **in** (d83d6cdbe), behind its key |
 | `claude/fly-the-land` | **in**, by way of `main` (section 13) |
 | the keeper's cures (ORDER.md, row 0) | **in**, timed: 18.9 turning, the rest under 16 |
-| turning's cures (FEEDBACK 19:15Z) | the first **in** (sections 15, 16), waiting to be timed; drawing into the layer is ready; 360 layers next |
+| turning's cures (FEEDBACK 19:15Z) | the first **in** (sections 15, 16), waiting to be timed; drawing into the layer is ready on `claude/the-line-next` (section 17); 360 layers after it |
 | `claude/record-alive` | **in** (0c2f56604) |
 | P1, the first parcel for `main` | **ready** on `claude/the-line-p1` |
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
 | `claude/things-anywhere` | **in** (30d812a07), **on** for worlds without a packed list: section 14 |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 17. NEXT, waiting outside on `claude/the-line-next`: a skin drawn straight into its layer; and `main` with the land's memory limits
+**Not in the line yet:** the door takes nothing in whose price isn't known until the laptop's first row is there (FEEDBACK 22:25Z). **Please time it in turns with the line (e490198eb), all six views.** It is a push that goes in as it stands.
+**Kept:** all ten views, 0 cells differ, not by one step of 255. **What it saves, counted:**
+| For each skin that is made | before | now |
+|---|---|---|
+| copies from a sheet into a layer | 10, and 1 more for its cuts | **0** |
+| sheets cleared and drawn for cuts nobody reads (every level from 5 up) | 1 | **0** |
+| draws | 3 | 3 |
+
+The packed sheet is read for all three sizes, and rounded in between as the card rounds (`roundEven`), so the skin is the same byte for byte in software.
+**`main` taken in,** with the land's memory limited in bytes (`round/kept.ts`) and its stores laid out in orbit. Two things joined by hand:
+- **What stands there keeps its grown square:** a helper lets nothing go that the land in hand needs; here that holds for the things in hand too (`underThings` in `land-helper.ts`). Else a helper would throw out the square its trees grow on.
+- **The stores are laid out by a drawn cell,** for nothing is copied into them any more; FIRST counts it so, and still catches the fault planted for it.
+
+**Checks:** `npm run verify`; `check-choose-land` 16 of 16; `check-land-kept`, `check-things-anywhere`, `check-call-up`: all hold; `check-fly-the-land`: all hold, AWAY, CLOSED and ANY too; `check-hand-lake` all but RIVER, red by one place as before (NOBODY has its new measure). `check-record-alive`: all hold but WASTE, which judged nothing: a file of another bench isn't here.
+**A thing to know:** a helper that makes things holds the drawn land of up to 40 grown squares besides (`lands`), outside the new limit. Not measured.
+**After it: `LAYERS` 360.** One number in `round.ts`. Counted: 4 in 100 more skins made while turning, 12 while turning fast, for some 50 MB.
 
 ## 16. The first cure mended: whole where it always was; and check-call-up holds again
 **Please time this push instead of 967d9326f,** turning and the fall, against 18.9 and 13.8: it asks for as many squares, only the look between them is set better. For the one who guards the views: `boards/15-turning/` is drawn anew (before left, now right).
