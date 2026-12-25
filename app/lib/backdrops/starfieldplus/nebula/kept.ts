@@ -15,7 +15,7 @@ import { mix } from '../../engine';
 import { newSeen, see, type Eye } from '../../seeing/layers';
 import { onPage } from '../on-page';
 import { seeded } from '../universe';
-import { look, newTold, OWN, paleAt } from './march';
+import { lentBy, look, newTold, OWN, paleAt } from './march';
 import type { Volume } from './volume';
 
 /** Where a tile lies, in the block's own places: the way it faces (`n`), its right and its up; how far off its middle plane is (0: endlessly, a way and not a place), and which part of that plane it covers (`plane` 1 off). */
@@ -115,6 +115,9 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
     look(c.v, c.on, c.x, c.y, c.z, dx, dy, dz, aside, told, long);
     if (told.n === 0) continue;
     let [r, g, b, pr, pg, pb] = [0, 0, 0, 1, 1, 1];
+    // (How much of a dark one's light a dead sun beside it can lend, and how much of what is seen along this line is its own.)
+    const lent = c.v.kind === 'dark' ? lentBy(c.v.guests) : 0;
+    let [mine, both] = [0, 0];
     const off = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
     eye.dusty.natural = DUSTY.natural + (DUSTY.far - DUSTY.natural) * drawnOff(off);
     // (Its slabs from the farthest to the nearest, each as the layer sees it.)
@@ -124,6 +127,11 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
       g = g * seen.passG + seen.g;
       b = b * seen.passB + seen.b;
       const there = Math.max(seen.r, seen.g, seen.b) + 0.15 * (1 - seen.passG);
+      if (lent > 0) {
+        const shines = Math.max(seen.r, seen.g, seen.b);
+        mine = mine * seen.passG + shines * told.own[q];
+        both = both * seen.passG + shines;
+      }
       nears = nears * seen.passG + there / Math.max(0.02, told.at[q] * (c.size ?? 1));
       much_ = much_ * seen.passG + there;
       pr *= seen.passR;
@@ -141,7 +149,7 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
     const own = Math.max(r, g, b);
     light = light * through + own;
     held = held * through + own * lightAt(off);
-    left = left * through + own * lightAt(off) * (pale === 1 ? 1 : pale ** OWN);
+    left = left * through + own * lightAt(off) * paledBy(round, pale, off, lent, both > 0 ? mine / both : 1);
     opened = opened * through + own * eyeAt(off);
   }
   // (How bright it is goes by its logarithm, `INK`; its colour is its own till it burns out.)
@@ -160,6 +168,14 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
   return out;
 }
 const sighted = newSight();
+/**
+ * What is left of a dark cloud's light on a line, `own` of it its own: that goes by the power `OWN` of how near one is, what a dead sun lends it (`lent`) as its dust does, by the first. In the sky round you all of it is reckoned here;
+ * a picture from outside is laid by `strengthOf(lent)` as a whole (`live.ts`), and here only what is its own is taken down by the rest.
+ */
+function paledBy(round: boolean, pale: number, off: number, lent: number, own: number): number {
+  if (lent === 0) return pale === 1 ? 1 : pale ** OWN;
+  return round ? pale ** (OWN - (OWN - 1) * lent * (1 - own)) : paleAt(off) ** ((OWN - 1) * lent * own);
+}
 /** One cloud in a look: its block, which of its suns burn, and where it is looked at from, in its own places. */
 export type Seen = { readonly v: Volume; readonly on: readonly boolean[]; readonly x: number; readonly y: number; readonly z: number; /** Half its block, in the measure `near` is told in (1: its own). */ readonly size?: number };
 /** How unlike each other (light and what is hidden, 0 to 1) the dots round a dot may be for it to be what lies between them, and not looked at itself. */

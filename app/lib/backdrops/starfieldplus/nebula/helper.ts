@@ -21,13 +21,13 @@ import type { Kind } from '../../cyclical/layout';
 import type { Making } from './makers';
 import { makeNebula } from './makers';
 import { AIR, grainBySlices } from './march';
-import { lightVolume, type NebulaKind, type Volume } from './volume';
+import { lightVolume, type Lamp, type NebulaKind, type Volume } from './volume';
 import { joined, paint, type Seen, type Frame, type Inks, type Tile } from './kept';
 
 /** One cloud's block, by name and by how fine it is. */
 export type Block = { readonly name: string; readonly side: number; readonly making: Making };
 /** One cloud of a look: its block, its age, which of its suns burn, and where it is looked at from (in its own places). */
-export type Part = { block: Block; age: number; on: boolean[]; x: number; y: number; z: number; size?: number };
+export type Part = { block: Block; age: number; on: boolean[]; x: number; y: number; z: number; size?: number; /** Lamps that shine on it for a while (`volume.ts` guests). */ guests?: readonly Lamp[] };
 /** A galaxy as the deal needs it, in plain numbers: which map its gas is, its suns, and their lives. */
 export type Galaxy = { readonly field: Pick<Field, 'kind' | 'seed' | 'radius' | 'stage'>; readonly suns: readonly DealSun[]; readonly from: number; readonly to: number; readonly lives: readonly (readonly SunLife[])[]; readonly seed: number; /** Its suns' whole book, where they live by one: its gas is spent as they are born, and its clouds are its crowds' (`cyclical/purse.ts`). */ readonly told?: { readonly book: Book; readonly fate: Fate } };
 export type ToHelper =
@@ -104,17 +104,17 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
     still();
     const wanted = new Set(msg.parts.map((p) => nameOf(p.block)));
     const all: Seen[] = [];
-    for (const { block, age, on, x, y, z, size } of msg.parts) {
+    for (const { block, age, on, x, y, z, size, guests } of msg.parts) {
       const name = nameOf(block);
       const mine = kept.get(name) ?? put(name, yield* making(block), wanted);
       // (Asked for: to the end of the line of those that may go.)
       kept.delete(name);
       kept.set(name, mine);
-      const lit = `${age}/${on.map(Number).join('')}`;
+      const lit = `${age}/${on.map(Number).join('')}${(guests ?? []).map((g) => `/${g.x},${g.y},${g.z},${g.heat},${g.power}`).join('')}`;
       if (mine.lit !== lit) {
         // (Dropped half way, it is lit for no age.)
         mine.lit = '';
-        yield* lightVolume(mine.block, age, (k) => on[k]);
+        yield* lightVolume(mine.block, age, (k) => on[k], guests);
         mine.lit = lit;
       }
       still();
