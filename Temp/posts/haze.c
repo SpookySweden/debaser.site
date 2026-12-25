@@ -21,7 +21,8 @@ extern u8 __heap_base;
 #define MAX wasm_f32x4_pmax
 #define ABS wasm_f32x4_abs
 #define SEL wasm_v128_bitselect
-static f32 *P, *TABLE, *STEP, *SKY; static i16 *MAP[4]; static u8 *FOLD; static u32 *PIX; static i32 SKYROOM;
+/* (UPTO: four numbers more a line: how much dust there is up to four distances, so that a sun is dimmed by what lies before it and by nothing else.) */
+static f32 *P, *TABLE, *STEP, *SKY, *UPTO; static i16 *MAP[4]; static u8 *FOLD; static u32 *PIX; static i32 SKYROOM;
 static u32 top_;
 static u32 room(u32 bytes) { const u32 at = (top_ + 63) & ~63u; top_ = at + bytes; return at; }
 /** Rooms, once: the numbers, the heart's table, the pattern, the maps at four finenesses (eight small numbers a place), the folds. */
@@ -33,11 +34,11 @@ __attribute__((export_name("open"))) i32 open_(void) {
 static u32 base_;
 /** ...and by the window: what each line saw (`many` of them), the picture. */
 __attribute__((export_name("window"))) i32 window_(i32 many, i32 cells) {
-  if (!base_) base_ = top_; top_ = base_; const u32 a = room((u32)many * 16 + 64), b = room((u32)cells * 4 + 64);
+  if (!base_) base_ = top_; top_ = base_; const u32 a = room((u32)many * 16 + 64), b = room((u32)cells * 4 + 64), u_ = room((u32)many * 16 + 64);
   const u32 have = __builtin_wasm_memory_size(0) * 65536u; if (top_ > have && __builtin_wasm_memory_grow(0, (top_ - have + 65535) >> 16) == (u32)-1) return 0;
-  SKY = (f32 *)a; PIX = (u32 *)b; SKYROOM = many; return 1;
+  SKY = (f32 *)a; PIX = (u32 *)b; UPTO = (f32 *)u_; SKYROOM = many; return 1;
 }
-__attribute__((export_name("at"))) i32 at_(i32 what) { return what == 0 ? (i32)P : what == 1 ? (i32)TABLE : what == 2 ? (i32)STEP : what == 3 ? (i32)MAP[0] : what == 4 ? (i32)FOLD : what == 5 ? (i32)SKY : (i32)PIX; }
+__attribute__((export_name("at"))) i32 at_(i32 what) { return what == 0 ? (i32)P : what == 1 ? (i32)TABLE : what == 2 ? (i32)STEP : what == 3 ? (i32)MAP[0] : what == 4 ? (i32)FOLD : what == 5 ? (i32)SKY : what == 7 ? (i32)UPTO : (i32)PIX; }
 /** The coarser maps out of the finest: each place the mean of four. */
 __attribute__((export_name("coarser"))) void coarser(void) {
   for (i32 k = 1; k < 4; k += 1) { const i32 n = SIDE >> k, was = n * 2; for (i32 y = 0; y < n; y += 1) for (i32 x = 0; x < n; x += 1) for (i32 c = 0; c < 8; c += 1) { const i16 *q = MAP[k - 1] + ((y * 2) * was + x * 2) * 8 + c; MAP[k][(y * n + x) * 8 + c] = (i16)((q[0] + q[8] + q[was * 8] + q[was * 8 + 8] + 2) >> 2); } }
@@ -112,7 +113,7 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
     // The heart: how near the line passes it, and what still comes through before it and behind it.
     const V th = wasm_f32x4_neg(ADD(ADD(MUL(Ox, dx), MUL(Oy, dy)), MUL(Oz, dz))), h0 = SUB(th, F(0.035)), h1 = ADD(th, F(0.035)); V seen0 = one, seen1 = one;
     V tau = zero, T = one, sO = zero, sM = zero, sY = zero, sF = zero, sG = zero, sD = zero; V Y0 = ADD(Oy, MUL(dy, t)), e0 = expOf(MUL(ABS(Y0), F(-1 / OLD_)));
-    V go = wasm_f32x4_lt(t, t1); V m[4] = {zero, zero, zero, zero};
+    V up0 = zero, up1 = zero, up2 = zero, up3 = zero; V go = wasm_f32x4_lt(t, t1); V m[4] = {zero, zero, zero, zero};
     for (i32 s = 0; s < 160 && wasm_v128_any_true(go); s += 1) {
       WORK += 1;
       // As long as a share of the way so far, and never past the next of a few heights that are the galaxy's own (thin near its middle, wide where there is little): so what is asked for stands still in the galaxy as the
@@ -149,6 +150,9 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
       const V clear = clamp01(MUL(SUB(mid, F(0.02)), F(14)));
       const V gas = MUL(MUL(MUL(mG, cG), lump), clear), young = MUL(MUL(mY, cY), MUL(lit, clear)), fire = MUL(MUL(mF, cY), MUL(MUL(lit, lit), clear)), d = MUL(gas, thickness), T1 = expOf(wasm_f32x4_neg(ADD(tau, d))), Tm = MUL(ADD(T, T1), half);
       sO = ADD(sO, MUL(MUL(mO, cO), Tm)); sM = ADD(sM, MUL(MUL(mM, cY), Tm)); sY = ADD(sY, MUL(young, Tm)); sF = ADD(sF, MUL(fire, Tm)); sG = ADD(sG, MUL(MUL(gas, mC), Tm)); sD = ADD(sD, MUL(gas, Tm));
+      { const V step_ = DIV(d, MAX(long_, F(1e-6)));
+#define UPTO_(u, at) u = ADD(u, MUL(step_, MAX(zero, MIN(long_, SUB(F(at), t)))))
+        UPTO_(up0, 0.07f); UPTO_(up1, 0.2f); UPTO_(up2, 0.5f); UPTO_(up3, 1.2f); }
       tau = ADD(tau, d); T = T1;
       seen0 = SEL(T, seen0, wasm_v128_and(go, wasm_f32x4_lt(next, h0))); seen1 = SEL(T, seen1, wasm_v128_and(go, wasm_f32x4_lt(t, h1)));
       t = next; Y0 = Y1; e0 = e1; go = wasm_v128_and(go, wasm_v128_and(wasm_f32x4_lt(t, SUB(t1, F(1e-5))), wasm_f32x4_lt(tau, F(4.5))));
@@ -168,6 +172,7 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
     V out[4]; const V heart[3] = {hr, hg, hb};
     for (i32 q = 0; q < 3; q += 1) { V v = MUL(c[q], k_); v = ADD(v, MUL(MUL(F(P[28 + q]), cold), MAX(zero, SUB(one, MUL(v, F(1.2)))))); v = MUL(v, F(200)); v = ADD(v, MUL(heart[q], MAX(zero, SUB(one, MUL(v, F(1 / 420.0)))))); out[q] = v; } out[3] = tau;
     const V a = wasm_i32x4_shuffle(out[0], out[1], 0, 4, 1, 5), b = wasm_i32x4_shuffle(out[2], out[3], 0, 4, 1, 5), e = wasm_i32x4_shuffle(out[0], out[1], 2, 6, 3, 7), g = wasm_i32x4_shuffle(out[2], out[3], 2, 6, 3, 7);
+    { f32 u0[4], u1[4], u2[4], u3[4]; wasm_v128_store(u0, up0); wasm_v128_store(u1, up1); wasm_v128_store(u2, up2); wasm_v128_store(u3, up3); f32 *to = UPTO + (y * W + x0) * 4; for (i32 q = 0; q < 4 && x0 + q < W; q += 1) { to[q * 4] = u0[q]; to[q * 4 + 1] = u1[q]; to[q * 4 + 2] = u2[q]; to[q * 4 + 3] = u3[q]; } }
     f32 *at = SKY + (y * W + x0) * 4; const V r4[4] = {wasm_i64x2_shuffle(a, b, 0, 2), wasm_i64x2_shuffle(a, b, 1, 3), wasm_i64x2_shuffle(e, g, 0, 2), wasm_i64x2_shuffle(e, g, 1, 3)}; for (i32 q = 0; q < 4 && x0 + q < W; q += 1) wasm_v128_store(at + q * 4, r4[q]);
   }
 }

@@ -178,7 +178,7 @@ const GRAIN = { most: 4500, near: 0.012, far: 0.25, behind: 0.8 };
 /** How bright a picture leaves the eye as it is, how much of what is over or under that it makes up for (all: 1), and how far it closes and opens. */
 const EYE = { rests: 0.155, much: 0.68, least: 0.45, most: 2.2 };
 /** What the last march had: how many lines, how many dots one stands for, and (four numbers a line) its colour and how much gas is before it. */
-export const seenThrough = { W: 0, H: 0, by: 1, sky: null as Float32Array | null };
+export const seenThrough = { W: 0, H: 0, by: 1, sky: null as Float32Array | null, /** (Four numbers a line: how much dust there is up to 0.07, 0.2, 0.5 and 1.2 of the galaxy's radius.) */ upto: null as Float32Array | null };
 /**
  * One picture of it over what is there. `every`: a line of sight for so many dots, each way; `turns`: only every second row of lines anew, the others as the last picture had them (1 and 2, in turn); 3: nothing has moved, none anew.
  * `share`: how much of it, 0 to 1; `near`: how far one has come into it, 0 to 1 (`LOOK`); `veil`: how much of what is there goes for it; `moves`: how far the view has turned and the eye has gone since the last picture (`mend` in the kernel's source).
@@ -219,7 +219,7 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   picture.set(pixels.length === w * h ? pixels : pixels.subarray(0, w * h));
   k.lay(w, h, W, H, every, share, ground >>> 0, veil, opens);
   pixels.set(picture);
-  Object.assign(seenThrough, { W, H, by: every, sky: new Float32Array(buffer, k.at(5), W * H * 4) });
+  Object.assign(seenThrough, { W, H, by: every, sky: new Float32Array(buffer, k.at(5), W * H * 4), upto: new Float32Array(buffer, k.at(7), W * H * 4) });
   return true;
 }
 function shifted(P: Float32Array, W: number, H: number, w: number, h: number, every: number): void {
