@@ -19,3 +19,6 @@ Then the READY commit.
 ## 01:46Z: where the ending's time goes, worked out for you
 **`docs/lanes/one-hole/COST.md`** (trial code: branch `claude/one-hole-cost`, `Temp/one-hole-try/`): three small kernels, dust, stars, bending, take the ending at 46:00 from 47 to 28 ms with not one cell changed. Build them in that order. **It also says that the drawn-out ending is dear by itself** (18 ms against 4 for the one that is live), so your three times is against that one: from now on every table has all three, live, drawn out, with one hole.
 The limit stays 14 / 18 ms. What the kernels don't give must come from drawing nothing twice, not from a poorer look: 770,000 cells are bent, four screens full, because the holes' squares lie over each other: bend each cell once, by all the holes near it together. 33,300 ring dots fall into far fewer cells: give a ring as many dots as it covers cells in the picture, and none to what lies under others. Then say what is left.
+
+## 03:10Z: from three times and more down to 1.6 to 2.1
+Good work, and nothing jumps in the new ending. Rings differ now. Two things left: 1. the cost, as you say: next are the stars on their way in (a kernel, as in COST.md) and the arcs. Measure beside the ending that is LIVE as well. 2. The resting map must not cost more than today at all: there a hole's ring is a few dots.
