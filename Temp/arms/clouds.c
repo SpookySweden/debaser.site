@@ -61,8 +61,8 @@ static inline V folds1(i32 k, V x, V y, V z) {
 }
 /** The folds as fine as `fine` (0: the finest; between two finenesses, evenly). */
 static inline V foldsOf(f32 fine, V x, V y, V z) {
-  if (fine <= 0) return folds1(0, x, y, z); if (fine >= FINE - 1) { const V c = folds1(FINE - 1, x, y, z); const f32 g = fine - (FINE - 1); return g <= 0 ? c : g >= 1 ? F(0.5f) : ADD(c, MUL(SUB(F(0.5f), c), F(g))); }
-  const i32 k = (i32)fine; const f32 g = fine - k; const V a = folds1(k, x, y, z); return g < 0.02f ? a : ADD(a, MUL(SUB(folds1(k + 1, x, y, z), a), F(g)));
+  if (fine <= 0) return folds1(0, x, y, z); if (fine >= FINE - 1) { const f32 g = fine - (FINE - 1); if (g >= 1) return F(0.5f); const V c = folds1(FINE - 1, x, y, z); return g <= 0 ? c : ADD(c, MUL(SUB(F(0.5f), c), F(g))); }
+  const i32 k = (i32)fine; /* (Over from one to the other in the middle third of the way: elsewhere one is enough.) */ f32 g = (fine - k - 0.33f) * 3; if (g >= 1) return folds1(k + 1, x, y, z); g = g <= 0 ? 0 : g * g * (3 - 2 * g); const V a = folds1(k, x, y, z); return g < 0.02f ? a : ADD(a, MUL(SUB(folds1(k + 1, x, y, z), a), F(g)));
 }
 static inline f32 log2_(f32 v) { union { f32 f; i32 i; } b; b.f = v; const f32 e = (f32)((b.i >> 23) - 127); b.i = (b.i & 0x7fffff) | 0x3f800000; const f32 m = b.f - 1; return e + m * (1.4249f + m * (-0.5890f + m * 0.1641f)); }
 static inline V smooth(f32 a, f32 b, V x) { const V t = MIN(MAX(MUL(SUB(x, F(a)), F(1 / (b - a))), F(0)), F(1)); return MUL(MUL(t, t), SUB(F(3), ADD(t, t))); }
@@ -147,10 +147,10 @@ EXPORT("clouds") void clouds(i32 w, i32 h, i32 many) {
     const f32 dot = P[17 + 10] * SIDE / big; c->step = big > P[28] ? 4 : big > P[29] ? 2 : 1; if (c->step > P[25]) c->step = (i32)P[25]; const f32 cells = 1.05f * dot * (c->step > 1 ? c->step * 0.6f : 1); c->fine2 = P[26] > 0 ? 0 : log2_(cells > 0.01f ? cells : 0.01f); c->fine1 = P[26] > 0 ? 0 : c->fine2 - 0.9f; if (c->fine2 < 0) c->fine2 = 0; if (c->fine1 < 0) c->fine1 = 0;
     c->small = P[30] * (1 - smooth1(0.6f, 2.6f, c->fine2 + 1.75f));
     // Which cuts one looks at squarely.
-    { const f32 l = 1 / __builtin_sqrtf(DOT3(c->o, c->o) + 1e-9f); f32 s1 = 0, s2 = 0; for (i32 k = 0; k < 7; k += 1) { f32 u = __builtin_fabsf(DOT3(c->o, AXES[k])) * l; u = (u - 0.8f) / 0.2f; u = u > 0 ? u * u : 0; c->cut[k] = u; s1 += u; } for (i32 k = 0; k < 7; k += 1) { c->cut[k] /= s1; if (c->cut[k] < 0.01f) c->cut[k] = 0; s2 += c->cut[k] * c->cut[k]; } s2 = 1 / __builtin_sqrtf(s2); for (i32 k = 0; k < 7; k += 1) c->cut[k] *= s2; }
+    { const f32 l = 1 / __builtin_sqrtf(DOT3(c->o, c->o) + 1e-9f); f32 s1 = 0, s2 = 0; for (i32 k = 0; k < 7; k += 1) { f32 u = __builtin_fabsf(DOT3(c->o, AXES[k])) * l; u = (u - 0.8f) / 0.2f; u = u > 0 ? u * u : 0; c->cut[k] = u; s1 += u; } for (i32 k = 0; k < 7; k += 1) { c->cut[k] = c->cut[k] / s1 - 0.1f; if (c->cut[k] <= 0) c->cut[k] = 0; s2 += c->cut[k] * c->cut[k]; } s2 = 1 / __builtin_sqrtf(s2); for (i32 k = 0; k < 7; k += 1) c->cut[k] *= s2; }
     c->s[0] = q[8]; c->s[1] = q[9]; c->s[2] = q[10]; c->did = 0;
     // Its two shelves, and how much on each.
-    f32 s = (log2_(far > 2e-4f ? far : 2e-4f) + 12.3f) * (SHELVES / 14.5f); s = s < 0 ? 0 : s > SHELVES - 1.01f ? SHELVES - 1.01f : s; const i32 k = (i32)s; const f32 p = smooth1(0, 1, s - k); NEXT[n * 2] = FIRST[k]; FIRST[k] = n * 2; PART[n * 2] = 1 - p; NEXT[n * 2 + 1] = FIRST[k + 1]; FIRST[k + 1] = n * 2 + 1; PART[n * 2 + 1] = -p; n += 1; if (n >= MOST) break;
+    f32 s = (log2_(far > 2e-4f ? far : 2e-4f) + 12.3f) * (SHELVES / 14.5f); s = s < 0 ? 0 : s > SHELVES - 1.01f ? SHELVES - 1.01f : s; const i32 k = (i32)s; f32 p = smooth1(0.12f, 0.88f, s - k); NEXT[n * 2] = FIRST[k]; FIRST[k] = n * 2; PART[n * 2] = 1 - p; NEXT[n * 2 + 1] = FIRST[k + 1]; FIRST[k + 1] = n * 2 + 1; PART[n * 2 + 1] = -p; n += 1; if (n >= MOST) break;
   }
   DRAWN = n; for (i32 k = 0; k <= SHELVES; k += 1) for (i32 lit = 1; lit >= 0; lit -= 1) for (i32 e = FIRST[k]; e >= 0; e = NEXT[e]) { One *c = &ONES[e >> 1]; if (c->lit != lit || PART[e] == 0) continue; if (!c->did) { /* (Round in a ring: a cloud is on two neighbouring shelves, so what was asked long ago is done with.) */ const i32 per = 4 / c->step, room_ = (((c->tw * per + 4) & ~3) * (c->th * per + 1) * (c->lit ? 2 : 1) + 11) & ~3; if (used + room_ > NODES) used = 0; c->node = used; used += room_; torn(c, w4, w4 - 1); c->did = 1; } laid(c, w4, w4, h4, PART[e]); }
   // (How far off what hides stands: the mean, by what each hides.)
