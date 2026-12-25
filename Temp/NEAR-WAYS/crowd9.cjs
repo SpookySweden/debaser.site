@@ -7,7 +7,7 @@ if (process.env.FLEET !== '1') { console.log('only on GitHub'); process.exit(1);
 const [how, what, runs, atOnce, spin] = process.argv.slice(2), file = `Temp/check-omega-near-ways-${how}.cjs`;
 let t = fs.readFileSync('Temp/check-omega-near-ways.cjs', 'utf8');
 const was = "stand('middle', { ...small, w: 600, h: 323 }), V = T.K.at('starfieldplus/nebula/live'), Ke = T.K.at('starfieldplus/nebula/kept'); inGulf(T, 60);";
-if (t.split(was).length !== 2) throw new Error('claim 9 has moved');
+if (how === 'fixed' && t.split(was).length !== 2) throw new Error('claim 9 has moved');
 if (how === 'fixed') t = t.replace(was, () => was.replace('h: 323 }', 'h: 323, fixed: true }'));
 fs.writeFileSync(file, t);
 const mine = how === 'probe' ? [require('node:path').join(__dirname, 'probe9.cjs'), what] : null;
