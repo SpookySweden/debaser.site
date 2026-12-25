@@ -16,3 +16,11 @@ Then a new film.
 
 ## 23:10Z: what comes after the engine step
 **`docs/lanes/web-hairs/BEYOND.md`** is new: four steps beyond the target, each from a cause, with costs and checks. In its order: knots light up, galaxies light the gas near them, the web gathers under one's eyes, the rope's hot skin. They come after your engine step AND after the new film the last feedback asks for (galaxies by their own light): the film in the branch is still the old one. Go through each new film with a count of single bright cells per picture before you call it free of pops.
+
+## 01:47Z: the lives are right, the second film isn't
+**Right:** `stills/lights.png`: the web dim at 14:00, lit from the knots outward later; no galaxy is switched on any more. Keep that.
+**The second film goes back before anybody sees it.** Gone through picture by picture:
+1. **It flies faster than the web can follow.** From about 8 to 11 s one sees nothing but coarse grain: the finer patch isn't there yet, and the coarser one is already too near. Then it comes at once: 9,676 cells change in one picture at 9.60 s (its neighbours have about 170) and 11,623 at 11.00 s. Law: the view never goes deeper than the finest patch that is ready can bear (a dot of it at most a cell and a half apart on a rope); a patch that comes late grows in over a second and a half, point by point. Say how fast one may roll on this machine and what is made ahead in which order.
+2. **The ropes have lost their light and their crispness.** Beside the first film's rope (`stills/rope.png`) these are dull and dusty. The lives of the galaxies must not dim the gas that much: by day (17:00 to 30:00) a rope looks at least as it does in `rope.png`: gold where strands lie thick, black right beside it.
+3. From 2 to 8 s the picture hardly moves: that's the film waiting. A film is one even roll from far to near and back again.
+Your check must see what I saw: any single picture in which more cells change than twice in the pictures beside it, and any stretch in which the picture is mere grain.
