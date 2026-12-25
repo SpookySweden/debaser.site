@@ -9,6 +9,7 @@ import { omegaDoor } from './cyclical/block-door';
 import { galaxyMade, galaxySeed, makeAhead, rememberGalaxy, specOfDot, workAhead } from './cyclical/galaxies';
 import { dive, galaxyValues, type OmegaState } from './cyclical/dive';
 import { mix, pixel, type EngineEnv, type Palette } from './engine';
+import { Book } from './fly-the-land-book';
 import { CARE, lastHand, letGo } from './last-hand';
 import type { LandHand, LandKey } from './fly-the-land';
 import { file, things as thingsOf } from './fly-the-land-file';
@@ -46,13 +47,14 @@ const N = SIDE * SIDE;
 /* ---- The files. One is a number (how long its head is), the head as text, and a gzipped body: `Temp/round-ground/pack.cjs` says how squares lie in it. */
 type Head = [name: string, lines: number, knots?: number, along?: number, skew?: number, over?: number];
 type Place = { at: Three; height: number; yaw: number; sun: Three; world: { body: Parameters<typeof makeWorld>[0]; sun: { heat: number }; seed: number; age: number } };
-/** The squares of one file, each made of its bytes when it is first asked for. */
-function squaresIn(heads: readonly Head[], a: ArrayBuffer): Map<string, () => Square> {
-  const b = new Uint8Array(a), M = heads.length, C = 34, out = new Map<string, () => Square>(), zig = (v: number): number => (v & 1 ? -(v + 1) / 2 : v / 2);
+/** The squares of one file, each made of its bytes when it is first asked for; null while the file is closed. */
+function squaresIn(heads: readonly Head[], book: Book): Map<string, () => Square | null> {
+  const M = heads.length, C = 34, out = new Map<string, () => Square | null>(), zig = (v: number): number => (v & 1 ? -(v + 1) / 2 : v / 2);
   let at = M * (N * 5 + C * C);
   const lines = heads.map(([, many]) => { const from = at; at += many * 8; return from; });
   const layers = heads.map(([, , knots]) => { const from = at; if (knots !== undefined) at += N * 9 + knots * 8; return from; });
   heads.forEach(([name, many, knots, along = 0, skew = 0, over = 0], m) => out.set(name, () => {
+    const a = book.page(); if (a === null) return null; const b = new Uint8Array(a);
     const [l, f, i, j] = name.split('/').map(Number), q = ((2 / 4 ** l) * RADIUS) / CORE / 64, z = new Int32Array(N), h = new Float32Array(N), wet = new Uint8Array(N), W = 5 * M * N + m * C * C;
     for (let k = 0; k < N; k += 1) {
       const x = k % SIDE, y = (k - x) / SIDE;
@@ -103,9 +105,13 @@ function mapIn(heads: readonly MapHead[], a: ArrayBuffer): (name: string) => OnM
   };
 }
 
+/** The square of level 8 a finer one lies in; any other itself. */
+const rootOf = (name: string): string => { const l = Number.parseInt(name, 10); if (l <= 8) return name; const [, f, i, j] = name.split('/').map(Number), d = 4 ** (l - 8); return nameOf(8, f, Math.floor(i / d), Math.floor(j / d)); };
+
 /** The land as the drawer asks for it: out of the files, else grown, and under them made finer. How many it holds is bounded: the oldest go first, and are made again. */
 export class Files implements Source {
-  private packed = new Map<string, () => Square>();
+  private packed = new Map<string, () => Square | null>();
+  private readonly books: Book[] = [];
   private readonly made = new Kept(KEPT);
   /** What isn't in the files: made as it is asked for, its record with it. A level comes in whole there. */
   private deep: RecordLand | null = null;
@@ -113,27 +119,30 @@ export class Files implements Source {
   private readonly lies: ((name: string) => OnMap | null)[] = [];
   get told(): { grown: number; asked: number } { return { grown: this.deep?.told.came ?? 0, asked: this.deep?.told.want ?? 0 }; }
   get failed(): string | null { return this.deep?.failed ?? null; }
-  add(more: Map<string, () => Square>): void { for (const [n, f] of more) this.packed.set(n, f); }
+  add(heads: readonly Head[], f: { body: ArrayBuffer; unpack: () => Promise<ArrayBuffer> }): void { const book = new Book(f.body, f.unpack); this.books.push(book); for (const [n, make] of squaresIn(heads, book)) this.packed.set(n, make); }
+  /** Files nobody reads any more are closed. */
+  tidy(after?: number): void { for (const b of this.books) b.tidy(after); }
   map(of: (name: string) => OnMap | null): void { this.lies.push(of); }
   /** From now on the rest is grown, by two threads. `shares`: what the prepared world's own record begins with; null: told from above. */
   grow(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null): void { if (this.deep === null && boot !== null) this.deep = new RecordLand(world, shares, { get: (l, f, i, j) => this.filed(nameOf(l, f, i, j)), ask: () => undefined }, boot.startRecord, 2, undefined, this.made); }
   end(): void { this.deep?.end(); this.deep = null; this.made.clear(); }
   /** One of the files' own. */
   private filed(name: string): Square | null {
-    const pack = this.packed.get(name); if (pack === undefined) return null; const had = this.made.get(name); if (had !== null) return had; const S = pack();
+    const pack = this.packed.get(name); if (pack === undefined) return null; const had = this.made.get(name); if (had !== null) return had; const S = pack(); if (S === null) return null;
     for (const of of this.lies) { const on = of(name); if (on !== null) Object.assign(S, on); }
     return this.made.set(name, S);
   }
   get(l: number, f: number, i: number, j: number): Square | null {
-    if (l <= 8) return this.deep === null ? this.filed(nameOf(l, f, i, j)) : this.deep.get(l, f, i, j);
-    const name = nameOf(l, f, i, j), had = this.made.get(name); if (had !== null) return had;
+    const name = nameOf(l, f, i, j); if (l <= 8) return this.deep === null || this.packed.has(name) ? this.filed(name) : this.deep.get(l, f, i, j);
+    const had = this.made.get(name); if (had !== null) return had;
     const up = this.get(l - 1, f, i >> 2, j >> 2); return up === null ? null : this.made.set(name, finerOf(up, i, j));
   }
   /** What is wanted now, the first the most. */
   ask(names: readonly string[]): void {
     // (Another world's six coarsest squares before all else, seen or not: with them comes its small sheet.)
     if (!this.told_) { this.told_ = this.packed.size > 0 || this.deep?.has(ROOTS[5]) === true; if (!this.told_) names = [...ROOTS, ...names.filter((n) => !ROOTS.includes(n))]; }
-    this.deep?.ask(names);
+    // (What a file has is never grown: closed, it is there again in a moment.)
+    this.deep?.ask(names.filter((n) => !this.packed.has(rootOf(n))));
   }
   private told_ = false;
   /** The finest level there is of a place. */
@@ -243,9 +252,9 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     const [first, inks, onMap] = await Promise.all([file('ball.bin'), file('paper.bin'), file('map.bin')]), told = JSON.parse(first.head) as { place: Place; heads: Head[]; more: string[]; things: string; shares: string };
     const { body, sun, seed, age } = told.place.world, all = (files = new Files()), paper = readPaper(JSON.parse(inks.head) as PaperHead, inks.body);
     all.map((name) => { const [l, f, i, j] = name.split('/').map(Number); return l < 2 ? paper(l, f, i, j) : null; }); all.map(mapIn((JSON.parse(onMap.head) as { heads: MapHead[] }).heads, onMap.body));
-    all.add(squaresIn(told.heads, first.body));
+    all.add(told.heads, first);
     void import('./fly-the-land-boot').then((its) => { boot = its; }, () => undefined); // (no threads: what is in the files, and no other world)
-    for (const name of told.more) { const f = await file(name); all.add(squaresIn((JSON.parse(f.head) as { heads: Head[] }).heads, f.body)); }
+    for (const name of told.more) { const f = await file(name); all.add((JSON.parse(f.head) as { heads: Head[] }).heads, f); }
     const s = await file(told.shares); if (!dead) all.grow({ body: { ...body, locked: false }, sun, seed, age }, { head: JSON.parse(s.head) as SharesHead, body: s.body });
     // (Made ready in a thread of its own; where there is none, here.)
     const near = await new Promise<Things | null>((ok) => { if (boot === null) return ok(null); const t = boot.startThings(), end = (m: Things | null): void => { t.terminate(); ok(m); }; t.onmessage = (e: MessageEvent<Things | null>) => end(e.data); t.onerror = (e) => { e.preventDefault(); end(null); }; t.postMessage(told.things); });
@@ -432,7 +441,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     step(state, values, env, palette) {
       clock.begin();
       if (dead || place === null) return state;
-      { const now = performance.now(); unseen += Math.min(100, now - stepped); stepped = now; if (unseen > REST.after && !coming && (round !== null || files !== null)) rest(); }
+      { const now = performance.now(); unseen += Math.min(100, now - stepped); stepped = now; files?.tidy(); if (unseen > REST.after && !coming && (round !== null || files !== null)) rest(); }
       if (!opened) {
         const began = performance.now(); try { opening ??= open(state as OmegaState, values, env, palette, place);
           for (;;) { const now = opening.next(); if (now.done === true) { opened = true; opening = null; return now.value; } if (performance.now() - began > SLICE) return state; }
