@@ -72,6 +72,7 @@ const site = spawn(process.execPath, [next, 'start', '-p', String(PORT)], { env,
   for (let n = 0; n < 130; n += 1) {
     const s = await see();
     console.log(`IN ${n} ${JSON.stringify({ sys: s.sys, on: s.on, zoom: s.zoom, shown: s.shown, arrive: s.arrive, rung: s.rung })}`);
+    if (process.env.WHY) for (const w of await sky.evaluate(() => (globalThis.__why ?? []).splice(0))) console.log('WHY ' + JSON.stringify(w));
     if (s.rung !== 'galaxy') break;
     if (s.on < 0 && s.zoom <= 1.3 && s.x !== null && s.x > 4 && s.x < 596 && s.y > 4 && s.y < 319) await page.mouse.move(s.x * 4, s.y * 4);
     else if (s.on >= 0 || s.zoom > 1.05) await page.mouse.move(1200, 646);
