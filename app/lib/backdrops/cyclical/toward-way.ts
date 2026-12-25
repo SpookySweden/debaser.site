@@ -28,7 +28,7 @@ export const WAY = {
   /** The zoom sizes wait from: as wide as that a galaxy is a mark of a few cells, which is what it truly is some eight rolls on. */
   from: 8,
   /** What is made for a galaxy ahead of the way to it may begin at this zoom. */
-  soon: 16,
+  soon: 11,
   /** The far galaxies painted behind the web come no nearer than at this zoom. */
   behind: 14,
   /** THE GALAXY STANDS WHOLE: its long half this share of half the window's width, its short half no more than this share of half its height. (It stands level by then.) */
