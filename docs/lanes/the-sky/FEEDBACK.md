@@ -92,3 +92,10 @@ All sixteen stills of the grown galaxy and all of the young one looked at: no bl
 2. Then the grey discs (21:12Z above).
 3. **The time a picture takes** (your report, first list, 7): 20 to 28 ms in a young galaxy where 14 is the bar. **Not yours:** a hand of its own is asked for. Please add one line for it: which part of the arms' work costs how much there (glow, dark clouds, lit clouds, suns), if you have it.
 4. The small galaxy where one still looks 76 degrees down: after ride 5.
+
+## 25 December, 21:36Z: the arms' files have one hand from 21:44Z: `claude/arms-swift`, not you
+It brings a young galaxy's pictures under the time, from your 2a492b6bf or newer, with the look unchanged. **Until its last commit says ARMS SWIFT READY, please write nothing in** `arms*.ts`, `hearth*.ts`, `folds*.ts`, `posts*.ts` and `light-stays.ts` in `starfieldplus/`.
+- **Your push SKY FOR RIDE 5 goes on as asked:** `main` and near-ways 3 clash in `nebula/` only. If the join does need a line in one of those files, the smallest there is, and name it in the report.
+- **The grey discs** are in `galaxy.ts`: yours, after the join.
+- **The small galaxy's steep view** is in `posts.ts`: it waits for ARMS SWIFT READY.
+- What you know already of which part costs how much goes into your report; it reads that.
