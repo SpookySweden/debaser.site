@@ -1,5 +1,33 @@
 # Feedback: the land's record
 Newest first. Read whenever you push.
+## 25 December, 12:58Z: GREEN OR YELLOW at the known place: your climate is right, one ink is wrong. A small change, and it touches the gorge's yellow wall
+The bench `Temp/geography` showed sand and straw where the line shows meadow. Settled by causes: **the line is right, the bench was wrong.** It counted dryness three times (its own rain shadow over the site's, warmth's thirst, and a law that is a thirst already). Mended there in 235879efc. **Take no climate from that bench.**
+
+**What the place is** (rain 0.56 of a rainforest's 1; 25 degrees by the river, 16 to 24 on the high ground): about as much rain falls as the warmth could drink. So it is GREEN country with woods in it, no dry land with one green floor:
+| | What grows | Why |
+|---|---|---|
+| High flat ground | meadow, calm and wide, woods in patches | water just enough for trees; flat ground is browsed and burnt |
+| Slopes | wood on the shaded and steep ones, meadow on the sunny; bare rock over some 0.6 | fire and grazing leave steep ground alone |
+| Floor | meadow, a hem of wood along the bank, reed in wet hollows | the river's water. The bank's look stays as it is |
+
+**What to change: straw goes by WATER, not by warmth.** Today `HERE` in `Temp/round-ground/world.cjs` makes every SAVANNA straw, and `lives` says SAVANNA for all grass from 20 degrees up, however much rain falls. So a wet warm land is yellow from afar and green at the bank. Where `lives` says GRASS or SAVANNA, ask:
+
+    falls = 2.9 * rain / (0.3 + 0.05 * T)        T: degrees at that height, held between 3 and 30
+    water = falls / (1 + falls)                  0 to 1; + - * / only
+    STRAW under 0.4, MEADOW over it, both by share within some 0.05 of it
+
+0.4 is where two thirds of what the warmth could drink falls: the usual border of the dry lands on a map. It cuts both ways: a cool land with little rain turns to straw too.
+| | rain | degrees | water | ink |
+|---|---|---|---|---|
+| the known place, by the river | 0.56 | 25 | 0.51 | meadow (today straw) |
+| 90 km down wind of it, the driest on that line | 0.48 | 27 | 0.45 | meadow |
+| the same warmth with a third of the rain's most | 0.30 | 25 | 0.36 | straw |
+| a cool plain, little rain | 0.15 | 10 | 0.35 | straw (today meadow) |
+
+`lives` itself, woods, deserts and marsh stay as they are. **One place for the rule,** asked by every level and by the ball, before the shares are summed: so ball, map, country and bank say one thing.
+**The gorge's wall:** this makes its grass green instead of lemon yellow. It does NOT bring its wood and rock back; the share of wood for steep and shaded ground, asked for below, still does that.
+**Proof:** at the known place meadow has over nine tenths of what is grass, at every level; the joins as they are. **Fault:** warmth alone again. Not tried in your code, only worked out and seen on the bench (four places, 7 levels).
+
 
 ## 25 December, 12:23Z: on f42e8b453, stills/last.png in full size. **The map waits for you alone now: the gorge's wall first, nothing else**
 **Kept:** places, edges, heights. **Better:** four changes of kind on the way down where there were twelve; each cell reads one of two skins; 944 to 367 m 3.2 where it was 15.0.

@@ -16,6 +16,8 @@
  *
  * The BOARD (after the pictures): cards added, moved by their keys and by dragging, a reload keeping them, two tabs
  * moving different cards, a card for somebody, and no move keys for who may not write it.
+ * The TIMELINE (after the board): events on real days and in own words, days filing themselves in order, UP and DOWN,
+ * and a day changed moving its event.
  *
  * Pictures of what it saw go to Temp/shots/project-space-*.png.
  */
@@ -89,6 +91,25 @@ const keptBoard = (page) =>
       .sort()
       .join(' '),
   );
+/** The timeline as words: each event's title, top first. */
+async function timeIs(page, want, when) {
+  const read = () => page.evaluate(() => [...document.querySelectorAll('[data-event-title]')].map((title) => title.textContent).join(','));
+  await page.waitForFunction((expected) => [...document.querySelectorAll('[data-event-title]')].map((title) => title.textContent).join(',') === expected, want, { timeout: 30000 }).catch(() => {});
+  assert.equal(await read(), want, when);
+}
+const eventOf = (page, title) => page.locator('[data-event]').filter({ has: page.locator('[data-event-title]', { hasText: title }) });
+async function addEvent(page, title, when) {
+  await key(page, '[ + ADD AN EVENT ]').click({ timeout: 60000 });
+  const form = page.locator('[data-event-form]');
+  await form.locator('input').first().fill(title);
+  if (/^\d{4}-/.test(when)) await form.locator('input[type=date]').fill(when);
+  else {
+    await form.getByRole('button', { name: '[ MY OWN WORDS ]' }).click();
+    await form.getByRole('textbox', { name: 'WHEN, IN YOUR OWN WORDS' }).fill(when);
+  }
+  await form.getByRole('button', { name: '[ ADD EVENT ]' }).click();
+  await eventOf(page, title).waitFor({ timeout: 30000 });
+}
 const cardOf = (page, title) => page.locator('[data-card]').filter({ has: page.locator('[data-card-title]', { hasText: title }) });
 async function addCard(page, title, whom) {
   await key(page, '[ + ADD A CARD ]').click({ timeout: 60000 });
@@ -137,7 +158,7 @@ async function settings(page, change) {
 
 (async () => {
   mkdirSync(SHOTS, { recursive: true });
-  for (const warm of ['/projects', '/projects/glass-comic', '/projects/glass-comic/notes', '/projects/glass-comic/board']) await fetch(`${BASE}${warm}`, { signal: AbortSignal.timeout(300_000) }).then((answer) => answer.text()).catch(() => {});
+  for (const warm of ['/projects', '/projects/glass-comic', '/projects/glass-comic/notes', '/projects/glass-comic/board', '/projects/glass-comic/timeline']) await fetch(`${BASE}${warm}`, { signal: AbortSignal.timeout(300_000) }).then((answer) => answer.text()).catch(() => {});
   const session = await open({ size: [1366, 900], reducedMotion: true });
   const { page } = session;
   const errors = [];
@@ -167,12 +188,13 @@ async function settings(page, change) {
     await page.locator('[data-project-name]').waitFor({ timeout: 60000 });
     assert.equal(await page.locator('[data-project-name]').innerText(), 'Glass Comic');
     const tiles = page.locator('[data-project-shelves] a');
-    assert.equal(await tiles.count(), 6, 'CONCEPTS, NOTES, LINKS, BOARD, GALLERY and PEOPLE');
+    assert.equal(await tiles.count(), 7, 'CONCEPTS, NOTES, LINKS, BOARD, TIMELINE, GALLERY and PEOPLE');
     assert.match(await tiles.nth(3).innerText(), /BOARD[\s\S]*0 CARDS/);
-    assert.match(await tiles.nth(5).innerText(), /PEOPLE[\s\S]*1 PERSON/);
+    assert.match(await tiles.nth(4).innerText(), /TIMELINE[\s\S]*0 EVENTS/);
+    assert.match(await tiles.nth(6).innerText(), /PEOPLE[\s\S]*1 PERSON/);
     assert.match(await tiles.nth(1).innerText(), /NOTES[\s\S]*0 NOTES/);
     await shot(page, 'page-empty');
-    pass('A made a private project at /projects/glass-comic, with its six shelves');
+    pass('A made a private project at /projects/glass-comic, with its seven shelves');
 
     await tiles.nth(1).click();
     await page.waitForURL(/glass-comic\/notes$/, { timeout: 120000 });
@@ -207,9 +229,9 @@ async function settings(page, change) {
     assert.equal(await key(page, '[ + ADD A LINK ]').count(), 0, 'an off shelf takes nothing new');
     await at(page, '/projects/glass-comic');
     await page.locator('[data-project-shelves] a').first().waitFor({ timeout: 60000 });
-    assert.equal(await page.locator('[data-project-shelves] a').count(), 5, 'LINKS is not listed');
+    assert.equal(await page.locator('[data-project-shelves] a').count(), 6, 'LINKS is not listed');
     await settings(page, async (window) => window.getByRole('button', { name: /\[ LINKS \]/ }).click());
-    await page.locator('[data-project-shelves] a').nth(5).waitFor({ timeout: 30000 });
+    await page.locator('[data-project-shelves] a').nth(6).waitFor({ timeout: 30000 });
     assert.match(await page.locator('[data-project-shelves] a').nth(2).innerText(), /LINKS[\s\S]*1 LINK/);
     await shot(page, 'page');
     pass('LINKS turned off was hidden; turned on again it still holds its link');
@@ -309,6 +331,27 @@ async function settings(page, change) {
     await boardIs(page, 'LETTER', 'INK,COVER', '', 'back to TO DO');
     pass('two tabs moved different cards and both landed');
 
+    // The timeline: real days file themselves, own words go where they are put.
+    await at(page, '/projects/glass-comic/timeline');
+    await addEvent(page, 'THE FALL', '2030-01-01');
+    await addEvent(page, 'THE LONG WINTER', 'YEAR 12, WINTER');
+    await timeIs(page, 'THE FALL,THE LONG WINTER', 'own words go at the end');
+    await addEvent(page, 'THE FIRST GLASS', '2020-05-05');
+    await timeIs(page, 'THE FIRST GLASS,THE FALL,THE LONG WINTER', 'an earlier day files itself first');
+    assert.equal(await eventOf(page, 'THE LONG WINTER').locator('[data-event-when]').innerText(), 'YEAR 12, WINTER');
+    assert.equal(await key(page, 'MOVE UP: THE FALL').isDisabled(), true, 'a later day never goes above an earlier one');
+    await key(page, 'MOVE UP: THE LONG WINTER').click();
+    await timeIs(page, 'THE FIRST GLASS,THE LONG WINTER,THE FALL', 'an event in words moves between them');
+    assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'MOVE UP: THE LONG WINTER', 'the keyboard stays on it');
+    await eventOf(page, 'THE FIRST GLASS').getByRole('button', { name: '[ EDIT ]' }).click();
+    await page.locator('[data-event-form] input[type=date]').fill('2040-01-01');
+    await page.locator('[data-event-form]').getByRole('button', { name: '[ SAVE ]' }).click();
+    await timeIs(page, 'THE LONG WINTER,THE FALL,THE FIRST GLASS', 'a changed day moves its event');
+    await at(page, '/projects/glass-comic/timeline');
+    await timeIs(page, 'THE LONG WINTER,THE FALL,THE FIRST GLASS', 'a reload keeps the order');
+    await shot(page, 'timeline');
+    pass('real days filed themselves in order, an event in words moved between them, a changed day moved its event');
+
     // 4. Who else sees it.
     const sees = async (who, label) => {
       await become(page, who);
@@ -357,7 +400,7 @@ async function settings(page, change) {
     await who.getByRole('button', { name: '[ ADD ]' }).click();
     await who.getByRole('alert').getByText('YOU CAN\'T ADD THIS PERSON.').waitFor();
     await who.locator('select').selectOption({ label: 'DRIVE B' });
-    for (const off of ['CONCEPTS', 'NOTES', 'BOARD', 'GALLERY']) await who.getByRole('button', { name: `[ ✓ ${off} ]` }).click();
+    for (const off of ['CONCEPTS', 'NOTES', 'BOARD', 'TIMELINE', 'GALLERY']) await who.getByRole('button', { name: `[ ✓ ${off} ]` }).click();
     await who.locator('input').fill('INKS');
     await who.getByRole('button', { name: '[ ADD ]' }).click();
     const bee = page.locator('[data-person]').filter({ hasText: 'DRIVE B' });
@@ -382,6 +425,9 @@ async function settings(page, change) {
     assert.equal(await page.locator('[data-card][draggable="true"]').count(), 0, 'and nothing to drag');
     assert.equal(await key(page, '[ + ADD A CARD ]').count(), 0);
     pass('a card was given to B, who is not ticked for BOARD and can move nothing');
+    await at(page, '/projects/glass-comic/timeline');
+    await timeIs(page, 'THE LONG WINTER,THE FALL,THE FIRST GLASS', 'B reads the timeline');
+    assert.equal(await page.locator('button[data-step]').count(), 0, 'not ticked for TIMELINE either');
 
     await at(page, '/projects/glass-comic/notes');
     await page.locator('[data-note]').first().waitFor({ timeout: 60000 });
@@ -406,7 +452,7 @@ async function settings(page, change) {
 
     // 7. 390 wide, then DEBASER as it was.
     await page.setViewportSize({ width: 390, height: 844 });
-    for (const path of ['/projects', '/projects/glass-comic', '/projects/glass-comic/links', '/projects/glass-comic/concepts', '/projects/glass-comic/gallery', '/projects/glass-comic/people', '/projects/glass-comic/board']) {
+    for (const path of ['/projects', '/projects/glass-comic', '/projects/glass-comic/links', '/projects/glass-comic/concepts', '/projects/glass-comic/gallery', '/projects/glass-comic/people', '/projects/glass-comic/board', '/projects/glass-comic/timeline']) {
       await at(page, path);
       await page.locator(path === '/projects' ? '[data-member-projects]' : '[data-project-name]').waitFor({ timeout: 60000 });
       const over = await page.evaluate(() => {
@@ -423,7 +469,7 @@ async function settings(page, change) {
     await key(page, '[ SETTINGS ]').click({ timeout: 60000 });
     const last = page.getByRole('dialog', { name: 'PROJECT SETTINGS' });
     await last.getByRole('button', { name: '[ DELETE PROJECT ]' }).click();
-    await last.getByRole('button', { name: '[ DELETE THE PROJECT AND 1 SHEET, 1 NOTE, 2 LINKS, 3 CARDS, 1 PICTURE? ]' }).click();
+    await last.getByRole('button', { name: '[ DELETE THE PROJECT AND 1 SHEET, 1 NOTE, 2 LINKS, 3 CARDS, 3 EVENTS, 1 PICTURE? ]' }).click();
     await page.waitForURL(`${BASE}/projects`, { timeout: 60000 });
     await page.waitForTimeout(1500);
     assert.equal(await row(page).count(), 0, 'gone from the list');
