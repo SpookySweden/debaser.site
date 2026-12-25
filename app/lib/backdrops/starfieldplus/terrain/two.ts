@@ -148,6 +148,8 @@ const slope = (mu: number, lit: number, cold: boolean): number =>
 
 /** What the last ground asked about has: how much of its colour is the second sun's light (its slope's, and level ground's there), and how bright it is. */
 export const LIT = { side: 0, level: 0, light: 1 };
+/** The place `levelLit` was last asked about: each sun's height there, the one the drawing takes it at, and its light (`bothLit` is asked about the same place after: once worked out, not twice). */
+const HERE = { m1: 0.5, m2: 0.5, u1: 0.5, u2: 0.5, g1: 0.5, g2: 0.5 };
 const sideOf = (g1: number, g2: number, f1: number, f2: number): number => {
   const a = g1 * (0.12 + 0.88 * (f1 > 0 ? f1 : 0));
   const b = g2 * (0.12 + 0.88 * (f2 > 0 ? f2 : 0));
@@ -155,31 +157,31 @@ const sideOf = (g1: number, g2: number, f1: number, f2: number): number => {
 };
 /** The light on level ground at the way (x, y, z) of the facing frame, into LIT; the height the drawing goes by. */
 export function levelLit(x: number, y: number, z: number): number {
-  const m1 = firstHigh(x, y, z);
-  const m2 = secondHigh(x, y, z);
+  const m1 = (HERE.m1 = x * lx + y * ly + z * lz);
+  const m2 = (HERE.m2 = x * mx + y * my + z * mz);
   // (By the height the drawing takes each at: one that has hardly come yet leaves the night as dark as it is.)
-  const u1 = upOf(m1, lit1);
-  const u2 = upOf(m2, lit2);
-  LIT.level = LIT.side = sideOf(comeOf(u1) * lit1, comeOf(u2) * lit2, m1, m2);
+  const u1 = (HERE.u1 = upOf(m1, lit1));
+  const u2 = (HERE.u2 = upOf(m2, lit2));
+  const g1 = (HERE.g1 = comeOf(u1) * lit1);
+  const g2 = (HERE.g2 = comeOf(u2) * lit2);
+  LIT.level = LIT.side = sideOf(g1, g2, m1, m2);
   // (Where only the dimmer one shines it is a dimmer day, never a darker one than the night; none of it by night, which is as dark as it was: it goes with the night's own colours.)
   const d1 = dawnOf(u1);
   const d2 = dawnOf(u2);
-  const [g1, g2] = [d1 * Math.max(LEAST_DAY, lit1), d2 * Math.max(LEAST_DAY, lit2)];
-  LIT.light = 1 - (d1 > d2 ? d1 : d2) + (g1 > g2 ? g1 : g2);
+  const l1 = d1 * (lit1 > LEAST_DAY ? lit1 : LEAST_DAY);
+  const l2 = d2 * (lit2 > LEAST_DAY ? lit2 : LEAST_DAY);
+  LIT.light = 1 - (d1 > d2 ? d1 : d2) + (l1 > l2 ? l1 : l2);
   return u1 > u2 ? u1 : u2;
 }
 /**
- * The light on a slope (its normal n, in the planet's frame) at the ground (q): as `globe.ts` has it for one sun, over the day `day` there; LIT.side its colour.
+ * The light on a slope (its normal n, in the planet's frame) at the place `levelLit` was asked about: as `globe.ts` has it for one sun, over the day `day` there; LIT.side its colour.
  * (`levelLit` of the same place first.)
  */
-export function bothLit(nx: number, ny: number, nz: number, qx: number, qy: number, qz: number, cold: boolean, day: number): number {
-  const m1 = qx * ax + qy * ay + qz * az;
-  const m2 = qx * bx + qy * by + qz * bz;
+export function bothLit(nx: number, ny: number, nz: number, cold: boolean, day: number): number {
+  const { m1, m2, u1, u2 } = HERE;
   const f1 = nx * ax + ny * ay + nz * az;
   const f2 = nx * bx + ny * by + nz * bz;
-  const u1 = upOf(m1, lit1);
-  const u2 = upOf(m2, lit2);
-  LIT.side = sideOf(comeOf(u1) * lit1, comeOf(u2) * lit2, f1, f2);
+  LIT.side = sideOf(HERE.g1, HERE.g2, f1, f2);
   if (day <= 0) return slope(m1, f1, cold);
   const s1 = slope(u1, u1 + f1 - m1, cold);
   const s2 = slope(u2, u2 + f2 - m2, cold);
@@ -193,10 +195,10 @@ export function bothLit(nx: number, ny: number, nz: number, qx: number, qy: numb
   // (Not their sum: two suns either side would leave no slope darker than another.)
   return ((a > b ? a : b) + 0.2 * (a < b ? a : b)) / day;
 }
-/** `bothLit` of level ground at (q), leaving LIT as it is. */
+/** `bothLit` of level ground there (q, its way in the planet's frame), leaving LIT as it is. */
 export function levelTone(qx: number, qy: number, qz: number, cold: boolean, day: number): number {
   const side = LIT.side;
-  const lit = bothLit(qx, qy, qz, qx, qy, qz, cold, day);
+  const lit = bothLit(qx, qy, qz, cold, day);
   LIT.side = side;
   return lit;
 }

@@ -1562,9 +1562,11 @@ function glintTwo(hx: number, hy: number, hz: number, dx: number, dy: number, dz
   const mu = secondHigh(hx, hy, hz);
   if (mu <= 0) return 0;
   // (Half the way between the eye and the sun, less the eye's own way: |L - d|^2 = 2 - 2 L.d.)
-  const n = Math.sqrt(Math.max(1e-9, 2 - 2 * secondHigh(dx, dy, dz)));
-  const thin = (mu - (hx * dx + hy * dy + hz * dz)) / n;
-  const gl = thin > GLINT_NONE ? GLINT_MOST * Math.exp((thin - 1) * GLINT_THIN) * secondLit() : 0;
+  const half = mu - (hx * dx + hy * dy + hz * dz);
+  const far = Math.max(1e-9, 2 - 2 * secondHigh(dx, dy, dz));
+  // (Most of a sea has none: told without the root, squared.)
+  if (half <= 0 || half * half <= GLINT_NONE * GLINT_NONE * far) return 0;
+  const gl = GLINT_MOST * Math.exp((half / Math.sqrt(far) - 1) * GLINT_THIN) * secondLit();
   return gl < GLINT_LEAST * 0.5 ? 0 : gl;
 }
 function anyCloud(g: Weather): boolean {
@@ -2558,7 +2560,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         // (TERRAIN READABLE: level ground stays at the middle tone however high the sun, and a slope is told from it more strongly the higher it stands: with the
         // sun overhead level ground and every face to it were one bright tone, and no hill could be seen.)
         // (Snow a little less so: it stays light, check-terrain-snow.cjs.)
-        const relit = two ? bothLit(nx * up, ny * up, nz * up, qx, qy, qz, COLD_OF[biome] === 1, day) : read && mu > LEVEL_SUN ? LEVEL_SUN + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? 1 : 0.15) + (lit - mu) * RELIEF_SHADE * (1 + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? TELL_SNOW : TELL)) : mu + (lit - mu) * RELIEF_SHADE;
+        const relit = two ? bothLit(nx * up, ny * up, nz * up, COLD_OF[biome] === 1, day) : read && mu > LEVEL_SUN ? LEVEL_SUN + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? 1 : 0.15) + (lit - mu) * RELIEF_SHADE * (1 + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? TELL_SNOW : TELL)) : mu + (lit - mu) * RELIEF_SHADE;
         tv = 0.55 + (relit > 0 ? relit * day : 0) * 3.9;
         if (darkens) {
           // (Level ground's tone there, by its suns as they stand.)
@@ -3444,10 +3446,11 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         return;
       }
       // (The rim models the shell seen from outside it; as the camera sinks into the air the sky takes its place.)
-      const rimMu = two ? levelLit(RAY[3], RAY[4], RAY[5]) : RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz;
+      // (Two suns' light is only worked out where some rim may show: under a whole sky none does.)
+      const rimMu = two ? (rimCan && hgt < air.height ? levelLit(RAY[3], RAY[4], RAY[5]) : -1) : RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz;
       const kR = rimCan && hgt < air.height ? rimK(air, rimMu, hgt) * (1 - skyS) : 0;
       if (!skyCell(i, bayer, a, sd, kR) && pixels[i] === 0) {
-        rim(pixels, i, air, rimMu, hgt, bayer, black);
+        rim(pixels, i, air, two && !(rimCan && hgt < air.height) ? levelLit(RAY[3], RAY[4], RAY[5]) : rimMu, hgt, bayer, black);
         if (two && pixels[i] !== 0) pixels[i] = inTwo(pixels[i], LIT.level, LIT.light);
       }
       if (others !== null) otherSuns(x, x, y, y);
