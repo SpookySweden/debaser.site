@@ -1498,6 +1498,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   if (state.rung !== 'galaxy') state.workFrom = -1;
   else if ((state.workFrom ?? -1) < 0) state.workFrom = CYCLICAL_CLOCK.perf();
   state.odd = !state.odd;
+  state.cosmos.steps = (state.cosmos.steps ?? 0) + 1;
   worldStep(state, values);
   // (Going in or out, the hand has nothing to hold: a press held through a dive doesn't drag the web off under it.)
   // GRAND part 4: the web steps every frame (60 Hz; it was every second one, and past zoom 48 a galaxy is big enough that each

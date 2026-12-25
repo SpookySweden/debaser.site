@@ -90,7 +90,7 @@ type Field = { bucket: number; ridge: Float32Array; gx: Float32Array; gy: Float3
  * so two people see one field, whenever they came and however many pictures a second they draw. `ahead`: those made for the moments to come (two at the most),
  * `spare`: what the next is made in; `back`: somebody has just come, and the one before this moment's is still to be made; `came`: when; `making`: the one being made, a stage a picture; `alone`: the cycle's goo by itself, `dots` where it is at a field's moment.
  */
-type Fields = { at: number; tick: number; shown: Field; ahead: Field[]; spare: Field[]; target: Field | null; back: boolean; came: number; making: Generator<void, void> | null; work: Float32Array[]; alone: Cycle & HolePlaces; dots: RailState };
+type Fields = { at: number; steps: number; shown: Field; ahead: Field[]; spare: Field[]; target: Field | null; back: boolean; came: number; making: Generator<void, void> | null; work: Float32Array[]; alone: Cycle & HolePlaces; dots: RailState };
 const FIELDS = new WeakMap<object, Fields>();
 const SIZE = FW * FH;
 /** A field softened 1-2-1 each way `passes` times, `far` squares apart (it goes round, both ways). */
@@ -158,7 +158,7 @@ function shownTurn({ as, glide }: Glide, due: number, f: number, over = TURN): n
 
 /**
  * The goo's field at this moment: at once the first time, then the next ones a stage a picture (`workOnField`), and the one before it, which the rest goes over from, first of all.
- * `slept` is set where the page was hidden (the clock went on, no step was made): so for it too.
+ * So too for a page that was hidden (`slept`: the clock went on, no step was made), and for whoever comes back to the map from a galaxy.
  */
 export function fieldOf(cycle: Cycle & HolePlaces, rails: RailState, view: Partial<DarkView> = {}): Field {
   const { f } = rails;
@@ -166,17 +166,18 @@ export function fieldOf(cycle: Cycle & HolePlaces, rails: RailState, view: Parti
   let kept = FIELDS.get(cycle);
   if (kept === undefined) {
     const alone = { ...cycle, matter: { ...cycle.matter, n: 0 } };
-    FIELDS.set(cycle, (kept = { at: NaN, tick: NaN, shown: newField(), ahead: [], spare: [newField(), newField(), newField()], target: null, back: false, came: -1, making: null, work: [0, 1, 2, 3].map(() => new Float32Array(SIZE)), alone, dots: newState(alone) }));
+    FIELDS.set(cycle, (kept = { at: NaN, steps: NaN, shown: newField(), ahead: [], spare: [newField(), newField(), newField()], target: null, back: false, came: -1, making: null, work: [0, 1, 2, 3].map(() => new Float32Array(SIZE)), alone, dots: newState(alone) }));
   }
   [slept, bites, glides] = [false, 1, follows(view) ? GLIDES / (view.lasts ?? 1) : 0];
   if (kept.at === f) return kept.shown;
   const apart = (f - kept.at) * (view.lasts ?? 0);
-  slept = follows(view) && (f - kept.at) * MOMENTS > 0.5 && (view.tick ?? Infinity) - kept.tick <= 3;
+  slept = follows(view) && (f - kept.at) * MOMENTS > 0.5 && (view.steps ?? Infinity) - kept.steps <= 6;
+  const away = follows(view) && (f - kept.at) * MOMENTS > 0.5;
   if (follows(view)) {
     if (kept.came >= 0 && (f - kept.came) * (view.lasts ?? 0) < COMES.ms) bites = Math.max(1, Math.min(COMES.most, Math.round((COMES.bites * apart * 60) / 1000)));
     else if ((bucket + 1) / MOMENTS - f < FEW * (f - kept.at)) bites = 2;
   }
-  Object.assign(kept, { at: f, tick: view.tick ?? NaN });
+  Object.assign(kept, { at: f, steps: view.steps ?? NaN });
   const whole = (n: number): Field => {
     const field = kept.spare.pop() ?? newField();
     for (const _ of fieldThen(kept, field, n, cycle)) void _;
@@ -188,8 +189,8 @@ export function fieldOf(cycle: Cycle & HolePlaces, rails: RailState, view: Parti
     Object.assign(kept, { target: null, making: null, back: false });
   };
   // A first look, or a jump along the cycle (SANDBOX's strip): all of it now.
-  if (kept.shown.bucket < 0 || slept || Math.abs(bucket - kept.shown.bucket) > 4) {
-    const comes = (kept.shown.bucket < 0 || slept) && follows(view) && bucket > firstBucket();
+  if (kept.shown.bucket < 0 || away || Math.abs(bucket - kept.shown.bucket) > 4) {
+    const comes = (kept.shown.bucket < 0 || away) && follows(view) && bucket > firstBucket();
     const have = [kept.shown.was, kept.shown, ...kept.ahead.splice(0)].filter((one) => one !== null);
     drop();
     kept.shown.was = null;
@@ -496,7 +497,7 @@ export function keepBare(round: Round, pixels: Uint32Array): void {
 }
 
 /** The view, as `sim.ts`'s `View` has it: of what lies lowest, the web and its black holes (`lift.ts`). `seen`: the zoom the galaxies over it are seen at (unset: the same). */
-export type DarkView = { readonly seen?: number; readonly tick?: number; /** How long a cycle lasts on the sparks' clock (ms). */ readonly lasts?: number; /** The clock is everybody's (not SANDBOX's, nor on its way back from it). */ readonly shared?: boolean; /** The view was moved by hand (`View`). */ readonly free?: boolean; /** The clock runs so fast that a bright moment would be a flash: no soup (`soup.ts`). */ readonly fast?: boolean; /** DETAIL under HIGH. */ readonly rough?: boolean; /** WHOLE's picture (`Round`). */ readonly round?: Round; readonly s: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number; readonly z: number; readonly cx: number; readonly cy: number; readonly k?: number };
+export type DarkView = { readonly seen?: number; readonly tick?: number; /** How many steps the page has made, inside a galaxy too. */ readonly steps?: number; /** How long a cycle lasts on the sparks' clock (ms). */ readonly lasts?: number; /** The clock is everybody's (not SANDBOX's, nor on its way back from it). */ readonly shared?: boolean; /** The view was moved by hand (`View`). */ readonly free?: boolean; /** The clock runs so fast that a bright moment would be a flash: no soup (`soup.ts`). */ readonly fast?: boolean; /** DETAIL under HIGH. */ readonly rough?: boolean; /** WHOLE's picture (`Round`). */ readonly round?: Round; readonly s: number; readonly ox: number; readonly oy: number; readonly ws: number; readonly hs: number; readonly z: number; readonly cx: number; readonly cy: number; readonly k?: number };
 
 /** Which cells of the frame this file lit (a cell lit and not marked is a galaxy's or a hole's). */
 let mark = new Uint8Array(0);
@@ -956,13 +957,13 @@ function farLight(far: Lot, w: number, h: number, view: DarkView, now: Field, ov
 type Laid = { ways: Ways | null; stands: Ways | null; pair: Int32Array | null; taken: Uint8Array | null; bucket: number; n: number; wide: number; tall: number; x: Int16Array; y: Int16Array; ink: Uint8Array; luck: Uint8Array; seenAs: string; cell: Int32Array };
 /**
  * SAME FOR ALL: `shown`, on the screen; `was`, the one before, which it takes the place of from the moment `from`, over so much of the cycle (`over`); `next`, the one being made, or made and waiting
- * for its own moment (`ready`: since when; -1: not yet). `on`: `Laid`'s, while one is laid. `back`: `Fields`'.
+ * for its own moment (`ready`: since when; -1: not yet). `on`: `Laid`'s, while one is laid. `back`: `Fields`'; `afresh`: `shown` itself is being laid, out of sight.
  */
-type Threads = { at: number; from: number; over: number; back: boolean; shown: Laid; was: Laid; next: Laid; ready: number; making: Generator<void, void> | null; on: Int32Array } & Glide;
+type Threads = { at: number; from: number; over: number; back: boolean; afresh: boolean; shown: Laid; was: Laid; next: Laid; ready: number; making: Generator<void, void> | null; on: Int32Array } & Glide;
 /** Which of the far dyes it takes, by turns: fewer of the strongest blue, which so much of it would turn it all to. */
 const LAID_DYES = [1, 3, 0, 4, 3, 6, 8, 2];
 const newLaid = (): Laid => ({ ways: null, stands: null, pair: null, taken: null, bucket: -1, n: 0, wide: 0, tall: 0, x: new Int16Array(0), y: new Int16Array(0), ink: new Uint8Array(0), luck: new Uint8Array(0), seenAs: '', cell: new Int32Array(0) });
-const newThreads = (): Threads => ({ at: NaN, from: -1, over: TURN, back: false, as: 0, glide: -1, shown: newLaid(), was: newLaid(), next: newLaid(), ready: -1, making: null, on: new Int32Array(0) });
+const newThreads = (): Threads => ({ at: NaN, from: -1, over: TURN, back: false, afresh: false, as: 0, glide: -1, shown: newLaid(), was: newLaid(), next: newLaid(), ready: -1, making: null, on: new Int32Array(0) });
 /** How much of it there is at this zoom: all at the widest, none from 4. */
 const wideAt = (z: number): number => 1 - ease(Math.log2(z) / 2);
 
@@ -1336,17 +1337,30 @@ function gridFor(view: DarkView, f: number, bucket: number): [number, number] {
  * Says whether it had work to do. (A set and its twins hang on the two moments alone: whoever has the set of this one sees what everybody sees.)
  */
 function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, f: number, finer: number, more: boolean): boolean {
-  if (wideAt(view.z) <= 0) return false;
+  // (Come back from a galaxy the view is still too near for them: this moment's set is laid afresh meanwhile, a bite a picture, before any of it shows.)
+  const [hidden, came] = [wideAt(view.z) <= 0, FIELDS.get(cycle)?.came ?? -1];
+  if (hidden && !(glides > 0 && came >= 0 && f - came < 8 * glides)) return false;
   const [wide, tall] = gridFor(view, f, field.bucket);
   const first = own.shown.bucket < 0;
   if (!more && own.at === f && own.shown.wide === wide && own.shown.tall === tall) return false;
   own.at = f;
   const now = field.bucket / MOMENTS;
-  if (first || (slept && !more && own.shown.bucket !== field.bucket)) {
+  if ((first && !hidden) || (slept && !more && own.shown.bucket !== field.bucket)) {
     // At once the first time, and for a page that slept: it stands, till the one before it is there too.
     for (const _ of layThreads(own, own.shown, field, wide, tall)) void _;
-    Object.assign(own, { making: null, ready: -1, from: -1, over: TURN, glide: -1, back: true });
+    Object.assign(own, { making: null, ready: -1, from: -1, over: TURN, glide: -1, back: true, afresh: false });
     own.next.bucket = own.was.bucket = -1;
+    return true;
+  }
+  if (hidden && own.shown.bucket !== field.bucket && !own.back) {
+    Object.assign(own, { from: -1, over: TURN, glide: -1, ready: -1, back: true, making: layThreads(own, own.shown, field, wide, tall, finer), afresh: true });
+    own.next.bucket = own.was.bucket = -1;
+  }
+  if (own.afresh) {
+    // (In sight before it is done: the rest of it now.)
+    let done = false;
+    do done = own.making?.next().done !== false; while (!hidden && !done);
+    if (done) Object.assign(own, { afresh: false, making: null });
     return true;
   }
   if (own.back) {

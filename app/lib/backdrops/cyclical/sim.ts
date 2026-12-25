@@ -286,6 +286,8 @@ export type CyclicalState = {
   cycle: Cycle & HolePlaces;
   rails: RailState;
   tick: number;
+  /** How many steps the page has made, the web's own or not (OMEGA counts them, `dive.ts`; unset: `tick`). */
+  steps?: number;
   /**
    * Goo dots per cell, kept as they move: each dot's cell (-1 off screen or inside a hole) is kept, and a dot that changes cell
    * moves its count, so a step counts only the slice it moved. `countW` and `countH` are the grid it was counted for (-1:
@@ -2158,10 +2160,10 @@ export function holesWhole(state: CyclicalState, env: EngineEnv): Thing[] {
   return out;
 }
 /** What the dark matter is told of the time besides the moment (`DarkView`): the step it is, how long a cycle lasts on its clock, whether that is everybody's. */
-function ticksOf(state: CyclicalState): { tick: number; lasts: number; shared: boolean } {
+function ticksOf(state: CyclicalState): { tick: number; steps: number; lasts: number; shared: boolean } {
   const { on, clock } = state.root.sandbox;
   const real = CYCLICAL_CLOCK.now();
-  return { tick: state.tick, lasts: (state.minutes * 60_000) / Math.max(1, speedNow(clock, real)), shared: !on && !gliding(clock, real) };
+  return { tick: state.tick, steps: state.steps ?? state.tick, lasts: (state.minutes * 60_000) / Math.max(1, speedNow(clock, real)), shared: !on && !gliding(clock, real) };
 }
 /** The web by its weight, in place of its light (`../seeing/weigh-web.ts`): the hidden sheet, every galaxy where it is drawn, every hole. */
 function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w: number, h: number, view: View, low: View, seen: number, cycle: Cycle & HolePlaces, rails: RailState, calm: boolean, clock: number, main: boolean, still: boolean): void {
