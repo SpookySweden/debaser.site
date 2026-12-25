@@ -24,6 +24,8 @@ const CLAIMS = {
   14: ['down to a world and up again by the wheel it stays day: no more than 3 rolls of 100 by night, and time does not jump where the ground\'s camera takes over', [`${SP}step-ground.ts`, "return nearly('way') ? Math.max(", 'return false ? Math.max(', "nearly('way') ? KEEP_CALM", 'false ? KEEP_CALM']],
   13: ['in the dust the sky off its plane is black, no haze all over; along the plane its band stands, and an eye that was shut opens to it', [`${SP}system-dust.ts`, 'const LEAST = { out: 0, within: 0.85 };', 'const LEAST = { out: 0, within: 0 };']],
   17: ['rolled in at empty places among the suns one never ends at a sun without light, nor stands still', ['cyclical/road.ts', 'sun.light * (1 - sun.dust) < UNSEEN', 'false', "|| (nearly('way') && visit.spot !== undefined && visit.heart === undefined)", '']],
+  19: ['a hand that stops for a second and a half between two rolls, the pointer 20 cells beside the sun it goes to, comes to that sun: never carried off, on the way in, nor out and in again, nor back from a world', ['cyclical/road.ts', ' || stillMeant(galaxy, visit)', '']],
+  20: ['on the way to a world and back, once its disc is over 2 cells in radius, it is never night: by a slow hand, a quick one and one that stops to look, both with true worlds and without', [`${SP}world-way.ts`, "if (!nearly('way')) return 1;", 'if (true) return 1;', "nearly('way') && visit.arrive >= 1", 'false', 'cells: 1.6, whole: 7, from: 16', 'cells: 3, whole: 7, from: 1.2']],
   18: ['the galaxy\'s heart is no mist: with one\'s back to it, inside its halo, nothing of it is in the sky', [`${SP}sky-band.ts`, 'const seen = (a[i] - ar) * through;', 'const seen = a[i] * through;', 'r[n] += (a[i] - ar) * through;', 'r[n] += a[i] * through;']],
 };
 const which = opt('--claim');
@@ -260,6 +262,36 @@ function one(c, planted) {
       }
     }
     say(bad === 0 && told.filter((w) => !w.endsWith('away')).length > 8, `${bad} of ${told.length} rides: ${told.join(', ')}`);
+  }
+  if (c === '19') {
+    const told = []; let off = 0, rides = 0, slow = 0;
+    for (const which of ['young', 'middle', 'old']) {
+      const T = stand(which, small), { g, who } = T;
+      for (const [dx, dy] of [[20, 0], [-14, 14], [0, -20]]) {
+        T.point(null); T.atSun(who.sun); Object.assign(g.visit, { zoom: 700, shown: 700, pitch: -0.3 }); T.go(20, 10);
+        // (Chosen as `land` chooses, so far beside it; then only looked at, and rolled at.)
+        const s = T.spot(who.sun, -1), at = { x: s.x + dx, y: s.y + dy }; T.point(at); g.visit.pick = { ...at, at: g.clock * 1000 }; rides += 1;
+        const here = () => g.visit !== null && g.visit.system === who.sun && g.visit.spot === undefined && g.visit.heart === undefined; let kept = true;
+        const roll = (way, n) => { for (let k = 0; k < n && kept; k += 1) { T.act(way); T.go(90, 45); kept = here(); if (way === 'wheel-in' && (g.visit.planet >= 0 || g.visit.zoom < 1)) break; } };
+        roll('wheel-in', 40); const came = g.visit.zoom < 1 || g.visit.planet >= 0; roll('wheel-out', 14); const far = g.visit.zoom; roll('wheel-in', 20);
+        if (!kept) off += 1; else if (!came || far < 5) slow += 1; told.push(`${which} ${kept ? `out to ${far.toFixed(0)}, in to ${g.visit.zoom.toFixed(1)}` : `CARRIED OFF to ${g.visit.system}${g.visit.spot !== undefined ? ', a place without a sun' : ''}`}`);
+      }
+      // (To its world, and out again past its sun, the pointer left where the world was taken up.)
+      T.point(null); T.atSun(who.sun); takeUp(T, 40); if (g.visit.planet !== who.planet) { told.push(`${which}: its world not taken up`); slow += 1; continue; }
+      for (let k = 0; k < 6; k += 1) { T.act('wheel-in'); T.go(40, 20); } for (let k = 0; k < 40 && g.visit.planet >= 0; k += 1) { T.act('wheel-out'); T.go(40, 20); }
+      for (const way of ['wheel-out', 'wheel-in']) for (let k = 0; k < 12; k += 1) { T.act(way); T.go(90, 45); }
+      rides += 1; const back = g.visit.system === who.sun && g.visit.spot === undefined; if (!back) off += 1; told.push(`${which} from its world ${back ? `in to ${g.visit.zoom.toFixed(1)}` : `CARRIED OFF to ${g.visit.system}`}`);
+    }
+    say(off === 0 && slow === 0, `carried off ${off} of ${rides} times: ${told.join('; ')}`);
+  }
+  if (c === '20') {
+    // One world of each case that goes round quickly (29 to 70 degrees a second), and the middle case's without true worlds.
+    const { daysOn } = require('./near-ways/day-way.cjs'), told = []; let good = true;
+    for (const [which, worlds, only, hands] of [['middle', true, [[130, 0]], [0.7, 0.25, 1.5]], ['old', true, [[120, 0]], [0.7]], ['young', true, [[25, 3]], [0.7]], ['middle', false, [[130, 0]], [0.7, 0.25]]]) {
+      const a = daysOn(which, { worlds, only, hands, many: 1, plant, say: () => {} });
+      good = good && a.rides === hands.length && a.lost === 0 && a.night === 0 && a.over70 < a.steps * 0.03; told.push(`${which}${worlds ? '' : ', near ways alone'}: ${a.night} of ${a.steps} steps by night, ${a.over70} over 70 degrees, the worst ${a.worst.toFixed(0)}, the view turned ${a.turn.toFixed(1)} in a step`);
+    }
+    say(good, told.join('; '));
   }
   if (c === '18') {
     const T = stand('old', small), B = T.K.at('starfieldplus/sky-band'), M = T.K.at('starfieldplus/band-make'), Du = T.K.at('starfieldplus/system-dust'), He = T.K.at('starfieldplus/hearth'), U = T.K.at('starfieldplus/universe'), E = T.K.palette;

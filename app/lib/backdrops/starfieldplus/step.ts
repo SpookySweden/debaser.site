@@ -25,6 +25,7 @@ import { ALL_ROUND, DRIFT_SWELL, MOST_STARS, type StarState, type Visit, num, ru
 import { fly } from './step-fly';
 import { groundEase, terrainAway, terrainCanFollow } from './step-ground';
 import { visitStep } from './step-visit';
+import { nearEase } from './world-way';
 import { galaxyCamera, setGalaxyCamera, syncRuler, visitTarget } from './whereabouts';
 
 /**
@@ -81,10 +82,11 @@ const visitedAt: Vec = { x: 0, y: 0, z: 0 };
 const SANDBOX_MOST_STEP = 3 / 60;
 
 /** How slow time runs where the camera is now: TERRAIN's ease, raised to the planet's own power (`slowing`); 1 from the orbit out. */
-function easeNow(state: StarState): number {
+function easeNow(state: StarState, values: Values): number {
   const terrain = state.visit?.terrain ?? null;
   // (Over a world with no ground, `giants.ts`: its own slowing, from SKYLINE down.)
-  return terrain === null ? deckEase(state.visit?.deck) : groundEase(terrain, awayOf(terrain.c));
+  // (NEAR WAYS: and by any world, so far that the view can go round with it: `world-way.ts`. The slower of the two: where the ground takes over nothing steps.)
+  return Math.min(nearEase(state, values), terrain === null ? deckEase(state.visit?.deck) : groundEase(terrain, awayOf(terrain.c)));
 }
 
 /**
@@ -103,7 +105,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   if (state.features.terrain) state.terrain.whole = env.still === true;
   const real = (1 / 60) * num(values, 'time');
   // Near a planet's ground in OMEGA time runs slow (the orbits, the planets' turning and weather, what was thrown).
-  const slow = state.features.omega ? easeNow(state) : 1;
+  const slow = state.features.omega ? easeNow(state, values) : 1;
   state.ease = slow;
   const asked = values.backwards === true ? -real : real;
   const back = values.backwards === true;
