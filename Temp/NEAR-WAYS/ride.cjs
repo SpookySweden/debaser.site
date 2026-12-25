@@ -211,7 +211,7 @@ function wayOut(stills, rolls = 200) {
     N.on = process.env.NEAR !== undefined;
     let done = 0; const all = [];
     for (let k = 0; k < g.systems.length && done < Number(process.env.WORLDS || 12); k += 7) {
-      if (!St.sunOn(g, k, Number(gv().systems))) continue;
+      if (!K.at('starfieldplus/state').sunOn(g, k, Number(gv().systems))) continue;
       const m = g.systems[k].planets.findIndex((q, i) => { const t = T.terrainWorld(g.terrain, g.systems, k, i); return t !== null && t !== undefined && t.kind !== 'gas'; });
       if (m < 0) continue;
       St.goTo(g, k, gv(), m); go(900, 300);

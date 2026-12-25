@@ -51,7 +51,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   } else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit, values);
   else if (visit.onWay === true && visit.shown > 9) {
     // (NEAR WAYS: straight at it, till it is near; and level with the plane of its system's dust, which one is coming into, while a roll is playing out.)
-    if (NEAR_WAYS.dust && Math.abs(Math.log(visit.zoom / visit.shown)) > 0.01 && levelOf(state.systems[visit.system], visit.yaw, visit.pitch, along)) {
+    if (NEAR_WAYS.dust && Math.abs(Math.log(visit.zoom / visit.shown)) > 0.01 && levelOf(state.systems[visit.system], visit.planet, visit.yaw, visit.pitch, along)) {
       const [turn, tip] = [along[0] - visit.yaw, along[1] - visit.pitch];
       const share = Math.min(0.03, LEVELS / Math.max(1e-9, Math.hypot(turn * Math.cos(visit.pitch), tip)));
       visit.yaw += turn * share;

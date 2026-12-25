@@ -74,22 +74,23 @@ export function drawLast(f: DrawBodies): void {
   drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k));
   // THE BLOOM, on what is still empty sky (and as light on its faintest dots): never on a planet, a moon or a hole, and AFTERGLOW
   // never keeps it.
+  // (NEAR WAYS: the sky of the sun one follows, made from when it is chosen, long before one is there: for the whole gulf it is that one sky.)
+  let comes = 0;
+  const isIn = Math.max(Math.min(1, farNow.along * 3), NEAR_WAYS.seam && state.visit !== null && state.visit.heart === undefined && state.visit.spot === undefined ? (1 - f.hearth) * (1 - f.wave) : 0);
+  if (NEAR_WAYS.on && NEAR_WAYS.band && state.features.omega && !state.rushing && state.portrait?.skyField !== undefined && state.age !== undefined && state.visit !== null && state.visit.heart === undefined && state.visit.spot === undefined) {
+    let kept = NEAR.get(state);
+    if (kept === undefined) NEAR.set(state, (kept = { sheet: null, coarse: null, band: newBand(), dust: newDust() }));
+    const goal = state.systems[state.visit.system];
+    bandStep(kept.band, state.portrait.skyField(state.age), state.portrait.radius, goal.x, goal.y, goal.z, still);
+    if (isIn > 0) comes = bandComes(kept.band, still);
+  }
+  bandNow.share = 0;
   if (blooming) {
     bloomKeepNone(h);
     // (A planet's or a moon's dot, however small, keeps its own colour: the glow lights only the sky and the faint stars, never a world: Luke, 2026-12-11, planets changing colour with distance.)
     for (let n = 0; n < drawn; n += 1) if (s.kind[n] !== 0 && !notInFront(n) && (s.rad[n] >= 1.5 || s.kind[n] <= 2)) bloomKeep(w, h, s.sx[n], s.sy[n], s.kind[n] >= 3 ? s.rad[n] * 1.06 + 1 : Math.max(0.8, s.rad[n]));
     for (let n = 0; n < BLOOM_DOTS.length; n += 2) bloomKeep(w, h, BLOOM_DOTS[n] + 0.5, BLOOM_DOTS[n + 1] + 0.5, 0.8);
     // THE NEAR WAYS: the galaxy's band all round, and the dust of the worlds' plane, on empty sky alone.
-    // (NEAR WAYS: the sky of the sun one follows, made from when it is chosen, long before one is there: for the whole gulf it is that one sky.)
-    let comes = 0;
-    const isIn = Math.max(Math.min(1, farNow.along * 3), NEAR_WAYS.seam && state.visit !== null && state.visit.heart === undefined && state.visit.spot === undefined ? (1 - f.hearth) * (1 - f.wave) : 0);
-    if (NEAR_WAYS.on && NEAR_WAYS.band && state.features.omega && !state.rushing && state.portrait?.skyField !== undefined && state.age !== undefined && state.visit !== null && state.visit.heart === undefined && state.visit.spot === undefined) {
-      let kept = NEAR.get(state);
-      if (kept === undefined) NEAR.set(state, (kept = { sheet: null, coarse: null, band: newBand(), dust: newDust() }));
-      const goal = state.systems[state.visit.system];
-      bandStep(kept.band, state.portrait.skyField(state.age), state.portrait.radius, goal.x, goal.y, goal.z, still);
-      if (isIn > 0) comes = bandComes(kept.band, still);
-    }
     bandNow.share = NEAR_WAYS.on ? comes * isIn : 0;
     if (NEAR_WAYS.on && state.features.omega && !state.rushing && isIn > 0 && airy > 0 && state.portrait !== null) {
       let kept = NEAR.get(state);
@@ -99,7 +100,7 @@ export function drawLast(f: DrawBodies): void {
       const old = state.age ?? 0;
       if (NEAR_WAYS.band && state.portrait.skyField !== undefined && state.age !== undefined) {
         // (Behind the clouds before it: their dust hides it, as it hides any light.)
-        for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * comes * isIn * (1 - 0.15 * old), mix(sunColour(0.3, 0.2), white, 0.6), mix(sunColour(0.8, 0.7), white, 0.35));
+        for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * comes * isIn * (1 - 0.15 * old), mix(sunColour(0.3, 0.2), white, 0.35), mix(sunColour(0.8, 0.7), white, 0.35));
         spreadFaint(coarse, sheet);
         layFaint(pixels, w, h, sheet, airy, isKept, dustStands(w, h));
         faintSheet(sheet, w, h);
