@@ -16,7 +16,9 @@ const fs = require('node:fs'), path = require('node:path'), ts = require('typesc
 const run = (file, a = [], env = {}) => new Promise((ok) => { let out = ''; const c = spawn('node', [path.join(__dirname, 'record-alive', file), ...a], { env: { ...process.env, ...env } }); c.stdout.on('data', (d) => { out += d; }); c.stderr.on('data', (d) => { out += d; }); c.on('exit', (code) => ok([code === 0, out.trim().split('\n').slice(-3).join(' | ').slice(0, 600)])); });
 /** A file of grown/ compiled by itself (its imports given by `need`), with a fault put in. */
 function alone(name, plant, need) { let text = fs.readFileSync(path.join(G, name), 'utf8'); if (plant) { const [a, b] = plant.split('|||'); if (text.split(a).length !== 2) throw new Error(`plant not found once: ${a}`); text = text.replace(a, () => b); } const m = { exports: {} }; new Function('module', 'exports', 'require', ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(m, m.exports, need); return m.exports; }
-const live = (plant) => alone('record-live.ts', plant, () => ({ nameOf: (...a) => a.join('/'), DEEPEST: 7 }));
+/** (The store its squares lie in is the site's own.) */
+const STORE = (() => { const m = { exports: {} }; new Function('module', 'exports', ts.transpileModule(fs.readFileSync(path.join(G, '../round/kept.ts'), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText)(m, m.exports); return m.exports; })();
+const live = (plant) => alone('record-live.ts', plant, () => ({ nameOf: (...a) => a.join('/'), DEEPEST: 7, Kept: STORE.Kept, weigh: STORE.weigh }));
 const fake = () => { const all = [], start = () => { const t = { said: [], postMessage: (m) => t.said.push(m), onmessage: null, onerror: null, terminate: () => { t.ended = true; } }; all.push(t); return t; }; return { all, start }; };
 const none = { get: () => null, ask() {} }, line = () => [{}, {}];
 const CLAIMS = {
