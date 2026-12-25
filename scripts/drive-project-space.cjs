@@ -117,6 +117,13 @@ async function at(page, path) {
   }
 }
 
+/** The PRIVACY window a newly signed-in account is shown once lies over the right of the page: closed, it stays closed. */
+async function closePrivacy(page, wait = 0) {
+  const close = page.locator('[data-dock-window="privacy-first-look"]').getByRole('button', { name: /^Close / });
+  if (wait > 0) await close.first().waitFor({ timeout: wait }).catch(() => {});
+  if ((await close.count()) > 0) await close.first().click().catch(() => {});
+}
+
 const shot = (page, name) => page.screenshot({ path: `${SHOTS}/project-space-${name}.png` });
 
 async function settings(page, change) {
@@ -254,6 +261,7 @@ async function settings(page, change) {
 
     // The board: three cards, then moved by key.
     await at(page, '/projects/glass-comic/board');
+    await closePrivacy(page, 8000);
     await addCard(page, 'INK', 'DRIVE A');
     await addCard(page, 'LETTER');
     await addCard(page, 'COVER');
@@ -274,6 +282,7 @@ async function settings(page, change) {
     pass('cards were added and moved by LEFT, RIGHT, UP and DOWN, the keyboard staying with them');
 
     // By dragging: onto a column, and onto a card.
+    await closePrivacy(page);
     await cardOf(page, 'COVER').dragTo(page.locator('[data-lane="done"]'));
     await boardIs(page, 'LETTER', 'INK', 'COVER', 'dragged to DONE');
     await cardOf(page, 'COVER').dragTo(cardOf(page, 'LETTER'));
