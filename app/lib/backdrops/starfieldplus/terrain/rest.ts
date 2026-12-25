@@ -5,6 +5,7 @@
  * turning, all slower than a cell in that time, so the picture is the same and a frame costs far less. The first frame that
  * moves is sampled whole again. Only frames a moment apart count (the engine's own): anything else is drawn whole.
  */
+import { SAME_FOR_ALL } from '../same-for-all';
 import type { GlobeView, TerrainState } from './globe';
 
 export type Rest = {
@@ -75,6 +76,17 @@ export function apart(a: GlobeView, b: GlobeView): number {
 // (Its turn too: that is read off the list of bodies drawn, where another body stands as soon as one more is in view.)
 const held = (v: GlobeView): GlobeView => ({ ...v, ...(v.frame === undefined ? {} : { frame: Float64Array.from(v.frame) }), ...(v.camera === undefined ? {} : { camera: { ...v.camera } }), ...(v.weather === null ? {} : { weather: { ...v.weather } }) });
 
+/**
+ * SAME FOR ALL: how many frames a set begun now is taken longer, so that the next begins at the clock's own mark (every REST_FRAMES of its frames), as everybody's does:
+ * begun wherever one came to rest, two people's clouds were up to three frames apart. `gap`: seconds since the frame before.
+ */
+function lateBy(clock: number, gap: number): number {
+  if (!SAME_FOR_ALL.on) return 0;
+  const frame = Math.max(1, Math.round(gap * 60));
+  const over = Math.round(clock * 60) % (REST_FRAMES * frame);
+  return over % frame !== 0 ? 0 : (REST_FRAMES - over / frame) % REST_FRAMES;
+}
+
 /** This frame at rest: the share of the set to take (`ts.rest`'s phase of its `of`, for its view), or null for a frame to draw whole. `mine`: the samples kept are this state's. */
 export function restStep(ts: TerrainState, seen: object, v: GlobeView, width: number, height: number, mine: boolean): Rest | null {
   const r = ts.rest;
@@ -89,6 +101,7 @@ export function restStep(ts: TerrainState, seen: object, v: GlobeView, width: nu
   }
   r.fast = 0;
   const turn = v.camera === undefined ? Math.abs(v.spin - r.last.spin) * v.r : 0;
+  const late = lateBy(v.clock, gap);
   r.last = held(v);
   r.axis = axis;
   r.still += 1;
@@ -105,7 +118,7 @@ export function restStep(ts: TerrainState, seen: object, v: GlobeView, width: nu
     r.view = { ...r.last, cx: r.view.cx, cy: r.view.cy, r: r.view.r };
     r.setAxis = axis;
     r.phase = 0;
-    r.of = of;
+    r.of = of === REST_FRAMES ? of + late : of;
   } else r.phase += 1;
   return r;
 }

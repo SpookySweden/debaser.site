@@ -46,6 +46,7 @@ const claims = {
     }
     assert.ok(lit > 1e6 && plain < 40, `${lit} lit, ${plain} of 720 laid plainly`); return `720 skies, ${cells} cells: the same (${plain} laid plainly)`;
   },
+  // (A knob turned in place is read at the clock's next whole second: `rephase`.)
   3() {
     const seen = { kernel: 0, plain: 0 }, took = { kernel: [], plain: [] }; let where = 'the map', turn = 0;
     globalThis.__laid = (G, P, from, into, px, fade, t, ground) => {
@@ -58,7 +59,7 @@ const claims = {
     const mark = markAt(ROOT, 0.43, { w, h }), me = side(ROOT, { w, h, plants: mine }), go = (n, each = () => {}) => { for (let k = 0; k < n; k += 1) { each(k); me.picture(); } };
     go(TIME ? 150 : 60); me.click(mark.x, mark.y); go(130, (k) => k === 2 && me.up()); me.click(mark.x, mark.y); where = 'the way in'; for (let k = 0; k < 500 && me.state.rung !== 'galaxy'; k += 1) { if (k === 2) me.up(); me.picture(); } assert.equal(me.state.rung, 'galaxy', 'never in a galaxy');
     where = 'a sun'; go(80); const g = me.state.galaxy; me.L('starfieldplus/sim.ts').goToHeart(g, g.visit.system, me.v); where = 'to the hole'; go(TIME ? 600 : 200); g.visit.zoom = g.visit.shown = 1; where = 'at the hole'; if (TIME) { took.kernel.length = took.plain.length = 0; } go(TIME ? 500 : 80);
-    if (!TIME) { const glow = me.v.afterglow; me.v.afterglow = 0; where = 'AFTERGLOW off'; go(5); me.v.afterglow = 45; where = 'AFTERGLOW 45'; go(40); me.v.afterglow = glow; me.now += 400; where = 'after a gap'; go(20); }
+    if (!TIME) { const glow = me.v.afterglow; me.v.afterglow = 0; where = 'AFTERGLOW off'; go(65); me.v.afterglow = 45; where = 'AFTERGLOW 45'; go(105); me.v.afterglow = glow; me.now += 400; where = 'after a gap'; go(20); }
     const mid = (l) => l.sort((a, b) => a - b)[l.length >> 1]?.toFixed(3), late = (l) => l[Math.floor(l.length * 0.95)]?.toFixed(3); if (TIME) { const cpu = require('node:os').cpus()[0].model.trim(); return `TIME ${cpu}, at the heart, ${w} x ${h}: the plain sums ${mid(took.plain)} ms (one in twenty ${late(took.plain)}), the kernel ${mid(took.kernel)} (${late(took.kernel)})`; }
     assert.ok(seen.kernel > 300 && seen.plain < seen.kernel / 50, `laid by the kernel ${seen.kernel}, plainly ${seen.plain}`); return `${seen.kernel + seen.plain} pictures on the way, each laid both ways: the same (${seen.plain} plainly)`;
   },

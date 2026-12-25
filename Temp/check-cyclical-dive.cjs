@@ -241,15 +241,17 @@ function inGalaxy(env, values) {
   const moonsOut = GEAR.RATIOS.MOONS !== 1;
   // (And with OMEGA's rule that light only adds off, 2026-12-22: a star over a star keeps the brighter there; here the last one drawn is on top.)
   const { PAGE } = require(path.join(OUT, 'starfieldplus/on-page.js'));
+  // (SAME FOR ALL off with them: a twinkle that begins at nought is what they pin.)
+  const { SAME_FOR_ALL } = require(path.join(OUT, 'starfieldplus/same-for-all.js'));
   const gearOff = (draw) => {
-    PAGE.rule = false;
+    PAGE.rule = SAME_FOR_ALL.on = false;
     GEAR.gearStars(false);
     GEAR.trueSun(false);
     GEAR.trueMoons(false);
     try {
       return draw();
     } finally {
-      PAGE.rule = true;
+      PAGE.rule = SAME_FOR_ALL.on = true;
       GEAR.gearStars(geared);
       GEAR.trueSun(widened);
       GEAR.trueMoons(moonsOut);

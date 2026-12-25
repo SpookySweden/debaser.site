@@ -182,6 +182,8 @@ export type StarState = {
   /** POWERS (step 4): what has been done to the universe (`./powers.ts`), and a clock that always runs forward (for what pulses). */
   sb: Sandbox;
   clock: number;
+  /** What `clock` said as this sky was made (OMEGA: the world's time then; unset: nought). */
+  began?: number;
   /**
    * OMEGA: how slow time runs near the ground (TERRAIN's `timeEase`; 1 everywhere else), and what it has held back so far:
    * of `t` (which the twinkle and the sway go on by, so they never slow) and of `clock` (which turns the planets, their weather

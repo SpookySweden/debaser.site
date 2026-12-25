@@ -32,6 +32,8 @@ type Shower = Dir & { age: number; life: number; next: number };
 
 export type Moments = {
   random: () => number;
+  /** OMEGA: the last sixtieth of the world's time it was stepped to (`stepSharedMoments`). */
+  tick?: number;
   meteors: Meteor[];
   comets: Comet[];
   flares: Flare[];
@@ -113,6 +115,27 @@ function addMeteor(m: Moments, d: Dir, way: [number, number, number], fast: bool
 function remember(m: Moments, x: number, y: number): void {
   m.born.push(x, y);
   if (m.born.length > BORN_KEPT * 2) m.born.splice(0, 2);
+}
+
+/** Longer asleep than this (sixtieths of a second), and what was under way is over: a comet's whole life. */
+const SLEPT = 1800;
+/**
+ * SAME FOR ALL: OMEGA's step. Every sixtieth of the world's time has dice of its own, thrown once each however many pictures a second there are, so two
+ * people who look the same way see the same shooting star. `since`: how long this sky has been looked at (seconds); `time`: the world's (seconds).
+ */
+export function stepSharedMoments(m: Moments, amount: number, since: number, time: number, ...view: [camera: Camera, w: number, h: number, solids: readonly Box[], stars: Float32Array, starCount: number]): void {
+  const now = Math.round(time * 60);
+  const before = m.tick ?? now - 1;
+  m.tick = now;
+  if (now < before || now - before > SLEPT) {
+    [m.meteors, m.comets, m.flares, m.shower] = [[], [], [], null];
+    m.specks.fill(0);
+    return;
+  }
+  for (let tick = before + 1; tick <= now; tick += 1) {
+    m.random = seeded(Math.imul(tick, 0x9e3779b1));
+    stepMoments(m, amount, since - (now - tick) / 60, ...view);
+  }
 }
 
 /**

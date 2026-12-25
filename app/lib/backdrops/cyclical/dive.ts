@@ -39,6 +39,7 @@ import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from
 import { CHART } from './chart';
 import { drawPostMap, postAfter, postBefore, postRoll, postSays, type Asked } from './post-map';
 import { GALAXY_MAP } from '../starfieldplus/posts';
+import { SAME_FOR_ALL } from '../starfieldplus/same-for-all';
 import { markStar } from './mark-live';
 import { MAP_ON, POST_ACTION } from '../post-names';
 import { chartedCount, sunWords, systemChart } from './chart-words';
@@ -166,7 +167,7 @@ export const GALAXY_DAY_S = 86_400;
  * `life`: the dot's fate as the dive found it (`rephase` reads it at the universe's moment), and the cycle it is of (`n`); null for
  * a galaxy whose dot is gone, with `of` the cycle it was of where that is known (`survey.ts`).
  */
-export type GalaxyPhase = { place: Place; age: number | undefined; own: Values | null; laid: Values; tick: number; time?: number; life: Life | null; of?: number };
+export type GalaxyPhase = { place: Place; age: number | undefined; own: Values | null; laid: Values; /** Steps while the clock stood, and the clock at the last one (sixtieths of a second). */ tick: number; now?: number; time?: number; life: Life | null; of?: number };
 
 export type Rung = 'cosmos' | 'in' | 'galaxy';
 
@@ -758,11 +759,14 @@ function worldStep(state: OmegaState, values: Values): void {
   const before = line.real;
   const moved = moveLine(line, clock, now, minutesOf(values), running);
   STEPPED.moved = moved;
+  STEPPED.again = moved === 'none' ? STEPPED.again + 1 : 0;
   STEPPED.elapsed = before < 0 ? 0 : Math.max(0, (now - before) / 1000);
 }
 /** The galaxies of saved scenes: the reader's own copies, at their own time until [ NOW ] or until they are left. */
 const PUT_BACK = new WeakSet<StarState>();
-const STEPPED: { moved: Moved; elapsed: number } = { moved: 'none', elapsed: 0 };
+const STEPPED: { moved: Moved; elapsed: number; /** How many steps since the real clock last moved. */ again: number } = { moved: 'none', elapsed: 0, again: 0 };
+/** The page takes at most three steps a picture (`CanvasBackdrop.tsx`): more than that at one moment, and somebody steps the sky by hand. */
+const MORE_STEPS = 2;
 const hoursOf = (galaxy: StarState): Hours => ({ orbit: simTime(galaxy), day: worldClock(galaxy), air: airClock(galaxy) });
 /** A galaxy's worlds moved in time by so much, what keeps its own pace (the twinkle, your flight) left as it is. */
 function shiftWorlds(galaxy: StarState, orbit: number, day: number): void {
@@ -773,21 +777,42 @@ function shiftWorlds(galaxy: StarState, orbit: number, day: number): void {
 }
 /** From this many times out from its sun (a visit's zoom) no world is to be seen, so a galaxy is set right at once. */
 const WORLDS_TO = 3 * 8;
+/** So near the shared moment (seconds, about a slow machine's longest picture) a world is put at it, not brought. */
+const AT_ONCE = 0.1;
 const outOfSight = (state: OmegaState, galaxy: StarState): boolean => state.rung !== 'galaxy' || (galaxy.visit !== null && galaxy.visit.planet < 0 && Math.min(galaxy.visit.zoom, galaxy.visit.shown) > WORLDS_TO);
+/**
+ * SAME FOR ALL: what keeps its own pace (the twinkle, the wisps, a sun's face) is on the shared moment too, on the shared clock, so two people see one
+ * twinkle: here put at `at`. The worlds, the days and the air stay where they are. (Far ahead of it, come from a moment of your own: left, for nothing that has begun may lie in the future.)
+ */
+function keepOwn(galaxy: StarState, at: number): void {
+  const on = at - galaxy.clock;
+  if (on < -0.5) return;
+  galaxy.clock += on;
+  galaxy.heldClock += on;
+  const other = galaxy.clock - (galaxy.t + galaxy.heldT);
+  galaxy.heldT += other;
+  galaxy.heldAir += other;
+}
 /** After `paceGalaxy`, before its step: the galaxy kept on this reader's world time. */
 function followLine(state: OmegaState, galaxy: StarState, values: Values): void {
   const line = state.line;
-  if (line === undefined || STEPPED.moved === 'none') return;
+  // (A picture of two or three steps, a slow machine's: each ends at the picture's own moment.)
+  if (line === undefined || STEPPED.again > (SAME_FOR_ALL.on ? MORE_STEPS : 0)) return;
   const way = values.backwards === true ? -1 : 1;
+  const shared = SAME_FOR_ALL.on && line.clock?.own === false && line.clock.glide === null && way > 0;
+  if (shared && values.time === 1) keepOwn(galaxy, (line.real - line.start) / 1000 - 1 / 60);
+  // (Its worlds as near as this come to the moment itself, so that all have them in one place whatever their machine's pace.)
+  const plain = shared && Math.abs(line.air - airClock(galaxy)) <= AT_ONCE && (galaxy.ease < 1 || Math.max(Math.abs(line.orbit - simTime(galaxy)), Math.abs(line.day - worldClock(galaxy))) <= AT_ONCE);
+  if (STEPPED.moved === 'none' && !plain) return;
   const free = STEPPED.moved === 'set' || outOfSight(state, galaxy);
   // (The air is never slowed by the ground, so it keeps to the line down there too: `airClock`.)
-  galaxy.heldAir -= follow(line.air - airClock(galaxy), way * (galaxy.airRate ?? galaxy.simRate ?? (values.time as number)), STEPPED.elapsed, free);
+  galaxy.heldAir -= follow(line.air - airClock(galaxy), way * (galaxy.airRate ?? galaxy.simRate ?? (values.time as number)), STEPPED.elapsed, free || plain);
   if (!free && galaxy.ease < 1) return;
   const at = hoursOf(galaxy);
   const orbits = way * (galaxy.simRate ?? (values.time as number)) * galaxy.ease;
   const days = Math.max(-TIME_MOST, Math.min(TIME_MOST, orbits));
-  const orbit = follow(line.orbit - at.orbit, orbits, STEPPED.elapsed, free);
-  shiftWorlds(galaxy, orbit, follow(line.day - at.day, days, STEPPED.elapsed, free));
+  const orbit = follow(line.orbit - at.orbit, orbits, STEPPED.elapsed, free || plain);
+  shiftWorlds(galaxy, orbit, follow(line.day - at.day, days, STEPPED.elapsed, free || plain));
   // (Set right by more than a step: a flight ahead worked out from before is of another hour.)
   if (free && Math.abs(orbit) > ASLEEP_S && state.foresee !== undefined) dropForesight(state.foresee);
   // (Moved by hand, not by the time that went by: a crash is as long ago as it was.)
@@ -1517,8 +1542,13 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     // D7: stepped in every phase, POINT B included (the layer's `stepped` is not read).
     const phase = state.phase;
     if (phase !== null && phase !== undefined && state.rung === 'galaxy') {
-      phase.tick += 1;
-      if (phase.tick % AGE_EVERY === 0) rephase(state, values, env, phase.tick >= PHASE_EVERY);
+      // (SAME FOR ALL: at the clock's own quarters of a second, not so long after you came in, or two people have two hours up to a second apart. Where the clock stands, by the steps.)
+      const now = Math.floor((CYCLICAL_CLOCK.now() * 60) / 1000 + 1e-3);
+      const was = phase.now ?? now;
+      const passed = (every: number): boolean => SAME_FOR_ALL.on && Math.floor(now / every) !== Math.floor(was / every);
+      phase.tick = now === was || !SAME_FOR_ALL.on ? phase.tick + 1 : 0;
+      phase.now = now;
+      if (passed(AGE_EVERY) || (phase.tick > 0 && phase.tick % AGE_EVERY === 0)) rephase(state, values, env, passed(PHASE_EVERY) || phase.tick >= PHASE_EVERY);
       if (phase.tick >= PHASE_EVERY) phase.tick = 0;
     }
     // (X3: a click on a coming crash eases a fast TIME down to 1 for the last of the way to it.)
