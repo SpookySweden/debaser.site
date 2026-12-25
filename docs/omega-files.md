@@ -127,6 +127,49 @@ goes by: `docs/lanes/gas-world/FACTS.md`; what isn't right yet: `REPORT.md` besi
 
 Proof: `Temp/check-omega-gas-way.cjs` (`--plants`); its times in a browser `Temp/gas-way/browser.cjs`, one stretch rolled over and over `rolling.cjs`; before and after `beside.cjs`, the page's own worlds `worlds.cjs`; the bench `bench.cjs`, the page in stills `page.cjs`, the film `film.cjs`, all there.
 
+## Land grown by rain (`starfieldplus/terrain/grown/`, 2026-12-23; off: `GROWN.rain` in `by-rain.ts`)
+
+Hills, valleys and rivers made by rain, in pieces, by a helper thread that bakes tiles too. The tiles read it at ONE place, `landUnder` in `terrain/tiles.ts`; whatever draws or stands on the tiles
+(either look of the ground, the camera's floor, lights, weather) has it from there. Only `cyclical/ground-words.ts` asks besides. All but `switch.ts` is loaded only with the switch on. Its checks: `Temp/check-land-by-rain.cjs`
+(the land), `Temp/check-land-in-the-picture.cjs` (the tiles); the reports: `docs/lanes/land-by-rain/REPORT.md`, `docs/lanes/land-by-rain-2/REPORT.md`, `docs/lanes/land-by-rain-3/REPORT.md` (ranges at their own height).
+
+| File | What it does |
+|---|---|
+| `switch.ts`, `boot.ts`, `land.worker.ts` | the switch and the one place the globe calls it from; where it is loaded; the helpers' own start |
+| `pieces.ts` | the one door: the whole world's coarse land and the pieces REGION and COUNTRY, each in short steps; which worlds have it |
+| `way.ts`, `rain.ts`, `beds.ts`, `doors.ts`, `rough.ts`, `lines.ts` | a law each: where water goes; how rain, solved and not rained, cuts, and beds open into valleys; old rivers keep their beds; how water comes in over a piece's rim; the hills between rivers (`STRONG`: how strong the land is), and the coast; rivers as lines |
+| `ball.ts`, `coarse.ts`, `grid.ts` | the ball cut in pieces and who has a say at a place; the coarser land's rivers as a piece needs them; small tools |
+| `ground.ts` | what a tile's sample reads: height and slope by a smooth curve, the river there and how wide it is |
+| `ask.ts` | what else is at a place: water, rain, warmth (for who lives where) |
+| `strata.ts`, `canyon.ts` | CANYONS IN BEDS (off: `GROWN.beds` in `bedded.ts`): hard and soft beds, a curve the height is drawn through (`ground.ts` asks it for each sample), and how much of them a place shows; how far a dry river is cut. Last steps that no rain reads. `bedAt` in `ground.ts` says which bed comes to light. Its check: `Temp/check-canyons.cjs`; `docs/lanes/canyons/REPORT.md` |
+| `frost.ts` | ICE's one switch, `GROWN.ice` (off), and the rock of an ice world's bare ground, by its seed: the one table for it (`palette.ts` and `read.ts` ask it). Apart from `ice.ts`, so that the page's own files don't take that in |
+| `flow.ts` | an ice world's tongues of ice as smooth lines on the ball, worked out once for the whole world: where they run, how wide, where two meet; `tongueAt` says which one a place is in |
+| `ice.ts` | ICE (2026-12-24; off: `GROWN.ice` in `frost.ts`, and it asks for `GROWN.rain`): where ice lies on ice worlds and green ones, what a colder time carved, and the lakes it left; a last step on each piece after its rain. A piece's `h` stays the ground BEFORE ice, for its children; what is seen is its `top`. What lies at a place (snow, ice, tundra, bare rock) is its `iceKind`, asked by `tiles.ts` through `landUnder.ice`. Its check: `Temp/check-ice.cjs`; its tools: `Temp/ice/`, the laptop's stopwatch `Temp/ice-laptop/`; the report: `docs/lanes/ice/REPORT.md` |
+| `live.ts`, `helper.ts` | which pieces are wanted and when, what is kept, which tiles a piece changes; the helper's side, tiles first |
+
+## Sand (DUNES, 2026-12-23, off)
+
+`GROWN.dunes` in `terrain/grown/life.ts` is its one switch; a world keeps what it was made with (`World.dunes`).
+
+| File | What it does |
+|---|---|
+| `terrain/dunes.ts` | where sand lies (`sandOf`), on or off; today's dunes (`dunesAt`), off |
+| `terrain/grown/dunes.ts` | on: ridges, horned dunes, thin sheets and bare ground by the world's own wind (`combedAt`, `groundUnder`); the belts of wind are `biome.ts`'s (`beltsOf`, `beltWind`) |
+
+Its proof: `Temp/check-terrain-dunes.cjs`; its bench and film: `Temp/dunes/`.
+
+## The lands together (LANDS TOGETHER, 2026-12-24, off)
+
+Five lands on one world, each with its own switch, all off: rain (above, `GROWN.rain`), who lives where (`GROWN.on`, `grown/life.ts`), dunes (above, `GROWN.dunes`), thirst (`GROWN.thirst`, `grown/thirst.ts`: bands of
+green where rain falls short), a SALT world's dried sea (`GROWN.dry`, `grown/dry.ts`), and fire (`GROWN_FIRE.on`, `grown/fire.ts`; nothing of it is drawn yet). Every kind of ground is in `biome.ts` `BIOME`, once; a new one
+goes at its end and `Temp/check-lands-together.cjs` says which list hasn't got it. Its bench, with every switch by name: `Temp/lands-together/lib.cjs`.
+Who asks whom: every life, dune and fire asks the land that is drawn through `terrain/under.ts` (`landUnder`, `lieOf`: height, water, slope; a file of its own so that nothing loads in a ring). `grown/banks.ts` says where a grown
+river's low banks and reeds lie, `grown/fire-grown.ts` lets the fire's helper thread grow the same land. One order in a sample (`tiles.ts` `bakeSample`): water, dried floor and salt, damp banks, loose sand, who lives there, bands.
+`grown/live.ts` grows the land early (from orbit, the middle of the picture first, kept for three worlds); no world is shown before its coarse land is in. By a low sun (`nightlight.ts` `lowBy`, `toneNear`; `globe.ts` `broadSlopes`) only the broad lie of the country is evened out. Checks: `check-lands-together.cjs`; the laptop's: `Temp/lands-together/fall.cjs`, `laptop.cjs`.
+
+**With five more (LANDS TOGETHER 2, 2026-12-24, off):** seas that shrink, beds and cuts, ice, deltas, reefs. The order of causes and who asks whom: `docs/lanes/lands-together-2/CAUSES.md`, one table, each line with a claim in `Temp/check-lands-together-2.cjs`.
+**Whoever wants to know the land at a place asks `terrain/land-at.ts`** (`landAt`: height, slope, kind, water, ice, river; `heightOf`: the height alone; `rockAt`, `inkOfBed`: the bed of its rock) and nothing under it. It is the tiles' own reading (`readPlace` in `tiles.ts`), so it says what is drawn.
+
 ## Galaxies meeting on the map (2026-12-23)
 
 The hour's great collisions, drawn where they happen, true to size. One switch: `MEET.on` in `cyclical/pair-map.ts` (off: the map as it was, cell for cell). What the
@@ -155,6 +198,28 @@ From among a galaxy's suns to a world's first air. One switch: `NEAR_WAYS.on` in
 
 Hooks: `draw-last.ts` (band, dust, passing suns), `draw-systems.ts` (the sun ahead), `draw-worlds.ts` (a small world's point), `draw-bodies.ts` (colours learnt), `draw-behind.ts` (the old body goes as the band comes), `hands-picks.ts` and `cyclical/road.ts` (the wheel), `step-visit.ts` (the camera), `nebula/live.ts` (far dark clouds have no light of their own).
 Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `Temp/near-ways/`; in a built page `Temp/NEAR-WAYS/page.cjs`.
+
+## The seas that shrink (`starfieldplus/terrain/grown/`, 2026-12-24; off: `GROWN.seas` in `seas.ts`)
+
+On sand worlds, and a little on green ones, a sea is as large as its rain can pay for; the rest of its floor lies dry. The height is moved, never the water: whoever asks "under 0?" is still right. Its check:
+`Temp/check-seas-that-shrink.cjs`; LAND BY RAIN's two with `SEAS=1`; the report: `docs/lanes/seas-that-shrink/REPORT.md`.
+
+| File | What it does |
+|---|---|
+| `seas.ts` | the switch; how far each sea fell, read at a place; the height moved. `planet.ts` `sample` asks it for every height; `sampleBefore` is the height without it (the climate's) |
+| `seas-book.ts` | which seas fall and how far, once a world, in slices (`World.seas`, so a helper's copy has it) |
+| `floor.ts` | what lies on a dry floor: `biome.ts` asks it, in the words of `dry.ts` |
+| `lakes.ts` | the few large lakes of grown land that are paid for: one shore and one level for every piece and tile (needs `GROWN.rain` too) |
+
+## Deltas (`starfieldplus/terrain/grown/`, 2026-12-24; off: `GROWN.deltas` in `deltas.ts`; needs `GROWN.rain`)
+
+Where a great river ends it builds land out into the shallows, four to nine arms through it. Its check: `Temp/check-deltas.cjs`; its bench and film: `Temp/deltas/`; the report: `docs/lanes/deltas/REPORT.md`.
+
+| File | What it does |
+|---|---|
+| `deltas.ts` | the switch; a delta as it is kept (`World.deltas`) and read (`fanAt`, `landed`, `liesOn`). `planet.ts` `sample` and `ground.ts` both lay it on their height; `sampleBare` is the height without it: whatever is worked out once and kept (rain, rivers, inks) asks that |
+| `deltas-make.ts` | which rivers have a mouth (`mouthsIn`, once a world), which pieces of land one needs (`fanNeeds`), and one worked out in short steps (`fanSteps`) |
+| `live.ts`, `helper.ts` | when: in orbit, after REGION; the one he may come down by before COUNTRY, the others after it; it eases in over 0.8 s as late land does |
 
 ## What moves
 
@@ -187,6 +252,16 @@ Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `
 | `../cyclical/drawing-in.ts` | THE DRAWING IN, the law: when each galaxy and each grain of dust is taken, and whether a hole or the dark's edge takes it. `DRAWN`: its switch, and the first cycle that goes by it. The rails import it and it imports them: nothing in it may be read as the file loads |
 | `../cyclical/rails.ts` | the dates themselves (`patchRailsOf`, `makeCycle`): `by` (hole or edge), `joins` (when the edge is at each hole), `takes` (what each hole weighs) and `feeds` (only what falls into it: its light, its pull and its words go by this) |
 | `../cyclical/rim-look.ts` | how the edge looks: what it is coming for dims, turns along it and is drawn out (`BAND`), the dust thins (`dustShown`), a hole it has reached goes (`holeThere`), the heaviest last (`leftAt`), and from POINT B nothing is seen (`blackAt`) until the crunch's lights rise (`ENDS.rise`; the rise itself: `darkmatter.ts` `riseOf`, `drawRise`) |
+
+## Worlds grown old and young, and what a dried sea left
+
+DROWNED, SALT and SHATTERED worlds are each behind a switch of its own: `NEW_KINDS` in `terrain/planet.ts` (all off).
+
+| File | What it does | Whose next work is here |
+|---|---|---|
+| `terrain/salt.ts` | a SALT world: its pans, its old shores in steps | |
+| `terrain/grown/reefs.ts` | strings of sinking islands with their coral rings, and the reef along warm coasts (`GROWN.reefs`: its one switch, off). `reefsAt` lays it over the ground in `planet.ts` `sampleRaw`; `LAID` says what of it lies at a place, which `biome.ts` and `tiles.ts` read. How warm the sea is stands here once more (`seaWarmth`), as the climate is made from the heights: the check's HEAT holds it to `biome.ts` | islands as ground for the rain to run on |
+| `terrain/grown/dry.ts` | the dried and cracked sea in a pan (`GROWN.dry`: its one switch, off). `layAt` is TOLD what lies at a place (`LAID`: how deep the mud, how far from the salt to the last water) and answers with the kind of ground and its relief; `panAt` tells it for a SALT world's pans. Its inks: `isDried` in `palette.ts` | the shrinking seas of sand worlds: tell `layAt` the same |
 
 ## The whole universe on the screen (WHOLE, the key W)
 

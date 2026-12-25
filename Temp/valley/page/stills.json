@@ -1,0 +1,144 @@
+[
+{
+"out": "2-ladder.png",
+"at": "-280,40",
+"yaw": 300,
+"pitch": -8,
+"sun": "150,40"
+},
+{
+"out": "2-ladder-levels.png",
+"at": "-280,40",
+"yaw": 300,
+"pitch": -8,
+"sun": "150,40",
+"set": {
+"mode": 1
+}
+},
+{
+"out": "3-river.png",
+"scene": "climb",
+"t": 1
+},
+{
+"out": "3-over-the-valley.png",
+"scene": "climb",
+"t": 40
+},
+{
+"out": "3-over-the-valley-evening.png",
+"scene": "climb",
+"t": 40,
+"sun": "255,8"
+},
+{
+"out": "3-trees-against-the-sun.png",
+"at": "river:1900:14",
+"yaw": 240,
+"pitch": -8,
+"sun": "200,44"
+},
+{
+"out": "3-morning-mist.png",
+"at": "river:2140:-3",
+"along": 1,
+"yaw": -4,
+"pitch": -5,
+"sun": "120,14",
+"mist": 1
+},
+{
+"out": "3-scree-and-rock.png",
+"at": "-204,-814",
+"yaw": 152,
+"pitch": 9,
+"sun": "205,40"
+},
+{
+"out": "3-from-160-m.png",
+"scene": "up",
+"t": 12
+},
+{
+"out": "4-cells-river-600.png",
+"scene": "climb",
+"t": 1,
+"k": 4
+},
+{
+"out": "4-cells-river-1200.png",
+"scene": "climb",
+"t": 1,
+"k": 2,
+"set": {
+"W": 1200,
+"H": 646
+}
+},
+{
+"out": "4-cells-river-2400.png",
+"scene": "climb",
+"t": 1,
+"k": 1,
+"set": {
+"W": 2400,
+"H": 1292,
+"looks": 1
+}
+},
+{
+"out": "4-cells-meadow-600.png",
+"scene": "climb",
+"t": 14,
+"k": 4
+},
+{
+"out": "4-cells-meadow-1200.png",
+"scene": "climb",
+"t": 14,
+"k": 2,
+"set": {
+"W": 1200,
+"H": 646
+}
+},
+{
+"out": "4-cells-meadow-2400.png",
+"scene": "climb",
+"t": 14,
+"k": 1,
+"set": {
+"W": 2400,
+"H": 1292,
+"looks": 1
+}
+},
+{
+"out": "4-cells-view-600.png",
+"scene": "climb",
+"t": 40,
+"k": 4
+},
+{
+"out": "4-cells-view-1200.png",
+"scene": "climb",
+"t": 40,
+"k": 2,
+"set": {
+"W": 1200,
+"H": 646
+}
+},
+{
+"out": "4-cells-view-2400.png",
+"scene": "climb",
+"t": 40,
+"k": 1,
+"set": {
+"W": 2400,
+"H": 1292,
+"looks": 1
+}
+}
+]

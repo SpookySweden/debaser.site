@@ -1,0 +1,2 @@
+// METRE's helper (metre/helper.ts) in a thread of Node's, as a browser would have it in a worker.
+const { parentPort, workerData } = require('node:worker_threads'), X = require('./lib.cjs'); const L = X.open({ plants: workerData.plants }); const helper = L.HELPER.makeMetreHelper((m, t) => parentPort.postMessage(m, t), (run) => setImmediate(run)); parentPort.on('message', (m) => { if (m.type === 'end') process.exit(0); helper(m); }); parentPort.postMessage({ type: 'ready' });

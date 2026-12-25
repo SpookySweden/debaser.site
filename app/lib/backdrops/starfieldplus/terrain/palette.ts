@@ -11,7 +11,9 @@
  */
 import { mix, pixel, shade, wheel, type Palette } from '../../engine';
 import { hash32 } from './noise';
-import { BIOME, BIOMES } from './biome';
+import { BELTS, BIOME, BIOMES, isSea, meansOf } from './biome';
+import { GROWN, brineLives } from './grown/dry';
+import { rockOf } from './grown/frost';
 import type { HueWorld, World } from './planet';
 import { contrastInk, hueOf, huesApart, TO_SEA } from './hue';
 
@@ -43,7 +45,7 @@ export const TONES = 5;
 
 type DyeName = Parameters<typeof dyeOf>[1];
 /** A dye from the palette (the engine's names), black where it lacks one. */
-const dyeOf = (palette: Palette, name: 'black' | 'nigrosine' | 'royal-blue' | 'flavine' | 'rose' | 'emerald' | 'lime' | 'deep-red' | 'deep-green' | 'light-red' | 'moon-ink' | 'sepia-paper' | 'sepia-ink' | 'white' | 'light-blue'): number =>
+const dyeOf = (palette: Palette, name: 'black' | 'nigrosine' | 'royal-blue' | 'mint' | 'tangerine' | 'flavine' | 'rose' | 'emerald' | 'lime' | 'deep-red' | 'deep-green' | 'light-red' | 'moon-ink' | 'sepia-paper' | 'sepia-ink' | 'white' | 'light-blue'): number =>
   palette[name] ?? 0;
 
 /**
@@ -82,7 +84,58 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
   [BIOME.MARE]: ['nigrosine', 'moon-ink', 0.04, 'sepia-ink', 0.12],
   [BIOME.DUNES]: ['sepia-paper', 'deep-red', 0.26, 'flavine', 0.12],
   [BIOME.SALT]: ['sepia-paper', 'moon-ink', 0.55],
+  [BIOME.CRUST]: ['sepia-paper', 'moon-ink', 0.55],
+  [BIOME.MUD]: ['sepia-paper', 'sepia-ink', 0.26, 'tangerine', 0.08],
+  [BIOME.BLUSH]: ['moon-ink', 'light-red', 0.5, 'nigrosine', 0.06],
+  [BIOME.BLOOM]: ['deep-red', 'light-red', 0.45, 'sepia-paper', 0.36],
+  [BIOME.SILT]: ['sepia-paper', 'sepia-ink', 0.6, 'tangerine', 0.05],
+  [BIOME.CRACK]: ['sepia-ink', 'nigrosine', 0.32, 'moon-ink', 0.1],
+  [BIOME.BRINE]: ['light-blue', 'emerald', 0.4, 'nigrosine', 0.3],
+  [BIOME.BRINE_DEEP]: ['royal-blue', 'emerald', 0.45, 'nigrosine', 0.48],
+  // (GROWN.dunes: brown bare ground; the three after it are mixed from it, the sand and the pans: BETWEEN.)
+  [BIOME.BARE]: ['sepia-paper', 'sepia-ink', 0.3, 'deep-red', 0.14],
+  [BIOME.THIN_SAND]: ['sepia-ink', 'sepia-paper', 0.5],
+  [BIOME.HALF_SAND]: ['sepia-ink', 'sepia-paper', 0.5],
+  [BIOME.SALT_SAND]: ['sepia-paper', 'moon-ink', 0.3],
+  [BIOME.LOOSE_SAND]: ['sepia-paper', 'deep-red', 0.26, 'flavine', 0.12],
+  // (Its tones are the shallows' own lightest: `reefTones`.)
+  [BIOME.REEF]: ['royal-blue', 'emerald', 0.45, 'moon-ink', 0.22],
 };
+
+/** THE DRIED SEA (grown/dry.ts) on a SALT world: its last pool, a brine, dark and greener than any sea; and its two rims where nothing lives in it: white, and a pale green. */
+const BRINE: typeof NATURAL = {
+  [BIOME.SHELF]: ['light-blue', 'deep-green', 0.42, 'sepia-paper', 0.3],
+  [BIOME.SEA]: ['deep-green', 'light-blue', 0.26, 'nigrosine', 0.3],
+  [BIOME.DEEP]: ['deep-green', 'royal-blue', 0.3, 'nigrosine', 0.55],
+};
+const LIFELESS: typeof NATURAL = {
+  [BIOME.BLUSH]: ['moon-ink', 'mint', 0.12, 'nigrosine', 0.08],
+  [BIOME.BLOOM]: ['moon-ink', 'mint', 0.4, 'deep-green', 0.24],
+};
+/** Whether a world is drawn with the dried sea's inks. */
+export const isDried = (w: Pick<World, 'kind' | 'dry'>): boolean => w.dry !== undefined || (w.kind === 'salt' && GROWN.dry);
+/** The mud of a sea that shrank lies beside sand, not salt: darker, or its floor is not seen from afar. */
+const FLOOR_MUD: (typeof NATURAL)[number] = ['sepia-paper', 'sepia-ink', 0.44, 'tangerine', 0.06];
+/** Whether some of a world's ground is what a sea left: a SALT world's pans, or the floors of seas that shrank (grown/seas.ts). */
+export const hasFloors = (w: Pick<World, 'kind' | 'dry' | 'seas'>): boolean => isDried(w) || w.seas !== undefined;
+/** What a kind of ground is made of on this world. (A world known only by its first facts is asked for its colour from afar, which has no rim in it.) */
+const naturalOf = (w: World, b: number): (typeof NATURAL)[number] => {
+  // (A SALT world's one rock, RUST there, and a crack in dried mud are bare rock's grey brown: drawn as ROCK itself its thin lines broke up into loose stones close up.)
+  if (b === BIOME.RUST && (w.kind === 'salt' || isDried(w))) return NATURAL[BIOME.ROCK];
+  if (!hasFloors(w)) return NATURAL[b];
+  if (b === BIOME.MUD && !isDried(w)) return FLOOR_MUD;
+  if ((b === BIOME.BLUSH || b === BIOME.BLOOM) && w.plates !== undefined && !brineLives(w.thick, meansOf(w).global)) return LIFELESS[b];
+  return (isDried(w) ? BRINE[b] : undefined) ?? NATURAL[b];
+};
+
+/** Tints made of two grounds: this one, of these two, so much of the second. */
+const BETWEEN = [[BIOME.THIN_SAND, BIOME.BARE, BIOME.DUNES, 1 / 3], [BIOME.HALF_SAND, BIOME.BARE, BIOME.DUNES, 2 / 3], [BIOME.SALT_SAND, BIOME.SALT, BIOME.DUNES, 1 / 2], [BIOME.LOOSE_SAND, BIOME.BARE, BIOME.DUNES, 1]] as const;
+/** (THIRST's in-between kinds have no hue of their own: `mixBelts`.) */
+const MIXED: ReadonlySet<number> = new Set(BELTS.map(([kind]) => kind));
+/** Each in-between kind's tones in a half of a palette that begins at `from`: its green's and its bare ground's, by how much of it is green; `strong` 0 to 1: how far a band stands out of the belt's one tone. */
+export function mixBelts(pal: Uint32Array, from = 0, strong = 1): void {
+  for (const [kind, green, bare, share, own] of BELTS) for (let n = 0; n < TONES; n += 1) pal[from + kind * TONES + n] = mix(pal[from + bare * TONES + n], pal[from + green * TONES + n], share + (own - share) * strong);
+}
 
 /** Biomes whose lit tones step further toward white (T3b2: an airless world's highlands). */
 const STEP_LIT: ReadonlySet<number> = new Set([BIOME.REGOLITH]);
@@ -140,6 +193,11 @@ const SOFT: ReadonlyMap<number, { far?: readonly number[]; near: readonly number
   [BIOME.ICE, { near: [0.7, 0.77, 0.78] }],
   [BIOME.SEA_ICE, { near: [0.7, 0.77, 0.78] }],
 ]);
+/** SALT WORLDS (salt.ts): their pans fill a view from every height, so they are held to snow's near limit from orbit too, and turned less to blue (salt, not ice). */
+const SOFT_SALT: readonly number[] = [0.73, 0.79, 0.8];
+const SALT_COOL = 0.14;
+/** The ridges on the salt of a dried sea (grown/dry.ts): its palest, whichever way they face, and no paler than any snow. */
+const SOFT_CRUST: readonly number[] = [0.78, 0.79, 0.8];
 /** How far a held tone of snow turns to the blue of the open sky on it (deeper by colour: by light alone it goes grey), and on snow in its world's own colour. */
 const SOFT_COOL = 0.6;
 const SOFT_COOL_OWN = 0.45;
@@ -175,7 +233,8 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
   // The night colour: the deep blue of the sky's own night, a little of the world in it.
   const night = mix(mix(dyeOf(palette, 'nigrosine'), dyeOf(palette, 'royal-blue'), 0.3), inks.world, 0.12);
   for (let b = 0; b < BIOMES; b += 1) {
-    const [first, second, part, third, part3] = NATURAL[b];
+    if (MIXED.has(b)) continue;
+    const [first, second, part, third, part3] = naturalOf(w, b);
     let base = mix(dyeOf(palette, first), dyeOf(palette, second), part);
     if (third !== undefined && part3 !== undefined) base = mix(base, dyeOf(palette, third), part3);
     if (mode === 'natural') base = mix(vivid(base, b <= BIOME.SEA_ICE ? VIVID_WATER : VIVID_LAND), inks.world, b <= BIOME.SEA_ICE ? WATER_TINT : WORLD_TINT);
@@ -201,21 +260,31 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     out[k + 1] = mix(shade(base, 0.62), night, 0.2);
     out[k + 2] = base;
     // Water lightens and takes the sun's colour less than land: a deep sea's lit side stays a sea, not a beach.
-    const water = b <= BIOME.SEA_ICE;
+    const water = isSea(b);
     // (T3b: the lit end lightens less, so a high sun no longer washes the land toward white, and takes a little more of
     // the sun so pale ice still leans to a pale blue sun; T2: 0.14/0.32 white, 0.14/0.28 sun.)
     // (T3b2: an airless world's highlands step further toward white, as T2's did: with no air and no colour, their light
     // and shade is all the relief they show.)
     const steps = STEP_LIT.has(b);
-    const sunlit = SUN_AS_VALUE.has(b) ? (c: number, by: number) => litBy(c, inks.sun, by, white) : (c: number, by: number) => mix(c, inks.sun, by);
+    // (A SALT world's sand and rock too: a sand part pink, part gold is a colour too many.)
+    const sunlit = SUN_AS_VALUE.has(b) || w.kind === 'salt' ? (c: number, by: number) => litBy(c, inks.sun, by, white) : (c: number, by: number) => mix(c, inks.sun, by);
     out[k + 3] = atLeast(sunlit(lighter(base, steps ? 0.16 : 0.08, white), water ? 0.1 : 0.16), out[k + 2], white);
     out[k + 4] = atLeast(sunlit(lighter(base, water ? 0.18 : steps ? 0.36 : 0.2, white), water ? 0.16 : 0.2), out[k + 3], white);
-    const soft = SOFT.get(b)?.[near ? 'near' : 'far'];
+    const crust = b === BIOME.CRUST;
+    const salt = (w.kind === 'salt' || hasFloors(w)) && (b === BIOME.SALT || crust);
+    const soft = crust ? SOFT_CRUST : salt ? SOFT_SALT : SOFT.get(b)?.[near ? 'near' : 'far'];
     // (One blue for the three, as pale as the lightest can be: a blue made light turns paler, so the middle one would have the strongest.)
     const pale = soft === undefined ? cool : keepLight(cool, shade(white, soft[2]));
-    if (soft !== undefined) for (let n = 0; n < 3; n += 1) out[k + 2 + n] = heldTo(out[k + 2 + n], soft[n], pale, near ? coolBy : coolBy * SOFT_COOL_FAR);
+    if (soft !== undefined) for (let n = 0; n < 3; n += 1) out[k + 2 + n] = heldTo(out[k + 2 + n], soft[n], pale, salt ? SALT_COOL : near ? coolBy : coolBy * SOFT_COOL_FAR);
   }
+  for (const [b, one, two, part] of BETWEEN) for (let n = 0; n < TONES; n += 1) out[b * TONES + n] = mix(out[one * TONES + n], out[two * TONES + n], part);
+  mixBelts(out);
   return out;
+}
+
+/** REEFS AND RINGS (grown/reefs.ts): a reef has no colour of its own but the lightest of the shallows it stands in, a tone lighter in shade too. In both halves of a table that has two. */
+export function reefTones(out: Uint32Array): void {
+  for (let half = 0; half < out.length; half += BIOMES * TONES) for (let n = 0; n < TONES; n += 1) out[half + BIOME.REEF * TONES + n] = out[half + BIOME.SHELF * TONES + Math.min(TONES - 1, n < 2 ? n + 1 : TONES - 1)];
 }
 
 /** Lightness (as the eye weighs red, green and blue). */
@@ -264,12 +333,15 @@ export function keepLight(hued: number, natural: number): number {
 /** An EYE world's hot middle keeps at least this far (degrees of hue) from its green ring: reds, pinks and oranges, never lime or olive, which read as more ring. */
 export const FROM_RING = 90;
 
+/** How light a SHATTERED world's rock is beside the same rock elsewhere. */
+const YOUNG_ROCK = 0.68;
+
 /** The palette's places that differ between a world seen from orbit and from near the ground (SOFT), in both its halves. */
 export const SOFT_AT: readonly number[] = [...SOFT.keys()].flatMap((b) => [b, b + BIOMES].flatMap((h) => [2, 3, 4].map((n) => h * TONES + n)));
 
 export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks, near = false): Uint32Array {
   const H = hueOf(w);
-  // (paletteOf reads only a world's seed.)
+  // (paletteOf reads only a world's seed and kind.)
   const a = paletteOf(w as World, palette, inks, LAND_COLOURS.mode, near);
   let inksH = inks;
   const hot = (c: number): boolean => H.field !== 'eye' || huesApart(c, a[BIOME.FOREST * TONES + 2]) >= FROM_RING;
@@ -285,8 +357,23 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
   for (let k = 0; k < (BIOME.SEA_ICE + 1) * TONES; k += 1) b[k] = a[k];
   // Land: its own hue at the natural tone's lightness.
   for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) b[k] = keepLight(b[k], a[k]);
+  // (THE SEAS THAT SHRINK: salt, brine and what lives in it have their own colour on any world: they are no part of its rock.)
+  if ('seas' in w && w.seas !== undefined) for (const g of [BIOME.SALT, BIOME.CRUST, BIOME.BLUSH, BIOME.BLOOM, BIOME.BRINE, BIOME.BRINE_DEEP]) for (let k = g * TONES; k < (g + 1) * TONES; k += 1) b[k] = a[k];
+  // (Its mud half: all in a green world's own green, a dried floor was a meadow.)
+  if ('seas' in w && w.seas !== undefined) for (const g of [BIOME.MUD, BIOME.SILT, BIOME.CRACK]) for (let k = g * TONES; k < (g + 1) * TONES; k += 1) b[k] = mix(a[k], b[k], 0.4);
+  // (SHATTERED WORLDS: dark rock with a breath of the world's own colour, so the scarps and the seams are the loudest things; lava and its crust in their own.)
+  if (w.kind === 'shattered') for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) {
+    const glow = Math.floor(k / TONES) === BIOME.LAVA || Math.floor(k / TONES) === BIOME.RUST;
+    b[k] = glow ? a[k] : shade(mix(a[k], b[k], 0.3), YOUNG_ROCK);
+    if (!glow) a[k] = shade(a[k], YOUNG_ROCK);
+  }
+  // (ICE: a frozen world's bare ground is its own rock, in both halves: each tone as light as it was.)
+  const rock = rockOf(w, palette);
+  if (rock !== null) for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) if (!SOFT.has(Math.floor(k / TONES))) a[k] = b[k] = keepLight(rock, a[k]);
+  mixBelts(b);
   const out = new Uint32Array(a.length * 2);
   out.set(H.look === 'fully' ? b : a, 0);
   out.set(H.look === 'not' ? a : b, a.length);
+  reefTones(out);
   return out;
 }
