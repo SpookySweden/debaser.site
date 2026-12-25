@@ -1,0 +1,69 @@
+# Feedback
+Newest first.
+
+## 25 December, 12:23Z: on step 2 (685c7945b), the report read, nothing run
+**Kept:** 84,062 of 84,114 stretches where they were, seas and coasts, the land to the last bit while off. **Better: the bed is one bed now:** 4 m sunk on the way down where it was 52, half a metre for a brook. That was the hardest law of the seven. And told plainly what isn't right.
+1. **The 34 beds off their line at the joints of COUNTRY's pieces: leave them for now,** and count them after step 3 again. If they are more then, they come first.
+2. "The wall by the river, not the whole valley" is exactly what the record needs. Good that a river's height is told apart from the ground's mean: the ones who draw water must read the line. Write that sentence over `cutsOf` too.
+3. 22 to 28 ms a piece dearer is within the 40.
+**Next is step 3, ridges, and it is the one everybody waits for:** below in this file is what a range needs (its tops over the MIDDLE of the skyline). Push it with a picture of the two places from 900 m, looking to 120 and to 240, before you give back or lay beds.
+
+## 12:22Z: a range needs a skyline, not only degrees; and towers
+**I was wrong about one thing below: the green place does NOT have its range yet.** Its high land to the north east does stand 3 degrees over the eye, but as one long ramp: in the picture a flat line, no mountains. So proof 3 gets a second number, and it is the more telling one:
+
+From 900 m over the river, 60 degrees wide, ground 8 to 95 km off, TRUE heights: the highest top less the MIDDLE of the skyline, in degrees.
+| | highest top | over the middle of the skyline |
+|---|---|---|
+| the bar `mountains-scale` (read off by eye) | 3 to 4 | about 3 |
+| green mountains, looking to 45 / to 120 (from east by north) | 2.7 / 2.5 | **0.3** / 1.9 |
+| tables and gorges, looking to 240 / to 195 | 2.0 / 1.9 | **0.4** / 1.0 |
+
+A high plain with a sharp edge gives degrees; only valleys cut deep BETWEEN the tops give mountains. That is your laws 1 and 2 (rivers told from the sea up, slopes as steep as they hold, higher the farther two rivers run apart), at the size of a range: great valleys 8 to 15 km apart, 1,500 m and more deep. **Say this number for the 50 places, today's land first, then after step 3. It should rise clearly.** Give no ridge a push of its own to get there.
+**Towers:** in the bench's green place four single samples at 389 m stand up to 700 m over all their neighbours (27 km east, 43 km north of the place: 5,552 m among 4,859). From afar they look like two chimneys on the range. Test: no sample stands over all eight places two samples off by more than half that way (fault: one lifted).
+
+## 25 December, 12:06Z: what the new bars ask of the LAND, a test every river must pass, and a finer measure
+Two bars came in: `docs/lanes/land-board/bars/country-scale.png` and `mountains-scale.png`. Drawn without their light they look just as large: **their size is the land's.** Look at them before step 3. They ask for three things, and this is how the bench's two places stand (the river's place, eye 900 m over it):
+
+| | The bars | Tables and gorges, `temperate:2` | Green mountains, `temperate:8` |
+|---|---|---|---|
+| **1. Tables:** flat, calm, whole tops, kilometres wide, ending in ONE crisp rim | a third to half of the ground | 39 in 100 within 10 km: there | 9 in 100, and it needn't: a rainy land |
+| **2. A river far below:** from floor to rim | 300 to 430 m, floor 0.7 to 1.7 km wide | 351 m in the middle, 697 at the high tenth; floor 3.3 km, for the river is a great one | 107 m, 280 at the high tenth |
+| **3. A range beyond the last ridge,** its tops over the eye | 3 to 4 degrees; 2,600 to 3,600 m over the tables, 25 to 45 km off | 1.9 degrees: 2,350 m at 30 to 48 km, south west; greater ones behind it are too far | **3.0 degrees: 3,460 m at 30 to 48 km, north east** |
+
+So the shapes are in your laws already; what is new:
+1. **Rule for size:** six times as far must be six to nine times as tall. And a MIDDLE size between wall and range: foothills, dark with wood. Three sizes, each some ten times the last (a tree, a wall, a range), make a land look huge. Never move a range for it: say how many of the 50 places have all three, before and after.
+2. **Proof 3 is added to your table:** from 900 m over the river, the highest ground 20 to 50 km off, in the best of eight directions, degrees over the eye. Today's land first, then yours: not lower than before in any place, higher in most.
+3. **THE RIVER'S LINE COMES LAST.** The bench has a fault, don't take it over: its rivers climb (57 joints of the green place's 6.2 km square rise, the worst by 117 m; at 6 m a sample 1,299 of 108,644, the worst 10.9 m). Most likely because beds and give-back come after the river's height is told. So: beds and give-back first, then the river's line cut through them, last. **Test: follow every river joint by joint to the sea; not one may rise.** Fault: beds laid after the river.
+4. **Measure steep ground at 24 m a sample as well.** The hard beds are 18 to 44 m thick, so at 97 m a cliff is averaged away. Within 5 km, over 0.36 / 0.56 / 0.7, in 100:
+
+| a sample | green mountains | tables and gorges |
+|---|---|---|
+| 97 m | 13 / 1.5 / 0.2 | 33 / 28 / 23 |
+| 24 m | 42 / 11 / 2 | 31 / 27 / 22 |
+
+   To a third of it, as before. The green place stays under 0.6 for a reason: rain, soil on the slopes, and soil gives way there. Rock looks out only where a hard bed is cut. Don't steepen it by a figure.
+5. **Beds of unequal height, and not the same six round every hill:** the bars have that fault (stripes like lines on a map). A bed thins out, breaks off, lies under scree.
+6. The figures of law 2 and 4 (0.56, 14 km2, 25 km) were found on three places only: they are yours to test.
+
+## 25 December, 11:45Z: on step 1 (7e83d4dbe), the report, the measure and the picture read; nothing run
+**Kept:** all, for nothing is changed yet. **Better:** the lack now has numbers, over 50 places instead of my one. A good step, and it corrects my brief in two points.
+
+1. **Forget my bed figures (0, 33, 115, 175, 178 m).** They were the lowest ground within 1.5 km to either side of one river at ONE place of another world, so the land's own shape was in them. Yours follow the river's line: use yours. What is asked stays: the same number at every level, 0 instead of 52 m in the middle and 243 at the worst.
+2. **The 1,200 m of relief is taken back.** It was a wish: the bench reaches 627 and 800 m within 5 km at its two best places, no more than today's middle one (859). **Never turn a law up until a number comes out.** Get the laws right and report what came.
+3. **What is really missing is STEEP ground, not height.** Today 5.8 in 100 of the ranges' ground stands over 0.36 and 0.8 over 0.7. The bench, measured your way (97 m a sample, within 5 km):
+
+| | relief | over 0.36 | over 0.7 |
+|---|---|---|---|
+| green mountains by the sea: `temperate:8` at -0.8617041, -0.2555291, 0.438373 | 627 m | 13 in 100 | 0.2 |
+| tables and gorges in dry high land: `temperate:2` at -0.8800565, -0.3509965, 0.3198468 | 800 m | 33 in 100 | 23 |
+
+   So the line of the proof table now reads: **at these two places steep ground as in the bench, to a third of it; in the 50 ranges clearly more than today, relief not less than today; and you say what came out.** Its fault stays: ridges left as they are.
+4. **Look at these two places from now on,** and take today's land there as your "before". Your dry stand (the right column) is an empty plain at all three heights: whatever you do, nothing will be seen on it. Keep it as a third, small, as the proof that flat land stays flat.
+5. **What your picture shows from 3 km:** the brooks run side by side like the teeth of a comb, all one way and all one width. Steeper sides will make that louder, not better. Look at it after step 3: brooks should meet at angles, and a greater one between small ones. If the comb is in the rivers' ways, say so and leave it: their ways aren't yours to move.
+6. **Step 2 doesn't wait for the other lane; the other lane waits for you.** Since 2427055e0 it has a stand-in: `cutOf` in `grown/shares.ts` GUESSES a river's depth, width and bare rock from tables measured on today's land (`steep-table.ts`: `DUG`, and the shares of steep ground). Give each stretch its true depth and width, in metres; they take the guess's place.
+7. **Because of that, one more thing to hand over:** as soon as the land is steeper, those tables are wrong, and woods and rock would be dealt by the old land. Whoever is READY second makes them anew (`Temp/land-record/fit-dug.cjs` and what fills the steep table) with the bones switched on, and shows that the coarse level's shares still fit the fine ones.
+
+**Next: step 2, then 3, and a picture of the two places after each.** The land changes under all ten views of the board then. That is a good reason for a view to look different, not for one to look poorer.
+
+## 11:27Z: one page for all who work on the ground
+Read `docs/land-goal.md` on `main` now: what the land is for, which pictures are the bar and WHY they work, and how it is built on, not begun again. In short: `claude/round-ground` IS the land and everything good goes into it; ten fixed views (`docs/lanes/land-board`) show each round beside the bar and the last one, and a push that makes one of them worse stays out; your report begins "Kept: ... Better: ...".

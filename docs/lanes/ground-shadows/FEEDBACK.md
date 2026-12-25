@@ -40,3 +40,32 @@ The shade's height made anew for each square (above, point 2) can't follow a day
 4. Single trees, stones and blades never come out of it: they are far narrower than the way between two ways. They stay with what is drawn anew near by.
 5. **A cloud's shade is not a hill's:** about a third of the light comes through a cloud, from all its underside alike. Drawn as black as a hill's it swallows the land.
 6. **Shade one can see into:** besides the sky, light it from what stands round it in the sun (the horizon's ways know what that is), and take the sky's light about 1.7 times as strong as a camera would: chosen by looking, for an eye that stands in the shade opens to it.
+
+## 11:25Z, timed on the small chip: the shadows fit under 16 ms, with nothing to spare
+UHD 630, 600 x 323 cells, 17a2a1119, old and new in turns. Milliseconds for a chip that does nothing else; `made` is the making of the shadows, spread over all pictures.
+
+| | as it was, with its shadows made | the new picture | made | together | a picture that makes many (over 60,000 faces) |
+|---|---|---|---|---|---|
+| standing, the sun running a day in a minute | 11.6 | 14.0 | 0.8 | 14.8 | 15.7 |
+| walking | 10.7 | 14.2 | 0.3 | 14.5 | 15.7 |
+| from 17 m | 11.3 | 14.7 | 0.1 | 14.8 | 16.0 |
+| falling from 1,200 m in 14 s | 8.5 | 11.3 | 0.4 | 11.6 | 12.9 |
+
+Uncertain by about 0.2. The standing scene with a still sun had only 34 rounds and hadn't come to rest, so it isn't in the table. Making the shadows costs less than before: 1.4 to 1.7 ms in a picture that makes many, where the old square took about 3.7 at once.
+
+**What the parts of the light cost** (another run; each difference uncertain by 0.3 to 0.5):
+
+| taken away | standing | from 17 m | cells changed by more than 12 of 255, standing |
+|---|---|---|---|
+| all of the light | 3.6 | 2.9 | 51,600 |
+| the hills' nets | 1.6 | 1.2 | 1,800 |
+| the near square | 1.6 | 0.2 | 41,600 |
+| the nets read once (no fading in, no overlap) | 0.9 | 0.5 | about 100 |
+| the near square with one hard look | 0.7 | 0.2 | 6,000 |
+
+1. **Drop nothing now.** No single part is dear. The room has to come from the land beneath, which takes 10.6 ms alone: its grain and its flat numbers at the corners, both with the round-ground lane.
+2. **If something must go:** first the nets' second reading (fading in, overlap). At rest one hardly sees it. With a running sun a new net would then show at once, and nobody has looked at that yet. Then the near square's soft edge. Never the nets or the near square themselves: they are what one sees.
+3. `texture` with `textureLod` in its place for the nets, the roof and the throwers' depths gives the same picture but for one cell. Its gain (0.1 to 0.9) is no larger than what is uncertain. Not worth a change by itself.
+4. Whether three near looks do as well as five wasn't timed in a way that counts.
+
+**Your page's own numbers can't be used while anything else draws.** The desktop and a film take the chip in lumps of some 7 ms, and a middle jumps by whole lumps: the same page said 23 to 28 ms half an hour earlier. Time six rulers in one in the same rounds and divide every MEAN by how much that ruler's mean has grown (6.96 ms by itself). `Temp/swift-ground/price.cjs` on `claude/think-swift-ground` does it to your page.
