@@ -9,7 +9,7 @@ text = text.replace(line, `    if (onward && above !== null && ((globalThis as a
 VIEW.borrow('cyclical/web-zoom.ts', text);
 const { lib, opt, ripples } = require('../WEB-DEPTH/kit.cjs'), L = (n) => lib(`cyclical/${n}`), Z = L('web-zoom.ts'), A = L('web-zoom-law.ts'), R = L('rails.ts'), { movesAt } = L('web-cloth.ts');
 const out = process.argv[2], deep = +opt('deep', 3), n = 456, minute = 27, steps = +opt('steps', 24), tiles = +opt('tiles', deep + 4); fs.mkdirSync(out, { recursive: true });
-const where = JSON.parse(fs.readFileSync(path.join(__dirname, 'places.json'), 'utf8')), places = where.places;
+const where = JSON.parse(fs.readFileSync(opt('places', path.join(__dirname, 'places.json')), 'utf8')), places = where.places;
 const r = ripples(n), room = Z.newRoom(1024), law = Z.lawOf(r.at[2], r.amp, (k) => R.hash(R.CYCLICAL_SEED, 53, 0, n, k), room), top = movesAt(minute);
 const gs = Array.from({ length: steps + 1 }, (_, s) => top * 0.06 ** (1 - s / steps));
 const say = (s) => console.log(`${(performance.now() / 1000).toFixed(1)} s  ${s}`), put = (name, a) => fs.writeFileSync(path.join(out, name), Buffer.from(a.buffer, a.byteOffset, a.byteLength));
