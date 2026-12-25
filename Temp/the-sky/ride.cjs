@@ -43,6 +43,8 @@ change("n < 40 && (await inGalaxy()) === false", 'n < 0 && (await inGalaxy()) ==
 // (Its probe's imports go in after whatever this copy takes from `hearth-live`: a lane may take more.)
 const taken = /import \{[^}]*\} from '\.\/hearth-live';/.exec(fs.readFileSync(path.join(copy, `${SFP}draw-behind.ts`), 'utf8'))[0];
 ride = ride.replaceAll("import { hearthNow } from './hearth-live';", () => taken);
+// (The background wears the theme, as it did when the first of these rides was made: since 25 December it is off as it comes, and every black was another one.)
+change("localStorage.setItem('debaser.site.theme.v3', 'signal');", "localStorage.setItem('debaser.site.theme.v3', 'signal'); localStorage.setItem('debaser.backdrop.apply-theme.v1', 'on');");
 fs.mkdirSync(path.join(copy, 'Temp/WAYS'), { recursive: true });
 fs.writeFileSync(path.join(copy, 'Temp/WAYS/ride.cjs'), ride);
 // (Google's answers for the site's faces, kept: now and then it gives one Next can't read, and nothing builds.)

@@ -295,18 +295,18 @@ function levelOff(galaxy: StarState, visit: Visit): void {
 
 /** The sun nearest a place; -1: none is left. (NEAR WAYS: the nearest with light that can be gone to from here, in the view or little outside it; where there is none such, the nearest of all, or one stood still for good.) */
 function sunNearest(galaxy: StarState, values: Values, to: Vec): number {
-  let best = -1, bestD = Infinity, any = -1, anyD = Infinity;
+  let best = -1, bestD = Infinity, nearest = -1, nearestD = Infinity;
   const count = shownOf(galaxy, values), picks = nearly('way'), camera = galaxyCam(galaxy);
   for (let k = 0; k < count; k += 1) {
     if (gone(galaxy.sb, k)) continue;
     const at = sunAt(galaxy, k);
     const d = Math.hypot(at.x - to.x, at.y - to.y, at.z - to.z);
-    if (d < anyD) [any, anyD] = [k, d];
+    if (d < nearestD) [nearest, nearestD] = [k, d];
     if (!picks || d >= bestD || unseen(galaxy, k)) continue;
     cellOf(camera, at, galaxy.w, galaxy.h);
     if (seen.depth * nearBy(galaxy, k) >= 1 && Math.abs(seen.sx - galaxy.w / 2) <= galaxy.w * 1.5 && Math.abs(seen.sy - galaxy.h / 2) <= galaxy.h * 1.5) [best, bestD] = [k, d];
   }
-  return best >= 0 ? best : any;
+  return best >= 0 ? best : nearest;
 }
 
 /** Where the line through a cell meets the galaxy's disc; its middle, when that is past its rim, behind, or nowhere. */

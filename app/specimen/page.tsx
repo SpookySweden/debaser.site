@@ -66,6 +66,7 @@ const TYPE = [
   ['text-xl', 'page headings'],
   ['text-4xl', "a game board's marks"],
   ['text-5xl', "a game board's marks, wider screens"],
+  ['text-map-name', "THE GALAXY'S MAP: a place's name in the sky, larger in a wider window"],
   ['text-show-name', "SHOW VIEW: the act's name"],
   ['text-show-line', "SHOW VIEW: the act's line"],
   ['text-show-corner', "SHOW VIEW: OMEGA's corner"],
