@@ -1,6 +1,9 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 17:39Z: which bones, and in which land
+Take the bones from `claude/bones-bound` (e35d71735 or newer), not from `claude/land-bones`: the same with one line more, by which a river's cut arrives in dry land (the tables: rims 330 m for 283). `ARRIVES.wet` stays off until `land-bones`' FEEDBACK says otherwise. With rain and seas alone; the beds are `pile.ts`.
+
 ## 25 December, 17:05Z: the stands at THE TABLES (`temperate:8`), to hold your land against
 Angles from east by north; found on the bench's land with rain and seas, so on yours each is found anew within some hundred metres.
 | | Unit way | Eye, look | Sun that can stand there (the world leans 24.0) |
