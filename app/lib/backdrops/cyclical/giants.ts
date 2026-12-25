@@ -207,18 +207,44 @@ export function dwarfSunAt({ clumps, wide, edge }: Heaps, seed: number, n: numbe
 /** How much of the round about it a dwarf's heaps cover. */
 const HEAPS = 0.85;
 export type Swarm = { readonly place: (n: number, into: Float64Array) => void; /** How much of the round about it it covers. */ readonly fills: number };
-export const giantSwarm = (giant: Giant, seed: number): Swarm => ({ place: (n, into) => sunAt(giant, seed, n, into), fills: giant.flat });
-/** (Kept: hundreds are asked for in every picture.) */
-const DWARFS_KEPT = new Map<number, Swarm>();
-export function dwarfSwarm(seed: number): Swarm {
-  const known = DWARFS_KEPT.get(seed);
+/** How many of a galaxy's suns are kept where they stand, and how many galaxies: they never move in it, and hundreds of galaxies are drawn in every picture. */
+const KEEPS = 384;
+const GALAXIES = 1200;
+function keeping(place: Swarm['place']): Swarm['place'] {
+  const at = new Float32Array(KEEPS * 4);
+  let have = 0;
+  return (n, into) => {
+    if (n >= KEEPS) return place(n, into);
+    for (; have <= n; have += 1) {
+      place(have, into);
+      at.set(into, have * 4);
+    }
+    // (Read from what is kept the first time too: a picture drawn twice is the same twice.)
+    for (let k = 0; k < 4; k += 1) into[k] = at[n * 4 + k];
+  };
+}
+const KEPT = new Map<number, Swarm>();
+function kept(seed: number, make: () => Swarm): Swarm {
+  const known = KEPT.get(seed);
   if (known !== undefined) return known;
-  const heaps = heapsOf(seed);
-  const swarm: Swarm = { place: (n, into) => dwarfSunAt(heaps, seed, n, into), fills: HEAPS };
-  if (DWARFS_KEPT.size >= 2000) DWARFS_KEPT.delete(DWARFS_KEPT.keys().next().value as number);
-  DWARFS_KEPT.set(seed, swarm);
+  const made = make();
+  const swarm: Swarm = { place: keeping(made.place), fills: made.fills };
+  if (KEPT.size >= GALAXIES) KEPT.delete(KEPT.keys().next().value as number);
+  KEPT.set(seed, swarm);
   return swarm;
 }
+/** (One that has just eaten changes as one looks: its suns are asked for each time.) */
+export function giantSwarm(giant: Giant, seed: number): Swarm {
+  const make = (): Swarm => ({ place: (n, into) => sunAt(giant, seed, n, into), fills: giant.flat });
+  return giant.shells > 0 || giant.second > 0 ? make() : kept(seed, make);
+}
+export function dwarfSwarm(seed: number): Swarm {
+  return kept(seed, () => {
+    const heaps = heapsOf(seed);
+    return { place: (n, into) => dwarfSunAt(heaps, seed, n, into), fills: HEAPS };
+  });
+}
+
 /** A cell one of its suns has already, for the picture's one galaxy being drawn. */
 let taken = new Uint32Array(0);
 let round = 0;
