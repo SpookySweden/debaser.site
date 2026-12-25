@@ -209,7 +209,7 @@ export function drawAfar(pixels: Uint32Array, w: number, h: number, sheet: Uint1
     for (let q = 0; q < 3; q += 1) {
       let i = P[o + q]; if (light === 0) i += (P[plain + q] - i) * fade[k];
       const own = i; i *= day[k * 3 + q]; if (!sea) { const f = floor[k * 3 + q]; if (i < f) i = f; }
-      if (N !== undefined) { if (two) i += own * (look.skyInk[q] * t2 + N.two[q] * sun2); if (night > 0) i += night * (own + (grey - own) * 0.7 * night) * (N.sky[q] + lamp * N.lamp[q]) * much; }
+      if (N !== undefined) { if (two) i += own * (look.skyInk[q] * t2 + N.two[q] * sun2); if (night > 0) i += night * (own + (grey - own) * 0.7 * night) * (0.8 + 0.4 * grey) * (N.sky[q] + lamp * N.lamp[q]) * much; }
       if (thin > 0) i += (Math.max(there[way * 3 + q] * (two ? Math.max(dusk[k], (N as NonNullable<typeof N>).twoLit * smooth(-0.15, 0.2, tz)) : dusk[k]), N === undefined ? 0 : N.air[q] * night) - i) * ((q === 0 ? a0 : q === 1 ? a1 : a2) / many); cell |= (i >= 1 ? 255 : i <= 0 ? 0 : (i * 255 + 0.5) | 0) << (q * 8);
     }
     pixels[y * w + x] = cell >>> 0; laid += 1;
