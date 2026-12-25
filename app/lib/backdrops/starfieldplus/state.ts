@@ -422,6 +422,10 @@ export type Visit = {
   /** Each pick's own move of that cell, and how far off what was picked was: given back as the view goes out past there again. */
   trail?: { x: number; y: number; away: number }[];
   pick?: { x: number; y: number; at: number };
+  /** THE POSTS: what its way down through the disc remembers (`posts.ts`). */
+  low?: import('./posts').Low;
+  /** ...and the slant it had at the end of that, given back rolling out while the near ways bring it level (`levelledAt`). */
+  steep?: number;
 };
 
 /**

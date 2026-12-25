@@ -1,0 +1,62 @@
+'use client';
+
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { marksNow, subscribeToMarks } from '../../lib/backdrops/marks';
+import { placeNames, POST_ACTION, type PostSays } from '../../lib/backdrops/post-names';
+import { fireBackdropAction } from '../../lib/backdrops/runtime';
+
+/**
+ * THE POSTS (docs/lanes/the-posts/BRIEF.md): the words of a galaxy's map, over the sky and behind every window: its great suns, its arms, its heart, what nobody has charted, its ruler. What stands there and where is the
+ * sky's to say (`../../lib/backdrops/cyclical/post-map.ts`); here each is measured and put beside its own thing, off the others (`placeNames`). They come with the map and go with the first roll. Type only. A great sun's
+ * name takes a click, as the sun does; the wheel over it is the sky's.
+ */
+export default function PostNames() {
+  const marks = useSyncExternalStore(subscribeToMarks, marksNow, () => null);
+  const box = useRef<HTMLDivElement>(null);
+  const down = useRef<{ x: number; y: number } | null>(null);
+  const now = marks?.posts;
+  const cell = marks?.cell ?? 1;
+  // (Gone, the last ones stand while they fade.)
+  const [last, setLast] = useState<PostSays | null>(null);
+  const up = now !== undefined && now.names.length > 0;
+  if (up && now !== last) setLast(now);
+  const says = up ? now : last;
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (element === null || says === null || says === undefined) return;
+    const spans = new Map([...element.querySelectorAll<HTMLElement>('[data-post-name]')].map((each) => [each.dataset.postName, each]));
+    const bar = parseFloat(document.documentElement.style.getPropertyValue('--bottom-bar')) || 0;
+    const placed = placeNames(says, (name) => { const size = spans.get(name.id)?.getBoundingClientRect(); return { w: (size?.width ?? 0) / cell, h: (size?.height ?? 0) / cell }; }, window.innerWidth / cell, window.innerHeight / cell, bar / cell);
+    for (const span of spans.values()) span.dataset.placed = 'no';
+    for (const { name, x, y } of placed) {
+      const span = spans.get(name.id);
+      if (span === undefined) continue;
+      span.style.setProperty('--post-x', `${Math.round(x * cell)}px`);
+      span.style.setProperty('--post-y', `${Math.round(y * cell)}px`);
+      span.dataset.placed = 'yes';
+    }
+  }, [says, cell]);
+  if (says === null || says === undefined) return null;
+  return (
+    <div ref={box} className="crash-marks z-sky-name max-sm:hidden" data-sandbox-keep="" data-post-names="" data-up={up ? 'yes' : 'no'} data-all={says.all === true ? 'yes' : 'no'}>
+      {says.names.map((name) => (
+        <span
+          key={name.id}
+          className={`post-name post-name-${name.kind}`}
+          data-post-name={name.id}
+          data-explain={name.star === undefined ? undefined : 'ONE OF THIS GALAXY’S GREAT SUNS: CLICK, THEN ROLL IN TO GO THERE'}
+          onPointerDown={(event) => {
+            down.current = { x: event.clientX, y: event.clientY };
+          }}
+          onClick={(event) => {
+            // (A drag that ends on it was for the sky.)
+            const from = down.current;
+            if (name.star !== undefined && up && from !== null && Math.hypot(event.clientX - from.x, event.clientY - from.y) <= 4) fireBackdropAction('cyclical', POST_ACTION + name.star);
+          }}
+        >
+          {name.text}
+        </span>
+      ))}
+    </div>
+  );
+}

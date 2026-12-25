@@ -1,6 +1,9 @@
 import type { LandKey } from './fly-the-land';
 import { NEAR_WAYS } from './starfieldplus/near-ways';
+import { ARMS } from './starfieldplus/arms';
+import { SUNS } from './starfieldplus/arms-seam';
 import { GAS_WAY } from './starfieldplus/gas/way';
+import { POSTS } from './starfieldplus/posts';
 
 /**
  * THE JOURNEY's one key (docs/lanes/journey/BRIEF.md): an address with `?journey=1` opens every stretch of the way from the web of galaxies to a
@@ -17,7 +20,15 @@ export type JourneyKey = 'all';
 const said = (search: string, name: string): string | null => new URLSearchParams(search).get(name);
 export const journeyKey = (search: string): JourneyKey | null => (said(search, 'journey') === '1' ? 'all' : null);
 
+/** THE ARMS: the way down through a galaxy (`POSTS`), its clouds, and its suns, whose drawer nobody has put in its place yet: that is done here. (Not `GALAXY_MAP`: another lane has the right one.) */
+function openArms(): void {
+  POSTS.on = true;
+  ARMS.on = true;
+  void import('./starfieldplus/arms-suns').then((its) => { SUNS.in = its.sunsIn; }, () => undefined); // (they didn't come: the galaxy's own few grains stand in)
+}
+
 const SWITCHES: Readonly<Record<string, () => void>> = {
+  'galaxy-suns, with galaxy-arms: into a galaxy, in among its arms': openArms,
   'near-ways: suns to a world': () => void (NEAR_WAYS.on = true),
   'gas-world: down into a giant': () => void (GAS_WAY.on = true),
 };

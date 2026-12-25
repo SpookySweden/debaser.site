@@ -25,6 +25,8 @@ const arg = (n, or) => { const i = process.argv.indexOf(n); return i < 0 ? or : 
 
 /** Every switch of the way: its file, and how it is read. A new stretch is one line here too. */
 const SWITCHES = {
+  arms: ['starfieldplus/arms.ts', (m) => m.ARMS.on],
+  'their way down': ['starfieldplus/posts.ts', (m) => m.POSTS.on],
   'near-ways': ['starfieldplus/near-ways.ts', (m) => m.NEAR_WAYS.on],
   'gas-world': ['starfieldplus/gas/way.ts', (m) => m.GAS_WAY.on],
 };
