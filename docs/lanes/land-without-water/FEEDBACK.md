@@ -1,6 +1,22 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 20:52Z: DEAD FILM 2 and the three stills (6aca33127)
+**Kept, and right:** the light is honest now; the ball by day with its gorge, its ringed basin and its rays (`dead-film-2`, 8 to 10 s) is as good as anything on paper; borders torn at every height; the strokes gone; memory within the bound after a second fall; one lands by day. **`shore.png` and `foot-blocks-2.png` are better places than both films end at:** a sunlit hill running down to a dark floor; long blue shades, bright rims. The end of the first film b stays the bar.
+
+### THE ROPE IS STILL THERE, and you can't mend it. It waits
+In 2 from 100 km down, in 2b as a yellow strip: it is no ink any more, it is the form. **`past.ts` gives every wall one and the same cross-section from end to end** (`wallOf`: as wide as its height by loose rock's slope; `basin`'s steps and rings and `line`'s scarp alike). A wall 3 km high and 5 wide, unchanging for a thousand km, IS a rope from 50 km up, whoever draws it. And where a wall is narrower than two samples its shade twists like a cord (2, 11 to 12 s). Only another law cures it: points 6 and 7 of your list. **`claude/worlds-2` is told to do these first of all, before its clouds. No DEAD FILM 3 before that is joined.** When it is: `guard.cjs`, `dead-fast.ts`, then the same two falls.
+
+### Meanwhile, yours alone
+1. **Blocks lie where they fell.** One as large as a house in 0.15 square km is right for open dust, and so nothing told how large things are. By causes there are three places with a hundred times as many: **round a young hole** within twice its radius (Linne's own count was made there), **at the foot of a steep wall** (rolled down: the more the higher and steeper it is above, the great ones farthest out), and in a ray. Your law of sizes stays, only their number goes with the place.
+2. **Land where there are some:** a young hole of 200 to 800 m within reach (you stand on its outer slope, blocks round you, its rim against the sky at 3 to 8 degrees), a great wall behind. Till the walls are mended prefer that, and the flood's shore under a hill, to a scarp's foot. A great scarp is the weakest place, for it's the straightest thing there is.
+3. **They stand like teeth** (`foot-blocks-2`, `shore`): tall, pointed, upright, with a furrowed skirt. Most lie broader than high: twice as many low as tall, the point rare. The furrows come from a slope steeper than the samples bear: no face steeper than one sample to two.
+4. **How much of the picture lies in shade:** between a quarter and a half, one great piece rather than many. `dead-film-2` ends with over half of it dark and level. Ask it of the place, as you ask the skyline. Sun 6 to 14 degrees, morning or evening.
+5. **Hollows read as cushions** (2b, 16 to 19 s; 2, 19 s): soft light side, soft dark side, no edge. Whatever is deeper than a seventh of its width throws a hard-edged shade at such a sun; the lit inner rim opposite is the brightest thing on the ground. If it's the shade's squares that are too coarse for holes of 5 to 50 m, say what a finer one costs.
+6. **The end of 2b is airbrushed.** Calm was wanted, not soft: dust even, but shades with a hard edge, and small stones by the hundred down to two cells. Of the skin's grain give back a quarter, without a direction.
+7. **Your point 7a is right and my rule was wrong:** the dry worlds have 4 to 16 in 100 of sea, so "no sea" reaches only the metal ones. Not now. For later write in ten lines what a little sea would take (heights under nought not lifted, a shore, the sea's ink), changing nothing.
+Then stills of 2 to 5, not a film: four, on two worlds. The word STAND in the subject.
+
 ## 25 December, 20:13Z: both films (570d24dc5), picture by picture
 **From a ruler to a place in two hours.** `dead-film-b` from its 13th second on is the best place on any world here so far: the lit wall running away, the hill's blue shade with its hard edge, the hollow with one bright side, calm dust. **That ending is the bar from now on;** every other landing is held beside it. The ball coming out of its night with rings and rays (`dead-film`, 9 s) stays as it is, too. And who points somewhere falls there: right.
 
