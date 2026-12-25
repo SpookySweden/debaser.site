@@ -1378,13 +1378,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       if (n < 0 || h[c] - h[n] <= least || coast[c] === 1) continue;
       let d = 0;
       while (d < 7 && STEP[d] !== n - c) d += 1;
-      let most = Math.max(0, h[n]) + held * holds[c] * far[d];
-      if (ARRIVES.sides) for (let e = 0; e < 8; e += 1) {
-        const v = c + STEP[e];
-        if (v < 0 || v >= N * N) continue;
-        const b = Math.max(0, h[v]) + held * holds[c] * far[e];
-        if (b < most) most = b;
-      }
+      const most = Math.max(0, h[n]) + held * holds[c] * far[d];
       if (h[c] > most) h[c] = most;
     }
   };
