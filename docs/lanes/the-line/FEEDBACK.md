@@ -37,3 +37,55 @@ The row stands in `docs/lanes/round-ground/TIMES.md`. Choosing the land works as
 ## 13:40Z: decided: the dig's cure first, land-record right behind it
 f19615870 is slower on the small chip in every view, turning 18.3 ms, for every corner hands on the dig's numbers although nobody has dug. **First** the second program for the land without the dig's words, used until somebody digs (the entry above has it). **Beside it, in a subagent,** land-record joined and proved, so that it goes in the moment the cure is in; then ball-and-map, calm-meadow, great-shadow.
 Films, stills and measuring pages don't go to `main` any more, they stay on your branch.
+
+## 14:08Z: FIRST OF ALL, before land-record: the card's programs are translated in the background
+**What was found.** The first time the land is opened, the thread that draws it stands still for some 40 seconds on the small chip: it asks each program at once whether it is linked, and that waits. Measured alone, a browser that had kept nothing, SERVER busy with other work:
+
+| | seconds |
+|---|---|
+| all programs of 0f0eb9703 | 39.7 |
+| of these `close` (the ground at one's feet) alone | **33.1** (20.0 before the dig and the calm meadow came in) |
+| `skin` 1.9, `land` 1.1, all others together | 6.6 with these two |
+| the same browser opened a second time | **0.3 for all** |
+
+So a second visit is quick by itself: the browser keeps them. But each push that changes a word in one makes its first visit slow again, for everybody.
+
+**The cure, tried on the chip for `close`:** `gl.getExtension('KHR_parallel_shader_compile')`, link, and ask only `COMPLETION_STATUS_KHR` till it says yes. Telling the card took 1 ms; it was ready after 35 s; meanwhile 2,055 pictures were drawn, the longest gap **145 ms**.
+
+**The lines.** Three places ask `LINK_STATUS` right after linking: `round.ts` (`start`), `near.ts` (its programs), `far.ts` (`program`); `clouds.ts` will be a fourth. In each:
+1. Compile and link all of them at once, `close` first, and ask nothing.
+2. Before a picture ask each that isn't ready for `COMPLETION_STATUS_KHR`, and nothing else. Only when it says yes: `LINK_STATUS`, its info log, its uniforms. Asking for a uniform, `useProgram` or a draw before that waits just the same.
+3. Without the extension: as today.
+
+**What one sees meanwhile**
+- Until `land`, `skin`, `lay` and what they need are ready (some 6 s here): today's own land. The page has the way already: `show` in `fly-the-land-on.ts` puts the old picture there while the drawer isn't ready. It must learn to ask the drawer.
+- Then the new land from far off: `close` is needed only for squares that have METRE's layers, and one comes from orbit, so it will mostly be ready before one is down.
+- Who is down before it is: such a square stays unbaked and its parent is drawn, plainer, never missing, as for any piece that is late. When the program is ready they come in one after another by the ordinary way, nearest first, three a picture. So nothing new is needed for it, only that `bake` leaves such a square waiting.
+
+**The plant.** A check that works on every card: the page's `getProgramParameter`, `getActiveUniform`, `useProgram` are listened to, and none may be asked for a program that hasn't said it is complete. Planted: `LINK_STATUS` asked at once in `start`; it must turn red. Beside it the longest standstill of the drawing thread while the programs come, under 200 ms: that says something only on a real card, so I measure it with each of your rounds from now on.
+
+**After it, half the work: the calm patches as a table.** With `calmPatch` answering nothing, `close` was translated in 18.6 s instead of 40.7 (that run was slower as a whole). It works out two waves of noise for each of 81 places round every sample, and the translator writes all of that out.
+- What it finds hangs on the square alone (its wetness, the two waves, how wide a sample is); how calm it is by height is mixed in afterwards. So the helper that makes the square can say it once: 5, 6, 7 or 8 for each sample.
+- It needs no new picture: in `sideOf` (`land-helper.ts`) the fourth byte of `both` is never written. The card already gets it, as `.a` of `uKind`.
+- The look stays: the same rule on the same numbers. Single samples at a border may fall the other way, for the card counts in shorter numbers than the helper. Hold them side by side before anybody says "the same".
+- **Not the cause, so leave them:** asking for heights at level 0 (41.2 s), the strokes (36.3), the way to the sun (30.7).
+
+Pages: `Temp/swift-ground/compile.cjs`, `close.cjs`, `again.cjs` on `claude/think-swift-ground`.
+
+## 14:24Z, c2fcecb64: the dig's cure is right; and one number for the helpers
+**The cure holds.** All six views are under 16 ms: standing 10.9, walking 10.9, turning 12.7, falling 12.0, from 160 m 9.5, from 4 km 3.8. Better than before the dig but for falling and the view from 4 km, which are some 0.6 to 0.9 dearer.
+
+**Why the land's helpers fall behind on a busy machine.** Tried in choose-land's own simulator (`Temp/choose-land/sim.cjs`), with land all the way round, once round in 14 s, and helpers that work slower and slower:
+
+| helpers slower by | as it is: cells seen late, middle / one in twenty | `STRETCH = 9` | **`STRETCH = 10`** | 9 and a third helper |
+|---|---|---|---|---|
+| 1, 2, 3 times | 0 / 0 | | | |
+| 4 times | 2,162 / 37,849 | 0 / 0 | **0 / 0** | 0 / 0 |
+| 5 times | 30,088 / 48,974 | 7,194 / 32,976 | **0 / 0** | 0 / 0 |
+| 8 times | 62,430 / 73,876 | 60,336 / 79,764 | 57,620 / 76,167 | 29,231 / 51,673 |
+
+- **The nearest already comes first, and nothing is asked for in vain.** Fewer pieces at once, more, asking two or four times farther ahead, twice the memory, more grown squares a picture, more finished ones kept, fewer faces: none of it helps where it is needed.
+- **What is wrong is how the work is shared.** Whose a piece is goes by its square at level 8, some 400 m wide. At one's feet nearly all finer pieces lie in one or two such squares, so one helper has everything to do while the other waits: at five times slower pieces came late by the hundred, and both together were busy 77 of 100.
+- **The cure is one number:** `const STRETCH = 10;` in `land-helper.ts` (squares of some 25 m). Then both are busy 98 of 100 and nothing comes late till five times slower. Each makes a few squares of levels 9 and 10 that the other has too; that is in these numbers.
+- At eight times slower only more hands help. I'd not add a third: it takes 130 MB more, and on a machine that busy the rest of the page suffers first.
+- Reckoned with a clock of its own, not yet seen on a card. My next row after you have it will tell.
