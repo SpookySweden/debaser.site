@@ -43,7 +43,7 @@ export type ShadeCard = { gl: WebGL2RenderingContext; shade: WebGLTexture[]; fra
 export type Draw = (list: Drawn, way: Way, size: number, middle: boolean) => number;
 
 export class Shade {
-  readonly near = new Reach(SIZE[0]); readonly middle = new Reach(SIZE[1]); readonly far: Far; readonly roof: Roof;
+  readonly near = new Reach(SIZE[0]); readonly middle = new Reach(SIZE[1]); readonly far: Far; roof: Pick<Roof, 'lost' | 'texture' | 'change' | 'early' | 'prepare' | 'middle'>;
   /** The most faces drawn into the squares in a picture. */
   most = 120_000;
   readonly told = { faces: 0, passes: 0, near: false, middle: false, /** The land's own shade had its share of this picture. */ far: false };
@@ -137,7 +137,7 @@ export class Shade {
   tell(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, land: boolean, back: ArrayLike<number>): void {
     const c = this.card, far = this.far.tell() !== null, ready = this.sun[2] < -0.02 || (far && this.near.now !== null && this.middle.now !== null), high = this.strength <= 0, out = (v: Three): Three => (land ? ([0, 1, 2].map((k) => v[0] * this.F[0][k] + v[1] * this.F[1][k] + v[2] * this.F[2][k]) as Three) : v), E = this.eye, day = this.sun[2] >= -0.02 && (high || (this.near.now !== null && this.middle.now !== null));
     /* (From higher up the squares count for nothing and are no longer waited for; the land's shade stays.) */
-    gl.uniform4f(at.uShadeOn, c === null || (high ? !far && day : !ready) ? 0 : this.on ? this.far.strength : 0, day ? 1 : 0, this.disc, this.strength); places(gl, at); if (c === null) return;
+    gl.uniform4f(at.uShadeOn, c === null || (high ? !far && day : !ready) ? 0 : this.on ? this.far.strength : 0, day ? 1 : 0, this.disc, this.strength); places(gl, at); if (at.uRoofAt) gl.uniform2f(at.uRoofAt, this.roof.middle[0], this.roof.middle[1]); if (c === null) return;
     [out([1, 0, 0]), out([0, 1, 0]), out([0, 0, 1])].forEach((a, k) => { const n = (['uFx', 'uFy', 'uFz'] as const)[k]; if (at[n]) gl.uniform4f(at[n] as WebGLUniformLocation, a[0], a[1], a[2], E[k] - (k === 2 ? this.base : 0)); }); if (at.uBack) gl.uniform3f(at.uBack, back[0], back[1], back[2]);
     const V = this.rows, layers = [0, 0, 0, 0], sizes = [1, 1, 1, 1], deeps = [1, 1, 1, 1]; [this.near.was, this.near.now, this.middle.was, this.middle.now].forEach((g0, k) => { const r = k < 2 ? this.near : this.middle, g = g0 ?? r.now; if (g === null) return; const { way, layer } = g, d = [way.middle[0] - E[0], way.middle[1] - E[1], way.middle[2] - (E[2] + (E[0] * E[0] + E[1] * E[1]) / (2 * RADIUS))]; layers[k] = layer; sizes[k] = way.wide; deeps[k] = way.deep; [way.su, way.sv, way.to].forEach((a, m) => { const s = m < 2 ? 0.5 / way.wide : -0.5 / way.deep, o = out(a); for (let q = 0; q < 3; q += 1) V[k * 12 + m * 4 + q] = o[q] * s; V[k * 12 + m * 4 + 3] = 0.5 - (a[0] * d[0] + a[1] * d[1] + a[2] * d[2]) * s; }); });
     gl.uniform4fv(at.uSq, V); gl.uniform4f(at.uSqLayer, layers[0], layers[1], layers[2], layers[3]); gl.uniform4f(at.uSqWide, sizes[0], sizes[1], sizes[2], sizes[3]); gl.uniform4f(at.uSqDeep, deeps[0], deeps[1], deeps[2], deeps[3]); gl.uniform2f(at.uSqGlide, this.near.glide, this.middle.glide);
