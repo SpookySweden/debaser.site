@@ -6,7 +6,7 @@ import type { KindId } from './places';
  * The light of all its cells added up (as light, not as the numbers of a colour), against its long half squared. A round smudge has `SMUDGE_HAS` of its ink so; its own
  * sky, made of its own suns, has `SKY_HAS` by its kind, whatever its age. Between the two its grains used to have four to six times less than the smudge at one roll, and a
  * giant's half of what its own sky has. Now they lead from the one to the other, the same share at every roll. The grains have the inks they had, and there are as many of them as that light takes, but never so many
- * that they close up into a disc: what light is left then is gathered in the ones there are, as the dots inside a galaxy have theirs (`glow.ts`).
+ * that they close up into a disc, and never in a colour it does not have: an old one, dull red, is left a little short of its light rather than lit like a lamp.
  *
  * PURE: nothing here reads the screen, the palette or the clock.
  */
@@ -40,10 +40,9 @@ export function thickOf(dens: Uint8Array, shift: Int8Array): Uint16Array {
   return out;
 }
 /**
- * How a stamp's grains come to `want` of light (over the long half squared, its core's own light taken off): so much thicker than they lie (`gain`), and each so much more light
- * (`each`: 1, but where they may lie no thicker). Read in `inks` (three tones each of four ages, the youngest first), `young` the share of its young grains that are.
+ * How a stamp's grains come to `want` of light (over the long half squared, its core's own light taken off): so much thicker than they lie (`gain`). Read in `inks` (three tones each of four ages, the youngest first), `young` the share of its young grains that are.
  */
-export function grainsFor(thick: Uint16Array, half: number, flat: number, inks: ArrayLike<number>, young: number, want: number, out: { gain: number; each: number }): void {
+export function grainsFor(thick: Uint16Array, half: number, flat: number, inks: ArrayLike<number>, young: number, want: number): number {
   const light = (n: number): number => lightOf(inks[n]);
   /** Its light and its lit cells with so much of `gain`, over its half squared. */
   let [has, lit] = [0, 0];
@@ -70,9 +69,7 @@ export function grainsFor(thick: Uint16Array, half: number, flat: number, inks: 
     gain = Math.max(1, Math.min(MOST, gain * by));
     if (Math.abs(by - 1) < 0.02) break;
   }
-  with_(gain);
-  out.gain = has > 0 ? gain : 1;
-  out.each = has > 0 ? Math.max(1, want / has) : 1;
+  return has > 0 ? gain : 1;
 }
 const MOST = 60;
 /** The thickest its grains are made to lie anywhere (of 1): some black stays between them in its very middle. */
@@ -80,10 +77,4 @@ const OPEN = 0.7;
 /** What share of the cells that lie so thick (0 to 255) is lit with so much of `gain`. */
 export const thickAt = (lies: number, gain: number): number => (gain <= 1 ? (lies / 255) * gain : Math.max(lies / 255, Math.min(OPEN, (lies / 255) * gain)));
 /** The most of its oval a stamp's grains fill: with more they close up. */
-const LIES = 0.2;
-/** A colour with so many times the light, its hue as it is, no further than a colour goes. */
-export function withLight(p: number, times: number): number {
-  const [r, g, b] = [p & 255, (p >>> 8) & 255, (p >>> 16) & 255];
-  const by = Math.min(times ** (1 / 2.2), 255 / Math.max(1, r, g, b));
-  return ((p & 0xff000000) | Math.round(r * by) | (Math.round(g * by) << 8) | (Math.round(b * by) << 16)) >>> 0;
-}
+export const LIES = 0.2;

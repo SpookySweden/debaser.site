@@ -30,7 +30,8 @@ import { behindLight, DARK, drawEnding, drawRise, drawUnseen, ENDING, keepBare, 
 import { drawBent } from './darkweb';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
-import { grainsFor, lightAt, lightOf, ONE_LIGHT, withLight } from './one-light';
+import { grainsFor, LIES, lightAt, lightOf, ONE_LIGHT } from './one-light';
+import { GIANT, giantOf, swarmAt, type Giant } from './giants';
 import { lookOf, makeCache, stampable, stampAt, STAMPS, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
 import { SOUP, webShows } from './soup';
@@ -1704,7 +1705,7 @@ export function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, i
         // UV1a: the halo round it as the oval's, then its own grains in the oval, then the core and heart on top.
         const shown = Math.min(part, left);
         shapeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], c.trait[j], zoom, longOf(zoom), shown, false);
-        stampAt(pixels, w, h, c.x[j], c.y[j], stamp, STAMP_NOW.cells, STAMP_NOW.ink, STAMP_NOW.young, shown, STAMP_NOW.gain);
+        grainsAt(pixels, w, h, c.x[j], c.y[j], stamp, shown);
         coreAt(pixels, w, h, c.x[j], c.y[j], c.colour[j], c.trait[j], zoom, STAMP_NOW.cells, shown);
         (c.stampedDots ??= [])[c.stamped] = c.dot[j];
         (c.stampedStamps ??= [])[c.stamped] = stamp;
@@ -1732,7 +1733,7 @@ function goingDraw(c: Crowd, j: number, pixels: Uint32Array, w: number, h: numbe
   shapeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], c.trait[j], zoom, long, Math.min(shown, going.left * (going.shown > 0 ? 1 : 0.5)), true, stroke);
   const stamp = own > 0 ? stampFor(c, j, ink) : null;
   if (stamp !== null) {
-    stampAt(pixels, w, h, c.x[j], c.y[j], stamp, STAMP_NOW.cells, STAMP_NOW.ink, STAMP_NOW.young, Math.min(shown, own), STAMP_NOW.gain);
+    grainsAt(pixels, w, h, c.x[j], c.y[j], stamp, Math.min(shown, own));
     coreAt(pixels, w, h, c.x[j], c.y[j], c.colour[j], c.trait[j], zoom, STAMP_NOW.cells, Math.min(shown, own), going.light);
   }
   return shapeCells(c.r[j], c.trait[j], long);
@@ -1996,8 +1997,16 @@ export function litOf(ink: number, light: number, floor: number): number {
   if (light < 0) return ink;
   return light < 1 ? mix(floor, ink, light) : shade(ink, Math.min(light, 255 / Math.max(1, ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255)));
 }
-/** How that galaxy's grains come to their light (`one-light.ts`). */
-const GRAINS_NOW = { gain: 1, each: 1 };
+/** The giant drawn now, and the light its suns are to have (null: another galaxy, or its stamp). */
+const SWARM_NOW: { giant: Giant | null; seed: number; want: number; shines: [number, number, number] } = { giant: null, seed: 0, want: 0, shines: [0, 0, 0] };
+const swarmInk = (tone: number): number => STAMP_NOW.ink(tone, 1);
+const NO_CELLS = { dens: new Uint8Array(0), shift: new Int8Array(0) };
+/** The galaxy `stampFor` was asked for last, put down: a giant sun by sun (`giants.ts`), another by its stamp. */
+function grainsAt(pixels: Uint32Array, w: number, h: number, x: number, y: number, stamp: Stamp, part: number): void {
+  const { giant, seed, want, shines } = SWARM_NOW;
+  if (giant !== null) swarmAt(pixels, w, h, x, y, STAMP_NOW.cells, giant, seed, want, LIES, swarmInk, shines, part);
+  else stampAt(pixels, w, h, x, y, stamp, STAMP_NOW.cells, STAMP_NOW.ink, STAMP_NOW.young, part, STAMP_NOW.gain);
+}
 /**
  * Crowd member `j`'s stamp if it is stamped (GALAXY-LIFE 15.2: its own dealt arms, from the seed the dive enters), or null for the
  * plain oval. Sets STAMP_NOW to what `stampAt` reads.
@@ -2018,7 +2027,11 @@ export function stampFor(c: Crowd, j: number, source: InkSource, always = false)
   if (!always && !stampable(look, a, flat)) return null;
   const tilt = kindIx === 1 ? (((trait >> 3) & 31) * Math.PI) / 32 : 0;
   const { state, heat, floor } = source;
-  const stamp = stampsOf(state).get(look, kind, galaxySeed(state.u, state.n, state.cycle.matter, i), a, flat, tilt, always || source.whole === true);
+  const seed = galaxySeed(state.u, state.n, state.cycle.matter, i);
+  // EACH GIANT ITS OWN: no stamp, its own suns one by one.
+  const giant = !always && kindIx === 2 && GIANT.on && ONE_LIGHT.on && STAMPS.on ? giantOf(state.cycle, patchIndexOf(state.cycle.matter.qx[i], state.cycle.matter.qy[i]), state.rails.f, allMeetings(state.cycle)) : null;
+  SWARM_NOW.giant = giant;
+  const stamp: Stamp = giant !== null ? { look, seed, n: 0, half: Math.round(a), flat: giant.flat, tilt: giant.lean, arms: 0, bar: false, sense: 0, ...NO_CELLS } : stampsOf(state).get(look, kind, seed, a, flat, tilt, always || source.whole === true);
   const light = c.light[j];
   const going = goingNow(state, i).light;
   for (let s = -1; s <= 2; s += 1) {
@@ -2033,12 +2046,15 @@ export function stampFor(c: Crowd, j: number, source: InkSource, always = false)
   STAMP_NOW.cells = a;
   // A GALAXY'S LIGHT IS ONE SUM: as many grains as the light takes that it has at this distance, its core's taken off (`coreAt`).
   STAMP_NOW.gain = 1;
-  if (ONE_LIGHT.on && !always && stamp.thick !== undefined) {
+  if (giant !== null) {
+    const across = acrossOf(a);
+    SWARM_NOW.seed = seed;
+    SWARM_NOW.want = Math.max(0, lightAt(kind, c.colour[j], c.zoom[j]) * a * a - across * across * lightOf(mix(c.colour[j], CORE, SMUDGE.core)));
+    for (let tone = 1; tone <= 3; tone += 1) SWARM_NOW.shines[tone - 1] = lightOf(swarmInk(tone));
+  } else if (ONE_LIGHT.on && !always && stamp.thick !== undefined) {
     const across = kindIx === 0 ? 0 : acrossOf(a);
     const core = across * across * lightOf(mix(c.colour[j], CORE, SMUDGE.core));
-    grainsFor(stamp.thick, stamp.half, flat, STAMP_NOW.tones, STAMP_NOW.young, Math.max(0, lightAt(kind, c.colour[j], c.zoom[j]) - core / (a * a)), GRAINS_NOW);
-    STAMP_NOW.gain = GRAINS_NOW.gain;
-    if (GRAINS_NOW.each > 1) for (let n = 0; n < 12; n += 1) STAMP_NOW.tones[n] = withLight(STAMP_NOW.tones[n], GRAINS_NOW.each);
+    STAMP_NOW.gain = grainsFor(stamp.thick, stamp.half, flat, STAMP_NOW.tones, STAMP_NOW.young, Math.max(0, lightAt(kind, c.colour[j], c.zoom[j]) - core / (a * a)));
   }
   return stamp;
 }
