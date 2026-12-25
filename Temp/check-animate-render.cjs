@@ -1,7 +1,7 @@
 /*
  * ANIMATE's panels, drawn: the loader says what it's doing, the few keys show, the tools and panels open. The canvases need a browser, so
  * the drawing itself is driven by `scripts/drive-animate.cjs`.
- *   npx tsc app/components/animate/AnimateLoader.tsx app/components/animate/AnimateStudio.tsx app/components/animate/AnimateSharePlayer.tsx --rootDir app --outDir Temp/animate-render-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
+ *   npx tsc app/components/animate/AnimateLoader.tsx app/components/animate/AnimateStudio.tsx app/components/animate/AnimateSharePlayer.tsx app/components/animate/AnimateFullKey.tsx --rootDir app --outDir Temp/animate-render-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop --strictNullChecks
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -41,8 +41,12 @@ let html = draw();
 for (const word of ['[ MENU ]', '[ TOOLS ]', '[ LAYERS ]', '[ PLAY ]', '[ FRAMES ]']) {
   assert.ok(html.includes(word), `the studio shows ${word}`);
 }
+// The hint itself names the pen, brush and eraser keys since 2026-12-25, so it is left out of the look.
+assert.match(html, /DRAW HERE[^<]*FOR TOOLS\. P PEN, B BRUSH, E ERASER\./, 'the hint names the three keys');
+const bare = html.replace(/<p[^>]*data-animate-hint[^>]*>.*?<\/p>/s, '');
+assert.ok(!bare.includes('DRAW HERE'), 'the hint is out of the look');
 for (const word of ['SAVE FILE', 'PROJECTS', 'PENCIL', 'ERASER', 'UNDO', '[ FULL ]', 'HIDE PANELS', '[ GIF ]']) {
-  assert.ok(!html.includes(word), `and ${word} has left the screen`);
+  assert.ok(!bare.includes(word), `and ${word} has left the screen`);
 }
 assert.ok(html.includes('data-animate-stage'), 'and the sheet');
 assert.ok(html.includes('data-animate-hint'), 'a new person gets a hint');
@@ -52,6 +56,13 @@ assert.ok(!draw().includes('data-animate-hint'), 'and it goes for good');
 assert.ok(html.includes('data-no-cat'), 'with the cat stepping aside over it');
 assert.doesNotMatch(html, /<svg/, 'code draws no icons');
 
+// The window's third key: full screen, and in full screen the way back.
+const AnimateFullKey = require('./animate-render-out/components/animate/AnimateFullKey.js').default;
+assert.match(renderToStaticMarkup(el(AnimateFullKey)), /<button(?=[^>]*aria-label="Full screen")(?=[^>]*window-key-lit)/, 'the FULL SCREEN key, on its plate');
+useStudio.setState({ settings: { ...useStudio.getState().settings, full: true } });
+assert.match(renderToStaticMarkup(el(AnimateFullKey)), /aria-label="Leave full screen"/, 'and the way out of it');
+useStudio.setState({ settings: { ...useStudio.getState().settings, full: false } });
+
 // The tool pop-up: every tool, the actions, the colours, and the brush's three values.
 useStudio.setState({ popup: { x: 40, y: 40 } });
 html = draw();
@@ -59,6 +70,9 @@ assert.ok(html.includes('data-animate-popup'), 'the tools open');
 for (const word of ['INK', 'PENCIL', 'FLAT', 'ERASER', 'BUCKET', 'FILL BRUSH', 'FILL ERASER', 'PICK COLOUR', 'LASSO', 'BOX', 'TRACE', 'HAND', 'NEW LAYER', 'ONION', 'SMART', 'FULL SCREEN', 'LAYERS', 'MENU', 'COLOURS', 'SIZE', 'OPACITY', 'STEADY']) {
   assert.ok(html.includes(word), `the tools have ${word}`);
 }
+// It stays open (2026-12-25): a title to move it by, a corner to size it by, a key to close it, and nothing laid over the sheet to press it away.
+for (const name of ['Move the tools', 'Resize the tools', 'Close the tools']) assert.equal(html.split(`aria-label="${name}"`).length, 2, `one key: ${name}`);
+assert.match(html, /<div(?=[^>]*data-animate-popup-layer)(?=[^>]*pointer-events-none)/, 'round the box the sheet takes the pen');
 assert.match(html, /disabled=""[^>]*>UNDO/, 'UNDO is quiet with nothing to undo');
 useStudio.setState({ canUndo: true });
 assert.doesNotMatch(draw(), /disabled=""[^>]*>UNDO/, 'and live once there is');

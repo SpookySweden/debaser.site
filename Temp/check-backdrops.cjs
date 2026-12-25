@@ -129,9 +129,12 @@ assert.ok(turns > 100, `turning back at the walls (${turns} turns)`);
 process.env.NEXT_PUBLIC_SUPABASE_URL = '';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = '';
 process.env.NEXT_PUBLIC_AUTH_BACKEND = 'mock';
+// This check is about each background's own knobs, whose registry defaults say THEME on: its browser has APPLY THEME TO BACKDROPS
+// ticked. That it comes unticked (Sweden's preferences, 2026-12-25) is held in check-backdrop-theme.cjs and check-omega-looks.cjs.
+const TINT_KEY = 'debaser.backdrop.apply-theme.v1';
 const stored = new Map();
 global.window = {
-  localStorage: { getItem: (k) => (stored.has(k) ? stored.get(k) : null), setItem: (k, v) => stored.set(k, String(v)), removeItem: (k) => stored.delete(k) },
+  localStorage: { getItem: (k) => (stored.has(k) ? stored.get(k) : k === TINT_KEY ? 'on' : null), setItem: (k, v) => stored.set(k, String(v)), removeItem: (k) => stored.delete(k) },
   addEventListener: () => {},
   removeEventListener: () => {},
 };
@@ -174,7 +177,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
 
   await store.setBackdropAccount('person-a');
   const row = JSON.parse(stored.get('debaser.aquarium.mock.v1'))['person-a'];
-  assert.deepEqual([row._locks, row._sway, row.backdrop, row.count], [['count'], { speed: [0.5, 2] }, 'starfieldplus', undefined], 'signing in carries the locks and sways to the account (a knob that is as it comes is left out of the row; the background saved is the one on, STARFIELDPLUS by default since 2026-12-01, R1201-34)');
+  assert.deepEqual([row._locks, row._sway, row.backdrop, row.count], [['count'], { speed: [0.5, 2] }, 'cyclical', undefined], 'signing in carries the locks and sways to the account (a knob that is as it comes is left out of the row; the background saved is the one on, CYCLICAL OMEGA by default since 2026-12-25)');
   store.setBackdropSway('aquarium', 'speed', null);
   store.setBackdropLock('aquarium', 'size', true);
   store.flushBackdropSave();
@@ -439,6 +442,10 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
       assert.equal(runtime.onBareBackground(body), false, 'nor, with the window there, one that somehow reached the page`s body');
       assert.equal(runtime.onBareBackground(null), false);
       assert.equal(runtime.backgroundCovered(), false, 'the background shows round a window of the usual size');
+      marks.set('data-page-rest', '');
+      assert.equal(runtime.backgroundCovered(), true, 'ANIMATE with the pen down or playing: it holds still');
+      marks.delete('data-page-rest');
+      assert.equal(runtime.backgroundCovered(), false, 'and goes on after');
       marks.set('data-site-fill', 'on');
       assert.equal(runtime.backgroundCovered(), true, 'FILL WINDOW covers it: it rests');
       marks.set('data-site-hidden', 'on');

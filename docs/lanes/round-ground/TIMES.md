@@ -9,6 +9,9 @@ UHD 630 (the small chip), 600 x 323 cells, everything drawn as the site would: t
 | 25 Dec 13:29Z, f19615870 (choosing the land, the dig) | 14.8 (16.7 / 21.5) | 14.5 (14.5 / 20.2) | **18.3 (18.6 / 22.4)** | 13.9 (16.0 / 20.3) | 12.6 (12.3 / 15.8) | 4.9 (8.0 / 9.4) | 1.0 to 1.6 times |
 | 25 Dec 14:12Z, c2fcecb64 (the dig costs nothing where nobody digs) | **10.9** (11.7 / 15.3) | **10.9** (11.8 / 15.0) | **12.7** (13.2 / 16.9) | **12.0** (13.1 / 20.3) | **9.5** (10.1 / 14.5) | **3.8** (6.4 / 9.8) | 1.1 to 1.8 times |
 | 25 Dec 14:37Z, 715a4ea52 (the land's record, the ball and the map) | 14.0 (14.0 / 16.8) | 13.8 (13.9 / 15.1) | **18.4 (18.7 / 21.6)** | **16.7 (16.8 / 26.1)** | **16.7 (16.5 / 19.9)** | 8.2 (10.3 / 11.6) | 1.0 to 1.3 times |
+| 25 Dec 14:59Z, 989688ec0 (the calm meadow, the great shadow) | **16.1 (16.2 / 17.4)** | **16.2 (16.2 / 18.8)** | **22.4 (22.6 / 27.7)** | **40.7 (18.3 / 145.0)** | **21.5 (19.6 / 23.2)** | 13.8 (14.1 / 14.9) | 1.0 times |
+| 25 Dec 15:33Z, 4ef79fa20 (the great shadow off; the far edge asked by its level) | 12.9 (13.3 / 14.4) | 13.7 (13.6 / 15.6) | **19.5 (19.8 / 23.7)** | **29.5 (15.6 / 105.9)** | 15.5 (14.5 / 18.0) | 6.4 (9.4 / 10.0) | 1.0 to 1.5 times |
+| 25 Dec 18:00Z, e44bbe57c (the cures: the calm told by the helper, cheaper edges, helpers with larger fields; a hand on the land; **from here on the package holds the inks, the courses and the cuts too**) | **12.1** (11.8 / 12.3) | **12.7** (12.4 / 14.0) | **18.9 (18.8 / 21.4)** | **13.8** (14.7 / 19.3) | **12.7** (11.7 / 15.2) | **4.5** (8.5 / 9.7) | 1.0 to 1.8 times |
 
 **The page's own thread, and what comes late** (measured on a machine with other work on it; ms)
 
@@ -26,10 +29,33 @@ UHD 630 (the small chip), 600 x 323 cells, everything drawn as the site would: t
 | 25 Dec 14:37Z, 715a4ea52 | thread, middle / one in twenty over | 6 / 14 | 6 / 9 | 7 / 12 | 5 / 11 | 4 / 7 | 2 / 4 |
 | | pictures over 34 ms after the last one | 8 of 810 | 3 of 820 | 17 of 678 | 32 of 1,381 | 17 of 737 | 3 of 832 |
 | | pieces of land still missing, one in twenty | 185 | 0 | 143 | 168 | 0 | 0 |
+| 25 Dec 14:59Z, 989688ec0 | thread, middle / one in twenty over | 3 / 5 | 5 / 7 | 7 / 12 | 6 / 12 | 4 / 6 | 3 / 4 |
+| | pictures over 34 ms after the last one | 3 of 763 | 11 of 755 | 35 of 569 | **139 of 642** | 46 of 588 | 6 of 815 |
+| | pieces of land still missing, one in twenty | 0 | 0 | 106 | 202 | 0 | 0 |
+| 25 Dec 15:33Z, 4ef79fa20 | thread, middle / one in twenty over | 4 / 6 | 6 / 9 | 8 / 12 | 5 / 12 | 4 / 6 | 2 / 3 |
+| | pictures over 34 ms after the last one | 3 of 822 | 1 of 840 | 7 of 644 | **159 of 796** | 13 of 780 | 0 of 841 |
+| | pieces of land still missing, one in twenty | 0 | 0 | 14 | 185 | 0 | 0 |
+| 25 Dec 18:00Z, e44bbe57c | thread, middle / one in twenty over | 3 / 4 | 5 / 8 | 8 / 23 | 6 / 14 | 4 / 7 | 2 / 3 |
+| | pictures over 34 ms after the last one | 0 of 799 | 0 of 798 | 15 of 682 | **8 of 1,555** | 1 of 799 | 0 of 806 |
+| | pieces of land still missing, one in twenty | 0 | 0 | 6 | 19 | 0 | 0 |
 
 ## The six
 All at the river landing of `temperate:3`, sun 32 degrees high. The eye 1.7 m up looks 5 degrees down, up the river.
 **Standing:** still, 14 s. **Walking:** 1.4 m a second, 14 s. **Turning:** once round in 14 s. **Falling:** twice from 4 km to the ground, 13 s each. **From 160 m** and **from 4 km:** swaying by 5 degrees. Standing comes first and the land was still arriving when it began, so its thread is dearer than it need be.
+
+## What the seventh row says (e44bbe57c)
+**Five of six are under 16, with the calm meadow on; only turning isn't.** A fall takes 13.8 ms where it took 29.5, and 8 of its 1,555 pictures come late where 159 of 796 did. The great shadow is off.
+
+## What the fifth and sixth rows say (989688ec0, 4ef79fa20)
+**A fall hitches: one picture in twenty takes over 100 ms.** It is the calm meadow, worked out on the card while a piece of ground is made (`docs/lanes/the-line/FEEDBACK.md`, 15:22Z). The great shadow costs 3 ms standing, 6 from 160 m, 7 from 4 km. In turns on 4ef79fa20, ms by itself (in brackets one in twenty over, as measured):
+
+| | turning | falling | standing | from 160 m |
+|---|---|---|---|---|
+| as pushed | 20.3 (24.3) | 30.4 (105.6) | 13.5 (14.6) | 16.4 (19.0) |
+| **the record's cheaper edges, the calm off** | **18.8** (21.8) | **13.8 (19.8)** | **13.0** (13.8) | **11.3** (13.0) |
+| and one hard look at the nearest shadow | 17.8 (20.8) | 13.3 (19.3) | 12.2 (13.4) | 10.4 (12.2) |
+
+**From the next row on the package also holds the map's inks, the rivers' courses and their cuts:** in these six they were missing, so a part of what the record draws wasn't counted.
 
 ## What the fourth row says (715a4ea52)
 **Three of six are over 16 again. More than half of it is the record's edges,** torn and frayed by up to ten chance patches a cell. Cure and numbers: `docs/lanes/the-line/FEEDBACK.md`, 14:57Z. In turns, ms by itself:

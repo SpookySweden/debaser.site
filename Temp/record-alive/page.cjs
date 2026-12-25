@@ -1,0 +1,11 @@
+// The page's side with real threads, in Node: `start(world, { plants, coarse })` gives a RecordLand over the bench's levels 0 and 1. ingredients(): what a world is made from, as claude/fly-the-land hands it on.
+const { Worker } = require('node:worker_threads'), path = require('node:path'), fs = require('node:fs'), W = require('../round-ground/world.cjs');
+const pack = () => require('./pack.cjs');
+function ingredients(L, name = W.WORLD) { const [kind, nth] = name.split(':'), got = L.bench.worldOf(L, kind, +nth), { id, kind: k, radius, air, spin, axis, starDistance } = got.body; return { body: { id, kind: k, radius, air, spin, axis, starDistance, locked: got.body.locked ?? false }, sun: { heat: got.sun.heat }, seed: L.bench.UNIVERSE_SEED ?? +got.w.key.split(':')[0], age: got.w.age }; }
+/** Threads take some seconds to load their files here: made beforehand, handed out when they are up. */
+async function threads(many = 2, data = []) { return Promise.all(Array.from({ length: many }, (_, k) => new Promise((ok, no) => { const w = new Worker(path.join(__dirname, 'thread.cjs'), { workerData: data[k] ?? null, env: process.env }); w.once('error', no); w.once('message', () => { w.off('error', no); ok(w); }); }))); }
+const asThread = (w) => { const t = { postMessage: (m, give) => w.postMessage(m, give), onmessage: null, onerror: null, terminate: () => { w.removeAllListeners(); void w.terminate(); }, w }; w.on('message', (data) => t.onmessage?.({ data })); w.on('error', (e) => t.onerror?.({ message: String(e) })); return t; };
+/** Level 1's shares as the file has them, of any world (packed in memory where it isn't the prepared one). */
+function sharesOf() { const f = path.join(W.ROOT, 'public/land/shares.bin'), [head, body] = pack().open(W.WORLD === 'temperate:3' && fs.existsSync(f) ? fs.readFileSync(f) : pack().packShares(true)); return { head, body }; }
+async function start(L, { data, many = 2, coarse } = {}) { const list = (await threads(many, data)).map(asThread), { RecordLand } = L.get(path.join(W.T, 'grown', 'record-live.ts')); let k = 0; const files = coarse ?? { get: (l, f, i, j) => (l < 2 ? W.read(`${l}/${f}/${i}/${j}`) : null), ask() {} }; return { land: new RecordLand(ingredients(L), sharesOf(), files, () => list[k++], many), threads: list }; }
+module.exports = { ingredients, start, threads, asThread, sharesOf };

@@ -308,7 +308,10 @@ function* newWorld(ts: TerrainState, systems: readonly StarSystem[], system: num
   const body = sys?.bodies.find((b) => b.planet === planet && b.moon === moon);
   if (body !== undefined) (ts.madeFrom ??= new Map()).set(`${system}:${planet}:${moon}`, madeFromOf(body, sys.suns[0]));
   if (body === undefined || body.kind === 'gas' || body.kind === 'anomaly') return null;
-  const world = yield* worldSteps(body, sys.suns[0]);
+  return yield* dressSteps(ts, yield* worldSteps(body, sys.suns[0]));
+}
+/** A world as it was worked out, and all that its first picture needs: its inks' ground, its ground's first tiles, its clouds. */
+export function* dressSteps(ts: TerrainState, world: World): Generator<undefined, World> {
   yield* meansSteps(world);
   // (What its ground is, for its inks and for how much of it lives (`ozone.ts`); and the sun's ways through the air over it (`overhead.ts`): both before anybody stands under its evening.)
   yield* kindsSteps(world);
@@ -1887,6 +1890,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
 function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
   ts.frame += 1;
   const frame = ts.frame;
+  // (A WORLD FROM AFAR: with that key, whoever draws a world near says how it looks from afar.)
+  if (LAND.hand !== null && !warming && LAND.hand.afar(w, now, pixels, width, height)) return { cells: 0, baked: 0, tiles: 0, wanted: 0, deepest: 0, near: false };
   // (FLY THE LAND: null but with its key: how far the camera is lifted where the card draws the ground, and here only the sky is.)
   const lift = LAND.hand === null || warming ? null : LAND.hand.takes(w, now, width, height);
   const seen = seenOf(ts, w, now);
@@ -2073,7 +2078,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // OVERHEAD: from 25 degrees down the sky up there goes by how much sun still reaches the air over one's head (`overhead.ts`): how much of the day's light a sun at `mu` leaves there, and its ink. Each sun lights it for itself.
   const highOn = covered && EVENING.on && HIGH_AIR.on && v.inks === undefined;
   if (highOn) {
-    const ozone = ozoneOf(w, v.lived);
+    // (The practice ground's is made up, as all of it is: worked out, its whole climate came in one picture, 48 ms of it on the way into a galaxy.)
+    const ozone = warming ? 1 : ozoneOf(w, v.lived);
     if (HIGH === null || HIGH.depth !== depth || HIGH.ozone !== ozone) HIGH = highAirOf(depth, ozone);
   }
   const highEye = (mu: number): number => {
@@ -4990,6 +4996,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
               cells += 1;
               general(x, y, s00, (x - xs) / SN, fv);
             }
+            // (FLY THE LAND: whatever the card should leave uncovered under one is air, never space.)
+            else if (lift !== null && skyIn > 0) pixels[y * width + x] = skyLow;
           }
         }
         if (sky !== 0) {
@@ -5203,7 +5211,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
                 }
                 pixels[i + x] = c;
               } else {
-                const tv = t + bayer;
+                // (Only the tones made ready above: flat ground dotted here took another block's, left standing in TONE_INK.)
+                const tv = t + (dithered ? bayer : 0.5);
                 pixels[i + x] = TONE_INK[tv < 0 ? 0 : tv >= most ? most : tv | 0];
               }
             }
@@ -5330,6 +5339,14 @@ let standIn: { steps: Generator<undefined, World>; w: World | null; ts: TerrainS
 const STAND_IN = { id: 'practice', kind: 'rocky' as const, radius: 0.3, air: 0.012, spin: 0.1, axis: 0.3, starDistance: 6 };
 const STAND_IN_SUN = { heat: 0.3 };
 
+/** ...and the sun's ways through the air (`overhead.ts`), which its first picture asks for: once a page, so many heights of the sun a picture. */
+const WAYS_AT_ONCE = 4;
+function* standInSteps(): Generator<undefined, World> {
+  const w = yield* worldSteps(STAND_IN, STAND_IN_SUN);
+  let n = 0;
+  for (const _ of waysSteps()) if ((n += 1) % WAYS_AT_ONCE === 0) yield;
+  return w;
+}
 /** A picture's share of the practice, before it is drawn (`sim.ts`). `down`: the wheel is taking him down to the ground he sees. */
 export function practise(ts: TerrainState, palette: Palette, width: number, height: number, down: boolean): void {
   if (warmed >= WARMS || ts.whole === true || width * height <= EVERY_OTHER) return;
@@ -5339,7 +5356,7 @@ export function practise(ts: TerrainState, palette: Palette, width: number, heig
   waited += 1;
   const every = !shown ? WARM_EVERY.there : !down ? WARM_EVERY.here : warmed < WARM_SLOW ? 2 : WARM_EVERY.down;
   if (waited < every || midSet(ts)) return;
-  standIn ??= { steps: worldSteps(STAND_IN, STAND_IN_SUN), w: null, ts: null, view: null, cells: new Uint32Array(WARM_W * WARM_H) };
+  standIn ??= { steps: standInSteps(), w: null, ts: null, view: null, cells: new Uint32Array(WARM_W * WARM_H) };
   if (standIn.w === null) {
     const step = standIn.steps.next();
     if (step.done === true) standIn.w = step.value;

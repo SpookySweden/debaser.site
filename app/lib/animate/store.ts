@@ -43,6 +43,12 @@ export type PixelToolSettings = {
 
 export const DEFAULT_PIXEL_TOOLS: PixelToolSettings = { size: 1, shape: 'square', perfect: true, filled: false, every: false, tolerance: 0, dither: null, mix: 8, outlineInside: false, outlineJoined: false };
 
+/** The tool pop-up's box, kept with the settings: open or not, where its corner stands on the stage, and its size. Null: not chosen yet. */
+export type ToolsBox = { open: boolean; x: number | null; y: number | null; w: number | null; h: number | null };
+export const DEFAULT_TOOLS_BOX: ToolsBox = { open: false, x: null, y: null, w: null, h: null };
+/** Where the tools open without the pen: where they were put, or at the side of the sheet, which the box works out from its room. */
+export const toolsPlace = ({ x, y }: ToolsBox): { x: number; y: number; side?: boolean } => (x !== null && y !== null ? { x, y } : { x: 4, y: 44, side: true });
+
 export type Settings = {
   uiScale: number;
   full: boolean;
@@ -73,6 +79,7 @@ export type Settings = {
   pixelTools: PixelToolSettings;
   /** The colour strip and the tool words beside a pixel sheet. */
   pixelBars: boolean;
+  tools: ToolsBox;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -96,6 +103,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hintSeen: false,
   pixelTools: DEFAULT_PIXEL_TOOLS,
   pixelBars: true,
+  tools: DEFAULT_TOOLS_BOX,
 };
 
 const SETTINGS_KEY = 'debaser.animate.settings';
@@ -107,7 +115,7 @@ function loadSettings(): Settings {
     if (raw !== null) {
       const stored = JSON.parse(raw) as Partial<Settings>;
       // Full screen is for the visit it was asked for in: ANIMATE never opens in it, with no keys in sight.
-      return { ...DEFAULT_SETTINGS, ...stored, full: false, pixelTools: { ...DEFAULT_PIXEL_TOOLS, ...stored.pixelTools } };
+      return { ...DEFAULT_SETTINGS, ...stored, full: false, pixelTools: { ...DEFAULT_PIXEL_TOOLS, ...stored.pixelTools }, tools: { ...DEFAULT_TOOLS_BOX, ...stored.tools } };
     }
   } catch {
     // A blocked store: the defaults do.
@@ -136,7 +144,7 @@ export type StudioState = {
   plane: PlaneName;
   tool: ToolId;
   colour: string;
-  /** PIXEL MODE's second colour: X swaps it with the colour in hand. */
+  /** The second colour: X swaps it with the colour in hand. PIXEL MODE dithers with it too. */
   colour2: string;
   brushes: Record<BrushId, BrushSettings>;
   settings: Settings;
@@ -165,8 +173,10 @@ export type StudioState = {
   hasSelection: boolean;
   /** Strokes picked by the selection, for MAKE SMART. */
   selectedStrokes: number;
-  /** The tool pop-up, and where on the stage it opened. */
-  popup: { x: number; y: number } | null;
+  /** The tool pop-up, and where its corner stands on the stage. `pen`: beside the pen at that point, until it has settled. `focus`: opened from a key, so the keyboard starts in it. */
+  popup: { x: number; y: number; pen?: boolean; side?: boolean; focus?: boolean } | null;
+  /** A key held down that lends the pen another tool: Alt picks a colour, Space drags the sheet. */
+  held: 'pick' | 'hand' | null;
   shiftTraceOn: boolean;
   traceMode: 'move' | 'turn' | 'scale';
   traceSide: 'prev' | 'next';
@@ -206,6 +216,7 @@ export const useStudio = create<StudioState>(() => ({
   hasSelection: false,
   selectedStrokes: 0,
   popup: null,
+  held: null,
   shiftTraceOn: false,
   traceMode: 'move',
   traceSide: 'prev',
@@ -225,7 +236,9 @@ export function startShown(state: StudioState): boolean {
 }
 
 export function loadStoredSettings(): void {
-  useStudio.setState({ settings: loadSettings() });
+  const settings = loadSettings();
+  // The tools stay open until they are closed, a reload included.
+  useStudio.setState({ settings, popup: settings.tools.open ? toolsPlace(settings.tools) : null });
 }
 
 export function updateSettings(change: Partial<Settings>): void {
