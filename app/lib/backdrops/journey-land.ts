@@ -22,6 +22,8 @@ export function dueForLand(state: unknown): boolean {
 export function asFarAs(was: unknown, now: unknown, values: Values): void {
   const visit = (now as OmegaState).galaxy?.visit ?? null, from = radiiOff(was as OmegaState, values), to = radiiOff(now as OmegaState, values);
   if (visit === null || from === null || to === null || !(to > 0)) return;
+  // (It was opened right over its world, by the ground's own camera, which asks no zoom: that lets go, till one is there.)
+  visit.terrain = null;
   visit.zoom *= from / to;
   visit.shown = visit.zoom;
 }

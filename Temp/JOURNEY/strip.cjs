@@ -1,10 +1,10 @@
-// THE JOURNEY's strip: the parts of one ride (ride.cjs) laid one behind another and counted.
-//   node Temp/JOURNEY/strip.cjs <folder of the parts> <docs/lanes/journey/rides/date-time> [--before <last ride's folder>]
-//   node Temp/JOURNEY/strip.cjs --again <ride's folder> [--from <folder of its parts>]      its marks written in (marks.tsv: from, to, mark, why; THE VIEW's, never ours): strips and the mark column anew, every number as it was
-// strip-1.png ... (still, number, stretch, how far off; under it the mark), rolls.tsv, errors.txt; with --before beside.png, the old mark under the new still; the stills themselves in stills/ (the next ride is laid beside them).
+// THE JOURNEY's strip: one ride (ride.cjs) laid out still by still and counted.
+//   node Temp/JOURNEY/strip.cjs <the ride's own folder> <docs/lanes/journey/rides/date-time> [--before <last ride's folder>]
+//   node Temp/JOURNEY/strip.cjs --again <ride's folder>      its marks written in (marks.tsv: from, to, mark, why; THE VIEW's, never ours): strips and the mark column anew, every number as it was
+// strip-1.png ... (still, number, stretch, how far off; under it the mark), rolls.tsv, errors.txt; with --before beside.png, the old mark under the new still; the stills themselves in stills/ (the next ride is laid beside them, each still beside the one from the nearest to its place).
 const fs = require('node:fs'), path = require('node:path'), sharp = require('sharp');
 const arg = (n, or) => (process.argv.includes(n) ? process.argv[process.argv.indexOf(n) + 1] : or), before = arg('--before', null), again = arg('--again', null);
-const [W, H] = [600, 323], ORDER = ['in', 'out', 'under', 'last'], HEAD = 'roll\tstretch\tdistance\tlit\tchanges\tcounted\tmark\tstill';
+const [W, H] = [600, 323], HEAD = 'roll\tstretch\tdistance\tlit\tchanges\tcounted\tmark\tstill';
 const INKS = { 'as it shall be': '#2e8b57', nearly: '#8a7a1e', 'not yet': '#a8501e', black: '#111' };
 const safe = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 const raw = (f) => sharp(f).removeAlpha().raw().toBuffer();
@@ -52,53 +52,45 @@ async function strip(to, rows) {
   }
   return { made: await sheets(to, 'strip', tiles, 320, 236, 5, 8), marks };
 }
-/** What a still is, whatever ride it is of: its part, whether on the way out, its roll, and which of that roll's. Old names: under-down-22; new ones: under-022, under-022a. */
-const PLACE = /^(in|out|under|last)-(?:(in|down|out)-)?(\d+)(-first|[a-c])?\.webp$/;
-
 /** A ride's rows as they stand in its rolls.tsv, each with its still. The first two rides' stills are named by roll alone, so where two were taken after one roll the first is gone (or beside it as `-first`). */
 function rowsOf(folder) {
   const lines = fs.readFileSync(path.join(folder, 'rolls.tsv'), 'utf8').replace(/\n+$/, '').split('\n').slice(1).map((l) => l.split('\t')), at = (f) => path.join(folder, 'stills', f), has = (f) => (fs.existsSync(at(f)) ? at(f) : null);
   let [part, roll, inGalaxy, cuts] = ['in', -1, 0, 0];
-  const names = fs.existsSync(path.join(folder, 'stills')) ? fs.readdirSync(path.join(folder, 'stills')) : [], outs = names.map((f) => PLACE.exec(f)).filter((m) => m && m[1] === 'under' && m[2] === 'out').map((m) => Number(m[3])).sort((a, b) => a - b);
-  const wayOut = lines.filter((l) => l[1].startsWith('out: ')).length;
+  const PLACE = /^under-out-(\d+)\.webp$/;
+  const names = fs.existsSync(path.join(folder, 'stills')) ? fs.readdirSync(path.join(folder, 'stills')) : [], outs = names.map((f) => PLACE.exec(f)).filter((m) => m !== null).map((m) => Number(m[1])).sort((a, b) => a - b);
   let k = 0;
   return lines.map(([, stretch, far, lit_, changes, counted, mark, still]) => {
     const row = { stretch, far, lit: lit_, changes, counted, mark };
-    if (still) return { ...row, name: still, file: has(still), key: keyOf(still, stretch) };
+    if (still !== undefined) return { ...row, name: still, file: still === '' ? null : has(still) };
     if (counted.includes('CUT') && part !== 'under') { part = part === 'in' ? 'out' : 'under'; roll = -1; cuts = 0; }
     else if (counted.includes('CUT')) cuts += 1;
-    if (stretch.startsWith('out: ')) { const r = outs[Math.min(k, outs.length - 1)]; k += 1; const twice = k > outs.length; return { ...row, name: `under-out-${r}.webp`, file: has(`under-out-${r}.webp`), key: twice ? null : `under out ${r} 0` }; }
+    if (stretch.startsWith('out: ')) { const r = outs[Math.min(k, outs.length - 1)]; k += 1; return { ...row, name: `under-out-${r}.webp`, file: has(`under-out-${r}.webp`) }; }
     if (stretch === 'among the arms') inGalaxy += 1;
     const twice = part === 'under' && (inGalaxy === 2 && stretch === 'among the arms' || (counted.includes('CUT') && cuts === 1));
     if (!twice) roll += 1;
     const leg = part === 'under' ? 'down' : 'in';
-    return { ...row, plain: `${part}-${leg}-${roll}`, twice, key: `${part} in ${roll} ${twice ? 1 : 0}` };
+    return { ...row, plain: `${part}-${leg}-${roll}`, twice };
   }).map((row, i, all) => {
     if (row.plain === undefined) return row;
     // (Of two under one name the second is there.)
     const second = all[i + 1]?.twice === true && all[i + 1].plain === row.plain, name = second ? `${row.plain}-first.webp` : `${row.plain}.webp`;
-    return { ...row, name, file: has(name), wayOut };
+    return { ...row, name, file: has(name) };
   });
 }
-function keyOf(still, stretch) { const m = PLACE.exec(still); return m === null ? null : `${m[1]} ${stretch.startsWith('out: ') ? 'out' : 'in'} ${Number(m[3])} ${m[4] === undefined ? 0 : 'abc'.indexOf(m[4]) + 1}`; }
+/** Where a still was taken, as a measure and a number on the logarithm: how two rides are laid beside each other, for no two need the same rolls to a place. `wide`: how wide the map was told to be (93 billion light-years in the first two rides). */
+function placeOf({ stretch, far }, wide) {
+  const way = stretch.startsWith('out: ') ? 'out' : 'in', m = /^([\d.]+) ?(million ly wide|billion ly wide|maps wide|x the system off|radii off|km up|m up)$/.exec(far);
+  if (far === 'the whole map') return { of: `${way} map`, at: 0 };
+  if (m === null) return null;
+  const n = Number(m[1]);
+  if (m[2].endsWith('ly wide')) return { of: `${way} map`, at: Math.log((n * (m[2][0] === 'm' ? 1e6 : 1e9)) / wide) };
+  if (m[2].endsWith('m up')) return { of: `${way} up`, at: Math.log(n * (m[2][0] === 'k' ? 1000 : 1)) };
+  return { of: `${way} ${m[2]}`, at: Math.log(n) };
+}
 const write = (to, rows, marks) => fs.writeFileSync(path.join(to, 'rolls.tsv'), [HEAD, ...rows.map((s, i) => [i, s.stretch, s.far, s.lit, s.changes, s.counted, marks.get(i)?.mark ?? '', s.file === null ? '' : s.name].join('\t'))].join('\n') + '\n');
 
 async function anew(folder) {
-  const parts = arg('--from', null);
-  let rows = rowsOf(folder);
-  if (parts !== null) {
-    // (What had been overwritten is there still in the parts: checked row by row, and put in.)
-    const all = ORDER.filter((p) => fs.existsSync(path.join(parts, p, 'part.json'))).flatMap((p) => JSON.parse(fs.readFileSync(path.join(parts, p, 'part.json'), 'utf8')).stills);
-    if (all.length !== rows.length) throw new Error(`${all.length} stills in the parts, ${rows.length} rows`);
-    for (const [i, s] of all.entries()) {
-      const its = path.join(parts, s.part, s.file), r = rows[i];
-      if (!r.name.startsWith(`${s.part}-${s.leg}-${s.roll}`)) throw new Error(`row ${i} is ${s.part} ${s.leg} ${s.roll} and was read as ${r.name}`);
-      if (r.file === null) fs.copyFileSync(its, path.join(folder, 'stills', r.name));
-      else if (differ(await raw(its), await raw(r.file)) > 0) throw new Error(`row ${i}: ${r.name} is another picture`);
-    }
-    rows = rowsOf(folder);
-    console.log('every row is the still it was taken for');
-  }
+  const rows = rowsOf(folder);
   const { made, marks } = await strip(folder, rows);
   write(folder, rows, marks);
   console.log(made.join(' '), `| ${rows.length} rows, ${marks.size} marked, ${rows.filter((r) => r.file === null).length} stills lost`);
@@ -106,30 +98,28 @@ async function anew(folder) {
 
 async function fresh(from, to) {
   fs.mkdirSync(path.join(to, 'stills'), { recursive: true });
-  const parts = ORDER.filter((p) => fs.existsSync(path.join(from, p, 'part.json'))).map((p) => JSON.parse(fs.readFileSync(path.join(from, p, 'part.json'), 'utf8')));
-  const all = [];
-  for (const p of parts) p.stills.forEach((s, i) => all.push({ ...s, cut: s.cut || (i === 0 && all.length > 0 ? 'CUT' : '') }));
-  let next = await raw(path.join(from, all[0].part, all[0].file));
+  const ride = JSON.parse(fs.readFileSync(path.join(from, 'ride.json'), 'utf8')), all = ride.stills;
+  let next = await raw(path.join(from, all[0].file));
   for (const [i, s] of all.entries()) {
     const cells = next, after = all[i + 1];
-    next = after === undefined ? null : await raw(path.join(from, after.part, after.file));
+    next = after === undefined ? null : await raw(path.join(from, after.file));
     const l = lit(cells), goes = next === null ? null : differ(cells, next), one = after !== undefined && after.part === s.part && after.roll - s.roll === 1 && after.cut === '';
     Object.assign(s, { name: s.file, stretch: s.leg === 'out' ? `out: ${s.stretch}` : s.stretch, lit: l.toFixed(1), changes: goes === null ? '' : goes.toFixed(1), counted: [s.cut, l < 3 ? 'black' : '', one && goes < 2 ? 'same' : '', s.late?.length > 0 ? 'LATE' : ''].filter(Boolean).join(' ') });
     if (fs.existsSync(path.join(to, 'stills', s.file)) && all.slice(0, i).some((o) => o.file === s.file)) throw new Error(`two stills are named ${s.file}`);
-    fs.copyFileSync(path.join(from, s.part, s.file), path.join(to, 'stills', s.file));
+    fs.copyFileSync(path.join(from, s.file), path.join(to, 'stills', s.file));
     s.file = path.join(to, 'stills', s.name);
-    s.key = keyOf(s.name, s.stretch);
   }
   const { made, marks } = await strip(to, all);
   write(to, all, marks);
-  fs.writeFileSync(path.join(to, 'errors.txt'), parts.map((p) => `${p.part} (${p.search}): ${p.stills.length} stills; ${p.why}\n${[...new Set(p.errors)].map((e) => `  ${e}`).join('\n') || '  no error'}\n${p.stills.filter((s) => s.late?.length > 0).map((s) => `  LATE ${s.file}: ${s.late.join('; ')}\n`).join('')}${[...new Set(p.stills.flatMap((s) => s.on ?? []))].map((n) => `  ${n}: asks on for ever, so it can't tell when it is done (${p.stills.filter((s) => s.on?.includes(n)).length} stills)\n`).join('')}`).join('\n'));
+  fs.writeFileSync(path.join(to, 'errors.txt'), [ride].map((p) => `${p.search}: ${p.stills.length} stills; ${p.why}\n${[...new Set(p.errors)].map((e) => `  ${e}`).join('\n') || '  no error'}\n${p.stills.filter((s) => s.late?.length > 0).map((s) => `  LATE ${s.file}: ${s.late.join('; ')}\n`).join('')}${[...new Set(p.stills.flatMap((s) => s.on ?? []))].map((n) => `  ${n}: asks on for ever, so it can't tell when it is done (${p.stills.filter((s) => s.on?.includes(n)).length} stills)\n`).join('')}`).join('\n'));
   console.log(made.join(' '));
   if (before !== null) {
-    const old = new Map(), marked = marksOf(before), pairs = [];
-    rowsOf(before).forEach((r, i) => { if (r.key !== null && r.file !== null) old.set(r.key, { ...r, i }); });
+    // (Each still beside the nearest of the last ride that is within half a roll of its place; the first two rides' map was 93 billion light-years wide.)
+    const marked = marksOf(before), pairs = [], was0 = rowsOf(before), WIDE = 93e9, wide = ride.wide;
+    const old = was0.map((r, i) => ({ ...r, i, place: placeOf(r, was0.some((o) => o.name.startsWith('web-')) ? wide : WIDE) })).filter((r) => r.place !== null && r.file !== null);
     let none = 0, alike = 0;
     for (const [i, s] of all.entries()) {
-      const was = old.get(s.key);
+      const place = placeOf(s, wide), was = place === null ? undefined : old.filter((r) => r.place.of === place.of && Math.abs(r.place.at - place.at) < 0.13).sort((a, b) => Math.abs(a.place.at - place.at) - Math.abs(b.place.at - place.at))[0];
       if (was === undefined) { none += 1; continue; }
       const by = differ(await raw(was.file), await raw(s.file));
       if (by <= 10) { alike += 1; continue; }

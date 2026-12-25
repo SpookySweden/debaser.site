@@ -39,7 +39,7 @@ const busy = (rolls = false) => coming > 0 || waits.size > (rolls ? leaves.size 
 const sweep = () => { G.gc?.(); for (const one of all) one.tell({ type: '__sweep' }); };
 
 /* The page's messages: kept while the sky stands, and answered at once; what it draws goes to the page with the next answer. */
-let hear: (e: { data: any }) => void = () => {}, state: () => any = () => null, begun = false, steps = 0, running = false;
+let hear: (e: { data: any }) => void = () => {}, state: () => any = () => null, begun = false, sky: any = null, worlds = 0, steps = 0, running = false;
 const page: any = { pointer: null }, told: any = { meters: null };
 const rolls: any[] = [], said = new Set<string>();
 (self as any).postMessage = (m: any, ...rest: any[]) => {
@@ -48,24 +48,26 @@ const rolls: any[] = [], said = new Set<string>();
   if (m.meters !== null) told.meters = m.meters;
 };
 const step = (n: number, meters = false) => { now += n * STEP; const { pointer, ...more } = page; hear({ data: { type: 'step', steps: n, pointer, meters, ...more } }); for (const k of Object.keys(more)) delete page[k]; steps += n; };
+/** The land's card has drawn in the last picture. */
+let pictures = 0, drew = false;
 const near = (a: number, b: number, by: number) => Math.abs(a - b) < by;
 /** What isn't at rest yet by the sky's own cameras; an empty list: nothing moves. */
-function moves(part: string): string[] {
+function moves(): string[] {
   const s = state(), out: string[] = [];
   if (s === null) return ['no sky'];
-  const web = G.__web, o = G.__out;
-  if (part === 'in') { if (web === undefined || web.view === 'wait') out.push('the web is not there'); else { if (web.going !== 0) out.push('the web: still rolling'); if (web.comes) out.push('the web: strands coming in'); /* (Its resting picture is made anew for ever as the hour goes by, one going over into the next: that is no end to wait for.) */ } return out; }
-  if (o !== undefined && (o.k > 0 || o.to > 0)) { if (o.waits) out.push('past the map: the web is not there'); else if (!(near(o.k, o.to, 0.001) || o.k >= o.far * 0.9995)) out.push('past the map: still rolling'); return out; }
+  const o = G.__out;
+  if (s.rung === 'cosmos' && o !== undefined && (o.k > 0 || o.to > 0)) { if (o.waits) out.push('past the map: the web is not there'); else if (!(near(o.k, o.to, 0.001) || o.k >= o.far * 0.9995)) out.push('past the map: still rolling'); return out; }
   if (s.rung !== 'cosmos' && s.rung !== 'galaxy') return ['between map and galaxy'];
   if (s.rung === 'cosmos') { const { cam, camTo } = s.cosmos.root; if (!near(Math.log(cam.z / camTo.z), 0, 0.002)) out.push('the map: still rolling'); if (s.due) out.push('the map: a galaxy is being made'); return out; }
   const v = s.galaxy?.visit;
   if (!v) return out;
   if (v.terrain) { if (!near(v.terrain.c.lh, v.terrain.c.lhAim, 0.004)) out.push('over ground: still rolling'); }
   else { if (v.arrive < 1) out.push('a flight'); if (!near(Math.log(v.shown / v.zoom), 0, 0.003)) out.push('in a galaxy: still rolling'); }
-  if (G.__landSent && !G.__opened && !G.__landFailed) out.push('the land has not opened');
+  if (G.__landSent && worlds === 1 && !G.__landFailed) out.push('the land has not opened');
   const L = G.__SEEN;
-  if (L !== undefined && v.terrain) {
-    if (!L.land && L.failed === null) out.push('the land is not drawn yet');
+  if (L !== undefined && v.terrain && !L.land && L.failed === null) out.push('the land is not drawn yet');
+  if (drew) {
+    if (L.come < 1) out.push('the land: still coming over');
     if (L.round !== null && L.round.told.waiting > 0) out.push(`the land: ${L.round.told.waiting} squares wait`);
     if (L.round !== null && L.round.moving) out.push('the land: squares rising');
     const shade = L.round?.near?.shade; if (shade && (shade.near?.job || shade.middle?.job)) out.push('the land: a shadow being laid');
@@ -73,7 +75,7 @@ function moves(part: string): string[] {
   return out;
 }
 /** Lets the sky go: `least` steps, and on until for `quiet` steps nothing has moved and nothing been asked of a helper; `most` real ms after all of it came to rest, or `whole` after the roll, it is LATE. */
-async function grant({ part, least = 30, quiet = 45, asks = 150, most = 60_000, whole = 240_000 }: any) {
+async function grant({ least = 30, quiet = 45, asks = 150, most = 60_000, whole = 240_000 }: any) {
   running = true; G.__rest = null;
   const began = real.perf(), first = steps, channel = new MessageChannel(); let go: () => void = () => {}, calm = 0, rested = 0, stood = 0, still: string[] = [];
   channel.port1.onmessage = () => go();
@@ -86,10 +88,12 @@ async function grant({ part, least = 30, quiet = 45, asks = 150, most = 60_000, 
   for (;;) {
     await idle();
     // (The land is drawn by a card the processor imitates: one picture to six steps, as a slow page has it.)
-    const land = G.__SEEN?.land === true && state()?.galaxy?.visit?.terrain, n = land ? 6 : 1;
+    const land = drew, n = land ? 6 : 1;
     step(n, steps % 30 < n);
+    drew = (G.__SEEN?.pictures ?? 0) !== pictures; pictures = G.__SEEN?.pictures ?? 0;
+    if (state() !== sky) { sky = state(); worlds += 1; }
     since += 1; await breath();
-    still = moves(part);
+    still = moves();
     if (still.length > 0) calm = rested = 0; else { calm += 1; stood += n; if (rested === 0) rested = real.perf(); }
     const need = land ? 14 : quiet;
     if (steps - first >= least && calm >= need && since >= need && !busy()) break;
@@ -105,7 +109,7 @@ async function grant({ part, least = 30, quiet = 45, asks = 150, most = 60_000, 
   G.__rest = { steps: steps - first, ms: Math.round(real.perf() - began), late, on };
 }
 G.__grant = (how: any) => void grant(how).catch((e) => { G.__rest = { steps: 0, ms: 0, on: [], late: [`the ride broke: ${e?.stack}`] }; });
-G.__now = () => ({ pointer: page.pointer, rolls: rolls.length, running, busy: [...new Set(waits.values())], coming, rung: state()?.rung, said: [...said] });
+G.__now = () => ({ pointer: page.pointer, rolls: rolls.length, running, busy: [...new Set(waits.values())], coming, rung: state()?.rung, worlds, said: [...said] });
 
 export function rideDoor(its: (e: { data: any }) => void, of: () => unknown): void {
   hear = its; state = of as () => any;

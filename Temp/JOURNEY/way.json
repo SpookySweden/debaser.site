@@ -1,5 +1,5 @@
 {
-  "": "THE ONE WAY every ride takes (docs/lanes/journey/BRIEF.md). `went` was found at the first ride and is taken ever after; changed only with a word in REPORT.md. `cycle` counts hours of `minutes` minutes from OMEGA's first, `minute` is where in that hour the ride begins, `pace` how fast its clock runs against a real one. The universe is the hour's own. The landing is the land's own prepared one. `aim`: the one place of the web in depth the wheel goes to (in maps, as `web-eye.ts` counts), steered at from every roll. `rolls`: how many a part has, where it doesn't end by itself.",
+  "": "THE ONE WAY every ride takes (docs/lanes/journey/BRIEF.md). `went` was found at the first ride and is taken ever after; changed only with a word in REPORT.md. `cycle` counts hours of `minutes` minutes from OMEGA's first, `minute` is where in that hour the ride begins, `pace` how fast its clock runs against a real one. The universe is the hour's own. The landing is the land's own prepared one.",
   "cycle": 500,
   "minute": 24,
   "minutes": 60,
@@ -21,13 +21,5 @@
     "sunName": "RACY-33",
     "world": 3,
     "landing": "the land's own prepared one (public/land/)"
-  },
-  "aim": [
-    0.5258266,
-    0.2584458,
-    0.0518222
-  ],
-  "rolls": {
-    "in": 33
   }
 }

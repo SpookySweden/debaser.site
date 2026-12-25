@@ -1,4 +1,5 @@
 import { GROWN_FIRE } from './starfieldplus/terrain/grown/fire';
+import { omegaDoor } from './cyclical/block-door';
 import { webDoor } from './cyclical/web-door';
 import { CYCLE_EPOCH } from './cyclical/cycle';
 import { CYCLICAL_CLOCK } from './cyclical/sim';
@@ -99,6 +100,8 @@ let landWaits: (() => void) | null = null;
 let byJourney = false;
 /** The land's own hour, till THE JOURNEY has come to its world. */
 let landHour: (() => number) | null = null;
+/** ...and the sky of that hour, its world is looked for in, seen by nobody. (Not in the one that is seen: under another hour's clock its own hour is over, and one was put out of the galaxy.) */
+let landSky: ReturnType<typeof omegaDoor.init> | null = null;
 function sendNow(): void {
   landWaits?.();
   landWaits = null;
@@ -194,17 +197,19 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
         sendNow();
       }
       if (LAND.hand !== null) {
-        // (On THE JOURNEY the land's own hour comes with its world: while that is looked for, a slice a picture, the sky one is in goes on by its own.)
-        const was = state, clock = CYCLICAL_CLOCK.now;
-        if (byJourney && landHour !== null) CYCLICAL_CLOCK.now = landHour;
-        state = LAND.hand.step(state, values, env, palette);
         if (byJourney && landHour !== null) {
-          if (state === was) CYCLICAL_CLOCK.now = clock;
+          // (On THE JOURNEY the land's own hour comes with its world: while that is looked for, a slice a picture, the sky one is in goes on by its own.)
+          const clock = CYCLICAL_CLOCK.now;
+          CYCLICAL_CLOCK.now = landHour;
+          if (landSky === null) omegaDoor.step((landSky = omegaDoor.init(env, values)), values, env);
+          const found = LAND.hand.step(landSky, values, env, palette);
+          if (found === landSky) CYCLICAL_CLOCK.now = clock;
           else {
-            asFarAs(was, state, values);
-            landHour = null;
+            asFarAs(state, found, values);
+            state = found;
+            landHour = landSky = null;
           }
-        }
+        } else state = LAND.hand.step(state, values, env, palette);
       }
       for (let n = 0; n < message.steps; n += 1) {
         engine.step(state, values, env);
