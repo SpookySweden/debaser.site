@@ -247,6 +247,9 @@ facts.push('3: inside the oval, out to its edge, long axis = tilt, short/long = 
   must(ST.stampable('elliptical', 12, 1) === true, '6: a giant is not stamped');
   must(ST.stampable('spiral', 12, 0.2) === false, '6: an edge-on disc is stamped');
   must(ST.stampable('spiral', 2, 0.5) === false, '6: a stamp too small to read is stamped');
+  ST.STAMPS.on = false;
+  must(ST.stampable('spiral', 12, 0.5) === false, '6: stamped with the switch off');
+  ST.STAMPS.on = true;
   must(ST.stampable.length === 3, '6: it is asked of the galaxy alone: not how many others there are, nor how fast the view goes');
   facts.push(`6: plain for edge-on (<0.3), and under ${ST.STAMPS.least} cells, and for nothing else`);
 }
