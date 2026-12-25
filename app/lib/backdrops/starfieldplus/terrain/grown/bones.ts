@@ -40,9 +40,11 @@ export function dryBy(rain: number, warmth: number): number {
 /** How deep a river lies in the end that would cut so deep, at a level whose samples are so wide: all of it while it is far from the bound, never over it. */
 export function sinks(cut: number, cell: number, dry = 0): number {
   if (cut <= 0) return 0;
-  if (!ARRIVES.on) return cut / (1 + cut / (HOLDS * cell));
+  const soft = cut / (1 + cut / (HOLDS * cell));
+  if (!ARRIVES.on) return soft;
   const r = cut / ((HOLDS_WET + (HOLDS_DRY - HOLDS_WET) * dry) * cell);
-  return cut / Math.sqrt(1 + r * r);
+  const whole = cut / Math.sqrt(1 + r * r);
+  return ARRIVES.wet ? whole : soft + (whole - soft) * dry;
 }
 /** A cut is what stands over a river before the land lies back: so much of what the samples beside it stand higher; and its sides stand so steeply on the whole. Both measured on grown land (`Temp/land-bones/cuts.cjs`). */
 const WALL = 0.35;
