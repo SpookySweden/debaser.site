@@ -1,0 +1,33 @@
+/**
+ * THE CALL-UP (docs/lanes/call-up/BRIEF.md): which of the near things will be seen is chosen before any is drawn, claim by claim, each with a fault planted for it (--plants: every one must be seen red). In the bench's browser, without a graphics card,
+ * over the whole lists of things (1.64 million) and beside near.ts as it was (Temp/call-up/old/). It reads app/lib/backdrops/starfieldplus/terrain/round/call-up.ts, round/near.ts, round/near-words.ts, round/round.ts.
+ *   TILES  every thing lies in one tile, as it came, to the last bit; a tile holds 64 at the most, sorted by reach
+ *   HOLDS  every corner of every thing, as the card itself works it out, lies in its tile's box: wind at its fullest, tufts whole and thinned
+ *   TURN, FALL, LOW   every thing by its name: what covers a cell the old way and is not in the list is MISSING, and none may be: 41 pictures of a turn, 61 of a fall from 4 km, a low sun from four sides; in the picture and in the sun's square
+ *   node Temp/check-call-up.cjs [--only TURN,LOW] [--plants]      four side by side; the first run makes the things (a minute and a half)
+ */
+const fs = require('node:fs'), { spawn } = require('node:child_process'), { stage, ready, bundle, THINGS } = require('./call-up/stage.cjs');
+const args = process.argv.slice(2), opt = (n) => { const i = args.indexOf(`--${n}`); return i < 0 ? null : args[i + 1]; }, FILE = 'round/call-up.ts';
+const PLANTS = [
+  { red: 'TILES', what: 'one row of each tile put in twice', at: [[FILE, 'WHOSE[k] = whose[a + ORDER[k]]; }', 'WHOSE[k] = whose[a + ORDER[k === 5 ? 4 : k]]; }']] },
+  { red: 'HOLDS', what: "a tile that doesn't know how far its plants lean", at: [[FILE, 'AROUND.side = tall * (LEAN[F[o + 3]] + 0.5) + 0.42;', 'AROUND.side = tall * 1.6 + 0.2;']] },
+  { red: 'TURN', what: 'one kind left out', say: 'kind' }, { red: 'TURN', what: 'one thing in five hundred left out', say: 'few' }, { red: 'TURN', what: 'the list of the picture before', say: 'before' }, { red: 'LOW', what: "the sun's list chosen by the picture", say: 'picture' },
+];
+const on = async (plants, f, ...a) => { const S = await stage({ plants }); try { const r = await S.run(f, ...a); if (S.wrong.length) throw new Error(S.wrong[0]); return r; } finally { await S.close(); } };
+const byName = (mode) => async (plants, part, parts, say) => { const r = await on(plants, 'missing', mode, part, parts, say); const all = Object.entries(r.sum), bad = all.filter(([, o]) => o.missing > 0), n = all.reduce((s, [, o]) => s + o.things, 0); if (all.length < 8) throw new Error(`only ${all.map(([k]) => k).join(', ')} were looked at`); if (bad.length) throw new Error(bad.map(([k, o]) => `${k}: MISSING ${o.missing} of ${o.things}, ${o.cells} cells, first ${o.at}`).join('; ')); return `${Math.max(...all.map(([, o]) => o.pictures))} pictures, ${n} things that cover a cell, none missing; the longest list ${r.most}`; };
+const CLAIMS = {
+  async TILES(plants) {
+    const j = JSON.parse(fs.readFileSync(`${THINGS}.json`)), b = fs.readFileSync(`${THINGS}.bin`), body = b.buffer.slice(b.byteOffset, b.byteOffset + b.length), C = new Function(`${bundle('ROUND', ['call-up'], plants)} return ROUND;`)(), src = new Uint32Array(body); C.cutTiles({ parts: j.parts.slice(0, 900), body }); const t0 = performance.now(), c = C.cutTiles({ ...j, body }), ms = performance.now() - t0, rows = new Uint32Array(c.rows.buffer), seen = new Uint8Array(src.length / 8); let most = 0;
+    for (let t = 0; t < c.tiles; t += 1) { const p = j.parts[c.part[t]], a = c.from[t], e = c.from[t + 1]; most = Math.max(most, e - a); if (t < c.first[c.part[t]] || t >= c.first[c.part[t] + 1]) throw new Error(`tile ${t} is not its part's`); for (let i = a; i < e; i += 1) { const w = c.whose[i]; if (w * 8 < p.from || w * 8 >= p.from + p.n * 8) throw new Error(`thing ${w} lies in another part's tile`); if (seen[w]) throw new Error(`thing ${w} is there twice`); seen[w] = 1; for (let v = 0; v < 8; v += 1) if (rows[i * 8 + v] !== src[w * 8 + v]) throw new Error(`thing ${w} is not as it came`); if (i > a && c.reach[i] > c.reach[i - 1]) throw new Error(`tile ${t} is not sorted`); } }
+    const gone = seen.reduce((s, v) => s + (1 - v), 0); if (gone || most > 64) throw new Error(`${gone} things in no tile, ${most} in one`); return `${c.things} things in ${c.tiles} tiles, ${most} at the most, cut in ${ms.toFixed(0)} ms: ${((ms * 1000) / c.things).toFixed(2)} microseconds each`;
+  },
+  async HOLDS(plants, part, parts) { const r = await on(plants, 'holds', part, parts), all = Object.entries(r), bad = all.filter(([, o]) => !(o.out <= 0)); if (bad.length) throw new Error(bad.map(([k, o]) => `${k}: ${o.out.toFixed(2)} m out of its box (${o.row})`).join('; ')); return all.map(([k, o]) => `${k} ${o.things}, the nearest ${(-o.out * 100).toFixed(1)} cm within`).join('; '); },
+  TURN: byName('turn'), FALL: byName('fall'), LOW: byName('low'),
+};
+const PARTS = { HOLDS: 4, TURN: 3, FALL: 4, LOW: 2 };
+if (opt('one')) (async () => { const [name, part, plant] = opt('one').split(','), P = plant === '' ? null : PLANTS[+plant]; let r; try { r = { ok: true, t: await CLAIMS[name](P?.at ?? [], +part, PARTS[name] ?? 1, P?.say ?? '') }; } catch (e) { r = { ok: false, t: String(e.message ?? e).split('\n')[0] }; } process.send(r); process.disconnect(); process.exit(0); })();
+else (async () => {
+  ready(); const only = opt('only')?.split(',') ?? Object.keys(CLAIMS), t0 = Date.now(), jobs = []; let bad = 0; if (args.includes('--plants')) PLANTS.forEach((P, k) => { if (only.includes(P.red)) jobs.push([P.red, 0, k]); }); else for (const n of only) for (let k = 0; k < (PARTS[n] ?? 1); k += 1) jobs.push([n, k, '']);
+  const hands = Array.from({ length: Math.min(4, jobs.length) }, async () => { while (jobs.length) { const j = jobs.shift(), t = Date.now(), r = await new Promise((ok) => { let said = null; const c = spawn(process.execPath, [__filename, '--one', j.join(',')], { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] }); c.on('message', (m) => { said = m; }); c.on('exit', () => ok(said ?? { ok: false, t: 'it ended without a word' })); }), s = `(${((Date.now() - t) / 1000).toFixed(0)} s)`, name = PARTS[j[0]] ? `${j[0]} ${j[1] + 1}/${PARTS[j[0]]}` : j[0];
+    if (j[2] === '') { if (!r.ok) bad += 1; console.log(`${r.ok ? 'ok  ' : 'RED '} ${name.padEnd(10)} ${r.t} ${s}`); } else { const lame = !r.ok && /^not once in|ended without|ROUND|is not a function/.test(r.t); if (r.ok || lame) bad += 1; console.log(`${lame ? 'NOT PLANTED' : r.ok ? 'NOT SEEN' : 'caught  '} ${j[0].padEnd(8)} ${PLANTS[j[2]].what}: ${r.t} ${s}`); } } }); await Promise.all(hands); console.log(bad === 0 ? `all hold, ${((Date.now() - t0) / 1000).toFixed(0)} s` : `${bad} do not hold`); process.exit(bad === 0 ? 0 : 1);
+})();

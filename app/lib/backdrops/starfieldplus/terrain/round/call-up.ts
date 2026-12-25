@@ -1,0 +1,190 @@
+/**
+ * THE CALL-UP: which of the near things will be seen is chosen before any of them is drawn (docs/lanes/call-up/BRIEF.md). It only chooses: it changes no thing, and everybody has the same land.
+ *
+ * TILES. A part's things are cut, by halves along the longer side, into tiles of 64 at the most. Every thing has one number, its REACH: from how far off it is told (the shaders' own rules turned round, for a cell of one radian
+ * and the fullest telling). A tile keeps its things sorted by it, the farthest told first, with the box of all they can cover. So a tile answers with one lookup how many of its things are wanted from here.
+ * THE LIST is made anew for every picture, so it is right the moment one turns, digs or fells. Nothing new is made for it: no arrays, no objects, no closures.
+ * THE SUN'S OWN LIST is chosen by the sun's square, never by the picture: a tree behind one's back throws its shadow before one's feet.
+ */
+import type { Part, Things } from './near';
+
+export const TILE = 64;
+/** Numbers a row of the texture holds: two texels a thing, 4096 texels across. */
+export const ACROSS = 4096;
+/** A height under the world: a thing dug away or felled. */
+export const GONE = -1e9;
+/** How far each kind of plant leans over, against its own height (`near-words.ts` draws by these same numbers): kind 12, the river's reeds, lies down. */
+export const LEAN = [0, 0, 0, 0, 0, 0.55, 0.75, 0.95, 0.6, 0.2, 0, 0, 5.5] as const;
+/** The thicknesses a part's wood is counted by, thickest first (`Part.thick`). */
+export const TWIGS = [0.12, 0.06, 0.03, 0.015, 0.0075] as const;
+
+/** Parts cut into tiles: plain rows of numbers, so a helper can make them and hand them over whole. */
+export type Cut = {
+  things: number; tiles: number;
+  /** Eight numbers a thing, tile by tile, filled up to whole rows of the texture; each one's reach; and which row of the things as they came it was. */
+  rows: Float32Array; reach: Float32Array; whose: Uint32Array;
+  /** Six numbers a tile, the lowest and the highest corner of all its things can cover; its first thing (and one more at the end); its widest stone; the part it is of; and each part's first tile (and one more at the end). */
+  box: Float32Array; from: Uint32Array; big: Float32Array; part: Uint32Array; first: Uint32Array;
+};
+
+const fract = (v: number): number => v - Math.floor(v);
+/**
+ * From how far off a thing is told. A stone: far < reach * px * tell. A tuft: (full / far)^2 > 1 / reach^2. A leaf: 1.3 one / (d d) > its number, reach = 1 / its root. Wood: 2 wide px / d > 0.16. Nought: it is gone.
+ */
+export function reachOf(what: Part['what'], F: Float32Array, o: number): number {
+  if (F[o + 2] < -1e8) return 0;
+  if (what === 'stone') return Math.abs(F[o + 3]) / (0.62 + 0.42 * fract((((F[o + 4] >> 16) & 255) / 255) * 7.31) - 1e-3);
+  if (what === 'tuft') return (F[o + 3] === 9 ? 1.6 : 1) / Math.sqrt(Math.max(1e-9, F[o + 4]));
+  if (what === 'leaf') return 1 / Math.sqrt(Math.max(1e-9, F[o + 3]));
+  return Math.abs(F[o + 3]) / 0.08;
+}
+/** How far round its own place a thing can cover anything: to the sides, and up and down. What is widened to so many cells far off (blades, twigs, leaves) is no matter of metres: that lies in how wide the picture is looked at (`margin`). */
+const AROUND = { side: 0, up: 0 };
+function around(what: Part['what'], F: Float32Array, o: number): void {
+  if (what === 'stone') { // (Its shape goes out to 1.48 of its half width at the most; lying on a slope it is lifted by as much as it leans.)
+    const r = Math.abs(F[o + 3]) * 0.74, n = Math.min(1, Math.hypot(F[o + 5], F[o + 6])), nz = Math.sqrt(1 - n * n); AROUND.side = r * (1 + 0.97 * n); AROUND.up = r * (0.97 * nz + 0.26 + n / Math.max(0.5, nz));
+  } else if (what === 'tuft') { const tall = F[o + 5]; AROUND.side = tall * (LEAN[F[o + 3]] + 0.5) + 0.42; AROUND.up = tall * 1.35 + 0.1; }
+  else if (what === 'leaf') AROUND.side = AROUND.up = 0.35;
+  else AROUND.side = AROUND.up = Math.max(Math.abs(F[o + 3]), fract(F[o + 7] / 10) * 10) + 0.02;
+}
+
+const KEY = new Float32Array(TILE), ROW = new Float32Array(TILE * 8), WHOSE = new Uint32Array(TILE), ORDER = new Uint16Array(TILE);
+/** One tile's things sorted by reach, and its box. */
+function settle(c: Cut, what: Part['what'], t: number): void {
+  const { rows: F, reach: R, whose, box } = c, a = c.from[t], n = c.from[t + 1] - a, b = t * 6;
+  for (let k = 0; k < n; k += 1) { const r = reachOf(what, F, (a + k) * 8); let q = k; while (q > 0 && KEY[q - 1] < r) { KEY[q] = KEY[q - 1]; ORDER[q] = ORDER[q - 1]; q -= 1; } KEY[q] = r; ORDER[q] = k; }
+  for (let k = 0; k < n; k += 1) { const from = (a + ORDER[k]) * 8; for (let v = 0; v < 8; v += 1) ROW[k * 8 + v] = F[from + v]; WHOSE[k] = whose[a + ORDER[k]]; }
+  let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9, big = 0;
+  for (let k = 0; k < n; k += 1) {
+    const o = (a + k) * 8; for (let v = 0; v < 8; v += 1) F[o + v] = ROW[k * 8 + v]; R[a + k] = KEY[k]; whose[a + k] = WHOSE[k]; if (!(KEY[k] > 0)) continue;
+    around(what, F, o); const { side, up } = AROUND, x = F[o], y = F[o + 1], z = F[o + 2], wood = what === 'wood', X = wood ? F[o + 4] : x, Y = wood ? F[o + 5] : y, Z = wood ? F[o + 6] : z; if (what === 'stone') big = Math.max(big, Math.abs(F[o + 3]));
+    x0 = Math.min(x0, x - side, X - side); x1 = Math.max(x1, x + side, X + side); y0 = Math.min(y0, y - side, Y - side); y1 = Math.max(y1, y + side, Y + side); z0 = Math.min(z0, z - up, Z - up); z1 = Math.max(z1, z + up, Z + up);
+  }
+  // (Told in halves of the numbers they came from: a hair more, so that nothing is rounded out of its box.)
+  box[b] = x0 - 1e-3; box[b + 1] = y0 - 1e-3; box[b + 2] = z0 - 1e-3; box[b + 3] = x1 + 1e-3; box[b + 4] = y1 + 1e-3; box[b + 5] = z1 + 1e-3; c.big[t] = big;
+}
+
+/** All parts into tiles. It reads the things only, so it may run in the helper that makes a square. */
+export function cutTiles(things: Pick<Things, 'parts' | 'body'>): Cut {
+  const src = new Float32Array(things.body), parts = things.parts; let n = 0, most = 0; for (const p of parts) { n += p.n; most = Math.max(most, p.n); }
+  const room = Math.ceil(n / (TILE / 2)) + parts.length + 1, tall = Math.max(1, Math.ceil((n * 2) / ACROSS)), rows = new Float32Array(ACROSS * tall * 4), whose = new Uint32Array(n), from = new Uint32Array(room + 1), part = new Uint32Array(room), first = new Uint32Array(parts.length + 1);
+  const order = new Uint32Array(most), X = new Float32Array(most), Y = new Float32Array(most); let at = 0, tiles = 0, base = 0, who = 0;
+  /** The middle one of order[lo..hi) by K where it belongs, the lesser before it. */
+  const halve = (K: Float32Array, lo: number, hi: number, mid: number): void => {
+    let a = lo, b = hi - 1;
+    while (a < b) {
+      const u = K[order[a]], v = K[order[(a + b) >> 1]], w = K[order[b]], pivot = u < v ? (v < w ? v : u < w ? w : u) : u < w ? u : v < w ? w : v; let i = a, j = b;
+      while (i <= j) { while (K[order[i]] < pivot) i += 1; while (K[order[j]] > pivot) j -= 1; if (i <= j) { const s = order[i]; order[i] = order[j]; order[j] = s; i += 1; j -= 1; } }
+      if (mid <= j) b = j; else if (mid >= i) a = i; else return;
+    }
+  };
+  const cut = (lo: number, hi: number): void => {
+    if (hi - lo <= TILE) { from[tiles] = at; part[tiles] = who; tiles += 1; for (let k = lo; k < hi; k += 1) { const o = base + order[k] * 8; for (let v = 0; v < 8; v += 1) rows[at * 8 + v] = src[o + v]; whose[at] = o / 8; at += 1; } return; }
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let k = lo; k < hi; k += 1) { const x = X[order[k]], y = Y[order[k]]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const mid = (lo + hi) >> 1; halve(x1 - x0 > y1 - y0 ? X : Y, lo, hi, mid); cut(lo, mid); cut(mid, hi);
+  };
+  parts.forEach((p, k) => { first[k] = tiles; base = p.from; who = k; for (let i = 0; i < p.n; i += 1) { order[i] = i; X[i] = src[base + i * 8]; Y[i] = src[base + i * 8 + 1]; } if (p.n > 0) cut(0, p.n); }); first[parts.length] = tiles; from[tiles] = at;
+  const c: Cut = { things: n, tiles, rows, reach: new Float32Array(n), whose, box: new Float32Array(tiles * 6), from: from.slice(0, tiles + 1), big: new Float32Array(tiles), part: part.slice(0, tiles), first };
+  for (let t = 0; t < tiles; t += 1) settle(c, parts[part[t]].what, t);
+  return c;
+}
+
+/** A part that may be seen from here, and how it is drawn: `mesh` which ball (0: none) or how many leaves; `thin` also (or only) as pebbles, or tufts of one face a blade; `band` how near a tuft is. Made once, told anew each picture. */
+export type Lot = { part: Part; at: number; far: number; n: number; mesh: number; thin: boolean; blades: number; band: number };
+/**
+ * Where one looks from, all in the frame of the place (east, north, up): the eye, cells to a radian, how much is told, and the four sides of the picture as planes through the eye, twelve numbers, looked at a little wider than the picture is
+ * (`margin`). And the sun's square: its middle, its two ways, half its width.
+ */
+export type Sight = { ex: number; ey: number; ez: number; px: number; fine: number; planes: Float64Array; sun: { middle: readonly number[]; su: readonly number[]; sv: readonly number[]; wide: number } };
+/** How many cells beyond the picture's edge a thing may stand and still reach into it: far off, twigs and blades are kept a share of a cell wide, and the leaves that are left grow by those that went. */
+export const margin = (leaf: number): number => 1 + 1.05 * Math.sqrt(leaf);
+/** The valley's third rung (`near.ts`, RUNG) as the list needs it: how far tufts stand full and at the most, a leaf's size in cells, and how large a stone has its full shape. */
+export type Rung = { full: number; last: number; leaf: number; ball: number };
+
+/** One call each, in the order they are drawn: three balls, pebbles beside balls and pebbles for whole parts, tufts by nearness and faces, wood near and far, leaves by how many and near and far. */
+export const SLOTS = 17, BALLS = 0, PEBBLES = 3, TUFTS = 5, WOOD = 11, LEAVES = 13;
+/** Steps of nearness, two to a halving, from half a metre on: near things first, without a sort. */
+const STEPS = 24;
+
+export class CallUp {
+  constructor(readonly cut: Cut, readonly parts: readonly Part[]) {}
+  /** The list: thing numbers (24 bits; the upper eight are kept free for how often a thing's tile has been changed), slot after slot: where each begins, and how many. */
+  ids = new Uint32Array(1 << 18);
+  readonly start = new Uint32Array(SLOTS); readonly many = new Uint32Array(SLOTS);
+  /** What the last list was made of. */
+  readonly told = { things: 0, looked: 0 };
+  /** What was found, in runs: the first thing, how many, and slot and step in one. */
+  private runs = 0; private runAt = new Uint32Array(1 << 15); private runN = new Uint32Array(1 << 15); private runK = new Uint16Array(1 << 15);
+  private readonly count = new Uint32Array(SLOTS * STEPS);
+
+  private run(at: number, n: number, k: number): void {
+    if (this.runs === this.runAt.length) { const wider = <T extends Uint32Array | Uint16Array>(a: T, b: T): T => { b.set(a); return b; }, l = this.runs * 2; this.runAt = wider(this.runAt, new Uint32Array(l)); this.runN = wider(this.runN, new Uint32Array(l)); this.runK = wider(this.runK, new Uint16Array(l)); }
+    this.runAt[this.runs] = at; this.runN[this.runs] = n; this.runK[this.runs] = k; this.runs += 1; this.count[k] += n;
+  }
+
+  /** THE LIST for one picture, or (`light`) for the sun's square, out of the first `lotsN` parts that near.ts has found. How many things it holds. */
+  list(s: Sight, rung: Rung, lots: readonly Lot[], lotsN: number, light: boolean): number {
+    const { box, reach: R, rows: F, from, big, first } = this.cut, { ex, ey, ez, px, fine, planes: P } = s, { middle: m, su, sv, wide } = s.sun, tell = Math.min(1.5, fine), { full, last, ball } = rung, leaf = light ? Math.max(6, rung.leaf) : rung.leaf, leafReach = Math.sqrt((0.0225 * 1.3) / leaf) * px, swap = Math.sqrt((0.0225 * 1.3 * 16) / rung.leaf) * px;
+    const p0 = P[0], p1 = P[1], p2 = P[2], p3 = P[3], p4 = P[4], p5 = P[5], p6 = P[6], p7 = P[7], p8 = P[8], p9 = P[9], p10 = P[10], p11 = P[11]; let looked = 0; this.runs = 0; this.count.fill(0);
+    for (let q = 0; q < lotsN; q += 1) {
+      const l = lots[q], w = l.part.what, thin = l.part.thin === 1; let slot = -1, balls = -1, least = 0;
+      if (w === 'stone') { if (l.mesh > 0) balls = BALLS + 3 - l.mesh; if (l.thin && !(light && l.mesh > 0)) slot = PEBBLES + (l.mesh === 0 ? 1 : 0); }
+      else if (w === 'tuft') slot = TUFTS + l.band * 2 + (l.thin ? 1 : 0);
+      else if (w === 'leaf') slot = LEAVES + (l.mesh > 1 ? 0 : 2) + (thin ? 1 : 0);
+      else { slot = WOOD + (thin ? 1 : 0); if (light) { const twig = (0.16 * l.far) / px / 2; let k = 0; while (k < 5 && TWIGS[k] > twig) k += 1; least = k >= 5 ? 1e-9 : TWIGS[k] / 0.08; } }
+      for (let t = first[l.at], end = first[l.at + 1]; t < end; t += 1) {
+        looked += 1; const o = t * 6, x0 = box[o] - ex, y0 = box[o + 1] - ey, x1 = box[o + 3] - ex, y1 = box[o + 4] - ey, z1 = box[o + 5] - ez; if (x1 < x0) continue; // (All of it is gone.)
+        // (The ball bends away under the level frame: the farthest of it lies this much lower.)
+        const wx = -x0 > x1 ? -x0 : x1, wy = -y0 > y1 ? -y0 : y1, wide2 = wx * wx + wy * wy, z0 = box[o + 2] - ez - wide2 / 12742000;
+        const nx = x0 > 0 ? x0 : x1 < 0 ? -x1 : 0, ny = y0 > 0 ? y0 : y1 < 0 ? -y1 : 0, nz = z0 > 0 ? z0 : z1 < 0 ? -z1 : 0, flat2 = nx * nx + ny * ny, far = Math.sqrt(flat2 + nz * nz);
+        if (light) {
+          const hx = (x1 - x0) / 2, hy = (y1 - y0) / 2, hz = (z1 - z0) / 2, mx = x0 + hx + ex - m[0], my = y0 + hy + ey - m[1], mz = z0 + hz + ez - m[2], more = wide + (w === 'leaf' ? (1.05 * Math.sqrt(leaf) * (far + 2 * (hx + hy + hz))) / px : 0.1);
+          if (Math.abs(mx * su[0] + my * su[1] + mz * su[2]) > more + hx * Math.abs(su[0]) + hy * Math.abs(su[1]) + hz * Math.abs(su[2]) || Math.abs(mx * sv[0] + my * sv[1] + mz * sv[2]) > more + hx * Math.abs(sv[0]) + hy * Math.abs(sv[1]) + hz * Math.abs(sv[2])) continue;
+        } else {
+          if ((p0 > 0 ? x1 : x0) * p0 + (p1 > 0 ? y1 : y0) * p1 + (p2 > 0 ? z1 : z0) * p2 < 0 || (p3 > 0 ? x1 : x0) * p3 + (p4 > 0 ? y1 : y0) * p4 + (p5 > 0 ? z1 : z0) * p5 < 0 || (p6 > 0 ? x1 : x0) * p6 + (p7 > 0 ? y1 : y0) * p7 + (p8 > 0 ? z1 : z0) * p8 < 0 || (p9 > 0 ? x1 : x0) * p9 + (p10 > 0 ? y1 : y0) * p10 + (p11 > 0 ? z1 : z0) * p11 < 0) continue;
+          // (Trees have two lists, one for near by and one for far off: each thing is drawn out of one of them.)
+          if (slot >= WOOD && (thin ? wide2 < swap * swap : flat2 > swap * swap)) continue;
+        }
+        let need: number;
+        if (w === 'stone') need = (far > 0.3 ? far : 0.3) / (px * tell);
+        else if (w === 'tuft') { let k = (last - far) / (last * 0.33); if (k <= 0) continue; if (k > 1) k = 1; need = (far > full ? far / full : 1) / Math.sqrt(k * k * (3 - 2 * k)); }
+        else if (w === 'leaf') need = (far > 0.5 ? far : 0.5) / leafReach;
+        else need = light ? least : (far > 0.5 ? far : 0.5) / px;
+        need *= 0.9995; // (The card reckons in shorter numbers.)
+        const a = from[t], e = from[t + 1]; let lo = a, hi = e; if (R[lo] <= need) continue;
+        if (R[e - 1] > need) lo = e; else { while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (R[mid] > need) lo = mid; else hi = mid; } lo += 1; }
+        let step = far < 0.5 ? 0 : (Math.log2(far) * 2 + 2) | 0; if (step >= STEPS) step = STEPS - 1;
+        if (balls < 0 || (!light && big[t] * px < 0.999 * ball * (far > 0.3 ? far : 0.3))) { if (slot >= 0) this.run(a, lo - a, slot * STEPS + step); continue; }
+        if (light) { this.run(a, lo - a, balls * STEPS + step); continue; }
+        // A tile with stones large enough for their full shape: each goes where it belongs, its neighbours with it as long as they are alike.
+        let was = 0, since = a;
+        for (let i = a; i <= lo; i += 1) {
+          let is = 0; if (i < lo) { const r = i * 8, u = F[r] - ex, v = F[r + 1] - ey, z = F[r + 2] - ez, d = Math.sqrt(u * u + v * v + z * z), cells = (Math.abs(F[r + 3]) * px) / (d > 0.3 ? d : 0.3); is = cells < ball * 0.999 ? 1 : cells > ball * 1.001 ? 2 : 3; }
+          if (is === was) continue; if (was & 1 && slot >= 0) this.run(since, i - since, slot * STEPS + step); if (was & 2) this.run(since, i - since, balls * STEPS + step); was = is; since = i;
+        }
+      }
+    }
+    // Slot by slot, near steps first: where each begins, and the numbers put there.
+    let at = 0; const { count, runAt, runN, runK } = this; for (let g = 0; g < SLOTS; g += 1) { this.start[g] = at; for (let k = g * STEPS, e = k + STEPS; k < e; k += 1) { const n = count[k]; count[k] = at; at += n; } this.many[g] = at - this.start[g]; }
+    if (at > this.ids.length) this.ids = new Uint32Array(Math.max(at, this.ids.length * 2)); const ids = this.ids;
+    for (let r = 0, n = this.runs; r < n; r += 1) { const k = runK[r]; let to = count[k], i = runAt[r]; for (const e = i + runN[r]; i < e; i += 1) ids[to++] = i; count[k] = to; }
+    this.told.things = at; this.told.looked = looked; return at;
+  }
+
+  /** The tiles changed since the card last had them. */
+  readonly changed: number[] = [];
+
+  /**
+   * Somebody dug, heaped or felled round a place: `f` is given the rows, where a thing's eight numbers begin, which thing of the things as they came it is, and what; it changes them (a height of GONE takes it away) and says whether it did.
+   * Only the tiles it lies in are sorted again and sent again. How many things were changed.
+   */
+  change(x: number, y: number, r: number, f: (rows: Float32Array, o: number, whose: number, what: Part['what']) => boolean): number {
+    const { rows, box, from, whose, part, tiles } = this.cut; let all = 0;
+    for (let t = 0; t < tiles; t += 1) {
+      const b = t * 6; if (box[b] > x + r || box[b + 3] < x - r || box[b + 1] > y + r || box[b + 4] < y - r) continue; const p = this.parts[part[t]]; let did = 0;
+      for (let k = from[t]; k < from[t + 1]; k += 1) { const o = k * 8; if (Math.hypot(rows[o] - x, rows[o + 1] - y) < r && f(rows, o, whose[k], p.what)) did += 1; } if (did === 0) continue;
+      settle(this.cut, p.what, t); if (!this.changed.includes(t)) this.changed.push(t); all += did; if (box[b + 5] > box[b + 2]) { p.lo = Math.min(p.lo, box[b + 2]); p.hi = Math.max(p.hi, box[b + 5]); } if (p.what === 'stone') p.most = Math.max(p.most ?? 0, this.cut.big[t]);
+    }
+    return all;
+  }
+}
