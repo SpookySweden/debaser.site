@@ -76,6 +76,11 @@ static i32 WORK; __attribute__((export_name("work"))) i32 work(void) { return WO
  * The lines of rows `from`, `from + every`, ... of W x H of them. P: 0 to 2 where the eye is, 3 to 5 straight ahead, 6 to 8 one line across, 9 to 11 one line up, 12 one over the maps' box, 13 the disc's edge squared,
  * 14 how flat the heart, 15 its reach, 16 to 33 the six inks (old, blue, white, birth, cold, dust's own), 34 all: how thick the dust.
  */
+#ifndef FA
+#define FA 3.7f
+#define FAY 6.0f
+#define FB 13.0f
+#endif
 #define OLD_ 0.045f
 #define TALL 0.15f
 __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 every) {
@@ -138,16 +143,20 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
       V lump = one, lit = one;
       const V some = wasm_v128_and(wasm_f32x4_gt(ADD(mG, mY), F(0.02)), wasm_f32x4_gt(ADD(cG, cY), F(0.002)));
       if (wasm_v128_any_true(wasm_v128_and(some, go))) {
-        const V a = foldsOf(MUL(Xm, F(3.7)), MUL(Ym, F(6)), MUL(Zm, F(3.7))), 
+        const V a = foldsOf(MUL(Xm, F(FA)), MUL(Ym, F(FAY)), MUL(Zm, F(FA))), 
 #ifdef TRUTH
           size = MAX(ADD(F(0.006), MUL(t, F(P[37]))), MUL(mid, MUL(pix, F(2))))
 #else
           size = MAX(long_, MUL(mid, MUL(pix, F(2))))
 #endif
-          , r1 = MUL(size, F(P[46])), r2 = MUL(size, F(P[46] * 3.5f)), k1 = MUL(lumpy, DIV(one, ADD(one, MUL(r1, r1)))), k2 = MUL(lumpy, DIV(one, ADD(one, MUL(r2, r2))));
-        const V b = !wasm_v128_any_true(wasm_f32x4_gt(k2, F(0.12))) ? F(0.6086) : foldsOf(ADD(MUL(Xm, F(13)), MUL(a, F(0.3))), MUL(Ym, F(17)), SUB(MUL(Zm, F(13)), MUL(a, F(0.3))));
+          , r1 = MUL(size, F(P[46] * (FA / 3.7f))), r2 = MUL(size, F(P[46] * (FB / 3.714f))), k1 = MUL(lumpy, DIV(one, ADD(one, MUL(r1, r1)))), k2 = MUL(lumpy, DIV(one, ADD(one, MUL(r2, r2))));
+        const V b = !wasm_v128_any_true(wasm_f32x4_gt(k2, F(0.12))) ? F(0.6086) : foldsOf(ADD(MUL(Xm, F(FB)), MUL(a, F(0.3))), MUL(Ym, F(FB * 1.31f)), SUB(MUL(Zm, F(FB)), MUL(a, F(0.3))));
         // (Each has a mean of one, so that seen from far it changes nothing.)
+#ifdef STARK
+        const V s_ = clamp01(MUL(SUB(a, F(PA)), F(QA))), n1_ = MUL(s_, F(NA)), c1_ = MUL(MUL(s_, s_), F(LA)), n2_ = MUL(MUL(b, b), F(2.7)), c2_ = MUL(MUL(b, MUL(b, b)), F(3.7));
+#else
         const V n1_ = MUL(clamp01(MUL(SUB(a, F(0.28)), F(1.7))), F(1.93)), n2_ = MUL(MUL(b, b), F(2.7)), c1_ = MUL(MUL(clamp01(MUL(SUB(a, F(0.35)), F(1.75))), clamp01(MUL(SUB(a, F(0.35)), F(1.75)))), F(2.9)), c2_ = MUL(MUL(b, MUL(b, b)), F(3.7));
+#endif
         lump = MUL(ADD(one, MUL(SUB(n1_, one), k1)), ADD(one, MUL(SUB(n2_, one), k2))); lit = MUL(ADD(one, MUL(SUB(c1_, one), k1)), ADD(one, MUL(SUB(c2_, one), k2)));
       }
       // (No gas right at the eye: one stands in a small clear place.)
