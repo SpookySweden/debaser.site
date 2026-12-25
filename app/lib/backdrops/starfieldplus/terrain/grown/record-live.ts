@@ -66,7 +66,8 @@ export class RecordLand implements Source {
     const size = (s: Square): number => (s.layers === undefined ? SMALL : LARGE);
     if (!this.squares.delete(name)) this.bytes += size(S);
     this.squares.set(name, S);
-    for (const [n, s] of this.squares) { if (this.bytes <= BYTES) break; this.squares.delete(n); this.bytes -= size(s); }
+    // (The two coarsest levels stay, 15 MB at the most: the drawer has them on its card and never asks again, and without them there is no height under one at all: it read as nought, and the eye stood in the hill.)
+    for (const [n, s] of this.squares) { if (this.bytes <= BYTES) break; if (s.l < 2) continue; this.squares.delete(n); this.bytes -= size(s); }
   }
   get(l: number, f: number, i: number, j: number): Square | null {
     const first = this.coarse.get(l, f, i, j); if (first !== null || l < this.from) return first;
