@@ -1,15 +1,22 @@
 # WHO JOINS NEXT, AND WHAT HE MUST HAVE READY
-One page, kept by the one who plans the line (25 December, 15:57Z). It goes over every order named elsewhere.
+One page, kept by the one who plans the line (25 December, 16:46Z). It goes over every order named elsewhere.
 **Since 15:36Z the new land is on `main`, behind its key (`?land=1`), as it stood right after the dig joined.** So: `main` is the ground everybody stands on. `claude/round-ground` is where pieces are joined, looked at and timed. **What is under 16 ms in all six views goes on to `main` by itself, small, at once,** never as one great heap. Without the key nothing may change; with it no view may get worse.
 
-# FIRST: the parcels from the line to `main`
+# NOW: the owner has said "switch on the new land"
+| | What | Who |
+|---|---|---|
+| **A** | `claude/fly-the-land` 4c3fe3d0b on `main`, behind the key: the cures, the paper map, the record alive | being shipped |
+| **B** | **ON FOR EVERYBODY, without a key: `docs/lanes/land-for-all`.** The prepared world is in no ordinary universe, so what goes on is ANY LIVING WORLD, grown on the page, with no file fetched. It takes `claude/things-anywhere` with it, or the ground close by is bare. Hardest: how long a new world's land takes; and the light at every hour | the first of all lanes |
+
+His yes holds for the look as it stands on the board, by day. Night, dawn, strange suns, the country, the crowns, the clouds: he sees each first.
+
+# THEN: the parcels from the line to `main`
 | | What is in it | Why now | Ready? |
 |---|---|---|---|
-| **P1** | **What runs.** The keeper's cures stand in the line since 15:47Z (a2079d1fc), and it waits for its row. **All six under 16: it goes whole, together with P2.** One of them over: then `c2fcecb64` with the calm off goes alone and at once (timed 10.9, 10.9, 12.7, 12.0, 9.5, 3.8), for `main` has the dig without its cure and turns at 18.3 ms | everybody with the key feels it | the row decides, today |
-| **P2** | **The record, the paper map AND `record-alive` (READY, 0c2f56604), as one:** it is what makes the record on the page; without it the map has nothing to read | the largest thing one sees; every world after it hangs on it | `record-alive` stands on `claude/the-line-waiting` already, with a patch for `fly-the-land` |
+| **P2** | went with A | | done with A |
 | **P3** | **hand-on-the-land** (READY, f144a7679) with its keys | somebody raises a rock himself, and a lake grows: the best thing the land can do. It costs nothing as long as nobody does | its row on the small chip (no rock, one, three), and its shade in deep blue |
 | **P4** | `claude/world-afar` | one world from a point to the map; nothing in the six views | its read-back timed; after P2 |
-| **P5** | `claude/things-anywhere` | near things wherever one lands; 13 of the 35 MB go | after P2; a hand can't dig yet where things are made: join the two |
+| **P5** | `claude/things-anywhere` | goes with B; 13 of the 35 MB behind the key go too | a hand can't dig yet where things are made: join the two |
 | **P6** | `claude/country` with `claude/lit-rock` | calm, crisp, long shades, the gorge with its two faces | its two worse views mended (15 km, 160 m), and its row |
 
 **What the 35 MB are, so that nobody reckons wrongly:** 13 are near things (they go with P5); 22 are the land's heights. Those may stay for the ONE prepared world, for without them the helpers take 41 to 47 s for one view (`record-alive`'s own count), and one falls faster. **No new packed squares beside them:** the record is 1.01 MB, and the helper takes the heights out of the files that are there instead of growing them (80 ms of the 170 to 260 a square). Another world waits for its land, plainer meanwhile, never empty.

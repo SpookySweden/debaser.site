@@ -2,7 +2,9 @@ import { COMPANIONS, DEEP, drawAllCompanions, drawDeepField, placeStand, practis
 import { feed, newGovernor, reset, rungOf } from './governor';
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
-import { bendRim, bendSky, BIGGEST_DISC, lensReach } from '../starfieldplus/lensing';
+import { TORN } from './torn';
+import { drawFalls, tornAway, tornInto, tornPlace, tornStep, type Held } from './torn-live';
+import { bendRim, bendSky, BIGGEST_DISC, lensReach, seenBent } from '../starfieldplus/lensing';
 import { ROLL_PACE } from '../starfieldplus/zoomfx';
 import { nearWords, placeWords } from './readout';
 import { placeCode, PULL_FROM, surroundingsOf } from './surroundings';
@@ -606,6 +608,7 @@ export function stepCyclical(state: CyclicalState, values: Values, env: EngineEn
     // (After the step: the spread of the moment it moved to.)
     if (was !== null) follow(state, was);
     floorCam(root, spreadOf(state));
+    if (TORN.on) tornStep(state, env, liftView(env.w, env.h, root.cam, root.cam.z, spreadOf(state)));
     return;
   }
   // (Over PARALLEL's panes there is no camera to follow with.)
@@ -793,7 +796,7 @@ function bornBySize(cycle: Cycle & HolePlaces, rails: RailState): number[] {
   for (let k = 0; k < cycle.holes.length; k += 1) if (stands(cycle, rails, k)) born.push(k);
   return born.sort((a, b) => size[b] - size[a]);
 }
-const holeDisc = (cycle: Cycle & HolePlaces, rails: RailState, k: number, s: number, h = 0): number => discOf(rails.holeMass[k], s, h) * grownOf(cycle, rails.f, k);
+export const holeDisc = (cycle: Cycle & HolePlaces, rails: RailState, k: number, s: number, h = 0): number => discOf(rails.holeMass[k], s, h) * grownOf(cycle, rails.f, k);
 
 /**
  * The goo's rows `y0` to `y1` (not included) into `layer`, from the counts `density`: smoothed a little (1-2-1 each way),
@@ -1892,7 +1895,9 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
   const edge = free ? 0 : -1;
   const dwarfs = DWARFS.on ? dwarfsOf(cycle) : null;
   const pairs = pairsAt(state);
+  const away = tornHere ? tornAway(state) : null;
   for (let i = 0; i < cycle.matter.n; i += 1) {
+    if (away !== null && away.has(i)) continue;
     // (What the edge has taken is there a moment longer, a dotted stroke.)
     if ((rails.matterIn[i] === 1 && (band === null || rails.t >= band.until[i])) || i === skip) continue;
     let fx = rails.matterX[i] * s - ox;
@@ -2081,6 +2086,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
   // GALAXIES MEET: the two of a meeting where the pass has them; those with their grains are drawn after the crowd.
   const jobs = MEET.on ? pairJobs(state, view, skip, still) : [];
   if (MEET.on) pairsInto(placed, state, view, MARGIN * lens, 0, new Set(jobs.map((job) => job.meet)));
+  if (tornHere) tornInto(placed, state, view, held);
   const dwarfs = DWARFS.on ? dwarfsOf(state.cycle) : null;
   for (let n = 0; n < placed.n; n += 1) {
     const i = placed.dot[n];
@@ -2217,6 +2223,25 @@ export function endingAt(state: CyclicalState, env: EngineEnv): { black: boolean
   const black = DARK.look !== 'goo' && (blackAt(state.cycle, f) || (comes && calm && f < ENDS.still));
   return { black, rises, laid: rises ? ENDING.from : f, calm, speed };
 }
+/** Whether the map being drawn is the one universe on the screen, where galaxies are torn (`torn-live.ts`), and not the sky round one, or a pane. */
+let tornHere = false;
+/** Those on their way in to a hole, kept back by `drawDeep` till the sky is bent; and the crowd they are drawn as. */
+const held: Held[] = [];
+const fallers = newCrowd();
+function drawHeld(state: CyclicalState, pixels: Uint32Array, w: number, h: number, floor: number, bends: ReadonlySet<number>): void {
+  const traits = traitsOf(state.cycle);
+  fallers.n = 0;
+  fallers.stood = -1;
+  for (const one of held) {
+    const { x, y, zoom, light } = one.way(bends.has(one.hole) ? (away, r) => seenBent(away, r, lensUnit) : null);
+    if (light <= 0.02) continue;
+    const ink = litOf(inkOf(state, one.dot, null), light, floor);
+    const r = smudgeRadius(zoom, traits[one.dot]);
+    if (zoom >= SMUDGE.blend) crowdAdd(fallers, x, y, r, ink, traits[one.dot], zoom, one.dot, light);
+    else smudgeAt(pixels, w, h, x, y, r, ink);
+  }
+  crowdDraw(fallers, pixels, w, h, { state, heat: null, floor, whole: true });
+}
 function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number, view: View, main: boolean): void {
   const { w, h } = env;
   const seen = main ? view.z * Math.exp(-state.root.lag) : view.z;
@@ -2334,7 +2359,10 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       drawAllCompanions(pixels, w, h, farPlaced, (i, zoom) => smudgeRadius(zoom, traits[i]) * longOf(zoom) * lensFor(state, i), (i) => dimmed(state, brightest(i), goingNow(state, i)), state.ground);
     }
   }
+  tornHere = main && TORN.on;
+  held.length = 0;
   drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);
+  tornHere = false;
   // The dark matter, unseen: what it does to the light behind it (`darkmatter.ts`).
   if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick, fast: speed > 100, rough: state.detail !== 'high', round: main ? state.root.round : undefined }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
   // The far galaxies bent round the web (`darkweb.ts`), in the cells nothing has lit; DETAIL LOW leaves them out.
@@ -2398,6 +2426,9 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
       }
     }
   }
+  // A GALAXY TORN BY A HOLE: its own stars, over the hole they fall round (what is behind it goes round it).
+  if (main && held.length > 0) drawHeld(state, pixels, w, h, floor, new Set(lensed));
+  if (main && TORN.on) drawFalls(state, pixels, liftView(w, h, cam.lift === undefined ? { ...cam, lift: view.lift } : cam, seen, view.k), floor);
   // Your black holes (POINTER's BLACK HOLE): the same disc and light, growing, then fading back.
   if (main && !dropsHidden) {
     const real = CYCLICAL_CLOCK.now();
@@ -2883,6 +2914,7 @@ function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, sta
   else if (isDeep(t)) {
     placeDots(placed, state.cycle, rails, liftView(env.w, env.h, t, t.z, spreadOf(state)), 0);
     if (MEET.on) pairsInto(placed, state, liftView(env.w, env.h, t, t.z, spreadOf(state)), 0);
+    if (TORN.on) tornInto(placed, state, liftView(env.w, env.h, t, t.z, spreadOf(state)));
     best = pickDot(placed, px, py, AIM.reach);
   } else {
     let bestD = AIM.reach;
@@ -3410,6 +3442,7 @@ export function dotUnder(state: CyclicalState, x: number, y: number, env: Engine
     const traits = traitsOf(state.cycle);
     placeDots(placed, state.cycle, rails, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)), MARGIN);
     if (MEET.on) pairsInto(placed, state, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)), MARGIN);
+    if (TORN.on) tornInto(placed, state, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)));
     return pickDot(placed, x, y, reach, ovals ? (dot, zoom) => smudgeRadius(zoom, traits[dot]) * lensFor(state, dot) : undefined);
   }
   const view = viewAt(env.w, env.h, state.root.cam, spreadOf(state));
@@ -3443,6 +3476,7 @@ export function dotsNear(state: CyclicalState, x: number, y: number, env: Engine
   const deep = isDeep(state.root.cam);
   if (deep) placeDots(placed, state.cycle, rails, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)), MARGIN);
   if (deep && MEET.on) pairsInto(placed, state, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)), MARGIN);
+  if (deep && TORN.on) tornInto(placed, state, liftView(env.w, env.h, state.root.cam, state.root.cam.z, spreadOf(state)));
   const count = deep ? placed.n : state.cycle.matter.n;
   for (let m = 0; m < count; m += 1) {
     const i = deep ? placed.dot[m] : m;
@@ -3527,7 +3561,8 @@ export function dotAt(state: CyclicalState, i: number, env: EngineEnv, cam: Cam 
   const own = pairPlace(state, i, liftView(env.w, env.h, cam, cam.z, spreadOf(state)), cam.z);
   if (own !== null) return own;
   const s = Math.max(env.w / W, env.h / H) * dotZoom(state, i, cam) * spreadOf(state);
-  return { x: env.w / 2 + nearOn(state.rails.matterX[i] - cam.x, W) * s, y: env.h / 2 + nearOn(state.rails.matterY[i] - cam.y, H) * s };
+  const at = { x: env.w / 2 + nearOn(state.rails.matterX[i] - cam.x, W) * s, y: env.h / 2 + nearOn(state.rails.matterY[i] - cam.y, H) * s };
+  return (TORN.on && isDeep(cam) ? tornPlace(state, i, liftView(env.w, env.h, cam, cam.z, spreadOf(state)), at.x, at.y) : null) ?? at;
 }
 
 export const cyclicalEngine: Engine<CyclicalState> = {
