@@ -1,0 +1,7 @@
+// Several lights on the same slices, side by side, each with its numbers. node try.cjs <depth> <out.png> '[{"glow":1},{"glow":2,"takes":1}]' ['{"half":0.1}'] [x:y:w:h of the enlargement]
+"use strict";
+const P = require("./png.cjs"), { lay } = require("./lay.cjs"), O = require("./over.cjs"), W = require("./woven.cjs"), k = Number(process.argv[2]), hows = JSON.parse(process.argv[4]), s = lay(k, JSON.parse(process.argv[5] ?? "{}")), box = process.argv[6]?.split(":").map(Number), row = [];
+const show = (name, r) => console.log(`${name.slice(0, 74).padEnd(75)} threads ${r.threads.toFixed(1).padStart(5)} on ${r.across.toFixed(0).padStart(3)} (${((10 * r.threads) / r.across).toFixed(2)} in ten) width ${r.width.toFixed(2)} gaps ${r.gap.toFixed(2)} along ${r.along.toFixed(0).padStart(3)} over0.9 ${r.over.toFixed(2)}`);
+show(`original ${k}`, W.woven(P.read(`${__dirname}/../../docs/lanes/web-fidelity/target/fall-${k}.png`)));
+for (const how of hows) { const t = performance.now(), p = O.paint(k, s, how); void t; show(JSON.stringify(how), W.woven(p)); const q = O.at(p.mass, [0.1, 0.5, 0.75, 0.9, 0.99, 0.9991]); console.log(`   ${s.gal.length / 4} galaxies, laid in ${(s.ms / 1000).toFixed(1)} s; thickness ${q.map((v) => v.toPrecision(2)).join(" ")}`); row.push(box ? P.scale(P.cut(p, ...box), 5) : P.scale(p, 2)); }
+const rows = []; for (let i = 0; i < row.length; i += 2) rows.push(row.slice(i, i + 2)); P.write(process.argv[3], P.sheet(rows));

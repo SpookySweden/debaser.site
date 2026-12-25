@@ -24,13 +24,15 @@ export type Caster = {
 /** One finer run in a picture: the eye and the look in its own measure, `much` of it there (0 to 1), and how far a still finer one has taken over from it where that one is (`held`). */
 export type Layer = { shown: Shown; /** Map widths to one of its own measure. */ measure: number; eye: Eye; look: Look; much: number; there: number };
 /** A picture made of the cloth (`web-still.ts`), carried along: its numbers, how much of it is seen, and by which fifteen numbers it is found again from where one looks now (`over` in kernel.c). `whole`: it hides every point. */
-export type Rest = { lit: Float32Array; far: Float32Array; w: number; h: number; much: number; by: readonly number[]; whole: boolean };
+export type Rest = { lit: Float32Array; far: Float32Array; w: number; h: number; much: number; by: readonly number[]; whole: boolean; /** Made of the woven sheets (`web-weave.ts`), which have a scale of their own. */ woven?: boolean; /** How thick its thinnest tenth is (doublings). */ least?: number };
 /** All of them. `depth`: how deep one looks; `half`: how deep the layer in full light is, in the picture's widths. */
 export type Layers = readonly Layer[] & { depth?: number; rests?: readonly Rest[] };
 /** Galaxies in the picture: where (cells), how much light, how old they look (0 to 1) and how far off (map widths), five each. */
 export type Stars = { at: Float32Array; count: number };
 /** THE INKS OF THE FINER RUNS, out of the flat pictures they come from. By depth: from and to on the scale of thickness (doublings; even matter is 0), and how much of its own light the web has beside its galaxies. */
-export const STRAND = { thin: [-2.5, -2.5, -3, -3.7, -4.4, -5, -5], thick: [5.6, 5.6, 5.7, 8.1, 8.6, 8.1, 8.1], glow: [1, 1, 1, 1, 0.75, 0.42, 0.42], /** How much of the hot gas about ropes and knots, and of the light of the page's own galaxies. */ gas: [0.25, 0.25, 0.3, 0.7, 1, 1, 1], stars: [0.2, 0.2, 0.25, 0.4, 0.9, 1, 1], budget: 110_000 };
+export const STRAND = { thin: [-2, -2, -2.1, -1.6, -1.2, -4.5, -4.5], thick: [4.6, 4.6, 5.2, 7, 5, 6.9, 6.9], glow: [1, 1, 1, 1, 0.75, 0.42, 0.42], /** How much of the hot gas about ropes and knots, and of the light of the page's own galaxies. */ gas: [0.15, 0.15, 0.2, 0.7, 1, 1, 1], stars: [0.5, 0.5, 0.5, 0.5, 0.8, 1, 1], budget: 110_000 };
+/** The same for a picture woven of thin sheets: lane C's own scale (`Temp/WEAVE-C/look.py`), read off the flat pictures. */
+export const WOVEN = { thin: [-2.5, -2.5, -3, -3.7, -4.4, -5, -5], thick: [5.6, 5.6, 5.7, 8.1, 8.6, 8.1, 8.1], gas: [1, 1, 1, 1, 1, 1, 1], /** Its beginning lies so far under the thinnest tenth of a picture, but goes no more than so far above its own. */ under: 0.8, most: 4.5 };
 const HEATS = Float32Array.from({ length: 256 }, (_, i) => 2 ** (BYTES.heat.from + i / BYTES.heat.steps));
 
 /** The sums as `web-paint.ts` has them, for where there is no kernel. */
@@ -89,7 +91,8 @@ function dewed(pixels: Uint32Array, net: Float32Array | null, w: number, { at, c
     const v = net === null ? at[i + 2] : at[i + 2] * Math.max(0, 1 - net[o + 2] * (1 - fine));
     const share = net === null ? 1 : v / (v + 0.5 * net[o] + 0.02);
     const tone = 1 - Math.exp(-1.6 * v);
-    const k = Math.round(Math.max(0, Math.min(1, at[i + 3])) * 32) * 3;
+    // (Among the finer runs as in the flat pictures: half burnt, not all burnt out.)
+    const k = Math.round(Math.max(0, Math.min(1, at[i + 3] * (1 - 0.35 * fine))) * 32) * 3;
     const was = pixels[y * w + x];
     let to = 255 << 24;
     for (let c = 0; c < 3; c += 1) {
@@ -140,12 +143,15 @@ export function newCaster(): Caster {
   const [heats, told, seven, seen, by] = [room(256 * 4), room(64), room(8 * 16), room(7 * 16), room(64)];
   /** The heats a picture goes by: read from it, and gone along with softly, so that the light never pumps. */
   let warmth: number[] | null = null;
+  /** So far the scale begins above its own beginning (doublings); below 0: nothing was seen yet. */
+  let floor = -1;
   const [worth, inked, glow, thick] = [room(256 * 4), room(256 * 4), room(256 * 4), room(2048 * 4)];
   /** Each reading's lists, in a place of its own that only grows: the moment before, the moment after, and in turn. */
   const places = new Map<object, { at: number; bytes: number }>();
   const spare: { at: number; bytes: number }[] = [];
   let sized = { w: 0, h: 0, net: 0, pixels: 0, lit: 0, fine: 0, room: 0 };
-  let resting = { at: 0, cells: 0 };
+  /** The pictures at rest that lie in the kernel: each is put there once, and its room given to another when it is gone. */
+  let resting: { of: Float32Array | null; at: number; cells: number }[] = [];
   let sorted = { keys: 0, order: 0, part: 0, boxes: 0 };
   let shown: readonly Shown[] = [];
   let finer: readonly Shown[] = [];
@@ -280,8 +286,8 @@ export function newCaster(): Caster {
     const rests = over.rests ?? [];
     let drawn = 0;
     F.fill(0, sized.fine / 4, sized.fine / 4 + w * h * 4);
-    // (Where a picture made at rest has taken over wholly, no point is looked at.)
-    if (!rests.some((rest) => rest.whole && rest.much >= 1)) for (const { shown: one, measure, eye, look, much: own, there: gone } of over) {
+    // (Where a picture made at rest has taken over wholly, no point is looked at; nor beside a woven one: its points would be grain round a window.)
+    if (!rests.some((rest) => (rest.whole && rest.much >= 1) || (rest.woven === true && rest.much > 0.5))) for (const { shown: one, measure, eye, look, much: own, there: gone } of over) {
       const as = (v: number): [number, number] => [-(1 - v) * GREAT, -(1 - v) * GREAT + GREAT];
       // (`own` and `gone` go in as distances so great that they are the same everywhere: `finerAt`'s own easing gives them back.)
       tell([one], w, h, 0, eye, look, 1, [...as(own), ...as(gone)], true, measure);
@@ -295,12 +301,18 @@ export function newCaster(): Caster {
     }
     for (const rest of rests) {
       const cells = rest.far.length;
-      if (cells > resting.cells) resting = { cells, at: room(cells * 20) };
-      const G = new Float32Array(memory.buffer);
-      G.set(rest.lit, resting.at / 4);
-      G.set(rest.far, resting.at / 4 + cells * 4);
-      G.set(rest.by, by / 4);
-      its.over(sized.fine, w, h, resting.at, resting.at + cells * 16, rest.w, rest.h, by, rest.much);
+      let its1 = resting.find((it) => it.of === rest.lit);
+      if (its1 === undefined) {
+        for (const it of resting) if (!rests.some(({ lit }) => lit === it.of)) it.of = null;
+        its1 = resting.find((it) => it.of === null && it.cells >= cells) ?? { of: null, cells, at: room(cells * 20) };
+        if (!resting.includes(its1)) resting = [...resting, its1];
+        const G = new Float32Array(memory.buffer);
+        G.set(rest.lit, its1.at / 4);
+        G.set(rest.far, its1.at / 4 + cells * 4);
+        its1.of = rest.lit;
+      }
+      new Float32Array(memory.buffer).set(rest.by, by / 4);
+      its.over(sized.fine, w, h, its1.at, its1.at + cells * 16, rest.w, rest.h, by, rest.much);
     }
     const last = new Float32Array(memory.buffer);
     const rgb = (name: Parameters<typeof dye>[1]): number[] => [0, 8, 16].map((q) => (dye(palette, name) >>> q) & 255);
@@ -308,8 +320,15 @@ export function newCaster(): Caster {
     const [blue, violet, rose, amber, gold, pale] = (['royal-blue', 'orchid', 'light-red', 'tangerine', 'daffodil', 'vellum'] as const).map(rgb);
     [mix(blue, violet, 0.4), mix(blue, violet, 0.72), mix(violet, rose, 0.18), mix(violet, rose, 0.7), mix(rose, amber, 0.65), gold, pale].forEach((v, i) => last.set(v, seven / 4 + i * 4));
     [mix(violet, rose, 0.6), amber, rgb('light-blue'), pale, amber, rose, [0, 8, 16].map((q) => (ground >>> q) & 255)].forEach((v, i) => last.set(v, seen / 4 + i * 4));
-    last.set([byDepth(STRAND.thin, depth), byDepth(STRAND.thick, depth), byDepth(STRAND.glow, depth), much, ...(warmth ?? [0, 0, 0]), minute], told / 4);
-    last[told / 4 + 11] = byDepth(STRAND.gas, depth);
+    // (How much of what is seen is woven: the scale goes over with it.)
+    const wove = rests.reduce((was, rest) => was + ((rest.woven === true ? 1 : 0) - was) * rest.much, 0);
+    const scaled = (from: readonly number[], to: readonly number[]): number => (wove === 0 ? byDepth(from, depth) : byDepth(from, depth) * (1 - wove) + byDepth(to, depth) * wove);
+    // (Where even the hollows are full, inside a great rope, the scale begins there, softly: else what lies behind everything would be a wash.)
+    const least = rests.reduce((was, rest) => was + ((rest.least ?? -9) - was) * rest.much, -9);
+    const above = Math.max(0, Math.min(WOVEN.most, wove * (least - WOVEN.under - byDepth(WOVEN.thin, depth))));
+    floor = floor < 0 ? above : floor + (above - floor) * 0.05;
+    last.set([scaled(STRAND.thin, WOVEN.thin) + floor, scaled(STRAND.thick, WOVEN.thick), byDepth(STRAND.glow, depth), much, ...(warmth ?? [0, 0, 0]), minute], told / 4);
+    last[told / 4 + 11] = scaled(STRAND.gas, WOVEN.gas);
     its.woven(sized.fine, sized.pixels, w, h, told, seven, seen, sized.room);
     const read = [...last.subarray(told / 4 + 8, told / 4 + 11)];
     warmth = warmth === null ? read : warmth.map((v, i) => v + (read[i] - v) * 0.06);

@@ -1,0 +1,18 @@
+// Six planes of one place on one, two and four helpers: how long till the first (the one nearest square to the eye) and till all; and what a cloth weighs packed for the way over the net. node hands.cjs <webs> <depth> 1,2,4 [key=value ...]
+"use strict";
+const { Worker, isMainThread, workerData, parentPort } = require("worker_threads"), fs = require("fs"), M = require("./maker.cjs");
+if (!isMainThread) {
+  const room = M.newRoom(), web = M.webOf(`${workerData.webs}/n${workerData.k}`), all = JSON.parse(fs.readFileSync(`${__dirname}/cloths.json`)); parentPort.postMessage({ ready: 1 });
+  parentPort.on("message", (a) => { const g = M.gather(room, web, { ...all[`${workerData.k}-${a}`], ...workerData.how }); parentPort.postMessage({ a, ms: g.ms, read: g.T["web read in"], dots: g.P.length / 4, g: workerData.pack ? { P: g.P, which: g.which } : null }); });
+} else (async () => {
+  const [, , webs, k, hands, ...more] = process.argv, planes = process.env.PLANES ? process.env.PLANES.split(",").map(Number) : [0, 30, 60, 90, 120, 150], how = Object.fromEntries(more.map((v) => v.split("=")).map(([a, b]) => [a, +b])), eye = 50, order = [...planes].sort((a, b) => { const f = (v) => Math.abs(Math.cos(((v - eye) * Math.PI) / 180)); return f(b) - f(a); }); let kept = [];
+  for (const h of hands.split(",").map(Number)) {
+    const crew = await Promise.all(Array.from({ length: h }, () => new Promise((ok) => { const w = new Worker(__filename, { workerData: { webs, k: +k, how, pack: h === +hands.split(",").at(-1) } }); w.once("message", () => ok(w)); }))), queue = [...order], done = [], t0 = performance.now(); // (the webs' files are read once before, as the page has them in its memory)
+    await Promise.all(crew.map((w) => new Promise((ok) => { const next = () => (queue.length ? w.postMessage(queue.shift()) : ok()); w.on("message", (r) => { done.push({ ...r, at: performance.now() - t0 }); next(); }); next(); })));
+    console.log(`${h} helper${h > 1 ? "s" : ""}: the first plane after ${(done[0].at / 1000).toFixed(1)} s, all ${planes.length} after ${(Math.max(...done.map((d) => d.at)) / 1000).toFixed(1)} s; a plane ${(done.reduce((a, d) => a + d.ms, 0) / planes.length / 1000).toFixed(1)} s, ${(done.reduce((a, d) => a + d.dots, 0) / planes.length / 1e6).toFixed(2)} million dots`); kept = done; crew.forEach((w) => w.terminate());
+  }
+  // Packed: each place in steps of a share of a cell, told as what it differs from where its neighbours (one before, one row before) would have it; in blocks.
+  const z = require("zlib"); let raw = 0, out = { half: 0, quarter: 0 }, n = 0;
+  for (const { g } of kept) { const { P, which } = g; n += P.length / 4; raw += (P.length / 4) * 8; for (const [name, per] of [["half", 768], ["quarter", 1536]]) { const lo = [], hi = []; for (let c = 0; c < 3; c++) for (let b = 0; b < which.length / 2; b++) for (let j = 0; j < 32; j++) for (let i = 0; i < 32; i++) { const at = (q, r) => Math.round(P[((b * 32 + r) * 32 + q) * 4 + c] * per), v = at(i, j), was = i && j ? at(i - 1, j) + at(i, j - 1) - at(i - 1, j - 1) : i ? at(i - 1, j) : j ? at(i, j - 1) : 0, d = v - was, e = d < 0 ? -2 * d - 1 : 2 * d; lo.push(e & 255); hi.push(Math.min(255, e >> 8)); } out[name] += z.brotliCompressSync(Buffer.from([...new Uint8Array(lo)].length ? Uint8Array.from(lo) : []), { params: { [z.constants.BROTLI_PARAM_QUALITY]: 5 } }).length + z.brotliCompressSync(Buffer.from(Uint8Array.from(hi)), { params: { [z.constants.BROTLI_PARAM_QUALITY]: 5 } }).length; } }
+  console.log(`${planes.length} planes, ${(n / 1e6).toFixed(1)} million dots: ${(raw / 1e6).toFixed(1)} MB in 16 bits a number; packed to half a cell ${(out.half / 1e6).toFixed(1)} MB, to a quarter of a cell ${(out.quarter / 1e6).toFixed(1)} MB`); process.exit(0);
+})();

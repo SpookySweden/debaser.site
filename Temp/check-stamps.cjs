@@ -243,18 +243,15 @@ facts.push('3: inside the oval, out to its edge, long axis = tilt, short/long = 
 
 // 6. PLAIN OVALS STAY.
 {
-  const calm = { gliding: false, left: 60000 };
-  must(ST.stampable('spiral', 12, 0.5, calm) === true, '6: a plain spiral at 12 cells is not stamped');
-  must(ST.stampable('elliptical', 12, 1, calm) === true, '6: a giant is not stamped');
-  must(ST.stampable('spiral', 12, 0.2, calm) === false, '6: an edge-on disc is stamped');
-  must(ST.stampable('spiral', 2, 0.5, calm) === false, '6: a stamp too small to read is stamped');
-  must(ST.stampable('spiral', 12, 0.5, { gliding: true, left: 60000 }) === false, '6: a gliding view is stamped');
-  const cost = ST.costOf(12, 0.5);
-  must(cost > 100 && cost < 700, `6: cost of a 12-cell spiral is ${cost}`);
-  must(ST.stampable('spiral', 12, 0.5, { gliding: false, left: cost - 1 }) === false, '6: past the budget a galaxy is still stamped');
-  must(ST.stampable('spiral', 12, 0.5, { gliding: false, left: cost }) === true, '6: a galaxy that fits the budget exactly is refused');
-  must(ST.stampable('spiral', 12, 0.5, { gliding: false, left: 0 }) === false, '6: with no budget left a galaxy is stamped');
-  facts.push(`6: plain for edge-on (<0.3), under ${ST.STAMPS.least} cells, gliding, and past the budget (a 12-cell spiral costs ${cost})`);
+  must(ST.stampable('spiral', 12, 0.5) === true, '6: a plain spiral at 12 cells is not stamped');
+  must(ST.stampable('elliptical', 12, 1) === true, '6: a giant is not stamped');
+  must(ST.stampable('spiral', 12, 0.2) === false, '6: an edge-on disc is stamped');
+  must(ST.stampable('spiral', 2, 0.5) === false, '6: a stamp too small to read is stamped');
+  ST.STAMPS.on = false;
+  must(ST.stampable('spiral', 12, 0.5) === false, '6: stamped with the switch off');
+  ST.STAMPS.on = true;
+  must(ST.stampable.length === 3, '6: it is asked of the galaxy alone: not how many others there are, nor how fast the view goes');
+  facts.push(`6: plain for edge-on (<0.3), and under ${ST.STAMPS.least} cells, and for nothing else`);
 }
 
 // 7. STEADY, and the cache.
@@ -269,6 +266,52 @@ facts.push('3: inside the oval, out to its edge, long axis = tilt, short/long = 
   must(cache.get('spiral', 'spiral', 41, 15.2, FLAT, TILT) === one, '7: the same key (a cell rounder) is a new stamp');
   for (let seed = 0; seed < ST.STAMPS.cache * 2 + 50; seed += 1) cache.get('dwarf', 'dwarf', seed, 6, 1, 0);
   must(cache.size() <= ST.STAMPS.cache, `7: the cache holds ${cache.size()}, more than ${ST.STAMPS.cache}`);
+  // SPREAD: 300 galaxies grow at once. No picture makes more than it may, all have a stamp of their own each time, and at rest every one comes to the very one it would have had.
+  {
+    const spread = ST.makeCache();
+    const costs = (s) => Math.PI * s.half * s.half * FLAT;
+    const seen = new Set();
+    let most = 0;
+    let wrong = 0;
+    let sizes = [];
+    const picture = (cells, whole = false) => {
+      spread.begin(whole ? Infinity : ST.STAMPS.made);
+      let made = 0;
+      sizes = [];
+      for (let seed = 0; seed < 300; seed += 1) {
+        const s = spread.get('spiral', 'spiral', seed, cells, FLAT, TILT);
+        if (!seen.has(s)) made += costs(s);
+        seen.add(s);
+        if (s.seed !== seed) wrong += 1;
+        sizes.push(s.half);
+      }
+      return made;
+    };
+    const first = picture(12);
+    for (let n = 0; n < 40; n += 1) most = Math.max(most, picture(12 + n * 0.2));
+    let rest = 0;
+    while (sizes.some((s) => s !== 20) && rest < 200) { most = Math.max(most, picture(20)); rest += 1; }
+    must(first <= ST.STAMPS.made + ST.STAMPS.more + 300 * Math.PI * 16 * FLAT, `7: the first picture of 300 makes ${Math.round(first)} cells`);
+    must(most <= ST.STAMPS.made + ST.STAMPS.more, `7: one picture made ${Math.round(most)} cells of stamps, more than ${ST.STAMPS.made + ST.STAMPS.more}`);
+    must(wrong === 0, `7: ${wrong} galaxies were given another's stamp`);
+    must(rest > 0 && rest < 90, `7: at rest all 300 have their own size after ${rest} pictures`);
+    must(Buffer.compare(Buffer.from(spread.get('spiral', 'spiral', 7, 20, FLAT, TILT).dens), Buffer.from(ST.makeStamp('spiral', 'spiral', 7, 20, FLAT, TILT).dens)) === 0, '7: and it is the one it would have had');
+    // The same picture asked again before the next step: the very same stamps, however many still wait.
+    const twice = ST.makeCache();
+    twice.begin(ST.STAMPS.made);
+    const ask = (cells) => Array.from({ length: 300 }, (_, seed) => twice.get('spiral', 'spiral', seed, cells + (seed % 5), FLAT, TILT));
+    let other = 0;
+    for (const cells of [9, 14, 15]) {
+      twice.begin(ST.STAMPS.made);
+      const [a, b] = [ask(cells), ask(cells)];
+      other += a.filter((s, n) => s !== b[n]).length;
+    }
+    must(other === 0, `7: a picture drawn twice gives ${other} galaxies another stamp the second time`);
+    const all = ST.makeCache();
+    all.begin(0);
+    must(all.get('spiral', 'spiral', 5, 17, FLAT, TILT, true).half === 17, '7: whole is made now, whatever it takes');
+    facts.push(`7: 300 at once: the first picture ${Math.round(first)} cells of stamps, the most after ${Math.round(most)}, at rest all their own after ${rest} pictures`);
+  }
   facts.push(`7: byte for byte the same; the cache holds at most ${ST.STAMPS.cache}`);
 }
 
