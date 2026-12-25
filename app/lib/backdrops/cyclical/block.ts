@@ -42,11 +42,12 @@ import { charted, fitBox, letGalaxyGo, SURVEY_ACTION, surveyEngine, surveying } 
 /**
  * `turn`: degrees a second. `soft`: the share of the way to its speed
  * each step. `leave`: steps from the map's own picture to the points. `back`: degrees a second on the way home.
- * `every`: how often places are asked for (ms), and so how long the way is that each thing is told; `early`: the share of it that is over when the next is asked for. `wait`: how long a helper is waited for before it is given up
+ * `every`: how often places are asked for (ms), and so how long the way is that each thing is told; in a short cycle more often, for no way may be longer than `share` of the
+ * cycle (what falls into its hole falls for 0.012 of it, and not straight), but never more often than each `least` ms; `early`: the share of it that is over when the next is asked for. `wait`: how long a helper is waited for before it is given up
  * (ms). `rest`: steps at rest before the cut is asked for. `fresh`: how much of the
  * cycle goes by before it is asked for again. `moves`: how fast the room's light comes up and goes as it starts and stops.
  */
-export const TURN = { turn: 18, grow: 0.42, soft: 0.12, leave: 24, back: 36, every: 2000, early: 0.25, wait: 15_000, still: 15, rest: 8, fresh: 0.0006, moves: 0.05 };
+export const TURN = { turn: 18, grow: 0.42, soft: 0.12, leave: 24, back: 36, every: 8000, least: 2000, share: 0.0066, early: 0.25, wait: 15_000, still: 15, rest: 8, fresh: 0.0006, moves: 0.05 };
 /** How the depth goes to its measure: `slow`, seconds to go most of the way; `quick`, the most in a second (both on the logarithm); it sets out when it is `off` by so much, and not for less: so it does not breathe. `up`, `down`: seconds until the turning counts wholly, and until it is forgotten. */
 export const DEPTH = { slow: 1.6, quick: 0.55, off: 0.1, there: 0.002, up: 1.2, down: 5 };
 /** The next answer is made ready in so many pictures. */
@@ -199,7 +200,10 @@ function helperFor(b: Block): BlockHelper | null {
 }
 
 /** How much of the cycle goes by from one answer to the next. */
-const spanOf = ({ minutes, root }: CyclicalState, real: number): number => Math.min(0.02, (TURN.every / (minutes * 60_000)) * Math.max(1, Math.abs(speedNow(root.sandbox.clock, real))));
+const spanOf = ({ minutes, root }: CyclicalState, real: number): number => {
+  const cycle = minutes * 60_000;
+  return Math.min(0.02, Math.max(TURN.least / cycle, Math.min(TURN.every / cycle, TURN.share)) * Math.max(1, Math.abs(speedNow(root.sandbox.clock, real))));
+};
 /** The next answer, once its moment has come. */
 function comeTo(b: Block, f: number): void {
   if (b.coming === null || f < b.coming.f) return;
@@ -218,7 +222,7 @@ function ask(b: Block, cosmos: CyclicalState, force = false): void {
   const next = have !== null && have.share === share && have.to > have.f && f >= have.f - span && f <= have.to + (have.to - have.f) / 2;
   if (!force && next && (b.coming !== null || f < have.f + (have.to - have.f) * TURN.early)) return;
   // (Nothing known of now, or what is known is of another moment: from now on. No more than one such asking in a tenth of the time, or a leap of the clock would have it ask for ever.)
-  if (!force && !next && have !== null && have.share === share && Math.abs(real - b.askedAt) < TURN.every / 10) return;
+  if (!force && !next && have !== null && have.share === share && Math.abs(real - b.askedAt) < TURN.least / 10) return;
   b.askedAt = real;
   const from = next && !force ? have.to : f;
   helper.ask({ u: cosmos.u, n: cosmos.n, spread: cosmos.spread, f: from, to: from + span, share });
@@ -470,7 +474,7 @@ function stepCut(state: OmegaState, b: Block, values: Values, env: EngineEnv, ch
       if (heard !== null && heard.f !== cut.fresh) {
         cut.fresh = heard.f;
         fillCut(cut.map, first, heard.slice);
-      } else if (Math.abs(f - cut.fresh) > TURN.fresh) askSlice(b, cosmos);
+      } else if (Math.abs(f - cut.fresh) > spanOf(cosmos, CYCLICAL_CLOCK.now())) askSlice(b, cosmos);
     }
     surveyEngine.step(state, values, inChart(b, state, env));
   }
