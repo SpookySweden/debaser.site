@@ -367,6 +367,8 @@ const paleBy = (c: Cloud | undefined): number => {
   const t = Math.max(0, Math.min(1, (c.off - 1) / 4));
   return 0.62 + 0.38 * t * t * (3 - 2 * t);
 };
+/** How much of a cloud's light is lent to it by a guest, 0 to 1. (A dark one's own is its dust's and goes with it as you come near, twice and more; what a sun beside you throws on that dust only as the dust itself does.) */
+const lent = (c: Cloud | undefined, now: Now): number => Math.min(1, (c?.stood.guestsAt?.(now.tick / TICKS) ?? []).reduce((sum, g) => sum + g.power, 0) / 0.5);
 /** How much of a cloud is there yet (`Stood.shown`). */
 const thereYet = (c: Cloud | undefined): number => Math.max(0, Math.min(1, c?.stood.shown ?? 1));
 /** How much of a picture's light (and of what it hides) is left where its cloud, nearer now, gives less than when it was looked at. */
@@ -557,7 +559,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const put = (to: Int32Array, v: View, p: Pair): void => {
     const near = clouds.get(p.a.near);
     // (A dark one's light is its dust's own, and goes with it: or one you fly past, by its first small picture, was a flat disc before you.)
-    const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** 2.6 : 1;
+    const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** (2.6 - 1.6 * lent(near, now)) : 1;
     const how: Laid = { light: thinned(p.a, clouds) * body * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near) * (v === round ? 1 : passedBy(near)) * paleBy(near), scattered: true, ground: now.ground, big: big ? 1 : 0, full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
     for (const [first, every] of rows) cells += layPair(to, w, h, v === round ? camera : v.members[0].e, p, 0, 256, first, every, how);
   };

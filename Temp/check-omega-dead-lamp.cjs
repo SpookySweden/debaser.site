@@ -20,6 +20,7 @@ const PLANTS = {
   leaps: ['SOFT', V, 'const [low, lowPale] = l < own_ ?', 'const [low, lowPale] = l < 99 ?'],
   stayslit: ['GOES', LIVE, "${stood.guests ?? ''}", ''],
   notasked: ['GOES', H, "${(guests ?? []).map((g) => `/${g.x},${g.y},${g.z},${g.heat},${g.power}`).join('')}", ''],
+  pales: ['NEAR', LIVE, '** (2.6 - 1.6 * lent(near, now))', '** 2.6'],
   oldair: ['GOES', M, '/${v.lightings ?? 0}`', '`'],
 };
 let ROOT = path.join(__dirname, '..'); const name = process.env.LAMP_PLANT;
@@ -62,7 +63,7 @@ if (process.argv.includes('--plants')) {
       HP.nebulaThread.start = () => { const answers = [], helper = HP.makeHelper((m) => answers.push(m), () => 0), it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => line.push(() => { helper.take(structuredClone(m)); while (helper.more()) helper.goOn(); while (answers.length > 0) it.onmessage?.({ data: answers.shift() }); }) }; return it; };
       const [WW, HH] = [160, 90], palette = Object.fromEntries(E.DYES.map((n, k) => [n, E.pixel(120 + ((k * 97) % 136), 60 + ((k * 57) % 196), 60 + ((k * 151) % 196))])), sky = {}, p = { f: 0.4, now: 100, power: () => 0, px: null, camera: { x: 0, y: 0, z: -600, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 88 } };
       Y.standNebulae(sky, () => { const has = p.power(p.f) > 0; return { f: p.f, clouds: [{ name: 'a', made: '8', making, x: 0, y: 0, z: 0, size: 150, ageAt: () => 0.03, changes: has, on: making.lamps.map(() => true), guests: has ? '+7' : '', guestsAt: (f) => (p.power(f) > 0 ? [GUEST(p.power(f))] : []) }] }; });
-      p.draw = (dt = 1 / 60) => { p.now += dt; p.px = new Uint32Array(WW * HH); Y.drawNebulae(sky, p.px, WW, HH, p.camera, { eye: LY.eyeOf('natural', palette), inks: 'natural', ground: E.pixel(3, 7, 5), expose: 1, still: false, now: p.now, to: { x: 0, y: 0, z: 0 } }); let s = 0; for (const c of p.px) s += (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); return s / (3 * WW * HH); };
+      p.draw = (dt = 1 / 60) => { p.now += dt; p.px = new Uint32Array(WW * HH); Y.drawNebulae(sky, p.px, WW, HH, p.camera, { eye: LY.eyeOf('natural', palette), inks: 'natural', ground: E.pixel(3, 7, 5), expose: 1, still: false, now: p.now, to: p.to ?? { x: 0, y: 0, z: 0 } }); let s = 0; for (const c of p.px) s += (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); return s / (3 * WW * HH); };
       p.settle = (n = 420) => { let l = 0; for (let k = 0; k < n; k += 1) { l = p.draw(); while (line.length > 0) line.shift()(); } return l; }; return p;
     };
     if (wants('GOES')) {
@@ -74,8 +75,8 @@ if (process.argv.includes('--plants')) {
     }
     if (wants('NEAR')) {
       const [a, b] = [page(DARK), page(DARK)]; b.power = () => 1; const said = []; let bright = null;
-      for (const off of [6, 4, 3, 2, 1.6, 1.3, 1.1, 0.9, 0.6, 0.3]) { a.camera.z = b.camera.z = -150 * off; a.settle(260); b.settle(260); let [x, y, n] = [0, 0, 0]; const by = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); for (let i = 0; i < a.px.length; i += 1) { if (a.px[i] === 0 && b.px[i] === 0) continue; n += 1; x += by(a.px[i]); y += by(b.px[i]); } const more = (y - x) / (3 * Math.max(1, n)); bright ??= more; said.push([off, more, x / (3 * Math.max(1, n))]); }
-      claim('NEAR', bright > 2 && said.every(([, more]) => more > 0.5 * bright), `what it adds to a cell of the cloud, coming in: ${said.map(([o, more, own]) => `${o}: ${more.toFixed(1)} (its own ${own.toFixed(1)})`).join('; ')} (never under half of the first)`);
+      for (const off of [6, 4, 3, 2, 1.6, 1.3, 1.1, 0.9, 0.6, 0.3]) { for (const q of [a, b]) { const back = [0.5, 0.15, -0.853], g = GUEST(1), [fx, fy, fz] = back.map((c) => -c), l = Math.hypot(fx, fz); Object.assign(q.camera, { x: 150 * (g.x + back[0] * off), y: 150 * (g.y + back[1] * off), z: 150 * (g.z + back[2] * off), fx, fy, fz, rx: fz / l, ry: 0, rz: -fx / l, ux: (-fx * fy) / l, uy: l, uz: (-fz * fy) / l }); q.to = { x: 150 * g.x, y: 150 * g.y, z: 150 * g.z }; } a.settle(260); b.settle(260); let [x, y, n] = [0, 0, 0]; const by = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); for (let i = 0; i < a.px.length; i += 1) { if (a.px[i] === 0 && b.px[i] === 0) continue; n += 1; x += by(a.px[i]); y += by(b.px[i]); } const more = (y - x) / (3 * Math.max(1, n)); bright ??= more; said.push([off, more, x / (3 * Math.max(1, n))]); }
+      claim('NEAR', bright > 2 && said.every(([, more]) => more > 0.5 * bright), `what it adds to a cell of the cloud, on the way in to it: ${said.map(([o, more, own]) => `${o}: ${more.toFixed(1)} (its own ${own.toFixed(1)})`).join('; ')} (never under half of the first)`);
     }
   }
   process.exit(bad === 0 ? 0 : 1);
