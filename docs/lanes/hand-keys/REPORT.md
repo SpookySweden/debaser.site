@@ -5,8 +5,8 @@
 **Kept:** the page without the key, cell for cell and file for file; the flight, the bank, the walk. **Better:** the hand's keys are called. Whoever knows nothing finds them, and a rock across a river makes a lake that one watches grow and finds again from seven kilometres up.
 
 ## What isn't right
-1. **NO REAL CARD HAS DRAWN THIS.** Please time, on the small chip: how long the picture stands as one comes to rest for the first time (point 2), and a picture with three rocks and their lake (the lake's own lane has a measuring page).
-2. **As one first comes to rest low down the last picture stays until the card has the programs for rocks:** 6 to 14 seconds on the card this container imitates. The page itself goes on and hears the keys; only the picture, clouds too, stands. A real card should be far quicker, but that is not measured. It comes once, and not at the first rock. Whoever flies on in that moment sees the flight only when it is over. For one who comes back to rocks of the day before, it comes on the way down.
+1. **Not timed by me on a real card; the coordinator flew it on the small chip** (`FEEDBACK.md` on `main`, 20:29Z): the picture stands 40 to 180 ms as one first comes to rest and 35 to 141 while a rock rises. So points 2 and 3 are the imitated card's alone. **Open there: three rocks cost the card 6 to 11 ms a picture,** as much as all other ground together; asked for is 1.5.
+2. **As one first comes to rest low down the last picture stays until the card has the programs for rocks:** 6 to 14 seconds on the card this container imitates. The page itself goes on and hears the keys; only the picture, clouds too, stands. It comes once, and not at the first rock. Whoever flies on in that moment sees the flight only when it is over. For one who comes back to rocks of the day before, it comes on the way down.
 3. **Just after a rock is let go single pictures stood for 184 to 226 ms** (the bar was 200); while it rises 121 to 168. The imitated card draws every picture in 75 to 170 of these; what is the page's own work is 30 ms at the most.
 4. **A long flat valley holds little:** where one lands, three rocks from 60 m up make puddles. From 450 to 650 m up, across one of the two rivers ahead, they make 25 to 35 m of water. The line doesn't say so.
 5. **Only the water goes by the faster time.** The day stands still at the prepared hour, as before; clouds and sky go on at their own pace.
@@ -15,6 +15,9 @@
 8. **L lowers the ground** (a pit, sixty metres wide at the most). It works, but the line doesn't name it: one line, three things. It wasn't looked at anew here.
 9. The stream over the wall runs in corners where it leaves the rock, as in the lake's own lane.
 10. Under a phone's width there is no line (desktop first), and with motion switched off there is no such land at all.
+
+## Asked for next (`FEEDBACK.md` on `main`), not begun
+The rocks' cost · the words say where the lake is · the line of numbers at the top only when asked for · holding U goes on taking back · TAKE EVERYTHING BACK. And join `main` first: two faults of mine were mended there in review and are not in this branch: with the hand out ESC was taken from somebody typing in a field, and flying far out while the card was at the rocks' programs could show sky where the planet is.
 
 ## How it behaves
 | | |
@@ -49,7 +52,7 @@ On a card that makes its programs in the background, and that is every real one,
 | SAME (`check-fly-the-land.cjs`) | 1,008 pictures of six journeys, 0 differ in any cell; planted: 154 of 168 |
 | QUIET | the switch and its sender alone, no thread, no hand; planted: 44 files |
 
-**The neighbours' checks, over the join with `main` (5c3b8493a):** The flight's (`check-fly-the-land.cjs`): FIRST (167, 162, 155 ms) and LAND with its faults hold; BENCH held at all five heights before that join (0.00 cells of 100) and is running again as this is written. The lake's (`check-hand-lake.cjs`): seven of nine hold; RIVER (10 m, known) and NOBODY (its count of two pits) are red, and as red without my change. The dig's (`check-dig.cjs`, before that join): PIT, HEAP, SAME, HELPED and LONG hold; AWAY and SUN are red with the very same numbers on `main`; TREE can't run in this container (a file of the bench's trees is missing), on `main` neither. FIVE, FALL, LOW, HELP, BACK, DRY, FILL, TREE2 and LOST weren't run, nor the board's ten views.
+**The neighbours' checks, over the join with `main` (5c3b8493a):** The flight's (`check-fly-the-land.cjs`): FIRST (167, 162, 155 ms) and LAND with its faults hold; BENCH holds at all five heights (0.00 cells of 100; the hand there, its ring not drawn). The lake's (`check-hand-lake.cjs`): seven of nine hold; RIVER (10 m, known) and NOBODY (its count of two pits) are red, and as red without my change. The dig's (`check-dig.cjs`, before that join): PIT, HEAP, SAME, HELPED and LONG hold; AWAY and SUN are red with the very same numbers on `main`; TREE can't run in this container (a file of the bench's trees is missing), on `main` neither. FIVE, FALL, LOW, HELP, BACK, DRY, FILL, TREE2 and LOST weren't run, nor the board's ten views.
 `npm run verify` passes on the fleet, over that same join.
 
 ## The pictures (on this branch only)
