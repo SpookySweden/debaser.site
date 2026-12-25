@@ -30,6 +30,7 @@ import { createHelper, nebulaThread, type Block, type Helper, type Less } from '
 import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, putSheet, shownAt, TILE_REACH, turnInto, WHICH, within, wornBy, fireOf, type Fire, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
 import { expOf, insideAt, nearAt, OWN, paleAt } from './march';
+import { sheetIn } from './sheets';
 import { grainsIn, mixedAir, throughAir, TIMES, warmed, type Air, type Ball } from './air';
 
 /** THE SWITCH: star-birth and dark clouds in place of the galaxy's old coloured gas. (ON: Luke, 2026-12-24: "the nebula may go live, the pictures sent yesterday were great". Off again: `false` here, and the line for `0.3/burning/gulf/still` back in `Temp/omega-laws/known.cjs`.) */
@@ -679,7 +680,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const whole = gives || held.bare || held.sheet.length !== w * h || held.wide !== w || swing + slide > ROWS.more || dt >= 0.1;
   const turns = begun && !whole ? held.turns : wants;
   const from = begun ? held.row + 1 : 0;
-  if (held.sheet.length !== w * h) held.sheet = new Int32Array(w * h);
+  if (held.sheet.length !== w * h) held.sheet = sheetIn(0, w * h).fill(0);
   Object.assign(held, { wide: w, swing, was: { ...camera }, turns, row: whole || behind ? turns - 1 : from });
   const { sheet } = held;
   // (STANDING AT A STAR the view goes slowly round it. By the near gas that is quicker than a flight, and it is none: nobody rolls, so there it is drawn as fine as it is, and its helper works on. Only where a cloud is met in the new ways.)
@@ -782,8 +783,8 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const over = (to: Int32Array, much: number, one: (to: Int32Array) => void, two: (to: Int32Array) => void, box: Box = [0, w, 0, h]): void => {
     if (much >= 1) return two(to);
     if (much <= 0) return one(to);
-    const other = spare(nested, w * h);
     nested += 1;
+    const other = sheetIn(nested, w * h);
     for (const [first, every] of rows) for (let j = first; j < box[3]; j += every) if (j >= box[2]) other.set(to.subarray(j * w + box[0], j * w + box[1]), j * w + box[0]);
     one(to);
     two(other);
@@ -838,10 +839,6 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   tell([...clouds.values()], tick);
   return true;
 }
-
-/** Sheets to lay a second picture on while one gives way to another. */
-const SPARES: Int32Array[] = [];
-const spare = (n: number, size: number): Int32Array => (SPARES[n]?.length === size ? SPARES[n] : (SPARES[n] = new Int32Array(size)));
 
 /** The clouds a sun may be behind, listed once a picture. */
 function dustyNow(views: readonly View[], round: View, camera: Camera, w: number, h: number): Dusty[] {
