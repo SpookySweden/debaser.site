@@ -2,7 +2,9 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), { drawStars, edgeOf, stat } = require('./stars.cjs'), ROOT = path.join(__dirname, '..', '..');
 const PLANT = ['starfieldplus/hearth-live.ts', '      drawGrainsIn(pixels,', '      if (globalThis.__inside) globalThis.__inside(pixels, w, h, camera, unit, look, share * deep, ask.ground); else drawGrainsIn(pixels,'];
-const settings = (age, set) => ({ many: age === 'old' ? 36 : 26, old: 1, blue: 1.3, heart: 7000, rags: 0.6, ragsBy: [0, 0.5, 1, 1], level: [2.6, 1.9, 1.1, 0.7, 0.5, 0.35], bright: 1, least: 0.2, few: 3, edge: [1.1, 2.4], glow: [1.6, 3.4], most: 0.8, look: { cold: [0.3, 0.1], blue: [1, 0.8], dust: [0.7, 1.9], old: [0.27, 0.16], heart: age === 'old' ? 0.4 : 0.7 }, ...set });
+/** The rags are the gas's own, seen from among it: from above, the disc's own clouds are what one sees. (`low`: how high over the disc they go, in radii.) */
+const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const settings = (age, set) => ({ many: age === 'old' ? 36 : 26, old: 1, blue: 1.3, heart: 7000, rags: 0.6, ragsBy: [0, 0.5, 1, 1], low: [0.03, 0.09], level: [2.6, 1.9, 1.1, 0.7, 0.5, 0.35], bright: 1, least: 0.2, few: 3, edge: [1.1, 2.4], glow: [1.6, 3.4], most: 0.8, look: { cold: [0.3, 0.1], blue: [1, 0.8], dust: [0.7, 1.9], old: [0.27, 0.16], heart: age === 'old' ? 0.4 : 0.7 }, ...set });
 function putOn(me, g, age, O) {
   const Z = me.L('starfieldplus/posts-haze.ts'), CSS = fs.readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8'), D = (n) => { const x = new RegExp('--dye-' + n + ':\\s*#([0-9a-fA-F]{6})').exec(CSS)[1]; return [0, 2, 4].map((k) => parseInt(x.slice(k, k + 2), 16)); };
   const INKS = age === 'old' ? { old: ['butter', 'butter', 'amber', 'apricot', 'apricot', 'tangerine', 'tangerine', 'light-red', 'vellum', 'butter', 'apricot'].map(D), young: ['vellum', 'light-blue'].map(D) } : { old: ['vellum', 'butter', 'butter', 'apricot', 'tangerine', 'cream', 'white'].map(D), young: ['light-blue', 'lilac-white', 'white', 'light-blue'].map(D) };
@@ -11,7 +13,7 @@ function putOn(me, g, age, O) {
   globalThis.__inside = (px, w, h, camera, unit, look, share, ground) => {
     const map = look.lit ?? look.map, seen = Z.seenThrough;
     if (!map || !seen.sky) return;
-    edgeOf(px, w, h, seen, ground, O.glow, O.most * share, camera, unit, FOLDS, O.rags * share, O);
+    edgeOf(px, w, h, seen, ground, O.glow, O.most * share, camera, unit, FOLDS, O.rags * share * (1 - smooth(O.low[0], O.low[1], Math.abs(camera.y) / unit)), O);
     if (age === 'old') Z.drawGrainsIn(px, w, h, camera, unit, g.portrait.grains, SCALE, share * 0.8, 1);
     drawStars(px, w, h, camera, unit, { map, side: 256, box: 2.8, maps: 5, seed: look.seed & 0xffff, young: age === 'old' ? 0.08 : 1 }, seen, INKS, { ...O, bright: O.bright * share });
   };
