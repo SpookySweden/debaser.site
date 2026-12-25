@@ -43,13 +43,15 @@ export function StatusWords() {
   const smartOn = useStudio((state) => state.smartOn);
   const pixelSize = useStudio((state) => state.settings.pixelTools.size);
   const colour2 = useStudio((state) => state.colour2);
-  const pixel = useStudio((state) => state.project.pixel !== undefined);
+  const held = useStudio((state) => state.held);
+  const swapKey = [useActionKey('tool.swap'), useActionKey('px.swap')].find((key) => key !== '');
   const brush = getEngine().brushForTool(tool);
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-key text-ink" data-animate-status>
-      <span>{TOOL_WORD[tool]}</span>
+      {/* A key held down lends the pen another tool: said while it does. */}
+      <span data-animate-held={held ?? undefined}>{TOOL_WORD[held ?? tool]}</span>
       <span aria-label={`Colour ${colour}`} className="inline-block h-4 w-4 border-line border-ink" style={{ backgroundColor: colour }} />
-      {pixel && <span aria-label={`Second colour ${colour2}`} title="X SWAPS THEM" className="-ml-1 inline-block h-3 w-3 self-end border-line border-ink" style={{ backgroundColor: colour2 }} />}
+      <span aria-label={`Second colour ${colour2}`} title={swapKey === undefined ? undefined : `${swapKey} SWAPS THEM`} className="-ml-1 inline-block h-3 w-3 self-end border-line border-ink" style={{ backgroundColor: colour2 }} />
       {brush !== null && <span>{Math.round(brushes[brush].size)}</span>}
       {(tool === 'pxpencil' || tool === 'pxeraser' || tool === 'pxline' || tool === 'pxshade') && <span>{pixelSize}</span>}
       {!smartOn && <span className="bg-bubble-pale px-1 text-ink-bar">SMART OFF</span>}
@@ -119,9 +121,10 @@ export function useActionKey(id: string): string {
 const inBrackets = (key: string) => (key === '' ? '' : ` (${key})`);
 
 export function ToolsKey() {
+  const open = useStudio((state) => state.popup !== null);
   const key = useActionKey('tools.popup');
   return (
-    <button type="button" className={PLATE_MEDIUM} title={`${key === '' ? '' : `${key}, OR `}THE PEN'S RIGHT BUTTON`} onClick={toggleTools} data-animate-tools-key {...explain(`Opens the tool pop-up: tools, undo, colours and brush size${inBrackets(key)}.`, "The pen's right button opens it too, where the pen is.")}>
+    <button type="button" className={open ? PLATE_PRESSED : PLATE_MEDIUM} aria-pressed={open} title={`${key === '' ? '' : `${key}, OR `}THE PEN'S RIGHT BUTTON`} onClick={toggleTools} data-animate-tools-key {...explain(`${open ? 'Closes' : 'Opens'} the tool pop-up: tools, undo, colours and brush size${inBrackets(key)}.`, "It stays open while you draw. The pen's right button brings it to the pen.")}>
       [ TOOLS ]
     </button>
   );

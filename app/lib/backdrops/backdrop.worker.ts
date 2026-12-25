@@ -1,7 +1,10 @@
 import { GROWN_FIRE } from './starfieldplus/terrain/grown/fire';
 import { omegaDoor } from './cyclical/block-door';
+import { CYCLE_EPOCH } from './cyclical/cycle';
+import { CYCLICAL_CLOCK } from './cyclical/sim';
 import { fluidEngine } from './fluid/sim';
-import { LAND, sendForLand, type LandKey } from './fly-the-land';
+import { LAND, LAND_HOUR, type LandKey } from './fly-the-land';
+import { sendForLand } from './fly-the-land-send';
 import { byCard } from './last-hand-switch';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
@@ -144,6 +147,11 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       palette = message.palette;
       ground = message.ground;
       env = { w: message.w, h: message.h, pointer: null, solids: message.solids, random: Math.random };
+      if (message.land !== undefined && LAND.hand === null) {
+        // FLY THE LAND: over a prepared world, whose suns are alight in one hour of the clock.
+        const from = Date.now();
+        CYCLICAL_CLOCK.now = () => CYCLE_EPOCH + LAND_HOUR * 3_600_000 + Date.now() - from;
+      }
       if (!kept) state = engine.init(env, values);
       image = context.createImageData(message.w, message.h);
       pixels = new Uint32Array(image.data.buffer);
@@ -163,7 +171,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.solids !== undefined) env = { ...env, solids: message.solids };
       env.pointer = message.pointer;
       env.trail = message.trail;
-      if (LAND.hand !== null) state = LAND.hand.step(state, values, env);
+      if (LAND.hand !== null) state = LAND.hand.step(state, values, env, palette);
       for (let n = 0; n < message.steps; n += 1) {
         engine.step(state, values, env);
         // The way the pointer came is spent on the first step, as on the page.

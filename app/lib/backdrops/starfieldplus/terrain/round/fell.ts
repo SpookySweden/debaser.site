@@ -8,7 +8,7 @@ import type { CallUp } from './call-up';
 
 /** `rows`: eight a tree: where it stands (three), how high it is, how wide its crown, how thick at the foot (half), 1 where it lies already, one to spare. `of`: which tree each thing is of, by its place among the things as they came, one more than the tree's own number; nought: of none. */
 export type Trees = { rows: Float32Array; of: Uint16Array };
-type Moved = [number, number, number, 'dug' | 'falls' | 'lies'][];
+type Moved = [number, number, number, 'dug' | 'falls' | 'lies' | 'rock'][];
 export type Heap = { x: number; y: number; r: number; deep: number };
 /** How much of its root's ground may go before it falls; how many fall at once at the most (the rest wait a moment). */
 export const SHARE = 0.4;
