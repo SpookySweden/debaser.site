@@ -219,12 +219,20 @@ EXPORT("clouds") void clouds(i32 w, i32 h, i32 many) {
 EXPORT("whole") void whole_(i32 w, i32 h) { const i32 w4 = (w + 3) >> 2, h4 = (h + 3) >> 2; for (i32 y = 0; y < h4; y += 1) for (i32 x = 0; x < w4; x += 1) if (!SHONE[y * w4 + x]) for (i32 r = 0; r < 4; r += 1) { const i32 at = ((y * 4 + r) * w4 + x) * 4; PUT(ROSE + at, F(0)); PUT(BLUE + at, F(0)); } }
 /** Over the picture: what lies behind dimmed, and the light in fifteen steps of the page's 4 x 4 pattern. */
 static const f32 PAT[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
+/** Three colours of four dots, each a whole number that may run over, packed (what is over the top is the top). */
+static inline V packed(V r, V g, V b) { const V rg = wasm_i16x8_narrow_i32x4(r, g), ba = wasm_i16x8_narrow_i32x4(b, wasm_i32x4_const_splat(255)), all = wasm_u8x16_narrow_i16x8(rg, ba); return wasm_i8x16_shuffle(all, all, 0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15); }
 EXPORT("lay") void lay(i32 w, i32 h, u32 ground) {
-  const i32 st = (w + 3) & ~3; const V low = wasm_i32x4_const_splat(255), full = wasm_i32x4_const_splat((i32)0xff000000), G = wasm_i32x4_splat((i32)ground); const f32 light = P[13];
+  const i32 st = (w + 3) & ~3; const V low = wasm_i32x4_const_splat(255), G = wasm_i32x4_splat((i32)ground); const f32 light = P[13]; const V soil[3] = {F(P[16]), F(P[17]), F(P[18])}, rosy[3] = {F(P[19]), F(P[20]), F(P[21])}, bluish[3] = {F(P[22]), F(P[23]), F(P[24])};
   for (i32 y = 0; y < h; y += 1) { const V pat = MUL(ADD(LOAD(PAT + (y & 3) * 4), F(0.5f)), F(1 / 16.0f)); u32 *row = PIX + y * st;
     for (i32 x = 0; x < w; x += 4) { const i32 i = y * st + x; const i32 on = SHONE[(y >> 2) * (st >> 2) + (x >> 2)]; const V t = LOAD(T + i), ro = on ? MUL(LOAD(ROSE + i), F(light)) : F(0), bl = on ? MUL(LOAD(BLUE + i), F(light)) : F(0); const V lit = wasm_f32x4_gt(ADD(ro, bl), F(0.004f)); if (!wasm_v128_any_true(wasm_v128_or(lit, wasm_f32x4_lt(t, F(0.996f))))) continue;
 #define STEPS(v) MUL(wasm_f32x4_floor(ADD(MUL(v, F(15)), pat)), F(1 / 15.0f))
-      const V r = STEPS(ro), b = STEPS(bl), was = LOAD(row + x), under = SEL(G, was, wasm_i32x4_eq(was, F(0))), hid = SUB(F(1), t), through[3] = {MUL(F(0.5f), ADD(t, wasm_f32x4_sqrt(t))), t, MUL(F(0.5f), ADD(t, MUL(t, t)))} /* (Dust lets red through before blue: what shines behind it browns, and before black sky it is black.) */;
-#define ONE_(k, shift) wasm_i32x4_min(low, down(ADD(ADD(MUL(wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(under, shift), low)), through[k]), MUL(hid, F(P[16 + k]))), ADD(ADD(MUL(r, F(P[19 + k])), MUL(b, F(P[22 + k]))), F(0.5f)))))
-      PUT(row + x, wasm_v128_or(wasm_v128_or(full, ONE_(0, 0)), wasm_v128_or(wasm_i32x4_shl(ONE_(1, 8), 8), wasm_i32x4_shl(ONE_(2, 16), 16)))); } }
+      const V was = LOAD(row + x), under = SEL(G, was, wasm_i32x4_eq(was, F(0))), hid = SUB(F(1), t), through[3] = {MUL(F(0.5f), ADD(t, wasm_f32x4_sqrt(t))), t, MUL(F(0.5f), ADD(t, MUL(t, t)))} /* (Dust lets red through before blue: what shines behind it browns, and before black sky it is black.) */;
+#define ONE_(k, shift) down((ADD(ADD(MUL(wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(under, shift), low)), through[k]), MUL(hid, soil[k])), LIGHT_(k))))
+      /* (Most squares have dark clouds alone.) */
+      if (!on) {
+#define LIGHT_(k) F(0.5f)
+        PUT(row + x, packed(ONE_(0, 0), ONE_(1, 8), ONE_(2, 16))); continue; }
+#undef LIGHT_
+#define LIGHT_(k) ADD(ADD(MUL(r, rosy[k]), MUL(b, bluish[k])), F(0.5f))
+      const V r = STEPS(ro), b = STEPS(bl); PUT(row + x, packed(ONE_(0, 0), ONE_(1, 8), ONE_(2, 16))); } }
 }
