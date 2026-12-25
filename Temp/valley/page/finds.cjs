@@ -1,0 +1,12 @@
+// DOES THE PAGE FIND ITS RUNG? Cards of several strengths are played to it (the drawing itself is taken out; the time a picture takes is told by rung, as cost.cjs found it): where it comes to rest, in how many pictures, how often it changed.   node Temp/valley/page/finds.cjs
+//   it must rest on the highest rung that takes no more than 12.5 ms (or on the last), change no more than four times, and stay there
+const { serve } = require('./serve.cjs'), { chromium } = require('playwright'), BY = [1, 0.28, 0.19, 0.16, 0.12];
+(async () => {
+  const s = await serve(), b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 700, height: 400 } }); let bad = 0; await p.goto(`http://localhost:${s.port}/?strong&place=airless`, { timeout: 90000 }); await p.waitForFunction(() => window.valley && window.valley.cam, null, { timeout: 110000 });
+  await p.evaluate((by) => { const v = window.valley; window.top_ = 6; window.frames = 0; v.C.clocked = true; v.draw = () => { window.frames += 1; v.stats.wait = 0; v.stats.unlaid = 0; v.stats.busy = false; v.stats.card = window.top_ * by[v.S.rung] * (0.94 + 0.12 * Math.random()); return null; }; }, BY); await p.keyboard.down('w');
+  for (const [name, top] of [['a strong card, 6 ms on the top rung', 6], ['one of 40 ms', 40], ['one of 100 ms, three times the small chip', 100], ['the small chip, 300 ms', 300]]) {
+    const r = await p.evaluate(async (t) => { const v = window.valley; v.S.rung = 2; v.rungs = []; window.top_ = t; v.S.W = v.S.W === 600 ? 480 : 600; /* (another size of cells: it begins its search anew) */ const f = window.frames; await new Promise((r2) => setTimeout(r2, 6000)); const n = v.rungs.length, at = v.S.rung; await new Promise((r2) => setTimeout(r2, 2500)); return { at, later: v.S.rung, n: v.rungs.length, way: v.rungs.slice(), first: n, frames: window.frames - f }; }, top);
+    let want = BY.findIndex((k) => k * top <= 12.5); if (want < 0) want = BY.length - 1; const ok = r.at === r.later && r.n <= 4 && (r.at === want || r.at === want + 1); if (!ok) bad += 1; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: rests on rung ${r.at + 1} (${(BY[r.at] * top).toFixed(1)} ms; the highest it could bear is ${want + 1}), by way of ${r.way.map((q) => q + 1).join(', ') || 'none other'}`);
+  }
+  await b.close(); s.close(); process.exitCode = bad ? 1 : 0;
+})();
