@@ -19,7 +19,7 @@ const SOON = 1.2;
 const MOMENTS = [4, 10, 20, 32.1, 44, 57];
 const PLANTS = {
   'a time counted from the opening': ['map:10:32.1', D, "    const t = clock / SPARK.life + j * 0.6180339;", "    const t = (clock - ((globalThis as any).OPENED ??= clock)) / SPARK.life + j * 0.6180339;"],
-  'a set in its place when it is made': ['map:10:32.1', D, 'late ? f : due];', 'f];'],
+  'a set in its place when it is made': ['map:10:32.1', D, 'if (waits && f >= due &&', 'if (waits &&'],
   'the field of the picture it was begun in': ['map:10:32.1', D, 'advance(alone, dots, bucket / MOMENTS, {', 'advance(alone, dots, ((globalThis as any).AT ?? 0) + bucket / MOMENTS + 0.0004 * Math.random(), {'],
   'the view of the opening kept': ['map:10:20', 'cyclical/sim.ts', 'export const RESTS = { on: true };', 'export const RESTS = { on: false };'],
   'a page that slept left behind': ['map:60:32.1', D, 'slept = follows(view)', 'slept = false && follows(view)'],
