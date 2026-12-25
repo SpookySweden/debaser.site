@@ -12,6 +12,7 @@
  * Every sun hangs on its place in the galaxy and on nothing else: no clock, no chance, no step of the wheel. Lengths are in the galaxy's own one (`unitOf`).
  */
 import { BOX, HEARTS, MAPS, SIDE, type Dress, type Heart } from './hearth';
+import { newFarCells } from './stages';
 import type { Camera } from './universe';
 
 export const STAYS = {
@@ -26,7 +27,7 @@ export const STAYS = {
    * How many of them a place has, by HEARTH's maps as they are and not as they are squeezed for the eye (so an arm has many times what the gap beside it has): for its old suns, those a while old, the young,
    * the births (each 1 on the whole of the disc); and the heart, by its own table.
    */
-  of: { old: 0.07, late: 0.09, young: 0.2, births: 0.12, heart: 1.2 },
+  of: { old: 0.095, late: 0.11, young: 0.2, births: 0.12, heart: 1.2 },
   /** Suns stand in clouds with gaps between, not like sand: so many of a size's squares to a cloud, and how much of them the clouds are. */
   cloud: 5,
   gaps: 0.85,
@@ -156,6 +157,8 @@ function within(by: number, at: number): void {
   else stretch[0] = Math.max(stretch[0], -at / by);
 }
 
+/** The cells they light in this picture: kept out of AFTERGLOW (`draw-last.ts`), as every far star's is, or while one glides on each near sun drags a dash behind it, and all of them together are rain. */
+export const staysCells = newFarCells(40_000);
 /** What the last picture had (the checks and the timings read it): how much of the light, of how many suns it asked where they are, how many it drew, how many sizes it dealt anew. */
 export const staysSeen = { share: 0, asked: 0, drawn: 0, dealt: 0 };
 
@@ -307,6 +310,7 @@ function deal(out: Kept, size: number, side: number, crowds: Crowds, ox: number,
  */
 export function drawStays(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, crowds: Crowds, inks: Uint32Array, cools: number, own: number, share: number, ground: number): void {
   Object.assign(staysSeen, { share, asked: 0, drawn: 0, dealt: 0 });
+  staysCells.count = 0;
   if (share <= 0) return;
   const [ox, oy, oz] = [camera.x / unit, camera.y / unit, camera.z / unit];
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
@@ -392,7 +396,13 @@ function someSuns(pixels: Uint32Array, w: number, h: number, mine: Kept, inks: U
     const p = lies & 255;
     const g = (lies >>> 8) & 255;
     const o = (lies >>> 16) & 255;
-    pixels[i] = (0xff000000 | ((B > o ? B : o) << 16) | ((G > g ? G : g) << 8) | (R > p ? R : p)) >>> 0;
+    const now = (0xff000000 | ((B > o ? B : o) << 16) | ((G > g ? G : g) << 8) | (R > p ? R : p)) >>> 0;
+    pixels[i] = now;
+    if (staysCells.count < staysCells.at.length) {
+      staysCells.at[staysCells.count] = i;
+      staysCells.colour[staysCells.count] = now;
+      staysCells.count += 1;
+    }
     drawn += 1;
   }
   return drawn;

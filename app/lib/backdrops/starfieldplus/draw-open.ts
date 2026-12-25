@@ -1,4 +1,5 @@
 /* OMEGA's picture, 1: the colours, the camera and the sizes every later part reads. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
+import { staysCells } from './light-stays';
 import { type EngineEnv, type Palette, dye, pixel, wheel } from '../engine';
 import type { Values } from '../knobs';
 import { quietSuns } from './body';
@@ -125,6 +126,7 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   const solids = env?.solids ?? [];
   if (truly('trails')) pointAt(state, env?.pointer ?? null);
   farCells.count = 0;
+  staysCells.count = 0;
   // C8, INSIDE AN UNLIT GALAXY (COSMOLOGY.md; OMEGA only): `starless` draws no sun, planet, ring or moon, but a small dim clump of
   // gas where each sun will be (the blueprint); `heart` (0 to 1) is the share of its full radius the giant hole is drawn and bends
   // the sky at: 0 before its well locks (none at all), 0.12 by the end of the rush, 1 once grown. Both missing: as it was.
