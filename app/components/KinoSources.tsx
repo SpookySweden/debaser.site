@@ -153,7 +153,9 @@ export function watchCount(sources: KinoSources | null): number {
 }
 
 /**
- * The WATCH key and, open, every way to watch the title: servers first, then free copies, then free services. Shut until asked
+ * The WATCH key and, open, every way to watch the title, best first (Luke, 2026-12-25: "all sources should be listed as options, ideally
+ * with the highest quality at the top, and my jellyfin always at top if its available"): his server, VidSrc (1080 lines), free copies,
+ * free services. `serversLast`: no server holds the episode picked, so what can play it goes above them. Shut until asked
  * for. Opening pushes the rest of the row down, a bend of "reveals take their space": keeping room for every line would leave a
  * hole in every row with the list shut. The key itself never moves. Shut, a playing video's box goes and it floats, whichever
  * kind of copy it is; back on the page with one playing, the list is open. `notice` shows open or shut: what a server just said.
@@ -162,7 +164,7 @@ export function watchCount(sources: KinoSources | null): number {
  * `beside` (Luke's list, 2026-11-14, M7 and M11): the row's other keys, on the WATCH key's own line after it, so the way to
  * pick a source comes first and the card is a line shorter. With no ways to watch they still draw, on a line of their own.
  */
-export function WatchList({ sources, title, audio, servers, serverCount = 0, startOpen = false, notice, beside, vidsrc }: { sources: KinoSources | null; title: string; audio: string | null; servers?: ReactNode; serverCount?: number; startOpen?: boolean; notice?: ReactNode; beside?: ReactNode; vidsrc?: { kinoTitle: KinoTitle; season?: number; episode?: number } }) {
+export function WatchList({ sources, title, audio, servers, serverCount = 0, serversLast = false, startOpen = false, notice, beside, vidsrc }: { sources: KinoSources | null; title: string; audio: string | null; servers?: ReactNode; serverCount?: number; serversLast?: boolean; startOpen?: boolean; notice?: ReactNode; beside?: ReactNode; vidsrc?: { kinoTitle: KinoTitle; season?: number; episode?: number } }) {
   const [open, setOpen] = useState(startOpen);
   const copies = sources?.free ?? [];
   // Sources arrive after the row is drawn, so a free copy still playing from before is only known now. Looked at once, the moment
@@ -173,10 +175,12 @@ export function WatchList({ sources, title, audio, servers, serverCount = 0, sta
     if (copies.some((copy) => floatingState().entry?.id === freeCopyPlayId(copy))) setOpen(true);
   }
   const services = offeredServices(sources?.watch);
-  const vidsrcAvailable = useVidsrcAvailable(vidsrc?.kinoTitle ?? null);
-  const vidsrcCount = vidsrcAvailable ? 1 : 0;
+  const vidsrcState = useVidsrcAvailable(vidsrc?.kinoTitle ?? null);
+  const vidsrcCount = vidsrcState === 'available' ? 1 : 0;
+  // Every way listed counts, and VidSrc only once it has said it has the title, so the number is never more than there is.
   const total = serverCount + copies.length + services.length + vidsrcCount;
-  if (total === 0) return beside ? <div className="mt-2 flex flex-wrap items-center gap-2">{beside}</div> : null;
+  const none = vidsrc && vidsrcState === 'unavailable' ? <p className="text-title font-bold text-ink">NO SERVER HAS THIS.</p> : null;
+  if (total === 0) return beside || none ? <div className="mt-2 flex flex-wrap items-center gap-2">{none}{beside}</div> : null;
   return (
     <div className="mt-2 flex flex-col items-start gap-2" data-watch>
       <div className="order-first flex flex-wrap items-center gap-2">
@@ -186,10 +190,11 @@ export function WatchList({ sources, title, audio, servers, serverCount = 0, sta
         {beside}
       </div>
       {notice ? <div className="-order-3">{notice}</div> : null}
-      {open ? servers : null}
-      {vidsrcAvailable && vidsrc ? (
+      {open && !serversLast ? servers : null}
+      {vidsrcState === 'available' && vidsrc ? (
         <VidSrcKey kinoTitle={vidsrc.kinoTitle} title={title} season={vidsrc.season} episode={vidsrc.episode} open={open} only={total === 1} />
       ) : null}
+      {open && serversLast ? servers : null}
       {copies.map((copy) => (
         <FreeCopyKeys key={`${copy.platform}:${copy.id}`} copy={copy} title={title} audio={audio} open={open} only={total === 1} />
       ))}

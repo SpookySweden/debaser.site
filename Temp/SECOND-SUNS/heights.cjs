@@ -5,7 +5,7 @@
  *   ... --shots [--only deep-one]                     the pictures, three abreast (main's, before, now), 480x270 each at two pixels a cell, into Temp/second-suns-shots
  *   ... --nights                                     pictures of the live ground by night, main's beside this one's: no moon, a moon to the right, a moon to the left
  * What it claims:
- *   OPEN     from 25 degrees up, over 30 degrees from the sun, the picture is main's cell for cell
+ *   OPEN     from 25 degrees up, over 30 degrees from the sun, the picture is cell for cell the one with EVENING off, both by today's code (till 2026-12-25 the other was the old commit's, ground and all, and every change of the land since then spoke in it)
  *   BLUE     at 60 degrees the open sky's mean is main's to 2 of 255
  *   EVENLY   from 80 degrees down to 6 the glow only grows, and no degree brings a jump
  *   EVENING  from 6 degrees down: close round the sun (15 degrees) it is the evening Luke said yes to, to 18 of 255, one of its glow's fourteen tones (before 2026-12-24 all of the sky was, to 2); with one's back to the sun it is main's sky, to 2: the gold is the sun's own light, and none is thrown there
@@ -96,13 +96,15 @@ function night(L, high, moon, on) {
   });
   return { ...out, world, right: place.right, g: place.g };
 }
+/** How many kinds of ground there are: the coloured half begins after them. (Written out as 27 till the land brought more.) */
+let KINDS = 0;
 const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
 /** How much lighter (percent) land is that leans toward `way` than land of the same kind that leans from it as much. */
 function sideOf(L, s, way, leans) {
   const kinds = new Map();
   s.px.forEach((c, i) => {
     const [x, y, z, biome] = s.at[i];
-    if (biome === 255 || biome % 27 <= 3 || i % 2 !== 0) return;
+    if (biome === 255 || biome % KINDS <= 3 || i % 2 !== 0) return;
     const key = `${x},${y},${z}`;
     if (!leans.has(key)) {
       const q = [x, y, z];
@@ -124,6 +126,7 @@ function sideOf(L, s, way, leans) {
 }
 function nightsOf(plant) {
   const now = load({ plants: plant === null ? [] : PLANTS[plant][2] });
+  KINDS = now.Biome.BIOMES;
   const [said, bad] = [[], []];
   const [east, right] = [new Map(), new Map()];
   for (const high of [-3, -6, -9, -12]) {
@@ -153,12 +156,14 @@ const apart = (a, b) => (a === null || b === null ? 0 : Math.max(...a.map((x, i)
 
 function look({ w, plant }) {
   if (w === null) return nightsOf(plant);
-  const now = load({ plants: plant === null ? [] : PLANTS[plant][2] });
+  // (The gold's own law: without the blue overhead, which has check-terrain-overhead.)
+  const now = load({ plants: [...(plant === null ? [] : PLANTS[plant][2]), ['overhead.ts', 'HIGH_AIR = { on: true', 'HIGH_AIR = { on: false']] });
   const was = load({ rev: WAS });
   const said = [];
   const bad = [];
   const fail = (claim, words) => bad.push(`${claim}: ${w.name}, ${words}`);
   const stays = [stay(was, w, false), stay(was, w, true), stay(now, w, true)];
+  const off = stay(now, w, false);
   for (const [i, { high, back }] of HOURS.entries()) {
     const three = stays.map((s) => s[i]);
     const lowest = w.suns === 2 ? high - 12 : high;
@@ -175,9 +180,12 @@ function look({ w, plant }) {
     const [m, b, n] = three.map(sky);
     said.push(`${w.name.padEnd(12)} ${String(high).padStart(3)} up ${back ? 'back' : 'sun '}  main ${m.map((x) => x.toFixed(0)).join('/').padEnd(11)}  before ${b.map((x) => x.toFixed(0)).join('/').padEnd(11)}  now ${n.map((x) => x.toFixed(0)).join('/').padEnd(11)}  away from it ${apart(open(three[0]), open(three[2])).toFixed(1)} off main's`);
     if (lowest >= 25) {
-      let others = 0;
-      three[0].px.forEach((c, i) => { if (three[0].off[i] > 30 && c !== three[2].px[i]) others += 1; });
-      if (others > 0) fail('OPEN', `${high} up${back ? ', back to it' : ''}: ${others} cells over 30 degrees from the sun are not main's`);
+      const others = [];
+      off[i].px.forEach((c, at) => { if (off[i].off[at] > 30 && c !== three[2].px[at]) others.push(at); });
+      // (Said, not claimed: how far today's picture is from the old commit's, the land included.)
+      const old = three[0].px.reduce((n, c, at) => n + Number(three[0].off[at] > 30 && c !== off[i].px[at]), 0);
+      if (old > 0) said.push(`${w.name} ${high} up${back ? ', back to it' : ''}: ${old} cells are not the old commit's, with EVENING off in both`);
+      if (others.length > 0) fail('OPEN', `${high} up${back ? ', back to it' : ''}: ${others.length} cells over 30 degrees from the sun are not as with EVENING off: ${others.slice(0, 3).map((at) => `${at % W},${Math.floor(at / W)} ${off[i].sky[at] === 1 ? 'sky' : 'ground or its edge'} ${(off[i].px[at] & 0xffffff).toString(16)} to ${(three[2].px[at] & 0xffffff).toString(16)}`).join('; ')}`);
     }
     if (high === 60 && apart(open(three[0]), open(three[2])) > 2) fail('BLUE', `60 up: the open sky is ${apart(open(three[0]), open(three[2])).toFixed(1)} of 255 off main's`);
     const close = (s) => mean3(s, (i) => s.sky[i] === 1 && s.off[i] < 15);

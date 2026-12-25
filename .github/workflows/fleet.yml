@@ -26,6 +26,8 @@ jobs:
     needs: plan
     strategy:
       fail-fast: false
+      # (Of the 40 for everybody no run has more than 16 at a time: a short proof before a push gets through beside whole suites, 2026-12-25.)
+      max-parallel: 16
       matrix:
         include: ${{ fromJson(needs.plan.outputs.jobs) }}
     name: ${{ matrix.name }}
@@ -41,14 +43,29 @@ jobs:
       # (Google's answers for the site's faces, kept: now and then it gives one Next can't read. Temp/google-fonts-ask.cjs says more.)
       NEXT_FONT_GOOGLE_MOCKED_RESPONSES: ${{ github.workspace }}/Temp/google-fonts.cjs
     steps:
-      - uses: actions/checkout@v5
+      # (Now and then GitHub's fetch hangs for good: twice on 25 December a job stood 30 and 40 minutes in it. It takes 45 seconds as a rule, but a healthy one once took 310: so four minutes, then once more
+      # with ten. Fails the second too, the job is red.)
+      - name: the code
+        id: code
+        uses: actions/checkout@v5
+        timeout-minutes: 4
+        continue-on-error: true
+        with:
+          # (The whole history, but of old commits no file until one is asked for: a check that reads one fetches it then. The second try takes everything, as before.)
+          fetch-depth: 0
+          filter: blob:none
+      - name: the code, a second try
+        if: steps.code.outcome != 'success'
+        uses: actions/checkout@v5
+        timeout-minutes: 10
         with:
           fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      # (Only looked for: main keeps them for everybody, fleet-packages.yml. What is kept on a throwaway branch nobody else ever sees.)
       - id: packages
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: node_modules
           key: packages-${{ runner.os }}-${{ hashFiles('package-lock.json') }}

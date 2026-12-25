@@ -8,11 +8,11 @@
 @import "./features/beatbox/theme/beatbox.css";
 @import "./features/beatbox/theme/tailwind.css";
 
-/* The fallback theme is light (TIGERBREAD CRUMB since 2026-12-01, R1201-34: `FALLBACK_THEME` in app/lib/ui/themes.ts; its
+/* The fallback theme is dark (OBSERVATORY since 2026-12-25, Luke's own preferences: `FALLBACK_THEME` in app/lib/ui/themes.ts; its
    colours are the generated block in app/theme/tokens.css), so the browser's own parts - a select's popup, the caret - are
-   drawn light before the boot script runs; the script writes the chosen theme's scheme over this. */
+   drawn dark before the boot script runs; the script writes the chosen theme's scheme over this. */
 :root {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 html {
@@ -490,9 +490,70 @@ html[data-omega-show] .cyclical-label {
   text-decoration: underline;
 }
 
+/* THE GALAXY'S MAP (PostNames.tsx): its words, each beside its own thing, in the site's inks with a black edge, so they read over any dot. The great suns and
+   the heart come first, the rest after them; all go in a sixth of a second. */
+.post-name {
+  position: absolute;
+  left: var(--post-x, 0);
+  top: var(--post-y, 0);
+  white-space: pre;
+  font-size: var(--text-map-name);
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--dye-vellum);
+  text-shadow:
+    var(--border-width-line) var(--border-width-line) 0 var(--dye-black),
+    calc(-1 * var(--border-width-line)) var(--border-width-line) 0 var(--dye-black),
+    var(--border-width-line) calc(-1 * var(--border-width-line)) 0 var(--dye-black),
+    calc(-1 * var(--border-width-line)) calc(-1 * var(--border-width-line)) 0 var(--dye-black);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 150ms linear, visibility 0s linear 150ms;
+}
+
+.post-name-sun {
+  color: var(--dye-gold);
+}
+
+.post-name-arm {
+  color: var(--dye-light-blue);
+}
+
+.post-name-dark {
+  color: var(--dye-light-red);
+}
+
+[data-post-names][data-up='yes'] .post-name-sun[data-placed='yes'],
+[data-post-names][data-up='yes'] .post-name-heart[data-placed='yes'] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 400ms linear;
+}
+
+[data-post-names][data-up='yes'][data-all='yes'] .post-name[data-placed='yes'] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 800ms linear;
+}
+
+[data-post-names][data-up='yes'] .post-name-sun[data-placed='yes'] {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.post-name-sun:hover {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-post-names] .post-name {
+    transition: none;
+  }
+}
+
 /* (The page filling the screen covers the sky, `backgroundCovered` in runtime.ts, and the names left standing with it.) */
 @media (min-width: 768px) {
-  html:is([data-site-fill='on'], :has([data-page-fill])):not([data-site-hidden='on'], [data-see-glass], [data-gate='up']) [data-storm-tags] {
+  html:is([data-site-fill='on'], :has([data-page-fill])):not([data-site-hidden='on'], [data-see-glass], [data-gate='up']) :is([data-storm-tags], [data-post-names]) {
     display: none;
   }
 }
@@ -1143,7 +1204,7 @@ html[data-backdrop='tile'] .aquarium-key {
    between the strips, its title line stands aside and the desk shows no margin, from `md` up as before. Laid out here, from the
    mark, rather than from classes React swaps in: the mark is written before the first paint, so a reload never draws the normal
    window first and then jumps (Luke, 2026-11-14). Unlayered, so it wins over the window's own size utilities. A page that fills by
-   itself (`SiteWindow`'s `fill`: the beat box, ANIMATE, the reader) carries the same sizes as classes and never reads the mark. */
+   itself (`SiteWindow`'s `fill`: the beat box, BROWSER, the reader) carries the same sizes as classes and never reads the mark. */
 @media (width >= theme(--breakpoint-md)) {
   html[data-site-fill='on'] [data-site-window='desk'] {
     padding: 0;
@@ -4312,6 +4373,11 @@ section[data-tv-in-keys] > .media-tv-hints [data-tv-hint='leaves'] {
   box-shadow: 0 0 0 var(--border-width-line) var(--color-ink);
 }
 
+/* Its window folded away: the same bar broken into dots, so it reads apart from open and from shut without its colour. */
+.dock-lit[data-on='folded'] {
+  background-image: repeating-linear-gradient(90deg, var(--color-accent-ink) 0 calc(var(--border-width-line) * 4), transparent 0 calc(var(--border-width-line) * 8));
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .dock-slot:hover .dock-tile:not(:active),
   .dock-tile:focus-visible:not(:active) {
@@ -4383,6 +4449,13 @@ section[data-tv-in-keys] > .media-tv-hints [data-tv-hint='leaves'] {
 .window-key:focus-visible {
   background-color: var(--key-ink, var(--color-accent-ink));
   color: var(--key-hover-ink, var(--color-paper));
+}
+
+/* The one key of a window's that wants finding: ANIMATE's FULL SCREEN (Luke, 2026-12-25: "like the usual one just a bit more
+   engaged"). The same tile, standing on the accent plate; pointed at, it fills as the others do. */
+.window-key-lit:not(:hover, :focus-visible, :active) {
+  background-color: var(--color-sun);
+  color: var(--color-ink-plate);
 }
 
 /* (Its keyboard ring is the house one every `.key` wears: check-focus-ring.) */

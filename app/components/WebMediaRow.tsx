@@ -238,6 +238,7 @@ export default function WebMediaRow({ item, titleId }: { item: WebStreamItem & {
         audio={contentLanguage(item)}
         vidsrc={vidsrcMediaProps}
         serverCount={media.copies.length}
+        serversLast={holders.length === 0}
         startOpen={kept !== undefined}
         // Into a stream room: the pick on the chosen server, as a sandboxed embed (SPEC-media-servers.md; Luke 2026-11-07); ALL as
         // one block. Then + LETTER. Both on the WATCH key's line (M7, M11).
@@ -430,7 +431,7 @@ export function KinoRow({ item, titleId, action }: { item: WebItem & { media: Me
         vidsrc={vidsrcProps}
         beside={
           <>
-            {action ?? (watchCount(sources) > 0 ? null : <p className="text-title font-bold text-ink">NO SERVER HAS THIS.</p>)}
+            {action ?? (watchCount(sources) > 0 || vidsrcProps ? null : <p className="text-title font-bold text-ink">NO SERVER HAS THIS.</p>)}
             {/* The rest behind the arrow, as on every MEDIA result (Luke, 2026-11-16). No server holds it: find a source for it
                 in a room (SPEC-media-servers.md; Luke 2026-11-07). Media tab only. */}
             {action === undefined ? (

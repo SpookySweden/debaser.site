@@ -1,0 +1,51 @@
+// THE VALLEY'S PAGE: feet, eyes and hands. A click takes the mouse (Escape gives it back): it looks round, W A S D or the arrows walk, Shift runs, a press digs where one looks. Q and E fly up and down, F puts one back on the
+// ground; the wheel is the hour; 1 2 3 the size of a cell; L shows the five levels in plain colours; T the times.
+module.exports = function walk(P, V, Q) {
+  const { L, land, S, stats, C } = P, { DEG, clamp, by, toSun } = V, $ = (id) => document.getElementById(id), canvas = $('ground'), keys = new Set();
+  const KW = P.land.W, home = KW.key === 'wet', first0 = home ? null : V.SCENES.visit.make(land)(0).cam, [x0, y0] = home ? by(L, 1404, 7.8) : [first0.x, first0.y], cam = { x: x0, y: y0, z: land.ground(x0, y0).z + 1.7, yaw: home ? 1.02 : first0.yaw, pitch: home ? -0.14 : first0.pitch, wide: 74, t: 0 }, digs = KW.flows; // (The spade knows ground beside running water: matter.cjs.)
+  let up = null, hour = Number(Q.get('hour') ?? { ice: 14.5, airless: 16, lava: 16.5, dry: 16, mats: 11 }[KW.key] ?? 13.5), held = false, digging = 0, tell = Q.has('times'), feet = cam.z;
+  const CELLS = [[384, 216], [480, 258], [600, 323], [1200, 646]]; let size = Number(Q.get('cells') ?? 2);
+  const fit = () => { const [W, H] = CELLS[size]; S.W = W; S.H = H; const k = Math.max(0.25, Math.min(innerWidth / W, innerHeight / H)), n = k >= 1 ? Math.floor(k * devicePixelRatio) / devicePixelRatio : k; canvas.style.width = `${W * n}px`; canvas.style.height = `${H * n}px`; };
+  // (The sun over a day at such a latitude: low in the east at six, half way up at noon in the south, low in the west in the evening.)
+  const sunAt = (h) => toSun(180 + (h - 12) * 14.2, Math.max(1.5, 52 * Math.cos(((h - 12) / 14.4) * Math.PI)));
+  const mistAt = (h) => (KW.flows ? clamp((8.6 - h) / 1.6, 0, 1) : 0); P.sunTo(sunAt(hour)); addEventListener('resize', fit); fit();
+  canvas.addEventListener('click', () => { if (!held) canvas.requestPointerLock?.(); }); document.addEventListener('pointerlockchange', () => { held = document.pointerLockElement === canvas; document.body.classList.toggle('held', held); if (!held) digging = 0; });
+  addEventListener('mousemove', (e) => { if (!held) return; cam.yaw -= e.movementX * 0.0022; cam.pitch = clamp(cam.pitch - e.movementY * 0.0022, -1.5, 1.4); }); addEventListener('mousedown', () => { if (held && digs) digging = performance.now(); }); addEventListener('mouseup', () => { digging = 0; });
+  let sunLate = 0; addEventListener('wheel', (e) => { hour = clamp(hour + Math.sign(e.deltaY) * 0.25, 5.5, 18.5); clearTimeout(sunLate); sunLate = setTimeout(() => P.sunTo(sunAt(hour)), 180); }, { passive: true });
+  addEventListener('keydown', (e) => { if (e.ctrlKey || e.metaKey || e.altKey) return; const k = e.key.toLowerCase(); keys.add(k); if (/^[1-4]$/.test(k)) { size = Number(k) - 1; fit(); } if (k === 'l') S.mode = S.mode === 1 ? 0 : 1; if (k === 't') tell = !tell; if (k === 'f') up = null; if (k.startsWith('arrow') || k === ' ') e.preventDefault(); }); addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase())); addEventListener('blur', () => keys.clear());
+  const HELP = `Click: look round with the mouse, press to dig.  N: the next world.  W A S D: walk, Shift: run.  Q, E: up and down, F: back to the ground.\nWheel: the hour.  1 to 4: how fine the cells are.  L: the five levels.  T: times.  Escape lets the mouse go.`.replace(digs ? '\u0000' : ', press to dig', ''); $('say').textContent = HELP; setTimeout(() => { if ($('say').textContent === HELP) $('say').textContent = ''; }, 14000);
+  let was = performance.now(), first = 0; const runs = [];
+  // THE PAGE RESTS whenever it can, for a card that draws as fast as it is able gets hot for nothing. Full speed only while the eye moves, hands dig, or land is still coming in; when nothing but grass and water moves, 30 pictures a second; when nothing at all
+  // can move (no wind, no water, nothing that glows), none; and when nobody looks (the tab is away, or another window has been in front for a while), none.
+  const alive = P.land.W.air > 0 && (P.land.W.life > 1 || P.land.W.flows || P.land.W.lava); let away = 0, last = '', drawnAt = 0, stillFor = 0; P.rest = { drawn: 0, asked: 0 };
+  addEventListener('blur', () => { away = performance.now(); }); for (const e of ['focus', 'mousemove', 'keydown', 'mousedown', 'wheel']) addEventListener(e, () => { away = 0; }, { passive: true }); document.addEventListener('visibilitychange', () => { was = performance.now(); });
+  /** Whether this picture is worth drawing. */
+  function worth(now) {
+    P.rest.asked += 1; if (document.hidden) return false; const seen = [cam.x, cam.y, cam.z, cam.yaw, cam.pitch].map((v) => v.toFixed(5)).join() + [S.W, S.rung, S.mode, hour, tell, keys.size].join(), moves = seen !== last || digging > 0 || stats.wait > 0 || stats.unlaid > 0 || C.waits() > 0 || P.helpers.waits() > 0 || Math.abs(feet - cam.z) > 0.001;
+    if (moves) stillFor = 0; else stillFor += 1; last = seen; if (moves || stillFor < 12) return true; if (away && now - away > 4000) return false; if (!alive) return false; return now - drawnAt > 31;
+  }
+  // THE PAGE FINDS ITS OWN RUNG (page.cjs, RUNGS): it begins on the middle one, asks the card how long its plain pictures take (those with nothing new laid by or shadowed in them), and goes down as far as it must and up as far as it may. What it had to leave once
+  // it does not try again until the cells change their size. A change of rung melts from the one into the other in half a second.
+  const soft = !Q.has('strong') && /swiftshader|llvmpipe|software|basic render/i.test(C.name), fixed = Q.has('rung') ? clamp(Number(Q.get('rung')) | 0, 0, P.RUNGS.length - 1) : null, SAVES = [1, 0.36, 0.2, 0.11, 0.06], MOST = 12.5, told = []; let top = 0, since = 0, sizeWas = ''; S.rung = fixed ?? (soft ? 4 : 2); if (soft) { size = Math.min(size, 0); fit(); }
+  const melt = document.createElement('canvas'); melt.style.cssText = 'position:fixed;inset:0;margin:auto;image-rendering:pixelated;pointer-events:none;opacity:0'; canvas.after(melt);
+  function onto(r) { if (r === S.rung) return; melt.width = canvas.width; melt.height = canvas.height; melt.style.width = canvas.style.width; melt.style.height = canvas.style.height; melt.getContext('2d').drawImage(canvas, 0, 0); melt.style.transition = 'none'; melt.style.opacity = 1; void melt.offsetWidth; melt.style.transition = 'opacity 0.5s linear'; melt.style.opacity = 0; S.rung = r; told.length = 0; since = 0; P.rungs ??= []; P.rungs.push(r); }
+  function climb() {
+    const now_ = `${S.W} ${S.looks}`; if (now_ !== sizeWas) { sizeWas = now_; top = 0; told.length = 0; } since += 1; if (fixed !== null || soft || since < 12) return;
+    // (A browser that will not say how long the card took is asked by the pace of its pictures: then the page only goes down.)
+    if (C.clocked) { if (stats.card === null || stats.card === climb.was || stats.busy) return; climb.was = stats.card; told.push(stats.card); } else told.push(runs.at(-1) > 21 ? 16 : 11); if (told.length < 14) return; const m = told.slice().sort((x, y) => x - y)[told.length >> 1]; told.length = 0;
+    if (m > MOST && S.rung < P.RUNGS.length - 1) { top = S.rung + 1; let r = S.rung + 1; while (r < P.RUNGS.length - 1 && (m * SAVES[r]) / SAVES[S.rung] > MOST) r += 1; onto(r); } else if (C.clocked && S.rung > top && (m * SAVES[S.rung - 1]) / SAVES[S.rung] < MOST * 0.8) onto(S.rung - 1);
+  }
+  function frame(now) {
+    requestAnimationFrame(frame); if (!worth(now)) { if (now - was > 90) was = now - 33; return; } drawnAt = now; P.rest.drawn += 1; const dt = Math.min(0.1, (now - was) / 1000); was = now; cam.t += dt; runs.push(dt * 1000); if (runs.length > 240) runs.shift();
+    const f = (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0), r = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0), v = (keys.has('shift') ? 6 : 1.8) * (up === null ? 1 : 1 + up / 4) * dt, l = Math.hypot(f, r) || 1;
+    if (f || r) { const nx = cam.x + ((Math.cos(cam.yaw) * f + Math.sin(cam.yaw) * r) / l) * v, ny = cam.y + ((Math.sin(cam.yaw) * f - Math.cos(cam.yaw) * r) / l) * v; const a = land.ground(cam.x, cam.y).z, b = land.ground(nx, ny).z; if (up !== null || b - a < v * 1.6 + 0.12) { cam.x = nx; cam.y = ny; } }
+    const lift = (keys.has('e') ? 1 : 0) - (keys.has('q') ? 1 : 0); if (lift) up = Math.max(0, (up ?? 0) + lift * dt * (3 + (up ?? 0) * 0.9)); if (up !== null && up <= 0.01 && lift < 0) up = null;
+    const g = land.ground(cam.x, cam.y).z + 1.7 + (up ?? 0); feet += (g - feet) * Math.min(1, dt * 9); if (Math.abs(g - feet) > 4) feet = g; cam.z = feet;
+    if (digging && now - digging > 0) { digging = now + 450; const p = P.meet(cam, 0, 0, 9); if (p) P.dig(p[0], p[1], [Math.sin(cam.yaw), -Math.cos(cam.yaw)]); }
+    // (Nothing halts the page: what the helpers have worked out is handed to the card a little at a time.)
+    C.hand(Math.max(2.5, dt * 150)); P.land_ready(); climb(now); S.ahead = clamp(Math.round(dt * 1000 / 16) * 2, 2, 40); /* (what a helper has done is only taken in between two pictures: the slower they come, the more it must have to go on with) */
+    cam.mist = mistAt(hour); P.draw(cam); if (!first && stats.wait === 0 && !stats.unlaid && C.waits() === 0) { first = performance.now(); P.first = first - P.begun; }
+    if (tell) { const m = runs.slice().sort((a, b) => a - b), at = (k) => m[Math.min(m.length - 1, Math.floor(m.length * k))].toFixed(1); $('tell').textContent = `${C.name}\ncard ${stats.card === null ? (C.clocked ? '...' : 'not told by this browser') : `${stats.card.toFixed(1)} ms`}   page ${stats.cpu.toFixed(1)} ms   from picture to picture ${at(0.5)} ms, one in twenty ${at(0.95)}, most ${at(1)}\n${(C.counts.tris / 1e6).toFixed(2)} million faces in ${C.counts.draws} lots   ${Math.round(C.bytes / 1e6)} MB   ${stats.wait} squares awaited\nmade in ${(P.made / 1000).toFixed(1)} s, whole picture after ${first ? ((first - P.begun) / 1000).toFixed(1) : '...'} s   rung ${S.rung + 1} of ${P.RUNGS.length}   hour ${hour.toFixed(2)}   ${cam.x.toFixed(0)}, ${cam.y.toFixed(0)}, ${(up ?? 0).toFixed(0)} m up`; } else if ($('tell').textContent) $('tell').textContent = '';
+  }
+  P.cam = cam; requestAnimationFrame(frame);
+};

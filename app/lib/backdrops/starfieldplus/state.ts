@@ -13,6 +13,7 @@ import type { Eye, Rungs } from './zoomfx';
 import type { Sky } from './starsky';
 import type { Governor } from './skydial';
 import type { Sky as StormSky, Storms } from './storms';
+import type { WorldWay } from './world-way';
 import type { Camera, Hole, StarSystem, Vec } from './universe';
 import { MOST_FREE_EVER, type Sandbox } from './powers';
 
@@ -380,6 +381,8 @@ export type Visit = {
   terrain?: TerrainView | null;
   /** OMEGA, a gas giant or an odd world (`giants.ts`): how far the camera is from its middle, in its radii. */
   deck?: number;
+  /** INTO A GAS WORLD (`gas/`): how high over the middle of its clouds the camera is, in its radii; under them, less than nothing. */
+  under?: number;
   /** OMEGA, a ringed giant rolled down to (`giants.ts` ringside): where the orbit goes so its ring stands open ahead. */
   ringside?: Ringside | null;
   /** The ESC climb remembered (`features.terrain` only): ESC in the air climbed to SKYLINE, so the next one leaves. */
@@ -391,6 +394,10 @@ export type Visit = {
   aside?: number;
   heading?: number;
   lean?: number;
+  /** NEAR WAYS: on the way to the planet followed by the wheel, or back out from it (`world-way.ts`). */
+  way?: WorldWay;
+  /** NEAR WAYS: the pitch the view is coming to in the gulf (a hand's drag ends it). */
+  level?: number;
   /** FOLLOW AN EYE WORLD (`flights.ts` keepEye): how fast the view turns and tips to keep up with it now (radians a second). */
   eye?: { turn: number; tip: number };
   /**
@@ -441,6 +448,8 @@ export type TerrainView = {
   late: number;
   /** OMEGA: how much time slows over this planet (`slowing`). */
   slowing: number;
+  /** NEAR WAYS: how long its day is with time at its own pace (seconds). */
+  day: number;
 };
 
 export type Pose = { x: number; y: number; z: number; yaw: number; pitch: number };

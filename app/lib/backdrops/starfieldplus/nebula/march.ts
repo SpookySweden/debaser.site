@@ -85,6 +85,13 @@ const sweptAt = (age: number): number => Math.exp(SWEPT.grows * Math.max(0, Math
  * (`warm`, and `blue` from 7500 to 11500 kelvin). From far off (`far`, in its own sizes: from the one on, from the other altogether) all its dust has the same light, `plain`, and more of it the farther it lies toward where most of the starlight comes from (`sided`), never less: on a small one the bright rim was a pale line drawn round a flat patch, and with one light for all of it (till 2026-12-24) a flat patch still.
  */
 export const SKYLIT = { much: 2000, heart: 0.28, born: 0.34, rim: 0.7, thick: 0.8, lumps: 1.1, side: 0.45, warm: 0.3, blue: 0.66, far: [2.5, 5.5], plain: 0.38, sided: 1.6 };
+/** How dark a dark cloud is, by how far off you are (its own sizes): what you stand close to you see into, so a large near one is paler than a small far one. */
+export const paleAt = (off: number): number => {
+  const t = Math.max(0, Math.min(1, (off - 1) / 4));
+  return 0.62 + 0.38 * t * t * (3 - 2 * t);
+};
+/** A dark one's own light is its dust's and goes with it as you come near, more than the dust does: by this power of it. */
+export const OWN = 2.6;
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
 export const NEAR = 0.62;
 /** How far the front's fine grain (finer than the block is kept) moves it. */

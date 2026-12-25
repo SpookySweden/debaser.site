@@ -1,7 +1,8 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
-import { backdropState, subscribeToBackdrop, type BackdropState } from '../../lib/ui/backdrop-slot';
+import { useEffect, useSyncExternalStore } from 'react';
+import { landAsked } from '../../lib/backdrops/fly-the-land';
+import { backdropState, subscribeToBackdrop, wearBackdrop, type BackdropState } from '../../lib/ui/backdrop-slot';
 import Aquarium from '../Aquarium';
 import Contained from '../Contained';
 import { omegaDoor } from '../../lib/backdrops/cyclical/block-door';
@@ -14,6 +15,7 @@ import CanvasBackdrop from './CanvasBackdrop';
 import CyclicalReadout from './CyclicalReadout';
 import OmegaBlock from './OmegaBlock';
 import SkySound from './SkySound';
+import PostNames from './PostNames';
 import StormTags from './StormTags';
 
 /**
@@ -47,6 +49,10 @@ export function StageBackdrop() {
 }
 
 export default function Backdrops() {
+  // FLY THE LAND: with its key in the address OMEGA is worn (never saved) for as long as this page is open.
+  useEffect(() => {
+    if (landAsked(window.location.search) !== null) wearBackdrop('cyclical');
+  }, []);
   return (
     <>
       <Contained name="the SAND background"><CanvasBackdrop engine={sandEngine} /></Contained>
@@ -56,6 +62,7 @@ export default function Backdrops() {
       <Contained name="the MYSTIFY background"><CanvasBackdrop engine={mystifyEngine} /></Contained>
       <Contained name="the OMEGA background"><CanvasBackdrop engine={omegaDoor} /></Contained>
       <Contained name="the storms' names"><StormTags /></Contained>
+      <Contained name="a galaxy's map"><PostNames /></Contained>
       <Contained name="OMEGA's corner words"><CyclicalReadout /></Contained>
       <Contained name="OMEGA's block"><OmegaBlock /></Contained>
       <Contained name="the sky's sound"><SkySound /></Contained>

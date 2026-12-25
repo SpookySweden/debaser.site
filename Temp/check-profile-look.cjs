@@ -67,6 +67,8 @@ const { THEMES } = require(from('ui/themes.js'));
 // The viewer's own choices, in this browser before anything loads.
 const OWN = { theme: THEMES[0].id, material: 'glass', backdrop: 'sand' };
 const WORN = { theme: THEMES[1].id, material: 'riso', backdrop: 'mystify' };
+// This viewer has APPLY THEME TO BACKDROPS ticked (it comes unticked since 2026-12-25), so a worn background wears the owner's theme.
+stored.set('debaser.backdrop.apply-theme.v1', 'on');
 stored.set('debaser.site.theme.v3', OWN.theme);
 stored.set('debaser.site.constitution.v2', OWN.material);
 stored.set('debaser.site.backdrop.v3', OWN.backdrop);

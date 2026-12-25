@@ -52,6 +52,8 @@ export const airBin = (mu: number): number => {
 export const KIND_AIR: Partial<Record<WorldKind, { day: [string, string, number]; low?: [string, string, number] }>> = {
   ocean: { day: ['royal-blue', 'light-blue', 0.4] },
   desert: { day: ['tangerine', 'sepia-paper', 0.5], low: ['light-blue', 'salmon', 0.45] },
+  drowned: { day: ['royal-blue', 'light-blue', 0.4] },
+  salt: { day: ['tangerine', 'sepia-paper', 0.5], low: ['light-blue', 'salmon', 0.45] },
   ice: { day: ['light-blue', 'white', 0.45] },
   volcanic: { day: ['flavine', 'ash', 0.5], low: ['tangerine', 'deep-red', 0.45] },
 };

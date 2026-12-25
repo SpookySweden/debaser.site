@@ -8,10 +8,11 @@
  *      before the first load (no flash of the old default), also when storage throws;
  *   2. "reset everyone": a browser holding an OLD choice (the `.v1` keys: TILE, the bright theme, the WHITE cursor, the old modules copy)
  *      lands on the new defaults, and a choice made after that is kept under the new key;
- *   3. the starting bar is FORUM, MEDIA, STREAM and MODULOS, with emerald / teal / rose as the hover colours;
+ *   3. the starting bar is PROJECTS, MEDIA, DOCS, STREAM, ANIMATE and MODULOS (Sweden's, 2026-12-25; it was FORUM, MEDIA, STREAM), with emerald / teal / rose as the hover colours;
  *   4. every key on the bar, whatever its colour, turns a word colour that reads (4.5:1) on the bar of every theme: the fallback included;
  *   5. a new profile starts with PROFILE COMMENTS and MY LISTENING on, and the other switches as before.
  *   R1201-34 (2026-12-01): sections 1, 1b, 2 and 2b hold Luke's look as the starting look and its one reset.
+ *   2026-12-25: his look now is OBSERVATORY, ORIGINAL and CYCLICAL OMEGA, with nobody's pick reset.
  *
  * Compiled fresh on every run:
  *   npx tsc app/lib/ui/theme-slot.ts app/lib/ui/cursor-slot.ts app/lib/ui/backdrop-slot.ts app/lib/ui/constitution-slot.ts app/lib/settings/settings-rules.ts app/lib/backdrops/store.ts app/lib/ui/modules.ts app/lib/ui/modules-slot.ts app/lib/profile/visibility.ts --rootDir app --outDir Temp/new-defaults-out --module commonjs --target es2020 --moduleResolution node --jsx react-jsx --skipLibCheck --esModuleInterop
@@ -67,39 +68,41 @@ function boot(script, throws = false, mixes = true, contrast = false) {
 }
 
 /* ------------------------------------------------------------------ 1. a browser with nothing stored */
-// Updated on purpose 2026-12-01 (R1201-34; Luke: "identify these preferances and default them for all users", "The look only",
-// "Everyone once"): the starting look is his, TIGERBREAD CRUMB, LIQUID GLASS and STARFIELDPLUS. The cursor stays PINK (not in "the look").
+// (2026-12-01, R1201-34; Luke: "identify these preferances and default them for all users", "The look only",
+// "Everyone once"): the starting look was his, TIGERBREAD CRUMB, LIQUID GLASS and STARFIELDPLUS. The cursor stays PINK (not in "the look").
+// And again 2026-12-25 (Luke, 2026-12-25: "make my accounts 'sweden' site preferances the default now"): OBSERVATORY, ORIGINAL,
+// CYCLICAL OMEGA. The keys stay, so a look somebody picked is kept.
 install();
 {
   const theme = fresh('lib/ui/theme-slot.js');
   const cursor = fresh('lib/ui/cursor-slot.js');
   const backdrop = fresh('lib/ui/backdrop-slot.js');
   const constitution = fresh('lib/ui/constitution-slot.js');
-  assert.equal(theme.FALLBACK_THEME.id, 'tigerbread-crumb', 'TIGERBREAD CRUMB is the fallback');
-  assert.equal(theme.THEMES[0].id, 'tigerbread-crumb', 'and first in the picker, so the list opens on what the site opens in');
-  assert.equal(backdrop.DEFAULT_BACKDROP, 'starfieldplus', 'the default background is STARFIELDPLUS');
-  assert.equal(backdrop.backdropState().id, 'starfieldplus');
-  assert.equal(constitution.DEFAULT_CONSTITUTION, 'glass', 'the default CONSTITUTION is LIQUID GLASS');
+  assert.equal(theme.FALLBACK_THEME.id, 'observatory', 'OBSERVATORY is the fallback');
+  assert.equal(theme.THEMES[0].id, 'observatory', 'and first in the picker, so the list opens on what the site opens in');
+  assert.equal(backdrop.DEFAULT_BACKDROP, 'cyclical', 'the default background is CYCLICAL OMEGA');
+  assert.equal(backdrop.backdropState().id, 'cyclical');
+  assert.equal(constitution.DEFAULT_CONSTITUTION, 'original', 'the default CONSTITUTION is ORIGINAL');
   const doc = root();
   backdrop.initBackdrop(doc);
   cursor.initCursor(doc);
   theme.initTheme(doc);
-  assert.equal(doc.dataset.backdrop, 'starfieldplus');
+  assert.equal(doc.dataset.backdrop, 'cyclical');
   assert.equal(doc.dataset.cursor, 'pink', 'the default cursor is still PINK');
-  assert.equal(doc.dataset.theme, 'tigerbread-crumb');
-  assert.equal(boot(backdrop.backdropBootScript())['data-backdrop'], 'starfieldplus', 'boot: the background is written before the first paint');
+  assert.equal(doc.dataset.theme, 'observatory');
+  assert.equal(boot(backdrop.backdropBootScript())['data-backdrop'], 'cyclical', 'boot: the background is written before the first paint');
   assert.equal(boot(cursor.cursorBootScript())['data-cursor'], 'pink', 'boot: the cursor is written before the first paint');
-  assert.equal(boot(theme.themeBootScript())['data-theme'], 'tigerbread-crumb', 'boot: the theme is written before the first paint');
-  assert.equal(boot(theme.themeBootScript())['data-scheme'], 'light', 'boot: and its light scheme');
-  assert.equal(boot(constitution.constitutionBootScript(), false, true)['data-constitution'], 'glass', 'boot: glass before the first paint');
+  assert.equal(boot(theme.themeBootScript())['data-theme'], 'observatory', 'boot: the theme is written before the first paint');
+  assert.equal(boot(theme.themeBootScript())['data-scheme'], 'dark', 'boot: and its dark scheme');
+  assert.equal(boot(constitution.constitutionBootScript(), false, true)['data-constitution'], 'original', 'boot: ORIGINAL before the first paint');
   assert.equal(boot(cursor.cursorBootScript(), true)['data-cursor'], 'pink', 'boot: storage that throws still gets PINK');
-  assert.equal(boot(backdrop.backdropBootScript(), true)['data-backdrop'], 'starfieldplus', 'boot: and STARFIELDPLUS');
-  assert.equal(boot(constitution.constitutionBootScript(), true, true)['data-constitution'], 'glass', 'boot: and glass');
-  console.log('  ok    nothing stored: STARFIELDPLUS, TIGERBREAD CRUMB, LIQUID GLASS, PINK, in the stores and in the head scripts');
+  assert.equal(boot(backdrop.backdropBootScript(), true)['data-backdrop'], 'cyclical', 'boot: and CYCLICAL OMEGA');
+  assert.equal(boot(constitution.constitutionBootScript(), true, true)['data-constitution'], 'original', 'boot: and ORIGINAL');
+  console.log('  ok    nothing stored: CYCLICAL OMEGA, OBSERVATORY, ORIGINAL, PINK, in the stores and in the head scripts');
 }
 
 /* ------------------------------------------------------------------ 1b. a browser that can't wear glass */
-// The plan (R1201-34, point 3): the default is glass, but what a browser that can't wear a material shows is still ORIGINAL (the
+// The plan (R1201-34, point 3): what a browser that can't wear a material shows is ORIGINAL (the
 // system's contrast colours on, or no colour mixing): the starting look must never leave such a browser on half a material.
 {
   const constitution = fresh('lib/ui/constitution-slot.js');
@@ -110,7 +113,7 @@ install();
   assert.equal(boot(constitution.constitutionBootScript(), false, false)['data-constitution'], 'original', 'boot: a stored choice it can\'t wear: ORIGINAL');
   stored.delete('debaser.site.constitution.v2');
   global.window.CSS = { supports: () => false };
-  assert.equal(constitution.wornConstitution('glass'), 'original', 'worn: the default it can\'t wear is ORIGINAL, not glass');
+  assert.equal(constitution.wornConstitution('glass'), 'original', 'worn: glass it can\'t wear is ORIGINAL');
   global.window.CSS = { supports: () => true };
   assert.equal(constitution.wornConstitution('glass'), 'glass', 'worn: a browser that can, wears glass');
   delete global.window.CSS;
@@ -137,13 +140,13 @@ stored.set('debaser-modules', JSON.stringify({ on: { docs: true, web: false }, c
   backdrop.initBackdrop(doc);
   cursor.initCursor(doc);
   theme.initTheme(doc);
-  assert.equal(doc.dataset.backdrop, 'starfieldplus', 'a browser that chose MYSTIFY is moved to STARFIELDPLUS, once');
+  assert.equal(doc.dataset.backdrop, 'cyclical', 'a browser that chose MYSTIFY is moved to CYCLICAL OMEGA, once');
   assert.equal(doc.dataset.cursor, 'pink', 'a browser that chose WHITE before 2026-11-16 is still on PINK');
-  assert.equal(doc.dataset.theme, 'tigerbread-crumb', 'a browser that chose NIGROSINE is moved to TIGERBREAD CRUMB, once');
-  assert.equal(boot(backdrop.backdropBootScript())['data-backdrop'], 'starfieldplus', 'boot: the old background choice is not read');
+  assert.equal(doc.dataset.theme, 'observatory', 'a browser that chose NIGROSINE is moved to OBSERVATORY, once');
+  assert.equal(boot(backdrop.backdropBootScript())['data-backdrop'], 'cyclical', 'boot: the old background choice is not read');
   assert.equal(boot(cursor.cursorBootScript())['data-cursor'], 'pink', 'boot: the old cursor choice is not read');
-  assert.equal(boot(theme.themeBootScript())['data-theme'], 'tigerbread-crumb', 'boot: the old theme choice is not read');
-  assert.equal(boot(constitution.constitutionBootScript(), false, true)['data-constitution'], 'glass', 'boot: the old CONSTITUTION choice is not read');
+  assert.equal(boot(theme.themeBootScript())['data-theme'], 'observatory', 'boot: the old theme choice is not read');
+  assert.equal(boot(constitution.constitutionBootScript(), false, true)['data-constitution'], 'original', 'boot: the old CONSTITUTION choice is not read');
   // And they can choose again, once: the choice is kept under the new key.
   backdrop.setBackdrop('tile');
   cursor.setCursor('white');
@@ -187,9 +190,9 @@ stored.set('debaser-modules', JSON.stringify({ on: { docs: true, web: false }, c
   const modules = fresh('lib/ui/modules-slot.js');
   assert.deepEqual(modules.modulesState(), { on: {}, colours: {} }, 'the old modules copy is not read: no ticks, no colours');
   modules.setModuleChoices({ on: { docs: true }, colours: { forum: 'violet' } });
-  assert.ok(stored.has('debaser-modules-v2'), 'a choice made after the reset is kept under the new key');
+  assert.ok(stored.has('debaser-modules-v3'), 'a choice made after the reset is kept under the new key');
   assert.deepEqual(fresh('lib/ui/modules-slot.js').modulesState(), { on: { docs: true }, colours: { forum: 'violet' } }, 'and read back');
-  console.log('  ok    the old modules copy is reset; a new choice is kept under debaser-modules-v2');
+  console.log('  ok    the old modules copy is reset; a new choice is kept under debaser-modules-v3');
 }
 
 /* ------------------------------------------------------------------ 3 and 4. the bar */
@@ -201,7 +204,8 @@ stored.set('debaser-modules', JSON.stringify({ on: { docs: true, web: false }, c
   const startOn = M.MODULES.filter((module) => M.moduleIsOn(module, choices)).map((module) => module.label);
   // (2026-11-20) COMIC joined the first visit's bar (SPEC-comic.md, Luke's answer 1A). Updated on purpose 2026-11-21 (Luke: "make comic
   // no longer always on"): it starts off again.
-  assert.deepEqual(startOn, ['FORUM', 'MEDIA', 'STREAM', 'MODULOS'], 'a first visit: FORUM, MEDIA, STREAM, and MODULOS at the end');
+  // Updated on purpose 2026-12-25 (Luke, 2026-12-25: "make my accounts 'sweden' site preferances the default now"): his bar, FORUM off.
+  assert.deepEqual(startOn, ['PROJECTS', 'MEDIA', 'DOCS', 'STREAM', 'ANIMATE', 'MODULOS'], "a first visit: Sweden's bar, MODULOS at the end");
   assert.equal(M.MODULES[M.MODULES.length - 1].key, 'modules', 'MODULOS is last');
   const colourOf = (label) => M.moduleColour(M.MODULES.find((module) => module.label === label), choices);
   assert.deepEqual([colourOf('FORUM'), colourOf('MEDIA'), colourOf('STREAM')], ['emerald', 'teal', 'rose'], 'green, light blue, reddish pink: the hover colours "Good morning" chose');
