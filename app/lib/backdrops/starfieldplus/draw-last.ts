@@ -20,10 +20,30 @@ import { BRACKET, BRACKET_LIGHT } from './framing';
 import { notInFront } from './hands-picks';
 import { flashing } from './inside';
 import { dustStands } from './nebula/live';
-import { NEAR_WAYS, bandNow, bandComes, bandGrains, bandInto, bandStep, skiesOf, dustInto, dustLeft, faintSheet, passingSuns, layFaint, newBand, newDust, spreadFaint, type Band, type Dust, type Faint } from './near-ways';
+import { NEAR_WAYS, bandNow, bandComes, bandGrains, bandInto, bandStep, skiesOf, dustInto, dustLeft, faintSheet, passingSuns, layFaint, newBand, newDust, spreadFaint, heartInto, dustGrains, dustPassing, type Band, type Dust, type Faint } from './near-ways';
+import { type Heart, heartTable, inksAt } from './hearth';
+import { unitOf } from '../cyclical/hearth-map';
+import type { Kind } from '../cyclical/layout';
 import type { StarState } from './state';
-import { gearOfSystem, sunIn } from './whereabouts';
+import { gearOfSystem, sunIn, visitTarget } from './whereabouts';
 
+/** NEAR WAYS: the heart of a galaxy so old, as HEARTH has it (a twelfth of a millisecond, and kept). */
+const HEARTS_KEPT = new Map<string, Heart>();
+let heartsOf: object | null = null;
+function heartOfAge(palette: Parameters<typeof dye>[0], giant: boolean, age: number): Heart {
+  const old = Math.round(age * 50) / 50, key = `${giant}|${old}`;
+  if (heartsOf !== palette) {
+    HEARTS_KEPT.clear();
+    heartsOf = palette;
+  }
+  let heart = HEARTS_KEPT.get(key);
+  if (heart === undefined) {
+    if (HEARTS_KEPT.size > 60) HEARTS_KEPT.clear();
+    HEARTS_KEPT.set(key, (heart = heartTable(inksAt((name) => dye(palette, name), old), giant ? 'giant' : 'disc', giant ? 1 : 0.25 + 0.17 * old)));
+  }
+  return heart;
+}
+const goalAt = { x: 0, y: 0, z: 0 };
 const NEAR = new WeakMap<StarState, { sheet: Faint | null; coarse: Faint | null; band: Band; dust: Dust }>();
 
 /**
@@ -81,7 +101,7 @@ export function drawLast(f: DrawBodies): void {
     let kept = NEAR.get(state);
     if (kept === undefined) NEAR.set(state, (kept = { sheet: null, coarse: null, band: newBand(), dust: newDust() }));
     const goal = state.systems[state.visit.system];
-    bandStep(kept.band, state.portrait.skyField(state.age), state.portrait.radius, goal.x, goal.y, goal.z, still, state.age);
+    bandStep(kept.band, state.portrait.skyField(state.age), state.portrait.radius, goal.x, goal.y, goal.z, still, state.age, (state.portrait.field as { readonly kind?: string } | undefined)?.kind === 'spiral');
     if (isIn > 0) comes = bandComes(kept.band, still);
   }
   bandNow.share = 0;
@@ -98,13 +118,10 @@ export function drawLast(f: DrawBodies): void {
       const sheet = (kept.sheet = faintSheet(kept.sheet, w, h));
       const coarse = (kept.coarse = faintSheet(kept.coarse, w, h, 8));
       const old = state.age ?? 0;
+      const kind = (state.portrait.field as { readonly kind?: Kind } | undefined)?.kind;
       // (The heart's gold: an old sun's own colour, of the dyes there are; its suns between that and red.)
       const gold = mix(dye(palette, 'tangerine'), dye(palette, 'vellum'), 0.42);
       const warm = mix(gold, sunColour(0.2, 0.2), 0.3);
-      if (NEAR_WAYS.band && state.portrait.skyField !== undefined && state.age !== undefined) {
-        // (Behind the clouds before it: their dust hides it, as it hides any light.)
-        for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * comes * isIn * (1 - 0.15 * old), warm, mix(sunColour(0.95, 0.7), white, 0.25), gold, dustStands(w, h));
-      }
       const k = f.visiting;
       if (NEAR_WAYS.dust && k >= 0 && k === f.rulerSun && state.visit?.heart === undefined) {
         const system = state.systems[k];
@@ -113,7 +130,20 @@ export function drawLast(f: DrawBodies): void {
         const heat = heatSeen(state, k, system.heat);
         const full = sunIn(state);
         const lived = livedBy(state);
-        dustInto(sheet, coarse, kept.dust, system, gearOfSystem(state, k, full), camera, w, h, system.x + off[k * 3] - camera.x, system.y + off[k * 3 + 1] - camera.y, system.z + off[k * 3 + 2] - camera.z, dustLeft(lived === null || lived.book.born[k] < 0 ? old * 200 : lived.f * 1200 - lived.book.born[k]), mix(sunColour(heat, (system.heat * 7.3) % 1, k), white, 0.5));
+        const [sx, sy, sz] = [system.x + off[k * 3] - camera.x, system.y + off[k * 3 + 1] - camera.y, system.z + off[k * 3 + 2] - camera.z];
+        const sunInk = mix(sunColour(heat, (system.heat * 7.3) % 1, k), white, 0.5);
+        dustInto(sheet, coarse, kept.dust, system, gearOfSystem(state, k, full), camera, w, h, sx, sy, sz, dustLeft(lived === null || lived.book.born[k] < 0 ? old * 200 : lived.f * 1200 - lived.book.born[k]), sunInk);
+        const away = Math.hypot(sx, sy, sz);
+        // (From near and inside its even light goes over into its own grains, and the nearest go by.)
+        dustGrains(pixels, w, h, coarse, kept.dust, camera, away, airy, still, isKept);
+        const goal = state.visit !== null && state.visit.planet >= 0 ? visitTarget(state, state.visit, goalAt) : null;
+        if (NEAR_WAYS.way) dustPassing(pixels, w, h, kept.dust, camera, sx, sy, sz, goal === null ? away : Math.hypot(goal.x - camera.x, goal.y - camera.y, goal.z - camera.z), airy, mix(sunInk, white, 0.3), isKept);
+      }
+      if (NEAR_WAYS.band && state.portrait.skyField !== undefined && state.age !== undefined) {
+        // (Behind the clouds before it: their dust hides it, as it hides any light.)
+        for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * comes * isIn * (1 - 0.15 * old), warm, mix(sunColour(0.95, 0.7), white, 0.25), dustStands(w, h));
+        // (And its heart, the one it has from outside.)
+        if (kind !== undefined && kind !== 'dwarf') for (const [one, part] of skiesOf(kept.band)) heartInto(sheet, one, heartOfAge(palette, kind === 'giant', old / 0.85), gcam, unitOf(kind, state.portrait.radius), w, h, part * comes * isIn, dustStands(w, h));
       }
       // (The suns one goes by on the way: over what is behind them.)
       if (NEAR_WAYS.way && state.portrait.skyField !== undefined && state.visit !== null && state.visit.heart === undefined && k >= 0) {
