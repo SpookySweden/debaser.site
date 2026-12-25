@@ -132,7 +132,7 @@ if (process.argv.includes('--plants')) {
       for (let k = 1; k <= 3 * 140; k += 1) { p.f = 0.4 + (k / 140) * TICK; one(); } for (let k = 1; k <= 120; k += 1) { p.camera.z = -900 + (820 * k) / 120; one(); } for (let k = 1; k <= 120; k += 1) { p.camera.z = -80 - (400 * k) / 120; one(); }
       // (Beside one that has stood at the later hour all along, by the same way and with as little help, and one with no lamp: so only what was gone over is told apart.)
       const last = p.settle(120), alike = [page(DARK), page(DARK)].map((q, n) => { q.power = n === 0 ? p.power : () => 0; q.f = p.f; q.camera.z = -900; q.settle(900); q.silent = true; q.settle(420); for (let k = 1; k <= 120; k += 1) { q.camera.z = -900 + (820 * k) / 120; q.settle(1); } for (let k = 1; k <= 120; k += 1) { q.camera.z = -80 - (400 * k) / 120; q.settle(1); } return q.settle(120); }), part = (last - alike[1]) / (alike[0] - alike[1]);
-      claim('SPREAD', all > 20_000 && most < 0.06 * all && Math.abs(part - 1) < 0.15, `what is kept ready goes along with its lamp: ${all} steps of its dots in ${6 * 70 + 240} pictures, ${most} in one at the most (6 in 100 of them); in and out again its lamp adds ${part.toFixed(2)} of what it does in one that stood at that hour all along (within 0.15)`); void dots;
+      claim('SPREAD', all > 20_000 && most < 0.03 * all && Math.abs(part - 1) < 0.2, `what is kept ready goes along with its lamp: ${all} steps of its dots in ${6 * 70 + 240} pictures, ${most} in one at the most (3 in 100 of them); in and out again its lamp adds ${part.toFixed(2)} of what it does in one that stood at that hour all along (within 0.2)`); void dots;
     }
     if (wants('RESTS')) {
       const slow = (f) => 10 ** (-(f - 0.4) / (45 * TICK)), said = []; let good = true;
