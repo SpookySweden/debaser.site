@@ -233,3 +233,6 @@ A group of sessions makes the system for all heights now: one land, layers on on
 
 ## 08:58Z: DON'T TAKE `digBlocks` (the quicker river's bed); if you have it, take it out
 It was handed on this morning as the same land to the last bit. That holds for single steps only: made from the top down by itself it breaks the river (some 82,000 of 193,800 cells wrong, green slabs over the water). `unhiddenLean` is right and stays. Any time you took with `digBlocks` on doesn't count. Word follows here when it is cured or withdrawn.
+
+## 09:02Z: new wishes for the look, with references; what they mean for the near ground
+**Fidelity without clutter:** rich where the eye rests, calm elsewhere; everything has to say something (what grows, what broke, where water ran), what says nothing goes. Squint at each picture: five or six clear shapes must be left. **Depth one can step into:** something near at one's feet, a drop, a floor below, walls behind, ranges behind those, each a sheet of air paler and bluer. **Rock in clear beds** with flat tops, broken along their joints, grass and trees on the edge. **Where wood, meadow, gravel and sand meet:** crisp edges with islands of the one in the other, thinning out by a reason; no blur, no salt and pepper. Trees in clumps, their own shadows long.
