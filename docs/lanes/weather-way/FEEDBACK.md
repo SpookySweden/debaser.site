@@ -7,3 +7,6 @@ Numbers and all ways tried: `docs/lanes/round-ground/TIMES.md`, "What clouds may
 3. **Leave out the coarse picture at first.** With four lights nearly every cell is asked twice: it saves 0.2 to 0.5 ms from 4 km and costs up to 0.7 more from 15.
 4. **Untried, and what I'd expect most from:** let your helper's map also say how high the highest cloud round about reaches, so that a look over clear land ends at once.
 `Temp/swift-ground/clouds-two.js` on `claude/think-swift-ground` has the words for the card (`look`, `coarse`, `fine`): a stand-in for the time, not for the cloud.
+
+## 12:17Z: decided
+**3 ms for everything, shade included,** from 4 to 15 km and while one falls through. The look comes first: begin with looks stepped through the cloud (24 near the deck, 12 from high up), for they are known to look like clouds; take the helper's "highest cloud round about" from the start. Faces are the second try: only if they stand beside the same aim, without teeth far off. Where this and the brief differ, this holds.
