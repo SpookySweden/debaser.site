@@ -30,7 +30,7 @@ export type Layers = readonly Layer[] & { depth?: number; rests?: readonly Rest[
 /** Galaxies in the picture: where (cells), how much light, how old they look (0 to 1) and how far off (map widths), five each. */
 export type Stars = { at: Float32Array; count: number };
 /** THE INKS OF THE FINER RUNS, out of the flat pictures they come from. By depth: from and to on the scale of thickness (doublings; even matter is 0), and how much of its own light the web has beside its galaxies. */
-export const STRAND = { thin: [-2.2, -2.2, -2.2, -1.8, -3.1, -4.6, -4.6], thick: [4.6, 4.6, 5.3, 6.2, 8, 7.6, 7.6], glow: [1, 1, 1, 1, 0.75, 0.42, 0.42], /** How much of the hot gas about ropes and knots, and of the light of the page's own galaxies. */ gas: [0.15, 0.15, 0.2, 0.7, 1, 1, 1], stars: [0.2, 0.2, 0.25, 0.35, 0.6, 0.8, 0.8], budget: 110_000 };
+export const STRAND = { thin: [-2.2, -2.2, -2.2, -1.8, -2.6, -4.6, -4.6], thick: [4.6, 4.6, 5.3, 6.8, 7, 7.6, 7.6], glow: [1, 1, 1, 1, 0.75, 0.42, 0.42], /** How much of the hot gas about ropes and knots, and of the light of the page's own galaxies. */ gas: [0.15, 0.15, 0.2, 0.7, 1, 1, 1], stars: [0.2, 0.2, 0.25, 0.35, 0.6, 0.8, 0.8], budget: 110_000 };
 const HEATS = Float32Array.from({ length: 256 }, (_, i) => 2 ** (BYTES.heat.from + i / BYTES.heat.steps));
 
 /** The sums as `web-paint.ts` has them, for where there is no kernel. */

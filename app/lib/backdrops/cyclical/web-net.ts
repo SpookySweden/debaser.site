@@ -104,8 +104,7 @@ export function laidOut(room: Room, net: number, cloth: Cloth, width: number, sh
     lo[i % 3] = Math.min(lo[i % 3], q[i]);
     hi[i % 3] = Math.max(hi[i % 3], q[i]);
   }
-  const dim = lo.map((v, c) => (hi[c] - v + 1) * r);
-  const first = lo.map((v) => v * r);
+  const dim = lo.map((v, c) => hi[c] - v + 1);
   const put = (list: Float32Array | Int32Array): number => {
     const at = room.take(list.byteLength);
     new Uint8Array(room.memory.buffer, at, list.byteLength).set(new Uint8Array(list.buffer, list.byteOffset, list.byteLength));
@@ -113,18 +112,15 @@ export function laidOut(room: Room, net: number, cloth: Cloth, width: number, sh
   };
   const parents = q.length / 3;
   const list = put(q);
-  const [F, D] = [put(Int32Array.from(first)), put(Int32Array.from(dim))];
-  const cells = dim[0] * dim[1] * dim[2];
-  const all = room.take(cells * 16);
-  const later = both ? room.take(cells * 16) : 0;
+  const ids = room.take(dim[0] * dim[1] * dim[2] * 4);
+  const all = put(dots);
+  const later = both ? put(on) : 0;
   const mark = room.mark();
-  const a = put(dots);
-  const b = on === dots ? a : put(on);
-  room.run.spread(a, b, both ? 0 : share, list, parents, r, F, D, all);
-  if (both) room.run.spread(a, b, 1, list, parents, r, F, D, later);
+  room.run.placed(list, parents, put(Int32Array.from(lo)), put(Int32Array.from(dim)), ids);
+  if (!both && share !== 0 && on !== dots) room.run.between(all, put(on), share, dots.length / 4, all);
   room.back(mark);
   const carrier = room.take(room.run.carrier_size());
-  new Int32Array(room.memory.buffer, carrier, 12).set([all, net, ...first, ...dim, ...NET.dim, r]);
-  new Float32Array(room.memory.buffer, carrier + 48, 2).set([(d * PER) / width, grown[0] + (grown[1] - grown[0]) * share]);
+  new Int32Array(room.memory.buffer, carrier, 13).set([all, net, ids, ...lo, ...dim, ...NET.dim, r]);
+  new Float32Array(room.memory.buffer, carrier + 52, 2).set([(d * PER) / width, grown[0] + (grown[1] - grown[0]) * share]);
   return { carrier, all, later, q: list, parents };
 }
