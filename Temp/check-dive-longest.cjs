@@ -21,6 +21,9 @@ function dive(dir) {
   const O = at('cyclical/dive.js'), S = at('cyclical/sim.js'), K = at('knobs.js'), E = at('engine.js'), { CYCLICAL_DEF } = at('cyclical/def.js');
   S.AUTO.on = false;
   at('cyclical/cosmology.js').SPREAD.on = false; // (The web's spreading apart moves the galaxy from under the wheel: check-cyclical-dive has it off as well.)
+  // (One hour for every run: at some there is no galaxy yet, or none any more. The one check-cyclical-dive has.)
+  const C = at('cyclical/cycle.js'), HOUR = C.CYCLE_EPOCH + 24 * (60 * 60_000) + Math.round(0.3 * (60 * 60_000));
+  S.CYCLICAL_CLOCK.now = () => HOUR;
   const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
   const v = K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: 0, colours: 'mix' });
   let seed = 7;
