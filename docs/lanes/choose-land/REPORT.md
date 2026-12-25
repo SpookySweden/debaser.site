@@ -13,7 +13,15 @@
 6. **The helpers are dear in memory:** at the most 110 finer squares (0.8 MB each) and 160 grown ones a helper, 130 MB or so each at worst; the page 40 finished squares, 30 MB. The card holds what it held. Two helpers, no third: they are 7 to 24 in 100 busy, 49 in the fast turn.
 7. **If a helper fails, the drawer goes back to its `source`,** and that must then have the finer squares itself. On the site nothing hands it any yet: nothing there reads this drawer.
 8. **The tree of pieces is never pruned.** Whoever walks round a world keeps every piece they have met (some hundred bytes each). It was so before; walks will grow long.
-9. **The ground lane's claim STILL is red on the joined code, and it isn't this lane's doing.** In the bare land, before the last easing, 604 cells in a million jump by over 8 steps at 160 m (200 allowed); the record's own branch without this lane has 674. It is its new rule, one kind to a cell: where an edge moves, a whole cell flips. As shown no cell goes over 8 steps, with or without. To be weighed by the record and the ground lane.
+9. **Three of the ground lane's claims are red on the joined code, and none by this lane's doing:** they are as red on the record's own branch (`8e52e8567`) without it. Before the record's fifth step came in all of them held here.
+
+   | Claim | allowed | the record alone | joined |
+   |---|---|---|---|
+   | STILL: cells of the bare land that jump, in a million, 160 m | 200 | 674 | 604 |
+   | DOOR: cells unlike the drawer's own through the site's door, 1.7 m | 19 | 104 | 126 |
+   | PLACES: between the corners over half a cell off, in 100, 160 m | 4 | 4.1 | 4.1 |
+
+   STILL and DOOR look like its new rule, one kind to a cell: where an edge moves by a hair, a whole cell flips. (As shown, after the last easing, no cell goes over 8 steps, with or without.) PLACES: the record's land has another best place to stand. For the record and the ground lane to weigh.
 10. The bench's helpers cost what the brief says they cost (6.5 ms a square). Here one took 3 to 5.
 
 ## The bar, as far as it is proved
@@ -64,4 +72,5 @@ The brief's own open point, 957 cells late in a turn, is nought.
 - `squares.ts`: `Node` (seven remembered things), `Skin` (moved here), `Square.side`, `Pick.out`, `pick`; `edgesOf` and `within` are new.
 - `Temp/check-round-ground.cjs`: three planted faults name lines that have moved (BUDGET, LOST, BEHIND); BEHIND's also takes out "whole at once where nobody saw it", which had come to hide it.
 - Not mine and joined by hand, where two lanes had changed the same lines: in `words.ts` and `round.ts` the ground lane's look by a skin's number, the shadow lane's light, and the record's third skin picture with its one kind to a cell. Looked at from three heights.
+- **A square's fields are handed on by a helper one by one** (`LandHand.goOn`). The record's new `cuts` had to be added there, or finer land would have lacked it without a word; the claim PIECES now fails when a square comes back without a field it had.
 - One commit of this branch carried the measuring page (29 MB) and trial pictures by mistake; the next took them out. They stay in the branch's history: whoever joins it to `main` may squash it.
