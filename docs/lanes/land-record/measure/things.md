@@ -9,10 +9,10 @@
 | G red-brown patch | grass > straw > grass | grass |
 | H the great river below | grass | grass |
 | I wood on the right | wood > grass > wood | wood > grass > wood > grass |
-| J left wall of the gorge | grass > wood | grass |
-| K right wall of the gorge | grass > wood > rock | grass > rock |
-| M the second river | grass > wood > grass | grass |
-| N wood on the left slope | grass > wood | grass |
+| J left wall of the gorge | grass > wood | grass > wood |
+| K right wall of the gorge | grass > wood > rock | grass > wood > rock |
+| M the second river | grass > wood > grass | grass > wood |
+| N wood on the left slope | grass > wood | grass > wood |
 | L the river one lands at | grass | grass |
 
-Changes of kind on the way: 12 before, 4 now.
+Changes of kind on the way: 12 before, 8 now.
