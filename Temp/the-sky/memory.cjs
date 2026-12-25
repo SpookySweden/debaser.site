@@ -12,20 +12,30 @@ const [what, ...rest] = process.argv.slice(2);
 const arg = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
 const next = path.join('node_modules', 'next', 'dist', 'bin', 'next'), sleep = (ms) => new Promise((go) => setTimeout(go, ms));
 const text = fs.readFileSync(path.join(__dirname, 'ways-ride.cjs'), 'utf8');
-const MARKS = { near: 'nearmark0', arms: 'armsmark0' };
+/** Every switch has a mark, so that one build has every combination of them in it. */
+const MARKS = Object.fromEntries(['near', 'arms', 'stays', 'gas', 'worlds', 'torn', 'map', 'cloud'].map((k) => [k, `${k}markoff0`]));
+const S = 'app/lib/backdrops/starfieldplus/', C = 'app/lib/backdrops/cyclical/';
+const SWITCHES = { near: [[`${S}near-ways.ts`, '  on: ']], arms: [[`${S}arms.ts`, 'ARMS = { on: '], [`${S}posts.ts`, 'POSTS = { on: ']], stays: [[`${S}light-stays.ts`, '  on: ']], gas: [[`${S}gas/way.ts`, 'GAS_WAY = { on: ']], worlds: [[`${S}true-worlds.ts`, '  on: ']], torn: [[`${C}torn.ts`, '  on: ']], map: [[`${S}posts.ts`, 'GALAXY_MAP = { on: ']], cloud: [[`${S}nebula/live.ts`, 'near: '], [`${S}nebula/live.ts`, 'inside: '], [`${S}nebula/live.ts`, 'dark: '], [`${C}road.ts`, 'CLOUD_ROAD = { on: ']] };
 const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
 for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${one}_DATA_SOURCE`] = 'mock';
 
+/** What each hand has of the picture, for `stretch.cjs`. */
+const ANY = '// eslint-disable-next-line @typescript-eslint/no-explicit-any\n    ';
+const PROBES = [
+  [`${S}draw-last.ts`, '  const banded = stepSkyBand(f);\n', `  const banded = stepSkyBand(f);\n  ${ANY}(globalThis as any).__seam = { band: banded, blooming, seam: bandNow.seam, hearth: f.hearth, stays: staysSeen.share, r: state.portrait?.radius, y: f.gcam.y, down: f.gcam.fy, along: farNow.along };\n`],
+  [`${S}draw-last.ts`, "import { staysCells } from './light-stays';\n", "import { staysCells, staysSeen } from './light-stays';\n"],
+];
 function build(copy) {
   if (!fs.statSync(path.join(copy, '.git')).isFile()) throw new Error('give it a throwaway git worktree, not the repo itself');
   process.chdir(copy);
-  const S = 'app/lib/backdrops/starfieldplus/';
-  for (const [f, name, mark] of [['near-ways.ts', null, MARKS.near], ['arms.ts', 'ARMS = { ', MARKS.arms], ['posts.ts', 'POSTS = { ', MARKS.arms]]) {
-    if (!fs.existsSync(S + f)) continue;
-    const t = fs.readFileSync(S + f, 'utf8'), from = `${name ?? '  '}on: false as boolean`;
-    if (t.split(from).length !== 2) throw new Error(`${f}: its switch has moved`);
-    fs.writeFileSync(S + f, t.replace(from, () => `${name ?? '  '}on: String(performance).startsWith('${mark}') as boolean`));
+  for (const [k, list] of Object.entries(SWITCHES)) for (const [f, name] of list) {
+    if (!fs.existsSync(f)) continue;
+    const at = fs.readFileSync(f, 'utf8'), from = [`${name}false as boolean`, `${name}false`].find((s) => at.split(s).length === 2);
+    // (A tree without this lane, or one that has the file but not yet the switch.)
+    if (from === undefined) { console.log(`no switch ${k} in ${f}`); continue; }
+    fs.writeFileSync(f, at.replace(from, () => `${name}String(performance).startsWith('${MARKS[k]}') as boolean`));
   }
+  for (const [f, from, to] of PROBES) if (fs.existsSync(f) && fs.readFileSync(f, 'utf8').split(from).length === 2) fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace(from, () => to));
   // THE WAYS' own probe, word for word: where the galaxy, its suns and its worlds stand.
   const taken = /import \{[^}]*\} from '\.\/hearth-live';/.exec(fs.readFileSync(`${S}draw-behind.ts`, 'utf8'))[0];
   const probe = text.slice(text.indexOf("const LIB = 'app/lib/backdrops/';"), text.indexOf('const env = {')).replaceAll("import { hearthNow } from './hearth-live';", () => taken);
@@ -110,11 +120,11 @@ function outside(root) {
   return got;
 }
 
-async function run(site, out) {
-  const on = arg('--on', '').split(',').filter(Boolean);
+/** The page, opened as the ride opens it, with those switches on: hands to look, roll and point with. */
+async function openPage(site, on, F = 0.4) {
   const by = await door(site, on);
   const { chromium } = require('playwright-core');
-  const [CELL, W, H, MINUTES, CYCLE, F] = [4, 600, 323, 180, 253, 0.4];
+  const [CELL, W, H, MINUTES, CYCLE] = [4, 600, 323, 180, 253];
   const dbg = 9300 + (process.pid % 600);
   const server = await chromium.launchServer({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--mute-audio', `--remote-debugging-port=${dbg}`] });
   const browser = await chromium.connect(server.wsEndpoint());
@@ -155,6 +165,12 @@ async function run(site, out) {
   };
   const roll = async (way) => { await page.mouse.wheel(0, way === 'in' ? -100 : 100); await settle(); };
   const point = async (at) => { if (at && Number.isFinite(at.x) && Number.isFinite(at.y) && (at.ahead === undefined || at.ahead > 0) && at.x > 3 && at.x < W - 3 && at.y > 3 && at.y < H - 3) { await page.mouse.move(at.x * CELL + 2, at.y * CELL + 2); return true; } return false; };
+  const shut = async () => { await browser.close(); await server.close(); by.close(); };
+  return { page, by, errors, root, heaps, inside, look, inGalaxy, act, settle, roll, point, shut, CELL, W, H };
+}
+async function run(site, out) {
+  const on = arg('--on', '').split(',').filter(Boolean);
+  const { page, by, errors, root, heaps, inside, look, inGalaxy, act, settle, roll, point, shut, W, H } = await openPage(site, on);
   const rows = [];
   let most = 0;
   const watch = setInterval(() => { most = Math.max(most, outside(root).tab); }, 1000);
@@ -210,12 +226,14 @@ async function run(site, out) {
   }
   clearInterval(watch);
   for (const e of errors) console.log('the page said:', e.slice(0, 300));
-  await browser.close(); await server.close(); by.close();
+  await shut();
   console.log('ok');
   process.exit(0);
 }
 
-if (what === 'build') build(path.resolve(rest[0]));
+module.exports = { openPage, sleep };
+if (require.main !== module) { /* asked for its hands alone */ }
+else if (what === 'build') build(path.resolve(rest[0]));
 else if (what === 'serve') { process.chdir(path.resolve(rest[0])); spawn(process.execPath, [next, 'start', '-p', rest[1]], { env, stdio: 'ignore' }); }
 else if (what === 'run') run(Number(rest[0]), path.resolve(rest[1])).catch((e) => { console.log('RED', e.stack); process.exit(1); });
 else throw new Error('build, serve or run');

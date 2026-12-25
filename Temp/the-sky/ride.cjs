@@ -2,7 +2,7 @@
  * THE SKY's ride, the same one every time: from a galaxy seen whole on the map to a world's first air and its ground, by the wheel alone, a still for every roll. THE WAYS' own ride (`Temp/WAYS/ride.cjs` on
  * `claude/the-ways-survey`), kept beside this file as it is there (`ways-ride.cjs`), with four things told to it: this machine's browser, a port, where to stop (at the ground, not out again), and which switches are on.
  *   On the fleet: NODE_USE_ENV_PROXY=1 node scripts/fleet.cjs THESKY --minutes 50 --keep Temp/shots -- "node Temp/the-sky/ride.cjs . Temp/shots --on all"
- *   Here:         node Temp/the-sky/ride.cjs <throwaway copy of the repo> <out folder> [--on all | none | near,gas,cloud] [--port 4601]
+ *   Here:         node Temp/the-sky/ride.cjs <throwaway copy of the repo> <out folder> [--on all | none | near,gas,cloud] [--port 4601] [--worlds gas]
  * It CHANGES the copy it is given (the switches, a probe): never the folder one works in.
  */
 const { spawnSync } = require('node:child_process');
@@ -50,5 +50,5 @@ fs.mkdirSync(path.join(copy, 'Temp/WAYS'), { recursive: true });
 fs.writeFileSync(path.join(copy, 'Temp/WAYS/ride.cjs'), ride);
 // (Google's answers for the site's faces, kept: now and then it gives one Next can't read, and nothing builds.)
 const fonts = [path.join(copy, 'Temp/google-fonts.cjs')].find((f) => fs.existsSync(f));
-const r = spawnSync(process.execPath, ['Temp/WAYS/ride.cjs', '--ride', arg('--ride', 'spiral-grown'), '--out', out, '--as', 'ride', '--minutes', '30'], { cwd: copy, stdio: 'inherit', env: { ...process.env, FLEET: '1', ...(fonts ? { NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fonts } : {}) } });
+const r = spawnSync(process.execPath, ['Temp/WAYS/ride.cjs', '--ride', arg('--ride', 'spiral-grown'), '--out', out, '--as', 'ride', '--minutes', '30', ...(arg('--worlds', '') === '' ? [] : ['--worlds', arg('--worlds')])], { cwd: copy, stdio: 'inherit', env: { ...process.env, FLEET: '1', ...(fonts ? { NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fonts } : {}) } });
 process.exit(r.status ?? 1);
