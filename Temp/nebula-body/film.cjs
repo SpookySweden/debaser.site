@@ -36,6 +36,7 @@ fs.mkdirSync(out, { recursive: true });
 const stills = (opt.stills ?? '').split(',').filter(Boolean).map(Number), cards = [];
 const film = stills.length > 0 ? null : fs.openSync(path.join(out, `${opt.name}.rgb`), 'w');
 let [n, kept, held] = [0, 0, null];
+const JUMPS = { was: null, all: [] };
 const row = Buffer.alloc(w * h * 3);
 const frame = (keep = true) => {
   if (held !== null) g.visit.yaw = held;
@@ -60,6 +61,8 @@ const frame = (keep = true) => {
     return;
   }
   const px = p.keep();
+  // (`jumps=1`: how many cells change much from one picture to the next, and what the clouds did in those that change far more than the ones beside them.)
+  if (opt.jumps === '1') { const light = (q) => 0.3 * (q & 255) + 0.59 * ((q >>> 8) & 255) + 0.11 * ((q >>> 16) & 255); let many = 0; if (JUMPS.was) for (let i = 0; i < px.length; i += 1) many += Number(Math.abs(light(px[i]) - light(JUMPS.was[i])) > 40); JUMPS.was = px.slice(); JUMPS.all.push({ many, seen: JSON.stringify({ ...Y.NEBULAE_SEEN, why: undefined }), say: Y.SAY?.() ?? '' }); }
   for (let i = 0; i < px.length; i += 1) { row[i * 3] = px[i] & 255; row[i * 3 + 1] = (px[i] >>> 8) & 255; row[i * 3 + 2] = (px[i] >>> 16) & 255; }
   fs.writeSync(film, row);
   kept += 1;
@@ -98,6 +101,7 @@ for (const star of (opt.stars ?? 'in,out').split(',')) {
   held = null;
 }
 fs.closeSync(film);
+JUMPS.all.forEach((q, k) => { const a = JUMPS.all[k - 1]?.many ?? 0, b = JUMPS.all[k + 1]?.many ?? 0; if (q.many > 300 && q.many > 1.6 * (1 + (a + b) / 2)) console.log(`JUMP ${opt.name} picture ${k} (${(k / 30).toFixed(2)} s): ${a} ${q.many} ${b} | ${q.seen} | ${q.say} || BEFORE ${JUMPS.all[k - 1]?.seen}`); });
 fs.writeFileSync(path.join(out, `${opt.name}.film.json`), JSON.stringify({ w, h, kept }));
 console.log(`${opt.name}: ${kept} pictures of ${w} x ${h}`);
 process.exit(0);
