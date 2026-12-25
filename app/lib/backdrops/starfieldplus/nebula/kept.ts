@@ -379,8 +379,9 @@ const scatter = <T extends Uint8Array | Int8Array>(into: T, seed: number, less: 
   return into;
 };
 const WHICH = scatter(new Uint8Array(SPREAD * SPREAD), 11, 0);
-const ASIDE_X = scatter(new Int8Array(SPREAD * SPREAD), 47, 128);
-const ASIDE_Y = scatter(new Int8Array(SPREAD * SPREAD), 83, 128);
+/** (`../last-gulf-lay.ts` reads by the same two.) */
+export const ASIDE_X = scatter(new Int8Array(SPREAD * SPREAD), 47, 128);
+export const ASIDE_Y = scatter(new Int8Array(SPREAD * SPREAD), 83, 128);
 /** Cells between two places worked out exactly along a row (between them, evenly: less than a tenth of a dot out). Places are whole numbers, `FINE` to a dot. */
 const RUN = 16;
 const FINE = 65536;

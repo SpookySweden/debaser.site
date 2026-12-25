@@ -115,9 +115,9 @@ function stream(t: Uint8Array, from: number, to: number, at: number, round: numb
     const long = Math.log(r) * 0.42;
     const a = foldsAt(t, long + shift, q * 0.55, shift);
     const b = foldsAt(t, long * 1.7 + 0.12 * a, q * 1.9 + shift, 0.4 + shift);
-    out.red = 1.86 * much * (0.3 + 1.5 * b * b);
-    out.blue = 0.43 * much;
-    out.gas = 0.62 * much * a;
+    out.red = 1.05 * much * (0.16 + 1.25 * b * b);
+    out.blue = 0.26 * much * (0.4 + a);
+    out.gas = 0.5 * much * a;
   };
 }
 

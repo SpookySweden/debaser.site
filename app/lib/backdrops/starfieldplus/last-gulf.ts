@@ -22,7 +22,7 @@ export const gulfOn = (): boolean => LAST_GULF.on && HOLE_FAR.on && HOLE_FAR.way
 /** Earth to Sun, in light-years. */
 export const AU = 1 / 63241;
 /** A black hole's own radius for one sun's mass, in light-years. */
-const LY_PER_SUN = 3.1215e-13;
+export const LY_PER_SUN = 3.1215e-13;
 export const LY = LY_PER_UNIT;
 
 /**
@@ -59,12 +59,15 @@ export const SEEN = {
 } as const;
 
 /** How many of the crowd are shown (within four times as far as one is off): never more than so many, more where it is thickest, and right by the hole no more than there are. */
-export const CROWD = { most: 2200, thick: 1.5, near: 4, far: 90, share: 0.05, reach: 4 };
+export const CROWD = { most: 900, thick: 1.2, near: 4, far: 90, share: 0.12, reach: 4 };
 export function crowdAt(d: number): number {
   const thick = 1 + CROWD.thick * byRolls(d, CROWD.far * 3, CROWD.far) * byRolls(d, CROWD.near / 3, CROWD.near);
   const there = PLACES.crowd.within * CROWD.share * ((CROWD.reach * d) / PLACES.crowd.half) ** PLACES.crowd.power;
   return Math.min(CROWD.most * thick, there) * byRolls(d, 4200, 1200);
 }
+
+/** ...as a share of the most there ever are. */
+export const crowdShare = (d: number): number => crowdAt(d) / (CROWD.most * (1 + CROWD.thick));
 
 /** One roll. */
 const ROLL = 1.25;
@@ -159,7 +162,7 @@ function shellOf(g: Gulf, k: number): Float32Array {
  * its 1.2th power: of a shell a share as that power has it, the same ones always first. Shells no more in view are let go.
  */
 export function eachOfCrowd(g: Gulf, d: number, each: (x: number, y: number, z: number, warm: number, luck: number, light: number) => void): void {
-  const all = crowdAt(d) / (CROWD.most * (1 + CROWD.thick));
+  const all = crowdShare(d);
   if (all <= 0) {
     g.shells.clear();
     return;

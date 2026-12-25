@@ -59,6 +59,10 @@ export type BodyView = {
   haze?: number;
   /** How much of its detail a slow machine has time for (`CARE`, `grand.ts`: 1, down to its `least`); from outside, all of it always. */
   care?: number;
+  /** THE LAST GULF: the great hole too far off to be seen, but not its weight: where it is on the screen (cells from the middle, right and up), how far off, and the square of how wide (cells) it draws what is far behind it aside. */
+  aside?: { readonly x: number; readonly y: number; readonly off: number; readonly wide2: number };
+  /** ...and the last so many of the grains drawn go out one after another, each by its own light (0: none does). */
+  leaving?: number;
 };
 
 /**
@@ -476,7 +480,7 @@ type Pass = {
   readonly count: number; readonly seen: Uint32Array; readonly camera: Camera; readonly w: number; readonly h: number; readonly tw: number; readonly th: number; readonly hw: number;
   readonly x: Float32Array; readonly y: Float32Array; readonly z: Float32Array; readonly rank: Uint8Array; readonly light: Uint8Array; readonly heat: Uint8Array; readonly far: Uint8Array | undefined; readonly inkOf: Uint16Array;
   readonly shows: readonly number[]; readonly whites: readonly number[]; readonly tones: readonly number[]; readonly ground: number; readonly white: number; readonly groundRB: number; readonly groundG: number;
-} & { readonly [K in 'gone' | 'cx' | 'cy' | 'cz' | 'higher' | 'wheeling' | 'bend' | 'ex' | 'ey' | 'ez' | 'holeAt' | 'fx' | 'fy' | 'fz' | 'rx' | 'ry' | 'rz' | 'ux' | 'uy' | 'uz' | 'focal' | 'inView' | 'twins' | 'halfW' | 'halfH' | 'near' | 'near2' | 'whole' | 'whole2' | 'hotter' | 'hazeOf' | 'outside' | 'least1' | 'core2' | 'lane' | 'high' | 'dusk']: number } & { readonly [K in 'outward' | 'dusty' | 'hazy']: boolean };
+} & { readonly [K in 'gone' | 'cx' | 'cy' | 'cz' | 'higher' | 'wheeling' | 'bend' | 'ex' | 'ey' | 'ez' | 'holeAt' | 'fx' | 'fy' | 'fz' | 'rx' | 'ry' | 'rz' | 'ux' | 'uy' | 'uz' | 'focal' | 'inView' | 'twins' | 'halfW' | 'halfH' | 'near' | 'near2' | 'whole' | 'whole2' | 'hotter' | 'hazeOf' | 'outside' | 'least1' | 'core2' | 'lane' | 'high' | 'dusk' | 'asideX' | 'asideY' | 'asideOff' | 'aside2' | 'leaving']: number } & { readonly [K in 'outward' | 'dusty' | 'hazy']: boolean };
 /** So many words of `seen` at a time. */
 const WORDS = 16;
 /**
@@ -484,7 +488,7 @@ const WORDS = 16;
  * fast once and stays so. As one loop in `drawBody` it was made fast part way through, and thrown away at its end, picture after picture.)
  */
 function someGrains(pixels: Uint32Array, now: Pass, from: number, to: number): number {
-  const { count, far, gone, x, y, z, cx, cy, cz, higher, rank, wheeling, bend, ex, ey, ez, holeAt, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, inView, light, heat, twins, inkOf, shows, whites, tones, outward, halfW, halfH, near, near2, whole, whole2, dusty, tw, th, hw, hotter, hazy, hazeOf, outside, groundRB, groundG, w, h, camera, seen, ground, white, least1, core2, lane, high, dusk } = now;
+  const { count, far, gone, x, y, z, cx, cy, cz, higher, rank, wheeling, bend, ex, ey, ez, holeAt, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, inView, light, heat, twins, inkOf, shows, whites, tones, outward, halfW, halfH, near, near2, whole, whole2, dusty, tw, th, hw, hotter, hazy, hazeOf, outside, groundRB, groundG, w, h, camera, seen, ground, white, least1, core2, lane, high, dusk, asideX, asideY, asideOff, aside2, leaving } = now;
   let drawn = 0;
   for (let word = from; word < to; word += 1) for (let bits = seen[word]; bits !== 0; bits &= bits - 1) {
     const n = (word << 5) + 31 - Math.clz32(bits & -bits);
@@ -538,12 +542,28 @@ function someGrains(pixels: Uint32Array, now: Pass, from: number, to: number): n
     const depth = dx * fx + dy * fy + dz * fz;
     if (depth <= least1) continue;
     const scale = focal / depth;
-    const atX = halfW + (dx * rx + dy * ry + dz * rz) * scale;
-    const sx = Math.floor(atX);
+    let atX = halfW + (dx * rx + dy * ry + dz * rz) * scale;
+    let sx = Math.floor(atX);
     if (sx < 0 || sx >= w) continue;
-    const atY = halfH - (dx * ux + dy * uy + dz * uz) * scale;
-    const sy = Math.floor(atY);
+    let atY = halfH - (dx * ux + dy * uy + dz * uz) * scale;
+    let sy = Math.floor(atY);
     if (sy < 0 || sy >= h) continue;
+    if (aside2 > 0 && depth > asideOff) {
+      // (As a lens does, `last-gulf-draw.ts` `find`: straight out from the hole, the less the farther aside.)
+      const px = atX - asideX;
+      const py = atY - asideY;
+      const q2 = px * px + py * py;
+      const e2 = aside2 * (1 - asideOff / depth);
+      if (q2 < e2 * 1000) {
+        const q = Math.sqrt(q2) || 1e-6;
+        const by = (q + Math.sqrt(q2 + 4 * e2)) / 2 / q;
+        atX = asideX + px * by;
+        atY = asideY + py * by;
+        sx = Math.floor(atX);
+        sy = Math.floor(atY);
+        if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
+      }
+    }
     const d2 = dx * dx + dy * dy + dz * dz;
     if (d2 < near2) continue;
     if (dusty) {
@@ -558,6 +578,7 @@ function someGrains(pixels: Uint32Array, now: Pass, from: number, to: number): n
     const ink = inCore && outside < 1 ? mix(own1, white, CORE.pale * (1 - outside) * (1 - Math.sqrt(Math.sqrt(off2 / core2)))) : own1;
     let fade = 1;
     if (d2 < whole2) fade = (Math.sqrt(d2) - near) / (whole - near);
+    if (leaving > 0 && count - n < leaving) fade *= (count - n) / leaving;
     // (Bent round the hole, there is as much more of its light as it is drawn out.)
     if (hazy && n % hazeOf === 0) {
       const t = ((sy / TILE) | 0) * tw + ((sx / TILE) | 0);
@@ -746,7 +767,7 @@ export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Came
   const hazeOf = count > 6000 ? HAZE_OF : 1;
   // (Only those of the lumps of them that may be in view, in their own order; from outside, where some stand higher, all.)
   const seen = seenGrains(grains, count, outside > 0 ? null : { camera, w, h, wheeling, c: wheelC, s: wheelS, bend: bend > 0, inView, outward, twins, least: least1 });
-  const now: Pass = { count, far, gone, x, y, z, cx, cy, cz, higher, rank, wheeling, bend, ex, ey, ez, holeAt, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, inView, light, heat, twins, inkOf, shows, whites, tones, outward, halfW, halfH, near, near2, whole, whole2, dusty, tw, th, hw, hotter, hazy, hazeOf, outside, groundRB, groundG, w, h, camera, seen, ground: view.ground, white: view.white, least1, core2: (CORE.reach * gulf) ** 2, lane: CORE.lane * gulf, high: CORE.high * gulf, dusk };
+  const now: Pass = { count, far, gone, x, y, z, cx, cy, cz, higher, rank, wheeling, bend, ex, ey, ez, holeAt, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, inView, light, heat, twins, inkOf, shows, whites, tones, outward, halfW, halfH, near, near2, whole, whole2, dusty, tw, th, hw, hotter, hazy, hazeOf, outside, groundRB, groundG, w, h, camera, seen, ground: view.ground, white: view.white, least1, core2: (CORE.reach * gulf) ** 2, lane: CORE.lane * gulf, high: CORE.high * gulf, dusk, asideX: halfW + (view.aside?.x ?? 0), asideY: halfH - (view.aside?.y ?? 0), asideOff: view.aside?.off ?? 0, aside2: view.aside?.wide2 ?? 0, leaving: view.leaving ?? 0 };
   for (let word = 0, words = (count + 31) >> 5; word < words; word += WORDS) drawn += someGrains(pixels, now, word, Math.min(words, word + WORDS));
 
   // The haze.

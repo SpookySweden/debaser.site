@@ -29,6 +29,7 @@ import { drawField, drawSmall, skyHour } from './nightsky';
 import { grandly } from './framing';
 import { ALL_ROUND, MOST_STARS, REPEAT, REPEAT_UP, SKY_KNOB_ONE, type StarState, num, wrap, holeTime } from './state';
 import { followedRadii, starsOf, sunIn } from './whereabouts';
+import { gulfAsks } from './last-gulf-draw';
 import { laidOn, overPage, PAGE } from './on-page';
 import { seenWays, waysOf } from './in-view';
 
@@ -262,11 +263,11 @@ const ARMS = { cool: 0.5, fade: 0.55, heat: [0.21, 0.51] } as const;
 type FarStars = {
   readonly state: StarState; readonly pixels: Uint32Array; readonly w: number; readonly h: number; readonly camera: Camera; readonly focal: number; readonly chosen: string; readonly black: number; readonly white: number;
   readonly fromSet: (tone: number) => number; readonly nightInk: (heat: number, tint: number) => number; readonly skyOn: boolean; readonly sky: Sky | null; readonly twinkle: number; readonly gasTwinkle: number;
-  readonly along: number; readonly picked: string; readonly seen: Uint32Array;
+  readonly along: number; readonly picked: string; readonly seen: Uint32Array; /** THE LAST GULF: where the hole's weight draws them aside (`body.ts` `aside`). */ readonly aside: ReturnType<typeof gulfAsks>['aside'];
 };
 /** The far stars of `seen`'s words `from` to `to`, `drawn` of them drawn already; says how many are now. (By itself, as `body.ts`'s `someGrains` is and for its reason.) */
 function someStars(now: FarStars, from: number, to: number, drawn: number): number {
-  const { state, pixels, w, h, camera, focal, chosen, black, fromSet, skyOn, sky, twinkle, gasTwinkle, along, picked, white, nightInk, seen } = now;
+  const { state, pixels, w, h, camera, focal, chosen, black, fromSet, skyOn, sky, twinkle, gasTwinkle, along, picked, white, nightInk, seen, aside } = now;
   let skyDrawn = drawn;
   for (let word = from; word < to; word += 1) for (let bits = seen[word]; bits !== 0; bits &= bits - 1) {
     const n = (word << 5) + 31 - Math.clz32(bits & -bits);
@@ -281,8 +282,17 @@ function someStars(now: FarStars, from: number, to: number, drawn: number): numb
     }
     const depth = x * camera.fx + y * camera.fy + z * camera.fz;
     if (depth < 0.05) continue;
-    const sx = w / 2 + ((x * camera.rx + y * camera.ry + z * camera.rz) / depth) * focal;
-    const sy = h / 2 - ((x * camera.ux + y * camera.uy + z * camera.uz) / depth) * focal;
+    let sx = w / 2 + ((x * camera.rx + y * camera.ry + z * camera.rz) / depth) * focal;
+    let sy = h / 2 - ((x * camera.ux + y * camera.uy + z * camera.uz) / depth) * focal;
+    if (aside !== undefined) {
+      const [px, py] = [sx - w / 2 - aside.x, sy - h / 2 + aside.y];
+      const q2 = px * px + py * py;
+      if (q2 < aside.wide2 * 1000) {
+        const by = (1 + Math.sqrt(1 + (4 * aside.wide2) / Math.max(1e-9, q2))) / 2;
+        sx = w / 2 + aside.x + px * by;
+        sy = h / 2 - aside.y + py * by;
+      }
+    }
     if (sx < 0 || sx >= w || sy < 0 || sy >= h) continue;
     if (skyOn && (skyDrawn += 1) > FARSKY.most) continue;
     const tone = state.starTone[n];
@@ -442,10 +452,14 @@ export function* drawBehind(f: OpenFrame) {
     const close = closeShare(followedRadii(state, size, realCamera));
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
     const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along);
+    // THE LAST GULF: on the way to the hole some of its grains go for the suns that come, and those behind the hole stand aside.
+    const { stay, aside } = gulfAsks(f, gcam);
     const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
     drawBody(pixels, w, h, camera, portrait, {
-      count: Math.round(bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * kept),
-      stands: 1 / kept,
+      count: Math.round(bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * kept * stay),
+      stands: 1 / kept / stay,
+      aside,
+      leaving: Math.min(1500, (1 - stay) * 20000),
       haze: 1 - NIGHT_BODY.haze * along,
       sun: state.outer.sun,
       light: (gasBody ? 1 : 1 - GRAIN_AGE * (state.age ?? 0)) * (1 - NIGHT_BODY.light * along) * (starless ? 1 - UNLIT_LESS * along : 1),
@@ -503,7 +517,7 @@ export function* drawBehind(f: OpenFrame) {
     const ways = waysOf(state.stars, starCount);
     if (grand.on) seenWays(ways, starCount, camera.fx, camera.fy, camera.fz, grand.view, grand.ex, grand.ey, grand.ez, twinWithin());
     else seenWays(ways, starCount, camera.fx, camera.fy, camera.fz, Math.cos(Math.atan(Math.hypot(w / 2, h / 2) / focal) + 0.001), 0, 0, 0, 2);
-    const now: FarStars = { state, pixels, w, h, camera, focal, chosen, black, fromSet, skyOn, sky, twinkle, gasTwinkle, along, picked, white, nightInk, seen: ways.seen };
+    const now: FarStars = { state, pixels, w, h, camera, focal, chosen, black, fromSet, skyOn, sky, twinkle, gasTwinkle, along, picked, white, nightInk, seen: ways.seen, aside: gulfAsks(f, gcam).aside };
     for (let word = 0; word < ways.seen.length; word += 16) skyDrawn = someStars(now, word, Math.min(ways.seen.length, word + 16), skyDrawn);
   }
   yield;
