@@ -13,10 +13,10 @@ typedef double F;
 /* A star's lucks and place in its galaxy, as `starInto` has them (written outside, once asked for). */
 static float same[IDS * EACH * OF];
 /* `wayRound`'s table; the ring's numbers; the galaxies: when, where from, how much thrown out, which. */
-static F ways[24 * 24 + 2], num[48], at[MEALS], dx[MEALS], dy[MEALS], beam[MEALS], lean[MEALS * 2], manys[MEALS], stays1[MEALS]; /* (the last two: how many stars, how many of them stay) */
+static F ways[24 * 24 + 2], num[64], at[MEALS], dx[MEALS], dy[MEALS], beam[MEALS], lean[MEALS * 2], manys[MEALS], stays1[MEALS], sizes[MEALS]; /* (the last three: how many stars, how many of them stay, how big it was) */
 static int who[MEALS];
 /* What comes back: place, how far toward us, light, heat, how pressed; which galaxy (its place in the list), which star, which of its inks (3: one to be thrown out, since `ox`). */
-#define OUT (MEALS * EACH * 8) /* (each star may be a stroke of seven, and be seen a second time: the arc under the disc) */
+#define OUT (MEALS * EACH * 8) /* (each star may be a stroke of five, and be seen a second time: the arc under the disc) */
 static F ox[OUT], oy[OUT];
 static float oz[OUT];
 static F ol[OUT];
@@ -24,7 +24,7 @@ static F oh[OUT], op[OUT];
 static int om[OUT], oq[OUT], ok[OUT];
 static F angle[STEPS + 1];
 PUT("where") void *where(int k) {
-  void *all[] = {same, ways, num, at, dx, dy, beam, lean, who, ox, oy, oz, ol, oh, op, om, oq, ok, manys, stays1};
+  void *all[] = {same, ways, num, at, dx, dy, beam, lean, who, ox, oy, oz, ol, oh, op, om, oq, ok, manys, stays1, sizes};
   return all[k];
 }
 static inline F root(F v) { return __builtin_sqrt(v); }
@@ -41,33 +41,61 @@ static inline F sine(F u) {
 static inline F cosine(F u) { return sine(u + 0.25); }
 static inline F inward(F u) { return soft(u * (0.45 + 0.55 * u)); }
 #define N(name, k) const F name = num[k]
+/* A thing's own luck, and a star's own numbers, as `luck` and `starInto` (`one-hole.ts`) have them: for a galaxy near enough to have more stars than are kept. (`PIECES`: 48 to 52.) */
+static inline F luck(int a, int b, int c) {
+  unsigned h = ((unsigned)a * 374761393u) ^ ((unsigned)b * 668265263u) ^ ((unsigned)c * 2147483589u);
+  h = (h ^ (h >> 13)) * 1274126177u;
+  h ^= h >> 16;
+  h *= 2246822519u;
+  return (F)(h ^ (h >> 13)) / 4294967296.0;
+}
+static void starInto(float *to, int id, int q) {
+  N(UN, 24); N(pshare, 48); N(pmany, 49); N(poff, 50); N(plives, 51); N(papart, 52);
+  const F l1 = luck(id, q, 1), role = luck(id, q, 14);
+  F l2 = luck(id, q, 2), l3 = luck(id, q, 3);
+  const int piece = role >= pshare ? -1 : (int)__builtin_floor(l1 * l1 * pmany) * 2 + (l2 < 0.5 ? 0 : 1);
+  if (piece >= 0) {
+    l2 = l2 < 0.5 ? 0.25 + (l2 - 0.25) * papart : 0.75 + (l2 - 0.75) * papart;
+    l3 = 0.55 + (l3 - 0.55) * papart;
+  }
+  const F out = l1 < 0.22 ? l1 * 0.9 : (l1 - 0.22) / 0.78;
+  const F round = l1 < 0.22 ? l2 : (l2 < 0.5 ? 0 : 0.5) + 0.42 * out + 0.13 * (l3 - 0.5) + id * 0.37;
+  const F off = luck(id, q, 4) + luck(id, q, 5) - 1, l6 = luck(id, q, 6);
+  to[0] = (float)l1; to[1] = (float)l2; to[2] = (float)l3;
+  to[3] = (float)(out * cosine(round)); to[4] = (float)(out * sine(round));
+  to[5] = (float)(UN * (piece < 0 ? off : (luck(id, 100003 + piece, 4) + luck(id, 100003 + piece, 5) - 1) * (1 - poff) + poff * off));
+  to[6] = (float)(piece < 0 ? l6 : plives * luck(id, 100003 + piece, 6));
+  to[7] = (float)luck(id, q, 8); to[8] = (float)role; to[9] = (float)(UN * off); to[10] = (float)l6;
+}
 PUT("stars") int stars(int n, int off) {
-  N(x0, 0); N(y0, 1); N(r, 2); N(ax, 3); N(ay, 4); N(az, 5); N(bx, 6); N(by, 7); N(bz, 8); N(hx, 9); N(hy, 10); N(now, 11); N(fall, 12); N(cycle, 13); N(size, 14);
+  N(x0, 0); N(y0, 1); N(r, 2); N(ax, 3); N(ay, 4); N(az, 5); N(bx, 6); N(by, 7); N(bz, 8); N(hx, 9); N(hy, 10); N(now, 11); N(fall, 12); N(cycle, 13);
   N(room, 17); N(away, 18); N(glow, 19); N(broad, 20); N(wide, 21); N(high, 22);
   /* RING, BEND, BEAM */
   N(RR, 23); N(UN, 24); N(IN, 25); N(TURN, 26); N(LIFE, 27); N(LONG, 28); N(LAG, 29); N(THICK, 30); N(B2, 31); N(HALF, 32); N(beamed, 33); N(flat, 34);
   /* ARC */
   N(clear, 35); N(faint, 36); N(some, 37);
   /* SMALL */
-  N(share, 38); N(small, 39); N(dim, 40); N(longer, 41);
-  const int strokesMost = (int)(2 * longer);
+  N(share, 38); N(small, 39); N(dim, 40); N(sone, 41); N(stwo, 42); N(leastStroke, 43);
   const F turn3 = RR * root(RR), brief = 1.1 * TURN, p1 = root(IN), outer = RR + UN;
 #define TURNING(rho) (turn3 / (TURN * (rho) * root(rho)))
   const F turn1 = TURNING(1.0);
   int out = 0;
   for (int m = 0; m < n; m += 1) {
     if (who[m] < 0) continue;
-    const F many = manys[m], stay = stays1[m];
+    const F many = manys[m], stay = stays1[m], size = sizes[m];
     const F u = (now - at[m]) / fall + 1;
     if (u < 0) continue;
     const int falling = u - 1.3 * LAG < 1;
     const F least = (u - 1 - 1.2 * LAG) * fall - (beam[m] > 0 ? beamed : 0);
     if (!falling && least > (LIFE + LONG) * cycle) continue;
     const int all = (int)__builtin_ceil((u - 1 - 1.2 * LAG) * fall > brief ? least2(many, __builtin_ceil(stay + 0.1)) : many);
-    const float *from = same + who[m] * EACH * OF;
+    const float *kept = same + who[m] * EACH * OF;
+    float made[OF];
     F D = 0, c0 = 0, s0 = 0, came = 0, over = 0, stretch = 1;
     int known = 0;
-    for (int q = 0; q < all; q += 1, from += OF) {
+    for (int q = 0; q < all; q += 1) {
+      const float *from = q < EACH ? kept + q * OF : made;
+      if (q >= EACH) starInto(made, who[m], q);
       const int body = !((F)from[8] < share);
       const F l = body ? from[10] : from[6], part = (stay - q - from[7]) * 8 + 0.5;
       const F stays = (LIFE + LONG * l * l) * cycle;
@@ -124,13 +152,13 @@ PUT("stars") int stars(int n, int off) {
         light = soft((life - age) / (0.1 * life));
         if (kept > 0 && kept < 1 && age > brief * 0.5) light *= kept;
         if (body) light *= 1 - dim * small;
-        strokes = small * soft(age / (0.4 * TURN));
+        strokes = soft(age / (0.4 * TURN));
       }
-      const F apart = 1 / (6.283185307179586 * rho * r * room), own1 = light;
-      const int most1 = strokes * light > 0.03 ? strokesMost : 0;
+      const F apart = 1 / (6.283185307179586 * rho * r * room), own1 = light, thin = strokes * light;
+      const int most1 = thin * stwo > leastStroke ? 4 : thin * sone > leastStroke ? 2 : 0;
       for (int e = 0; e <= most1; e += 1) {
       const F turned = e == 0 ? turns : turns + ((e + 1) >> 1) * ((e & 1) == 1 ? -apart : apart);
-      light = e == 0 ? own1 : own1 * strokes;
+      light = e == 0 ? own1 : thin * (e > 2 ? stwo : sone);
       c = cosine(turned); s = sine(turned);
       a = rho * (c0 * c - s0 * s); b = rho * (s0 * c + c0 * s);
       if (on < 1) {

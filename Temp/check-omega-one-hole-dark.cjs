@@ -16,8 +16,8 @@ const { execFile } = require('node:child_process');
 const { engine, random } = require('./THE-VIEW/load.cjs');
 const PLANTS = {
   'no pieces': ['one-hole.ts', 'share: 0.7, many', 'share: 0, many', /TURNS/],
-  'single dots again': ['one-hole.ts', 'dim: 0.55, long: 2', 'dim: 0.55, long: 0', /SMALL/],
-  'as few as there were': ['one-hole.ts', 'dim: 0.55, long: 2', 'dim: 0.99, long: 2', /SMALL/],
+  'single dots again': ['one-hole.ts', 'const LEAST_STROKE = 0.12', 'const LEAST_STROKE = 9', /SMALL/],
+  'as few as there were': ['one-hole.ts', 'strokes: 0.5, always: 75', 'strokes: 0.9, always: 10', /SMALL/],
   'gone at once': ['one-hole.ts', 'light = soft((life - age) / (0.1 * life));', 'light = 1;', /PIECES/],
   'the arc at once': ['one-hole.ts', '? ARC.light * soft', '&& Math.floor(r * 8) % 2 === 0 ? ARC.light * soft', /ARC/, 'one-hole.ts', 'lot < ARC.some ? arcLight(r) * soft(', 'lot < ARC.some && (Math.floor(r * 20) & 1) === 0 ? arcLight(r) * soft('],
   'the edge is held': ['drawing-out.ts', 'to: 0.425', 'to: 0.2', /GROWS/],
@@ -106,7 +106,7 @@ claim('TURNS: the ring is seen to turn, and is full', () => {
 
 claim('SMALL: a small ring is round and quiet', () => {
   const said = [];
-  for (const [r, stay, least, most] of [[3, roomFor(3), 80, 25], [9, roomFor(9), 90, 25]]) {
+  for (const [r, stay, least, most] of [[3, roomFor(3), 80, 28], [9, roomFor(9), 90, 36]]) {
     const [meals, hole] = [steady(r, stay), { x: 0.5, y: 0.5, r, plane: O.planeOf(11) }];
     let [was, worst, moved, pictures] = [null, 100, 0, 0];
     for (let k = 0; k < 120; k += 1) {

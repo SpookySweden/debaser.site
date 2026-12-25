@@ -508,12 +508,12 @@ claim('SHORT WAY: the same dots', () => {
 claim('KERNELS: the same pictures without them', () => {
   let pictures = 0;
   let [stars, dusts] = [0, 0];
-  for (const [mass, m, w, h] of [[false, 33, 480, 270], [true, 46, 600, 323], [true, 47.8, 480, 270], [true, 49.5, 384, 216]]) {
+  for (const [mass, m, w, h, near] of [[false, 33, 480, 270], [false, 33, 384, 216, { x: 0.359, y: 0.166, z: 5 }], [true, 46, 600, 323], [true, 47.8, 480, 270], [true, 49.5, 384, 216]]) {
     const run = (on) => {
       const one = site(true, mass);
       const [fast, dust] = [one.lib('cyclical/one-hole-fast.ts').FAST, one.lib('cyclical/mass-dust.ts').DUST_FAST];
       [fast.on, dust.on] = [on, on];
-      const it = sky(one, m, { w, h, whole: mass });
+      const it = sky(one, m, { w, h, whole: mass, ...near });
       const out = [it.px.slice(), it.go(m + 0.004).slice(), it.go(m + 0.05).slice()];
       if (on) [stars, dusts] = [stars + fast.last, dusts + Number(dust.last)];
       else assert.ok(fast.last === 0 && !dust.last, 'the plain way without them');

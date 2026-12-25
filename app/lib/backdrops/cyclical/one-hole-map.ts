@@ -446,13 +446,9 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
     const home = ask.cell(AT.x, AT.y);
     const own = { ...hole, feast, off, hx: home.x - hole.x, hy: home.y - hole.y };
     const fell = fellOf(body, n, at.length);
-    // (Seen from afar all of them are as big and have as many stars: then they go in one call.)
-    if (ask.near !== true && who.length > 0) {
-      const size = ask.size(0);
-      Object.assign(MEAL, { fall: FALL * seconds, size, stay, stars: Math.max(stay + 1, Math.min(STARS.most, each + 3 * Math.max(0, size * size - 1))), beam: 0, comes: 1 });
-    }
-    Object.assign(LIKE, MEAL, { inks: likeInks });
-    const fast = ask.near !== true && who.length > 0 && begin(own, LIKE, f * seconds, seconds, CLIP.w, CLIP.h);
+    // (All of them go in one call, but those still giving way to their own stars.)
+    Object.assign(LIKE, MEAL, { inks: likeInks, fall: FALL * seconds, beam: 0, comes: 1 });
+    const fast = who.length > 0 && begin(own, LIKE, f * seconds, seconds, CLIP.w, CLIP.h);
     // (Its ring and its beams off the picture: only the last ones, still on their way, can be on it.)
     for (let q = upTo(at, dark ? f - FALL * 0.5 : f - past); q < at.length && at[q] <= f + FALL; q += 1) {
       const t = at[q];
@@ -476,11 +472,12 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
       // (Nor what never comes nearer to the picture than where it began.)
       if (off && (beam[q] <= 0 || dark) && away > (Math.abs(dx) + Math.abs(dy)) * 1.2 + size + wide) continue;
       const stars = Math.max(own1 + 1, Math.min(STARS.most, each + 3 * Math.max(0, size * size - 1)));
-      if (fast && stars <= SAME.each) {
-        add(i + 1, t * seconds, dx, dy, beam[q], stars, own1);
+      const comes = ask.near === true ? cameOver(f - t + FALL, seconds) : 1;
+      if (fast && comes >= 1 && i + 1 < SAME.ids) {
+        add(i + 1, t * seconds, dx, dy, beam[q], stars, own1, size);
         continue;
       }
-      // (One too heavy for the quick way: in its turn, by the plain one.)
+      // (One the quick way can't do: in its turn, by the plain one.)
       if (fast) lay();
       MEAL.id = i + 1;
       MEAL.at = t * seconds;
@@ -491,7 +488,7 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
       MEAL.stars = stars;
       MEAL.stay = own1;
       MEAL.beam = beam[q];
-      MEAL.comes = ask.near === true ? cameOver(f - t + FALL, seconds) : 1;
+      MEAL.comes = comes;
       starsOf(own, MEAL, f * seconds, seconds);
       if (fast) begin(own, LIKE, f * seconds, seconds, CLIP.w, CLIP.h);
     }

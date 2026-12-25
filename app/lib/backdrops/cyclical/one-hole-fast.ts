@@ -1,4 +1,4 @@
-import { ARC, arcLight, BEAM, BEND, cosTurn, faintest, glowOf, heated, luck, putDot, RING, roomAt, SAME, sameInto, shareAt, sinTurn, SMALL, smallness, thrown, wayRound, WAYS, widthOf, type Hole, type Meal } from './one-hole';
+import { ARC, arcLight, BEAM, BEND, cosTurn, faintest, glowOf, heated, luck, putDot, RING, roomAt, SAME, sameInto, shareAt, sinTurn, SMALL, smallness, strokeOne, strokeTwo, LEAST_STROKE, PIECES, thrown, wayRound, WAYS, widthOf, type Hole, type Meal } from './one-hole';
 import { HOLE_STARS } from './one-hole-kernel';
 
 /**
@@ -10,7 +10,7 @@ export const FAST = { on: true, last: 0 };
 const MANY = 1024;
 
 type Kernel = { readonly memory: WebAssembly.Memory; where(k: number): number; stars(n: number, off: number): number };
-type Room = { stars: Kernel['stars']; num: Float64Array; at: Float64Array; dx: Float64Array; dy: Float64Array; beam: Float64Array; lean: Float64Array; who: Int32Array; many: Float64Array; stay: Float64Array; x: Float64Array; y: Float64Array; z: Float32Array; light: Float64Array; heat: Float64Array; pressed: Float64Array; meal: Int32Array; star: Int32Array; kind: Int32Array };
+type Room = { stars: Kernel['stars']; num: Float64Array; at: Float64Array; dx: Float64Array; dy: Float64Array; beam: Float64Array; lean: Float64Array; who: Int32Array; many: Float64Array; stay: Float64Array; size: Float64Array; x: Float64Array; y: Float64Array; z: Float32Array; light: Float64Array; heat: Float64Array; pressed: Float64Array; meal: Int32Array; star: Int32Array; kind: Int32Array };
 let room: Room | null | undefined;
 function roomNow(): Room | null {
   if (room !== undefined) return room;
@@ -25,9 +25,9 @@ function roomNow(): Room | null {
     wayRound(1);
     doubles(1, WAYS.at.length).set(WAYS.at);
     room = {
-      stars: kernel.stars, num: doubles(2, 48), at: doubles(3, MANY), dx: doubles(4, MANY), dy: doubles(5, MANY), beam: doubles(6, MANY), lean: doubles(7, MANY * 2), who: whole(8, MANY),
+      stars: kernel.stars, num: doubles(2, 64), at: doubles(3, MANY), dx: doubles(4, MANY), dy: doubles(5, MANY), beam: doubles(6, MANY), lean: doubles(7, MANY * 2), who: whole(8, MANY),
       x: doubles(9, out), y: doubles(10, out), z: new Float32Array(buffer, kernel.where(11), out), light: doubles(12, out), heat: doubles(13, out), pressed: doubles(14, out),
-      meal: whole(15, out), star: whole(16, out), kind: whole(17, out), many: doubles(18, MANY), stay: doubles(19, MANY),
+      meal: whole(15, out), star: whole(16, out), kind: whole(17, out), many: doubles(18, MANY), stay: doubles(19, MANY), size: doubles(20, MANY),
     };
   } catch {
     // (No WebAssembly here, or not enough of it: the plain way.)
@@ -39,27 +39,32 @@ function roomNow(): Room | null {
 /** The galaxies of one ring, put in one by one and laid together: `begin` says whether it can be done so at all. */
 let hole: Hole | null = null;
 let given: Meal | null = null;
-let [now, n] = [0, 0];
+let [now, n, used] = [0, 0, 0];
 /** `like`: a meal with what all of them share (how long it falls, how big, how many stars, how many stay). */
 export function begin(of: Hole, like: Meal, at: number, seconds: number, w: number, h: number): boolean {
   const stay = like.stay ?? like.stars;
-  if (!FAST.on || (of.shown ?? 1) < 1 || like.own === true || (like.comes ?? 1) < 1 || like.stars > SAME.each || Math.ceil(stay + 0.1) > SAME.each || !(of.r > 0)) return false;
+  if (!FAST.on || (of.shown ?? 1) < 1 || like.own === true || (like.comes ?? 1) < 1 || !(of.r > 0)) return false;
   const k = roomNow();
   if (k === null) return false;
   hole = of;
   given = like;
   now = at;
   n = 0;
+  used = 0;
   const { r, plane: p } = of;
   const feast = of.feast ?? 0.7;
   k.num.set([of.x, of.y, r, p.ax, p.ay, p.az, p.bx, p.by, p.bz, (of.hx ?? 0) / r, (of.hy ?? 0) / r, at, like.fall, seconds, like.size, like.stars, stay,
     roomAt(r), Math.max(RING.away, faintest(r)), glowOf(feast), widthOf(feast), of.pull != null && of.still !== true ? 0 : w, h,
-    RING.ring, RING.uneven, RING.inner, RING.turn, RING.life, RING.longer, RING.lag, RING.thick, BEND.ring * BEND.ring, BEND.half, BEAM.every * 1.2 + BEAM.far / (0.9 * BEAM.speed), like.flat, ARC.clear, arcLight(r), ARC.some, shareAt(r), smallness(r), SMALL.dim, SMALL.long]);
+    RING.ring, RING.uneven, RING.inner, RING.turn, RING.life, RING.longer, RING.lag, RING.thick, BEND.ring * BEND.ring, BEND.half, BEAM.every * 1.2 + BEAM.far / (0.9 * BEAM.speed), like.flat, ARC.clear, arcLight(r), ARC.some, shareAt(r), smallness(r), SMALL.dim, strokeOne(r), strokeTwo(r), LEAST_STROKE, 0, 0, 0, 0, PIECES.share, PIECES.many, PIECES.off, Math.sqrt(PIECES.lives), PIECES.apart]);
   return true;
 }
-/** One more galaxy: `many` stars, of which `stay` stay in the ring. */
-export function add(id: number, at: number, dx: number, dy: number, beam: number, many: number, stay: number): void {
+/** One more galaxy: `many` stars, of which `stay` stay in the ring; `size` cells big as it began to fall. */
+export function add(id: number, at: number, dx: number, dy: number, beam: number, many: number, stay: number, size: number): void {
   const k = room as Room;
+  // (Each may be a stroke of five and be seen a second time.)
+  const takes = 6 * (Math.ceil(Math.max(many, stay)) + 1);
+  if (used + takes > MANY * SAME.each * 8) lay();
+  used += takes;
   sameInto(null, id);
   k.who[n] = id;
   k.at[n] = at;
@@ -68,6 +73,7 @@ export function add(id: number, at: number, dx: number, dy: number, beam: number
   k.beam[n] = beam;
   k.many[n] = many;
   k.stay[n] = stay;
+  k.size[n] = size;
   const lean = LEANS[id];
   k.lean[n * 2] = Number.isNaN(lean) ? (LEANS[id] = cosTurn(luck(id, 77))) : lean;
   k.lean[n * 2 + 1] = Number.isNaN(LEANT[id]) ? (LEANT[id] = sinTurn(luck(id, 77))) : LEANT[id];
@@ -83,6 +89,7 @@ export function lay(): void {
   const k = room;
   const many = k.stars(n, hole.off === true ? 1 : 0);
   n = 0;
+  used = 0;
   FAST.last += many;
   for (let q = 0; q < many; q += 1) {
     const m = k.meal[q];
