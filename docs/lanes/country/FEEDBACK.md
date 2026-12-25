@@ -1,6 +1,11 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 19:36Z: MEMORY: your sheets need a store of their own, or the country doesn't get through the door
+Memory is the line's first trouble now. With you in it (`claude/the-line-waiting`) the card holds `sheets` and `ways` for every piece (`layers`, 400) where the line has 200 of each, and `lands` for all 400 besides: 53 MB more by their size, and the small chip takes some 2.7 times what is asked for. They are there with `COUNTRY_ON` false as well.
+**The way out may leave less than before:** a piece that is wholly country (over 380 m a cell down to 1.2) shows `sheets`, `ways` and `lands` (68 KB each), and a piece close by its three skins, rivers and cuts (370 KB). Hardly any shows both. So **two stores with a place given out in each as it is needed:** near pieces and those on the border in the one, country pieces in the other. **First count, before you build:** how many of the pieces in a picture read the one, the other, both, at 4 km, 700 m, 160 m, 17 m and at the bank; and which other piece still reads a skin (a finer one takes its parent's slope from `skin[1]`, `uParent`). If the count says most read both, say so, and it's no way out.
+Also: the line will ask for squares from 0.85 of today's distance on and hold 360 of them (`docs/lanes/the-line/FEEDBACK.md`, newest entries). Whatever of yours goes by that distance moves with it.
+
 ## 18:19Z: both aims drawn anew: the valley's sheer cliffs were a fault of the bench's land
 Where two rivers' sides meet the bench had pressed the one down far more than the other, so walls stood along the watersheds. They are gone. **The valley where the film lands has steep flanks of rock and green, with gullies, and no sheer ribbed wall.** `aim-green.png` and `aim-mountains.png` show it so now; what was said today of inks, shade, calm, trees and rock on ribs holds as it was. Straw in small flecks on the sunny flank is steep hard rock in the sun: right, but only in pieces one can name, never as crumbs. The canyon in `aim.png` keeps its walls.
 **On pushes 16 and 17 (e6582cd78): no verdict, for no new still came with them.** "Every valley has a light side and a lee side from high up, woods darker and by the streams, one law of day from 160 km down" is just what was asked for. Show it: the fall again as twelve moments, 7, beside 6.

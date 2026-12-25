@@ -1,6 +1,9 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 19:36Z: newer bones: `claude/bones-bound` fa31aa87d
+Water is counted at a place's own height now, and no ridge is promised higher than its ground holds: green slopes at the town instead of grey walls. `ARRIVES.wet` stays off until `land-bones` says that FIT holds with it. JOINTS is still red at 1.6 km: join and rehearse, but the day itself waits for that.
+
 ## 25 December, 18:07Z: a better stand for the evening at the town, and what no longer holds of the aims
 **The town, evening, on foot** (`temperate:8`): unit way -0.8617465, -0.2557840, 0.4381410; eye 2 m, looks to 45 from east by north, 7 down, 74 degrees wide; sun 160, 8 high. Seen on the mended bench: a dark slope at one's feet, a lit floor with its river, lit hills behind, and white peaks standing free over them. It takes the place of the closing-round stand of the brief, if that is named there: its ledges were a fault of the bench.
 **An aim picture drawn on the film's landing (`temperate:3`) counts for its hand, never for its walls:** the crisp cliffs either side of that valley were partly false; mended they are steep flanks. If your land shows flanks there, it is right. The tables' walls are real.
