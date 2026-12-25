@@ -44,7 +44,7 @@ THIN = [None, -2.5, -3.0, -3.7, -4.4, -5.0]; THICK = [None, 5.6, 5.7, 8.1, 8.6, 
 HAZE = 60.
 """IN A GREAT HEAP: the gas round a thing takes its light, half of it where it lies so many times the even on average four cells about. So the thickest keeps its drawing (what stands out from its surroundings), and of a heap's galaxies one sees those on the near side. Where little lies nothing changes."""
 def near_side(st, seen):
-    u = np.modf(st[:, 2].astype(float)*8191)[0]; st = st.copy(); st[:, 4] *= np.clip((seen[st[:, 1].astype(int), st[:, 0].astype(int)]-u)*20+1, 0, 1); return st[st[:, 4] > 0]
+    u = np.modf(st[:, 2].astype(float)*8191)[0]; st = st.copy() if st.shape[1] > 4 else np.column_stack([st, np.ones(len(st))]); st[:, 4] *= np.clip((seen[st[:, 1].astype(int), st[:, 0].astype(int)]-u)*20+1, 0, 1); return st[st[:, 4] > 0]
 def between(a, d): i = min(4, max(1, int(d))); return a[i]+(a[i+1]-a[i])*(d-i)
 def paint(p, depth, own_scale=False, stars=True, tones=20, stats=None, tell=None):
     l2 = lambda a: np.log2(a+.02); heat = p.heat(); seen = 1/(1+soft(p.m, round(p.w*.01))/HAZE); lies = p.m*seen; m = p.cells(lies); about = soft(lies, round(p.w*.0045)); top = stats['top'] if stats else np.quantile(heat, .9995); gas = np.zeros_like(p.m)
