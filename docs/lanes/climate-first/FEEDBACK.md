@@ -1,5 +1,10 @@
 # CLIMATE FIRST: feedback, newest first
 
+## 25 December, 17:47Z: decided, and more for the steps below
+- **Air by cause: not yet,** as advised below. Small planets first; that touches which bodies there are and gets a day of its own, with everything measured that is kept. Your ten lines on it are what that day will begin with. The switch and the sheet stay as they are.
+- **The streaks:** they bend with the world's turning, **the other way south of its equator**, and belts part where winds part. That is what will end "the same lean everywhere".
+- **The frozen worlds need what the strangers miss:** long cracks one can follow, a ridge, a darker old sea. The clean ice (no dots, flat tones) is made and comes on `main` switched off; when you join it, `isSeaIce(...)` in place of `=== BIOME.SEA_ICE`, as you wrote yourself. Look at your ice with it on: that is how it will be seen.
+
 ## 25 December, 17:45Z: your sheets shown to those who didn't know the worlds
 | | Known again | Mistaken for another |
 |---|---|---|
