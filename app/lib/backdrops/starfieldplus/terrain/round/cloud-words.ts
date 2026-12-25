@@ -48,14 +48,21 @@ float cIn(vec3 o, vec2 h, vec3 m, float px, bool fine) {
 float cBody(vec3 o, float px, bool fine) { vec2 h = cHigh(o); return cIn(o, h, cMap(cWhere(o, h.y), px), px, fine); }
 `;
 
+/** THE SKY KEPT BY DIRECTION, for who stands on the ground: a square of so many cells for all that is over the skyline (and a little under it, the sine of it), each cell the same piece of sky; and so many tiles a side it is made anew by. */
+export const DOME = 1024, DOME_LOW = 0.05, TILES = 16;
+/** Square to disc by rings (Shirley and Chiu 1997), disc to sky by equal pieces (Lambert). uDome: east, north and up of the place it was begun at, in the world's axes. */
+const DOME_WORDS = `uniform mat3 uDome; const float SKY_ = ${(1 + DOME_LOW).toFixed(3)};
+vec3 domeWay(vec2 t) { vec2 p = t * 2.0 - 1.0; vec2 q = vec2(0); if (abs(p.x) > abs(p.y)) { float f = 0.78539816 * p.y / p.x; q = p.x * vec2(cos(f), sin(f)); } else if (p.y != 0.0) { float f = 1.57079633 - 0.78539816 * p.x / p.y; q = p.y * vec2(cos(f), sin(f)); } float z = 1.0 - dot(q, q) * SKY_, s = sqrt(max(0.0, (1.0 + z) * SKY_)); return uDome * vec3(q * s, z); }
+vec2 domeAt(vec3 way) { vec3 v = way * uDome; if (v.z < ${(-DOME_LOW).toFixed(3)}) return vec2(-1.0); vec2 q = v.xy / sqrt(max(1e-6, (1.0 + v.z) * SKY_)); float r = length(q); vec2 a = abs(q); float hi = max(a.x, a.y), lo = min(a.x, a.y), f = r * (hi > 0.0 ? atan(lo, hi) / 0.78539816 : 0.0); return (a.x > a.y ? vec2(r, f) : vec2(f, r)) * sign(q + 1e-12) * 0.5 + 0.5; }
+`;
 const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler3D;
 `;
 const SHELL = `/* Where a look crosses the shell at a height as drawn: near and far; none: x over y. */
 vec2 shell(float at) { float c = (at - uCHow.x) * (2.0 * ${R} + at + uCHow.x), b = uCHow.y * eyeUp, d = b * b + c; if (d <= 0.0) return vec2(1.0, -1.0); float s = sqrt(d), q = b < 0.0 ? s - b : -s - b; return b < 0.0 ? vec2(-c / q, q) : vec2(q, -c / q); }`;
 export const cloudV = `${HEAD}out vec2 vAt; void main() { vAt = vec2(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1); gl_Position = vec4(vAt, 0, 1); }`;
-export const cloudF = `${HEAD}${VEIL_FOR_CARD}${CLOUD_BODY}
-in vec2 vAt; out vec4 oC; uniform vec4 uSee; uniform mat3 uWay; uniform vec3 uSun, uCloud[4], uThere, uRound; uniform int uLooks; uniform float uFine; /* uSee: half the picture as slopes, the depth's two numbers */
+export const cloudF = (dome: boolean): string => `${HEAD}${VEIL_FOR_CARD}${CLOUD_BODY}${dome ? DOME_WORDS : ''}
+in vec2 vAt; layout(location = 0) out vec4 oC;${dome ? ' layout(location = 1) out vec4 oFar;' : ''} uniform vec4 uSee; uniform mat3 uWay; uniform vec3 uSun, uCloud[4], uThere, uRound; uniform int uLooks; uniform float uFine; /* uSee: half the picture as slopes, the depth's two numbers */
 float eyeUp; /* the look's slope at the eye */
 ${SHELL}
 /* INSIDE A CLOUD the nearest of it opens: one sees 100 to 300 m, to the nearest lumps, which stand out there as sheets one behind the other. How much of it is taken away at a place some metres off. */
@@ -63,7 +70,7 @@ float opens(vec3 o, float eps) { float t = length(o); if (t > 600.0) return 0.0;
 float inOn(vec3 o, vec3 m, float px) { vec2 h = cHigh(o); return cIn(o, h, m, px, true) - opens(o, h.x / uCHow.z * (uCHow.z - 1.0) / h.y); }
 uniform highp sampler2D uAhead;
 void main() {
-  vec3 look = uWay * vec3(vAt.x * uSee.x, -vAt.y * uSee.y, 1.0); float l = length(look); vec3 d = uCTurn * (look / l); eyeUp = dot(d, uCEye) / uCHow.y;
+  vec3 look = ${dome ? `domeWay(gl_FragCoord.xy / ${DOME}.0)` : 'uWay * vec3(vAt.x * uSee.x, -vAt.y * uSee.y, 1.0)'}; float l = length(look); vec3 d = uCTurn * (look / l); eyeUp = dot(d, uCEye) / uCHow.y;
   /* From where on there may be cloud, and from where on none any more: told for its block (aheadF). */
   vec2 span = texelFetch(uAhead, ivec2(gl_FragCoord.xy) / ${BLOCK}, 0).xy; float t = span.x, end = span.y; if (end <= t) discard;
   float was = t, on = -1.0, vWas = -1.0, vOn = 0.0; int looks = 0; vec3 m;
@@ -95,15 +102,15 @@ void main() {
   float down = dot(d, up), from = max(0.0, uCHow.x * 0.001), way = on * 0.001; if (from > 90.0) { vec2 a = shell(90000.0); way = max(0.0, way - max(0.0, a.x * 0.001)); from = 90.0; } vec3 veil = oneVeil(from, cHigh(o).x / uCHow.z * 0.001, way); float across_ = 1.0 - down * down;
   oC = vec4(mix(c, mix(uRound, uThere, across_ * across_) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, day)), veil), 1.0);
   /* (From high up a little nearer than it is: the land's skirts would show through it by a quarter of a cell.) */
-  gl_FragDepth = clamp(0.5 + 0.5 * (log2(max(on * (1.0 - 0.03 * smoothstep(1.5e5, 4e5, on)) / l, 1e-6)) * uSee.z + uSee.w), 0.0, 1.0);
+  ${dome ? 'oFar = vec4(on);' : 'gl_FragDepth = clamp(0.5 + 0.5 * (log2(max(on * (1.0 - 0.03 * smoothstep(1.5e5, 4e5, on)) / l, 1e-6)) * uSee.z + uSee.w), 0.0, 1.0);'}
 }`;
 /** ONE WALK FOR A BLOCK OF CELLS: from where on any of its looks may meet a cloud, and from where on none does any more (metres; no cloud on the way: the first past the second). It goes along the block's middle, as wide as the block is, by how far off the nearest cloud lies: so nothing is
  * passed that a cell of it could meet. */
-export const aheadF = `${HEAD}${CLOUD_BODY}
+export const aheadF = (dome: boolean): string => `${HEAD}${CLOUD_BODY}${dome ? DOME_WORDS : ''}
 in vec2 vAt; out vec4 oC; uniform vec4 uSee; uniform mat3 uWay; uniform vec2 uGrown; /* what part of the last block lies past the picture's edge, as a stretch of it */
 float eyeUp; ${SHELL}
 void main() {
-  vec2 at = (vAt + 1.0) * uGrown - 1.0; vec3 look = uWay * vec3(at.x * uSee.x, -at.y * uSee.y, 1.0); vec3 d = uCTurn * normalize(look); eyeUp = dot(d, uCEye) / uCHow.y; float wide = uCHow.w * ${(BLOCK * 0.7072 + 0.8).toFixed(2)};
+  vec2 at = (vAt + 1.0) * uGrown - 1.0; vec3 look = ${dome ? `domeWay(gl_FragCoord.xy * ${BLOCK}.0 / ${DOME}.0)` : 'uWay * vec3(at.x * uSee.x, -at.y * uSee.y, 1.0)'}; vec3 d = uCTurn * normalize(look); eyeUp = dot(d, uCEye) / uCHow.y; float wide = uCHow.w * ${(BLOCK * 0.7072 + 0.8).toFixed(2)};
   oC = vec4(2e9, 1e9, 0, 0); float far = sqrt(max(0.0, 2.0 * ${R} * uCHow.x + uCHow.x * uCHow.x)) + sqrt(2.0 * ${R} * uCShell.y * uCHow.z), more = wide * far; vec2 hi = shell(uCShell.y * uCHow.z + more); if (hi.x > hi.y || hi.y <= 0.0) return;
   float t = max(hi.x, 1.0), end = hi.y; vec2 lo = shell(uCShell.x * uCHow.z - more); if (lo.x < lo.y && lo.x > 0.0) end = min(end, lo.x); vec2 sea = shell(-more); if (sea.x < sea.y && sea.x > 0.0) end = min(end, sea.x);
   float first = -1.0, last = 0.0; int k = 0; for (; k < 64 && t < end; k += 1) {
@@ -111,6 +118,9 @@ void main() {
     if (free > max(40.0, 0.004 * t)) { t += free / (q + wide); continue; } if (first < 0.0) first = t; t += max(400.0, 0.03 * t); last = t + 0.03 * t; }
   if (k >= 64 && t < end) { if (first < 0.0) first = t; last = end; } if (first >= 0.0) oC = vec4(first, min(last, end), 0, 0);
 }`;
+/** The kept sky into the picture: each cell takes the one of the sky's it looks at, whole, with how far off it lies. */
+export const domeF = `${HEAD}${DOME_WORDS}in vec2 vAt; out vec4 oC; uniform vec4 uSee; uniform mat3 uWay; uniform sampler2D uSky; uniform highp sampler2D uFar;
+void main() { vec3 look = uWay * vec3(vAt.x * uSee.x, -vAt.y * uSee.y, 1.0); float l = length(look); vec2 at = domeAt(look / l); if (at.x < 0.0) discard; ivec2 k = min(ivec2(at * ${DOME}.0), ivec2(${DOME - 1})); oC = texelFetch(uSky, k, 0); if (oC.a < 0.5) discard; gl_FragDepth = clamp(0.5 + 0.5 * (log2(max(texelFetch(uFar, k, 0).x / l, 1e-6)) * uSee.z + uSee.w), 0.0, 1.0); }`;
 /** THE SHADE OF A MAP, made once for it and for a sun: each place stands for one way to the sun, by where that crosses the height SHADE_AT. x: how deep in cloud the way comes at the most (a half at a cloud's rim, so the rim is found between samples too), y: up to which height that is so. */
 export const shadeF = `${HEAD}${CLOUD_BODY}
 out vec4 oC; uniform vec3 uC, uE_, uN, uSun; uniform float uHalf;
