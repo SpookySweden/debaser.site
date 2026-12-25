@@ -2,12 +2,14 @@ import type { EngineEnv } from '../engine';
 import { DWARFS, dwarfsOf } from './dwarfs';
 import { standOf } from './block-life';
 import type { OmegaState } from './dive';
-import { againAt, dotAt, dustAt, OUT, type Chart } from './out-view';
+import { againAt, dotAt, dustAt, inkAt, OUT, type Chart } from './out-view';
 import { H, W } from './rails';
-import { inkOf } from './sim';
+import { holesWhole, inkOf } from './sim';
 import { fitBox } from './survey';
-import { JOINS, type Dots } from './web-cast';
-import { eyeOf, type Stand } from './web-eye';
+import { JOINS, type Dots, type Stars } from './web-cast';
+import { eyeOf, type Stand, type V3 } from './web-eye';
+import { nearest } from './web-cloth';
+import { fallingAt } from './web-paint';
 import { ease } from './web-ripples';
 
 /**
@@ -28,13 +30,24 @@ export type Sheet = {
   /** The chart as it was last drawn, and the same without its galaxies. */
   chart: Uint32Array;
   bare: Uint32Array;
+  /** Where a hole's own ring, its bending and its bubbles are drawn: that is the map's hand, not matter, and never goes over into the web. */
+  ringed: Uint8Array;
+  /** The cells its dust is in, and how many. */
+  cells: Int32Array;
+  grains: number;
+  /** The chart is drawn and not yet taken apart; and where each galaxy stood then (NaN: gone). */
+  drawn: boolean;
+  /** It has never been taken apart since one left the map. */
+  never: boolean;
+  stood: Float32Array;
   /** Each galaxy's ink, and whether the chart shows it (something of a hole's may lie over it: then it comes as that goes). */
   ink: Uint32Array;
   shows: Uint8Array;
   /** How much of a crowd each stands in (0 to 1), and near the map's own edge less: by it goes how much of its light it keeps from far (`crowdAt`). */
   crowd: Float32Array;
-  /** How far the next one is from each, on the whole (map widths), by how many stand about it. */
-  room: Float32Array;
+  /** How much of the shape there is where each stands (`fallingAt`), about which middle: they end where the web ends. */
+  fall: Float32Array;
+  about: string;
   /** How far before or behind the map's plane each stands (`standOf` in `block-life.ts`), and of which cycle. */
   deep: Float32Array;
   of: string;
@@ -49,7 +62,7 @@ const noDots = (): Dots => ({ at: new Float32Array(0), ink: new Uint32Array(0), 
 function roomIn(dots: Dots, most: number): void {
   if (dots.ink.length < most) Object.assign(dots, { at: new Float32Array(most * 4), ink: new Uint32Array(most), who: new Int32Array(most), own: new Float32Array(most) });
 }
-export const newSheet = (): Sheet => ({ w: 0, h: 0, chart: new Uint32Array(0), bare: new Uint32Array(0), ink: new Uint32Array(0), shows: new Uint8Array(0), crowd: new Float32Array(0), room: new Float32Array(0), deep: new Float32Array(0), of: '', age: Infinity, part: 0, dots: noDots(), dust: noDots() });
+export const newSheet = (): Sheet => ({ w: 0, h: 0, chart: new Uint32Array(0), bare: new Uint32Array(0), ringed: new Uint8Array(0), cells: new Int32Array(0), grains: 0, drawn: false, never: true, stood: new Float32Array(0), ink: new Uint32Array(0), shows: new Uint8Array(0), crowd: new Float32Array(0), fall: new Float32Array(0), about: '', deep: new Float32Array(0), of: '', age: Infinity, part: 0, dots: noDots(), dust: noDots() });
 
 /** Every place of the window where the map's galaxy at (x, y) stands on the chart. */
 function onChart(chart: Chart, x: number, y: number, w: number, h: number, each: (cell: number) => void): void {
@@ -59,47 +72,85 @@ function onChart(chart: Chart, x: number, y: number, w: number, h: number, each:
   for (let v = py - high * Math.floor(py / high); v < h; v += high) for (let u = px - wide * Math.floor(px / wide); u < w; u += wide) each(Math.floor(v) * w + Math.floor(u));
 }
 
-/** The chart drawn afresh (`draw`), and taken apart: its galaxies, and all the rest. */
-export function takeApart(sheet: Sheet, state: OmegaState, chart: Chart, w: number, h: number, draw: (into: Uint32Array) => void): void {
-  if (sheet.chart.length !== w * h) Object.assign(sheet, { w, h, chart: new Uint32Array(w * h), bare: new Uint32Array(w * h) });
-  Object.assign(sheet, { w, h, age: 0 });
+/** Every cell that anything drawn about a hole of the map reaches. */
+function ringsOf({ ringed, w, h }: Sheet, state: OmegaState, chart: Chart, env: EngineEnv): void {
+  ringed.fill(0);
+  const [wide, high] = [W * chart.per, H * chart.per];
+  for (const { x, y, reach } of holesWhole(state.cosmos, env)) {
+    for (let cy = y - high * Math.ceil((y + reach) / high); cy < h + reach; cy += high) for (let cx = x - wide * Math.ceil((x + reach) / wide); cx < w + reach; cx += wide) {
+      for (let v = Math.max(0, Math.ceil(cy - reach)); v < h && v <= cy + reach; v += 1) {
+        const half = Math.sqrt(Math.max(0, reach * reach - (v - cy) * (v - cy)));
+        const from = Math.max(0, Math.ceil(cx - half));
+        const to = Math.min(w, Math.floor(cx + half) + 1);
+        if (to > from) ringed.fill(1, v * w + from, v * w + to);
+      }
+    }
+  }
+}
+/** The chart drawn afresh (`draw`), and taken apart: its galaxies, and all the rest. In two halves, for two pictures (`drawnFor`, `cutApart`): together they cost twice what any other does. */
+export function takeApart(sheet: Sheet, state: OmegaState, chart: Chart, w: number, h: number, env: EngineEnv, draw: (into: Uint32Array) => void): void {
+  drawnFor(sheet, state, chart, w, h, draw);
+  cutApart(sheet, state, chart, env);
+}
+/** Which galaxy is seen in each cell of the chart that was drawn: the last one drawn into it, or none (-1). */
+let last = new Int32Array(0);
+/** The first half: the chart, and, of the same moment, which galaxy is where in it and in what ink. */
+export function drawnFor(sheet: Sheet, state: OmegaState, chart: Chart, w: number, h: number, draw: (into: Uint32Array) => void): void {
+  if (sheet.chart.length !== w * h) Object.assign(sheet, { chart: new Uint32Array(w * h), bare: new Uint32Array(w * h), ringed: new Uint8Array(w * h), cells: new Int32Array(w * h), grains: 0 });
+  Object.assign(sheet, { w, h, drawn: true });
   draw(sheet.chart);
   const { cycle, rails } = state.cosmos;
   const n = cycle.matter.n;
-  if (sheet.ink.length !== n) Object.assign(sheet, { ink: new Uint32Array(n), shows: new Uint8Array(n), crowd: new Float32Array(0) });
-  crowdAt(sheet, state);
+  if (sheet.ink.length !== n) Object.assign(sheet, { ink: new Uint32Array(n), shows: new Uint8Array(n), crowd: new Float32Array(0), stood: new Float32Array(n * 2) });
   const dwarfs = DWARFS.on ? dwarfsOf(cycle) : null;
-  // (The last one drawn into a cell is the one that is seen there.)
-  const last = new Int32Array(w * h).fill(-1);
+  if (last.length !== w * h) last = new Int32Array(w * h);
+  last.fill(-1);
+  const { ink, stood } = sheet;
   for (let i = 0; i < n; i += 1) {
-    if (rails.matterIn[i] === 1) continue;
-    sheet.ink[i] = inkOf(state.cosmos, i, null, 0, dwarfs);
-    onChart(chart, rails.matterX[i], rails.matterY[i], w, h, (cell) => {
+    if (rails.matterIn[i] === 1) {
+      stood[i * 2] = NaN;
+      continue;
+    }
+    stood[i * 2] = rails.matterX[i];
+    stood[i * 2 + 1] = rails.matterY[i];
+    ink[i] = inkOf(state.cosmos, i, null, 0, dwarfs);
+    onChart(chart, stood[i * 2], stood[i * 2 + 1], w, h, (cell) => {
       last[cell] = i;
     });
   }
-  const { chart: from, bare } = sheet;
+}
+/** The second: what is a galaxy's and what isn't. */
+export function cutApart(sheet: Sheet, state: OmegaState, chart: Chart, env: EngineEnv): void {
+  const { w, h, chart: from, bare, ink, stood, shows, ringed, cells } = sheet;
+  Object.assign(sheet, { age: 0, drawn: false });
+  crowdAt(sheet, state);
+  ringsOf(sheet, state, chart, env);
   bare.set(from);
-  for (let i = 0; i < n; i += 1) {
-    sheet.shows[i] = 0;
-    if (rails.matterIn[i] === 1) continue;
-    onChart(chart, rails.matterX[i], rails.matterY[i], w, h, (cell) => {
-      const top = last[cell];
-      if (from[cell] === sheet.ink[top]) sheet.shows[i] = 1;
+  for (let i = 0; i < shows.length; i += 1) {
+    shows[i] = 0;
+    if (stood[i * 2] !== stood[i * 2]) continue;
+    onChart(chart, stood[i * 2], stood[i * 2 + 1], w, h, (cell) => {
+      if (from[cell] === ink[last[cell]]) shows[i] = 1;
     });
   }
-  // Under a galaxy lies what lies beside it.
-  for (let cell = 0; cell < last.length; cell += 1) {
-    if (last[cell] < 0 || from[cell] !== sheet.ink[last[cell]]) continue;
-    let under = 0;
-    for (const by of [1, w, -1, -w]) {
-      const c = cell + by;
-      if (c < 0 || c >= last.length || last[c] >= 0) continue;
-      under = from[c];
-      break;
+  // Under a galaxy lies what lies beside it. And of what is left the dust is listed: whatever isn't hollow, nor a ring's.
+  let grains = 0;
+  for (let i = 0; i < bare.length; i += 1) {
+    if (last[i] >= 0 && from[i] === ink[last[i]]) {
+      let under = 0;
+      for (let q = 0; q < 4; q += 1) {
+        const c = q === 0 ? i + 1 : q === 1 ? i + w : q === 2 ? i - 1 : i - w;
+        if (c < 0 || c >= bare.length || last[c] >= 0) continue;
+        under = from[c];
+        break;
+      }
+      bare[i] = under;
     }
-    bare[cell] = under;
+    if (bare[i] === 0 || ringed[i] === 1) continue;
+    cells[grains] = i;
+    grains += 1;
   }
+  sheet.grains = grains;
 }
 /**
  * FROM FAR THE MAP IS NO CARD: its plane ends at the block's faces, and what stands alone in its hollows would tell so by a sharp edge. So from far a galaxy keeps the more of its light the more stand about it,
@@ -116,16 +167,14 @@ function crowdAt(sheet: Sheet, { cosmos: { cycle, rails } }: OmegaState): void {
   for (let i = 0; i < n; i += 1) if (matterIn[i] !== 1) many[cell(i)] += 1;
   // (How crowded each square is with those about it, once a square.)
   const full = new Float32Array(a * b);
-  const wide = new Float32Array(a * b);
   for (let y = 0, o = 0; y < b; y += 1) for (let x = 0; x < a; x += 1, o += 1) {
     let sum = 0;
     for (let v = b - 1; v <= b + 1; v += 1) for (let u = a - 1; u <= a + 1; u += 1) sum += many[((y + v) % b) * a + ((x + u) % a)];
-    wide[o] = 3 / (a * Math.sqrt(Math.max(1, sum)));
     full[o] = CROWD.lone + (1 - CROWD.lone) * ease((sum - CROWD.few) / (CROWD.many - CROWD.few));
   }
   const first = sheet.crowd.length !== n;
-  if (first) Object.assign(sheet, { crowd: new Float32Array(n), room: new Float32Array(n) });
-  const { crowd, room } = sheet;
+  if (first) sheet.crowd = new Float32Array(n);
+  const { crowd } = sheet;
   const of = `${cycle.u} ${cycle.n} ${n}`;
   if (sheet.of !== of) Object.assign(sheet, { of, deep: Float32Array.from({ length: n }, (_, i) => standOf(cycle.u, cycle.n, i)[0]) });
   for (let i = 0; i < n; i += 1) {
@@ -135,9 +184,19 @@ function crowdAt(sheet: Sheet, { cosmos: { cycle, rails } }: OmegaState): void {
     const rim = off >= 1 ? 1 : CROWD.rim + (1 - CROWD.rim) * off * off * (3 - 2 * off);
     const to = full[cell(i)] * rim;
     crowd[i] = first ? to : crowd[i] + (to - crowd[i]) * 0.1;
-    const next = wide[cell(i)];
-    room[i] = first ? next : room[i] + (next - room[i]) * 0.1;
   }
+}
+/** Where the shape is about to end, so do they: gone through once for a middle, and after that a few a picture, for they hardly move. */
+export function fallSome(sheet: Sheet, { cosmos: { cycle, rails } }: OmegaState, middle: V3): void {
+  const n = cycle.matter.n;
+  if (sheet.deep.length !== n) return;
+  const about = `${sheet.of} ${middle.join()}`;
+  const all = sheet.about !== about;
+  if (sheet.fall.length !== n) sheet.fall = new Float32Array(n);
+  sheet.about = about;
+  const { fall, deep, part } = sheet;
+  const u = (cycle.n * 2.39996) % 6.28318;
+  for (let i = all ? 0 : part; i < n; i += all ? 1 : 12) fall[i] = fallingAt(nearest(rails.matterX[i] - middle[0]), nearest(rails.matterY[i] - middle[1]), nearest(deep[i] - middle[2]), u);
 }
 /** Far out the chart is not drawn: a twelfth of the galaxies a picture have their ink afresh. */
 export function inkSome(sheet: Sheet, state: OmegaState): void {
@@ -151,9 +210,9 @@ export function inkSome(sheet: Sheet, state: OmegaState): void {
 }
 
 /** The rest of the chart laid into the picture, lying in the map's plane, as much of it as is there still. (The map goes round: past the window's edge it is itself again, less and less of it.) `ground`: what the chart's own hollows are; `hollow`: the web's. */
-export function layDust(sheet: Sheet, pixels: Uint32Array, chart: Chart, stand: Stand, k: number, w: number, h: number, ground: number, hollow: number): void {
+export function layDust(sheet: Sheet, pixels: Uint32Array, chart: Chart, stand: Stand, k: number, w: number, h: number, ground: number, hollow: number, joins = inkAt(k)): void {
   // (What goes over into the web's ink is `dustOf`'s.)
-  const much = dustAt(k) * dustAt(k);
+  const much = dustAt(k) * (1 - joins);
   if (much <= 0 || sheet.w !== w || sheet.h !== h) return;
   const { right, down, ahead, lens } = eyeOf(stand, w, h);
   const step = lens / (w / 2);
@@ -231,22 +290,23 @@ export function layDust(sheet: Sheet, pixels: Uint32Array, chart: Chart, stand: 
   }
 }
 
-/** How far what is of the map has given up its own colour for the web's, where it is a crowd: as its dust goes. */
-const joinsAt = (k: number): number => 1 - dustAt(k);
 /** The part of the map's dust that has the web's ink by now: its cells one by one where the camera sees them, as light for the web's own sum. */
-export function dustOf(sheet: Sheet, chart: Chart, stand: Stand, k: number, w: number, h: number, ground: number): Dots {
-  const { dust, bare } = sheet;
+export function dustOf(sheet: Sheet, chart: Chart, stand: Stand, k: number, w: number, h: number, ground: number, joins = inkAt(k)): Dots {
+  const { dust, bare, cells, grains } = sheet;
   dust.count = 0;
-  const much = dustAt(k) * joinsAt(k) * Math.exp(-2 * k);
+  const much = dustAt(k) * joins * Math.exp(-2 * k);
   if (much <= 0 || sheet.w !== w || sheet.h !== h) return dust;
-  roomIn(dust, w * h);
+  roomIn(dust, grains);
   const { right, down, ahead, lens } = eyeOf(stand, w, h);
   const focal = w / 2 / lens;
   const { at, ink } = dust;
   let count = 0;
-  for (let y = 0, i = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, i += 1) {
+  for (let j = 0; j < grains; j += 1) {
+    const i = cells[j];
     const its = bare[i];
-    if (its === 0 || its === ground) continue;
+    if (its === ground) continue;
+    const y = (i / w) | 0;
+    const x = i - y * w;
     // (Each somewhere in its cell, the same every time: else two grids laid over one another show lines.)
     const luck = Math.imul(i ^ (i >>> 7), 0x9e3779b1) >>> 0;
     const dx = chart.x + (x + (luck & 1023) / 1024 - w / 2) / chart.per - stand.at[0];
@@ -267,7 +327,7 @@ export function dustOf(sheet: Sheet, chart: Chart, stand: Stand, k: number, w: n
   return dust;
 }
 /** The map's galaxies as that camera sees them: where (cells), how much of their light, how far off; five each as the web's own are. The map shown again beside itself thins away. */
-export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Stand, k: number, w: number, h: number): Dots {
+export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Stand, k: number, w: number, h: number, open = 1, joins = inkAt(k)): Dots {
   const { cycle, rails } = state.cosmos;
   const n = cycle.matter.n;
   const { dots, ink, shows } = sheet;
@@ -279,15 +339,16 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
   // (Turned, their plane is seen from the side and they crowd together: each has as much less light, so the plane is no brighter for it.)
   const light = dotAt(k) * Math.max(0.3, Math.abs(ahead[2]));
   const far = ease((k - 0.05) / 0.4);
-  const { crowd } = sheet;
+  const { crowd, fall } = sheet;
+  // (What there is of the shape's own end by now, as the web has it.)
+  const come = fall.length === n ? open * open : 1;
   // (One that something of the chart lies over comes as that goes.)
-  const hidden = 1 - dustAt(k);
+  const hidden = joins;
   let count = 0;
   const { at, ink: inks, who, own } = dots;
-  // (By how many cells there are to the next one: all its own colour at four, none at two; and at the map itself, whose picture this still is, all of it.)
-  const turns = joinsAt(k);
-  const cells = chart.per * Math.exp(-k) * Math.sqrt(Math.max(0.3, Math.abs(ahead[2])));
-  const { deep, room } = sheet;
+  // (At the map itself, whose picture this still is, all its own colour; past it the web's.)
+  const its1 = 1 - joins;
+  const { deep } = sheet;
   const comes = ease(k / Math.log(OUT.deep));
   const [r0, r1, d0, d1, a0, a1] = [right[0], right[1], down[0], down[1], ahead[0], ahead[1]];
   const [r2, d2, a2] = [right[2], down[2], ahead[2]];
@@ -307,11 +368,12 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
     at[o + 3] = d;
     inks[count] = ink[i];
     who[count] = its;
-    own[count] = 1 - turns * (1 - Math.max(0, Math.min(1, (room[i] * cells - 2) / 2)));
+    own[count] = its1;
     count += 1;
   };
   // (The part of the map's plane that is in the window: of the map shown again only what lies in that is gone through.)
   const again = k < Math.log(OUT.again);
+  const beside = againAt(k);
   let [x0, x1, y0, y1] = [0, 0, 0, 0];
   if (again) {
     const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) => {
@@ -326,7 +388,7 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
   for (let i = 0; i < n; i += 1) {
     if (matterIn[i] === 1) continue;
     // (Never less than can be seen of one: none goes out.)
-    const much = Math.max(shows[i] === 1 ? CROWD.least : 0, (shows[i] === 1 ? light : light * hidden) * (1 - far + far * crowd[i]));
+    const much = Math.max(shows[i] === 1 ? CROWD.least : CROWD.least * hidden, (shows[i] === 1 ? light : light * hidden) * (1 - far + far * crowd[i]) * (come >= 1 ? 1 : come + (1 - come) * fall[i]));
     if (much <= 0) continue;
     const x = matterX[i];
     const y = matterY[i];
@@ -337,7 +399,7 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
       for (let a = -1; a <= 1; a += 1) {
         const px = x + a * W;
         if (px < x0 || px > x1 || (a === 0 && b === 0)) continue;
-        const part = againAt(k, Math.max(-px, px - W, -py, py - H));
+        const part = beside(Math.max(-px, px - W, -py, py - H));
         if (part > 0) put(px, py, much * part, i, -1 - i);
       }
     }
@@ -347,3 +409,24 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
   dots.worth = (chart.per / JOINS.wide) * (chart.per / JOINS.wide);
   return dots;
 }
+
+/** ONE LIST FOR ALL: the web's own galaxies behind the map's, by the same law and in the same ink. (Those of the block that would stand where one of the map's does are left out before: `clearSeats`.) */
+export const NOBODY = -0x40000000;
+export function listed(dots: Dots, { at: from, count: more }: Stars): Dots {
+  const { at, ink, who, own } = dots;
+  const all = Math.min(ink.length, dots.count + more);
+  const by = STAR / Math.max(1e-6, dots.worth);
+  for (let i = dots.count, o = 0; i < all; i += 1, o += 5) {
+    at[i * 4] = from[o];
+    at[i * 4 + 1] = from[o + 1];
+    at[i * 4 + 2] = from[o + 2] * by;
+    at[i * 4 + 3] = from[o + 4];
+    ink[i] = 0xffffffff;
+    who[i] = NOBODY;
+    own[i] = 0;
+  }
+  dots.count = all;
+  return dots;
+}
+/** The light of one of them against one of the map's. */
+const STAR = 0.6;

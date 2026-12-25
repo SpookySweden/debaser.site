@@ -106,7 +106,9 @@ export function liesLent({ off }: Gathered, l: Lattice, wide: number): Float32Ar
   if (got === null || off.buffer !== got.memory.buffer) return null;
   got.gathers.lies(off.byteOffset, got.from, l.dim[0], l.dim[1], l.dim[2], 1, wide);
   const much = 1 / (wide * wide * wide);
-  return Float32Array.from(new Float32Array(got.memory.buffer, got.from, sizeOf(l) * much), (v) => v * much);
+  const out = new Float32Array(got.memory.buffer, got.from, sizeOf(l) * much).slice();
+  for (let i = 0; i < out.length; i += 1) out[i] *= much;
+  return out;
 }
 /** Room to work in, at the start of the helper's memory: for the greatest lattice's potential and hull; for the steps, what lies where; for the reading, its points. */
 export const workRoom = (): number => sixteenth(8 * Math.max(...LATTICES.map(sizeOf)));
