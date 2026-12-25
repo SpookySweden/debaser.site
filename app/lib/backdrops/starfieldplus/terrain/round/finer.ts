@@ -31,7 +31,7 @@ export function finerOf(P: Square, i: number, j: number): Square {
       let z = w[0] * row[o + c] + w[1] * row[o + SIDE + c] + w[2] * row[o + 2 * SIDE + c] + w[3] * row[o + 3 * SIDE + c];
       // What lies there: the parent's nearest, its edges bent a little, the same for whoever asks.
       const X = (gx + x0) * 4 + x, Y = (gy + y0) * 4 + y, bx = u / 4 + 0.6 * soft(X, Y, l * 7 + 1), by = v / 4 + 0.6 * soft(X, Y, l * 7 + 2), at = near + (u !== 0 && bx > 0.5 ? 1 : 0) + (v !== 0 && by > 0.5 ? SIDE : 0), own = P.kind[at];
-      kind[k] = own; wet[k] = P.wet[at]; cover[k] = P.cover[at];
+      kind[k] = own; { const a = P.wet[near] * (1 - u / 4) + P.wet[near + 1] * (u / 4), b = P.wet[near + SIDE] * (1 - u / 4) + P.wet[near + SIDE + 1] * (u / 4); wet[k] = a + (b - a) * (v / 4); } cover[k] = P.cover[at];
       if ((u !== 0 || v !== 0) && !isWater(own) && !isWater(P.kind[near]) && !isWater(P.kind[near + 1]) && !isWater(P.kind[near + SIDE]) && !isWater(P.kind[near + SIDE + 1])) z += draw(X, Y, l * 7) * step * ROUGH[own] * (u === 2 || v === 2 ? 0.5 : 0.36);
       h[k] = z;
     }

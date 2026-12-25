@@ -17,7 +17,7 @@ export type Knobs = { stepCells: number; deepest: number; faces: number; skins: 
 /** The most a picture may hold: this lane's budget (BRIEF, 1, and what the small chip said since). */
 export const BUDGET = { faces: 300_000, skinLooks: 33_000 };
 /** A step of the mesh is this many cells wide at the most (half that at the least), and wider only where `faces` would be passed; skins made new in a picture; seconds a square takes to rise; steps of 255 a cell may go in a picture while the eye is still; looks a cell at an edge. */
-export const KNOBS: Knobs = { stepCells: 7, deepest: 11, faces: BUDGET.faces, skins: 2, ease: 0.6, most: 8, looks: 4 };
+export const KNOBS: Knobs = { stepCells: 7, deepest: 11, faces: BUDGET.faces, skins: 2, ease: 0.9, most: 8, looks: 4 };
 const SLOTS = 4096, LAYERS = 400, NEAR = 0.04, FAR = 2e8, CORNERS_A_PICTURE = 32;
 
 /** A river comes into sight where its own land is so many samples (and so, there, cells) across, and is wholly there at so many. By nearness alone. */
@@ -58,6 +58,9 @@ export class Round {
     const clear = (n: Node): void => { n.slot = -1; n.risen = 0; n.kids?.forEach(clear); };
     this.roots.forEach(clear); this.fresh = true;
   }
+
+  /** Its own picture is made anew (another number of looks at an edge). */
+  sized(): void { if (this.card?.own) this.card.own.w = 0; }
 
   private start(gl: WebGL2RenderingContext): NonNullable<Round['card']> {
     if (this.card !== null && this.card.gl === gl) return this.card;
@@ -131,7 +134,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     // Four sizes of patch, fixed to the ground (24, 6, 1.5 and 0.4 m): each there only where it is some samples wide.
     const every = new Float32Array(4), from = new Float32Array(4), lattice = new Float32Array(8);
     for (let o = 0; o < 4; o += 1) { const wide = 4 * 4 ** (S.l - 7 - o); every[o] = 1 / Math.max(1e-6, wide); from[o] = Math.min(1, Math.max(0, (wide - 1.5) / 2)); const u = (S.i * CORE) / wide, v = (S.j * CORE) / wide; lattice[o * 2] = u % 65536; lattice[o * 2 + 1] = v % 65536; }
-    gl.uniform1fv(at.uEvery, every); gl.uniform1fv(at.uFrom, from); gl.uniform2fv(at.uLattice, lattice); gl.uniform4f(at.uOut, F[0], F[1], F[2], 0); gl.uniform4f(at.uRight, F[3], F[4], F[5], 0); gl.uniform4f(at.uUp, F[6], F[7], F[8], 0);
+    gl.uniform2i(at.uBase, (S.i * CORE) % 1048576, (S.j * CORE) % 1048576); gl.uniform1f(at.uGrain, S.l >= 8 ? 1 : 0); gl.uniform1fv(at.uEvery, every); gl.uniform1fv(at.uFrom, from); gl.uniform2fv(at.uLattice, lattice); gl.uniform4f(at.uOut, F[0], F[1], F[2], 0); gl.uniform4f(at.uRight, F[3], F[4], F[5], 0); gl.uniform4f(at.uUp, F[6], F[7], F[8], 0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, c.frames[0]); gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.useProgram(c.P.half.p); for (let k = 0; k < 2; k += 1) gl.uniform1i(c.P.half.at[`uP${k}`], k);
     for (let m = 1; m < 3; m += 1) { for (let k = 0; k < 2; k += 1) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(gl.TEXTURE_2D, c.half[m - 1][k]); } gl.bindFramebuffer(gl.FRAMEBUFFER, c.frames[m]); gl.viewport(0, 0, SKIN >> m, SKIN >> m); gl.drawArrays(gl.TRIANGLES, 0, 3); }
@@ -171,8 +174,12 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     this.start(gl); if (gl.isContextLost()) return;
     this.frame += 1; this.told.made = this.told.corners = 0;
     // THE BUDGET IS NEVER PASSED: where there is too much land in sight, first flat nodes may do with fewer corners, then all steps grow a little wider; and both go back when they may.
-    if (this.step > this.knobs.stepCells) this.step = Math.max(this.knobs.stepCells, this.step * 0.985); else this.faint = Math.max(FAINT[0], this.faint - 0.004);
-    for (let t = 0; t < 40; t += 1) { pick(this.roots, eye, this.step, this.knobs.deepest, this.ready, this.drawn, this.missing, this.held); unhidden(this.drawn, eye, this.shown); while (this.facesOf(eye) > this.knobs.faces && this.faint < FAINT[1]) this.faint = Math.min(FAINT[1], this.faint + 0.01); if (this.facesOf(eye) <= this.knobs.faces) break; this.step *= 1.03; }
+    // They go back only as far as still fits, tried now and then: else a full picture would swing to and fro with the eye still.
+    const look = (): void => { pick(this.roots, eye, this.step, this.knobs.deepest, this.ready, this.drawn, this.missing, this.held); unhidden(this.drawn, eye, this.shown); }, over = (): boolean => this.facesOf(eye) > this.knobs.faces;
+    look();
+    if (over()) for (let t = 0; t < 40; t += 1) { while (over() && this.faint < FAINT[1]) this.faint = Math.min(FAINT[1], this.faint + 0.01); if (!over()) break; this.step *= 1.03; look(); }
+    else if (this.step > this.knobs.stepCells) { if (this.frame % 6 === 0) { const was = this.step; this.step = Math.max(this.knobs.stepCells, was * 0.93); look(); if (over()) { this.step = was; look(); } } }
+    else if (this.faint > FAINT[0]) { const was = this.faint; this.faint = Math.max(FAINT[0], was - 0.004); if (over()) this.faint = was; }
     for (const p of this.drawn) this.touch(p.node);
     this.fetch(gl, most);
     for (const { node: n, part } of this.drawn) if (part < 0 && !this.held.has(n)) n.risen = Math.min(1, n.risen + dt / this.knobs.ease);
@@ -199,7 +206,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     const c = this.card; if (c === null || c.gl !== gl || gl.isContextLost()) return;
     const own = this.ownFor(gl, eye.w, eye.h), now = `${eye.at}|${eye.ahead}|${eye.right}|${eye.tall}`, still = this.was === now; this.was = now; this.near?.prepare(gl, eye, this.look);
     gl.bindFramebuffer(gl.FRAMEBUFFER, own.m); gl.viewport(0, 0, eye.w, eye.h); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    this.land(gl, eye); this.near?.draw(gl, eye, this.look);
+    this.near?.draw(gl, eye, this.look); this.land(gl, eye); // (What stands before the land first: what it hides is then never worked out.)
     const copy = (from: WebGLFramebuffer, to: WebGLFramebuffer): void => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to); gl.blitFramebuffer(0, 0, eye.w, eye.h, 0, 0, eye.w, eye.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); };
     copy(own.m, own.f[0]);
     // What is shown is kept (own.f[1]), for the next picture to go on from while the eye is still.
@@ -227,7 +234,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     told.nodes = q; told.faces = faces; if (q === 0) return;
     const { p, at } = count ? c.P.count : c.P.land, A = 2 / Math.log2(FAR / NEAR), E = eye.at, high = Math.sqrt(dot(E, E)) - RADIUS;
     gl.useProgram(p); gl.bindVertexArray(c.mesh); gl.bindBuffer(gl.ARRAY_BUFFER, c.each); gl.bufferSubData(gl.ARRAY_BUFFER, 0, rows, 0, q * 20);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.corners); gl.uniform1i(at.uCorners, 0); (['uA', 'uB'] as const).forEach((u, k) => { gl.activeTexture(gl.TEXTURE1 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[k]); gl.uniform1i(at[u], k + 1); }); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.rivers); gl.uniform1i(at.uW, 3); gl.uniform3f(at.uWater, look.ink[39], look.ink[40], look.ink[41]); gl.uniform3f(at.uShallow, look.ink[42], look.ink[43], look.ink[44]);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.corners); gl.uniform1i(at.uCorners, 0); (['uA', 'uB'] as const).forEach((u, k) => { gl.activeTexture(gl.TEXTURE1 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[k]); gl.uniform1i(at[u], k + 1); }); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.rivers); gl.uniform1i(at.uW, 3); gl.uniform3f(at.uWater, look.ink[39], look.ink[40], look.ink[41]); gl.uniform3f(at.uShallow, look.ink[42], look.ink[43], look.ink[44]); gl.uniform3f(at.uSea, look.ink[45], look.ink[46], look.ink[47]);
     const sun = this.near?.forLand() ?? null; gl.uniform1i(at.uShade, 4); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, sun === null ? this.noShade(gl) : sun.texture); if (sun === null) gl.uniform4f(at.uS, 0, 0, 0, 0); else { gl.uniform4f(at.uS, ...sun.at); gl.uniform3fv(at.uSU, sun.su); gl.uniform3fv(at.uSV, sun.sv); gl.uniform3fv(at.uTo, sun.to); }
     const { right: R, down: D, ahead: H } = eye; gl.uniformMatrix3fv(at.uLook, false, [R[0], D[0], H[0], R[1], D[1], H[1], R[2], D[2], H[2]]); gl.uniform4f(at.uLens, 2 / (eye.w * eye.cell), 2 / (eye.h * eye.cell), A, -1 - A * Math.log2(NEAR));
     gl.uniform4f(at.uEye, Math.max(0, high / 1000), eye.tall, SKIRT, 0); gl.uniform3f(at.uFrom, E[0] / 1000, E[1] / 1000, E[2] / 1000); gl.uniform1f(at.uTall, eye.tall); gl.uniform3fv(at.uSun, look.sun); gl.uniform3fv(at.uRights, FACES.flatMap((v) => v.slice(3, 6))); gl.uniform3fv(at.uFaceUps, FACES.flatMap((v) => v.slice(6, 9)));

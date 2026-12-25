@@ -21,7 +21,7 @@ export type NearTold = { faces: number; shade: number; draws: number; fine: numb
 export class Near {
   readonly told: NearTold = { faces: 0, shade: 0, draws: 0, fine: 1, drewShade: false, by: {} };
   /** How much is told: 1 the valley's middle rung. */
-  most = 1.6;
+  most = 1;
   budget = { ...NEAR_BUDGET };
   /** What is drawn at all, and whether it throws shadows (to measure one by one). */
   shows: Record<Part['what'], boolean> = { stone: true, tuft: true, wood: true, leaf: true };
@@ -99,13 +99,13 @@ export class Near {
     const c = this.card as NonNullable<Near['card']>, tail = light ? 'S' : '', point = (l: Lot): void => { for (const k of [1, 2]) gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 32, l.part.from * 4 + (k - 1) * 16); }, count = (what: string, n: number): void => { if (light) this.told.shade += n; else { this.told.faces += n; this.told.by[what] = (this.told.by[what] ?? 0) + n; } this.told.draws += 1; };
     const leaf = RUNG.leaf / (this.fine * this.fine), swap = Math.sqrt((0.15 * 0.15 * 1.3 * 16) / leaf) / eye.cell, of = (w: Part['what']): Lot[] => lots.filter((l) => l.part.what === w);
     // (Squares that lie one after another in the rows, and are drawn alike, go in one call; a few out of sight between them go along.)
-    const runs = (all: readonly Lot[], like: (l: Lot) => string): Lot[] => { const out: Lot[] = []; let was = ''; for (const l of [...all].sort((a, b) => a.part.from - b.part.from)) { const name = `${l.part.most}|${l.part.rank}|${like(l)}`, p = out[out.length - 1]; if (p !== undefined && name === was && l.part.from / 8 - (p.part.from / 8 + p.n) <= 400) p.n = l.part.from / 8 + l.n - p.part.from / 8; else out.push({ ...l }); was = name; } return out; };
+    const runs = (all: readonly Lot[], like: (l: Lot) => string): Lot[] => { const out: Lot[] = []; let was = ''; for (const l of [...all].sort((a, b) => a.part.from - b.part.from)) { const name = `${l.part.most}|${l.part.rank}|${like(l)}`, p = out[out.length - 1]; if (p !== undefined && name === was && l.part.from / 8 - (p.part.from / 8 + p.n) <= 400) { p.n = l.part.from / 8 + l.n - p.part.from / 8; p.far = Math.min(p.far, l.far); } else out.push({ ...l }); was = name; } return out.sort((a, b) => a.far - b.far); }; // (Near ones first.)
     const S = of('stone'); if (S.length > 0) {
       let o = this.use(gl, `stone${tail}`, eye, look, light); gl.bindVertexArray(c.stones); gl.bindBuffer(gl.ARRAY_BUFFER, c.rows); gl.uniform2f(o.at.uSpan, light ? 0 : RUNG.ball, 1e9); for (const l of runs(S.filter((v) => v.mesh > 0), (v) => String(v.mesh))) { point(l); const m = l.mesh - 1; gl.drawElementsInstanced(gl.TRIANGLES, BALL.faces[m] * 3, gl.UNSIGNED_SHORT, BALL.from[m] * 2, l.n); count('stones', BALL.faces[m] * l.n); }
       o = this.use(gl, `pebble${tail}`, eye, look, light); gl.bindVertexArray(c.plain); gl.bindBuffer(gl.ARRAY_BUFFER, c.rows); for (const l of runs(S.filter((v) => v.thin && (light === 0 || v.mesh === 0)), (v) => String(v.mesh === 0))) { point(l); gl.uniform2f(o.at.uSpan, 0, light || l.mesh === 0 ? 1e9 : RUNG.ball); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.n); count('pebbles', 2 * l.n); }
     }
     const B = of('tuft'); if (B.length > 0) { const o = this.use(gl, `blade${tail}`, eye, look, light); gl.bindVertexArray(c.blades); gl.bindBuffer(gl.ARRAY_BUFFER, c.rows); for (const l of runs(B, (v) => `${v.blades}|${v.thin}`)) { point(l); gl.uniform1f(o.at.uBlades, l.blades); const n = Math.max(3, Math.round(13 * l.blades)), per = l.thin ? 3 : 9; gl.drawElementsInstanced(gl.TRIANGLES, n * per, gl.UNSIGNED_SHORT, (l.thin ? BLADES.thin : 0) * 2, l.n); count('blades', (n * per) / 3 * l.n); } }
-    for (const what of ['wood', 'leaf'] as const) { const L = of(what); if (L.length === 0) continue; const o = this.use(gl, `${what}${tail}`, eye, look, light); gl.bindVertexArray(c.plain); gl.bindBuffer(gl.ARRAY_BUFFER, c.rows); for (const l of L) { point(l); gl.uniform2f(o.at.uSwap, swap, l.part.thin ?? 0); if (what === 'wood') { gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.n); count('wood', 2 * l.n); } else { gl.uniform1i(o.at.uSingle, l.mesh); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6 * l.mesh, l.n); count('leaves', 2 * l.mesh * l.n); } } }
+    for (const what of ['wood', 'leaf'] as const) { const L = of(what); if (L.length === 0) continue; const o = this.use(gl, `${what}${tail}`, eye, look, light); gl.bindVertexArray(c.plain); gl.bindBuffer(gl.ARRAY_BUFFER, c.rows); L.sort((a, b) => a.far - b.far); for (const l of L) { point(l); gl.uniform2f(o.at.uSwap, swap, l.part.thin ?? 0); if (what === 'wood') { gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.n); count('wood', 2 * l.n); } else { gl.uniform1i(o.at.uSingle, l.mesh); gl.drawArraysInstanced(gl.TRIANGLES, 0, 6 * l.mesh, l.n); count('leaves', 2 * l.mesh * l.n); } } }
     gl.bindVertexArray(null);
   }
 
@@ -117,7 +117,8 @@ export class Near {
     E[2] = re - RADIUS; this.eyeHere = E;
     const c = this.start(gl), px = 1 / eye.cell, hw = (eye.w / 2) * eye.cell, hh = (eye.h / 2) * eye.cell, R = this.into(eye.right), D = this.into(eye.down), A = this.into(eye.ahead), planes = ([[hw, 1, 0], [hw, -1, 0], [hh, 0, 1], [hh, 0, -1]] as const).map(([a, r, w]) => [0, 1, 2].map((k) => A[k] * a + R[k] * r + D[k] * w) as Three);
     // THE BUDGET: fewer things, all alike, while there are too many; and back again slowly.
-    this.fine = Math.min(this.most, this.fine * 1.01); for (let t = 0; t < 40; t += 1) { if ((this.costs = this.pick(E, planes, px, this.fine, this.lots)) <= this.budget.faces) break; this.fine *= 0.94; }
+    const was = Math.min(this.most, this.fine), costs = (fine: number): number => (this.costs = this.pick(E, planes, px, fine, this.lots));
+    this.fine = Math.min(this.most, was * 1.01); if (costs(this.fine) > this.budget.faces) { this.fine = was; for (let t = 0; t < 60 && costs(this.fine) > this.budget.faces; t += 1) this.fine *= 0.97; }
     this.told.fine = this.fine; if (this.lots.length === 0) { this.sun.one = 0; return true; }
     const S = this.sun, to = this.into(look.sun), hl = Math.hypot(to[0], to[1]) || 1e-6; S.to = to; S.su = [-to[1] / hl, to[0] / hl, 0]; S.sv = [(-to[0] * to[2]) / hl, (-to[1] * to[2]) / hl, hl];
     const feet: Three = [E[0] + A[0] * WIDE * 0.45, E[1] + A[1] * WIDE * 0.45, Math.max(this.things.parts[0]?.lo ?? 0, E[2] - 40)], step = (2 * WIDE) / SHADE * 32, snap = (v: number): number => Math.floor(v / step) * step, abc = [snap(dot(feet, S.su)), snap(dot(feet, S.sv)), snap(dot(feet, S.to))], name = `${abc}|${to.map((v) => v.toFixed(3))}`;

@@ -135,7 +135,7 @@ const leafF = `${HEAD}${LIGHT}
 in vec3 vR; in float vTip; flat in vec3 vN; flat in vec3 vL; flat in int vKind;
 void main() { float d = length(vR), o = vL.y, nl = max(0.0, dot(vN, uSun)), thr = max(0.0, dot(vR / d, uSun)); thr *= thr; float open = 0.3 + 0.7 * vL.x, lit = 0.35 + 0.65 * nearLit(vR + uSun * 0.25);
   /* (Each kind's own hue about the wood's ink as the land has it from afar: broad leaves, and needles for the third.) */
-  const vec3 OWN[4] = vec3[4](vec3(1.12, 1.0, 0.9), vec3(1.35, 1.12, 1.5), vec3(1.0, 1.0, 1.0), vec3(1.4, 1.0, 0.75)); vec3 ink = uInk[vKind == 2 ? 14 : 13] * OWN[vKind] * (1.25 + 0.7 * o) * (0.86 + 0.22 * vL.z); ink *= mix(vec3(1), vec3(1.2, 1.12, 0.6), thr * 0.8);
+  const vec3 OWN[4] = vec3[4](vec3(1.12, 1.0, 0.9), vec3(1.35, 1.12, 1.5), vec3(1.0, 1.0, 1.0), vec3(1.4, 1.0, 0.75)); vec3 ink = (vKind == 2 ? mix(uInk[14], uInk[13], 0.6) : uInk[13]) * OWN[vKind] * (1.25 + 0.7 * o) * (0.86 + 0.22 * vL.z); ink *= mix(vec3(1), vec3(1.2, 1.12, 0.6), thr * 0.8);
   oC = vec4(inked(ink * (1.0 + vTip * 0.06), lit * open * (0.34 + 0.8 * nl + 0.5 * thr), open * (0.62 + 0.38 * vN.z)), 1); }`;
 const pebbleS = `${HEAD}flat in float vRound; in vec2 vQ; void main() { if (dot(vQ, vQ) > 1.0) discard; }`;
 export const NEAR_PROGRAMS = { stone: [stoneV, stoneF], pebble: [pebbleV, pebbleF], blade: [bladeV, bladeF], wood: [woodV, woodF], leaf: [leafV, leafF], stoneS: [stoneV, `${HEAD}${PLAIN}`], pebbleS: [pebbleV, pebbleS], bladeS: [bladeV, `${HEAD}${PLAIN}`], woodS: [woodV, `${HEAD}${PLAIN}`], leafS: [leafV, `${HEAD}${PLAIN}`] } as const;
