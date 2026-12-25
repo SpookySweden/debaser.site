@@ -111,7 +111,7 @@ install();
     assert.equal(boot(c.constitutionBootScript()), other.id, 'the next visit paints it before the first paint');
     c.setConstitution('original');
     assert.equal(doc.dataset.constitution, 'original', 'and ORIGINAL can be picked back');
-    // Back to the default (LIQUID GLASS since R1201-34), so the sections below start from a browser with nothing chosen.
+    // Back to the default (ORIGINAL since 2026-12-25), so the sections below start from a browser with nothing chosen.
     c.setConstitution(c.DEFAULT_CONSTITUTION);
     stored.clear();
   } else {
@@ -149,6 +149,9 @@ install();
   assert.equal(doc.dataset.constitutionChosen, undefined, 'and so does the page');
   c.setConstitution(c.DEFAULT_CONSTITUTION);
   assert.equal(stored.get('debaser.site.constitution.v2'), c.DEFAULT_CONSTITUTION, 'pressing the default already worn keeps it as a choice');
+  // Updated on purpose 2026-12-25: the default is ORIGINAL now, and the mark is about LIQUID GLASS.
+  assert.equal(doc.dataset.constitutionChosen, undefined, 'and ORIGINAL chosen does not mark LIQUID GLASS as chosen');
+  c.setConstitution('glass');
   assert.equal(doc.dataset.constitutionChosen, '', 'and <html> says so at once');
   assert.ok('data-constitution-chosen' in paint(), 'and before the first paint of the next visit');
   dispose();
