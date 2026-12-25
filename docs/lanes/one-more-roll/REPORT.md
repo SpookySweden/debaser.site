@@ -3,7 +3,7 @@ Branch `claude/one-more-roll`, seen with `?journey=out` alone; the switch `JOURN
 
 ## What isn't right
 1. **One and a half times the map is not met between 1.1 and 2:** 1.6 to 1.9 at 600 x 323 (2.1 to 2.2 at the start of today). Over 16.7 ms is none (table below).
-2. **The first wait is still 10 to 13 s,** then a crisp first cloth, if one rolls out in the very first second. Till then the map gives by a twentieth and holds; no words say why.
+2. **The first wait is still 10 to 13 s,** then a crisp first cloth, if one rolls out in the very first second (6.8 s in Chrome, where the hand rolled after six). Till then the map gives by a twentieth and holds; no words say why.
 3. **The shape is another piece of the web than in the stills before,** in every cycle: its centre is chosen by a new rule (below).
 4. **Threads near the eye are still loose dots** at 1.4 to 2, though twice as many as before. That is where the woven cloth of `claude/weave-page` belongs.
 5. **Turned far to the side the map is a slice,** softer than the web, and at the shape its last edge is a faint wisp (lower left in `six.png`): the block's own others, before and behind it, are not in the list yet.
@@ -42,7 +42,12 @@ At a cycle of 10 minutes, 600 x 323: 1.02 to 3 cost 7.9 to 11.0 in the middle, 1
 **Two walls the old table didn't show:** the picture in which the chart is taken apart (12 to 19 ms), now two pictures of their own; and the step in which the web goes on to its next moment (10 to 22 ms ON TOP of a picture), now 5 to 6 and in a picture of its own: the helper sends what the page reckoned.
 
 ## Proved
-(being run on the last code)
+- `Temp/check-omega-out.cjs`, all claims. New: the ink with one list, no rings, no gold for what stands alone; `first` (the first cloth), `centres` (ten cycles), `dear` (never two dear things in one picture; it caught a real one). Its 24 faults (`--plants`) are each seen red; `goneout` had gone blind through my change and was mended.
+- `Temp/check-omega-web-depth.cjs`, all 83 claims; a thread runs on for 62 and 52 cells in cycle 456. 39 of its 41 faults were seen red at once. `jump` and `stray` had gone blind, for the shape lies elsewhere now: both now strike where the shape's edge is in view, and are seen red.
+- `Temp/check-omega-survey.cjs`, 133 claims.
+- **The film, picture by picture:** 0 leaps, no grain; it stands for 1.1 s, which is the map before the first roll.
+- `Temp/ONE-MORE-ROLL/drive.cjs`, the built page in Chrome on mock data: out, the line once, both buttons, W, ESC, no error; without the address none of its files. **The first roll waited 6.8 s there** (24 to 26 in the last report).
+- `npm run verify` here, and in a clean copy of 7da67edfb (`verify:clean`; after it only this line); Google's fonts by the repository's own stand-in.
 
 ## Lines touched in the files into-the-rope and weave-page use
 - **`web-gather.ts`:** the head's words and `TOGETHER.reach` (no steps; the kernel can still take them); the last lines of `liesLent` (a list copied quicker, the same numbers).

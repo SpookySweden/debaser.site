@@ -19,7 +19,7 @@ const PLANTS = {
   fetched: ['off', 'web-door.ts', 'wanted: false, coming', 'wanted: true, coming', 'stood >= STOOD.fetch', 'stood >= -1'],
   beside: ['ends', 'out-view.ts', 'const from: V3 = [chart.x, chart.y, 0];', 'const from: V3 = [chart.x + 0.01, chart.y, 0];'],
   websplaces: ['dots', 'out-map.ts', 'const x = matterX[i];\n    const y = matterY[i];\n    // (Most', 'const x = matterX[i] + 0.02 * Math.sin(i + k * 40);\n    const y = matterY[i];\n    // (Most'],
-  goneout: ['dots', 'out-map.ts', 'dotAt(k) * Math.max', '(k > 0.6 ? 0 : 1) * dotAt(k) * Math.max'],
+  goneout: ['dots', 'out-map.ts', 'const much = Math.max(shows', 'const much = (k > 0.6 ? 0 : 1) * Math.max(shows'],
   unbent: ['lies', 'out-bend.ts', 'const much = (out === 0', 'const much = 0 * (out === 0'],
   patch: ['ink', 'out-map.ts', 'dots.worth = (chart.per / JOINS.wide) * (chart.per / JOINS.wide);', 'dots.worth = 1;'],
   finished: ['ink', 'out-map.ts', 'own[count] = its1;', 'own[count] = 1;'],
