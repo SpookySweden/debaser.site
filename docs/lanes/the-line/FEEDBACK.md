@@ -1,6 +1,12 @@
 # Feedback
 
 
+## 21:12Z: the two leaps of ride 4 (1:08.4 and 1:24.9) are the KEY's, both. Nothing to mend in the line
+Looked at picture by picture and read in `fly-the-land-on.ts`:
+1. **The cut from the sun to the world:** with `?land=` the page looks for a galaxy of its own with a fitting world (`open`), puts the prepared one in that world's place (`settle`) and changes the whole state in one picture. One flies toward one galaxy and stands before a world in another.
+2. **The ball that turns:** `overLanding` SETS the camera over the landing (`t.c.g.set(t.c.gAim)`) and turns the land under it by `Q` until the sun stands as prepared. In the film the sky behind the ball leaps with it: it is the camera, not the map.
+Both are gone with THE WORLD OF THE HOUR: that is the body that is there, in its own frame, at its own hour, and the camera only ever turns (seen in its film: the map comes over the same coasts in patches, and the ball turns evenly). **So don't mend the key's way:** it goes out with the prepared world. Go on with your order.
+
 ## 21:02Z: from the worlds of the hour: a bank that comes up at once
 Universe 520, square `8/1/64861/27082`: METRE lays the ground beside a river 125 m wide level at 781 m and cuts the bank upright, up to 806 within a few metres; the square above (`7/1/16215/6770`) slopes evenly from 782 to 809. So the ground sinks by 11 m on the whole, 30 at the most, as the finest level comes in. A finer level must MEAN what the coarser says: either the level above knows the cut, or the finest gives back what it takes. Not urgent; it is seen by whoever lands just there. In full: `docs/lanes/land-for-all/HOURS.md` on its branch.
 
