@@ -24,7 +24,7 @@ const VIEWS = {
 for (const n of [1, 2, 3]) for (const [v, up] of [['high', 160], ['low', 17]]) VIEWS[v + n] = (C, q) => F.eyeAt(C, { ...q, yaw: q.yaw + n * 90 * D }, up); // (The same two, turned: for SAME only.)
 const FOUR = ['high', 'low', 'bank', 'river'], ROUND = Object.keys(VIEWS).filter((v) => !['bank', 'river'].includes(v));
 const MASK = [ ['round.ts', 'Math.min(this.knobs.looks, gl.getParameter(gl.MAX_SAMPLES) as number)', '0'],
-  ['round/words.ts', 'layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oD;', 'layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oD; int WHICH = 0; float STEEP = 0.0, WETS = 0.0;'],
+  ['round/words.ts', 'layout(location = 0) out highp uvec4 oU;', 'layout(location = 0) out highp uvec4 oU; int WHICH = 0; float STEEP = 0.0, WETS = 0.0;'],
   ['round/words.ts', 'calmInk(calmPatch(s))', 'calmInk(WHICH = calmPatch(s))'],
   ['round/words.ts', 'calmInk(k_.on != 7', 'calmInk(WHICH = k_.on != 7'],
   ['round/words.ts', '  bool water = kind >= 13 && kind <= 16;', '  STEEP = length(g); WETS = ${close ? "texelFetch(uLay1, s + 4, 0).y" : "wet"}; bool water = kind >= 13 && kind <= 16;'],
@@ -44,7 +44,7 @@ const FAULTS = {
 /** The drawer as it was: every place of the calm out of the programs again. */
 const BEFORE = [['round/calm-words.ts', 'float calmAt(float px) { return uCalm *', 'float calmAt(float px) { return 0.0 * uCalm *'], ['round/words.ts', '(1.0 - 0.85 * uCalm * green)', '1.0']];
 async function draw(plant, { bare = false, views = FOUR } = {}) {
-  const C = W.code(), q = W.river(), H = hour(q.at, { yaw: q.yaw, az: 330, high: 38 }), S = await stage({ look: H.look, plants: plant }), out = {};
+  const C = W.code(), q = W.river(), H = hour(q.at, { yaw: q.yaw, az: 330, high: 38 }), S = await stage({ look: H.look, plants: [['round/calm-switch.ts', ': boolean = false', ': boolean = true'], ...plant] }) /* (its switch is off in the line since 25 December: here it is on) */, out = {};
   await S.all(JSON.parse(fs.readFileSync(path.join(W.OUT, 'fall-squares.json')))); if (!bare) { await S.things(); await S.page.evaluate(() => { round.near.most = round.near.fine = 1; }); }
   for (const v of views) { const e = VIEWS[v] ? VIEWS[v](C, q) : F.eyeAt(C, q, +v); out[v] = (await S.picture(e, { whole: true, sky: plant.includes(MASK[1]) ? new Uint8ClampedArray(WIDE * HIGH * 4) : behind(e, q.at, H) })).px; }
   if (S.wrong.length) throw new Error(S.wrong.slice(0, 3).join(' | ')); await S.close(); return out;

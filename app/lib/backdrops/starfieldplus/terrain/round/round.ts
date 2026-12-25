@@ -6,6 +6,7 @@
  * faces and three readings a look. All it holds on the card can be made again from the squares (`lost`).
  */
 import { ABOVE, CHANCE, CORNER_TEXELS, PROGRAMS, SKIN, chancePairs } from './words';
+import { CALM } from './calm-switch';
 import { Choice } from './choose';
 import { sideOf, type LandHelpers } from './land-helper';
 import type { Near } from './near';
@@ -33,7 +34,7 @@ const PLAIN = [8, 44] as const;
 /** The ground's grain is whole up to the first height over the ground (metres) and gone from the second on, where other drawings take over; it goes by the height's logarithm. */
 const GRAIN = [120, 160] as const;
 /** How calm a meadow is drawn (calm-words.ts): not at all for one who stands in it, wholly from 12 m up. */
-export const calmFrom = (up: number): number => { const t = Math.min(1, Math.max(0, Math.log(Math.max(1, up) / 4) / Math.log(3))); return t * t * (3 - 2 * t); };
+export const calmFrom = (up: number): number => { if (!CALM) return 0; const t = Math.min(1, Math.max(0, Math.log(Math.max(1, up) / 4) / Math.log(3))); return t * t * (3 - 2 * t); };
 export const grainFrom = (up: number): number => { const t = Math.min(1, Math.max(0, Math.log(Math.max(1, up) / GRAIN[0]) / Math.log(GRAIN[1] / GRAIN[0]))); return 1 - t * t * (3 - 2 * t); };
 /** Where a square of level 1 has its place among the 96. */
 const broadAt = (f: number, i: number, j: number): number => f * 16 + j * 4 + i;
@@ -99,7 +100,7 @@ export class Round {
 
   /** The card was lost, or is another: all of it is made again as it is asked for. */
   lost(): void {
-    this.card = null; this.near?.lost(); for (const s of this.skins.values()) s.gone = true; this.skins.clear(); this.choice.lost(); this.hand?.lost(); this.free = []; this.slots = [];
+    this.card = null; this.closeAt = 'no'; this.near?.lost(); for (const s of this.skins.values()) s.gone = true; this.skins.clear(); this.choice.lost(); this.hand?.lost(); this.free = []; this.slots = [];
     const clear = (n: Node): void => { n.slot = -1; n.risen = 0; n.kids?.forEach(clear); };
     this.far.lost(); this.roots.forEach(clear); this.fresh = true;
   }
@@ -134,11 +135,22 @@ export class Round {
   }
 
   /** Are the programs there that any picture needs? (In the background; else always.) One more is looked at with each asking. */
-  able(gl: WebGL2RenderingContext): boolean { const { programs } = this.start(gl); if (!this.background) return true; if (this.hand !== null) programs.want(DIGS); programs.look(false); return programs.has(FIRST); }
+  able(gl: WebGL2RenderingContext): boolean { const { programs } = this.start(gl); if (!this.background) return true; if (this.hand !== null) programs.want(DIGS); programs.look(false); this.tryClose(gl); return programs.has(FIRST); }
+  /**
+   * THE FIRST USE OF `close` COUNTS AS WELL as its making: a card may put a program together only when it is drawn with. So it draws one cell of nothing as soon as it is there, and no ground is made with it before the card says that this is done.
+   */
+  private closeAt: 'no' | 'used' | WebGLSync = 'no';
+  private tryClose(gl: WebGL2RenderingContext): void {
+    const c = this.card; if (c === null || this.closeAt === 'used' || c.P.close === undefined) return;
+    if (this.closeAt !== 'no') { if (gl.getSyncParameter(this.closeAt, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(this.closeAt); this.closeAt = 'used'; } return; }
+    const { p, at } = c.P.close; gl.useProgram(p); gl.bindVertexArray(c.none); ([[gl.TEXTURE_2D_ARRAY, c.h, 'uH', 0], [gl.TEXTURE_2D, c.kind, 'uKind', 1], [gl.TEXTURE_2D, c.river, 'uRiver', 2], [gl.TEXTURE_2D_ARRAY, c.skin[1], 'uB', 3], [gl.TEXTURE_2D, c.lays[0], 'uLay0', 5], [gl.TEXTURE_2D, c.lays[1], 'uLay1', 6]] as const).forEach(([t, x, u, k]) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(t, x); gl.uniform1i(at[u], k); });
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, c.wholeFrame); gl.viewport(0, 0, 1, 1); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0);
+    this.closeAt = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? 'used'; gl.flush();
+  }
   /** Can the ground close by be made by now (null: nothing has been drawn yet)? */
-  get closeReady(): boolean | null { return this.card === null ? null : this.card.P.close !== undefined; }
+  get closeReady(): boolean | null { return this.card === null ? null : !this.background || this.closeAt === 'used'; }
   /** ...and the one this square's skin is made by? */
-  bakes(S: Square): boolean { return S.layers === undefined || this.card?.P.close !== undefined; }
+  bakes(S: Square): boolean { return S.layers === undefined || this.closeReady === true; }
   /** A square's skin made, all at once: its rivers, itself, and it made smaller twice. */
   bake(gl: WebGL2RenderingContext, S: Square, name: string, layer: number, again: boolean): void {
     const c = this.card as NonNullable<Round['card']>, step = ((2 / 4 ** S.l) * RADIUS) / CORE, { look } = this;

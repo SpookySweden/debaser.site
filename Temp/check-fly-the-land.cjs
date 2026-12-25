@@ -4,6 +4,7 @@
  *   QUIET   without the key: the page's own thread file in a real browser asks for the files main's asks for and the one switch, no more, starts as many threads, and no hand is made
  *   BENCH   with it, over the prepared world: the page's picture and the bench's at the same eye, sun and moment differ in under 1 cell of 100 at five heights
  *   LAND    a fall by the wheel: no picture without land once it is in; the card lost: today's ground in that very picture; no card: words and today's ground
+ *   FIRST   the first visit: no program is asked anything, nor used, before it says that it is done; none that is long writes more than one picture; `close` is drawn with once before any ground is; and until the new land lies over today's the sky's thread never stands still for 200 ms
  *   ANY     land grown in the page's own threads: the bench's squares to the last bit (GROWN); another living world from orbit to the ground, no picture without land or with a hole
  * `--plants` spoils one line for each claim, in a copy, and wants it red. Main's own pictures are kept in the machine's temporary folder by their commit.
  */
@@ -94,6 +95,17 @@ async function fall() {
   const c = await see(planted('lost', "if (dead || picture === null) return owed ? 'again' : 'old';", "if (dead || picture === null) return 'old';")); await c.ask('ready'); await c.ask('watch'); await c.ask('at', { up: 100 }); await c.ask('steps', { n: 4 }); await c.ask('kinds'); await c.ask('lose'); await c.ask('steps', { n: 1 }); const bad = await c.ask('kinds'); await c.close(); claim(bad[0] !== 'again', `  planted, that picture put there as it was: "${bad[0]}"`);
   const n = await none(planted('none', "CARE.soft = key === 'soft';", 'CARE.soft = true;')); claim(n.land, '  planted, the imitated card taken for a real one: it draws');
 }
+/** THE FIRST VISIT, from the first picture until the new land lies over today's. By itself (a clock is read): the middle of three goes. */
+async function first() {
+  const go = async (o = {}) => { const T = await see(o); try { const g = await T.ask('gaps', { ms: 25000, until: 'land' }), p = await T.ask('programs'); return { ...g, early: p.early, wide: p.all.filter((q) => q.outs > 1 && q.lines > 100).map((q) => q.name), used: p.all.filter((q) => q.name !== 'close' && q.use !== null).length }; } finally { await T.close(); } }, middle = (l) => [...l].sort((a, b) => a.gap - b.gap)[l.length >> 1];
+  const runs = []; for (let k = 0; k < 3; k += 1) runs.push(await go()); const m = middle(runs), early = [...new Set(runs.flatMap((r) => r.early))], wide = [...new Set(runs.flatMap((r) => r.wide))];
+  claim(runs.every((r) => r.landed !== null && r.failed.length === 0) && early.length === 0 && wide.length === 0, `FIRST: ${m.used} programs in use, ${early.length} questions to one that wasn't done${early.length ? ` (${early.slice(0, 3).join(', ')})` : ''}, ${wide.length} long ones that write several pictures`);
+  claim(m.gap < 200, `FIRST: the land is there after ${(m.landed / 1000).toFixed(1)} s; until 3 s later the sky's thread stood still for ${runs.map((r) => r.gap.toFixed(0)).join(', ')} ms at the most`);
+  if (!PLANTS) return;
+  // (These three side by side: a busy machine can't hide any of them.)
+  const [b, w, s] = await Promise.all([go(planted('first', 'programs.look(false); this.tryClose', 'programs.look(true); this.tryClose', 'starfieldplus/terrain/round/round.ts')), go(planted('wide', 'layout(location = 0) out highp uvec4 oU; vec4 oA,', 'layout(location = 0) out highp uvec4 oU; layout(location = 1) out highp uvec4 oV; vec4 oA,', 'starfieldplus/terrain/round/words.ts')), go(planted('slice', 'const SLICE = 12;', 'const SLICE = 1e9;'))]);
+  claim(b.early.length > 0, `  planted, asked at once how they came out: ${b.early.length} questions too early`); claim(w.wide.length > 0, `  planted, a long program that writes two pictures: ${w.wide.join(', ')}`); claim(s.gap >= 200, `  planted, the prepared world looked for in one go: ${s.gap.toFixed(0)} ms`);
+}
 /** Land grown in the page's own threads: the bench's to the last bit; and another living world from orbit to the ground. */
 const grown = (...a) => new Promise((ok, no) => { const c = spawn(process.execPath, [path.join(__dirname, 'fly-the-land/grown.cjs'), ...a], { cwd: ROOT }); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.on('exit', () => { try { ok(JSON.parse(out.trim().split('\n').at(-1))); } catch { no(new Error(out.slice(-300))); } }); });
 async function any() {
@@ -104,4 +116,4 @@ async function any() {
   if (PLANTS) { const b = await one(planted('any', 'const WAITS = 9;', 'const WAITS = 0;')); claim(!fine(b), `  planted, the fall not waiting for its land: ${b.holes} pictures with a hole at the foot`); }
 }
 module.exports = { serve, browser, thread, spoiled, claim, ROOT, many };
-if (require.main === module) if (arg('--height')) beside(+arg('--height')).then((r) => { console.log(JSON.stringify(r)); process.exit(0); }); else (async () => { const t = Date.now(); if (wants('SAME')) await same(); if (wants('QUIET')) await quiet(); if (wants('BENCH')) await bench(); if (wants('LAND')) await fall(); if (wants('ANY')) await any(); console.log(`${reds === 0 ? 'HOLDS' : `${reds} RED`}, ${((Date.now() - t) / 1000).toFixed(0)} s`); process.exit(reds === 0 ? 0 : 1); })().catch((e) => { console.error(e); process.exit(2); });
+if (require.main === module) if (arg('--height')) beside(+arg('--height')).then((r) => { console.log(JSON.stringify(r)); process.exit(0); }); else (async () => { const t = Date.now(); if (wants('SAME')) await same(); if (wants('QUIET')) await quiet(); if (wants('BENCH')) await bench(); if (wants('LAND')) await fall(); if (wants('FIRST')) await first(); if (wants('ANY')) await any(); console.log(`${reds === 0 ? 'HOLDS' : `${reds} RED`}, ${((Date.now() - t) / 1000).toFixed(0)} s`); process.exit(reds === 0 ? 0 : 1); })().catch((e) => { console.error(e); process.exit(2); });

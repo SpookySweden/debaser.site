@@ -6,7 +6,7 @@
 import { BALLS, CallUp, cutTiles, LEAVES, margin, PEBBLES, SLOTS, TUFTS, TWIGS, WOOD, type Cut, type Lot, type Rung, type Sight } from './call-up';
 import { BALL, BLADES, LEAF, NEAR_PROGRAMS } from './near-words';
 import type { Far } from './far';
-import { done, opened, told, type Program } from './programs';
+import { done, opened, sayer, told, type Program } from './programs';
 import { FEW, Shade, places, thrownBack, type Drawn, type Way } from './shade';
 import { RADIUS, dot, type Eye, type Three } from './squares';
 import type { Look, Source } from './round';
@@ -82,8 +82,9 @@ export class Near {
   }
   /** ALL MADE READY while one is still far off, a little each picture: one program asked for, then (where the card can say so without being waited for, when it says all are done) the rows and shapes handed over. */
   private early(gl: WebGL2RenderingContext): void {
+    if (this.background && !gl.isContextLost()) this.shade?.ask(gl);
     if (this.card !== null || gl.isContextLost()) return; const all = Object.keys(NEAR_PROGRAMS).length; if (this.askedOf !== gl || this.asked.size < all) { this.ask(gl, 1); return; }
-    for (const p of this.asked.values()) if (!done(gl, p)) return; if (gl.getExtension('KHR_parallel_shader_compile') === null && (this.waited += 1) < 60) return; this.start(gl);
+    for (const p of this.asked.values()) if (!done(gl, p)) return; if (sayer(gl) === null && (this.waited += 1) < 60) return; this.start(gl);
   }
   private waited = 0;
   /** (As `round.background`: whoever is near before the card is ready sees the bare land until it is.) */
@@ -105,7 +106,7 @@ export class Near {
   private warmed = 0;
   /** THE LIST WARMED UP while one is still far off: a browser makes fast code of what it has run some dozens of times, and the first lists took ten times as long. A few parts a picture, as if one stood there; nothing of it is drawn. */
   private warm(): void {
-    if (this.warmed >= 80 || this.parts.length === 0) return; this.warmed += 1; if (this.warmed === 80 && this.land !== null) { this.shaded(this.land).early(); return; } const s = this.sight, g = this.rung, out = this.shadeLots, at: Three = [0, 0, this.parts[0].hi + 1.7], light = this.warmed % 8 === 0;
+    if (this.warmed >= 80 || this.parts.length === 0) return; if (this.warmed === 79 && this.land !== null) { if (this.shaded(this.land).early()) this.warmed = 80; return; } this.warmed += 1; const s = this.sight, g = this.rung, out = this.shadeLots, at: Three = [0, 0, this.parts[0].hi + 1.7], light = this.warmed % 8 === 0;
     s.ex = s.ey = 0; s.ez = at[2]; s.px = 400; s.fine = s.pebbles = 1; s.planes.fill(0); g.full = RUNG.full; g.last = RUNG.last; g.leaf = RUNG.leaf; s.sun.middle = at; this.pick(at, true, s.px, 1, out);
     const n = Math.min(out.n, 60), step = Math.floor(out.n / Math.max(1, n)); for (let k = 0; k < n; k += 1) { const l = out.all[k], q = k * step; out.all[k] = out.all[q]; out.all[q] = l; } this.call.list(s, g, out.all, n, light); out.n = 0;
   }
@@ -209,7 +210,7 @@ export class Near {
     this.told.fine = this.fine;
     const S = this.sun, to = this.into(look.sun), hl = Math.hypot(to[0], to[1]) || 1e-6; S.to = to; S.su = [-to[1] / hl, to[0] / hl, 0]; S.sv = [(-to[0] * to[2]) / hl, (-to[1] * to[2]) / hl, hl];
     const floor = Math.max(this.parts[0]?.lo ?? 0, this.things.water?.level !== undefined ? Math.min(E[2] - 1, this.things.water.level) : E[2] - 40); S.one = 0; if (!this.shadows || this.land === null) { if (this.shade !== null) this.shade.on = false; return true; }
-    const shade = this.shaded(this.land); shade.on = true; const px_ = px; if (this.hand !== null) { for (const [x, y, r, what] of this.hand.moved) shade.change(x, y, r, what); this.hand.moved.length = 0; } // (What is dug, and what falls, has its shadow in the same picture.)
+    const shade = this.shaded(this.land); if (this.background) shade.ask(gl); shade.on = true; const px_ = px; if (this.hand !== null) { for (const [x, y, r, what] of this.hand.moved) shade.change(x, y, r, what); this.hand.moved.length = 0; } // (What is dug, and what falls, has its shadow in the same picture.)
     shade.prepare(gl, eye, E, A, floor, to, look.sun, (way) => { this.aim(way); const near = this.throwers(E, px_); s.sun.middle = way.middle; s.sun.su = way.su; s.sun.sv = way.sv; s.sun.to = way.to; s.sun.wide = way.wide; s.sun.deep = way.deep; return this.call.list(s, g, near.all, near.n, true); },
       (list, way, size, middle) => { const was = this.told.shade; this.aim(way); this.go(gl, eye, look, way, list, size, middle ? FEW : 0); return this.told.shade - was; }, this.cast);
     S.to = to; S.su = [-to[1] / hl, to[0] / hl, 0]; S.sv = [(-to[0] * to[2]) / hl, (-to[1] * to[2]) / hl, hl]; S.one = 0; this.told.drewShade = shade.told.near || shade.told.middle;

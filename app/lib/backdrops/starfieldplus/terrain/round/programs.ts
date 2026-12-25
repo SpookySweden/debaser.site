@@ -11,11 +11,12 @@ export function told(gl: WebGL2RenderingContext, v: string, f: string): WebGLPro
   gl.linkProgram(p);
   return p;
 }
+type Can = { COMPLETION_STATUS_KHR: number } | null;
+const cans = new WeakMap<WebGL2RenderingContext, { can: Can }>();
+/** What a card says it by, if it can say it. (Asked once: the question itself takes a while.) */
+export function sayer(gl: WebGL2RenderingContext): Can { let c = cans.get(gl); if (c === undefined) cans.set(gl, (c = { can: gl.getExtension('KHR_parallel_shader_compile') as Can })); return c.can; }
 /** May it be asked by now? (Asking this never waits.) */
-export function done(gl: WebGL2RenderingContext, p: WebGLProgram): boolean {
-  const can = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
-  return can === null || gl.getProgramParameter(p, can.COMPLETION_STATUS_KHR) === true;
-}
+export function done(gl: WebGL2RenderingContext, p: WebGLProgram): boolean { const can = sayer(gl); return can === null || gl.getProgramParameter(p, can.COMPLETION_STATUS_KHR) === true; }
 /** One that is done: did it come out, and where do its numbers go? */
 export function opened(gl: WebGL2RenderingContext, name: string, p: WebGLProgram): Program {
   if (gl.getProgramParameter(p, gl.LINK_STATUS) !== true && !gl.isContextLost()) throw new Error(`${name}: ${gl.getProgramInfoLog(p)} ${(gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderInfoLog(s)).join(' ')}`);

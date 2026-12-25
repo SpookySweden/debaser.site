@@ -2,6 +2,7 @@
  * ROUND GROUND: what the card is told, in its own language. Three programs: a square's rivers (`river`), its skin (`skin`, then `half` for the skin made smaller), and the land (`land`), which only reads the skins.
  */
 import { VEIL_FOR_CARD } from '../one-air';
+import { CALM } from './calm-switch';
 import { CALM_INK, CALM_PATCH, CALM_RULE, calmed } from './calm-words';
 import { GROUND_WORDS } from './ground-words';
 import { broadF, paperF, sheetF, wayF, wayV } from './paper';
@@ -42,7 +43,7 @@ in vec2 vP; flat in vec4 vLine; flat in vec2 vWide; uniform vec2 uWay; uniform f
 void main() { vec2 d = vLine.zw - vLine.xy, q = vP - vLine.xy; float t = clamp(dot(q, d) / max(1e-6, dot(d, d)), 0.0, 1.0); vec2 n = q - d * t; float l = length(n); if (l > vWide.x + 2.0) discard; oC = vec4(0.5 - 0.5 * min(1.0, vWide.y * uDeep / 40.0) * dot(n / max(l, 0.25), uWay), vWide.y, 0, 1); }`;
 
 /** THE SKIN, drawn once: the ink, how much sun the hills leave it, its slope and its parent's. */
-const skinF = (close: boolean) => `${HEAD}${SLOPES}${CALM_RULE}${close ? calmed(GROUND_WORDS) : ''}
+const skinF = (close: boolean) => `${HEAD}${SLOPES}${CALM_RULE}${close ? (CALM ? calmed(GROUND_WORDS) : GROUND_WORDS) : ''}
 ${close ? 'uniform highp sampler2D uLay0, uLay1; uniform vec4 uPlaceIn; /* METRE\'s layers: soil, sand, gravel, how deep a bed is cut; sun, wetness, whether a river made it, how high over the water. uPlaceIn: where sample 0 lies in the ground\'s own net, metres; a step of it */' : ''}
 uniform sampler2DArray uH; uniform sampler2D uKind, uRiver; uniform sampler2DArray uB; // (heights; what lies there and how wet; how much river; the parent's slopes)
 uniform int uMany; uniform float uLayer[${ABOVE + 1}]; uniform vec3 uPlace[${ABOVE + 1}]; // (the square and those above it: their layer; where sample (0, 0) of this one lies there, and how long one step of it is there)
@@ -54,11 +55,11 @@ float own(ivec2 s) { return texelFetch(uH, ivec3(s + ${EDGE}, int(uLayer[0])), 0
 uint hash(ivec2 p, int s) { uint h = (uint(p.x) ^ 0x9e3779b9u) * 0x85ebca6bu; h = (h ^ (h >> 13) ^ uint(p.y)) * 0xc2b2ae35u; h = (h ^ (h >> 16) ^ (uint(s) * 0x27d4eb2fu)) * 0x165667b1u; return h ^ (h >> 15); }
 float even(ivec2 p, int s) { return float(hash(p, s)) / 4294967296.0; }
 ${close ? '' : `float noise(vec2 p, int s) { ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); f = f * f * (3.0 - 2.0 * f); return mix(mix(even(i, s), even(i + ivec2(1, 0), s), f.x), mix(even(i + ivec2(0, 1), s), even(i + ivec2(1, 1), s), f.x), f.y); }`}
-${CALM_INK}${CALM_PATCH}
+${!CALM ? '' : `${CALM_INK}${CALM_PATCH}
 /* What grows at a sample as seen from above, no patch smaller than the rule allows: wetness and waves as grows() has them, asked at the 81 samples round it. */
 int calmPatch(ivec2 s${close ? ', vec2 p, float px' : ''}) { int straw[9], wet[9], own = 5; for (int j = 0; j < 9; j += 1) { straw[j] = wet[j] = 0; for (int i = 0; i < 9; i += 1) { ivec2 o = ivec2(i, j) - 4, q = clamp(s + o + ${EDGE}, ivec2(0), ivec2(${SIDE - 1}));
   ${close ? 'vec2 at_ = p + vec2(o) * uPlaceIn.zw; float w = texelFetch(uLay1, q, 0).y + 0.06 * waveIn(6.1, px) * noise(at_ / 6.1, SEED + 231) + 0.16 * noise(at_ / 15.0, SEED + 456);' : 'float w = texelFetch(uKind, q, 0).g;'}
-  int kind = meadowKind(w, SURE); if (i == 4 && j == 4) own = kind; if (kind == 6) straw[j] |= 1 << i; else if (kind >= 8) wet[j] |= 1 << i; } } return patchKind(own, straw, wet); }
+  int kind = meadowKind(w, SURE); if (i == 4 && j == 4) own = kind; if (kind == 6) straw[j] |= 1 << i; else if (kind >= 8) wet[j] |= 1 << i; } } return patchKind(own, straw, wet); }`}
 /* What grows in a meadow by its wetness: straw where it is dry, sedge in the hollows (one-ink.ts, measured there). Close by each place is one of them, and far off the mean of them. */
 vec3 meadow(float wet, ivec2 s) {
   float dry = 0.8 * (1.0 - smoothstep(0.15, 0.42, wet)) + 0.05, sedge = 0.4 * smoothstep(0.66, 0.95, wet) + 0.03, heath = 0.02, grass = max(0.0, 1.0 - dry - sedge - heath);
@@ -80,7 +81,7 @@ void main() {
   /* CLOSE BY each ground has its grain: gravel and broken stone a stone at a time, soil and sand hardly any, grass its tufts' feet. A texel at a time and three and eight at once, fixed to the ground. */
   float grain = 1.0; if (uGrain > 0.0) { const float ROUGH[22] = float[22](0.16, 0.18, 0.14, 0.14, 0.12, 0.12, 0.2, 0.26, 0.24, 0.1, 0.03, 0.05, 0.03, 0.0, 0.0, 0.0, 0.0, 0.5, 0.55, 0.18, 0.14, 0.14); ivec2 at_ = s + uBase; float n3 = noise(vec2(at_) / 3.0, 51) - 0.5, n8 = noise(vec2(at_) / 8.0, 52) - 0.5; grain = 1.0 + uGrain * ROUGH[min(kind, 21)] * ((even(at_, 53) - 0.5) * 0.7 + n3 * 1.1 + n8 * 0.8); }
   bool water = kind >= 13 && kind <= 16; if (water) g = vec2(0);
-  int on_ = 5; vec3 ink = kind == 0 ? meadow(wet, s) : uInk[kind];${close ? '' : ' if (kind == 0 && uCalm > 0.0) ink = mix(ink, calmInk(calmPatch(s)), calmAt(uStep));'}
+  int on_ = 5; vec3 ink = kind == 0 ? meadow(wet, s) : uInk[kind];${close || !CALM ? '' : ' if (kind == 0 && uCalm > 0.0) ink = mix(ink, calmInk(calmPatch(s)), calmAt(uStep));'}
   float wood = floor(k.b * 255.0 + 0.5); int which = 4; if (wood >= 128.0) { wood -= 128.0; which = 5; } if (water) wood = 0.0; /* (THE LAND'S RECORD: wood is a share here, never a mixture of inks; the look decides.) */
   if (kind == 15) ink = mix(uInk[14], uInk[15], max(0.25 + 0.75 * smoothstep(-2.0, -45.0, z), 0.92 * smoothstep(150.0, 1200.0, uStep))); if (kind == 15 || kind == 16) ink = mix(ink, uInk[16], smoothstep(-900.0, -3200.0, z));
   ink *= grain; if (kind == 8 && uGrain <= 0.0) ink *= 0.94 + 0.12 * even(s + ivec2(uLattice[3]), 5);
@@ -91,7 +92,7 @@ void main() {
 ${close ? `
   /* CLOSE BY the valley's own sums say what lies there, stone by stone, and how it is turned. */
   { vec4 a = texelFetch(uLay0, s + ${EDGE}, 0), b = texelFetch(uLay1, s + ${EDGE}, 0); uM = Matter(a.x, a.y, a.z, b.y, b.x, 0.0, 1.0, b.z > 0.5, 0); vec3 n = normalize(vec3(-g, 1.0));
-    Skin k_ = skinOf(uPlaceIn.xy + vec2(s) * uPlaceIn.zw, z, n.xy, a.w, b.w, uStep * 0.9, 0.0, 0.0); on_ = k_.on; ink = k_.ink * clamp(1.0 + 0.30 * k_.s, 0.45, 1.5); if (k_.on >= 5 && k_.on <= 9) ink = mix(ink, (uGrown[0] * 0.6 + uGrown[1] * 0.25 + uGrown[3] * 0.15) * 0.92, 0.5 * smoothstep(0.08, 0.4, uStep)); /* (From above the patches of a meadow lie closer to each other than to one who stands in them; the grain comes at the look.) */ { float calm = calmAt(uStep * 0.9); if (calm > 0.0 && k_.on >= 5 && k_.on <= 9) ink = mix(ink, calmInk(k_.on != 7 ? calmPatch(s, uPlaceIn.xy + vec2(s) * uPlaceIn.zw, uStep * 0.9) : k_.on) * clamp(1.0 + 0.30 * k_.s, 0.45, 1.5), calm); } g = -k_.n / sqrt(max(0.03, 1.0 - dot(k_.n, k_.n))); river = 0.0; }` : ''}
+    Skin k_ = skinOf(uPlaceIn.xy + vec2(s) * uPlaceIn.zw, z, n.xy, a.w, b.w, uStep * 0.9, 0.0, 0.0); on_ = k_.on; ink = k_.ink * clamp(1.0 + 0.30 * k_.s, 0.45, 1.5); if (k_.on >= 5 && k_.on <= 9) ink = mix(ink, (uGrown[0] * 0.6 + uGrown[1] * 0.25 + uGrown[3] * 0.15) * 0.92, 0.5 * smoothstep(0.08, 0.4, uStep)); /* (From above the patches of a meadow lie closer to each other than to one who stands in them; the grain comes at the look.) */ ${!CALM ? '' : '{ float calm = calmAt(uStep * 0.9); if (calm > 0.0 && k_.on >= 5 && k_.on <= 9) ink = mix(ink, calmInk(k_.on != 7 ? calmPatch(s, uPlaceIn.xy + vec2(s) * uPlaceIn.zw, uStep * 0.9) : k_.on) * clamp(1.0 + 0.30 * k_.s, 0.45, 1.5), calm); }'} g = -k_.n / sqrt(max(0.03, 1.0 - dot(k_.n, k_.n))); river = 0.0; }` : ''}
   /* The sun behind a hill: along the way to it, in the square itself and, farther on, in those above it. */
   vec3 up = normalize(uOut.xyz + ab.x * uRight.xyz + ab.y * uUp.xyz), ea = normalize(uRight.xyz - up * dot(uRight.xyz, up)), eb = cross(up, ea); if (dot(eb, uUp.xyz) < 0.0) eb = -eb;
   float sup = dot(uSun.xyz, up), shade = 1.0; vec2 to = vec2(dot(uSun.xyz, ea), dot(uSun.xyz, eb));

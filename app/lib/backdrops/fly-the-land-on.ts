@@ -18,7 +18,7 @@ import { goTo } from './starfieldplus/flights';
 import { radiusOf, visitDistance } from './starfieldplus/framing';
 import { renderSteps } from './starfieldplus/sim';
 import type { StarState, TerrainView } from './starfieldplus/state';
-import type { GlobeView } from './starfieldplus/terrain/globe';
+import { dressSteps, type GlobeView } from './starfieldplus/terrain/globe';
 import { sunHere } from './starfieldplus/sun-now';
 import { AIR_BINS, AIR_LOW, airBin, makeAir } from './starfieldplus/terrain/atmosphere';
 import { CAMERA_FROM, type TerrainCamera } from './starfieldplus/terrain/camera';
@@ -249,6 +249,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       if (best === null) continue;
       yield; const over = settle(state, galaxy, gv, all[(best as { k: number }).k].suns[0].heat, best, p); yield;
       patches.ready(env.w, env.h); yield;
+      if (prepared !== null) yield* dressSteps(galaxy.terrain, prepared);
       // (Its first picture drawn beforehand where nobody sees it, in pieces: all that is worked out once for a galaxy and a world is there then.)
       const unseen = new Uint32Array(env.w * env.h); for (let n = 0; n < 3; n += 1) { omegaDoor.step(over, values, env); yield; yield* renderSteps(galaxy, galaxyValues(over, values), unseen, palette, env); yield; }
       return over;
