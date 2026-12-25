@@ -1,5 +1,9 @@
 # ROUND GROUND: report
 
+**Kept:** the look of the ground from 1.7 to 120 m, which nobody should be able to tell from before; every claim of this lane, of the shadows and those of the call-up that still apply. **Better:** the land asks the card for less (not timed yet); the flowers are back on the bank; the shadows are in. **Changed on purpose:** no grain from 160 m up. **Next, not begun:** joining `land-record`, `choose-land`, `dig` (feedback of 11:27Z); the ten fixed views were not drawn for this round, for that page came after it.
+
+**Proved over the joined whole:** all 15 claims of `check-round-ground.cjs` and its 17 planted faults, all of `check-ground-shadows.cjs`, and of the call-up's TILES, HOLDS, TURN, LOW, DRAWN and ARRIVE; `npm run verify` passes. The call-up's BESIDE and DIG held before the shadows came in; with them they and SHADOWS measure against a light that is gone (the shadows' report, 11). Its FALL and PEBBLES were run before the join only.
+
 ## The land's cost (25 December, the last round)
 **Not timed yet.** Both causes named at 10:23Z are cured as asked, and proved to leave the picture as it was; how many milliseconds that wins only a real card can say. **`Temp/round-ground/measure-land.html` is there to be run at home:** a double click, about two minutes. One file of 36 MB, no server; `node Temp/round-ground/measure-land.cjs` makes it anew (some minutes the first time, for the land; seconds after that).
 
