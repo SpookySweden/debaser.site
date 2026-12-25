@@ -1211,6 +1211,8 @@ export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: nu
   const t = Math.round(Math.max(0, Math.min(1, much)) * 256);
   if (t === 0) return;
   const page = ground & 0xffffff;
+  // (In the last quarter ever less of it: or the faintest dots of the new one all came with the last picture, and those of the old one all went with the first. A hundredth of a whole cloud's light, 2026-12-25.)
+  const [comes, goes] = [FAINT * Math.min(1, (256 - t) / 64), FAINT * Math.min(1, t / 64)];
   const [i0, i1, j0, j1] = box;
   for (let j = first + Math.max(0, Math.ceil((j0 - first) / every)) * every; j < j1; j += every) {
     const veils = (j & 3) << 2;
@@ -1230,7 +1232,7 @@ export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: nu
       const y = q === 0 ? page : q;
       const ink = ((((x & 0xff00ff) * (256 - t) + (y & 0xff00ff) * t) >>> 8) & 0xff00ff) | ((((x & 0xff00) * (256 - t) + (y & 0xff00) * t) >>> 8) & 0xff00);
       // (Come from the empty sky or gone into it, what is hardly brighter than the page is the page: so it goes from its faint parts to its bright ones, and not all of it in the last picture.)
-      sheet[at] = (p === 0 || q === 0) && (ink & 255) - (page & 255) + (((ink >>> 8) & 255) - ((page >>> 8) & 255)) + ((ink >>> 16) - (page >>> 16)) < (FAINT * BAYER[((at >> 1) & 3) + (((j >> 1) & 3) << 2)]) >> 7 ? veil : ink | veil;
+      sheet[at] = (p === 0 || q === 0) && (ink & 255) - (page & 255) + (((ink >>> 8) & 255) - ((page >>> 8) & 255)) + ((ink >>> 16) - (page >>> 16)) < ((p === 0 ? comes : goes) * BAYER[((at >> 1) & 3) + (((j >> 1) & 3) << 2)]) >> 7 ? veil : ink | veil;
     }
   }
 }
