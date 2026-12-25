@@ -25,49 +25,77 @@ export const glareAt = (light: number, au: number, w: number): number => VEIL * 
 
 /* ------------------------------------------------------------------ the sheet the faint lights are summed on */
 
-export type Faint = { across: number; down: number; r: Float32Array; g: Float32Array; b: Float32Array; any: boolean };
-export function faintSheet(kept: Faint | null, w: number, h: number): Faint {
-  const [across, down] = [Math.ceil(w / 4) + 1, Math.ceil(h / 4) + 1];
+/** Light summed on the corners of tiles: every fourth cell, or (`tile` 8) every eighth, for what is smooth. */
+export type Faint = { tile: number; across: number; down: number; r: Float32Array; g: Float32Array; b: Float32Array; any: boolean };
+export function faintSheet(kept: Faint | null, w: number, h: number, tile = 4): Faint {
+  // (The coarse one has a corner for every second of the fine one's, and one over.)
+  const across = tile === 4 ? Math.ceil(w / 4) + 1 : (Math.ceil(w / 4) >> 1) + 2;
+  const down = tile === 4 ? Math.ceil(h / 4) + 1 : (Math.ceil(h / 4) >> 1) + 2;
   const size = across * down;
-  const sheet = kept !== null && kept.across === across && kept.down === down ? kept : { across, down, r: new Float32Array(size), g: new Float32Array(size), b: new Float32Array(size), any: false };
-  if (sheet.any) for (const part of [sheet.r, sheet.g, sheet.b]) part.fill(0);
+  const sheet = kept !== null && kept.across === across && kept.down === down ? kept : { tile, across, down, r: new Float32Array(size), g: new Float32Array(size), b: new Float32Array(size), any: false };
+  if (sheet.any) { sheet.r.fill(0); sheet.g.fill(0); sheet.b.fill(0); }
   sheet.any = false;
   return sheet;
+}
+/** The coarse sheet added to the fine one, evenly between its corners. */
+export function spreadFaint(from: Faint, into: Faint): void {
+  if (!from.any) return;
+  into.any = true;
+  for (let c = 0; c < 3; c += 1) {
+    const a = c === 0 ? from.r : c === 1 ? from.g : from.b;
+    const o = c === 0 ? into.r : c === 1 ? into.g : into.b;
+    for (let y = 0, n = 0; y < into.down; y += 1) {
+      const top = (y >> 1) * from.across, low = top + (y & 1) * from.across;
+      for (let x = 0; x < into.across; x += 1, n += 1) {
+        const l = x >> 1, r = l + (x & 1);
+        o[n] += (a[top + l] + a[top + r] + a[low + l] + a[low + r]) * 0.25;
+      }
+    }
+  }
 }
 const BAYER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (n) => (n + 0.5) / 16);
 /** The steps of light it is drawn in (of 255): few, so it is dots between two inks, as every glow here is. */
 const STEP = 11;
-/** Darker than this (of 255) a cell is a thin cloud's, and light behind it comes through. */
-const THIN = 30;
 /** The sheet laid on every cell that is still empty, and through what is thin and dark (never on a world: `kept`). */
 export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint, share: number, kept: (x: number, y: number) => boolean): void {
   if (!sheet.any || share <= 0) return;
-  const { across, r, g, b } = sheet;
+  const across = sheet.across, r = sheet.r, g = sheet.g, b = sheet.b;
+  const wide = Math.ceil(w / 4);
   for (let ty = 0; ty * 4 < h; ty += 1) {
     const yEnd = Math.min(h, ty * 4 + 4);
-    for (let tx = 0; tx * 4 < w; tx += 1) {
-      const [p, q] = [ty * across + tx, (ty + 1) * across + tx];
-      const [lp, lp1, lq, lq1] = [Math.max(r[p], g[p], b[p]), Math.max(r[p + 1], g[p + 1], b[p + 1]), Math.max(r[q], g[q], b[q]), Math.max(r[q + 1], g[q + 1], b[q + 1])];
-      const most = Math.max(lp, lp1, lq, lq1) * share;
-      if (most < STEP / 32) continue;
-      const sum = (lp + lp1 + lq + lq1) * 0.25 || 1;
-      const [hr, hg, hb] = [(r[p] + r[p + 1] + r[q] + r[q + 1]) / 4 / sum, (g[p] + g[p + 1] + g[q] + g[q + 1]) / 4 / sum, (b[p] + b[p + 1] + b[q] + b[q + 1]) / 4 / sum];
+    for (let tx = 0; tx < wide; tx += 1) {
+      const p = ty * across + tx, q = p + across;
+      const lp = Math.max(r[p], g[p], b[p]), lp1 = Math.max(r[p + 1], g[p + 1], b[p + 1]), lq = Math.max(r[q], g[q], b[q]), lq1 = Math.max(r[q + 1], g[q + 1], b[q + 1]);
+      const all = lp + lp1 + lq + lq1;
+      if (all * share < STEP / 8) continue;
+      const by = share / all;
+      const hr = ((r[p] + r[p + 1] + r[q] + r[q + 1]) * by) / share, hg = ((g[p] + g[p + 1] + g[q] + g[q + 1]) * by) / share, hb = ((b[p] + b[p + 1] + b[q] + b[q + 1]) * by) / share;
       const xEnd = Math.min(w, tx * 4 + 4);
+      // (Six steps at the most are asked for in a tile: each made once.)
+      let last = -1, ink = 0;
       for (let y = ty * 4; y < yEnd; y += 1) {
         const v = ((y & 3) + 0.5) / 4;
-        const left = (lp + (lq - lp) * v) * share;
-        const slope = ((lp1 + (lq1 - lp1) * v) * share - left) / 4;
+        const left = ((lp + (lq - lp) * v) * share) / STEP;
+        const slope = (((lp1 + (lq1 - lp1) * v) * share) / STEP - left) / 4;
+        const line4 = (y & 3) << 2, row = y * w;
         for (let x = tx * 4; x < xEnd; x += 1) {
-          const i = y * w + x;
-          const was = pixels[i];
-          const thick = was === 0 ? 0 : Math.max(was & 255, (was >>> 8) & 255, (was >>> 16) & 255) / THIN;
-          if (thick >= 1 || (was !== 0 && kept(x, y))) continue;
-          const level = (left + slope * ((x & 3) + 0.5)) / STEP;
+          const was = pixels[row + x];
+          if ((was & 0xe0e0e0) !== 0) continue;
+          const level = left + slope * ((x & 3) + 0.5);
           const whole = level | 0;
-          const on = (level - whole > BAYER[((y & 3) << 2) + (x & 3)] ? whole + 1 : whole) * STEP;
+          const on = level - whole > BAYER[line4 + (x & 3)] ? whole + 1 : whole;
           if (on === 0) continue;
-          const through = on * (was === 0 ? 1 : 0.75 * (1 - thick));
-          pixels[i] = (0xff000000 | (Math.min(255, ((was >>> 16) & 255) + hb * through) << 16) | (Math.min(255, ((was >>> 8) & 255) + hg * through) << 8) | Math.min(255, (was & 255) + hr * through)) >>> 0;
+          if (was === 0) {
+            if (on !== last) {
+              last = on;
+              ink = (0xff000000 | (Math.min(255, hb * on * STEP) << 16) | (Math.min(255, hg * on * STEP) << 8) | Math.min(255, hr * on * STEP)) >>> 0;
+            }
+            pixels[row + x] = ink;
+            continue;
+          }
+          if (kept(x, y)) continue;
+          const through = on * STEP * 0.75 * (1 - Math.max(was & 255, (was >>> 8) & 255, (was >>> 16) & 255) / 32);
+          pixels[row + x] = (0xff000000 | (Math.min(255, ((was >>> 16) & 255) + hb * through) << 16) | (Math.min(255, ((was >>> 8) & 255) + hg * through) << 8) | Math.min(255, (was & 255) + hr * through)) >>> 0;
         }
       }
     }
@@ -115,38 +143,34 @@ export function bandStep(band: Band, field: SkyField, radius: number, x: number,
     if (band.at === WAYS - 1) band.eye = Float32Array.from(band.old).sort()[Math.floor(WAYS * 0.985)];
   }
 }
-/** The table's place for a way: four cells of its face and their shares, read together. */
-function bandRead(band: Band, x: number, y: number, z: number, out: { light: number; young: number }): void {
-  const [ax, ay, az] = [Math.abs(x), Math.abs(y), Math.abs(z)];
-  let [face, u, v] = [0, 0, 0];
-  if (ax >= ay && ax >= az) [face, u, v] = [x > 0 ? 0 : 1, z / ax, y / ax];
-  else if (ay >= az) [face, u, v] = [y > 0 ? 2 : 3, x / ay, z / ay];
-  else [face, u, v] = [z > 0 ? 4 : 5, x / az, y / az];
-  const fu = Math.max(0, Math.min(SIDE - 1.001, ((u + 1) / 2) * SIDE - 0.5));
-  const fv = Math.max(0, Math.min(SIDE - 1.001, ((v + 1) / 2) * SIDE - 0.5));
-  const [iu, iv] = [fu | 0, fv | 0];
-  const [du, dv] = [fu - iu, fv - iv];
-  const n = (face * SIDE + iv) * SIDE + iu;
-  const mixed = (a: Float32Array): number => (a[n] * (1 - du) + a[n + 1] * du) * (1 - dv) + (a[n + SIDE] * (1 - du) + a[n + SIDE + 1] * du) * dv;
-  out.light = mixed(band.old);
-  out.young = mixed(band.young);
-}
-const seen = { light: 0, young: 0 };
 /** The band added to the sheet; `old` and `young`: the inks of its cool suns and its hot ones. */
 export function bandInto(sheet: Faint, band: Band, camera: Camera, w: number, h: number, share: number, old: number, young: number): void {
   if (share <= 0 || band.field === null || band.eye <= 0) return;
   sheet.any = true;
-  for (let ty = 0, n = 0; ty < sheet.down; ty += 1) {
-    const up = (h / 2 - ty * 4) / camera.focal;
-    for (let tx = 0; tx < sheet.across; tx += 1, n += 1) {
-      const right = (tx * 4 - w / 2) / camera.focal;
-      const l = 1 / Math.sqrt(1 + up * up + right * right);
-      bandRead(band, (camera.fx + camera.rx * right + camera.ux * up) * l, (camera.fy + camera.ry * right + camera.uy * up) * l, (camera.fz + camera.rz * right + camera.uz * up) * l, seen);
-      const lit = (LINE.most * share * (1 - Math.exp(-(((seen.light / band.eye) * LINE.gain) ** LINE.bend) * 0.45))) / 255;
-      const y = seen.young;
-      sheet.r[n] += lit * ((old & 255) * (1 - y) + (young & 255) * y);
-      sheet.g[n] += lit * (((old >>> 8) & 255) * (1 - y) + ((young >>> 8) & 255) * y);
-      sheet.b[n] += lit * (((old >>> 16) & 255) * (1 - y) + ((young >>> 16) & 255) * y);
+  const { tile, across, down, r, g, b } = sheet;
+  const tableOld = band.old, tableYoung = band.young, by = LINE.gain / band.eye, most = (LINE.most * share) / 255;
+  const or = old & 255, og = (old >>> 8) & 255, ob = (old >>> 16) & 255, yr = young & 255, yg = (young >>> 8) & 255, yb = (young >>> 16) & 255;
+  for (let ty = 0, n = 0; ty < down; ty += 1) {
+    const up = (h / 2 - ty * tile) / camera.focal;
+    for (let tx = 0; tx < across; tx += 1, n += 1) {
+      const right = (tx * tile - w / 2) / camera.focal;
+      const x = camera.fx + camera.rx * right + camera.ux * up, y = camera.fy + camera.ry * right + camera.uy * up, z = camera.fz + camera.rz * right + camera.uz * up;
+      const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+      let face = 0, u = 0, v = 0;
+      if (ax >= ay && ax >= az) { face = x > 0 ? 0 : 1; u = z / ax; v = y / ax; }
+      else if (ay >= az) { face = y > 0 ? 2 : 3; u = x / ay; v = z / ay; }
+      else { face = z > 0 ? 4 : 5; u = x / az; v = y / az; }
+      const fu = Math.max(0, Math.min(SIDE - 1.001, ((u + 1) / 2) * SIDE - 0.5)), fv = Math.max(0, Math.min(SIDE - 1.001, ((v + 1) / 2) * SIDE - 0.5));
+      const iu = fu | 0, iv = fv | 0, du = fu - iu, dv = fv - iv;
+      const at = (face * SIDE + iv) * SIDE + iu;
+      const light = (tableOld[at] * (1 - du) + tableOld[at + 1] * du) * (1 - dv) + (tableOld[at + SIDE] * (1 - du) + tableOld[at + SIDE + 1] * du) * dv;
+      const seen = light * by;
+      if (seen < 0.12) continue;
+      const hot = (tableYoung[at] * (1 - du) + tableYoung[at + 1] * du) * (1 - dv) + (tableYoung[at + SIDE] * (1 - du) + tableYoung[at + SIDE + 1] * du) * dv;
+      const lit = most * (1 - Math.exp(-(seen ** LINE.bend) * 0.45));
+      r[n] += lit * (or + (yr - or) * hot);
+      g[n] += lit * (og + (yg - og) * hot);
+      b[n] += lit * (ob + (yb - ob) * hot);
     }
   }
 }
@@ -191,77 +215,89 @@ const HIGH = 0.055;
 const ON = 0.62;
 /** Past the plane, this many places on each side, in heights. */
 const ACROSS = [-1.9, -1.1, -0.45, 0, 0.45, 1.1, 1.9];
-const ROUND = 14;
+const ROUND = 12;
+/** From so far out (in its own reach) its lanes are read at every fourth cell; nearer, and inside it, all is smooth: every eighth. */
+export const FINE = 1.1;
 /**
- * The dust added to the sheet. (sx, sy, sz): its sun from the camera, in the camera's own numbers. `much`: how much there is (a young system's, 1; an old one's, a tenth). `ink`: its sun's.
+ * The dust added to the sheet. (sx, sy, sz): its sun from the camera, in the camera's own numbers. `much`: how much there is (a young system's, 1; an old one's, a third). `ink`: its sun's.
  */
-export function dustInto(sheet: Faint, dust: Dust, system: StarSystem, gear: number, camera: Camera, w: number, h: number, sx: number, sy: number, sz: number, much: number, ink: number): void {
+export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSystem, gear: number, camera: Camera, w: number, h: number, sx: number, sy: number, sz: number, much: number, ink: number): void {
   if (much <= 0 || system.planets.length === 0) return;
   dustOf(dust, system, gear);
   const { far, thin, nx, ny, nz } = dust;
   const away2 = sx * sx + sy * sy + sz * sz;
-  if (Math.sqrt(away2) > far * 60) return;
+  const away = Math.sqrt(away2);
+  if (away > far * 60) return;
+  const sheet = away > far * FINE ? fine : coarse;
+  const { tile, across, down, r: red, g: green, b: blue } = sheet;
   sheet.any = true;
   const first = system.planets[0].a * gear;
   // (An eye grows used to the light where it is: far out from the sun the thin light there is as plain as the thick light near it.)
-  const eye = (Math.max(first, Math.min(far, Math.sqrt(away2))) / first) ** 1.7;
+  const eye = 26 * first * (Math.max(first, Math.min(far, away)) / first) ** 1.7;
   const high = -(sx * nx + sy * ny + sz * nz); // (the camera over the plane)
-  const [ir, ig, ib] = [ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255];
-  /** The light one place sends this way: how thick, how near its sun, how forward. (dx.. the line of sight, t how far along it.) */
+  const ir = (much * 24 * (ink & 255)) / 255, ig = (much * 24 * ((ink >>> 8) & 255)) / 255, ib = (much * 24 * ((ink >>> 16) & 255)) / 255;
+  const far2 = far * far, up1 = 1 / HIGH, rungs = RUNGS / far, on2 = 1 + ON * ON, on1 = 1 - ON * ON, core = (system.radius * 1.5) ** 2;
+  /** The light one place sends this way, `t` along the line (dx, dy, dz): how thick, how near its sun, how forward. */
   const place = (dx: number, dy: number, dz: number, t: number): number => {
-    const [px, py, pz] = [dx * t - sx, dy * t - sy, dz * t - sz];
-    const r = Math.sqrt(px * px + py * py + pz * pz);
-    if (r >= far) return 0;
-    const up = (px * nx + py * ny + pz * nz) / (r * HIGH + 1e-9);
+    const px = dx * t - sx, py = dy * t - sy, pz = dz * t - sz;
+    const r2 = px * px + py * py + pz * pz + 1e-9;
+    if (r2 >= far2) return 0;
+    const r = Math.sqrt(r2);
+    const up = ((px * nx + py * ny + pz * nz) / r) * up1;
     const over = up * up;
-    if (over > 9) return 0;
-    const at = (r / far) * RUNGS;
+    if (over > 8) return 0;
+    const at = r * rungs;
     const n = at | 0;
-    const thick = thin[n] + (thin[n + 1] - thin[n]) * (at - n);
-    const turn = -(px * dx + py * dy + pz * dz) / (r + 1e-9);
-    const q = 1 + ON * ON - 2 * ON * turn;
-    return (thick * Math.exp(-over) * (0.35 + (1 - ON * ON) / (q * Math.sqrt(q)))) / (r * r + 1e-9);
+    const q = on2 + (2 * ON * (px * dx + py * dy + pz * dz)) / r;
+    // (Close enough to a bell, and no exponential: (1 - x/8)^8.)
+    let bell = 1 - over / 8;
+    bell *= bell; bell *= bell; bell *= bell;
+    return ((thin[n] + (thin[n + 1] - thin[n]) * (at - n)) * bell * (0.45 + on1 / (q * Math.sqrt(q)))) / r2;
   };
-  for (let ty = 0, n = 0; ty < sheet.down; ty += 1) {
-    const upward = (h / 2 - ty * 4) / camera.focal;
-    for (let tx = 0; tx < sheet.across; tx += 1, n += 1) {
-      const right = (tx * 4 - w / 2) / camera.focal;
+  for (let ty = 0, n = 0; ty < down; ty += 1) {
+    const upward = (h / 2 - ty * tile) / camera.focal;
+    for (let tx = 0; tx < across; tx += 1, n += 1) {
+      const right = (tx * tile - w / 2) / camera.focal;
       const l = 1 / Math.sqrt(1 + upward * upward + right * right);
-      const [dx, dy, dz] = [(camera.fx + camera.rx * right + camera.ux * upward) * l, (camera.fy + camera.ry * right + camera.uy * upward) * l, (camera.fz + camera.rz * right + camera.uz * upward) * l];
+      const dx = (camera.fx + camera.rx * right + camera.ux * upward) * l, dy = (camera.fy + camera.ry * right + camera.uy * upward) * l, dz = (camera.fz + camera.rz * right + camera.uz * upward) * l;
       const near = dx * sx + dy * sy + dz * sz;
       const b2 = Math.max(1e-6, away2 - near * near);
-      // (Never by the sun's rim closer than its own radius: what is there is the sun.)
-      if (b2 > far * far || (near < 0 && away2 > far * far)) continue;
+      if (b2 > far2 || (near < 0 && away2 > far2)) continue;
       const tilt = dx * nx + dy * ny + dz * nz;
-      const cross = Math.abs(tilt) < 1e-6 ? Infinity : -high / tilt;
-      const reach = Math.abs(tilt) < 1e-6 ? Infinity : (Math.hypot(dx * cross - sx, dy * cross - sy, dz * cross - sz) * HIGH) / Math.abs(tilt);
+      const flat = tilt < 1e-6 && tilt > -1e-6;
+      const slope = Math.abs(tilt);
+      const cross = flat ? 0 : -high / tilt;
+      const cx = dx * cross - sx, cy = dy * cross - sy, cz = dz * cross - sz;
+      const reach = flat ? Infinity : (Math.sqrt(cx * cx + cy * cy + cz * cz) * HIGH) / slope;
       let light = 0;
       if (cross > 0 && reach < 0.3 * cross) {
         // Through the sheet: a few places about where it is crossed.
-        for (let k = 0; k < ACROSS.length; k += 1) { const t = cross + ACROSS[k] * reach; if (t > 0) light += place(dx, dy, dz, t) * (k === 0 || k === ACROSS.length - 1 ? 0.8 : 0.65) * reach; }
+        for (let k = 0; k < ACROSS.length; k += 1) light += place(dx, dy, dz, cross + ACROSS[k] * reach) * (k === 0 || k === ACROSS.length - 1 ? 0.8 : 0.65);
+        light *= reach;
       } else {
-        // Along it: evenly by the angle seen from the sun, where its light is evenly strewn.
-        const b = Math.sqrt(b2 + (system.radius * 1.5) ** 2);
-        // (Only where the sheet lies: spread over the whole line fourteen places missed it, and drew round rings about the sun.)
-        const deep = (2.7 * HIGH * Math.min(far, Math.max(first, Math.sqrt(away2), b))) / Math.max(1e-6, Math.abs(tilt));
-        const out = Math.sqrt(Math.max(0, far * far - b2));
-        const [t0, t1] = [Math.max(0, near - out, cross === Infinity ? 0 : cross - deep), Math.min(near + out, cross === Infinity ? Infinity : cross + deep)];
+        // Along it: evenly by the angle seen from the sun, where its light is evenly strewn, and only where the sheet lies (spread over the whole line the places missed it, and drew rings about the sun).
+        const b = Math.sqrt(b2 + core);
+        const out = Math.sqrt(far2 - b2);
+        const deep = flat ? Infinity : (2.7 * HIGH * Math.min(far, Math.max(first, away, b))) / slope;
+        const t0 = Math.max(0, near - out, cross - deep), t1 = Math.min(near + out, cross + deep);
         if (t1 <= t0) continue;
-        const from = Math.atan((t0 - near) / b), to = Math.atan((t1 - near) / b);
-        const step = (to - from) / ROUND;
+        const from = Math.atan((t0 - near) / b);
+        const step = (Math.atan((t1 - near) / b) - from) / ROUND;
+        // (The tangent of each angle from the last one's: no other function in here.)
+        const turn = Math.tan(step);
+        let tan = Math.tan(from + step / 2);
         for (let k = 0; k < ROUND; k += 1) {
-          const a = from + (k + 0.5) * step;
-          const c = Math.cos(a);
-          const t = near + b * Math.tan(a);
-          light += (place(dx, dy, dz, t) * step * b) / (c * c);
+          light += place(dx, dy, dz, near + b * tan) * (1 + tan * tan);
+          tan = (tan + turn) / (1 - tan * turn);
         }
+        light *= step * b;
       }
       if (light <= 0) continue;
       // (An eye tells shares of light, not amounts: ten times as much is a step more.)
-      const lit = (much * 24 * Math.log(1 + light * first * 26 * eye)) / 255;
-      sheet.r[n] += lit * ir;
-      sheet.g[n] += lit * ig;
-      sheet.b[n] += lit * ib;
+      const lit = Math.log(1 + light * eye);
+      red[n] += lit * ir;
+      green[n] += lit * ig;
+      blue[n] += lit * ib;
     }
   }
 }
