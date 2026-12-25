@@ -99,14 +99,14 @@ OUT void afresh(const short *at, const int *ids, int nx, int ny, float keeps, fl
 OUT void sliced(const float *in, int cells, int slices, float *lit, float *far) {
   const int page = (cells + 1) * 4; for (int i = 0; i < cells; i += 1) { float all = 0, hot = 0, deep = 0; const float *a = in + i * 4; lit[i * 4 + 2] += a[2]; lit[i * 4 + 3] += a[3]; for (int b = 0; b < slices; b += 1, a += page) { const float m = a[0]; if (m <= 0) continue; const float q = m * m; all += q; hot += a[1] * m; deep += q * (b + 0.5f); } if (all <= 0) continue; const float m = __builtin_sqrtf(all), by = 1 / m; lit[i * 4] += m; lit[i * 4 + 1] += hot * by; far[i] += deep * by / slices; }
 }
-/** IN A GREAT HEAP what is near takes the light of what is behind (lane C's law, `HAZE` in Temp/WEAVE-C/look.py): all light is divided by one and how thick matter lies on average `r` cells about, against `haze`. So the thickest keeps its drawing; where little lies nothing changes. `room`: two numbers a cell. */
+/** IN A GREAT HEAP what is near takes the light of what is behind (lane C's law, `HAZE` in Temp/WEAVE-C/look.py): all light is divided by one and how thick matter lies on average `r` cells about, against `haze`. So the thickest keeps its drawing; where little lies nothing changes. (The average is one of doublings: else one bright clot would stand in a dark hollow of its own making.) `room`: two numbers a cell. */
 OUT void hazed(float *lit, int w, int h, int r, float haze, float *room) {
-  float *a = room, *b = room + w * h; for (int i = 0; i < w * h; i += 1) a[i] = lit[i * 4]; const float by = 1.0f / (2 * r + 1);
-  for (int pass = 0; pass < 2; pass += 1) {
+  float *a = room, *b = room + w * h; for (int i = 0; i < w * h; i += 1) a[i] = lb_(1 + lit[i * 4] / haze); const float by = 1.0f / (2 * r + 1);
+  for (int pass = 0; pass < 3; pass += 1) {
     for (int y = 0; y < h; y += 1) { const float *p = a + y * w; float *q = b + y * w, s = p[0] * (r + 1); for (int x = 1; x <= r; x += 1) s += p[x < w ? x : w - 1]; for (int x = 0; x < w; x += 1) { q[x] = s * by; s += p[x + r + 1 < w ? x + r + 1 : w - 1] - p[x - r > 0 ? x - r : 0]; } }
     for (int x = 0; x < w; x += 1) { float s = b[x] * (r + 1); for (int y = 1; y <= r; y += 1) s += b[(y < h ? y : h - 1) * w + x]; for (int y = 0; y < h; y += 1) { a[y * w + x] = s * by; s += b[(y + r + 1 < h ? y + r + 1 : h - 1) * w + x] - b[(y - r > 0 ? y - r : 0) * w + x]; } }
   }
-  for (int i = 0; i < w * h; i += 1) { const float m = a[i] > 0 ? a[i] : 0; PUT(lit + i * 4, MUL(GET(lit + i * 4), ALL(1 / (1 + m / haze)))); }
+  for (int i = 0; i < w * h; i += 1) { const float m = a[i] > 0 ? a[i] : 0; PUT(lit + i * 4, MUL(GET(lit + i * 4), ALL(two_e(-0.69314718f * m)))); }
 }
 /** What lies side by side is carried side by side while one moves: how deep each cell lies (`far`, times its matter) is evened out over `r` cells to every side, by matter. `room`: three numbers a cell. */
 OUT void evened(const float *lit, float *far, int w, int h, int r, float *room) {

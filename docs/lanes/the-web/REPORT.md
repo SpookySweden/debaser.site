@@ -5,7 +5,9 @@ Branch `claude/the-web`. All switches are off (`JOURNEY`, `UNDER`, `LAST_GULF`);
 1. **There are still two clothes for one web.** The way in from the whole (`?journey=1`) has the woven leaves; the web under the map (`?journey=under`) still draws its own single points, in its own ink (`under-strewn.ts`, `THREAD` in `web-cast.ts`). The woven one is the better. To put it under the map its leaves must be bent to the map's galaxies as the points are: that is building, and nobody has it as a task yet.
 2. **Out there it is points too:** at 1.4 and 2 times the map the web is loose powder beside the woven depth 1.
 3. **Three ways of seeing the web, not one journey:** nobody can roll from the shape through the map into a rope yet without changing the address.
-4. The bars for the four outer views are one-more-roll's own stills of 10:42Z, for no older original of them exists. Its web is centred elsewhere since, so compare the look and not the place.
+4. **Where the woven web takes over from the points (between depths 1 and 2, rolling in) one sees another web come, and for about a second hardly any.** In `film/round-3.mp4` at 13 s the knot one steers at goes out, some specks stand there, then the woven web comes with no knot in that place (`stills/hand-over-in-the-film.png`, lower half). It isn't the join: `stills/hand-over.png` has weave-page alone on the left and the line on the right, the page's web and the first patch at three places, and both show the same: **at depth 2 the one is hardly to be found in the other.** The board can't see it, it shows rest only. For `claude/weave-page`: the points should stand till the picture is there, and the two should be one web. (`Temp/THE-WEB/hand-over.cjs`.)
+5. Rolling in, the hand waits for the woven web some 20 s of 26 on this machine, in weave-page alone as in the line.
+6. The bars for the four outer views are one-more-roll's own stills of 10:42Z, for no older original of them exists. Its web is centred elsewhere since, so compare the look and not the place.
 
 ## The joins
 ### Round 1: `claude/into-the-rope` (fa6955366), with the part of one-more-roll it holds
@@ -21,3 +23,11 @@ Branch `claude/the-web`. All switches are off (`JOURNEY`, `UNDER`, `LAST_GULF`);
 - **Better:** 1.4 times the map: about half as many cells again are lit, threads read as lines, the loose gold is gone. The whole from outside: more drawing in it. The way out's red claim of round 1 is green.
 - **Worse:** nothing. 2 times the map and the whole are seen about another centre, so they are another piece of web: judged as equal and as better. Lower left of the whole the map's slice is still a faint wisp (that lane's own point 5). The map, depths 1 to 5, the dice's place and the knot: cell for cell as before.
 - **Checks:** the way out, the web in depth (83 of 83), the map's web: all claims hold.
+
+### Round 3: the newest `claude/weave-page` (072018e4f, its points 1 to 3) and `claude/weave-ribbon` (254a9e075)
+- **Kept:** all of weave-page's. Of the ribbon its bench and stills; nothing of it is in the page yet, so no view changes by it. Its first depth 4 beside the original is a step: the fan and the bar across it are there, the feeders are still too many.
+- **Better:** depth 1 has great golden ropes and quiet hollows. Depth 5 stands on black, its strands are golden and crisp. Inside the great knot, at 4 and at 5, there is a shape with threads running out of it, where a brown wash was.
+- **Worse:** nothing. In the knot at 4 and 5 some thick white crumbs are left (that lane is at them). Depths 2 and 3 and the dice's place are as before to the eye; the four outer views cell for cell.
+- **Checks:** the web in depth 83 of 83, types, lint. The way out and the map's web were not run again: no line they use has changed, and the outer views are the same cell for cell.
+- **Film:** `film/round-3.mp4`, for rounds 2 and 3 together.
+- **Not joined, by the word of 13:22Z:** `claude/last-gulf`. Its merge is ready in one line should it be wanted elsewhere: `nebula/live.ts`, keep the line's side and multiply its light by `(1 - (now.hush ?? 0))`.

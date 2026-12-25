@@ -73,7 +73,7 @@ export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: F
       const into = slicesOf(loose, view.w, view.h);
       const [bright, off] = [new Float32Array(view.w * view.h * 4), new Float32Array(view.w * view.h)];
       const width = 2 * view.lens * view.size;
-      const deep = 2 * Math.max(THROW.half, ...pieces.map((piece, i) => halfOf((piece.width / width) * (4 >> Math.max(0, Math.min(...(leaves.get(piece.id)?.held.stage.filter((s) => s >= 0) ?? [2]), 2))), goneAt(view.depth, woven[i]))));
+      const deep = 2 * Math.max(THROW.half, ...pieces.map((piece, i) => halfOf(piece.width, (piece.width / width) * (4 >> Math.max(0, Math.min(...(leaves.get(piece.id)?.held.stage.filter((s) => s >= 0) ?? [2]), 2))), goneAt(view.depth, woven[i]))));
       pieces.forEach((piece, i) => {
         const its = leaves.get(piece.id);
         const before = leaves.get(pieces[i + 1]?.id ?? -1);

@@ -5,7 +5,9 @@ const { lib, png, opt, ripples } = require('../WEB-DEPTH/kit.cjs'), { engine, bo
 const APP = path.join(__dirname, '../../app/lib/backdrops/cyclical'), KEPT = path.join(__dirname, 'kept'), N = 456;
 /** `--grow 1`: what the page held until 09:23Z on 25 December, for comparing only. */
 const GROW = +opt('grow', 2); if (GROW !== 2) { const t = fs.readFileSync(path.join(APP, 'web-cloth.ts'), 'utf8'), l = 'export const GROW = 2;'; if (!t.includes(l)) throw new Error('GROW has moved'); borrow('cyclical/web-cloth.ts', t.replace(l, `export const GROW = ${GROW};`)); }
-const sumOf = (files, more) => { const h = crypto.createHash('sha1'); for (const f of files) h.update(fs.readFileSync(path.join(APP, f))); return h.update(JSON.stringify([more, GROW])).digest('hex').slice(0, 14); };
+/** `--set WEAVE.parts=1,WEAVE.clots=4`: numbers of the weaving set by hand, for comparing only. */
+const SET = opt('set', ''); for (const s of SET.split(',').filter(Boolean)) { const [a, v] = s.split('='), [o, f] = a.split('.'), its = L('web-weave.ts')[o]; if (!(f in its)) throw new Error(`no ${a}`); its[f] = Number(v); }
+const sumOf = (files, more) => { const h = crypto.createHash('sha1'); for (const f of files) h.update(fs.readFileSync(path.join(APP, f))); return h.update(JSON.stringify(SET ? [more, GROW, SET] : [more, GROW])).digest('hex').slice(0, 14); };
 function kept(name, files, key, make) { fs.mkdirSync(KEPT, { recursive: true }); const f = path.join(KEPT, `${name}-${sumOf(files, key)}`); if (fs.existsSync(f)) return v8.deserialize(fs.readFileSync(f)); const got = make(); fs.writeFileSync(`${f}.${process.pid}`, v8.serialize(got)); fs.renameSync(`${f}.${process.pid}`, f); return got; }
 const ZOOM = ['web-zoom.ts', 'web-zoom-law.ts', 'web-zoom-kernel.ts', 'web-cloth.ts'], WOVE = [...ZOOM, 'web-leaves.ts', 'web-weave.ts'];
 /** (Of the kernel only what gathers and cuts: how a picture is thrown changes nothing that is kept.) */
