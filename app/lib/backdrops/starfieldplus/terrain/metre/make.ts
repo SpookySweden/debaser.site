@@ -8,10 +8,10 @@
 import { facePoint } from '../tiles';
 import type { World } from '../planet';
 import type { Land } from '../grown/pieces';
-import { BAND, CORE, DEEPEST, EDGE, KEEPS, ON, onFace, nameOf } from '../grown/ball';
+import { BAND, CORE, DEEPEST, EDGE, KEEPS, ON, nameOf, onFace, whereIs } from '../grown/ball';
 import { GROUND, type Deep } from '../grown/deep';
 import { clamp } from '../grown/grid';
-import { FAR, SAMPLES, metreParents, metreWhere, metric, newMetric, reachX, reachY, roundOf, type Round } from './net';
+import { FAR, SAMPLES, metreParents, metric, newMetric, reachX, reachY, roundOf, type Round } from './net';
 import { between, curved, fieldHeight, grain, patchOf, type Fields, type Patch } from './field';
 import { AT, CH, KNOT, alongLine, intoPiece, linesNear } from './lines';
 import { hardAt, kindOf, pileAt, type Kind } from './kinds';
@@ -34,6 +34,8 @@ export const SLIDES = 8;
 const FACE = 1.05;
 /** So near a cube's edge (samples) our own shapes begin to sink away. */
 const SINK = 48;
+/** The rain at which the valley's own rule for wetness holds as it is; more or less of it shifts it. */
+export const RAIN = 0.4;
 /** A ledge and its foot (metres). */
 const LEDGE = 3.4;
 const DX = [1, 1, 0, -1, -1, -1, 0, 1];
@@ -57,7 +59,7 @@ const patchRound = (fields: Fields, r: Round): Patch => patchOf(fields, r.g, r.i
 
 /** A piece made: its parents (`metreParents`) must be in `land.deep`. */
 export function* metreSteps(land: Land, name: number): Generator<undefined, Metre> {
-  const { f, i, j, a0, b0, side } = metreWhere(name);
+  const { f, i, j, a0, b0, side } = whereIs(name);
   const { w } = land;
   const kind = kindOf(w);
   const parents = metreParents(name).map((n) => {
@@ -265,7 +267,7 @@ export function* metreSteps(land: Land, name: number): Generator<undefined, Metr
     const cold = of(p.cold, gx, gy);
     if (kind.bare) {
       made.h[o] = z[c];
-      made.lies[o] = kind.name === 'ice' ? (cold < 0 ? LIES.ICE : LIES.SCREE) : w.kind === 'volcanic' ? LIES.LAVA : LIES.DUST;
+      made.lies[o] = p.kind[k] === GROUND.ICE ? LIES.ICE : kind.name === 'ice' ? (cold < 0 ? LIES.SNOW : LIES.SCREE) : w.kind === 'volcanic' ? LIES.LAVA : LIES.DUST;
       continue;
     }
     layers(w, kind, p, of, gx, gy, c, W, lines, o, made, sun, cold, k);
@@ -347,7 +349,7 @@ function layers(w: World, kind: Kind, p: Patch, of: (g: Float32Array, x: number,
     // (Under six metres nobody has laid its floor: a brook's is laid here, a few steps wide.)
     const floor = 0.0165 * Math.sqrt(n.water);
     if (floor < 6.6) {
-      const t = 1 - smooth((d - floor * 0.45) / (floor * 0.55 + 0.5));
+      const t = 1 - smooth((d - floor * 0.45) / (floor * 0.55 + 2));
       if (t > 0) {
         h += (brim + 0.03 * Math.max(0, d) + 0.05 * fine - h) * t;
         soil += (0.3 * Math.max(0.3, kind.soil) - soil) * t;
@@ -356,17 +358,18 @@ function layers(w: World, kind: Kind, p: Patch, of: (g: Float32Array, x: number,
         river = true;
       }
     }
-    const nearBank = 1 - smooth((d - 1.5) / (2 + n.bank));
+    const nearBank = 1 - smooth((d - 1) / (3 + 2 * n.bank));
     if (nearBank > 0) {
       // (Its brim: the land beside it stands so high over the low water, neither buried nor hanging over it.)
       h += (clamp(h, brim - 0.15, brim + 0.25 + Math.max(0, d) * 0.5) - h) * nearBank;
       river = true;
-      gravel = Math.max(gravel, (n.bank + 0.9 * n.deep) * nearBank);
+      // (Where it cuts into a hillside and not into its own floor, the bank is the hill's rock with a skin of broken stone.)
+      gravel = Math.max(gravel, (n.bank + 0.9 * n.deep) * nearBank * (0.25 + 0.75 * flat));
     }
     if (inside && d < bar + 6) {
       // INSIDE A BEND: a bank of gravel rising from the water, sand on its back, mud only behind.
       const t = clamp(d / Math.max(bar, 0.5), 0, 1);
-      const much = smooth((bend - 0.08) / 0.25);
+      const much = smooth((bend - 0.08) / 0.25) * smooth(-e / (0.7 * n.half)); // (From the river's middle on: nowhere a step.)
       const rise = n.level + 0.08 + (n.bank - 0.08) * (0.35 * t + 0.65 * t * t) + 0.06 * fine;
       const here = much * (1 - smooth((d - bar) / 6));
       if (here > 0) {
@@ -389,7 +392,7 @@ function layers(w: World, kind: Kind, p: Patch, of: (g: Float32Array, x: number,
     if (inside && flat > 0.3 && d > bar) {
       // OLDER BEDS, one behind the other, as shallow hollows along the river's line: it has moved away from them.
       const back = d - bar;
-      const t = back / (n.half * 1.7 + 3) + 0.5 * grain(w, 2, 60 + 6 * n.half, X, Y, Z, 17.5);
+      const t = back / (n.half * 1.7 + 3) + 0.5 * grain(w, 2, 90, X, Y, Z, 17.5);
       const u = t - Math.floor(t);
       const wave = u < 0.5 ? 1 - 4 * u : 4 * u - 3;
       const much = flat * smooth(bend / 0.3) * smooth(back / 6) * (1 - smooth((back - n.half * 3) / (n.half * 2 + 4))) * clamp(n.half / 5, 0, 1);
@@ -400,8 +403,8 @@ function layers(w: World, kind: Kind, p: Patch, of: (g: Float32Array, x: number,
   }
   // (Water in the ground: what drains through, how near the river's level it lies, less where the sun dries it.)
   const near = flat * 0.95 * clamp(1.15 - (over + 0.75) / 1.25, 0, 1);
-  let wet = Math.max(of(p.soak, gx, gy), near) + 0.34 - (sun - 0.42) * 1.15 + 0.1 * patchy + damp;
-  if (kind.name === 'dry') wet -= 0.22;
+  let wet = Math.max(of(p.soak, gx, gy), near) + 0.34 - (sun - 0.42) * 1.15 + 0.1 * patchy + damp + 0.36 * (of(p.rain, gx, gy) - RAIN);
+  if (kind.name === 'dry') wet -= 0.08;
   wet = clamp(wet, 0, 1);
   soil = soil < 0.02 ? 0 : soil;
   if (top < 0) {

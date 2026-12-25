@@ -5,15 +5,16 @@
 import { facePoint } from '../tiles';
 import type { Land } from '../grown/pieces';
 import { CORE, EDGE, ON, onFace, whereIs } from '../grown/ball';
-import { riversOf, STRETCH, type Deep } from '../grown/deep';
+import { channelOf, riversOf, STRETCH, type Deep } from '../grown/deep';
 import { clamp } from '../grown/grid';
-import { NODES, metric, newMetric } from './net';
+import { NODES, metric, newMetric, reachX, reachY } from './net';
 import { grain } from './field';
 
 /** From so much water (square metres of land at full rain) a line has a bed of its own. */
 export const BROOK = 30000;
 /** Half a river's width, by its water; and the most this level digs (what is wider is left at that). */
-export const halfOf = (water: number): number => Math.min(100, 0.00105 * Math.sqrt(water));
+export const halfOf = (water: number): number => Math.min(WIDEST, 0.00105 * Math.sqrt(water));
+const WIDEST = 100;
 /** How high the brim stands over the low water. */
 const brimOf = (half: number): number => clamp(0.22 + 0.17 * half, 0.25, 2.6);
 /** `riversOf` counts in samples of land: BROOK is never fewer than this, wherever it lies. */
@@ -23,8 +24,9 @@ const LEAST = 740;
 export const KNOT = 12;
 export const AT = { x: 0, y: 1, level: 2, half: 3, deep: 4, turn: 5, fall: 6, water: 7, next: 8, up: 9, bank: 10, own: 11 } as const;
 
-/** One FIELD piece's own stretches from BROOK on, on its own face, in FIELD's samples from the face's corner. */
+/** One FIELD piece's own stretches from BROOK on, on its own face, in FIELD's samples from the face's corner: x0, y0, z0, x1, y1, z1, water, own number. */
 type Told = { f: number; name: number; list: Float64Array };
+const TELLS = 8;
 const told = new WeakMap<Deep, Told>();
 function toldBy(land: Land, p: Deep): Told {
   const had = told.get(p);
@@ -32,9 +34,14 @@ function toldBy(land: Land, p: Deep): Told {
   const o = whereIs(p.name);
   const r = riversOf(land, p.name, LEAST);
   const out: number[] = [];
+  const used = new Set<number>();
   for (let k = 0; k < r.length; k += STRETCH) {
     if (r[k + 6] < BROOK || r[k] < EDGE || r[k + 1] < EDGE || r[k] >= EDGE + CORE || r[k + 1] >= EDGE + CORE) continue;
-    out.push(o.i * CORE + r[k] - EDGE, o.j * CORE + r[k + 1] - EDGE, r[k + 2], o.i * CORE + r[k + 3] - EDGE, o.j * CORE + r[k + 4] - EDGE, r[k + 5], r[k + 6]);
+    // (Its own number: the place on its own face, to an eighth of a sample. A river's side arm sets out from the river's own knot: it has the number after.)
+    let own = ((o.f * 16777216 + Math.floor((o.i * CORE + r[k] - EDGE) * 8)) * 16777216 + Math.floor((o.j * CORE + r[k + 1] - EDGE) * 8)) * 4;
+    while (used.has(own)) own += 4;
+    used.add(own);
+    out.push(o.i * CORE + r[k] - EDGE, o.j * CORE + r[k + 1] - EDGE, r[k + 2], o.i * CORE + r[k + 3] - EDGE, o.j * CORE + r[k + 4] - EDGE, r[k + 5], r[k + 6], own);
   }
   const made = { f: o.f, name: p.name, list: Float64Array.from(out) };
   told.set(p, made);
@@ -43,13 +50,16 @@ function toldBy(land: Land, p: Deep): Told {
 
 type Node = { x: number; y: number; z: number; water: number; from: number; own: number; next: number; up: number; x1: number; y1: number; z1: number; end: boolean };
 const P = new Float64Array(3);
-const near = (n: Node, x: number, y: number): number => (n.x - x) * (n.x - x) + (n.y - y) * (n.y - y);
-/** Two pieces of FIELD needn't agree on a brook at their joint: it goes on in the nearest that is no higher, so far off at the most (FIELD's samples). */
-const BRIDGE = 1.6;
+/** Two pieces of FIELD needn't agree on a brook at their joint: it goes on in the nearest that is no higher, so far off at the most (metres, for samples lie otherwise on every face). */
+const BRIDGE = 9.7;
+/** Two knots nearer than some millimetres are one (metres, squared). */
+const SAME = 1e-5;
 /** How often its way is eased; how far up and down its bend is felt (knots, by its half width), and over how many that is evened. A wide river reaches far to its sides, so it may look less far along: all together stays under `FAR` (net.ts). */
 const EASED = 6;
 const feltOf = (half: number): number => (half > 20 ? 6 : Math.round(clamp(half * 1.3, 3, 10)));
 const EVENS = 3;
+/** So many knots down a river is evened after a joint. */
+const EVENED = 12;
 /** So many knots up a brook lies deeper before it falls into a greater river. */
 const SINKS = 7;
 
@@ -58,10 +68,8 @@ export function linesNear(land: Land, fields: readonly Deep[], f: number, x0: nu
   const nodes: Node[] = [];
   for (const p of fields) {
     const t = toldBy(land, p);
-    for (let k = 0; k < t.list.length; k += 7) {
+    for (let k = 0; k < t.list.length; k += TELLS) {
       const v = [t.list[k], t.list[k + 1], t.list[k + 3], t.list[k + 4]];
-      // (Its own number: the place on its own face, to an eighth of a sample.)
-      const own = ((t.f * 16777216 + Math.floor(v[0] * 4)) * 16777216 + Math.floor(v[1] * 4)) * 4;
       if (t.f !== f) for (let c = 0; c < 4; c += 2) {
         facePoint(t.f, (v[c] / NODES) * 2 - 1, (v[c + 1] / NODES) * 2 - 1, P);
         onFace(f, P[0], P[1], P[2]);
@@ -69,9 +77,10 @@ export function linesNear(land: Land, fields: readonly Deep[], f: number, x0: nu
         v[c + 1] = ((ON[1] + 1) / 2) * NODES;
       }
       if (!(v[0] > x0 && v[1] > y0 && v[0] < x1 && v[1] < y1)) continue;
-      nodes.push({ x: v[0], y: v[1], z: t.list[k + 2], water: t.list[k + 6], from: p.name, own, next: -1, up: -1, x1: v[2], y1: v[3], z1: t.list[k + 5], end: false });
+      nodes.push({ x: v[0], y: v[1], z: t.list[k + 2], water: t.list[k + 6], from: p.name, own: t.list[k + 7], next: -1, up: -1, x1: v[2], y1: v[3], z1: t.list[k + 5], end: false });
     }
   }
+  const m = newMetric();
   // WHO COMES NEXT: the knot that lies where this one's stretch ends.
   const cells = new Map<number, number[]>();
   const key = (x: number, y: number): number => Math.floor(x) * 4194304 + Math.floor(y);
@@ -86,12 +95,18 @@ export function linesNear(land: Land, fields: readonly Deep[], f: number, x0: nu
     const n = nodes[k];
     let best = -1;
     let least = BRIDGE * BRIDGE;
-    for (let b = -2; b <= 2; b += 1) for (let a = -2; a <= 2; a += 1) for (const q of cells.get(key(n.x1 + a, n.y1 + b)) ?? []) {
+    metric((n.x1 / NODES) * 2 - 1, (n.y1 / NODES) * 2 - 1, m);
+    const ra = Math.ceil(reachX(m, BRIDGE) / 4);
+    const rb = Math.ceil(reachY(m, BRIDGE) / 4);
+    for (let b = -rb; b <= rb; b += 1) for (let a = -ra; a <= ra; a += 1) for (const q of cells.get(key(n.x1 + a, n.y1 + b)) ?? []) {
       if (q === k) continue;
       const o = nodes[q];
-      const d = near(o, n.x1, n.y1);
-      if (d >= least || (d > 1e-6 && (o.from === n.from || o.z > n.z1 || o.water < n.water * 0.9))) continue;
-      least = d;
+      const [dx, dy] = [o.x - n.x1, o.y - n.y1];
+      const d = 16 * (m.ee * dx * dx + 2 * m.ff * dx * dy + m.gg * dy * dy);
+      // (Where a side arm parts or comes back two knots lie on each other: the river's own is the one with more water.)
+      const same = d < SAME;
+      if (same ? best >= 0 && least < SAME && nodes[best].water >= o.water : d >= least || o.from === n.from || o.z > n.z1 || o.water < n.water * 0.9) continue;
+      least = Math.min(least, d);
       best = q;
     }
     if (best >= 0) n.next = best;
@@ -104,6 +119,14 @@ export function linesNear(land: Land, fields: readonly Deep[], f: number, x0: nu
     const o = nodes[nodes[k].next];
     if (o.up < 0 || nodes[o.up].water < nodes[k].water || (nodes[o.up].water === nodes[k].water && nodes[o.up].own > nodes[k].own)) o.up = k;
   }
+  // (Where two pieces of FIELD meet each has its own height for one river, some centimetres apart: it only falls, so the lower goes on till the land is lower still.)
+  for (let t = 0; t < EVENED; t += 1) {
+    const was = nodes.map((n) => n.z);
+    for (let k = 0; k < known; k += 1) {
+      const o = nodes[nodes[k].next];
+      if (was[k] < o.z) o.z = was[k];
+    }
+  }
   // ITS WAY, eased: FIELD's steps are no bends.
   for (let t = 0; t < EASED; t += 1) {
     const was = nodes.map((n) => [n.x, n.y]);
@@ -114,36 +137,48 @@ export function linesNear(land: Land, fields: readonly Deep[], f: number, x0: nu
     });
   }
   const count = nodes.length;
-  const half = Float64Array.from(nodes, (n) => halfOf(n.water));
+  /** Its half width as its water has it; and as it is there, wider here and narrower there (`channelOf`, the ladder's). */
+  const even = Float64Array.from(nodes, (n) => halfOf(n.water));
+  const half = Float64Array.from(nodes, (n) => {
+    facePoint(f, (n.x / NODES) * 2 - 1, (n.y / NODES) * 2 - 1, P);
+    return Math.min(WIDEST, channelOf(land, n.water, P[0], P[1], P[2]) / 2);
+  });
   // HOW DEEP IT LIES in its floor: a brook more and more before it joins a greater one.
   const sinks = new Float64Array(count);
   for (let t = 0; t < SINKS; t += 1) {
     const was = sinks.slice();
     for (let k = 0; k < count; k += 1) {
       const q = nodes[k].next;
-      if (q >= 0) sinks[k] = nodes[q].up === k ? was[q] * 0.7 : Math.max(0, brimOf(half[q]) + was[q] - brimOf(half[k])) * 0.75;
+      if (q >= 0) sinks[k] = nodes[q].up === k ? was[q] * 0.7 : Math.max(0, brimOf(even[q]) + was[q] - brimOf(even[k])) * 0.75;
     }
   }
   // HOW SHARPLY IT BENDS: between its way in and its way out, over as long a stretch as it is wide.
-  const m = newMetric();
   const sharp = new Float64Array(count);
   nodes.forEach((n, k) => {
-    const far = feltOf(half[k]);
-    let u = k;
-    let d = k;
-    for (let s = 0; s < far; s += 1) {
-      if (nodes[u].up >= 0) u = nodes[u].up;
-      if (nodes[d].next >= 0) d = nodes[d].next;
-    }
-    if (u === k || d === k) return;
     metric((n.x / NODES) * 2 - 1, (n.y / NODES) * 2 - 1, m);
+    // (By metres and not by knots: where it swings they lie closer.)
+    const far = feltOf(even[k]) * 6;
+    const go = (way: 'up' | 'next'): number => {
+      let at = k;
+      for (let s = 0, gone = 0; s < 80 && gone < far; s += 1) {
+        const q = nodes[at][way];
+        if (q < 0) break;
+        const [dx, dy] = [nodes[q].x - nodes[at].x, nodes[q].y - nodes[at].y];
+        gone += 4 * Math.sqrt(m.ee * dx * dx + 2 * m.ff * dx * dy + m.gg * dy * dy);
+        at = q;
+      }
+      return at;
+    };
+    const u = go('up');
+    const d = go('next');
+    if (u === k || d === k) return;
     const way = (dx: number, dy: number): [number, number] => [(m.along * dx + m.skew * dy) * 4, m.over * dy * 4];
     const [ax, ay] = way(n.x - nodes[u].x, n.y - nodes[u].y);
     const [bx, by] = way(nodes[d].x - n.x, nodes[d].y - n.y);
     const la = Math.sqrt(ax * ax + ay * ay);
     const lb = Math.sqrt(bx * bx + by * by);
     if (la < 0.1 || lb < 0.1) return;
-    sharp[k] = clamp((-(ax * by - ay * bx) / (la * lb)) * (2 / (la + lb)) * half[k] * 7, -1, 1);
+    sharp[k] = clamp((-(ax * by - ay * bx) / (la * lb)) * (2 / (la + lb)) * even[k] * 7, -1, 1);
   });
   for (let t = 0; t < EVENS; t += 1) {
     const was = sharp.slice();
@@ -157,11 +192,16 @@ export function linesNear(land: Land, fields: readonly Deep[], f: number, x0: nu
     const b = nodes[a].up < 0 ? a : nodes[a].up;
     return 0.3 * sharp[k] + 0.4 * sharp[a] + 0.3 * sharp[b];
   });
-  const level = Float64Array.from(nodes, (n, k) => n.z - brimOf(half[k]) - sinks[k]);
+  const level = Float64Array.from(nodes, (n, k) => n.z - brimOf(even[k]) - sinks[k]);
   // SET OUT AS KNOTS a few metres apart: a curve through the eased ones.
   const out: number[] = [];
   const first = new Int32Array(count);
-  const parts = Uint8Array.from(nodes, (n, k) => (n.next < 0 ? 1 : half[k] < 12 ? 3 : half[k] < 40 ? 2 : 1));
+  const parts = Uint8Array.from(nodes, (n, k) => {
+    if (n.next < 0) return 1;
+    const [dx, dy] = [nodes[n.next].x - n.x, nodes[n.next].y - n.y];
+    metric((n.x / NODES) * 2 - 1, (n.y / NODES) * 2 - 1, m);
+    return clamp(Math.ceil(Math.sqrt(m.ee * dx * dx + 2 * m.ff * dx * dy + m.gg * dy * dy) * (even[k] < 12 ? 1.7 : even[k] < 40 ? 1 : 0.4)), 1, 3);
+  });
   for (let k = 0, at = 0; k < count; k += 1) {
     first[k] = at;
     at += parts[k];
@@ -176,6 +216,7 @@ export function linesNear(land: Land, fields: readonly Deep[], f: number, x0: nu
     const l1 = q < 0 ? level[k] : level[q];
     metric((n.x / NODES) * 2 - 1, (n.y / NODES) * 2 - 1, m);
     const [dx, dy] = [b.x - n.x, b.y - n.y];
+    const brims = brimOf(even[k]) + sinks[k];
     const long = 4 * Math.sqrt(m.ee * dx * dx + 2 * m.ff * dx * dy + m.gg * dy * dy);
     for (let s = 0; s < parts[k]; s += 1) {
       const t = s / parts[k];
@@ -190,9 +231,9 @@ export function linesNear(land: Land, fields: readonly Deep[], f: number, x0: nu
       facePoint(f, (x / NODES) * 2 - 1, (y / NODES) * 2 - 1, P);
       // (A bend digs a pool; between two of them it runs shallow.)
       const e = clamp((Math.abs(bend) - 0.12) / 0.6, 0, 1);
-      const size = clamp(0.16 + 0.13 * h, 0.15, 2.4);
-      const deep = Math.max(0.06, size * (0.36 + 0.95 * e * e * (3 - 2 * e) + 0.14 * grain(land.w, 0, 17 + h * 2, P[0], P[1], P[2], 41.5)));
-      out.push(x, y, level[k] + (l1 - level[k]) * t, h, deep, bend, long > 0.01 ? Math.max(0, (level[k] - l1) / long) : 0, n.water, s + 1 < parts[k] ? first[k] + s + 1 : q < 0 ? -1 : first[q], s > 0 ? first[k] + s - 1 : n.up < 0 ? -1 : first[n.up] + parts[n.up] - 1, brimOf(h) + sinks[k] + (s1 - sinks[k]) * t, n.own + (n.end ? 0 : s));
+      const size = clamp(0.16 + 0.13 * even[k], 0.15, 2.4);
+      const deep = Math.max(0.06, size * (0.36 + 0.95 * e * e * (3 - 2 * e) + 0.14 * grain(land.w, 0, 23, P[0], P[1], P[2], 41.5)));
+      out.push(x, y, level[k] + (l1 - level[k]) * t, h, deep, bend, long > 0.01 ? Math.max(0, (level[k] - l1) / long) : 0, n.water, s + 1 < parts[k] ? first[k] + s + 1 : q < 0 ? -1 : first[q], s > 0 ? first[k] + s - 1 : n.up < 0 ? -1 : first[n.up] + parts[n.up] - 1, brims + (brimOf(even[main ? q : k]) + s1 - brims) * t, n.own + (n.end ? 0 : s));
     }
   });
   return Float64Array.from(out);

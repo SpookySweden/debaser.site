@@ -55,9 +55,9 @@ const flat = (k: number): number => (k === GROUND.FLOOR || k === GROUND.BED ? 1 
 /**
  * `h` all over; the rest only for the nodes within `inner` of its rim, for there alone it is asked:
  * `steep` metres a metre; `hollow` how much lower than round about (metres); `east`, `north` its slope on our two square ways; `floor` 0 to 1; `over` metres over the water it drains to;
- * `soak` 0 to 1, how much drains through; `sun` 0 to 1; `kind` FIELD's own; `cold` degrees; `far` eight ways' lengths of OUR samples; `along`, `skew`, `width`: `Metric`'s.
+ * `soak` 0 to 1, how much drains through; `sun` 0 to 1; `kind` FIELD's own; `cold` degrees; `rain` 0 to 1; `far` eight ways' lengths of OUR samples; `along`, `skew`, `width`: `Metric`'s.
  */
-export type Patch = { f: number; i0: number; j0: number; w: number; t: number; h: Float32Array; east: Float32Array; north: Float32Array; steep: Float32Array; hollow: Float32Array; floor: Float32Array; over: Float32Array; soak: Float32Array; sun: Float32Array; kind: Uint8Array; cold: Float32Array; far: Float64Array; along: Float64Array; skew: Float64Array; width: Float64Array };
+export type Patch = { f: number; i0: number; j0: number; w: number; t: number; h: Float32Array; east: Float32Array; north: Float32Array; steep: Float32Array; hollow: Float32Array; floor: Float32Array; over: Float32Array; soak: Float32Array; sun: Float32Array; kind: Uint8Array; cold: Float32Array; rain: Float32Array; far: Float64Array; along: Float64Array; skew: Float64Array; width: Float64Array };
 
 const M = newMetric();
 const E = new Float64Array(3);
@@ -66,7 +66,7 @@ const DY = [0, 1, 1, 1, 0, -1, -1, -1];
 export function patchOf(fields: Fields, f: number, i0: number, j0: number, w: number, t: number, inner: number): Patch {
   const n = w * t;
   const g = (): Float32Array => new Float32Array(n);
-  const p: Patch = { f, i0, j0, w, t, h: g(), east: g(), north: g(), steep: g(), hollow: g(), floor: g(), over: g(), soak: g(), sun: g(), kind: new Uint8Array(n), cold: g(), far: new Float64Array(n * 8), along: new Float64Array(n), skew: new Float64Array(n), width: new Float64Array(n) };
+  const p: Patch = { f, i0, j0, w, t, h: g(), east: g(), north: g(), steep: g(), hollow: g(), floor: g(), over: g(), soak: g(), sun: g(), kind: new Uint8Array(n), cold: g(), rain: g(), far: new Float64Array(n * 8), along: new Float64Array(n), skew: new Float64Array(n), width: new Float64Array(n) };
   for (let y = 0; y < t; y += 1) for (let x = 0; x < w; x += 1) p.h[y * w + x] = fieldHeight(fields, f, i0 + x, j0 + y);
   for (let y = 1; y < t - 1; y += 1) {
     const b = ((j0 + y) / NODES) * 2 - 1;
@@ -99,6 +99,7 @@ export function patchOf(fields: Fields, f: number, i0: number, j0: number, w: nu
         p.over[k] += (s * o.up[at]) / 10;
         soak += s * clamp((Math.sqrt(o.water[at]) / (10 + 260 * steep)) * 1.1, 0, 1);
         p.cold[k] += s * read(o.heat, 5, WHO.x[q] / 40, WHO.y[q] / 40);
+        p.rain[k] += s * read(o.wet, 5, WHO.x[q] / 40, WHO.y[q] / 40);
         if (q === 0) p.kind[k] = o.ground[at];
       }
       p.soak[k] = soak * 0.75;
@@ -138,7 +139,7 @@ export function between(g: Float32Array, w: number, u: number, v: number): numbe
   return (g[k] * (1 - s) + g[k + 1] * s) * (1 - t) + (g[k + w] * (1 - s) + g[k + w + 1] * s) * t;
 }
 
-/** Noise fixed to the place (a unit point), its waves so many metres long. */
+/** Noise fixed to the place (a unit point), its waves so many metres long. (Always a fixed number of them: the ball is a million waves round, and a hundred-thousandth more in length would shift them all.) */
 export function grain(w: World, which: 0 | 1 | 2 | 3, metres: number, x: number, y: number, z: number, off = 0): number {
   const k = RADIUS / metres;
   return snoise(which === 0 ? w.hillNoise : which === 1 ? w.ridgeNoise : which === 2 ? w.warpNoise : w.contNoise, x * k + off, y * k, z * k);

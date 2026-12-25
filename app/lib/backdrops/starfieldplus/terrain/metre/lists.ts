@@ -117,7 +117,7 @@ export function siteAt(p: Patch, u: number, v: number, deep: number): void {
   SITE.steep = steep;
   SITE.floor = floor;
   SITE.soil = deep * (floor * 0.42 + (1 - floor) * clamp(1.3 - steep / 0.8, 0, 1) * (0.55 + 0.5 * clamp(hollow * 1.6 + 0.2, -0.6, 1.2)));
-  SITE.wet = clamp(Math.max(between(p.soak, p.w, u, v), floor * 0.95 * clamp(1.15 - (over + 0.8) / 1.25, 0, 1)) + 0.34 - (sun - 0.42) * 1.15, 0, 1);
+  SITE.wet = clamp(Math.max(between(p.soak, p.w, u, v), floor * 0.95 * clamp(1.15 - (over + 0.8) / 1.25, 0, 1)) + 0.34 - (sun - 0.42) * 1.15 + 0.36 * (between(p.rain, p.w, u, v) - 0.4), 0, 1);
 }
 
 type Tree = { X: number; Y: number; high: number; wide: number; years: number; kind: number; dead: number; well: number; no: number };

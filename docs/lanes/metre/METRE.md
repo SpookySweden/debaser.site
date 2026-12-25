@@ -7,9 +7,9 @@ For whoever draws the ground one stands on, or digs in it: what one is, how a pl
 | 7 | FIELD | 16,384 | 6.08 m | 780 m |
 | **8** | **METRE** | **65,536** | **1.52 m** | **195 m** |
 
-- **Its name** is PIECE.md's: `((8 * 6 + f) * 65536 + i) * 65536 + j`. A face holds just as many pieces as the name has places: there is no level 9 under this law. The ladder's own `whereIs` doesn't know level 8 (its tables end at 7): take `metreWhere(name)` and `metreAt(x, y, z)`.
+- **Its name** is PIECE.md's: `((8 * 6 + f) * 65536 + i) * 65536 + j`. A face holds just as many pieces as the name has places: there is no level 9 under this law. `nameOf(8, f, i, j)`, `whereIs(name)` and `pieceAt(8, x, y, z)` are the ladder's own (`grown/ball.ts`).
 - **Kept are 160 x 160 samples:** its own 128 and 16 more all round. Sample (x, y) lies in the array at `y * 160 + x`, and on the ball at `a = a0 + ((x - 16) / 128) * side`, b alike. Every fourth sample is a FIELD sample's place.
-- **Near a joint** blend as everywhere on the ladder, 10 samples to either side: `whoIn(x, y, z)`.
+- **Near a joint** blend as everywhere on the ladder, 10 samples to either side: `whoAt(8, x, y, z)`.
 - **All in metres on a ball as large as the Earth** (6,371,000 m to a radian).
 
 ## 2. Samples lie askew
@@ -38,7 +38,7 @@ type Metre = {
 ## 4. Rivers and brooks: `lines`
 Twelve numbers a knot: **x, y, level, half, deep, turn, fall, water, next, up, bank, own**.
 - `x, y`: samples of this piece, with fractions, also past its rim (as far as they reach into it). `level`: height of the low water, metres; from a knot to its `next` it only falls.
-- `half`: half the width in metres from bank to bank, `0.00105 * sqrt(water)`, 100 at the most. `deep`: the water's depth at the deepest there, metres. `turn`: -1 to 1, how sharply it bends; under 0 the outer bank is on the right going down (left is from +x toward +y of the piece's own net). `fall`: metres a metre. `water`: PIECE.md's. `next`: which knot comes next, -1 none. `up`: the greatest that comes into it, -1 none: only that one goes over evenly into its width; a brook that runs into a river keeps its own to the end. `bank`: how high the brim stands over the low water, metres. `own`: this knot's own number, the same in every piece.
+- `half`: half the width in metres from bank to bank, by the ladder's `channelOf` (`0.0021 * sqrt(water)` across, wider here and narrower there), 100 at the most. `deep`: the water's depth at the deepest there, metres. `turn`: -1 to 1, how sharply it bends; under 0 the outer bank is on the right going down (left is from +x toward +y of the piece's own net). `fall`: metres a metre. `water`: PIECE.md's. `next`: which knot comes next, -1 none. `up`: the greatest that comes into it, -1 none: only that one goes over evenly into its width; a brook that runs into a river keeps its own to the end. `bank`: how high the brim stands over the low water, metres. `own`: this knot's own number, the same in every piece.
 - **The bed is a function, not samples:** `channelAt(piece, x, y)` finds the nearest line (into `CH`: how far aside, how deep, how high the water), `bedAt(CH)` says how high bed or bank are there. The ground one sees is the lower of `h` and `bedAt`; water stands where that is under `level`. A brook of half a metre so has its bed though a sample is three times as wide.
 - Brooks begin at 30,000 square metres of land at full rain. What has less is wetness in a hollow.
 
