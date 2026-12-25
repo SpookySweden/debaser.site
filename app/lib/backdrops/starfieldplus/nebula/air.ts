@@ -10,6 +10,7 @@
  */
 import { newSeen, see, type Eye } from '../../seeing/layers';
 import { nothing } from '../../seeing/matter';
+import { airByKernel, walkedByKernel } from './laying';
 import { expOf, look, NEARER, newTold, SKYLIT, thinly, BALL_ROUND } from './march';
 import type { Volume } from './volume';
 
@@ -129,7 +130,7 @@ const STEPS_ALL = 24;
 const TURNS = 4;
 const throws = new Float64Array(TURNS + 1);
 /** What each line came to: red, green, blue, and how much is let through. */
-let lines = new Float32Array(0);
+let lines: Float32Array = new Float32Array(0);
 let across = 0;
 /** ...of a picture so large: there may have been none, or a tiny one nobody sees (`warmed`). */
 let walkedW = 0;
@@ -158,6 +159,16 @@ export function tonesOf(key: string, shows: (light: number) => number): Tones {
 
 /** Where the whole of a cloud ends, softly (as `airing` has it, 0.97 of its size). */
 const WHOLE_CLOUD = { from: 0.9, to: 0.98 };
+/** Whether `lines` are those of this very ball, seen from this very place. */
+const walked = { air: null as Air | null, other: null as Air | null, key: new Float64Array(22) };
+const asked = new Float64Array(22);
+function isWalked(q: Ball, w: number, h: number, c: From): boolean {
+  asked.set([w, h, APART, c.x, c.y, c.z, c.fx, c.fy, c.fz, c.rx, c.ry, c.rz, c.ux, c.uy, c.uz, c.focal, q.all === true ? 1 : 0, q.much, q.part, q.x, q.y, q.z]);
+  if (walked.air === q.air && walked.other === q.other && walked.key.every((v, n) => v === asked[n])) return true;
+  Object.assign(walked, { air: q.air, other: q.other });
+  walked.key.set(asked);
+  return false;
+}
 /** Walks through the ball round (bx, by, bz) along a line for every `APART` cells: what it gives and lets through, seen from the camera. `other`: the next age's air, `part` of the lines already its. */
 function walk(ball: Ball, w: number, h: number, c: From): void {
   const { air, other, part } = ball;
@@ -171,6 +182,13 @@ function walk(ball: Ball, w: number, h: number, c: From): void {
   walkedW = w;
   walkedH = h;
   const down = Math.ceil(h / APART) + 1;
+  // (By the kernel, where there is one: the same sums, and what is told here is in the order `Temp/nebula-near/laying.c` names it.)
+  const before_ = (1 - ball.much) * (1 - ball.much);
+  const quick = walkedByKernel(ball, w, h, APART, across, down, steps, [c.x, c.y, c.z, c.fx, c.fy, c.fz, c.rx, c.ry, c.rz, c.ux, c.uy, c.uz, c.focal, bx, by, bz, reach.to, 1 / (reach.to - reach.from), close * close, much, NEARER.forward, SKYLIT.heart * (1 - SKYLIT.core * before_), -SKYLIT.thick * (1 + (SKYLIT.sooner - 1) * before_), SKYLIT.rim, ball.much * SKYLIT.aside]);
+  if (quick !== null) {
+    lines = quick;
+    return;
+  }
   if (lines.length < (across * (down + 1) + 2) * 4) lines = new Float32Array((across * (down + 1) + 2) * 4);
   const { n } = air;
   const [row, page, last, wide] = [n * HAS, n * n * HAS, n - 1.001, (n - 1) / 2];
@@ -311,8 +329,10 @@ export type AirLaid = { readonly tones: Tones; readonly ground: number; readonly
 export function layAir(sheet: Int32Array, stack: Int32Array, w: number, h: number, c: From, ball: Ball | null, first: number, every: number, how: AirLaid): void {
   const { ground, big, light, levels, scatter, veil, reds, least, most: end_ } = how;
   if (ball !== null) APART = APARTS[ball.all === true ? 1 : big];
-  if (ball !== null) walk(ball, w, h, c);
+  // (A picture gone over in several goes looks through it once.)
+  if (ball !== null && !isWalked(ball, w, h, c)) walk(ball, w, h, c);
   const airy = ball !== null;
+  if (airByKernel(sheet, stack, w, h, airy ? lines : null, across, APART, first, every, how, MANY / FULL)) return;
   const { to, from } = how.tones;
   const pageR = ground & 255;
   const pageG = (ground >>> 8) & 255;

@@ -27,7 +27,7 @@ import { NIGHT, farNow } from '../faraway';
 import { bandNow } from '../sky-band';
 import { NEAR_WAYS } from '../near-ways';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
-import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, putSheet, shownAt, TILE_REACH, turnInto, WHICH, within, wornBy, fireOf, firesIn, type Fire, type From, type Frame, type Laid, type Tile } from './kept';
+import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, putSheet, shownAt, TILE_REACH, turnInto, WHICH, within, wornBy, fireOf, type Fire, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
 import { expOf, insideAt, nearAt, OWN, paleAt } from './march';
 import { grainsIn, mixedAir, throughAir, TIMES, warmed, type Air, type Ball } from './air';
@@ -155,7 +155,7 @@ type Cloud = {
   staging: boolean;
   settled: number;
   /** Which of those stands now, which is taking its place, and how far that has; and how much of the cloud they show. */
-  stands: { on: Stage | null; to: Stage | null; much: number; share: number };
+  stands: { on: Stage | null; to: Stage | null; much: number; share: number; /** How much of that changed in this picture. */ gave: number };
   /** What of it was laid in this picture: which of those, and how much of it; and whether it was looked through anew. (A sun behind it asks: `throughNebulae`.) */
   laid: { stage: Stage | null; share: number; soft: boolean };
 };
@@ -313,7 +313,7 @@ const whichNow = (c: Cloud): number => (MET.near && c.stood.making.kind === 'bir
 
 const newView = (now: number): View => ({ members: [], here: true, shown: null, old: null, waits: null, ready: [null, null], swapped: 1, risen: 0, asked: false, took: 0.3, out: 0, drift: 0, moved: 0, of: null, gave: 0, seenAt: now });
 function newCloud(stood: Stood, now: number): Cloud {
-  const c: Cloud = { stood, side: 0, e: { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 1 }, off: 0, cells: 0, before: 0, ahead: false, view: newView(now), air: null, airs: false, soft: null, softly: false, come: 0, stages: [], staging: false, settled: 0, stands: { on: null, to: null, much: 0, share: 0 }, laid: { stage: null, share: 0, soft: false } };
+  const c: Cloud = { stood, side: 0, e: { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 1 }, off: 0, cells: 0, before: 0, ahead: false, view: newView(now), air: null, airs: false, soft: null, softly: false, come: 0, stages: [], staging: false, settled: 0, stands: { on: null, to: null, much: 0, share: 0, gave: 0 }, laid: { stage: null, share: 0, soft: false } };
   c.view.members.push(c);
   return c;
 }
@@ -407,6 +407,7 @@ const stageShare = (c: Cloud, now: Now): number => (!goesIn(c) || c.settled >= 1
  */
 function standNow(c: Cloud, now: Now, dt: number): void {
   const { stands } = c;
+  const [was, from, had] = [stands.on, stands.much, stands.share];
   if (stands.on !== null && !stands.on.word.startsWith(now.inks)) Object.assign(stands, { on: null, to: null, much: 0, share: 0 });
   let [best, off] = [null as Stage | null, Infinity];
   for (const s of c.stages) {
@@ -429,7 +430,11 @@ function standNow(c: Cloud, now: Now, dt: number): void {
     else if (stands.much <= 0) Object.assign(stands, { to: null, much: 0 });
   }
   stands.share = stands.on === null ? 0 : stands.share < want ? Math.min(want, stands.share + dt / STAGES.shows) : Math.max(want, stands.share - dt / STAGES.shows);
+  // (Come over whole, what was left of the way.)
+  stands.gave = Math.abs(stands.share - had) + (was === stands.on ? Math.abs(stands.much - from) : 1 - from);
 }
+/** One picture giving way to another by more than this in one picture of the page has every row laid at once. (Slower, a row laid a picture ago is by so little another that it is not seen; and every row of two pictures is twice the work of all else a cloud costs.) */
+const GIVES = 0.08;
 
 /** A picture takes the shown one's place (after the one now doing so, if there is one: nothing jumps). */
 const newer = (v: View, shot: Shot): void => {
@@ -672,7 +677,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   };
   const slide = views.reduce((most, v) => Math.max(most, v.shown === null ? 0 : slid(v)), 0);
   // (Where one gives way to another quickly, every row at once: with some rows still the old one's it was drawn in level hairs.)
-  const gives = views.some((v) => v.gave > 0.12) || [...clouds.values()].some((c) => c.stands.to !== null || (c.stands.share > 0 && c.stands.share < 1));
+  const gives = views.some((v) => v.gave > 0.12) || [...clouds.values()].some((c) => c.stands.gave > GIVES);
   const wants = swing + slide > ROWS.moved ? 2 : swing + slide > ROWS.still ? 3 : 4;
   // (A round of rows once begun is gone through to its end, the next begins with its first, and where it now moves quicker all that are left of it are gone over at once: turning just between two of these, some rows had their turn in neither for as long as it lasted, every sixth of them, and stood
   // there as the cloud had long gone by: level stripes far out beside it, 2026-12-24.)
@@ -1148,7 +1153,7 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
   c.staging = true;
   // (Where that is in each one's own places.)
   const parts = all.map((m) => { const by = c.stood.size / m.stood.size; return { block: blockOf(m, Math.max(INSIDE, m.side)), age: m.stood.ageAt(tick / TICKS), on: [...m.stood.on], x: m.e.x + (at.x - e.x) * by, y: m.e.y + (at.y - e.y) * by, z: m.e.z + (at.z - e.z) * by, size: m.stood.size / c.stood.size }; });
-  thread.look({ parts, frames: [frame], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: 1, stage: true, deep: true, law: { near: true, inside: true, dark: MET.dark, cell: 1 / camera.focal } }, (tiles) => {
+  thread.look({ parts, frames: [frame], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: 1, stage: true, deep: true, burns: { most: FIRE.most[FIRE.most.length - 1], spare: frame.wide / (2 * across) }, law: { near: true, inside: true, dark: MET.dark, cell: 1 / camera.focal } }, (tiles) => {
     c.staging = false;
     if (tiles === null) return;
     for (const m of all) m.side = Math.max(m.side, INSIDE);
@@ -1174,8 +1179,10 @@ function firesFor(c: Cloud, all: readonly Cloud[], thread: Helper, now: Now): bo
   const had = s.fire;
   // (On a wider one, for one who stays, by so much more to spare.)
   const across = 2 * Math.tan(now.wide);
-  const most = FIRE.most.find((q) => q * now.less.dots * f.w * f.h * (across / f.wide) ** 2 > (had?.many ?? 0) + 40);
-  const fires = k < FIRE.least || most === undefined ? null : firesIn(s.tiles, most * now.less.dots, f.wide / across, k, had);
+  const there = had?.many ?? 0;
+  const share_ = f.w * f.h * (across / f.wide) ** 2 * now.less.dots;
+  const till = FIRE.most.map((q) => Math.round(q * share_)).find((n) => n > there + 40);
+  const fires = k < FIRE.least || till === undefined ? null : { k, at: (f.burns ?? new Uint32Array(0)).slice(there, till) };
   if (fires === null || fires.at.length === 0) return !(s.fired = true);
   s.firing = true;
   const parts = all.map((m) => { const by = c.stood.size / m.stood.size; return { block: blockOf(m, Math.max(INSIDE, m.side)), age: m.stood.ageAt(s.tick / TICKS), on: [...m.stood.on], x: m.e.x + (s.x - c.e.x) * by, y: m.e.y + (s.y - c.e.y) * by, z: m.e.z + (s.z - c.e.z) * by, size: m.stood.size / c.stood.size }; });
