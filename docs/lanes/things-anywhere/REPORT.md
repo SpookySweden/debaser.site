@@ -2,8 +2,8 @@
 **Kept:** the look of the near ground, its laws to the last bit, the land under it. **Better:** stones, grass, trees and water stand wherever one lands on a world with METRE's layers, not at one landing only; whoever comes back finds the same stone. **It is in the line already,** put there by its keeper at `ac014b00c` behind `round/things-switch.ts`, off until its turn; the checks here switch it on for themselves. All numbers are from the joined line.
 
 ## What isn't right
-1. **After a fast fall it isn't all there.** In the line's own standing fall (4 km in 13 s) everything within 190 m stands on arrival. In 10 s the rims lack (small stones past 60 m, stones and far-off trees' shade past 60 to 110), in 7 s pebbles from 12 m on; a second later they are there. How much one sees of that: step 3.
-2. **The page's thread is over the millisecond in one falling picture of eight** (middle 0.5 ms; walking it is kept in 99 of 100). The dear pictures are those that hand a helper its copy of a great square, close to a megabyte. The land's own wishes hand over the same squares to the same helpers, so in the finished drawer most of it should fall away; the bench makes its land without them and counts all of it. This machine's four cores were full: a ruler (0.4 ms of fixed work) beside it had single pictures of 5 to 20 ms too. Not in these numbers: unpacking a helper's message, which a browser does outside the picture. Nothing was timed on the small chip.
+1. **After a very fast fall it isn't all there.** From 4 km in 7 s everything within 80 m stands on arrival, not within the 100 asked, and 5,548 of 193,800 cells still differ. In the line's own standing fall (13 s) and in 10 s not one cell does. On the way down, from some 200 m, up to 28,592 cells are late: far-off trees.
+2. **The page's thread is over the millisecond in one falling picture of ten** (7 to 10 in 100 in 10 s, 15 in 7 s; middle 0.5 ms; walking 0 to 0.4 in 100). The dear pictures are those that hand a helper its copy of a great square, close to a megabyte. The land's own wishes hand the same squares to the same helpers, so in the finished drawer part of it should fall away; the bench makes its land without them and counts all of it. This machine's four cores were full: a ruler (0.4 ms of fixed work) beside it had single pictures of 5 to 20 ms too. Not in these numbers: unpacking a helper's message, which a browser does outside the picture. Nothing was timed on the small chip.
 3. **Where a wood is thick the bound is reached** (1.9 million things: the 1.43 of the packed landing the brief was written by, and a third). Then the farthest goes first: far-off trees past some 200 to 450 m, stones past 170. The worst I met was an earlier place on `ocean:4`, before the join: pebbles within 22 m only, small stones within 53, trees to 128. At the river landing too the woods are thicker now: its packed lists hold 3.4 million things, the made ones keep to 1.9 and look the same (step 1).
 4. **The hand can't dig yet where things are made.** `hand.ts` counts its strokes by a fixed list of tiles, and a pool's list changes; and a square made again knows of no stroke. `fell.ts` needs to know which wood is of which tree, which a made square doesn't say. Until somebody joins them: a landing with a hand keeps its packed lists.
 5. **A square that has just come shows its things one by one, the largest first, in 0.9 s, each at its full size.** To grow out of the land's mean they need a number in the things' shader, which is another lane's.
@@ -11,7 +11,7 @@
 7. **At the border of two great squares (190 m) the ripples of a river begin anew**, a line across it. Bed, banks and level go on without a crack.
 8. **A tree that fell across such a border** lies by the ground up to 6 m beyond it, farther on straight.
 9. **The sea and lakes** stay the land's flat paint. Worlds of ice, lava and without air get nothing: METRE lays no layers there.
-10. The ten fixed views were not drawn. **The checks of the lanes beside this one,** each red claim run again on the line without my work, on the same land: `check-choose-land` holds; `check-dig` (FIVE, AWAY, LOW, SUN, HELP, HELPED, BACK, FILL, LONG), `check-ground-shadows` (ARRIVE, FELLED, TREES 2/2) and `check-round-ground` (PLACES, STILL, BEHIND 4/4) are as red there, nearly all with the same numbers. HILLS 2/2 (4.1 in 100, 4 allowed) goes by the heights the check once kept in its folder: on mine the line's own code is just as red.
+10. I didn't draw the ten fixed views; the line's keeper did at the join: none has a changed cell, for nobody asks for these things yet. **The checks of the lanes beside this one,** each red claim run again on the line without my work, on the same land: `check-choose-land` holds; `check-dig` (FIVE, AWAY, LOW, SUN, HELP, HELPED, BACK, FILL, LONG), `check-ground-shadows` (ARRIVE, FELLED, TREES 2/2) and `check-round-ground` (PLACES, STILL, BEHIND 4/4) are as red there, nearly all with the same numbers. HILLS 2/2 (4.1 in 100, 4 allowed) goes by the heights the check once kept in its folder: on mine the line's own code is just as red.
 
 ## Step 1: the one landing, square by square
 `stills/landing-1.7.png`, `landing-17.png`: left from the packed lists, right made by two helper threads.
@@ -35,14 +35,14 @@
 Sixty pictures a second in real time with real threads; at eight moments what lay there was kept and drawn beside the finished picture from the same eye (over 8 steps of 255; of 193,800 cells).
 | | at each eighth of the way | on arrival |
 |---|---|---|
-| falling, 4 km in 7 s | 0, 0, 12,667, 16,361, 6,810, 4,661, 1,523 | **611** |
-| in 10 s | 0, 0, 12,540, 7,189, 3,743, 1,667, 270 | **36** |
-| in 13 s | 0, 0, 10,799, 4,740, 3,065, 709, 6 | **0** |
-| walking 20 s | 0, 0, 0, 0, 1, 0, 0 | **0** |
+| falling, 4 km in 7 s | 0, 0, 29,591, 42,454, 37,707, 25,448, 7,689 | **5,548** |
+| in 10 s | 0, 0, 28,592, 21,538, 14,448, 6,168, 929 | **0** |
+| in 13 s | 0, 0, 13,226, 2,305, 543, 0, 0 | **0** |
+| walking 20 s | 0, 0, 0, 0, 0, 0, 0 | **0** |
 
 **A kilometre at 10 m a second,** seven times walking pace: at eight moments nothing was lacking within 86 to 145 m; the page's thread 0.2 ms in the middle, one in a hundred over 1.4.
 
-What is late from some 200 m is far-off trees. **How it is kept:** squares are begun from 2.2 km down, where one WILL come down (told from how one falls), pebbles only from 110 m; all within a hundred metres before the far trees; one class looked round for in a picture.
+What is late from some 200 m is far-off trees. **How it is kept:** squares are begun from 2.2 km down, where one WILL come down (told from how one falls), whole trees from 800 m, pebbles only from 130, for higher up one doesn't know the place yet; near rims before far trees; what a helper has begun it finishes; one class looked round for in a picture.
 
 ## Step 4: water
 Every line of METRE has its own face within 300 m: seven corners across, a row a metre, laid square by square into a pool of its own. **The land's river paint gives way only as far round as all water has come,** so a late square is flat paint and never a dry bed. A stream in a greater one's bed has no face of its own; a stretch without a bed in the ground as drawn has none, as before. At the landing it is the same river as the bench tool's (`stills/landing-17.png`).
@@ -77,7 +77,7 @@ Every line of METRE has its own face within 300 m: seven corners across, a row a
 
 **Joined:** `origin/main`; `claude/choose-land`'s helpers; and at the end the newest `claude/round-ground` (`b88dc8033`). By hand: in `near.ts`, `round.ts`, `squares.ts` and the bench's `stage.cjs` both sides had added a line at the same place: theirs stands, mine beside it. Earlier: `globe.ts` (both imports), `read.ts` (`kindsSteps` counts with `sampleBare`, as the line does).
 
-## Proved: `node Temp/check-things-anywhere.cjs` (some two minutes), `--plants` (three)
+## Proved: `node Temp/check-things-anywhere.cjs` (three and a half minutes), `--plants` (six): ten claims, 19 faults
 | Claim | Found | Its fault, planted (each seen) |
 |---|---|---|
 | PORT: the sums are the valley's | 46,026 things by both, 0 unlike | gravel by another size; a branch lets go later |
@@ -87,11 +87,11 @@ Every line of METRE has its own face within 300 m: seven corners across, a row a
 | WATER | 837 rows: 0 on dry ground, 0 edges in the air, no crack where a river goes on in the next square, none broken off | each stretch laid across by itself; a stretch counted by its lower end |
 | LOST: helpers gone | from the first: no cell unlike the bare land, river paint and all; half way: 42 squares stand, no hole, no error | the land leaves its rivers to water that never came |
 | SEEN: beside the packed landing | mean colour 62 88 45 and 62 87 46, roughness 12.9 and 12.7 (bare 3.4) | the list knows only the tiles there were at the start |
-| BACK: off by itself to another place and back, in another frame | 1.2 cells in 100 differ | the old frame kept; a frame that stays level; dice by the frame |
-| LATE: the line's standing fall; a walk | nothing lacking within 191 m; within 297 m | far trees first |
-| THREAD | walking 0.1 ms, one in a hundred over 0.7; falling 0.5, 13 in 100 over 1 | all classes looked round for in each picture |
+| BACK: off by itself to another place and back, in another frame | 1.2 cells in 100 differ | the old frame kept; a frame that stays level; dice by the frame; what was turned away wished for again |
+| LATE: the line's standing fall; a walk | nothing lacking within 201 m; within 297 m | far trees first |
+| THREAD | walking 0.1 ms, one in a hundred over 0.6; falling 0.5, 7 in 100 over 1. The claim allows 17 in 100 falling: the brief's millisecond isn't kept there | all classes looked round for in each picture |
 
-**What the claims found in my own work:** SAME: two different trees can have the same short number, and a helper that remembered grown trees by it gave one the other's crown, by the order they were asked in. LOST: with the helpers gone the page still spoke to them, and broke. BACK: the shadows of a frame far off. And one that none of them saw, so SEEN was added: after joining the line everything made was counted as drawn and nothing was there.
+**What the claims found in my own work:** SAME: two different trees can have the same short number, and a helper that remembered grown trees by it gave one the other's crown, by the order they were asked in. LOST: with the helpers gone the page still spoke to them, and broke. BACK: the shadows of a frame far off, and a page that never came to rest in a thick wood, wishing again for what it had just turned away. And one that none of them saw, so SEEN was added: after joining the line everything made was counted as drawn and nothing was there.
 `claude/choose-land`'s own check holds on this code, all 16 claims.
 
 ## To run it
