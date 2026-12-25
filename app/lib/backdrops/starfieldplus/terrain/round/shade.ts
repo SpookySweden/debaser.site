@@ -67,7 +67,7 @@ export class Shade {
   /** Where, all of it together. */
   private where: [number, number, number, number] | null = null;
   /** `what`: the ground dug (`hand.ts`), a tree falling, or something that changed for good. */
-  change(x: number, y: number, r: number, what: 'dug' | 'falls' | 'lies' = 'lies'): void { const g = this.where, m = r + 7; this.where = g === null ? [x - m, y - m, x + m, y + m] : [Math.min(g[0], x - m), Math.min(g[1], y - m), Math.max(g[2], x + m), Math.max(g[3], y + m)]; this.changed = true; if (what === 'lies') this.roof.change(x, y, r); if (what !== 'falls') this.far.dug(); }
+  change(x: number, y: number, r: number, what: 'dug' | 'falls' | 'lies' | 'rock' = 'lies'): void { const g = this.where, m = r + 7; this.where = g === null ? [x - m, y - m, x + m, y + m] : [Math.min(g[0], x - m), Math.min(g[1], y - m), Math.max(g[2], x + m), Math.max(g[3], y + m)]; this.changed = true; if (what === 'lies') this.roof.change(x, y, r); if (what === 'rock') this.far.rocked(); else if (what !== 'falls') this.far.dug(); }
 
   private start(gl: WebGL2RenderingContext): ShadeCard {
     if (this.card !== null && this.card.gl === gl) return this.card; if (this.card !== null) this.lost(); gl.activeTexture(gl.TEXTURE8);

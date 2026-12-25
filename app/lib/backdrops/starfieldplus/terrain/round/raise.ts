@@ -8,6 +8,8 @@ import type { Square } from './squares';
 
 /** How wide a rock may be, half of it, and how high (metres). */
 export const ROCK = { least: 5, most: 200, low: 2, high: 60 } as const;
+/** How high the spread heap of a coarse sample is, so that it holds as much stone as the rock (measured over many rocks). */
+const SPREAD = 0.84;
 /** From so much rock on (metres) what lies there is rock. */
 const BARE = 0.35;
 const KIND_ROCK = 8;
@@ -28,13 +30,13 @@ export function shape(x: number, y: number, s: number): number {
 /** ...and the same for the card. `q`: metres from its middle, `S`: half its width, how high it is; `s`: its number; `one`: how wide a sample is there. */
 export const RISE = `float rkR(ivec2 p, int s) { uint h = (uint(p.x) ^ 0x9e3779b9u) * 0x85ebca6bu; h = (h ^ (h >> 13) ^ uint(p.y)) * 0xc2b2ae35u; h = (h ^ (h >> 16) ^ (uint(s) * 0x27d4eb2fu)) * 0x165667b1u; return float(h ^ (h >> 15)) / 4294967296.0; }
 float rkN(vec2 p, int s) { ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); f = f * f * (3.0 - 2.0 * f); return mix(mix(rkR(i, s), rkR(i + ivec2(1, 0), s), f.x), mix(rkR(i + ivec2(0, 1), s), rkR(i + ivec2(1, 1), s), f.x), f.y) - 0.5; }
-float rockAt(vec2 q, vec2 S, int s, float one) { float w = max(S.x, one * 2.0), k = S.x / w; vec2 p = q / w; float d = length(p); if (d >= 1.0) return 0.0; if (k < 1.0) return S.y * k * k * (1.0 - d * d) * ${(1.1).toFixed(1)};
+float rockAt(vec2 q, vec2 S, int s, float one) { float w = max(S.x, one * 2.0), k = S.x / w; vec2 p = q / w; float d = length(p); if (d >= 1.0) return 0.0; if (k < 1.0) return S.y * k * k * (1.0 - d * d) * ${SPREAD.toFixed(2)};
   float n = rkN(p * 2.6, s), m = rkN(p * 7.1, s + 1), l = rkN(p * 17.0, s + 2), t = d + 0.26 * n + 0.10 * m; float wall = 1.0 - smoothstep(0.56, 0.80, t), foot = 0.20 * (1.0 - smoothstep(0.62, 1.0, d + 0.12 * m)), top = 0.86 + 0.34 * n + 0.18 * m + 0.07 * l;
   return S.y * max(wall * top, foot * (1.0 + 0.8 * l)) * (1.0 - smoothstep(0.9, 1.0, d)); }
 `;
 /** The same rock as a sample so wide sees it (metres): the mean of a spread heap where it is finer than the sample can tell. */
 export function rockAt(dx: number, dy: number, r: number, high: number, seed: number, one: number): number {
-  const w = Math.max(r, one * 2), k = r / w, x = dx / w, y = dy / w; if (k < 1) { const d2 = x * x + y * y; return d2 >= 1 ? 0 : high * k * k * (1 - d2) * 1.1; }
+  const w = Math.max(r, one * 2), k = r / w, x = dx / w, y = dy / w; if (k < 1) { const d2 = x * x + y * y; return d2 >= 1 ? 0 : high * k * k * (1 - d2) * SPREAD; }
   return high * shape(x, y, seed);
 }
 /** How wide a rock is in a square whose samples lie so far apart. */

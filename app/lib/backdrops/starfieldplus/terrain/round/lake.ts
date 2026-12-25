@@ -64,7 +64,12 @@ export function follow(all: readonly Stretch[], from: Stretch, down: boolean, mo
 
 /** What a basin holds: by level, from `low` on, every `STEP` metres: how much ground is under water (square metres) and how much water (cubic metres). */
 export const STEP = 0.05;
-export type Basin = { map: number; x0: number; y0: number; one: number; /** From which level on a place is under water. */ from: Float32Array; /** The ground there. */ ground: Float32Array; low: number; sill: number; sillAt: [number, number]; wide: number; /** The way down from the sill to where it meets the river again: x, y, how high. */ way: [number, number, number][]; area: Float64Array; holds: Float64Array; /** Its water reached the map's end: a hollow larger than this stays a rising river. */ open: boolean };
+export type Held = { low: number; area: Float64Array; holds: Float64Array };
+/** A HOLLOW BEHIND A BAR, too large to fill at once: while the water runs over the bar into it, the lake stands at the bar's height and the hollow has a level of its own. The river's own deep bed above the rock is the first. */
+export type Hollow = { bar: number; holds: number; table: Held };
+/** Hollows of less than this (cubic metres) fill at once. */
+const SMALL = 150;
+export type Basin = { map: number; x0: number; y0: number; one: number; /** From which level on a place is under water; in a hollow, its own ground. */ from: Float32Array; /** Which hollow it lies in, from 1 on; 0: none. */ hollow: Uint8Array; /** The ground there. */ ground: Float32Array; low: number; sill: number; sillAt: [number, number]; wide: number; /** The way down from the sill to where it meets the river again: x, y, how high. */ way: [number, number, number][]; /** What all but the hollows hold, by level. */ table: Held; hollows: Hollow[]; /** All it holds at the sill, and how wide it is there. */ most: number; area: number; /** Its water reached the map's end: a hollow larger than this stays a rising river. */ open: boolean };
 
 /** The heap: places by the level at which water comes to them. */
 class Heap { private k = new Float64Array(1024); private v = new Int32Array(1024); n = 0; push(key: number, val: number): void { if (this.n === this.k.length) { const k = new Float64Array(this.n * 2), v = new Int32Array(this.n * 2); k.set(this.k); v.set(this.v); this.k = k; this.v = v; } let i = this.n; this.n += 1; const { k, v } = this; while (i > 0) { const p = (i - 1) >> 1; if (k[p] < key || (k[p] === key && v[p] <= val)) break; k[i] = k[p]; v[i] = v[p]; i = p; } k[i] = key; v[i] = val; } top = 0; pop(): number { const { k, v } = this, out = v[0]; this.top = k[0]; this.n -= 1; const key = k[this.n], val = v[this.n]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= this.n) break; if (c + 1 < this.n && (k[c + 1] < k[c] || (k[c + 1] === k[c] && v[c + 1] < v[c]))) c += 1; if (k[c] > key || (k[c] === key && v[c] >= val)) break; k[i] = k[c]; v[i] = v[c]; i = c; } k[i] = key; v[i] = val; return out; } }
@@ -84,20 +89,32 @@ export function basinOf(G: Ground, map: number, x: number, y: number, seed: read
   // The sill itself: back from where it led out to the last place that stood as high.
   for (let k = sillK; k >= 0; k = came[k]) if (ground[k] >= sill - 1e-6) { lip = k; break; }
   const way: [number, number, number][] = []; for (let k = sillK; k >= 0; k = came[k]) { way.push([x0 + ((k % n) + 0.5) * one, y0 + (Math.floor(k / n) + 0.5) * one, high(k)]); if (k === lip) break; } way.reverse();
-  const rows = Math.max(2, Math.ceil((sill - low) / STEP) + 1), area = new Float64Array(rows), holds = new Float64Array(rows), A = one * one; for (const k of order) { if (from[k] >= sill) { from[k] = NEVER; continue; } const a = Math.ceil((from[k] - low) / STEP - 1e-9); if (a < rows) { area[a] += A; holds[a] += A * (from[k] - ground[k]) + A * (a * STEP - (from[k] - low)); } }
-  // (Each row: what is under water at that level, and what it holds. A hollow behind a bar comes in at once, at the bar's height.)
-  { let a = 0, v = 0; for (let k = 0; k < rows; k += 1) { v += a * STEP + holds[k]; a += area[k]; area[k] = a; holds[k] = v; } }
+  const A = one * one, hollow = new Uint8Array(n * n), hollows: Hollow[] = [], kept = order.filter((k) => from[k] < sill), dry = (k: number): number => Math.max(0, from[k] - ground[k]); let all_ = 0; for (const k of kept) all_ += A * (sill - ground[k]);
+  // (Places reached one after another at the very same level, all lower than it: a hollow behind the bar that stands so high.)
+  for (let a = 0; a < kept.length; ) { let z = a, v = 0; while (z < kept.length && from[kept[z]] === from[kept[a]]) { v += A * dry(kept[z]); z += 1; } if (v > SMALL && hollows.length < 250) { const all = kept.slice(a, z).filter((k) => dry(k) > 0), bar = from[kept[a]]; let bottom = 1e9; for (const k of all) bottom = Math.min(bottom, ground[k]); hollows.push({ bar, holds: v, table: heldBy(all, ground, ground, bottom, bar, A) }); for (const k of all) hollow[k] = hollows.length; } a = z; }
+  const table = heldBy(kept, from, ground, low, sill, A, hollow);
   // What was only looked at and never reached is dry; a dry place BESIDE water keeps its neighbour's level, so that the shore is the land's own line and not the map's steps.
-  const wet = new Uint8Array(n * n); for (const k of order) if (from[k] < NEVER) wet[k] = 1; for (let k = 0; k < n * n; k += 1) if (wet[k] === 0) from[k] = NEVER;
-  for (const k of order) if (wet[k] === 1) for (const d of [1, -1, n, -n, n + 1, n - 1, 1 - n, -n - 1]) { const q = k + d; if (wet[q] === 0 && out[q] === 0 && high(q) > sill - 0.02) from[q] = Math.min(from[q], from[k]); }
+  const wet = new Uint8Array(n * n); for (const k of kept) wet[k] = 1; for (let k = 0; k < n * n; k += 1) if (wet[k] === 0) from[k] = NEVER; for (const k of kept) if (hollow[k] > 0) from[k] = ground[k];
+  for (const k of kept) for (const d of [1, -1, n, -n, n + 1, n - 1, 1 - n, -n - 1]) { const q = k + d; if (wet[q] === 0 && out[q] === 0 && high(q) > sill - 0.02 && from[k] < from[q]) { from[q] = from[k]; hollow[q] = hollow[k]; } }
   let wide = 0; for (const d of [1, -1, n, -n]) for (let k = lip, m = 0; m < 12; m += 1, k += d) { if (ground[k] < sill + 0.4) wide += one / 2; else break; }
-  return { map, x0, y0, one, from, ground, low, sill, sillAt: [x0 + ((lip % n) + 0.5) * one, y0 + (Math.floor(lip / n) + 0.5) * one], wide: Math.max(one, wide), way, area, holds, open };
+  return { map, x0, y0, one, from, hollow, ground, low, sill, sillAt: [x0 + ((lip % n) + 0.5) * one, y0 + (Math.floor(lip / n) + 0.5) * one], wide: Math.max(one, wide), way, table, hollows, most: all_, area: kept.length * A, open };
 }
-/** How high the water stands when so much has run in; the table's rows, evenly between by the ground that goes under. */
-export function levelFor(b: Basin, water: number): number {
-  const { holds, area, low, sill } = b, n = holds.length; if (water <= 0) return low; if (water >= holds[n - 1]) return sill; let a = 0, z = n - 1; while (z - a > 1) { const m = (a + z) >> 1; if (holds[m] <= water) a = m; else z = m; }
-  const v = water - holds[a], A = area[a], more = holds[z] - holds[a] - A * STEP; /* (what a level's rise takes in beside the ground already wet) */ if (more <= 1e-9) return Math.min(sill, low + (a + v / Math.max(1e-9, A * STEP)) * STEP);
-  const p = A * STEP, u = (-p + Math.sqrt(p * p + 4 * more * v)) / (2 * more); return Math.min(sill, low + (a + Math.min(1, u)) * STEP);
+/** A table by level, every `STEP` from `low` to `top`: how much ground is under water and how much stands on it. A place counts from its own `from`, with all that stands there then; what lies in a hollow (`not`) brings only what stands above the bar. */
+function heldBy(all: readonly number[], from: Float32Array, ground: Float32Array, low: number, top: number, A: number, not: Uint8Array | null = null): Held {
+  const rows = Math.max(2, Math.ceil((top - low) / STEP) + 1), area = new Float64Array(rows), holds = new Float64Array(rows); for (const k of all) { const f = from[k], a = Math.max(0, Math.ceil((f - low) / STEP - 1e-9)); if (a < rows) { area[a] += A; holds[a] += (not !== null && not[k] > 0 ? 0 : A * (f - ground[k])) + A * (a * STEP - (f - low)); } }
+  let a = 0, v = 0; for (let k = 0; k < rows; k += 1) { v += a * STEP + holds[k]; a += area[k]; area[k] = a; holds[k] = v; } return { low, area, holds };
 }
-/** ...and the other way: what stands there at a level. */
-export function heldAt(b: Basin, level: number): number { const u = Math.min(b.holds.length - 1, Math.max(0, (level - b.low) / STEP)), a = Math.min(b.holds.length - 2, Math.floor(u)), t = u - a, p = b.area[a] * STEP; return b.holds[a] + p * t + (b.holds[a + 1] - b.holds[a] - p) * t * t; }
+/** How high a table's water stands when it holds so much; between two rows by the ground that goes under. */
+function levelIn({ low, area, holds }: Held, water: number): number {
+  if (water <= holds[0]) return low; const n = holds.length; let a = 0, z = n - 1; if (water >= holds[z]) return low + z * STEP; while (z - a > 1) { const m = (a + z) >> 1; if (holds[m] <= water) a = m; else z = m; }
+  const v = water - holds[a], p = area[a] * STEP, more = holds[z] - holds[a] - p; /* (what a level's rise takes in beside the ground already wet) */ return low + (a + Math.min(1, more <= 1e-9 ? v / Math.max(1e-9, p) : (-p + Math.sqrt(p * p + 4 * more * v)) / (2 * more))) * STEP;
+}
+function heldIn({ low, area, holds }: Held, level: number): number { const u = Math.min(holds.length - 1, Math.max(0, (level - low) / STEP)), a = Math.min(holds.length - 2, Math.floor(u)), t = u - a, p = area[a] * STEP; return holds[a] + p * t + (holds[a + 1] - holds[a] - p) * t * t; }
+/** How high the water stands when so much has run in; and which hollow is just filling (those before it are full, those after it dry), how high that one stands. `hollow` past the last: none is. */
+export type Level = { level: number; hollow: number; inIt: number };
+export function levelFor(b: Basin, water: number): Level {
+  let left = water; for (let k = 0; k < b.hollows.length; k += 1) { const h = b.hollows[k], first = heldIn(b.table, h.bar); if (left <= first) return { level: Math.min(h.bar, levelIn(b.table, left)), hollow: k + 1, inIt: -NEVER }; if (left < first + h.holds) return { level: h.bar, hollow: k + 1, inIt: Math.min(h.bar, levelIn(h.table, left - first)) }; left -= h.holds; }
+  return { level: Math.min(b.sill, levelIn(b.table, left)), hollow: b.hollows.length + 1, inIt: -NEVER };
+}
+/** ...and the other way: what stands there at a level, every hollow under it full. */
+export function heldAt(b: Basin, level: number): number { let v = heldIn(b.table, Math.min(b.sill, level)); for (const h of b.hollows) if (h.bar <= level) v += h.holds; return v; }
