@@ -31,3 +31,6 @@ Narrow, then opening to the knot, the threads crossing over it, copper between t
 2. The original's rim is a line, a bright thread along both edges of the fan. Ours frays out.
 3. The quiet round it: few straight feeders, then black. Ours has a second bundle close by; choose or wait for places with room round them.
 Then original 3 the same way. The keeper of the web's line (`docs/lanes/the-web`) takes this as soon as you say which numbers hold everywhere: which of them are now the law for ALL ropes, and what does it do to the ten ordinary places?
+
+## 13:55Z, 25 December: your films and stills stay on your branch
+- **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.

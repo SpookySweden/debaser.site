@@ -14,7 +14,7 @@
  *                          border where a rule broke (default: Temp/omega-dive-strip.png)
  *   --scenarios a,b,...    steady flick turns wander glide empty esc tab resize (default: all)
  *   --dots N               how many galaxies to dive (one of each stage first: default 3)
- *   --plant <name>         a fault put in on purpose (the check proves each is caught): drop-rolls, step, jump, both, veil, flash, oval
+ *   --plant <name>         a fault put in on purpose (the check proves each is caught): drop-rolls, step, jump, both, veil, flash, oval, dye
  *   --json <file>          every frame's numbers
  *   --all                  every break of a rule, not only the first
  *   --w 240 --h 135        the room, in cells
@@ -25,7 +25,8 @@
  * the view is rolled all the way out and goes home, if home draws the thing off the pointer: sentHome); STEP 1.25 a roll; JUMP at most 12% of lit cells
  * changed a frame; DROPPED 0; LAYERS never both web and galaxy but in the one band (web under the galaxy, p 0.75 and over, none
  * of it on the way in or out by a clock); VEIL never; CLOCK: no hand-over run by steps; COLOUR: the colours in its box change
- * at the switch no more than between the frames round it (or an eighth; --colours lists every switch). Hue jumps are a warning only (Luke: yellow
+ * at the switch no more than between the frames round it (or an eighth; --colours lists every switch); OWN: at the switch the galaxy on the web
+ * is drawn from its own sky, nine tenths of it at the least. Hue jumps are a warning only (Luke: yellow
  * to white is allowed).
  * What it cannot see: the page (the canvas scaled up, the worker's real pace, frames dropped by a slow machine, the real pointer
  * and wheel events' timing, WebGL), the sky's deepest stretches (a sun's or a planet's close-up are located only while STARFIELD
@@ -256,6 +257,8 @@ function plantAfterRender(run) {
   if (PLANT === 'veil' && run.frame % 3 === 0) {
     VEIL.mixVeil(screen, screen.slice(), 0.5, run.env.w);
   }
+  // (Inside a galaxy all in one green.)
+  if (PLANT === 'dye' && state.rung === 'galaxy') for (let i = 0; i < screen.length; i += 1) if (screen[i] !== 0) screen[i] = E.pixel(0, Math.max(screen[i] & 255, (screen[i] >> 8) & 255, (screen[i] >> 16) & 255), 0);
   if (PLANT === 'flash' && run.frame % 97 === 5) for (let i = 0; i < screen.length; i += 2) screen[i] = screen[i] === 0 ? E.pixel(200, 200, 200) : 0;
 }
 
@@ -682,7 +685,9 @@ function judge(run, fails, warns) {
       }
       const [moved, most] = [coloursMoved(last.colours, rec.colours), Math.max(0, ...round)];
       run.switches = (run.switches ?? 0) + 1;
-      if (flag('colours')) console.log(`colours ${rec.scenario} frame ${rec.i} ${last.rung} to ${rec.rung}: ${(moved * 100).toFixed(1)}% (round it ${(most * 100).toFixed(1)}%), ${last.colours[216]} lit cells, then ${rec.colours[216]}`);
+      if (flag('colours')) console.log(`colours ${rec.scenario} frame ${rec.i} ${last.rung} to ${rec.rung}: ${(moved * 100).toFixed(1)}% (round it ${(most * 100).toFixed(1)}%), ${last.colours[216]} lit cells, then ${rec.colours[216]}; its own sky on the web ${(rec.stand + last.stand).toFixed(2)}`);
+      // OWN: the web's side of the switch has the galaxy's own sky. (Asked by itself since the map's grains have its light and colours too, 2026-12-25: left an oval it moves 5% of the colours, where it was 45%.)
+      if (O.standShare && rec.stand + last.stand < 0.9) add('OWN', rec, `the galaxy is ${((rec.stand + last.stand) * 100).toFixed(0)}% drawn from its own sky on the web's side of the switch (90% asked)`);
       if (moved > Math.max(most * 1.25, TOL.colour)) {
         const f = add('COLOUR', rec, `${(moved * 100).toFixed(0)}% of the colours round the galaxy changed at the switch; between the frames round it ${(most * 100).toFixed(0)}% at most`);
         if (f.worst === null || moved > f.worst) {
