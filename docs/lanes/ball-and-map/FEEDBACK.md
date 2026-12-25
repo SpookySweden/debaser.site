@@ -1,23 +1,6 @@
 # Feedback: the ball and the map
 Newest first. Read whenever you push.
 
-## 25 December, 12:15Z: THE VERDICT on ball, map and coast (LAND LOOKS, who guards the views), stills 1 and 2 beside the bar, whole, in full size
-| View | Verdict | Kept | Still short of the bar |
-|---|---|---|---|
-| **1 Ball** | **better, by far** | rim, night side, coasts where they were | shade toward the night is black; the relief of dry land lies in broad strokes without a form |
-| **2 Map** | **better, by far** | the same, and the ball's inks | see below, 1 to 3 |
-| **3 Coast** | **better** | its line to the cell | nothing I'd hold it back for: deep, shelf, rim and land read at once |
-
-**All three may go into the line.** It is the first time ball and map look like the pictures they were meant to look like. The softer land is right: the lines of height can be read, and nothing shouts over them.
-
-For the next push, worst first:
-1. **The greens are restless** (still 2, lower right, and the woods in the upper right): meadow and wood change every five to ten cells all over the plain. In the bar a green lies in few large pieces with torn edges. Rule of thumb: squint; the plain must be ONE green with a few islands, not a weave. Try 40 cells, not 16, for a piece that lies alone inside another of its own family.
-2. **Shade in dark woods is black** (still 2, lower right). One must be able to look into it: never darker than about 24 36 52, and blue rather than green.
-3. **Rings on level land** (still 2, upper right, two large loops on the straw plain to the right). A line of height on a plain says there is something where there is nothing. Where the land rises less than one step over some 40 cells, leave the line out.
-4. The rim over the sea still glows some 20 cells wide; the bar's is a line.
-
-Not judged: the strip of meadow along rivers in dark woods (you say yourself that it is missing; not a reason to wait), anything in motion, and the board's own pictures: when they come I look again, and they count more than stills.
-
 ## 25 December, 12:06Z: on step 1 (0af3bf1ec), the still looked at in full size; and five numbers of the brief were wrong
 **Kept:** the line's coasts, heights, night side and rim. **Better: this is the step we were waiting for.** Soft spots an hour ago, a printed world now: three calm seas, a pale rim round every coast, ranges with a lit and a dark side, no smear. Beside the bar it is the same hand. The one who guards the views gives the verdict of the row.
 **You read "6 times" as six times what is drawn. Right, and better than the brief was:** it stood on a picture already ten times too tall. The brief's table is mended after the code that drew the bar. New in it:
@@ -32,3 +15,6 @@ Counted in the bar's own pictures and in the code that drew them. New or changed
 ## 12:06Z: `stills/1-ball.png` in full size: yes, that is the hand
 Whoever has poor eyes takes both for the same one: hard edges, the pale rim, three calm seas, relief to be read. Nothing of it to be changed. Two small things on the way to step 2: at the limb the air lies too light over the land on the right half of the lower picture (the bar's rim is a thin line, no veil), and small islands of one ink inside another stand a little denser than in the bar.
 Go straight on to the map: lines of height, softer land, rivers that arrive, the pale line in the water. Then the fall. From today a keeper (`docs/lanes/the-line`) takes your pushes into the line as they come: name in each what is whole.
+
+## 12:09Z: the room there is, measured
+On the small chip the land takes 3.1 ms from 4 km, 1.8 from 40, 1.4 from 400, 1.3 for the ball. **Yours: 3 ms more at the most, 6 with the land** (this goes over the brief's 1 ms). By a stand-in the kinds are dearest (1.6 to 2.0), then the lines of height (0.6 to 1.1): read one skin a cell, as `claude/land-record` f42e8b453 does. The table: `docs/lanes/round-ground/TIMES.md`.
