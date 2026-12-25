@@ -1,0 +1,971 @@
+diff --git a/Temp/check-lit-rock.cjs b/Temp/check-lit-rock.cjs
+new file mode 100644
+index 000000000..668898d12
+--- /dev/null
++++ b/Temp/check-lit-rock.cjs
+@@ -0,0 +1,57 @@
++/**
++ * LIT ROCK (docs/lanes/lit-rock/BRIEF.md): who lies on steep ground, and in which order. node Temp/check-lit-rock.cjs [--only WALLS,WET] [--plants]
++ * On ROUND GROUND's bench; its squares by the landing must be there (sh Temp/lit-rock/try.sh makes them) and are told anew here, apart (RECORD_AS=litcheck...). Its files, in full so that checks:changed picks it up:
++ * app/lib/backdrops/starfieldplus/terrain/grown/leads.ts, grown/steep-table.ts, grown/shares.ts, round/rock-words.ts.
++ *   WALLS    the landing gorge, of the ground steeper than 0.6 where it is read at 6 m: on the sunny side rock leads on 35 in 100 at the least, on the shaded one on less than half of that
++ *   WET      ten wet worlds, hills all over them: where the hillside (48 m) falls by less than 0.32, which is ground of 0.4 under one's feet, no rock leads and no rubble without a face
++ *   RUBBLE   every place where rubble leads has rock over it, up the slope, within 170 m; and none lies on a top
++ *   SUMS     rock, and wood, by a parent and by its children, over 25 km round the landing: within 2 in 100 of the land, at every step from level 2 to 7
++ *   PROMISE  what the coarse land says of rock and of hanging wood (steep-table.ts) against what grows there by the law, on four worlds the table never saw: within a third of it, levels 2 to 5. (Dealing makes every sum come out; a promise too large lands on the valley floor instead, so SUMS can't see it.) Needs Temp/land-record/out/ (sample.cjs)
++ *   FLAT     where nothing falls by 0.1 the walls say nothing at all, to the last bit
++ */
++const fs = require('node:fs'), path = require('node:path'), { spawn } = require('node:child_process'), args = process.argv.slice(2), only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : null, OUT = path.join(__dirname, 'round-ground', 'out', 'squares');
++const PLANTS = [
++  { red: 'WALLS', what: 'sun and shade swapped', plant: 'grown/leads.ts|||((BARE.shaded - BARE.sunny) / 2) * sun|||((BARE.shaded - BARE.sunny) / 2) * -sun' },
++  { red: 'WET', what: 'rock from 0.4 on, not 0.6', plant: 'grown/leads.ts|||sunny: 0.4, shaded: 0.65|||sunny: 0.27, shaded: 0.43', also: 'grown/leads.ts|||own(c) < 0.33|||own(c) < 0.2' },
++  { red: 'RUBBLE', what: 'rubble without a face', plant: 'grown/leads.ts|||if (foot < 0 || far > high * 1.5 || h[((foot / WIDE | 0) + 4) * RAST + (foot % WIDE) + 4] <= h[c]) continue;|||if (foot < 0) { foot = w; far = 3; high = 6; }' },
++  { red: 'SUMS', what: 'the finer levels with a law of their own', plant: 'grown/leads.ts|||m = l === 5 ? FLATTER : 1;|||m = l === 5 ? FLATTER : 2.4;' },
++  { red: 'PROMISE', what: 'the hanging woods of the table before (HANGS)', env: { LIT_OLD: 'HANGS' } },
++  { red: 'FLAT', what: 'rock wherever nothing falls', plant: 'grown/leads.ts|||if (g < 0.1) { face[w] = 0; continue; }|||', also: 'grown/leads.ts|||rock = face[w] * (1 - 0.7 * white),|||rock = Math.max(0.06, face[w]),' },
++];
++const WORLDS = ['temperate:3', 'temperate:0', 'temperate:11', 'temperate:6', 'temperate:2', 'temperate:7', 'ocean:1', 'ocean:2', 'ocean:4', 'temperate:5'];
++/** One world's hills as the walls' law sees them: whole pieces of level 6, with nothing but the ladder asked. */
++function hills(many = 3) {
++  // (Which hills, and their heights, are the ladder's and no law's: found once for a world and kept. The walls are told anew each time.)
++  const W0 = require('./round-ground/world.cjs'), kept = path.join(W0.KEPT, 'lit-hills.json'); W0.start(); const tell = (S, list) => { const n = S.WIDE * S.WIDE, one = (v) => new Float32Array(n).fill(v); return { S, out: list.map((q) => { const h = Float32Array.from(q.h); return { ...q, h, walls: S.wallsOf({ l: 6, step: q.step, h, up: h, heat: one(15), flat: one(9), soil: one(0), cut: new Uint8Array(n), gorge: one(0), pole: q.pole, soft: 0.1 }, one(1)) }; }) }; }; if (fs.existsSync(kept)) return tell(W0.RECORD.S, JSON.parse(fs.readFileSync(kept)));
++  const X = require('./metre/lib.cjs'), W = require('./round-ground/world.cjs'); W.start(); const S = W.RECORD.S, L = W.RECORD.L(), land = W.RECORD.land(), { HALO, RAST, WIDE } = S, R = 6371000, out = []; let seed = 99; const next = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
++  for (let t = 0; t < 4000 && out.length < many; t += 1) { const z = next() * 1.6 - 0.8, a = next() * 2 * Math.PI, m = Math.sqrt(1 - z * z), q = [m * Math.cos(a), z, m * Math.sin(a)]; const at = (l) => { const n = L.ball.pieceAt(l, ...q); X.grow(L, land, n); return [n, L.DEEP.aboveOf(land, n)]; }; const p2 = at(2)[1], c = 80 * 160 + 80; const [x2, y2] = X.within(L, at(2)[0], q), k2 = Math.round(y2) * 160 + Math.round(x2), st = (2 * R) / 16 / 128, g2 = Math.hypot(p2.h[k2 + 1] - p2.h[k2 - 1], p2.h[k2 + 160] - p2.h[k2 - 160]) / (2 * st); void c; if (!(p2.h[k2] > 0) || g2 < 0.05) continue;
++    const [n, p] = at(6), o = L.ball.whereIs(n), step = (o.side * R) / 128, h = new Float32Array(RAST * RAST), P = [0, 0, 0], C = W.code(); if (p.h.some((v) => v <= 0)) continue;
++    // (A piece has 16 samples past its square; the walls ask 18. The outermost two are gone on evenly.)
++    for (let y = 0; y < RAST; y += 1) for (let x = 0; x < RAST; x += 1) { const u = Math.min(159, Math.max(0, x - HALO + 16)), v = Math.min(159, Math.max(0, y - HALO + 16)); h[y * RAST + x] = p.h[v * 160 + u]; }
++    const way = (x, y) => { const Y = (a1, b1) => C.facePoint(o.f, o.a0 + (a1 / 128) * o.side, o.b0 + (b1 / 128) * o.side, P)[1], u = Y(x + 1, y) - Y(x - 1, y), v = Y(x, y + 1) - Y(x, y - 1), d = Math.hypot(u, v) || 1, s = Y(x, y) >= 0 ? 1 : -1; return [(s * u) / d, (s * v) / d]; }, A = way(0, 0), B = way(128, 0), D = way(0, 128);
++    out.push({ n, step, h: Array.from(h, (v) => Math.round(v * 100) / 100), pole: [A[0], A[1], (B[0] - A[0]) / 128, (B[1] - A[1]) / 128, (D[0] - A[0]) / 128, (D[1] - A[1]) / 128] }); }
++  void WIDE; const tmp = `${kept}.${process.pid}`; fs.writeFileSync(tmp, JSON.stringify(out)); fs.renameSync(tmp, kept); return tell(S, out);
++}
++const claims = {
++  WALLS() { const { around, AT } = require('./lit-rock/walls.cjs'), S = require('./round-ground/world.cjs').RECORD.S, n = { sunny: [0, 0], shaded: [0, 0] }; around(7, AT, 1300, (g, sun, u, o) => { if (g < 0.6 || Math.abs(sun) < 0.3) return; const r = n[sun > 0 ? 'sunny' : 'shaded']; r[0] += 1; if (S.leader(u, o) === S.K.ROCK) r[1] += 1; }, 6.1); const a = n.sunny[1] / n.sunny[0], b = n.shaded[1] / n.shaded[0]; return [n.sunny[0] > 500 && n.shaded[0] > 300 && a >= 0.35 && b < a / 2, `of ground over 0.6 rock leads on ${(100 * a).toFixed(0)} in 100 in the sun (${n.sunny[0]} samples), ${(100 * b).toFixed(0)} in shade (${n.shaded[0]})`]; },
++  WET() { const { S, out } = hills(); let flat = 0, rock = 0, all = 0; for (const { h, step, walls } of out) for (let y = 14; y < S.WIDE - 14; y += 1) for (let x = 14; x < S.WIDE - 14; x += 1) { const w = y * S.WIDE + x, c = (y + 4) * S.RAST + x + 4, g = Math.hypot(h[c + 1] - h[c - 1], h[c + S.RAST] - h[c - S.RAST]) / (2 * step), bare = walls[w] > S.WHOLE / 2; if (bare) all += 1; if (g >= 0.32) continue; flat += 1; if (bare) rock += 1; } return [out.length > 0 && flat > 1000 && rock === 0, `${out.length} hills, ${rock} of ${flat} samples under 0.32 are rock; ${all} above it`]; },
++  RUBBLE() { const { S, out } = hills(); let n = 0, off = 0, tops = 0; for (const { h, walls } of out) for (let y = 14; y < S.WIDE - 14; y += 1) for (let x = 14; x < S.WIDE - 14; x += 1) { const w = y * S.WIDE + x; if (walls[4 * S.WIDE * S.WIDE + w] < S.WHOLE / 3) continue; n += 1; const z = h[(y + 4) * S.RAST + x + 4]; let face = false, over = false; for (let b = -8; b <= 8; b += 1) for (let a = -8; a <= 8; a += 1) { if (a * a + b * b > 50) continue; const v = h[(y + b + 4) * S.RAST + x + a + 4]; if (v > z + 1) over = true; if (v > z && walls[(y + b) * S.WIDE + x + a] > S.WHOLE * 0.4) face = true; } if (!face) off += 1; if (!over) tops += 1; } return [off === 0 && tops === 0, `${n} samples of rubble on ${out.length} hills, ${off} without a face over them, ${tops} on a top`, n]; },
++  async SUMS() { const W = require('./round-ground/world.cjs'), { AT } = require('./lit-rock/walls.cjs'), C = W.code(), S = W.RECORD.S; let f = 0, top = -1; C.FACES.forEach((F, k) => { const d = C.dot(AT, F.slice(0, 3)); if (d > top) { top = d; f = k; } }); const F = C.FACES[f], a = (C.dot(AT, F.slice(3, 6)) / top + 1) / 2, b = (C.dot(AT, F.slice(6, 9)) / top + 1) / 2, names = [];
++    // (25 km: two squares of level 5 each way; of level 6 all, of level 7 those that are grown already.)
++    const i5 = Math.round(a * 1024) - 1, j5 = Math.round(b * 1024) - 1; for (let l = 2; l <= 6; l += 1) { const e = 4 ** (l - 5), n = Math.max(1, 2 * e); for (let j = 0; j < n; j += 1) for (let i = 0; i < n; i += 1) names.push([l, Math.floor(i5 * e) + i, Math.floor(j5 * e) + j]); } const near = (l, i, j) => { const e = 4 ** (l - 5), x = i / e - i5, y = j / e - j5; return x >= 0 && y >= 0 && x < 2 && y < 2; };
++    for (const g of fs.readdirSync(W.KEPT)) { const m = /^7-(\d)-(\d+)-(\d+)\.wide$/.exec(g); if (m && +m[1] === f && near(7, +m[2], +m[3])) names.push([7, +m[2], +m[3]]); } await W.many(names.map(([l, i, j]) => C.nameOf(l, f, i, j))); W.rest(); const A = require('./lit-rock/amounts.cjs'), say = []; let worst = 0, few = false; for (let l = 3; l <= 7; l += 1) { const s = A.step(l, (g, i, j) => g === f && (l < 5 ? true : near(l, i, j))); if (s.squares === 0) few = true; for (const k of ['rock', 'wood']) worst = Math.max(worst, Math.abs(s[k][0] - s[k][1])); say.push(`${l - 1}>${l}: rock ${s.rock.map((v) => v.toFixed(1)).join(' ')}, wood ${s.wood.map((v) => v.toFixed(1)).join(' ')}`); } void S; return [!few && worst <= 2, `at the most ${worst.toFixed(2)} in 100 apart; ${say.join('; ')}`]; },
++  PROMISE() { const D = path.join(__dirname, 'land-record', 'out', 'ocean-4.json'); if (!fs.existsSync(D)) return [true, 'LEFT OUT: no grown ground here (Temp/land-record/sample.cjs, REPORT of the land\'s record)']; const F = require('./lit-rock/fit.cjs'), now = F.load('steep-table.ts'), old = {}; new Function('exports', require('typescript').transpileModule(fs.readFileSync(path.join(__dirname, 'lit-rock', 'old-table.txt'), 'utf8'), { compilerOptions: { module: 1, target: 9 } }).outputText)(old);
++    const T = (n) => (process.env.LIT_OLD === n ? old : now)[n], say = []; let ok = F.test.length >= 4; for (let l = 2; l <= 5; l += 1) { let r0 = 0, r1 = 0, w0 = 0, w1 = 0; for (const w of F.test) for (const r of w.rows) if (r[0] === l) { const c = F.wetOf(r[4]), k = F.read(T('ROCKS')[l - 2][c], r[2]); r0 += F.came(r, F.ROCK); r1 += k; w0 += F.came(r, F.WOOD); w1 += F.read(T('HANGS')[l - 2][c], r[2]) * (1 - k - F.read(T('SOILS')[l - 2][c], r[2])); } if (Math.abs(r1 / r0 - 1) > 0.34 || Math.abs(w1 / w0 - 1) > 0.34) ok = false; say.push(`${l}: rock ${(r1 / r0).toFixed(2)}, wood ${(w1 / w0).toFixed(2)}`); } return [ok, `told for one that grows, by level: ${say.join('; ')}`]; },
++  FLAT() { const { S, out } = hills(); let flat = 0, off = 0; for (const { h, step, walls } of out) for (let y = 14; y < S.WIDE - 14; y += 1) for (let x = 14; x < S.WIDE - 14; x += 1) { const c = (y + 4) * S.RAST + x + 4, g = Math.hypot(h[c + 1] - h[c - 1], h[c + S.RAST] - h[c - S.RAST]) / (2 * step); if (g >= 0.1) continue; flat += 1; for (let q = 0; q < 4; q += 1) if (walls[q * S.WIDE * S.WIDE + y * S.WIDE + x] > 0) { off += 1; break; } } return [flat > 500 && off === 0, `${flat} samples that fall by under 0.1, the walls say something of ${off}`]; },
++};
++if (args[0] === '--inside') (async () => { const r = await claims[args[1]](); console.log(`ANSWER${JSON.stringify(r)}`); process.exit(0); })();
++else (async () => {
++  const run = (name, env) => new Promise((ok) => { const c = spawn('node', [__filename, '--inside', name], { env: { ...process.env, ...env } }); let t = ''; c.stdout.on('data', (d) => { t += d; }); c.stderr.on('data', (d) => { t += d; }); c.on('exit', () => { const m = /ANSWER(.*)/.exec(t); ok(m ? JSON.parse(m[1]) : [null, `it broke off: ${t.slice(-400)}`]); }); });
++  const clean = (as) => { if (!/^litcheck[a-z0-9]*$/.test(as)) throw new Error(as); if (fs.existsSync(OUT)) for (const d of fs.readdirSync(OUT)) if (d.endsWith(`-${as}`)) fs.rmSync(path.join(OUT, d), { recursive: true }); }, crew = async (jobs, most = 4) => { const left = [...jobs]; await Promise.all(Array.from({ length: most }, async () => { while (left.length) await left.shift()(); })); }, t0 = Date.now();
++  /** A claim over its worlds: all must hold. For a fault one world is enough to see it. */
++  const claim = async (name, env, as) => { const ws = name === 'WALLS' || name === 'SUMS' || name === 'PROMISE' ? ['temperate:3'] : name === 'WET' ? WORLDS : name === 'RUBBLE' ? WORLDS.slice(0, 5) : WORLDS.slice(0, 2), out = []; await crew(ws.map((w) => async () => out.push([w, ...(await run(name, { ...env, ROUND_WORLD: w, RECORD_AS: as }))])), name === 'SUMS' ? 1 : 3); const broke = out.some((r) => r[1] === null), few = name === 'RUBBLE' && out.reduce((s, r) => s + (r[3] ?? 0), 0) < 50; return [broke ? null : out.every((r) => r[1]) && !few, out.map((r) => `${ws.length > 1 ? `${r[0]} ` : ''}${r[2]}`).join(' | ')]; };
++  let red = 0; const names = Object.keys(claims).filter((n) => !only || only.includes(n));
++  for (const n of names) { clean('litcheck'); const r = await claim(n, {}, 'litcheck'); clean('litcheck'); if (!r[0]) red += 1; console.log(r[0] ? 'ok ' : 'RED', n.padEnd(7), r[1]); }
++  if (args.includes('--plants')) for (const [k, p] of PLANTS.entries()) { if (!names.includes(p.red)) continue; const as = `litcheckplant${k}`; clean(as); const r = await claim(p.red, p.env ?? { RECORD_PLANT: p.also ? `${p.plant}&&&${p.also}` : p.plant }, as); clean(as); if (r[0] !== false) red += 1; console.log(r[0] === false ? 'red ok  ' : 'NOT SEEN', p.red.padEnd(7), p.what, '|', r[1].slice(0, 300)); }
++  console.log(red ? `LIT ROCK: ${red} RED` : 'LIT ROCK holds', Math.round((Date.now() - t0) / 1000), 's'); process.exitCode = red ? 1 : 0;
++})();
+diff --git a/Temp/land-record/record.cjs b/Temp/land-record/record.cjs
+index 41ddb8651..47f4f875b 100644
+--- a/Temp/land-record/record.cjs
++++ b/Temp/land-record/record.cjs
+@@ -43,7 +43,7 @@ module.exports = ({ grown, L: ladder, W, raw, wideIs, T, TOLD, KEPT, lay0Of, lay
+     if (l < 4) { const LL = lines; for (let c = 0; c < LL.length; c += 5) { const len = Math.hypot(LL[c + 2] - LL[c], LL[c + 3] - LL[c + 1]), much = (len * 2 * 0.0165 * Math.sqrt(LL[c + 4])) / step, x = Math.round((LL[c] + LL[c + 2]) / 2) + REACH, y = Math.round((LL[c + 1] + LL[c + 3]) / 2) + REACH; if (x >= 0 && y >= 0 && x < WIDE && y < WIDE) plain[y * WIDE + x] += much; } }
+     for (let y = REACH - near; y < REACH + 128 + near; y += 1) for (let x = REACH - near; x < REACH + 128 + near; x += 1) { const k = y * WIDE + x, q = k * Q, c = (y - REACH + HALO) * RAST + x - REACH + HALO, h = o.h, g = Math.hypot(h[c + 1] - h[c - 1], h[c + RAST] - h[c - RAST]) / (2 * step), heat = o.heat[k]; C.facePoint(f, a0 + ((x - REACH) / 128) * side, b0 + ((y - REACH) / 128) * side, P);
+       const low = { stream: 1, lake: 0, sea: 0, up: (o.up[c] / 6100) * 8, run: () => 1, fp: Math.max(side / 128, 2.4e-4) }, lived = S.life.lives(w.w, ...P, heat, rain[k], ((sl[k] * 0.2454) / 0.19583) * (w.w.eight ? 3 : 1), low), grassy = lived === 'GRASS' || lived === 'SAVANNA', who = grassy ? 'GRASS' : HERE[lived] ?? 'GRASS', hollow = 1 - smooth(1, 26, o.up[c]);
+-      const white = S.whiteWithin(-9 + 5 * n[k] - heat, g, step), rock = S.steepWithin(l, g, o.cut[k]) * (1 - 0.7 * white), bare = S.soilWithin(l, g, o.cut[k]) * (1 - white); let left = 1; out[q + K.SNOW] = white * (1 - 0.3 * rock); left -= out[q + K.SNOW]; out[q + K.ROCK] = left * rock; left -= out[q + K.ROCK]; out[q + K.SOIL] = left * bare; left -= out[q + K.SOIL];
++      const white = S.whiteWithin(-9 + 5 * n[k] - heat, g, step), rock = S.steepWithin(l, g, o.cut[k]) * (1 - 0.7 * white), bare = S.soilWithin(l, g, o.cut[k]) * (1 - white); let left = 1; out[q + K.SNOW] = white * (1 - 0.3 * rock); left -= out[q + K.SNOW]; out[q + K.ROCK] = left * rock; left -= out[q + K.ROCK]; out[q + K.SOIL] = left * bare; left -= out[q + K.SOIL]; /* (LIT ROCK: rubble) */ out[q + K.SCREE] = Math.min(left, (S.RUBBLE?.ofRock ?? 0) * out[q + K.ROCK]); left -= out[q + K.SCREE];
+       if (grassy) { const straw = left * (process.env.RECORD_WARM ? (heat >= 20 ? 1 : 0) : S.strawOf(rain[k], heat)); /* (RECORD_WARM: warmth alone, a planted fault) */ out[q + K.STRAW] += straw; left -= straw; }
+       if (who in FOR) { out[q + FOR[who]] += left; continue; } const river = Math.min(0.9, plain[k]), flats = Math.max(river, o.flat[k] < 1 ? 1 - smooth(0.55, 1.05, o.flat[k]) : 0), marsh = left * 0.03 * river; out[q + K.MARSH] += marsh; left -= marsh;
+       const s = (who === 'GRASS' ? -0.17 : 0.11) + 0.5 * smooth(0.05, 0.4, g) + 0.12 * hollow * (1 - smooth(0.02, 0.1, g)) + n[k], hangs = S.hangsWithin(l, g, o.cut[k]), wood = left * Math.max(smooth(-o.soft, o.soft, s) * (1 - flats), hangs), /* (what is too steep to graze is wood in a grass climate as well) */ needle = who === 'NEEDLE' ? 1 : who === 'BROAD' ? 0 : 1 - smooth(6, 8, heat); out[q + K.NEEDLE] += wood * needle; out[q + K.BROAD] += wood * (1 - needle); out[q + K.MEADOW] += left - wood; }
+@@ -102,5 +102,5 @@ module.exports = ({ grown, L: ladder, W, raw, wideIs, T, TOLD, KEPT, lay0Of, lay
+   }
+   /** How wet a sample of levels 0 and 1 is, as before: by its slope and the largest patches. */
+   const wetHigh = (name, r, x, y) => { const { SIDE, EDGE, smooth } = S, [l, f, i, j] = name.split('/').map(Number), side = 2 / 4 ** l, step = (side * R) / 128, P = [0, 0, 0], a = Math.min(SIDE - 2, Math.max(1, y)) * SIDE + Math.min(SIDE - 2, Math.max(1, x)), g = Math.min(1, Math.hypot(r.h[a + 1] - r.h[a - 1], r.h[a + SIDE] - r.h[a - SIDE]) / (2 * step)); C.facePoint(f, -1 + i * side + ((x - EDGE) / 128) * side, -1 + j * side + ((y - EDGE) / 128) * side, P); let n = 0; WAVES_KM.forEach((km, o) => { const t = smooth(3, 7, (km * 1000) / step), F = R / (km * 1000); if (t > 0) n += 0.3 * 0.8 ** o * t * S.noise(W().w.hillNoise, P[0] * F + 3.7 * o, P[1] * F - 1.9 * o, P[2] * F + 0.6 * o); }); return Math.round(255 * Math.min(1, Math.max(0, 0.5 - 0.5 * g + 0.25 * n))); };
+-  return { forget: () => { if (process.env.RECORD_BEFORE) { had.clear(); for (const f of fs.readdirSync(TOLD)) if (f.endsWith('.sh') && process.env.RECORD_AS) fs.unlinkSync(path.join(TOLD, f)); } }, EVENTS, seen, cutAt, cutsOf, keepMetre, woodAt, sumOf, ballOf, make, shares, shareOf, told, causes, get S() { start(); return S; } };
++  return { forget: () => { if (process.env.RECORD_BEFORE) { had.clear(); for (const f of fs.readdirSync(TOLD)) if (f.endsWith('.sh') && process.env.RECORD_AS) fs.unlinkSync(path.join(TOLD, f)); } }, EVENTS, seen, cutAt, cutsOf, keepMetre, woodAt, sumOf, ballOf, make, shares, shareOf, told, causes, get S() { start(); return S; }, L: () => { start(); return ladder(); }, world: () => { start(); return W().w; }, land: () => { start(); return W().land; } };
+ };
+diff --git a/Temp/land-record/sums.cjs b/Temp/land-record/sums.cjs
+index 1d0bfcd74..b237a9e78 100644
+--- a/Temp/land-record/sums.cjs
++++ b/Temp/land-record/sums.cjs
+@@ -6,7 +6,7 @@ const names = fs.readdirSync(DIR).filter((f) => f.endsWith('.sh')).map((f) => f.
+ for (let l = 1; l <= 8; l += 1) { const o = { squares: 0, blocks: 0, full: 0, apart: 0, watery: 0, waterWrong: 0, most: 0, other: 0, rim: 0, rimOff: 0, mix: 0, edge: [0, 0, 0, 0], walls: 0, more: 0 }, change = {}, big = new Float64Array(1);
+   void big; for (const n of names) { if (+n[0] !== l) continue; const [, f, i, j] = n.split('-').map(Number), S1 = get(n), P = get(`${l - 1}-${f}-${i >> 2}-${j >> 2}`); if (!P) { console.log('no parent', n); red += 1; continue; } o.squares += 1; const px = (i & 3) * 32, py = (j & 3) * 32, ch = new Float64Array(MANY), want = new Int32Array(L);
+     for (let by = 0; by <= 32; by += 1) for (let bx = 0; bx <= 32; bx += 1) { const p = at(px + bx, py + by), c = {}; ch.fill(0); let land = 0; for (let v = -2; v < 2; v += 1) for (let u = -2; u < 2; u += 1) { const a = at(bx * 4 + u, by * 4 + v); let s = 0; for (let q = 0; q < MANY; q += 1) { ch[q] += S1[a + q]; s += S1[a + q]; } if (s !== WHOLE) red += 1; if (S1[a + K.SEA] + S1[a + K.FRESH] === 0) land += 1; const q = leader(S1, a), r = q === K.NEEDLE ? K.BROAD : q; c[r] = (c[r] ?? 0) + 1; o.mix += S1[a + q] / WHOLE; }
+-      let pl = 0; for (let q = 0; q < L; q += 1) pl += P[p + q]; o.blocks += 1; if (pl === WHOLE && land === 16) { o.full += 1; let d = 0; for (let q = 0; q < L; q += 1) d += q === K.BROAD ? Math.abs(ch[q] + ch[K.NEEDLE] - 16 * (P[p + q] + P[p + K.NEEDLE])) : q === K.NEEDLE ? 0 : Math.abs(ch[q] - 16 * P[p + q]); if (l < 5 || l > 7) d += Math.abs(ch[K.NEEDLE] - 16 * P[p + K.NEEDLE]); if (d > 0) { const more = Math.max(0, ch[K.ROCK] - 16 * P[p + K.ROCK]) + Math.max(0, ch[K.SOIL] - 16 * P[p + K.SOIL]) + Math.max(0, ch[K.BROAD] + ch[K.NEEDLE] - 16 * (P[p + K.BROAD] + P[p + K.NEEDLE])); if (l >= 5 && l < 8 && 2 * more >= d - 32) { o.walls += 1; o.more += more / (16 * WHOLE); } else o.apart += 1; } } else if (pl > 0 && land > 0) { o.watery += 1; wholeOf(P.subarray(p, p + L), land * WHOLE, want); for (let q = 0; q < L; q += 1) if (want[q] !== ch[q]) { o.waterWrong += 1; break; } }
++      let pl = 0; for (let q = 0; q < L; q += 1) pl += P[p + q]; o.blocks += 1; if (pl === WHOLE && land === 16) { o.full += 1; let d = 0; for (let q = 0; q < L; q += 1) d += q === K.BROAD ? Math.abs(ch[q] + ch[K.NEEDLE] - 16 * (P[p + q] + P[p + K.NEEDLE])) : q === K.NEEDLE ? 0 : Math.abs(ch[q] - 16 * P[p + q]); if (l < 5 || l > 7) d += Math.abs(ch[K.NEEDLE] - 16 * P[p + K.NEEDLE]); if (d > 0) { const more = Math.max(0, ch[K.ROCK] - 16 * P[p + K.ROCK]) + Math.max(0, ch[K.SOIL] - 16 * P[p + K.SOIL]) + Math.max(0, ch[K.SCREE] - 16 * P[p + K.SCREE]) /* (LIT ROCK: rubble is told outright too) */ + Math.max(0, ch[K.BROAD] + ch[K.NEEDLE] - 16 * (P[p + K.BROAD] + P[p + K.NEEDLE])); if (l >= 5 && l < 8 && 2 * more >= d - 32) { o.walls += 1; o.more += more / (16 * WHOLE); } else o.apart += 1; } } else if (pl > 0 && land > 0) { o.watery += 1; wholeOf(P.subarray(p, p + L), land * WHOLE, want); for (let q = 0; q < L; q += 1) if (want[q] !== ch[q]) { o.waterWrong += 1; break; } }
+       if (pl === 0) continue; let a = leader(P, p); if (a === K.NEEDLE) a = K.BROAD; const b = +Object.entries(c).sort((x, y) => y[1] - x[1])[0][0]; o.most += 1; if (a !== b) { o.other += 1; const t = `${KINDS[a]}>${KINDS[b]}`; change[t] = (change[t] ?? 0) + 1; } }
+     // (WHERE A KIND ENDS: between two samples of one parent, or on the line between two parents. If no square shows, one edge in four lies on such a line.)
+     for (let y = 0; y < 128; y += 1) for (let x = 0; x < 128; x += 1) { const r = (q) => (q === K.NEEDLE ? K.BROAD : q), a = r(leader(S1, at(x, y))); if (a >= L) continue; const b = r(leader(S1, at(x + 1, y))), c = r(leader(S1, at(x, y + 1))); if (b < L && a !== b) o.edge[x & 3] += 1; if (c < L && a !== c) o.edge[y & 3] += 1; }
+diff --git a/Temp/lit-rock/amounts.cjs b/Temp/lit-rock/amounts.cjs
+new file mode 100644
+index 000000000..46596c72e
+--- /dev/null
++++ b/Temp/lit-rock/amounts.cjs
+@@ -0,0 +1,9 @@
++// HOW MUCH ROCK AND RUBBLE EACH LEVEL HAS on the same ground: node Temp/lit-rock/amounts.cjs      Every kept square of a level beside its forefathers over just that ground; in 100 of the dry land. (RECORD_AS as everywhere.)
++const fs = require('node:fs'), path = require('node:path'), W = require('../round-ground/world.cjs'), S = W.RECORD.S, { MANY, SIDE, EDGE, K, WHOLE } = S, DIR = path.dirname(W.fileOf('2/0/0/0')), had = new Map();
++const get = (l, f, i, j) => { const n = `${l}-${f}-${i}-${j}`; if (!had.has(n)) { const p = path.join(DIR, `${n}.sh`); had.set(n, fs.existsSync(p) ? new Uint8Array(fs.readFileSync(p)) : null); } return had.get(n); }, names = fs.readdirSync(DIR).filter((f) => /^[3-7]-.*\.sh$/.test(f)).map((f) => f.slice(0, -3).split('-').map(Number));
++const OF = { rock: [K.ROCK], rubble: [K.SCREE], soil: [K.SOIL], wood: [K.BROAD, K.NEEDLE] };
++/** A level against the one above it, block by block over whole parents. */
++function step(l, keep = () => true) { const s = { n: 0, squares: 0 }; for (const k of Object.keys(OF)) s[k] = [0, 0]; for (const [m, f, i, j] of names) { if (m !== l || !keep(f, i, j)) continue; const A = get(l, f, i, j), P = get(l - 1, f, i >> 2, j >> 2); if (!A || !P) continue; s.squares += 1; const px = (i & 3) * 32, py = (j & 3) * 32;
++    for (let y = 0; y < 32; y += 1) for (let x = 0; x < 32; x += 1) { const p = ((py + y + EDGE) * SIDE + px + x + EDGE) * MANY; if (P[p + K.SEA] || P[p + K.FRESH]) continue; s.n += 1; for (const [k, qs] of Object.entries(OF)) for (const q of qs) { s[k][0] += P[p + q] / WHOLE; for (let v = -2; v < 2; v += 1) for (let u = -2; u < 2; u += 1) s[k][1] += A[((y * 4 + v + EDGE) * SIDE + x * 4 + u + EDGE) * MANY + q] / WHOLE / 16; } } } for (const k of Object.keys(OF)) s[k] = s[k].map((v) => (100 * v) / Math.max(1, s.n)); return s; }
++module.exports = { step, get };
++if (require.main === module) { for (let l = 3; l <= 7; l += 1) { const s = step(l); console.log(`level ${l - 1} > ${l}, ${s.squares} squares: `, Object.keys(OF).map((k) => `${k} ${s[k].map((v) => v.toFixed(2)).join(' > ')}`).join('   ')); } process.exit(0); }
+diff --git a/Temp/lit-rock/beds.cjs b/Temp/lit-rock/beds.cjs
+new file mode 100644
+index 000000000..0c25d1b25
+--- /dev/null
++++ b/Temp/lit-rock/beds.cjs
+@@ -0,0 +1,7 @@
++// Which samples of a square lie in a hard bed of the rock (round/rock-words.ts), by METRE's own pile: for the bench, which hands squares over.
++const path = require('node:path'); let had = null;
++function hardOf(W, name) {
++  const { L, w } = (had ??= (() => { W.start(); const L2 = W.RECORD.L(), w2 = W.RECORD.world(); return { L: L2, w: w2, C: W.code() }; })()), { C } = had, N = L.get(path.join(W.T, 'noise.ts')), K = L.get(path.join(W.T, 'metre', 'kinds.ts')), B = L.get(path.join(W.T, 'round', 'rock-words.ts')), [l, f, i, j] = name.split('/').map(Number), side = 2 / 4 ** l, P = [0, 0, 0];
++  const way = (k) => C.facePoint(f, -1 + (i + ((k % C.SIDE) - C.EDGE) / C.CORE) * side, -1 + (j + (((k / C.SIDE) | 0) - C.EDGE) / C.CORE) * side, P); return B.hardIn((had.beds ??= B.bedsOf(N.hash32, N.snoise, w)), W.read(name).h, (side * 6371000) / C.CORE, way, (p, high) => K.pileAt(w, p[0], p[1], p[2], high));
++}
++module.exports = { hardOf };
+diff --git a/Temp/lit-rock/beside.py b/Temp/lit-rock/beside.py
+new file mode 100644
+index 000000000..31b9a25bc
+--- /dev/null
++++ b/Temp/lit-rock/beside.py
+@@ -0,0 +1,8 @@
++# Pictures beside each other, in their own size: python3 beside.py out.png "BEFORE" "NOW" a.png b.png [a2.png b2.png ...]
++import sys
++from PIL import Image, ImageDraw, ImageFont
++out, names, files = sys.argv[1], sys.argv[2:4], sys.argv[4:]; ims = [Image.open(f).convert('RGB') for f in files]; w, h = ims[0].size
++o = Image.new('RGB', (2 * w + 8, 28 + (h + 8) * (len(ims) // 2)), (12, 12, 14)); d = ImageDraw.Draw(o); font = ImageFont.load_default(20)
++for k, n in enumerate(names): d.text((6 + k * (w + 8), 2), n, fill=(240, 240, 240), font=font)
++for k, im in enumerate(ims): o.paste(im, ((k % 2) * (w + 8), 28 + (k // 2) * (h + 8)))
++o.save(out)
+diff --git a/Temp/lit-rock/crowns.cjs b/Temp/lit-rock/crowns.cjs
+new file mode 100644
+index 000000000..d93c268d9
+--- /dev/null
++++ b/Temp/lit-rock/crowns.cjs
+@@ -0,0 +1,2 @@
++const O=require('../over-the-crowns/still.cjs'),{behind}=require('../round-ground/hour.cjs'),E=require('../over-the-crowns/eyes.cjs'),{png}=require('../world-ladder/lib.cjs'),path=require('node:path');const [u,name]=process.argv.slice(2);
++(async()=>{const {S,H,eyes}=await O.begin({[u]:{up:+u}},{sun:{az:330,high:24}});const eye=eyes[u],sky=behind(eye,E.LANDING.at,H),t=Date.now();let k=0;for(;k<260&&Date.now()-t<150000;k+=1){await S.picture(eye,{sky,blind:true});}const r=await S.picture(eye,{sky});console.log(k,JSON.stringify(await S.page.evaluate(()=>({...round.crowns.told}))),Date.now()-t,'ms',r.told.error||'');png(path.join(O.OUT,`${name}-${u}.png`),r.px,eye.w,eye.h);await S.close();process.exit(0)})().catch(e=>{console.error(e);process.exit(1)});
+diff --git a/Temp/lit-rock/fine.cjs b/Temp/lit-rock/fine.cjs
+new file mode 100644
+index 000000000..8b285c608
+--- /dev/null
++++ b/Temp/lit-rock/fine.cjs
+@@ -0,0 +1,6 @@
++// How much of a hillside of a broad slope (48 m, 97 m) is steeper than a border where it is read at 6 m: node Temp/lit-rock/fine.cjs
++const W = require('../round-ground/world.cjs'), { AT } = require('./walls.cjs'), C = W.code(), S = W.RECORD.S, { HALO, RAST } = S, R = 6371000, t = 4 ** 7, step = (2 * R) / t / 128; let f = 0, top = -1; C.FACES.forEach((F, k) => { const d = C.dot(AT, F.slice(0, 3)); if (d > top) { top = d; f = k; } });
++const F = C.FACES[f], a = ((C.dot(AT, F.slice(3, 6)) / top + 1) / 2) * t, b = ((C.dot(AT, F.slice(6, 9)) / top + 1) / 2) * t, rows = {};
++for (let j = Math.floor(b) - 2; j <= b + 2; j += 1) for (let i = Math.floor(a) - 3; i <= a + 3; i += 1) { const n = C.nameOf(7, f, i, j); if (!require('node:fs').existsSync(require('node:path').join(W.KEPT, `${n.replaceAll('/', '-')}.wide`))) continue; const h = W.wideIs(n).h, sl = (c, e) => Math.hypot(h[c + e] - h[c - e], h[c + e * RAST] - h[c - e * RAST]) / (2 * e * step);
++  for (let y = 0; y < 128; y += 2) for (let x = 0; x < 128; x += 2) { const c = (y + HALO) * RAST + x + HALO, g = sl(c, 1); for (const e of [4, 8]) { const k = `${e === 4 ? 48 : 97} m ${(Math.floor(sl(c, e) * 20) / 20).toFixed(2)}`, r = (rows[k] ??= [0, 0, 0, 0]); r[0] += 1; if (g > 0.5) r[1] += 1; if (g > 0.6) r[2] += 1; if (g > 0.75) r[3] += 1; } } }
++for (const k of Object.keys(rows).sort()) { const r = rows[k]; if (r[0] > 60) console.log(k, String(r[0]).padStart(6), '  over 0.5, 0.6, 0.75:', r.slice(1).map((v) => ((100 * v) / r[0]).toFixed(0).padStart(3)).join(' ')); } process.exit(0);
+diff --git a/Temp/lit-rock/fit.cjs b/Temp/lit-rock/fit.cjs
+new file mode 100644
+index 000000000..7b7d16f9b
+--- /dev/null
++++ b/Temp/lit-rock/fit.cjs
+@@ -0,0 +1,30 @@
++// THE COARSE LAND'S SUMS BY THE NEW LAW: how much rock, bare soil and hanging wood a sample of levels 2 to 5 will hold once it is grown to 24 m, where the law of leads.ts (bareAt, hangsAt) says it, a mean over all the ways a slope may look, for from afar one can't know which wall is the sunny one.
++// Out of the same grown ground as Temp/land-record/fit.cjs (out/*.json, by sample.cjs). Replaces ROCKS, SOILS and HANGS in steep-table.ts and scales DUG_BARE, nothing else.   node Temp/lit-rock/fit.cjs [--write]
++const fs = require('node:fs'), path = require('node:path'), ts = require('typescript'), { BINS, LO, HI, binOf } = require('../land-record/steep.cjs'), DIR = path.join(__dirname, '../land-record/out'), G = path.join(__dirname, '..', '..', 'app/lib/backdrops/starfieldplus/terrain/grown'), TABLE = path.join(G, 'steep-table.ts');
++const load = (f, had = {}) => { const file = path.resolve(G, f); if (had[file]) return had[file].exports; const m = (had[file] = { exports: {} }); new Function('module', 'exports', 'require', ts.transpileModule(fs.readFileSync(file, 'utf8'), { compilerOptions: { module: 1, target: 9 } }).outputText)(m, m.exports, (s) => load(`${s}.ts`, had)); return m.exports; };
++const L = load('leads.ts'), OLD = path.join(__dirname, 'old-soils.json'); if (!fs.existsSync(OLD)) fs.writeFileSync(OLD, JSON.stringify(load('steep-table.ts').SOILS[4][0])); const SOIL6 = JSON.parse(fs.readFileSync(OLD)); // (Bare soil at 24 m as it was measured: the law takes some of it.)
++const TEST = ['temperate:2', 'temperate:7', 'desert:0', 'ocean:4'], WET = [0, 4e7, 1e9], H0 = 8, wetOf = (w) => (w >= WET[2] ? 2 : w >= WET[1] ? 1 : 0), all = fs.readdirSync(DIR).filter((f) => /^[a-z]+-\d+(-hills)?\.json$/.test(f)).map((f) => JSON.parse(fs.readFileSync(path.join(DIR, f)))), learn = all.filter((w) => !TEST.includes(w.world)), test = all.filter((w) => TEST.includes(w.world));
++const slopeAt = (b) => Math.exp(LO + (b / (BINS - 1)) * (HI - LO)), SUNS = Array.from({ length: 24 }, (_, k) => Math.cos(((k + 0.5) / 24) * Math.PI)), soilOf = (g) => { const a = Math.min(BINS - 1.0001, binOf(g)), i = Math.floor(a); return SOIL6[i] + (SOIL6[i + 1] - SOIL6[i]) * (a - i); };
++/** How many samples there are of each bin, all told: within a bin the slopes lie as thick as its neighbours say. */
++const thick = new Float64Array(BINS); for (const w of learn) for (const r of w.rows) if (r[0] === 2) for (let b = 0; b < BINS; b += 1) thick[b] += r[H0 + b];
++/** A bin's mean of what the law says at 24 m. */
++const inBin = (f) => Array.from({ length: BINS }, (_, b) => { let s = 0, n = 0; const lean = Math.log((thick[Math.min(BINS - 1, b + 1)] + 1e-3) / (thick[Math.max(0, b - 1)] + 1e-3)) / 2; for (let t = -0.45; t < 0.5; t += 0.1) { const g = slopeAt(b + t), m = Math.exp(lean * t); for (const sun of SUNS) { s += m * f(g, sun); n += m; } } return s / n; });
++const rockAt = (g, sun) => L.bareAt(g, sun, 0, 0, 0.05), soilAt = (g, sun) => { const r = rockAt(g, sun); return g < 0.1 ? 0 : Math.min(1 - r, 0.35 * soilOf(g)); }, woodAt = (g, sun) => { const h = L.hangsAt(g, sun); return h < 0.25 ? 0 : h * (1 - rockAt(g, sun) - soilAt(g, sun)); };
++const ROCK = inBin(rockAt), SOIL = inBin(soilAt), WOOD = inBin(woodAt), came = (r, S) => { let s = 0; for (let b = 0; b < BINS; b += 1) s += r[H0 + b] * S[b]; return s; };
++const fill = (P) => { for (let a = 1; a < BINS; a += 1) if (P[a] < 0) P[a] = P[a - 1]; for (let a = BINS - 2; a >= 0; a -= 1) if (P[a] < 0) P[a] = Math.max(0, P[a + 1]); };
++/** As Temp/land-record/fit.cjs has it: by level, water and bin; few places lean on their neighbours. */
++function table(ws, told) { const T = {}; for (let l = 2; l <= 5; l += 1) { T[l] = WET.map(() => Array.from({ length: BINS }, () => [0, 0])); for (const w of ws) for (const r of w.rows) if (r[0] === l) { const a = binOf(r[2]), i = Math.min(BINS - 2, Math.floor(a)), t = a - i, v = told(r), c = T[l][wetOf(r[4])]; c[i][0] += (1 - t) * v; c[i][1] += 1 - t; c[i + 1][0] += t * v; c[i + 1][1] += t; }
++  const base = Array.from({ length: BINS }, (_, b) => T[l].reduce((p, c) => [p[0] + c[b][0], p[1] + c[b][1]], [0, 0])), even = (c, b, lean) => { let s = 0, n = 0; for (let d = -2; d <= 2; d += 1) { const o = c[b + d]; if (!o) continue; const k = [1, 0.35, 0.08][Math.abs(d)]; s += k * o[0]; n += k * o[1]; } return lean === null ? (n > 0 ? s / n : -1) : (s + 4 * lean) / (n + 4); }, B = base.map((_, b) => even(base, b, null)); fill(B); T[l] = T[l].map((c) => c.map((_, b) => even(c, b, B[b]))); for (const c of T[l]) for (let b = 1; b < BINS; b += 1) c[b] = Math.max(c[b], c[b - 1] * 0.999); } return T; }
++const read = (c, g) => { const a = binOf(g), i = Math.min(BINS - 2, Math.floor(a)); return c[i] + (c[i + 1] - c[i]) * (a - i); };
++const TR = table(learn, (r) => came(r, ROCK)), TS = table(learn, (r) => came(r, SOIL)), TW = table(learn, (r) => came(r, WOOD)), hangs = (l) => TW[l].map((c, w) => c.map((v, b) => Math.min(1, v / Math.max(0.05, 1 - TR[l][w][b] - TS[l][w][b])))); // (HANGS is a part of what rock and soil leave.)
++module.exports = { load, ROCK, SOIL, WOOD, TR, TS, TW, learn, test, came, read, wetOf };
++if (require.main === module) {
++  const T0 = load('steep-table.ts'); console.log('learnt on', learn.map((w) => w.world).join(' '), '| tried on', test.map((w) => w.world).join(' ')); const line = (n, P) => console.log(n.padEnd(12), P.map((v) => v.toFixed(3)).join(' ')); line('slope', ROCK.map((_, b) => slopeAt(b))); line('rock 24 m', ROCK); line('soil', SOIL); line('wood', WOOD);
++  let more = [0, 0], bad = 0; if (test.length < TEST.length) { bad += 1; console.log('NOT TRIED: worlds to try it on are missing'); } for (let l = 2; l <= 5; l += 1) { let is = 0, told = 0, was = 0, n = 0, w0 = 0, w1 = 0, w9 = 0; const H = hangs(l); for (const w of test) for (const r of w.rows) if (r[0] === l) { const c = wetOf(r[4]), k = read(TR[l][c], r[2]); is += came(r, ROCK); told += k; was += read(T0.ROCKS[l - 2][c], r[2]); w0 += came(r, WOOD); w1 += read(H[c], r[2]) * (1 - k - read(TS[l][c], r[2])); w9 += read(T0.HANGS[l - 2][c], r[2]) * (1 - read(T0.ROCKS[l - 2][c], r[2])); n += 1; } const p = (v) => ((100 * v) / n).toFixed(2), off = Math.abs(told / is - 1) > 0.35 || Math.abs(w1 / w0 - 1) > 0.35; if (off) bad += 1; more[0] += is; more[1] += was; console.log(`level ${l}, ${n} places never seen: rock grown ${p(is)}, told ${p(told)} (old table ${p(was)}) in 100; hanging wood grown ${p(w0)}, told ${p(w1)} (old ${p(w9)})  ${off ? 'RED' : 'holds'}`); }
++  // LEVEL 5 takes the law itself, for there one sees which way a wall looks: which reading of its slope, and how wide an edge, give what grows?
++  { const rows = learn.flatMap((w) => w.rows.filter((r) => r[0] === 5 && r[2] > 0.1)), is = rows.map((r) => came(r, ROCK)); let best = null; for (let wide = 1; wide < 1.5; wide += 0.05) for (let edge = 0.05; edge < 0.4; edge += 0.03) { let off = 0, sum = 0, all = 0; rows.forEach((r, k) => { let v = 0; for (const s of SUNS) v += L.bareAt(r[2] * wide, s, 0, 0, edge) / SUNS.length; off += (v - is[k]) ** 2; sum += v; all += is[k]; }); const mark = off * (1 + 4 * Math.abs(sum / all - 1)); if (!best || mark < best.mark) best = { mark, wide: +wide.toFixed(2), edge: +edge.toFixed(2), sum: +(sum / all).toFixed(3) }; } console.log('level 5 by the law itself:', JSON.stringify(best)); const sum = (wide, edge) => rows.reduce((n, r) => n + SUNS.reduce((m, q) => m + L.bareAt(r[2] * wide, q, 0, 0, edge), 0) / SUNS.length, 0) / is.reduce((m, v) => m + v, 0); console.log('told for one grown, by how it is read and how wide its edge:', [1.1, 1.2, 1.25, 1.3, 1.35].flatMap((w) => [0.12, 0.2, 0.28].map((e) => `${w}/${e} ${sum(w, e).toFixed(2)}`)).join(', ')); }
++  console.log(bad ? `RED ${bad}` : 'holds');
++  if (process.argv.includes('--write')) { let t = fs.readFileSync(TABLE, 'utf8'); const row = (P) => `[${P.map((v) => +v.toFixed(4)).join(', ')}]`, put = (name, T, S) => { const a = t.indexOf(`export const ${name}:`), b = t.indexOf('\n];\n', a); t = `${t.slice(0, a)}export const ${name}: readonly (readonly (readonly number[])[])[] = [\n${[2, 3, 4, 5].map((l) => T[l] ?? T(l)).concat([[S, S, S], [S, S, S]]).map((c) => `  [\n${c.map((r) => `    ${row(r)},`).join('\n')}\n  ],`).join('\n')}${t.slice(b)}`; };
++    const TH = Object.fromEntries([2, 3, 4, 5].map((l) => [l, hangs(l)])); put('ROCKS', TR, ROCK); put('SOILS', TS, SOIL); put('HANGS', TH, WOOD.map((v, b) => Math.min(1, v / Math.max(0.05, 1 - ROCK[b] - SOIL[b]))));
++    const k = more[0] / more[1]; if (!t.includes('Temp/lit-rock/fit.cjs')) { const a = t.indexOf('export const DUG_BARE'), b = t.indexOf('\n];\n', a); t = t.slice(0, a) + t.slice(a, b).replace(/\[([\d., ]+)\]/g, (_, r) => `[${r.split(',').map((v) => +(v * k).toFixed(4)).join(', ')}]`) + t.slice(b); t = t.replace(' */\nexport const STEEP_BINS', ' * ROCKS, SOILS and HANGS are summed by the law of leads.ts (`bareAt`, `hangsAt`) over the same grown ground, a mean over all the ways a slope may look: `Temp/lit-rock/fit.cjs --write`.\n */\nexport const STEEP_BINS'); console.log('bare ground beside rivers times', k.toFixed(2)); } fs.writeFileSync(TABLE, t); console.log('written'); }
++}
+diff --git a/Temp/lit-rock/old-soils.json b/Temp/lit-rock/old-soils.json
+new file mode 100644
+index 000000000..32ac7a68a
+--- /dev/null
++++ b/Temp/lit-rock/old-soils.json
+@@ -0,0 +1 @@
++[0,0,0,0,0,0.0001,0.0001,0.0003,0.001,0.0038,0.0144,0.0459,0.109,0.2105,0.2597,0.287]
+\ No newline at end of file
+diff --git a/Temp/lit-rock/old-table.txt b/Temp/lit-rock/old-table.txt
+new file mode 100644
+index 000000000..ec994801d
+--- /dev/null
++++ b/Temp/lit-rock/old-table.txt
+@@ -0,0 +1,140 @@
++/**
++ * THE LAND'S RECORD: how much of a sample is bare rock, and how much bare soil, once it is grown to the finest: by its level (2 to 7), by the water that cuts it (`WATERS` in leads.ts), by its slope. Measured, not made up:
++ * `Temp/land-record/sample.cjs` grew the ground, `fit.cjs --write` wrote this file. Learnt on desert:2, desert:2, desert:5, desert:5, ocean:1, ocean:1, ocean:2, ocean:2, temperate:0, temperate:0, temperate:11, temperate:11, temperate:3, temperate:3, temperate:6, temperate:6; tried on desert:0, desert:0, ocean:4, ocean:4, temperate:2, temperate:2, temperate:7, temperate:7.
++ */
++export const STEEP_BINS = 16;
++/** The slopes of the first and the last column, metres to a metre; between them even in their logarithm. */
++export const STEEP_FROM = 0.002;
++export const STEEP_TO = 2.5;
++export const ROCKS: readonly (readonly (readonly number[])[])[] = [
++  [
++    [0, 0, 0.0001, 0.0004, 0.0018, 0.0049, 0.0078, 0.0114, 0.0157, 0.0192, 0.0305, 0.0757, 0.0757, 0.0757, 0.0757, 0.0757],
++    [0, 0.0001, 0.0003, 0.0005, 0.0021, 0.0064, 0.0122, 0.0202, 0.0202, 0.0202, 0.0305, 0.0757, 0.0757, 0.0757, 0.0757, 0.0757],
++    [0, 0, 0.0002, 0.0004, 0.0013, 0.0037, 0.007, 0.0114, 0.0159, 0.0194, 0.0305, 0.0757, 0.0757, 0.0757, 0.0757, 0.0757],
++  ],
++  [
++    [0, 0, 0.0001, 0.0004, 0.0012, 0.003, 0.0051, 0.0079, 0.0128, 0.0222, 0.0373, 0.0583, 0.0836, 0.0962, 0.0962, 0.0962],
++    [0, 0.0001, 0.0003, 0.0014, 0.0042, 0.0086, 0.0132, 0.0201, 0.0322, 0.0426, 0.0531, 0.0626, 0.0829, 0.0962, 0.0962, 0.0962],
++    [0, 0.0001, 0.0003, 0.0004, 0.0006, 0.0014, 0.0034, 0.0074, 0.0149, 0.0255, 0.0406, 0.0596, 0.0832, 0.0962, 0.0962, 0.0962],
++  ],
++  [
++    [0, 0, 0.0001, 0.0002, 0.0006, 0.0016, 0.003, 0.0056, 0.0112, 0.0228, 0.0451, 0.0809, 0.1192, 0.1555, 0.168, 0.1679],
++    [0, 0.0001, 0.0003, 0.0009, 0.0022, 0.0051, 0.009, 0.0139, 0.0203, 0.0299, 0.0419, 0.0542, 0.0656, 0.0935, 0.1381, 0.1475],
++    [0, 0, 0.0001, 0.0002, 0.0006, 0.002, 0.0031, 0.0045, 0.0096, 0.0224, 0.0448, 0.0785, 0.1126, 0.1436, 0.1567, 0.1565],
++  ],
++  [
++    [0, 0, 0, 0.0001, 0.0002, 0.0006, 0.0013, 0.0028, 0.0064, 0.0157, 0.0362, 0.0734, 0.1234, 0.1829, 0.2556, 0.3228],
++    [0, 0, 0, 0.0001, 0.0004, 0.0009, 0.0016, 0.0025, 0.0047, 0.0093, 0.0167, 0.0373, 0.0886, 0.1686, 0.2536, 0.3228],
++    [0, 0, 0, 0, 0.0001, 0.0006, 0.0029, 0.0063, 0.0135, 0.0189, 0.0358, 0.0731, 0.1233, 0.1827, 0.2556, 0.3228],
++  ],
++  [
++    [0, 0, 0, 0, 0, 0, 0.0001, 0.0003, 0.0012, 0.0056, 0.024, 0.0834, 0.2109, 0.3783, 0.4135, 0.392],
++    [0, 0, 0, 0, 0, 0, 0.0001, 0.0003, 0.0012, 0.0056, 0.024, 0.0834, 0.2109, 0.3783, 0.4135, 0.392],
++    [0, 0, 0, 0, 0, 0, 0.0001, 0.0003, 0.0012, 0.0056, 0.024, 0.0834, 0.2109, 0.3783, 0.4135, 0.392],
++  ],
++  [
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0001, 0.0014, 0.0202, 0.1292, 0.4749, 0.6265, 0.5294],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0001, 0.0014, 0.0202, 0.1292, 0.4749, 0.6265, 0.5294],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0001, 0.0014, 0.0202, 0.1292, 0.4749, 0.6265, 0.5294],
++  ],
++];
++export const SOILS: readonly (readonly (readonly number[])[])[] = [
++  [
++    [0, 0, 0.0001, 0.0003, 0.0011, 0.0029, 0.0045, 0.0065, 0.009, 0.0109, 0.0173, 0.0437, 0.0437, 0.0437, 0.0437, 0.0437],
++    [0, 0.0001, 0.0002, 0.0003, 0.0013, 0.0037, 0.0069, 0.0114, 0.0114, 0.0115, 0.0173, 0.0437, 0.0437, 0.0437, 0.0437, 0.0437],
++    [0, 0, 0.0001, 0.0003, 0.0008, 0.0022, 0.0041, 0.0065, 0.0091, 0.011, 0.0173, 0.0437, 0.0437, 0.0437, 0.0437, 0.0437],
++  ],
++  [
++    [0, 0, 0.0001, 0.0003, 0.0008, 0.0018, 0.003, 0.0046, 0.0074, 0.0126, 0.0211, 0.033, 0.0474, 0.0552, 0.0552, 0.0552],
++    [0, 0.0001, 0.0002, 0.0008, 0.0025, 0.005, 0.0075, 0.0113, 0.018, 0.0236, 0.0295, 0.035, 0.047, 0.0552, 0.0552, 0.0552],
++    [0, 0.0001, 0.0002, 0.0002, 0.0004, 0.0009, 0.002, 0.0043, 0.0085, 0.0144, 0.0229, 0.0336, 0.0472, 0.0552, 0.0552, 0.0552],
++  ],
++  [
++    [0, 0, 0.0001, 0.0002, 0.0004, 0.001, 0.0019, 0.0034, 0.0065, 0.0129, 0.0251, 0.0451, 0.067, 0.0886, 0.0978, 0.0977],
++    [0, 0.0001, 0.0002, 0.0005, 0.0013, 0.003, 0.0052, 0.0079, 0.0114, 0.0166, 0.023, 0.0297, 0.0363, 0.0526, 0.08, 0.0879],
++    [0, 0, 0.0001, 0.0001, 0.0004, 0.0012, 0.0019, 0.0027, 0.0056, 0.0127, 0.0249, 0.0437, 0.0633, 0.0817, 0.0911, 0.091],
++  ],
++  [
++    [0, 0, 0, 0.0001, 0.0002, 0.0004, 0.0008, 0.0018, 0.0039, 0.0091, 0.0202, 0.0403, 0.0678, 0.1024, 0.149, 0.1981],
++    [0, 0, 0, 0.0001, 0.0003, 0.0006, 0.0011, 0.0017, 0.003, 0.0055, 0.0096, 0.0206, 0.0487, 0.0944, 0.1478, 0.1981],
++    [0, 0, 0, 0, 0.0001, 0.0004, 0.0017, 0.0037, 0.0078, 0.0108, 0.02, 0.0401, 0.0678, 0.1023, 0.1489, 0.1981],
++  ],
++  [
++    [0, 0, 0, 0, 0, 0.0001, 0.0001, 0.0003, 0.001, 0.0038, 0.0144, 0.0459, 0.109, 0.2105, 0.2597, 0.287],
++    [0, 0, 0, 0, 0, 0.0001, 0.0001, 0.0003, 0.001, 0.0038, 0.0144, 0.0459, 0.109, 0.2105, 0.2597, 0.287],
++    [0, 0, 0, 0, 0, 0.0001, 0.0001, 0.0003, 0.001, 0.0038, 0.0144, 0.0459, 0.109, 0.2105, 0.2597, 0.287],
++  ],
++  [
++    [0, 0, 0, 0, 0, 0, 0, 0, 0.0001, 0.0006, 0.0021, 0.0125, 0.0752, 0.2101, 0.3228, 0.45],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0.0001, 0.0006, 0.0021, 0.0125, 0.0752, 0.2101, 0.3228, 0.45],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0.0001, 0.0006, 0.0021, 0.0125, 0.0752, 0.2101, 0.3228, 0.45],
++  ],
++];
++/** How much of a sample is too steep to be grazed or to burn: there wood stands in a grassland's climate as well. */
++export const HANGS: readonly (readonly (readonly number[])[])[] = [
++  [
++    [0.0001, 0.0007, 0.0026, 0.0081, 0.0316, 0.081, 0.1232, 0.1672, 0.2095, 0.2433, 0.3449, 0.5184, 0.5184, 0.5184, 0.5184, 0.5184],
++    [0.0002, 0.0014, 0.0051, 0.0094, 0.0332, 0.0884, 0.147, 0.2215, 0.2317, 0.2498, 0.3449, 0.5184, 0.5184, 0.5184, 0.5184, 0.5184],
++    [0.0001, 0.0006, 0.003, 0.0083, 0.0238, 0.0616, 0.1098, 0.1645, 0.2106, 0.2446, 0.3449, 0.5184, 0.5184, 0.5184, 0.5184, 0.5184],
++  ],
++  [
++    [0.0001, 0.0006, 0.0019, 0.0063, 0.0212, 0.0527, 0.0889, 0.132, 0.1932, 0.2771, 0.3924, 0.5232, 0.6543, 0.7627, 0.7626, 0.7626],
++    [0.0003, 0.0012, 0.0054, 0.0249, 0.0716, 0.1348, 0.1909, 0.263, 0.3568, 0.4282, 0.4909, 0.5425, 0.6476, 0.7624, 0.7626, 0.7626],
++    [0.0006, 0.0015, 0.0048, 0.0064, 0.0113, 0.0252, 0.0573, 0.1179, 0.2067, 0.3009, 0.4132, 0.5289, 0.6513, 0.7626, 0.7626, 0.7626],
++  ],
++  [
++    [0.0001, 0.0003, 0.0011, 0.0036, 0.011, 0.0288, 0.0571, 0.1033, 0.1886, 0.3232, 0.4934, 0.6614, 0.7768, 0.8357, 0.8349, 0.834],
++    [0.0005, 0.0017, 0.0066, 0.0179, 0.0447, 0.0991, 0.1658, 0.2354, 0.3126, 0.3952, 0.4583, 0.5124, 0.5555, 0.655, 0.7511, 0.7503],
++    [0.0002, 0.0003, 0.0008, 0.003, 0.0105, 0.0373, 0.064, 0.0908, 0.1673, 0.3181, 0.4897, 0.648, 0.7498, 0.801, 0.8002, 0.7994],
++  ],
++  [
++    [0.0001, 0.0002, 0.0004, 0.0012, 0.0034, 0.0096, 0.024, 0.0568, 0.1349, 0.2975, 0.528, 0.738, 0.8675, 0.9259, 0.9495, 0.9627],
++    [0.0001, 0.0001, 0.0006, 0.0025, 0.0083, 0.0185, 0.0368, 0.0615, 0.1192, 0.2045, 0.3091, 0.4523, 0.6721, 0.8664, 0.9435, 0.9627],
++    [0, 0, 0, 0.0001, 0.0015, 0.0119, 0.0652, 0.1344, 0.243, 0.3305, 0.5225, 0.7356, 0.8669, 0.9254, 0.9492, 0.9627],
++  ],
++  [
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1873, 0.9193, 1, 1, 1, 1, 1],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1873, 0.9193, 1, 1, 1, 1, 1],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1873, 0.9193, 1, 1, 1, 1, 1],
++  ],
++  [
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1873, 0.9193, 1, 1, 1, 1, 1],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1873, 0.9193, 1, 1, 1, 1, 1],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1873, 0.9193, 1, 1, 1, 1, 1],
++  ],
++];
++/** How deep the deepest cut in a sample goes under its mean height, metres; levels 2 to 5 (finer ones have their cuts as heights). */
++export const CUTS: readonly (readonly (readonly number[])[])[] = [
++  [
++    [8.7, 15.1, 27.6, 47.9, 91.7, 158.1, 206.4, 244.5, 284.5, 316.1, 417.6, 957.4, 957.4, 957.4, 957.4, 957.4],
++    [8.2, 15.6, 32.0, 47.2, 86.9, 152.9, 203.8, 267.4, 293.6, 319.5, 417.6, 957.4, 957.4, 957.4, 957.4, 957.4],
++    [6.9, 12.0, 25.3, 43.4, 74.4, 134.2, 191.1, 241.3, 284.8, 316.8, 417.6, 957.4, 957.4, 957.4, 957.4, 957.4],
++  ],
++  [
++    [2.7, 4.6, 8.0, 13.8, 24.6, 41.3, 56.0, 69.1, 85.5, 109.5, 143.5, 185.6, 232.6, 273.8, 273.8, 273.8],
++    [3.3, 5.4, 10.0, 20.1, 36.9, 57.5, 72.9, 88.3, 108.5, 129.6, 154.5, 184.2, 230.2, 273.7, 273.8, 273.8],
++    [3.1, 4.6, 6.6, 9.8, 14.8, 22.1, 35.9, 58.4, 85.0, 112.4, 145.8, 185.2, 231.5, 273.8, 273.8, 273.8],
++  ],
++  [
++    [0.7, 1.2, 2.0, 3.4, 5.8, 9.6, 13.8, 18.4, 24.5, 33.3, 46.5, 65.3, 83.5, 98.5, 98.4, 98.3],
++    [0.9, 1.4, 2.3, 4.0, 6.8, 11.1, 15.3, 19.3, 23.3, 28.2, 33.9, 39.5, 44.8, 58.9, 78.4, 78.3],
++    [1.0, 1.3, 1.8, 2.7, 3.9, 6.3, 9.1, 13.5, 21.6, 32.5, 45.5, 63.0, 78.8, 90.9, 90.8, 90.7],
++  ],
++  [
++    [0.2, 0.2, 0.4, 0.6, 1.1, 1.7, 2.6, 3.7, 5.1, 7.3, 10.7, 15.4, 21.3, 28.8, 41.6, 59.7],
++    [0.2, 0.3, 0.4, 0.7, 1.2, 1.9, 2.7, 3.4, 4.5, 5.7, 7.2, 9.8, 16.1, 26.7, 41.3, 59.7],
++    [0.2, 0.3, 0.4, 0.6, 0.8, 1.2, 2.1, 3.6, 6.0, 7.7, 10.6, 15.4, 21.2, 28.8, 41.6, 59.7],
++  ],
++];
++/** WHAT RIVERS DIG (`Temp/land-record/fit-dug.cjs`): how deep one lies under the land 300 m to its sides, metres; and how much of the ground within 200 m of it is bare rock. A row for the level that digs it, 2 to 4; by that land's slope there, at `DUG_SLOPES`. */
++export const DUG_SLOPES: readonly number[] = [0.005, 0.015, 0.04, 0.09, 0.2, 0.5];
++export const DUG: readonly (readonly number[])[] = [
++  [1.7, 3.3, 4.9, 4.9, 4.9, 4.9],
++  [1.1, 5.2, 10.9, 16.7, 18.5, 18.5],
++  [1.7, 11.0, 21.1, 27.6, 38.5, 38.5],
++];
++export const DUG_BARE: readonly (readonly number[])[] = [
++  [0.0002, 0.0009, 0.0022, 0.0022, 0.0022, 0.0022],
++  [0, 0.0009, 0.0042, 0.0108, 0.0137, 0.0137],
++  [0.0002, 0.0049, 0.0122, 0.0221, 0.0431, 0.0431],
++];
+diff --git a/Temp/lit-rock/on-rock.cjs b/Temp/lit-rock/on-rock.cjs
+new file mode 100644
+index 000000000..360795620
+--- /dev/null
++++ b/Temp/lit-rock/on-rock.cjs
+@@ -0,0 +1,4 @@
++// Do trees stand on a face? Of METRE's trees in the kept squares (level 8): how many where rock leads by level 7, and how much of that ground is rock.   node Temp/lit-rock/on-rock.cjs   (needs squares that carry `stands`: claude/things-anywhere, claude/over-the-crowns)
++const fs=require('node:fs'),W=require('../round-ground/world.cjs'),S=W.RECORD.S,{K,MANY,SIDE,EDGE}=S;let trees=0,on=0,rock=0,all=0;
++for(const g of fs.readdirSync(W.KEPT)){const m=/^8-(\d)-(\d+)-(\d+)\.raw$/.exec(g);if(!m)continue;const [f,i,j]=m.slice(1).map(Number),q=W.read(`8/${f}/${i}/${j}`);if(!q?.stands)continue;const u=W.RECORD.shares(`7/${f}/${i>>2}/${j>>2}`),is=(x,y)=>S.leader(u,((Math.round((j&3)*32+y/4)+EDGE)*SIDE+Math.round((i&3)*32+x/4)+EDGE)*MANY)===K.ROCK;for(let y=2;y<128;y+=4)for(let x=2;x<128;x+=4){all++;if(is(x,y))rock++}const T=q.stands.trees;for(let t=0;t<T.length;t+=10){const x=T[t]-16,y=T[t+1]-16;if(x<0||y<0||x>=128||y>=128)continue;trees++;if(is(x,y))on++}}
++console.log(`${all} places, ${(100*rock/all).toFixed(1)} in 100 rock; ${trees} trees, ${on} on rock (${(100*on/trees).toFixed(2)} in 100)`);process.exit(0);
+diff --git a/Temp/lit-rock/other.cjs b/Temp/lit-rock/other.cjs
+new file mode 100644
+index 000000000..da3d33cb3
+--- /dev/null
++++ b/Temp/lit-rock/other.cjs
+@@ -0,0 +1,14 @@
++// OTHER WORLDS: a steep hillside that looks at the sun, found by the ladder, and seen from its foot. ROUND_WORLD=desert:5 node Temp/lit-rock/other.cjs <name> [heights, 700,143]      into Temp/country/out/<name>-other-<height>.png
++const fs = require('node:fs'), path = require('node:path'), W = require('../round-ground/world.cjs'), E = require('../country/eyes.cjs'), D = Math.PI / 180, R = 6371000;
++/** The best of some hillsides: the most ground of one 3 km piece that is steep and turned to the noon sun. Kept beside the world's land, for it is the ladder's own. */
++function find() {
++  const kept = path.join(W.KEPT, 'lit-place.json'); if (fs.existsSync(kept)) return JSON.parse(fs.readFileSync(kept)); const X = require('../metre/lib.cjs'); W.start(); const L = W.RECORD.L(), land = W.RECORD.land(), t0 = Date.now(); let seed = 4242, best = null, tried = 0; const next = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
++  const at = (l, q) => { const n = L.ball.pieceAt(l, ...q); X.grow(L, land, n); return [n, L.DEEP.aboveOf(land, n)]; }, st = (l) => (2 * R) / 4 ** l / 128, sl = (p, k, l) => [(p.h[k + 1] - p.h[k - 1]) / (2 * st(l)), (p.h[k + 160] - p.h[k - 160]) / (2 * st(l))];
++  for (let t = 0; t < 6000 && tried < 14 && Date.now() - t0 < 100000; t += 1) { const z = next() * 1.5 - 0.75, a = next() * 2 * Math.PI, m = Math.sqrt(1 - z * z), q = [m * Math.cos(a), z, m * Math.sin(a)]; const [n2, p2] = at(2, q), [x, y] = X.within(L, n2, q); // (The steepest sample of 6 km about there, and in it the steepest of the finer ones.)
++    let c = null, g0 = 0.06; for (let b = Math.max(18, y - 40 | 0); b < Math.min(142, y + 40); b += 1) for (let e = Math.max(18, x - 40 | 0); e < Math.min(142, x + 40); e += 1) { const k = b * 160 + e; if (p2.h[k] < 60) continue; const g = Math.hypot(...sl(p2, k, 2)); if (g > g0) { g0 = g; c = [e, b]; } } if (!c) continue; tried += 1; let P = X.placeOf(L, n2, c[0], c[1]), mark = 0;
++    for (const l of [4, 6]) { const [n, p] = at(l, P); let top = null, most = 0; for (let b = 24; b < 136; b += 4) for (let e = 24; e < 136; e += 4) { let s = 0; for (let v = -8; v <= 8; v += 4) for (let u = -8; u <= 8; u += 4) { const k = (b + v) * 160 + e + u, o = X.placeOf(L, n, e + 1, b)[1] - X.placeOf(L, n, e, b)[1], w = X.placeOf(L, n, e, b + 1)[1] - X.placeOf(L, n, e, b)[1], G = sl(p, k, l), g = Math.hypot(...G), up = ((G[0] * o + G[1] * w) / (Math.hypot(o, w) || 1)) * (P[1] >= 0 ? 1 : -1); if (p.h[k] > 5 && up > 0) s += Math.min(g, 0.9) * (0.4 + up / Math.max(g, 1e-6)); } if (s > most) { most = s; top = [e, b]; } } if (!top) break; P = X.placeOf(L, n, top[0], top[1]); mark = most; }
++    if (!best || mark > best.mark) { const l = Math.hypot(P[0], P[2]), e = [P[2] / l, 0, -P[0] / l], o = [P[1] * e[2], P[2] * e[0] - P[0] * e[2], -P[1] * e[0]], high = (u, v) => X.heightAt(L, land, 5, ((q9) => { const r = Math.hypot(...q9); return q9.map((w) => w / r); })(P.map((w, i) => w + (u * e[i] + v * o[i]) / R))); const gx = high(150, 0) - high(-150, 0), gy = high(0, 150) - high(0, -150), up = Math.atan2(gy, gx); best = { mark, up, face: P, at: P.map((w, i) => w - (1000 * (Math.cos(up) * e[i] + Math.sin(up) * o[i])) / R) }; const r = Math.hypot(...best.at); best.at = best.at.map((w) => w / r); best.height = Math.max(0, X.heightAt(L, land, 5, best.at)); } }
++  const s = { at: best.at, height: best.height, yaw: best.up + 40 * D, mark: best.mark, sun: { az: best.at[1] < 0 ? 325 : 215, high: 16 } }; fs.writeFileSync(kept, JSON.stringify(s)); console.log('found', tried, 'tried', JSON.stringify(s), Date.now() - t0, 'ms'); return s;
++}
++module.exports = { find };
++if (require.main === module) { const s = find(), [name, heights = '700,143'] = process.argv.slice(2); E.SPOTS[W.WORLD] = { key: 'other', ...s }; if (name) require('../country/still.cjs').stills(Object.fromEntries(heights.split(',').map((u) => [u, { up: +u, pitch: +u > 400 ? -18 : -7, wide: 70, back: +u > 400 ? 900 : 300 }])), { name }).then(() => process.exit(0), (e) => { console.error(e); process.exit(1); }); }
+diff --git a/Temp/lit-rock/try.sh b/Temp/lit-rock/try.sh
+new file mode 100644
+index 000000000..dc92ffde6
+--- /dev/null
++++ b/Temp/lit-rock/try.sh
+@@ -0,0 +1,6 @@
++#!/bin/sh
++# One try beside BEFORE: sh Temp/lit-rock/try.sh <name> <folder of the pictures before> <out.png> [heights ...]: the heights side by side, each in a helper of its own.
++N=$1; B=$2; O=$3; shift 3; H=${*:-3000 700 143}; L=""; P=""
++export RECORD_AS=$N; node -e 'const W=require("./Temp/round-ground/world.cjs"),{need}=require("./Temp/round-ground/need.cjs"),E=require("./Temp/country/eyes.cjs"),C=W.code();require("./Temp/land-record/ball.cjs").ready(W).then(()=>need(C,process.argv.slice(1).map((u)=>E.eyeOf(C,{up:+u,fall:true})))).then((l)=>{console.log(l.length,"squares");W.rest();process.exit(0)})' $H || exit 1
++for u in $H; do node Temp/country/still.cjs "{\"$u\":{\"up\":$u,\"fall\":true}}" --name $N $EXTRA > /tmp/lit-$N-$u.log 2>&1 & L="$L $!"; P="$P $B/was-fall-$u.png Temp/country/out/$N-fall-$u.png"; done; wait $L; grep -hi "error\|wrong" /tmp/lit-$N-*.log
++python3 Temp/lit-rock/beside.py $O BEFORE NOW $P
+diff --git a/Temp/lit-rock/walls.cjs b/Temp/lit-rock/walls.cjs
+new file mode 100644
+index 000000000..e78305de4
+--- /dev/null
++++ b/Temp/lit-rock/walls.cjs
+@@ -0,0 +1,18 @@
++// WHO LIES ON THE LANDING GORGE'S TWO WALLS: node Temp/lit-rock/walls.cjs [level=6] [metres round the landing=4000]. Of ground by its slope (read over 48 m) and by which way it looks: how much each kind has, and how much each LEADS (what a cell shows).
++// The sunny side looks at the noon sun: away from the nearer pole. RECORD_AS keeps the told shares of a try apart, as everywhere on this bench.
++const W = require('../round-ground/world.cjs'); const LEVEL = +(process.argv[2] ?? 6), ROUND = +(process.argv[3] ?? 4000), AT = [-0.5178650759145166, -0.4261627081493106, -0.7417554242005227];
++/** Every dry sample of a level within `round` metres of a place: `each(slope, sun, shares, from, height)`. */
++function around(level, at, round, each, over = 24.3) {
++  const C = W.code(), S = W.RECORD.S, { HALO, RAST, MANY, SIDE, EDGE, K } = S, R = 6371000, t = 4 ** level, step = (2 * R) / t / 128, e = Math.max(1, Math.round(over / step)); let f = 0, top = -1; C.FACES.forEach((F, k) => { const d = C.dot(at, F.slice(0, 3)); if (d > top) { top = d; f = k; } });
++  const F = C.FACES[f], a = ((C.dot(at, F.slice(3, 6)) / top + 1) / 2) * t, b = ((C.dot(at, F.slice(6, 9)) / top + 1) / 2) * t, far = round / step / 128, P = [0, 0, 0];
++  for (let j = Math.floor(b - far); j <= b + far; j += 1) for (let i = Math.floor(a - far); i <= a + far; i += 1) {
++    const n = C.nameOf(level, f, i, j), u = W.RECORD.shares(n), h = W.wideIs(n).h, y0 = (x, y) => C.facePoint(f, -1 + ((i + x / 128) * 2) / t, -1 + ((j + y / 128) * 2) / t, P)[1];
++    for (let y = 0; y < 128; y += 1) for (let x = 0; x < 128; x += 1) { if (Math.hypot((i + x / 128 - a) * 128 * step, (j + y / 128 - b) * 128 * step) > round) continue; const o = ((y + EDGE) * SIDE + x + EDGE) * MANY; if (u[o + K.SEA] || u[o + K.FRESH]) continue; const c = (y + HALO) * RAST + x + HALO, gx = (h[c + e] - h[c - e]) / (2 * e * step), gy = (h[c + e * RAST] - h[c - e * RAST]) / (2 * e * step), g = Math.hypot(gx, gy);
++      const s = y0(x, y) >= 0 ? 1 : -1, px = s * (y0(x + 1, y) - y0(x - 1, y)), py = s * (y0(x, y + 1) - y0(x, y - 1)), m = Math.hypot(px, py) || 1; each(g, (gx * px + gy * py) / (m * Math.max(1e-6, g)), u, o, h[c]); } }
++}
++const BANDS = [0.2, 0.35, 0.45, 0.6, 0.8, 9], SIDES = [['sunny', 0.3, 2], ['between', -0.3, 0.3], ['shaded', -2, -0.3]];
++function table(level, at, round) {
++  const S = W.RECORD.S, { K, leader, WHOLE } = S, rows = {}; around(level, at, round, (g, sun, u, o) => { const b = BANDS.findIndex((v) => g < v); if (b < 1) return; const side = SIDES.find(([, lo, hi]) => sun >= lo && sun < hi)[0]; for (const key of [`${side} ${BANDS[b - 1]}`, ...(g > 0.6 ? [`${side} over 0.6`] : [])]) { const r = (rows[key] ??= { n: 0, has: {}, leads: {} }); r.n += 1; const q = leader(u, o), put = (k, v) => { k = k === 'BROAD' || k === 'NEEDLE' ? 'WOOD' : k; return [k, v]; }; for (let c = 0; c < S.LAND_KINDS; c += 1) if (u[o + c] > 0) { const [k, v] = put(S.KINDS[c], u[o + c] / WHOLE); r.has[k] = (r.has[k] ?? 0) + v; } const [k] = put(S.KINDS[q], 1); r.leads[k] = (r.leads[k] ?? 0) + 1; } }); return rows;
++}
++module.exports = { around, table, AT };
++if (require.main === module) { const rows = table(LEVEL, AT, ROUND), say = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).filter((v) => v[1] / n > 0.005).map(([k, v]) => `${k} ${((100 * v) / n).toFixed(0)}`).join(' '); console.log(`level ${LEVEL}, ${ROUND} m round the landing`); for (const k of Object.keys(rows).sort()) { const r = rows[k]; console.log(k.padEnd(18), String(r.n).padStart(7), ' has', say(r.has, r.n).padEnd(56), ' leads', say(r.leads, r.n)); } W.rest(); process.exit(0); }
+diff --git a/Temp/round-ground/stage.cjs b/Temp/round-ground/stage.cjs
+index 5755cc085..061133097 100644
+--- a/Temp/round-ground/stage.cjs
++++ b/Temp/round-ground/stage.cjs
+@@ -28,7 +28,7 @@ const unpacked = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+ let papers = null; /* (THE BALL AND THE MAP: which of the map's inks each sample is, out of its shares) */
+ async function stage({ w = 600, h = 323, look, knobs = {}, plants = [], alpha = false } = {}) {
+   await require('../land-record/ball.cjs').ready(W); await require('../ball-map/courses.cjs').ready(W);
+-  const html = PAGE.replace('alpha: false', () => (alpha ? 'alpha: true, premultipliedAlpha: true' : 'alpha: false')).replace('/*CODE*/', () => bundle(plants).replace(/<\/script/gi, '<\\/script')); const server = http.createServer((q, a) => { if (q.url === '/make') { let t = ''; q.on('data', (d) => { t += d; }); q.on('end', async () => { try { await W.many(JSON.parse(t)); a.end('ok'); } catch (e) { a.statusCode = 500; a.end(String(e)); } }); return; } if (q.url === '/code.js') { a.setHeader('content-type', 'text/javascript'); a.end(bundle(plants)); return; } if (q.url.startsWith('/things')) { a.end(fs.readFileSync(require('node:path').join(W.OUT, q.url.slice(1)))); return; } if (q.url.startsWith('/l/')) { const f = W.layOf(q.url.slice(3)); if (!fs.existsSync(f)) a.statusCode = 404; a.end(fs.existsSync(f) ? fs.readFileSync(f) : ''); return; } if (q.url.startsWith('/c/')) { const f = W.RECORD.cutsOf(q.url.slice(3)), is = process.env.LAND_RECORD !== '0' && fs.existsSync(f); if (!is) a.statusCode = 204; /* (none: that is no fault) */ a.end(is ? fs.readFileSync(f) : ''); return; } if (q.url.startsWith('/r/')) { const n = q.url.slice(3); a.end(Buffer.from(require('../ball-map/courses.cjs').coursesOf(W, n, W.read(n).lines).buffer)); return; } if (q.url.startsWith('/p/')) { const n = q.url.slice(3); void W.RECORD.S; { const C = (papers ??= W.code()), u = W.RECORD.seen(n), p = C.paperOf(u, W.read(n).h, require('../ball-map/courses.cjs').coursesOf(W, n, W.read(n).lines), (2 * 6371000) / 128 / 4 ** +n[0]); a.end(Buffer.concat([p, C.countryOf(+n[0], u, p.map(C.nearOf), require('../ball-map/courses.cjs').coursesOf(W, n, W.read(n).lines), C.leadOf, C.NUMBER.FRESH)].map((v) => Buffer.from(v.buffer, v.byteOffset, v.length)))); } return; } if (q.url.startsWith('/s/')) { a.end(fs.readFileSync(W.fileOf(q.url.slice(3)))); return; } a.setHeader('content-type', 'text/html'); a.end(q.url === '/' ? html : ''); });
++  const html = PAGE.replace('alpha: false', () => (alpha ? 'alpha: true, premultipliedAlpha: true' : 'alpha: false')).replace('/*CODE*/', () => bundle(plants).replace(/<\/script/gi, '<\\/script')); const server = http.createServer((q, a) => { if (q.url === '/make') { let t = ''; q.on('data', (d) => { t += d; }); q.on('end', async () => { try { await W.many(JSON.parse(t)); a.end('ok'); } catch (e) { a.statusCode = 500; a.end(String(e)); } }); return; } if (q.url === '/code.js') { a.setHeader('content-type', 'text/javascript'); a.end(bundle(plants)); return; } if (q.url.startsWith('/things')) { a.end(fs.readFileSync(require('node:path').join(W.OUT, q.url.slice(1)))); return; } if (q.url.startsWith('/l/')) { const f = W.layOf(q.url.slice(3)); if (!fs.existsSync(f)) a.statusCode = 404; a.end(fs.existsSync(f) ? fs.readFileSync(f) : ''); return; } if (q.url.startsWith('/c/')) { const f = W.RECORD.cutsOf(q.url.slice(3)), is = process.env.LAND_RECORD !== '0' && fs.existsSync(f); if (!is) a.statusCode = 204; /* (none: that is no fault) */ a.end(is ? fs.readFileSync(f) : ''); return; } if (q.url.startsWith('/r/')) { const n = q.url.slice(3); a.end(Buffer.from(require('../ball-map/courses.cjs').coursesOf(W, n, W.read(n).lines).buffer)); return; } if (q.url.startsWith('/p/')) { const n = q.url.slice(3); void W.RECORD.S; { const C = (papers ??= W.code()), u = W.RECORD.seen(n), p = C.paperOf(u, W.read(n).h, require('../ball-map/courses.cjs').coursesOf(W, n, W.read(n).lines), (2 * 6371000) / 128 / 4 ** +n[0]); a.end(Buffer.concat([p, C.countryOf(+n[0], u, p.map(C.nearOf), require('../ball-map/courses.cjs').coursesOf(W, n, W.read(n).lines), C.leadOf, C.NUMBER.FRESH, require('../lit-rock/beds.cjs').hardOf(W, n) /* (LIT ROCK) */)].map((v) => Buffer.from(v.buffer, v.byteOffset, v.length)))); } return; } if (q.url.startsWith('/s/')) { a.end(fs.readFileSync(W.fileOf(q.url.slice(3)))); return; } a.setHeader('content-type', 'text/html'); a.end(q.url === '/' ? html : ''); });
+   await new Promise((ok) => server.listen(0, '127.0.0.1', ok)); const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage(); const wrong = []; page.on('pageerror', (e) => wrong.push(String(e))); page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !m.text().includes('ReadPixels')) wrong.push(m.text()); }); await page.goto(`http://127.0.0.1:${server.address().port}/`);
+   await page.evaluate(([w2, h2, l, k]) => open(w2, h2, l, k), [w, h, JSON.parse(lookText(look)), knobs]);
+   const S = { page, wrong, look: (l) => page.evaluate(([w2, h2, x]) => open(w2, h2, x), [w, h, JSON.parse(lookText(l))]), /** Its cells, RGB, top row first. */
+diff --git a/Temp/round-ground/world.cjs b/Temp/round-ground/world.cjs
+index 1f380138b..93141c6ed 100644
+--- a/Temp/round-ground/world.cjs
++++ b/Temp/round-ground/world.cjs
+@@ -16,7 +16,8 @@ function read(name) { const had = inHand.get(name); if (had) return had; if (!fs
+ 
+ /* ---- One square out of the ladder: heights through `whoAt` (above COUNTRY by `groundAt`), rivers by `riversOf`, what lies there by life.ts' law and, on steep ground, rock. */
+ /** RECORD_PLANT='grown/shares.ts|||from|||to': a fault for the record's check, put in in memory (found exactly once). */
+-function planted(open) { if (!process.env.RECORD_PLANT) return open(); const [f, from, to] = process.env.RECORD_PLANT.split('|||'), load = require('../terrain-bake2/loader.cjs'), make = load.makeLoader, real = path.join(T, f), text = fs.readFileSync(real, 'utf8'); if (text.split(from).length !== 2) throw new Error(`plant not found once in ${f}: ${from}`); const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'record-')), path.basename(f)); fs.writeFileSync(file, text.replace(from, () => to)); load.makeLoader = (o) => make({ ...o, [real]: file }); try { return open(); } finally { load.makeLoader = make; } }
++function planted(open) { if (!process.env.RECORD_PLANT) return open(); const load = require('../terrain-bake2/loader.cjs'), make = load.makeLoader, texts = {}; for (const one of process.env.RECORD_PLANT.split('&&&')) { const [f, from, to] = one.split('|||'), real = path.join(T, f), text = texts[real] ?? fs.readFileSync(real, 'utf8'); if (text.split(from).length !== 2) throw new Error(`plant not found once in ${f}: ${from}`); texts[real] = text.replace(from, () => to); }
++  const files = {}; for (const [real, text] of Object.entries(texts)) { files[real] = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'record-')), path.basename(real)); fs.writeFileSync(files[real], text); } load.makeLoader = (o) => make({ ...o, ...files }); try { return open(); } finally { load.makeLoader = make; } }
+ let L = null, W = null, X = null; const start = () => { if (L) return; X = require('../metre/lib.cjs'); L = planted(() => X.open()); W = X.world(L, WORLD); if (process.env.LAND_RECORD !== '0') W.land.wood = (x, y, z) => RECORD.woodAt(x, y, z); };
+ const R = 6.371e6, smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+ /** Asked every eighth sample and read evenly between: who lives there. (life.ts counts slopes as COUNTRY has them, so they are asked of COUNTRY.) */
+diff --git a/app/lib/backdrops/starfieldplus/terrain/grown/leads.ts b/app/lib/backdrops/starfieldplus/terrain/grown/leads.ts
+index 87d7d346b..b89011cd2 100644
+--- a/app/lib/backdrops/starfieldplus/terrain/grown/leads.ts
++++ b/app/lib/backdrops/starfieldplus/terrain/grown/leads.ts
+@@ -7,6 +7,8 @@
+ import { K, LAND_KINDS, REACH, WHOLE, WIDE } from './shares';
+ import { CUTS, DUG, HANGS, DUG_BARE, DUG_SLOPES, ROCKS, SOILS, STEEP_BINS, STEEP_FROM, STEEP_TO } from './steep-table';
+ 
++/** From this level on a wall is told outright by its own height (`wallsOf`). */
++export const WALLS_FROM = 5;
+ /** Samples of land known past the square: the shares' own reach, and four more to see a hollow by. */
+ export const HALO = REACH + 4;
+ export const RAST = 128 + 2 * HALO;
+@@ -30,6 +32,19 @@ export const SOIL_BESIDE = 0.7;
+ export const digsAt = (water: number, stepOf: (l: number) => number): number => { for (let l = 2; l < 7; l += 1) if (water >= 30 * stepOf(l) ** 2) return l; return 7; };
+ /** How much of it is too steep to be grazed or to burn: wood hangs there under a grassland's climate as well, a little more where it is turned from the sun (`shade`, over nought). */
+ export const hangsWithin = (l: number, g: number, cut = 0, shade = 0): number => within(HANGS, l, g * (1 + 0.25 * Math.max(0, shade)), cut);
++/**
++ * WHO LIES ON A STEEP SLOPE, in the order they take the ground (docs/lanes/lit-rock/BRIEF.md). `g`: how steep the hillside is, read over some 50 m; `dip`: `ribAt`; `sun`: 1 where it looks at the noon sun, -1 where it turns its back to it; `dip`: 1 in a gully, -1 on a rib;
++ * `dry`: 0 on living land, 1 on land where nothing grows.
++ * ROCK begins where soil lets go: at 0.5 on the sun's side, where it dries, cracks and washes off, at 0.75 on the other; sooner on a rib and much later in a gully, where it gathers, so rock runs in ribs from top to foot with green between them; and later on dry land, where no water carries it down. The steeper the surer.
++ * That is the ground under one's feet. A hillside is ledges and steps: read over 50 m, a third of it is steeper than 0.5 where it falls by 0.4 (measured: Temp/lit-rock/fine.cjs), and from that third on it is told as rock, in one piece, and
++ * not as wood with specks in it. In shade roots hold what lies between, so there it takes half of it over 0.75: that is where it falls by 0.65. `sunny` and `shaded` are those two.
++ */
++export const BARE = { sunny: 0.4, shaded: 0.65, gully: 0.2, rib: 0.1, dry: 0.06, most: 0.92 } as const;
++export const bareFrom = (sun: number, dip = 0, dry = 0): number => (BARE.sunny + BARE.shaded) / 2 - ((BARE.shaded - BARE.sunny) / 2) * sun + (dip > 0 ? BARE.gully : BARE.rib) * dip + BARE.dry * dry;
++/** `edge`: how far to each side of that border a sample holds some of both. */
++export const bareAt = (g: number, sun: number, dip: number, dry: number, edge: number): number => { const at = bareFrom(sun, dip, dry); return BARE.most * smooth(at - edge, at + edge, g); };
++/** WOOD hangs on what is too steep to be grazed or to burn: from 0.18 on in the shade; on the sun's side only from 0.33, with meadow under it, and past 0.6 it finds no hold there. */
++export const hangsAt = (g: number, sun: number): number => { const s = Math.max(0, sun), a = 0.1 + 0.15 * s; return smooth(a, a + 0.16, g) * (1 - 0.8 * s * smooth(0.45, 0.6, g)); };
+ const dug = (T: readonly (readonly number[])[], l: number, g: number): number => {
+   const x = Math.log(clamp(g, DUG_SLOPES[0], DUG_SLOPES[DUG_SLOPES.length - 1])); let k = 0; while (k < DUG_SLOPES.length - 2 && x > Math.log(DUG_SLOPES[k + 1])) k += 1;
+   const a = Math.log(DUG_SLOPES[k]), t = (x - a) / (Math.log(DUG_SLOPES[k + 1]) - a), R = T[clamp(l, 2, 4) - 2]; return R[k] + (R[k + 1] - R[k]) * t;
+@@ -67,6 +82,26 @@ const odds = (p: number): number => Math.log((p + 1e-5) / (1 - p + 1e-5));
+ /** A lead that can't run away: near nought itself, never over `most`. */
+ const held = (v: number, most: number): number => most * Math.tanh(v / most);
+ 
++/**
++ * HOW A HILLSIDE FALLS at sample `c`, for whoever lies on it: over 48 m, and with half that weight over 97, so that one step in it makes no face and a face is one piece. (6 m of ground can be a bump: level 7 reads as far as level 6 does. Over 97 m
++ * alone, on level 5, a hillside is told flatter: `FLATTER`. By more and with a wide edge the sum over many places would come out to the part, but then every smooth hill gets some rock that no finer level can find a place for, and it lies there as scraps: so level 5 says rather too little, and the finer walls come on top.) Into `FALL`: to the right, up.
++ */
++const FALL = [0, 0], FLATTER = 1.15;
++function fallAt(h: Float32Array, c: number, l: number, step: number): number {
++  const e = l < 7 ? 1 : 4, x = c % RAST, y = (c / RAST) | 0, far = l > 5 && x >= 2 * e && y >= 2 * e && x < RAST - 2 * e && y < RAST - 2 * e, a = 2 * e, m = l === 5 ? FLATTER : 1; let u = (h[c + e] - h[c - e]) / (2 * e * step), v = (h[c + e * RAST] - h[c - e * RAST]) / (2 * e * step);
++  if (far && u * u + v * v > 0.33 * 0.33) { /* (a step that lies back by itself is no face, however steep it is round it) */ u = (2 * u + (h[c + a] - h[c - a]) / (2 * a * step)) / 3; v = (2 * v + (h[c + a * RAST] - h[c - a * RAST]) / (2 * a * step)) / 3; }
++  FALL[0] = u * m; FALL[1] = v * m; return Math.sqrt(u * u + v * v) * m;
++}
++/**
++ * RIB OR GULLY, for the slope read last (`FALL`): -1 on a rib, 1 in a gully: how a place lies against the ground some 50 m to both sides of it ALONG the wall, there and as far up and down it, so that a rib is one from top to foot.
++ */
++function ribAt(h: Float32Array, c: number, l: number, step: number): number {
++  const n = l === 5 ? 1 : l === 6 ? 2 : 8, m = Math.sqrt(FALL[0] * FALL[0] + FALL[1] * FALL[1]); if (m < 1e-6) return 0;
++  const x0 = c % RAST, y0 = (c / RAST) | 0, ux = (FALL[0] / m) * n, uy = (FALL[1] / m) * n; let sum = 0, all = 0;
++  const at = (x: number, y: number): number => h[Math.min(RAST - 1, Math.max(0, Math.round(y))) * RAST + Math.min(RAST - 1, Math.max(0, Math.round(x)))];
++  for (let k = -1; k <= 1; k += 1) { const x = x0 + k * ux, y = y0 + k * uy, much = k === 0 ? 2 : 1; sum += much * ((at(x - uy, y + ux) + at(x + uy, y - ux)) / 2 - at(x, y)); all += much; }
++  return Math.tanh(sum / all / (0.05 * n * step));
++}
+ /** `where`: only there (`mixed`). */
+ export function leadsOf(o: Land, where: Uint8Array | null = null): Float32Array {
+   const { l, step, h, up } = o, out = new Float32Array(WIDE * WIDE * LAND_KINDS), wants = new Float32Array(WIDE * WIDE);
+@@ -75,7 +110,9 @@ export function leadsOf(o: Land, where: Uint8Array | null = null): Float32Array
+     const gx = (h[c + 1] - h[c - 1]) / (2 * step), gy = (h[c + RAST] - h[c - RAST]) / (2 * step), g = Math.sqrt(gx * gx + gy * gy);
+     const round = (h[c + 3] + h[c - 3] + h[c + 3 * RAST] + h[c - 3 * RAST]) / 4 - h[c], dip = Math.tanh(round / (step * 0.18)), shade = clamp(-(gx * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + gy * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) * 4, -1, 1), low = 1 - smooth(1, 26, up[c]), flat = o.flat[w], heat = o.heat[w];
+     const white = whiteWithin(-9 - heat + 1.5 * shade * smooth(0.03, 0.2, g), g, step), rock = Math.min(0.9, steepWithin(l, g, o.cut[w]) + o.gorge[w]) * (1 - 0.7 * white), soil = Math.min(0.9, soilWithin(l, g, o.cut[w]) + SOIL_BESIDE * o.gorge[w]) * (1 - white);
+-    out[k + K.ROCK] = odds(clamp(rock - 0.25 * Math.max(0, dip) * rock, 0, 0.999)); out[k + K.SCREE] = out[k + K.ROCK] - 0.7; out[k + K.SOIL] = odds(clamp(soil, 0, 0.999));
++    // (From 97 m a sample down a wall is told outright, `wallsOf`; what rock the parent has over that goes where the same law comes next: so a face grows a little wider, and nothing is strewn thinly over a hillside.)
++    if (l >= WALLS_FROM) { const hill = fallAt(h, c, l, step), sun = (FALL[0] * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + FALL[1] * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) / Math.max(1e-6, hill); out[k + K.ROCK] = held((hill - bareFrom(sun, ribAt(h, c, l, step))) / (l === 5 ? 0.06 : 0.02), 9); }
++    else out[k + K.ROCK] = odds(clamp(rock - 0.25 * Math.max(0, dip) * rock, 0, 0.999)); out[k + K.SCREE] = l < 6 ? out[k + K.ROCK] - 0.7 : 6 * smooth(0.18, 0.3, g) - 5 * smooth(0.55, 0.75, g) - 3; /* (a fan lies back) */ out[k + K.SOIL] = odds(clamp(soil, 0, 0.999));
+     out[k + K.SNOW] = odds(white); out[k + K.ICE] = 0;
+     // A wood keeps to slopes, hollows and shade, off the river's flat, and where the soil is better or no fire was; the more a level can hold, the plainer.
+     wants[w] = 0.5 * smooth(0.05, 0.4, g) + 0.12 * low * (1 - smooth(0.02, 0.1, g)) - 0.75 * (1 - smooth(0.55, 1.05, flat)) + 0.12 * dip + 0.07 * shade * smooth(0.02, 0.15, g) + o.soil[w];
+@@ -108,19 +145,51 @@ export function wetnessOf(l: number, water: number, g: number, faces: number, fa
+ const WALL = 0.05;
+ /** ...and one of which so much is too steep to graze carries its wood by itself. */
+ const HANG = 0.25;
+-export const WALLS_FROM = 5;
+-/** `alive` (WIDE by WIDE): how much of the ground round a sample is living land by the parent, 0 to 1. Rock, bare soil, broadleaf and needle wood, one after another. */
++/**
++ * RUBBLE LIES UNDER A FACE, where the slope lies back: a fan at the foot of each gully, as long as the face over it is high and at the most some 150 m, narrow above and broad below, with gaps between. No face over it, no rubble. Told once, at 24 m a
++ * sample (`FANS`); the finer level is dealt it. `from`, `full`: how steep the ground must be to hold it, `last`, `none`: and where stones roll on; `long`: how many samples at the most. `ofRock`: how much of it there is for each part of rock, for the far land, which sees no fan (measured: Temp/lit-rock/amounts.cjs).
++ */
++export const RUBBLE = { from: 0.24, full: 0.29, last: 0.52, none: 0.6, long: 6, most: 0.85, ofRock: 0.18 } as const;
++const FANS = 6;
++/** `alive` (WIDE by WIDE): how much of the ground round a sample is living land by the parent, 0 to 1. Rock, bare soil, broadleaf wood, needle wood and rubble, one after another. */
+ export function wallsOf(o: Land, alive: Float32Array | null = null): Uint8Array | null {
+   if (o.l < WALLS_FROM) return null;
+-  const n = WIDE * WIDE, out = new Uint8Array(4 * n);
++  const n = WIDE * WIDE, out = new Uint8Array(5 * n), { h, step } = o;
++  const edge = o.l === 5 ? 0.06 : 0.02, slopeAt = (c: number): number => fallAt(h, c, o.l, step);
++  /** ...for the slope read last, `sun` as `bareFrom` has it. */
++  const sunAt = (x: number, y: number, g: number): number => (FALL[0] * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + FALL[1] * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) / Math.max(1e-6, g);
++  const dipAt = (c: number): number => ribAt(h, c, o.l, step); /* (for the slope read last) */
++  const face = new Float32Array(n), own = (c: number): number => { const e = o.l < 7 ? 1 : 4; return Math.hypot(h[c + e] - h[c - e], h[c + e * RAST] - h[c - e * RAST]) / (2 * e * step); };
++  for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) {
++    const w = y * WIDE + x, c = (y + 4) * RAST + x + 4, g = slopeAt(c); if (g < 0.1) continue;
++    face[w] = bareAt(g, sunAt(x, y, g), dipAt(c), 1 - (alive === null ? 1 : alive[w]), edge);
++  }
++  // FEW AND LARGE, AND ROCK RUNS: whether a place is face is said by what lies up and down the slope from it (some 60 m each way) and a little to its sides: over a quarter of it, for a rib is narrow; so ribs hang together from top to foot, a crumb goes and a hole closes. (The edge is a sample wide and no less, or a finer level could only follow the squares of this one.) Never on ground that lies back by itself.
++  if (o.l > 5) { const was = face.slice(), far = o.l === 6 ? 3 : 5, by = o.l === 6 ? 1 : 2, aside = o.l === 6 ? 0.8 : 2.4, get = (u: number, v: number): number => was[Math.min(WIDE - 1, Math.max(0, Math.round(v))) * WIDE + Math.min(WIDE - 1, Math.max(0, Math.round(u)))];
++    for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) { const w = y * WIDE + x, c = (y + 4) * RAST + x + 4, g = slopeAt(c); if (g < 0.2 || own(c) < 0.33) { face[w] = 0; continue; } const ux = (FALL[0] / g) * by, uy = (FALL[1] / g) * by, vx = (-FALL[1] / g) * aside, vy = (FALL[0] / g) * aside; let sum = 0, all = 0;
++      for (let k = -far; k <= far; k += 1) { const much = far + 1 - Math.abs(k), a = x + k * ux, b = y + k * uy; sum += much * (2 * get(a, b) + get(a + vx, b + vy) + get(a - vx, b - vy)); all += 4 * much; } face[w] = BARE.most * smooth(0.05, 0.5, sum / all); } }
+   for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) {
+-    const w = y * WIDE + x, c = (y + 4) * RAST + x + 4, gx = (o.h[c + 1] - o.h[c - 1]) / (2 * o.step), gy = (o.h[c + RAST] - o.h[c - RAST]) / (2 * o.step), g = Math.sqrt(gx * gx + gy * gy), white = g > 0.95 ? 0 : whiteWithin(-9 - o.heat[w], g, o.step), rock = steepWithin(o.l, g, o.cut[w]) * (1 - 0.7 * white), soil = soilWithin(o.l, g, o.cut[w]) * (1 - white);
+-    if (rock + soil >= WALL) { out[w] = Math.round(rock * WHOLE); out[n + w] = Math.round(soil * WHOLE); }
+-    // (Wood hangs on what is steep and not bare, off the flat a river has worn.)
+-    if (alive !== null && alive[w] > 0) {
+-      const shade = clamp(-(gx * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + gy * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) * 4, -1, 1), hill = o.l < 7 ? g : Math.hypot(o.h[c + 4] - o.h[c - 4], o.h[c + 4 * RAST] - o.h[c - 4 * RAST]) / (8 * o.step), /* (6 m of it can be a bump; it is the hillside that is too steep) */ hangs = hangsWithin(o.l, hill, o.cut[w], shade) * alive[w] * (1 - white) * smooth(0.55, 1.05, o.flat[w]);
+-      if (hangs >= HANG) out[(o.heat[w] < 7 ? 3 * n : 2 * n) + w] = Math.floor(hangs * (WHOLE - out[w] - out[n + w]));
++    const w = y * WIDE + x, g = slopeAt((y + 4) * RAST + x + 4); if (g < 0.1) { face[w] = 0; continue; }
++    const white = g > 0.95 ? 0 : whiteWithin(-9 - o.heat[w], g, step), rock = face[w] * (1 - 0.7 * white), soil = Math.min(1 - rock, 0.35 * soilWithin(o.l, g, o.cut[w])) * (1 - white);
++    face[w] = rock; if (rock + soil >= WALL) { out[w] = Math.round(rock * WHOLE); out[n + w] = Math.round(soil * WHOLE); }
++  }
++  if (o.l === FANS) for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) {
++    const w = y * WIDE + x; if (face[w] > 0.5) continue; const c = (y + 4) * RAST + x + 4, g = slopeAt(c), holds = smooth(RUBBLE.from, RUBBLE.full, g) * (1 - smooth(RUBBLE.last, RUBBLE.none, g)); if (holds <= 0) continue;
++    // Up the slope, a sample at a time: is there a face, how far up, and how high is it?
++    let u = x, v = y, far = 0, high = 0, foot = -1;
++    for (let t = 1; t <= 2 * RUBBLE.long; t += 1) {
++      const a = Math.round(u), b = Math.round(v), m = slopeAt((b + 4) * RAST + a + 4); if (m < 1e-3) break; u += FALL[0] / m; v += FALL[1] / m; const p = Math.round(u), q = Math.round(v); if (p < 0 || q < 0 || p >= WIDE || q >= WIDE) break;
++      if (face[q * WIDE + p] > 0.5) { if (foot < 0) { foot = q * WIDE + p; far = t; } high += 1; } else if (foot >= 0 || t >= RUBBLE.long) break;
+     }
++    if (foot < 0 || far > high * 1.5 || h[((foot / WIDE | 0) + 4) * RAST + (foot % WIDE) + 4] <= h[c]) continue;
++    const footAt = ((foot / WIDE | 0) + 4) * RAST + (foot % WIDE) + 4; slopeAt(footAt); const above = dipAt(footAt); slopeAt(c); const fan = 0.55 * above + 0.35 * dipAt(c) + 0.6 * (far / Math.min(RUBBLE.long, high * 1.5)) - 0.12, much = RUBBLE.most * holds * smooth(-0.05, 0.12, fan);
++    if (much > 0.02) out[4 * n + w] = Math.min(WHOLE - out[w] - out[n + w], Math.round(much * WHOLE));
++  }
++  // (Wood hangs on what is steep and not bare, off the flat a river has worn. Close under the border of a face it is dealt, like all else: what rock the parent has besides goes there, and in a sample already full of wood it would be scraps.)
++  for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) {
++    const w = y * WIDE + x, live = alive === null ? 1 : alive[w]; if (live === 0) continue; const g = slopeAt((y + 4) * RAST + x + 4); if (g < 0.1) continue;
++    const white = g > 0.95 ? 0 : whiteWithin(-9 - o.heat[w], g, step), sun = sunAt(x, y, g), under = bareFrom(sun, dipAt((y + 4) * RAST + x + 4), 1 - live) - g, hangs = o.l > 5 && under > 0 && under < 0.12 ? 0 : hangsAt(g, sun) * live * (1 - white) * smooth(0.55, 1.05, o.flat[w]);
++    if (hangs >= HANG) out[(o.heat[w] < 7 ? 3 * n : 2 * n) + w] = Math.floor(hangs * (WHOLE - out[w] - out[n + w] - out[4 * n + w]));
+   }
+   return out;
+ }
+diff --git a/app/lib/backdrops/starfieldplus/terrain/grown/shares.ts b/app/lib/backdrops/starfieldplus/terrain/grown/shares.ts
+index 182ec42f6..499169018 100644
+--- a/app/lib/backdrops/starfieldplus/terrain/grown/shares.ts
++++ b/app/lib/backdrops/starfieldplus/terrain/grown/shares.ts
+@@ -86,16 +86,16 @@ export function wholeOf(parts: ArrayLike<number>, sum: number, out: Int32Array):
+ 
+ /**
+  * DEALT OUT. `parent`: its shares (SIDE by SIDE by MANY); (px, py): the parent's sample on which this square's sample 0 lies. `leads`: WIDE by WIDE by LAND_KINDS, the first sample being -REACH: how far each kind leads there by the child's own causes, as a
+- * logarithm (nought: no better and no worse than elsewhere). `water`: WIDE by WIDE, 0 land, or the kind of water (FRESH, SEA) that fills the sample. `walls`: four times WIDE by WIDE, how many parts of a sample are rock, bare soil, broadleaf and needle wood by its own height (nought: not a wall). Out come SIDE by SIDE by MANY parts, the same whichever of two neighbours asks.
++ * logarithm (nought: no better and no worse than elsewhere). `water`: WIDE by WIDE, 0 land, or the kind of water (FRESH, SEA) that fills the sample. `walls`: five times WIDE by WIDE, how many parts of a sample are rock, bare soil, broadleaf wood, needle wood and rubble by its own height (nought: not a wall). Out come SIDE by SIDE by MANY parts, the same whichever of two neighbours asks.
+  */
+ export function deal(parent: Uint8Array, px: number, py: number, leads: Float32Array, water: Uint8Array, told: Told = toldNothing(), outright: Uint8Array = OUTRIGHT, walls: Uint8Array | null = null): Uint8Array {
+   // (Most kinds are nowhere near: only those the parent has round here are reckoned with. `act`: which they are; rock, stones, soil and meadow by their place among them, -1 where they aren't.)
+-  const here = new Uint8Array(LAND_KINDS); here[K.MEADOW] = 1; if (walls !== null) { here[K.ROCK] = 1; here[K.SOIL] = 1; here[K.BROAD] = 1; here[K.NEEDLE] = 1; }
++  const here = new Uint8Array(LAND_KINDS); here[K.MEADOW] = 1; if (walls !== null) { here[K.ROCK] = 1; here[K.SCREE] = 1; here[K.SOIL] = 1; here[K.BROAD] = 1; here[K.NEEDLE] = 1; }
+   for (let y = Math.max(0, py); y < Math.min(SIDE, py + 41); y += 1) for (let x = Math.max(0, px); x < Math.min(SIDE, px + 41); x += 1) for (let q = 0, o = (y * SIDE + x) * MANY; q < LAND_KINDS; q += 1) if (parent[o + q] > 0) here[q] = 1;
+   const act: number[] = []; for (let q = 0; q < LAND_KINDS; q += 1) if (here[q] === 1) act.push(q);
+   const iRock = act.indexOf(K.ROCK), iScree = act.indexOf(K.SCREE), iSoil = act.indexOf(K.SOIL), iMeadow = act.indexOf(K.MEADOW), iBroad = act.indexOf(K.BROAD), iNeedle = act.indexOf(K.NEEDLE), own = act.map((q) => outright[q]);
+   const L = act.length, out = new Uint8Array(SIDE * SIDE * MANY), weight = new Float64Array(WIDE * WIDE * L), nought = new Float64Array(BLOCKS * BLOCKS * L), sum = new Float64Array(L);
+-  const W2 = WIDE * WIDE, isWall = (w: number): boolean => walls !== null && walls[w] + walls[W2 + w] > 0, hung = (w: number): number => (walls === null ? 0 : walls[2 * W2 + w] + walls[3 * W2 + w]), roomOf = (w: number): number => (walls === null ? WHOLE : WHOLE - walls[w] - walls[W2 + w] - hung(w));
++  const W2 = WIDE * WIDE, isWall = (w: number): boolean => walls !== null && walls[w] + walls[W2 + w] > 0, loose = (w: number): number => (walls === null ? 0 : walls[4 * W2 + w]), hung = (w: number): number => (walls === null ? 0 : walls[2 * W2 + w] + walls[3 * W2 + w]), roomOf = (w: number): number => (walls === null ? WHOLE : WHOLE - walls[w] - walls[W2 + w] - loose(w) - hung(w));
+   const above = (bx: number, by: number): number => ((py + by + EDGE) * SIDE + px + bx + EDGE) * MANY;
+   // What the parent says, gone over evenly, times how the child's causes lean. (`alone`: the one kind there is at a sample, and 1: nothing to weigh there.)
+   const alone = new Uint8Array(W2);
+@@ -109,6 +109,7 @@ export function deal(parent: Uint8Array, px: number, py: number, leads: Float32A
+       weight[k + q] = said > 0 ? (own[q] === 1 ? WHOLE : said) * Math.exp(leads[k0 + e]) : 0;
+     }
+     if (isWall(y * WIDE + x)) { weight[k + iRock] = 0; if (iScree >= 0) weight[k + iScree] = 0; weight[k + iSoil] = 0; }
++    if (loose(y * WIDE + x) > 0) weight[k + iScree] = 0;
+     if (hung(y * WIDE + x) > 0) { weight[k + iBroad] = 0; weight[k + iNeedle] = 0; }
+     let many = 0, last = 0; for (let q = 0; q < L; q += 1) if (weight[k + q] > 0) { many += 1; last = q; }
+     if (many === 1) alone[y * WIDE + x] = last + 1;
+@@ -132,13 +133,13 @@ export function deal(parent: Uint8Array, px: number, py: number, leads: Float32A
+   for (let round = 0; round < 2; round += 1) {
+     const next = Float64Array.from(nought);
+     for (let by = round; by < BLOCKS - round; by += 1) for (let bx = round; bx < BLOCKS - round; bx += 1) {
+-      sum.fill(0); let places = 0, land = 0, rock = 0, soil = 0, broad = 0, needle = 0;
+-      for (let j = 0; j < 4; j += 1) for (let i = 0; i < 4; i += 1) if (partsAt(bx * 4 + i, by * 4 + j, round > 0)) { places += 1; if (walls !== null) { const w = (by * 4 + j) * WIDE + bx * 4 + i; rock += walls[w]; soil += walls[W2 + w]; broad += walls[2 * W2 + w]; needle += walls[3 * W2 + w]; } for (let q = 0; q < L; q += 1) sum[q] += one[q]; }
++      sum.fill(0); let places = 0, land = 0, rock = 0, soil = 0, broad = 0, needle = 0, scree = 0;
++      for (let j = 0; j < 4; j += 1) for (let i = 0; i < 4; i += 1) if (partsAt(bx * 4 + i, by * 4 + j, round > 0)) { places += 1; if (walls !== null) { const w = (by * 4 + j) * WIDE + bx * 4 + i; rock += walls[w]; soil += walls[W2 + w]; broad += walls[2 * W2 + w]; needle += walls[3 * W2 + w]; scree += walls[4 * W2 + w]; } for (let q = 0; q < L; q += 1) sum[q] += one[q]; }
+       const p = above(bx + FIRST, by + FIRST), n = (by * BLOCKS + bx) * L;
+       for (let q = 0; q < L; q += 1) land += parent[p + act[q]];
+       if (places === 0 || land === 0) continue;
+       for (let q = 0; q < L; q += 1) {
+-        const to = Math.max(0, (parent[p + act[q]] / land) * WHOLE * places - (q === iRock ? rock : q === iSoil ? soil : q === iBroad ? broad : q === iNeedle ? needle : 0));
++        const to = Math.max(0, (parent[p + act[q]] / land) * WHOLE * places - (q === iRock ? rock : q === iSoil ? soil : q === iBroad ? broad : q === iNeedle ? needle : q === iScree ? scree : 0));
+         const most = own[q] === 1 ? BOUND : 12; next[n + q] = Math.min(most, Math.max(-most, nought[n + q] + Math.log((to + 0.001 * WHOLE) / (sum[q] + 0.001 * WHOLE))));
+       }
+     }
+@@ -147,7 +148,7 @@ export function deal(parent: Uint8Array, px: number, py: number, leads: Float32A
+   // COUNTED OUT, block by block: what the even nought left over is put right among the sixteen themselves.
+   const want = new Float64Array(16 * L), full = new Int32Array(16), dry = new Uint8Array(16), total = new Int32Array(L), units = new Uint8Array(16 * L), share = new Float64Array(L);
+   for (let by = 2; by < BLOCKS - 2; by += 1) for (let bx = 2; bx < BLOCKS - 2; bx += 1) {
+-    let places = 0, land = 0, hit = false, rock = 0, soil = 0, broad = 0, needle = 0, room = 0;
++    let places = 0, land = 0, hit = false, rock = 0, soil = 0, broad = 0, needle = 0, scree = 0, room = 0;
+     const p = above(bx + FIRST, by + FIRST), n = (by * BLOCKS + bx) * L;
+     for (let q = 0; q < L; q += 1) land += parent[p + act[q]];
+     want.fill(0);
+@@ -155,7 +156,7 @@ export function deal(parent: Uint8Array, px: number, py: number, leads: Float32A
+       const x = bx * 4 + (c & 3), y = by * 4 + (c >> 2);
+       dry[c] = water[y * WIDE + x] !== 0 ? 0 : 1; full[c] = dry[c] === 0 ? 0 : roomOf(y * WIDE + x);
+       if (dry[c] === 0) continue;
+-      places += 1; room += full[c]; if (walls !== null) { rock += walls[y * WIDE + x]; soil += walls[W2 + y * WIDE + x]; broad += walls[2 * W2 + y * WIDE + x]; needle += walls[3 * W2 + y * WIDE + x]; }
++      places += 1; room += full[c]; if (walls !== null) { rock += walls[y * WIDE + x]; soil += walls[W2 + y * WIDE + x]; broad += walls[2 * W2 + y * WIDE + x]; needle += walls[3 * W2 + y * WIDE + x]; scree += walls[4 * W2 + y * WIDE + x]; }
+       if (partsAt(x, y, true)) want.set(one, c * L);
+     }
+     const inside = bx >= 3 && by >= 3 && bx < BLOCKS - 4 && by < BLOCKS - 4;
+@@ -163,13 +164,13 @@ export function deal(parent: Uint8Array, px: number, py: number, leads: Float32A
+     for (let q = 0; q < L; q += 1) { if (land > 0) share[q] = parent[p + act[q]]; else { share[q] = 0; for (let c = 0; c < 16; c += 1) share[q] += want[c * L + q]; } if (own[q] === 1 && nought[n + q] >= BOUND && parent[p + act[q]] > 0) hit = true; }
+     if (places > 0 && land === 0 && !share.some((v) => v > 0)) share[iMeadow] = 1;
+     // (Off the parent's share first: what its walls hold by themselves.)
+-    if (rock + soil + broad + needle > 0 && places > 0) {
++    if (rock + soil + broad + needle + scree > 0 && places > 0) {
+       let all = 0, more = 0; for (let q = 0; q < L; q += 1) all += share[q];
+       for (let q = 0; q < L; q += 1) share[q] *= (WHOLE * places) / all;
+       // (Of the two woods either makes up for the other: the parent's needle wood may hang as broadleaf lower down.)
+       const wood = share[iBroad] + share[iNeedle], hangs = broad + needle, stays = wood > 0 ? Math.max(0, wood - hangs) / wood : 0;
+-      more = Math.max(0, rock - share[iRock]) + Math.max(0, soil - share[iSoil]) + Math.max(0, hangs - wood);
+-      share[iRock] = Math.max(0, share[iRock] - rock); share[iSoil] = Math.max(0, share[iSoil] - soil); share[iBroad] *= stays; share[iNeedle] *= stays;
++      more = Math.max(0, rock - share[iRock]) + Math.max(0, soil - share[iSoil]) + (scree > 0 ? Math.max(0, scree - share[iScree]) : 0) + Math.max(0, hangs - wood);
++      share[iRock] = Math.max(0, share[iRock] - rock); share[iSoil] = Math.max(0, share[iSoil] - soil); if (scree > 0) share[iScree] = Math.max(0, share[iScree] - scree); share[iBroad] *= stays; share[iNeedle] *= stays;
+       if (inside && more > 0) { told.walls += 1; told.more += more; } if (!share.some((v) => v > 0)) share[iMeadow] = 1;
+     }
+     if (inside) { told.blocks += 1; if (hit) told.bound += 1; if (places !== land) told.water += 1; }
+@@ -189,7 +190,7 @@ export function deal(parent: Uint8Array, px: number, py: number, leads: Float32A
+       const o = (y * SIDE + x) * MANY;
+       const w = (by * 4 + (c >> 2)) * WIDE + bx * 4 + (c & 3);
+       if (dry[c] === 0) out[o + water[w]] = WHOLE;
+-      else { for (let q = 0; q < L; q += 1) out[o + act[q]] = units[c * L + q]; if (walls !== null) { out[o + K.ROCK] += walls[w]; out[o + K.SOIL] += walls[W2 + w]; out[o + K.BROAD] += walls[2 * W2 + w]; out[o + K.NEEDLE] += walls[3 * W2 + w]; } }
++      else { for (let q = 0; q < L; q += 1) out[o + act[q]] = units[c * L + q]; if (walls !== null) { out[o + K.ROCK] += walls[w]; out[o + K.SOIL] += walls[W2 + w]; out[o + K.BROAD] += walls[2 * W2 + w]; out[o + K.NEEDLE] += walls[3 * W2 + w]; out[o + K.SCREE] += walls[4 * W2 + w]; } }
+     }
+   }
+   return out;
+diff --git a/app/lib/backdrops/starfieldplus/terrain/grown/steep-table.ts b/app/lib/backdrops/starfieldplus/terrain/grown/steep-table.ts
+index ec994801d..1f9d4f2a7 100644
+--- a/app/lib/backdrops/starfieldplus/terrain/grown/steep-table.ts
++++ b/app/lib/backdrops/starfieldplus/terrain/grown/steep-table.ts
+@@ -1,6 +1,7 @@
+ /**
+  * THE LAND'S RECORD: how much of a sample is bare rock, and how much bare soil, once it is grown to the finest: by its level (2 to 7), by the water that cuts it (`WATERS` in leads.ts), by its slope. Measured, not made up:
+  * `Temp/land-record/sample.cjs` grew the ground, `fit.cjs --write` wrote this file. Learnt on desert:2, desert:2, desert:5, desert:5, ocean:1, ocean:1, ocean:2, ocean:2, temperate:0, temperate:0, temperate:11, temperate:11, temperate:3, temperate:3, temperate:6, temperate:6; tried on desert:0, desert:0, ocean:4, ocean:4, temperate:2, temperate:2, temperate:7, temperate:7.
++ * ROCKS, SOILS and HANGS are summed by the law of leads.ts (`bareAt`, `hangsAt`) over the same grown ground, a mean over all the ways a slope may look: `Temp/lit-rock/fit.cjs --write`.
+  */
+ export const STEEP_BINS = 16;
+ /** The slopes of the first and the last column, metres to a metre; between them even in their logarithm. */
+@@ -8,99 +9,99 @@ export const STEEP_FROM = 0.002;
+ export const STEEP_TO = 2.5;
+ export const ROCKS: readonly (readonly (readonly number[])[])[] = [
+   [
+-    [0, 0, 0.0001, 0.0004, 0.0018, 0.0049, 0.0078, 0.0114, 0.0157, 0.0192, 0.0305, 0.0757, 0.0757, 0.0757, 0.0757, 0.0757],
+-    [0, 0.0001, 0.0003, 0.0005, 0.0021, 0.0064, 0.0122, 0.0202, 0.0202, 0.0202, 0.0305, 0.0757, 0.0757, 0.0757, 0.0757, 0.0757],
+-    [0, 0, 0.0002, 0.0004, 0.0013, 0.0037, 0.007, 0.0114, 0.0159, 0.0194, 0.0305, 0.0757, 0.0757, 0.0757, 0.0757, 0.0757],
++    [0, 0, 0, 0.0002, 0.0015, 0.0052, 0.009, 0.0147, 0.0226, 0.0289, 0.0503, 0.1573, 0.1573, 0.1573, 0.1573, 0.1573],
++    [0, 0, 0.0001, 0.0003, 0.0023, 0.0085, 0.0188, 0.0336, 0.0335, 0.0335, 0.0503, 0.1573, 0.1573, 0.1573, 0.1573, 0.1573],
++    [0, 0, 0.0001, 0.0002, 0.0011, 0.0039, 0.0081, 0.0149, 0.0231, 0.0293, 0.0503, 0.1573, 0.1573, 0.1573, 0.1573, 0.1573],
+   ],
+   [
+-    [0, 0, 0.0001, 0.0004, 0.0012, 0.003, 0.0051, 0.0079, 0.0128, 0.0222, 0.0373, 0.0583, 0.0836, 0.0962, 0.0962, 0.0962],
+-    [0, 0.0001, 0.0003, 0.0014, 0.0042, 0.0086, 0.0132, 0.0201, 0.0322, 0.0426, 0.0531, 0.0626, 0.0829, 0.0962, 0.0962, 0.0962],
+-    [0, 0.0001, 0.0003, 0.0004, 0.0006, 0.0014, 0.0034, 0.0074, 0.0149, 0.0255, 0.0406, 0.0596, 0.0832, 0.0962, 0.0962, 0.0962],
++    [0, 0, 0.0001, 0.0004, 0.001, 0.0027, 0.0049, 0.0084, 0.0161, 0.0341, 0.0647, 0.1096, 0.1645, 0.1853, 0.1853, 0.1853],
++    [0, 0, 0.0001, 0.0011, 0.0045, 0.0104, 0.0175, 0.0293, 0.0536, 0.0757, 0.0984, 0.1192, 0.1631, 0.1853, 0.1853, 0.1853],
++    [0, 0.0001, 0.0002, 0.0002, 0.0004, 0.0013, 0.0033, 0.0086, 0.0205, 0.0408, 0.0718, 0.1124, 0.1638, 0.1853, 0.1853, 0.1853],
+   ],
+   [
+-    [0, 0, 0.0001, 0.0002, 0.0006, 0.0016, 0.003, 0.0056, 0.0112, 0.0228, 0.0451, 0.0809, 0.1192, 0.1555, 0.168, 0.1679],
+-    [0, 0.0001, 0.0003, 0.0009, 0.0022, 0.0051, 0.009, 0.0139, 0.0203, 0.0299, 0.0419, 0.0542, 0.0656, 0.0935, 0.1381, 0.1475],
+-    [0, 0, 0.0001, 0.0002, 0.0006, 0.002, 0.0031, 0.0045, 0.0096, 0.0224, 0.0448, 0.0785, 0.1126, 0.1436, 0.1567, 0.1565],
++    [0, 0, 0, 0.0001, 0.0004, 0.0011, 0.0022, 0.0048, 0.0121, 0.0315, 0.0764, 0.1586, 0.2519, 0.3449, 0.3773, 0.3769],
++    [0, 0, 0.0001, 0.0005, 0.0014, 0.0041, 0.0085, 0.0151, 0.0246, 0.0426, 0.0703, 0.1003, 0.1273, 0.193, 0.3018, 0.3194],
++    [0, 0, 0, 0.0001, 0.0003, 0.0015, 0.002, 0.0031, 0.0098, 0.0309, 0.0757, 0.1533, 0.2367, 0.3157, 0.3487, 0.3483],
+   ],
+   [
+-    [0, 0, 0, 0.0001, 0.0002, 0.0006, 0.0013, 0.0028, 0.0064, 0.0157, 0.0362, 0.0734, 0.1234, 0.1829, 0.2556, 0.3228],
+-    [0, 0, 0, 0.0001, 0.0004, 0.0009, 0.0016, 0.0025, 0.0047, 0.0093, 0.0167, 0.0373, 0.0886, 0.1686, 0.2536, 0.3228],
+-    [0, 0, 0, 0, 0.0001, 0.0006, 0.0029, 0.0063, 0.0135, 0.0189, 0.0358, 0.0731, 0.1233, 0.1827, 0.2556, 0.3228],
++    [0, 0, 0, 0, 0.0001, 0.0002, 0.0006, 0.0014, 0.0043, 0.0147, 0.0474, 0.128, 0.2576, 0.4155, 0.6046, 0.756],
++    [0, 0, 0, 0, 0.0001, 0.0003, 0.0005, 0.0006, 0.0016, 0.0067, 0.017, 0.0598, 0.1806, 0.3821, 0.5996, 0.756],
++    [0, 0, 0, 0, 0, 0.0002, 0.001, 0.0025, 0.0076, 0.0148, 0.045, 0.127, 0.2574, 0.4152, 0.6044, 0.756],
+   ],
+   [
+-    [0, 0, 0, 0, 0, 0, 0.0001, 0.0003, 0.0012, 0.0056, 0.024, 0.0834, 0.2109, 0.3783, 0.4135, 0.392],
+-    [0, 0, 0, 0, 0, 0, 0.0001, 0.0003, 0.0012, 0.0056, 0.024, 0.0834, 0.2109, 0.3783, 0.4135, 0.392],
+-    [0, 0, 0, 0, 0, 0, 0.0001, 0.0003, 0.0012, 0.0056, 0.024, 0.0834, 0.2109, 0.3783, 0.4135, 0.392],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0574, 0.5969, 0.92, 0.92, 0.92],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0574, 0.5969, 0.92, 0.92, 0.92],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0574, 0.5969, 0.92, 0.92, 0.92],
+   ],
+   [
+-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0001, 0.0014, 0.0202, 0.1292, 0.4749, 0.6265, 0.5294],
+-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0001, 0.0014, 0.0202, 0.1292, 0.4749, 0.6265, 0.5294],
+-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0001, 0.0014, 0.0202, 0.1292, 0.4749, 0.6265, 0.5294],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0574, 0.5969, 0.92, 0.92, 0.92],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0574, 0.5969, 0.92, 0.92, 0.92],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0574, 0.5969, 0.92, 0.92, 0.92],
+   ],
+ ];
+ export const SOILS: readonly (readonly (readonly number[])[])[] = [
+   [
+-    [0, 0, 0.0001, 0.0003, 0.0011, 0.0029, 0.0045, 0.0065, 0.009, 0.0109, 0.0173, 0.0437, 0.0437, 0.0437, 0.0437, 0.0437],
+-    [0, 0.0001, 0.0002, 0.0003, 0.0013, 0.0037, 0.0069, 0.0114, 0.0114, 0.0115, 0.0173, 0.0437, 0.0437, 0.0437, 0.0437, 0.0437],
+-    [0, 0, 0.0001, 0.0003, 0.0008, 0.0022, 0.0041, 0.0065, 0.0091, 0.011, 0.0173, 0.0437, 0.0437, 0.0437, 0.0437, 0.0437],
++    [0, 0, 0, 0.0001, 0.0003, 0.001, 0.0016, 0.0023, 0.0031, 0.0038, 0.0059, 0.0143, 0.0143, 0.0143, 0.0143, 0.0143],
++    [0, 0, 0, 0.0001, 0.0004, 0.0013, 0.0024, 0.0039, 0.0039, 0.0039, 0.0059, 0.0143, 0.0143, 0.0143, 0.0143, 0.0143],
++    [0, 0, 0, 0.0001, 0.0003, 0.0007, 0.0014, 0.0023, 0.0031, 0.0038, 0.0059, 0.0143, 0.0143, 0.0143, 0.0143, 0.0143],
+   ],
+   [
+-    [0, 0, 0.0001, 0.0003, 0.0008, 0.0018, 0.003, 0.0046, 0.0074, 0.0126, 0.0211, 0.033, 0.0474, 0.0552, 0.0552, 0.0552],
+-    [0, 0.0001, 0.0002, 0.0008, 0.0025, 0.005, 0.0075, 0.0113, 0.018, 0.0236, 0.0295, 0.035, 0.047, 0.0552, 0.0552, 0.0552],
+-    [0, 0.0001, 0.0002, 0.0002, 0.0004, 0.0009, 0.002, 0.0043, 0.0085, 0.0144, 0.0229, 0.0336, 0.0472, 0.0552, 0.0552, 0.0552],
++    [0, 0, 0, 0.0001, 0.0002, 0.0006, 0.001, 0.0016, 0.0026, 0.0043, 0.0072, 0.0111, 0.0158, 0.0183, 0.0183, 0.0183],
++    [0, 0, 0.0001, 0.0003, 0.0009, 0.0017, 0.0026, 0.0039, 0.0062, 0.0081, 0.0101, 0.0118, 0.0157, 0.0183, 0.0183, 0.0183],
++    [0, 0, 0.0001, 0.0001, 0.0001, 0.0003, 0.0007, 0.0015, 0.0029, 0.0049, 0.0078, 0.0113, 0.0157, 0.0183, 0.0183, 0.0183],
+   ],
+   [
+-    [0, 0, 0.0001, 0.0002, 0.0004, 0.001, 0.0019, 0.0034, 0.0065, 0.0129, 0.0251, 0.0451, 0.067, 0.0886, 0.0978, 0.0977],
+-    [0, 0.0001, 0.0002, 0.0005, 0.0013, 0.003, 0.0052, 0.0079, 0.0114, 0.0166, 0.023, 0.0297, 0.0363, 0.0526, 0.08, 0.0879],
+-    [0, 0, 0.0001, 0.0001, 0.0004, 0.0012, 0.0019, 0.0027, 0.0056, 0.0127, 0.0249, 0.0437, 0.0633, 0.0817, 0.0911, 0.091],
++    [0, 0, 0, 0, 0.0001, 0.0003, 0.0006, 0.0011, 0.0023, 0.0045, 0.0087, 0.0152, 0.0222, 0.0289, 0.0315, 0.0314],
++    [0, 0, 0.0001, 0.0002, 0.0004, 0.0011, 0.0019, 0.0028, 0.004, 0.0058, 0.008, 0.0102, 0.0123, 0.0175, 0.0259, 0.028],
++    [0, 0, 0, 0, 0.0001, 0.0004, 0.0007, 0.0009, 0.002, 0.0044, 0.0086, 0.0148, 0.021, 0.0267, 0.0294, 0.0293],
+   ],
+   [
+-    [0, 0, 0, 0.0001, 0.0002, 0.0004, 0.0008, 0.0018, 0.0039, 0.0091, 0.0202, 0.0403, 0.0678, 0.1024, 0.149, 0.1981],
+-    [0, 0, 0, 0.0001, 0.0003, 0.0006, 0.0011, 0.0017, 0.003, 0.0055, 0.0096, 0.0206, 0.0487, 0.0944, 0.1478, 0.1981],
+-    [0, 0, 0, 0, 0.0001, 0.0004, 0.0017, 0.0037, 0.0078, 0.0108, 0.02, 0.0401, 0.0678, 0.1023, 0.1489, 0.1981],
++    [0, 0, 0, 0, 0, 0.0001, 0.0002, 0.0006, 0.0014, 0.0033, 0.0072, 0.0139, 0.0228, 0.0336, 0.0475, 0.0612],
++    [0, 0, 0, 0, 0.0001, 0.0002, 0.0003, 0.0005, 0.001, 0.002, 0.0034, 0.0072, 0.0165, 0.031, 0.0471, 0.0612],
++    [0, 0, 0, 0, 0, 0.0001, 0.0006, 0.0013, 0.0028, 0.0039, 0.0071, 0.0139, 0.0228, 0.0336, 0.0475, 0.0612],
+   ],
+   [
+-    [0, 0, 0, 0, 0, 0.0001, 0.0001, 0.0003, 0.001, 0.0038, 0.0144, 0.0459, 0.109, 0.2105, 0.2597, 0.287],
+-    [0, 0, 0, 0, 0, 0.0001, 0.0001, 0.0003, 0.001, 0.0038, 0.0144, 0.0459, 0.109, 0.2105, 0.2597, 0.287],
+-    [0, 0, 0, 0, 0, 0.0001, 0.0001, 0.0003, 0.001, 0.0038, 0.0144, 0.0459, 0.109, 0.2105, 0.2597, 0.287],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0.0002, 0.0016, 0.0056, 0.0163, 0.0369, 0.0682, 0.08, 0.08],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0.0002, 0.0016, 0.0056, 0.0163, 0.0369, 0.0682, 0.08, 0.08],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0.0002, 0.0016, 0.0056, 0.0163, 0.0369, 0.0682, 0.08, 0.08],
+   ],
+   [
+-    [0, 0, 0, 0, 0, 0, 0, 0, 0.0001, 0.0006, 0.0021, 0.0125, 0.0752, 0.2101, 0.3228, 0.45],
+-    [0, 0, 0, 0, 0, 0, 0, 0, 0.0001, 0.0006, 0.0021, 0.0125, 0.0752, 0.2101, 0.3228, 0.45],
+-    [0, 0, 0, 0, 0, 0, 0, 0, 0.0001, 0.0006, 0.0021, 0.0125, 0.0752, 0.2101, 0.3228, 0.45],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0.0002, 0.0016, 0.0056, 0.0163, 0.0369, 0.0682, 0.08, 0.08],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0.0002, 0.0016, 0.0056, 0.0163, 0.0369, 0.0682, 0.08, 0.08],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0.0002, 0.0016, 0.0056, 0.0163, 0.0369, 0.0682, 0.08, 0.08],
+   ],
+ ];
+ /** How much of a sample is too steep to be grazed or to burn: there wood stands in a grassland's climate as well. */
+ export const HANGS: readonly (readonly (readonly number[])[])[] = [
+   [
+-    [0.0001, 0.0007, 0.0026, 0.0081, 0.0316, 0.081, 0.1232, 0.1672, 0.2095, 0.2433, 0.3449, 0.5184, 0.5184, 0.5184, 0.5184, 0.5184],
+-    [0.0002, 0.0014, 0.0051, 0.0094, 0.0332, 0.0884, 0.147, 0.2215, 0.2317, 0.2498, 0.3449, 0.5184, 0.5184, 0.5184, 0.5184, 0.5184],
+-    [0.0001, 0.0006, 0.003, 0.0083, 0.0238, 0.0616, 0.1098, 0.1645, 0.2106, 0.2446, 0.3449, 0.5184, 0.5184, 0.5184, 0.5184, 0.5184],
++    [0.0001, 0.0004, 0.0014, 0.0044, 0.0177, 0.0465, 0.0713, 0.0976, 0.1224, 0.1425, 0.204, 0.3023, 0.3023, 0.3023, 0.3023, 0.3023],
++    [0.0001, 0.0008, 0.0027, 0.0051, 0.0187, 0.0508, 0.0849, 0.1294, 0.136, 0.1469, 0.204, 0.3023, 0.3023, 0.3023, 0.3023, 0.3023],
++    [0.0001, 0.0003, 0.0016, 0.0044, 0.0133, 0.0352, 0.0634, 0.096, 0.123, 0.1433, 0.204, 0.3023, 0.3023, 0.3023, 0.3023, 0.3023],
+   ],
+   [
+-    [0.0001, 0.0006, 0.0019, 0.0063, 0.0212, 0.0527, 0.0889, 0.132, 0.1932, 0.2771, 0.3924, 0.5232, 0.6543, 0.7627, 0.7626, 0.7626],
+-    [0.0003, 0.0012, 0.0054, 0.0249, 0.0716, 0.1348, 0.1909, 0.263, 0.3568, 0.4282, 0.4909, 0.5425, 0.6476, 0.7624, 0.7626, 0.7626],
+-    [0.0006, 0.0015, 0.0048, 0.0064, 0.0113, 0.0252, 0.0573, 0.1179, 0.2067, 0.3009, 0.4132, 0.5289, 0.6513, 0.7626, 0.7626, 0.7626],
++    [0.0001, 0.0003, 0.001, 0.0034, 0.0118, 0.0299, 0.0509, 0.0762, 0.1126, 0.1626, 0.2343, 0.3236, 0.4257, 0.5234, 0.5233, 0.5233],
++    [0.0001, 0.0006, 0.0029, 0.0141, 0.0414, 0.0792, 0.1133, 0.159, 0.22, 0.2684, 0.3111, 0.3438, 0.4212, 0.5232, 0.5233, 0.5233],
++    [0.0003, 0.0008, 0.0028, 0.0036, 0.0062, 0.0141, 0.0325, 0.0682, 0.1214, 0.1787, 0.25, 0.3296, 0.4237, 0.5233, 0.5233, 0.5233],
+   ],
+   [
+-    [0.0001, 0.0003, 0.0011, 0.0036, 0.011, 0.0288, 0.0571, 0.1033, 0.1886, 0.3232, 0.4934, 0.6614, 0.7768, 0.8357, 0.8349, 0.834],
+-    [0.0005, 0.0017, 0.0066, 0.0179, 0.0447, 0.0991, 0.1658, 0.2354, 0.3126, 0.3952, 0.4583, 0.5124, 0.5555, 0.655, 0.7511, 0.7503],
+-    [0.0002, 0.0003, 0.0008, 0.003, 0.0105, 0.0373, 0.064, 0.0908, 0.1673, 0.3181, 0.4897, 0.648, 0.7498, 0.801, 0.8002, 0.7994],
++    [0.0001, 0.0002, 0.0006, 0.002, 0.0061, 0.016, 0.0319, 0.0585, 0.1097, 0.1954, 0.3129, 0.4403, 0.544, 0.6299, 0.6665, 0.6654],
++    [0.0002, 0.0009, 0.0036, 0.0098, 0.0251, 0.0573, 0.098, 0.1425, 0.1959, 0.2556, 0.3017, 0.3383, 0.3634, 0.4311, 0.5058, 0.5205],
++    [0.0001, 0.0002, 0.0004, 0.0016, 0.0059, 0.0216, 0.0362, 0.0506, 0.0961, 0.1924, 0.3112, 0.4304, 0.5184, 0.5846, 0.6175, 0.6165],
+   ],
+   [
+-    [0.0001, 0.0002, 0.0004, 0.0012, 0.0034, 0.0096, 0.024, 0.0568, 0.1349, 0.2975, 0.528, 0.738, 0.8675, 0.9259, 0.9495, 0.9627],
+-    [0.0001, 0.0001, 0.0006, 0.0025, 0.0083, 0.0185, 0.0368, 0.0615, 0.1192, 0.2045, 0.3091, 0.4523, 0.6721, 0.8664, 0.9435, 0.9627],
+-    [0, 0, 0, 0.0001, 0.0015, 0.0119, 0.0652, 0.1344, 0.243, 0.3305, 0.5225, 0.7356, 0.8669, 0.9254, 0.9492, 0.9627],
++    [0.0001, 0.0001, 0.0002, 0.0006, 0.0018, 0.0051, 0.0126, 0.0301, 0.074, 0.1748, 0.3407, 0.5244, 0.6608, 0.8623, 1, 1],
++    [0, 0.0001, 0.0003, 0.0013, 0.0043, 0.0094, 0.0187, 0.0315, 0.0633, 0.1133, 0.1825, 0.2888, 0.4679, 0.6608, 1, 1],
++    [0, 0, 0, 0, 0.0009, 0.0071, 0.0398, 0.0827, 0.1609, 0.2133, 0.3422, 0.523, 0.6602, 0.8613, 1, 1],
+   ],
+   [
+-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1873, 0.9193, 1, 1, 1, 1, 1],
+-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1873, 0.9193, 1, 1, 1, 1, 1],
+-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1873, 0.9193, 1, 1, 1, 1, 1],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0656, 0.5225, 0.9297, 0.9779, 0.1692, 0, 0],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0656, 0.5225, 0.9297, 0.9779, 0.1692, 0, 0],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0656, 0.5225, 0.9297, 0.9779, 0.1692, 0, 0],
+   ],
+   [
+-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1873, 0.9193, 1, 1, 1, 1, 1],
+-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1873, 0.9193, 1, 1, 1, 1, 1],
+-    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1873, 0.9193, 1, 1, 1, 1, 1],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0656, 0.5225, 0.9297, 0.9779, 0.1692, 0, 0],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0656, 0.5225, 0.9297, 0.9779, 0.1692, 0, 0],
++    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0.0656, 0.5225, 0.9297, 0.9779, 0.1692, 0, 0],
+   ],
+ ];
+ /** How deep the deepest cut in a sample goes under its mean height, metres; levels 2 to 5 (finer ones have their cuts as heights). */
+@@ -134,7 +135,7 @@ export const DUG: readonly (readonly number[])[] = [
+   [1.7, 11.0, 21.1, 27.6, 38.5, 38.5],
+ ];
+ export const DUG_BARE: readonly (readonly number[])[] = [
+-  [0.0002, 0.0009, 0.0022, 0.0022, 0.0022, 0.0022],
+-  [0, 0.0009, 0.0042, 0.0108, 0.0137, 0.0137],
+-  [0.0002, 0.0049, 0.0122, 0.0221, 0.0431, 0.0431],
++  [0.0003, 0.0014, 0.0035, 0.0035, 0.0035, 0.0035],
++  [0, 0.0014, 0.0066, 0.0171, 0.0217, 0.0217],
++  [0.0003, 0.0078, 0.0193, 0.035, 0.0682, 0.0682],
+ ];
+diff --git a/app/lib/backdrops/starfieldplus/terrain/round/paper-country.ts b/app/lib/backdrops/starfieldplus/terrain/round/paper-country.ts
+index ebe6945de..a975af6e1 100644
+--- a/app/lib/backdrops/starfieldplus/terrain/round/paper-country.ts
++++ b/app/lib/backdrops/starfieldplus/terrain/round/paper-country.ts
+@@ -9,6 +9,7 @@
+ import { COUNTRY_ON } from './country-switch';
+ import { GREAT } from './great-switch';
+ import { litBy } from '../ground-inks';
++import { bedOr, rockWords, rubbleOr } from './rock-words';
+ import { CORE, EDGE, RADIUS, SIDE } from './squares';
+ 
+ /** A cell covers so many metres where the country is the map's (from), where it is wholly itself (whole), and where the line's own drawing takes over, whole nodes at a time (to). (`country-switch.ts`: with the country off the line takes over where the map ends.) */
+@@ -68,7 +69,7 @@ const WIDE = [1, 2, 2.4, 2, 1] as const;
+ /**
+  * A square's calm ground, four numbers a sample: how much wood stands there (0 to 255), whether that is needle wood, which ink the ground under it has, nothing. `lead(shares, from)`: the map's own way to name an ink (paper.ts `leadOf`).
+  */
+-export function countryOf(l: number, shares: ArrayLike<number>, paper: ArrayLike<number>, courses: ArrayLike<number>, lead: (shares: ArrayLike<number>, o: number) => number, fresh: number): Uint8Array {
++export function countryOf(l: number, shares: ArrayLike<number>, paper: ArrayLike<number>, courses: ArrayLike<number>, lead: (shares: ArrayLike<number>, o: number) => number, fresh: number, hard: ArrayLike<number> | null = null): Uint8Array {
+   const N = SIDE * SIDE, out = new Uint8Array(N * 4), across = new Float32Array(N * MANY), one = new Float32Array(MANY), ground = new Uint8Array(N), beside = l < 4 ? 2 : l < 5 ? 1 : 0;
+   for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) for (let d = -2; d <= 2; d += 1) { const from = (y * SIDE + Math.min(SIDE - 1, Math.max(0, x + d))) * MANY, to = (y * SIDE + x) * MANY, w = WIDE[d + 2]; for (let q = 0; q < FRESH; q += 1) across[to + q] += w * shares[from + q]; }
+   for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) {
+@@ -78,7 +79,7 @@ export function countryOf(l: number, shares: ArrayLike<number>, paper: ArrayLike
+     let land = 0, wood = 0; for (let b = -beside; b <= beside; b += 1) for (let a = -beside; a <= beside; a += 1) { const from = (Math.min(SIDE - 1, Math.max(0, y + b)) * SIDE + Math.min(SIDE - 1, Math.max(0, x + a))) * MANY, w = (beside + 1 - Math.abs(a)) * (beside + 1 - Math.abs(b)); for (let q = 0; q < FRESH; q += 1) land += w * shares[from + q]; wood += w * (shares[from + BROAD] + shares[from + NEEDLE]); }
+     out[k * 4] = land > 0 ? Math.round((255 * wood) / land) : 0;
+     out[k * 4 + 1] = one[NEEDLE] > one[BROAD] ? 255 : 0; one[BROAD] = one[NEEDLE] = one[FRESH] = one[SEA] = 0; let rest = 0; for (let q = 0; q < FRESH; q += 1) rest += one[q]; if (rest === 0) one[5] = 1; // (Nothing but wood: its floor is meadow.)
+-    ground[k] = paper[k] >= fresh ? paper[k] : lead(one, 0);
++    ground[k] = paper[k] >= fresh ? paper[k] : bedOr(rubbleOr(lead(one, 0), one), hard, k); /* (LIT ROCK) */
+   }
+   // A RIVER AND ITS HEM GO TOGETHER: where a river is drawn and the record has wood beside it, the wood stands there whole, a sample and a half to each side; read broad it would be lost, for it is narrow.
+   const step = (2 * RADIUS) / CORE / 4 ** l, least = 0.45 * RIVER * step, woody = (k: number): boolean => { let land = 0; for (let q = 0; q < FRESH; q += 1) land += shares[k * MANY + q]; return land > 0 && shares[k * MANY + BROAD] + shares[k * MANY + NEEDLE] > HEM * land; };
+@@ -138,6 +139,7 @@ const countedWords = (): string => COUNTED.slice(1).reduce((s, [m, v], k) => `mi
+ /** What the map's look (paper.ts) is told besides: `countryLook`, asked where a cell covers less than `COUNTRY.from`. `numbers`: the map's own (paper.ts NUMBER), `many`: how many inks a light has. It reads the map's words `patches`, `leader` and its uniforms. */
+ export const countryWords = (numbers: Record<'NEEDLE' | 'BROAD' | 'SNOW' | 'ICE' | 'FRESH' | 'ROCK' | 'GRASS', number>, many: number, skin: number, reach: number, root: readonly [number, number], wide: string): string => `
+ uniform sampler2DArray uLand; uniform vec3 uWoods[3]; uniform float uAirWay, uAirs; uniform sampler2DArray uFine, uW; /* the line's skins with their slopes; its rivers */
++${rockWords} /* (LIT ROCK) */
+ float lightOf(vec2 g, float part) { const vec3 W = vec3(0.2126, 0.7152, 0.0722); float up = 1.0 / sqrt(1.0 + dot(g, g)); return (0.55 + 0.45 * up) * dot(uSkyInk, W) + part * min(1.25, max(0.0, (vSun.z - dot(g, vSun.xy)) * up) * 1.22) * dot(uSunInk, W); }
+ /* TONE AND AIR go by the eye's height, never by the cell, or near and far ground would stand in two lights: from high up they are the map's, from 20 km down the country's (uAirs). By day an ink is itself, however low the sun stands: the shade says how low. */
+ vec3 dayOf(float high) { return mix(uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, high)) + min(0.6822, max(0.0, high) * 1.22) * smoothstep(-0.03, 0.06, high) * uSunInk, mix(vec3(0.05, 0.06, 0.09), vec3(1), smoothstep(-0.12, 0.1, high)) * mix(${NOON[0].toFixed(2)}, ${NOON[1].toFixed(2)}, smoothstep(0.17, 0.55, high)), uAirs); }
+@@ -166,6 +168,7 @@ vec3 countryLook(inout float ink, bool sea, vec3 lie, float metres, float px, fl
+     /* (Water wider than that: the line's own rivers know their banks.) */
+     if (!wet && vSquare.z > 2 && ((mine > 0.0 && broadWater(vec3(vUV.xy, layer), stepIs, metres)) || (mine < 1.0 && broadWater(vec3(vWas.xy, float(texelFetch(uPlaces, ivec2(int(vWas.z + 0.5), 1), 0).x)), 4.0 * stepIs, metres)))) { ink = ${numbers.FRESH}.0; a = uInks[${many} + int(ink)]; wet = true; } }
+   /* THREE LIGHTS: what a slope gets against level ground, the land as tall as it is drawn and the sun as much higher. Then the shadows. */
++  if (ink == RUBBLE || ink == HARD || ink == ${numbers.ROCK}.0) { a = rockInk(uInks[${many} + ${numbers.ROCK}], metres, ink); ink = ${numbers.ROCK}.0; } /* (LIT ROCK) */
+   float flatly = max(1e-4, length(vSun.xy)), T = standAt(length(vR)), K = ${countedWords()}, g2 = K * K * dot(lie.xy, lie.xy), l = 1.0; if (vSun.z > 0.01) { float z = min(vSun.z, 0.5); /* (A sun over 30 degrees is counted as at 30, or no fold would be told at noon.) */ l = (1.0 - K * dot(lie.xy, vSun.xy) / flatly * sqrt(1.0 - z * z) / z) / sqrt(1.0 + T * T * g2); if (s < 1.0) { float P = 1.0, m = min(vSun.z, 0.64); l = mix((m - P * K * dot(lie.xy, vSun.xy) / flatly * sqrt(1.0 - m * m)) / sqrt(1.0 + P * P * g2) / m, l, s); } }
+   if (s > 0.5 && g2 < ${LEANS * LEANS}) l = 1.0;
+   /* The trees' own shadows (shade-words.ts), as hard as the great ones. */
+diff --git a/app/lib/backdrops/starfieldplus/terrain/round/rock-words.ts b/app/lib/backdrops/starfieldplus/terrain/round/rock-words.ts
+new file mode 100644
+index 000000000..a57defbe4
+--- /dev/null
++++ b/app/lib/backdrops/starfieldplus/terrain/round/rock-words.ts
+@@ -0,0 +1,55 @@
++/**
++ * ROCK AND WHAT LIES UNDER IT, AS THEY LOOK (docs/lanes/lit-rock/BRIEF.md). The map has one dark ink for ranges seen from space; where a cell covers less than some 700 m rock has an ink of its own, paler, so that a wall in the sun stands out of the wood round it.
++ * Where rock lies is told by the land (`grown/leads.ts`), once; here a kind only gets its ink, and light and shade come after it, as over everything.
++ */
++import type { Noise } from '../noise';
++
++/** Under a sun like ours. Each is told as so many times the ink it takes the place of, so it turns with the sun's heat as that one does. */
++export const ROCK = { ink: [116, 108, 112], map: [86, 82, 92], line: [98, 94, 101] } as const;
++/** RUBBLE under a face: paler than the rock it fell from, for its broken sides are fresh and all lie another way. */
++export const RUBBLE = { ink: [134, 128, 128], line: [96, 91, 97] } as const;
++/** Its number among the inks of the country's ground, one the map has left free; and which of the two a sample is that rock's ink leads (`shares`: rock first, then stones). */
++export const RUBBLE_NUMBER = 14, ROCK_NUMBER = 11;
++export const rubbleOr = (ink: number, shares: ArrayLike<number>): number => (ink === ROCK_NUMBER && shares[1] > shares[0] ? RUBBLE_NUMBER : ink);
++/** ...and rock in a hard bed (`hard`: 1 there, a sample each). */
++export const HARD_NUMBER = 15;
++export const bedOr = (ink: number, hard: ArrayLike<number> | null, k: number): number => (ink === ROCK_NUMBER && hard !== null && hard[k] === 1 ? HARD_NUMBER : ink);
++/** From how many metres a cell on rock turns to its own ink, and where it has it wholly. */
++export const OWN = { from: 700, whole: 300 } as const;
++const times = (to: readonly number[], from: readonly number[]): string => `vec3(${to.map((v, c) => (v / from[c]).toFixed(4)).join(', ')})`;
++/** For the country's look (`paper-country.ts`): its ink of rock at so many metres a cell. */
++/** Beds: a hard one so many times rock's ink, a soft one so many; evenly gone from 20 to 60 m a cell, where no bed is told any more. */
++const HARD = 1.1, SOFT = 0.9;
++export const rockWords = `const float RUBBLE = ${RUBBLE_NUMBER}.0, HARD = ${HARD_NUMBER}.0; vec3 rockInk(vec3 a, float metres, float on) { bool loose = on == RUBBLE; return a * (loose ? 1.0 : mix(on == HARD ? ${HARD.toFixed(2)} : ${SOFT.toFixed(2)}, 1.0, smoothstep(${Math.log2(20).toFixed(3)}, ${Math.log2(60).toFixed(3)}, log2(metres)))) * mix(vec3(1), loose ? ${times(RUBBLE.ink, ROCK.map)} : ${times(ROCK.ink, ROCK.map)}, 1.0 - smoothstep(${Math.log2(OWN.whole).toFixed(3)}, ${Math.log2(OWN.from).toFixed(3)}, log2(metres))); }`;
++/** ...and for the line's own drawing (`words.ts`, the skins). */
++export const ROCK_NEAR = times(ROCK.ink, ROCK.line), RUBBLE_NEAR = times(RUBBLE.ink, RUBBLE.line);
++
++/**
++ * THE ROCK'S BEDS (the law of the geography bench): one pile of hard and soft through the whole world, 110 m from one pair to the next. Of ten pairs three have one great hard bed of 55 to 80 m, four a middling one of 18 to 36, two a thin one of 6 to
++ * 12, one none at all; over some 5 km a bed thins out and swells again, and its foot lies in part under its own rubble. So a wall is never the same stripes all round.
++ */
++export const BED = 110;
++export type Beds = { /** Is a height of the pile (metres; METRE's `pileAt`) at a place (a unit way) in a hard bed that is at least so thick? */ hard: (pile: number, p: ArrayLike<number>, least: number) => boolean };
++/** `hash`, `noise`: the terrain's own (noise.ts); `w`: the world's seed and its two noises. */
++export function bedsOf(hash: (seed: number, i: number, n: number) => number, noise: (field: Noise, x: number, y: number, z: number) => number, w: { seed: number; hillNoise: Noise; ridgeNoise: Noise }): Beds {
++  const beds = new Map<number, { from: number; thick: number }>(), clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v), smooth = (a: number, b: number, x: number): number => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, R = 6371000;
++  const bedOf = (i: number): { from: number; thick: number } => {
++    let b = beds.get(i);
++    if (b === undefined) { const r = (n: number): number => hash(w.seed, i, n) / 4294967296, what = r(811), thick = what < 0.3 ? 55 + 25 * r(812) : what < 0.7 ? 18 + 18 * r(812) : what < 0.9 ? 6 + 6 * r(812) : 0; b = { from: 4 + r(813) * (BED - thick - 8), thick }; beds.set(i, b); }
++    return b;
++  };
++  return {
++    hard: (pile, p, least) => {
++      const i = Math.floor(pile / BED), u = pile - i * BED, b = bedOf(i); if (b.thick === 0 || u <= b.from || u >= b.from + b.thick) return false;
++      const f = R / 5000, g = R / 520, h = R / 190, o = i * 7.31, thick = b.thick * clamp(0.85 + 0.75 * noise(w.hillNoise, p[0] * f + o, p[1] * f - o, p[2] * f + 0.5 * o), 0.15, 1); if (thick < least || u >= b.from + thick) return false;
++      const cone = 0.65 * noise(w.ridgeNoise, p[0] * g + o, p[1] * g, p[2] * g - o) + 0.35 * noise(w.ridgeNoise, p[0] * h - o, p[1] * h + o, p[2] * h);
++      return u > b.from + 0.6 * smooth(-0.25, 0.55, cone) * thick;
++    },
++  };
++}
++/** Which samples of a square lie in a hard bed: one that is at least a sample and a half wide on a slope of 0.45, or from afar it would stand in teeth. `way`: a sample's place (a unit way), `pile`: METRE's `pileAt`; `h`: heights, metres. */
++export function hardIn(beds: Beds, h: ArrayLike<number>, step: number, way: (k: number) => ArrayLike<number>, pile: (p: ArrayLike<number>, high: number) => number): Uint8Array {
++  const out = new Uint8Array(h.length), least = 0.68 * step; if (least > 80) return out;
++  for (let k = 0; k < out.length; k += 1) if (h[k] > 0) { const p = way(k); if (beds.hard(pile(p, h[k]), p, least)) out[k] = 1; }
++  return out;
++}
+diff --git a/app/lib/backdrops/starfieldplus/terrain/round/words.ts b/app/lib/backdrops/starfieldplus/terrain/round/words.ts
+index 9a0992c52..5d90e5e07 100644
+--- a/app/lib/backdrops/starfieldplus/terrain/round/words.ts
++++ b/app/lib/backdrops/starfieldplus/terrain/round/words.ts
+@@ -8,6 +8,7 @@ import { broadF, paperF, sheetF, wayF, wayV } from './paper';
+ import { SHADE_OVER, WOOD_OVER, calmedF, landF as countryF } from './paper-country';
+ import { DUGF, DUGS, DUGV } from './hand';
+ import { GREAT } from './great-switch';
++import { ROCK_NEAR, RUBBLE_NEAR } from './rock-words';
+ import { SHADE_WORDS } from './shade-words';
+ import { CORE, CORNERS, EDGE, SIDE, STAND } from './squares';
+ 
+@@ -80,7 +81,7 @@ void main() {
+   /* CLOSE BY each ground has its grain: gravel and broken stone a stone at a time, soil and sand hardly any, grass its tufts' feet. A texel at a time and three and eight at once, fixed to the ground. */
+   float grain = 1.0; if (uGrain > 0.0) { const float ROUGH[22] = float[22](0.16, 0.18, 0.14, 0.14, 0.12, 0.12, 0.2, 0.26, 0.24, 0.1, 0.03, 0.05, 0.03, 0.0, 0.0, 0.0, 0.0, 0.5, 0.55, 0.18, 0.14, 0.14); ivec2 at_ = s + uBase; float n3 = noise(vec2(at_) / 3.0, 51) - 0.5, n8 = noise(vec2(at_) / 8.0, 52) - 0.5; grain = 1.0 + uGrain * ROUGH[min(kind, 21)] * ((even(at_, 53) - 0.5) * 0.7 + n3 * 1.1 + n8 * 0.8); }
+   bool water = kind >= 13 && kind <= 16; if (water) g = vec2(0);
+-  int on_ = 5; vec3 ink = kind == 0 ? meadow(wet, s) : uInk[kind];${close ? '' : ' if (kind == 0 && uCalm > 0.0) ink = mix(ink, calmInk(calmPatch(s)), calmAt(uStep));'}
++  int on_ = 5; vec3 ink = kind == 0 ? meadow(wet, s) : uInk[kind]; if (kind == 8) ink *= ${ROCK_NEAR}; else if (kind == 18) ink *= ${RUBBLE_NEAR}; /* (LIT ROCK) */${close ? '' : ' if (kind == 0 && uCalm > 0.0) ink = mix(ink, calmInk(calmPatch(s)), calmAt(uStep));'}
+   float wood = floor(k.b * 255.0 + 0.5); int which = 4; if (wood >= 128.0) { wood -= 128.0; which = 5; } if (water) wood = 0.0; /* (THE LAND'S RECORD: wood is a share here, never a mixture of inks; the look decides.) */
+   if (kind == 15) ink = mix(uInk[14], uInk[15], max(0.25 + 0.75 * smoothstep(-2.0, -45.0, z), 0.92 * smoothstep(150.0, 1200.0, uStep))); if (kind == 15 || kind == 16) ink = mix(ink, uInk[16], smoothstep(-900.0, -3200.0, z));
+   ink *= grain; if (kind == 8 && uGrain <= 0.0) ink *= 0.94 + 0.12 * even(s + ivec2(uLattice[3]), 5);
