@@ -44,7 +44,8 @@ const PLANTS = {
   skytoo: ['FORE', M, 'const sum = t.stays[k] + times * (1 - t.stays[k]);', 'const sum = times;'],
   lentasnow: ['FORE', KEPT, 'lentBy(c.v.guests, c.later)', 'lentBy(c.v.guests)'],
   ownsuns: ['FORE', M, 'sStays += own * stops * all * LOOK.light;', ''],
-  allatonce: ['EVEN', KEPT, 'const by = Math.round((65536 * (does - did)) / (rounds - did));', 'const by = 65536;'],
+  allatonce: ['EVEN', KEPT, '    if (does <= did) continue;\n    const by = Math.round((65536 * (does - did)) / (rounds - did));', '    if (does <= did) continue;\n    const by = 65536;'],
+  coarseatonce: ['EVEN', KEPT, '|| does <= did) continue;\n    const by = Math.round((65536 * (does - did)) / (rounds - did));', '|| does <= did) continue;\n    const by = 65536;'],
   inlines: ['EVEN', KEPT, 'for (let turn = 0; turn < SPREAD / RUN_OF; turn += 1) for (const y of shuffled(SPREAD)) out.push(', 'for (let y = 0; y < SPREAD; y += 1) for (let turn = 0; turn < SPREAD / RUN_OF; turn += 1) out.push('],
   forgets: ['SPREAD', LIVE, 'const gone = a.gone ?? 0;', 'const gone = p.turned; p.turned = p.part;'],
   unlikes: ['TIMELY', LIVE, 'lentAt(p.a.tick) * (1 - gone) + lentAt(to_.tick) * gone', 'lentAt(p.a.tick)'],
@@ -111,12 +112,12 @@ if (process.argv.includes('--plants')) {
   }
   if (wants('STRIPES')) {
     // (A coarse picture's dots are some five cells wide: turned in runs side by side they were level bars, and in small steps rounded one way the gas went grey: NEBULA LOOK, 2026-12-25.)
-    const KP = L.of('starfieldplus/nebula/kept.ts'), [w, h] = [40, 40], ink = ([r, g, b]) => (0xff << 24) | (b << 16) | (g << 8) | r, [A, B] = [[60, 20, 30], [20, 12, 10]], tile = (c) => ({ w, h, under: new Int32Array(w * h).fill(ink(c)), over: new Int32Array(w * h).fill(ink(c)) }), a = tile(A), b = tile(B), said = []; let [at, good] = [0, true];
+    const KP = L.of('starfieldplus/nebula/kept.ts'), [w, h] = [40, 40], ink = ([r, g, b]) => (0xff << 24) | (b << 16) | (g << 8) | r, [A, B] = [[40, 12, 20], [16, 9, 17]], tile = (c) => ({ w, h, under: new Int32Array(w * h).fill(ink(c)), over: new Int32Array(w * h).fill(ink(c)) }), a = tile(A), b = tile(B), said = []; let [at, good] = [0, true];
     // (A little in every picture, as the page does it: told in one go no step is small.)
     for (const to of [0.19, 0.45, 0.7]) { while (at < to) { const next = Math.min(to, at + 1 / 400); KP.turnSlowly(a, b, 8, at, next, 0); at = next; } const v = Array.from(a.over, (c) => c & 255), mean = [0, 8, 16].map((q) => a.over.reduce((z, c) => z + ((c >>> q) & 255), 0) / (w * h)), off = Math.max(...mean.map((m, k) => Math.abs(m - (A[k] + (B[k] - A[k]) * to)))); let [side, down] = [0, 0];
       for (let y = 0; y < h - 1; y += 1) for (let x = 0; x < w - 1; x += 1) { side += Math.abs(v[y * w + x + 1] - v[y * w + x]); down += Math.abs(v[(y + 1) * w + x] - v[y * w + x]); }
-      const like = down > 0 ? side / down : 0; good &&= off < 1.5 && like > 0.7 && like < 1.4; said.push(`at ${to}: ${off.toFixed(2)} from its colour, ${like.toFixed(2)} times as unlike sideways as downward`); }
-    claim('STRIPES', good, `a coarse picture on its way from one light to another: ${said.join('; ')} (1.5 at most; 0.7 to 1.4)`);
+      const like = down > 0 ? side / down : 0; good &&= off < 0.25 && like > 0.7 && like < 1.4; said.push(`at ${to}: ${off.toFixed(2)} from its colour, ${like.toFixed(2)} times as unlike sideways as downward`); }
+    claim('STRIPES', good, `a coarse picture on its way from one light to another: ${said.join('; ')} (0.25 at most; 0.7 to 1.4)`);
   }
   if (['GOES', 'NEAR', 'WAITS', 'PAST', 'FAR', 'TIMELY', 'ENDS', 'RESTS', 'SPREAD', 'BENT', 'CLICKS'].some(wants)) {
     // (`star`: the guest stands there, and the cloud's own suns are out.)
