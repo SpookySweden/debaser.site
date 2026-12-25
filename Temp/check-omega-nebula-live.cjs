@@ -217,7 +217,7 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
     for (let k = 0; k <= 100; k += 1) {
       const t = Math.min(1, k / 80), e = t * t * (3 - 2 * t); p.camera = { ...p.camera, z: z0 + (z1 - z0) * e }; p.draw(); if (p.line.length > 0 && due < 0) due = k + 9; if (due === k) { p.serve(1); due = -1; }
       const q = new Uint32Array(W * H); PL.drawStanding(q, W, H, p.camera, [{ volume: v, x: 0, y: 0, z: 0, size: s.size, on: s.on }], p.how);
-      const [a, b] = [patches(p.px), patches(q)]; whole = Math.max(whole, a.reduce((x, y) => x + y, 0) / a.length); if (kept !== null) most = Math.max(most, far(a, kept) - far(b, fresh)); [kept, fresh] = [a, b];
+      const [a, b] = [patches(p.px), patches(q)]; whole = Math.max(whole, a.reduce((x, y) => x + y, 0) / a.length); if (kept !== null) { const more = far(a, kept) - far(b, fresh); most = Math.max(most, more); if (process.env.TRACE === '1') console.log(`TRACE ${z0} ${k} off ${(Math.hypot(6, p.camera.z) / 150).toFixed(2)}: ${more.toFixed(1)} of ${(a.reduce((x, y) => x + y, 0) / a.length).toFixed(0)}, true ${(b.reduce((x, y) => x + y, 0) / b.length).toFixed(0)}, ${JSON.stringify(p.Y.NEBULAE_SEEN)}`); } [kept, fresh] = [a, b];
     }
     return most / whole;
   };
