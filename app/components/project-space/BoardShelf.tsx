@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { pluralise } from '../../lib/forum/format';
-import { LANES, applyMoves, inLane, laneOf, placeCard, stepFrom, type Step } from '../../lib/project-space/order';
+import { LANES, inLane, laneOf, placeCard, stepFrom, type Step } from '../../lib/project-space/order';
 import { LIMITS } from '../../lib/project-space/rules';
 import type { ItemInput, Lane, ProjectItem, ProjectRepository } from '../../lib/project-space/types';
 import { FIELD, PLATE, PLATE_MAIN, TITLE_BAR } from '../../lib/ui/controls';
@@ -10,7 +10,7 @@ import { explain } from '../../lib/ui/explain';
 import { useComms } from '../CommsProvider';
 import ConfirmKey from '../ConfirmKey';
 import ProfileLink from '../ProfileLink';
-import { faultWords, useShelfItems } from './use-project-space';
+import { faultWords, useMoves, useShelfItems } from './use-project-space';
 
 const LABEL = 'block text-label font-bold text-ink';
 const FAULT = 'w-fit bg-bubble-pale px-2 py-1 text-label font-bold text-ink-bar';
@@ -98,9 +98,7 @@ export default function BoardShelf({ repository, projectId, canEdit, onChanged }
   const board = useRef<HTMLDivElement>(null);
   /** The key just pressed: a card moved to another column is drawn afresh, and the keyboard stays on it. */
   const pressed = useRef<{ id: string; step: Step } | null>(null);
-  /** Moves are saved one after another, and the rows read again once the last is in. */
-  const saving = useRef<Promise<void>>(Promise.resolve());
-  const waiting = useRef(0);
+  const save = useMoves(repository, { setItems, setError, reread });
 
   useEffect(() => {
     let cancelled = false;
@@ -130,24 +128,7 @@ export default function BoardShelf({ repository, projectId, canEdit, onChanged }
   const cards = items ?? [];
   const nameOf = (id: string) => crew.find((person) => person.id === id)?.name ?? accounts.find((account) => account.id === id)?.displayName ?? 'SOMEBODY';
 
-  function move(id: string, lane: Lane, index: number): void {
-    const moves = placeCard(cards, id, lane, index);
-    if (moves.length === 0) return;
-    setItems(applyMoves(cards, moves));
-    setError(null);
-    waiting.current += 1;
-    saving.current = saving.current.then(async () => {
-      let fault: string | null = null;
-      try {
-        for (const one of moves) await repository.moveItem(one.id, { lane: one.lane, position: one.position });
-      } catch (caught: unknown) {
-        fault = faultWords(caught, 'IT WAS NOT MOVED.');
-      }
-      waiting.current -= 1;
-      if (waiting.current === 0) reread();
-      if (fault !== null) setError(fault);
-    });
-  }
+  const move = (id: string, lane: Lane, index: number) => save(cards, placeCard(cards, id, lane, index));
 
   function step(id: string, way: Step): void {
     const to = stepFrom(cards, id, way);
