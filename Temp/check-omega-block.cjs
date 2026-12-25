@@ -28,7 +28,7 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { rigid: 'let', fused: 'let', bent: 'let', fades: 'let', points: 'let', shuffles: 'let', halfway: 'let', leaps: 'let', fog: 'let', asleep: 'let', climbs: 'let', quick: 'let', hops: 'glide', late: 'glide', dotted: 'glide', stands: 'glide', dull: 'glide', long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
+const CAUGHT_BY = { rigid: 'let', fused: 'let', bent: 'let', fades: 'let', points: 'let', shuffles: 'let', halfway: 'let', leaps: 'let', fog: 'let', asleep: 'let', climbs: 'let', quick: 'let', hops: 'glide', late: 'glide', dotted: 'glide', folds: 'rest', dims: 'rest', stuck: 'rest', stands: 'glide', dull: 'glide', long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
@@ -65,6 +65,10 @@ const PLANTS = {
   late: ['block-room.ts', '(to > f ? Math.min(2, Math.max(0, (now - f) / (to - f))) : 0)', '(to > f ? 0 * now : 0)'],
   stands: ['block-cut.ts', 'const goes = (goX !== 0 || goY !== 0) && g > AT_ONCE;', 'const goes = false && g > until;'],
   dull: ['block.ts', 'if (b.off >= 1) sparkleOn(things.cosmos, env);', ''],
+  // LETTING GO CHANGES NOTHING: folded into the cut after all; the light of the turn gone with it; the room never giving way to somebody who goes in.
+  folds: ['block.ts', 'const stays = REST.room &&', 'const stays = false &&'],
+  dims: ['block.ts', '(going || (REST.room && away) ? TURN.moves : -TURN.moves)));', '(going ? TURN.moves : -TURN.moves)));\n  if (!going) b.stirred = 0;'],
+  stuck: ['block.ts', '    b.off = Math.max(0, b.off - 1 / TURN.leave);\n    if (!surveying(state)) cut.entered = true;', '    if (!surveying(state)) cut.entered = true;'],
   // (`dotted`: the line it turns about, drawn again.)
   dotted: ['block-room.ts', 'if (part >= 1) return pixels.set(inks);', 'if (part >= 1) { pixels.set(inks); for (let x = 0; x < env.w; x += 1) if (x % 6 < 2) pixels[(env.h >> 1) * env.w + x] = 0xff888888; return; }'],
   // Words longer than the page has room for on one line.
@@ -105,6 +109,8 @@ PUT.all = true;
 // (Depth comes by itself: held back here, so that what is asked of the map and of a cut is asked of them alone. Part `let` has it as the page does.)
 const QUICK = B.DEPTH.quick;
 B.DEPTH.quick = 0;
+// (LETTING GO CHANGES NOTHING: part `rest` has it as the page does. The others ask of the cut as a map, which lies under the room all the same: here it is drawn.)
+B.REST.room = false;
 const { W, H } = R;
 let claims = 0;
 const wrong = [];
@@ -790,6 +796,49 @@ part('glide', () => {
     ok(worst <= 0, `${name}: no picture in which many change at once (the most, picture ${at}: ${rows[at]} cells, where ${usual(at)} are usual; the sky alone has up to ${itself})`);
   }
   ok(run.b.cut !== null && run.b.cuts > 1.4, '(and it was a cut made into a map, with depth)');
+  B.DEPTH.quick = 0;
+});
+
+/* ---------------------------------------------------------------- 5c. letting go changes nothing */
+part('rest', () => {
+  Object.assign(B.DEPTH, { quick: QUICK });
+  B.REST.room = true;
+  const run = turned();
+  const go = (many) => {
+    for (let k = 0; k < many; k += 1) {
+      run.step(2);
+      run.draw();
+    }
+  };
+  const light = (one) => one.reduce((sum, p) => sum + (p & 255) + ((p >>> 8) & 255) + ((p >>> 16) & 255), 0);
+  const lit = (one) => one.reduce((n, p) => n + (p !== 0 ? 1 : 0), 0);
+  go(300);
+  run.act(BLOCK.turn);
+  go(90);
+  const turning = run.draw();
+  const [bright, many] = [light(turning), lit(turning)];
+  run.act(BLOCK.turnStop);
+  // (Its glide out: some three degrees more.)
+  go(30);
+  const stood = run.draw();
+  ok(run.b.spin === 0 && Math.abs(light(stood) / bright - 1) < 0.12 && Math.abs(lit(stood) / many - 1) < 0.12, `let go, it stands: as much light as in the turn (${(light(stood) / bright).toFixed(2)}), as many cells lit (${(lit(stood) / many).toFixed(2)})`);
+  let worst = 0;
+  for (let k = 0; k < 10; k += 1) {
+    go(30);
+    const now = run.draw();
+    worst = Math.max(worst, Math.abs(light(now) / light(stood) - 1), Math.abs(lit(now) / lit(stood) - 1));
+  }
+  ok(worst < 0.05, `and for ten seconds nothing about it changes (its light and its lit cells by ${(100 * worst).toFixed(1)} in 100 at the most)`);
+  ok(run.b.cut !== null && run.b.off === 1 && run.says().view === 'cut', 'the cut lies under it all the while, made into a map');
+  // What is clicked is flown to, and the room gives way.
+  run.act('wheel-in');
+  go(40);
+  ok(run.b.off === 0 && run.b.cut !== null, `rolled in, the room gives way to it (${run.b.off.toFixed(2)})`);
+  const inside = run.draw();
+  const bare = new Uint32Array(inside.length);
+  V.surveyEngine.render(run.state, run.values, bare, e.palette, run.env);
+  ok(off(inside, bare) === 0, `and the picture is the cut's own, dot for dot (${off(inside, bare)} cells otherwise)`);
+  B.REST.room = false;
   B.DEPTH.quick = 0;
 });
 

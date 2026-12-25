@@ -62,6 +62,8 @@ const e = block(
       },
 );
 const { B, F, L, R, C, S, V, BLOCK } = e;
+// (LETTING GO CHANGES NOTHING: on the page the room is drawn over the cut, `check-omega-block.cjs`, rest. What is asked here is the cut itself; with `--room` what the hand does is asked with the room over it.)
+B.REST.room = process.argv.includes('--room');
 const { W, H } = R;
 const G = e.lib('cyclical/galaxies.ts');
 const P = e.lib('cyclical/places.ts');
