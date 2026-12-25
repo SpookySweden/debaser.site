@@ -25,7 +25,7 @@ void otherLight(inout vec3 c, inout vec3 far_, vec3 ink, float open, vec2 g, flo
   if (uTwoWay.w > 0.0) { vec3 t = besides(uTwoWay.xyz, up, sun_); float s2 = uTwoWay.w * smoothstep(-0.2, 0.1, t.z); c += ink * (uSkyInk * open * 0.95 * max(0.0, s2 - s) + min(1.25, max(0.0, (t.z - dot(g, t.xy)) * level) * 1.22) * smoothstep(-0.03, 0.06, t.z) * uTwo); dark = min(dark, 1.0 - s2); air = max(air, uTwoWay.w * smoothstep(-0.15, 0.2, t.z)); }
   far_ *= min(1.0, air * uNightAir.w) / was; if (dark <= 0.0) return; far_ = max(far_, uNightAir.rgb * dark);
   /* (In failing light all colours leave together: nightlight.ts.) */
-  vec3 m = besides(uLampWay, up, sun_), dull = mix(ink, vec3(dot(ink, vec3(0.3, 0.59, 0.11))), 0.7 * dark); c += dark * dull * (open * uNight.rgb + max(0.0, (m.z - dot(g, m.xy)) * level) * smoothstep(0.0, 0.1, m.z) * uLamp);
+  vec3 m = besides(uLampWay, up, sun_), own = vec3(dot(ink, vec3(0.3, 0.59, 0.11))), dull = mix(ink, own, 0.7 * dark) * (0.8 + 0.4 * own.x); /* (...and what is dark by its own stuff keeps its step from what is light: a wood from a meadow.) */ c += dark * dull * (open * uNight.rgb + max(0.0, (m.z - dot(g, m.xy)) * level) * smoothstep(0.0, 0.1, m.z) * uLamp);
   if (wet > 0.0) c = mix(c, mirror * min(1.0, air * uNightAir.w), dark * wet * 0.75 * pow(1.0 + min(0.0, flat_), 3.0)) + dark * wet * SHEEN * (uNight.rgb + 0.6 * max(0.0, m.z) * uLamp) + dark * wet * 0.6 * moonsIn(reflect(normalize(vR), up), up); /* (By night water is what gives the sky back: lighter and bluer than the ground beside it, from any side.) */
 }
 `;
