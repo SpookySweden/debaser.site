@@ -5,6 +5,7 @@
  *   GOES   twenty kilometres sideways (a frame is left after eleven), and down from 2.6 km: no picture without shade once it is in, and nobody sees the frame change: no more places fall otherwise from one picture to the next than while it stays
  *   SEES   at the town in the last hour: the wall in the sun is 4 to 6 times as light as the wall in the shade, and the meadow in the shade has at least 0.3 of its own noon's light (light as an eye counts it, not steps of 255)
  *   OPENS  the eye opens over a second, never at once: no picture's sky light goes more than a fiftieth of the way from lit to shaded; where land round it is lit it stays near 1.1; the places it asks for shade are told as the card tells them
+ *   WOOD   ground in the open that the bare land leaves in the sun and a wood 300 m off or farther doesn't lies in shade; and the woods don't stand in the dark themselves
  *   node Temp/check-great-shadow.cjs [--only RAY] [--plants]
  */
 process.env.ROUND_WORLD ??= 'temperate:8';
@@ -15,8 +16,10 @@ const PLANTS = [
   { red: 'RAY', what: 'the frame told a sample aside', at: [['round/far.ts', 'dot(this.from, v) - (k === 2 ? RADIUS + base : 0)', 'dot(this.from, v) + (k === 2 ? -RADIUS - base : 200)']] },
   { red: 'GOES', what: 'the last frame read as if it were the new one', at: [['round/far.ts', 'A === B ? Number(i === j) : dot(B.F[i], A.F[j])', 'Number(i === j)'], ['round/far.ts', 'A === B ? 0 : dot(B.F[i], A.F[2]) * (RADIUS + A.base) - (i === 2 ? RADIUS + B.base : 0)', '0']] },
   { red: 'GOES', what: 'the old thrown away when a frame is begun', at: [['round/far.ts', 'if (g !== this.frame) { this.frame = g;', 'if (g !== this.frame) { this.frame = g; this.now = this.was = null;']] },
-  { red: 'SEES', what: 'the eye never opens', at: [['round/air-lit.ts', 'export const SHADED = 1.85, LIT = 1.1;', 'export const SHADED = 1.0, LIT = 1.0;']] },
+  { red: 'SEES', what: 'the eye never opens', at: [['round/air-lit.ts', 'export const SHADED = 1.88, LIT = 1.1;', 'export const SHADED = 1.0, LIT = 1.0;']] },
   { red: 'OPENS', what: 'opened at once', at: [['round/air-lit.ts', 'SECONDS = 1;', 'SECONDS = 0.01;']] },
+  { red: 'WOOD', what: "no crowns' height", at: [['round/far.ts', 'vec4 k = vec4(crown(i),', 'vec4 k = 0.0 * vec4(crown(i),']] },
+  { red: 'WOOD', what: 'ground in a wood asked from under it', at: [['round/far.ts', 'w.z + e.w - e.x', 'w.z - e.x']] },
 ];
 const on = async (plants, f, ...a) => { const st = await S.stage({ plants, proof: true, more: T.more, list: [] }); try { return await st.run(f, ...a); } finally { await st.close(); } };
 const town = T.TOWN, home = T.unit(town.at), look = (az, high) => S.lookFor(T.lightOn(town, high, az));
@@ -26,9 +29,10 @@ const CLAIMS = {
   async SEES(plants) { const eye = T.eyeOn(town), sky = (H) => Buffer.from(T.behind(eye, home, H).buffer).toString('base64'), H = [T.lightOn(town), T.lightOn(town, 58, 0)], st = await S.stage({ plants, more: T.more, list: [] }); let P; try { P = []; for (const h of H) { const x = await st.run('seenAt', S.lookFor(h), eye, sky(h)); P.push(st.cells(x.px)); } } finally { await st.close(); }
     const lin = (v) => (v / 255) ** 2.2, mean = (p, [x0, y0, x1, y1], rock = false) => { let n = 0, t = 0; for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) { const o = (y * 600 + x) * 3; if (rock && p[o] < p[o + 1]) continue; /* (Rock beside rock: the woods on the wall are left out.) */ t += 0.2126 * lin(p[o]) + 0.7152 * lin(p[o + 1]) + 0.0722 * lin(p[o + 2]); n += 1; } return t / n; }, LIT = [120, 45, 300, 115], DARK = [120, 160, 250, 210], MEADOW = [40, 240, 220, 315], lit = mean(P[0], LIT, true), dark = mean(P[0], DARK, true), now = mean(P[0], MEADOW), noon = mean(P[1], MEADOW);
     const t = `wall ${lit.toFixed(3)} in the sun, ${dark.toFixed(3)} in the shade: ${(lit / dark).toFixed(1)} times; meadow ${now.toFixed(3)} in the shade, ${noon.toFixed(3)} at noon: ${(now / noon).toFixed(2)}`; if (lit / dark < 4 || lit / dark > 6 || now / noon < 0.3) throw new Error(t); return t; },
-  async OPENS(plants) { const N = 300, eyes = Array.from({ length: N }, (_, k) => T.eyeAt(T.there(home, 3400 * (k / (N - 1)), -3400 * (k / (N - 1))), town.height, 160, town.look, -8)), r = await on(plants, 'opens', look(town.sun, 8), eyes, look(20, 58)), t = `from ${r.lo.toFixed(2)} to ${r.hi.toFixed(2)} along the way, at the most ${r.most.toFixed(3)} a picture; high sun ${r.day.toFixed(2)}; ${r.off} of ${r.of} places told otherwise than by the card; ${r.ms.toFixed(3)} ms of the thread in the middle`; if (r.most > 0.0126 || r.hi < 1.4 || r.day > 1.15 || r.off > 0.05 * r.of) throw new Error(t); return t; },
+  async OPENS(plants) { const N = 300, eyes = Array.from({ length: N }, (_, k) => T.eyeAt(T.there(home, 3400 * (k / (N - 1)), -3400 * (k / (N - 1))), town.height, 160, town.look, -8)), r = await on(plants, 'opens', look(town.sun, 8), eyes, look(20, 58)), t = `from ${r.lo.toFixed(2)} to ${r.hi.toFixed(2)} along the way, at the most ${r.most.toFixed(3)} a picture; high sun ${r.day.toFixed(2)}; ${r.off} of ${r.of} places told otherwise than by the card; ${r.ms.toFixed(3)} ms of the thread in the middle`; if (r.most > 0.0131 || r.hi < 1.4 || r.day > 1.15 || r.off > 0.05 * r.of) throw new Error(t); return t; },
+  async WOOD(plants) { const r = await on(plants, 'woods', look(town.sun, 8), T.eyeOn(town), home, 300), t = `${r.only} places in a far wood's shade alone, with ${r.sun.toFixed(2)} of the sun; ${r.under} in woods the land leaves in the sun, with ${r.lit.toFixed(2)}`; if (r.only < 40 || r.under < 100 || r.sun > 0.35 || r.lit < 0.7) throw new Error(t); return t; },
 };
-const PARTS = { SEES: 1, OPENS: 1, RAY: 1, GOES: 2 };
+const PARTS = { WOOD: 1, SEES: 1, OPENS: 1, RAY: 1, GOES: 2 };
 if (opt('one')) (async () => { const [name, part, plant] = opt('one').split(','), P = plant === '' ? null : PLANTS[+plant]; let r; try { r = { ok: true, t: await CLAIMS[name](P?.at ?? [], +part) }; } catch (e) { r = { ok: false, t: String(e.message ?? e).split('\n')[0].slice(0, 900) }; } process.send(r); process.disconnect(); process.exit(0); })();
 else (async () => {
   const only = opt('only')?.split(',') ?? Object.keys(CLAIMS), t0 = Date.now(), jobs = []; let bad = 0; if (args.includes('--plants')) PLANTS.forEach((P, k) => { if (only.includes(P.red)) jobs.push([P.red, P.part ?? 0, k]); }); else for (const n of only) for (let k = 0; k < PARTS[n]; k += 1) jobs.push([n, k, '']); if (jobs.length === 0) throw new Error('nothing to look at');
