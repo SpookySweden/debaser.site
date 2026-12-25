@@ -100,7 +100,7 @@ function dewed(pixels: Uint32Array, net: Float32Array, w: number, h: number, { a
 const PAGE = 65536;
 /** Where the kernel's numbers begin: its own few and its stack lie before them. */
 const BASE = 65536;
-const READING = 14;
+const READING = 15;
 /** How many readings the kernel has room for: three of a moment, three of the next, and two to come (the block's galaxies, a list of their own in their own inks, among the threads and hidden by them as any grain is: nothing fills these yet). */
 const READINGS_MOST = 8;
 export function newCaster(): Caster {
@@ -139,7 +139,7 @@ export function newCaster(): Caster {
   let sorted = { keys: 0, order: 0, part: 0, boxes: 0 };
   let shown: readonly Shown[] = [];
   let finer: readonly Shown[] = [];
-  const bytesOf = ({ grains: g }: Shown): number => g.count * (g.go === undefined ? 6 : 10) + g.held.length * 64 + 256;
+  const bytesOf = ({ grains: g }: Shown): number => g.count * (6 + (g.go === undefined ? 0 : 4) + (g.way === undefined ? 0 : 4)) + g.held.length * 64 + 256;
 
   function hold(next: readonly Shown[]): void {
     shown = next;
@@ -169,6 +169,7 @@ export function newCaster(): Caster {
       };
       for (const list of [g.at, g.much, g.fold, g.box, g.first, g.held, one.falling]) put(list);
       if (g.go !== undefined) put(g.go);
+      if (g.way !== undefined) put(g.way);
     }
     const boxes = next.reduce((sum, { grains }) => sum + grains.held.length, 0);
     if (boxes > sorted.boxes) {
@@ -221,6 +222,7 @@ export function newCaster(): Caster {
       real(g.brick);
       whole(level, late ? 1 : 0, g.go === undefined ? 0 : from);
       real(list[k].runs ?? 0, (g.far ?? 0) * (list[k].runs ?? 0));
+      whole(g.way === undefined ? 0 : from + (g.go === undefined ? 0 : Math.ceil(g.go.byteLength / 16) * 16));
     }
     whole(fade, cool, there, worth, strand ? inked2 : inked, strand ? glow2 : glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels, on ? 1 : 0);
   }
