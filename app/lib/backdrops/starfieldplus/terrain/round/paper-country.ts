@@ -45,7 +45,7 @@ const RIVER = 90, /** ...and near by only where it is truly a cell wide. */ BROO
 /** The finest clump of a wood is so many cells wide. */
 const CLUMP = 3.4;
 /** ...and seen from high up, where a cell covers some 45 m and more: fewer and larger, for a speck there is only a speck. */
-const GROVE = 10;
+const GROVE = 8;
 /** Up to this share of the ground wood is little: told by clumps that add up to it. */
 export const LITTLE = 0.2;
 /** Beside a river wood stands whole where it has so much of a sample. */
@@ -166,7 +166,7 @@ vec3 countryLook(inout float ink, bool sea, vec3 lie, float metres, float px, fl
     /* (Water wider than that: the line's own rivers know their banks.) */
     if (!wet && vSquare.z > 2 && ((mine > 0.0 && broadWater(vec3(vUV.xy, layer), stepIs, metres)) || (mine < 1.0 && broadWater(vec3(vWas.xy, float(texelFetch(uPlaces, ivec2(int(vWas.z + 0.5), 1), 0).x)), 4.0 * stepIs, metres)))) { ink = ${numbers.FRESH}.0; a = uInks[${many} + int(ink)]; wet = true; } }
   /* THREE LIGHTS: what a slope gets against level ground, the land as tall as it is drawn and the sun as much higher. Then the shadows. */
-  float flatly = max(1e-4, length(vSun.xy)), T = standAt(length(vR)), K = ${countedWords()}, g2 = K * K * dot(lie.xy, lie.xy), l = 1.0; if (vSun.z > 0.01) { l = (1.0 - K * dot(lie.xy, vSun.xy) / vSun.z) / sqrt(1.0 + T * T * g2); if (s < 1.0) { float P = 1.0, m = min(vSun.z, 0.64); l = mix((m - P * K * dot(lie.xy, vSun.xy) / flatly * sqrt(1.0 - m * m)) / sqrt(1.0 + P * P * g2) / m, l, s); } }
+  float flatly = max(1e-4, length(vSun.xy)), T = standAt(length(vR)), K = ${countedWords()}, g2 = K * K * dot(lie.xy, lie.xy), l = 1.0; if (vSun.z > 0.01) { float z = min(vSun.z, 0.5); /* (A sun over 30 degrees is counted as at 30, or no fold would be told at noon.) */ l = (1.0 - K * dot(lie.xy, vSun.xy) / flatly * sqrt(1.0 - z * z) / z) / sqrt(1.0 + T * T * g2); if (s < 1.0) { float P = 1.0, m = min(vSun.z, 0.64); l = mix((m - P * K * dot(lie.xy, vSun.xy) / flatly * sqrt(1.0 - m * m)) / sqrt(1.0 + P * P * g2) / m, l, s); } }
   if (s > 0.5 && g2 < ${LEANS * LEANS}) l = 1.0;
   /* The trees' own shadows (shade-words.ts), as hard as the great ones. */
   bool dark = told.g < 0.5; if (!dark && uShadeOn.w > 0.0 && metres < ${COUNTRY.trees}.0) { vec3 out_ = normalize(${GREAT ? 'uGz' : 'uFz'}.xyz); if (sunOn(vR, out_ * 0.02, out_ * 0.35) < 1.0 - 0.5 * uShadeOn.x) dark = true; }
