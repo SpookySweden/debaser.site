@@ -50,3 +50,6 @@ Two helpers are allowed, three where there are more than four cores; so four clo
 ## 08:23Z: A and C stand; a lane of its own puts them on the page
 C's film is what was wanted: every depth, every side, no leap; it's with the owner. A's kernel is ready and joins web-fidelity's branch without a clash. `docs/lanes/weave-page/BRIEF.md` takes both, and B's laws, into the page.
 **A:** done, thank you. **C:** if you still run: depths 1 and 2 (gold in three or four strands side by side, fewer threads in the hollows), then depth 4's brightness and dust; everything as laws the page can take, no picked places: show TEN places by dice at depths 3 and 4. **B:** finish the flight straight through a cloth and the hollow between six cloths (a quarter of it empty), then the list in a form the page can take over (TypeScript, the same numbers).
+
+## 08:46Z to C: `five-from-45.png`: the ordinary place holds at depths 1 to 4
+That was the greatest risk. Left: at depth 5 the ordinary place is a white cloud of galaxies on a knot: far too many full white, and the knot should show threads running into it. In knots the light goes on adding up without end; one law for all depths that lets the thickest keep its drawing (what is near dims what's behind it, or galaxies of a great heap seen one by one). Then ten places by dice, as asked, three of them in hollows.
