@@ -16,6 +16,8 @@ export const SPEND = { calm: 1.7, late: 3.2, fresh: 7 };
 /** Skins laid on the card in a picture where helpers make them, at the most (1 ms of the card each); and the same before anything has been shown. */
 const SKINS = 3, SKINS_FRESH = 8;
 const CORNERS_A_PICTURE = 32;
+/** The coarsest level whose meadows can be calm: 6 m a sample (calm-words.ts leaves those over 20 m as they are). */
+const CALM_FROM = 7;
 /** Asked of the helpers at once: squares (what waits too long is made for nothing), and rows of corners. */
 const SQUARES_ASKED = 10, ROWS_ASKED = 220;
 /** Who walks: the ring up to so many times the distance at which a piece is wanted. */
@@ -202,7 +204,7 @@ export class Choice {
   private calmed(gl: WebGL2RenderingContext, H: Round['helpers'], skins: number, full: () => boolean): number {
     const { R } = this, near = R.calm === 0 || R.calm === 1 ? 1e-6 : 0.12;
     for (let k = 0; k < R.drawn.length; k += 1) for (let up = 0; up < 2; up += 1) {
-      const n = R.drawn[k].node; if (n.l < up) break; const s = up === 0 ? this.skinOf(n) : this.skinOver(n); if (s === null || Math.abs(s.calm - R.calm) < near) continue;
+      const n = R.drawn[k].node; if (n.l - up < CALM_FROM) break; const s = up === 0 ? this.skinOf(n) : this.skinOver(n); if (s === null || Math.abs(s.calm - R.calm) < near) continue;
       this.busy = true; if (skins <= 0 || full()) return skins; const S = H === null ? R.squareOf(n.l - up, n.f, n.si >> (2 * up), n.sj >> (2 * up)) : H.finished(s.name); if (S === null) { H?.wish(s.name); continue; }
       R.bake(gl, S, s.name, s.layer, R.hand === null); H?.laid(s.name); skins -= 1;
     }
