@@ -16,6 +16,7 @@ const PLANTS = {
   beside: ['ends', 'out-view.ts', 'const from: V3 = [chart.x, chart.y, 0];', 'const from: V3 = [chart.x + 0.01, chart.y, 0];'],
   websplaces: ['dots', 'out-map.ts', 'const x = matterX[i];\n    const y = matterY[i];\n    // (Most', 'const x = matterX[i] + 0.02 * Math.sin(i + k * 40);\n    const y = matterY[i];\n    // (Most'],
   goneout: ['dots', 'out-map.ts', 'dotAt(k) * Math.max', '(k > 0.6 ? 0 : 1) * dotAt(k) * Math.max'],
+  patch: ['ink', 'out-map.ts', 'dots.worth = (chart.per / JOINS.wide) * (chart.per / JOINS.wide);', 'dots.worth = 1;'],
   finished: ['ink', 'out-map.ts', 'own[count] = 1 - turns *', 'own[count] = 1 - 0 * turns *'],
   dither: ['leaps'],
   straight: ['only', 'out-journey.ts', '  if (!past) {\n    out.rests += 1;', '  if (!past) {\n    out.rests += 1;\n    if (out.rests > 40 && !out.went) Object.assign(out, { to: 1.1, went: true });'],
@@ -72,6 +73,8 @@ else {
     ink: async () => {
       // One matter, one ink: cells of equal light, on the map's ropes (where its galaxies stand under two cells from one another) and off the map's galaxies altogether.
       const p = make({ w: 600, h: 323 }).stand();
+      /** How light the map's own ropes are at the shape, seen from the side: the mean of the cells with its crowd in. */
+      const light = (p) => { p.at('shape'); p.out().pose = { ...p.out().pose, turn: -1.6 }; p.out().of = ''; p.draw(); const { w, px, out } = p,  { dots, room } = out().sheet, on = new Set(), k = out().pose.k, per = out().chart.per; for (let i = 0; i < dots.count; i += 1) if (dots.who[i] >= 0 && room[dots.who[i]] * 600 * Math.exp(-k) < 2) on.add((dots.at[i * 4 + 1] | 0) * w + (dots.at[i * 4] | 0)); const l = [...on].map((c) => (px[c] & 255) + ((px[c] >>> 8) & 255) + ((px[c] >>> 16) & 255)).sort((a, b) => a - b); return l.reduce((a, b) => a + b, 0) / l.length; };
       for (const q of [1.35, 2, 'shape']) {
         p.at(q); p.out().of = ''; p.draw(); const { w, h, px } = p, { sheet, chart, pose: { k } } = p.out(), { dots, room } = sheet, on = new Uint8Array(w * h), lights = [new Map(), new Map()], middle = (l) => l.sort((a, b) => a - b)[l.length >> 1];
         for (let i = 0; i < dots.count; i += 1) { const who = dots.who[i] < 0 ? -1 - dots.who[i] : dots.who[i], c = (dots.at[i * 4 + 1] | 0) * w + (dots.at[i * 4] | 0); if (room[who] * chart.per * Math.exp(-k) >= 2) on[c] = 2; else if (on[c] === 0 && dots.at[i * 4 + 2] > 0.1) on[c] = 1; }
@@ -79,6 +82,7 @@ else {
         let [sum, all] = [[0, 0, 0], 0]; for (const [l, a] of lights[1]) { const b = lights[0].get(l) ?? []; if (a.length < 25 || b.length < 25) continue; for (let d = 0; d < 3; d += 1) sum[d] += a.length * Math.abs(middle(a.map((v) => v[d])) - middle(b.map((v) => v[d]))); all += a.length; }
         const off = sum.map((v) => v / all); ok(all > 300 && Math.max(...off) <= 10, `at ${q}: as light, the map's ropes and the web's have the same ink (red, green and blue ${off.map((v) => v.toFixed(1)).join(', ')} of 255 apart, at most 10; ${all} cells)`);
       }
+      const less = light(make({ w: 360, h: 202 }).stand()), large = light(p); ok(less / large < 1.15 && less / large > 0.85, `and in a small window, turned, they are no lighter patch: ${less.toFixed(0)} against ${large.toFixed(0)} in one of 600 cells`);
     },
     leaps: async () => {
       const w = 480, h = 270, N = w * h, p = make({ w, h }).stand(), gray = (px) => Uint8Array.from(px, (v) => 0.299 * (v & 255) + 0.587 * ((v >>> 8) & 255) + 0.114 * ((v >>> 16) & 255)), film = [];

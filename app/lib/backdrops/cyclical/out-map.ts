@@ -6,7 +6,7 @@ import { againAt, dotAt, dustAt, OUT, type Chart } from './out-view';
 import { H, W } from './rails';
 import { inkOf } from './sim';
 import { fitBox } from './survey';
-import type { Dots } from './web-cast';
+import { JOINS, type Dots } from './web-cast';
 import { eyeOf, type Stand } from './web-eye';
 import { ease } from './web-ripples';
 
@@ -44,7 +44,7 @@ export type Sheet = {
   dots: Dots;
   dust: Dots;
 };
-const noDots = (): Dots => ({ at: new Float32Array(0), ink: new Uint32Array(0), who: new Int32Array(0), own: new Float32Array(0), count: 0 });
+const noDots = (): Dots => ({ at: new Float32Array(0), ink: new Uint32Array(0), who: new Int32Array(0), own: new Float32Array(0), count: 0, worth: 1 });
 /** Room for so many. */
 function roomIn(dots: Dots, most: number): void {
   if (dots.ink.length < most) Object.assign(dots, { at: new Float32Array(most * 4), ink: new Uint32Array(most), who: new Int32Array(most), own: new Float32Array(most) });
@@ -344,5 +344,6 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
     put(x, y, much, i, i);
   }
   dots.count = count;
+  dots.worth = (chart.per / JOINS.wide) * (chart.per / JOINS.wide);
   return dots;
 }

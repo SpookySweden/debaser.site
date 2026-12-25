@@ -20,20 +20,21 @@ export type Caster = {
   dots: (pixels: Uint32Array, w: number, h: number, list: Dots, veils: number) => void;
 };
 /** A list of the page's own dots: where (cells), how much of its light, how far off, four each; its ink; and which of the page's it is (below 0: that one, shown again beside itself). */
-export type Dots = { at: Float32Array; ink: Uint32Array; who: Int32Array; count: number; /** How much of its light has its own colour (0 to 1); the rest is the web's (`joined`). */ own: Float32Array };
+export type Dots = { at: Float32Array; ink: Uint32Array; who: Int32Array; count: number; /** How much of its light has its own colour (0 to 1); the rest is the web's (`joined`), and there each is worth so much. */ own: Float32Array; worth: number };
 /**
  * ONE MATTER, ONE INK: a galaxy one can tell apart has its own colour; a crowd one can't has the web's. So what a dot has beyond its own part goes into the web's sum, light and warmth, BEFORE any ink is chosen, and a full
- * rope climbs from violet to rose to gold as the web's own do. (Finished inks laid over one another, gold and blue and rose, give a yellow grey no matter has.) `much`: a dot's light in the web's measure.
+ * rope climbs from violet to rose to gold as the web's own do. (Finished inks laid over one another, gold and blue and rose, give a yellow grey no matter has.) `much`: a dot's light in the web's measure, where a map is `wide` cells across; in a smaller window it covers less, as the web's own points do, or many in one cell would shine as a patch.
  */
-export const JOINS = { much: 1.7, veils: 0.5 };
-function joined(net: Float32Array, w: number, { at, ink, own, count }: Dots): void {
+export const JOINS = { much: 1.7, veils: 0.5, wide: 600 };
+function joined(net: Float32Array, w: number, { at, ink, own, count, worth }: Dots): void {
+  const much = JOINS.much * worth;
   for (let i = 0; i < count; i += 1) {
     const rest = at[i * 4 + 2] * (1 - own[i]);
     if (rest <= 0.002) continue;
     const o = (((at[i * 4 + 1] | 0) + 1) * (w + 2) + (at[i * 4] | 0) + 1) * 4;
     const its = ink[i];
     const bright = ((its & 255) + ((its >>> 8) & 255) + ((its >>> 16) & 255)) / 765;
-    const v = JOINS.much * rest * bright * (1 - JOINS.veils * Math.min(1, net[o + 2]));
+    const v = much * rest * bright * (1 - JOINS.veils * Math.min(1, net[o + 2]));
     net[o] += v;
     net[o + 1] += v * PAINT.thread;
   }
