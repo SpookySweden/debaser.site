@@ -5,6 +5,7 @@
  * Made for the worlds of the system one is in, one after another, a little a picture (a world's land is some hundred milliseconds' work: `terrain/globe.ts` makes it in slices), the one gone to first; and it comes in evenly.
  */
 import { mix, pixel } from '../engine';
+import { LAND } from '../fly-the-land';
 import { LOOK } from './edits';
 import { type GlobeView, terrainDraw, terrainWorld } from './terrain';
 import type { StarState } from './state';
@@ -24,13 +25,16 @@ type Known = { look: number; ink: number; /** The same, unrounded, and what it i
 const KNOWN = new WeakMap<StarState, Map<number, Known>>();
 const cells = new Uint32Array(SIDE * SIDE);
 
+/** A WORLD FROM AFAR: with FLY THE LAND's key, a world whose land it draws is a point of its own small ball's mean, as it stands now (null: another world's, or no key). */
+const landInk = (state: StarState, k: number, p: number): number | null => (LAND.hand === null ? null : LAND.hand.ink(state.terrain.worlds.get(`${k}:${p}:-1`)));
 /** A world's ink from afar: the mean of its near disc as far as that is known (`was`: what it wore). */
 export function ownInk(state: StarState, k: number, p: number, was: number): number {
+  const land = landInk(state, k, p); if (land !== null) return land;
   const known = KNOWN.get(state)?.get(k * 16 + p);
   return known === undefined || known.part <= 0 ? was : known.part >= 1 ? known.ink : mix(was, known.ink, known.part);
 }
 /** How much of a world's ink from afar is its own mean (its sun's colour is in that already). */
-export const ownPart = (state: StarState, k: number, p: number): number => KNOWN.get(state)?.get(k * 16 + p)?.part ?? 0;
+export const ownPart = (state: StarState, k: number, p: number): number => landInk(state, k, p) !== null ? 1 : KNOWN.get(state)?.get(k * 16 + p)?.part ?? 0;
 
 /** A picture's share of it, for the system one is in. `first`: the world followed (-1: its sun). `resting`: nothing moves, so the others may be made too. `view`: what the terrain is drawn with there. `still`: at once. */
 export function learnInks(state: StarState, k: number, first: number, resting: boolean, still: boolean, view: (p: number) => Omit<GlobeView, 'cx' | 'cy' | 'r' | 'away' | keyof Pose>, posed: (p: number) => Pose | null): void {
