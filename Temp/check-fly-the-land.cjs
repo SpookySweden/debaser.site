@@ -6,6 +6,7 @@
  *   LAND    a fall by the wheel: no picture without land once it is in; the card lost: today's ground in that very picture; no card: words and today's ground
  *   FIRST   the first visit: no program is asked anything, nor used, before it says that it is done; none that is long writes more than one picture; `close` is drawn with once before any ground is; and until the new land lies over today's the sky's thread never stands still for 200 ms
  *   ANY     another living world from orbit to the ground, its land and what lies on it made by the record's two helpers (their squares are held to the bench's in check-record-alive.cjs): no picture without land or with a hole
+ *   AWAY    nobody has seen the land for a while: no square, no helper and nothing on the card is left of it; somebody comes back: it is there again as on the first visit, and a fall by the wheel is whole
  * `--plants` spoils one line for each claim, in a copy, and wants it red. Main's own pictures are kept in the machine's temporary folder by their commit.
  */
 const fs = require('node:fs'), http = require('node:http'), os = require('node:os'), path = require('node:path'), ts = require('typescript'), { execFileSync, spawn } = require('node:child_process');
@@ -112,5 +113,13 @@ async function any() {
   const f = await one(); claim(fine(f) && f.low.up < 3 && f.grown.grown > 50 && f.failed.length === 0, `ANY: another living world (${f.w.kind ?? 'temperate'}, its sun ${f.w.heat.toFixed(2)}), by the wheel to ${f.low.up?.toFixed(1)} m in ${f.seen} pictures: ${f.bare} without land, ${f.holes} with a hole at the foot; ${f.grown.grown} squares grown on the way`);
   if (PLANTS) { const b = await one(planted('any', 'const WAITS = 9;', 'const WAITS = 0;')); claim(!fine(b), `  planted, the fall not waiting for its land: ${b.holes} pictures with a hole at the foot`); }
 }
+/** Left, let go, and come back to. */
+async function away() {
+  const one = async (o = {}, back = true) => { const T = await see(o); try { await T.ask('ready'); await T.ask('watch'); await T.ask('steps', { n: 8, act: 'wheel-in', hold: 0.05 }); const left = await T.ask('leave', { most: back ? 20000 : 4000 }); if (!back) return { left }; const r = await T.ask('ready'), f = await wheel(T, 27); return { left, r, f }; } finally { await T.close(); } };
+  const a = await one(), gone = (l) => l.times === 1 && l.card && l.round && l.files && l.kept === 0;
+  claim(gone(a.left), `AWAY: left alone it lets go of everything: its squares (${a.left.kept} bytes left), its drawer, its files, the card`); claim(a.r.land && a.r.failed.length === 0 && fine(a.f) && a.f.low.up < 3, `AWAY: come back to, it is there again, and a fall of ${a.f.seen} pictures to ${a.f.low.up?.toFixed(1)} m: ${a.f.bare} without land, ${a.f.holes} with a hole at the foot`);
+  if (!PLANTS) return;
+  const [c, k] = await Promise.all([one(planted('card', 'files?.end(); letGo(); REST.times += 1;', 'files?.end(); REST.times += 1;'), false), one(planted('store', 'files?.end(); letGo(); REST.times += 1;', 'letGo(); REST.times += 1;'), false)]); claim(!gone(c.left), '  planted, the card not handed back: seen'); claim(!gone(k.left), `  planted, the squares kept: ${(k.left.kept / 1e6).toFixed(0)} MB left`);
+}
 module.exports = { serve, browser, thread, spoiled, claim, ROOT, many };
-if (require.main === module) if (arg('--height')) beside(+arg('--height')).then((r) => { console.log(JSON.stringify(r)); process.exit(0); }); else (async () => { const t = Date.now(); if (wants('SAME')) await same(); if (wants('QUIET')) await quiet(); if (wants('BENCH')) await bench(); if (wants('LAND')) await fall(); if (wants('FIRST')) await first(); if (wants('ANY')) await any(); console.log(`${reds === 0 ? 'HOLDS' : `${reds} RED`}, ${((Date.now() - t) / 1000).toFixed(0)} s`); process.exit(reds === 0 ? 0 : 1); })().catch((e) => { console.error(e); process.exit(2); });
+if (require.main === module) if (arg('--height')) beside(+arg('--height')).then((r) => { console.log(JSON.stringify(r)); process.exit(0); }); else (async () => { const t = Date.now(); if (wants('SAME')) await same(); if (wants('QUIET')) await quiet(); if (wants('BENCH')) await bench(); if (wants('LAND')) await fall(); if (wants('FIRST')) await first(); if (wants('ANY')) await any(); if (wants('AWAY')) await away(); console.log(`${reds === 0 ? 'HOLDS' : `${reds} RED`}, ${((Date.now() - t) / 1000).toFixed(0)} s`); process.exit(reds === 0 ? 0 : 1); })().catch((e) => { console.error(e); process.exit(2); });

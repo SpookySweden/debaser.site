@@ -27,7 +27,7 @@ async function world() {
     return { one: (one / all) * 193800, two: (two / all) * 193800, holes: (holes / all) * 193800 }; }
   return { asked: new Set(), R, land, square, finerOf, late, ideal, why, lastM: () => M1, roots, moves: moves(R, land.PLACE) };
 }
-const MEMO = ['land-helper.ts', 'const S = finerOf(P, i, j); this.made', 'const S = (globalThis as unknown as { FINER: typeof finerOf }).FINER(P, i, j); this.made'];
+const MEMO = ['land-helper.ts', 'this.made.set(name, finerOf(P, i, j))', 'this.made.set(name, (globalThis as unknown as { FINER: typeof finerOf }).FINER(P, i, j))'];
 /** One way through one movement. way: 'old' | 'new'. `plants`: into the new way's files; `many`: helpers. */
 async function run(w, way, move, { seconds = 5, plants = [], many = 2, tune = null, every = 4, knobs = {}, each = null } = {}) {
   const R = L.drawer(way === 'old' ? [] : [...plants, MEMO], way === 'old'), look = { ...w.land.LOOK, ink: Float32Array.from(w.land.LOOK.ink), grown: Float32Array.from(w.land.LOOK.grown), matters: Float32Array.from(w.land.LOOK.matters) }; let now = 0, spent = 0, made = 0; globalThis.FINER = (P, i, j) => { made += 1; return w.finerOf(P, i, j); };

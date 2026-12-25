@@ -24,5 +24,6 @@ function sorted(a: ArrayBuffer, wide: number): ArrayBuffer {
 export async function things(name: string): Promise<Things> {
   const t = await file(name), list = JSON.parse(t.head) as { at: Three; parts: Part[]; rows: number; water?: { parts: number[][]; reach: number; level: number } }, cut = list.rows * 32;
   const all: Things = { at: list.at, parts: list.parts, body: sorted(t.body.slice(0, cut), 32), water: list.water && { ...list.water, body: sorted(t.body.slice(cut), 40) } };
-  return { ...all, cut: cutTiles(all) };
+  // (In their tiles they are all there is: the rows they came in, 46 MB, are needed by nobody after this.)
+  return { ...all, cut: cutTiles(all), body: new ArrayBuffer(0) };
 }
