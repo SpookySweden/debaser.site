@@ -13,6 +13,8 @@ const cell = Number(opt.cell ?? 4), [w, h] = (opt.screen ?? '1920x1080').split('
 const L = loader(opt.tree === 'fix' ? require('./fixtree.cjs')() : opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (on ? CURES3 : CURES)[k]).concat(opt.say === '1' ? require('../NEBULA-LOOK/say.cjs') : opt.whynot === '1' ? require('../NEBULA-LOOK/why-not.cjs') : []));
 const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), H = L.of('starfieldplus/nebula/helper.ts'), Z = L.of('starfieldplus/framing.ts');
 let clock = 0, hand = null, given = [];
+const ASKED = [];
+process.on('exit', () => { if (opt.count !== '1') return; for (const [name, of] of [['outside, off 1.3 and more', (q) => q.off >= 1.3], ['at the skin, 0.7 to 1.3', (q) => q.off < 1.3 && q.off >= 0.7], ['inside, under 0.7', (q) => q.off < 0.7]]) { const l = ASKED.filter(of), say = (w) => `${w.length} of ${Math.round(w.reduce((s, q) => s + q.dots, 0) / 1000)} thousand dots`; console.log(`COUNT ${opt.name} ${name}: skies at rest ${say(l.filter((q) => q.sky && !q.rolls))}, skies rolling ${say(l.filter((q) => q.sky && q.rolls))}, clouds from outside ${say(l.filter((q) => !q.sky))}`); } console.log(`COUNT ${opt.name} in all ${ASKED.length} looks, ${Math.round(ASKED.reduce((s, q) => s + q.dots, 0) / 1000)} thousand dots, in ${clock.toFixed(0)} s`); });
 // (`lag=laptop`: what the laptop's own helper takes, by its JOBS lists (roll.cjs why=1, 2026-12-23): 0.2 to 1.2 s a cloud by its dots, 3.7 s a rough sky round you, 6 s a good one.)
 const line = [], lagOf = (m) => (opt.lag !== 'laptop' ? Number(opt.lag ?? 0.25) : m.parts.length === 0 ? 0.1 : m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : 0.2 + (m.frames[0].w * m.frames[0].h) / 60000);
 H.nebulaThread.start = () => {
@@ -25,6 +27,8 @@ H.nebulaThread.start = () => {
     // (As the true one: a patient look is worked at only while nothing else waits, and a drop ends it at once.)
     if (m.type === 'drop') { for (let k = line.length - 1; k >= 0; k -= 1) if (line[k].patient) line.splice(k, 1); helper.take(m); return; }
     if (m.type === 'hush') { helper.take(m); return; }
+    // (`count=1`: what the helper is asked for, by the second and by where you are.)
+    if (opt.count === '1' && m.type === 'look') { const off = /off([0-9.]+)/.exec(Y.SAY?.() ?? '')?.[1] ?? '?', rolls = /rolling1/.test(Y.SAY?.() ?? ''), dots = m.frames.reduce((s, f) => s + f.w * f.h, 0); ASKED.push({ at: clock, off: Number(off), sky: m.frames.length > 1, rolls, dots, patient: m.patient === true }); }
     line.push({ patient: m.patient === true, left: m.type === 'look' ? lagOf(m) * Number(opt.late ?? 1) : m.type === 'make' ? 0 : 0.1, go: () => { helper.take(m); tell(); } });
   } };
   return it;
