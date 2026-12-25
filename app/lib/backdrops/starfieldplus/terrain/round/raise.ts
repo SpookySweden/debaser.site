@@ -54,4 +54,4 @@ export function ownOf(S: Square): Square {
   if (S.cut !== undefined) o.cut = Float32Array.from(S.cut); if (S.up !== undefined) o.up = Float32Array.from(S.up); return o;
 }
 /** A river doesn't run over a rock: its stretches that lie under so much of it go. `at`: how much rock has risen at a sample of the square. */
-export function parted(o: Square, at: (x: number, y: number) => number): void { const L = o.lines, out: number[] = []; for (let k = 0; k < L.length; k += 6) if (at((L[k] + L[k + 2]) / 2, (L[k + 1] + L[k + 3]) / 2) < BARE) for (let c = 0; c < 6; c += 1) out.push(L[k + c]); if (out.length < L.length) o.lines = Float32Array.from(out); }
+export function parted(o: Square, at: (x: number, y: number) => number): void { const L = o.lines, out: number[] = [], cuts: number[] = []; for (let k = 0; k < L.length; k += 6) if (at((L[k] + L[k + 2]) / 2, (L[k + 1] + L[k + 3]) / 2) < BARE) { for (let c = 0; c < 6; c += 1) out.push(L[k + c]); cuts.push(o.cuts?.[k / 6] ?? 0); } if (out.length === L.length) return; o.lines = Float32Array.from(out); if (o.cuts !== undefined) o.cuts = Float32Array.from(cuts); }

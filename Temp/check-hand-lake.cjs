@@ -13,7 +13,7 @@
  *   node Temp/check-hand-lake.cjs [--only HELD,SILL] [--plants]      two side by side, about half a minute
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawn, execFileSync } = require('node:child_process'), { makeLoader, TERRAIN, ROOT } = require('./terrain-bake2/loader.cjs');
-const args = process.argv.slice(2), opt = (n) => { const i = args.indexOf(`--${n}`); return i < 0 ? null : args[i + 1]; }, R = 6371000, DAY = 86400, BEFORE = '0f0eb9703', ONE = '352,418,110,35', THREE = `${ONE};435,303,110,35;249,423,110,35`, TWO = `${ONE};125,-20,110,35`;
+const args = process.argv.slice(2), opt = (n) => { const i = args.indexOf(`--${n}`); return i < 0 ? null : args[i + 1]; }, R = 6371000, DAY = 86400, BEFORE = '989688ec0', ONE = '352,418,110,35', THREE = `${ONE};435,303,110,35;249,423,110,35`, TWO = `${ONE};125,-20,110,35`;
 /** `seen`: how a plant shows, where its claim could be red for another cause. */
 const PLANTS = [
   { red: 'HELD', what: 'a lake full at once', at: [['round/lakes.ts', 'holds = full ? b.most : Math.min(b.most,', 'holds = full ? b.most : Math.max(b.most,']] },

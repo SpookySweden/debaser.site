@@ -17,7 +17,9 @@ type Stage = { at: number; basin: Basin | null; had: number; full: number; shut:
 type Gap = [number, number, number];
 export type Lake = { rocks: Stroke[]; /** Cubic metres a second. */ comes: number; land: number; /** What lakes above it keep back. */ gaps: Gap[]; stages: Stage[]; /** The river below, by level of the ladder. */ below: Map<number, Course>; /** The stream over the sill: x, y, how high, metres along it; and where on the river below it comes out. */ brook: [number, number, number, number][]; joins: number; box: [number, number, number, number] };
 export type Stands = { level: number; /** The hollow that is just filling, and its own level (`lake.ts`, Level). */ hollow: number; inIt: number; holds: number; full: boolean; /** Seconds since the way was shut, and since it ran over (under nought: not yet). */ shut: number; over: number; basin: Basin | null };
-/** Seconds: below this a lake doesn't count as held back. */
+/** A season, seconds: so long a tree lives in water, and so long reed takes to come. */
+export const SEASON = 90 * 86_400;
+/** Metres: a lake less deep than this isn't one. Metres: so far down a river is followed. */
 const LEAST = 0.3, FAR = 30_000;
 
 /** Rocks that touch one another are one wall. In one order for everybody, whichever way they came. */
@@ -98,7 +100,7 @@ export class Lakes {
   readonly told = { ms: 0, lakes: 0, lacks: 0 };
   private stale = true;
   private version = 0;
-  private card: { gl: WebGL2RenderingContext; map: WebGLTexture; brooks: WebGLTexture } | null = null;
+  private card: { gl: WebGL2RenderingContext; map: WebGLTexture } | null = null;
   private table: Table | null = null;
   /** What the helper was asked with. */
   private asked = -1;
@@ -127,7 +129,7 @@ export class Lakes {
 
   /** Once a picture: whoever helps is asked for the table of rocks that changed; without a helper the page makes it. `raw`: the land as nobody touched it. */
   work(raw: Get, ask: (names: readonly string[]) => void): void {
-    if (!this.stale) return; const poolDone = this.small(raw, ask), { hand } = this; if (hand.helper !== null) { if (this.asked !== hand.strokes.length || (this.told.lacks > 0 && (this.waits += 1) % 30 === 0)) { this.asked = hand.strokes.length; hand.askLakes(); } return; }
+    if (this.list.length > 0) this.dies(); if (!this.stale) return; const poolDone = this.small(raw, ask), { hand } = this; if (hand.helper !== null) { if (this.asked !== hand.strokes.length || (this.told.lacks > 0 && (this.waits += 1) % 30 === 0)) { this.asked = hand.strokes.length; hand.askLakes(); } return; }
     const t0 = performance.now(), T = tableOf(hand, hand.strokes, raw); this.told.ms = performance.now() - t0; this.took(T, ask); if (!poolDone) this.stale = true;
   }
   private waits = 0;
@@ -144,17 +146,22 @@ export class Lakes {
     this.boxes = hand.strokes.filter((s) => s.rock === true).map((s) => [s.x - s.r, s.y - s.r, s.x + s.r, s.y + s.r]);
     for (const L of T.list) { this.boxes.push(L.box); for (const C of L.below.values()) for (let k = 0; k < C.length; k += 24) { const P = C.slice(k, k + 25), x = P.map((p) => p.x), y = P.map((p) => p.y); this.boxes.push([Math.min(...x) - 40, Math.min(...y) - 40, Math.max(...x) + 40, Math.max(...y) + 40]); } }
   }
+  /** Trees die as the water of a season ago rises: each half metre of it their shade is told anew. */
+  private died = '';
+  private dies(): void { const s = this.list.map((L) => { const q = standsAt(L, this.now - SEASON); return q.basin === null ? '' : Math.floor(q.level * 2); }).join(); if (s === this.died) return; this.died = s; for (const L of this.list) { const [a, b, c, d] = L.box; this.hand.moved.push([(a + c) / 2, (b + d) / 2, Math.min(300, Math.hypot(c - a, d - b) / 2), 'lies']); } }
+  /** Has any lake stood for a season? */
+  drowns(): boolean { return this.list.some((L) => standsAt(L, this.now - SEASON).basin !== null); }
   /** Is a piece of land one that the second program is for? */
   touches(n: Node): boolean {
     const had = this.near.get(n); if (had !== undefined && had >> 1 === this.version) return (had & 1) === 1; const F = this.hand.frame, up = dot(n.mid, F[2]); let on = false;
     if (up > 0.5) { const x = (dot(n.mid, F[0]) / up) * RADIUS, y = (dot(n.mid, F[1]) / up) * RADIUS, r = Math.hypot(n.hx, n.hy) * 1.15 + n.wide / 8; for (const b of this.rising === null ? this.boxes : [this.rising, ...this.boxes]) if (x + r > b[0] && x - r < b[2] && y + r > b[1] && y - r < b[3]) { on = true; break; } } this.near.set(n, this.version * 2 + (on ? 1 : 0)); return on;
   }
-  /** The second program, in use, is told all of it. `eye`: on the ball. `unit`: where the maps go. Null: in the frame itself, for the river's own face. */
-  tell(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, eye: Three | null, unit: number): void {
+  /** The second program, in use, is told all of it. `eye`: on the ball. `unit`: where the maps go. Null: in the frame itself, for the river's own face. `late`: the levels as they were a season ago, half a metre lower, for what stands in the water. */
+  tell(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, eye: Three | null, unit: number, late = false): void {
     const T = gl.TEXTURE_2D_ARRAY, F = this.hand.frame, ex = eye === null ? 0 : dot(eye, F[0]), ey = eye === null ? 0 : dot(eye, F[1]), w = eye === null ? 1 : this.hand.width; gl.activeTexture(gl.TEXTURE0 + unit);
-    if (this.card === null || this.card.gl !== gl) { const map = gl.createTexture() as WebGLTexture; gl.bindTexture(T, map); gl.texStorage3D(T, 1, gl.RGBA32F, CELLS, CELLS, MAPS.length); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(T, k, v); const brooks = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D, brooks); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, POINTS, AWAKE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); this.card = { gl, map, brooks }; this.sent.clear(); }
-    gl.bindTexture(T, this.card.map); const { table } = this; if (table !== null && table.maps.length > 0) for (let m = 0; m < MAPS.length; m += 1) if (!this.sent.has(m)) { if (m === 0) { gl.bindTexture(gl.TEXTURE_2D, this.card.brooks); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, POINTS, AWAKE, gl.RGBA, gl.FLOAT, table.brooks); } gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage3D(T, 0, 0, 0, m, CELLS, CELLS, 1, gl.RGBA, gl.FLOAT, table.maps[m]); this.sent.add(m); }
-    const P = new Float32Array(MAPS.length * 3).fill(1e9); (table?.at ?? []).forEach((a, m) => { P[m * 3] = a[0] * w - ex; P[m * 3 + 1] = a[1] * w - ey; P[m * 3 + 2] = a[2] * w; }); this.levels.fill(-NEVER); this.flows.fill(-1); this.list.forEach((L, k) => { const s = this.stands(k), left = this.left.get(L) ?? 1; this.levels[k] = s.basin === null ? -NEVER : s.basin.low + (s.level - s.basin.low) * left; this.hollows[k * 2] = s.hollow; this.hollows[k * 2 + 1] = left < 1 && s.basin !== null ? Math.min(s.inIt, this.levels[k]) : s.inIt; this.flows.set([s.shut, s.full ? s.over : -1, L.joins, L.brook.length > 0 ? L.brook[L.brook.length - 1][3] : 0], k * 4); });
-    gl.uniform1i(at.uLakes, unit); gl.uniform3fv(at.uLakeAt, P); gl.uniform1fv(at.uLevel, this.levels); gl.uniform4fv(at.uFlow, this.flows); gl.uniform2fv(at.uHollow, this.hollows); if (at.uBrook) gl.uniform1fv(at.uBrook, Float32Array.from({ length: AWAKE }, (_, k) => (this.list[k] === undefined ? 0 : Math.min(9, 1.9 * Math.sqrt(this.list[k].comes))))); if (at.uBrooks) { gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, this.card.brooks); gl.uniform1i(at.uBrooks, 7); } if (eye !== null) this.hand.tellRocks(gl, at, eye);
+    if (this.card === null || this.card.gl !== gl) { const map = gl.createTexture() as WebGLTexture; gl.bindTexture(T, map); gl.texStorage3D(T, 1, gl.RGBA32F, CELLS, CELLS, MAPS.length + 1); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(T, k, v); this.card = { gl, map }; this.sent.clear(); }
+    gl.bindTexture(T, this.card.map); const { table } = this; if (table !== null && table.maps.length > 0) for (let m = 0; m < MAPS.length; m += 1) if (!this.sent.has(m)) { if (m === 0) gl.texSubImage3D(T, 0, 0, 0, MAPS.length, POINTS, AWAKE, 1, gl.RGBA, gl.FLOAT, table.brooks); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage3D(T, 0, 0, 0, m, CELLS, CELLS, 1, gl.RGBA, gl.FLOAT, table.maps[m]); this.sent.add(m); }
+    const P = new Float32Array(MAPS.length * 3).fill(1e9); (table?.at ?? []).forEach((a, m) => { P[m * 3] = a[0] * w - ex; P[m * 3 + 1] = a[1] * w - ey; P[m * 3 + 2] = a[2] * w; }); this.levels.fill(-NEVER); this.flows.fill(-1); this.list.forEach((L, k) => { const s = late ? standsAt(L, this.now - SEASON) : this.stands(k), left = this.left.get(L) ?? 1; this.levels[k] = s.basin === null ? -NEVER : s.basin.low + (s.level - s.basin.low) * left; this.hollows[k * 2] = s.hollow; this.hollows[k * 2 + 1] = left < 1 && s.basin !== null ? Math.min(s.inIt, this.levels[k]) : s.inIt; this.flows.set([s.shut, s.full ? s.over : -1, L.joins, L.brook.length > 0 ? L.brook[L.brook.length - 1][3] : 0], k * 4); });
+    gl.uniform1i(at.uLakes, unit); gl.uniform3fv(at.uLakeAt, P); if (late) for (let k = 0; k < this.list.length; k += 1) { this.levels[k] -= 0.5; this.hollows[k * 2 + 1] -= 0.5; } gl.uniform1fv(at.uLevel, this.levels); if (at.uGrownBy) gl.uniform1fv(at.uGrownBy, Float32Array.from({ length: AWAKE }, (_, k) => { const s = this.list[k] === undefined ? null : this.stands(k), t = s === null || !s.full ? 0 : Math.min(1, Math.max(0, s.over / SEASON - 0.3) / 1.2); return t * t * (3 - 2 * t); })); gl.uniform4fv(at.uFlow, this.flows); gl.uniform2fv(at.uHollow, this.hollows); if (at.uBrook) gl.uniform1fv(at.uBrook, Float32Array.from({ length: AWAKE }, (_, k) => (this.list[k] === undefined ? 0 : Math.min(9, 1.9 * Math.sqrt(this.list[k].comes))))); if (eye !== null) this.hand.tellRocks(gl, at, eye);
   }
 }

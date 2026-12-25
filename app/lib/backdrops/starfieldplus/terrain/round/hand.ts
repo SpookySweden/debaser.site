@@ -158,7 +158,8 @@ export class Hand {
   /** Rock comes up at a place, by now so high (`up`, metres); `most`: how high it may get, so that what is seen is chosen for that from the start. */
   rise(x: number, y: number, r: number, up: number, most: number): void { const had = this.live; if (had === null || had.x !== x || had.y !== y || had.r !== r) { this.livesIn = false; this.live = { x, y, r, deep: -most, rock: true }; this.lakes?.rises(this.live); } if (this.up !== up) this.moved.push([x, y, r, 'dug']); this.up = up; this.fresh = true; }
   private up = 0;
-  letGo(at: number): Stroke | null { const s = this.live; this.live = null; if (s === null || this.up < 0.5) { this.lakes?.rises(null); return null; } const done: Stroke = { ...s, deep: -this.up, at }; this.lakes?.rises(null); this.dig(done); return done; }
+  /** `as`: how a stroke is written down (`hand-store.ts`), so that it is the same one when it comes back. */
+  letGo(at: number, as: (s: Stroke) => Stroke = (s) => s): Stroke | null { const s = this.live; this.live = null; if (s === null || this.up < 0.5) { this.lakes?.rises(null); return null; } const done = as({ ...s, deep: -this.up, at }); this.lakes?.rises(null); this.dig(done); return done; }
   /** A moment goes by, before anything is drawn: what falls falls on, its shadow with it. */
   private dt = 0;
   go(dt: number): void { this.dt += dt; this.pool?.go(dt); if (this.fell !== null && this.fell.go(dt, this.moved)) this.fresh = true; }
@@ -185,6 +186,8 @@ export class Hand {
   private readonly rowsWas = new Map<number, Float32Array>();
   /** Nothing is being taken back just now. */
   get rests(): boolean { return this.ghost === null && this.going.length === 0; }
+  /** The last stroke that still stands. */
+  newest(): Stroke | null { const L = [...this.strokes.slice(0, this.count), ...this.later]; for (let k = L.length - 1; k >= 0; k -= 1) if (!this.going.includes(L[k])) return L[k]; return null; }
   takeBack(s: Stroke): boolean { if (!this.strokes.includes(s) || this.going.includes(s) || this.ghost?.s === s) return false; this.going.push(s); this.fresh = true; return true; }
   /** How many strokes truly count: the ghost, always the last, doesn't. */
   private get count(): number { return this.strokes.length - (this.ghost === null ? 0 : 1); }
@@ -227,6 +230,10 @@ export class Hand {
   /** Does a stroke lie on a square, or within so many of its samples of it? */
   private touches(l: number, f: number, i: number, j: number, s: Stroke, more: number): boolean {
     const p = this.spot(f, s); if (p === null) return false; const t = (4 ** l * CORE) / 2, m = (s.r / RADIUS) * t * 1.6 + more, a = p[0] * t - i * CORE, b = p[1] * t - j * CORE; return a > -m && a < CORE + m && b > -m && b < CORE + m;
+  }
+  /** Does the card still have to be told of a stroke for a square, one it lacks (it has `had` of them) and that lies on it or, by its shade, reaches it? All others are drawn without the dig's words. */
+  lacks(l: number, f: number, i: number, j: number, had: number): boolean {
+    const step = (2 * RADIUS) / (4 ** l * CORE); for (let k = this.first + had, n = this.first + this.many; k < n; k += 1) { const s = this.strokes[k]; if (this.touches(l, f, i, j, s, EDGE + 2 + ((Math.abs(s.deep) * 50 + s.r) * 1.6) / step)) return true; } return false; /* (50: how far the look walks at the most, `dugLook`.) */
   }
   /** Which strokes from `n` on touch a square, in their order. */
   private *on(l: number, f: number, i: number, j: number, n: number): Generator<Stroke> {
