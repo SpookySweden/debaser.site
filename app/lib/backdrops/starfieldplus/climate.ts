@@ -294,12 +294,43 @@ const SEA_DAMP = 0.82;
 const FEELS_THIN = 15;
 const FEELS_THICK = 60;
 const swingOf = (c: Conditions): number => 1 / (1 + Math.abs(c.spin - c.orbit.n) * (FEELS_THIN + FEELS_THICK * c.thick));
-/** ...and by its belts: air that rises (the equator, between the second and third belt) is so much fuller of water, air that sinks (between the first and second) so much drier. */
+/**
+ * ...AND BY ITS BELTS. Air rises along the line under the year's sun, sinks and dries on either side of it (the deserts' latitudes), and rises again where the next two belts meet, over the storms of the middle latitudes, more
+ * cloudy still than the line itself; how many belts, by the turning (`beltsOf`). All of it wanders after the sun, half as far as the sun does. No belt is a stripe: long waves run round it, on the line toward the west in clusters,
+ * in the middle latitudes toward the east, as storms do. Where the day is long the sun's own warmth is stronger than any belt: air rises under it and sinks elsewhere, and on a slow world that is all the weather there is.
+ */
+const FULLER = 1.27;
 const RISES = 0.17;
+const RISES_FAR = 0.13;
+const SINKS = 0.25;
+const WANDERS = 0.5;
+const CLUSTERS = 0.16;
+const UNDER_SUN = 0.55;
+/** How full a world's land lets the air over it be, where its belts make it rise (a sea's 1). */
+const LAND_BELTED = 0.92;
 const risen = new Float32Array(LAT);
-function riseRows(c: Conditions): void {
+const onLine = new Float32Array(LAT);
+const waves = new Float32Array(LON * 2);
+const lags = new Int32Array(LAT);
+function riseRows(c: Conditions, sunNorth: number, time: number): void {
   const belts = beltsOf(Math.abs(c.spin));
-  for (let j = 0; j < LAT; j += 1) risen[j] = 1.12 + RISES * Math.cos(Math.abs(Math.asin(ROW_SIN[j])) * 2 * belts);
+  const way = c.spin < 0 ? -1 : 1;
+  const seed = c.system * 16 + c.planet;
+  const [near, far] = [2 + (seed % 3), Math.min(7, 2 + belts)];
+  for (let i = 0; i < LON; i += 1) {
+    const lon = (i + 0.5) * D_LON;
+    waves[i] = 0.6 * Math.cos(near * lon + way * time * 0.021 + seed) + 0.4 * Math.cos((near + 3) * lon + way * time * 0.034 + seed * 2.3);
+    waves[LON + i] = 0.65 * Math.cos(far * lon - way * time * 0.045 + seed * 1.7) + 0.35 * Math.cos((far - 2) * lon - way * time * 0.027 + seed * 3.1);
+  }
+  for (let j = 0; j < LAT; j += 1) {
+    const lat = Math.asin(ROW_SIN[j]);
+    const off = Math.abs(lat - WANDERS * sunNorth * ROW_COS[j]);
+    const up = Math.cos(off * 2 * belts);
+    risen[j] = up > 0 ? up * (RISES + (off * 2 * belts > Math.PI ? RISES_FAR : 0)) : up * SINKS;
+    onLine[j] = off * 2 * belts > Math.PI ? 0 : 1;
+    // (A wave leans as all weather does: behind toward the line, ahead toward the pole.)
+    lags[j] = Math.round(((way * Math.min(1, off / 0.3) * off * 1.1) / D_LON) % LON) + LON;
+  }
 }
 
 const where: Vec = { x: 0, y: 0, z: 0 };
@@ -440,7 +471,7 @@ export function stepClimate(grid: Climate, c: Conditions, offset: number): void 
   }
   const belted = c.belted === true;
   const hour = belted ? swingOf(c) : 1;
-  if (belted) riseRows(c);
+  if (belted) riseRows(c, sunNorth, time);
   // Winds: pulled toward warmer air, bent by the spin, slowed by the ground.
   for (let j = 0; j < LAT; j += 1) {
     const cos = Math.max(COS_LEAST, ROW_COS[j]);
@@ -520,8 +551,9 @@ export function stepClimate(grid: Climate, c: Conditions, offset: number): void 
       // it dries, so it fills toward dawn and cloud forms; the afternoon's warmth leaves it room, so it clears but for towers.
       const usual = 0.2 * thick + rowMean[j] * (1 - 0.3 * thick);
       // (CLIMATE FIRST: held so whatever lay below, dry ground was as cloudy as the sea. Over its own land the air is let be for longer, so it keeps what the wind brings in from the sea, and is held to less.)
-      const up = belted ? risen[j] : 1;
-      if (c.own === true && wetness < 1) q += dt * LAND_HOLD * (holds(0.5 * (ruled + usual)) * DAMP * LAND_DAMP * up - q);
+      // (Under a long day it is the sun that lifts the air, not the belts.)
+      const up = belted ? FULLER + (risen[j] + CLUSTERS * waves[(1 - onLine[j]) * LON + ((i - lags[j] + 2 * LON) % LON)]) * (1 - hour) + UNDER_SUN * hour * (now - 0.45) : 1;
+      if (c.own === true && wetness < 1) q += dt * LAND_HOLD * (holds(0.5 * (ruled + usual)) * DAMP * (belted ? LAND_BELTED : LAND_DAMP) * up - q);
       else q += dt * HOLD * (holds(0.5 * (ruled + usual)) * (c.own === true ? SEA_DAMP : DAMP) * up - q);
       // Cloud is where the air is nearly full of water (cooling air: the night side, the dawn, the poles), and towers where
       // winds meeting push wet air up; thin air makes thin cloud. A storm: strong lifting in nearly full air.
