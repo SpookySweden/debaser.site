@@ -49,4 +49,4 @@ The clean air's three numbers: Bucholtz 1995 (Applied Optics 34, 2765), his fitt
 
 ## Joining it, later
 Nothing on the site reads the two files. The ground's page would take `inksFor(heat).matters` for its inks, `lightOn` for its light and `VEIL_FOR_CARD` for its haze; the map `inksFor(heat).kinds`, `meadowOf` with the land's wetness, the same light and `veil`. The ground's water needs to go over to the `FRESH` ink with distance: my drawing does it between 300 m and 3 km.
-The merge of main had two small conflicts (`globe.ts`, `check-terrain-sun-air.cjs`); both sides were kept and that check passes.
+**The merge of main** had two conflicts git saw (`globe.ts`, `check-terrain-sun-air.cjs`) and two it didn't, which the types caught: `globe.ts` had lost the three numbers of the practice before a landing (put back as main has them), and `makeNetHelper` in `ground-net.ts` lacked main's two new fields (`hand: null, practice: undefined`). So these two files hold lines of mine, for the merge alone. Lint, types and the build pass, and so do the checks of the new ground, the soft landing and the sun in the air.

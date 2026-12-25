@@ -5232,6 +5232,9 @@ function muLeast(sMu: Float32Array, sBiome: Uint8Array, count: number): number {
   for (let s = 0; s < count; s += 1) if (sBiome[s] !== OFF && sMu[s] < least) least = sMu[s];
   return least;
 }
+/** One small picture in so many true ones: on the flight there; in orbit, over ground that shows; on the way down (the first WARM_SLOW, the dear ones, every other). */
+const WARM_EVERY = { there: 4, here: 30, down: 1 };
+const WARM_SLOW = 16;
 let warmed = 0;
 let warming = false;
 let waited = 0;

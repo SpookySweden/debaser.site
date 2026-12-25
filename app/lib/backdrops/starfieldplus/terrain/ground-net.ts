@@ -1232,7 +1232,7 @@ const WIDER = 5;
 /** The helper's half: what the page says comes in here; `post` answers; `failed`: it can't go on. */
 export function makeNetHelper(world: World, post: (say: unknown, transfer: ArrayBuffer[]) => void, failed: () => void): (say: unknown) => void {
   const roots = FACES.map((_, face) => { const t = makeTile(face, 0, 0, 0, null, world.eight); t.asked = true; return t; });
-  const wt: WorldTiles = { world, roots, wanted: [], count: 6, rivers: { baked: true } as WorldTiles['rivers'], stale: [], listing: { list: null, of: 0, steps: null, out: false } };
+  const wt: WorldTiles = { world, roots, wanted: [], count: 6, rivers: { baked: true } as WorldTiles['rivers'], stale: [], listing: { list: null, of: 0, steps: null, out: false }, hand: null, practice: undefined };
   let see: See | null = null, was: See | null = null, due = false, whole: number | undefined, pixels = new Uint32Array(0);
   const now = (): number => performance.now();
   const take = (g: Given): void => {
