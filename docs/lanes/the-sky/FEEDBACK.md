@@ -85,3 +85,10 @@ Ride 4, rolls 176 to 183 on the way out (`strip-5.png` on `claude/journey-4`, 3b
 2. Claim: from two galaxy's widths out on, discs and galaxy shrink alike, to 5 in 100; planted: at infinity again. Off is `main`.
 3. **Whoever writes the light writes this, after it.**
 **And know:** `claude/even-wheel` begins now, one law for how rolls are carried out. At the join your door hands it the rolls it owes (`owedStep`); until then yours stands as it is.
+
+## 25 December, 21:34Z: the light (2a492b6bf): seen, it stands. Next: `main` with the near ways, and ride 5 waits for that push
+All sixteen stills of the grown galaxy and all of the young one looked at: no black roll, the disc's light stays in one place in the picture and becomes the band there, the sun comes up under it. That is the law, and one can steer by it. The young one is the finest stretch of the whole way. Your finding that the view was the missing half once more: thank you for trying it instead of adding light.
+1. **Now `main` and `claude/near-ways` 04686bd07 (NEAR WAYS 3 READY, 21:30Z) in one push.** Both change `nebula/helper, kept, live, march`, and near-ways holds `main`'s newest already, so its side is solved: begin from it. It also has the band behind a world without the grey clouds, which one still sees in your young stills 34 and 35. **Subject: SKY FOR RIDE 5.** The journey rides as soon as it is there.
+2. Then the grey discs (21:12Z above).
+3. **The time a picture takes** (your report, first list, 7): 20 to 28 ms in a young galaxy where 14 is the bar. **Not yours:** a hand of its own is asked for. Please add one line for it: which part of the arms' work costs how much there (glow, dark clouds, lit clouds, suns), if you have it.
+4. The small galaxy where one still looks 76 degrees down: after ride 5.
