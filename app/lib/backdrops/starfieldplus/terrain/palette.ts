@@ -11,7 +11,7 @@
  */
 import { mix, pixel, shade, wheel, type Palette } from '../../engine';
 import { hash32 } from './noise';
-import { BELTS, BIOME, BIOMES, isSea, meansOf } from './biome';
+import { BELTS, BIOME, BIOMES, isSea, isSeaIce, meansOf } from './biome';
 import { GROWN, brineLives } from './grown/dry';
 import { rockOf } from './grown/frost';
 import type { HueWorld, World } from './planet';
@@ -59,6 +59,8 @@ const NATURAL: Record<number, readonly [DyeName, DyeName, number, DyeName?, numb
   [BIOME.SEA]: ['royal-blue', 'deep-green', 0.22, 'nigrosine', 0.25],
   [BIOME.SHELF]: ['royal-blue', 'emerald', 0.45, 'moon-ink', 0.22],
   [BIOME.SEA_ICE]: ['moon-ink', 'royal-blue', 0.2],
+  [BIOME.OLD_ICE]: ['moon-ink', 'royal-blue', 0.56, 'mint', 0.12],
+  [BIOME.DUST_ICE]: ['sepia-ink', 'nigrosine', 0.55],
   [BIOME.SAND]: ['sepia-paper', 'sepia-ink', 0.18, 'flavine', 0.06],
   [BIOME.GRASS]: ['deep-green', 'lime', 0.45, 'sepia-ink', 0.12],
   [BIOME.SAVANNA]: ['sepia-paper', 'sepia-ink', 0.42, 'lime', 0.22],
@@ -233,6 +235,8 @@ const heldTo = (c: number, most: number, cool: number, by: number): number => {
  * A world's palette: `BIOMES x TONES` colours (biome b's tones at b*TONES .. b*TONES+4), from the dyes the sky is drawn with
  * and the world's and sun's colours. Made once per world and theme, then read per cell. `near`: its snow as from the ground (SOFT).
  */
+/** The dust on old ice is the world's own rock, blown: so much of its colour. */
+const DUST_TINT = 0.32;
 export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof LAND_COLOURS)['mode'] = LAND_COLOURS.mode, near = false): Uint32Array {
   const out = new Uint32Array(BIOMES * TONES);
   const white = dyeOf(palette, 'white');
@@ -245,7 +249,7 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     const [first, second, part, third, part3] = naturalOf(w, b);
     let base = mix(dyeOf(palette, first), dyeOf(palette, second), part);
     if (third !== undefined && part3 !== undefined) base = mix(base, dyeOf(palette, third), part3);
-    if (mode === 'natural') base = mix(vivid(base, b <= BIOME.SEA_ICE ? VIVID_WATER : VIVID_LAND), inks.world, b <= BIOME.SEA_ICE ? WATER_TINT : WORLD_TINT);
+    if (mode === 'natural') base = mix(vivid(base, b <= BIOME.SEA_ICE || isSeaIce(b) ? VIVID_WATER : VIVID_LAND), inks.world, b <= BIOME.SEA_ICE || b === BIOME.OLD_ICE ? WATER_TINT : b === BIOME.DUST_ICE ? DUST_TINT : WORLD_TINT);
     else if (mode === 'world') {
       // Every biome a shade of the world's colour, by how light its natural hue is.
       const light = ((base & 255) + ((base >>> 8) & 255) + ((base >>> 16) & 255)) / 765;
@@ -268,7 +272,8 @@ export function paletteOf(w: World, palette: Palette, inks: Inks, mode: (typeof 
     out[k + 1] = mix(shade(base, 0.62), night, 0.2);
     out[k + 2] = base;
     // Water lightens and takes the sun's colour less than land: a deep sea's lit side stays a sea, not a beach.
-    const water = isSea(b);
+    // (Old ice and dusty ice are ground, not water: they take the sun as land does.)
+    const water = isSea(b) && b !== BIOME.OLD_ICE && b !== BIOME.DUST_ICE;
     // (T3b: the lit end lightens less, so a high sun no longer washes the land toward white, and takes a little more of
     // the sun so pale ice still leans to a pale blue sun; T2: 0.14/0.32 white, 0.14/0.28 sun.)
     // (T3b2: an airless world's highlands step further toward white, as T2's did: with no air and no colour, their light
@@ -365,6 +370,8 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
   for (let k = 0; k < (BIOME.SEA_ICE + 1) * TONES; k += 1) b[k] = a[k];
   // Land: its own hue at the natural tone's lightness.
   for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) b[k] = keepLight(b[k], a[k]);
+  // (Ice is no part of its rock: old ice is blue on any world. Its dust is, and has the rock's colour.)
+  for (let k = BIOME.OLD_ICE * TONES; k < (BIOME.OLD_ICE + 1) * TONES; k += 1) b[k] = a[k];
   // (THE SEAS THAT SHRINK: salt, brine and what lives in it have their own colour on any world: they are no part of its rock.)
   if ('seas' in w && w.seas !== undefined) for (const g of [BIOME.SALT, BIOME.CRUST, BIOME.BLUSH, BIOME.BLOOM, BIOME.BRINE, BIOME.BRINE_DEEP]) for (let k = g * TONES; k < (g + 1) * TONES; k += 1) b[k] = a[k];
   // (Its mud half: all in a green world's own green, a dried floor was a meadow.)
@@ -377,7 +384,7 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
   }
   // (ICE: a frozen world's bare ground is its own rock, in both halves: each tone as light as it was.)
   const rock = rockOf(w, palette);
-  if (rock !== null) for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) if (!SOFT.has(Math.floor(k / TONES))) a[k] = b[k] = keepLight(rock, a[k]);
+  if (rock !== null) for (let k = (BIOME.SEA_ICE + 1) * TONES; k < b.length; k += 1) if (Math.floor(k / TONES) !== BIOME.OLD_ICE && !SOFT.has(Math.floor(k / TONES))) a[k] = b[k] = keepLight(rock, a[k]);
   mixBelts(b);
   const out = new Uint32Array(a.length * 2);
   out.set(H.look === 'fully' ? b : a, 0);

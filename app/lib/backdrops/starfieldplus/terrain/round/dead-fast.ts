@@ -9,9 +9,9 @@
  * first square some places of it are held against `sample` itself (`fastHolds`), and a world for which they don't agree is made the plain way. Everybody asks the same places, so everybody makes the same land.
  */
 import { GRAD, hash32, snoise } from '../noise';
-import { type Happening, type Past } from '../past';
+import { deepNow, rimNow, type Happening, type Past } from '../past';
 import { OUT, RELIEF, sample, type World } from '../planet';
-import { MAPPED, TOO_STEEP, atLarge, kindAt, lieOf, type DeadLie } from './dead-square';
+import { AT_LARGE, MAPPED, TOO_STEEP, atLarge, kindAt, lieOf, type DeadLie } from './dead-square';
 import { CORE, EDGE, FACES, SIDE, facePoint, type Three } from './squares';
 
 const N = SIDE * SIDE;
@@ -98,21 +98,22 @@ function wanderOn(p: Past, x: number, y: number, z: number, fp: number, from: nu
   }
 }
 const wallOf = (high: number, fp: number): number => { const w = (high * RELIEF) / 0.6; return w > fp ? w : fp; };
-const DROWNED = 0.05, GONE = 0.86, RIM = 0.34;
-const B = new Float64Array(4);
+const DROWNED = 0.05, GONE = 0.86, BROKEN = 13;
+const B = new Float64Array(5);
 function ring(at: number, wide: number, high: number, q: number): void { const t = (q - at) / wide; if (t <= -1 || t >= 1) return; const v = 1 - t * t; B[0] += high * v * v; B[1] -= (high * 4 * v * t) / wide; }
-function basin(e: Happening, q: number, fp: number): void {
-  const { deep, size } = e, rim = deep * RIM;
+function basin(e: Happening, q: number, fp: number, wob: number): void {
+  const { size, soft } = e, deep = deepNow(e), rim = rimNow(e), broken = 1 + BROKEN * soft * wob;
   B[2] = GONE * (1 - smooth(0.9, 1.7, q)); B[3] = -GONE * smoothSlope(0.9, 1.7, q);
   if (q >= 1) {
     const t = q - 1, end = t >= 1 ? 0 : (1 - t) * (1 - t), thin = 1 / (q * q * q);
-    B[0] = rim * thin * end; B[1] = t >= 1 ? 0 : rim * ((-3 * thin * end) / q - 2 * (1 - t) * thin);
+    B[0] = rim * thin * end * broken; B[1] = t >= 1 ? 0 : rim * ((-3 * thin * end) / q - 2 * (1 - t) * thin) * broken; B[4] = rim * thin * end * BROKEN * soft;
   } else {
-    const foot = size < 0.03 ? 0.45 : size < 0.12 ? 0.68 : 0.76, t = q <= foot ? 0 : (q - foot) / (1 - foot), steps = size < 0.03 ? 1 : size < 0.12 ? 2 : 3, k = Math.min(steps - 1, Math.floor(t * steps)), u = t * steps - k;
-    const wide = Math.min(0.9, (wallOf(((deep + rim) * 0.65) / steps, fp) * steps) / (size * (1 - foot))), by = 0.35 * t + (0.65 * (k + smooth(1 - wide, 1, u))) / steps, dby = 0.35 + 0.65 * smoothSlope(1 - wide, 1, u);
-    B[0] = -deep + (deep + rim) * by; B[1] = q <= foot ? 0 : ((deep + rim) * dby) / (1 - foot);
-    if (size < 0.09) { const c = 0.16; if (size >= 0.02 && q < c) { const v = 1 - (q * q) / (c * c); B[0] += deep * 0.45 * v * v; B[1] -= (deep * 0.45 * 4 * v * q) / (c * c); } }
-    else { ring(0.5, 0.055, deep * 0.42, q); if (size > 0.32) ring(0.71, 0.04, deep * 0.3, q); }
+    const foot = (size < 0.03 ? 0.45 : size < 0.12 ? 0.68 : 0.76) * (1 - 0.75 * soft), t = q <= foot ? 0 : (q - foot) / (1 - foot), steps = size < 0.03 ? 1 : size < 0.12 ? 2 : 3, k = Math.min(steps - 1, Math.floor(t * steps)), u = t * steps - k;
+    const wide = Math.min(0.9, (wallOf(((deep + rim) * 0.65) / steps, fp) * steps) / (size * (1 - foot))), old = Math.min(1, 1.8 * soft);
+    const by = (1 - old) * (0.35 * t + (0.65 * (k + smooth(1 - wide, 1, u))) / steps) + old * t * t * (3 - 2 * t), dby = (1 - old) * (0.35 + 0.65 * smoothSlope(1 - wide, 1, u)) + old * 6 * t * (1 - t), climb = deep + rim * broken, left = e.deep * (1 - soft) * (1 - soft);
+    B[0] = -deep + climb * by; B[1] = q <= foot ? 0 : (climb * dby) / (1 - foot); B[4] = rim * BROKEN * soft * by;
+    if (size < 0.09) { const c = 0.16; if (size >= 0.02 && q < c) { const v = 1 - (q * q) / (c * c); B[0] += left * 0.45 * v * v; B[1] -= (left * 0.45 * 4 * v * q) / (c * c); } }
+    else { ring(0.5, 0.055, left * 0.42, q); if (size > 0.32) ring(0.71, 0.04, left * 0.3, q); }
   }
   if (size > 0.32) ring(1.42, 0.09, rim * 0.75, q);
 }
@@ -122,8 +123,21 @@ function dome(e: Happening, q: number, fp: number): void {
   if (q >= 1.1) return;
   B[2] = 1 - smooth(1, 1.1, q); B[3] = -smoothSlope(1, 1.1, q);
   const wide = Math.min(0.1, wallOf(e.deep * 0.24, fp) / e.size), cliff = 0.24 * (1 - smooth(1.02 - wide, 1.02, q)), dcliff = -0.24 * smoothSlope(1.02 - wide, 1.02, q), t = q < 1 ? 1 - q : 0;
-  B[0] = e.deep * (cliff + 0.76 * t * (0.75 + 0.25 * t)); B[1] = e.deep * (dcliff - (q < 1 ? 0.76 * (0.75 + 0.5 * t) : 0));
+  B[0] = e.deep * (cliff + 0.76 * t * (0.45 + 0.55 * t)); B[1] = e.deep * (dcliff - (q < 1 ? 0.76 * (0.45 + 1.1 * t) : 0));
   if (q < 0.15) { B[0] -= e.deep * 0.2 * (1 - smooth(0.09, 0.15, q)); B[1] += e.deep * 0.2 * smoothSlope(0.09, 0.15, q); }
+}
+/** What its flows left on a mountain's flank (past.ts `gullies`): [0] height, [1..3] how it changes, [4] rib or gully. */
+const FLOWS = new Float64Array(5), GULLY = 0.034;
+function gullies(p: Past, e: Happening, x: number, y: number, z: number, far: number, f: number, fp: number): void {
+  FLOWS.fill(0); if (far < 1e-6 || f >= 1) return;
+  const tx = (x - e.x) / far, ty = (y - e.y) / far, tz = (z - e.z) / far, on = 4 * f * (1 - f), don = (4 * (1 - 2 * f)) / e.size;
+  let k = 2.1, turn = 9, high = e.deep * GULLY, share = 0.7;
+  for (let o = 0; o < 4; o += 1, k *= 2.2, turn *= 2.2, high *= 0.3, share *= 0.4) {
+    const fine = (k / far + turn) * fp; if (fine >= 0.6) return;
+    const shown = fine <= 0.3 ? 1 : 2 - fine / 0.3, v = snoise(p.lobes, tx * k + x * turn, ty * k + y * turn, tz * k + z * turn, true) * shown, c = GRAD[0] * tx + GRAD[1] * ty + GRAD[2] * tz, m = high * shown * on, n = high * v * don;
+    FLOWS[4] += v * share; FLOWS[0] += high * on * v;
+    FLOWS[1] += m * ((k * (GRAD[0] - c * tx)) / far + turn * GRAD[0]) + n * tx; FLOWS[2] += m * ((k * (GRAD[1] - c * ty)) / far + turn * GRAD[1]) + n * ty; FLOWS[3] += m * ((k * (GRAD[2] - c * tz)) / far + turn * GRAD[2]) + n * tz;
+  }
 }
 function line(e: Happening, s: number, on: number, fp: number): void {
   B[0] = 0; B[1] = 0; B[2] = 0;
@@ -132,9 +146,9 @@ function line(e: Happening, s: number, on: number, fp: number): void {
     const from = half - Math.min(half * 0.6, wallOf(e.deep * on, fp)), v = smooth(from, half, a);
     B[2] = -e.deep * (1 - v); B[0] = B[2] * on; B[1] = e.deep * on * smoothSlope(from, half, a) * (s < 0 ? -1 : 1); return;
   }
-  const w = wallOf(e.deep * on, fp), back = 0.11; if (s <= 0 || s >= back) return;
-  const up = smooth(0, w, s), down = 1 - smooth(0.0045, back, s);
-  B[2] = e.deep * up * down; B[0] = B[2] * on; B[1] = e.deep * on * (smoothSlope(0, w, s) * down - up * smoothSlope(0.0045, back, s));
+  const w = Math.min(0.03, wallOf(e.deep * on, 2 * fp)), back = 0.11; if (s <= 0 || s >= back) return;
+  const up = smooth(0, w, s), down = 1 - smooth(w, back, s);
+  B[2] = e.deep * up * down; B[0] = B[2] * on; B[1] = e.deep * on * (smoothSlope(0, w, s) * down - up * smoothSlope(w, back, s));
 }
 
 /* ------------------------------------------------------------------ the square */
@@ -186,7 +200,7 @@ class Planes {
 }
 
 /** The small craters of a square, seven numbers each: its middle, its radius, how deep, and how far its cell is looked for (past.ts asks only the eight cells next to a place). `rank`: before which of the list it fell. */
-type Small = { x: number; y: number; z: number; r: number; deep: number; rank: number; box: readonly number[] | null };
+type Small = { x: number; y: number; z: number; r: number; deep: number; rim: number; rank: number; box: readonly number[] | null };
 const FROM = 6.6, STEP = 1.9, LAYERS = 14;
 function smallsOf(p: Past, f: number, a0: number, b0: number, a1: number, b1: number, fp: number): Small[] {
   const out: Small[] = [], F = FACES[f], m = F[0] !== 0 ? 0 : F[1] !== 0 ? 1 : 2, right = F[3] !== 0 ? 0 : F[4] !== 0 ? 1 : 2, up = 3 - m - right, sm = F[m], sr = F[3 + right], su = F[6 + up], C = [0, 0, 0];
@@ -207,7 +221,7 @@ function smallsOf(p: Past, f: number, a0: number, b0: number, a1: number, b1: nu
         const h3 = hash32(h2, 3, layer), r = 0.33 / s / (1 + (0.9 * (h3 & 0xffff)) / 65536), share = (h3 >>> 16) / 65536, x = mx / (l * s), y = my / (l * s), z = mz / (l * s), reach = 1.5 * r;
         const safe = [x, y, z].every((v, c) => (v - reach) * s >= C[c] - 0.5 && (v + reach) * s < C[c] + 1.5);
         let rank = 0; while (rank < p.list.length && p.list[rank].share < share) rank += 1;
-        out.push({ x, y, z, r, deep: 0.4 * Math.sqrt(r / 0.05) * (0.45 + 0.55 * share) * shown * worn, rank, box: safe ? null : [(C[0] - 0.5) / s, (C[0] + 1.5) / s, (C[1] - 0.5) / s, (C[1] + 1.5) / s, (C[2] - 0.5) / s, (C[2] + 1.5) / s] });
+        out.push({ x, y, z, r, deep: 0.4 * Math.sqrt(r / 0.05) * (0.2 + 0.8 * share * share) * shown * worn, rim: 0.35 * share, rank, box: safe ? null : [(C[0] - 0.5) / s, (C[0] + 1.5) / s, (C[1] - 0.5) / s, (C[1] + 1.5) / s, (C[2] - 0.5) / s, (C[2] + 1.5) / s] });
       }
     }
   }
@@ -217,7 +231,7 @@ function smallsOf(p: Past, f: number, a0: number, b0: number, a1: number, b1: nu
 function press(e: Small, F: readonly number[], a0: number, b0: number, step: number): void {
   const out = e.x * F[0] + e.y * F[1] + e.z * F[2]; if (out <= 0.2) return;
   const u = (e.x * F[3] + e.y * F[4] + e.z * F[5]) / out, v = (e.x * F[6] + e.y * F[7] + e.z * F[8]) / out, half = 1.5 * e.r * (1 + u * u + v * v) * (1 + 5 * e.r) + step, x0 = Math.max(0, Math.ceil((u - half - a0) / step)), x1 = Math.min(SIDE - 1, Math.floor((u + half - a0) / step)), y0 = Math.max(0, Math.ceil((v - half - b0) / step)), y1 = Math.min(SIDE - 1, Math.floor((v + half - b0) / step));
-  const { x: ex, y: ey, z: ez, r, deep, box } = e, rim = deep * 0.35, most = 2.25 * r * r;
+  const { x: ex, y: ey, z: ez, r, deep, box } = e, rim = deep * e.rim, most = 2.25 * r * r;
   for (let row = y0; row <= y1; row += 1) for (let k = row * SIDE + x0, end = row * SIDE + x1; k <= end; k += 1) {
     const x = X[k], y = Y[k], z = Z[k], dx = x - ex, dy = y - ey, dz = z - ez, d2 = dx * dx + dy * dy + dz * dz; if (d2 >= most) continue;
     if (box !== null && (x < box[0] || x >= box[1] || y < box[2] || y >= box[3] || z < box[4] || z >= box[5])) continue;
@@ -254,7 +268,7 @@ function lay(p: Past, f: number, a0: number, b0: number, step: number, finer: nu
       }
       continue;
     }
-    const hit = e.what === 'basin', cone = e.what === 'mountain', round = hit || cone || e.what === 'swell', tx = e.py * e.z - e.pz * e.y, ty = e.pz * e.x - e.px * e.z, tz = e.px * e.y - e.py * e.x, bend = e.what === 'scarp' ? 0.7 : e.own > 0.02 ? 0.5 : 0.35, reach2 = e.reach * e.reach, aside1 = (e.what === 'crack' ? e.own * 1.5 : 0.11) + 0.1 * bend, aside0 = e.what === 'crack' ? -aside1 : -0.1 * bend;
+    const hit = e.what === 'basin', cone = e.what === 'mountain', round = hit || cone || e.what === 'swell', tx = e.py * e.z - e.pz * e.y, ty = e.pz * e.x - e.px * e.z, tz = e.px * e.y - e.py * e.x, bend = e.what === 'scarp' ? 0.7 : e.cause === 'lid' ? 0.5 : 0.35, reach2 = e.reach * e.reach, aside1 = (e.what === 'crack' ? e.own * 1.5 : 0.11) + 0.1 * bend, aside0 = e.what === 'crack' ? -aside1 : -0.1 * bend;
     for (let c = 0; c < BLOCKS * BLOCKS; c += 1) {
       { const dx = MID[c * 4] - e.x, dy = MID[c * 4 + 1] - e.y, dz = MID[c * 4 + 2] - e.z, far = e.reach + MID[c * 4 + 3]; if (dx * dx + dy * dy + dz * dz >= far * far) continue; }
       const from = Math.floor(c / BLOCKS) * BLOCK * SIDE + (c % BLOCKS) * BLOCK;
@@ -266,11 +280,12 @@ function lay(p: Past, f: number, a0: number, b0: number, step: number, finer: nu
         const wob = W0[k];
         if (round) {
           const far = Math.sqrt(d2), t = far / e.size, by_ = hit ? 1 : cone ? 1.4 * smooth(0.5, 0.9, t) : 0, q = t + wob * by_, old = H[k];
-          if (hit) basin(e, q, step); else dome(e, q, step);
-          const keep = 1 - B[2], dq = B[1] - (old - e.ground) * B[3], g = far > 1e-9 ? (dq * (cone ? 1 + (by_ > 0 ? 1.4 * wob * smoothSlope(0.5, 0.9, t) : 0) : 1)) / (e.size * far) : 0, v = dq * by_;
+          if (hit) basin(e, q, step, wob); else dome(e, q, step);
+          const keep = 1 - B[2], dq = B[1] - (old - e.ground) * B[3], g = far > 1e-9 ? (dq * (cone ? 1 + (by_ > 0 ? 1.4 * wob * smoothSlope(0.5, 0.9, t) : 0) : 1)) / (e.size * far) : 0, v = hit ? dq + B[4] : dq * by_;
           H[k] = old * keep + e.ground * B[2] + B[0];
-          if (hit) { if (q < 0.93) LAVA[k] = 0; } else if (cone && q < 1.02) LAVA[k] = 1;
+          if (hit) { if (q < 0.93) LAVA[k] = 0; } else if (cone && q < 1.02) { gullies(p, e, x, y, z, far, t, step); H[k] += FLOWS[0]; LAVA[k] = t < 0.5 - 0.55 * FLOWS[4] ? 1 : 0; } else FLOWS.fill(0);
           M[k] *= keep; PX[k] = PX[k] * keep + g * dx + v * W1[k]; PY[k] = PY[k] * keep + g * dy + v * W2[k]; PZ[k] = PZ[k] * keep + g * dz + v * W3[k];
+          if (cone) { PX[k] += FLOWS[1]; PY[k] += FLOWS[2]; PZ[k] += FLOWS[3]; }
         } else {
           line(e, x * e.px + y * e.py + z * e.pz + bend * wob, 1 - u * u, step); if (B[0] === 0 && B[1] === 0) continue;
           H[k] += B[0]; if (LAVA[k] === 1 && e.what === 'crack' && B[0] < -0.02) LAVA[k] = 0;
@@ -324,10 +339,14 @@ function reckon(w: World, l: number, f: number, i: number, j: number): DeadLie &
   lay(p, f, a0, b0, step, finer);
   // WHAT LIES THERE. (Of its rays only those that come so far.)
   const mid = ((SIDE >> 1) * SIDE) + (SIDE >> 1); let wide = 0; for (const o of [0, SIDE - 1, N - SIDE, N - 1]) { const dx = X[o] - X[mid], dy = Y[o] - Y[mid], dz = Z[o] - Z[mid]; wide = Math.max(wide, Math.sqrt(dx * dx + dy * dy + dz * dz)); }
-  const its: Past = { ...p, rays: p.rays.filter((e) => { const dx = X[mid] - e.x, dy = Y[mid] - e.y, dz = Z[mid] - e.z; return Math.sqrt(dx * dx + dy * dy + dz * dz) <= e.long + wide * 1.05; }) }, h = new Float64Array(N), kinds = new Uint8Array(N), slope = new Float64Array(N), tear = FULL[19], broad = l > MAPPED ? atLarge(w, l, f, i, j) : null;
+  const apart = (e: Happening): number => { const dx = X[mid] - e.x, dy = Y[mid] - e.y, dz = Z[mid] - e.z; return Math.sqrt(dx * dx + dy * dy + dz * dz) - wide * 1.05; };
+  // (Of its lines only those that run through here, and of its hits those that may have wiped them out; where no line runs none is asked for.)
+  const lines = (e: Happening): boolean => { if (e.what !== 'scarp' && (e.what !== 'crack' || e.cause !== 'lid')) return false; const s = X[mid] * e.px + Y[mid] * e.py + Z[mid] * e.pz; return (s < 0 ? -s : s) < 0.1 + wide * 1.05 && apart(e) < e.reach; };
+  const cell = p.list.some(lines) ? Math.max(step, AT_LARGE) : 0, list = p.belts > 0 ? p.list : cell === 0 ? [] : p.list.filter((e) => (e.what === 'basin' ? apart(e) < e.size : lines(e)));
+  const its: Past = { ...p, list, rays: p.rays.filter((e) => { const dx = X[mid] - e.x, dy = Y[mid] - e.y, dz = Z[mid] - e.z; return Math.sqrt(dx * dx + dy * dy + dz * dz) <= e.long + wide * 1.05; }) }, h = new Float64Array(N), kinds = new Uint8Array(N), slope = new Float64Array(N), tear = FULL[19], broad = l > MAPPED ? atLarge(w, l, f, i, j) : null;
   for (let k = 0; k < N; k += 1) {
     const x = X[k], y = Y[k], z = Z[k], m = M[k], out = PX[k] * x + PY[k] * y + PZ[k] * z, gx = SX[k] * m + PX[k] - out * x, gy = SY[k] * m + PY[k] - out * y, gz = SZ[k] * m + PZ[k] - out * z; const own = Math.sqrt(gx * gx + gy * gy + gz * gz); h[k] = H[k] - p.sea; slope[k] = own;
-    kinds[k] = kindAt(its, x, y, z, h[k], broad === null || own * RELIEF > TOO_STEEP ? own : broad[k], LAVA[k] > 0, frays ? tear[k] : snoise(p.lobes, x * 60, y * 60, z * 60));
+    kinds[k] = kindAt(its, x, y, z, h[k], broad === null || own * RELIEF > TOO_STEEP ? own : broad[k], LAVA[k] > 0, frays ? tear[k] : snoise(p.lobes, x * 60, y * 60, z * 60), cell);
   }
   return { h, kinds, slope };
 }
@@ -353,7 +372,7 @@ export function fastHolds(w: World, whole = false): boolean {
       let e: Happening | null = null; for (const o of p.list) if (o.what === what && (e === null || o.size > e.size)) e = o; if (e === null) continue;
       const m = [e.x, e.y, e.z], aside = e.y > 0.8 || e.y < -0.8 ? [1, 0, 0] : [0, 1, 0], c = aside[0] * m[0] + aside[1] * m[1], by = what === 'crack' || what === 'scarp' ? 0 : e.size / Math.sqrt(1 - c * c);
       const off = (by_: number): Three => m.map((v, n) => v + by_ * (aside[n] - c * v)) as Three;
-      at.push([3, ...off(by)], [5, ...off(-by)]); if (what === 'basin') at.push([3, ...off(-by / 2)]);
+      at.push([3, ...off(by)], [5, ...off(-by)]); if (what === 'basin' || what === 'mountain') at.push([3, ...off(-by / 2)]);
     }
     // (Where its lava stands highest over the ball; and `sea` 0 or not, it is asked everywhere.)
     { const e = p.list.find((o) => o.what === 'flood'); if (e !== undefined) at.push([3, e.px, e.py, e.pz]); }

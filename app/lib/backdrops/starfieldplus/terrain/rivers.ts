@@ -32,6 +32,7 @@
  *
  * One thread, no allocation per lookup (module scratch only); the world and the net's inputs are never written.
  */
+import { isFrozen, isRained } from './by-cause';
 import { CLIMATE, climateAt } from './biome';
 import { waterNet } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
@@ -72,7 +73,6 @@ export const MEANDER_OCTAVES = 11;
 export const MEANDER_FINE = 4;
 export const MEANDER_FRAY = 0.18;
 
-const KINDS_WITH_RIVERS = ['temperate', 'ocean', 'ice', 'desert', 'eye'];
 
 export type RiverNet = {
   world: World;
@@ -188,7 +188,7 @@ export function* riverSteps(w: World): Generator<undefined, RiverNet> {
   }
   const mean = total / cells;
   for (let c = 0; c < cells; c += 1) area[c] /= mean;
-  const active = KINDS_WITH_RIVERS.includes(w.kind);
+  const active = (isRained(w) && w.hasSea) || isFrozen(w) || w.kind === 'eye';
   return {
     world: w,
     n,
@@ -309,7 +309,7 @@ export function bakeRiversSome(net: RiverNet, ms: number): boolean {
       if ((net.cursor & 127) === 0 && now() >= stop) return false;
     }
     const mean = net.land > 0 ? net.wetSum / net.land : 0;
-    const scale = Math.min(WET_MOST, Math.max(w.kind === 'ice' ? WET_ICE : w.kind === 'eye' ? WET_EYE : 0, (mean / WET_MEAN) * (mean / WET_MEAN)));
+    const scale = Math.min(WET_MOST, Math.max(isFrozen(w) ? WET_ICE : w.kind === 'eye' ? WET_EYE : 0, (mean / WET_MEAN) * (mean / WET_MEAN)));
     for (let c = 0; c < cells; c += 1) net.rain[c] *= scale;
     seed(net);
     net.phase = 1;

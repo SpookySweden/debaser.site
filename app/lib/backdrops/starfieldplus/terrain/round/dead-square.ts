@@ -25,11 +25,11 @@ export const METRES = RELIEF * RADIUS;
 /** What a square is made of: its heights (planet.ts's, not lifted yet) and what lies there (paper-dead.ts). */
 export type DeadLie = { h: Float64Array; kinds: Uint8Array };
 
-/** Which of the land's own kinds each of the six is, from 700 m a sample down: bare ground all of them, and each with an ink of its own in the table (`dead-land.ts` deadLook). */
-export const AS: Readonly<Record<DeadKind, number>> = { [DEAD.DUST]: LAND.SOIL, [DEAD.HIGH]: LAND.GRAVEL, [DEAD.FLOOD]: LAND.SCREE, [DEAD.RAY]: LAND.SAND, [DEAD.FROST]: LAND.ICE, [DEAD.ROCK]: LAND.ROCK };
+/** Which of the land's own kinds each of them is, from 700 m a sample down: bare ground all of them, and each with an ink of its own in the table (`dead-land.ts` deadLook). */
+export const AS: Readonly<Record<DeadKind, number>> = { [DEAD.DUST]: LAND.SOIL, [DEAD.HIGH]: LAND.GRAVEL, [DEAD.FLOOD]: LAND.SCREE, [DEAD.RAY]: LAND.SAND, [DEAD.FROST]: LAND.ICE, [DEAD.ROCK]: LAND.ROCK, [DEAD.GORGE]: LAND.HEATH };
 
 /** WHAT LIES THERE IS DECIDED ONCE, at the map's finest level: a wall is bare rock where the ground at large is steep, seen with that level's samples. (Told by each level's own samples nearly all ground near by would be rock: the finer one looks the steeper it is.) */
-const AT_LARGE = 2 / 4 ** MAPPED / CORE;
+export const AT_LARGE = 2 / 4 ** MAPPED / CORE;
 /** ...and besides whatever is as steep as loose ground can't lie: a rise of so much to one along (23 degrees). */
 export const TOO_STEEP = 0.42;
 /** The slope at large over a square finer than the map's (heights a radian), a number a sample: asked for at every eighth sample of the face (fourth on the first level), evenly between. */
@@ -41,13 +41,13 @@ export function atLarge(w: World, l: number, f: number, i: number, j: number): F
 }
 
 /** ...and as today's ground calls it, for whoever asks what lies there (`land-at.ts`). */
-export const biomeOf = (kind: number): Biome => (kind === LAND.GRAVEL ? BIOME.UPLAND : kind === LAND.SCREE ? BIOME.MARE : kind === LAND.SAND ? BIOME.RAY : kind === LAND.ICE ? BIOME.FROST : kind === LAND.ROCK ? BIOME.ROCK : BIOME.REGOLITH);
+export const biomeOf = (kind: number): Biome => (kind === LAND.GRAVEL ? BIOME.UPLAND : kind === LAND.SCREE ? BIOME.MARE : kind === LAND.SAND ? BIOME.RAY : kind === LAND.ICE ? BIOME.FROST : kind === LAND.ROCK || kind === LAND.HEATH ? BIOME.ROCK : BIOME.REGOLITH);
 
-/** What lies at a place whose height, slope (heights a radian) and lava are known. A world without a past (a kept one) has its low plains for floods. */
-export function kindAt(p: Past | undefined, x: number, y: number, z: number, h: number, slope: number, lava: boolean, tear: number): DeadKind {
+/** What lies at a place whose height, slope (heights a radian) and lava are known. A world without a past (a kept one) has its low plains for floods. `cell`: a sample of the map's (a gorge's floor and a long scarp's wall are told by it, and stay what they were there on the way down). */
+export function kindAt(p: Past | undefined, x: number, y: number, z: number, h: number, slope: number, lava: boolean, tear: number, cell = 0): DeadKind {
   const steep = slope * RELIEF;
-  if (p !== undefined) return deadKind(p, x, y, z, h, steep, lava, tear);
-  return steep > 0.0105 ? DEAD.ROCK : h < 0 ? DEAD.FLOOD : h > 0.2 ? DEAD.HIGH : DEAD.DUST;
+  if (p !== undefined) return deadKind(p, x, y, z, h, steep, lava, tear, cell);
+  return steep > 0.03 ? DEAD.ROCK : h < 0 ? DEAD.FLOOD : h > 0.2 ? DEAD.HIGH : DEAD.DUST;
 }
 
 /** Its small craters: as many as its past has; a world whose past isn't told has old ground's. */
@@ -60,7 +60,7 @@ export function lieOf(w: World, l: number, f: number, i: number, j: number): Dea
     facePoint(f, -1 + i * side + (x - EDGE) * step, -1 + j * side + (y - EDGE) * step, P);
     h[k] = sample(w, P[0], P[1], P[2], step, true);
     const own = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]), slope = broad === null || own * RELIEF > TOO_STEEP ? own : broad[k], lava = w.past !== undefined && PAST[4] > 0;
-    kinds[k] = kindAt(w.past, P[0], P[1], P[2], h[k], slope, lava, w.past === undefined ? 0 : snoise(w.past.lobes, P[0] * 60, P[1] * 60, P[2] * 60));
+    kinds[k] = kindAt(w.past, P[0], P[1], P[2], h[k], slope, lava, w.past === undefined ? 0 : snoise(w.past.lobes, P[0] * 60, P[1] * 60, P[2] * 60), Math.max(step, AT_LARGE));
   }
   return { h, kinds };
 }

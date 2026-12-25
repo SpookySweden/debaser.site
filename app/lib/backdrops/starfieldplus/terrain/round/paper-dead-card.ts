@@ -1,13 +1,13 @@
 /**
  * THE PAPER OF A WORLD WITHOUT WATER, ON THE CARD (docs/lanes/world-pasts/BRIEF.md, 3). The ball's and the map's look (paper.ts `paperF`) stays word for word as it is: it picks a sample's leading ink out of a table of
- * twenty and lights it in three. Here a dead world gets a table of its own, its six inks (paper-dead.ts) in six of the land's places, and its squares the numbers to go with it. `look.ts` puts the table in, whoever makes
+ * twenty and lights it in three. Here a dead world gets a table of its own, its inks (paper-dead.ts) in as many of the land's places, and its squares the numbers to go with it. `look.ts` puts the table in, whoever makes
  * the squares the numbers.
  */
 import { DEAD, deadInks, inLight, type DeadKind } from './paper-dead';
 import { NUMBER, PAPER, SOFT } from './paper';
 
-/** Which place of the table each of the six has: ground that is bare in one family, so that whatever has most of a cell leads it; floods and frost are families of their own. */
-const PLACE: Readonly<Record<DeadKind, number>> = { [DEAD.DUST]: NUMBER.SOIL, [DEAD.HIGH]: NUMBER.CRUST, [DEAD.RAY]: NUMBER.SAND, [DEAD.ROCK]: NUMBER.ROCK, [DEAD.FLOOD]: NUMBER.STRAW, [DEAD.FROST]: NUMBER.SNOW };
+/** Which place of the table each of the six has: ground that is bare in one family, so that whatever has most of a cell leads it; a gorge and frost are families of their own. */
+const PLACE: Readonly<Record<DeadKind, number>> = { [DEAD.DUST]: NUMBER.SOIL, [DEAD.HIGH]: NUMBER.CRUST, [DEAD.RAY]: NUMBER.SAND, [DEAD.ROCK]: NUMBER.ROCK, [DEAD.FLOOD]: NUMBER.STRAW, [DEAD.FROST]: NUMBER.SNOW, [DEAD.GORGE]: NUMBER.NEEDLE };
 
 /** The whole table for a world whose own colour is this, as `paperInks` gives one: shade, plain, sunlit, twenty inks each, 0 to 1; then the same three as the map has them, softer. */
 export function deadTable(r: number, g: number, b: number): number[] {
