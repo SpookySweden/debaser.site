@@ -1,6 +1,6 @@
 /**
  * DOTS AND GLOW (docs/lanes/dots-and-glow/BRIEF.md): each galaxy as misty as its own gas and dust make it.
- *   1 off, every picture is the one the code before it drew, HEARTH on: into a galaxy, out of it, whole, in NATURAL, GASES and WHAT IS LEFT (`--base <commit>`; a copy without it says so)
+ *   1 off (it is switched off here, and on for all the rest), every picture is the one the code before it drew, HEARTH on: into a galaxy, out of it, whole, in NATURAL, GASES and WHAT IS LEFT (`--base <commit>`; a copy without it says so)
  *   2 the light is the same: with glow 0.1, 0.5 and 0.9, all else equal, a galaxy's whole light is within a tenth of the three's mean
  *   3 nothing jumps: through a whole life, no dot of the picture leaps by more than a tenth from one picture to the next
  *   4 the law: a newborn has no dust; the thickest knot tears out 80 in 100; one that met a heavier one is dotted sooner than its twin, and the heavier of two loses less; a meeting's true pass is the one the map flies
@@ -15,7 +15,7 @@ const ROOT = path.join(__dirname, '..'), argv = process.argv.slice(2), opt = (n,
 const LAW = 'cyclical/glow.ts', DOTS = 'starfieldplus/hearth-dots.ts', DRESS = 'starfieldplus/hearth.ts', LIVE = 'starfieldplus/hearth-live.ts';
 /** name: [file, what is there, what is put there, the claim that must catch it] */
 const PLANTS = {
-  on: [LAW, 'on: false as boolean', 'on: true as boolean', '1'],
+  leaks: [LIVE, 'return mist === null ? { gas: fiftieth(ask.gas), young }', 'return mist === null ? { gas: fiftieth(0.96 * ask.gas), young }', '1'],
   nodots: [LIVE, '  if (own === undefined) drawPoints(', '  if (own !== undefined) return;\n  if (own === undefined) drawPoints(', '2'],
   unshared: [DOTS, 'own + DOTS.over * sown.lost * bare * wide * wide', 'own', '2'],
   together: [DOTS, '  const [bare, clear] = [1 - glow, DOTS.fades];', '  const [bare, clear] = [glow < 0.5 ? 1 : 0, DOTS.fades];', '3'],
@@ -35,7 +35,7 @@ const test = {
     const base = opt('--base', BASE); if (spawnSync('git', ['cat-file', '-e', `${base}^{commit}`], { cwd: ROOT }).status !== 0) return `NOT PROVED HERE: this copy has no commit ${base}`;
     let tick = 0; const own = performance.now; performance.now = () => (tick += 0.01);
     const film = (root, p) => {
-      tick = 1000; const g = [], me = require('./hearth/kit.cjs').side(root, { hearth: true, plants: p }), keep = () => { me.draw(); g.push(hash(me.px)); };
+      tick = 1000; const g = [], me = require('./hearth/kit.cjs').side(root, { hearth: true, plants: p, before: (L) => { try { L('cyclical/glow.ts').GLOW.on = false; } catch { /* code from before it */ } } }), keep = () => { me.draw(); g.push(hash(me.px)); };
       for (let k = 0; k < 4; k += 1) { me.step(); keep(); }
       const s = into(me, dotOf(me, opt('--kind', 'spiral'), 1)); keep();
       for (let k = 0; k < 10; k += 1) { me.act('wheel-in'); for (let j = 0; j < 6; j += 1) me.step(); if (k % 2) keep(); }
