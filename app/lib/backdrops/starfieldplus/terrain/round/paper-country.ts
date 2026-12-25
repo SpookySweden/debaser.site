@@ -7,6 +7,7 @@
  *  - SHADE IS AN INK, the same for a side turned away and for a shadow thrown. Shadows are thrown by the true land and the true sun, worked out once a square (`landF`).
  */
 import { litBy } from '../ground-inks';
+import { rockWords } from './rock-words';
 import { CORE, EDGE, RADIUS, SIDE } from './squares';
 
 /** A cell covers so many metres where the country is the map's (from), where it is wholly itself (whole), and where the line's own drawing takes over, whole nodes at a time (to). */
@@ -110,6 +111,7 @@ const v3 = (c: readonly number[], by = 255): string => `vec3(${c.map((v) => (v /
 /** What the map's look (paper.ts) is told besides: `countryLook`, asked where a cell covers less than `COUNTRY.from`. `numbers`: the map's own (paper.ts NUMBER), `many`: how many inks a light has. It reads the map's words `patches`, `leader` and its uniforms. */
 export const countryWords = (numbers: Record<'NEEDLE' | 'BROAD' | 'SNOW' | 'ICE' | 'FRESH' | 'ROCK', number>, many: number, skin: number, reach: number, root: readonly [number, number], wide: string): string => `
 uniform sampler2DArray uLand; uniform vec3 uWoods[2]; uniform float uAirWay, uAirs; uniform sampler2DArray uFine, uW; /* the line's skins with their slopes; its rivers */
+${rockWords} /* (LIT ROCK) */
 float lightOf(vec2 g, float part) { const vec3 W = vec3(0.2126, 0.7152, 0.0722); float up = 1.0 / sqrt(1.0 + dot(g, g)); return (0.55 + 0.45 * up) * dot(uSkyInk, W) + part * min(1.25, max(0.0, (vSun.z - dot(g, vSun.xy)) * up) * 1.22) * dot(uSunInk, W); }
 /* TONE AND AIR go by the eye's height, never by the cell, or near and far ground would stand in two lights: from high up they are the map's, from 20 km down the country's (uAirs). By day an ink is itself, however low the sun stands: the shade says how low. */
 vec3 dayOf(float high) { return mix(uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, high)) + min(0.6822, max(0.0, high) * 1.22) * smoothstep(-0.03, 0.06, high) * uSunInk, mix(vec3(0.05, 0.06, 0.09), vec3(1), smoothstep(-0.12, 0.1, high)), uAirs); }
@@ -137,6 +139,7 @@ vec3 countryLook(inout float ink, bool sea, vec3 lie, float metres, float px, fl
     /* (Water wider than that: the line's own rivers know their banks.) */
     if (!wet && mine > 0.0 && vSquare.z > 1) { vec4 w = textureLod(uW, vec3(vUV.xy, layer), 0.0); if (w.x > 0.5 && w.y * 4.0 * stepIs > 1.6 * metres) { ink = ${numbers.FRESH}.0; a = uInks[${many} + int(ink)]; wet = true; } } }
   /* THREE LIGHTS: what a slope gets against level ground, the land as tall as it is drawn and the sun as much higher. Then the shadows. */
+  if (ink == ${numbers.ROCK}.0) a = rockInk(a, metres); /* (LIT ROCK) */
   float flatly = max(1e-4, length(vSun.xy)), T = standAt(length(vR)), g2 = dot(lie.xy, lie.xy), l = 1.0; if (vSun.z > 0.01) { l = (1.0 - dot(lie.xy, vSun.xy) / vSun.z) / sqrt(1.0 + T * T * g2); if (s < 1.0) { float P = T, m = min(vSun.z, 0.64); l = mix((m - P * dot(lie.xy, vSun.xy) / flatly * sqrt(1.0 - m * m)) / sqrt(1.0 + P * P * g2) / m, l, s); } }
   if (s > 0.5 && g2 < ${LEANS * LEANS}) l = 1.0; bool dark = told.g < 0.5; vec3 c = a;
   if (wet) { if (dark) c = mix(a, a * vec3(${WET.join(', ')}), s); }

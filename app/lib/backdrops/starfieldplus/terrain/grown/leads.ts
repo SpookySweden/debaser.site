@@ -30,6 +30,19 @@ export const SOIL_BESIDE = 0.7;
 export const digsAt = (water: number, stepOf: (l: number) => number): number => { for (let l = 2; l < 7; l += 1) if (water >= 30 * stepOf(l) ** 2) return l; return 7; };
 /** How much of it is too steep to be grazed or to burn: wood hangs there under a grassland's climate as well, a little more where it is turned from the sun (`shade`, over nought). */
 export const hangsWithin = (l: number, g: number, cut = 0, shade = 0): number => within(HANGS, l, g * (1 + 0.25 * Math.max(0, shade)), cut);
+/**
+ * WHO LIES ON A STEEP SLOPE, in the order they take the ground (docs/lanes/lit-rock/BRIEF.md). `g`: how steep the hillside is, read over some 50 m; `sun`: 1 where it looks at the noon sun, -1 where it turns its back to it; `dip`: 1 in a gully, -1 on a rib;
+ * `dry`: 0 on living land, 1 on land where nothing grows.
+ * ROCK begins where soil lets go: at 0.5 on the sun's side, where it dries, cracks and washes off, at 0.75 on the other; a little later in a gully, where it gathers, and on dry land, where no water carries it down. The steeper the surer.
+ * That is the ground under one's feet. A hillside is ledges and steps: read over 50 m, a third of it is steeper than 0.5 where it falls by 0.4, and steeper than 0.75 where it falls by 0.58 (measured: Temp/lit-rock/fine.cjs). From that third on
+ * it is told as rock, in one piece, and not as wood with specks in it: `sunny` and `shaded` are those two.
+ */
+export const BARE = { sunny: 0.4, shaded: 0.58, gully: 0.06, dry: 0.06, most: 0.92 } as const;
+export const bareFrom = (sun: number, dip = 0, dry = 0): number => (BARE.sunny + BARE.shaded) / 2 - ((BARE.shaded - BARE.sunny) / 2) * sun + BARE.gully * dip + BARE.dry * dry;
+/** `edge`: how far to each side of that border a sample holds some of both. */
+export const bareAt = (g: number, sun: number, dip: number, dry: number, edge: number): number => { const at = bareFrom(sun, dip, dry); return BARE.most * smooth(at - edge, at + edge, g); };
+/** WOOD hangs on what is too steep to be grazed or to burn: from 0.18 on in the shade; on the sun's side only from 0.33, with meadow under it, and past 0.6 it finds no hold there. */
+export const hangsAt = (g: number, sun: number): number => { const s = Math.max(0, sun), a = 0.1 + 0.15 * s; return smooth(a, a + 0.16, g) * (1 - 0.8 * s * smooth(0.45, 0.6, g)); };
 const dug = (T: readonly (readonly number[])[], l: number, g: number): number => {
   const x = Math.log(clamp(g, DUG_SLOPES[0], DUG_SLOPES[DUG_SLOPES.length - 1])); let k = 0; while (k < DUG_SLOPES.length - 2 && x > Math.log(DUG_SLOPES[k + 1])) k += 1;
   const a = Math.log(DUG_SLOPES[k]), t = (x - a) / (Math.log(DUG_SLOPES[k + 1]) - a), R = T[clamp(l, 2, 4) - 2]; return R[k] + (R[k + 1] - R[k]) * t;
@@ -112,15 +125,17 @@ export const WALLS_FROM = 5;
 /** `alive` (WIDE by WIDE): how much of the ground round a sample is living land by the parent, 0 to 1. Rock, bare soil, broadleaf and needle wood, one after another. */
 export function wallsOf(o: Land, alive: Float32Array | null = null): Uint8Array | null {
   if (o.l < WALLS_FROM) return null;
-  const n = WIDE * WIDE, out = new Uint8Array(4 * n);
+  const n = WIDE * WIDE, out = new Uint8Array(4 * n), { h, step } = o;
+  // (6 m of ground can be a bump: it is the hillside that is too steep, so level 7 reads its slope over the same 48 m as level 6, and a face is one piece on both.)
+  const e = o.l < 7 ? 1 : 4, edge = o.l === 5 ? 0.12 : o.l === 6 ? 0.05 : 0.03, wide = o.l === 5 ? 1.13 : 1; // (Over 97 m a hillside is told flatter by that much.)
   for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) {
-    const w = y * WIDE + x, c = (y + 4) * RAST + x + 4, gx = (o.h[c + 1] - o.h[c - 1]) / (2 * o.step), gy = (o.h[c + RAST] - o.h[c - RAST]) / (2 * o.step), g = Math.sqrt(gx * gx + gy * gy), white = g > 0.95 ? 0 : whiteWithin(-9 - o.heat[w], g, o.step), rock = steepWithin(o.l, g, o.cut[w]) * (1 - 0.7 * white), soil = soilWithin(o.l, g, o.cut[w]) * (1 - white);
+    const w = y * WIDE + x, c = (y + 4) * RAST + x + 4, gx = (h[c + e] - h[c - e]) / (2 * e * step), gy = (h[c + e * RAST] - h[c - e * RAST]) / (2 * e * step), g = Math.sqrt(gx * gx + gy * gy); if (g < 0.1) continue;
+    const sun = (gx * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + gy * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) / g, live = alive === null ? 1 : alive[w];
+    const dip = Math.tanh(((h[c + 4] + h[c - 4] + h[c + 4 * RAST] + h[c - 4 * RAST]) / 4 - h[c]) / (step * 0.8)), white = g > 0.95 ? 0 : whiteWithin(-9 - o.heat[w], g, step), rock = bareAt(g * wide, sun, dip, 1 - live, edge) * (1 - 0.7 * white), soil = Math.min(1 - rock, 0.35 * soilWithin(o.l, g, o.cut[w])) * (1 - white);
     if (rock + soil >= WALL) { out[w] = Math.round(rock * WHOLE); out[n + w] = Math.round(soil * WHOLE); }
     // (Wood hangs on what is steep and not bare, off the flat a river has worn.)
-    if (alive !== null && alive[w] > 0) {
-      const shade = clamp(-(gx * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + gy * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) * 4, -1, 1), hill = o.l < 7 ? g : Math.hypot(o.h[c + 4] - o.h[c - 4], o.h[c + 4 * RAST] - o.h[c - 4 * RAST]) / (8 * o.step), /* (6 m of it can be a bump; it is the hillside that is too steep) */ hangs = hangsWithin(o.l, hill, o.cut[w], shade) * alive[w] * (1 - white) * smooth(0.55, 1.05, o.flat[w]);
-      if (hangs >= HANG) out[(o.heat[w] < 7 ? 3 * n : 2 * n) + w] = Math.floor(hangs * (WHOLE - out[w] - out[n + w]));
-    }
+    const hangs = hangsAt(g, sun) * live * (1 - white) * smooth(0.55, 1.05, o.flat[w]);
+    if (hangs >= HANG) out[(o.heat[w] < 7 ? 3 * n : 2 * n) + w] = Math.floor(hangs * (WHOLE - out[w] - out[n + w]));
   }
   return out;
 }

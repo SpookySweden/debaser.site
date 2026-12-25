@@ -7,6 +7,7 @@ import { GROUND_WORDS } from './ground-words';
 import { broadF, paperF, sheetF, wayF, wayV } from './paper';
 import { calmedF, landF as countryF } from './paper-country';
 import { DUGF, DUGS, DUGV } from './hand';
+import { ROCK_NEAR } from './rock-words';
 import { SHADE_WORDS } from './shade-words';
 import { CORE, CORNERS, EDGE, SIDE, STAND } from './squares';
 
@@ -79,7 +80,7 @@ void main() {
   /* CLOSE BY each ground has its grain: gravel and broken stone a stone at a time, soil and sand hardly any, grass its tufts' feet. A texel at a time and three and eight at once, fixed to the ground. */
   float grain = 1.0; if (uGrain > 0.0) { const float ROUGH[22] = float[22](0.16, 0.18, 0.14, 0.14, 0.12, 0.12, 0.2, 0.26, 0.24, 0.1, 0.03, 0.05, 0.03, 0.0, 0.0, 0.0, 0.0, 0.5, 0.55, 0.18, 0.14, 0.14); ivec2 at_ = s + uBase; float n3 = noise(vec2(at_) / 3.0, 51) - 0.5, n8 = noise(vec2(at_) / 8.0, 52) - 0.5; grain = 1.0 + uGrain * ROUGH[min(kind, 21)] * ((even(at_, 53) - 0.5) * 0.7 + n3 * 1.1 + n8 * 0.8); }
   bool water = kind >= 13 && kind <= 16; if (water) g = vec2(0);
-  int on_ = 5; vec3 ink = kind == 0 ? meadow(wet, s) : uInk[kind];${close ? '' : ' if (kind == 0 && uCalm > 0.0) ink = mix(ink, calmInk(calmPatch(s)), calmAt(uStep));'}
+  int on_ = 5; vec3 ink = kind == 0 ? meadow(wet, s) : uInk[kind]; if (kind == 8) ink *= ${ROCK_NEAR}; /* (LIT ROCK) */${close ? '' : ' if (kind == 0 && uCalm > 0.0) ink = mix(ink, calmInk(calmPatch(s)), calmAt(uStep));'}
   float wood = floor(k.b * 255.0 + 0.5); int which = 4; if (wood >= 128.0) { wood -= 128.0; which = 5; } if (water) wood = 0.0; /* (THE LAND'S RECORD: wood is a share here, never a mixture of inks; the look decides.) */
   if (kind == 15) ink = mix(uInk[14], uInk[15], max(0.25 + 0.75 * smoothstep(-2.0, -45.0, z), 0.92 * smoothstep(150.0, 1200.0, uStep))); if (kind == 15 || kind == 16) ink = mix(ink, uInk[16], smoothstep(-900.0, -3200.0, z));
   ink *= grain; if (kind == 8 && uGrain <= 0.0) ink *= 0.94 + 0.12 * even(s + ivec2(uLattice[3]), 5);
