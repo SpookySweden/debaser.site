@@ -31,6 +31,7 @@ import { closeFloatingIfMine, placeOf, playFloating } from '../lib/ui/floating-p
 import PlayerBox, { PipKey, usePlayingHere } from './PlayerBox';
 import SplitKey, { type Half } from './SplitKey';
 import { useQueueHalf } from './QueueHalf';
+import { useBarSend, webItemSend } from './useBarSend';
 import { LetterPlaylistKey, MoreArrow, ThumbInfo } from './WebRowKeys';
 import PopoutWindow from './PopoutWindow';
 import { formatMediaTime } from '../lib/watch/rules';
@@ -1336,6 +1337,8 @@ export function WebRow({
   const barPlay = useBarPlay(item, opened, link === null ? null : { href: link, source });
   const barItem = inBar && isBarAudioPlatform(item.platform) ? { platform: item.platform, externalId: item.externalId } : null;
   const queueHalf = useQueueHalf({ bar: barItem, room: roomSource, playId, title: item.title, onPress: opened });
+  // Drag to the bar (SPEC-player-bars.md, step 1): the row drags to a bar; TO BAR is the same for touch and the keyboard.
+  const barSend = useBarSend(webItemSend(item, useMusicPlayer(), queueHalf, opened));
   const playHalf: Half | null = readable
     ? null
     : inBar && !playing
@@ -1416,7 +1419,7 @@ export function WebRow({
   if (hiddenShort) return null;
 
   return (
-    <li className={`rule-pixel ${full ? 'py-2' : 'py-1'} ${view === 'grid' ? 'media-card min-w-0' : ''}`} data-view={view} data-feed-lane={feedLane} data-feed-block={feedWhy?.block} data-feed-why={feedWhy?.why} data-reading={reading ? item.platform : undefined}>
+    <li {...barSend.dragProps} className={`rule-pixel ${full ? 'py-2' : 'py-1'} ${view === 'grid' ? 'media-card min-w-0' : ''}`} data-view={view} data-feed-lane={feedLane} data-feed-block={feedWhy?.block} data-feed-why={feedWhy?.why} data-reading={reading ? item.platform : undefined}>
       <div className={ROW_LAYOUT[view]}>
         {/* A fixed box, so a slow or missing picture never moves the row. DETAILS (`i`) sits in its top right corner, where
             OPEN's `↗` was (M8; MEDIADETAILS). */}
@@ -1564,6 +1567,11 @@ ${item.description}` : item.title)} className="ml-1.5" />
               ) : queueHalf !== null && !readable ? (
                 <SplitKey label={`Queue "${item.title}"`} first={queueHalf} second={null} />
               ) : null}
+              {readable ? null : (
+                <button type="button" onClick={(event) => barSend.sendKey(event.currentTarget)} aria-label={`Send "${item.title}" to a bar`} className={PLATE} data-bar-send-key {...explain('Sends this to the music bar or the stream bar: queue it or play it now.', 'You can also drag the row onto a bar.')}>
+                  [ TO BAR ]
+                </button>
+              )}
               {floats && playing ? <PipKey id={playId} title={item.title} /> : null}
               {/* The rest behind one arrow on the same line (Luke, 2026-11-16: "only play and queue, with an arrow on the same
                   row beside them that reveals the rest of the options"). COMPACT keeps to the main keys, as it always has. */}

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Suspense } from 'react';
 import ArcadeWindow from './components/ArcadeWindow';
+import BarDropLayer from './components/BarDropLayer';
 import FloatingPlayer from './components/FloatingPlayer';
 import ForYouRadio from './components/ForYouRadio';
 import MusicRoomKeeper from './components/MusicRoomKeeper';
@@ -267,6 +268,8 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
                           the reader walks the site. It sits over its row's box, or floats in a corner. Kept on the phone's
                           screens too: your room's videos play in it (MusicRoomKeeper), so leaving it out there would stop them. */}
                       <FloatingPlayer />
+                      {/* Drag to the bar (SPEC-player-bars.md, step 1): the drag's picture, the frames round the bars, and the QUEUE / PLAY NOW prompt. */}
+                      <BarDropLayer />
                       {/* Your place on each page, for the arrows in the nav. Draws nothing. */}
                       <SiteHistoryKeeper />
                       {/* Settings that follow the account (SPEC-forum-v3.md, F1B): tells the sync who is signed in. Draws nothing. */}

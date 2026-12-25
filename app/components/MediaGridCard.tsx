@@ -32,8 +32,10 @@ import { yearOfDate } from '../lib/web/search-intent';
 import { useAuth } from './AuthProvider';
 import HoverPreview from './HoverPreview';
 import MediaKindMark, { mediaMarkKind } from './MediaKindMark';
+import { useMusicPlayer } from './MusicPlayerProvider';
 import { useQueueHalf } from './QueueHalf';
 import { useBarPlay } from './useBarPlay';
+import { useBarSend, webItemSend } from './useBarSend';
 import { canWatch } from './WebBridgeKeys';
 import WebDownloadKey from './WebDownloadKey';
 
@@ -117,6 +119,9 @@ export default function MediaGridCard({
   const barPlay = useBarPlay(item, opened);
   const barItem = inBar && isBarAudioPlatform(item.platform) ? { platform: item.platform, externalId: item.externalId } : null;
   const queueHalf = useQueueHalf({ bar: barItem, room: roomSource, playId, title: item.title, onPress: opened });
+  const player = useMusicPlayer();
+  // Drag to the bar (SPEC-player-bars.md, step 1): the card drags to a bar and the B key sends it there, to the music bar's or the stream bar's own calls.
+  const barSend = useBarSend(webItemSend(item, player, queueHalf, opened));
   const hiddenShort = useHiddenShort(item);
   const seriesCount = useSeriesCount(item);
   const titled = item.media !== undefined && (item.media.type === 'movie' || item.media.type === 'tv') && onTitle !== undefined;
@@ -240,6 +245,9 @@ export default function MediaGridCard({
     if (key === 'n' || key === 'N') {
       event.preventDefault();
       upNext();
+    } else if (key === 'b' || key === 'B') {
+      event.preventDefault();
+      barSend.sendKey(slot.current?.querySelector<HTMLElement>('[data-media-card-key="to-bar"]') ?? null);
     } else if (key === 'd' || key === 'D') {
       if (!canDownload) return;
       event.preventDefault();
@@ -286,7 +294,7 @@ export default function MediaGridCard({
   const titleKind = media === undefined || (media.type !== 'movie' && media.type !== 'tv') ? null : [media.type === 'tv' ? 'SHOW' : 'FILM', titleYear].filter((part) => part !== null).join(' · ');
 
   return (
-    <li ref={slot} className="relative min-w-0" data-media-card={item.id} data-media-card-platform={item.platform} data-media-card-kind={item.kind} data-media-card-date={item.publishedAt} onPointerEnter={(event) => event.pointerType === 'mouse' && startRest()} onPointerLeave={endRest} onKeyDown={onCardKey}>
+    <li ref={slot} className="relative min-w-0" data-media-card={item.id} data-media-card-platform={item.platform} data-media-card-kind={item.kind} data-media-card-date={item.publishedAt} onPointerEnter={(event) => event.pointerType === 'mouse' && startRest()} onPointerLeave={endRest} onKeyDown={onCardKey} {...barSend.dragProps}>
       <div className={`media-card-body ${grown ? 'z-10' : ''}`} data-media-card-body data-grown={grown ? 'true' : 'false'} data-edge={edge} data-top={top ? 'true' : 'false'}>
         <div className="@container relative aspect-video w-full overflow-hidden border border-ink-plate bg-paper">
           {thumb !== null ? (
@@ -313,6 +321,16 @@ export default function MediaGridCard({
                 {queueHalf.words.startsWith('✓') ? '✓ UP NEXT' : queueHalf.words.startsWith('…') ? '… UP NEXT' : 'UP NEXT'}
               </button>
             ) : null}
+            <button
+              type="button"
+              onClick={(event) => barSend.sendKey(event.currentTarget)}
+              aria-label={`Send "${item.title}" to a bar`}
+              className={`${ON_PICTURE} pointer-events-auto`}
+              data-media-card-key="to-bar"
+              {...explain('Sends this to the music bar or the stream bar: queue it or play it now.', 'Key: B. You can also drag the card onto a bar.')}
+            >
+              TO BAR
+            </button>
             {canDownload ? (
               signedIn ? (
                 <span className="media-card-key media-card-download pointer-events-auto" data-media-card-key="download">
@@ -350,7 +368,7 @@ export default function MediaGridCard({
             onBlur={endRest}
             className={`min-w-0 flex-1 cursor-pointer text-left ${KEY_FOCUS}`}
             data-media-card-title-key
-            {...explain(pressWhat, 'Keys: arrows move, Enter plays, N up next, D download, M the menu.')}
+            {...explain(pressWhat, 'Keys: arrows move, Enter plays, N up next, B to a bar, D download, M the menu.')}
           >
             <span className="line-clamp-2 text-title font-strong text-ink wrap-anywhere" data-media-card-title>
               {item.title}

@@ -35,6 +35,8 @@ import { BarredTitle, SongMenuKey, SongMenuPanel } from './SongMenu';
 import StreamChatFolds from './StreamChatFolds';
 import TimeStamp from './TimeStamp';
 import QueuePictureKey from './QueuePictureKey';
+import { useQueueHalf } from './QueueHalf';
+import { trackSend, useBarSend, videoFileSend } from './useBarSend';
 import WatchInRoomKey from './WatchInRoomKey';
 import AddToLetterKey from './AddToLetterKey';
 import { fileMade } from '../lib/forum/made-filing';
@@ -664,9 +666,14 @@ function CatalogueRow({
   const playId = `file:${item.id}`;
   const playingHere = usePlayingHere(playId);
   const canEdit = viewerId !== null && item.uploadedBy === viewerId && item.source !== 'sheet';
+  // Drag to the bar (SPEC-player-bars.md, step 1): a song goes to the music bar's own calls, a video to the room's queue.
+  const player = useMusicPlayer();
+  const videoQueue = useQueueHalf({ bar: null, room: item.kind === 'video' ? { mediaItemId: item.id } : undefined, playId, title: item.title });
+  const barSend = useBarSend(track !== undefined ? trackSend(track, player, onPlay) : videoFileSend(item.title, videoQueue));
+  const toBar = track !== undefined || item.kind === 'video';
 
   return (
-    <li className="rule-pixel py-2">
+    <li className="rule-pixel py-2" {...(toBar ? barSend.dragProps : {})}>
       {/* `flex-wrap` for the phone: a track's keys drop to their own line under the words there,
           rather than squeezing the title to a word a line beside them. */}
       <div className="flex flex-wrap items-start gap-2">
@@ -714,6 +721,9 @@ function CatalogueRow({
         {item.kind === 'video' && viewerId !== null ? (
           <span className="flex shrink-0 items-center justify-end gap-1 max-sm:w-full max-sm:justify-start max-sm:pl-14">
             <WatchInRoomKey source={{ mediaItemId: item.id }} playId={playId} title={item.title} />
+            <button type="button" onClick={(event) => barSend.sendKey(event.currentTarget)} aria-label={`Send "${item.title}" to a bar`} className={PLATE} data-bar-send-key {...explain('Sends this to the music bar or the stream bar: queue it or play it now.', 'You can also drag the row onto a bar.')}>
+              [ TO BAR ]
+            </button>
           </span>
         ) : null}
 
@@ -727,6 +737,9 @@ function CatalogueRow({
             post, folder), and play through the site's one player. */}
         {track === undefined ? null : (
           <span className="flex shrink-0 flex-wrap items-center justify-end gap-1 max-sm:w-full max-sm:justify-start max-sm:pl-14">
+            <button type="button" onClick={(event) => barSend.sendKey(event.currentTarget)} aria-label={`Send "${item.title}" to a bar`} className={PLATE} data-bar-send-key {...explain('Sends this to the music bar or the stream bar: queue it or play it now.', 'You can also drag the row onto a bar.')}>
+              [ TO BAR ]
+            </button>
             <SongMenuKey open={menuOpen} onToggle={() => setMenuOpen((current) => !current)} title={track.title} />
             <button type="button" onClick={() => onPlay(track)} className={PLATE} {...explain('Plays this in the music player.', 'It carries on while you move about the site.')}>
               [ ▶ PLAY ]

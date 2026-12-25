@@ -8,7 +8,7 @@ import { useMusicPlayer } from './MusicPlayerProvider';
 import type { Half } from './SplitKey';
 
 /** Where the bar's globe sends a listener back to, for a track started from MEDIA (WebStream.tsx `WEB_ORIGIN`). */
-const WEB_ORIGIN = { origin: 'shelf', href: '/media', where: 'MEDIA' } as const;
+export const WEB_ORIGIN = { origin: 'shelf', href: '/media', where: 'MEDIA' } as const;
 
 /**
  * PLAY for audio the site's music bar can play: asks for the item's files and hands them to the bar, where it keeps playing
