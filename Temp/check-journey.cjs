@@ -28,6 +28,7 @@ const SWITCHES = {
   arms: ['starfieldplus/arms.ts', (m) => m.ARMS.on],
   'their way down': ['starfieldplus/posts.ts', (m) => m.POSTS.on],
   'near-ways': ['starfieldplus/near-ways.ts', (m) => m.NEAR_WAYS.on],
+  'true-worlds': ['starfieldplus/true-worlds.ts', (m) => m.TRUE_WORLDS.on],
   'gas-world': ['starfieldplus/gas/way.ts', (m) => m.GAS_WAY.on],
 };
 
@@ -41,7 +42,7 @@ function told(root, extra, down = false) {
   try {
     L.of('backdrop.worker.ts');
     // (The land's files are never fetched here: only whether they were sent for.)
-    const fly = L.of('fly-the-land.ts');
+    const fly = L.of('fly-the-land-send.ts');
     let land = false;
     fly.sendForLand = () => { land = true; };
     const read = () => Object.fromEntries(Object.entries(SWITCHES).map(([n, [file, on]]) => [n, on(L.of(file)) === true]));
@@ -99,9 +100,10 @@ const say = (ok, words) => { if (!ok) bad += 1; console.log(`${ok ? 'ok ' : 'RED
 const same = (root, only) => { const r = spawnSync(process.execPath, [SKY, arg('--same'), root, '--jobs', arg('--jobs', '4'), ...(only ? ['--only', only] : [])], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e9 }); return { ok: r.status === 0, out: (r.stdout + r.stderr).trim() }; };
 
 /** The key's own faults, each played in a process of its own, side by side. */
-const LINE = () => /^ {2}'near-ways[^\n]*\n/m.exec(fs.readFileSync(path.join(ROOT, 'app/lib/backdrops/journey-key.ts'), 'utf8'))[0];
+const LINE = () => /^ {2}'true-worlds[^\n]*\n/m.exec(fs.readFileSync(path.join(ROOT, 'app/lib/backdrops/journey-key.ts'), 'utf8'))[0];
 const FAULTS = {
   'a switch forgotten': () => broken('journey-key.ts', LINE(), ''),
+  'the arms without the near ways': () => broken('journey-key.ts', '  NEAR_WAYS.on = true;\n', ''),
   'the thread never opens them': () => broken('backdrop.worker.ts', '      if (message.journey !== undefined) openAll();\n', ''),
   'the land sent for too early': () => broken('backdrop.worker.ts', 'if (message.journey === undefined) sendNow();', 'sendNow();'),
   'two ways of the web at once': () => broken('cyclical/web-words.ts', "webWay(search) === 'in'", 'webWay(search) !== null'),

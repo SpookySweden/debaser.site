@@ -35,7 +35,7 @@ type Size = { readonly box: number; readonly sees: number; readonly many: number
 export const LAW = {
   small: [{ box: 0.32, sees: 7, many: 130, bright: 2 }, { box: 0.16, sees: 7, many: 120, bright: 2 }, { box: 0.08, sees: 7, many: 165, bright: 2 }, { box: 0.04, sees: 8, many: 172, bright: 2 }] as Size[],
   great: [{ box: 0.32, sees: 5, many: 250, bright: 24 }, { box: 0.16, sees: 7, many: 46, bright: 22 }] as Size[],
-  least: 0.12, most: 1, top: 44, soft: 0.09, strong: 1.15, arms: [0.35, 2.5] as readonly [number, number], blue: 2.4, bare: [0.76, 1.9] as readonly [number, number], near: [0.088, 0.1] as readonly [number, number],
+  least: 0.12, most: 1, top: 44, soft: 0.09, strong: 1.15, arms: [0.35, 2.5] as readonly [number, number], blue: 2.4, bare: [0.76, 1.9] as readonly [number, number], near: [0.04, 0.1] as readonly [number, number],
   thick: [0.045, 0.016] as readonly [number, number], knots: 0.5, spill: 11, crisp: 0.9, faintest: 0.06, dust: [1.4, 3] as readonly [number, number],
   heart: 1.3, stream: 1, halo: 1, disc: 1, room: 9, reach: 0.45,
   /** How much of a place's dots suns may light (more is a glow), and how much of the light over that the glow keeps. */

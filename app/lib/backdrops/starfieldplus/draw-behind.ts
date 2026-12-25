@@ -22,6 +22,7 @@ import { DWARF } from './powers';
 import { heatSeen, sunHere } from './sun-now';
 import { LOOSE_FROM, NO_SUNS, bodySuns, giantSeen, grainInks, heartInk, laterAt, where } from './draw-lists';
 import { BAYER, type DyeName, GLINT, STAR_HEAT, STAR_HEAT_OF, SUN_HEAT, heatDyes, shareOf } from './draw-marks';
+import { gasCovers } from './gas/live';
 import type { OpenFrame } from './draw-open';
 import { darkOf, heartGear, shownAt } from './hole-far';
 import { AWAY, awayAlong, awayBy, farNow, holeOff } from './faraway';
@@ -420,7 +421,8 @@ export function* drawBehind(f: OpenFrame) {
   // (WEIGHT: no light comes from behind, so none is worked out; what follows still needs to know the holes.)
   if (SEEING.layer === 'weight') return { galaxy, grandHole, from, holed, drawWhole, shut: false, hearth, cloudsLeft };
   // INSIDE A STORM: not a cell of what follows would be seen (`inside.ts`): not worked out. (What goes on by itself does.)
-  const shut = farSkyShut(state);
+  // (Nor under the tops of a gas world: `gas/live.ts`.)
+  const shut = farSkyShut(state) || gasCovers(state);
   const web = farSky.list;
   // (A galaxy put back from a saved scene has no list of the web's: the painted ones it falls back to draw off like any.)
   if (along > 0) farSky.list = farDrawn(web ?? farGalaxies(), awayBy(along, Infinity));
@@ -452,7 +454,8 @@ export function* drawBehind(f: OpenFrame) {
     yield;
     const close = closeShare(followedRadii(state, size, realCamera));
     // HEARTH: seen from outside in its own light, today's body is what is left of it.
-    const asked = HEARTH.on && state.features.omega && !gasBody && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'gases' || SEEING.layer === 'heat') ? hearthNow(state, portrait, camera, pixels, w, h, { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), way: SEEING.layer, mist: glowIn(values) }) : null;
+    const ask = HEARTH.on && state.features.omega && !gasBody && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'gases' || SEEING.layer === 'heat') ? { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), way: SEEING.layer, mist: glowIn(values) } : null;
+    const asked = ask === null ? null : hearthNow(state, portrait, camera, pixels, w, h, ask);
     // GALAXY SUNS: a small galaxy from within, by its own suns (`arms-small.ts`): as it comes, today's round glows and body go, as they do for HEARTH; its clouds stay.
     const small = asked !== null && SEEING.layer === 'natural' ? smallNow(state, portrait, camera, pixels, w, h, { palette, ground: farGround, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), whole: asked.by }) : null;
     hearth = Math.max(asked?.by ?? 0, small?.there ?? 0);

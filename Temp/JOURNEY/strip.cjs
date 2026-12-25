@@ -29,8 +29,7 @@ async function sheets(name, tiles, tw, th, across, rows) {
   // (Where the land had opened already at the still taken before it, the CUT lies there.)
   for (const p of parts) for (const [i, s] of p.stills.entries()) if (s.cut === '' && s.now?.opened === true && p.stills[i + 1]?.cut === 'CUT' && p.stills[i + 1].roll === s.roll) [s.cut, p.stills[i + 1].cut] = ['CUT', ''];
   for (const p of parts) p.stills.forEach((s, i) => all.push({ ...s, cut: s.cut || (i === 0 && all.length > 0 ? 'CUT' : ''), cells: null }));
-  /** The last ride's stills by what they are of: part, leg, roll (rides 1 and 2 had no numbers before them). */
-  const olds = new Map(before === null ? [] : fs.readdirSync(path.join(before, 'stills')).map((f) => [f.replace(/^\d{3}-(?=[a-z])/, '').replace(/\.webp$/, ''), path.join(before, 'stills', f)])), ids = new Set();
+  const ids = new Set();
   // (`hush` is an order to a helper and never answered: ride 3 took it for a question at a few stills.)
   for (const s of all) if (/^helpers: hush( \+ hush)*$/.test(s.late ?? '')) s.late = '';
   const rows = ['roll\tstretch\tdistance\tlit\tchanges\tcounted\tmark\twaited\tmissing\tmoves\tstand\tmemory'], tiles = [];
@@ -54,16 +53,37 @@ async function sheets(name, tiles, tw, th, across, rows) {
   fs.writeFileSync(path.join(to, as('errors.txt')), parts.map((p) => `${p.part} (${p.search}): ${p.stills.length} stills; ${p.why}\n${[...new Set(p.errors)].map((e) => `  ${e}`).join('\n') || '  no error'}\n`).join('\n'));
   console.log(await sheets(NAME || 'strip', tiles, 320, 236, 5, 8));
   if (before !== null) {
-    const pairs = [];
-    let gone = 0;
+    // (Ride 3 went by other parts, so its rolls have other names: where there is none of the same name, the one of the same leg nearest in place is laid beside it, if it is within three quarters of a roll or so. `beside.tsv` says which, for every roll.)
+    const place = (leg, stretch, far) => {
+      const m = /([\d.]+) (billion|million)?/.exec(far), v = m === null ? NaN : Number(m[1]) * (m[2] === 'billion' ? 1000 : 1), l = leg === 'out' ? 'o' : 'i';
+      if (/maps wide/.test(far)) return [`${l}maps`, Math.log(v)];
+      if (/the whole map/.test(far)) return [`${l}map`, 0];
+      if (/ly wide/.test(far)) return [/^in the web|web behind web/.test(stretch) ? `${l}deep` : `${l}ly`, Math.log(v)];
+      if (/system off/.test(far)) return [`${l}sun`, Math.log(v)];
+      if (/not yet a cell/.test(far)) return [`${l}cell`, 0];
+      if (/radii off/.test(far)) return [`${l}radii`, Math.log(v)];
+      if (/ (km|m) up/.test(far)) return [`${l}up`, Math.log(v * (/ km/.test(far) ? 1000 : 1))];
+      return ['?', 0];
+    };
+    const files = fs.readdirSync(path.join(before, 'stills')), was = fs.readFileSync(path.join(before, 'rolls.tsv'), 'utf8').trim().split('\n').slice(1).map((l) => l.split('\t')).map(([n, stretch, far, li]) => ({ n: Number(n), lit: Number(li), file: files.find((f) => f.startsWith(`${String(n).padStart(3, '0')}-`)), at: place(stretch.startsWith('out: ') ? 'out' : 'in', stretch.replace('out: ', ''), far) }));
+    const pairs = [], table = ['roll\tstretch\tdistance\tlit\tcounted\tthe last ride\'s roll\tlit then\tdiffer'];
+    let gone = 0, apart = 0;
+    const seen = {};
     for (const [i, s] of all.entries()) {
-      const f = olds.get(s.id);
-      if (f === undefined) { gone += 1; continue; }
-      const by = differ(await raw(f), s.cells);
+      const [kind, v] = place(s.leg, s.stretch, s.far), likely = was.filter((o) => o.at[0] === kind && Math.abs(o.at[1] - v) < (s.leg === 'out' ? 0.7 : 0.35));
+      let o = likely.sort((a, b) => Math.abs(a.at[1] - v) - Math.abs(b.at[1] - v))[0];
+      // (Places told alike, roll after roll: in their order.)
+      if (/map$|cell$/.test(kind)) { seen[kind] = (seen[kind] ?? -1) + 1; o = likely.sort((a, b) => a.n - b.n)[Math.min(seen[kind], likely.length - 1)]; }
+      const words = [i, s.leg === 'out' ? `out: ${s.stretch}` : s.stretch, s.far, s.lit.toFixed(1), s.counted];
+      if (o === undefined || o.file === undefined) { gone += 1; table.push([...words, '', '', ''].join('\t')); continue; }
+      const f = path.join(before, 'stills', o.file), then = await raw(f), by = differ(then, s.cells);
+      table.push([...words, o.n, lit(then).toFixed(1), by.toFixed(0)].join('\t'));
       if (by <= 10) continue;
-      pairs.push([{ input: text(400, 22, `<text x="6" y="15" font-size="12" font-weight="bold" fill="#fff">${i}  ${safe(s.stretch)}, ${safe(s.far)}: ${by.toFixed(0)} in 100</text>`), left: 0, top: 0 }, { input: await sharp(f).resize(392, 211).png().toBuffer(), left: 4, top: 22 }, { input: await sharp(path.join(from, s.part, s.file)).resize(392, 211).png().toBuffer(), left: 4, top: 237 }]);
+      apart += 1;
+      pairs.push([{ input: text(400, 22, `<text x="6" y="15" font-size="12" font-weight="bold" fill="#fff">${i} (below), ${safe(s.stretch)}, ${safe(s.far)}; ${o.n} (above)</text>`), left: 0, top: 0 }, { input: await sharp(f).resize(392, 211).png().toBuffer(), left: 4, top: 22 }, { input: await sharp(path.join(from, s.part, s.file)).resize(392, 211).png().toBuffer(), left: 4, top: 237 }]);
     }
-    console.log(await sheets(as('beside'), pairs, 400, 454, 4, 5), `${pairs.length} differ; ${gone} have none before`);
+    fs.writeFileSync(path.join(to, as('beside.tsv')), table.join('\n') + '\n');
+    console.log(await sheets(as('beside'), pairs, 400, 454, 4, 5), `${apart} differ; ${gone} have none before`);
   }
   const by = new Map();
   for (const s of all) { const k = s.leg === 'out' ? 'out again' : s.stretch, v = by.get(k) ?? { rolls: 0, black: 0, same: 0, CUT: 0, LATE: 0 }; v.rolls += 1; for (const c of ['black', 'same', 'CUT', 'LATE']) if (s.counted.includes(c)) v[c] += 1; by.set(k, v); }

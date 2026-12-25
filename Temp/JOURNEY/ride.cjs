@@ -39,7 +39,7 @@ const PROBES = [
 `],
   ['backdrop.worker.ts', "    if (done === 'shown') return;\n", "    if (done === 'shown') { const G = globalThis as { __shown?: number }; G.__shown = (G.__shown ?? 0) + 1; return; }\n"],
   ['fly-the-land-on.ts', '    visit.arrive = 1;\n', '    visit.arrive = 1;\n    (globalThis as { __opened?: boolean }).__opened = true;\n'],
-  ['fly-the-land.ts', '  coming = true;\n', '  coming = true;\n  (globalThis as { __landSent?: boolean }).__landSent = true;\n'],
+  ['fly-the-land-send.ts', '  coming = true;\n', '  coming = true;\n  (globalThis as { __landSent?: boolean }).__landSent = true;\n'],
   ['cyclical/web-journey.ts', "import { DEPTHS, type Patch } from './web-hairs';\n", "import { DEPTHS, type Patch } from './web-hairs';\nimport { holds as probeHolds } from './web-near';\n"],
   // (The wheel goes to the nearest thread under the pointer, and that lies before the fixed place: it slid out of the picture, and the way ended at 75 million light-years. So while the pointer is on it, it is what the wheel goes to.)
   ['cyclical/web-journey.ts', 'w: number, h: number): V3 => pointedNear(', 'w: number, h: number): V3 => probeAimed(stand, x, y, w, h) ?? pointedNear('],
@@ -295,8 +295,8 @@ async function ride(part) {
       const { waited, late, seen } = await made(stills.length === 0 ? 240_000 : 60_000); // (the first one: the page is still starting)
       const now = await look(), [stretch, far] = await where(now), { px, moves } = seen ?? (await twice()), file = `${part}-${String(stills.length).padStart(3, '0')}.webp`;
       await sharp(px, { raw: { width: W, height: H, channels: 4 } }).webp({ lossless: true }).toFile(path.join(out, file));
-      // (The page's memory, the largest tab on this machine, at every tenth still: one ride at a time, or it is another's.)
-      const mb = stills.length % 10 !== 0 ? undefined : Math.max(0, ...execFileSync('ps', ['-eo', 'rss,args'], { encoding: 'utf8', maxBuffer: 1e8 }).split('\n').filter((l) => l.includes('--type=renderer')).map((l) => Math.round(parseInt(l, 10) / 1000)));
+      // (The page's memory, the largest tab on this machine, at every still since ride 4: one ride at a time, or it is another's.)
+      const mb = Math.max(0, ...execFileSync('ps', ['-eo', 'rss,args'], { encoding: 'utf8', maxBuffer: 1e8 }).split('\n').filter((l) => l.includes('--type=renderer')).map((l) => Math.round(parseInt(l, 10) / 1000)));
       stills.push({ file, part, mb, leg, roll, stretch, far, cut, late, waited, moves, now: { ...now, sky: now.sky && { ...now.sky, tick: undefined } } });
       cut = '';
       log(`${file} roll ${roll} ${stretch} | ${far} | ${(waited / 1000).toFixed(1)} s${late ? ` LATE: ${late}` : ''} | moves ${stills.at(-1).moves}`);

@@ -1,7 +1,10 @@
 # The near ways: report
 
-Branch `claude/near-ways`. One switch, `NEAR_WAYS.on` in `app/lib/backdrops/starfieldplus/near-ways.ts`, **off**; a part for each row beside it (`way`, `long`, `light`, `band`, `seam`, `pass`, `colour`, `dust`). Off, every picture is `main`'s, cell for cell. Which file does what: `docs/omega-files.md`, "The near ways".
+Branch `claude/near-ways`, **with `claude/true-worlds` in it since the third round: one lane from now on.** Two switches, `NEAR_WAYS.on` (`starfieldplus/near-ways.ts`) and `TRUE_WORLDS.on` (`true-worlds.ts`), **both off**; a part for each row beside the first (`way`, `long`, `light`, `band`, `seam`, `pass`, `colour`, `dust`). Off, every picture is `main`'s, cell for cell. Which file does what: `docs/omega-files.md`, "The near ways", "True worlds".
 
+# Third round: the band a sky, the dust seen flat, day all the way
+
+@@BODY@@
 # Second round: the seam, the heart, the grains, the night
 
 ## What is not right, or not known
@@ -35,7 +38,7 @@ Branch `claude/near-ways`. One switch, `NEAR_WAYS.on` in `app/lib/backdrops/star
 ## Proof
 - `node Temp/check-omega-near-ways.cjs`: eighteen claims; six are new (13 to 18). With `--plants` every planted fault is caught. All were green on the last code; 17 had to be put right first: its rides in the old galaxy had tested nothing, for the engine had left that galaxy.
 - `npm run verify`: passes.
-- CHECKS_LINE
+- `npm run checks:changed` (234 of 760): 222 green, 12 red in that run. Three were this lane's and are mended, green again: `check-structure` (a name), `check-omega-glare` and `check-omega-true-sun` (both find lines of the engine by their exact text, and it had changed). `check-starfieldplus` times itself: green alone. Seven are red on `main` here too, run side by side: `check-omega-afterglow`, `-around`, `-disc`, `-gentle-from`, `-slide`, `check-owed-renders`, `check-starfieldplus-descent`. `check-omega-readable-sky` does not end in the time it has: no claim of it is red in what it prints; it was not run on `main` again (in the first round it did not end there either). The runner says a full run is due: not done.
 
 ## Times
 `node Temp/near-ways/bar.cjs <case> 600x323 30`: milliseconds a picture, the middle one (one in twenty; the longest). The two smaller windows were not timed again.

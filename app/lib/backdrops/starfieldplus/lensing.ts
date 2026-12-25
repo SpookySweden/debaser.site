@@ -112,6 +112,21 @@ export function rimReach(r: number, unit = 1): number {
   return r + (RIM + RIM_WIDE * near * near) * unit;
 }
 
+/** Where what lies `away` cells from the middle of a hole of disc `r` is seen once the sky is bent round it (`bendSky`, `bendRim`), the same way round: that same sum the other way about. */
+export function seenBent(away: number, r: number, unit = 1): number {
+  const e = Math.max(Math.min(BIGGEST * unit, r * LENS.ring), r * RIM_PULL);
+  const reach = rimReach(r, unit);
+  if (away >= reach) return away;
+  const fadeFrom = Math.max(r, reach * (FADE_FROM / REACH));
+  let [lo, hi] = [Math.max(away, 1e-3), reach];
+  for (let n = 0; n < 24; n += 1) {
+    const at = (lo + hi) / 2;
+    if (at - (e * e * (at <= fadeFrom ? 1 : ease((at - fadeFrom) / (reach - fadeFrom)))) / at < away) lo = at;
+    else hi = at;
+  }
+  return (lo + hi) / 2;
+}
+
 /** How much of the pull is left `f` (0 to 1) of the way through the fade. */
 const ease = (f: number): number => 1 - f * f * (3 - 2 * f);
 

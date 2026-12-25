@@ -3,6 +3,7 @@ import { NEAR_WAYS } from './starfieldplus/near-ways';
 import { ARMS } from './starfieldplus/arms';
 import { GAS_WAY } from './starfieldplus/gas/way';
 import { POSTS } from './starfieldplus/posts';
+import { TRUE_WORLDS } from './starfieldplus/true-worlds';
 
 /**
  * THE JOURNEY's one key (docs/lanes/journey/BRIEF.md): an address with `?journey=1` opens every stretch of the way from the web of galaxies to a
@@ -18,15 +19,19 @@ export type JourneyKey = 'all';
 const said = (search: string, name: string): string | null => new URLSearchParams(search).get(name);
 export const journeyKey = (search: string): JourneyKey | null => (said(search, 'journey') === '1' ? 'all' : null);
 
-/** THE ARMS: the way down through a galaxy (`POSTS`), its clouds and its suns. (Not `GALAXY_MAP`: it shows at rest only, and every still of the ride is taken at rest.) */
-function openArms(): void {
+/**
+ * FROM A GALAXY WHOLE TO A WORLD, one switch: the way down through a galaxy (`POSTS`), its clouds and its suns (`ARMS`), and the near sky they hand over to (`NEAR_WAYS`). Neither the arms nor the near ways stand without
+ * the other: between them lies the dark. (Not `GALAXY_MAP`: it shows at rest only, and every still of the ride is taken at rest.)
+ */
+function openGalaxy(): void {
   POSTS.on = true;
   ARMS.on = true;
+  NEAR_WAYS.on = true;
 }
 
 const SWITCHES: Readonly<Record<string, () => void>> = {
-  'galaxy-suns, with galaxy-arms: into a galaxy, in among its arms': openArms,
-  'near-ways: suns to a world': () => void (NEAR_WAYS.on = true),
+  'the arms with the near ways: into a galaxy, among its arms, to a sun and its worlds': openGalaxy,
+  'true-worlds: a world as large as it is, found by its light': () => void (TRUE_WORLDS.on = true),
   'gas-world: down into a giant': () => void (GAS_WAY.on = true),
 };
 export function openAll(): void {

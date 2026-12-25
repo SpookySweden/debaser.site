@@ -1,6 +1,7 @@
 /* OMEGA's picture, 8, OVER EVERYTHING: the bracket, the eye's exposure, the afterglow, the near dust, the bloom. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { dye, mix } from '../engine';
 import { bloomDraw, bloomKeep, bloomKeepNone, keptMarks } from './bloom';
+import { ARMS } from './arms';
 import { POSTS } from './posts';
 import { skyShare } from '../seeing/looking';
 import { farNow } from './faraway';
@@ -15,6 +16,7 @@ import { drawFlashes, drawSparks } from './draw-added';
 import type { DrawBodies } from './draw-bodies';
 import { drawDust } from './draw-dust';
 import { EYE_GAP, keepGlow } from './draw-glow';
+import { GAS_NEAR } from './gas/way';
 import { BLOOM_DOTS, farCells, scratch } from './draw-lists';
 import { SUN_HEAT } from './draw-marks';
 import { BRACKET, BRACKET_LIGHT } from './framing';
@@ -27,13 +29,13 @@ import type { Palette } from '../engine';
 import { type Heart, heartTable, inksAt } from './hearth';
 import { gone } from './loose';
 import { VEIL } from './nebula/kept';
-import { dustStands } from './nebula/live';
+import { dustShares, dustStands } from './nebula/live';
 import { nearly } from './near-ways';
 import { passingSuns } from './one-light';
-import { type Band, bandComes, bandGrains, bandInto, bandNow, bandStep, drowned, heartInto, heartSuns, newBand, seamAt, skiesOf } from './sky-band';
+import { type Band, bandComes, bandGrains, bandInto, bandNow, bandStep, drowned, heartInto, heartSuns, keepLight, lightKept, newBand, seamAt, skiesOf } from './sky-band';
 import { dustPassing } from './dust-passing';
 import { dustSpecks } from './dust-specks';
-import { type Dust, type Faint, dustGrains, dustInto, dustLeft, faintSheet, layFaint, newDust } from './system-dust';
+import { type Dust, type Faint, dustGrains, dustInto, dustLeft, faintSheet, layFaint, newDust, grainedOf } from './system-dust';
 import { RED_AGE } from './draw-behind';
 import type { StarState } from './state';
 import { gearOfSystem, sunIn, visitTarget } from './whereabouts';
@@ -53,6 +55,8 @@ const HEARTS_KEPT = new Map<string, Heart>();
 let heartsOf: Palette | null = null;
 /** So much of its light from among its suns: its crowd carries the rest. (All of it as one glow was a blob that outshone the sun one goes to.) */
 const HEART_WITHIN = { young: 0.33, old: 0.42 };
+/** ...and that falls off so much sooner than it does from outside (`heartInto`), the older the more: from beside a world it was a glow over a third of the sky. */
+const SOONER = { young: 1.2, old: 2.8 };
 function heartOfAge(palette: Palette, giant: boolean, age: number): Heart {
   const old = Math.round(age * 50) / 50, key = `${giant}|${old}`;
   if (heartsOf !== palette || HEARTS_KEPT.size > 60) HEARTS_KEPT.clear();
@@ -76,7 +80,8 @@ function stepSkyBand(f: DrawBodies): number {
   if (kept.goal !== visit.system && (kept.lit = Math.max(0, kept.lit - SEAM_PACE)) === 0) kept.goal = visit.system;
   if (kept.goal === visit.system) kept.lit = still ? want : Math.min(kept.seam, kept.lit + SEAM_PACE);
   Object.assign(bandNow, { goal: kept.goal, lit: kept.lit });
-  return bandComes(band, still) * Math.max(kept.seam, Math.min(1, farNow.along * 10));
+  // (GALAXY ARMS: nor before the galaxy one flies through has gone, whose own suns stand all round one.)
+  return bandComes(band, still) * Math.max(kept.seam, Math.min(1, farNow.along * 10) * (ARMS.on ? 1 - f.hearth : 1));
 }
 /** What is faint beside each sun seen as a disc: lost in its glare. */
 function drownedBySuns(f: DrawBodies, sheet: Faint): void {
@@ -87,19 +92,25 @@ const kindOf = (f: DrawBodies): Kind | null => (f.state.portrait?.field as { rea
 function drawBandLight(f: DrawBodies, pixels: Uint32Array, share: number, airy: number, marks: Uint8Array | null): void {
   const { state, w, h, gcam, sunColour, white, palette } = f, kept = nearOf(state);
   const coarse = (kept.coarse = faintSheet(kept.coarse, w, h, 8));
-  for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * share * (1 - 0.5 * (state.age ?? 0)), mix(sunColour(0.3, 0.2), white, 0.35), mix(sunColour(0.8, 0.7), white, 0.35));
-  // (And its heart, the one it has from outside: in the same place, behind this sky's dust.)
-  const kind = kindOf(f), old = Math.min(1, (state.age ?? 0) / RED_AGE);
-  if (kind !== null && kind !== 'dwarf') for (const [one, part] of skiesOf(kept.band)) heartInto(coarse, one, heartOfAge(palette, kind === 'giant', old), gcam, unitOf(kind, state.portrait?.radius ?? 1), w, h, part * share * (kind === 'giant' ? 1 : HEART_WITHIN.young + (HEART_WITHIN.old - HEART_WITHIN.young) * old));
+  const { band } = kept, kind = kindOf(f), old = Math.min(1, (state.age ?? 0) / RED_AGE), unit = unitOf(kind ?? 'spiral', state.portrait?.radius ?? 1), cool = mix(sunColour(0.3, 0.2), white, 0.48), hot = mix(sunColour(0.8, 0.7), white, 0.35);
+  // (While the view rests it is what it was: `lightKept`. The camera's place counts for the heart alone, in the galaxy's one.)
+  const view = [gcam.fx, gcam.fy, gcam.fz, gcam.rx, gcam.ry, gcam.rz, gcam.ux, gcam.uy, gcam.uz], exact = [gcam.focal, w, h, cool, hot], near = [share, old, (gcam.x / unit) * 10, (gcam.y / unit) * 10, (gcam.z / unit) * 10];
+  if (!lightKept(coarse, band, view, exact, near)) {
+    const { open } = band;
+    for (const [one, part] of skiesOf(band)) bandInto(coarse, band, one, gcam, w, h, part * share * (1 - 0.5 * (state.age ?? 0)), cool, hot);
+    // (And its heart, the one it has from outside: in the same place, behind this sky's dust.)
+    if (kind !== null && kind !== 'dwarf') for (const [one, part] of skiesOf(band)) heartInto(coarse, one, heartOfAge(palette, kind === 'giant', old), gcam, unit, w, h, part * share * (kind === 'giant' ? 1 : HEART_WITHIN.young + (HEART_WITHIN.old - HEART_WITHIN.young) * old), kind === 'giant' ? 1 : SOONER.young + (SOONER.old - SOONER.young) * old);
+    keepLight(coarse, band, view, exact, near, open);
+  }
   drownedBySuns(f, coarse);
-  layFaint(pixels, w, h, coarse, airy, marks, dustStands(w, h), VEIL);
+  layFaint(pixels, w, h, coarse, airy, marks, dustShares(w, h));
 }
 function drawBandSuns(f: DrawBodies, pixels: Uint32Array, share: number, marks: Uint8Array | null): void {
   const { state, w, h, gcam, sunColour, white, palette } = f, kept = nearOf(state);
-  for (const [one, part] of skiesOf(kept.band)) bandGrains(pixels, w, h, kept.band, one, gcam, part * share * (1 - 0.3 * (state.age ?? 0)), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.2), marks, dustStands(w, h), VEIL);
+  for (const [one, part] of skiesOf(kept.band)) bandGrains(pixels, w, h, kept.band, one, gcam, part * share * (1 - 0.15 * (state.age ?? 0)), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.2), marks, dustStands(w, h), VEIL);
   if (kindOf(f) !== 'spiral' || state.portrait === null) return;
   const gold = mix(dye(palette, 'tangerine'), dye(palette, 'vellum'), 0.42), cream = mix(gold, white, 0.45), butter = mix(gold, dye(palette, 'daffodil'), 0.2);
-  for (const [one, part] of skiesOf(kept.band)) heartSuns(pixels, w, h, one, gcam, unitOf('spiral', state.portrait.radius), part * share, [butter, cream, gold, dye(palette, 'tangerine'), white, dye(palette, 'light-red')], marks, dustStands(w, h), VEIL);
+  for (const [one, part] of skiesOf(kept.band)) heartSuns(pixels, w, h, one, gcam, unitOf('spiral', state.portrait.radius), part * share, [butter, cream, gold, dye(palette, 'tangerine'), mix(cream, white, 0.4), dye(palette, 'light-red')], marks, dustStands(w, h), VEIL, Math.min(1, (state.age ?? 0) / RED_AGE) ** 2);
 }
 /** The suns one goes by on the way to one's own. */
 function drawPassing(f: DrawBodies, pixels: Uint32Array, share: number, marks: Uint8Array | null): void {
@@ -130,10 +141,11 @@ function drawSystemDust(f: DrawBodies, pixels: Uint32Array, share: number, marks
   const ink = mix(sunColour(heat, (system.heat * 7.3) % 1, k), white, 0.5);
   dustInto(sheet, coarse, kept.dust, system, gearOfSystem(state, k, sunIn(state)), camera, w, h, sx, sy, sz, dustLeft(years), ink);
   drownedBySuns(f, coarse.any ? coarse : sheet);
-  if (coarse.any) dustSpecks(pixels, w, h, coarse, kept.dust, camera, Math.hypot(sx, sy, sz), share * shines, f.still, mix(ink, white, 0.2), marks);
+  const { nx, ny, nz } = kept.dust, grained = grainedOf(kept.dust, sx, sy, sz);
+  dustSpecks(pixels, w, h, coarse.any ? coarse : sheet, kept.dust, camera, Math.hypot(sx, sy, sz), Math.abs(sx * nx + sy * ny + sz * nz), grained, share * shines, f.still, mix(ink, white, 0.2), marks);
   // (One of the two has it: the coarse one, from near and inside. All of one ink.)
   layFaint(pixels, w, h, coarse.any ? coarse : sheet, share * shines, marks);
-  dustGrains(pixels, w, h, kept.dust, camera, sx, sy, sz, ink, share * shines, marks);
+  dustGrains(pixels, w, h, kept.dust, camera, sx, sy, sz, ink, share * shines, marks, grained);
   // (And the nearest go by: on the scale of how far off the world is that one goes to, or the sun.)
   const { visit } = state, to = visit !== null && visit.planet >= 0 ? visitTarget(state, visit, goalAt) : null;
   dustPassing(pixels, w, h, kept.dust, camera, sx, sy, sz, to === null ? Math.hypot(sx, sy, sz) : Math.hypot(to.x - camera.x, to.y - camera.y, to.z - camera.z), share * shines, mix(ink, white, 0.3), marks);
@@ -189,7 +201,9 @@ export function drawLast(f: DrawBodies): void {
   if (state.features.omega) exposeBy(pixels, eyeEase(state.eye, flashing(state) ? state.eye.seen : lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null), farGround, 1);
   else expose(pixels, eyeStep(state.eye, lightOfScreen(pixels, w, h), state.clock, still, EYE_GAP, state.visit !== null));
   // (HEARTH: none from outside a galaxy, whose bright births would drag red shadows after them at every roll.)
-  keepGlow(state, values, pixels, airy * (1 - f.hearth), farGround);
+  // (INTO A GAS WORLD: none with a gas world large before one: on the way out its bright edge stood round it as a torn green smear.)
+  keepGlow(state, values, pixels, airy * (1 - f.hearth) * (1 - GAS_NEAR.part), farGround);
+  GAS_NEAR.part = 0;
   showFar(farCells, pixels);
   drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k));
   // THE BLOOM, on what is still empty sky (and as light on its faintest dots): never on a planet, a moon or a hole, and AFTERGLOW

@@ -14,7 +14,7 @@ import { darkOf } from './hole-far';
 import { SKY, skyHear, skyLights } from './sky';
 import { GROUND, GROUND_FROM, groundView, nightTexture } from './ground';
 import { GAS_DECK, NO_DECK, anomalyGround, cloudTops, deckOf, deckRays, ringNear } from './giants';
-import { drawGasWorld } from './gas/live';
+import { drawGasWorld, goesIn } from './gas/live';
 import { INSIDE, stampDisc, type Felt, drawInside, groundSeen } from './inside';
 import { LAND } from '../fly-the-land';
 import { TERRAIN, eyeSky, isEyeBody, terrainDraw, terrainWorld } from './terrain';
@@ -45,6 +45,7 @@ import { learnInks } from './own-ink';
 import { SEEING } from '../seeing/looking';
 import { stormAir, stormRings } from './storms';
 import { laidOn, overPage } from './on-page';
+import { worldShare } from './true-bodies';
 import { type NightLight, moonlight } from './terrain/nightlight';
 import { NO_MOON, face, moonsOut, slowed, stretched } from './whereabouts';
 import { GAS_WAY } from './gas/way';
@@ -182,12 +183,12 @@ export function nightLightsOf(state: StarState, k: number, p: number, size: numb
     if (moon.lost === true) continue;
     const hung = { ...placeOnOrbit(moon, out > 0 ? time * slowed(moon, out) : time, NIGHT_AT) };
     if (out > 0) for (const way of ['x', 'y', 'z'] as const) hung[way] *= 1 + out / moon.a;
-    put({ x: own.x + hung.x, y: own.y + hung.y, z: own.z + hung.z }, stretched(state, system, planet, 0, 0, 0, own, hung, NIGHT_AT), moon.radius * size, mix(cool, tones(moon.tone * 0.3 + 0.55, k, planet.a), 0.25));
+    put({ x: own.x + hung.x, y: own.y + hung.y, z: own.z + hung.z }, stretched(state, system, planet, 0, 0, 0, own, hung, NIGHT_AT), moon.radius * size * worldShare(state), mix(cool, tones(moon.tone * 0.3 + 0.55, k, planet.a), 0.25));
   }
   system.planets.forEach((other, n) => {
     if (n === p || other.lost === true || other.gone === true) return;
     const at = { ...placeOnOrbit(other, time, NIGHT_AT) };
-    put(at, stretched(state, system, other, 0, 0, 0, at, NO_MOON, NIGHT_AT), other.radius * size, mix(cool, tones(other.tone, k, other.a), 0.5));
+    put(at, stretched(state, system, other, 0, 0, 0, at, NO_MOON, NIGHT_AT), other.radius * size * worldShare(state), mix(cool, tones(other.tone, k, other.a), 0.5));
   });
   if (heart.nightLight !== undefined && heart.nightFrom !== undefined) {
     const l = Math.hypot(heart.nightFrom.x, heart.nightFrom.y, heart.nightFrom.z) || 1;
@@ -206,7 +207,7 @@ function drawRing(pixels: Uint32Array, state: StarState, n: number, p: number, s
   const round = equatorOf(state.systems, s.system[n], p) ?? planet;
   // Close up (closeup.ts) a ring is three, a gap between them, the middle one the brightest.
   for (let band = close ? 0 : 1; band < (close ? 3 : 2); band += 1) {
-    const reach = planet.radius * size * (close ? 1.55 + band * 0.32 : 2.1);
+    const reach = planet.radius * size * worldShare(state) * (close ? 1.55 + band * 0.32 : 2.1);
     const dots = Math.max(12, Math.min(close ? 220 : 90, Math.round(s.rad[n] * (close ? 6 + band * 3 : 9))));
     const colour = overPage(pixel(0, 0, 0), s.colour[n], close ? (band === 1 ? 0.75 : 0.45) : 0.55);
     for (let d = 0; d < dots; d += 1) {
@@ -501,7 +502,7 @@ export function drawBodies(f: AddBodies) {
         // (Its ring is a band, and its own; so small that one can't tell, the dots every ring is.)
         const dots = ring >= 0 && r < 22;
         if (dots && GAS_WAY.on) drawRing(pixels, state, n, ring, size, true, close);
-        gassy = drawGasWorld(pixels, w, h, state, { n, mine, focal, frame, facing: followedAway < LIMB_FROM && mine ? face : realCamera, black: black === 0 ? pixel(0, 0, 0) : black, pale, sun: sunColour(heatSeen(state, s.system[n], planet.heat), (planet.heat * 7.3) % 1, s.system[n]), clock: airClock(state), still, second, size }, () => drawPlanetOld(close));
+        gassy = drawGasWorld(pixels, w, h, state, { n, mine, focal, frame, facing: followedAway < LIMB_FROM && mine ? face : realCamera, black: black === 0 ? pixel(0, 0, 0) : black, ground: f.farGround, pale, sun: sunColour(heatSeen(state, s.system[n], planet.heat), (planet.heat * 7.3) % 1, s.system[n]), clock: airClock(state), still, second, size: size * worldShare(state) }, () => drawPlanetOld(close));
         if (gassy) {
           if (dots) drawRing(pixels, state, n, ring, size, false, close);
           return;
@@ -619,7 +620,7 @@ export function drawBodies(f: AddBodies) {
         const globe = (state.features.terrain || TERRAIN.on) && s.bands[n] === 0 && terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) !== null;
         stormRings(state.storms, state.weather, pixels, w, h, white, {
           cx: s.sx[n], cy: s.sy[n], r, cap: s.cap[n], frame, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], globe,
-          camera: terraHere && terrainNow !== null ? terrainNow.basis : null, fovHalf: Math.atan(h / 2 / focal), aim: state.aim, solids,
+          camera: terraHere && terrainNow !== null ? terrainNow.basis : null, fovHalf: Math.atan(h / 2 / focal), aim: state.aim, solids, ...(goesIn(state, s.system[n], (s.which[n] - 1) % 16) ? { bare: true } : {}),
         });
       }
     };

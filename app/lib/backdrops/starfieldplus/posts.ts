@@ -27,8 +27,8 @@ const evenly = (a: number, b: number, v: number): number => ease(clamp01(Math.lo
  * how far off. (`from`: and none of it while one still stands so far off the galaxy's middle, however near what one points at is: that is the post, and seen from its own slant.) Down through the gas between two arms, a hundredth of a radius over the middle at the lowest, the horizon level with the eye; then up again by a little, where one arrives.
  */
 export const PATH = { from: [1.5, 1.08], in: [1.34, 0.52], out: [0.085, 0.19], high: [[1.3, 0.3], [0.8, 0.125], [0.5, 0.045], [0.38, 0.0165], [0.31, 0.01], [0.26, 0.0125], [0.2, 0.024], [0.13, 0.03], [0.08, 0.026]] } as const;
-/** ...with GALAXY ARMS: down between the arms; up a little over the neighbourhood, where one chooses; level again on the way to the one sun. Held on to till one is some hundred light-years from it. */
-const PATH_ARMS = { from: [1.5, 0.8], in: PATH.in, out: [0.004, 0.012], high: [...PATH.high.slice(0, 7), [0.13, 0.028], [0.07, 0.028], [0.035, 0.013], [0.016, 0.0035], [0.006, 0.0008]] } as const;
+/** ...with GALAXY ARMS: down between the arms; up a little over the neighbourhood, where one chooses; level again on the way to the one sun. Held on to till one is some twenty light-years from it. */
+const PATH_ARMS = { from: [1.5, 0.8], in: PATH.in, out: [0.0004, 0.0012], high: [...PATH.high.slice(0, 7), [0.13, 0.028], [0.07, 0.028], [0.035, 0.013], [0.016, 0.0035], [0.006, 0.0008], [0.002, 0.0002], [0.0004, 0.00003]] } as const;
 const path = () => (ARMS.on ? PATH_ARMS : PATH);
 /** How much of the way is the lower path's, from so far off: 0 at the post and beside a sun. */
 export const lowShare = (away: number, far = 0): number => evenly(path().in[0], path().in[1], away) * evenly(path().out[0], path().out[1], away) * evenly(path().from[0], path().from[1], far);
@@ -55,8 +55,8 @@ export function highAt(away: number): number {
   }
   return high[high.length - 1][1];
 }
-/** The slant (radians, under nothing: looking down) that stands so high over the disc's middle from `away` off a thing `y` over it; `side`: -1 from above. All in radii. */
-const slantTo = (away: number, y: number, side: number): number => Math.asin(Math.max(-0.95, Math.min(0.95, (y + side * highAt(away)) / away)));
+/** The slant (radians, under nothing: looking down) that stands so high over the disc's middle from `away` off a thing `y` over it; `side`: -1 from above. All in radii. With GALAXY ARMS the thing's own height counts less the nearer it is, all of it from 17,000 light-years out, none from 1,500 in: or at a sun far under the disc one looks steeply down, and the whole galaxy is over the picture's upper edge. */
+const slantTo = (away: number, y: number, side: number): number => Math.asin(Math.max(-0.95, Math.min(0.95, (y * (ARMS.on ? evenly(0.03, 0.35, away) : 1) + side * highAt(away)) / away)));
 
 /**
  * What a visit remembers of its way down (`Visit.low`): the slant it had as it began (`own`; what a hand has turned since is added), and, when something else is followed from the same place, how far off the way that
@@ -76,11 +76,10 @@ const begun = (own: number, away: number, y: number, share: number): Low => ({ o
 /** Whether this galaxy has the way: a spiral, in OMEGA, seen from outside or among its arms. */
 export const hasWay = (state: StarState): boolean => POSTS.on && HEARTH.on && state.features.omega && !state.rushing && state.portrait !== null && (state.portrait.field as { readonly kind?: string } | undefined)?.kind === 'spiral';
 /**
- * AT THE END OF IT THE NEAR WAYS BRING THE VIEW LEVEL, for their band to stand behind the sun. In a galaxy with this way that too goes by how far off one is and by nothing else, from a roll within where the lower path ends to so
- * near, or the way out through the disc would not be the way in: so much of it is done `away` (radii) off.
+ * AT THE END OF IT THE NEAR WAYS BRING THE VIEW LEVEL, for their band to stand behind the sun. In a galaxy with this way that too goes by how far off one is and by nothing else, from a long roll (`long-roll.ts`) within where
+ * the lower path ends over three more, or the way out through the disc would not be the way in: so much of it is done `away` (radii) off.
  */
-const LEVELLED = [PATH.out[0] / 1.25, 0.018] as const;
-export const levelledAt = (away: number): number => evenly(LEVELLED[0], LEVELLED[1], away);
+export const levelledAt = (away: number): number => evenly(path().out[0] / 1.6, path().out[0] / 1.6 ** 4, away);
 /** The slant at the start of that, for a view that stands `pitch` now and is to end at `level`; null: it is begun too far along it, and goes by its rolls as it did. */
 export function steepOf(state: StarState, pitch: number, level: number, away: number): number | null {
   const done = levelledAt(away);
@@ -168,10 +167,10 @@ export function cloudsNow(camera: { readonly x: number; readonly y: number; read
   return Math.max(deepNow(camera, r), evenly(CLOUDS_COME[0], CLOUDS_COME[1], Math.hypot(Math.max(0, Math.hypot(camera.x, camera.z) / r - 1), camera.y / r)));
 }
 const CLOUDS_COME = [1, 0.24] as const;
-/** ...with GALAXY ARMS the galaxy is seen whole till a thousand light-years from a sun, and goes over into today's sky by 130: some nine rolls, half of it gone at 350. (Over three it went out like a lamp.) */
+/** ...with GALAXY ARMS the galaxy is seen whole till 2,500 light-years from a sun and is gone by 125; the near ways' band comes by as much, half and half at 500. (Never on without the near ways: there is nothing after it then.) */
 /** (...and the march comes in the flat disc's place over three rolls and more, not in one: in that one a galaxy turned into another.) */
 const HAND_ARMS = { near: [0.68, 0.2], flat: [9.5, 5] } as const;
-const LEAVES_ARMS = [0.0025, 0.02] as const;
+const LEAVES_ARMS = [0.0025, 0.05] as const;
 /** (...and past the heart: its glow is small from among the arms, so the march need not go for it but right beside it. Gone at 0.2, a ride that passed it lost four fifths of the light.) */
 const HEART_ARMS = [0.025, 0.06] as const;
 export function deepNow(camera: { readonly x: number; readonly y: number; readonly z: number }, r: number): number {

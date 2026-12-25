@@ -92,6 +92,10 @@ static i32 WORK; __attribute__((export_name("work"))) i32 work(void) { return WO
 #ifndef GROUP
 #define GROUP 1
 #endif
+#ifndef FROM_
+#define FROM_ 0.08f
+#define FULL_ 0.42f
+#endif
 #ifndef FADES
 #define FADES 3.2
 #endif
@@ -100,7 +104,7 @@ static i32 WORK; __attribute__((export_name("work"))) i32 work(void) { return WO
 __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 every) {
   const f32 ox = P[0], oy = P[1], oz = P[2], box = P[12], flat = P[14]; const V Ox = F(ox), Oy = F(oy), Oz = F(oz), K = F(box), half = F(0.5), one = F(1), zero = F(0); WORK = 0;
   const f32 steps_ = flat > 0 ? HEARTS / __builtin_sqrtf(P[15]) : 0, reach4 = P[15] * P[15];
-  const V thickness = F(P[34]), lumpy = F(P[35]), pix = F(P[36]);
+  const V arms_ = wasm_f32x4_gt(F(P[50]), F(0)); const V thickness = F(P[34]), lumpy = F(P[35]), pix = F(P[36]);
   for (i32 y = from; y < H; y += every) for (i32 x0 = 0; x0 < W; x0 += 4) {
     const f32 up = H * 0.5f - y - 0.5f; const V X = ADD(F(x0 + 0.5f - W * 0.5f), wasm_f32x4_const(0, 1, 2, 3));
     V dx = ADD(F(P[3] + up * P[9]), MUL(X, F(P[6]))), dy = ADD(F(P[4] + up * P[10]), MUL(X, F(P[7]))), dz = ADD(F(P[5] + up * P[11]), MUL(X, F(P[8])));
@@ -151,7 +155,7 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
       }
       // (No gas right at the eye: one stands in a small clear place.)
       const V clear = clamp01(MUL(SUB(mid, F(0.02)), F(14)));
-      const V gas = MUL(MUL(MUL(mG, cG), lump), clear), young = MUL(MUL(mY, cY), MUL(lit, clear)), fire = MUL(MUL(mF, cY), MUL(MUL(lit, lit), clear)), d = MUL(gas, thickness), T1 = expOf(wasm_f32x4_neg(ADD(tau, d))), Tm = MUL(ADD(T, T1), half);
+      const V gas = MUL(MUL(MUL(mG, cG), lump), clear), far_ = clamp01(MUL(SUB(mid, F(FROM_)), F(1 / (FULL_ - FROM_)))) /* (P[50]: with GALAXY ARMS. Near by, the light of births and young suns is in the lit clouds, which have folds: here it would be a field without any.) */, young = MUL(MUL(mY, cY), MUL(lit, SEL(MUL(clear, ADD(F(0.12f), MUL(F(0.88f), far_))), clear, arms_))), fire = MUL(MUL(mF, cY), MUL(MUL(lit, lit), SEL(MUL(clear, ({ const V ff_ = clamp01(MUL(SUB(mid, F(0.2f)), F(1 / (0.9f - 0.2f)))); MUL(ff_, ff_); })), clear, arms_))), d = MUL(gas, thickness), T1 = expOf(wasm_f32x4_neg(ADD(tau, d))), Tm = MUL(ADD(T, T1), half);
       sO = ADD(sO, MUL(MUL(mO, cO), Tm)); sM = ADD(sM, MUL(MUL(mM, cY), Tm)); sY = ADD(sY, MUL(young, Tm)); sF = ADD(sF, MUL(fire, Tm)); sG = ADD(sG, MUL(MUL(gas, mC), Tm)); sD = ADD(sD, MUL(gas, Tm));
       { const V step_ = DIV(d, MAX(long_, F(1e-6)));
 #define UPTO_(u, at) u = ADD(u, MUL(step_, MAX(zero, MIN(long_, SUB(F(at), t)))))

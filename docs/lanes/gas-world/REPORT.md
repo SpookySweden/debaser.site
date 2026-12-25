@@ -1,7 +1,65 @@
 # Into a gas world: the report
 
-Switch: `GAS_WAY.on` in `starfieldplus/gas/way.ts`, **off**. Film: `film.mp4` (the way alone, 25 s, 1,200 wide). Sheets: `bench-1` to `bench-4`, all four worlds at five depths; before and after of this round: `after-6-streets.png`.
+Switch: `GAS_WAY.on` in `starfieldplus/gas/way.ts`, **off**. **The film: `film.mp4`** on this branch (from the whole ball down between the clouds and back, 25 s, 1,200 wide). Before and after of this round: `after-7-way-up.png`.
 For a real machine: open `Temp/gas-way/measure.html` by a double click, leave it in front some two minutes, copy the text.
+(The sheets `bench-1` to `bench-4` are of the round before: the look they show was kept, but the ball and the rims have changed since.)
+
+## This round (14:13, THE WAY BACK UP)
+| Point | What it was | Now |
+|---|---|---|
+| 1. A ghost in the sky | One picture of the near clouds took 20 pictures to make, was bent for a camera long gone, and then faded out cell by cell where it stood | Two helper threads make one for every picture, for where the camera will be. Nothing is faded where it stands: a cloud grows smaller and lower, and far off it sinks into the deck it belongs to |
+| 2. Seams, columns, torn strips | The same bending; columns made once and laid down three times | Gone. While it moves the clouds are up to half as fine, evenly, never in columns |
+| 3. White crumbs on the rims | A rim's light rose in its last cell or two; thin edges and veils were made of holes | Light by how thick the cloud is there, going over into the one behind; veils are soft bands |
+| 4. Upright rows of dots | Near cloud or far tops was chosen cell by cell by a pattern; the haze had 16 steps | Both colours are blended first, then dithered once; the haze has 64 steps |
+| 5. The ball flat and grey, 2 to 4 s | The streets had tones of their own and opened by chance: other belts than the world's stood there | The grown air leads at every nearness, the streets lie in it. Likeness to the grown map at 3.5 s: .80 before, .95 now |
+
+**Not asked for, found by going through the film picture by picture, and mended:** pale scraps of a tower between the green clouds (a tower is white now only where it has risen clear of its deck) · a dark green smear beside the ball on the way out (the page's afterglow; none now with a gas world large before one) · the storms' dotted rings, lone black dots over the streets (none is drawn on a gas world now) · a level pale bar on the horizon · single torn pictures right after a roll.
+
+**One change one feels: near a gas world's clouds the view sets off a tenth of a second after the wheel, softly, and a flurry of rolls is a glide.** So the place is known by the time its clouds must be there. Without it the first pictures of every roll were torn. Elsewhere, and with the switch off, the wheel is as it was.
+
+## Speed at 600 x 323 (the bar: 14 ms in the middle, 18 one in twenty)
+In Chromium with the real threads, today's page and the way in turns, every picture, nothing beside it:
+
+| | Today | The way |
+|---|---|---|
+| Ringed world, the ball | 9.0 / 16.2 | 11.3 / 17.8 |
+| its belts | 15.3 / 22.6 | 12.5 / 16.7 |
+| its streets | 12.6 / 18.5 | 11.3 / 17.8 |
+| among its clouds | 11.7 / 13.9 | 10.6 / 16.3 |
+| The green one (the film's), belts | 19.8 / 26.8 | 13.2 / **18.3** |
+| among its clouds | 10.5 / 12.7 | 8.8 / 13.3 |
+
+Counted by the work (each picture's middle over the rounds, of only two rounds) one in twenty goes up to 19.7. Measured before `main` was merged a second time.
+How: the far tops in a small kernel (WebAssembly), the windows' rows and the near clouds in two helper threads, the ring asked only where it lies, the page's sky not drawn under the tops.
+
+## What isn't right yet
+1. **The bar is held narrowly, and only measured on this cloud machine.** Single pictures still take 20 to 34 ms. The owner's machine hasn't been measured.
+2. **At 60 pictures a second the clouds are half as fine while one rolls** (sharp again when the hand rests). The film has 30 pictures a second, so its threads have twice the time a picture, and it shows them finer than such a page would. It is made in Node with a stand-in for the threads that waits as long as I measured them to take in Chromium.
+3. The page itself, with the switch on, in a browser with its windows and mouse, wasn't opened. The threads are in the built site, bundled as the two that were there before.
+4. In the film: veils a little frayed at 10.1 s; a duller patch, one tone deep, on the horizon at 5 s.
+5. From 4.5 to 5 s and at 21 s the streets are calmer than before, and at 5 s a little less like the grown map (.54, was .68).
+6. A violet ringed world (HOME 0 4) is quiet at 3.5 s: one wide belt with little in it.
+7. The two claims about the film look at the middle picture of each second: a fault of a single picture slips through. `bent.cjs` finds those; I also looked at the fast moments by eye.
+
+## Proof of this round
+- `Temp/check-omega-gas-way.cjs`: all 11 claims green on the commit GAS FILM (92087ce6c). New: 10, upright runs of more than 8 cells; 11, dots of cloud where none stands, both held against the same view drawn fresh, on the film's own ride. All 11 planted faults were seen red on 5d55b4539, before the last mends; 10 and 11 on the very code of the film of 13:55.
+- One line of the check was changed: claim 5's ride rests a second at the bottom before it is measured, since in a flurry of rolls the view now glides behind the wheel. No limit was changed.
+- `npm run verify` in a fresh clone: passes on 92087ce6c (lint, tokens, types, build). What the other run pushed since I have not checked.
+- **Neighbours' checks, not all:** of the galaxy's own (`check-omega-*`) the first 60 ran till a time limit stopped them: 50 green, 10 red. The same 10 are red on an untouched `main` (f69b7d076) on this machine. Of 17 others that read a shared file changed here 12 are green, 4 red on `main` too (`cyclical-dive`, `starfieldplus-descent`, `starfieldplus`, `terrain-soft-landing`) and one name I asked for doesn't exist. `cyclical-dive` once gave another reason here (22 presses, at most 21), on a loaded machine; twice again it was the time limit `main` misses as well. The whole suite wasn't run.
+- Off is off: claim 1, cell for cell, green on that commit too.
+
+## After it (18:24)
+Two runs worked at the three small points of 18:24 at once. What stands is the other run's commit GAS FILM, film included; mine, the same mends, was never pushed. **Still open, with that run: the six pairs by turns and the memory.** The times above are from before GAS FILM.
+
+## Lines changed in files others own, this round
+| File | What |
+|---|---|
+| `step-visit.ts`, `zoomfx.ts`, `state.ts` | near a gas world's clouds a roll sets off softly, six steps after the wheel, and no faster than a glide (`softly`, `HEARD`, `Visit.heard`) |
+| `draw-behind.ts` | the far sky isn't drawn while a gas world's tops cover the picture (`gasCovers`) |
+| `draw-last.ts` | no afterglow with a gas world large before one (`GAS_NEAR`) |
+| `draw-bodies.ts`, `storms.ts` | the page's ground colour handed on; no dotted outline of a storm there (`bare`) |
+
+# The rounds before
 
 ## The last round (12:56)
 **Kept as it was:** the whole balls, the ring with its gap and shadow, the towers, their folds, the canyon, the decks, the dark, every world's colour. The near clouds stand cell for cell where they stood; only the light on their rims changed.
