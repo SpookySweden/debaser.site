@@ -24,7 +24,7 @@ extern u8 __heap_base;
 #define BALL 512
 /* P: 0 eye(3), 3 fwd(3), 6 right(3), 9 up(3), 12 focal, 13 share, 14 dust from, 15 dust to, 16 ground (whole), 17 1/box, 18 widest spill, 19 faintest. */
 #define GRID 12000
-static f32 *GL, *P, *FAM, *INKS, *RAW, *FIELD, *NEXT, *OWNS, *BALLIST, *BALLT, *SX, *SY, *SD, *SM, *VEIL, *FAR, *UPTO; static u32 *SI, *PIX; static short *LIGHT; static u8 *FREE; static i32 veiled; static i32 many, asked, UW, UH, cells_; static f32 UBY;
+static f32 *GL, *P, *FAM, *INKS, *RAW, *FIELD, *NEXT, *OWNS, *BALLIST, *BALLT, *SX, *SY, *SD, *SM, *VEIL, *FAR, *UPTO; static u32 *SI, *PIX; static f32 *SQUARE; /* (By squares of four dots by four, beside each other: how much the clouds let through there at the most, and how far off the farthest of them stands.) */ static short *LIGHT; static u8 *FREE; static i32 veiled; static i32 many, asked, UW, UH, cells_; static f32 UBY;
 static u32 top_, base_;
 static u32 room(u32 bytes) { const u32 at = (top_ + 63) & ~63u; top_ = at + bytes; return at; }
 static i32 grown(void) { const u32 have = __builtin_wasm_memory_size(0) * 65536u; return !(top_ > have && __builtin_wasm_memory_grow(0, (top_ - have + 65535) >> 16) == (u32)-1); }
@@ -33,8 +33,8 @@ __attribute__((export_name("open"))) i32 open_(void) {
   const u32 x = room(LIST * 4 + 64), y = room(LIST * 4 + 64), d = room(LIST * 4 + 64), m = room(LIST * 4 + 64), k = room(LIST * 4 + 64), u = room(16384 * 16), g = room(GRID * 32 + 256), v_ = room(16384 + 64); if (!grown()) return 0; GL = (f32 *)g; FREE = (u8 *)v_;
   P = (f32 *)p; FAM = (f32 *)f; INKS = (f32 *)i; RAW = (f32 *)r; FIELD = (f32 *)a; NEXT = (f32 *)n; OWNS = (f32 *)o; BALLIST = (f32 *)b; BALLT = (f32 *)t; SX = (f32 *)x; SY = (f32 *)y; SD = (f32 *)d; SM = (f32 *)m; SI = (u32 *)k; UPTO = (f32 *)u; base_ = top_; return 1;
 }
-__attribute__((export_name("window"))) i32 window_(i32 cells) { top_ = base_; const u32 a = room((u32)cells * 4 + 64), b = room((u32)cells * 8 + 64), c = room((u32)cells * 4 + 64), d = room((u32)cells * 4 + 64); if (!grown()) return 0; PIX = (u32 *)a; LIGHT = (short *)b; VEIL = (f32 *)c; FAR = (f32 *)d; cells_ = cells; return 1; }
-__attribute__((export_name("at"))) i32 at_(i32 w) { void *of[] = { P, FAM, INKS, RAW, FIELD, OWNS, BALLIST, BALLT, SX, SY, SD, SM, SI, PIX, VEIL, FAR, UPTO, LIGHT, GL }; return (i32)of[w]; }
+__attribute__((export_name("window"))) i32 window_(i32 cells) { top_ = base_; const u32 a = room((u32)cells * 4 + 64), b = room((u32)cells * 8 + 64), c = room((u32)cells * 4 + 64), d = room((u32)cells * 4 + 64), e = room((u32)cells / 2 + 65536); if (!grown()) return 0; PIX = (u32 *)a; SQUARE = (f32 *)e; LIGHT = (short *)b; VEIL = (f32 *)c; FAR = (f32 *)d; cells_ = cells; return 1; }
+__attribute__((export_name("at"))) i32 at_(i32 w) { void *of[] = { P, FAM, INKS, RAW, FIELD, OWNS, BALLIST, BALLT, SX, SY, SD, SM, SI, PIX, VEIL, FAR, UPTO, LIGHT, GL, SQUARE }; return (i32)of[w]; }
 __attribute__((export_name("begin"))) void begin(i32 uw, i32 uh, f32 by, i32 veils) { veiled = veils; many = asked = 0; UW = uw; UH = uh; UBY = by;
   /* (Between which four lines there is nowhere dust enough to dim a sun: there none is asked.) */
   for (i32 j = 0; j + 1 < uh; j += 1) for (i32 i = 0; i + 1 < uw; i += 1) { const f32 *p = UPTO + (j * uw + i) * 4 + 3, *q = p + uw * 4; FREE[j * uw + i] = p[0] <= P[14] && p[4] <= P[14] && q[0] <= P[14] && q[4] <= P[14]; } }
@@ -79,7 +79,10 @@ static inline i32 in(i32 v, i32 n) { return v < 0 ? 0 : v >= n ? n - 1 : v; }
 static f32 veilOf(f32 sx, f32 sy, f32 d) { const f32 X = floorOf(sx - 0.5f), Y = floorOf(sy - 0.5f), a = sx - 0.5f - X, b = sy - 0.5f - Y; const i32 x = in((i32)X, W_), y = in((i32)Y, H_) * W_, u = in((i32)X + 1, W_), v = in((i32)Y + 1, H_) * W_; if (VEIL[y + x] >= 1 && VEIL[y + u] >= 1 && VEIL[v + x] >= 1 && VEIL[v + u] >= 1) return 1; return (throughAt(y + x, d) * (1 - a) + throughAt(y + u, d) * a) * (1 - b) + (throughAt(v + x, d) * (1 - a) + throughAt(v + u, d) * a) * b; }
 /** On the list, what is left of its light: the faintest sinks evenly into nothing (P[19] is taken off all of them), so it is black between them and none goes out at once. */
 /* (The clouds first: they hide four in five of those that lie behind them, and are asked in half the time; what they leave too little of is asked nothing more.) */
-static inline void put(f32 sx, f32 sy, f32 d, f32 m, u32 ink) { f32 veil = 1; if (veiled) { veil = veilOf(sx, sy, d); if (m * veil < (P[19] + 0.02f) * 0.9999f) return; } if (UW > 0) { const f32 t = dustAt(sx, sy, d); m *= 1 - easy(P[14], P[15], t); } if (veiled) m *= veil; m -= P[19]; if (m < 0.02f || many >= LIST) return; SX[many] = sx; SY[many] = sy; SD[many] = d; SM[many] = m; SI[many] = ink; many += 1; }
+static inline void put(f32 sx, f32 sy, f32 d, f32 m, u32 ink) { f32 veil = 1; if (veiled) {
+  /* (`veiled` 2: the squares are there. In a picture full of clouds most are turned away by this one question: how much its square lets through at the most, and whether it stands behind all that hides there.) */
+  if (veiled > 1) { const f32 X = sx - 0.5f, Y = sy - 0.5f; if (X >= 0 && Y >= 0 && X < W_ - 1 && Y < H_ - 1) { const i32 x = (i32)X, y = (i32)Y, w4 = (W_ + 3) >> 2, r0 = (y >> 2) * w4, r1 = ((y + 1) >> 2) * w4, c0 = x >> 2, c1 = (x + 1) >> 2; const V a = wasm_f32x4_pmax(wasm_v128_load64_zero(SQUARE + (r0 + c0) * 2), wasm_v128_load64_zero(SQUARE + (r0 + c1) * 2)), b = wasm_f32x4_pmax(wasm_v128_load64_zero(SQUARE + (r1 + c0) * 2), wasm_v128_load64_zero(SQUARE + (r1 + c1) * 2)), c = wasm_f32x4_pmax(a, b); if (m * wasm_f32x4_extract_lane(c, 0) < (P[19] + 0.02f) * 0.9999f && d > wasm_f32x4_extract_lane(c, 1) * (1 + P[20])) return; } }
+  veil = veilOf(sx, sy, d); if (m * veil < (P[19] + 0.02f) * 0.9999f) return; } if (UW > 0) { const f32 t = dustAt(sx, sy, d); m *= 1 - easy(P[14], P[15], t); } if (veiled) m *= veil; m -= P[19]; if (m < 0.02f || many >= LIST) return; SX[many] = sx; SY[many] = sy; SD[many] = d; SM[many] = m; SI[many] = ink; many += 1; }
 
 /** How far down a sun lies in the disc: thick in its middle, thin outward (`t` from -1 to 1). */
 static inline V depthOf(V t, f32 thick) { const V a = wasm_f32x4_abs(t); return MUL(DIV(MUL(t, F(0.8)), SUB(F(1.2), a)), F(thick)); }

@@ -31,7 +31,7 @@ extern u8 __heap_base;
 #define SHELVES 72
 /* (How many places can be asked for in the clouds of two neighbouring shelves: by the window.) */
 static i32 NODES;
-static f32 *P, *CLOUDS, *T, *ROSE, *BLUE, *FAR_, *COARSE, *NODE; static u32 *PIX; static u8 *FOLD[FINE], *SHONE;
+static f32 *FARTHEST; static f32 *P, *CLOUDS, *T, *ROSE, *BLUE, *FAR_, *COARSE, *NODE; static u32 *PIX; static u8 *FOLD[FINE], *SHONE;
 static u32 top_, base_; static i32 WORK, TILES, DRAWN;
 static u32 room(u32 bytes) { const u32 at = (top_ + 63) & ~63u; top_ = at + bytes; return at; }
 static i32 grown(void) { const u32 have = __builtin_wasm_memory_size(0) * 65536u; return !(top_ > have && __builtin_wasm_memory_grow(0, (top_ - have + 65535) >> 16) == (u32)-1); }
@@ -42,10 +42,10 @@ EXPORT("open") i32 open_(void) {
 }
 /** Rooms for a window of so many dots (rows a whole number of fours wide). */
 EXPORT("window") i32 window_(i32 w, i32 h) {
-  top_ = base_; const u32 n = (u32)((w + 3) & ~3) * ((h + 3) & ~3); const u32 a = room(n * 4), b = room(n * 4), c = room(n * 4), d = room(n * 4), e = room(n / 4 + 64), f = room(n * 4); NODES = (i32)n * 8 + 65536; const u32 s_ = room(n / 16 + 64), g = room((u32)NODES * 4 + 64); if (!grown()) return 0; NODE = (f32 *)g; SHONE = (u8 *)s_;
+  top_ = base_; const u32 n = (u32)((w + 3) & ~3) * ((h + 3) & ~3); const u32 a = room(n * 4), b = room(n * 4), c = room(n * 4), d = room(n * 4), e = room(n / 4 + 64), f = room(n * 4); NODES = (i32)n * 8 + 65536; const u32 s_ = room(n / 16 + 64), g = room((u32)NODES * 4 + 64), t_ = room(n / 4 + 64); if (!grown()) return 0; FARTHEST = (f32 *)t_; NODE = (f32 *)g; SHONE = (u8 *)s_;
   T = (f32 *)a; ROSE = (f32 *)b; BLUE = (f32 *)c; FAR_ = (f32 *)d; COARSE = (f32 *)e; PIX = (u32 *)f; return 1;
 }
-EXPORT("at") i32 at_(i32 what) { return what == 0 ? (i32)P : what == 1 ? (i32)CLOUDS : what == 2 ? (i32)FOLD[0] : what == 3 ? (i32)PIX : what == 4 ? (i32)T : what == 5 ? (i32)FAR_ : what == 6 ? (i32)ROSE : what == 8 ? (i32)COARSE : (i32)BLUE; }
+EXPORT("at") i32 at_(i32 what) { return what == 0 ? (i32)P : what == 1 ? (i32)CLOUDS : what == 2 ? (i32)FOLD[0] : what == 3 ? (i32)PIX : what == 4 ? (i32)T : what == 5 ? (i32)FAR_ : what == 6 ? (i32)ROSE : what == 8 ? (i32)COARSE : what == 9 ? (i32)FARTHEST : (i32)BLUE; }
 EXPORT("work") i32 work(i32 k) { return k == 0 ? WORK : k == 1 ? TILES : DRAWN; }
 /** The coarser folds out of the finest (which is put in with its first place again at the end of each side). */
 EXPORT("coarser") void coarser(void) {
@@ -213,7 +213,9 @@ EXPORT("clouds") void clouds(i32 w, i32 h, i32 many) {
   i32 all_ = 0; for (i32 k = 0; k < (SHELVES + 1) * PLACES + 2; k += 1) for (i32 e = FIRST[k]; e >= 0; e = NEXT[e]) if (PART[e] != 0) ORDER[all_++] = e;
   for (i32 i = 0; i < all_; i += 1) { const i32 e = ORDER[i]; One *c = &ONES[e >> 1]; if (!c->did) { /* (Round in a ring: a cloud is on two neighbouring shelves, so what was asked long ago is done with.) */ const i32 room_ = (((NODES_(c->tw, c->step) + 3) & ~3) * NODES_(c->th, c->down) * (c->lit ? 2 : 1) + 11) & ~3; if (used + room_ > NODES) used = 0; c->node = used; used += room_; torn(c, w4, w4 - 1); c->did = 1; } laid(c, w4, w4, h4, PART[e]); }
   // (How far off what hides stands: the mean, by what each hides.)
-  const V none = F(__builtin_inff()); for (i32 i = 0; i < all; i += 4) { const V hid = SUB(F(1), LOAD(T + i)); PUT(FAR_ + i, SEL(DIV(LOAD(FAR_ + i), hid), none, wasm_f32x4_gt(hid, F(0.004f)))); }
+  // (And for a whole square of dots how far off the farthest of those stands, where all of it lies behind one: what is farther is hidden by as much as COARSE says.)
+  const V none = F(__builtin_inff()); for (i32 y = 0; y < h4; y += 1) for (i32 x = 0; x < w4; x += 1) { V most = F(0); for (i32 r = 0; r < 4; r += 1) { const i32 i = ((y * 4 + r) * w4 + x) * 4; const V hid = SUB(F(1), LOAD(T + i)), far = SEL(DIV(LOAD(FAR_ + i), hid), none, wasm_f32x4_gt(hid, F(0.004f))); PUT(FAR_ + i, far); most = MAX(most, far); }
+    const V two = MAX(most, wasm_i32x4_shuffle(most, most, 2, 3, 0, 1)); FARTHEST[y * w4 + x] = wasm_f32x4_extract_lane(MAX(two, wasm_i32x4_shuffle(two, two, 1, 0, 3, 2)), 0); }
 }
 /** The planes of light whole, nought where there is none (the checks look at them). */
 EXPORT("whole") void whole_(i32 w, i32 h) { const i32 w4 = (w + 3) >> 2, h4 = (h + 3) >> 2; for (i32 y = 0; y < h4; y += 1) for (i32 x = 0; x < w4; x += 1) if (!SHONE[y * w4 + x]) for (i32 r = 0; r < 4; r += 1) { const i32 at = ((y * 4 + r) * w4 + x) * 4; PUT(ROSE + at, F(0)); PUT(BLUE + at, F(0)); } }
