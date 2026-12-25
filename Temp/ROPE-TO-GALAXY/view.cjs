@@ -1,0 +1,26 @@
+/* One picture on the way: the cloth, what falls on, haze, dwarfs, torn streams, and HEARTH's own galaxy at its size and tilt. A module; six.cjs and kinds.cjs call it. */
+'use strict';
+const K = require('./kit.cjs'), { engine } = require('../THE-VIEW/load.cjs'), T = K.L('web-throw.ts'), A = K.L('toward-halo.ts'), D = K.L('toward-draw.ts'), H = K.lib('starfieldplus/hearth.ts'), LY = K.L('toward-pull.ts').MAP_WIDE.ly, GROUND = 0xff050703;
+let palette = null; const rgb = (n) => [0, 8, 16].map((q) => (palette[n] >>> q) & 255), mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), dress = new Map();
+const unit = (v) => { const l = Math.hypot(...v); return v.map((a) => a / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** HEARTH's picture of galaxy `g` (its kind's coarse map; the gas run is the page's), drawn finer where it is small and brought together, so that a few cells still have its colour and tilt. */
+function galaxyOver(px, g, e, w, h) {
+  const M = K.L('hearth-map.ts'), key = `${g.kind} ${g.seed} ${g.old}`; if (!dress.has(key)) { const inks = H.inksAt((n) => palette[n], g.old, g.kind === 'dwarf'), map = M.coarseMap('spiral', g.seed), slant = 1 / Math.max(0.25, Math.abs(dot(g.up, e.ahead))); dress.set(key, { d: H.dress(map, H.SIDE, slant, inks, g.old > 0.8 ? { gas: 0.08, young: 0.05 } : { gas: 1, young: 1 }), heart: g.kind === 'dwarf' ? null : H.heartTable(inks, 'disc') }); }
+  const { d, heart } = dress.get(key), e1 = unit(cross(g.up, [0.3, 0.2, 0.9])), e3 = cross(e1, g.up), into = (v) => [dot(v, e1), dot(v, g.up), dot(v, e3)], [f, r, u, at] = [e.ahead, e.right, e.down.map((v) => -v), e.at].map(into), cells = (2 * g.disc * e.focal) / e.size, by = Math.max(1, Math.min(6, Math.ceil(90 / cells)));
+  const n = Math.min(w, Math.ceil(cells * 1.6) + 6) & ~1, m = Math.min(h, n), W = n * by, Hh = m * by, own = new Uint32Array(W * Hh).fill(GROUND);
+  H.drawDisc(own, W, Hh, { x: at[0], y: at[1], z: at[2], yaw: 0, pitch: 0, focal: e.focal * by, fx: f[0], fy: f[1], fz: f[2], rx: r[0], ry: r[1], rz: r[2], ux: u[0], uy: u[1], uz: u[2] }, g.disc, d, heart, 1, GROUND);
+  const [x0, y0] = [Math.round(w / 2 - n / 2), Math.round(h / 2 - m / 2)], lift = 1 + 0.5 * Math.max(0, 1 - cells / 30);
+  for (let y = 0; y < m; y += 1) for (let x = 0; x < n; x += 1) { const c = [0, 0, 0]; let lit = 0; for (let j = 0; j < by; j += 1) for (let i = 0; i < by; i += 1) { const v = own[(y * by + j) * W + x * by + i]; if (v !== GROUND) lit += 1; for (let q = 0; q < 3; q += 1) c[q] += (v >>> (q * 8)) & 255; } if (!lit) continue; const o = (y0 + y) * w + x0 + x, part = Math.min(1, (c[0] + c[1] + c[2]) / (by * by) / 90); let to = 255 << 24; for (let q = 0; q < 3; q += 1) { const was = (px[o] >>> (q * 8)) & 255; to |= Math.min(255, Math.max(Math.round((c[q] / (by * by)) * lift), Math.round(was * (1 - 0.75 * part)))) << (q * 8); } px[o] = to >>> 0; }
+  return cells;
+}
+/** `g`: { at, suns, scale, seed, disc, up, age, old, kind }. `parts`: which are drawn. */
+function picture(g, wide, { w = 384, h = 216, minute = 27, parts = 'cgsh*' } = {}) {
+  palette ??= engine().palette; const depth = 1 + Math.log(LY / wide) / Math.log(4), wov = K.woven(g.web, [5], 2, minute, console.log), held = K.hold(wov[5], K.wideOf(5)), stand = K.standAt(depth, 0), hole = A.HALO.to / LY, far = (() => { const t = Math.max(0, Math.min(1, (wide - 4.5e5) / 7e5)); return t * t * (3 - 2 * t); })();
+  const laid = K.laid([{ held, ball: -hole }], stand, w, h, depth, () => [0, 0, 1]), { w1, h1 } = laid, eye = K.L('web-eye.ts').eyeOf(stand, w, h), size = stand.size * LY, e = { at: eye.ahead.map((v) => -v * size), right: eye.right, down: eye.down, ahead: eye.ahead, focal: w / 2 / eye.lens, w, h, size, wide };
+  if (!parts.includes('c')) laid.lit.fill(0); else for (let i = 0; i < laid.lit.length; i += 1) laid.lit[i] *= far; const halo = haloOf(g, minute); let n = 0; if (parts.includes('g')) n = D.gasInto(laid.lit, halo, { ...e, w: w1, h: h1, wide: (wide * w1) / w });
+  const px = K.paint(laid, stand, w, h, Math.min(depth, 5.6), minute), tau = [mix(rgb('orchid'), rgb('light-red'), 0.45), mix(rgb('light-red'), rgb('tangerine'), 0.6)];
+  if (parts.includes('h')) D.hazeOver(px, e, A.wideOf(g.suns), ...tau, g.age === 'young' ? 0.5 : g.age === 'old' ? 1.35 : 1); if (parts.includes('s')) D.starsOver(px, halo, e, [rgb('light-blue'), rgb('vellum'), rgb('tangerine'), rgb('light-red')]); const cells = parts.includes('*') ? galaxyOver(px, g, e, w, h) : 0;
+  let black = 0, light = 0; for (const p of px) { const l = 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255); if (l < 14) black += 1; light += l; } return { px, says: `${(wide / 1e3).toFixed(0)} thousand wide: ${((100 * black) / px.length).toFixed(0)} in 100 black, light ${(light / px.length).toFixed(1)}, the galaxy ${cells.toFixed(1)} cells, ${n} pieces of gas`, black: black / px.length, light: light / px.length };
+}
+const halos = new Map(); function haloOf(g, minute) { const key = JSON.stringify([g, minute]); if (!halos.has(key)) halos.set(key, A.haloOf(g, K.dots(g.web, 5, minute).at)); return halos.get(key); }
+module.exports = { K, picture, unit };

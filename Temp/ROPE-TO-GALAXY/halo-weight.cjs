@@ -1,0 +1,4 @@
+/* Does the galaxy's halo end with its weight? What lies within its own wide (R200 of its suns) with the pull and without: node halo-weight.cjs [--pulls share=0.5] */
+'use strict';
+const K = require('./kit.cjs'), { places } = require('../WEAVE-PAGE/ten.cjs'), P = places(), suns = +K.opt('suns', 1.3e12), wide = 0.72e6 * Math.cbrt(suns / 1.3e12);
+for (const n of K.opt('at', '1,5').split(',').map(Number)) for (const s of [0, suns]) { const t = performance.now(), d = K.dots({ at: P[n], suns: s, scale: 6e4 }, +K.opt('deep', 5)); const by = [0.25, 0.5, 1, 2, 4, 6].map((m) => { let c = 0; for (let i = 0; i < d.at.length; i += 4) if (Math.hypot(d.at[i], d.at[i + 1], d.at[i + 2]) < m * wide) c += 1; return (c * d.suns / suns).toFixed(2); }); console.log(`place ${n}, halo ${s.toExponential(1)}: within 1/4, 1/2, 1, 2, 4, 6 of its own ${(wide / 1e3).toFixed(0)} thousand light-years: ${by.join(' ')} of its weight; ${((performance.now() - t) / 1000).toFixed(1)} s`); }

@@ -1,0 +1,201 @@
+import { pow } from './web-zoom-law';
+
+/**
+ * FROM THE ROPE TO ONE GALAXY, what lies in a galaxy's halo: the cold gas falling on out of the web's own threads (laws 2 and 3), the thin hot gas, dwarfs, and streams of stars torn from two of them. Everything counted from the galaxy, in light-years.
+ * It hangs on the galaxy's own number and on the web about it, never on the way one came: the same for everybody. Pure.
+ */
+export type Age = 'young' | 'grown' | 'old';
+/** `suns`: its halo's weight. `disc`: its radius. `up`: which way it is turned (its disc's axis). */
+export type Galaxy = { seed: number; suns: number; disc: number; up: readonly number[]; age: Age };
+/** Light-years cubed to a million years squared and a sun's weight. */
+const G = 0.1564;
+/** How a halo is built: 1.3e12 suns are 720,000 light-years wide each way (200 times the usual thickness; NFW, a twelfth of that its scale: Bland-Hawthorn and Gerhard 2016 for our own). */
+export const HALO = {
+  wide: 7.2e5, suns: 1.3e12, scale: 1 / 12,
+  /** WHERE CLOTH BECOMES GAS: the cloth is gone within the first, whole beyond the second; the falling gas is the rest. By distance alone, so no way of coming shows an edge. */
+  from: 4.6e5, to: 1e6,
+  /** How many threads reach in, by age, of how many strands each, each of so many pieces; what share of the way they are whole; and how near the disc the cold ends. */
+  threads: { young: 16, grown: 13, old: 0 }, strands: 13, pieces: 72, whole: { young: 1, grown: 0.45, old: 0 }, ends: { young: 0, grown: 0.3, old: 1 },
+  dwarfs: { young: 11, grown: 17, old: 22 },
+};
+export const wideOf = (suns: number): number => HALO.wide * Math.cbrt(suns / HALO.suns);
+const dice = (seed: number): (() => number) => {
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+};
+type V3 = [number, number, number];
+const dot = (a: readonly number[], b: readonly number[]): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a: readonly number[], b: readonly number[]): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const unit = (v: readonly number[]): V3 => {
+  const l = Math.sqrt(dot(v, v)) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+const ease = (t: number): number => {
+  const v = Math.max(0, Math.min(1, t));
+  return v * v * (3 - 2 * v);
+};
+/** How much of the cloth is there so far from the galaxy (the rest has become falling gas). */
+export const clothAt = (r: number): number => ease((r - HALO.from) / (HALO.to - HALO.from));
+/** The pull at a distance, over that distance. */
+function pullAt(suns: number): (r: number) => number {
+  const wide = wideOf(suns);
+  const rs = wide * HALO.scale;
+  const all = Math.log(1 + 1 / HALO.scale) - 1 / (1 + HALO.scale);
+  return (r) => {
+    const x = Math.max(1e-3, Math.min(r, wide) / rs);
+    return (-G * suns * (Math.log(1 + x) - x / (1 + x))) / all / (r * r * r + 1e9);
+  };
+}
+/** Seven numbers a piece of falling gas: from where to where it reaches, and how much is in it. */
+export type Halo = { gas: Float32Array; stars: Float32Array; dwarfs: number };
+/** `web`: the web's own dots about the galaxy, x y z and heat (light-years); from them the threads set out that fall on. Stars: x y z, their ink (0 blue, 1 white, 2 amber, 3 rose), how bright, and which body they belong to. */
+export function haloOf({ seed, suns, disc, up, age }: Galaxy, web: Float32Array): Halo {
+  const random = dice(seed ^ 0x51f15e);
+  const bell = (): number => Math.sqrt(-2 * Math.log(Math.max(1e-9, random()))) * Math.cos(2 * Math.PI * random());
+  const pull = pullAt(suns);
+  const wide = wideOf(suns);
+  const speed = Math.sqrt((G * suns) / wide);
+  const gas = fallen();
+  const stars: number[] = [];
+  function fallen(): Float32Array {
+    const many = HALO.threads[age];
+    // WHERE THE WEB'S THREADS CROSS THE EDGE: its dots there by the patch of sky they stand in; the fullest patches, no two side by side, are the threads.
+    const bins = new Map<number, { much: number; ways: number[][] }>();
+    for (let i = 0; i < web.length; i += 4) {
+      const r = Math.sqrt(web[i] * web[i] + web[i + 1] * web[i + 1] + web[i + 2] * web[i + 2]);
+      if (r < 0.75 * HALO.from || r > 1.5 * HALO.to) continue;
+      const w = [web[i] / r, web[i + 1] / r, web[i + 2] / r];
+      const key = w.reduce((sum, v) => sum * 32 + Math.floor((v + 1) * 6), 0);
+      const its = bins.get(key) ?? { much: 0, ways: [] };
+      bins.set(key, its);
+      its.much += 1;
+      its.ways.push([web[i], web[i + 1], web[i + 2]]);
+    }
+    const taken: { much: number; ways: number[][]; middle: V3 }[] = [];
+    for (const its of [...bins.values()].sort((a, b) => b.much - a.much)) {
+      if (taken.length >= many) break;
+      const middle = unit([0, 1, 2].map((c) => its.ways.reduce((sum, v) => sum + v[c], 0)));
+      if (taken.some((other) => dot(other.middle, middle) > 0.86)) continue;
+      taken.push({ ...its, middle });
+    }
+    const out: number[] = [];
+    const whole = HALO.whole[age];
+    const most = taken[0]?.much ?? 1;
+    taken.forEach(({ ways, much }) => {
+      // (A thread is some strands side by side, each from a dot of the web's own, each falling its own way.)
+      const side = unit(cross(ways[0], [bell(), bell(), bell()]));
+      const across = 0.1 + 0.2 * random();
+      const share = 0.25 + 0.75 * (much / most);
+      const [luck, turns] = [random() * 6.283, unit([bell(), bell(), bell()])];
+      for (let k = 0; k < HALO.strands; k += 1) {
+        const from = ways[Math.floor(random() * ways.length)];
+        const r0 = Math.sqrt(dot(from, from));
+        const aim = across * (1 + 0.16 * bell());
+        const go = from.map((v, c) => (-0.72 * v) / r0 + aim * side[c]).map((v) => v * speed);
+        const road: number[][] = [];
+        const [p, v] = [[...from], [...go]];
+        let cold = 1;
+        let time = 0;
+        for (let s = 0; s < 1600; s += 1) {
+          const r = Math.sqrt(dot(p, p));
+          const dt = Math.max(1.5, Math.min(24, r / 32000));
+          road.push([p[0], p[1], p[2], cold, time]);
+          if (r < 0.75 * disc || cold < 0.05 || r > 1.7 * HALO.to) break;
+          const f = pull(r);
+          for (let c = 0; c < 3; c += 1) v[c] += dt * f * p[c];
+          // (Near the disc it is slowed to the disc's own turning, sinks into its plane, and is used up there.)
+          const near = ease((3.4 * disc - r) / (2.4 * disc));
+          if (near > 0) {
+            const turn = unit(cross(up, p));
+            const e = 1 - Math.exp((-dt * near) / 260);
+            const pace = Math.sqrt(-f) * r;
+            const high = dot(p, up);
+            for (let c = 0; c < 3; c += 1) {
+              v[c] += (turn[c] * pace - v[c]) * e;
+              p[c] -= up[c] * high * 0.5 * e;
+            }
+            cold *= 1 - 0.3 * e;
+          }
+          for (let c = 0; c < 3; c += 1) p[c] += dt * v[c];
+          time += dt;
+        }
+        // (Pieces of one length in time: where it falls slowly much lies in little way, as it must.)
+        const bright = 0.15 + 0.85 * random() * random();
+        const waves = [random() * 6.283, random() * 6.283, 5 + 4 * random(), 11 + 6 * random()];
+        const at = (t: number): number[] => {
+          let [low, high] = [0, road.length - 1];
+          while (high - low > 1) {
+            const m = (low + high) >> 1;
+            if (road[m][4] <= t) low = m;
+            else high = m;
+          }
+          const part = high === low ? 0 : (t - road[low][4]) / (road[high][4] - road[low][4]);
+          const q = [0, 1, 2, 3].map((c) => road[low][c] + (road[high][c] - road[low][c]) * part);
+          // (It sways a little: no thread of the web is a drawn curve.)
+          const r = Math.sqrt(dot(q, q));
+          const sway = 0.035 * r * (Math.sin(waves[0] + (waves[2] * t) / time) + 0.6 * Math.sin(waves[1] + (waves[3] * t) / time));
+          return [q[0] + turns[0] * sway, q[1] + turns[1] * sway, q[2] + turns[2] * sway, q[3], r];
+        };
+        let last = at(0);
+        for (let i = 1; i <= HALO.pieces; i += 1) {
+          const now = at((time * i) / HALO.pieces);
+          const [r, t] = [now[4], i / HALO.pieces];
+          // (Grown: it no longer comes whole. Where the halo is hot the thread is torn into pieces, and the last of it is gone before the disc.)
+          const torn = whole >= 1 ? 1 : ease((Math.sin(t * 17 + luck + 0.5 * waves[0]) + Math.sin(t * 7 + 2 * luck) + 2 * whole + 2.4 * ease((r / wide - 0.6) / 0.5) - 0.3) / 1.2);
+          const left = torn * (age === 'young' ? 1 : ease((r / wide - HALO.ends[age]) / 0.5)) * now[3] * share * bright * 2 * (1 - clothAt(r));
+          if (left > 0.01) out.push(last[0], last[1], last[2], now[0], now[1], now[2], left);
+          last = now;
+        }
+      }
+    });
+    return Float32Array.from(out);
+  }
+  // THE DWARFS: more the nearer in, some forty thousand light-years wide, most far less.
+  const many = HALO.dwarfs[age];
+  const body = (at: readonly number[], size: number, tip: V3, gold: number, which: number, bright: number): void => {
+    const n = Math.round(26 + 90 * Math.min(1, size / 2.2e4));
+    const [a, b] = [unit(cross(tip, [0.31, 0.2, 0.93])), unit(cross(tip, cross(tip, [0.31, 0.2, 0.93])))];
+    for (let i = 0; i < n; i += 1) {
+      const [x, y, z] = [bell() * 0.36 * size, bell() * 0.24 * size, bell() * 0.12 * size];
+      const luck = random();
+      stars.push(at[0] + a[0] * x + b[0] * y + tip[0] * z, at[1] + a[1] * x + b[1] * y + tip[1] * z, at[2] + a[2] * x + b[2] * y + tip[2] * z, luck < gold ? (luck < 0.3 * gold ? 3 : 2) : luck < gold + 0.5 * (1 - gold) ? 1 : 0, bright * (0.35 + 0.65 * random()), which);
+    }
+  };
+  for (let i = 0; i < many; i += 1) {
+    const l = disc * (2 + 0.9 * random()) + wide * 1.15 * pow(random(), 1.3);
+    const w = unit([bell(), bell(), bell()]);
+    body(w.map((v) => v * l), i < 3 ? 1.7e4 + 1.4e4 * random() : 5e3 + 1.1e4 * random() * random(), unit([bell(), bell(), bell()]), age === 'old' ? 0.9 : random() < 0.55 ? 0.75 : 0.2, i, 0.9);
+  }
+  // TWO OF THEM TORN: stars before and behind each on nearly its own way, the farther along the thinner (as the Sagittarius stream lies round our own).
+  [[3.1, 0.62, 3600], [5.4, 0.5, 2600]].forEach(([far, sp, n], k) => {
+    const pole = unit([0.55 * bell(), 0.55 * bell(), (random() < 0.5 ? -1 : 1) * (1 + 0.4 * random())]);
+    const a = unit(cross(pole, [0.3, 1, 0.2]));
+    const b = cross(pole, a);
+    const p = a.map((v) => v * far * disc);
+    const r0 = far * disc;
+    const v = b.map((q) => q * sp * Math.sqrt(-pull(r0)) * r0);
+    const road: number[][] = [];
+    const dt = r0 / speed / 110;
+    for (let s = 0; s < 900; s += 1) {
+      const f = pull(Math.sqrt(dot(p, p)));
+      for (let c = 0; c < 3; c += 1) v[c] += dt * f * p[c];
+      for (let c = 0; c < 3; c += 1) p[c] += dt * v[c];
+      road.push([...p]);
+    }
+    const from = 460;
+    for (let i = 0; i < n; i += 1) {
+      const s = (random() < 0.5 ? -1 : 1) * pow(random(), 1.35);
+      const at = road[Math.max(0, Math.min(899, Math.round(from + s * (k === 0 ? 250 : 190))))];
+      const e = 2200 + 1.5e4 * pow(Math.abs(s), 0.8);
+      const luck = random();
+      stars.push(at[0] + e * bell(), at[1] + e * bell(), at[2] + e * bell(), luck < 0.4 ? 2 : luck < 0.75 ? 1 : 0, (0.22 + 0.6 * random() * random()) * (1 - 0.55 * Math.abs(s)), 100 + k);
+    }
+    body(road[from], 1.5e4, unit([1, 0.4, 0.2]), 0.8, 100 + k, 0.95);
+  });
+  return { gas, stars: Float32Array.from(stars), dwarfs: many };
+}
