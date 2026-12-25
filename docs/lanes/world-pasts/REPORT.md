@@ -62,7 +62,7 @@ Three switches, all off: `PASTS.on` (worlds without water, rock and metal), `PAS
 | Frost | where the sun never stands high enough in a year; or the whole side always turned away |
 | Water | a dry or frozen world's crust stands still. After the hits **its sea runs together anew at the same share** (0.7 in 100 off): so a desert has one round sea in a ring of hills |
 
-## Proved: `node Temp/check-world-pasts.cjs` and `--plants` (half a minute each; 14 claims, each fault seen red)
+## Proved: `node Temp/check-world-pasts.cjs` and `--plants` (half a minute each; 15 claims, each fault seen red)
 | Claim | Found | Its fault, planted |
 |---|---|---|
 | OFF | 0 of 24,000 places differ; on, 0 on 71 kept worlds | the kept ones struck from the list |
@@ -77,13 +77,14 @@ Three switches, all off: `PASTS.on` (worlds without water, rock and metal), `PAS
 | SLOPE | the slope told is the height's own at 360 of 360 places | its sign turned |
 | WET | the sea keeps its share; where the crust moves 0 heights differ | the sea left where it stood |
 | MOONS | 532: the widest mountain 0.33 of its moon, trenches just where there is a pull | its size told as for a planet: 1.45 |
+| SOFT | no ink in full sun over 0.82 of white's light | the limit taken away: 1.00 |
 | WIND, HUE | belts as `biome.ts` has them; hue 1.9 degrees off at the most | one rounding; channels changed round |
 
 **A second reader** went through the code and found six things, all mended: a moon's mountain covered nearly half of it (I had counted planets only) · moons were never kneaded · rays lay out of their order, and with many the great ones were left out · HUE said more than it held · with other lanes' shrinking seas on, those were worked out on ground without its past · a list's numbers could have run over a byte.
 
 HUE's fault was NOT seen at first: the bench never read the planted file. Mended, then seen. WALLS leaves out rims whose floor has lava in it since: those are lower, and rightly.
 
-**Older checks, this branch beside the line it began from:** still running at this push
+**Older checks, this branch beside the line it began from:** 18 run on both. Green on both: true-colour, true-bodies, seeing, starfield-terrain, turns-ground, bake2, kept, reefs, dried-sea, snow, r8-look, dunes, world-ladder. Red on both, letter for letter the same: SHATTERED (its OTHERS) and DROWNED-SALT. `omega-seeing` ran out of its seven minutes on both, busy as the machine was; given time it passes here. `omega-ground-words` was red on the base and green here, STEADY and WORDS; it was not looked into. **`terrain-readable` was red here and green on the base, and rightly:** my frost and rays had 0.96 of white's light where nothing may have over 0.9 and snow not over 0.82. Both are held as soft as snow now, on paper too (claim SOFT), and it is green. `npm run verify` passes. Those run before the last changes were on an earlier commit of this branch; after them starfield-terrain, true-bodies and omega-seeing were run again, and after the very last (the soft inks) terrain-readable and verify
 
 **Cost** (`Temp/world-pasts/cost.cjs`, this machine): a height costs 52 to 59 in 100 LESS than today's at three fineness levels, for the old ground stamped craters on in three layers everywhere; making a world takes 1 ms more, the worst 5.4 (measured with the machine busy; quiet it was 0.5 and 2.5). In a picture nothing.
 
@@ -93,5 +94,5 @@ HUE's fault was NOT seen at first: the bench never read the planted file. Mended
 - `biome.ts`: three kinds (UPLAND, RAY, FROST, 59 to 61), two imports, `pastKind` and its two tables, one line at the start of `biomeAt`. Its warmth isn't touched.
 - `palette.ts`: three inks, `deadTones` and its call. `tiles.ts`: one condition (a dark plain's edge was drawn anew by the name `airless`). `finish.ts`: one condition (craters stamped on by a kind's name). `bodies.ts`: `tide`, for planets and moons. `seeing/looking.ts`: how warm the three kinds stand. `docs/omega-files.md`: three rows.
 - **For the line:** `look.ts` takes `deadTable(...)` in place of `paperInks(heat)`, and a square's `paper` is `deadPaper(kinds)`; heights go in lifted by `LIFTED`, for the card lays all under nought level. `Temp/world-pasts/card.cjs` does exactly this.
-- No file is changed both here and on the line as of e75454e3.
+- Of the code no file is changed both here and on the line as of 599562eb; `docs/omega-files.md` is (three rows here).
 - **For climate-first:** give a world its air and `thick` does the rest. A world without water is one whose `water` is 0 and whose air is 0.15 or thinner.

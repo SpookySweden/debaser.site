@@ -197,6 +197,9 @@ const SOFT: ReadonlyMap<number, { far?: readonly number[]; near: readonly number
   [BIOME.SNOW, { far: [0.83, 0.89, 0.91], near: [0.73, 0.79, 0.8] }],
   [BIOME.ICE, { near: [0.7, 0.77, 0.78] }],
   [BIOME.SEA_ICE, { near: [0.7, 0.77, 0.78] }],
+  // (WORLD PASTS: frost that never melts, and the pale dust of a young hit.)
+  [BIOME.FROST, { far: [0.73, 0.79, 0.8], near: [0.73, 0.79, 0.8] }],
+  [BIOME.RAY, { far: [0.7, 0.77, 0.78], near: [0.7, 0.77, 0.78] }],
 ]);
 /** SALT WORLDS (salt.ts): their pans fill a view from every height, so they are held to snow's near limit from orbit too, and turned less to blue (salt, not ice). */
 const SOFT_SALT: readonly number[] = [0.73, 0.79, 0.8];
