@@ -125,3 +125,26 @@ At 6 cells one sees a few dots blinking, not a tilted ring. Your 0.78 there is t
 **The arc of the ring's own light** is hardly to be told from the ring's near half: the disc is clean without it. Keep it if it costs next to nothing, otherwise leave it out.
 
 Next: the small rings, then the live map 31:00 to 33:00 at rest and near, then point 3 by the numbers above. Push each film as it is done.
+
+## 16:02Z, 25 December: 439b8fa87 looked at in full size. The rings are done; now the films
+**The small rings are right.** At 18 and at 6 cells one sees a neat, tilted ring at once, with its bright side, and at 6 cells a white piece going round it. The strokes instead of dots are the better idea. Leave them.
+**My measure was wrong, yours is right.** What I called "come or go" at 15:29Z was only the change in HOW MANY cells are lit, not which. Half of (new + gone) is the proper count: 36 before, 19 now at 6 cells. The bar of 10 falls; keep 19 as the limit in the check, so that it doesn't get worse. One thing remains: counted only by light one can see (over 36 of 255), the ring of 6 cells is filled 67 in 100 of the way round on average and 50 at the least, against your 86 with any light. If it costs nothing, make its body a little brighter.
+
+**Near a hole on the live map** (`live-32-00.png`, top): much better. The disc is black and round at one look, the ring hot and full.
+1. **The arc under it is too even.** One cell thick, equally bright, nearly half a circle: it reads as a hoop hung under the hole. It is squeezed light of the whole ring, so let it have the ring's own unevenness: brighter on the side that comes towards us, nearly nothing on the other, broken where the ring has gaps, and at most half as bright as the ring. If it still reads as a line, leave it out: the disc is clean without it.
+
+**The growing dark** (`grows.png`): edge and band stand where they should, and every stage is there. Before the film:
+2. **The brown of the band ends in a ruled, level line** at 49:36, in the resting view at the foot of the patch (and at the red one in the whole view beside it). By its look it is the border between the map and its copy below; I have not looked it up in the code. Let it thin out unevenly over some 20 cells, or let the copy go on from it.
+3. **Late rings have become wires:** in the resting view from 49:36 on a hungry ring is one thin dotted line, where it was a dull red ring with some breadth. Light galaxies leave too little body. A hole that is hungry is dim and red, but keeps its breadth: give the body the same number of cells it covers, as for the small rings, and only make it darker.
+
+**Next, in this order:** 1 to 3; then two films at real pace, the live map 31:00 to 33:00 at rest and near, and the ending 46:00 to 51:00 in both views; then the cost (point 5), with the strokes in it. I look at the films the moment they are there.
+
+## 16:35Z, 25 December: 1055e8303 looked at in full size. All three are right; one old fault found, with its cause. Then the films
+The arc is a faint, broken glow and no hoop any more; the band thins out unevenly; the hungry rings are dim and broad.
+
+**The edge of the dark has a ruled piece with two corners** (`after-16-02.png`, resting, 49:36: some 110 rows exactly one above the other). It is older than your lane and only shows now that the dark stands in the picture. The cause is in `drawHoles` (`mass-draw.ts`): the neck between the dark and a hole that goes in (`joined`) swells out by up to a quarter of its width, but the loop stops one cell past the hole's own rim (`to`), so the swelling is cut off.
+The mend, tried on your commit: add to `to` the sum over `row` of `Math.max(2, d.r * 0.9 * d.near) / 4`. `NECK.png`: left as it is, right mended; the longest ruled run at 49:36 falls from 106 rows to 18, and the dark is one round swelling. (At 50:12 there is a run of 104 rows as well: that one is the straight edge itself, and right.)
+Check: while a hole is going in, no run of more than 30 rows on the picture where the edge should be curved. Break it by the old `to`. The steps check must stay green: the swelling comes out farther now.
+**Look at in the film:** the smaller hole close beside that swelling (at the foot of `NECK.png`) stands almost at the dark and the dark takes no notice of it, because nearness is counted from the straight edge and not from where the dark stands in that row. If it looks wrong in motion, count from there; if not, leave it.
+
+**Now the two films** at real pace: the live map 31:00 to 33:00 at rest and near; the ending 46:00 to 51:00 in the resting and in the whole view. Then the table of point 5: you write that the rings cost no more than before the pieces, and I should like to see it beside the live map.
