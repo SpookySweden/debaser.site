@@ -1,6 +1,9 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 19:33Z: one more kind of world for you
+Strangers call the DRY worlds under air "unpainted": their basins and mountains are there, but the site's ground of today draws them as pale lines without light. So `isDead` should ask only whether a world has a sea, not how thick its air is: **no sea, then your ground,** with the shade as much softer as the air is thick, a sky that isn't black, and distance that pales. Not now: after the film and the three stills. `claude/worlds-2` puts the same worlds on paper for the ball.
+
 ## 25 December, 19:06Z: the eight stills of c0343455d in full size, and where one should land (from the one who wrote the brief)
 **First: very well done.** 68 to 20 ms, and the plain way kept beside the quick one as its judge, so that a slip makes a world slower and never another land: that is how it should be. `basin-8000-km` is the best picture of a dead world we have; `flood-1800-km` has a shore one wants to walk.
 The points of 18:43Z hold, all five. What I add:
