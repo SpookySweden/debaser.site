@@ -59,6 +59,8 @@ export class Choice {
 
   /** The card was lost: nothing of what was chosen is good any more. */
   lost(): void { this.at = -9; this.busy = true; this.least = null; this.calm = 0; this.slotAt = 0; this.chosen.length = 0; }
+  /** Something the eye and the sun don't tell has changed (the ground was dug): the next picture chooses anew. */
+  wake(): void { this.at = -9; this.busy = true; this.calm = 0; }
 
   /** A node's own skin, and the one of the square above it (level 0 lies on itself). No name is looked up twice. */
   skinOf(n: Node): Skin | null { const s = n.skin; if (s !== null && !s.gone) return s; return (n.skin = this.R.skins.get(n.square) ?? null); }
@@ -75,7 +77,7 @@ export class Choice {
     if (!kept) { this.told.chosen += 1; this.choose(eye, whole ? 0 : WIDER); this.at = R.frame; } else this.at = -9;
     for (let k = 0; k < R.drawn.length; k += 1) this.touch(R.drawn[k].node);
     let late = 0; for (let k = 0; k < R.missing.length; k += 1) if (R.missing[k].far < 1e9) late += 1; R.told.waiting = late;
-    const spend = whole ? 1e9 : R.fresh ? SPEND.fresh : late > 0 ? SPEND.late : SPEND.calm; if (kept || whole || R.fresh || R.helpers === null || late > 0) this.fetch(gl, eye, most, whole, began + spend);
+    const spend = whole ? 1e9 : R.fresh ? SPEND.fresh : late > 0 ? SPEND.late : SPEND.calm; if (kept || whole || R.fresh || R.helped === null || late > 0) this.fetch(gl, eye, most, whole, began + spend);
     this.seen(eye); const rising = this.rise(eye, dt); if (R.fresh && late === 0 && R.drawn.length > 0) R.fresh = false;
     this.calm = still && rising === 0 && step === R.step && faint === R.faint && late === 0 && !this.busy ? this.calm + 1 : 0;
   }
@@ -97,7 +99,7 @@ export class Choice {
 
   /** THE BUDGET IS NEVER PASSED: where there is too much land in sight, first flat nodes may do with fewer corners, then all steps grow a little wider; and both go back when they may, as far as still fits, tried now and then: else a full picture would swing to and fro with the eye still. */
   private choose(eye: Eye, wider: number): void {
-    const { R, how } = this, helped = R.helpers !== null, look = (): void => { pick(R.roots, eye, R.step, R.knobs.deepest, this.ready, R.drawn, R.missing, R.held, how); unhidden(R.drawn, eye, this.chosen); this.sight(eye); };
+    const { R, how } = this, helped = R.helped !== null, look = (): void => { pick(R.roots, eye, R.step, R.knobs.deepest, this.ready, R.drawn, R.missing, R.held, how); unhidden(R.drawn, eye, this.chosen); this.sight(eye); };
     how.wider = wider; how.past = wider > 0 ? this.pasts() : PASTS; how.soon = wider > 0 && helped ? this.soon : null; how.under = wider > 0 && helped ? this.under : null; this.soon.length = this.under.length = 0; this.tries += 1;
     look();
     if (this.over(eye)) for (let t = 0; t < 40; t += 1) { while (this.over(eye) && R.faint < FAINT[1]) R.faint = Math.min(FAINT[1], R.faint + 0.01); if (!this.over(eye)) break; R.step *= 1.03; look(); }
@@ -119,7 +121,7 @@ export class Choice {
 
   /** How far past each edge land is asked for (`How.past`): more on the side one turns to. */
   private readonly past: [number, number, number, number] = [0, 0, 0, 0];
-  private pasts(): How['past'] { const p = this.past, more = Math.min(FARTHEST, Math.abs(this.turn) * LEAD); p[0] = p[1] = p[2] = p[3] = PASTS[0] - WIDER; if (this.R.helpers === null) return p; if (this.turn > 0) p[0] = Math.max(p[0], more); else if (this.turn < 0) p[1] = Math.max(p[1], more); return p; }
+  private pasts(): How['past'] { const p = this.past, more = Math.min(FARTHEST, Math.abs(this.turn) * LEAD); p[0] = p[1] = p[2] = p[3] = PASTS[0] - WIDER; if (this.R.helped === null) return p; if (this.turn > 0) p[0] = Math.max(p[0], more); else if (this.turn < 0) p[1] = Math.max(p[1], more); return p; }
 
   /** Where a node's corners go: a free row, or that of one not seen for a second and a half which has no kids there. */
   private slotFor(): number {
@@ -162,12 +164,12 @@ export class Choice {
   private lay(gl: WebGL2RenderingContext, n: Node, seen: boolean, r: Row | null, S: Square | null, A: Square | null): boolean {
     const { R } = this; n.seen = R.frame; const slot = this.slotFor(); if (slot < 0) return false; let row: Float32Array = R.row;
     if (r !== null) { row = r.row; R.base[slot] = r.base; n.low = r.low; n.high = r.high; n.off = r.off; } else R.base[slot] = cornersOf(n, S as Square, A, R.row);
-    R.slots[slot] = n; n.slot = slot; n.risen = n.parent === null || R.fresh || !seen ? 1 : 0; /* (past the edge nobody sees it come) */ R.told.corners += 1; R.sendCorners(gl, slot, row); return true;
+    R.slots[slot] = n; n.slot = slot; R.hand?.madeNode(n); n.risen = n.parent === null || R.fresh || !seen ? 1 : 0; /* (past the edge nobody sees it come) */ R.told.corners += 1; R.sendCorners(gl, slot, row); return true;
   }
   /** What is missing is made ready, as much of it as a picture may; the rest is asked for. */
   private fetch(gl: WebGL2RenderingContext, eye: Eye, most: number, whole: boolean, till: number): void {
-    const { R } = this, H = R.helpers, M = R.missing;
-    if (H === null || H.failed) { this.make(gl, eye, most, whole); return; } H.begin(); this.asked.clear(); this.least = null; this.busy = this.came = false;
+    const { R } = this, H = R.helped, M = R.missing;
+    if (H === null) { this.make(gl, eye, most, whole); return; } H.begin(); this.asked.clear(); this.least = null; this.busy = this.came = false;
     let skins = whole ? 1e9 : R.fresh ? SKINS_FRESH : SKINS, did = 0, squares = whole ? 200 : SQUARES_ASKED * (R.fresh ? 2 : 1), rows = ROWS_ASKED; const full = (): boolean => did > 0 && this.clock() > till;
     // One piece: what has come of it goes onto the card, what hasn't is asked for. `seen`: one sees it come.
     const one = (n: Node, seen: boolean, first: boolean): void => {
@@ -185,7 +187,7 @@ export class Choice {
   /** The same without helpers: the page makes it all itself, as its source hands it the squares, so many a picture as before there were any. */
   private make(gl: WebGL2RenderingContext, eye: Eye, most: number, whole: boolean): void {
     const { R } = this, more = R.fresh ? 3 : 1; this.busy = R.missing.length > 0; let skins = most * more, corners = whole ? R.slots.length : CORNERS_A_PICTURE * more; const ask: string[] = []; // (Nothing is shown yet: a card given back may fill faster.)
-    const get = (l: number, f: number, i: number, j: number): Square | null => { const s = R.source.get(l, f, i, j); if (s === null) ask.push(nameOf(l, f, i, j)); return s; };
+    const get = (l: number, f: number, i: number, j: number): Square | null => { const s = R.squareOf(l, f, i, j); if (s === null) ask.push(nameOf(l, f, i, j)); return s; };
     for (let k = 0; k < R.missing.length; k += 1) {
       const { node: n, far } = R.missing[k], up = n.parent; const S = get(n.l, n.f, n.si, n.sj); if (S === null) continue; if (up !== null) this.touch(up);
       if (this.skinOf(n) === null && skins > 0) { if (n.l > 0 && this.skinOver(n) === null) continue; const layer = this.layerFor(eye, n, far < 1e9); if (layer < 0) continue; R.bake(gl, S, n.square, layer, false); skins -= 1; }
@@ -197,7 +199,7 @@ export class Choice {
   /** The sun has gone on: the oldest shadows first, with what is left. */
   private sunGone(gl: WebGL2RenderingContext, H: Round['helpers']): void {
     const { R } = this, { sun } = R.look; let old: Node | null = null, off = 0.99995; for (let k = 0; k < R.drawn.length; k += 1) { const s = this.skinOf(R.drawn[k].node); if (s !== null) { const d = dot(s.sun, sun); if (d < off) { off = d; old = R.drawn[k].node; } } }
-    if (old === null) return; const S = H === null ? R.source.get(old.l, old.f, old.si, old.sj) : H.finished(old.square); if (S === null) { H?.wish(old.square); return; }
-    R.bake(gl, S, old.square, (this.skinOf(old) as Skin).layer, true); H?.laid(old.square);
+    if (old === null) return; const S = H === null ? R.squareOf(old.l, old.f, old.si, old.sj) : H.finished(old.square); if (S === null) { H?.wish(old.square); return; }
+    R.bake(gl, S, old.square, (this.skinOf(old) as Skin).layer, R.hand === null); H?.laid(old.square);
   }
 }
