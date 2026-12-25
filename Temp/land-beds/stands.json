@@ -1,0 +1,10 @@
+[
+ {"name":"table-15km","at":"DRY","x":0,"y":7,"up":15000,"yaw":45,"pitch":34,"sun":110},
+ {"name":"wall-15km","at":"GREEN","x":-13,"y":-10,"up":15000,"yaw":50,"pitch":34,"sun":100},
+ {"name":"table-3km","at":"DRY","x":8.5,"y":14.5,"up":3000,"yaw":45,"pitch":16,"sun":110},
+ {"name":"wall-3km","at":"GREEN","x":-5,"y":-2.5,"up":3000,"yaw":65,"pitch":16,"sun":100},
+ {"name":"table-300m","at":"DRY","x":11,"y":17.4,"up":300,"yaw":45,"pitch":2,"sun":110},
+ {"name":"wall-300m","at":"GREEN","x":0,"y":-1.2,"up":300,"yaw":75,"pitch":0,"sun":100},
+ {"name":"table-foot","at":"DRY","x":12.1,"y":18.6,"up":15,"yaw":60,"pitch":-10,"sun":95},
+ {"name":"wall-foot","at":"GREEN","x":1.1,"y":-0.9,"up":15,"yaw":70,"pitch":-12,"sun":100}
+]
