@@ -1,21 +1,22 @@
 # THE POSTS, round 1
 
 `POSTS.on` is **off**. NATURAL only: in the other ways of seeing the map stays away for now.
-**Look at first:** `posts-film.mp4` (30 s, one galaxy, straight out of the engine), then `POSTS-STILL-1` to `-4`. `POSTS-ON-THE-PAGE.png` is the real page on its own brown, words in its own type.
+**Look at first:** `posts-film.mp4` (30 s, one galaxy, straight out of the engine), then `POSTS-STILL-1` to `-4`, and `POSTS-DOTTED.png`: the same way in a galaxy that is nearly all single suns. `POSTS-ON-THE-PAGE.png` is the real page on its own brown, words in its own type (taken before DOTS AND GLOW came in: the disc has more suns now).
+DOTS AND GLOW (`claude/dots-glow-edge-held`, its switch on) is merged in.
 
 ## What is not right
-1. **The slowest pictures cost too much.** The middle picture costs what `main`'s does or less, but one in twenty is over the bar of a twentieth in places (table below), most of all rolling out. To get this far: a line of
-   sight every four dots (every five in the widest window), about 12 stretches a line, and every second row of lines anew in turn while the view moves. The gaming PC has not timed it.
-2. **It is not as steady as today's view.** The way gone very slowly, 960 pictures of 1,296 squares: squares that flash for one picture 314 (spiral 3) and 47 (spiral 0), squares that leap 817 and 281;
-   today's view on the same rolls has 7 and 92. In the film (900 pictures, quick rolls): 2,603 flashes and 2,393 leaps; today's view, the same rolls: 699 and 1,607. The whole picture's light never changes by more than 3.01 in 100
-   between two pictures. So it is **not steady yet**: worst at 12.3 and 22.1 s, low in the gas. Drawing every row anew in each picture gives the same count, so the rows in turn are not the cause.
+1. **Rolling costs too much.** Up to 1.4 times `main`'s middle picture, up to 1.5 for one in twenty (table below): some 5 to 6 ms a picture instead of 4 to 5. At rest it is mostly cheaper than `main`. The first numbers I gave (nothing over 1.05 in
+   the middle) were too kind: they came from three rounds a picture, and `main` is quicker once warm. Done to get here: a line of sight every four dots (five from 480x258 up), about 12 stretches a line, every second row in turn while the view moves, a shorter
+   way when the march is all there is. Fewer stretches still save almost nothing and leave gaps. A line every five dots in the smallest window too is the next thing to try; it is coarser. The gaming PC has not timed it.
+2. **It is not as steady as today's view.** The way gone very slowly, 960 pictures of 1,296 squares: squares that flash for one picture 128 (spiral 3) and 53 (spiral 0), squares that leap 200 and 115; today's view: 5 and 202, 70 and 3,531. In the film (900 pictures, quick
+   rolls): 1,650 flashes and 1,918 leaps; today's view, the same rolls: 651 and 1,608. The whole picture's light changes by 3.69 in 100 at most between two pictures. Worst at 12.3 and 22.1 s, low in the gas.
    Low in the gas, what is near changes its shape a little as one goes by, instead of only sliding past.
-3. **In a quick roll the near gas is coarser**, and for a picture or two one can see lines in it (film, about 12.4 s).
+3. **In a quick roll the near gas is coarser**, and for a picture or two one can still see level edges in it (film, about 12.5 s; far less than before).
 4. **It is darker than the bench, but not as crisp as the goal.** Half way, inside an arm, it is an even blue-grey for a roll or two (film, 13 to 14 s). A line stands for four dots, and that shows.
 5. **After the arrival comes a visible change:** one or two rolls nearer to a sun, or close to the heart, the gas gives way to today's dotted clouds. That way (posts 2 and 3) is not in this round.
 6. **The suns one can visit, and the far stars, are not dimmed by gas before them.** They stand along the horizon as a bright band. Only the galaxy's grains are dimmed.
 7. **Many great suns are burnt out or not born yet.** Where the chart's own don't shine, living suns of its roads stand in, so the map changes as the galaxy ages. A choice of mine.
-8. **In the film from 23 to 26 s a red oval stands before the disc.** It is drawn with the suns' systems, not by this lane. I didn't look further into what it is.
+8. **On a galaxy of many single suns the map's yellow roads are harder to follow:** both are dots.
 9. **In the other ways of seeing** the lower path is flown too, with today's picture, and the map stays away. HEAT and GASES hand over more abruptly there: in HEAT one picture differs from the one before by up to 23 in 100. Not to be switched on for them yet.
 10. **With the switch on, some older checks are red** (table below). Two of those reds were real faults and are mended; one small one is left: in 237 ways out to the web the galaxy once stood 3.03 cells beside its place, where 2.7 is allowed.
 11. **A word may still touch a line of dots** where it stands on its own thing: `UNCHARTED` crosses its own border on the page picture.
@@ -35,16 +36,17 @@
 | No blend mentioned | an eye that opens and closes a little | without it one roll into a bright cloud changed the light by 15 in 100 |
 | | out over a galaxy the view no longer turns by itself | no map can be read on a turning one |
 
-## Proofs: `node Temp/check-omega-posts.cjs`, and `--plants`: 45 s and about a minute here
+## Proofs: `node Temp/check-omega-posts.cjs`, and `--plants`: about a minute each here
 | | Result | Planted fault, seen red |
 |---|---|---|
-| 1. Off, as before | 30 pictures, cell for cell, against this branch's ground (`53c7596d`: hearth-ways-main with main) | switch on |
+| 1. Off, as before | 30 pictures, cell for cell, against this branch's ground (`0bbbb824`: hearth-ways-main, main and dots-glow-edge-held) | switch on |
 | 2. The map only at rest, only at the post | comes after 0.80 s, gone in 0.13 s; also with the pointer on the heart; motion off too; the bed carries nobody off | shown while rolling; shown on the way; a bed without its bound |
 | 3. Names at their things | five galaxies, three windows; none overlaps, none on a road or a border not its own | names mirrored; names heaped; names on roads |
-| 4. In and out | the way out within 0.14 in 100 of the way in, the same pictures; a roll changes the light by 4.6 in 100 at most (5 allowed). This is the galaxy drawn by itself, without the suns on top | the way back another one |
-| 5. It closes | at the lowest point no square has a bare dot; the gas along some 420 lines within 1.7 in 100 of its true sum | five sheets (put into what the kernel is told, not into the kernel); no old light |
+| 4. In and out | the way out within 0.14 in 100 of the way in, the same pictures; a roll changes the light by 4.7 in 100 at most (5 allowed). This is the galaxy drawn by itself, without the suns on top | the way back another one |
+| 5. It closes | in a galaxy with all its dust: at the lowest point no square has a bare dot; the gas along some 420 lines within 1.7 in 100 of its true sum | five sheets (put into what the kernel is told, not into the kernel); no old light |
 | 6. What one points at | does not move from its cell | the lower path without the turn |
 | 7. Suns to visit | 650 in ten pictures: place, pointer and words as before | suns drawn aside |
+| 8. No sticker on the disc | from outside, no red cell round a newborn sun one follows | the ring as large as ever (197 cells) |
 
 **Found only on the real page:** with the pointer on the galaxy's middle, as most hands have it, no map came. Mended, and in proof 2 now.
 **On the page** (Chromium, a local copy with mock data): 12 of 12 words of one galaxy placed, none on another, gone after a roll, no errors.
@@ -55,27 +57,33 @@
 |---|---|
 | Fewer words, none on another or on a line | nearest and greatest first; one with no free place stays away |
 | Hatching half as dense | yes |
-| The film on near-black, its jumps counted | yes, counted above; not steady yet |
+| The film on near-black, its jumps counted | yes, counted above |
 | Words no larger than the site's own on the map | the size of a storm's name, 20 px |
+| The orange galaxy like a sticker | it was no galaxy: the ring round a sun being born, the very sun one follows, which is never drawn small. Now it goes as one rises out; proof 8 |
+| Level streaks in the near clouds | two causes, both mended: rows in turn, mended too late; and folds too fine for so flat a look, left out from there |
+| Leaps at 2.05 and 2.15 s | no single leap: it is the glide to the post's middle. The change from picture to picture rises evenly from 0.2 to 5 and falls again, over half a second. Left as the brief has it; `BED.long` makes it slower |
+| DOTS AND GLOW merged, a dotted galaxy looked at | yes: the way down has the galaxy's own gas, dust and glow, and the light that is no glow is in its suns, more and brighter ones |
+| Times in all three windows | below: rolling is over the bar |
 
 ## Times
-Chromium on a quiet cloud computer, this branch with the switch on against `main` with HEARTH on: how many times as long the **middle picture / one in twenty** takes. The bar is 1.05 for both.
+Chromium on a quiet cloud computer, five rounds a picture, this branch with the switch on against the same code with it off (HEARTH and DOTS AND GLOW on): how many times as long the **middle picture / one in twenty** takes. The bar is 1.05 for both; over it in bold.
 | Window | Down | At rest among the arms | Up | At rest at the post |
 |---|---|---|---|---|
-| 384x216 | 0.97 / 1.02 | 0.57 / 0.68 | 1.04 / **1.10** | 0.89 / **1.17** |
-| 480x258 | 0.97 / **1.18** | 0.49 / 0.81 | 0.97 / **1.13** | 0.97 / **1.11** |
-| 600x323 | 1.02 / **1.11** | 0.74 / 0.87 | 1.02 / **1.27** | 0.87 / 0.89 |
+| 384x216 | **1.18** / **1.47** | 0.61 / 1.00 | **1.26** / **1.48** | 0.91 / 0.97 |
+| 480x258 | **1.27** / **1.24** | 0.90 / **1.16** | **1.38** / **1.43** | 0.93 / 1.00 |
+| 600x323 | 1.00 / **1.23** | 0.65 / 0.94 | 1.01 / **1.22** | 0.88 / 0.94 |
 
-The middle picture is within the bar everywhere, one in twenty is over it in 7 of 12 places. No picture was over 16.7 ms on either side. The one command, `laptop.cjs` (plain node, all of it together), says within the bar in all three windows: 0.79 / 0.90, 0.80 / 0.99, 0.78 / 0.89; it took 90 s here. These times were taken before the last small mends, which draw nothing.
+Over the bar: the middle picture in 4 of 12 places, one in twenty in 7. No picture was over 16.7 ms on either side. The one command, `laptop.cjs` (plain node, all of it together, fewer rounds), says within the bar in all three windows (0.83 / 0.91, 0.81 / 0.94, 0.85 / 0.89): **it is kinder
+than the page; trust the table.** It took 88 s here. Both were taken before the last change of two numbers in the look, which adds no work.
 
 ## The older checks, `POSTS` off
-`npm run verify` is green, the build included. On the final code `omega-mark-live`, `-hole-far`, `-rolls`, `-hearth` and `-hearth-ways` were run again: all ok; the others ran before the last three small mends. OMEGA's and the stars' own checks were run, not the site's whole suite. All are ok but these, and each of the first four is red on this branch's ground too:
+`npm run verify` is green, the build included. On the merged code `omega-glow`, `-hearth`, `-hearth-ways`, `-hole-far`, `-mark-live` and `-rolls` were run again: OLD3. The others ran before DOTS AND GLOW came in. OMEGA's and the stars' own checks were run, not the site's whole suite. All are ok but these, and each of the first four is red on this branch's ground too:
 - `nebula-live`, `slide`, `starfieldplus-descent`: not this lane's.
 - `cyclical-dive`: a time limit (14.28 ms here, 14.26 ms on the ground, 12 allowed on this computer).
 - `seeing`: its planted line stands twice in `dive.ts`, on the ground as well. Its run on the ground was cut off, so that one is read, not run.
 - `cyclical` was once over its time limit and ok on the ground. `check-build-trace` was not judged.
 
-### `POSTS` on (what the switch will meet)
+### `POSTS` on (what the switch will meet; run before DOTS AND GLOW came in)
 | Check | What it says | What it is |
 |---|---|---|
 | `omega-rolls` | a roll out did not undo a roll in, at the post | the soft bed: motion off, a roll within two of the post goes to its middle |

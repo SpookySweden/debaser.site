@@ -145,18 +145,24 @@ export function drawGrainsIn(pixels: Uint32Array, w: number, h: number, camera: 
   const step = Math.max(1, Math.ceil(grains.n / (GRAIN.most * (1 + bare))));
   // (`bare`: how much of the galaxy's light is no glow: its suns have it, so more of them are bright.)
   const [least, few, dim] = [0.1 + 0.25 * bare, 5 - 3.5 * bare, 0.3 + 0.5 * bare];
+  // (How bright each may be, by its luck, once: most are too faint to show, and are asked nothing more.)
+  for (let l = 0; l < 256; l += 1) lucky[l] = share * (least + (1 - least) * (l / 255) ** few);
+  const { x: gx, y: gy, z: gz } = grains;
   for (let n = 0; n < grains.n; n += step) {
-    const [x, y, z] = [grains.x[n] - cx, grains.y[n] - cy, grains.z[n] - cz];
+    const most = lucky[(Math.imul(n + 5, 0x9e3779b1) >>> 16) & 255];
+    if (most < FAINT) continue;
+    const x = gx[n] - cx;
+    const y = gy[n] - cy;
+    const z = gz[n] - cz;
     const d = x * fx + y * fy + z * fz;
-    if (d < near) continue;
+    if (d < near || most * Math.min(1, dim + far / d) < FAINT) continue;
     const X = (w / 2 + ((x * rx + y * ry + z * rz) * focal) / d) | 0;
     const Y = (h / 2 - ((x * ux + y * uy + z * uz) * focal) / d) | 0;
     if (X < 0 || Y < 0 || X >= w || Y >= h) continue;
-    const luck = ((Math.imul(n + 5, 0x9e3779b1) >>> 16) & 255) / 255;
     const tau = sky[(Math.min(H - 1, (Y / by) | 0) * W + Math.min(W - 1, (X / by) | 0)) * 4 + 3];
     // (It comes and goes softly where one passes it; a far one is fainter.)
-    const much = share * (least + (1 - least) * luck ** few) * Math.min(1, (d - near) / near) * Math.min(1, dim + far / d) * Math.exp(-tau * Math.min(1, d / (GRAIN.behind * unit)));
-    if (much < 0.04) continue;
+    const much = most * Math.min(1, (d - near) / near) * Math.min(1, dim + far / d) * Math.exp(-tau * Math.min(1, d / (GRAIN.behind * unit)));
+    if (much < FAINT) continue;
     const i = Y * w + X;
     const p = pixels[i];
     const ink = inks[grains.heat[n]];
@@ -165,6 +171,8 @@ export function drawGrainsIn(pixels: Uint32Array, w: number, h: number, camera: 
   }
 }
 /** The most of them; none nearer than so much of the galaxy's radius; full so near; and all the gas of a line is before those so far off. */
+const FAINT = 0.04;
+const lucky = new Float32Array(256);
 const GRAIN = { most: 4500, near: 0.012, far: 0.25, behind: 0.8 };
 
 /** How bright a picture leaves the eye as it is, how much of what is over or under that it makes up for (all: 1), and how far it closes and opens. */
