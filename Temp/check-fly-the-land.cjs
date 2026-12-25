@@ -34,7 +34,7 @@ const compiled = new Map(), code = (root, name) => { const file = path.join(root
 async function serve(trees) {
   const asked = {}; const server = http.createServer((q, a) => {
     const [, tree, ...rest] = q.url.split('?')[0].split('/'), name = rest.join('/'); let body = null, type = 'text/javascript';
-    if (tree === '') { body = '<!doctype html><title>fly</title>'; type = 'text/html'; } else if (tree === 'land') { const f = path.join(ROOT, 'public/land', name); body = fs.existsSync(f) ? fs.readFileSync(f) : null; type = 'application/octet-stream'; (asked.land ??= []).push(name); }
+    if (tree === '') { body = '<!doctype html><title>fly</title>'; type = 'text/html'; } else if (tree === 'land') { const f = path.join(process.env.LAND_FILES ?? path.join(ROOT, 'public/land'), name); body = fs.existsSync(f) ? fs.readFileSync(f) : null; type = 'application/octet-stream'; (asked.land ??= []).push(name); }
     else if (name === 'thread.js' || name === 'on.js') body = fs.readFileSync(path.join(__dirname, 'fly-the-land', name)); else { (asked[tree] ??= []).push(name); body = code(trees[tree] ?? ROOT, name); }
     a.writeHead(body === null ? 404 : 200, { 'content-type': type }); a.end(body ?? ''); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); return { url: `http://127.0.0.1:${server.address().port}/`, asked, close: () => server.close() };
