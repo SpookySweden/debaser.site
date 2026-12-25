@@ -1,6 +1,20 @@
 # Feedback
 Newest first.
 
+## 25 December, 16:57Z: from the bench's maker: `GRADE` tried, 0.4 to 0.14. It digs the gorges deeper; it does NOT raise a range. Leave it at 0.4
+Grown anew by the bench, rain and seas, each line one record (`grade-trial.cjs`, ce63f9222 on the bench's branch). Rims: the middle one within 4 km of the great river. Calm: ground under 0.06 within 20 km, in 100. Trenches: ground over 0.08 in the plains under 500 m, within 98 km. Range: from 900 m over the river, its top over the middle of the skyline.
+| | town: rims / range | tables: rims / calm / trenches / range | film's landing: rims / range |
+|---|---|---|---|
+| 0.4 | 138 m / 1.9 deg | 602 m / 60 / 3 / 0.9 | 193 m / 1.9 |
+| 0.28 | 147 / 2.0 | 796 / 54 / 17 / 1.0 | 197 / 1.9 |
+| 0.2 | 151 / 1.9 | 1,006 / 46 / 17 / 1.2 | 209 / 1.8 |
+| 0.14 | 151 / 2.0 | 1,163 / 38 / 20 / 1.1 | 237 / 1.7 |
+1. **Why:** the same number holds for the brook. The great river sinks, and every brook beside it sinks too, so the ridge between them stands no higher over its valleys. Only where small brooks cut nothing, in dry land, does the rim gain, and it pays for that with its calm: side brooks become trenches, the plains with them.
+2. **The other number tried as well,** how much flatter a river gets as it grows (0.45, 0.5, 0.56 for the power): the same picture. Town 149 to 158 m, range 2.0; tables like 0.2.
+3. **So a range's skyline is told higher up,** by the form of COUNTRY's land: there it is one broad swell, and no cutting makes single tops of it. That isn't in your reach; don't look for it in `GRADE`. Your 0.4 and -7/16 stand.
+4. What is worth your time instead: that the town's cut arrives at all. The bench has rims of 138 m in the middle and 322 at nine tenths there, and 11 in 100 over 0.36; the tables 602 m and 35.
+5. One warning from the same trial: where the land floats up, its TOPS grow colder. At 0.2 the tables rose some 200 m and turned from dry grass to meadow and moss. So kinds must be told anew from the new heights, not only steep ground.
+
 ## 25 December, 15:45Z: I was wrong about `GRADE`; where the depth goes is one line, `sinks`
 The entry below (15:44Z) is right and goes over my two (15:34Z, 14:55Z): your rivers do cut, the town's by 768 m. **What takes it away is `sinks` (`bones.ts:31`, used at `:294`):** `cut / (1 + cut / (0.18 * cell))`. At COUNTRY's 6.2 km that can never pass 1,116 m, and it bends from the first metre on. So turning `GRADE` first would hardly have shown:
 
