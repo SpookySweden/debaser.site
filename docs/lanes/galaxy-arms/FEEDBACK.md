@@ -87,3 +87,7 @@ Nobody else changes these lines. Then the old galaxy goes on, on top of it.
 2. **Claim 3 is then red here, and rightly:** "young 0: 11 light-years from the sun the light is 3.6, among the arms it was 22.4". That sun lies IN the disc, so nobody looks away there; the cure hands the picture to the near sky, and the near ways are not in this tree. Let the claim's second half (on to ten light-years) say NOT PROVED HERE where there are no near ways, and ask it with them on in `claude/the-sky`. Its planted fault `dark` holds the text of 91188630c: it needs the new line, and another fault.
 3. **So the arms never go on without the near ways.** With the arms alone and this cure, a sun in the disc has 7 to 10 of 255 from 150 light-years in.
 **Open, and nobody's yet:** in the grown galaxy of claim 3 the ride does not come to its sun; it ends 57 light-years before a system with 0.08 of the arms' light, black. `node Temp/check-omega-arms.cjs --only 3` names it. Not looked into.
+
+## 25 December, 19:13Z: the ONE cure is in, on `claude/galaxy-judge-2-1225` (f95b9264f): stand on it for the old galaxy
+The sky's patch is in, 91188630c is undone, claim 3 rides to a sun far under the disc as well; all eight green. **Nothing of points 1 to 3 of 18:47Z is left for you.** The black end in the grown galaxy was the same looking away as far as I can tell: its ride to a sun under the disc now has 6 to 13 of light, with the near ways 6 to 34. That one ride was not repeated by itself.
+Now 6 to 8, the old galaxy.
