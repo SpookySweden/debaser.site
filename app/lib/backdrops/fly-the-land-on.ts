@@ -30,12 +30,15 @@ import { readPaper, type PaperHead, type SharesHead } from './starfieldplus/terr
 import type { Ingredients } from './starfieldplus/terrain/grown/record-helper';
 import { RecordLand } from './starfieldplus/terrain/grown/record-live';
 import { LAYERS, dig, type Layers } from './starfieldplus/terrain/round/bed';
+import { DeadLand, LAND_WITHOUT_WATER, deadLook, isDead } from './starfieldplus/terrain/round/dead-land';
 import { finerOf } from './starfieldplus/terrain/round/finer';
 import { LandHelpers } from './starfieldplus/terrain/round/land-helper';
 import { lookOf } from './starfieldplus/terrain/round/look';
 import { Near, type Things } from './starfieldplus/terrain/round/near';
 import { Round, tallAt, type Look, type Source } from './starfieldplus/terrain/round/round';
 import { CORE, EDGE, FACES, RADIUS, SIDE, dot, nameOf, type Eye, type Square, type Three } from './starfieldplus/terrain/round/squares';
+import { TONES, huedPaletteOf } from './starfieldplus/terrain/palette';
+import { BIOME, BIOMES } from './starfieldplus/terrain/biome';
 import { inLight, whiteUnder } from './starfieldplus/terrain/sun-hue';
 import { HERE, STEPS, SUNLIGHT, airFrame, glowAt, glows, lit, sunlightAt } from './starfieldplus/terrain/sunair';
 import { turnBody } from './starfieldplus/turns';
@@ -105,7 +108,7 @@ export class Files implements Source {
   private packed = new Map<string, () => Square>();
   private made = new Map<string, Square>();
   /** What isn't in the files: made as it is asked for, its record with it. A level comes in whole there. */
-  private deep: RecordLand | null = null;
+  private deep: RecordLand | DeadLand | null = null;
   /** What lies on the files' squares beside their land, for the map. */
   private readonly lies: ((name: string) => OnMap | null)[] = [];
   get told(): { grown: number; asked: number } { return { grown: this.deep?.told.came ?? 0, asked: this.deep?.told.want ?? 0 }; }
@@ -114,6 +117,8 @@ export class Files implements Source {
   map(of: (name: string) => OnMap | null): void { this.lies.push(of); }
   /** From now on the rest is grown, by two threads. `shares`: what the prepared world's own record begins with; null: told from above. */
   grow(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null): void { if (this.deep === null && boot !== null) this.deep = new RecordLand(world, shares, { get: (l, f, i, j) => this.filed(nameOf(l, f, i, j)), ask: () => undefined }, boot.startRecord); }
+  /** LAND WITHOUT WATER: ...or made by two threads of its own, each square by itself. */
+  dead(world: World): void { if (this.deep === null && boot !== null) this.deep = new DeadLand(world, boot.startDead); }
   end(): void { this.deep?.end(); this.deep = null; }
   private keep(name: string, S: Square): Square { this.made.set(name, S); if (this.made.size > KEPT) this.made.delete(this.made.keys().next().value as string); return S; }
   private had(name: string): Square | null { const S = this.made.get(name); if (S === undefined) return null; this.made.delete(name); this.made.set(name, S); return S; }
@@ -192,6 +197,17 @@ function lookAt(palette: Palette, q: Three, sun: Three, way: Three, heat: number
   return lookOf({ heat, sun, light: now.light, noon, there: thick > 0 ? now.low(Math.atan2(dot(way, n), dot(way, e))) : none, round: thick > 0 ? round : none, air: { thick } });
 }
 
+/* ---- LAND WITHOUT WATER (`terrain/round/dead-land.ts`): which worlds beside the living ones, and in which inks. All of its way in is here, in `dry`, `others`, `ownOf` and `Files.dead`. */
+const dry = (w: World): boolean => LAND_WITHOUT_WATER.on && isDead(w);
+const others = (w: World): boolean => isGrown(w) || dry(w);
+const owns = new WeakMap<World, readonly [number, number, number]>();
+/** A dead world's own colour: its highland's middle tone, as today's ground has it. */
+function ownOf(w: World, view: Pick<GlobeView, 'colour' | 'sun' | 'palette'>): readonly [number, number, number] {
+  let own = owns.get(w); if (own !== undefined) return own;
+  const all = huedPaletteOf({ ...w, past: undefined }, view.palette, { world: view.colour, sun: view.sun }), c = all[((all.length > BIOMES * TONES ? BIOMES : 0) + BIOME.REGOLITH) * TONES + 2];
+  own = parts(c); owns.set(w, own); return own;
+}
+
 /* ---- The hand. */
 /** Milliseconds of a picture that may go to finding the prepared world. */
 const SLICE = 12;
@@ -223,7 +239,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   let files: Files | null = null, place: Place | null = null, prepared: World | null = null, Q: Turn = SAME, landed = false, dead = false, opened = false;
   // The world whose land the card draws, its land and its drawer: one at a time. (The one before is let go; the prepared one's files are kept.)
   let on: World | null = null, source: Files | null = null, round: Round | null = null, since = 0;
-  let eye: Eye | null = null, owes = false, ready = false, ground = NaN, last = 0, steered = true, aimed = NaN, asked = NaN, lookFor: { sun: Three; at: Three; way: Three; look: Look } | null = null, heat = 0.4;
+  let eye: Eye | null = null, owes = false, ready = false, ground = NaN, last = 0, steered = true, aimed = NaN, asked = NaN, lookFor: { sun: Three; at: Three; way: Three; own: readonly [number, number, number] | null; look: Look } | null = null, heat = 0.4;
   const give = (why: string): void => { if (dead) return; dead = true; SEEN.failed = why; SEEN.land = false; round?.helpers?.end(); files?.end(); source?.end(); round = null; say(`${why}: TODAY'S GROUND`); };
   /** A WORLD FROM AFAR: the small sheet of the prepared world (`small.bin`: it comes first, some 20 KB, and the page opens with it). */
   let sheet: Uint16Array | null = null;
@@ -311,7 +327,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     if (round !== null) { round.helpers?.end(); round.lost(); }
     if (source !== files) source?.end();
     on = w; ready = false; since = 0; come = 0; fence = null; ground = NaN; steered = w === prepared && steered;
-    source = w === prepared ? files : new Files(); if (source !== null && source !== files) source.grow({ made: w }, null);
+    source = w === prepared ? files : new Files(); if (source !== null && source !== files) { if (dry(w)) source.dead(w); else source.grow({ made: w }, null); }
     const made = new Round(source as Files, look);
     if (boot !== null && source !== null) made.helpers = new LandHelpers(source, boot.startLand);
     if (w === prepared) waiting = things;
@@ -328,9 +344,9 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     return fromDisc(view.cx, view.cy, view.r, view.away, T, sun);
   };
   /** Its light as the card has it, for the place under one. (A look is made anew only where it would be another.) */
-  const lookNow = (g: Three, sun: Three, way: Three, palette: Palette, warm: number, thick: number): Look => {
-    const k = lookFor; if (k !== null && dot(k.sun, sun) >= 0.9999995 && dot(k.at, g) >= 0.99999 && dot(k.way, way) >= 0.9998) return k.look;
-    lookFor = { sun, at: g, way, look: lookAt(palette, g, sun, way, warm, thick) }; return lookFor.look;
+  const lookNow = (g: Three, sun: Three, way: Three, palette: Palette, warm: number, thick: number, own: readonly [number, number, number] | null = null): Look => {
+    const k = lookFor; if (k !== null && k.own === own && dot(k.sun, sun) >= 0.9999995 && dot(k.at, g) >= 0.99999 && dot(k.way, way) >= 0.9998) return k.look;
+    { const look = lookAt(palette, g, sun, way, warm, thick); lookFor = { sun, at: g, way, own, look: own === null ? look : deadLook(look, own) }; } return lookFor.look;
   };
   /**
    * For which place the light is told, so many radii off: near, the one under one (there the evening is the evening). From afar one sees a world, not a place: then for one the sun stands well over, on the way from there toward the sun,
@@ -385,7 +401,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       const { lx, ly, lz } = stood, l = Math.hypot(lx, ly, lz) || 1, side = 2 * POINT + 4, cells = new Uint32Array(side * side), sum = [0, 0, 0]; let many = 0;
       for (let k = 0; k < 9; k += 1) {
         const cx = POINT + 1.5 + (k % 3) / 3, cy = POINT + 1.5 + Math.floor(k / 3) / 3, d = before({ ...stood, cx, cy, r: POINT, away: Math.max(60, stood.away), camera: undefined }, turnOf(world)); cells.fill(0);
-        drawAfar(cells, side, side, own, lookNow(litOver(unit(d.at), d.sun, 60), d.sun, d.ahead, stood.palette, warmOf(world), world.thick), d);
+        drawAfar(cells, side, side, own, lookNow(litOver(unit(d.at), d.sun, 60), d.sun, d.ahead, stood.palette, warmOf(world), world.thick, owns.get(world) ?? null), d);
         for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1) {
           const c = cells[y * side + x], u = (x + 0.5 - cx) / POINT, v = (y + 0.5 - cy) / POINT, deep = 1 - u * u - v * v; if (c === 0 || deep <= 0 || u * lx + v * ly - Math.sqrt(deep) * lz < 0.13 * l) continue;
           sum[0] += c & 255; sum[1] += (c >>> 8) & 255; sum[2] += (c >>> 16) & 255; many += 1;
@@ -394,10 +410,10 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       return many === 0 ? null : (its.point = pixel(Math.round(sum[0] / many), Math.round(sum[1] / many), Math.round(sum[2] / many)));
     },
     afar(world, view, pixels, w, h) {
-      if (dead || prepared === null || (world !== prepared && (boot === null || !isGrown(world))) || (view.camera !== undefined && ready && come >= 1 && world === on)) return false;
+      if (dead || prepared === null || (world !== prepared && (boot === null || !others(world))) || (view.camera !== undefined && ready && come >= 1 && world === on)) return false;
       // (The world one follows is told how far off it is. No other is ever sent for, nor drawn by the card: it has one land at a time.)
       const followed = view.camera !== undefined || (Number.isFinite(view.away) && w > 64), d = before(view, turnOf(world)), r = cellsOf(d), g = unit(d.at), warm = warmOf(world);
-      const look = lookNow(litOver(g, d.sun, Math.hypot(...d.at)), d.sun, d.ahead, view.palette, warm, world.thick);
+      const look = lookNow(litOver(g, d.sun, Math.hypot(...d.at)), d.sun, d.ahead, view.palette, warm, world.thick, dry(world) ? ownOf(world, view) : null);
       if (followed && world !== prepared) {
         // ANY LIVING WORLD: as soon as one goes to it its helpers begin, and with its level 0 comes its small sheet. Until then it is today's ball.
         if (view.camera === undefined && (world !== on || round === null)) round = over_(world, look);
@@ -438,7 +454,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       return state;
     },
     takes(world, view, w, h) {
-      if (dead || prepared === null || view.frame === undefined || view.fovHalf === undefined || (world !== prepared && (boot === null || !isGrown(world)))) return null;
+      if (dead || prepared === null || view.frame === undefined || view.fovHalf === undefined || (world !== prepared && (boot === null || !others(world)))) return null;
       const M = view.frame, sun = unit([0, 1, 2].map((r) => M[r * 3] * view.lx + M[r * 3 + 1] * view.ly + M[r * 3 + 2] * view.lz) as Three); if (world === prepared) sunWay = sun;
       const b = view.camera; if (b === undefined) return null;
       if (world === prepared && files === null) return null; // (Its land is still on the way: A WORLD FROM AFAR's small ball stands there.)
@@ -452,7 +468,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       ground = Number.isNaN(ground) || Math.abs(want - ground) < 1e-3 ? want : ground + (want - ground) * (1 - Math.exp(-dt / (Math.abs(want - ground) > 3 ? 0.4 : 0.12)));
       const r = RADIUS + ground * tall + up;
       eye = { at: [g[0] * r, g[1] * r, g[2] * r], right: turned(turn, b.rx, b.ry, b.rz), down: turned(turn, b.dx, b.dy, b.dz), ahead: turned(turn, b.fx, b.fy, b.fz), cell: Math.tan(view.fovHalf) / view.r, w, h, tall, up };
-      const S = turned(turn, ...sun), look = lookNow(litOver(g, S, away), S, eye.ahead, view.palette, warm, world.thick);
+      const S = turned(turn, ...sun), look = lookNow(litOver(g, S, away), S, eye.ahead, view.palette, warm, world.thick, dry(world) ? ownOf(world, view) : null);
       if (world !== on || round === null) round = over_(world, look);
       if (round.helpers === null && boot !== null && source !== null) round.helpers = new LandHelpers(source, boot.startLand);
       round.look = look;

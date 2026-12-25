@@ -1,0 +1,13 @@
+// STEP 1, the first number: what a square of a dead world costs as the bench of WORLD PASTS makes it (Temp/world-pasts/card.cjs), by level, and where the time goes. node Temp/land-without-water/raw.cjs [id,id]
+const path = require('node:path'), { open, grounds, worldOf } = require('../world-pasts/lib.cjs'), L = open(), { makeLoader, TERRAIN } = require('../terrain-bake2/loader.cjs');
+const { SIDE, EDGE, CORE, facePoint } = makeLoader()(path.join(TERRAIN, 'round/squares.ts')), N = SIDE * SIDE, med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1];
+L.P.PASTS.on = true; const rows = grounds(L).map((g) => { const w = L.T.makeWorld(g.b, g.sun); return w.past && w.past.dead ? { id: g.b.id, kind: w.kind, many: w.past.list.length, rays: w.past.rays.length, small: w.past.small } : null; }).filter(Boolean).sort((a, b) => a.many - b.many); L.P.PASTS.on = false;
+console.log(rows.length, 'dead worlds; things in the list: least', rows[0].many, 'middle', rows[rows.length >> 1].many, 'most', rows.at(-1).many);
+const ids = process.argv[2] ? process.argv[2].split(',') : [rows[3].id, rows.at(-3).id];
+for (const id of ids) { const w = worldOf(L, id), r = rows.find((o) => o.id === id); console.log('\n' + JSON.stringify(r)); const P = [0, 0, 0], O = L.PLANET.OUT;
+  const run = (l, part) => { const t4 = 4 ** l, times = []; for (let n = 0; n < 9; n += 1) { const f = n % 6, i = Math.floor(((n * 0.377 + 0.13) % 1) * t4), j = Math.floor(((n * 0.619 + 0.41) % 1) * t4), side = 2 / t4, step = side / CORE, t = performance.now(); let sum = 0;
+      for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) { facePoint(f, -1 + i * side + (x - EDGE) * step, -1 + j * side + (y - EDGE) * step, P);
+        if (part === 'raw') { sum += L.PLANET.sampleBefore ? L.T.sample(w, P[0], P[1], P[2], step, false) : 0; continue; }
+        const z = L.T.sample(w, P[0], P[1], P[2], step, part !== 'flat'); if (part === 'all') sum += L.D.deadKind(w.past, P[0], P[1], P[2], z, Math.sqrt(O[1] * O[1] + O[2] * O[2] + O[3] * O[3]) * 0.0012, L.P.PAST[4] > 0, L.N.snoise(w.past.lobes, P[0] * 60, P[1] * 60, P[2] * 60)); else sum += z; }
+      times.push(performance.now() - t); if (sum === 1e99) console.log(''); } return med(times); };
+  run(5, 'all'); run(5, 'flat'); const past = w.past; for (let l = 0; l <= 8; l += 1) { const all = run(l, 'all'), slope = run(l, 'slope'), flat = run(l, 'flat'); w.past = undefined; const bare = run(l, 'flat'); w.past = past; console.log(`level ${l}: ${all.toFixed(0)} ms all of it; height and slope ${slope.toFixed(0)}; height alone ${flat.toFixed(0)}; of that the ground before its past ${bare.toFixed(0)}`); } }
