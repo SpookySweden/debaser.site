@@ -17,6 +17,8 @@ export function removedWords(counts: OpenProject['counts']): string {
     // The people are not deleted: only their place on the project.
     .filter(([shelf, count]) => count > 0 && shelf !== 'people')
     .map(([shelf, count]) => `${count} ${pluralise(count, shelfInfo(shelf).unit)}`);
+  // The chat is not counted on a tile, and goes with the project all the same.
+  if ('chat' in counts) parts.push('ITS CHAT');
   return parts.length === 0 ? 'THE PROJECT' : `THE PROJECT AND ${parts.join(', ')}`;
 }
 

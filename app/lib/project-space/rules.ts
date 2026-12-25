@@ -3,6 +3,7 @@
  * database's rules (change A) say the same things, so one check can ask both the same questions.
  */
 import { docSlug, isDocSlug } from '../docs/rules';
+import { CHAT_ON } from '../project-chat/switch';
 import { NAME_COLOURS } from '../profile/name-colours';
 import { isLane } from './order';
 import type { ItemInput, PersonInput, Project, ProjectInput, ProjectPerson, ProjectRole, ProjectViewer, ProjectVisibility, ShelfId } from './types';
@@ -40,7 +41,7 @@ export const SHELVES: ShelfInfo[] = [
 ];
 
 /** The shelves that are built. The NEW PROJECT form lists only these, so nothing is promised early. */
-export const WORKING_SHELVES: ShelfId[] = ['concepts', 'music', 'notes', 'links', 'board', 'timeline', 'gallery', 'people'];
+export const WORKING_SHELVES: ShelfId[] = ['concepts', 'music', 'notes', 'links', 'board', 'timeline', 'gallery', 'people', ...(CHAT_ON ? (['chat'] as const) : [])];
 
 /** The shelves whose rows are pictures. */
 export const PICTURE_SHELVES: ShelfId[] = ['concepts', 'gallery'];
@@ -135,8 +136,8 @@ export function canEditShelf(project: Owned, person: ProjectPerson | null, viewe
   return role === 'editor' && (person!.shelves === null || person!.shelves.includes(shelf));
 }
 
-/** The shelves an editor can be ticked for: every built one that holds rows (PEOPLE is the owner's and managers'). */
-export const EDITABLE_SHELVES: ShelfId[] = WORKING_SHELVES.filter((id) => id !== 'people');
+/** The shelves an editor can be ticked for: every built one that holds rows. PEOPLE is the owner's and managers', and in CHAT whoever sees the project talks. */
+export const EDITABLE_SHELVES: ShelfId[] = WORKING_SHELVES.filter((id) => id !== 'people' && id !== 'chat');
 
 export const ROLE_WORDS: Record<ProjectPerson['role'], { label: string; says: string }> = {
   manager: { label: 'MANAGER', says: 'Changes the settings and the people, and writes on every shelf.' },
