@@ -11,7 +11,8 @@ once('torn(c, w4, w4 - 1); c->did = 1; } laid(c, w4, w4, h4, PART[e]); }','{ con
 once('WORK += 1; V f1','WORK += 1; CNT[6] += 1; V f1')
 once('F(1.5f))), none, may)); continue; }','F(1.5f))), none, may)); if (!wasm_v128_any_true(wasm_f32x4_gt(LOAD(to + j * wide + i), F(-0.12f)))) CNT[7] += 1; continue; }')
 once('qq = MAX(q, zero); PUT(to + j * wide + i, much);','qq = MAX(q, zero); PUT(to + j * wide + i, much); if (!wasm_v128_any_true(wasm_f32x4_gt(much, zero))) CNT[7] += 1;')
-once('if (*coarse <= 0.02f) continue; V v[4], l[4];','CNT[8] += 1; if (*coarse <= 0.02f) { CNT[9] += 1; continue; } V v[4], l[4];')
+LOW = 'hid_' if 'if (*coarse <= hid_) continue;' in s else '0.02f'
+once('if (*coarse <= ' + LOW + ') continue; V v[4], l[4];','CNT[8] += 1; if (*coarse <= ' + LOW + ') { CNT[9] += 1; continue; } V v[4], l[4];')
 open(sys.argv[2],'w').write(s)
 PY
 clang --target=wasm32 -O3 -msimd128 -ffp-contract=off -fno-math-errno -nostdlib -ffreestanding -mbulk-memory -c $T/c.c -o $T/a.o

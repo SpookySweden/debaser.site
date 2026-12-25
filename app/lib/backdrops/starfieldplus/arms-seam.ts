@@ -13,12 +13,17 @@ export type Seam = {
   veilFar: Float32Array;
   /** How much light still comes through, 0 (none) to 1 (all). None: 1. */
   veil: Float32Array;
+  /** Another number whenever what stands in the planes is another picture's: while it is the same, what was worked out from them is still true. */
+  made: number;
 };
 /** This picture's. Never kept from one picture to the next by who reads it: the planes are written over, and are others when the window is another size. */
-export const seam: Seam = { w: 0, h: 0, veilFar: new Float32Array(0), veil: new Float32Array(0) };
+export const seam: Seam = { w: 0, h: 0, veilFar: new Float32Array(0), veil: new Float32Array(0), made: 0 };
 
+/** Whether they hide nothing already. */
+let clear = -1;
 /** The planes for a window, hiding nothing. What the suns get wherever there are no clouds. */
 export function clearSeam(w: number, h: number): Seam {
+  if (clear === seam.made && seam.w === w && seam.h === h) return seam;
   if (seam.veil.length !== w * h) {
     seam.veilFar = new Float32Array(w * h);
     seam.veil = new Float32Array(w * h);
@@ -27,6 +32,7 @@ export function clearSeam(w: number, h: number): Seam {
   seam.h = h;
   seam.veilFar.fill(Infinity);
   seam.veil.fill(1);
+  clear = seam.made += 1;
   return seam;
 }
 

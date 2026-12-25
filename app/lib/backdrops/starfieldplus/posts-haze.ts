@@ -217,7 +217,7 @@ const GRAIN = { most: 4500, near: 0.012, far: 0.25, behind: 0.8 };
 /** How bright a picture leaves the eye as it is, how much of what is over or under that it makes up for (all: 1), and how far it closes and opens. */
 const EYE = { rests: 0.155, much: 0.68, least: 0.45, most: 2.2, /** ...and with GALAXY ARMS, where suns carry the light: opened wide, an old galaxy's last gas was a grey sheet. */ suns: 1.5 };
 /** What the last march had: how many lines, how many dots one stands for, and (four numbers a line) its colour and how much gas is before it. */
-export const seenThrough = { W: 0, H: 0, by: 1, sky: null as Float32Array | null, /** (Four numbers a line: how much dust there is up to 0.07, 0.2, 0.5 and 1.2 of the galaxy's radius.) */ upto: null as Float32Array | null };
+export const seenThrough = { W: 0, H: 0, by: 1, sky: null as Float32Array | null, /** (Four numbers a line: how much dust there is up to 0.07, 0.2, 0.5 and 1.2 of the galaxy's radius.) */ upto: null as Float32Array | null, /** Another number with every march. */ made: 0 };
 /**
  * One picture of it over what is there. `every`: a line of sight for so many dots, each way; `turns`: only every second row of lines anew, the others as the last picture had them (1 and 2, in turn); 3: nothing has moved, none anew.
  * `share`: how much of it, 0 to 1; `near`: how far one has come into it, 0 to 1 (`LOOK`); `veil`: how much of what is there goes for it; `moves`: how far the view has turned and the eye has gone since the last picture (`mend` in the kernel's source).
@@ -254,7 +254,10 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   }
   // (The middle of the picture is the middle of the lines, whatever is over at the edge: a line's dots are `every` from the corner.)
   shifted(P, W, H, w, h, every);
-  if (turns !== 3) k.march(W, H, 0, 1);
+  if (turns !== 3) {
+    k.march(W, H, 0, 1);
+    seenThrough.made += 1;
+  }
   // (The eye closes a little where all is bright, a cloud one stands beside, and opens where all is dark: so no roll is a flash.)
   const opens = Math.max(EYE.least, Math.min(ARMS.on ? EYE.suns + (EYE.most - EYE.suns) * Math.min(1, inside.young) : EYE.most, ((EYE.rests * (0.35 + 0.65 * inside.glow)) / Math.max(0.01, k.level(W * H))) ** EYE.much)) ** near;
   const picture = new Uint32Array(buffer, k.at(6), w * h);

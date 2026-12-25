@@ -36,12 +36,13 @@ const { stand } = require('../the-sky/kit.cjs');
 const LY = 50_000, STRETCH = [['far', 9000, 1e9], ['9,000 to 2,500', 2500, 9000], ['2,500 to 1,000', 1000, 2500], ['1,000 to 125', 125, 1000], ['under 125', 0, 125]];
 /** The sky with the way in on, at a sun. `root`: another tree. */
 function sky(cast, { w = 600, h = 323, root, fixed = false, on = true, plant = null, bare = false } = {}) {
-  const T = stand(cast, { w, h, root, near: on, plant }), at = T.K.at;
+  const T = stand(cast, { w, h, root, near: on, plant, fixed }), at = T.K.at;
   at('starfieldplus/arms').ARMS.on = at('starfieldplus/posts').POSTS.on = on; const { g, who } = T, R = g.portrait.radius, WH = at('starfieldplus/whereabouts');
   T.off = () => { const s = g.systems[who.sun], c = WH.galaxyCameraOf(g); return (Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z) / R) * LY; };
   // The gas's helper, as the page has it: its maps (two seconds' work, kept on disk) come by themselves; and the folds are made at once.
   const fs = require('node:fs'), path = require('node:path'), KEEP = path.join(require('node:os').tmpdir(), 'arms-swift-gas');
   at('starfieldplus/hearth-helper').hearthThread.start = () => { const it = { onmessage: null, onerror: null, terminate() {}, postMessage({ seed }) { const file = path.join(KEEP, String(seed)); let map; if (fs.existsSync(file)) { const b = fs.readFileSync(file); map = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); } else { const work = at('cyclical/hearth-gas').gasSteps(seed); let q; do q = work.next(); while (!q.done); map = q.value; fs.mkdirSync(KEEP, { recursive: true }); fs.writeFileSync(file, Buffer.from(map.buffer)); } T.gas = () => { T.gas = null; it.onmessage?.({ data: { seed, map } }); }; } }; return it; };
+  if (on) { const work = at('starfieldplus/posts-haze').readyFolds(); while (work.next().done !== true); }
   // One picture: the time between is told, its own runs truly.
   const engine = T.D.omegaEngine, render = engine.render; let took = 0;
   engine.render = (...a) => { clock.from = REAL(); clock.runs = true; try { return render(...a); } finally { took = REAL() - clock.from; clock.runs = false; } };
@@ -52,6 +53,6 @@ function sky(cast, { w = 600, h = 323, root, fixed = false, on = true, plant = n
 /** A ride of rolls, `each` pictures a roll at 30 a second, out to `far` light-years and in to `near`. `see({ way, off, ms, k })` a picture. Two steps of the engine a picture, as at 30 pictures a second. */
 function ride(T, { rounds = 1, far = 26000, near = 60, each = 5, see, ways = ['wheel-out', 'wheel-in'] }) {
   for (let r = 0; r < rounds; r += 1) for (const way of ways) { T.env.pointer = way === 'wheel-in' ? { x: T.w / 2, y: T.h / 2, down: false } : null;
-    for (let n = 0; n < 90 && (way === 'wheel-out' ? T.off() < far : T.off() > near) && T.state.rung === 'galaxy'; n += 1) { T.act(way); for (let k = 0; k < each; k += 1) { clock.told += 1000 / 30; const step = T.tick(2); see({ way, off: T.off(), ms: T.picture(), step, k, r }); } } }
+    for (let n = 0; n < 90 && (way === 'wheel-out' ? T.off() < far : T.off() > near) && T.state.rung === 'galaxy'; n += 1) { T.act(way); const many = typeof each === 'function' ? each(n) : each; for (let k = 0; k < many; k += 1) { clock.told += 1000 / 30; const step = T.tick(2); see({ way, off: T.off(), ms: T.picture(), step, k, r }); } } }
 }
 module.exports = { dress, sky, ride, clock, REAL, timed, NAMES, own, calls, open, STRETCH, PLANT, idOf, setParts: (v) => { parts = v; }, LY };
