@@ -34,7 +34,6 @@ const SLANT_STEP = 1.02;
 const FLATTEST = 0.14;
 /** THE LIGHT STAYS: with less than so much of the disc left, its slant goes in steps so many times as great: a tenth of what is left of it, and no picture has it made anew at every roll while its suns are drawn too. */
 const LITTLE_LEFT = 0.45;
-const UNSEEN = 0.03;
 const COARSE = 5;
 /** Today's body has gone when the disc has this much of the galaxy: to the end, both were drawn. */
 export const BODY_GONE = 0.7;
@@ -603,8 +602,6 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
     tints: by < 1 ? tintsOf(look, portrait.grains, unit) : null,
     last: () => undefined,
     draw() {
-      // (THE LIGHT STAYS: of so little of it the brightest place is six of 255: nothing one sees, at the price of all of it.)
-      if (STAYS.on && share < UNSEEN) return;
       drawDisc(pixels, w, h, camera, unit, look.dress, look.heart, share, ask.ground);
       if (share > 0) drawSuns(pixels, w, h, camera, unit, look, share, ask.ground, ask.palette);
     },
