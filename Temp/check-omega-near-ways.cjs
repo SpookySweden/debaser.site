@@ -11,13 +11,14 @@ const CLAIMS = {
   2: ['by the wheel no roll brings the world nearer by more than 1.61', [`${SP}hands-picks.ts`, 'if (ways && pointer !== null && picked >= 0', 'if (false && pointer !== null && picked >= 0']],
   3: ['rolled in and out again: the same zoom to a thousandth, the same sun followed', [`${SP}hands-picks.ts`, 'visit.way?.sun ?? sun.shown * outBy', 'sun.shown * outBy']],
   4: ['on a click the world never grows by more than a third in a tenth of a second, nor does the flight pass by its sun', [`${SP}step-visit.ts`, "nearly('way') && !state.rushing) flyToWorld", 'false) flyToWorld']],
-  5: ['the dust from inside has no ring about the sun but at a lane: along a circle its light never steps by over a tenth', [`${SP}system-dust.ts`, 'if (qa < 0) light = along(dx, dy, dz, near, b, begin, end);', 'if (qa < 0) light = 0;']],
+  5: ['the dust from inside has no ring about the sun but at a lane: along a circle its light never steps by over a tenth', [`${SP}system-dust.ts`, 'if (qa < 0) { softness(Math.max(0, near), 1); light = along(dx, dy, dz, near, b, begin, half) + along(dx, dy, dz, near, b, half, end); }', '']],
   6: ['one colour, near and far: a world\'s mean changes by less than 12 of 255 between 3 and 8 cells across its radius', [`${SP}draw-open.ts`, "nearly('colour') ? ownInk(state, k, p, far) : far", 'far']],
   7: ['black stays black: out in the gulf, 60 degrees off the galaxy\'s plane, 95 of 100 cells are 0 but for the stars', [`${SP}sky-band.ts`, 'if (seen < 0.35) continue;', '', 'lit = most * full * full;', 'lit = most * 0.5;']],
   8: ['no sun, no light: a system whose sun is out has no dust to be seen', [`${SP}draw-last.ts`, 'if (shines <= 0) return;', '', 'sheet, share * shines, kept', 'sheet, share, kept', 'ink, share * shines, kept', 'ink, share, kept']],
   9: ['in the gulf a far dark cloud has no light of its own: a dark patch is black, not a brown one before the band', [`${SP}nebula/live.ts`, '** OWN * outs * blackThere(near)', '** OWN', '* outs * (v === round', '* (v === round', 'floor: v === round ? 0 : FAINTEST * (1 - blackThere(near))', 'floor: 0']],
   10: ['from one sun to another the band\'s light never falls under two thirds of what it was', [`${SP}sky-band.ts`, 'Object.assign(band, { field, x, y, z, work: null });', 'Object.assign(band, { field, x, y, z, work: null, now: null, shown: 0 });']],
   11: ['the band is there: rolled in at a hand\'s pace it is whole before the third roll of the gulf, and holds three times the light there was', [`${SP}band-helper.ts`, 'if (failed || (bandThread.start === null', 'if (true || (bandThread.start === null']],
+  12: ['the dust has no holes in it: seen low, no row of dark beads runs along its band', [`${SP}system-dust.ts`, 'const STEEP = 16;', 'const STEEP = 0;', 'n < 3; n += 1', 'n < 1; n += 1']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
@@ -30,7 +31,7 @@ else {
     const p = spawn(process.execPath, [__filename, '--claim', c, ...(plants ? ['--plant'] : [])]); let said = '';
     p.stdout.on('data', (d) => (said += d)); p.stderr.on('data', (d) => (said += d));
     p.on('close', (code) => {
-      const good = plants ? code === 1 && !/\n\s+at .+:\d+:\d+/.test(said) : code === 0; // (A crash is not a fault caught.) if (!good) bad += 1;
+      const good = plants ? code === 1 && !/\n\s+at .+:\d+:\d+/.test(said) : code === 0; if (!good) bad += 1; // (A crash is no fault caught.)
       console.log(`${good ? 'ok ' : 'RED'} ${c}. ${CLAIMS[c][0]}${plants ? (good ? ' (its planted fault is caught)' : ' (ITS PLANTED FAULT IS NOT CAUGHT)') : ''}\n      ${said.trim().split('\n').slice(-4).join('\n      ')}`);
       next().then(done);
     });
@@ -98,6 +99,23 @@ function one(c, planted) {
   /** At this case's sun, looking along the galaxy's plane past its heart, so far out in its gulf. */
   const inGulf = (T, zoom, pitch = -0.05, rest = 150) => { const { g, who } = T; T.atSun(who.sun); const s = g.systems[who.sun]; Object.assign(g.visit, { yaw: Math.atan2(-s.x, -s.z), pitch, zoom, shown: zoom }); T.go(rest, 1); };
   const most = (q) => Math.max(q & 255, (q >>> 8) & 255, (q >>> 16) & 255);
+  if (c === '12') {
+    // Each case's system from thirty low places in and out of it: a corner of the sheet far darker than both beside it, up and down and across and on both slants, is a hole.
+    const T = stand('middle', small), Du = T.K.at('starfieldplus/system-dust'), U = T.K.at('starfieldplus/universe'), fs = require('node:fs'), path = require('node:path'); let holes = 0, looked = 0, worst = '';
+    for (const which of ['young', 'middle', 'old']) {
+      const system = which === 'middle' ? T.g.systems[T.who.sun] : T.g.systems.filter((s) => s.planets.length > 2)[which === 'old' ? 7 : 12], dust = Du.newDust(), camera = U.newCamera(), w = 600, h = 324; camera.focal = 330;
+      const [nx, ny, nz] = planeOf(system.planets[0]), l = Math.hypot(nz, nx) || 1, far = system.planets[system.planets.length - 1].a * 52;
+      for (const out of [0.4, 0.7, 1, 1.4, 2]) for (const slant of [0.03, 0.06, 0.1, 0.16, 0.25, 0.4]) {
+        const a = far * out; camera.x = (nz / l + nx * slant) * a; camera.y = ny * slant * a; camera.z = (-nx / l + nz * slant) * a;
+        const s = [-camera.x, -camera.y, -camera.z]; camera.yaw = Math.atan2(s[0], s[2]); camera.pitch = Math.atan2(s[1], Math.hypot(s[0], s[2])); U.aimCamera(camera);
+        const fine = Du.faintSheet(null, w, h), coarse = Du.faintSheet(null, w, h, 8); Du.dustInto(fine, coarse, dust, system, 52, camera, w, h, ...s, 0.4, 0xffffffff);
+        const { r, across, down } = coarse.any ? coarse : fine; let top = 0, here = 0; for (const v of r) top = Math.max(top, v);
+        for (let y = 1; y < down - 1; y += 1) for (let x = 1; x < across - 1; x += 1) { const n = y * across + x, tile = coarse.any ? 8 : 4; if (Math.hypot(x * tile - w / 2, y * tile - h / 2) < ((system.planets[0].a * 0.65 * 52) / a) * 330 + tile) continue; /* (the bare place about its sun is meant) */ looked += 1; if ([1, across, across + 1, across - 1].every((d) => Math.min(r[n - d], r[n + d]) > top * 0.08 && r[n] < 0.45 * Math.min(r[n - d], r[n + d]))) here += 1; }
+        if (here > 0) worst += ` ${which} ${out}/${slant}: ${here}`; holes += here;
+      }
+    }
+    say(holes === 0, `${holes} holes in ${looked} places${worst}`);
+  }
   if (c === '7') {
     const T = stand('middle', small); inGulf(T, 60, -Math.PI / 3);
     // (Cell by cell where its line of sight goes: 60 degrees off and more; not round the sun one goes to. A star is a cell with four dark ones two off.)
@@ -165,7 +183,7 @@ function one(c, planted) {
     say(whole[2] > 0.95 && light[1] > light[0] * 3, `how much of it is there, by the gulf's rolls: ${whole.map((v) => v.toFixed(2)).join(' ')}; its strip has ${(light[1] / light[0]).toFixed(1)} times the light it had`);
   }
   if (c === '8') {
-    const T = stand('middle', small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now');
+    const T = stand('middle', small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now'); T.N.band = T.N.pass = T.N.colour = false;
     T.atSun(who.sun);
     const light = () => { const l = {}; for (const on of [false, true]) { T.N.dust = on; T.draw(); let s = 0; if (!on) for (let n = 0; n < 40; n += 1) T.draw(); for (const q of T.pixels) s += (q & 255) + ((q >>> 8) & 255) + ((q >>> 16) & 255); l[on] = s / T.pixels.length; } return l.true - l.false; };
     const shining = light(); let out = 0, dark = -1;

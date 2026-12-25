@@ -206,15 +206,18 @@ function softened(dust: Dust): void {
 }
 /** How high it lies, as a share of how far out; how strongly its grains throw light on forward. */
 const HIGH = 0.036;
-const ON = 0.62;
+const ON = 0.7;
 /** So many places on a stretch of a line of sight: one for so much of an angle seen from the sun, and `out` for the whole way from it to the disc's edge (or straight out, where that angle is none, a few places stepped over a lane, and it had a seam), `least` for how high the dust lies, `most` where it runs long. (By a set few, the lanes' sharp edges came out inside as a row of scallops: from inside they are read softer too, `within`.) */
 const ROUNDS = { angle: 0.08, out: 26, least: 4, most: 30, within: 3 };
 /** So many heights over its plane the sheet is done. */
 const DEEP = 2.6;
+/** A line is a steep one whose slant (squared) is so many times the sheet's own; one lower is read at so many times as many places. */
+const STEEP = 16;
+const LOW = 4;
 /** From so far out (in its own reach) its lanes are read at every fourth cell; nearer, and inside it, all is smooth: every eighth. */
 export const FINE = 1.1;
 /** So many steps of light are the brightest dust in view; and so many times at the most the eye opens to it. */
-const PLAIN = { out: 3.2, within: 1.5 };
+const PLAIN = { out: 3.2, within: 2.5 };
 const DARK = 60;
 /** For a check: what the last picture's dust was worked from. */
 export const DUST_TOLD = { open: 1, asked: 0, away: 0, far: 0, first: 0, high: 0, gear: 0, much: 0, sum: 0, fine: false };
@@ -231,10 +234,17 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
   if (away > far * 60) return;
   const sheet = away > far * FINE ? fine : coarse;
   const { tile, across, down, r: red, g: green, b: blue } = sheet;
-  // (Of its tables the one as soft as a tile is wide there.)
-  const wide = away > far ? ((away * tile) / camera.focal) * (RUNGS / far) : 0;
-  const level = Math.min(SOFTER, Math.max(Math.round(ROUNDS.within * (1 - smooth(0.7, 1.4, away / far))), Math.round(Math.log2(Math.max(1, wide)))));
-  const thin = level === 0 ? dust.thin : dust.soft[level - 1];
+  // (Of its tables the one as soft as a tile is wide where a line of sight meets the dust; on a line that comes in low a tile covers so much more of the plane. Going over evenly from each to the next. Chosen for all lines
+  // alike, as if one looked straight down, the lanes on the near rim were narrower than a tile: a row of dark beads.)
+  const tables = [dust.thin, ...dust.soft], least = ROUNDS.within * (1 - smooth(0.7, 1.4, away / far)), foot = (tile / camera.focal) * (RUNGS / far);
+  let finer = 1;
+  let thin = tables[0], soft = tables[1], over2 = 0;
+  const softness = (t: number, tilt: number): void => {
+    const level = Math.min(SOFTER, Math.max(least, Math.log2(Math.max(1, (t * foot) / Math.max(0.04, Math.abs(tilt)))))), low = Math.min(SOFTER - 1, Math.floor(level));
+    thin = tables[low];
+    soft = tables[low + 1];
+    over2 = level - low;
+  };
   sheet.any = true;
   const first = system.planets[0].a * gear;
   // (An eye grows used to the light where it is: far out from the sun the thin light there is as plain as the thick light near it.)
@@ -257,14 +267,15 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
     // (Close enough to a bell, and no exponential: (1 - x/8)^8.)
     let bell = 1 - over / 8;
     bell *= bell; bell *= bell; bell *= bell;
-    return ((thin[n] + (thin[n + 1] - thin[n]) * (at - n)) * bell * (0.45 + on1 / (q * Math.sqrt(q)))) / r2;
+    const sharp = thin[n] + (thin[n + 1] - thin[n]) * (at - n), smoothed = soft[n] + (soft[n + 1] - soft[n]) * (at - n);
+    return ((sharp + (smoothed - sharp) * over2) * bell * (0.45 + on1 / (q * Math.sqrt(q)))) / r2;
   };
   /** The light of a stretch of the line: evenly by the angle seen from the sun, where its light is evenly strewn. */
   const along = (dx: number, dy: number, dz: number, near: number, b: number, t0: number, t1: number): number => {
     if (t1 <= t0) return 0;
     const from = Math.atan((t0 - near) / b);
     const turned = Math.atan((t1 - near) / b) - from;
-    const places = Math.max(ROUNDS.least, Math.min(ROUNDS.most, Math.ceil(turned / ROUNDS.angle + (Math.abs(Math.hypot(t1 - near, b) - Math.hypot(t0 - near, b)) / far) * ROUNDS.out)));
+    const places = Math.max(ROUNDS.least * finer, Math.min(ROUNDS.most, Math.ceil(turned / ROUNDS.angle + (Math.abs(Math.hypot(t1 - near, b) - Math.hypot(t0 - near, b)) / far) * ROUNDS.out)));
     const step = turned / places;
     // (The tangent of each angle from the last one's: no other function in here.)
     const turn = Math.tan(step);
@@ -300,20 +311,27 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
       const root2 = qb * qb - qa * qc;
       let light = 0;
       if (root2 <= 0) {
-        if (qa < 0) light = along(dx, dy, dz, near, b, begin, end);
+        // (Wholly within the sheet: in two halves, as one that leaves it for a while is, or there was a step between the two.)
+        const half = Math.max(begin, Math.min(end, near));
+        finer = LOW;
+        if (qa < 0) { softness(Math.max(0, near), 1); light = along(dx, dy, dz, near, b, begin, half) + along(dx, dy, dz, near, b, half, end); }
       } else {
-        const root = Math.sqrt(root2);
+        const root = Math.sqrt(root2), steep = tilt * tilt > edge2 * STEEP;
+        finer = steep ? 1 : LOW;
         let one = (-qb - root) / qa, two = (-qb + root) / qa;
-        if (qa > 0) {
-          // (It goes through steeply: where, by the middle plane; and there by the plane the dust has at that place, closely.)
-          const mid = Math.max(begin, Math.min(end, (one + two) / 2));
-          const m = Math.min(RUNGS, (Math.hypot(dx * mid - sx, dy * mid - sy, dz * mid - sz) * rungs) | 0) * 3;
-          const [lx, ly, lz] = [plane[m], plane[m + 1], plane[m + 2]];
-          const tilt2 = dx * lx + dy * ly + dz * lz, high2 = -(sx * lx + sy * ly + sz * lz);
-          const a2 = tilt2 * tilt2 - own2, b3 = high2 * tilt2 + own2 * near, c2 = high2 * high2 - own2 * away2;
-          const under = b3 * b3 - a2 * c2;
-          if (a2 > 0 && under > 0) [one, two] = [(-b3 - Math.sqrt(under)) / a2, (-b3 + Math.sqrt(under)) / a2];
+        if (steep) {
+          // (It goes through steeply (a low one, matched so, missed the dust altogether: a row of dark beads along the band): where, by the middle plane first, then by the plane the dust has at that place, and so round again: closely.)
+          for (let n = 0; n < 3; n += 1) {
+            const mid = Math.max(begin, Math.min(end, (one + two) / 2));
+            const m = Math.min(RUNGS, (Math.hypot(dx * mid - sx, dy * mid - sy, dz * mid - sz) * rungs) | 0) * 3;
+            const [lx, ly, lz] = [plane[m], plane[m + 1], plane[m + 2]];
+            const tilt2 = dx * lx + dy * ly + dz * lz, high2 = -(sx * lx + sy * ly + sz * lz);
+            const a2 = tilt2 * tilt2 - own2, b3 = high2 * tilt2 + own2 * near, c2 = high2 * high2 - own2 * away2;
+            const under = b3 * b3 - a2 * c2;
+            if (a2 > 0 && under > 0) [one, two] = [(-b3 - Math.sqrt(under)) / a2, (-b3 + Math.sqrt(under)) / a2];
+          }
         }
+        softness(Math.max(0, qa > 0 ? (one + two) / 2 : near), qa > 0 ? tilt : 1);
         if (qa > 0) light = along(dx, dy, dz, near, b, Math.max(begin, one), Math.min(end, two));
         // (One of the two is on the line's other half, behind the sun's side of it: then there is one stretch only.)
         else light = along(dx, dy, dz, near, b, begin, Math.min(end, two)) + along(dx, dy, dz, near, b, Math.max(begin, one), end);
