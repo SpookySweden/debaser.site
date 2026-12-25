@@ -62,9 +62,9 @@ function heard({ data }: MessageEvent<DustMade>): void {
   spare = made?.layer ?? null;
   made = { whose, key, f, layer: data.layer };
 }
-/** The dust made for `whose` map, if it is of this look (`key`) and of a moment no farther than `within` from `f`. It stays as it is until the next one is taken. */
-export function dustReady(whose: object, key: string, f: number, within: number): Uint32Array | null {
-  return made !== null && made.whose === whose && made.key === key && Math.abs(made.f - f) <= within ? made.layer : null;
+/** The dust made for `whose` map, if it is of this look (`key`) of a moment no more than `within` before `f` and `ahead` after it, and not of an earlier one than `after`, the last that was shown. It stays as it is until the next one is taken. */
+export function dustReady(whose: object, key: string, f: number, within: number, ahead: number, after: number): Uint32Array | null {
+  return made !== null && made.whose === whose && made.key === key && f - made.f <= within && made.f - f <= ahead && made.f >= after ? made.layer : null;
 }
 /** Whether it would take another one now: only then need it be worked out what to ask. */
 export function dustFree(): boolean {
@@ -111,6 +111,8 @@ export function askDust(whose: object, key: string, f: number, ask: Omit<DustAsk
     lost();
   }
 }
+/** The moment it is of. */
+export const dustMoment = (): number => made?.f ?? -1;
 /** Ends the helper (the checks). */
 export function endDust(): void {
   stop();

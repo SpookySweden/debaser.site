@@ -1,6 +1,6 @@
 import { DRAWN, MASS } from './drawing-in';
 import { greatDisc, layLineOf, nowOf, onesOf, type MassView } from './mass-holes';
-import { CLIP, DOTS, ONE_HOLE } from './one-hole';
+import { CLIP, DOTS, LATER, ONE_HOLE } from './one-hole';
 import { ringOf } from './one-hole-map';
 import { makeCycle, type Cycle, type CycleOptions, type HolePlaces } from './rails';
 
@@ -15,11 +15,11 @@ export type RingsAsked = {
   readonly u: number; readonly n: number; readonly made: CycleOptions; readonly laws: { readonly mass: typeof MASS; readonly drawn: typeof DRAWN }; readonly mark: number;
   /** The picture: its moment, its window, how the map lies in it; what a hole's disc goes by (`greatDisc`); how big a galaxy is drawn. */
   readonly f: number; readonly w: number; readonly h: number; readonly view: MassView; readonly zoom: number; readonly minutes: number; readonly ground: number; readonly cells: number; readonly apart: number; readonly size: number;
-  /** Galaxies that are one with another now; every galaxy's ink. */
-  readonly one: Int32Array; readonly inks: Uint32Array;
+  /** Galaxies that are one with another now. */
+  readonly one: Int32Array;
 };
-/** Each ring's dots, one ring after another as they were laid into `DOTS`: `of` has three numbers a ring: which body, from which dot, how many. `of` null: it could not. */
-export type RingsMade = { readonly id: number; readonly of: Int32Array | null; readonly x: Float64Array; readonly y: Float64Array; readonly z: Float32Array; readonly light: Float32Array; readonly ink: Uint32Array };
+/** Each ring's dots, one ring after another as they were laid into `DOTS`: `of` has three numbers a ring: which body, from which dot, how many. `of` null: it could not. The galaxies' own colours are the picture's: `code`, `heat` and `share` say what an ink that is left open is made of (`LATER`). */
+export type RingsMade = { readonly id: number; readonly of: Int32Array | null; readonly x: Float64Array; readonly y: Float64Array; readonly z: Float32Array; readonly light: Float32Array; readonly ink: Uint32Array; readonly code: Uint32Array; readonly heat: Uint8Array; readonly share: Float64Array };
 
 const MARKS = new WeakMap<Cycle, number>();
 /** A cycle in one number: two that were not made alike do not come to the same. */
@@ -37,8 +37,8 @@ export function ringsHand(): (asked: RingsAsked) => RingsMade {
   let key = '';
   let cycle: (Cycle & HolePlaces) | null = null;
   return (asked) => {
-    const { id, u, n, made, laws, mark, f, w, h, view, inks } = asked;
-    const none = (): RingsMade => ({ id, of: null, x: new Float64Array(0), y: new Float64Array(0), z: new Float32Array(0), light: new Float32Array(0), ink: new Uint32Array(0) });
+    const { id, u, n, made, laws, mark, f, w, h, view } = asked;
+    const none = (): RingsMade => ({ id, of: null, x: new Float64Array(0), y: new Float64Array(0), z: new Float32Array(0), light: new Float32Array(0), ink: new Uint32Array(0), code: new Uint32Array(0), heat: new Uint8Array(0), share: new Float64Array(0) });
     const by = JSON.stringify([u, n, made, laws]);
     if (by !== key || cycle === null) {
       Object.assign(MASS, laws.mass);
@@ -52,12 +52,13 @@ export function ringsHand(): (asked: RingsAsked) => RingsMade {
     const one = new Set(asked.one);
     const ones = onesOf(cycle, now, w, h, {
       w, h, f, minutes: asked.minutes, ground: asked.ground, s: now.s, flat: null, cell: (x, y) => ({ x, y }), disc: (mass, grown) => greatDisc(f, mass, grown, asked.cells, h, asked.apart), grown: null,
-      ink: (i) => inks[i], size: () => asked.size, one: (i) => one.has(i), ws: 0, hs: 0,
+      ink: () => 0, size: () => asked.size, one: (i) => one.has(i), ws: 0, hs: 0,
     }, asked.zoom);
     layLineOf(now, h, ones.darks, ones.marks);
     // (All of them in one long list: `ringOf` lays on from where the last one ended.)
     DOTS.n = 0;
     Object.assign(CLIP, { w, h });
+    Object.assign(LATER, { on: true, code: [], heat: [], share: [] });
     const of: number[] = [];
     for (const shown of ones.shown) {
       const from = DOTS.n;
@@ -65,7 +66,8 @@ export function ringsHand(): (asked: RingsAsked) => RingsMade {
       of.push(shown.id, from, DOTS.n - from);
     }
     CLIP.w = 0;
+    LATER.on = false;
     const all = DOTS.n;
-    return { id, of: Int32Array.from(of), x: DOTS.x.slice(0, all), y: DOTS.y.slice(0, all), z: DOTS.z.slice(0, all), light: DOTS.light.slice(0, all), ink: DOTS.ink.slice(0, all) };
+    return { id, of: Int32Array.from(of), x: DOTS.x.slice(0, all), y: DOTS.y.slice(0, all), z: DOTS.z.slice(0, all), light: DOTS.light.slice(0, all), ink: DOTS.ink.slice(0, all), code: Uint32Array.from(LATER.code), heat: Uint8Array.from(LATER.heat), share: Float64Array.from(LATER.share) };
   };
 }

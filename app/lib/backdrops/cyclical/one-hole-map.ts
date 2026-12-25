@@ -6,7 +6,7 @@ import { LIT_FROM } from './hole-look';
 import { FALL, fallFrom, H, LAST_SWALLOW, W, type Cycle, type HolePlaces } from './rails';
 import { discAcross } from './rim-look';
 import { add, begin, lay } from './one-hole-fast';
-import { anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, layDiscs, layDots, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, sinceAll, soft, starsOf, type Disc, type Hole, type Lens, type Plane } from './one-hole';
+import { anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, layDiscs, layDots, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, sinceAll, soft, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
 
 /**
  * ONE BLACK HOLE, on the map (the law of one hole: `one-hole.ts`; docs/lanes/one-hole/BRIEF.md): which holes there are at a moment, who has become one with
@@ -407,10 +407,7 @@ const MEAL = { id: 1, at: 0.5, fall: 0.5, dx: 0.5, dy: 0.5, size: 0.5, flat: 0.4
 /** The dots of one ring into `DOTS`: every galaxy it has taken not long ago, and those falling. */
 export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }: { hole: Hole; body: Body }): void {
   const { f, flat } = ask;
-  if (INKS.of !== ask) {
-    INKS.of = ask;
-    INKS.is.clear();
-  }
+  inksOf(ask);
   const meals = mealsOf(cycle);
   const seconds = ask.minutes * 60;
   // (The last to go: one of the longest lives, and its beam.)
@@ -502,7 +499,31 @@ function beamsReach({ x, y, r, plane: p }: Hole, w: number, h: number): boolean 
 }
 /** A galaxy's three inks (heart, disc, arms) in the picture `ask` is of: worked out once for all the copies of its hole. */
 const INKS = { of: null as HolesAsk | null, is: new Map<number, [number, number, number]>() };
+function inksOf(ask: HolesAsk): void {
+  if (INKS.of === ask) return;
+  INKS.of = ask;
+  INKS.is.clear();
+}
+/** The dots that a helper laid into `DOTS` with their inks left open (`LATER`) get them: the galaxy's own in this picture. */
+function inkLater(ask: HolesAsk, later: Later): void {
+  inksOf(ask);
+  for (let n = 0; n < DOTS.n; n += 1) {
+    const ink = DOTS.ink[n];
+    if (ink >= LATER.done) continue;
+    const k = ink - LATER.from;
+    const code = k >= 0 ? later.code[k] : ink;
+    const own = inksNow(code >>> 2)[code & 3];
+    DOTS.ink[n] = k >= 0 ? heatedLater(own, later, k) : own;
+  }
+}
+const OPEN: [number, number, number] = [0, 0, 0];
 function inksNow(i: number): [number, number, number] {
+  if (LATER.on) {
+    OPEN[0] = i * 4;
+    OPEN[1] = OPEN[0] + 1;
+    OPEN[2] = OPEN[0] + 2;
+    return OPEN;
+  }
   let inks = INKS.is.get(i);
   if (inks === undefined) {
     const ink = (INKS.of as HolesAsk).ink(i);
@@ -632,13 +653,15 @@ export function layBehinds(pixels: Uint32Array, ask: HolesAsk, b: Behinds): void
 }
 
 /** The holes and all that is theirs: of each what is behind it, its disc, what is before it; the smallest first. `ready`: lays a body's ring as it was made ahead (`mass-rings-helper.ts`), where it was. */
-export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: HolesAsk, shown: readonly Shown[], ready: ((id: number) => boolean) | null = null): void {
+export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: HolesAsk, shown: readonly Shown[], ready: ((id: number) => Later | null) | null = null): void {
   if (!ONE_HOLE.on) return;
   const { w, h } = ask;
   for (const one of [...shown].sort((a, b) => a.mass - b.mass)) {
     DOTS.n = 0;
     Object.assign(CLIP, ask.ws === 0 && ask.hs === 0 ? { w, h } : { w: 0, h: 0 });
-    if (ready === null || !ready(one.id)) for (const ring of one.rings) ringOf(cycle, ask, ring);
+    const later = ready === null ? null : ready(one.id);
+    if (later !== null) inkLater(ask, later);
+    else for (const ring of one.rings) ringOf(cycle, ask, ring);
     CLIP.w = 0;
     const { x, y, r } = one.discs[0];
     // (As far as anything of it reaches: its beams, and what is falling to it.)

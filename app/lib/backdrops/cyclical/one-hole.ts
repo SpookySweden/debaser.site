@@ -217,7 +217,22 @@ const HEAT = Uint32Array.from({ length: 65 }, (_, n) => {
   return mix(pixel(a[1], a[2], a[3]), pixel(b[1], b[2], b[3]), (v - a[0]) / (b[0] - a[0]));
 });
 /** A thing's own colour, giving way to the glow of its heat (0 to 1) as it is `pressed`: near a hole that is hungry it gives way too, but to a dull red. */
-export const heated = (ink: number, heat: number, pressed = heat): number => mix(ink, HEAT[Math.round(64 * c01(heat))], soft(pressed * 3.2));
+export function heated(ink: number, heat: number, pressed = heat): number {
+  const step = Math.round(64 * c01(heat));
+  const gives = soft(pressed * 3.2);
+  if (!LATER.on || gives >= 1) return mix(ink, HEAT[step], gives);
+  LATER.code.push(ink);
+  LATER.heat.push(step);
+  LATER.share.push(gives);
+  return LATER.from + LATER.code.length - 1;
+}
+/**
+ * Inks left open, for the helper that works a ring out beside the picture (`mass-rings-hand.ts`): a galaxy's own colour now is known to the picture alone, so that what is laid never has a colour that is old. With it `on` a galaxy's inks are
+ * no inks but which they are (galaxy x 4, and which of its three), and `heated` keeps what it would have mixed: that ink, the step of the heat, how far it gives way to it. Either is under `done`, where every true ink is.
+ */
+export const LATER = { on: false, from: 0x01000000, done: 0xff000000, code: [] as number[], heat: [] as number[], share: [] as number[] };
+export type Later = { readonly code: Uint32Array; readonly heat: Uint8Array; readonly share: Float64Array };
+export const heatedLater = (ink: number, { heat, share }: Later, n: number): number => mix(ink, HEAT[heat[n]], share[n]);
 /**
  * The stars of one galaxy at `now` (seconds), laid into `DOTS`: `cycle`, the seconds a cycle has (a dot's life is a share of it). `each`: draw only every
  * star whose luck is under this (a small hole shows fewer).

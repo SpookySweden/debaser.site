@@ -5,5 +5,5 @@ const scope = self as unknown as { onmessage: ((e: MessageEvent<RingsAsked>) => 
 const hand = ringsHand();
 scope.onmessage = (e) => {
   const made = hand(e.data);
-  scope.postMessage(made, [made.x.buffer, made.y.buffer, made.z.buffer, made.light.buffer, made.ink.buffer] as ArrayBuffer[]);
+  scope.postMessage(made, [made.x.buffer, made.y.buffer, made.z.buffer, made.light.buffer, made.ink.buffer, made.code.buffer, made.heat.buffer, made.share.buffer] as ArrayBuffer[]);
 };

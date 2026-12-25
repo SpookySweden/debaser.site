@@ -3,7 +3,7 @@
  * ready is taken, and where nothing is, or not of near enough a moment, the picture works its rings out itself (`one-hole-map.ts`, `drawBodies`), as everywhere there is no thread. The line that starts it is in `mass-rings-boot.ts`.
  */
 import type { RingsAsked, RingsMade } from './mass-rings-hand';
-import { DOTS } from './one-hole';
+import { DOTS, type Later } from './one-hole';
 
 /** Where the thread is started from (`mass-rings-boot.ts` fills it in; a check puts its own there); the switch. */
 export const ringsThread: { start: (() => Worker) | null; on: boolean } = { start: null, on: true };
@@ -96,15 +96,15 @@ export function askRings(whose: object, key: string, what: Omit<RingsAsked, 'id'
     lost();
   }
 }
-/** Lays the dots of body `id`'s ring into `DOTS` (which are empty); false: it is not among them. */
-export type RingsReady = (id: number) => boolean;
-/** The rings made for `whose` map, if they are of this look (`key`) and of a moment no farther than `within` from `f`. */
-export function ringsReady(whose: object, key: string, f: number, within: number): RingsReady | null {
-  if (made === null || made.whose !== whose || made.key !== key || Math.abs(made.f - f) > within) return null;
+/** Lays the dots of body `id`'s ring into `DOTS` (which are empty), and gives what the inks left open are made of; null: it is not among them. */
+export type RingsReady = (id: number) => Later | null;
+/** The rings made for `whose` map, if they are of this look (`key`), of a moment no more than `within` before `f` and `ahead` after it, and of a later one than `after`, the last that was shown: nothing stands still or goes back. */
+export function ringsReady(whose: object, key: string, f: number, within: number, ahead: number, after: number): RingsReady | null {
+  if (made === null || made.whose !== whose || made.key !== key || f - made.f > within || made.f - f > ahead || made.f <= after) return null;
   const { rings, at } = made;
   return (id) => {
     const k = at.get(id);
-    if (k === undefined || rings.of === null) return false;
+    if (k === undefined || rings.of === null) return null;
     const [from, many] = [rings.of[k + 1], rings.of[k + 2]];
     if (many > DOTS.x.length) Object.assign(DOTS, { x: new Float64Array(many), y: new Float64Array(many), z: new Float32Array(many), light: new Float32Array(many), ink: new Uint32Array(many), who: new Int32Array(many) });
     DOTS.x.set(rings.x.subarray(from, from + many));
@@ -113,9 +113,11 @@ export function ringsReady(whose: object, key: string, f: number, within: number
     DOTS.light.set(rings.light.subarray(from, from + many));
     DOTS.ink.set(rings.ink.subarray(from, from + many));
     DOTS.n = many;
-    return true;
+    return rings;
   };
 }
+/** The moment they are of. */
+export const ringsMoment = (): number => made?.f ?? -1;
 /** Ends the helper (the checks). */
 export function endRings(): void {
   stop();

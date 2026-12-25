@@ -5,9 +5,9 @@ import { ease, STILL_FROM } from './cycle';
 import { BY_HOLE, DRAWN, fallen, MASS, massDate, massFar } from './drawing-in';
 import { dotsBy, dustBy, type DustAsk } from './mass-dust';
 import { toneOf } from './mass-dust-hand';
-import { askDust, dustFree, dustReady } from './mass-dust-helper';
+import { askDust, dustFree, dustMoment, dustReady } from './mass-dust-helper';
 import { markOf } from './mass-rings-hand';
-import { askRings, ringsFree, ringsReady, type RingsReady } from './mass-rings-helper';
+import { askRings, ringsFree, ringsMoment, ringsReady, type RingsReady } from './mass-rings-helper';
 import { tiltOfHole } from './hole-look';
 import { ONE_HOLE } from './one-hole';
 import { addBehind, bendRound, drawBodies, fallingAt, isBehind, layBehinds, type HolesAsk } from './one-hole-map';
@@ -112,8 +112,8 @@ function rowsOf(now: Now, h: number): number {
 
 /* ---------------------------------------------------------------- the dust */
 
-/** `own`: the layer was made here, and not long ago (not by the helper). */
-type Dust = { own: boolean; key: string; f: number; part: number; parts: number; sum: Float32Array; layer: Uint32Array };
+/** `own`: the layer was made here, and not long ago (not by the helper). `shown`: the moment it is of. */
+type Dust = { own: boolean; key: string; f: number; goes: number; shown: number; part: number; parts: number; sum: Float32Array; layer: Uint32Array };
 const DUSTS = new WeakMap<Cycle, Dust>();
 /** What is asked of the kernel for the dust at `now` (its falls are in `falls`): but for which of the grains. */
 function askOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, rows: number): Omit<DustAsk, 'part' | 'parts'> {
@@ -135,13 +135,15 @@ function tonesOf(now: Now, w: number, inks: Inks): Uint32Array {
 const NEAR_ENOUGH = 1.6;
 /** Where the dust goes so slowly that it is counted here in more parts than this, there is little to help with. */
 const HELPED = 3;
+/** So much of a picture's step may it be ahead of the picture: the next one, made here, would else step back. (What is asked for is the shorter of the last two steps on: after a picture that took long the next is as ever.) */
+const AHEAD = 0.5;
 /**
  * The dust of the map and its copies, counted a cell each, then dots of its blue in four tones: a share of the grains a picture while time creeps, all of them after a jump. Where time goes quicker than that, a helper thread makes the
  * next picture's while this one is drawn (`mass-dust-helper.ts`; `nowAt`: the law at another moment); what is not ready is made here.
  */
 function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, rows: number, inks: Inks, whole: boolean, nowAt: (f: number) => Now): Uint32Array {
   let dust = DUSTS.get(cycle);
-  if (dust === undefined || dust.sum.length !== w * h) DUSTS.set(cycle, (dust = { own: false, key: '', f: -1, part: 0, parts: 1, sum: new Float32Array(w * h), layer: new Uint32Array(w * h) }));
+  if (dust === undefined || dust.sum.length !== w * h) DUSTS.set(cycle, (dust = { own: false, key: '', f: -1, goes: 0, shown: -1, part: 0, parts: 1, sum: new Float32Array(w * h), layer: new Uint32Array(w * h) }));
   const key = `${inks.key} ${now.s} ${now.down}`;
   const { goo } = cycle;
   // (No more parts than leave the grains within a cell of where they are.)
@@ -149,13 +151,15 @@ function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, 
   const goes = now.f - dust.f;
   const creep = goes * far;
   const jumped = whole || dust.key !== key || !(creep >= 0) || creep > 8;
-  if (jumped) Object.assign(dust, { key, part: 0, parts: 1 });
+  if (jumped) Object.assign(dust, { key, shown: -1, part: 0, parts: 1 });
   else if (dust.part === 0) dust.parts = Math.max(1, Math.min(8, Math.floor(1 / Math.max(1e-3, creep))));
-  dust.f = now.f;
+  const step = Math.min(goes, dust.goes > 0 ? dust.goes : goes);
+  Object.assign(dust, { f: now.f, goes });
   const full = (5 * goo.n) / (H * now.s * now.s);
   if (!jumped && dust.parts <= HELPED && creep > 0) {
-    const ready = dustReady(dust, key, now.f, NEAR_ENOUGH / far);
-    const next = now.f + goes;
+    const ready = dustReady(dust, key, now.f, NEAR_ENOUGH / far, AHEAD * goes, dust.shown);
+    const moment = dustMoment();
+    const next = now.f + step;
     if (next < STILL_FROM && dustFree()) {
       const then = nowAt(next);
       [falls, fallsNext] = [fallsNext, falls];
@@ -164,7 +168,7 @@ function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, 
       [falls, fallsNext] = [fallsNext, falls];
     }
     if (ready !== null) {
-      Object.assign(dust, { own: false, part: 0 });
+      Object.assign(dust, { own: false, shown: moment, part: 0 });
       return ready;
     }
   }
@@ -195,6 +199,7 @@ function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, 
   dust.part += 1;
   if (dust.part < dust.parts) return dust.layer;
   dust.part = 0;
+  dust.shown = now.f;
   const { layer } = dust;
   const tones = tonesOf(now, w, inks);
   if (dotsBy(dust, w, h, full, tones, BAYER, (v, step) => toneOf(v, step, full), layer)) return layer;
@@ -204,6 +209,9 @@ function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, 
   }
   return layer;
 }
+
+/** The moment the dust in the picture last drawn was of: for the check. */
+export const dustSeen = (cycle: Cycle): number => DUSTS.get(cycle)?.shown ?? -1;
 
 /* ---------------------------------------------------------------- its inks */
 
@@ -385,18 +393,8 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
   }
 }
 
-/** Every galaxy's ink at `f`, for the helper: all of them at first and after a leap in time (more than a dozen pictures, `goes` each), then a sixteenth of them a picture (they change little by little). */
-const INKS = { of: null as Cycle | null, f: -1, list: new Uint32Array(0), part: 0 };
-function inkList(cycle: Cycle, ink: (i: number) => number, f: number, goes: number): Uint32Array {
-  const all = INKS.of !== cycle || Math.abs(f - INKS.f) > 12 * goes;
-  if (INKS.of !== cycle) Object.assign(INKS, { of: cycle, list: new Uint32Array(cycle.matter.n), part: 0 });
-  INKS.f = f;
-  for (let i = all ? 0 : INKS.part; i < cycle.matter.n; i += all ? 1 : 16) INKS.list[i] = ink(i);
-  INKS.part = (INKS.part + 1) % 16;
-  return INKS.list;
-}
-/** The rings of the picture before, by its moment and its look: from what the next one's is told. */
-const RINGS = { of: null as Cycle | null, f: -1, key: '' };
+/** The rings of the picture before, by its moment and its look: from what the next one's is told; and the moment they were of (`shown`). */
+const RINGS = { of: null as Cycle | null, f: -1, goes: 0, key: '', shown: -1 };
 /**
  * The rings of this picture as the second helper thread made them while the last one was drawn (`mass-rings-helper.ts`), or null: then they are worked out here. And the next picture's are asked for. Only of the whole map, where every
  * galaxy is as big as the others (near by they have shapes of their own), and while time goes on evenly.
@@ -406,19 +404,23 @@ function ringsAhead(cycle: Cycle & HolePlaces, now: Now, w: number, h: number, v
   const { holes, helped } = ask;
   const key = [w, h, view.s, view.ox, view.oy, ground, zoom, helped.cells, helped.apart].join(' ');
   const goes = RINGS.of === cycle && RINGS.key === key ? now.f - RINGS.f : 0;
-  Object.assign(RINGS, { of: cycle, f: now.f, key });
+  const { shown } = RINGS;
+  const step = Math.min(goes, RINGS.goes > 0 ? RINGS.goes : goes);
+  Object.assign(RINGS, { of: cycle, f: now.f, goes, key, shown: now.f });
   const far = 60 * 0.6 * now.s;
   if (!(goes > 0) || goes * far > 4) return null;
-  const next = now.f + goes;
+  const next = now.f + step;
   if (next < LAST_SWALLOW && ringsFree()) {
     const one: number[] = [];
     for (let i = 0; i < cycle.matter.n; i += 1) if (holes.one(i)) one.push(i);
     askRings(cycle, key, {
       u: cycle.u, n: cycle.n, made: helped.made, laws: { mass: { ...MASS }, drawn: { ...DRAWN } }, mark: markOf(cycle), f: next, w, h, view, zoom, minutes: holes.minutes, ground, cells: helped.cells, apart: helped.apart,
-      size: holes.size(0), one: Int32Array.from(one), inks: inkList(cycle, holes.ink, now.f, goes),
+      size: holes.size(0), one: Int32Array.from(one),
     });
   }
-  return ringsReady(cycle, key, now.f, NEAR_ENOUGH / far);
+  const ready = ringsReady(cycle, key, now.f, NEAR_ENOUGH / far, AHEAD * goes, shown);
+  if (ready !== null) RINGS.shown = ringsMoment();
+  return ready;
 }
 
 type Lay = (x: number, y: number, ink: number, a?: number) => void;
