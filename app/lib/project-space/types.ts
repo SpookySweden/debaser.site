@@ -112,7 +112,7 @@ export type ProjectCrew = {
 
 /** A row's words, and on a picture shelf the picture it is filed with (given when it is added, never changed after). */
 /** `lane` is given when a card is made (a move changes it afterwards); `assignee` left out keeps whom it is for. */
-export type ItemInput = { title: string; body: string; url: string; picture?: FiledPicture; lane?: Lane; assignee?: string | null };
+export type ItemInput = { title: string; body: string; url: string; picture?: FiledPicture; lane?: Lane | null; assignee?: string | null };
 
 /** A picture already filed under the project: where it and its small copy are. */
 export type FiledPicture = { file: string; thumb: string };

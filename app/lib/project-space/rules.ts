@@ -201,10 +201,10 @@ export function cleanItem(shelf: ShelfId, input: ItemInput): Checked<ItemInput> 
   if (title.length > LIMITS.title) return no(`A TITLE IS ${LIMITS.title} LETTERS AT MOST.`);
   if (body.length > LIMITS.body) return no(`THE WRITING IS ${LIMITS.body} LETTERS AT MOST.`);
   if (shelf !== 'board') return { ok: true, value: { title, body, url: '' } };
-  if (input.lane !== undefined && !isLane(input.lane)) return no('PICK A COLUMN.');
+  if (input.lane != null && !isLane(input.lane)) return no('PICK A COLUMN.');
   const value: ItemInput = { title, body, url: '' };
   // Only what was given: a card's new words must not move it, or take it off somebody.
-  if (input.lane !== undefined) value.lane = input.lane;
+  if (input.lane != null) value.lane = input.lane;
   if (input.assignee !== undefined) value.assignee = input.assignee || null;
   return { ok: true, value };
 }
