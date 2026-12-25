@@ -84,7 +84,7 @@ void main() {
     cWide = px / max(0.02, abs(slope)); m = cMap(w, px); float u = (alt - m.y) / m.z, reach = min(1.0, m.x * 1.6 - 0.095); /* (No cloud reaches higher than that: a line over clouds.ts reachOf.) */
     if (slope < -0.05 && u > reach) { float next = min((u - reach) * m.z * uCHow.z / -slope, 2.0 / (uCHalf[on_map] * ${MAP}.0)); if (next > least) { t += next; was = max(was, t - 150.0); vWas = -0.2; continue; } }
     if (slope > 0.05 && u < 0.0) { t += min(-u * m.z * uCHow.z / slope + 5.0, 16.0 / (uCHalf[on_map] * ${MAP}.0)); was = max(was, t - 60.0); vWas = -0.2; continue; } /* (And from below up to its floor.) */
-    vec3 o = d * t; float v = cIn(o, h, m, px, true); if (t < 600.0) v -= opens(o, alt * (uCHow.z - 1.0) / r); looks += 1; if (v > 0.0) { on = t; vOn = v; break; } was = t; vWas = v; beside = v > -0.12; float late = float(looks) / float(uLooks);
+    vec3 o = d * t; float v = cIn(o, h, m, px, true); if (t < 600.0) v -= opens(o, alt * (uCHow.z - 1.0) / r); looks += 1; if (v > 0.0) { on = t; vOn = v; break; } was = t; vWas = v; beside = v > -0.29; /* (Then the free air is too short to be worth asking.) */ float late = float(looks) / float(uLooks);
     t += min(max(max(uFine * t, uFine * 2500.0) * mix(1.0, 10.0, late * late * late) * clamp(-v * 10.0, 0.4, 1.5), min(-v - 0.06, 0.6) * ${HEAP * 0.35}.0), 500.0 * uCHow.z / max(1e-4, abs(slope)));
   }
   /* (Where the looks end while it brushes along a cloud, there is cloud: a hole there would be a crumb of land in the middle of it.) */
@@ -113,13 +113,19 @@ export const aheadF = (dome: boolean): string => `${HEAD}${CLOUD_BODY}${dome ? D
 in vec2 vAt; out vec4 oC; uniform vec4 uSee; uniform mat3 uWay; uniform vec2 uGrown; /* what part of the last block lies past the picture's edge, as a stretch of it */
 float eyeUp; ${SHELL}
 void main() {
-  vec2 at = (vAt + 1.0) * uGrown - 1.0; vec3 look = ${dome ? `domeWay(gl_FragCoord.xy * ${BLOCK}.0 / ${DOME}.0)` : 'uWay * vec3(at.x * uSee.x, -at.y * uSee.y, 1.0)'}; vec3 d = uCTurn * normalize(look); eyeUp = dot(d, uCEye) / uCHow.y; float wide = uCHow.w * ${(BLOCK * 0.7072 + 0.8).toFixed(2)};
+  vec2 at = (vAt + 1.0) * uGrown - 1.0; vec3 look = ${dome ? `domeWay(gl_FragCoord.xy * ${BLOCK}.0 / ${DOME}.0)` : 'uWay * vec3(at.x * uSee.x, -at.y * uSee.y, 1.0)'}; vec3 d = uCTurn * normalize(look); eyeUp = dot(d, uCEye) / uCHow.y; float wide = uCHow.w * ${(BLOCK * 0.7072 + 0.8).toFixed(2)}, own = ${dome ? 'wide' : 'uCHow.w * 2.2'}; /* (own: as far as a block's outermost look is off its middle, and no more.) */
   oC = vec4(2e9, 1e9, 0, 0); float far = sqrt(max(0.0, 2.0 * ${R} * uCHow.x + uCHow.x * uCHow.x)) + sqrt(2.0 * ${R} * uCShell.y * uCHow.z), more = wide * far; vec2 hi = shell(uCShell.y * uCHow.z + more); if (hi.x > hi.y || hi.y <= 0.0) return;
   float t = max(hi.x, 1.0), end = hi.y; vec2 lo = shell(uCShell.x * uCHow.z - more); if (lo.x < lo.y && lo.x > 0.0) end = min(end, lo.x); vec2 sea = shell(-more); if (sea.x < sea.y && sea.x > 0.0) end = min(end, sea.x);
-  float first = -1.0, last = 0.0; int k = 0; for (; k < 64 && t < end; k += 1) {
-    vec3 o = d * t; vec2 h = cHigh(o); float slope = (uCHow.y * eyeUp + t) / h.y, r = wide * t, rises = slope / uCHow.z, q = sqrt(1.0 - slope * slope + rises * rises); cWide = uCHow.w * t / max(0.02, abs(slope)); float free = cFree(cWhere(o, h.y), h.x / uCHow.z) - r;
-    if (free > max(40.0, 0.004 * t)) { t += free / (q + wide); continue; } if (first < 0.0) first = t; t += max(400.0, 0.03 * t); last = t + 0.03 * t; }
-  if (k >= 64 && t < end) { if (first < 0.0) first = t; last = end; } if (first >= 0.0) oC = vec4(first, min(last, end), 0, 0);
+  float first = -1.0, last = 0.0, run = -1.0; int k = 0; for (; k < 64 && t < end; k += 1) {
+    vec3 o = d * t; vec2 h = cHigh(o); float slope = (uCHow.y * eyeUp + t) / h.y, r = wide * t, rises = slope / uCHow.z, q = sqrt(1.0 - slope * slope + rises * rises); cWide = uCHow.w * t / max(0.02, abs(slope)); vec3 w = cWhere(o, h.y); float alt = h.x / uCHow.z, free = cFree(w, alt) - r;
+    if (free > max(40.0, 0.004 * t)) { t += free / (q + wide); run = -1.0; continue; } if (run < 0.0) run = t;
+    /* CLOSE BY, where the free air is too coarse, the two greatest lumps are asked: the smaller ones make cloud only where these are over -0.084 (cLumps), and they change by some 0.0002 a metre at the most (twice that is told), and as much as a look comes down to where lumps are fewer. */
+    vec3 m = cMap(w, uCHow.w * t); float tall = m.z * (0.25 + 0.75 * min(1.0, m.x * 1.25)), high = sqrt(max(0.0, (alt - m.y) / tall - 0.25)); vec2 n = textureLod(uCLump, uCLumpAt + o / ${L} - alt * (uCHow.z - 1.0) / h.y * (uCEye + o) / ${L}, max(0.0, log2(uCHow.w * t * ${(LUMP / (HEAP * ROUND_IN)).toFixed(6)}))).xy - 0.5;
+    float deep = 0.5 + 1.8 / 2.77 * dot(n, vec2(1.0, 0.64) * smoothstep(4.0, 8.0, vec2(${HEAP}.0, ${HEAP / 2}.0) / (uCHow.w * t))) - (1.0 - m.x + ${THINS} * high * high * high); free = ((-0.084 - deep) / (0.0004 + ${1.5 * THINS} * high * max(0.0, -slope) / (tall * uCHow.z)) - own * t) / (1.0 + own);
+    if (free > max(25.0, 0.01 * t)) { t += free; continue; }
+    /* (A cell that begins elsewhere looks at other places, and finds the same edge a little beside: so only where that saves some eighteen looks, and from afar more.) */
+    if (first < 0.0) first = t - run > max(600.0, max(0.36, 3e-5 * t) * t) ? t : run; if (deep > 0.0) { last = end; break; } t += max(400.0, 0.03 * t); last = t + 0.03 * t; }
+  if (k >= 64 && t < end) { if (first < 0.0) first = run < 0.0 ? t : run; last = end; } if (first >= 0.0) oC = vec4(first, min(last, end), 0, 0);
 }`;
 /** The kept sky into the picture: each cell takes the one of the sky's it looks at, whole, with how far off it lies. */
 export const domeF = `${HEAD}${DOME_WORDS}in vec2 vAt; out vec4 oC; uniform vec4 uSee; uniform mat3 uWay; uniform sampler2D uSky; uniform highp sampler2D uFar;
