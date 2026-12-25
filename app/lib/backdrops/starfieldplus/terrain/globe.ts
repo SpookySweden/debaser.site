@@ -2199,7 +2199,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     return (pathInks[n] ??= evening || v.inks !== undefined ? paths2 : paths2.map((c) => beforeTwo(c, n / SIDES)));
   };
   /** Whether the light on the sea at a sample is the second sun's: the more of its side is that one's than level water there has. */
-  const secondPath = (s: number): boolean => two && sSide[s] > sLevel[s] + (1 - sLevel[s]) * 0.15;
+  // (Of the light the haze leaves there: both shares are less by it, and far out on the water none was the second's.)
+  const secondPath = (s: number): boolean => two && sSide[s] > sLevel[s] + ((farHaze > 0 ? 1 - sPart[s] : 1) - sLevel[s]) * 0.15;
   // SECOND SUNS 4: the light that is left as the suns sink (`nightlight.ts`): asked for once any ground in the picture may be in it.
   const darkens = read && covered && v.inks === undefined && muCam < EVEN_FROM + 0.2;
   // (SECOND SUNS 7: under the evening's sky the live ground's slopes have a side by night only from a light that stands there: how much of that is in.)
@@ -3805,8 +3806,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
 
   /** SECOND SUNS: the second sun's share of the light at a sample: its slope's, or level where a cloud lies over it. */
   const sideAt = (s: number): number => {
-    if (weather === null) return sSide[s];
-    if (sCloud[s] > 0) return sLevel[s];
+    if (weather !== null && sCloud[s] > 0) return sLevel[s];
     // (In a cloud's shadow what is left is the other sun's. Visitors' ground has none: `cast`.)
     if (cast === null) return sSide[s];
     const shade = sShade[s];

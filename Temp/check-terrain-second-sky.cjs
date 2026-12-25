@@ -21,6 +21,8 @@ const PLANTS = [
   { n: 6, red: 'PATH', what: "the second's path in the first one's colour", at: [[G, '    [paths2[0], paths2[1], paths2[2]] = ', '    void ']] },
   { n: 7, red: 'PATH', what: "the second's path by the first one's height", at: [[G, '(Math.max(0, mu2 - dip) + 0.025)', '(Math.max(0, mu1 - dip) + 0.025)'], [G, 'Math.max(0, (mu2 - dip) / 0.42)', 'Math.max(0, (mu1 - dip) / 0.42)']] },
   { n: 11, red: 'RINGS', what: 'a part of each step flat, as it was', at: [['sunair.ts', 'const SOFT = 1;', 'const SOFT = 0.6;']] },
+  { n: 12, red: 'PATH', what: 'far out in the haze the path is the first one’s', at: [[G, '((farHaze > 0 ? 1 - sPart[s] : 1) - sLevel[s]) * 0.15', '(1 - sLevel[s]) * 0.15']] },
+  { n: 13, red: 'SHADOW', what: 'its colour gone from the shadow close to the ground', at: [[G, '    if (cast === null) return sSide[s];', '    if (cast === null || weather === null) return sSide[s];']] },
   { n: 8, red: 'SHADOW', what: 'a shadow only darkens', at: [[G, 'return shade > SHADOW_FROM && sMu[s] > 0 ?', 'return shade > 99 ?']] },
   { n: 9, red: 'SHADOW', what: "the shadow takes the dimmer one's light", at: [[T, 'const [a, b] = lit1 >= lit2 ? [(1 - side) * left, side]', 'const [a, b] = lit1 < lit2 ? [(1 - side) * left, side]']] },
 ];
@@ -88,10 +90,11 @@ if (process.argv.includes('--plants')) {
   }
   if (wants('PATH')) {
     // (The light on the water under it: the brightest cells there.)
-    const path = (px) => { const c = []; for (let y = Math.floor(0.68 * H); y < H; y += 1) for (let x = Math.floor(0.72 * W); x < 0.9 * W; x += 1) { const p = [0, 8, 16].map((k) => (px[y * W + x] >>> k) & 255); c.push(p); } return c.sort((a, b) => lum(b) - lum(a)).slice(0, 25).reduce((s, p) => s.map((v, k) => v + p[k] / 25), [0, 0, 0]); };
+    const path = (px, from = 0.68, to = 1) => { const c = []; for (let y = Math.floor(from * H); y < to * H; y += 1) for (let x = Math.floor(0.72 * W); x < 0.9 * W; x += 1) { const p = [0, 8, 16].map((k) => (px[y * W + x] >>> k) & 255); c.push(p); } return c.sort((a, b) => lum(b) - lum(a)).slice(0, 25).reduce((s, p) => s.map((v, k) => v + p[k] / 25), [0, 0, 0]); };
     const low = { at: [4, 30], of: RED, lit: 0.5 };
-    const [down, up, white] = [path(shot({ at: [-7, -26], of: WHITE }, low)), path(shot({ at: [30, -100], of: WHITE }, low)), path(shot({ at: [-7, -26], of: RED }, { at: [18, 30], of: WHITE, lit: 0.5 }))];
-    claim('PATH', down[0] - down[2] > 45 && up[0] - up[2] > 25 && white[0] - white[2] < 40, `a red sun 4 degrees up lays ${say(down)} with the first down, ${say(up)} with it up; a white one at 18 degrees over a red one gone down ${say(white)}`);
+    const over = shot({ at: [-7, -26], of: RED }, { at: [18, 30], of: WHITE, lit: 0.5 }), far = path(over, 0.55, 0.62);
+    const [down, up, white] = [path(shot({ at: [-7, -26], of: WHITE }, low)), path(shot({ at: [30, -100], of: WHITE }, low)), path(over)];
+    claim('PATH', down[0] - down[2] > 45 && up[0] - up[2] > 25 && white[0] - white[2] < 40 && far[0] - far[2] < 40, `a red sun 4 degrees up lays ${say(down)} with the first down, ${say(up)} with it up; a white one at 18 degrees over a red one gone down ${say(white)}, and far out in the haze ${say(far)}`);
   }
   if (wants('RINGS')) {
     // (Alone in the sky, 7 degrees up: along a level line out from it, pieces four cells square, where the light still falls off: how many are in one tone of the glow, the sky's own two apart.)
@@ -116,7 +119,7 @@ if (process.argv.includes('--plants')) {
     claim('SHADOW', more > 0.6 && less < 0.2 && none === 0 && Math.abs(even - 0.4) < 1e-6, `the second's share of the light, 0.4 in the open: ${more.toFixed(2)} in the brighter first's shadow, ${less.toFixed(2)} in its own; ${none} where it has none, ${even.toFixed(2)} by two as bright`);
     // In the picture, from higher up: the cells a cloud's shadow is on against the same ground under a clear sky.
     const from = { away: 1.05, user: 0, kind: 'ocean' }, A = { at: [30, 60], of: WHITE }, B = { at: [30, -60], of: RED, lit: 0.6 };
-    const hue = (second) => {
+    const hue = (second, from) => {
       const [clear, cloudy] = [shot(A, second, from), shot(A, second, { ...from, clouds: true })], sum = [0, 0, 0, 0];
       let n = 0;
       for (let i = 0; i < W * H; i += 1) {
@@ -128,9 +131,10 @@ if (process.argv.includes('--plants')) {
       return { n, by: (sum[2] / sum[3]) / (sum[0] / sum[1]) };
     };
     L.FIN.READ.on = true;
-    const [one, two] = [hue(null), hue(B)];
+    const stood = { ...from, away: 1.012 };
+    const [one, two, one2, two2] = [hue(null, from), hue(B, from), hue(null, stood), hue(B, stood)];
     L.FIN.READ.on = false;
-    claim('SHADOW', one.n > 150 && two.n > 150 && two.by > one.by + 0.04, `red against blue in the clouds' shadows, over the same in the open: ${one.by.toFixed(3)} by one sun (${one.n} cells), ${two.by.toFixed(3)} by two (${two.n})`);
+    claim('SHADOW', one.n > 150 && two.n > 150 && two.by > one.by + 0.04 && one2.n > 100 && two2.n > 100 && two2.by > one2.by + 0.03, `red against blue in the clouds' shadows, over the same in the open: ${one.by.toFixed(3)} by one sun (${one.n} cells), ${two.by.toFixed(3)} by two (${two.n}); close to the ground ${one2.by.toFixed(3)} (${one2.n}) and ${two2.by.toFixed(3)} (${two2.n})`);
   }
   console.log(failed === 0 ? 'check-terrain-second-sky: ok' : `check-terrain-second-sky: ${failed} failed`);
   process.exit(failed === 0 ? 0 : 1);
