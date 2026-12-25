@@ -10,7 +10,7 @@ import { D, H, pow, tileOf, TILE, W, type Tile } from './web-zoom-law';
  */
 
 type V3 = readonly [number, number, number];
-export type ZoomKernel = Record<'waves' | 'bands' | 'slopes' | 'drift' | 'reach' | 'laid' | 'tamed' | 'pushes' | 'pushed' | 'flows' | 'meets' | 'reread' | 'ripple' | 'cast' | 'spread' | 'carry' | 'weave' | 'strew', (...a: number[]) => number>;
+export type ZoomKernel = Record<'waves' | 'bands' | 'slopes' | 'drift' | 'reach' | 'laid' | 'tamed' | 'pushes' | 'pushed' | 'meets' | 'reread' | 'ripple' | 'cast' | 'spread' | 'weft' | 'sought' | 'sown' | 'carrier_size', (...a: number[]) => number>;
 
 export type Room = { memory: WebAssembly.Memory; run: ZoomKernel; /** Room for so many bytes, at a sixteenth; and back to where it was. */ take: (bytes: number) => number; mark: () => number; back: (to: number) => void; most: () => number };
 export function newRoom(pages = 2048): Room {
@@ -43,10 +43,8 @@ export const growths = (top: number): number[] => Array.from({ length: FALL.step
 type Dim = readonly [number, number, number];
 /** What a run leaves for a finer one at a step: its push's potential, without what is finer than its squares. */
 type Low = { at: Float32Array; from: V3; cell: number };
-/** Parents of a run that are split alike: which, and into how many each way. Where matter lies thin its cloth is dealt out finer (`dealt`). */
-export type Part = { /** Its first parent and how many. */ of: number; n: number; r: number; /** Its first dot. */ at: number; /** How wide a dot of it is. */ d: number };
 /** One run. A dot is a `r`th of a parent each way; `q`: the parents, whole numbers on the lattice of parents. `middle`: what its dots' places are counted from. */
-export type Run = { parts: Part[]; d: number; r: number; q: Int32Array; count: number; middle: V3; dots: Float32Array; /** The same a step of growth further on (`ahead`); without one, `dots` itself. */ on: Float32Array; /** How they move there, so that the run can go on (`further`), and how many steps it has gone. */ go: Float32Array | null; steps: number; low: Low[]; dim: Dim; fine: number; /** So many parents end within the ball. */ sure: number; /** Null: this is the whole block, which goes round. */ above: true | null; beside: Int32Array | null; ms: number };
+export type Run = { d: number; r: number; q: Int32Array; count: number; middle: V3; dots: Float32Array; /** The same a step of growth further on (`ahead`); without one, `dots` itself. */ on: Float32Array; /** How they move there, so that the run can go on (`further`), and how many steps it has gone. */ go: Float32Array | null; steps: number; low: Low[]; dim: Dim; /** So many parents end within the ball. */ sure: number; /** Null: this is the whole block, which goes round. */ above: true | null; beside: Int32Array | null; ms: number };
 
 const tables = new Map<number, Float32Array>();
 const tableOf = (n: number): Float32Array => {
@@ -149,19 +147,6 @@ function boxOf(f: Float32Array, at: number, count: number): { low: number[]; hig
   return { low, high };
 }
 
-/** The box most of the dots that end within lie in, whatever part they are of: all but a share `but` of the outermost each way. */
-function mostOf(f: Float32Array, at: number, parts: readonly Part[], many: readonly number[], but: number): { low: number[]; high: number[] } {
-  const step = Math.max(1, Math.floor(many.reduce((a, b) => a + b, 0) / 60000));
-  const low: number[] = [];
-  const high: number[] = [];
-  for (let c = 0; c < 3; c += 1) {
-    const some = Float32Array.from(parts.flatMap((p, k) => Array.from({ length: Math.floor(many[k] / step) }, (_, i) => f[at / 4 + (p.at + i * step) * 4 + c]))).sort();
-    low.push(some[Math.floor(some.length * but)]);
-    high.push(some[Math.ceil(some.length * (1 - but)) - 1]);
-  }
-  return { low, high };
-}
-
 /** How thick matter lies, all but the thinnest `FALL.part` of it (by weight), in the squares it is laid into. */
 function thickOf(f: Float32Array, at: number, cells: number): number {
   const steps = new Float64Array(256);
@@ -178,18 +163,14 @@ function thickOf(f: Float32Array, at: number, cells: number): number {
   return pow(2, i / 8 - 8);
 }
 /** One run through all growths. `above`: the coarser one, already run; null: the whole block. */
-export function fall(law: Law, { q, d, r, middle, dim, sure, split, held }: { q: Int32Array; d: number; r: number; middle: V3; dim: Dim; /** So many parents end within: the mesh follows them. */ sure: number; /** In parts of their own fineness: so many parents, each way so many, and how many of them end within. */ split?: readonly { n: number; r: number; sure: number }[]; /** A second mesh of `dim` in the first, about what is dealt out `of` ways and finer, the hollows' own matter, which begins close together and only spreads; both boxes leave a share `but` of the outermost out each way. */ held?: { dim: Dim; but: number; of: number } }, above: Run | null, top: number | readonly number[], onward = true, ahead = 0, begun: Run | null = null): Run {
+export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; d: number; r: number; middle: V3; dim: Dim; /** So many parents end within: the mesh follows them. */ sure: number }, above: Run | null, top: number | readonly number[], onward = true, ahead = 0, begun: Run | null = null): Run {
   const t0 = performance.now();
   const room = law.kernel;
   const { run } = room;
   const mark = room.mark();
   const parents = q.length / 3;
-  const parts: Part[] = [];
-  let count = 0;
-  for (const p of split ?? [{ n: parents, r, sure }]) {
-    parts.push({ of: parts.reduce((a, b) => a + b.n, 0), n: p.n, r: p.r, at: count, d: (d * r) / p.r });
-    count += p.n * p.r * p.r * p.r;
-  }
+  const count = parents * r * r * r;
+  const cells = dim[0] * dim[1] * dim[2];
   const at = room.take(count * 16);
   const go = room.take(count * 16);
   const F = (): Float32Array => new Float32Array(room.memory.buffer);
@@ -201,11 +182,11 @@ export function fall(law: Law, { q, d, r, middle, dim, sure, split, held }: { q:
   const past = ahead > 0 && ahead === gs[gs.length - 1];
   let here: Float32Array | null = begun === null ? null : begun.on;
   // The ripples: every tile a dot's own spacing can hold.
-  if (begun === null) for (let k = 0; k === 0 || TILE.cell(k) > Math.min(...parts.map((p) => p.d)) * 0.72; k += 1) {
+  if (begun === null) for (let k = 0; k === 0 || TILE.cell(k) > d * 0.72; k += 1) {
     const { slope, tile } = tileAt(law, k);
     const m = room.mark();
     const it = put(room, slope);
-    for (const p of parts) if (k === 0 || TILE.cell(k) > p.d * 0.72) run.ripple(it, ...tile.dim, list + p.of * 12, p.n, p.r, p.d / tile.cell, (0.5 * p.d) / tile.cell, go + p.at * 16, law.amp);
+    run.ripple(it, ...tile.dim, list, parents, r, d / tile.cell, (0.5 * d) / tile.cell, go, law.amp);
     room.back(m);
   }
   if (begun !== null) {
@@ -213,58 +194,71 @@ export function fall(law: Law, { q, d, r, middle, dim, sure, split, held }: { q:
     if (begun.go !== null) F().set(begun.go, go / 4);
   } else {
     const f = F();
-    for (const { of, n, r: k, at: begins, d: e } of parts) for (let i = of, o = begins * 4; i < of + n; i += 1) for (let z = 0; z < k; z += 1) for (let y = 0; y < k; y += 1) for (let x = 0; x < k; x += 1, o += 4) {
-      const s = [q[i * 3] * k + x, q[i * 3 + 1] * k + y, q[i * 3 + 2] * k + z];
-      for (let c = 0; c < 3; c += 1) f[at / 4 + o + c] = (s[c] + 0.5) * e - middle[c] + gs[0] * f[go / 4 + o + c];
+    for (let i = 0, o = 0; i < parents; i += 1) for (let z = 0; z < r; z += 1) for (let y = 0; y < r; y += 1) for (let x = 0; x < r; x += 1, o += 4) {
+      const s = [q[i * 3] * r + x, q[i * 3 + 1] * r + y, q[i * 3 + 2] * r + z];
+      for (let c = 0; c < 3; c += 1) f[at / 4 + o + c] = (s[c] + 0.5) * d - middle[c] + gs[0] * f[go / 4 + o + c];
       f[at / 4 + o + 3] = 0;
     }
   }
-  // Its meshes: one about all of it (the block's own, or a box that closes in), and where a finer one is asked for, that one about the place itself.
-  type Mesh = { dim: Dim; cells: number; t: number[]; re: number; im: number; push: number; flow: number; mesh: number; cell: number; from: [number, number, number] };
-  const made = (of: Dim): Mesh => {
-    const cells = of[0] * of[1] * of[2];
-    return { dim: of, cells, t: turning(room, of), re: room.take(cells * 4), im: room.take(cells * 4), push: room.take(cells * 16), flow: room.take(cells * 16), mesh: room.take(32), cell: 0, from: [0, 0, 0] };
-  };
-  const whole = made(dim);
-  const inner = held === undefined ? null : made(held.dim);
+  const t = turning(room, dim);
+  const [re, im] = [room.take(cells * 4), room.take(cells * 4)];
+  const push = room.take(cells * 16);
+  const flow2 = room.take(cells * 16);
+  const mesh = room.take(32);
   const beyond = room.take(32);
   const wider = above === null ? 0 : room.take(above.dim[0] * above.dim[1] * above.dim[2] * 16);
   const hold = room.take(64 * 4);
   const low: Low[] = begun === null ? [] : [...begun.low];
-  /** One mesh's push: what lies in it, laid down, and its potential; what is coarser than it can tell is taken from `its`, a coarser one's. */
-  function pull(m: Mesh, its: (Low & { dim: Dim; round: boolean }) | null, round: boolean): void {
-    const { cells, cell, from, re, im } = m;
-    const n3 = m.dim;
-    new Int32Array(room.memory.buffer, m.mesh, 4).set([...n3, round ? 1 : 0]);
-    F().set([...from, 1 / cell], m.mesh / 4 + 4);
-    parts.forEach((p, k) => run.laid(m.mesh, at + p.at * 16, p.n * p.r * p.r * p.r, (p.d / cell) * (p.d / cell) * (p.d / cell), re, k));
+  for (let s = begun === null ? 1 : begun.steps + 1; s < gs.length; s += 1) {
+    const [g, to] = [gs[s - 1], gs[s]];
+    const mid = Math.sqrt(g * to);
+    const keep = (g / to) * Math.sqrt(g / to);
+    const over = Math.log(to / g);
+    run.drift(at, go, count, mid - g);
+    // The mesh: the block's own, or a box that closes in about the dots.
+    let cell = above === null ? W / dim[0] : 0;
+    let from: [number, number, number] = [-middle[0], -middle[1], -middle[2]];
+    const its = above?.low[s - 1];
+    const wide = its === undefined ? 0 : (FALL.soft * its.cell * (FALL.soft * its.cell)) / 2;
+    if (above !== null && its !== undefined) {
+      const { low: a, high: b } = boxOf(F(), at, sure * r * r * r);
+      // (Room beside them for the near pull to die away in, so that one side doesn't feel the other round the back.)
+      cell = Math.max(...dim.map((n, c) => Math.max((b[c] - a[c]) / (n - 12), (b[c] - a[c] + 3 * FALL.soft * its.cell) / n)));
+      from = [0, 1, 2].map((c) => (a[c] + b[c]) / 2 - (dim[c] * cell) / 2) as [number, number, number];
+    }
+    new Int32Array(room.memory.buffer, mesh, 4).set([...dim, above === null ? 1 : 0]);
+    F().set([...from, 1 / cell], mesh / 4 + 4);
+    const mass = (d / cell) * (d / cell) * (d / cell);
+    run.laid(mesh, at, count, mass, re);
     if (FALL.tame > 0) run.tamed(re, cells, FALL.tame * Math.max(1, thickOf(F(), re, cells)));
     F().fill(0, im / 4, im / 4 + cells);
-    run.waves(re, im, ...n3, ...m.t);
-    const mark1 = room.mark();
-    const wide = its === null ? 0 : (FALL.soft * its.cell * (FALL.soft * its.cell)) / 2;
+    run.waves(re, im, ...dim, ...t);
+    const m = room.mark();
+    const K = dim.map((n) => wavesOf(n, n * cell).map((k) => k * k));
     const own = (FALL.soft * cell * (FALL.soft * cell)) / 2;
-    const K = n3.map((n) => wavesOf(n, n * cell).map((k) => k * k));
     const k2 = K.map((l) => put(room, l));
-    const a = K.map((l) => put(room, l.map((k) => (its === null ? 0 : Math.exp(-k * wide)))));
+    const a = K.map((l) => put(room, l.map((k) => (above === null ? 0 : Math.exp(-k * wide)))));
     const b = K.map((l) => put(room, l.map((k) => Math.exp(-k * own))));
-    run.bands(re, im, ...n3, ...k2, ...a, ...b, 1 / cells);
-    run.waves(im, re, ...n3, ...m.t);
-    if (its !== null) {
+    run.bands(re, im, ...dim, ...k2, ...a, ...b, 1 / cells);
+    run.waves(im, re, ...dim, ...t);
+    if (above !== null && its !== undefined) {
       // The coarser web's push, read smoothly onto this mesh: depth, then height, then along.
-      const shares = [0, 1, 2].map((c) => sharesOf(n3[c], from[c], cell, its.dim[c], its.from[c], its.cell, its.round));
-      let [now, shape] = [put(room, its.at), [...its.dim]];
+      const shares = [0, 1, 2].map((c) => sharesOf(dim[c], from[c] + middle[c], cell, above.dim[c], its.from[c] + above.middle[c], its.cell, above.above === null));
+      let [now, shape] = [put(room, its.at), [...above.dim]];
+      new Int32Array(room.memory.buffer, beyond, 4).set([...above.dim, above.above === null ? 1 : 0]);
+      F().set([...its.from.map((v, c) => v + above.middle[c] - middle[c]), 1 / its.cell], beyond / 4 + 4);
+      run.pushes(now, beyond, its.cell, wider);
       for (const c of [2, 1, 0]) {
         const next = [...shape];
-        next[c] = n3[c];
+        next[c] = dim[c];
         const share = shares[c];
-        const which = room.take(n3[c] * 16);
-        new Int32Array(room.memory.buffer, which, n3[c] * 4).set(share.which);
+        const which = room.take(dim[c] * 16);
+        new Int32Array(room.memory.buffer, which, dim[c] * 4).set(share.which);
         const w = put(room, share.w);
         const inside = c === 0 ? 1 : c === 1 ? next[0] : next[0] * next[1];
         const outside = c === 0 ? next[1] * next[2] : c === 1 ? next[2] : 1;
         const out = room.take(next[0] * next[1] * next[2] * 4);
-        run.reread(now, out, n3[c], which, w, inside, outside, shape[c]);
+        run.reread(now, out, dim[c], which, w, inside, outside, shape[c]);
         [now, shape] = [out, next];
       }
       const f = F();
@@ -274,58 +268,13 @@ export function fall(law: Law, { q, d, r, middle, dim, sure, split, held }: { q:
         f[im / 4 + i] += v;
       }
     }
-    room.back(mark1);
-    run.pushes(re, m.mesh, cell, m.push);
-  }
-  for (let s = begun === null ? 1 : begun.steps + 1; s < gs.length; s += 1) {
-    const [g, to] = [gs[s - 1], gs[s]];
-    const mid = Math.sqrt(g * to);
-    const keep = (g / to) * Math.sqrt(g / to);
-    const over = Math.log(to / g);
-    run.drift(at, go, count, mid - g);
-    const its = above?.low[s - 1];
-    const sures = parts.map((p, k) => (split?.[k].sure ?? sure) * p.r * p.r * p.r);
-    let coarse: (Low & { dim: Dim; round: boolean }) | null = null;
-    whole.cell = W / dim[0];
-    whole.from = [-middle[0], -middle[1], -middle[2]];
-    if (above !== null && its !== undefined) {
-      coarse = { at: its.at, cell: its.cell, from: its.from.map((v, c) => v + above.middle[c] - middle[c]) as unknown as V3, dim: above.dim, round: above.above === null };
-      const boxes = parts.flatMap((p, k) => (sures[k] > 0 ? [boxOf(F(), at + p.at * 16, sures[k])] : []));
-      const all = held === undefined ? null : mostOf(F(), at, parts, sures, held.but);
-      const a = all?.low ?? [0, 1, 2].map((c) => Math.min(...boxes.map((v) => v.low[c])));
-      const b = all?.high ?? [0, 1, 2].map((c) => Math.max(...boxes.map((v) => v.high[c])));
-      // (Room beside them for the near pull to die away in, so that one side doesn't feel the other round the back.)
-      const roomy = (m: Mesh, lo: readonly number[], hi: readonly number[], cell: number): void => {
-        m.cell = Math.max(...m.dim.map((n, c) => Math.max((hi[c] - lo[c]) / (n - 12), (hi[c] - lo[c] + 3 * FALL.soft * cell) / n)));
-        m.from = [0, 1, 2].map((c) => (lo[c] + hi[c]) / 2 - (m.dim[c] * m.cell) / 2) as [number, number, number];
-      };
-      roomy(whole, a, b, its.cell);
-      if (inner !== null && held !== undefined) {
-        const most = mostOf(F(), at, parts, sures.map((v, k) => (parts[k].r >= held.of ? v : 0)), held.but);
-        roomy(inner, most.low, most.high, whole.cell);
-      }
-      const mark1 = room.mark();
-      new Int32Array(room.memory.buffer, beyond, 4).set([...above.dim, above.above === null ? 1 : 0]);
-      F().set([...coarse.from, 1 / its.cell], beyond / 4 + 4);
-      run.pushes(put(room, its.at), beyond, its.cell, wider);
-      room.back(mark1);
-    }
-    if ((globalThis as any).SAY && inner) console.log(s, 'whole', whole.from.map((v,c)=>[v, v+whole.cell*dim[c]].map((x)=>(x/(globalThis as any).SAY).toFixed(2)).join('..')).join('  '), ' inner', inner.from.map((v,c)=>[v, v+inner.cell*inner.dim[c]].map((x)=>(x/(globalThis as any).SAY).toFixed(2)).join('..')).join('  '));
-    pull(whole, coarse, above === null);
-    if (onward) low.push({ at: F().slice(whole.im / 4, whole.im / 4 + whole.cells), from: whole.from, cell: whole.cell });
-    if (inner !== null) pull(inner, { at: F().slice(whole.im / 4, whole.im / 4 + whole.cells), from: whole.from, cell: whole.cell, dim, round: false }, false);
-    const out = above === null ? 0 : beyond;
-    const fine = inner ?? whole;
-    const massOf = (p: Part, m: Mesh): number => (p.d / m.cell) * (p.d / m.cell) * (p.d / m.cell);
-    const many = (p: Part): number => p.n * p.r * p.r * p.r;
-    parts.forEach((p, k) => run.pushed(fine.mesh, at + p.at * 16, go + p.at * 16, many(p), fine.push, ...(inner === null ? [out, wider, 0, 0] : [whole.mesh, whole.push, out, wider]), keep, (1 - keep) / mid, massOf(p, fine), fine.flow, k));
+    room.back(m);
+    if (onward) low.push({ at: F().slice(im / 4, im / 4 + cells), from, cell });
+    run.pushes(re, mesh, cell, push);
+    run.pushed(mesh, at, go, count, push, above === null ? 0 : beyond, wider, keep, (1 - keep) / mid, mass, flow2);
     if (FALL.stick > 0) {
       F().set(Float32Array.from({ length: 64 }, (_, i) => Math.exp((-FALL.stick * over * i) / 63)), hold / 4);
-      if (inner !== null) {
-        parts.forEach((p, k) => run.flows(whole.mesh, at + p.at * 16, go + p.at * 16, many(p), massOf(p, whole), whole.flow, k));
-        run.meets(whole.mesh, at, go, count, whole.flow, hold, FALL.from, FALL.full, Math.exp(-FALL.cool * over), inner.mesh);
-      }
-      run.meets(fine.mesh, at, go, count, fine.flow, hold, FALL.from, FALL.full, inner === null ? Math.exp(-FALL.cool * over) : 1, 0);
+      run.meets(mesh, at, go, count, flow2, hold, FALL.from, FALL.full, Math.exp(-FALL.cool * over));
     }
     run.drift(at, go, count, to - mid);
     if (past && s === gs.length - 2) here = F().slice(at / 4, at / 4 + count * 4);
@@ -334,7 +283,7 @@ export function fall(law: Law, { q, d, r, middle, dim, sure, split, held }: { q:
   const dots = here ?? on;
   const moves = past ? F().slice(go / 4, go / 4 + count * 4) : null;
   room.back(mark);
-  return { parts, d, r, q, count, middle, dots, on, go: moves, steps: gs.length - 1, low, dim, sure, /** (Of the finer one, for the benches.) */ fine: inner?.cell ?? whole.cell, above: above === null ? null : true, beside: null, ms: performance.now() - t0 };
+  return { d, r, q, count, middle, dots, on, go: moves, steps: gs.length - 1, low, dim, sure, above: above === null ? null : true, beside: null, ms: performance.now() - t0 };
 }
 
 /** The whole block, coarse: `n` dots along it. */

@@ -26,7 +26,7 @@ export const GALAXY = {
   /** The most one cell gets from one. */
   most: 2.4,
   /** Down to which class a patch has them, by its depth: a little fainter than can be seen before the next depth comes in. */
-  down: (depth: number): number => 1.6 * depth + 1.3,
+  down: (depth: number): number => (depth === 1 ? 2.2 : 1.6 * depth + 1.3),
 };
 const mix = (a: number, b: number): number => {
   let v = Math.imul(a ^ Math.imul(b, 0x9e3779b1), 0x85ebca6b);
@@ -149,7 +149,7 @@ export function galaxiesIn(run: Run, depth: number, seed: number, before: (x: nu
           b[c] -= moved[c];
           e[c] -= moved[c];
         }
-        got.push([s[3], nameOf(k, X, Y, Zz), a[0], a[1], a[2], b[0], b[1], b[2], weigh(b[0], b[1], b[2]), had && s[3] < (depth === 2 ? 3 : GALAXY.down(depth - 1)) ? 1 : 0, px, py, pz, s[4], s[5], s[6], e[0] - b[0], e[1] - b[1], e[2] - b[2]]);
+        got.push([s[3], nameOf(k, X, Y, Zz), a[0], a[1], a[2], b[0], b[1], b[2], weigh(b[0], b[1], b[2]), had && s[3] < (depth === 1 ? 3 : GALAXY.down(depth - 1)) ? 1 : 0, px, py, pz, s[4], s[5], s[6], e[0] - b[0], e[1] - b[1], e[2] - b[2]]);
       }
     }
   }

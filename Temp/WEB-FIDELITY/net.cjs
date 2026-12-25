@@ -1,6 +1,0 @@
-/* The net by itself, as if even cloth carried it. node Temp/WEB-FIDELITY/net.cjs <out.png> [--net strong=4,..] [--wide 0.9 (of its box)] [--half 0.1] */
-'use strict';
-const F = require('./kit.cjs'), { Z, N, opt } = F, room = Z.newRoom(); for (const [k, v] of String(opt('net', '')).split(',').filter(Boolean).map((s) => s.split('='))) if (k in N.NET) N.NET[k] = Number(v);
-const net = F.keep(['net 1', N.NET], () => N.netOf(room, 77)), [nx, ny, nz] = net.dim, q = new Int32Array((nx / 2) * (ny / 2) * (nz / 2) * 3), dots = new Float32Array(net.at.length), wide = Number(opt('wide', 0.88));
-for (let z = 0, i = 0, o = 0; z < nz / 2; z += 1) for (let y = 0; y < ny / 2; y += 1) for (let x = 0; x < nx / 2; x += 1, i += 3) { q.set([x, y, z], i); for (let j = 0; j < 8; j += 1, o += 4) { const s = [x * 2 + (j & 1), y * 2 + ((j >> 1) & 1), z * 2 + (j >> 2)], at = ((s[2] * ny + s[1]) * nx + s[0]) * 4; for (let c = 0; c < 3; c += 1) dots[o + c] = (s[c] + 0.5 + net.at[at + c]) / nx; dots[o + 3] = net.at[at + 3]; } }
-const run = { parts: [{ of: 0, n: q.length / 3, r: 2, at: 0, d: 1 / nx }], q, count: nx * ny * nz, dots, middle: [0, 0, 0], d: 1 / nx, r: 2 }, m = F.woven(room, run, { wide, place: [0.5, 0.25, 0.25], half: Number(opt('half', 0.1)), sharp: 1.2 }); console.log(F.inked(m, process.argv[2], {}).says);

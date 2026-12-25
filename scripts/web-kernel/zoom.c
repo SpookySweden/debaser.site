@@ -131,10 +131,10 @@ static inline int about(const Mesh *m, V p, int *at, float *w) {
   w[0] = X * YZ; w[1] = x * YZ; w[2] = X * yZ; w[3] = x * yZ; w[4] = X * Yz; w[5] = x * Yz; w[6] = X * yz; w[7] = x * yz;
   return 1;
 }
-/** Each dot's matter laid into the mesh (a dot is `mass` squares' worth). `more`: over what lies there already. */
-OUT void laid(const Mesh *m, const float *at, int n, float mass, float *into, int more) {
+/** Each dot's matter laid into the mesh (a dot is `mass` squares' worth). */
+OUT void laid(const Mesh *m, const float *at, int n, float mass, float *into) {
   int c[8]; float w[8];
-  if (!more) __builtin_memset(into, 0, (u32)(m->nx * m->ny * m->nz) * 4);
+  __builtin_memset(into, 0, (u32)(m->nx * m->ny * m->nz) * 4);
   for (int i = 0; i < n; i += 1) if (about(m, GET(at + i * 4), c, w)) for (int q = 0; q < 8; q += 1) into[c[q]] += w[q] * mass;
 }
 /** What lies thicker than `most` pulls by less and less (a square of 4 times it as 2.4 times): so a thread pulls its strands together and isn't eaten by its own beads. Hands the sum. */
@@ -163,30 +163,23 @@ static inline V read8(const float *a, const int *c, const float *w) {
   for (int q = 1; q < 8; q += 1) s = ADD(s, MUL(GET(a + c[q] * 4), ALL(w[q])));
   return s;
 }
-/** Pushed; and what goes there with it laid into `flow` (x, y, z, how much), for `meets`. A dot outside this mesh is pushed by the coarser web alone (`o`, `wide`; 0: there is none), and outside that one too by the next (`o2`, `wide2`). */
-OUT void pushed(const Mesh *m, const float *at, float *go, int n, const float *push, const Mesh *o, const float *wide, const Mesh *o2, const float *wide2, float keep, float by, float mass, float *flow, int more) {
+/** Pushed; and what goes there with it laid into `flow` (x, y, z, how much), for `meets`. A dot outside this mesh is pushed by the coarser web alone (`o`, `wide`; 0: there is none). */
+OUT void pushed(const Mesh *m, const float *at, float *go, int n, const float *push, const Mesh *o, const float *wide, float keep, float by, float mass, float *flow) {
   int c[8]; float w[8];
   const V K = ALL(keep), B = ALL(by);
-  if (!more) __builtin_memset(flow, 0, (u32)(m->nx * m->ny * m->nz) * 16);
+  __builtin_memset(flow, 0, (u32)(m->nx * m->ny * m->nz) * 16);
   for (int i = 0; i < n * 4; i += 4) {
-    if (!about(m, GET(at + i), c, w)) { V v = MUL(GET(go + i), K); if (o && about(o, GET(at + i), c, w)) v = ADD(v, MUL(read8(wide, c, w), B)); else if (o2 && about(o2, GET(at + i), c, w)) v = ADD(v, MUL(read8(wide2, c, w), B)); PUT(go + i, v); continue; }
+    if (!about(m, GET(at + i), c, w)) { V v = MUL(GET(go + i), K); if (o && about(o, GET(at + i), c, w)) v = ADD(v, MUL(read8(wide, c, w), B)); PUT(go + i, v); continue; }
     const V v = ADD(MUL(GET(go + i), K), MUL(read8(push, c, w), B)), it = wasm_f32x4_replace_lane(v, 3, 1);
     PUT(go + i, v);
     for (int q = 0; q < 8; q += 1) { float *f = flow + c[q] * 4; PUT(f, ADD(GET(f), MUL(it, ALL(w[q] * mass)))); }
   }
 }
-/** What goes where, laid into a mesh (x, y, z, how much), for `meets`. */
-OUT void flows(const Mesh *m, const float *at, const float *go, int n, float mass, float *flow, int more) {
-  int c[8]; float w[8];
-  if (!more) __builtin_memset(flow, 0, (u32)(m->nx * m->ny * m->nz) * 16);
-  for (int i = 0; i < n * 4; i += 4) if (about(m, GET(at + i), c, w)) { const V it = wasm_f32x4_replace_lane(GET(go + i), 3, 1); for (int q = 0; q < 8; q += 1) { float *f = flow + c[q] * 4; PUT(f, ADD(GET(f), MUL(it, ALL(w[q] * mass)))); } }
-}
-/** What meets slows to its neighbours' common speed, the more the thicker it lies; `hold`: how much of its own is left where it is thickest (a table over thickness, 64 steps to `full`). `but`: those in this finer mesh are left to it. */
-OUT void meets(const Mesh *m, float *at, float *go, int n, const float *flow, const float *hold, float from, float full, float cools, const Mesh *but) {
+/** What meets slows to its neighbours' common speed, the more the thicker it lies; `hold`: how much of its own is left where it is thickest (a table over thickness, 64 steps to `full`). */
+OUT void meets(const Mesh *m, float *at, float *go, int n, const float *flow, const float *hold, float from, float full, float cools) {
   int c[8]; float w[8];
   const float per = 63.0f / (full - from);
   for (int i = 0; i < n * 4; i += 4) {
-    if (but && about(but, GET(at + i), c, w)) continue;
     at[i + 3] *= cools;
     if (!about(m, GET(at + i), c, w)) continue;
     const V f = read8(flow, c, w); const float thick = wasm_f32x4_extract_lane(f, 3);
@@ -229,7 +222,7 @@ OUT void ripple(const float *tile, int nx, int ny, int nz, const int *q, int n, 
   }
 }
 
-/* ---- seen: the cloth between the dots, as single points (what the bench draws; the page's own points are `strewn` below) */
+/* ---- seen: the cloth between the dots, as single points (what the benches draw; the page's own are `sown` below) */
 static inline u32 dice(u32 i, u32 k) { u32 v = (i ^ (k * 0x9e3779b1u)) * 0x85ebca6bu; v ^= v >> 13; v *= 0xc2b2ae35u; return v ^ (v >> 16); }
 static inline float unit(u32 v) { return (float)(v >> 8) * (1.0f / 16777216.0f); }
 /** The eight corners of a piece of cloth, as dots; 0 where one is missing. `beside`: for each parent its seven neighbours (x, y, xy, z, ...), -1 none. */
@@ -271,157 +264,108 @@ OUT int cast(const float *at, const int *beside, int n, int r, int many, float s
   return drawn;
 }
 
-/** How far a net's own matter has gone at a place of its lattice (`net`: x, y, z, heat for each dot, in its own dots; `nx`.. powers of two, goes round), between its dots. */
-static inline V netted(const float *net, int nx, int ny, int nz, float x, float y, float z) {
-  const float fx = __builtin_floorf(x), fy = __builtin_floorf(y), fz = __builtin_floorf(z), a = x - fx, b = y - fy, c = z - fz;
-  const int X = (int)fx, Y = (int)fy, Z = (int)fz, x0 = X & (nx - 1), x1 = (X + 1) & (nx - 1), y0 = (Y & (ny - 1)) * nx, y1 = ((Y + 1) & (ny - 1)) * nx, z0 = (Z & (nz - 1)) * nx * ny, z1 = ((Z + 1) & (nz - 1)) * nx * ny;
-  #define AT(i) GET(net + (i) * 4)
-  #define MID(p, q, t) ADD(p, MUL(SUB(q, p), ALL(t)))
-  return MID(MID(MID(AT(z0 + y0 + x0), AT(z0 + y0 + x1), a), MID(AT(z0 + y1 + x0), AT(z0 + y1 + x1), a), b), MID(MID(AT(z1 + y0 + x0), AT(z1 + y0 + x1), a), MID(AT(z1 + y1 + x0), AT(z1 + y1 + x1), a), b), c);
-}
-/**
- * WHAT IS SMALL GATHERS FIRST AND IS CARRIED BY WHAT IS LARGE: finer dots for a run, `s` each way to a parent. Each goes first where nets of ever greater scale take it (`nets`: so many, each `scale[k]` of its dots to one of the run's, `gain[k]` how far it has gone), and
- * then where the run's cloth has carried that place (a cubic through its dots). `all`: the run's dots on their whole lattice (`spread`), `lo` the first, `dim` how many each way. A dot whose cloth is not there is laid far off (1e9). `off`: heat, added.
- */
-OUT void carry(const float *all, const int *lo, const int *dim, int r, const int *q, int n, int s, const float *net, const int *nd, int nets, const float *scale, const float *gain, float *out, float hot) {
-  const int nx = dim[0], ny = dim[1], nz = dim[2], flat = nx * ny; const float none = 1e6f;
-  for (int i = 0, o = 0; i < n; i += 1) for (int z = 0; z < s; z += 1) for (int y = 0; y < s; y += 1) for (int x = 0; x < s; x += 1, o += 4) {
-    // (Counted from the lattice's own first dot: small numbers, no rounding far out.)
-    float u[3] = { (float)(q[i * 3] * r - lo[0]) + (x + 0.5f) * r / s - 0.5f, (float)(q[i * 3 + 1] * r - lo[1]) + (y + 0.5f) * r / s - 0.5f, (float)(q[i * 3 + 2] * r - lo[2]) + (z + 0.5f) * r / s - 0.5f }, heat = 0;
-    for (int k = 0; k < nets; k += 1) { float v[3]; for (int c = 0; c < 3; c += 1) { const double e = ((double)u[c] + lo[c] + 0.5) * scale[k] - 0.5 + 37 * k, m = nd[c]; v[c] = (float)(e - m * __builtin_floor(e / m)); }
-      const V d = netted(net, nd[0], nd[1], nd[2], v[0], v[1], v[2]); const float by = gain[k] / scale[k]; u[0] += wasm_f32x4_extract_lane(d, 0) * by; u[1] += wasm_f32x4_extract_lane(d, 1) * by; u[2] += wasm_f32x4_extract_lane(d, 2) * by; heat += wasm_f32x4_extract_lane(d, 3); }
-    int f[3]; float w[3][4], t1[3]; for (int c = 0; c < 3; c += 1) { const float e = __builtin_floorf(u[c]), t = u[c] - e, t2 = t * t, t3 = t2 * t; t1[c] = t; f[c] = (int)e - 1; w[c][0] = 0.5f * (-t3 + 2 * t2 - t); w[c][1] = 0.5f * (3 * t3 - 5 * t2 + 2); w[c][2] = 0.5f * (-3 * t3 + 4 * t2 + t); w[c][3] = 0.5f * (t3 - t2); }
-    if (f[0] < 0 || f[1] < 0 || f[2] < 0 || f[0] + 3 >= nx || f[1] + 3 >= ny || f[2] + 3 >= nz) { PUT(out + o, ALL(1e9f)); continue; }
-    const float *at = all + (f[2] * flat + f[1] * nx + f[0]) * 4; V sum = ALL(0);
-    const V a0 = ALL(w[0][0]), a1 = ALL(w[0][1]), a2 = ALL(w[0][2]), a3 = ALL(w[0][3]);
-    for (int c = 0; c < 4; c += 1) { V in = ALL(0); for (int b = 0; b < 4; b += 1) { const float *g = at + (c * flat + b * nx) * 4; in = ADD(in, MUL(ADD(ADD(MUL(GET(g), a0), MUL(GET(g + 4), a1)), ADD(MUL(GET(g + 8), a2), MUL(GET(g + 12), a3))), ALL(w[1][b]))); } sum = ADD(sum, MUL(in, ALL(w[2][c]))); }
-    if (!(__builtin_fabsf(wasm_f32x4_extract_lane(sum, 0)) < none)) {
-      // (At the run's end, where not all sixty-four are there: straight between the eight next.)
-      const float *g = at + (flat + nx + 1) * 4; V h[4]; for (int k = 0; k < 4; k += 1) { const float *l = g + ((k & 1) * nx + (k >> 1) * flat) * 4; h[k] = MID(GET(l), GET(l + 4), t1[0]); }
-      sum = MID(MID(h[0], h[1], t1[1]), MID(h[2], h[3], t1[1]), t1[2]); if (!(__builtin_fabsf(wasm_f32x4_extract_lane(sum, 0)) < none)) { PUT(out + o, ALL(1e9f)); continue; }
-    }
-    PUT(out + o, wasm_f32x4_replace_lane(sum, 3, wasm_f32x4_extract_lane(sum, 3) + hot * heat));
-  }
-}
-/** A run's dots laid out on their whole lattice, 1e9 where it has none. */
-OUT void spread(const float *at, const int *q, int n, int r, const int *lo, const int *dim, float *all) {
+/* ---- THE FINE NET, carried by the coarse cloth (app/lib/backdrops/cyclical/web-net.ts, which says why) */
+#define X_(v) wasm_f32x4_extract_lane(v, 0)
+#define Y_(v) wasm_f32x4_extract_lane(v, 1)
+#define Z_(v) wasm_f32x4_extract_lane(v, 2)
+#define W_(v) wasm_f32x4_extract_lane(v, 3)
+#define MID(p, q, t) ADD(p, MUL(SUB(q, p), t))
+/** A run's dots on their whole lattice (`dim`, from `lo` on), `share` of the way from `at` to `on`; 1e9 where it has none. */
+OUT void spread(const float *at, const float *on, float share, const int *q, int n, int r, const int *lo, const int *dim, float *all) {
+  const V S = ALL(share);
   for (int i = 0; i < dim[0] * dim[1] * dim[2] * 4; i += 4) PUT(all + i, ALL(1e9f));
-  for (int i = 0, o = 0; i < n; i += 1) for (int z = 0; z < r; z += 1) for (int y = 0; y < r; y += 1) for (int x = 0; x < r; x += 1, o += 4) PUT(all + (((q[i * 3 + 2] * r + z - lo[2]) * dim[1] + q[i * 3 + 1] * r + y - lo[1]) * dim[0] + q[i * 3] * r + x - lo[0]) * 4, GET(at + o));
+  for (int i = 0, o = 0; i < n; i += 1) for (int z = 0; z < r; z += 1) for (int y = 0; y < r; y += 1) for (int x = 0; x < r; x += 1, o += 4) PUT(all + (((q[i * 3 + 2] * r + z - lo[2]) * dim[1] + q[i * 3 + 1] * r + y - lo[1]) * dim[0] + q[i * 3] * r + x - lo[0]) * 4, MID(GET(at + o), GET(on + o), S));
 }
-/**
- * THE CLOTH ITSELF, laid into a picture: every piece between eight dots, as many samples as it is cells wide, so that a hollow is a cloth stretched thin and not a few grains. `at`: a part's dots, `r` each way to a parent;
- * `beside` as above within the part. Where the next parent is of another part, both go on in a straight line to the face between them (`under`: which of its three lower neighbours a parent has), so nothing lies twice and nothing is left out.
- * `mass`: what a piece weighs. `e`: eye 3, right 3, down 3, ahead 3, focal, near, from, step (into `fade`, 256 of them by depth). Into `lit` three numbers a cell: matter, heat times matter, depth times matter. `most`: samples each way at the most. Hands how many.
- */
-static V pad[34 * 34 * 34];
-OUT int weave(const float *at, const int *beside, const u8 *under, int n, int r, float mass, const float *e, int w, int h, float *lit, const float *fade, int most, float sharp, float rate, float *stars, int room, int *held, int seed) {
-  int all = 0; const int rr = r * r, rrr = rr * r, R = r + 2, RR = R * R, st[3] = { 1, R, RR };
-  const V E = wasm_f32x4_make(e[0], e[1], e[2], 0);
-  for (int i = 0; i < n; i += 1) {
-    const float *own = at + i * rrr * 4;
-    // (Far out of the picture: not even looked at. Its corners' dots and how far they reach.)
-    { V a = ALL(1e30f), b = ALL(-1e30f); for (int q = 0; q < rrr; q += (r > 4 ? 3 : 1)) { const V P = GET(own + q * 4); a = wasm_f32x4_pmin(a, P); b = wasm_f32x4_pmax(b, P); }
-      const V c = MUL(ADD(a, b), ALL(0.5f)), d = SUB(b, a), g = SUB(c, E), f = MUL(d, d); const float reach = 0.75f * __builtin_sqrtf(wasm_f32x4_extract_lane(f, 0) + wasm_f32x4_extract_lane(f, 1) + wasm_f32x4_extract_lane(f, 2)) + 24 * e[13] / e[12];
-      const float qx = wasm_f32x4_extract_lane(g, 0), qy = wasm_f32x4_extract_lane(g, 1), qz = wasm_f32x4_extract_lane(g, 2), D = qx * e[9] + qy * e[10] + qz * e[11], u = qx * e[3] + qy * e[4] + qz * e[5], v = qx * e[6] + qy * e[7] + qz * e[8];
-      const float far = D + reach, U = (u < 0 ? -u : u) - reach, W = (v < 0 ? -v : v) - reach; if (far <= e[13] || (D - reach - e[14]) * e[15] > 256 || (far - e[14]) * e[15] < 0 || U * e[12] > 0.51f * w * far || W * e[12] > 0.51f * h * far) continue; }
-    int low[3], high[3];
-    for (int k = 0; k < 3; k += 1) { low[k] = (under[i] >> k) & 1 ? 0 : -1; high[k] = beside[i * 7 + (1 << k) - 1] >= 0; }
-    #define PAD(x, y, z) pad[((z) + 1) * RR + ((y) + 1) * R + (x) + 1]
-    for (int z = 0; z < r; z += 1) for (int y = 0; y < r; y += 1) for (int x = 0; x < r; x += 1) PAD(x, y, z) = GET(own + (z * rr + y * r + x) * 4);
-    // The faces, one way after the other: from the parent there, or straight on.
-    for (int k = 0; k < 3; k += 1) { const int a = (k + 1) % 3, b = (k + 2) % 3; int c[3];
-      for (c[a] = a < k ? -1 : 0; c[a] < (a < k ? r + 1 : r); c[a] += 1) for (c[b] = b < k ? -1 : 0; c[b] < (b < k ? r + 1 : r); c[b] += 1) {
-        c[k] = 0; V *o = &PAD(c[0], c[1], c[2]);
-        o[-st[k]] = r > 1 ? SUB(ADD(o[0], o[0]), o[st[k]]) : o[0]; o[r * st[k]] = r > 1 ? SUB(ADD(o[(r - 1) * st[k]], o[(r - 1) * st[k]]), o[(r - 2) * st[k]]) : o[0]; } }
-    for (int way = 1; way < 8; way += 1) { const int j = beside[i * 7 + way - 1]; if (j < 0) continue; const float *its = at + j * rrr * 4;
-      for (int z = way & 4 ? r : 0; z < (way & 4 ? r + 1 : r); z += 1) for (int y = way & 2 ? r : 0; y < (way & 2 ? r + 1 : r); y += 1) for (int x = way & 1 ? r : 0; x < (way & 1 ? r + 1 : r); x += 1) PAD(x, y, z) = GET(its + ((z % r) * rr + (y % r) * r + x % r) * 4); }
-    // (Seen: where on the screen each is, how far off, its heat.)
-    for (int o = 0; o < RR * R; o += 1) { const V d = SUB(pad[o], E); const float qx = wasm_f32x4_extract_lane(d, 0), qy = wasm_f32x4_extract_lane(d, 1), qz = wasm_f32x4_extract_lane(d, 2), D = qx * e[9] + qy * e[10] + qz * e[11], s = e[12] / D;
-      pad[o] = wasm_f32x4_make((qx * e[3] + qy * e[4] + qz * e[5]) * s + w * 0.5f, (qx * e[6] + qy * e[7] + qz * e[8]) * s + h * 0.5f, D, wasm_f32x4_extract_lane(pad[o], 3)); }
-    for (int z = low[2]; z < r; z += 1) for (int y = low[1]; y < r; y += 1) for (int x = low[0]; x < r; x += 1) {
-      const int c3[3] = { x, y, z }; V p[8]; V a = ALL(1e30f), b = ALL(-1e30f);
-      for (int q = 0; q < 8; q += 1) { p[q] = PAD(x + (q & 1), y + ((q >> 1) & 1), z + (q >> 2)); a = wasm_f32x4_pmin(a, p[q]); b = wasm_f32x4_pmax(b, p[q]); }
-      if (wasm_f32x4_extract_lane(b, 2) - wasm_f32x4_extract_lane(a, 2) > 1e4f || wasm_f32x4_extract_lane(a, 2) <= e[13] || wasm_f32x4_extract_lane(b, 0) < 0 || wasm_f32x4_extract_lane(b, 1) < 0 || wasm_f32x4_extract_lane(a, 0) >= w || wasm_f32x4_extract_lane(a, 1) >= h || (wasm_f32x4_extract_lane(b, 2) - e[14]) * e[15] < 0 || (wasm_f32x4_extract_lane(a, 2) - e[14]) * e[15] >= 255) continue;
-      int m[3]; float from[3], len[3], part = mass * e[12] * e[12];
-      for (int k = 0; k < 3; k += 1) {
-        from[k] = c3[k] < 0 ? 0.5f : 0; len[k] = c3[k] < 0 || (c3[k] == r - 1 && !high[k]) ? 0.5f : 1;
-        float big = 0; for (int q = 0; q < 8; q += 1) if (!((q >> k) & 1)) { const V d = wasm_f32x4_abs(SUB(p[q | 1 << k], p[q])); const float d0 = wasm_f32x4_extract_lane(d, 0), d1 = wasm_f32x4_extract_lane(d, 1); if (d0 > big) big = d0; if (d1 > big) big = d1; }
-        m[k] = big * sharp * len[k] >= most ? most : (int)(big * sharp * len[k]) + 1; }
-      // (Seen flat, two of its three ways fill it: along the shortest one a pair is enough.)
-      { const int k = m[0] <= m[1] && m[0] <= m[2] ? 0 : m[1] <= m[2] ? 1 : 2; if (m[k] > 2) m[k] = 2; }
-      for (int k = 0; k < 3; k += 1) { len[k] /= m[k]; part *= len[k]; }
-      // GALAXIES, dealt by weight onto the cloth: `rate` to a whole piece, each anywhere on it by a number of its own. Where on the screen, how deep (0 to 1), its luck.
-      if (rate > 0) { const u32 id = (u32)seed + (u32)(((i * (r + 1) + z + 1) * (r + 1) + y + 1) * (r + 1) + x + 1); const float want = rate * len[0] * m[0] * len[1] * m[1] * len[2] * m[2]; int g = (int)want; if (unit(dice(id, 71)) < want - g) g += 1;
-        for (int k = 0; k < g && *held < room; k += 1) { const V a1 = ALL(from[0] + unit(dice(id, k * 4)) * len[0] * m[0]), b1 = ALL(from[1] + unit(dice(id, k * 4 + 1)) * len[1] * m[1]), c1 = ALL(from[2] + unit(dice(id, k * 4 + 2)) * len[2] * m[2]);
-          const V P = MIX(MIX(MIX(p[0], p[1], a1), MIX(p[2], p[3], a1), b1), MIX(MIX(p[4], p[5], a1), MIX(p[6], p[7], a1), b1), c1); const float u = wasm_f32x4_extract_lane(P, 0), v = wasm_f32x4_extract_lane(P, 1), t = (wasm_f32x4_extract_lane(P, 2) - e[14]) * e[15]; if (!(u >= 0 && v >= 0 && u < w && v < h && t >= 0 && t < 255)) continue;
-          float *o = stars + (*held)++ * 4; o[0] = u; o[1] = v; o[2] = t / 255; o[3] = unit(dice(id, k * 4 + 3)); } }
-      for (int c = 0; c < m[2]; c += 1) { const V C = ALL(from[2] + (c + 0.5f) * len[2]), p0 = MIX(p[0], p[4], C), p1 = MIX(p[1], p[5], C), p2 = MIX(p[2], p[6], C), p3 = MIX(p[3], p[7], C);
-        for (int g = 0; g < m[1]; g += 1) { const V B = ALL(from[1] + (g + 0.5f) * len[1]), q0 = MIX(p0, p2, B), q1 = MIX(p1, p3, B), d = SUB(q1, q0), dq = MUL(d, ALL(len[0])); V P = ADD(q0, MUL(d, ALL(from[0] + 0.5f * len[0])));
-          for (int f = 0; f < m[0]; f += 1, P = ADD(P, dq)) {
-            const float u = wasm_f32x4_extract_lane(P, 0), v = wasm_f32x4_extract_lane(P, 1), D = wasm_f32x4_extract_lane(P, 2), t = (D - e[14]) * e[15]; if (!(u >= 0 && v >= 0 && u < w && v < h && t >= 0 && t < 255)) continue;
-            const float light = part * fade[(int)t] / (D * D); float *o = lit + ((int)v * w + (int)u) * 3; o[0] += light; o[1] += light * wasm_f32x4_extract_lane(P, 3); o[2] += light * t; all += 1;
-          } } }
-    }
-  }
-  return all;
+/** What carries: `all` a run's dots on their lattice, `lo` its first, `dim` how many; `net` how far each of the net's dots has gone, in its own dots, and its heat, `nd` how many (powers of two, it goes round), `scale` of them to one of the run's, `gain` how far it has come. */
+typedef struct { const float *all; const float *net; int lo[3], dim[3], nd[3], r; float scale, gain; } Carrier;
+/** Where the net takes a place of the lattice (counted from its first dot). */
+static inline V netted(const Carrier *k, float ux, float uy, float uz) {
+  const double s = k->scale; const double e[3] = { ((double)ux + k->lo[0] + 0.5) * s - 0.5, ((double)uy + k->lo[1] + 0.5) * s - 0.5, ((double)uz + k->lo[2] + 0.5) * s - 0.5 };
+  const double fx = __builtin_floor(e[0]), fy = __builtin_floor(e[1]), fz = __builtin_floor(e[2]);
+  const int nx = k->nd[0], ny = k->nd[1], nz = k->nd[2], X = (int)fx, Y = (int)fy, Z = (int)fz, x0 = (X & (nx - 1)) * 4, x1 = ((X + 1) & (nx - 1)) * 4, y0 = (Y & (ny - 1)) * nx * 4, y1 = ((Y + 1) & (ny - 1)) * nx * 4, z0 = (Z & (nz - 1)) * nx * ny * 4, z1 = ((Z + 1) & (nz - 1)) * nx * ny * 4;
+  const V a = ALL((float)(e[0] - fx)), b = ALL((float)(e[1] - fy)), c = ALL((float)(e[2] - fz)); const float *n = k->net;
+  return MUL(MID(MID(MID(GET(n + z0 + y0 + x0), GET(n + z0 + y0 + x1), a), MID(GET(n + z0 + y1 + x0), GET(n + z0 + y1 + x1), a), b), MID(MID(GET(n + z1 + y0 + x0), GET(n + z1 + y0 + x1), a), MID(GET(n + z1 + y1 + x0), GET(n + z1 + y1 + x1), a), b), c), ALL(k->gain / k->scale));
 }
+/** And where the cloth has carried that: a cubic through its dots, straight between the eight next where not all are there; 1e9: nowhere. */
+static inline V borne(const Carrier *k, const float *all, V at) {
+  const V f = wasm_f32x4_floor(at), t = SUB(at, f), t2 = MUL(t, t), t3 = MUL(t2, t), H = ALL(0.5f); const int x = (int)X_(f) - 1, y = (int)Y_(f) - 1, z = (int)Z_(f) - 1, nx = k->dim[0], flat = nx * k->dim[1];
+  if (x < 0 || y < 0 || z < 0 || x + 3 >= nx || y + 3 >= k->dim[1] || z + 3 >= k->dim[2]) return ALL(1e9f);
+  const V w0 = MUL(H, SUB(SUB(ADD(t2, t2), t3), t)), w1 = ADD(MUL(H, SUB(MUL(ALL(3), t3), MUL(ALL(5), t2))), ALL(1)), w2 = MUL(H, ADD(SUB(MUL(ALL(4), t2), MUL(ALL(3), t3)), t)), w3 = MUL(H, SUB(t3, t2));
+  const float *g = all + (z * flat + y * nx + x) * 4; V sum = ALL(0);
+  const V a0 = wasm_i32x4_shuffle(w0, w0, 0, 0, 0, 0), a1 = wasm_i32x4_shuffle(w1, w1, 0, 0, 0, 0), a2 = wasm_i32x4_shuffle(w2, w2, 0, 0, 0, 0), a3 = wasm_i32x4_shuffle(w3, w3, 0, 0, 0, 0), wy[4] = { wasm_i32x4_shuffle(w0, w0, 1, 1, 1, 1), wasm_i32x4_shuffle(w1, w1, 1, 1, 1, 1), wasm_i32x4_shuffle(w2, w2, 1, 1, 1, 1), wasm_i32x4_shuffle(w3, w3, 1, 1, 1, 1) }, wz[4] = { wasm_i32x4_shuffle(w0, w0, 2, 2, 2, 2), wasm_i32x4_shuffle(w1, w1, 2, 2, 2, 2), wasm_i32x4_shuffle(w2, w2, 2, 2, 2, 2), wasm_i32x4_shuffle(w3, w3, 2, 2, 2, 2) };
+  for (int c = 0; c < 4; c += 1) { V in = ALL(0); for (int b = 0; b < 4; b += 1) { const float *l = g + (c * flat + b * nx) * 4; in = ADD(in, MUL(ADD(ADD(MUL(GET(l), a0), MUL(GET(l + 4), a1)), ADD(MUL(GET(l + 8), a2), MUL(GET(l + 12), a3))), wy[b])); } sum = ADD(sum, MUL(in, wz[c])); }
+  if (__builtin_fabsf(X_(sum)) < 1e6f) return sum;
+  g += (flat + nx + 1) * 4; const V a = wasm_i32x4_shuffle(t, t, 0, 0, 0, 0), b = wasm_i32x4_shuffle(t, t, 1, 1, 1, 1), c = wasm_i32x4_shuffle(t, t, 2, 2, 2, 2);
+  sum = MID(MID(MID(GET(g), GET(g + 4), a), MID(GET(g + nx * 4), GET(g + nx * 4 + 4), a), b), MID(MID(GET(g + flat * 4), GET(g + flat * 4 + 4), a), MID(GET(g + (flat + nx) * 4), GET(g + (flat + nx) * 4 + 4), a), b), c);
+  return __builtin_fabsf(X_(sum)) < 1e6f ? sum : ALL(1e9f);
+}
+static inline V gone(const Carrier *k, float x, float y, float z) { return wasm_f32x4_replace_lane(ADD(wasm_f32x4_make(x, y, z, 0), netted(k, x, y, z)), 3, 0); }
+OUT int carrier_size(void) { return sizeof(Carrier); }
 
 /**
- * A run made ready for the page: single points, in boxes of 1 / `side` of its ball's width, each box's by rank (`web-points.ts`, `Grains`). How many a piece of cloth has, how much light each
- * stands for and its ink go by how thick it lies there (`tables`: 256 steps, eight to a doubling, from 2^-12 on: how many; light and ink as bytes): a thread's heart is not a lamp, and a hollow has a stray one.
- * `p`: the ball's middle (3), its width, a galaxy to a piece of cloth, how thin a hollow is, and how much longer than the others its long way must be for a stroke, how much dimmer a dot is (steps of its byte). First with `write` 0: `next` counts; then with 1: `next` says where each begins.
+ * THE CLOTH LAID INTO A PICTURE: every piece between eight places, in as many parts as it is cells wide, so that a hollow is a cloth stretched thin and not a few grains. `q`: `n` of the run's parents, `s`: into how many each is cut each way.
+ * `e`: eye 3, right 3, down 3, ahead 3, focal, near, from, step (how deep the layer is: 0 to 1), what a cell's even matter weighs, galaxies to so much matter as one parent, how bright they are, half the picture's width and height. Into `lit` four numbers a cell: matter, heat times matter, and its galaxies' light and that times their dice; and into `far` how deep in the layer that matter lies, times it. `fine`: into how many a parent is cut where matter is even (`sought`).
  */
-OUT int strew(const float *at, const int *beside, int n, int r, const Mesh *m, const float *thick, const float *p, int side, const float *many, const u8 *light, const u8 *inks, int star, u32 *next, u32 *out, u8 *much, u8 *fold, int write, const float *on, u32 *go, u32 *way) {
-  int c[8], all = 0, sq[8]; float w[8]; const float by = 1 / p[3]; const V mid = wasm_f32x4_make(p[0], p[1], p[2], 0);
-  for (int i = 0; i < n; i += 1) for (int z = 0; z < r; z += 1) for (int y = 0; y < r; y += 1) for (int x = 0; x < r; x += 1) {
-    if (!corners(beside, i, r, x, y, z, c)) continue;
-    V q[8]; for (int k = 0; k < 8; k += 1) q[k] = SUB(GET(at + c[k] * 4), mid);
-    const u32 id = (u32)(((i * r + z) * r + y) * r + x);
-    // How thick it lies at the piece's own middle.
-    V s = q[0]; for (int k = 1; k < 8; k += 1) s = ADD(s, q[k]);
-    if (!about(m, ADD(MUL(s, ALL(0.125f)), mid), sq, w)) continue;
-    float t = 0; for (int k = 0; k < 8; k += 1) t += w[k] * thick[sq[k]];
-    union { float f; int i; } a = { t }; int b = (a.i >> 20) - 920; b = b < 0 ? 0 : b > 255 ? 255 : b;
-    const float want = many[b]; int count = (int)want; if (unit(dice(id, 90)) < want - count) count += 1;
-    const int stars = unit(dice(id, 91)) < p[4];
-    // THE ROOM A POINT FILLS: its piece of cloth is stretched along a strand and hardly across it. The long way of its three edges, and how much longer it is than the others (a sheet's or a knot's is none); the fewer points to a piece, the farther to the next.
-    u32 lies = 512u << 20 | 512u << 10 | 512u; int dimmer = 0;
-    if (write && way && count + stars > 0) {
-      V e[3]; for (int g = 0; g < 3; g += 1) { V a1 = ALL(0); for (int j = 0; j < 8; j += 1) a1 = (j >> g) & 1 ? ADD(a1, q[j]) : SUB(a1, q[j]); e[g] = wasm_f32x4_replace_lane(MUL(a1, ALL(0.25f)), 3, 0); }
-      #define DOT(a, b) ({ const V m_ = MUL(a, b); wasm_f32x4_extract_lane(m_, 0) + wasm_f32x4_extract_lane(m_, 1) + wasm_f32x4_extract_lane(m_, 2); })
-      const float l0 = DOT(e[0], e[0]), l1 = DOT(e[1], e[1]), l2 = DOT(e[2], e[2]), all2 = l0 + l1 + l2; V v = l0 >= l1 && l0 >= l2 ? e[0] : l1 >= l2 ? e[1] : e[2]; float most = 0;
-      if (all2 > 1e-24f) { for (int g = 0; g < 5; g += 1) { v = MUL(v, ALL(1 / __builtin_sqrtf(DOT(v, v) + 1e-30f))); v = ADD(ADD(MUL(e[0], ALL(DOT(e[0], v))), MUL(e[1], ALL(DOT(e[1], v)))), MUL(e[2], ALL(DOT(e[2], v)))); } const float len = __builtin_sqrtf(DOT(v, v)); v = MUL(v, ALL(1 / (len + 1e-30f))); most = len; }
-      const float more = most - (all2 - most), few = want < 0.25f ? 4 : want < 1 ? 1 / want : 1, side1 = (more / (all2 + 1e-30f) - p[6]) / 0.4f, dense = (t / p[5] - 0.5f) / 1.5f;
-      // (As long as its direction is sure: one long way of three, and enough about it to be a strand at all. Else it stays a dot.)
-      const float a1 = side1 < 0 ? 0 : side1 > 1 ? 1 : side1, a2 = dense < 0 ? 0 : dense > 1 ? 1 : dense, half = more > 0 ? 0.5f * __builtin_sqrtf(more) * few * a1 * a2 : 0;
-      // (A dot's gas lies all about it: of its light only a part is in its own cell. Fourteen steps are a half.)
-      dimmer = (int)(p[7] * (1 - a1 * a2));
-      const V d = wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_floor(ADD(wasm_f32x4_max(ALL(-511), wasm_f32x4_min(ALL(511), MUL(v, ALL(half * by * side * 128)))), ALL(512.5f))));
-      lies = ((u32)wasm_i32x4_extract_lane(d, 2) << 20) | ((u32)wasm_i32x4_extract_lane(d, 1) << 10) | (u32)wasm_i32x4_extract_lane(d, 0);
+static V bent[33 * 33 * 33];
+/** e to the x, near enough for how finely a piece is cut. */
+static inline float two_e(float x) { const float l = x * 1.44269504f, f = l - __builtin_floorf(l); union { int i; float f; } b; b.i = (int)((l + 126.94269504f + 0.33718944f * f * (f - 1)) * 8388608.0f); return b.f; }
+static inline float layer(float t) { const float a = __builtin_fabsf(2 * t - 1); return 1 - a * a * a; }
+/** A galaxy's light by its luck: few are great, very many faint. As it adds up in a cell (`web-cast.ts`): how much is left of what was there, on the logarithm. */
+static inline float power8(float v) { /* v ^ -0.8 */ union { float f; int i; } a = { v }; const float l = (float)(a.i - 1064866805) * 1.1920929e-7f * -0.8f; const float f = l - __builtin_floorf(l); union { int i; float f; } b; b.i = (int)((l + 126.94269504f + 0.33718944f * f * (f - 1)) * 8388608.0f); return b.f; }
+static inline float shone(float luck, float bright) { const float l = 0.1f * bright * power8(luck + 1e-5f), v = l > 0.95f ? 0.95f : l; return 0.4f * v * (1 + 0.2f * v * (1 + 0.2667f * v)); }
+OUT int weft(const Carrier *k, const int *q, const u8 *s, int n, const float *e, int w, int h, float *lit, float *far, int most, float fine) {
+  int all = 0; const V E = wasm_f32x4_make(e[0], e[1], e[2], 0);
+  for (int i = 0; i < n; i += 1) {
+    const int c = s[i], C = c + 1, CC = C * C; if (c == 0) continue;
+    // (Where it lies thick many pieces lie over one another: each may be laid in fewer parts.)
+    const float f0 = 1.2f * c / fine, sharp = f0 > 1.2f ? 1.2f : f0 < 0.3f ? 0.3f : f0;
+    const float by = (float)k->r / c, x0 = q[i * 3] * k->r - k->lo[0] - 0.5f, y0 = q[i * 3 + 1] * k->r - k->lo[1] - 0.5f, z0 = q[i * 3 + 2] * k->r - k->lo[2] - 0.5f;
+    for (int z = 0, o = 0; z < C; z += 1) for (int y = 0; y < C; y += 1) for (int x = 0; x < C; x += 1, o += 1) {
+      const float ux = x0 + x * by, uy = y0 + y * by, uz = z0 + z * by; const V P = borne(k, k->all, gone(k, ux, uy, uz)), d = SUB(P, E); const float qx = X_(d), qy = Y_(d), qz = Z_(d), D = qx * e[9] + qy * e[10] + qz * e[11], f = e[12] / D;
+      bent[o] = D > e[13] && D < 1e6f ? wasm_f32x4_make((qx * e[3] + qy * e[4] + qz * e[5]) * f + e[19], (qx * e[6] + qy * e[7] + qz * e[8]) * f + e[20], D, W_(P)) : ALL(1e9f);
     }
-    for (int k = 0; k < count + stars; k += 1) {
-      const V A = ALL(unit(dice(id, k * 5))), B = ALL(unit(dice(id, k * 5 + 1))), D = ALL(unit(dice(id, k * 5 + 2)));
-      const V P = MIX(MIX(MIX(q[0], q[1], A), MIX(q[2], q[3], A), B), MIX(MIX(q[4], q[5], A), MIX(q[6], q[7], A), B), D), Q = MUL(P, P);
-      // (Towards the ball's end they thin away.)
-      const float off = (wasm_f32x4_extract_lane(Q, 0) + wasm_f32x4_extract_lane(Q, 1) + wasm_f32x4_extract_lane(Q, 2)) * by * by * 4;
-      if (off >= 1 || (off > 0.6f && unit(dice(id, k * 5 + 3)) > (1 - off) * 2.5f)) continue;
-      const V u = MUL(ADD(MUL(P, ALL(by)), ALL(0.5f)), ALL((float)side)), f = wasm_f32x4_floor(u), e = wasm_i32x4_trunc_sat_f32x4(MUL(SUB(u, f), ALL(1024))), o = wasm_i32x4_trunc_sat_f32x4(f);
-      const int X = wasm_i32x4_extract_lane(o, 0), Y = wasm_i32x4_extract_lane(o, 1), Z = wasm_i32x4_extract_lane(o, 2); if ((u32)X >= (u32)side || (u32)Y >= (u32)side || (u32)Z >= (u32)side) continue;
-      const int zeros = __builtin_clz(dice(id, k * 5 + 4) | 1), box = ((Z * side + Y) * side + X) * 7 + 6 - (zeros > 6 ? 6 : zeros);
-      all += 1;
-      if (!write) { next[box] += 1; continue; }
-      const u32 to = next[box]++;
-      out[to] = ((u32)wasm_i32x4_extract_lane(e, 2) << 20) | ((u32)wasm_i32x4_extract_lane(e, 1) << 10) | (u32)wasm_i32x4_extract_lane(e, 0);
-      if (way) way[to] = lies;
-      if (on) {
-        // (Where the same bit of cloth is a step of growth on: from here, in 128ths of a box.)
-        V h[8]; for (int j = 0; j < 8; j += 1) h[j] = SUB(GET(on + c[j] * 4), mid);
-        const V N = MIX(MIX(MIX(h[0], h[1], A), MIX(h[2], h[3], A), B), MIX(MIX(h[4], h[5], A), MIX(h[6], h[7], A), B), D);
-        const V d = wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_floor(ADD(wasm_f32x4_max(ALL(-511), wasm_f32x4_min(ALL(511), MUL(SUB(N, P), ALL(by * side * 128)))), ALL(512.5f))));
-        go[to] = ((u32)wasm_i32x4_extract_lane(d, 2) << 20) | ((u32)wasm_i32x4_extract_lane(d, 1) << 10) | (u32)wasm_i32x4_extract_lane(d, 0);
-      }
-      const int l1 = light[b] - dimmer; much[to] = k < count ? (u8)(l1 < 1 ? 1 : l1) : (u8)star; fold[to] = k < count ? inks[b] : 255;
+    const float mass = e[16] / (c * c * c), rate = e[17] / (c * c * c);
+    for (int z = 0; z < c; z += 1) for (int y = 0; y < c; y += 1) for (int x = 0; x < c; x += 1) {
+      const V *g = bent + z * CC + y * C + x; const V p[8] = { g[0], g[1], g[C], g[C + 1], g[CC], g[CC + 1], g[CC + C], g[CC + C + 1] };
+      V a = p[0], b = p[0]; for (int j = 1; j < 8; j += 1) { a = wasm_f32x4_pmin(a, p[j]); b = wasm_f32x4_pmax(b, p[j]); }
+      if (X_(b) < 0 || Y_(b) < 0 || X_(a) >= w || Y_(a) >= h || Z_(b) > 1e6f || (Z_(b) - e[14]) * e[15] <= 0 || (Z_(a) - e[14]) * e[15] >= 1) continue;
+      int m[3]; for (int j = 0; j < 3; j += 1) { V big = ALL(0); for (int v = 0; v < 8; v += 1) if (!((v >> j) & 1)) big = wasm_f32x4_pmax(big, wasm_f32x4_abs(SUB(p[v | 1 << j], p[v]))); const float f = X_(big) > Y_(big) ? X_(big) : Y_(big); m[j] = f * sharp >= most ? most : (int)(f * sharp) + 1; }
+      // (Seen flat, two of its three ways fill it: along the shortest one a pair is enough.)
+      { const int j = m[0] <= m[1] && m[0] <= m[2] ? 0 : m[1] <= m[2] ? 1 : 2; if (m[j] > 2) m[j] = 2; }
+      const float part = mass / (m[0] * m[1] * m[2]);
+      // GALAXIES, dealt by weight onto the cloth, each by a number of its own: so they stand along the threads.
+      if (rate > 0) { const u32 id = (u32)(q[i * 3] * 73856093) ^ (u32)(q[i * 3 + 1] * 19349663) ^ (u32)(q[i * 3 + 2] * 83492791) ^ (u32)(((z * 64 + y) * 64 + x) * 64 + c); int many = (int)rate; if (unit(dice(id, 71)) < rate - many) many += 1;
+        for (int j = 0; j < many; j += 1) { const V A = ALL(unit(dice(id, j * 4))), B = ALL(unit(dice(id, j * 4 + 1))), D = ALL(unit(dice(id, j * 4 + 2))), P = MIX(MIX(MIX(p[0], p[1], A), MIX(p[2], p[3], A), B), MIX(MIX(p[4], p[5], A), MIX(p[6], p[7], A), B), D); const float u = X_(P), v = Y_(P), t = (Z_(P) - e[14]) * e[15]; if (!(u >= 0 && v >= 0 && u < w && v < h && t > 0 && t < 1)) continue;
+          const u32 own = dice(id, j * 4 + 3); const float l = shone(unit(own), e[18] * layer(t)); float *o = lit + ((int)v * w + (int)u) * 4; o[2] += l; o[3] += l * unit(own * 2654435761u); } }
+      for (int c1 = 0; c1 < m[2]; c1 += 1) { const V T = ALL((c1 + 0.5f) / m[2]), p0 = MID(p[0], p[4], T), p1 = MID(p[1], p[5], T), p2 = MID(p[2], p[6], T), p3 = MID(p[3], p[7], T);
+        for (int b1 = 0; b1 < m[1]; b1 += 1) { const V B = ALL((b1 + 0.5f) / m[1]), q0 = MID(p0, p2, B), q1 = MID(p1, p3, B), d = MUL(SUB(q1, q0), ALL(1.0f / m[0])); V P = ADD(q0, MUL(d, ALL(0.5f)));
+          for (int a1 = 0; a1 < m[0]; a1 += 1, P = ADD(P, d)) { const float u = X_(P), v = Y_(P), D = Z_(P), t = (D - e[14]) * e[15]; if (!(u >= 0 && v >= 0 && u < w && v < h && t > 0 && t < 1)) continue; const float l = part * layer(t) / (D * D); const int at = (int)v * w + (int)u; float *o = lit + at * 4; o[0] += l; o[1] += l * W_(P); far[at] += l * t; all += 1; } } }
     }
   }
   return all;
+}
+/** Which of a run's parents come into a picture (`e` as above, `room`: how much farther than its own dots a piece may reach, in shares of them), and into how many each is cut (`s`, 0: not in it): `fine` cells to one of a piece where matter is even, fewer where it lies thick (`thick`, on mesh `m`). Hands the sum of all their places. */
+OUT double sought(const Carrier *k, const int *q, int n, const float *e, int w, int h, const Mesh *m, const float *thick, float fine, float less, int top, u8 *s) {
+  double all = 0; int c[8]; float g[8]; const V E = wasm_f32x4_make(e[0], e[1], e[2], 0); const int nx = k->dim[0], ny = k->dim[1], nz = k->dim[2], r = k->r;
+  for (int i = 0; i < n; i += 1) {
+    const int x0 = q[i * 3] * r - k->lo[0], y0 = q[i * 3 + 1] * r - k->lo[1], z0 = q[i * 3 + 2] * r - k->lo[2]; V a = ALL(1e30f), b = ALL(-1e30f), sum = ALL(0); int have = 0; s[i] = 0;
+    for (int z = -1; z <= r; z += 1) for (int y = -1; y <= r; y += 1) for (int x = -1; x <= r; x += 1) { const int X = x0 + x, Y = y0 + y, Z = z0 + z; if (X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz) continue; const V P = GET(k->all + ((Z * ny + Y) * nx + X) * 4); if (X_(P) > 1e6f) continue; a = wasm_f32x4_pmin(a, P); b = wasm_f32x4_pmax(b, P); sum = ADD(sum, P); have += 1; }
+    if (have == 0) continue;
+    const V mid = MUL(ADD(a, b), ALL(0.5f)), d = MUL(SUB(b, a), ALL(0.75f)), o = SUB(mid, E); const float R = __builtin_sqrtf(X_(d) * X_(d) + Y_(d) * Y_(d) + Z_(d) * Z_(d)), D = X_(o) * e[9] + Y_(o) * e[10] + Z_(o) * e[11];
+    #define REACH_(j) (__builtin_fabsf(e[j]) * X_(d) + __builtin_fabsf(e[j + 1]) * Y_(d) + __builtin_fabsf(e[j + 2]) * Z_(d))
+    const float deep = REACH_(9); if (D + deep <= e[13] || (D + deep - e[14]) * e[15] <= 0 || (D - deep - e[14]) * e[15] >= 1) continue; (void)R;
+    const float far = D + deep < e[14] + 1 / e[15] ? D + deep : e[14] + 1 / e[15], u = __builtin_fabsf(X_(o) * e[3] + Y_(o) * e[4] + Z_(o) * e[5]) - REACH_(3), v = __builtin_fabsf(X_(o) * e[6] + Y_(o) * e[7] + Z_(o) * e[8]) - REACH_(6); if (u * e[12] > e[19] * far || v * e[12] > e[20] * far) continue;
+    float t = 0.3f; if (about(m, MUL(sum, ALL(1.0f / have)), c, g)) { float l = 0; for (int j = 0; j < 8; j += 1) l += g[j] * thick[c[j]]; if (l > t) t = l; }
+    // (t to the minus `less`, by its logarithm.)
+    union { float f; int i; } l2 = { t }; const float want = fine * two_e((float)(l2.i - 1064866805) * 1.1920929e-7f * -0.69314718f * less);
+    int f = 1; while (f < top && want >= f * 1.41421356f) f *= 2; s[i] = (u8)f; all += (double)(f + 1) * (f + 1) * (f + 1);
+  }
+  return all;
+}
+/** Points sown on the cloth for a patch: `many[i]` in parent i, each anywhere in it, carried as above; where it is (`out`: x, y, z, heat) and where a step of growth further (`on`), by the lattice `later` and with the net come so far as `grown` (0: none). One that is nowhere has 1e9. */
+OUT int sown(const Carrier *k, const float *later, float grown, const int *q, const u8 *many, int n, float *out, float *on) {
+  int o = 0; Carrier then = *k; then.gain = grown; const float r = k->r;
+  for (int i = 0; i < n; i += 1) { const u32 id = (u32)(q[i * 3] * 73856093) ^ (u32)(q[i * 3 + 1] * 19349663) ^ (u32)(q[i * 3 + 2] * 83492791);
+    for (int j = 0; j < many[i]; j += 1, o += 4) { const float x = q[i * 3] * r - k->lo[0] - 0.5f + unit(dice(id, j * 3)) * r, y = q[i * 3 + 1] * r - k->lo[1] - 0.5f + unit(dice(id, j * 3 + 1)) * r, z = q[i * 3 + 2] * r - k->lo[2] - 0.5f + unit(dice(id, j * 3 + 2)) * r; PUT(out + o, borne(k, k->all, gone(k, x, y, z))); if (later) PUT(on + o, borne(k, later, gone(&then, x, y, z))); } }
+  return o / 4;
 }
