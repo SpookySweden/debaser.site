@@ -155,6 +155,7 @@ export function linesNear(land: Land, fields: readonly Deep[], f: number, x0: nu
     }
   }
   // HOW SHARPLY IT BENDS: between its way in and its way out, over as long a stretch as it is wide.
+  // (A wide river is looked at over less than its width, for no piece reads that far: a kink of its line there is no bend, and counts for less.)
   const sharp = new Float64Array(count);
   nodes.forEach((n, k) => {
     metric((n.x / NODES) * 2 - 1, (n.y / NODES) * 2 - 1, m);
@@ -180,7 +181,7 @@ export function linesNear(land: Land, fields: readonly Deep[], f: number, x0: nu
     const la = Math.sqrt(ax * ax + ay * ay);
     const lb = Math.sqrt(bx * bx + by * by);
     if (la < 0.1 || lb < 0.1) return;
-    sharp[k] = clamp((-(ax * by - ay * bx) / (la * lb)) * (2 / (la + lb)) * even[k] * BENDS, -1, 1);
+    sharp[k] = clamp((-(ax * by - ay * bx) / (la * lb)) * (2 / (la + lb)) * even[k] * BENDS, -1, 1) * Math.min(1, 20 / even[k]);
   });
   for (let t = 0; t < EVENS; t += 1) {
     const was = sharp.slice();

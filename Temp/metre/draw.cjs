@@ -1,7 +1,10 @@
 // The valley's own draw.cjs (Temp/valley/, as it stands), told of trees too: it has none, for the valley's page draws them on the card. One line is put in as it is read; the trees are grown by the valley's own trees.cjs, `grow`.
 const fs = require('node:fs'), path = require('node:path'), Module = require('node:module'), trees = require('../valley/trees.cjs'); const FILE = path.join(__dirname, '..', 'valley', 'draw.cjs');
 const PUT = [['module.exports = function drawer(land, W, H, ss = 3) {', 'module.exports = function drawer(land, W, H, ss = 3, TREES = []) {'], ["    tick('what grows');", `    for (const t of TREES) { const X = t.x - ex, Y = t.y - ey, Z = t.z - ez, d = Math.sqrt(X * X + Y * Y + Z * Z); if (d > 1500 || !cone(t.x, t.y, t.wide + 2)) continue; TREE(t, d, foc / Math.max(2, d), { put, fill, P, K, ON, ZB, A0, A1, A2, KB, near, shadeSet, shade3, inNear, rx, ry, sun }); }
-    tick('what grows');`]];
+    tick('what grows');`],
+  // (The ground between the tufts: old grass and earth in strands a finger wide, going over evenly from dry to moist, in place of patches with an edge.)
+  ['    if (on === ON.GRASS || on === ON.SEDGE) { const t = clamp', `    if (on === ON.GRASS || on === ON.SEDGE || on === ON.DRY || on === ON.HEATH) { const near1 = seen(0.16, px), n1 = near1 > 0 ? near1 * noise(x / 0.14 + 0.6 * noise(x / 0.5, y / 0.5, 71), y / 0.045, 72) : 0, n2 = near1 > 0 ? near1 * noise(x / 0.05, y / 0.17, 73) : 0, g = clamp((Q.wet - 0.3) * 2.1 + 0.4 * n1 + 0.25 * noise(x / 0.9, y / 0.9, 74)), e = clamp((n2 - 0.1) * 1.5) * 0.65, A = INK[ON.DRY], B = INK[ON.GRASS], D = INK[ON.SOIL]; for (let c = 0; c < 3; c += 1) { const v = (A[c] + (B[c] - A[c]) * g) * (0.8 + 0.2 * n1) * k; mixInk[c] = mixInk[c] * 0.2 + 0.8 * (v + (D[c] * 0.7 * k - v) * e); } }
+    if (on === ON.GRASS || on === ON.SEDGE) { const t = clamp`]];
 let text = fs.readFileSync(FILE, 'utf8').replace(/\r\n/g, '\n'); for (const [a, b] of PUT) { if (text.split(a).length !== 2) throw new Error(`not once in the valley's draw.cjs: ${a}`); text = text.replace(a, () => b); }
 const grown = new Map();
 /** One tree: its branches as strips to the eye, its leaves as small three-corners; far off fewer leaves, each broader for those that went. */
