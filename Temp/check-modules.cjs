@@ -54,8 +54,8 @@ async function up() {
     // (2026-11-14) A first visit's bar is FORUM, MEDIA and STREAM only (Luke); PROJECTS, READ and DOCS start off.
     // (2026-11-20) And COMIC, Luke's comic (SPEC-comic.md, Q1A: "on the top bar for first visits"). Updated on purpose 2026-11-21
     // (Luke: "make comic no longer always on"): COMIC starts off again, a tick away.
-    assert.deepEqual(await keys(), ['FORUM', 'MEDIA', 'STREAM', 'MODULOS'], 'the keys a first visit shows');
-    console.log('  ok    first visit: FORUM MEDIA STREAM MODULOS, no PROJECTS, COMIC, READ, DOCS, DISCOVER, BEATBOX or ANIMATE');
+    assert.deepEqual(await keys(), ['PROJECTS', 'MEDIA', 'DOCS', 'STREAM', 'ANIMATE WIP', 'MODULOS'], 'the keys a first visit shows (Sweden\'s defaults, 2026-12-25)');
+    console.log('  ok    first visit: PROJECTS MEDIA DOCS STREAM ANIMATE MODULOS (Sweden\'s defaults)');
 
     // MODULOS is a word like the others (changed on purpose 2026-11-16, Luke: "a word like the others", same ink and hover swipe, last on the
     // bar, no solid block; it was a solid Emerald block from 2026-11-06 to then).
@@ -117,12 +117,12 @@ async function up() {
     assert.equal(await dockTicks.getByRole('checkbox', { name: /FORUM/ }).getAttribute('aria-checked'), 'true', 'and the dock\'s FORUM starts ticked');
     assert.equal(await tick('STREAM').getAttribute('aria-checked'), 'true', 'STREAM starts ticked');
     assert.equal(await tick('BEATBOX').getAttribute('aria-checked'), 'false', 'BEATBOX starts unticked');
-    assert.equal(await tick('ANIMATE').getAttribute('aria-checked'), 'false', 'ANIMATE starts unticked');
+    assert.equal(await tick('ANIMATE').getAttribute('aria-checked'), 'true', 'ANIMATE starts ticked (Sweden\'s defaults, 2026-12-25)');
     assert.equal(await tick('DISCOVER').getAttribute('aria-checked'), 'false', 'DISCOVER starts unticked');
     for (const name of ['DISCOVER', 'BEATBOX', 'ANIMATE']) assert.match(await tick(name).innerText(), /WIP/, `${name} is tagged WIP in the list`);
-    assert.equal(await tick('DOCS').getAttribute('aria-checked'), 'false', 'DOCS starts unticked (Luke, 2026-11-14)');
-    assert.equal(await tick('READ').getAttribute('aria-checked'), 'false', 'READ starts unticked (Luke, 2026-11-14)');
-    assert.equal(await tick('PROJECTS').getAttribute('aria-checked'), 'false', 'PROJECTS starts unticked (Luke, 2026-11-14)');
+    assert.equal(await tick('DOCS').getAttribute('aria-checked'), 'true', 'DOCS starts ticked (Sweden\'s defaults, 2026-12-25)');
+    assert.equal(await tick('READ').getAttribute('aria-checked'), 'false', 'READ starts unticked');
+    assert.equal(await tick('PROJECTS').getAttribute('aria-checked'), 'true', 'PROJECTS starts ticked (Sweden\'s defaults, 2026-12-25)');
     for (const name of ['PROJECTS', 'FORUM', 'MEDIA', 'READ', 'DOCS', 'STREAM', 'MODULOS']) assert.doesNotMatch(await tick(name).innerText(), /WIP/, `${name} is not tagged WIP`);
     assert.ok(await tick('MODULOS').isDisabled(), 'MODULOS cannot be unticked');
     console.log('  ok    list: CREATIVE holds BEATBOX, STREAM (ticked), ANIMATE; DISCOVER, BEATBOX and ANIMATE tagged WIP; MODULOS can\'t be unticked');
@@ -130,7 +130,7 @@ async function up() {
 
     await tick('BEATBOX').click();
     await tick('MEDIA').click();
-    assert.deepEqual(await keys(), ['FORUM', 'BEATBOX WIP', 'STREAM', 'MODULOS'], 'ticking moves the bar at once, and BEATBOX wears its tag');
+    assert.deepEqual(await keys(), ['PROJECTS', 'DOCS', 'BEATBOX WIP', 'STREAM', 'ANIMATE WIP', 'MODULOS'], 'ticking moves the bar at once, and BEATBOX wears its tag');
     console.log('  ok    ticking BEATBOX on and MEDIA off changes the bar at once');
 
     // A hover colour: the word turns it on the bar, with no fill. (2026-11-14) On STREAM, not FORUM: this check stands on
@@ -176,7 +176,7 @@ async function up() {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await nav.waitFor({ state: 'visible' });
     await page.waitForTimeout(800);
-    assert.deepEqual(await keys(), ['FORUM', 'BEATBOX WIP', 'STREAM', 'MODULOS'], 'choices survive a reload');
+    assert.deepEqual(await keys(), ['PROJECTS', 'DOCS', 'BEATBOX WIP', 'STREAM', 'ANIMATE WIP', 'MODULOS'], 'choices survive a reload');
     console.log('  ok    choices survive a reload');
 
     // The page you are on. Changed on purpose 2026-11-14, twice the same day. First it was a filled block with a halo (Luke: "make sure a
