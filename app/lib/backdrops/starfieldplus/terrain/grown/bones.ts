@@ -237,8 +237,8 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
   }
 }
 /**
- * NO RIVER RUNS ON A DAM. Its line is told by the level that first tells of it, and a finer level lays it a little aside of there, along the foot of steeper ground: so it stood over both its banks. From the mouth up each sample comes down to them, as far as what it runs into lets it: it never climbs.
- * By a joint of two pieces a line stays as the land above tells it to both (`kept`): there, and where the water below lies too high, the banks stand up to it.
+ * NO RIVER RUNS ON A DAM. Its line is told by the level that first tells of it, and a finer level lays it a little aside of there, along the foot of steeper ground: so it stood over both its banks. From the mouth up each sample comes down to the higher of them (to the lower, and too many no longer lay as high as they were told), as far as what it runs into lets it: it never climbs.
+ * By a joint of two pieces a line stays as the land above tells it to both (`kept`): there, and where the water below lies too high, that bank stands up to it.
  */
 export function comeDown(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, to: Int32Array, run: Int32Array, kept: (k: number) => boolean): void {
   const cells = n * n;
@@ -254,7 +254,7 @@ export function comeDown(n: number, h: Float32Array, line: Float32Array, river: 
       const b = k - d;
       // (Two that face each other across it; what is water itself is no bank.)
       if (river[a] !== 0 || river[b] !== 0 || a === t || b === t) continue;
-      const v = ARRIVES.down === 1 ? Math.max(h[a], h[b]) : Math.min(h[a], h[b]);
+      const v = Math.max(h[a], h[b]);
       if (v < bank) bank = v;
     }
     const least = t < 0 || (river[k] === 2 && kept(k)) ? line[k] : river[t] !== 0 ? Math.max(line[t], 0.02) : Math.max(h[t], 0.02);
@@ -263,7 +263,7 @@ export function comeDown(n: number, h: Float32Array, line: Float32Array, river: 
       h[k] = Math.max(now, h[k] - (line[k] - now), t < 0 ? now : h[t]);
       line[k] = now;
     }
-    if (!ARRIVES.stand || bank >= line[k]) continue;
+    if (bank >= line[k]) continue;
     // (The higher of two that face each other: then the water lies along a slope, no more on a dam.)
     for (const d of [1, n, n + 1, n - 1]) {
       const a = k + d;
@@ -274,7 +274,7 @@ export function comeDown(n: number, h: Float32Array, line: Float32Array, river: 
     }
   }
   // (What a bank stood up under stands no lower than it.)
-  if (ARRIVES.stand) for (let q = cells - 1; q >= 0; q -= 1) {
+  for (let q = cells - 1; q >= 0; q -= 1) {
     const k = run[q];
     const t = to[k];
     if (t < 0 || h[k] >= h[t] || (free[k] !== 1 && river[k] !== 1 && river[k] !== 2)) continue;
