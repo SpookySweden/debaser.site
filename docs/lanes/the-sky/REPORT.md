@@ -3,13 +3,15 @@
 Branch `claude/the-sky`. It builds nothing of its own; it joins. Every switch is as its lane left it: off. How each join is judged: at the foot.
 
 ## First, what isn't right
-1. **`claude/near-ways` is not in: one stretch is worse.** Ridden three times by the wheel in the built page, at `a52c4daf4`, `db84b5f39` and `abfaa77a4` (14:48Z; `rides/2-near-ways-stays-out/` is this last one, everything on):
-   - Stills 57 to 102, from the last suns down to the world: **the sky is snow over the whole picture,** not a band. 59 to 100 cells of 100 are lit; today it is 9 to 15 on the way to the sun. Two rounds ago it ended at still 65; since the band stands all the way in, so does the snow. At each roll some 40 of 255 change over the whole picture, for no grain stays where it was.
-   - **A straight, hard edge** through the same stills: a brown ground lies under the points on its one side and none on the other. It wanders with the rolls. It was there with `NEAR_WAYS` alone too, so no other lane makes it.
+1. **The near ways' sky isn't a band yet at the ride's sun** (their code is in, their switch off; `rides/5-near-ways/`, everything on, at `abfaa77a4`):
+   - Stills 57 to 102, from the last suns down to the world: **snow over the whole picture.** 59 to 100 cells of 100 are lit; with the switch off it is 9 to 15 on the way to the sun. At each roll some 40 of 255 change over the whole picture, for no grain stays where it was.
+   - **A straight, hard edge** through the same stills: a brown ground lies under the points on its one side, none on the other; it wanders with the rolls. It is there with `NEAR_WAYS` alone too.
    - The light at the seam goes 14.7, 20.6, 16.7, 26.2, 36.1 (stills 53 to 57): a small flash is left at 54.
    - **Where the lane can see it:** its three test suns stand 986, 1,012 and 1,039 from the heart; this one 1,887, and 147 under the plane (universe HOME, cycle 253 at 0.4, 180 minutes, galaxy 10357, sun 161). Whether that is the cause wasn't looked into. `node Temp/the-sky/ride.cjs <throwaway copy> <folder> --on near` makes the ride.
-   - Better, and by far: from the sun to the world there is no black still any more (today's ride has ten: 89, 90, 101 to 106, 116, 120); the wheel takes up the world pointed at; the disc of dust opens before one; it is day all the way down to the ground.
-   Its join over this line is worked out and lies in `mends/near-ways-over-the-line.patch`: merge the branch, take these files.
+   **Seams seen only with everything on** (`rides/6-all-on-through-a-cloud/`):
+   - near ways and clouds: the band's points stand **in front of** a cloud's thin places as yellow grain (stills 51, 52, 59 to 63); they should be dimmed and reddened by it, as the suns are.
+   - clouds: between stills 58 and 59 the blue haze of the whole picture is gone in one roll (53 of 255 change).
+   - near ways, on the way out: at still 94 the band is there for one roll, with a mottled patch, among the galaxy's own suns before and after.
 2. **`claude/galaxy-arms` is not in** (`86c48007e`): the arms aren't in the branch yet (`ARMS.on` is read by nothing), what it brings is the older bench of the posts. With `POSTS.on`: in a young galaxy rolls 8 to 12 are nearly black (mean light 1.9 to 4 of 255; one roll has a quarter of the light before it), and on the way out the haze is back within a few pictures (a jump of 14 to 15 of 255). Both are there without the near ways too. The join is worked out, its two mends lie in `mends/galaxy-arms/`: the map's names get a switch of their own (`GALAXY_MAP`), and one rule turns the view at each place.
 3. **Without the near ways the ride doesn't end at the same world every time:** the wheel or the key takes up whichever world stands there in that second (a gas world, a yellow one, the sun itself). So only the stretch from the galaxy to the suns can be laid still by still beside the last; for the clouds a second ride was made, into a star-birth cloud.
 4. **In a gas world the ball changes its look before one's eyes:** its air takes some seconds to grow, so the first still at it (122) has today's stripes and the next the new belts. The lane says so itself.
@@ -37,20 +39,29 @@ Branch `claude/the-sky`. It builds nothing of its own; it joins. Every switch is
 
 For 2 and 3 together: types and lint are green, and "all switches off is `main`" holds (588 pictures, none other). The rest of the checks a changed file can touch, and the build, are still in GitHub's queue as this is pushed.
 
-## Ready, waiting for something
-- `claude/near-ways`: as soon as its sky is a band at this sun too. `claude/galaxy-arms`: at its next READY.
-- `claude/true-worlds`, `claude/torn-galaxy`, `claude/galaxy-map`: not READY yet. `claude/galaxies-meet-map-2`, `claude/true-sizes-2`: never, by the feedback.
+**4. Joined `claude/near-ways` (`3cd0d2dba`), switched off, and the newest `main`,** which holds its older half (`3dc92aa92`) and `gas-world` since 15:06Z.
+- It stayed out for two rounds, for one stretch is worse than with no near ways at all. It is in now by the feedback of 15:16Z, and because it is much better than what `main` has of it: there hard yellow bars and chains of dots stand over the whole sky down to the world (`rides/5-near-ways/beside.webp`, `main` above, the newest below; whole strips in `rides/5-near-ways-main/`).
+- Better: from the sun to the world no black still any more (without it the ride has ten: 89, 90, 101 to 106, 116, 120); the wheel takes up the world pointed at; the disc of dust opens before one; day all the way down to the ground.
+- **The clash with `nebula-near` is solved here, once,** and proved as asked, each in 588 pictures (three galaxies, three ways), cell for cell: all off is `main`; near ways alone is its own lane's picture (its branch with `main`; the lane's picture lit a world's black night cells, one or two in a few stills: with that one line mended none differs); clouds alone is this line's before the near ways came in. Both on: `rides/6-all-on-through-a-cloud/`, through a cloud to a star in it and out to the galaxy whole; down to a world: `rides/5-near-ways/`.
+
+**5. Joined `claude/light-stays`' newest push (`2d2b76e53`).** Its switch still comes ON and stays off here; its check turns it on for itself now. One claim is **red, and on its own branch as well:** a young galaxy at roll 21 keeps 64 in 100 of its light (80 asked). Not ridden again since that push.
+
+Checks over the line, near ways and `main` of 15:12Z included: types, build, "off is `main`", the near ways' own, the gas world's planted faults and the wheel's aim at a cloud are green; the big rest is running in GitHub's queue as this is pushed.
+
+## Waiting
+- **`claude/galaxy-suns` (READY, holds `claude/galaxy-arms`):** waits, by the feedback, for the arms' push that fills the suns' slot on the page; at `b2d087ae0` nothing in the page sets `SUNS.in` yet.
+- `claude/true-worlds`, `claude/torn-galaxy`, `claude/galaxy-map`: not READY. `claude/galaxies-meet-map-2`, `claude/true-sizes-2`: never, by the feedback.
 - The mend of the torn cloud on `claude/nebula-look-1223-ec32a9`: on `main` already, whole.
 
 ## Lines decided in a clash, and why
 | Where | Whose | Decided |
 |---|---|---|
-| `starfieldplus/system-dust.ts` `layFaint` | gas-world, near-ways | No text clash, a fault with both on: the band and the dust shone through a gas world's black night, because a black cell was taken for sky before the world was asked for. Now it is asked first. `mends/gas-world-with-near-ways/`, with a tenth claim for the gas world's check; it goes in with near-ways |
+| `starfieldplus/system-dust.ts` `layFaint` | gas-world, near-ways | No text clash, a fault with both on: the band and the dust shone through a gas world's black night, because a black cell was taken for sky before the world was asked for. Now it is asked first; a tenth claim in the gas world's check holds it |
 | `nebula/kept.ts` `lay`, `hiddenAt` | nebula-near, `main` | `main` bends a kept picture no farther than it stays whole. A picture kept in depths is made ahead for where one will be, and each of its depths would be bent by itself: they are laid as they are, all others by `main`'s bend |
-| `cyclical/road.ts` `roadIn` | near-ways, nebula-near | (goes in with near-ways) Both: first the landing at a cloud, then the long roll, which never acts on the way to a cloud. A turn of the view begun in the gulf ends as one goes to a cloud |
-| `nebula/live.ts` | near-ways, nebula-near | (goes in with near-ways) Both: in the gulf a dark cloud gives way to the band; close to it that gives way again to its own new look |
-| `hearth-live.ts` | light-stays, near-ways | With both on the same suns were there twice: light-stays' go by as much as the band comes. `mends/light-stays/`, goes in with near-ways |
-| `check-omega-true-sun`, `check-omega-glare` | near-ways | Both look for a line by its text, and near-ways rewrote it. **For the near ways' lane:** in the first `out, true);` is now `out, visit.way === undefined);`; in the second the hook ends at `if (ahead > 0 && mine > 0.02`, not at `if (halo > 0.02) {` |
+| `cyclical/road.ts` `roadIn` | near-ways, nebula-near | Both: first the landing at a cloud, then the long roll, which never acts on the way to a cloud. A turn of the view begun in the gulf ends as one goes to a cloud |
+| `nebula/live.ts` | near-ways, nebula-near | Both: in the gulf a dark cloud gives way to the band; close to it that gives way again to its own new look |
+| `hearth-live.ts` | light-stays, near-ways | With both on the same suns were there twice: light-stays' go by as much as the band comes |
+| `check-omega-true-sun`, `check-omega-glare` | near-ways | Both look for a line by its text, and near-ways rewrote it. Both find it again |
 
 ## How a join is judged
 - The ride: `Temp/the-sky/ride.cjs`, THE WAYS' own ride (`spiral-grown`), by the wheel in the built page, mock data, 600 x 323 cells: universe HOME, cycle 253 at 0.4, galaxy 10357, sun 161, world 0. Today's page can't take that world up by the wheel and ends at world 3, a gas world.
