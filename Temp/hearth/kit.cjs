@@ -15,7 +15,7 @@ function side(root, { hearth = null, plants = [], f = 0.3, hour = HOUR, w = 384,
   if (H && hearth !== null) H.HEARTH.on = hearth;
   // (Its helper by hand: the gas a galaxy asks for runs here, at once or when `late` pictures have gone by.)
   const gas = { late: 0, waits: [] };
-  if (hearth) { const T = L('starfieldplus/hearth-helper.ts'), KEEP = path.join(require('node:os').tmpdir(), 'hearth-gas'); T.hearthThread.start = () => { const it = { onmessage: null, onerror: null, terminate() {}, postMessage({ seed }) { gas.waits.push({ left: gas.late, go: () => { const code = require('node:crypto').createHash('sha1').update(['cyclical/hearth-gas.ts', 'cyclical/hearth-map.ts', 'cyclical/hearth-kernel.ts', 'cyclical/hearth-sums.ts'].map((f) => fs.readFileSync(path.join(ROOT, 'app/lib/backdrops', f))).join('')).digest('hex').slice(0, 12), file = path.join(KEEP, `${code}-${seed}`); let map; if (plants.length === 0 && fs.existsSync(file)) { const b = fs.readFileSync(file); map = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); } else { const w = L('cyclical/hearth-gas.ts').gasSteps(seed); let q; do q = w.next(); while (!q.done); map = q.value; if (plants.length === 0) { fs.mkdirSync(KEEP, { recursive: true }); fs.writeFileSync(file, Buffer.from(map.buffer)); } } it.onmessage?.({ data: { seed, map } }); } }); } }; return it; }; }
+  if (hearth) { const T = L('starfieldplus/hearth-helper.ts'), KEEP = path.join(require('node:os').tmpdir(), 'hearth-gas'); T.hearthThread.start = () => { const it = { onmessage: null, onerror: null, terminate() {}, postMessage({ seed }) { gas.waits.push({ left: gas.late, go: () => { const code = require('node:crypto').createHash('sha1').update(['cyclical/hearth-gas.ts', 'cyclical/hearth-map.ts', 'cyclical/hearth-kernel.ts', 'cyclical/hearth-sums.ts'].map((f) => fs.readFileSync(path.join(ROOT, 'app/lib/backdrops', f))).join('')).digest('hex').slice(0, 12), file = path.join(KEEP, `${code}-${seed}`); let map; if (plants.length === 0 && fs.existsSync(file)) { const b = fs.readFileSync(file); map = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); } else { const w = L('cyclical/hearth-gas.ts').gasSteps(seed); let q; do q = w['next'](); while (!q.done); map = q.value; if (plants.length === 0) { fs.mkdirSync(KEEP, { recursive: true }); fs.writeFileSync(file, Buffer.from(map.buffer)); } } it.onmessage?.({ data: { seed, map } }); } }); } }; return it; }; }
   let now = C.CYCLE_EPOCH + (hour + f) * MINUTES * 60_000, tick = 0;
   S.CYCLICAL_CLOCK.now = () => now; if (!real) S.CYCLICAL_CLOCK.perf = () => (tick += 0.02); // (`real`: work made in slices reads the true clock, as on the page.)
   const css = fs.readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8');
@@ -26,9 +26,9 @@ function side(root, { hearth = null, plants = [], f = 0.3, hour = HOUR, w = 384,
   before(L);
   const me = { gas, L, E, S, O, C, H, env, v, px, palette, ground, state: O.omegaEngine.init(env, v),
     get now() { return now; }, set now(t) { now = t; },
-    step() { now += 1000 / 60; for (let k = gas.waits.length - 1; k >= 0; k -= 1) if ((gas.waits[k].left -= 1) < 0) gas.waits.splice(k, 1)[0].go(); O.omegaEngine.step(me.state, v, env); },
-    draw() { O.omegaEngine.render(me.state, v, px, palette, env); return px; },
-    act(a) { O.omegaEngine.action(me.state, a, v, env); } };
+    step() { now += 1000 / 60; for (let k = gas.waits.length - 1; k >= 0; k -= 1) if ((gas.waits[k].left -= 1) < 0) gas.waits.splice(k, 1)[0].go(); O.omegaEngine.step(me.state, me.v, env); },
+    draw() { O.omegaEngine.render(me.state, me.v, px, palette, env); return px; },
+    act(a) { O.omegaEngine.action(me.state, a, me.v, env); } };
   return me;
 }
 /** Lit galaxies of a kind, as the cycle has them now. */

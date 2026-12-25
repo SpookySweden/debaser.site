@@ -11,8 +11,9 @@ import { CALM, cosmosRate, sandboxNow, simNow, subscribeToSandbox } from '../../
 import { easedRate, NO_EASE } from '../../lib/backdrops/shared/time-scale';
 import { backdropMeters, pictureAt, serverMeters, subscribeToMeters, subscribeToPictureAt } from '../../lib/backdrops/runtime';
 import { backdropValues, subscribeToBackdropScenes } from '../../lib/backdrops/store';
-import { nextWay, seenIn, wayOf, wayTip } from '../../lib/backdrops/seeing/switch';
+import { nextLens, nextWay, seenIn, wayOf, wayTip } from '../../lib/backdrops/seeing/switch';
 import { seeIn, seenInNow } from '../../lib/backdrops/seeing/seen-in';
+import { HEARTH } from '../../lib/backdrops/starfieldplus/hearth';
 import { setShowing, showingNow } from '../../lib/backdrops/show-view';
 import { explain } from '../../lib/ui/explain';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
@@ -23,6 +24,7 @@ import OmegaInspect from './OmegaInspect';
 import SandboxStrip from './SandboxStrip';
 import HomeArrival from './HomeArrival';
 import ShowView, { useShowing } from './ShowView';
+import WayName from './WayName';
 import WhatIsReal from './WhatIsReal';
 
 /**
@@ -50,6 +52,8 @@ import WhatIsReal from './WhatIsReal';
  */
 /** On to the next way of seeing (`../../lib/backdrops/seeing/`): the corner's words and the V key. The reader's own, on anybody's page. */
 const seeNext = (): void => seeIn(nextWay({ layer: seenInNow() }).id);
+/** HEARTH's five, what a galaxy IS: the next of them (the I key). */
+const seeLens = (): void => seeIn(nextLens({ layer: seenInNow() }).id);
 /** A press on the corner's words. One made with the pointer gives the page its keys back (the arrows, + and -, ESC fly the sky from the bare page). */
 const pressNext = (event: MouseEvent<HTMLButtonElement>): void => {
   seeNext();
@@ -129,15 +133,18 @@ export default function CyclicalReadout() {
       setSaid(undefined);
     };
   }, [shown, fast, minutes]);
-  // V, as the sky's other keys: on the bare page (or with the corner's own key, or the settings' SEEN IN, just pressed), with nothing held. Whoever else hears the key hears it
+  // V (and I, for HEARTH's five), as the sky's other keys: on the bare page (or with the corner's own key, or the settings' SEEN IN, just pressed), with nothing held. Whoever else hears the key hears it
   // first (ANIMATE's V hides a drawing's layer), and one that took it keeps it.
   useEffect(() => {
     if (!ours) return;
     const key = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== 'v' || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      const by = event.key.toLowerCase();
+      if ((by !== 'v' && !(by === 'i' && HEARTH.on)) || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.target !== document.body && !(event.target instanceof Element && event.target.matches('[data-seen-in], [data-omega-way]'))) return;
       window.setTimeout(() => {
-        if (!event.defaultPrevented) seeNext();
+        if (event.defaultPrevented) return;
+        if (by === 'v') seeNext();
+        else seeLens();
       }, 0);
     };
     window.addEventListener('keydown', key);
@@ -148,6 +155,7 @@ export default function CyclicalReadout() {
     <>
       <Contained name="OMEGA's SANDBOX strip"><SandboxStrip minutes={minutes} /></Contained>
       {HOME.on && <Contained name="OMEGA's HOME panel"><HomeArrival minutes={minutes} /></Contained>}
+      {HEARTH.on && <Contained name="OMEGA's way of seeing, by name"><WayName values={values} meters={meters} /></Contained>}
       <Contained name="OMEGA's hover label"><CyclicalLabel /></Contained>
       <Contained name="OMEGA's crash marks"><CyclicalMarks /></Contained>
       <Contained name="OMEGA's EDIT card"><OmegaInspect /></Contained>
@@ -230,7 +238,7 @@ export default function CyclicalReadout() {
         </div>
         {/* The corner's controls. The words say what you look through, a press looks through the next (Luke, 2026-12-22: "switchable layers"); SHOW sets it out for a room. */}
         <div className="corner-keys">
-          <button type="button" className="seen-in" onClick={pressNext} data-seen-in={wayOf(values).id} {...explain(wayTip(values, meters), 'PRESS, OR V, FOR THE NEXT WAY OF SEEING. IT CHANGES HOW YOU LOOK, NEVER WHAT IS THERE')}>
+          <button type="button" className="seen-in" onClick={pressNext} data-seen-in={wayOf(values).id} {...explain(wayTip(values, meters), `PRESS, OR V, FOR THE NEXT WAY OF SEEING.${HEARTH.on ? ' I FOR WHAT A GALAXY IS.' : ''} IT CHANGES HOW YOU LOOK, NEVER WHAT IS THERE`)}>
             {seenIn(values, meters)}
           </button>
           <button type="button" className="seen-in" onClick={pressShow} aria-pressed={showing} data-omega-show-key="" {...explain('Sets the sky out for a room: the windows go out of sight and the words stand large. Press again to have everything back.', 'PRESS, OR S. ESC BRINGS IT ALL BACK AS IT WAS')}>
