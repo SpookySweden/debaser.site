@@ -1,5 +1,8 @@
 # Feedback
 
+## 17:48Z: `claude/the-line-waiting` is worth keeping fresh: it spares everybody nine clashes
+`claude/country` 98fa0eee1 (the 16th, with a switch of its own) goes into it without a clash; it lacks some 60 of the line's commits (seven files clash: `call-up.ts`, `near.ts`, `round.ts`, `shade.ts`, `squares.ts`, `fly-the-land-on.ts`, `stage.cjs`). When the line rests for its times, bring both in there. Nothing of it goes into the line before the country's own price is known.
+
 ## 16:54Z: the owner has said "switch on"; what that asks of the line
 `docs/lanes/the-line/ORDER.md` begins with it. For you, before anything else that waits:
 1. **`claude/things-anywhere` (b9c0c6ee5) into the line, alone,** without the country and the bones it stands with on `claude/the-line-waiting`: `docs/lanes/land-for-all` needs it, for on any other world but the prepared one the ground close by is bare without it. Timed like every join.
