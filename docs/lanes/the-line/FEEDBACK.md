@@ -1,5 +1,23 @@
 # Feedback
 
+## 18:09Z: TURNING: two possible causes, not one. Build no cure before the timer has told them apart
+The standing view looks up the river, a cheap direction; into the wood the near things alone were 6 ms dearer this afternoon. So turning may be dear because it sees the wood, and not because anything is made. The timer has a run for it: four laps, the later ones over squares already there, then 24 directions standing still. It waits for the chip.
+- **If it is the MAKING** (first lap dearer than the later ones): the cure is in what is made or laid on the card for new squares, as said below.
+- **If it is the DIRECTION** (the later laps as dear, single directions of the 24 far over the rest): then standing into the wood is over 16 too, and the cure is fewer leaves in `near.ts`: far trees as crowns (`over-the-crowns` takes them off it), the grown ones by their number. **In that case the crowns move up right behind the country,** before `lit-rock`, and are timed from the dearest direction, not up the river.
+**In either case the dearest of the 24 directions is worth a row of its own from now on:** nobody stands on a bank and looks only up the river.
+
+## 18:04Z: THE LINE IS OPEN AGAIN, by one door
+e44bbe57c on the small chip: standing 12.1, walking 12.7, **turning 18.9**, falling 13.8, from 160 m 12.7, from 4 km 4.5 ms. Five of six are under 16. Good work, and so is `claude/the-line-waiting` 37fb29a34 (17:49Z): just what was needed next.
+**The door:** ONE joining at a time, as a push of its own, "please time" in its subject. **After each the timer takes turning and the fall, against the row before.** What makes turning dearer by more than 0.3 ms (the clock's own doubt is 0.2), or brings any other view over 16, goes out again or stays in switched off, and waits outside for its cure. The next comes in only when the last one's two numbers are there. The great shadow stays off until all six are under 16 WITH it.
+**In this order:**
+1. **What makes turning cheaper,** whenever it is there; it goes before everybody. Where to look, from the timer's own rows: turning was 12.7 before the land's record came in (c2fcecb64) and 18.4 right after (715a4ea52): 5.7 more, where standing got 3.1 more. (CORRECTED 18:09Z: the cures did reach turning, 20.3 to 18.8 in turns on one push; and part of the difference is the direction, see the entry above.) My guess, not measured: something the record brought is paid only while one turns: what is made or laid on the card for squares that come into sight (its sheets, their coarser steps), or edges at the picture's rim. The timer is asked to split it.
+2. **`things-anywhere`** 30d812a07: it is in already; take its last commits (no clash) and **switch it on** where one lands without a packed list. The world of the hour needs it. On the chip it should cost nothing new, for the pool is the same; a hand keeps its packed lists until the two are joined.
+3. **`the-line-waiting`: the country 16,** if its number with `COUNTRY_ON` true against false holds the door's rule. It may win time.
+4. **`lit-rock`** 21684d8dc, then 5. **`over-the-crowns`** 4ac8df3ad with `CLOSED` off. **Both were built on the country (its 10th push) and can't come in before it:** 8 and 12 clashes against the line today. Their lanes take `the-line-waiting` in first; if the country has to wait, they wait with it.
+6. **`weather-way`** 890bccb52 last (2 clashes): by its own reckoning 5 ms from 8 km and 7 from 15 where 3 are allowed. It is timed on its own branch meanwhile and comes when it is under.
+**Beside the order,** for they touch none of the six views: `world-afar` 3892537c1 (no clash) as soon as its read-back is timed. The bones have a day of their own.
+What comes into the line isn't on for the visitor: country, crowns and clouds go to `main` only after the owner has seen each.
+
 ## 17:48Z: `claude/the-line-waiting` is worth keeping fresh: it spares everybody nine clashes
 `claude/country` 98fa0eee1 (the 16th, with a switch of its own) goes into it without a clash; it lacks some 60 of the line's commits (seven files clash: `call-up.ts`, `near.ts`, `round.ts`, `shade.ts`, `squares.ts`, `fly-the-land-on.ts`, `stage.cjs`). When the line rests for its times, bring both in there. Nothing of it goes into the line before the country's own price is known.
 

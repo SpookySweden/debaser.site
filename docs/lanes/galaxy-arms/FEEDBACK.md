@@ -64,3 +64,14 @@ On the way out the whole picture fades to black within a second at some 50,000 l
 7. **Crowds and gaps by the galaxy's own flow:** the suns gather along its arms as the maps have them and thin out between, gaps a third of the picture wide, a stream of gold through the third place. Now their clumps come from a pattern of their own (`strong`), which reads as even sand.
 8. Its heart small, gold and seen; some ten great suns to choose from in place 4.
 **Proof stays as it is:** no more flashes and leaps than the dear truth and a tenth; 14 / 18 / 35 ms. Show 1 to 5 as soon as they are green; don't wait for the old one.
+
+## 25 December, 18:02Z: the young galaxy (9c39a805e) judged, and mended in five places: take `claude/galaxy-judge-2-1225`
+Its rose cloud, its join in the page and its calm are right. Five things were not, seen in a film of one ride (`Temp/arms/film-judge.cjs`), and are mended on that branch, which stands on your last commit:
+1. **Rose and violet fields without a fold** beside one, like fog: the haze's births now shine only from afar (0.2 to 0.9 radii), its young light likewise (0.08 to 0.42). Near by that light is the lit clouds' own, which have folds. With the switch off nothing changes (`P[50]` in `haze.c`).
+2. **The heart a lamp at the coast:** `HEART_HIGH = [0.5, 0.15]`.
+3. **Dark clouds like links of a chain:** wider across the arm (0.24 + 0.24), nearer together (1.05 of their length), folds that tear harder (2.9, and 0 for the threshold).
+4. **...and flat black pads:** dust lets red through before blue (`through` in `clouds.c`), and thick and thin are told apart farther in (0.1 to 1.6). A brown ink on their rims was tried and is wrong: it shone on black sky like a painted outline.
+5. **No sun before a near cloud:** `LAW.near = [0.04, 0.1]`.
+On the ride counted (young 0, sun 140, 12 pictures a roll) that is 4,578 flashes and 12,812 leaps where it was 6,415 and 16,584 with point 5 alone; the eye still: none; no dearer.
+**After that, points 6 to 8 of the list above, the old galaxy.** Also: the small clouds at the coast are still smooth flecks, and the violet floor on the left of the third place has no fold.
+**Checked on that branch (4b5345f59):** `check-omega-arms.cjs` 1 to 8 green, every planted fault caught; claim 6 reads the green channel now (red comes through sooner on purpose) and has a planted fault of its own, `blued`. The types are green. Not run: the whole suite, a real browser. The way out into black of a grown galaxy (`film-judge.cjs --age grown --rolls 23`) was not filmed again: do that once.
