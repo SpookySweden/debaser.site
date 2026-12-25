@@ -51,7 +51,7 @@ function inksFor(f: DrawGas): Inks {
   const deep = mix(from(palette, 'royal-blue', 'orchid', 0.62), dye(palette, 'black'), 0.24);
   const tint = (name: Parameters<typeof dye>[1], tone: number): number => (own ? dye(palette, name) : f.fromSet(tone));
   const gas: GasInks = layer === null || layer === 'natural'
-    ? { gold: parts(own ? from(palette, 'tangerine', 'vellum', 0.22) : f.fromSet(0.1)), pale: parts(from(palette, 'tangerine', 'vellum', 0.68)), red: parts(own ? from(palette, 'rose', 'light-red', 0.55) : f.fromSet(0.9)), blue: parts(own ? from(palette, 'royal-blue', 'light-blue', 0.8) : f.fromSet(0.6)), white: parts(tint('vellum', 0.5)), cold: parts(own ? deep : mix(f.fromSet(0.7), dye(palette, 'black'), 0.4)) }
+    ? { gold: parts(own ? mix(from(palette, 'tangerine', 'daffodil', 0.15), dye(palette, 'vellum'), 0.05) : f.fromSet(0.1)), pale: parts(mix(from(palette, 'tangerine', 'daffodil', 0.35), dye(palette, 'vellum'), 0.45)), red: parts(own ? from(palette, 'rose', 'light-red', 0.55) : f.fromSet(0.9)), blue: parts(own ? from(palette, 'royal-blue', 'light-blue', 0.8) : f.fromSet(0.6)), white: parts(tint('vellum', 0.5)), cold: parts(own ? deep : mix(f.fromSet(0.7), dye(palette, 'black'), 0.4)) }
     : { gold: parts(crowd[16]), pale: parts(crowd[31]), red: parts(hotInk(layer, palette)), blue: parts(young[0]), white: parts(white), cold: parts(coldGas(palette, deep)) };
   return (inks = { gas, crowd, young, trail: young[2], white });
 }
@@ -135,7 +135,7 @@ export function gulfAsks(f: Pick<DrawGas, 'state' | 'rush' | 'starless' | 'portr
   if (off >= STARTS) return NOTHING;
   const rs = (darkOf(hole) * LY) / DARK;
   const left = leftBeside((darkOf(hole) * LY * camera.focal) / off);
-  const last = 1.1 * rootOf(rs / LY_PER_SUN);
+  const last = 2.6 * rootOf(rs / LY_PER_SUN);
   const stay = 1 - Math.min(1, left * 12) * Math.min(PAYS.most, PAYS.crowd * crowdShare(off) + PAYS.last * byRolls(off, last, 0.38 * last));
   const ahead = -(c.x * c.fx + c.y * c.fy + c.z * c.fz);
   const wide2 = ((2 * rs) / off) * camera.focal * camera.focal * bendsAt(off / rs);
@@ -210,10 +210,10 @@ export function drawGulf(f: DrawGas): void {
     placeOf(o, roundAt(o, day), at);
     if (!find(c, w, h, off, rs, bends, at.x, at.y, at.z)) continue;
     GULF_SEEN.sheet += 1;
-    sun(f, seen.x, seen.y, own.young[(o.great * 15) | 0], light * (0.6 + 0.4 * o.great), (0.8 + 1.2 * o.great ** 3) * byRolls(off, 14, 4), seen.past);
+    sun(f, seen.x, seen.y, own.young[(o.great * 15) | 0], light * (0.6 + 0.4 * o.great), (1 + 1.3 * o.great ** 3) * byRolls(off, 24, 6), seen.past);
   }
   for (const o of gulf.last) {
-    const light = left * byRolls(off, o.from, o.from / 2.2);
+    const light = left * byRolls(off, o.from, o.from / 1.9);
     if (light > 0) round(f, c, o, day, light, off, rs, bends, own);
   }
 }

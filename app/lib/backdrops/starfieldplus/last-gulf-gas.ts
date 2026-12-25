@@ -78,7 +78,7 @@ function coldRing(t: Uint8Array, seed: number): { gas: Gas; births: Omit<Knot, '
     const a = foldsAt(t, x / 230 + shift, y / 150, z / 230);
     const b = foldsAt(t, x / 74 + 0.3 * a, y / 52, z / 74 + shift);
     const torn = clamp((0.6 * a + 0.4 * b - 0.4) / 0.4);
-    out.gas = (4.4 * lane * torn ** 1.7) / c.wide;
+    out.gas = (5.8 * lane * torn ** 1.65) / c.wide;
   };
   return { gas, births };
 }
@@ -107,7 +107,7 @@ function stream(t: Uint8Array, from: number, to: number, at: number, round: numb
     const f = Math.log(from / r) / Math.log(from / to);
     let q = turn - (at - round * f * 1.6);
     q -= 6.28319 * Math.round(q / 6.28319);
-    const wide = 0.06 + 0.17 * r;
+    const wide = 0.08 + 0.25 * r;
     const off = (r * q) / wide;
     const much = Math.exp(-off * off) * clamp(f * 6 + 0.4) * clamp((1.05 - f) * 5);
     if (much < 0.01) return;
@@ -115,7 +115,7 @@ function stream(t: Uint8Array, from: number, to: number, at: number, round: numb
     const long = Math.log(r) * 0.42;
     const a = foldsAt(t, long + shift, q * 0.55, shift);
     const b = foldsAt(t, long * 1.7 + 0.12 * a, q * 1.9 + shift, 0.4 + shift);
-    out.red = 1.05 * much * (0.16 + 1.25 * b * b);
+    out.red = 1.2 * much * (0.3 + 1.1 * b * b);
     out.blue = 0.26 * much * (0.4 + a);
     out.gas = 0.5 * much * a;
   };

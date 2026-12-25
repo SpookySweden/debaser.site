@@ -54,7 +54,7 @@ export const byRolls = (d: number, none: number, all: number): number => soft(Ma
 export const SEEN = {
   /** The glow of all the suns too small to be a dot. */
   gold: (d: number): number => byRolls(d, 5200, 1500),
-  cold: (d: number): number => byRolls(d, 3600, 1700) * byRolls(d, 40, 130),
+  cold: (d: number): number => byRolls(d, 4300, 1900) * byRolls(d, 40, 130),
   small: (d: number): number => byRolls(d, 420, 150) * byRolls(d, 0.18, 1.6),
 } as const;
 
@@ -109,11 +109,11 @@ export function makeGulf(seed: number, suns: number): Gulf {
   const young = Array.from({ length: sheet.many }, (): Round => {
     // (One sheet, each a little off it.)
     const a = sheet.from * (sheet.to / sheet.from) ** random() ** 0.8;
-    return { a, e: 0.35 * random(), ...ways(tip + 0.12 * (random() - 0.5), turn + 0.12 * (random() - 0.5), random() * Math.PI * 2), at: random() * Math.PI * 2, year: yearOf(a, suns), great: random(), from: 20 + 45 * random() };
+    return { a, e: 0.35 * random(), ...ways(tip + 0.12 * (random() - 0.5), turn + 0.12 * (random() - 0.5), random() * Math.PI * 2), at: random() * Math.PI * 2, year: yearOf(a, suns), great: random(), from: 28 + 45 * random() };
   });
   const nearest = Array.from({ length: last.many }, (): Round => {
     const a = last.from * (last.to / last.from) ** (random() ** 1.25) * root;
-    return { a, e: Math.min(0.97, Math.sqrt(random()) * 0.98), ...ways(Math.acos(2 * random() - 1), random() * Math.PI * 2, random() * Math.PI * 2), at: random() * Math.PI * 2, year: yearOf(a, suns), great: random(), from: (0.35 + 0.35 * random()) * root };
+    return { a, e: Math.min(0.97, Math.sqrt(random()) * 0.98), ...ways(Math.acos(2 * random() - 1), random() * Math.PI * 2, random() * Math.PI * 2), at: random() * Math.PI * 2, year: yearOf(a, suns), great: random(), from: (0.9 + 0.8 * random()) * root };
   });
   return { seed, suns, rs: LY_PER_SUN * suns, root, shells: new Map(), sheet: young, last: nearest };
 }

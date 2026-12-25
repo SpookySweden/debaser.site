@@ -69,7 +69,8 @@ export function gasOf(seed: number, root: number, now: number): HeldGas {
 function begin(ask: HeldGas): void {
   const msg: AskGulf = { id: ask.id, seed: ask.seed, root: ask.root };
   if (GULF_NOW.on) {
-    for (const _ of gulfHand(msg, take));
+    const work = gulfHand(msg, take);
+    while (work.next().done !== true);
     return;
   }
   if (gulfThread.start === null) {

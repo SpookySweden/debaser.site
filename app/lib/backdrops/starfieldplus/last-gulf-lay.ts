@@ -244,7 +244,7 @@ export function layGas(pixels: Uint32Array, w: number, h: number, c: Sight, { su
     const at = (seen[shown] ??= { knot, sx: 0, sy: 0, r: 0, by: 0, red: 0, blue: 0, far: false, c });
     const scale = focal / ahead;
     const far = Math.sqrt(x * x + y * y + z * z);
-    Object.assign(at, { knot, c, sx: w / 2 + (x * c.rx + y * c.ry + z * c.rz) * scale, sy: h / 2 - (x * c.ux + y * c.uy + z * c.uz) * scale, by: 1 / (scale * knot.size), r: 3 * knot.size * scale, red: 3 * much.cold * soft(far / (PASSING * off)), far: far > off });
+    Object.assign(at, { knot, c, sx: w / 2 + (x * c.rx + y * c.ry + z * c.rz) * scale, sy: h / 2 - (x * c.ux + y * c.uy + z * c.uz) * scale, by: 1 / (scale * knot.size), r: 3 * knot.size * scale, red: 4.2 * much.cold * soft(far / (PASSING * off)), far: far > off });
     if (at.sx + at.r < 0 || at.sx - at.r > w || at.sy + at.r < 0 || at.sy - at.r > h) continue;
     shown += 1;
     knotY0 = Math.min(knotY0, at.sy - at.r);
