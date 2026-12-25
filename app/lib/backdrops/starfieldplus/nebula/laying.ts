@@ -183,7 +183,9 @@ export function laidByKernel(sheet: Int32Array, w: number, h: number, c: From, o
   // (Every row at once of two pictures, one giving way to the other, their dots so much wider than the cells: every other row is looked up, and the one under it lies between the two beside it. Not the same to the last cell: 2 to 4 in 100 are more than 4 of 255 other than they
   // were, against 10 to 20 from one such picture to the next; all of it is as bright.)
   // (And of one alone too where every second row is due, its dots twice as wide: as you roll.)
-  const between = LAYS.between && (every === 2 || (both.length > 1 && every === 1 && how.big === 0)) && full && both.every((d) => fireNow(d, how) === null && d.tiles.every((t) => t.wide * c.focal > WIDE * every * t.w));
+  // (While one gives way to the other with every row due you are on the move, and nobody follows a thread: so there however fine their dots are, and with their fine fire. Both with all of that in full was three to five times what any other picture costs, six in a row as one rolled out from the star: a stutter of a quarter of a second, 2026-12-25.)
+  const gives = both.length > 1 && every === 1 && how.big === 0;
+  const between = LAYS.between && full && (gives || (every === 2 && both.every((d) => fireNow(d, how) === null && d.tiles.every((t) => t.wide * c.focal > WIDE * every * t.w))));
   const step = between ? every * 2 : every;
   let looked = 0;
   both.forEach((d, n) => {

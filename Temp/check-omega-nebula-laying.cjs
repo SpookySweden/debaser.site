@@ -161,11 +161,13 @@ test('4 every other row between two', () => {
   Q.LAYS.between = true;
   let [others, light, all] = [0, 0, 0];
   for (let n = 0; n < 24; n += 1) {
-    const [made, now] = shot(between(0.2, 0.9)), fine = n % 6 === 5, size = fine ? [400, 230] : [81, 47], one = picture(made, ...size, 2), two = picture(made, ...size, 2), how = { light: 1, hides: 1, ground, big: 0, scattered: true, full: true };
+    const [made, now] = shot(between(0.2, 0.9)), fine = n % 6 >= 4, size = fine ? [400, 230] : [81, 47], one = picture(made, ...size, 2), two = picture(made, ...size, 2), how = { light: 1, hides: 1, ground, big: 0, scattered: true, full: true };
     // (Of two with every row due; and as you roll, in big dots, every second row, of two or of one.)
     const rolls = n % 3 === 1, big = { ...how, big: 1 };
     twice((s) => (rolls ? K.layBetween(s, w, h, now, one, n % 2 === 0 ? two : null, 0.5, 0, 256, 0, 2, big) : K.layBetween(s, w, h, now, one, two, 0.5, 0, 256, 0, 1, how)), empty);
-    if (fine) { assert.equal(unlike(), 0, 'dots as fine as the cells must all be looked up'); continue; }
+    // (As you roll dots as fine as the cells are all looked up. While one gives way to the other with every row due they are not: there both are half gone, and all of it was a stutter.)
+    if (fine && rolls) { assert.equal(unlike(), 0, 'dots as fine as the cells must all be looked up'); continue; }
+    if (fine) assert.ok(unlike() > 0, 'one giving way to the other must be by every other row, however fine');
     for (let k = 0; k < w * h; k += 1) { const d = lum(sheets[1][k]) - lum(sheets[0][k]); if (Math.abs(d) > 4) others += 1; light += d; all += 1; }
   }
   assert.ok(others > 0 && others / all < 0.07 && Math.abs(light / all) < 0.05, `${((100 * others) / all).toFixed(2)} cells in 100 are others, ${(light / all).toFixed(3)} of 255 brighter`);

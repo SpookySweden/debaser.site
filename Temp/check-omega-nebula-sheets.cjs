@@ -121,7 +121,7 @@ function hangsIn(air, a, b, d) {
   const bl = cells[o + 2] * by[2];
   const top = Math.max(r, g, bl);
   if (top * 0.0035 < 0.0006) return null;
-  const most = (26 + 130 * Math.min(1, Math.sqrt(top * 0.0035) * 3.2)) / top;
+  const most = (26 + 40 * Math.min(1, Math.sqrt(top * 0.0035) * 3.2)) / top;
   const all = { x, y, z, r: r * most, g: g * most, b: bl * most, most: top * most, dust: cells[o + 3] * by[3], own: hash(a, b, d, 6) };
   if (hash(a, b, d, 5) >= wisps) return { ...all, dots: null, wide: 0 };
   // (A wisp: a streamer of thin gas, dense along its middle and thinning to nothing on every side: dots, no line.)

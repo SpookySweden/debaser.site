@@ -167,7 +167,7 @@ type Cloud = {
   laid: { stage: Stage | null; share: number; soft: boolean };
 };
 /** One of those: kept in depths, of what the screen takes in from (x, y, z) looking (fx, fy, fz), the cloud's own places; `come`: how far it has come up. */
-type Stage = { tiles: Tile[]; x: number; y: number; z: number; fx: number; fy: number; fz: number; off: number; tick: number; word: string; dots: number; come: number; looks: readonly [number, number]; /** Which clouds are in it. */ names: readonly string[]; /** Its fine fire (`kept.ts` `Fires`), whether some is asked for, and whether it has all it will get. */ fire: Fire | null; firing: boolean; fired: boolean };
+type Stage = { tiles: Tile[]; x: number; y: number; z: number; fx: number; fy: number; fz: number; off: number; tick: number; word: string; dots: number; come: number; looks: readonly [number, number]; /** Which clouds are in it. */ names: readonly string[]; /** Its fine fire (`kept.ts` `Fires`), whether some is asked for, and whether it has all it will get. */ fire: Fire | null; firing: boolean; fired: boolean; /** Whether all of its clouds are in it, and nothing cut off: then only where they stand on the screen is it laid. */ whole: boolean };
 /** What has pictures: one cloud, or all those you are in and among, seen as one sky round you. */
 type View = {
   members: Cloud[];
@@ -462,6 +462,8 @@ function standNow(c: Cloud, now: Now, dt: number): void {
   // (Come over whole, what was left of the way.)
   stands.gave = Math.abs(stands.share - had) + (was === stands.on ? Math.abs(stands.much - from) : 1 - from);
 }
+/** What all of some parts of the screen lie in. */
+const boxAll = (all: readonly Box[]): Box => [Math.min(...all.map((q) => q[0])), Math.max(...all.map((q) => q[1])), Math.min(...all.map((q) => q[2])), Math.max(...all.map((q) => q[3]))];
 /** One picture giving way to another by more than this in one picture of the page has every row laid at once. (Slower, a row laid a picture ago is by so little another that it is not seen; and every row of two pictures is twice the work of all else a cloud costs.) */
 const GIVES = 0.08;
 
@@ -838,7 +840,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     if (near_ === null) return;
     const [a, b, much] = near_;
     Object.assign(c.laid, { stage: much < 0.5 || b === null ? a : b, share: stageShare(c, now) });
-    const how: Laid = { light: thereYet(c), hides: thereYet(c), scattered: true, ground: now.ground, big: big ? 1 : 0, full: true };
+    const how: Laid = { light: thereYet(c), hides: thereYet(c), scattered: true, ground: now.ground, big: big ? 1 : 0, full: true, ...(a.whole && (b === null || much <= 0 || b.whole) ? { box: boxAll([...a.names, ...(b?.names ?? [])].flatMap((name) => clouds.get(name) ?? []).map((q) => boxOf(w, h, q.e))) } : {}) };
     for (const [first, every] of rows) cells += layBetween(to, w, h, c.e, a, b, much, 0, 256, first, every, how);
   };
   const putKept = (to: Int32Array, v: View, p: Pair, near: Cloud | undefined): void => {
@@ -1243,12 +1245,14 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
     stops = stop(nth, till + Math.min(2, (0.7 * STAGES[rested ? 'stands' : 'looks'][0]) / Math.max(0.01, Math.abs(turns_)), ((rested ? 1.3 : 0.8) * willHold(Math.hypot(p.x, p.y, p.z))) / Math.max(0.001, round_)));
   }
   // (Nothing more to do for the way in: the stop you came from, for the way out begins there, and with none ready the first of it was fog.)
-  const back = (): Ahead | null => { const p = rested && !beats && held_.stride < 1 ? stop(-1, STAGES.waits) : null; return p === null || Math.hypot(p.x, p.y, p.z) > STAGES.begins || holds(p, STAGES.rests) ? null : stop(-1, STAGES.waits + Math.min(2, (0.5 * STAGES.stands[0]) / Math.max(0.01, Math.abs(turns_)))); };
+  // (Made with patience: the moment one rolls it is dropped, or it held up the first that was wanted then.)
+  let outward_ = false;
+  const back = (): Ahead | null => { const p = !rolling(now) && !beats && held_.stride < 1 ? stop(-1, STAGES.waits) : null; return p === null || Math.hypot(p.x, p.y, p.z) > STAGES.begins || holds(p, STAGES.rests) ? null : stop(-1, STAGES.waits + Math.min(2, (0.5 * STAGES.stands[0]) / Math.max(0.01, Math.abs(turns_)))); };
   // (First of all the picture for here; then the first of its fine fire, for that is what one stands and looks at; then the next stop, and then the rest of it.)
   if (slow && (stops === null || nth > 1)) {
     const s = c.stands.to ?? c.stands.on;
     if ((stops === null || s?.fire === null) && firesFor(c, all, thread, now)) return true;
-    if (stops === null && !(s?.firing ?? false)) stops = back();
+    if (stops === null && !(s?.firing ?? false)) { stops = back(); outward_ = stops !== null; }
     if (stops === null || (s?.firing === true && s.fire === null)) return false;
   }
   if (stops !== null) first = 0;
@@ -1271,12 +1275,12 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
   c.staging = true;
   // (Where that is in each one's own places.)
   const parts = all.map((m) => { const by = c.stood.size / m.stood.size; return { block: blockOf(m, Math.max(INSIDE, m.side)), age: m.stood.ageAt(tick / TICKS), on: [...m.stood.on], ...guestsOf(m, tick), x: m.e.x + (at.x - e.x) * by, y: m.e.y + (at.y - e.y) * by, z: m.e.z + (at.z - e.z) * by, size: m.stood.size / c.stood.size }; });
-  thread.look({ parts, frames: [frame], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: 1, stage: true, deep: true, burns: { most: FIRE.most[FIRE.most.length - 1], spare: Math.max(1, frame.wide / (2 * across)) }, law: { near: true, inside: true, dark: MET.dark, cell: 1 / camera.focal } }, (tiles) => {
+  thread.look({ parts, frames: [frame], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: 1, ...(outward_ ? { patient: true } : {}), stage: true, deep: true, burns: { most: FIRE.most[FIRE.most.length - 1], spare: Math.max(1, frame.wide / (2 * across)) }, law: { near: true, inside: true, dark: MET.dark, cell: 1 / camera.focal } }, (tiles) => {
     c.staging = false;
     if (tiles === null) return;
     for (const m of all) m.side = Math.max(m.side, INSIDE);
     if (held !== null) stageCost += (Math.max(1e-6, Math.min(4 * STAGES.cost, (held.at - asked) / (frame.w * frame.h))) - stageCost) * 0.7;
-    c.stages.push({ tiles: tiles.map((t) => new Piece(t)), x: at.x, y: at.y, z: at.z, fx: frame.nx, fy: frame.ny, fz: frame.nz, off: Math.hypot(at.x, at.y, at.z), tick, word, dots, come: 0, looks: whole ? STAGES.round : stays ? STAGES.stands : STAGES.looks, names: all.map((m) => m.stood.name), fire: null, firing: false, fired: false });
+    c.stages.push({ tiles: tiles.map((t) => new Piece(t)), x: at.x, y: at.y, z: at.z, fx: frame.nx, fy: frame.ny, fz: frame.nz, off: Math.hypot(at.x, at.y, at.z), tick, word, dots, come: 0, looks: whole ? STAGES.round : stays ? STAGES.stands : STAGES.looks, names: all.map((m) => m.stood.name), fire: null, firing: false, fired: false, whole });
     // (No more than so many are kept: the oldest go, and those that hold for nothing here.)
     while (c.stages.length > STAGES.keeps) c.stages.shift();
   });
