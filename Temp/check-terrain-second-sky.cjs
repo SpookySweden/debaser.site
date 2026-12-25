@@ -90,9 +90,11 @@ if (process.argv.includes('--plants')) {
   }
   if (wants('PATH')) {
     // (The light on the water under it: the brightest cells there.)
-    const path = (px, from = 0.68, to = 1) => { const c = []; for (let y = Math.floor(from * H); y < to * H; y += 1) for (let x = Math.floor(0.72 * W); x < 0.9 * W; x += 1) { const p = [0, 8, 16].map((k) => (px[y * W + x] >>> k) & 255); c.push(p); } return c.sort((a, b) => lum(b) - lum(a)).slice(0, 25).reduce((s, p) => s.map((v, k) => v + p[k] / 25), [0, 0, 0]); };
+    const path = (px, from = 0.68, to = 1, W = 256, H = 150) => { const c = []; for (let y = Math.floor(from * H); y < to * H; y += 1) for (let x = Math.floor(0.72 * W); x < 0.9 * W; x += 1) { const p = [0, 8, 16].map((k) => (px[y * W + x] >>> k) & 255); c.push(p); } return c.sort((a, b) => lum(b) - lum(a)).slice(0, 25).reduce((s, p) => s.map((v, k) => v + p[k] / 25), [0, 0, 0]); };
     const low = { at: [4, 30], of: RED, lit: 0.5 };
-    const over = shot({ at: [-7, -26], of: RED }, { at: [18, 30], of: WHITE, lit: 0.5 }), far = path(over, 0.55, 0.62);
+    const [a, b] = [{ at: [-7, -26], of: RED }, { at: [18, 30], of: WHITE, lit: 0.5 }], over = shot(a, b);
+    // (The first of the water under the far shore, at his window's size.)
+    const far = path(shot(a, b, { W: 600, H: 323 }), 0.69, 0.76, 600, 323);
     const [down, up, white] = [path(shot({ at: [-7, -26], of: WHITE }, low)), path(shot({ at: [30, -100], of: WHITE }, low)), path(over)];
     claim('PATH', down[0] - down[2] > 45 && up[0] - up[2] > 25 && white[0] - white[2] < 40 && far[0] - far[2] < 40, `a red sun 4 degrees up lays ${say(down)} with the first down, ${say(up)} with it up; a white one at 18 degrees over a red one gone down ${say(white)}, and far out in the haze ${say(far)}`);
   }
