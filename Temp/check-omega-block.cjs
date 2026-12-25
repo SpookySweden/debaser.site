@@ -600,20 +600,23 @@ part('let', () => {
   // The sheet made a part a picture is the one made at once.
   run.draw();
   // (It is, when the helper has told anew where everything is.)
-  run.b.places = { ...run.b.places };
-  for (let k = 0; k < 40; k += 1) run.draw();
+  for (let k = 0, had = run.b.sheetAt; k < 600 && (run.b.sheetAt === had || run.b.sheetAt === null); k += 1) {
+    run.step(1);
+    run.draw();
+  }
   {
     const { over, goal } = run.b.sheet;
     const lies = goal.deep.reduce((sum, d) => sum + (d === Infinity ? 0 : 1), 0);
-    ok(over.on && run.b.sheetAt === run.b.places && lies > 20000, `told anew where everything is, the sheet for the end of its way is made as the pictures go by (${lies} cells)`);
+    ok(over.on && run.b.sheetIs.places === run.b.sheetAt && lies > 20000, `told anew where everything is, the sheet for the end of its way is made as the pictures go by (${lies} cells)`);
     // (The same places, as if that end were now.)
-    const { f, to } = run.b.places;
+    const { f, to } = run.b.sheetAt;
     const now = run.state.cosmos.rails.f;
-    Object.assign(run.b, { places: { ...run.b.places, f: now - (to - f), to: now }, sheet: M.newSheet(), sheetOf: '' });
+    Object.assign(run.b, { places: { ...run.b.sheetAt, f: now - (to - f), to: now }, sheet: M.newSheet(), sheetOf: '' });
     run.draw();
     const { is } = run.b.sheet;
-    const others = goal.deep.reduce((sum, d, i) => sum + (d !== is.deep[i] || (d !== Infinity && goal.ink[i] !== is.ink[i]) ? 1 : 0), 0);
-    ok(others < lies / 5000, `and in parts it is the same sheet as made at once (${others} cells otherwise)`);
+    const others = goal.deep.reduce((sum, d, i) => sum + ((d === Infinity ? is.deep[i] !== Infinity : !(Math.abs(d - is.deep[i]) < 1e-4) || goal.luck[i] !== is.luck[i]) ? 1 : 0), 0);
+    // (The map's own move on while it is made.)
+    ok(others < lies / 100, `and in parts it is the same sheet as made at once (${others} cells otherwise)`);
   }
   // The map with depth in it is still the map in the hand.
   const at = turned();
@@ -672,17 +675,7 @@ part('let', () => {
 /* ---------------------------------------------------------------- 5b. nothing hops with all the others */
 part('glide', () => {
   B.DEPTH.quick = QUICK;
-  const [run, plain] = [turned(), sky(e, { engine: V.surveyEngine })];
-  plain.step(2);
-  plain.act('survey');
-  plain.step(100);
-  // (The same steps at the same moments: they have one clock between them.)
-  const both = () => {
-    const at = e.clock.now;
-    plain.step(2);
-    e.clock.now = at;
-    run.step(2);
-  };
+  const run = turned();
   const far = (p, q) => Math.max(...[0, 8, 16].map((by) => Math.abs(((p >>> by) & 255) - ((q >>> by) & 255))));
   /** How many cells change by more than 40 of 255. */
   const changed = (p, q) => {
@@ -690,35 +683,58 @@ part('glide', () => {
     for (let i = 0; i < p.length; i += 1) if (p[i] !== q[i] && far(p[i], q[i]) > 40) n += 1;
     return n;
   };
-  // Thirty pictures a second: till the depth is in; five seconds at rest; three turning; four settling; five on the new cut.
+  // Thirty pictures a second: till the depth is in; five seconds at rest; three or more turning, let go so that the helper's next answer comes while it settles; four settling; five on the
+  // new cut.
+  const begins = e.clock.now;
   for (let k = 0; k < 300; k += 1) {
-    both();
+    run.step(2);
     run.draw();
   }
-  let [was, own] = [run.draw(), plain.draw()];
   const rows = [];
-  const [turns, stops, settled, ends] = [150, 240, 360, 510];
+  const turns = 150;
+  let [was, stops, ends, f] = [run.draw(), Infinity, Infinity, 0];
   for (let k = 0; k < ends; k += 1) {
     if (k === turns) run.act(BLOCK.turn);
-    if (k === stops) run.act(BLOCK.turnStop);
-    both();
-    const [now, sky1] = [run.draw(), plain.draw()];
-    rows.push([changed(was, now), changed(own, sky1)]);
-    [was, own] = [now, sky1];
+    const { places } = run.b;
+    const now = run.state.cosmos.rails.f;
+    const left = (places.to - now) / (now - f);
+    f = now;
+    if (stops === Infinity && k >= turns + 90 && left > 16 && left < 20) {
+      run.act(BLOCK.turnStop);
+      [stops, ends] = [k, k + 270];
+    }
+    run.step(2);
+    const is = run.draw();
+    rows.push(changed(was, is));
+    was = is;
+  }
+  const settled = stops + 120;
+  // The sky without the block, by itself, over the same minute. (Not beside it: what one tells the glitter the other would hear.)
+  e.clock.now = begins;
+  const plain = sky(e, { engine: V.surveyEngine });
+  plain.step(2);
+  plain.act('survey');
+  plain.step(700);
+  let itself = 0;
+  let own = plain.draw();
+  for (let k = 0; k < ends; k += 1) {
+    plain.step(2);
+    const is = plain.draw();
+    itself = Math.max(itself, changed(own, is));
+    own = is;
   }
   // (Now and then the map's own galaxies do so without the block: that much more is let pass.)
-  const itself = Math.max(...rows.map(([, n]) => n));
   const usual = (k) => {
-    const round = rows.map(([n], j) => [n, j]).filter(([, j]) => j !== k && Math.abs(j - k) <= 6).map(([n]) => n).sort((a, b) => a - b);
+    const round = rows.map((n, j) => [n, j]).filter(([, j]) => j !== k && Math.abs(j - k) <= 6).map(([n]) => n).sort((a, b) => a - b);
     return round[round.length >> 1];
   };
   for (const [name, from, to] of [['at rest on the map, with depth', 0, turns], ['turning and settling', turns, settled], ['at rest on the new cut', settled, ends]]) {
     let [worst, at] = [-Infinity, from];
     for (let k = from; k < to; k += 1) {
-      const over = rows[k][0] - 2 * usual(k) - 40 - itself;
+      const over = rows[k] - 2 * usual(k) - 40 - itself;
       if (over > worst) [worst, at] = [over, k];
     }
-    ok(worst <= 0, `${name}: no picture in which many change at once (the most, picture ${at}: ${rows[at][0]} cells, where ${usual(at)} are usual; the sky alone has up to ${itself})`);
+    ok(worst <= 0, `${name}: no picture in which many change at once (the most, picture ${at}: ${rows[at]} cells, where ${usual(at)} are usual; the sky alone has up to ${itself})`);
   }
   ok(run.b.cut !== null && run.b.cuts > 1.4, '(and it was a cut made into a map, with depth)');
   B.DEPTH.quick = 0;
