@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id), canvas = $('c'), rad = Math.PI / 
 const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: true, powerPreference: 'low-power', preserveDrawingBuffer: true });
 const clock = gl.getExtension('EXT_disjoint_timer_query_webgl2'), dbg = gl.getExtension('WEBGL_debug_renderer_info'), cardName = gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
 const at_ = (a, f = 0.5) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * f))] : NaN; }, n2 = (v) => Number.isFinite(v) ? v.toFixed(2) : '-', next = () => new Promise(requestAnimationFrame);
-const one = new Uint8Array(4), wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
+const one = new Uint8Array(4), wait = () => gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null) || gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
 let round, near, spent = 0;
 async function ground() {
   const land = await unpack(HEADS, $('land').textContent), finer = new Map();
