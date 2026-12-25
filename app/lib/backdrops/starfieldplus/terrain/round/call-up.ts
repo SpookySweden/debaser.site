@@ -183,10 +183,10 @@ export class CallUp {
   }
   get buffer(): WebGLBuffer | null { return this.card?.list ?? null; }
   /** The last list to the card, and the rows of the tiles that were changed since, those alone. The rows are left bound at the sixth place. */
-  send(gl: WebGL2RenderingContext): void {
+  send(gl: WebGL2RenderingContext, ids = true): void {
     const c = this.card; if (c === null) return; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, c.rows); const { from, rows } = this.cut;
     for (let k = 0; k < this.changed.length; k += 1) { const t = this.changed[k]; for (let a = from[t] * 2, e = from[t + 1] * 2; a < e;) { const x = a % ACROSS, w = Math.min(ACROSS - x, e - a); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, (a - x) / ACROSS, w, 1, gl.RGBA, gl.FLOAT, rows, a * 4); a += w; } } this.changed.length = 0;
-    gl.bindBuffer(gl.ARRAY_BUFFER, c.list); if (this.told.things > 0) gl.bufferData(gl.ARRAY_BUFFER, this.ids, gl.STREAM_DRAW, 0, this.told.things);
+    if (!ids) return; gl.bindBuffer(gl.ARRAY_BUFFER, c.list); if (this.told.things > 0) gl.bufferData(gl.ARRAY_BUFFER, this.ids, gl.STREAM_DRAW, 0, this.told.things);
   }
 
   /**
