@@ -25,7 +25,7 @@ async function inPage({ dyes, code, rounds, nth, w, h, only, stages }) {
   for (let k = 0; k < 30 && far() > 1.62 * 1.25; k += 1) { for (const s of sides) s.act('wheel-in'); for (let j = 0; j < 24; j += 1) turn(j); await wait(2); }
   const M = sides.at(-1).L('cyclical/post-map.ts'), up = () => M.mapNow(sides.at(-1).st.galaxy).rest; for (let f = 0; f < 300; f += 1) { turn(f); if (f % 3 === 0) await wait(6); }
   const both = (way) => { for (const s of sides) s.act(way); }, run = async (leg, many) => { for (let f = 0; f < many; f += 1) { turn(f, leg, f); if (f % 8 === 0) await wait(2); } }; let shown = 0;
-  for (let r = -1; r < rounds; r += 1) { const l = (t) => (r < 0 ? null : t); both('wheel-in'); await run(l('a roll in: it goes'), 24); both('wheel-out'); await run(l('a roll out'), 24); await run(l('at rest: it is made'), 100); await run(l('at rest: it comes'), 60); shown = Math.max(shown, up()); await run(l('the map up'), 90); }
+  for (let r = -1; r < rounds; r += 1) { const l = (t) => (r < 0 ? null : t); both('wheel-in'); await run(l('a roll in: it goes'), 24); both('wheel-out'); await run(l('a roll out'), 24); await run(l('at rest: it is made'), 100); await run(l('at rest: it comes'), 60); await run(l('the map up'), 90); shown = Math.max(shown, up()); }
   return { legs, names, spent, shown, worst };
 }
 (async () => {
