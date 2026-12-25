@@ -87,7 +87,7 @@ static i32 WORK; __attribute__((export_name("work"))) i32 work(void) { return WO
 #define LA 3.0449f
 #define FB 9.0f
 #endif
-/* The smooth maps are looked up once for so many stretches: they hardly change in one. */
+/* The smooth maps are looked up once for so many stretches, and lie evenly between two such places: they hardly change in one stretch. (By steps, each picture was another one.) */
 #ifndef GROUP
 #define GROUP 3
 #endif
@@ -112,7 +112,7 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
     // The heart: how near the line passes it, and what still comes through before it and behind it.
     const V th = wasm_f32x4_neg(ADD(ADD(MUL(Ox, dx), MUL(Oy, dy)), MUL(Oz, dz))), h0 = SUB(th, F(0.035)), h1 = ADD(th, F(0.035)); V seen0 = one, seen1 = one;
     V tau = zero, T = one, sO = zero, sM = zero, sY = zero, sF = zero, sG = zero, sD = zero; V Y0 = ADD(Oy, MUL(dy, t)), e0 = expOf(MUL(ABS(Y0), F(-1 / OLD_)));
-    V go = wasm_f32x4_lt(t, t1); V m[4] = {zero, zero, zero, zero};
+    V go = wasm_f32x4_lt(t, t1); V m[4] = {zero, zero, zero, zero}, mA[4] = {zero, zero, zero, zero}, mB[4] = {zero, zero, zero, zero}, at_ = zero, to_ = zero;
     for (i32 s = 0; s < 160 && wasm_v128_any_true(go); s += 1) {
       WORK += 1;
       // As long as a share of the way so far, and never past the next of a few heights that are the galaxy's own (thin near its middle, wide where there is little): so what is asked for stands still in the galaxy as the
@@ -129,7 +129,12 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
 #define PART(a, b) SEL(SUB(F(2), ADD(a, b)), ABS(SUB(a, b)), wasm_f32x4_lt(MUL(Y0, Y1), zero))
       const V a3 = MUL(MUL(e0, e0), e0), b3 = MUL(MUL(e1, e1), e1), a4 = MUL(a3, e0), b4 = MUL(b3, e1), w = MUL(slow, wasm_v128_and(half, go)), cO = MUL(PART(e0, e1), w), cY = MUL(PART(a3, b3), w), cG = MUL(PART(a4, b4), w);
       // The place: the maps, as fine as the stretch is long.
-      if (s % GROUP == 0) { const V span = MUL(MUL(F(P[49]), whole_), F(GROUP)), wide = MAX(MUL(span, F(0.35)), MUL(mid, pix)), am = GROUP == 1 ? mid : MIN(ADD(t, MUL(span, half)), t1); f32 us[4], vs[4], ws[4]; wasm_v128_store(us, ADD(MUL(ADD(Ox, MUL(dx, am)), K), half)); wasm_v128_store(vs, ADD(MUL(ADD(Oz, MUL(dz, am)), K), half)); wasm_v128_store(ws, wide); const i32 on = wasm_i32x4_bitmask(go); for (i32 c = 0; c < 4; c += 1) m[c] = on >> c & 1 ? placeOf(ws[c] < 0.016f ? 0 : ws[c] < 0.032f ? 1 : ws[c] < 0.064f ? 2 : 3, us[c], vs[c]) : zero; }
+      if (s == 0) { at_ = t; to_ = t; } { const V past = wasm_v128_and(go, wasm_v128_or(wasm_f32x4_gt(mid, to_), wasm_f32x4_eq(to_, at_))); const i32 on = wasm_i32x4_bitmask(past); if (on) {
+        const V from_ = to_, span = MUL(MUL(F(P[49] * GROUP), ADD(F(0.006), MUL(from_, F(P[37])))), one), end = MAX(MIN(ADD(from_, span), t1), ADD(from_, F(1e-4))), wide = MAX(MUL(span, F(0.35)), MUL(end, pix)); f32 us[4], vs[4], ws[4];
+        if (s == 0) { wasm_v128_store(us, ADD(MUL(ADD(Ox, MUL(dx, from_)), K), half)); wasm_v128_store(vs, ADD(MUL(ADD(Oz, MUL(dz, from_)), K), half)); wasm_v128_store(ws, wide); for (i32 c = 0; c < 4; c += 1) if (on >> c & 1) mB[c] = placeOf(ws[c] < 0.016f ? 0 : ws[c] < 0.032f ? 1 : ws[c] < 0.064f ? 2 : 3, us[c], vs[c]); }
+        wasm_v128_store(us, ADD(MUL(ADD(Ox, MUL(dx, end)), K), half)); wasm_v128_store(vs, ADD(MUL(ADD(Oz, MUL(dz, end)), K), half)); wasm_v128_store(ws, wide); for (i32 c = 0; c < 4; c += 1) if (on >> c & 1) { mA[c] = mB[c]; mB[c] = placeOf(ws[c] < 0.016f ? 0 : ws[c] < 0.032f ? 1 : ws[c] < 0.064f ? 2 : 3, us[c], vs[c]); }
+        at_ = SEL(from_, at_, past); to_ = SEL(end, to_, past); }
+        i32 u_[4]; wasm_v128_store(u_, wasm_i32x4_trunc_sat_f32x4(MUL(clamp01(DIV(SUB(mid, at_), MAX(SUB(to_, at_), F(1e-5)))), F(32767)))); for (i32 c = 0; c < 4; c += 1) m[c] = wasm_i16x8_add(mA[c], wasm_i16x8_q15mulr_sat(wasm_i16x8_sub(mB[c], mA[c]), wasm_i16x8_splat((i16)u_[c]))); }
       const V n0 = wasm_i16x8_shuffle(m[0], m[1], 0, 8, 1, 9, 2, 10, 3, 11), n1 = wasm_i16x8_shuffle(m[2], m[3], 0, 8, 1, 9, 2, 10, 3, 11), n2 = wasm_i16x8_shuffle(m[0], m[1], 4, 12, 5, 13, 6, 14, 7, 15), n3 = wasm_i16x8_shuffle(m[2], m[3], 4, 12, 5, 13, 6, 14, 7, 15);
       // (n0: old a, b, middling a, b, young a, b, births a, b; n1 the same of c, d; n2 and n3: gas, light on it.)
       const V S = F(1 / 1024.0);
