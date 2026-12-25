@@ -78,3 +78,10 @@ When it stands, ride 4's stretch 58 to 77 once more, one still a roll, beside th
 **The door:** no roll lost, the web never still for over 0.2 s, a check with twelve planted faults. **The memory:** 0.11 GB more at the most where 0.5 is allowed, and no growth after the second time. Both are off your list, and both conditions for the arms' going on are met by your numbers.
 1. **First the light in a grown galaxy** (20:41Z and 20:42Z above): light-stays measured with the turned view, against the law.
 2. **Then `main`, in a push of its own:** since 20:01Z it holds the light's runs of eight joined with the gas, and clashes with you in four files of `starfieldplus/nebula/` (`helper.ts`, `kept.ts`, `live.ts`, `march.ts`). `main`'s way of dealing out the runs stands; your clouds from afar go into it. After it: off is `main`, cell for cell, and `-gas-way`, which was still running at your last push.
+
+## 25 December, 21:12Z: after the light, for the same hand: the grey discs beside a galaxy seen from outside
+Ride 4, rolls 176 to 183 on the way out (`strip-5.png` on `claude/journey-4`, 3b1f75b49): a row of grey discs and leaves stays as large and where it is while the galaxy shrinks to a speck. They are its neighbours along the thread, `drawFarGalaxies` in `starfieldplus/galaxy.ts`, drawn at infinity: right from within, wrong from outside. Found by reading the code, not tried.
+1. **By causes:** a neighbour has its own place and size on the thread; seen from outside it moves and shrinks as the galaxy does, and it is the same one the map shows there. From within, everything stays as it is.
+2. Claim: from two galaxy's widths out on, discs and galaxy shrink alike, to 5 in 100; planted: at infinity again. Off is `main`.
+3. **Whoever writes the light writes this, after it.**
+**And know:** `claude/even-wheel` begins now, one law for how rolls are carried out. At the join your door hands it the rolls it owes (`owedStep`); until then yours stands as it is.
