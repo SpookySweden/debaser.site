@@ -9,13 +9,14 @@
 'use strict';
 const real = () => Number(process.hrtime.bigint()) / 1e6;
 function stopwatch() {
-  let t = 1000, seen = 0, at = real();
+  let t = 1000, seen = 0, at = real(), held = null;
+  const now = () => (held !== null ? held : globalThis.__timing === true ? (seen = Math.max(seen, t + (real() - at))) : (t += 0.001));
   return {
-    now: () => (globalThis.__timing === true ? (seen = Math.max(seen, t + (real() - at))) : (t += 0.001)),
+    now,
     tick: (ms) => { if (globalThis.__timing === true) { t = Math.max(t + ms, seen); at = real(); } else t += ms; },
     told: () => t,
-    /** What is done here but not by the page (a helper that lives in the same process) stands outside the time it feels. */
-    aside: (work) => { const from = real(); work(); at += real() - from; },
+    /** What is done here but not by the page (a helper that lives in the same process) stands outside the time it feels: the clock stops for it. (Looked at in between and let run, it stood still afterwards till the page had caught up, up to 25 ms.) */
+    aside: (work) => { if (globalThis.__timing !== true) return void work(); const from = real(); held = now(); work(); held = null; at += real() - from; },
   };
 }
 module.exports = { stopwatch };
