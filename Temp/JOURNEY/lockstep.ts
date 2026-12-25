@@ -114,7 +114,8 @@ export function rideDoor(its: (e: { data: any }) => void, of: () => unknown): vo
     if (G.__isSky !== true) return its({ data: m });
     if (m.type === 'init') { its({ data: m }); begun = true; return; }
     if (m.type === 'step') {
-      for (const k of ['values', 'palette', 'ground', 'solids']) if (m[k] !== undefined) page[k] = m[k];
+      // (Where the page's windows and bars are is told once, before the first step: later it comes whenever the page gets to it.)
+      for (const k of ['values', 'palette', 'ground', 'solids']) if (m[k] !== undefined && (k !== 'solids' || steps === 0)) page[k] = m[k];
       page.pointer = m.pointer;
       if (!begun) return;
       const { meters, ...news } = told;
