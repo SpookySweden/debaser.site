@@ -24,13 +24,15 @@ export type Caster = {
 /** One finer run in a picture: the eye and the look in its own measure, `much` of it there (0 to 1), and how far a still finer one has taken over from it where that one is (`held`). */
 export type Layer = { shown: Shown; /** Map widths to one of its own measure. */ measure: number; eye: Eye; look: Look; much: number; there: number };
 /** A picture made of the cloth (`web-still.ts`), carried along: its numbers, how much of it is seen, and by which fifteen numbers it is found again from where one looks now (`over` in kernel.c). `whole`: it hides every point. */
-export type Rest = { lit: Float32Array; far: Float32Array; w: number; h: number; much: number; by: readonly number[]; whole: boolean };
+export type Rest = { lit: Float32Array; far: Float32Array; w: number; h: number; much: number; by: readonly number[]; whole: boolean; /** Made of the woven sheets (`web-weave.ts`), which have a scale of their own. */ woven?: boolean };
 /** All of them. `depth`: how deep one looks; `half`: how deep the layer in full light is, in the picture's widths. */
 export type Layers = readonly Layer[] & { depth?: number; rests?: readonly Rest[] };
 /** Galaxies in the picture: where (cells), how much light, how old they look (0 to 1) and how far off (map widths), five each. */
 export type Stars = { at: Float32Array; count: number };
 /** THE INKS OF THE FINER RUNS, out of the flat pictures they come from. By depth: from and to on the scale of thickness (doublings; even matter is 0), and how much of its own light the web has beside its galaxies. */
 export const STRAND = { thin: [-2, -2, -2.1, -1.6, -1.2, -4.5, -4.5], thick: [4.6, 4.6, 5.2, 7, 5, 6.9, 6.9], glow: [1, 1, 1, 1, 0.75, 0.42, 0.42], /** How much of the hot gas about ropes and knots, and of the light of the page's own galaxies. */ gas: [0.15, 0.15, 0.2, 0.7, 1, 1, 1], stars: [0.5, 0.5, 0.5, 0.5, 0.8, 1, 1], budget: 110_000 };
+/** The same for a picture woven of thin sheets: lane C's own scale (`Temp/WEAVE-C/look.py`), read off the flat pictures. */
+export const WOVEN = { thin: [-2.5, -2.5, -3, -3.7, -4.4, -5, -5], thick: [5.6, 5.6, 5.7, 8.1, 8.6, 8.1, 8.1], gas: [1, 1, 1, 1, 1, 1, 1] };
 const HEATS = Float32Array.from({ length: 256 }, (_, i) => 2 ** (BYTES.heat.from + i / BYTES.heat.steps));
 
 /** The sums as `web-paint.ts` has them, for where there is no kernel. */
@@ -309,8 +311,11 @@ export function newCaster(): Caster {
     const [blue, violet, rose, amber, gold, pale] = (['royal-blue', 'orchid', 'light-red', 'tangerine', 'daffodil', 'vellum'] as const).map(rgb);
     [mix(blue, violet, 0.4), mix(blue, violet, 0.72), mix(violet, rose, 0.18), mix(violet, rose, 0.7), mix(rose, amber, 0.65), gold, pale].forEach((v, i) => last.set(v, seven / 4 + i * 4));
     [mix(violet, rose, 0.6), amber, rgb('light-blue'), pale, amber, rose, [0, 8, 16].map((q) => (ground >>> q) & 255)].forEach((v, i) => last.set(v, seen / 4 + i * 4));
-    last.set([byDepth(STRAND.thin, depth), byDepth(STRAND.thick, depth), byDepth(STRAND.glow, depth), much, ...(warmth ?? [0, 0, 0]), minute], told / 4);
-    last[told / 4 + 11] = byDepth(STRAND.gas, depth);
+    // (How much of what is seen is woven: the scale goes over with it.)
+    const wove = rests.reduce((was, rest) => was + ((rest.woven === true ? 1 : 0) - was) * rest.much, 0);
+    const scaled = (from: readonly number[], to: readonly number[]): number => (wove === 0 ? byDepth(from, depth) : byDepth(from, depth) * (1 - wove) + byDepth(to, depth) * wove);
+    last.set([scaled(STRAND.thin, WOVEN.thin), scaled(STRAND.thick, WOVEN.thick), byDepth(STRAND.glow, depth), much, ...(warmth ?? [0, 0, 0]), minute], told / 4);
+    last[told / 4 + 11] = scaled(STRAND.gas, WOVEN.gas);
     its.woven(sized.fine, sized.pixels, w, h, told, seven, seen, sized.room);
     const read = [...last.subarray(told / 4 + 8, told / 4 + 11)];
     warmth = warmth === null ? read : warmth.map((v, i) => v + (read[i] - v) * 0.06);
