@@ -1,6 +1,6 @@
 /**
  * THE CHECKERBOARD OVER PALE WORLDS: is it on the site, and why? Four pale worlds and one blue sea world, as the site draws them (its own ground code, the switches as visitors
- * have them, with and without the engine's white dye), from the card's camera and as a plain disc from afar: as it is, and with ONE line planted: a frozen sea is no longer dithered as water.
+ * have them), from the card's camera and as a plain disc from afar: as it is, and with ONE line planted: a frozen sea is no longer dithered as water.
  * node Temp/fifty-worlds/haze.cjs <folder>
  */
 const fs = require('node:fs'); const path = require('node:path'); const sharp = require('sharp');
@@ -17,9 +17,9 @@ const cells = (px) => { const raw = Buffer.alloc(S * S * 3); for (let i = 0; i <
     const L = load({ plants }); L.FIN.READ.on = false; if (L.Air?.EVENING !== undefined) L.Air.EVENING.on = false;
     for (let k = 0; k < WORLDS.length; k += 1) {
       const [kind, nth] = WORLDS[k]; const g = unit([0.62, 0.34, 0.71]); const t = unit([g[2], 0, -g[0]]); let near = null;
-      const w = fly(L, { kind, nth, path: 'still', away: 1.75, frames: 1, W: S, H: S, over: { g, t }, white: false, sunHigh: 0.74 }, (f) => { near = Uint32Array.from(f.px); });
+      const w = fly(L, { kind, nth, path: 'still', away: 1.75, frames: 1, W: S, H: S, over: { g, t }, white: true, sunHigh: 0.74 }, (f) => { near = Uint32Array.from(f.px); });
       // From afar: the disc, no camera, the sun a little to the left and before it.
-      const { body, system, planet } = worldOf(L, kind, nth); const p = paletteOf(L, false); const weather = L.C.makeWeather(); L.C.stepWeather(weather, L.systems, system, planet, 1000, 4000); const grid = weather.grids.get(system * 16 + planet) ?? null;
+      const { body, system, planet } = worldOf(L, kind, nth); const p = paletteOf(L, true); const weather = L.C.makeWeather(); L.C.stepWeather(weather, L.systems, system, planet, 1000, 4000); const grid = weather.grids.get(system * 16 + planet) ?? null;
       const pick = (list, at) => p[list[Math.min(list.length - 1, Math.floor(at * list.length))]] ?? 0xffffffff; const far = new Uint32Array(S * S); const ts = Object.assign(L.T.makeTerrainState(), { riversAtOnce: true }); const [lx, ly, lz] = unit([-0.5, -0.3, 0.8]);
       const view = () => ({ cx: S / 2, cy: S / 2, r: S * 0.42, away: 6, lx, ly, lz, spin: 0.6, tilt: 0.2, colour: pick(L.dyes.PLANET_DYES, L.systems[system].planets[planet].tone % 1), sun: pick(L.dyes.SUN_HEAT, L.systems[system].heat), airHeight: body.air, palette: p, clock: 1000, manmade: false, bakeMs: 1e6, now: () => 0, crispStep: 0, weather: grid === null ? null : { cloud: grid.cloud, storm: grid.storm, rows: L.C.LAT, cols: L.C.LON, sunAt: grid.sunAt } });
       for (let n = 0; n < 40; n += 1) { far.fill(0); const s = L.T.terrainDraw(ts, w, far, S, S, view()); if (s.wanted === 0 && n > 17) break; }
