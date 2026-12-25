@@ -112,10 +112,10 @@ in vec3 vR; flat in int vOn; flat in float vTone; in float vUp; in vec2 vWay; in
 const vec3 BLOOM[4] = vec3[4](vec3(0.93, 0.80, 0.24), vec3(0.92, 0.91, 0.84), vec3(0.66, 0.42, 0.66), vec3(0.80, 0.36, 0.30));
 void main() {
   if (vBloom >= 0.0 && vUp < 0.95) { float from_ = 0.95 - 0.95 * vWay.x * 1.2; if (abs(vEdge) > max(0.16, (vUp - from_) / (0.95 - from_))) discard; }
-  airTo(vR); float h = mix(0.64, vUp, 0.22 + 0.78 * vShape), o = mix(0.5, vTone, 0.25 + 0.75 * vShape); vec3 ink = (vOn == 12 ? mix(vec3(0.42, 0.33, 0.24), vec3(0.66, 0.60, 0.50), o) : uInk[vOn]) * (vOn == 12 ? 1.0 : 0.98 + (o - 0.5) * 0.34); if (o > 0.78) ink.r *= 1.12; if (vBloom >= 0.0 && vUp > 0.95 - 1.1 * vWay.x) ink = BLOOM[int(vBloom)] * (0.82 + 0.3 * o);
+  airTo(vR); float h = mix(0.64, vUp, 0.22 + 0.78 * vShape), o = mix(0.5, vTone, 0.25 + 0.75 * vShape); vec3 ink = (vOn == 12 ? mix(vec3(0.42, 0.33, 0.24), vec3(0.66, 0.60, 0.50), o) : uInk[vOn]) * (vOn == 12 ? 1.0 : 0.98 + (o - 0.5) * 0.34); if (o > 0.78) ink.r *= 1.12; bool head = vBloom >= 0.0 && vUp > 0.95 - 1.1 * vWay.x; if (head) ink = BLOOM[int(vBloom)] * (0.82 + 0.3 * o);
   /* A blade is thin: the sun lies on the side one sees or comes through it, yellower. At its foot its neighbours stand about it. */
-  vec2 way = length(vWay) > 0.1 ? normalize(vWay) : vec2(1, 0), over = roofOver(inFrame(vR)); vec3 n = normalize(vec3(way, 0.25 + 0.7 * vUp)); float s = dot(n, uSun), through = s * dot(n, vR) > 0.0 ? 1.0 : 0.0, deep = 1.0 - vUp, open = over.x * exp(-(0.35 + 1.4 * min(1.5, over.y)) * deep);
-  float sun = sunOn(vR, uSun * 0.02, uSun * 0.5) * abs(s); oC = vec4(inked(ink * mix(vec3(0.86), vec3(0.98, 0.9, 0.56), through), sun, 0.6, open * farOpen), 1);
+  vec2 way = length(vWay) > 0.1 ? normalize(vWay) : vec2(1, 0), over = roofOver(inFrame(vR)); vec3 n = normalize(vec3(way, 0.25 + 0.7 * vUp)); /* A flower's head keeps its own colour: its petals stand all ways round, half up and half toward one, so some of them always face the sun. */ if (head) n = normalize(vec3(0, 0, 1) - normalize(vR)); float s = dot(n, uSun), through = s * dot(n, vR) > 0.0 ? 1.0 : 0.0, deep = head ? 0.0 : 1.0 - vUp; if (head) s = max(0.7, abs(s)); float open = over.x * exp(-(0.35 + 1.4 * min(1.5, over.y)) * deep);
+  float sun = sunOn(vR, uSun * 0.02, uSun * 0.5) * abs(s); oC = vec4(inked(ink * (head ? vec3(0.96) : mix(vec3(0.86), vec3(0.98, 0.9, 0.56), through)), sun, 0.6, open * farOpen), 1);
 }`;
 
 const woodV = `${HEAD}${EYE}
