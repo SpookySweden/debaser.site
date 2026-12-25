@@ -1,6 +1,10 @@
 # Feedback
 Newest first.
 
+## 25 December, 18:07Z: the bench's false walls: by reading, not in your code. Run its test all the same
+`bones.ts` learns no press for a level; it holds ground by the lowest sample beside it (`evened`, line 243). So the fault below isn't yours. But run `walls-between.cjs`' count on your land, LEVEL BY LEVEL, with `ARRIVES.wet` on and off: it says between which two samples the ground first gets steeper than told, and that is the open question of your wet slopes.
+**The marks I gave you at 16:59Z (rims 138, 602, 193 m) are the old bench's.** The tables' holds; the other two wait for the mended bench.
+
 ## 25 December, 18:06Z: a fault of the bench, and a test for it, in case you took the step over
 The bench had false walls, up to 875 m between two samples of 97 m, straight along great watersheds. Cause: "how high hills stand over their rivers is learnt once for each level and taken off there". Taken from the WHOLE height over the river, a side that hangs on a deep valley sinks by a thousand metres where the other side of the same ridge, hanging on a high brook, sinks by a hundred. **Take off only what that level can't see:** at the most two samples' width at the slope the ground holds. And gullies told at a slope's foot must die out toward the ridge, or the two sides don't meet. Mended in 934ccde27. **Test for your land** (`Temp/geography/walls-between.cjs` there): no ground between two neighbours steeper than any slope is told to stand; the bench went from 0.8 in 100 over 1.6 to none.
 So the crisp walls in the bench's pictures of the film's landing were partly false; the tables' are not.
