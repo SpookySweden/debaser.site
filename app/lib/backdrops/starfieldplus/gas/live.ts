@@ -116,7 +116,15 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
   drawGas(pixels, w, h, v, look, skin, here.mine ? (v.height > 0.05 ? 80 : 32) : 16);
   if (ringed > 0 && v.height > 0.4) drawGasRing(pixels, w, h, v, look, s.which[n], ringed, true);
   if (part < 1) for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (((x * 7 + y * 11 + ((x * y) & 5)) & 15) / 16 >= part) pixels[y * w + x] = under[y * w + x];
+  if (here.mine) Object.assign(COVERS, { state, system: k, planet: p, at: state.clock, whole: v.height < 0 && part >= 1 });
   return true;
+}
+/** The world one hung in in the last picture, and whether it covered all of it. */
+const COVERS = { state: null as StarState | null, system: -1, planet: -1, at: 0, whole: false };
+/** Whether a gas world covers this picture to the last cell, as it did the last: under its tops there is air on every side, so what lies behind isn't drawn (`draw-behind.ts`; what goes on by itself does). */
+export function gasCovers(state: StarState): boolean {
+  const { visit } = state, c = COVERS;
+  return GAS_WAY.on && c.whole && c.state === state && visit !== null && visit.system === c.system && visit.planet === c.planet && (visit.under ?? 1) < 0 && Math.abs(state.clock - c.at) < 0.5;
 }
 /** How high over the tops the threads are woken (radii; the first window is wanted from some 1.2, the first ring of near clouds from under 3.6 of the decks' depth). */
 const WAKES = 6;

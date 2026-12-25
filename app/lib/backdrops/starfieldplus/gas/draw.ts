@@ -757,6 +757,30 @@ function ringletsFor(which: number): void {
     ringSum[n + 1] = ringSum[n] + ringlet[n];
   }
 }
+/** Of a row of the screen (`bandIn`): from which cell to before which the ring's band may lie, and from which to before which its empty middle surely does (-1: nowhere). */
+const SPANS = new Int32Array(4);
+/**
+ * Where a row meets the ring's plane between its two edges. The place it meets at, times how steeply the line falls, goes evenly along the row: so each edge is a square equation, and
+ * between its two answers one is inside that edge. A cell is given at both ends, and the cells are asked one by one all the same.
+ */
+function bandIn(fx: number, fy: number, fz: number, x0: number, x1: number, in2: number, out2: number): void {
+  const [ex, ey, ez] = eye, [ax, ay, az] = across, p0 = ex * fy - ey * fx, p1 = ex * ay - ey * ax, q0 = ez * fy - ey * fz, q1 = ez * ay - ey * az, a = p1 * p1 + q1 * q1, b = p0 * p1 + q0 * q1, c = p0 * p0 + q0 * q0;
+  SPANS[0] = x0; SPANS[1] = x1; SPANS[2] = SPANS[3] = -1;
+  const outA = a - out2 * ay * ay, outB = b - out2 * fy * ay, outC = c - out2 * fy * fy;
+  if (outA > a * 1e-6) {
+    const d = outB * outB - outA * outC;
+    if (d <= 0) { SPANS[1] = x0; return; }
+    const root = Math.sqrt(d);
+    SPANS[0] = Math.max(x0, Math.min(x1, Math.floor((-outB - root) / outA - 1.5))); SPANS[1] = Math.max(x0, Math.min(x1, Math.ceil((-outB + root) / outA + 1.5)));
+  }
+  const inA = a - in2 * ay * ay, inB = b - in2 * fy * ay, inC = c - in2 * fy * fy;
+  if (inA > a * 1e-6) {
+    const d = inB * inB - inA * inC;
+    if (d <= 0) return;
+    const root = Math.sqrt(d), from = Math.max(SPANS[0], Math.ceil((-inB - root) / inA + 0.5)), to = Math.min(SPANS[1], Math.floor((-inB + root) / inA - 1.5));
+    if (to > from) { SPANS[2] = from; SPANS[3] = to; }
+  }
+}
 /**
  * Its ring, from afar and from low down the same: a band of small bodies round its middle, dark where the world's own shadow falls. What lies behind the world is laid before it is drawn
  * (so the air's haze and the clouds stand before it), what lies before it after (`front`). `part` of its cells are shown.
@@ -776,7 +800,17 @@ export function drawGasRing(pixels: Uint32Array, w: number, h: number, v: GasVie
   const [ex, ey, ez] = eye, [ax, ay, az] = across, [lx, , lz] = sun, [inner, outer] = ring, per = RINGLETS / (outer - inner), in2 = inner * inner, out2 = outer * outer;
   for (let y = y0; y < y1; y += 1) {
     const fx = at0[0] + down[0] * (y + 0.5), fy = at0[1] + down[1] * (y + 0.5), fz = at0[2] + down[2] * (y + 0.5), my = (y + 0.5 - v.cy) * (y + 0.5 - v.cy), row = (y & 3) << 2;
-    for (let x = x0; x < x1; x += 1) {
+    // (Where in this row the band is at all, and where its empty middle: only there is it asked cell by cell.)
+    bandIn(fx, fy, fz, x0, x1, in2, out2);
+    const from = SPANS[0], to = SPANS[1];
+    let gap = SPANS[2], after = SPANS[3];
+    // (And the ball's own stretch: before the world nothing off it is wanted, behind it nothing on it.)
+    const half = my < r2 ? Math.sqrt(r2 - my) : -1, left = Math.ceil(v.cx - half + 1), right = Math.floor(v.cx + half - 1);
+    if (front && half < 0) continue;
+    const begin = front ? Math.max(from, left - 3) : from, end = front ? Math.min(to, right + 3) : to, hides = !front && half > 2;
+    for (let x = begin; x < end; x += 1) {
+      if (x === gap) { x = after - 1; gap = after = -1; continue; }
+      if (hides && x >= left && x < right) { if (gap > x && gap < right) { x = Math.max(right, after) - 1; gap = -1; } else x = right - 1; continue; }
       // (Behind the ball, or off it: known by its disc, but for its very edge.)
       if ((x + 0.5 - v.cx) * (x + 0.5 - v.cx) + my < r2 !== front) continue;
       // (What says no most often and most cheaply is asked first: is it the ring at all, and is there a ringlet for this cell.)
