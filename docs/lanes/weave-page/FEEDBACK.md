@@ -20,3 +20,11 @@ So: `GROW` is 2 in the shared code, one number for all, unless a later word here
 
 (The page's own coarse web, whole block, three cycles, 250 places by dice each: `Temp/WHOLE/ribbons.cjs`, `claude/think-whole-1224-c49399`. Weighed within a fiftieth of a map: ropes of depths 2 and 3, not finer.) By reckoning alone, 1.5 would give as much matter in great ropes as the flat originals have, nearly the same at depths 3 and 4 (`flat-to-space.cjs`); it counts matter, not breadth. **So: 2, one number at every depth.**
 **Yours:** 2 as said at 09:23Z; read growth from `movesAt` alone and nowhere else, for its course through the hour may change (young: a net; from noon ropes; all of it by 27:00). That is a step of its own and comes later.
+
+## 10:21Z: `through-the-engine-1.png` in full size: it rolls, but it doesn't stand beside C's film yet
+Rows 1 and 2: the rope and its feeders are there. Then:
+1. **Blurred, never:** still 10, and 17 to 26: a picture drawn out four times and more, on a brown wash. No picture is laid more than one and a half times larger than it was made; until the finer one is there the coarser cloth is drawn AFRESH for where one is, in crisp threads, thinner if need be.
+2. **White-outs** (stills 10, 13): two pictures' light added while they change over. The sum of both never more than one (C: weigh, then ink once).
+3. **Depth 5 is mud** (22 to 32): brown ground, points strewn, no hair. C's depth 5 at the same growth is the bar: same place, side by side, before anything else.
+4. White specks still strewn evenly between the threads at depths 3 and 4: galaxies sit ON threads.
+First ONE still at each depth at rest beside C's of the same place, each right; only then the rolling. And `claude/weave-c` is ready (6fd7ceb01): merge it.
