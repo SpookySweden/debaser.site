@@ -27,9 +27,16 @@ const ozoneAt = (h: number): number => Math.exp(-(((h - 22) / 7) ** 2)) / (7 * M
 /** How much air, ozone and haze (as shares of a whole one overhead) lies on the sun's way to each layer at each of its heights; -1: the world is before it. The same for every world: once a page, a few thousandths of a second. */
 let WAYS: Float64Array | null = null;
 function waysThere(): Float64Array {
-  if (WAYS !== null) return WAYS;
+  const steps = waysSteps();
+  while (WAYS === null) steps.next();
+  return WAYS;
+}
+/** ...a height of the sun at a time, while a world is made (at one go it took 8 ms). */
+export function* waysSteps(): Generator<undefined, void> {
+  if (WAYS !== null) return;
   const ways = new Float64Array(DEGREES * LAYERS * 3);
   for (let d = 0; d < DEGREES; d += 1) {
+    if (d > 0) yield;
     const up = ((LEAST + d) * Math.PI) / 180;
     const [s, c] = [Math.sin(up), Math.cos(up)];
     for (let n = 0; n < LAYERS; n += 1) {
@@ -58,7 +65,7 @@ function waysThere(): Float64Array {
       }
     }
   }
-  return (WAYS = ways);
+  WAYS = ways;
 }
 
 /** A world's own: at each height of its sun how bright it is overhead to the eye, against 25 degrees, and its red, green and blue against the ones there, as a screen has them. Four numbers a degree. */

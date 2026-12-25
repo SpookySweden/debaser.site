@@ -66,6 +66,7 @@ function load({ rev, plants = [] } = {}) {
   // (The high air over one's head, the same.)
   if (over[path.join(TERRAIN, 'overhead.ts')] !== undefined) L.High = get(path.join(TERRAIN, 'overhead.ts'));
   if (over[path.join(TERRAIN, 'ozone.ts')] !== undefined) L.Ozone = get(path.join(TERRAIN, 'ozone.ts'));
+  if (over[path.join(TERRAIN, 'read.ts')] !== undefined) L.Read = get(path.join(TERRAIN, 'read.ts'));
   // (The light that is left, the same.)
   if (over[path.join(TERRAIN, 'nightlight.ts')] !== undefined) L.Night = get(path.join(TERRAIN, 'nightlight.ts'));
   // (The sea at dusk, the same.)
