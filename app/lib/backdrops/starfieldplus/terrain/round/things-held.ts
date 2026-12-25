@@ -28,31 +28,48 @@ class Space {
   give(at: number, n: number): void { let k = 0; while (k < this.free.length && this.free[k][0] < at) k += 1; this.free.splice(k, 0, [at, n]); this.left += n; const next = this.free[k + 1], was = this.free[k - 1]; if (next !== undefined && at + n === next[0]) { this.free[k][1] += next[1]; this.free.splice(k + 1, 1); } if (was !== undefined && was[0] + was[1] === at) { was[1] += this.free[k][1]; this.free.splice(k, 1); } }
 }
 
-const N = 1024, HALF = N / 2;
-/** The sheet of what stands over each place (`roof.ts`), added up out of the squares' own: each is put in as it comes and taken out as it goes. It lies round the frame's own middle. */
+const N = 1024, HALF = N / 2, STEP = 0.625, STRIDE = 64;
+/** A piece of work on the sheet: a patch put in or taken out, from its so-manieth sample on; `strip`: only what lies in the part the sheet has just come over. */
+type Work = { p: Patch; sign: number; k: number; strip: readonly [number, number, number, number, number, number, number, number] | null };
+/**
+ * The sheet of what stands over each place (`roof.ts`), added up out of the squares' own: each is put in as it comes and taken out as it goes, so many samples a picture. It wraps round: a sample keeps its place in it, and as one walks on the strip that falls
+ * behind is wiped and becomes the strip ahead. That is done 270 m off, where nobody asks the sheet (the shader stops at 0.43 of its width).
+ */
 export class Sheet {
-  private readonly sum = new Float32Array(N * N * 4);
-  private card: { gl: WebGL2RenderingContext; t: WebGLTexture } | null = null;
-  private readonly out = new Float32Array(CELLS * 8 * 4);
+  private readonly sum = new Float32Array(N * N * 4); private readonly from = new Int16Array(N).fill(N); private readonly to = new Int16Array(N).fill(-1); private dirty = 0; private row = 0;
+  private card: { gl: WebGL2RenderingContext; t: WebGLTexture } | null = null; private readonly out = new Float32Array(N * 4); private work: Work[] = []; private cx = 0; private cy = 0;
+  readonly middle: [number, number] = [0, 0];
   get texture(): WebGLTexture | null { return this.card?.t ?? null; }
-  lost(): void { this.card = null; } early(): void { /* (nothing to be told beforehand) */ } change(): void { /* (a hand's work comes with THIRST and HAND) */ }
-  /** Rows `from` to `to` of a patch, in (1) or out (-1). */
-  lay(gl: WebGL2RenderingContext | null, p: Patch, from: number, to: number, sign: number): void {
-    const S = this.sum, x0 = Math.max(p.x, -HALF), x1 = Math.min(p.x + p.w, HALF), w = x1 - x0; if (w <= 0) return;
-    for (let r = from; r < to; r += 1) { const y = p.y + r; if (y < -HALF || y >= HALF) continue; let o = ((y + HALF) * N + x0 + HALF) * 4, q = (r * p.w + x0 - p.x) * 4; const from_ = o; for (let k = 0; k < w * 4; k += 1) S[o++] += p.a[q++] * sign; if (this.card !== null && this.card.gl === gl) this.send(this.card.gl, x0 + HALF, y + HALF, w, from_); }
+  /** Nothing is left to be done on it. */
+  get rests(): boolean { return this.work.length === 0 && (this.card === null || this.dirty === 0); }
+  lost(): void { this.card = null; } early(): void { /* (nothing to be told beforehand) */ } change(): void { /* (what a hand digs or fells: with the lane that brings it) */ }
+  put(p: Patch, sign: number): void { this.work.push({ p, sign, k: 0, strip: null }); }
+  /** Goes along with whoever walks, a stride at a time, once all else is done. `lying`: all that is in it. */
+  follow(x: number, y: number, lying: () => Patch[]): void {
+    if (this.work.length > 0) return; const go = (v: number, c: number): number => (Math.abs(v / STEP - c) > STRIDE * 1.2 ? Math.round((v / STEP - c) / STRIDE) * STRIDE : 0), dx = go(x, this.cx), dy = go(y, this.cy); if (dx === 0 && dy === 0) return;
+    const was = [this.cx, this.cy]; this.cx += dx; this.cy += dy; this.middle[0] = this.cx / N; this.middle[1] = this.cy / N; const all = Math.abs(dx) >= N || Math.abs(dy) >= N, strip = [this.cx - HALF, this.cy - HALF, this.cx + HALF, this.cy + HALF, ...(all ? [9e9, 9e9, 9e9, 9e9] : [was[0] - HALF, was[1] - HALF, was[0] + HALF, was[1] + HALF])] as unknown as NonNullable<Work['strip']>;
+    for (let v = 0; v < N; v += 1) { const wy = this.cy - HALF + v, Y = wy & (N - 1), fresh = wy < strip[5] || wy >= strip[7]; if (fresh) { this.sum.fill(0, Y * N * 4, (Y + 1) * N * 4); this.touch(Y, 0, N - 1); } else if (dx !== 0) { const a = dx > 0 ? strip[6] : this.cx - HALF, n = Math.abs(dx); for (let u = 0; u < n; u += 1) { const X = (a + u) & (N - 1), o = (Y * N + X) * 4; this.sum[o] = this.sum[o + 1] = this.sum[o + 2] = this.sum[o + 3] = 0; } const X = a & (N - 1); if (X + n > N) this.touch(Y, 0, N - 1); else this.touch(Y, X, X + n - 1); } }
+    for (const p of lying()) this.work.push({ p, sign: 1, k: 0, strip });
   }
-  /** One row of it, told as the card reads it: how much leaf, times its middle height, times how deep; and how thick the grass stands. */
-  private tell(o: number, w: number, to: number): void { const S = this.sum, V = this.out; for (let k = 0; k < w; k += 1, o += 4, to += 4) { const s = Math.max(0, S[o]); V[to] = V[to + 1] = V[to + 2] = 0; if (s > 1e-3) { const e = S[o + 1] / s, d = Math.sqrt(Math.max(0.04, S[o + 2] / s - e * e)); V[to] = s; V[to + 1] = s * e; V[to + 2] = s * d; } V[to + 3] = Math.max(0, S[o + 3]); } }
-  private send(gl: WebGL2RenderingContext, x: number, y: number, w: number, o: number): void { this.tell(o, w, 0); gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, (this.card as { t: WebGLTexture }).t); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, y, w, 1, gl.RGBA, gl.FLOAT, this.out); }
+  private touch(y: number, a: number, b: number): void { if (this.to[y] < 0) this.dirty += 1; if (a < this.from[y]) this.from[y] = a; if (b > this.to[y]) this.to[y] = b; }
+  /** So many samples of what is waiting, then so many rows of what has changed to the card. False: nothing was left. */
+  go(gl: WebGL2RenderingContext): boolean {
+    const w = this.work[0]; if (w !== undefined) {
+      const { p, sign, strip } = w, S = this.sum, e = Math.min(p.at.length, w.k + CELLS), x0 = this.cx - HALF, y0 = this.cy - HALF; for (let k = w.k; k < e; k += 1) { const x = p.x + (p.at[k] & 65535), y = p.y + (p.at[k] >>> 16); if (x < x0 || y < y0 || x >= x0 + N || y >= y0 + N || (strip !== null && x >= strip[4] && x < strip[6] && y >= strip[5] && y < strip[7])) continue; const X = x & (N - 1), Y = y & (N - 1), o = (Y * N + X) * 4; if (p.each === 1) S[o + 3] += p.sums[k] * sign; else { S[o] += p.sums[k * 3] * sign; S[o + 1] += p.sums[k * 3 + 1] * sign; S[o + 2] += p.sums[k * 3 + 2] * sign; } this.touch(Y, X, X); }
+      w.k = e; if (e >= p.at.length) this.work.shift(); return true;
+    }
+    if (this.dirty === 0 || this.card === null || this.card.gl !== gl) return false; gl.activeTexture(gl.TEXTURE13); gl.bindTexture(gl.TEXTURE_2D, this.card.t); let n = 0; for (let t = 0; t < N && n < CELLS; t += 1) { const y = this.row; this.row = (y + 1) & (N - 1); if (this.to[y] < 0) continue; const a = this.from[y], m = this.to[y] - a + 1; this.tell((y * N + a) * 4, m); gl.texSubImage2D(gl.TEXTURE_2D, 0, a, y, m, 1, gl.RGBA, gl.FLOAT, this.out); this.from[y] = N; this.to[y] = -1; this.dirty -= 1; n += m + 40; } gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); return true;
+  }
+  /** Samples as the card reads them: how much leaf, times its middle height, times how deep; and how thick the grass stands. */
+  private tell(o: number, w: number): void { const S = this.sum, V = this.out; for (let k = 0, to = 0; k < w; k += 1, o += 4, to += 4) { const s = Math.max(0, S[o]); V[to] = V[to + 1] = V[to + 2] = 0; if (s > 1e-3) { const e = S[o + 1] / s, d = Math.sqrt(Math.max(0.04, S[o + 2] / s - e * e)); V[to] = s; V[to + 1] = s * e; V[to + 2] = s * d; } V[to + 3] = Math.max(0, S[o + 3]); } }
   prepare(gl: WebGL2RenderingContext): void {
-    if (this.card !== null && this.card.gl === gl) return; gl.activeTexture(gl.TEXTURE13); const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, N, N); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); this.card = { gl, t };
-    for (let y = 0; y < N; y += 1) this.send(gl, 0, y, N, y * N * 4); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
+    if (this.card !== null && this.card.gl === gl) return; gl.activeTexture(gl.TEXTURE13); const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, N, N); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.REPEAT); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); this.card = { gl, t }; for (let y = 0; y < N; y += 1) this.touch(y, 0, N - 1);
   }
 }
 
 const NOTHING: Part = { what: 'stone', x: 0, y: 0, size: 0, from: 0, n: 0, lo: 0, hi: 0, most: 0 };
 /** One square's things as they lie in the pool. */
-type Lying = { name: string; made: Things1; things: number; units: number; tiles: number; parts: number; /** Rows on the card so far; rows of its sheet put in so far. */ sent: number; sheet: number; come: number; /** Middle and half its width, in the frame. */ x: number; y: number; r: number; class: Class; shown: boolean };
+type Lying = { name: string; made: Things1; things: number; units: number; tiles: number; parts: number; /** Rows on the card so far. */ sent: number; come: number; /** Middle and half its width, in the frame. */ x: number; y: number; r: number; class: Class; shown: boolean };
 
 export class Held {
   readonly near: Near; readonly roof = new Sheet();
@@ -78,10 +95,10 @@ export class Held {
     const g = this.near.parts[0]; g.lo = g.hi = re - RADIUS - up; // (The ground under one's feet, for the sun's square.)
     const l = this.last, dt = l === null ? 0 : (began - l.t) / 1000; if (l !== null && dt > 0.004) { const s = this.speed, k = Math.min(1, dt / 0.25); s[0] += ((x - l.x) / dt - s[0]) * k; s[1] += ((y - l.y) / dt - s[1]) * k; s[2] += ((up - l.z) / dt - s[2]) * k; } if (l === null || dt > 0.004) this.last = { x, y, z: up, t: began };
     this.come(Math.min(0.1, Math.max(0, dt))); if (this.frame % 6 === 1 || Math.hypot(x - this.from.x, y - this.from.y) > 4) { this.from = { x, y }; this.want(x, y, up); }
-    while (this.clock() < till && this.lay(gl)); const ms = this.clock() - began; this.told.ms = ms; this.told.most = Math.max(this.told.most, ms); this.told.waiting = this.wanted.length; this.told.things = (this.things.size - this.things.left) * UNIT;
+    this.roof.follow(x, y, () => [...this.lying.values()].flatMap((s) => (s.shown && s.made.roof !== null ? [s.made.roof] : []))); while (this.clock() < till && this.lay(gl)); const ms = this.clock() - began; this.told.ms = ms; this.told.most = Math.max(this.told.most, ms); this.told.waiting = this.wanted.length; this.told.things = (this.things.size - this.things.left) * UNIT;
   }
   /** All that was wanted lies there. */
-  get rests(): boolean { if (this.wanted.length > 0 || this.inbox.length > 0) return false; for (const s of this.lying.values()) if (s.come < 1 || this.sheetLeft(s) > 0) return false; return true; }
+  get rests(): boolean { if (this.wanted.length > 0 || this.inbox.length > 0) return false; for (const s of this.lying.values()) if (s.come < 1) return false; return this.roof.rests; }
   private come(dt: number): void { for (const s of this.lying.values()) if (s.shown && s.come < 1) { s.come = Math.min(1, s.come + dt / EASE); for (let k = 0; k < s.made.parts.length; k += 1) this.near.parts[s.parts + k].come = Math.max(0.02, s.come); } }
   /** (For a still picture: all of it grown in at once.) */
   whole(): void { this.come(1e9); }
@@ -107,28 +124,26 @@ export class Held {
   private lay(gl: WebGL2RenderingContext): boolean {
     for (const s of this.lying.values()) {
       if (!s.shown) { const n = Math.min(ROWS, s.made.cut.things - s.sent), a = s.things * UNIT; if (n > 0) { this.cut.rows.set(s.made.cut.rows.subarray(s.sent * 8, (s.sent + n) * 8), (a + s.sent) * 8); this.near.call.rowsLaid(gl, a + s.sent, n); s.sent += n; return true; } this.show(s); return true; }
-      if (this.sheetLeft(s) > 0) { const p = s.made.roof as Patch, n = Math.min(p.h - s.sheet, Math.max(1, Math.floor(CELLS / p.w))); this.roof.lay(gl, p, s.sheet, s.sheet + n, 1); s.sheet += n; gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); return true; }
     }
-    const t = this.inbox.shift(); if (t === undefined) return false; if (!this.lying.has(t.name)) this.room(t); return true;
+    const t = this.inbox.shift(); if (t === undefined) return this.roof.go(gl); if (!this.lying.has(t.name)) this.room(t); return true;
   }
-  private sheetLeft(s: Lying): number { return s.made.roof === null ? 0 : s.made.roof.h - s.sheet; }
   /** A place in the pool; where there is none, what lies farthest beyond what it is told from goes for it. */
   private room(t: Things1): void {
     const c = t.name[1] as Class, units = Math.ceil(t.cut.things / UNIT), nt = t.cut.tiles + 1, np = t.parts.length + 1; let things = 0, tiles = 0, parts = 0; const mid = this.middle(t.name);
     for (;;) { things = units === 0 ? 0 : this.things.take(units); tiles = this.tiles.take(nt); parts = this.parts.take(np); if (things >= 0 && tiles >= 0 && parts >= 0) break; if (units > 0 && things >= 0) this.things.give(things, units); if (tiles >= 0) this.tiles.give(tiles, nt); if (parts >= 0) this.parts.give(parts, np); let far: Lying | null = null, most = this.gladly(mid.x, mid.y, mid.r, c) + 0.15; for (const v of this.lying.values()) { const m = this.gladly(v.x, v.y, v.r, v.class); if (m > most) { most = m; far = v; } } if (far === null) { this.told.refused += 1; return; } this.go(far); }
-    this.lying.set(t.name, { name: t.name, made: t, things, units, tiles, parts, sent: 0, sheet: 0, come: 0, ...mid, class: c, shown: false });
+    this.lying.set(t.name, { name: t.name, made: t, things, units, tiles, parts, sent: 0, come: 0, ...mid, class: c, shown: false });
   }
   private gladly(x: number, y: number, r: number, c: Class): number { return Math.max(0, Math.hypot(x - this.from.x, y - this.from.y) - r) / CLASSES[c].reach + LATER[c] * 0.5; }
   private middle(name: string): { x: number; y: number; r: number } { const [l, f, i, j] = name.slice(2).split('/').map(Number), w = 2 / 4 ** l, F = FACES[f], a = -1 + (i + 0.5) * w, b = -1 + (j + 0.5) * w, p = [0, 1, 2].map((c) => F[c] + a * F[3 + c] + b * F[6 + c]) as Three, d = dot(p, this.F[2]), m = 1 + a * a + b * b; return { x: (dot(p, this.F[0]) / d) * RADIUS, y: (dot(p, this.F[1]) / d) * RADIUS, r: (w * RADIUS) / Math.sqrt(m) * 0.6 }; }
   /** Its rows are all on the card: from now on it is asked like all else. */
   private show(s: Lying): void {
     const C = this.cut, c = s.made.cut, a = s.things * UNIT, { parts } = this.near; C.reach.set(c.reach, a); C.whose.set(c.whose, a); C.box.set(c.box, s.tiles * 6); C.big.set(c.big, s.tiles); for (let t = 0; t <= c.tiles; t += 1) C.from[s.tiles + t] = c.from[t] + a; for (let t = 0; t < c.tiles; t += 1) C.part[s.tiles + t] = c.part[t] + s.parts; this.empty(s.tiles + c.tiles); C.part[s.tiles + c.tiles] = 0; for (let k = 0; k <= s.made.parts.length; k += 1) C.first[s.parts + k] = c.first[k] + s.tiles;
-    while (parts.length < s.parts + s.made.parts.length + 1) parts.push(NOTHING); s.made.parts.forEach((p, k) => { parts[s.parts + k] = { ...p, come: 0.02 }; }); C.tiles = this.tiles.top; s.shown = true; this.told.laid += 1;
+    while (parts.length < s.parts + s.made.parts.length + 1) parts.push(NOTHING); s.made.parts.forEach((p, k) => { parts[s.parts + k] = { ...p, come: 0.02 }; }); C.tiles = this.tiles.top; s.shown = true; if (s.made.roof !== null) this.roof.put(s.made.roof, 1); this.told.laid += 1;
     // (What lies in the pool needn't be kept twice.)
     s.made = { name: s.name, parts: s.made.parts, roof: s.made.roof, cut: { ...c, rows: NONE, reach: NONE, box: NONE } };
   }
   private go(s: Lying): void {
-    const { parts } = this.near; if (s.shown) { for (let k = 0; k <= s.made.parts.length; k += 1) parts[s.parts + k] = NOTHING; for (let t = 0; t <= s.made.cut.tiles; t += 1) this.empty(s.tiles + t); } if (s.units > 0) this.things.give(s.things, s.units); this.tiles.give(s.tiles, s.made.cut.tiles + 1); this.parts.give(s.parts, s.made.parts.length + 1); if (s.made.roof !== null && s.sheet > 0) this.roof.lay(null, s.made.roof, 0, s.sheet, -1); this.lying.delete(s.name); this.told.gone += 1;
+    const { parts } = this.near; if (s.shown) { for (let k = 0; k <= s.made.parts.length; k += 1) parts[s.parts + k] = NOTHING; for (let t = 0; t <= s.made.cut.tiles; t += 1) this.empty(s.tiles + t); } if (s.units > 0) this.things.give(s.things, s.units); this.tiles.give(s.tiles, s.made.cut.tiles + 1); this.parts.give(s.parts, s.made.parts.length + 1); if (s.made.roof !== null && s.shown) this.roof.put(s.made.roof, -1); this.lying.delete(s.name); this.told.gone += 1;
   }
   /** (What lies there now, for a check.) */
   names(): string[] { return [...this.lying.values()].filter((s) => s.shown).map((s) => s.name); }

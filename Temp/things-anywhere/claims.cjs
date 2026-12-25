@@ -9,7 +9,7 @@ function bench(plants = [], at = W.river().at) {
   const names = (c, few = 1e9) => { const l = R.CLASSES[c].level, n = 4 ** (l - 8), all = []; const u = Math.floor((p.a - i) * n), v = Math.floor((p.b - j) * n); for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1) all.push([Math.hypot(x - u, y - v), R.thingsName(c, p.f, i * n + x, j * n + y)]); return all.sort((a, b) => a[0] - b[0]).slice(0, few).map((q) => q[1]); };
   return { R, S, at, i, j, f: p.f, hand, run, names, lacks };
 }
-const bytes = (t) => Buffer.concat([JSON.stringify(t.parts), ...['rows', 'reach', 'whose', 'box', 'from', 'big', 'part', 'first'].map((k) => Buffer.from(t.cut[k].buffer, t.cut[k].byteOffset, t.cut[k].byteLength)), t.roof ? Buffer.from(t.roof.a.buffer) : Buffer.alloc(0)].map((b) => Buffer.from(b)));
+const bytes = (t) => Buffer.concat([JSON.stringify(t.parts), ...['rows', 'reach', 'whose', 'box', 'from', 'big', 'part', 'first'].map((k) => Buffer.from(t.cut[k].buffer, t.cut[k].byteOffset, t.cut[k].byteLength)), t.roof ? Buffer.concat([Buffer.from(t.roof.at.buffer), Buffer.from(t.roof.sums.buffer)]) : Buffer.alloc(0)].map((b) => Buffer.from(b)));
 /** THE SAME SQUARE: among others, all alone by a helper that never made another, and in the other order: byte for byte; and nothing asked of a neighbour. */
 function SAME(plants) {
   const B = bench(plants), want = [...B.names('A'), ...B.names('B'), ...B.names('C', 4), ...B.names('D', 3), ...B.names('E', 2), ...B.names('F', 3)], a = B.run(B.hand(), want), b = new Map(want.map((n) => [n, B.run(B.hand(), [n]).get(n)])), h = B.hand(), c = B.run(h, [...want].reverse()); let unlike = 0, things = 0, first = '';

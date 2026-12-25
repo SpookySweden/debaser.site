@@ -292,8 +292,8 @@ export const CLASSES = { A: { level: 8, reach: 640 }, B: { level: 9, reach: 128 
 export type Class = keyof typeof CLASSES;
 /** `T`, its class, its square: `TA8/f/i/j`. */
 export const thingsName = (c: Class, f: number, i: number, j: number): string => `T${c}${CLASSES[c].level}/${f}/${i}/${j}`;
-/** What of the sky its leaves and grass take, over a sheet of samples fixed to the frame (`roof.ts`): four sums a sample, spread already, so whole squares can be added up and taken away again. */
-export type Patch = { x: number; y: number; w: number; h: number; a: Float32Array };
+/** What of the sky its leaves and grass take, over a sheet of samples fixed to the frame (`roof.ts`): sums, spread already, so whole squares can be added up and taken away again. Only samples that have any: where each is (x and y, 16 bits each, from `x`, `y`), and its sums, `each` of them: three of leaves, or one of grass. */
+export type Patch = { x: number; y: number; at: Uint32Array; sums: Float32Array; each: 1 | 3 };
 export type Things1 = { name: string; parts: Part[]; cut: Cut; roof: Patch | null };
 export const SHEET = { step: 0.625, spread: 2 } as const;
 const BLADE = [0, 0, 0, 0, 0, 0.18, 0.154, 0.338, 0.2, 0.156, 0, 0, 0.14], LEAFY = 16 * 3 * 0.0033;
@@ -334,7 +334,7 @@ function sheetOf(T: readonly [Float32Array, number][], base: number): Patch | nu
   x0 -= more; y0 -= more; const w = x1 - x0 + more + 1, h = y1 - y0 + more + 1; let A = new Float32Array(w * h * 4), Q = new Float32Array(w * h * 4);
   for (const [a, what] of T) for (let o = 0; o < a.length; o += 8) { const k = ((Math.floor(a[o + 1] / step) - y0) * w + Math.floor(a[o] / step) - x0) * 4; if (what === 0) { const s = LEAFY * per, e = a[o + 2] - base; A[k] += s; A[k + 1] += s * e; A[k + 2] += s * e * e; } else A[k + 3] += a[o + 5] * (BLADE[a[o + 3]] ?? 0) * per * 16; }
   for (let turn = 0; turn < 2; turn += 1) for (const across of [true, false]) { const s = 1 / (2 * spread + 1), d = across ? 4 : w * 4, m = across ? w : h, lines = across ? h : w, next = across ? w * 4 : 4; for (let q = 0; q < lines; q += 1) for (let v = 0; v < 4; v += 1) { const b = q * next + v; let sum = 0; for (let k = 0; k < Math.min(m, spread); k += 1) sum += A[b + k * d]; for (let k = 0; k < m; k += 1) { if (k + spread < m) sum += A[b + (k + spread) * d]; if (k > spread) sum -= A[b + (k - spread - 1) * d]; Q[b + k * d] = sum * s; } } const was = A; A = Q; Q = was; }
-  return { x: x0, y: y0, w, h, a: A };
+  const each = T.some(([, what]) => what === 0) ? 3 : 1, f = each === 3 ? 0 : 3; let n = 0; for (let k = f; k < A.length; k += 4) if (A[k] > 1e-4) n += 1; const at = new Uint32Array(n), sums = new Float32Array(n * each); n = 0; for (let k = 0; k < w * h; k += 1) if (A[k * 4 + f] > 1e-4) { at[n] = (Math.floor(k / w) << 16) | (k % w); for (let v = 0; v < each; v += 1) sums[n * each + v] = A[k * 4 + f + v]; n += 1; } return { x: x0, y: y0, at, sums, each };
 }
 /** The middle of a square of level 8, a unit way. */
 export const middleOf = (f: number, i: number, j: number): Three => facePoint(f, -1 + (i + 0.5) / 32768, -1 + (j + 0.5) / 32768, [0, 0, 0]);
