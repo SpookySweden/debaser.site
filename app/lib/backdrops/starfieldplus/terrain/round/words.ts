@@ -6,7 +6,7 @@ import { CALM_INK, CALM_RULE, calmed } from './calm-words';
 import { GROUND_WORDS } from './ground-words';
 import { NUMBER, PAPER, broadF, paperF, sheetF, wayF, wayV } from './paper';
 import { DUGF, DUGS, DUGV } from './hand';
-import { lakedF, lakedPaper, lakedV } from './lake-words';
+import { lakedF, lakedPaper, lakedV, restingV } from './lake-words';
 import { GREAT } from './great-switch';
 import { SHADE_WORDS } from './shade-words';
 import { CORE, CORNERS, EDGE, SIDE } from './squares';
@@ -218,5 +218,5 @@ void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = texelFetch(uNow, p, 0);
 export const PROGRAMS = { lay: [FULL, layF], river: [riverV, riverF], cut: [riverV, cutF], skin: [FULL, skinF(false)], close: [FULL, skinF(true)], apart: [FULL, apartF], half: [FULL, halfF], sheet: [FULL, sheetF(HEAD)], ways: [wayV(HEAD, SKIN), wayF(HEAD)], broad: [FULL, broadF(HEAD)], paper: [landV(false).replace('out float vDown;', 'out float vDown; out vec2 vLie;').replace('vDown = down;', 'vDown = down; vLie = vec2(dot(r, ea), dot(r, eb));'), paperF(HEAD, `uniform highp sampler2D uChances;
 ${PATCHES.replace('float patches(', 'vec2 patches(').replace(', 0.0).r; }', ', 0.0).rg; }')}`, SKIN)], land: [landV(false), landF(false, false)], dug: [landV(true), landF(false, true)], cast: [castV(false), `${HEAD}void main() { }`], castDug: [castV(true), `${HEAD}void main() { }`], count: [landV(true), landF(true, true)] } as const;
 /** The land's programs once more, with rocks and lakes in them (`lake-words.ts`): asked for when the first rock rises, and never before. */
-export const lakePrograms = () => ({ land: [lakedV(landV(true)), lakedF(landF(false, true))], cast: [lakedV(castV(true)), `${HEAD}void main() { }`], count: [lakedV(landV(true)), lakedF(landF(true, true))], paper: [PROGRAMS.paper[0], lakedPaper(PROGRAMS.paper[1], NUMBER.FRESH, NUMBER.SHALLOWS, PAPER.length)] }) as const;
+export const lakePrograms = () => ({ land: [lakedV(landV(true)), lakedF(landF(false, true))], rest: [restingV(landV(false)), lakedF(landF(false, false), true)], cast: [lakedV(castV(true)), `${HEAD}void main() { }`], count: [lakedV(landV(true)), lakedF(landF(true, true))], paper: [PROGRAMS.paper[0], lakedPaper(PROGRAMS.paper[1], NUMBER.FRESH, NUMBER.SHALLOWS, PAPER.length)] }) as const;
 export const CORNER_TEXELS = CORNERS * CORNERS * 2;
