@@ -838,7 +838,22 @@ function homeReady(now: Now, any = false): Shot | null {
   const { a } = held.home.shown;
   const { x, y, z } = held.goal;
   const least = held.home.members.reduce((m, c) => Math.min(m, c.stood.size), Infinity);
-  return Math.hypot(a.x - x, a.y - y, a.z - z) < 0.05 * least && a.word === wordOf(held.home, now) && (ageOf(a, now) <= OLD || (any && held.home.members.every((c) => !c.stood.changes || c.stood.making.kind === 'dark'))) ? a : null;
+  return Math.hypot(a.x - x, a.y - y, a.z - z) < (0.05 + (litByGuest(held.home) ? BEFORE_STAR : 0)) * least && a.word === wordOf(held.home, now) && (ageOf(a, now) <= OLD || (any && held.home.members.every((c) => !c.stood.changes || c.stood.making.kind === 'dark'))) ? a : null;
+}
+/**
+ * A CLOUD LIT BY A DEAD SUN has its light round that very star: from the star itself what glows is right before your eye and counts for little (`march.ts` NEAR), less than half as bright as from half a cloud off, and hardly red. A sky made there and shown on the way in put the glow out
+ * in one turn of the wheel (NEBULA LOOK, 2026-12-25). So for such a cloud it is made so far before the star, on your side of it (sizes of the smallest cloud), and one from the star itself once you rest there.
+ */
+const BEFORE_STAR = 0.25;
+const litByGuest = (v: View): boolean => v.members.some((c) => c.stood.making.kind === 'dark' && (c.stood.guests ?? '') !== '');
+/** Where the sky round your star is made from. */
+function beforeStar(v: View, goal: { x: number; y: number; z: number }, camera: Camera, least: number): { x: number; y: number; z: number } {
+  if (!litByGuest(v)) return goal;
+  const [x, y, z] = [camera.x - goal.x, camera.y - goal.y, camera.z - goal.z];
+  const far = Math.hypot(x, y, z);
+  if (far <= BEFORE_STAR * least) return goal;
+  const by = (BEFORE_STAR * least) / far;
+  return { x: goal.x + x * by, y: goal.y + y * by, z: goal.z + z * by };
 }
 /** How near your star you are when the sky made for it is taken (sizes of the smallest cloud round it): from farther off it is another sky than yours, and bent to where you are it ran like wax (till 2026-12-25 it was up as soon as you were past the cloud's skin). */
 const AT_HOME = 0.6;
@@ -1081,7 +1096,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   // (Come to rest you go no farther than you still coast: by the speed of the last turn of the wheel you were in the cloud already, and stood at its skin in a picture from half a cloud farther in, bent back, till 2026-12-25.)
   const go = rolling(now) ? Math.min(Math.max(v.took, all ? inside(nearestOf(v), fast) : 0), (0.8 * least) / Math.max(1e-6, fast)) : Math.min(v.took, COASTS);
   // (On your way to a star in one of them: from that star, for there you will stand, however long it takes. Seen from the cloud's edge, it was another place's sky you stood in till a new one came.)
-  const end = all && held !== null && (v === held.home || (held.nears && rolling(now))) && v.members.some(holdsGoal) ? held.goal : null;
+  const end = all && held !== null && (v === held.home || (held.nears && rolling(now))) && v.members.some(holdsGoal) && held.goal !== null ? beforeStar(v, held.goal, camera, least) : null;
   const soon = end ?? { x: camera.x + speed.x * go, y: camera.y + speed.y * go, z: camera.z + speed.z * go };
   const kept = why >= NEAR ? why - NEAR : -1;
   const lead = kept >= 0 ? onLine(c, FROM[kept]) : c.off < LEAD ? onLine(c, FROM[0]) : ahead(c, v.took);
