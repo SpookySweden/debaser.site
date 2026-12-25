@@ -187,10 +187,10 @@ function pop(): number {
 const STEP = Int32Array.from(DX, (x, d) => x + DY[d] * N);
 
 /** Work arrays, lent to one piece at a time. */
-type Work = { h: Float32Array; from: Float32Array; old: Float32Array; full: Float32Array; floor: Float32Array; bed: Float32Array; area: Float64Array; to: Int32Array; order: Int32Array; own: Int32Array; seen: Uint8Array; /** 0 free ground, else what `GROUND` says: its height is given, and water that comes there is out. */ fixed: Uint8Array; flat: Uint8Array; like: Float32Array; at: Float64Array };
+type Work = { h: Float32Array; from: Float32Array; old: Float32Array; full: Float32Array; floor: Float32Array; bed: Float32Array; area: Float64Array; to: Int32Array; order: Int32Array; own: Int32Array; /** Which river's floor each place is. */ whose: Int32Array; seen: Uint8Array; /** 0 free ground, else what `GROUND` says: its height is given, and water that comes there is out. */ fixed: Uint8Array; flat: Uint8Array; like: Float32Array; at: Float64Array };
 const makeWork = (): Work => {
   const f = (): Float32Array => new Float32Array(N * N);
-  return { h: f(), from: f(), old: f(), full: f(), floor: f(), bed: f(), area: new Float64Array(N * N), to: new Int32Array(N * N), order: new Int32Array(N * N), own: new Int32Array(N * N), seen: new Uint8Array(N * N), fixed: new Uint8Array(N * N), flat: new Uint8Array(N * N), like: f(), at: new Float64Array(N * N * 3) };
+  return { h: f(), from: f(), old: f(), full: f(), floor: f(), bed: f(), area: new Float64Array(N * N), to: new Int32Array(N * N), order: new Int32Array(N * N), own: new Int32Array(N * N), whose: new Int32Array(N * N), seen: new Uint8Array(N * N), fixed: new Uint8Array(N * N), flat: new Uint8Array(N * N), like: f(), at: new Float64Array(N * N * 3) };
 };
 const spare: Work[] = [];
 
@@ -379,6 +379,15 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   }
   const rainAt = (c: number): number => DEW + read(wet, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY);
 
+  // What each four by four of ours is to mean.
+  const says = new Float32Array(BLOCKS * BLOCKS);
+  const gave = new Float32Array(BLOCKS * BLOCKS);
+  const means = (g: Float32Array, into: Float32Array): void => {
+    into.fill(0);
+    for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) into[(y >> 2) * BLOCKS + (x >> 2)] += g[y * N + x];
+    for (let k = 0; k < into.length; k += 1) into[k] /= STEPS * STEPS;
+  };
+  means(from, says);
   // (A coast is ragged at every size: near the sea's level the land above is read a little aside, by a noise fixed to the place. Its own coast steps by samples.)
   const near = COAST_NEAR * wide;
   for (let c = 0; c < N * N; c += 1) {
@@ -551,9 +560,12 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   }
   yield;
 
-  /* 4. floors: laid by the one level where they are a sample wide */
+  /* 4. floors: laid by the one level where they are a sample wide. A place is the floor of the river it is nearest to, for that one's size; where two meet that don't join, a sill of the old ground is left between them. */
+  const whose = W.whose.fill(-1);
+  const near2 = old.fill(1e9);
   const widest = l === FINEST + 1 ? 1.5 * wide : wide;
-  for (const r of list) {
+  for (let n = 0; n < list.length; n += 1) {
+    const r = list[n];
     const half = l === FINEST + 1 ? Math.min(r.floor, widest) : r.floor;
     if (half < cell || half >= wide * (l === FINEST + 1 ? 2 : 1)) continue;
     const reachM = half * 1.25 + 2 * cell;
@@ -569,11 +581,33 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
         if (fixed[c] !== 0) continue;
         const d = apart(x - px, y - py);
         if (d > reachM) continue;
-        const z = pz + d * FLOOR_RISE + (d > half ? (d - half) * SIDES : 0);
-        if (z < floor[c]) floor[c] = z;
-        if (d < half) flat[c] = 1;
+        if (d / half >= near2[c]) continue;
+        near2[c] = d / half;
+        whose[c] = n;
+        floor[c] = pz + d * FLOOR_RISE + (d > half ? (d - half) * SIDES : 0);
       }
     }
+  }
+  const pairs = new Map<number, boolean>();
+  for (let y = 1; y < N - 1; y += 1) for (let x = 1; x < N - 1; x += 1) {
+    const c = y * N + x;
+    const a = whose[c];
+    if (a < 0) continue;
+    let sill = false;
+    for (let d = 0; d < 8 && !sill; d += 1) {
+      const b = whose[c + STEP[d]];
+      if (b < 0 || b === a) continue;
+      const pair = a < b ? a * 65536 + b : b * 65536 + a;
+      let one = pairs.get(pair);
+      if (one === undefined) pairs.set(pair, (one = joins(a, b)));
+      sill = !one;
+    }
+    if (sill) near2[c] = 9;
+  }
+  for (let c = 0; c < N * N; c += 1) {
+    if (whose[c] < 0) continue;
+    if (near2[c] === 9) floor[c] = 1e9;
+    else if (near2[c] < 1) flat[c] = 1;
   }
   const settle = (): void => {
     for (let c = 0; c < N * N; c += 1) {
@@ -595,17 +629,13 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   yield;
 
   /* 5. rain on what is free, held all the while to what the land above says */
-  const says = new Float32Array(BLOCKS * BLOCKS);
-  const gave = new Float32Array(BLOCKS * BLOCKS);
-  const means = (g: Float32Array, into: Float32Array): void => {
-    into.fill(0);
-    for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) into[(y >> 2) * BLOCKS + (x >> 2)] += g[y * N + x];
-    for (let k = 0; k < into.length; k += 1) into[k] /= STEPS * STEPS;
-  };
-  means(from, says);
+  /** How many samples of each block may move (0: a shore's, whose heights are given; and one where this level lays a floor: that is what it adds, and nothing beside it is heaped up for it). */
+  const loose = new Uint8Array(BLOCKS * BLOCKS);
+  for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) if (fixed[y * N + x] === 0) loose[(y >> 2) * BLOCKS + (x >> 2)] += 1;
+  for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) if (fixed[y * N + x] === GROUND.SEA || fixed[y * N + x] === GROUND.LAKE || flat[y * N + x] === 1) loose[(y >> 2) * BLOCKS + (x >> 2)] = 0;
   const hold = (much: number): void => {
     means(h, gave);
-    for (let k = 0; k < gave.length; k += 1) gave[k] = (says[k] - gave[k]) * much;
+    for (let k = 0; k < gave.length; k += 1) gave[k] = loose[k] === 0 ? 0 : (((says[k] - gave[k]) * STEPS * STEPS) / Math.max(5, loose[k])) * much;
     for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) {
       const c = y * N + x;
       if (fixed[c] !== 0 || flat[c] === 1) continue;
@@ -646,7 +676,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     settle();
     yield;
   }
-  for (let k = 0; k < 3; k += 1) {
+  for (let k = 0; k < 8; k += 1) {
     hold(1);
     settle();
   }
