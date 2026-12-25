@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import AnimateBoot from './AnimateBoot';
 import SiteWindow from '../components/SiteWindow';
+import AnimateFullKey from '../components/animate/AnimateFullKey';
 
 export const metadata: Metadata = {
   title: 'DEBASER.SITE - Animate',
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
  */
 export default function AnimatePage() {
   return (
-    <SiteWindow title="DEBASER_OS - v1.0 [ANIMATE]" active="animate" tip="Draw frame by frame. Your work stays in this browser; signed in, on the server too." fill>
+    <SiteWindow title="DEBASER_OS - v1.0 [ANIMATE]" active="animate" tip="Draw frame by frame. Your work stays in this browser; signed in, on the server too." snug screenKey={<AnimateFullKey />}>
       <h1 className="sr-only">DEBASER.SITE // ANIMATE</h1>
       <AnimateBoot />
     </SiteWindow>

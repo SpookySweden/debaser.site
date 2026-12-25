@@ -194,7 +194,7 @@ addActions([
   { id: 'cel.paste', label: 'PASTE DRAWING', group: 'TIMELINE', key: 'ctrl+v', run: () => void pasteCel() },
   { id: 'frame.insert', label: 'INSERT A FRAME', group: 'TIMELINE', key: 'insert', run: insertFrame },
   { id: 'frame.remove', label: 'REMOVE A FRAME', group: 'TIMELINE', key: 'delete', run: removeFrame },
-  { id: 'range.in', label: 'RANGE STARTS HERE', group: 'TIMELINE', key: 'b', run: () => setRangeEnd('in') },
+  { id: 'range.in', label: 'RANGE STARTS HERE', group: 'TIMELINE', key: 'alt+b', run: () => setRangeEnd('in') },
   { id: 'range.out', label: 'RANGE ENDS HERE', group: 'TIMELINE', key: 'n', run: () => setRangeEnd('out') },
   { id: 'range.clear', label: 'CLEAR THE RANGE', group: 'TIMELINE', key: 'shift+b', run: clearRange },
   { id: 'range.mode', label: 'LOOP / PING-PONG / ONCE', group: 'TIMELINE', key: 'shift+l', run: cyclePlayMode },

@@ -19,7 +19,7 @@ if (process.argv.includes('--things')) { things(W.river()); process.exit(0); }
 const placed = (q) => { const L = require('../world-ladder/lib.cjs').open(), got = L.bench.worldOf(L, 'temperate', 3), { id, kind, radius, air, spin, axis, starDistance } = got.body; return { at: q.at, height: q.height, yaw: q.yaw, sun: hour(q.at, { yaw: q.yaw, az: 330, high: 38 }).look.sun, world: { body: { id, kind, radius, air, spin, axis, starDistance }, sun: { heat: got.sun.heat }, seed: L.bench.UNIVERSE_SEED ?? +got.w.key.split(':')[0], age: got.w.age } }; };
 /** A WORLD FROM AFAR: its small sheet, a file of its own that comes before all others (`--small`: this one alone; needs level 0 and its shares, which Temp/record-alive/pack.cjs makes). */
 const small = (q, laid) => { const A = require('../world-afar/lib.cjs'), t = A.afar().smallSheet(A.faces()); return put('small.bin', { place: laid ?? placed(q) }, zlib.gzipSync(Buffer.from(t.buffer), { level: 9 })); };
-if (process.argv.includes('--small')) { /* (the site's own place, as ball.bin has it: a clean copy lands some metres aside) */ const b = fs.readFileSync(path.join(OUT, 'ball.bin')); console.log(small(W.river(), JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0))).place), 'bytes'); process.exit(0); }
+if (process.argv.includes('--small')) { /* (the site's own place, as ball.bin has it: a clean copy lands some metres aside) */ const b = fs.readFileSync(path.join(OUT, 'ball.bin')); console.log(small(W.river(), JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0))).place), 'bytes'); { const N = require('./names.cjs'); fs.writeFileSync(N.OUT, N.textOf(N.namesOf())); } process.exit(0); }
 (async () => {
   const t0 = Date.now(), C = W.code(), q = W.river(), names = new Set(await need(C, all(C, q), { say: console.log })); fs.mkdirSync(OUT, { recursive: true });
   for (let f = 0; f < 6; f += 1) { names.add(`0/${f}/0/0`); for (let i = 0; i < 4; i += 1) for (let j = 0; j < 4; j += 1) names.add(`1/${f}/${i}/${j}`); }
@@ -28,5 +28,6 @@ if (process.argv.includes('--small')) { /* (the site's own place, as ball.bin ha
   const first = P.pack(of(0, 2)); put('ball.bin', { place, heads: first.heads, more: ['far.bin', 'middle.bin', 'low.bin', 'near.bin'], things: 'things.bin', paper: 'paper.bin', shares: 'shares.bin', map: 'map.bin' }, first.body); { const m = map(of(2, 4)); put('map.bin', { heads: m.heads }, m.body); }
   for (const [name, a, b] of [['far.bin', 3, 4], ['middle.bin', 5, 6], ['low.bin', 7, 7], ['near.bin', 8, 8]]) { const p = P.pack(of(a, b)); put(name, { heads: p.heads }, p.body); }
   const n = things(q);
+  { const N = require('./names.cjs'); fs.writeFileSync(N.OUT, N.textOf(N.namesOf())); /* (each is asked for by what is in it) */ }
   console.log([...names].length, 'squares,', n, 'things,', (fs.readdirSync(OUT).reduce((a, f) => a + fs.statSync(path.join(OUT, f)).size, 0) / 1e6).toFixed(1), 'MB in all,', Date.now() - t0, 'ms', JSON.stringify(place.world)); process.exit(0);
 })();

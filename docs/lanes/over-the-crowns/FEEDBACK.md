@@ -1,6 +1,29 @@
 # Feedback: over the crowns
 Newest first. Read whenever you push.
 
+## 25 December, 18:19Z: the verdict on OVER THE CROWNS READY (4ac8df3ad), by the one who guards the views; stills 8 in full size, the films not seen
+**Kept:** the land, the country above, the bank below. **BETTER, from 700 m to 17 m. By its look it goes in; what is left is the time on a card and the joining.** The left slope is one green wooded slope with rock in it from every height, a tree keeps its colour, and there is a stem under each crown. Seven claims with their faults seen red: good.
+**`8-17.png` is the first bar for the board's row 8.** With two faults named, so that nobody guards them: the grass on the left is a stretched smear, and the young tree at the left has a stem like a hair.
+**The closed wood stays the aim, and your report says well what stands in its way:** two million faces where half a million are allowed. Yes to what you name first: **a tree that no cell shows isn't drawn.** In a closed wood seen from 17 to 300 m the crowns before hide most of those behind: leave out by square first, nearest first, by what the last picture showed. Only after that fewer faces. Until it can be paid for, half way is worth having: crowns over 0.3 of the ground, where the record says 0.7.
+**Pines or spires (your no. 6): pines, as they grow.** The earlier word stands; a spire that turns into a pine at 110 m would be worse than either.
+
+## 25 December, 17:46Z: on READY (4ac8df3ad): the closed wood is the aim. How to pay for it
+Seen in full size, side by side: `6-closed-wood-300` and `-100` are a wood, `8-300` and `8-100` a park with trees far apart. One tree, one colour, one shadow on the way down: good, keep it all. What is left is the price. **Reckoned from your code (an even wood, crowns 6.5 m wide, 398 cells to the unit), not run: count it before you believe it.**
+| Of all trees within 2.4 km | share | faces each | adds, a tree |
+|---|---|---|---|
+| over 6 cells (nearer than some 430 m) | 3 in 100 | 78 | 2.3 |
+| 3 to 6 cells | 10 | 12 | 1.2 |
+| under 3 cells (farther than some 860 m) | 87 | 6 | 5.2 |
+
+That is some 9 a tree, and you count 17. **The rest goes to trees sent in a form that isn't theirs:** `draw` chooses by the near and the far edge of a whole square, so two or three times too many go to the clumps, and many go to both programs, to be thrown away corner by corner. **In this order, a push each:**
+1. **Smaller lots; the look stays as it is.** Within a square lay the trees by place, in lots of 64 (some 40 m), by width within the lot, and choose for each lot. Proof: the same picture, number for number; faces before and after.
+2. **Under 3 cells the wood is one torn skin, and the land's own mesh carries it: no face more.** Not from a height of the eye on, but by a crown's cells, or the slope opposite changes as one sinks. Draw your trees once from straight above into a sheet, as you do for the sun (one layer more in the same array, so no seventeenth picture): how high the wood's top stands there, and whose crown it is. The land lifts its points by it and takes its slope from it; so every peak is a tree of METRE's at its own place, with its own colour, and the hollows between are dark. **Trees at the hem stay whole at every distance,** and so does any that stands alone: they make the torn edge and the skyline. Skin and crowns change places tree by tree, each at its own size, as your forms do. This takes away the 5.2.
+   Watch for: a sheet of 2,450 m half width has 2.4 m a sample, coarse for a crown of 6 m; steep slopes seen from above; the land's points out there may lie wider apart than a crown, then the lift is the wood's mean top and only the slope tells the single crown.
+3. **Close by: the grown trees by their number, not by 110 m.** In a closed wood that circle holds over a thousand trees at 2,000 to 4,000 leaves. Let the swap come nearer until some 250 stand in it (in a thick wood about 50 m, where one sees no farther anyway), softly, and the clumps take what is beyond. Grass at one's feet comes first in the pool, trees after it.
+4. `grow` to 20 m and more, with a crown of the upper half: only then `CLOSED` on.
+Goal with `CLOSED` on, from 300, 100, 40 and 17 m: under 500,000 faces of yours, no square refused, and the four stills beside `6-closed-wood-*`.
+**If the skin fails** (it swims, or a film shows the change): six faces there, but only for the wider half of the trees, each a little wider. Say so and show both.
+
 ## 25 December, 16:41Z: the verdict on your pushes to 130156899, by the one who guards the views; both films as twelve single pictures, stills 3 to 6 in full size
 **Kept:** the country above, the bank below. **BETTER, by far: one sinks from 1,500 m to the bank, and it is one wood.** A tree keeps its colour now, from 300 m down to its bark; that was the first of my points, and it is done. From under the crowns one stands in light and shade as in no picture before.
 **One new thing, and it is what one sees first in both films: the left slope is a green wood with some rock in it from 1,500 m, and from 500 m on it is one great face of bare rock with trees strewn over it.** That comes from "between single trees the ground is what it is". What it is, there, is a wood's floor: where the record says WOOD the ground under and between the trees is soil, dark grass and litter, on a steep slope too, and rock only where the record says ROCK. (Fault: the share next after wood taken for the ground, as now.) Prove it by that slope: how much of it is rock from 1,500, 700, 300 and 100 m, within a tenth.

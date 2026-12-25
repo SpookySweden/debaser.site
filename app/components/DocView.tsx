@@ -22,6 +22,7 @@ import DocEditor from './DocEditor';
 import DocHistoryWindow from './DocHistoryWindow';
 import DocSharingWindow from './DocSharingWindow';
 import DocsScale from './DocsScale';
+import { useDocProject } from './project-space/use-doc-project';
 import { useForum } from './ForumProvider';
 import TalkedAboutIn from './TalkedAboutIn';
 import { docPath } from '../lib/docs/rules';
@@ -57,6 +58,8 @@ export default function DocView({ target }: DocViewProps) {
   const announcing = useRef(false);
   const { record: current, patchRecord, save } = live;
   const viewerId = viewer?.id ?? null;
+  // A project's document: the way back is to its shelf, and nothing on this page posts it anywhere.
+  const place = useDocProject(current?.project ?? null);
 
   // The one board post (SPEC-live-docs.md, decision 8): made by the owner's tab the first time the document is
   // open to EVERYONE or ANYONE SIGNED IN and has words in it - on that save, or on the sharing change that opens it up.
@@ -117,6 +120,8 @@ export default function DocView({ target }: DocViewProps) {
 
   const owner = record.role === 'owner';
   const lore = record.folderId === LORE_FOLDER_ID;
+  const inProject = record.access === 'project';
+  const deletes = inProject ? record.project?.mayRemove === true : owner;
   const repository = getDocsRepository(viewer?.id ?? null);
 
   async function rename(title: string): Promise<void> {
@@ -147,7 +152,7 @@ export default function DocView({ target }: DocViewProps) {
       await repository.deleteDoc(record.id);
       if (pictures.length > 0) await repository.removePictures(pictures).catch(() => undefined);
       if (record.boardThreadId !== null) await forum.deleteThread(record.boardThreadId).catch(() => undefined);
-      router.push(lore ? LORE_PATH : folderPath(record.folderId));
+      router.push(inProject ? (place?.path ?? '/projects') : lore ? LORE_PATH : folderPath(record.folderId));
     } catch (caught: unknown) {
       setError(caught instanceof Error ? caught.message : 'NOT DELETED.');
       setDeleting(false);
@@ -157,12 +162,12 @@ export default function DocView({ target }: DocViewProps) {
   return (
     <DocsScale className="space-y-3">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Link href={lore ? LORE_PATH : folderPath(record.folderId)} className={DOC_KEY} {...explain(lore ? 'Goes back to the list of lore pages.' : 'Goes back to the folder or list this document is in.', live.editing ? 'Your writing is saved on the way out.' : 'To pick another one.')}>
-          {lore ? '[ < LORE ]' : '[ < ALL DOCUMENTS ]'}
+        <Link href={inProject ? (place?.path ?? '/projects') : lore ? LORE_PATH : folderPath(record.folderId)} className={DOC_KEY} {...explain(inProject ? 'Goes back to the shelf of the project this document is on.' : lore ? 'Goes back to the list of lore pages.' : 'Goes back to the folder or list this document is in.', live.editing ? 'Your writing is saved on the way out.' : 'To pick another one.')}>
+          {inProject ? `[ < ${place?.label ?? 'PROJECTS'} ]` : lore ? '[ < LORE ]' : '[ < ALL DOCUMENTS ]'}
         </Link>
         <span className="ml-auto inline-flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className="docs-meta text-ink">WHO CAN OPEN IT: {accessWords(record.access, owner)}</span>
-          {owner && viewer !== null ? (
+          {owner && viewer !== null && !inProject ? (
             <button type="button" {...explain('Opens the sharing window: the link, and who can open this document.', 'To let other people read it or write in it. Only its owner sees this key.')} className={DOC_KEY_MAIN} onClick={() => setOpen('sharing')}>
               [ SHARE ]
             </button>
@@ -218,7 +223,7 @@ export default function DocView({ target }: DocViewProps) {
           </form>
         )}
         {/* The board's threads about this page: its own comment thread, and posts that link to it (SPEC-forum-v3.md, S4A). */}
-        <TalkedAboutIn kind="doc" id={record.id} links={[docPath(record)]} className="px-1" />
+        {inProject ? null : <TalkedAboutIn kind="doc" id={record.id} links={[docPath(record)]} className="px-1" />}
         {record.summary.length === 0 ? null : <p className="docs-meta px-1 text-ink">{record.summary}</p>}
         {error === null ? null : <p className={`${DOC_FAULT} mt-1`}>{error}</p>}
       </div>
@@ -253,9 +258,9 @@ export default function DocView({ target }: DocViewProps) {
         <button type="button" {...explain('Opens the earlier versions of this document.', 'To look back at old writing, keep a named copy, or bring an old one back.')} className={DOC_KEY} onClick={() => setOpen('history')}>
           [ HISTORY ]
         </button>
-        <CommentPopout anchor={docAnchor(record)} label="BOARD THREAD" className={DOC_KEY} />
+        {inProject ? null : <CommentPopout anchor={docAnchor(record)} label="BOARD THREAD" className={DOC_KEY} />}
         {lore && record.slug !== null ? <AddToLetterKey thing={{ kind: 'lore', ref: record.slug ?? record.id, title: record.title }} className={DOC_KEY} /> : null}
-        {owner ? (
+        {deletes ? (
           <span className="ml-auto inline-flex flex-wrap items-center gap-x-3 gap-y-2">
             {deleting ? (
               <>

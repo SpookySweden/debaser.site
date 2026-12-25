@@ -9,6 +9,7 @@
 import { smallSheet, type Face } from '../round/afar';
 import { between } from '../metre/field';
 import { LAYER, layersFor, leadsOfMetre, serves } from '../metre/by-record';
+import { kindOf } from '../metre/kinds';
 import type { Metre } from '../metre/make';
 import { metric } from '../metre/net';
 import { snoise } from '../noise';
@@ -378,6 +379,8 @@ export class RecordMade {
     }
     const lines: number[] = [], A = m.lines, mt = metric(a0 + side / 2, b0 + side / 2), layers: Layers = { ...lay, knots: Float64Array.from(A), along: mt.along, skew: mt.skew, over: mt.over, x0: PIECE, y0: PIECE, per: 1 }, h = new Float32Array(N), cut = new Float32Array(N), over = new Float32Array(N);
     for (let c = 0; c < A.length; c += 12) { const n = A[c + 8]; if (n < 0) continue; const x0 = A[c] - 16, y0 = A[c + 1] - 16, x1 = A[n * 12] - 16, y1 = A[n * 12 + 1] - 16, half = A[c + 3] / step + 3; if (Math.max(x0, x1) < -half || Math.max(y0, y1) < -half || Math.min(x0, x1) > CORE + half || Math.min(y0, y1) > CORE + half) continue; lines.push(x0, y0, x1, y1, A[c + 3], A[c + 7]); }
-    dig(layers, SIDE, EDGE, h, cut, over); return { l, f, i, j, h, kind, wet, cover, lines: Float32Array.from(lines), layers, cut, up: over };
+    dig(layers, SIDE, EDGE, h, cut, over); const { w } = this.land, is = kindOf(w);
+    // (THINGS ANYWHERE: METRE's own great stones and trees go along; without them its ground stays bare.)
+    return { l, f, i, j, h, kind, wet, cover, lines: Float32Array.from(lines), layers, cut, up: over, stands: { stones: Float64Array.from(m.stones), trees: Float64Array.from(T), life: is.life, dry: is.name === 'dry' ? 1 : 0, seed: w.seed } };
   }
 }
