@@ -202,8 +202,8 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
   const its = pane;
   MAP_WIDE.ly = MAP_LY;
   const share = towardShare(way);
-  // (One web, not two: what this one has taken over the other no longer lays.)
-  UNDER.left = 1 - share;
+  // (One web, not two: what this one has taken over the other no longer lays. This one comes up first, then the other goes: both half there at once the light would sag.)
+  UNDER.left = 1 - ease(Math.max(0, Math.min(1, (share - 0.45) / 0.55)));
   if (state.rung === 'cosmos') LAST.at = underWeb() === null ? null : { wide: way.wide, x: way.centre.x, y: way.centre.y };
   else if (share < 1) stays(pixels, way, w, h, (1 - share) * STAYS, state.cosmos.ground === 0 ? 0xff000000 : state.cosmos.ground);
   if (share <= 0) return;

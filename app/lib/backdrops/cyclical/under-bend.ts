@@ -29,13 +29,13 @@ export const BEND = {
 /** Thickness on squares about a place: what a galaxy looks for its thread in. */
 export type Lies = { from: V3; cell: number; dim: readonly [number, number, number]; at: Float32Array; /** The whole map's: it goes round along and across. */ round: boolean };
 /** One level: where cloth goes from a place, three numbers a node, on a flat net; less with depth (`deep`: nothing from there on) and, a patch's, less to its edge (`ball`). */
-export type Level = { from: readonly [number, number]; cell: number; nx: number; ny: number; round: boolean; way: Float32Array; middle: V3; deep: number; ball: number };
+export type Level = { from: readonly [number, number]; cell: number; nx: number; ny: number; round: boolean; way: Float32Array; middle: V3; deep: number; ball: number; /** Laid on more than the map: so far outside its faces it has died away (map widths). */ beside?: number };
 const ease = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 const wrap = (v: number, n: number): number => ((v % n) + n) % n;
 
 /** Where a level takes a place: added to `p`, in place. */
 export function bentBy(level: Level, p: Float64Array | Float32Array | number[], o = 0): void {
-  const { from, cell, nx, ny, round, way, middle, deep, ball } = level;
+  const { from, cell, nx, ny, round, way, middle, deep, ball, beside } = level;
   const z = Math.abs(p[o + 2] - middle[2]) / deep;
   if (z >= 1) return;
   let much = 1 - z * z * (3 - 2 * z);
@@ -45,6 +45,11 @@ export function bentBy(level: Level, p: Float64Array | Float32Array | number[], 
     const q = (x * x + y * y) / (ball * ball);
     if (q >= 1) return;
     if (q > 0.01) much *= 1 - ease((Math.sqrt(q) - 0.1) / 0.9);
+  }
+  if (beside !== undefined) {
+    const out = Math.max(from[0] - p[o], p[o] - from[0] - nx * cell, from[1] - p[o + 1], p[o + 1] - from[1] - ny * cell, 0);
+    if (out >= beside) return;
+    much *= 1 - ease(out / beside);
   }
   const u = (p[o] - from[0]) / cell;
   const v = (p[o + 1] - from[1]) / cell;
@@ -78,6 +83,15 @@ export function bent(levels: readonly Level[], p: Float64Array | Float32Array | 
   for (let k = 0; k < levels.length; k += 1) bentBy(levels[k], p, o);
 }
 
+/** A gathered leaf laid by it, in place: its dots are counted from `from` in pictures `wide` across, and afterwards from `to`, which is where the bend takes the patch's own middle. So the leaves go by the very field the galaxies' threads were found with. */
+export function bentLeaf(levels: readonly Level[], at: Float32Array, from: V3, to: V3, wide: number): void {
+  const p = new Float64Array(3);
+  for (let i = 0; i < at.length; i += 4) {
+    for (let c = 0; c < 3; c += 1) p[c] = at[i + c] * wide + from[c];
+    bent(levels, p);
+    for (let c = 0; c < 3; c += 1) at[i + c] = (p[c] - to[c]) / wide;
+  }
+}
 /** THE BEND'S DOOR, for whoever else lays the web on the map: a place of the web and a depth in (1: the whole map's level alone; 2 to 5: with those of the patches there), how far cloth is moved there out. */
 export function shiftAt(levels: readonly Level[], place: V3, depth = levels.length): V3 {
   const p = [place[0], place[1], place[2]];
@@ -108,7 +122,28 @@ function soft(list: Float64Array, nx: number, ny: number, s: number, round: bool
   return now;
 }
 /** Where it is steeper than it may be it is run together with what lies about it, until it is nowhere so. (Only what changed is looked at again.) */
-function tamed({ way, nx, ny, cell, round }: Level, share: number): void {
+function tamed(level: Pick<Level, 'way' | 'nx' | 'ny' | 'cell' | 'round'>, share: number): void {
+  const { way, nx, ny, cell, round } = level;
+  // (What is too steep over a wide stretch is made so on a net of half as many nodes first, and what that changed is laid over this one: node by node it would take hundreds of turns. The last word is this net's own.)
+  if (nx >= 48 && ny >= 48) {
+    const [mx, my] = round ? [nx / 2, ny / 2] : [(nx + 1) >> 1, (ny + 1) >> 1];
+    const at = (x: number, y: number): number => (round ? wrap(y, ny) * nx + wrap(x, nx) : Math.max(0, Math.min(ny - 1, y)) * nx + Math.max(0, Math.min(nx - 1, x))) * 3;
+    const wide = new Float32Array(mx * my * 3);
+    for (let y = 0, o = 0; y < my; y += 1) for (let x = 0; x < mx; x += 1, o += 3) for (let c = 0; c < 3; c += 1) {
+      let sum = 0;
+      for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) sum += (2 - Math.abs(i)) * (2 - Math.abs(j)) * way[at(2 * x + i, 2 * y + j) + c];
+      wide[o + c] = sum / 16;
+    }
+    const was = wide.slice();
+    tamed({ way: wide, nx: mx, ny: my, cell: 2 * cell, round }, share);
+    for (let i = 0; i < wide.length; i += 1) was[i] = wide[i] - was[i];
+    const on = (x: number, y: number): number => ((round ? wrap(y, my) : Math.min(my - 1, y)) * mx + (round ? wrap(x, mx) : Math.min(mx - 1, x))) * 3;
+    for (let y = 0, o = 0; y < ny; y += 1) for (let x = 0; x < nx; x += 1, o += 3) {
+      const [a, b, u, v] = [x >> 1, y >> 1, (x & 1) / 2, (y & 1) / 2];
+      const [p, q, k, l] = [on(a, b), on(a + 1, b), on(a, b + 1), on(a + 1, b + 1)];
+      for (let c = 0; c < 3; c += 1) way[o + c] += (was[p + c] * (1 - u) + was[q + c] * u) * (1 - v) + (was[k + c] * (1 - u) + was[l + c] * u) * v;
+    }
+  }
   const n = nx * ny;
   const most = share * 0.98 * cell * (share * 0.98 * cell);
   // (The node beside each, along and across; at an edge itself.)
@@ -125,27 +160,65 @@ function tamed({ way, nx, ny, cell, round }: Level, share: number): void {
     const c = way[p * 3 + 2] - way[q * 3 + 2];
     return a * a + b * b + c * c;
   };
-  let look: Uint8Array | null = null;
+  // (The nodes to look at, and those that are too steep with what lies about them: as lists, each node once a turn, for after the first few turns they are few of all.)
+  let look = Int32Array.from({ length: n }, (_, i) => i);
+  let many = n;
+  let other = new Int32Array(n);
+  const hot = new Int32Array(n);
+  const had = new Int32Array(n).fill(-1);
+  const seen = new Int32Array(n).fill(-1);
   const next = new Float32Array(way.length);
   for (let turn = 0; turn < 400; turn += 1) {
-    let hot = new Uint8Array(n);
-    let any = false;
-    for (let i = 0; i < n; i += 1) if ((look === null || look[i] === 1) && steep(e[i], i) + steep(s[i], i) > most) {
-      any = true;
-      hot[i] = hot[e[i]] = hot[s[i]] = 1;
+    let count = 0;
+    const add = (i: number): void => {
+      if (had[i] === turn) return;
+      had[i] = turn;
+      hot[count] = i;
+      count += 1;
+    };
+    for (let k = 0; k < many; k += 1) {
+      const i = look[k];
+      if (steep(e[i], i) + steep(s[i], i) <= most) continue;
+      add(i);
+      add(e[i]);
+      add(s[i]);
     }
-    if (!any) return;
-    for (let wider = 0; wider < 2; wider += 1) {
-      const to = hot.slice();
-      for (let i = 0; i < n; i += 1) if (hot[i] === 1) to[e[i]] = to[w[i]] = to[s[i]] = to[t[i]] = 1;
-      hot = to;
+    if (count === 0) return;
+    for (let wider = 0, from = 0; wider < 2; wider += 1) {
+      const till = count;
+      for (let k = from; k < till; k += 1) {
+        const i = hot[k];
+        add(e[i]);
+        add(w[i]);
+        add(s[i]);
+        add(t[i]);
+      }
+      from = till;
     }
-    for (let i = 0; i < n; i += 1) if (hot[i] === 1) for (let c = 0; c < 3; c += 1) next[i * 3 + c] = 0.2 * (way[i * 3 + c] + way[e[i] * 3 + c] + way[w[i] * 3 + c] + way[s[i] * 3 + c] + way[t[i] * 3 + c]);
-    look = new Uint8Array(n);
-    for (let i = 0; i < n; i += 1) if (hot[i] === 1) {
-      for (let c = 0; c < 3; c += 1) way[i * 3 + c] = next[i * 3 + c];
-      look[i] = look[w[i]] = look[t[i]] = 1;
+    for (let k = 0; k < count; k += 1) {
+      const i = hot[k] * 3;
+      const [e3, w3, s3, t3] = [e[hot[k]] * 3, w[hot[k]] * 3, s[hot[k]] * 3, t[hot[k]] * 3];
+      next[i] = 0.2 * (way[i] + way[e3] + way[w3] + way[s3] + way[t3]);
+      next[i + 1] = 0.2 * (way[i + 1] + way[e3 + 1] + way[w3 + 1] + way[s3 + 1] + way[t3 + 1]);
+      next[i + 2] = 0.2 * (way[i + 2] + way[e3 + 2] + way[w3 + 2] + way[s3 + 2] + way[t3 + 2]);
     }
+    let to = 0;
+    const see = (i: number): void => {
+      if (seen[i] === turn) return;
+      seen[i] = turn;
+      other[to] = i;
+      to += 1;
+    };
+    for (let k = 0; k < count; k += 1) {
+      const i = hot[k];
+      way[i * 3] = next[i * 3];
+      way[i * 3 + 1] = next[i * 3 + 1];
+      way[i * 3 + 2] = next[i * 3 + 2];
+      see(i);
+      see(w[i]);
+      see(t[i]);
+    }
+    [look, other, many] = [other, look, to];
   }
   // (Never reached so far; if ever: less of all of it.)
   let worst = 0;
