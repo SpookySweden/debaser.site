@@ -58,6 +58,8 @@ const SAME = 1e-5;
 const EASED = 6;
 const feltOf = (half: number): number => (half > 20 ? 6 : Math.round(clamp(half * 1.3, 3, 10)));
 const EVENS = 3;
+/** A bend as sharp as can be (`turn` 1) is so many of its half widths round. */
+export const BENDS = 7;
 /** So many knots down a river is evened after a joint. */
 const EVENED = 12;
 /** So many knots up a brook lies deeper before it falls into a greater river. */
@@ -178,7 +180,7 @@ export function linesNear(land: Land, fields: readonly Deep[], f: number, x0: nu
     const la = Math.sqrt(ax * ax + ay * ay);
     const lb = Math.sqrt(bx * bx + by * by);
     if (la < 0.1 || lb < 0.1) return;
-    sharp[k] = clamp((-(ax * by - ay * bx) / (la * lb)) * (2 / (la + lb)) * even[k] * 7, -1, 1);
+    sharp[k] = clamp((-(ax * by - ay * bx) / (la * lb)) * (2 / (la + lb)) * even[k] * BENDS, -1, 1);
   });
   for (let t = 0; t < EVENS; t += 1) {
     const was = sharp.slice();

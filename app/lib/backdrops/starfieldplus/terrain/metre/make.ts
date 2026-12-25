@@ -34,6 +34,8 @@ export const SLIDES = 8;
 const FACE = 1.05;
 /** So near a cube's edge (samples) our own shapes begin to sink away. */
 const SINK = 48;
+/** Evened so often, two samples to either side each time. */
+const BLURS = 2;
 /** The rain at which the valley's own rule for wetness holds as it is; more or less of it shifts it. */
 export const RAIN = 0.4;
 /** A ledge and its foot (metres). */
@@ -42,10 +44,10 @@ const DX = [1, 1, 0, -1, -1, -1, 0, 1];
 const DY = [0, 1, 1, 1, 0, -1, -1, -1];
 const smooth = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
 
-type Work = { at: Float64Array; from: Float32Array; z: Float32Array; loose: Float32Array; move: Float32Array; best: Float32Array; line: Int32Array; along: Float32Array; aside: Float32Array };
+type Work = { at: Float64Array; from: Float32Array; z: Float32Array; loose: Float32Array; move: Float32Array; best: Float32Array; line: Int32Array; along: Float32Array; aside: Float32Array; bend: Float32Array };
 const makeWork = (): Work => {
   const f = (): Float32Array => new Float32Array(G * G);
-  return { at: new Float64Array(G * G * 3), from: f(), z: f(), loose: f(), move: f(), best: f(), line: new Int32Array(G * G), along: f(), aside: f() };
+  return { at: new Float64Array(G * G * 3), from: f(), z: f(), loose: f(), move: f(), best: f(), line: new Int32Array(G * G), along: f(), aside: f(), bend: f() };
 };
 const spare: Work[] = [];
 /** What fell in the last piece and what of it lies there (metres, all samples together): the same, or earth is lost. */
@@ -247,6 +249,26 @@ export function* metreSteps(land: Land, name: number): Generator<undefined, Metr
       }
     }
   }
+  // (How sharply the nearest stretch bends, evened from sample to sample: at the middle of a bend's round one limb is as near as the other, and what lies there would jump from the one's to the other's.)
+  const { bend } = W;
+  if (knots > 0) {
+    for (let c = 0; c < G * G; c += 1) bend[c] = line[c] < 0 ? -1 : Math.abs(alongLine(lines, line[c], along[c], aside[c]).turn);
+    for (let t = 0; t < 2 * BLURS; t += 1) {
+      const step = t % 2 === 0 ? 1 : G;
+      move.set(bend);
+      for (let y = 2; y < G - 2; y += 1) for (let x = 2; x < G - 2; x += 1) {
+        const c = y * G + x;
+        if (move[c] < 0) continue;
+        let sum = 0;
+        let n = 0;
+        for (let q = c - 2 * step; q <= c + 2 * step; q += step) if (move[q] >= 0) {
+          sum += move[q];
+          n += 1;
+        }
+        bend[c] = sum / n;
+      }
+    }
+  }
   yield;
 
   /* 6. LAYERS: what the river's bends leave, soil elsewhere; how wet; what lies on top */
@@ -340,7 +362,7 @@ function layers(w: World, kind: Kind, p: Patch, of: (g: Float32Array, x: number,
   }
   if (line[c] >= 0) {
     const n = alongLine(lines, line[c], along[c], aside[c]);
-    const bend = Math.abs(n.turn);
+    const bend = W.bend[c];
     const e = (n.turn < 0 ? -1 : 1) * n.aside;
     const d = Math.abs(n.aside) - n.half;
     const brim = n.level + n.bank;

@@ -40,7 +40,8 @@ Twelve numbers a knot: **x, y, level, half, deep, turn, fall, water, next, up, b
 - `x, y`: samples of this piece, with fractions, also past its rim (as far as they reach into it). `level`: height of the low water, metres; from a knot to its `next` it only falls.
 - `half`: half the width in metres from bank to bank, by the ladder's `channelOf` (`0.0021 * sqrt(water)` across, wider here and narrower there), 100 at the most. `deep`: the water's depth at the deepest there, metres. `turn`: -1 to 1, how sharply it bends; under 0 the outer bank is on the right going down (left is from +x toward +y of the piece's own net). `fall`: metres a metre. `water`: PIECE.md's. `next`: which knot comes next, -1 none. `up`: the greatest that comes into it, -1 none: only that one goes over evenly into its width; a brook that runs into a river keeps its own to the end. `bank`: how high the brim stands over the low water, metres. `own`: this knot's own number, the same in every piece.
 - **The bed is a function, not samples:** `channelAt(piece, x, y)` finds the nearest line (into `CH`: how far aside, how deep, how high the water), `bedAt(CH)` says how high bed or bank are there. The ground one sees is the lower of `h` and `bedAt`; water stands where that is under `level`. A brook of half a metre so has its bed though a sample is three times as wide.
-- Brooks begin at 30,000 square metres of land at full rain. What has less is wetness in a hollow.
+- Brooks begin at 30,000 square metres of land at full rain. What has less is wetness in a hollow. The ladder's bends and side arms are in it as `riversOf` tells them.
+- A river so has the same width, depth and level in every piece. In ground of kind `ice`, `bare` (below) there are none.
 
 ## 5. Lists
 - **`stones`:** x, y (samples), z, size (metres across), own number, how far it rolled (metres). Its number is the place it broke from: the same in every piece that has it, and in no other stone.
@@ -51,4 +52,10 @@ Twelve numbers a knot: **x, y, level, half, deep, turn, fall, water, next, up, b
 Stones of a hand's breadth, tufts, ledges in a face, ripples: functions of the place, as in the valley's `land.cjs`. The place is the point on the ball times 6,371,000, all three numbers in metres; and a net of places counts along a face in samples of this level (`X = (a + 1) / 2 * 8,388,608`), never from a piece's corner. Then it is one land, whoever asks.
 
 ## 7. What it reads, and what may be read of it
-Its FIELD parents (`metreParents(name)`: four as a rule, more toward a cube's corner), their rivers' lines, the world's noises, the place. No neighbour, nothing above FIELD. **On one face two neighbours have the same numbers to the last bit wherever both keep a sample;** over a cube's edge their nets lie askew to each other, and the ground agrees to within a few centimetres.
+Its FIELD parents (`metreParents(name)`: four in a face's middle, six to twelve toward its rim, for there samples are smaller and 300 m are more of them), their rivers' lines, the world's noises, the place. No neighbour, nothing above FIELD. **On one face two neighbours have the same numbers to the last bit wherever both keep a sample;** over a cube's edge their nets lie askew to each other, and what one sees of the ground agrees to within 0.1 m.
+
+## 8. Other worlds
+`kindOf(world)`: **wet** (grass and trees), **dry** (a desert: thin soil, sand on the floors, grass only by the water, no trees), **mats** (a wet world younger than 0.1: no roots, crusts by the water). **ice** and everything else are **bare**: `h` is FIELD's own land, `lies` says ice, snow, broken stone or dust, and there are no layers, lines, stones or trees. Worlds the ladder doesn't grow (no sea: airless, lava) have no FIELD, so no METRE either.
+
+## 9. Asked for in a helper thread
+`makeMetreHelper` (`metre/helper.ts`), in a worker `metre.worker.ts`: `metre-init` with the world, `metre-have` with FIELD pieces, `metre-make` with an id and a name. Back comes `metre-piece`, its arrays handed over, or `metre-lacks` with the FIELD pieces that must be there first.

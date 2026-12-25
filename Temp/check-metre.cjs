@@ -55,7 +55,7 @@ const CLAIMS = {
     T.postMessage({ type: 'end' }); await T.terminate(); return { n, other };
   },
   JOINTS(plants, world) {
-    const { L, W } = opened(plants, world), out = { joints: 0, edges: 0, asked: 0, most: 0, over: 0, beds: 0, bedOff: 0, stones: 0, stonesOff: 0, trees: 0, treesOff: 0, knots: 0, knotsOff: 0, edge: [] }; const spots = places(L, W.land, 2), e = onEdge(L, W.land); if (e !== null) spots.push(e); const hill = hillside(L, W.land, spots[0]); spots.push(hill);
+    const { L, W } = opened(plants, world), out = { joints: 0, edges: 0, asked: 0, most: 0, over: 0, beds: 0, bedOff: 0, stones: 0, stonesOff: 0, trees: 0, treesOff: 0, knots: 0, knotsOff: 0, edge: [] }; const spots = places(L, W.land, 2), e = onEdge(L, W.land); if (e !== null) spots.push(e); spots.push(...spots.slice(0, 2).map((q) => hillside(L, W.land, q)));
     spots.forEach((q, s) => { const names = nineOf(L, q), P = names.map((n) => X.metre(L, W.land, n)); const lie = new Map(names.map((n) => [n, X.placeOf(L, n, 80, 80)])); for (let a = 0; a < P.length; a += 1) for (let b = a + 1; b < P.length; b += 1) { if (dist(lie.get(names[a]), lie.get(names[b])) > 215 && spots[s] !== e) continue; if (spots[s] === e && L.ball.whereIs(names[a]).f === L.ball.whereIs(names[b]).f) continue; const w = X.within(L, names[b], lie.get(names[a])); if (Math.abs(w[0] - 80) > 1.3 * 128 || Math.abs(w[1] - 80) > 1.3 * 128 || Math.min(Math.abs(w[0] - 80), Math.abs(w[1] - 80)) > 64) continue; joint(L, P[a], P[b], out); } }); return out;
   },
   MEANS(plants, world) {

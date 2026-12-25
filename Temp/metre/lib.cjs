@@ -1,9 +1,9 @@
 // METRE's bench (docs/lanes/metre/): the ladder's bench, and level 8 on it. A piece with all it needs, places on the ball, the valley's worlds.
 const path = require('node:path'), X = require('../world-ladder/lib.cjs'); const DIR = path.join(X.OUT, '..', '..', '..', 'app/lib/backdrops/starfieldplus/terrain/metre');
 /** `plants`: [[file of metre/, from, to], ...], put in in memory, each found exactly once. */
-function open({ plants = [] } = {}) {
+function open({ plants = [], on } = {}) {
   const fs = require('node:fs'), os = require('node:os'); let L;
-  if (plants.length === 0) L = X.open(); else {
+  if (plants.length === 0) L = X.open({}, on); else {
     // (The loader reads a planted copy instead of the file; it resolves what that imports from the real folder.)
     const load = require('../terrain-bake2/loader.cjs'), make = load.makeLoader, over = {}, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'metre-')); for (const [f, from, to] of plants) { const real = path.join(DIR, f); const t = over[real] ? fs.readFileSync(over[real], 'utf8') : fs.readFileSync(real, 'utf8').replace(/\r\n/g, '\n'); if (t.split(from).length !== 2) throw new Error(`plant not found once in ${f}: ${from.slice(0, 80)}`); over[real] = path.join(dir, f); fs.writeFileSync(over[real], t.replace(from, () => to)); }
     load.makeLoader = (o) => make({ ...o, ...over }); try { L = X.open(); } finally { load.makeLoader = make; }
