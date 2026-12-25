@@ -14,9 +14,9 @@ const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 /** Height, slope and lava at a place: the land itself read broad (6 cells: its ribs are no crumbs), what happened to it as fine as a cell shows. The two are laid together just as planet.ts `sampleBefore` does. */
 function groundAt(L, w, p, fp) { const past = w.past; w.past = undefined; L.T.sample(w, ...p, fp * 6, true); const G = [L.PLANET.OUT[1], L.PLANET.OUT[2], L.PLANET.OUT[3]]; const own = L.T.sample(w, ...p, fp * 1.2, false); w.past = past; const h = L.P.pastAt(past, ...p, fp * 1.35, own, true); const F = L.P.PAST; return { h, O: G.map((v, k) => v * F[0] + F[k + 1]), lava: F[4] > 0 }; }
 /** The ball from `away` radii off over place `g`, `S` cells across, the sun `sun` (a unit vector): S x S x 3 bytes. */
-function ball(L, w, { g, sun, S = 270, away = 1.8, fill = 0.735, ink, kinds = null, up: top = null }) {
+function ball(L, w, { g, sun, S = 270, away = 1.8, fill = 0.735, ink, kinds = null, up: top = null, steeper = 60 }) {
   const out = Buffer.alloc(S * S * 3); const right = top ? cross(top, g) : unit(cross([0, 1, 0], g)); const up = top ?? cross(g, right); const inks = L.D.deadInks(...(ink ?? colourOf(L, w)));
-  const limb = 1 / Math.sqrt(away * away - 1); const TALL = 60 * 0.0012; const far = [];
+  const limb = 1 / Math.sqrt(away * away - 1); const TALL = steeper * 0.0012; const far = [];
   for (let j = 0; j < S; j += 1) for (let i = 0; i < S; i += 1) {
     const u = (((i + 0.5) / S) * 2 - 1) / fill * limb; const v = -(((j + 0.5) / S) * 2 - 1) / fill * limb; const d = unit([0, 1, 2].map((n) => -g[n] + right[n] * u + up[n] * v)); const o = g.map((x) => x * away);
     const b = o[0] * d[0] + o[1] * d[1] + o[2] * d[2]; const q = b * b - (away * away - 1); const k = (j * S + i) * 3; out[k] = 7; out[k + 1] = 8; out[k + 2] = 12; if (q <= 0) continue;
