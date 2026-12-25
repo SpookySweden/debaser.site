@@ -12,6 +12,7 @@
  *   FAR    on the way in from outside, from five of its sizes to one and a half, the side the guest does not shine on is as it is without one
  *   FORE   one look tells of its light at a later hour too, and that is the light of a look made then (from outside and from within)
  *   TIMELY while the helper is silent its light goes on fading as it would by a look at each hour; and a picture kept ready, taken twice at one hour, is the same both times (NEBULA LOOK's find)
+ *   CLICKS the red glow stays from one turn of the wheel to the next, on the way in to the star and out again, in the real cloud with a weak lamp and a helper too slow to help (NEBULA LOOK's find: it went out in one click, 2026-12-25)
  *   BENT   one seen from aside of where it was looked at, and so laid as a piece of its own, fades with its lamp all the same (SHIPPER's question)
  *   SPREAD the ones kept ready go along with their lamp unseen, a little every picture, and are not brought to their hour in one go as they come up (NEBULA BODY's find)
  *   RESTS  after long at rest outside a cloud its sky for within is there as you come in, and not of an hour long gone (NEBULA LOOK's question)
@@ -23,6 +24,8 @@
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawn, spawnSync } = require('node:child_process'), { loader } = require('./SPLIT-OMEGA/same-sky.cjs');
 const LIB = 'app/lib/backdrops/', V = `${LIB}starfieldplus/nebula/volume.ts`, LIVE = `${LIB}starfieldplus/nebula/live.ts`, H = `${LIB}starfieldplus/nebula/helper.ts`, M = `${LIB}starfieldplus/nebula/march.ts`, KEPT = `${LIB}starfieldplus/nebula/kept.ts`, D = `${LIB}cyclical/dead-lamps.ts`;
 const PLANTS = {
+  strips: ['STRIPES', 'app/lib/backdrops/starfieldplus/nebula/kept.ts', 'export const COARSE = { finer: 1 };', 'export const COARSE = { finer: 0 };'],
+  grey: ['STRIPES', 'app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const fair = (k * 40503 + does * 25717) & 0xffff;', 'const fair = 32768;'],
   everyend: ['BOOK', D, 'if (end !== END.ring && end !== END.bared) return 0;', 'if (end === 99) return 0;'],
   atonce: ['BOOK', D, '* rises *', '* 1 *'],
   eats: ['BIT', V, '  const lamps = guests.length === 0 ? v.lamps : [...v.lamps, ...guests];', '  const lamps = [...v.lamps, { x: 0.9, y: 0, z: 0, heat: 1, power: 1e-6 }];'],
@@ -41,14 +44,17 @@ const PLANTS = {
   skytoo: ['FORE', M, 'const sum = t.stays[k] + times * (1 - t.stays[k]);', 'const sum = times;'],
   lentasnow: ['FORE', KEPT, 'lentBy(c.v.guests, c.later)', 'lentBy(c.v.guests)'],
   ownsuns: ['FORE', M, 'sStays += own * stops * all * LOOK.light;', ''],
-  allatonce: ['EVEN', KEPT, 'const by = Math.round((65536 * (does - did)) / (rounds - did));', 'const by = 65536;'],
+  allatonce: ['EVEN', KEPT, '    if (does <= did) continue;\n    const by = Math.round((65536 * (does - did)) / (rounds - did));', '    if (does <= did) continue;\n    const by = 65536;'],
+  coarseatonce: ['EVEN', KEPT, '|| does <= did) continue;\n    const by = Math.round((65536 * (does - did)) / (rounds - did));', '|| does <= did) continue;\n    const by = 65536;'],
   inlines: ['EVEN', KEPT, 'for (let turn = 0; turn < SPREAD / RUN_OF; turn += 1) for (const y of shuffled(SPREAD)) out.push(', 'for (let y = 0; y < SPREAD; y += 1) for (let turn = 0; turn < SPREAD / RUN_OF; turn += 1) out.push('],
   forgets: ['SPREAD', LIVE, 'const gone = a.gone ?? 0;', 'const gone = p.turned; p.turned = p.part;'],
   unlikes: ['TIMELY', LIVE, 'lentAt(p.a.tick) * (1 - gone) + lentAt(to_.tick) * gone', 'lentAt(p.a.tick)'],
+  fromthestar: ['CLICKS', LIVE, 'before.members = litByGuest(home) ? home.members : [];', 'before.members = [];'],
+  atthestar: ['CLICKS', LIVE, 'const BEFORE_STAR = 0.18;', 'const BEFORE_STAR = 0.02;'],
   bentstays: ['BENT', KEPT, 'this.under = t.under; this.over = t.over;', 'this.under = t.under.slice(); this.over = t.over.slice();'],
   inonego: ['SPREAD', LIVE, 'const part = Math.min(want, gone + dt / SWAP);', 'const part = want - gone > 0.6 ? want : gone;'],
-  keptforgood: ['RESTS', LIVE, 'function homeReady(now: Now, any = false)', 'function homeReady(now: Now, any = true)'],
-  notthere: ['RESTS', LIVE, 'const ready = homeReady(now, true);', 'const ready = homeReady(now);'],
+  keptforgood: ['RESTS', LIVE, '(ageOf(a, now) <= OLD || (any && home', '(ageOf(a, now) <= OLD || (home'],
+  notthere: ['RESTS', LIVE, '[homeReady(now, true), homeReady(now, true, before)]', '[homeReady(now), homeReady(now, false, before)]'],
   flares: ['ENDS', LIVE, 'if (within_) v.risen = 0;', ''],
   stands: ['TIMELY', LIVE, 'if (v.shown.b === null && v.shown.a.later !== undefined', 'if (v.shown.b === undefined && v.shown.a.later !== undefined'],
   notold: ['TIMELY', LIVE, 'const then = now.still || now.pace < 0 ? null : laterFor(v.members, tick);', 'const then = null as ReturnType<typeof laterFor>;'],
@@ -104,12 +110,23 @@ if (process.argv.includes('--plants')) {
       const done = a.under.every((c, o) => c === b.under[o]) && a.over.every((c, o) => c === b.over[o]); good &&= done && far < 192 / 8 + 3 && lines < 10; said.push(`${w} by ${h}: a dot ${far.toFixed(0)} from where it should be at most, a line ${lines.toFixed(1)}${done ? '' : ', NOT THERE AT THE END'}`); }
     claim('EVEN', good, `from 240 to 48 in eight rounds, unevenly told: ${said.join('; ')} (27 and 10 at most, and all of it there at the end)`);
   }
-  if (['GOES', 'NEAR', 'WAITS', 'PAST', 'FAR', 'TIMELY', 'ENDS', 'RESTS', 'SPREAD', 'BENT'].some(wants)) {
-    const page = (making) => {
+  if (wants('STRIPES')) {
+    // (A coarse picture's dots are some five cells wide: turned in runs side by side they were level bars, and in small steps rounded one way the gas went grey: NEBULA LOOK, 2026-12-25.)
+    const KP = L.of('starfieldplus/nebula/kept.ts'), [w, h] = [40, 40], ink = ([r, g, b]) => (0xff << 24) | (b << 16) | (g << 8) | r, [A, B] = [[40, 12, 20], [16, 9, 17]], tile = (c) => ({ w, h, under: new Int32Array(w * h).fill(ink(c)), over: new Int32Array(w * h).fill(ink(c)) }), a = tile(A), b = tile(B), said = []; let [at, good] = [0, true];
+    // (A little in every picture, as the page does it: told in one go no step is small.)
+    for (const to of [0.19, 0.45, 0.7]) { while (at < to) { const next = Math.min(to, at + 1 / 400); KP.turnSlowly(a, b, 8, at, next, 0); at = next; } const v = Array.from(a.over, (c) => c & 255), mean = [0, 8, 16].map((q) => a.over.reduce((z, c) => z + ((c >>> q) & 255), 0) / (w * h)), off = Math.max(...mean.map((m, k) => Math.abs(m - (A[k] + (B[k] - A[k]) * to)))); let [side, down] = [0, 0];
+      for (let y = 0; y < h - 1; y += 1) for (let x = 0; x < w - 1; x += 1) { side += Math.abs(v[y * w + x + 1] - v[y * w + x]); down += Math.abs(v[(y + 1) * w + x] - v[y * w + x]); }
+      const like = down > 0 ? side / down : 0; good &&= off < 0.25 && like > 0.7 && like < 1.4; said.push(`at ${to}: ${off.toFixed(2)} from its colour, ${like.toFixed(2)} times as unlike sideways as downward`); }
+    claim('STRIPES', good, `a coarse picture on its way from one light to another: ${said.join('; ')} (0.25 at most; 0.7 to 1.4)`);
+  }
+  if (['GOES', 'NEAR', 'WAITS', 'PAST', 'FAR', 'TIMELY', 'ENDS', 'RESTS', 'SPREAD', 'BENT', 'CLICKS'].some(wants)) {
+    // (`star`: the guest stands there, and the cloud's own suns are out.)
+    const page = (making, star = null) => {
       const LL = loader(ROOT), Y = LL.of('starfieldplus/nebula/live.ts'), HP = LL.of('starfieldplus/nebula/helper.ts'), E = LL.of('engine.ts'), LY = LL.of('seeing/layers.ts'), line = []; Y.NEBULAE.on = true;
       HP.nebulaThread.start = () => { const answers = [], helper = HP.makeHelper((m) => answers.push(m), () => 0), it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => line.push(() => { helper.take(structuredClone(m)); while (helper.more()) helper.goOn(); while (answers.length > 0) it.onmessage?.({ data: answers.shift() }); }) }; return it; };
-      const [WW, HH] = [160, 90], palette = Object.fromEntries(E.DYES.map((n, k) => [n, E.pixel(120 + ((k * 97) % 136), 60 + ((k * 57) % 196), 60 + ((k * 151) % 196))])), sky = {}, p = { Y, LL, f: 0.4, now: 100, power: () => 0, px: null, camera: { x: 0, y: 0, z: -600, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 88 } };
-      Y.standNebulae(sky, () => { const has = p.power(p.f) > 0; return { f: p.f, clouds: p.gone ? [] : [{ name: 'a', made: '8', making, x: 0, y: 0, z: 0, size: 150, ageAt: () => 0.03, changes: has, on: making.lamps.map(() => true), guests: has ? '+7' : '', guestsAt: (f) => (p.power(f) > 0 ? [GUEST(p.power(f))] : []) }] }; });
+      const own = star === null ? null : require('./NEBULAE/png.cjs').dyes(); // (By the site's own dyes there: what glows is red by those.)
+      const [WW, HH] = [160, 90], palette = Object.fromEntries(E.DYES.map((n, k) => [n, own !== null ? E.pixel(...own(n).map((q) => Math.round(q * 255))) : E.pixel(120 + ((k * 97) % 136), 60 + ((k * 57) % 196), 60 + ((k * 151) % 196))])), sky = {}, p = { Y, LL, f: 0.4, now: 100, power: () => 0, px: null, camera: { x: 0, y: 0, z: -600, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 88 } };
+      Y.standNebulae(sky, () => { const has = p.power(p.f) > 0; return { f: p.f, clouds: p.gone ? [] : [{ name: 'a', made: '8', making, x: 0, y: 0, z: 0, size: 150, ageAt: () => 0.03, changes: has, on: making.lamps.map(() => star === null), guests: has ? '+7' : '', guestsAt: (f) => (p.power(f) > 0 ? [star === null ? GUEST(p.power(f)) : { ...star, heat: 1, power: p.power(f) }] : []) }] }; });
       p.draw = (dt = 1 / 60) => { p.now += dt; p.px = new Uint32Array(WW * HH); Y.drawNebulae(sky, p.px, WW, HH, p.camera, { eye: LY.eyeOf('natural', palette), inks: 'natural', ground: E.pixel(3, 7, 5), expose: 1, still: false, now: p.now, to: p.to ?? { x: 0, y: 0, z: 0 } }); let s = 0; for (const c of p.px) s += (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); p.sides = [0, 0]; for (let i = 0; i < p.px.length; i += 1) p.sides[i % WW < WW * 0.42 ? 0 : i % WW > WW * 0.58 ? 1 : 0] += i % WW >= WW * 0.42 && i % WW <= WW * 0.58 ? 0 : (p.px[i] & 255) + ((p.px[i] >>> 8) & 255) + ((p.px[i] >>> 16) & 255); return s / (3 * WW * HH); };
       p.settle = (n = 420) => { let l = 0; for (let k = 0; k < n; k += 1) { l = p.draw(); while (!p.silent && line.length > 0) line.shift()(); } return l; }; return p;
     };
@@ -127,6 +144,16 @@ if (process.argv.includes('--plants')) {
       const was = p.settle(90); for (let k = 1; k <= 240; k += 1) { p.camera.z = -330 - 570 * Math.sin((Math.PI * k) / 240); p.settle(1); } p.camera.z = -330; const again = p.settle(150);
       // (30: what is left of it is told by next to no light, a twentieth of a tone; gone over by the clock and not the lamp it was 44, as it was at first 253.)
       claim('TIMELY', worst < 0.3 && Math.abs(again - was) < 0.15 * (was - bare), `its helper silent, what a dying lamp adds to the picture, so many ticks on (and looked at anew then): at first ${(first - bare).toFixed(2)}; ${said.join('; ')}: ${(100 * worst).toFixed(0)} in 100 off at most (30); gone away from and come back to at the same hour ${(again - bare).toFixed(2)}, before ${(was - bare).toFixed(2)}`);
+    }
+    if (wants('CLICKS')) {
+      // (The real cloud of galaxy 2, sun 20, with the hollow that sun ate in it while it burned; its lamp as weak as it is by then. Nothing new is painted on the way: a slow helper never gets one done between two turns of the wheel.)
+      const REAL = { kind: 'dark', seed: 1167491264, along: 1.1780972450961724, long: 3.25, thick: 0.37083497659772247, dusty: 1, lamps: [{ x: 0.4757892130686323, y: -0.15351510210527392, z: -0.42112123292371567, heat: 0.9734889497796753, power: 1.04284455039518 }, { x: -0.30963441170288364, y: -0.016724790050926384, z: 0.23309466945563023, heat: 0.06094958032947033, power: 0.03979239677792132 }], sky: [0.341361326471332, -0.09333189919215971, -0.2314487365457131, 11342.35025112533, 1.1440531691253244] };
+      const S = REAL.lamps[0], unit = (q) => { const l = Math.hypot(...q); return q.map((c) => c / l); }, yaw = Math.atan2(-S.x, -S.z) + 0.9, back = unit([-Math.sin(yaw) * Math.cos(0.35), Math.sin(0.35), -Math.cos(yaw) * Math.cos(0.35)]), [fx, fy, fz] = back.map((c) => -c), l = Math.hypot(fx, fz), p = page(REAL, { x: S.x, y: S.y, z: S.z }); p.power = () => 0.5; p.to = { x: 150 * S.x, y: 150 * S.y, z: 150 * S.z };
+      const stand = (d) => Object.assign(p.camera, { x: 150 * (S.x + back[0] * d), y: 150 * (S.y + back[1] * d), z: 150 * (S.z + back[2] * d), fx, fy, fz, rx: fz / l, ry: 0, rz: -fx / l, ux: (-fx * fy) / l, uy: l, uz: (-fz * fy) / l }), red = () => { let s = 0; for (const c of p.px) s += Math.max(0, (c & 255) - ((c >>> 8) & 255)); return s / p.px.length; };
+      const stops = [1.3, 1.05, 0.85, 0.69, 0.55, 0.44, 0.36, 0.29, 0.23, 0.18, 0.15, 0.12], roll = (list) => { const out = []; let was = list[0]; for (const d of list) { for (let k = 1; k <= 24; k += 1) { stand(was + ((d - was) * k) / 24); p.settle(1); } p.settle(80); out.push(red()); was = d; } return out; };
+      stand(3.4); p.settle(1500); for (let k = 0; k <= 60; k += 1) { stand(3.4 - (2.1 * k) / 60); p.settle(1); } p.settle(500); p.silent = true; const inward = roll(stops); p.silent = false; p.settle(900); p.silent = true; const outward = roll([...stops].reverse());
+      const drop = Math.min(...inward.slice(1).map((v, k) => v / inward[k])), jump = Math.max(...outward.slice(1).map((v, k) => v / Math.max(0.01, outward[k]))), say = (list) => list.map((v) => v.toFixed(1)).join(' ');
+      claim('CLICKS', drop > 0.6 && jump < 1.8 && inward[0] > 2, `by single turns of the wheel in to a dead sun in its cloud, with no new look on the way, the red of the picture ${say(inward)}: from one stop to the next never under ${drop.toFixed(2)} of it (0.6); and out again ${say(outward)}: never over ${jump.toFixed(2)} times (1.8)`);
     }
     if (wants('BENT')) {
       // (Seen from aside of where it was looked at its depths are smoothed, and the page lays a piece of its own with the same dots, `kept.ts` `steady`: the light must go on in that one too.)

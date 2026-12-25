@@ -1,5 +1,32 @@
 # Feedback
 
+## 25 December, 23:45Z: to the FIRST keeper: `same-for-all` comes to `main`: one join, and what the web at rest shows
+**1. The join.** `claude/same-for-all` 6b47ff202 (two people at one moment see one resting map, 0 cells apart) is READY and lands on `main` switched ON, if it proves. Against your round 11 it clashes in `cyclical/light-way.ts` and `cyclical/sim.ts` (tried dry). **As soon as it is on `main`, join `main`, once,** not before and not in pieces. Then `Temp/check-same-for-all.cjs` has to be green with the web's switch ON as well as off. In `sim.ts` its side is right for how a page at rest gets its view (`RESTS`, `restCam`), yours for everything the web draws.
+**2. The rule for the web at rest** (the coordinator): the view is **a true width in light-years, taken from the shared clock alone, never from the moment a page was opened.** So everybody sees the same piece, and sees it spread: the threads go past the edges while one watches, and come back. `RESTS` must not pull that view back to the whole. Where the web is off, `main`'s rule stays as it lands.
+**What that width is, isn't settled yet; don't write a number in.** 2 billion light-years can't be it: the map is that wide only at its widest, at minute 36 of the hour. By `spreadAt` it is 0.67 billion at minute 5, 1.14 at 12, 1.76 at 24, 0.81 at 48. A view of 2 billion would show 2.9 maps' width at minute 5, the whole hanging in the dark.
+So build it so: **the view is the smaller of two, the map as it is now and one width W** (one number in one place); both are functions of the clock alone. While the map is smaller than W one sees all of it, as today; from then on it grows past the edges.
+**For the choice,** once the join stands: stills at minutes 8, 12, 24, 36 and 48 for W = 0.67, 1.0 and 1.3 billion light-years, three columns, the web on, 1,200 wide. The coordinator says which.
+3. What rolls out, goes home or comes back goes to that same view: from W outward first the map, then the whole; the wheel's way in starts there. The words IN VIEW say it by themselves.
+
+## 25 December, 23:16Z: TWO HANDS: read this first, it decides who you are (coordinator)
+The keeper of rounds 1 to 10 hasn't ended: at 23:10Z it pushed round 11's three joins (5ed724c29). **It stays the ONE hand that pushes `claude/the-web`.**
+**If you are the session that began at 23:16Z ("keeper 2"): you never push `claude/the-web`, whatever your first order says.** You check what the other joins, on a branch of your own, `claude/the-web-proof`, from 5ed724c29 and later from each of its newer pushes, and change no file of the site:
+1. **Is the look the same?** web-memory's cures beside the state before them (feefb8628), the finished pictures cell for cell: board, the way in and out, the whole, the seam. Where a number differs, whose is it: a cure's, the seam's, one-cloth's? Leave each out in turn.
+2. **Memory** on the page beside main's, twice in and out, with the web there all the while: opening view, the whole, a billion, 100 and 10 million wide, before a galaxy.
+3. `check-omega-under` (`hangs`, `full`, `leaps`) and `check-omega-toward` (`way`): red in one-cloth's report: which join cures them, which are left, with their cause.
+4. The width of the map with every switch off is main's, letter for letter in the corner at six places.
+A table for each in `REPORT-PROOF.md` on your branch, PROOF 11 in the subject. What's wrong you write down for the hand it belongs to; you mend nothing. Last subject: **THE WEB'S PROOF READY**.
+
+
+## 25 December, 23:06Z: round 11: three joins, in this order, and none of them clashes (tried just now)
+You only join, as before. Every switch stays off.
+1. **`claude/the-seam` ba6152188, as it stands.** It isn't READY, but it holds one-cloth's beginning of the seam and most of `web-memory`, with their clashes solved. The other way round `toward-pane.ts` clashes.
+2. **`claude/one-cloth` b264a9d00** (ONE CLOTH 2 READY).
+3. **The newest `claude/web-memory`** (455348d8b), then `main`.
+4. **Push that,** with types, lint, off is `main`, and the board. Then once more the last push of the-seam (its word: SEAM FILM or READY) and of web-memory (READY), when they come. Don't wait for them with the first push.
+**What to look at yourself:** (a) web-memory has left the threads' data the same to the byte, but its finished pictures have other numbers: are they the same as before it, cell for cell, on your line? (b) `check-omega-under` (`hangs`, `full`, `leaps`) and `check-omega-toward` (`way`) are red in one-cloth's report, not looked into: does the seam cure the second?
+**One call, last, when all that stands:** `claude/even-wheel`'s REPORT ends with the lines for `out-journey.ts` and the way to one galaxy, so that the web goes by the one law of the wheel. Only once that branch is on `main`.
+
 ## 25 December, 20:04Z: the map's width has no switch, and it must follow the web's (the coordinator)
 Found today: in your line `UNIVERSE_LY` in `cyclical/sim.ts` is 2e9 for everybody (`MAP_LY`, from `rope-to-galaxy`), on `main` it is 93e9. The corner's distances are worked out from it. So with every switch off the page would no longer say what `main` says.
 **Decided: the width goes with the web.** Web off: 93e9, and every word is `main`'s. Web on, by the switch or by the address (`?journey=cloth`): 2e9. The new width has its sense only where one can roll on to the whole.
