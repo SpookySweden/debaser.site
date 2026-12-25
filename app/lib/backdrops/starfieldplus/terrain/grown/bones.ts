@@ -31,12 +31,15 @@ const HOLDS = 0.18;
 /** Half of what the ground between two rivers holds across a sample, wet land's soil and dry land's rock: no river lies deeper under its land than this share of a sample. */
 const HOLDS_WET = 0.22;
 const HOLDS_DRY = 0.4;
-/** How dry a land is, 0 to 1, by one count of water: what falls (0 to 1) against what the warmth there could drink (degrees at the place's own height). */
-export function dryBy(rain: number, warmth: number): number {
+/** THE ONE COUNT OF WATER, 0 to 1: what falls (0 to 1) against what the warmth there could drink (degrees AT THE PLACE'S OWN HEIGHT: at the sea's the same rain is worth half on high ground). A half: as much falls as is drunk. */
+export function waterBy(rain: number, warmth: number): number {
   const t = warmth < 3 ? 3 : warmth > 30 ? 30 : warmth;
   const falls = (2.9 * Math.max(0, rain)) / (0.3 + 0.05 * t);
-  return smooth(0.46, 0.38, falls / (1 + falls));
+  return falls / (1 + falls);
 }
+/** How dry a land is by it, 0 to 1; and how far it is soaked, so that its slopes are soil. */
+export const dryBy = (rain: number, warmth: number): number => smooth(0.46, 0.38, waterBy(rain, warmth));
+export const soakedBy = (rain: number, warmth: number): number => smooth(0.46, 0.56, waterBy(rain, warmth));
 /** How deep a river lies in the end that would cut so deep, at a level whose samples are so wide: all of it while it is far from the bound, never over it. */
 export function sinks(cut: number, cell: number, dry = 0): number {
   if (cut <= 0) return 0;
@@ -166,7 +169,7 @@ export function meansOf(n: number, h: Float32Array): Float32Array {
  * THE LAND ROUND ITS RIVERS, on a net `n` samples a side. `h` comes in as the ground's mean where no river had cut yet, and goes out as its mean with the cuts in it: what a cut takes (1 in `river`) goes to the ground beside it, within two samples.
  * 2 in `river`: a bed whose cut is in the land already; 3: one by a shore, whose line alone is laid. `says`: what every four by four are to mean (`evenOut`). `stands`: no ground is raised higher over the lowest beside it than this (metres). `swells`: nor a river's sample on the whole over its bed. `far`, `steep`: how long each of the eight ways is, and the steepest that ground stands over what it drains to (null: not asked); `holds`: against that, each sample's own. `line` is the rivers' own height. `free`: ground that may rise. `to` the next sample (-1: none), `run` all samples, each after those that run into it. No mean climbs.
  */
-export function cutInto(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, to: Int32Array, run: Int32Array, says: Float32Array, stands: number, swells: number, far: ArrayLike<number> | null = null, steep = 0, holds: Float32Array | null = null): void {
+export function cutInto(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, to: Int32Array, run: Int32Array, says: Float32Array, stands: number | Float32Array, swells: number, far: ArrayLike<number> | null = null, steep = 0, holds: Float32Array | null = null): void {
   const step = n === KEEPS ? STEP : Int32Array.from(DX, (x, d) => x + DY[d] * n);
   const cells = n * n;
   const more = new Float32Array(cells);
@@ -196,7 +199,8 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
     for (let b = -2; b <= 2; b += 1) for (let a = -2; a <= 2; a += 1) if (free[k + b * n + a] === 1 && river[k + b * n + a] === 0) more[k + b * n + a] += each / (1 + a * a + b * b);
   }
   if (!some) return;
-  if (stands < 1e8) {
+  const country = typeof stands !== 'number' || stands < 1e8;
+  if (country) {
     // (COUNTRY.) As it would be if a cut lay just here; then eased.
     const was = h.slice();
     for (let k = 0; k < cells; k += 1) h[k] += more[k];
@@ -208,7 +212,7 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
   } else for (let k = 0; k < cells; k += 1) if (more[k] !== 0) h[k] += more[k];
   // (No river's sample stands higher on the whole than what runs into it, nor lower than what it runs into; its line falls all the way. That moves the means again: so by turns.)
   for (let turn = 0; turn < (all ? 2 : TURNS); turn += 1) {
-    if (stands >= 1e8) evenOut(n, h, says, river, free, turn === 0 ? 2 : 1);
+    if (!country) evenOut(n, h, says, river, free, turn === 0 ? 2 : 1);
     for (let q = 0; q < cells; q += 1) {
       const k = run[q];
       const t = to[k];
@@ -232,7 +236,7 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
   }
 }
 /** What the cuts take, given back on COUNTRY: no ground can stand higher over the lowest beside it than its rock holds; what is then still not given back lifts the rivers too: they lie the less deep the closer they run. */
-function evened(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, says: Float32Array, stands: number, step: Int32Array): void {
+function evened(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, says: Float32Array, stands: number | Float32Array, step: Int32Array): void {
   for (let turn = 0; turn < TURNS; turn += 1) {
     evenOut(n, h, says, river, free, 2);
     for (let y = 1; y < n - 1; y += 1) for (let x = 1; x < n - 1; x += 1) {
@@ -240,7 +244,8 @@ function evened(n: number, h: Float32Array, line: Float32Array, river: Uint8Arra
       if (free[k] !== 1 || river[k] !== 0) continue;
       let low = h[k];
       for (let d = 0; d < 8; d += 1) if (h[k + step[d]] < low) low = h[k + step[d]];
-      if (h[k] > low + stands) h[k] = low + stands;
+      const most = typeof stands === 'number' ? stands : stands[k];
+      if (h[k] > low + most) h[k] = low + most;
     }
     evenOut(n, h, says, river, free, 2, line);
   }
@@ -297,7 +302,7 @@ export function nextOf(rec: Uint8Array): Int32Array {
 const HOLLOW = 200;
 
 /** COUNTRY as the ladder reads it: its rivers' lines laid as deep as they lie, its heights the means with the cuts in them (`h` is changed). `handed`: from how much water on a sample is a river that is handed down; `ice`: whether a body of ice lies there, under which one ends. */
-export function boned(name: number, h: Float32Array, water: Float32Array, rec: Uint8Array, sunk: Float32Array, handed: (k: number) => number, ice: (k: number) => boolean, dry: (k: number) => number = () => 0): { line: Float32Array; deep: Uint16Array } {
+export function boned(name: number, h: Float32Array, water: Float32Array, rec: Uint8Array, sunk: Float32Array, handed: (k: number) => number, ice: (k: number) => boolean, dry: (k: number) => number = () => 0, holds: ((k: number) => number) | null = null): { line: Float32Array; deep: Uint16Array } {
   const cells = KEEPS * KEEPS;
   const cell = SIZE[whereIs(name).l] * RADIUS;
   const line = h.slice();
@@ -312,7 +317,7 @@ export function boned(name: number, h: Float32Array, water: Float32Array, rec: U
   }
   const to = nextOf(rec);
   const run = runOf(to);
-  cutInto(KEEPS, h, line, river, free, to, run, meansOf(KEEPS, h), RIDGE * cell, BANKS * HELD * cell);
+  cutInto(KEEPS, h, line, river, free, to, run, meansOf(KEEPS, h), holds === null ? RIDGE * cell : Float32Array.from(h, (_, k) => ARRIVES.ridge * cell * holds(k)), BANKS * HELD * cell);
   for (let k = 0; k < cells; k += 1) if (river[k] === 0) line[k] = h[k];
   // (Where ice has worn the ground COUNTRY's own rivers climb out of its hollows: there the water stands as high as it must to go on, or the river would end, and each finer level look for another way.)
   for (let q = cells - 1; q >= 0; q -= 1) {
@@ -332,6 +337,8 @@ export function boned(name: number, h: Float32Array, water: Float32Array, rec: U
 const HANDS = 4;
 const DEWS = 0.08;
 const ICES = 0.012;
+/** How much more dry rock holds (deep.ts ROCK). */
+const ROCKS = 1.5;
 const SKY_STEP = 8;
 /** COUNTRY AND REGION WITH THEIR BONES, laid once, by whoever grows the piece, and kept in it: so the ladder that grows finer land from it, and the door by which everybody else asks for a height (`ground.ts`), have the same land. `h` metres (changed), `water` square metres times rain. */
 export function bonesIn(name: number, h: Float32Array, water: Float32Array, rec: Uint8Array, sunk: Float32Array, wet: Float32Array, heat: Float32Array, ice: Float32Array | null): { bone: Float32Array; boneLine: Float32Array; boneDeep: Uint16Array } {
@@ -346,7 +353,8 @@ export function bonesIn(name: number, h: Float32Array, water: Float32Array, rec:
     return ((s * s) / (m * Math.sqrt(m))) * (DEWS + read(wet, KEEPS / SKY_STEP + 1, x / SKY_STEP, y / SKY_STEP));
   };
   const sky = (g: Float32Array, k: number): number => read(g, KEEPS / SKY_STEP + 1, (k % KEEPS) / SKY_STEP, Math.floor(k / KEEPS) / SKY_STEP);
-  const { line, deep } = boned(name, h, water, rec, sunk, (k) => HANDS * oneAt(k), (k) => ice !== null && ice[k] > ICES, (k) => dryBy(sky(wet, k), sky(heat, k) - (6.5 * Math.max(0, h[k])) / 1000));
+  const warm = (k: number): number => sky(heat, k) - (6.5 * Math.max(0, h[k])) / 1000;
+  const { line, deep } = boned(name, h, water, rec, sunk, (k) => HANDS * oneAt(k), (k) => ice !== null && ice[k] > ICES, (k) => dryBy(sky(wet, k), warm(k)), ARRIVES.above ? (k) => 1 + (ARRIVES.soil - 1) * soakedBy(sky(wet, k), warm(k)) + (ROCKS - 1) * dryBy(sky(wet, k), warm(k)) : null);
   return { bone: h, boneLine: line, boneDeep: deep };
 }
 /** How deep a bed lies in its cut (decimetres), by the samples to both sides of it. */

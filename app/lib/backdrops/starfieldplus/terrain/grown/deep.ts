@@ -9,7 +9,7 @@ import { facePoint } from '../tiles';
 import { hash32, snoise } from '../noise';
 import type { World } from '../planet';
 import { ACROSS, BAND, CORE, DEEPEST, EDGE, FINEST, GROWS as N, KEEPS, ON, PAD, SIZE, WHO, onFace, pieceAt, whereIs, whoAt, type Where } from './ball';
-import { BANKS, GROWN as BONES, HELD, LEANS, cutInto, depthOf, gradeOf, nearJoint, runOf, sinks, swell } from './bones';
+import { ARRIVES, BANKS, GROWN as BONES, HELD, LEANS, cutInto, depthOf, dryBy, gradeOf, soakedBy, nearJoint, runOf, sinks, swell } from './bones';
 import { BEDS_FROM, UNDER, bedIn, pileOfParts, pileParts, wallIn } from './bones-beds';
 import { DX, DY, calm, clamp, read, smooth } from './grid';
 import { LAKE, lakeAt } from './lakes';
@@ -733,7 +733,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   let held = STEEP[l];
   if (bones) {
     held = HELD;
-    for (let k = FINEST + 1; k < l; k += 1) held *= FINER;
+    for (let k = FINEST + 1; k < l; k += 1) held = Math.min(ARRIVES.most, held * FINER);
   }
   const W = spare.pop() ?? makeWork();
   const { h, from, old, full, floor, bed, area, to, order, own, fixed, flat, like, at } = W;
@@ -1307,7 +1307,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   const falls = new Float64Array(bones ? N * N : 0);
   for (let c = 0; c < falls.length; c += 1) falls[c] = fallOf(c);
   const fallAt = (c: number): number => falls[c];
-  const dry = dryness.some((v) => v > 0);
+  const dry = ARRIVES.count || dryness.some((v) => v > 0);
   const dried = new Float64Array(bones ? N * N : 0);
   if (dry) for (let c = 0; c < dried.length; c += 1) dried[c] = read(dryness, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY);
   const dryAt = (c: number): number => dried[c];
@@ -1317,10 +1317,18 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   const holds = new Float32Array(bones ? N * N : 0);
   const byWater = heat.map((v, k) => {
     const drinks = wet[k] / clamp(0.6 + 0.04 * v, 0.8, 2.2);
-    return SOIL + (1 - SOIL) * smooth(1, DRY_FROM, drinks) + (ROCK - 1) * smooth(DRY_FROM, DRY_FULL, drinks);
+    return ARRIVES.soil + (1 - ARRIVES.soil) * smooth(1, DRY_FROM, drinks) + (ROCK - 1) * smooth(DRY_FROM, DRY_FULL, drinks);
   });
   const soaked = new Float32Array(holds.length);
-  for (let c = 0; c < soaked.length; c += 1) soaked[c] = read(byWater, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY);
+  if (ARRIVES.count) for (let c = 0; c < soaked.length; c += 1) {
+    const x = ((c % N) - PAD + EDGE) / SKY_EVERY;
+    const y = (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY;
+    const rain = read(wet, SKY_SIDE, x, y);
+    const warm = read(heat, SKY_SIDE, x, y) - (6.5 * Math.max(0, from[c])) / 1000;
+    dried[c] = dryBy(rain, warm);
+    soaked[c] = 1 + (ARRIVES.soil - 1) * soakedBy(rain, warm) + (ROCK - 1) * dried[c];
+  }
+  else for (let c = 0; c < soaked.length; c += 1) soaked[c] = read(byWater, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY);
   const cliff = new Float32Array(bones ? N * N : 0);
   /** Gullies and buttresses: how steep a slope stands goes in waves told at its FOOT, where its water comes to a river or its floor, and is the same up the whole of it: a gully narrow, the ground between two broad. (Once the water's ways are told: `order`, `to`.) */
   const feet = new Float64Array(bones ? N * N : 0).fill(NaN);
@@ -1367,7 +1375,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       const y = Math.floor(c / N) / STEPS;
       pile[c] = pileOfParts(read(slow, M, x, y), read(breaks, M, x, y));
       // (Under rain and soil a wall gives way sooner.)
-      cliff[c] = wallIn(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], h[c], pile[c], steep) * (0.3 + 0.7 * dryAt(c));
+      cliff[c] = wallIn(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], h[c], pile[c], steep) * (ARRIVES.wetCliff + (1 - ARRIVES.wetCliff) * dryAt(c));
     }
     yield;
   }
@@ -1607,8 +1615,6 @@ const TABLES = 14e6;
 const WATERS = 5e6;
 /** So many samples from a sea or a lake on they speak. */
 const COASTAL = 10;
-/** ...how steeply ground stands under so much rain as its warmth can drink and more, and where it is all dry, against ground between; the waves of a slope (metres) and how much each does. */
-const SOIL = 0.8;
 const ROCK = 1.5;
 const RIBS = [830, 310, 130];
 const RIBBED = 0.2;
