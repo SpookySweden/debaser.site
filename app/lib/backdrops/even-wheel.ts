@@ -132,7 +132,7 @@ function planned(t: number, x: number, v: number, goal: number, size: number | n
 /** `near`: the logarithm of how near one is (the web, a galaxy, a world). `ground`: of how low one is over the ground. `leg`: rolls along a way (`cyclical/mark-live.ts`). */
 type Kind = 'near' | 'ground' | 'leg';
 /** Whom the law moves: a web's camera, a visit, the ground's camera. `size`: how far a roll goes there. `on`: when it was last moved. */
-type Held = { kind: Kind; x: number; goal: number; v: number; size: number; plan: Plan | null; on: number };
+type Held = { kind: Kind; x: number; goal: number; v: number; size: number; plan: Plan | null; on: number; most: number };
 const HELD = new WeakMap<object, Held>();
 /** What moved last, for the next stage to go on from. */
 const LAST = { kind: 'near' as Kind, v: 0, size: Math.log(1.25), on: -Infinity, ends: 0 };
@@ -150,7 +150,7 @@ export function glide(who: object, kind: Kind, x: number, goal: number, most = I
   const strange = it === undefined || Math.abs(CLOCK.now - it.on) > GAP;
   if (it === undefined || strange) {
     const on = CLOCK.now - LAST.on < GAP && LAST.kind === kind;
-    HELD.set(who, (it = { kind, x, goal: x, v: on ? LAST.v : 0, size: on ? LAST.size : 0, plan: null, on: CLOCK.was }));
+    HELD.set(who, (it = { kind, x, goal: x, v: on ? LAST.v : 0, size: on ? LAST.size : 0, plan: null, on: CLOCK.was, most }));
   }
   const from = Math.max(CLOCK.was, Math.min(CLOCK.now, it.on)), rolls = HAND.count - HAND.before;
   const moved = x - it.x, went = goal - it.goal - moved;
@@ -168,7 +168,7 @@ export function glide(who: object, kind: Kind, x: number, goal: number, most = I
     if (!strange || it.size === 0) it.size = Math.abs(went) / rolls;
     it.plan = planned(t, was.x + moved, was.v, goal, Math.max(it.size, 1e-6), LAW.over, most);
   } else if (it.plan !== null || (!there && CLOCK.now - HAND.at < STILL_ITS)) it.plan = planned(from, x, it.v, goal, null, Math.max(0.2, Math.max(it.plan?.ends ?? 0, HAND.at + LAW.over) - from), most);
-  [it.x, it.goal, it.on] = [x, goal, CLOCK.now];
+  [it.x, it.goal, it.on, it.most] = [x, goal, CLOCK.now, most];
   if (it.plan === null) {
     return x === goal ? x : null;
   }
@@ -189,7 +189,7 @@ export function glide(who: object, kind: Kind, x: number, goal: number, most = I
 /** `who` went from `was` to `x` in this step by another's hand, on the way to `goal`: its pace is kept, for a roll to go on from. */
 export function glideSeen(who: object, kind: Kind, was: number, x: number, goal: number): void {
   // (Those go by steps, of a sixtieth of a second each.)
-  HELD.set(who, { size: 0, ...HELD.get(who), kind, x, goal, v: (x - was) * 60, plan: null, on: CLOCK.now });
+  HELD.set(who, { size: 0, most: Infinity, ...HELD.get(who), kind, x, goal, v: (x - was) * 60, plan: null, on: CLOCK.now });
 }
 /** A flight of a click's brings `who` nearer by so much a second (its number stands meanwhile): what a roll that ends the flight goes on from. */
 export function glideFlies(who: object, v: number, most: number): void {
@@ -198,10 +198,16 @@ export function glideFlies(who: object, v: number, most: number): void {
 }
 /** One stage hands the eye to the next in the middle of a glide: `who` goes on from `x` with a pace of `v`, told in its own number; a roll there is `size`. */
 export function glideTakes(who: object, kind: Kind, x: number, v: number, size: number): void {
-  HELD.set(who, { kind, x, goal: x, v, size, plan: null, on: CLOCK.now });
+  HELD.set(who, { kind, x, goal: x, v, size, plan: null, on: CLOCK.now, most: Infinity });
 }
 /** The pace `who` has now, a second (0: at rest, or not known). */
 export const glidePace = (who: object): number => (EVEN_WHEEL.on ? (HELD.get(who)?.v ?? 0) : 0);
+
+/**
+ * At which pace the next stage takes the eye over (rolls a second), `rolls` as it came, `same` that which would show no change at all: a roll is longer for the eye before the ground's camera has it than after. As near to that as the one bar allows: a roll's
+ * pace is never over 1.25 of the hand's, nor under 0.8.
+ */
+export const handedPace = (rolls: number, same: number): number => Math.sign(rolls) * Math.min(1.2 * Math.abs(rolls), Math.max(0.87 * Math.abs(rolls), Math.abs(same)));
 
 /* ---- for whoever wants to know ahead */
 
@@ -210,10 +216,20 @@ export function glideEnds(who: object): { at: number; in: number } | null {
   const plan = EVEN_WHEEL.on ? (HELD.get(who)?.plan ?? null) : null;
   return plan === null ? null : { at: plan.goal, in: Math.max(0, plan.ends - CLOCK.now) };
 }
-/** Where `who` will be in so many seconds, if no roll comes; null: it doesn't glide. */
-export function glideAt(who: object, seconds: number): number | null {
-  const plan = EVEN_WHEEL.on ? (HELD.get(who)?.plan ?? null) : null;
-  return plan === null ? null : at(plan, CLOCK.now + seconds).x;
+/** Where `who` was last sent, in its own number; null: never moved by the law. */
+export const glideGoal = (who: object): number | null => HELD.get(who)?.goal ?? null;
+/**
+ * Where `who` will be in so many seconds, if no roll comes; null: it doesn't glide. `then`: that it will be sent to another goal in so many (a stage that sets off a while after the wheel, as near a gas world's clouds: `HEARD` in
+ * `starfieldplus/zoomfx.ts`).
+ */
+export function glideAt(who: object, seconds: number, then: { goal: number; in: number } | null = null): number | null {
+  const it = EVEN_WHEEL.on ? HELD.get(who) : undefined;
+  if (it === undefined || (it.plan === null && then === null)) return null;
+  const to = CLOCK.now + seconds, now = (t: number): { x: number; v: number } => (it.plan === null ? { x: it.x, v: it.v } : at(it.plan, t));
+  if (then === null || seconds <= then.in) return now(to).x;
+  // (As `glide` will plan it when that comes.)
+  const t = CLOCK.now + then.in, was = now(t);
+  return at(planned(t, was.x, was.v, then.goal, null, Math.max(0.2, Math.max(it.plan?.ends ?? 0, HAND.at + LAW.over) - t), it.most), to).x;
 }
 
 /** Rolls that were made and are still to be gone (`rolls`), and when the next is due. */

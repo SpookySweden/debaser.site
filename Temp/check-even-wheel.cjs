@@ -20,7 +20,9 @@ const LAW = 'even-wheel.ts', GROUND = 'starfieldplus/step-ground.ts', VISIT = 's
 const PLANTS = {
   beat: [LAW, '  if (gaps.length === 0) return LAW.beat;', '  if (gaps.length >= 0) return LAW.beat;', '1:suns'],
   stops: [LAW, "Math.max(it.size, 1e-6), LAW.over, most);", "Math.max(it.size, 1e-6), LAW.over, most); it.plan.v = 0;", '1:web'],
-  seam: [VISIT, '(glidePace(visit) * distance) / (distance - radius)', '0', '1:seam'],
+  seam: [LAW, 'Math.min(1.2 * Math.abs(rolls), Math.max(0.87 * Math.abs(rolls), Math.abs(same)))', 'Math.abs(same)', '1:seam'],
+  stands: [VISIT, "glideTakes(c, 'ground', -c.lh, handedPace(", "glideTakes(c, 'ground', -c.lh, 0 * handedPace(", '1:seam'],
+  foretold: ['starfieldplus/gas/live.ts', 'in: n / 60 }', 'in: 0 }', '8:clouds'],
   short: ['cyclical/sim.ts', 'const z = Math.exp(by ?? lz', 'const z = Math.exp(by !== null ? by * 0.999 : lz', '2:web'],
   past: [LAW, '  let { ends } = it.plan, now = at(it.plan, CLOCK.now);', '  let { ends } = it.plan, now = at(it.plan, CLOCK.now); if (now.v > 0) now.x += 2;', '8:law'],
   lost: [VISIT, 'c.lhAim = Math.max(Math.log(c.floor), c.lh -', 'c.lhAim = Math.max(Math.log(c.floor), c.lh - 0 *', '2:seam'],
@@ -55,27 +57,29 @@ const end = (list) => list[list.length - 1].u;
 const test = {
   1(stage) {
     const said = [];
-    // (The seam: from an orbit down to the ground and on. There a roll is another share, so what counts is each side's own mean, and that nothing stands between them.)
+    // (The seam: from an orbit down to the ground and on, and back.)
     const far = [], seam = stage === 'seam', me = at(seam ? 'low' : stage);
     for (const a of [2, 3, 4]) for (const way of ['in', 'out']) {
-      const times = even(seam ? 14 : 10, a), list = K.ride(me, times, `wheel-${way}`, { each: () => { if (seam && way === 'in') { const g = me.state.galaxy, t = me.L('starfieldplus/whereabouts.ts').visitTarget(g, g.visit, { x: 0, y: 0, z: 0 }); far.push({ d: Math.hypot(g.camera.x - t.x, g.camera.y - t.y, g.camera.z - t.z), ground: (g.visit.terrain ?? null) !== null }); } } });
+      const times = even(seam ? (way === 'in' ? 14 : 13) : 10, a), list = K.ride(me, times, `wheel-${way}`, { each: () => { if (seam) { const g = me.state.galaxy, t = me.L('starfieldplus/whereabouts.ts').visitTarget(g, g.visit, { x: 0, y: 0, z: 0 }); far.push({ d: Math.hypot(g.camera.x - t.x, g.camera.y - t.y, g.camera.z - t.z), ground: (g.visit.terrain ?? null) !== null }); } } });
       K.rest(me, 60);
       const on = list.filter((q) => q.t > times[1] + 0.13 && q.t <= times[times.length - 1] + 1e-6 && q.pace !== null);
-      if (seam && way === 'out') continue;
       if (seam) {
-        // What the picture shows is how far off its middle is: that comes nearer as fast in the picture after the hand-over as in the one before.
-        const k = far.findIndex((q) => q.ground), pace = (n) => Math.log(far[n - 1].d / far[n].d), jump = Math.abs(pace(k + 1) / pace(k - 1) - 1);
-        assert.ok(k > 5 && jump < 0.25, `1 seam: at the hand-over the eye's own pace changes by ${(100 * jump).toFixed(0)} of 100`);
-        far.length = 0;
+        // In rolls, over the seam and all: the picture in which one has it after the other is told by where the eye stands. And what is seen, how fast the world's middle comes nearer, changes there by no more than a roll's two lengths need.
+        const k = far.findIndex((q, n) => n > 0 && q.ground !== far[n - 1].ground), pace = (n) => Math.log(far[n - 1].d / far[n].d), jump = Math.abs(pace(k + 1) / pace(k - 1) - 1);
+        assert.ok(k > 5 && jump < 0.5, `1 seam ${way}: at the hand-over the eye's own pace changes by ${(100 * jump).toFixed(0)} of 100`);
+        const to = way === 'in' ? Infinity : list[k].t + 0.45; // (Out, the orbit ends at a world's far zoom soon after.)
+        const P = on.filter((q) => q.t <= to).map((q) => Math.abs(q.pace) / (q.stage === 'ground' ? one('ground') : 1)), mean = P.reduce((x, y) => x + y, 0) / P.length, [least, most] = [Math.min(...P) / mean, Math.max(...P) / mean];
+        said.push(least, most); far.length = 0;
+        assert.ok(P.length > 60 && least >= 0.8 && most <= 1.25, `1 seam ${way}, ${a} rolls a second: the pace goes from ${(100 * least).toFixed(0)} to ${(100 * most).toFixed(0)} of 100 of its mean`);
+        continue;
       }
-      for (const part of seam ? ['world', 'ground'] : [null]) {
-        const first = list.find((q) => q.stage === 'ground')?.t ?? 0; // (Over the ground a roll is another share: the pace it comes with goes over into that one's.)
-        const P = on.filter((q) => part === null || (q.stage === part && (part === 'world' || q.t > first + 0.35))).map((q) => Math.abs(q.pace)), mean = P.reduce((x, y) => x + y, 0) / P.length;
-        assert.ok(P.length > (seam ? 5 : 60), `1 ${stage}: there is something to measure (${P.length})`);
+      {
+        const P = on.map((q) => Math.abs(q.pace)), mean = P.reduce((x, y) => x + y, 0) / P.length;
+        assert.ok(P.length > 60, `1 ${stage}: there is something to measure (${P.length})`);
         assert.ok(mean > 0.5, `1 ${stage}: the eye goes at all`);
         const [least, most] = [Math.min(...P) / mean, Math.max(...P) / mean];
         said.push(least, most);
-        assert.ok(least >= 0.8 && most <= 1.25, `1 ${stage}${part ? ` (${part})` : ''} ${way}, ${a} rolls a second: the pace goes from ${(100 * least).toFixed(0)} to ${(100 * most).toFixed(0)} of 100 of its mean`);
+        assert.ok(least >= 0.8 && most <= 1.25, `1 ${stage} ${way}, ${a} rolls a second: the pace goes from ${(100 * least).toFixed(0)} to ${(100 * most).toFixed(0)} of 100 of its mean`);
       }
     }
     say(`ok 1  ${stage}: even rolls, two to four a second: between ${(100 * Math.min(...said)).toFixed(0)} and ${(100 * Math.max(...said)).toFixed(0)} of 100 of the mean pace`);
@@ -197,6 +201,13 @@ const test = {
       }
       say('ok 8  the law by itself: 400 hands at random, each ends where it was sent'); return;
     }
+    if (stage === 'clouds') {
+      // Close over a gas world's clouds the view sets off a tenth of a second after the wheel (`HEARD`), and what is near is made ahead for where it will be.
+      const me = at(stage), { zoomLater } = me.L('starfieldplus/gas/live.ts'), v = me.state.galaxy.visit, said = []; let worst = 0, n = 0, last = -1;
+      for (let k = 0; k < 200; k += 1) { if (k % 24 === 0 && k < 120) { me.act('wheel-in'); last = k; } me.picture(); const z = zoomLater(v, 8); said.push(z); const was = said[k - 8]; if (was !== undefined && was !== null && last <= k - 8) { n += 1; worst = Math.max(worst, Math.abs(Math.log(was / v.shown))); } }
+      assert.ok(n > 60, `8 (${n} times foretold)`); assert.ok(worst < 1e-3, `8 clouds: foretold eight steps ahead it is off by ${worst.toFixed(4)}`); near(Math.log(v.shown), Math.log(v.zoom), 1e-6, '8 clouds: at its end');
+      say(`ok 8  clouds: over a gas world, where the view is in eight steps is known to ${worst.toExponential(1)}, ${n} times asked`); return;
+    }
     const me = at(stage), W = me.L(LAW), who = () => (stage === 'web' ? me.cosmos.root : stage === 'ground' ? me.state.galaxy.visit.terrain.c : me.state.galaxy.visit);
     for (const n of [1, 2, 3]) { me.act('wheel-in'); for (let k = 0; k < 14; k += 1) me.picture(); void n; }
     const told = W.glideEnds(who()), soon = W.glideAt(who(), 0.1), u = () => K.read(me).u * K.ONE;
@@ -223,7 +234,7 @@ const test = {
     say(`ok 9  ${stage}: off, in and out: ${now.length} pictures, ${new Set(now).size} different ones among them, are ${base}'s, cell for cell`);
   },
 };
-const PARTS = { 1: ['web', 'door', 'suns', 'way', 'ground', 'seam'], 2: ['web', 'door', 'suns', 'way', 'ground', 'seam'], 3: ['web', 'suns', 'ground'], 4: ['web', 'suns', 'ground'], 5: ['web', 'suns', 'ground'], 6: ['suns', 'ground'], 7: ['web', 'flight'], 8: ['suns', 'ground', 'law'], 9: ['web', 'door', 'suns', 'way', 'ground'] };
+const PARTS = { 1: ['web', 'door', 'suns', 'way', 'ground', 'seam'], 2: ['web', 'door', 'suns', 'way', 'ground', 'seam'], 3: ['web', 'suns', 'ground'], 4: ['web', 'suns', 'ground'], 5: ['web', 'suns', 'ground'], 6: ['suns', 'ground'], 7: ['web', 'flight'], 8: ['suns', 'ground', 'clouds', 'law'], 9: ['web', 'door', 'suns', 'way', 'ground'] };
 
 const run = (args) => new Promise((done) => { const p = spawn(process.execPath, [__filename, ...args, ...(opt('--base') === null ? [] : ['--base', opt('--base')])]); let said = ''; p.stdout.on('data', (d) => { said += d; }); p.stderr.on('data', (d) => { said += d; }); p.on('close', (code) => done({ code, said })); });
 async function all(jobs, each) { const left = [...jobs]; await Promise.all(Array.from({ length: Math.min(4, left.length) }, async () => { while (left.length > 0) { const job = left.shift(); await each(job); } })); }

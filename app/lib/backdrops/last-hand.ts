@@ -171,6 +171,12 @@ export function lastHand(behind: ImageData, land: Land | null, front: ImageData 
   return card.canvas;
 }
 
+/** The card is handed back with all that lies on it. Whoever comes through the door again finds a new one, empty. */
+export function letGo(): void {
+  card?.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  if (card !== null) card = undefined;
+}
+
 /** How many pictures go the old way after a slow one: twice as many each time, half as many after a quick one. */
 let penalty = 0;
 let resting = 0;

@@ -383,6 +383,8 @@ export type Visit = {
   deck?: number;
   /** INTO A GAS WORLD (`gas/`): how high over the middle of its clouds the camera is, in its radii; under them, less than nothing. */
   under?: number;
+  /** ...and near them, what the wheel said in the last few steps, the next to be followed first (`step-visit.ts` easeZoom). */
+  heard?: number[];
   /** OMEGA, a ringed giant rolled down to (`giants.ts` ringside): where the orbit goes so its ring stands open ahead. */
   ringside?: Ringside | null;
   /** The ESC climb remembered (`features.terrain` only): ESC in the air climbed to SKYLINE, so the next one leaves. */

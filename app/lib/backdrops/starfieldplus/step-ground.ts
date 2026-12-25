@@ -8,7 +8,7 @@ import {
 } from './terrain';
 import { type Vec, placeOnOrbit } from './universe';
 import { DAY_ASIDE, sunward } from './flights';
-import { EVEN_WHEEL, glide, glidePace, glideSeen, glideTakes } from '../even-wheel';
+import { EVEN_WHEEL, glide, glidePace, glideSeen, glideTakes, handedPace } from '../even-wheel';
 import { bareSpot, planetMost, radiusOf, visitDistance } from './framing';
 import { nearly } from './near-ways';
 import { PLANET_SPIN, type StarState, type TerrainView, type Visit, simTime, skyNow, timeStands, worldClock } from './state';
@@ -279,7 +279,8 @@ export function terrainStep(state: StarState, visit: Visit, terrain: TerrainView
     if (EVEN_WHEEL.on && (terrain.over ?? 0) > 0) {
       const away = awayOf(c);
       visit.zoom = Math.max(zoom, Math.min(planetMost(state, visit, values), zoom * 1.25 ** (terrain.over ?? 0)));
-      glideTakes(visit, 'near', -Math.log(zoom), (glidePace(c) * (away - 1)) / away, Math.log(1.25));
+      const one = Math.log(1.25);
+      glideTakes(visit, 'near', -Math.log(zoom), handedPace(glidePace(c) / notchOf(c), (glidePace(c) * (away - 1)) / away / one) * one, one);
     }
     // Back in orbit it goes on being kept to the day side, unless a hand has been on it.
     if (terrain.sun !== null) Object.assign(visit, { heading: visit.yaw, lean: visit.pitch });

@@ -124,6 +124,17 @@ function place(root, stage, { ways = false, journey = false, plants = [], w: wid
   let k = -1, p = -1;
   for (let n = 0; n < g.systems.length && k < 0; n += 1) g.systems[n].planets.forEach((_, q) => { if (k >= 0) return; F.goTo(g, n, gv, q); g.visit.arrive = 1; if (T.terrainCanFollow(g, g.visit)) [k, p] = [n, q]; });
   if (k < 0) throw new Error('no world with ground');
+  // Close over a gas world's clouds.
+  if (stage === 'clouds') {
+    me.L('starfieldplus/gas/way.ts').GAS_WAY.on = true;
+    const { goesIn } = me.L('starfieldplus/gas/live.ts'); k = -1;
+    for (let n = 0; n < g.systems.length && k < 0; n += 1) g.systems[n].planets.forEach((_, q) => { if (k < 0 && goesIn(g, n, q)) [k, p] = [n, q]; });
+    if (k < 0) throw new Error('no gas world');
+    F.goTo(g, k, gv, p); me.point(null);
+    for (let n = 0; n < 400 && g.visit.arrive < 1; n += 1) me.picture();
+    go(me, () => g.visit.under !== undefined && g.visit.under < 0.03 && g.visit.under > 0, 3000, 30); rest(me);
+    return me;
+  }
   F.goTo(g, k, gv, p);
   for (let n = 0; n < 400 && g.visit.arrive < 1; n += 1) me.picture();
   rest(me);
