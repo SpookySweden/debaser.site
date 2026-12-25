@@ -10,6 +10,7 @@ function open(w, h, look, knobs = {}) { canvas.width = w; canvas.height = h; gl 
 let skyT = null, skyP = null;
 function sky(px, w, h) { if (!skyP) { skyP = gl.createProgram(); for (const [k, t] of [[gl.VERTEX_SHADER, '#version 300 es\\nvoid main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1, 0, 1); }'], [gl.FRAGMENT_SHADER, '#version 300 es\\nprecision highp float; uniform sampler2D u; uniform float h; out vec4 o; void main() { o = texelFetch(u, ivec2(gl_FragCoord.x, h - gl_FragCoord.y), 0); }']]) { const s = gl.createShader(k); gl.shaderSource(s, t); gl.compileShader(s); gl.attachShader(skyP, s); } gl.linkProgram(skyP); skyT = gl.createTexture(); }
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, skyT); if (px) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); } gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(skyP); gl.uniform1f(gl.getUniformLocation(skyP, 'h'), h); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+const sky2 = (px, w, h) => { skyP = null; sky(px, w, h); };
 /** Every square of a list, brought at once: a flight then finds its land there. */
 async function all(names) { source.ask(names); return bring(); }
 async function things() { const j = await (await fetch('/things.json')).json(), body = await (await fetch('/things.bin')).arrayBuffer(); round.near = new ROUND.Near({ ...j, body }); return j.parts.length; }

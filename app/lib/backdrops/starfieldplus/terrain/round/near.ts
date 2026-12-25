@@ -114,7 +114,7 @@ export class Near {
     this.frame += 1; this.told.faces = this.told.shade = this.told.draws = 0; this.told.by = {}; this.told.drewShade = false; this.lots.length = 0;
     const q = this.things.at, re = Math.sqrt(dot(eye.at, eye.at)), d = dot(eye.at, q), E: Three = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), 0]; if (d <= 0 || Math.hypot(E[0], E[1]) > 30_000 || re - RADIUS > 9000) return false;
     // (The frame is level where one landed; the ball bends away under it, which the card takes off again thing by thing.)
-    E[2] = d - RADIUS + (E[0] * E[0] + E[1] * E[1]) / (2 * RADIUS); E[2] = re - RADIUS; this.eyeHere = E;
+    E[2] = re - RADIUS; this.eyeHere = E;
     const c = this.start(gl), px = 1 / eye.cell, hw = (eye.w / 2) * eye.cell, hh = (eye.h / 2) * eye.cell, R = this.into(eye.right), D = this.into(eye.down), A = this.into(eye.ahead), planes = ([[hw, 1, 0], [hw, -1, 0], [hh, 0, 1], [hh, 0, -1]] as const).map(([a, r, w]) => [0, 1, 2].map((k) => A[k] * a + R[k] * r + D[k] * w) as Three);
     // THE BUDGET: fewer things, all alike, while there are too many; and back again slowly.
     this.fine = Math.min(this.most, this.fine * 1.01); for (let t = 0; t < 40; t += 1) { if ((this.costs = this.pick(E, planes, px, this.fine, this.lots)) <= this.budget.faces) break; this.fine *= 0.94; }
