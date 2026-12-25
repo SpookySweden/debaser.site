@@ -22,6 +22,12 @@ export type LandHand = {
   step: (state: unknown, values: Values, env: EngineEnv) => unknown;
   /** Whether the card draws this world's ground in this picture. Then the page draws its sky alone, seen from so many radii higher (the ground's own height there); null: today's ground. */
   takes: (world: World, view: GlobeView, w: number, h: number) => number | null;
+  /** A WORLD FROM AFAR: the ball laid into the page's cells, where the land's own drawer isn't under the terrain camera: small, by the page itself; larger, by the card. False: today's ball. */
+  afar: (world: World, view: GlobeView, pixels: Uint32Array, w: number, h: number) => boolean;
+  /** ...whether that is what is drawn of this world where its disc is `r` cells wide to a side (under 2.5 it is a point); how it stands there is kept for its colour. */
+  small: (world: World | null | undefined, view: Pick<GlobeView, 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'palette'>) => boolean;
+  /** ...and a point's colour: the mean of that ball's lit half, as it stands now. Null: another world's. */
+  ink: (world: World | null | undefined) => number | null;
   /** The picture with its land onto the canvas. 'old': put it there as ever; 'again': the card failed under a picture that has no ground, so it is drawn once more with today's. */
   show: (context: OffscreenCanvasRenderingContext2D, image: ImageData) => 'shown' | 'old' | 'again';
 };

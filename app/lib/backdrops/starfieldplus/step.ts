@@ -5,7 +5,7 @@ import { FULL_LEVEL, loudness } from './music';
 import { skyAir } from './edits';
 import { STEPS_A_FRAME_OMEGA, WEATHER, stepSharedWeather, stepWeather } from './climate';
 import { deckEase } from './giants';
-import { terrainWorld, timeEase } from './terrain';
+import { awayOf, terrainWorld } from './terrain';
 import { rollCamera, rollOf } from './portrait';
 import { stepMoments } from './moments';
 import { type Vec, placeOnOrbit } from './universe';
@@ -23,7 +23,7 @@ import { CLICK, clickSky, dragStep, panOpen } from './hands-picks';
 import { LOOP, placeCamera } from './new-stars';
 import { ALL_ROUND, DRIFT_SWELL, MOST_STARS, type StarState, type Visit, num, rushMode, simTime, sunTop, timeStands, warpOf, worldClock, airClock } from './state';
 import { fly } from './step-fly';
-import { terrainAway, terrainCanFollow } from './step-ground';
+import { groundEase, terrainAway, terrainCanFollow } from './step-ground';
 import { visitStep } from './step-visit';
 import { galaxyCamera, setGalaxyCamera, syncRuler, visitTarget } from './whereabouts';
 
@@ -82,9 +82,9 @@ const SANDBOX_MOST_STEP = 3 / 60;
 
 /** How slow time runs where the camera is now: TERRAIN's ease, raised to the planet's own power (`slowing`); 1 from the orbit out. */
 function easeNow(state: StarState): number {
-  const away = terrainAway(state);
+  const terrain = state.visit?.terrain ?? null;
   // (Over a world with no ground, `giants.ts`: its own slowing, from SKYLINE down.)
-  return away === null ? deckEase(state.visit?.deck) : Math.pow(timeEase(away), state.visit?.terrain?.slowing ?? 1);
+  return terrain === null ? deckEase(state.visit?.deck) : groundEase(terrain, awayOf(terrain.c));
 }
 
 /**

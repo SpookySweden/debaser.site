@@ -1887,6 +1887,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
 function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
   ts.frame += 1;
   const frame = ts.frame;
+  // (A WORLD FROM AFAR: with that key, whoever draws a world near says how it looks from afar.)
+  if (LAND.hand !== null && !warming && LAND.hand.afar(w, now, pixels, width, height)) return { cells: 0, baked: 0, tiles: 0, wanted: 0, deepest: 0, near: false };
   // (FLY THE LAND: null but with its key: how far the camera is lifted where the card draws the ground, and here only the sky is.)
   const lift = LAND.hand === null || warming ? null : LAND.hand.takes(w, now, width, height);
   const seen = seenOf(ts, w, now);
@@ -4990,6 +4992,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
               cells += 1;
               general(x, y, s00, (x - xs) / SN, fv);
             }
+            // (FLY THE LAND: whatever the card should leave uncovered under one is air, never space.)
+            else if (lift !== null && skyIn > 0) pixels[y * width + x] = skyLow;
           }
         }
         if (sky !== 0) {

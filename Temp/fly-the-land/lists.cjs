@@ -6,7 +6,10 @@ function asBench() { const b = fs.readFileSync(FROM), n = b.readUInt32LE(0), h =
 async function squares(page) {
   const { UNPACK } = require('../round-ground/pack.cjs'); await page.evaluate((t) => { window.eval(`${t}; window.unpackOne = unpack; window.OF = [];`); }, UNPACK);
   for (const f of ['ball', 'far', 'middle', 'low', 'near']) { const b = fs.readFileSync(path.join(path.dirname(FROM), `${f}.bin`)), n = b.readUInt32LE(0); await page.evaluate(async ([h, t]) => { window.OF.push(await window.unpackOne(h, t)); }, [JSON.parse(b.subarray(4, 4 + n)).heads, b.subarray(4 + n).toString('base64')]); }
-  await page.evaluate(() => { const own = source.get; source.get = (l, f, i, j) => { if (l > 8) return own(l, f, i, j); for (const get of window.OF) { const s = get(ROUND.nameOf(l, f, i, j)); if (s) return s; } return null; }; source.ask = () => {}; });
+  // (A WORLD FROM AFAR: levels 0 to 3 are a map in the page, so here too, its inks and rivers told by the bench's own shares.)
+  const names = ['ball', 'far'].flatMap((f) => { const b = fs.readFileSync(path.join(path.dirname(FROM), `${f}.bin`)); return JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0))).heads.map((h) => h[0]); }).filter((n) => +n[0] < 4);
+  await page.evaluate(async (all) => { window.INKS = new Map(await Promise.all(all.map(async (n) => [n, { paper: new Uint8Array(await (await fetch(`/p/${n}`)).arrayBuffer()), courses: new Float32Array(await (await fetch(`/r/${n}`)).arrayBuffer()) }]))); }, names);
+  await page.evaluate(() => { const own = source.get; source.get = (l, f, i, j) => { if (l > 8) return own(l, f, i, j); for (const get of window.OF) { const n = ROUND.nameOf(l, f, i, j), s = get(n); if (s) { if (l < 4 && window.INKS.has(n)) Object.assign(s, window.INKS.get(n)); return s; } } return null; }; source.ask = () => {}; });
 }
 module.exports = { asBench, squares };
 if (require.main === module) asBench();

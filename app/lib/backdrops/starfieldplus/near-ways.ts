@@ -10,6 +10,8 @@ export const NEAR_WAYS = {
   light: true,
   /** 2: the galaxy one is in as the band of a night sky, all round. */
   band: true,
+  /** 2: ...and it comes in by just so much as the galaxy's own drawing goes, some rolls before the gulf: no dark roll between the two. */
+  seam: true,
   /** 2: the suns that pass on the way through the gulf. */
   pass: true,
   /** 5: where nothing is near a roll carries farther. (No hand has tried it yet.) */
@@ -20,4 +22,4 @@ export const NEAR_WAYS = {
   dust: true,
 };
 /** Whether a part of it is on. */
-export const nearly = (part: 'way' | 'light' | 'band' | 'pass' | 'dust' | 'colour' | 'long'): boolean => NEAR_WAYS.on && NEAR_WAYS[part];
+export const nearly = (part: 'way' | 'light' | 'band' | 'pass' | 'dust' | 'colour' | 'long' | 'seam'): boolean => NEAR_WAYS.on && NEAR_WAYS[part];
