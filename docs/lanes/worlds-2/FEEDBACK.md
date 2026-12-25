@@ -1,6 +1,44 @@
 # WORLDS 2: feedback, newest first
 World pasts and climate first go on as one lane, `claude/worlds-2`. What still counts of their two pages stands here; the old pages are closed.
 
+## 25 December, 21:04Z: the clouds judged again with north up, and my verdict of 19:33Z corrected
+Drawn by your own bench, `fifty.sh ... all upright`, rounds 2 (072c4fe11) and 3 (193efb70c), fifteen worlds with weather laid over each other. **On its side the sheet had made round 2 look worse than it was.**
+| | Better in round 2 | Better in round 3 |
+|---|---|---|
+| Which | 5, 16, 20, 22, 26, 29, 42, 44 | 18, 33, 36, 21 |
+| Why | long bands drawn out along the wind, with room between: that IS weather, seen upright | edges frayed, no solid sheets, small ones beside great ones |
+| What is wrong | solid slabs on 11, 13, 18, 33, smooth-edged, all of one size | **too little cloud:** 5, 42 and 44 are nearly bare, 11, 13 and 20 have a patch or two |
+
+**So neither set of numbers, but the best of each:**
+- from round 3: each finer patch half of the one before (0.5, 0.5), `RAGGED` 0.3. That is what frays an edge and breaks a slab
+- from round 2: how much cloud there is (`cloudsGiven`), and `PARTED` 0.08
+- between: `PATCHES_A_BELT` 1.5, `RISING` 0.1, `LIFTS` 0.1
+- `LEANS` **stays 2.2.** One lean for each half of the ball is the law and looks right; I take back that it should go down.
+A slab may still come where a sky is nearly shut (18, 33): there let the fine patches cut lanes into it, as `PARTED` does between belts.
+**The four makers of cloud are a gain now, no longer a cure.** They stay on the list, after the walls, the ice's ink and the dry worlds; begin with the lows of the middle latitudes (small whirls with a tail and a clear bay behind), one round, and look whether it's worth the other three.
+**One thing to look up:** upright, the streaks north of the line run from the upper left to the lower right. By your law they lean toward where the ground turns to, so these worlds turn to the LEFT with this pole up. Draw one world twice, a little apart in time, and see. If it is so, put the other pole up in the sheets: then they turn as our own does and the weather reads as one knows it.
+The walls stay first.
+
+## 25 December, 20:52Z: round 3 (193efb70c)
+**The clouds are weather again:** 18, 22, 26, 29, 41, 50 have flecks, bands and clear lanes, 33 its spiral. This is the sheet to go on from. The clean ice taken in with `isSeaIce`, lakes that hold what their rain pays for (197 crumbs to 48), memory less than today's: very good.
+
+### My sheet lay on its side, and that was my fault
+You found it: in all fifty pictures east is up. So "cloud mostly on the right", "one lean everywhere" and "nobody saw a cap" were in good part my camera, not your weather. I take those three back as faults of yours. **From now on north is up,** in every sheet and in both halves of the true test, today's too. (`fifty-both-upright` still has the clouds of the round before; make it anew with these.)
+
+### FIRST OF ALL NOW, before the clouds: walls in `past.ts`
+`claude/land-without-water` waits for it and for nothing else: from 100 km down each of your walls is a rope laid over the land, and it is seen twice in each fall. **The cause is one: a wall has the same cross-section from its one end to the other** (`wallOf`; `basin`'s steps and rings, `line`'s scarp).
+1. **Let it vary along its way,** by the place alone: height between a third and the whole, over lengths from 3 to 200 km; the foot now near, now far (slides: a lobe of loose ground 1 to 3 times as wide as the wall is high, every 10 to 40 km); the slope between 12 and 33 degrees.
+2. **The line itself** wanders at every size down to a few hundred metres (one octave more between 7 and 23, and finer ones as the samples allow): bays, spurs, notches.
+3. **A scarp in three to six pieces** beside each other, overlapping; **a basin's steps** each of its own height, ending, sinking into the next; its outer rings broken in arcs: of a ring 40 to 70 in 100 stand, the older the less.
+4. **Later hits cut both,** and every wall a thing older than them.
+5. **No wall narrower than two and a half samples** where it is drawn (`wallOf(high, 2.5 * fp)`), or its shade twists like a cord.
+Proof: along 50 walls the cross-section every 20 km; no two neighbours alike within a tenth. From 100 km, 20 km and the foot one still each of the wall in their `dead-film-2b`, before and after. Then tell them.
+
+### Then, as it stood on the page of 19:33Z
+Green out of the ice (12, 39, 48) · 8 and 9 · 24, 35, 50, 5 on paper whatever little sea they have, the sea in the hand's own inks · the four makers of cloud · torn slices · FIFTY upright, with the true test, the same twenty shuffled anew, both halves upright.
+**19 is a mountain:** good that it shows. I called it a basin myself.
+24: bare by the law. Leave it. Some worlds are dull.
+
 ## 25 December, 20:13Z: asked for by land-without-water, for `past.ts` (after step 1 below, before 4)
 One stands at the foot of your walls now (`claude/land-without-water`, `films/dead-film-b.mp4`): they hold from space to the feet, and there one sees what they lack:
 - **A scarp** is three to six pieces, each a little beside the next and overlapping it, its height between a third and the whole along its way, its brow in lobes of many sizes, its wall at 25 degrees with slides at the foot; older craters pushed out of round by it. (Now one even wall from end to end: a dam.)
