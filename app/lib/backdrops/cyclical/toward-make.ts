@@ -4,6 +4,7 @@ import { gasInto, hazeOver, hazeSeen, risen, type HaloEye } from './toward-draw'
 import { edgeOf, HALO, haloOf, wideOf as haloWide, type Galaxy, type Halo } from './toward-halo';
 import { HAZE, hazeOf, matterOf, type Haze } from './toward-haze';
 import { EVEN, MAP_WIDE, pullOf } from './toward-pull';
+import { bentLeaf, type Level } from './under-bend';
 import type { UnderCloth } from './under-hairs';
 import { wideOf } from './web-hairs';
 import { leavesOf, rankOf, type Leaf } from './web-leaves';
@@ -31,6 +32,8 @@ export const CLOTH = { cold: HAZE.half, rim: HALO.rim };
 export const MADE_OF: { now: Work | null } = { now: null };
 type Work = { key: string; near: Run | null; ground: { coarse: Ground | null; fine: Ground } | null; /** The coarser cloth's run, when it is wanted. */ coarser: (() => { ground: Ground; leaves: Leaf[] }) | null; leaves: { k: 4 | 5; leaf: Leaf; first: boolean }[]; phase: 1 | 2; dealt: 0 | 1 | 2; many: Record<4 | 5, number>; /** Both in one kernel, which goes with them once the row is whole. */ held: Record<4 | 5, Held>; joined: boolean; /** The run's matter to the leaves'. */ evens: number; /** The finer cloth's leaves, till its matter is dealt out. */ woven: Pick<Woven, 'kept' | 'step' | 'stands' | 'wide'>[]; halo: Halo | null; haze: Haze | null; made: Set<number>; told: boolean };
 
+/** THE MAP'S BEND, as the web under the map is laid by it: the levels, and where they take the galaxy's own piece of cloth. (`under-hairs.ts` has to hand it over; until it does the cloth here lies unbent, a few cells beside the map's.) */
+type Bent = { levels?: readonly Level[]; to?: readonly [number, number, number] };
 /** The finer cloth is whole within so much of its picture. */
 const BALL = 0.6;
 /** A picture so narrow that the finer cloth fills it. */
@@ -38,6 +41,7 @@ const aloneAt = (wide: number, { off, w }: TowardAsked): boolean => wide * (wide
 /** `asked` null: nobody is on the way any more; all of it is let go. */
 export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked | null) => TowardStep {
   let work: Work | null = null;
+  let bend: { levels: readonly Level[]; to: readonly [number, number, number] } | null = null;
   /** One for the whole row: each picture begins in it as in a new one. */
   let caster: Caster | null = null;
   const free = (): void => {
@@ -61,6 +65,8 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked 
       // (Of the moment it was asked for: without the step the chain runs on.)
       const gs = had.gs.slice(0, had.steps + 1);
       const { law, at } = had;
+      const { levels, to } = had as Bent;
+      bend = levels === undefined || to === undefined ? null : { levels: levels.slice(), to };
       const mesh = [STATIONS.mesh, STATIONS.mesh, STATIONS.mesh] as const;
       const { pull } = law;
       law.pull = pullOf(at, asked.galaxy.suns, asked.scale, gs[gs.length - 1]);
@@ -97,7 +103,14 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked 
       const room = threadRoom();
       const ground = its.ground as NonNullable<Work['ground']>;
       const come: Woven[] = [];
-      gathered(room, k === 5 ? ground.fine : (ground.coarse as Ground), next.map(({ leaf }) => leaf), (sheet) => void come.push(partsOf(room, sheet, its.many[k], true)));
+      gathered(room, k === 5 ? ground.fine : (ground.coarse as Ground), next.map(({ leaf }) => leaf), (sheet) => {
+        // (One cloth, one bend: a strand of it lies where the map's own web has it.)
+        if (bend !== null) {
+          bentLeaf(bend.levels, sheet.at, sheet.middle, bend.to, sheet.wide);
+          sheet.middle = bend.to;
+        }
+        come.push(partsOf(room, sheet, its.many[k], true));
+      });
       // (They stay in the same kernel: laid there when what they were made in has been given back.)
       for (const woven of come) {
         holdLeaf(its.held[k], woven);
