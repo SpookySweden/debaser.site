@@ -8,7 +8,7 @@ import { CORE, EDGE, FACES, RADIUS, SIDE, dot, nameOf, type Square, type Three }
 
 export const SHADED = 1.88, LIT = 1.1;
 export const GOLD = 0.4;
-/** Places asked, how far round the eye they lie (metres), how many of them in a picture; seconds the eye takes. */
+/** Places asked, how far round the eye they lie (metres; from higher up as far as it is high), how many of them in a picture; seconds the eye takes. */
 const PLACES = 16, ROUND = 500, TURN = 2, SECONDS = 1;
 /** The levels a walk reads its heights from: near the place, and farther along. */
 const CLOSE = [6, 5, 4, 3] as const, ALONG = [5, 4, 3] as const;
@@ -26,9 +26,9 @@ export function groundAt(get: Get, p: Three, levels: readonly number[]): number 
   return null;
 }
 /** Does the land take the sun from a man's height over that place (a unit way)? `sun`: toward it, in the ball's ways. */
-export function inShade(get: Get, p: Three, sun: Three): boolean | null {
-  const h = groundAt(get, p, CLOSE); if (h === null) return null; const r = RADIUS + h + 2, q: Three = [0, 0, 0];
-  for (let s = 60; s < 24_000; s *= 1.22) { for (let c = 0; c < 3; c += 1) q[c] = p[c] * r + sun[c] * s; const l = Math.sqrt(dot(q, q)), g = groundAt(get, q, s < 700 ? CLOSE : ALONG); if (g !== null && g > l - RADIUS) return true; if (l - RADIUS > 9000) break; }
+export function inShade(get: Get, p: Three, sun: Three, tall = 1): boolean | null {
+  const h = groundAt(get, p, CLOSE); if (h === null) return null; const r = RADIUS + h * tall + 2, q: Three = [0, 0, 0];
+  for (let s = 60; s < 24_000; s *= 1.22) { for (let c = 0; c < 3; c += 1) q[c] = p[c] * r + sun[c] * s; const l = Math.sqrt(dot(q, q)), g = groundAt(get, q, s < 700 ? CLOSE : ALONG); if (g !== null && g * tall > l - RADIUS) return true; if (l - RADIUS > 9000 * tall) break; }
   return false;
 }
 
@@ -39,9 +39,9 @@ export class Opening {
   share = 0;
   private readonly dark = new Float32Array(PLACES); private next = 0; private begun = false;
   /** One picture's share: `at` the eye (metres from the world's middle), `dt` seconds since the last. */
-  step(get: Get, at: Three, sun: Three, dt: number): void {
+  step(get: Get, at: Three, sun: Three, dt: number, up = 0, tall = 1): void {
     const l = Math.hypot(at[0], at[2]) || 1e-9, r = Math.sqrt(dot(at, at)), e: Three = [at[2] / l, 0, -at[0] / l], u: Three = [at[0] / r, at[1] / r, at[2] / r], n: Three = [u[1] * e[2], u[2] * e[0] - u[0] * e[2], -u[1] * e[0]], turn = this.begun ? TURN : PLACES; let some = false;
-    for (let k = 0; k < turn; k += 1) { const w = this.next, a = w * 2.399963, d = (ROUND * Math.sqrt((w + 0.5) / PLACES)) / RADIUS, x = d * Math.cos(a), y = d * Math.sin(a), s = inShade(get, [u[0] + x * e[0] + y * n[0], u[1] + y * n[1], u[2] + x * e[2] + y * n[2]].map((v) => v / Math.sqrt(1 + d * d)) as Three, sun); this.next = (w + 1) % PLACES; if (s === null) continue; some = true; this.dark[w] = s ? 1 : 0; }
+    for (let k = 0; k < turn; k += 1) { const w = this.next, a = w * 2.399963, d = (Math.max(ROUND, up) * Math.sqrt((w + 0.5) / PLACES)) / RADIUS, x = d * Math.cos(a), y = d * Math.sin(a), s = inShade(get, [u[0] + x * e[0] + y * n[0], u[1] + y * n[1], u[2] + x * e[2] + y * n[2]].map((v) => v / Math.sqrt(1 + d * d)) as Three, sun, tall); this.next = (w + 1) % PLACES; if (s === null) continue; some = true; this.dark[w] = s ? 1 : 0; }
     if (!some && !this.begun) return; let sum = 0; for (const v of this.dark) sum += v; this.share = sum / PLACES;
     // (Under the ground's edge the sun has set for everybody: what the eye does at night isn't told here.)
     const day = Math.min(1, Math.max(0, (dot(sun, u) + 0.12) / 0.1)), want = 1 + (LIT - 1 + (SHADED - LIT) * this.share) * day; if (!this.begun) { this.begun = true; this.now = want; return; }
