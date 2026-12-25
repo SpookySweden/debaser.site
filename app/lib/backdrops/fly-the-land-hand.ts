@@ -20,7 +20,7 @@ import { WaterThread, type Thread } from './starfieldplus/terrain/round/water-he
 export const REACH = 6000;
 /** ...and up to how high it can still take back and hurry time, where there is a rock or a pit: a lake is seen on the map, and may go from there. */
 const SEES = 40_000;
-const RESTS = 0.35, STILL = 0.04;
+const RESTS = 0.35, STILL = 0.08;
 /** A rock's half width against how high one is. */
 const WIDE = 0.4;
 /** TIME RUNS FASTER, the longer the key is held: an hour in a second at first (`hand-keys.ts`), twice as much each second, eight days a second at the most. A valley fills in some ten seconds so, and its first water is still seen to come. */
@@ -87,7 +87,7 @@ export class LandKeys {
   /** How much higher than the bare land one stands at a place (a unit way) for what hands have done there: on a rock, on a lake's water, in a pit. */
   over(p: Three, raw: Source): number {
     const hand = this.keys === null ? null : (this.round?.hand ?? null); if (hand === null || (hand.strokes.length === 0 && hand.live === null)) return 0; const [e, n, u] = hand.frame, k = dot(p, u); if (k <= 0.5) return 0;
-    const x = (dot(p, e) / k) * RADIUS, y = (dot(p, n) / k) * RADIUS, g = hand.heightAt(x, y, (l, f, i, j) => (l > 8 ? null : raw.get(l, f, i, j))); if (g === null) return 0; let z = g.z; const v = hand.live, high = this.keys?.rises ?? 0;
+    const x = (dot(p, e) / k) * RADIUS, y = (dot(p, n) / k) * RADIUS, g = hand.heightAt(x, y, (l, f, i, j) => (l > 8 ? null : raw.get(l, f, i, j)), 2); if (g === null) return 0; let z = g.z; const v = hand.live, high = this.keys?.rises ?? 0;
     if (v !== null) z += rockAt(x - v.x, y - v.y, v.r, high, seedOf(v.x, v.y), 0);
     const T = hand.lakes?.table ?? null; if (T !== null && hand.lakes !== null) for (let m = 0; m < T.at.length; m += 1) { const [x0, y0, one] = T.at[m], c = Math.floor((x - x0) / one), r = Math.floor((y - y0) / one); if (c < 0 || r < 0 || c >= CELLS || r >= CELLS) continue; const o = (r * CELLS + c) * 4, from = T.maps[m][o], id = T.maps[m][o + 1] % AWAKE; if (from < 1e8 && hand.lakes.list[id] !== undefined) { const { level } = hand.lakes.stands(id); if (level > from) z = Math.max(z, level); } break; }
     return z - g.was;

@@ -185,11 +185,11 @@ export class Hand {
   private dt = 0;
   go(dt: number): void { if (this.owes !== null) { const { x, y, r } = this.owes; this.owes = null; this.throws(x, y, r); } if (this.part < THROWN.length) { const [x, y, r] = this.thrown; this.moved.push([x, y, r, THROWN[this.part]]); this.part += 1; if (this.part === THROWN.length && this.more) { this.part = 0; this.more = false; } } this.dt += dt; this.pool?.go(dt); if (this.fell !== null && this.fell.go(dt, this.moved)) this.fresh = true; }
   /**
-   * How high the land lies at a place, everything dug: out of the finest squares that are always told alike (10 cm a sample), or, until those are here, out of coarser ones. The same number for everybody.
+   * How high the land lies at a place, everything dug: out of the finest squares that are always told alike (10 cm a sample), or, until those are here, out of coarser ones, down to `least`. The same number for everybody.
    */
-  heightAt(x: number, y: number, raw: Get): { z: number; was: number; fine: boolean } | null {
+  heightAt(x: number, y: number, raw: Get, least = COARSEST): { z: number; was: number; fine: boolean } | null {
     const [e, n, u] = this.F, v: Three = [0, 1, 2].map((c) => u[c] + (x * e[c] + y * n[c]) / RADIUS) as Three; let f = 0, top = -1; FACES.forEach((F, k) => { const d = dot(v, F); if (d > top) { top = d; f = k; } }); const F = FACES[f], a = ((v[0] * F[3] + v[1] * F[4] + v[2] * F[5]) / top + 1) / 2, b = ((v[0] * F[6] + v[1] * F[7] + v[2] * F[8]) / top + 1) / 2;
-    for (let l = 10; l >= COARSEST; l -= 1) { const t = 4 ** l, i = Math.floor(a * t), j = Math.floor(b * t), S = raw(l, f, i, j); if (S === null) continue; const p = (a * t - i) * CORE + EDGE, q = (b * t - j) * CORE + EDGE, c = Math.floor(p), r = Math.floor(q), s = p - c, w = q - r, k = r * SIDE + c, h = S.h; let z = (h[k] * (1 - s) + h[k + 1] * s) * (1 - w) + (h[k + SIDE] * (1 - s) + h[k + SIDE + 1] * s) * w; const was = z;
+    for (let l = 10; l >= least; l -= 1) { const t = 4 ** l, i = Math.floor(a * t), j = Math.floor(b * t), S = raw(l, f, i, j); if (S === null) continue; const p = (a * t - i) * CORE + EDGE, q = (b * t - j) * CORE + EDGE, c = Math.floor(p), r = Math.floor(q), s = p - c, w = q - r, k = r * SIDE + c, h = S.h; let z = (h[k] * (1 - s) + h[k + 1] * s) * (1 - w) + (h[k + SIDE] * (1 - s) + h[k + SIDE + 1] * s) * w; const was = z;
       for (const g of this.net.get(Math.floor(x / NET) * 1048576 + Math.floor(y / NET)) ?? []) { const o = this.strokes[g]; if (o.rock === true) { z += rockAt(x - o.x, y - o.y, o.r, -o.deep, seedOf(o.x, o.y), 0); continue; } const m = 1 - ((x - o.x) ** 2 + (y - o.y) ** 2) / (o.r * o.r); if (m > 0) z -= o.deep * m * m; } return { z, was, fine: l === 10 }; }
     return null;
   }
