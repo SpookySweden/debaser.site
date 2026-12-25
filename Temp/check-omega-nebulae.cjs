@@ -1,6 +1,6 @@
 /*
  * NEBULAE (starfieldplus/nebula, cyclical/nebula-deal): lit only by suns that are there, cut by the suns that made them, there when the galaxy says.
- *   node Temp/check-omega-nebulae.cjs [--plant hollow|fizz|guess|light|shadow|early|lives|gas|rolled|short|flood|smother|near|page|mixed|smeared|lumps|stones|wall|crumbs|rows|bare]    each plant must turn it red
+ *   node Temp/check-omega-nebulae.cjs [--plant hollow|fizz|guess|light|shadow|early|lives|gas|rolled|short|flood|smother|near|page|mixed|smeared|lumps|stones|wall|crumbs|rows|bare|ball|flat]    each plant must turn it red
  */
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const { loader } = require('./SPLIT-OMEGA/same-sky.cjs');
@@ -27,6 +27,8 @@ const PLANTS = {
   page: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const second = onPage(mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES), ground)', 'const second = mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES)'],
   rows: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const scattered = how.scattered === true;', 'const scattered = false;'],
   bare: ['app/lib/backdrops/starfieldplus/nebula/march.ts', 'SKYLIT = { much: 2000,', 'SKYLIT = { much: 0,'],
+  ball: ['app/lib/backdrops/starfieldplus/nebula/march.ts', '  left: 0.09,', '  left: 1,'],
+  flat: ['app/lib/backdrops/starfieldplus/nebula/march.ts', 'sided: 1.6 }', 'sided: 0 }'],
   crumbs: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'jitter: 0 }', 'jitter: 0.4 }'],
   early: ['app/lib/backdrops/cyclical/nebula-deal.ts', 'if (f < m.from || f >= m.to) continue;', 'if (f >= m.to) continue;'],
 };
@@ -106,7 +108,8 @@ for (const [x, y, z] of [[0, 0.1, 0], [0.35, 0.2, -0.2], [-0.4, -0.1, 0.3]]) {
   // The gas close by counts for little: the same lamp-lit gas a hair from the eye and far from it.
   const thin = V.finish(M.makeNebula({ kind: 'birth', seed: 3, along: 0.5, lamps: [lamp(0.12, 0.2, 0, 0.95)], side })); V.finish(V.lightVolume(thin, 0.4));
   const dustOver = (z) => { let sum = 0; for (let i = -10; i <= 10; i += 1) for (let j = -10; j <= 10; j += 1) { K.look(thin, [true], i / 14, j / 14, z, 0, 0, 1, 0.5, told); sum += sumOf((s) => s.dust); } return sum; };
-  const [close, away] = [dustOver(-1), dustOver(-6)]; ok(close < away * 0.93 && close > away * 0.2, `the same lines through it, begun at its skin and six sizes off: the first count ${((100 * close) / away).toFixed(0)}% of the second`);
+  // (Of the same dust: from outside only what the front sweeps up is whole, `LOOK.left`, 2026-12-24, so that is laid aside here.)
+  const kept = K.LOOK.left; K.LOOK.left = 1; const [close, away] = [dustOver(-1), dustOver(-6)]; K.LOOK.left = kept; ok(close < away * 0.93 && close > away * 0.2, `the same lines through it, begun at its skin and six sizes off: the first count ${((100 * close) / away).toFixed(0)}% of the second`);
 }
 { // NEBULA LOOK (Luke, 2026-12-23: "it is a bit fizzled and messy"): the gas itself glows, all through its hollow; clear steps of tone; and what is not looked at is guessed only where it may be.
   const KP = L.of('starfieldplus/nebula/kept.ts'), LY = L.of('seeing/layers.ts'), E = L.of('engine.ts'), dye = require('./NEBULAE/png.cjs').dyes(), palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixel(...dye(n).map((q) => Math.round(q * 255)))])), inks = { eye: LY.eyeOf('natural', palette), ground: E.pixel(3, 7, 5), expose: 1 };
@@ -212,6 +215,17 @@ ok(!/palette|\bdye\b|pixel\(|LayerId|SEEING/.test(['volume', 'makers', 'march'].
   const [clean, all] = steps(make(3, 32), new Set()), [mixed] = steps(make(3, 32), new Set(Array.from({ length: all }, (_, n) => n + 1).filter((n) => n > all * 0.2 && n % 5 === 0)));
   let others = 0; for (let n = 0; n < clean.cells.length; n += 1) others += Number(clean.cells[n] !== mixed.cells[n]);
   ok(others === 0, `a cloud made in ${all} pieces with others made between them is the same cloud: ${others} of its ${clean.cells.length} numbers differ`); }
+{ // Balls: the nine star-birth clouds of ninety whose edge followed the ball they are worked out in the farthest round (`NEBULA-LOOK/round.cjs` finds them; 92 to 192 degrees till 2026-12-24).
+  const { rounds } = require('./NEBULA-LOOK/round.cjs'), nine = [3735289315, 2456422767, 3958421112, 158373195, 3162285829, 4185271762, 2276327990, 716225676, 1231335216], all = require('./NEBULAE/straight.cjs').deal().filter((c) => c.kind === 'birth').map((c, nth) => ({ ...c, nth }));
+  const found = rounds(L, nine.map((seed) => all.find((c) => c.seed === seed))).map((q) => q.hugs), most = Math.max(...found);
+  ok(most <= 100, `no cloud is a ball: of the nine roundest the edge lies along the ball for ${most} degrees at the most (100 allowed): ${found.join(', ')}`); }
+{ // A small dark cloud, from far off: a lit side and a shaded one, and neither the bare page.
+  const KP = L.of('starfieldplus/nebula/kept.ts'), LY = L.of('seeing/layers.ts'), palette = Object.fromEntries(L.of('engine.ts').DYES.map((name) => [name, 0xffffffff])), seen = KP.newSight(), inks = { eye: LY.eyeOf('natural', palette), ground: 0, expose: 1 }, got = [2952868236, 1312336701, 3340145153].map((seed) => {
+    const v = V.finish(M.makeNebula({ kind: 'dark', seed, along: 0.8, long: 2, thick: 0.5, dusty: 0.75, lamps: [], sky: [0.28, 0, 0, 5200, 1], side })), f = KP.outside(0, 0.6, -6.5, 40), sums = [[0, 0], [0, 0]]; V.finish(V.lightVolume(v, 0.03));
+    for (let j = 0; j < 40; j += 1) for (let i = 0; i < 40; i += 1) { const a = f.left + ((i + 0.5) / 40) * f.wide, b = f.low + ((j + 0.5) / 40) * f.high, u = 1 / Math.sqrt(1 + a * a + b * b), d = [(f.nx + f.rx * a + f.ux * b) * u, (f.ny + f.uy * b) * u, (f.nz + f.rz * a + f.uz * b) * u]; KP.sight([{ v, on: [], x: 0, y: 0.6, z: -6.5 }], ...d, 0.5, inks, 1, seen); if (seen.hides < 0.6) continue; const x = d[0] * -(0.6 * d[1] - 6.5 * d[2]); if (Math.abs(x) < 0.15) continue; const q = sums[x > 0 ? 1 : 0]; q[0] += seen.most; q[1] += 1; }
+    return sums.map(([s, n]) => (n < 8 ? NaN : s / n)); }).filter(([a, b]) => !Number.isNaN(a) && !Number.isNaN(b));
+  const least = Math.min(...got.map(([a, b]) => b / a)), dark = Math.min(...got.map(([a]) => a));
+  ok(got.length >= 2 && least > 1.2 && dark > 0.02, `a small dark cloud has a side toward the starlight: at least ${least.toFixed(2)} times as light as the other (1.2 asked), which is never less than ${(dark * 100).toFixed(1)}% of a full ink (2 asked; ${got.length} of three clouds with gas on both sides)`); }
 { // Cuts: ninety real star-birth clouds (`NEBULAE/deal.cjs` wrote them down), from three sides, by their dust and by their light. Ragged gas has a straight edge now and then by chance.
   const { measured, deal } = require('./NEBULAE/straight.cjs'), found = measured(L, deal().filter((c) => c.kind === 'birth')), shares = found.map((f) => f.share), over = (much) => shares.filter((s) => s > much).length;
   // (20 were allowed till NEBULA LOOK: its fine folds tear most cuts by themselves, so the same fault now makes 19 and none makes 11.)
