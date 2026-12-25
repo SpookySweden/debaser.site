@@ -35,6 +35,10 @@ begin
   update t.tally set n = n + 1;
 end $$;
 
+-- The project that had CHAT on before the change ran (twice): one #general, not two. Then out of the way.
+select t.says((select count(*) = 1 and bool_and(name = 'general') from public.project_channels where project = t.doc('early')), 'a project that already had CHAT on has its #general, once');
+delete from public.projects where id = t.doc('early');
+
 -- Three projects with CHAT on: private, members and everyone. The people are on the private one and the public one.
 insert into public.projects (id, name, owner, visibility, shelves) values
   (t.doc('private'), 'Private', t.id('owner'), 'private', '{chat,people}'),

@@ -1,6 +1,9 @@
 -- A project's CHAT (SPEC-new-projects.md: "its own discord server style chatroom"; the PROJECTS thinker's DESIGN.md, "Change C").
 -- Applied only after Luke's typed OK to this file and its dry run, with `npm run db:backup` first. Stands on change A
--- (20261224063129_member_projects.sql) and the moderation tables (20261120090000_moderation.sql). It does not need change B.
+-- (20261224063129_member_projects.sql) and the moderation tables (20261120090000_moderation.sql).
+--
+-- ORDER: run this only AFTER change B (20261225124232_project_documents.sql). This file is dated later, so change B pushed
+-- after it would be out of order for db:push. It uses nothing of change B.
 --
 -- What this adds, in plain words. Nothing existing is deleted or changed, but for one more kind of thing that can be reported:
 --   1. Channels, the lines said in them, and how far each person has read. A project with the CHAT shelf on always has a
@@ -225,6 +228,13 @@ revoke all on function public.projects_first_channel() from public, anon, authen
 drop trigger if exists projects_first_channel on public.projects;
 create trigger projects_first_channel after insert or update of shelves on public.projects
   for each row execute function public.projects_first_channel();
+
+-- A project that already had CHAT among its shelves: the trigger only sees shelves being written, so it is given its
+-- #general here. (Re-runnable: only where it has no channel.)
+insert into public.project_channels (project, name, line)
+select p.id, 'general', 'Anything about the project.'
+from public.projects p
+where 'chat' = any (p.shelves) and not exists (select 1 from public.project_channels c where c.project = p.id);
 
 -- 4. Rules -----------------------------------------------------------------------------------------------------------------
 

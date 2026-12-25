@@ -22,6 +22,8 @@ echo "create or replace function public.blocked_by_me(person uuid) returns boole
 grant execute on function public.blocked_by_me(uuid) to authenticated;
 revoke all on function public.file_report(uuid, text, text, text, text) from public, anon; grant execute on function public.file_report(uuid, text, text, text, text) to authenticated;" | db
 echo "select t.world();" | db
+# A project with CHAT already among its shelves before the change: it is given its #general by the change itself.
+echo "insert into public.projects (id, name, owner, visibility, shelves) values (t.doc('early'), 'Early', t.id('owner'), 'private', '{chat}');" | db
 shape() { show < Temp/db/project-docs-shape.sql; }
 shape > /tmp/shape.before
 db < $C
