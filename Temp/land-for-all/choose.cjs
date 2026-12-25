@@ -14,11 +14,11 @@ function suns(g, w, minutes) { const [a, b] = w.day.map((f) => f * minutes * 60)
 const lightAt = (ways, q) => { let day = 0, dim = 0; for (const s of ways) { const d = s[0] * q[0] + s[1] * q[1] + s[2] * q[2]; if (d > DAY) day += 1; if (d > LOW) dim += 1; } return { day: day / ways.length, dim: dim / ways.length }; };
 const lit = (ways) => (q) => { const l = lightAt(ways, q); return l.dim >= 0.52 && l.day >= 0.42 ? l.day : 0; };
 const key = (o) => `${o.g.seed}/${o.w.system}/${o.w.planet}`;
-function cheap(o, minutes) { const Q = require('./land.cjs'), l = Q.lib(), { w, land } = Q.begin(K.madeOf(o.w)), ways = suns(o.g, o.w, minutes), s = Q.stretches(l, land, w, { light: lit(ways) }); return { many: s.length, mountains: s.filter((v) => v.top >= MOUNTAINS).length, best: s.slice(0, 12).map(({ q, top, day }) => ({ q, top, day })) }; }
+function cheap(o, minutes) { const Q = require('./land.cjs'), l = Q.lib(), { w, land } = Q.begin(K.madeOf(o.w)), ways = suns(o.g, o.w, minutes), s = Q.stretches(l, land, w, { light: lit(ways) }); return { many: s.length, mountains: s.filter((v) => v.top >= MOUNTAINS).length, best: s.slice(0, 60).map(({ q, top, day }) => ({ q, top, day })) }; }
 function dear(o, minutes, best) {
   const Q = require('./land.cjs'), l = Q.lib(), { land } = Q.begin(K.madeOf(o.w)), ways = suns(o.g, o.w, minutes), tried = [], out = [];
-  // (Three river stretches, a hundred kilometres and more from one another.)
-  for (const v of best) { if (tried.length >= 3) break; if (tried.some((t) => Q.dot(t, v.q) > Math.cos(100 / 6371))) continue; tried.push(v.q); for (const b of Q.bank(l, land, v.q, { tries: 2 })) out.push(b); }
+  // (River stretches sixty kilometres and more from one another, till four banks are found that nothing speaks against.)
+  for (const v of best) { if (tried.length >= 8 || out.length >= 4) break; if (tried.some((t) => Q.dot(t, v.q) > Math.cos(60 / 6371))) continue; tried.push(v.q); for (const b of Q.bank(l, land, v.q, { tries: 5 })) out.push(b); }
   // (What is in sight from the bank itself is asked only of the best few: it costs most.)
   out.sort((a, b) => b.mark - a.mark); for (const b of out.slice(0, 3)) { const s = Q.sight(l, land, b), t = lightAt(ways, b.at), seen = Math.min(1, Math.max(0, s.top - s.middle) / 5) + (s.far >= 8000 ? 0.5 : 0); Object.assign(b, { sight: s, day: t.day, dim: t.dim, seen, all: b.mark + seen + 2 * (t.day - 0.5) + (b.top >= MOUNTAINS ? 1 : 0) }); }
   return out.filter((b) => b.all !== undefined && b.dim >= 0.5).sort((a, b) => b.all - a.all)[0] ?? null;

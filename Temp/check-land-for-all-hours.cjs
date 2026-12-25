@@ -2,12 +2,12 @@
  * LAND FOR EVERYBODY, THE WORLD OF THE HOUR (docs/lanes/land-for-all/BRIEF.md, step 1), held without a browser and without growing any land:
  *   body     in 48 universes of 48 (every chosen and every made one first, then the coming ones by dice) the body an entry names is the body in that universe's sky: found again by its patch from the dots of DETAIL low, medium and high, one galaxy seed, one system, one planet,
  *            one id and kind; and the World made of the entry's own numbers is the one the page itself makes there (globe.ts `terrainWorld`), number for number. Planted: the entry read one hour later; it must fail in all 48.
- *   landing  each landing that lies ready (`index.json` and its files): on the ball's ground as the files have it, a hand to three metres over the water of its river, which runs within its own width and some steps, not in the sea, and not in the dark for most of the time its sun shines.
+ *   landing  each landing that lies ready (`<n>.json` and its files): on the ball's ground as the files have it, a hand to three metres over the water of its river, which runs within its own width and some steps, not in the sea, and not in the dark for most of the time its sun shines.
  *   lengths  universe n is the same universe whether it lives 60 minutes or 10: the same galaxies, bodies and suns' lives by shares; only how far its worlds have turned differs.
- * node Temp/check-land-for-all-hours.cjs [--hours <folder with index.json>[,<folder>]] [--plants]
+ * node Temp/check-land-for-all-hours.cjs [--hours <folder with <n>.json in it>[,<folder>]] [--plants]
  */
 const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), LFA = path.join(__dirname, 'land-for-all'), K = require('./land-for-all/sky.cjs'), i0 = process.argv.indexOf('--hours');
-const FOLDERS = (i0 > 0 ? process.argv[i0 + 1].split(',') : [60, 10].map((m) => path.join(LFA, 'out/hours', String(m)))).filter((d) => fs.existsSync(path.join(d, 'index.json'))), CHOSEN = path.join(LFA, 'out/chosen'), t0 = Date.now(); let red = 0;
+const FOLDERS = (i0 > 0 ? process.argv[i0 + 1].split(',') : [60, 10].map((m) => path.join(LFA, 'out/hours', String(m)))).filter((d) => fs.existsSync(d)), CHOSEN = path.join(LFA, 'out/chosen'), t0 = Date.now(); let red = 0;
 const say = (ok, what) => { if (!ok) red += 1; console.log(ok ? 'ok  ' : 'FAIL', what); };
 const { terrainWorld, makeTerrainState } = K.of('starfieldplus/terrain/globe'), { makeWorld, worldBasics } = K.of('starfieldplus/terrain/planet');
 /** Everything a World is, as text: arrays by their numbers. */
@@ -23,7 +23,7 @@ function wrong(e, n, whole = true) {
   return '';
 }
 const read = (f) => { const b = fs.readFileSync(f), n = b.readUInt32LE(0); return { head: JSON.parse(b.subarray(4, 4 + n)), body: b.subarray(4 + n) }; };
-const ready = FOLDERS.flatMap((dir) => { const x = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'))); return x.worlds.map((e) => ({ dir: path.join(dir, String(e.n)), minutes: x.minutes, e })); });
+const ready = FOLDERS.flatMap((dir) => fs.readdirSync(dir).filter((f) => /^\d+\.json$/.test(f)).map((f) => { const e = JSON.parse(fs.readFileSync(path.join(dir, f))); return { dir: path.join(dir, String(e.n)), minutes: e.minutes, e }; }));
 { // body
   const list = new Map(); for (const { dir, minutes, e } of ready) list.set(`${minutes}/${e.n}`, { ...e, made: read(path.join(dir, 'small.bin')).head.place.world }); if (fs.existsSync(CHOSEN)) for (const f of fs.readdirSync(CHOSEN)) { const c = JSON.parse(fs.readFileSync(path.join(CHOSEN, f))); if (!list.has(`${c.minutes}/${c.n}`)) list.set(`${c.minutes}/${c.n}`, c); }
   const known = list.size; for (let n = K.Y.cycleAt(Date.now(), 60).n; list.size < 48; n += 1) { if (list.has(`60/${n}`)) continue; const g = K.galaxiesOf(n, 1 + (n % 7)).at(-1), w = K.worldsOf(g, false), one = w[(n * 7919) % w.length]; list.set(`60/${n}`, { n, patch: g.patch, galaxy: g.seed, system: one.system, planet: one.planet, id: one.seed, kind: one.kind, made: K.madeOf(one) }); }
