@@ -23,31 +23,17 @@ function crumbs(px, w = W, h = H) {
   return out;
 }
 const said = (name, c) => console.log(`${name}: ${c.cells} cells of torn bright rim, in ${c.runs} runs, the longest ${c.longest}`);
-/** The view of the ride at each of the moments, as `drawGas` was asked for it (`moments.cjs`'s ride). */
-function views(P, seconds, k = 7, p = 3) {
-  const { kit, world, WAY } = P, D = kit.of('starfieldplus', 'gas', 'draw.ts'), was = D.drawGas, want = seconds.map((s) => Math.round(s * 30)), out = [];
-  WAY.GAS_WAY.on = true;
-  const w = P.open(W, H), state = world.follow(w, k, p), px = new Uint32Array(W * H); let got = null;
-  P.ready(state, k, p); D.drawGas = (a, b, c, v, look, skin) => { got = { v: { ...v, frame: Array.from(v.frame) }, look, skin }; };
-  try {
-    for (let n = 0; n < 190; n += 1) { world.run(w, state, 1); P.draw(w, state, px); }
-    state.visit.zoom = 0.8; for (let n = 0; n < 60; n += 1) world.run(w, state, 1);
-    let next = 30;
-    for (let f = 0; f <= Math.max(...want); f += 1) {
-      const z = state.visit.zoom;
-      if (f < 400 && f >= next && z > 0.0062) { P.act(w, state, 'zoom-in'); next = f + (z > 0.05 ? 9 : 16); }
-      if (f >= 440 && f >= next && z < 0.78) { P.act(w, state, 'zoom-out'); next = f + (z > 0.03 ? 8 : 18); }
-      world.run(w, state, 2);
-      if (!want.includes(f)) continue;
-      P.draw(w, state, px); out.push({ at: f / 30, ...got });
-    }
-  } finally { D.drawGas = was; }
+/** The view of the film's ride (`ride.cjs`) at each of the moments, as `drawGas` was asked for it. */
+async function views(P, seconds) {
+  const D = P.kit.of('starfieldplus', 'gas', 'draw.ts'), was = D.drawGas, want = seconds.map((s) => Math.round(s * 30)), out = []; let got = null;
+  D.drawGas = (a, b, c, v, look, skin) => { got = { v: { ...v, frame: Array.from(v.frame) }, look, skin }; };
+  try { await require('./ride.cjs').ride(P, { to: Math.max(...want) + 1, draw: (f) => want.includes(f), see: (f) => { out.push({ at: f / 30, ...got }); } }); } finally { D.drawGas = was; }
   return out;
 }
-/** One such view, drawn still. (`goes` as high as it is: a ring is made for where the wheel takes the camera, and would be bent back to here.) */
+/** One such view, drawn still. */
 function stillOf(P, one) {
   const D = P.kit.of('starfieldplus', 'gas', 'draw.ts'), px = new Uint32Array(W * H).fill(P.kit.ground);
-  D.drawGas(px, W, H, { ...one.v, goes: one.v.height, still: true, clock: 0 }, one.look, one.skin, 1e9);
+  D.drawGas(px, W, H, { ...one.v, still: true, clock: 0 }, one.look, one.skin, 1e9);
   return px;
 }
 module.exports = { crumbs, views, stillOf, W, H };
@@ -55,8 +41,8 @@ if (require.main === module) (async () => {
   setTimeout(() => process.exit(3), 120_000).unref();
   const args = process.argv.slice(2);
   if (args[0] === '--of') { for (const f of args.slice(1)) { const b = fs.readFileSync(f); said(path.basename(f), crumbs(new Uint32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)))); } return; }
-  const P = require('./page.cjs'), [out, when = '7.4,10,12,13.5,15,18.2'] = args; fs.mkdirSync(out, { recursive: true });
-  for (const one of views(P, when.split(',').map(Number))) {
+  const P = require('./page.cjs'), [out, when = '7.4,9.8,12,13.5,15,17,18.2'] = args; fs.mkdirSync(out, { recursive: true });
+  for (const one of await views(P, when.split(',').map(Number))) {
     const px = stillOf(P, one), c = crumbs(px), name = `s${one.at.toFixed(1)}`; said(name, c);
     await P.K.png(px, W, H, path.join(out, `${name}.png`), 2);
     await P.K.png(px.map((v, i) => (c.mark[i] ? 0xff00ff00 : (v >>> 1) & 0x7f7f7f)), W, H, path.join(out, `${name}.marks.png`), 2);

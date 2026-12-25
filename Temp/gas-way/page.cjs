@@ -2,11 +2,13 @@
 const K = require('./kit.cjs'), world = require('../gasgiants/world.cjs');
 const { kit, ST, engine } = world;
 const LIVE = kit.of('starfieldplus', 'gas', 'live.ts'), HELP = kit.of('starfieldplus', 'gas', 'helper.ts'), WAY = kit.of('starfieldplus', 'gas', 'way.ts'), SEE = kit.of('seeing', 'looking.ts');
+// (Two helper threads for the near clouds, as a browser has: stand.cjs. --alone: none, the page makes them itself.)
+const stand = process.argv.includes('--alone') ? () => {} : require('./stand.cjs')(kit);
 const RO = kit.of('cyclical', 'readout.ts');
 /** The world's air put where the helper would put it (kept between runs in the temp folder). */
 function ready(state, k, p) { const one = LIVE.gasKnown(state.systems, k, p); HELP.keep(one.key, K.S.makeSkin(K.air(one.seed, one.turn), K.curlsOf())); return one; }
 function open(w, h, changes = {}) { return world.open(w, h, { colours: 'true', ...changes }); }
-function draw(w, state, px = new Uint32Array(w.w * w.h)) { SEE.seeThrough(w.values); try { px.fill(0); engine.render(state, w.values, px, kit.palette, w.env); } finally { SEE.seeThrough(null); } return px; }
+function draw(w, state, px = new Uint32Array(w.w * w.h)) { stand(state); SEE.seeThrough(w.values); try { px.fill(0); engine.render(state, w.values, px, kit.palette, w.env); } finally { SEE.seeThrough(null); } return px; }
 const act = (w, state, what) => engine.action(state, what, w.values, w.env);
 const line = (state) => { const s = LIVE.gasSaid(state); if (s === null) return null; const m = { 'gas-deck': s.deck, 'gas-km': s.km, 'gas-bar': s.bar, 'gas-warm': s.celsius }; return RO.gasLine((id) => m[id] ?? null); };
 module.exports = { K, kit, world, ST, engine, LIVE, HELP, WAY, open, ready, draw, act, line };

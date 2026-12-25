@@ -10,6 +10,8 @@ import { scratch } from '../draw-lists';
 import { drawGas, drawGasRing, type GasView } from './draw';
 import { type GasLook, dyedBy, gasOf } from './looks';
 import { skinOf } from './helper';
+import { zoomIn } from '../zoomfx';
+import { wakeRings } from './rings';
 import type { Skin } from './skin';
 import { DEEP, GAS_WAY, PAGE_LEAST, SHARE_LEAST, heightAt, ringPart, shareAt } from './way';
 
@@ -106,6 +108,8 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
     if (under.length < pixels.length) under = new Uint32Array(pixels.length);
     under.set(pixels);
   }
+  // (On the way down, well over them: the near clouds' threads are to know this world before they are asked.)
+  if (here.mine && !here.still && v.height < WAKES) wakeRings(skin);
   const ringed = v.ring === undefined || v.height < 0 ? 0 : ringPart(v.r); // (Under the tops the air hides it.)
   if (ringed > 0) drawGasRing(pixels, w, h, v, look, s.which[n], ringed);
   drawGas(pixels, w, h, v, look, skin, here.mine ? (v.height > 0.05 ? 80 : 32) : 16);
@@ -113,17 +117,23 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
   if (part < 1) for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (((x * 7 + y * 11 + ((x * y) & 5)) & 15) / 16 >= part) pixels[y * w + x] = under[y * w + x];
   return true;
 }
+/** How high over the tops the threads of the near clouds are woken (radii; the first is asked for from under 3.6 of the decks' depth). */
+const WAKES = DEEP * 7;
 function viewOf(w: number, h: number, state: StarState, here: GasHere): GasView {
   const s = scratch, { n, mine, focal } = here;
   let [cx, cy, r] = [s.sx[n], s.sy[n], s.rad[n]];
-  let height = Math.sqrt(1 + (focal / r) ** 2) - 1, goes: number | undefined;
+  let height = Math.sqrt(1 + (focal / r) ** 2) - 1, goes: number | undefined, later: GasView['later'];
   const low = mine ? state.visit?.under : undefined;
   if (low !== undefined && low < 0.1) {
     // Nearer than SKYLINE: the height is the way's own, and the disc's top edge stays where the page has it.
     height = low;
     // (`heightAt` turned round, the wheel's share of the way taken, and back.)
     const visit = state.visit;
-    if (visit !== null) goes = heightAt(shareAt(low) * (visit.zoom / Math.max(1e-9, visit.shown)));
+    if (visit !== null) {
+      const share = shareAt(low) / Math.max(1e-9, visit.shown), { zoom, shown, swing } = visit;
+      goes = heightAt(share * zoom);
+      later = (steps) => heightAt(share * zoomIn(zoom, shown, swing / 60, steps));
+    }
     const true_ = focal / Math.sqrt(Math.max(4e-5, (1 + low) ** 2 - 1));
     let [ex, ey] = [w / 2 - cx, h / 2 - cy];
     const el = Math.hypot(ex, ey) || 1;
@@ -156,7 +166,7 @@ function viewOf(w: number, h: number, state: StarState, here: GasHere): GasView 
   }
   const two = here.second;
   return {
-    cx, cy, r, height, focal, ...(goes === undefined ? {} : { goes }), lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame: here.frame, black: here.black, clock: here.clock, still: here.still,
+    cx, cy, r, height, focal, ...(goes === undefined ? {} : { goes }), ...(later === undefined ? {} : { later, now: Math.round(state.clock * 60) }), lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame: here.frame, black: here.black, clock: here.clock, still: here.still,
     sun: [1 - tint + (tint * sr) / most, 1 - tint + (tint * sg) / most, 1 - tint + (tint * sb) / most],
     ...(two === undefined ? {} : { two: { x: two.x, y: two.y, z: two.z, lit: two.lit2, sun: rgb(two.ink).map((c) => 0.5 + (0.5 * c) / 255) as [number, number, number] } }),
     ...(planet.ring ? { ring: [1.45, 2.3] as const, ringOf: s.which[n], sunWide: Math.min(0.05, Math.max(0.01, state.systems[s.system[n]].radius / planet.a)) } : {}), ...(moons.length > 0 ? { moons } : {}), ...(dye === undefined ? {} : { dye }),
