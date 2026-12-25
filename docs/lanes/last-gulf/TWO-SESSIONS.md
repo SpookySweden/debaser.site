@@ -16,3 +16,6 @@ The time in the first's comes from one look-up for 3 x 3 cells in windows over 4
 **Neither is at 16.7 ms everywhere,** and neither has been timed on the laptop. So this is not marked ready.
 
 **The bunch of dots at 25.1 to 25.8 s in the giant's film** was in today's half too, number for number (the galaxy's own grains coming back as one backs out of the hole; none of the gulf's are drawn there).
+
+## Added by the second session, after reading this
+The second's figures in the table were taken before its last commit. Since then: in windows of more than 150,000 cells (600 x 323) the gas is looked up for every second sample; the glow and the gas are laid by one rule (before, the whole sky changed its grain in one picture at 5.1 s of the spiral film); `REPORT.md`, stills and films are the second's own, of today. Its own timing at 600 x 323 is in the report: 3 and 4 of 340 pictures over 16.7 ms, today 4 and 6. **The two have not been timed against each other again**, and the first's look-up for 3 x 3 cells has not been taken over. Not on the laptop either.
