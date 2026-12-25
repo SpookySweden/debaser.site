@@ -66,7 +66,7 @@ assert.equal(registry.backdropDef('tile'), null, 'TILE has no settings, so no sw
 // ONE LOOK (Luke, 2026-12-12): THEME is no background's own setting any more: one preference, APPLY THEME TO BACKDROPS (theme-pref.ts),
 // is what every background's THEME reads. Nothing about THEME is stored per background, on this browser or in the account's row.
 const pref = load('lib/backdrops/theme-pref.js');
-assert.equal(pref.applyThemeToBackdrops(), true, 'the preference is on as it comes');
+assert.equal(pref.applyThemeToBackdrops(), false, 'the preference is off as it comes (Sweden\'s preferences, 2026-12-25)');
 store.setBackdropValues('fluid', { ...store.backdropValues('fluid'), theme: false });
 assert.equal(store.backdropValues('fluid').theme, true, 'a write of THEME off to one background moves nothing: it reads the preference');
 const kept = stored.get('debaser.site.backdrop.fluid.v1');

@@ -368,7 +368,10 @@ async function settings(page, change) {
     await key(page, 'MOVE RIGHT: COVER').click();
     await boardIs(page, 'LETTER', 'INK,COVER', '', 'the first tab moves COVER');
     await key(other, 'MOVE RIGHT: LETTER').click();
-    await boardIs(other, '', 'INK,COVER,LETTER', '', 'the second moves LETTER, and then reads both');
+    // Both cards were put just under INK, so they hold the same place, and the tie goes by the card's id (order.ts): either is first.
+    await other.waitForFunction(() => document.querySelectorAll('[data-lane="doing"] [data-card-title]').length === 3, undefined, { timeout: 30000 }).catch(() => {});
+    const both = (await boardNow(other)).doing;
+    assert.ok(['INK,COVER,LETTER', 'INK,LETTER,COVER'].includes(both), `the second moves LETTER, and then reads both (${both})`);
     assert.equal(await keptBoard(page), 'COVER:doing INK:doing LETTER:doing', 'both moves landed');
     await other.close();
     await at(page, '/projects/glass-comic/board');

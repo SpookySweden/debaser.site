@@ -76,10 +76,22 @@ async function setUp() {
   const signedIn = await api('/Users/AuthenticateByName', { Username: 'drive', Pw: 'drive-only' });
   token = signedIn.AccessToken;
   await api('/Library/VirtualFolders?name=Movies&collectionType=movies&refreshLibrary=true', { LibraryOptions: { PathInfos: [{ Path: '/media/movies' }] } });
+  // The first scan sometimes ends before the library it was asked for is there (2026-12-25, twice on the fleet), so it is asked again
+  // every 20 seconds; what the library held is said if the film never comes.
+  let held = 'nothing';
+  let asked = Date.now();
   const film = await until('the film in the library', async () => {
     const found = await api(`/Items?Recursive=true&IncludeItemTypes=Movie&userId=${signedIn.User.Id}&Fields=MediaStreams`);
     const one = found.Items[0];
-    return one && (one.MediaStreams ?? []).filter((stream) => stream.Type === 'Subtitle').length === 2 ? one : null;
+    held = one ? `${one.Name}: ${(one.MediaStreams ?? []).map((stream) => stream.Type).join(', ')}` : 'nothing';
+    if (one && (one.MediaStreams ?? []).filter((stream) => stream.Type === 'Subtitle').length === 2) return one;
+    if (Date.now() - asked > 20_000) {
+      asked = Date.now();
+      await api('/Library/Refresh', {});
+    }
+    return null;
+  }, 180).catch((error) => {
+    throw new Error(`${error.message}; the library held: ${held}`);
   });
   const server = await api('/System/Info/Public');
   return { itemId: film.Id, serverId: server.Id, userId: signedIn.User.Id, version: server.Version };

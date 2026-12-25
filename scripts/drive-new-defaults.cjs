@@ -1,6 +1,6 @@
 /*
  * R1201-34, everyone's starting look (Luke, 2026-12-01: "identify these preferances and default them for all users", then
- * "The look only" and "Everyone once"): TIGERBREAD CRUMB, LIQUID GLASS, STARFIELDPLUS. Driven on a LOCAL mock dev server only
+ * "The look only" and "Everyone once"): TIGERBREAD CRUMB, LIQUID GLASS, STARFIELDPLUS. Since 2026-12-25 OBSERVATORY, ORIGINAL, CYCLICAL OMEGA (Sweden's preferences). Driven on a LOCAL mock dev server only
  * (sign-in mock, Supabase address empty; live hosts blocked and counted). The mock's "database" is the browser's storage, so a
  * second machine is a second browser context handed the first one's rows.
  *
@@ -76,7 +76,7 @@ const check = (ok, what, detail = '') => {
   console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${what}${detail ? ` :: ${detail}` : ''}`);
 };
 
-const LOOK = { theme: 'tigerbread-crumb', constitution: 'glass', backdrop: 'starfieldplus' };
+const LOOK = { theme: 'observatory', constitution: 'original', backdrop: 'cyclical' };
 const KEYS = { theme: 'debaser.site.theme.v3', constitution: 'debaser.site.constitution.v2', backdrop: 'debaser.site.backdrop.v3' };
 const OLD = { 'debaser.site.theme.v2': 'sherbet-pink', 'debaser.site.constitution.v1': 'bevel', 'debaser.site.backdrop.v2': 'tile' };
 const ME = { id: 'look-me', name: 'LOOKREADER' };
@@ -165,7 +165,7 @@ async function fresh(browser) {
   await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
   await ready(page);
   const got = await look(page);
-  check(same(got, LOOK), 'a new browser opens in TIGERBREAD CRUMB, LIQUID GLASS and STARFIELDPLUS', JSON.stringify(got));
+  check(same(got, LOOK), 'a new browser opens in OBSERVATORY, ORIGINAL and CYCLICAL OMEGA', JSON.stringify(got));
   const stored = await storage(page, Object.values(KEYS));
   check(Object.values(stored).every((value) => value === null), 'and stores nothing for it: the look is the default, not a write', JSON.stringify(stored));
   await page.screenshot({ path: join(OUT, 'fresh-1366.png') });
@@ -176,8 +176,8 @@ async function fresh(browser) {
   await blocked.page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded', timeout: 180000 });
   await sleep(800);
   const first = await look(blocked.page);
-  check(first.theme === LOOK.theme && first.constitution === LOOK.constitution, 'before any script file runs, the page already wears CRUMB and GLASS', JSON.stringify(first));
-  check(first.backdrop === LOOK.backdrop, 'and names STARFIELDPLUS as the background', String(first.backdrop));
+  check(first.theme === LOOK.theme && first.constitution === LOOK.constitution, 'before any script file runs, the page already wears OBSERVATORY and ORIGINAL', JSON.stringify(first));
+  check(first.backdrop === LOOK.backdrop, 'and names CYCLICAL OMEGA as the background', String(first.backdrop));
   const ground = await blocked.page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   console.log(`  ..  first-paint ground: ${ground}`);
   await blocked.page.screenshot({ path: join(OUT, 'first-paint-1366.png') });
@@ -245,7 +245,7 @@ async function fit(browser) {
   await page.goto(`${BASE}/forum`, { waitUntil: 'domcontentloaded' });
   await ready(page);
   await openPreferences(page);
-  check((await look(page)).theme === LOOK.theme, 'in TIGERBREAD CRUMB, its family rows open');
+  check((await look(page)).theme === LOOK.theme, 'in OBSERVATORY, its family rows open');
   const m = await page.evaluate((sel) => {
     const win = document.querySelector(sel);
     const body = win.querySelector('.overflow-y-auto');
@@ -304,7 +304,7 @@ async function phone(browser) {
   await page.goto(`${BASE}/m`, { waitUntil: 'domcontentloaded' });
   await sleep(6000);
   const got = await page.evaluate(() => ({ theme: document.documentElement.dataset.theme, constitution: document.documentElement.dataset.constitution, wide: document.documentElement.scrollWidth, inner: innerWidth }));
-  check(got.theme === LOOK.theme, '/m opens in TIGERBREAD CRUMB', String(got.theme));
+  check(got.theme === LOOK.theme, '/m opens in OBSERVATORY', String(got.theme));
   console.log(`  ..  /m wears CONSTITUTION ${got.constitution}`);
   check(got.wide <= got.inner, 'and nothing scrolls sideways', `${got.wide} in ${got.inner}`);
   await page.screenshot({ path: join(OUT, 'phone-390.png') });
