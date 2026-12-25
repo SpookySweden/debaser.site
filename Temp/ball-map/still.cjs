@@ -2,7 +2,7 @@
 // PLANT='paper.ts|||from|||to&&&...' puts a change in, in memory. Views: eyes.cjs; `far`: the ball from its other side.
 const fs = require('node:fs'), path = require('node:path'), W = require('../round-ground/world.cjs'), { need } = require('../round-ground/need.cjs'), { stage } = require('../round-ground/stage.cjs'), { hour, behind } = require('../round-ground/hour.cjs'), { png } = require('../world-ladder/lib.cjs'), E = require('./eyes.cjs');
 const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
-const WAS = [['round.ts', 'return n.l <= PAPER_LEVELS && (n.l < 2 || far * eye.cell >= PAPER_FROM) && (this.choice.skinOf(n)?.map ?? -1) >= 0;', 'void n; void far; void eye; return false;'], ['round.ts', 'if (S.paper !== undefined && S.l < 2) {', 'if (false) {'], ['round.ts', 'if (S.paper === undefined || S.l > 1) {', 'if (true) {']];
+const WAS = [['round.ts', 'return n.l <= COUNTRY.levels && (n.l < 2 || far * eye.cell >= COUNTRY.to) && (this.choice.skinOf(n)?.map ?? -1) >= 0;', 'void n; void far; void eye; return false;'], ['round.ts', 'if (S.paper !== undefined && S.l < 2) {', 'if (false) {'], ['round.ts', 'if (S.paper === undefined || S.l > 1) {', 'if (true) {']];
 const planted = () => (process.env.PLANT ? process.env.PLANT.split('&&&').map((p) => p.split('|||')) : []);
 async function stills(names, { was = false, name = was ? 'was' : 'now', plants = [], say = console.log } = {}) {
   const C = W.code(), q = W.river(), all = E.all(C, q), t = Date.now(), list = await need(C, names.map((n) => all[n])), H = hour(q.at, { yaw: q.yaw, az: 330, high: 38 }), S = await stage({ look: H.look, plants: [...plants, ...(was ? WAS : [])] }), out = {};
