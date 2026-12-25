@@ -10,7 +10,6 @@ import { lettersOf, placeNames, sizeOf, type PostName, type PostSays } from '../
 import { SEEING } from '../seeing/looking';
 import { gone } from '../starfieldplus/loose';
 import { HEARTH } from '../starfieldplus/hearth';
-import { BODY_GONE, outsideNow } from '../starfieldplus/hearth-live';
 import { GALAXY_MAP, POST } from '../starfieldplus/posts';
 import type { StarState } from '../starfieldplus/state';
 import { sunHere } from '../starfieldplus/sun-now';
@@ -88,10 +87,13 @@ function onPost({ galaxy, lit }: Asked): boolean {
  * of its galaxy hangs over the picture's edge however far one rolls out. No word is ever put outside the picture.)
  */
 const RIM = 2 / 3;
+/** Flatter than this a disc is a line, and nothing on it can be read: the sine of 5 degrees. */
+const FLATTEST = 0.087;
 function inPicture(galaxy: StarState, kind: Kind, camera: Camera): boolean {
   const r = unitOf(kind, galaxy.portrait?.radius ?? 1);
-  // (Drawn as a galaxy, from outside: of the body one flies about in, nothing is left.)
-  if (outsideNow(kind, camera, r) < BODY_GONE + 0.05) return false;
+  // (By how steeply one looks down on it, not by which hand draws it: from beside its heart many a spiral is seen at 5 to 12 degrees, whole and with its arms, where HEARTH's disc is not yet there.)
+  const far = Math.hypot(camera.x, camera.y, camera.z);
+  if (kind === 'spiral' && (far < POST.least * r || Math.abs(camera.y) < FLATTEST * far)) return false;
   const { w, h } = galaxy;
   const shows = (x: number, z: number): boolean => {
     const p = onScreen(camera, x, 0, z, w, h);
