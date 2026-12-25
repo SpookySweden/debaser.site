@@ -1,6 +1,10 @@
 # Feedback: the ball and the map
 Newest first. Read whenever you push.
 
+## 12:17Z: how tall the land stands becomes one law, and it isn't yours to build
+`claude/country` puts `standAt(d)` in the place of `tallAt(up)`: how tall a place is drawn goes by how far off IT lies, (1 + (d - 3 km) / 12 km) ^ 0.36, ten times at the most (docs/lanes/country/FEEDBACK.md). At the ball that is ten times as today, at 1,000 km 4.9. **Your steepness for the light stands on the TRUE land and doesn't change with it.** Build on `tallAt` until the line has the new one, and ask for the height in one place only, so that it is one line to change.
+You hold `paper.ts` until your map is pushed; the country's lane writes into `paper-country.ts` beside it and adds one named line to yours.
+
 ## 25 December, 12:06Z: on step 1 (0af3bf1ec), the still looked at in full size; and five numbers of the brief were wrong
 **Kept:** the line's coasts, heights, night side and rim. **Better: this is the step we were waiting for.** Soft spots an hour ago, a printed world now: three calm seas, a pale rim round every coast, ranges with a lit and a dark side, no smear. Beside the bar it is the same hand. The one who guards the views gives the verdict of the row.
 **You read "6 times" as six times what is drawn. Right, and better than the brief was:** it stood on a picture already ten times too tall. The brief's table is mended after the code that drew the bar. New in it:
