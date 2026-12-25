@@ -207,8 +207,11 @@ export function grow(t: Tree, near: readonly (readonly [number, number, number, 
   // (The valley's lists held these as doubles; a leaf's own number, 24 bits, is whole in a float too.)
   return { wood: Float32Array.from(wood), leaves: Float32Array.from(leaves) };
 }
+/** Each share's wood (thicker than, up to) and leaves (their number from, below): what is told from beyond 82 m, from beyond 56, and from nearer only. */
+const SHARES = { B: [0.0165, 9, 0, 0.15], H: [0.0095, 0.0165, 0.15, 0.35], G: [-1, 0.0095, 0.35, 9] } as const;
 /** One tree's rows: its wood (thicker than `least`) and its leaves; `thin`: for far off, one leaf in sixteen. */
-export function treeRows(L: Land, t: Tree, g: Grown, thin: boolean, wood: Rows, leaf: Rows): void {
+export function treeRows(L: Land, t: Tree, g: Grown, thin: boolean, wood: Rows, leaf: Rows, share: readonly [number, number, number, number] | null = null): void {
+  const wants = (thick: number): boolean => share === null || (thick > share[0] && thick <= share[1]), wantsLeaf = (rank: number): boolean => share === null || (rank >= share[2] && rank < share[3]);
   const w = g.wood, l = g.leaves;
   if (t.dead === 2) {
     // One that has fallen lies as the ground does, away from the wind or down the slope; its twigs are long gone, and it has sunk in a little.
@@ -216,10 +219,10 @@ export function treeRows(L: Land, t: Tree, g: Grown, thin: boolean, wood: Rows, 
     // (It touches the ground with foot and tip: over a hollow it would hang, over a hump lie buried. So it rolls on, a sixteenth of a turn to either side by turns, till it lies nowhere more than two hands off; if there is no such way, the best there is.)
     let up = 0, least = 1e9, [bx, by] = [dx, dy]; for (let q = 0; q < 16 && least > 0.4; q += 1) { const w = (q & 1 ? (q + 1) >> 1 : 16 - (q >> 1)) & 15, x = dx * WX[w] - dy * WY[w], y = dx * WY[w] + dy * WX[w], rise = (highAt(t.x + x * far, t.y + y * far) - z0) / far; let off = 0; for (let k = 1; k < 8; k += 1) off = Math.max(off, Math.abs(z0 + (rise * far * k) / 8 - highAt(t.x + (x * far * k) / 8, t.y + (y * far * k) / 8))); if (off < least) { least = off; up = rise; bx = x; by = y; } } dx = bx; dy = by;
     /* (Thin branches stand up from it to the side they grew to; a thick stem lies on its own bend.) */ const put = (x: number, y: number, z: number, thick: number): Three => { const e = x * dx + y * dy, s = -x * dy + y * dx; return [t.x + dx * z - dy * s, t.y + dy * z + dx * s, z0 + up * z + 0.06 + Math.max(-0.05, e * 0.55 * (1 - 0.9 * smooth((thick - 0.02) / 0.04)) + 0.12)]; };
-    for (let q = 0; q < w.length; q += 8) { if (w[q + 3] < (thin ? 0.05 : 0.016)) continue; const A = put(w[q], w[q + 1], Math.max(0, w[q + 2]), w[q + 3]), C = put(w[q + 4], w[q + 5], w[q + 6], w[q + 7]); wood.push(A[0], A[1], A[2], -w[q + 3], C[0], C[1], C[2], w[q + 7] + 10 * t.kind); } return;
+    for (let q = 0; q < w.length; q += 8) { if (w[q + 3] < (thin ? 0.05 : 0.016) || !wants(w[q + 3])) continue; const A = put(w[q], w[q + 1], Math.max(0, w[q + 2]), w[q + 3]), C = put(w[q + 4], w[q + 5], w[q + 6], w[q + 7]); wood.push(A[0], A[1], A[2], -w[q + 3], C[0], C[1], C[2], w[q + 7] + 10 * t.kind); } return;
   }
-  for (let q = 0; q < w.length; q += 8) if (!thin || w[q + 3] > 0.045) wood.push(w[q] + t.x, w[q + 1] + t.y, w[q + 2] + t.z, w[q + 3] * (t.dead ? -1 : 1), w[q + 4] + t.x, w[q + 5] + t.y, w[q + 6] + t.z, w[q + 7] + 10 * t.kind);
-  for (let q = 0; q < l.length; q += 8) { const h = l[q + 7], rank = rnd(h, t.no, 741); if (thin && rank > 1 / 16) continue; leaf.push(l[q] + t.x, l[q + 1] + t.y, l[q + 2] + t.z, rank, l[q + 3], l[q + 4], l[q + 6] * (l[q + 5] < 0 ? -1 : 1), (h & 0x1fffff) + t.kind * 0x200000); }
+  for (let q = 0; q < w.length; q += 8) if ((!thin || w[q + 3] > 0.045) && wants(w[q + 3])) wood.push(w[q] + t.x, w[q + 1] + t.y, w[q + 2] + t.z, w[q + 3] * (t.dead ? -1 : 1), w[q + 4] + t.x, w[q + 5] + t.y, w[q + 6] + t.z, w[q + 7] + 10 * t.kind);
+  for (let q = 0; q < l.length; q += 8) { const h = l[q + 7], rank = rnd(h, t.no, 741); if ((thin && rank > 1 / 16) || !wantsLeaf(rank)) continue; leaf.push(l[q] + t.x, l[q + 1] + t.y, l[q + 2] + t.z, rank, l[q + 3], l[q + 4], l[q + 6] * (l[q + 5] < 0 ? -1 : 1), (h & 0x1fffff) + t.kind * 0x200000); }
 }
 /** The crowns that shade a tree, of all that stand near it. */
 export function crowns(all: readonly Tree[], t: Tree): [number, number, number, number][] { const near: [number, number, number, number][] = []; for (const q of all) { if (q === t || q.dead) continue; const dx = q.x - t.x, dy = q.y - t.y, r = q.wide + t.wide + 0.8; if (dx * dx + dy * dy < r * r) near.push([dx, dy, q.high, q.wide]); } return near; }
@@ -318,7 +321,7 @@ export function drawnLand(S: Square, middle: Three, fine: Drawn['fine'] = null, 
  * What is made together, by how far off it is told (metres, for 400 cells to a radian: `reach`), and in which squares: `level` 8 some 190 m, 9 some 48, 10 some 12 (at a face's middle; less toward its corners). In the order it is wanted: trees and great
  * stones first, tufts and pebbles last.
  */
-export const CLASSES = { A: { level: 8, reach: 640 }, B: { level: 9, reach: 128 }, C: { level: 9, reach: 215 }, D: { level: 9, reach: 118 }, E: { level: 9, reach: 62 }, F: { level: 10, reach: 32 }, /** Running water. */ W: { level: 8, reach: 300 } } as const;
+export const CLASSES = { A: { level: 8, reach: 640 }, /** (Whole trees in three shares, by how far off each branch and leaf is told, `SHARES`: B from afar, H, and G the thin twigs and the rest of the leaves.) */ B: { level: 9, reach: 128 }, H: { level: 9, reach: 82 }, G: { level: 9, reach: 56 }, C: { level: 9, reach: 215 }, D: { level: 9, reach: 118 }, E: { level: 9, reach: 62 }, F: { level: 10, reach: 32 }, /** Running water. */ W: { level: 8, reach: 300 } } as const;
 export type Class = keyof typeof CLASSES;
 /** `T`, its class, its square: `TA8/f/i/j`. */
 export const thingsName = (c: Class, f: number, i: number, j: number): string => `T${c}${CLASSES[c].level}/${f}/${i}/${j}`;
@@ -345,14 +348,14 @@ export function* makeThings(name: string, land: Drawn, from: Three, at: Three, b
     for (const g of lots.values()) { const a = new Float32Array(g.length * 8); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, lo = 1e9, hi = -1e9; g.forEach((o, k) => { a.set(R.a.subarray(o, o + 8), k * 8); const x = R.a[o], y = R.a[o + 1], z = R.a[o + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < lo) lo = z; if (z > hi) hi = z; }); parts.push({ what, x: x0, y: y0, size: Math.max(x1 - x0, y1 - y0, 0.1), from: all, n: g.length, lo: lo - 0.5, hi: hi + (what === 'tuft' ? 2 : 1), ...more, ...(what === 'wood' ? { thick: TWIG.map((r) => { let n = 0; for (let k = 3; k < a.length; k += 8) if (Math.abs(a[k]) > r) n += 1; return n; }) } : {}) }); rows.push(a); all += a.length; }
   };
   const pile = function* (k: number, cell: number): Generator<undefined, void> { const R = new Rows(); yield* stones(land, k, B, R); put('stone', R, cell, { most: SIZES[k] * 1.4 }); }, grass = function* (r: number): Generator<undefined, void> { const R = new Rows(); yield* tufts(land, r, B, R); put('tuft', R, 4 * 2 ** r, { rank: r }); };
-  const wood = function* (thin: boolean): Generator<undefined, void> { const W = new Rows(), F = new Rows(); for (const t of land.trees) { land.into(t.x, t.y); if (!inside(B, TO[0], TO[1])) continue; const own = t.own ?? t.no; let g = kept.get(own); if (g === undefined) { g = grow(t, crowns(land.trees, t)); kept.set(own, g); if (kept.size > 500) kept.delete(kept.keys().next().value as number); } treeRows(land, t, g, thin, W, F); yield; } put('wood', W, 0, { thin: thin ? 1 : 0 }); put('leaf', F, 0, { thin: thin ? 1 : 0 }); };
+  const wood = function* (thin: boolean, share: readonly [number, number, number, number] | null = null): Generator<undefined, void> { const W = new Rows(), F = new Rows(); for (const t of land.trees) { land.into(t.x, t.y); if (!inside(B, TO[0], TO[1])) continue; const own = t.own ?? t.no; let g = kept.get(own); if (g === undefined) { g = grow(t, crowns(land.trees, t)); kept.set(own, g); if (kept.size > 500) kept.delete(kept.keys().next().value as number); } treeRows(land, t, g, thin, W, F, share); yield; } put('wood', W, 0, { thin: thin ? 1 : 0 }); put('leaf', F, 0, { thin: thin ? 1 : 0 }); };
   if (c === 'W') { // (Its corners into the other frame, and how far their true edge lies with them.)
     const F = land.streams(B); yield; const R = new Rows(), { body } = F; R.a = new Float32Array((body.length / 10) * 16); for (let k = 0, o = 0; k < body.length; k += 10, o += 16) { R.a[o] = body[k]; R.a[o + 1] = body[k + 1]; R.a[o + 8] = body[k] + body[k + 8]; R.a[o + 9] = body[k + 1] + body[k + 9]; } R.n = R.a.length; carry(R, 'tuft', from, at); for (let k = 0, o = 0; k < body.length; k += 10, o += 16) { body[k] = R.a[o]; body[k + 1] = R.a[o + 1]; body[k + 8] = R.a[o + 8] - R.a[o]; body[k + 9] = R.a[o + 9] - R.a[o + 1]; }
     for (const p of F.parts) { p[2] = p[3] = 1e9; p[5] = p[6] = -1e9; for (let k = p[0] * 70, e = (p[0] + p[1] + 1) * 70; k < e; k += 10) { p[2] = Math.min(p[2], body[k]); p[3] = Math.min(p[3], body[k + 1]); p[5] = Math.max(p[5], body[k]); p[6] = Math.max(p[6], body[k + 1]); } } return { name, parts: [], cut: cutTiles({ parts: [], body: new ArrayBuffer(0) }), roof: null, water: F };
   }
   let roof: Patch | null = null;
   if (c === 'A') { yield* wood(true); const R = new Rows(); rolled(land, B, R); put('stone', R, 32, { most: 6 }); yield* pile(5, 32); }
-  else if (c === 'B') yield* wood(false);
+  else if (c === 'B' || c === 'G' || c === 'H') yield* wood(false, SHARES[c]);
   else if (c === 'C') { yield* pile(4, 12); yield* grass(3); yield* grass(4); }
   else if (c === 'D') { const R = new Rows(); yield* banks(land, B, R); put('stone', R, 4, { most: 0.35 }); yield* pile(3, 8); yield* grass(2); }
   else if (c === 'E') { yield* pile(2, 4); yield* grass(1); }
