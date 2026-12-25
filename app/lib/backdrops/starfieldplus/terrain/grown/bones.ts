@@ -145,9 +145,9 @@ export function meansOf(n: number, h: Float32Array): Float32Array {
 
 /**
  * THE LAND ROUND ITS RIVERS, on a net `n` samples a side. `h` comes in as the ground's mean where no river had cut yet, and goes out as its mean with the cuts in it: what a cut takes (1 in `river`) goes to the ground beside it, within two samples.
- * 2 in `river`: a bed whose cut is in the land already. `says`: what every four by four are to mean (`evenOut`). `stands`: no ground is raised higher over the lowest beside it than this (metres). `swells`: nor a river's sample on the whole over its bed. `far`, `steep`: how long each of the eight ways is, and the steepest that ground stands over what it drains to (null: not asked). `line` is the rivers' own height. `free`: ground that may rise. `to` the next sample (-1: none), `run` all samples, each after those that run into it. No mean climbs.
+ * 2 in `river`: a bed whose cut is in the land already. `says`: what every four by four are to mean (`evenOut`). `stands`: no ground is raised higher over the lowest beside it than this (metres). `swells`: nor a river's sample on the whole over its bed. `far`, `steep`: how long each of the eight ways is, and the steepest that ground stands over what it drains to (null: not asked); `cliff`, `cliffs`: in a hard bed so much steeper. `line` is the rivers' own height. `free`: ground that may rise. `to` the next sample (-1: none), `run` all samples, each after those that run into it. No mean climbs.
  */
-export function cutInto(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, to: Int32Array, run: Int32Array, says: Float32Array, stands: number, swells: number, far: ArrayLike<number> | null = null, steep = 0): void {
+export function cutInto(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, to: Int32Array, run: Int32Array, says: Float32Array, stands: number, swells: number, far: ArrayLike<number> | null = null, steep = 0, cliff: Float32Array | null = null, cliffs = 0): void {
   const step = n === KEEPS ? STEP : Int32Array.from(DX, (x, d) => x + DY[d] * n);
   const cells = n * n;
   const more = new Float32Array(cells);
@@ -185,8 +185,8 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
   } else for (let k = 0; k < cells; k += 1) if (more[k] !== 0) h[k] += more[k];
   // (No river's sample stands higher on the whole than what runs into it, nor lower than what it runs into; its line falls all the way. That moves the means again: so by turns.)
   const all = n !== KEEPS;
-  for (let turn = 0; turn < TURNS; turn += 1) {
-    if (stands >= 1e8) evenOut(n, h, says, river, free, 2);
+  for (let turn = 0; turn < (all ? 2 : TURNS); turn += 1) {
+    if (stands >= 1e8) evenOut(n, h, says, river, free, turn === 0 ? 2 : 1);
     for (let q = 0; q < cells; q += 1) {
       const k = run[q];
       const t = to[k];
@@ -202,7 +202,7 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
       if (far !== null && river[k] === 0 && free[k] === 1) {
         let d = 0;
         while (d < 7 && step[d] !== t - k) d += 1;
-        const most = h[t] + steep * far[d];
+        const most = h[t] + steep * (cliff === null ? 1 : 1 + cliffs * cliff[k]) * far[d];
         if (h[k] > most) h[k] = most;
       }
       if (h[k] < h[t] && (all || river[k] !== 0) && (free[k] === 1 || river[k] !== 0)) h[k] = h[t];
