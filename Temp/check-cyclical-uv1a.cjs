@@ -1,8 +1,10 @@
 /**
  * CYCLICAL UV1a GALAXIES IN THEIR OWN GRAINS, the hook (GALAXY-LIFE 15.2, 16.5; the card's proof): `cyclical/sim.ts`'s crowd draws a
  * shaped galaxy through its stamp (`cyclical/stamps.ts`) in the same oval, through the live ink, under SMUDGE.cells. The real engine
- * (the universe view at a knot, through Temp/api-lane/bounce-r5/motion-harness.cjs), this lib against BASE (this lib with `sim.ts` and
- * `stamps.ts` as they were at 5c687ab9, before the hook; UV1A_BASE names another commit once main's sim.ts moves on). Held:
+ * (the universe view at a knot, through Temp/api-lane/bounce-r5/motion-harness.cjs), this lib against BASE: today's own map with the hook
+ * taken out at its one line, so that what differs is the grains alone, whatever else the map has come to draw. (Till 2026-12-25 BASE was
+ * `sim.ts` as it stood at 5c687ab9, a hundred changes ago. The last 45 cells between that and today's with the grains off were a black hole's warm rim,
+ * which has come little by little since 3a10cd789: with the old rim put back, none. Temp/GRAINS/where-off.cjs --old-rim.) Held:
  *   1. STAMPS OFF is the old picture: with `STAMPS.on` false, frames at zoom 12, 20, 32 and 48 at two moments are BASE's cell for cell;
  *   2. ON, it is there and only in the galaxies: stamps are put down, the picture differs from BASE, and every cell that differs lies
  *      in some galaxy's reach; round a lone stamped galaxy its halo is the oval's own (cell for cell) and its core the core's colour
@@ -12,10 +14,11 @@
  *   4. THE LIVE INK: every cell a lone stamped galaxy's stamp lights gets the galaxy's own colour for its tone and age (worked out
  *      here from the colour table, its burn and its light), a spiral is read older inside (its core and swell), and the oval's
  *      body is not drawn under it (the cells it leaves dark are not the body's colours);
+ *   (A claim that does not hold says RED, and the rest are asked all the same; anything else that stops this is a crash, not a claim.)
  *   5. PLAIN OVALS STAY: no stamp while the view pans fast, stamps again at rest; the stamps' cells stay under SMUDGE.cells, and with
  *      the budget cut to half what they spend fewer are stamped; none is under STAMPS.least cells; at most STAMP_LOOK.most a frame,
  *      the biggest first;
- *   6. COMING NEAR: at zoom 13.5 every stamp is handed its galaxy's own part (the blend from a plain smudge) and lights about that
+ *   6. COMING NEAR: rolled in on three knots, every stamp is handed its galaxy's own part (the blend from a plain smudge) and lights about that
  *      share of its cells;
  *   7. NO POP: from zoom 10.5 to 17 a quarter step at a time, no step changes more of the screen than twice BASE's most;
  *   8. COST: the frame at the busiest knot, at zoom 24 and 40, stamps on against BASE (median of 30): printed, and on stays under
@@ -27,11 +30,10 @@ const assert = require('node:assert/strict');
 const { inTime } = require('./speed.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawnSync, execFileSync } = require('node:child_process');
+const { spawnSync } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..');
 const LIB = process.env.UV1A_LIB || path.join(ROOT, 'app', 'lib');
-const BASE_COMMIT = process.env.UV1A_BASE || '5c687ab9';
 const TMP = path.join(ROOT, 'Temp', 'uv1a-tmp' + (process.env.UV1A_LIB ? '-plant' : ''));
 const tsc = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
 
@@ -45,22 +47,12 @@ fs.rmSync(TMP, { recursive: true, force: true });
 fs.mkdirSync(TMP, { recursive: true });
 const baseLib = path.join(TMP, 'base-lib');
 fs.cpSync(path.join(ROOT, 'app', 'lib'), baseLib, { recursive: true });
-for (const f of ['sim.ts', 'stamps.ts']) {
-  let text = execFileSync('git', ['show', `${BASE_COMMIT}:app/lib/backdrops/cyclical/${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
-  if (f === 'sim.ts') {
-    // THE LONG RED GLOW (3c3b1af8, 2026-12-22) came after BASE too, and is one line of the galaxies' colour table: an old galaxy stays brighter. BASE is given that
-    // line as today's file has it, so what differs from BASE is still the stamps alone, cell for cell. (Its ages are fate.ts's and rails.ts's, today's in both.)
-    const today = fs.readFileSync(path.join(LIB, 'backdrops', 'cyclical', 'sim.ts'), 'utf8').replace(/\r\n/g, '\n');
-    const red = /const RED_LIGHT = ([\d.]+);/.exec(today)?.[1];
-    const [old, glow] = ['shade(base, DIM + (GLOW * m) / (BRIGHT_STEPS - 1))', 'shade(base, Math.max(DIM + RED_LIGHT * (1 - p), DIM + (GLOW * m) / (BRIGHT_STEPS - 1)))'];
-    assert.ok(red !== undefined && today.includes(glow) && text.split(old).length === 2, "the red glow's line is where it was, today and in BASE");
-    text = text.replace(old, () => glow.replace('RED_LIGHT', red));
-    // (dive.ts asks sim.ts whose life a dot lives since then, HOME's several dots one: today's own function, which draws nothing.)
-    const life = /export function lifeDotOf\([\s\S]*?\n\}\n/.exec(today)?.[0];
-    assert.ok(life !== undefined && !text.includes('lifeDotOf'), 'lifeDotOf is where it was');
-    text += `\n${life}`;
-  }
-  fs.writeFileSync(path.join(baseLib, 'backdrops', 'cyclical', f), text);
+{
+  const f = path.join(baseLib, 'backdrops', 'cyclical', 'sim.ts');
+  const text = fs.readFileSync(f, 'utf8');
+  const hook = 'const allowed = ink === null ? null : stampsAllowed(c, limit, pixels);';
+  assert.ok(text.split(hook).length === 2, "the hook's one line is where it was");
+  fs.writeFileSync(f, text.replace(hook, () => 'const allowed = null as Uint8Array | null;'));
 }
 const baseOut = path.join(TMP, 'base-out');
 const mineOut = path.join(TMP, 'mine-out');
@@ -79,14 +71,27 @@ const G = lib(mineOut, 'galaxies.js');
 const L = lib(mineOut, 'layout.js');
 const P = lib(mineOut, 'places.js');
 const E = require(path.join(mineOut, 'backdrops', 'engine.js'));
-// UV1b (2026-12-19): the dwarfs' sparkle came after BASE and changes ovals, not stamps: off here, so what differs from BASE is the stamps (check-dwarfs.cjs has them).
-lib(mineOut, 'dwarfs.js').DWARFS.on = false;
+// (The dwarfs' sparkle and the galaxies that meet have colours and grains of their own, and checks of their own: off here in both.)
+for (const out of [baseOut, mineOut]) {
+  lib(out, 'dwarfs.js').DWARFS.on = false;
+  lib(out, 'pair-map.js').MEET.on = false;
+}
 const [W, H] = SIZE;
 
 let claims = 0;
+let red = 0;
 const ok = (yes, words) => {
   claims += 1;
-  assert.ok(yes, words);
+  if (yes) return;
+  red += 1;
+  console.log(`RED ${words}`);
+};
+/** One the rest stands on: without it nothing more can be asked. */
+const must = (yes, words) => {
+  ok(yes, words);
+  if (yes) return;
+  console.log(`check-cyclical-uv1a: ${red} of ${claims} claims RED, the rest not asked`);
+  process.exit(1);
 };
 const say = (words) => console.log(`  ${words}`);
 const differ = (a, b) => {
@@ -150,7 +155,7 @@ ST.STAMPS.on = false;
     }
   }
   ok(shaped > 0, `1. (the views have shaped galaxies: ${shaped} cells)`);
-  ok(worst === 0, `1. STAMPS OFF: the picture is BASE's (${BASE_COMMIT}) cell for cell at zoom 12, 20, 32, 48 (most cells apart ${worst})`);
+  ok(worst === 0, `1. STAMPS OFF: the picture is BASE's cell for cell at zoom 12, 20, 32, 48 (most cells apart ${worst})`);
 }
 ST.STAMPS.on = true;
 
@@ -212,7 +217,7 @@ for (const fuelled of [true, false]) {
   }
   if (lone !== null) break;
 }
-ok(lone !== null, '2. (a lone, fully shaped stamped galaxy at least 6 cells long is in view)');
+must(lone !== null, '2. (a lone, fully shaped stamped galaxy at least 6 cells long is in view)');
 {
   const { v, j } = lone;
   const c = v.c;
@@ -493,37 +498,44 @@ ok(lone !== null, '2. (a lone, fully shaped stamped galaxy at least 6 cells long
   // of its cells it lights against the whole stamp's.
   const real = ST.stampAt;
   const calls = [];
-  ST.stampAt = (pixels, w, h, cx, cy, stamp, cells, ink, young, part) => {
+  const watched = (pixels, w, h, cx, cy, stamp, cells, ink, young, part) => {
     const n = real(pixels, w, h, cx, cy, stamp, cells, ink, young, part);
     calls.push({ cx, cy, part, n, full: real(new Uint32Array(w * h), w, h, cx, cy, stamp, cells, ink, young, 1) });
     return n;
   };
-  try {
-    both(F0, knot0.x, knot0.y, 13.5);
-  } finally {
-    ST.stampAt = real;
-  }
-  const c = crowdNow();
   let checked = 0;
   const wrongPart = [];
   let blended = 0;
   const offShare = [];
-  for (const call of calls) {
-    let j = -1;
-    for (let q = 0; q < c.n && j < 0; q += 1) if (Math.abs(c.x[q] - call.cx) < 1e-3 && Math.abs(c.y[q] - call.cy) < 1e-3) j = q;
-    if (j < 0 || j === c.stood) continue;
-    const z = c.zoom[j];
-    const want = z >= S.SMUDGE.shapeFrom ? 1 : (z - S.SMUDGE.blend) / (S.SMUDGE.shapeFrom - S.SMUDGE.blend);
-    checked += 1;
-    if (call.part === undefined || Math.abs(call.part - want) > 1e-6) wrongPart.push(`${call.part} for ${want.toFixed(3)}`);
-    if (want < 0.9 && call.full >= 16) {
-      blended += 1;
-      if (Math.abs(call.n / call.full - want) > 0.25) offShare.push(`${call.n} of ${call.full} at ${want.toFixed(2)}`);
+  // (Each galaxy has a zoom of its own, by its depth: rolled in on, one after the other comes through the blend. Which moments and knots have some
+  // is the map's: asked of three knots, five ways in.)
+  for (const [f, k, zoom] of [[F0, knot0], [F1, knot1], [F2, knot2]].flatMap(([a, b]) => [13.5, 16, 19, 22, 26].map((z) => [a, b, z]))) {
+    calls.length = 0;
+    ST.stampAt = watched;
+    try {
+      both(f, k.x, k.y, zoom);
+    } finally {
+      ST.stampAt = real;
+    }
+    const c = crowdNow();
+    for (const call of calls) {
+      let j = -1;
+      for (let q = 0; q < c.n && j < 0; q += 1) if (Math.abs(c.x[q] - call.cx) < 1e-3 && Math.abs(c.y[q] - call.cy) < 1e-3) j = q;
+      // (Not one the edge of the dark is reaching: its part is the drawing in's, check-omega-drawing-in's.)
+      if (j < 0 || j === c.stood || S.goingNow(hM.state.cosmos, c.dot[j]).shown < 1) continue;
+      const z = c.zoom[j];
+      const want = z >= S.SMUDGE.shapeFrom ? 1 : (z - S.SMUDGE.blend) / (S.SMUDGE.shapeFrom - S.SMUDGE.blend);
+      checked += 1;
+      if (call.part === undefined || Math.abs(call.part - want) > 1e-6) wrongPart.push(`${call.part} for ${want.toFixed(3)}`);
+      if (want < 0.9 && call.full >= 16) {
+        blended += 1;
+        if (Math.abs(call.n / call.full - want) > 0.25) offShare.push(`${call.n} of ${call.full} at ${want.toFixed(2)}`);
+      }
     }
   }
-  say(`blending (zoom 13.5): ${checked} stamps matched, ${blended} part-shown with 16 cells or more; part wrong ${wrongPart.slice(0, 3)}; share off ${offShare.slice(0, 3)}`);
-  ok(checked > 0 && wrongPart.length === 0, `6. COMING NEAR: every stamp is handed its galaxy's own part (${wrongPart.length} of ${checked} not: ${wrongPart.slice(0, 3)})`);
-  ok(blended > 0 && offShare.length === 0, `6. and lights about that share of its cells (${offShare.length} of ${blended} off by more than a quarter: ${offShare.slice(0, 3)})`);
+  say(`blending: ${checked} stamps matched, ${blended} part-shown with 16 cells or more; part wrong ${wrongPart.slice(0, 3)}; share off ${offShare.slice(0, 3)}`);
+  ok(checked >= 50 && wrongPart.length === 0, `6. COMING NEAR: every stamp is handed its galaxy's own part (${wrongPart.length} of ${checked} not: ${wrongPart.slice(0, 3)})`);
+  ok(blended >= 12 && offShare.length === 0, `6. and lights about that share of its cells (${offShare.length} of ${blended} off by more than a quarter: ${offShare.slice(0, 3)})`);
 }
 
 /* ------------------------------------------------------------------ 7. no pop */
@@ -587,4 +599,5 @@ ok(lone !== null, '2. (a lone, fully shaped stamped galaxy at least 6 cells long
   ok(inTime(fair), `8. COST: stamps under 1.6 times BASE plus 3 ms (${line.join('; ')})`);
 }
 
-console.log(`check-cyclical-uv1a: ${claims} claims passed`);
+console.log(red === 0 ? `check-cyclical-uv1a: ${claims} claims passed` : `check-cyclical-uv1a: ${red} of ${claims} claims RED`);
+process.exit(red === 0 ? 0 : 1);

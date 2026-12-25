@@ -1,4 +1,5 @@
 // UV1a hook's plants: each breaks one piece of CYCLICAL's stamp hook in a copy of app/lib; check-cyclical-uv1a must go red on every one.
+// Caught is a claim gone RED, nothing else: a check that crashes has asked nothing. And with nothing planted it must be green first.
 // `node Temp/cyclical/uv1a/mutate-uv1a.cjs [part of a name]` (through heavy-step).
 const fs = require('fs');
 const path = require('path');
@@ -28,6 +29,13 @@ const PLANTS = {
 };
 const only = process.argv[2];
 let bad = 0;
+const asked = (more) => {
+  const run = spawnSync(process.execPath, [path.join(ROOT, 'Temp', 'check-cyclical-uv1a.cjs')], { env: { ...process.env, ...more }, encoding: 'utf8', maxBuffer: 64 << 20 });
+  return { reds: (run.stdout || '').split('\n').filter((l) => l.startsWith('RED ')), ended: /check-cyclical-uv1a: \d+ (?:of \d+ )?claims/.test(run.stdout || ''), ok: run.status === 0, why: ((run.stderr || '').match(/[^\n]*Error[^\n]*/) || [''])[0].slice(0, 190) };
+};
+const bare = asked({});
+console.log(bare.ok && bare.ended ? 'GREEN   with nothing planted' : `RED     with nothing planted, so no plant can be judged: ${bare.reds[0] || bare.why}`);
+if (!bare.ok || !bare.ended) process.exit(1);
 const lib = path.join(ROOT, 'Temp', 'uv1a-plant-lib');
 for (const [name, [file, from, to]] of Object.entries(PLANTS)) {
   if (only && !name.includes(only)) continue;
@@ -39,10 +47,9 @@ for (const [name, [file, from, to]] of Object.entries(PLANTS)) {
   const s = raw.replace(/\r\n/g, '\n');
   if (s.split(from).length !== 2) throw new Error(`plant "${name}" does not fit`);
   fs.writeFileSync(f, (crlf ? (x) => x.replace(/\n/g, '\r\n') : (x) => x)(s.replace(from, () => to)));
-  const run = spawnSync(process.execPath, [path.join(ROOT, 'Temp', 'check-cyclical-uv1a.cjs')], { env: { ...process.env, UV1A_LIB: lib }, encoding: 'utf8' });
-  const caught = run.status !== 0;
-  const why = ((run.stderr || '').match(/(AssertionError|Error)[^\n]*/) || [''])[0].slice(0, 190);
-  console.log(`${caught ? 'CAUGHT' : 'MISSED'}  ${name}${caught ? ': ' + why : ''}`);
+  const r = asked({ UV1A_LIB: lib });
+  const caught = r.reds.length > 0 && r.ended;
+  console.log(`${caught ? 'CAUGHT ' : r.ok ? 'MISSED ' : 'CRASHED'} ${name}${caught ? `: ${r.reds.length} red, ${r.reds.map((l) => l.slice(4, 5)).filter((l, k, all) => all.indexOf(l) === k).join(' ')}; ${r.reds[0].slice(4, 170)}` : r.ok ? '' : `: ${r.why}`}`);
   if (!caught) bad += 1;
 }
 fs.rmSync(lib, { recursive: true, force: true });
