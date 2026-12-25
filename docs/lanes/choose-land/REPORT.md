@@ -1,5 +1,9 @@
 # CHOOSING THE LAND: report
 
+**Kept:** the land itself. No ink, no shape, no shader is this lane's: the finished picture made with helpers is the page's own, cell for cell, at 4 km, 30 m and 1.7 m; the same pieces are chosen in 720 of 720 eyes; faces stay under 300,000 in every picture. **Better:** the page's thread takes a third to a half of what it took; turning, nothing is seen late; a walk asks the card for 51 new skins in five seconds instead of 355; who stands still costs nothing.
+
+**For the one line (`claude/round-ground`):** this branch holds the record's fifth step too (kinds in the skin, one kind to a cell), as I was told to merge it. **Commit `6871cd558` is the same lane on the ground lane's newest without that step,** if the board says the record's picture isn't ready to go in.
+
 ## What isn't right
 1. **Nothing here was timed on the small chip.** `node Temp/choose-land/measure.cjs` writes `Temp/choose-land/measure.html` (a second's work, 29 MB, not in git): it opens by a double click, runs today's way and the new one in turns with a ruler beside every number, then shows what one really sees late, and takes some minutes. Until it has run, the bar's milliseconds are proved by the bench alone (next table): **on this machine, without what the card's orders cost the page.**
 2. **"Never over 5 ms" isn't kept the first time one turns** after the page has loaded: 10 pictures of 376 were over it, the dearest 11 ms; the second time 4, the third none (4.3 at the most). It is the machine making ready code it meets for the first time. I tried to spread the making of new pieces over several pictures; that wasn't it, and is out again.
