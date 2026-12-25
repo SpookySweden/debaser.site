@@ -4,6 +4,7 @@
  */
 import { docSlug, isDocSlug } from '../docs/rules';
 import { NAME_COLOURS } from '../profile/name-colours';
+import { isLane } from './order';
 import type { ItemInput, PersonInput, Project, ProjectInput, ProjectPerson, ProjectRole, ProjectViewer, ProjectVisibility, ShelfId } from './types';
 
 export const LIMITS = {
@@ -17,6 +18,7 @@ export const LIMITS = {
   url: 2000,
   linkWords: 300,
   credit: 40,
+  dateWords: 60,
 } as const;
 
 export type ShelfInfo = { id: ShelfId; label: string; summary: string; unit: string; units?: string };
@@ -38,7 +40,7 @@ export const SHELVES: ShelfInfo[] = [
 ];
 
 /** The shelves that are built. The NEW PROJECT form lists only these, so nothing is promised early. */
-export const WORKING_SHELVES: ShelfId[] = ['concepts', 'notes', 'links', 'gallery', 'people'];
+export const WORKING_SHELVES: ShelfId[] = ['concepts', 'notes', 'links', 'board', 'timeline', 'gallery', 'people'];
 
 /** The shelves whose rows are pictures. */
 export const PICTURE_SHELVES: ShelfId[] = ['concepts', 'gallery'];
@@ -178,6 +180,13 @@ export function webAddress(value: string): string | null {
   }
 }
 
+/** A day that is on the calendar, written `2026-12-25`. */
+export function isDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
+  const day = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value);
+}
+
 export function cleanItem(shelf: ShelfId, input: ItemInput): Checked<ItemInput> {
   if (PICTURE_SHELVES.includes(shelf)) {
     // A caption, which may be left empty: the picture speaks for itself.
@@ -199,5 +208,20 @@ export function cleanItem(shelf: ShelfId, input: ItemInput): Checked<ItemInput> 
   if (title.length === 0) return no('GIVE IT A TITLE.');
   if (title.length > LIMITS.title) return no(`A TITLE IS ${LIMITS.title} LETTERS AT MOST.`);
   if (body.length > LIMITS.body) return no(`THE WRITING IS ${LIMITS.body} LETTERS AT MOST.`);
-  return { ok: true, value: { title, body, url: '' } };
+  if (shelf === 'timeline') {
+    // A real day or the maker's own words (Luke, 2026-12-23), one of the two.
+    const date = input.date || null;
+    const dateWords = date === null ? oneLine(input.dateWords ?? '') : '';
+    if (date !== null && !isDay(date)) return no('THAT IS NOT A DATE.');
+    if (date === null && dateWords === '') return no('SAY WHEN IT IS.');
+    if (dateWords.length > LIMITS.dateWords) return no(`THE TIME IS ${LIMITS.dateWords} LETTERS AT MOST.`);
+    return { ok: true, value: { title, body, url: '', date, dateWords } };
+  }
+  if (shelf !== 'board') return { ok: true, value: { title, body, url: '' } };
+  if (input.lane != null && !isLane(input.lane)) return no('PICK A COLUMN.');
+  const value: ItemInput = { title, body, url: '' };
+  // Only what was given: a card's new words must not move it, or take it off somebody.
+  if (input.lane != null) value.lane = input.lane;
+  if (input.assignee !== undefined) value.assignee = input.assignee || null;
+  return { ok: true, value };
 }
