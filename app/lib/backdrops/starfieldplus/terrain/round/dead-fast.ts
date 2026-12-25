@@ -11,7 +11,7 @@
 import { GRAD, hash32, snoise } from '../noise';
 import { deepNow, rimNow, type Happening, type Past } from '../past';
 import { OUT, RELIEF, sample, type World } from '../planet';
-import { AT_LARGE, MAPPED, TOO_STEEP, atLarge, kindAt, lieOf, type DeadLie } from './dead-square';
+import { ASIDE, MAPPED, TOO_STEEP, aside, atLarge, kindAt, lieOf, tornKinds, type DeadLie } from './dead-square';
 import { CORE, EDGE, FACES, SIDE, facePoint, type Three } from './squares';
 
 const N = SIDE * SIDE;
@@ -342,13 +342,14 @@ function reckon(w: World, l: number, f: number, i: number, j: number): DeadLie &
   const apart = (e: Happening): number => { const dx = X[mid] - e.x, dy = Y[mid] - e.y, dz = Z[mid] - e.z; return Math.sqrt(dx * dx + dy * dy + dz * dz) - wide * 1.05; };
   // (Of its lines only those that run through here, and of its hits those that may have wiped them out; where no line runs none is asked for.)
   const lines = (e: Happening): boolean => { if (e.what !== 'scarp' && (e.what !== 'crack' || e.cause !== 'lid')) return false; const s = X[mid] * e.px + Y[mid] * e.py + Z[mid] * e.pz; return (s < 0 ? -s : s) < 0.1 + wide * 1.05 && apart(e) < e.reach; };
-  const cell = p.list.some(lines) ? Math.max(step, AT_LARGE) : 0, list = p.belts > 0 ? p.list : cell === 0 ? [] : p.list.filter((e) => (e.what === 'basin' ? apart(e) < e.size : lines(e)));
-  const its: Past = { ...p, list, rays: p.rays.filter((e) => { const dx = X[mid] - e.x, dy = Y[mid] - e.y, dz = Z[mid] - e.z; return Math.sqrt(dx * dx + dy * dy + dz * dz) <= e.long + wide * 1.05; }) }, h = new Float64Array(N), kinds = new Uint8Array(N), slope = new Float64Array(N), tear = FULL[19], broad = l > MAPPED ? atLarge(w, l, f, i, j) : null;
+  const off = l > MAPPED ? aside(w, l, f, i, j) : null, cell = off === null && p.list.some(lines) ? step : 0, list = p.belts > 0 ? p.list : cell === 0 ? [] : p.list.filter((e) => (e.what === 'basin' ? apart(e) < e.size : lines(e)));
+  const its: Past = { ...p, list, rays: p.rays.filter((e) => { const dx = X[mid] - e.x, dy = Y[mid] - e.y, dz = Z[mid] - e.z; return Math.sqrt(dx * dx + dy * dy + dz * dz) <= e.long + wide * 1.05 + ASIDE; }) }, h = new Float64Array(N), kinds = new Uint8Array(N), slope = new Float64Array(N), tear = FULL[19], broad = off !== null ? atLarge(w, l, f, i, j, off) : null;
   for (let k = 0; k < N; k += 1) {
     const x = X[k], y = Y[k], z = Z[k], m = M[k], out = PX[k] * x + PY[k] * y + PZ[k] * z, gx = SX[k] * m + PX[k] - out * x, gy = SY[k] * m + PY[k] - out * y, gz = SZ[k] * m + PZ[k] - out * z; const own = Math.sqrt(gx * gx + gy * gy + gz * gz); h[k] = H[k] - p.sea; slope[k] = own;
-    kinds[k] = kindAt(its, x, y, z, h[k], broad === null || own * RELIEF > TOO_STEEP ? own : broad[k], LAVA[k] > 0, frays ? tear[k] : snoise(p.lobes, x * 60, y * 60, z * 60), cell);
+    const o = k * 3, ax = off === null ? x : x + off[o], ay = off === null ? y : y + off[o + 1], az = off === null ? z : z + off[o + 2]; // (torn: dead-square.ts `aside`)
+    kinds[k] = kindAt(its, ax, ay, az, h[k], broad === null || own * RELIEF > TOO_STEEP ? own : broad[k], LAVA[k] > 0, frays ? tear[k] : snoise(p.lobes, x * 60, y * 60, z * 60), cell);
   }
-  return { h, kinds, slope };
+  return { h, kinds: off === null ? kinds : tornKinds(kinds, l, i, j), slope };
 }
 
 /* ------------------------------------------------------------------ the guard */

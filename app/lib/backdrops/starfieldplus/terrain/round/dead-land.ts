@@ -147,8 +147,8 @@ const PALEST = 0.3;
 /** SHADE where there is no air: what of its own ink the ground keeps there in each channel, so that a world's dust in the shade comes to the map's own shade, the hand's deep blue (paper-dead.ts `inLight`): the same one from 400 km down to one's
  * feet, on a yellow world as on a grey one. (No channel wholly: a little of each is left for the sun.) */
 const MOST_SHADE = 0.9, shadeOf = (six: ArrayLike<number>): number[] => { const dust: [number, number, number] = [six[0], six[1], six[2]]; return inLight(dust, 0).map((v, c) => Math.min(MOST_SHADE, v / Math.max(1, dust[c]))); };
-/** The sun at noon as the inks have it (34 degrees: one-ink.ts NOON_UP): its sine, and what the card makes of that. */
-const NOON = 0.5592, NOON_SUN = 0.6822;
+/** The sun at noon as the inks have it (34 degrees: one-ink.ts NOON_UP): its sine. */
+const NOON = 0.5592;
 /** A look with a dead world's own inks in it: the map's table, and the same six for the ground close by. `own`: the world's own colour (red, green, blue of 255). `high`: the sine of how high the sun stands where one looks. */
 const made = new WeakMap<Look, { high: number; look: Look }>(), tables = new Map<Own, { ink: Float32Array; paper: number[]; shade: number[] }>();
 export function deadLook(look: Look, own: Own, high: number): Look {
@@ -160,9 +160,9 @@ export function deadLook(look: Look, own: Own, high: number): Look {
   }
   // (The same look for as long as the light's own is the same: whoever draws keeps a table by it. The ways in it are each picture's.)
   const had = made.get(look); if (had !== undefined && Math.abs(had.high - high) < 0.002 && had.look.paper === T.paper) { had.look.sun = look.sun; had.look.night = look.night; return had.look; }
-  // THE LIGHT: noon on level ground is 1 in each channel, so what the shade has more of blue the sun has less of. Shade is lit by nothing but the ground that lies in the sun, so it sinks as the sun does (the night has its own light:
-  // light-now.ts); and THE EYE OPENS: level ground in a low sun is half as light as at noon, not a fifth, and whatever faces the sun stands out against it.
-  const rise = Math.min(1, Math.max(0, high) / NOON), flat = Math.min(NOON_SUN, 1.22 * Math.max(0, high)) / NOON_SUN, fill = 0.13 + 0.87 * rise, open = Math.min(2, (0.5 + 0.5 * rise) / (0.64 * flat + 0.36 * fill));
-  const skyInk = look.skyInk.slice() as Look['skyInk'], sunInk = look.sunInk.slice() as Look['sunInk']; for (let c = 0; c < 3; c += 1) { sunInk[c] *= ((1 - T.shade[c]) / (1 - Math.min(0.9, skyInk[c]))) * open; skyInk[c] = T.shade[c] * fill * open; }
+  // THE LIGHT: noon on level ground is 1 in each channel, so what the shade has more of blue the sun has less of. The sun is as strong at evening as at noon, for there is no air: what faces it is as light as ever, level ground at 8 degrees
+  // some two fifths as light, and shade, lit by nothing but the ground that lies in the sun, sinks to half as that does. (The night has its own light: light-now.ts.)
+  const rise = Math.min(1, Math.max(0, high) / NOON), fill = 0.5 + 0.5 * rise;
+  const skyInk = look.skyInk.slice() as Look['skyInk'], sunInk = look.sunInk.slice() as Look['sunInk']; for (let c = 0; c < 3; c += 1) { sunInk[c] *= (1 - T.shade[c]) / (1 - Math.min(0.9, skyInk[c])); skyInk[c] = T.shade[c] * fill; }
   const out: Look = { ...look, dead: true, ink: T.ink, skyInk, sunInk, paper: T.paper }; made.set(look, { high, look: out }); return out;
 }

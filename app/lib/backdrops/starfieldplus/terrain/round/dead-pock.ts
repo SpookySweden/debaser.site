@@ -26,8 +26,13 @@ const shows = (r: number, step: number): number => { const t = r / step / 1.6 - 
 
 /** Blocks that lie about: the widest cell of their own lattice (metres; a block is a tenth to a fifth of it), and how many sizes. */
 const HOUSE = 26, STREWN = 9;
-/** Five ways round, evenly. */
-const FIVE = [1, 0, 0.30901699, 0.95105652, -0.80901699, 0.58778525, -0.80901699, -0.58778525, 0.30901699, -0.95105652];
+/**
+ * How many of its places each size takes: as many as are over D fall by D^-3.4 (counted round a young crater of the Moon, Linne, for blocks over 4.4 m: -3.42 near its rim, -3.81 farther out: Pajola et al. 2018, arXiv 1812.00590); fewer of
+ * the small ones than that on old ground, where they have been ground to dust. A lattice alone gives D^-2, so each finer size takes 2.5 times the share, up to a third. As large as a house: one to some 0.15 square km.
+ */
+const LIE = [0.0045, 0.0113, 0.028, 0.07, 0.176, 0.33, 0.33, 0.33, 0.33];
+/** Eight ways round, evenly. */
+const EIGHT = [[1, 0], [0.70710678, 0.70710678], [0, 1], [-0.70710678, 0.70710678], [-1, 0], [-0.70710678, -0.70710678], [0, -1], [0.70710678, -0.70710678]] as const;
 
 /** DUST THAT SWELLS AND SINKS: waves of these lengths (metres), each so much of its length high; seen from so many samples to a wave on, and wholly there at so many. */
 const SWELLS = [1500, 660, 290, 128, 56] as const, HIGH = 0.0105, WAVE = [3, 6] as const;
@@ -99,7 +104,7 @@ export function pock(h: Float32Array, bare: Bare, l: number, f: number, i: numbe
     for (let cu = lo[u]; cu <= hi[u]; cu += 1) for (let cv = lo[v]; cv <= hi[v]; cv += 1) {
       const x = (cu + 0.5) / s, y = (cv + 0.5) / s, left = 1 - x * x - y * y; if (left <= 0) continue; const z = Math.sqrt(left) * s * sm, lean = (Math.abs(x) + Math.abs(y)) / Math.sqrt(left);
       for (let cm = Math.max(lo[out], Math.floor(z - 0.6 - lean * 0.6)); cm <= Math.min(hi[out], Math.floor(z + 0.6 + lean * 0.6)); cm += 1) {
-        C[u] = cu; C[v] = cv; C[out] = cm; const h1 = hash32(C[0] ^ bare.seed, C[1], C[2] ^ 0x51ab); if ((h1 & 0xffff) / 65536 > (0.05 + 0.012 * layer) * rough(cu, cv, cm, s)) continue;
+        C[u] = cu; C[v] = cv; C[out] = cm; const h1 = hash32(C[0] ^ bare.seed, C[1], C[2] ^ 0x51ab); if ((h1 & 0xffff) / 65536 > LIE[layer] * rough(cu, cv, cm, s)) continue;
         const h2 = hash32(h1, 23, layer); let mx = C[0] + 0.25 + (h2 & 0xffff) / 131072, my = C[1] + 0.25 + (h2 >>> 16) / 131072, mz = C[2] + 0.25 + (h1 >>> 16) / 131072; const len = Math.sqrt(mx * mx + my * my + mz * mz) / s; if (len < 1 - 0.29 / s || len > 1 + 0.29 / s) continue; mx /= len * s; my /= len * s; mz /= len * s;
         const g = hash32(h2, 7, layer), size = cell * (0.09 + (0.11 * (g & 255)) / 255), much = shows(size, metres) - (was > 0 ? shows(size, was) : 0); if (much > 0) stone(g, size, much, mx, my, mz);
       }
@@ -121,16 +126,25 @@ export function pock(h: Float32Array, bare: Bare, l: number, f: number, i: numbe
       stone(g2, size, much, x, y, z);
     }
   }
-  /** One block: five steep faces and a tilted top, none like another, sunk a little into the dust. */
-  function stone(seed: number, size: number, much: number, x: number, y: number, z: number): void {
+  /**
+   * ONE BLOCK, LYING AS IT FELL: three to seven faces, each as steep as it broke; its top tilted by up to one and a half, so that many are wedges with an edge on top and one long face to the light; sunk by a tenth to six tenths of itself; every
+   * other one lower than half its width; one in three with a second leaning on it, and round the great ones a skirt of small.
+   */
+  function stone(seed: number, size: number, much: number, x: number, y: number, z: number, own = true): void {
     const M = [x, y, z], on = M[out] * sm; if (on <= 0) return;
     const e = Math.abs(x) < 0.8 ? [0, z, -y] : [-z, 0, x], el = Math.sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2]), a = e.map((c) => c / el), b = [y * a[2] - z * a[1], z * a[0] - x * a[2], x * a[1] - y * a[0]];
-    const g = hash32(seed, 61, 1), g2 = hash32(g, 62, 2), part = (n: number, k: number): number => ((n >>> k) & 255) / 255, tall = size * (0.55 + 0.75 * part(g, 0)), ta = (part(g, 8) - 0.5) * 0.9, tb = (part(g, 16) - 0.5) * 0.9;
-    let p = part(g2, 0) - 0.5, q = part(g2, 8) - 0.5; const w = Math.sqrt(p * p + q * q) || 1; p /= w; q /= w; const long = 0.62 + 0.38 * part(g2, 16), out5 = [part(g, 24), part(g2, 24), part(g, 4), part(g2, 4), part(g, 12)].map((c) => 0.72 + 0.28 * c);
-    lay(((M[u] * su) / on - a0) / wide, ((M[v] * sv) / on - b0) / wide, (size * 1.05) / metres, x, y, z, (k) => {
+    const g = hash32(seed, 61, 1), g2 = hash32(g, 62, 2), g3 = hash32(g2, 63, 3), part = (n: number, k: number): number => ((n >>> k) & 255) / 255, flat = part(g3, 0) < 0.5, tall = size * (flat ? 0.25 + 0.3 * part(g, 0) : 0.6 + 0.8 * part(g, 0)) * 1.5, sunk = 0.1 + 0.5 * part(g3, 8) * part(g3, 8);
+    // (Toward one side it falls away the more; the other way hardly.)
+    let p = part(g2, 0) - 0.5, q = part(g2, 8) - 0.5; const w = Math.sqrt(p * p + q * q) || 1; p /= w; q /= w; const long = 0.5 + 0.5 * part(g2, 16), tilt = 1.5 * part(g, 8), cross = (part(g, 16) - 0.5) * 0.8, faces = 3 + Math.floor(part(g3, 16) * 4.99), F_: number[] = [];
+    for (let n = 0; n < faces; n += 1) { const h_ = hash32(g3, 71, n), turn = (n + 0.55 * (part(h_, 0) - 0.5)) / faces, c8 = turn * 8, k8 = Math.floor(c8) & 7, u8 = c8 - Math.floor(c8), A = EIGHT[k8], B_ = EIGHT[(k8 + 1) & 7], dx = A[0] * (1 - u8) + B_[0] * u8, dy = A[1] * (1 - u8) + B_[1] * u8, dl = Math.sqrt(dx * dx + dy * dy); F_.push(dx / dl, dy / dl, 0.6 + 0.4 * part(h_, 8), 1.1 + 3.2 * part(h_, 16)); }
+    lay(((M[u] * su) / on - a0) / wide, ((M[v] * sv) / on - b0) / wide, (size * 1.1) / metres, x, y, z, (k) => {
       const ex = (P[0] - x) * RADIUS, ey = (P[1] - y) * RADIUS, ez = (P[2] - z) * RADIUS, u0 = (ex * a[0] + ey * a[1] + ez * a[2]) / size, v0 = (ex * b[0] + ey * b[1] + ez * b[2]) / size, ga = u0 * p + v0 * q, gb = (v0 * p - u0 * q) / long;
-      let up = 1 + ta * ga + tb * gb; for (let n = 0; n < 5; n += 1) { const side_ = (out5[n] - (ga * FIVE[n * 2] + gb * FIVE[n * 2 + 1])) * 3.2; if (side_ < up) up = side_; }
-      if (up <= 0) return; h[k] += much * tall * (up - 0.08); if (much > 0.3 && up > 0.15) rock?.(k);
+      let up = 1 - tilt * (ga + 0.35) + cross * gb; for (let n = 0; n < faces; n += 1) { const side_ = (F_[n * 4 + 2] - (ga * F_[n * 4] + gb * F_[n * 4 + 1])) * F_[n * 4 + 3]; if (side_ < up) up = side_; }
+      up -= sunk; if (up <= 0) return; h[k] += much * tall * up; if (much > 0.3 && up > 0.06) rock?.(k);
     });
+    if (!own) return;
+    const beside = (n: number, off: number, small: number): void => { const h_ = hash32(g3, 83, n), A = EIGHT[h_ & 7], s_ = ((off * size) / RADIUS) * (0.8 + 0.5 * part(h_, 8)), size_ = size * small * (0.6 + 0.8 * part(h_, 16)), more = shows(size_, metres) - (was > 0 ? shows(size_, was) : 0); if (more <= 0) return; let X = x + (a[0] * A[0] + b[0] * A[1]) * s_, Y = y + (a[1] * A[0] + b[1] * A[1]) * s_, Z = z + (a[2] * A[0] + b[2] * A[1]) * s_; const len = Math.sqrt(X * X + Y * Y + Z * Z); X /= len; Y /= len; Z /= len; stone(h_, size_, more, X, Y, Z, false); };
+    if (part(g3, 24) < 0.34) beside(0, 0.75, 0.62);
+    if (size > 0.35) for (let n = 1; n < 9; n += 1) beside(n, 1.25, 0.13);
   }
 }
