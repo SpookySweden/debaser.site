@@ -5,7 +5,7 @@ import { grownAt, laidOut, NET, netOf, netTo, PER, type Cloth, type Net } from '
 import { RANKS, rankOf, type Grains } from './web-points';
 import { CYCLICAL_SEED, hash } from './rails';
 import { middleOf, type Sent, type Warp } from './web-loom';
-import { LATTICES, type Ripples } from './web-ripples';
+import { LATTICES, SIDE, type Ripples } from './web-ripples';
 import { D, H, pow, W } from './web-zoom-law';
 import { FALL, FLOWS, further, growths, lawOf, nearer, newRoom, wholeRun, type Law, type Room, type Run } from './web-zoom';
 
@@ -14,8 +14,8 @@ import { FALL, FLOWS, further, growths, lawOf, nearer, newRoom, wholeRun, type L
  * of the one before, down to 5; from farther out one sees the web as `web-cloth.ts` has it. Each is a ball of single points about a place, in a measure of its own (`web-zoom.ts` says how it is gathered). The page asks for the next one while one steers at it.
  */
 export const DEPTHS = { first: 1, last: 5, /** Of its width: how far from its middle a patch reaches. */ ball: 0.66 };
-/** How wide the picture is that a depth is made for (map widths). */
-export const wideOf = (depth: number): number => pow(4, 1 - depth);
+/** How wide the picture is that a depth is made for (map widths). 0: the whole box the map lies in, once round (`under-hairs.ts`). */
+export const wideOf = (depth: number): number => (depth === 0 ? SIDE : pow(4, 1 - depth));
 type V3 = readonly [number, number, number];
 /** What one asks for: a depth, about a place. `first`: the block's ripples, once a cycle. */
 export type Steered = { /** The net all depths carry is wanted too (once). */ net?: boolean; u: number; n: number; minute: number; /** The minute it runs on to. */ until?: number; /** It goes on where the last one of its depth ends: the same dots, a step further. */ follows?: boolean; place: V3; depth: number; first?: Float32Array; amp?: number };

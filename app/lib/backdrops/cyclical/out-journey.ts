@@ -4,10 +4,14 @@ import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
 import { chartOf, cutApart, dotsOf, drawnFor, dustOf, fallSome, inkSome, layDust, listed, newSheet, takeApart, type Sheet } from './out-map';
 import { askWeb, clearSeats, endWeb, heldOf, inHour, minuteOf, newWeb, PACE, readyFor, turnWeb, type Web } from './out-web';
-import { deepAt, farOf, freeAt, inkAt, lightAt, lookOut, newPose, OUT, rolledIn, ROLLS, standOf, type Chart, type Pose } from './out-view';
+import { clothLook, deepAt, farOf, freeAt, inkAt, lightAt, lookOut, newPose, OUT, rolledIn, ROLLS, standOf, type Chart, type Pose } from './out-view';
+import { spreadOf, viewAt } from './sim';
 import { charted, SURVEY_ACTION } from './survey';
+import { wideAsked, wideDoor } from './under-door';
+import type { Wide } from './under-pane';
+import { joinedInked, type Dots } from './web-cast';
 import { eyeOf, type Stand, type V3 } from './web-eye';
-import { starsOf } from './web-near';
+import { layersOf, starsOf } from './web-near';
 import type { Look } from './web-paint';
 import { ease } from './web-ripples';
 import { HOMEWARD, ROLL, type WebSays } from './web-words';
@@ -20,6 +24,9 @@ import { HOMEWARD, ROLL, type WebSays } from './web-words';
 const REST = { /** At rest one picture in so many is made afresh. */ again: 12, /** While its dust is to be seen the chart is drawn afresh: at rest once in so many pictures, on one for which nothing else is made (so little of it changes at a time); on the way only once it is as old as `old`. */ chart: 12, old: 270, /** Steps after one is home, or after the chart stood unused, till the helper and all it made are let go. */ home: 3600, unused: 18000, /** How much of a dot what stands before it may take. */ veils: 0.5, /** About how many points a picture has: so many, and so many a cell. */ points: 26_000, percell: 0.42, /** Where the map's own dust need not be laid, so many times more; and where it must, so much less. */ more: 1.25, less: 0.4, /** And the most light one has. */ dot: 1.4 };
 type Out = {
   web: Web | null;
+  /** ONE CLOTH (`JOURNEY.cloth`): the map's own woven patches and the whole box beyond them, in place of a web of its own; null: not wanted, or not there yet. And how much of it is there, for one who had to wait. */
+  cloth: Wide | null;
+  come: number;
   sheet: Sheet;
   pose: Pose;
   /** How far the hand has rolled (on the logarithm): the view goes there. */
@@ -47,7 +54,7 @@ type Out = {
   /** THE BARS STEP ASIDE out there (`OmegaJourney.tsx`), and the chart keeps clear of them: so it is fitted as it was when one left, till they are back (`fitted`). `now`: what the page says of them now. */
   bars: { left: EngineEnv['solids']; now: EngineEnv['solids'] | null; steps: number } | null;
 };
-const newOut = (): Out => ({ web: null, sheet: newSheet(), pose: newPose(), to: 0, goes: 0, home: null, held: false, spin: null, rests: 0, went: false, steps: 0, age: 0, of: '', from: '', picture: new Uint32Array(0), chart: { x: 0.5, y: 0.25, per: 1 }, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] }, waits: false, bars: null });
+const newOut = (): Out => ({ web: null, cloth: null, come: 0, sheet: newSheet(), pose: newPose(), to: 0, goes: 0, home: null, held: false, spin: null, rests: 0, went: false, steps: 0, age: 0, of: '', from: '', picture: new Uint32Array(0), chart: { x: 0.5, y: 0.25, per: 1 }, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] }, waits: false, bars: null });
 const OUTS = new WeakMap<OmegaState, Out>();
 /** For the checks. */
 export const outOf = (state: OmegaState): Out | undefined => OUTS.get(state);
@@ -128,17 +135,28 @@ function step(state: OmegaState, values: Values, page: EngineEnv): void {
       return;
     }
   }
-  const web = (out.web ??= newWeb());
-  askWeb(web, state, !past);
-  // (It comes to one who has waited for it; to others it is there.)
-  web.come = web.before === null ? 0 : past && !still ? Math.min(1, web.come + 1 / PACE.comes) : 1;
+  // (One cloth: the map tends it while it is drawn, and past the map this does.)
+  const woven = wideAsked();
+  const web = woven ? null : (out.web ??= newWeb());
+  if (woven) {
+    if (out.web !== null) endWeb(out.web);
+    out.web = null;
+    const door = wideDoor();
+    out.cloth = (past ? door?.wideCloth(state.cosmos, { ...env, pointer: null }, viewAt(env.w, env.h, state.cosmos.root.cam, spreadOf(state.cosmos))) : door?.wideThere()) ?? null;
+    out.come = out.cloth === null ? 0 : past && !still ? Math.min(1, out.come + 1 / PACE.comes) : 1;
+  }
+  if (web !== null) {
+    askWeb(web, state, !past);
+    // (It comes to one who has waited for it; to others it is there.)
+    web.come = web.before === null ? 0 : past && !still ? Math.min(1, web.come + 1 / PACE.comes) : 1;
+  }
   if (!past) return;
   out.steps += 1;
-  turnWeb(web, minute, still);
+  if (web !== null) turnWeb(web, minute, still);
   out.chart = chartOf(state, env);
   const far = farOf(out.chart.per, env.w, env.h);
-  const ready = readyFor(web, state);
-  if (minute >= HOMEWARD || web.failed) goHome(out, still, far);
+  const ready = web === null ? out.cloth !== null : readyFor(web, state);
+  if (minute >= HOMEWARD || web?.failed === true) goHome(out, still, far);
   // (Rolled with the wheel, or by itself while the web is awaited: it gives, more and more slowly.)
   let { k } = out.pose;
   if (out.home !== null) {
@@ -184,7 +202,7 @@ function turnBy(out: Out, turn: number, tip: number): void {
 const BLACK = pixel(3, 7, 5);
 /** The camera and what it sees of the web, for the checks too. */
 export function viewNow(out: Out, w: number, h: number): { stand: Stand; look: Look; middle: V3 | null } {
-  const middle = out.web?.before?.centre.middle ?? null;
+  const middle = out.cloth?.centre ?? out.web?.before?.centre.middle ?? null;
   const stand = standOf(out.chart, out.pose, middle, w, h);
   return { stand, middle, look: { ...lookOut(stand, out.pose.k, middle), budget: (REST.points + REST.percell * w * h) * (1 - REST.less + (REST.more - 1 + REST.less) * ease((out.pose.k - Math.log(OUT.ink)) / 0.15)), gas: false, dot: REST.dot } };
 }
@@ -195,7 +213,9 @@ const NO_STARS = { at: new Float32Array(0), count: 0 };
 const NEARS = 1.15;
 /** The chart drawn afresh, and in the next picture taken apart; with motion off both at once. (Pictures of their own: nothing else is made for them, so none costs more than the rest.) */
 function drawApart(state: OmegaState, out: Out, values: Values, palette: Palette, env: EngineEnv): void {
-  const draw = (into: Uint32Array): void => omegaDoor.render(state, values, into, palette, { ...env, pointer: null });
+  const plain = (into: Uint32Array): void => omegaDoor.render(state, values, into, palette, { ...env, pointer: null });
+  // (Of the woven cloth nothing is the map's own hand: that is drawn by itself, by this camera.)
+  const draw = (into: Uint32Array): void => (wideAsked() ? wideDoor()?.withoutWeb(() => plain(into)) : plain(into));
   if (env.still === true) takeApart(out.sheet, state, out.chart, env.w, env.h, env, draw);
   else if (out.sheet.drawn) cutApart(out.sheet, state, out.chart, env);
   else drawnFor(out.sheet, state, out.chart, env.w, env.h, draw);
@@ -207,6 +227,14 @@ function stale({ sheet, pose: { k }, to }: Out, still: boolean, w: number, h: nu
   return still || sheet.age >= (rests ? REST.chart * (due ? 2 : 1) : REST.old);
 }
 
+/** The cloth as this camera sees it, into `out.picture`; `joins`: whose light goes into it. */
+function clothInto(out: Out, { near, caster, centre }: Wide, state: OmegaState, palette: Palette, w: number, h: number, joins: readonly Dots[]): void {
+  const { stand, look } = viewNow(out, w, h);
+  const minute = minuteOf(state);
+  const { over } = layersOf(near, stand, w, h, minute, { square: false, ...clothLook(out.pose.k, look.open, centre), ink: { palette, ground: BLACK, minute } });
+  caster.carry(out.picture, w, h, over.rests ?? [], BLACK);
+  for (const list of joins) joinedInked(out.picture, w, list, palette);
+}
 function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): void {
   const { w, h } = env;
   const { sheet, web } = out;
@@ -218,11 +246,15 @@ function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): v
   if (k >= Math.log(OUT.dust)) inkSome(sheet, state);
   const ground = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   const minute = minuteOf(state);
-  if (look.open < 1 && out.web?.before != null) fallSome(sheet, state, out.web.before.centre.middle);
-  const come = web === null || !readyFor(web, state) ? 0 : ease(web.come);
-  const joins = inkAt(k) * come;
+  const about = out.cloth?.centre ?? out.web?.before?.centre.middle;
+  if (look.open < 1 && about !== undefined) fallSome(sheet, state, about);
+  const come = out.cloth !== null ? ease(out.come) : web === null || !readyFor(web, state) ? 0 : ease(web.come);
+  const joins = inkAt(k, out.cloth !== null) * come;
   const dots = dotsOf(sheet, state, out.chart, stand, k, w, h, look.open, joins);
-  if (web === null || web.before === null || come <= 0) {
+  if (out.cloth !== null) {
+    pixels.fill(BLACK);
+    clothInto(out, out.cloth, state, palette, w, h, [dots, dustOf(sheet, out.chart, stand, k, w, h, ground, joins)]);
+  } else if (web === null || web.before === null || come <= 0) {
     pixels.fill(BLACK);
   } else {
     clearSeats(web, state, out.chart.per);
@@ -238,16 +270,30 @@ function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): v
     }
     web.caster.paint(pixels, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), look, { light: web.before.scale.light * lightAt(k) * come }, palette, BLACK, minute, 1, [], null, [listed(dots, stars), dustOf(sheet, out.chart, stand, k, w, h, ground, joins)]);
   }
-  layDust(sheet, pixels, out.chart, stand, k, w, h, ground, BLACK, joins);
-  if (web !== null) web.caster.dots(pixels, w, h, dots, REST.veils * deepAt(k));
+  layDust(sheet, pixels, out.chart, stand, k, w, h, ground, BLACK, joins, out.cloth !== null);
+  (out.cloth?.caster ?? web?.caster)?.dots(pixels, w, h, dots, REST.veils * deepAt(k));
 }
 
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, page: EngineEnv): void {
   const out = OUTS.get(state);
   const env = out === undefined ? page : fitted(out, page);
-  if (out === undefined || out.pose.k <= 0) return omegaDoor.render(state, values, pixels, palette, env);
   const { w, h } = env;
-  if (out.picture.length !== w * h) out.picture = new Uint32Array(w * h);
+  if (out !== undefined && out.picture.length !== w * h) out.picture = new Uint32Array(w * h);
+  if (out === undefined || out.pose.k <= 0) {
+    const door = out !== undefined && wideAsked() && charted(state) && inHour(minuteOf(state)) ? wideDoor() : null;
+    if (out === undefined || door === null || door.wideThere() === null) return omegaDoor.render(state, values, pixels, palette, env);
+    // THE WHOLE MAP STANDS IN THE CLOTH IT IS A PIECE OF: its galaxies and what else is its own are drawn as ever, and under them the web by the way out's camera, which has beyond the map's faces what truly lies there.
+    door.withoutWeb(() => omegaDoor.render(state, values, pixels, palette, env));
+    out.chart = chartOf(state, env);
+    out.cloth = door.wideCloth(state.cosmos, env, viewAt(w, h, state.cosmos.root.cam, spreadOf(state.cosmos)));
+    if (out.cloth === null) return;
+    clothInto(out, out.cloth, state, palette, w, h, []);
+    const ground = env.ground === undefined || env.ground === 0 ? 0 : env.ground;
+    for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0 || pixels[i] === ground) pixels[i] = out.picture[i];
+    // (The first pictures of the way out are the last one of the map.)
+    out.picture.set(pixels);
+    return;
+  }
   const { pose, chart } = out;
   const of = `${pose.k} ${pose.turn} ${pose.tip} ${pose.slide.join()} ${chart.x} ${chart.y} ${chart.per} ${w} ${h} ${palette.orchid}`;
   out.age += 1;
@@ -268,7 +314,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
     const early = out.pose.k < 0.05;
     drawApart(state, out, values, palette, env);
     // (The first two pictures of the way out are the chart's own. Later on the last one stands two sixtieths of a second longer.)
-    if (early && env.still !== true && (anew || out.sheet.never)) out.picture.set(out.sheet.chart);
+    if (early && env.still !== true && (anew || out.sheet.never) && !wideAsked()) out.picture.set(out.sheet.chart);
     if (out.sheet.age === 0) out.sheet.never = false;
     if (env.still !== true && (!anew || early)) {
       if (due) out.of = '';
@@ -282,7 +328,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
     out.age = 0;
     // (While something comes, every picture anew: so it comes evenly.)
     const { web } = out;
-    out.of = web !== null && (web.near.rising || web.come < 1 || (web.before?.first === true && web.after !== null)) ? '' : of;
+    out.of = (out.cloth !== null && (out.cloth.near.rest.goes || out.come < 1)) || (web !== null && (web.near.rising || web.come < 1 || (web.before?.first === true && web.after !== null))) ? '' : of;
   }
   pixels.set(out.picture);
 }

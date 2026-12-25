@@ -187,7 +187,7 @@ function thickOf(f: Float32Array, at: number, cells: number): number {
   return pow(2, i / 8 - 8);
 }
 /** One run through all growths. `above`: the coarser one, already run; null: the whole block. */
-export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; d: number; r: number; middle: V3; dim: Dim; /** So many parents end within: the mesh follows them. */ sure: number }, above: Run | null, top: number | readonly number[], onward = true, ahead = 0, begun: Run | null = null): Run {
+export function fall(law: Law, { q, d, r, middle, dim, sure, wide: round = W }: { q: Int32Array; d: number; r: number; middle: V3; dim: Dim; /** So many parents end within: the mesh follows them. */ sure: number; /** How wide what goes round is, if it isn't the block (`boxRun`). */ wide?: number }, above: Run | null, top: number | readonly number[], onward = true, ahead = 0, begun: Run | null = null): Run {
   const t0 = performance.now();
   const room = law.kernel;
   const { run } = room;
@@ -240,7 +240,7 @@ export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; 
     const over = Math.log(to / g);
     run.drift(at, go, count, mid - g);
     // The mesh: the block's own, or a box that closes in about the dots.
-    let cell = above === null ? W / dim[0] : 0;
+    let cell = above === null ? round / dim[0] : 0;
     let from: [number, number, number] = [-middle[0], -middle[1], -middle[2]];
     const its = above?.low[s - 1];
     const wide = its === undefined ? 0 : (FALL.soft * its.cell * (FALL.soft * its.cell)) / 2;
@@ -322,6 +322,28 @@ export function wholeRun(law: Law, top: number | readonly number[], n = 256, dim
   }
   return fall(law, { q, d: W / n, r: 2, middle: [W / 2, H / 2, 0], dim, sure: 0 }, null, top, true, ahead);
 }
+/** The law of THE WHOLE BOX the block lies in (`web-ripples.ts`): its ripples in place of the block's own, on `n` squares each way. `from`: where its first square is. */
+export function boxLawOf(at0: Float32Array, n: number, wide: number, from: V3, amp: number, seed: (k: number) => number, room: Room): Law {
+  const cell = wide / n;
+  const by = from.map((v) => ((-Math.round(v / cell) % n) + n) % n);
+  const at = new Float32Array(at0.length);
+  for (let z = 0, i = 0; z < n; z += 1) for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1, i += 1) at[i] = at0[(((z + by[2]) % n) * n + ((y + by[1]) % n)) * n + ((x + by[0]) % n)];
+  const tile: Tile = { at, dim: [n, n, n], cell };
+  return { amp, tiles: [{ tile, slope: slopeOf(room, tile) }], kernel: room, seed };
+}
+/** The whole box, coarse: `n` dots along it, a cube `wide` across that goes round. `from`: where it begins (whole parents). */
+export function boxRun(law: Law, top: number | readonly number[], n: number, wide: number, from: V3, ahead = 0): Run {
+  const p = n / 2;
+  const d = wide / n;
+  const first = from.map((v) => Math.round(v / d / 2));
+  const q = new Int32Array(p * p * p * 3);
+  for (let z = 0, i = 0; z < p; z += 1) for (let y = 0; y < p; y += 1) for (let x = 0; x < p; x += 1, i += 3) {
+    q[i] = first[0] + x;
+    q[i + 1] = first[1] + y;
+    q[i + 2] = first[2] + z;
+  }
+  return fall(law, { q, d, r: 2, middle: from.map((v) => v + wide / 2) as unknown as V3, dim: [n, n, n], sure: 0, wide }, null, top, true, ahead);
+}
 const BLOCK = [W, H, D];
 /** The dots of a run that end within `ball` of a place, and those beside them, as the parents of a finer run (whole numbers on the run's own lattice of dots; unrolled about the place). */
 export function endsIn(run: Run, place: V3, ball: number): { q: Int32Array; sure: number } {
@@ -392,4 +414,4 @@ export function nearer(law: Law, above: Run, place: V3, ball: number, top: numbe
   return fall(law, { q, d: above.d / r, r, middle: place, dim, sure }, above, top, onward, ahead);
 }
 /** The same run a step further, `gs`: all its steps with the new last one. Its dots go on as they were going: so where one piece ends the next begins, to the last digit. */
-export const further = (law: Law, run: Run, above: Run | null, gs: readonly number[], onward = true): Run => fall(law, { q: run.q, d: run.d, r: run.r, middle: run.middle, dim: run.dim, sure: run.sure }, above, gs, onward, gs[gs.length - 1], run);
+export const further = (law: Law, run: Run, above: Run | null, gs: readonly number[], onward = true, wide = W): Run => fall(law, { q: run.q, d: run.d, r: run.r, middle: run.middle, dim: run.dim, sure: run.sure, wide }, above, gs, onward, gs[gs.length - 1], run);

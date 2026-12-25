@@ -2,7 +2,7 @@ import type { Engine } from '../engine';
 import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
 import { charted } from './survey';
-import { underSaid } from './under-door';
+import { underSaid, underWide, wideAsked } from './under-door';
 import { HOUR, ROLL, WEB, type WebSays } from './web-words';
 
 /**
@@ -58,7 +58,8 @@ export const webDoor: Engine<OmegaState> = {
   step: (state, values, env) => {
     if (OUT.wanted) {
       OUT.stood = charted(state) ? OUT.stood + 1 : 0;
-      if (OUT.stood >= STOOD.fetch && inHour(state)) fetchOut();
+      // (One cloth: what lies outside is made before anybody rolls out, and so are its files there.)
+      if ((OUT.stood >= STOOD.fetch || wideAsked()) && inHour(state)) fetchOut();
       if (OUT.rolled && outs !== null) {
         OUT.rolled = false;
         if (charted(state)) now().action?.(state, 'zoom-out', values, env);
@@ -71,6 +72,7 @@ export const webDoor: Engine<OmegaState> = {
     if (underSaid(name)) return;
     if (name === ROLL.on) {
       OUT.wanted = true;
+      underWide(true);
       if (outs === null) return;
     }
     if (OUT.wanted && far === null && isRoll(name) && charted(state)) {
@@ -83,6 +85,7 @@ export const webDoor: Engine<OmegaState> = {
       }
     }
     if (name === ROLL.off) {
+      underWide(false);
       outs?.outEngine.action?.(state, name, values, env);
       Object.assign(OUT, { wanted: false, rolled: false, stood: 0 });
       return;

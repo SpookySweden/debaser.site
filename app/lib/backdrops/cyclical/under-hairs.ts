@@ -1,12 +1,13 @@
 import { GROW, movesAt } from './web-cloth';
 import { PATCHES as DEPTHS } from './under-words';
 import { HAIRS, NOTHING, unrolled, wideOf, type Patch } from './web-hairs';
-import type { Warp } from './web-loom';
+import type { BoxTold, Warp } from './web-loom';
+import { LATTICES, SIDE } from './web-ripples';
 import { bent, levelOf, softened, stoodOut, type Level, type Seeker } from './under-bend';
 import { liesOf } from './under-cloth';
 import { CYCLICAL_SEED, hash } from './rails';
 import { scaleOf } from './web-moment';
-import { FALL, FLOWS, further, growths, lawOf, nearer, newRoom, wholeRun, type Law, type Room, type Run } from './web-zoom';
+import { boxLawOf, boxRun, FALL, FLOWS, further, growths, lawOf, nearer, newRoom, wholeRun, type Law, type Room, type Run } from './web-zoom';
 
 /**
  * INTO THE ROPE, what the helper makes: PATCHES of the web (`web-zoom.ts` gathers them) with the map's galaxies on their threads (`under-bend.ts`): a run and the bend that belongs to it, of which the looms weave
@@ -36,11 +37,19 @@ export type UnderAsked = {
   /** The block's ripples, once a cycle. */
   first?: Float32Array;
   amp?: number;
+  /** Depth 0, the whole box the map lies in: its ripples and the shape's middle, once a cycle. */
+  box?: { at: Float32Array; centre: V3 };
 };
-export type UnderPatch = Patch & { pin: number; /** Where the pinned galaxy stood in the patch's own space at `minute`, and how far its piece of cloth goes till `until`. */ at: V3; goes: V3; /** With a chain begun anew: how deep each galaxy's thread lies. */ depths: Float32Array | null; /** The light's scale, once a cycle (`scaleOf`). */ light: number };
+export type UnderPatch = Patch & { pin: number; /** Where the pinned galaxy stood in the patch's own space at `minute`, and how far its piece of cloth goes till `until`. */ at: V3; goes: V3; /** With a chain begun anew: how deep each galaxy's thread lies. */ depths: Float32Array | null; /** The light's scale, once a cycle (`scaleOf`). */ light: number; /** Of the whole box: the shape's middle. */ centre?: V3 };
 
 /** The first patch that has a run and a level of the bend of its own: the one before it is the whole block, bent by the whole map's level. */
 const FINER = 2;
+/** So many dots a patch's run may have: it is not seen itself, it only pushes the leaves. */
+const DOTS = 400_000;
+/** THE WHOLE BOX, coarse: so many dots along it. A patch of it holds every place, for it goes round. And so far beside the map its bend has died away (map widths): there another web lies than the map shown again. */
+const WHOLE = 128;
+const ROUND = 9;
+const BESIDE = 0.1;
 /** How crowded a galaxy must stand to be on a thread: with so many of the middle one's neighbours, within so many cells of the whole map. */
 const CROWD = { of: 0.7, within: 6 / 600 };
 /** Which of the map's galaxies stand on threads. */
@@ -74,7 +83,7 @@ export function onThreads(map: Float32Array): Uint8Array {
   return Uint8Array.from(many, (v, i) => (!Number.isNaN(map[i * 3]) && v >= least ? 1 : 0));
 }
 
-type Chain = { minute: number; until: number; gs: number[]; whole: Run; map: Float32Array; on: Uint8Array; depths: Float32Array | null; /** By depth; the whole map's first. */ levels: Level[]; runs: (Run | undefined)[]; /** Which galaxy each was made about, where its cloth's piece is now (unbent), and how far its middle lies from it. */ pins: ({ dot: number; piece: V3; by: readonly [number, number] } | undefined)[] };
+type Chain = { minute: number; until: number; gs: number[]; whole: Run; box: Run | null; map: Float32Array; on: Uint8Array; depths: Float32Array | null; /** By depth; the whole map's first. */ levels: Level[]; runs: (Run | undefined)[]; /** Which galaxy each was made about, where its cloth's piece is now (unbent), and how far its middle lies from it. */ pins: ({ dot: number; piece: V3; by: readonly [number, number] } | undefined)[] };
 
 const shortest = (d: number, span: number): number => d - span * Math.round(d / span);
 /** Where a place was before the bend. */
@@ -156,17 +165,17 @@ function wholeLevel(chain: Chain, pin: number): void {
 /** The helper's side: kept, what it has gathered. */
 export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its: Omit<Warp, 'name'>) => void) | null = null): (asked: UnderAsked) => UnderPatch {
   FLOWS.on = warp !== null;
-  let cycle: { key: string; law: Law; light: number } | null = null;
+  let cycle: { key: string; law: Law; light: number; box: { law: Law; told: BoxTold; centre: V3 } | null } | null = null;
   let room: Room | null = null;
   let chain: Chain | null = null;
   const top = (minute: number): number => movesAt(minute, GROW);
-  return ({ u, n, minute, until, depth, follows = false, anew = false, pin, by, map, first, amp }) => {
+  return ({ u, n, minute, until, depth, follows = false, anew = false, pin, by, map, first, amp, box }) => {
     const t0 = performance.now();
     room ??= newRoom(1024);
     const key = `${u} ${n}`;
     if (cycle === null || cycle.key !== key) {
       if (first === undefined || amp === undefined) throw new Error('no ripples to go on from');
-      cycle = { key, law: lawOf(first, amp, (k) => hash(CYCLICAL_SEED, 53, u, n, k), room), light: scaleOf(amp).light };
+      cycle = { key, law: lawOf(first, amp, (k) => hash(CYCLICAL_SEED, 53, u, n, k), room), light: scaleOf(amp).light, box: null };
       chain = null;
     }
     const { law } = cycle;
@@ -184,11 +193,23 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
       const its = map.slice();
       let asks = false;
       for (let i = 0; i < its.length && !asks; i += 3) asks = !Number.isNaN(its[i]) && Number.isNaN(its[i + 2]);
-      chain = { minute, until, gs, whole: wholeRun(law, gs, HAIRS.whole, [HAIRS.whole, HAIRS.whole / 2, HAIRS.whole / 2], top(until)), map: its, on: onThreads(its), depths: asks ? new Float32Array(its.length / 3).fill(NaN) : null, levels: [], runs: [], pins: [] };
+      chain = { minute, until, gs, box: null, whole: wholeRun(law, gs, HAIRS.whole, [HAIRS.whole, HAIRS.whole / 2, HAIRS.whole / 2], top(until)), map: its, on: onThreads(its), depths: asks ? new Float32Array(its.length / 3).fill(NaN) : null, levels: [], runs: [], pins: [] };
       wholeLevel(chain, pin);
       told = asks;
     }
     const its = chain;
+    if (depth === 0) {
+      const amp1 = law.amp;
+      const [{ from }] = LATTICES;
+      if (box !== undefined) cycle.box = { law: boxLawOf(box.at, Math.round(Math.cbrt(box.at.length)), SIDE, from, amp1, () => 0, room), told: { at: box.at, amp: amp1 }, centre: box.centre };
+      if (cycle.box === null) throw new Error('no box to go on from');
+      if (its.box === null) its.box = boxRun(cycle.box.law, its.gs, WHOLE, SIDE, from, top(its.until));
+      else while (its.box.steps < its.gs.length - 1) its.box = further(cycle.box.law, its.box, null, its.gs, true, SIDE);
+      const run = its.box;
+      const middle = run.middle;
+      warp?.({ over: run, box: cycle.box.told, bend: { levels: [{ ...its.levels[0], beside: BESIDE }], to: middle }, ground: { law: cycle.box.law, near: run, far: run, gs: its.until > its.minute ? its.gs.slice(0, -1) : its.gs.slice(), middle, wide: SIDE, depth: 0 } });
+      return { n, u, minute: its.minute, until: its.until, depth: 0, middle, ball: ROUND, grains: NOTHING(), galaxies: NONE(), ms: performance.now() - t0, dots: run.count, room: room.most(), pin, at: middle, goes: [0, 0, 0], depths: null, light: cycle.light, centre: cycle.box.centre };
+    }
     const at = [0, 1, 2].map((c) => its.map[pin * 3 + c]) as unknown as V3;
     if (Number.isNaN(at[0])) throw new Error('that galaxy is gone');
     let above = its.whole;
@@ -204,7 +225,7 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
         its.pins.length = k;
         its.levels.length = k - 1;
         const middle: V3 = [at[0] + by[0], at[1] + by[1], at[2]];
-        const made = nearer(law, above, unbent(its.levels, middle), (DEPTHS.ball + 0.03) * wide, its.gs, HAIRS.dots * 0.8, [HAIRS.mesh, HAIRS.mesh, HAIRS.mesh], k < DEPTHS.last, top(its.until));
+        const made = nearer(law, above, unbent(its.levels, middle), (DEPTHS.ball + 0.03) * wide, its.gs, DOTS, [HAIRS.mesh, HAIRS.mesh, HAIRS.mesh], k < DEPTHS.last, top(its.until));
         its.runs[k] = made;
         its.levels.push(newLevel(its, made, k, pin, at, by));
         its.pins[k] = { dot: pin, piece: unbent(its.levels, at), by };

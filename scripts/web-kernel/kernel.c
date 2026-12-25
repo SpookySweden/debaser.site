@@ -261,7 +261,7 @@ OUT void woven(const float *lit, u32 *px, int w, int h, float *p, const float *s
   const int stride = w; float edge[16];
   for (int y = 0; y < h; y++) { const v128_t dots = LOAD(BAYER + (y & 3) * 4); for (int x = 0; x < w; x += 4) {
     const int i = y * W + x; u32 *to = px + y * stride + x; const v128_t own = logs(ADD(LOAD(mass + i), tiny)), wide = logs(ADD(LOAD(about + i), tiny)), t = clamped(MUL(SUB(own, THIN), PER)), lt = logs(wasm_f32x4_max(t, SPLAT(1e-4f))), fine = clamped(MUL(SUB(own, wide), SPLAT(0.3125f))), warmth = clamped(MUL(SUB(LOAD(hot + i), COLD), HEAT));
-    const v128_t skirt = clamped(MUL(logs(ADD(one, MUL(LOAD(gas + i), SPLAT(1.6f)))), SPLAT(wideness / 7))), at = clamped(ADD(MUL(SPLAT(0.2f), warmth), MUL(SPLAT(0.9f), twos(MUL(lt, SPLAT(1.55f)))))), part = wasm_f32x4_min(one, ADD(ADD(SPLAT(0.076f), MUL(SPLAT(1.02f), twos(MUL(lt, SPLAT(1.6f))))), MUL(MUL(SPLAT(0.3f), fine), SUB(one, t))));
+    const v128_t skirt = clamped(MUL(logs(ADD(one, MUL(LOAD(gas + i), SPLAT(1.6f)))), SPLAT(wideness / 7))), at = clamped(ADD(MUL(SPLAT(0.2f), warmth), MUL(SPLAT(0.9f), twos(MUL(lt, SPLAT(1.55f)))))), part = wasm_f32x4_min(one, ADD(ADD(MUL(SPLAT(0.076f), clamped(MUL(SUB(wide, SPLAT(thin - 3.0f)), SPLAT(0.6f)))), MUL(SPLAT(1.02f), twos(MUL(lt, SPLAT(1.6f))))), MUL(MUL(SPLAT(0.3f), fine), SUB(one, t))));
     const v128_t g = MUL(MUL(SPLAT(0.78f), twos(MUL(logs(wasm_f32x4_max(skirt, SPLAT(1e-4f))), SPLAT(1.7f)))), SUB(one, MUL(SPLAT(0.7f), part))), sum1 = MUL(SUB(one, MUL(SUB(one, part), SUB(one, g))), SPLAT(glow)), tone = wasm_f32x4_min(one, MUL(wasm_f32x4_floor(ADD(MUL(sum1, SPLAT(20)), dots)), SPLAT(0.05f)));
     const v128_t k = wasm_i32x4_trunc_sat_f32x4(MUL(at, SPLAT(255))), r0 = LOAD(ramp + wasm_i32x4_extract_lane(k, 0) * 4), r1 = LOAD(ramp + wasm_i32x4_extract_lane(k, 1) * 4), r2 = LOAD(ramp + wasm_i32x4_extract_lane(k, 2) * 4), r3 = LOAD(ramp + wasm_i32x4_extract_lane(k, 3) * 4), a0 = wasm_i32x4_shuffle(r0, r1, 0, 4, 1, 5), a1 = wasm_i32x4_shuffle(r2, r3, 0, 4, 1, 5);
     const v128_t share = wasm_f32x4_div(g, ADD(g, part)), w9 = MUL(skirt, SPLAT(0.9f));
@@ -302,5 +302,36 @@ OUT void over(float *lit, int w, int h, const float *rest, const float *far, int
     const v128_t near = wasm_f32x4_min(wasm_f32x4_min(u1, SUB(SPLAT(w0), u1)), MUL(SPLAT(1.7778f), wasm_f32x4_min(v1, SUB(SPLAT(h0), v1)))); float part[4]; STORE(part, wasm_v128_and(in, MUL(SPLAT(much), wasm_f32x4_min(one, MUL(near, SPLAT(0.05f))))));
     if (softly) { float U[4], T[4]; STORE(U, u1); STORE(T, v1); for (int j = 0; j < 4 && x + j < w; j++) if (part[j] > 0) { float fu = U[j] - 0.5f, fv = T[j] - 0.5f; fu = fu < 0 ? 0 : fu > w0 - 1.001f ? w0 - 1.001f : fu; fv = fv < 0 ? 0 : fv > h0 - 1.001f ? h0 - 1.001f : fv; const int a0 = (int)fu, b0 = (int)fv; const float p = fu - a0, q = fv - b0, *c = rest + (b0 * w0 + a0) * 4; float *to = lit + (x + j) * 4; const v128_t a = LOAD(to), it = ADD(MUL(ADD(MUL(LOAD(c), SPLAT(1 - p)), MUL(LOAD(c + 4), SPLAT(p))), SPLAT(1 - q)), MUL(ADD(MUL(LOAD(c + w0 * 4), SPLAT(1 - p)), MUL(LOAD(c + w0 * 4 + 4), SPLAT(p))), SPLAT(q))); STORE(to, ADD(a, MUL(SUB(it, a), SPLAT(part[j])))); } continue; }
     for (int j = 0; j < 4 && x + j < w; j++) if (part[j] > 0) { float *to = lit + (x + j) * 4; const v128_t a = LOAD(to); STORE(to, ADD(a, MUL(SUB(LOAD(rest + A[j] * 4), a), SPLAT(part[j])))); }
+  }
+}
+/**
+ * THE SAME FOR A PICTURE THAT IS INKED ALREADY (`carry` in web-cast.ts): `rest` and `px` are colours. `deep`: how deep each cell's matter lay, 0 to 255. Where it lies under nothing yet (`px` is `empty` there) it stands at once, however new it is: else what is beside an older
+ * picture would come up out of black.
+ */
+OUT void carried(u32 *px, int w, int h, const u32 *rest, const u8 *deep, int w0, int h0, const float *m, float much, u32 empty) {
+  const v128_t F0 = SPLAT(m[12]), size = SPLAT(m[13]), half = SPLAT(m[14] / 127.5f), least = SPLAT(m[13] - m[14]), hw = SPLAT(w0 * 0.5f), hh = SPLAT(h0 * 0.5f), W0 = SPLAT(w0 - 0.01f), H0 = SPLAT(h0 - 0.01f), none = SPLAT(0), one = SPLAT(1), OX = SPLAT(m[9]), OY = SPLAT(m[10]), OZ = SPLAT(m[11]), wide = wasm_i32x4_splat(w0), M = SPLAT(much), ALL4 = SPLAT(256), EMPTY = wasm_i32x4_splat((int)empty), FULL = wasm_i32x4_splat(256), OPAQUE = wasm_i32x4_splat((int)0xff000000), low = wasm_i16x8_splat(256), SIZEZ = SUB(size, OZ), SIZEF = wasm_f32x4_div(F0, size), WW = SPLAT(w0), HE = SPLAT(h0), TALL = SPLAT(1.7778f), RIM = SPLAT(0.05f);
+  // (An eye that looks the same way as the other: a cell's way is one number a row and one a column.)
+  const int straight = m[0] == 0 && m[1] == 0; const v128_t D = SPLAT(1 / m[2]);
+  u32 last[4];
+  // (Whole numbers out of small ones that aren't below 0, by adding so much that their last bit is a whole: far quicker than asking for them, and this is done for every cell of the window.)
+  const v128_t BIG = SPLAT(12582912.0f), DOWN = SPLAT(0.5f), BITS = wasm_i32x4_splat(0x3fffff);
+  #define FLOORED(v) SUB(ADD(SUB(v, DOWN), BIG), BIG)
+  #define AT(u, v) wasm_v128_and(ADD(ADD(MUL(FLOORED(v), WW), FLOORED(u)), BIG), BITS)
+  for (int y = 0; y < h; y++, px += w) for (int x = 0; x < w; x += 4) {
+    const v128_t X = ADD(SPLAT(x + 0.5f), wasm_f32x4_make(0, 1, 2, 3)); const float Y = y + 0.5f;
+    const v128_t d = straight ? D : wasm_f32x4_div(one, WAY(0)), r = MUL(WAY(3), d), s = MUL(WAY(6), d);
+    const v128_t u0 = ADD(MUL(ADD(OX, MUL(SIZEZ, r)), SIZEF), hw), v0 = ADD(MUL(ADD(OY, MUL(SIZEZ, s)), SIZEF), hh), in0 = INSIDE(u0, v0); if (!wasm_v128_any_true(in0)) continue;
+    const v128_t A = wasm_v128_and(AT(u0, v0), in0); const int z0 = deep[wasm_i32x4_extract_lane(A, 0)], z1 = deep[wasm_i32x4_extract_lane(A, 2)]; /* (two by two: what lies beside one another lies as deep) */ const v128_t z = ADD(least, MUL(wasm_f32x4_convert_i32x4(wasm_i32x4_make(z0, z0, z1, z1)), half));
+    FIND(z, u1, v1) const v128_t in = wasm_v128_and(in0, INSIDE(u1, v1)); if (!wasm_v128_any_true(in)) continue;
+    const v128_t near = MUL(wasm_f32x4_pmin(one, MUL(wasm_f32x4_pmin(wasm_f32x4_pmin(u1, SUB(WW, u1)), MUL(TALL, wasm_f32x4_pmin(v1, SUB(HE, v1)))), RIM)), ALL4);
+    const int whole = x + 4 <= w; v128_t was; if (whole) was = LOAD(px + x); else { for (int j = 0; j < 4; j++) last[j] = j < w - x ? px[x + j] : empty; was = LOAD(last); }
+    const v128_t p = wasm_v128_and(in, wasm_v128_and(ADD(MUL(near, wasm_v128_bitselect(one, M, wasm_i32x4_eq(was, EMPTY))), BIG), BITS)), B = wasm_v128_and(AT(u1, v1), in);
+    const v128_t it = wasm_v128_load32_lane(rest + wasm_i32x4_extract_lane(B, 3), wasm_v128_load32_lane(rest + wasm_i32x4_extract_lane(B, 2), wasm_v128_load32_lane(rest + wasm_i32x4_extract_lane(B, 1), wasm_v128_load32_zero(rest + wasm_i32x4_extract_lane(B, 0)), 1), 2), 3); v128_t out = it;
+    if (!wasm_i32x4_all_true(wasm_i32x4_eq(p, FULL))) {
+      const v128_t p1 = wasm_i8x16_shuffle(p, p, 0, 1, 0, 1, 0, 1, 0, 1, 4, 5, 4, 5, 4, 5, 4, 5), p2 = wasm_i8x16_shuffle(p, p, 8, 9, 8, 9, 8, 9, 8, 9, 12, 13, 12, 13, 12, 13, 12, 13);
+      const v128_t a = wasm_u16x8_shr(wasm_i16x8_add(wasm_i16x8_mul(wasm_u16x8_extend_low_u8x16(it), p1), wasm_i16x8_mul(wasm_u16x8_extend_low_u8x16(was), wasm_i16x8_sub(low, p1))), 8), b = wasm_u16x8_shr(wasm_i16x8_add(wasm_i16x8_mul(wasm_u16x8_extend_high_u8x16(it), p2), wasm_i16x8_mul(wasm_u16x8_extend_high_u8x16(was), wasm_i16x8_sub(low, p2))), 8);
+      out = wasm_v128_or(OPAQUE, wasm_u8x16_narrow_i16x8(a, b));
+    }
+    if (whole) STORE(px + x, out); else { STORE(last, out); for (int j = 0; j < w - x; j++) px[x + j] = last[j]; }
   }
 }

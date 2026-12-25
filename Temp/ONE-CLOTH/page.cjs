@@ -9,10 +9,10 @@ async function page({ n = 480, minute = 27, cycle = 60, w = 600, h = 323, plante
   const e = view.engine(planted), lib = (f) => e.lib(`cyclical/${f}`), T = lib('web-thread.ts'), D = lib('web-door.ts'), words = lib('web-words.ts'), unders = lib('under-words.ts'); fs.mkdirSync(KEPT, { recursive: true }); T.LOOMS.said = looms;
   const sum = (files) => sha(...files.map((f) => { const at = path.join(APP, f), s = fs.readFileSync(at, 'utf8'); return planted === null ? s : planted(at, s); })), by = { moment: sum(MOMENT), patch: sum(PATCH), leaf: sum(LEAF) }, queue = [], helpers = [], names = new Map(); let now = 0, theirs = 0;
   T.registerWebThread(() => { const handle = T.makeWebHelper(false), told = []; let so = 'new'; const its = { onmessage: null, dead: false, free: 0, kinds: {}, postMessage(m) {
-    const t0 = performance.now(), kind = m.still ? 'still' : m.leaf ? 'leaf' : m.sent ? 'sent' : m.under ? 'patch' : m.hairs ? 'patch' : m.block ? 'block' : 'moment'; let got = null, f = null; its.kinds[kind] = (its.kinds[kind] ?? 0) + 1;
+    const t0 = performance.now(), kind = m.still ? 'still' : m.leaf ? 'leaf' : m.sent ? 'sent' : m.under ? 'patch' : m.hairs ? 'patch' : m.block || m.box ? 'block' : 'moment'; let got = null, f = null; its.kinds[kind] = (its.kinds[kind] ?? 0) + 1;
     if (kind === 'still') { const t = performance.now(), { reply } = handle(m); got = { reply, took: performance.now() - t }; } else {
       if (kind === 'leaf') f = `leaf-${sha(by.leaf, names.get(m.leaf.name), m.leaf.way, m.leaf.at)}`; else if (kind === 'sent') { told.push(m); got = { reply: { type: 'taken' }, took: 20 }; } else {
-        const own = structuredClone(m), bare = (o) => o && Object.fromEntries(Object.entries(o).filter(([, v]) => !ArrayBuffer.isView(v) && typeof v !== 'object')); told.push(own); so = sha(so, JSON.stringify(bare({ ...own, id: 0 })), JSON.stringify(bare(own.under) ?? bare(own.hairs) ?? 0), String(own.under?.by), String(own.hairs?.place), own.under?.map ?? '', own.map ?? ''); f = `${kind}-${sha(kind === 'patch' ? by.patch : by.moment, so, own.share === true)}`; if (kind === 'patch') names.set(m.id, so); }
+        const own = structuredClone(m), bare = (o) => o && Object.fromEntries(Object.entries(o).filter(([, v]) => !ArrayBuffer.isView(v) && typeof v !== 'object')); told.push(own); so = sha(so, JSON.stringify(bare({ ...own, id: 0 })), JSON.stringify(bare(own.under) ?? bare(own.hairs) ?? 0), String(own.under?.by), String(own.hairs?.place), own.under?.map ?? '', own.box === true ? 'box' : '', own.map ?? ''); f = `${kind}-${sha(kind === 'patch' ? by.patch : by.moment, so, own.share === true)}`; if (kind === 'patch') names.set(m.id, so); }
       if (f !== null) { const file = path.join(KEPT, f); if (fs.existsSync(file)) try { got = v8.deserialize(fs.readFileSync(file)); } catch { got = null; }
         if (got === null) { const t = performance.now(); if (kind === 'leaf') { for (const one of told.splice(0)) handle(one); const { reply } = handle(m); got = { reply, took: reply.told?.ms ?? 0 }; } else { let last = null; for (const one of told.splice(0)) { const t1 = performance.now(); last = handle(one); got = { reply: last.reply, took: performance.now() - t1 }; } }
           void t; const one = `${file}.${process.pid}`; fs.writeFileSync(one, v8.serialize(got)); fs.renameSync(one, file); } } }
@@ -30,7 +30,7 @@ async function page({ n = 480, minute = 27, cycle = 60, w = 600, h = 323, plante
   its.png = (file, b = 1, px = its.px) => view.png(file, px, w, h, b, 0xff050703); await its.say(); return its;
 }
 /** How long each takes its helper (ms), so that a ride is the same every time; `--real`: as long as it took here, `quick` times quicker. */
-const REAL = process.argv.includes('--real'), LONG = { block: 1000, patch: 4500, leaf: 650, sent: 20, still: 45, moment: 6000 };
+const REAL = process.argv.includes('--real'), LONG = { block: 1000, patch: 3300, leaf: 600, sent: 20, still: 60, moment: 6000 };
 const bareOf = (o) => o && Object.fromEntries(Object.entries(o).filter(([, v]) => !ArrayBuffer.isView(v)));
 page.asked = [];
 module.exports = { page, opt, view, KEPT, sha };

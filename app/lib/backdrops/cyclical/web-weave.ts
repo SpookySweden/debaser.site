@@ -1,4 +1,4 @@
-import { LEAF, rankOf, roundOf, waysOf, type Leaf, type V3 } from './web-leaves';
+import { LEAF, perOf, rankOf, roundOf, waysOf, type Leaf, type V3 } from './web-leaves';
 import { WEAVE_KERNEL } from './web-weave-kernel';
 import { pow, TILE } from './web-zoom-law';
 import { tileAt, type Law, type Low, type Room, type Run } from './web-zoom';
@@ -136,7 +136,7 @@ export function gather(room: WeaveRoom, { law, near, far, gs, middle: mid, wide:
   const first = [0, 0, 0];
   first[a] = 0.5 * gap - mid[a] / P;
   first[b] = 0.5 * gap - mid[b] / P;
-  first[way] = number / LEAF.per - mid[way] / P;
+  first[way] = number / perOf(depth) - mid[way] / P;
   // (Its squares are counted from the first row there is.)
   let [u0, v0, v1] = [1e9, 1e9, -1e9];
   for (let i = 0; i < which.length; i += 2) {
@@ -338,8 +338,34 @@ const mixed = (a: number, b: number): number => {
   return (t ^ (t >>> 14)) >>> 0;
 };
 const fold = (v: number, n: number): number => ((v % n) + n) % n;
+/** THE GALAXIES BEYOND THE MAP: as many to its own leaf's ground as the map has (`all` to a map's width squared), on the other leaves of the box a few; anywhere on the cloth, as the map's are, and always the same ones. */
+export const BEYOND = { all: 36_000, others: 0.1 };
+function boxStars({ leaf: { way, number, blocks: which, step, seen = which.length / 2 }, at, wide }: Sheet): Float32Array {
+  const gap = (wide / LEAF.dots) * step;
+  const rate = BEYOND.all * gap * gap * (way === 2 && number === 0 ? 1 : BEYOND.others);
+  const [u1, v1] = firstOf(which);
+  const id = idsOf(which);
+  const out: number[] = [];
+  for (let b = 0; b < seen; b += 1) for (let j = 0; j < SIDE; j += 1) for (let i = 0; i < SIDE; i += 1) {
+    const [u, v] = [which[b * 2] * SIDE + i, which[b * 2 + 1] * SIDE + j];
+    const name = mixed(mixed(u + 7919 * (number * 3 + way), 71), v);
+    let many = Math.floor(rate);
+    if (name / 4294967296 < rate - many) many += 1;
+    for (let q = 0; q < many; q += 1) {
+      const [fu, fv, luck, dice] = [1, 2, 3, 4].map((c) => mixed(name + c * 7919, q * 31 + c) / 4294967296);
+      const dot = (x: number, y: number): number => ((id.get(idOf((u + x) >> 5, (v + y) >> 5)) as number) * SIDE * SIDE + ((v + y) & 31) * SIDE + ((u + x) & 31)) * 4;
+      const four = [dot(0, 0), dot(1, 0), dot(0, 1), dot(1, 1)];
+      const p = [0, 1, 2].map((c) => (at[four[0] + c] * (1 - fu) + at[four[1] + c] * fu) * (1 - fv) + (at[four[2] + c] * (1 - fu) + at[four[3] + c] * fu) * fv);
+      // (By their dice they are as old as most of the map's: gold, a few white and blue.)
+      out.push(...p, luck, u + fu - u1 * SIDE, v + fv - v1 * SIDE, 0, 0.6 + 2 * dice);
+    }
+  }
+  return Float32Array.from(out);
+}
 /** ITS GALAXIES, by the matter and by where on the even beginning they are: the same ones for everybody, from every side, and in the finer depth the same again, dealt out among its four leaves. */
-function starsOf({ leaf: { depth, way, number, blocks: which, step }, at }: Sheet): Float32Array {
+function starsOf(sheet: Sheet): Float32Array {
+  const { leaf: { depth, way, number, blocks: which, step }, at } = sheet;
+  if (depth === 0) return boxStars(sheet);
   const out: number[] = [];
   const id = idsOf(which);
   const [u1, v1] = firstOf(which);
@@ -441,7 +467,7 @@ export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9): Woven {
   const parts = take(most * 16);
   const where = take(most * 2);
   const all = boxes * boxes * boxes;
-  const count = run.cut(at, go, mine, next, blocks, gap * gap, box, m, PARTS.cells, per * Math.min(1, PARTS.most / coming), reach, boxes, parts, where, most);
+  const count = run.cut(at, go, mine, next, leaf.seen ?? blocks, gap * gap, box, m, PARTS.cells, per * Math.min(1, PARTS.most / coming), reach, boxes, parts, where, most);
   const first = take((all + 1) * 4);
   const balls = take(all * 32);
   const out = take((count + 8) * 16);

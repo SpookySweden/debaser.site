@@ -2297,7 +2297,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (DARK.look !== 'goo') {
     const dust = (into: Uint32Array): void => drawUnseen(into, w, h, { ...low, seen, tick: state.tick, fast: speed > 100, rough: state.detail !== 'high', round: main ? state.root.round : undefined }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
     // INTO THE ROPE (`under-pane.ts`): the web itself under the map, where one has rolled in; with it off, null, and nothing is another cell.
-    const under = main && state.panes.length === 0 ? underNow(state, env, palette, view, seen) : null;
+    const under = main && state.panes.length === 0 ? underNow(state, env, palette, view) : null;
     if (under === null) dust(pixels);
     else under.lay(pixels, dust);
   }
