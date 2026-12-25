@@ -46,6 +46,8 @@ const test = {
     const film = (root, p) => {
       tick = 1000;
       const me = side(root, { hearth: false, plants: p }), g = [], keep = () => { me.draw(); g.push(hash(me.px)); };
+      // (Not the far sparks of dead suns: they were made smaller after it, 2026-12-25, `check-omega-one-shell.cjs`; on neither side.)
+      me.L('starfieldplus/draw-ends.ts').GLIDE.on = false;
       for (let k = 0; k < 6; k += 1) { me.step(); keep(); }
       into(me, dotOf(me, opt('--kind', 'spiral'), 1)); keep();
       for (let k = 0; k < 12; k += 1) { me.act('wheel-in'); for (let j = 0; j < 6; j += 1) me.step(); if (k % 2) keep(); }
