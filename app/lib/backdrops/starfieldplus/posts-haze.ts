@@ -27,7 +27,7 @@ export const LOOK_ARMS = {
 };
 /** From so high over the disc (radii) to so little: the march's look, and the heart's glow. */
 const LOOK_HIGH: Two = [0.36, 0.012];
-const HEART_HIGH: Two = [0.3, 0.1];
+const HEART_HIGH: Two = [0.5,0.15];
 /** What the march looks like in a galaxy with so many young suns left. */
 function lookNow(young: number, high: number): Omit<typeof LOOK, 'on'> & { /** How much of the suns a while old is a glow: in an old galaxy, among its arms, they are suns. */ readonly white: number } {
   if (!ARMS.on) return { ...LOOK, white: 1 };
