@@ -6,13 +6,13 @@ import { floats, KEEPS, newWeaveRoom, PARTS, put, putWhole, type WeaveRoom, type
 /**
  * THE WOVEN WEB, a picture of it: the parts of its leaves (`web-weave.ts`) thrown onto the cells, nothing made anew.
  * `half`: how deep in full light, before and behind (picture widths); it dies away over as much again. `slices`: into so many the layer is cut, and light goes by the square of how thick matter lies in each. `shine`: how bright its galaxies are, by depth.
- * `few`: a way's leaves count by this power of how squarely they face the eye, all shares summing to one: along its own plane a leaf would be a false rope. `least`: a smaller share isn't drawn.
+ * `few`: a way's leaves count by this power of how squarely they face the eye, all shares summing to one: along its own plane a leaf would be a false rope. `body`: from the one depth to the other by the softer power, for there one stands before a rope's own body, and one way's leaves alone leave black gaps between its threads (at the third depth the others would only fill the hollows with net). `least`: a smaller share isn't drawn.
  `most`: a leaf is lit as deep as the room it stands for, so one seen from much nearer than its own picture is lit deeper, up to so much: else one would look through between two of them into nothing.
  * `haze`: matter so thick on average takes half the light of what stands in it, over `about` cells to every side in a picture of 430.
  * `comes`: between which depths the many faint galaxies come up after the few bright ones.
  * `sets`: past a depth by so much the finer leaves set out from it, and by so much they have arrived: not before their ball nearly fills the picture, or it would be a window in the middle.
  */
-export const THROW = { half: 0.2, /** And at the first depth: there the threads of many leaves behind one another would hide its few great ropes. */ first: 0.1, /** A leaf seen from so much nearer than its parts were cut for is drawn from its dots. */ afresh: 1.6, most: 0.5, haze: 60, /** In a heap only what stands out has its light (`veiled` in weave.c). */ veil: { heap: 25, about: 12, out: 2, least: 0.1 }, about: 4, slices: 8, shine: [0, 0, 0, 0.45, 0.45, 6, 6], comes: [3.8, 4.2], few: 10, least: 0.004, sets: [0.5, 1.05] };
+export const THROW = { half: 0.2, /** And at the first depth: there the threads of many leaves behind one another would hide its few great ropes. */ first: 0.1, /** A leaf seen from so much nearer than its parts were cut for is drawn from its dots. */ afresh: 1.6, most: 0.5, haze: 60, /** In a heap only what stands out has its light (`veiled` in weave.c). */ veil: { heap: 25, about: 12, out: 2, least: 0.1 }, about: 4, slices: 8, shine: [0, 0, 0, 0.45, 0.45, 6, 6], comes: [3.8, 4.2], few: 10, body: { few: 4, from: 3, to: 4 }, least: 0.004, sets: [0.5, 1.05] };
 /** How far the leaves of depth `k` have gone to their own places, seen from `depth`. */
 export function goneAt(depth: number, k: number): number {
   const t = Math.max(0, Math.min(1, (depth - (k - 1 + THROW.sets[0])) / (THROW.sets[1] - THROW.sets[0])));
@@ -64,13 +64,18 @@ export function join({ room, leaves, wide }: Held, before: Held): void {
   }
 }
 /** How much each way's leaves count for, for an eye that looks along `ahead`; only of those `there`. */
-export function sharesOf(ahead: readonly number[], there: readonly boolean[] = [true, true, true]): number[] {
+export function sharesOf(ahead: readonly number[], there: readonly boolean[] = [true, true, true], depth = 1): number[] {
+  const { few, from, to } = THROW.body;
+  const t = Math.max(0, Math.min(1, (depth - from) / (to - from)));
   const own = [0, 1, 2].map((c) => {
     if (!there[c]) return 0;
     const v = ahead[c] * ahead[c];
-    let p = 1;
-    for (let i = 0; i < THROW.few / 2; i += 1) p *= v;
-    return Math.max(1e-9, p);
+    const by = (power: number): number => {
+      let p = 1;
+      for (let i = 0; i < power / 2; i += 1) p *= v;
+      return p;
+    };
+    return Math.max(1e-9, by(THROW.few) * (1 - t) + by(few) * t);
   });
   const all = own[0] + own[1] + own[2];
   return own.map((v) => (all > 0 ? v / all : 0));
