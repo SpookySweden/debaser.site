@@ -6,8 +6,8 @@
 
 ## What isn't right
 1. **NO REAL CARD HAS DRAWN THIS.** Please time, on the small chip: how long the picture stands as one comes to rest for the first time (point 2), and a picture with three rocks and their lake (the lake's own lane has a measuring page).
-2. **As one first comes to rest low down the last picture stays until the card has the programs for rocks:** 7 to 9 seconds on the card this container imitates. The page itself goes on and hears the keys; only the picture, clouds too, stands. A real card should be far quicker, but that is not measured. It comes once, and not at the first rock. Whoever flies on in that moment sees the flight only when it is over. For one who comes back to rocks of the day before, it comes on the way down.
-3. **Just after a rock is let go single pictures stood for 222 to 267 ms** (the bar was 200); while it rises 120 to 174. The imitated card draws every picture in 75 to 170 of these; what is the page's own work is 38 ms at the most.
+2. **As one first comes to rest low down the last picture stays until the card has the programs for rocks:** 6 to 14 seconds on the card this container imitates. The page itself goes on and hears the keys; only the picture, clouds too, stands. A real card should be far quicker, but that is not measured. It comes once, and not at the first rock. Whoever flies on in that moment sees the flight only when it is over. For one who comes back to rocks of the day before, it comes on the way down.
+3. **Just after a rock is let go single pictures stood for 184 to 226 ms** (the bar was 200); while it rises 121 to 168. The imitated card draws every picture in 75 to 170 of these; what is the page's own work is 30 ms at the most.
 4. **A long flat valley holds little:** where one lands, three rocks from 60 m up make puddles. From 450 to 650 m up, across one of the two rivers ahead, they make 25 to 35 m of water. The line doesn't say so.
 5. **Only the water goes by the faster time.** The day stands still at the prepared hour, as before; clouds and sky go on at their own pace.
 6. **The hurried time isn't kept.** After the page is shut the rocks are there again, and the water has gone on by the real clock from the moment the last rock was raised.
@@ -41,18 +41,19 @@ On a card that makes its programs in the background, and that is every real one,
 |---|---|---|
 | PAGE: real page, real mouse and keyboard, rocks counted in the browser's own store | R: 1 rock; by the mouse: 2, wider by the wheel; U: 1; the wheel and ESC fly nowhere with the hand out; T and M do nothing; walking hides the line | the one call left out: 0 rocks, by R and by the mouse |
 | LINE | not from 20 km, there at rest, 0 of 10 looks in flight | everything counts as rest: 10 of 10 |
-| LAKE, on a card that says when a program is done | water in 8 of 100 cells of the valley on the first day, 88 after twenty | the fault above: 1 |
-| FIRST, three goes | R held: 128, 120, 174 ms; let go: 267, 222, 245 | programs asked for at the first rock: over 1,200 |
+| LAKE, on a card that says when a program is done | water in 9 of 100 cells of the valley on the first day, 88 after twenty | the fault above: 1 |
+| FIRST, three goes | R held: 150, 168, 121 ms; let go: 219, 226, 184 (its bar there is 300, not 200: point 3) | programs asked for at the first rock: 879 |
 
 | Off is `main` | |
 |---|---|
 | SAME (`check-fly-the-land.cjs`) | 1,008 pictures of six journeys, 0 differ in any cell; planted: 154 of 168 |
-| QUIET | the one switch file, no thread, no hand; planted: 42 files |
+| QUIET | the switch and its sender alone, no thread, no hand; planted: 44 files |
 
-@@OTHERS@@
+**The neighbours' checks, over the join with `main` (5c3b8493a):** The flight's (`check-fly-the-land.cjs`): FIRST (167, 162, 155 ms) and LAND with its faults hold; BENCH held at all five heights before that join (0.00 cells of 100) and is running again as this is written. The lake's (`check-hand-lake.cjs`): seven of nine hold; RIVER (10 m, known) and NOBODY (its count of two pits) are red, and as red without my change. The dig's (`check-dig.cjs`, before that join): PIT, HEAP, SAME, HELPED and LONG hold; AWAY and SUN are red with the very same numbers on `main`; TREE can't run in this container (a file of the bench's trees is missing), on `main` neither. FIVE, FALL, LOW, HELP, BACK, DRY, FILL, TREE2 and LOST weren't run, nor the board's ten views.
+`npm run verify` passes on the fleet, over that same join.
 
 ## The pictures (on this branch only)
-`films/hand-keys.mp4`, @@SEC@@ seconds: down by the wheel, three rocks by R, F held for eight seconds until the lake runs over, up to seven kilometres, and U three times. `stills/strip.png`: its moments. By `Temp/hand-keys/film.cjs`: the real page, a real mouse and keyboard; paced, for the machine is slow (one picture is let go when the last has been taken). Looked at in full size: @@LOOKED@@
+`films/hand-keys.mp4`, 25.7 seconds: down by the wheel, three rocks by R, F held for eight seconds and a half until the lake runs over, up to seven kilometres, and U three times. `stills/strip.png`: its moments. By `Temp/hand-keys/film.cjs`: the real page, a real mouse and keyboard; paced, for the machine is slow (one picture is let go when the last has been taken). Looked at in full size: the frames of the file at 3, 4, 13.5, 17.5 and 25.6 seconds and single pictures before it; not every one of the 772.
 
 ## Lines in the line's own files (`terrain/round/`), for its keeper
 | File | What | Why |
