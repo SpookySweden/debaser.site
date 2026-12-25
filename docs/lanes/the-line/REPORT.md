@@ -17,6 +17,9 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 
 **`check-choose-land` knows the country now:** fifteen of its sixteen claims hold, the same as on the line (TURNING by the known hair, 82 cells of 193,800 late in one picture of twenty); how pieces are chosen: 0 of 720 eyes differ. For the comparison both ways get the land as tall as it is, for the way before knows no other law; how tall it stands is `check-country`'s to say. (Over the flight the check had gone red, on the line too: its stand-in card couldn't say when the first use of a program is done. The drawer was right.) `npm run verify`, `check-structure` green. **So nothing is left before it but its price.**
 
+**Looked at a second time** (19:01Z, all ten in full size, both sides over freshly grown land, so the dice fell alike): the same verdict, six better, four the same, none worse. Then the bank and the river differ only by a lighter sky, a rock face over the trees and a light a hair cooler.
+**What could make turning cheaper without anybody seeing it,** and a third cause the timer should know of: `TURNING.md`. Nothing of it is built.
+
 **Not joined yet in what one sees:** a raised rock and its lake in the country's own drawing.
 
 ## Where each branch stands
