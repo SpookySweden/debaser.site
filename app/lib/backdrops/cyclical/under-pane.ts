@@ -36,6 +36,8 @@ export const PANE = {
   anew: [12, 5] as readonly number[],
   /** Where the map alone has taken this long for a picture (ms, with its step), the web takes as little as it can. */
   dear: 9,
+  /** How much of this web is left where the way to one galaxy has taken over (`toward-pane.ts`); 1 without it. */
+  left: 1,
   /** For the benches: today's picture, with the web kept. */
   shut: false,
 };
@@ -52,6 +54,12 @@ export function endUnder(): void {
 /** For the benches: the web of the last picture by itself. */
 export const underWeb = (): Uint32Array | null => pane?.web ?? null;
 export const underWaits = (): boolean => pane !== null && !pane.failed && pane.near.patches.length === 0;
+
+/** For whoever goes on from here to one galaxy (`toward-pane.ts`): the helper, while nobody waits for it, and which galaxy its finest patch hangs on. */
+export const underGoes = (): { helper: UnderHelper; pin: number; idle: boolean } | null => {
+  const last = pane?.near.patches.filter((it) => !it.goes).at(-1)?.patch as UnderPatch | undefined;
+  return pane === null || pane.failed || pane.helper === null || last === undefined ? null : { helper: pane.helper, pin: last.pin, idle: pane.asking === null };
+};
 
 /** Something more is being made for what is looked at now. */
 export const underMakes = (): boolean => pane !== null && !pane.failed && (pane.asking !== null || pane.came.length > 0 || pane.near.rest.waits);
@@ -296,6 +304,8 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   if (OUTSIDE.on) return NOTHING_THERE;
   const there = tended(state, env, view);
   if (there === null) return null;
+  // (All of it taken over by the way to one galaxy: nothing is laid, and no dust comes back either.)
+  if (PANE.left <= 0) return NOTHING_THERE;
   const { its, first, plane, height, true1, minute } = there;
   const { near } = its;
   const { w, h } = env;
@@ -317,7 +327,8 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const { web, had, caster } = its;
   return {
     lay: (pixels, dust) => {
-      caster.carry(web, w, h, rests, ground, env.still !== true && performance.now() - BEGUN.at > PANE.dear);
+      caster.glide(web, w, h, rests, ground, env.still !== true && performance.now() - BEGUN.at > PANE.dear);
+      if (PANE.left < 1) for (let i = 0; i < web.length; i += 1) web[i] = over1(ground, web[i], Math.round(PANE.left * 256));
       if (come >= 1) {
         for (let i = 0; i < web.length; i += 1) if (pixels[i] === 0) pixels[i] = web[i];
         return;
@@ -333,12 +344,13 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
         }
         const d = pixels[i] === 0 ? ground : pixels[i];
         const its1 = web[i];
-        const one = (((d & 0xff00ff) * (256 - there) + (its1 & 0xff00ff) * there) >>> 8) & 0xff00ff;
-        pixels[i] = (0xff000000 | one | ((((d >>> 8) & 255) * (256 - there) + ((its1 >>> 8) & 255) * there) & 0xff00)) >>> 0;
+        pixels[i] = over1(d, its1, there);
       }
     },
   };
 }
+/** One ink over another, so many 256ths of it. */
+const over1 = (a: number, b: number, much: number): number => (0xff000000 | ((((a & 0xff00ff) * (256 - much) + (b & 0xff00ff) * much) >>> 8) & 0xff00ff) | ((((a >>> 8) & 255) * (256 - much) + ((b >>> 8) & 255) * much) & 0xff00)) >>> 0;
 /** Past the whole map the chart is still drawn now and then, for what is the map's own hand (`out-map.ts`): then neither its dust nor the cloth is in it. */
 const OUTSIDE = { on: false };
 const NOTHING_THERE: Under = { lay: () => undefined };

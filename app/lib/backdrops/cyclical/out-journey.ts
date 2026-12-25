@@ -232,7 +232,7 @@ function clothInto(out: Out, { near, caster, centre }: Wide, state: OmegaState, 
   const { stand, look } = viewNow(out, w, h);
   const minute = minuteOf(state);
   const { over } = layersOf(near, stand, w, h, minute, { square: false, ...clothLook(out.pose.k, look.open, centre), ink: { palette, ground: BLACK, minute }, atOnce: still });
-  caster.carry(out.picture, w, h, over.rests ?? [], BLACK);
+  caster.glide(out.picture, w, h, over.rests ?? [], BLACK);
   for (const list of joins) joinedInked(out.picture, w, list, palette);
 }
 function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): void {

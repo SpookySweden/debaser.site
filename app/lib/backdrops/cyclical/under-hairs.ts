@@ -162,14 +162,22 @@ function wholeLevel(chain: Chain, pin: number): void {
   for (let i = 0; i < on.length; i += 1) if (!Number.isNaN(map[i * 3])) map[i * 3 + 2] = depths[i];
 }
 
+/** What the web under the map hangs on now, for whoever goes on from it (`toward-make.ts`): its runs by depth, the galaxy steered at, and where that one's own piece of cloth is (unbent). `steps`: so many of `gs` lie before now. */
+export type UnderCloth = { law: Law; gs: readonly number[]; steps: number; runs: readonly (Run | undefined)[]; pin: number; at: V3 | null };
 /** The helper's side: kept, what it has gathered. */
-export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its: Omit<Warp, 'name'>) => void) | null = null): (asked: UnderAsked) => UnderPatch {
+export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its: Omit<Warp, 'name'>) => void) | null = null): { patch: (asked: UnderAsked) => UnderPatch; cloth: () => UnderCloth | null } {
   FLOWS.on = warp !== null;
   let cycle: { key: string; law: Law; light: number; box: { law: Law; told: BoxTold; centre: V3 } | null } | null = null;
   let room: Room | null = null;
   let chain: Chain | null = null;
   const top = (minute: number): number => movesAt(minute, GROW);
-  return ({ u, n, minute, until, depth, follows = false, anew = false, pin, by, map, first, amp, box }) => {
+  const cloth = (): UnderCloth | null => {
+    if (cycle === null || chain === null) return null;
+    const { gs, minute, until, runs, whole, pins } = chain;
+    const last = pins.filter((it) => it !== undefined).at(-1);
+    return { law: cycle.law, gs, steps: gs.length - (until > minute ? 2 : 1), runs: [undefined, whole, ...runs.slice(FINER)], pin: last?.dot ?? -1, at: last?.piece ?? null };
+  };
+  const patch = ({ u, n, minute, until, depth, follows = false, anew = false, pin, by, map, first, amp, box }: UnderAsked): UnderPatch => {
     const t0 = performance.now();
     room ??= newRoom(1024);
     const key = `${u} ${n}`;
@@ -247,6 +255,7 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
     warp?.({ over, bend: { levels: levels.slice(), to: middle }, ground: { law, near: above, far: depth <= FINER ? its.whole : (its.runs[depth - 1] as Run), gs: its.until > its.minute ? its.gs.slice(0, -1) : its.gs.slice(), middle: from, wide: wideOf(depth), depth } });
     return { n, u, minute: its.minute, until: its.until, depth, middle, ball, grains: NOTHING(), galaxies: NONE(), ms: performance.now() - t0, dots: above.count, room: room.most(), pin: mine.dot, at: now, goes: [0, 1, 2].map((c) => then[c] - now[c]) as unknown as V3, depths: told ? its.depths : null, light: cycle.light };
   };
+  return { patch, cloth };
 }
 /** A run whose dots are counted from another middle: which of its pieces end near that is read off them (`leavesOf`). */
 const fromThere = (run: Run, from: V3): Pick<Run, 'q' | 'r' | 'd' | 'dots'> => {

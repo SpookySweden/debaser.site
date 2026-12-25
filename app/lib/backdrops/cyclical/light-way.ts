@@ -1,6 +1,7 @@
 import { dye, mix, type EngineEnv, type Palette } from '../engine';
 import { measuresAt, spreadAt } from './cosmology';
-import { heightOf, LIFT, liftsOf, zoomOf } from './lift';
+import { heightOf, LIFT, liftsOf } from './lift';
+import { placeAt, shareNow } from './toward-door';
 import { EDGE, edged, MARK_INK } from './map-marks';
 import { LETTER, wordCells, wordWidth } from './map-words';
 import { KIND_IDS, patchIndexOf, PLACE_IDS, placesOf } from './places';
@@ -71,8 +72,8 @@ export function wayTo(state: CyclicalState, env: EngineEnv, open: Rect, room: Re
     const lit = cycle.ignite[i] <= f;
     if (!lit && (anyLit || place[patchIndexOf(cycle.matter.qx[i], cycle.matter.qy[i])] !== THREAD)) continue;
     if (lit && !anyLit) [anyLit, best, bestD] = [true, -1, Infinity];
-    const zoom = zoomOf(height, lift[i]);
-    if (zoom <= 0 || zoom > GONE_BY) continue;
+    const zoom = placeAt(state, i, height, lift[i]);
+    if (zoom <= 0 || zoom * shareNow(state, i) > GONE_BY) continue;
     const dx = nearOn(matterX[i] - cam.x, W);
     const dy = nearOn(matterY[i] - cam.y, H);
     const x = env.w / 2 + dx * s * zoom;

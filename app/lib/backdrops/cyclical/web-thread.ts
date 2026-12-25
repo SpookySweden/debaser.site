@@ -9,12 +9,13 @@ import { makeCycle } from './rails';
 import { beginRipples, makeRipples, MIDDLE, within } from './web-ripples';
 import { installSame } from './web-same';
 import { lawOf, newRoom, type Law, type Run } from './web-zoom';
+import { makeToward, towardLists, type TowardAsked, type TowardStep } from './toward-make';
 import { makeUnder, type UnderAsked, type UnderPatch } from './under-hairs';
 import { makeStills, type Piece, type StillAsked, type Strand, type View } from './web-still';
 
 /** THE WEB IN DEPTH, made on a thread of its own: one question, one answer. The `new Worker(new URL(...))` line is in `web-boot.ts` and registers here, so that the checks, which compile these files for Node, never meet it. */
-export type ToWebThread = { id: number; u: number; n: number; spread: number; minute: number; places?: Asked | null; /** The map's galaxies, for the web to be bent to (`out-bend.ts`). */ map?: Float32Array; /** Only what is made once a cycle is wanted. */ once?: boolean; /** And of that only the first half: what the first cloth is made of. */ first?: boolean; /** That, made. */ made?: Made; /** Strands and hairs are wanted, not a moment (`web-hairs.ts`): the helper that is asked for them does nothing else. */ hairs?: Steered; /** A picture at rest is wanted, or what it needs is told (`web-still.ts`): by a helper that does nothing else either. */ still?: StillAsked; /** A leaf is wanted (`web-loom.ts`) of a patch this helper has made or was sent. */ leaf?: Asks; /** A patch another helper has made, for this one to weave at too; and once a cycle its ripples. */ sent?: Sent; ripples?: { u: number; n: number; first: Float32Array; amp: number }; /** What it makes is to be sent on so. */ share?: boolean; /** Strands for the web that lies under the map (`under-hairs.ts`). */ under?: UnderAsked; /** Of what is made once a cycle only the block's own ripples are wanted; or, `box`, only those of the whole box, on the first cloth's squares, and the shape's middle. */ block?: boolean; box?: boolean };
-export type FromWebThread = { type: 'moment'; id: number; moment: Moment } | { type: 'made'; id: number; made: Made } | { type: 'patch'; id: number; patch: Patch } | { type: 'leaf'; id: number; told: Told } | { type: 'taken'; id: number } | { type: 'still'; id: number; lit: Float32Array | null; far: Float32Array | null; ms: number; deep?: number; least?: number; ink?: Uint32Array; deeps?: Uint8Array; strand?: Strand | null } | { type: 'under'; id: number; patch: UnderPatch } | { type: 'block'; id: number; at: Float32Array; amp: number; centre?: readonly [number, number, number] } | { type: 'failed'; id: number; message: string };
+export type ToWebThread = { id: number; u: number; n: number; spread: number; minute: number; places?: Asked | null; /** The map's galaxies, for the web to be bent to (`out-bend.ts`). */ map?: Float32Array; /** Only what is made once a cycle is wanted. */ once?: boolean; /** And of that only the first half: what the first cloth is made of. */ first?: boolean; /** That, made. */ made?: Made; /** Strands and hairs are wanted, not a moment (`web-hairs.ts`): the helper that is asked for them does nothing else. */ hairs?: Steered; /** A picture at rest is wanted, or what it needs is told (`web-still.ts`): by a helper that does nothing else either. */ still?: StillAsked; /** A leaf is wanted (`web-loom.ts`) of a patch this helper has made or was sent. */ leaf?: Asks; /** A patch another helper has made, for this one to weave at too; and once a cycle its ripples. */ sent?: Sent; ripples?: { u: number; n: number; first: Float32Array; amp: number }; /** What it makes is to be sent on so. */ share?: boolean; /** Strands for the web that lies under the map (`under-hairs.ts`). */ under?: UnderAsked; /** The same helper, on from there to one galaxy (`toward-make.ts`). */ toward?: TowardAsked; /** Of what is made once a cycle only the block's own ripples are wanted; or, `box`, only those of the whole box, on the first cloth's squares, and the shape's middle. */ block?: boolean; box?: boolean };
+export type FromWebThread = { type: 'moment'; id: number; moment: Moment } | { type: 'made'; id: number; made: Made } | { type: 'patch'; id: number; patch: Patch } | { type: 'leaf'; id: number; told: Told } | { type: 'taken'; id: number } | { type: 'still'; id: number; lit: Float32Array | null; far: Float32Array | null; ms: number; deep?: number; least?: number; ink?: Uint32Array; deeps?: Uint8Array; strand?: Strand | null } | { type: 'under'; id: number; patch: UnderPatch } | { type: 'toward'; id: number; step: TowardStep } | { type: 'block'; id: number; at: Float32Array; amp: number; centre?: readonly [number, number, number] } | { type: 'failed'; id: number; message: string };
 
 const clothLists = ({ q, dots, on }: NonNullable<Patch['cloth']>): ArrayBuffer[] => [...new Set([q.buffer, dots.buffer, on.buffer])] as ArrayBuffer[];
 const leafLists = ({ first, balls, parts, stars, blocks, kept }: NonNullable<Told['woven']>): ArrayBuffer[] => [first, balls, parts, stars, blocks, ...(kept === null ? [] : [kept])].map((list) => list.buffer as ArrayBuffer);
@@ -32,6 +33,7 @@ export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: Fro
   const nameOf = new WeakMap<Run, number>();
   let warped: Warp | null = null;
   let underOf: ReturnType<typeof makeUnder> | null = null;
+  let towardOf: ReturnType<typeof makeToward> | null = null;
   let half: { key: string; its: Half } | null = null;
   /** A patch leaves can be woven of: this helper's own loom has it, and the others are sent it. */
   const told = (its: Omit<Warp, 'name'>): void => {
@@ -44,7 +46,7 @@ export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: Fro
     if (share) patch.sent = sentOf(its, nameOf.get(its.ground.far) ?? null);
     nameOf.set(its.ground.near, name);
   };
-  return ({ id, once, first, hairs, still, leaf, sent, ripples, share, under, block, box, ...asked }): { reply: FromWebThread; transfer: ArrayBuffer[] } => {
+  return ({ id, once, first, hairs, still, leaf, sent, ripples, share, under, toward, block, box, ...asked }): { reply: FromWebThread; transfer: ArrayBuffer[] } => {
     try {
       if (sent !== undefined) {
         // (Another loom's side.)
@@ -73,9 +75,14 @@ export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: Fro
         underOf ??= makeUnder(told);
         name = id;
         warped = null;
-        const patch = underOf(under);
+        const patch = underOf.patch(under);
         handOn(patch, share === true);
         return { reply: { type: 'under', id, patch }, transfer: patch.sent === undefined ? [] : sentLists(patch.sent) };
+      }
+      if (toward !== undefined) {
+        towardOf ??= makeToward(() => underOf?.cloth() ?? null);
+        const step = towardOf(toward);
+        return { reply: { type: 'toward', id, step }, transfer: towardLists(step) };
       }
       if (still !== undefined) {
         stillOf ??= makeStills();
@@ -322,7 +329,7 @@ export function startHairsHelper(heard: (patch: Patch | null) => void): HairsHel
   const its = startWeaving(heard);
   return its === null ? null : { ...its, ask: (hairs) => its.ask({ hairs: { ...hairs, net: its.rests } }, hairs) };
 }
-type Weaving = { ask: (asked: Pick<ToWebThread, 'hairs' | 'under'>, of: { u: number; n: number; minute: number; first?: Float32Array; amp?: number }) => void; /** It has a helper for pictures. */ rests: boolean; busy: () => boolean; end: () => void };
+type Weaving = { ask: (asked: Pick<ToWebThread, 'hairs' | 'under'>, of: { u: number; n: number; minute: number; first?: Float32Array; amp?: number }) => void; /** It has a helper for pictures. */ rests: boolean; /** One step on from the web under the map to one galaxy, by the helper that has that web. */ toward: UnderHelper['toward']; busy: () => boolean; end: () => void };
 function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
   if (start === null) return null;
   let worker: Worker;
@@ -333,6 +340,12 @@ function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
   }
   let out = false;
   let id = 0;
+  let steps: ((step: TowardStep | null) => void) | null = null;
+  const stepped = (step: TowardStep | null): void => {
+    const to = steps;
+    steps = null;
+    to?.(step);
+  };
   // THE LOOMS: this helper, while nobody asks it for a patch, and others beside it that do nothing else; one list for all, by what one looks at.
   let looked: Looked | null = null;
   const list = makeList();
@@ -381,10 +394,13 @@ function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
   };
   worker.onmessage = ({ data }: MessageEvent<FromWebThread>) => {
     if (data.type === 'leaf') return woven(own, data.told);
+    // (The steps to one galaxy have a number below nothing: the patches' go up.)
+    if (data.id < 0) return stepped(data.type === 'toward' ? data.step : null);
     if (data.id === id) done(data.type === 'patch' || data.type === 'under' ? data.patch : null);
   };
   worker.onerror = (event: ErrorEvent) => {
     event.preventDefault?.();
+    stepped(null);
     done(null);
   };
   for (let i = 0; rests !== null && i < loomsMore(); i += 1) {
@@ -412,6 +428,10 @@ function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
       out = true;
       worker.postMessage({ id, u, n, spread: 0, minute, share: more.length > 0, ...asked } satisfies ToWebThread);
     },
+    toward: (asked, told) => {
+      steps = told;
+      worker.postMessage({ ...nothing, id: -1, minute: asked.minute, toward: asked } satisfies ToWebThread);
+    },
     busy: () => out,
     end: () => {
       rests?.end();
@@ -422,7 +442,7 @@ function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
   };
 }
 
-export type UnderHelper = { ask: (asked: UnderAsked) => void; busy: () => boolean; end: () => void };
+export type UnderHelper = { ask: (asked: UnderAsked) => void; /** One step on from the web under the map to one galaxy; one at a time (`heard`: null, it failed). */ toward: (asked: TowardAsked, heard: (step: TowardStep | null) => void) => void; busy: () => boolean; end: () => void };
 /** The same helpers for the web that lies under the map: patches bent to its galaxies, the looms and the pictures. What is made once a cycle, its ripples, another makes for them, which is then ended. `heard`: null, it failed. */
 export function startUnderHelper(heard: (patch: UnderPatch | null) => void): UnderHelper | null {
   if (start === null) return null;
@@ -473,6 +493,7 @@ export function startUnderHelper(heard: (patch: UnderPatch | null) => void): Und
       maker.postMessage({ id: 1, u: asked.u, n: asked.n, spread: asked.spread, minute: asked.minute, [which]: true } satisfies ToWebThread);
     },
     busy: () => waits || weaving.busy(),
+    toward: weaving.toward,
     end: () => {
       endMaker();
       weaving.end();
