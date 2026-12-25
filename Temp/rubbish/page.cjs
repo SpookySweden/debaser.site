@@ -1,0 +1,204 @@
+/*
+ * WHAT THE LONG PICTURES ARE MADE OF: the built page in a real browser (600 x 323 cells, CYCLE 10, DETAIL HIGH, mock data), six stages: the opening view, into a galaxy, a cloud (rolled out of and into), a system
+ * (rolled), falling to a world, standing on it.
+ *   node Temp/rubbish/page.cjs trace [rounds=2]     the browser's own trace: of the pictures over 35 ms how many hold a clearing of the engine's memory (GC), on the thread that draws, and how much of them it is
+ *   node Temp/rubbish/page.cjs heap                 the engine's own sampler, with names kept in the build: MB a second by function, each thread by itself, what was thrown away counted as well
+ * Only on GitHub's computers: it changes the files it stands in (a handle into the sky's thread, one mark a picture).
+ */
+const { spawn, spawnSync } = require('node:child_process');
+const fs = require('node:fs'), path = require('node:path');
+if (process.env.FLEET !== '1') { console.log('only on GitHub: it changes the files it stands in'); process.exit(1); }
+const [mode = 'trace', ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('=')));
+const PORT = 4583, DEBUG = 9355, LONG = 35, CYCLE = 420, LENGTH = 600_000, SHARE = Number(opt.at ?? 0.45);
+const who = JSON.parse(fs.readFileSync('Temp/NEAR-WAYS/cast/middle.json', 'utf8'));
+const patch = (file, pairs) => { let t = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'); for (const [a, b] of pairs) { if (t.split(a).length !== 2) throw new Error(`${file} has moved: ${a.slice(0, 80)} (${t.split(a).length - 1} times)`); t = t.replace(a, () => b); } fs.writeFileSync(file, t); };
+const head = 'export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): void {';
+patch('app/lib/backdrops/cyclical/dive.ts', [[head, `${head}\n  if ((globalThis as unknown as { __h?: unknown }).__h === undefined) (globalThis as unknown as { __h?: unknown }).__h = { state, dive: (dot: number) => dive(state, dot, values, env), go: (k: number, p: number) => goTo(state.galaxy as StarState, k, galaxyValues(state, values), p), away: () => (state.galaxy === null || state.galaxy === undefined ? null : terrainAway(state.galaxy)) };`]]);
+patch('app/lib/backdrops/starfieldplus/nebula/live.ts', [['  NEBULAE_SEEN.less = now.less.dots;\n', '  NEBULAE_SEEN.less = now.less.dots;\n  (globalThis as unknown as { __clouds?: unknown }).__clouds = clouds;\n']]);
+patch('app/lib/backdrops/backdrop.worker.ts', [["      draw();\n      say({ type: 'drawn'", "      draw();\n      performance.mark('PICTURE');\n      say({ type: 'drawn'"]]);
+if (mode === 'heap') {
+  const t = fs.readFileSync('next.config.ts', 'utf8');
+  fs.writeFileSync('next.config.ts', /\n  experimental: \{/.test(t) ? t.replace(/\n  experimental: \{/, '\n  experimental: {\n    turbopackMinify: false,') : t.replace('const nextConfig: NextConfig = {', 'const nextConfig: NextConfig = {\n  experimental: { turbopackMinify: false },'));
+}
+const env = { NEXT_FONT_GOOGLE_MOCKED_RESPONSES: path.resolve('Temp/google-fonts.cjs'), ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
+for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${one}_DATA_SOURCE`] = 'mock';
+const next = path.join('node_modules', 'next', 'dist', 'bin', 'next'), sleep = (ms) => new Promise((go) => setTimeout(go, ms));
+const built = spawnSync(process.execPath, [next, 'build'], { env, encoding: 'utf8', maxBuffer: 1e9 });
+if (built.status !== 0) { console.log((built.stdout + built.stderr).slice(-3500)); console.log('RED it does not build'); process.exit(1); }
+console.log('built');
+const site = spawn(process.execPath, [next, 'start', '-p', String(PORT)], { env, stdio: 'ignore' });
+const mid = (v, at = 0.5) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * at))] ?? NaN;
+
+/* ---- the page, and the way to each stage ---- */
+async function open(browser) {
+  const context = await browser.newContext({ viewport: { width: 2400, height: 1292 } });
+  const by = Date.UTC(2026, 11, 5) + (CYCLE + SHARE) * LENGTH - Date.now();
+  const shift = (ms) => { const real = Date.now.bind(Date); Date.now = () => real() + ms; };
+  await context.addInitScript(shift, by);
+  await context.addInitScript(() => {
+    localStorage.setItem('debaser.site.theme.v3', 'signal'); localStorage.setItem('debaser.site.backdrop.v3', 'cyclical');
+    localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 10, detail: 'high', cell: 4, colours: 'true' }));
+    const Real = window.Worker;
+    window.Worker = class extends Real {
+      constructor(...args) {
+        super(...args);
+        this.addEventListener('message', (e) => { if (e.data?.type === 'failed') window.__failed = String(e.data.message); });
+        const kept = [];
+        this.postMessage = (...all) => (window.__clockSet === true ? Real.prototype.postMessage.apply(this, all) : void kept.push(all));
+        const go = setInterval(() => { if (window.__clockSet !== true) return; clearInterval(go); for (const all of kept.splice(0)) Real.prototype.postMessage.apply(this, all); }, 10);
+        setTimeout(() => (window.__clockSet = true), 15_000);
+      }
+    };
+  });
+  await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
+  const page = await context.newPage(), errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('worker', (w) => w.evaluate(shift, by).catch(() => {}).then(() => page.evaluate(() => void (window.__clockSet = true)).catch(() => {})));
+  await page.goto(`http://localhost:${PORT}/forum`, { waitUntil: 'load', timeout: 120_000 });
+  await page.waitForSelector('.backdrop-canvas', { timeout: 40_000 });
+  await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
+  let sky = null;
+  for (let n = 0; n < 80 && sky === null; n += 1) { for (const w of page.workers()) if (await w.evaluate(() => globalThis.__h !== undefined).catch(() => false)) sky = w; await sleep(400); }
+  if (sky === null) throw new Error('the sky never showed itself');
+  const see = () => sky.evaluate(() => { const h = globalThis.__h, g = h.state.galaxy, v = g?.visit ?? null; return { rung: h.state.rung, sun: v?.system ?? null, on: v?.planet ?? null, zoom: v?.zoom ?? null, arrive: v?.arrive ?? null, away: h.away() }; });
+  const until = async (good, tries = 60) => { let s = null; for (let n = 0; n < tries; n += 1) { s = await see(); if (good(s)) return s; await sleep(400); } throw new Error(`never there: ${JSON.stringify(s)}`); };
+  const dive = () => sky.evaluate((dot) => globalThis.__h.dive(dot), who.dot), go = (k, p) => sky.evaluate(([a, b]) => globalThis.__h.go(a, b), [k, p]);
+  const roll = async (notches, by_, every) => { for (let n = 0; n < notches; n += 1) { await page.mouse.wheel(0, by_); await sleep(every); } };
+  await page.mouse.move(1200, 646);
+  return { context, page, sky, see, until, dive, go, roll, errors };
+}
+/** A sun that stands in a cloud now: the nearest to a cloud's middle, by the cloud's size. */
+const inCloud = (p) => p.sky.evaluate(() => { const g = globalThis.__h.state.galaxy, all = [...(globalThis.__clouds?.values() ?? [])].map((c) => c.stood); let best = null; g.systems.forEach((s, k) => { for (const c of all) { const off = Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z) / c.size; if (c.making.kind !== 'dark' && (best === null || off < best.off)) best = { k, off, cloud: c.name, clouds: all.length }; } }); return best; });
+const inside = async (p) => { await p.dive(); await p.until((s) => s.rung === 'galaxy'); await sleep(2500); };
+/** Each stage: the way there (not counted), then what is counted. */
+const STAGES = {
+  'opening view': [async () => { await sleep(6000); }, async () => { await sleep(14_000); }],
+  'into a galaxy': [async () => { await sleep(5000); }, async (p) => { await p.dive(); await sleep(14_000); }],
+  'a cloud, out and in': [async (p) => { await inside(p); await sleep(4000); const c = await inCloud(p); console.log(`  (the cloud: ${JSON.stringify(c)})`); if (c === null) throw new Error('no cloud stands'); await p.go(c.k, -1); await p.until((s) => s.sun === c.k && s.arrive >= 1); await sleep(6000); },
+    async (p) => { await p.roll(14, 100, 260); await sleep(1500); await p.roll(14, -100, 260); await sleep(3000); }],
+  'a system, rolled': [async (p) => { await inside(p); await p.go(who.sun, -1); await p.until((s) => s.sun === who.sun && s.arrive >= 1); await sleep(3000); }, async (p) => { await p.roll(14, -100, 260); await sleep(2000); await p.roll(14, 100, 260); await sleep(3000); }],
+  'falling to a world': [async (p) => { await inside(p); await p.go(who.sun, who.planet); await p.until((s) => s.on === who.planet && s.arrive >= 1); await sleep(2500); }, async (p) => { await p.roll(50, -100, 260); await sleep(1500); }],
+  'standing there': [async (p) => { await inside(p); await p.go(who.sun, who.planet); await p.until((s) => s.on === who.planet && s.arrive >= 1); await sleep(1500); await p.roll(60, -100, 220); await sleep(6000); }, async () => { await sleep(14_000); }],
+};
+const launch = (args = []) => require('playwright-core').chromium.launch({ executablePath: ['/usr/bin/google-chrome', '/usr/bin/chromium'].find((c) => fs.existsSync(c)), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars', '--mute-audio', ...args] });
+
+/* ---- the trace ---- */
+const union = (list) => { let [end, sum] = [-Infinity, 0]; for (const [a, b] of [...list].sort((x, y) => x[0] - y[0])) { if (b <= end) continue; sum += b - Math.max(a, end); end = b; } return sum; };
+/** The clearings on one thread, one inside another counted once; those its own helpers do in the background are not its time. */
+function clearingsOf(events) {
+  const all = events.filter((e) => e.ph === 'X' && /^(MinorGC|MajorGC|V8\.GC)/.test(e.name) && !/background|concurrent/i.test(e.name)).map((e) => ({ from: e.ts, to: e.ts + (e.dur ?? 0), name: e.name, args: e.args }));
+  return all;
+}
+function read(buffer) {
+  const events = JSON.parse(buffer.toString()).traceEvents, by = new Map();
+  for (const e of events) { const k = `${e.pid}/${e.tid}`; if (!by.has(k)) by.set(k, []); by.get(k).push(e); }
+  const threads = [];
+  for (const [k, list] of by) {
+    list.sort((a, b) => a.ts - b.ts);
+    const name = events.find((e) => e.name === 'thread_name' && `${e.pid}/${e.tid}` === k)?.args?.name ?? '?', marks = list.filter((e) => e.name === 'PICTURE').map((e) => e.ts), clears = clearingsOf(list);
+    if (marks.length === 0 && clears.length === 0) continue;
+    // What it made: between two clearings the heap grew by so much.
+    const steps = list.filter((e) => /^M(in|aj)orGC$/.test(e.name) && e.args?.usedHeapSizeBefore !== undefined); let made = 0;
+    for (let n = 1; n < steps.length; n += 1) made += Math.max(0, steps[n].args.usedHeapSizeBefore - steps[n - 1].args.usedHeapSizeAfter);
+    const span = steps.length > 1 ? (steps.at(-1).ts - steps[0].ts) / 1e6 : 0;
+    threads.push({ k, name, marks, clears, tasks: list.filter((e) => e.ph === 'X' && /RunTask$/.test(e.name)), rate: span > 1 ? made / 1e6 / span : null, minor: steps.filter((e) => e.name === 'MinorGC').map((e) => e.dur / 1000), major: steps.filter((e) => e.name === 'MajorGC').map((e) => e.dur / 1000) });
+  }
+  return threads;
+}
+async function trace() {
+  const total = { n: 0, long: 0, holds: 0, much: 0, ms: 0, saved: 0, gaps: 0, gapLong: 0, gapHolds: 0 }, rows = [];
+  for (let round = 0; round < Number(opt.rounds ?? 2); round += 1) for (const [name, [way, act]] of Object.entries(STAGES)) {
+    if (opt.only && !name.includes(opt.only)) continue;
+    const browser = await launch();
+    try {
+      const p = await open(browser);
+      await way(p);
+      const was = await p.see();
+      await browser.startTracing(p.page, { categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8', 'disabled-by-default-v8.gc', 'blink.user_timing', 'toplevel'] });
+      await act(p);
+      const buffer = await browser.stopTracing(), is = await p.see(), threads = read(buffer), sky = threads.reduce((a, t) => (t.marks.length > (a?.marks.length ?? 0) ? t : a), null);
+      console.log(`\n== ${name}, round ${round + 1}: ${JSON.stringify(was)} -> ${JSON.stringify(is)}${p.errors.length ? ` ERRORS ${p.errors.slice(0, 2)}` : ''} (${(buffer.length / 1e6).toFixed(0)} MB of trace)`);
+      if (sky === null) { console.log('  no picture in the trace'); continue; }
+      const ranges = sky.clears.map((c) => [c.from, c.to]), held = (a, b) => union(ranges.filter(([x, y]) => y > a && x < b).map(([x, y]) => [Math.max(x, a), Math.min(y, b)])) / 1000;
+      // A picture: the thread's one piece of work that ends in its mark.
+      const pics = sky.marks.map((at) => { const t = sky.tasks.filter((e) => e.ts <= at && e.ts + e.dur >= at).sort((a, b) => b.dur - a.dur)[0]; return t === undefined ? null : { ms: t.dur / 1000, gc: held(t.ts, t.ts + t.dur) }; }).filter(Boolean);
+      const long = pics.filter((q) => q.ms > LONG), holds = long.filter((q) => q.gc > 0.5), much = long.filter((q) => q.gc >= q.ms / 3), saved = long.filter((q) => q.ms - q.gc <= LONG);
+      const gaps = sky.marks.slice(1).map((at, n) => ({ ms: (at - sky.marks[n]) / 1000, gc: held(sky.marks[n], at) })), gl = gaps.filter((q) => q.ms > LONG);
+      const row = { name, round, n: pics.length, mid: mid(pics.map((q) => q.ms)), slow: mid(pics.map((q) => q.ms), 0.95), worst: Math.max(...pics.map((q) => q.ms)), long: long.length, holds: holds.length, much: much.length, saved: saved.length, share: long.reduce((s, q) => s + q.gc, 0) / Math.max(1e-9, long.reduce((s, q) => s + q.ms, 0)) };
+      rows.push(row);
+      Object.assign(total, { n: total.n + pics.length, long: total.long + long.length, holds: total.holds + holds.length, much: total.much + much.length, saved: total.saved + saved.length, ms: total.ms + long.reduce((s, q) => s + q.ms, 0), gc: (total.gc ?? 0) + long.reduce((s, q) => s + q.gc, 0), gapLong: total.gapLong + gl.length, gapHolds: total.gapHolds + gl.filter((q) => q.gc > 0.5).length });
+      console.log(`  ${pics.length} pictures (of ${sky.marks.length} marks): middle ${row.mid.toFixed(1)} ms, 1 in 20 over ${row.slow.toFixed(1)}, worst ${row.worst.toFixed(1)}`);
+      console.log(`  over ${LONG} ms: ${long.length}; with a clearing in them ${holds.length}, a third or more of it clearing ${much.length}, under ${LONG} without it ${saved.length}; clearing is ${(100 * row.share).toFixed(0)}% of their time`);
+      console.log(`  from picture to picture over ${LONG} ms: ${gl.length}, with a clearing on the sky's thread ${gl.filter((q) => q.gc > 0.5).length}`);
+      console.log(`  the ten longest (ms, of it clearing): ${[...pics].sort((a, b) => b.ms - a.ms).slice(0, 10).map((q) => `${q.ms.toFixed(0)}/${q.gc.toFixed(1)}`).join('  ')}`);
+      const names = {}; for (const c of sky.clears) { const q = (names[c.name] ??= [0, 0, 0]); q[0] += 1; q[1] += (c.to - c.from) / 1000; q[2] = Math.max(q[2], (c.to - c.from) / 1000); }
+      console.log(`  its clearings by kind (times, ms, longest): ${Object.entries(names).sort((a, b) => b[1][1] - a[1][1]).slice(0, 7).map(([k, [n, ms, most]]) => `${k} ${n}/${ms.toFixed(0)}/${most.toFixed(1)}`).join('  ')}`);
+      for (const t of threads.filter((q) => q.minor.length + q.major.length > 0)) console.log(`  thread ${t.k} ${t.name}${t === sky ? ' = THE SKY' : ''}: ${t.rate === null ? '?' : t.rate.toFixed(1)} MB a second; small clearings ${t.minor.length} (${t.minor.reduce((a, b) => a + b, 0).toFixed(0)} ms, longest ${Math.max(0, ...t.minor).toFixed(1)}), large ${t.major.length} (${t.major.reduce((a, b) => a + b, 0).toFixed(0)} ms, longest ${Math.max(0, ...t.major).toFixed(1)})`);
+      const failed = await p.page.evaluate(() => window.__failed ?? null); if (failed !== null) throw new Error(failed);
+    } catch (e) { console.log(`\n== ${name}, round ${round + 1}: RED ${String(e.stack).slice(0, 400)}`); process.exitCode = 1; } finally { await browser.close(); }
+  }
+  console.log(`\nALL: ${total.n} pictures, over ${LONG} ms ${total.long}: a clearing in ${total.holds} (${Math.round((100 * total.holds) / Math.max(1, total.long))}%), a third or more of it clearing in ${total.much}, ${total.saved} would be under ${LONG} without it; clearing is ${((100 * (total.gc ?? 0)) / Math.max(1, total.ms)).toFixed(1)}% of their time. Picture to picture over ${LONG} ms: ${total.gapLong}, with a clearing ${total.gapHolds}`);
+  fs.mkdirSync('Temp/shots', { recursive: true }); fs.writeFileSync('Temp/shots/rubbish-trace.json', JSON.stringify({ total, rows }, null, 1));
+}
+
+/* ---- who makes it ---- */
+async function debuggerOf() {
+  const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${DEBUG}/json/version`)).json(), ws = new WebSocket(webSocketDebuggerUrl), waits = new Map(), attached = [];
+  let id = 0;
+  await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = no; });
+  const send = (method, params = {}, sessionId) => new Promise((ok, no) => { id += 1; waits.set(id, [ok, no]); ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) })); });
+  const more = (s) => send('Target.setAutoAttach', { autoAttach: true, waitForDebuggerOnStart: false, flatten: true }, s).catch(() => {});
+  ws.onmessage = ({ data }) => { const m = JSON.parse(data); if (m.id !== undefined) { const [ok, no] = waits.get(m.id) ?? []; waits.delete(m.id); if (m.error) no?.(new Error(m.error.message)); else ok?.(m.result); return; } if (m.method === 'Target.attachedToTarget') { attached.push({ session: m.params.sessionId, type: m.params.targetInfo.type, url: m.params.targetInfo.url }); void more(m.params.sessionId); } if (m.method === 'Target.detachedFromTarget') { const at = attached.findIndex((a) => a.session === m.params.sessionId); if (at >= 0) attached.splice(at, 1); } };
+  const { targetInfos } = await send('Target.getTargets');
+  for (const t of targetInfos.filter((q) => q.type === 'page' && q.url.includes(String(PORT)))) await send('Target.attachToTarget', { targetId: t.targetId, flatten: true });
+  await sleep(1500);
+  return { send, attached, close: () => ws.close() };
+}
+const chunks = new Map();
+/** Which file of ours a place in a built chunk is of: the last module begun before it. */
+async function fileOf(url, line) {
+  if (!/^http/.test(url)) return url === '' ? '(the engine)' : url.slice(-60);
+  if (!chunks.has(url)) { const text = await (await fetch(url)).text(), at = []; text.split('\n').forEach((l, n) => { const m = l.match(/"\[project\]\/([^"\s]+)[^"]*"/); if (m && !/^\s*(var|const|let|__turbopack_context__\.[a-z])/.test(l.slice(0, 40)) ) at.push([n, m[1]]); }); chunks.set(url, at); }
+  let name = url.split('/').pop(); for (const [n, f] of chunks.get(url)) { if (n > line) break; name = f; }
+  return name.replace(/^app\/lib\/backdrops\//, '');
+}
+async function heap() {
+  const all = new Map(), said = [];
+  for (const [name, [way, act]] of Object.entries(STAGES)) {
+    if (opt.only && !name.includes(opt.only)) continue;
+    const browser = await launch([`--remote-debugging-port=${DEBUG}`]);
+    try {
+      const p = await open(browser);
+      await way(p);
+      const d = await debuggerOf(), on = [];
+      for (const t of [...d.attached]) { try { await d.send('HeapProfiler.enable', {}, t.session); await d.send('HeapProfiler.startSampling', { samplingInterval: 16384, includeObjectsCollectedByMajorGC: true, includeObjectsCollectedByMinorGC: true }, t.session); on.push(t); } catch (e) { console.log(`  (${t.type}: ${e.message})`); } }
+      const from = Date.now();
+      await act(p);
+      const s = (Date.now() - from) / 1000;
+      console.log(`\n== ${name}: ${JSON.stringify(await p.see())}, ${s.toFixed(0)} s, ${on.length} threads`);
+      for (const t of on) {
+        const { profile } = await d.send('HeapProfiler.stopSampling', {}, t.session).catch(() => ({ profile: null }));
+        if (profile === null) continue;
+        const sums = new Map(), walk = async (node) => { const { functionName, url, lineNumber } = node.callFrame; if (node.selfSize > 0) { const k = `${functionName || '(no name)'} @ ${await fileOf(url, lineNumber)}`; sums.set(k, (sums.get(k) ?? 0) + node.selfSize); } for (const c of node.children) await walk(c); };
+        await walk(profile.head);
+        const whole = [...sums.values()].reduce((a, b) => a + b, 0) / 1e6 / s, isSky = [...sums.keys()].some((k) => /stepOmega|cyclical\/dive/.test(k)), title = t.type === 'page' ? 'the page' : isSky ? 'THE SKY' : `a helper (${[...sums.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '-'})`;
+        console.log(`  ${title}: ${whole.toFixed(2)} MB a second`);
+        for (const [k, v] of [...sums].sort((a, b) => b[1] - a[1]).slice(0, isSky ? 16 : 5)) console.log(`     ${(v / 1e6 / s).toFixed(2).padStart(7)}  ${k}`);
+        if (isSky) for (const [k, v] of sums) { const q = all.get(k) ?? {}; q[name] = v / 1e6 / s; all.set(k, q); }
+        said.push({ name, title, whole, top: [...sums].sort((a, b) => b[1] - a[1]).slice(0, 40).map(([k, v]) => [k, v / 1e6 / s]) });
+      }
+      d.close();
+    } catch (e) { console.log(`\n== ${name}: RED ${String(e.stack).slice(0, 500)}`); process.exitCode = 1; } finally { await browser.close(); }
+  }
+  const names = Object.keys(STAGES), sum = (q) => Object.values(q).reduce((a, b) => a + b, 0) / names.length;
+  console.log(`\nTHE SKY'S THREAD, MB a second in the middle of all six stages, the thirty greatest\n   mean  ${names.map((n) => n.slice(0, 9).padStart(9)).join(' ')}`);
+  for (const [k, q] of [...all].sort((a, b) => sum(b[1]) - sum(a[1])).slice(0, 30)) console.log(`${sum(q).toFixed(2).padStart(7)}  ${names.map((n) => (q[n] ?? 0).toFixed(2).padStart(9)).join(' ')}  ${k}`);
+  fs.mkdirSync('Temp/shots', { recursive: true }); fs.writeFileSync('Temp/shots/rubbish-heap.json', JSON.stringify(said, null, 1));
+}
+
+(async () => {
+  for (let n = 0; n < 60; n += 1) { if (await fetch(`http://localhost:${PORT}/forum`).then((r) => r.ok, () => false)) break; await sleep(1000); }
+  await (mode === 'heap' ? heap() : trace());
+  site.kill();
+  process.exit(process.exitCode ?? 0);
+})().catch((e) => { site.kill(); console.log('RED ' + e.stack); process.exit(1); });
