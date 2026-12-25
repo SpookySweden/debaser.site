@@ -5,7 +5,7 @@
 #include <omp.h>
 /* e: 0 right 3, 3 down 3, 6 ahead 3, 9 how large this cloth's measure is in the picture, 10 how far the eye stands, 11 half the layer, 12 how far its own dots have come (0 to 1), 13 how far the finer one has taken over (0 or 1), 14 what a dot weighs, 15 at 3 */
 void lay(int nt, int ns, int st, const float *A, const float *B, const float *hA, const float *hB, const float *w, const float *cov, const float *inner, const float *e, int W, int H, float *m, float *mh) {
-  const int rows = (nt - 1) / st, cols = (ns - 1) / st; const float s = e[9], far = e[10], layer = e[11], g = e[12], fin = e[13], mass = e[14] * st * st * s * s * W * W; const int T = omp_get_max_threads(); float **own = calloc(T, sizeof(float *));
+  const int rows = (nt - 1) / st, cols = (ns - 1) / st; const float s = e[9], far = e[10], layer = e[11], g = e[12], fin = e[13], mass = e[14] * st * st * s * s * s * W * W; /* (its piece of cloth, and how thick a layer it stands for, both in the measure of this picture) */ const int T = omp_get_max_threads(); float **own = calloc(T, sizeof(float *));
 #pragma omp parallel
   { float *o = calloc((size_t)W * H * 2, 4), *line[2]; own[omp_get_thread_num()] = o; line[0] = malloc((cols + 1) * 16); line[1] = malloc((cols + 1) * 16); int have = -2;
 #pragma omp for schedule(static, 32)

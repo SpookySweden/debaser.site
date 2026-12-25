@@ -1,18 +1,21 @@
 # THE WEAVE, B: the space and the motion
+**To make it again:** `nest.sh` (cloths, long), `pack.py kept/nest kept/three 0` (60, 120), `flight.py`, `stack.py` (leaves), `through.py`.
 From 07:49Z on B works on C's cloths (`claude/weave-c` merged): `lists.py`, `glide.py`, `apart.py` in `Temp/WEAVE-B/`. B's own way, threads as lines, is below as it was left.
 
+**Look at, in `Temp/WEAVE-B/stills/`:** `leaves.png`, `through-leaves-and-fan.mp4`, `glide.png`, `film.mp4` and `film-moments.png`. B's older pictures lie in `stills/threads/`.
+
 ## What isn't right yet
-1. **The same dot does not end within a cell in two depths:** 5.0 cells in the middle, nine in ten within 8.5 (cells half way between depths 3 and 4; asked for: 1 and 3). It is no common shift (0.4) and no slow bend (3.9 left without it): inside a rope the finer run folds differently.
-2. Shown for one cloth, one pair of depths, at rest. No film yet, no galaxies.
-3. With the matter added up truly, the rope is some 2.5 times as thick as the flat original's: the inks' upper end must go up at depth 3 by about one doubling (for C).
-4. Even with six cloths a quarter of the room between them is empty, and seen straight along the rope they are twelve arms.
-5. The flight, and straight through a cloth: next.
+1. **The leaves (4 below) stand at depth 3 only;** the film still flies through a fan of three planes. How leaves nest from depth to depth is not built.
+2. **The same dot does not end within a cell in two depths** (asked for: 1 in the middle, 3 for nine in ten). In the picture half way: 2 to 7 in the middle, 3 to 12 for nine in ten, more with every depth. The glide turns that into a slow movement, it doesn't take it away.
+3. The light of depth 3 is above its original's by up to a half in the middle tenths, and depth 5 looked at inside the rope is a broad rose ground: more matter than the flat sheet ever had. The inks are C's to set.
+4. In the film's round (depth 4.3) the hollow behind the rope is quite black for a moment: the fan has no cloth there.
+5. The heat leaves out how unlike the speeds in one cell are: only what was lost in meeting counts.
 
 ## 1. The list is fixed by the web
 A rope's planes are made ONCE, at the depth where it is first gathered, about the place its matter began; each has a name (its angle). A finer depth takes the same planes, a narrower piece of each, on a lattice that holds the coarser one's.
 *The fault, measured:* chosen anew at depth 4, the way along turns by 43 degrees and the planes by 57 and 37. One would indeed fall into other cloths.
 
-## What follows from it: threads need not be faded, they can GLIDE (`stills/glide.png`)
+## What follows: threads need not be faded, they can GLIDE (`stills/glide.png`)
 Every dot of the finer cloth is a dot of the coarser one. So on the way in it goes from its place there to its own, a few cells over a whole fourfold nearing: nothing is there twice. Upper left depth 3's cloth, upper right half way, lower left depth 4's; **lower right the same half way by fading: there threads stand double.** Half way the glide is as crisp as either end. So the 5 cells above matter less than they seem to: they are the length of the glide.
 
 ## 2. The matter adds up (`weigh.py`; depth 3, against the coarse web itself, nothing set by hand)
@@ -33,9 +36,32 @@ Seen (`stills/three-cloths.png`, `six-cloths.png`; no galaxies): the feeders com
 
 At depth 3 they come from all round, not from three neat ways; at depth 4 from two bundles of ways. So a fan at even angles, halved where it opens too wide, does as well as planes chosen by the walls: the wedge weighs each rightly whatever its angle.
 
+**What that number hides:** a fan fills the room near its line and nowhere else. Flown straight through, square to a cloth, the picture's middle is empty from half a picture off the rope on. A fourth plane changes nothing: 27 of 60 pictures empty with three, 27 with four.
+
+## 4. LEAVES: cloths side by side (`stack.py`, `through.py`)
+One plane, nine cloths, 0.3 of a picture apart where matter was even. Each stands for the room half way to its neighbours, so every dot weighs the same.
+| Depth 3 | the whole | the rope | the hollow | room with web but no cloth | flown through: pictures with an empty middle |
+|---|---|---|---|---|---|
+| fan of three | 1.13 | 1.10 | 0.71 | 46% | 27 of 60 |
+| fan of four | 1.09 | 1.10 | 0.67 | 43% | 27 of 60 |
+| **nine leaves** | **1.00** | **0.99** | **1.01** | **20%** | **0 of 60** |
+
+(Another place on the rope than in 2, so the fan's numbers differ from there.)
+*Fault:* one cloth alone: 65 of 100 empty (a longer way). No jump in the light on the way through (at most 1.04 times the neighbouring steps).
+**And from the side they are no curtains:** `leaves.png` shows them from 0, 45 and 90 degrees (lower left: straight along their planes; lower right: the fan). The coarse web has bent them so much that no bars and no bands are seen.
+**How woven** (`woven.cjs`, original / leaves from 0, 45, 90 degrees): threads in ten cells 1.0 / 1.3, 1.3, 1.3; width 5.1 / 3.0, 3.4, 3.4; gaps 0.56 / 0.49, 0.49, 0.51; followed 21 / 18, 17, 27; white 0.8 / 0. So finer and more of them than the original's, no white knots, and the same from every side.
+**So I propose leaves instead of a fan:** the matter adds up by itself, no angle is preferred, the list is a plain count (depth, number of the leaf), and one gathers only those that come into the picture. Price: about nine at depth 3 instead of three to six; by A's 3.1 s that is some 28 s on one core, less where a leaf ends outside.
+**How they could nest:** a finer depth's leaves every quarter of that, each fourth one lying in a coarser leaf and gliding out of it; the three between come in from the one beside them. Not tried.
+
+## 5. The flight (`pack.py`, `lay.c`, `flight.py`)
+Every dot goes from its place in the coarser cloth to its own while one nears by one depth; its galaxies are fixed on the even beginning and go with it. One scale of heat for the whole way.
+**The check found a true pop** (picture 84, where depth 3 takes over from 2: the light jumped by 16 of 255). Cause: the thickness of the layer a dot stands for was counted in its own depth's measure and not in the picture's, four times too much at each hand-over. C's `fall.py` has it right. Now, over each join (`joins.py`), a cell changes by 0.4 to 0.7 of 255; an ordinary step beside it by 5 to 10.
+**The film as it is now** (`jumps.py`, 500 pictures): the whole light goes from 26 to 50 of 255, never by more than 0.9 in one picture; its middle is never empty; at the median 0.8 cells in 100 flash for one picture (single galaxies passing from cell to cell), 2.2 at most. A planted flash is seen. That threads don't swim I have by eye from single pictures side by side, not by a number.
+What it costs on the bench: 0.4 to 1.4 s a picture on four cores. Speed is A's.
+
 ---
 # THE WEAVE, B: threads of their own
-**Look at, in `Temp/WEAVE-B/stills/`:** `five.png` (all depths, original left, B right, each enlarged below), `3-and-4.png`, `sides.png` (one rope at depths 3 and 4 from 0, 30, 60, 90 degrees and from near its end), `film.mp4` (20 s: from depth 1 to 5, then once round), `film-moments.png`.
+**Look at, in `Temp/WEAVE-B/stills/threads/`:** `five.png` (all depths, original left, B right, each enlarged below), `3-and-4.png`, `sides.png` (one rope at depths 3 and 4 from 0, 30, 60, 90 degrees and from near its end), `film.mp4` (20 s: from depth 1 to 5, then once round), `film-moments.png`.
 
 ## What isn't right
 1. **Far too slow for the page as it is:** 121 ms a picture at 384 x 216 and 185 ms at 600 x 323 on one core, in plain C. The page can bear about 14.
@@ -85,4 +111,4 @@ Threads by width of rope, their width and their gaps: within a fifth, or at its 
 - More cores made 600 x 323 slower (557 ms), most likely because each lays its own 48 slices.
 - The sums are plain C, not yet in the page's kernel; that it comes out the same in every browser is not checked.
 
-**To make it again:** `gather.cjs` (a minute), `run.sh c1 1 lines=0` and so on for the cloth, `shots.sh` (threads), `film.sh`.
+**To make it again:** (for these) `gather.cjs` (a minute), `run.sh c1 1 lines=0` and so on for the cloth, `shots.sh` (threads), `film.sh`.
