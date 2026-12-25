@@ -6,13 +6,15 @@
  * other has, and if one falls silent the other goes on alone. Whatever both should begin in the same moment comes out the same, byte for byte: nothing here goes by who was first.
  */
 import { makeWorld } from '../planet';
+import { metreSteps, type Metre } from '../metre/make';
+import { metreParents } from '../metre/net';
 import type { Square } from '../round/squares';
 import { FINEST, whereIs } from './ball';
 import { GROWN as RAIN } from './by-rain';
 import { deepSteps, type Deep } from './deep';
-import { makeLand, parentsOf, pieceSteps, worldSteps, type Land, type Piece } from './pieces';
+import { makeLand, parentsOf as ladderParents, pieceSteps, worldSteps, type Land, type Piece } from './pieces';
 import { readShares, type SharesHead } from './record-file';
-import { RecordMade, type Asks, type Handed } from './record-made';
+import { NEAREST, RecordMade, type Asks, type Handed } from './record-made';
 import { GROWN as SEAS } from './seas';
 
 /** What a world is made from (`planet.ts` makeWorld). */
@@ -32,7 +34,7 @@ export type FromRecord =
   | { type: 'record-square'; name: string; /** Its number among those this helper has sent, from 1. */ no: number; square: Square; ms: number; /** Pieces of land it has begun to grow so far, and the milliseconds of those it ended. */ grown: [pieces: number, ms: number] }
   | { type: 'record-failed'; why: string };
 /** `mine`: taken in hand, or let go again. */
-type Between = { mine: string | number; on: boolean } | { piece: Piece | Deep } | { told: string; no: number; shares: Uint8Array; land: Handed };
+type Between = { mine: string | number; on: boolean } | { piece: Piece | Deep | Metre } | { told: string; no: number; shares: Uint8Array; land: Handed };
 
 /** So long it works between two messages (milliseconds), but for a step begun: dealing a square out is one, some 35. */
 const SLICE = 6;
@@ -40,6 +42,8 @@ const SLICE = 6;
 const OPEN = 3;
 /** Pieces of land kept, 0.4 MB each; the longest unread go first, and none a square in hand still reads. */
 const PIECES = 90;
+/** ...and of METRE's, 0.5 MB each. */
+const METRES = 30;
 
 type Begun = { name: string; it: Generator<Asks, Square>; lacks: readonly number[]; holds: Set<number>; ms: number };
 
@@ -50,15 +54,16 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
   const grown: [number, number] = [0, 0];
   let turn = 0, no = 0;
 
-  const has = (n: number): boolean => land !== null && (whereIs(n).l > FINEST ? land.deep?.has(n) === true : land.kept.has(n));
+  const has = (n: number): boolean => land !== null && (levelOf(n) === NEAREST ? made?.metres.has(n) === true : levelOf(n) > FINEST ? land.deep?.has(n) === true : land.kept.has(n));
   const say = (m: Between, give: Transferable[] = []): void => mate?.postMessage(m, give);
   /** What a square's lacking pieces need first, and they themselves: the coarse before the fine. */
   const needs = (lacks: readonly number[]): number[] => { const found = new Set<number>(), add = (n: number): void => { if (found.has(n) || has(n)) return; for (const p of parentsOf(n)) add(p); found.add(n); }; for (const n of lacks) add(n); return [...found]; };
   const limit = (): void => {
     if (land === null) return;
-    let over = land.kept.size + (land.deep?.size ?? 0) - PIECES; if (over <= 0) return;
+    let over = land.kept.size + (land.deep?.size ?? 0) - PIECES, near = (made?.metres.size ?? 0) - METRES; if (over <= 0 && near <= 0) return;
     const safe = new Set<number>(growing === null ? [] : parentsOf(growing.name)); for (const b of open.values()) { for (const n of b.holds) safe.add(n); for (const n of needs(b.lacks)) { safe.add(n); for (const p of parentsOf(n)) safe.add(p); } }
     for (const n of [...land.kept.keys(), ...(land.deep?.keys() ?? [])].filter((v) => !safe.has(v)).sort((a, b) => (read.get(a) ?? 0) - (read.get(b) ?? 0))) { if (over <= 0) break; land.kept.delete(n); land.deep?.delete(n); read.delete(n); over -= 1; }
+    for (const n of [...(made?.metres.keys() ?? [])].filter((v) => !safe.has(v)).sort((a, b) => (read.get(a) ?? 0) - (read.get(b) ?? 0))) { if (near <= 0) break; made?.metres.delete(n); read.delete(n); near -= 1; }
   };
   const drop = (): void => { if (growing !== null) say({ mine: growing.name, on: false }); growing = null; };
   const letGo = (b: Begun): void => { open.delete(b.name); for (const n of b.holds) read.set(n, turn); say({ mine: b.name, on: false }); };
@@ -71,8 +76,9 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
       let s = growing.steps.next(); while (s.done !== true && now() - from < SLICE) s = growing.steps.next(); growing.ms += now() - from; if (s.done !== true) return true;
       const { name, ms } = growing; growing = null;
       if (name < 0) { land.world = s.value as Land['world']; ready = true; post({ type: 'record-ready', ms }, []); return true; }
+      if (levelOf(name) === NEAREST) made.metres.set(name, s.value as Metre);
       read.set(name, turn); grown[1] += ms;
-      if (mate !== null) { const piece = structuredClone(s.value as Piece | Deep), give = Object.values(piece).filter((v) => ArrayBuffer.isView(v)).map((v) => (v as Float32Array).buffer as ArrayBuffer); say({ piece }, give); }
+      if (mate !== null) { const piece = structuredClone(s.value as Piece | Deep | Metre), give = Object.values(piece).filter((v) => ArrayBuffer.isView(v)).map((v) => (v as Float32Array).buffer as ArrayBuffer); say({ piece }, give); }
       limit(); return true;
     }
     if (!ready) { growing = { name: -1, steps: worldSteps(land.w), ms: 0 }; return true; }
@@ -85,13 +91,13 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
       goals = goals.filter((n) => n !== b.name); no += 1; sent.set(b.name, [hand, no]);
       const mine = made.give(b.name); if (mate !== null && mine !== null) { const shares = mine.shares.slice(), h = mine.land.h.slice(), lines = mine.land.lines.slice(); say({ told: b.name, no, shares, land: { h, lines } }, [shares.buffer as ArrayBuffer, h.buffer as ArrayBuffer, lines.buffer as ArrayBuffer]); }
       letGo(b);
-      const S = s.value; post({ type: 'record-square', name: b.name, no, square: S, ms: b.ms, grown }, [S.h, S.kind, S.wet, S.cover, S.lines, S.cuts, S.paper, S.courses].flatMap((v) => (v === undefined ? [] : [v.buffer as ArrayBuffer])));
+      const S = s.value; post({ type: 'record-square', name: b.name, no, square: S, ms: b.ms, grown }, [S.h, S.kind, S.wet, S.cover, S.lines, S.cuts, S.paper, S.courses, S.cut, S.up, ...Object.values(S.layers ?? {}).filter((v) => ArrayBuffer.isView(v))].flatMap((v) => (v === undefined ? [] : [v.buffer as ArrayBuffer])));
       return true;
     }
     // Then a piece one of them waits for, that nobody has in hand.
     for (const b of open.values()) for (const n of needs(b.lacks)) {
       if (theirs.has(n) || !parentsOf(n).every(has)) continue;
-      const l = whereIs(n).l; growing = { name: n, steps: l > FINEST ? deepSteps(land, n) : pieceSteps(land, n), ms: 0 }; grown[0] += 1; say({ mine: n, on: true }); return true;
+      const l = levelOf(n); growing = { name: n, steps: l === NEAREST ? metreSteps(land, n) : l > FINEST ? deepSteps(land, n) : pieceSteps(land, n), ms: 0 }; grown[0] += 1; say({ mine: n, on: true }); return true;
     }
     // Then the next square, but none whose parent the other is just telling. (The second helper begins with the second, so that both don't take the same.)
     if (open.size < OPEN) {
@@ -114,7 +120,7 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
         if (hand === 1) { const b = open.get(String(m.mine)); if (b !== undefined) letGo(b); if (growing !== null && growing.name === m.mine) drop(); }
       }
     }
-    else if ('piece' in m) { const n = m.piece.name; theirs.delete(n); read.set(n, turn); if (!has(n)) { if (whereIs(n).l > FINEST) (land.deep ??= new Map()).set(n, m.piece as Deep); else land.kept.set(n, m.piece as Piece); } if (growing?.name === n) drop(); limit(); }
+    else if ('piece' in m) { const n = m.piece.name; theirs.delete(n); read.set(n, turn); if (!has(n)) { if (levelOf(n) === NEAREST) made.metres.set(n, m.piece as Metre); else if (levelOf(n) > FINEST) (land.deep ??= new Map()).set(n, m.piece as Deep); else land.kept.set(n, m.piece as Piece); } if (growing?.name === n) drop(); limit(); }
     else { const b = open.get(m.told); if (b !== undefined) letGo(b); theirs.delete(m.told); sent.set(m.told, [1 - hand, m.no]); goals = goals.filter((n) => n !== m.told); if (!made.knows(m.told)) made.take(m.told, m.shares, m.land); }
     go();
   };
@@ -128,5 +134,8 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
     go();
   };
 }
+const levelOf = (n: number): number => whereIs(n).l;
+/** What a piece is grown from. */
+const parentsOf = (n: number): readonly number[] => (levelOf(n) === NEAREST ? metreParents(n) : ladderParents(n));
 /** The name of the square over one. */
 const parentOf = (name: string): string => { const [l, f, i, j] = name.split('/').map(Number); return `${l - 1}/${f}/${i >> 2}/${j >> 2}`; };
