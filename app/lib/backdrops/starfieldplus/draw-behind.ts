@@ -34,7 +34,7 @@ import { followedRadii, starsOf, sunIn } from './whereabouts';
 import { laidOn, overPage, PAGE } from './on-page';
 import { seenWays, waysOf } from './in-view';
 import { HEARTH } from './hearth';
-import { hearthNow } from './hearth-live';
+import { amongShare, drawAmong, hearthNow } from './hearth-live';
 import { glowIn } from '../cyclical/glow';
 import { smallNow } from './arms-small';
 
@@ -489,6 +489,8 @@ export function* drawBehind(f: OpenFrame) {
       tinted: asked?.by ?? 0,
     });
     asked?.draw();
+    // (GALAXY ARMS: the disc's glow told sun by sun, till the band has it.)
+    if (ask !== null) drawAmong(portrait, camera, pixels, w, h, ask, amongShare(portrait, ask));
     small?.draw();
     const jetsOf = gasBody ? undefined : state.holes.find((hole) => hole.giant === true);
     if (jetsOf !== undefined) {

@@ -8,6 +8,7 @@
  *   6 what is left for the suns: nothing hidden where there is no cloud, and behind one no more light than comes through
  *   7 the page's own way in: told `?arms=1` as the page tells it, and by no tool's hand, the suns are drawn, there from the first picture of the way down; told `?arms=0`, none
  *   8 out again after another sun was taken up from across the galaxy, low in the disc: one rises over it as one goes, and sees it (once one came out flat in its plane, past its rim, into black)
+ *   9 the disc's glow and the near ways' band are one light: from 19,000 light-years off a sun to 130 no roll has under 3 cells in 100 an eye sees (brighter than 24 of 255) nor under two thirds of the light before it, in a young, a grown and an old galaxy, at a sun in the disc and at one far under it; and in between never under three quarters of what stands at the darker end
  *   (the times: Temp/arms/browser.cjs, in a real browser)
  * Run: node Temp/check-omega-arms.cjs [--only 1,3]        node Temp/check-omega-arms.cjs --plants (each planted fault must be caught; the ones in the kernel want clang, as GitHub's Linux has it)
  */
@@ -21,11 +22,13 @@ const PLANTS = {
   flat: [POSTS, 'if (was.low === undefined && share <= 0) {', 'if (share <= 0) {', '8'],
   hangs: ['C', 'WORK = TILES = DRAWN = 0; for', 'static i32 often_; often_ += 1; WORK = TILES = DRAWN = 0; P[0] += (often_ & 7) * 2e-4f; for', '2'],
   lamp: [POSTS, 'const LEAVES_ARMS = [0.0025, 0.05] as const;', 'const LEAVES_ARMS = [0.0125, 0.0145] as const;', '3'],
-  away: [POSTS, '(y * (ARMS.on ? evenly(0.03, 0.35, away) : 1) + side', '(y + side', '3'],
+  away: [POSTS, '(y * (ARMS.on ? evenly(0.1, 0.9, away) : 1) + side', '(y + side', '3'],
   swims: ['C', 't = MAX(t, zero);', 't = MAX(tm, zero);', '4'],
   drifts: ['C', 'c->s[0] = q[8];', 'c->s[0] = q[8] + P[0] * 6;', '5'],
   veiled: [CLOUDS, 'Object.assign(seam, { w, h, veil, veilFar: far });', 'Object.assign(seam, { w, h, veil: new Float32Array(w * h).fill(1), veilFar: far });', '6'],
   blued: ['C', 'through[3] = {MUL(F(0.5f), ADD(t, wasm_f32x4_sqrt(t))), t, MUL(F(0.5f), ADD(t, MUL(t, t)))}', 'through[3] = {MUL(F(0.5f), ADD(t, MUL(t, t))), t, MUL(F(0.5f), ADD(t, wasm_f32x4_sqrt(t)))}', '6'],
+  fades: ['starfieldplus/hearth-live.ts', '  look.tells = way.away === undefined ? 0 : ', '  look.tells = 0 * ', '9'],
+  steep: [POSTS, '[0.13, 0.026], [0.07, 0.016], [0.035, 0.007]', '[0.13, 0.026], [0.07, 0.045], [0.035, 0.026]', '9'],
   nobody: ['starfieldplus/hearth-live.ts', 'Object.assign(SUNS, { in: sunsIn, ready: sunsReady });', '', '7'],
   unheard: ['cyclical/dive.ts', '    wayIn(action === ARMS_ON);', '    void wayIn;', '7'],
   late: ['starfieldplus/hearth-live.ts', '&& SUNS.ready?.(sunsLook(look, map, ask)) === false) return NO_WAY;', '&& false) return NO_WAY;', '7'],
@@ -110,6 +113,26 @@ const test = {
     for (let k = 0; k < 12 && Math.hypot(...['x', 'y', 'z'].map((v) => W.galaxyCameraOf(g)[v])) / g.portrait.radius < 2.5; k += 1) { me.act('wheel-out'); for (let j = 0; j < 26; j += 1) { me.step(); me.draw(); } } for (let k = 0; k < 90; k += 1) { me.step(); me.draw(); } seen.length = 0; me.env.pointer = { x: 170, y: 130, down: false };
     for (let k = 0; k < 14; k += 1) { me.act('wheel-in'); for (let j = 0; j < 26; j += 1) { me.step(); me.draw(); } } const first = seen.findIndex(([s]) => s > 0.2), whole = seen.filter(([s]) => s > 0.9); assert.ok(whole.length > 20, 'the suns are never asked for'); assert.equal(made, true, 'the first picture of the way down asks for suns nobody has made yet'); assert.ok(seen[first][1] > 10, `${seen[first][1]} dots of suns in the first picture that has a fifth of the way down`); assert.ok(Math.min(...whole.map((v) => v[1])) > 1500, 'among the arms some picture has hardly a sun');
     me.act(A.ARMS_OFF); seen.length = 0; for (let k = 0; k < 5; k += 1) { me.step(); me.draw(); } assert.equal(seen.length, 0); return `${seen.length} asked when off; from the first picture on, ${whole.length} pictures with ${Math.min(...whole.map((v) => v[1]))} dots of suns at the least`;
+  },
+  9() {
+    const says = [], LAWS = [];
+    for (const [age, which] of [['young', null], ['grown', null], ['old', null], ['young', 0.7], ['grown', 0.7], ['old', 0.7]]) {
+      let me, seen, kept = which === null;
+      for (const under of which === null ? [undefined] : [0.7, 0.4, 0.1, 0.9, 0.55]) {
+        me = whole(age, 0); if (under !== undefined) me.under = under; me.L('starfieldplus/near-ways.ts').NEAR_WAYS.on = true; seen = [];
+        for (let n = 0; n < 62 && me.away() > 0.0026; n += 1) { aimAt(me); me.roll('wheel-in'); let bright = 0; for (const q of me.px) { const p = q || me.ground; if (0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255) > 24) bright += 1; } seen.push([me.away() * 50000, light(me.px, me.ground), (100 * bright) / me.px.length]); }
+        if (under === undefined) break; const v = me.g.visit; kept = !!v && !v.heart && !v.spot && v.system === me.sun && me.g.systems[me.sun].y / me.R < -0.02 && me.away() <= 0.022; if (kept) break;
+      }
+      const name = `${age}, a sun ${which === null ? 'in the disc' : 'under it'}`, on = seen.filter(([d]) => d < 19000 && d > 130);
+      assert.ok(kept && on.length >= 12, `9 ${name}: no such ride (${on.length} rolls): this proves nothing`); if (argv.includes('--say')) console.log(`  ${name}: ${on.map((q) => `${q[0].toFixed(0)}: ${q[1].toFixed(1)}, ${q[2].toFixed(1)}`).join(' | ')}`);
+      const least = on.reduce((a, b) => (b[2] < a[2] ? b : a)), drop = on.slice(1).map((q, i) => [q[1] / on[i][1], q[0]]).reduce((a, b) => (b[0] < a[0] ? b : a));
+      assert.ok(least[2] >= 3, `9 ${name}: ${least[0].toFixed(0)} light-years off only ${least[2].toFixed(1)} cells in 100 are to be seen`); assert.ok(drop[0] >= 0.6667, `9 ${name}: ${drop[1].toFixed(0)} light-years off the light is ${drop[0].toFixed(2)} of the roll before`);
+      // (The law: never under what stands at either end, whichever is less. Held at three quarters: at a sun in the disc an old galaxy misses it by a fifth, a grown one by a tenth.)
+      const ends = Math.min(on[0][1], on[on.length - 1][1]), low = on.reduce((a, b) => (b[1] < a[1] ? b : a)); LAWS.push([name, low[1] / ends, low[0]]);
+      says.push(`${name}: ${least[2].toFixed(1)}, ${drop[0].toFixed(2)}`);
+    }
+    if (argv.includes('--say')) console.log(LAWS.map((q) => `${q[0]}: ${q[1].toFixed(2)} at ${q[2].toFixed(0)}`).join('; ')); for (const [name, much, off] of LAWS) assert.ok(much >= 0.75, `9 ${name}: ${off.toFixed(0)} light-years off the light is ${much.toFixed(2)} of what stands at the darker end`);
+    return `the least to be seen, in 100 cells, and the least of a roll's light kept: ${says.join('; ')}`;
   },
 };
 const CORES = Math.max(1, Math.min(4, os.cpus().length)), only5 = [['young', 0], ['young', 1], ['grown', 0]];

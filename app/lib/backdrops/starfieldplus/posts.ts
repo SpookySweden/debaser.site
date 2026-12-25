@@ -28,7 +28,7 @@ const evenly = (a: number, b: number, v: number): number => ease(clamp01(Math.lo
  */
 export const PATH = { from: [1.5, 1.08], in: [1.34, 0.52], out: [0.085, 0.19], high: [[1.3, 0.3], [0.8, 0.125], [0.5, 0.045], [0.38, 0.0165], [0.31, 0.01], [0.26, 0.0125], [0.2, 0.024], [0.13, 0.03], [0.08, 0.026]] } as const;
 /** ...with GALAXY ARMS: down between the arms; up a little over the neighbourhood, where one chooses; level again on the way to the one sun. Held on to till one is some twenty light-years from it. */
-const PATH_ARMS = { from: [1.5, 0.8], in: PATH.in, out: [0.0004, 0.0012], high: [...PATH.high.slice(0, 7), [0.13, 0.028], [0.07, 0.028], [0.035, 0.013], [0.016, 0.0035], [0.006, 0.0008], [0.002, 0.0002], [0.0004, 0.00003]] } as const;
+const PATH_ARMS = { from: [1.5, 0.8], in: PATH.in, out: [0.0004, 0.0012], high: [...PATH.high.slice(0, 7), [0.13, 0.026], [0.07, 0.016], [0.035, 0.007], [0.016, 0.0026], [0.006, 0.0008], [0.002, 0.0002], [0.0004, 0.00003]] } as const;
 const path = () => (ARMS.on ? PATH_ARMS : PATH);
 /** How much of the way is the lower path's, from so far off: 0 at the post and beside a sun. */
 export const lowShare = (away: number, far = 0): number => evenly(path().in[0], path().in[1], away) * evenly(path().out[0], path().out[1], away) * evenly(path().from[0], path().from[1], far);
@@ -55,8 +55,8 @@ export function highAt(away: number): number {
   }
   return high[high.length - 1][1];
 }
-/** The slant (radians, under nothing: looking down) that stands so high over the disc's middle from `away` off a thing `y` over it; `side`: -1 from above. All in radii. With GALAXY ARMS the thing's own height counts less the nearer it is, all of it from 17,000 light-years out, none from 1,500 in: or at a sun far under the disc one looks steeply down, and the whole galaxy is over the picture's upper edge. */
-const slantTo = (away: number, y: number, side: number): number => Math.asin(Math.max(-0.95, Math.min(0.95, (y * (ARMS.on ? evenly(0.03, 0.35, away) : 1) + side * highAt(away)) / away)));
+/** The slant (radians, under nothing: looking down) that stands so high over the disc's middle from `away` off a thing `y` over it; `side`: -1 from above. All in radii. With GALAXY ARMS the thing's own height counts less the nearer it is, all of it from 45,000 light-years out, none from 5,000 in: or at a sun far under the disc one looks steeply down, and the whole galaxy is over the picture's upper edge. */
+const slantTo = (away: number, y: number, side: number): number => Math.asin(Math.max(-0.95, Math.min(0.95, (y * (ARMS.on ? evenly(0.1, 0.9, away) : 1) + side * highAt(away)) / away)));
 
 /**
  * What a visit remembers of its way down (`Visit.low`): the slant it had as it began (`own`; what a hand has turned since is added), and, when something else is followed from the same place, how far off the way that

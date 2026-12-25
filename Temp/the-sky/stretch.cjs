@@ -2,7 +2,7 @@
  * THE DARKEST STRETCH (feedback of 25 December, 18:09Z): from a galaxy seen whole to its sun, by the wheel in the built page, a still for every roll once the page has come to rest, with any set of the switches on.
  *   node Temp/the-sky/memory.cjs build <throwaway copy>      node Temp/the-sky/memory.cjs serve <copy> <port>
  *   node Temp/the-sky/stretch.cjs <port> <out folder> --age young|grown|old|small --on arms,near,cloud,... [--k the sun's number] [--wait 700] [--back]
- * Says for each roll: how far off the sun is (light-years of a galaxy 100,000 wide), the light over the page's own ground (mean of 255) and its share of the roll before, the cells lit, how much each hand has (the galaxy's
+ * Says for each roll: how far off the sun is (light-years of a galaxy 100,000 wide), the light over the page's own ground (mean of 255) and its share of the roll before, the cells lit, and those an eye sees (brighter than 24 of 255; the bar: 3 in 100), how much each hand has (the galaxy's
  * own drawing, the near ways' band and seam), and which way one looks (degrees under the disc's plane) from how high over it (light-years).
  */
 const fs = require('node:fs'), path = require('node:path');
@@ -38,15 +38,15 @@ const AGES = { young: [0.3, ['young', 'burning']], grown: [0.4, ['burning']], ol
     const px = await grab(), { sky } = await look(), s = (await inside(() => self.__seam)) ?? {}, tally = new Map();
     for (let i = 0; i < px.length; i += 4) { const c = (px[i] << 16) | (px[i + 1] << 8) | px[i + 2]; tally.set(c, (tally.get(c) ?? 0) + 1); }
     // (The page's own ground is the darkest colour with many cells in it: what is over it is light.)
-    const lum = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b, ground = Math.min(...[...tally].filter(([, n]) => n > 200).map(([c]) => lum(c >> 16, (c >> 8) & 255, c & 255)));
-    let [light, lit] = [0, 0];
-    for (let i = 0; i < px.length; i += 4) { const l = Math.max(0, lum(px[i], px[i + 1], px[i + 2]) - ground); light += l; if (l > 4) lit += 1; }
+    const lum = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b, ground = Math.min(...[...tally].filter(([, n]) => n > 2000).map(([c]) => lum(c >> 16, (c >> 8) & 255, c & 255)));
+    let [light, lit, seen24] = [0, 0, 0];
+    for (let i = 0; i < px.length; i += 4) { const l = Math.max(0, lum(px[i], px[i + 1], px[i + 2]) - ground); light += l; if (l > 4) lit += 1; if (l + ground > 24) seen24 += 1; }
     const was = rows.at(-1), n = W * H, ly = (v) => Math.round((v / (s.r ?? 1)) * 50_000);
-    const row = { n: rows.length, way, off: ly(sky?.sun?.off ?? 0), light: light / n, lit: (100 * lit) / n, kept: was === undefined ? null : light / n / Math.max(1e-6, was.light), galaxy: s.hearth, band: s.band, seam: s.seam, high: ly(s.y ?? 0), down: (-Math.asin(s.down ?? 0) * 180) / Math.PI, shown: sky?.visit?.shown, ground, file: `${String(rows.length).padStart(3, '0')}.webp` };
+    const row = { n: rows.length, way, off: ly(sky?.sun?.off ?? 0), light: light / n, lit: (100 * lit) / n, bright: (100 * seen24) / n, kept: was === undefined ? null : light / n / Math.max(1e-6, was.light), galaxy: s.hearth, band: s.band, seam: s.seam, high: ly(s.y ?? 0), down: (-Math.asin(s.down ?? 0) * 180) / Math.PI, shown: sky?.visit?.shown, ground, file: `${String(rows.length).padStart(3, '0')}.webp` };
     rows.push(row);
     await sharp(px, { raw: { width: W, height: H, channels: 4 } }).webp({ quality: 95 }).toFile(path.join(out, row.file));
     const f = (v, d = 2) => (v === undefined || v === null ? '-' : v.toFixed(d));
-    console.log(`${row.n} ${way} | off ${row.off} | light ${f(row.light, 1)} kept ${f(row.kept)} lit ${f(row.lit, 0)} | galaxy ${f(row.galaxy)} band ${f(row.band)} seam ${f(row.seam)} | high ${row.high} down ${f(row.down, 0)}`);
+    console.log(`${row.n} ${way} | off ${row.off} | light ${f(row.light, 1)} kept ${f(row.kept)} lit ${f(row.lit, 0)} bright ${f(row.bright, 1)} | galaxy ${f(row.galaxy)} band ${f(row.band)} seam ${f(row.seam)} | high ${row.high} down ${f(row.down, 0)}`);
     fs.writeFileSync(path.join(out, 'rows.json'), JSON.stringify({ age, on, galaxy: want, sun, errors: P.errors, rows }, null, 1));
   };
   await shoot('whole');
