@@ -92,6 +92,9 @@ static i32 WORK; __attribute__((export_name("work"))) i32 work(void) { return WO
 #ifndef GROUP
 #define GROUP 1
 #endif
+#ifndef FADES
+#define FADES 3.2
+#endif
 #define OLD_ 0.045f
 #define TALL 0.15f
 __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 every) {
@@ -209,8 +212,12 @@ __attribute__((export_name("lay"))) void lay(i32 w, i32 h, i32 W, i32 H, f32 by,
       const V p = wasm_i32x4_shuffle(c[0], c[1], 0, 4, 1, 5), q = wasm_i32x4_shuffle(c[2], c[3], 0, 4, 1, 5), r = wasm_i32x4_shuffle(c[0], c[1], 2, 6, 3, 7), s = wasm_i32x4_shuffle(c[2], c[3], 2, 6, 3, 7); R = wasm_i64x2_shuffle(p, q, 0, 2); G = wasm_i64x2_shuffle(p, q, 1, 3); B = wasm_i64x2_shuffle(r, s, 0, 2);
       }
       { const V m = MIN(MUL(MAX(R, MAX(G, B)), F(1 / 255.0)), F(1)), o = opens < 1 ? ADD(F(opens), MUL(F(1 - opens), MUL(m, MUL(m, MUL(m, m))))) : F(opens); R = MUL(R, o); G = MUL(G, o); B = MUL(B, o); } /* (Closing, it leaves the brightest as bright: a white heart went grey.) */
-      const V top = MAX(R, MAX(G, B)), level = wasm_i32x4_min(wasm_i32x4_trunc_sat_f32x4(MUL(top, F(share))), wasm_i32x4_const_splat(LEVELS - 1));
-      const V step = wasm_f32x4_make(pattern[wasm_i32x4_extract_lane(level, 0) * 16], pattern[wasm_i32x4_extract_lane(level, 1) * 16 + 1], pattern[wasm_i32x4_extract_lane(level, 2) * 16 + 2], pattern[wasm_i32x4_extract_lane(level, 3) * 16 + 3]);
+      const V top = MAX(R, MAX(G, B)), Q_ = MUL(top, F(share));
+      // (FADES: the pattern's first dots come all at once where light is one part in 255, so the faintest light ended in a line, a circle round the heart. Each dot asks a little more or less than its light, by its own fixed luck, and so the light thins out to nothing.)
+      V luck_ = wasm_i32x4_mul(wasm_i32x4_add(wasm_i32x4_splat((i32)((u32)x0 * 0x1f123bb5u + (u32)y * 0x5f356495u)), wasm_i32x4_make(0, 0x1f123bb5, 0x3e24776a, 0x5d36b31f)), wasm_i32x4_const_splat(0x2c1b3c6d)); luck_ = wasm_v128_xor(luck_, wasm_u32x4_shr(luck_, 15)); luck_ = wasm_i32x4_mul(luck_, wasm_i32x4_const_splat(0x297a2d39));
+      const V n_ = SUB(MUL(wasm_f32x4_convert_i32x4(wasm_u32x4_shr(luck_, 12)), F(1 / 1048576.0)), F(0.5)), much_ = MUL(MIN(MUL(Q_, F(FADES)), F(5)), MAX(F(0), SUB(F(1), MUL(Q_, F(1 / 40.0))))), level = wasm_i32x4_min(wasm_i32x4_trunc_sat_f32x4(MAX(F(0), ADD(Q_, MUL(n_, much_)))), wasm_i32x4_const_splat(LEVELS - 1));
+      V step = wasm_f32x4_make(pattern[wasm_i32x4_extract_lane(level, 0) * 16], pattern[wasm_i32x4_extract_lane(level, 1) * 16 + 1], pattern[wasm_i32x4_extract_lane(level, 2) * 16 + 2], pattern[wasm_i32x4_extract_lane(level, 3) * 16 + 3]);
+      step = MUL(step, MIN(F(1), DIV(ADD(wasm_f32x4_convert_i32x4(level), F(1)), MAX(Q_, F(1e-3)))));
       V shows = wasm_f32x4_gt(step, F(0)); if (x0 + 4 > w) shows = wasm_v128_and(shows, wasm_i32x4_lt(wasm_i32x4_const(0, 1, 2, 3), wasm_i32x4_splat(w - x0))); if (veil > 0) { shows = wasm_i32x4_const_splat(-1); if (x0 + 4 > w) shows = wasm_i32x4_lt(wasm_i32x4_const(0, 1, 2, 3), wasm_i32x4_splat(w - x0)); } else if (!wasm_v128_any_true(shows)) continue;
       if (veil >= 1 && x0 + 4 <= w) { /* (The march is all there is: nothing under it to be read or mixed. The same sums, without what comes to nought.) */
         const V laid = MUL(step, Share), page = SUB(F(1), MIN(F(1), MUL(MUL(top, laid), F(1 / 255.0))));

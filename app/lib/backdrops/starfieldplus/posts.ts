@@ -148,5 +148,3 @@ export function deepNow(camera: { readonly x: number; readonly y: number; readon
 /** ...`away`: how far off what is followed is, in radii (none followed: undefined), `wave`: how far the view has risen out of the galaxy; `middle`: how far off the galaxy's middle one is: near it its crowd of suns is round one, and its light alone would be a glare. */
 export const wholeNow = (away: number | undefined, wave: number, middle: number): number => (away === undefined ? ease(clamp01(wave / 0.3)) : evenly(HAND.leaves[0], HAND.leaves[1], away)) * evenly(HAND.heart[0], HAND.heart[1], middle);
 
-/** How much of its least size on the screen the ring a newborn sun lies in (`cradle.ts`) still has, for the sun one is beside: gone as one rises out, or it stands on the galaxy as wide as a neighbour. */
-export const besideIt = (state: StarState): number => (hasWay(state) ? 1 - evenly(1.02, 1.12, 1 + state.outer.p) : 1);
