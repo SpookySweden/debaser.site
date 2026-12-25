@@ -10,7 +10,8 @@ import { galaxyMade, galaxySeed, makeAhead, rememberGalaxy, specOfDot, workAhead
 import { dive, galaxyValues, type OmegaState } from './cyclical/dive';
 import { mix, pixel, type EngineEnv, type Palette } from './engine';
 import { CARE, lastHand } from './last-hand';
-import type { LandHand, LandKey } from './fly-the-land';
+import type { HandSays, LandHand, LandKey } from './fly-the-land';
+import { LandKeys, REACH, type HandPlace } from './fly-the-land-hand';
 import { file, things as thingsOf } from './fly-the-land-file';
 import type { Values } from './knobs';
 import { bodiesOf } from './starfieldplus/layers';
@@ -193,6 +194,8 @@ function lookAt(palette: Palette, q: Three, sun: Three, way: Three, heat: number
 }
 
 /* ---- The hand. */
+/** On a world that isn't the prepared one: where one is when one first comes low over its land. (Nothing done there is kept: a world of this galaxy has no name that will still be its own tomorrow.) */
+const handPlace = (land: Files, eye: Eye): HandPlace => { const l = Math.hypot(...eye.at), at: Three = [eye.at[0] / l, eye.at[1] / l, eye.at[2] / l]; return { at, high: land.height(at, 8), name: '' }; };
 /** Milliseconds of a picture that may go to finding the prepared world. */
 const SLICE = 12;
 type Turn = readonly [Three, Three, Three];
@@ -205,10 +208,19 @@ const STAND = 1.7, FOOT = 12;
 /** THE FALL WAITS FOR ITS LAND: no lower than so many samples of the finest square there is of the place under one. (Lower, one would stand beside walls between fine land and coarse.) */
 const WAITS = 9;
 /** What the check and the films read, and may hold still. */
-export const SEEN: { eye: Eye | null; look: Look | null; round: Round | null; files: Files | null; camera: TerrainCamera | null; land: boolean; pictures: number; failed: string | null; dt: number | null; /** How much of the new land has come over today's. */ come: number; /** A WORLD FROM AFAR: how the ball stood, how many cells wide to a side, its light. */ afar: { d: From; r: number; look: Look } | null } = { eye: null, look: null, round: null, files: null, camera: null, land: false, pictures: 0, failed: null, dt: null, come: 0, afar: null };
+export const SEEN: { eye: Eye | null; look: Look | null; round: Round | null; files: Files | null; camera: TerrainCamera | null; land: boolean; pictures: number; failed: string | null; dt: number | null; /** How much of the new land has come over today's. */ come: number; /** The hand's keys. */ hands: LandKeys | null; /** A WORLD FROM AFAR: how the ball stood, how many cells wide to a side, its light. */ afar: { d: From; r: number; look: Look } | null } = { eye: null, look: null, round: null, files: null, camera: null, land: false, pictures: 0, failed: null, dt: null, come: 0, hands: null, afar: null };
 
-export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
+export function makeHand(key: LandKey, say: (words: string) => void, line: (says: HandSays) => void = () => undefined): LandHand {
   CARE.soft = key === 'soft';
+  // THE HAND (`./fly-the-land-hand.ts`): its keys are asked here, before a picture is made ready and after it is drawn, and nowhere else.
+  const hands = (SEEN.hands = new LandKeys(line, () => boot?.startWater ?? null)); let pointer: { x: number; y: number } | null = null, where: HandPlace | null = null;
+  const drawn = (gl: WebGL2RenderingContext, drawer: Round, it: Eye): void => {
+    const own = on === prepared; if (where === null && source !== null) where = own ? (place === null ? null : { at: place.at, high: place.height, name: 'the prepared world' }) : (it.up ?? 0) < REACH ? handPlace(source, it) : null;
+    if (ready && source !== null && where !== null) hands.step(gl, drawer, source, it, gone, where, !own || drawer.near !== null, pointer);
+    drawer.prepare(gl, it, gone); if (ready && come >= 1 && drawer.busyWithRocks()) { stays = true; return; } drawer.draw(gl, it); if (ready) hands.draw(gl, it);
+  };
+  /** The card has just been given a program for rocks to put together: this picture isn't made, the last one stays. */
+  let stays = false;
   const SAME: Turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   /** The new land comes over today's by the patch: how much of it there is (0 to 1), and which cells go first. */
   /**
@@ -224,7 +236,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   // The world whose land the card draws, its land and its drawer: one at a time. (The one before is let go; the prepared one's files are kept.)
   let on: World | null = null, source: Files | null = null, round: Round | null = null, since = 0;
   let eye: Eye | null = null, owes = false, ready = false, ground = NaN, last = 0, steered = true, aimed = NaN, asked = NaN, lookFor: { sun: Three; at: Three; way: Three; look: Look } | null = null, heat = 0.4;
-  const give = (why: string): void => { if (dead) return; dead = true; SEEN.failed = why; SEEN.land = false; round?.helpers?.end(); files?.end(); source?.end(); round = null; say(`${why}: TODAY'S GROUND`); };
+  const give = (why: string): void => { if (dead) return; dead = true; SEEN.failed = why; SEEN.land = false; hands.end(); round?.helpers?.end(); files?.end(); source?.end(); round = null; say(`${why}: TODAY'S GROUND`); };
   /** A WORLD FROM AFAR: the small sheet of the prepared world (`small.bin`: it comes first, some 20 KB, and the page opens with it). */
   let sheet: Uint16Array | null = null;
   /** ...and of any other living world one has gone to: its helpers make it with level 0. */
@@ -308,7 +320,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
 
   /** Another world's land from now on. */
   const over_ = (w: World, look: Look): Round => {
-    if (round !== null) { round.helpers?.end(); round.lost(); }
+    if (round !== null) { round.helpers?.end(); round.lost(); } hands.end(); where = null;
     if (source !== files) source?.end();
     on = w; ready = false; since = 0; come = 0; fence = null; ground = NaN; steered = w === prepared && steered;
     source = w === prepared ? files : new Files(); if (source !== null && source !== files) source.grow({ made: w }, null);
@@ -355,9 +367,10 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     const x0 = Math.max(0, Math.floor(d.cx - r * 1.03 - 3)), y0 = Math.max(0, Math.floor(d.cy - r * 1.03 - 3)), x1 = Math.min(w, Math.ceil(d.cx + r * 1.03 + 3)), y1 = Math.min(h, Math.ceil(d.cy + r * 1.03 + 3)), wide = x1 - x0, tall = y1 - y0; if (wide <= 0 || tall <= 0) return ready;
     if (!ready && !rested()) return false;
     let its: WebGL2RenderingContext | null = null, failed: string | null = null;
-    const picture = lastHand(empty, (gl) => { its = gl; try { clock.card(gl, () => { drawer.prepare(gl, it, gone); drawer.draw(gl, it); }); } catch (e) { failed = e instanceof Error ? e.message : String(e); } }, null), gl = its as WebGL2RenderingContext | null;
+    const picture = lastHand(empty, (gl) => { its = gl; try { clock.card(gl, () => drawn(gl, drawer, it)); } catch (e) { failed = e instanceof Error ? e.message : String(e); } }, null), gl = its as WebGL2RenderingContext | null;
     if (picture === null && !CARE.waits) give('NO GRAPHICS CARD FOR THE NEW GROUND'); else if (failed !== null) give(`THE CARD WOULD NOT DRAW THE NEW GROUND (${String(failed).slice(0, 60)})`);
     if (dead || picture === null || gl === null) return false;
+    if (stays) { stays = false; return false; } // (The card was at a program for rocks and has drawn nothing: the small ball, not a hole in the sky.)
     if (!ready) { drew(drawer); return false; } come = SEEN.come = 1; // (The small ball is the same one: from it to the card's nothing need come by the patch.)
     if (bytes.length < wide * tall * 4) bytes = new Uint8Array(wide * tall * 4);
     clock.read(() => gl.readPixels(x0, h - y1, wide, tall, gl.RGBA, gl.UNSIGNED_BYTE, bytes));
@@ -410,8 +423,9 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       if (dead) return false;
       drawAfar(pixels, w, h, own, look, d); return true;
     },
+    hand: (ask) => hands.hear(ask),
     step(state, values, env, palette) {
-      clock.begin();
+      clock.begin(); pointer = env.pointer;
       if (dead || place === null) return state;
       if (!opened) {
         const began = performance.now(); try { opening ??= open(state as OmegaState, values, env, palette, place);
@@ -447,7 +461,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       if (world !== on) lookFor = null;
       const away = Math.hypot(b.px, b.py, b.pz), g = turned(turn, b.px / away, b.py / away, b.pz / away), up = Math.max(STAND * 0.5, (away - 1) * RADIUS), tall = tallAt(up);
       // (The ground under one, over the sea its floor: so deep the drawer lays the water. By a square about as fine as one can tell from there; it is ridden softly, for finer land comes in under one's feet.)
-      const land = world === on ? source : world === prepared ? files : null, want = land === null ? 0 : land.height(g, Math.max(0, Math.min(10, Math.ceil(Math.log((2 * RADIUS) / CORE / Math.max(0.05, up / 60)) / Math.log(4)))));
+      const land = world === on ? source : world === prepared ? files : null, want = land === null ? 0 : land.height(g, Math.max(0, Math.min(10, Math.ceil(Math.log((2 * RADIUS) / CORE / Math.max(0.05, up / 60)) / Math.log(4))))) + (land !== null && world === on ? hands.over(g, land) : 0);
       const now = performance.now(), dt = SEEN.dt ?? Math.min(0.1, Math.max(0, (now - last) / 1000)); if (SEEN.dt === null) last = now; gone = dt;
       ground = Number.isNaN(ground) || Math.abs(want - ground) < 1e-3 ? want : ground + (want - ground) * (1 - Math.exp(-dt / (Math.abs(want - ground) > 3 ? 0.4 : 0.12)));
       const r = RADIUS + ground * tall + up;
@@ -468,11 +482,14 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       const it = eye, drawer = round, owed = owes; eye = null; owes = false;
       if (dead || it === null || drawer === null) return owed ? 'again' : 'old';
       if (!owed && !ready && !rested()) return 'old';
-      let failed: string | null = null;
-      const picture = lastHand(image, (gl) => { try { clock.card(gl, () => { drawer.prepare(gl, it, gone); drawer.draw(gl, it); }); } catch (e) { failed = e instanceof Error ? e.message : String(e); } }, null);
+      // (THE CARD IS AT A PROGRAM FOR ROCKS, asked for as one came to rest: the last picture stays, for the next would only wait behind it, and this thread with it. Keys are heard all the while.)
+      if (owed && drawer.busyWithRocks()) return 'shown';
+      let failed: string | null = null; stays = false;
+      const picture = lastHand(image, (gl) => { try { clock.card(gl, () => drawn(gl, drawer, it)); } catch (e) { failed = e instanceof Error ? e.message : String(e); } }, null);
       // (No card is told by the door's own silence; one still making its first program is waited for.)
       if (picture === null && !CARE.waits) give(SEEN.land ? 'THE GRAPHICS CARD WAS LOST' : 'NO GRAPHICS CARD FOR THE NEW GROUND'); else if (failed !== null) give(`THE CARD WOULD NOT DRAW THE NEW GROUND (${String(failed).slice(0, 60)})`);
       if (dead || picture === null) return owed ? 'again' : 'old';
+      if (stays && owed) return 'shown';
       if (!owed && !ready) { drew(drawer); return 'old'; }
       // (BY THE PATCH: what stood there, and over it the cells of the new one whose turn has come.)
       if (!owed) { SEEN.come = come = Math.min(1, come + gone / COMES); context.putImageData(image, 0, 0); patches.lay(context, picture, come); SEEN.land = true; SEEN.pictures += 1; return 'shown'; }

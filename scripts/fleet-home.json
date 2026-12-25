@@ -11,6 +11,7 @@
  "check-floating-player.cjs": "a server of ours or the live site",
  "check-fly-the-land.cjs": "the land, switched off (landed 2026-12-25); green in full, planted faults too (2026-12-25); 20 minutes, so it is run by itself when the land or its key is touched. Owner: the fly-the-land lane",
  "check-guests.cjs": "the real database's own rules",
+ "check-hand-keys.cjs": "the hand on the land behind ?land=1 (its own dev server and browser, and a clock in FIRST): run by itself when the hand or the land is touched. Owner: the hand-keys lane",
  "check-history-live.cjs": "the real database's own rules",
  "check-land-in-the-picture.cjs": "the land, switched off (landed 2026-12-25); green alone (all ten claims, 2026-12-25), two of them red in a crowd: it measures milliseconds a picture (ALONE). To run by itself. Owner: THINK ONE LAND",
  "check-last-hand.cjs": "the land, switched off (landed 2026-12-25); 23 of 24 hold; the picture of every colour with every see-throughness differs in 1,134 cells in the Chrome of GitHub's computers, cause not known. Owner: THINK SWIFT GROUND",

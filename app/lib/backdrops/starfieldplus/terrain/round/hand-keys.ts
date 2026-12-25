@@ -13,6 +13,8 @@ import { RADIUS, dot, type Eye, type Square, type Three } from './squares';
 export type HandKey = 'raise' | 'lower' | 'back' | 'hurry';
 /** So many of the world's seconds go by in one of ours while the clock is hurried: an hour. */
 const HURRY = 3600;
+/** To point, any land will do that is drawn there: finer squares of a far place may not have grown yet, and a key that does nothing is worse than a rock a little aside. */
+const POINTS = 2;
 /** Points of the ring. */
 const RING = 96;
 /** A pit is dug a stroke at a time, so many a second, each so deep against its width. */
@@ -58,7 +60,7 @@ export class HandKeys {
   /** Where the way through a cell of the picture meets the ground: some two hundred heights are asked. */
   private pointed(eye: Eye, px: number, py: number): HandKeys['aim'] {
     const hand = this.hand(), [e, n, u] = hand.frame, a = (px - eye.w / 2) * eye.cell, b = (py - eye.h / 2) * eye.cell, d = [0, 1, 2].map((c) => eye.ahead[c] + a * eye.right[c] + b * eye.down[c]), l = Math.hypot(...d);
-    const over = (t: number): { x: number; y: number; z: number; by: number } | null => { const p = [0, 1, 2].map((c) => eye.at[c] + (d[c] / l) * t), k = dot(p, u); if (k <= 0) return null; const x = (dot(p, e) / k) * RADIUS, y = (dot(p, n) / k) * RADIUS, g = hand.heightAt(x, y, this.raw); return g === null ? null : { x, y, z: g.z, by: Math.sqrt(dot(p, p)) - RADIUS - g.z * eye.tall }; };
+    const over = (t: number): { x: number; y: number; z: number; by: number } | null => { const p = [0, 1, 2].map((c) => eye.at[c] + (d[c] / l) * t), k = dot(p, u); if (k <= 0) return null; const x = (dot(p, e) / k) * RADIUS, y = (dot(p, n) / k) * RADIUS, g = hand.heightAt(x, y, this.raw, POINTS); return g === null ? null : { x, y, z: g.z, by: Math.sqrt(dot(p, p)) - RADIUS - g.z * eye.tall }; };
     let was = 0; for (let t = 0.8; t < 40_000; t *= 1.055) { const o = over(t); if (o === null) { was = t; continue; } if (o.by > 0) { was = t; continue; } let lo = was, hi = t, at = o; for (let k = 0; k < 10; k += 1) { const m = (lo + hi) / 2, q = over(m); if (q !== null && q.by <= 0) { hi = m; at = q; } else lo = m; } return { x: at.x, y: at.y, z: at.z }; }
     return null;
   }
@@ -70,15 +72,19 @@ export class HandKeys {
     if (this.held.has('lower') && aim !== null) { this.wait -= dt; if (this.wait <= 0) { this.wait = 1 / PITS; const s = rounded({ x: aim.x, y: aim.y, r: Math.min(this.half, 60), deep: Math.min(this.half, 60) * PIT, at: this.now }); this.hand().dig(s); this.keep(s); } }
     return this.now;
   }
+  /** How the newest lake stands; nothing where there is none. */
+  lake(): string { const L = this.round.hand?.lakes ?? null; if (L === null || L.list.length === 0) return ''; const q = L.stands(L.list.length - 1); if (q.basin === null) return ''; return q.full ? 'THE LAKE RUNS OVER' : `THE LAKE IS ${(q.level - q.basin.low).toFixed(1)} M DEEP, ${Math.max(0, q.basin.sill - q.level).toFixed(1)} M TO THE RIM`; }
+  /** How high the rock is by now that is just rising (metres); null: none is. */
+  get rises(): number | null { return this.rising?.up ?? null; }
   /** Words on keys, no pictures. `name`: what a key is called on this page. */
   words(name: Record<HandKey, string>): string {
-    if (!this.on) return ''; const L = this.round.hand?.lakes ?? null, wide = Math.round(this.half * 2), s = this.rising, lake = L === null || L.list.length === 0 ? '' : ((): string => { const q = L.stands(L.list.length - 1); if (q.basin === null) return ''; return q.full ? ' · THE LAKE RUNS OVER' : ` · THE LAKE IS ${(q.level - q.basin.low).toFixed(1)} M DEEP, ${Math.max(0, q.basin.sill - q.level).toFixed(1)} M TO THE RIM`; })();
+    if (!this.on) return ''; const wide = Math.round(this.half * 2), s = this.rising, says = this.lake(), lake = says === '' ? '' : ` · ${says}`;
     return `${name.raise} RAISE ROCK${s === null ? '' : ` ${s.up.toFixed(0)} M`} · ${name.lower} LOWER · ${name.back} TAKE BACK · ${name.hurry} HURRY THE CLOCK · WHEEL ${wide} M WIDE${lake}`;
   }
   /** The ring, over the picture that is there. */
   draw(gl: WebGL2RenderingContext, eye: Eye): void {
     if (!this.on || this.aim === null || gl.isContextLost()) return; const hand = this.hand(), [e, n, u] = hand.frame, c = this.rising ?? this.aim, V = new Float32Array(RING * 3); let z = this.aim.z;
-    for (let k = 0; k < RING; k += 1) { const a = (k / RING) * 2 * Math.PI, x = c.x + this.half * Math.cos(a), y = c.y + this.half * Math.sin(a), g = hand.heightAt(x, y, this.raw); if (g !== null) z = g.z; const p = [0, 1, 2].map((i) => u[i] + (x * e[i] + y * n[i]) / RADIUS), l = Math.hypot(...p), r = RADIUS + (z + 0.25) * eye.tall; for (let i = 0; i < 3; i += 1) V[k * 3 + i] = (p[i] / l) * r - eye.at[i]; }
+    for (let k = 0; k < RING; k += 1) { const a = (k / RING) * 2 * Math.PI, x = c.x + this.half * Math.cos(a), y = c.y + this.half * Math.sin(a), g = hand.heightAt(x, y, this.raw, POINTS); if (g !== null) z = g.z; const p = [0, 1, 2].map((i) => u[i] + (x * e[i] + y * n[i]) / RADIUS), l = Math.hypot(...p), r = RADIUS + (z + 0.25) * eye.tall; for (let i = 0; i < 3; i += 1) V[k * 3 + i] = (p[i] / l) * r - eye.at[i]; }
     if (this.ring === null || this.ring.gl !== gl) {
       const p = gl.createProgram() as WebGLProgram; for (const [kind, text] of [[gl.VERTEX_SHADER, `${HEAD}layout(location = 0) in vec3 a; uniform mat3 uLook; uniform vec2 uLens; void main() { vec3 v = uLook * a; gl_Position = vec4(v.x * uLens.x, -v.y * uLens.y, 0, v.z); }`], [gl.FRAGMENT_SHADER, `${HEAD}uniform vec3 uInk; out vec4 o; void main() { o = vec4(uInk, 1); }`]] as const) { const s = gl.createShader(kind) as WebGLShader; gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); }
       gl.linkProgram(p); const v = gl.createVertexArray() as WebGLVertexArrayObject, b = gl.createBuffer() as WebGLBuffer; gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0); this.ring = { gl, p, v, b, at: Object.fromEntries(['uLook', 'uLens', 'uInk'].map((q) => [q, gl.getUniformLocation(p, q)])) };

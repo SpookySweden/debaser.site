@@ -8,7 +8,7 @@ import { ACROSS, LEAN } from './call-up';
 import { TURN } from './fell';
 import { GREAT } from './great-switch';
 import { SINK } from './hand';
-import { drainedF, drainedV, drownedLeaf, drownedWood } from './lake-words';
+import { drainedF, drainedV, drownedBark, drownedLeaf, drownedWood } from './lake-words';
 import { POOLED, POOL_FACE } from './pool';
 import { SHADE_WORDS } from './shade-words';
 
@@ -168,7 +168,7 @@ ${GREAT ? `  float lit = sunOn(vR, uSun * 0.02, uSun * 0.3); vec3 k = exp(-goes 
   float day = 0.04 + 0.96 * smoothstep(-0.15, 0.2, uSun.z), across = 1.0 - down * down; c = mix(c, mix(uRound, uThere, across * across) * day, veil); oC = vec4(mix(here.rgb, c, 1.0 - smoothstep(250.0, 500.0, d)), 1);
 }`;
 /** The river's face once more, for a river that a rock holds back (`lake-words.ts`): made when the first one is. */
-export const drowned = (): Record<string, readonly [string, string]> => ({ leafD: [drownedLeaf(leafV), leafF], leafSD: [drownedLeaf(leafV), `${HEAD}${PLAIN}`], woodD: [drownedWood(woodV), woodF], woodSD: [drownedWood(woodV), `${HEAD}${PLAIN}`] });
+export const drowned = (): Record<string, readonly [string, string]> => ({ leafD: [drownedLeaf(leafV), leafF], leafSD: [drownedLeaf(leafV), `${HEAD}${PLAIN}`], woodD: [drownedWood(woodV), drownedBark(woodF)], woodSD: [drownedWood(woodV), `${HEAD}${PLAIN}`] });
 export const drained = (): readonly [string, string] => [drainedV(waterV), drainedF(waterF(false))];
 const pebbleS = `${HEAD}flat in float vRound; in vec2 vQ; void main() { if (dot(vQ, vQ) > 1.0) discard; }`;
 export const NEAR_PROGRAMS = { stone: [stoneV, stoneF], pebble: [pebbleV, pebbleF], blade: [bladeV, bladeF], wood: [woodV, woodF], leaf: [leafV, leafF], water: [waterV, waterF(false)], pool: [`${HEAD}${SEEN}${POOL_FACE}`, waterF(true)], stoneS: [stoneV, `${HEAD}${PLAIN}`], pebbleS: [pebbleV, pebbleS], bladeS: [bladeV, `${HEAD}${PLAIN}`], woodS: [woodV, `${HEAD}${PLAIN}`], leafS: [leafV, `${HEAD}${PLAIN}`] } as const;

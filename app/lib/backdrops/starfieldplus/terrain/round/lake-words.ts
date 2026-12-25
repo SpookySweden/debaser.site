@@ -68,7 +68,13 @@ void main() {\n  vSquare`],
 const DROWNED = `${MAP}bool drowned(vec2 p) { return standsAt(lakeOf(p)) > -1e8; }
 `;
 export const drownedLeaf = (text: string): string => put(text, [['void main() { vec4 aA = row(0), aB = row(1); aA.xyz = felled(aA.xyz, int(iThing >> 24));', `${DROWNED}void main() { vec4 aA = row(0), aB = row(1); if (drowned(aA.xy)) { gl_Position = vec4(0, 0, -9, 1); vTip = 0.0; vLeaf = 0u; vR = vec3(0); return; } aA.xyz = felled(aA.xyz, int(iThing >> 24));`]]);
-export const drownedWood = (text: string): string => put(text, [['void main() { vec4 aA = row(0), aB = row(1);', `${DROWNED}void main() { vec4 aA = row(0), aB = row(1); bool under_ = drowned(aA.xy);`], ['vDead = aA.w < 0.0 ? 1.0 : 0.0;', 'vDead = under_ || aA.w < 0.0 ? 1.0 : 0.0;']]);
+export const drownedWood = (text: string): string => put(text, [['void main() { vec4 aA = row(0), aB = row(1);', `${DROWNED}void main() { vec4 aA = row(0), aB = row(1); bool under_ = drowned(aA.xy);`], ['vDead = aA.w < 0.0 ? 1.0 : 0.0;', 'vDead = under_ ? 2.0 : aA.w < 0.0 ? 1.0 : 0.0;']]);
+/** ...and its side away from the sun is the one deep blue all shade here has (0.52 of 44 60 122 and 0.27 of its own ink, as the rock's above), never near black. */
+export const drownedBark = (text: string): string => put(text, [
+  ['vec3(0.58, 0.55, 0.51), vDead)', 'vec3(0.58, 0.55, 0.51), min(1.0, vDead))'],
+  ['oC = vec4(inked(ink, nl > 0.0 ? nl * sunOn(vR, n * 0.03 + uSun * 0.03, uSun * 1.0) : 0.0, 0.6 * n.z, roofOver(inFrame(vR)).x), 1); }',
+    'float sun_ = nl > 0.0 ? nl * sunOn(vR, n * 0.03 + uSun * 0.03, uSun * 1.0) : 0.0; vec3 c_ = inked(ink, sun_, 0.6 * n.z, roofOver(inFrame(vR)).x); if (vDead > 1.5) { float across_ = 1.0 - down * down; vec3 blue_ = (0.52 * vec3(0.1725, 0.2353, 0.4784) + 0.27 * ink) * (0.05 + 0.95 * smoothstep(-0.2, 0.1, uSun.z)); blue_ = mix(blue_, mix(uRound, uThere, across_ * across_) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, uSun.z)), veil); c_ = mix(blue_, c_, smoothstep(0.08, 0.2, sun_)); } oC = vec4(c_, 1); }'],
+]);
 /** THE PAPER MAP (paper.ts): a lake is water there, in the map's own ink, wherever it fills an eighth of a cell; and where a river has fallen dry the land's ink stays. `fresh`, `shallows`: the inks' numbers, `many`: how many inks there are. */
 export const lakedPaper = (text: string, fresh: number, shallows: number, many: number): string => put(text, [
   ['void main() {\n  float own_', `uniform vec3 uEast, uNorth; uniform float uSpan[${AWAKE}]; /* how broad each lake is now, metres */ ${MAP}void main() {\n  float own_`],

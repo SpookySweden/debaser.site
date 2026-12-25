@@ -2,16 +2,17 @@
 //   node Temp/fly-the-land/page.cjs [--film] [--key land=soft] [--base http://localhost:PORT] [--small]     into Temp/fly-the-land/out/page/, and with --film docs/lanes/fly-the-land/films/flight-2.mp4
 const fs = require('node:fs'), path = require('node:path'), { spawn } = require('node:child_process'), { serve } = require('../look-at-it/omega.cjs'), { findChrome, GL_ARGS } = require('../../scripts/browser.cjs'), ROOT = path.join(__dirname, '..', '..'), OUT = path.join(__dirname, 'out/page');
 const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
-async function open({ key = 'land=soft', base, wide = 1280, tall = 720, paced = true, bare = false, args = [] } = {}) {
+async function open({ key = 'land=soft', base, wide = 1280, tall = 720, paced = true, bare = false, args = [], /** [what, by what]: one place in the page's scripts spoiled on its way to the browser. */ change = null } = {}) { let changed = 0;
   const server = await serve(base), browser = await require('../round-ground/player.cjs').chromium.launch({ executablePath: findChrome(), args: [...GL_ARGS, '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', ...args] }), context = await browser.newContext({ viewport: { width: wide, height: tall }, deviceScaleFactor: 1 }), page = await context.newPage(), wrong = [], asked = [], threads = [];
   await context.route(/supabase\.co|api\.debaser\.site/, (r) => r.abort()); context.on('request', (r) => asked.push(r.url())); page.on('pageerror', (e) => wrong.push(String(e))); page.on('worker', (w) => threads.push(w.url()));
+  if (change) await context.route(/\/_next\/.*\.js/, async (r) => { const a = await r.fetch(), t = await a.text(), u = t.replace(change[0], change[1]); if (u !== t) changed += 1; await r.fulfill({ response: a, body: u }); });
   if (paced) await context.addInitScript(() => { const Real = window.Worker; window.__sky = { let: 0, drawn: 0, failed: [] }; window.Worker = class extends Real { constructor(...a) { super(...a); this.addEventListener('message', (e) => { if (e.data?.type === 'drawn') window.__sky.drawn += 1; if (e.data?.type === 'failed') window.__sky.failed.push(e.data.message); }); }
     postMessage(m, ...r) { if (m?.type !== 'step') return super.postMessage(m, ...r); const go = () => { if (window.__sky.free !== true && window.__sky.let <= 0) return void setTimeout(go, 4); window.__sky.let -= 1; super.postMessage({ ...m, steps: 2 }, ...r); }; go(); } }; });
   await page.goto(`${server.base}/forum${key ? `?${key}` : ''}`, { waitUntil: 'load', timeout: 180_000 }); await page.waitForSelector('.backdrop-canvas', { timeout: 60_000 });
   await page.waitForFunction(() => document.documentElement.getAttribute('data-gate') !== 'up', null, { timeout: 60_000 }).catch(() => {}); await page.evaluate(() => { document.documentElement.setAttribute('data-site-hidden', 'on'); document.activeElement?.blur?.(); }); await page.addStyleTag({ content: `.bars-foot, .bars-foot *, .dock, nextjs-portal${bare ? ', .cyclical-readout, .cyclical-readout *' : ''} { visibility: hidden !important }` }); await page.mouse.move(wide / 2, tall * 0.55);
   const words = () => page.evaluate(() => document.querySelector('.backdrop-canvas')?.parentElement?.querySelector('p')?.textContent ?? null);
   const next = async () => { const was = await page.evaluate(() => { window.__sky.let = 1; return window.__sky.drawn; }); await page.waitForFunction((n) => window.__sky.drawn > n, was, { timeout: 90_000, polling: 5 }); };
-  return { page, wrong, asked, threads, words, next, server, async close() { await browser.close(); server.stop(); } };
+  return { changed: () => changed, page, wrong, asked, threads, words, next, server, async close() { await browser.close(); server.stop(); } };
 }
 module.exports = { open, OUT };
 if (require.main === module) (async () => {

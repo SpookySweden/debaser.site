@@ -15,6 +15,8 @@ const WIDER = 0.06;
 export const SPEND = { calm: 1.7, late: 3.2, fresh: 7 };
 /** Skins laid on the card in a picture where helpers make them, at the most (1 ms of the card each); and the same before anything has been shown. */
 const SKINS = 3, SKINS_FRESH = 8;
+/** Pieces that a stroke lies on, which the page makes itself (up to some 8 ms each), in a picture. */
+const MINE = 2;
 const CORNERS_A_PICTURE = 32;
 /** The coarsest level whose meadows can be calm: 6 m a sample (calm-words.ts leaves those over 20 m as they are). */
 const CALM_FROM = 7;
@@ -179,10 +181,13 @@ export class Choice {
     if (H === null) { this.make(gl, eye, most, whole); return; } H.begin(); this.asked.clear(); this.least = null; this.busy = this.came = false;
     let skins = whole ? 1e9 : R.fresh ? SKINS_FRESH : SKINS, did = 0, squares = whole ? 200 : SQUARES_ASKED * (R.fresh ? 2 : 1), rows = ROWS_ASKED; const full = (): boolean => did > 0 && this.clock() > till;
     // One piece: what has come of it goes onto the card, what hasn't is asked for. `seen`: one sees it come.
+    if (!whole && !R.fresh && R.hand !== null && R.hand.lakes !== null) skins = R.hand.moved.length > 0 ? 0 : 1; /* (as `Round.prepare` has it for the hand) */
+    let mine = whole ? 1e9 : MINE; /* (pieces with a stroke on them: the page makes those itself, so many a picture) */ const missed = (S: Square | null, name: string): boolean => { if (S !== null) return false; H.wish(name); return true; };
     const one = (n: Node, seen: boolean, first: boolean): void => {
-      const up = n.parent; if (first && up !== null) this.touch(up);
-      if (n.slot < 0) { const r = H.row(n.ask === '' ? (n.ask = `C${n.name}`) : n.ask); if (r === null) { if (rows > 0 && H.wish(n.ask)) rows -= 1; } else if (!full() && (up === null || up.slot >= 0) && this.lay(gl, n, seen, r, null, null)) { H.laid(n.ask); if (seen && first) this.came = true; } }
-      if (this.skinOf(n) === null) { const S = H.finished(n.square); if (S === null) { if (squares > 0 && !this.asked.has(n.square)) { this.asked.add(n.square); if (((seen && first) || this.worth(eye, n)) && H.wish(n.square)) squares -= 1; } } else if (skins > 0 && !full() && (n.l === 0 || this.skinOver(n) !== null) && R.bakes(S) && (S.paper === undefined || this.roomForMap())) { const layer = this.layerFor(eye, n, seen && first); if (layer >= 0) { if (seen && first) this.came = true; R.bake(gl, S, n.square, layer, false); H.laid(n.square); skins -= 1; did += 1; this.busy = true; } } }
+      const up = n.parent; if (first && up !== null) this.touch(up); const own = R.byHand(n.l, n.f, n.si, n.sj);
+      if (n.slot < 0 && (own || (up !== null && R.byHand(up.l, up.f, up.si, up.sj)))) { if (mine > 0 && (up === null || up.slot >= 0)) { const S = R.bySelf(n.l, n.f, n.si, n.sj), A = up === null ? null : R.bySelf(up.l, up.f, up.si, up.sj); mine -= 1; this.busy = true; if (!missed(S, n.square) && (up === null || !missed(A, up.square)) && this.lay(gl, n, seen, null, S, A) && seen && first) this.came = true; } }
+      else if (n.slot < 0) { const r = H.row(n.ask === '' ? (n.ask = `C${n.name}`) : n.ask); if (r === null) { if (rows > 0 && H.wish(n.ask)) rows -= 1; } else if (!full() && (up === null || up.slot >= 0) && this.lay(gl, n, seen, r, null, null)) { H.laid(n.ask); if (seen && first) this.came = true; } }
+      if (this.skinOf(n) === null) { if (own) { this.busy = true; if (mine <= 0 || skins <= 0 || full() || (n.l > 0 && this.skinOver(n) === null)) return; } /* (none is made that couldn't be laid: they would take the turn of those that could) */ const S = own ? R.bySelf(n.l, n.f, n.si, n.sj) : H.finished(n.square); if (own && S !== null && R.bakes(S)) mine -= 1; if (S === null) { if (squares > 0 && !this.asked.has(n.square)) { this.asked.add(n.square); if (((seen && first) || this.worth(eye, n)) && H.wish(n.square)) squares -= 1; } } else if (skins > 0 && !full() && (n.l === 0 || this.skinOver(n) !== null) && R.bakes(S) && (S.paper === undefined || this.roomForMap())) { const layer = this.layerFor(eye, n, seen && first); if (layer >= 0) { if (seen && first) this.came = true; R.bake(gl, S, n.square, layer, false); H.laid(n.square); skins -= 1; did += 1; this.busy = true; } } }
     };
     for (let k = 0; k < M.length; k += 1) one(M[k].node, M[k].far < 1e9, true);
     for (let k = 0; k < this.under.length; k += 1) one(this.under[k].node, this.under[k].far < 1e9, false);
@@ -210,7 +215,7 @@ export class Choice {
     const { R } = this, near = R.calm === 0 || R.calm === 1 ? 1e-6 : 0.12;
     for (let k = 0; k < R.drawn.length; k += 1) for (let up = 0; up < 2; up += 1) {
       const n = R.drawn[k].node; if (n.l - up < CALM_FROM) break; const s = up === 0 ? this.skinOf(n) : this.skinOver(n); if (s === null || Math.abs(s.calm - R.calm) < near) continue;
-      this.busy = true; if (skins <= 0 || full()) return skins; const S = H === null ? R.squareOf(n.l - up, n.f, n.si >> (2 * up), n.sj >> (2 * up)) : H.finished(s.name); if (S === null) { H?.wish(s.name); continue; }
+      this.busy = true; if (skins <= 0 || full()) return skins; const by = R.byHand(n.l - up, n.f, n.si >> (2 * up), n.sj >> (2 * up)), S = H === null ? R.squareOf(n.l - up, n.f, n.si >> (2 * up), n.sj >> (2 * up)) : by ? R.bySelf(n.l - up, n.f, n.si >> (2 * up), n.sj >> (2 * up)) : H.finished(s.name); if (S === null) { H?.wish(s.name); continue; }
       R.bake(gl, S, s.name, s.layer, R.hand === null); H?.laid(s.name); skins -= 1;
     }
     return skins;
@@ -218,7 +223,7 @@ export class Choice {
   /** The sun has gone on: the oldest shadows first, with what is left. */
   private sunGone(gl: WebGL2RenderingContext, H: Round['helpers']): void {
     const { R } = this, { sun } = R.look; let old: Node | null = null, off = 0.99995; for (let k = 0; k < R.drawn.length; k += 1) { const s = this.skinOf(R.drawn[k].node); if (s !== null) { const d = dot(s.sun, sun); if (d < off) { off = d; old = R.drawn[k].node; } } }
-    if (old === null) return; const S = H === null ? R.squareOf(old.l, old.f, old.si, old.sj) : H.finished(old.square); if (S === null) { H?.wish(old.square); return; }
+    if (old === null) return; const S = H === null ? R.squareOf(old.l, old.f, old.si, old.sj) : R.byHand(old.l, old.f, old.si, old.sj) ? R.bySelf(old.l, old.f, old.si, old.sj) : H.finished(old.square); if (S === null) { H?.wish(old.square); return; }
     R.bake(gl, S, old.square, (this.skinOf(old) as Skin).layer, R.hand === null); H?.laid(old.square);
   }
 }

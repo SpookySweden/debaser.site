@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useSyncExternalStore } from 'react';
 import { landAsked } from '../../lib/backdrops/fly-the-land';
 import { backdropState, subscribeToBackdrop, wearBackdrop, type BackdropState } from '../../lib/ui/backdrop-slot';
 import Aquarium from '../Aquarium';
@@ -17,6 +17,10 @@ import OmegaBlock from './OmegaBlock';
 import SkySound from './SkySound';
 import PostNames from './PostNames';
 import StormTags from './StormTags';
+
+/** FLY THE LAND's line for the hand: its file is fetched only with the land's key. */
+const LandHand = lazy(() => import('./LandHand'));
+const never = () => () => undefined;
 
 /**
  * The simulated backgrounds (SPEC-backgrounds.md), each drawn only while it is the one chosen in PREFERENCES > BACKGROUND. One
@@ -53,6 +57,7 @@ export default function Backdrops() {
   useEffect(() => {
     if (landAsked(window.location.search) !== null) wearBackdrop('cyclical');
   }, []);
+  const land = useSyncExternalStore(never, () => landAsked(window.location.search) !== null, () => false);
   return (
     <>
       <Contained name="the SAND background"><CanvasBackdrop engine={sandEngine} /></Contained>
@@ -66,6 +71,7 @@ export default function Backdrops() {
       <Contained name="OMEGA's corner words"><CyclicalReadout /></Contained>
       <Contained name="OMEGA's block"><OmegaBlock /></Contained>
       <Contained name="the sky's sound"><SkySound /></Contained>
+      {land ? <Contained name="the hand on the land"><Suspense fallback={null}><LandHand /></Suspense></Contained> : null}
     </>
   );
 }

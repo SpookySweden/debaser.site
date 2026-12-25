@@ -229,6 +229,30 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   line-height: 1.3;
 }
 
+/* FLY THE LAND, THE HAND's line (LandHand.tsx, only with the land's key): one line over the sky, where it hides neither the land nor
+   the corner's words, in large letters on the player's black field; its keys alone take a press. */
+.land-hand {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: calc(var(--spacing) * 26);
+  display: flex;
+  justify-content: center;
+  padding: 0 calc(var(--spacing) * 4);
+  pointer-events: none;
+  user-select: none;
+}
+
+.land-hand-field {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: calc(var(--spacing) * 6);
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 4);
+  color: var(--color-ink-bar);
+  pointer-events: auto;
+}
+
 /* An open key on this black field (WHAT IS REAL while its card is up): the site's pill for an open key, filled with the key's ink,
    the field's own colour for its words. */
 button.seen-in[aria-expanded='true']:not(:active) {

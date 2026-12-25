@@ -1,7 +1,7 @@
 // The check's worker with the key: the site's own thread file over the prepared world (Temp/check-fly-the-land.cjs, Temp/fly-the-land/see.cjs). It is asked one thing at a time and answers.
 self.process = { env: { NODE_ENV: 'production' } };
-const tell = self.postMessage.bind(self), out = { failed: [], words: [] }, own = self.onmessage; let canvas = null, land = null, dt = 0, drawn = 0; void own;
-self.postMessage = (m) => { if (m.type === 'failed') out.failed.push(m.message); if (m.type === 'land') out.words.push(m.words); if (m.type === 'drawn') drawn += 1; };
+const lines = []; const tell = self.postMessage.bind(self), out = { failed: [], words: [] }, own = self.onmessage; let canvas = null, land = null, dt = 0, drawn = 0; void own;
+self.postMessage = (m) => { if (m.type === 'failed') out.failed.push(m.message); if (m.type === 'land') out.words.push(m.words); if (m.type === 'hand') lines.push(m.says); if (m.type === 'drawn') drawn += 1; };
 let behind = null, kinds = []; /* (the page's picture as it is handed to the card: its sky alone; and what became of each) */
 const first = await new Promise((yes) => { self.onmessage = (e) => yes(e.data); }); canvas = first.canvas;
 /* THE FIRST VISIT (first.cjs): whoever asks a program anything but whether it is done, or uses it, before it has said that it is, waits for the card. Every such question is written down; how many pictures each program writes and how long it is; and, if wanted (`uses`), how long its first use takes, waited for. */
@@ -23,7 +23,7 @@ const { parseValues } = await import('./backdrops/knobs.js'), { CYCLICAL_DEF } =
 const palette = {}; for (const [n, hex] of Object.entries(themes.DYES)) { const name = n.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`); if (DYES.includes(name)) palette[name] = pixelFromHex(hex); }
 const rest = (ms) => new Promise((r) => setTimeout(r, ms)), cells = () => canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
 send({ type: 'init', engine: 'cyclical', canvas, w: first.w, h: first.h, values: parseValues(CYCLICAL_DEF, {}), solids: [], palette, ground: 0, ...(first.land ? { land: first.land } : {}) });
-const step = (n = 1) => send({ type: 'step', steps: n, pointer: { x: first.w / 2, y: first.h * 0.55, down: false }, meters: false });
+let hand_ = { x: first.w / 2, y: first.h * 0.55 }; const step = (n = 1) => send({ type: 'step', steps: n, pointer: { ...hand_, down: false }, meters: false });
 const seen = async () => (land ??= first.land ? (await import('./backdrops/fly-the-land-on.js')).SEEN : null), R = 6371000;
 const say = async () => { const s = await seen(); return { ...out, land: s?.land ?? false, pictures: s?.pictures ?? 0, up: s?.eye?.up ?? null, drawn, waiting: s?.round?.told.waiting ?? null, faces: s?.round?.told.faces ?? 0, near: s?.round?.near ? { ...s.round.near.told } : null, missing: s?.round?.missing.length ?? 0, alive: S.LAND.hand !== null }; };
 const DO = {
@@ -52,6 +52,7 @@ const DO = {
   /** Where the page's camera stands about the world it follows, how it looks, and the visit's own turn. */ async where() { let state = null; const h = S.LAND.hand, own = h.step; h.step = (...a) => (state = own(...a)); step(); h.step = own; const g = state.galaxy, v = g.visit, { visitTarget } = await import('./backdrops/starfieldplus/whereabouts.js'), at = visitTarget(g, v, { x: 0, y: 0, z: 0 }), c = g.camera, d = [c.x - at.x, c.y - at.y, c.z - at.z], l = Math.hypot(...d), n = (q) => +q.toFixed(3); const s_ = await seen(), u3 = (q) => { const m = Math.hypot(...q); return q.map((x) => n(x / m)); }; return { eye: s_.eye ? u3(s_.eye.at) : null, afar: s_.afar ? u3(s_.afar.d.at) : null, sun: s_.look?.sun.map(n), time: g.clock, sim: [g.clock, g.time, g.world?.clock], ground: !!v.terrain, from: d.map((q) => n(q / l)), far: l, looks: [c.fx, c.fy, c.fz].map(n), yaw: n(v.yaw), pitch: n(v.pitch), heading: v.heading, lean: v.lean, aside: v.aside, carry: v.carry, carrying: v.carrying, behind: v.behind, turned: v.turned, outer: g.outer.p, looked: v.looked?.map(n) }; },
   /** What the drawer waits for. */ async waits() { const s = await seen(), r = s.round, f = s.files; return { ready: r?.ready, close: r?.closeReady, told: r && { waiting: r.told.waiting, nodes: r.told.nodes, faces: r.told.faces }, drawn: r?.drawn.length, missing: r?.missing.slice(0, 5).map((m) => m.node.square), skins: r?.skins.size, had: [0, 1, 2].map((l) => [0, 1, 2, 3, 4, 5].map((q) => (f?.get(l, q, 0, 0) ? 1 : 0)).join('')), told2: f?.told, failed: f?.failed, afar: s.afar?.r, up: s.eye?.up }; },
   async say() { return say(); },
+  /** Whatever a check wants done here, in its own words: `code` is the body of a function of what the checks may read (SEEN), a step, a message to the page's thread, where the mouse is, a rest, and all of these. */ async run({ code, with: more = null }) { return new (Object.getPrototypeOf(async () => {}).constructor)('S', 'step', 'send', 'point', 'rest', 'DO', 'more', 'lines', 'slow', code)(await seen(), step, send, (x, y) => { hand_ = { x, y }; }, rest, DO, more, lines, slow); },
 };
 self.onmessage = async (e) => { try { tell({ id: e.data.id, got: await DO[e.data.do](e.data) }); } catch (x) { tell({ id: e.data.id, wrong: String(x?.stack ?? x), out }); } };
 tell({ id: 0, got: true });
