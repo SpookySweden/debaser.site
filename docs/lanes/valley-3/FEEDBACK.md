@@ -20,3 +20,11 @@ Then the first feedback above: the rungs for a weak chip come before the full de
 ## 02:02Z: stones, trees and meadow
 **Much better:** the stones have a history, the willow is a tree one would sit under, the meadow has places in it. Two things: 1. `2-willow-by-the-stream.png`: great flat brown sheets hang in the top of the picture. They look like leaves right before the eye. Nothing may stand nearer to the eye than an arm's length, or it is let go softly before that. 2. The same picture, right, in the distance: the far hills are waved like cloth. The furrows there must follow the water downhill, as they do on the near slope. And the straw slope of `2-meadow-and-slopes.png` is a strong orange-yellow now: one step paler, as dry grass is.
 Now the rungs for the weak chip, then the six worlds in full.
+
+## 02:29Z: the six places, three stills each
+The bare wet world from above, the glacier and the crater are places one remembers. What still tells of a machine:
+- **No air:** the crater's near rim has teeth like a comb, and its great shadow ends in a straight cut corner on the right (the edge of the shadow's own picture?). On the ground: small craters down to a hand's breadth are still missing; it is only strewn with stones.
+- **Lava from above** is a leopard's skin. Plates, from metres down to a hand, torn at their edges; the open flow as one river with a skin that folds.
+- **The ice front** hangs like a curtain. Straight breaks, slabs that lean, blocks lying before it.
+- **The straw slopes** of the wet world are too orange still.
+And now, before any more beauty: **the rungs for a weak chip**, with the table (first feedback of this file).
