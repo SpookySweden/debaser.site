@@ -68,6 +68,10 @@ void main() {
   float wood = floor(k.b * 255.0 + 0.5); int which = 4; if (wood >= 128.0) { wood -= 128.0; which = 5; } if (!water) ink = mix(ink, uInk[which], wood / 127.0);
   if (kind == 15) ink = mix(uInk[14], uInk[15], max(0.25 + 0.75 * smoothstep(-2.0, -45.0, z), 0.92 * smoothstep(150.0, 1200.0, uStep))); if (kind == 15 || kind == 16) ink = mix(ink, uInk[16], smoothstep(-900.0, -3200.0, z));
   ink *= grain; if (kind == 8 && uGrain <= 0.0) ink *= 0.94 + 0.12 * even(s + ivec2(uLattice[3]), 5);
+  /* BEDS OF ROCK: rock lies in beds, level all over a hillside, hard ones pale and standing out, soft ones dark; on a steep slope they come through the turf, and what breaks off them lies below. Told by height alone, so every square says the same; where a bed is narrower than two texels only their mean is left. */
+  if (!water && uGrain <= 0.0 && kind != 10 && kind != 11) { float steep = length(g), bare = kind == 8 ? 1.0 : 0.75 * smoothstep(0.42, 0.75, steep);
+    if (bare > 0.0) { float sum = 0.0, all = 0.0; for (int o = 0; o < 2; o += 1) { float thick = o == 0 ? 34.0 : 11.0, seen = smoothstep(1.2, 3.0, thick / max(0.05, steep) / uStep); if (seen <= 0.0) break; float t = z / thick + 0.35 * sin(z * 0.013 + float(o)), i = floor(t), f = t - i, a_ = even(ivec2(int(i), o), 61), b_ = even(ivec2(int(i) + 1, o), 61); sum += seen * (mix(a_, b_, smoothstep(0.82, 1.0, f)) - 0.5) * (o == 0 ? 1.0 : 0.7); all = max(all, seen); }
+      if (kind == 8) ink *= 1.0 + 0.62 * sum; else { float out_ = bare * all * smoothstep(0.10, 0.26, sum); ink = mix(ink, uInk[8] * (0.95 + 0.5 * sum), out_); ink = mix(ink, uInk[18], 0.45 * bare * all * (1.0 - out_) * smoothstep(-0.05, -0.3, sum)); } } }
 ${close ? `
   /* CLOSE BY the valley's own sums say what lies there, stone by stone, and how it is turned. */
   { vec4 a = texelFetch(uLay0, s + ${EDGE}, 0), b = texelFetch(uLay1, s + ${EDGE}, 0); uM = Matter(a.x, a.y, a.z, b.y, b.x, 0.0, 1.0, b.z > 0.5, 0); vec3 n = normalize(vec3(-g, 1.0));
