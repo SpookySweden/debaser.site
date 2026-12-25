@@ -73,15 +73,22 @@ export function hueOf(w: HueWorld): Hue {
   const sorted = ease(0.15, 0.5, thick) * (0.1 + 0.9 * ease(0.15, 0.4, age));
   const sky = thick * sunTintOf(w.sunHeat ?? 0.3);
   const dust = age * thick * (1 - water);
-  const hue = 1 - sorted * (1 - Math.max(sky, dust));
+  const hue = w.kind === 'shattered' ? 0.35 : 1 - sorted * (1 - Math.max(sky, dust));
   let look: HueLook = hue >= FULLY ? 'fully' : hue >= GRADED ? 'graded' : 'not';
   let cause: string;
   let field: Hue['field'] = null;
+  // (A SALT world is three colours, its pan, its sand and its rock: none of them turned to another.)
+  if (w.kind === 'salt') look = 'not';
   if (w.locked === true && thick >= 0.15 && look !== 'not') {
     look = 'graded';
     cause = 'locked to its sun';
     // (An EYE world's living ring is always its natural green, however strong the world's own colour.)
     field = w.kind === 'eye' ? 'eye' : 'angle';
+  } else if (w.kind === 'shattered') {
+    // (SHATTERED WORLDS: dark rock with a breath of its own colour; read.ts draws it all in that one hue, its bare rock only paler.)
+    look = 'graded';
+    cause = 'its crust not settled';
+    field = 'height';
   } else if (look === 'graded') {
     if (sky >= dust) {
       cause = 'thick air under a coloured sun';

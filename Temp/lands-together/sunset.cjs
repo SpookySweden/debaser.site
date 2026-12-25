@@ -1,0 +1,14 @@
+// A SUNSET OVER GROWN LAND, picture by picture: how much of the ground changes its tone from one to the next, the most and in the middle; standing beside a river, the sun going from 38 degrees down to 1, as fast as SECOND SUNS' own claim has it.
+//   node Temp/lands-together/sunset.cjs [--world temperate:3] [--frames 200]
+/** { most, middle, at }: shares of the ground, and how high the sun stood at the most. */
+function sunset({ kind = 'temperate', nth = 3, frames = 200, plants = [], away = 1.006 } = {}) {
+  const { withLand, readBy, bench } = require('../land-by-rain/view.cjs'); const { places } = require('../land-by-rain/stand.cjs'); const L = withLand({ plants }); L.FIN.READ.on = true; if (L.Air !== undefined) L.Air.EVENING.on = false; /* (its own switch, and SECOND SUNS') */
+  const { w } = bench.worldOf(L, kind, nth); const land = L.pieces.makeLand(w); land.world = L.pieces.whole(L.pieces.worldSteps(w)); const p = places(L, land, 'side', 1)[0]; for (const n of L.live.wantedAt(p.g, away - 1, 1.6)) L.pieces.whole(L.pieces.pieceSteps(land, n)); readBy(L, land);
+  const way = ({ g, t, right }, [high, round]) => { const [c, s] = [Math.cos((round * Math.PI) / 180), Math.sin((round * Math.PI) / 180)]; return g.map((v, i) => v * high + (t[i] * c + right[i] * s) * Math.sqrt(1 - high * high)); }; const [W, H] = [384, 216]; const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255); let was = null, hit = null; const got = [];
+  bench.fly(L, { kind, nth, path: 'still', away, frames, W, H, clouds: false, over: { g: p.g, t: p.t }, suns: (n, q) => ({ first: way(q, [0.62 - (0.6 * Math.max(0, n)) / frames, 40]) }) }, (f) => {
+    const { sHit, PROBE_AT } = f.probe; const { GW, SN } = PROBE_AT; hit = (x, y) => sHit[Math.floor(y / SN) * GW + Math.floor(x / SN)] !== 0;
+    if (was !== null) { let k = 0, all = 0; for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) if (hit(x, y)) { all += 1; if (Math.abs(lum(f.px[y * W + x]) - lum(was[y * W + x])) > 14) k += 1; } if (all > W * H * 0.2) got.push([k / all, 0.62 - (0.6 * f.n) / frames]); } was = f.px.slice(); });
+  if (got.length < frames * 0.9) throw new Error(`sunset: only ${got.length} pictures with ground in them`); const s = [...got].sort((a, b) => a[0] - b[0]); return { most: s.at(-1)[0], at: s.at(-1)[1], middle: s[s.length >> 1][0], n: got.length, all: got };
+}
+module.exports = { sunset };
+if (require.main === module) { const args = process.argv.slice(2); const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; }; const [kind, nth] = opt('world', 'temperate:3').split(':'); const r = sunset({ kind, nth: +nth, frames: +opt('frames', 200) }); console.log(`${kind} ${nth}: over ${r.n} pictures of a sunset at most ${(100 * r.most).toFixed(1)}% of the ground changes its tone in one (the sun ${(Math.asin(r.at) * 180 / Math.PI).toFixed(0)} degrees up), ${(100 * r.middle).toFixed(2)}% in the middle one`); }

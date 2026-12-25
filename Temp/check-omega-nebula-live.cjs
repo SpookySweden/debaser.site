@@ -22,7 +22,7 @@ const PLANTS = {
   darker: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', DARKER, DARKER.replace('ground & 0xffffff', '0')],
   stuck: [LIVE, '(midway && !now.still && Math.abs(now.pace) > 0.02)', 'midway'],
   kept: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '(resting ? 0 : makes.size)', 'makes.size'],
-  beside: [LIVE, "const body = v !== round && near?.stood.making.kind === 'dark' ? passedBy(near) ** OWN * paleBy(near) ** strengthOf(lent) : 1;", "const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** OWN : 1;"],
+  beside: [LIVE, "const body = v !== round && near?.stood.making.kind === 'dark' ? passedBy(near) ** OWN * paleBy(near) ** strengthOf(lent) * outs * stays(blackThere(near)) : 1;", "const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** OWN : 1;"],
   wax: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'export const BENDS = { aside: [0.26, 0.42], near: [1.25, 1.08], within: [0.35, 0.6] };', 'export const BENDS = { aside: [1e9, 2e9], near: [0, -1], within: [1e9, 2e9] };'],
   tilted: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', ' && last.rx === c.rx && last.ry === c.ry && last.ux === c.ux && last.uy === c.uy && last.focal === c.focal', ''],
   coast: [LIVE, ': Math.min(v.took, COASTS);', ': Math.min(Math.max(v.took, all ? inside(nearestOf(v), fast) : 0), (0.8 * least) / Math.max(1e-6, fast));'],

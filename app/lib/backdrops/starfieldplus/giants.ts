@@ -32,7 +32,7 @@ export function deckOf(systems: readonly StarSystem[], k: number, p: number): nu
  * would cross the whole view in a second. 1 at SKYLINE (1.1 radii) and farther, DECK_SLOW at the bottom, an equal share a roll.
  */
 const DECK_SLOW = 0.01;
-export const deckEase = (away: number | undefined): number => (away === undefined ? 1 : DECK_SLOW ** Math.min(1, Math.max(0, (1.1 - away) / 0.07)));
+export const deckEase = (away: number | undefined): number => (away === undefined ? 1 : DECK_SLOW ** Math.min(1, Math.max(0, (1.1 - away) / 0.07)) * (away < 1.03 ? Math.max(0.1, (away - 1) / 0.03) : 1)); // (Under 1.03, INTO A GAS WORLD's alone, slower still: `gas/way.ts`.)
 
 /** The ring from low down, in the giant's radii: where it starts and ends, and the gap in it. */
 const RING_INNER = 1.45;

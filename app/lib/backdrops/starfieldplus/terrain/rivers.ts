@@ -35,7 +35,7 @@
 import { CLIMATE, climateAt } from './biome';
 import { waterNet } from './grown/water';
 import { hash32, makeNoise, snoise, type Noise } from './noise';
-import { sample, type World } from './planet';
+import { sampleBare, type World } from './planet';
 import { FA, faceOf, facePoint } from './tiles';
 
 /** Cells along one side of a cube face. */
@@ -283,7 +283,7 @@ export function bakeRiversSome(net: RiverNet, ms: number): boolean {
       const x = P[c * 3];
       const y = P[c * 3 + 1];
       const z = P[c * 3 + 2];
-      const h = sample(w, x, y, z, net.fp[c], false);
+      const h = sampleBare(w, x, y, z, net.fp[c], false);
       net.height[c] = h;
       if (h >= 0) {
         climateAt(w, x, y, z, h);
@@ -383,9 +383,9 @@ function seed(net: RiverNet): void {
 
 /* ------------------------------------------------------------------ at a point */
 
-const MX = [0.0, 31.7, -17.3];
-const MY = [13.1, -5.9, 47.3];
-const MZ = [-29.9, 8.3, 21.1];
+export const MX = [0.0, 31.7, -17.3];
+export const MY = [13.1, -5.9, 47.3];
+export const MZ = [-29.9, 8.3, 21.1];
 /** The last `meander` (riverAt leaves its own here: tiles.ts reads the small streams at the same moved point). */
 export const DISP = new Float64Array(3);
 
