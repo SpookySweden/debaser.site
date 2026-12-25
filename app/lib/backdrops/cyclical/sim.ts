@@ -2157,6 +2157,12 @@ export function holesWhole(state: CyclicalState, env: EngineEnv): Thing[] {
   if (!dropsHidden) for (const poke of state.root.pokes) if (poke.kind === 'hole') add(-poke.at, poke.x, poke.y, discOf(pokeMass(CYCLICAL_CLOCK.now() - poke.at), s / (spread / lensOf(state)), env.h));
   return out;
 }
+/** What the dark matter is told of the time besides the moment (`DarkView`): the step it is, how long a cycle lasts on its clock, whether that is everybody's. */
+function ticksOf(state: CyclicalState): { tick: number; lasts: number; shared: boolean } {
+  const { on, clock } = state.root.sandbox;
+  const real = CYCLICAL_CLOCK.now();
+  return { tick: state.tick, lasts: (state.minutes * 60_000) / Math.max(1, speedNow(clock, real)), shared: !on && !gliding(clock, real) };
+}
 /** The web by its weight, in place of its light (`../seeing/weigh-web.ts`): the hidden sheet, every galaxy where it is drawn, every hole. */
 function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w: number, h: number, view: View, low: View, seen: number, cycle: Cycle & HolePlaces, rails: RailState, calm: boolean, clock: number, main: boolean, still: boolean): void {
   // (A ride's lens draws the holes as much bigger as the rest: it is no spread of theirs.)
@@ -2167,7 +2173,7 @@ function weighed(state: CyclicalState, pixels: Uint32Array, palette: Palette, w:
   state.gooStale = true;
   const share = Math.min(1, (rails.f - WEIGHS.from) / (WEIGHS.full - WEIGHS.from));
   if (share < 1) {
-    drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick }, cycle, rails, palette, state.ground, clock, calm, () => 0);
+    drawUnseen(pixels, w, h, { ...low, seen, ...ticksOf(state) }, cycle, rails, palette, state.ground, clock, calm, () => 0);
     weighLight(pixels, w, palette, state.ground, 1 - ease(share));
   }
   weighWeb(pixels, w, h, low, seen, cycle, rails, palette, state.ground, ease(share), still, (put) => {
@@ -2339,7 +2345,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   }
   drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);
   // The dark matter, unseen: what it does to the light behind it (`darkmatter.ts`).
-  if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick, lasts: (state.minutes * 60_000) / Math.max(1, speed), shared: !state.root.sandbox.on && !gliding(state.root.sandbox.clock, CYCLICAL_CLOCK.now()), fast: speed > 100, rough: state.detail !== 'high', round: main ? state.root.round : undefined }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
+  if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, ...ticksOf(state), fast: speed > 100, rough: state.detail !== 'high', round: main ? state.root.round : undefined }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
   // The far galaxies bent round the web (`darkweb.ts`), in the cells nothing has lit; DETAIL LOW leaves them out.
   if (state.detail !== 'low') drawBent(pixels, w, h, { ...low, tick: state.tick }, cycle, rails, palette, state.ground, behindLight(cycle) * webShows(rails.f));
 
