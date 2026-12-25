@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { askHand, handLine, noHandLine, subscribeToHandLine } from '../../lib/backdrops/land-hand';
 import { onBareBackground } from '../../lib/backdrops/runtime';
 import { makeRoller } from '../../lib/backdrops/wheel';
@@ -18,8 +18,12 @@ const KEY_ON = 'key key-fill key-on cursor-pointer px-1 text-ink-plate [--key-fi
  * keyboard's and can be pressed with the mouse. RAISE A ROCK, pressed with the mouse, takes the hand out: then the mouse held on the land raises one there, and the wheel sets how wide. Type only.
  */
 export default function LandHand() {
-  const { shown, high, out, doing, busy } = useSyncExternalStore(subscribeToHandLine, handLine, noHandLine);
+  const { shown, high, out, doing, busy, stands, note } = useSyncExternalStore(subscribeToHandLine, handLine, noHandLine);
   const strip = useRef<HTMLDivElement>(null);
+  /** ALL OF IT is asked once more before it goes. (Whoever flies on, or takes a rock in hand meanwhile, has not said yes.) */
+  const [asks, setAsks] = useState(false);
+  const asking = asks && shown && !out && doing === null && stands > 1;
+  if (asks && !asking) setAsks(false);
   /** What is held, and by which letter (none: by the mouse). */
   const held = useRef<{ what: Held; by: string } | null>(null);
   const stop = useCallback(() => {
@@ -129,6 +133,18 @@ export default function LandHand() {
     event.preventDefault();
     hold(what, event.key.toLowerCase());
   };
+  useEffect(() => {
+    if (!asking) return;
+    const no = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (event.target !== document.body && !(event.target instanceof Element && strip.current?.contains(event.target) === true)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setAsks(false);
+    };
+    window.addEventListener('keydown', no, { capture: true });
+    return () => window.removeEventListener('keydown', no, { capture: true });
+  }, [asking]);
   if (!shown) return null;
   return (
     <div className="land-hand z-sky-corner max-sm:hidden" data-land-hand="">
@@ -136,6 +152,25 @@ export default function LandHand() {
       <div ref={strip} className="land-hand-field frame bg-hardware text-xl" role="toolbar" aria-label="THE HAND ON THE LAND" onMouseDown={(event) => event.preventDefault()}>
         {doing !== null ? (
           <span data-land-busy="">{busy}</span>
+        ) : asking ? (
+          <>
+            <span>TAKE BACK ALL {stands} THAT STAND HERE, FROM EARLIER DAYS TOO?</span>
+            <button
+              type="button"
+              className={KEY}
+              onClick={() => {
+                setAsks(false);
+                askHand({ all: true });
+              }}
+              data-land-key="all-yes"
+              data-explain="EVERY ROCK AND EVERY PIT YOU MADE ON THIS LAND GOES, AND THE LAKES WITH THEM. THEY CAN'T BE BROUGHT BACK"
+            >
+              [ YES, ALL OF IT ]
+            </button>
+            <button type="button" className={KEY} onClick={() => setAsks(false)} data-land-key="all-no" data-explain="NOTHING GOES. THE ESC KEY DOES IT TOO">
+              [ NO, KEEP IT ]
+            </button>
+          </>
         ) : high ? null : out ? (
           <>
             <span>HOLD THE MOUSE ON THE LAND. WHEEL: HOW WIDE</span>
@@ -148,16 +183,26 @@ export default function LandHand() {
             [ HOLD R: RAISE A ROCK ]
           </button>
         )}
-        {doing !== null ? null : (
+        {doing !== null || asking ? null : (
           <>
-            <button type="button" className={KEY} onPointerDown={press('back')} onKeyDown={byKey('back')} data-land-key="back" data-explain="TAKES THE LAST ROCK BACK, AS IF IT HAD NEVER BEEN. THE U KEY DOES IT TOO">
+            <button type="button" className={KEY} onPointerDown={press('back')} onKeyDown={byKey('back')} data-land-key="back" data-explain="TAKES THE LAST ROCK BACK, AS IF IT HAD NEVER BEEN. HOLD IT AND THE ONES BEFORE GO TOO, FASTER AND FASTER. THE U KEY DOES IT TOO">
               [ U: TAKE IT BACK ]
             </button>
             <button type="button" className={KEY} onPointerDown={press('hurry')} onKeyDown={byKey('hurry')} data-land-key="hurry" data-explain="TIME RUNS FASTER FOR THE WATER WHILE YOU HOLD IT: AN HOUR A SECOND, THEN MORE AND MORE. THE F KEY DOES IT TOO">
               [ HOLD F: FASTER TIME ]
             </button>
+            {stands > 1 && !out ? (
+              <button type="button" className={KEY} onClick={() => setAsks(true)} data-land-key="all" data-explain="TAKES BACK EVERYTHING YOU EVER RAISED OR DUG ON THIS LAND, FROM EARLIER DAYS TOO. IT ASKS ONCE MORE FIRST">
+                [ TAKE EVERYTHING BACK ]
+              </button>
+            ) : null}
           </>
         )}
+        {note !== '' && doing === null ? (
+          <span className="basis-full text-center" data-land-note="">
+            {note}
+          </span>
+        ) : null}
       </div>
     </div>
   );

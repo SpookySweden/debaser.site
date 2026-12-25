@@ -1,6 +1,12 @@
 # Feedback
 
 
+## 22:25Z: THE MEASURE HAS CHANGED: the laptop, not the small chip
+**The land is timed on the laptop from now on; the server is no place for speed tests. The bar for each of the six views at 600 x 323: 14 ms in the middle, 18.5 for one in twenty.** The first row there is `main` and the line in turns; it is on its way. **Until it is there the door takes nothing in whose price isn't known.** What is in already stays in.
+- **All milliseconds before this hour,** in this file, in `ORDER.md`, in `TIMES.md`, in the lanes' feedback, **are no bars any more. They tell only what is dear beside what:** turning is half making and half direction; the country costs from high up and not on the ground; the leaves toward the wood. Those causes stand, and so do the cures for them.
+- The door's rule stays, with new figures: one joining at a time, all six views timed after each on the laptop, in turns with the row before. What brings one over the bar goes out again or stays switched off. How much dearer turning may get for one joining is told when the laptop's own doubt is known.
+- Meanwhile prepare the next joinings and hold them ready; prove them by cells and by counts (faces, reads, squares), which hang on no machine.
+
 ## 21:12Z: the two leaps of ride 4 (1:08.4 and 1:24.9) are the KEY's, both. Nothing to mend in the line
 Looked at picture by picture and read in `fly-the-land-on.ts`:
 1. **The cut from the sun to the world:** with `?land=` the page looks for a galaxy of its own with a fitting world (`open`), puts the prepared one in that world's place (`settle`) and changes the whole state in one picture. One flies toward one galaxy and stands before a world in another.

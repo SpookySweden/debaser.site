@@ -1,5 +1,9 @@
 # WHAT THE LINE COSTS: six numbers after each round, always the same
-UHD 630 (the small chip), 600 x 323 cells, everything drawn as the site would: the land got ready, the shadows made, near things, water. The bar: 16 ms at most, with everything in. **A row is added at the foot of the first table after each round; views and paths never change.**
+
+**THE MEASURING PLACE, CORRECTED (25 December, 22:40Z).** Every figure on this page up to here comes from the UHD 630 in SERVER. That was against the standing rule: speed tests never run on SERVER (`docs/sessions.md`). No more rows are added from there. They stay as what they are, round against round on that one machine, and are never set beside a figure from another.
+From now on: **the laptop**, which is also the floor. The bar there, at 600 x 323: 14 ms in the middle, 18.5 for one picture in twenty. The first row from it is `main` and the line in turns; what is joined, and in which order, goes by that table. There is none yet: the laptop's lane opens no page with its card so far.
+
+UHD 630 (the small chip), 600 x 323 cells, everything drawn as the site would: the land got ready, the shadows made, near things, water. The bar was: 16 ms at most, with everything in (on that chip). **A row is added at the foot of the first table after each round; views and paths never change.**
 
 **What each number is:** first what a picture takes **with the chip to itself** (a mean, freed of other programs by a ruler timed in the same seconds; uncertain by 0.1 to 0.2). In brackets as it was measured: middle / one in twenty over. The brackets hold whatever else was drawing at the time (the desktop, a film), so compare the first number from row to row, not the brackets.
 

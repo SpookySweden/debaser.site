@@ -26,7 +26,7 @@ const WIDE = 0.4;
 /** TIME RUNS FASTER, the longer the key is held: an hour in a second at first (`hand-keys.ts`), twice as much each second, eight days a second at the most. A valley fills in some ten seconds so, and its first water is still seen to come. */
 const HOUR = 3600, FASTEST = 192;
 /** A key pressed and let go before any picture came between counts as held for so long at the least; one let go while one still flew is forgotten after so long; and so long is waited for ground under the mouse. All seconds. */
-const TAPPED = 0.15, FORGOTTEN = 3, AIMS = 1;
+const /** How long it is said where the lake is, once. */ NOTED = 9, TAPPED = 0.15, FORGOTTEN = 3, AIMS = 1;
 
 /** Where the strokes are told, and under what name they are kept in this browser ('': not at all). */
 export type HandPlace = { at: Three; high: number; name: string };
@@ -51,13 +51,19 @@ export class LandKeys {
   /** R, let go before its rock had begun: so many seconds it still rises; how long it has waited for ground to rise from. */
   private owed: { left: number; waited: number } | null = null;
   private since = 0;
+  /** F has just been let go; where the lake is, in words, how long that still stands there, and whether it has been said. */
+  private ended = false;
+  private note = '';
+  private noted = 0;
+  private told = false;
   constructor(private readonly line: (says: HandSays) => void, private readonly start: () => (() => Thread) | null, private readonly clock = (): number => Date.now() / 1000) {}
 
   /** Another land, or none. What was done here is kept, and comes back with it. */
-  end(): void { this.water?.end(); this.water = null; this.keys = null; this.round = null; this.held.clear(); this.out = false; this.rest = 0; this.was = null; this.early = this.owed = null; this.waits = false; this.tell(false); }
-  private tell(shown: boolean): void { const says: HandSays = { shown, waits: this.waits, high: this.high, out: this.out, doing: !shown || this.keys === null ? null : this.keys.rises !== null ? 'raise' : this.held.has('hurry') ? 'hurry' : null, busy: shown ? this.busy() : '' }, text = JSON.stringify(says); if (text === this.said) return; this.said = text; this.line(says); }
+  end(): void { this.water?.end(); this.water = null; this.keys = null; this.round = null; this.held.clear(); this.out = false; this.rest = 0; this.was = null; this.early = this.owed = null; this.waits = this.ended = false; this.note = ''; this.tell(false); }
+  private tell(shown: boolean): void { const says: HandSays = { shown, waits: this.waits, high: this.high, out: this.out, doing: !shown || this.keys === null ? null : this.keys.rises !== null ? 'raise' : this.held.has('hurry') ? 'hurry' : this.held.has('back') && this.keys.taken > 1 ? 'back' : null, busy: shown ? this.busy() : '', stands: this.keys?.stands ?? 0, note: shown ? this.note : '' }, text = JSON.stringify(says); if (text === this.said) return; this.said = text; this.line(says); }
   private busy(): string {
     const K = this.keys; if (K === null) return ''; if (K.rises !== null) return `THE ROCK IS ${K.rises.toFixed(0)} M HIGH, ${Math.round(K.half * 2)} M WIDE`;
+    if (!this.held.has('hurry') && this.held.has('back') && K.taken > 1) return `${K.taken} TAKEN BACK · ${K.stands === 0 ? 'NOTHING IS LEFT' : `${K.stands} STILL STAND`}`;
     if (!this.held.has('hurry')) return ''; const hours = Math.floor((K.ahead - this.from) / HOUR), days = Math.floor(hours / 24), gone = days > 0 ? `${days} ${days === 1 ? 'DAY' : 'DAYS'}` : `${hours} ${hours === 1 ? 'HOUR' : 'HOURS'}`, lake = K.lake(); return `${gone} LATER${lake === '' ? '' : ` · ${lake}`}`;
   }
 
@@ -70,7 +76,8 @@ export class LandKeys {
     if (this.high && (('down' in ask && (ask.down === 'raise' || ask.down === 'lower')) || 'out' in ask || 'roll' in ask)) return;
     if ('down' in ask) { if (ask.down === 'hurry' && !this.held.has('hurry')) { this.hurried = 0; this.from = K.ahead; } this.held.add(ask.down); K.down(ask.down); }
     else if ('up' in ask && ask.up === 'raise' && this.held.has('raise') && K.rises === null) this.owed = { left: Math.max(TAPPED, now - this.since), waited: 0 }; // (No picture has come yet since it was pressed.)
-    else if ('up' in ask) { this.held.delete(ask.up); K.up(ask.up); }
+    else if ('up' in ask) { if (ask.up === 'hurry' && this.held.has('hurry')) this.ended = true; this.held.delete(ask.up); K.up(ask.up); }
+    else if ('all' in ask) { this.held.clear(); this.owed = null; K.drop(); K.takeAll(); }
     else if ('drop' in ask) { this.held.clear(); K.drop(); }
     else if ('out' in ask) { this.out = ask.out; if (!ask.out) this.turned = 1; }
     else if (this.out && K.rises === null) { const own = K.half; K.wheel(ask.roll); this.turned *= K.half / own; }
@@ -96,6 +103,9 @@ export class LandKeys {
     if (here && this.held.has('hurry')) { this.hurried += dt; K.ahead += dt * HOUR * (Math.min(FASTEST, 2 ** this.hurried) - 1); }
     K.step(gl, eye, dt, this.clock(), pointer?.x ?? eye.w / 2, pointer?.y ?? eye.h * 0.6);
     if (this.owed !== null) { const o = this.owed; if (K.rises !== null) o.left -= dt; else o.waited += dt; if (o.left <= 0 || o.waited > AIMS) { this.owed = null; this.held.delete('raise'); K.up('raise'); } }
+    // WHERE THE LAKE IS, once: whoever let time run looks at the back of the wall, as often as not, and hardly sees the water.
+    if (this.ended) { this.ended = false; if (here && !this.told) { const h = K.hides(eye); if (h !== null) { this.told = true; this.noted = NOTED; this.note = h === 'back' ? 'THE LAKE IS BEHIND YOU · ROLL OUT TO SEE IT' : 'THE LAKE IS BEHIND YOUR ROCK · ROLL OUT TO SEE IT'; } } }
+    if (this.note !== '') { this.noted -= dt; if (this.noted <= 0 || !here || this.held.size > 0) this.note = ''; }
     // (The water in a thread of its own, from the first rock on.)
     if (this.water === null && round.hand !== null && (round.hand.live !== null || round.hand.strokes.length > 0)) { const start = this.start(); if (start !== null) this.water = new WaterThread(round.hand, round.near?.things.water ?? null, start).on(); }
     this.tell(here);

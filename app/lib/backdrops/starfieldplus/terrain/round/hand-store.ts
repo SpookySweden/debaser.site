@@ -17,10 +17,10 @@ export const rounded = (s: Stroke): Stroke => unpacked(packed(s)) as Stroke;
 export const sameStroke = (a: Stroke, b: Stroke): boolean => packed(a).join() === packed(b).join();
 
 /** `place`: the world and the frame the strokes are told in. */
-export type HandStore = { read(place: string): Promise<Stroke[]>; add(place: string, s: Stroke): Promise<void>; remove(place: string, s: Stroke): Promise<void> };
+export type HandStore = { read(place: string): Promise<Stroke[]>; add(place: string, s: Stroke): Promise<void>; remove(place: string, s: Stroke): Promise<void>; /** All of it. */ clear(place: string): Promise<void> };
 export function memoryHandStore(): HandStore {
   const all = new Map<string, Packed[]>(), of = (p: string): Packed[] => all.get(p) ?? [];
-  return { read: async (p) => of(p).map(unpacked).filter((s) => s !== null), add: async (p, s) => void all.set(p, [...of(p), packed(s)]), remove: async (p, s) => { const L = of(p), k = L.findIndex((o) => o.join() === packed(s).join()); if (k >= 0) all.set(p, L.filter((_, i) => i !== k)); } };
+  return { read: async (p) => of(p).map(unpacked).filter((s) => s !== null), add: async (p, s) => void all.set(p, [...of(p), packed(s)]), remove: async (p, s) => { const L = of(p), k = L.findIndex((o) => o.join() === packed(s).join()); if (k >= 0) all.set(p, L.filter((_, i) => i !== k)); }, clear: async (p) => void all.delete(p) };
 }
 const DB = 'debaser-hand-on-the-land', TABLE = 'strokes';
 /** Where the browser keeps nothing (a private window, a full disk) the hand works all the same, for as long as the page is open. */
@@ -38,5 +38,6 @@ export function browserHandStore(): HandStore {
     read: (place) => work<Stroke[]>(false, [], (t, give) => { const had = t.get(place); had.onsuccess = () => give(list(had.result).map(unpacked).filter((s) => s !== null)); }),
     add: (place, s) => change(place, (L) => [...L, packed(s)]),
     remove: (place, s) => change(place, (L) => { const k = L.findIndex((o) => Array.isArray(o) && o.join() === packed(s).join()); return L.filter((_, i) => i !== k); }),
+    clear: (place) => change(place, () => []),
   };
 }
