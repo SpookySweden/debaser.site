@@ -8,8 +8,8 @@ import type { Run } from './web-zoom';
  */
 export const LEAF = { /** Leaves to a picture's width, where matter was even. */ per: 4, /** Dots to a picture's width. */ dots: 384, /** A leaf is gathered in squares of so many dots a side. */ side: 32, /** Only what ends so near the middle is gathered (picture widths). */ reach: 0.72 };
 export type V3 = readonly [number, number, number];
-/** `way`: the box's way it is square to. `number`: how many leaves off the box's own begin. `blocks`: which squares of it, two whole numbers each (along, across). */
-export type Leaf = { depth: number; way: number; number: number; blocks: Int32Array };
+/** `way`: the box's way it is square to. `number`: how many leaves off the box's own begin. `blocks`: which squares of it, two whole numbers each (along, across). `step`: its dots lie so many of the depth's own apart (1, 2, 4, 8). `stands`: for so many leaves it stands. */
+export type Leaf = { step: number; stands: number; depth: number; way: number; number: number; blocks: Int32Array };
 /** A leaf's own two ways: along it and across it. */
 export const waysOf = (way: number): readonly [number, number] => (way === 0 ? [1, 2] : way === 1 ? [0, 2] : [0, 1]);
 const BOX = [W, H, D];
@@ -19,7 +19,11 @@ export const roundOf = (depth: number, way: number): { leaves: number; along: nu
   const per = 4 ** (depth - 1);
   return { leaves: BOX[way] * per * LEAF.per, along: (BOX[a] * per * LEAF.dots) / LEAF.side, across: (BOX[b] * per * LEAF.dots) / LEAF.side };
 };
-/** The leaves of a run that end in its ball, the ones with most to show first. `wide`: the run's picture (map widths). */
+/** Every fourth leaf (of those there are: every `stands`th) comes first and stands for four till the others are there, then every second, then the rest: so a picture is whole after a quarter of the work, and gets finer. */
+export const rankOf = (number: number, stands: number): number => (number % (4 * stands) === 0 ? 0 : number % (2 * stands) === 0 ? 1 : 2);
+/** WHERE MANY FALL INTO ONE PLACE, a great rope, every second is enough, or every fourth, and so on: one behind the other they are a wash, and nobody can tell them apart. And there each is pressed together so much that it needs fewer dots. No more than so many leaves, of so many squares each. */
+const CROWD = { leaves: 10, blocks: 500 };
+/** The leaves of a run that end in its ball, by their rank and in that the ones with most to show first. `wide`: the run's picture (map widths). */
 export function leavesOf(run: Pick<Run, 'q' | 'r' | 'd' | 'dots'>, depth: number, wide: number, way: number, reach = LEAF.reach): Leaf[] {
   const { q, r, d, dots } = run;
   const far = reach * wide * (reach * wide);
@@ -27,18 +31,30 @@ export function leavesOf(run: Pick<Run, 'q' | 'r' | 'd' | 'dots'>, depth: number
   const [every, side] = [wide / LEAF.per, (wide / LEAF.dots) * LEAF.side];
   const parent = r * d;
   const r3 = r * r * r;
-  const found = new Map<number, Set<number>>();
-  // (Piece by piece of the coarse web: which leaves pass through where it began, and which of their squares.)
-  for (let i = 0; i < q.length / 3; i += 1) {
-    let within = false;
-    for (let j = i * r3 * 4; j < (i + 1) * r3 * 4 && !within; j += 4) within = dots[j] * dots[j] + dots[j + 1] * dots[j + 1] + dots[j + 2] * dots[j + 2] < far;
-    if (!within) continue;
-    const from = [q[i * 3] * parent, q[i * 3 + 1] * parent, q[i * 3 + 2] * parent];
-    for (let m = Math.ceil(from[way] / every); m * every < from[way] + parent; m += 1) {
-      let its = found.get(m);
-      if (its === undefined) found.set(m, (its = new Set()));
-      for (let v = Math.floor(from[b] / side); v * side < from[b] + parent; v += 1) for (let u = Math.floor(from[a] / side); u * side < from[a] + parent; u += 1) its.add((v + 65536) * 131072 + u + 65536);
-    }
+  /** The parents that end within. */
+  const ends: number[] = [];
+  for (let i = 0; i < q.length / 3; i += 1) for (let j = i * r3 * 4; j < (i + 1) * r3 * 4; j += 4) if (dots[j] * dots[j] + dots[j + 1] * dots[j + 1] + dots[j + 2] * dots[j + 2] < far) {
+    ends.push(i);
+    break;
   }
-  return [...found].map(([number, its]) => ({ depth, way, number, blocks: Int32Array.from([...its].sort((x, y) => x - y).flatMap((v) => [(v % 131072) - 65536, Math.floor(v / 131072) - 65536])) })).sort((x, y) => y.blocks.length - x.blocks.length || x.number - y.number);
+  // (Piece by piece of the coarse web: which leaves pass through where it began, and which of their squares.)
+  const sewn = (stands: number, step: number): Map<number, Set<number>> => {
+    const found = new Map<number, Set<number>>();
+    for (const i of ends) {
+      const from = [q[i * 3] * parent, q[i * 3 + 1] * parent, q[i * 3 + 2] * parent];
+      for (let m = Math.ceil(from[way] / every / stands) * stands; m * every < from[way] + parent; m += stands) {
+        let its = found.get(m);
+        if (its === undefined) found.set(m, (its = new Set()));
+        const wide1 = side * step;
+        for (let v = Math.floor(from[b] / wide1); v * wide1 < from[b] + parent; v += 1) for (let u = Math.floor(from[a] / wide1); u * wide1 < from[a] + parent; u += 1) its.add((v + 65536) * 131072 + u + 65536);
+      }
+    }
+    return found;
+  };
+  let [stands, step] = [1, 1];
+  let found = sewn(1, 1);
+  while (found.size > CROWD.leaves) found = sewn((stands *= 2), step);
+  const mean = (): number => [...found.values()].reduce((sum, its) => sum + its.size, 0) / Math.max(1, found.size);
+  while (step < 8 && mean() > CROWD.blocks) found = sewn(stands, (step *= 2));
+  return [...found].map(([number, its]) => ({ step, stands, depth, way, number, blocks: Int32Array.from([...its].sort((x, y) => x - y).flatMap((v) => [(v % 131072) - 65536, Math.floor(v / 131072) - 65536])) })).sort((x, y) => rankOf(x.number, stands) - rankOf(y.number, stands) || y.blocks.length - x.blocks.length || x.number - y.number);
 }

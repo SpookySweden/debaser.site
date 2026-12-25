@@ -33,11 +33,12 @@ function woven(places, depth, way, minute = 27, say = null) {
 /** The coarse run's own dots at a place (picture widths), and what one weighs in even matter. */
 function runDots(places, depth, minute = 27) { return kept('run', ZOOM, [places.slice(0, depth), depth, minute], () => { const c = chainNow(minute), key = JSON.stringify([places.slice(0, depth), minute]); if (last.key !== key) { L('web-zoom.ts').FLOWS.on = true; last = { key, runs: c.runs(places, depth) }; } const r = last.runs[depth], P = 4 ** (1 - depth); return { at: r.dots.map((v, i) => (i % 4 === 3 ? v : v / P)), mass: (r.d / P) ** 3 }; }); }
 const rooms = {}; let last = {}, chains = new Map(); const chainNow = (m) => chains.get(m) ?? chains.set(m, chain(m)).get(m); const unrolledFor = (r) => r;
+const mostOf = (lit) => { const m = Float32Array.from({ length: Math.floor(lit.length / 12) }, (_, i) => lit[i * 12]).sort(); return Math.log2(m[Math.floor(m.length * 0.9991)] + 0.02); };
 let caster = null, palette = null;
 /** A picture of what was laid, painted by the page's caster in the inks of a depth. */
 function paint({ lit, far, w1, h1 }, stand, w, h, depth, minute = 27) {
-  const C = L('web-cast.ts'), E = L('web-eye.ts'); caster ??= C.newCaster(); palette ??= engine().palette; const e = E.eyeOf(stand, w, h), px = new Uint32Array(w * h).fill(0xff050703);
-  const over = Object.assign([], { depth, rests: [{ lit, far, w: w1, h: h1, much: 1, by: [0, 0, 1, 1, 0, -w / 2, 0, 1, -h / 2, 0, 0, 0, 1, 1, 0], whole: true, woven: true }] });
+  const C = L('web-cast.ts'), E = L('web-eye.ts'); caster = C.newCaster(); palette ??= engine().palette; const e = E.eyeOf(stand, w, h), px = new Uint32Array(w * h).fill(0xff050703);
+  const over = Object.assign([], { depth, rests: [{ lit, far, w: w1, h: h1, much: 1, by: [0, 0, 1, 1, 0, -w / 2, 0, 1, -h / 2, 0, 0, 0, 1, 1, 0], whole: true, woven: true, most: mostOf(lit) }] });
   caster.paint(px, w, h, 0, e, E.lookOf(stand), { light: 1 }, palette, 0xff050703, minute, 0, over, null); return px;
 }
 /** The eye at a depth about a patch's own middle. */
@@ -48,7 +49,7 @@ function laid(held, stand, w, h, depth, shares, eye = null) {
   for (const { held: it, ball = 0, off = [0, 0, 0], gone = 1 } of held) W.throwWoven(it, into, { at: at.map((v, c) => v + off[c]), ball, middle: [0, 0, 0] }, view, gone, (shares ?? W.sharesOf)(e.ahead)); into.put(lit, far);
   const ms = performance.now() - t; for (let i = 0; i < far.length; i += 1) far[i] = lit[i * 4] > 0 ? far[i] / lit[i * 4] : 0.5; return { lit, far, w1, h1, ms };
 }
-const hold = (list, wide) => { const W = L('web-throw.ts'), it = W.holdNone(wide); for (const l of list) W.holdLeaf(it, l); return it; };
+const hold = (list, wide) => { const W = L('web-throw.ts'), it = W.holdNone(wide); for (const l of list) W.holdLeaf(it, l); for (const l of list) it.stage[l.way] = 2; return it; };
 /** Several pictures on one sheet, each `by` dots to a cell. */
 function sheet(file, rows, w, h, by = 1) { const W = Math.max(...rows.map((r) => r.length)) * (w + 4) - 4, H = rows.length * (h + 4) - 4, px = new Uint32Array(W * H).fill(0xffffffff); rows.forEach((r, j) => r.forEach((p, i) => { for (let y = 0; y < h; y += 1) px.set(p.subarray(y * w, y * w + w), (j * (h + 4) + y) * W + i * (w + 4)); })); png(file, px, W, H, by); }
 module.exports = { L, lib, png, opt, kept, chainNow, runDots, sheets, woven, paint, standAt, laid, hold, sheet, ZOOM, WOVE };

@@ -24,7 +24,7 @@ export type Caster = {
 /** One finer run in a picture: the eye and the look in its own measure, `much` of it there (0 to 1), and how far a still finer one has taken over from it where that one is (`held`). */
 export type Layer = { shown: Shown; /** Map widths to one of its own measure. */ measure: number; eye: Eye; look: Look; much: number; there: number };
 /** A picture made of the cloth (`web-still.ts`), carried along: its numbers, how much of it is seen, and by which fifteen numbers it is found again from where one looks now (`over` in kernel.c). `whole`: it hides every point. */
-export type Rest = { lit: Float32Array; far: Float32Array; w: number; h: number; much: number; by: readonly number[]; whole: boolean; /** Made of the woven sheets (`web-weave.ts`), which have a scale of their own. */ woven?: boolean };
+export type Rest = { lit: Float32Array; far: Float32Array; w: number; h: number; much: number; by: readonly number[]; whole: boolean; /** Made of the woven sheets (`web-weave.ts`), which have a scale of their own. */ woven?: boolean; /** How thick its thickest cells are (doublings). */ most?: number };
 /** All of them. `depth`: how deep one looks; `half`: how deep the layer in full light is, in the picture's widths. */
 export type Layers = readonly Layer[] & { depth?: number; rests?: readonly Rest[] };
 /** Galaxies in the picture: where (cells), how much light, how old they look (0 to 1) and how far off (map widths), five each. */
@@ -143,6 +143,8 @@ export function newCaster(): Caster {
   const [heats, told, seven, seen, by] = [room(256 * 4), room(64), room(8 * 16), room(7 * 16), room(64)];
   /** The heats a picture goes by: read from it, and gone along with softly, so that the light never pumps. */
   let warmth: number[] | null = null;
+  /** So far the scale goes on beyond its own end (doublings); below 0: nothing was seen yet. */
+  let brim = -1;
   const [worth, inked, glow, thick] = [room(256 * 4), room(256 * 4), room(256 * 4), room(2048 * 4)];
   /** Each reading's lists, in a place of its own that only grows: the moment before, the moment after, and in turn. */
   const places = new Map<object, { at: number; bytes: number }>();
@@ -283,8 +285,8 @@ export function newCaster(): Caster {
     const rests = over.rests ?? [];
     let drawn = 0;
     F.fill(0, sized.fine / 4, sized.fine / 4 + w * h * 4);
-    // (Where a picture made at rest has taken over wholly, no point is looked at.)
-    if (!rests.some((rest) => rest.whole && rest.much >= 1)) for (const { shown: one, measure, eye, look, much: own, there: gone } of over) {
+    // (Where a picture made at rest has taken over wholly, no point is looked at; nor beside a woven one: its points would be grain round a window.)
+    if (!rests.some((rest) => (rest.whole && rest.much >= 1) || (rest.woven === true && rest.much > 0.5))) for (const { shown: one, measure, eye, look, much: own, there: gone } of over) {
       const as = (v: number): [number, number] => [-(1 - v) * GREAT, -(1 - v) * GREAT + GREAT];
       // (`own` and `gone` go in as distances so great that they are the same everywhere: `finerAt`'s own easing gives them back.)
       tell([one], w, h, 0, eye, look, 1, [...as(own), ...as(gone)], true, measure);
@@ -314,7 +316,11 @@ export function newCaster(): Caster {
     // (How much of what is seen is woven: the scale goes over with it.)
     const wove = rests.reduce((was, rest) => was + ((rest.woven === true ? 1 : 0) - was) * rest.much, 0);
     const scaled = (from: readonly number[], to: readonly number[]): number => (wove === 0 ? byDepth(from, depth) : byDepth(from, depth) * (1 - wove) + byDepth(to, depth) * wove);
-    last.set([scaled(STRAND.thin, WOVEN.thin), scaled(STRAND.thick, WOVEN.thick), byDepth(STRAND.glow, depth), much, ...(warmth ?? [0, 0, 0]), minute], told / 4);
+    // (Where matter lies thicker than the scale goes, in a great rope or a knot, the scale goes on to there, softly: else all of it would be one white.)
+    const most = rests.reduce((was, rest) => was + ((rest.most ?? 0) - was) * rest.much, 0);
+    const past = Math.max(0, wove * (most - byDepth(WOVEN.thick, depth)));
+    brim = brim < 0 ? past : brim + (past - brim) * 0.08;
+    last.set([scaled(STRAND.thin, WOVEN.thin), scaled(STRAND.thick, WOVEN.thick) + brim, byDepth(STRAND.glow, depth), much, ...(warmth ?? [0, 0, 0]), minute], told / 4);
     last[told / 4 + 11] = scaled(STRAND.gas, WOVEN.gas);
     its.woven(sized.fine, sized.pixels, w, h, told, seven, seen, sized.room);
     const read = [...last.subarray(told / 4 + 8, told / 4 + 11)];

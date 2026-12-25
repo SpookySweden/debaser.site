@@ -1,5 +1,5 @@
 import { laidOut, type Cloth, type Net } from './web-net';
-import { goneAt, holdLeaf, holdNone, join, sharesOf, slicesOf, throwWoven, type Held } from './web-throw';
+import { goneAt, halfOf, holdLeaf, holdNone, join, sharesOf, slicesOf, THROW, throwWoven, type Held } from './web-throw';
 import { newWeaveRoom, type WeaveRoom, type Woven } from './web-weave';
 import { newRoom, type Room } from './web-zoom';
 
@@ -38,8 +38,15 @@ export function toldOf({ right, down, ahead, lens, size, w, h, depth }: View, { 
 export type Seen = { room: Room; /** The net, in the kernel. */ net: number; cloth: Cloth; made: unknown; piece: Piece; view: View; lit: number; far: number };
 export type Weaver = { make?: (cloth: Cloth, room: Room, net: number) => unknown; lay: (seen: Seen) => void };
 export const WEAVER: { now: Weaver } = { now: { lay: (seen) => layThick(seen) } };
-export type StillAsked = { /** The net, told once; a cloth, told once each by a number of its own, and which of them are still wanted. */ net?: Net; cloth?: { id: number; its: Cloth }; live?: readonly number[]; /** A leaf of a patch, woven (`web-loom.ts`); `whole`: that way of it is whole now. */ leaf?: { name: number; wide: number; woven: Woven; way: number; whole: boolean }; /** The pieces are to be drawn of their leaves; how deep each patch lies. */ woven?: readonly number[]; view?: View; /** The cloths in it, the finest first: where it ends the coarser goes on. */ pieces?: readonly Piece[] };
-export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: Float32Array; ms: number } | null {
+export type StillAsked = { /** The net, told once; a cloth, told once each by a number of its own, and which of them are still wanted. */ net?: Net; cloth?: { id: number; its: Cloth }; live?: readonly number[]; /** A leaf of a patch, woven (`web-loom.ts`); `stage`: so far that way of it has come (`web-loom.ts`). */ leaf?: { name: number; wide: number; woven: Woven; way: number; stage: number }; /** The pieces are to be drawn of their leaves; how deep each patch lies. */ woven?: readonly number[]; view?: View; /** The cloths in it, the finest first: where it ends the coarser goes on. */ pieces?: readonly Piece[] };
+/** How thick matter lies in the thickest cells of a picture, but for one in a thousand (doublings over even matter). */
+function thickest(lit: Float32Array): number {
+  const some = new Float32Array(Math.floor(lit.length / 12));
+  for (let i = 0; i < some.length; i += 1) some[i] = lit[i * 12];
+  some.sort();
+  return Math.log2((some[Math.floor(some.length * 0.9991)] ?? 0) + 0.02);
+}
+export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: Float32Array; ms: number; deep?: number; most?: number } | null {
   const leaves = new Map<number, { held: Held; there: boolean[] }>();
   let loose: WeaveRoom | null = null;
   let room: Room | null = null;
@@ -57,22 +64,25 @@ export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: F
       const its = leaves.get(leaf.name) ?? { held: holdNone(leaf.wide), there: [false, false, false] };
       leaves.set(leaf.name, its);
       holdLeaf(its.held, leaf.woven);
-      if (leaf.whole) its.there[leaf.way] = true;
+      its.held.stage[leaf.way] = leaf.stage;
+      its.there[leaf.way] = leaf.stage >= 0;
     }
     if (view !== undefined && woven !== undefined) {
       const t1 = performance.now();
       loose ??= newWeaveRoom(256);
       const into = slicesOf(loose, view.w, view.h);
       const [bright, off] = [new Float32Array(view.w * view.h * 4), new Float32Array(view.w * view.h)];
+      const width = 2 * view.lens * view.size;
+      const deep = 2 * Math.max(THROW.half, ...pieces.map((piece, i) => halfOf((piece.width / width) * (4 >> Math.max(0, Math.min(...(leaves.get(piece.id)?.held.stage.filter((s) => s >= 0) ?? [2]), 2))), goneAt(view.depth, woven[i]))));
       pieces.forEach((piece, i) => {
         const its = leaves.get(piece.id);
         const before = leaves.get(pieces[i + 1]?.id ?? -1);
         if (its !== undefined && before !== undefined && its.held.leaves.some((it) => !it.joined)) join(its.held, before.held);
-        if (its !== undefined) throwWoven(its.held, into, piece, view, goneAt(view.depth, woven[i]), sharesOf(view.ahead, its.there));
+        if (its !== undefined) throwWoven(its.held, into, piece, view, goneAt(view.depth, woven[i]), sharesOf(view.ahead, its.there), deep);
       });
       into.put(bright, off);
       for (let i = 0; i < off.length; i += 1) off[i] = bright[i * 4] > 0 ? off[i] / bright[i * 4] : 0.5;
-      return { lit: bright, far: off, ms: performance.now() - t1 };
+      return { lit: bright, far: off, ms: performance.now() - t1, deep, most: thickest(bright) };
     }
     if (view === undefined || net === 0 || !cloths.has(pieces[0]?.id ?? -1)) return null;
     const t0 = performance.now();

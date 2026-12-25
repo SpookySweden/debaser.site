@@ -21,7 +21,7 @@ export const sizeAt = (depth: number): number => wideOf(depth) / (2 * LENS);
 
 export type Near = { /** Those there, coarse before fine. `age`: 0 to 1, how far it has come; `goes`: another has taken its place. */ patches: { patch: Patch; shown: Shown; drawn: Drawn; age: number; /** The same for its galaxies, which take longer. */ shine: number; goes: boolean; /** How much of it, and of its galaxies, there was when another took its place: from there it goes, and never comes again. */ left: number; dims: number }[]; /** Those to come when their minute does: each goes on where one that is there ends. */ next: Patch[]; /** The page's own galaxies: which they are, and which of them a patch has now. */ names: Map<number, number>; hers: Uint8Array; /** The light they were last shown with. */ lit: Float32Array; /** How much of it the eye let through (`GALAXY.eases`). */ dimmer: number; /** Some of them are still coming up. */ rising: boolean; rest: Resting };
 /** What is known of the pictures made of the cloth: the view last painted, those made (each lies over the one before it), whether one is awaited, and the steps since anything was asked. */
-type Made = { lit: Float32Array; far: Float32Array; patch: Patch; stand: Stand; runs: number; w: number; h: number; lens: number; much: number; fine: number; /** The first, which takes over from the web itself, or one of the same view as the last, only later or finer: it may come slowly. */ slow: boolean; /** Made of the woven leaves: quickly, so many follow one another; `turn`: with so many of them there. */ woven: boolean; turn: number };
+type Made = { lit: Float32Array; far: Float32Array; patch: Patch; stand: Stand; runs: number; w: number; h: number; lens: number; much: number; fine: number; /** The first, which takes over from the web itself, or one of the same view as the last, only later or finer: it may come slowly. */ slow: boolean; /** How deep its layer is, and how thick its thickest (`web-still.ts`). */ deep?: number; most?: number; /** Made of the woven leaves: quickly, so many follow one another; `turn`: with so many of them there. */ woven: boolean; turn: number };
 type Resting = { last: Stand | null; made: Made[]; waits: boolean; since: number; /** How many pictures the helper takes for one, and how the view goes from picture to picture: what one looks at (3), turn, tip, size (on the logarithm). */ took: number; goings: number[]; /** How far the first of them has come: it takes over from the web itself. */ come: number; /** Something still goes over: the next picture is wanted at once. */ goes: boolean };
 export const newNear = (seats: Seats | null = null): Near => ({ patches: [], next: [], names: new Map(seats === null ? [] : [...seats.name].map((name, i): [number, number] => [name, i]).filter(([name]) => name >= 0)), hers: new Uint8Array(seats?.name.length ?? 0), lit: new Float32Array(seats?.name.length ?? 0), dimmer: 1, rising: false, rest: { last: null, made: [], waits: false, since: 0, took: 30, goings: [0, 0, 0, 0, 0, 0], come: 0, goes: false } });
 const NONE = new Float32Array(0);
@@ -172,7 +172,7 @@ function foundIn(made: Made, stand: Stand, w: number, h: number, on: V3): number
   const f = w / 2 / a.lens;
   // (A cell's own way from the eye: so much right, so much down, and ahead.)
   const along = (v: readonly number[]): number[] => [dot(a.right, v) / f, dot(a.down, v) / f, dot(a.ahead, v) - (dot(a.right, v) * w) / 2 / f - (dot(a.down, v) * h) / 2 / f];
-  return [...along(b.ahead), ...along(b.right), ...along(b.down), dot(off, b.right), dot(off, b.down), dot(off, b.ahead), made.w / 2 / made.lens, made.stand.size, LAYER.half * 2 * b.lens * made.stand.size];
+  return [...along(b.ahead), ...along(b.right), ...along(b.down), dot(off, b.right), dot(off, b.down), dot(off, b.ahead), made.w / 2 / made.lens, made.stand.size, (made.deep ?? LAYER.half) * 2 * b.lens * made.stand.size];
 }
 /** Where a view will be so many pictures on. */
 function aheadOf(s: Stand, goings: readonly number[], n: number): Stand {
@@ -247,13 +247,15 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
       const now = rest.last;
       if (made === null || now === null) return;
       const under = rest.made.at(-1);
-      const it: Made = { ...made, patch, stand: to, runs, w: w1, h: h1, lens, much: 1e-6, fine, turn, slow: under === undefined || under.woven !== made.woven || (made.woven && under.turn !== turn) || (!made.woven && (apart(under.stand, to, w, h) < 0.02 && under.patch === patch)) };
+      const it: Made = { ...made, patch, stand: to, runs, lens, much: 1e-6, fine, turn, slow: under === undefined || under.woven !== made.woven || (made.woven && under.turn !== turn) || (!made.woven && (apart(under.stand, to, w, h) < 0.02 && under.patch === patch)) };
       if (!far(to, now, w, h)) rest.made.push(it);
     });
   }
   rest.goes = rest.made.some((it) => it.much < 1);
-  return rest.made.map((it) => ({ lit: it.lit, far: it.far, w: it.w, h: it.h, much: ease(it.much), woven: it.woven, ...carriedTo(it, stand, w, h, minute) }));
+  return rest.made.map((it) => ({ lit: it.lit, far: it.far, w: it.w, h: it.h, much: ease(it.much), woven: it.woven, most: it.most, ...carriedTo(it, stand, w, h, minute) }));
 }
+/** So far from its middle a picture made of the cloth still covers what lies there (shares of it). */
+const CLEAR = { w: 0.449, h: 0.45 };
 /** How a picture is found again from where one stands now, and whether it covers all of the window. */
 function carriedTo(it: Made, stand: Stand, w: number, h: number, minute: number): { by: number[]; whole: boolean } {
   const drift = DRIFTS.get(it.patch) ?? driftOf(it.patch);
@@ -261,7 +263,7 @@ function carriedTo(it: Made, stand: Stand, w: number, h: number, minute: number)
   const whole = [[0, 0], [w, 0], [0, h], [w, h]].every(([x, y]) => {
     const [d, r, s] = [0, 3, 6].map((i) => by[i] * x + by[i + 1] * y + by[i + 2]);
     const off = by[13] - by[11];
-    return Math.abs(((by[9] + (off * r) / d) * by[12]) / by[13]) < it.w / 2 - 22 && Math.abs(((by[10] + (off * s) / d) * by[12]) / by[13]) < it.h / 2 - 12;
+    return Math.abs(((by[9] + (off * r) / d) * by[12]) / by[13]) < it.w * CLEAR.w && Math.abs(((by[10] + (off * s) / d) * by[12]) / by[13]) < it.h * CLEAR.h;
   });
   return { by, whole };
 }

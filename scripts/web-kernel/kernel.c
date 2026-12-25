@@ -284,7 +284,7 @@ OUT void woven(const float *lit, u32 *px, int w, int h, float *p, const float *s
  * `far`: how deep in the layer (0 to 1) each cell's matter lay: first as if it lay in the middle, then where it did: so what is near slides past what is far. Beside it, thinning over its last cells, `lit` stays.
  */
 OUT void over(float *lit, int w, int h, const float *rest, const float *far, int w0, int h0, const float *m, float much) {
-  const v128_t F0 = SPLAT(m[12]), size = SPLAT(m[13]), half = SPLAT(m[14]), hw = SPLAT(w0 * 0.5f), hh = SPLAT(h0 * 0.5f), W0 = SPLAT(w0 - 0.01f), H0 = SPLAT(h0 - 0.01f), none = SPLAT(0), one = SPLAT(1), OX = SPLAT(m[9]), OY = SPLAT(m[10]), OZ = SPLAT(m[11]), wide = wasm_i32x4_splat(w0);
+  const v128_t F0 = SPLAT(m[12]), size = SPLAT(m[13]), half = SPLAT(m[14]), hw = SPLAT(w0 * 0.5f), hh = SPLAT(h0 * 0.5f), W0 = SPLAT(w0 - 0.01f), H0 = SPLAT(h0 - 0.01f), none = SPLAT(0), one = SPLAT(1), OX = SPLAT(m[9]), OY = SPLAT(m[10]), OZ = SPLAT(m[11]), wide = wasm_i32x4_splat(w0); const int softly = w0 < w; /* (One with fewer cells than the window is read between its cells.) */
   for (int y = 0; y < h; y++, lit += w * 4) for (int x = 0; x < w; x += 4) {
     const v128_t X = ADD(SPLAT(x + 0.5f), wasm_f32x4_make(0, 1, 2, 3)); const float Y = y + 0.5f;
     #define WAY(i) ADD(MUL(X, SPLAT(m[i])), SPLAT(m[i + 1] * Y + m[i + 2]))
@@ -295,6 +295,7 @@ OUT void over(float *lit, int w, int h, const float *rest, const float *far, int
     FIND(size, u0, v0) const v128_t in0 = INSIDE(u0, v0); if (!wasm_v128_any_true(in0)) continue; int A[4]; STORE(A, wasm_v128_and(CELL(u0, v0), in0));
     const v128_t deep = ADD(size, MUL(SUB(MUL(wasm_f32x4_make(far[A[0]], far[A[1]], far[A[2]], far[A[3]]), SPLAT(2)), one), half)); FIND(deep, u1, v1) const v128_t in = wasm_v128_and(in0, INSIDE(u1, v1)); if (!wasm_v128_any_true(in)) continue; STORE(A, wasm_v128_and(CELL(u1, v1), in));
     const v128_t near = wasm_f32x4_min(wasm_f32x4_min(u1, SUB(SPLAT(w0), u1)), MUL(SPLAT(1.7778f), wasm_f32x4_min(v1, SUB(SPLAT(h0), v1)))); float part[4]; STORE(part, wasm_v128_and(in, MUL(SPLAT(much), wasm_f32x4_min(one, MUL(near, SPLAT(0.05f))))));
+    if (softly) { float U[4], T[4]; STORE(U, u1); STORE(T, v1); for (int j = 0; j < 4 && x + j < w; j++) if (part[j] > 0) { float fu = U[j] - 0.5f, fv = T[j] - 0.5f; fu = fu < 0 ? 0 : fu > w0 - 1.001f ? w0 - 1.001f : fu; fv = fv < 0 ? 0 : fv > h0 - 1.001f ? h0 - 1.001f : fv; const int a0 = (int)fu, b0 = (int)fv; const float p = fu - a0, q = fv - b0, *c = rest + (b0 * w0 + a0) * 4; float *to = lit + (x + j) * 4; const v128_t a = LOAD(to), it = ADD(MUL(ADD(MUL(LOAD(c), SPLAT(1 - p)), MUL(LOAD(c + 4), SPLAT(p))), SPLAT(1 - q)), MUL(ADD(MUL(LOAD(c + w0 * 4), SPLAT(1 - p)), MUL(LOAD(c + w0 * 4 + 4), SPLAT(p))), SPLAT(q))); STORE(to, ADD(a, MUL(SUB(it, a), SPLAT(part[j])))); } continue; }
     for (int j = 0; j < 4 && x + j < w; j++) if (part[j] > 0) { float *to = lit + (x + j) * 4; const v128_t a = LOAD(to); STORE(to, ADD(a, MUL(SUB(LOAD(rest + A[j] * 4), a), SPLAT(part[j])))); }
   }
 }

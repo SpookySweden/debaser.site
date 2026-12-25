@@ -1,4 +1,4 @@
-import { leavesOf, type Leaf, type V3 } from './web-leaves';
+import { leavesOf, rankOf, type Leaf, type V3 } from './web-leaves';
 import { gather, newWeaveRoom, partsOf, type Ground, type WeaveRoom, type Woven } from './web-weave';
 import type { Law, Low, Run } from './web-zoom';
 
@@ -10,8 +10,8 @@ export type Warp = { /** The patch's own number. */ name: number; ground: Ground
 export type Looked = { depth: number; ahead: readonly number[] };
 /** One leaf asked for: of which patch, square to which way, and which of its list. */
 export type Asks = { name: number; way: number; at: number };
-/** `many`: so many leaves that way of the patch has. `woven`: null where there is no such leaf (any more). */
-export type Told = Asks & { woven: Woven | null; many: number; ms: number };
+/** `many`: so many leaves that way of the patch has. `ranks`: and so many are there up to each rank (`rankOf`). `woven`: null where there is no such leaf (any more). */
+export type Told = Asks & { woven: Woven | null; many: number; ranks: readonly number[]; ms: number };
 /** The finest depth one sees, by how deep one looks. */
 const seenAt = (depth: number): number => Math.max(1, Math.min(5, Math.ceil(depth - 0.5)));
 /** The ways of the leaves, the one squarest to the eye first. */
@@ -24,22 +24,23 @@ export function makeLoom(): { warp: (warp: Warp) => void; next: (asks: Asks) => 
     next: (asks) => {
       const t0 = performance.now();
       const it = [...there.values()].find(({ name }) => name === asks.name);
-      if (it === undefined) return { ...asks, woven: null, many: 0, ms: 0 };
+      if (it === undefined) return { ...asks, woven: null, many: 0, ranks: [], ms: 0 };
       const leaves = (it.ways[asks.way] ??= leavesOf(it.over, it.ground.depth, it.ground.wide, asks.way));
       const many = leaves.length;
-      if (asks.at >= many) return { ...asks, woven: null, many, ms: 0 };
+      const ranks = [0, 1, 2].map((r) => leaves.filter(({ number, stands }) => rankOf(number, stands) <= r).length);
+      if (asks.at >= many) return { ...asks, woven: null, many, ranks, ms: 0 };
       room ??= newWeaveRoom(512);
       const woven = partsOf(room, gather(room, it.ground, leaves[asks.at]), many);
-      return { ...asks, woven, many, ms: performance.now() - t0 };
+      return { ...asks, woven, many, ranks, ms: performance.now() - t0 };
     },
   };
 }
 /** THE PAGE'S LIST: which leaf is woven next, whoever has a hand free, and which ways of which patches are whole. */
-export function makeList(): { patch: (name: number, depth: number) => void; next: (looked: Looked) => Asks | null; told: (told: Told) => /** That way is whole with it. */ boolean } {
-  type Way = { given: number; got: number; many: number | null };
+export function makeList(): { patch: (name: number, depth: number) => void; next: (looked: Looked) => Asks | null; told: (told: Told) => /** How far that way has come with it (the highest rank that is all there; -1: none). */ number } {
+  type Way = { given: number; got: Set<number>; many: number | null };
   const there = new Map<number, { name: number; ways: Way[] }>();
   return {
-    patch: (name, depth) => void there.set(depth, { name, ways: [0, 1, 2].map(() => ({ given: 0, got: 0, many: null })) }),
+    patch: (name, depth) => void there.set(depth, { name, ways: [0, 1, 2].map(() => ({ given: 0, got: new Set(), many: null })) }),
     next: ({ depth, ahead }) => {
       const sees = seenAt(depth);
       for (const [i, way] of waysFor(ahead).entries()) for (const k of i === 0 ? [sees, sees - 1, sees + 1] : [sees, sees - 1]) {
@@ -49,12 +50,15 @@ export function makeList(): { patch: (name: number, depth: number) => void; next
       }
       return null;
     },
-    told: ({ name, way, woven, many }) => {
+    told: ({ name, way, at, woven, ranks, many }) => {
       const its = [...there.values()].find((it) => it.name === name)?.ways[way];
-      if (its === undefined) return false;
+      if (its === undefined) return -1;
       its.many = many;
-      if (woven !== null) its.got += 1;
-      return woven !== null && its.got === many;
+      if (woven !== null) its.got.add(at);
+      let first = 0;
+      while (its.got.has(first)) first += 1;
+      // (A leaf stands for its neighbours only where there are some: two at the least.)
+      return [2, 1, 0].find((rank) => ranks[rank] > 0 && first >= ranks[rank] && (ranks[rank] > 1 || first === many)) ?? -1;
     },
   };
 }

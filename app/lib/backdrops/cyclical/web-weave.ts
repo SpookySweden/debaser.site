@@ -1,4 +1,4 @@
-import { LEAF, roundOf, waysOf, type Leaf, type V3 } from './web-leaves';
+import { LEAF, rankOf, roundOf, waysOf, type Leaf, type V3 } from './web-leaves';
 import { WEAVE_KERNEL } from './web-weave-kernel';
 import { TILE } from './web-zoom-law';
 import { tileAt, type Law, type Low, type Room, type Run } from './web-zoom';
@@ -81,9 +81,9 @@ export function gather(room: WeaveRoom, { law, near, far, gs, middle: mid, wide:
   const { run, take } = room;
   const start = room.mark();
   const F = (): Float32Array => floats(room);
-  const { blocks: which, way, number } = leaf;
+  const { blocks: which, way, number, step: apart } = leaf;
   const [a, b] = waysOf(way);
-  const gap = 1 / LEAF.dots;
+  const gap = apart / LEAF.dots;
   const unit = (c: number): number[] => [0, 1, 2].map((k) => (k === c ? 1 : 0));
   const [E1, E2, E3] = [a, b, way].map((c) => put(room, [...unit(c), 0]));
   // (Counted from the ground's middle, in picture widths: where the leaf's own first dot began.)
@@ -229,7 +229,7 @@ const idsOf = (which: Int32Array): Map<number, number> => {
   return id;
 };
 /** The leaf of the depth before that a leaf begins in, and which of the four it is (0 to 3). */
-export const comesFrom = (number: number): readonly [number, number] => {
+const comesFrom = (number: number): readonly [number, number] => {
   const m = Math.floor((number + 1) / 4);
   return [m, number + 1 - 4 * m];
 };
@@ -252,7 +252,7 @@ const firstOf = (which: Int32Array): readonly [number, number] => {
 /** How a sheet is cut. `boxes`: so many a way over `reach` (picture widths) each way. `cells`: parts to a picture's width, `per`: so many at the most in one of a rope's cells, from three leaves together. `gap`: a galaxy to a cube of even matter so wide (map widths); `stars`: from which depth on they are dealt, and which: those of a `luck` from so much to so much (the brightest have least). A finer depth has all those of the ones before, and its own. */
 export const PARTS = { boxes: 24, reach: 0.8, cells: 380, per: 3, loose: 96, gap: 1 / 2000, stars: [{ depth: 3, luck: [0, 1 / 32] }, { depth: 4, luck: [1 / 32, 1] }] };
 /** A sheet ready to be thrown: eight numbers a part, in boxes, with the balls those lie in; and its galaxies, eight numbers each (`weave.c`). */
-export type Woven = { depth: number; way: number; number: number; /** Where it is counted from, and its picture's width (map widths). */ middle: V3; wide: number; /** Its squares, and the first of them; its dots, if a finer one may set out from it. */ blocks: Int32Array; begins: readonly [number, number]; kept: Int16Array | null; count: number; first: Int32Array; balls: Float32Array; parts: Uint16Array; stars: Float32Array };
+export type Woven = { /** Its rank, for how many leaves it stands and how far apart its dots lie (`web-leaves.ts`). */ rank: number; stands: number; step: number; depth: number; way: number; number: number; /** Where it is counted from, and its picture's width (map widths). */ middle: V3; wide: number; /** Its squares, and the first of them; its dots, if a finer one may set out from it. */ blocks: Int32Array; begins: readonly [number, number]; kept: Int16Array | null; count: number; first: Int32Array; balls: Float32Array; parts: Uint16Array; stars: Float32Array };
 const mixed = (a: number, b: number): number => {
   let t = Math.imul(a ^ (a >>> 15), 1 | a) ^ b;
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
@@ -260,7 +260,7 @@ const mixed = (a: number, b: number): number => {
 };
 const fold = (v: number, n: number): number => ((v % n) + n) % n;
 /** ITS GALAXIES, by the matter and by where on the even beginning they are: the same ones for everybody, from every side, and in the finer depth the same again, dealt out among its four leaves. */
-function starsOf({ leaf: { depth, way, number, blocks: which }, at }: Sheet): Float32Array {
+function starsOf({ leaf: { depth, way, number, blocks: which, step }, at }: Sheet): Float32Array {
   const out: number[] = [];
   const id = idsOf(which);
   const [u1, v1] = firstOf(which);
@@ -270,7 +270,7 @@ function starsOf({ leaf: { depth, way, number, blocks: which }, at }: Sheet): Fl
   };
   for (const { depth: base, luck } of PARTS.stars) {
     if (depth < base) continue;
-    const per = 4 ** (depth - base);
+    const per = 4 ** (depth - base) / step;
     let [m, own, of] = [number, 0, 1];
     for (let k = depth; k > base; k -= 1) {
       const [a, b] = comesFrom(m);
@@ -314,10 +314,10 @@ export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9): Woven {
   const start = room.mark();
   const { boxes, reach, loose } = PARTS;
   const { leaf, at: X, go: V, wide } = sheet;
-  const { blocks: which, way, number, depth } = leaf;
+  const { blocks: which, way, number, depth, step, stands } = leaf;
   const blocks = which.length / 2;
   const n = X.length / 4;
-  const gap = 1 / LEAF.dots;
+  const gap = step / LEAF.dots;
   const cell = (2 * reach) / loose;
   const box = putWhole(room, [loose, loose, loose, 0, 0, 0, 0, 0]);
   floats(room).set([-reach, -reach, -reach, 1 / cell], box / 4 + 4);
@@ -351,7 +351,7 @@ export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9): Woven {
   const out = take((count + 8) * 16);
   run.seated(parts, where, count, all, reach, first, out, balls);
   const { buffer } = room.memory;
-  const made: Woven = { depth, way, number, middle: sheet.middle, wide, blocks: which, begins, kept: depth < 5 ? keptOf(sheet) : null, count, first: new Int32Array(buffer, first, all + 1).slice(), balls: new Float32Array(buffer, balls, all * 8).slice(), parts: new Uint16Array(buffer, out, ((count + 7) & ~3) * 8).slice(), stars: starsOf(sheet) };
+  const made: Woven = { rank: rankOf(number, stands), stands, step, depth, way, number, middle: sheet.middle, wide, blocks: which, begins, kept: depth < 5 ? keptOf(sheet) : null, count, first: new Int32Array(buffer, first, all + 1).slice(), balls: new Float32Array(buffer, balls, all * 8).slice(), parts: new Uint16Array(buffer, out, ((count + 7) & ~3) * 8).slice(), stars: starsOf(sheet) };
   room.back(start);
   return made;
 }

@@ -1,27 +1,28 @@
 import { nearest } from './web-cloth';
 import { LEAF, type V3 } from './web-leaves';
 import type { Piece, View } from './web-still';
-import { comesFrom, floats, KEEPS, newWeaveRoom, PARTS, put, putWhole, type WeaveRoom, type Woven } from './web-weave';
+import { floats, KEEPS, newWeaveRoom, PARTS, put, putWhole, type WeaveRoom, type Woven } from './web-weave';
 
 /**
  * THE WOVEN WEB, a picture of it: the parts of its leaves (`web-weave.ts`) thrown onto the cells, nothing made anew.
  * `half`: how deep in full light, before and behind (picture widths); it dies away over as much again. `slices`: into so many the layer is cut, and light goes by the square of how thick matter lies in each. `shine`: how bright its galaxies are, by depth.
  * `few`: a way's leaves count by this power of how squarely they face the eye, all shares summing to one: along its own plane a leaf would be a false rope. `least`: a smaller share isn't drawn.
- `comes`: between which depths the many faint galaxies come up after the few bright ones.
+ `most`: a leaf is lit as deep as the room it stands for, so one seen from much nearer than its own picture is lit deeper, up to so much: else one would look through between two of them into nothing.
+ * `comes`: between which depths the many faint galaxies come up after the few bright ones.
  * `sets`: past a depth by so much the finer leaves set out from it, and by so much they have arrived: not before their ball nearly fills the picture, or it would be a window in the middle.
  */
-export const THROW = { half: 0.2, slices: 8, shine: [0, 0, 0, 0.45, 0.45, 1.3, 1.3], comes: [3.8, 4.2], few: 10, least: 0.004, sets: [0.5, 1.05] };
+export const THROW = { half: 0.2, most: 0.5, slices: 8, shine: [0, 0, 0, 0.45, 0.45, 1.3, 1.3], comes: [3.8, 4.2], few: 10, least: 0.004, sets: [0.5, 1.05] };
 /** How far the leaves of depth `k` have gone to their own places, seen from `depth`. */
 export function goneAt(depth: number, k: number): number {
   const t = Math.max(0, Math.min(1, (depth - (k - 1 + THROW.sets[0])) / (THROW.sets[1] - THROW.sets[0])));
   return t * t * (3 - 2 * t);
 }
 
-type HeldLeaf = { way: number; number: number; middle: V3; begins: readonly [number, number]; count: number; first: number; balls: number; parts: number; stars: number; many: number; /** It knows where it comes from. */ joined: boolean; /** Its dots, for finer ones, and which of its squares lies where. */ kept: { at: Int16Array; ids: Int32Array; begins: readonly [number, number]; nx: number; ny: number } | null };
+type HeldLeaf = { rank: number; stands: number; step: number; way: number; number: number; middle: V3; begins: readonly [number, number]; count: number; first: number; balls: number; parts: number; stars: number; many: number; /** It knows where it comes from. */ joined: boolean; /** Its dots, for finer ones, and which of its squares lies where. */ kept: { at: Int16Array; ids: Int32Array; begins: readonly [number, number]; nx: number; ny: number } | null };
 /** A patch's leaves as the helper of the pictures holds them, in a kernel of their own. `wide`: its picture's width (map widths). */
-export type Held = { room: WeaveRoom; leaves: HeldLeaf[]; wide: number };
-export const holdNone = (wide: number): Held => ({ room: newWeaveRoom(64), leaves: [], wide });
-export function holdLeaf({ room, leaves }: Held, { way, number, middle, blocks, begins, kept, count, first, balls, parts, stars }: Woven): void {
+export type Held = { room: WeaveRoom; leaves: HeldLeaf[]; wide: number; /** How far each way has come (`rankOf` in `web-leaves.ts`): -1 nothing yet. */ stage: [number, number, number] };
+export const holdNone = (wide: number): Held => ({ room: newWeaveRoom(64), leaves: [], wide, stage: [-1, -1, -1] });
+export function holdLeaf({ room, leaves }: Held, { rank, stands, step, way, number, middle, blocks, begins, kept, count, first, balls, parts, stars }: Woven): void {
   const p = room.take(parts.byteLength + 16);
   new Uint16Array(room.memory.buffer, p, parts.length).set(parts);
   let known: HeldLeaf['kept'] = null;
@@ -35,22 +36,25 @@ export function holdLeaf({ room, leaves }: Held, { way, number, middle, blocks, 
     for (let i = 0; i < blocks.length; i += 2) ids[(blocks[i + 1] - begins[1]) * nx + blocks[i] - begins[0]] = i / 2;
     known = { at: kept, ids, begins, nx, ny };
   }
-  leaves.push({ way, number, middle, begins, count, many: stars.length / 8, first: putWhole(room, first), balls: put(room, balls), parts: p, stars: put(room, stars), joined: false, kept: known });
+  leaves.push({ rank, stands, step, way, number, middle, begins, count, many: stars.length / 8, first: putWhole(room, first), balls: put(room, balls), parts: p, stars: put(room, stars), joined: false, kept: known });
 }
 /** The leaves of a patch told where they come from, as far as the coarser patch has theirs (`web-weave.ts`): so on the way from depth to depth nothing is there twice. */
 export function join({ room, leaves, wide }: Held, before: Held): void {
   for (const leaf of leaves) {
     if (leaf.joined) continue;
-    const from = before.leaves.find((it) => it.way === leaf.way && it.number === comesFrom(leaf.number)[0]);
+    // (Of those there the nearest: it stands for this one's place. And not before they are all there.)
+    if (before.stage[leaf.way] < 1) continue;
+    const from = before.leaves.filter((it) => it.way === leaf.way).reduce<HeldLeaf | undefined>((best, it) => (best === undefined || Math.abs(4 * it.number - leaf.number + 0.5) < Math.abs(4 * best.number - leaf.number + 0.5) ? it : best), undefined);
     if (from === undefined || from.kept === null) continue;
     const { at, ids, begins, nx, ny } = from.kept;
     const start = room.mark();
     const dots = room.take(at.byteLength + 16);
     new Int16Array(room.memory.buffer, dots, at.length).set(at);
     const off = put(room, from.middle.map((v, c) => nearest(v - leaf.middle[c]) / wide));
-    // (Four of its dots to one of those, each in the middle of its own square.)
-    const [u0, v0] = [0, 1].map((c) => (leaf.begins[c] * LEAF.side + 0.5) / 4 - 0.5 - begins[c] * LEAF.side);
-    const its = [dots, putWhole(room, ids), nx, ny, KEEPS, u0, v0, before.wide / wide, off] as const;
+    // (Four of its dots to one of those, if both lie as the depth has them, each in the middle of its own square.)
+    const per = leaf.step / (4 * from.step);
+    const [u0, v0] = [0, 1].map((c) => (leaf.begins[c] * LEAF.side + 0.5) * per - 0.5 - begins[c] * LEAF.side);
+    const its = [dots, putWhole(room, ids), nx, ny, KEEPS, per, u0, v0, before.wide / wide, off] as const;
     const { boxes, reach } = PARTS;
     room.run.joined(leaf.parts, leaf.count, leaf.first, boxes * boxes * boxes, reach, leaf.balls, ...its);
     room.run.joinedstars(leaf.stars, leaf.many, ...its);
@@ -70,8 +74,13 @@ export function sharesOf(ahead: readonly number[], there: readonly boolean[] = [
   const all = own[0] + own[1] + own[2];
   return own.map((v) => (all > 0 ? v / all : 0));
 }
+/** How deep the leaves of a patch are lit, before and behind (picture widths). `zoom`: their own picture's width against this one's. Where they still lie on the coarser ones they are lit as those are. */
+export function halfOf(zoom: number, gone: number): number {
+  const at = (z: number): number => Math.min(THROW.most, THROW.half * Math.max(1, z));
+  return at(4 * zoom) * (1 - gone) + at(zoom) * gone;
+}
 /** Once a picture and patch: its leaves thrown, ADDED to `sliced` (`slicesOf`): so two patches of one picture lie in the same slices. `gone`: how far its parts have gone from the depth before to their own places. */
-export function throwWoven({ room, leaves, wide: P }: Held, into: { room: WeaveRoom; at: number }, piece: Pick<Piece, 'at' | 'ball' | 'middle'>, view: View, gone: number, shares: readonly number[]): void {
+export function throwWoven({ room, leaves, wide: P, stage }: Held, into: { room: WeaveRoom; at: number }, piece: Pick<Piece, 'at' | 'ball' | 'middle'>, view: View, gone: number, shares: readonly number[], /** The slices reach so far (picture widths). */ reaches = 2 * THROW.half): void {
   const { run, take } = room;
   const start = room.mark();
   const { w, h, right, down, ahead, lens, size, depth } = view;
@@ -79,28 +88,34 @@ export function throwWoven({ room, leaves, wide: P }: Held, into: { room: WeaveR
   const zoom = P / width;
   const off = (v: V3 | readonly number[]): number => -(v[0] * piece.at[0] + v[1] * piece.at[1] + v[2] * piece.at[2]) / width;
   const e = take(112);
-  const { half, slices } = THROW;
+  const { slices } = THROW;
   const words = (w * h + 1) * 4 * slices;
   const own = room === into.room;
   const lit = own ? into.at : take(words * 4);
   if (!own) floats(room).fill(0, lit / 4, lit / 4 + words);
-  // (Even matter weighs 1 in a cell: a leaf stands for a layer a quarter of its own picture thick, and what is lit is one and a half times twice `half` deep.)
-  const gain = (zoom * zoom * zoom) / LEAF.per / (3 * half);
   const d = Math.max(1, Math.min(THROW.shine.length - 1.001, depth));
   const k = Math.floor(d);
   const shine = THROW.shine[k] + (THROW.shine[k + 1] - THROW.shine[k]) * (d - k);
   const { boxes, reach } = PARTS;
   // (So near that its parts lie farther apart than the cells. And the brightest galaxies are seen from farthest: five doublings of them come between the two depths.)
-  const soft = Math.min(3, Math.floor(((zoom * w) / PARTS.cells) * 0.62));
+  // (In a picture of fewer cells every part is laid softly, for in a hollow they lie farther apart still.)
+  const soft = view.fine === 0 ? 1 : Math.min(3, Math.floor(((zoom * w) / PARTS.cells) * 0.62));
+  // (In a picture of fewer cells each would light a whole patch: there all are fainter.)
+  const thin = Math.min(1, (w / (1.12 * 384)) * (w / (1.12 * 384)));
   const [low, high] = THROW.comes;
   const upto = depth >= high ? 1e9 : Math.exp(-3.4657 * ((high - depth) / (high - low)));
   for (const leaf of leaves) {
     const share = shares[leaf.way];
-    if (share < THROW.least) continue;
+    if (share < THROW.least || leaf.rank > stage[leaf.way]) continue;
     const went = leaf.joined ? gone : 1;
-    floats(room).set([...right.map((v) => v * zoom), off(right), ...down.map((v) => v * zoom), off(down), ...ahead.map((v) => v * zoom), off(ahead) - size / width, size / width, w / 2, h / 2, w, half, gain * share, piece.ball / P, slices, went, soft, ...piece.middle.map((v) => v / P)], e / 4);
+    // (Even matter weighs 1 in a cell: a leaf stands for a layer a quarter of its own picture thick, or for as many of those as aren't there yet, and what is lit is one and a half times twice `half` deep.)
+    const more = 4 >> stage[leaf.way];
+    const stands = more * leaf.stands;
+    const half = halfOf(zoom * more, went);
+    const gain = (zoom * zoom * zoom * stands) / LEAF.per / (3 * half);
+    floats(room).set([...right.map((v) => v * zoom), off(right), ...down.map((v) => v * zoom), off(down), ...ahead.map((v) => v * zoom), off(ahead) - size / width, size / width, w / 2, h / 2, w, half, gain * share, piece.ball / P, slices, went, soft, ...piece.middle.map((v) => v / P), reaches], e / 4);
     run.glided(leaf.parts, leaf.count, leaf.first, leaf.balls, boxes * boxes * boxes, reach, e, w, h, lit);
-    if (leaf.many > 0 && shine > 0) run.starred(leaf.stars, leaf.many, e, shine * share, upto, w, h, lit);
+    if (leaf.many > 0 && shine > 0) run.starred(leaf.stars, leaf.many, e, shine * share * thin, upto, w, h, lit);
   }
   if (!own) {
     const [from, to] = [floats(room), floats(into.room)];
