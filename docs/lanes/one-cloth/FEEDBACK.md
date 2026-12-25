@@ -1,5 +1,11 @@
 # 15:26Z, 25 December: the join, in numbers
 
+# 20:41Z, 25 December: ride 4: 25 rolls in a row as they shall be; what is left is one seam
+`docs/lanes/journey/rides/2026-12-25-2004/strip-1.png` on `claude/journey-4`: rolls 5 to 29, gold to the end: superb. **Left, and yours now, since the way to one galaxy has said READY and ended:**
+1. **Rolls 30 to 32, 25 to 16 million light-years wide:** the threads swell to thick yellow tubes over the whole picture (31), and in the next roll all of it is gone and another web is there, dark and a minute late (32). The threads must not grow with the picture: one gets finer ones as one comes nearer; and the web about the galaxy has to stand there while yours still does, asked for at some 60 million.
+2. **Rolls 3 and 4:** the map still comes up as an oblong patch in the middle.
+3. Roll 0, the whole in the dark: a third larger and brighter.
+
 ## 25 December, 20:08Z: CLOTH FILM 68b9522ee: right; it has gone to the owner (coordinator)
 Every point on its strand, over the whole picture, out and in. **One half second is left,** in the great roll outward from the map (4.0 to 4.6 s, and again at 35 s): the cloth frays into brown broken bits before the next one stands: in three pictures the strands are torn into crumbs of the old web's rows, and the ground goes brown. Rolls inward don't do it. By the look the old cloth is drawn smaller than its own dots, so several rows fall into one cell: let it be laid by its light and not by its last dot, or let the next one come in sooner. Do that before the one in twenty, if it's no more than an hour.
 
