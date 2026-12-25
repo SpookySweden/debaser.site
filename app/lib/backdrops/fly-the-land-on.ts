@@ -206,7 +206,7 @@ export const before = (view: Pick<GlobeView, 'cx' | 'cy' | 'r' | 'away' | 'lx' |
   return fromDisc(view.cx, view.cy, view.r, view.away, T, sun);
 };
 /** The suns and the night's lights of a view, in the land's own frame. `sun`: its first one there. */
-export function lightsIn(view: Pick<GlobeView, 'spin' | 'tilt' | 'frame' | 'second' | 'nightLights'>, sun: Three, Q: Turn): Lights {
+export function lightsIn(view: Pick<GlobeView, 'spin' | 'tilt' | 'frame' | 'second' | 'nightLights' | 'nightFrom'>, sun: Three, Q: Turn): Lights {
   const M = view.frame ?? globeFrame(view.spin, view.tilt, own); return lightsOf(view, sun, (x, y, z) => turned(Q, M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z));
 }
 
