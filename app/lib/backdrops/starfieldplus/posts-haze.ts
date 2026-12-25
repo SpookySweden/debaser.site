@@ -21,16 +21,23 @@ export const LOOK = { on: true, dust: [0.7, 1.55] as Two, lumps: [0.6, 1] as Two
  * ...with GALAXY ARMS (`arms.ts`), where clouds with an edge and suns stand in it: the march is what lies far behind them, darker between the arms; for a galaxy with all its young suns and for one with none, and between the two by how many it has left.
  */
 export const LOOK_ARMS = {
-  young: { dust: [0.5, 1.3] as Two, old: [0.27, 0.02] as Two, cold: [0.55, 0.3] as Two, toe: [0, 0.9] as Two, young: [0, 0.1] as Two, births: [0, 0.06] as Two, blue: [1.3, 3.5] as Two, heart: 0.15 },
-  old: { dust: [0.7, 1.9] as Two, old: [0.27, 0.16] as Two, cold: [0.3, 0.1] as Two, toe: [0, 0.45] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 0.8] as Two, heart: 0.12 },
+  young: { dust: [0.5, 1.3] as Two, old: [0.27, 0.02] as Two, cold: [0.55, 0.3] as Two, toe: [0, 0.9] as Two, young: [0, 0.1] as Two, births: [0, 0.06] as Two, blue: [1.3, 3.5] as Two, heart: [0.75, 0.15] as Two },
+  old: { dust: [0.7, 1.9] as Two, old: [0.27, 0.16] as Two, cold: [0.3, 0.1] as Two, toe: [0, 0.45] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 0.8] as Two, heart: [0.75, 0.12] as Two },
 };
+/** From so high over the disc (radii) to so little. */
+const HEART_HIGH = [0.3, 0.03] as const;
 /** What the march looks like in a galaxy with so many young suns left. */
-function lookNow(young: number): Omit<typeof LOOK, 'on'> {
+function lookNow(young: number, high: number): Omit<typeof LOOK, 'on'> {
   if (!ARMS.on) return LOOK;
   const [a, b] = [LOOK_ARMS.old, LOOK_ARMS.young];
   const t = Math.min(1, young);
+  // (The heart's glow by how high over the disc one is: from above a gold ball, from among the arms a small crowd of suns. In steps of a fiftieth, for its table is made anew.)
+  const down = Math.round(50 * Math.max(0, Math.min(1, Math.log(HEART_HIGH[0] / Math.max(1e-4, high)) / Math.log(HEART_HIGH[0] / HEART_HIGH[1])))) / 50;
   const mid = (p: Two, q: Two): Two => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-  return { ...LOOK, dust: mid(a.dust, b.dust), old: mid(a.old, b.old), cold: mid(a.cold, b.cold), toe: mid(a.toe, b.toe), young: mid(a.young, b.young), births: mid(a.births, b.births), blue: mid(a.blue, b.blue), heart: a.heart + (b.heart - a.heart) * t };
+  // (...and the old suns' light between the arms goes the same way, in the first half of it.)
+  const [much, least] = mid(a.old, b.old);
+  const glows = much * (least / much) ** Math.min(1, 1.7 * down + 0.12);
+  return { ...LOOK, dust: mid(a.dust, b.dust), old: [mid(a.old, b.old)[0], glows], cold: mid(a.cold, b.cold), toe: mid(a.toe, b.toe), young: mid(a.young, b.young), births: mid(a.births, b.births), blue: mid(a.blue, b.blue), heart: mid(a.heart, b.heart)[0] * (mid(a.heart, b.heart)[1] / mid(a.heart, b.heart)[0]) ** down };
 }
 let kernel: Kernel | null | undefined;
 let opened: ArrayBuffer | null = null;
@@ -210,7 +217,7 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
     rooms = { many: W * H, cells: w * h };
     turns = 0;
   }
-  const LOOKS = lookNow(inside.young);
+  const LOOKS = lookNow(inside.young, Math.abs(camera.y / unit));
   const { buffer } = k.memory;
   if (opened !== buffer) {
     opened = buffer;

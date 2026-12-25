@@ -22,8 +22,8 @@ export function cloudKernel(): Kernel | null {
   return kernel;
 }
 
-/** How many there are in a galaxy with all its gas and young suns; how tall they stand; how bright the lit ones are; how large the great folds are drawn; from how large on (dots, half its length) one is asked every fourth dot, and every second. */
-export const CLOUDS = { dark: 620, lit: 190, tall: 1, light: 0.75, folds: 1.7, every: [150, 48] as [number, number], /** The dear truth (the checks): this many dots of the picture are one real one. */ fine: 1, /** How much coarser the folds are read than the dots are. */ soft: 1, always: false };
+/** How many there are in a galaxy with all its gas and young suns; how tall they stand; how bright the lit ones are; how large the great folds are drawn; from how large on (dots, half its length) one is asked every fourth dot, and every second; how much the smallest folds, seen from near by, tear it (`small`). */
+export const CLOUDS = { dark: 620, lit: 190, tall: 1, light: 0.7, folds: 1.7, small: 0.6, every: [150, 48] as [number, number], /** The dear truth (the checks): this many dots of the picture are one real one. */ fine: 1, /** How much coarser the folds are read than the dots are. */ soft: 1, always: false };
 /** Numbers a cloud, as the kernel reads them. */
 const EACH = 16;
 type Dealt = { readonly list: Float32Array; readonly many: number };
@@ -148,7 +148,7 @@ export function cloudsOnly(k: Kernel, w: number, h: number, camera: Camera, unit
   const by = 1 / camera.focal;
   const P = new Float32Array(k.memory.buffer, k.at(0), 32);
   P.set([camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx * by, camera.ry * by, camera.rz * by, camera.ux * by, camera.uy * by, camera.uz * by, share, CLOUDS.light, CLOUDS.fine, CLOUDS.folds]);
-  P.set([CLOUDS.always ? 1 : 4, 0, CLOUDS.soft, CLOUDS.every[0], CLOUDS.every[1]], 25);
+  P.set([CLOUDS.always ? 1 : 4, 0, CLOUDS.soft, CLOUDS.every[0], CLOUDS.every[1], CLOUDS.small], 25);
   k.clouds(w, h, clouds.many);
   return true;
 }
