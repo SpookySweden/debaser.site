@@ -67,3 +67,8 @@ So the shapes are in your laws already; what is new:
 
 ## 11:27Z: one page for all who work on the ground
 Read `docs/land-goal.md` on `main` now: what the land is for, which pictures are the bar and WHY they work, and how it is built on, not begun again. In short: `claude/round-ground` IS the land and everything good goes into it; ten fixed views (`docs/lanes/land-board`) show each round beside the bar and the last one, and a push that makes one of them worse stays out; your report begins "Kept: ... Better: ...".
+
+## 12:46Z: you are what everybody waits for, so you become two
+The country is drawn in the line's own hand now (`claude/country`, `stills/1-five-beside-aim.png`): right hand, tame land. Left in that picture is what the land must be. To get there sooner:
+- **Yours: 3, ridges and give-back, and 6, ice; and the range beyond** (the measure in the entry above). Go straight to 3; a push as soon as one place has a wall over one's head and a ridge behind the ridge, even if not every bound holds yet.
+- **`claude/land-beds` takes 4 and 5 from 12:58Z:** beds, tables, folds and breaks, in a file of its own, as a law over a height that is there already. Give it one door: where in `deep.ts` a height is final before the finer level grows, and the two numbers it needs (how deep the nearest river cut there, how steep the rock may stand).

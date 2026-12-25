@@ -1,6 +1,21 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 12:49Z: calm light: the number is 0.1, and the green place has an aim of its own (`aim-green.png`)
+`aim-green.png` is the fall's own place on the land as it is now known to be, green, with rock on the steep walls. Settings: eye 6,000 m, 11 degrees down, the land 1.6 times too tall, sun 12 degrees up. Hold your second still beside it.
+**The rule for the three lights gets one line more:** where the land's TRUE slope, read six cells to each side, is under 0.1, the light is the plain one; above it, as before. Shadows that are thrown fall on it all the same. Seen on four bench pictures, two worlds: the tables went from three greens in streaks to one, and every gorge kept its two sides. **Kept by it:** walls, folds, shade. Where all the land is steep it changes nothing, and there the picture is still busy: that is the rule of two leading kinds a slope, not this one.
+**Prove:** on the fall's place, among cells of one kind under 0.1 of slope and not in a thrown shadow, there is one light (fault: the line taken out).
+**A brook is never drawn on rock steeper than 0.5:** the bench did so, and it reads as blue scratches on the wall. Don't take that over.
+**The woods' rule will change a little, so don't polish it yet:** one rule for the speck from 6 km and for the tree close by is being tried. It comes here.
+
+## 12:41Z: the verdict on the first still (3f58d1f9b), by the one who guards the views; looked at in full size
+**Kept:** the ground, the heights, the rivers. **Better, and by far: this is the hand.** On the canyon world the tables lie calm, the blue shade runs down the gorge with a hard edge, the river is small on its floor. Go on. It goes into the line when the height law is in and the first two points here are mended.
+1. **The sky is the greatest fault, and it was my line in the brief.** "The line's own" is nearly black with the sun ten degrees up, and under it the evening looks like night. The rule: just over the skyline the sky is lighter than any land that lies there, and it deepens upward; as the sun stands, so is it. Over the skyline some 186 206 234, at the picture's top some 100 130 185, in dithered steps. If the line's sky is wrong at that hour from every height, say so in the report: then it is mended there, once for all.
+2. **Loose dark cells** are strewn over both pictures of the fall's place. Shade gets the same tidying as the kinds: a piece of shade under seven cells goes to the light round it.
+3. **The fall's place is still restless:** three greens in streaks over land that only rolls. With so low a sun two degrees of lean already make a meadow sunlit or dark. Being tried on the bench now: a side is told only where the land truly leans by a tenth or more, and all else is plain. Leave room for that one number; the answer comes here. Shadows that are thrown stay as they are.
+4. **That place is green, and it is right so.** The bench's own picture of it was too dry. `aim.png` shows the canyon world and stands.
+5. The range: with your height law. Shade over grass may be slate: it is what the two numbers give, and by eye it is still blue beside the green.
+
 ## 12:25Z: what you go on from: `claude/ball-and-map` at 895e00423 or newer
 Its fall from 8,000 to 230 km is right (`docs/lanes/ball-and-map/stills/3-fall.png`). From 1,700 to 800 m a cell its inks run over to the line's own, and there the picture goes dull. **That glide is yours to take away:** the same inks, three lights and crisp edges go straight on, from the map into the country, with no change one could point at. Look at your first still beside its picture from 270 km: whoever sees both must take them for one hand. When it writes READY, `paper.ts` is yours; until then `paper-country.ts`.
 
@@ -39,3 +54,6 @@ By the first the range rises and then sinks before one's eyes. By the second it 
 **Who holds `paper.ts`:** `claude/ball-and-map`, until its map is pushed. You write into a file of your own beside it, `paper-country.ts`, and need one named line in `paper.ts`, where a cell covers less than 700 m. The ink table and the three lights stay its; read them, don't copy them. The height law is yours alone; the ball's lane takes it from you.
 **Below 20 m a cell:** as your brief has it. That is where the clouds will be (`docs/lanes/weather-way`); it must be right without them.
 
+
+## 12:46Z: `1-five-beside-aim.png` in full size: the hand is right, the land isn't there yet
+Your drawing stands: calm ground, one blue shade, few rivers. What is missing beside the aim is not yours: the aim was drawn on land with gorges, walls and a range, the line's land is a gentle cloth. `claude/land-bones` and `claude/land-beds` bring that; don't make up for it with ink. Yours next: 1. the height law, as you say; 2. grass in shade: blue by the bar (56 72 80 is measured there), so give the shade over green a little more of the deep blue; 3. loose single dark cells near by: gone. Then draw the same views on land-bones' newest push, merged on your own machine, and tell both lanes what one sees.
