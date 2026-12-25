@@ -1501,7 +1501,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       river[c] = 1;
       if (low >= h[c]) continue;
       sunk[c] = low;
-      line[c] = h[c] - sinks(h[c] - low, cell);
+      line[c] = h[c] - sinks(h[c] - low, cell, dryAt(c));
     }
     // (What ends at ice ends before it: that stands higher.)
     const way = new Int32Array(N * N).fill(-1);

@@ -9,10 +9,11 @@
 import { facePoint } from '../tiles';
 import type { World } from '../planet';
 import { BAND, CORE, EDGE, KEEPS, SIZE, WHO, whereIs, whoAt } from './ball';
-import { DX, DY, clamp, read } from './grid';
+import { ARRIVES } from './bones-switch';
+import { DX, DY, clamp, read, smooth } from './grid';
 import { LAKE, lakeAt, type Lakes } from './lakes';
 
-export { GROWN } from './bones-switch';
+export { ARRIVES, GROWN } from './bones-switch';
 
 const RADIUS = 6_371_000;
 /** How steeply a river with a square km of full rain falls (metres a metre). */
@@ -27,8 +28,24 @@ export function gradeOf(water: number): number {
 const HEALS = 0.25;
 /** The ground between two rivers holds itself up only so steeply: a level's rivers lie no deeper under its land than this share of a sample (they run some two samples apart; what they would cut beyond it floats up with the land). */
 const HOLDS = 0.18;
-/** How deep a river lies in the end that would cut so deep, at a level whose samples are so wide. */
-export const sinks = (cut: number, cell: number): number => (cut <= 0 ? 0 : cut / (1 + cut / (HOLDS * cell)));
+/** Half of what the ground between two rivers holds across a sample, wet land's soil and dry land's rock: no river lies deeper under its land than this share of a sample. */
+const HOLDS_WET = 0.22;
+const HOLDS_DRY = 0.4;
+/** How dry a land is, 0 to 1, by one count of water: what falls (0 to 1) against what the warmth there could drink (degrees at the place's own height). */
+export function dryBy(rain: number, warmth: number): number {
+  const t = warmth < 3 ? 3 : warmth > 30 ? 30 : warmth;
+  const falls = (2.9 * Math.max(0, rain)) / (0.3 + 0.05 * t);
+  return smooth(0.46, 0.38, falls / (1 + falls));
+}
+/** How deep a river lies in the end that would cut so deep, at a level whose samples are so wide: all of it while it is far from the bound, never over it. */
+export function sinks(cut: number, cell: number, dry = 0): number {
+  if (cut <= 0) return 0;
+  const soft = cut / (1 + cut / (HOLDS * cell));
+  if (!ARRIVES.on) return soft;
+  const r = cut / ((HOLDS_WET + (HOLDS_DRY - HOLDS_WET) * dry) * cell);
+  const whole = cut / Math.sqrt(1 + r * r);
+  return ARRIVES.wet ? whole : soft + (whole - soft) * dry;
+}
 /** A cut is what stands over a river before the land lies back: so much of what the samples beside it stand higher; and its sides stand so steeply on the whole. Both measured on grown land (`Temp/land-bones/cuts.cjs`). */
 const WALL = 0.35;
 export const LEANS = 0.27;
@@ -280,7 +297,7 @@ export function nextOf(rec: Uint8Array): Int32Array {
 const HOLLOW = 200;
 
 /** COUNTRY as the ladder reads it: its rivers' lines laid as deep as they lie, its heights the means with the cuts in them (`h` is changed). `handed`: from how much water on a sample is a river that is handed down; `ice`: whether a body of ice lies there, under which one ends. */
-export function boned(name: number, h: Float32Array, water: Float32Array, rec: Uint8Array, sunk: Float32Array, handed: (k: number) => number, ice: (k: number) => boolean): { line: Float32Array; deep: Uint16Array } {
+export function boned(name: number, h: Float32Array, water: Float32Array, rec: Uint8Array, sunk: Float32Array, handed: (k: number) => number, ice: (k: number) => boolean, dry: (k: number) => number = () => 0): { line: Float32Array; deep: Uint16Array } {
   const cells = KEEPS * KEEPS;
   const cell = SIZE[whereIs(name).l] * RADIUS;
   const line = h.slice();
@@ -291,7 +308,7 @@ export function boned(name: number, h: Float32Array, water: Float32Array, rec: U
     if (!shore) free[k] = 1;
     if (h[k] <= 0 || water[k] < handed(k) * 0.95) continue;
     river[k] = shore ? 3 : 1;
-    line[k] = Math.max(0.02, h[k] - sinks(cutOf(sunk[k]), cell));
+    line[k] = Math.max(0.02, h[k] - sinks(cutOf(sunk[k]), cell, dry(k)));
   }
   const to = nextOf(rec);
   const run = runOf(to);
@@ -317,7 +334,7 @@ const DEWS = 0.08;
 const ICES = 0.012;
 const SKY_STEP = 8;
 /** COUNTRY AND REGION WITH THEIR BONES, laid once, by whoever grows the piece, and kept in it: so the ladder that grows finer land from it, and the door by which everybody else asks for a height (`ground.ts`), have the same land. `h` metres (changed), `water` square metres times rain. */
-export function bonesIn(name: number, h: Float32Array, water: Float32Array, rec: Uint8Array, sunk: Float32Array, wet: Float32Array, ice: Float32Array | null): { bone: Float32Array; boneLine: Float32Array; boneDeep: Uint16Array } {
+export function bonesIn(name: number, h: Float32Array, water: Float32Array, rec: Uint8Array, sunk: Float32Array, wet: Float32Array, heat: Float32Array, ice: Float32Array | null): { bone: Float32Array; boneLine: Float32Array; boneDeep: Uint16Array } {
   const o = whereIs(name);
   const s = SIZE[o.l] * RADIUS;
   const oneAt = (k: number): number => {
@@ -328,7 +345,8 @@ export function bonesIn(name: number, h: Float32Array, water: Float32Array, rec:
     const m = 1 + a * a + b * b;
     return ((s * s) / (m * Math.sqrt(m))) * (DEWS + read(wet, KEEPS / SKY_STEP + 1, x / SKY_STEP, y / SKY_STEP));
   };
-  const { line, deep } = boned(name, h, water, rec, sunk, (k) => HANDS * oneAt(k), (k) => ice !== null && ice[k] > ICES);
+  const sky = (g: Float32Array, k: number): number => read(g, KEEPS / SKY_STEP + 1, (k % KEEPS) / SKY_STEP, Math.floor(k / KEEPS) / SKY_STEP);
+  const { line, deep } = boned(name, h, water, rec, sunk, (k) => HANDS * oneAt(k), (k) => ice !== null && ice[k] > ICES, (k) => dryBy(sky(wet, k), sky(heat, k) - (6.5 * Math.max(0, h[k])) / 1000));
   return { bone: h, boneLine: line, boneDeep: deep };
 }
 /** How deep a bed lies in its cut (decimetres), by the samples to both sides of it. */

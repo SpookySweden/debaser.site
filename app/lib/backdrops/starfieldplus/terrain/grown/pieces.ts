@@ -617,7 +617,7 @@ export function* pieceSteps(land: Land, name: number): Generator<undefined, Piec
     }
     p.sunk = sunkOf(w, world.lakes, name, tall, water, p.rec, p.ice ?? null, l === 1 ? null : kept);
     yield;
-    Object.assign(p, bonesIn(name, tall, water, p.rec, p.sunk, p.wet, p.ice ?? null));
+    Object.assign(p, bonesIn(name, tall, water, p.rec, p.sunk, p.wet, p.heat, p.ice ?? null));
   }
   land.spare.push(work);
   kept.set(name, p);
