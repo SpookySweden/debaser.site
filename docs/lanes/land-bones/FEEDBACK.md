@@ -1,6 +1,10 @@
 # Feedback
 Newest first.
 
+## 25 December, 17:39Z: DECIDED after the trial of 17:38Z: the new `sinks` in dry land, now; in wet land when its slopes are understood
+I looked at the eight pictures: more mountain on the right, and grey steep walls where green should be. So: **`claude/bones-bound` (e35d71735, `ARRIVES.wet` off) is the land's bones from now on;** whoever goes on, goes on there, and bones day takes it from there. That tops of three degrees weren't asked of you any more is void: with the whole cut the town has 3.1, the bar's own figure. They are worth having.
+**What stands between: wet slopes too steep** (over 0.56 in 14 of 100 within 20 km, 7 with the old). The guess to try first: a finer level must MEAN what the coarser says; where the coarse land promises more height over the river than wet ground can hold, the finer one has no choice but to stand up steep. Then it is mended above and not below: **no level's own mean may lie higher over its river's line than half the slope that ground holds, times its sample;** what that takes away is given back over 25 km, as what a river takes is. Count at the town: over 0.56, calm, the range, with `wet` on. If the range stays over 2.5 and the steep ground goes under 5, switch it on.
+
 ## 25 December, 17:38Z: `sinks` tried on your code, rain and seas. Your land was cut already; the ice had hidden it. And a correction of mine
 Branch `claude/bones-bound` (from your 7208c5bbb), `Temp/land-bones/arrives.cjs` and `tops.cjs`. Rims: the ground 4 km round the great river, over its line, middle / highest. All at 97 m a sample.
 | | no bones | your `sinks` | new in dry land alone | new everywhere |
