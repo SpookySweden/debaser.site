@@ -1,19 +1,19 @@
 # THE LINE: report, and what waits
 Newest join first. "Same" for a view means: no cell differs by more than 6 of 255 from the round before, and looked at in full size. Boards: `boards/`.
 
-**THIS BRANCH ISN'T THE LINE.** `claude/the-line-waiting` is the line of 17:13Z (section 13, e44bbe57c) with the country 16 (98fa0eee1) and the bones (switched off) over it. It waits for the line to open.
+**THIS BRANCH ISN'T THE LINE.** `claude/the-line-waiting` is the line of 18:28Z (section 14, 445adec1a) with the country 17 (e6582cd78) and the bones (switched off) over it. **No view is worse any more: the country is ready to join by its picture; it waits for its price.** Please time `COUNTRY_ON` true against false.
 
-**The ten views with the country 16** (`boards/waits-country/country-16-from-afar.png`, `-from-near.png`: left the line, right with it), looked at in full size:
+**The ten views with the country 17** (`boards/waits-country/country-17-*.png`: left the line, right with it), looked at in full size:
 | View | |
 |---|---|
 | ball, map | the same |
 | coast | better: a pale shore, the rivers told |
-| 15 km | **even.** Better: bright, crisp, folds with a light side over the left half, wood along the streams. **Still lost:** the front third is one flat green where the line shows each side stream's valley, and in the woods at the right small scraps lie about. As a whole no longer worse, by my eye; whoever plans the line may see it otherwise |
-| 3 km | better: the gorge has a lit side with rock and a blue one; fewer folds in the plain |
+| 15 km | **better, mended:** every stream lies in a valley with a light side and a dark one, to the front edge; the woods keep to the valleys. Small scraps of wood at the right are left |
+| 3 km | better: the gorge has a lit side with rock and a blue one; folds in the far plain; the near right is still rather flat |
 | 700 m | better; the near wood is speckled till the crowns come |
 | 160 m | better: one meadow, one river, the rock one face |
 | 17 m | better: rock and sky |
-| bank, river | the same but for the fresh land's own throws of the dice (flowers and stones lie elsewhere) |
+| bank, river | the same but for the fresh land's own throws of the dice (this copy is drawn over the fresh land, the left over the older: flowers and stones lie elsewhere) |
 
 **What must come along before it can join:** `check-choose-land`, whose frozen old way and packed land know neither the height law nor the country's inks. **Not joined yet in what one sees:** a raised rock and its lake in the country's own drawing.
 
