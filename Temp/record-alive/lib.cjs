@@ -1,5 +1,7 @@
 const X = require('../metre/lib.cjs'), path = require('node:path'), fs = require('node:fs'), B = require('./below.cjs');
-let L = null; const open = () => (L ??= X.open()), get = (n) => open().get(path.join(L.bench.TERRAIN, 'grown', `${n}.ts`));
+/** ABOVE_PLANT='grown/record-above.ts=/tmp/x.ts': a file read in another's place, for the check's planted faults (put in in memory; what it imports is still the real folder's). */
+function planted() { const p = process.env.ABOVE_PLANT; if (!p) return X.open(); const loader = require('../terrain-bake2/loader.cjs'), make = loader.makeLoader, [file, by] = p.split('='); loader.makeLoader = (o) => make({ ...o, [path.join(loader.TERRAIN, file)]: by }); try { return X.open(); } finally { loader.makeLoader = make; } }
+let L = null; const open = () => (L ??= planted()), get = (n) => open().get(path.join(L.bench.TERRAIN, 'grown', `${n}.ts`));
 const floats = (f) => { const b = fs.readFileSync(f); return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
 const sums = (name) => [0, 1, 2, 3, 4, 5].map((f) => floats(path.join(B.dirOf(name), `ball-${f}.sum`)));
 const lows = (name) => fs.readFileSync(path.join(B.dirOf(name), 'low.bin'));
