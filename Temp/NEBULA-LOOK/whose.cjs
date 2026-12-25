@@ -12,6 +12,8 @@ const dir = path.join(__dirname, '..', '..', 'app', 'lib', 'backdrops', 'starfie
 for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.ts'))) { let m; try { m = L.of(`starfieldplus/${f.replace('.ts', '')}`); } catch { continue; } for (const name of Object.keys(m)) if (typeof m[name] === 'function' && /^(draw|lay|bloomDraw|put|blit|glow|paint|shine)/.test(name)) all.push([`${f.replace('.ts', '')}.${name}`, m, name]); }
 const top = Math.round(h * 0.36);
 for (let r = 1; r <= Math.max(...at); r += 1) {
+  // (The pointer on the heart, wherever it is now: so the wheel goes there.)
+  if (opt.at === undefined && p.sky.visit?.heart === undefined) { const c = K.heartCell(p); if (c.ahead) p.env.pointer = { x: Math.max(1, Math.min(w - 2, Math.round(c.x))), y: Math.max(1, Math.min(h - 2, Math.round(c.y))), down: false }; }
   p.act('wheel-in'); for (let k = 0; k < 6; k += 1) p.step(1);
   if (!at.includes(r)) continue;
   for (let k = 0; k < 40; k += 1) p.step(1);
@@ -26,7 +28,7 @@ for (let r = 1; r <= Math.max(...at); r += 1) {
     let n = 0; for (let i = 0; i < w * top; i += 1) n += Number(px[i] !== whole[i]);
     if (n > own * 2 + 60) { bands.push(px.slice(0, w * top)); said.push(`${bands.length - 1} ${label} (${n} cells)`); }
   }
-  console.log(`WHOSE roll ${r}: zoom ${v?.shown?.toFixed(1)}, at the heart ${v?.heart !== undefined || v?.spot !== undefined}, by itself ${own} cells change; ${said.join('; ')}`); void still;
+  console.log(`WHOSE roll ${r}: ${p.said()}; zoom ${v?.shown?.toFixed(2)}, at the heart ${v?.heart !== undefined}, spot ${v?.spot !== undefined}, by itself ${own} cells change; ${said.join('; ')}`); void still;
   png(path.join(out, `roll-${r}.png`), bands, 1, w, top, 2, 0xffffffff);
 }
 process.exit(0);
