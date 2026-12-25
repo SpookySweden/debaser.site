@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout|stripes|silent|hand|impatient|halt|strip|comb|beside|veil|wax|coast|toosoon]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout|stripes|silent|hand|impatient|halt|strip|comb|beside|veil|wax|coast|toosoon|tilted]    each plant must turn it red
  * @serial (several claims read a clock: beside other checks on a shared machine it was red once, 24 Dec 2026, at half the speed; alone green 4 of 4)
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
@@ -24,6 +24,7 @@ const PLANTS = {
   kept: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '(resting ? 0 : makes.size)', 'makes.size'],
   beside: [LIVE, "const body = v !== round && near?.stood.making.kind === 'dark' ? (passedBy(near) * paleBy(near)) ** OWN : 1;", "const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** OWN : 1;"],
   wax: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'export const BENDS = { aside: [0.26, 0.42], near: [1.25, 1.08], within: [0.35, 0.6] };', 'export const BENDS = { aside: [1e9, 2e9], near: [0, -1], within: [1e9, 2e9] };'],
+  tilted: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', ' && last.rx === c.rx && last.ry === c.ry && last.ux === c.ux && last.uy === c.uy && last.focal === c.focal', ''],
   coast: [LIVE, ': Math.min(v.took, COASTS);', ': Math.min(Math.max(v.took, all ? inside(nearestOf(v), fast) : 0), (0.8 * least) / Math.max(1e-6, fast));'],
   toosoon: [LIVE, 'const AT_HOME = 0.6;', 'const AT_HOME = 9;'],
   veil: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'if (most < LEAST) {', 'if (most * paled[at] < LEAST) {'],
@@ -360,6 +361,17 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
   const own = frames.map((f, k) => ({ ...f, near: new Float32Array(4), kw: 2, kh: 2, over: new Int32Array(3600).fill(k + 1), under: new Int32Array(3600).fill(k + 1) })), cam = { ...c, x: 0, y: 0, z: 0 }; T.lay(sheet, W, H, cam, own, 0, 0, 0, 0, 256);
   for (let y = 3; y < H; y += 7) for (let x = 3; x < W; x += 7) { const k = (sheet[y * W + x] & 0xffffff) - 1; if (k < 0) continue; n += 1; asked += Number(Math.abs(T.hiddenAt(W, H, cam, frames, 0, 0, 0, x + 0.5, y + 0.5) * 255 - (k * 4 + 7)) < 0.01); drawn2 += 1; }
   ok(n > 100 && asked / drawn2 > 0.97, `from within, what is asked for a sun is the tile it is seen through: ${asked} of ${drawn2} places`);
+}
+{ // A picture bent less than your way asks is worked out once for all its rows: but you are one object filled anew each picture, and it has to follow a tilt and a window made larger on the spot too (it kept the old ones till you moved: SHIPPER read it, 2026-12-25).
+  const p = on(), T = p.L.of('starfieldplus/nebula/kept.ts'), got = [];
+  for (const [name, z, aside] of [['from another side', 3, 0.7], ['from its skin', 0.9, 0]]) {
+    const eye = { ...p.camera, x: 0, y: 0, z: -z }, from = [3 * Math.sin(aside), 0, -3 * Math.cos(aside)], dots = Int32Array.from({ length: 1600 }, (_, n) => (0xff000000 | (n + 1)) >> 0), tiles = [{ ...T.outside(...from, 40), under: dots, over: dots, near: new Float32Array(4), kw: 2, kh: 2 }];
+    const laid = (c) => { const sheet = new Int32Array(W * H); T.lay(sheet, W, H, c, tiles, ...from, 0, 256); return sheet; }, unlike = (a, b) => a.reduce((n, q, k) => n + (q === b[k] ? 0 : 1), 0);
+    const first = laid(eye), [s, k] = [Math.sin(0.4), Math.cos(0.4)], { rx, ry, rz, ux, uy, uz, focal } = eye, turns = [() => Object.assign(eye, { focal: focal * 1.3 }), () => Object.assign(eye, { focal, rx: rx * k + ux * s, ry: ry * k + uy * s, rz: rz * k + uz * s, ux: ux * k - rx * s, uy: uy * k - ry * s, uz: uz * k - rz * s })];
+    // (Laid once before each turn: the one laid fresh to compare with has taken the kept one's place, and the turn after it was right by that alone.)
+    for (const turn of turns) { laid(eye); turn(); const now = laid(eye), fresh = laid({ ...eye }); got.push([name, unlike(now, fresh), unlike(fresh, first)]); }
+  }
+  ok(got.every(([, off, other]) => off === 0 && other > 500), `a bent picture follows a wider window and a tilted head on the spot: ${got.map(([name, off, other]) => `${name} ${off} cells wrong of ${other} that change`).join(', ')} (0 allowed)`);
 }
 { // Thin dust before a bright cloud: it dims it, and leaves no black specks in it.
   const p = on(), T = p.L.of('starfieldplus/nebula/kept.ts'), cam = { ...p.camera, x: 0, y: 0, z: -3 }, f = T.outside(0, 0, -3, 40), put = (under, over) => ({ ...f, under: new Int32Array(1600).fill(under), near: new Float32Array(4), kw: 2, kh: 2, over: new Int32Array(1600).fill(over) }), sheet = new Int32Array(W * H);
