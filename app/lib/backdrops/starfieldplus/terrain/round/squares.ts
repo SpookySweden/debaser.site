@@ -96,17 +96,17 @@ function drawnIn(n: Node, eye: Eye): [number, number, number] {
 
 /**
  * WHEN A SQUARE IS ASKED FOR (docs/lanes/the-line/FEEDBACK.md, 25 December, 19:15Z): only from where it begins to show. `land`: from this share of the distance on at which one step of its mesh is as wide as `stepCells` cells; `map`: the same for the
- * squares of the ball and the map (levels 0 to 3), which are few and hold all one sees of a world from afar. There its colours and its shape begin to come in over its parent's; at `skin` and at `shape` of the distance at which it was asked for they are
- * whole. (Every square was asked for at 1, began at 0.96 and was whole at 0.55: a fifth and more of all pieces were made and read, and hardly seen.)
+ * squares of the ball and the map (levels 0 to 3), which are few and hold all one sees of a world from afar. There its colours and its shape begin to come in over its parent's; at `skin` (the map's: `mapSkin`) and at `shape` (`mapShape`) of the distance at which it was asked for they are
+ * whole, where they always were (0.55 and 0.72 of the full distance). (Every square was asked for at 1, began at 0.96 and was whole at 0.55: a fifth and more of all pieces were made and read, and hardly seen.)
  */
-export const WANT = { land: 0.85, map: 0.96, skin: 0.588, shape: 0.75 } as const;
+export const WANT = { land: 0.85, map: 0.96, skin: 0.647, mapSkin: 0.573, shape: 0.847, mapShape: 0.75 } as const;
 /** The least piece of the map's squares is some 100 km wide, the widest of the land's 50 (both pieces a square is drawn by must go by one law, or its colours break where they meet). */
 const MAPWIDE = 70_000;
 const share = (wide: number): number => (wide > MAPWIDE ? WANT.map : WANT.land);
 /** From how far on a node gives way to its four kids. */
 export const splitAt = (wide: number, cell: number, stepCells: number): number => (share(wide) * wide) / STEPS / (stepCells * cell);
 /** How far a square's colours have come in at `u` times the distance at which it is asked for (`landV` has the same): 0 nothing of its own, 1 whole. */
-export const comesIn = (u: number): number => { const t = Math.min(1, Math.max(0, (u - WANT.skin) / (1 - WANT.skin))); return 1 - t * t * (3 - 2 * t); };
+export const comesIn = (u: number, level: number): number => { const whole = level < 4 ? WANT.mapSkin : WANT.skin, t = Math.min(1, Math.max(0, (u - whole) / (1 - whole))); return 1 - t * t * (3 - 2 * t); };
 
 /** `part`: -1 the whole of it; 0 to 3 that quarter alone, in place of a kid that isn't there yet. */
 export type Pick = { node: Node; far: number; part: number; /** How far past the picture's edge, as a share of its distance (0: in sight, or in the strip beside it). */ out?: number };
