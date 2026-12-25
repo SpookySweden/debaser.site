@@ -41,3 +41,11 @@ Strands in the great knots now: a real cure. What is left there: short thick gol
 
 ## 13:55Z, 25 December: your films and stills stay on your branch
 - **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
+
+## 25 December, 15:07Z: the line's keeper left your crumbs out; one piece is left, the great knot
+`claude/the-web` has your quicker kernel and your hand-over since round 4 (e731ed442), but not 2a8293736. I looked at both in full size (`docs/lanes/the-web/board/4` beside `4-crumbs`, on that branch), and the keeper is right: at depth 5 the rope's long strands break into short hooks, and the great knot loses most of its strands. At depth 4 it was a small gain.
+**So, in this order:**
+1. **A rope has a way along, a knot has a middle.** Let what lies thickest come to rest in one middle only where there is no way along; in a rope its strands go on with the web's flow.
+2. **The great knot from near** (`board/4/knot5.png`): half of it is one even brown, with short bright pieces that lead nowhere. The journey steers into just such a place (its rolls 31 to 37). Strands run INTO the middle and can be followed as far as it; between them it is black. First find out which it is: too little is gathered there, or much lies behind much and all of it is added up. If the second, what is near hides what is far.
+3. **The hand-over from powder to threads** (about depth 2): the knot one steers at goes out, and the woven web has none there. The keeper has seen it with your branch alone as well: the two must be one web.
+Prove 1 and 2 on the line's own board, at its places d5, knot4 and knot5; a push that makes one of them worse stays out.
