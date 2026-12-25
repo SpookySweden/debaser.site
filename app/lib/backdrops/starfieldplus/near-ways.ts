@@ -37,8 +37,10 @@ export function faintSheet(kept: Faint | null, w: number, h: number): Faint {
 const BAYER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (n) => (n + 0.5) / 16);
 /** The steps of light it is drawn in (of 255): few, so it is dots between two inks, as every glow here is. */
 const STEP = 11;
-/** The sheet laid on every cell that is still empty. */
-export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint, share: number): void {
+/** Darker than this (of 255) a cell is a thin cloud's, and light behind it comes through. */
+const THIN = 30;
+/** The sheet laid on every cell that is still empty, and through what is thin and dark (never on a world: `kept`). */
+export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint, share: number, kept: (x: number, y: number) => boolean): void {
   if (!sheet.any || share <= 0) return;
   const { across, r, g, b } = sheet;
   for (let ty = 0; ty * 4 < h; ty += 1) {
@@ -57,12 +59,15 @@ export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint
         const slope = ((lp1 + (lq1 - lp1) * v) * share - left) / 4;
         for (let x = tx * 4; x < xEnd; x += 1) {
           const i = y * w + x;
-          if (pixels[i] !== 0) continue;
+          const was = pixels[i];
+          const thick = was === 0 ? 0 : Math.max(was & 255, (was >>> 8) & 255, (was >>> 16) & 255) / THIN;
+          if (thick >= 1 || (was !== 0 && kept(x, y))) continue;
           const level = (left + slope * ((x & 3) + 0.5)) / STEP;
           const whole = level | 0;
           const on = (level - whole > BAYER[((y & 3) << 2) + (x & 3)] ? whole + 1 : whole) * STEP;
           if (on === 0) continue;
-          pixels[i] = (0xff000000 | (Math.min(255, hb * on) << 16) | (Math.min(255, hg * on) << 8) | Math.min(255, hr * on)) >>> 0;
+          const through = on * (was === 0 ? 1 : 0.75 * (1 - thick));
+          pixels[i] = (0xff000000 | (Math.min(255, ((was >>> 16) & 255) + hb * through) << 16) | (Math.min(255, ((was >>> 8) & 255) + hg * through) << 8) | Math.min(255, (was & 255) + hr * through)) >>> 0;
         }
       }
     }
@@ -74,10 +79,10 @@ export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint
 const SIDE = 40;
 const WAYS = 6 * SIDE * SIDE;
 /** The line of sight: so many steps, each so much longer than the last, out to 2.4 radii; how much the dust on it hides; how the sum becomes light. */
-const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 13, gain: 1.5, bend: 1.8, most: 84 };
+const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 13, gain: 1.5, bend: 2.6, most: 50 };
 /** So many lines of sight a picture while it is being made. */
 const A_PICTURE = 240;
-export type Band = { old: Float32Array; young: Float32Array; field: SkyField | null; x: number; y: number; z: number; at: number; /** The light of its brightest twentieth: what an eye that has grown used to this sky calls bright (0: not made yet). */ eye: number };
+export type Band = { old: Float32Array; young: Float32Array; field: SkyField | null; x: number; y: number; z: number; at: number; /** The light of its brightest seventieth: what an eye that has grown used to this sky calls bright (0: not made yet). */ eye: number };
 export const newBand = (): Band => ({ old: new Float32Array(WAYS), young: new Float32Array(WAYS), field: null, x: Infinity, y: 0, z: 0, at: WAYS, eye: 0 });
 function wayOf(n: number, out: Float64Array): void {
   const face = Math.floor(n / (SIDE * SIDE));
@@ -107,7 +112,7 @@ export function bandStep(band: Band, field: SkyField, radius: number, x: number,
     }
     band.old[band.at] = old;
     band.young[band.at] = Math.min(1, young / Math.max(1e-9, old) / 0.4);
-    if (band.at === WAYS - 1) band.eye = Float32Array.from(band.old).sort()[Math.floor(WAYS * 0.95)];
+    if (band.at === WAYS - 1) band.eye = Float32Array.from(band.old).sort()[Math.floor(WAYS * 0.985)];
   }
 }
 /** The table's place for a way: four cells of its face and their shares, read together. */
@@ -137,7 +142,7 @@ export function bandInto(sheet: Faint, band: Band, camera: Camera, w: number, h:
       const right = (tx * 4 - w / 2) / camera.focal;
       const l = 1 / Math.sqrt(1 + up * up + right * right);
       bandRead(band, (camera.fx + camera.rx * right + camera.ux * up) * l, (camera.fy + camera.ry * right + camera.uy * up) * l, (camera.fz + camera.rz * right + camera.uz * up) * l, seen);
-      const lit = (LINE.most * share * (1 - Math.exp(-(((seen.light / band.eye) * LINE.gain) ** LINE.bend) * 0.5))) / 255;
+      const lit = (LINE.most * share * (1 - Math.exp(-(((seen.light / band.eye) * LINE.gain) ** LINE.bend) * 0.45))) / 255;
       const y = seen.young;
       sheet.r[n] += lit * ((old & 255) * (1 - y) + (young & 255) * y);
       sheet.g[n] += lit * (((old >>> 8) & 255) * (1 - y) + ((young >>> 8) & 255) * y);
@@ -186,7 +191,6 @@ const HIGH = 0.055;
 const ON = 0.62;
 /** Past the plane, this many places on each side, in heights. */
 const ACROSS = [-1.9, -1.1, -0.45, 0, 0.45, 1.1, 1.9];
-const WEIGH = ACROSS.map((q) => Math.exp(-q * q));
 const ROUND = 14;
 /**
  * The dust added to the sheet. (sx, sy, sz): its sun from the camera, in the camera's own numbers. `much`: how much there is (a young system's, 1; an old one's, a tenth). `ink`: its sun's.
@@ -238,7 +242,12 @@ export function dustInto(sheet: Faint, dust: Dust, system: StarSystem, gear: num
       } else {
         // Along it: evenly by the angle seen from the sun, where its light is evenly strewn.
         const b = Math.sqrt(b2 + (system.radius * 1.5) ** 2);
-        const from = Math.atan(-near / b), to = Math.atan(Math.sqrt(Math.max(0, far * far - b2)) / b);
+        // (Only where the sheet lies: spread over the whole line fourteen places missed it, and drew round rings about the sun.)
+        const deep = (2.7 * HIGH * Math.min(far, Math.max(first, Math.sqrt(away2), b))) / Math.max(1e-6, Math.abs(tilt));
+        const out = Math.sqrt(Math.max(0, far * far - b2));
+        const [t0, t1] = [Math.max(0, near - out, cross === Infinity ? 0 : cross - deep), Math.min(near + out, cross === Infinity ? Infinity : cross + deep)];
+        if (t1 <= t0) continue;
+        const from = Math.atan((t0 - near) / b), to = Math.atan((t1 - near) / b);
         const step = (to - from) / ROUND;
         for (let k = 0; k < ROUND; k += 1) {
           const a = from + (k + 0.5) * step;
@@ -256,4 +265,3 @@ export function dustInto(sheet: Faint, dust: Dust, system: StarSystem, gear: num
     }
   }
 }
-void WEIGH;
