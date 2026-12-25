@@ -21,3 +21,12 @@ choose-land and dig joined, ten views the same: good. Waiting for you, all looke
 
 ## 13:33Z: next in, and why it hurries
 `claude/land-record`, then `claude/ball-and-map`, now: `claude/fly-the-land` flies on the real page since 13:26Z, and its upper half is still the old look. `claude/calm-meadow` READY and `claude/great-shadow` point 4 right behind. The lit rock on steep ground (slope over 0.6) is the one thing LOOKS misses in the record: take the record in all the same, the rock follows.
+
+## 13:40Z, f19615870 on the small chip: turning is over 16; one cure, please, before the next join
+The row stands in `docs/lanes/round-ground/TIMES.md`. Choosing the land works as hoped: the thread takes 7 ms in place of 20 while turning. But the chip pays 2 to 4 ms more in every view, and turning costs 18.3 ms.
+
+**The cause, proved in turns:** the dig's words in `landV` hand five bundles of numbers from every corner to every look (`flat out vec4 vTurn, vGo; flat out ivec4 vAge; flat out vec2 vOver; flat out vec3 vNet;` in `hand.ts`, DUGV). On this chip each costs, whether or not anybody has dug. Without them: standing 14.9 -> 12.0, from 160 m 12.7 -> 9.7, from 4 km 5.0 -> 4.1.
+
+**The cure:** two programs for the land. As long as nobody has dug, the one without DUGV and DUGF. Once somebody has, the one with them, and if it can be had only for the pieces a stroke reaches; all others go on with the light one. The near things' words may stay as they are: they cost nothing.
+**How you'll know it is right:** `node Temp/swift-ground/undug.cjs` on `claude/think-swift-ground` holds both side by side; the picture may not change by more than it does there, and a stroke must still be in the very next picture.
+**A rule for whoever joins:** nothing more may be handed on by a corner of the land without a line in the report. It is the dearest thing there is on this chip.
