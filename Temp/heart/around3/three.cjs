@@ -1,5 +1,5 @@
 /*
- * WHAT IS ROUND A GREAT HOLE BY ITS KERNEL IN REAL BROWSERS, from the BUILT site, on the page and in the sky's own threads: it must draw there, within the limits of check-omega-around of what the old way draws there; with WebAssembly
+ * WHAT IS ROUND A GREAT HOLE BY ITS KERNEL IN REAL BROWSERS, from the BUILT site, on the page and in the sky's own threads: it must draw there, to the last cell what it draws in Node, and within the limits of check-omega-around of what the old way draws there; with WebAssembly
  * refused the old way draws. How many pictures are not Node's is told.   node three.cjs [--in chromium,firefox,webkit]   PLANT=1: a square of each tenth picture spoilt, which must be RED
  */
 'use strict';
@@ -17,7 +17,7 @@ const camera = (yaw, pitch, focal) => { const [s, c, S, C] = [Math.sin(yaw), Mat
       if (refused) await context.route(/\.js(\?|$)/, async (r) => { const got = await r.fetch(); await r.fulfill({ response: got, body: `try { self.WebAssembly = undefined; } catch {}\n${await got.text()}` }); });
       await page.goto('http://localhost:3477/around-proof', { waitUntil: 'load', timeout: 90000 }); await page.waitForFunction(() => window.sky !== undefined && window.__round !== undefined); const began = await page.evaluate((p) => window.sky(p), palette), threads = []; for (const q of page.workers()) if (await q.evaluate(() => typeof globalThis.__round === 'function').catch(() => false)) threads.push(q);
       say(began === 'drawn' && threads.length >= 1, `${who}: a real sky is drawn in its own thread (${began}), and the hole is in it (${threads.length} of ${page.workers().length} threads)`); const want = refused ? 'plain' : 'kernel';
-      for (const [where, on] of [['the page', page], ...threads.map((q) => ["the sky's own thread", q])]) { const o = await on.evaluate((g) => globalThis.__round(g), given); say(o.ways[`asked: ${want}`] === all && within(o), `${who}, ${where}: ${JSON.stringify(o.ways)}; ${tell(o)}; of ${all} not Node's: ${differ(o.marks, node.marks)} by the kernel, ${differ(o.plain, node.plain)} the old way`); }
+      for (const [where, on] of [['the page', page], ...threads.map((q) => ["the sky's own thread", q])]) { const o = await on.evaluate((g) => globalThis.__round(g), given); say(o.ways[`asked: ${want}`] === all && within(o) && differ(refused ? o.plain : o.marks, refused ? node.plain : node.marks) === 0 && (!refused || differ(o.marks, o.plain) === 0), `${who}, ${where}: ${JSON.stringify(o.ways)}; ${tell(o)}; of ${all} not Node's: ${differ(o.marks, node.marks)} by the kernel, ${differ(o.plain, node.plain)} the old way`); }
     } catch (e) { say(false, `${who}: ${String(e.message).split('\n')[0].slice(0, 260)}`); }
     await browser.close();
   }
