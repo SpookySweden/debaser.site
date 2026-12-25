@@ -38,3 +38,15 @@ The bound, fixed before the flights: over 500 ms in two of four, and it waits. (
 5. A claim for 1 and one for 4 in `check-hand-keys`, each red on 02df50821.
 
 **Then** THINK SWIFT GROUND flies your commit four times, the same flight, the same bounds. Say HAND KEYS READY 2 with the commit. What three rocks cost the card, the words about the lake, U held and TAKE EVERYTHING BACK come after it.
+
+## 21:28Z, 25 December: the standstill as the words appear, named on the real card
+**It is mostly the RING's own program** (`round/hand-keys.ts`, `draw`), not the rocks'. It is made at the ring's first draw, linked, and asked at once where its uniforms lie; `getUniformLocation` waits until the program is finished. The browser's own trace on the small chip: a hole of 648 ms, 623 of them in that one call; in another flight 407. (An earlier word that no single command took over 58 ms was wrong.)
+
+The rocks' programs, each from its first use until the card reported back, three flights: `dug` 859, 44, 80 ms; `castDug` 16, 19, 23; `cast` 189, 50, 29; `paper` 17, 19, 29.
+
+**To mend**
+1. The ring's program is made like all the others (`Programs`, in the background), and nothing is asked of it before the card says it is done. Until then there is no ring.
+2. The words and the ring come only when ring and rocks are ready: the words promise that R works. R held before that isn't lost: the rock begins with the first picture that comes.
+3. If `dug` still takes long after that, it needs a look of its own (859 ms once in three).
+
+**Measured again** on the small chip when a commit is there: from a page just opened straight down to some 650 m, R as the words appear, ten seconds after letting go, twice; four flights. It passes with at most one picture over 300 ms a flight, and none over 500.
