@@ -2,7 +2,9 @@
 const fs = require('node:fs'), path = require('node:path');
 const { load } = require('../SPARKLE/kit.cjs');
 const MINUTE = { young: 21, middle: 28, old: 42 }, CYCLE = 420, MINUTES = 60;
-function stand(which, { near = true, plant = null, w = 384, h = 216, detail = 'high', root } = {}) {
+function stand(which, { near = true, plant = null, w = 384, h = 216, detail = 'high', root, fixed = false } = {}) {
+  // (Some of the engine's work goes by how long a picture took, so no two runs are the same: `fixed`, every clock and every chance goes by how often it is asked.)
+  if (fixed) { let t = 1e6, r = 1; performance.now = () => (t += 0.001); process.hrtime.bigint = () => BigInt(Math.round((t += 0.001) * 1e6)); Date.now = () => Math.round(t); Math.random = () => ((r = (Math.imul(r, 1664525) + 1013904223) >>> 0) / 4294967296); }
   const K = load(root, 'now', plant), { S, C, D, E } = K;
   // (A tree of before the near ways has no switch.)
   let N = null; try { N = K.at('starfieldplus/near-ways').NEAR_WAYS; N.on = near; } catch (e) { if (near) throw e; }

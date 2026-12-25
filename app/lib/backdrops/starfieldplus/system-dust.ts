@@ -198,8 +198,8 @@ function softened(dust: Dust): void {
 /** How high it lies, as a share of how far out; how strongly its grains throw light on forward. */
 const HIGH = 0.036;
 const ON = 0.62;
-/** So many places on a stretch of a line of sight: one for so much of an angle seen from the sun, `least` for how high the dust lies, `most` where it runs long. (By a set few, the lanes' sharp edges came out inside as a row of scallops: from inside they are read softer too, `within`.) */
-const ROUNDS = { angle: 0.09, least: 4, most: 20, within: 3 };
+/** So many places on a stretch of a line of sight: one for so much of an angle seen from the sun, and `out` for the whole way from it to the disc's edge (or straight out, where that angle is none, a few places stepped over a lane, and it had a seam), `least` for how high the dust lies, `most` where it runs long. (By a set few, the lanes' sharp edges came out inside as a row of scallops: from inside they are read softer too, `within`.) */
+const ROUNDS = { angle: 0.08, out: 26, least: 4, most: 30, within: 3 };
 /** So many heights over its plane the sheet is done. */
 const DEEP = 2.6;
 /** From so far out (in its own reach) its lanes are read at every fourth cell; nearer, and inside it, all is smooth: every eighth. */
@@ -255,7 +255,7 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
     if (t1 <= t0) return 0;
     const from = Math.atan((t0 - near) / b);
     const turned = Math.atan((t1 - near) / b) - from;
-    const places = Math.max(ROUNDS.least, Math.min(ROUNDS.most, Math.ceil(turned / ROUNDS.angle)));
+    const places = Math.max(ROUNDS.least, Math.min(ROUNDS.most, Math.ceil(turned / ROUNDS.angle + (Math.abs(Math.hypot(t1 - near, b) - Math.hypot(t0 - near, b)) / far) * ROUNDS.out)));
     const step = turned / places;
     // (The tangent of each angle from the last one's: no other function in here.)
     const turn = Math.tan(step);

@@ -45,7 +45,7 @@ function one(c, planted) {
     const hash = (px) => { let h = 2166136261; for (let i = 0; i < px.length; i += 1) h = Math.imul(h ^ px[i], 16777619); return h >>> 0; };
     const ride = (opts) => { const T = stand('middle', opts), { who, g } = T, list = []; const see = () => list.push(hash(T.pixels)); T.atSun(who.sun); see(); for (let n = 0; n < 4; n += 1) { T.act('wheel-out'); T.go(12, 6); see(); } for (let n = 0; n < 5; n += 1) { T.point(null); T.act('wheel-in'); T.go(12, 6); see(); } T.St.goTo(g, who.sun, T.gv(), who.planet); for (let n = 0; n < 12; n += 1) { T.go(20, 10); see(); } for (let n = 0; n < 6; n += 1) { T.act('wheel-out'); T.go(30, 10); see(); } return list; };
     const before = beforeTree(); if (before === null) return console.log('not compared: main has the near ways already');
-    const a = ride({ w: 300, h: 162, near: false, root: before }), b = ride({ ...small, near: false });
+    const a = ride({ w: 300, h: 162, near: false, fixed: true, root: before }), b = ride({ ...small, near: false, fixed: true });
     const other = a.filter((v, i) => v !== b[i]).length;
     say(other === 0, `${other} of ${a.length} pictures other than before the near ways (${new Set(a).size} different ones among them)`);
   }
