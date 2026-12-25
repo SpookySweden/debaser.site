@@ -26,7 +26,7 @@ export const GALAXY = {
   /** The most one cell gets from one. */
   most: 2.4,
   /** Down to which class a patch has them, by its depth: a little fainter than can be seen before the next depth comes in. */
-  down: (depth: number): number => 1.6 * depth + 1.3,
+  down: (depth: number): number => (depth === 1 ? 2.2 : 1.6 * depth + 1.3),
 };
 const mix = (a: number, b: number): number => {
   let v = Math.imul(a ^ Math.imul(b, 0x9e3779b1), 0x85ebca6b);
@@ -71,7 +71,7 @@ export function seatsOf(id: number, seed: number): Seats {
 }
 
 /** Where a run has carried the piece of cloth that began at a place, into `out` (from the run's own middle); false: it holds none there. */
-export function carriedBy(run: Run, dots = run.dots): (x: number, y: number, z: number, out: Float64Array) => boolean {
+export function carriedBy(run: Run, dots = run.dots, /** Where the fine net takes it first (`netTo`). */ first: ((u: number[]) => void) | null = null): (x: number, y: number, z: number, out: Float64Array) => boolean {
   const { q, r, d } = run;
   const low = [1e9, 1e9, 1e9];
   const high = [-1e9, -1e9, -1e9];
@@ -86,6 +86,7 @@ export function carriedBy(run: Run, dots = run.dots): (x: number, y: number, z: 
   const box = [1, 0.5, 0.5];
   return (x, y, z, out) => {
     const u = [x / d - 0.5, y / d - 0.5, z / d - 0.5];
+    first?.(u);
     const f = u.map(Math.floor);
     out[0] = out[1] = out[2] = 0;
     for (let c = 0; c < 8; c += 1) {
@@ -118,9 +119,9 @@ export function carriedBy(run: Run, dots = run.dots): (x: number, y: number, z: 
 
 /** A patch's galaxies, brightest first: which they are, their light, where the coarser web had them and where this one has them (map widths from the patch's middle), how thick it lies about each there (0 to 1); `known`: whether the coarser had them at all. */
 export type Galaxies = { name: Float64Array; light: Float32Array; was: Float32Array; at: Float32Array; /** How far each goes from there while the patch runs (`Patch.until`). */ go: Float32Array; weight: Float32Array; known: Uint8Array; /** When each lights and how long it burns (`web-births.ts`). */ lives: Lives };
-export function galaxiesIn(run: Run, depth: number, seed: number, before: (x: number, y: number, z: number, out: Float64Array) => boolean, weigh: (x: number, y: number, z: number) => number, first: Float32Array, amp: number, moved: readonly number[] = [0, 0, 0]): Galaxies {
-  const now = carriedBy(run);
-  const then = carriedBy(run, run.on);
+export function galaxiesIn(run: Run, depth: number, seed: number, before: (x: number, y: number, z: number, out: Float64Array) => boolean, weigh: (x: number, y: number, z: number) => number, first: Float32Array, amp: number, moved: readonly number[] = [0, 0, 0], nets: readonly [((u: number[]) => void) | null, ((u: number[]) => void) | null] = [null, null]): Galaxies {
+  const now = carriedBy(run, run.dots, nets[0]);
+  const then = carriedBy(run, run.on, nets[1]);
   const { q, r, d } = run;
   const wide = d * r;
   const down = GALAXY.down(depth);
@@ -149,7 +150,7 @@ export function galaxiesIn(run: Run, depth: number, seed: number, before: (x: nu
           b[c] -= moved[c];
           e[c] -= moved[c];
         }
-        got.push([s[3], nameOf(k, X, Y, Zz), a[0], a[1], a[2], b[0], b[1], b[2], weigh(b[0], b[1], b[2]), had && s[3] < (depth === 2 ? 3 : GALAXY.down(depth - 1)) ? 1 : 0, px, py, pz, s[4], s[5], s[6], e[0] - b[0], e[1] - b[1], e[2] - b[2]]);
+        got.push([s[3], nameOf(k, X, Y, Zz), a[0], a[1], a[2], b[0], b[1], b[2], weigh(b[0], b[1], b[2]), had && s[3] < (depth === 1 ? 3 : GALAXY.down(depth - 1)) ? 1 : 0, px, py, pz, s[4], s[5], s[6], e[0] - b[0], e[1] - b[1], e[2] - b[2]]);
       }
     }
   }

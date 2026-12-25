@@ -1,24 +1,29 @@
 import { movesAt, nearest } from './web-cloth';
-import type { Layer, Stars } from './web-cast';
+import { STRAND, type Layer, type Layers, type Rest, type Stars } from './web-cast';
 import { agedAt, litAt, type Lives } from './web-births';
 import { drawnOf, GALAXY, handed, type Drawn, type Seats } from './web-galaxies';
-import { eyeOf, LENS, pointed, SIZES, type Stand, type V3 } from './web-eye';
+import { eyeOf, LENS, lensFor, pointed, SIZES, type Stand, type V3 } from './web-eye';
 import { DEPTHS, wideOf, type Patch } from './web-hairs';
 import type { Grains } from './web-points';
 import type { Look, Shown } from './web-paint';
 import { ease, SIDE } from './web-ripples';
+import { byDepth, LAYER } from './web-still';
+import { askStill, wovenTurn, type ClothOf } from './web-thread';
 
 /**
  * THE WEB'S STRANDS AND HAIRS on the page: which patches (`web-hairs.ts`) are there, how much of each is seen at the size one looks at, which is wanted next, and how far one may go in meanwhile. A finer patch
  * comes in by its points joining, inside its own ball, while the coarser one's thin there; nothing is put in another's place at once.
  */
-export const NEAR = { /** The layer in full light about what one looks at, in its distance: nothing nearer than, all from, then to a third in, beginning at. */ slab: [0.12, 0.75, 0.22, 1.05], /** Of a depth, before its own size: from where on a patch comes in, and how long that takes. The first takes over from the web itself. */ from: 0.8, over: 0.6, first: 0.5, /** Beyond its own size it thins again, where the next has taken over. */ gone: 1.05, /** Asked for so long before its own size (depths). */ ahead: 1.9, /** The first: it is dear, and which rope is meant shows only near it. */ soon: 1.25, /** How far past the finest patch that is there one may go in. */ past: 0.4, /** Nearing that, one rolls slower and slower, from so many depths before it on. */ slows: 0.35, /** From how far off its middle (its widths) another is asked for. */ off: 0.24, /** Pictures it takes to come, once it is there. */ come: 110, /** And its galaxies: each goes over to its new place and light by itself, slowly. */ shine: 240, /** IT GATHERS UNDER ONE'S EYES: a patch runs on by so much growth and is then followed by the next, which goes on from there; no longer than so many minutes. */ grows: 0.006, longest: 8, /** So much past its end a patch runs on while the next is awaited (a share of its way). */ late: 0.25, /** By depth, so that each comes in as bright as the one it comes out of. */ light: [0, 0, 7.5, 2.3, 0.8, 0.45] };
+export const NEAR = { /** Of a depth, before its own size: from where on a patch comes in, and how long that takes. The first takes over from the web itself. */ from: 0.8, over: 0.6, first: 0.5, /** Beyond its own size it thins again, where the next has taken over. */ gone: 1.05, /** Asked for so long before its own size (depths). */ ahead: 1.9, /** The first: it is dear, and which rope is meant shows only near it. */ soon: 1.25, /** How far past the finest patch that is there one may go in. */ past: 0.4, /** Nearing that, one rolls slower and slower, from so many depths before it on. */ slows: 0.35, /** From how far off its middle (its widths) another is asked for. */ off: 0.24, /** Pictures it takes to come, once it is there. */ come: 110, /** And its galaxies: each goes over to its new place and light by itself, slowly. */ shine: 240, /** IT GATHERS UNDER ONE'S EYES: a patch runs on by so much growth and is then followed by the next, which goes on from there; no longer than so many minutes. */ grows: 0.006, longest: 8, /** So much past its end a patch runs on while the next is awaited (a share of its way). */ late: 0.25, /** THE CLOTH IN THE PICTURE: a view that changes by less than so much from one picture to the next (shares of its width) is at rest; steps it takes to go over into a picture made of the cloth, at rest and while one moves; how much wider than the window such a picture is made; how finely while one moves; and from how large a change of view on one is of no more use; and at rest, after how many pictures another is made. */ stands: 1.2e-3, ripens: 50, follows: 16, wider: 1.12, moving: 0.4, lost: 0.55, anew: 20, /** The same for a woven one, which is there at once: steps to go over, and how many lie over one another (each costs the page some 3 ms in a window of 600 by 323). */ wove: 5, over1: 2 };
 /** How deep one looks: 1 is a map across the picture, 2 a quarter of it. */
 export const depthOf = (size: number): number => 1 - Math.log2(2 * LENS * size) / 2;
 export const sizeAt = (depth: number): number => wideOf(depth) / (2 * LENS);
 
-export type Near = { /** Those there, coarse before fine. `age`: 0 to 1, how far it has come; `goes`: another has taken its place. */ patches: { patch: Patch; shown: Shown; drawn: Drawn; age: number; /** The same for its galaxies, which take longer. */ shine: number; goes: boolean; /** How much of it, and of its galaxies, there was when another took its place: from there it goes, and never comes again. */ left: number; dims: number }[]; /** Those to come when their minute does: each goes on where one that is there ends. */ next: Patch[]; /** The page's own galaxies: which they are, and which of them a patch has now. */ names: Map<number, number>; hers: Uint8Array; /** The light they were last shown with. */ lit: Float32Array; /** How much of it the eye let through (`GALAXY.eases`). */ dimmer: number; /** Some of them are still coming up. */ rising: boolean };
-export const newNear = (seats: Seats | null = null): Near => ({ patches: [], next: [], names: new Map(seats === null ? [] : [...seats.name].map((name, i): [number, number] => [name, i]).filter(([name]) => name >= 0)), hers: new Uint8Array(seats?.name.length ?? 0), lit: new Float32Array(seats?.name.length ?? 0), dimmer: 1, rising: false });
+export type Near = { /** Those there, coarse before fine. `age`: 0 to 1, how far it has come; `goes`: another has taken its place. */ patches: { patch: Patch; shown: Shown; drawn: Drawn; age: number; /** The same for its galaxies, which take longer. */ shine: number; goes: boolean; /** How much of it, and of its galaxies, there was when another took its place: from there it goes, and never comes again. */ left: number; dims: number }[]; /** Those to come when their minute does: each goes on where one that is there ends. */ next: Patch[]; /** The page's own galaxies: which they are, and which of them a patch has now. */ names: Map<number, number>; hers: Uint8Array; /** The light they were last shown with. */ lit: Float32Array; /** How much of it the eye let through (`GALAXY.eases`). */ dimmer: number; /** Some of them are still coming up. */ rising: boolean; rest: Resting };
+/** What is known of the pictures made of the cloth: the view last painted, those made (each lies over the one before it), whether one is awaited, and the steps since anything was asked. */
+type Made = { lit: Float32Array; far: Float32Array; patch: Patch; stand: Stand; runs: number; w: number; h: number; lens: number; much: number; fine: number; /** The first, which takes over from the web itself, or one of the same view as the last, only later or finer: it may come slowly. */ slow: boolean; /** How deep its layer is, and how thick its thinnest tenth (`web-still.ts`). */ deep?: number; least?: number; /** Made of the woven leaves: quickly, so many follow one another; `turn`: with so many of them there. */ woven: boolean; turn: number };
+type Resting = { last: Stand | null; made: Made[]; waits: boolean; since: number; /** How many pictures the helper takes for one, and how the view goes from picture to picture: what one looks at (3), turn, tip, size (on the logarithm). */ took: number; goings: number[]; /** How far the first of them has come: it takes over from the web itself. */ come: number; /** Something still goes over: the next picture is wanted at once. */ goes: boolean };
+export const newNear = (seats: Seats | null = null): Near => ({ patches: [], next: [], names: new Map(seats === null ? [] : [...seats.name].map((name, i): [number, number] => [name, i]).filter(([name]) => name >= 0)), hers: new Uint8Array(seats?.name.length ?? 0), lit: new Float32Array(seats?.name.length ?? 0), dimmer: 1, rising: false, rest: { last: null, made: [], waits: false, since: 0, took: 30, goings: [0, 0, 0, 0, 0, 0], come: 0, goes: false } });
 const NONE = new Float32Array(0);
 /** How much a finer ball says of each box of a coarser patch. */
 function heldBy(patch: Patch, finer: Patch | null): Float32Array {
@@ -83,10 +88,16 @@ const clear = (v: number): number => Math.max(0, Math.min(1, v));
 const comes = (depth: number, k: number): number => clear(k === DEPTHS.first ? (depth - (k - NEAR.first)) / NEAR.first : (depth - (k - NEAR.from)) / NEAR.over);
 
 const offOf = (p: Patch, q: V3): V3 => [0, 1, 2].map((c) => nearest(q[c] - p.middle[c])) as unknown as V3;
+/** Where the eye stands from a patch's middle: by the shortest way round to what one looks at, for the eye itself may stand more than half the box off. */
+function eyeFrom(patch: Patch, stand: Stand): V3 {
+  const { ahead } = eyeOf(stand);
+  const to = offOf(patch, stand.at.map((v, c) => v + ahead[c] * stand.size) as unknown as V3);
+  return to.map((v, c) => v - ahead[c] * stand.size) as unknown as V3;
+}
 /** One's stand in a patch's own measure. */
 export function standIn(patch: Patch, stand: Stand): Stand {
   const by = 1 / (2 * patch.ball);
-  return { ...stand, at: offOf(patch, stand.at).map((v) => v * by) as unknown as V3, size: stand.size * by };
+  return { ...stand, at: eyeFrom(patch, stand).map((v) => v * by) as unknown as V3, size: stand.size * by };
 }
 /** How far a patch holds what one looks at: 1 well inside its ball, 0 outside it. Nothing coarser gives way to one that lies elsewhere. */
 export function holds(patch: Patch, stand: Stand): number {
@@ -128,7 +139,7 @@ export function alongWith(near: Near, stand: Stand, from: number, to: number): V
 }
 const DRIFTS = new WeakMap<Patch, V3>();
 /** What is laid over the web at this stand, and how much of the web itself is left. */
-export function layersOf(near: Near, stand: Stand, w: number, h: number, minute: number): { base: number; over: Layer[] } {
+export function layersOf(near: Near, stand: Stand, w: number, h: number, minute: number): { base: number; over: Layers } {
   const depth = depthOf(stand.size);
   const over: Layer[] = [];
   let base = 1;
@@ -145,12 +156,127 @@ export function layersOf(near: Near, stand: Stand, w: number, h: number, minute:
     if (much <= 0.01) continue;
     const s = standIn(patch, stand);
     shown.runs = runsAt(patch, minute);
-    over.push({ shown, measure: 2 * patch.ball, eye: eyeOf(s, w, h), look: lookIn(s), much, there, light: NEAR.light[k] });
+    over.push({ shown, measure: 2 * patch.ball, eye: eyeOf(s, w, h), look: lookIn(s, w, h), much, there });
   }
-  return { base: base < 0.06 ? 0 : base, over: over.reverse() };
+  const finest = near.patches.filter((it) => !it.goes && comes(depth, it.patch.depth) > 0.5 && holds(it.patch, stand) >= 0.6).at(-1);
+  const rests = restsOf(near, finest?.patch ?? null, stand, w, h, minute);
+  // (The web itself stands until a picture made of the cloth is there to take over from it: points alone would be grain.)
+  base = 1 - (1 - base) * Math.max(near.rest.come, clear((depth - 1.6) / 0.4));
+  return { base: base < 0.004 ? 0 : base, over: Object.assign(over.reverse(), { depth, rests }) };
 }
-/** In a patch: a layer about what one looks at in full light, what lies before and behind it dimmer. */
-const lookIn = (s: Stand): Look => ({ about: [0, 0, 0], open: 1, near: NEAR.slab[0] * s.size, clear: NEAR.slab[1] * s.size, haze: NEAR.slab[2] * s.size, from: NEAR.slab[3] * s.size, cap: 8, cut: null });
+const dot = (a: readonly number[], b: readonly number[]): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+/** By which numbers a picture made from another stand is found again (`over` in kernel.c). `on`: how far all of it has drifted since. */
+function foundIn(made: Made, stand: Stand, w: number, h: number, on: V3): number[] {
+  const [a, b] = [eyeOf(stand, w, h), eyeOf(made.stand, w, h)];
+  const off = [0, 1, 2].map((c) => nearest(stand.at[c] - made.stand.at[c]) - on[c]);
+  const f = w / 2 / a.lens;
+  // (A cell's own way from the eye: so much right, so much down, and ahead.)
+  const along = (v: readonly number[]): number[] => [dot(a.right, v) / f, dot(a.down, v) / f, dot(a.ahead, v) - (dot(a.right, v) * w) / 2 / f - (dot(a.down, v) * h) / 2 / f];
+  return [...along(b.ahead), ...along(b.right), ...along(b.down), dot(off, b.right), dot(off, b.down), dot(off, b.ahead), made.w / 2 / made.lens, made.stand.size, (made.deep ?? LAYER.half) * 2 * b.lens * made.stand.size];
+}
+/** Where a view will be so many pictures on. */
+function aheadOf(s: Stand, goings: readonly number[], n: number): Stand {
+  const { ahead } = eyeOf(s);
+  const cut = (v: number, most: number): number => Math.max(-most, Math.min(most, v));
+  const size = Math.max(SIZES.least / 512, s.size * Math.exp(cut(goings[5] * n, 0.8)));
+  const next = { ...s, size, turn: s.turn + cut(goings[3] * n, 0.3), tip: Math.max(-1.45, Math.min(1.45, s.tip + cut(goings[4] * n, 0.3))) };
+  const to = eyeOf(next).ahead;
+  return { ...next, at: [0, 1, 2].map((c) => s.at[c] + ahead[c] * s.size + cut(goings[c] * n, 0.4 * s.size) - to[c] * size) as unknown as V3 };
+}
+/** Whether a picture made from the one view is of no use in the other. A nearer or a wider one is for long. */
+const far = (a: Stand, b: Stand, w: number, h: number): boolean => Math.abs(Math.log(a.size / b.size)) > NEAR.lost * 2 || apart(a, { ...b, size: a.size, at: moreOf(b, a.size) }, w, h) > NEAR.lost;
+/** Where the eye stands if it looks at the same from another distance. */
+function moreOf(s: Stand, size: number): V3 {
+  const { ahead } = eyeOf(s);
+  return [0, 1, 2].map((c) => s.at[c] + ahead[c] * (s.size - size)) as unknown as V3;
+}
+/** How far apart two views are, in shares of the picture's width. */
+function apart(a: Stand, b: Stand, w: number, h: number): number {
+  const [e, f] = [eyeOf(a), eyeOf(b)];
+  const across = 2 * lensFor(w, h) * Math.min(a.size, b.size);
+  const off = [0, 1, 2].map((c) => nearest(a.at[c] + e.ahead[c] * a.size - b.at[c] - f.ahead[c] * b.size));
+  return Math.sqrt(dot(off, off)) / across + Math.abs(a.turn - b.turn) + Math.abs(a.tip - b.tip) + Math.abs(Math.log(a.size / b.size));
+}
+/**
+ * THE CLOTH ITSELF IN THE PICTURE (`web-still.ts`): one picture after the other is made of it by a helper, a little wider than the window, and carried along with the view, each cell by its own depth, until the next lies over it. While one moves they are made more quickly and less finely;
+ * AT REST the picture ripens: the finest comes, slowly, and then one after the other, for the web gathers under one's eyes. The points fill what no such picture has seen yet.
+ */
+function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: number, minute: number): Rest[] {
+  const { rest } = near;
+  const still = rest.last !== null && apart(stand, rest.last, w, h) < NEAR.stands;
+  // (How the view goes, from one picture to the next.)
+  if (rest.last !== null) {
+    const { last } = rest;
+    const [a, b] = [eyeOf(stand).ahead, eyeOf(last).ahead];
+    const now = [...[0, 1, 2].map((c) => nearest(stand.at[c] + a[c] * stand.size - last.at[c] - b[c] * last.size)), stand.turn - last.turn, stand.tip - last.tip, Math.log(stand.size / last.size)];
+    rest.goings = still ? rest.goings.fill(0) : rest.goings.map((v, i) => v + (now[i] - v) * 0.2);
+  }
+  rest.last = stand;
+  rest.since += 1;
+  // (Each comes in over those under it; what lies under a whole one is let go, and what is too far from what one sees now goes.)
+  // (One is let go only when a later one that is all there covers the window; one of no more use thins away.)
+  for (const it of rest.made) it.much = Math.max(0, Math.min(1, it.much + (far(it.stand, stand, w, h) ? -1 / NEAR.follows : 1 / (it.slow ? NEAR.ripens : it.woven ? NEAR.wove : NEAR.follows))));
+  const covers = rest.made.reduce((at, it, i) => (it.much >= 1 && carriedTo(it, stand, w, h, minute).whole ? i : at), 0);
+  rest.made = rest.made.slice(covers).filter((it) => it.much > 0);
+  while (rest.made.length > 5) rest.made.shift();
+  const newest = rest.made.at(-1);
+  // (One that doesn't cover the window any more, as when one rolls out, never keeps the next from being made.)
+  const short = newest?.woven === true && !carriedTo(newest, stand, w, h, minute).whole;
+  rest.come = Math.max(newest === undefined ? 0 : ease(newest.much), rest.made.length > 1 ? 1 : 0, shows === null ? 0 : rest.come - 0.02);
+  // (Asked for where the view will be when it is there: half of what it goes in that time and half again on.)
+  const goes = still ? stand : aheadOf(stand, rest.goings, rest.took * 1.4);
+  // (Rolling out, a little wider still: it must cover the window till the next one is there.)
+  const wider = rest.goings[5] > 1e-4 && !still ? Math.min(1.35, Math.exp(rest.goings[5] * (rest.took + 6))) : 1;
+  const to = wider === 1 ? goes : { ...goes, size: goes.size * wider, at: moreOf(goes, goes.size * wider) };
+  const depth = depthOf(to.size);
+  const patch = shows === null ? null : (near.patches.filter((it) => !it.goes && comes(depth, it.patch.depth) > 0.5 && holds(it.patch, to) >= 0.4).at(-1)?.patch ?? shows);
+  if (patch !== null && !rest.waits && (short || rest.made.length < (still ? 2 : newest?.woven === true ? NEAR.over1 : 4)) && !(still && newest !== undefined && newest.much < 1) && !(still && newest?.fine === 1 && newest.patch === patch && apart(newest.stand, stand, w, h) < 0.004 && (newest.woven ? newest.turn === wovenTurn(patch) : rest.since < NEAR.anew))) {
+    rest.since = 0;
+    const [w1, h1] = [w, h].map((v) => 2 * Math.round((v * NEAR.wider) / 2));
+    const eye = eyeOf(to, w, h);
+    const lens = (eye.lens * w1) / w;
+    const runs = runsAt(patch, minute);
+    const fine = still ? 1 : NEAR.moving;
+    const cloths: ClothOf[] = [{ patch, at: eyeFrom(patch, to), runs, middle: [0, 0, 0], ball: patch.ball }];
+    // (Where it ends the coarser one goes on.)
+    for (let k = patch.depth - 1, last = patch; k >= DEPTHS.first && k >= patch.depth - 2; k -= 1) {
+      const under = near.patches.filter((it) => it.patch.depth === k && !it.goes).at(-1)?.patch;
+      if (under === undefined) break;
+      cloths.push({ patch: under, at: eyeFrom(under, to), runs: runsAt(under, minute), middle: offOf(under, last.middle), ball: -last.ball });
+      last = under;
+    }
+    const turn = wovenTurn(patch);
+    rest.waits = askStill(cloths, { right: eye.right, down: eye.down, ahead: eye.ahead, lens, size: to.size, w: w1, h: h1, depth, fine }, (made) => {
+      rest.waits = false;
+      rest.took += (Math.min(120, rest.since) - rest.took) * 0.4;
+      const now = rest.last;
+      if (made === null || now === null) return;
+      const under = rest.made.at(-1);
+      const it: Made = { ...made, patch, stand: to, runs, lens, much: 1e-6, fine, turn, slow: under === undefined || under.woven !== made.woven || (still && made.woven && under.turn !== turn) || (!made.woven && (apart(under.stand, to, w, h) < 0.02 && under.patch === patch)) };
+      if (!far(to, now, w, h)) rest.made.push(it);
+    });
+  }
+  rest.goes = rest.made.some((it) => it.much < 1);
+  return rest.made.map((it) => ({ lit: it.lit, far: it.far, w: it.w, h: it.h, much: ease(it.much), woven: it.woven, least: it.least, ...carriedTo(it, stand, w, h, minute) }));
+}
+/** So far from its middle a picture made of the cloth still covers what lies there (shares of it). */
+const CLEAR = { w: 0.449, h: 0.45 };
+/** How a picture is found again from where one stands now, and whether it covers all of the window. */
+function carriedTo(it: Made, stand: Stand, w: number, h: number, minute: number): { by: number[]; whole: boolean } {
+  const drift = DRIFTS.get(it.patch) ?? driftOf(it.patch);
+  const by = foundIn(it, stand, w, h, drift.map((v) => v * (runsAt(it.patch, minute) - it.runs)) as unknown as V3);
+  const whole = [[0, 0], [w, 0], [0, h], [w, h]].every(([x, y]) => {
+    const [d, r, s] = [0, 3, 6].map((i) => by[i] * x + by[i + 1] * y + by[i + 2]);
+    const off = by[13] - by[11];
+    return Math.abs(((by[9] + (off * r) / d) * by[12]) / by[13]) < it.w * CLEAR.w && Math.abs(((by[10] + (off * s) / d) * by[12]) / by[13]) < it.h * CLEAR.h;
+  });
+  return { by, whole };
+}
+/** In a patch: the layer about what one looks at, `LAYER.half` of the picture's width before it and behind. */
+const lookIn = (s: Stand, w: number, h: number): Look => {
+  const half = LAYER.half * 2 * eyeOf(s, w, h).lens * s.size;
+  return { about: [0, 0, 0], open: 1, near: s.size - half, clear: s.size, haze: 1e-6, from: s.size + half, cap: 8, cut: null };
+};
 
 /** The place under a spot of the picture, on the finest patch that is seen there; null: none is. */
 export function pointedNear(near: Near, stand: Stand, x: number, y: number, w: number, h: number): V3 | null {
@@ -158,9 +284,9 @@ export function pointedNear(near: Near, stand: Stand, x: number, y: number, w: n
   const its = near.patches.filter((it) => !it.goes && it.age > 0.5 && comes(depth, it.patch.depth) > 0.5).at(-1);
   if (its === undefined) return null;
   const s = standIn(its.patch, stand);
-  const at = pointed([its.shown], s, x, y, w, h, lookIn(s));
+  const at = pointed([its.shown], s, x, y, w, h, lookIn(s, w, h));
   const by = 2 * its.patch.ball;
-  const from = offOf(its.patch, stand.at);
+  const from = eyeFrom(its.patch, stand);
   return at.map((v, c) => stand.at[c] + (v * by - from[c])) as unknown as V3;
 }
 
@@ -202,7 +328,7 @@ export function leastOf(near: Near, stand: Stand): number {
   for (let k = DEPTHS.first; k <= DEPTHS.last; k += 1) {
     const age = there(k);
     if (age <= 0) break;
-    deep += (Math.min(DEPTHS.last + 0.3, k + NEAR.past) - deep) * age;
+    deep += (Math.max(deep, Math.min(DEPTHS.last + 0.3, k + NEAR.past)) - deep) * age;
     if (age < 1) break;
   }
   const least = Math.min(SIZES.least, sizeAt(deep));
@@ -263,23 +389,31 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
   // (What lies behind what one looks at is dimmer, as the strands are.)
   const deep = 0.42;
   const { glare } = GALAXY;
+  // (Among the finer runs all of them are shown dimmer (`STRAND.stars`): so more of them can't be told from none.)
+  const seen0 = NONE_SEEN * (1 + near.rest.come * (1 / byDepth(STRAND.stars, depth) - 1));
+  const layer = LAYER.half * 2 * e.lens;
   const put = (px: number, py: number, pz: number, light: number, lives: Lives | undefined, lit: Float32Array, i: number, names: Float64Array): boolean => {
-    const x = nearest(px - u0) + f0;
-    const y = nearest(py - u1) + f1;
-    const z = nearest(pz - u2) + f2;
+    const x = short(px - u0) + f0;
+    const y = short(py - u1) + f1;
+    const z = short(pz - u2) + f2;
     const d = x * a0 + y * a1 + z * a2;
     const far = d / size;
     let l = far < 0.12 || (cut !== null && cut.n[0] * (X + x) + cut.n[1] * (Y + y) + cut.n[2] * (Z + z) > cut.d) ? 0 : (glare * light) / (d * d);
-    if (l >= NONE_SEEN) {
+    if (l >= seen0) {
       if (far < 0.55) l *= ease((far - 0.12) / 0.43);
       if (far > 1.05) l *= Math.exp(-(far - 1.05) / deep);
+      // (And where the cloth is shown only in a layer about what one looks at, a galaxy before or behind it would stand beside every thread: it is dimmed as its cloth is.)
+      if (near.rest.come > 0) {
+        const off = Math.abs(far - 1) / layer;
+        l *= 1 - near.rest.come * (off < 1 ? off * off * off : 1);
+      }
       // (When it lights, and how it burns: last, for it is the dearest to look up.)
-      if (l >= NONE_SEEN && lives !== undefined) l *= litAt(lives, i, minute);
+      if (l >= seen0 && lives !== undefined) l *= litAt(lives, i, minute);
     }
-    if (l < NONE_SEEN) {
+    if (l < seen0) {
       lit[i] = 0;
       // (Nearly: on the short list all the same.)
-      return l > NONE_SEEN * 0.5;
+      return l > seen0 * 0.5;
     }
     const u = ((x * r0 + y * r1 + z * r2) / d) * focal + w / 2;
     const v = ((x * d0 + y * d1 + z * d2) / d) * focal + h / 2;
@@ -303,10 +437,10 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
   };
   // (From how far off not even the brightest is seen.)
   let reach = 1.05;
-  while (reach < 40 && (glare / (reach * reach * size * size)) * Math.exp(-(reach - 1.05) / deep) > NONE_SEEN) reach += 0.25;
+  while (reach < 40 && (glare / (reach * reach * size * size)) * Math.exp(-(reach - 1.05) / deep) > seen0) reach += 0.25;
   reach *= size / 0.85;
   // (Brightest first: where even one close by would not be seen, none after it is.)
-  const least = (NONE_SEEN * 0.04 * size * size) / glare;
+  const least = (seen0 * 0.04 * size * size) / glare;
   if (held !== null) {
     const { seats, a, b, turned, falls, lives } = held;
     const most = mostOf(b, seats.light.length, (i) => seats.light[i] * Math.max(a[i * 4 + 3], b[i * 4 + 3]) * (lives === undefined ? 1 : lives[i * 3 + 2]));
@@ -335,6 +469,16 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
     const t = ease(clear(comes(depth, patch.depth)) * shine);
     const runs = runsAt(patch, minute);
     const { now, from, to, go, was, weight, own, light, lives, hers, lit } = drawn;
+    // (Where a finer patch lies, its cloth says where galaxies are: one of this list alone would stand beside every thread.)
+    const finer = near.patches.find((it) => it.patch.depth === patch.depth + 1 && !it.goes);
+    const [f0x, f1x, f2x] = finer?.patch.middle ?? [0, 0, 0];
+    const inner = finer === undefined ? 0 : 0.95 * finer.patch.ball * finer.patch.ball;
+    const less = finer === undefined ? 1 : 1 - ease(clear(comes(depth, patch.depth + 1)) * finer.shine);
+    if (inner > 0 && less <= 0) {
+      // (Where it fills the picture, the coarser list isn't gone through at all.)
+      const off1 = Math.sqrt(short(about[0] - f0x) ** 2 + short(about[1] - f1x) ** 2 + short(about[2] - f2x) ** 2);
+      if (off1 + 1.25 * e.lens * size < Math.sqrt(inner)) continue;
+    }
     const most = mostOf(drawn, drawn.count, (i) => light[i] * (own[i] >= 0 ? 1 : Math.max(was[i], weight[i])) * lives[i * 3 + 2]);
     // (On its way it may still be some way off from where it will be.)
     const off = reach + (t < 1 ? 0.03 : 0.2 * patch.ball);
@@ -370,7 +514,8 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
       now[q + 1] = y;
       now[q + 2] = z;
       now[q + 3] = had;
-      const seen = put(x, y, z, light[i] * had * old, lives, lit, i, patch.galaxies.name);
+      const by = inner > 0 && less < 1 && short(x - f0x) ** 2 + short(y - f1x) ** 2 + short(z - f2x) ** 2 < inner ? less : 1;
+      const seen = put(x, y, z, light[i] * had * old * by, lives, lit, i, patch.galaxies.name);
       if (list === null && seen) its.at[its.count++] = i;
     }
   }
@@ -386,6 +531,7 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
     told?.(TOLD[i], lit[j]);
   }
   near.dimmer = dimmer;
+  if (near.rest.goes) near.rising = true;
   STARS.count = count;
   return STARS;
 }

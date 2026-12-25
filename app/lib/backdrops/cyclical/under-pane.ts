@@ -6,9 +6,10 @@ import type { UnderPatch } from './under-hairs';
 import { widthAt } from './cosmology';
 import { baseOf, heightOf, liftsOf, keepLifts, openAt } from './lift';
 import { H, W } from './rails';
-import { newCaster, type Caster, type Layer } from './web-cast';
-import { DEPTHS, wideOf } from './web-hairs';
-import { aged, followed, following, layersOf, newNear, runsAt, sizeAt, taken, untilOf, type Near } from './web-near';
+import { newCaster, type Caster, type Laid } from './web-cast';
+import { layersOf } from './under-near';
+import { DEPTHS, wideOf } from './under-strands';
+import { aged, followed, following, newNear, runsAt, sizeAt, taken, untilOf, type Near } from './web-near';
 import type { Eye, Look } from './web-paint';
 import { ease } from './web-ripples';
 import { startUnderHelper, type UnderHelper } from './web-thread';
@@ -284,7 +285,7 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const slab = true1 >= PANE.opens[1] ? PANE.slab : [Math.max(PANE.slab[0], 1 - 2 * thick), Math.max(PANE.slab[1], 1 - thick), Math.min(PANE.slab[2], 0.45 * thick), Math.min(PANE.slab[3], 1 + 0.6 * thick)];
   const shows = ({ much, there }: { much: number; there: number }): number => much * (1 - 0.6 * there);
   const all = over.reduce((sum, layer) => sum + shows(layer), 1e-6);
-  const layers: Layer[] = over.map((layer) => {
+  const layers: Laid[] = over.map((layer) => {
     const patch = near.patches.find((it) => it.shown === layer.shown)?.patch as UnderPatch;
     const by = shiftOf(state, patch, minute, plane);
     const one = 1 / (2 * patch.ball);
@@ -298,7 +299,7 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const { web, had, caster } = its;
   return {
     lay: (pixels, dust) => {
-      caster.paint(web, w, h, 0, eye, layers[0].look, { light: (first.patch as UnderPatch).light }, palette, ground, minute, 0, layers, null);
+      caster.paint(web, w, h, 0, eye, layers[0].look, { light: (first.patch as UnderPatch).light }, palette, ground, minute, 0, Object.assign([], { laid: layers }), null);
       // (The corners tell whether any of the window is past the patch: then the dust is drawn too.)
       const least = Math.min(cover(0, 0), cover(w, 0), cover(0, h), cover(w, h), cover(w / 2, 0), cover(w / 2, h), cover(0, h / 2), cover(w, h / 2));
       const dusts = least < 0.995;

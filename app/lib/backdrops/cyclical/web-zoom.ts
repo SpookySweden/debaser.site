@@ -10,7 +10,7 @@ import { D, H, pow, tileOf, TILE, W, type Tile } from './web-zoom-law';
  */
 
 type V3 = readonly [number, number, number];
-export type ZoomKernel = Record<'waves' | 'bands' | 'slopes' | 'drift' | 'reach' | 'laid' | 'tamed' | 'pushes' | 'pushed' | 'meets' | 'reread' | 'ripple' | 'cast' | 'strew', (...a: number[]) => number>;
+export type ZoomKernel = Record<'waves' | 'bands' | 'slopes' | 'drift' | 'reach' | 'laid' | 'tamed' | 'pushes' | 'pushed' | 'meets' | 'reread' | 'ripple' | 'cast' | 'between' | 'placed' | 'weft' | 'sought' | 'sown' | 'carrier_size' | 'strew', (...a: number[]) => number>;
 
 export type Room = { memory: WebAssembly.Memory; run: ZoomKernel; /** Room for so many bytes, at a sixteenth; and back to where it was. */ take: (bytes: number) => number; mark: () => number; back: (to: number) => void; most: () => number };
 export function newRoom(pages = 2048): Room {
@@ -42,7 +42,31 @@ export const growths = (top: number): number[] => Array.from({ length: FALL.step
 
 type Dim = readonly [number, number, number];
 /** What a run leaves for a finer one at a step: its push's potential, without what is finer than its squares. */
-type Low = { at: Float32Array; from: V3; cell: number };
+export type Low = { at: Float32Array; from: V3; cell: number; /** How what lies there moves, for the woven cloths (`web-weave.ts`): only while `FLOWS` is on. */ flow?: Flow };
+/** x, y, z and how much, four a square, in bricks of 8 by 8 by 8: only those near which something meets. */
+export type Flow = { bricks: Int32Array; at: Float32Array };
+export const FLOWS = { on: false, /** What lies thinner than this never meets (`FALL.from`). */ least: 1.7 };
+function flowOf(f: Float32Array, at: number, [nx, ny, nz]: Dim): Flow {
+  const [bx, by, bz] = [nx / 8, ny / 8, nz / 8];
+  const on = new Uint8Array(bx * by * bz);
+  for (let z = 0, i = at / 4 + 3; z < nz; z += 1) for (let y = 0; y < ny; y += 1) for (let x = 0; x < nx; x += 1, i += 4) {
+    if (f[i] <= FLOWS.least) continue;
+    for (let c = 0; c < 8; c += 1) {
+      const [a, b, d] = [(x + (c & 1 ? 1 : -1)) >> 3, (y + (c & 2 ? 1 : -1)) >> 3, (z + (c & 4 ? 1 : -1)) >> 3];
+      if (a >= 0 && b >= 0 && d >= 0 && a < bx && b < by && d < bz) on[(d * by + b) * bx + a] = 1;
+    }
+  }
+  const bricks = Int32Array.from([...on.keys()].filter((k) => on[k] === 1));
+  const out = new Float32Array(bricks.length * 2048);
+  bricks.forEach((k, j) => {
+    const [a, b, d] = [(k % bx) * 8, (Math.floor(k / bx) % by) * 8, Math.floor(k / bx / by) * 8];
+    for (let z = 0; z < 8; z += 1) for (let y = 0; y < 8; y += 1) {
+      const from = at / 4 + (((d + z) * ny + b + y) * nx + a) * 4;
+      out.set(f.subarray(from, from + 32), j * 2048 + (z * 8 + y) * 32);
+    }
+  });
+  return { bricks, at: out };
+}
 /** One run. A dot is a `r`th of a parent each way; `q`: the parents, whole numbers on the lattice of parents. `middle`: what its dots' places are counted from. */
 export type Run = { d: number; r: number; q: Int32Array; count: number; middle: V3; dots: Float32Array; /** The same a step of growth further on (`ahead`); without one, `dots` itself. */ on: Float32Array; /** How they move there, so that the run can go on (`further`), and how many steps it has gone. */ go: Float32Array | null; steps: number; low: Low[]; dim: Dim; /** So many parents end within the ball. */ sure: number; /** Null: this is the whole block, which goes round. */ above: true | null; beside: Int32Array | null; ms: number };
 
@@ -108,7 +132,7 @@ export function lawOf(first: Float32Array, amp: number, seed: (k: number) => num
   const tile: Tile = { at, dim: [256, 128, 128], cell: 1 / 256 };
   return { amp, tiles: [{ tile, slope: slopeOf(room, tile) }], kernel: room, seed };
 }
-function tileAt(law: Law, k: number): { slope: Float32Array; tile: Tile } {
+export function tileAt(law: Law, k: number): { slope: Float32Array; tile: Tile } {
   while (law.tiles.length <= k) {
     const tile = tileOf(law.tiles.length, law.seed(law.tiles.length));
     law.tiles.push({ tile, slope: slopeOf(law.kernel, tile) });
@@ -269,9 +293,10 @@ export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; 
       }
     }
     room.back(m);
-    if (onward) low.push({ at: F().slice(im / 4, im / 4 + cells), from, cell });
+    if (onward || FLOWS.on) low.push({ at: F().slice(im / 4, im / 4 + cells), from, cell });
     run.pushes(re, mesh, cell, push);
     run.pushed(mesh, at, go, count, push, above === null ? 0 : beyond, wider, keep, (1 - keep) / mid, mass, flow2);
+    if (FLOWS.on && above !== null) low[low.length - 1].flow = flowOf(F(), flow2, dim);
     if (FALL.stick > 0) {
       F().set(Float32Array.from({ length: 64 }, (_, i) => Math.exp((-FALL.stick * over * i) / 63)), hold / 4);
       run.meets(mesh, at, go, count, flow2, hold, FALL.from, FALL.full, Math.exp(-FALL.cool * over));

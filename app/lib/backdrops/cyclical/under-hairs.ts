@@ -1,5 +1,6 @@
 import { GROW, movesAt } from './web-cloth';
-import { DEPTHS, HAIRS, strewn, wideOf, type Patch } from './web-hairs';
+import { DEPTHS, HAIRS, strewn, wideOf } from './under-strands';
+import type { Patch } from './web-hairs';
 import { bent, levelOf, softened, stoodOut, type Level, type Seeker } from './under-bend';
 import { liesOf } from './under-cloth';
 import { CYCLICAL_SEED, hash } from './rails';
@@ -7,7 +8,7 @@ import { scaleOf } from './web-moment';
 import { FALL, further, growths, lawOf, nearer, newRoom, wholeRun, type Law, type Room, type Run } from './web-zoom';
 
 /**
- * INTO THE ROPE, what the helper makes: PATCHES of the web's strands (`web-hairs.ts` strews them, `web-zoom.ts` gathers them) with the map's galaxies on their threads (`under-bend.ts`).
+ * INTO THE ROPE, what the helper makes: PATCHES of the web's strands (`under-strands.ts` strews them, `web-zoom.ts` gathers them) with the map's galaxies on their threads (`under-bend.ts`).
  * THE ONE NARROW DOOR for the cloth: a place, a depth, a minute, a bend in; points with their light and ink out. Whoever makes finer cloth puts it in at `strewn` and `nearer`, and nothing else changes.
  *
  * All patches of a CHAIN hang on one another and are of one minute. The bend is chosen once for a chain. As the hour runs the chain goes on (`follows`) with the same bend, so that the piece of cloth a galaxy

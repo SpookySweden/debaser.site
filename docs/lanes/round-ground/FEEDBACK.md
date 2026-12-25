@@ -253,3 +253,25 @@ Bench: `claude/think-swift-ground`, `Temp/swift-ground/`. Small chip, SERVER bus
 - **It stands so:** walking 1.9 ms (one in twenty 4.3) and nothing late; falling 1.2 (3.1), as yours; turning 2.0 (4.1), but some 950 of 193,800 cells late in the middle where yours has 80. So: a bench, not a finished thing. `choose.js`; `late.js` is the test that shows what one SEES late.
 **4. Blue patches,** in your own drawing too, with nothing of the bench in it: standing at the landing place, 6 degrees right of the river's way, 17 down: flat blue under the grass at one's feet and in small triangles in the river's bed, left. All land was there.
 **5. Hold yourself to the budget by one command:** merge your newest into a copy of the bench, make `Temp/round-ground/measure.html`, then `node Temp/swift-ground/table.cjs`: every part's price, against 16 and 20 ms.
+
+## 10:23Z: the land alone has grown from 4.2 to 10.6 ms since this morning; two causes, both found
+Small chip, in turns, the ruler free unless said. It uses up the room that was won, and most of all where one looks from above.
+**1. The grain at every look: 2.9 ms at the bank, 6.4 to 6.7 from 120 m and from 4 km.** `grainAt` works out 24 chance numbers for every look. Read them from a small picture instead (256 x 256 bytes, the same for everybody, blended by the card; bend the place by your own `t * t * (3 - 2 t)` first, let each size begin elsewhere in it):
+| the land alone | as it is | grain's numbers from a picture | no grain |
+|---|---|---|---|
+| standing | 13.1 | 8.8 | 6.3 |
+| from 120 m | 10.7 | 6.9 | 4.3 |
+| from 4 km | 10.7 | 6.7 | 4.0 |
+
+By eye the two grains look alike in the one view I laid side by side. The patches lie elsewhere, and they come again after 256 of their own size: look at that from above.
+**2. One number handed on by every corner:** `flat out ivec3 vSquare`. The land's corners take 5.1 ms with it and 1.8 without (a busy machine, 303 rounds); as plain numbers it is no cheaper. Let the CELL look it up: a small texture with a square's place and level for each skin, asked by the skin's number, which `vUV.z` has already. That cure isn't tried.
+With both I reckon the land at 4 to 5 ms from above again. Bench: `Temp/swift-ground/grain.js`, `corner3.js` on `claude/think-swift-ground`.
+
+## 10:52Z: one thing more, after your cost work: where are the flowers on the bank?
+claude/ground-shadows is READY (17a2a1119); merge it when your four pushes are done, for the land has one light from now on. In its docs/lanes/ground-shadows/stills/up-the-river.png the white and yellow flowers at the water's edge stand in "before" and are missing in "now" and in "the truth" as well. That lane has ended without an answer.
+What is known: near-words.ts still draws heads (`vBloom`, `aU.w`), and a few yellow points stand in the meadow farther off. So look at two things: are the same tufts still told as in flower in both, and does the new light on a blade colour a head like a blade? A head keeps its own colour, lit like any thin leaf.
+Proof: that very view, before and after, with the heads counted; and a check that a bank in flower has some.
+
+## 11:27Z: one page for all who work on the ground
+Read `docs/land-goal.md` on `main` now: what the land is for, which pictures are the bar and WHY they work, and how it is built on, not begun again. In short: `claude/round-ground` IS the land and everything good goes into it; ten fixed views (`docs/lanes/land-board`) show each round beside the bar and the last one, and a push that makes one of them worse stays out; your report begins "Kept: ... Better: ...".
+**For you, the line's keeper:** your next pushes only join: `claude/land-record` when it is READY, then `claude/choose-land`, then `claude/dig`. After each, a word in REPORT.md which of the ten views changed and why. The ball and the map get the paper look next, by a lane of its own: leave their inks alone.

@@ -222,7 +222,7 @@ OUT void ripple(const float *tile, int nx, int ny, int nz, const int *q, int n, 
   }
 }
 
-/* ---- seen: the cloth between the dots, as single points (what the bench draws; the page's own points are `strewn` below) */
+/* ---- seen: the cloth between the dots, as single points (what the benches draw; the page's own are `sown` below) */
 static inline u32 dice(u32 i, u32 k) { u32 v = (i ^ (k * 0x9e3779b1u)) * 0x85ebca6bu; v ^= v >> 13; v *= 0xc2b2ae35u; return v ^ (v >> 16); }
 static inline float unit(u32 v) { return (float)(v >> 8) * (1.0f / 16777216.0f); }
 /** The eight corners of a piece of cloth, as dots; 0 where one is missing. `beside`: for each parent its seven neighbours (x, y, xy, z, ...), -1 none. */
@@ -264,6 +264,138 @@ OUT int cast(const float *at, const int *beside, int n, int r, int many, float s
   return drawn;
 }
 
+/* ---- THE FINE NET, carried by the coarse cloth (app/lib/backdrops/cyclical/web-net.ts, which says why) */
+#define X_(v) wasm_f32x4_extract_lane(v, 0)
+#define Y_(v) wasm_f32x4_extract_lane(v, 1)
+#define Z_(v) wasm_f32x4_extract_lane(v, 2)
+#define W_(v) wasm_f32x4_extract_lane(v, 3)
+#define MID(p, q, t) ADD(p, MUL(SUB(q, p), t))
+/** A run's dots, `share` of the way from `at` to `on`. */
+OUT void between(const float *at, const float *on, float share, int n, float *out) { const V S = ALL(share); for (int i = 0; i < n * 4; i += 4) PUT(out + i, MID(GET(at + i), GET(on + i), S)); }
+/** Which parent is where, on their lattice (`dim` each way, from `lo` on); -1: none. */
+OUT void placed(const int *q, int n, const int *lo, const int *dim, int *ids) {
+  for (int i = 0; i < dim[0] * dim[1] * dim[2]; i += 1) ids[i] = -1;
+  for (int i = 0; i < n; i += 1) ids[((q[i * 3 + 2] - lo[2]) * dim[1] + q[i * 3 + 1] - lo[1]) * dim[0] + q[i * 3] - lo[0]] = i;
+}
+/** What carries: `all` a run's dots, parent by parent; `ids` which parent is where, `lo` the first, `dim` how many; `r` dots each way to one; `net` how far each of the net's dots has gone, in its own dots, and its heat, `nd` how many (powers of two, it goes round), `scale` of them to one of the run's, `gain` how far it has come. Places are counted in the run's dots, from the first parent's first. */
+typedef struct { const float *all; const float *net; const int *ids; int lo[3], dim[3], nd[3], r; float scale, gain; } Carrier;
+/** Where the net takes a place. */
+static inline V netted(const Carrier *k, float ux, float uy, float uz) {
+  const double s = k->scale; const double e[3] = { ((double)ux + k->lo[0] * k->r + 0.5) * s - 0.5, ((double)uy + k->lo[1] * k->r + 0.5) * s - 0.5, ((double)uz + k->lo[2] * k->r + 0.5) * s - 0.5 };
+  const double fx = __builtin_floor(e[0]), fy = __builtin_floor(e[1]), fz = __builtin_floor(e[2]);
+  const int nx = k->nd[0], ny = k->nd[1], nz = k->nd[2], X = (int)fx, Y = (int)fy, Z = (int)fz, x0 = (X & (nx - 1)) * 4, x1 = ((X + 1) & (nx - 1)) * 4, y0 = (Y & (ny - 1)) * nx * 4, y1 = ((Y + 1) & (ny - 1)) * nx * 4, z0 = (Z & (nz - 1)) * nx * ny * 4, z1 = ((Z + 1) & (nz - 1)) * nx * ny * 4;
+  const V a = ALL((float)(e[0] - fx)), b = ALL((float)(e[1] - fy)), c = ALL((float)(e[2] - fz)); const float *n = k->net;
+  return MUL(MID(MID(MID(GET(n + z0 + y0 + x0), GET(n + z0 + y0 + x1), a), MID(GET(n + z0 + y1 + x0), GET(n + z0 + y1 + x1), a), b), MID(MID(GET(n + z1 + y0 + x0), GET(n + z1 + y0 + x1), a), MID(GET(n + z1 + y1 + x0), GET(n + z1 + y1 + x1), a), b), c), ALL(k->gain / k->scale));
+}
+/** The four shares of a cubic through four dots, each way (x, y, z in the lanes). */
+static inline void shares(V t, V *w) { const V t2 = MUL(t, t), t3 = MUL(t2, t), H = ALL(0.5f); w[0] = MUL(H, SUB(SUB(ADD(t2, t2), t3), t)); w[1] = ADD(MUL(H, SUB(MUL(ALL(3), t3), MUL(ALL(5), t2))), ALL(1)); w[2] = MUL(H, ADD(SUB(MUL(ALL(4), t2), MUL(ALL(3), t3)), t)); w[3] = MUL(H, SUB(t3, t2)); }
+#define LANE(v, i) wasm_i32x4_shuffle(v, v, i, i, i, i)
+/** Where a cloth has carried a place, its dots lying in a box (`nx` by `ny` by `nz`): a cubic through them, straight between the eight next where not all are there (one that isn't has 1e9); 1e9: nowhere. */
+static inline V borne(const float *all, int nx, int ny, int nz, V at) {
+  const V f = wasm_f32x4_floor(at), t = SUB(at, f); const int x = (int)X_(f) - 1, y = (int)Y_(f) - 1, z = (int)Z_(f) - 1, flat = nx * ny; if (x < 0 || y < 0 || z < 0 || x + 3 >= nx || y + 3 >= ny || z + 3 >= nz) return ALL(1e9f);
+  V w[4]; shares(t, w); const float *g = all + (z * flat + y * nx + x) * 4; V sum = ALL(0); const V a0 = LANE(w[0], 0), a1 = LANE(w[1], 0), a2 = LANE(w[2], 0), a3 = LANE(w[3], 0), wy[4] = { LANE(w[0], 1), LANE(w[1], 1), LANE(w[2], 1), LANE(w[3], 1) }, wz[4] = { LANE(w[0], 2), LANE(w[1], 2), LANE(w[2], 2), LANE(w[3], 2) };
+  for (int c = 0; c < 4; c += 1) { V in = ALL(0); for (int b = 0; b < 4; b += 1) { const float *l = g + (c * flat + b * nx) * 4; in = ADD(in, MUL(ADD(ADD(MUL(GET(l), a0), MUL(GET(l + 4), a1)), ADD(MUL(GET(l + 8), a2), MUL(GET(l + 12), a3))), wy[b])); } sum = ADD(sum, MUL(in, wz[c])); }
+  if (__builtin_fabsf(X_(sum)) < 1e6f) return sum;
+  g += (flat + nx + 1) * 4; const V a = LANE(t, 0), b = LANE(t, 1), c = LANE(t, 2);
+  sum = MID(MID(MID(GET(g), GET(g + 4), a), MID(GET(g + nx * 4), GET(g + nx * 4 + 4), a), b), MID(MID(GET(g + flat * 4), GET(g + flat * 4 + 4), a), MID(GET(g + (flat + nx) * 4), GET(g + (flat + nx) * 4 + 4), a), b), c);
+  return __builtin_fabsf(X_(sum)) < 1e6f ? sum : ALL(1e9f);
+}
+/** The dots about a place put into a box of `n` each way from `x0`, `y0`, `z0` on (in dots): the whole lattice of a cloth from far apart would be larger than any memory. */
+static void boxed(const Carrier *k, const float *dots, int x0, int y0, int z0, int n, float *out) {
+  const int r = k->r, rr = r * r, rrr = rr * r;
+  for (int z = 0; z < n;) { const int Z = z0 + z, pz = Z < 0 ? -1 : Z / r, cz = Z < 0 ? 0 : Z - pz * r, mz = Z < 0 ? (-Z < n - z ? -Z : n - z) : (r - cz < n - z ? r - cz : n - z);
+    for (int y = 0; y < n;) { const int Y = y0 + y, py = Y < 0 ? -1 : Y / r, cy = Y < 0 ? 0 : Y - py * r, my = Y < 0 ? (-Y < n - y ? -Y : n - y) : (r - cy < n - y ? r - cy : n - y);
+      for (int x = 0; x < n;) { const int X = x0 + x, px = X < 0 ? -1 : X / r, cx = X < 0 ? 0 : X - px * r, mx = X < 0 ? (-X < n - x ? -X : n - x) : (r - cx < n - x ? r - cx : n - x), id = px < 0 || py < 0 || pz < 0 || px >= k->dim[0] || py >= k->dim[1] || pz >= k->dim[2] ? -1 : k->ids[(pz * k->dim[1] + py) * k->dim[0] + px];
+        for (int c = 0; c < mz; c += 1) for (int b = 0; b < my; b += 1) { float *to = out + (((z + c) * n + y + b) * n + x) * 4; if (id < 0) for (int a = 0; a < mx; a += 1) PUT(to + a * 4, ALL(1e9f)); else __builtin_memcpy(to, dots + (id * rrr + (cz + c) * rr + (cy + b) * r + cx) * 4, mx * 16); }
+        x += mx; }
+      y += my; }
+    z += mz; }
+}
+static float few[4 * 4 * 4 * 4];
+/** The same for one place alone. */
+static inline V found(const Carrier *k, const float *dots, V at) { if (__builtin_fabsf(X_(at)) > 1e6f) return ALL(1e9f); const V f = wasm_f32x4_floor(at); boxed(k, dots, (int)X_(f) - 1, (int)Y_(f) - 1, (int)Z_(f) - 1, 4, few); return borne(few, 4, 4, 4, ADD(SUB(at, f), ALL(1))); }
+static inline V gone(const Carrier *k, float x, float y, float z) { return wasm_f32x4_replace_lane(ADD(wasm_f32x4_make(x, y, z, 0), netted(k, x, y, z)), 3, 0); }
+OUT int carrier_size(void) { return sizeof(Carrier); }
+
+/**
+ * THE CLOTH LAID INTO A PICTURE: every piece between eight places, in as many parts as it is cells wide, so that a hollow is a cloth stretched thin and not a few grains. `q`: `n` of the run's parents, `s`: into how many each is cut each way.
+ * `e`: eye 3, right 3, down 3, ahead 3, focal, near, from, step (how deep the layer is: 0 to 1), what a cell's even matter weighs, galaxies to so much matter as one parent, how bright they are, half the picture's width and height, a ball's middle 3 and its radius: within it the cloth is drawn, thinning towards its end, or (the radius less than nothing) only what lies beyond. Into `lit` four numbers a cell: matter, heat times matter, and its galaxies' light and that times their dice; and into `far` how deep in the layer that matter lies, times it. `fine`, `top`: into how many a parent is cut where matter is even, and at the most (`sought`).
+ */
+static V bent[33 * 33 * 33];
+static float theirs[33 * 33 * 33];
+#define AROUND 5
+static float near1[(16 + 2 * AROUND) * (16 + 2 * AROUND) * (16 + 2 * AROUND) * 4];
+/** e to the x, near enough for how finely a piece is cut. */
+static inline float two_e(float x) { const float l = x * 1.44269504f, f = l - __builtin_floorf(l); union { int i; float f; } b; b.i = (int)((l + 127 + 0.3437f * f * (f - 1)) * 8388608.0f); return b.f; }
+static inline float layer(float t) { const float a = __builtin_fabsf(2 * t - 1); return 1 - a * a * a; }
+/** A galaxy's light by its luck: few are great, very many faint. As it adds up in a cell (`web-cast.ts`): how much is left of what was there, on the logarithm. */
+static inline float power8(float v) { /* v ^ -0.8 */ union { float f; int i; } a = { v }; const float l = (float)(a.i - 1064866805) * 1.1920929e-7f * -0.8f; const float f = l - __builtin_floorf(l); union { int i; float f; } b; b.i = (int)((l + 127 + 0.3437f * f * (f - 1)) * 8388608.0f); return b.f; }
+static inline float shone(float luck, float bright) { const float l = 0.1f * bright * power8(luck + 1e-5f), v = l > 0.95f ? 0.95f : l; return 0.4f * v * (1 + 0.2f * v * (1 + 0.2667f * v)); }
+OUT int weft(const Carrier *k, const int *q, const u8 *s, int n, const float *e, int w, int h, float *lit, float *far, int most, float fine, int top) {
+  int all = 0; if (fine > top) fine = top; const V E = wasm_f32x4_make(e[0], e[1], e[2], 0);
+  for (int i = 0; i < n; i += 1) {
+    const int c = s[i], C = c + 1, CC = C * C; if (c == 0) continue;
+    // (Where it lies thick many pieces lie over one another: each may be laid in fewer parts.)
+    const float f0 = 1.2f * c / fine, sharp = f0 > 1.2f ? 1.2f : f0 < 0.3f ? 0.3f : f0;
+    const float by = (float)k->r / c, x0 = (q[i * 3] - k->lo[0]) * k->r - 0.5f, y0 = (q[i * 3 + 1] - k->lo[1]) * k->r - 0.5f, z0 = (q[i * 3 + 2] - k->lo[2]) * k->r - 0.5f;
+    // (All dots its net may take it to, once for the piece; those few beyond are looked up by themselves.)
+    const int many = c > 2, bx0 = (int)(x0 + 0.5f) - AROUND, by0 = (int)(y0 + 0.5f) - AROUND, bz0 = (int)(z0 + 0.5f) - AROUND, bn = k->r + 2 * AROUND; if (many) boxed(k, k->all, bx0, by0, bz0, bn, near1); const V corner = wasm_f32x4_make(bx0, by0, bz0, 0);
+    for (int z = 0, o = 0; z < C; z += 1) for (int y = 0; y < C; y += 1) for (int x = 0; x < C; x += 1, o += 1) {
+      const float ux = x0 + x * by, uy = y0 + y * by, uz = z0 + z * by; const V to = gone(k, ux, uy, uz); V P = many ? borne(near1, bn, bn, bn, SUB(to, corner)) : ALL(1e9f); if (X_(P) > 1e6f) P = found(k, k->all, to); const V d = SUB(P, E); const float qx = X_(d), qy = Y_(d), qz = Z_(d), D = qx * e[9] + qy * e[10] + qz * e[11], f = e[12] / D;
+      bent[o] = D > e[13] && D < 1e6f ? wasm_f32x4_make((qx * e[3] + qy * e[4] + qz * e[5]) * f + e[19], (qx * e[6] + qy * e[7] + qz * e[8]) * f + e[20], D, W_(P)) : ALL(1e9f);
+      const float bx = X_(P) - e[21], by1 = Y_(P) - e[22], bz = Z_(P) - e[23], off = (bx * bx + by1 * by1 + bz * bz) / (e[24] * e[24]), in = off >= 1 ? 0 : off > 0.6f ? (1 - off) * 2.5f : 1; theirs[o] = e[24] < 0 ? 1 - in : in;
+    }
+    const float mass1 = e[16] / (c * c * c), rate1 = e[17] / (c * c * c);
+    for (int z = 0; z < c; z += 1) for (int y = 0; y < c; y += 1) for (int x = 0; x < c; x += 1) {
+      const V *g = bent + z * CC + y * C + x; const V p[8] = { g[0], g[1], g[C], g[C + 1], g[CC], g[CC + 1], g[CC + C], g[CC + C + 1] };
+      const float *f8 = theirs + z * CC + y * C + x, own1 = 0.125f * (f8[0] + f8[1] + f8[C] + f8[C + 1] + f8[CC] + f8[CC + 1] + f8[CC + C] + f8[CC + C + 1]); if (own1 <= 0.004f) continue; const float mass = mass1 * own1, rate = rate1 * own1;
+      V a = p[0], b = p[0]; for (int j = 1; j < 8; j += 1) { a = wasm_f32x4_pmin(a, p[j]); b = wasm_f32x4_pmax(b, p[j]); }
+      if (X_(b) < 0 || Y_(b) < 0 || X_(a) >= w || Y_(a) >= h || Z_(b) > 1e6f || (Z_(b) - e[14]) * e[15] <= 0 || (Z_(a) - e[14]) * e[15] >= 1) continue;
+      int m[3]; for (int j = 0; j < 3; j += 1) { V big = ALL(0); for (int v = 0; v < 8; v += 1) if (!((v >> j) & 1)) big = wasm_f32x4_pmax(big, wasm_f32x4_abs(SUB(p[v | 1 << j], p[v]))); const float f = X_(big) > Y_(big) ? X_(big) : Y_(big); m[j] = f * sharp >= most ? most : (int)(f * sharp) + 1; }
+      // (Seen flat, two of its three ways fill it: along the shortest one a pair is enough.)
+      { const int j = m[0] <= m[1] && m[0] <= m[2] ? 0 : m[1] <= m[2] ? 1 : 2; if (m[j] > 2) m[j] = 2; }
+      const float part = mass / (m[0] * m[1] * m[2]);
+      // GALAXIES, dealt by weight onto the cloth, each by a number of its own: so they stand along the threads.
+      if (rate > 0) { const u32 id = (u32)(q[i * 3] * 73856093) ^ (u32)(q[i * 3 + 1] * 19349663) ^ (u32)(q[i * 3 + 2] * 83492791) ^ (u32)(((z * 64 + y) * 64 + x) * 64 + c); int many = (int)rate; if (unit(dice(id, 71)) < rate - many) many += 1;
+        for (int j = 0; j < many; j += 1) { const V A = ALL(unit(dice(id, j * 4))), B = ALL(unit(dice(id, j * 4 + 1))), D = ALL(unit(dice(id, j * 4 + 2))), P = MIX(MIX(MIX(p[0], p[1], A), MIX(p[2], p[3], A), B), MIX(MIX(p[4], p[5], A), MIX(p[6], p[7], A), B), D); const float u = X_(P), v = Y_(P), t = (Z_(P) - e[14]) * e[15]; if (!(u >= 0 && v >= 0 && u < w && v < h && t > 0 && t < 1)) continue;
+          const u32 own = dice(id, j * 4 + 3); const float l = shone(unit(own), e[18] * layer(t)); float *o = lit + ((int)v * w + (int)u) * 4; o[2] += l; o[3] += l * unit(own * 2654435761u); } }
+      for (int c1 = 0; c1 < m[2]; c1 += 1) { const V T = ALL((c1 + 0.5f) / m[2]), p0 = MID(p[0], p[4], T), p1 = MID(p[1], p[5], T), p2 = MID(p[2], p[6], T), p3 = MID(p[3], p[7], T);
+        for (int b1 = 0; b1 < m[1]; b1 += 1) { const V B = ALL((b1 + 0.5f) / m[1]), q0 = MID(p0, p2, B), q1 = MID(p1, p3, B), d = MUL(SUB(q1, q0), ALL(1.0f / m[0])); V P = ADD(q0, MUL(d, ALL(0.5f)));
+          for (int a1 = 0; a1 < m[0]; a1 += 1, P = ADD(P, d)) { const float u = X_(P), v = Y_(P), D = Z_(P), t = (D - e[14]) * e[15]; if (!(u >= 0 && v >= 0 && u < w && v < h && t > 0 && t < 1)) continue; const float l = part * layer(t) / (D * D); const int at = (int)v * w + (int)u; float *o = lit + at * 4; o[0] += l; o[1] += l * W_(P); far[at] += l * t; all += 1; } } }
+    }
+  }
+  return all;
+}
+/** Which of a run's parents come into a picture (`e` as above, `room`: how much farther than its own dots a piece may reach, in shares of them), and into how many each is cut (`s`, 0: not in it): `fine` cells to one of a piece where matter is even, fewer where it lies thick (`thick`, on mesh `m`). Hands the sum of all their places. */
+OUT double sought(const Carrier *k, const int *q, int n, const float *e, int w, int h, const Mesh *m, const float *thick, float fine, float less, int top, u8 *s) {
+  double all = 0; int c[8]; float g[8]; const V E = wasm_f32x4_make(e[0], e[1], e[2], 0); const int r = k->r, rrr = r * r * r;
+  for (int i = 0; i < n; i += 1) {
+    // (Its own dots and its neighbours' first ones: how far it reaches.)
+    const int x0 = q[i * 3] - k->lo[0], y0 = q[i * 3 + 1] - k->lo[1], z0 = q[i * 3 + 2] - k->lo[2]; V a = ALL(1e30f), b = ALL(-1e30f), sum = ALL(0); int have = 0; s[i] = 0;
+    for (int j = 0; j < rrr; j += 1) { const V P = GET(k->all + (i * rrr + j) * 4); a = wasm_f32x4_pmin(a, P); b = wasm_f32x4_pmax(b, P); sum = ADD(sum, P); have += 1; }
+    for (int j = 0; j < 6; j += 1) { const int way = j >> 1, X = x0 + (way == 0 ? (j & 1) * 2 - 1 : 0), Y = y0 + (way == 1 ? (j & 1) * 2 - 1 : 0), Z = z0 + (way == 2 ? (j & 1) * 2 - 1 : 0); if (X < 0 || Y < 0 || Z < 0 || X >= k->dim[0] || Y >= k->dim[1] || Z >= k->dim[2]) continue; const int id = k->ids[(Z * k->dim[1] + Y) * k->dim[0] + X]; if (id < 0) continue; const V P = GET(k->all + (id * rrr + (j & 1 ? 0 : rrr - 1)) * 4); a = wasm_f32x4_pmin(a, P); b = wasm_f32x4_pmax(b, P); }
+    if (have == 0) continue;
+    const V mid = MUL(ADD(a, b), ALL(0.5f)), d = MUL(SUB(b, a), ALL(0.75f)), o = SUB(mid, E); const float R = __builtin_sqrtf(X_(d) * X_(d) + Y_(d) * Y_(d) + Z_(d) * Z_(d)), D = X_(o) * e[9] + Y_(o) * e[10] + Z_(o) * e[11];
+    #define REACH_(j) (__builtin_fabsf(e[j]) * X_(d) + __builtin_fabsf(e[j + 1]) * Y_(d) + __builtin_fabsf(e[j + 2]) * Z_(d))
+    const float deep = REACH_(9); if (D + deep <= e[13] || (D + deep - e[14]) * e[15] <= 0 || (D - deep - e[14]) * e[15] >= 1) continue; (void)R;
+    const float far = D + deep < e[14] + 1 / e[15] ? D + deep : e[14] + 1 / e[15], u = __builtin_fabsf(X_(o) * e[3] + Y_(o) * e[4] + Z_(o) * e[5]) - REACH_(3), v = __builtin_fabsf(X_(o) * e[6] + Y_(o) * e[7] + Z_(o) * e[8]) - REACH_(6); if (u * e[12] > e[19] * far || v * e[12] > e[20] * far) continue;
+    float t = 0.3f; if (about(m, MUL(sum, ALL(1.0f / have)), c, g)) { float l = 0; for (int j = 0; j < 8; j += 1) l += g[j] * thick[c[j]]; if (l > t) t = l; }
+    // (t to the minus `less`, by its logarithm.)
+    union { float f; int i; } l2 = { t }; const float want = fine * two_e((float)(l2.i - 1064866805) * 1.1920929e-7f * -0.69314718f * less);
+    int f = 1; while (f < top && want >= f * 1.41421356f) f *= 2; s[i] = (u8)f; all += (double)(f + 1) * (f + 1) * (f + 1);
+  }
+  return all;
+}
+/** Points sown on the cloth for a patch: `many[i]` in parent i, each anywhere in it, carried as above; where it is (`out`: x, y, z, heat) and where a step of growth further (`on`), by the dots `later` and with the net come so far as `grown` (0: none). One that is nowhere has 1e9. */
+OUT int sown(const Carrier *k, const float *later, float grown, const int *q, const u8 *many, int n, float *out, float *on) {
+  int o = 0; Carrier then = *k; then.gain = grown; const float r = k->r;
+  for (int i = 0; i < n; i += 1) { const u32 id = (u32)(q[i * 3] * 73856093) ^ (u32)(q[i * 3 + 1] * 19349663) ^ (u32)(q[i * 3 + 2] * 83492791);
+    for (int j = 0; j < many[i]; j += 1, o += 4) { const float x = (q[i * 3] - k->lo[0] + unit(dice(id, j * 3))) * r - 0.5f, y = (q[i * 3 + 1] - k->lo[1] + unit(dice(id, j * 3 + 1))) * r - 0.5f, z = (q[i * 3 + 2] - k->lo[2] + unit(dice(id, j * 3 + 2))) * r - 0.5f; PUT(out + o, found(k, k->all, gone(k, x, y, z))); if (later) PUT(on + o, found(k, later, gone(&then, x, y, z))); } }
+  return o / 4;
+}
+
+/* ---- the web UNDER THE MAP, as it was strewn before the other was woven (app/lib/backdrops/cyclical/under-strands.ts); the woven one's kernel, which holds this file too, does without it */
+#ifndef WOVEN
 /**
  * A run made ready for the page: single points, in boxes of 1 / `side` of its ball's width, each box's by rank (`web-points.ts`, `Grains`). How many a piece of cloth has, how much light each
  * stands for and its ink go by how thick it lies there (`tables`: 256 steps, eight to a doubling, from 2^-12 on: how many; light and ink as bytes): a thread's heart is not a lamp, and a hollow has a stray one.
@@ -323,3 +455,4 @@ OUT int strew(const float *at, const int *beside, int n, int r, const Mesh *m, c
   }
   return all;
 }
+#endif
