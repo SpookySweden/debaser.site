@@ -1,10 +1,5 @@
 # Feedback
 
-## 16:52Z: the owner has said "switch on"; what that asks of the line
-`docs/lanes/the-line/ORDER.md` begins with it. For you, before anything else that waits:
-1. **`claude/things-anywhere` (b9c0c6ee5) into the line, alone,** without the country and the bones it stands with on `claude/the-line-waiting`: `docs/lanes/land-for-all` needs it, for on any other world but the prepared one the ground close by is bare without it. Timed like every join.
-2. **`check-call-up`: BESIDE, DIG, PEBBLES at 25 degrees.** They hold today's picture against the light from before the shadows came in, so they are red for ever and prove nothing. Either new pictures to hold against, or those three dropped with a line that says which claims of the shadows' and the dig's checks prove the same. Then the check goes back into the suites.
-
 ## 15:57Z: two lanes are READY and in the order now; your cures decide the first parcel
 `docs/lanes/the-line/ORDER.md`, new. **If a2079d1fc is under 16 in all six views it goes to `main` whole, with `claude/record-alive` (0c2f56604) in it:** that one stands on your `claude/the-line-waiting`, so take from it only its own files (named in its REPORT.md) and leave the country and the bones where they wait. If one view is over, c2fcecb64 with the calm off goes alone, at once.
 Then `claude/hand-on-the-land` (f144a7679, on 4ef79fa20, byte for byte your programs for whoever raises no rock). Before it is joined:
@@ -239,3 +234,10 @@ Run in a clean copy on GitHub's computers. Types and lint are green (run with on
 - `check-calm-meadow`, `check-round-ground` and `check-dig` hadn't finished on the push as it is.
 
 **Tried and left out: one hard look at the nearest shadow** in place of nine (`swift-hard`, not pushed). It saves 1 ms while turning (18.8 to 17.8). But when the sun runs fast, a third more cells flip from picture to picture (2,276 to 3,098 at the most, and 4,752 to 6,471), and TREES from 60 m with the sun at 6 falls to 0.19 where 0.2 is wanted. A way only for a sun that stands still.
+
+## 16:52Z: `check-choose-land` passes on an empty picture: where it broke, and what it needs (yours, keeper)
+On the land as it is on main (from f19615870) the check drew: WALKING 51 skins, FALLING 446, TURNING 433, FAST 858, run at GitHub this afternoon by the lane that lands things. On a2079d1fc all four say 0. So it broke in between, most likely where the card's programs began to come in the background (259f3649f, faeb11d46; 46607a407 taught the check's stand-in card to say when a program is done).
+- **Wait** until the programs are there, and only then count pictures.
+- **Every claim asks that something is drawn at all,** say at least a tenth of the old way's skins. Then a picture without land can't be green again.
+- **Prove it** by a plant: programs that never come must turn every claim red.
+- Till then the check stays out of the suites. When it's mended, put the sha here.
