@@ -39,7 +39,7 @@ export const hangsWithin = (l: number, g: number, cut = 0, shade = 0): number =>
  * That is the ground under one's feet. A hillside is ledges and steps: read over 50 m, a third of it is steeper than 0.5 where it falls by 0.4 (measured: Temp/lit-rock/fine.cjs), and from that third on it is told as rock, in one piece, and
  * not as wood with specks in it. In shade roots hold what lies between, so there it takes half of it over 0.75: that is where it falls by 0.65. `sunny` and `shaded` are those two.
  */
-export const BARE = { sunny: 0.4, shaded: 0.65, gully: 0.12, rib: 0.1, dry: 0.06, most: 0.92 } as const;
+export const BARE = { sunny: 0.4, shaded: 0.65, gully: 0.2, rib: 0.1, dry: 0.06, most: 0.92 } as const;
 export const bareFrom = (sun: number, dip = 0, dry = 0): number => (BARE.sunny + BARE.shaded) / 2 - ((BARE.shaded - BARE.sunny) / 2) * sun + (dip > 0 ? BARE.gully : BARE.rib) * dip + BARE.dry * dry;
 /** `edge`: how far to each side of that border a sample holds some of both. */
 export const bareAt = (g: number, sun: number, dip: number, dry: number, edge: number): number => { const at = bareFrom(sun, dip, dry); return BARE.most * smooth(at - edge, at + edge, g); };
