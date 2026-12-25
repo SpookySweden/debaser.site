@@ -8,6 +8,7 @@
  */
 import type { CallUp } from './call-up';
 import type { Fell } from './fell';
+import type { Pool } from './pool';
 import { CORE, EDGE, FACES, FLOATS, RADIUS, SIDE, STEPS, cornersOf, dot, makeNode, nameOf, type Node, type Pick, type Square, type Three } from './squares';
 
 /** Metres east and north of the hand's place, half as wide as it is, and how deep in its middle: the ground goes down by deep * (1 - (d / r)^2)^2. */
@@ -118,6 +119,8 @@ export class Hand {
   call: CallUp | null = null;
   /** The trees that stand there, and fall (`fell.ts`). */
   fell: Fell | null = null;
+  /** The water that runs into what is dug beside the river (`pool.ts`). */
+  pool: Pool | null = null;
   /** Who helps (`helperOf`, in a thread of its own); null: the page keeps all by itself. What it has made comes back through `got`. */
   helper: ((w: Wish) => void) | null = null;
   private readonly arrived = new Map<string, Made>();
@@ -134,18 +137,18 @@ export class Hand {
   /** A stroke: the card is told in this very picture. What can be seen is chosen by how high things are, so tiles and nodes there are loosened at once; they are taken up in their turn. */
   dig(s: Stroke): void {
     const n = this.strokes.length; this.strokes.push(s); for (let b = Math.floor((s.y - s.r) / NET); b <= Math.floor((s.y + s.r) / NET); b += 1) for (let a = Math.floor((s.x - s.r) / NET); a <= Math.floor((s.x + s.r) / NET); a += 1) { const k = a * 1048576 + b, had = this.net.get(k); if (had === undefined) this.net.set(k, [n]); else had.push(n); }
-    this.call?.loosen(s.x, s.y, s.r, s.deep); this.fell?.dug(s); this.fresh = true;
+    this.call?.loosen(s.x, s.y, s.r, s.deep); this.fell?.dug(s); this.pool?.dug(s); this.fresh = true;
   }
   private sunk = 0;
   /** A moment goes by, before anything is drawn: what falls falls on, its shadow with it. */
-  go(dt: number): void { if (this.fell !== null && this.fell.go(dt)) this.fresh = true; }
+  go(dt: number): void { this.pool?.go(dt); if (this.fell !== null && this.fell.go(dt)) this.fresh = true; }
   /**
    * How high the land lies at a place, everything dug: out of the finest squares that are always told alike (10 cm a sample), or, until those are here, out of coarser ones. The same number for everybody.
    */
-  heightAt(x: number, y: number, raw: Get): { z: number; fine: boolean } | null {
+  heightAt(x: number, y: number, raw: Get): { z: number; was: number; fine: boolean } | null {
     const [e, n, u] = this.F, v: Three = [0, 1, 2].map((c) => u[c] + (x * e[c] + y * n[c]) / RADIUS) as Three; let f = 0, top = -1; FACES.forEach((F, k) => { const d = dot(v, F); if (d > top) { top = d; f = k; } }); const F = FACES[f], a = ((v[0] * F[3] + v[1] * F[4] + v[2] * F[5]) / top + 1) / 2, b = ((v[0] * F[6] + v[1] * F[7] + v[2] * F[8]) / top + 1) / 2;
-    for (let l = 10; l >= COARSEST; l -= 1) { const t = 4 ** l, i = Math.floor(a * t), j = Math.floor(b * t), S = raw(l, f, i, j); if (S === null) continue; const p = (a * t - i) * CORE + EDGE, q = (b * t - j) * CORE + EDGE, c = Math.floor(p), r = Math.floor(q), s = p - c, w = q - r, k = r * SIDE + c, h = S.h; let z = (h[k] * (1 - s) + h[k + 1] * s) * (1 - w) + (h[k + SIDE] * (1 - s) + h[k + SIDE + 1] * s) * w;
-      for (const g of this.net.get(Math.floor(x / NET) * 1048576 + Math.floor(y / NET)) ?? []) { const o = this.strokes[g], m = 1 - ((x - o.x) ** 2 + (y - o.y) ** 2) / (o.r * o.r); if (m > 0) z -= o.deep * m * m; } return { z, fine: l === 10 }; }
+    for (let l = 10; l >= COARSEST; l -= 1) { const t = 4 ** l, i = Math.floor(a * t), j = Math.floor(b * t), S = raw(l, f, i, j); if (S === null) continue; const p = (a * t - i) * CORE + EDGE, q = (b * t - j) * CORE + EDGE, c = Math.floor(p), r = Math.floor(q), s = p - c, w = q - r, k = r * SIDE + c, h = S.h; let z = (h[k] * (1 - s) + h[k + 1] * s) * (1 - w) + (h[k + SIDE] * (1 - s) + h[k + SIDE + 1] * s) * w; const was = z;
+      for (const g of this.net.get(Math.floor(x / NET) * 1048576 + Math.floor(y / NET)) ?? []) { const o = this.strokes[g], m = 1 - ((x - o.x) ** 2 + (y - o.y) ** 2) / (o.r * o.r); if (m > 0) z -= o.deep * m * m; } return { z, was, fine: l === 10 }; }
     return null;
   }
   /** What can be seen is chosen by how low and how high a node is: those under fresh strokes are told so before anything is chosen. */
@@ -197,7 +200,7 @@ export class Hand {
   madeSkin(name: string): void { this.tookSkin.set(name, this.making < 0 ? this.strokes.length : this.making); }
   madeNode(n: Node): void { this.tookNode.set(n, this.strokes.length); }
   /** Another card, or none: everything will be made anew. (Tiles are the thread's own numbers and stay.) */
-  lost(): void { this.tookSkin.clear(); this.tookNode = new WeakMap(); for (const q of this.queue) if (q.kind !== 2) this.waits.delete(this.keyOf(q)); this.queue = this.queue.filter((q) => q.kind === 2); }
+  lost(): void { this.pool?.lost(); this.tookSkin.clear(); this.tookNode = new WeakMap(); for (const q of this.queue) if (q.kind !== 2) this.waits.delete(this.keyOf(q)); this.queue = this.queue.filter((q) => q.kind === 2); }
 
   /** The strokes the card must know, from an eye (metres in the frame) or, for things, from the frame's own nought. */
   private told4(eye: Three | null): Float32Array {

@@ -148,11 +148,11 @@ export class Near {
   /** ...drawn over the picture so far, `under` (its cells, its depth). */
   water(gl: WebGL2RenderingContext, eye: Eye, look: Look, under: readonly WebGLTexture[]): void {
     const c = this.card, w = this.things.water; if (c === null || w === undefined || c.faces === null) return; const o = this.use(gl, 'water', eye, look, 0), E = this.eyeHere;
-    under.forEach((t, k) => { gl.activeTexture(gl.TEXTURE5 + k); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.uniform1i(o.at.uUnder, 5); gl.uniform1i(o.at.uDepth, 6); gl.uniform2f(o.at.uSize, eye.w, eye.h); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, c.shade); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(c.face);
+    under.forEach((t, k) => { gl.activeTexture(gl.TEXTURE5 + k); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.uniform1i(o.at.uUnder, 5); gl.uniform1i(o.at.uDepth, 6); gl.uniform2f(o.at.uSize, eye.w, eye.h); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, c.shade); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(c.face); const pool = this.hand?.pool ?? null; if (pool === null) { gl.uniform1i(o.at.uPools, 0); gl.uniform1i(o.at.uPool, 7); gl.uniform1i(o.at.uPoolAt, 8); } else pool.tell(gl, o.at);
     // (One call for all that lie one after another and are in sight, a few out of sight between them going along.)
     const run = (from: number, to: number): void => { const n = (to - from) * 12; if (n <= 0) return; gl.drawElements(gl.TRIANGLES, n * 3, gl.UNSIGNED_INT, from * 144); this.told.faces += n; this.told.draws += 1; this.told.by.water = (this.told.by.water ?? 0) + n; }; let from = 0, to = 0, k = 0;
     for (const [, steps, lx, ly, lz, hx, hy, hz] of w.parts) { const at = k; k += steps; const x = Math.max(lx - E[0], 0, E[0] - hx), y = Math.max(ly - E[1], 0, E[1] - hy); if (Math.hypot(x, y, Math.max(0, E[2] - w.level - 30)) > 500 || this.beside(lx - 3 - E[0], ly - 3 - E[1], lz - 1 - E[2], hx + 3 - E[0], hy + 3 - E[1], hz + 1 - E[2])) continue; if (at - to > 40) { run(from, to); from = at; } to = k; }
-    run(from, to);
+    run(from, to); if (pool !== null && pool.told.wet > 0) { const w2 = this.use(gl, 'pool', eye, look, 0); gl.uniform1i(w2.at.uUnder, 5); gl.uniform1i(w2.at.uDepth, 6); gl.uniform2f(w2.at.uSize, eye.w, eye.h); this.told.by.pool = pool.draw(gl, w2.at); }
     gl.bindVertexArray(null); under.forEach((_, k) => { gl.activeTexture(gl.TEXTURE5 + k); gl.bindTexture(gl.TEXTURE_2D, null); });
   }
   private eyeHere: Three = [0, 0, 0];
