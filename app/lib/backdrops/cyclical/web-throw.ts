@@ -12,7 +12,7 @@ import { floats, KEEPS, newWeaveRoom, PARTS, put, putWhole, type WeaveRoom, type
  * `comes`: between which depths the many faint galaxies come up after the few bright ones.
  * `sets`: past a depth by so much the finer leaves set out from it, and by so much they have arrived: not before their ball nearly fills the picture, or it would be a window in the middle.
  */
-export const THROW = { half: 0.2, /** And at the first depth: there the threads of many leaves behind one another would hide its few great ropes. */ first: 0.1, /** A leaf seen from so much nearer than its parts were cut for is drawn from its dots. */ afresh: 1.6, most: 0.5, haze: 60, about: 4, slices: 8, shine: [0, 0, 0, 0.45, 0.45, 6, 6], comes: [3.8, 4.2], few: 10, least: 0.004, sets: [0.5, 1.05] };
+export const THROW = { half: 0.2, /** And at the first depth: there the threads of many leaves behind one another would hide its few great ropes. */ first: 0.1, /** A leaf seen from so much nearer than its parts were cut for is drawn from its dots. */ afresh: 1.6, most: 0.5, haze: 60, /** In a heap only what stands out has its light (`veiled` in weave.c). */ veil: { heap: 25, about: 12, out: 2, least: 0.1 }, about: 4, slices: 8, shine: [0, 0, 0, 0.45, 0.45, 6, 6], comes: [3.8, 4.2], few: 10, least: 0.004, sets: [0.5, 1.05] };
 /** How far the leaves of depth `k` have gone to their own places, seen from `depth`. */
 export function goneAt(depth: number, k: number): number {
   const t = Math.max(0, Math.min(1, (depth - (k - 1 + THROW.sets[0])) / (THROW.sets[1] - THROW.sets[0])));
@@ -148,6 +148,7 @@ export function slicesOf(room: WeaveRoom, w: number, h: number): { room: WeaveRo
       f.set(lit, a / 4);
       f.set(far, b / 4);
       room.run.sliced(at, cells, slices, a, b);
+      if (THROW.veil.heap > 0) room.run.veiled(a, w, h, Math.max(2, Math.round((THROW.veil.about * w) / 430)), THROW.veil.heap, THROW.veil.out, THROW.veil.least, spare);
       room.run.hazed(a, w, h, Math.max(1, Math.round((THROW.about * w) / 430)), THROW.haze, spare);
       room.run.evened(a, b, w, h, Math.max(2, Math.round((3 * w) / 430)), spare);
       lit.set(f.subarray(a / 4, a / 4 + cells * 4));
