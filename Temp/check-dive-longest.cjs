@@ -3,7 +3,8 @@
  * That day one picture of it went from 34 ms to 95 and stood on the live site for six hours: the middle and one in twenty had not moved, and nothing asked for the longest.
  *
  * This branch's code and main's (origin/main) are compiled side by side and fly the same dive in turns on this one computer, each time in a process of its own: what is long is long the first time, before the code has run in.
- *   LONGEST   the middle of this branch's longest pictures is no more than MORE times main's and SPARE ms over it
+ *   LONGEST   the longest picture beside main's longest, the second beside its second, and so on to the fifth: each, in the middle of ROUNDS dives, no more than MORE times main's and SPARE ms over it
+ *             (Not the longest alone: a galaxy is made in two pictures of some 100 ms each on a machine without a graphics card, this morning's too, and behind those the one of that day was only the third.)
  *   PLANT     the fault of that day put back (the practice landing works a whole climate out in one picture): red
  * On main itself both sides are the same, and it can only be green: it is for what is about to land. Never judged on SERVER.
  *   node Temp/check-dive-longest.cjs [--plant]      two minutes
@@ -12,10 +13,10 @@
 const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(__dirname, 'dive-longest-out');
-const [MORE, SPARE, ROUNDS] = [1.35, 5, 4];
+const [MORE, SPARE, ROUNDS, FIRST] = [1.4, 8, 5, 5];
 const FAULT = ['app/lib/backdrops/starfieldplus/terrain/globe.ts', 'const ozone = warming ? 1 : ozoneOf(w, v.lived);', 'const ozone = ozoneOf(w, v.lived);'];
 
-/** One dive, as the page makes it: the time of its longest picture, and which one it was. */
+/** One dive, as the page makes it: its longest pictures, how long each was and which one, the longest first. */
 function dive(dir) {
   const at = (file) => require(path.join(dir, 'backdrops', file));
   const O = at('cyclical/dive.js'), S = at('cyclical/sim.js'), K = at('knobs.js'), E = at('engine.js'), { CYCLICAL_DEF } = at('cyclical/def.js');
@@ -45,8 +46,7 @@ function dive(dir) {
     if (state.rung !== 'cosmos') after += 1;
   }
   if (state.rung !== 'galaxy') throw new Error(`after ${rolled} rolls of the wheel the dive ended in ${state.rung}, not in a galaxy (the web at ${state.cosmos.root.cam.z.toFixed(1)} of ${S.ZOOM.most})`);
-  const most = Math.max(...times);
-  return { most, which: times.indexOf(most) + 1 };
+  return times.map((ms, n) => ({ ms, which: n + 1 })).sort((a, b) => b.ms - a.ms).slice(0, FIRST);
 }
 
 if (process.argv[2] === '--one') {
@@ -86,9 +86,11 @@ const middle = (list) => { const s = [...list].sort((a, b) => a - b), n = s.leng
 function judge(ours, theirs) {
   const got = { ours: [], theirs: [] };
   for (let n = 0; n < ROUNDS; n += 1) for (const who of n % 2 ? ['ours', 'theirs'] : ['theirs', 'ours']) got[who].push(once(who === 'ours' ? ours : theirs));
-  const [a, b] = [middle(got.ours.map((d) => d.most)), middle(got.theirs.map((d) => d.most))];
-  const told = (list) => list.map((d) => `${d.most.toFixed(0)} (picture ${d.which})`).join(', ');
-  return { good: a <= b * MORE + SPARE, text: `${a.toFixed(1)} ms beside ${b.toFixed(1)}, at most ${(b * MORE + SPARE).toFixed(1)}   ours ${told(got.ours)}; main's ${told(got.theirs)}` };
+  const at = (list, rank) => middle(list.map((dive) => dive[rank].ms));
+  const places = Array.from({ length: FIRST }, (_, rank) => { const [a, b] = [at(got.ours, rank), at(got.theirs, rank)]; return { rank, a, b, may: b * MORE + SPARE, which: got.ours.map((dive) => dive[rank].which).join('/') }; });
+  const over = places.filter((p) => p.a > p.may);
+  const say = (p) => `${p.a.toFixed(0)} ms beside ${p.b.toFixed(0)}`;
+  return { good: over.length === 0, text: `${places.map(say).join(', ')}${over.map((p) => `; OVER: number ${p.rank + 1}, ${say(p)}, at most ${p.may.toFixed(0)} (picture ${p.which} of the dive)`).join('')}` };
 }
 
 fs.rmSync(OUT, { recursive: true, force: true });
@@ -99,7 +101,7 @@ layMain(path.join(OUT, 'main-src'));
 compile(path.join(OUT, 'main-src'), path.join(OUT, 'main'));
 compile(ROOT, path.join(OUT, 'ours'));
 const said = judge(path.join(OUT, 'ours'), path.join(OUT, 'main'));
-claim('LONGEST', said.good, `of the way into a galaxy: ${said.text}`);
+claim('LONGEST', said.good, `the ${FIRST} longest pictures of the way into a galaxy, beside main's: ${said.text}`);
 if (process.argv.includes('--plant')) {
   plantIn(path.join(OUT, 'plant-src'));
   compile(path.join(OUT, 'plant-src'), path.join(OUT, 'plant'));
