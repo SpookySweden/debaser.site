@@ -568,9 +568,12 @@ type Steadied = { levels: Level[]; x: number; y: number; z: number; tiles: reado
 const steadied = new WeakMap<readonly Tile[], Steadied>();
 /** A picture's depths, each time twice as widely smoothed as the last (the first: as they are). */
 const WIDEST = 8;
+/** (How many of those were made, all told: the checks read how many come in one picture.) */
+export const LEVELS = { made: 0 };
 function levelAt(t: Tile, levels: Level[], n: number): Level {
   const { kw, kh } = t;
   while (levels.length <= n) {
+    LEVELS.made += 1;
     let near = levels.length === 0 ? t.near : levels[levels.length - 1].near;
     if (levels.length > 0) {
       const step = 2 ** (levels.length - 1);
@@ -611,12 +614,25 @@ function drawnOut(t: Tile, { near, steep }: Level, dx: number, dy: number, dz: n
   }
   return Math.sqrt(most);
 }
+/** Made for a picture that lies ready, one a call, so none is left to make in the picture that first bends it (all of them in one, beside its first laying, were a hitch). Whether there was one to make. */
+export function readied(tiles: readonly Tile[]): boolean {
+  const t = tiles[0];
+  if (t === undefined || t.plane === 0 || t.kw < 2 || t.kh < 2) return false;
+  const { levels } = steadiedOf(tiles);
+  if (2 ** (levels.length - 2) >= WIDEST) return false;
+  drawnOut(t, levelAt(t, levels, levels.length), 0, 0, 0);
+  return true;
+}
+function steadiedOf(tiles: readonly Tile[]): Steadied {
+  let mine = steadied.get(tiles);
+  if (mine === undefined) steadied.set(tiles, (mine = { levels: [], x: NaN, y: NaN, z: NaN, tiles, own: [] }));
+  return mine;
+}
 function steady(c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number): readonly Tile[] {
   const t = tiles[0];
   if (t.plane === 0 || t.kw < 2 || t.kh < 2) return tiles;
   const [x, y, z] = [c.x - ex, c.y - ey, c.z - ez];
-  let mine = steadied.get(tiles);
-  if (mine === undefined) steadied.set(tiles, (mine = { levels: [], x: NaN, y: NaN, z: NaN, tiles, own: [] }));
+  const mine = steadiedOf(tiles);
   if (mine.x === x && mine.y === y && mine.z === z) return mine.tiles;
   Object.assign(mine, { x, y, z, tiles });
   const [dx, dy, dz] = [x * t.rx + y * t.ry + z * t.rz, x * t.ux + y * t.uy + z * t.uz, x * t.nx + y * t.ny + z * t.nz];

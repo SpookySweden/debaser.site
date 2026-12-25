@@ -26,7 +26,7 @@ import type { Camera } from '../universe';
 import { NIGHT } from '../faraway';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
 import { OWN, paleAt } from './march';
-import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, lay, outside, Piece, putSheet, Stand, shownAt, TILE_REACH, turnInto, within, type From, type Frame, type Laid, type Tile } from './kept';
+import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, lay, outside, Piece, putSheet, readied, Stand, shownAt, TILE_REACH, turnInto, within, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
 
 /** THE SWITCH: star-birth and dark clouds in place of the galaxy's old coloured gas. (ON: Luke, 2026-12-24: "the nebula may go live, the pictures sent yesterday were great". Off again: `false` here, and the line for `0.3/burning/gulf/still` back in `Temp/omega-laws/known.cjs`.) */
@@ -596,6 +596,8 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   if (big) for (let j = 0; j + 1 < h; j += 2) sheet.copyWithin((j + 1) * w, j * w, j * w + w);
   if (drawn > 0 && !held.bare) putSheet(pixels, sheet);
   held.dusty = dustyNow(views, round, camera, w, h);
+  // (What the pictures lying ready will need once they are bent: a little of it for one of them, each picture.)
+  for (const { view: { ready, shown } } of held.clouds.values()) if ((ready[0] !== null && readied(ready[0].tiles)) || (ready[1] !== null && readied(ready[1].tiles)) || (shown !== null && (readied(shown.a.tiles) || (shown.b !== null && readied(shown.b.tiles))))) break;
   // (In its pause after a silence it is asked nothing: what is up stays up.)
   if (thread.ready()) ask([...clouds.values()], round, thread, now);
   NEBULAE_SEEN.less = now.less.dots;

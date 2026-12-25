@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout|stripes|silent|hand|impatient|halt|strip|comb|beside|veil|wax|coast|toosoon|tilted|boxes|builds]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout|stripes|silent|hand|impatient|halt|strip|comb|beside|veil|wax|coast|toosoon|tilted|boxes|builds|atonce]    each plant must turn it red
  * @serial (several claims read a clock: beside other checks on a shared machine it was red once, 24 Dec 2026, at half the speed; alone green 4 of 4)
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
@@ -26,6 +26,7 @@ const PLANTS = {
   wax: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'export const BENDS = { aside: [0.26, 0.42], near: [1.25, 1.08], within: [0.35, 0.6] };', 'export const BENDS = { aside: [1e9, 2e9], near: [0, -1], within: [1e9, 2e9] };'],
   boxes: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'export const STEEP = { most: 0.5 };', 'export const STEEP = { most: 1e9 };'],
   builds: [LIVE, 'tiles.map((t) => new Piece(t))', 'tiles'],
+  atonce: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'if (2 ** (levels.length - 2) >= WIDEST) return false;', 'if (2 ** (levels.length - 2) >= WIDEST || WIDEST > 0) return false;'],
   tilted: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', ' && last.rx === c.rx && last.ry === c.ry && last.ux === c.ux && last.uy === c.uy && last.focal === c.focal', ''],
   coast: [LIVE, ': Math.min(v.took, COASTS);', ': Math.min(Math.max(v.took, all ? inside(nearestOf(v), fast) : 0), (0.8 * least) / Math.max(1e-6, fast));'],
   toosoon: [LIVE, 'const AT_HOME = 0.6;', 'const AT_HOME = 9;'],
@@ -377,9 +378,12 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
 }
 { // ONE BUILD: whatever is laid on a way in, from outside and round you, bent or not, is an eye and tiles of one build each (one of another, and the browser throws the quick code for all of it away in the middle of a picture).
   const S = 150, p = on(), T = p.L.of('starfieldplus/nebula/kept.ts'), was = T.lay, seen = { out: 0, round: 0, eyes: new Set(), tiles: new Set() }; p.how = { ...p.how, to: { x: 0.12 * S, y: 0.03 * S, z: 0.15 * S } };
-  T.lay = (sheet, w, h, c, tiles, ...more) => { seen[tiles.length > 1 ? 'round' : 'out'] += 1; seen.eyes.add(`${c.constructor.name} ${Object.keys(c).join(',')}`); for (const t of tiles) seen.tiles.add(`${t.constructor.name} ${Object.keys(t).join(',')}`); return was(sheet, w, h, c, tiles, ...more); };
-  for (let off = 3; off > 0.4; off -= 0.02) { p.camera = { ...p.camera, x: 0, y: 0, z: -off * S }; p.draw(1 / 20); p.serve(); }
-  p.settle(); T.lay = was;
+  // (And what bending needs of a picture is made before it is bent, a little in each picture.)
+  let most = 0; const step = () => { const had = T.LEVELS.made; p.draw(1 / 20); p.serve(); most = Math.max(most, T.LEVELS.made - had); };
+  p.settle(); T.lay = (sheet, w, h, c, tiles, ...more) => { seen[tiles.length > 1 ? 'round' : 'out'] += 1; seen.eyes.add(`${c.constructor.name} ${Object.keys(c).join(',')}`); for (const t of tiles) seen.tiles.add(`${t.constructor.name} ${Object.keys(t).join(',')}`); return was(sheet, w, h, c, tiles, ...more); };
+  for (let off = 3; off > 0.4; off -= 0.02) { p.camera = { ...p.camera, x: 0, y: 0, z: -off * S }; step(); }
+  for (let k = 0; k < 400; k += 1) step(); for (let off = 0.4; off < 3; off += 0.02) { p.camera = { ...p.camera, z: -off * S }; step(); } T.lay = was;
+  ok(most <= 2, `on a way in, a rest and the way out at the most ${most} levels of a picture's depths are made in one drawing (2 at the most; all five at once were a hitch)`);
   ok(seen.out > 20 && seen.round > 5 && seen.eyes.size === 1 && seen.tiles.size === 1, `all that is laid on a way in is of one build: ${seen.eyes.size} of eyes, ${seen.tiles.size} of tiles, in ${seen.out} layings from outside and ${seen.round} from within (1 and 1)`);
 }
 { // A picture bent less than your way asks is worked out once for all its rows: but you are one object filled anew each picture, and it has to follow a tilt and a window made larger on the spot too (it kept the old ones till you moved: SHIPPER read it, 2026-12-25).
