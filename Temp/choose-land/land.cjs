@@ -9,7 +9,12 @@ function bundle(plants = [], old = false, name = 'ROUND') {
   return `const ${name} = (() => { const M = {}, F = [${out.join(',\n')}]; const require = (id) => { if (!M[id]) { M[id] = { exports: {} }; F[id](M[id], M[id].exports, require); } return M[id].exports; }; return Object.assign({}, ${main.map((k) => `require(${k})`).join(', ')}); })();`;
 }
 const drawer = (plants = [], old = false) => new Function(`${bundle(plants, old)} return ROUND;`)();
-function packed() { const t = fs.readFileSync(PAGE, 'utf8'), a = t.indexOf('id="land">') + 10, c = t.lastIndexOf('const PLACE ='); return { body: t.slice(a, t.indexOf('</script>', a)), data: t.slice(c, t.indexOf('\n', c)) }; }
+/** The prepared land's page: here if its script has made it (Temp/call-up/measure.cjs), or as it stood in the land's line (33 MB: it stays on the branch, docs/lanes/README.md). Without either nothing can be judged, and that is said. */
+function page() {
+  if (fs.existsSync(PAGE)) return fs.readFileSync(PAGE, 'utf8');
+  try { return require('node:child_process').execFileSync('git', ['show', 'f19615870:Temp/call-up/measure.html'], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1e9, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { console.log("NOT JUDGED: the prepared land isn't here: it stays on the land's branch (git fetch origin claude/round-ground, or make it: node Temp/call-up/measure.cjs)"); process.exit(3); }
+}
+function packed() { const t = page(), a = t.indexOf('id="land">') + 10, c = t.lastIndexOf('const PLACE ='); return { body: t.slice(a, t.indexOf('</script>', a)), data: t.slice(c, t.indexOf('\n', c)) }; }
 /** The numbers beside the land: PLACE, VIEWS, LOOK, HEADS. */
 const told = (data) => new Function(`${data}\nreturn { PLACE, VIEWS, LOOK, HEADS };`)();
 /** `get(l, f, i, j)`: a square down to level 8, or null. */
