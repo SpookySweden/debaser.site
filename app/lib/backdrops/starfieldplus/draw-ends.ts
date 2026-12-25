@@ -11,7 +11,7 @@ import { waistOf, type DealSun } from '../cyclical/nebula-deal';
 import { STEPS, type Book } from '../cyclical/book';
 import { END, type End } from '../cyclical/sun-fate';
 import { farCells } from './draw-lists';
-import { CORE, drawCradle } from './cradle';
+import { CORE, drawCradle, leastOf } from './cradle';
 import { TONES, drawGiant, inksOf, type GiantLook } from './giant';
 import { drawQuiet, quietInks, quietLook } from './quiet';
 import { drawShells, shellShare, shellSoon, shellsMayBeMade, shellsOf, type Out, type From, type ShellForm, type Ways } from './shellnear';
@@ -246,8 +246,9 @@ export function drawSwollen(state: StarState, pixels: Uint32Array, w: number, h:
 export function cradleOf(state: StarState, pixels: Uint32Array, w: number, h: number, k: number, sun: SunNow, x: number, y: number, r: number, ways: Ways, ground: number, half: 'back' | 'front' | 'all', near: boolean): void {
   const lived = livedBy(state);
   if (lived === null) return;
-  const { shell, look } = formsOf(state.systems[k], lived.book, k);
-  drawCradle(pixels, w, h, x, y, r, ways, shell.axis, look.seed, sun.gathers, sun.clears, gasTime(state), ground, half, near);
+  const system = state.systems[k];
+  const { shell, look } = formsOf(system, lived.book, k);
+  drawCradle(pixels, w, h, x, y, r, ways, shell.axis, look.seed, sun.gathers, sun.clears, gasTime(state), ground, half, near ? leastOf((r / system.radius) * system.reach) : 0);
 }
 /** Draws a sun in its quiet life (or an ember, which has no grain). `weight`: what it was born weighing. `from`: the radius its grain begins to show at. */
 export function drawShining(state: StarState, pixels: Uint32Array, w: number, h: number, which: number, sun: SunNow, weight: number, x: number, y: number, r: number, from: number, heat: number, colour: (heat: number) => number, ground: number, still: boolean): void {

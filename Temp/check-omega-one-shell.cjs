@@ -8,6 +8,8 @@
  *   4. a blast is mostly holes: its middle is dark beside its rim, most of what is behind its middle is seen, and there is more of it on one side than on the other.
  *   5. ONE STAR (2026-12-25: squares of nine cells at full strength lay on galaxies fifty long): truly smaller than a cell it is one cell, no brighter than a star is there, and darkens nothing; it grows out of that cell
  *      without a jump; in GASES and HEAT it has their inks at every size, not NATURAL's; and with HEARTH's light whole there is none of it.
+ *   6. a sun's CRADLE, the clump and the ring it is born in: for the sun you are at it is drawn large enough to be seen, but never wider than the ways of its worlds, so it goes with them as you roll out; close by not a cell is
+ *      another than when it was held at its least size however far off you were (2026-12-25: a red oval over the whole galaxy).
  * Plants (SHELL_PLANT=name, or --plants): each must fail at the claim named. `todays-gap`: its true size and no other, as it was.
  * Run: node Temp/check-omega-one-shell.cjs [--plants]
  */
@@ -34,6 +36,8 @@ const PLANTS = {
   'stays-wide-outside': ['2', ENDS, '(1 - smooth(0, 0.6, out))', '1'],
   'rim-stays-in-the-galaxy': ['2', ENDS, 'wide: smooth(GLIDE.wide[0], GLIDE.wide[1], truly)', 'wide: 1'],
   'stays-in-the-hearth': ['5', ENDS, 'veil * bodyLeft(hearth)', 'veil'],
+  'red-oval': ['6', 'starfieldplus/cradle.ts', 'Math.min(CRADLE.least, way / CRADLE.ring)', 'CRADLE.least'],
+  'too-small-close-by': ['6', 'starfieldplus/cradle.ts', 'Math.min(CRADLE.least, way / CRADLE.ring)', '0'],
   'met-and-missed': ['3', SHELL, 'smaller(sum, Math.max(0, Math.min(4, Math.ceil(Math.log2(side / (2 * far) / 1.25)))))', 'smaller(sum, 0)'],
 };
 if (process.argv.includes('--plants')) {
@@ -95,7 +99,18 @@ function measured(px, w, h, cx, cy, r) {
 /** How much two shapes lie on each other: what is lit in both, of what is lit in either (lit: a sixth of its brightest places). */
 const overlap = (a, b) => { const lit = (p) => { const top = [...p].sort((q, s) => s - q)[40]; return p.map((q) => (q > top / 6 ? 1 : 0)); }; const [m, n] = [lit(a), lit(b)]; let [both, either] = [0, 0]; for (let i = 0; i < m.length; i += 1) { both += m[i] & n[i]; either += m[i] | n[i]; } return both / Math.max(1, either); };
 
-if (on('2')) {
+/** The cradle of sun `k`, just before it lights and while it clears, as you roll away from it. */
+function cradle(g, k) {
+  const { CRADLE } = K.at('starfieldplus/cradle'), W = K.at('starfieldplus/whereabouts'), NOW = K.at('starfieldplus/sun-now'), [w, h] = [480, 270], s = g.systems[k], eye = W.galaxyCameraOf(g), had = CRADLE.least; let [alike, close, worst] = [0, 0, 0]; const said = [];
+  for (const [half, sun] of [['all', { gathers: 0.9, clears: 0 }], ['back', { gathers: 1, clears: 0.7 }], ['front', { gathers: 1, clears: 0.7 }]]) for (let r = 6; r > 1e-4; r *= 0.8) {
+    const px = new Uint32Array(w * h), full = new Uint32Array(w * h), now = Object.assign(NOW.newSunNow(), sun), way = (r / s.radius) * s.reach; EN.cradleOf(g, px, w, h, k, now, 240.4, 135.3, r, eye, K.ground, half, true); EN.cradleOf(g, full, w, h, k, now, 240.4, 135.3, Math.max(r, had), eye, K.ground, half, false);
+    let far = 0; for (let i = 0; i < px.length; i += 1) if (px[i] !== 0) far = Math.max(far, Math.hypot((i % w) + 0.5 - 240.4, Math.floor(i / w) + 0.5 - 135.3));
+    if (way >= had * CRADLE.ring) { close += 1; alike += Number(px.every((c, i) => c === full[i])); } worst = Math.max(worst, far - Math.max(way, r * CRADLE.ring)); if (half === 'all' && said.length < 40) said.push([way, far]);
+  }
+  console.log(`6: the clump, its worlds' ways against how far out it is drawn: ${said.filter((_, n) => n % 5 === 0).map(([way, far]) => `${way.toFixed(1)}: ${far.toFixed(1)}`).join('; ')}; alike close by ${alike} of ${close}`);
+  ok(close >= 9 && alike === close, `6: close by not a cell of a cradle is another (${alike} of ${close} alike)`); ok(worst < 1.5, `6: no cradle is drawn wider than the ways of its worlds (by ${worst.toFixed(1)} cells)`); ok(said.at(-1)[1] === 0, '6: from far off there is none of it');
+}
+if (on('2') || on('6')) {
   const { S, C, D, palette, ground } = K, St = K.at('starfieldplus/sim'), W = K.at('starfieldplus/whereabouts'), NOW = K.at('starfieldplus/sun-now');
   const [w, h, N, CYCLE] = [480, 270, 2520, 10];
   let moment = C.CYCLE_EPOCH + (N + 0.5) * CYCLE * 60_000;
@@ -168,6 +183,7 @@ if (on('2')) {
       way.forEach((q, k) => ok(k === 0 || q.r <= way[k - 1].r + 1e-6, `2: a ${name}: rising out of its galaxy it never grows (${q.r.toFixed(2)} at ${k} of 20)`));
       ok(way[20].lit === 1, `2: a ${name}: from outside its galaxy it is one cell (${way[20].lit})`); ok(lost.lit === 0, `2: a ${name}: with HEARTH's light whole there is none of it (${lost.lit})`);
     }
+    if (on('6')) cradle(g, sun);
     const first = steps[0], room = steps.filter((q) => q.r > 12);
     console.log(`2: ${name}: ${steps.filter((_, k) => k % 4 === 0).map((q) => `${q.r.toFixed(1)} cells, light ${(q.light / first.light).toFixed(2)}${q.outside > 0 ? ` (${q.outside.toFixed(2)} outside, ${q.other} cells)` : q.truly < 1.9 ? ` (${q.truly.toFixed(2)} in truth, ${q.other} cells)` : ''}`).join('; ')}; least on the step before, while over twelve cells: ${Math.min(...room.slice(1).map((q, k) => overlap(q.plate, room[k].plate))).toFixed(2)}`);
     ok(first.r > 60 && room.length >= 5 && steps.at(-1).r < 2 && steps.some((q) => q.truly < 0.8 && q.outside <= 0), `2: a ${name}: from ${first.r.toFixed(0)} cells to its rim down to one star, ${gone} steps where HEARTH has taken its place, ${room.length} steps with room for a shape`);
