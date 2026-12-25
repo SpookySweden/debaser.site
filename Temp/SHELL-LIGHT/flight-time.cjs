@@ -1,7 +1,7 @@
-/* WHAT A DEAD SUN'S LIGHT COSTS THE PICTURE, and the helper: the same flight in to a dead sun in its cloud with its light off and on, picture by picture in turns in one process, at CYCLE 10, the universe going on.
+/* WHAT A DEAD SUN'S LIGHT COSTS THE PICTURE, and the helper: the same flight in to a dead sun in its cloud with its light off and on, picture by picture in turns in one process, at the pace of CYCLE 10, the universe going on.
      node Temp/SHELL-LIGHT/flight-time.cjs [size=600x323] [which galaxy=2] [sun=20] [cloud's seed=1167491264]      (the other two: 7 237 3497012130 beside, 3 251 3329552733 birth) */
 'use strict';
-const { loader } = require('../NEBULAE/loader.cjs'), { home, ROOT, clouds } = require('../NEBULAE/fly.cjs'), [size = '600x323', which = '2', sun_ = '20', seed_ = '1167491264'] = process.argv.slice(2), [W, H] = size.split('x').map(Number), [sun, seed] = [Number(sun_), Number(seed_)], CYCLE = 10;
+const { loader } = require('../NEBULAE/loader.cjs'), { home, ROOT, clouds } = require('../NEBULAE/fly.cjs'), [size = '600x323', which = '2', sun_ = '20', seed_ = '1167491264'] = process.argv.slice(2), [W, H] = size.split('x').map(Number), [sun, seed] = [Number(sun_), Number(seed_)], CYCLE = 60, PACE = 6; // (The clouds were found in this universe; its clock goes six times as fast, as at CYCLE 10.)
 function ride(on) {
   const L = loader(ROOT), HP = L.of('starfieldplus/nebula/helper.ts'), line = [], t = { on, took: [], helper: [] }; L.of('cyclical/dead-lamps.ts').DEAD_LAMPS.on = on;
   HP.nebulaThread.start = () => { const said = [], helper = HP.makeHelper((m) => said.push(m), () => 0), it = { onmessage: null, onerror: null, onmessageerror: null, terminate() {}, postMessage: (m) => line.push(() => { helper.take(structuredClone(m)); while (helper.more()) helper.goOn(); while (said.length > 0) it.onmessage?.({ data: said.shift() }); }) }; return it; };
@@ -11,7 +11,7 @@ function ride(on) {
   const back = [s.x - all.x, s.y - all.y, s.z - all.z], l = Math.hypot(...back) || 1, yaw = Math.atan2(-back[0] / l, -back[2] / l) + 0.9, far = () => { const e = WH.galaxyCameraOf(g); return Math.hypot(s.x - e.x, s.y - e.y, s.z - e.z); }, hold = (zoom) => { if (g.visit !== null) Object.assign(g.visit, { zoom, shown: zoom, yaw, pitch: -0.35 }); };
   t.serve = (into) => { while (line.length > 0) { const t0 = performance.now(); line.shift()(); if (into) into.push(performance.now() - t0); } }; let zoom = 3000; for (let k = 0; k < 300; k += 1) { hold(zoom); p.step(1); zoom *= Math.min(4, Math.max(0.25, (4 * all.size) / far())); if (k > 200) { p.draw(); t.serve(); } }
   // (In from four sizes to a third in ten seconds, then ten at rest: thirty pictures a second.)
-  t.picture = (k, n) => { const off = 4 * (0.33 / 4) ** Math.min(1, k / (n / 2)); zoom *= Math.min(1.5, Math.max(0.66, (off * all.size) / far())); hold(zoom); p.step(1000 / 30); const t0 = performance.now(); p.draw(); const ms = performance.now() - t0; if (k > 5) t.took.push(ms); t.serve(t.helper); }; return t;
+  t.picture = (k, n) => { const off = 4 * (0.33 / 4) ** Math.min(1, k / (n / 2)); zoom *= Math.min(1.5, Math.max(0.66, (off * all.size) / far())); hold(zoom); p.clock.ms += (1000 / 30) * (PACE - 1); p.step(1000 / 30); const t0 = performance.now(); p.draw(); const ms = performance.now() - t0; if (k > 5) t.took.push(ms); t.serve(t.helper); }; return t;
 }
 const two = [ride(false), ride(true)], N = 600; for (let k = 0; k < N; k += 1) for (const t of k % 2 ? two : [...two].reverse()) t.picture(k, N);
 const at = (l, q) => { const s = [...l].sort((a, b) => a - b); return s.length === 0 ? '-' : s[Math.min(s.length - 1, Math.floor(q * s.length))].toFixed(1); };
