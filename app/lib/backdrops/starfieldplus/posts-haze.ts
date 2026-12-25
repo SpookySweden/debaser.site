@@ -15,7 +15,7 @@ type Kernel = { readonly memory: WebAssembly.Memory; open(): number; window(many
  * is: a share of the way so far (`grow`), or to the next of a few heights over the disc and under it (`thin`, and 1.8 and 4 times `rise`). `sure`: folds no stretch is short enough for are left out, the sooner the greater it is, or they would swim (from high over the disc, and in the gas; `low`: from so high the one, so low the other). `until`: no line goes farther than this (the checks).
  */
 type Two = readonly [number, number];
-export const LOOK = { on: true, dust: [0.7, 1.55] as Two, lumps: [0.6, 1] as Two, old: [0.27, 0.12] as Two, cold: [0.3, 0.27] as Two, toe: [0, 0.45] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 1.6] as Two, grow: 0.4, thin: 0.005, rise: 0.011, sure: [24, 14] as Two, low: [0.1, 0.035] as Two, until: 9, /** How long a stretch really is, of what `grow` allows: short, or a line guesses the clouds between two places it asks, otherwise in every picture. */ often: 0.2 };
+export const LOOK = { on: true, dust: [0.7, 1.55] as Two, lumps: [0.6, 1] as Two, old: [0.27, 0.12] as Two, cold: [0.3, 0.27] as Two, toe: [0, 0.45] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 1.6] as Two, grow: 0.4, thin: 0.005, rise: 0.011, sure: [24, 14] as Two, low: [0.1, 0.035] as Two, until: 9, /** How long a stretch really is, of what `grow` allows: short, or a line guesses the clouds between two places it asks, otherwise in every picture. */ often: 0.2, /** How much of the heart's light is a glow (the rest its suns have). */ heart: 1 };
 let kernel: Kernel | null | undefined;
 let opened: ArrayBuffer | null = null;
 let rooms = { many: 0, cells: 0 };
@@ -207,7 +207,7 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   P.set([at(LOOK.dust), at(LOOK.lumps), by, LOOK.grow, at(LOOK.cold) * inside.cold, LOOK.thin, LOOK.rise, at(LOOK.toe), at(LOOK.young), at(LOOK.births), at(LOOK.old), at(LOOK.blue), LOOK.sure[0] + (LOOK.sure[1] - LOOK.sure[0]) * inIt, inIt, LOOK.until, LOOK.often], 34);
   if (heart !== null && inside.heart !== heart.a) {
     const table = new Float32Array(buffer, k.at(1), 1024 * 4);
-    for (let i = 0; i < 1024; i += 1) for (let c = 0; c < 3; c += 1) table[i * 4 + c] = heart.a[i * 3 + c];
+    for (let i = 0; i < 1024; i += 1) for (let c = 0; c < 3; c += 1) table[i * 4 + c] = heart.a[i * 3 + c] * LOOK.heart;
     inside.heart = heart.a;
   }
   // (The middle of the picture is the middle of the lines, whatever is over at the edge: a line's dots are `every` from the corner.)
