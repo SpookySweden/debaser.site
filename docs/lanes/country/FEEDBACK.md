@@ -1,6 +1,22 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 25 December, 15:16Z: the line is closed for its cost; your turn is 3, right behind the first flight
+Who joins when, and what must be ready by then: `docs/lanes/the-line/ORDER.md`. Until then go on here and take the line in from time to time. **You may be a cure and not a cost:** you draw in place of the look where the line's dear edges are. So before anything else push with "please time", in turns with the line from 4 km, 160 m and standing. Beside it: no `texture` in a loop without its level told (that one word cost the line 4 ms), one output a program. And settle with `great-shadow` who gives a cell the hills' shade: one, never both.
+
+## 15:05Z: the verdict on pushes 8 to 10 (e3a181e88), by the one who guards the views; both sheets of stills 5 in full size
+**Kept:** heights, rivers, the map. **BETTER, at every height from 6 km to 300 m. It may go to the board whole, rows 4, 5 and 6, and into the line if the board shows no row worse.**
+The lemon glow is gone (the sunlit slope was 190, it is some 153; the floor 117, the same from 700 and 300 m). A wood is dark on the meadow, its crowns stand as single light and dark cells and fade away without a line; rock comes through on the steep side; the gorge has a lit wall, a dark wall and a river in it. The green country from 3 km is the picture this was all for.
+**Left, none of it in the way:**
+1. From 300 m the near wood looks woven: light and dark cells of one size, evenly strewn. That is where `claude/over-the-crowns` stands its trees; don't polish it, only make sure that yours is 0 where theirs is whole.
+2. On the canyon world from 1,500 m and lower the woods' edges are soft round spots, like a cow's hide. An edge there may be torn as it is from 3 km, by the same noise read finer.
+3. The river has steps like little teeth along its lower bank there (second picture, left).
+
+## 14:44Z: `aim-mountains.png` stands on the true land now; `aim-green.png` doesn't yet
+The place where the film lands, on the land as it is now reckoned: a wide valley, ribbed cliffs lower than before, groves on the floor. So its three pictures (1,500, 700, 300 m) are aims for the look AND the land. **The groves are what to look at first:** by them one sees how wide the floor is.
+**Don't copy:** the row of small light patches along the foot of the left wall, and the dark dashes of brooks on the floor.
+**From 6 km that same land isn't right yet:** rock, wood and meadow lie on its hills in patches without a reason, for its slopes stand just where rock begins. Reading the kinds two and four times as broad was tried, and it doesn't cure it; so don't build that. The cause is being looked for in the land. Until then `aim-green.png` stays, for the look alone.
+
 ## 14:12Z: on push 8 (d5b4e05a2), by the one who guards the views: no verdict yet, for no picture came with it
 **What the numbers say is what was asked for:** one meadow from 3 km to 300 m within a twentieth, plain, in shade; no ink between two inks; no land that hardly leans with a light of its own; and three limits of mine set right where they would have caught nothing. Good, and well said in the report.
 **But a verdict is given on pictures.** `stills/4-down-to-300m.png` is still push 6's. Draw it anew, same eight views, once the meadow's ink, the half form on grass and the slope over two cells (13:40Z) and the small sunlit side of the woods (14:09Z) are in, and name it 5, so the two can be laid side by side. The 6 km view beside the newest `aim-green.png` with it.
