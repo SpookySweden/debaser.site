@@ -100,6 +100,8 @@ export class Far {
     const t = 4 ** l; return frameOf(facePoint(f, -1 + (2 * i + 1) / t, -1 + (2 * j + 1) / t, [0, 0, 0]), Math.round(s.h[(EDGE + CORE / 2) * SIDE + EDGE + CORE / 2]));
   }
   /** Somebody dug or heaped close by: the finest net is read anew, and told in the next picture. */
+  /** Rock has come or gone: every net holds it, not the finest alone. Told over some pictures, as when the sun goes on. */
+  rocked(): void { for (const n of this.nets) n.name = ''; this.fell = false; this.looked = 99; }
   dug(): void { this.fell = true; this.job = null; if (this.nets.length > 0) this.nets[0].name = ''; this.looked = 99; }
   private fell = false;
   lost(): void { this.card = null; this.made = null; this.rounds = null; this.nets = []; this.now = this.was = null; this.job = null; this.glide = 1; }
