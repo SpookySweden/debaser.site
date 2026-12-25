@@ -421,9 +421,9 @@ process.env.NEXT_PUBLIC_SUPABASE_URL = '';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = '';
 process.env.NEXT_PUBLIC_AUTH_BACKEND = 'mock';
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
-// The sea as the site holds it carries the [ THEME ] switch every background has, on as it comes (Luke, 2026-11-16;
-// Temp/check-backdrop-theme.cjs): the sea's own list (D) does not, so the store's default is D with the switch on.
-const HELD = { ...D, theme: true };
+// The sea as the site holds it carries the [ THEME ] switch every background has, off as it comes since 2026-12-25 (Sweden's preferences;
+// Temp/check-backdrop-theme.cjs): the sea's own list (D) does not, so the store's default is D with the switch off.
+const HELD = { ...D, theme: false };
 (async () => {
   global.window = browser();
   let store = fresh('lib/aquarium/settings-slot.js');

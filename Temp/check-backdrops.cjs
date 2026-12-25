@@ -129,9 +129,12 @@ assert.ok(turns > 100, `turning back at the walls (${turns} turns)`);
 process.env.NEXT_PUBLIC_SUPABASE_URL = '';
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = '';
 process.env.NEXT_PUBLIC_AUTH_BACKEND = 'mock';
+// This check is about each background's own knobs, whose registry defaults say THEME on: its browser has APPLY THEME TO BACKDROPS
+// ticked. That it comes unticked (Sweden's preferences, 2026-12-25) is held in check-backdrop-theme.cjs and check-omega-looks.cjs.
+const TINT_KEY = 'debaser.backdrop.apply-theme.v1';
 const stored = new Map();
 global.window = {
-  localStorage: { getItem: (k) => (stored.has(k) ? stored.get(k) : null), setItem: (k, v) => stored.set(k, String(v)), removeItem: (k) => stored.delete(k) },
+  localStorage: { getItem: (k) => (stored.has(k) ? stored.get(k) : k === TINT_KEY ? 'on' : null), setItem: (k, v) => stored.set(k, String(v)), removeItem: (k) => stored.delete(k) },
   addEventListener: () => {},
   removeEventListener: () => {},
 };
