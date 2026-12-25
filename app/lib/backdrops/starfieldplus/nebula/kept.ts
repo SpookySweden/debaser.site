@@ -45,10 +45,10 @@ export type Tile = Frame & {
   readonly deep?: true;
 };
 /** WHICH WAYS A CLOUD IS MET IN (`march.ts` `Phase`) a look is to know: `near`: as a landscape before you; `inside`: as haze round you. Left out: as a thing in the sky, from wherever it is looked at. */
-export type Law = { readonly near: boolean; readonly inside: boolean; /** Which of the clouds is open (`march.ts` `BALL_ROUND`): the page looks through what is right round you itself. */ readonly open?: number; /** How wide a cell of the screen is (its tangent; left out: as a dot of the picture). */ readonly cell?: number };
-/** How a cloud so far off (its own sizes) is met in a picture whose dots are so wide. Only where suns are born: the others stay as they are. */
+export type Law = { readonly near: boolean; readonly inside: boolean; /** ...and a dark cloud the same two ways, by the galaxy's light alone. */ readonly dark?: boolean; /** Which of the clouds is open (`march.ts` `BALL_ROUND`): the page looks through what is right round you itself. */ readonly open?: number; /** How wide a cell of the screen is (its tangent; left out: as a dot of the picture). */ readonly cell?: number };
+/** How a cloud so far off (its own sizes) is met in a picture whose dots are so wide. Only where suns are born, and a dark one by its own switch: the others stay as they are. */
 export const metAt = (law: Law | undefined, kind: Volume['kind'], off: number, pixel: number, nth = 0): Phase =>
-  law === undefined || kind !== 'birth' ? AFAR : { near: law.near ? nearsAt(off) : 0, inside: law.inside ? insideAt(off) : 0, pixel, cell: law.cell, to: Infinity, open: law.open === nth && law.inside ? insideAt(off) : 0 };
+  law === undefined || !(kind === 'birth' || (kind === 'dark' && law.dark === true)) ? AFAR : kind === 'dark' ? { near: nearsAt(off), inside: insideAt(off), pixel, cell: law.cell, to: Infinity, open: law.open === nth ? insideAt(off) : 0 } : { near: law.near ? nearsAt(off) : 0, inside: law.inside ? insideAt(off) : 0, pixel, cell: law.cell, to: Infinity, open: law.open === nth && law.inside ? insideAt(off) : 0 };
 /** Knots along the side of a tile round you. */
 const ROUND_KNOTS = 13;
 /** Dots from one knot to the next. */
@@ -66,6 +66,10 @@ export type Inks = { eye: Eye; ground: number; expose: number };
 export const INK = { tones: 16, clear: 0.8, even: 0.5, steep: 0.35, stretch: 2, full: 6, pale: 12, black: 0.07 };
 /** ...and inside, where slow slopes of light are all there is, tones run into each other by scattered dots and not in steps, and the eye is set for so much light all round. */
 export const INK_INSIDE = { even: 0.05, clear: 0.55, expose: 0.52 };
+/** ...but in a dark cloud there is next to none, and the eye opens (by so much, all the way in): what it sees then is still only the galaxy's light. */
+export const OPENS = 2.6;
+/** How much of the light is taken so far inside a cloud. */
+export const takenIn = (dark: boolean, inside: number): number => 1 + ((dark ? OPENS : INK_INSIDE.expose) - 1) * inside;
 /** Light under `LEAST` is not drawn: the sky between stays black. */
 export const LEAST = 0.035;
 
@@ -182,7 +186,9 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks_: Inks, long = 1,
   const { w, h } = f;
   const hows = law === undefined ? undefined : clouds.map((c, nth) => metAt(law, c.v.kind, Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z), f.wide / w, nth));
   const inner = hows === undefined ? 0 : hows.reduce((most, q) => Math.max(most, q.inside), 0);
-  const inks = inner > 0 ? { ...inks_, expose: inks_.expose * (1 + (INK_INSIDE.expose - 1) * inner) } : inks_;
+  // (Of several by the nearest.)
+  const dark = clouds[clouds.length - 1]?.v.kind === 'dark';
+  const inks = inner > 0 ? { ...inks_, expose: inks_.expose * takenIn(dark, inner) } : inks_;
   const [EVEN, CLEAR] = [INK.even + (INK_INSIDE.even - INK.even) * inner, INK.clear + (INK_INSIDE.clear - INK.clear) * inner];
   const under = new Int32Array(w * h);
   const over = new Int32Array(w * h);
@@ -558,7 +564,7 @@ export function turnInto(a: Tile, b: Tile, from: number, to: number): void {
 }
 
 /** How a picture is laid: how much of its light and of what it hides is left (1: all), over which ground; `big` 1: in dots two cells wide and high (rows drawn double). */
-export type Laid = { /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean; /** Of a sky round you kept as light (`laySky`): how far off the cloud's middle it was looked at from, how far inside that is, how bright light is taken; and where it is open, the camera in the cloud's own places and the ball to be filled. */ readonly sky?: { readonly off: number; readonly inside: number; readonly expose: number; readonly eye?: From; readonly ball?: Ball } };
+export type Laid = { /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean; /** Of a sky round you kept as light (`laySky`): how far off the cloud's middle it was looked at from, how far inside that is, how bright light is taken; and where it is open, the camera in the cloud's own places and the ball to be filled. */ readonly sky?: { readonly off: number; readonly inside: number; readonly expose: number; /** (In a dark one.) */ readonly dark?: boolean; readonly eye?: From; readonly ball?: Ball } };
 const AS_IT_IS: Laid = { light: 1, hides: 1, ground: 0, big: 0 };
 /** On a sheet's cell: dust stands there, and hides what is behind it whatever that is; or lets it through, reddened; and both. */
 const VEIL = 0x01000000;
@@ -1044,8 +1050,8 @@ export function layAlone(sheet: Int32Array, w: number, h: number, c: From, first
   intoTones(sheet, w, h, c, 0, 256, first, every, how);
 }
 /** How light becomes a share of a full ink from so far off a cloud's middle, so far inside. */
-export function tonesFor(off: number, inside: number, expose: number): ReturnType<typeof tonesOf> {
-  const [ceiling, opened] = [lightAt(off), eyeAt(off) * expose * (1 + (INK_INSIDE.expose - 1) * inside)];
+export function tonesFor(off: number, inside: number, expose: number, dark = false): ReturnType<typeof tonesOf> {
+  const [ceiling, opened] = [lightAt(off), eyeAt(off) * expose * takenIn(dark, inside)];
   const full = Math.log(1 + INK.stretch * INK.full);
   return tonesOf(`${ceiling} ${opened}`, (light) => ceiling * Math.min(1, Math.max(0, (Math.log(1 + INK.stretch * light * opened) / full - INK.black) / (1 - INK.black))));
 }
@@ -1053,7 +1059,7 @@ export function tonesFor(off: number, inside: number, expose: number): ReturnTyp
 function intoTones(sheet: Int32Array, w: number, h: number, c: From, least: number, most: number, first: number, every: number, how: Laid): void {
   const { sky } = how;
   const [off, inside, expose] = sky === undefined ? [1, 0, 1] : [sky.off, sky.inside, sky.expose];
-  layAir(sheet, stacks, w, h, sky?.eye ?? c, sky?.ball ?? null, first, every, { tones: tonesFor(off, inside, expose), ground: how.ground & 0xffffff, light: how.light, hides: how.hides, least, most, big: how.big, levels: INK.tones, scatter: WHICH, veil: VEIL, reds: REDS });
+  layAir(sheet, stacks, w, h, sky?.eye ?? c, sky?.ball ?? null, first, every, { tones: tonesFor(off, inside, expose, sky?.dark === true), ground: how.ground & 0xffffff, light: how.light, hides: how.hides, least, most, big: how.big, levels: INK.tones, scatter: WHICH, veil: VEIL, reds: REDS });
 }
 
 /** So much brighter than the page (its three colours together, of 765) and it is seen; on the whole, each cell having its own (or all that are as bright would come in one picture). */

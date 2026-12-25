@@ -10,7 +10,7 @@
  */
 import { newSeen, see, type Eye } from '../../seeing/layers';
 import { nothing } from '../../seeing/matter';
-import { look, NEARER, newTold, thinly, BALL_ROUND } from './march';
+import { expOf, look, NEARER, newTold, SKYLIT, thinly, BALL_ROUND } from './march';
 import type { Volume } from './volume';
 
 /** Knots a side of an air, and what each has: red, green, blue, dust, and how much of its light is thrown on the way it was going. */
@@ -18,7 +18,7 @@ export const KNOTS = 96;
 /** ...and of the small ones that are there before it. */
 export const SOFT_KNOTS = 64;
 const HAS = 5;
-export type Air = { readonly n: number; readonly cells: Uint16Array; /** What a whole number of each stands for. */ readonly by: Float32Array; readonly lamps: readonly { readonly x: number; readonly y: number; readonly z: number; readonly power: number }[] };
+export type Air = { readonly n: number; readonly cells: Uint16Array; /** What a whole number of each stands for. */ readonly by: Float32Array; readonly lamps: readonly { readonly x: number; readonly y: number; readonly z: number; readonly power: number }[]; /** Of a dark cloud: the more dust a line meets, the less of the galaxy's light is left on it (`march.ts` `SKYLIT`). */ readonly dark?: boolean };
 const WHOLE = 65535;
 /** The most dust a knot has (so much that a step or two of it is a wall). */
 const MOST = 120;
@@ -58,7 +58,8 @@ export function* airing(v: Volume, on: readonly boolean[], eye: Eye, n = KNOTS, 
         raw[o + 1] = g * by;
         raw[o + 2] = b * by;
         raw[o + 3] = (e * less) / step;
-        raw[o + 4] = all > 0 && thinly[0] > 0 ? (own / all) * (thinly[1] / thinly[0]) : 0;
+        // (A dark one's dust throws on the galaxy's light, by how much more of it comes from one side.)
+        raw[o + 4] = v.kind === 'dark' ? (v.sky === undefined ? 0 : inside * Math.min(1, Math.sqrt(v.sky[0] * v.sky[0] + v.sky[1] * v.sky[1] + v.sky[2] * v.sky[2]))) : all > 0 && thinly[0] > 0 ? (own / all) * (thinly[1] / thinly[0]) : 0;
         for (let c = 0; c < HAS; c += 1) if (raw[o + c] > most[c]) most[c] = raw[o + c];
       }
       yield;
@@ -95,7 +96,7 @@ export function mixedAir(a: Air, b: Air, share_: number): Air {
   const [p, q] = [a.by.map((v, c) => (v / Math.max(1e-30, by[c])) * (1 - share)), b.by.map((v, c) => (v / Math.max(1e-30, by[c])) * share)];
   const [x, y] = [a.cells, b.cells];
   for (let o = 0; o < cells.length; o += HAS) for (let c = 0; c < HAS; c += 1) cells[o + c] = x[o + c] * p[c] + y[o + c] * q[c];
-  const air: Air = { n: a.n, cells, by, lamps: a.lamps };
+  const air: Air = { n: a.n, cells, by, lamps: a.lamps, dark: a.dark };
   if (had !== undefined) Object.assign(had, { share, air });
   else {
     if (mixes.length >= 2) mixes.shift();
@@ -211,6 +212,7 @@ function walk(ball: Ball, w: number, h: number, c: From): void {
       let green = 0;
       let blue = 0;
       let pass = 1;
+      let dust = 0;
       let was = 0;
       // (From without they are all as long as each other.)
       const even = first < 0.3 ? 0.4 + 2 * first : 1;
@@ -254,6 +256,7 @@ function walk(ball: Ball, w: number, h: number, c: From): void {
         const counts = ((s * s) / (s * s + near2)) * ds * edge * much;
         const thrown = ((cells[p + 4] * w1 + cells[p + 9] * w2 + cells[p + row + 4] * w3 + cells[p + row + 9] * w4) * v + (cells[p2 + 4] * w1 + cells[p2 + 9] * w2 + cells[p2 + row + 4] * w3 + cells[p2 + row + 9] * w4) * z) * u4;
         const e = stops * counts;
+        dust += e;
         const lets = 1 / (1 + e + e * e * 0.5);
         // (What a step gives is dimmed by its own dust: of a wall only its skin is seen.)
         const by_ = pass * counts * (1 + thrown * (t0 + (t1 - t0) * along - 1)) * (e > 1e-3 ? (1 - lets) / e : 1);
@@ -262,6 +265,16 @@ function walk(ball: Ball, w: number, h: number, c: From): void {
         blue += ((cells[p + 2] * w1 + cells[p + 7] * w2 + cells[p + row + 2] * w3 + cells[p + row + 7] * w4) * v + (cells[p2 + 2] * w1 + cells[p2 + 7] * w2 + cells[p2 + row + 2] * w3 + cells[p2 + row + 7] * w4) * z) * u2 * by_;
         pass *= lets;
         if (pass < 0.01) break;
+      }
+      if (air.dark === true && dust > 0) {
+        const before = (1 - ball.much) * (1 - ball.much);
+        const heart = SKYLIT.heart * (1 - SKYLIT.core * before);
+        const left = heart + (1 - heart) * expOf(-SKYLIT.thick * (1 + (SKYLIT.sooner - 1) * before) * Math.max(0, dust / 0.921 - SKYLIT.rim));
+        // (What is thrown aside is bluer than what comes straight on.)
+        const aside = ball.much * SKYLIT.aside * Math.max(0, 1 - throws[0]);
+        red *= left * (1 - 0.45 * aside);
+        green *= left;
+        blue *= left * (1 + 0.7 * aside);
       }
       lines[o] = red;
       lines[o + 1] = green;

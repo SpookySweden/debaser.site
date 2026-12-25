@@ -20,7 +20,7 @@
 import { nothing, type Stuff } from '../../seeing/matter';
 import { foldsAt, foldsBySlices, foldsTable } from './folds';
 import { HOT } from './makers';
-import { coldOf, CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, type Volume } from './volume';
+import { coldOf, CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, type SkyLight, type Volume } from './volume';
 
 /** The most slabs a line is told in; and as many as that of a cloud that fills the picture or is round you (`Phase`), where one line goes by many small shapes. */
 export const SLABS = 14;
@@ -85,7 +85,7 @@ const sweptAt = (age: number): number => Math.exp(SWEPT.grows * Math.max(0, Math
  * its heart keeps `heart` of it (by all the dust on a line: from `rim` magnitudes on, `thick`: how soon), and its thick lumps less than what lies between them (`lumps`); where suns are born all of it has `born`. More on the side most of it comes from (`side`), and reddened by what it came through, but for what blue suns near by give it
  * (`warm`, and `blue` from 7500 to 11500 kelvin). From far off (`far`, in its own sizes: from the one on, from the other altogether) all its dust has the same light, `plain`, and more of it the farther it lies toward where most of the starlight comes from (`sided`), never less: on a small one the bright rim was a pale line drawn round a flat patch, and with one light for all of it (till 2026-12-24) a flat patch still.
  */
-export const SKYLIT = { much: 2000, heart: 0.28, born: 0.34, rim: 0.7, thick: 0.8, lumps: 1.1, side: 0.45, warm: 0.3, blue: 0.66, far: [2.5, 5.5], plain: 0.38, sided: 1.6 };
+export const SKYLIT = { /** (In a dark cloud, met: how strongly its dust throws the galaxy's light on the way it was going.) */ on: 0.62, /** ...how much of the light its heart keeps goes as it comes before you, and so much sooner into it, so it is black against the galaxy's but for its rim; and how much bluer the light is that is thrown aside. */ core: 0.8, sooner: 2.5, aside: 0.45, much: 2000, heart: 0.28, born: 0.34, rim: 0.7, thick: 0.8, lumps: 1.1, side: 0.45, warm: 0.3, blue: 0.66, far: [2.5, 5.5], plain: 0.38, sided: 1.6 };
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
 export const NEAR = 0.62;
 /** How far the front's fine grain (finer than the block is kept) moves it. */
@@ -357,6 +357,9 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   // (A dark one so far off that it is small: 0 near, 1 from there on; and the way to most of the starlight, as long as one over its own length.)
   const small = kind === 'dark' && sky !== undefined ? smooth(SKYLIT.far[0], SKYLIT.far[1], Math.sqrt(ox * ox + oy * oy + oz * oz)) : 0;
   const leans = small > 0 && sky !== undefined ? (small * SKYLIT.sided) / Math.max(0.05, Math.sqrt(sky[0] * sky[0] + sky[1] * sky[1] + sky[2] * sky[2])) : 0;
+  // (In a dark one its dust throws the galaxy's light mostly on: brighter toward where most of it comes from, by how much more comes from there than from the other sides.)
+  let onward = 1;
+  if (kind === 'dark' && inside > 0 && sky !== undefined && !whole) onward = 1 + inside * (thrownOn(sky, dx, dy, dz) - 1);
   for (const s of out.slab) s.rich = ember ? 1 : 0;
   let before = -1;
   let deep = 0;
@@ -530,9 +533,9 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       if (here[0] > 0) sBy += (LOOK.warm + LOOK.shade * (1 - all / here[0])) * stops * all * (here[1] / here[0]) * LOOK.light * thrown * blue;
       if (sky !== undefined) {
         // (In a cloud where suns are born only on what is cold still, and as faint as in a dark one's heart: what they light and what glows has its own. In both its thick lumps have less than what lies between them, so it has folds and is no flat patch.)
-        const falls = stops * SKYLIT.much * sky[4] * (0.55 + 0.9 * Math.exp(-SKYLIT.lumps * thick)) * (kind === 'dark' ? 1 : SKYLIT.born * cold) * (1 + SKYLIT.side * (x * sky[0] + y * sky[1] + z * sky[2]) + leans * Math.max(0, x * sky[0] + y * sky[1] + z * sky[2]));
+        const falls = stops * SKYLIT.much * sky[4] * (0.55 + 0.9 * Math.exp(-SKYLIT.lumps * thick)) * (kind === 'dark' ? 1 : SKYLIT.born * cold) * (1 + SKYLIT.side * (x * sky[0] + y * sky[1] + z * sky[2]) + leans * Math.max(0, x * sky[0] + y * sky[1] + z * sky[2])) * onward;
         sLit += falls;
-        sBy += falls * sky[3] * (SKYLIT.warm + (SKYLIT.blue - SKYLIT.warm) * smooth(7500, 11500, sky[3]));
+        sBy += falls * sky[3] * (SKYLIT.warm + (SKYLIT.blue - SKYLIT.warm) * Math.max(smooth(7500, 11500, sky[3]), kind === 'dark' ? inside * SKYLIT.aside * Math.max(0, 1 - onward) : 0));
       }
       deep += stops;
       if (sDust > CLOSE) close();
@@ -542,13 +545,23 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   }
   close();
   if (sky !== undefined && kind === 'dark') {
-    const near = SKYLIT.heart + (1 - SKYLIT.heart) * Math.exp(-SKYLIT.thick * Math.max(0, deep - SKYLIT.rim));
+    const before = nears * (1 - inside) * (1 - inside);
+    const heart = SKYLIT.heart * (1 - SKYLIT.core * before);
+    const near = heart + (1 - heart) * Math.exp(-SKYLIT.thick * (1 + (SKYLIT.sooner - 1) * before) * Math.max(0, deep - SKYLIT.rim));
     const left = near + (SKYLIT.plain - near) * small;
     for (let k = 0; k < out.n; k += 1) out.slab[k].lit *= left;
   }
   return out;
 }
 
+/** How much of the galaxy's light the dust of a dark cloud throws toward one who looks along a unit way, against as much every way alike. (`sky`: the way most of it comes from, as long as the share that does.) */
+export function thrownOn(sky: SkyLight, dx: number, dy: number, dz: number): number {
+  const share = Math.sqrt(sky[0] * sky[0] + sky[1] * sky[1] + sky[2] * sky[2]);
+  if (share < 1e-6) return 1;
+  const g = SKYLIT.on;
+  const under = 1 + g * g - (2 * g * (dx * sky[0] + dy * sky[1] + dz * sky[2])) / share;
+  return 1 - Math.min(1, share) + (Math.min(1, share) * (1 - g * g)) / (under * Math.sqrt(under));
+}
 /** How bright the skin is at a place on it: the hard light that is left when it gets there, by how squarely its bumps face the way it comes, and how much of it is on the line. */
 function skinAt(v: Volume, air: Float32Array, x: number, y: number, z: number, g: number, dx: number, dy: number, dz: number): number {
   const { n, cells, m } = v;
