@@ -1,0 +1,3 @@
+// How much memory a program took at its most: node --require Temp/land-looks/mem.cjs ... (views.cjs does it by itself). One line each in Temp/one-land/out/posts/mem.txt
+const { isMainThread } = require('node:worker_threads'), fs = require('node:fs'), path = require('node:path');
+if (isMainThread) process.on('exit', () => { try { const out = path.join(__dirname, '..', 'one-land', 'out', 'posts'); fs.mkdirSync(out, { recursive: true }); fs.appendFileSync(path.join(out, 'mem.txt'), `${path.basename(process.argv[1] ?? '')} ${process.argv.slice(2, 4).join(' ')}: ${(process.resourceUsage().maxRSS / 1048576).toFixed(2)} GB\n`); } catch { /* only a measure */ } });
