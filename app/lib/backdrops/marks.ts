@@ -1,4 +1,5 @@
 import type { BlockSays } from './cyclical/block-words';
+import type { WebSays } from './cyclical/web-words';
 import { YEAR_S } from './shared/time-scale';
 import type { StormTag } from './starfieldplus/storms';
 
@@ -120,6 +121,8 @@ export type Marks = {
   storms?: StormTag[];
   /** What the block has to say, while its switch is on (`cyclical/block.ts`). */
   block?: BlockSays;
+  /** And THE WEB IN DEPTH, while its is (`cyclical/web-journey.ts`). */
+  web?: WebSays;
   /** Screen pixels a cell, and the page's clock (ms) when it came: the hover's time ticks on from there. */
   cell: number;
   at: number;
@@ -134,9 +137,9 @@ const isMode = (v: unknown): v is Marks['mode'] => v === 'smart' || v === 'all' 
 
 /** What the sky sent, kept (null, or anything that is not marks, clears them). */
 export function setBackdropMarks(next: unknown, cell: number): void {
-  const raw = next as { mode?: unknown; rate?: unknown; marks?: unknown; storms?: unknown; block?: unknown } | null;
+  const raw = next as { mode?: unknown; rate?: unknown; marks?: unknown; storms?: unknown; block?: unknown; web?: unknown } | null;
   const ok = raw !== null && typeof raw === 'object' && isMode(raw.mode) && typeof raw.rate === 'number' && Array.isArray(raw.marks);
-  const marks: Marks | null = ok ? { mode: raw.mode as Marks['mode'], rate: raw.rate as number, marks: raw.marks as MarkOut[], storms: Array.isArray(raw.storms) ? (raw.storms as StormTag[]) : undefined, cell, at: performance.now(), ...(raw.block === undefined ? {} : { block: raw.block as BlockSays }) } : null;
+  const marks: Marks | null = ok ? { mode: raw.mode as Marks['mode'], rate: raw.rate as number, marks: raw.marks as MarkOut[], storms: Array.isArray(raw.storms) ? (raw.storms as StormTag[]) : undefined, cell, at: performance.now(), ...(raw.block === undefined ? {} : { block: raw.block as BlockSays }), ...(raw.web === undefined ? {} : { web: raw.web as WebSays }) } : null;
   if (marks === null && current === null) return;
   current = marks;
   for (const listener of listeners) listener();

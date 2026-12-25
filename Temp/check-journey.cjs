@@ -10,6 +10,17 @@ const fs = require('node:fs'), os = require('node:os'), path = require('node:pat
 const { spawn, spawnSync } = require('node:child_process');
 const ROOT = path.join(__dirname, '..'), SKY = path.join(__dirname, 'SPLIT-OMEGA', 'same-sky.cjs');
 const { loader } = require(SKY);
+// (Each file is compiled once for all that is played here, in whatever process: by its words, in a folder of the machine's own.)
+const ts = require('typescript'), KEPT = path.join(os.tmpdir(), 'journey-compiled'), compile = ts.transpileModule;
+fs.mkdirSync(KEPT, { recursive: true });
+ts.transpileModule = (code, how) => {
+  const f = path.join(KEPT, require('node:crypto').createHash('sha1').update(ts.version + code).digest('hex'));
+  if (fs.existsSync(f)) return { outputText: fs.readFileSync(f, 'utf8') };
+  const made = compile(code, how);
+  fs.writeFileSync(`${f}.${process.pid}`, made.outputText);
+  fs.renameSync(`${f}.${process.pid}`, f);
+  return made;
+};
 const arg = (n, or) => { const i = process.argv.indexOf(n); return i < 0 ? or : process.argv[i + 1]; };
 
 /** Every switch of the way: its file, and how it is read. A new stretch is one line here too. */
@@ -19,7 +30,7 @@ const SWITCHES = {
 };
 
 /** The thread's file told `extra` with its first message: what each switch said as the world was made, and after. */
-function told(root, extra) {
+function told(root, extra, down = false) {
   const L = loader(root), replies = [];
   class Canvas { constructor(w, h) { this.width = w; this.height = h; } getContext() { return { createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {}, drawImage() {} }; } }
   const was = { self: globalThis.self, OffscreenCanvas: globalThis.OffscreenCanvas };
@@ -27,16 +38,26 @@ function told(root, extra) {
   globalThis.OffscreenCanvas = Canvas;
   try {
     L.of('backdrop.worker.ts');
+    // (The land's files are never fetched here: only whether they were sent for.)
+    const fly = L.of('fly-the-land.ts');
+    let land = false;
+    fly.sendForLand = () => { land = true; };
     const read = () => Object.fromEntries(Object.entries(SWITCHES).map(([n, [file, on]]) => [n, on(L.of(file)) === true]));
-    let atMake = null;
+    let atMake = null, made = null;
     for (const [file, name] of [['cyclical/block-door.ts', 'omegaDoor'], ['cyclical/web-door.ts', 'webDoor']]) {
       if (!fs.existsSync(path.join(root, 'app/lib/backdrops', file))) continue;
       const door = L.of(file)[name], init = door.init;
-      door.init = (...a) => { atMake ??= read(); return init(...a); };
+      door.init = (...a) => { atMake ??= read(); return (made = init(...a)); };
     }
     const E = L.of('engine.ts'), K = L.of('knobs.ts'), palette = Object.fromEntries(E.DYES.map((d) => [d, 0xffffffff]));
     globalThis.self.onmessage({ data: { type: 'init', engine: 'cyclical', canvas: new Canvas(64, 36), w: 64, h: 36, values: K.parseValues(L.of('cyclical/def.ts').CYCLICAL_DEF, {}), solids: [], palette, ground: 0, ...extra } });
-    return { atMake, after: read(), failed: replies.find((r) => r.type === 'failed')?.message ?? null, key: L.of('journey-key.ts').journeyKey };
+    // (`down`: a step with the camera over a world's ground, or what says so: the engine itself stands still.)
+    if (down) {
+      for (const [file, name] of [['cyclical/block-door.ts', 'omegaDoor'], ['cyclical/web-door.ts', 'webDoor']]) Object.assign(L.of(file)[name], { step() {}, render() {} });
+      made.galaxy = { visit: { terrain: {} } };
+      globalThis.self.onmessage({ data: { type: 'step', steps: 1, pointer: null, meters: false } });
+    }
+    return { land, atMake, after: read(), failed: replies.find((r) => r.type === 'failed')?.message ?? null, key: L.of('journey-key.ts').journeyKey };
   } finally { Object.assign(globalThis, was); }
 }
 /** What is wrong with a tree's key: an empty list where nothing is. */
@@ -50,6 +71,14 @@ function key(root) {
     if (plain.atMake?.[n] || plain.after[n]) wrong.push(`${n} is on without the key`);
     if (!open.atMake?.[n]) wrong.push(`${n} is off when the world is made, with the key`);
   }
+  // THE WEB: one of its three ways with the key, and as ever without. THE LAND: sent for at once by its own key, and with this one not till one is over ground.
+  const L = loader(root), W = L.of('cyclical/web-words.ts'), U = L.of('cyclical/under-words.ts');
+  for (const [s, want] of [['', '---'], ['?journey=1', 'i--'], ['?journey=1&web=in', 'i--'], ['?journey=1&web=out', '-o-'], ['?journey=1&web=under', '--u'], ['?journey=out', '-o-'], ['?journey=under', '--u'], ['?web=under', '---'], ['?journey=toward', '---']]) {
+    const got = (W.journeyAsked(s) ? 'i' : '-') + (W.outAsked(s) ? 'o' : '-') + (U.underAsked(s) ? 'u' : '-');
+    if (got !== want) wrong.push(`"${s}" opens ${got} of the web, not ${want}`);
+  }
+  for (const [n, extra, want] of [['neither key', {}, false], ['its own key', { land: 'soft' }, true], ['the journey', { land: 'soft', journey: 'all' }, false]]) if (told(root, extra).land !== want) wrong.push(`with ${n} the land is ${want ? 'not ' : ''}sent for at the start`);
+  if (told(root, { land: 'soft', journey: 'all' }, true).land !== true) wrong.push('with the journey the land never comes, over ground');
   return wrong;
 }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'journey-'));
@@ -72,6 +101,8 @@ const LINE = () => /^ {2}'near-ways[^\n]*\n/m.exec(fs.readFileSync(path.join(ROO
 const FAULTS = {
   'a switch forgotten': () => broken('journey-key.ts', LINE(), ''),
   'the thread never opens them': () => broken('backdrop.worker.ts', '      if (message.journey !== undefined) openAll();\n', ''),
+  'the land sent for too early': () => broken('backdrop.worker.ts', 'if (message.journey === undefined) sendNow();', 'sendNow();'),
+  'two ways of the web at once': () => broken('cyclical/under-words.ts', "webWay(search) === 'under'", 'webWay(search) !== null'),
   'a switch left on': () => broken('starfieldplus/gas/way.ts', 'on: false', 'on: true'),
 };
 if (arg('--one', null) !== null) {

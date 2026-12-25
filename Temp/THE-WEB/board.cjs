@@ -1,0 +1,24 @@
+/* THE BOARD OF THE WEB: twelve fixed views, the bar left, the last round in the middle, now right.
+   node Temp/THE-WEB/board.cjs <round> [--before <round>] [--only shape,1-4,2,map,d1,d2,d3,d4,d5,dice3,knot4,knot5] [--out docs/lanes/the-web/board]
+   shape, 2, 1-4, map: the way out as the page runs it (cycle 480, 27:00, `?journey=out`). d1 to d5: one place, lane C's own, from lane C's side; dice3: the fifth of WEAVE PAGE's ordinary places; knot4, knot5: its knot, chosen by its rule (cycle 456, 27:00).
+   Every view by the site's own files, and the helper answers at once, so that two rounds show the same minute. A picture for itself is kept in <out>/<round>/<view>.png, and <view>-beside.png with the bar and the round before. What was gathered is kept (`kept/`, not in git): after a change of those files the first run takes minutes. Never run it beside other heavy work: it takes up to 8 GB. */
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), { spawn } = require('node:child_process'), opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
+const ROOT = path.join(__dirname, '../..'), round = process.argv[2], out = path.resolve(opt('out', path.join(ROOT, 'docs/lanes/the-web/board'))), BARS = path.join(ROOT, 'docs/lanes/the-web/bars'), WAY = { map: '1', '1-4': '1.4', 2: '2', shape: 'shape' };
+/** Two rows side by side: the deep ones (up to 6 GB each) one after another, each in a process of its own, and the light ones beside them. */
+const ROWS = [[['d5'], ['knot5'], ['d4'], ['knot4'], ['d3'], ['dice3']], [['shape', '2', '1-4', 'map'], ['d1', 'd2']]], ORDER = ['shape', '2', '1-4', 'map', 'd1', 'd2', 'd3', 'd4', 'd5', 'dice3', 'knot4', 'knot5'];
+if (round === undefined || round.startsWith('--')) throw new Error('which round?');
+const one = opt('one', null), only = opt('only', null)?.split(',') ?? null, before = opt('before', null);
+if (one !== null) {
+  const names = one.split(','), { png } = require('../THE-VIEW/load.cjs'), keep = (name, px, w, h) => { png(path.join(out, round, `${name}.png`), px, w, h, 2, 0xff050703); console.log(`${name}: ${Math.round((100 * px.reduce((n, v) => n + (((v & 255) + ((v >> 8) & 255) + ((v >> 16) & 255)) / 3 < 14 ? 1 : 0), 0)) / px.length)} in 100 cells black`); };
+  if (names[0] in WAY) { const p = require('../ONE-MORE-ROLL/kit.cjs').page({ w: 600, h: 323, slow: 0 }).stand(); for (const name of [...names].reverse()) { if (name === 'map') p.tick(); else p.at(name === 'shape' ? 'shape' : Number(WAY[name])); p.draw(); keep(name, p.px, 600, 323); } } else {
+    const K = require('../WEAVE-PAGE/kit.cjs'), { eyeC, place } = require('../WEAVE-PAGE/beside.cjs'), { places } = require('../WEAVE-PAGE/ten.cjs'), w = 384, h = 216;
+    for (const name of names) { const k = Number(name.at(-1)), at = name[0] === 'd' && name.length === 2 ? place : places()[name === 'dice3' ? 4 : 12], got = [0, 1, 2].map((way) => K.woven(Array(5).fill(at), k, way)), it = K.hold(got.flatMap((g) => g.leaves), got[0].wide), eye = at === place ? eyeC(k, [0, 0, 60, 60, 90, 0][k]) : null, g = K.laid([{ held: it }], K.standAt(k, 0), w, h, k, undefined, eye); keep(name, K.paint(g, K.standAt(k, 0), w, h, k), w, h); }
+  }
+} else (async () => {
+  const rows = ROWS.map((jobs) => jobs.map((job) => job.filter((v) => only === null || only.includes(v))).filter((job) => job.length > 0)); let red = 0;
+  await Promise.all(rows.map(async (jobs) => { for (let job = jobs.shift(); job !== undefined; job = jobs.shift()) { const names = job, t = Date.now(); let said = ''; const code = await new Promise((done) => { const run = spawn(process.execPath, ['--max-old-space-size=6000', __filename, round, '--one', names.join(), '--out', out]); run.stdout.on('data', (d) => { said += d; }); run.stderr.on('data', (d) => { said += d; }); run.on('close', done); }); if (code !== 0) red += 1; console.log(`${names.join(', ')}: ${((Date.now() - t) / 1000).toFixed(0)} s${code === 0 ? '' : ', FAILED'}\n${said.trimEnd()}`); } }));
+  const { read } = require('../WEAVE-A/png.cjs'), { png } = require('../THE-VIEW/load.cjs');
+  for (const name of ORDER) { const files = [path.join(BARS, `${name}.png`), ...(before === null ? [] : [path.join(out, before, `${name}.png`)]), path.join(out, round, `${name}.png`)].filter((f) => fs.existsSync(f)); if (files.length < 2 || !fs.existsSync(path.join(out, round, `${name}.png`)) || (only !== null && !only.includes(name))) continue; const all = files.map(read), h = Math.max(...all.map((p) => p.h)), w = all.reduce((s, p) => s + p.w + 8, -8), px = new Uint32Array(w * h).fill(0xffffffff); let x0 = 0; for (const p of all) { for (let y = 0; y < p.h; y += 1) for (let x = 0; x < p.w; x += 1) { const i = (y * p.w + x) * 3; px[y * w + x0 + x] = (0xff000000 | (p.d[i + 2] << 16) | (p.d[i + 1] << 8) | p.d[i]) >>> 0; } x0 += p.w + 8; } png(path.join(out, round, `${name}-beside.png`), px, w, h, 1); }
+  process.exit(red);
+})();

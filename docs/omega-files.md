@@ -127,6 +127,49 @@ goes by: `docs/lanes/gas-world/FACTS.md`; what isn't right yet: `REPORT.md` besi
 
 Proof: `Temp/check-omega-gas-way.cjs` (`--plants`); its times in a browser `Temp/gas-way/browser.cjs`, one stretch rolled over and over `rolling.cjs`; before and after `beside.cjs`, the page's own worlds `worlds.cjs`; the bench `bench.cjs`, the page in stills `page.cjs`, the film `film.cjs`, all there.
 
+## Land grown by rain (`starfieldplus/terrain/grown/`, 2026-12-23; off: `GROWN.rain` in `by-rain.ts`)
+
+Hills, valleys and rivers made by rain, in pieces, by a helper thread that bakes tiles too. The tiles read it at ONE place, `landUnder` in `terrain/tiles.ts`; whatever draws or stands on the tiles
+(either look of the ground, the camera's floor, lights, weather) has it from there. Only `cyclical/ground-words.ts` asks besides. All but `switch.ts` is loaded only with the switch on. Its checks: `Temp/check-land-by-rain.cjs`
+(the land), `Temp/check-land-in-the-picture.cjs` (the tiles); the reports: `docs/lanes/land-by-rain/REPORT.md`, `docs/lanes/land-by-rain-2/REPORT.md`, `docs/lanes/land-by-rain-3/REPORT.md` (ranges at their own height).
+
+| File | What it does |
+|---|---|
+| `switch.ts`, `boot.ts`, `land.worker.ts` | the switch and the one place the globe calls it from; where it is loaded; the helpers' own start |
+| `pieces.ts` | the one door: the whole world's coarse land and the pieces REGION and COUNTRY, each in short steps; which worlds have it |
+| `way.ts`, `rain.ts`, `beds.ts`, `doors.ts`, `rough.ts`, `lines.ts` | a law each: where water goes; how rain, solved and not rained, cuts, and beds open into valleys; old rivers keep their beds; how water comes in over a piece's rim; the hills between rivers (`STRONG`: how strong the land is), and the coast; rivers as lines |
+| `ball.ts`, `coarse.ts`, `grid.ts` | the ball cut in pieces and who has a say at a place; the coarser land's rivers as a piece needs them; small tools |
+| `ground.ts` | what a tile's sample reads: height and slope by a smooth curve, the river there and how wide it is |
+| `ask.ts` | what else is at a place: water, rain, warmth (for who lives where) |
+| `strata.ts`, `canyon.ts` | CANYONS IN BEDS (off: `GROWN.beds` in `bedded.ts`): hard and soft beds, a curve the height is drawn through (`ground.ts` asks it for each sample), and how much of them a place shows; how far a dry river is cut. Last steps that no rain reads. `bedAt` in `ground.ts` says which bed comes to light. Its check: `Temp/check-canyons.cjs`; `docs/lanes/canyons/REPORT.md` |
+| `frost.ts` | ICE's one switch, `GROWN.ice` (off), and the rock of an ice world's bare ground, by its seed: the one table for it (`palette.ts` and `read.ts` ask it). Apart from `ice.ts`, so that the page's own files don't take that in |
+| `flow.ts` | an ice world's tongues of ice as smooth lines on the ball, worked out once for the whole world: where they run, how wide, where two meet; `tongueAt` says which one a place is in |
+| `ice.ts` | ICE (2026-12-24; off: `GROWN.ice` in `frost.ts`, and it asks for `GROWN.rain`): where ice lies on ice worlds and green ones, what a colder time carved, and the lakes it left; a last step on each piece after its rain. A piece's `h` stays the ground BEFORE ice, for its children; what is seen is its `top`. What lies at a place (snow, ice, tundra, bare rock) is its `iceKind`, asked by `tiles.ts` through `landUnder.ice`. Its check: `Temp/check-ice.cjs`; its tools: `Temp/ice/`, the laptop's stopwatch `Temp/ice-laptop/`; the report: `docs/lanes/ice/REPORT.md` |
+| `live.ts`, `helper.ts` | which pieces are wanted and when, what is kept, which tiles a piece changes; the helper's side, tiles first |
+
+## Sand (DUNES, 2026-12-23, off)
+
+`GROWN.dunes` in `terrain/grown/life.ts` is its one switch; a world keeps what it was made with (`World.dunes`).
+
+| File | What it does |
+|---|---|
+| `terrain/dunes.ts` | where sand lies (`sandOf`), on or off; today's dunes (`dunesAt`), off |
+| `terrain/grown/dunes.ts` | on: ridges, horned dunes, thin sheets and bare ground by the world's own wind (`combedAt`, `groundUnder`); the belts of wind are `biome.ts`'s (`beltsOf`, `beltWind`) |
+
+Its proof: `Temp/check-terrain-dunes.cjs`; its bench and film: `Temp/dunes/`.
+
+## The lands together (LANDS TOGETHER, 2026-12-24, off)
+
+Five lands on one world, each with its own switch, all off: rain (above, `GROWN.rain`), who lives where (`GROWN.on`, `grown/life.ts`), dunes (above, `GROWN.dunes`), thirst (`GROWN.thirst`, `grown/thirst.ts`: bands of
+green where rain falls short), a SALT world's dried sea (`GROWN.dry`, `grown/dry.ts`), and fire (`GROWN_FIRE.on`, `grown/fire.ts`; nothing of it is drawn yet). Every kind of ground is in `biome.ts` `BIOME`, once; a new one
+goes at its end and `Temp/check-lands-together.cjs` says which list hasn't got it. Its bench, with every switch by name: `Temp/lands-together/lib.cjs`.
+Who asks whom: every life, dune and fire asks the land that is drawn through `terrain/under.ts` (`landUnder`, `lieOf`: height, water, slope; a file of its own so that nothing loads in a ring). `grown/banks.ts` says where a grown
+river's low banks and reeds lie, `grown/fire-grown.ts` lets the fire's helper thread grow the same land. One order in a sample (`tiles.ts` `bakeSample`): water, dried floor and salt, damp banks, loose sand, who lives there, bands.
+`grown/live.ts` grows the land early (from orbit, the middle of the picture first, kept for three worlds); no world is shown before its coarse land is in. By a low sun (`nightlight.ts` `lowBy`, `toneNear`; `globe.ts` `broadSlopes`) only the broad lie of the country is evened out. Checks: `check-lands-together.cjs`; the laptop's: `Temp/lands-together/fall.cjs`, `laptop.cjs`.
+
+**With five more (LANDS TOGETHER 2, 2026-12-24, off):** seas that shrink, beds and cuts, ice, deltas, reefs. The order of causes and who asks whom: `docs/lanes/lands-together-2/CAUSES.md`, one table, each line with a claim in `Temp/check-lands-together-2.cjs`.
+**Whoever wants to know the land at a place asks `terrain/land-at.ts`** (`landAt`: height, slope, kind, water, ice, river; `heightOf`: the height alone; `rockAt`, `inkOfBed`: the bed of its rock) and nothing under it. It is the tiles' own reading (`readPlace` in `tiles.ts`), so it says what is drawn.
+
 ## Galaxies meeting on the map (2026-12-23)
 
 The hour's great collisions, drawn where they happen, true to size. One switch: `MEET.on` in `cyclical/pair-map.ts` (off: the map as it was, cell for cell). What the
@@ -155,6 +198,28 @@ From among a galaxy's suns to a world's first air. One switch: `NEAR_WAYS.on` in
 
 Hooks: `draw-last.ts` (band, dust, passing suns), `draw-systems.ts` (the sun ahead), `draw-worlds.ts` (a small world's point), `draw-bodies.ts` (colours learnt), `draw-behind.ts` (the old body goes as the band comes), `hands-picks.ts` and `cyclical/road.ts` (the wheel), `step-visit.ts` (the camera), `nebula/live.ts` (far dark clouds have no light of their own).
 Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `Temp/near-ways/`; in a built page `Temp/NEAR-WAYS/page.cjs`.
+
+## The seas that shrink (`starfieldplus/terrain/grown/`, 2026-12-24; off: `GROWN.seas` in `seas.ts`)
+
+On sand worlds, and a little on green ones, a sea is as large as its rain can pay for; the rest of its floor lies dry. The height is moved, never the water: whoever asks "under 0?" is still right. Its check:
+`Temp/check-seas-that-shrink.cjs`; LAND BY RAIN's two with `SEAS=1`; the report: `docs/lanes/seas-that-shrink/REPORT.md`.
+
+| File | What it does |
+|---|---|
+| `seas.ts` | the switch; how far each sea fell, read at a place; the height moved. `planet.ts` `sample` asks it for every height; `sampleBefore` is the height without it (the climate's) |
+| `seas-book.ts` | which seas fall and how far, once a world, in slices (`World.seas`, so a helper's copy has it) |
+| `floor.ts` | what lies on a dry floor: `biome.ts` asks it, in the words of `dry.ts` |
+| `lakes.ts` | the few large lakes of grown land that are paid for: one shore and one level for every piece and tile (needs `GROWN.rain` too) |
+
+## Deltas (`starfieldplus/terrain/grown/`, 2026-12-24; off: `GROWN.deltas` in `deltas.ts`; needs `GROWN.rain`)
+
+Where a great river ends it builds land out into the shallows, four to nine arms through it. Its check: `Temp/check-deltas.cjs`; its bench and film: `Temp/deltas/`; the report: `docs/lanes/deltas/REPORT.md`.
+
+| File | What it does |
+|---|---|
+| `deltas.ts` | the switch; a delta as it is kept (`World.deltas`) and read (`fanAt`, `landed`, `liesOn`). `planet.ts` `sample` and `ground.ts` both lay it on their height; `sampleBare` is the height without it: whatever is worked out once and kept (rain, rivers, inks) asks that |
+| `deltas-make.ts` | which rivers have a mouth (`mouthsIn`, once a world), which pieces of land one needs (`fanNeeds`), and one worked out in short steps (`fanSteps`) |
+| `live.ts`, `helper.ts` | when: in orbit, after REGION; the one he may come down by before COUNTRY, the others after it; it eases in over 0.8 s as late land does |
 
 ## What moves
 
@@ -188,12 +253,78 @@ Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `
 | `../cyclical/rails.ts` | the dates themselves (`patchRailsOf`, `makeCycle`): `by` (hole or edge), `joins` (when the edge is at each hole), `takes` (what each hole weighs) and `feeds` (only what falls into it: its light, its pull and its words go by this) |
 | `../cyclical/rim-look.ts` | how the edge looks: what it is coming for dims, turns along it and is drawn out (`BAND`), the dust thins (`dustShown`), a hole it has reached goes (`holeThere`), the heaviest last (`leftAt`), and from POINT B nothing is seen (`blackAt`) until the crunch's lights rise (`ENDS.rise`; the rise itself: `darkmatter.ts` `riseOf`, `drawRise`) |
 
+## Worlds grown old and young, and what a dried sea left
+
+DROWNED, SALT and SHATTERED worlds are each behind a switch of its own: `NEW_KINDS` in `terrain/planet.ts` (all off).
+
+| File | What it does | Whose next work is here |
+|---|---|---|
+| `terrain/salt.ts` | a SALT world: its pans, its old shores in steps | |
+| `terrain/grown/reefs.ts` | strings of sinking islands with their coral rings, and the reef along warm coasts (`GROWN.reefs`: its one switch, off). `reefsAt` lays it over the ground in `planet.ts` `sampleRaw`; `LAID` says what of it lies at a place, which `biome.ts` and `tiles.ts` read. How warm the sea is stands here once more (`seaWarmth`), as the climate is made from the heights: the check's HEAT holds it to `biome.ts` | islands as ground for the rain to run on |
+| `terrain/grown/dry.ts` | the dried and cracked sea in a pan (`GROWN.dry`: its one switch, off). `layAt` is TOLD what lies at a place (`LAID`: how deep the mud, how far from the salt to the last water) and answers with the kind of ground and its relief; `panAt` tells it for a SALT world's pans. Its inks: `isDried` in `palette.ts` | the shrinking seas of sand worlds: tell `layAt` the same |
+
 ## The whole universe on the screen (WHOLE, the key W)
 
 `cyclical/survey.ts`: the way out and back, and the chart. `fitBox` is the ONE function that says where the whole universe lies on the window (`x0` or `y0` under 0
 where it is larger than the window; `REPEATS`: how much may be there twice before it comes nearer). `drawChart` lays the web round its box to every edge; `standing` and
 `leftOut` see to it that a black hole, or a glowing place of the opening, is there once. For that the picture without them is kept as it is drawn (`Round` in
 `darkmatter.ts`, `Root.round`, set by WHOLE for its own picture alone). Proof: `Temp/check-omega-no-bars-2.cjs`; is the seam to be seen: `Temp/NO-BARS-2/seam.cjs`.
+
+## The web in depth (behind a switch: `JOURNEY.on` in `web-words.ts`, or an address ending in `?journey=1`; 2026-12-24)
+
+One web, seen as a shape in black, as web behind web, and as a room one is in. It lies over today's OMEGA, which goes on beneath it; off, not a file of it is fetched. All in `cyclical/`:
+
+| File | What it does |
+|---|---|
+| `web-door.ts`, `web-far.ts`, `web-boot.ts` | the way in: what the page and the sky's thread run (over `block-door.ts`) |
+| `web-ripples.ts` | the ripples: one box that goes round (`SIDE`: the one place that says how wide, and that the whole closes), two lattices one inside the other (the far one 256 squares each way), the site's own block in it; the free waves are dealt so that they agree with the block (`agree`), or walls stand at its faces |
+| `web-hull.ts` | where it gathers, in one step ("what meets, sticks"): no gravity run. The sums as written |
+| `web-gather.ts`, `web-gather-kernel.ts`, `web-helper-kernels.ts` | a lattice gathered as the page does it: that one step, then what has met DRAWS TOGETHER in two small ones (`TOGETHER`), by a kernel (made from `scripts/web-kernel/gather.c`). It and the points' kernel work in one memory: the far lattice's places are read where they were written, and are gone when the next moment is asked for (`lent`) |
+| `web-cloth.ts` | the cloth at a minute; `GROW`: how far it gathers against the map, one number for all of it; `carry`: where any piece of it is (the galaxies go on it next); the centre: which knot it is, and its mass from 20:00 on |
+| `web-life.ts` | place and minute in, place and light out: all of the cloth goes through it. It changes nothing yet; the life of the shape and the ending come in here |
+| `web-points.ts` | that cloth as SINGLE POINTS, at two finenesses, one reading for every way to it (`READINGS`): each has a seat of its own in the cloth, the same at every moment; how far each piece of cloth has fallen in (wall, thread, knot) says how much it shines (`foldsOf`); in each box they come in ranks, so that from far the first few stand for all |
+| `web-points-fast.ts`, `web-points-kernel.ts` | the same sums by a kernel, for the helper (made from `scripts/web-kernel/points.c`) |
+| `web-places.ts` | the door for places: a list of where in the cloth things began, handed back with every moment; `placeOf` says where one is now, in step with the picture. For the galaxies to come: nothing is drawn by it yet |
+| `web-paint.ts` | a picture: every point into ONE cell however near it is (never a soft one), from near to far; the dyes, the shape's soft edge. Near things get more points, not bigger ones; `PAINT.budget`: about so many a picture. What is meant is written here |
+| `web-cast.ts`, `web-kernel.ts` | the same sums by a kernel (made from `scripts/web-kernel/kernel.c` by `node scripts/web-kernel/build.cjs`; change both, the check holds them together) |
+| `web-eye.ts` | the hand and the eye: in, out, round; what is held stands still |
+| `web-zoom.ts`, `web-zoom-law.ts`, `web-zoom-kernel.ts` | strands and hairs, how they are gathered: the web run anew about one place, four times finer at each of five depths; `further`: the same run one step on (kernel made from `scripts/web-kernel/zoom.c`) |
+| `web-hairs.ts`, `web-near.ts` | the same for the page: the helper's patches (points with two places each, now and a step on), and the page's side: which are there, which is wanted next, how far one may go in, one after another without a leap |
+| `web-galaxies.ts`, `web-births.ts` | the web's galaxies: always the same ones, each with its own light; when each lights and how it burns, by the cloth it began on |
+| `web-journey.ts` | the engine: what is asked of the helper (always one moment ahead, farther apart where the hour runs quicker than it works), one moment going over into the next, the keys |
+| `web-moment.ts`, `web-thread.ts`, `web.worker.ts`, `web-room.ts` | the helper: a moment of the web made, on a thread of its own; what is made once a cycle is made by a second one, which is then ended |
+| `web-same.ts` | one sine for everybody, in the helper alone. `block-fields.ts` is built with a step that lets it reach `**` too (`scripts/web-kernel/same-power.cjs`, `next.config.ts`): without it Firefox made another web |
+
+Its proof: `Temp/check-omega-web-depth.cjs` (a minute; `--plants`: each fault). Benches: `Temp/WEB-DEPTH/` (`browser.cjs` a real browser, or an engine alone; `sheet.sh` the shape through the hour; `reach.cjs` how far dots go, cycle by cycle; `ride.cjs` the page by the hand, `speed.cjs` old against new, `film.cjs`).
+
+## Into the rope: the web under the map (behind a switch: `UNDER.on` in `under-words.ts`, or an address ending in `?journey=under`; 2026-12-25)
+
+Rolled into the map, its threads turn into ropes, strands and hairs. The map stays in charge (camera, wheel, pointer, words, falls); the web only lies beneath its galaxies.
+
+| File | What it does |
+|---|---|
+| `under-words.ts`, `under-door.ts`, `under-far.ts` | the switch; the way in: `sim.ts` `renderPane` asks `underNow` once a picture (null: the map alone, cell for cell); nothing is fetched before it is wanted |
+| `under-pane.ts` | the page's side: which patches there are and which is wanted next, how the map's camera sees them, the dust going out as the web comes up (`PANE`) |
+| `under-hairs.ts` | the helper's side, and THE ONE DOOR for finer cloth: a place, a depth, a minute, a bend in; points with light and ink out. A chain of patches with one bend, which goes on as the hour runs |
+| `under-bend.ts`, `under-cloth.ts` | the bend: across, the map says; a smooth field over places, nowhere steeper than a quarter, so no thread breaks or doubles. The cloth laid into squares, in which each galaxy looks for its thread |
+
+How deep a galaxy's thread lies goes to the map's own depth (`keepLifts`), once a cycle, while the view is so far out that it doesn't show. The map draws its places apart as the hour runs (`spreadAt`): the web goes by the true width, so the map's zoom 48 is depth 4.5 at 27:00.
+Its proof: `Temp/check-omega-under.cjs` (`--plants`: each fault). Benches: `Temp/INTO-THE-ROPE/` (`still.cjs` the bend at rest, `rolls.cjs` every roll, `speed.cjs`, `helper.cjs`, `film.cjs`).
+
+## One more roll out: past the whole map (behind a switch: `JOURNEY.out` in `web-words.ts`, or an address ending in `?journey=out`; 2026-12-25)
+
+At the whole map (W, or rolled out as far as it goes) one more roll takes the view on, by ONE camera, into the web the map lies in, till that hangs in black as a shape; rolled in, or by W or ESC, one is home and the map stands as it was left. The chart (`survey.ts`) stands beneath it all the while, untouched. Off, not a file of it is fetched. All in `cyclical/`:
+
+| File | What it does |
+|---|---|
+| `web-door.ts`, `out-far.ts` | the way in: the files are fetched once the chart has stood for a second, or at the roll itself; then `outEngine` is what runs |
+| `out-view.ts` | the way, pure: everything goes by `k` alone, how many times larger the view is than the map (its logarithm). The camera, how much of the depth is in, how much of the map's dust, of its dots' light, of the web's. The numbers to turn are here (`OUT`, `ROLLS`) |
+| `out-map.ts` | the map's own part: the chart taken apart into its galaxies and all the rest (`takeApart`), the rest laid in the map's plane (`layDust`), and the galaxies as that camera sees them, each as deep as it stands in the block (`dotsOf`). At `k` = 0 the two are the chart. ONE MATTER, ONE INK: a galaxy one can tell apart keeps its own colour, a crowd one can't has the web's; so has the dust that is going over (`dustOf`): their light joins the web's before its ink is chosen (`joined` in `web-cast.ts`) |
+| `out-web.ts` | the web's moments asked of the helper, one ahead of the other; `clearSeats`: where one list for all galaxies is to go |
+| `out-bend.ts`, `under-bend.ts` | the web bent to the map: a smooth field over places brings its threads under the galaxies that stand on them, whole at the map's plane, nothing from an eighth of a map on. The field is INTO THE ROPE's own file; here its first level alone, found anew every two minutes of the hour and laid on the cloth in the helper |
+| `out-journey.ts` | the engine: the hands, the hour, the way home, when a picture is made |
+
+Its proof: `Temp/check-omega-out.cjs` (`--plants`: each fault). Benches: `Temp/ONE-MORE-ROLL/` (`law.cjs`, `self.cjs`, `layer.cjs`: does the web lie on the map; `shape.cjs`: the shape at any hour beside another checkout's; `crisp.cjs`: how long its threads are; `moment.cjs`: what a moment costs; `six.cjs`, `film.cjs`, `rests.cjs`; `bend.cjs`: before the bend and after; `speed.cjs`; `drive.cjs`: the page in Chrome).
 
 ## Where everything stands on the web (THE MAP GATHERS GENTLY, 2026-12-24)
 

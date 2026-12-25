@@ -1,0 +1,16 @@
+// GEOGRAPHY ONE CAN REASON ABOUT (Luke, 2026-12-23): a river rises in high or wet land, is joined and never crossed, grows on its way, and ends in water. Of a world's whole land, and of some of its finest pieces.
+const { grow, spots } = require('./lib.cjs');
+/** Two ways cross where one goes slantwise over the other: from (x, y) to (x + 1, y + 1), and from (x + 1, y) to (x, y + 1), or the like. `big`: which places are river. */
+function crossed(n, big, to) { let bad = 0; const goes = (i, j) => big(i) && to(i) === j; for (let y = 0; y < n - 1; y += 1) for (let x = 0; x < n - 1; x += 1) { const a = y * n + x, b = a + 1, c = a + n, d = c + 1; if ((goes(a, d) || goes(d, a)) && (goes(b, c) || goes(c, b))) bad += 1; } return bad; }
+function geography(L, land) {
+  const B = L.ball, { h, own, wet, area, rec } = land.world; const cell = B.SIZE[0] ** 2, STREAM = 20 * cell; const got = { rivers: 0, dry: 0, high: 0, ends: 0, shrinks: 0, crossed: 0, joins: 0, length: 0, places: 0 };
+  const fed = new Uint8Array(h.length), joined = new Uint8Array(h.length); for (let c = 0; c < h.length; c += 1) if (area[c] >= STREAM && h[c] > 0 && rec[c] >= 0) { if (h[rec[c]] > 0) { if (fed[rec[c]] === 1) joined[rec[c]] = 1; fed[rec[c]] = 1; } if (area[rec[c]] < area[c]) got.shrinks += 1; }
+  for (let c = 0; c < h.length; c += 1) { got.joins += joined[c]; if (area[c] < STREAM || h[c] <= 0 || fed[c] === 1) continue;
+    // (Where its water comes from: up the way with most water to the end.)
+    got.rivers += 1; let e = c, m = 0; while (rec[e] >= 0 && h[e] > 0 && m < 5000) { e = rec[e]; m += 1; } if (h[e] <= 0) got.ends += 1; got.length += m; let top = own[c], rain = wet[c]; const feeds = []; for (let k = 0; k < h.length; k += 1) if (rec[k] === c) feeds.push(k); for (let n = 0; n < feeds.length && n < 400; n += 1) { top = Math.max(top, own[feeds[n]]); rain = Math.max(rain, wet[feeds[n]]); if (n < 60) for (let d = -B.NET - 1; d <= B.NET + 1; d += 1) { const k = feeds[n] + d; if (k >= 0 && k < h.length && rec[k] === feeds[n] && !feeds.includes(k)) feeds.push(k); } } if (top >= 0.15) got.high += 1; else if (rain < 0.25) got.dry += 1; }
+  for (let f = 0; f < 6; f += 1) { const o = f * B.NET * B.NET; got.crossed += crossed(B.NET, (i) => area[o + i] >= STREAM && h[o + i] > 0, (i) => rec[o + i] - o); }
+  for (const q of spots(L, land, 2)) { const p = grow(L, land, B.pieceAt(2, ...q)); const K = B.KEEPS, least = 187 * B.SIZE[2] ** 2; const to = (i) => (p.rec[i] === 8 ? -1 : i + L.grid.DX[p.rec[i]] + L.grid.DY[p.rec[i]] * K); const big = (i) => p.area[i] >= least && p.h[i] > 0; for (let i = 0; i < K * K; i += 1) if (big(i)) { got.places += 1; const x = i % K, y = (i / K) | 0; if (p.rec[i] !== 8 && x > 0 && y > 0 && x < K - 1 && y < K - 1 && p.area[to(i)] < p.area[i] * 0.9999) got.shrinks += 1; } got.crossed += crossed(K, big, to); }
+  return got;
+}
+module.exports = { geography };
+if (require.main === module) { const { load, worldOf } = require('./lib.cjs'); const L = load(); for (const [k, n] of [['temperate', 0], ['temperate', 3], ['temperate', 7], ['temperate', 11], ['temperate', 20], ['ocean', 1], ['ocean', 2], ['desert', 1], ['desert', 4], ['desert', 6]]) { const land = L.pieces.makeLand(worldOf(L, k, n)); land.world = L.pieces.whole(L.pieces.worldSteps(land.w)); console.log(k, n, JSON.stringify(geography(L, land))); } }

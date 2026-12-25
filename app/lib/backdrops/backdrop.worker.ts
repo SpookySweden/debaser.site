@@ -1,10 +1,14 @@
-import { omegaDoor } from './cyclical/block-door';
+import { GROWN_FIRE } from './starfieldplus/terrain/grown/fire';
+import { webDoor } from './cyclical/web-door';
 import { fluidEngine } from './fluid/sim';
+import { LAND, sendForLand, type LandKey } from './fly-the-land';
+import { byCard } from './last-hand-switch';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
 import { starfieldplusEngine } from './starfieldplus/sim';
+import { landFiles } from './starfieldplus/terrain/grown/switch';
 import type { Box, Engine, EngineEnv, Palette, Reading } from './engine';
-import { openAll, type JourneyKey } from './journey-key';
+import { openAll, overGround, type JourneyKey } from './journey-key';
 import type { Values } from './knobs';
 
 /**
@@ -22,7 +26,7 @@ import type { Values } from './knobs';
 
 /** The page's messages. Windows' boxes come only when they change, so the engine still tells "moved" by the array itself. */
 export type ToBackdropThread =
-  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** THE JOURNEY's key (`./journey-key.ts`), only when the address has it. */ journey?: JourneyKey }
+  | { type: 'init'; engine: string; canvas?: OffscreenCanvas; w: number; h: number; values: Values; solids: readonly Box[]; palette: Palette; ground: number; /** FLY THE LAND's key, only when the address has it. */ land?: LandKey; /** THE JOURNEY's key (`./journey-key.ts`), only when the address has it. */ journey?: JourneyKey }
   | {
       type: 'step';
       steps: number;
@@ -51,15 +55,22 @@ export type FromBackdropThread =
   | { type: 'drawn'; meters: Reading[] | null; card?: unknown; scene?: unknown; marks?: unknown }
   | { type: 'failed'; message: string }
   | { type: 'picture'; blob: Blob }
-  | { type: 'probed'; id: number; text: string | null };
+  | { type: 'probed'; id: number; text: string | null }
+  /** FLY THE LAND's line for the corner. */
+  | { type: 'land'; words: string };
 
 // TERRAIN BAKE2: in a real worker, the terrain's bake helpers (two more threads) are registered; a Node check has no WorkerGlobalScope.
 if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./starfieldplus/terrain/bake-boot').catch(() => {}); // (a chunk that fails to load: the terrain bakes alone, as it always did)
 
+// The grown land's files, before the first world is looked at (nothing while its switch is off).
+if (typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void landFiles();
+// FIRE AND TIME's helper, the same way, and only with its switch on.
+if (GROWN_FIRE.on && typeof (globalThis as { WorkerGlobalScope?: unknown }).WorkerGlobalScope !== 'undefined') void import('./starfieldplus/terrain/grown/fire-boot').catch(() => {}); // (No scars then.)
+
 const ENGINES: Readonly<Record<string, Engine<unknown>>> = {
   fluid: fluidEngine as Engine<unknown>,
   starfieldplus: starfieldplusEngine as Engine<unknown>,
-  cyclical: omegaDoor as Engine<unknown>,
+  cyclical: webDoor as Engine<unknown>,
 };
 
 let engine: Engine<unknown> | null = null;
@@ -79,6 +90,12 @@ loudness.current = () => loud;
 let shot: Shot | null = null;
 
 const say = (message: FromBackdropThread) => self.postMessage(message);
+/** FLY THE LAND's files, asked for and not yet sent for. */
+let landWaits: (() => void) | null = null;
+function sendNow(): void {
+  landWaits?.();
+  landWaits = null;
+}
 
 // PHOTO makes the picture here, from the canvas as last drawn (what is on the screen), and posts the file to the page.
 photographer.current = () => {
@@ -90,14 +107,23 @@ photographer.current = () => {
 };
 
 /** The same picture the page paints: the engine's colours, and the empty background in the theme's ground. */
-function draw(): void {
-  if (engine === null || context === null || image === null || state === null) return;
+function paint(): void {
+  if (engine === null || state === null) return;
   // The ground the empty cells get, for a background whose faintest light must stand off it (STARFIELDPLUS's far stages), as
   // the page tells its engine.
   env.ground = ground;
   engine.render(state, values, pixels, palette, env);
   if (ground !== 0) for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0) pixels[i] = ground;
-  context.putImageData(image, 0, 0);
+}
+function draw(): void {
+  if (engine === null || context === null || image === null || state === null) return;
+  paint();
+  if (LAND.hand !== null) {
+    const done = LAND.hand.show(context, image);
+    if (done === 'shown') return;
+    if (done === 'again') paint();
+  }
+  if (!byCard(context, image)) context.putImageData(image, 0, 0);
 }
 
 self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
@@ -129,6 +155,12 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (!kept) state = engine.init(env, values);
       image = context.createImageData(message.w, message.h);
       pixels = new Uint32Array(image.data.buffer);
+      if (message.land !== undefined) {
+        const key = message.land;
+        landWaits = () => sendForLand(key, (words) => say({ type: 'land', words }));
+        // (THE JOURNEY sends for it only once one is over ground: at a step.)
+        if (message.journey === undefined) sendNow();
+      }
       return;
     }
     if (engine === null || state === null) {
@@ -144,6 +176,8 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       if (message.solids !== undefined) env = { ...env, solids: message.solids };
       env.pointer = message.pointer;
       env.trail = message.trail;
+      if (landWaits !== null && overGround(state)) sendNow();
+      if (LAND.hand !== null) state = LAND.hand.step(state, values, env);
       for (let n = 0; n < message.steps; n += 1) {
         engine.step(state, values, env);
         // The way the pointer came is spent on the first step, as on the page.

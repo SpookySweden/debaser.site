@@ -1,3 +1,5 @@
+import type { OmegaState } from './cyclical/dive';
+import type { LandKey } from './fly-the-land';
 import { NEAR_WAYS } from './starfieldplus/near-ways';
 import { GAS_WAY } from './starfieldplus/gas/way';
 
@@ -6,10 +8,15 @@ import { GAS_WAY } from './starfieldplus/gas/way';
  * blade of grass, for that tab. Without it no switch is touched: each stands as its own lane left it. The page sets them for itself before its
  * sky is made, and its thread is told with its first message and sets them for itself before its first picture (`openAll`).
  *
- * A NEW STRETCH IS ONE LINE in `SWITCHES`.
+ * A NEW STRETCH IS ONE LINE in `SWITCHES`. Two stretches are more than a switch:
+ * THE WEB has three ways of being seen, and they aren't one yet. `&web=` says which one the key opens: `in` (from the shape inward; also with
+ * nothing said), `out` (the map, and on out past it), `under` (the map, and its web under it as one rolls in). (`webWay`: `web-words.ts`, `under-words.ts` ask it.)
+ * THE LAND is one prepared world, and its files put the page over it as soon as they are there. With this key they are sent for only when one has
+ * come down to a world with ground (`overGround`), or it would throw one out of the web. `&land=soft` as ever: a card the processor imitates.
  */
 export type JourneyKey = 'all';
-export const journeyKey = (search: string): JourneyKey | null => (new URLSearchParams(search).get('journey') === '1' ? 'all' : null);
+const said = (search: string, name: string): string | null => new URLSearchParams(search).get(name);
+export const journeyKey = (search: string): JourneyKey | null => (said(search, 'journey') === '1' ? 'all' : null);
 
 const SWITCHES: Readonly<Record<string, () => void>> = {
   'near-ways: suns to a world': () => void (NEAR_WAYS.on = true),
@@ -17,4 +24,20 @@ const SWITCHES: Readonly<Record<string, () => void>> = {
 };
 export function openAll(): void {
   for (const open of Object.values(SWITCHES)) open();
+}
+
+export type WebWay = 'in' | 'out' | 'under';
+/** Which way of the web the key opens; null without it. */
+export function webWay(search: string): WebWay | null {
+  if (journeyKey(search) === null) return null;
+  const way = said(search, 'web');
+  return way === 'out' || way === 'under' ? way : 'in';
+}
+
+/** The land's own key, where the address says nothing of the land. */
+export const landWith = (search: string): LandKey | null => (journeyKey(search) === null ? null : 'card');
+/** Whether one has come down to where a world's ground has its own camera. (A gas world has none.) */
+export function overGround(state: unknown): boolean {
+  const terrain = (state as OmegaState | null)?.galaxy?.visit?.terrain;
+  return terrain !== undefined && terrain !== null;
 }
