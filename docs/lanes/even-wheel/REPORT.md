@@ -9,7 +9,8 @@
 4. **The stops of today are still stops.** Without the near ways, rolling out from a world stands at the world's far zoom and at its sun's until the hand has rolled on for a moment; those rolls move nothing, as on `main`. With the near ways (and so with `?journey=1`) there is no stop.
 5. **A galaxy that isn't made yet still stops the eye at the door** on `main`, from full pace. The sky's own door cures that; the call for it is below.
 6. **The walk** (arrow keys over the ground) keeps its own spring and its pulse of 5 to 1. It is a key and no wheel, and its aim is also moved by the hand that drags the land.
-7. **Not run:** the land page with a real card, the whole ride with `?journey=1` in a browser, and the web's cloth and rope, which are other hands' (the call for them is below too). The site's whole suite was not run either.
+7. **Not run:** the whole ride with `?journey=1` in a browser, the land page with a real card, and the web's cloth and rope, which are other hands' (the call for them is below). Of the site's 255 checks this change could touch, 29 were run, those that steer the eye by the wheel, and ten more; the rest would have taken this machine four hours.
+8. **Two of those are red, on `main` in the same words:** `check-starfieldplus-descent` (the groundwork's pinned print) and `check-cyclical-dive` (its 12 ms bar, on this slow machine: 13.5 there, 13.7 here). `check-omega-gas-way` and `check-fly-the-land` were red beside the others and are green alone.
 
 ## What it does now
 | Stage, ten even rolls in | Two a second, today | With the glide | Four a second, today | With the glide, once the beat is known |
