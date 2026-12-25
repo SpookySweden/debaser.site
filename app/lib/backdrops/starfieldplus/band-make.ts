@@ -141,7 +141,13 @@ function grainsOf(band: Making, from: number, end: number): void {
     band.bins[bin].push(x, y, z, Math.min(1, LAW.least * Math.max(1e-9, dealt(k, 4)) ** (-1 / LAW.steep)), band.young[at] * 0.7 + 0.3 * dealt(k, 5) ** 3, neededFor(turn3) / Math.max(1e-6, seen));
   }
 }
-/** How much light a grain whose turn that is needs to be lit (`lightOfBand` turned round). */
-const neededFor = (turn: number): number => (-Math.log(Math.max(1e-9, 1 - turn)) / 0.45) ** (1 / LINE.bend) / LINE.gain;
-/** How much of all there could be a way of so much light has (1: as bright as the eye calls bright). */
-export const lightOfBand = (seen: number): number => 1 - Math.exp(-((seen * LINE.gain) ** LINE.bend) * 0.45);
+/** How much light a grain whose turn that is needs to be lit (`lightOfBand` turned round, by a few steps of Newton's from above). */
+function neededFor(turn: number): number {
+  const want = -Math.log(Math.max(1e-9, 1 - turn)) / 0.45;
+  let x = Math.min(want ** (1 / LINE.bend), Math.sqrt(want / FOOT));
+  for (let n = 0; n < 3; n += 1) { const steep = x ** LINE.bend; x -= (steep + FOOT * x * x - want) / Math.max(1e-9, (LINE.bend * steep) / x + 2 * FOOT * x); }
+  return x / LINE.gain;
+}
+/** How much of all there could be a way of so much light has (1: as bright as the eye calls bright). With a gentler foot (`FOOT`), for the band goes on all round the sky: by the steep law alone half the light was a tenth of the points, and it ended, upright, at the first cloud of dust on the far side from the heart. */
+export const lightOfBand = (seen: number): number => { const x = seen * LINE.gain; return 1 - Math.exp(-(x ** LINE.bend + FOOT * x * x) * 0.45); };
+const FOOT = 0.3;
