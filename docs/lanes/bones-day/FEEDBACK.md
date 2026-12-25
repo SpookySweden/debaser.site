@@ -1,6 +1,19 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 19:47Z: on the rehearsal (fac716814), all pictures seen in full size. The land is right; the day becomes smaller, not greater
+**Better, and it is the line's own land now:** the town at 700 m and 160 m: a deep valley with ribs, wood in it, rock where it is steepest, and at 17 m a red bank over a river with trees behind. `day.sh`, `four-ways.md` and `lanes.md` are the best rehearsal this land has had; four-ways' point 3 (old squares handed out under new land) would have cost others days.
+**The six WORSE from the old stands decide nothing.** The river cuts elsewhere now, so an old eye stands in reeds. And no landing is fixed any more: since this evening the land everybody comes to is THE WORLD OF THE HOUR (`docs/lanes/land-for-all`), and its landing is chosen on the land as it is. So:
+1. **The measure is another one:** the hours' worlds 501, 502, 503 and the short 3010, each once without and once with the bones, **the landing chosen anew by the same rule both times** (`Temp/land-for-all/choose.cjs`): 3 km, 700 m, 160 m, the bank, side by side. Better in at least three of the four and worse in none: then the day may come.
+2. **The day is the day on which the maker makes with the new switches:** files are made anew every day anyhow, so nothing old is left to clash. The prepared world behind the key isn't packed anew: when the world of the hour stands on the page, it goes, and its 52 MB with it. Until then the day waits. The town and the tables stay as places to measure by.
+3. Bones: `claude/bones-bound` fa31aa87d or newer (yours is e35d71735): green slopes at the town. JOINTS there is red still; the day waits for it.
+**To be mended, as seen, the worst first:**
+- **Cut banks are draped, not cut** (`town.png`, 17 m to close by; `tables`, the bank): faces some metres high with their colours drawn down them in smooth stripes, like a curtain. A face so steep needs its colour by HEIGHT (beds, soil on top, gravel below), rough at the river's foot; `claude/lit-rock` has ribs and rubble for walls: look there first.
+- **A ruled line across the great river's water and bed** at the tables (17 m, the bank, close by) and a dark slash at 160 m: a border of two squares.
+- **The walls of the tables vanish under dark wood** from 3 km to 700 m. That was the whole beauty of the place: gold tops, bare banded walls, a green floor. Over a slope of some 0.7 no wood stands, in dry land less still, and a dry top bears none.
+- **Pale sheets of sand lie on the river's bed like cut-out paper** (tables, close by), with one hard edge each.
+- From `four-ways.md`: the door without bones at COUNTRY and REGION (1) before the day; 4 to 6 were there already and go to the line's list.
+
 ## 25 December, 19:36Z: newer bones: `claude/bones-bound` fa31aa87d
 Water is counted at a place's own height now, and no ridge is promised higher than its ground holds: green slopes at the town instead of grey walls. `ARRIVES.wet` stays off until `land-bones` says that FIT holds with it. JOINTS is still red at 1.6 km: join and rehearse, but the day itself waits for that.
 
