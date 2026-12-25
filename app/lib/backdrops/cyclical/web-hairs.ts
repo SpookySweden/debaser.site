@@ -47,7 +47,7 @@ function smoothed(from: Float32Array, n: number, r: number): Float32Array {
   return now;
 }
 /** A run made into points. */
-export function strewn(room: Room, run: Run, middle: V3, ball: number, depth: number): { grains: Grains; weigh: (x: number, y: number, z: number) => number } {
+export function strewn(room: Room, run: Run, middle: V3, ball: number, depth: number, points = HAIRS.points): { grains: Grains; weigh: (x: number, y: number, z: number) => number } {
   const mark = room.mark();
   const { run: k } = room;
   const put = (list: Int32Array | Float32Array | Uint8Array): number => {
@@ -93,7 +93,7 @@ export function strewn(room: Room, run: Run, middle: V3, ball: number, depth: nu
   const thin = steps.map((v) => pow(v, -HAIRS.thin) * (v < bare * HAIRS.none ? 0 : v < bare ? (v / bare) * (v / bare) : 1) * (v > heart ? pow(heart / v, 0.8) : 1));
   let sum = 0;
   for (let i = 0; i < lies.length; i += 1) if (lies[i] > 0) sum += (near[i] / cube) * thin[Math.max(0, Math.min(255, Math.floor((Math.log2(lies[i]) + 13) * 8)))];
-  const per = HAIRS.points / Math.max(1, sum);
+  const per = points / Math.max(1, sum);
   // (What a point stands for: the matter of its share of the cloth, weaker where much lies; against the picture's own width.)
   const unit = (run.d * run.d * run.d) / (ball * ball * ball);
   const many = Float32Array.from(thin, (v) => Math.min(12, per * v));

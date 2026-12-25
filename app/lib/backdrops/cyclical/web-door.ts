@@ -2,6 +2,7 @@ import type { Engine } from '../engine';
 import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
 import { charted } from './survey';
+import { underSaid } from './under-door';
 import { HOUR, ROLL, WEB, type WebSays } from './web-words';
 
 /**
@@ -67,6 +68,7 @@ export const webDoor: Engine<OmegaState> = {
   },
   render: (state, values, pixels, palette, env) => now().render(state, values, pixels, palette, env),
   action: (state, name, values, env) => {
+    if (underSaid(name)) return;
     if (name === ROLL.on) {
       OUT.wanted = true;
       if (outs === null) return;

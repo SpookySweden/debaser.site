@@ -28,26 +28,46 @@ const wrap = (v: number, n: number): number => ((v % n) + n) % n;
 /** Where a level takes a place: added to `p`, in place. */
 export function bentBy(level: Level, p: Float64Array | Float32Array | number[], o = 0): void {
   const { from, cell, nx, ny, round, way, middle, deep, ball } = level;
-  const z = p[o + 2] - middle[2];
-  let much = 1 - ease(Math.abs(z) / deep);
-  if (much <= 0) return;
+  const z = Math.abs(p[o + 2] - middle[2]) / deep;
+  if (z >= 1) return;
+  let much = 1 - z * z * (3 - 2 * z);
   if (ball > 0) {
-    const [x, y] = [p[o] - middle[0], p[o + 1] - middle[1]];
-    much *= 1 - ease((Math.sqrt(x * x + y * y) / ball - 0.35) / 0.65);
-    if (much <= 0) return;
+    const x = p[o] - middle[0];
+    const y = p[o + 1] - middle[1];
+    const q = (x * x + y * y) / (ball * ball);
+    if (q >= 1) return;
+    if (q > 0.1225) much *= 1 - ease((Math.sqrt(q) - 0.35) / 0.65);
   }
   const u = (p[o] - from[0]) / cell;
   const v = (p[o + 1] - from[1]) / cell;
-  const a = Math.floor(u);
-  const b = Math.floor(v);
-  if (!round && (a < 0 || b < 0 || a >= nx - 1 || b >= ny - 1)) return;
-  const [s, t] = [u - a, v - b];
-  const [a0, a1, b0, b1] = round ? [wrap(a, nx), wrap(a + 1, nx), wrap(b, ny) * nx, wrap(b + 1, ny) * nx] : [a, a + 1, b * nx, (b + 1) * nx];
-  for (let c = 0; c < 3; c += 1) p[o + c] += much * ((way[(b0 + a0) * 3 + c] * (1 - s) + way[(b0 + a1) * 3 + c] * s) * (1 - t) + (way[(b1 + a0) * 3 + c] * (1 - s) + way[(b1 + a1) * 3 + c] * s) * t);
+  let a0 = Math.floor(u);
+  let b0 = Math.floor(v);
+  if (!round && (a0 < 0 || b0 < 0 || a0 >= nx - 1 || b0 >= ny - 1)) return;
+  const s = u - a0;
+  const t = v - b0;
+  let a1 = a0 + 1;
+  let b1 = b0 + 1;
+  if (round) {
+    a0 = wrap(a0, nx);
+    a1 = wrap(a1, nx);
+    b0 = wrap(b0, ny);
+    b1 = wrap(b1, ny);
+  }
+  const k0 = (1 - s) * (1 - t) * much;
+  const k1 = s * (1 - t) * much;
+  const k2 = (1 - s) * t * much;
+  const k3 = s * t * much;
+  const i0 = (b0 * nx + a0) * 3;
+  const i1 = (b0 * nx + a1) * 3;
+  const i2 = (b1 * nx + a0) * 3;
+  const i3 = (b1 * nx + a1) * 3;
+  p[o] += k0 * way[i0] + k1 * way[i1] + k2 * way[i2] + k3 * way[i3];
+  p[o + 1] += k0 * way[i0 + 1] + k1 * way[i1 + 1] + k2 * way[i2 + 1] + k3 * way[i3 + 1];
+  p[o + 2] += k0 * way[i0 + 2] + k1 * way[i1 + 2] + k2 * way[i2 + 2] + k3 * way[i3 + 2];
 }
 /** Through all levels, coarse before fine. */
 export function bent(levels: readonly Level[], p: Float64Array | Float32Array | number[], o = 0): void {
-  for (const level of levels) bentBy(level, p, o);
+  for (let k = 0; k < levels.length; k += 1) bentBy(levels[k], p, o);
 }
 
 /** A list run together with a bell `s` nodes wide, along both ways of the net. */
@@ -72,46 +92,50 @@ function soft(list: Float64Array, nx: number, ny: number, s: number, round: bool
   }
   return now;
 }
-/** The steepest a net is between any two nodes side by side, about each node. */
-function steepAt({ way, nx, ny, cell, round }: Level, i: number): number {
-  const [x, y] = [i % nx, Math.floor(i / nx)];
-  let most = 0;
-  const at = (a: number, b: number): number => (round ? wrap(b, ny) * nx + wrap(a, nx) : Math.max(0, Math.min(ny - 1, b)) * nx + Math.max(0, Math.min(nx - 1, a)));
-  const [e, w, s, n] = [at(x + 1, y), at(x - 1, y), at(x, y + 1), at(x, y - 1)];
-  // (The most by which any way is drawn or pressed: never more than the whole of its slopes.)
-  for (const [p, q] of [[e, i], [i, w], [s, i], [i, n]]) {
-    let sum = 0;
-    for (let c = 0; c < 3; c += 1) sum += (way[p * 3 + c] - way[q * 3 + c]) * (way[p * 3 + c] - way[q * 3 + c]);
-    most = Math.max(most, sum);
+/** Where it is steeper than it may be it is run together with what lies about it, until it is nowhere so. (Only what changed is looked at again.) */
+function tamed({ way, nx, ny, cell, round }: Level, share: number): void {
+  const n = nx * ny;
+  const most = share * 0.98 * cell * (share * 0.98 * cell);
+  // (The node beside each, along and across; at an edge itself.)
+  const [e, w, s, t] = [0, 1, 2, 3].map(() => new Int32Array(n));
+  for (let y = 0, i = 0; y < ny; y += 1) for (let x = 0; x < nx; x += 1, i += 1) {
+    e[i] = x < nx - 1 ? i + 1 : round ? i + 1 - nx : i;
+    w[i] = x > 0 ? i - 1 : round ? i - 1 + nx : i;
+    s[i] = y < ny - 1 ? i + nx : round ? i + nx - n : i;
+    t[i] = y > 0 ? i - nx : round ? i - nx + n : i;
   }
-  return Math.sqrt(most) / cell;
-}
-/** Where it is steeper than it may be it is run together with what lies about it, until it is nowhere so. */
-function tamed(level: Level, most: number): void {
-  const { way, nx, ny, round } = level;
+  const steep = (p: number, q: number): number => {
+    const a = way[p * 3] - way[q * 3];
+    const b = way[p * 3 + 1] - way[q * 3 + 1];
+    const c = way[p * 3 + 2] - way[q * 3 + 2];
+    return a * a + b * b + c * c;
+  };
+  let look: Uint8Array | null = null;
+  const next = new Float32Array(way.length);
   for (let turn = 0; turn < 400; turn += 1) {
-    const hot = new Uint8Array(nx * ny);
-    let any = 0;
-    for (let i = 0; i < hot.length; i += 1) if (steepAt(level, i) > most * 0.98) {
-      any += 1;
-      const [x, y] = [i % nx, Math.floor(i / nx)];
-      for (let b = -2; b <= 2; b += 1) for (let a = -2; a <= 2; a += 1) {
-        const [u, v] = round ? [wrap(x + a, nx), wrap(y + b, ny)] : [x + a, y + b];
-        if (u >= 0 && v >= 0 && u < nx && v < ny) hot[v * nx + u] = 1;
-      }
+    let hot = new Uint8Array(n);
+    let any = false;
+    for (let i = 0; i < n; i += 1) if ((look === null || look[i] === 1) && (steep(e[i], i) > most || steep(s[i], i) > most)) {
+      any = true;
+      hot[i] = hot[e[i]] = hot[s[i]] = 1;
     }
-    if (any === 0) return;
-    const was = way.slice();
-    for (let i = 0; i < hot.length; i += 1) if (hot[i] === 1) {
-      const [x, y] = [i % nx, Math.floor(i / nx)];
-      const at = (a: number, b: number): number => (round ? wrap(b, ny) * nx + wrap(a, nx) : Math.max(0, Math.min(ny - 1, b)) * nx + Math.max(0, Math.min(nx - 1, a)));
-      for (let c = 0; c < 3; c += 1) way[i * 3 + c] = 0.2 * (was[i * 3 + c] + was[at(x + 1, y) * 3 + c] + was[at(x - 1, y) * 3 + c] + was[at(x, y + 1) * 3 + c] + was[at(x, y - 1) * 3 + c]);
+    if (!any) return;
+    for (let wider = 0; wider < 2; wider += 1) {
+      const to = hot.slice();
+      for (let i = 0; i < n; i += 1) if (hot[i] === 1) to[e[i]] = to[w[i]] = to[s[i]] = to[t[i]] = 1;
+      hot = to;
+    }
+    for (let i = 0; i < n; i += 1) if (hot[i] === 1) for (let c = 0; c < 3; c += 1) next[i * 3 + c] = 0.2 * (way[i * 3 + c] + way[e[i] * 3 + c] + way[w[i] * 3 + c] + way[s[i] * 3 + c] + way[t[i] * 3 + c]);
+    look = new Uint8Array(n);
+    for (let i = 0; i < n; i += 1) if (hot[i] === 1) {
+      for (let c = 0; c < 3; c += 1) way[i * 3 + c] = next[i * 3 + c];
+      look[i] = look[w[i]] = look[t[i]] = 1;
     }
   }
   // (Never reached so far; if ever: less of all of it.)
   let worst = 0;
-  for (let i = 0; i < nx * ny; i += 1) worst = Math.max(worst, steepAt(level, i));
-  if (worst > most) for (let i = 0; i < way.length; i += 1) way[i] *= most / worst;
+  for (let i = 0; i < n; i += 1) worst = Math.max(worst, steep(e[i], i), steep(s[i], i));
+  if (worst > most) for (let i = 0; i < way.length; i += 1) way[i] *= Math.sqrt(most / worst);
 }
 
 /** One who looks for its thread: where the map has it (depth: what it was given, NaN: it takes its thread's), and how much it counts. */
@@ -138,7 +162,9 @@ function threadsIn(lies: Lies, least: number): Threads {
 /** The nearest thick thread to a place, `far` (map widths) off at most across, `deep` in depth: its place into `out`. False: there is none. */
 function threadBy({ lies: { from, cell, dim: [nx, ny], round }, box: [bx, by, bz], first, cells, says }: Threads, p: readonly number[], far: number, deep: number, out: Float64Array): boolean {
   const u = [0, 1, 2].map((c) => (p[c] - from[c]) / cell - 0.5);
+  const [ux, uy, uz] = u;
   const [r, q] = [far / cell, deep / cell];
+  const [flat, tall] = [1 / (r * r), 0.5 / (q * q)];
   let best = -Infinity;
   for (let c = Math.max(0, Math.floor((u[2] - q) / 8)); c <= Math.min(bz - 1, Math.floor((u[2] + q) / 8)); c += 1) for (let b = Math.floor((u[1] - r) / 8); b <= Math.floor((u[1] + r) / 8); b += 1) for (let a = Math.floor((u[0] - r) / 8); a <= Math.floor((u[0] + r) / 8); a += 1) {
     if (!round && (a < 0 || b < 0 || a >= bx || b >= by)) continue;
@@ -147,13 +173,18 @@ function threadBy({ lies: { from, cell, dim: [nx, ny], round }, box: [bx, by, bz
     const [ox, oy] = round ? [Math.floor(a / bx) * nx, Math.floor(b / by) * ny] : [0, 0];
     for (let j = first[at]; j < first[at + 1]; j += 1) {
       const i = cells[j];
-      const [x, y, z] = [(i % nx) + ox, (Math.floor(i / nx) % ny) + oy, Math.floor(i / nx / ny)];
-      const d = ((x - u[0]) * (x - u[0]) + (y - u[1]) * (y - u[1])) / (r * r) + (0.5 * (z - u[2]) * (z - u[2])) / (q * q);
+      const line = (i / nx) | 0;
+      const z = (line / ny) | 0;
+      const x = i - line * nx + ox;
+      const y = line - z * ny + oy;
+      const d = ((x - ux) * (x - ux) + (y - uy) * (y - uy)) * flat + (z - uz) * (z - uz) * tall;
       if (d > 1) continue;
       const score = says[j] - 4 * d;
       if (score <= best) continue;
       best = score;
-      [x, y, z].forEach((v, w) => void (out[w] = from[w] + (v + 0.5) * cell));
+      out[0] = from[0] + (x + 0.5) * cell;
+      out[1] = from[1] + (y + 0.5) * cell;
+      out[2] = from[2] + (z + 0.5) * cell;
     }
   }
   return best > -Infinity;
