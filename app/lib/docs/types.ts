@@ -9,10 +9,18 @@
  * screen offers.
  */
 
+import type { DocShelfId } from './project-switch';
+
 export type DocsDataSource = 'mock' | 'supabase';
 
-/** Who can see a document, picked by its owner. */
-export type DocAccess = 'private' | 'shared' | 'signed_in' | 'public';
+/**
+ * Who can see a document. Its owner picks one of the first four; `project` is a document on a member's project, where the
+ * project decides and the sharing window has no part (`./project-switch.ts`).
+ */
+export type DocAccess = 'private' | 'shared' | 'signed_in' | 'public' | 'project';
+
+/** Where a project's document sits, and whether this reader may delete it. */
+export type DocPlace = { projectId: string; shelf: DocShelfId; mayRemove: boolean };
 
 /** What the reader may do with one document. */
 export type DocRole = 'owner' | 'edit' | 'read';
@@ -71,6 +79,8 @@ export type DocRecord = DocSummary & {
   boardThreadId: string | null;
   /** What this reader may do with it, as the database decides it. */
   role: DocRole;
+  /** Set for a project's document only. */
+  project?: DocPlace | null;
 };
 
 export type DocShare = {
@@ -214,4 +224,8 @@ export type DocsRepository = {
   /** Removes this account's own pictures, by address. */
   removePictures(addresses: string[]): Promise<void>;
   openRoom(docId: string): DocRoom;
+  /** A project's LORE or DOCS folder, made the first time somebody who writes there needs it. Switch on only. */
+  projectDocFolder(projectId: string, shelf: DocShelfId): Promise<string>;
+  /** The documents on a project's shelf, newest first, for whoever may read it. Switch on only. */
+  listProjectDocs(projectId: string, shelf: DocShelfId): Promise<DocSummary[]>;
 };

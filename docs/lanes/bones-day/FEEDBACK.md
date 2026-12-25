@@ -1,6 +1,23 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 18:07Z: a better stand for the evening at the town, and what no longer holds of the aims
+**The town, evening, on foot** (`temperate:8`): unit way -0.8617465, -0.2557840, 0.4381410; eye 2 m, looks to 45 from east by north, 7 down, 74 degrees wide; sun 160, 8 high. Seen on the mended bench: a dark slope at one's feet, a lit floor with its river, lit hills behind, and white peaks standing free over them. It takes the place of the closing-round stand of the brief, if that is named there: its ledges were a fault of the bench.
+**An aim picture drawn on the film's landing (`temperate:3`) counts for its hand, never for its walls:** the crisp cliffs either side of that valley were partly false; mended they are steep flanks. If your land shows flanks there, it is right. The tables' walls are real.
+
+## 25 December, 17:39Z: which bones, and in which land
+Take the bones from `claude/bones-bound` (e35d71735 or newer), not from `claude/land-bones`: the same with one line more, by which a river's cut arrives in dry land (the tables: rims 330 m for 283). `ARRIVES.wet` stays off until `land-bones`' FEEDBACK says otherwise. With rain and seas alone; the beds are `pile.ts`.
+
+## 25 December, 17:05Z: the stands at THE TABLES (`temperate:8`), to hold your land against
+Angles from east by north; found on the bench's land with rain and seas, so on yours each is found anew within some hundred metres.
+| | Unit way | Eye, look | Sun that can stand there (the world leans 24.0) |
+|---|---|---|---|
+| **The view to show** | -0.9438810, 0.2792960, 0.1763018 | 160 m over the land; to 90, 3 down | 160, 14 high |
+| The place itself (over it from 900 m and higher) | -0.9436540, 0.2801845, 0.1761076 | to 270 and 315 for the snow in the west and north west | the same |
+
+What must be seen in the first: a great river leading in between a dark wall and a lit one, on a green and gold floor.
+**The second landing is found by the rule, on the GREAT river there,** not on the side river nearest the place: its floor is broad enough for light to reach the bank. The gorge is deep: with the sun 12 degrees high no bank has any, so ask for 20 and more at the landing's hour, and that the ground near by is lit for at least half of what one sees.
+
 ## 25 December, 16:59Z: three steps the brief lacks, and one that falls away
 Found by the bench's maker while trying other heights:
 1. **KINDS told anew from the new heights, not only steep ground.** Where land floats up its tops grow colder (some 6.5 degrees a km): tables that rose 200 m turned from dry grass to meadow and moss, and snow lines move. So step 2 of the brief is: warmth and water at the new height first, then who lives there, then steep ground, then the sums up to the ball. The soft ceiling for land too high belongs before all of it.
