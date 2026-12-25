@@ -423,6 +423,8 @@ function ownStands(c: Cloud, s: Stage, now: Now): boolean {
   const { a } = v.shown;
   const stood = c.stands.share < 0.5;
   if (!stood && v.old !== null) return false;
+  // (With its fine fire there is none finer.)
+  if (s.fire !== null) return false;
   if (a.round || !a.word.startsWith(now.inks) || a.tiles.length === 0 || s.names.length > 1) return false;
   const was = Math.hypot(a.x, a.y, a.z);
   const facing = (a.x * e.x + a.y * e.y + a.z * e.z) / Math.max(1e-6, was * off);

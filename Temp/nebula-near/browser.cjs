@@ -94,6 +94,8 @@ change(`${LIB}starfieldplus/draw-behind.ts`, "  // GRAND (`./grand.ts`): OMEGA's
 change(`${LIB}starfieldplus/nebula/live.ts`, '  if (standing === null) return true;\n', "  if (standing === null) return true;\n  (globalThis as { __clouds?: object[] }).__clouds = standing.clouds.map(({ name, x, y, z, size }) => ({ name, x, y, z, size }));\n");
 
 if (process.argv.includes('--new')) {
+  // (What it holds and whether it rests, for `--memory`.)
+  change(`${LIB}starfieldplus/nebula/live.ts`, 'let held: Held | null = null;\n', "let held: Held | null = null;\n(globalThis as Record<string, unknown>).__heldNow = (): string => (held === null ? 'none' : `far since ${(held.at - held.farFrom).toFixed(0)} s, rolled ${(held.at - held.rolls).toFixed(0)} s ago, nearing ${held.nears}, looks out ${helper?.looks()} makes ${helper?.makes()} of all ${NEBULAE_SEEN.looks}; off ${[...held.clouds.values()].map((c) => c.off).sort((a, b) => a - b).slice(0, 4).map((q) => q.toFixed(1)).join(' ')}; stages ${[...held.clouds.values()].reduce((s, c) => s + c.stages.length, 0)}, airs ${[...held.clouds.values()].filter((c) => c.air !== null || c.soft !== null).length}`));\n");
   change(`${LIB}starfieldplus/nebula/live.ts`, 'export const MET = { near: false as boolean, inside: false as boolean,', 'export const MET = { near: true as boolean, inside: true as boolean,');
   change(`${LIB}starfieldplus/nebula/live.ts`, ' dark: false as boolean };', ' dark: true as boolean };');
   change(`${LIB}cyclical/road.ts`, 'CLOUD_ROAD = { on: false', 'CLOUD_ROAD = { on: true');
@@ -227,7 +229,7 @@ function count(px, was, soon) {
     for (const [name, use] of [['page', await cdp.send('Runtime.getHeapUsage')], ...(await Promise.all([...threads].map(async ([id, t]) => [t.url.split('/').pop().slice(0, 18), await tell(id, 'Runtime.getHeapUsage')])))]) { if (use.usedSize === undefined) { each.push(`${name} silent`); continue; } heap += use.usedSize; arrays += use.backingStorageSize ?? 0; each.push(`${name} ${(use.usedSize / 1e6).toFixed(0)}+${((use.backingStorageSize ?? 0) / 1e6).toFixed(0)}`); }
     let own = 0;
     for (const d of fs.readdirSync('/proc')) if (/^\d+$/.test(d)) try { if (fs.readFileSync(`/proc/${d}/cmdline`, 'utf8').includes('--type=renderer')) own = Math.max(own, Number(/Private_Dirty: +(\d+)/.exec(fs.readFileSync(`/proc/${d}/smaps_rollup`, 'utf8'))[1]) / 1e3); } catch { /* gone meanwhile */ }
-    console.log(`MEMORY ${process.argv.includes('--new') ? 'new ' : 'main'} ${when.padEnd(34)} heaps ${(heap / 1e6).toFixed(0)}, arrays ${(arrays / 1e6).toFixed(0)}, the whole process ${own.toFixed(0)} MB   (${each.join(', ')})`);
+    console.log(`MEMORY ${process.argv.includes('--new') ? 'new ' : 'main'} ${when.padEnd(34)} heaps ${(heap / 1e6).toFixed(0)}, arrays ${(arrays / 1e6).toFixed(0)}, the whole process ${own.toFixed(0)} MB   (${each.join(', ')})${process.argv.includes('--new') ? `\n  ${await inside(() => self.__heldNow?.() ?? 'no word').catch((e) => String(e).slice(0, 200))}` : ''}`);
   };
   /** One still, and what is counted in it. */
   const still = async (what, leg, quick = false) => {
