@@ -117,25 +117,27 @@ export class Files implements Source {
   private deep: RecordLand | null = null;
   /** What lies on the files' squares beside their land, for the map. */
   private readonly lies: ((name: string) => OnMap | null)[] = [];
-  get told(): { grown: number; asked: number } { return { grown: this.deep?.told.came ?? 0, asked: this.deep?.told.want ?? 0 }; }
+  /** How often a square was opened from a file, or made finer here. */
+  private opened = 0;
+  get told(): { grown: number; asked: number; opened: number } { return { grown: this.deep?.told.came ?? 0, asked: this.deep?.told.want ?? 0, opened: this.opened }; }
   get failed(): string | null { return this.deep?.failed ?? null; }
   add(heads: readonly Head[], f: { body: ArrayBuffer; unpack: () => Promise<ArrayBuffer> }): void { const book = new Book(f.body, f.unpack); this.books.push(book); for (const [n, make] of squaresIn(heads, book)) this.packed.set(n, make); }
-  /** Files nobody reads any more are closed. */
-  tidy(after?: number): void { for (const b of this.books) b.tidy(after); }
+  /** Files nobody reads any more are closed, and helpers nobody wants anything of end. */
+  tidy(after?: number): void { for (const b of this.books) b.tidy(after); this.deep?.tidy(after); }
   map(of: (name: string) => OnMap | null): void { this.lies.push(of); }
   /** From now on the rest is grown, by two threads. `shares`: what the prepared world's own record begins with; null: told from above. */
   grow(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null): void { if (this.deep === null && boot !== null) this.deep = new RecordLand(world, shares, { get: (l, f, i, j) => this.filed(nameOf(l, f, i, j)), ask: () => undefined }, boot.startRecord, 2, undefined, this.made); }
   end(): void { this.deep?.end(); this.deep = null; this.made.clear(); }
   /** One of the files' own. */
   private filed(name: string): Square | null {
-    const pack = this.packed.get(name); if (pack === undefined) return null; const had = this.made.get(name); if (had !== null) return had; const S = pack(); if (S === null) return null;
+    const pack = this.packed.get(name); if (pack === undefined) return null; const had = this.made.get(name); if (had !== null) return had; const S = pack(); if (S === null) return null; this.opened += 1;
     for (const of of this.lies) { const on = of(name); if (on !== null) Object.assign(S, on); }
     return this.made.set(name, S);
   }
   get(l: number, f: number, i: number, j: number): Square | null {
     const name = nameOf(l, f, i, j); if (l <= 8) return this.deep === null || this.packed.has(name) ? this.filed(name) : this.deep.get(l, f, i, j);
     const had = this.made.get(name); if (had !== null) return had;
-    const up = this.get(l - 1, f, i >> 2, j >> 2); return up === null ? null : this.made.set(name, finerOf(up, i, j));
+    const up = this.get(l - 1, f, i >> 2, j >> 2); if (up === null) return null; this.opened += 1; return this.made.set(name, finerOf(up, i, j));
   }
   /** What is wanted now, the first the most. */
   ask(names: readonly string[]): void {
@@ -441,7 +443,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     step(state, values, env, palette) {
       clock.begin();
       if (dead || place === null) return state;
-      { const now = performance.now(); unseen += Math.min(100, now - stepped); stepped = now; files?.tidy(); if (unseen > REST.after && !coming && (round !== null || files !== null)) rest(); }
+      { const now = performance.now(); unseen += Math.min(100, now - stepped); stepped = now; files?.tidy(); if (source !== files) source?.tidy(); if (unseen > REST.after && !coming && (round !== null || files !== null)) rest(); }
       if (!opened) {
         const began = performance.now(); try { opening ??= open(state as OmegaState, values, env, palette, place);
           for (;;) { const now = opening.next(); if (now.done === true) { opened = true; opening = null; return now.value; } if (performance.now() - began > SLICE) return state; }

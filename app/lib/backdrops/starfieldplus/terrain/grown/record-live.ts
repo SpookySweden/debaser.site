@@ -13,6 +13,8 @@ import type { FromRecord, Ingredients, Mate, ToRecord } from './record-helper';
 export type RecordThread = { postMessage(m: ToRecord, give?: Transferable[]): void; onmessage: ((e: { data: FromRecord }) => void) | null; onerror: ((e: ErrorEvent) => void) | null; terminate(): void };
 /** Squares kept, so many bytes of them in all, where it isn't given a store to share (`round/kept.ts`). */
 const BYTES = 60e6;
+/** Nothing has been wanted of the helpers for so long (ms): they end, and begin again when something is. Each holds over 100 MB of the land it has grown. */
+const SLEEPS = 30_000;
 /** The coarsest level made here where the two over it are a file of the site's own. (Of any other world they are told from above, by the helpers too.) */
 const FROM = 2;
 /** ...and the finest: under it whoever draws makes them finer (`round/finer.ts`). */
@@ -32,6 +34,9 @@ export class RecordLand implements Source {
   private said = '';
   /** How many squares have come from each helper (one that is gone sends no more). */
   private readonly got = [0, 0];
+  /** When something was last wanted or came; whether the helpers have ended for want of work. */
+  private busy = 0;
+  private asleep = false;
   /** Why both helpers are gone (null: they aren't): what is there stays, nothing more comes. */
   failed: string | null = null;
   /** Squares that have come and the helpers' milliseconds for them; those wanted now; when each helper's coarse world stood (its milliseconds). */
@@ -40,15 +45,25 @@ export class RecordLand implements Source {
    * `coarse`: who has levels 0 and 1, and whatever else is there beforehand (a square it has is never made). `line`: a new line between two threads, its two ends (a MessageChannel's).
    */
   private readonly from: number;
-  constructor(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null, private readonly coarse: Source, start: () => RecordThread, many: 1 | 2 = 2, line: () => [Mate, Mate] = () => { const c = new MessageChannel(); return [c.port1 as unknown as Mate, c.port2 as unknown as Mate]; }, /** Where what comes is kept: one store with the coarse one's own, so that together they hold no more. */ private readonly squares = new Kept(BYTES)) {
-    this.from = shares === null ? 0 : FROM;
-    const ends = many === 2 ? line() : [null];
+  constructor(private readonly world: Ingredients, private readonly shares: { head: SharesHead; body: ArrayBuffer } | null, private readonly coarse: Source, private readonly start: () => RecordThread, private readonly many: 1 | 2 = 2, private readonly line: () => [Mate, Mate] = () => { const c = new MessageChannel(); return [c.port1 as unknown as Mate, c.port2 as unknown as Mate]; }, /** Where what comes is kept: one store with the coarse one's own, so that together they hold no more. */ private readonly squares = new Kept(BYTES)) {
+    this.from = shares === null ? 0 : FROM; this.begin();
+  }
+  private begin(): void {
+    const { world, shares } = this, ends = this.many === 2 ? this.line() : [null]; this.asleep = false; this.threads = []; this.got.fill(0); this.said = ''; this.busy = performance.now();
     ends.forEach((mate, hand) => {
-      const t = start(); this.threads.push(t);
+      const t = this.start(); this.threads.push(t);
       t.onmessage = (e) => this.hear(e.data, hand); t.onerror = (e) => { e.preventDefault?.(); this.lose(hand, 'a helper of the land ended'); };
       t.postMessage({ type: 'record-init', world, shares, mate, hand }, mate === null ? [] : [mate as unknown as Transferable]);
     });
   }
+  /** Asked now and then: helpers without work end. (What has come stays.) */
+  tidy(after = SLEEPS): void {
+    if (this.want.length > 0) { this.busy = performance.now(); return; }
+    if (this.asleep || this.failed !== null || this.threads.length === 0 || performance.now() - this.busy < after) return;
+    for (const t of this.threads) if (t !== null) { t.onmessage = null; t.onerror = null; t.terminate(); }
+    this.threads = []; this.asleep = true; this.news = true;
+  }
+  get sleeps(): boolean { return this.asleep; }
   /** One is gone: the other goes on alone. */
   private lose(hand: number, why: string): void {
     const t = this.threads[hand]; if (t === null || t === undefined) return; t.onmessage = null; t.onerror = null; t.terminate(); this.threads[hand] = null; this.got[hand] = Infinity; this.news = true; this.said = '';
@@ -79,8 +94,8 @@ export class RecordLand implements Source {
     }
     for (const [n, S] of this.held) if (S.l < least) { this.held.delete(n); this.squares.set(n, S); }
     if (over.length > 0) this.coarse.ask(over);
-    this.want = [...want]; this.told.want = want.size; const say = this.want.join(); if (say === this.said) return;
+    this.want = [...want]; this.told.want = want.size; if (want.size > 0 && this.asleep) this.begin(); const say = this.want.join(); if (say === this.said) return;
     this.said = say; for (const t of this.threads) t?.postMessage({ type: 'record-want', names: this.want, got: this.got });
   }
-  end(): void { this.threads.forEach((t) => { if (t !== null) { t.onmessage = null; t.onerror = null; t.terminate(); } }); this.threads = this.threads.map(() => null); this.squares.clear(); this.held.clear(); }
+  end(): void { this.threads.forEach((t) => { if (t !== null) { t.onmessage = null; t.onerror = null; t.terminate(); } }); this.threads = this.threads.map(() => null); this.asleep = false; this.want = []; this.squares.clear(); this.held.clear(); }
 }

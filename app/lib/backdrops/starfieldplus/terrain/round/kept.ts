@@ -15,8 +15,10 @@ export class Kept {
   private readonly all = new Map<string, { S: Square; bytes: number }>();
   /** How much it holds now. */
   bytes = 0;
-  /** `most`: bytes. `gone`: told of each that is let go for want of room. */
-  constructor(readonly most: number, private readonly gone: ((name: string) => void) | null = null) {}
+  /**
+   * `most`: bytes. `gone`: told of each that is let go for want of room. `needed`: what the work in hand can't do without; it stays, limit or not. (With a limit alone, squares pushed one another out before they were used, and no land came at all.)
+   */
+  constructor(readonly most: number, private readonly gone: ((name: string) => void) | null = null, private readonly needed: ((name: string) => boolean) | null = null) {}
   get size(): number { return this.all.size; }
   has(name: string): boolean { return this.all.has(name); }
   /** Asked for: it is the last to go now. */
@@ -25,7 +27,7 @@ export class Kept {
   /** (The one just put in stays, however large.) */
   set(name: string, S: Square): Square {
     this.delete(name); const bytes = weigh(S); this.all.set(name, { S, bytes }); this.bytes += bytes;
-    for (const old of this.all.keys()) { if (this.bytes <= this.most || old === name) break; this.delete(old); this.gone?.(old); }
+    for (const old of this.all.keys()) { if (this.bytes <= this.most || old === name) break; if (this.needed?.(old) === true) continue; this.delete(old); this.gone?.(old); }
     return S;
   }
   clear(): void { this.all.clear(); this.bytes = 0; }
