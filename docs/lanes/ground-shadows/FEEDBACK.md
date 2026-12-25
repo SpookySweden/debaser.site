@@ -19,3 +19,10 @@ Proved on a bench in plain JS (made-up land, a round world), not on a card: noth
 6. **It changes only when the sun has moved a shadow's tip by a sample, or somebody has dug,** so it can be made for one square a picture.
 7. **Which sun:** between 8 and 20 degrees. Shadow against height: 1.3 times at 38 degrees, 3.7 at 15, 5.7 at 10. On LEVEL ground the shade then keeps about 0.17, 0.38 and 0.53 of the full light (by a formula for clear air like ours), for more and more of it comes from the sky; under about 5 degrees level ground has hardly any shadow left, however long it is (0.9 at 3). What stands up and faces the sun keeps its full contrast (0.11 to 0.22). So: soft on the meadow, strong on trunks, walls and banks. Don't darken the meadow's shade to make up for it.
 8. **How much sky a place sees** needs making only when the land changes: the highest slope in eight ways out to some hundred samples, `1 / (1 + slope * slope)`, the mean of the eight.
+
+## 10:42Z: looked at all four sheets of b6f628d34 in full size
+Very good. Up the river the light is right now, beside the truth one has to search for the difference; blades and leaves lit from behind are the best of it. Next:
+1. Make the measuring page ready to be run at home, old and new in turns; cost decides what stays.
+2. In up-the-river.png the white and yellow flowers at the water's edge are gone in now AND truth. Say why; they should be there.
+3. From above the meadow is mottled with soft blotches. Not yours if it is the ground's grain, but say what is left of it with the grain off.
+4. Clouds' shadows wait. A sun as wide as its star's disc is next after the times.
