@@ -122,7 +122,7 @@ const EVERY = 100;
 /** THE LIGHT AS IT GOES ON, for one view: each picture asks it. */
 export class LightNow {
   private key: { mu: number; side: number; along: number; two: number; nights: number; at: Three; palette: Palette; heat: number; thick: number } | null = null;
-  private from: Look | null = null; private to: Look | null = null; private shown: Look | null = null; private since = 0; private done = true;
+  private from: Look | null = null; private to: Look | null = null; private shown: Look | null = null; private since = 0; private last = 0; private done = true;
   /** How often it was reckoned, and how long the last took (ms). */
   readonly told = { reckoned: 0, ms: 0 };
   /** Another world: nothing of the last one's glides. */
@@ -131,11 +131,12 @@ export class LightNow {
     const { sun } = L, mu = dot(g, sun), aside = [0, 1, 2].map((c) => sun[c] - mu * g[c]) as Three, turn = [g[1] * aside[2] - g[2] * aside[1], g[2] * aside[0] - g[0] * aside[2], g[0] * aside[1] - g[1] * aside[0]] as Three, two = L.two === null ? -2 : dot(L.two.way, g), nights = L.nights.reduce((n, l) => n + l.strength * upBy(dot(l.way, g)), 0);
     const k = this.key, same = k !== null && k.palette === palette && k.heat === heat && k.thick === thick, off = k === null ? 9 : Math.max(Math.abs(k.mu - mu), Math.abs(k.side - dot(way, turn)), Math.abs(k.along - dot(way, aside)), Math.abs(k.two - two), Math.abs(k.nights - nights));
     // (A step so great is no gliding on: it is another place, or another hour.)
-    const leap = !same || off > 0.12 || this.shown === null; if (leap || (off > 0.0004 && clock - this.since >= EVERY)) {
+    const leap = !same || off > 0.12 || this.shown === null; if (leap || (off > 0.0004 && this.done && clock - this.since >= EVERY)) {
       const t = performance.now(); this.to = lookAt(palette, g, sun, way, heat, thick, L); this.told.reckoned += 1; this.told.ms = performance.now() - t;
-      this.key = { mu, side: dot(way, turn), along: dot(way, aside), two, nights, at: g, palette, heat, thick }; this.from = leap ? null : this.shown; this.since = clock; this.done = this.from === null; if (this.done) this.shown = this.to;
+      this.key = { mu, side: dot(way, turn), along: dot(way, aside), two, nights, at: g, palette, heat, thick }; this.from = leap ? null : this.shown; this.since = Math.min(clock, this.last); /* (It glides from the last picture on: begun at this one, a machine whose every picture is slower than `EVERY` would begin anew each time and never go on.) */ this.done = this.from === null; if (this.done) this.shown = this.to;
     }
     if (!this.done) { const t = clamp((clock - this.since) / EVERY); this.shown = t >= 1 ? this.to : between(this.from as Look, this.to as Look, t); this.done = t >= 1; }
+    this.last = clock;
     // (The ways are this picture's own; the look stays the same one while no colour changes, for whoever keeps a table by it.)
     const look = this.shown as Look; look.sun = sun; if (look.night !== undefined) { look.night.twoWay = L.two?.way ?? look.night.twoWay; if (this.done) { const n = nightAt(g, sun, L, thick); look.night.lampWay = n.lampWay; } } return look;
   }

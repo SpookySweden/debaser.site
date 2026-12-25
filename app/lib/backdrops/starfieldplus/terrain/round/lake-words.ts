@@ -62,7 +62,7 @@ void main() {\n  vSquare`],
   if (uStanding > 0 && wetNow < 0.99) { vec2 p = vec2(dot(vR, uEast), dot(vR, uNorth)); float one = ${ONE.replace('LEVEL', 'vSquare.z')}, up_ = standsHigh(p, one); if (up_ > 0.35) { vec2 s_ = g / uTall; float l = (vSun.z - dot(s_, vSun.xy)) / sqrt(1.0 + dot(s_, s_)) / max(0.25, vSun.z); rockOwn_ = a.rgb; rockShut_ = (l < 0.70 ? 1.0 : 0.0) * (1.0 - wetNow); rockIs_ = 1.0 - wetNow; a.rgb *= (l > 1.12 ? 1.20 : 0.92) * (1.0 - wetNow) + wetNow; } }
   if (uStrokes > 0) { vec3 k = dugLook(`],
   /* (ROCK IN SHADE IS BLUE, never grey: the one shade the country has everywhere, a side turned away and a shadow thrown alike. docs/lanes/country/BRIEF.md) */
-  ['  float across = 1.0 - vDown * vDown; oC = vec4(mix(c,', '  if (rockIs_ > 0.0) c = mix(c, (0.52 * vec3(0.1725, 0.2353, 0.4784) + 0.27 * rockOwn_) * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)), max(rockShut_, rockIs_ * (1.0 - smoothstep(0.35, 0.65, a.a))));\n  float across = 1.0 - vDown * vDown; oC = vec4(mix(c,'],
+  ['  float across = 1.0 - vDown * vDown; vec3 far_ = mix(', '  if (rockIs_ > 0.0) c = mix(c, (0.52 * vec3(0.1725, 0.2353, 0.4784) + 0.27 * rockOwn_) * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)), max(rockShut_, rockIs_ * (1.0 - smoothstep(0.35, 0.65, a.a))));\n  float across = 1.0 - vDown * vDown; vec3 far_ = mix('],
 ]);
 /** WHAT COMES LATER, trees: whoever has stood in more than half a metre of water for a season is dead, its leaves gone, its wood grey. (The levels are told as they were a season ago, less that half metre; the trees' own rows stay as they are.) */
 const DROWNED = `${MAP}bool drowned(vec2 p) { return standsAt(lakeOf(p)) > -1e8; }

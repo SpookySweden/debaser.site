@@ -75,7 +75,7 @@ export class Shade {
   landed(): void { this.stale = true; }
   private stale = false;
   /** WHILE THE SUN RUNS a square is good until it has gone on by so much (degrees: near, middle), for each glides from the last to the new all that while; as soon as it stands each is made as exact as ever. */
-  private readonly ran: Three = [0, 0, 1];
+  private readonly ran: Three = [0, 0, 1]; private nearLast = false;
   /** Where, all of it together. */
   private where: [number, number, number, number] | null = null;
   /** `what`: the ground dug (`hand.ts`), a tree falling, or something that changed for good. */
@@ -126,11 +126,14 @@ export class Shade {
     const low = Math.max(sun[2], 0.03), S: Three = [sun[0], sun[1], low], l = Math.hypot(...S), way = wayOf(S.map((v) => v / l) as Three), step = 2 ** Math.max(0, Math.ceil(Math.log2(up / 7) * 2) / 2), wide = NEAR_REACH * step, flat = Math.hypot(ahead[0], ahead[1]) || 1, on = Math.min(wide * 0.45, wide), feet: Three = [E[0] + (ahead[0] / flat) * on, E[1] + (ahead[1] / flat) * on, floor];
     const runs = dot(this.ran, sun) < 0.9999999999, may_ = runs ? [cosOf(RUNS[0]), cosOf(RUNS[1])] : [0.9999998, 0.9999998]; for (let k = 0; k < 3; k += 1) this.ran[k] = sun[k];
     const stands = (r: Reach, w: number, at: Three, may: number): boolean => { const g = r.job?.way ?? r.now?.way; return g !== undefined && g.wide === w && Math.hypot(g.middle[0] - at[0], g.middle[1] - at[1]) < may && Math.abs(g.middle[2] - at[2]) < w && dot(g.to, way.to) > may_[r === this.near ? 0 : 1]; };
+    const about: Three = [E[0], E[1], floor], reach = MIDDLE_REACH * Math.max(1, Math.min(1.5, up / 90));
+    // (Where the sun goes on so far in a picture that the near square is due in each, the two take turns: else the middle one never came to its own.)
+    const gives = runs && this.nearLast && !this.stale && this.near.now !== null && this.middle.now !== null && (this.middle.job !== null || !stands(this.middle, reach, about, reach * 0.12));
     if (this.changed) this.mend(c, floor, list, draw, cast);
     const once = this.near.now === null && now; let left = once ? 1e9 : this.most; const nearWay = (): Way => ({ ...way, middle: snapped(feet, way, (2 * wide) / SIZE[0]), wide, deep: DEEP[0] * Math.max(1, step * 0.7) });
-    if (this.near.job === null && (this.near.now === null || this.stale || !stands(this.near, wide, feet, wide * 0.16))) { const w = nearWay(), n = list(w); this.stale = false; this.near.begin(w, this.call, cast !== null && step < 5); this.keep(gl, this.near, this.call.ids, n); }
-    if (this.near.job !== null) { if (this.go(c, this.near, 0, draw, left, cast)) this.near.done(once); told.near = true; left -= told.faces; }
-    const about: Three = [E[0], E[1], floor], reach = MIDDLE_REACH * Math.max(1, Math.min(1.5, up / 90)), all = this.middle.now === null && now; if (this.middle.job === null && (this.middle.now === null || (!told.near && !stands(this.middle, reach, about, reach * 0.12)))) { const w: Way = { ...way, middle: snapped(about, way, (2 * reach) / SIZE[1]), wide: reach, deep: DEEP[1] }; this.round(w); this.middle.begin(w, this.wide); this.keep(gl, this.middle, this.ids, this.wide.n); }
+    if (!gives && this.near.job === null && (this.near.now === null || this.stale || !stands(this.near, wide, feet, wide * 0.16))) { const w = nearWay(), n = list(w); this.stale = false; this.near.begin(w, this.call, cast !== null && step < 5); this.keep(gl, this.near, this.call.ids, n); }
+    if (!gives && this.near.job !== null) { if (this.go(c, this.near, 0, draw, left, cast)) this.near.done(once); told.near = true; left -= told.faces; } this.nearLast = told.near;
+    const all = this.middle.now === null && now; if (this.middle.job === null && (this.middle.now === null || (!told.near && !stands(this.middle, reach, about, reach * 0.12)))) { const w: Way = { ...way, middle: snapped(about, way, (2 * reach) / SIZE[1]), wide: reach, deep: DEEP[1] }; this.round(w); this.middle.begin(w, this.wide); this.keep(gl, this.middle, this.ids, this.wide.n); }
     if (this.middle.job !== null && (all || left > 2000)) { if (this.go(c, this.middle, 1, draw, all ? 1e9 : left)) this.middle.done(all); told.middle = true; }
   }
   /** WHAT WAS DUG OR FELLED is gone from both squares in this very picture: the piece of them it can have thrown into is wiped and told anew, no more. What was being made meanwhile is begun again. */
