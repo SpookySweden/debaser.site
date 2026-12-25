@@ -4,7 +4,7 @@ import { WIDTH } from './cosmology';
 import { ease, STILL_FROM } from './cycle';
 import { BY_HOLE, fallen, MASS, massDate, massEdge, massFar, massSide, shellAt } from './drawing-in';
 import { massMiddle } from './drawing-out';
-import { dustBy } from './mass-dust';
+import { dotsBy, dustBy } from './mass-dust';
 import { tiltOfHole } from './hole-look';
 import { ONE_HOLE, soft as softly, type Hole } from './one-hole';
 import { addBehind, behindsOf, bendRound, bodiesOf, bodyAt, drawBodies, fallingAt, farOf, isBehind, layBehinds, shownNow, type Behinds, type Body, type Great, type HolesAsk, type Shown } from './one-hole-map';
@@ -171,14 +171,13 @@ function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, 
   else if (dust.part === 0) dust.parts = Math.max(1, Math.min(8, Math.floor(1 / Math.max(1e-3, creep))));
   dust.f = now.f;
   const { sum } = dust;
-  if (dust.part === 0) sum.fill(0);
   const { gooX, gooY, gooIn } = rails;
   const { gooBy } = cycle;
   const counted = dustBy({
-    n: goo.n, part: dust.part, parts: dust.parts, rows, right: now.side === 1, w, h, x: gooX, y: gooY, falls,
-    no: (into) => { for (let i = 0; i < goo.n; i += 1) into[i] = gooIn[i] === 1 && gooBy[i] === BY_HOLE ? 1 : 0; },
+    n: goo.n, part: dust.part, parts: dust.parts, rows, right: now.side === 1, w, h, x: gooX, y: gooY, in: gooIn, by: gooBy, hole: BY_HOLE, falls,
     num: [now.s, now.at, now.down, now.shell, now.edge, now.wide, H, W, MASS.far - 0.5, COPIES.from, MASS.end, THINS, perStep, COPIES.up, COPIES.down, 0, ...copiesIn(now, w, h, 0, 0)],
-  }, sum);
+  }, dust);
+  if (!counted && dust.part === 0) sum.fill(0);
   if (!counted) for (let i = dust.part; i < goo.n; i += dust.parts) {
     if (gooIn[i] === 1 && cycle.gooBy[i] === BY_HOLE) continue;
     const far = massFar(now.side, gooX[i]);
@@ -207,6 +206,7 @@ function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, 
     const ink = mix(inks.dust, inks.deep, 0.8 * soft((c01(through(now, (x + 0.5 - now.at) / now.s)) - 0.15) / 0.2));
     for (let tone = 1; tone <= 4; tone += 1) tones[x * 5 + tone] = mix(inks.ground, ink, 0.125 * tone);
   }
+  if (dotsBy(dust, w, h, full, tones, BAYER, (v, step) => Math.floor(Math.min(1, v / full) * 4 + step), layer)) return layer;
   for (let i = 0, y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, i += 1) {
     const v = sum[i];
     layer[i] = v <= 0 ? 0 : tones[x * 5 + Math.floor(Math.min(1, v / full) * 4 + BAYER[((y & 3) << 2) + (x & 3)])];
@@ -268,6 +268,7 @@ export const flareOf = (together: number): number => BAND_OUT.flare * soft((toge
 
 let near = new Float32Array(0);
 let nearTmp = new Float32Array(0);
+let downs = new Float64Array(0);
 /** A box blur of `reach` cells, twice over, in place. */
 function blur(buf: Float32Array, tmp: Float32Array, w: number, h: number, reach: number): void {
   const size = 1 / (2 * reach + 1);
@@ -281,13 +282,14 @@ function blur(buf: Float32Array, tmp: Float32Array, w: number, h: number, reach:
         if (x >= 0) tmp[row + x] = sum * size;
       }
     }
-    for (let x = 0; x < w; x += 1) {
-      let sum = 0;
-      for (let y = -reach; y < h; y += 1) {
-        if (y + reach < h) sum += tmp[(y + reach) * w + x];
-        if (y - reach - 1 >= 0) sum -= tmp[(y - reach - 1) * w + x];
-        if (y >= 0) buf[y * w + x] = sum * size;
-      }
+    // (Down the picture a row at a time, each column with a sum of its own: the same sums, and no jumping about.)
+    if (downs.length < w) downs = new Float64Array(w);
+    downs.fill(0, 0, w);
+    for (let y = -reach; y < h; y += 1) {
+      const [on, off, to] = [(y + reach) * w, (y - reach - 1) * w, y * w];
+      if (y + reach < h) for (let x = 0; x < w; x += 1) downs[x] += tmp[on + x];
+      if (y - reach - 1 >= 0) for (let x = 0; x < w; x += 1) downs[x] -= tmp[off + x];
+      if (y >= 0) for (let x = 0; x < w; x += 1) buf[to + x] = downs[x] * size;
     }
   }
 }
@@ -396,10 +398,22 @@ type Lay = (x: number, y: number, ink: number, a?: number) => void;
 /** The galaxies in the band, and before it where the flare may be, in the picture last drawn: for the check. */
 export const bandSeen = (): { x: number; y: number; s: number; flare: number; i: number }[] => Array.from({ length: bandN }, (_, n) => ({ x: bandX[n], y: bandY[n], s: bandS[n], flare: bandF[n], i: bandI[n] }));
 
+const orderBits = new Uint32Array(1);
+const orderOf = new Float32Array(orderBits.buffer);
+/** The band's galaxies by how far through it they are, those equally far in their own order: each its step's bits and its number in one number, which a list of numbers sorts by itself. (No step is under 0, and there bits go up as the numbers do.) */
+function byStep(): Uint32Array {
+  const keys = new Float64Array(bandN);
+  for (let n = 0; n < bandN; n += 1) {
+    orderOf[0] = bandS[n] + 0;
+    keys[n] = orderBits[0] * 2097152 + n;
+  }
+  keys.sort();
+  return Uint32Array.from(keys, (key) => key % 2097152);
+}
 /** The band: each galaxy as far through it as it is, those farthest from the edge first. */
 function drawBand(w: number, h: number, now: Now, cycle: Cycle, rails: RailState, ask: MassAsk, inks: Inks, zoom: number, lay: Lay, nx0: number, nw: number): void {
   const per = cycle.matter.n / (H * now.s * now.s);
-  const order = Uint32Array.from({ length: bandN }, (_, n) => n).sort((a, b) => bandS[a] - bandS[b]);
+  const order = byStep();
   const { long: L, red: R, light: D, form: F, was: P } = BAND_OUT;
   const big = zoom > 1.7;
   for (const n of order) {
@@ -638,10 +652,12 @@ function drawHoles(pixels: Uint32Array, w: number, h: number, now: Now, cycle: C
   if (there) for (let y = 0; y < h; y += 1) {
     const row = darks.filter((d) => d.near > 0 && Math.abs(y + 0.5 - d.y) < d.r * 2.2 + 8);
     const to = Math.min(w, Math.ceil(Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1));
-    for (let x = 0; x < to; x += 1) {
-      const toEdge = x + 0.5 - line[y];
-      let all = toEdge;
-      if (toEdge > 0) for (const d of row) all = joined(all, Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) - d.r, Math.max(2, d.r * 0.9 * d.near));
+    // (Up to its edge it is all black; beyond, only a hole near by reaches into the picture.)
+    const dark = Math.max(0, Math.min(w, Math.floor(line[y] + 0.5)));
+    pixels.fill(BLACK, y * w + (now.side === 1 ? 0 : w - dark), y * w + (now.side === 1 ? dark : w));
+    if (row.length > 0) for (let x = dark; x < to; x += 1) {
+      let all = x + 0.5 - line[y];
+      if (all > 0) for (const d of row) all = joined(all, Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) - d.r, Math.max(2, d.r * 0.9 * d.near));
       if (all <= 0) lay(x, y, BLACK);
     }
   }

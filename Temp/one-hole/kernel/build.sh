@@ -11,5 +11,5 @@ fs.writeFileSync(to, `/** ${what} as WebAssembly: our own few sums, no library. 
 console.log(to, b.length, "bytes");' "$T/$1.wasm" "$2" "$3" "app/lib/backdrops/cyclical/$4" "$1"
 }
 one stars HOLE_STARS "The stars of a black hole's ring (\`one-hole.ts\`)" one-hole-kernel.ts
-one dust MASS_DUST "The dust of THE DRAWING OUT (\`mass-draw.ts\`)" mass-dust-kernel.ts
+# (The dust of THE DRAWING OUT is made by Temp/ending/build.sh now, from the dust.c there; the one here was its first.)
 rm -r "$T"
