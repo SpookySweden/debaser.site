@@ -72,11 +72,36 @@ export function hasQualityControl(player: unknown): player is QualityControl {
  * nothing to choose, and the key is not drawn then. Each viewer's own: nothing here is synced or stored.
  */
 export interface SubtitleControl {
-  subtitles(): SubtitleTrack[];
+  subtitles(): ListedSubtitle[];
   /** The track showing (its `id`), or null for none. */
   readonly subtitle: string | null;
   setSubtitle(id: string | null): void;
   /** Hears the list or the choice change; returns the way to stop hearing. */
+  onSubtitles(listener: () => void): () => void;
+  /**
+   * Set by a player that must be asked (LUKE'S SERVER's): false until it has said what the film carries, so the bar
+   * still says where its subtitles are, rather than that it has none.
+   */
+  readonly subtitlesKnown?: boolean;
+}
+
+/** A track as a player lists it: a media server says more than a language. */
+export type ListedSubtitle = SubtitleTrack & {
+  /** What tells it from another in the same language (`SDH`, `FORCED`, `PICTURE`). */
+  note?: string;
+  /** Pictures of words, not words: a server may have to redraw the video to show them. Never started on by the rule. */
+  picture?: boolean;
+  /** Only the lines spoken in another language than the film's. */
+  forced?: boolean;
+};
+
+/** A player framed with a bar of its own, which the room hides once ours can do its work (LUKE'S SERVER's). */
+export interface ServerBarControl {
+  /** Its bar is hidden, or can be: our bar has its subtitles. */
+  readonly barCanHide: boolean;
+  /** The viewer has asked for the server's own bar back. */
+  readonly barShown: boolean;
+  showBar(shown: boolean): void;
   onSubtitles(listener: () => void): () => void;
 }
 

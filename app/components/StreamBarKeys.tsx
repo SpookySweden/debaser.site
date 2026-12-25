@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { PLATE_ON_BLACK, PLATE_ON_BLACK_PRESSED } from '../lib/ui/controls';
-import { AUTO_QUALITY, type QualityControl, type SubtitleControl } from '../lib/watch/playable';
+import { AUTO_QUALITY, type ListedSubtitle, type QualityControl, type ServerBarControl, type SubtitleControl } from '../lib/watch/playable';
 import { ROOM_QUALITY_MARK } from '../lib/watch/room-frame';
 import type { LanguageTag } from '../lib/web/language';
-import { audioLanguage, choiceOf, defaultSubtitle, orderSubtitles, subtitleName, trackForChoice, type SubtitleChoice, type SubtitleTrack } from '../lib/web/subtitles';
+import { audioLanguage, choiceOf, defaultSubtitle, orderSubtitles, subtitleName, trackForChoice, type SubtitleChoice } from '../lib/web/subtitles';
 import ArtMark from './ArtMark';
 import LanguageFlag from './LanguageFlag';
 import { explain } from '../lib/ui/explain';
@@ -174,10 +174,10 @@ export function QualityKey({ source }: { source: QualityControl | null }) {
  * What this viewer last picked on SUBS inside a series, carried on to its next episode (SPEC-subtitles.md); a
  * video outside that series starts from the rule. Only this tab's: never synced, never stored.
  */
-let carried: { seriesId: string; choice: SubtitleChoice } | null = null;
+let carried: { seriesId: string; choice: SubtitleChoice; note?: string } | null = null;
 
-function carry(seriesId: string, choice: SubtitleChoice) {
-  carried = { seriesId, choice };
+function carry(seriesId: string, choice: SubtitleChoice, note?: string) {
+  carried = { seriesId, choice, note };
 }
 
 /**
@@ -192,10 +192,58 @@ function markPicked(play: string | null) {
 }
 
 /**
+ * The track a video starts on: null for none, undefined to leave what the player has put on itself. The series' carried
+ * pick, else the rule (English for foreign audio). Pictures of words are never started on (a media server may have to
+ * redraw the whole video for them), and one the server has on already, like the film's forced lines, is not taken away.
+ */
+function startingSubtitle(tracks: readonly ListedSubtitle[], showing: string | null, seriesId: string | null, textAudio: LanguageTag | null): string | null | undefined {
+  if (carried !== null && seriesId !== null && carried.seriesId === seriesId) {
+    const same = trackForChoice(tracks, carried.choice);
+    if (same === null) return null;
+    if (same !== undefined) {
+      // Of two in that language, the same kind (SDH, forced) as was picked.
+      const language = tracks.find((track) => track.id === same)?.language;
+      const note = carried.note;
+      return tracks.find((track) => track.language === language && track.note === note)?.id ?? same;
+    }
+  }
+  const audio = audioLanguage(tracks, textAudio);
+  const target = defaultSubtitle(tracks.filter((track) => track.picture !== true && track.forced !== true), audio);
+  if (target !== null) return target;
+  const on = tracks.find((track) => track.id === showing);
+  if (on !== undefined && (on.forced === true || (on.picture === true && defaultSubtitle(tracks, audio) !== null))) return undefined;
+  return null;
+}
+
+/**
+ * Puts a video's starting subtitles on, as its player says what it carries (a stream may list its tracks one by one).
+ * Asked again only when the list or the play changes, and never once this viewer has picked. Called by the room itself,
+ * not by the key: the key is not drawn while the two-bar foot's `...` list is shut.
+ */
+export function useSubtitleStart(source: SubtitleControl | null, play: string | null, seriesId: string | null, textAudio: LanguageTag | null) {
+  const [, heard] = useState(0);
+
+  useEffect(() => {
+    if (source === null) return;
+    return source.onSubtitles(() => heard((count) => count + 1));
+  }, [source]);
+
+  const tracks = source === null ? [] : orderSubtitles(source.subtitles());
+  const offered = tracks.map((track) => track.id).join();
+
+  useEffect(() => {
+    if (source === null || (play !== null && pickedPlay === play) || tracks.length === 0) return;
+    const target = startingSubtitle(tracks, source.subtitle, seriesId, textAudio);
+    if (target !== undefined && target !== source.subtitle) source.setSubtitle(target);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, play, offered]);
+}
+
+/**
  * SUBS (SPEC-subtitles.md, Luke 2026-11-03): `[ SUBS: [flag] ▾ ]` when the video on the stage has subtitles to
  * switch, its pop-up listing OFF, the human-made languages, then the AUTO ones. Each viewer's own: a pick changes
- * only this player. A video starts on English when its audio isn't English (or on the series' carried pick);
- * subtitles burned into the picture say `SUBS: [flag] IN PICTURE`, with nothing to open. A player whose subtitles the
+ * only this player. A video starts on English when its audio isn't English (or on the series' carried pick,
+ * `useSubtitleStart`); subtitles burned into the picture say `SUBS: [flag] IN PICTURE`, with nothing to open. A player whose subtitles the
  * room can't switch says `SUBS: IN THE PLAYER` (Luke, 2026-12-25), so nobody hunts for them on this bar. The room keys
  * it by the play, so a skip while the pop-up is open closes it and the next video starts from its own rule.
  */
@@ -203,7 +251,6 @@ export function SubsKey({
   source,
   play,
   seriesId,
-  textAudio,
   burnedIn,
   inPlayer = false,
 }: {
@@ -212,8 +259,6 @@ export function SubsKey({
   play: string | null;
   /** The playing episode's series (one add), for the carried pick; null outside a series. */
   seriesId: string | null;
-  /** The audio's language as its title (or the Archive item) says. */
-  textAudio: LanguageTag | null;
   burnedIn: LanguageTag | null;
   /** The video's own player is the only place its subtitles can be switched (it may have none). */
   inPlayer?: boolean;
@@ -229,17 +274,6 @@ export function SubsKey({
 
   const tracks = source === null ? [] : orderSubtitles(source.subtitles());
   const current = source?.subtitle ?? null;
-  const offered = tracks.map((track) => track.id).join();
-
-  // The start, as the player says what it carries (a stream may list its tracks one by one): the series' carried
-  // pick, else the rule. Asked again only when the list changes, and never once this viewer has picked.
-  useEffect(() => {
-    if (source === null || (play !== null && pickedPlay === play) || tracks.length === 0) return;
-    const carriedHere = carried !== null && seriesId !== null && carried.seriesId === seriesId ? trackForChoice(tracks, carried.choice) : undefined;
-    const target = carriedHere !== undefined ? carriedHere : defaultSubtitle(tracks, audioLanguage(tracks, textAudio));
-    if (target !== source.subtitle) source.setSubtitle(target);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, offered]);
 
   // The list closes on a press anywhere else, or ESC.
   useEffect(() => {
@@ -260,7 +294,7 @@ export function SubsKey({
 
   if (tracks.length === 0) {
     if (burnedIn === null) {
-      return inPlayer ? (
+      return inPlayer && source?.subtitlesKnown !== true ? (
         <span className="shrink-0" data-watch-subs="in-player" title="Subtitles are in the video's own player" {...explain('This video\'s own player switches its subtitles, if this video has them.', 'The site can\'t switch them there, so use the player\'s own controls.')}>
           SUBS: IN THE PLAYER
         </span>
@@ -274,11 +308,11 @@ export function SubsKey({
   }
 
   const showing = tracks.find((track) => track.id === current) ?? null;
-  const name = showing === null ? 'OFF' : `${subtitleName(showing)}${showing.auto ? ' (AUTO)' : ''}`;
-  const pick = (track: SubtitleTrack | null) => {
+  const name = showing === null ? 'OFF' : `${subtitleName(showing)}${showing.auto ? ' (AUTO)' : ''}${showing.note ? ` ${showing.note}` : ''}`;
+  const pick = (track: ListedSubtitle | null) => {
     markPicked(play);
     source?.setSubtitle(track === null ? null : track.id);
-    if (seriesId !== null) carry(seriesId, choiceOf(track));
+    if (seriesId !== null) carry(seriesId, choiceOf(track), track?.note);
     setOpen(false);
   };
 
@@ -317,7 +351,7 @@ export function SubsKey({
                 className={`${on ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} flex items-center gap-1.5 text-left max-sm:min-h-tap`}
                 onClick={() => pick(track)}
                 data-subs-choice={track?.id ?? 'off'}
-                {...explain(track === null ? 'Turns the subtitles off.' : `Shows the ${subtitleName(track)} subtitles.`, 'Only on your screen.')}
+                {...explain(track === null ? 'Turns the subtitles off.' : `Shows the ${subtitleName(track)} subtitles.`, track?.picture === true ? 'These are pictures of words: the server may have to redraw the video for them, and it can stutter.' : 'Only on your screen.')}
               >
                 {track === null ? (
                   'OFF'
@@ -325,6 +359,8 @@ export function SubsKey({
                   <>
                     {track.language !== null ? <LanguageFlag tag={track.language} subtitles onBar={!on} /> : null}
                     <span>{subtitleName(track)}</span>
+                    {/* A server's two in one language are told apart: SDH, FORCED, PICTURE, else the file's own title. */}
+                    {track.note ? <span>{track.note}</span> : track.picture !== undefined && tracks.filter((each) => subtitleName(each) === subtitleName(track)).length > 1 ? <span>{track.label.toUpperCase()}</span> : null}
                     {track.auto ? <span>AUTO</span> : null}
                   </>
                 )}
@@ -334,5 +370,34 @@ export function SubsKey({
         </span>
       ) : null}
     </span>
+  );
+}
+
+/**
+ * LUKE'S SERVER's own bottom bar, while the room drives it and our bar has its subtitles: hidden unless this viewer asks
+ * for it here (Luke, 2026-12-25). Its audio language and picture quality are only on it.
+ */
+export function ServerBarKey({ source }: { source: ServerBarControl | null }) {
+  const [, heard] = useState(0);
+
+  useEffect(() => {
+    if (source === null) return;
+    return source.onSubtitles(() => heard((count) => count + 1));
+  }, [source]);
+
+  if (source === null || !source.barCanHide) return null;
+  const shown = source.barShown;
+  return (
+    <button
+      type="button"
+      className={`${shown ? PLATE_ON_BLACK_PRESSED : PLATE_ON_BLACK} shrink-0`}
+      aria-pressed={shown}
+      title="The server's own bar"
+      {...explain(shown ? "Hides the server's own bar again." : "Brings the server's own bar back: its audio language and picture quality are there.", 'Only on your screen.')}
+      onClick={() => source.showBar(!shown)}
+      data-room-server-bar={shown ? 'shown' : 'hidden'}
+    >
+      [ SERVER BAR ]
+    </button>
   );
 }
