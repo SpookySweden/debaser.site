@@ -424,7 +424,7 @@ const floesAt = (w: World, x: number, y: number, z: number): number =>
  */
 export function biomeAt(w: World, x: number, y: number, z: number, h: number, slope: number, jitter = 0.5, water: Water | null = null, fp = BIOME_FOOTPRINT): Biome {
   // (WORLD PASTS: by what happened there, never by a name.)
-  if (w.past !== undefined) return DEAD_GROUND[pastKind(w, w.past, x, y, z, h, slope, fp)];
+  if (w.past !== undefined && w.past.dead) return (w.past.iron ? IRON_GROUND : DEAD_GROUND)[pastKind(w, w.past, x, y, z, h, slope, fp)];
   // SALT WORLDS: three grounds, by the shape alone (before the climate, whose first reading samples other places).
   if (w.kind === 'salt') return BIOME[saltGround(w)];
   // (REEFS AND RINGS, grown/reefs.ts: what lies here, for the same reason.)
@@ -525,6 +525,8 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
 
 /** round/paper-dead.ts's six kinds, as the tiles keep them. */
 const DEAD_GROUND: readonly Biome[] = [BIOME.REGOLITH, BIOME.UPLAND, BIOME.MARE, BIOME.RAY, BIOME.FROST, BIOME.ROCK];
+/** ...and on a world of metal: what ran molten stands like a mirror, and so does what a young hit laid bare; its high ground and its walls rust. */
+const IRON_GROUND: readonly Biome[] = [BIOME.METAL, BIOME.RUST, BIOME.MIRROR, BIOME.MIRROR, BIOME.FROST, BIOME.RUST];
 /** What lies at a place of a world with a past. (Whether lava does is the height's own word, `PAST`: asked again if another place was read since.) */
 function pastKind(w: World, past: Past, x: number, y: number, z: number, h: number, slope: number, fp: number): number {
   if (PAST[5] !== x || PAST[6] !== y || PAST[7] !== z) sampleBefore(w, x, y, z, fp, false);

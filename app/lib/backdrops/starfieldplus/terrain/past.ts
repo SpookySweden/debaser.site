@@ -9,8 +9,13 @@
  */
 import { GRAD, hash32, snoise, stream, type Noise } from './noise';
 
-/** The one switch. Off: every world as it was, to the last bit. */
-export const PASTS = { on: false as boolean };
+/** The switch. Off: every world as it was, to the last bit. `wet`, of its own and only beside `on`: worlds with water too, where their crust never moved. */
+export const PASTS = { on: false as boolean, wet: false as boolean };
+/**
+ * Whether a world's crust stands still, so that its ground is old and keeps its past: water is what lets plates slide (Regenauer-Lieb, Yuen & Branlund 2001), and it has to be water, not ice. A crust that moves is made new
+ * every few hundred million years: of an Earth's great basins none is left.
+ */
+export const standsStill = (water: number, light: number): boolean => water < 0.2 || light < 0.33;
 
 export type Cause = 'hit' | 'heat' | 'lid' | 'cooling' | 'pull' | 'cold';
 export type What = 'basin' | 'flood' | 'mountain' | 'swell' | 'crack' | 'scarp' | 'frost';
@@ -44,6 +49,13 @@ export type Past = {
   /** Frost lies where the sun never warms it: at the poles from this cosine of the latitude down, or (`far`) on the side always turned away. */
   frost: number;
   far: boolean;
+  /** No water on it: its ground is what happened to it and nothing else (round/paper-dead.ts). `iron`: made of metal. */
+  dead: boolean;
+  iron: boolean;
+  /** Its wind, where it has any air: how many belts from equator to pole (0: no wind). */
+  belts: number;
+  /** How far its sea stands from where it stood before the first hit (heights): it has no more water than it was given, so it runs together in what is deepest now. */
+  sea: number;
   list: Happening[];
   /** The young hits whose rays still show, oldest first. */
   rays: Rays[];
@@ -56,7 +68,7 @@ export type Past = {
   lobes: Noise;
 };
 /** What is known of a world before its past. `tide`: how hard it is kneaded (0: not). */
-export type Causes = { seed: number; radius: number; light: number; thick: number; age: number; axis: number; locked: boolean; tide: number };
+export type Causes = { seed: number; radius: number; light: number; thick: number; age: number; axis: number; locked: boolean; tide: number; /** Its share of sea, whether it is of metal, and how fast it turns (unset: none, rock, slowly). */ water?: number; iron?: boolean; spin?: number };
 
 /* ------------------------------------------------------------------ the numbers, and where they are from */
 
@@ -161,6 +173,8 @@ export const deepOf = (size: number, earths: number): number => Math.min(0.95, 0
 /** Its rim over the ground round it: 0.236 D^0.399 of the same law, to its depth. */
 export const RIM = 0.34;
 
+/** (biome.ts's own law of the wind's belts, which asks this file and so can't be asked from it: `Temp/check-world-pasts.cjs` holds the two together.) */
+export const beltsOf = (spin: number): number => Math.max(1, Math.min(6, Math.floor(3 * Math.sqrt(Math.max(0.01, spin) / 0.08) + 0.5)));
 export const ageOf = (c: Causes): number => c.age * YEARS;
 /** The larger a world, the longer till its crust stands: the Moon's 0.15, an Earth's first grains 0.1 to 0.15 (Wilde et al. 2001); four and a half Earths wide 0.28. */
 const crustOf = (earths: number): number => 0.1 + 0.04 * earths;
@@ -178,7 +192,7 @@ export function pastOf(c: Causes, ground: Ground): Past {
   const earths = c.radius / EARTH;
   const crust = Math.min(crustOf(earths), age * 0.6);
   const all = hitsTo(crust, age);
-  const past: Past = { age, crust, thick: c.thick, frost: 0, far: false, list: [], rays: [], small: 0, seed, from: new Int32Array(0), of: new Uint8Array(0), lobes: { perm: new Uint8Array(512), grad: new Uint8Array(512) } };
+  const past: Past = { age, crust, thick: c.thick, frost: 0, far: false, dead: !(c.water !== undefined && c.water > 0), iron: c.iron === true, belts: c.thick > 0.004 ? beltsOf(c.spin ?? 0.08) : 0, sea: 0, list: [], rays: [], small: 0, seed, from: new Int32Array(0), of: new Uint8Array(0), lobes: { perm: new Uint8Array(512), grad: new Uint8Array(512) } };
   { const l = stream(hash32(seed, 5)); const p = new Uint8Array(256); for (let n = 0; n < 256; n += 1) p[n] = n; for (let n = 255; n > 0; n -= 1) { const k = Math.floor(l() * (n + 1)); const t = p[n]; p[n] = p[k]; p[k] = t; } for (let n = 0; n < 512; n += 1) { past.lobes.perm[n] = p[n & 255]; past.lobes.grad[n] = p[n & 255] % 12; } }
   const spot = (): [number, number, number] => {
     for (;;) {
@@ -218,23 +232,24 @@ export function pastOf(c: Causes, ground: Ground): Past {
 
   // RAYS: of the hits of the last age, too small for the list or in it, the ones still bright. Dust and small hits dull them, air at once.
   // (...and while the storm of the beginning lasts nothing stays bright for long: so none from before 0.6 after the crust.)
-  const lasts = Math.min(Math.max(0, age - crust - 0.6), RAY_LASTS / (1 + 60 * c.thick));
-  const young = over(RAYED) * ((RAIN * lasts) / all);
-  for (let sum = -log(1 - random()); sum < young && past.rays.length < 6; sum -= log(1 - random())) {
+  const shines = Math.min(Math.max(0, age - crust - 0.6), RAY_LASTS);
+  const lasts = shines / (1 + 60 * c.thick);
+  const young = over(RAYED) * ((RAIN * shines) / all);
+  for (let sum = -log(1 - random()); sum < young; sum -= log(1 - random())) {
     const size = RAYED / power(1 - random(), 1 / FALLS);
-    const old = random();
+    const at = age - random() * shines;
     const [x, y, z] = spot();
-    const at = age - old * lasts;
-    // (The greater hit's last longer.)
-    const long = Math.min(1.7, RAY_REACH * size) * (1 - 0.55 * old);
     const own = random();
     // (The wider ones are in the list already.)
     if (size >= LISTED) continue;
-    if (long > 0.25) past.rays.push({ x, y, z, size, long, at, own });
-    hits.push({ what: 'basin', cause: 'hit', at, share: shareAt(at), x, y, z, px: 0, py: 0, pz: 0, size, reach: size * 2.1, deep: deepOf(size, earths), ground: 0, own });
+    // (The greater hit's last longer.)
+    const long = Math.min(1.7, RAY_REACH * size) * (1 - (0.55 * (age - at)) / lasts);
+    if (past.dead && age - at < lasts && long > 0.25 && past.rays.length < 6) past.rays.push({ x, y, z, size, long, at, own });
+    const worn = 1 / (1 + c.thick * 2.5 * (age - at) * (LISTED / size) * (LISTED / size));
+    if (worn > 0.1) hits.push({ what: 'basin', cause: 'hit', at, share: shareAt(at), x, y, z, px: 0, py: 0, pz: 0, size, reach: size * 2.1, deep: deepOf(size, earths) * worn, ground: 0, own });
   }
   past.rays.sort((a, b) => a.at - b.at);
-  for (const h of hits) if (h.at > age - lasts && h.size >= LISTED && past.rays.length < 6) past.rays.push({ x: h.x, y: h.y, z: h.z, size: h.size, long: Math.min(1.7, RAY_REACH * h.size) * (1 - (0.55 * (age - h.at)) / lasts), at: h.at, own: h.own });
+  for (const h of hits) if (past.dead && h.at > age - lasts && h.size >= LISTED && past.rays.length < 6) past.rays.push({ x: h.x, y: h.y, z: h.z, size: h.size, long: Math.min(1.7, RAY_REACH * h.size) * (1 - (0.55 * (age - h.at)) / lasts), at: h.at, own: h.own });
 
   // (What is older lies under what is younger: the list is laid down in the order it happened.)
   hits.sort((a, b) => a.at - b.at || a.own - b.own);
@@ -245,7 +260,7 @@ export function pastOf(c: Causes, ground: Ground): Past {
   // WHERE IT COMES OUT. Under a hot face the crust is thin and lava comes up everywhere; under a cold one it is thick, the heat gathers below one place and comes out there for good (Mars: O'Neill et al. 2007), once the
   // crust has had time to thicken. Past 2.8 Earths wide nothing so tall could stand.
   const cold = c.light < 0.6 && earths < 2.8 && out > 1.5;
-  const flooded = Math.min(0.85, floodAll(earths) * (out / (out + 0.7)) * (cold ? 0.45 : 1) + 0.25 * kneaded);
+  const flooded = Math.min(0.85, floodAll(earths) * (out / (out + 0.7)) * (cold ? 0.45 : 1) + 0.25 * kneaded) * (past.dead ? 1 : 0); // (Where there is water its lava lies under the sea, and the sea says where the shore is.)
   const when = crust + Math.min(out * 0.8, 0.35 + 0.14 * earths);
   const flood: Happening = { what: 'flood', cause: 'heat', at: when, share: shareAt(when), x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, size: flooded, reach: ALL, deep: 0, ground: 0, own: 0 };
 
@@ -269,7 +284,7 @@ export function pastOf(c: Causes, ground: Ground): Past {
     }
   }
   // KNEADED: trenches side by side, in one or two ways across one side (Europa, Enceladus).
-  if (kneaded > 0.15) {
+  if (kneaded > 0.15 && past.dead) {
     // (One face always to its sun: the trenches lie round that.)
     const m = c.locked ? [0.8, 0.36, 0.48] : spot();
     const ways = kneaded > 0.5 ? 2 : 1;
@@ -300,8 +315,10 @@ export function pastOf(c: Causes, ground: Ground): Past {
   later.sort((a, b) => a.at - b.at);
   // COLD: what stands low over the edge of its ball all year, or never.
   const lean = Math.abs(c.axis) < 1 ? Math.abs(c.axis) * (1 - (c.axis * c.axis) / 6) : 1;
+  if (past.dead) {
   past.far = c.locked && c.thick < 0.05;
   past.frost = past.far ? 1 : Math.max(0, Math.min(0.9, FROST / c.light - lean));
+  }
 
   const lay = (h: Happening) => {
     // (The ground a hit fell on: the mean of what was there then, round it.)
@@ -362,6 +379,13 @@ export function pastOf(c: Causes, ground: Ground): Past {
   }
   layTo(1e9);
   netOver(past.list, past);
+  if (!past.dead) {
+    const N = 900;
+    const low = new Float64Array(N);
+    for (let n = 0; n < N; n += 1) { const y = 1 - (2 * (n + 0.5)) / N; const q = Math.sqrt(1 - y * y); const [u, v] = golden(n); low[n] = pastAt(past, q * u, y, q * v, 0.03, ground(q * u, y, q * v, 0.03), false); }
+    low.sort();
+    past.sea = low[Math.floor((c.water ?? 0) * N)];
+  }
   return past;
 }
 
@@ -514,6 +538,7 @@ export function pastAt(p: Past, x: number, y: number, z: number, fp: number, h: 
     PAST[3] = gz - out * z;
   }
   PAST[0] = m;
+  h -= p.sea;
   PAST[4] = lava;
   PAST[5] = x;
   PAST[6] = y;
@@ -697,6 +722,37 @@ function smalls(p: Past, many: number, x: number, y: number, z: number, fp: numb
 
 /** Whether frost lies here for good; `tear` frays its edge (-1 to 1). */
 export const frostAt = (p: Past, x: number, y: number, z: number, tear: number): boolean => (p.far ? x < -0.05 + 0.06 * tear : p.frost > 0.02 && 1 - y * y < p.frost * p.frost * (1 + 0.35 * tear));
+
+/** Which way the wind blows at this height on the ball (1 east, -1 west), as biome.ts's belts have it. */
+const windOf = (p: Past, y: number): number => { const a = Math.abs(y); /* (A belt is an even share of the way to the pole; the arc of a sine by a short sum.) */ const arc = a > 0.7071 ? 1.5707963267948966 - arcOf(Math.sqrt(1 - a * a)) : arcOf(a); return Math.floor((arc / 1.5707963267948966) * p.belts) % 2 === 0 ? -1 : 1; };
+const arcOf = (v: number): number => { const q = v * v; return v * (1 + q * (1 / 6 + q * (3 / 40 + q * (15 / 336 + q * (105 / 3456 + q * 0.0224))))); };
+/**
+ * WHAT THIN AIR DOES: where two belts of wind meet the sand they carry falls, pale, in a broken band round the ball; and in the lee of a hit's rim it lies in a tail, down the wind (Mars: Greeley & Thompson 2003). 1 where sand lies.
+ */
+export function sandAt(p: Past, x: number, y: number, z: number, h: number, tear: number): number {
+  if (p.belts === 0) return 0;
+  const wind = windOf(p, y);
+  const flat = Math.sqrt(Math.max(1e-9, 1 - y * y));
+  // (East here, along the ground.)
+  const [ex, ez] = [-z / flat, x / flat];
+  for (const e of p.list) {
+    // (A tail wants a sharp rim: only the younger and smaller have one, and not everywhere is there sand to carry.)
+    if (e.what !== 'basin' || e.size > 0.09 || e.deep < 0.12 || e.own > 0.35) continue;
+    const dx = x - e.x;
+    const dy = y - e.y;
+    const dz = z - e.z;
+    const along = (dx * ex + dz * ez) * wind;
+    const long = e.size * (3.2 + 1.6 * e.own);
+    if (along < e.size * 0.9 || along > long + e.size) continue;
+    const on = 1 - (along - e.size) / long;
+    if (Math.abs(dy) < e.size * (0.12 + 0.5 * on) * (1 + 0.25 * tear)) return 1;
+  }
+  // (Fields of dunes, not a painted ring: they lie where the ground is low and the winds of both sides reach.)
+  const field = snoise(p.lobes, x * 4, y * 9, z * 4) + 0.3 * snoise(p.lobes, x * 13, y * 13, z * 13);
+  const wide = 0.03 + 0.035 * field;
+  if (field < 0.1 || h > 0.1) return 0;
+  return windOf(p, y + wide) !== wind || windOf(p, y - wide) !== wind ? 1 : 0;
+}
 
 /** Whether a young hit's rays lie here: 0 none, 1 pale dust along a line from it, 2 the bright blanket round it. */
 export function rayAt(p: Past, x: number, y: number, z: number): number {

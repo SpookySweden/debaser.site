@@ -315,7 +315,7 @@ export function finishOver(raw: SampleAt, OUT: Float64Array): SampleAt {
     B_OUT[1] = g1;
     B_OUT[2] = g2;
     B_OUT[3] = g3;
-    const types = w.past === undefined ? B_TYPES[w.kind] : undefined; // (WORLD PASTS: no craters stamped on by a kind's name)
+    const types = w.past === undefined || !w.past.dead ? B_TYPES[w.kind] : undefined; // (WORLD PASTS: no craters stamped on by a kind's name)
     if (!types) return;
     const face = fFace(x, y, z);
     const [m, a, b] = F_AX[face];

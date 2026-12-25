@@ -36,7 +36,7 @@ import { bookSteps } from './grown/seas-book';
 import { GROWN as REEFS, LAID, reefSteps, reefsAt, type Reefs } from './grown/reefs';
 import { FILLED, RIFT, ROUGH, TALLER, TILT, YOUNG_BEND, calm, canPart, fillSeam, isShattered, overGround, seenEdge, tear, tearSlope, tilt } from './shattered';
 import { isKept } from './kept';
-import { PAST, PASTS, pastAt, pastOf, type Past } from './past';
+import { PAST, PASTS, pastAt, pastOf, standsStill, type Past } from './past';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
 /** How tall height 1 is, in radii (about 7.6 km on an Earth-sized world): the tallest peaks of a world reach about 1. */
@@ -115,7 +115,7 @@ export type World = {
   dunes: boolean;
   /** And with THIRST's (grown/thirst.ts GROWN.thirst): bands and spots of green where rain falls short. */
   thirst: boolean;
-  /** Made with WORLD PASTS' switch on (past.ts), with neither water nor much air: what it has gone through. */
+  /** Made with WORLD PASTS' switch on (past.ts), and its crust never moved: what it has gone through. */
   past?: Past;
 };
 
@@ -326,20 +326,24 @@ export function* worldSteps(
     thirst: GROWN.on && GROWN.thirst.on,
   };
   if (kind === 'shattered') calm(world);
-  // (WORLD PASTS: its hits come of its past, each in its turn, and none are dealt here.)
-  const kept = !PASTS.on || water > 0 || thick > 0.15 || body.kind === 'metal' || isKept(world.key);
+  // (WORLD PASTS: its hits come of its past, each in its turn, and none are dealt here. SHATTERED, DROWNED and SALT worlds have causes and lands of their own; an EYE world's water still runs.)
+  const dead = water === 0 && thick <= 0.15;
+  const wet = water > 0 && PASTS.wet && standsStill(water, light) && world.locked !== true && kind !== 'shattered' && kind !== 'drowned';
+  const kept = !PASTS.on || !(dead || wet) || isKept(world.key);
   if (!kept) {
     world.craterDensity = 0;
-    // (Its crust never moved: no ranges where plates meet, no rifts where they part; only thick and thin.)
-    world.rangeAmp = 0;
-    world.riftDepth = 0;
-    world.hillAmp *= STILL_HILLS;
+    if (dead) {
+      // (Its crust never moved: no ranges where plates meet, no rifts where they part; only thick and thin.)
+      world.rangeAmp = 0;
+      world.riftDepth = 0;
+      world.hillAmp *= STILL_HILLS;
+    }
   }
   yield;
   yield* bakeLevels(world);
   if (kind === 'shattered') world.landScale *= TALLER;
   if (world.eight) scaleEight(world);
-  if (!kept) {
+  if (!kept && dead) {
     world.landScale *= STILL;
     world.seaScale *= STILL;
   }
@@ -354,7 +358,7 @@ export function* worldSteps(
     });
     if (reefs !== undefined) world.reefs = reefs;
   }
-  if (!kept) world.past = pastOf({ seed, radius: body.radius, light, thick, age: hueAge(world), axis: body.axis, locked: body.locked === true, tide: body.tide ?? 0 }, (x, y, z, fp) => sampleRaw(world, x, y, z, fp, false));
+  if (!kept) world.past = pastOf({ seed, radius: body.radius, light, thick, age: hueAge(world), axis: body.axis, locked: body.locked === true, tide: body.tide ?? 0, water, iron: body.kind === 'metal', spin: body.spin }, (x, y, z, fp) => sampleRaw(world, x, y, z, fp, false));
   if (BUILT.deltas && canBuild(world)) world.deltas = { fans: [] };
   return world;
 }

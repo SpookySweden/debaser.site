@@ -2,7 +2,7 @@
  * THE PAPER OF A WORLD WITHOUT WATER (docs/lanes/world-pasts/BRIEF.md, 3): six inks, all of the world's own colour at fixed steps of light, hard edges, three lights. There is no sea and no sheet of air to lead the
  * eye here: light and shade are the loudest thing, longest at the edge of night. Pure: numbers in, numbers out; whoever draws (the page's own drawer, the card, a bench) asks here.
  */
-import { frostAt, rayAt, type Past } from '../past';
+import { frostAt, rayAt, sandAt, type Past } from '../past';
 
 /** What lies there. */
 export const DEAD = { DUST: 0, HIGH: 1, FLOOD: 2, RAY: 3, FROST: 4, ROCK: 5 } as const;
@@ -21,6 +21,8 @@ export function deadKind(p: Past, x: number, y: number, z: number, h: number, st
   const ray = p.rays.length > 0 ? rayAt(p, x, y, z) : 0;
   if (steep > ROCK_FROM * (1 + 0.2 * tear) && ray !== 2) return DEAD.ROCK;
   if (ray > 0) return DEAD.RAY;
+  // (Blown sand is as pale as the high ground it was ground from.)
+  if (sandAt(p, x, y, z, h, tear) > 0) return DEAD.HIGH;
   if (lava) return DEAD.FLOOD;
   return h > HIGH_FROM + 0.05 * tear ? DEAD.HIGH : DEAD.DUST;
 }

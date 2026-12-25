@@ -380,7 +380,7 @@ export function huedPaletteOf(w: World | HueWorld, palette: Palette, inks: Inks,
   out.set(H.look === 'fully' ? b : a, 0);
   out.set(H.look === 'not' ? a : b, a.length);
   reefTones(out);
-  if ('past' in w && w.past !== undefined) deadTones(out);
+  if ('past' in w && w.past !== undefined && w.past.dead && !w.past.iron) deadTones(out);
   return out;
 }
 
