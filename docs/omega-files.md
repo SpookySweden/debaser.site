@@ -121,6 +121,9 @@ rest of the map asks: `pairsAt` (what is on now), `pairPlace` and `pairCam` (whe
 | `cyclical/pair-make.ts`, `tide.ts`, `fold.ts` | one pair made, in slices: `planPair` (its path: quick) and `makePair` (its grains: about half a second of work) |
 | `cyclical/pair-draw.ts`, `stamps.ts` | one moment of a pair drawn; the galaxy that is left |
 
+A torn galaxy is the galaxy the map draws alone (`MEET.own`, 2026-12-25; `docs/lanes/galaxies-meet-map-2/`): a giant's and a dwarf's grains are its own suns out of `giants.ts` (`ownSuns`), as many
+as `one-light.ts` lights, moved by the tide, and what is left are those suns at rest (`Left.suns`, `drawHome`). A spiral's still come out of its stamp. Proof: `Temp/check-omega-pair-same.cjs` (`--plants`).
+
 ## What moves
 
 | File | What it does | Whose next work is here |

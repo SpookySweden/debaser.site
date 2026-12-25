@@ -430,13 +430,13 @@ function* restOf(pair: Pair, d: 0 | 1): Generator<number, Rest, void> {
     const thick = x < 0 || y < 0 || x >= stamp.n || y >= stamp.n ? 0 : stamp.dens[y * stamp.n + x];
     return thick >= 180 ? 3 : thick >= 90 ? 2 : 1;
   };
-  const rest: Rest = { n, at: new Int16Array(n * 3), tone: new Uint8Array(n), old: new Uint8Array(n), fills: fillsOf(s), side: { side: s.side, phase: s.phase } };
+  const rest: Rest = { n, at: new Int16Array(n * 3), tone: new Uint8Array(n), old: new Uint8Array(n), fills: newly ? stamp.flat * grown : fillsOf(s), side: { side: s.side, phase: s.phase } };
   const p = new Float64Array(4);
   for (let i = 0; i < n; i += 1) {
     if (i % MAKE.slice.grains === MAKE.slice.grains - 1) yield i;
     grainInto(pair, 1, d, i, p, 0);
     for (let q = 0; q < 3; q += 1) rest.at[i * 3 + q] = Math.max(-32767, Math.min(32767, Math.round(p[q] * REST)));
-    rest.tone[i] = isTail(pair, d, i) ? 0 : newly ? lies(p) : toneOut(Math.hypot(p[0], p[1], p[2]) * scale);
+    rest.tone[i] = isTail(pair, d, i) ? 0 : newly ? lies(p) : toneOut((Math.hypot(p[0], p[1], p[2]) * s.radius) / UNIT);
     rest.old[i] = Math.floor(255.99 * (s.seeds.old?.[i] ?? luck(s.body.seed, 0x96, i)));
   }
   return rest;

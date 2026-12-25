@@ -6,6 +6,7 @@
  *   4 the galaxy that is left has the light its two would have: no less than the host's alone, no more than both
  *   5 from picture to picture (a sixtieth of a second at CYCLE 60) no more than a few of its cells change: no sun is dealt afresh
  *   6 nobody's way there changes it: two skies, one that watched all along and one that came just now, the same picture
+ *   7 made in short slices, and what is left of a pair is small: its suns at rest
  * Run: node Temp/check-omega-pair-same.cjs [--plants]   (each planted fault must be caught; three at a time)
  */
 const assert = require('node:assert/strict');
@@ -21,8 +22,9 @@ const PLANTS = {
   others: [MAKE, '    swarm.place(k, at);', '    swarm.place(k + 7, at);', '2'],
   hop: [MAKE, '    grainInto(pair, 1, d, i, p, 0);\n    for (let q', '    grainInto(pair, 0.9, d, i, p, 0);\n    for (let q', '3'],
   recolour: [DRAW, 'const homely = rest !== undefined && !tail && lot < back;', 'const homely = false;', '3'],
-  half: [MAP, 'want: lightAt(kind, c.colour[0], c.zoom[1]) * cells * cells,', 'want: 9 * lightAt(kind, c.colour[0], c.zoom[1]) * cells * cells,', '4'],
+  dim: [DRAW, 'home[d].want, LIES', '0.3 * home[d].want, LIES', '4'],
   afresh: [DRAW, 'const lot = seeds.luck[i] / 255;', 'const lot = seeds.luck[i] / 255; if (((i + Math.floor(f * 28800)) & 3) === 0) continue;', '5'],
+  lump: [MAKE, 'grains: 40 },', 'grains: 4000 },', '7'],
   mine: [MAP, 'meet.m.start, allMeetings(cycle)), seed);', 'state.rails.f, [{ ...meet.m, i: patchIndexOf(cycle.matter.qx[dot], cycle.matter.qy[dot]), start: state.rails.f - 0.03 * (1 + (++SEEN % 2)), len: 0, lighter: 1 }]), seed);', '6'],
 };
 const argv = process.argv.slice(2);
@@ -42,7 +44,7 @@ if (!argv.includes('--one')) {
       console.log(`${ok ? 'red, as it must be' : 'NOT CAUGHT RIGHTLY'}: ${name}: ${said}`);
       return ok;
     })
-    : ['1', '2,3', '4,5,6'].map((c) => async () => { const r = await run({}, c); process.stdout.write(r.out + (r.code === 0 ? '' : r.err)); return r.code === 0; });
+    : ['1', '2,3', '4,5,6,7'].map((c) => async () => { const r = await run({}, c); process.stdout.write(r.out + (r.code === 0 ? '' : r.err)); return r.code === 0; });
   let bad = 0;
   Promise.all([0, 1, 2].map(async () => { while (jobs.length > 0) if (!(await jobs.shift()())) bad += 1; })).then(() => {
     if (bad === 0) console.log('check-omega-pair-same: passed');
@@ -60,7 +62,7 @@ if (!argv.includes('--one')) {
   const light = T.L('cyclical/one-light.ts').lightOf;
   const { heightOf } = T.L('cyclical/lift.ts');
   const { spreadAt } = T.L('cyclical/cosmology.ts');
-  const PAIRS = { 'two spirals': [414, 5], 'a giant and a spiral': [416, 10], 'a spiral and a dwarf': [415, 14], 'two dwarfs': [415, 1] };
+  const PAIRS = { 'two spirals': [414, 5], 'a giant and a spiral': [416, 10], 'a spiral and a dwarf': [415, 14], 'two dwarfs': [415, 1], 'a giant and a spiral far off': [415, 2] };
   const KINDS = ['dwarf', 'spiral', 'giant'];
   const made = (s, meet) => { for (let q = 0; q < 40; q += 1) { s.web(); if (meet.pair !== null || meet.left !== null) break; } return s.web(); };
   const drop = (meet) => Object.assign(meet, { pair: null, work: null, left: null, come: 0 });
@@ -85,7 +87,7 @@ if (!argv.includes('--one')) {
   const tests = {
     1() {
       const said = [];
-      for (const [name, [hour, k]] of Object.entries(PAIRS)) for (const z of [14, 24, 38]) for (const who of [0, 1]) {
+      for (const [name, [hour, k]] of Object.entries(PAIRS)) for (const z of [14, 24, 38]) for (const who of name.endsWith('far off') ? [0] : [0, 1]) { // (Its visitor stands behind another galaxy's halo.)
         const s = T.sky(hour);
         const meet = s.list()[k];
         const dot = who === 0 ? meet.host : meet.visitor;
@@ -222,6 +224,27 @@ if (!argv.includes('--one')) {
       other.look(theirs.host, 24);
       assert.ok(made(other, theirs).every((p, q) => p === watched[q]), '6 one who came just now sees what one sees who watched');
       console.log('6 the same for one who watched and one who came just now');
+    },
+    7() {
+      const MK = T.L(MAKE);
+      const G = T.L('cyclical/giants.ts');
+      const s = T.sky(415);
+      const meet = s.list()[1];
+      const suns = meet.plan.bodies.map((b) => G.dwarfSwarm(b.seed));
+      // (A slice's own cost is the least of several makes. The swarm keeps its first suns: dealt anew each time here.)
+      let least = [];
+      let pair;
+      for (let q = 0; q < 5; q += 1) {
+        const work = MK.makePair(meet.ask, meet.plan, suns.map((w, d) => { const heaps = T.L('cyclical/grains.ts').heapsOf(meet.plan.bodies[d].seed); return { fills: w.fills, place: (n, into) => G.dwarfSunAt(heaps, meet.plan.bodies[d].seed, n, into) }; }));
+        const took = [];
+        for (;;) { const t = performance.now(); const r = work.next(); took.push(performance.now() - t); if (r.done) { pair = r.value; break; } }
+        least = took.map((t, i) => Math.min(t, least[i] ?? Infinity));
+      }
+      const worst = Math.max(...least);
+      assert.ok(worst < 1.5, `7 no slice of making is long (${worst.toFixed(2)} ms)`);
+      T.L(DRAW).freePair(pair);
+      assert.ok(pair.bytes < 80_000 && pair.sides === undefined, `7 what is left is small (${pair.bytes} bytes)`);
+      console.log(`7 made in ${least.length} slices, the longest ${worst.toFixed(2)} ms, ${least.reduce((a, b) => a + b, 0).toFixed(0)} ms in all; left: ${pair.bytes} bytes`);
     },
   };
   for (const n of which) tests[n]();

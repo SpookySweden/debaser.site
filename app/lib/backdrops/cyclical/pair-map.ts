@@ -513,7 +513,8 @@ function ownSuns(state: CyclicalState, meet: Meet, dot: number): Swarm | null {
 /** What the galaxy `stampFor` was just asked for has alone. */
 function ownOf(stamp: Stamp): Own {
   const { gain, cells } = STAMP_NOW;
-  return { want: SWARM_NOW.want, shines: SWARM_NOW.shines.slice(), older: SWARM_NOW.older, ...(stamp.thick === undefined ? {} : { gain, shown: Math.ceil(DEAL * litWith(stamp.thick, stamp.half, gain) * cells * cells) }) };
+  const suns = { want: SWARM_NOW.want, shines: SWARM_NOW.shines.slice(), older: SWARM_NOW.older };
+  return stamp.thick === undefined ? suns : { ...suns, gain, shown: Math.ceil(DEAL * litWith(stamp.thick, stamp.half, gain) * cells * cells) };
 }
 /** Each one's suns at rest in what is left: the light it brought, all in the host's inks. */
 function homeOf(state: CyclicalState, c: Crowd, host: Own, cells: number): [Own, Own] {

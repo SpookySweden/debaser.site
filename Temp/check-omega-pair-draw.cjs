@@ -25,7 +25,7 @@ const DRAW = 'cyclical/pair-draw.ts';
 const MAKE = 'cyclical/pair-make.ts';
 /** name: [file, what is there, what is put there, the claim that must catch it] */
 const PLANTS = {
-  jump: [DRAW, 'if (grain < 1) for (const g of order)', 'if (grain < 0) for (const g of order)', '1 '],
+  jump: [DRAW, 'if (grain < 1) for (const [d, g] of order.entries())', 'if (grain < 0) for (const [d, g] of order.entries())', '1 '],
   shifted: [DRAW, 'const cx = Math.floor(at.x + sx + missX * lean);', 'const cx = Math.floor(at.x + sx * 1.3 + missX * lean);', '5 '],
   flare: [DRAW, '          CELL[held] = cell;\n', '          CELL[held] = cell;\n          if (lights > 0.5 && cx + 4 < w) pixels[cell + 4] = now.fresh;\n', '5 '],
   flicker: [DRAW, 'const lot = seeds.luck[i] / 255;', 'const lot = ((seeds.luck[i] + Math.floor(f * 28800) * 37) & 255) / 255;', '3 '],
