@@ -9,7 +9,7 @@ const PLANTS = {
   afar: [M, 'smooth(0.045, 0.19, skyOf(off))', 'smooth(0.01, 0.19, skyOf(off))'], gaps: [M, 'if (rim > 0) haze +=', 'if (rim > 9) haze +='], flat: [K, 'export const DEPTHS = [-0.35, 0.1] as const;', 'export const DEPTHS = [-9, -9] as const;'],
   plain: ['starfieldplus/nebula/live.ts', "c.stood.making.kind === 'dark' && MET.dark);", "c.stood.making.kind === 'dark' && MET.dark && c.off > 99);"], floor: [M, 'const falls = stops * SKYLIT.much * sky[4]', 'const falls = stops * SKYLIT.much * (0.1 + sky[4])'],
   cut: [M, 'smooth(0.5, 0.72, skyOf(off))', '(skyOf(off) > 0.5 ? 1 : 0)'], lamp: [M, 'let [thrown, blue] = [1, 1];', 'let [thrown, blue] = [1, 1];\n      sGlow += 0.01 * nears;'], more: [M, 'return sum / weights;', 'return (sum / weights) * (on.every(Boolean) ? 1 : 2.5);'], torn: [K, 'export const SHARED = 0.2;', 'export const SHARED = 0.0001;'], sliver: null,
-  twice: [M, 'if (open > 0) counts', 'if (open > 9) counts'], stays: ['starfieldplus/nebula/air.ts', 'if (ball !== null) walk(ball, w, h, c);', 'if (ball !== null) walk(ball, w, h, { ...c, x: ball.x, y: ball.y, z: ball.z });'],
+  twice: [M, 'if (open > 0) counts', 'if (open > 9) counts'], stays: ['starfieldplus/nebula/air.ts', '!isWalked(ball, w, h, c)) walk(ball, w, h, c);', '!isWalked(ball, w, h, c)) walk(ball, w, h, { ...c, x: ball.x, y: ball.y, z: ball.z });'],
   discs: ['starfieldplus/nebula/air.ts', 'if (w !== walkedW || h !== walkedH || sx < 0', 'if (sx < 0'],
   // (Only one of the clouds a star stands in made ahead.)
   alone: ['starfieldplus/nebula/live.ts', 'const withIt = (c: Cloud, clouds: readonly Cloud[]): Cloud[] => [...clouds.filter((q) => q !== c', 'const withIt = (c: Cloud, clouds: readonly Cloud[]): Cloud[] => [...clouds.filter((q) => q === null'],
