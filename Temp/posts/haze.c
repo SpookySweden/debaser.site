@@ -77,7 +77,7 @@ static i32 WORK; __attribute__((export_name("work"))) i32 work(void) { return WO
  * 14 how flat the heart, 15 its reach, 16 to 33 the six inks (old, blue, white, birth, cold, dust's own), 34 all: how thick the dust.
  */
 #define OLD_ 0.045f
-#define TALL 0.2f
+#define TALL 0.15f
 __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 every) {
   const f32 ox = P[0], oy = P[1], oz = P[2], box = P[12], flat = P[14]; const V Ox = F(ox), Oy = F(oy), Oz = F(oz), K = F(box), half = F(0.5), one = F(1), zero = F(0); WORK = 0;
   const f32 steps_ = flat > 0 ? HEARTS / __builtin_sqrtf(P[15]) : 0, reach4 = P[15] * P[15];
@@ -118,7 +118,7 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
       const V some = wasm_v128_and(wasm_f32x4_gt(ADD(mG, mY), F(0.02)), wasm_f32x4_gt(ADD(cG, cY), F(0.002)));
       if (wasm_v128_any_true(wasm_v128_and(some, go))) {
         const V a = foldsOf(MUL(Xm, F(3.7)), MUL(Ym, F(6)), MUL(Zm, F(3.7))), size = MAX(long_, MUL(mid, MUL(pix, F(2)))), r1 = MUL(size, F(9)), r2 = MUL(size, F(32)), k1 = MUL(lumpy, DIV(one, ADD(one, MUL(r1, r1)))), k2 = MUL(lumpy, DIV(one, ADD(one, MUL(r2, r2))));
-        const V b = !wasm_v128_any_true(wasm_f32x4_gt(k2, F(0.04))) ? F(0.6086) : foldsOf(ADD(MUL(Xm, F(13)), MUL(a, F(0.3))), MUL(Ym, F(17)), SUB(MUL(Zm, F(13)), MUL(a, F(0.3))));
+        const V b = !wasm_v128_any_true(wasm_f32x4_gt(k2, F(0.12))) ? F(0.6086) : foldsOf(ADD(MUL(Xm, F(13)), MUL(a, F(0.3))), MUL(Ym, F(17)), SUB(MUL(Zm, F(13)), MUL(a, F(0.3))));
         // (Each has a mean of one, so that seen from far it changes nothing.)
         const V n1_ = MUL(clamp01(MUL(SUB(a, F(0.28)), F(1.7))), F(1.93)), n2_ = MUL(MUL(b, b), F(2.7)), c1_ = MUL(MUL(clamp01(MUL(SUB(a, F(0.35)), F(1.75))), clamp01(MUL(SUB(a, F(0.35)), F(1.75)))), F(2.9)), c2_ = MUL(MUL(b, MUL(b, b)), F(3.7));
         lump = MUL(ADD(one, MUL(SUB(n1_, one), k1)), ADD(one, MUL(SUB(n2_, one), k2))); lit = MUL(ADD(one, MUL(SUB(c1_, one), k1)), ADD(one, MUL(SUB(c2_, one), k2)));
@@ -154,9 +154,20 @@ __attribute__((export_name("lay"))) void lay(i32 w, i32 h, i32 W, i32 H, f32 by,
   const f32 inv = 1 / by; const V low = wasm_i32x4_const_splat(255), full = wasm_i32x4_const_splat((i32)0xff000000), Ground = wasm_i32x4_splat((i32)ground), Share = F(share * 0.994f);
   for (i32 y = 0; y < h; y += 1) {
     f32 v = (y + 0.5f) * inv - 0.5f; v = v < 0 ? 0 : v > H - 1.001f ? H - 1.001f : v; const i32 j = (i32)v; const V b = F(v - j); const f32 *r0 = SKY + j * W * 4, *r1 = r0 + W * 4, *pattern = STEP + (y & 3) * 4; u32 *row = PIX + y * w; i32 was_ = -9; V left = F(0), right = F(0);
+    // (Four dots to a line, as nearly always: a line's own four lie half way to its neighbour on either side, so three lines and two sets of shares do for all four at once.)
+    const i32 four = by == 4; V before = F(0), here = F(0), after = F(0);
+#define NODE(i) ({ const i32 i_ = (i) < 0 ? 0 : (i) > W - 1 ? W - 1 : (i); const V p_ = wasm_v128_load(r0 + i_ * 4); ADD(p_, MUL(SUB(wasm_v128_load(r1 + i_ * 4), p_), b)); })
+    if (four) { here = NODE(0); before = here; after = here; }
     for (i32 x0 = 0; x0 < w; x0 += 4) {
+      V R, G, B;
+      if (four) {
+        const i32 m = x0 >> 2; if (m > 0) { before = here; here = after; } after = NODE(m + 1); const V lo = SUB(before, here), hi = SUB(after, here), l_ = wasm_f32x4_const(0.375f, 0.125f, 0, 0), h_ = wasm_f32x4_const(0, 0, 0.125f, 0.375f);
+#define FOUR_(k) ADD(wasm_i32x4_shuffle(here, here, k, k, k, k), ADD(MUL(wasm_i32x4_shuffle(lo, lo, k, k, k, k), l_), MUL(wasm_i32x4_shuffle(hi, hi, k, k, k, k), h_)))
+        R = FOUR_(0); G = FOUR_(1); B = FOUR_(2);
+      } else {
       V c[4]; for (i32 q = 0; q < 4; q += 1) { f32 u = (x0 + q + 0.5f) * inv - 0.5f; u = u < 0 ? 0 : u > W - 1.001f ? W - 1.001f : u; const i32 i = (i32)u; if (i != was_) { const V a0 = wasm_v128_load(r0 + i * 4), a1 = wasm_v128_load(r1 + i * 4), b0 = wasm_v128_load(r0 + i * 4 + 4), b1 = wasm_v128_load(r1 + i * 4 + 4); left = ADD(a0, MUL(SUB(a1, a0), b)); right = SUB(ADD(b0, MUL(SUB(b1, b0), b)), left); was_ = i; } c[q] = ADD(left, MUL(right, F(u - i))); }
-      const V p = wasm_i32x4_shuffle(c[0], c[1], 0, 4, 1, 5), q = wasm_i32x4_shuffle(c[2], c[3], 0, 4, 1, 5), r = wasm_i32x4_shuffle(c[0], c[1], 2, 6, 3, 7), s = wasm_i32x4_shuffle(c[2], c[3], 2, 6, 3, 7), R = wasm_i64x2_shuffle(p, q, 0, 2), G = wasm_i64x2_shuffle(p, q, 1, 3), B = wasm_i64x2_shuffle(r, s, 0, 2);
+      const V p = wasm_i32x4_shuffle(c[0], c[1], 0, 4, 1, 5), q = wasm_i32x4_shuffle(c[2], c[3], 0, 4, 1, 5), r = wasm_i32x4_shuffle(c[0], c[1], 2, 6, 3, 7), s = wasm_i32x4_shuffle(c[2], c[3], 2, 6, 3, 7); R = wasm_i64x2_shuffle(p, q, 0, 2); G = wasm_i64x2_shuffle(p, q, 1, 3); B = wasm_i64x2_shuffle(r, s, 0, 2);
+      }
       const V top = MAX(R, MAX(G, B)), level = wasm_i32x4_min(wasm_i32x4_trunc_sat_f32x4(MUL(top, F(share))), wasm_i32x4_const_splat(LEVELS - 1));
       const V step = wasm_f32x4_make(pattern[wasm_i32x4_extract_lane(level, 0) * 16], pattern[wasm_i32x4_extract_lane(level, 1) * 16 + 1], pattern[wasm_i32x4_extract_lane(level, 2) * 16 + 2], pattern[wasm_i32x4_extract_lane(level, 3) * 16 + 3]);
       V shows = wasm_f32x4_gt(step, F(0)); if (x0 + 4 > w) shows = wasm_v128_and(shows, wasm_i32x4_lt(wasm_i32x4_const(0, 1, 2, 3), wasm_i32x4_splat(w - x0))); if (!wasm_v128_any_true(shows)) continue;

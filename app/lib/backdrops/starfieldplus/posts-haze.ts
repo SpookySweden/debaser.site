@@ -15,7 +15,7 @@ type Kernel = { readonly memory: WebAssembly.Memory; open(): number; window(many
  * is: a share of the way so far (`grow`), or by how high over the disc it lies (`thin`, `rise`).
  */
 type Two = readonly [number, number];
-export const LOOK = { on: true, dust: [0.7, 1.35] as Two, lumps: [0.6, 1] as Two, old: [0.27, 0.12] as Two, cold: [0.3, 0.27] as Two, toe: [0, 0.16] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 1.7] as Two, grow: 0.4, thin: 0.0125, rise: 0.8 };
+export const LOOK = { on: true, dust: [0.7, 1.35] as Two, lumps: [0.6, 1] as Two, old: [0.27, 0.12] as Two, cold: [0.3, 0.27] as Two, toe: [0, 0.16] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 1.7] as Two, grow: 0.4, thin: 0.014, rise: 1.1 };
 let kernel: Kernel | null | undefined;
 let opened: ArrayBuffer | null = null;
 let rooms = { many: 0, cells: 0 };
@@ -154,7 +154,7 @@ export function drawGrainsIn(pixels: Uint32Array, w: number, h: number, camera: 
   }
 }
 /** The most of them; none nearer than so much of the galaxy's radius; full so near; and all the gas of a line is before those so far off. */
-const GRAIN = { most: 6000, near: 0.012, far: 0.25, behind: 0.8 };
+const GRAIN = { most: 4500, near: 0.012, far: 0.25, behind: 0.8 };
 
 /** What the last march had: how many lines, how many dots one stands for, and (four numbers a line) its colour and how much gas is before it. */
 export const seenThrough = { W: 0, H: 0, by: 1, sky: null as Float32Array | null };
