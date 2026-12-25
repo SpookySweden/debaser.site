@@ -19,7 +19,7 @@ const OLD_GROUND = [[112, 108, 116], [150, 147, 138], [128, 122, 126], [200, 180
 const OLD_MAP = { SOIL: [146, 98, 72], CRUST: [196, 176, 116], MOSS: [140, 142, 112], GRASS: [112, 158, 66], NEEDLE: [28, 70, 68], BROAD: [50, 110, 52], MARSH: [112, 118, 44], SNOW: [206, 214, 230], ROCK: [86, 82, 92], FRESH: [58, 118, 178], SEA: [34, 70, 136], DEEP: [22, 42, 92] };
 /** One page's picture as numbers. `page` 'ground' or 'map'; o: { way (0..1; none: today's inks), heat, thick, wet, air: 'one' | 'none', matters, kinds (planted), woods: true where the map says woods or rock the ground's page lays them too: the bench's drawer has no trees and its valley was never told of them }. */
 function lay(d, page, o = {}) {
-  const heat = o.heat ?? 0.4, thick = o.thick ?? 0.8, src = d[page].at, step = page === 'ground' ? 12 : 14, H = o.hour ?? hour(d.sun, heat, thick || 0.02), noon = hour(NOON, heat, thick || 0.02).light, N = d.W * d.H * d.ss * d.ss;
+  const heat = o.heat ?? 0.4, thick = o.thick ?? 0.8, src = d[page].at, step = page === 'ground' ? 12 : 14, H = o.hour ?? hour(d.sun, heat, thick || 0.02), noon = hour(NOON, heat, thick || 0.02).light, N = d[page].count ?? d.W * d.H * d.ss * d.ss;
   const T = I.inksFor(heat, o.way ?? I.WAY), air = A.airOf({ thick, wet: o.wet, dust: o.dust }), eye = d[page].eye / 1000, out = new Float32Array(N * 3).fill(-1), F = [0, 0, 0], V = [0, 0, 0], Q = [0, 0, 0], S = [0, 0, 0], flat = [0, 0, 0];
   if (thick <= 0) { H.light.sky *= 0.35; } // (No air: hardly any sky to light the shade. Chosen: not the airs' law.)
   I.lightOn(H.light, noon, 1, I.sunOn(d.sun[2]), flat);
@@ -30,7 +30,7 @@ function lay(d, page, o = {}) {
     if (page === 'ground') {
       far = src[p + 9]; high = src[p + 10]; a = src[p + 11];
       if (w === 12) { const t = smooth((far - 300) / 2700), ink = o.body ?? matters.WATER; for (let c = 0; c < 3; c += 1) F[c] = lerp(src[p + 6 + c] + ink[c] * src[p + 1 + c], (o.farWater ?? kinds.FRESH)[c] * flat[c], t); }
-      else { let ink = matters[I.MATTERS[w]], full = false; if (o.woods) { const k = d.map.at[i * 14]; if ((k === 4 || k === 5) && Math.abs(d.map.at[i * 14 + 4] / far - 1) < 0.03) { ink = matters[k === 4 ? 'NEEDLES' : 'LEAF']; full = true; } else if (k === 8 && Math.abs(d.map.at[i * 14 + 4] / far - 1) < 0.03) { ink = kinds.ROCK; full = true; } } I.lightOn(H.light, noon, src[p + 4], src[p + 5], F); for (let c = 0; c < 3; c += 1) F[c] *= ink[c] * (full ? 1 : src[p + 1 + c]); }
+      else { let ink = matters[I.MATTERS[w]], full = false; if (o.woods) { const told = d.ground.told, k = told ? told[i] : Math.abs(d.map.at[i * 14 + 4] / far - 1) < 0.03 ? d.map.at[i * 14] : -1; if (k === 4 || k === 5) { ink = matters[k === 4 ? 'NEEDLES' : 'LEAF']; full = true; } else if (k === 8) { ink = kinds.ROCK; full = true; } } I.lightOn(H.light, noon, src[p + 4], src[p + 5], F); for (let c = 0; c < 3; c += 1) F[c] *= ink[c] * (full ? 1 : src[p + 1 + c]); }
     } else {
       far = src[p + 4]; high = src[p + 5]; a = src[p + 6]; let ink = kinds[KIND[w]]; if (w === 3 && src[p + 8] >= 0 && !o.plainMeadow) ink = I.meadowOf(T, src, p + 8, MIXED);
       I.lightOn(H.light, noon, I.skyOn(src[p + 2]), I.sunOn(src[p + 1]), F); for (let c = 0; c < 3; c += 1) F[c] *= ink[c];
