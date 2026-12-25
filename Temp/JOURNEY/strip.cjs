@@ -30,7 +30,7 @@ async function sheets(name, tiles, tw, th, across, rows) {
   const olds = new Map(before === null ? [] : fs.readdirSync(path.join(before, 'stills')).map((f) => [f.replace(/^\d{3}-(?=[a-z])/, '').replace(/\.webp$/, ''), path.join(before, 'stills', f)])), ids = new Set();
   // (`hush` is an order to a helper and never answered: ride 3 took it for a question at a few stills.)
   for (const s of all) if (/^helpers: hush( \+ hush)*$/.test(s.late ?? '')) s.late = '';
-  const rows = ['roll\tstretch\tdistance\tlit\tchanges\tcounted\tmark\twaited\tmissing\tmoves\tstand'], tiles = [];
+  const rows = ['roll\tstretch\tdistance\tlit\tchanges\tcounted\tmark\twaited\tmissing\tmoves\tstand\tmemory'], tiles = [];
   for (const s of all) s.cells = await raw(path.join(from, s.part, s.file));
   for (const [i, s] of all.entries()) {
     const next = all[i + 1];
@@ -38,7 +38,7 @@ async function sheets(name, tiles, tw, th, across, rows) {
     s.goes = next === undefined ? null : differ(s.cells, next.cells);
     const one = next !== undefined && next.part === s.part && next.roll - s.roll === 1 && next.cut === '';
     s.counted = [s.cut, s.lit < 3 ? 'black' : '', s.late ? 'LATE' : '', one && s.goes < 2 ? 'same' : ''].filter(Boolean).join(' ');
-    rows.push([i, s.leg === 'out' ? `out: ${s.stretch}` : s.stretch, s.far, s.lit.toFixed(1), s.goes === null ? '' : s.goes.toFixed(1), s.counted, '', s.waited === undefined ? '' : (s.waited / 1000).toFixed(1), s.late ?? '', s.moves ?? '', s.now?.web?.stand ? JSON.stringify(s.now.web.stand, (k, v) => (typeof v === 'number' ? Number(v.toPrecision(8)) : v)) : ''].join('\t'));
+    rows.push([i, s.leg === 'out' ? `out: ${s.stretch}` : s.stretch, s.far, s.lit.toFixed(1), s.goes === null ? '' : s.goes.toFixed(1), s.counted, '', s.waited === undefined ? '' : (s.waited / 1000).toFixed(1), s.late ?? '', s.moves ?? '', s.now?.web?.stand ? JSON.stringify(s.now.web.stand, (k, v) => (typeof v === 'number' ? Number(v.toPrecision(8)) : v)) : '', s.mb ?? ''].join('\t'));
     fs.copyFileSync(path.join(from, s.part, s.file), path.join(to, STILLS, `${String(i).padStart(3, '0')}-${s.id}.webp`));
     const red = s.cut !== '';
     tiles.push([

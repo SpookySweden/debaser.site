@@ -295,7 +295,9 @@ async function ride(part) {
       const { waited, late, seen } = await made(stills.length === 0 ? 240_000 : 60_000); // (the first one: the page is still starting)
       const now = await look(), [stretch, far] = await where(now), { px, moves } = seen ?? (await twice()), file = `${part}-${String(stills.length).padStart(3, '0')}.webp`;
       await sharp(px, { raw: { width: W, height: H, channels: 4 } }).webp({ lossless: true }).toFile(path.join(out, file));
-      stills.push({ file, part, leg, roll, stretch, far, cut, late, waited, moves, now: { ...now, sky: now.sky && { ...now.sky, tick: undefined } } });
+      // (The page's memory, the largest tab on this machine, at every tenth still: one ride at a time, or it is another's.)
+      const mb = stills.length % 10 !== 0 ? undefined : Math.max(0, ...execFileSync('ps', ['-eo', 'rss,args'], { encoding: 'utf8', maxBuffer: 1e8 }).split('\n').filter((l) => l.includes('--type=renderer')).map((l) => Math.round(parseInt(l, 10) / 1000)));
+      stills.push({ file, part, mb, leg, roll, stretch, far, cut, late, waited, moves, now: { ...now, sky: now.sky && { ...now.sky, tick: undefined } } });
       cut = '';
       log(`${file} roll ${roll} ${stretch} | ${far} | ${(waited / 1000).toFixed(1)} s${late ? ` LATE: ${late}` : ''} | moves ${stills.at(-1).moves}`);
       save();
