@@ -2,7 +2,7 @@
 // ms a picture (step and drawing): the middle / one in twenty / the worst. The air comes from a real helper thread first, and how long that took is said.
 'use strict';
 setTimeout(() => process.exit(3), 170_000).unref();
-const fs = require('node:fs'), path = require('node:path'), { pack, ROOT } = require('../hearth/pack.cjs'), { chromium } = require('playwright');
+const fs = require('node:fs'), path = require('node:path'), { pack, ROOT } = require('../hearth/pack.cjs'), { chromium } = require('playwright'), { put } = require('./real.cjs');
 const [size = '600x323', k = '7', p = '3'] = process.argv.slice(2);
 const css = fs.readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8'), dyes = Object.fromEntries([...css.matchAll(/--dye-([a-z-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]]));
 async function inPage({ dyes, size, k, p, code }) {
@@ -20,9 +20,9 @@ async function inPage({ dyes, size, k, p, code }) {
   const out = [];
   for (let leg = 0; leg < 7; leg += 1) {
     const took = [[], []], roll = [[], []];
-    for (let turn = 0; turn < 3; turn += 1) for (const [n, s] of sides.entries()) for (let i = 0; i < 24; i += 1) { const ms = pic(s); if (i > 3) took[n].push(ms); }
+    for (let turn = 0; turn < 3; turn += 1) for (const [n, s] of sides.entries()) for (let i = 0; i < 24; i += 1) { const ms = pic(s); if (s.on) await new Promise(requestAnimationFrame); if (i > 3) took[n].push(ms); }
     out.push([`rest ${sides[1].state.visit.shown.toFixed(4)}`, took]);
-    for (let r = 0; r < 4; r += 1) for (const [n, s] of sides.entries()) { W.on = s.on; en.action(s.state, 'zoom-in', values, env); for (let i = 0; i < 12; i += 1) { const ms = pic(s); if (i > 1) roll[n].push(ms); } }
+    for (let r = 0; r < 4; r += 1) for (const [n, s] of sides.entries()) { W.on = s.on; en.action(s.state, 'zoom-in', values, env); for (let i = 0; i < 12; i += 1) { const ms = pic(s); if (s.on) await new Promise(requestAnimationFrame); if (i > 1) roll[n].push(ms); } }
     out.push(['  rolling on', roll]);
     await new Promise((r) => setTimeout(r, 5));
   }
@@ -31,7 +31,7 @@ async function inPage({ dyes, size, k, p, code }) {
 (async () => {
   const browser = await chromium.launch(), page = await browser.newPage(); page.on('pageerror', (e) => console.log(String(e)));
   await page.route('**/*', (r) => r.fulfill({ contentType: 'text/html', body: '<canvas></canvas>' })); await page.goto('http://localhost/');
-  const code = pack(ROOT, '__new'); await page.addScriptTag({ content: code });
+  const code = pack(ROOT, '__new'); await put(page, code, '__new');
   const { out, came, late } = await page.evaluate(inPage, { dyes, size, k: +k, p: +p, code: code.replaceAll('window.', 'self.') });
   const all = [[], []], say = (a) => { const s = [...a].sort((x, y) => x - y); return [s[s.length >> 1], s[Math.floor(s.length * 0.95)], s[s.length - 1]].map((v) => v.toFixed(1).padStart(5)).join(' /'); };
   console.log(`Chromium ${browser.version()}, ${size}, HOME ${k} ${p}; its air came ${came === null ? 'NOT AT ALL' : `after ${(came / 1000).toFixed(1)} s`}, ${late} pictures over 50 ms meanwhile\n${''.padEnd(16)}${'today'.padEnd(24)}the way`);
