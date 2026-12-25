@@ -20,10 +20,11 @@ const PLANTS = {
   on: [POSTS, 'export const POSTS = { on: false as boolean };', 'export const POSTS = { get on() { return true; }, set on(v: boolean) { void v; } };', '1'],
   rolling: [MAP, '  const stands = moved < STILL && post.glide === null && !post.rolled &&', '  const stands =', '2'],
   onway: [MAP, 'Math.abs(rollsOff(galaxy, kind)) <= POST.rolls + 0.05 && allIn(galaxy, kind, c);\n  post.stands', 'true;\n  post.stands', '2'],
+  carried: [MAP, 'Math.abs(Math.log(to / visit.shown)) > Math.log(POST.step) * (POST.rolls + 0.3)', 'false', '2'],
   mirrored: [MAP, "names.push({ id: `sun-${k}`, text: s.name, kind: 'sun', star: k, x: p.x,", "names.push({ id: `sun-${k}`, text: s.name, kind: 'sun', star: k, x: w - p.x,", '3'],
   heaped: ['post-names.ts', '    if (out.some((o) =>', '    if (false && out.some((o) =>', '3'],
   crossed: ['post-names.ts', 'const { heart, lines = [] } = says;', 'const { heart } = says; const lines: number[] = [];', '3'],
-  another: [POSTS, '  const low = (visit.low ??= {', '  if (visit.zoom > visit.shown * 1.0005) return own;\n  const low = (visit.low ??= {', '4'],
+  another: [POSTS, '  const low = (visit.low ??= begun(', '  if (visit.zoom > visit.shown * 1.0005) return own;\n  const low = (visit.low ??= begun(', '4'],
   sheets: [HAZE, 'LOOK.until], 34);', '[0.05, 0.15, 0.35, 0.8, 9].findLast((v) => v <= LOOK.until) ?? 0.01], 34);', '5'],
   black: [HAZE, 'old: [0.27, 0.12] as Two', 'old: [0.27, 0] as Two', '5'],
   unturned: ['cyclical/road.ts', '  turnFrom(camera, rayOf(camera, w, h, wantX, wantY),', '  if (visit.low === undefined) turnFrom(camera, rayOf(camera, w, h, wantX, wantY),', '6'],
@@ -62,6 +63,10 @@ const test = {
     // A rest within two rolls of it, coming: the bed takes one there; leaving it, not.
     for (let n = 0; n < 30 && me.far() < 1.9; n += 1) me.roll(-1, 16); me.roll(-1, 30); for (let n = 0; n < 2; n += 1) me.roll(1, 16); rest(me, 200); const far = me.far(); assert.ok(Math.abs(far - me.P.POST.at) < 0.03, `the bed leaves one ${far.toFixed(2)} off`); assert.equal(now().suns, 1);
     me.roll(1, 30); rest(me, 120); assert.ok(me.far() < me.P.POST.at / 1.1, 'one roll away from the post is taken back');
+    // Beside a sun at the rim, just out of it: within two rolls of the post by the galaxy's middle, but not by the hand's: nobody is carried off from there.
+    { const rim = open({ nth: 3, plants }), v = rim.g.visit, out = (n) => Math.abs(Math.hypot(rim.g.systems[n].x, rim.g.systems[n].z) / rim.R - 0.97), k = rim.g.systems.reduce((b, _, n) => (out(n) < out(b) ? n : b), 0), q = rim.g.systems[k], off = () => { const c = rim.cam(); return Math.hypot(q.x - c.x, q.y - c.y, q.z - c.z) / rim.R; };
+      for (const it of ['spot', 'heart', 'low', 'off', 'trail', 'twist', 'held']) delete v[it]; Object.assign(v, { system: k, yaw: Math.atan2(-q.x, -q.z), pitch: -0.28, arrive: 1, zoom: 5000, shown: 5000 }); rim.g.outer.slip = 0; for (let n = 0; n < 4; n += 1) rim.step();
+      for (let n = 0; n < 24 && off() < 0.085; n += 1) rim.roll(-1, 12); rim.roll(1, 20); const [was, from] = [off(), rim.far()]; assert.ok(was > 0.05 && was < 0.12 && from > 1, `beside no sun at the rim: ${was.toFixed(2)}, ${from.toFixed(2)}`); for (let n = 0; n < 150 && rim.state.rung === 'galaxy'; n += 1) rim.step(); assert.ok(rim.state.rung === 'galaxy' && off() < was * 1.3, `the bed carries one off from beside a sun at the rim, from ${was.toFixed(2)} radii to ${off().toFixed(2)}`); }
     // Pointing at its very middle all the way in, as nearly everybody does: the road follows the heart itself then.
     const mid = open({ nth: 3, plants, post: 4 }), N = mid.L(MAP); for (let k = 0; k < 40; k += 1) mid.step(); for (let k = 0; k < 12 && mid.far() > 1.9; k += 1) { const [x, y] = cellOf(mid.cam(), { x: 0, y: 0, z: 0 }, 384, 216); mid.point(x, y); mid.roll(1, 70); } rest(mid, 220); assert.ok(mid.g.visit.heart !== undefined, 'the middle pointed at, the heart is not followed'); assert.equal(N.mapNow(mid.g).suns, 1, 'pointing at the middle, no map comes');
     // Motion off.
