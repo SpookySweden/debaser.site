@@ -143,17 +143,19 @@ export function unrolled(run: Run, place: V3, reach: number): Run {
   const r3 = r * r * r * 4;
   const box = [W, H, D];
   const per = box.map((v) => Math.round(v / d / r));
+  // (Two blocks to every side where it is only half as wide: a ball reaches farther than one.)
+  const sides = Array.from({ length: 75 }, (_, c) => [(c % 3) - 1, (Math.floor(c / 3) % 5) - 2, Math.floor(c / 15) - 2]);
   const some: number[] = [];
-  for (let i = 0; i < q.length / 3; i += 1) for (let c = 0; c < 27; c += 1) {
-    const s = [(c % 3) - 1, (Math.floor(c / 3) % 3) - 1, Math.floor(c / 9) - 1];
+  for (let i = 0; i < q.length / 3; i += 1) for (let c = 0; c < 75; c += 1) {
+    const s = sides[c];
     const off = s.map((v, k) => dots[i * r3 + k] + middle[k] + v * box[k] - place[k]);
-    if (off[0] * off[0] + off[1] * off[1] + off[2] * off[2] < reach * reach) some.push(i * 27 + c);
+    if (off[0] * off[0] + off[1] * off[1] + off[2] * off[2] < reach * reach) some.push(i * 75 + c);
   }
   const q2 = new Int32Array(some.length * 3);
   const [a, b] = [new Float32Array(some.length * r3), new Float32Array(some.length * r3)];
   some.forEach((v, j) => {
-    const i = Math.floor(v / 27);
-    const s = [((v % 27) % 3) - 1, (Math.floor((v % 27) / 3) % 3) - 1, Math.floor((v % 27) / 9) - 1];
+    const i = Math.floor(v / 75);
+    const s = sides[v % 75];
     for (let k = 0; k < 3; k += 1) q2[j * 3 + k] = q[i * 3 + k] + s[k] * per[k];
     for (let o = 0; o < r3; o += 1) {
       const by = o % 4 === 3 ? 0 : s[o % 4] * box[o % 4] + middle[o % 4] - place[o % 4];

@@ -12,14 +12,14 @@ import { floats, KEEPS, newWeaveRoom, PARTS, put, putWhole, type WeaveRoom, type
  * `comes`: between which depths the many faint galaxies come up after the few bright ones.
  * `sets`: past a depth by so much the finer leaves set out from it, and by so much they have arrived: not before their ball nearly fills the picture, or it would be a window in the middle.
  */
-export const THROW = { half: 0.2, most: 0.5, haze: 60, about: 4, slices: 8, shine: [0, 0, 0, 0.45, 0.45, 1.3, 1.3], comes: [3.8, 4.2], few: 10, least: 0.004, sets: [0.5, 1.05] };
+export const THROW = { half: 0.2, /** A leaf seen from so much nearer than its parts were cut for is drawn from its dots. */ afresh: 1.6, most: 0.5, haze: 60, about: 4, slices: 8, shine: [0, 0, 0, 0.45, 0.45, 1.3, 1.3], comes: [3.8, 4.2], few: 10, least: 0.004, sets: [0.5, 1.05] };
 /** How far the leaves of depth `k` have gone to their own places, seen from `depth`. */
 export function goneAt(depth: number, k: number): number {
   const t = Math.max(0, Math.min(1, (depth - (k - 1 + THROW.sets[0])) / (THROW.sets[1] - THROW.sets[0])));
   return t * t * (3 - 2 * t);
 }
 
-type HeldLeaf = { rank: number; stands: number; step: number; way: number; number: number; middle: V3; begins: readonly [number, number]; count: number; first: number; balls: number; parts: number; stars: number; many: number; /** It knows where it comes from. */ joined: boolean; /** Its dots, for finer ones, and which of its squares lies where. */ kept: { at: Int16Array; ids: Int32Array; begins: readonly [number, number]; nx: number; ny: number } | null };
+type HeldLeaf = { rank: number; stands: number; step: number; way: number; number: number; middle: V3; begins: readonly [number, number]; count: number; first: number; balls: number; parts: number; stars: number; many: number; /** Its dots in the kernel, once it is drawn from them (0: not yet), and which of its squares lies where. */ dots: number; ids: number; /** It knows where it comes from. */ joined: boolean; /** Its dots, for finer ones, and which of its squares lies where. */ kept: { at: Int16Array; ids: Int32Array; begins: readonly [number, number]; nx: number; ny: number } | null };
 /** A patch's leaves as the helper of the pictures holds them, in a kernel of their own. `wide`: its picture's width (map widths). */
 export type Held = { room: WeaveRoom; leaves: HeldLeaf[]; wide: number; /** How far each way has come (`rankOf` in `web-leaves.ts`): -1 nothing yet. */ stage: [number, number, number] };
 export const holdNone = (wide: number): Held => ({ room: newWeaveRoom(64), leaves: [], wide, stage: [-1, -1, -1] });
@@ -37,7 +37,7 @@ export function holdLeaf({ room, leaves }: Held, { rank, stands, step, way, numb
     for (let i = 0; i < blocks.length; i += 2) ids[(blocks[i + 1] - begins[1]) * nx + blocks[i] - begins[0]] = i / 2;
     known = { at: kept, ids, begins, nx, ny };
   }
-  leaves.push({ rank, stands, step, way, number, middle, begins, count, many: stars.length / 8, first: putWhole(room, first), balls: put(room, balls), parts: p, stars: put(room, stars), joined: false, kept: known });
+  leaves.push({ rank, stands, step, way, number, middle, begins, count, many: stars.length / 8, first: putWhole(room, first), balls: put(room, balls), parts: p, stars: put(room, stars), dots: 0, ids: 0, joined: false, kept: known });
 }
 /** The leaves of a patch told where they come from, as far as the coarser patch has theirs (`web-weave.ts`): so on the way from depth to depth nothing is there twice. */
 export function join({ room, leaves, wide }: Held, before: Held): void {
@@ -83,10 +83,16 @@ export function halfOf(zoom: number, gone: number): number {
 /** Once a picture and patch: its leaves thrown, ADDED to `sliced` (`slicesOf`): so two patches of one picture lie in the same slices. `gone`: how far its parts have gone from the depth before to their own places. */
 export function throwWoven({ room, leaves, wide: P, stage }: Held, into: { room: WeaveRoom; at: number }, piece: Pick<Piece, 'at' | 'ball' | 'middle'>, view: View, gone: number, shares: readonly number[], /** The slices reach so far (picture widths). */ reaches = 2 * THROW.half): void {
   const { run, take } = room;
-  const start = room.mark();
   const { w, h, right, down, ahead, lens, size, depth } = view;
   const width = 2 * lens * size;
   const zoom = P / width;
+  const again = (zoom * w) / PARTS.cells > THROW.afresh;
+  if (again) for (const leaf of leaves) if (leaf.dots === 0 && leaf.kept !== null) {
+    leaf.dots = take(leaf.kept.at.byteLength + 16);
+    new Int16Array(room.memory.buffer, leaf.dots, leaf.kept.at.length).set(leaf.kept.at);
+    leaf.ids = putWhole(room, leaf.kept.ids);
+  }
+  const start = room.mark();
   const off = (v: V3 | readonly number[]): number => -(v[0] * piece.at[0] + v[1] * piece.at[1] + v[2] * piece.at[2]) / width;
   const e = take(112);
   const { slices } = THROW;
@@ -115,7 +121,9 @@ export function throwWoven({ room, leaves, wide: P, stage }: Held, into: { room:
     const half = halfOf(zoom * more, went);
     const gain = (zoom * zoom * zoom * stands) / LEAF.per / (3 * half);
     floats(room).set([...right.map((v) => v * zoom), off(right), ...down.map((v) => v * zoom), off(down), ...ahead.map((v) => v * zoom), off(ahead) - size / width, size / width, w / 2, h / 2, w, half, gain * share, piece.ball / P, slices, went, soft, ...piece.middle.map((v) => v / P), reaches], e / 4);
-    run.glided(leaf.parts, leaf.count, leaf.first, leaf.balls, boxes * boxes * boxes, reach, e, w, h, lit);
+    // (Much nearer than it was cut for it is drawn afresh, from its dots.)
+    if (again && leaf.kept !== null && leaf.dots > 0) run.afresh(leaf.dots, leaf.ids, leaf.kept.nx, leaf.kept.ny, KEEPS, (leaf.step * leaf.step * leaf.stands) / (LEAF.dots * LEAF.dots), e, w, h, lit);
+    else run.glided(leaf.parts, leaf.count, leaf.first, leaf.balls, boxes * boxes * boxes, reach, e, w, h, lit);
     if (leaf.many > 0 && shine > 0) run.starred(leaf.stars, leaf.many, e, shine * share * thin, upto, w, h, lit);
   }
   if (!own) {

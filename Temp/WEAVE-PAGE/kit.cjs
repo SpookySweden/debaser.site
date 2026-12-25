@@ -17,7 +17,7 @@ function chain(minute = 27) {
 }
 /** All leaves of one way at a place and depth, gathered. `places`: one to a depth, from the first on. */
 function sheets(places, depth, way, minute = 27, say = null) {
-  return kept('sheets', [...ZOOM, 'web-leaves.ts'], [places.slice(0, depth), depth, way, minute, SEWN, crypto.createHash('sha1').update(WEAVE_TS).digest('hex')], () => {
+  return kept('sheets', [...ZOOM, 'web-leaves.ts'], [places.slice(0, depth), depth, way, minute, SEWN, depth === 1 ? 2 : 0, crypto.createHash('sha1').update(WEAVE_TS).digest('hex')], () => {
     const Z = L('web-zoom.ts'), W = L('web-weave.ts'), V = L('web-leaves.ts'); Z.FLOWS.on = true; const c = chainNow(minute), t0 = performance.now(), runs = c.runs(places, depth), t1 = performance.now(), wide = 4 ** (1 - depth), middle = places[depth - 1];
     const ground = { law: c.law, near: runs[depth], far: runs[Math.max(1, depth - 1)], gs: c.gs, middle, wide, depth }, list = V.leavesOf(depth === 1 ? L('web-hairs.ts').unrolled(runs[1], middle, 0.7) : runs[depth], depth, wide, way), room = (rooms.gather ??= W.newWeaveRoom(512)), out = []; for (const leaf of list) out.push(W.gather(room, ground, leaf));
     const ms = out.reduce((a, o) => a + o.ms, 0), dots = out.reduce((a, o) => a + o.dots, 0); say?.(`depth ${depth}, way ${way}: ${list.length} leaves, ${(dots / 1e6).toFixed(1)} million dots, gathered in ${(ms / 1000).toFixed(1)} s; the runs ${((t1 - t0) / 1000).toFixed(1)} s`); return { sheets: out, wide, says: { leaves: list.length, dots, ms } };
@@ -25,7 +25,7 @@ function sheets(places, depth, way, minute = 27, say = null) {
 }
 /** And cut. */
 function woven(places, depth, way, minute = 27, say = null) {
-  return kept('woven', WOVE, [places.slice(0, depth), depth, way, minute, SEWN, CUT], () => {
+  return kept('woven', WOVE, [places.slice(0, depth), depth, way, minute, SEWN, CUT, 'afresh', ...(depth === 1 ? [2] : [])], () => {
     const W = L('web-weave.ts'), g = sheets(places, depth, way, minute, say), room = (rooms.gather ??= W.newWeaveRoom(512)), t = performance.now(), out = g.sheets.map((s) => W.partsOf(room, s, g.sheets.length));
     say?.(`  cut in ${((performance.now() - t) / 1000).toFixed(2)} s: ${(out.reduce((a, o) => a + o.count, 0) / 1e6).toFixed(2)} million parts, ${out.reduce((a, o) => a + o.stars.length / 8, 0)} galaxies`); return { leaves: out, wide: g.wide, says: g.says };
   });
@@ -37,7 +37,7 @@ let caster = null, palette = null;
 /** A picture of what was laid, painted by the page's caster in the inks of a depth. */
 function paint({ lit, far, w1, h1 }, stand, w, h, depth, minute = 27) {
   const C = L('web-cast.ts'), E = L('web-eye.ts'); caster = C.newCaster(); palette ??= engine().palette; const e = E.eyeOf(stand, w, h), px = new Uint32Array(w * h).fill(0xff050703);
-  const over = Object.assign([], { depth, rests: [{ lit, far, w: w1, h: h1, much: 1, by: [0, 0, 1, 1, 0, -w / 2, 0, 1, -h / 2, 0, 0, 0, 1, 1, 0], whole: true, woven: true }] });
+  const over = Object.assign([], { depth, rests: [{ lit, far, w: w1, h: h1, much: 1, by: [0, 0, 1, 1, 0, -w / 2, 0, 1, -h / 2, 0, 0, 0, 1, 1, 0], whole: true, woven: true, least: L('web-still.ts').thinnest(lit) }] });
   caster.paint(px, w, h, 0, e, E.lookOf(stand), { light: 1 }, palette, 0xff050703, minute, 0, over, null); return px;
 }
 /** The eye at a depth about a patch's own middle. */

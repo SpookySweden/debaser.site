@@ -9,7 +9,7 @@ import { tileAt, type Law, type Low, type Room, type Run } from './web-zoom';
  * Three steps: `gather` (dear, once a sheet), `partsOf` (once a sheet: cut into parts of ten bytes, in boxes), `layWoven` (`web-throw.ts`, once a picture: only throws them).
  * The sums are lane A's (`Temp/WEAVE-A/maker.cjs`, `door.cjs`), after lane C's (`Temp/WEAVE-C/cloth.py`).
  */
-type WeaveKernel = Record<'even' | 'rippled' | 'coarse' | 'spans' | 'strip' | 'eased' | 'waves' | 'weighs' | 'told' | 'moved' | 'loose' | 'cut' | 'seated' | 'joined' | 'joinedstars' | 'glided' | 'sliced' | 'hazed' | 'starred', (...a: number[]) => number>;
+type WeaveKernel = Record<'even' | 'rippled' | 'coarse' | 'spans' | 'strip' | 'eased' | 'waves' | 'weighs' | 'told' | 'moved' | 'loose' | 'cut' | 'seated' | 'afresh' | 'joined' | 'joinedstars' | 'glided' | 'sliced' | 'hazed' | 'starred', (...a: number[]) => number>;
 /** `stays`: what lies in it from one sheet to the next: the ripples, and room for the web's flow with the bricks last put there. */
 export type WeaveRoom = Omit<Room, 'run'> & { run: WeaveKernel; stays: { tiles: Map<Float32Array, number>; flow: { at: number; bricks: Int32Array } | null } };
 let code: WebAssembly.Module | null = null;
@@ -248,10 +248,13 @@ const comesFrom = (number: number): readonly [number, number] => {
   const m = Math.floor((number + 1) / 4);
   return [m, number + 1 - 4 * m];
 };
-/** A sheet's dots in sixteen bits, for the finer ones that set out from it. */
-function keptOf({ at }: Sheet): Int16Array {
-  const out = new Int16Array((at.length / 4) * 3);
-  for (let i = 0, o = 0; i < at.length; i += 4, o += 3) for (let c = 0; c < 3; c += 1) out[o + c] = Math.max(-32767, Math.min(32767, Math.round(at[i + c] * KEEPS)));
+/** A sheet's dots in sixteen bits, for the finer ones that set out from it, and to be drawn afresh from nearer: place, and heat by its logarithm (256 to a doubling, from -64; map widths). */
+function keptOf({ at, wide }: Sheet): Int16Array {
+  const out = new Int16Array(at.length);
+  for (let i = 0; i < at.length; i += 4) {
+    for (let c = 0; c < 3; c += 1) out[i + c] = Math.max(-32767, Math.min(32767, Math.round(at[i + c] * KEEPS)));
+    out[i + 3] = Math.max(-32767, Math.min(32767, Math.round((Math.log2(at[i + 3] * wide * wide + 1e-18) + 64) * 256) - 16384));
+  }
   return out;
 }
 /** The first of a leaf's squares, along and across. */
@@ -372,7 +375,7 @@ export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9): Woven {
   const out = take((count + 8) * 16);
   run.seated(parts, where, count, all, reach, first, out, balls);
   const { buffer } = room.memory;
-  const made: Woven = { rank: rankOf(number, stands), stands, step, depth, way, number, middle: sheet.middle, wide, blocks: which, begins, kept: depth < 5 ? keptOf(sheet) : null, count, first: new Int32Array(buffer, first, all + 1).slice(), balls: new Float32Array(buffer, balls, all * 8).slice(), parts: new Uint16Array(buffer, out, ((count + 7) & ~3) * 8).slice(), stars: starsOf(sheet) };
+  const made: Woven = { rank: rankOf(number, stands), stands, step, depth, way, number, middle: sheet.middle, wide, blocks: which, begins, kept: keptOf(sheet), count, first: new Int32Array(buffer, first, all + 1).slice(), balls: new Float32Array(buffer, balls, all * 8).slice(), parts: new Uint16Array(buffer, out, ((count + 7) & ~3) * 8).slice(), stars: starsOf(sheet) };
   room.back(start);
   return made;
 }
