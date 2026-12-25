@@ -274,7 +274,7 @@ const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-NUDGE, 0], Arrow
 type Place = { x: number; y: number; w: number; h: number };
 
 /** A key held and dragged, or moved with the arrows: the box's title and its corner. */
-function DragKey({ from, place, onDrag, onPlace, onLift, ...key }: ComponentProps<'button'> & {
+function DragKey({ from, place, onDrag, onPlace, onLift, ...explainProps }: ComponentProps<'button'> & {
   /** Where the box is now. */
   from: Place;
   /** Where it goes, dragged this far. */
@@ -317,7 +317,7 @@ function DragKey({ from, place, onDrag, onPlace, onLift, ...key }: ComponentProp
         event.stopPropagation();
         onPlace(place(from, ...by));
       }}
-      {...key}
+      {...explainProps}
     />
   );
 }

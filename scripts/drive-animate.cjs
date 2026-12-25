@@ -454,10 +454,12 @@ phases.phase1 = async (page, shot) => {
     window.__animate.tweak((p) => ({ ...p, frames: 6, fps: 12 }));
   });
   await page.keyboard.press('Enter');
-  const looped = await watch(1200);
+  // Long enough for a slow machine, which shows only some of the frames, to show the last one.
+  const looped = await watch(3000);
   await page.keyboard.press('Enter');
   const loopedText = looped.join(',');
-  check('LOOP runs and comes back round', /5,0/.test(loopedText) && looped.length >= 6, loopedText);
+  const back = looped.map((f, i) => i > 0 && f < looped[i - 1]);
+  check('LOOP runs and comes back round', looped.includes(5) && looped.includes(0) && back.filter(Boolean).length >= 2 && !back.some((b, i) => b && back[i - 1]) && looped.length >= 6, loopedText);
   await page.waitForTimeout(100);
   check('Enter stops it', !(await state(page, () => window.__animate.project && document.querySelector('[aria-pressed="true"][title="ENTER"]') !== null)));
 

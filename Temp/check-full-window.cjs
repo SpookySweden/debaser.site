@@ -75,7 +75,9 @@ assert.ok(site.includes('foldedOnThisPage={fill || snug}'), "only a page's own f
 // stands just before it (Temp/check-hide-window.cjs).
 // Changed on purpose 2026-12-17 (Luke: "a lot less jarring and placed more reasonably, make them symbols too"): window keys in the
 // window's own corner, no longer bracket words at the end of the tabs. Still one set of keys for both states.
-assert.match(site, /data-site-window="keys"[\s\S]*<WindowKeys>\s*\{fill \? null : \(\s*<>\s*<HideWindowKey \/>\s*<FullWindowKey on=\{chosen\} \/>\s*<\/>\s*\)\}\s*<SiteFullscreenKey \/>\s*<\/WindowKeys>/, 'one set of keys, HIDE, FILL, FULLSCREEN');
+assert.match(site, /data-site-window="keys"[\s\S]*<WindowKeys>\s*\{fill \? null : \(\s*<>\s*<HideWindowKey \/>\s*<FullWindowKey on=\{chosen\} \/>\s*<\/>\s*\)\}\s*\{screenKey \?\? <SiteFullscreenKey \/>\}\s*<\/WindowKeys>/, 'one set of keys, HIDE, FILL, FULLSCREEN');
+// The third is a page's own where it has a full screen of its own: ANIMATE only (2026-12-25).
+assert.match(read('app/animate/page.tsx'), /screenKey=\{<AnimateFullKey \/>\}/, "ANIMATE's own FULL SCREEN stands in its place");
 assert.equal((site.match(/<FullWindowKey/g) ?? []).length, 1, 'drawn once, so the cursor stays on it when the window changes size');
 // The mark itself: set and cleared with the choice, and the boot script reads the same key.
 const marks = new Map();
