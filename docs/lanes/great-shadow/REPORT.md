@@ -3,7 +3,7 @@
 **Kept:** beside the newest line no view is worse: the bank with the sun at 32, the valley by day, 3 km and 15 km are the same. **Better:** the bank with the sun at 12, the valley in the last hour, and above all the town: it has the land's shade, one edge runs over its wall instead of a smear, and one sees into the shade: gullies, scree and beds on the dark half, the bank at a low sun; the lit half is warm against a blue shade; and a morning has its mist.
 
 ## What isn't right
-1. **The eye opens to 1.92 and not to 1.6.** With 1.6 the wall stood at 6.6 times and the meadow at 0.23 of its noon, for the wall opposite and the woods hide a part of the sky, which level open shade doesn't know. With 1.92 both of the brief's figures hold. The price: the near slope is lighter than the bar's (0.089 against 0.057). It is one number, `SHADED` in `air-lit.ts`.
+1. **The eye opens to 1.92 and not to 1.6.** With 1.6 the wall stood at 6.6 times and the meadow at 0.23 of its noon, for the wall opposite and the woods hide a part of the sky, which level open shade doesn't know. With 1.92 both of the brief's figures hold. The price: the near slope is lighter than the bar's (0.093 against 0.057). It is one number, `SHADED` in `air-lit.ts`.
 2. **Nothing is timed.** Drawn here by a processor imitating a card. All pushes stand in ONE measuring page, not in a page a push: that file is some 43 MB.
 3. **The town has no trees, grass or stones:** those are made ready at one landing only.
 4. **The sky is still a night's near the horizon.** The site's newest sky is in the bench now (`hour(..., overhead: true)`, by its own `overhead.ts`), and the top of the picture turned bluer. But that mending is for the sky straight overhead; this view shows the lowest 15 degrees, which the site's own law leaves grey when the sun is behind one at 8 degrees. That is the sky's own to mend, not this lane's; without a day's sky the gold stays a tan. All older pictures and the other lanes' keep the sky they had.
@@ -14,7 +14,9 @@
 9. **Far off, a fourth of the shaded places are missed from 3 km, three in ten from 15:** ridges narrower than the 768 m net's samples.
 10. **Mist asks only the hour, the land's wetness and the height.** Nobody tells the drawer yet what the night was like, so every morning over wet land counts as after a clear, still one. `Look.still` (0 to 1) is there for whoever knows the weather.
 11. **The mist is laid on by a quarter of the cells,** so at the horizon its edges have steps of two cells.
-12. **A proof of the ground lane was changed:** LOST in `check-round-ground.cjs` lets the shade come to rest before it takes its first picture, as DOOR does. It had looked from 4,000 m and the next moment from 1.7. It was red over point 4 as I pushed that; I saw it some minutes later.
+12. **Dark crumbs lie on the town's near slope.** They are woods of the land's record, in the line's own picture too; now that one sees into the shade one sees them better.
+13. **For the line's keeper:** the planted fault of SQUARE in `check-round-ground.cjs` doesn't find its words any more; the map changed that line. `node Temp/great-shadow/plants-fit.cjs` says such things of all lanes in a second.
+14. **A proof of the ground lane was changed:** LOST in `check-round-ground.cjs` lets the shade come to rest before it takes its first picture, as DOOR does. It had looked from 4,000 m and the next moment from 1.7. It was red over point 4 as I pushed that; I saw it some minutes later.
 
 ## Point 1: the land's shade without a prepared landing
 - `Far` belongs to the drawer now (`Round.far`), and the near things read the same one. Its frame stands on the middle of the ladder's 12 km square under the eye, so everybody there has the same; near the prepared landing (taken up within 8 km, left after 12) it is the landing's own, as before.
@@ -53,7 +55,7 @@ See `stills/point-2.png`.
 See `stills/point-3.png`.
 
 ## The gold (feedback of 12:46Z, 1)
-The line's own sun ink at 8 degrees is gold already (0.94, 0.80, 0.61). What greyed the wall was point 2: the sky's blue, opened nearly twice, lay on the sunlit half too. Now the eye's opening goes to the light that rules at a place: the sky's in the shade; where the sun falls the sky gets 1.1, and the sun's own light 0.3 of what the sky was spared (`GOLD`, `opened`). Red against blue on the wall: 1.20 in the sun, 0.83 in the shade; without it 1.11. In SEES, with a planted fault. The rock itself is mauve, so it goes tan, not the yellow of the bar's grass.
+The line's own sun ink at 8 degrees is gold already (0.94, 0.80, 0.61). What greyed the wall was point 2: the sky's blue, opened nearly twice, lay on the sunlit half too. Now the eye's opening goes to the light that rules at a place: the sky's in the shade; where the sun falls the sky gets 1.1, and the sun's own light 0.3 of what the sky was spared (`GOLD`, `opened`). Red against blue on the wall: 1.18 in the sun, 0.84 in the shade; without it 1.11. In SEES, with a planted fault. The rock itself is mauve, so it goes tan, not the yellow of the bar's grass.
 Of the other two: the edge came with point 3; the bank isn't lighter than it was.
 
 ## Point 4: the same shade higher up
@@ -85,7 +87,7 @@ See `stills/point-4.png`.
 See `stills/town.png`: the bar, the newest line, this lane whole; and `stills/landing.png`: the views that may not get worse.
 
 ## The line joined
-The dig, the choosing of the land and `main` came in with the line, and the calm meadow after them (0f0eb9703). The shade reads the dug land, and a hole dug where nothing is made ready changes it in the same picture.
+The dig, the choosing of the land and `main` came in with the line, and after them the calm meadow, the land's record, the ball and the map (715a4ea52). Where all of a picture is map, there is neither shade nor mist, by the map's own choice. The shade reads the dug land, and a hole dug where nothing is made ready changes it in the same picture.
 
 ## The cost
 **Nothing is timed.** `Temp/ground-shadows/measure.html` is made anew: a double click, about four minutes, one file. Each push beside the line it was built on, in turns, with the ruler, in four scenes: the bank; 160 m in the last hour; 160 m in a first hour, with mist; 3 km. Told: point 5 may take 1.5 ms with mist and 0.4 without; if it is more, the first thing to give up is a look for each sheet's light.
