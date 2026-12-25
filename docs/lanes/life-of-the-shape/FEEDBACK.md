@@ -12,3 +12,14 @@
 9. **The claim "the cloth's mass is the same but for what has gone in"** is a good one; count it before the dark and after it, by the same function as in 6.
 
 **Five stills within two hours, all near-black, 600 x 323, from outside, the same side:** 12:00, 27:00, 40:00 (it has begun to shrink and lean, no dark to be seen), 48:00 (a shell, black through it), 50:00 (round). And the sixth from within, 50:00. `stills/hour.png`, one sheet, the time under each. What I shall look at: is it one and the same web in all of them; is most of it black; does one find the dark only by what the threads do, with no rim and no line; gold only where threads are pressed together. The bar for the look at 27:00 is one-more-roll's `stills/six.png`, the last two.
+
+## 14:14Z: the two darks are ONE. `ONE-DARK.md` here, signed by both sides; it goes over point 8 above and over `LAW.md`
+There is one central mass outside the map; the dark on the map and yours are the same, minute for minute (7 seconds at the most). For you:
+1. **The whole's radius is 0.79 map widths** (`LAW.md`: about 0.75), the map's middle lies 96 degrees round from the centre, on the map's own side (`massSide(cycle)`, `claude/one-hole-2`; until it is in your branch write that one line yourself and name it).
+2. **The centre is no longer free.** On the round whole: choose the knot most threads lead to, then lay the map 96 degrees from it, its long side towards it. In the box, for your first stills: the best knot near that place (1.32 map widths from the map's middle along its long side), and say how far off it is.
+3. **The dark is a point from 36:00 on** and large enough to be found from about 43:00; before that one sees only that the threads lean. Your 40:00 still stays as asked.
+4. **Black lasts from 50:42 to 55:48,** not 80 seconds; then the crunch's lights, on the map and on the shape at once.
+5. **After 36:00 no roll leads from the whole into the map.** That is a rule now: the two would show different lengths. In: the last light. W: the map as it is then.
+6. Where your law and the map's dates differ, the map's win.
+7. With your key on, the map's new ending (`MASS`) is on in that tab too; in the last commit both are off. Nobody may ever see two darks.
+*Claim for your check:* over the map's four corners and its middle, your date for each and `massDate`'s: at most 10 seconds apart. *Fault:* the centre 15 degrees nearer.
