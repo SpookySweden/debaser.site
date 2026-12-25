@@ -94,7 +94,7 @@ function waysOf(band: Making, from: number, end: number): void {
     band.old[way] = old;
     band.veil[way] = veil;
     band.dim[way] = dim * hides;
-    band.young[way] = Math.min(1, young / Math.max(1e-9, old) / 0.4);
+    band.young[way] = Math.min(1, young / Math.max(1e-9, old) / 0.16);
   }
 }
 /** A grain's own numbers, the same everywhere: 0 to 1. */
