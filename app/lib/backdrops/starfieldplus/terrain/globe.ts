@@ -54,7 +54,7 @@ import { LAND } from '../../fly-the-land';
 import { GROWN as BEDS } from './grown/bedded';
 import { GROWN, growFor, landAwaited } from './grown/switch';
 import { strongAt } from './grown/thirst';
-import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, bakeUnseen, faceOf, finest, landTurns, makeWorldTiles, practiceTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
+import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, bakeUnseen, faceOf, facePoint, finest, landTurns, makeWorldTiles, practiceTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
 const STEPS = TILE - 1;
 
@@ -1209,20 +1209,69 @@ const STORM_DARK = 0.42;
  * The frozen sea's tones: dark, shade, ONE STEP BETWEEN, light (its lit tone lay so near the light one that only the ring between them showed). Their borders are torn: the light is asked for a little beside the place,
  * by patches fixed to the ground, never by the screen's cells; the finer ones come in as the ground comes near. Null: as it was.
  */
-let ICE_TEAR: Noise | null = null;
-/** How far beside the place (radians, times the patch's own size), how much of that the next finer patch has, and the coarsest (waves round a radian). */
-const ICE_TORN = 0.3;
+let ICE_TEAR: IceTear | null = null;
+/** How far beside the place (in the sea's own tones, times the patch's size), how much of that the next finer patch has, the coarsest patch (waves round a radian) and how many times finer the next. */
+const ICE_TORN = 0.72;
 const ICE_FALL = 1.6;
 const ICE_FROM = 5;
-const iceTorn = (n: Noise, x: number, y: number, z: number, fp: number): number => {
-  let sum = 0;
-  let amp = ICE_TORN / ICE_FROM;
-  for (let f = ICE_FROM; f * fp < 0.32; f *= 2.1) {
-    const k = f * fp * 6.25;
-    sum += amp * (k < 1 ? 1 : 2 - k) * snoise(n, x * f, y * f, z * f);
+const ICE_FINER = 2.1;
+/**
+ * SPEED. The two coarsest patches stand still on the ground, so each is worked out once at the crossings of a net (ICE_NET steps along each of a cube's six faces) when somebody first looks there, and read between them from
+ * then on. The finer ones are asked for only where they can still bring the place over a border between two tones. (Three and four looks into the noise for every sample cost 1.6 to 1.9 ms from afar.)
+ */
+const ICE_NET = 64;
+type IceTear = { noise: Noise; net: Float32Array };
+const iceNets = new WeakMap<Noise, IceTear>();
+const iceTearOf = (noise: Noise): IceTear => {
+  let t = iceNets.get(noise);
+  if (t === undefined) iceNets.set(noise, (t = { noise, net: new Float32Array(6 * (ICE_NET + 1) * (ICE_NET + 1) * 2).fill(NaN) }));
+  return t;
+};
+const ICE_AT = new Float64Array(3);
+const iceCrossing = (t: IceTear, o: number, face: number, i: number, j: number): void => {
+  facePoint(face, -1 + (2 * i) / ICE_NET, -1 + (2 * j) / ICE_NET, ICE_AT);
+  const f = ICE_FROM * ICE_FINER;
+  t.net[o] = snoise(t.noise, ICE_AT[0] * ICE_FROM, ICE_AT[1] * ICE_FROM, ICE_AT[2] * ICE_FROM);
+  t.net[o + 1] = snoise(t.noise, ICE_AT[0] * f, ICE_AT[1] * f, ICE_AT[2] * f);
+};
+/** How much of a patch of `f` waves is shown where a cell covers `fp` radians: all while it is over six cells wide, none under three. */
+const icePart = (f: number, fp: number): number => {
+  const k = f * fp * 6.25;
+  return k <= 1 ? 1 : k >= 2 ? 0 : 2 - k;
+};
+/** The sea's tone `tv` at a place (its point, and where that is on its cube's face), asked for a little beside it. */
+const iceTorn = (tv: number, t: IceTear, face: number, a: number, b: number, x: number, y: number, z: number, fp: number): number => {
+  const one = (ICE_TORN / ICE_FROM) * icePart(ICE_FROM, fp);
+  // (So light or so dark that no patch reaches a border.)
+  if (one <= 0 || tv > 2.3 + (ICE_TORN / ICE_FROM) * 2.7 || tv < 1 - (ICE_TORN / ICE_FROM) * 2.7) return tv;
+  const two = (ICE_TORN / ICE_FROM / ICE_FALL) * icePart(ICE_FROM * ICE_FINER, fp);
+  const { net } = t;
+  const u = (a + 1) * (ICE_NET / 2);
+  const v = (b + 1) * (ICE_NET / 2);
+  const i = u <= 0 ? 0 : u >= ICE_NET ? ICE_NET - 1 : u | 0;
+  const j = v <= 0 ? 0 : v >= ICE_NET ? ICE_NET - 1 : v | 0;
+  const o00 = ((face * (ICE_NET + 1) + j) * (ICE_NET + 1) + i) * 2;
+  const o01 = o00 + (ICE_NET + 1) * 2;
+  if (net[o00] !== net[o00]) iceCrossing(t, o00, face, i, j);
+  if (net[o00 + 2] !== net[o00 + 2]) iceCrossing(t, o00 + 2, face, i + 1, j);
+  if (net[o01] !== net[o01]) iceCrossing(t, o01, face, i, j + 1);
+  if (net[o01 + 2] !== net[o01 + 2]) iceCrossing(t, o01 + 2, face, i + 1, j + 1);
+  const w11 = (u - i) * (v - j);
+  const w10 = u - i - w11;
+  const w01 = v - j - w11;
+  const w00 = 1 - w10 - w01 - w11;
+  let at = tv + one * (net[o00] * w00 + net[o00 + 2] * w10 + net[o01] * w01 + net[o01 + 2] * w11) + two * (net[o00 + 1] * w00 + net[o00 + 3] * w10 + net[o01 + 1] * w01 + net[o01 + 3] * w11);
+  let amp = ICE_TORN / ICE_FROM / ICE_FALL / ICE_FALL;
+  for (let f = ICE_FROM * ICE_FINER * ICE_FINER; f * fp < 0.32; f *= ICE_FINER) {
+    // (What this patch and all finer ones can still move it by, and how far the nearest border is.)
+    const part = icePart(f, fp);
+    const left = f * ICE_FINER * fp < 0.32 ? amp * 2.7 : amp * part;
+    const off = at < 1.35 ? at - 1 : at < 2 ? at - 1.7 : at - 2.3;
+    if (off > left || off < -left) break;
+    at += amp * part * snoise(t.noise, x * f, y * f, z * f);
     amp /= ICE_FALL;
   }
-  return sum;
+  return at;
 };
 /** Its tone from the sea's: shade up to 1.7, the step between up to 2.3, from there on light. */
 const iceTone = (tv: number): number => (tv < 1 ? tv : tv < 1.7 ? 1 + (tv - 1) / 0.7 : tv < 2.3 ? 2 + (tv - 1.7) / 0.6 : 3 + tv - 2.3);
@@ -2453,7 +2502,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (SECOND SUNS: the clouds' shadows from the brighter of the two, where that one is up.)
   const main = two ? mainSun() : null;
   const mainK = two ? mainShare() : 0;
-  ICE_TEAR = PALE.ice && eight && !read && v.inks === undefined ? w.hillNoise : null;
+  ICE_TEAR = PALE.ice && eight && !read && v.inks === undefined ? iceTearOf(w.hillNoise) : null;
   const sampleNumbers = { read, hue, sA, sB, sHued, sShade, sTile, eight, GW, SN, x0, y0, cx, cy, r, viaCam, rayOn, camK, focal, skyIn, upX, upY, upZ, dip, Lx, Ly, Lz, heartX, heartY, heartZ, heartOn, rimCan, air, skyS, skyLit, twilight, openSky, spaced, clearOf, sMu, sTv, sCloud, sStorm, sGlint, sPart, sHx, sHy, sQx, sQy, sQz, sH, sBiome, sHit, sSx, sSy, raySky, M, CE, RAY, FA, STEPS, TL, SEA_OF, OFF, lim2, persp, kp, D, ML, wt, frame, clock: v.clock, DS, kRelief, closeIn, crisp, sSteep, sGu, sGv, sUnder, starIn, cliff, GRAIN_PER, grainMap, CRISP_OF: crispOf, Px, Py, Pz, weather, cloudCoarse, deck, deckWhole, deckIn, sDeck, detail, sunLon, drift, thick, hazeK, fogOn, farHaze, skyline, edgeOn, two, twi1, twi2, sSide, sLevel, sLight, main, mainK, honest, moonSide, moonX, moonY, moonZ };
   loosen('sample', sampleNumbers);
   const sampleRow = (gj: number): void => {
@@ -2666,7 +2715,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       if (SEA_OF[biome] === 1) {
         // A SEA: flat, its tone by the sun's height; how near the sun's reflection falls (for its glint).
         tv = 0.7 + mu * (mu > 0 ? 2.4 : 5);
-        if (ICE_TEAR !== null && biome === BIOME.SEA_ICE) tv = iceTone(tv + 2.4 * iceTorn(ICE_TEAR, qx, qy, qz, fp));
+        if (ICE_TEAR !== null && biome === BIOME.SEA_ICE) tv = iceTone(iceTorn(tv, ICE_TEAR, face, a, b, qx, qy, qz, fp));
         // (TERRAIN READABLE: one tone by day, darker only as its sun goes down: a line across open water read as a coast.)
         if (read && (mu > 0.12 || darkens)) tv += (2.2 - tv) * (mu > 0.12 ? 1 : skyS); // (Under air it keeps its day tone: what is left of its light then is the sky's, mirrored in it.)
         if (starIn > 0 && mu < DAY_FROM) {

@@ -29,7 +29,8 @@ const { join, resolve, relative } = require('node:path');
 const { github, waitForRun } = require('./fleet-wait.cjs');
 const { markOf, notes, ownGroup, replaced } = require('./fleet-forgotten.cjs');
 const { apart, order, pack } = require('./fleet-pack.cjs');
-const { whose, why } = require('./fleet-main.cjs');
+const { testedNothing, whose, why } = require('./fleet-main.cjs');
+const CLAIMS = require('./claims.cjs');
 const { readPlan, spreadWithin } = require('./fleet-spread.cjs');
 const { fill } = require('./fleet-index.cjs');
 
@@ -200,13 +201,15 @@ async function askMain(reds) {
     if (job?.conclusion === 'success') said.set(name, { ok: true });
     else if (job?.conclusion === 'failure') said.set(name, { ok: false, text: (await gh.ask(`actions/jobs/${job.id}/logs`, { text: true }) || '').replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, '').replace(/\u001b\[[\d;]*m/g, '') });
   }
-  const { main, mine, other, unsure } = whose(new Map([...reds].filter(([name]) => there.includes(name))), said);
-  mine.push(...names.filter((name) => !there.includes(name)));
+  const { main, mine, other, unsure, nothing: broke, nothingThere } = whose(new Map([...reds].filter(([name]) => there.includes(name))), said);
+  mine.push(...names.filter((name) => !there.includes(name) && !testedNothing(reds.get(name))));
+  if (broke.length) console.log(`fleet: TESTED NOTHING HERE, on main it does: this work broke the test itself: ${broke.join(', ')}`);
+  if (nothingThere.length) console.log(`fleet: TESTED NOTHING, HERE AND ON MAIN: not "red as on main" but a broken test that somebody must mend: ${nothingThere.join(', ')}  ${run.html_url}`);
   if (main.length) console.log(`fleet: RED ON MAIN TOO, in the same words, not yours: ${main.join(', ')}  ${run.html_url}`);
   if (mine.length) console.log(`fleet: RED ONLY HERE, yours (or by chance: run it once more alone): ${mine.join(', ')}`);
   if (other.length) console.log(`fleet: RED ON MAIN AS WELL, BUT FOR ANOTHER REASON, OR ITS LINE NAMES NONE: compare the logs yourself: ${other.join(', ')}  ${run.html_url}`);
   if (unsure.length) console.log(`fleet: main did not get to: ${unsure.join(', ')}`);
-  if (main.length && !mine.length && !other.length && !unsure.length && bad === redJobs) console.log('fleet: NONE OF THE RED CHECKS IS YOURS');
+  if (main.length && !mine.length && !other.length && !unsure.length && !broke.length && !nothingThere.length && bad === redJobs) console.log('fleet: NONE OF THE RED CHECKS IS YOURS');
 }
 
 (async () => {
@@ -222,6 +225,9 @@ const out = join(ROOT, 'Temp', 'fleet', branch.slice(6));
 mkdirSync(out, { recursive: true });
 const secs = (job) => Math.round((Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000);
 const took = {};
+/** Test -> how many claims it asked (scripts/claims.cjs), of the green ones. */
+const claims = {};
+const claimsBefore = CLAIMS.table();
 const reds = new Map();
 let asked = 0;
 const heard = new Set();
@@ -245,6 +251,7 @@ function tell({ name: called, text, ok, seconds }, job) {
   for (let n = 2; existsSync(file); n += 1) file = file.replace(/(-\d+)?\.log$/, `-${n}.log`);
   writeFileSync(file, text);
   for (const [, name, s] of (text.match(/^TIMES .*$/m)?.[0] ?? '').matchAll(/(check-[\w-]+\.cjs) (\d+)/g)) took[name] = Number(s);
+  Object.assign(claims, CLAIMS.read(text));
   if (!ok && /^FAIL check-/m.test(text)) redJobs += 1;
   if (!ok) for (const [, name] of text.matchAll(/^FAIL (check-[\w-]+\.cjs)/gm)) reds.set(name, why(text, name));
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${called} (${seconds} s${ok ? '' : `, ${job.conclusion}`})${ok ? '' : `  log: ${relative(ROOT, file).replace(/\\/g, '/')}`}`);
@@ -275,12 +282,17 @@ if (flags.includes('--learn') && Object.keys(took).length) {
   try { known = JSON.parse(readFileSync(file, 'utf8')); } catch { /* the first time */ }
   const now = Object.entries({ ...known, ...took }).sort(([a], [b]) => (a < b ? -1 : 1));
   writeFileSync(file, `${JSON.stringify(Object.fromEntries(now), null, 1)}\n`);
+  if (Object.keys(claims).length) writeFileSync(join(__dirname, 'fleet-claims.json'), `${JSON.stringify(CLAIMS.learn(CLAIMS.table(), claims, flags.includes('--fewer-ok')), null, 1)}\n`);
   console.log(`fleet: learned the seconds of ${Object.keys(took).length} checks (scripts/fleet-times.json)`);
 }
 if (real.some((job) => job.conclusion === 'cancelled')) console.log('fleet: CANCELLED jobs say nothing: a newer send of the same took its place, or they took too long');
 sayHome();
 if (flags.includes('--pack')) console.log('fleet: steps shared their computers: times in these logs do not count');
-console.log(`fleet: ${asked - bad} of ${asked} passed in ${Math.round((Date.now() - began) / 1000)} s  ${run.html_url}`);
+const against = Object.keys(claims).length ? CLAIMS.compare(claims, claimsBefore) : null;
+const empty = [...reds].filter(([, reason]) => testedNothing(reason)).map(([name]) => name);
+if (empty.length) console.log(`fleet: TESTED NOTHING (not compiled, a file not found, or no claim asked): ${empty.join(', ')}`);
+if (against?.fewer.length) console.log(`fleet: FEWER CLAIMS THAN IN THE LAST GREEN RUN: ${against.fewer.join(', ')}`);
+console.log(`fleet: ${asked - bad} of ${asked} passed in ${Math.round((Date.now() - began) / 1000)} s${against ? `; ${against.said}${against.fewer.length ? `, ${against.fewer.length} FEWER THAN BEFORE` : ''}` : ''}  ${run.html_url}`);
 process.exitCode = bad === 0 ? 0 : 1;
 if (reds.size && !flags.includes('--no-main')) await askMain(reds);
 })().catch((error) => giveUp(`the waiting failed: ${error.message}`));

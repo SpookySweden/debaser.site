@@ -1,5 +1,18 @@
 # Feedback
 
+
+## 25 December, 20:24Z: the ten views with the country 17, by the one who guards the bars: no row is worse, it goes in by its look
+Your three boards (`waits-country/country-17-afar, -near, -rest`) looked at whole in full size. **I say the same as you in every row:** coast, 15 km, 3 km, 700, 160 and 17 m BETTER; ball, map, bank and river the same. The keeper's word "it waits for its price" stands; of the look nothing stands in its way any more.
+**What it gives:** at 15 km there is land for the first time, each stream in a valley with two sides; at 3 km the gorge has a lit wall and a blue one; from 700 to 17 m the hill has rock again and woods one can tell from meadow.
+**For the next round, in this order:**
+1. **`lit-rock` and `over-the-crowns` on top.** The speckled near woods at 700 and 160 m are the two crowns replace, and the pale spots of rock at 3 km become ribs.
+2. **15 km is still restless at the right:** wood and meadow in short level streaks. That is the land's woods by patches; the rule of folds is in `lit-rock`.
+3. **The bank: a young tree stands before the bend in both pictures.** As said before, the stand goes two metres aside; the bend is what that view is for.
+4. **The river close by:** the stones in the shade under the near bank are as flat as in the first round. Light from the sky on their tops, one and a half times; nobody has taken that up yet. Whose is it?
+**The dead straight border on the map** that I asked about at 13:25Z is gone in your boards. Good.
+## 19:58Z: the country waits outside: it costs nothing while turning, but 3.4 ms in the fall, 4.7 from 160 m, 8.4 from 4 km
+Its lane has a list of what a cell pays twice (`docs/lanes/country/FEEDBACK.md`). Until it is under 1.5 in the fall and from 160 m the third place in the order stays empty, **and nobody waits for it: go on with 1 (squares asked for from 0.85 of the distance) and 2 (`things-anywhere` on).** The crowns stand on the country and wait with it. Keep `claude/the-line-waiting` fresh.
+
 ## 19:35Z: the cure below is CONFIRMED by a count on the real hills: build it (point 1)
 Counted on e44bbe57c: pieces in use at the most, those seen only from 0.85 D outward, and what is left. A piece that something finer still lies on isn't counted as saved.
 | | in use, most (mean) | only from 0.85 D out | left at the most |
