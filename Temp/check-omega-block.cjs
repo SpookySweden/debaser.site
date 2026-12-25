@@ -28,7 +28,7 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { rigid: 'let', fused: 'let', bent: 'let', fades: 'let', points: 'let', shuffles: 'let', halfway: 'let', leaps: 'let', fog: 'let', asleep: 'let', climbs: 'let', quick: 'let', hops: 'glide', late: 'glide', stands: 'glide', dull: 'glide', long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
+const CAUGHT_BY = { rigid: 'let', fused: 'let', bent: 'let', fades: 'let', points: 'let', shuffles: 'let', halfway: 'let', leaps: 'let', fog: 'let', asleep: 'let', climbs: 'let', quick: 'let', hops: 'glide', late: 'glide', dotted: 'glide', stands: 'glide', dull: 'glide', long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
@@ -65,6 +65,8 @@ const PLANTS = {
   late: ['block-room.ts', '(to > f ? Math.min(2, Math.max(0, (now - f) / (to - f))) : 0)', '(to > f ? 0 * now : 0)'],
   stands: ['block-cut.ts', 'const goes = (goX !== 0 || goY !== 0) && g > AT_ONCE;', 'const goes = false && g > until;'],
   dull: ['block.ts', 'if (b.off >= 1) sparkleOn(things.cosmos, env);', ''],
+  // (`dotted`: the line it turns about, drawn again.)
+  dotted: ['block-room.ts', 'if (part >= 1) return pixels.set(inks);', 'if (part >= 1) { pixels.set(inks); for (let x = 0; x < env.w; x += 1) if (x % 6 < 2) pixels[(env.h >> 1) * env.w + x] = 0xff888888; return; }'],
   // Words longer than the page has room for on one line.
   long: ['block-words.ts', "' BACK'", "' BACK, SO FAR ROUND THAT IT IS NEARLY WHERE IT WAS BEFORE'"],
   // The block named before the sky, so that the builder cuts the sky up for everybody.
@@ -730,6 +732,7 @@ part('glide', () => {
     run.draw();
   }
   const rows = [];
+  let [dotted, rowsSeen] = [0, 0];
   const turns = 150;
   let [was, stops, ends, f] = [run.draw(), Infinity, Infinity, 0];
   for (let k = 0; k < ends; k += 1) {
@@ -746,8 +749,19 @@ part('glide', () => {
     const is = run.draw();
     rows.push(changed(was, is));
     was = is;
+    if (k > turns + 30 && k < stops) for (let y = 0; y < run.env.h; y += 1) {
+      // (The share of black cells, among the first two of every six and among the others.)
+      const black = [0, 0];
+      for (let x = 0; x < run.env.w; x += 1) if (is[y * run.env.w + x] === 0) black[x % 6 < 2 ? 0 : 1] += 1;
+      const [first, others] = [(black[0] * 3) / run.env.w, (black[1] * 1.5) / run.env.w];
+      if (others < 0.1) continue;
+      dotted = Math.max(dotted, 1 - first / others);
+      rowsSeen += 1;
+    }
   }
   const settled = stops + 120;
+  // Turning, nothing is drawn on the room: in no row are the first two of every six cells without the gaps the others have (the dotted line it once turned about).
+  ok(dotted < 0.8 && rowsSeen > 5000, `turning, no dotted line stands in the room (in no row have the first two cells in six over ${(100 * dotted).toFixed(0)} in 100 fewer gaps than the others, in ${rowsSeen} rows)`);
   // The sky without the block, by itself, over the same minute. (Not beside it: what one tells the glitter the other would hear.)
   e.clock.now = begins;
   const plain = sky(e, { engine: V.surveyEngine });

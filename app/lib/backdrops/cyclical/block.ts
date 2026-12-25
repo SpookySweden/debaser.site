@@ -108,8 +108,6 @@ export type Block = {
   /** Steps since the map under the room was last moved on. */
   unseen: number;
   moving: number;
-  /** How strong the line is it turns about, 0 to 1. */
-  line: number;
   pressed: { x: number; y: number } | null;
   /** The room as last painted; and the sheet that lies under a cut that is a map, with what it is of. */
   room: Painting;
@@ -151,7 +149,7 @@ const flat = (b: Block): boolean => b.angle === 0 && Math.abs(b.middle.z) < 1e-9
 
 const newBlock = (): Block => ({
   angle: 0, spin: 0, cuts: 1, growing: false, bears: null, stirred: 0, turn: 0, middle: { x: W / 2, y: H / 2, z: 0 }, way: null, off: 0, still: 'screen', rings: true,
-  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, coming: null, warm: 0, sliced: null, cut: null, clock: -Infinity, rested: 0, unseen: 0, moving: 0, line: 0, pressed: null, room: { room: newRoom(), of: '' }, sheet: newSheet(), sheetOf: '', sheetAt: null, sheetIs: null, unread: false, read: null, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
+  kept: null, was: false, drag: null, glide: null, helper: null, failed: false, since: Infinity, places: null, askedAt: -Infinity, coming: null, warm: 0, sliced: null, cut: null, clock: -Infinity, rested: 0, unseen: 0, moving: 0, pressed: null, room: { room: newRoom(), of: '' }, sheet: newSheet(), sheetOf: '', sheetAt: null, sheetIs: null, unread: false, read: null, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] },
 });
 
 /** A sky's helper ended, and its block let go. */
@@ -463,7 +461,6 @@ function stepCut(state: OmegaState, b: Block, values: Values, env: EngineEnv, ch
   grow(b, stepOf(b), turnable(f));
   b.off = Math.max(0, b.off - 1 / TURN.leave);
   b.moving = Math.max(0, b.moving - TURN.moves);
-  b.line = Math.max(0, b.line - TURN.moves);
   if (b.off > 0) {
     settleOn(b, cosmos);
     surveyEngine.step(state, values, { ...env, pointer: null, trail: undefined });
@@ -527,7 +524,6 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
   const away = !flat(b);
   const going = moved(b);
   b.moving = Math.min(1, Math.max(0, b.moving + (going ? TURN.moves : -TURN.moves)));
-  b.line = Math.min(1, Math.max(0, b.line + (b.spin !== 0 ? TURN.moves : -TURN.moves)));
   b.rested = away && !going ? b.rested + 1 : 0;
   b.off = Math.min(1, Math.max(0, b.off + (away || b.cut !== null ? 1 : -1) / TURN.leave));
   // (The old picture has gone under the room: the universe is put back.)
@@ -555,23 +551,14 @@ function step(state: OmegaState, values: Values, env: EngineEnv): void {
 export const halfOf = (cuts: number): number => HALF_CUT * cuts;
 
 /** The room as it is to be painted now: `only` what is off the cut, or all of it. */
-function lookOf(b: Block, env: EngineEnv, only: boolean, at: number): Look {
+function lookOf(b: Block, only: boolean, at: number): Look {
   const { a, y, z } = turnOf(b);
-  return { a, x: b.middle.x, y, z, thicker: halfOf(b.cuts) - HALF_CUT, open: openWith(b.angle, b.cuts, b.middle.z), moving: b.moving, rings: b.rings, only, pivot: b.line === 0 || only ? -1 : pivotRow(b, env), line: b.line, at };
+  return { a, x: b.middle.x, y, z, thicker: halfOf(b.cuts) - HALF_CUT, open: openWith(b.angle, b.cuts, b.middle.z), moving: b.moving, rings: b.rings, only, at };
 }
 /** What the room is of: the universe's own, even while a cut stands in its place. */
 function thingsOf(b: Block, cosmos: CyclicalState): Things {
   const places = placesOf(b, cosmos);
   return { cosmos: b.cut === null ? cosmos : { ...cosmos, ...b.cut.first }, places: places?.places ?? null, order: places?.order ?? null, dust: places?.dust ?? null, spacing: places?.spacing ?? 0, f: places?.f ?? 0, to: places?.to ?? 0 };
-}
-
-/** The row of the line it turns about. */
-function pivotRow(b: Block, env: EngineEnv): number {
-  const { bh, cells } = chartOf(env);
-  if (b.still === 'screen') return Math.floor(bh / 2);
-  const a = (b.angle * Math.PI) / 180;
-  const v = near(H / 2 - b.middle.y, H) * Math.cos(a) + near(-b.middle.z, D) * Math.sin(a);
-  return Math.abs(v) < H / 2 ? Math.floor(bh / 2 + v * cells) : -1;
 }
 
 /** The room painted, if what it is of has changed: at rest too each thing goes its way. */
@@ -598,7 +585,7 @@ function under(state: OmegaState, b: Block, chart: Chart, pixels: Uint32Array, p
   const things = thingsOf(b, cosmos);
   const thicker = halfOf(b.cuts) - HALF_CUT;
   const { f } = cosmos.rails;
-  const look: Look = { ...lookOf(b, env, true, onWay(f, things.f, things.to)), ...turn, x: cosmos.root.cam.x, thicker, open: openWith((turn.a * 180) / Math.PI, b.cuts, turn.z), moving: 0, line: 0 };
+  const look: Look = { ...lookOf(b, true, onWay(f, things.f, things.to)), ...turn, x: cosmos.root.cam.x, thicker, open: openWith((turn.a * 180) / Math.PI, b.cuts, turn.z), moving: 0 };
   // (The first cut may be slid: all that is let in is kept, and laid for each place.)
   const of = `${first ? 'first' : `${turn.a} ${turn.y} ${turn.z} ${look.x}`} ${env.w} ${env.h} ${chart.x0} ${chart.y0} ${chart.bw} ${chart.bh} ${env.ground} ${cosmos.n} ${cosmos.u} ${palette['moon-ink']}`;
   // (Until anything of it shows it is made in parts, and nobody waits for it.)
@@ -660,8 +647,8 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
     b.warm += 1;
   }
   const things = thingsOf(b, state.cosmos);
-  const look = lookOf(b, env, false, onWay(state.cosmos.rails.f, things.f, things.to));
-  layRoom(painted(b, b.room, things, look, palette, env), look, chart, pixels, palette, env, part);
+  const look = lookOf(b, false, onWay(state.cosmos.rails.f, things.f, things.to));
+  layRoom(painted(b, b.room, things, look, palette, env), pixels, env, part);
   if (part >= 0.5) layHoles(things, look, chart, pixels, env);
 }
 

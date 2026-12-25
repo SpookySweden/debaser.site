@@ -39,7 +39,7 @@ export const ROOM = { eye: 0.85, behind: 0.085, far: 0.3, before: 0.11, light: 0
 export const SHEET = { parts: 56, sorts: 24, depth: D / 2, mist: 0.05 };
 
 /** What the room is painted for. `a`: radians. `open`, `moving`: 0 to 1. `only`: what lies off the cut alone (the cut itself is drawn as a map). */
-export type Look = { a: number; x: number; y: number; z: number; thicker: number; open: number; moving: number; rings: boolean; only: boolean; pivot: number; /** How strong the line is it turns about, 0 to 1. */ line: number; /** How far each thing has come on its way: 0 as heard, 1 where the next answer has it. */ at: number };
+export type Look = { a: number; x: number; y: number; z: number; thicker: number; open: number; moving: number; rings: boolean; only: boolean; /** How far each thing has come on its way: 0 as heard, 1 where the next answer has it. */ at: number };
 /** What there is to paint: the universe's own galaxies as they run, and the block's as last heard. */
 export type Things = { cosmos: CyclicalState; places: BlockPlaces | null; order: Order | null; dust: RoomDust | null; spacing: number; /** The moment `places` is of, and the one its moves lead to. */ f: number; to: number };
 export type Chart = { x0: number; y0: number; bw: number; bh: number; cells: number };
@@ -1143,34 +1143,11 @@ export function laySheet(sheet: Sheet, seat: Seat, thicker: number, open: number
   for (let i = 0; i < laid.length; i += 1) if (pixels[i] === 0) pixels[i] = laid[i];
 }
 
-/**
- * The room as painted, onto the window: `part` of the way from what is there to it (0 to 1). `under`: on the chart only where there is nothing
- * yet, and all of the strips beside it.
- */
-export function layRoom(room: Room, look: Look, chart: Chart, pixels: Uint32Array, palette: Palette, env: EngineEnv, part: number, under = false): void {
-  const { w, h } = env;
-  const { x0, y0, bw, bh } = chart;
-  const { ink: inks } = room;
+/** The room as painted, onto the window: `part` of the way from what is there to it (0 to 1). Nothing else is drawn on it: no line where it turns, for it is a room and no sheet on a rod (the coordinator, 2026-12-25). */
+export function layRoom({ ink: inks }: Room, pixels: Uint32Array, env: EngineEnv, part: number): void {
+  if (part >= 1) return pixels.set(inks);
   const floor = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
-  const line = dye(palette, 'moon-ink');
-  // (All of the room: it is laid as it is, and only the line it turns about is drawn on it.)
-  const all = part >= 1 && !under;
-  if (all) pixels.set(inks);
-  for (let y = 0, i = 0; y < h; y += 1) {
-    if (all && y - y0 !== look.pivot) {
-      i += w;
-      continue;
-    }
-    const beside = y < y0 || y >= y0 + bh;
-    const pivot = y - y0 === look.pivot;
-    for (let x = 0; x < w; x += 1, i += 1) {
-      if (under && pixels[i] !== 0 && !beside && x >= x0 && x < x0 + bw) continue;
-      let colour = inks[i];
-      if (pivot && x % 6 < 2) colour = mix(colour === 0 ? floor : colour, line, 0.5 * look.line);
-      if (part >= 1) pixels[i] = colour;
-      else if (colour !== pixels[i]) pixels[i] = mix(pixels[i] === 0 ? floor : pixels[i], colour === 0 ? floor : colour, part);
-    }
-  }
+  for (let i = 0; i < pixels.length; i += 1) if (inks[i] !== pixels[i]) pixels[i] = mix(pixels[i] === 0 ? floor : pixels[i], inks[i] === 0 ? floor : inks[i], part);
 }
 
 /** The black holes, as small and as quiet as the map has them: one on the cut whole; one off it less and less, the farther it is, to nothing at half the usual gap. */
