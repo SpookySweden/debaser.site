@@ -11,11 +11,11 @@ import type { Land } from '../grown/pieces';
 import { BAND, CORE, DEEPEST, EDGE, KEEPS, ON, onFace, nameOf } from '../grown/ball';
 import { GROUND, type Deep } from '../grown/deep';
 import { clamp } from '../grown/grid';
-import { FAR, NODES, SAMPLES, metreParents, metreWhere, metric, newMetric, reachX, reachY } from './net';
+import { FAR, SAMPLES, metreParents, metreWhere, metric, newMetric, reachX, reachY, roundOf, type Round } from './net';
 import { between, curved, fieldHeight, grain, patchOf, type Fields, type Patch } from './field';
 import { AT, CH, KNOT, alongLine, intoPiece, linesNear } from './lines';
 import { hardAt, kindOf, pileAt, type Kind } from './kinds';
-import { RIM, STONE, TREE, finder, stonesOf, treesOf } from './lists';
+import { STONE, TREE, finder, stonesOf, treesOf } from './lists';
 
 export type Metre = { name: number; h: Float32Array; gravel: Uint16Array; sand: Uint16Array; soil: Uint16Array; wet: Uint8Array; sun: Uint8Array; lies: Uint8Array; lines: Float64Array; stones: Float64Array; trees: Float64Array };
 /** What can lie on top: the valley's numbers (`Temp/valley/land.cjs`), and two more. `RIVERS`: added where a river made it. */
@@ -32,6 +32,8 @@ const LIES_AT = 0.7;
 export const SLIDES = 8;
 /** Steeper than this a sample is a face, and sheds. */
 const FACE = 1.05;
+/** So near a cube's edge (samples) our own shapes begin to sink away. */
+const SINK = 48;
 /** A ledge and its foot (metres). */
 const LEDGE = 3.4;
 const DX = [1, 1, 0, -1, -1, -1, 0, 1];
@@ -50,45 +52,8 @@ export const FELL = { shed: 0, lies: 0 };
 const P = new Float64Array(3);
 const M = newMetric();
 
-/** The land near what a piece keeps on another face, if it reaches over the cube's edge: that face and the box there, in nodes. */
-function overEdge(f: number, i: number, j: number): { g: number; box: number[] }[] {
-  const x0 = i * 32 - EDGE / 4;
-  const y0 = j * 32 - EDGE / 4;
-  const wide = KEEPS / 4;
-  metric(((x0 + wide / 2) / NODES) * 2 - 1, ((y0 + wide / 2) / NODES) * 2 - 1, M);
-  const mx = reachX(M, FAR) / 4 + 3;
-  const my = reachY(M, FAR) / 4 + 3;
-  const out: { g: number; box: number[] }[] = [];
-  for (const [a, b, past] of [[-1, 0, x0 - mx < 0], [1, 0, x0 + wide + mx > NODES], [0, -1, y0 - my < 0], [0, 1, y0 + wide + my > NODES]] as const) {
-    if (!past) continue;
-    // (The face beyond that edge: whose middle a point just past it is nearest to.)
-    facePoint(f, a === 0 ? ((x0 + wide / 2) / NODES) * 2 - 1 : a * 1.001, b === 0 ? ((y0 + wide / 2) / NODES) * 2 - 1 : b * 1.001, P);
-    const c = [Math.abs(P[0]), Math.abs(P[1]), Math.abs(P[2])];
-    const n = c[0] >= c[1] && c[0] >= c[2] ? 0 : c[1] >= c[2] ? 1 : 2;
-    const g = n * 2 + (P[n] >= 0 ? 0 : 1);
-    if (g === f) continue;
-    const box = [1e9, 1e9, -1e9, -1e9];
-    for (let y = 0; y <= 4; y += 1) for (let x = 0; x <= 4; x += 1) {
-      facePoint(f, ((x0 + (wide * x) / 4) / NODES) * 2 - 1, ((y0 + (wide * y) / 4) / NODES) * 2 - 1, P);
-      onFace(g, P[0], P[1], P[2]);
-      const u = ((ON[0] + 1) / 2) * NODES;
-      const v = ((ON[1] + 1) / 2) * NODES;
-      box[0] = Math.min(box[0], u);
-      box[1] = Math.min(box[1], v);
-      box[2] = Math.max(box[2], u);
-      box[3] = Math.max(box[3], v);
-    }
-    out.push({ g, box: [Math.floor(box[0]) - 1, Math.floor(box[1]) - 1, Math.ceil(box[2]) + 1, Math.ceil(box[3]) + 1] });
-  }
-  return out;
-}
-/** FIELD round a box of nodes: heights FAR out, all else RIM out. */
-function patchRound(fields: Fields, g: number, box: readonly number[]): Patch {
-  metric(((box[0] + box[2]) / 2 / NODES) * 2 - 1, ((box[1] + box[3]) / 2 / NODES) * 2 - 1, M);
-  const mx = Math.ceil(reachX(M, FAR - 8) / 4);
-  const my = Math.ceil(reachY(M, FAR - 8) / 4);
-  return patchOf(fields, g, box[0] - mx, box[1] - my, box[2] - box[0] + 2 * mx + 1, box[3] - box[1] + 2 * my + 1, Math.min(mx, my) - RIM - 4);
-}
+/** FIELD round about, on each face the piece reaches: heights all over, the rest only near what it keeps. */
+const patchRound = (fields: Fields, r: Round): Patch => patchOf(fields, r.g, r.i0, r.j0, r.w, r.t, r.inner);
 
 /** A piece made: its parents (`metreParents`) must be in `land.deep`. */
 export function* metreSteps(land: Land, name: number): Generator<undefined, Metre> {
@@ -110,8 +75,9 @@ export function* metreSteps(land: Land, name: number): Generator<undefined, Metr
   const { at, from, z, loose, move, best, line, along, aside } = W;
 
   /* 1. FIELD round about, and its land read smoothly at every sample */
-  const box = [i * 32 - EDGE / 4, j * 32 - EDGE / 4, i * 32 + 32 + EDGE / 4, j * 32 + 32 + EDGE / 4];
-  const p = patchRound(fields, f, box);
+  const [here, ...there] = roundOf(name);
+  const { box } = here;
+  const p = patchRound(fields, here);
   yield;
   const own = fields(nameOf(DEEPEST, f, i >> 2, j >> 2));
   const ox = (i & 3) * 32 + EDGE;
@@ -224,6 +190,13 @@ export function* metreSteps(land: Land, name: number): Generator<undefined, Metr
     }
     apart();
     for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) z[y * G + x] += off[(y >> 2) * BLOCKS + (x >> 2)] * HUMP[(y & 3) * 4 + (x & 3)];
+    // (Along a cube's edge two nets lie askew to each other, and fours of the one are no fours of the other: there our own shapes sink away into FIELD's land, or a step would show.)
+    for (let y = 0; y < G; y += 1) for (let x = 0; x < G; x += 1) {
+      const X = i * CORE + x - PAD;
+      const Y = j * CORE + y - PAD;
+      const edge = Math.min(Math.abs(X), Math.abs(SAMPLES - X), Math.abs(Y), Math.abs(SAMPLES - Y));
+      if (edge < SINK) z[y * G + x] = from[y * G + x] + (z[y * G + x] - from[y * G + x]) * (0.25 + 0.75 * smooth((edge - EDGE) / (SINK - EDGE)));
+    }
   }
   yield;
 
@@ -302,7 +275,7 @@ export function* metreSteps(land: Land, name: number): Generator<undefined, Metr
   /* 7. STONES AND TREES, each from its own face */
   const stones: number[] = [];
   const trees: number[] = [];
-  const more = overEdge(f, i, j).map(({ g, box: b }) => ({ p: patchRound(fields, g, b), box: b }));
+  const more = there.map((r) => ({ p: patchRound(fields, r), box: r.box }));
   metric(a0 + side / 2, b0 + side / 2, M);
   const find = finder(lines, M, 14);
   const near = { ...CH };

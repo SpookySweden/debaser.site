@@ -8,7 +8,7 @@ import type { World } from '../planet';
 import { CORE, EDGE, KEEPS, ON, onFace } from '../grown/ball';
 import { GROUND } from '../grown/deep';
 import { clamp } from '../grown/grid';
-import { NODES, SAMPLES, TO, metric, newMetric, reachX, reachY, toSamples } from './net';
+import { NODES, RIM, SAMPLES, TO, metric, newMetric, reachX, reachY, toSamples } from './net';
 import { between, grain, type Patch } from './field';
 import { AT, KNOT, alongLine, type Near } from './lines';
 import { hardAt, pileAt, type Kind } from './kinds';
@@ -212,8 +212,6 @@ export function treesOf(w: World, kind: Kind, p: Patch, box: readonly number[], 
     out.push(x, y, 0, t.high * k, t.wide * k, Math.max(4, Math.floor(t.years * k + 0.5)), t.kind, t.dead, t.well, t.no);
   }
 }
-/** So many nodes round what a piece keeps are asked for all they are (a tree's shade, twice; the samples grown all round). */
-export const RIM = 8;
 const AREA = new Float64Array(1);
 /** Square metres to one of our samples at a node of the patch. */
 function metricAt(p: Patch, u: number, v: number): void {
