@@ -1,6 +1,6 @@
 /*
  * NEBULA LOOK: A DEAD SUN SHINING IN THE CLOUD, by single turns of the wheel, in and out again, with a helper as slow as a laptop's (the coordinator, 2026-12-25).
- *   node Temp/NEBULA-LOOK/dead-flight.cjs <out folder> name=<x> [late=1] [lamp=yes|no] [begins=22 (ticks after its end)] [galaxy=2] [sun=20] [cloud=1167491264] [rests=2.7] [stay=6 (seconds by the star)] [again=1 (in a second time)] [turn=0 (degrees the view is turned by, slowly, in the first half of the stay by the star; it stays so)] [truth=1]
+ *   node Temp/NEBULA-LOOK/dead-flight.cjs <out folder> name=<x> [late=1] [lamp=yes|no] [begins=22 (ticks after its end)] [galaxy=2] [sun=20] [cloud=1167491264] [rests=2.7] [stay=6 (seconds by the star)] [again=1 (in a second time)] [turn=0 (degrees the view is turned by, slowly, in the first half of the stay by the star; it stays so)] [truth=1] [finer=4 (0: a coarse picture's dots in level runs, as till 2026-12-25)]
  * `truth=1`: of every stop on the way in nearer than 0.3 to the star a pair on a second sheet: the page, and the cloud alone as it truly is from that very place at that hour (a fine block, fine dots, made where you stand).
  * SKY: which skies round you were laid at a stop, how far from you and from the star each was made (the cloud's sizes), and how fine.
  * A real sun of galaxy 2 at CYCLE 60, dead in a real dark cloud (SUNS' own, `SHELL-LIGHT/way-in.cjs`). Every stop of the wheel is a card on the sheet, and a line: how far off, the lamp's power, the picture's light, the worst corner of the picture from outside (`whole.cjs` `shape`).
@@ -11,7 +11,7 @@
 const fs = require('node:fs'), path = require('node:path'), { home, clouds, ROOT } = require('../NEBULAE/fly.cjs'), { loader } = require('../NEBULAE/loader.cjs'), { png } = require('../NEBULAE/png.cjs'), { shape } = require('./whole.cjs');
 const [out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('='))), [W, H] = [600, 323], late = Number(opt.late ?? 1), sun = Number(opt.sun ?? 20), seed = Number(opt.cloud ?? 1167491264), beat = Math.round(Number(opt.rests ?? 2.7) * 60);
 const L = loader(ROOT), Y = L.of('starfieldplus/nebula/live.ts'), HP = L.of('starfieldplus/nebula/helper.ts'), T = L.of('starfieldplus/nebula/kept.ts'), DL = L.of('cyclical/dead-lamps.ts');
-DL.DEAD_LAMPS.on = opt.lamp !== 'no';
+DL.DEAD_LAMPS.on = opt.lamp !== 'no'; if (opt.finer !== undefined) { if (T.COARSE === undefined) throw new Error('no such switch here'); T.COARSE.finer = Number(opt.finer); }
 // The helper, answering as late as the laptop's own does (`nebula-body/film.cjs` `lag=laptop`), by a counted clock.
 const line = []; let hand = null;
 const lagOf = (m) => (m.type === 'make' ? 0 : m.type !== 'look' || m.parts.length === 0 ? 0.1 : late * (m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : 0.2 + (m.frames[0].w * m.frames[0].h) / 60000));
