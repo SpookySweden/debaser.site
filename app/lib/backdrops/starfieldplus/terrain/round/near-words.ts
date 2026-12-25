@@ -5,6 +5,9 @@
  */
 import { VEIL_FOR_CARD } from '../one-air';
 import { ACROSS, LEAN } from './call-up';
+import { TURN } from './fell';
+import { SINK } from './hand';
+import { POOLED, POOL_FACE } from './pool';
 import { SHADE_WORDS } from './shade-words';
 
 const HEAD = `#version 300 es
@@ -37,9 +40,9 @@ vec3 inked(vec3 ink, float sun, float up, float open) { float day = smoothstep(-
 `;
 const PLAIN = `void main() { }`;
 
-const STONE = `uniform vec2 uSpan; uniform float uSoft; /* (over how much a stone grows in: always the same half a cell of its size) */
+const STONE = `${SINK}uniform vec2 uSpan; uniform float uSoft; /* (over how much a stone grows in: always the same half a cell of its size) */
 struct Stone { vec3 r; float over, size, own, cells, round; int h; vec2 n; };
-Stone stoneOf() { Stone s; vec4 aS = row(0), aH = row(1); s.r = from(aS.xyz); s.round = aS.w < 0.0 ? 1.0 : 0.0; s.size = abs(aS.w); s.h = int(aH.x); s.n = aH.yz; s.over = aH.w; s.own = float((s.h >> 16) & 255) / 255.0; s.cells = s.size * uPx.x / max(0.3, length(s.r)); return s; }
+Stone stoneOf() { Stone s; vec4 aS = sunk(row(0)), aH = row(1); s.r = from(aS.xyz); s.round = aS.w < 0.0 ? 1.0 : 0.0; s.size = abs(aS.w); s.h = int(aH.x); s.n = aH.yz; s.over = aH.w; s.own = float((s.h >> 16) & 255) / 255.0; s.cells = s.size * uPx.x / max(0.3, length(s.r)); return s; }
 float come(Stone s) { return smooth1((s.cells * uTell - 0.62 - 0.42 * fract(s.own * 7.31)) / (0.55 * uSoft)); }
 `;
 const stoneV = `${HEAD}${EYE}${STONE}
@@ -88,12 +91,11 @@ void main() { float q = dot(vQ, vQ); if (vRound < 0.5) { vec2 a = abs(vQ); q = m
   if (vRound < 0.5) n = floor(n * 1.6 + vec3(vH & 7, (vH >> 3) & 7, (vH >> 6) & 7) / 8.0) + 0.5; n = normalize(n); oC = vec4(stoneInk(n, vOwn, vRound, vR, wetOf(vOver, vOwn, n.z), 0.0, 0.0, smoothstep(-0.9, 0.4, vQ.y)), 1); }`;
 
 /** What grows, a tuft at a time: its blades are worked out from its own number. Farther off fewer are left, the same ones always, and those a little broader for those that went. */
-const bladeV = `${HEAD}${EYE}
-uniform float uBlades, uTime, uWind; uniform vec2 uFull;
+const bladeV = `${HEAD}${EYE}${SINK}uniform float uBlades, uTime, uWind; uniform vec2 uFull;
 out vec3 vR; flat out int vOn; flat out float vTone; out float vUp; out vec2 vWay; out float vEdge; flat out float vBloom, vShape;
 const float WIDE[13] = float[13](0.0, 0.0, 0.0, 0.0, 0.0, 0.020, 0.014, 0.026, 0.020, 0.026, 0.0, 0.0, 0.020), LEAN[13] = float[13](${LEAN.map((v) => v.toFixed(2)).join(', ')}), MANY[13] = float[13](0.0, 0.0, 0.0, 0.0, 0.0, 9.0, 11.0, 13.0, 10.0, 6.0, 0.0, 0.0, 7.0);
 void main() {
-  vec4 aT = row(0), aU = row(1); /* x, y, z, what; rank, tall, number, in flower */
+  vec4 aT = sunk(row(0)), aU = row(1); /* x, y, z, what; rank, tall, number, in flower */
   gl_Position = vec4(0, 0, -9, 1); int id = gl_VertexID, b = id / 5, k = id % 5; vOn = int(aT.w); int h = int(aU.z); vR = vec3(0); vTone = vUp = vEdge = vBloom = vShape = 0.0; vWay = vec2(0);
   float many = max(3.0, floor(MANY[vOn] * uBlades + 0.5)); if (float(b) >= many) return;
   vec3 r0 = from(aT.xyz); float d = length(r0), full = uFull.x * (vOn == 9 ? 1.6 : 1.0), u = min(1.0, full * full / (d * d)) * smooth1((uFull.y - d) / (uFull.y * 0.33)), size = smooth1((u - aU.x) / (0.35 * u + 1e-9)); if (size <= 0.0) return;
@@ -118,31 +120,28 @@ void main() {
   float sun = sunOn(vR, uSun * 0.02, uSun * 0.5) * abs(s); oC = vec4(inked(ink * (head ? vec3(0.96) : mix(vec3(0.86), vec3(0.98, 0.9, 0.56), through)), sun, 0.6, open * farOpen), 1);
 }`;
 
-const woodV = `${HEAD}${EYE}
-uniform vec2 uSwap; out vec3 vR; out float vAcross; flat out vec3 vSide; flat out vec3 vTo; flat out float vDead; flat out int vKind; out float vAlong;
-void main() { vec4 aA = row(0), aB = row(1); vKind = int(aB.w / 10.0); float k = float(gl_VertexID >> 1), e = float(gl_VertexID & 1) * 2.0 - 1.0; vec3 a = from(aA.xyz), b = from(aB.xyz), r = mix(a, b, k), to = uLight > 0.5 ? uSun : normalize(-r), side = normalize(cross(b - a + vec3(0, 0, 1e-4), to)); vR = r; vAcross = e; vSide = side; vTo = to; vDead = aA.w < 0.0 ? 1.0 : 0.0; vAlong = mix(aA.z, aB.z, k);
+const woodV = `${HEAD}${EYE}${TURN}uniform vec2 uSwap; out vec3 vR; out float vAcross; flat out vec3 vSide; flat out vec3 vTo; flat out float vDead; flat out int vKind; out float vAlong;
+void main() { vec4 aA = row(0), aB = row(1); { int n = int(iThing >> 24); aA.xyz = felled(aA.xyz, n); aB.xyz = felled(aB.xyz, n); } vKind = int(aB.w / 10.0); float k = float(gl_VertexID >> 1), e = float(gl_VertexID & 1) * 2.0 - 1.0; vec3 a = from(aA.xyz), b = from(aB.xyz), r = mix(a, b, k), to = uLight > 0.5 ? uSun : normalize(-r), side = normalize(cross(b - a + vec3(0, 0, 1e-4), to)); vR = r; vAcross = e; vSide = side; vTo = to; vDead = aA.w < 0.0 ? 1.0 : 0.0; vAlong = mix(aA.z, aB.z, k);
   if ((uSwap.y > 0.5) != (length(a.xy) >= uSwap.x)) { gl_Position = vec4(0, 0, -9, 1); return; } float w = mix(abs(aA.w), aB.w - 10.0 * float(vKind), k), cells = 2.0 * smooth1((length(r) - 0.45) / 0.4) * abs(aA.w) * uPx.x / max(0.5, length(r)); if (uLight < 0.5) w = max(w * smooth1((cells - 0.16) / 0.16), cells > 0.24 ? 0.3 * length(r) / uPx.x : 0.0); r += side * e * w; vR = r; gl_Position = place(r); }`;
 const woodF = `${HEAD}${LIGHT}
 in vec3 vR; in float vAcross; flat in vec3 vSide; flat in vec3 vTo; flat in float vDead; flat in int vKind; in float vAlong;
 void main() { airTo(vR); vec3 n = normalize(vSide * vAcross + vTo * sqrt(max(0.05, 1.0 - vAcross * vAcross))); float nl = max(0.0, dot(n, uSun)), px = length(vR) / uPx.x, g = told(0.12, px) > 0.0 ? told(0.12, px) * noise(vec2(vAcross * 2.0, vAlong / 0.16), 751) : 0.0;
   const vec3 BARK[4] = vec3[4](vec3(0.36, 0.31, 0.27), vec3(0.44, 0.40, 0.29), vec3(0.47, 0.31, 0.22), vec3(0.42, 0.40, 0.38)); vec3 ink = mix(BARK[vKind], vec3(0.58, 0.55, 0.51), vDead) * (1.0 + 0.25 * g); oC = vec4(inked(ink, nl > 0.0 ? nl * sunOn(vR, n * 0.03 + uSun * 0.03, uSun * 1.0) : 0.0, 0.6 * n.z, roofOver(inFrame(vR)).x), 1); }`;
 /** Leaves: far off only the lowest numbers are left, always the same ones, each as much broader as makes up for those that went. */
-const leafV = `${HEAD}${EYE}
-uniform float uLeaf, uTime, uWind; uniform vec2 uSwap; uniform int uSingle; out vec3 vR; out float vTip; flat out uint vLeaf;
+const leafV = `${HEAD}${EYE}${TURN}uniform float uLeaf, uTime, uWind; uniform vec2 uSwap; uniform int uSingle; out vec3 vR; out float vTip; flat out uint vLeaf;
 const vec2 C[4] = vec2[4](vec2(0, -1), vec2(0.56, -0.1), vec2(-0.56, -0.1), vec2(0, 1));
-void main() { vec4 aA = row(0), aB = row(1);
+void main() { vec4 aA = row(0), aB = row(1); aA.xyz = felled(aA.xyz, int(iThing >> 24));
   gl_Position = vec4(0, 0, -9, 1); vTip = 0.0; vLeaf = 0u; vec3 r = from(aA.xyz); vR = r; if ((uSwap.y > 0.5) != (length(r.xy) >= uSwap.x)) return; float d = max(0.5, length(r)), one = 0.15 * uPx.x / d, u = uEven > 0.0 ? uEven : min(1.0, one * one / (uLight > 0.5 ? max(6.0, uLeaf) : uLeaf)), size = smooth1((u * 1.3 - aA.w) / (0.35 * u)); if (uLight < 0.5) size *= smooth1((d - 0.62) / 0.6); if (size <= 0.0) return;
   int h = int(aB.w), kind = h >> 21, l = gl_VertexID / 4, k = gl_VertexID % 4; float a = rnd(h, l, 1), b = rnd(h, l, 2) * 2.0 - 1.0;
   float s = 0.082 * size / sqrt(u) * (0.8 + 0.5 * a); if (uSingle > 1) { s *= 0.66; r += vec3(rnd(h, l, 3) - 0.5, rnd(h, l, 4) - 0.5, rnd(h, l, 5) - 0.5) * 0.17; }
   if (uWind > 0.0) { float g = uWind * (0.4 + 0.8 * noise(vec2(dot(aA.xy, vec2(0.8, 0.6)) / 11.0 - uTime * 0.42, dot(aA.xy, vec2(-0.6, 0.8)) / 26.0), 78)); r.xy += vec2(0.8, 0.6) * g * 0.045 * noise(vec2(aA.x * 0.7 + uTime * 0.9, aA.z * 0.7 + b), 79) * min(1.0, 40.0 / d); }
   vec3 to = uLight > 0.5 ? uSun : -r / d, x = normalize(cross(to, vec3(0.02, 0.01, 1))), y = cross(x, to); vec2 w = normalize(vec2(b, a - 0.75)); vec2 q = C[k] * s; if (kind == 1) q *= vec2(0.5, 1.45); else if (kind == 2) { q *= vec2(0.62, 1.35); } else if (kind == 3) q *= vec2(0.95, 0.72); r += x * (q.x * w.y + q.y * w.x) + y * (q.y * w.y - q.x * w.x);
-  vLeaf = (iThing & 0xffffffu) | uint(l) << 24; vTip = C[k].y; vR = r; gl_Position = place(r);
+  vLeaf = (iThing & 0xffffffu) | uint(l) << 24 | (iThing >> 24) << 26; vTip = C[k].y; vR = r; gl_Position = place(r);
 }`;
 /** (A corner says only where it is and whose; what kind of leaf, and how it is turned, its cell asks the row for again: which thing, and in the upper bits which of its leaves.) */
-const leafF = `${HEAD}${LIGHT}${ROWS}
-in vec3 vR; in float vTip; flat in uint vLeaf;
-void main() { airTo(vR); vec4 aB = rowOf(int(vLeaf & 0xffffffu), 1); int h = int(aB.w), l = int(vLeaf >> 24), vKind = h >> 21; float a = rnd(h, l, 1), b = rnd(h, l, 2) * 2.0 - 1.0; vec3 vN = normalize(vec3(aB.xy, (aB.z < 0.0 ? -1.0 : 1.0) * sqrt(max(0.0, 1.0 - dot(aB.xy, aB.xy))))), vL = vec3(abs(aB.z), a, float(h & 255) / 255.0);
-  vN = normalize(vN + vec3(a - 0.5, b * 0.5, rnd(h, l, 6) - 0.3) * 0.7); float d = length(vR), o = vL.y, s = dot(vN, uSun), through = s * dot(vN, vR) > 0.0 ? 1.0 : 0.0, open = roofOver(inFrame(vR)).x;
+const leafF = `${HEAD}${LIGHT}${ROWS}${TURN}in vec3 vR; in float vTip; flat in uint vLeaf;
+void main() { airTo(vR); vec4 aB = rowOf(int(vLeaf & 0xffffffu), 1); int h = int(aB.w), l = int(vLeaf >> 24) & 3, vKind = h >> 21; float a = rnd(h, l, 1), b = rnd(h, l, 2) * 2.0 - 1.0; vec3 vN = normalize(vec3(aB.xy, (aB.z < 0.0 ? -1.0 : 1.0) * sqrt(max(0.0, 1.0 - dot(aB.xy, aB.xy))))), vL = vec3(abs(aB.z), a, float(h & 255) / 255.0);
+  if ((vLeaf >> 26) != 0u) vN = turned(vN, uFall[int(vLeaf >> 26) * 2 - 1]); vN = normalize(vN + vec3(a - 0.5, b * 0.5, rnd(h, l, 6) - 0.3) * 0.7); float d = length(vR), o = vL.y, s = dot(vN, uSun), through = s * dot(vN, vR) > 0.0 ? 1.0 : 0.0, open = roofOver(inFrame(vR)).x;
   /* (Close by each kind has its own leaf, told from the world's own grass as the valley's leaves stand to its grass; far off they go over into the wood's ink, as the land has it from afar.) */
   const vec3 L0[4] = vec3[4](vec3(0.76, 0.68, 0.71), vec3(0.98, 0.78, 1.20), vec3(0.38, 0.45, 0.74), vec3(0.89, 0.63, 0.60)), L1[4] = vec3[4](vec3(1.11, 0.86, 0.92), vec3(1.38, 0.98, 1.66), vec3(0.64, 0.62, 0.95), vec3(1.29, 0.81, 0.81)); vec3 ink = uInk[5] * mix(L0[vKind], L1[vKind], o); ink = mix(ink, (vKind == 2 ? mix(uInk[14], uInk[13], 0.6) : uInk[13]) * (1.25 + 0.7 * o), smooth1((d - 80.0) / 420.0)) * (0.86 + 0.22 * vL.z); ink *= mix(vec3(1), vec3(1.25, 1.12, 0.55), through); /* (The sun on the side one sees, or through it, yellower.) */
   oC = vec4(inked(ink * (1.0 + vTip * 0.06), sunOn(vR, uSun * 0.06, uSun * 0.7) * abs(s), 0.5 + 0.5 * abs(vN.z), open), 1); }`;
@@ -150,10 +149,11 @@ void main() { airTo(vR); vec4 aB = rowOf(int(vLeaf & 0xffffffu), 1); int h = int
 const waterV = `${HEAD}${SEEN}
 layout(location = 0) in vec4 aW; layout(location = 1) in vec4 aX; layout(location = 2) in vec2 aE; /* x, y, z, along; across, fall, how deep, mud; and how far its true edge lies from here */
 out vec3 vR; out vec4 vX; void main() { vec3 r = from(aW.xyz); float d = length(r), far = smooth1((d - 45.0) / 40.0); r.xy += aE * far; vX = vec4(aW.w, aX.xyz); vR = r; gl_Position = place(r); gl_Position.z -= far * 2e-5 * gl_Position.w; }`;
-const waterF = `${HEAD}${LIGHT}
+const waterF = (pool: boolean) => `${HEAD}${LIGHT}${pool ? 'const bool RIVER = false; bool notRiver(vec2 p) { return false; }' : `const bool RIVER = true; ${POOLED}`}
 in vec3 vR; in vec4 vX; uniform sampler2D uUnder; uniform highp sampler2D uDepth; uniform vec2 uSize; uniform float uTime;
 float deepAt(ivec2 at) { return exp2((texelFetch(uDepth, at, 0).r * 2.0 - 1.0 - uLens.w) / uLens.z); }
 void main() {
+  if (RIVER && notRiver(vR.xy - uTile.xy)) discard; /* (dug: pool.ts says what water is there) */
   airTo(vR); ivec2 at = ivec2(gl_FragCoord.xy); float d = length(vR), wd = dot(vR, uAhead), px = d / uPx.x; vec3 v = vR / d; float s2 = vX.x, n2 = vX.y, fall = max(0.0, vX.z), farK = smooth1((d - 45.0) / 40.0);
   /* (Outside its middle an edge's look is reckoned from beyond the face: a fall of nought may come out under it there.) */ float run = 0.35 + 5.0 * sqrt(fall), ro = 0.05 + 0.6 * fall, a1 = told(0.7, px), a2 = told(0.24, px), q1 = a1 > 0.0 ? a1 * noise(vec2((s2 - uTime * run) / 0.8, n2 / 0.3), 601) : 0.0, q2 = a2 > 0.0 ? a2 * noise(vec2((s2 - uTime * run * 1.25) / 0.27, n2 / 0.1), 602) : 0.0; vec2 m = ro * vec2(q1 + q2, q2 - q1);
   ivec2 bent = clamp(at + ivec2(m * uPx.x / max(1.0, d) * 0.22), ivec2(0), ivec2(uSize) - 1); float deep = deepAt(bent); if (deep < wd) { bent = at; deep = deepAt(at); }
@@ -166,7 +166,7 @@ void main() {
   float day = 0.04 + 0.96 * smoothstep(-0.15, 0.2, uSun.z), across = 1.0 - down * down; c = mix(c, mix(uRound, uThere, across * across) * day, veil); oC = vec4(mix(here.rgb, c, 1.0 - smoothstep(250.0, 500.0, d)), 1);
 }`;
 const pebbleS = `${HEAD}flat in float vRound; in vec2 vQ; void main() { if (dot(vQ, vQ) > 1.0) discard; }`;
-export const NEAR_PROGRAMS = { stone: [stoneV, stoneF], pebble: [pebbleV, pebbleF], blade: [bladeV, bladeF], wood: [woodV, woodF], leaf: [leafV, leafF], water: [waterV, waterF], stoneS: [stoneV, `${HEAD}${PLAIN}`], pebbleS: [pebbleV, pebbleS], bladeS: [bladeV, `${HEAD}${PLAIN}`], woodS: [woodV, `${HEAD}${PLAIN}`], leafS: [leafV, `${HEAD}${PLAIN}`] } as const;
+export const NEAR_PROGRAMS = { stone: [stoneV, stoneF], pebble: [pebbleV, pebbleF], blade: [bladeV, bladeF], wood: [woodV, woodF], leaf: [leafV, leafF], water: [waterV, waterF(false)], pool: [`${HEAD}${SEEN}${POOL_FACE}`, waterF(true)], stoneS: [stoneV, `${HEAD}${PLAIN}`], pebbleS: [pebbleV, pebbleS], bladeS: [bladeV, `${HEAD}${PLAIN}`], woodS: [woodV, `${HEAD}${PLAIN}`], leafS: [leafV, `${HEAD}${PLAIN}`] } as const;
 
 /** A ball of 20, 80 or 320 faces, one out of the other: what a stone is shaped from. */
 export const BALL = (() => {
