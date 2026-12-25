@@ -51,7 +51,7 @@ FIRST was run once more over the join with e75454e3e, the others just before it.
 **The film:** `films/flight-2.mp4`, the whole flight, down, some steps on foot, and out again. **The strips:** `stills/2-down.png`, `2-up.png`, `2-first.png`, made by `Temp/fly-the-land/strip.cjs`: the real page in Chromium, a real mouse's wheel, a still each roll. I looked at every one of them in the sheets and at some in full size: none bare, none frozen, none in the old style. It is paced, for the machine is slow: a picture is let go when the last has been taken.
 
 ### For the keeper of the line: what of mine isn't in it yet
-The cures of 14:08Z and 14:45Z are the keeper's own since a2079d1fc; I took them whole. Beside them stand these, as a patch: `for-the-line.patch` (`git apply`, on e75454e3e). `globe.ts` isn't in it:
+The cures of 14:08Z and 14:45Z are the keeper's own since a2079d1fc; I took them whole. Beside them stand these, as a patch: `for-the-line.patch` (`git apply`, on 11ba0d8db). `globe.ts` isn't in it:
 | File | What | Why |
 |---|---|---|
 | `round/round.ts` | `tryClose`, `closeAt`, `closeReady`; `bakes` asks it | the first use of `close` ahead of time |
