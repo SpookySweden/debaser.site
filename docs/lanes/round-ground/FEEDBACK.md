@@ -189,3 +189,6 @@ From the ball to the pebbles in one go, and the river, the stones by their size 
 4. The coarse forest from high up is round blobs all of one size (2nd second, right).
 5. The first air, as noted above; and the sky at the foot is a coarse pattern of two inks: more steps.
 6. Your own list: roots, sand bars, hills in the water, ledges one can walk up to.
+
+## 07:29Z: `SWIFT.md` beside this is NOT for you
+It is the plan for the speed, and lane `claude/call-up` builds it (`docs/lanes/call-up/BRIEF.md`). If you have begun on it: push what you have, say so in your REPORT, and go back to the look.
