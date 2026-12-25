@@ -1,0 +1,16 @@
+/* THE CELLS THAT DIFFER from the old check's base with the grains off: where they are, what they are, and which later piece draws them (each switched off by turns). Takes the check's own opening. node Temp/GRAINS/where-off.cjs */
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), Module = require('node:module'), file = path.join(process.cwd(), 'Temp', 'check-cyclical-uv1a.cjs');
+let s = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'); const cut = s.indexOf('/* ------------------------------------------------------------------ 1. off is the old picture */'); if (cut < 0) throw new Error('moved'); s = s.slice(0, cut);
+const swap = (a, b) => { if (s.split(a).length !== 2) throw new Error('moved: ' + a); s = s.replace(a, () => b); };
+swap("lib(mineOut, 'dwarfs.js').DWARFS.on = false;", "lib(mineOut, 'dwarfs.js').DWARFS.on = false;\nfor (const o of [baseOut, mineOut]) lib(o, 'pair-map.js').MEET.on = false;");
+s += `
+ST.STAMPS.on = false; const RR = [baseOut, mineOut].map((o) => lib(o, 'rails.js'));
+for (const [name, f, k] of [['F0', F0, knot0], ['F1', F1, knot1], ['F2', F2, knot2]]) for (const z of [12, 20, 32, 48]) { const [b, m] = both(f, k.x, k.y, z); const c = hM.state.cosmos.crowd, cells = []; for (let i = 0; i < W * H; i += 1) if (rgbOf(b, i) !== rgbOf(m, i)) cells.push(i); if (cells.length === 0) { console.log('OFF ' + name + ' zoom ' + z + ': the same'); continue; }
+  const hex = (v) => [v & 255, (v >> 8) & 255, (v >> 16) & 255].join(','); const near = (i) => { let best = null; for (let j = 0; j < c.n; j += 1) { const d = Math.hypot((i % W) + 0.5 - c.x[j], Math.floor(i / W) + 0.5 - c.y[j]); if (best === null || d < best.d) best = { d, j }; } return best === null ? 'none' : best.d.toFixed(1) + ' from dot ' + c.dot[best.j] + ' r ' + c.r[best.j].toFixed(1) + ' zoom ' + c.zoom[best.j].toFixed(1) + ' colour ' + hex(c.colour[best.j]); };
+  console.log('OFF ' + name + ' zoom ' + z + ': ' + cells.length + ' apart: ' + cells.slice(0, 14).map((i) => (i % W) + ',' + Math.floor(i / W) + ' ' + hex(rgbOf(b, i)) + ' -> ' + hex(rgbOf(m, i)) + ' (' + near(i) + ')').join(' | ')); }
+// Each later switch off by turns, in both copies: which one takes the difference away?
+const count = () => { let n = 0; for (const [f, k] of [[F0, knot0], [F1, knot1], [F2, knot2]]) for (const z of [12, 20, 32, 48]) { const [b, m] = both(f, k.x, k.y, z); n += differ(b, m); } return n; }; console.log('SWITCH none: ' + count());
+for (const g of fs.readdirSync(path.join(mineOut, 'backdrops', 'cyclical'))) { if (!g.endsWith('.js') || g === 'stamps.js') continue; let mods; try { mods = [baseOut, mineOut].map((o) => lib(o, g)); } catch { continue; } for (const [name, v] of Object.entries(mods[1])) if (v && typeof v === 'object' && v.on === true) { try { mods.forEach((q) => { if (q[name]) q[name].on = false; }); console.log('SWITCH ' + g + ' ' + name + ': ' + count()); } catch (e) { console.log('SWITCH ' + g + ' ' + name + ': ' + String(e.message).slice(0, 80)); } finally { mods.forEach((q) => { if (q[name]) q[name].on = true; }); } } } process.exit(0);
+`;
+const m = new Module(file, null); m.filename = file; m.paths = Module._nodeModulePaths(path.dirname(file)); m._compile(s, file);
