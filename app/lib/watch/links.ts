@@ -1,3 +1,4 @@
+import { PROJECT_SONG_STAYS, isProjectSong } from '../audio/project-song';
 import { MEDIA_SERVERS, mediaServerForUrl, type MediaServer } from '../web/media-servers';
 import { officialEmbedUrl } from '../web/official-embed';
 import { isVidsrcEmbedUrl } from '../web/vidsrc-embeds';
@@ -50,6 +51,8 @@ export function isLinkKind(value: string | null | undefined): value is WatchLink
  */
 export function queueRefusal(link: WatchLink, servers: readonly MediaServer[] = MEDIA_SERVERS): string | null {
   if (!isLinkKind(link.kind)) return LINK_REFUSALS.notVideo;
+  // A project's song never goes into a room's queue: the project may be private (`audio/project-song.ts`).
+  if (isProjectSong(link.url)) return PROJECT_SONG_STAYS;
   // A song (`audio`, songs.ts) may be one of the site's own paths, which the music bar plays as it is; so may a
   // picture (one of the site's own FILES pictures).
   const sitePath = (link.kind === 'audio' || link.kind === 'picture') && typeof link.url === 'string' && isSitePath(link.url);
