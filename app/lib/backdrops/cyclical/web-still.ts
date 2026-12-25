@@ -1,4 +1,6 @@
 import { laidOut, type Cloth, type Net } from './web-net';
+import { goneAt, holdLeaf, holdNone, join, sharesOf, slicesOf, throwWoven, type Held } from './web-throw';
+import { newWeaveRoom, type WeaveRoom, type Woven } from './web-weave';
 import { newRoom, type Room } from './web-zoom';
 
 /**
@@ -36,19 +38,42 @@ export function toldOf({ right, down, ahead, lens, size, w, h, depth }: View, { 
 export type Seen = { room: Room; /** The net, in the kernel. */ net: number; cloth: Cloth; made: unknown; piece: Piece; view: View; lit: number; far: number };
 export type Weaver = { make?: (cloth: Cloth, room: Room, net: number) => unknown; lay: (seen: Seen) => void };
 export const WEAVER: { now: Weaver } = { now: { lay: (seen) => layThick(seen) } };
-export type StillAsked = { /** The net, told once; a cloth, told once each by a number of its own, and which of them are still wanted. */ net?: Net; cloth?: { id: number; its: Cloth }; live?: readonly number[]; view?: View; /** The cloths in it, the finest first: where it ends the coarser goes on. */ pieces?: readonly Piece[] };
+export type StillAsked = { /** The net, told once; a cloth, told once each by a number of its own, and which of them are still wanted. */ net?: Net; cloth?: { id: number; its: Cloth }; live?: readonly number[]; /** A leaf of a patch, woven (`web-loom.ts`); `whole`: that way of it is whole now. */ leaf?: { name: number; wide: number; woven: Woven; way: number; whole: boolean }; /** The pieces are to be drawn of their leaves; how deep each patch lies. */ woven?: readonly number[]; view?: View; /** The cloths in it, the finest first: where it ends the coarser goes on. */ pieces?: readonly Piece[] };
 export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: Float32Array; ms: number } | null {
+  const leaves = new Map<number, { held: Held; there: boolean[] }>();
+  let loose: WeaveRoom | null = null;
   let room: Room | null = null;
   let net = 0;
   const cloths = new Map<number, { its: Cloth; made: unknown }>();
-  return ({ net: told, cloth, live, view, pieces = [] }) => {
+  return ({ net: told, cloth, live, leaf, woven, view, pieces = [] }) => {
     room ??= newRoom(1024);
     if (told !== undefined) {
       net = room.take(told.at.byteLength);
       new Float32Array(room.memory.buffer, net, told.at.length).set(told.at);
     }
     if (cloth !== undefined) cloths.set(cloth.id, { its: cloth.its, made: WEAVER.now.make?.(cloth.its, room, net) });
-    if (live !== undefined) for (const id of cloths.keys()) if (!live.includes(id)) cloths.delete(id);
+    if (live !== undefined) for (const its of [cloths, leaves]) for (const id of its.keys()) if (!live.includes(id)) its.delete(id);
+    if (leaf !== undefined && (live !== undefined || cloths.has(leaf.name))) {
+      const its = leaves.get(leaf.name) ?? { held: holdNone(leaf.wide), there: [false, false, false] };
+      leaves.set(leaf.name, its);
+      holdLeaf(its.held, leaf.woven);
+      if (leaf.whole) its.there[leaf.way] = true;
+    }
+    if (view !== undefined && woven !== undefined) {
+      const t1 = performance.now();
+      loose ??= newWeaveRoom(256);
+      const into = slicesOf(loose, view.w, view.h);
+      const [bright, off] = [new Float32Array(view.w * view.h * 4), new Float32Array(view.w * view.h)];
+      pieces.forEach((piece, i) => {
+        const its = leaves.get(piece.id);
+        const before = leaves.get(pieces[i + 1]?.id ?? -1);
+        if (its !== undefined && before !== undefined && its.held.leaves.some((it) => !it.joined)) join(its.held, before.held);
+        if (its !== undefined) throwWoven(its.held, into, piece, view, goneAt(view.depth, woven[i]), sharesOf(view.ahead, its.there));
+      });
+      into.put(bright, off);
+      for (let i = 0; i < off.length; i += 1) off[i] = bright[i * 4] > 0 ? off[i] / bright[i * 4] : 0.5;
+      return { lit: bright, far: off, ms: performance.now() - t1 };
+    }
     if (view === undefined || net === 0 || !cloths.has(pieces[0]?.id ?? -1)) return null;
     const t0 = performance.now();
     const { memory } = room;

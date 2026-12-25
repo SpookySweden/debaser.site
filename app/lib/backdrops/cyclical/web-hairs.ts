@@ -4,9 +4,10 @@ import { carriedBy, galaxiesIn, type Galaxies } from './web-galaxies';
 import { grownAt, laidOut, NET, netOf, netTo, PER, type Cloth, type Net } from './web-net';
 import { RANKS, rankOf, type Grains } from './web-points';
 import { CYCLICAL_SEED, hash } from './rails';
+import { middleOf, type Sent, type Warp } from './web-loom';
 import { LATTICES, type Ripples } from './web-ripples';
 import { D, H, pow, W } from './web-zoom-law';
-import { FALL, further, growths, lawOf, nearer, newRoom, wholeRun, type Law, type Room, type Run } from './web-zoom';
+import { FALL, FLOWS, further, growths, lawOf, nearer, newRoom, wholeRun, type Law, type Room, type Run } from './web-zoom';
 
 /**
  * THE WEB'S STRANDS AND HAIRS, as the helper makes them for the page: PATCHES, one to a depth. At 1 a patch is as wide as a map (the block's own coarse run), and each after it a quarter
@@ -19,7 +20,7 @@ type V3 = readonly [number, number, number];
 /** What one asks for: a depth, about a place. `first`: the block's ripples, once a cycle. */
 export type Steered = { /** The net all depths carry is wanted too (once). */ net?: boolean; u: number; n: number; minute: number; /** The minute it runs on to. */ until?: number; /** It goes on where the last one of its depth ends: the same dots, a step further. */ follows?: boolean; place: V3; depth: number; first?: Float32Array; amp?: number };
 /** One patch: its points, in boxes that are shares of the ball's width, counted from its middle; `middle`, `ball`: where that is, in map widths. */
-export type Patch = { n: number; u: number; minute: number; until: number; depth: number; middle: V3; ball: number; grains: Grains; galaxies: Galaxies; /** Its cloth, for the pictures at rest, and the net (`web-still.ts`): the page hands both on to that helper and keeps neither. */ cloth?: Cloth; net?: Net; ms: number; dots: number; room: number };
+export type Patch = { n: number; u: number; minute: number; until: number; depth: number; middle: V3; ball: number; grains: Grains; galaxies: Galaxies; /** Its cloth, for the pictures at rest, and the net (`web-still.ts`): the page hands both on to that helper and keeps neither. */ cloth?: Cloth; net?: Net; /** For the other looms (`web-loom.ts`). */ sent?: Sent; ms: number; dots: number; room: number };
 
 /** `dots`: how many a run may have; `points`: about how many it is shown by while one moves, `matter`: this share of them by their matter, all others by the room they stand for: so that a hollow has as many as a rope. `thin`: no hollow counts for thinner than this against even matter. `mesh`, `whole`: squares of a run's mesh, and dots along the block's. */
 export const HAIRS = { dots: 900_000, points: 900_000, matter: 0.3, thin: 0.12, box: 32, mesh: 128, whole: 128, /** So many steps a patch's dots go on, before others are dealt out about the place. */ goes: 10, /** Squares each way in which its thickness is read. */ seen: 128, /** Where it lies thinner than this against the patch's threads, a galaxy is fainter; from so many times it on it would be lost among the others. */ lone: 1.5, crowd: 3 };
@@ -137,7 +138,7 @@ export function strewn(room: Room, net: number, cloth: Cloth, ball: number, dept
   return { grains, weigh };
 }
 /** The block's own run about a place: it goes round, so what lies beside it is laid there again. */
-function unrolled(run: Run, place: V3, reach: number): Run {
+export function unrolled(run: Run, place: V3, reach: number): Run {
   const { q, r, d, dots, on, middle } = run;
   const r3 = r * r * r * 4;
   const box = [W, H, D];
@@ -185,7 +186,8 @@ function driftIn({ dots, on }: Run, from: readonly number[], ball: number): numb
   return sum.map((v) => (n === 0 ? 0 : v / n));
 }
 /** The helper's side: what it has gathered, kept so that the next patch goes on from it. */
-export function makeHairs(): (asked: Steered) => Patch {
+export function makeHairs(/** Told of every patch that leaves can be woven of (`web-loom.ts`). */ warp: ((its: Omit<Warp, 'name'>) => void) | null = null): (asked: Steered) => Patch {
+  FLOWS.on = warp !== null;
   let cycle: { key: string; first: Float32Array; law: Law; amp: number } | null = null;
   let room: Room | null = null;
   let net = 0;
@@ -255,6 +257,8 @@ export function makeHairs(): (asked: Steered) => Patch {
     if (depth === DEPTHS.first) its.moved[depth] = [0, 0, 0];
     const ball = DEPTHS.ball * wideOf(depth);
     const moved = its.moved[depth] ?? [0, 0, 0];
+    // (The leaves are of the moment it begins with: without the step it runs on.)
+    if (depth >= DEPTHS.first) warp?.({ over: mine, ground: { law: cycle.law, near: depth === DEPTHS.first ? its.whole : above, far: depth <= DEPTHS.first + 1 ? its.whole : (its.runs[depth - 1] as Run), gs: ahead > top ? its.gs.slice(0, -1) : its.gs.slice(), middle: middleOf(mine, moved), wide: wideOf(depth), depth } });
     const about = mine.middle.map((v, c) => v + moved[c]) as unknown as V3;
     const cloth = clothFrom(mine, moved, [grownAt(minute), grownAt(until)]);
     const { grains, weigh } = strewn(room, net, cloth, ball, depth);

@@ -296,7 +296,7 @@ export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; 
     if (onward || FLOWS.on) low.push({ at: F().slice(im / 4, im / 4 + cells), from, cell });
     run.pushes(re, mesh, cell, push);
     run.pushed(mesh, at, go, count, push, above === null ? 0 : beyond, wider, keep, (1 - keep) / mid, mass, flow2);
-    if (FLOWS.on) low[low.length - 1].flow = flowOf(F(), flow2, dim);
+    if (FLOWS.on && above !== null) low[low.length - 1].flow = flowOf(F(), flow2, dim);
     if (FALL.stick > 0) {
       F().set(Float32Array.from({ length: 64 }, (_, i) => Math.exp((-FALL.stick * over * i) / 63)), hold / 4);
       run.meets(mesh, at, go, count, flow2, hold, FALL.from, FALL.full, Math.exp(-FALL.cool * over));

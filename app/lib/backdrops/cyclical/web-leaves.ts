@@ -20,7 +20,7 @@ export const roundOf = (depth: number, way: number): { leaves: number; along: nu
   return { leaves: BOX[way] * per * LEAF.per, along: (BOX[a] * per * LEAF.dots) / LEAF.side, across: (BOX[b] * per * LEAF.dots) / LEAF.side };
 };
 /** The leaves of a run that end in its ball, the ones with most to show first. `wide`: the run's picture (map widths). */
-export function leavesOf(run: Run, depth: number, wide: number, way: number, reach = LEAF.reach): Leaf[] {
+export function leavesOf(run: Pick<Run, 'q' | 'r' | 'd' | 'dots'>, depth: number, wide: number, way: number, reach = LEAF.reach): Leaf[] {
   const { q, r, d, dots } = run;
   const far = reach * wide * (reach * wide);
   const [a, b] = waysOf(way);
