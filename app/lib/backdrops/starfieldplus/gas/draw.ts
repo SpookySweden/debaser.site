@@ -179,6 +179,8 @@ const over = ease((height / DEEP - 0.12) / 0.3);
   flashes(v.clock, camX, camY, height, air.w, air.h);
   let struck = false;
   if (relief > 0) {
+    // (From over the highest towers nothing near stands higher than this tangent.)
+    const stands = height > DEEP * 1.25 ? (DEEP * 1.25 - height) / FAR_OFF : Infinity;
     for (let j = 0; j < lines; j += 1) for (let i = 0; i < cols; i += 1) {
       // Which column of the ring this line looks along, and how high (`near.ts`).
       const g = j * cols + i, sx = x0 + i * step + 0.5, sy = y0 + j * step + 0.5;
@@ -192,7 +194,7 @@ const over = ease((height / DEEP - 0.12) / 0.3);
       if (UP[g] > highest) highest = UP[g];
       if (UP[g] < lowest) lowest = UP[g];
     }
-    tendRing({ skin, look, ink, focal, height, goes: v.goes ?? height, x: camX, y: camY, perEast: perRad / cosLat, perNorth: perRad, sunUp, sunE, sunN, sun: v.sun, day: 1.04 * clamp01(sunUp + 0.1) ** 0.62, black: [v.black & 255, (v.black >>> 8) & 255, (v.black >>> 16) & 255], finest }, Math.floor(from) - 1, Math.ceil(to) + 1, FRESH, highest, lowest, v.still === true);
+    tendRing({ skin, look, ink, focal, height, goes: v.goes ?? height, x: camX, y: camY, perEast: perRad / cosLat, perNorth: perRad, sunUp, sunE, sunN, sun: v.sun, day: 1.04 * clamp01(sunUp + 0.1) ** 0.62, black: [v.black & 255, (v.black >>> 8) & 255, (v.black >>> 16) & 255], finest }, Math.floor(from) - 1, Math.ceil(to) + 1, FRESH, Math.max(lowest + 0.05, Math.min(highest, stands)), lowest, v.still === true);
     struck = SPARKS.some((p) => p.light > 0);
     const old = PASS.part < 1;
     for (const it of old ? [ringShown(), ringWas()] : [ringShown()]) {
@@ -363,7 +365,7 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
   const [hr, hg, hb] = look.haze;
   // (For nearly all of a picture among the clouds: the ring has the two tones ready.)
   const quick = dye === undefined, now = ringShown(), was = ringWas(), passing = near > 0 && PASS.part < 1, passed = PASS.part, sure = near * 0.35, edge = near * 0.4;
-  const { c0: rc0, c1: rc1, r0: rr0, r1: rr1, tall, step: steps } = now;
+  const { c0: rc0, c1: rc1, r0: rr0, r1: rr1, tall } = now;
   const { w: mapW, h: mapH } = skin.air;
   // (How hard the clouds' own height throws light and shade: more the nearer, till the march takes over.)
   const carve = ease((0.55 - v.height) / 0.5) * 0.006;
@@ -374,19 +376,22 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
       if (near <= 0 && A[g] + A[g1] + A[g2] + A[g3] < 0.03) continue;
       const xEnd = Math.min(x1, bx + step - 1);
       const lightning = struck && HS[g] + HS[g1] + HS[g2] + HS[g3] > 0.004;
-      if (quick && !passing && !lightning && near > 0 && FA[g] > 0 && FA[g1] > 0 && FA[g2] > 0 && FA[g3] > 0 && Math.max(FA[g], FA[g1], FA[g2], FA[g3]) < sure) {
+      if (quick && !lightning && near > 0 && FA[g] > 0 && FA[g1] > 0 && FA[g2] > 0 && FA[g3] > 0 && Math.max(FA[g], FA[g1], FA[g2], FA[g3]) < sure && (!passing || (FA2[g] > 0 && FA2[g1] > 0 && FA2[g2] > 0 && FA2[g3] > 0 && Math.max(FA2[g], FA2[g1], FA2[g2], FA2[g3]) < sure))) {
         // (All four corners on near clouds: the ring's tones as they are; should one cell look past them, the block is done the long way.)
         let whole = true;
         for (let y = by; y <= yEnd && whole; y += 1) {
           const ty = (y - by) * inv, uy = 1 - ty, line = y * w, row = (y & 3) << 2;
           let co = CO[g] * uy + CO[g2] * ty, up = UP[g] * uy + UP[g2] * ty;
           const cod = (CO[g1] * uy + CO[g3] * ty - co) * inv, upd = (UP[g1] * uy + UP[g3] * ty - up) * inv;
-          for (let x = bx; x <= xEnd; x += 1, co += cod, up += upd) {
-            const c = Math.floor(co), u = up | 0;
-            if (c < rc0 || c > rc1 || u < rr0 || u >= rr1) { whole = false; break; }
+          let oc = 0, ocd = 0, ou = 0, oud = 0;
+          if (passing) { oc = CO2[g] * uy + CO2[g2] * ty; ocd = (CO2[g1] * uy + CO2[g3] * ty - oc) * inv; ou = UP2[g] * uy + UP2[g2] * ty; oud = (UP2[g1] * uy + UP2[g3] * ty - ou) * inv; }
+          for (let x = bx; x <= xEnd; x += 1, co += cod, up += upd, oc += ocd, ou += oud) {
+            const older = passing && SCATTER[((y & 15) << 4) | (x & 15)] >= passed, it = older ? was : now;
+            const c = Math.floor(older ? oc : co), u = (older ? ou : up) | 0;
+            if (older ? c < was.c0 || c > was.c1 || u < was.r0 || u >= was.r1 : c < rc0 || c > rc1 || u < rr0 || u >= rr1) { whole = false; break; }
             const hit = (c < 0 ? c + round : c >= round ? c - round : c) * tall + u;
-            if (steps[hit] === NONE) { whole = false; break; }
-            pixels[line + x] = BAYER255[(x & 3) + row] < now.part[hit] ? now.light[hit] : now.low[hit];
+            if (it.step[hit] === NONE) { whole = false; break; }
+            pixels[line + x] = BAYER255[(x & 3) + row] < it.part[hit] ? it.light[hit] : it.low[hit];
           }
         }
         if (whole) continue;
@@ -409,6 +414,36 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
         [k1, k2, fine1, fine2, cells1, cells2] = [1 << l1, 1 << l2, l1 > 0, l2 > 0, skin.levels[l1].cells, skin.levels[l2].cells];
         // (A step toward the sun on the map: two squares of the level.)
         [ox, oy] = [SUNWARD[0], SUNWARD[1]];
+      }
+      if (whole && dye === undefined && m0 === 1 && m1 === 1 && m2 === 1 && m3 === 1 && (near <= 0 || (FA[g] <= 0 && FA[g1] <= 0 && FA[g2] <= 0 && FA[g3] <= 0 && !passing))) {
+        // Nothing here but the tops (most of a ball): their light is one for so small a block, only their marks are each cell's own.
+        const tt = (T[g] + T[g1] + T[g2] + T[g3]) / 4, own = 1 - tt, lr = (FR[g] + FR[g1] + FR[g2] + FR[g3]) / 4, lg = (FG[g] + FG[g1] + FG[g2] + FG[g3]) / 4, lb = (FB[g] + FB[g1] + FB[g2] + FB[g3]) / 4;
+        const ar = hr * tt * lr, ag = hg * tt * lg, ab = hb * tt * lb, br = own * lr, bg = own * lg, bb = own * lb;
+        for (let y = by; y <= yEnd; y += 1) {
+          const ty = (y - by) * inv, uy = 1 - ty, row = (y & 3) << 2, line = y * w;
+          let xx = X[g] * uy + X[g2] * ty, yy = Y[g] * uy + Y[g2] * ty;
+          const xd = (X[g1] * uy + X[g3] * ty - xx) * inv, yd = (Y[g1] * uy + Y[g3] * ty - yy) * inv;
+          for (let x = bx; x <= xEnd; x += 1, xx += xd, yy += yd) {
+            const p = (x & 3) + row, bay = BAYER[p], second = share > BAYER1[p], s = second ? k2 : k1, cells = second ? cells2 : cells1, inWindow = second ? fine2 : fine1;
+            const mx = xx * s + s * 0.5 + bay + 1048575.5, my = yy * s + s * 0.5 + BAYER2[p] + 1048575.5, cx = mx | 0, cy = my | 0;
+            const o = inWindow ? ((cy & (WINDOW - 1)) * WINDOW + (cx & (WINDOW - 1))) << 2 : ((cy < 1048576 ? 0 : cy >= 1048576 + mapH ? mapH - 1 : cy - 1048576) * mapW + (cx & (mapW - 1))) << 2;
+            const ice = cells[o] + cells[o + 3] * 0.35, n = ((cells[o + 1] >> 4) * 64 + (ice > 255 ? 63 : ice >> 2)) * 3;
+            let li = 1;
+            if (carve > 0) {
+              const nx = (mx + ox) | 0, ny = (my + oy) | 0;
+              const q = inWindow ? ((ny & (WINDOW - 1)) * WINDOW + (nx & (WINDOW - 1))) << 2 : ((ny < 1048576 ? 0 : ny >= 1048576 + mapH ? mapH - 1 : ny - 1048576) * mapW + (nx & (mapW - 1))) << 2;
+              const rise = (ice - cells[q] - cells[q + 3] * 0.35) * carve;
+              li = rise < -0.3 ? 0.7 : rise > 0.22 ? 1.22 : 1 + rise;
+            }
+            const r = (ink[n] * br + ar) * li, gr = (ink[n + 1] * bg + ag) * li, b = (ink[n + 2] * bb + ab) * li;
+            const light = r > gr ? (r > b ? r : b) : gr > b ? gr : b;
+            if (light < 0.5) { pixels[line + x] = black; continue; }
+            const top = light > 255 ? 255 : light, q = ((ROOT[(top * 4.0157) | 0] * TONES + bay) | 0) / TONES, k = (q > 1 ? 255 : q * q * 255) / light;
+            const cr = r * k, cg = gr * k, cb = b * k;
+            pixels[line + x] = 0xff000000 | ((cb > kb ? cb : kb) << 16) | ((cg > kg ? cg : kg) << 8) | (cr > kr ? cr : kr);
+          }
+        }
+        continue;
       }
       for (let y = by; y <= yEnd; y += 1) {
         const ty = (y - by) * inv, uy = 1 - ty;
@@ -533,6 +568,7 @@ export function drawGasRing(pixels: Uint32Array, w: number, h: number, v: GasVie
       ringSum[n + 1] = ringSum[n] + ringlet[n];
     }
   }
+  const r2 = (v.r + (front ? 1.5 : -1.5)) ** 2;
   const tones = [0.5, 0.75, 1].map((k) => pixel((look.ice[0] * 0.6 + 90) * k * v.sun[0], (look.ice[1] * 0.6 + 88) * k * v.sun[1], (look.ice[2] * 0.6 + 84) * k * v.sun[2]));
   const away = 1 + v.height;
   const out = v.height > 1 ? v.r * ring[1] * (1 + 2 / v.height) + 2 : Infinity;
@@ -541,6 +577,8 @@ export function drawGasRing(pixels: Uint32Array, w: number, h: number, v: GasVie
   const wide = Math.max(1, Math.min(60, ((RINGLETS / (ring[1] - ring[0])) * v.height) / v.focal)), clumped = 1 / Math.max(1, wide / 3);
   for (let y = y0; y < y1; y += 1) {
     for (let x = x0; x < x1; x += 1) {
+      // (Behind the ball, or off it: known by its disc, but for its very edge.)
+      if ((x + 0.5 - v.cx) ** 2 + (y + 0.5 - v.cy) ** 2 < r2 !== front) continue;
       const dx = at0[0] + across[0] * (x + 0.5) + down[0] * (y + 0.5), dy = at0[1] + across[1] * (x + 0.5) + down[1] * (y + 0.5), dz = at0[2] + across[2] * (x + 0.5) + down[2] * (y + 0.5);
       const t = -eye[1] / dy;
       if (!(t > 0)) continue;
@@ -553,10 +591,11 @@ export function drawGasRing(pixels: Uint32Array, w: number, h: number, v: GasVie
       const toward = px * sun[0] + pz * sun[2];
       if (toward < 0 && reach * reach - toward * toward < 1) continue;
       const n = (((reach - ring[0]) / (ring[1] - ring[0])) * RINGLETS) | 0;
+      const n0 = Math.max(0, Math.floor(n - wide / 2)), n1 = Math.min(RINGLETS, Math.ceil(n + wide / 2)), thick = wide <= 1 ? ringlet[n] : (ringSum[n1] - ringSum[n0]) / (n1 - n0), bay = BAYER[(x & 3) + ((y & 3) << 2)];
+      if (bay >= thick * 1.46) continue;
       const turn = Math.atan2(px, pz) + (0.012 * v.clock) / (reach * Math.sqrt(reach));
       const clump = 0.5 + (drawn(Math.floor((turn / TAU) * 900), n, 9) - 0.5) * clumped;
-      const n0 = Math.max(0, Math.floor(n - wide / 2)), n1 = Math.min(RINGLETS, Math.ceil(n + wide / 2)), thick = wide <= 1 ? ringlet[n] : (ringSum[n1] - ringSum[n0]) / (n1 - n0);
-      if (BAYER[(x & 3) + ((y & 3) << 2)] >= thick * (0.55 + 0.9 * clump) || drawn(x, y, 3) >= part) continue;
+      if (bay >= thick * (0.55 + 0.9 * clump) || drawn(x, y, 3) >= part) continue;
       pixels[y * w + x] = tones[clump > 0.8 ? 2 : clump > 0.35 ? 1 : 0];
     }
   }

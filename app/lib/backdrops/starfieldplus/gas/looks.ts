@@ -28,7 +28,7 @@ const LOOKS: Record<GasKind, Omit<GasLook, 'kind' | 'warm'>> = {
   cold: { deep: [26, 70, 140], belt: [58, 122, 178], dust: [44, 98, 164], ice: [140, 198, 214], fresh: [240, 250, 252], second: [66, 118, 150], third: [40, 62, 96], haze: [150, 206, 220], veil: 0.24, reach: [0.3, 0.5, 0.72], glow: [30, 60, 110], ember: 0.02, contrast: 0.8 },
   water: { deep: [60, 96, 146], belt: [146, 164, 186], dust: [170, 150, 128], ice: [216, 224, 232], fresh: [255, 255, 255], second: [150, 156, 170], third: [82, 92, 116], haze: [206, 220, 236], veil: 0.16, reach: [0.5, 0.58, 0.66], glow: [120, 50, 24], ember: 0.05, contrast: 0.9 },
   clear: { deep: [18, 34, 92], belt: [36, 66, 138], dust: [52, 60, 112], ice: [72, 112, 178], fresh: [168, 194, 224], second: [38, 50, 96], third: [36, 30, 52], haze: [86, 128, 196], veil: 0.2, reach: [0.42, 0.55, 0.8], glow: [190, 60, 20], ember: 0.16, contrast: 0.8 },
-  hot: { deep: [216, 74, 22], belt: [74, 50, 48], dust: [96, 44, 32], ice: [92, 80, 82], fresh: [164, 146, 138], second: [92, 44, 30], third: [52, 24, 20], haze: [150, 84, 66], veil: 0.12, reach: [0.75, 0.5, 0.38], glow: [255, 104, 26], ember: 0.75, contrast: 1 },
+  hot: { deep: [216, 74, 22], belt: [74, 50, 48], dust: [96, 44, 32], ice: [92, 80, 82], fresh: [164, 146, 138], second: [92, 44, 30], third: [52, 24, 20], haze: [150, 84, 66], veil: 0.12, reach: [0.75, 0.5, 0.38], glow: [255, 104, 26], ember: 0.5, contrast: 1 },
 };
 
 /** How warm a world's tops are: its sun's light where it is, by the book's own law (`cyclical/variety.ts`, the EDIT card's), and for a big one what still comes from inside. */

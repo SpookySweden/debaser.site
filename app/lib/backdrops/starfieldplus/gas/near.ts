@@ -86,7 +86,7 @@ export function tendRing(s: NearSight, from: number, to: number, share: number, 
     PASS.part = 1;
   }
   if (whole || ring.done < 0 || !holds(ring, s, from, to, r0, r1)) { ring.wide = swift ? 3 : 1; begin(s, round, tall, from, to, r0, r1); }
-  let left = whole ? Infinity : Math.ceil(((ring.c1 - ring.c0 + 1) / share) * (shown.of === null ? 2.5 : swift ? 1.6 : 1));
+  let left = whole ? Infinity : Math.ceil(((ring.c1 - ring.c0 + 1) / share) * (shown.of === null ? 2.5 : 1));
   RING.made = 0;
   // (The heads first, a sixth of them a picture; then the columns.)
   if (setting !== null) {
@@ -136,6 +136,8 @@ export function lookAlong(shown: Readonly<Ring>, c: number, t: number, ahead: nu
   for (let k = 0; k < 3; k += 1) {
     const col = Math.max(c0, Math.min(c1, Math.floor(LOOK.c))), row = Math.max(r0, Math.min(r1 - 1, Math.floor(LOOK.r)));
     // (Past what it holds there is nothing to say: the tops are drawn there as from afar.)
+    // (Steeper down than any ring goes: its last row.)
+    if (r1 === tall && LOOK.r >= tall) LOOK.r = tall - 1;
     if (tall === 0 || c1 < c0 || LOOK.c < c0 || LOOK.c >= c1 + 1 || LOOK.r < r0 || LOOK.r >= r1) { LOOK.far = 0; return; }
     const n = step[(((col % round) + round) % round) * tall + row], far = n === NONE ? NEAR_ENDS : FAR[n];
     LOOK.far = n === NONE ? 0 : far;
