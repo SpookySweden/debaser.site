@@ -34,7 +34,7 @@ import { discOf, drawHole, grownOf, inkOf, viewAt, webColours, type CyclicalStat
 /** `eye`: how far before the cut one stands (widths). `behind`: how fast light falls off behind it. `before`: how far before it anything shows. `light`: the room's at rest, and more while it turns. `dust`: a thread's grain, against a galaxy. `let`, `thick`: with more let in, how much light what lies just off the middle cut has, and how fast that falls. */
 export const ROOM = { eye: 0.85, behind: 0.085, far: 0.3, before: 0.11, light: 0.24, moving: 0.16, dust: 0.85, let: 0.6, thick: 0.1, opens: 14 };
 /** The sheet. `parts`: made in so many pictures. `sorts`: and, of the first cut, put in order in so many more. `depth`: how far off the cut it goes, either way: half the block, so that nothing is there twice. `mist`: by how much let in a grain of dust must come before a galaxy to keep a cell from it. */
-export const SHEET = { parts: 24, sorts: 12, depth: D / 2, mist: 0.05 };
+export const SHEET = { parts: 56, sorts: 24, depth: D / 2, mist: 0.05 };
 
 /** What the room is painted for. `a`: radians. `open`, `moving`: 0 to 1. `only`: what lies off the cut alone (the cut itself is drawn as a map). */
 export type Look = { a: number; x: number; y: number; z: number; thicker: number; open: number; moving: number; rings: boolean; only: boolean; pivot: number; /** How strong the line is it turns about, 0 to 1. */ line: number; /** How far each thing has come on its way: 0 as heard, 1 where the next answer has it. */ at: number };
@@ -547,18 +547,19 @@ const newLayer = (n: number): Layer => ({ deep: new Float32Array(n).fill(Infinit
  * All that lies off the first cut, as a list: where each is across and down (cells, unmoved), how its distance draws it together, how far all that goes till
  * `to`, its `rank` (which of two on a cell has it: the one that can be seen by less let in), and the rest as in a layer. The map can be slid, and near and far
  * then go by different ways: what stood behind another comes out. So it is all kept, and laid anew for each place: that is quick, for nothing about any of them
- * has to be worked out again, and they stand in the order of their ranks (`from`: where each of the `RANKS` begins), so that what this depth can not show
- * is not even looked at. Each is `WORDS` numbers side by side in `of` (`bits`: the same memory, as whole numbers).
+ * has to be worked out again, and they stand in `SIXTHS`, by their own moments, and in each in the order of their ranks (`from`: where each of the `RANKS` of
+ * each sixth begins), so that what this depth can not show is not even looked at. Each is `WORDS` numbers side by side in `of` (`bits`: the same memory, as whole numbers).
  */
 type List = { count: number; f: number; to: number; of: Float32Array; bits: Uint32Array; from: Int32Array };
 const newList = (n: number): List => {
   const of = new Float32Array(n * WORDS);
-  return { count: 0, f: 0, to: 0, of, bits: new Uint32Array(of.buffer), from: new Int32Array(RANKS + 1) };
+  return { count: 0, f: 0, to: 0, of, bits: new Uint32Array(of.buffer), from: new Int32Array(SIXTHS * RANKS + 1) };
 };
 /** X, Y, how it is drawn together, how far these three go, its rank, how deep; its ink, and its luck, strength and moment (a byte each). */
 const WORDS = 10;
 /** The ranks in bins: those seen from the start, by how near the cut they are, and then the rest by how much must be let in. */
 const RANKS = 5120;
+const SIXTHS = 6;
 const NEAREST = SHEET.depth * 1e-4 * 1.01;
 const rankBin = (rank: number): number => (rank < NEAREST ? ((rank / NEAREST) * 1024) | 0 : Math.min(RANKS - 1, 1024 + (((rank - NEAREST) * 10240) | 0)));
 /** The cells going over from one sheet to the next: which, in the order of their moments (`from`: where each of the 256 moments begins), how many moments are done, and from when to when. */
@@ -573,10 +574,10 @@ export const onWay = (now: number, f: number, to: number): number => (to > f ? M
  * while that is the same (`laidOf`), and what they were mixed by (`dyes`). Of the first cut: `list` as last made, `next` in the making, `seat` where the cut
  * lay when it was laid, `wants`: the goal is still to be laid.
  */
-export type Sheet = { w: number; h: number; is: Layer; goal: Layer; stars: Layer; mist: Layer; part: number; ready: boolean; laid: Uint32Array; laidOf: string; dyes: Dyes; over: Over; list: List; /** As found, and in order. */ found: List; next: List; seat: Seat | null; /** It was just laid, or set going over: enough for one picture. */ busy: boolean; /** Of colours that change little by little half the cells are done a picture: which half is next, and what the last was done for. */ half: number; halfOf: string; wants: boolean; /** ... and it is laid, but not yet set going. */ laidGoal: boolean; /** By how much let in the last of those laid can be seen. */ upTo: number };
+export type Sheet = { w: number; h: number; is: Layer; goal: Layer; stars: Layer; mist: Layer; part: number; ready: boolean; laid: Uint32Array; laidOf: string; dyes: Dyes; over: Over; list: List; /** As found, and in order. */ found: List; next: List; /** While it is slid: what was found to be seen, by sixths, and which is next. */ slid: Found[]; sliding: boolean; sixth: number; seat: Seat | null; /** It was just laid, or set going over: enough for one picture. */ busy: boolean; /** Of colours that change little by little half the cells are done a picture: which half is next, and what the last was done for. */ half: number; halfOf: string; wants: boolean; /** ... and it is laid, but not yet set going. */ laidGoal: boolean; /** By how much let in the last of those laid can be seen. */ upTo: number };
 export const newSheet = (): Sheet => ({
   w: 0, h: 0, is: newLayer(0), goal: newLayer(0), stars: newLayer(0), mist: newLayer(0), part: 0, ready: false, laid: new Uint32Array(0), laidOf: '', dyes: { lights: new Float32Array(2 * DEPTHS + 1), thicker: 0, open: 0, floor: 0, strips: false },
-  over: { on: false, cells: new Int32Array(0), from: new Int32Array(257), done: 0, start: 0, end: 0 }, list: newList(0), found: newList(0), next: newList(0), seat: null, laidGoal: false, busy: false, half: 0, halfOf: '', wants: false, upTo: 0,
+  over: { on: false, cells: new Int32Array(0), from: new Int32Array(257), done: 0, start: 0, end: 0 }, list: newList(0), found: newList(0), next: newList(0), slid: [], sliding: false, sixth: 0, seat: null, laidGoal: false, busy: false, half: 0, halfOf: '', wants: false, upTo: 0,
 });
 
 /** From `now` on the sheet goes over to its goal, cell by cell, in `span`. */
@@ -748,14 +749,14 @@ function growList({ found, part }: Sheet, { count, x, y, z, full, reach, luck, m
     of[at + 7] = d;
     bits[at + 8] = inkOfOne(i);
     bits[at + 9] = q | (muchOfOne(i) << 8) | (whenOfOne(i) << 16);
-    from[rankBin(rank) + 1] += 1;
+    from[(whenOfOne(i) % SIXTHS) * RANKS + rankBin(rank) + 1] += 1;
   }
 }
 /** What was found put in the order of the ranks, a part of it. */
 function sortList({ found, next }: Sheet, part: number): void {
   if (part === 0) {
     Object.assign(next, { count: found.count, f: found.f, to: found.to });
-    for (let k = 0; k < RANKS; k += 1) found.from[k + 1] += found.from[k];
+    for (let k = 0; k < SIXTHS * RANKS; k += 1) found.from[k + 1] += found.from[k];
     next.from.set(found.from);
   }
   // (`found.from` runs on as they are put; `next.from` stays.)
@@ -763,7 +764,7 @@ function sortList({ found, next }: Sheet, part: number): void {
   const { bits: out } = next;
   for (let i = Math.floor((found.count * part) / SHEET.sorts); i < Math.floor((found.count * (part + 1)) / SHEET.sorts); i += 1) {
     const at = i * WORDS;
-    const bin = rankBin(of[at + 6]);
+    const bin = (((bits[at + 9] >>> 16) & 255) % SIXTHS) * RANKS + rankBin(of[at + 6]);
     const to = from[bin] * WORDS;
     from[bin] += 1;
     for (let k = 0; k < WORDS; k += 1) out[to + k] = bits[at + k];
@@ -802,44 +803,76 @@ function layList({ list, w, h }: Sheet, { deep, first, ink, luck, much, when }: 
     }
   }
 }
-/** The same straight onto the picture, where the map has nothing, and only what can be seen by `upTo` let in: while the map is slid it is another picture each time, and nothing of it is kept.
- * They stand in the order in which they come up, so of two on a cell the first has it. Two things are not asked while it slides, for the sake of its speed, and are right again when the hand
- * rests (some four cells in a thousand): which comes first of two that come up as good as together; and whether a galaxy not yet seen keeps a grain of dust from its cell. */
-function slideList({ list, w, h, dyes: { lights, open, floor } }: Sheet, pixels: Uint32Array, seat: Seat, { x0, y0, bw, bh }: Chart, upTo: number, on: number): void {
-  const [cx, cy] = [bw / 2 + x0, bh / 2 + y0];
-  const [ax, ay] = [seat.ox + bw / 2, seat.oy + bh / 2];
-  const { ws, hs } = seat;
-  const { of, bits } = list;
-  const [r, g, b] = [floor & 255, (floor >>> 8) & 255, (floor >>> 16) & 255];
+/**
+ * WHILE THE MAP IS SLID it is another picture each time, and what costs is not to place the things but to find which can be seen, and in what colour. That hardly
+ * changes from one picture to the next. So it is found anew for a sixth of them in each picture (`findSixth`), and all that were found are placed anew, each
+ * exactly where it is (`slideFound`): near ones go by faster than far ones. `of`: for each its X, Y and how it is drawn together, its rank, its colour.
+ */
+type Found = { count: number; of: Float32Array; bits: Uint32Array };
+const FOUND = 5;
+function findSixth(sheet: Sheet, sixth: number, upTo: number, on: number): void {
+  const { list, slid, dyes: { lights, open, floor } } = sheet;
+  const { of, bits, from } = list;
+  const [first, end] = [from[sixth * RANKS], from[sixth * RANKS + rankBin(upTo) + 1]];
+  let to = slid[sixth];
+  if (to === undefined || to.of.length < (end - first) * FOUND) {
+    const room = new Float32Array(Math.ceil((end - first) * 1.3) * FOUND);
+    slid[sixth] = to = { count: 0, of: room, bits: new Uint32Array(room.buffer) };
+  }
+  const { of: out, bits: outBits } = to;
+  const r = floor & 255;
+  const g = (floor >>> 8) & 255;
+  const b = (floor >>> 16) & 255;
   const lucks = 256 * SPARE;
-  const end = list.from[rankBin(upTo) + 1] * WORDS;
-  for (let i = 0; i < end; i += WORDS) {
-    if (of[i + 6] > upTo) continue;
+  let at = 0;
+  for (let i = first * WORDS; i < end * WORDS; i += WORDS) {
+    const rank = of[i + 6];
+    if (rank > upTo) continue;
     const rest = bits[i + 9];
     const light = lights[(of[i + 7] * byDepth + DEPTHS + 0.5) | 0];
-    // (Not seen yet at this depth.)
+    // (Not seen yet at this depth. A galaxy keeps the grains of dust from its cell even so, once the hand rests; while it slides that is not asked: some four cells in a thousand.)
     if (light <= LEAST || (light < 1 && (rest & 255) >= light * lucks)) continue;
-    const p = of[i + 2] + on * of[i + 5];
-    const wide = ws * p;
-    const tall = hs * p;
-    let fy = (of[i + 1] + on * of[i + 4] - ay) * p + cy;
-    fy -= Math.floor(fy / tall) * tall;
-    let from = (of[i] + on * of[i + 3] - ax) * p + cx;
-    from -= Math.floor(from / wide) * wide;
-    let colour = 0;
-    for (; fy < h; fy += tall) {
-      const row = (fy | 0) * w;
-      for (let fx = from; fx < w; fx += wide) {
-        const at = row + (fx | 0);
-        // (The map's own, or something that comes before it.)
-        if (pixels[at] !== 0) continue;
-        if (colour === 0) {
-          const much = (rest >>> 8) & 255;
-          const v = bits[i + 8];
-          const part = much === 255 ? light : light * open * (much / 255);
-          colour = (0xff000000 | ((b + (((v >>> 16) & 255) - b) * part + 0.5) << 16) | ((g + (((v >>> 8) & 255) - g) * part + 0.5) << 8) | (r + ((v & 255) - r) * part + 0.5)) >>> 0;
+    const much = (rest >>> 8) & 255;
+    const v = bits[i + 8];
+    const part = much === 255 ? light : light * open * (much / 255);
+    out[at] = of[i] + on * of[i + 3];
+    out[at + 1] = of[i + 1] + on * of[i + 4];
+    out[at + 2] = of[i + 2] + on * of[i + 5];
+    out[at + 3] = rank;
+    outBits[at + 4] = (0xff000000 | ((b + (((v >>> 16) & 255) - b) * part + 0.5) << 16) | ((g + (((v >>> 8) & 255) - g) * part + 0.5) << 8) | (r + ((v & 255) - r) * part + 0.5)) >>> 0;
+    at += FOUND;
+  }
+  to.count = at / FOUND;
+}
+/** All that were found, on the picture where the map has nothing. */
+function slideFound({ slid, w, h, is: { first } }: Sheet, pixels: Uint32Array, seat: Seat, { x0, y0, bw, bh }: Chart): void {
+  first.fill(Infinity);
+  const cx = bw / 2 + x0;
+  const cy = bh / 2 + y0;
+  const ax = seat.ox + bw / 2;
+  const ay = seat.oy + bh / 2;
+  const { ws, hs } = seat;
+  for (const { count, of, bits } of slid) {
+    for (let i = 0; i < count * FOUND; i += FOUND) {
+      const p = of[i + 2];
+      const wide = ws * p;
+      const tall = hs * p;
+      let fy = (of[i + 1] - ay) * p + cy;
+      fy -= Math.floor(fy / tall) * tall;
+      if (fy >= h) continue;
+      let from = (of[i] - ax) * p + cx;
+      from -= Math.floor(from / wide) * wide;
+      const rank = of[i + 3];
+      for (; fy < h; fy += tall) {
+        const row = (fy | 0) * w;
+        for (let fx = from; fx < w; fx += wide) {
+          const at = row + (fx | 0);
+          const had = first[at];
+          // (Something that comes before it; or the map's own.)
+          if (rank >= had || (had === Infinity && pixels[at] !== 0)) continue;
+          first[at] = rank;
+          pixels[at] = bits[i + 4];
         }
-        pixels[at] = colour;
       }
     }
   }
@@ -1000,12 +1033,21 @@ export function laySheet(sheet: Sheet, seat: Seat, thicker: number, open: number
       Object.assign(sheet, { seat, laidOf: '', upTo: 0, wants: false });
       sheet.over.on = false;
       // (Nothing is let in.)
-      if (thicker <= 0 && open <= 0) return;
+      if (thicker <= 0 && open <= 0) {
+        sheet.sliding = false;
+        return;
+      }
       if (sheet.halfOf !== of) setDyes(sheet, thicker, open, ground, strips);
       sheet.halfOf = of;
       // (A grain of dust is seen by `SHEET.mist` less than its rank says, and whatever comes before it can keep it from its cell; the edge of what is let in is soft.)
-      return slideList(sheet, pixels, seat, chart, thicker + SHEET.mist + EDGE * HALF_CUT, on);
+      const upTo = thicker + SHEET.mist + EDGE * HALF_CUT;
+      // (All of them in the first picture of a slide.)
+      if (!sheet.sliding) for (let k = 0; k < SIXTHS; k += 1) findSixth(sheet, k, upTo, on);
+      else findSixth(sheet, sheet.sixth, upTo, on);
+      Object.assign(sheet, { sliding: true, sixth: (sheet.sixth + 1) % SIXTHS });
+      return slideFound(sheet, pixels, seat, chart);
     }
+    sheet.sliding = false;
     if (sheet.seat === null || sheet.upTo !== Infinity) {
       layList(sheet, is, seat, chart, on);
       Object.assign(sheet, { seat, laidOf: '', upTo: Infinity, wants: true, laidGoal: false, busy: true });

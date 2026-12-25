@@ -47,7 +47,7 @@ const PLANTS = {
   points: ['block.ts', "|| b.drag !== null || b.glide !== null || b.turn !== 0;", "|| b.drag !== null || b.glide !== null || b.turn !== 0 || b.growing;"],
   shuffles: ['block-room.ts', 'const d = deep[i];\n  // (On the cut itself', 'const d = deep[(i + Math.round(lights[DEPTHS + 400] * 90)) % deep.length];\n  // (On the cut itself'],
   // (`rigid`: the map slid, and all that is let in slid as far, whatever its depth.)
-  rigid: ['block-room.ts', 'let from = (of[i] + on * of[i + 3] - ax) * p + cx;\n    from -= Math.floor(from / wide) * wide;\n    let colour', 'let from = (of[i] + on * of[i + 3] - ax) * p + cx + ax * (p - 1);\n    from -= Math.floor(from / wide) * wide;\n    let colour'],
+  rigid: ['block-room.ts', 'let from = (of[i] - ax) * p + cx;', 'let from = (of[i] - ax) * p + cx + ax * (p - 1);'],
   halfway: ['block-room.ts', '{ list: sheet.next, next: sheet.list, ready: true }', '{ list: sheet.next, next: sheet.list }'],
   // DEPTH BY ITSELF: at its measure at once; as much as there is, whether it pays or not; a turn that asks for no more; more still coming in after a turn, when the picture is read anew.
   leaps: ['block.ts', 'b.cuts *= Math.exp(', 'b.cuts = aim * Math.exp(0 * '],
