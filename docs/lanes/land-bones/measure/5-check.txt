@@ -1,0 +1,9 @@
+ok   LINE     500 places, 1603 beds on finer levels: 28 more than 2 m off their one line and what it falls in as far as they lie aside of it and a tenth of a sample (bare: 499 over 2 m; the middle one 0.74, one in a hundred 41.3, the worst 155.6 m), 44 led elsewhere; their depth another number at 9
+ok   RIVERS   250 pieces: 0 of 5892384 steps climb, 0 of 2172508 lines, 0 of 2154053 joints from one stretch to the next (the worst by 0.00 m); 63 of 85036 stretches not where they were; 0 stop on dry land
+ok   GIVEN    50 pieces of COUNTRY: squares of 25 km stand off what they were by 0.55 in 100 of the land's spread (10.2 m), all together by -0.51 m
+ok   FIT      off the level above, in 100 of the land's spread, at 1.6 km, 389, 97, 24, 6 m: 1.14, 3.19, 1.24, 2.57, 1.32 (the worst piece 16, 8, 3, 10, 2)
+ok   JOINTS   two pieces lie apart at their joint, in 100 of the land's spread, at 1.6 km, 389, 97, 24, 6 m: 0.43, 0.40, 0.18, 0.32, 0.28; without the bones 0.53, 0.81, 0.11, 0.40, 0.06
+ok   SHORES   285 pieces by coasts and lakes, 16099 places on a shore: it lies aside of where it lay, at 1.6 km, 389, 97, 24, 6 m a sample, by 0, 0, 0, 0, 6 m in the middle, 0, 0, 194, 137, 170 in nine of ten; 113 of a lake's samples stand otherwise
+ok   CLIFFS   in hard beds the ground stands at 0.59 in the middle, in soft ones at 0.39 (1507 and 9976 samples)
+ok   OFF      36 pieces, six depths: 0 other than before this lane
+507 s

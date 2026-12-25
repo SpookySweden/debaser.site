@@ -810,7 +810,11 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     heat[y * SKY_SIDE + x] = SKY[0];
     wet[y * SKY_SIDE + x] = SKY[1];
   }
-  const rainAt = (c: number): number => DEW + read(wet, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY);
+  const rains = new Float64Array(N * N);
+  const rainOf = (c: number): number => DEW + read(wet, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY);
+
+  for (let c = 0; c < N * N; c += 1) rains[c] = rainOf(c);
+  const rainAt = (c: number): number => rains[c];
 
   // What each four by four of ours is to mean.
   const says = new Float32Array(BLOCKS * BLOCKS);
@@ -1279,13 +1283,12 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   const loose = new Uint8Array(BLOCKS * BLOCKS);
   for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) if (fixed[y * N + x] === 0) loose[(y >> 2) * BLOCKS + (x >> 2)] += 1;
   for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) if (fixed[y * N + x] === GROUND.SEA || fixed[y * N + x] === GROUND.LAKE || fixed[y * N + x] === GROUND.ICE || flat[y * N + x] === 1 || floor[y * N + x] < from[y * N + x]) loose[(y >> 2) * BLOCKS + (x >> 2)] = 0;
+  const cuts: number[] = [];
+  if (bones) for (let y = 1; y < N - 1; y += 1) for (let x = 1; x < N - 1; x += 1) if (fixed[y * N + x] === GROUND.BED && coast[y * N + x] === 0) cuts.push(y * N + x);
   const hold = (much: number): void => {
     means(h, gave);
     // (THE LAND'S BONES: a bed's sample is counted with the slopes that stand in it.)
-    if (bones) for (let y = 1; y < N - 1; y += 1) for (let x = 1; x < N - 1; x += 1) {
-      const c = y * N + x;
-      if (fixed[c] === GROUND.BED && coast[c] === 0) gave[(y >> 2) * BLOCKS + (x >> 2)] += Math.min(BANKS * held * FINER * cell, swell(h, c, STEP, h[c])) / (STEPS * STEPS);
-    }
+    for (const c of cuts) gave[(Math.floor(c / N) >> 2) * BLOCKS + ((c % N) >> 2)] += Math.min(BANKS * held * FINER * cell, swell(h, c, STEP, h[c])) / (STEPS * STEPS);
     for (let k = 0; k < gave.length; k += 1) gave[k] = loose[k] === 0 ? 0 : (((says[k] - gave[k]) * STEPS * STEPS) / Math.max(5, loose[k])) * much;
     for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) {
       const c = y * N + x;
@@ -1294,7 +1297,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     }
   };
   /** THE LAND'S BONES: how steeply the land above falls at a sample; and how dry it is there, 0 to 1 (rain against what the warmth drinks). */
-  const fallAt = (c: number): number => {
+  const fallOf = (c: number): number => {
     const x = clamp(c % N, 4, N - 5);
     const y = clamp(Math.floor(c / N), 4, N - 5);
     const q = y * N + x;
@@ -1303,7 +1306,13 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     return Math.sqrt(gx * gx + gy * gy) / (8 * cell);
   };
   const dryness = wet.map((v, k) => smooth(DRY_FROM, DRY_FULL, v / clamp(0.6 + 0.04 * heat[k], 0.8, 2.2)));
-  const dryAt = (c: number): number => read(dryness, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY);
+  const falls = new Float64Array(bones ? N * N : 0);
+  for (let c = 0; c < falls.length; c += 1) falls[c] = fallOf(c);
+  const fallAt = (c: number): number => falls[c];
+  const dry = dryness.some((v) => v > 0);
+  const dried = new Float64Array(bones ? N * N : 0);
+  if (dry) for (let c = 0; c < dried.length; c += 1) dried[c] = read(dryness, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY);
+  const dryAt = (c: number): number => dried[c];
   /**
    * How steeply each sample's ground stands, against `held`: by its water (rain makes soil, and soil gives way early; dry rock weathers slowly), by the waves of its slope (`ribs`), and three times as much in a hard bed's cliff.
    */
@@ -1312,15 +1321,18 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     const drinks = wet[k] / clamp(0.6 + 0.04 * v, 0.8, 2.2);
     return SOIL + (1 - SOIL) * smooth(1, DRY_FROM, drinks) + (ROCK - 1) * smooth(DRY_FROM, DRY_FULL, drinks);
   });
-  const soaked = Float32Array.from(holds, (_, c) => read(byWater, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY));
+  const soaked = new Float32Array(holds.length);
+  for (let c = 0; c < soaked.length; c += 1) soaked[c] = read(byWater, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY);
   const cliff = new Float32Array(bones ? N * N : 0);
   /** Gullies and buttresses: how steep a slope stands goes in waves told at its FOOT, where its water comes to a river or its floor, and is the same up the whole of it: a gully narrow, the ground between two broad. (Once the water's ways are told: `order`, `to`.) */
+  const feet = new Float64Array(bones ? N * N : 0).fill(NaN);
   const ribs = (many: number): void => {
     const own2 = old;
     for (let k = 0; k < many; k += 1) {
       const c = order[k];
       const n = to[c];
       if (n >= 0 && fixed[n] === 0 && flat[n] === 0) own2[c] = own2[n];
+      else if (feet[c] === feet[c]) own2[c] = feet[c];
       else {
         let g = 0;
         for (let m = 0; m < RIBS.length; m += 1) {
@@ -1331,7 +1343,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
           // (The finest wave is a level's own, that the one above knew nothing of: it does half as much, or the slopes could not hold what that says.)
           g += (m === RIBS.length - 1 ? 0.5 : 1) * RIBBED * there * (v < 0 ? 1.4 * v : 0.8 * v);
         }
-        own2[c] = g;
+        feet[c] = own2[c] = g;
       }
       holds[c] = soaked[c] * (1 + own2[c]) * (1 + CLIFFS * cliff[c]);
     }
@@ -1408,7 +1420,6 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       if (n >= 0 && fixed[n] === 0) area[n] += area[c];
     }
   };
-  const dries = dryness.some((v) => v > 0);
   /** How many places the last rain ran over, in `order`. */
   let ran = 0;
   for (let round = 0; round < ROUNDS; round += 1) {
@@ -1424,7 +1435,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       let d = 0;
       while (STEP[d] !== n - c) d += 1;
       // (THE LAND'S BONES: on flat dry ground small brooks hardly run and cut nothing: tables stand whole between a few deep rivers.)
-      const still = bones && dries && coast[c] === 0 && area[c] < TABLES ? 1 - dryAt(c) * smooth(0.2, 0.05, fallAt(c)) : 1;
+      const still = bones && dry && coast[c] === 0 && area[c] < TABLES ? 1 - dryAt(c) * smooth(0.2, 0.05, fallAt(c)) : 1;
       const cut = (still * CUTS * Math.sqrt(area[c]) * smooth(CUTS_FROM * ground, CUTS_FULL * ground, area[c])) / far[d];
       const base = Math.max(0, h[n]);
       const v = (Math.max(h[c], full[c]) + cut * base) / (1 + cut);
@@ -1487,7 +1498,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       if (n < 0 || free[c] === 0 || area[c] < HANDED * ground * rainAt(c) * 0.95) continue;
       let d = 0;
       while (d < 7 && STEP[d] !== n - c) d += 1;
-      if (dries && area[c] < TABLES * dryAt(c) && fallAt(c) < 0.1) continue;
+      if (dry && area[c] < TABLES * dryAt(c) && fallAt(c) < 0.1) continue;
       const low = sunk[n] + gradeOf(area[c]) * far[d];
       river[c] = 1;
       if (low >= h[c]) continue;
@@ -1495,7 +1506,8 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       line[c] = h[c] - sinks(h[c] - low, cell);
     }
     // (What ends at ice ends before it: that stands higher.)
-    const way = Int32Array.from(to, (n, c) => ((fixed[c] === 0 || own[c] >= 0) && n >= 0 && fixed[n] !== GROUND.ICE ? n : -1));
+    const way = new Int32Array(N * N).fill(-1);
+    for (let c = 0; c < N * N; c += 1) if ((fixed[c] === 0 || own[c] >= 0) && to[c] >= 0 && fixed[to[c]] !== GROUND.ICE) way[c] = to[c];
     cutInto(N, h, line, river, free, way, runOf(way), says.map((v, k) => (loose[k] === 0 ? NaN : v)), 1e9, BANKS * held * FINER * cell, far, held, holds);
     for (let c = 0; c < N * N; c += 1) if (river[c] === 0) line[c] = h[c];
     return line;
