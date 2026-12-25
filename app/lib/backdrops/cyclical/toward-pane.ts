@@ -9,7 +9,7 @@ import { CYCLICAL_CLOCK } from './sim';
 import { inLight, inMaps, MAP_WIDE } from './toward-pull';
 import type { Way } from './toward-way';
 import { WIDTH, widthAt } from './cosmology';
-import { PANE as UNDER, underGoes, underWeb } from './under-pane';
+import { PANE as UNDER, underCovers, underGoes, underWeb } from './under-pane';
 import { newCaster, type Caster } from './web-cast';
 import { PAGE } from './web-hold';
 import { ease } from './web-ripples';
@@ -22,8 +22,18 @@ import { HOUR } from './web-words';
 export const PANE = {
   /** The web under the map goes over into this between these widths (light-years). */
   comes: [1.25e7, 7.6e6] as readonly number[],
+  /** Of the quick row only from here: every fourth leaf is another web to the eye, so till then the one that is there stays. */
+  quick: [4.2e6, 2.6e6] as readonly number[],
+  /** AND NEVER QUICKER THAN SO, in or out, however one rolls or whenever a picture comes: so many steps for all of it. */
+  goes: 66,
+  /** Rolling out so many times as wide a picture must be covered yet, or it begins to give way. */
+  ends: 2.2,
+  /** And for one of its own pictures to take another's place. */
+  turns: 39,
+  /** The web under the map gives about so many times the light of this one: the one goes over into the other by even shares of light. */
+  dims: 3,
   /** From the first width to the last a picture is made (light-years). */
-  from: 1.6e7, to: 1.4e5,
+  from: 2.27e7, to: 1.4e5,
   /** So many steps for a picture that has just come to be all there. */
   rises: 60,
   /** Of the hour that long after it was made, or with the galaxy elsewhere on the screen by so much of its width, they are made again. */
@@ -35,8 +45,8 @@ export const PANE = {
   /** When its threads come whole, and from when on none do (minutes of the hour). */
   ages: [15, 31] as readonly number[],
 };
-type There = { station: Station; age: number };
-type Pane = { key: string; way: string; minute: number; off: readonly [number, number]; asked: TowardAsked; done: boolean; /** Which row is coming. */ phase: 1 | 2; out: boolean; failed: number; there: There[]; before: There[]; stars: Float32Array | null; tick: number; caster: Caster };
+type There = { station: Station; age: number; /** Of the row made of all leaves. */ whole: boolean };
+type Pane = { key: string; way: string; minute: number; off: readonly [number, number]; asked: TowardAsked; done: boolean; /** Which row is coming. */ phase: 1 | 2; out: boolean; failed: number; there: There[]; before: There[]; stars: Float32Array | null; tick: number; caster: Caster; /** How far this web has taken over (0 to 1), and the step's share of that. */ gone: number; steps: number; /** Steps since the last picture, and how wide one saw then. */ moved: number; wide: number; /** The picture that stands, and the one that comes over it or that it gives way to: how far. */ stands: There | null; next: { it: There; much: number } | null };
 let pane: Pane | null = null;
 export const endToward = (): void => {
   pane = null;
@@ -100,10 +110,10 @@ function ask(its: Pane): void {
     // (The whole row takes the quick one's place, once all of it is there.)
     if (step.phase === 2 && its.phase === 1) {
       its.phase = 2;
-      if (its.there.length > 0) its.before = its.there;
+      if (its.there.length > 0 && !its.before.some((it) => it.whole)) its.before = its.there;
       its.there = [];
     }
-    its.there.push({ station: step.station, age: 0 });
+    its.there.push({ station: step.station, age: 0, whole: step.phase === 2 });
   });
 }
 /** A picture of a place carried to where one is (`over` in kernel.c). */
@@ -136,12 +146,14 @@ export function towardSoon(state: OmegaState, env: EngineEnv, palette: Palette, 
     const suns = PANE.halo[way.kind];
     const galaxy: Galaxy = { seed: way.seed, suns, disc: way.size, up: upOf(way), age: ageAt(minute) };
     const key = `${name} ${minute.toFixed(3)} ${off.map(Math.round).join(' ')}`;
-    const kept = pane !== null && pane.way === name ? (pane.there.length > 0 ? pane.there : pane.before) : [];
-    pane = { key, way: name, minute, off, asked: { key, ly: WEB_LY, palette: { ...palette }, ground, pin: way.dot, galaxy, scale: haloWide(suns) / 12, minute, until: minute, w, h, lens: lensOf(w, h), off, wides: widesFrom(way.wide) }, done: false, phase: 1, out: false, failed: 0, there: [], before: kept, stars: pane !== null && pane.way === name ? pane.stars : null, tick: now, caster: pane?.caster ?? newCaster() };
+    // (The last row that is all there: of one just begun hardly a picture is.)
+    const kept = pane !== null && pane.way === name ? (pane.done || pane.before.length === 0 ? pane.there : pane.before) : [];
+    pane = { key, way: name, minute, off, asked: { key, ly: WEB_LY, palette: { ...palette }, ground, pin: way.dot, galaxy, scale: haloWide(suns) / 12, minute, until: minute, w, h, lens: lensOf(w, h), off, wides: widesFrom(way.wide) }, done: false, phase: 1, out: false, failed: 0, there: [], before: kept, stars: pane !== null && pane.way === name ? pane.stars : null, tick: now, caster: pane?.caster ?? newCaster(), gone: pane !== null && pane.way === name ? pane.gone : 0, steps: 0, moved: 0, wide: way.wide, stands: pane !== null && pane.way === name ? pane.stands : null, next: null };
   }
   const its = pane;
   const steps = env.still === true ? 1000 : Math.max(0, Math.min(30, ((now - its.tick) * 60) / 1000));
   its.tick = now;
+  its.steps += steps;
   for (const it of its.there) it.age = Math.min(1, it.age + steps / PANE.rises);
   its.failed = Math.max(0, its.failed - Math.max(0.5, steps));
   // (What one comes to next is made first.)
@@ -160,9 +172,32 @@ const reaches = (s: Station, w: number): number => (s.wide * (s.w - 40)) / w;
 export const towardShare = (way: Way | null): number => (way === null ? 0 : WIDE.share);
 const WIDE = { share: 0 };
 function shareOf(way: Way): number {
-  if (pane === null) return 0;
-  const most = [...pane.there, ...pane.before].reduce((v, { station, age }) => (reaches(station, pane?.asked.w ?? 1) >= way.wide && station.wide < way.wide * 2.9 ? Math.max(v, pane?.before.some((it) => it.station === station) ? 1 : age) : v), 0);
-  return between(way.wide, PANE.comes) * ease(most);
+  if (pane === null || !covered(pane, way.wide)) return 0;
+  // (Even shares of light, not of picture.)
+  return (1 - PANE.dims ** -pane.gone) / (1 - 1 / PANE.dims);
+}
+/** Whether a picture of a row covers the window from here. */
+const covers = (list: readonly There[], w: number, wide: number): boolean => list.some(({ station }) => reaches(station, w) >= wide && station.wide < wide * 2.9);
+const covered = ({ there, before, asked: { w } }: Pane, wide: number): boolean => covers(there, w, wide) || covers(before, w, wide);
+/** One step on: how far this web should have taken over by now, and how far it has. */
+function taking(its: Pane, way: Way, onMap: boolean): void {
+  const { steps, asked: { w } } = its;
+  its.steps = 0;
+  its.moved = steps;
+  if (!covered(its, way.wide)) {
+    its.gone = 0;
+    return;
+  }
+  const by = covers([...its.there, ...its.before].filter((it) => it.whole), w, way.wide) ? PANE.comes : PANE.quick;
+  const to = Math.max(0, Math.min(1, Math.log(way.wide / by[0]) / Math.log(by[1] / by[0])));
+  // (Rolling out it stays till there is a picture of the other that fills the window: what is on the screen comes first.)
+  let goal = to < its.gone && onMap && !underCovers() ? its.gone : to;
+  // (And rolling out of a row that isn't made so far out yet it has given way before its last picture ends.)
+  const ends = way.wide > its.wide * 1.0005 && !covered(its, way.wide * PANE.ends);
+  its.wide = way.wide;
+  if (ends) goal = 0;
+  const most = steps / (ends ? PANE.goes / 2 : PANE.goes);
+  its.gone += Math.max(-most, Math.min(most, goal - its.gone));
 }
 /** THE GALAXY STEERED AT, while it is a mark of a few cells: its own light, all of it in so few, so the brightest small thing on its strand: a warm heart in a disc as it lies. It goes as its own picture comes. */
 function shine(web: Uint32Array, way: Way, w: number, h: number, share: number, ground: number, heart: readonly number[], disc: readonly number[]): void {
@@ -231,10 +266,12 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
   if (pane === null) return;
   const its = pane;
   MAP_WIDE.ly = WEB_LY;
+  taking(its, way, state.rung === 'cosmos');
   const share = shareOf(way);
   WIDE.share = share;
-  // (One web, not two: what this one has taken over the other no longer lays. This one comes up first, then the other goes: both half there at once the light would sag.)
-  UNDER.left = 1 - ease(Math.max(0, Math.min(1, (share - 0.45) / 0.55)));
+  // (One web, not two: what this one has taken over the other no longer lays.)
+  // (Where its pictures are about to end the other is laid one picture sooner: never neither.)
+  UNDER.left = covered(its, way.wide * 1.12) ? 1 - share : 1;
   if (state.rung === 'cosmos') LAST.at = underWeb() === null ? null : { wide: way.wide, x: way.centre.x, y: way.centre.y };
   else if (share < 1) stays(pixels, way, w, h, (1 - share) * STAYS, state.cosmos.ground === 0 ? 0xff000000 : state.cosmos.ground);
   if (share <= 0) return;
@@ -245,24 +282,22 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
   const [c, s1] = [Math.cos(way.turned), Math.sin(way.turned)];
   const [ox, oy] = [((way.centre.x - w / 2) * size) / focal, ((way.centre.y - h / 2) * size) / focal];
   const at = [-(ox * c + oy * s1), -(oy * c - ox * s1)];
-  // The next wider picture, whole; and over it the next narrower, the more the nearer one is to it. What was made before stands till those are there.
-  const pick = (list: readonly There[]): { it: There; much: number }[] => {
-    // (Only those that cover the window from here, and aren't made for one who stands far off: laid alone a narrower one would show its edge. Till there is one of the new row the old one stands.)
-    const sorted = list.filter(({ station: s }) => reaches(s, w) >= way.wide && s.wide < way.wide * 2.9).sort((a, b) => b.station.wide - a.station.wide);
-    const i = sorted.filter((it) => it.station.wide >= way.wide * 0.999).length - 1;
-    const [far, near] = i < 0 ? [sorted[0], undefined] : [sorted[i], sorted[i + 1]];
-    if (far === undefined) return [];
-    // (One hands over to the next in the middle third of the way between them; before and after that one alone is enough, and crisper.)
-    const t = near === undefined || i < 0 ? 0 : Math.log(far.station.wide / way.wide) / Math.log(far.station.wide / near.station.wide);
-    const next = near === undefined ? 0 : ease(Math.max(0, Math.min(1, (t - 0.35) / 0.3)));
-    if (near !== undefined && next >= 1) return [{ it: near, much: 1 }];
-    return [{ it: far, much: 1 }, ...(near === undefined || next <= 0 ? [] : [{ it: near, much: next }])];
-  };
-  const old = its.before.length > 0 && !(its.done && its.there.every((it) => it.age >= 1)) ? pick(its.before) : [];
-  if (old.length === 0) its.before = [];
-  const now = pick(its.there).map(({ it, much }) => ({ it, much: old.length > 0 || much < 1 ? much * ease(it.age) : much }));
-  const seen = [...old, ...now];
-  if (seen.length === 0) return;
+  // The one that lies nearest to how wide one sees, of the best row that has one: only those that cover the window from here, and aren't made for one who stands far off (laid alone a narrower one would show its edge).
+  if (its.done && its.there.every((it) => it.age >= 1)) its.before = [];
+  const fits = ({ station: s }: There): boolean => reaches(s, w) >= way.wide && s.wide < way.wide * 2.9;
+  const rank = (it: There): number => (it.whole ? 0 : 2) + (its.there.includes(it) ? 0 : 1);
+  const best = [...its.there, ...its.before].filter(fits).sort((a, b) => rank(a) - rank(b) || Math.abs(Math.log(a.station.wide / way.wide)) - Math.abs(Math.log(b.station.wide / way.wide)))[0];
+  if (best === undefined) return;
+  // (IT COMES BY TIME, however fast one rolls: over the one that stands, or from under it, if it is the wider.)
+  if (its.next !== null) {
+    its.next.much += its.moved / PANE.turns;
+    if (its.next.much >= 1 || its.stands === null || !fits(its.stands)) [its.stands, its.next] = [its.next.it, null];
+  }
+  if (its.stands === null || !fits(its.stands)) [its.stands, its.next] = [best, null];
+  else if (its.next === null && best !== its.stands) its.next = { it: best, much: 0 };
+  const { stands: now, next } = its;
+  const t = next === null ? 0 : ease(next.much);
+  const seen = next === null || !fits(next.it) ? [{ it: now, much: 1 }] : next.it.station.wide > now.station.wide ? [{ it: next.it, much: 1 }, { it: now, much: 1 - t }] : [{ it: now, much: 1 }, { it: next.it, much: t }];
   const { caster } = its;
   const eye = { at: [0, 0, 0], right: [c, -s1, 0], down: [s1, c, 0], ahead: [0, 0, 1], lens } as const;
   const rests = seen.map(({ it: { station: s }, much }) => ({ lit: NO_LIGHT, inked: s.ink, far: s.far, w: s.w, h: s.h, much, by: byOf(s, at, way.turned, size, focal, w, h), whole: true, woven: true }));
@@ -271,6 +306,14 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
   const ground = state.cosmos.ground === 0 ? 0xff000000 : state.cosmos.ground;
   // (Light over light: the map's own galaxies and the one steered at stand in it. A cell no picture reaches has nothing.)
   const [g0, g1, g2] = [ground & 255, (ground >>> 8) & 255, (ground >>> 16) & 255];
+  // (Half of each at once is light and light together; alone, the brighter of what is there: a galaxy keeps its own ink.)
+  const both = 4 * share * (1 - share);
+  const mix = (was: number, its2: number, g: number): number => {
+    const v = g + (its2 - g) * share;
+    const [low, high] = was < v ? [was, v] : [v, was];
+    const sum = high + Math.max(0, low - g) * both;
+    return sum >= 255 ? 255 : (sum + 0.5) | 0;
+  };
   for (let i = 0, o = 0; i < pixels.length; i += 1, o += 4) {
     const r = carried[o];
     const g = carried[o + 1];
@@ -283,10 +326,10 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
       b = (under >>> 8) & 255;
       d = (under >>> 16) & 255;
     }
-    const x = (g0 + (r - g0) * share + 0.5) | 0;
-    const y = (g1 + (g - g1) * share + 0.5) | 0;
-    const z = (g2 + (l - g2) * share + 0.5) | 0;
-    pixels[i] = (0xff000000 | ((z > d ? z : d) << 16) | ((y > b ? y : b) << 8) | (x > a ? x : a)) >>> 0;
+    const x = mix(a, r, g0);
+    const y = mix(b, g, g1);
+    const z = mix(d, l, g2);
+    pixels[i] = (0xff000000 | (z << 16) | (y << 8) | x) >>> 0;
   }
   const halo = its.asked.galaxy;
   const its1: HaloEye = { at: [...at.map(inLight), -inLight(size)], right: eye.right, down: eye.down, ahead: eye.ahead, focal, w, h, size: inLight(size), wide: way.wide };
