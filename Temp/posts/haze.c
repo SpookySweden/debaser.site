@@ -83,9 +83,13 @@ static i32 WORK; __attribute__((export_name("work"))) i32 work(void) { return WO
 #define FAY 5.0f
 #define PA 0.38f
 #define QA 2.3f
-#define NA NA_
-#define LA LA_
+#define NA 2.4944f
+#define LA 3.0449f
 #define FB 9.0f
+#endif
+#ifndef MENDS
+#define MENDS 0.3f
+#define MENDW 0.45f
 #endif
 #define OLD_ 0.045f
 #define TALL 0.15f
@@ -174,7 +178,7 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
 __attribute__((export_name("mend"))) void mend(i32 W, i32 H, i32 from, f32 turned, f32 gone) {
   const V half = F(0.5f); const f32 high = __builtin_fabsf(P[1]) + 0.02f;
   for (i32 y = 1 - from; y < H; y += 2) {
-    const f32 up = H * 0.5f - y - 0.5f, down = __builtin_fabsf(P[4] + up * P[10]); f32 away = high / (down < 0.01f ? 0.01f : down); away = away < 0.05f ? 0.05f : away; const f32 much = (turned + gone / away - 0.3f) * (1 / 0.45f); if (much <= 0) continue; const V M = F(much > 1 ? 1 : much);
+    const f32 up = H * 0.5f - y - 0.5f, down = __builtin_fabsf(P[4] + up * P[10]); f32 away = high / (down < 0.01f ? 0.01f : down); away = away < 0.05f ? 0.05f : away; const f32 much = (turned + gone / away - MENDS) * (1 / MENDW); if (much <= 0) continue; const V M = F(much > 1 ? 1 : much);
     f32 *row = SKY + y * W * 4; const f32 *a = y > 0 ? row - W * 4 : row + W * 4, *b = y < H - 1 ? row + W * 4 : row - W * 4; for (i32 i = 0; i < W * 4; i += 4) { const V was = wasm_v128_load(row + i), now = MUL(ADD(wasm_v128_load(a + i), wasm_v128_load(b + i)), half); wasm_v128_store(row + i, ADD(was, MUL(SUB(now, was), M))); }
   }
 }
