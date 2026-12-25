@@ -31,7 +31,8 @@ The board's own tool was not on any branch I could find, so I drew these by the 
 | PATCH | none under 8 cells across | **NOT MET.** See 1 |
 | MEAN | 6 of 255 | from 160 m 4.4. **From 17 m NOT MET: 10.3.** See 2 |
 
-`check-round-ground.cjs`: its result stands at the foot.
+**The checks of the lanes beside this one, with the switch off as it is on the branch:** `check-round-ground.cjs`: every claim holds, and its 17 planted faults are caught (GRAIN and SQUARE were red once, for they look for a piece of text I had moved; mended and run again). `check-ground-shadows.cjs`: all hold. `check-call-up.cjs`: TILES, HOLDS, TURN, LOW, DRAWN, ARRIVE hold. Typecheck passes, and lint on the two drawer files.
+**Not run:** those checks with the lines of `round.ts` in; the whole `npm run verify`. Both belong to the push that joins them.
 
 ## What isn't right
 1. **Some patches are under 8 cells across.** The rule can look four samples round, for a square knows no more of its neighbours; so its smallest patch is five samples wide. In the near half of the picture from 160 m 5 of 19 whole patches are 4 to 7 cells across, and 3 bits of a cell or a few stand where two squares meet; from 17 m none. In the far half 42 of 96 and 30 of 131 are smaller: there a cell covers metres. The check holds 4 cells, not 8.
