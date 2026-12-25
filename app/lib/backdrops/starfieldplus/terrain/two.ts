@@ -92,6 +92,24 @@ export function inTwo(c: number, k: number, light = 1): number {
   return pixel(at(c, 0), at(c >>> 8, 1), at(c >>> 16, 2));
 }
 export const skyInTwo = (c: number, k: number): number => inTwo(c, k * SKY_TINT);
+/**
+ * TWO LIGHTS IN ONE AIR ARE ADDED (light, not paint): what each sun makes the sky is so strong as the eye has it (`e1`, `e2`, 0 to 1), and the eye's scale is no scale of light, so both are
+ * turned into light, added there, and turned back. The sky of two suns is in no colour darker than either's alone; one far brighter than the other all but drowns it, as by day the moon.
+ */
+const LIGHT_POWER = 2.2;
+export const bothStrong = (e1: number, e2: number): number => (e2 <= 0 ? e1 : e1 <= 0 ? e2 : Math.min(1, (e1 ** LIGHT_POWER + e2 ** LIGHT_POWER) ** (1 / LIGHT_POWER)));
+/** The colour to draw at that strength (`bothStrong`): the one's `c1` as strong as `e1` and the other's `c2` as strong as `e2`, together. */
+export function bothInk(c1: number, e1: number, c2: number, e2: number): number {
+  // (By night neither gives any, and it is the night's own colour, the first's.)
+  const [a, b] = [Math.max(0, e1) + 1e-3, Math.max(0, e2)];
+  if (b <= 0) return c1;
+  const by = bothStrong(a, b);
+  const of = (n: number): number => {
+    const [u, v] = [((c1 >>> n) & 255) * a, ((c2 >>> n) & 255) * b];
+    return Math.min(255, Math.round((u ** LIGHT_POWER + v ** LIGHT_POWER) ** (1 / LIGHT_POWER) / by));
+  };
+  return pixel(of(0), of(8), of(16));
+}
 
 /** A sun's height as the drawing takes it: its own, and lower the less of a dim one's light there is. */
 const upOf = (mu: number, lit: number): number => (lit >= WHOLE_LIT || mu <= UNDER ? mu : UNDER + ((mu - UNDER) * lit) / WHOLE_LIT);

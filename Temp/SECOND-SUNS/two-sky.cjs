@@ -1,6 +1,6 @@
 /*
  * TWO SUNS IN THE SKY OF THE LIVE GROUND (READ off), five hours: a white-gold sun to the left goes down, a redder and dimmer one to the right follows it 14 degrees behind.
- *   node Temp/SECOND-SUNS/two-sky.cjs row <out.png> <this | commit | try>    five pictures abreast, and what the sky is in each. `try`: this, with the live ground given both suns
+ *   node Temp/SECOND-SUNS/two-sky.cjs row <out.png> <this | commit | try:commit>    five pictures abreast, and what the sky is in each. `try`: that commit's, with the live ground given both suns
  *   node Temp/SECOND-SUNS/two-sky.cjs join <out.png> <row.png> <row.png> ...  one above the other
  * KIND=temperate DEPTH=0.7 LIT2=0.5 CLOUDS=1 ONLY1=1 (the first sun alone)
  */
@@ -10,7 +10,7 @@ const [mode, out, ...rest] = process.argv.slice(2), [W, H, GAP] = [256, 150, 6],
 const HOURS = [['AFTERNOON', 30, 44], ['THE FIRST IS LOW', 4, 18], ['THE FIRST IS DOWN', -7, 7], ['THE SECOND SETS', -13, 1], ['BOTH ARE DOWN', -20, -6]], AZ = [-26, 30];
 const row = async (which) => {
   const { load, fly } = require('../terrain-readable/lib.cjs');
-  const L = load(which === 'this' ? {} : which === 'try' ? { plants: [['globe.ts', 'const second = read && v.second !== undefined', 'const second = v.second !== undefined']] } : { rev: which });
+  const L = load(which === 'this' ? {} : which.startsWith('try:') ? { rev: which.slice(4), plants: [['globe.ts', 'const second = read && v.second !== undefined', 'const second = v.second !== undefined']] } : { rev: which });
   L.FIN.READ.on = process.env.NEW_GROUND === '1'; // (The page's own ground, unless asked for the new one.)
   L.T.SKYCOVER.depth = Number(process.env.DEPTH ?? 0.7);
   const [INK1, INK2] = [L.E.pixel(255, 244, 214), L.E.pixel(255, 142, 84)], tiles = [];

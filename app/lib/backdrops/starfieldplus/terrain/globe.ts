@@ -44,7 +44,7 @@ import { ozoneOf } from './ozone';
 import { EVENING, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litSome, nearRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
 import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, toneBy, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
-import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
+import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothInk, bothLit, bothStrong, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
 import { DISSOLVE, FA, MOST_LEVEL, TILE, bakeAgain, bakeSome, faceOf, finest, makeWorldTiles, practiceTiles, readTile, sendMore, tilesSteps, type Tile, type WorldTiles } from './tiles';
 
@@ -1880,8 +1880,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const Lx = v.lx / ll;
   const Ly = v.ly / ll;
   const Lz = v.lz / ll;
-  // SECOND SUNS: its other sun too, where its ground is drawn the readable way.
-  const second = read && v.second !== undefined && twoLit(v.second) ? { ...v.second, lit1: eyeOf(v.second.lit1), lit2: eyeOf(v.second.lit2) } : undefined;
+  // SECOND SUNS: its other sun too, on either ground (the page's own since 2026-12-25: till then a second sun lit neither its land nor its sky).
+  const second = v.second !== undefined && twoLit(v.second) ? { ...v.second, lit1: eyeOf(v.second.lit1), lit2: eyeOf(v.second.lit2) } : undefined;
   const two = second !== undefined;
   if (second !== undefined) twoFrame(M, [Lx, Ly, Lz], second, v.sun, v.inks === undefined);
   // The sun in the planet's frame.
@@ -1980,7 +1980,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     ofTwo = by2 / (by2 + second.lit1 * (0.05 * up1 + lightAt(air, mu1)) + 0.02);
     const high2 = second.lit2 * (0.05 * up2 + highLight(mu2));
     twoSky = up2;
-    skyTop = mix(skyTop, skyInTwo(highInk(mu2), up2), high2 / (high2 + second.lit1 * (0.05 * up1 + highLight(mu1)) + 0.02));
+    skyTop = bothInk(skyTop, second.lit1 * (0.05 * up1 + highLight(mu1)), skyInTwo(highInk(mu2), up2), high2);
   }
   // (SURFACE SKY: by night the sky takes the colour of what lights it: a moon's, a galaxy heart's.)
   if (covered && deepNight > 0 && COVER.tint !== 0) skyTop = mix(skyTop, COVER.tint, Math.min(0.35, COVER.scatter * 4) * deepNight);
@@ -1993,8 +1993,9 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   let skyLow = skyIn > 0 ? lowOf(mu1, airHue) : 0;
   if (second !== undefined && skyIn > 0) {
     const hue2 = air.sky[airBin(mu2)];
-    skyLow = mix(skyLow, skyInTwo(lowOf(mu2, hue2), twoSky), ofTwo);
-    airHue = mix(airHue, skyInTwo(hue2, twoSky), ofTwo);
+    const [low1, low2] = [second.lit1 * (0.05 * Math.min(1, Math.max(0, (mu1 + 0.25) / 0.3)) + lightAt(air, mu1)), second.lit2 * (0.05 * twoSky + lightAt(air, mu2))];
+    skyLow = bothInk(skyLow, low1, skyInTwo(lowOf(mu2, hue2), twoSky), low2);
+    airHue = bothInk(airHue, low1, skyInTwo(hue2, twoSky), low2);
   }
   // (SURFACE SKY: the night sky's own light by what bears on it: thin air near black, deep air blue-black; a moon, a heart,
   // an aurora lift it.)
@@ -2004,12 +2005,12 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (Before it has set as well as after, or it would set with a flash.)
   const duskAt = (mu: number): number => (!covered || mu <= -duskEnd ? 0 : mu >= 0 ? 0.5 : 0.5 * (1 + mu / duskEnd) * (1 + mu / duskEnd));
   const dayAt = (mu: number): number => Math.max(lightAt(air, mu), duskAt(mu));
-  const dayLit = second === undefined ? dayAt(mu1) : Math.max(dayAt(mu1) * second.lit1, dayAt(mu2) * second.lit2);
+  const dayLit = second === undefined ? dayAt(mu1) : bothStrong(dayAt(mu1) * second.lit1, dayAt(mu2) * second.lit2);
   const skyLit = skyIn > 0 ? nightLift + (1 - nightLift) * dayLit : 0;
   // (OVERHEAD: ...and how much more of the day there is up there than down here, at 25 degrees nothing: the sky's strength straight overhead, and against what is behind it.)
   const highDay = (mu: number): number => (mu >= HIGH_FROM ? dayAt(mu) : dayAt(HIGH_FROM) * highEye(mu));
   // (Never less than there was: from about 8 degrees under what is left of the old dusk stands for the light scattered twice, which this law leaves out.)
-  const highMore = !highOn || muCam >= HIGH_FROM ? 0 : 0.55 * Math.max(0, (second === undefined ? highDay(mu1) : Math.max(highDay(mu1) * second.lit1, highDay(mu2) * second.lit2)) - dayLit);
+  const highMore = !highOn || muCam >= HIGH_FROM ? 0 : 0.55 * Math.max(0, (second === undefined ? highDay(mu1) : bothStrong(highDay(mu1) * second.lit1, highDay(mu2) * second.lit2)) - dayLit);
   const highLit = (1 - nightLift) * highMore;
   // (Its finer tones come in a block at a time, over four degrees: all at once the whole sky changed its grain in one picture. And go out again so, from 8 degrees under to 12: the night is as it was.)
   const fine = highOn && muCam < HIGH_FROM ? Math.max(0, Math.min(1, (HIGH_FROM - muCam) / 0.07, (muCam + 0.208) / 0.07)) : 0;
@@ -2790,7 +2791,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // glint) takes a short path; the rest go cell by cell.
 
   // GRAND part 6: the horizon's band is paler still by day: the far ground runs off into it.
-  const skyPale = skyIn > 0 ? 0.4 * (second === undefined ? lightAt(air, muCam) : Math.max(lightAt(air, mu1) * second.lit1, lightAt(air, mu2) * second.lit2)) : 0;
+  const skyPale = skyIn > 0 ? 0.4 * (second === undefined ? lightAt(air, muCam) : bothStrong(lightAt(air, mu1) * second.lit1, lightAt(air, mu2) * second.lit2)) : 0;
   // GRAND part 6: the world's own sun, where it stands on the screen: its disc shows through its air by day.
   const sunR = skyIn > 0 ? (now.sunDisc?.r ?? 0) : 0;
   const sunX = now.sunDisc?.x ?? 0;
