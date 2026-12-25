@@ -147,9 +147,9 @@ export function meansOf(n: number, h: Float32Array): Float32Array {
 
 /**
  * THE LAND ROUND ITS RIVERS, on a net `n` samples a side. `h` comes in as the ground's mean where no river had cut yet, and goes out as its mean with the cuts in it: what a cut takes (1 in `river`) goes to the ground beside it, within two samples.
- * 2 in `river`: a bed whose cut is in the land already; 3: one by a shore, whose line alone is laid. `says`: what every four by four are to mean (`evenOut`). `stands`: no ground is raised higher over the lowest beside it than this (metres). `swells`: nor a river's sample on the whole over its bed. `far`, `steep`: how long each of the eight ways is, and the steepest that ground stands over what it drains to (null: not asked); `cliff`, `cliffs`: in a hard bed so much steeper. `line` is the rivers' own height. `free`: ground that may rise. `to` the next sample (-1: none), `run` all samples, each after those that run into it. No mean climbs.
+ * 2 in `river`: a bed whose cut is in the land already; 3: one by a shore, whose line alone is laid. `says`: what every four by four are to mean (`evenOut`). `stands`: no ground is raised higher over the lowest beside it than this (metres). `swells`: nor a river's sample on the whole over its bed. `far`, `steep`: how long each of the eight ways is, and the steepest that ground stands over what it drains to (null: not asked); `holds`: against that, each sample's own. `line` is the rivers' own height. `free`: ground that may rise. `to` the next sample (-1: none), `run` all samples, each after those that run into it. No mean climbs.
  */
-export function cutInto(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, to: Int32Array, run: Int32Array, says: Float32Array, stands: number, swells: number, far: ArrayLike<number> | null = null, steep = 0, cliff: Float32Array | null = null, cliffs = 0): void {
+export function cutInto(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, to: Int32Array, run: Int32Array, says: Float32Array, stands: number, swells: number, far: ArrayLike<number> | null = null, steep = 0, holds: Float32Array | null = null): void {
   const step = n === KEEPS ? STEP : Int32Array.from(DX, (x, d) => x + DY[d] * n);
   const cells = n * n;
   const more = new Float32Array(cells);
@@ -205,7 +205,7 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
       if (far !== null && river[k] === 0 && free[k] === 1) {
         let d = 0;
         while (d < 7 && step[d] !== t - k) d += 1;
-        const most = h[t] + steep * (cliff === null ? 1 : 1 + cliffs * cliff[k]) * far[d];
+        const most = h[t] + steep * (holds === null ? 1 : holds[k]) * far[d];
         if (h[k] > most) h[k] = most;
       }
       if (h[k] < h[t] && (all || river[k] !== 0) && (free[k] === 1 || river[k] === 1 || river[k] === 2)) h[k] = h[t];
@@ -244,7 +244,7 @@ function eased(n: number, g: Float32Array, free: Uint8Array, river: Uint8Array):
 const TURNS = 3;
 /** A sample of COUNTRY's between two rivers' stands no higher over them on the whole than this share of its width: a ridge half as steep again as that. */
 const RIDGE = 0.18;
-/** The steepest that ground stands on the whole of a DISTRICT's sample (`deep.ts`, where each finer level holds a third more). */
+/** The steepest that ground stands on the whole of a DISTRICT's sample (`deep.ts`, where each finer level holds two fifths more). */
 export const HELD = 0.4;
 /** A bed's sample stands no higher over the bed on the whole than so much of its width, a metre of that steepness: straight through its middle it would be a quarter. */
 export const BANKS = 0.2;
