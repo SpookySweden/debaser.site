@@ -37,7 +37,7 @@ function grower(L, w, net) {
 /** The crumbs in one picture of `n` x `n` kinds of ground: a patch (one kind of life, corners touching) of fewer than `small` samples. One that reaches the picture's edge may go on beyond it and isn't counted. */
 function count(L, kinds, n, small) {
   const B = L.T.BIOME;
-  const living = new Set([B.GRASS, B.SAVANNA, B.HOT_DESERT, B.COLD_DESERT, B.FOREST, B.BOREAL, B.JUNGLE, B.WETLAND, B.TUNDRA]);
+  const living = new Set([B.GRASS, B.SAVANNA, B.HOT_DESERT, B.COLD_DESERT, B.FOREST, B.BOREAL, B.JUNGLE, B.WETLAND, B.TUNDRA, ...(L.G_BELTS ?? []).map((r) => r[0])]);
   const seen = new Uint8Array(n * n);
   let [land, bad] = [0, 0];
   for (let s = 0; s < n * n; s += 1) {

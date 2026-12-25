@@ -504,6 +504,9 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   WHO LIVES WHERE (on `main` 2026-12-23, SWITCHED OFF till provinces have inks of their own, with PAPER LAND: `GROWN.on`, `starfieldplus/terrain/grown/life.ts`):
   each place on a living world goes to the kind that lives best there; woods follow rivers. On the laptop a tile takes 0.2 to 0.5 ms more to make (of 2).
   `docs/lanes/who-lives-where/REPORT.md`. LAND BY RAIN 2 has a GROWN of its own (`grown/switch.ts`): one object when both are on `main`.
+  FIRE AND TIME, steps 1 and 2 (2026-12-23, SWITCHED OFF, nothing drawn yet: `GROWN_FIRE.on`, `terrain/grown/fire.ts`): the law of one fire, the woods' past, its helper. `docs/lanes/fire-and-time/REPORT.md`.
+  CANYONS IN BEDS (2026-12-24, SWITCHED OFF: `GROWN.beds`, `terrain/grown/strata.ts`, needs `GROWN.rain`): the shape, and `bedAt` for the new ground's colours. `docs/lanes/canyons/REPORT.md`.
+  LANDS TOGETHER 2 (2026-12-24, branch `claude/lands-together-2`, every switch OFF): ten lands on one world, by one order of causes, and one door to them all, `terrain/land-at.ts`. `docs/lanes/lands-together-2/REPORT.md`.
   THE HOT SOUP and THE LIGHT ESCAPES (on `main` and ON, 2026-12-23, Luke of its films: "looking good"; `SOUP.on`, `cyclical/soup.ts`, `clearing.ts`): 3:00 to 4:58 of the hour, the opening's
   colours come loose, bubbles, first elements, sound, and the light escaping, on the map and from inside. Work a picture: `Temp/SOUP-FAST/work.cjs`.
   THE OPENING FROM INSIDE and MOMENTUM (both ON, 2026-12-23, Luke: "Yes, both"; `cyclical/opening-inside.ts` `OPENING_INSIDE.on`, `darkmatter.ts` `COAST.on`; check-omega-opening-inside): who was inside a galaxy at its end and has not touched the map since is taken at the turn into the galaxy that

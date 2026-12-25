@@ -35,9 +35,9 @@ const PLANTS = [
   { n: 6, red: 'RANGE', what: 'the same rain everywhere', at: [['biome.ts', 'CLIMATE[0], CLIMATE[1], slope, water', 'CLIMATE[0], 0.4, slope, water']] },
   { n: 7, red: 'TREES', what: 'warmth taken at the height of the sea', at: [['biome.ts', 'CLIMATE[0], CLIMATE[1], slope, water', 'CLIMATE[0] + LAPSE * h, CLIMATE[1], slope, water']] },
   { n: 8, red: 'REED', what: 'reed stands on any slope, by any water', at: [[LIFE, 'steep: FLAT,', 'steep: 0.3,'], [LIFE, 'const BANK_WET = 0.7;', 'const BANK_WET = 2;']] },
-  { n: 9, red: 'CRUMBS', what: 'crumbs left lying', at: [['tiles.ts', 'if (w.grown) tidy(t.biome, TILE, LIVING);', '']] },
+  { n: 9, red: 'CRUMBS', what: 'crumbs left lying', at: [['tiles.ts', 'if (w.grown) tidy(t.biome,', 'if (w.seed === -1.5) tidy(t.biome,']] },
   { n: 10, red: 'STAYS', what: 'life asked before the volcanoes', at: [['biome.ts', "  if (w.kind === 'volcanic') {", "  if (w.grown) return BIOME[lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water)];\n  if (w.kind === 'volcanic') {"]] },
-  { n: 11, red: 'SEAM', what: "crumbs on a tile's edge swept too", at: [[LIFE, 'if (!edge && size < CRUMB', 'if (size < CRUMB']] },
+  { n: 11, red: 'SEAM', what: "crumbs on a tile's edge swept too", at: [[LIFE, 'outside = past;', 'outside = null;'], [LIFE, 'if (kind === FACE_END) blind = true;', 'if (kind === FACE_END) blind = false;']] },
   { n: 12, red: 'THREAD', what: "a helper's net comes without its rain", at: [['bake-thread.ts', 'delete data.noise;\n      const transfer', 'delete data.noise;\n      delete data.fed;\n      const transfer']] },
   { n: 13, red: 'THAW', what: 'water on moss always ice', at: [['biome.ts', "if (!FROZEN.has(b) || !w.grown || b !== BIOME.TUNDRA)", 'if (b >= 0)']] },
   { n: 14, red: 'OFF', what: 'a world grown whatever the switch says', at: [['planet.ts', 'grown: GROWN.on,', 'grown: true,']] },
@@ -112,6 +112,8 @@ if (process.argv.includes('--plants')) {
   }
   const L = load({ plants: PLANTS.find((p) => p.n === PLANT)?.at ?? [] });
   const B = L.T.BIOME;
+  // (THIRST=1: seen from afar grass and bare ground by turns are one in-between kind, thirst.ts: it is either of the two.)
+  const alike = (a, b) => a === b || L.G_BELTS.some(([k, green, bare]) => (k === a && (b === green || b === bare)) || (k === b && (a === green || a === bare)) || (L.G_BELTS.some(([o, g]) => o === b && g === green) && k === a));
   const GREEN = new Set([B.GRASS, B.SAVANNA, B.FOREST, B.BOREAL, B.JUNGLE, B.WETLAND]);
   const WOODS = new Set([B.FOREST, B.BOREAL, B.JUNGLE]);
   const pct = (a, b) => `${((100 * a) / Math.max(1, b)).toFixed(1)}%`;
@@ -123,6 +125,8 @@ if (process.argv.includes('--plants')) {
     claim('OFF', shipped === false && w.grown === false && net.over.length + net.away.length + net.fed.length === 0, `the switch ships ${shipped ? 'ON' : 'off'}; a world made then is ${w.grown ? 'grown' : 'as it was'}, its river net carries ${net.over.length + net.away.length + net.fed.length} numbers more`);
   }
   L.LIFE.GROWN.on = true;
+  // (THIRST=1: every claim again with thirst.ts's switch on too.)
+  if (process.env.THIRST === '1') L.LIFE.GROWN.thirst.on = true;
   const made = new Map();
   const grown = (kind, nth) => {
     const key = `${kind}:${nth}`;
@@ -164,9 +168,9 @@ if (process.argv.includes('--plants')) {
         const orbit = g.at(...p, 3);
         if (L.T.isSea(orbit) || orbit === B.SAND) continue;
         n += 1;
-        if (orbit === close) { same += 1; near += 1; continue; }
+        if (alike(orbit, close)) { same += 1; near += 1; continue; }
         let found = false;
-        for (let dy = -1; dy <= 1 && !found; dy += 1) for (let dx = -1; dx <= 1 && !found; dx += 1) { L.TL.facePoint(f, ra + dx / 64, rb + dy / 64, P); found = g.at(...P, 3) === close || g.at(...P, 8) === orbit; }
+        for (let dy = -1; dy <= 1 && !found; dy += 1) for (let dx = -1; dx <= 1 && !found; dx += 1) { L.TL.facePoint(f, ra + dx / 64, rb + dy / 64, P); found = alike(g.at(...P, 3), close) || alike(g.at(...P, 8), orbit); }
         if (found) near += 1;
       }
       void net; void w;

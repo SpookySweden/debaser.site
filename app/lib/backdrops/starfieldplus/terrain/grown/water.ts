@@ -11,20 +11,20 @@ import { FA } from '../tiles';
 import { smooth, type Water } from './life';
 
 /** How much rain a piece of its land must have had (cells of full rain, the mean of all it drains) for its water to feed anything, and to feed all it can: a river from wet hills is a river still in the desert. */
-const FED_NONE = 0.02;
-const FED_FULL = 0.2;
+export const FED_NONE = 0.02;
+export const FED_FULL = 0.2;
 /**
  * How far a stream waters (radians from its middle): so much and so many of its widths, less the worse it is fed, and never farther than the nine cells
  * asked can tell: a ribbon along a brook, a broad wood along a great river (the coordinator, 2026-12-23). Ground that rises from it is as good as farther off.
  */
-const REACH = 0.0008;
-const REACH_WIDTHS = 4;
-const REACH_MOST = 0.0115;
-const RISE = 0.1;
+export const REACH = 0.0008;
+export const REACH_WIDTHS = 4;
+export const REACH_MOST = 0.0115;
+export const RISE = 0.1;
 /** Of that way, trees' roots find water on the near part, and only grass on the rest: a real step of it between the wood and the bare ground. */
 const WOOD_TO = 0.65;
 const GRASS = 0.28;
-const across = (far: number): number => (1 - GRASS) * (1 - smooth(WOOD_TO - 0.2, WOOD_TO, far)) + GRASS * (1 - smooth(0.85, 1, far));
+export const across = (far: number): number => (1 - GRASS) * (1 - smooth(WOOD_TO - 0.2, WOOD_TO, far)) + GRASS * (1 - smooth(0.85, 1, far));
 /** A place this high over its water has nothing of it. */
 const UP_MOST = 0.1;
 /** The bends are read at one fineness however near one looks (as the biome's slope is), so the ribbon stays where it is. */
@@ -61,7 +61,7 @@ export function waterNet(net: RiverNet): void {
   }
 }
 
-const HERE: Water = { stream: 0, lake: 0, sea: 0, up: 1, fp: 1 };
+const HERE: Water = { stream: 0, lake: 0, sea: 0, up: 1, run: () => runHere(), fp: 1 };
 const corner = [0, 0, 0, 0];
 const share = [0, 0, 0, 0];
 
@@ -73,6 +73,10 @@ export function waterAt(w: World, net: RiverNet | null, x: number, y: number, z:
   HERE.sea = 0;
   HERE.up = 1;
   HERE.fp = fp;
+  AT.net = net;
+  AT.x = x;
+  AT.y = y;
+  AT.z = z;
   const c0 = cellAt(net, x, y, z);
   if (net.away[c0] > LOOK) return HERE;
   // The level of its water and the still water about it, smoothly between the four cells nearest.
@@ -134,4 +138,42 @@ export function waterAt(w: World, net: RiverNet | null, x: number, y: number, z:
     if (near > HERE.stream) HERE.stream = near;
   }
   return HERE;
+}
+
+/** The place `waterAt` was last asked about. */
+const AT = { net: null as RiverNet | null, x: 0, y: 0, z: 0 };
+/**
+ * THIRST: how far that place is from the edge of the nearest river, well fed or not (radians; 1: none by it). Not of the thin brooks drawn from low down only: they lie so close that
+ * with their banks kept clear too nothing but scraps of the bands was left. From every height the same. (Asked only where a band might stand, so no other ground pays for it.)
+ */
+function runHere(): number {
+  const { net, x, y, z } = AT;
+  if (net === null) return 1;
+  meander(net, x, y, z, BENDS);
+  const qx = x + DISP[0];
+  const qy = y + DISP[1];
+  const qz = z + DISP[2];
+  const c = cellAt(net, qx, qy, qz);
+  let run = 1;
+  for (let k = 0; k < 9; k += 1) {
+    const s = k === 0 ? c : net.nbr[c * 8 + k - 1];
+    if (s < 0) continue;
+    const d = net.down[s];
+    if (d < 0 || net.height[s] < 0 || net.flow[d] < RIVER_SHOW / 2) continue;
+    const ax = net.P[s * 3];
+    const ay = net.P[s * 3 + 1];
+    const az = net.P[s * 3 + 2];
+    const ex = net.P[d * 3] - ax;
+    const ey = net.P[d * 3 + 1] - ay;
+    const ez = net.P[d * 3 + 2] - az;
+    let t = ((qx - ax) * ex + (qy - ay) * ey + (qz - az) * ez) / (ex * ex + ey * ey + ez * ez);
+    t = t < 0 ? 0 : t > net.tEnd[s] ? net.tEnd[s] : t;
+    const f = net.flow[s] + (net.flow[d] - net.flow[s]) * t * t;
+    if (f < RIVER_SHOW / 2) continue;
+    const rx = qx - ax - t * ex;
+    const ry = qy - ay - t * ey;
+    const rz = qz - az - t * ez;
+    run = Math.min(run, Math.sqrt(rx * rx + ry * ry + rz * rz) - (RIVER_WIDTH / 2) * Math.sqrt(f));
+  }
+  return run;
 }

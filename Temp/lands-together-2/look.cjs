@@ -1,0 +1,11 @@
+// STILLS, one set of lands beside another, a height a row.   node Temp/lands-together-2/look.cjs out.png --world temperate:3 [--g x,y,z] [--t x,y,z] [--aways 3,1.1,1.02] [--cols none,all] [--turn 0] [--back 0] [--w 480 --h 270 --scale 1]
+const sharp = require('sharp'); const path = require('node:path'), os = require('node:os'), fs = require('node:fs'); const { spawn } = require('node:child_process'); const B = require('./lib.cjs'); const { rgb } = require('../terrain-readable/film.cjs');
+const args = process.argv.slice(2); const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; }; const nums = (v) => v.split(',').map(Number);
+const [W, H, S] = [+opt('w', 480), +opt('h', 270), +opt('scale', 1)]; const cols = opt('cols', 'none/all').split('/'), aways = nums(opt('aways', '3,1.1,1.02'));
+(async () => {
+  if (args.includes('--one')) { const [col, dir] = opt('one').split('|'); const L = B.open(col); const w = B.world(L, opt('world', 'temperate:3')); let g = B.unit(nums(opt('g', '1,0,0'))); let t = opt('t', '') === '' ? B.turned(g, B.axes(g)[1], (+opt('turn', 0) * Math.PI) / 180) : B.turned(g, B.unit(nums(opt('t')).map((v, i) => v - B.dot(nums(opt('t')), g) * g[i])), (+opt('turn', 0) * Math.PI) / 180);
+    const back = +opt('back', 0); if (back !== 0) { g = B.unit(g.map((v, i) => v - t[i] * back)); t = B.unit(t.map((v, i) => v - B.dot(t, g) * g[i])); }
+    for (const [k, away] of aways.entries()) { const f = B.still(L, w, { over: { g, t }, away, W, H, sun: +opt('sun', 0.55) }); await sharp(rgb(f.px, W, H, S), { raw: { width: W * S, height: H * S, channels: 3 } }).png().toFile(path.join(dir, `${cols.indexOf(col)}-${k}.png`)); } return; }
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'look2-')); await Promise.all(cols.map((c) => new Promise((ok) => spawn(process.execPath, [__filename, ...args, '--one', `${c}|${dir}`], { stdio: 'inherit' }).on('close', ok))));
+  const parts = cols.flatMap((_, c) => aways.map((_, k) => ({ input: path.join(dir, `${c}-${k}.png`), left: c * (W * S + 6), top: k * (H * S + 6) }))); await sharp({ create: { width: cols.length * (W * S + 6) - 6, height: aways.length * (H * S + 6) - 6, channels: 3, background: '#f0f' } }).composite(parts).png().toFile(args[0]); fs.rmSync(dir, { recursive: true });
+})();

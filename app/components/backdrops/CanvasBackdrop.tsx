@@ -295,7 +295,15 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       if (scene !== undefined) tellBackdropScene(scene);
     };
     /** The world let settle out of sight, and one picture of it; OMEGA's own words are of that picture's moment. */
+    let gone = false;
     const settle = () => {
+      const files = engine.files?.() ?? null;
+      if (files !== null) {
+        void files.then(() => {
+          if (!gone) settle();
+        });
+        return;
+      }
       if (stills) env.solids = readSolids(cell, env.w, env.h, stage);
       for (let n = 0; n < engine.stillSteps && state !== null; n += 1) engine.step(state, values, env);
       paint();
@@ -475,6 +483,7 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
       const stopHidden = stage ? () => undefined : subscribeToSiteHidden(again);
       window.addEventListener('resize', again);
       return () => {
+        gone = true;
         if (waiting !== null) clearTimeout(waiting);
         stopScenes();
         stopTheme();
