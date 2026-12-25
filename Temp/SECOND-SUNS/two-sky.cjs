@@ -2,15 +2,16 @@
  * TWO SUNS IN THE SKY OF THE LIVE GROUND (READ off), five hours: a white-gold sun to the left goes down, a redder and dimmer one to the right follows it 14 degrees behind.
  *   node Temp/SECOND-SUNS/two-sky.cjs row <out.png> <this | commit | try:commit>    five pictures abreast, and what the sky is in each. `try`: that commit's, with the live ground given both suns
  *   node Temp/SECOND-SUNS/two-sky.cjs join <out.png> <row.png> <row.png> ...  one above the other
+ * `soft:1`: this, with so much of each step of a sun's glow dithered. WIDE=600 TALL=323 ONLY=1,2 (which of the hours)
  * KIND=temperate DEPTH=0.7 LIT2=0.5 CLOUDS=1 ONLY1=1 (the first sun alone) AWAY=1.06 USER_UP=0 (from higher, for the clouds' shadows) REDFIRST=1 (the red one goes down first)
  */
 'use strict';
 const sharp = require('sharp');
-const [mode, out, ...rest] = process.argv.slice(2), [W, H, GAP] = [256, 150, 6], rad = Math.PI / 180;
-const HOURS = [['AFTERNOON', 30, 44], ['THE FIRST IS LOW', 4, 18], ['THE FIRST IS DOWN', -7, 7], ['THE SECOND SETS', -13, 1], ['BOTH ARE DOWN', -20, -6]], AZ = [-26, 30];
+const [mode, out, ...rest] = process.argv.slice(2), [W, H, GAP] = [Number(process.env.WIDE ?? 256), Number(process.env.TALL ?? 150), 6], rad = Math.PI / 180;
+const HOURS = [['AFTERNOON', 30, 44], ['THE FIRST IS LOW', 4, 18], ['THE FIRST IS DOWN', -7, 7], ['THE SECOND SETS', -13, 1], ['BOTH ARE DOWN', -20, -6]].filter((_h, n) => process.env.ONLY === undefined || process.env.ONLY.split(',').includes(String(n))), AZ = [-26, 30];
 const row = async (which) => {
   const { load, fly } = require('../terrain-readable/lib.cjs');
-  const L = load(which === 'this' ? {} : which.startsWith('try:') ? { rev: which.slice(4), plants: [['globe.ts', 'const second = read && v.second !== undefined', 'const second = v.second !== undefined']] } : { rev: which });
+  const L = load(which === 'this' ? {} : which.startsWith('soft:') ? { plants: [['sunair.ts', /const SOFT = [\d.]+;/.exec(require('node:fs').readFileSync('app/lib/backdrops/starfieldplus/terrain/sunair.ts', 'utf8'))[0], `const SOFT = ${which.slice(5)};`]] } : which.startsWith('try:') ? { rev: which.slice(4), plants: [['globe.ts', 'const second = read && v.second !== undefined', 'const second = v.second !== undefined']] } : { rev: which });
   L.FIN.READ.on = process.env.NEW_GROUND === '1'; // (The page's own ground, unless asked for the new one.)
   L.T.SKYCOVER.depth = Number(process.env.DEPTH ?? 0.7);
   const INKS = [L.E.pixel(255, 244, 214), L.E.pixel(255, 142, 84)], [INK1, INK2] = process.env.REDFIRST === '1' ? [INKS[1], INKS[0]] : INKS, heats = process.env.REDFIRST === '1' ? [0.1, 0.5] : [0.5, 0.1], tiles = [];
