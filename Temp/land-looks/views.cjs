@@ -1,0 +1,3 @@
+// The land of a place made once, then several views of it: node Temp/land-looks/views.cjs <town|canyon|fall> <what country.cjs takes ...>
+const { spawnSync } = require('node:child_process'), path = require('node:path'), [place, ...rest] = process.argv.slice(2), at = (...p) => path.join(__dirname, ...p), run = (a) => { const r = spawnSync(process.execPath, a, { stdio: 'inherit' }); if (r.status !== 0) process.exit(r.status ?? 1); };
+run(place === 'fall' ? [at('fall-record.cjs')] : [at('..', 'one-land', 'go.cjs'), place, 'country', '--ss', '1', '--name', 'z']); run(['--max-old-space-size=12000', at('country.cjs'), ...rest, '--place', place]);
