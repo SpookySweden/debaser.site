@@ -6,11 +6,30 @@ import { NEAR_FAR } from './stages';
 import { aimCamera } from './universe';
 import { FAR_PICK, drawnBy, drawnLast, farPick, scratch } from './draw-lists';
 import { endFlight, goTo, goToHeart, leaveVisit } from './flights';
-import { ZOOM_SYSTEM, heartStep, planetMost, pulledBack, zoomLeast, zoomMost } from './framing';
+import { ZOOM_SYSTEM, heartStep, planetMost, pulledBack, visitDistance, zoomLeast, zoomMost } from './framing';
+import { NEAR_WAYS } from './near-ways';
 import { pressPower, sunUnder } from './hands';
 import { HYPER_SECONDS, type StarState, type Visit, rushMode } from './state';
 import { stormUnder } from './storms';
-import { starsOf, sunIn } from './whereabouts';
+import { starsOf, sunIn, visitTarget } from './whereabouts';
+
+const toWorld = { x: 0, y: 0, z: 0 };
+/** NEAR WAYS: a world rolled at is followed from just where one is: as far off as it is, one roll nearer. (Its day side is turned to on the way: `step-visit.ts`.) */
+function setOff(state: StarState, planet: number, values: Values): void {
+  const { camera } = state;
+  goTo(state, (state.visit as Visit).system, values, planet, true);
+  const visit = state.visit as Visit;
+  visitTarget(state, visit, toWorld);
+  const [dx, dy, dz] = [toWorld.x - camera.x, toWorld.y - camera.y, toWorld.z - camera.z];
+  const away = Math.hypot(dx, dy, dz);
+  const room = Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r;
+  const zoom = away / Math.max(1e-9, visitDistance(state, visit, values, room, 1));
+  Object.assign(visit, { arrive: 1, zoom: zoom * WAY_IN, shown: zoom, yaw: Math.atan2(dx, dz), pitch: Math.asin(Math.max(-1, Math.min(1, dy / away))), behind: true, looked: [camera.fx, camera.fy, camera.fz], onWay: true });
+  delete visit.heading;
+  delete visit.lean;
+}
+/** Where nothing is near, a roll carries farther: 1.6 times, not 1.25. */
+const WAY_IN = 1 / 1.6;
 
 /** A warp jump. */
 export function starsPress(state: StarState): void {
@@ -152,9 +171,10 @@ export function wheelAt(state: StarState, inward: boolean, values: Values, point
     // Out in the PULL-BACK, rolled in over another star it flies there (A STAR TO CLICK). Nearer in, the wheel only comes
     // nearer: the pointer wandering over a faint star while zooming on a sun never jumps you somewhere else.
     const other = picked === -2 && pointer !== null && pulledBack(visit) > 0 ? bodyUnder(state, pointer.x, pointer.y) : null;
-    if (picked > -2 && picked !== visit.planet) goTo(state, visit.system, values, picked, true);
+    if (NEAR_WAYS.on && NEAR_WAYS.way && state.features.omega && visit.planet < 0 && visit.heart === undefined && picked >= 0 && visit.arrive >= 1) setOff(state, picked, values);
+    else if (picked > -2 && picked !== visit.planet) goTo(state, visit.system, values, picked, true);
     else if (other !== null && other[0] !== visit.system) goTo(state, other[0], values, other[1], true);
-    else visit.zoom = Math.max(zoomLeast(state, visit, values), visit.zoom / (heartStep(state, visit) ?? 1 / inBy));
+    else visit.zoom = Math.max(zoomLeast(state, visit, values), visit.zoom / (heartStep(state, visit) ?? (NEAR_WAYS.on && NEAR_WAYS.way && visit.planet >= 0 && visit.zoom > ZOOM_SYSTEM ? 1.6 : 1 / inBy)));
     return;
   }
   // A flick (a trackpad or a free-spinning wheel sends many rolls at once) stops at the far zoom: a step out, planet to sun or
@@ -169,7 +189,7 @@ export function wheelAt(state: StarState, inward: boolean, values: Values, point
   const atStop = visit.zoom >= stop && (visit.planet >= 0 || visit.zoom === ZOOM_SYSTEM);
   state.wheelSteady = state.features.omega && atStop && gap > STEADY_GAP ? (state.wheelSteady ?? 0) + 1 : 0;
   const fresh = gap > 0.4 || state.wheelSteady >= STEADY_ROLLS;
-  if (visit.zoom < stop) visit.zoom = Math.min(stop, visit.zoom * (heartStep(state, visit) ?? outBy));
+  if (visit.zoom < stop) visit.zoom = Math.min(stop, visit.zoom * (heartStep(state, visit) ?? (NEAR_WAYS.on && NEAR_WAYS.way && visit.planet >= 0 && visit.zoom >= ZOOM_SYSTEM ? 1.6 : outBy)));
   else if (visit.planet >= 0) {
     if (fresh) stepOut(state, visit, values);
   } else if (visit.zoom > ZOOM_SYSTEM || fresh) visit.zoom = Math.min(zoomMost(state, visit, values), visit.zoom * outBy);

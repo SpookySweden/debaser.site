@@ -29,6 +29,8 @@ import { IN_FRAME, LOG_ROLL, NO_MOON, arrivalHalf, bloomStretch, gearOfSystem, r
 import { overPage } from './on-page';
 import { GLIDE, endSeen, noEnds } from './draw-ends';
 import { SUNS_LIVE, heatSeen, sunHere } from './sun-now';
+import { NEAR_WAYS, glareAt } from './near-ways';
+import { UNITS } from '../cyclical/edit-model';
 
 /**
  * R1201-11 push (b): in RUSH the cosmos repeats every REPEAT (REPEAT_UP upward) and a system was drawn only at its nearest
@@ -188,7 +190,11 @@ export function drawSystems(f: DrawGas) {
     const offBy = off + ((wide > about ? (about / wide) ** farNow.along : 1) - off) * own;
     const discBy = off + (1 - off) * own;
     const dimBy = 1 - (0.92 - 0.72 * own) * farNow.along;
-    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, wide * offBy, system.radius * wideNow * glowBy * discBy, dead ? white : bloomInk(palette, sunColour(heatNow, (system.heat * 7.3) % 1, k)), shineNow * (sun?.state === 'ember' ? 0.7 : 1) * veil * Math.min(1, glow * 1.8) * dimBy * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
+    // (NEAR WAYS: its veil by the light that comes, as one is alone with it.)
+    const ahead = NEAR_WAYS.on && NEAR_WAYS.light && state.features.omega && !rush && depth > NEAR_PLANE ? Math.min(1, farNow.along * 2.5) : 0;
+    const outBy = about / SUN_ABOUT;
+    const veiled = ahead <= 0 ? 0 : (glareAt(lightOfSun((state.rushing ? system.radius : system.radius / state.span) * wideNow, kelvinOf(heatNow)), (outBy / sunIn(state)) * UNITS.auPerUnit, w) * outBy) / (focal * 0.55);
+    if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, ahead <= 0 ? wide * offBy : Math.exp(Math.log(wide * offBy) * (1 - ahead) + Math.log(Math.max(1e-9, veiled)) * ahead), system.radius * wideNow * glowBy * discBy, dead ? white : bloomInk(palette, sunColour(heatNow, (system.heat * 7.3) % 1, k)), shineNow * (sun?.state === 'ember' ? 0.7 : 1) * veil * Math.min(1, glow * 1.8) * dimBy * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * sunIn(state) * focal) / depth : Infinity; // (G2: its orbits drawn SUN times as wide: the TRUE width, whatever its gear)
     // SECTION 24, THE WIDTH GROWS AS YOU ZOOM: this system's gear from how near it is: n rolls out from its own arrival framing (its true width filling the view), full width there and nearer,
     // 1 from SUN_ROLLS out. Worked from the true width on the screen, so a roll is 1.25 everywhere and it winds back exactly when you roll out.

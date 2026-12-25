@@ -19,6 +19,11 @@ import { SUN_HEAT } from './draw-marks';
 import { BRACKET, BRACKET_LIGHT } from './framing';
 import { notInFront } from './hands-picks';
 import { flashing } from './inside';
+import { NEAR_WAYS, bandInto, bandStep, dustInto, faintSheet, layFaint, newBand, newDust, type Band, type Dust, type Faint } from './near-ways';
+import type { StarState } from './state';
+import { gearOfSystem, sunIn } from './whereabouts';
+
+const NEAR = new WeakMap<StarState, { sheet: Faint | null; band: Band; dust: Dust }>();
 
 /**
  * NEVER LOST: a small dotted bracket round the sun followed, fading in over the PULL-BACK's first stretch. Its four corners
@@ -66,6 +71,27 @@ export function drawLast(f: DrawBodies): void {
   keepGlow(state, values, pixels, airy * (1 - f.hearth), farGround);
   showFar(farCells, pixels);
   drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k));
+  // THE NEAR WAYS: the galaxy's band all round, and the dust of the worlds' plane, on empty sky alone.
+  if (NEAR_WAYS.on && state.features.omega && !state.rushing && farNow.along > 0 && airy > 0 && state.portrait !== null) {
+    let kept = NEAR.get(state);
+    if (kept === undefined) NEAR.set(state, (kept = { sheet: null, band: newBand(), dust: newDust() }));
+    const sheet = (kept.sheet = faintSheet(kept.sheet, w, h));
+    const old = state.age ?? 0;
+    if (NEAR_WAYS.band && state.portrait.skyField !== undefined && state.age !== undefined) {
+      bandStep(kept.band, state.portrait.skyField(state.age), state.portrait.radius, gcam.x, gcam.y, gcam.z, still);
+      bandInto(sheet, kept.band, gcam, w, h, farNow.along * (1 - 0.45 * old), sunColour(0.16, 0.2), sunColour(0.8, 0.7));
+    }
+    const k = f.visiting;
+    if (NEAR_WAYS.dust && k >= 0 && k === f.rulerSun && state.visit?.heart === undefined) {
+      const system = state.systems[k];
+      const { off } = sb;
+      const camera = f.realCamera;
+      const heat = heatSeen(state, k, system.heat);
+      const full = sunIn(state);
+      dustInto(sheet, kept.dust, system, gearOfSystem(state, k, full), camera, w, h, system.x + off[k * 3] - camera.x, system.y + off[k * 3 + 1] - camera.y, system.z + off[k * 3 + 2] - camera.z, 1 - 0.7 * Math.min(1, old * 1.3), mix(sunColour(heat, (system.heat * 7.3) % 1, k), white, 0.3));
+    }
+    layFaint(pixels, w, h, sheet, airy);
+  }
   // THE BLOOM, on what is still empty sky (and as light on its faintest dots): never on a planet, a moon or a hole, and AFTERGLOW
   // never keeps it.
   if (blooming) {

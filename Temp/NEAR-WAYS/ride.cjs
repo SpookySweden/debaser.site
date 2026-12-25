@@ -26,6 +26,7 @@ const pump = (() => {
   return () => { while (line.length > 0) hand.take(line.shift()); while (hand !== null && hand.more()) hand.goOn(); while (out.length > 0 && it !== null) it.onmessage?.({ data: out.shift() }); };
 })();
 globalThis.__debaserDriveSeen = {};
+if (process.env.NEAR) { const N = K.at("starfieldplus/near-ways").NEAR_WAYS; N.on = true; for (const off of (process.env.OFF || "").split(",").filter(Boolean)) N[off] = false; }
 let now = 0;
 S.CYCLICAL_CLOCK.now = () => now;
 
