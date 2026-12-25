@@ -4,7 +4,7 @@
 import { VEIL_FOR_CARD } from '../one-air';
 import { GROUND_WORDS } from './ground-words';
 import { broadF, paperF, sheetF, wayF, wayV } from './paper';
-import { calmedF, landF as countryF } from './paper-country';
+import { SHADE_OVER, calmedF, landF as countryF } from './paper-country';
 import { SHADE_WORDS } from './shade-words';
 import { CORE, CORNERS, EDGE, SIDE, STAND } from './squares';
 
@@ -153,7 +153,7 @@ export function chances(): Uint8Array {
 export function chancePairs(): Uint8Array { const one = chances(), out = new Uint8Array(one.length * 2); for (let k = 0; k < one.length; k += 1) { out[k * 2] = one[k]; out[k * 2 + 1] = one[((((k / CHANCE) | 0) + 101) % CHANCE) * CHANCE + ((k + 57) % CHANCE)]; } return out; }
 const PATCHES = `float patches(vec2 local, int j, int n, vec2 aside) { float size = exp2(float(j)); ivec2 base = j >= 0 ? (vSquare.xy * ${CORE}) >> j : (vSquare.xy * ${CORE}) << -j; vec2 p = (local + (j > 7 ? vec2((vSquare.xy * ${CORE}) & ((1 << j) - 1)) : vec2(0))) / size + aside, f = floor(p), t = p - f; ivec2 i = base + ivec2(f); t = t * t * (3.0 - 2.0 * t); return textureLod(uChances, (vec2((i + ivec2(n * 37, n * 101)) & ${CHANCE - 1}) + t + 0.5) / ${CHANCE}.0, 0.0).r; }`; /* (Also read by paper.ts.) */
 const landF = (counts: boolean) => `${HEAD}${SLOPES}
-in vec3 vUV; in vec3 vWas; in vec3 vR; ${SHADE_WORDS} in vec3 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; uniform sampler2DArray uA, uB, uW, uK, uCut; uniform vec3 uKinds[5]; /* (THE LAND'S RECORD: the inks of meadow, wood, bare, dry, water) */ uniform vec3 uWater, uShallow, uSea; uniform vec4 uFace; /* where water has a face of its own (near.ts): the middle, from the eye, and how far round it */ uniform vec3 uSunInk, uSkyInk, uThere, uRound; out vec4 oC; uniform highp usampler2D uPlaces; ivec3 vSquare; /* Its square's place on the face (of 1,024) and level, looked up by its skin's number: handed on by every corner it cost more than all the rest of a corner. */
+in vec3 vUV; in vec3 vWas; in vec3 vR; ${SHADE_WORDS} in vec3 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; uniform sampler2DArray uA, uB, uW, uK, uCut; uniform vec3 uKinds[5]; /* (THE LAND'S RECORD: the inks of meadow, wood, bare, dry, water) */ uniform vec3 uWater, uShallow, uSea; uniform vec4 uFace; /* where water has a face of its own (near.ts): the middle, from the eye, and how far round it */ uniform float uCell, uAirs; uniform vec3 uSunInk, uSkyInk, uThere, uRound; out vec4 oC; uniform highp usampler2D uPlaces; ivec3 vSquare; /* Its square's place on the face (of 1,024) and level, looked up by its skin's number: handed on by every corner it cost more than all the rest of a corner. */
 /* THE GROUND'S GRAIN, looked up at every look: a skin has a sample to every two or three cells, so by itself it is a smear. Patches of every size, each half of the one before, fixed to the ground (their places counted across squares and levels alike); of these the three that are just wide enough to be told, each coming in by its size alone. x: how high the growth stands, y: how much of it is turned to the sun. */
 /* Its chance numbers stand in a small picture (chances, below), four of them blended by the card in one reading, the place bent beforehand; each size begins elsewhere in it. */
 uniform highp sampler2D uChances; uniform float uGrain; /* how much of the grain there is: 0 from some 160 m up */
@@ -183,8 +183,8 @@ void main() {
   float told_ = uFace.w > 0.0 && vSquare.z > 6 ? smoothstep(1.0, 0.85, length(vR - uFace.xyz) / uFace.w) * smoothstep(320.0, 160.0, length(vR)) : 0.0;
   a.rgb *= 2.5 * kindInk(k_, local, px, told_); vec4 b = texture(uB, vUV); float tall = standAt(length(vR)); vec2 g = mix(slopeOf(b.zw), slopeOf(b.xy), vHow.x) * tall * (1.0 - wetNow); a = mix(a, vec4(wets.x > wets.y ? uWater : mix(uShallow, uSea, 0.92 * vHow.y), max(a.a, 0.75)), wetNow);
   if (vSquare.z < (mine ? 5 : 6) && wetNow < 1.0) { float w = cutHere(from_, mine ? px : px * 0.25); /* (of the one skin this cell reads) */ if (w != 0.0) g -= normalize(vSun.xy + 1e-5) * w * 0.62 * tall * (1.0 - wetNow); }
-  { vec2 dx = dFdx(vUV.xy) * ${SKIN}.0, dy = dFdy(vUV.xy) * ${SKIN}.0; float wide = max(length(dx), length(dy)), thin = abs(dx.x * dy.y - dx.y * dy.x) / max(1e-6, wide), cell = max(wide * 0.3, pow(max(thin, 1e-5), 0.8) * pow(wide, 0.2)), metres = 1.52 * exp2(2.0 * float(8 - vSquare.z)) * cell; /* (What grows stands up: looked at from the side it is told by how wide it is, not by how far its ground runs away.) */
-    float green = smoothstep(1.02, 1.25, a.g / max(0.01, a.r)), much = (0.35 + 0.65 * green) * (1.0 - 0.8 * smoothstep(0.55, 0.8, min(a.r, a.b))) * (1.0 - wetNow) * mix(0.85, 0.07, smoothstep(0.7, 9.0, metres)) * smoothstep(0.008, 0.05, metres);
+  if (uGrain > 0.0) { vec2 dx = dFdx(vUV.xy) * ${SKIN}.0, dy = dFdy(vUV.xy) * ${SKIN}.0; float wide = max(length(dx), length(dy)), thin = abs(dx.x * dy.y - dx.y * dy.x) / max(1e-6, wide), cell = max(wide * 0.3, pow(max(thin, 1e-5), 0.8) * pow(wide, 0.2)), metres = 1.52 * exp2(2.0 * float(8 - vSquare.z)) * cell; /* (What grows stands up: looked at from the side it is told by how wide it is, not by how far its ground runs away.) */
+    float green = smoothstep(1.02, 1.25, a.g / max(0.01, a.r)), much = (0.35 + 0.65 * green) * (1.0 - 0.8 * smoothstep(0.55, 0.8, min(a.r, a.b))) * (1.0 - wetNow) * mix(0.85, 0.07, smoothstep(0.7, 9.0, metres)) * smoothstep(0.008, 0.05, metres) * uGrain;
     if (much > 0.01) { vec2 k = grainAt(vUV.xy * ${SKIN}.0 - 1.5, cell, normalize(vSun.xy + 1e-5)); a.rgb *= clamp(1.0 + much * (0.42 * k.x + 0.85 * k.y), 0.45, 1.6); a.rgb = mix(a.rgb, a.rgb * vec3(1.16, 1.02, 0.80), clamp(much * green * k.x * 0.9, 0.0, 1.0)); } }
   float up = 1.0 / sqrt(1.0 + dot(g, g)), facing_ = (vSun.z - dot(g, vSun.xy)) * up, day = smoothstep(-0.03, 0.06, vSun.z);
   /* What stands on the land and the land itself take the sun from it (shade-words.ts); its skin's own shade is finer close by, but as old as the skin. */
@@ -192,6 +192,7 @@ void main() {
   /* (Water gives the sky back, the more the flatter one looks at it.) */
   if (wetNow > 0.0) a.rgb = mix(a.rgb, uThere * 0.85, wetNow * 0.75 * pow(1.0 + min(0.0, vDown), 5.0));
   vec3 c = a.rgb * (sky * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(1.25, max(0.0, facing_) * 1.22) * a.a * day * uSunInk);
+  ${SHADE_OVER}
   float across = 1.0 - vDown * vDown; oC = vec4(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), vVeil), 1);
   ${counts ? 'oC = vec4(1.0 / 255.0, 0, 0, 1);' : ''}
 }`;

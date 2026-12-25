@@ -112,6 +112,8 @@ uniform sampler2D uLaid; out vec4 oC;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 c = texelFetch(uLaid, p, 0); float sum = 0.0; for (int b = -1; b <= 1; b += 1) for (int a = -1; a <= 1; a += 1) sum += texelFetch(uLaid, clamp(p + ivec2(a, b), 0, ${skin - 1}), 0).g * float((2 - abs(a)) * (2 - abs(b))); oC = vec4(c.r, sum / 16.0, c.ba); }`;
 
 const v3 = (c: readonly number[], by = 255): string => `vec3(${c.map((v) => (v / by).toFixed(4)).join(', ')})`;
+/** THE HANDOVER, told in the line's own drawing: in its last stretch before the country (from half as near on) what lies in shade takes the country's shade, so a wall is one blue on both sides of the border. `a`: its ink and how much sun it gets, `c`: what it had come to. */
+export const SHADE_OVER = `if (uAirs > 0.0) { float over = smoothstep(${(COUNTRY.to * 0.45).toFixed(2)}, ${COUNTRY.to.toFixed(2)}, length(vR) * uCell) * (1.0 - smoothstep(0.3, 0.7, a.a)) * smoothstep(-0.02, 0.1, vSun.z) * uAirs * (1.0 - wetNow); if (over > 0.0) c = mix(c, ${FORM.much.toFixed(2)} * ${v3(SHADE.ink)} + ${FORM.own.toFixed(2)} * a.rgb, over); }`;
 /** What the map's look (paper.ts) is told besides: `countryLook`, asked where a cell covers less than `COUNTRY.from`. `numbers`: the map's own (paper.ts NUMBER), `many`: how many inks a light has. It reads the map's words `patches`, `leader` and its uniforms. */
 export const countryWords = (numbers: Record<'NEEDLE' | 'BROAD' | 'SNOW' | 'ICE' | 'FRESH' | 'ROCK' | 'GRASS', number>, many: number, skin: number, reach: number, root: readonly [number, number], wide: string): string => `
 uniform sampler2DArray uLand; uniform vec3 uWoods[3]; uniform float uAirWay, uAirs; uniform sampler2DArray uFine, uW; /* the line's skins with their slopes; its rivers */

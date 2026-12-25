@@ -79,11 +79,11 @@ export function restAt(get: (l: number, f: number, i: number, j: number) => Squa
   }
   return (sum / 25) * fade;
 }
-/** The lowest and the highest a node is drawn (metres), wherever in it they lie: `far` off its middle, `wide` from there to its corner. */
-const DRAWN: [number, number] = [0, 0];
-function drawnIn(n: Node, eye: Eye): [number, number] {
+/** The lowest and the highest a node is drawn (metres), wherever in it they lie, and the highest it is drawn where it comes nearest (a wide one under the eye isn't as tall there as at its far corner, or the eye would stand inside it): `far` off its middle, `wide` from there to its corner. */
+const DRAWN: [number, number, number] = [0, 0, 0];
+function drawnIn(n: Node, eye: Eye): [number, number, number] {
   const r = RADIUS + eye.rest, x = n.mid[0] * r - eye.at[0], y = n.mid[1] * r - eye.at[1], z = n.mid[2] * r - eye.at[2], far = Math.sqrt(x * x + y * y + z * z), wide = Math.sqrt(n.hx * n.hx + n.hy * n.hy), s0 = standAt(Math.max(0, far - wide)), s1 = standAt(far + wide), lo = n.low - eye.rest, hi = n.high - eye.rest;
-  DRAWN[0] = eye.rest + lo * (lo < 0 ? s1 : s0); DRAWN[1] = eye.rest + hi * (hi < 0 ? s0 : s1); return DRAWN;
+  DRAWN[0] = eye.rest + lo * (lo < 0 ? s1 : s0); DRAWN[1] = eye.rest + hi * (hi < 0 ? s0 : s1); DRAWN[2] = eye.rest + hi * s0; return DRAWN;
 }
 
 /** From how far on a node gives way to its four kids. */
@@ -104,12 +104,12 @@ export function pick(roots: readonly Node[], eye: Eye, stepCells: number, deepes
   const planes = [plane(eye.right, 1, halfW), plane(eye.right, -1, halfW), plane(eye.down, 1, halfH), plane(eye.down, -1, halfH)];
   /** How near it comes, or -1 where it can't be seen. */
   const nearest = (n: Node): number => {
-    const [least, high] = drawnIn(n, eye), flat = (n.hx * n.hx + n.hy * n.hy) / (2 * RADIUS), low = least - flat, hz = (high - low) / 2, r = RADIUS + low + hz;
+    const [least, high, here] = drawnIn(n, eye), flat = (n.hx * n.hx + n.hy * n.hy) / (2 * RADIUS), low = least - flat, hz = (high - low) / 2, r = RADIUS + low + hz;
     for (let c = 0; c < 3; c += 1) V[c] = n.mid[c] * r - eye.at[c];
     past = -1; let out = 0; for (const p of planes) out = Math.max(out, -dot(V, p) - (n.hx * Math.abs(dot(n.ea, p)) + n.hy * Math.abs(dot(n.eb, p)) + hz * Math.abs(dot(n.mid, p))));
     if (out > 0 && out > PAST * Math.max(Math.sqrt(dot(V, V)), n.wide)) return -1;
     if (n.g > 1) { const over = Math.acos(Math.min(1, Math.max(-1, dot(n.mid, eye.at) / re))) - Math.sqrt(n.hx * n.hx + n.hy * n.hy) / RADIUS, top = Math.acos(Math.min(1, base / (RADIUS + Math.max(0, high)))); if (over > eyeSees + top) return -1; }
-    const x = Math.max(0, Math.abs(dot(V, n.ea)) - n.hx), y = Math.max(0, Math.abs(dot(V, n.eb)) - n.hy), z = Math.max(0, Math.abs(dot(V, n.mid)) - hz);
+    const x = Math.max(0, Math.abs(dot(V, n.ea)) - n.hx), y = Math.max(0, Math.abs(dot(V, n.eb)) - n.hy), z = Math.max(0, dot(V, n.mid) - hz, dot(eye.at, n.mid) - RADIUS - here);
     const far = Math.sqrt(x * x + y * y + z * z);
     if (out > 0) { past = far; return -1; }
     return far;
