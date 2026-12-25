@@ -23,7 +23,7 @@ export function cloudKernel(): Kernel | null {
 }
 
 /** How many there are in a galaxy with all its gas and young suns; how tall the dark ones stand when it is old; how bright the lit ones are; how large the great folds are drawn; from how large on (dots, half its length) one is asked every fourth dot, and every second; how much the smallest folds, seen from near by, tear it (`small`). */
-export const CLOUDS = { dark: 900, lit: 190, /** Of the dark ones, how many a galaxy with all its young suns has. */ young: 0.69, /** From so little gas on they go. */ least: 0.15, tall: 2.2, light: 0.7, folds: 1.7, small: 0.6, every: [70, 24] as [number, number], /** The dear truth (the checks): this many dots of the picture are one real one. */ fine: 1, /** How much coarser the folds are read than the dots are. */ soft: 1, always: false, /** ...and the dark ones, which are flat, by so many times. */ flat: 2.3 };
+export const CLOUDS = { dark: 620, lit: 190, /** From so little gas on the dark ones grow fewer. */ least: 0.6, tall: 1.5, light: 0.7, folds: 1.7, small: 0.6, every: [70, 24] as [number, number], /** The dear truth (the checks): this many dots of the picture are one real one. */ fine: 1, /** How much coarser the folds are read than the dots are. */ soft: 1, always: false, /** ...and the dark ones, which are flat, by so many times. */ flat: 2.3 };
 /** Numbers a cloud, as the kernel reads them. */
 const EACH = 16;
 type Dealt = { readonly list: Float32Array; readonly many: number; readonly map?: Float32Array; /** For what gas and young suns its list is written, and whether the kernel has it so. */ of?: string; fresh?: boolean };
@@ -51,38 +51,54 @@ function* dealt(seed: number, map: Float32Array): Generator<void, Dealt, void> {
   for (const [want, which, salt, much, off] of [[CLOUDS.dark, 4, 21, 2.2, 0], [CLOUDS.lit, 2, 31, 1.6, 1]] as const) {
     const at = (x: number, z: number): number => map[(place(z) * SIDE + place(x)) * MAPS + which];
     const most = Math.max(1e-6, top[off]);
+    /** Which way the arm goes at a place. */
+    const along = (x: number, z: number, or: number): number => {
+      const e = 0.02;
+      const [dx, dz] = [at(x + e, z) - at(x - e, z), at(x, z + e) - at(x, z - e)];
+      return Math.hypot(dx, dz) > 1e-6 ? Math.atan2(dx, -dz) : or;
+    };
     for (let n = 0, got = 0; got < want && n < want * 60; n += 1) {
       if (n % 1024 === 1023) yield;
       const r = 0.16 + 0.82 * Math.sqrt(part(hash(seed, n, salt, 1)));
       const t = part(hash(seed, n, salt, 2)) * Math.PI * 2;
-      const [x, z] = [r * Math.cos(t), r * Math.sin(t)];
+      let [x, z] = [r * Math.cos(t), r * Math.sin(t)];
       if (part(hash(seed, n, salt, 3)) > Math.min(1, (at(x, z) / most) * much)) continue;
-      const e = 0.012;
-      const [dx, dz] = [at(x + e, z) - at(x - e, z), at(x, z + e) - at(x, z - e)];
-      const along = Math.hypot(dx, dz) > 1e-6 ? Math.atan2(dx, -dz) : t + Math.PI / 2;
       const h = hash(seed, n, salt, 9);
-      const o = many * EACH;
-      if (off === 0) {
-        // Dark: flat; most small, a few great ones.
-        const a = 0.012 + 0.075 * part(hash(h, 1, 1, 1)) ** 2.5;
-        list.set([x, (part(hash(h, 2, 1, 1)) - 0.5) * 0.02, z, Math.cos(along), Math.sin(along), a, a * (0.13 + 0.12 * part(hash(h, 3, 1, 1))), a * (0.2 + 0.2 * part(hash(h, 4, 1, 1)))], o);
-      } else {
-        const a = 0.006 + 0.026 * part(hash(h, 1, 2, 1)) ** 2;
-        list.set([x, (part(hash(h, 2, 2, 1)) - 0.5) * 0.012, z, Math.cos(along), Math.sin(along), a, a * 0.7, a * 0.8], o);
-        list[o + 11] = (h >>> 5) % 5 < 2 ? 1 : 2;
+      let way = along(x, z, t + Math.PI / 2);
+      // Dark ones lie end to end along the arm, a few to a lane, each a little to the side of the one before, thin; the lanes are what one sees, not the single cloud. A lit one stands alone, each with its own length and lean.
+      const chain = off === 0 ? 1 + Math.floor(6 * part(hash(h, 6, 1, 1)) ** 1.3) : 1;
+      const size = off === 0 ? 0.014 + 0.05 * part(hash(h, 1, 1, 1)) ** 2 : 0.007 + 0.026 * part(hash(h, 1, 2, 1)) ** 2;
+      // (Over the disc's middle and under it: most near it, a few well out of it, so that seen level its rim is no ruler's line.)
+      const round = (part(hash(h, 2, 1, 1)) + part(hash(h, 2, 1, 2)) + part(hash(h, 2, 1, 3))) * 2 - 3;
+      let y = round * (off === 0 ? 0.009 : 0.011);
+      for (let k = 0; k < chain && got < want; k += 1) {
+        const g = hash(h, k, 7, 1);
+        const a = size * (off === 0 ? 0.7 + 0.9 * part(g) : 1);
+        const lean = way + (part(hash(g, 1, 7, 1)) - 0.5) * (off === 0 ? 0.5 : 2.4);
+        const o = many * EACH;
+        const [flat, thin] = [part(hash(g, 3, 1, 1)), part(hash(g, 4, 1, 1))];
+        list.set([x, y, z, Math.cos(lean), Math.sin(lean), a, a * (off === 0 ? 0.13 + 0.13 * flat : 0.42 + 0.4 * flat), a * (off === 0 ? 0.15 + 0.17 * thin : 0.45 + 0.45 * thin)], o);
+        if (off === 1) list[o + 11] = (h >>> 5) % 5 < 2 ? 1 : 2;
+        for (let q = 0; q < 3; q += 1) list[o + 8 + q] = part(hash(g, 5, 5, q + 1));
+        // (Which of its kind it is, 0 to 1: with less gas or fewer young suns the last of them go first, one by one.)
+        list[o + 13] = got / want;
+        many += 1;
+        got += 1;
+        const [sx, sz] = [Math.cos(way), Math.sin(way)];
+        const aside = (part(hash(g, 2, 7, 1)) - 0.5) * 0.5 * a;
+        x += sx * a * 1.25 - sz * aside;
+        z += sz * a * 1.25 + sx * aside;
+        y += (part(hash(g, 3, 7, 1)) - 0.5) * 0.004;
+        // (On along the arm, never back.)
+        const next = along(x, z, way);
+        way = Math.cos(next - way) < 0 ? next + Math.PI : next;
       }
-      for (let k = 0; k < 3; k += 1) list[o + 8 + k] = part(hash(h, 5, 5, k + 1));
-      // (Which of its kind it is, 0 to 1: with less gas or fewer young suns the last of them go first, one by one.)
-      list[o + 13] = got / want;
-      many += 1;
-      got += 1;
     }
   }
   return { list, many, map, of: '' };
 }
 /**
- * What a galaxy has of them, by its gas and its young suns, one law for all: a young one some 620 dark ones and all its lit ones; an old one no lit ones, and its dust, no longer blown about by births, in more and taller clouds;
- * with hardly any gas left none. Written over the list: a thousand small sums, when either has changed.
+ * What a galaxy has of them, by its gas and its young suns, one law for all: a young one some 620 dark ones and all its lit ones; an old one, with a fifth of its gas, a third of the dark ones, a little taller, and no lit ones; one with no gas none. Written over the list: a thousand small sums, when either has changed.
  */
 function had(all: Dealt, gas: number, young: number): void {
   const of = `${gas}|${young}`;
@@ -90,7 +106,7 @@ function had(all: Dealt, gas: number, young: number): void {
   all.of = of;
   all.fresh = true;
   const aged = 1 - Math.min(1, young);
-  const [dark, lit] = [(CLOUDS.young + (1 - CLOUDS.young) * aged) * Math.min(1, gas / CLOUDS.least), Math.min(1, young)];
+  const [dark, lit] = [Math.min(1, gas / CLOUDS.least), Math.min(1, young)];
   const tall = 1 + (CLOUDS.tall - 1) * aged;
   for (let n = 0; n < all.many; n += 1) {
     const o = n * EACH;

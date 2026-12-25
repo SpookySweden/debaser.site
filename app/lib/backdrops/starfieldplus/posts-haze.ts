@@ -20,24 +20,32 @@ export const LOOK = { on: true, dust: [0.7, 1.55] as Two, lumps: [0.6, 1] as Two
 /**
  * ...with GALAXY ARMS (`arms.ts`), where clouds with an edge and suns stand in it: the march is what lies far behind them, darker between the arms; for a galaxy with all its young suns and for one with none, and between the two by how many it has left.
  */
+/** (`toe` is never nought: where there is no gas at all it is divided by, and the picture was black.) */
 export const LOOK_ARMS = {
-  young: { dust: [0.5, 1.3] as Two, old: [0.27, 0.02] as Two, cold: [0.55, 0.3] as Two, toe: [0, 0.9] as Two, young: [0, 0.1] as Two, births: [0, 0.06] as Two, blue: [1.3, 3.5] as Two, heart: [1, 0.15] as Two },
-  old: { dust: [0.7, 1.9] as Two, old: [0.27, 0.16] as Two, cold: [0.3, 0.1] as Two, toe: [0, 0.45] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 0.8] as Two, heart: [1, 0.12] as Two },
+  young: { dust: [0.5, 1.3] as Two, old: [0.27, 0.02] as Two, cold: [0.55, 0.3] as Two, toe: [0.01, 0.9] as Two, young: [0, 0.1] as Two, births: [0, 0.06] as Two, blue: [1.3, 3.5] as Two, heart: [1, 0.15] as Two },
+  old: { dust: [0.7, 1.9] as Two, old: [0.27, 0.1] as Two, cold: [0.05, 0.008] as Two, toe: [0.01, 0.45] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 0.8] as Two, heart: [1, 0.12] as Two },
 };
-/** From so high over the disc (radii) to so little. */
-const HEART_HIGH = [0.3, 0.03] as const;
+/** From so high over the disc (radii) to so little: the march's look, and the heart's glow. */
+const LOOK_HIGH: Two = [0.36, 0.012];
+const HEART_HIGH: Two = [0.42, 0.1];
 /** What the march looks like in a galaxy with so many young suns left. */
-function lookNow(young: number, high: number): Omit<typeof LOOK, 'on'> {
-  if (!ARMS.on) return LOOK;
+function lookNow(young: number, high: number): Omit<typeof LOOK, 'on'> & { /** How much of the suns a while old is a glow: in an old galaxy, among its arms, they are suns. */ readonly white: number } {
+  if (!ARMS.on) return { ...LOOK, white: 1 };
   const [a, b] = [LOOK_ARMS.old, LOOK_ARMS.young];
   const t = Math.min(1, young);
-  // (The heart's glow by how high over the disc one is: from above a gold ball, from among the arms a small crowd of suns. In steps of a fiftieth, for its table is made anew.)
-  const down = Math.round(50 * Math.max(0, Math.min(1, Math.log(HEART_HIGH[0] / Math.max(1e-4, high)) / Math.log(HEART_HIGH[0] / HEART_HIGH[1])))) / 50;
   const mid = (p: Two, q: Two): Two => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-  // (...and the old suns' light between the arms goes the same way, in the first half of it.)
-  const [much, least] = mid(a.old, b.old);
-  const glows = much * (least / much) ** Math.min(1, 1.7 * down + 0.12);
-  return { ...LOOK, dust: mid(a.dust, b.dust), old: [mid(a.old, b.old)[0], glows], cold: mid(a.cold, b.cold), toe: mid(a.toe, b.toe), young: mid(a.young, b.young), births: mid(a.births, b.births), blue: mid(a.blue, b.blue), heart: mid(a.heart, b.heart)[0] * (mid(a.heart, b.heart)[1] / mid(a.heart, b.heart)[0]) ** down };
+  // (All of it by how high over the disc one is, and not by how much of the picture is the march's: where it takes the flat disc's place it looks as that did.)
+  const by = ([from, to]: Two): number => Math.max(0, Math.min(1, Math.log(from / Math.max(1e-4, high)) / Math.log(from / to)));
+  const down = by(LOOK_HIGH);
+  const now = (p: Two, q: Two): Two => {
+    const v = mid(p, q);
+    const at = v[0] + (v[1] - v[0]) * down;
+    return [at, at];
+  };
+  // (The heart's glow, in steps of a fiftieth, for its table is made anew: from above a gold ball, at the coast half of it, from among the arms a small crowd of suns.)
+  const heart = mid(a.heart, b.heart);
+  const glows = heart[0] * (heart[1] / heart[0]) ** (Math.round(50 * by(HEART_HIGH)) / 50);
+  return { ...LOOK, dust: now(a.dust, b.dust), old: now(a.old, b.old), cold: now(a.cold, b.cold), toe: now(a.toe, b.toe), young: now(a.young, b.young), births: now(a.births, b.births), blue: now(a.blue, b.blue), heart: glows, white: 1 - 0.8 * down * (1 - t) };
 }
 let kernel: Kernel | null | undefined;
 let opened: ArrayBuffer | null = null;
@@ -201,7 +209,7 @@ const lucky = new Float32Array(256);
 const GRAIN = { most: 4500, near: 0.012, far: 0.25, behind: 0.8 };
 
 /** How bright a picture leaves the eye as it is, how much of what is over or under that it makes up for (all: 1), and how far it closes and opens. */
-const EYE = { rests: 0.155, much: 0.68, least: 0.45, most: 2.2 };
+const EYE = { rests: 0.155, much: 0.68, least: 0.45, most: 2.2, /** ...and with GALAXY ARMS, where suns carry the light: opened wide, an old galaxy's last gas was a grey sheet. */ suns: 1.5 };
 /** What the last march had: how many lines, how many dots one stands for, and (four numbers a line) its colour and how much gas is before it. */
 export const seenThrough = { W: 0, H: 0, by: 1, sky: null as Float32Array | null, /** (Four numbers a line: how much dust there is up to 0.07, 0.2, 0.5 and 1.2 of the galaxy's radius.) */ upto: null as Float32Array | null };
 /**
@@ -227,6 +235,7 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   const P = new Float32Array(buffer, k.at(0), 64);
   P.set([camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx * by, camera.ry * by, camera.rz * by, camera.ux * by, camera.uy * by, camera.uz * by, 1 / BOX, (BOX / 2 - 0.03) ** 2, heart?.flat ?? 0, heart?.reach ?? 1]);
   [inks.old, inks.blue, inks.white, inks.birth, inks.cold].forEach((ink, n) => P.set(ink, 16 + n * 3));
+  if (LOOKS.white < 1) for (let c = 22; c < 25; c += 1) P[c] *= LOOKS.white;
   // (How far down in the gas the eye itself is: 0 to 1.)
   const inIt = Math.max(0, Math.min(1, (LOOKS.low[0] - Math.abs(camera.y / unit)) / (LOOKS.low[0] - LOOKS.low[1])));
   const at = ([far, close]: Two): number => far + (close - far) * near;
@@ -241,7 +250,7 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   shifted(P, W, H, w, h, every);
   if (turns !== 3) k.march(W, H, 0, 1);
   // (The eye closes a little where all is bright, a cloud one stands beside, and opens where all is dark: so no roll is a flash.)
-  const opens = Math.max(EYE.least, Math.min(EYE.most, ((EYE.rests * (0.35 + 0.65 * inside.glow)) / Math.max(0.01, k.level(W * H))) ** EYE.much)) ** near;
+  const opens = Math.max(EYE.least, Math.min(ARMS.on ? EYE.suns : EYE.most, ((EYE.rests * (0.35 + 0.65 * inside.glow)) / Math.max(0.01, k.level(W * H))) ** EYE.much)) ** near;
   const picture = new Uint32Array(buffer, k.at(6), w * h);
   picture.set(pixels.length === w * h ? pixels : pixels.subarray(0, w * h));
   k.lay(w, h, W, H, every, share, ground >>> 0, veil, opens);
