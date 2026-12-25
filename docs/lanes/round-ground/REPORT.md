@@ -20,7 +20,9 @@
 17. The coarse forest from high orbit is still round blobs of one size. Streams are told apart by how much water they carry, by strength, not by a truer net.
 18. The air is a shell now (`shell.ts`), but only in this bench: the site's own sky must ask it. The stars in the film are the bench's dots, not the site's. In one roll of the wheel at most 0.54 of a sky is added (55 km up); I had guessed 0.4 as the bound and set it to 0.6 when the air's own law gave more.
 19. This world's highest place is 31 km by the ladder's numbers. That looks like too much; it isn't this lane's.
-20. Everything here was drawn by a processor imitating a card, but for the small chip's four runs.
+20. **Away from the prepared landing the ground is still bare** (`stills/dice.png`, ten places by dice, no near things there): water is flat blue paint, a side stream falls into the river as a row of teeth (second picture), thin pale dashes stand on one steep bank (ninth).
+21. **The grain is one and the same everywhere,** and looked at closely it is a kind of salt and pepper, which the newest wishes rule out: crisp edges with islands, trees in clumps, rock in beds with flat tops, ranges behind ranges. Of those wishes nothing is begun here; they came as this round was closing.
+22. Everything here was drawn by a processor imitating a card, but for the small chip's four runs.
 
 ## What there is to see
 - `films/fall.mp4`: from 2.4 radii to a river's bank, 20 seconds, one drawer. `films/walk.mp4`: ten seconds on foot along the water from there.
@@ -44,7 +46,7 @@
 
 From 40 and 4 km page 3 took 3.9 and 5.4 ms for the same picture; why page 4 took more I don't know (the chip may have been slower that time). In pages 1 to 4 the line "the same faces in a sixteenth of the cells" drew the land alone, so what I first read out of it, that near things cost by cells, was wrong. Page 6 draws them too.
 
-## What was proved: `node Temp/check-round-ground.cjs` (four to five minutes on four cores), `--plants` (five)
+## What was proved: `node Temp/check-round-ground.cjs` (four to five minutes on four cores), `--plants` (three to five)
 | Claim | Found | Its fault, planted |
 |---|---|---|
 | Skyline, 1,200 pictures of the fall | no column moves over a cell more than the eye's way explains | a piece at once in its own shape: 3 cells, one column |
@@ -56,11 +58,13 @@ From 40 and 4 km page 3 took 3.9 and 5.4 ms for the same picture; why page 4 too
 | The card lost and given back | the same land after 0.3 s (4 km) and 0.9 s (1.7 m) of pictures | nobody told: nothing there |
 | Through LAST HAND's own door | sky, land, near things, water, a cloud: no cell not alike | left in a frame of its own: all |
 | The air is what adding it up gives, from the ground its own, and never comes like a sheet | 0.1 in 100 off; 0.54 of a sky in a roll at the most | there or not: a whole sky in one roll |
-| The river's bed is METRE's | the same at some 3,600 places, to the last bit | a tenth shallower: 9 cm off |
+| The river's bed is METRE's | the same at some 3,600 places, to the last bit | a tenth shallower: 8 mm off at the first place looked at; and the search in a block come out empty: 14 cm |
 | The ground's sums are the valley's | 22,293 letters, the same | one letter changed |
 | The six faces are the site's; the files of ONE INK are as they were | to the last bit | |
 
 `npm run verify` passes on this branch.
+
+**The quicker river's bed was taken over** (a block of samples at a time) **and `unhidden` without new arrays.** Held against the old ones: 19 million numbers of 64 squares and some of their finer pieces, then ten places by dice made from the top down (1.7 million numbers, ten pictures): none differs, no cell differs. The bed takes 465 ms where it took 1,121. What a new skin costs to make on the small chip page 6 will say ("pictures that made a skin"); it carries a ruler now, a fixed piece of work timed in turns.
 
 A slip on the way: for some hours the plants' check counted a fault that could not be planted any more as caught. It now says NOT PLANTED and fails.
 

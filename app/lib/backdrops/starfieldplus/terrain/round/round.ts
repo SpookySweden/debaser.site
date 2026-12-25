@@ -242,8 +242,8 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     const c = this.card; if (c === null || c.gl !== gl || gl.isContextLost()) return;
     const { look, rows, told } = this; let q = 0, faces = 0; told.levels = []; told.finest = 0; told.step = this.step; told.faint = this.faint;
     const lots = MESHES.map(() => 0);
-    for (let m = 0; m < MESHES.length; m += 1) for (const pick of this.shown) {
-      const n = pick.node; if (meshFor(pick, eye, this.faint) !== m || (way !== null && pick.far > way.wide * 1.5)) continue;
+    const meshes = this.shown.map((v) => meshFor(v, eye, this.faint)); for (let m = 0; m < MESHES.length; m += 1) for (let w = 0; w < this.shown.length; w += 1) { const pick = this.shown[w];
+      const n = pick.node; if (meshes[w] !== m || (way !== null && pick.far > way.wide * 1.5)) continue;
       const s = this.skins.get(n.square), a = n.l === 0 ? s : this.skins.get(nameOf(n.l - 1, n.f, n.si >> 2, n.sj >> 2)); if (s === undefined || a === undefined || n.slot < 0 || q >= SLOTS) continue;
       const base = this.base[n.slot], r = RADIUS + base * eye.tall, { step, x, y } = placeIn(n), o = q * 20, fades = n.l === 0 ? -1 : n.g === 2 * n.l + 1 ? 1 : 0;
       rows[o] = n.mid[0] * r - eye.at[0]; rows[o + 1] = n.mid[1] * r - eye.at[1]; rows[o + 2] = n.mid[2] * r - eye.at[2]; rows[o + 3] = n.slot + Math.min(0.96, Math.max(0, (0.99995 - dot(s.sun, look.sun)) * 1200)); /* (and how far the sun has gone on since its skin was made) */

@@ -48,7 +48,7 @@ export class Far {
   constructor(readonly at: Three, readonly base: number, readonly get: (l: number, f: number, i: number, j: number) => Square | null, readonly ask: (names: readonly string[]) => void) {
     const l = Math.hypot(at[0], at[2]), e: Three = [at[2] / l, 0, -at[0] / l]; this.F = [e, [at[1] * e[2], at[2] * e[0] - at[0] * e[2], -at[1] * e[0]], at];
   }
-  lost(): void { this.card = null; this.nets = []; this.now = this.was = null; this.job = null; this.glide = 1; }
+  lost(): void { this.card = null; this.rounds = null; this.nets = []; this.now = this.was = null; this.job = null; this.glide = 1; }
 
   private start(gl: WebGL2RenderingContext): Card {
     if (this.card !== null && this.card.gl === gl) return this.card; if (this.card !== null) this.lost(); gl.getExtension('EXT_color_buffer_float');
@@ -99,7 +99,7 @@ export class Far {
   /** (What a finer net goes on in: a coarser one's whole answer, as a picture of its own.) */
   private rounds: { gl: WebGL2RenderingContext; t: WebGLTexture[] } | null = null;
   private kept(c: Card, k: number): WebGLTexture {
-    const { gl } = c; if (this.rounds === null || this.rounds.gl !== gl || !gl.isTexture(this.rounds.t[0])) this.rounds = { gl, t: NETS.map(() => { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, N, N); for (const q of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, q, gl.LINEAR); for (const q of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, q, gl.CLAMP_TO_EDGE); return t; }) };
+    const { gl } = c; if (this.rounds === null || this.rounds.gl !== gl) this.rounds = { gl, t: NETS.map(() => { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, N, N); for (const q of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, q, gl.LINEAR); for (const q of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, q, gl.CLAMP_TO_EDGE); return t; }) };
     return this.rounds.t[k];
   }
 

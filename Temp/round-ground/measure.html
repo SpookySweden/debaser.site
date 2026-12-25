@@ -157,37 +157,50 @@ function pick(roots, eye, stepCells, deepest, ready, drawn, missing, held = null
 const COLUMNS = 100, risen = new Float64Array(COLUMNS);
 function unhidden(drawn, eye, shown) {
     shown.length = 0;
-    const re = Math.sqrt((0, exports.dot)(eye.at, eye.at)), up = [eye.at[0] / re, eye.at[1] / re, eye.at[2] / re], level = Math.abs((0, exports.dot)(eye.right, up)) < 1e-6 && Math.abs((0, exports.dot)(eye.ahead, up)) < 0.8;
-    if (!level) {
-        for (const p of drawn)
-            shown.push(p);
+    const at = eye.at, R = eye.right, re = Math.sqrt((0, exports.dot)(at, at)), u0 = at[0] / re, u1 = at[1] / re, u2 = at[2] / re, up = [u0, u1, u2], steep = (0, exports.dot)(eye.ahead, up);
+    if (!(Math.abs((0, exports.dot)(R, up)) < 1e-6 && Math.abs(steep) < 0.8)) {
+        for (let k = 0; k < drawn.length; k += 1)
+            shown.push(drawn[k]);
         return;
     }
-    const lie = Math.sqrt(1 - (0, exports.dot)(eye.ahead, up) ** 2), on = [0, 1, 2].map((c) => (eye.ahead[c] - up[c] * (0, exports.dot)(eye.ahead, up)) / lie), side = (eye.w / 2) * eye.cell * 1.35 / Math.max(0.5, lie), V = [0, 0, 0];
+    const lie = Math.sqrt(1 - steep ** 2), o0 = (eye.ahead[0] - u0 * steep) / lie, o1 = (eye.ahead[1] - u1 * steep) / lie, o2 = (eye.ahead[2] - u2 * steep) / lie, side = (eye.w / 2) * eye.cell * 1.35 / Math.max(0.5, lie), a0 = at[0], a1 = at[1], a2 = at[2], r0 = R[0], r1 = R[1], r2 = R[2], tall = eye.tall;
     risen.fill(-1e9);
-    for (const p of drawn) {
-        const n = p.node;
-        let x0 = 1e9, x1 = -1e9, top = -1e9, sure = 1e9, near = 1e9;
-        const tall = eye.tall, flat = (n.hx * n.hx + n.hy * n.hy) / (2 * exports.RADIUS), xs = [];
+    for (let i = 0; i < drawn.length; i += 1) {
+        const p = drawn[i], n = p.node, m = n.mid, A = n.ea, B = n.eb, hx = n.hx, hy = n.hy, flat = (hx * hx + hy * hy) / (2 * exports.RADIUS), hi = exports.RADIUS + n.high * tall, lo = exports.RADIUS + (n.low * tall - flat);
+        let x0 = 1e9, x1 = -1e9, top = -1e9, sure = 1e9, near = 1e9, s0_ = 0, s1_ = 0, s2_ = 0, s3_ = 0;
         for (let k = 0; k < 4; k += 1) {
-            const a = k & 1 ? n.hx : -n.hx, b = k & 2 ? n.hy : -n.hy;
-            for (const [h, which] of [[n.high * tall, 1], [n.low * tall - flat, 0]]) {
-                for (let c = 0; c < 3; c += 1)
-                    V[c] = n.mid[c] * (exports.RADIUS + h) + n.ea[c] * a + n.eb[c] * b - eye.at[c];
-                const z = (0, exports.dot)(V, on);
-                near = Math.min(near, z);
-                const x = (0, exports.dot)(V, eye.right) / Math.max(1e-3, z), y = (0, exports.dot)(V, up) / Math.max(1e-3, z);
-                if (which === 1) {
-                    x0 = Math.min(x0, x);
-                    x1 = Math.max(x1, x);
-                    top = Math.max(top, y);
-                    xs.push(x);
-                }
-                else
-                    sure = Math.min(sure, y);
-            }
+            const a = k & 1 ? hx : -hx, b = k & 2 ? hy : -hy;
+            let v0 = m[0] * hi + A[0] * a + B[0] * b - a0, v1 = m[1] * hi + A[1] * a + B[1] * b - a1, v2 = m[2] * hi + A[2] * a + B[2] * b - a2, z = v0 * o0 + v1 * o1 + v2 * o2;
+            if (z < near)
+                near = z;
+            let q = z > 1e-3 ? z : 1e-3;
+            const x = (v0 * r0 + v1 * r1 + v2 * r2) / q, y = (v0 * u0 + v1 * u1 + v2 * u2) / q;
+            if (x < x0)
+                x0 = x;
+            if (x > x1)
+                x1 = x;
+            if (y > top)
+                top = y;
+            if (k === 0)
+                s0_ = x;
+            else if (k === 1)
+                s1_ = x;
+            else if (k === 2)
+                s2_ = x;
+            else
+                s3_ = x;
+            v0 = m[0] * lo + A[0] * a + B[0] * b - a0;
+            v1 = m[1] * lo + A[1] * a + B[1] * b - a1;
+            v2 = m[2] * lo + A[2] * a + B[2] * b - a2;
+            z = v0 * o0 + v1 * o1 + v2 * o2;
+            if (z < near)
+                near = z;
+            q = z > 1e-3 ? z : 1e-3;
+            const y2 = (v0 * u0 + v1 * u1 + v2 * u2) / q;
+            if (y2 < sure)
+                sure = y2;
         }
-        if (near <= Math.max(n.hx, n.hy) * 0.05) {
+        if (near <= Math.max(hx, hy) * 0.05) {
             shown.push(p);
             continue;
         }
@@ -200,9 +213,20 @@ function unhidden(drawn, eye, shown) {
             shown.push(p);
         if (p.part >= 0)
             continue;
-        xs.sort((q, r) => q - r);
-        const s0 = Math.ceil(((xs[1] / side + 1) / 2) * COLUMNS), s1 = Math.floor(((xs[2] / side + 1) / 2) * COLUMNS) - 1;
-        for (let c = Math.max(0, s0); c <= Math.min(COLUMNS - 1, s1); c += 1)
+        let t;
+        if (s0_ > s1_) {
+            t = s0_;
+            s0_ = s1_;
+            s1_ = t;
+        }
+        if (s2_ > s3_) {
+            t = s2_;
+            s2_ = s3_;
+            s3_ = t;
+        }
+        const second = Math.min(Math.max(s0_, s2_), Math.min(s1_, s3_)), third = Math.max(Math.max(s0_, s2_), Math.min(s1_, s3_));
+        const e0 = Math.max(0, Math.ceil(((second / side + 1) / 2) * COLUMNS)), e1 = Math.min(COLUMNS - 1, Math.floor(((third / side + 1) / 2) * COLUMNS) - 1);
+        for (let c = e0; c <= e1; c += 1)
             if (sure > risen[c])
                 risen[c] = sure;
     }
@@ -357,6 +381,9 @@ function lineAt(N, x, y) {
     const s = net.get(key(Math.floor(x / SQ), Math.floor(y / SQ)));
     if (s === undefined)
         return false;
+    return among(N, L, x, y, s);
+}
+function among(N, L, x, y, s) {
     let best = MOST, bk = -1, bt = 0, bn = 0;
     for (const k of s) {
         const o = k * exports.KNOT, q = L[o + 8] * exports.KNOT, ux = N.along * (L[q] - L[o]) + N.skew * (L[q + 1] - L[o + 1]), uy = N.over * (L[q + 1] - L[o + 1]), px = N.along * (x - L[o]) + N.skew * (y - L[o + 1]), py = N.over * (y - L[o + 1]), l = ux * ux + uy * uy;
@@ -379,20 +406,56 @@ function lineAt(N, x, y) {
     return true;
 }
 function dig(N, side, edge, h, cut, up) {
-    for (let r = 0; r < side; r += 1)
-        for (let c = 0; c < side; c += 1) {
-            const k = r * side + c, top = N.top[k];
-            h[k] = top;
-            cut[k] = 0;
-            up[k] = 9;
-            if (N.knots.length === 0 || !lineAt(N, N.x0 + (c - edge) * N.per, N.y0 + (r - edge) * N.per))
+    h.set(N.top);
+    cut.fill(0);
+    up.fill(9);
+    const L = N.knots;
+    if (L.length === 0)
+        return;
+    lineAt(N, N.x0, N.y0);
+    const net = nets.get(L), B = 8, w = (B - 1) / 2 * N.per, room = Math.hypot(N.along * w + Math.abs(N.skew) * w, N.over * w) + 1e-6, near = [], low = [];
+    for (let r0 = 0; r0 < side; r0 += B)
+        for (let c0 = 0; c0 < side; c0 += B) {
+            const xa = N.x0 + (c0 - edge) * N.per, ya = N.y0 + (r0 - edge) * N.per, xb = xa + 2 * w, yb = ya + 2 * w, x = xa + w, y = ya + w;
+            near.length = low.length = 0;
+            let least = 1e9;
+            for (let b = Math.floor(ya / SQ); b <= Math.floor(yb / SQ); b += 1)
+                for (let a = Math.floor(xa / SQ); a <= Math.floor(xb / SQ); a += 1) {
+                    const s = net.get(key(a, b));
+                    if (s !== undefined)
+                        for (const k of s)
+                            if (!near.includes(k))
+                                near.push(k);
+                }
+            if (near.length === 0)
                 continue;
-            const bed = bedAt(exports.AT);
-            if (bed < top) {
-                h[k] = bed;
-                cut[k] = top - bed;
+            near.sort((p, q) => p - q);
+            for (const k of near) {
+                const o = k * exports.KNOT, q = L[o + 8] * exports.KNOT, ux = N.along * (L[q] - L[o]) + N.skew * (L[q + 1] - L[o + 1]), uy = N.over * (L[q + 1] - L[o + 1]), px = N.along * (x - L[o]) + N.skew * (y - L[o + 1]), py = N.over * (y - L[o + 1]), l = ux * ux + uy * uy, t = l > 1e-9 ? Math.min(1, Math.max(0, (px * ux + py * uy) / l)) : 0, wide = L[q + 9] === k ? L[q + 3] - L[o + 3] : 0, v = Math.hypot(px - ux * t, py - uy * t) - (L[o + 3] + wide * t), steep = (1 + (l > 1e-9 ? Math.abs(wide) / Math.sqrt(l) : 0)) * room * 1.0001 + 1e-6;
+                low.push(v - steep);
+                if (v + steep < least)
+                    least = v + steep;
             }
-            up[k] = h[k] - exports.AT.level;
+            let n = 0;
+            const most = Math.min(least, MOST);
+            for (let k = 0; k < near.length; k += 1)
+                if (low[k] <= most)
+                    near[n++] = near[k];
+            near.length = n;
+            if (n === 0)
+                continue;
+            for (let r = r0; r < Math.min(side, r0 + B); r += 1)
+                for (let c = c0; c < Math.min(side, c0 + B); c += 1) {
+                    const k = r * side + c, top = N.top[k];
+                    if (!among(N, L, N.x0 + (c - edge) * N.per, N.y0 + (r - edge) * N.per, near))
+                        continue;
+                    const bed = bedAt(exports.AT);
+                    if (bed < top) {
+                        h[k] = bed;
+                        cut[k] = top - bed;
+                    }
+                    up[k] = h[k] - exports.AT.level;
+                }
         }
 }
 
@@ -874,6 +937,7 @@ class Round {
         this.look = look;
     }
     lost() {
+        this.empty = null;
         this.card = null;
         this.near?.lost();
         this.skins.clear();
@@ -1256,7 +1320,7 @@ class Round {
         gl.viewport(0, 0, eye.w, eye.h);
     }
     empty = null;
-    noShade(gl) { if (this.empty !== null && this.empty.gl === gl && gl.isTexture(this.empty.t))
+    noShade(gl) { if (this.empty !== null && this.empty.gl === gl)
         return this.empty.t; const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 1, 1); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); this.empty = { gl, t }; return t; }
     was = '';
     ownFor(gl, w, h) {
@@ -1343,10 +1407,12 @@ class Round {
         told.step = this.step;
         told.faint = this.faint;
         const lots = squares_1.MESHES.map(() => 0);
+        const meshes = this.shown.map((v) => (0, squares_1.meshFor)(v, eye, this.faint));
         for (let m = 0; m < squares_1.MESHES.length; m += 1)
-            for (const pick of this.shown) {
+            for (let w = 0; w < this.shown.length; w += 1) {
+                const pick = this.shown[w];
                 const n = pick.node;
-                if ((0, squares_1.meshFor)(pick, eye, this.faint) !== m)
+                if (meshes[w] !== m)
                     continue;
                 const s = this.skins.get(n.square), a = n.l === 0 ? s : this.skins.get((0, squares_1.nameOf)(n.l - 1, n.f, n.si >> 2, n.sj >> 2));
                 if (s === undefined || a === undefined || n.slot < 0 || q >= SLOTS)
@@ -2054,22 +2120,25 @@ const middle = (a, at = 0.5) => { const s = [...a].sort((x, y) => x - y); return
   const one = new Uint8Array(4), wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one), next = () => new Promise(requestAnimationFrame);
   /** One picture. kind: '' as it is, 'small' the same faces in a sixteenth of the cells, 'count' its looks. */
   const picture = (eye, dt, kind, most) => { spent = 0; round.prepare(gl, eye, dt, null, most); gl.clearColor(0.54, 0.65, 0.78, 1); if (kind === 'count') gl.clearColor(0, 0, 0, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (kind === 'small') { if (round.near) { near.prepare(gl, eye, round.look); gl.bindFramebuffer(gl.FRAMEBUFFER, null); } gl.viewport(0, 0, 150, 81); if (round.near) near.draw(gl, eye, round.look); } if (kind) round.land(gl, eye, kind === 'count'); else round.draw(gl, eye); };
+  /** THE RULER: a fixed piece of work, the same on every page, timed in turns with the pictures: how fast the chip lets itself run just then. */
+  const rule = (() => { const p = gl.createProgram(); for (const [k, t] of [[gl.VERTEX_SHADER, '#version 300 es\nvoid main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1, 0, 1); }'], [gl.FRAGMENT_SHADER, '#version 300 es\nprecision highp float; out vec4 o; void main() { vec2 p = gl_FragCoord.xy * 0.01; for (int k = 0; k < 60; k += 1) p = fract(p * 1.7 + sin(p.yx * 3.1)); o = vec4(p, 0, 1); }']]) { const s = gl.createShader(k); gl.shaderSource(s, t); gl.compileShader(s); gl.attachShader(p, s); } gl.linkProgram(p); const none = gl.createVertexArray(); return () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, 600, 323); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(p); gl.bindVertexArray(none); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); }; })();
   const queries = []; const gather = (to) => { while (queries.length && gl.getQueryParameter(queries[0].q, gl.QUERY_RESULT_AVAILABLE)) { const { q, kind } = queries.shift(); if (!gl.getParameter(clock.GPU_DISJOINT_EXT)) to[kind].push(gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(q); } };
   const sums = [];
   for (const v of [...VIEWS, ...MORE.map((m) => ({ ...VIEWS[2], ...m }))]) { round.near = v.shows ? near : null; if (v.shows) { for (const k in near.shows) near.shows[k] = v.shows.includes(k); near.shadows = v.shadows === true; near.most = v.fine ?? 1; near.lost(); } if (round.knobs.looks !== (v.looks ?? 4)) { round.knobs.looks = v.looks ?? 4; round.sized(); }
     $('say').textContent = `From ${v.say}: getting the land there...`; const at = (t) => ROUND.eyeAt(PLACE.at, PLACE.height, v.up, PLACE.yaw + v.turn * rad * Math.sin(t * 2 * Math.PI / 15), v.pitch * rad, 74, 600, 323, v.up > 1000 ? v.up / Math.tan(-v.pitch * rad) : v.walk ? -v.walk * Math.min(6, Math.abs((t % 12) - 6)) : 0);
     const t0 = performance.now(); let first = 0, still = 0; for (; first < 600; first += 1) { await next(); picture(at(0), 0.2, '', 2); still = round.told.waiting === 0 && round.drawn.every((d) => d.node.risen >= 1) ? still + 1 : 0; window.STATE = `${first} pictures, ${round.told.waiting} waiting, ${round.told.corners} corners, ${round.told.made} skins, step ${round.told.step.toFixed(2)}, ${round.drawn.filter((d) => d.node.risen < 1).length} rising`; if (still >= 10 || (first > 60 && performance.now() - t0 > 25000)) break; } const came = performance.now() - t0;
-    $('say').textContent = `From ${v.say}, turning.`; const ms = { '': [], small: [], skin: [], shade: [] }, waited = { '': [], small: [] }, gaps = [], thread = [], faces = [], looks = []; let last = performance.now(), n = 0, most = 0; const from = last;
+    $('say').textContent = `From ${v.say}, turning.`; const ms = { '': [], small: [], skin: [], shade: [], rule: [] }, waited = { '': [], small: [], rule: [] }, gaps = [], thread = [], faces = [], looks = []; let last = performance.now(), n = 0, most = 0; const from = last;
     while (performance.now() - from < HALF * 1000) {
       const now = await next(), dt = Math.min(0.1, (now - last) / 1000); if (n > 2) gaps.push(now - last); last = now; n += 1; near.time = now / 1000; const t = (now - from) / 1000, eye = at(t);
       if (n % 97 === 50) { picture(eye, dt, 'count'); const px = new Uint8Array(600 * 323 * 4); gl.readPixels(0, 0, 600, 323, gl.RGBA, gl.UNSIGNED_BYTE, px); let s = 0; for (let k = 0; k < px.length; k += 4) s += px[k]; looks.push(s); picture(eye, 0, ''); $('looks').textContent = Math.round(s / 1000) + ',000'; wait(); continue; }
+      if (n % 24 === 3 || n % 24 === 19) { wait(); const a = performance.now(); let q = null; if (clock && queries.length < 8) { q = gl.createQuery(); gl.beginQuery(clock.TIME_ELAPSED_EXT, q); } rule(); if (q) { gl.endQuery(clock.TIME_ELAPSED_EXT); queries.push({ q, kind: 'rule' }); } if (!clock) { wait(); waited.rule.push(performance.now() - a); } picture(eye, dt, ''); continue; }
       const kind = n % 24 === 7 ? 'small' : '', slow = !clock || n % 24 === 7 || n % 24 === 15; if (slow) wait(); const a = performance.now(); let q = null; if (clock && queries.length < 8) { q = gl.createQuery(); gl.beginQuery(clock.TIME_ELAPSED_EXT, q); } picture(eye, dt, kind); if (q) { gl.endQuery(clock.TIME_ELAPSED_EXT); queries.push({ q, kind: round.told.made > 0 ? 'skin' : kind }); } thread.push(performance.now() - a);
       if (slow) { wait(); waited[kind].push(performance.now() - a); } if (kind === 'small') picture(eye, 0, ''); { const f = round.told.faces + (round.near ? near.told.faces : 0); faces.push(f); most = Math.max(most, f); if (round.near && near.told.drewShade && clock && queries.length) queries[queries.length - 1].kind = 'shade'; } if (clock) gather(ms);
       if (n % 20 === 0) { $('ms').textContent = n1(middle((clock ? ms[''] : waited['']).slice(-60))); $('faces').textContent = (faces.at(-1) ?? 0).toLocaleString('en'); }
     }
     const S = clock ? ms : waited, mid = middle(S['']); sums.push(mid);
     put(`${v.shows ? 'STANDING, ' : 'FROM '}${v.say}: ${n1(mid)} ms a picture in the middle, one in twenty over ${n1(middle(S[''], 0.95))}${mid > 38 ? '   OVER 38' : ''}`); put(`   ${Math.round(middle(faces)).toLocaleString('en')} faces (at the most ${most.toLocaleString('en')}), ${Math.round(middle(looks)).toLocaleString('en')} looks, ${round.told.nodes} nodes, finest ${round.told.finest}${round.near ? `; near: ${near.told.draws} calls, fine ${near.told.fine.toFixed(2)}, ${Object.entries(near.told.by).map(([k, n2]) => `${k} ${n2.toLocaleString('en')}`).join(', ')}` : ''}`);
-    put(`   the same faces in a sixteenth of the cells: ${n1(middle(S.small))} ms (so the rest is looks)${clock ? `; pictures that made a skin: ${n1(middle(ms.skin))} ms (${ms.skin.length})${ms.shade.length ? `; that made the shadows: ${n1(middle(ms.shade))} ms (${ms.shade.length}, ${near.told.shade.toLocaleString('en')} faces)` : ''}` : ''}`); put(`   waited for: ${n1(middle(waited['']))} ms; the thread's own work ${n1(middle(thread))} ms, one in twenty over ${n1(middle(thread, 0.95))}; from picture to picture ${n1(middle(gaps))} ms`); put(`   all of it was there after ${Math.round(came)} ms, ${first} pictures; error ${gl.getError()}`); put('');
+    put(`   the same faces in a sixteenth of the cells: ${n1(middle(S.small))} ms (so the rest is looks)${clock ? `; pictures that made a skin: ${n1(middle(ms.skin))} ms (${ms.skin.length})${ms.shade.length ? `; that made the shadows: ${n1(middle(ms.shade))} ms (${ms.shade.length}, ${near.told.shade.toLocaleString('en')} faces)` : ''}` : ''}`); put(`   waited for: ${n1(middle(waited['']))} ms; the thread's own work ${n1(middle(thread))} ms, one in twenty over ${n1(middle(thread, 0.95))}; from picture to picture ${n1(middle(gaps))} ms`); put(`   all of it was there after ${Math.round(came)} ms, ${first} pictures; error ${gl.getError()}`); put(`   the ruler (the same small work on every page): ${n1(middle(S.rule))} ms`); put('');
   }
   put(`IN ONE LINE: ${sums.map((s, k) => `${[...VIEWS, ...MORE][k].say} ${n1(s)} ms`).join(', ')}`); $('say').textContent = 'Done. Please copy the text below.'; window.DONE = lines.join('\n');
 })().catch((e) => { put(`IT STOPPED: ${e && e.message}`); window.DONE = lines.join('\n'); });
