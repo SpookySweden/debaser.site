@@ -16,3 +16,7 @@ They went to the owner at once. Dunes, ice and the bare wet world are places alr
 - **Ice:** the front has teeth one column wide. Ice breaks along crevasses: slabs and towers.
 - **Dunes:** the one steep side in the sun's shade is what makes it. Keep it.
 Then the first feedback above: the rungs for a weak chip come before the full detail.
+
+## 02:02Z: stones, trees and meadow
+**Much better:** the stones have a history, the willow is a tree one would sit under, the meadow has places in it. Two things: 1. `2-willow-by-the-stream.png`: great flat brown sheets hang in the top of the picture. They look like leaves right before the eye. Nothing may stand nearer to the eye than an arm's length, or it is let go softly before that. 2. The same picture, right, in the distance: the far hills are waved like cloth. The furrows there must follow the water downhill, as they do on the near slope. And the straw slope of `2-meadow-and-slopes.png` is a strong orange-yellow now: one step paler, as dry grass is.
+Now the rungs for the weak chip, then the six worlds in full.
