@@ -117,7 +117,7 @@ export class Choice {
   /** A piece rises out of what it lies on. One that should have given way to its kids long ago is behind: it rises the faster, up to six times, the farther behind it is. Beside the picture nobody sees it: whole at once. */
   private rise(eye: Eye, dt: number): number {
     const { R } = this, D = R.drawn; let rising = 0;
-    for (let k = 0; k < D.length; k += 1) { const p = D[k], n = p.node; if (p.part >= 0 || n.risen >= 1) continue; if (n.shown !== R.frame) { n.risen = 1; continue; } rising += 1; if (!R.held.has(n)) n.risen = Math.min(1, n.risen + (dt / R.knobs.ease) * Math.min(6, Math.max(1, (splitAt(n.wide, eye.cell, R.step) / Math.max(1e-3, p.far) / 1.8) ** 2))); }
+    for (let k = 0; k < D.length; k += 1) { const p = D[k], n = p.node; if (p.part >= 0 || n.risen >= 1) continue; if (n.shown !== R.frame) { n.risen = 1; continue; } rising += 1; if (!R.held.has(n)) n.risen = Math.min(1, n.risen + (dt / R.knobs.ease) * Math.min(6, Math.max(1, (splitAt(n.wide, eye.cell, R.step) / Math.max(1e-3, p.far)) ** 2))); }
     return rising;
   }
 
