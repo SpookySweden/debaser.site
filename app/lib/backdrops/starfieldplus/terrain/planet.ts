@@ -37,7 +37,6 @@ import { GROWN as SHRUNK, canShrink, fallAt, movedBy, type Seas } from './grown/
 import { bookSteps } from './grown/seas-book';
 import { GROWN as REEFS, LAID, reefSteps, reefsAt, type Reefs } from './grown/reefs';
 import { FILLED, RIFT, ROUGH, TALLER, TILT, YOUNG_BEND, calm, canPart, fillSeam, isShattered, overGround, seenEdge, tear, tearSlope, tilt } from './shattered';
-import { isKept } from './kept';
 import { PAST, PASTS, pastAt, pastOf, standsStill, type Past } from './past';
 import { GRAD, NZ, hash32, makeNoise, snoiseCore, stream, type Noise } from './noise';
 
