@@ -10,6 +10,10 @@
  *     living galaxies, each at full light, and no stranger, at four moments; half a degree on, the picture is all but the same;
  *  4. turn: a quarter turn takes about five seconds, it rests where it is let go, and B brings the map back dot for dot;
  *     what stays still is the screen's middle or the universe's;
+ *     let: depth comes by itself, as much as the picture bears (looked for anew here, in pictures of every thickness), slowly, more in a turn; nothing lit goes
+ *     out or changes colour by it;
+ *     glide: from picture to picture no more cells change than in those round it, at rest, turning, settling, and on a cut that is a map: nothing hops with all the
+ *     others (Luke saw it at once in a film whose mean said it did not);
  *  5. more: all twelve cuts are as much as the whole block holds, at any angle, evenly from row to row (no seam); never near white;
  *  6. when: it turns from 4:48 to 51:00 of an hour's cycle, and comes home by itself after;
  *     esc: turned, ESC is B; on the map it is the sky's own, and brings you out of a galaxy, with motion on and off;
@@ -24,7 +28,7 @@ const path = require('node:path');
 const { REPO, block, sky } = require('./BLOCK/run.cjs');
 
 /** The part of the check that catches each. */
-const CAUGHT_BY = { long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
+const CAUGHT_BY = { rigid: 'let', fused: 'let', bent: 'let', fades: 'let', points: 'let', shuffles: 'let', halfway: 'let', leaps: 'let', fog: 'let', asleep: 'let', climbs: 'let', quick: 'let', hops: 'glide', late: 'glide', dotted: 'glide', stands: 'glide', dull: 'glide', long: 'page', order: 'door', heavy: 'door', early: 'door', deaf: 'door', third: 'exact', slope: 'exact', greedy: 'exact', face: 'law', edge: 'law', copies: 'more', seam: 'more', home: 'turn', clock: 'clock', leak: 'off', esc: 'esc' };
 const PLANTS = {
   // The first cut's curve across it not asked for; its slope not; the block's copies round it not looked at; half the light in the top rows; one hard face for every newcomer, so strangers stand within their own; the edge's fade not minding where the map's own stand; the holes off the cut not held back; home reached a degree short; a roll in lost with the switch off.
   third: ['block-fields.ts', 'const curve = det > 1e-12 * s0 * s4;', 'const curve = false && det > 0;'],
@@ -38,8 +42,33 @@ const PLANTS = {
   // (`clock`: steps counted, not time.)
   clock: ['block.ts', 'behind > 0.02 ? Math.min(0.1, behind) : 0', '0'],
   esc: ['block.ts', "if (name === 'wide') return act(state, b, BLOCK.map, values, env);", ''],
+  // LET MORE IN: a dot going out as the cut comes to it; the map given up for points; a cell changing hands; the sheet never finished.
+  fades: ['block-room.ts', 'let_[k] = Math.max(ROOM.light, ROOM.let * Math.exp(-off / ROOM.thick));', 'let_[k] = 0.3 * ROOM.let * Math.exp(-off / ROOM.thick);'],
+  points: ['block.ts', "|| b.drag !== null || b.glide !== null || b.turn !== 0;", "|| b.drag !== null || b.glide !== null || b.turn !== 0 || b.growing;"],
+  shuffles: ['block-room.ts', 'const d = deep[i];\n  // (On the cut itself', 'const d = deep[(i + Math.round(lights[DEPTHS + 400] * 90)) % deep.length];\n  // (On the cut itself'],
+  // (`rigid`: the map slid, and all that is let in slid as far, whatever its depth.)
+  rigid: ['block-slid.ts', 'let from = (x[i] - ax) * p + cx;', 'let from = (x[i] - ax) * p + cx + ax * (p - 1);'],
+  // (`bent`: the turning kernel is told of another eye.)
+  bent: ['block-turned.ts', 'm.lens.set(through);', 'm.lens.set(through.map((v, k) => (k === 14 ? v * 1.01 : v)));'],
+  // (`fused`: the kernel is told of another place than the plain way.)
+  fused: ['block-slid.ts', 'w, h, ws, hs, ax, ay, cx, cy);\n    pixels', 'w, h, ws, hs, ax + 0.4, ay, cx, cy);\n    pixels'],
+  halfway: ['block-room.ts', '{ list: sheet.next, next: sheet.list, ready: true }', '{ list: sheet.next, next: sheet.list }'],
+  // DEPTH BY ITSELF: at its measure at once; as much as there is, whether it pays or not; a turn that asks for no more; more still coming in after a turn, when the picture is read anew.
+  leaps: ['block.ts', 'b.cuts *= Math.exp(', 'b.cuts = aim * Math.exp(0 * '],
+  fog: ['block-room.ts', 'pays: 0.01,', 'pays: -1,'],
+  asleep: ['block.ts', '(b.bears.turn - b.bears.rest) * ease(b.stirred)', '0'],
+  climbs: ['block.ts', 'const sinks = b.stirred > 0 &&', 'const sinks = false &&'],
+  // (`quick`: the turning room's quick way forgets the light behind the cut.)
+  quick: ['block-room.ts', 'if (lit > most) most = lit;', ''],
+  // NOTHING HOPS: the next sheet taken all at once; everything drawn where it was last heard of; a cut's galaxies standing till it is filled again; the dwarfs' glitter not told of while it turns.
+  hops: ['block-room.ts', 'takeNext(sheet, things, now, whole || !sheet.ready, first)', 'takeNext(sheet, things, now, true, first)'],
+  late: ['block-room.ts', '(to > f ? Math.min(2, Math.max(0, (now - f) / (to - f))) : 0)', '(to > f ? 0 * now : 0)'],
+  stands: ['block-cut.ts', 'const goes = (goX !== 0 || goY !== 0) && g > AT_ONCE;', 'const goes = false && g > until;'],
+  dull: ['block.ts', 'if (b.off >= 1) sparkleOn(things.cosmos, env);', ''],
+  // (`dotted`: the line it turns about, drawn again.)
+  dotted: ['block-room.ts', 'if (part >= 1) return pixels.set(inks);', 'if (part >= 1) { pixels.set(inks); for (let x = 0; x < env.w; x += 1) if (x % 6 < 2) pixels[(env.h >> 1) * env.w + x] = 0xff888888; return; }'],
   // Words longer than the page has room for on one line.
-  long: ['block-words.ts', "' · DRAWS SLOWER'", "' · DRAWS MUCH SLOWER'"],
+  long: ['block-words.ts', "' BACK'", "' BACK, SO FAR ROUND THAT IT IS NEARLY WHERE IT WAS BEFORE'"],
   // The block named before the sky, so that the builder cuts the sky up for everybody.
   order: ['block-far.ts', "export { surveyEngine } from './survey';\n", ''],
   // The block fetched with the page, for everybody; fetched for any of its words; its engine never taken up.
@@ -73,6 +102,9 @@ const e = block((file, source) => (path.basename(file) === 'block-door.ts' ? pla
 const { B, F, L, R, C, S, V, BLOCK, blockLines } = e;
 const { PUT } = e.lib('cyclical/block-room.ts');
 PUT.all = true;
+// (Depth comes by itself: held back here, so that what is asked of the map and of a cut is asked of them alone. Part `let` has it as the page does.)
+const QUICK = B.DEPTH.quick;
+B.DEPTH.quick = 0;
 const { W, H } = R;
 let claims = 0;
 const wrong = [];
@@ -318,7 +350,7 @@ part('turn', () => {
   const settled = run.draw();
   ok(run.b.cut !== null && run.b.off === 0 && off(cut, settled) > 0, 'let go, the cut is drawn as a map of its own');
   run.step(120, 0);
-  run.b.room.of = run.b.behind.of = '';
+  run.b.room.of = '';
   ok(run.b.angle === rest && off(settled, run.draw()) === 0, `and it rests (${rest.toFixed(1)} degrees, and nothing moves)`);
   ok(off(before, cut) > 5000, 'the cut is another picture');
   ok(blockLines(run.says())[0] === `TURNED ${Math.round(rest)}°`, `it says so: ${blockLines(run.says()).join(' / ')}`);
@@ -378,7 +410,7 @@ part('turn', () => {
   e.clock.now += 20_000;
   run.step(1, 0);
   run.b.places = { ...run.b.places };
-  const kept = Array.from({ length: 16 }, () => off(stood, run.draw()));
+  const kept = Array.from({ length: 40 }, () => off(stood, run.draw()));
   ok(kept.some((n) => n > 0), `at rest it is drawn again, and shows what has moved, within ${kept.findIndex((n) => n > 0) + 1} pictures`);
 });
 
@@ -399,7 +431,369 @@ part('clock', () => {
   ok(Math.abs(twice - quick) < 3, `and at thirty pictures a second, two steps each (${twice.toFixed(1)})`);
 });
 
-/* ---------------------------------------------------------------- 5. letting more in */
+/* ---------------------------------------------------------------- 5a. LET MORE IN: what is lit stays where it is, in its own colour */
+part('let', () => {
+  /** How many cells lit in `a` are gone, dimmer or of another colour in `b`: each may only come up, away from the ground, in its own ink. */
+  const spoiled = (a, b, ground) => {
+    let n = 0;
+    for (let i = 0; i < a.length; i += 1) {
+      if (a[i] === 0 || a[i] === b[i]) continue;
+      const [was, is] = [a, b].map((of) => [0, 8, 16].map((by) => ((of[i] >>> by) & 255) - ((ground >>> by) & 255)));
+      const [long, now] = [Math.hypot(...was), Math.hypot(...is)];
+      const along = was.reduce((sum, v, k) => sum + v * is[k], 0) / Math.max(1e-6, long * now);
+      // (Rounded to whole steps of light: two either way, and the direction as near as that lets one tell.)
+      if (b[i] === 0 || now < long - 2 || (long > 12 && along < Math.cos(3.5 / long))) n += 1;
+    }
+    return n;
+  };
+  B.DEPTH.quick = QUICK;
+  const M = e.lib('cyclical/block-room.ts');
+  const lit = (one) => one.reduce((sum, p) => sum + (p !== 0 ? 1 : 0), 0);
+  const go = (run, count) => {
+    for (let k = 0; k < count; k += 1) {
+      run.step(1, 0);
+      run.draw();
+    }
+  };
+  const cutsOf = (thicker) => 1 + thicker / L.HALF_CUT;
+  /** How much a picture bears, looked for anew: a picture of each thickness, its threads and hollows told by the map alone. */
+  const bearsOf = (run, bare) => {
+    const { w, h, ground } = run.env;
+    const T = M.MEASURE.tile;
+    const [cols, rows] = [Math.floor(w / T), Math.floor(h / T)];
+    const bright = (p) => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
+    const tiles = (one) => {
+      const sum = new Float64Array(cols * rows);
+      for (let y = 0; y < rows * T; y += 1) for (let x = 0; x < cols * T; x += 1) if (one[y * w + x] !== 0) sum[Math.floor(y / T) * cols + Math.floor(x / T)] += Math.max(0, bright(one[y * w + x]) - bright(ground)) / T / T;
+      return sum;
+    };
+    const own = tiles(bare);
+    const soft = Array.from(own, (_, i) => {
+      let [sum, by] = [0, 0];
+      for (let j = 0; j < own.length; j += 1) {
+        const [dx, dy] = [Math.abs((j % cols) - (i % cols)), Math.abs(Math.floor(j / cols) - Math.floor(i / cols))];
+        if (dx > 1 || dy > 1) continue;
+        sum += own[j] * (i === j ? 2 : 1);
+        by += i === j ? 2 : 1;
+      }
+      return sum / by;
+    });
+    const order = soft.map((_, i) => i).sort((a, b) => soft[a] - soft[b]);
+    const quarter = order.length >> 2;
+    const mean = (one, which) => which.reduce((sum, i) => sum + one[i], 0) / quarter;
+    const kept = { cuts: run.b.cuts, bears: run.b.bears };
+    const all = Array.from({ length: 23 }, (_, k) => {
+      run.b.cuts = 1 + k / 2;
+      const now = tiles(run.draw());
+      const [hollow, thread] = [mean(now, order.slice(0, quarter)), mean(now, order.slice(-quarter))];
+      return { cuts: 1 + k / 2, hollow, thread, apart: thread - hollow, black: (thread - hollow) ** 2 / thread };
+    });
+    Object.assign(run.b, kept);
+    const stop = (of) => {
+      let k = 0;
+      while ([1, 2, 3].some((j) => k + 2 * j < all.length && all[k + 2 * j][of] > all[k][of] * (1 + j * M.MEASURE.pays))) k += 1;
+      return all[k].cuts;
+    };
+    return { rest: stop('black'), turn: stop('apart'), all };
+  };
+  const hold = (run, what) => {
+    const { cam } = run.state.cosmos.root;
+    const [stand, cut, map] = [{ ...cam }, run.b.cut, run.draw()];
+    // (The map alone, without what lies under it.)
+    const bare = new Uint32Array(map.length);
+    V.surveyEngine.render(run.state, run.values, bare, e.palette, run.env);
+    const box = V.fitBox(run.env.w, run.env.h, run.env.solids);
+    const inBox = (i) => { const [x, y] = [i % run.env.w, Math.floor(i / run.env.w)]; return x >= box.x0 && x < box.x0 + box.bw && y >= box.y0 && y < box.y0 + box.bh; };
+    let [last, gone, touched, jump, hurry, at] = [map, 0, 0, 0, 0, run.b.cuts];
+    for (let k = 0; k < 900; k += 1) {
+      run.step(1, 0);
+      hurry = Math.max(hurry, Math.abs(Math.log(run.b.cuts / at)));
+      at = run.b.cuts;
+      const now = run.draw();
+      if (k % 5 !== 0) continue;
+      gone += spoiled(last, now, run.env.ground);
+      for (let i = 0; i < map.length; i += 1) if (bare[i] !== 0 && map[i] === bare[i] && inBox(i) && now[i] !== bare[i]) touched += 1;
+      jump = Math.max(jump, (lit(now) - lit(last)) / now.length);
+      last = now;
+    }
+    // (Never read: then every claim about it is red.)
+    const { cuts, bears } = { ...run.b, bears: run.b.bears ?? { rest: NaN, turn: NaN } };
+    ok(cuts === cutsOf(bears.rest) && !run.b.growing && cuts > 1.4 && lit(last) > lit(map) * 1.15, `${what}: left alone, ${cuts.toFixed(2)} cuts are in after fifteen seconds, and ${lit(last)} cells lit where ${lit(map)} were`);
+    ok(gone === 0, `${what}: while they come nothing that is lit goes out, dims or changes its colour (${gone} cells)`);
+    ok(touched === 0 && run.b.off === 0 && run.b.cut === cut && run.state.cosmos.root.cam.x === stand.x && run.state.cosmos.root.cam.y === stand.y, `${what}: the map itself stays as it is, cell for cell (${touched} touched)`);
+    ok(jump < 0.03 && hurry < 0.0102, `${what}: and nothing jumps (${(100 * jump).toFixed(1)} in 100 of the window lights up in a twelfth of a second at most, ${(100 * hurry).toFixed(2)} in 100 more depth from picture to picture)`);
+    // As much as the picture bears: as found here in the pictures themselves.
+    const { rest, turn, all } = bearsOf(run, bare);
+    ok(Math.abs(cuts - rest) <= 0.76 && Math.abs(cutsOf(bears.turn) - turn) <= 1.01, `${what}: that is what the picture bears: ${cuts.toFixed(2)} at rest and ${cutsOf(bears.turn).toFixed(2)} turning, by pictures of every thickness ${rest} and ${turn}`);
+    const [mine, much] = [all[Math.round((cuts - 1) * 2)], all[22]];
+    ok(mine.hollow < much.hollow * 0.62 && mine.thread > all[0].thread * 1.1, `${what}: the threads have more light than the map gives them (${mine.thread.toFixed(1)}, not ${all[0].thread.toFixed(1)}), and the hollows stay black (${mine.hollow.toFixed(1)}; ${much.hollow.toFixed(1)} with all of it in)`);
+    ok(off(last, run.draw()) === 0, `${what}: (and the looking has changed nothing)`);
+    // And out again the same way.
+    run.b.bears = { rest: 0, turn: 0 };
+    let back = 0;
+    for (let k = 0; k < 900 && run.b.cuts > 1; k += 1) {
+      run.step(1, 0);
+      if (k % 10 !== 0) continue;
+      const now = run.draw();
+      back += spoiled(now, last, run.env.ground);
+      last = now;
+    }
+    run.step(60, 0);
+    ok(back === 0 && run.b.cuts === 1 && off(map, run.draw()) === 0, `${what}: where it bears none it goes the same way back, to the map dot for dot (${back} cells otherwise)`);
+    run.b.bears = bears;
+    go(run, 900);
+    return cuts;
+  };
+  const [wide, narrow] = [[384, 216], [230, 223]].map(([w, h]) => hold(turned({ w, h }), `the map, ${w} by ${h}`));
+  // (A window so small that over half of it is lit by the map alone.)
+  const tiny = turned({ w: 160, h: 120 });
+  go(tiny, 900);
+  ok(tiny.b.bears !== null && tiny.b.cuts < Math.min(narrow, wide) - 1, `where it is far more crowded less comes in (${tiny.b.cuts.toFixed(2)} cuts, not ${wide.toFixed(2)} or ${narrow.toFixed(2)})`);
+  const run = turned();
+  run.act(BLOCK.turn);
+  run.step(160, 0);
+  run.act(BLOCK.turnStop);
+  run.step(160, 0);
+  hold(run, `a cut turned ${run.b.angle.toFixed(0)} degrees`);
+  // A turn asks for more, and after it that goes again, whatever is read in the picture meanwhile.
+  {
+    const rest = run.b.cuts;
+    run.act(BLOCK.turn);
+    let [down, last] = [0, rest];
+    for (let k = 0; k < 240; k += 1) {
+      go(run, 1);
+      down = Math.max(down, last - run.b.cuts);
+      last = run.b.cuts;
+    }
+    const most = cutsOf(run.b.bears.turn);
+    ok(run.b.off === 1 && down === 0 && last > rest + 0.3 && last <= most + 1e-6, `turning, more comes in by itself (${rest.toFixed(2)} cuts, after four seconds ${last.toFixed(2)}, of ${most.toFixed(2)})`);
+    run.act(BLOCK.turnStop);
+    // (Until it stands; and then as if the picture were found to bear far more.)
+    for (let k = 0; k < 200 && Math.abs(run.b.spin) > 0.5; k += 1) go(run, 1);
+    let up = 0;
+    last = run.b.cuts;
+    for (let k = 0; k < 280; k += 1) {
+      run.b.bears = { rest: 3 * L.HALF_CUT, turn: 9 * L.HALF_CUT };
+      run.step(1, 0);
+      up = Math.max(up, run.b.cuts - last);
+      last = run.b.cuts;
+      if (k % 10 === 0) run.draw();
+    }
+    ok(up === 0 && run.b.stirred > 0, `let go, no more comes in for five seconds, though the picture were read to bear ten cuts (${last.toFixed(2)} in)`);
+    go(run, 1200);
+    run.b.unread = true;
+    go(run, 1200);
+    ok(run.b.cut !== null && run.b.off === 0 && Math.abs(Math.log(run.b.cuts / cutsOf(run.b.bears.rest))) <= B.DEPTH.off && run.b.cuts > 1.4, `and it rests as a map of the new cut, as deep as that bears (${run.b.cuts.toFixed(2)} cuts, ${cutsOf(run.b.bears.rest).toFixed(2)})`);
+  }
+  // The turning room drawn the quick way is what it is looked at galaxy by galaxy.
+  {
+    const one = turned({ w: 300, h: 223 });
+    one.draw();
+    const { TURNING } = e.lib('cyclical/block-turned.ts');
+    const ways = [];
+    let [most, all, byKernel] = [0, 0, 0];
+    for (const [angle, cuts] of [[3, 1], [12, 1], [49, 4], [90, 6.3], [200, 2.2], [300, 12]]) {
+      const [kernel, quick, careful] = [0, 1, 2].map((each) => {
+        PUT.all = each === 2;
+        TURNING.kernel = each === 0;
+        Object.assign(one.b, { angle, cuts, off: 1, spin: 0, way: null });
+        one.b.room.of = '';
+        const picture = one.draw();
+        if (each < 2) ways.push(TURNING.last);
+        return picture;
+      });
+      byKernel = Math.max(byKernel, off(kernel, quick));
+      most = Math.max(most, off(quick, careful));
+      all += lit(careful);
+    }
+    PUT.all = true;
+    TURNING.kernel = true;
+    // (It reckons in singles: a dot at the very edge of its cell may come to the next one.)
+    ok(byKernel <= all / 6 / 1000 && ways.join() === Array(6).fill('kernel,plain').join(), `turning, the kernel paints the cells of the plain way (${byKernel} of some ${Math.round(all / 6)} lit differ at the most; ${ways.length / 2} pictures by each)`);
+    ok(most === 0 && all > 60000, `turning, the quick way of drawing it gives the very cells of the careful one (${most} differ at the most, ${all} lit in six pictures)`);
+  }
+  // The sheet made a part a picture is the one made at once.
+  run.draw();
+  // (It is, when the helper has told anew where everything is.)
+  for (let k = 0, had = run.b.sheetAt; k < 600 && (run.b.sheetAt === had || run.b.sheetAt === null); k += 1) {
+    run.step(1);
+    run.draw();
+  }
+  {
+    const { over, goal } = run.b.sheet;
+    const lies = goal.deep.reduce((sum, d) => sum + (d === Infinity ? 0 : 1), 0);
+    ok(over.on && run.b.sheetIs.places === run.b.sheetAt && lies > 20000, `told anew where everything is, the sheet for the end of its way is made as the pictures go by (${lies} cells)`);
+    // (The same places, as if that end were now.)
+    const { f, to } = run.b.sheetAt;
+    const now = run.state.cosmos.rails.f;
+    Object.assign(run.b, { places: { ...run.b.sheetAt, f: now - (to - f), to: now }, sheet: M.newSheet(), sheetOf: '' });
+    run.draw();
+    const { is } = run.b.sheet;
+    const others = goal.deep.reduce((sum, d, i) => sum + ((d === Infinity ? is.deep[i] !== Infinity : !(Math.abs(d - is.deep[i]) < 1e-4) || goal.luck[i] !== is.luck[i]) ? 1 : 0), 0);
+    // (The map's own move on while it is made.)
+    ok(others < lies / 100, `and in parts it is the same sheet as made at once (${others} cells otherwise)`);
+  }
+  // The map with depth in it is still the map in the hand.
+  const at = turned();
+  go(at, 600);
+  const { x } = at.state.cosmos.root.cam;
+  at.env.pointer = { x: 200, y: 100, down: true };
+  at.step(2, 0);
+  at.env.pointer = { x: 230, y: 100, down: true };
+  at.step(1, 0);
+  at.env.pointer = null;
+  at.step(1, 0);
+  ok(at.b.cuts > 1.4 && at.b.off === 0 && Math.abs(near(at.state.cosmos.root.cam.x - x, 1)) > 0.02, `with ${at.b.cuts.toFixed(1)} cuts in, the map is slid by the hand as ever`);
+  // Slid, what is let in goes along, each by its own depth: as good as looked for anew, and that it is once the hand rests.
+  {
+    const one = turned();
+    Object.assign(one.b, { cuts: 6 });
+    one.draw();
+    const { root } = one.state.cosmos;
+    root.cam = { ...root.cam, x: root.cam.x + 0.09, y: root.cam.y + 0.04 };
+    root.camTo = { ...root.cam };
+    const moved = one.draw();
+    // (Then the hand rests: it is laid behind what is shown, in seven pictures.)
+    for (let k = 0; k < 8; k += 1) one.draw();
+    const rested = one.draw();
+    one.b.sheet = M.newSheet();
+    one.b.sheetOf = '';
+    const anew = one.draw();
+    // (Four or five in a thousand are another while it slides: `slideList` says which.)
+    ok(off(moved, anew) <= lit(anew) / 200, `the map slid, what is let in is at once as if it were looked for there (${off(moved, anew)} cells differ, of ${lit(anew)} lit)`);
+    ok(one.b.sheet.sliding === false && off(rested, anew) === 0, `and when the hand rests it is soon the very same (${off(rested, anew)} cells differ)`);
+    // And it is the block's own: the same as the room paints, looked for galaxy by galaxy.
+    const [w, h] = [one.env.w, one.env.h];
+    const bare = new Uint32Array(w * h);
+    V.surveyEngine.render(one.state, one.values, bare, e.palette, one.env);
+    const box = V.fitBox(w, h, one.env.solids);
+    const cells = Math.max(box.bw / W, box.bh / H);
+    const { places } = one.b.places;
+    const seat = M.seatAt(one.state.cosmos, root.cam.x, root.cam.y, { ...box, cells });
+    const near1 = new Set();
+    for (let i = 0; i < places.count; i += 1) {
+      const full = places.reach[i] * (1 - L.EDGE);
+      const far = Math.abs(places.z[i]);
+      if (far < places.reach[i]) continue;
+      const p = 1 / (1 + (Math.sign(places.z[i]) * (far - full)) / M.ROOM.eye);
+      for (let a = -2; a <= 2; a += 1) for (let c = -2; c <= 2; c += 1) {
+        const x = (places.x[i] * cells - seat.ox + a * W * cells - box.bw / 2) * p + box.bw / 2 + box.x0;
+        const y = (seat.middle + (near(places.y[i] - root.cam.y, H) + c * H) * cells - box.bh / 2) * p + box.bh / 2 + box.y0;
+        if (x >= 0 && y >= 0 && x < w && y < h) near1.add(Math.floor(y) * w + Math.floor(x));
+      }
+    }
+    let [seen, there] = [0, 0];
+    for (let i = 0; i < w * h; i += 1) if (bare[i] === 0 && moved[i] !== 0 && one.b.sheet.is.much[i] === 255) {
+      seen += 1;
+      if (near1.has(i)) there += 1;
+    }
+    ok(seen > 5000 && there / seen > 0.995, `and each of them stands where the block has a galaxy (${there} of ${seen})`);
+    // The kernel and the plain way, one after the other on the same place, slid a little on each time.
+    const { SLIDING } = e.lib('cyclical/block-slid.ts');
+    const ways = [];
+    let otherwise = 0;
+    let most = 0;
+    for (let k = 0; k < 8; k += 1) {
+      root.cam = { ...root.cam, x: root.cam.x + 0.013 * (k + 1), y: root.cam.y - 0.007 };
+      root.camTo = { ...root.cam };
+      const kept = { ...one.b.sheet };
+      const [quick, plain] = [true, false].map((kernel) => {
+        SLIDING.kernel = kernel;
+        Object.assign(one.b.sheet, kept, { slid: null, sliding: false });
+        const picture = one.draw();
+        ways.push(SLIDING.last);
+        return picture;
+      });
+      otherwise += off(quick, plain);
+      most = Math.max(most, lit(plain));
+    }
+    SLIDING.kernel = true;
+    ok(otherwise === 0 && most > 40000 && ways.join() === Array(8).fill('kernel,plain').join(), `slid, the kernel puts each on the very cell the plain way does (${otherwise} otherwise in eight pictures, ${most} lit)`);
+  }
+  B.DEPTH.quick = 0;
+});
+
+/* ---------------------------------------------------------------- 5b. nothing hops with all the others */
+part('glide', () => {
+  B.DEPTH.quick = QUICK;
+  const run = turned();
+  const far = (p, q) => Math.max(...[0, 8, 16].map((by) => Math.abs(((p >>> by) & 255) - ((q >>> by) & 255))));
+  /** How many cells change by more than 40 of 255. */
+  const changed = (p, q) => {
+    let n = 0;
+    for (let i = 0; i < p.length; i += 1) if (p[i] !== q[i] && far(p[i], q[i]) > 40) n += 1;
+    return n;
+  };
+  // Thirty pictures a second: till the depth is in; five seconds at rest; three or more turning, let go so that the helper's next answer comes while it settles; four settling; five on the
+  // new cut.
+  const begins = e.clock.now;
+  for (let k = 0; k < 300; k += 1) {
+    run.step(2);
+    run.draw();
+  }
+  const rows = [];
+  let [dotted, rowsSeen] = [0, 0];
+  const turns = 150;
+  let [was, stops, ends, f] = [run.draw(), Infinity, Infinity, 0];
+  for (let k = 0; k < ends; k += 1) {
+    if (k === turns) run.act(BLOCK.turn);
+    const { places } = run.b;
+    const now = run.state.cosmos.rails.f;
+    const left = (places.to - now) / (now - f);
+    f = now;
+    if (stops === Infinity && k >= turns + 90 && left > 16 && left < 20) {
+      run.act(BLOCK.turnStop);
+      [stops, ends] = [k, k + 270];
+    }
+    run.step(2);
+    const is = run.draw();
+    rows.push(changed(was, is));
+    was = is;
+    if (k > turns + 30 && k < stops) for (let y = 0; y < run.env.h; y += 1) {
+      // (The share of black cells, among the first two of every six and among the others.)
+      const black = [0, 0];
+      for (let x = 0; x < run.env.w; x += 1) if (is[y * run.env.w + x] === 0) black[x % 6 < 2 ? 0 : 1] += 1;
+      const [first, others] = [(black[0] * 3) / run.env.w, (black[1] * 1.5) / run.env.w];
+      if (others < 0.1) continue;
+      dotted = Math.max(dotted, 1 - first / others);
+      rowsSeen += 1;
+    }
+  }
+  const settled = stops + 120;
+  // Turning, nothing is drawn on the room: in no row are the first two of every six cells without the gaps the others have (the dotted line it once turned about).
+  ok(dotted < 0.8 && rowsSeen > 5000, `turning, no dotted line stands in the room (in no row have the first two cells in six over ${(100 * dotted).toFixed(0)} in 100 fewer gaps than the others, in ${rowsSeen} rows)`);
+  // The sky without the block, by itself, over the same minute. (Not beside it: what one tells the glitter the other would hear.)
+  e.clock.now = begins;
+  const plain = sky(e, { engine: V.surveyEngine });
+  plain.step(2);
+  plain.act('survey');
+  plain.step(700);
+  let itself = 0;
+  let own = plain.draw();
+  for (let k = 0; k < ends; k += 1) {
+    plain.step(2);
+    const is = plain.draw();
+    itself = Math.max(itself, changed(own, is));
+    own = is;
+  }
+  // (Now and then the map's own galaxies do so without the block: that much more is let pass.)
+  const usual = (k) => {
+    const round = rows.map((n, j) => [n, j]).filter(([, j]) => j !== k && Math.abs(j - k) <= 6).map(([n]) => n).sort((a, b) => a - b);
+    return round[round.length >> 1];
+  };
+  for (const [name, from, to] of [['at rest on the map, with depth', 0, turns], ['turning and settling', turns, settled], ['at rest on the new cut', settled, ends]]) {
+    let [worst, at] = [-Infinity, from];
+    for (let k = from; k < to; k += 1) {
+      const over = rows[k] - 2 * usual(k) - 40 - itself;
+      if (over > worst) [worst, at] = [over, k];
+    }
+    ok(worst <= 0, `${name}: no picture in which many change at once (the most, picture ${at}: ${rows[at]} cells, where ${usual(at)} are usual; the sky alone has up to ${itself})`);
+  }
+  ok(run.b.cut !== null && run.b.cuts > 1.4, '(and it was a cut made into a map, with depth)');
+  B.DEPTH.quick = 0;
+});
+
+/* ---------------------------------------------------------------- 5. all of it let in */
 part('more', () => {
   const run = turned();
   for (const angle of [0, 37, 45, 90, 211]) {
@@ -424,17 +818,8 @@ part('more', () => {
     const mean = shown.reduce((sum, p) => sum + ((p >>> 8) & 255), 0) / shown.length;
     ok(most < 0.06 && mean < 100, `and it is not white (${(100 * most).toFixed(1)} in 100 cells near it, the mean ${mean.toFixed(0)} of 255)`);
   }
-  const said = [1, 1.4, 1.6, 4.8, 11.8, 12].map((cuts) => blockLines({ ...run.says(), view: 'cut', cuts })[1].replace(' LET IN', '').replace(' · DRAWS SLOWER', '*'));
-  ok(said.join() === '1 CUT OF 12,1 CUT OF 12,2 CUTS OF 12,5 CUTS OF 12*,11 CUTS OF 12*,ALL 12 CUTS*', `the words count whole cuts, and say with much let in that it draws slower (*: ${said.join(', ')})`);
-  Object.assign(run.b, { angle: 0, cuts: 1, off: 0 });
-  run.act(BLOCK.more);
-  run.step(420, 0);
-  ok(run.b.cuts === 12 && blockLines(run.says())[1] === 'ALL 12 CUTS LET IN · DRAWS SLOWER', `held, it lets in all there is (${blockLines(run.says()).join(' / ')})`);
-  run.act(BLOCK.less);
-  run.step(420, 0);
-  run.act(BLOCK.moreStop);
-  run.step(60, 0);
-  ok(run.b.cuts === 1 && run.b.off === 0, 'and out again, to the map');
+  const said = [1, 1.4, 4.8, 12].map((cuts) => (Object.assign(run.b, { angle: 30, cuts, off: 1 }), blockLines(run.says()).join('')));
+  ok(said.join() === 'TURNED 30°,TURNED 30°,TURNED 30°,TURNED 30°', `the words say how far it is turned, and nothing of cuts (${said.join(', ')})`);
 });
 
 /* ---------------------------------------------------------------- 6. when it turns */
@@ -546,11 +931,13 @@ part('calm', () => {
   run.act(BLOCK.on);
   run.act(BLOCK.look);
   ok(B.blockHere()?.made === 'yes' && B.blockHere().view === 'map', 'the block is made and says so');
+  const still = run.draw();
+  const { cuts, bears } = B.blockOf(run.state);
+  ok(cuts > 1.4 && cuts === 1 + bears.rest / L.HALF_CUT && off(still, run.draw()) === 0, `there is one picture, at once as deep as it bears (${cuts.toFixed(2)} cuts)`);
   run.act(BLOCK.turn);
   run.act(BLOCK.turn);
   ok(run.state && B.blockOf(run.state).angle === 30 && B.blockHere().angle === 30 && B.blockHere().view === 'cut', 'a press is one step of fifteen degrees');
-  run.act(BLOCK.more);
-  ok(B.blockHere().cuts === 2 && run.draw().some((p) => p !== 0), 'and one of the thickness');
+  ok(run.draw().some((p) => p !== 0), 'and there is a picture of it');
   run.act(BLOCK.map);
   ok(B.blockHere().view === 'map' && B.blockOf(run.state).off === 0, 'and home at once');
 });
@@ -624,8 +1011,8 @@ part('page', () => {
   ok(words.blockAsked('?block=1') && words.blockAsked('?a=2&block=1') && !words.blockAsked('') && !words.blockAsked('?block=0') && !words.blockAsked('?block'), 'on only when the address ends in block=1');
   // The words stay on one line in any window: the longest they can be, against what the page's style reckons with.
   let longest = 0;
-  for (let angle = -359; angle <= 359; angle += 1) for (const cuts of [1, 2.4, 3.4, 4, 10.9, 12]) {
-    const [first, second] = words.blockLines({ view: 'cut', made: 'yes', can: true, wait: 0, angle, cuts, still: 'screen', rings: true });
+  for (let angle = -359; angle <= 359; angle += 1) {
+    const [first, second] = words.blockLines({ view: 'cut', made: 'yes', can: true, wait: 0, angle, still: 'screen', rings: true });
     longest = Math.max(longest, Math.max(11, first.length) + second.length);
   }
   const room = Number(/\.omega-block-words \{[^}]*\/ ([\d.]+)\)\);/.exec(read('app/globals.css').replace(/\r\n/g, '\n'))?.[1] ?? 0);
