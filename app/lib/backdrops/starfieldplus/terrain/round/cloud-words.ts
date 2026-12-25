@@ -20,6 +20,8 @@ export const MOST = 0.88;
 /** How fast lumps grow fewer the higher: so much that no cloud is cut off flat where its thickness ends. */
 export const THINS = 0.85;
 
+/** How far a look may go on for each whole of depth it is outside a cloud (metres): lumps change by some 0.0002 to 0.0004 a metre, so farther than this small ones that stand in front are passed. Only for a look that goes down: a floor begins within some 200 m, and from below a long stride goes past its edge. */
+const STRIDE = 2500;
 const R = `${RADIUS}.0`, L = `${HEAP * ROUND_IN}.0`, MAPS = HALVES.length;
 export const CLOUD_BODY = `
 uniform highp sampler2DArray uCMap; uniform highp sampler3D uCFree; uniform vec3 uCSlab[${MAPS}]; uniform highp sampler3D uCLump; uniform vec3 uCE[${MAPS}], uCN[${MAPS}]; uniform vec2 uCFrom[${MAPS}]; uniform vec4 uCHalf; uniform vec3 uCEye, uCLumpAt; uniform mat3 uCTurn; uniform vec4 uCHow, uCLay; uniform vec2 uCShell; float cWide = 0.0;
@@ -85,12 +87,12 @@ void main() {
     if (slope < -0.05 && u > reach) { float next = min((u - reach) * m.z * uCHow.z / -slope, 2.0 / (uCHalf[on_map] * ${MAP}.0)); if (next > least) { t += next; was = max(was, t - 150.0); vWas = -0.2; continue; } }
     if (slope > 0.05 && u < 0.0) { t += min(-u * m.z * uCHow.z / slope + 5.0, 16.0 / (uCHalf[on_map] * ${MAP}.0)); was = max(was, t - 60.0); vWas = -0.2; continue; } /* (And from below up to its floor.) */
     vec3 o = d * t; float v = cIn(o, h, m, px, true); if (t < 600.0) v -= opens(o, alt * (uCHow.z - 1.0) / r); looks += 1; if (v > 0.0) { on = t; vOn = v; break; } was = t; vWas = v; beside = v > -0.29; /* (Then the free air is too short to be worth asking.) */ float late = float(looks) / float(uLooks);
-    t += min(max(max(uFine * t, uFine * 2500.0) * mix(1.0, 10.0, late * late * late) * clamp(-v * 10.0, 0.4, 1.5), min(min(-v, 0.6) * ${HEAP}.0, max(250.0, 0.25 * t))), 500.0 * uCHow.z / max(1e-4, abs(slope)));
+    t += min(max(max(uFine * t, uFine * 2500.0) * mix(1.0, 10.0, late * late * late) * clamp(-v * 10.0, 0.4, 1.5), (slope < 0.0 ? min(min(-v, 0.6) * ${STRIDE}.0, max(250.0, 0.25 * t)) : min(-v - 0.06, 0.6) * ${HEAP * 0.35}.0)), 500.0 * uCHow.z / max(1e-4, abs(slope)));
   }
   /* (Where the looks end while it brushes along a cloud, there is cloud: a hole there would be a crumb of land in the middle of it.) */
   if (on < 0.0 && looks == uLooks && vWas > -0.16 && t < 40000.0) { on = t; vOn = 1e-3; }
-  if (on < 0.0) discard; /* (The rim itself: four times nearer, by where it should lie between a look outside and one inside; from afar, or where that is the rim already, three times, and then there where it should lie. The map goes so evenly that round one place it is asked once.) */
-  for (int k = 0; k < 4; k += 1) { if (k > 2 && (on > 3000.0 || vOn < 0.003)) { on = mix(was, on, vWas / (vWas - vOn)); break; } float t2 = mix(was, on, clamp(vWas / (vWas - vOn), 0.15, 0.85)); vec3 o2 = d * t2; float v = inOn(o2, m, uCHow.w * t2); if (v > 0.0) { on = t2; vOn = v; } else { was = t2; vWas = v; } }
+  if (on < 0.0) discard; /* (The rim itself: nearer and nearer, by where it should lie between a look outside and one inside, until the two are three cells apart, and then there. The map goes so evenly that round one place it is asked once.) */
+  for (int k = 0; k < 9; k += 1) { if (on - was < 3.0 * uCHow.w * on) { on = mix(was, on, vWas / (vWas - vOn)); break; } float t2 = mix(was, on, clamp(vWas / (vWas - vOn), 0.15, 0.85)); vec3 o2 = d * t2; float v = inOn(o2, m, uCHow.w * t2); if (v > 0.0) { on = t2; vOn = v; } else { was = t2; vWas = v; } }
   vec3 o = d * on, up = normalize(uCEye + o), sun = uCTurn * uSun; float px = uCHow.w * on, q = min(300.0 * uCHow.z, max(px * 2.0, 75.0 - 50.0 * (1.0 - smoothstep(200.0, 900.0, on)))); /* (Never so far that it comes out over and under the whole cloud.) */
   /* By the side's own turn to the sun, and by how much cloud stands between: six looks, each a longer step, and no more of them once the light is the same whatever the rest say. */
   const vec2 T = vec2(1.0, -1.0); vec3 g = -(T.xyy * inOn(o + T.xyy * q, m, px) + T.yyx * inOn(o + T.yyx * q, m, px) + T.yxy * inOn(o + T.yxy * q, m, px) + T.xxx * inOn(o + T.xxx * q, m, px)); g = normalize(g + up * 1e-5);
