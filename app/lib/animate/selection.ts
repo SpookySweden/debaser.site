@@ -397,8 +397,8 @@ export function installSelection(): void {
 }
 
 addActions([
-  { id: 'tool.lasso', label: 'LASSO SELECT', group: 'TOOLS', key: 'w', run: () => getEngine().setTool('lasso') },
-  { id: 'tool.rect', label: 'BOX SELECT', group: 'TOOLS', key: 'shift+w', run: () => getEngine().setTool('rect') },
+  { id: 'tool.lasso', label: 'LASSO SELECT', group: 'TOOLS', key: 'w', run: () => getEngine().setTool('lasso'), tools: ['lasso'] },
+  { id: 'tool.rect', label: 'BOX SELECT', group: 'TOOLS', key: 'shift+w', run: () => getEngine().setTool('rect'), tools: ['rect'] },
   { id: 'select.none', label: 'SELECT NOTHING', group: 'TOOLS', key: 'ctrl+d', run: clearSelection },
   { id: 'select.delete', label: 'DELETE WHAT IS SELECTED', group: 'TOOLS', key: 'backspace', run: deleteSelected },
 ]);

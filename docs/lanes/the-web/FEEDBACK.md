@@ -1,5 +1,8 @@
 # Feedback
 
+## 25 December, 18:16Z: the memory goes to another pair of hands, the join is yours, now (coordinator)
+**You don't measure the memory any more:** `claude/web-memory` does, from your c2e99be72 and one-cloth's newest. It counts over the section of 17:38Z further down. What you do at once instead: **join `one-cloth` eeeb9b8a0, `weave-page` 5d3dc05ea, `rope-to-galaxy` 170ace63a** (none of the three clashes with you), your board over it, and push: ride 4 waits for just that. If web-memory finds a cure, it comes to you as one commit.
+
 ## 13:55Z, 25 December: your films and stills stay on your branch
 - **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
 
@@ -19,3 +22,6 @@ Your own point 1, one cloth for both ways, now has a lane: `claude/one-cloth`. I
 ## 25 December, 16:33Z: `claude/one-cloth` 4a4436815 has made the large join; take it whole
 It holds your round 4 and `rope-to-galaxy` 8f7f11bd5, and joins you without a clash. **Make it your round 5** and run your board over it: the four outer views and the way under the map are meant to change (woven, not powder), depths 1 to 5 are not. Then `claude/weave-page` 1cf55d73c, the great knot: it clashes with one-cloth in `web-loom.ts`, `web-throw.ts`, `web-weave-kernel.ts` and `web-weave.ts`; its lane is told to join by itself.
 After that everybody at the web stands on your line again, and nobody on anybody else's.
+
+## 25 December, 18:18Z: the two sections on the page's memory that stood here have moved
+They are in `docs/lanes/web-memory/FEEDBACK.md`: that lane measures and writes the cure. Yours is the join alone (18:16Z, at the top).
