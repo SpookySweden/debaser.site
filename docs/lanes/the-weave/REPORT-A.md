@@ -3,24 +3,35 @@
 `scripts/web-kernel/cloth.c` (new), driven by `Temp/WEAVE-A/maker.cjs`. Nothing under `app/` is touched. A dot has a weight of its own from the first line; a cloth is told where it began and has a name (`cloths.json`).
 
 ### What isn't right yet
-1. **Far from the bar:** 23 to 25 s for one cloth on one core; the bar is 6 s for all of a picture.
+1. **The bar, said early: 6 s for ALL cloths of a picture in ONE helper is not reached.** One cloth takes 3.1 s, so four take about 12. Two helpers would come near it.
 2. Only the gathering; not yet the laying down.
-3. Checked on one cloth (depth 4, plane 0). Every sum is one that browsers do alike, but no second browser was asked yet.
+3. Looked at on one cloth (depth 4, plane 0). Every sum is one that browsers do alike, but no second browser was asked yet.
+4. The coarse web itself isn't in these times: on the bench it takes some 23 s for depth 4 at 24 steps. The page has its own, with 14.
 
-### Where the time goes, one cloth of 1,182 x 2,273 dots (2.7 million), 24 steps
-| | lane C's Python | the kernel, one core |
-|---|---|---|
-| in all | 48.7 s on four cores (124 s of computing) | **25.3 s** |
-| ripples | | 2.4 |
-| the coarse web read in | | 1.6 |
-| its push and flow | | 5.9 |
-| the strips laid | | 3.1 |
-| the strips' waves | | 5.8 |
-| the strips' pull and slowing | | 5.8 |
-| memory | | 241 MB |
+### One cloth, one core
+| | lane C's Python | first | only what is seen | **fewer steps, wider gap** |
+|---|---|---|---|---|
+| seconds | 48.7 on four cores (124 of computing) | 25.3 | 6.8 | **3.1** |
+| dots, millions | 2.7 | 2.7 | 1.04 | 0.66 |
+| steps | 24 | 24 | 24 | 15 |
+| ripples | | 2.4 | 0.4 | 0.3 |
+| the coarse web copied in | | 1.6 | 0.8 | 0.5 |
+| its push and flow | | 5.9 | 0.5 | 0.2 |
+| the strips laid | | 3.1 | 0.8 | 0.3 |
+| the strips' waves | | 5.8 | 2.5 | 1.0 |
+| the strips' pull and slowing | | 5.8 | 1.4 | 0.5 |
+| memory, MB | | 241 | 141 | 105 |
 
-**The same picture:** `stills/maker-the-same.png`, lane C's left, the kernel's right, both drawn by lane C's drawer. Dot by dot the middle one is 1.0 cell off, nine in ten within 2.3 (folds make small differences grow).
-**65 in 100 of the dots end outside the picture.** That is the first thing to save on.
+`stills/maker-faster.png`: lane C's upper left, "only what is seen" upper right, 15 steps lower left, 15 steps and gap 0.0028 lower right. The rope and the net stand; single small threads in the hollows lie elsewhere with fewer steps.
+
+### What was saved, and how
+- **Only what is seen.** A cloth is kept in blocks of 32 x 32 dots, and the coarse web tells beforehand where each ends. 6 in 10 dots end outside the picture and are not gathered.
+- **The coarse web is far smoother than the cloth:** read at every fourth dot and drawn straight between.
+- **Strips lie over one another by a quarter,** not wholly; the squares of their shares still sum to one.
+- **Both ways of the pull out of one transform back;** meshes chosen so that little is wasted on rounding up to a power of two.
+
+### What one could give up for the bar
+Three cloths instead of four (a quarter); a gap of 0.0035 (about a third, not looked at yet); or a second helper (half the wait, nothing lost).
 
 ---
 # Way A, over and under
