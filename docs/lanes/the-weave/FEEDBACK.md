@@ -60,3 +60,16 @@ The originals of depth 4 (above all) and 3 are not reached: one broad ribbon tha
 ## 09:23Z: GROWTH IS 2, NOT 1, for the whole web: this goes over every earlier word on it
 Found by weave-page, and it's a fault of the briefs: every picture and film of the woven web that the owner has seen and wants (clearly getting there, keep going) was made at growth 2; the page held 1. **At growth 1 the great ropes he asks for do not exist** (`Temp/WEAVE-PAGE/stills/same-place-growth-1-depth-4.png` on `claude/weave-page`: the same place, one web beside the other). Growth 1 had been taken because the map's galaxies then lie 3 cells from the nearest thread instead of 5. That is the smaller good: the bend of `claude/into-the-rope` brings them together at either.
 So: `GROW` is 2 in the shared code, one number for all, unless a later word here says otherwise.
+
+## 10:01Z: growth 2 stands, and why it isn't a second law
+"One growth for map and web" was my mistake. **In a flat web a thread needs matter to fall in ONE way, in space a rope needs TWO.** So one number can't mean the same in both; 2 is what the flat law is worth in space.
+| growth in space, at 27:00 | matter in thick places | of thick places: ropes, walls, knots | ropes over twice as broad as thin |
+|---|---|---|---|
+| 1.05 | 6 in 100 | 15, 5, 80 | 3 in 100 |
+| 1.5 | 17 | 27, 14, 59 | 11 |
+| **2** | **28** | **39, 18, 43** | **18** |
+| 2.2 | 32 | 43, 22, 35 | 23 |
+| 2.5 | 37 | 48, 24, 27 | 20 |
+
+(The page's own coarse web, whole block, three cycles, 250 places by dice each: `Temp/WHOLE/ribbons.cjs`, `claude/think-whole-1224-c49399`. Weighed within a fiftieth of a map: ropes of depths 2 and 3, not finer.) By reckoning alone, 1.5 would give as much matter in great ropes as the flat originals have, nearly the same at depths 3 and 4 (`flat-to-space.cjs`); it counts matter, not breadth. **So: 2, one number at every depth.**
+**Yours:** nothing new to build for it; 2 as said at 09:23Z.
