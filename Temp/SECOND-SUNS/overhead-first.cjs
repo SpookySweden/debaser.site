@@ -4,6 +4,7 @@ const { spawnSync } = require('node:child_process');
 if (process.argv[2] === 'one') {
   const { load, worldOf } = require('../terrain-readable/lib.cjs'), L = load(), ms = (f) => { const t = process.hrtime.bigint(); f(); return Number(process.hrtime.bigint() - t) / 1e6; }, w = worldOf(L, 'temperate', 1).w;
   const bites = (steps) => { let [most, all, many] = [0, 0, 0]; for (;;) { let done = false; const t = ms(() => { done = steps.next().done === true; }); most = Math.max(most, t); all += t; many += 1; if (done) return [most, all, many]; } };
+  bites(L.Biome.meansSteps(w)); // (As newWorld does, before its ground is counted.)
   const kinds = bites(L.Read.kindsSteps(w)), ways = bites(L.High.waysSteps()), first = ms(() => L.High.highAirOf(0.7, L.Ozone.ozoneOf(w, 0.5)));
   console.log(JSON.stringify([...kinds, ...ways, first]));
 } else {

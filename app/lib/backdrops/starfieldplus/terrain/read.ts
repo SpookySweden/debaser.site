@@ -42,7 +42,7 @@ export function kindsOn(w: World): Uint32Array {
   }
   return count;
 }
-/** ...the same in small bites, while a world is made (the first time in a page, at one go, it took 35 ms). */
+/** ...the same in small bites, while a world is made, once its means are (biome.ts `meansSteps`). */
 export function* kindsSteps(w: World): Generator<undefined, void> {
   if (counts.has(w)) return;
   const count = new Uint32Array(BIOMES);

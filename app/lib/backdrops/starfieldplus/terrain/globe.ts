@@ -224,6 +224,8 @@ function* retuned(ts: TerrainState, key: string, w: World, spin: number, axis: n
   const next = first.spin === spin && first.axis === axis ? first : { ...first, spin, axis };
   // (The same ground: its first climate's heights, so no slice measures them again.)
   yield* meansSteps(next, next === made ? undefined : meansOf(made).height);
+  // (And its kinds of ground, which its climate has moved.)
+  yield* kindsSteps(next);
   ts.worlds.set(key, next);
   for (const wt of [ts.seen.get(next.key)?.tiles, ts.made?.get(next.key)]) {
     if (wt === undefined) continue;
