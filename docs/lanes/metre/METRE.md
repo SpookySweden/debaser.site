@@ -36,9 +36,9 @@ type Metre = {
 - **Held to FIELD:** four by four (from sample 16 on, as the ladder has them) `h` means what FIELD means there, but where bit 128 stands.
 
 ## 4. Rivers and brooks: `lines`
-Twelve numbers a knot: **x, y, level, half, deep, turn, fall, water, next, way, bank, own**.
+Twelve numbers a knot: **x, y, level, half, deep, turn, fall, water, next, up, bank, own**.
 - `x, y`: samples of this piece, with fractions, also past its rim (as far as they reach into it). `level`: height of the low water, metres; from a knot to its `next` it only falls.
-- `half`: half the width in metres from bank to bank, `0.00105 * sqrt(water)`, 100 at the most. `deep`: the water's depth at the deepest there, metres. `turn`: -1 to 1, how sharply it bends; under 0 the outer bank is on the right going down. `fall`: metres a metre. `water`: PIECE.md's. `next`: which knot comes next, -1 none. `way`: metres from a fixed beginning on this stretch (for what runs along). `bank`: how high the brim stands over the low water, metres. `own`: this knot's own number, the same in every piece.
+- `half`: half the width in metres from bank to bank, `0.00105 * sqrt(water)`, 100 at the most. `deep`: the water's depth at the deepest there, metres. `turn`: -1 to 1, how sharply it bends; under 0 the outer bank is on the right going down (left is from +x toward +y of the piece's own net). `fall`: metres a metre. `water`: PIECE.md's. `next`: which knot comes next, -1 none. `up`: the greatest that comes into it, -1 none: only that one goes over evenly into its width; a brook that runs into a river keeps its own to the end. `bank`: how high the brim stands over the low water, metres. `own`: this knot's own number, the same in every piece.
 - **The bed is a function, not samples:** `channelAt(piece, x, y)` finds the nearest line (into `CH`: how far aside, how deep, how high the water), `bedAt(CH)` says how high bed or bank are there. The ground one sees is the lower of `h` and `bedAt`; water stands where that is under `level`. A brook of half a metre so has its bed though a sample is three times as wide.
 - Brooks begin at 30,000 square metres of land at full rain. What has less is wetness in a hollow.
 
