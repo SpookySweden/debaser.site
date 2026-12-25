@@ -1,3 +1,12 @@
+# 21:10Z, 25 December: the film of ride 4: the seam is the hardest cut of the whole way, and on the way out the web is gone. Both yours, one hand
+`docs/lanes/journey/rides/2026-12-25-2004/` on `claude/journey-4` (3b1f75b49): `film.mp4`, `strip-5.png`, and its REPORT.
+1. **In, 0:26.8 to 0:26.9 (rolls 30 to 32):** picture by picture it is no swelling but two swaps: in one picture every thread turns thick and yellow and the ground violet, two pictures later another web lies there, dark and lying another way. **One cloth: the same threads before and after, each only finer.** The bar: from one picture to the next no thread moves by more than the wheel moves it, and the light changes by 10 in 100 at the most.
+2. **Out, rolls 189 to 192:** an oblong of web in the black, then two black rolls, then the old map's blue threads. By the report the page was making the web of the hour's NEXT moment and called nothing missing for this one. **What is on the screen now comes before what comes next;** and the old picture stays, across the whole window, till the new one is there.
+3. **Out, 185 to 187:** a brown web over everything in one roll, then coarse blocks, then a patch with torn edges. The way out has to be the way in, backwards.
+**Claims with planted faults for all three,** in and out, at two rolls a second and at five.
+**Keep to `toward-*.ts` and `under-pane.ts`:** `web-loom.ts`, `web-thread.ts`, `web-weave*.ts` and `web-zoom*.ts` are being written anew by `claude/web-memory` right now. If a cure has to go in there, say so instead of writing it.
+The patch at rolls 3 and 4 and the whole's light (below) come after these.
+
 # 15:26Z, 25 December: the join, in numbers
 
 # 20:41Z, 25 December: ride 4: 25 rolls in a row as they shall be; what is left is one seam

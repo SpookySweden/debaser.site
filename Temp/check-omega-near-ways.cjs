@@ -15,7 +15,7 @@ const CLAIMS = {
   6: ['one colour, near and far: a world\'s mean changes by less than 12 of 255 between 3 and 8 cells across its radius', [`${SP}draw-open.ts`, "nearly('colour') ? ownInk(state, k, p, far) : far", 'far']],
   7: ['black stays black: out in the gulf, 60 degrees off the galaxy\'s plane, 95 of 100 cells are 0 but for the stars', [`${SP}sky-band.ts`, 'if (seen < 0.35) continue;', '', 'lit = Math.max(0, most * full * full - FAINT);', 'lit = most * 0.5;']],
   8: ['no sun, no light: a system whose sun is out has no dust to be seen', [`${SP}draw-last.ts`, 'if (shines <= 0) return;', '', 'coarse : sheet, share * shines, marks', 'coarse : sheet, share, marks', 'ink, share * shines, marks', 'ink, share, marks']],
-  9: ['in the gulf a far dark cloud has no light of its own: a dark patch is black, not a brown one before the band', [`${SP}nebula/live.ts`, '** OWN * outs * blackThere(near)', '** OWN', '* outs * (v === round', '* (v === round', 'floor: v === round ? 0 : FAINTEST * (1 - blackThere(near))', 'floor: 0']],
+  9: ['in the gulf a far dark cloud has no light of its own: a dark patch is black, not a brown one before the band', [`${SP}nebula/live.ts`, '* outs * stays(blackThere(near))', '', 'floor: v === round ? 0 : FAINTEST * (1 - blackThere(near))', 'floor: 0']],
   10: ['from one sun to another the band\'s light never falls under two thirds of what it was', [`${SP}sky-band.ts`, 'Object.assign(band, { field, x, y, z, work: null });', 'Object.assign(band, { field, x, y, z, work: null, now: null, shown: 0 });']],
   11: ['the band is there: rolled in at a hand\'s pace it is whole before the third roll of the gulf, and holds three times the light there was', [`${SP}band-helper.ts`, 'if (failed || (bandThread.start === null', 'if (true || (bandThread.start === null']],
   12: ['the dust has no holes in it: seen low, no row of dark beads runs along its band', [`${SP}system-dust.ts`, 'const STEEP = 16;', 'const STEEP = 0;', 'n < 3; n += 1', 'n < 1; n += 1']],
@@ -177,10 +177,26 @@ function one(c, planted) {
     say(worst < 12, `${worst.toFixed(0)} of 255 at the most; ${told.join('; ')}`);
   }
   if (c === '9') {
-    const T = stand('middle', { ...small, w: 600, h: 323 }), V = T.K.at('starfieldplus/nebula/live'), Ke = T.K.at('starfieldplus/nebula/kept'); inGulf(T, 60);
-    const sheet = V.dustStands(T.w, T.h); if (sheet === null) return fail('no cloud was laid');
-    let under = 0, dim = 0; for (const q of sheet) if ((q & Ke.VEIL) !== 0) { under += 1; const l = most(q); if (l > 0 && l < 36) dim += 1; }
-    say(under > 200 && dim / under < Number(process.env.DIM || 0.1), `${dim} of ${under} cells under a cloud's dust have a faint light of their own`);
+    // Asked of the engine cloud by cloud, not of the picture: each far cloud's own picture just as it is laid in the gulf, and once more with nothing taken from its light. What is faint in that has to be black in the first, and a dark cloud black altogether.
+    // (Till 2026-12-25 every faint cell of the whole picture was counted, a tenth allowed. Those were the soft rims of BRIGHT gas, 9 to 13 in 100 by the moment, and its planted fault hid so much more sky that it had but 6.)
+    let clouds = []; const T = stand('middle', { ...small, w: 600, h: 323, first: (K) => { const L = K.at('starfieldplus/nebula/live'), was = L.standNebulae; L.standNebulae = (sky, source) => was(sky, (helper) => { const s = source(helper); if (s !== null) clouds = s.clouds; return s; }); } });
+    const V = T.K.at('starfieldplus/nebula/live'), Ke = T.K.at('starfieldplus/nebula/kept'), { w, h } = T; inGulf(T, 60);
+    // (Till every cloud in view has its picture, however long that takes.)
+    for (let k = 0; k < 900 && (V.NEBULAE_SEEN.drawn === 0 || V.NEBULAE_SEEN.waited > 0); k += 1) T.go(1, 1);
+    const { lay } = Ke, { drawNebulae } = V, laid = new Map(); let camera = null;
+    V.drawNebulae = (...all) => { camera = { ...all[4] }; return drawNebulae(...all); };
+    Ke.lay = (...all) => { const [, , , from, tiles, ex, ey, ez, least, most_, , , how] = all; laid.set([from.x, from.y, from.z, ex, ey, ez, least, most_].join(), { from: { ...from }, tiles, ex, ey, ez, least, most_, how: { ...how } }); return lay(...all); };
+    T.go(1, 1); Ke.lay = lay; V.drawNebulae = drawNebulae;
+    const sum = { dark: { far: 0, faint: 0, lit: 0 }, birth: { far: 0, faint: 0, lit: 0 } };
+    for (const p of laid.values()) {
+      const at = clouds.find((s) => ['x', 'y', 'z'].every((k) => Math.abs((camera[k] - s[k]) / s.size - p.from[k]) < 1e-6)), off = Math.hypot(p.from.x, p.from.y, p.from.z);
+      if (at === undefined || off < 1.05 || (at.guests ?? '') !== '') continue;
+      const one = sum[at.name.split(' ')[0]], on = (how) => { const sheet = new Int32Array(w * h); lay(sheet, w, h, p.from, p.tiles, p.ex, p.ey, p.ez, p.least, p.most_, 0, 1, { ...how, big: 0 }); return sheet; };
+      const real = on(p.how), bare = on({ ...p.how, light: 1, floor: 0 }); one.far += 1;
+      for (let i = 0; i < bare.length; i += 1) { const l = most(bare[i]); if (l === 0 || (one === sum.birth && l > 36)) continue; one.faint += 1; if (most(real[i]) > 0) one.lit += 1; }
+    }
+    const { dark, birth } = sum;
+    say(dark.faint > 100 && birth.faint > 100 && dark.lit === 0 && birth.lit === 0, `${dark.far} dark clouds far off: ${dark.lit} of ${dark.faint} cells of their own light are lit; ${birth.far} of star birth: ${birth.lit} of ${birth.faint} of their faint ones`);
   }
   if (c === '10') {
     const T = stand('middle', small), B = T.K.at('starfieldplus/sky-band'), H = T.K.at('starfieldplus/band-helper'), { g, who } = T; H.bandThread.start = null;
