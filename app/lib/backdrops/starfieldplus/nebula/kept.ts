@@ -866,6 +866,7 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
           own = ((((a & 0xff00ff) * w1 + (b2 & 0xff00ff) * w2 + (c2 & 0xff00ff) * w3 + (d2 & 0xff00ff) * w4) >>> 8) & 0xff00ff) | ((((a & 0xff00) * w1 + (b2 & 0xff00) * w2 + (c2 & 0xff00) * w3 + (d2 & 0xff00) * w4) >>> 8) & 0xff00);
           hides = ((over[q] >>> 24) * w1 + (over[q + 1] >>> 24) * w2 + (over[q + tw] >>> 24) * w3 + (over[q + tw + 1] >>> 24) * w4) >> 8;
         }
+        if (own === 0 && hides === 0) continue;
         for (let at = row + i, k = i; k < last; k += 1, at += 1) {
           const was = stack[at];
           if (was === 0) {
@@ -978,8 +979,15 @@ let stacks = new Int32Array(0);
 let clears = new Uint8Array(0);
 /** The least light, of 255, that is drawn. */
 const DARK = Math.round(LEAST * 255);
+/** One of those laid in depths: its tiles, and where it was looked at from. */
+export type Deep = { readonly tiles: readonly Tile[]; readonly x: number; readonly y: number; readonly z: number };
+let others = new Int32Array(0);
+/** (`level` tones of a colour whose brightest part is `top`: by so much each of its parts, in 65536ths.) */
+const LIFTS = Float64Array.from({ length: (INK.tones + 1) * 256 }, (_, n) => ((n >> 8) * 255) / (INK.tones * Math.max(1, n & 255)));
 /** A picture kept in depths, laid: each depth where its own gas is seen from here, the farthest first; and only what they come to is made into the page's tones, by the same dither as any picture. */
-function layDeep(sheet: Int32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first: number, every: number, how: Laid): number {
+const layDeep = (sheet: Int32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first: number, every: number, how: Laid): number => layBetween(sheet, w, h, c, { tiles, x: ex, y: ey, z: ez }, null, 0, least, most, first, every, how);
+/** The same of one on its way into another, `much` of it the other already: mixed while they are light still, and made into tones once. */
+export function layBetween(sheet: Int32Array, w: number, h: number, c: From, one: Deep, two: Deep | null, much: number, least: number, most: number, first: number, every: number, how: Laid): number {
   if (stacks.length < w * h) {
     stacks = new Int32Array(w * h);
     clears = new Uint8Array(w * h);
@@ -988,26 +996,44 @@ function layDeep(sheet: Int32Array, w: number, h: number, c: From, tiles: readon
   const from = first + Math.max(0, Math.ceil((j0 - first) / every)) * every;
   for (let j = first; j < h; j += every) stacks.fill(0, j * w, j * w + w);
   let looked = 0;
-  for (const t of tiles) looked += lay(sheet, w, h, c, [t], ex, ey, ez, 0, 256, first, every, how, stacks);
-  const { big } = how;
+  for (const t of one.tiles) looked += lay(sheet, w, h, c, [t], one.x, one.y, one.z, 0, 256, first, every, how, stacks);
+  let dust = how.hides * hidesAt(Math.sqrt(one.x * one.x + one.y * one.y + one.z * one.z));
+  const mine_ = Math.round(much * 256);
+  if (two !== null && mine_ > 0) {
+    if (others.length < w * h) others = new Int32Array(w * h);
+    for (let j = first; j < h; j += every) others.fill(0, j * w, j * w + w);
+    for (const t of two.tiles) looked += lay(sheet, w, h, c, [t], two.x, two.y, two.z, 0, 256, first, every, how, others);
+    const was = 256 - mine_;
+    for (let j = from; j < j1; j += every) for (let at = j * w + i0, end = j * w + i1; at < end; at += 1) {
+      const a = stacks[at];
+      const b = others[at];
+      if (a !== b) stacks[at] = ((((a & 0xff00ff) * was + (b & 0xff00ff) * mine_) >>> 8) & 0xff00ff) | (((((a >>> 8) & 0xff00ff) * was + ((b >>> 8) & 0xff00ff) * mine_) >>> 0) & 0xff00ff00);
+    }
+    dust += (how.hides * hidesAt(Math.sqrt(two.x * two.x + two.y * two.y + two.z * two.z)) - dust) * much;
+  }
+  const { big, light } = how;
   const page = how.ground & 0xffffff;
-  const [pageR, pageG, pageB] = [page & 255, (page >>> 8) & 255, page >>> 16];
-  const light = how.light;
-  const dust = how.hides * hidesAt(Math.sqrt(ex * ex + ey * ey + ez * ez));
+  const pageR = page & 255;
+  const pageG = (page >>> 8) & 255;
+  const pageB = page >>> 16;
   const all = least <= 0 && most >= 256;
   const scattered = how.scattered === true;
+  // (In big dots two cells side by side are one, and are worked out once.)
+  const pair = big === 1 ? 2 : 1;
   for (let j = from; j < j1; j += every) {
     const row = j * w;
     const tones = ((j >> big) & 3) << 2;
     const veils = (((j >> big) + 2) & 3) << 2;
     const noise = ((j >> big) & (SPREAD - 1)) * SPREAD;
-    for (let i = i0; i < i1; i += 1) {
+    for (let i = i0; i < i1; i += pair) {
       const at = row + i;
       const mine = stacks[at];
       if (mine === 0) continue;
       const luck = WHICH[noise + ((i >> big) & (SPREAD - 1))];
       if (!all && (luck < least || luck >= most)) continue;
-      const [r, g, b] = [mine & 255, (mine >>> 8) & 255, (mine >>> 16) & 255];
+      const r = mine & 255;
+      const g = (mine >>> 8) & 255;
+      const b = (mine >>> 16) & 255;
       const top = r > g ? (r > b ? r : b) : g > b ? g : b;
       const hides = ((mine >>> 24) * dust) | 0;
       let ink = 0;
@@ -1018,24 +1044,27 @@ function layDeep(sheet: Int32Array, w: number, h: number, c: From, tiles: readon
         const level = BAYER[((i >> big) & 3) + tones] < ((tone - under - clear / 2) / (1 - clear)) * 255 ? under + 1 : under;
         if (level > 0) {
           // (Light adds: no less than the page in any of its three colours. And dimmer, if it is laid so.)
-          const by = (level * 255) / (INK.tones * top);
+          const by = LIFTS[(level << 8) + top];
           const left = 1 - level / INK.tones;
-          const [p, q, s] = [pageR * left + r * by, pageG * left + g * by, pageB * left + b * by];
-          ink = Math.round(pageR + (p > pageR ? p - pageR : 0) * light) | (Math.round(pageG + (q > pageG ? q - pageG : 0) * light) << 8) | (Math.round(pageB + (s > pageB ? s - pageB : 0) * light) << 16);
+          const p = pageR * left + r * by - pageR;
+          const q = pageG * left + g * by - pageG;
+          const s = pageB * left + b * by - pageB;
+          ink = ((pageR + (p > 0 ? p * light : 0) + 0.5) | 0) | (((pageG + (q > 0 ? q * light : 0) + 0.5) | 0) << 8) | (((pageB + (s > 0 ? s * light : 0) + 0.5) | 0) << 16);
         }
       }
       const marks = scattered ? (luck < hides ? VEIL : 0) | (luck < 2 * hides ? REDS : 0) : BAYER[(((i >> big) + 1) & 3) + veils] < hides ? VEIL : 0;
       const was = sheet[at];
-      if ((was & 0xffffff) === 0) {
-        sheet[at] = ink | (was & MARKS) | marks;
-        continue;
+      if ((was & 0xffffff) === 0) ink |= (was & MARKS) | marks;
+      else {
+        const keeps = 256 - hides;
+        const own = ink === 0 ? page : ink;
+        const red = (((was & 255) - pageR) * keeps >> 8) + (own & 255);
+        const green = ((((was >>> 8) & 255) - pageG) * keeps >> 8) + ((own >>> 8) & 255);
+        const blue = ((((was >>> 16) & 255) - pageB) * keeps >> 8) + (own >>> 16);
+        ink = (red > 255 ? 255 : red < 0 ? 0 : red) | ((green > 255 ? 255 : green < 0 ? 0 : green) << 8) | ((blue > 255 ? 255 : blue < 0 ? 0 : blue) << 16) | (was & MARKS) | marks;
       }
-      const keeps = 256 - hides;
-      const own = ink === 0 ? page : ink;
-      const red = (((was & 255) - pageR) * keeps >> 8) + (own & 255);
-      const green = ((((was >>> 8) & 255) - pageG) * keeps >> 8) + ((own >>> 8) & 255);
-      const blue = ((((was >>> 16) & 255) - pageB) * keeps >> 8) + (own >>> 16);
-      sheet[at] = (red > 255 ? 255 : red < 0 ? 0 : red) | ((green > 255 ? 255 : green < 0 ? 0 : green) << 8) | ((blue > 255 ? 255 : blue < 0 ? 0 : blue) << 16) | (was & MARKS) | marks;
+      sheet[at] = ink;
+      if (pair === 2 && i + 1 < i1) sheet[at + 1] = ink;
     }
   }
   return looked;

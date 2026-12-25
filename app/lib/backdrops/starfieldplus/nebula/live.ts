@@ -25,7 +25,7 @@ import type { Eye } from '../../seeing/layers';
 import type { Camera } from '../universe';
 import { NIGHT } from '../faraway';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
-import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, front, lay, layAlone, outside, putSheet, shownAt, TILE_REACH, turnInto, WHICH, within, type From, type Frame, type Laid, type Tile } from './kept';
+import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, putSheet, shownAt, TILE_REACH, turnInto, WHICH, within, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
 import { expOf, insideAt, nearAt } from './march';
 import { grainsIn, mixedAir, throughAir, TIMES, warmed, type Air, type Ball } from './air';
@@ -370,7 +370,7 @@ function trust(shot: Shot, c: Cloud | undefined): number {
  * the sky round you is there, and good, that takes over in `settles`. `begins`: so near the middle (made from before the cloud one holds the farther, the farther off that was); `soon`: no more seconds ahead than that; `dots`: so many of the screen's cells a dot has, at the least and at the most, by the time there is; `cost`: seconds a dot takes, till one is timed; `old`: ticks, and it is no good; `keeps`: so many.
  * (Measured, 2026-12-25, `Temp/nebula-near/stage.cjs`: where it is made 3 in 100 other than the truth, a tenth on 7 to 13; looked through softly, as it was till then, 20 to 60, and a blur.)
  */
-const STAGES = { turns: [0.36, 0.64], holds: [0.28, 0.42], wants: 0.7, last: 1.7, early: 1.8, looks: [0.16, 0.27], stands: [0.3, 0.42], spare: 1.42, stays: 1.65, comes: 0.3, settles: 1.2, begins: 3.2, soon: 6, dots: [0.19, 0.38], cost: 3.2e-5, old: 10, keeps: 7 } as const;
+const STAGES = { turns: [0.4, 0.6], holds: [0.28, 0.42], wants: 0.7, last: 1.7, early: 1.8, looks: [0.16, 0.27], stands: [0.3, 0.42], spare: 1.42, stays: 1.65, comes: 0.3, settles: 1.2, begins: 3.2, soon: 6, dots: [0.19, 0.38], cost: 3.2e-5, old: 10, keeps: 7 } as const;
 /** How far one is off a place (the cloud's own sizes), as it counts; and how much it holds for one there who looks that way. */
 function offFrom(s: Stage, x: number, y: number, z: number): number {
   // (Not come to yet, it has nothing of the gas between you and its own place, and does not reach to the sides of the screen: so it counts for much farther off than one gone by.)
@@ -400,7 +400,9 @@ function stagesNear(c: Cloud, now: Now): [Stage, Stage | null, number] | null {
 function stageShare(c: Cloud, now: Now): number {
   if (!goesIn(c) || c.settled >= 1) return 0;
   // (Between two that each hold for the most part, all of it.)
-  return (1 - c.settled) * (1 - c.stages.reduce((left, s) => left * (1 - heldBy(s, c, now)), 1));
+  // (A hair less than all is all, and a hair more than nothing nothing: what stands in for them costs as much again.)
+  const much = (1 - c.settled) * (1 - c.stages.reduce((left, s) => left * (1 - heldBy(s, c, now)), 1));
+  return Math.max(0, Math.min(1, (much - 0.06) / 0.8));
 }
 
 /** A picture takes the shown one's place (after the one now doing so, if there is one: nothing jumps). */
@@ -696,12 +698,8 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     const near_ = stagesNear(c, now);
     if (near_ === null) return;
     const [a, b, much] = near_;
-    const { e } = c;
-    const lays = (s: Stage) => (q: Int32Array): void => {
-      const how: Laid = { light: thereYet(c), hides: thereYet(c), scattered: true, ground: now.ground, big: big ? 1 : 0, full: true };
-      for (const [first, every] of rows) cells += lay(q, w, h, e, s.tiles, s.x, s.y, s.z, 0, 256, first, every, how);
-    };
-    over(to, much, lays(a), b === null ? lays(a) : lays(b));
+    const how: Laid = { light: thereYet(c), hides: thereYet(c), scattered: true, ground: now.ground, big: big ? 1 : 0, full: true };
+    for (const [first, every] of rows) cells += layBetween(to, w, h, c.e, a, b, much, 0, 256, first, every, how);
   };
   const putKept = (to: Int32Array, v: View, p: Pair, near: Cloud | undefined): void => {
     // (A dark one's light is its dust's own, and goes with it: or one you fly past, by its first small picture, was a flat disc before you.)

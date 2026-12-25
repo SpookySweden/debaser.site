@@ -83,10 +83,10 @@ export function* airing(v: Volume, on: readonly boolean[], eye: Eye, n = KNOTS, 
 
 /* ------------------------------------------------------------------ the page's side */
 
-/** Two airs of one cloud as one, `share` of it the second's: knot by knot. (In sixty-fourths, and the last few are kept: a page that stands still makes none.) */
+/** Two airs of one cloud as one, `share` of it the second's: knot by knot. (In tenths, and the last few are kept: it is a million sums, and a page that stands still makes none.) */
 const mixes: { a: Air; b: Air; share: number; air: Air }[] = [];
 export function mixedAir(a: Air, b: Air, share_: number): Air {
-  const share = Math.round(share_ * 64) / 64;
+  const share = Math.round(share_ * 10) / 10;
   if (share <= 0 || a.n !== b.n) return share < 0.5 ? a : b;
   if (share >= 1) return b;
   const had = mixes.find((m) => m.a === a && m.b === b);
@@ -95,7 +95,20 @@ export function mixedAir(a: Air, b: Air, share_: number): Air {
   const by = a.by.map((v, c) => Math.max(v, b.by[c]));
   const [p, q] = [a.by.map((v, c) => (v / Math.max(1e-30, by[c])) * (1 - share)), b.by.map((v, c) => (v / Math.max(1e-30, by[c])) * share)];
   const [x, y] = [a.cells, b.cells];
-  for (let o = 0; o < cells.length; o += HAS) for (let c = 0; c < HAS; c += 1) cells[o + c] = x[o + c] * p[c] + y[o + c] * q[c];
+  const [p0, p1, p2, p3, p4] = p;
+  const [q0, q1, q2, q3, q4] = q;
+  for (let o = 0; o < cells.length; o += HAS) {
+    // (Half of a block is outside its cloud.)
+    if (x[o + 3] === 0 && y[o + 3] === 0 && x[o] === 0 && y[o] === 0) {
+      if (cells[o] !== 0 || cells[o + 3] !== 0) cells.fill(0, o, o + HAS);
+      continue;
+    }
+    cells[o] = x[o] * p0 + y[o] * q0;
+    cells[o + 1] = x[o + 1] * p1 + y[o + 1] * q1;
+    cells[o + 2] = x[o + 2] * p2 + y[o + 2] * q2;
+    cells[o + 3] = x[o + 3] * p3 + y[o + 3] * q3;
+    cells[o + 4] = x[o + 4] * p4 + y[o + 4] * q4;
+  }
   const air: Air = { n: a.n, cells, by, lamps: a.lamps, dark: a.dark };
   if (had !== undefined) Object.assign(had, { share, air });
   else {
