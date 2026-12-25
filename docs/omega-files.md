@@ -78,6 +78,19 @@ Proof: `Temp/check-omega-hearth-ways.cjs` (`--plants`), in a browser `Temp/heart
 Hooks: `draw-behind.ts` (beside `drawBody`; `f.hearth` says how much), `draw-gas.ts` (the great clouds go as it comes), `draw-last.ts` (no afterglow of it), `cyclical/galaxies.ts` (`buildAll`).
 Proof: `Temp/check-omega-hearth.cjs` (`--plants`), in a browser `Temp/hearth/browser.cjs`, times `Temp/hearth/laptop.cjs`, the film `Temp/hearth/film.cjs`.
 
+## The galaxy's map (2026-12-25)
+
+One switch: `GALAXY_MAP.on` in `starfieldplus/posts.ts` (off: every picture as it was; `?galaxymap=1`: on for one tab). NATURAL only. Rest at a galaxy and its map comes; the first roll puts it out.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/posts.ts` | the switch, and where one stands to read it (`POST`) |
+| `cyclical/post-map.ts` | when it comes and goes (`COMES`), the view's own turn stopped for it (`HOLDS`), what is in it, its dots, what steps back beside them (`BACK`) |
+| `post-names.ts` | pure: its words, how large (`lettersOf`), and where each goes (`placeNames`) |
+| `components/backdrops/PostNames.tsx` | the words on the page; a great sun's name takes a click |
+
+Hooks: `cyclical/dive.ts` (its steps, its click, its words), `mark-live.ts` (`markStar`), `marks.ts`, `--text-map-name` in the tokens. Proof: `Temp/check-omega-galaxy-map.cjs` (`--plants`); times `Temp/galaxy-map/browser.cjs`, `steps.cjs`; where it comes `stops.cjs`; one look `map.cjs`; the real page `copy.sh` and `page.cjs`; the film `film.cjs`.
+
 ## Suns' lives (2026-12-23)
 
 ONE switch, `SUNS_LIVE.on` in `starfieldplus/sun-now.ts` (on since 2026-12-23): off, every sun is as it always was. On, a galaxy's suns live by its book.
