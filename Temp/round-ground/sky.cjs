@@ -4,7 +4,7 @@ const { makeLoader, ROOT, TERRAIN } = require('../terrain-bake2/loader.cjs');
 const get = makeLoader({}), A = get(path.join(TERRAIN, 'atmosphere.ts')), S = get(path.join(TERRAIN, 'sunair.ts')), E = get(path.join(ROOT, 'app', 'lib', 'backdrops', 'engine.ts')), D = get(path.join(TERRAIN, 'dither.ts')), themes = get(path.join(ROOT, 'app', 'lib', 'ui', 'themes.ts'));
 const palette = {};
 for (const [name, hex] of Object.entries(themes.DYES)) { const n = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`); if (E.DYES.includes(n)) palette[n] = E.pixelFromHex(hex); }
-const { mix, pixel } = E, STEPS = 5, DEPTH = 0.85, W2 = get(path.join(TERRAIN, 'sun-hue.ts')), PURE = palette.white ?? pixel(255, 255, 255), black = pixel(0, 0, 0);
+const { mix, pixel } = E, STEPS = 14, /* (the site has 5: at the foot of the sky that was a coarse pattern of two inks) */ DEPTH = 0.85, W2 = get(path.join(TERRAIN, 'sun-hue.ts')), PURE = palette.white ?? pixel(255, 255, 255), black = pixel(0, 0, 0);
 const lum = (c) => 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255);
 const asBright = (c, like) => { const k = lum(like) / Math.max(1, lum(c)); return pixel(...[0, 8, 16].map((s) => Math.min(255, Math.round(((c >>> s) & 255) * k)))); };
 /** The sky over the valley with its sun toward `sun` (a unit way, z up), seen by `cam` (its right, down and ahead, and half a picture's height as a slope). */
