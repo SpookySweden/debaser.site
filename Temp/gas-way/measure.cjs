@@ -1,5 +1,5 @@
 // @serial: measures speed. Writes measure.html: what a picture of the way into a gas world costs on the machine it is opened on, beside today's, in turns. One file; it opens by a double click, needs no server and sends nothing anywhere.
-//   node Temp/gas-way/measure.cjs [--try: the smallest window here, for a few seconds: does it run] [--run: all of it here]
+//   node Temp/gas-way/measure.cjs [--try: the smallest window here, for a few seconds: does it run] [--run 600x323: that window here, whole]
 setTimeout(() => process.exit(3), 170_000).unref();
 const fs = require('node:fs'), path = require('node:path'), { pack, ROOT } = require('../hearth/pack.cjs'), OUT = path.join(__dirname, 'measure.html'), safe = (s) => s.replace(/<\/script/gi, '<\\/script');
 const css = fs.readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8'), dyes = Object.fromEntries([...css.matchAll(/--dye-([a-z-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]]));
@@ -7,6 +7,6 @@ const html = `<!doctype html><html lang="en"><meta charset="utf-8"><title>INTO A
 fs.writeFileSync(OUT, html); console.log(`${OUT}: ${(html.length / 1e6).toFixed(1)} MB`);
 if (process.argv.includes('--try') || process.argv.includes('--run')) (async () => {
   const b = await require('playwright').chromium.launch(), p = await b.newPage({ viewport: { width: 1240, height: 1300 } }); p.on('pageerror', (e) => console.log('ERR', String(e).slice(0, 600)));
-  await p.goto(`file://${OUT}${process.argv.includes('--try') ? '?quick' : ''}`); await p.waitForFunction(() => window.DONE, null, { timeout: 165_000 });
+  await p.goto(`file://${OUT}?${process.argv.includes('--try') ? 'quick' : `size=${process.argv[process.argv.indexOf('--run') + 1] ?? '600x323'}`}`); await p.waitForFunction(() => window.DONE, null, { timeout: 165_000 });
   console.log(await p.evaluate(() => window.DONE)); await p.screenshot({ path: path.join(require('node:os').tmpdir(), 'gas-measure.png') }); await b.close();
 })();
