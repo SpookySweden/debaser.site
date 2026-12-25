@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { endWebHere, webHere } from '../../lib/backdrops/cyclical/web-door';
+import { TOWARD_SAYS, towardAsked } from '../../lib/backdrops/cyclical/toward-words';
 import { underWaits } from '../../lib/backdrops/cyclical/under-door';
 import { SAYS, underAsked } from '../../lib/backdrops/cyclical/under-words';
 import { acrossWords, journeyAsked, outAsked, ROLL, SAID, WEB, type WebSays } from '../../lib/backdrops/cyclical/web-words';
@@ -23,7 +24,10 @@ const asked = () => (wantedOnce ||= journeyAsked(window.location.search));
 let outOnce = false;
 const askedOut = () => (outOnce ||= outAsked(window.location.search));
 let underOnce = false;
-const askedUnder = () => (underOnce ||= underAsked(window.location.search));
+let towardOnce = false;
+const askedToward = () => (towardOnce ||= towardAsked(window.location.search));
+// (The way to one galaxy runs through its web: that is on with it.)
+const askedUnder = () => (underOnce ||= underAsked(window.location.search) || askedToward());
 const isStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** How often the switch is said again until the sky answers, and how long the line stands. */
 const AGAIN_MS = 700;
@@ -34,10 +38,12 @@ export default function OmegaJourney() {
   const id = useSyncExternalStore(subscribeToBackdrop, backdropState, () => null)?.id ?? null;
   const outs = useSyncExternalStore(noAsk, askedOut, () => false);
   const under = useSyncExternalStore(noAsk, askedUnder, () => false);
+  const toward = useSyncExternalStore(noAsk, askedToward, () => false);
   if (id !== 'cyclical') return null;
   return (
     <>
       {under ? <IntoTheRope /> : null}
+      {toward ? <TowardOne /> : null}
       {wanted ? <Journey /> : outs ? <OneMoreRoll /> : null}
     </>
   );
@@ -57,6 +63,24 @@ function IntoTheRope() {
     return () => {
       window.clearInterval(timer);
       send(SAYS.off);
+    };
+  }, []);
+  return null;
+}
+
+/** FROM THE ROPE TO ONE GALAXY (`toward-door.ts`): the wheel goes on past the map. Its switch, and nothing else here, as INTO THE ROPE's. */
+function TowardOne() {
+  useEffect(() => {
+    let said = 0;
+    const tick = () => {
+      if (isStill() ? said < 4 : said < 6 || said % 8 === 0) send(TOWARD_SAYS.on);
+      said += 1;
+    };
+    tick();
+    const timer = window.setInterval(tick, AGAIN_MS);
+    return () => {
+      window.clearInterval(timer);
+      send(TOWARD_SAYS.off);
     };
   }, []);
   return null;
