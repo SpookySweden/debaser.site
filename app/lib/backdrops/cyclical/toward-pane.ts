@@ -215,7 +215,7 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
   // The next wider picture, whole; and over it the next narrower, the more the nearer one is to it. What was made before stands till those are there.
   const pick = (list: readonly There[]): { it: There; much: number }[] => {
     const sorted = [...list].sort((a, b) => b.station.wide - a.station.wide);
-    const i = sorted.findLastIndex((it) => it.station.wide >= way.wide * 0.999);
+    const i = sorted.filter((it) => it.station.wide >= way.wide * 0.999).length - 1;
     const [far, near] = [sorted[Math.max(0, i)], sorted[Math.max(0, i) + 1]];
     if (far === undefined) return [];
     // (One hands over to the next in the middle third of the way between them; before and after that one alone is enough, and crisper.)
