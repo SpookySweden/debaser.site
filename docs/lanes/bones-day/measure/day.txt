@@ -3,3 +3,5 @@ THE DAY, step by step; seconds since it began (4 cores)
 47  ok    1-helper
 1505  ok    2-tables
 1728  ok    4-landings
+1728  committed 80aff8080
+(stopped here by hand: the measure is the worlds of the hour now, 7-hours.sh; files and page were proven in the second pass, day-second-pass.txt)
