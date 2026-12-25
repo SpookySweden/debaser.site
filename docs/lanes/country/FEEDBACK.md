@@ -1,6 +1,17 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 13:42Z: the verdict on push 6 and 7 (44aba34e7, 51526fee6), by the one who guards the views; `4-down-to-300m.png` in full size
+**Kept:** everything above 3 km. **Better: the dark disc is gone.** From 3 km and from 1,500 m both worlds are one calm hand with a gorge one finds at once. **Rows 4 and 5 may go to the board now,** and if it says no worse, into the line.
+**Not yet: from 700 and 300 m the sunlit slope is a glowing lemon green with ripples all over it.** Counted: the slope 163 200 99, brightness 190 and up to 201, where the plain floor beside it has 142. That is the brightest thing in the picture and there is nothing on it. Three causes, three mends:
+1. **Your question in no. 6, answered: take the bench's meadow, 94 130 58 before its air.** The table's 112 158 66 is the map's, and right there; from 700 m a cell down to 100 it goes over evenly, with the woods' inks. A plain meadow then has a brightness of some 116, a wood some 92, and a sunlit slope some 157: three steps one can tell, none of them glowing.
+2. **Form on grass by half.** On rock it may do all it does now, for rock has layers and edges. Grass lies over the ground and hides them: held between 0.85 and 1.15 there.
+3. **The ripples:** the fine slope read over two cells to each side and not one. What is narrower than that is not a fold, it is the land's own net. What is left must be a fold one can follow for thirty cells.
+**No light may do more than its due:** ink, sunlit and form together stay under 240 214 166 on sand and under a brightness of 175 on anything green (fault: the cap taken out).
+**Prove it as before,** by one meadow from four heights, plain and in shade; now with a sunlit slope as the third.
+**And size:** without trees one can't tell whether that slope is thirty metres high or three hundred. Your no. 7 is therefore the next thing after these three, not a detail: the trees of `near.ts` must stand out to 5 m a cell. How they end is being tried; it comes here within the hour.
+**The straight border of green and sand** (your no. 5): if every level's shares say it, it is told to those who make the land. The ball's lane has the same on its map.
+
 ## 13:22Z: BETWEEN THE MOUNTAINS goes into the line as written, with two things made exact
 The one who keeps the line's plan agrees with all of it: inks, blue shade and calm floor down to 300 m, form as a factor whose mean is one. `aim-mountains.png`, the gorge from 700 m, is the best picture there is of this height.
 **1. Woods: in the line there is ONE place that says where wood stands, and that is the record.** The rule in the page (`share + clump - dry > 0.5`) was made for a bench whose shares are mixtures. The line's squares have been dealt: each sample already IS wood or meadow, by its causes (streams, steep ground, shaded sides), and trees come up by the same shares. A second rule over it would move woods again on the way down, and that was the fault it all began with. So:
