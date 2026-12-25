@@ -4,10 +4,10 @@ const { clamp, noise, smooth, lerp } = require('../valley/num.cjs'); const OUT =
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; }; const name = opt('name', 'j'), only = opt('only', '400,40,4,ground').split(','), ss = Number(opt('ss', 3)), [W, H] = [600, 323];
 const q0 = opt('spot').split('/').map(Number), [rx, ry] = opt('river').split(',').map(Number), facts = { levels: [], pictures: {} };
 const say = (...a) => console.log(...a);
-const B = T.base('temperate', 11, q0); B.rivers = T.countryRivers(B, 1200000, 3e9); B.lines = T.linesOf(B.rivers, 2500);
-const A = T.finer(B, { name: '768 m', n: 768, cell: 768, cx: 0, cy: 0, seed: 501, least: 1.1e8 }); facts.levels.push(T.fit(B, A));
+const B = T.base('temperate', 11, q0); B.rivers = T.countryRivers(B, 1200000, 1.5e9); B.lines = T.linesOf(B.rivers, 2500);
+const A = T.finer(B, { name: '768 m', n: 768, cell: 768, cx: 0, cy: 0, seed: 501, least: 2.4e7 }); facts.levels.push(T.fit(B, A));
 const near = (X, x, y, water) => { let best = null; for (let j = 0; j < X.n; j += 1) for (let i = 0; i < X.n; i += 1) { const k = j * X.n + i; if (X.area[k] < water) continue; const d = Math.hypot(X.x0 + i * X.cell - x, X.y0 + j * X.cell - y); if (best === null || d < best.d) best = { d, k, x: X.x0 + i * X.cell, y: X.y0 + j * X.cell, water: X.area[k] }; } return best; };
-const inA = near(A, rx, ry, 1.5e8), C1 = T.finer(A, { name: '96 m', n: 768, cell: 96, cx: Math.round(inA.x / 96) * 96, cy: Math.round(inA.y / 96) * 96, seed: 502, least: 1.7e6 }); facts.levels.push(T.fit(A, C1));
+const inA = near(A, rx, ry, 3e8), C1 = T.finer(A, { name: '96 m', n: 768, cell: 96, cx: Math.round(inA.x / 96) * 96, cy: Math.round(inA.y / 96) * 96, seed: 502, least: 3.7e5 }); facts.levels.push(T.fit(A, C1));
 const inC = near(C1, inA.x, inA.y, inA.water * 0.6), D = T.finer(C1, { name: '12 m', n: 1024, cell: 12, cx: Math.round(inC.x / 12) * 12, cy: Math.round(inC.y / 12) * 12, seed: 503, least: 1e5, times: 16 }); facts.levels.push(T.fit(C1, D));
 const inD = near(D, inC.x, inC.y, inC.water * 0.6); facts.river = { basin_km2: [inA, inC, inD].map((v) => Math.round(v.water / 1e6)), moved_m: [Math.round(Math.hypot(inC.x - inA.x, inC.y - inA.y)), Math.round(Math.hypot(inD.x - inC.x, inD.y - inC.y))], height_m: [A.Z[inA.k], C1.Z[inC.k], D.Z[inD.k]].map((v) => Math.round(v)) };
 A.lines = T.linesOf(A.rivers, 300); C1.lines = T.linesOf(C1.rivers, 60); D.lines = T.linesOf(D.rivers.filter(([a]) => a[2] > 6e5), 12);
