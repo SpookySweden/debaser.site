@@ -38,8 +38,8 @@ export const evenings = (): boolean => SUNS.some((s) => s.red > 0);
 
 /** Steps of tone from the sky to a sun's core. */
 export const STEPS = 14;
-/** How much of a step is dithered into the next: the rest is flat. */
-const SOFT = 0.6;
+/** How much of a step is dithered into the next: the rest is flat. All of it since 2026-12-25: at 0.6 the flat rest of each step stood round a low sun as a ring one could follow. */
+const SOFT = 1;
 /** What each colour loses by each airmass, in deep air: red least, blue most. */
 const TAKEN = [0.004, 0.028, 0.065];
 /** The least air a sun's light comes through is 1; on the horizon some forty times that. */

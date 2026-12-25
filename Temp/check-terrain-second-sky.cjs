@@ -4,6 +4,7 @@
 //   ONE     a second sun with no light is one sun's picture, cell for cell
 //   ADDED   two suns' sky is in no colour darker than either one's alone, and brighter than the brighter one's; a dim one beside a bright one adds little
 //   PATH    its path of light on the sea is by its own height and in its own colour, whether the first is up or down
+//   RINGS   no flat band round a low sun: going out from it, every few cells of the way there are cells of two tones and more
 //   SHADOW  in a cloud's shadow the light left is the other sun's: redder under a red second sun; under one sun, or two as bright, nobody's
 // Run: npm run checks -- --names check-terrain-second-sky.cjs   (or: node Temp/check-terrain-second-sky.cjs; --plants runs every plant, four at a time)
 'use strict';
@@ -19,6 +20,7 @@ const PLANTS = [
   { n: 10, red: 'ADDED', what: 'full day cuts off what one sun alone had', at: [[T, 'Math.min(Math.max(1, e1, e2), added(e1, e2))', 'Math.min(1, added(e1, e2))']] },
   { n: 6, red: 'PATH', what: "the second's path in the first one's colour", at: [[G, '    [paths2[0], paths2[1], paths2[2]] = ', '    void ']] },
   { n: 7, red: 'PATH', what: "the second's path by the first one's height", at: [[G, '(Math.max(0, mu2 - dip) + 0.025)', '(Math.max(0, mu1 - dip) + 0.025)'], [G, 'Math.max(0, (mu2 - dip) / 0.42)', 'Math.max(0, (mu1 - dip) / 0.42)']] },
+  { n: 11, red: 'RINGS', what: 'a part of each step flat, as it was', at: [['sunair.ts', 'const SOFT = 1;', 'const SOFT = 0.6;']] },
   { n: 8, red: 'SHADOW', what: 'a shadow only darkens', at: [[G, 'return shade > SHADOW_FROM && sMu[s] > 0 ?', 'return shade > 99 ?']] },
   { n: 9, red: 'SHADOW', what: "the shadow takes the dimmer one's light", at: [[T, 'const [a, b] = lit1 >= lit2 ? [(1 - side) * left, side]', 'const [a, b] = lit1 < lit2 ? [(1 - side) * left, side]']] },
 ];
@@ -90,6 +92,19 @@ if (process.argv.includes('--plants')) {
     const low = { at: [4, 30], of: RED, lit: 0.5 };
     const [down, up, white] = [path(shot({ at: [-7, -26], of: WHITE }, low)), path(shot({ at: [30, -100], of: WHITE }, low)), path(shot({ at: [-7, -26], of: RED }, { at: [18, 30], of: WHITE, lit: 0.5 }))];
     claim('PATH', down[0] - down[2] > 45 && up[0] - up[2] > 25 && white[0] - white[2] < 40, `a red sun 4 degrees up lays ${say(down)} with the first down, ${say(up)} with it up; a white one at 18 degrees over a red one gone down ${say(white)}`);
+  }
+  if (wants('RINGS')) {
+    // (Alone in the sky, 7 degrees up: along a level line out from it, pieces four cells square, where the light still falls off: how many are in one tone of the glow, the sky's own two apart.)
+    const px = shot({ at: [7, 0], of: WHITE }, null);
+    let [cx, cy, top] = [0, 0, 0];
+    for (let y = 2; y < 0.5 * H; y += 1) for (let x = 2; x < W - 2; x += 1) { let l = 0; for (let j = -2; j <= 2; j += 1) for (let i = -2; i <= 2; i += 1) l += lum([0, 8, 16].map((k) => (px[(y + j) * W + x + i] >>> k) & 255)); if (l > top) [cx, cy, top] = [x, y, l]; }
+    let [flat, all] = [0, 0];
+    for (let y = cy - 12; y <= cy + 8; y += 4) for (let x = cx + 14; x < cx + 80 && x + 4 < W; x += 1) {
+      const tones = new Set();
+      for (let j = 0; j < 4; j += 1) for (let i = 0; i < 4; i += 1) tones.add(px[(y + j) * W + x + i]);
+      all += 1; if (tones.size <= 2) flat += 1;
+    }
+    claim('RINGS', all > 200 && flat < 0.05 * all, `out from a sun at ${cx},${cy}: ${flat} of ${all} pieces are flat (under one in twenty)`);
   }
   if (wants('SHADOW')) {
     const id = [1, 0, 0, 0, 1, 0, 0, 0, 1];
