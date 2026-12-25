@@ -135,13 +135,13 @@ function* fieldThen(kept: Fields, field: Field, bucket: number, cycle: Cycle): G
 /** Said by `fieldOf` for the picture being drawn. */
 let slept = false;
 /** Everybody's own time, slow enough that each field and set is ready for its moment (the shortest cycle's is 1.5 seconds): what a page that slept missed can be made up. */
-const follows = (view: DarkView): boolean => view.shared === true && (view.lasts ?? 0) >= 1400 * MOMENTS;
+const follows = (view: Partial<DarkView>): boolean => view.shared === true && (view.lasts ?? 0) >= 1400 * MOMENTS;
 
 /**
  * The goo's field at this moment: at once the first time (with the one before it, and the one after if that is near), then the next ones a stage a picture (`workOnField`).
  * `slept` is set where the page was hidden (the clock went on, no step was made): what is missing is made at once again.
  */
-export function fieldOf(cycle: Cycle & HolePlaces, rails: RailState, view: DarkView): Field {
+export function fieldOf(cycle: Cycle & HolePlaces, rails: RailState, view: Partial<DarkView> = {}): Field {
   const { f } = rails;
   const bucket = bucketAt(f);
   let kept = FIELDS.get(cycle);
@@ -485,7 +485,7 @@ const newLot = (): Lot => ({ n: 0, cells: new Int32Array(4096), ink: new Uint32A
  * stands). How many of 256 have gone over.
  */
 const TURN = 1 / 500;
-const turned = (from: number, f: number): number => (f < from ? 256 : Math.min(256, Math.floor(((f - from) / TURN) * 256)));
+const turned = (from: number, f: number, over = TURN): number => (f < from ? 256 : Math.min(256, Math.floor(((f - from) / over) * 256)));
 /** `light`, `ringed`, `near`: as last drawn (`light` -1: not yet). */
 const OWNS = new WeakMap<object, { far: Far; threads: Threads; sparks: Spark[]; light: number; ringed: number; near: number; at: string; was: [number, number, number] }>();
 /**
@@ -922,14 +922,14 @@ function farLight(far: Lot, w: number, h: number, view: DarkView, now: Field, ov
 /** `ways`: how each slides from the set before (`slide.ts`); `stands`: where each is, for a set with none (the first of a sky; one laid on another grid). */
 type Laid = { ways: Ways | null; stands: Ways | null; pair: Int32Array | null; taken: Uint8Array | null; bucket: number; n: number; wide: number; tall: number; x: Int16Array; y: Int16Array; ink: Uint8Array; luck: Uint8Array; seenAs: string; cell: Int32Array };
 /**
- * SAME FOR ALL: `shown`, on the screen; `was`, the one before, which it takes the place of from the moment `from`; `next`, the one being made, or made and waiting
+ * SAME FOR ALL: `shown`, on the screen; `was`, the one before, which it takes the place of from the moment `from`, over so much of the cycle (`over`); `next`, the one being made, or made and waiting
  * for its own moment (`ready`: since when; -1: not yet). `on`: `Laid`'s, while one is laid.
  */
-type Threads = { at: number; from: number; shown: Laid; was: Laid; next: Laid; ready: number; making: Generator<void, void> | null; on: Int32Array };
+type Threads = { at: number; from: number; over: number; shown: Laid; was: Laid; next: Laid; ready: number; making: Generator<void, void> | null; on: Int32Array };
 /** Which of the far dyes it takes, by turns: fewer of the strongest blue, which so much of it would turn it all to. */
 const LAID_DYES = [1, 3, 0, 4, 3, 6, 8, 2];
 const newLaid = (): Laid => ({ ways: null, stands: null, pair: null, taken: null, bucket: -1, n: 0, wide: 0, tall: 0, x: new Int16Array(0), y: new Int16Array(0), ink: new Uint8Array(0), luck: new Uint8Array(0), seenAs: '', cell: new Int32Array(0) });
-const newThreads = (): Threads => ({ at: NaN, from: -1, shown: newLaid(), was: newLaid(), next: newLaid(), ready: -1, making: null, on: new Int32Array(0) });
+const newThreads = (): Threads => ({ at: NaN, from: -1, over: TURN, shown: newLaid(), was: newLaid(), next: newLaid(), ready: -1, making: null, on: new Int32Array(0) });
 /** How much of it there is at this zoom: all at the widest, none from 4. */
 const wideAt = (z: number): number => 1 - ease(Math.log2(z) / 2);
 
@@ -1304,7 +1304,7 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
   };
   if (first || (slept && own.shown.bucket !== field.bucket)) {
     // At once the first time, and for a page that slept.
-    Object.assign(own, { making: null, ready: -1, from: -1 });
+    Object.assign(own, { making: null, ready: -1, from: -1, over: TURN });
     own.next.bucket = own.was.bucket = -1;
     if (field.was !== null) {
       all(layThreads(own, own.was, field.was, ...gridFor(view, f, field.was.bucket)));
@@ -1317,9 +1317,10 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
   }
   const due = own.next.bucket / MOMENTS;
   const waits = own.making === null && own.next.bucket >= 0 && own.next.pair !== null;
-  if (waits && f >= due && turned(own.from, f) === 256) {
-    // (In its own moment; one that was late, from now on.)
-    const late = own.ready > due || (own.from >= 0 && own.from + TURN > due + 1e-9) || own.next.bucket <= own.shown.bucket;
+  if (waits && f >= due && turned(own.from, f, own.over) === 256) {
+    // (In its own moment; one that was late, from now on, and there by the moment of the next: from then on it is as everybody has it.)
+    const late = own.ready > due || (own.from >= 0 && own.from + own.over > due + 1e-9) || own.next.bucket <= own.shown.bucket;
+    own.over = late ? Math.max(TURN / 8, Math.min(TURN, (bucketAt(f) + 1) / MOMENTS - f)) : TURN;
     [own.was, own.shown, own.next, own.from] = [own.shown, own.next, own.was, late ? f : due];
     own.next.bucket = -1;
   }
@@ -1338,7 +1339,7 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
 function drawThreads(own: Threads, pixels: Uint32Array, w: number, h: number, view: DarkView, f: number, inks: Inks, light: number): void {
   const share = Math.ceil(wideAt(view.z) * 256);
   if (share <= 0) return;
-  const part = turned(own.from, f);
+  const part = turned(own.from, f, own.over);
   [DREW.grid, DREW.keeps] = [own.shown.wide, own.shown.wide];
   if (own.shown.pair !== null && own.was.bucket >= 0 && part < 256) {
     drawTween(own.shown, own.was, part / 256, share, own.shown.wide, own.shown.tall, pixels, w, h, view, inks, light);

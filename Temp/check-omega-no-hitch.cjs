@@ -48,16 +48,14 @@ const test = {
     const { pairLaid, OWNS } = globalThis.THREADS;
     const own = OWNS.get(me.cosmos.cycle).threads;
     let shown = own.shown;
-    let since = -1;
     const took = [];
     let pairs = 0;
     for (let k = 0; k < 330 && took.length < 3; k += 1) {
       me.picture();
-      if (own.making !== null && since < 0) since = k;
       if (own.shown === shown) continue;
-      // (The picture that begins the laying does its first piece too.)
-      took.push(k - since + 1);
-      since = -1;
+      // (Since SAME FOR ALL a set waits for the moment it is for, and takes its place in the first picture of it.)
+      const f = me.cosmos.rails.f * 400;
+      took.push(f >= own.shown.bucket && f - 400 / 36_000 < own.shown.bucket);
       const [now, was] = [own.shown, shown];
       shown = own.shown;
       assert.ok(now.pair !== null, '1 a set that takes the place of another has its twins');
@@ -71,10 +69,8 @@ const test = {
       for (const _ of pairLaid(at, was, now.wide, now.tall)) bites += 1;
       assert.ok(bites >= 4, `1 they are found over several pictures (${bites})`);
     }
-    // (Where the map gathers gently half as many specks again are laid, in so much smaller bites: `FINER` in darkmatter.ts.)
-    const place = me.L('cyclical/rails.ts').gentleFrom(me.cosmos.cycle.n) ? 17 : 13;
-    assert.deepEqual(took, [place, place, place], `1 a new set takes the old one's place at picture ${place} (${took})`);
-    console.log(`1 the threads: ${pairs} specks in three sets, every twin the plain search's; each set in its place at picture ${place}`);
+    assert.deepEqual(took, [true, true, true], `1 a new set takes the old one's place in the first picture of its own moment (${took})`);
+    console.log(`1 the threads: ${pairs} specks in three sets, every twin the plain search's; each set in its place at its own moment`);
   },
   2() {
     const L = loader(ROOT, PLANTED);
