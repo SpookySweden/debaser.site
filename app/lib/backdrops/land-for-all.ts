@@ -43,3 +43,34 @@ export function worldFor(index: unknown, minutes: number, n: number): HourWorld 
 }
 export const indexAt = (minutes: number): string => `${LAND_FOR_ALL.at}/${minutes}/index.json`;
 export const fileAt = (minutes: number, one: HourWorld, name: string): string => `${LAND_FOR_ALL.at}/${minutes}/${one.n}/${name}?v=${one.files[name][1]}`;
+
+
+/** The rules, as numbers. (A check may set them: none of them is written anywhere else.) */
+export const RULES = {
+  /** OMEGA has stood so long before the index is asked for (milliseconds). */
+  stood: 10_000,
+  /** Near: that world's disc is so many cells wide to a side. */
+  near: 40,
+  /** The new land comes over today's from so high up only (metres), and would still be so high when all of it is there. */
+  from: 100_000,
+  /** So long after one has left it all is let go but its small sheet (milliseconds). */
+  left: 120_000,
+  /** Pictures so far apart (milliseconds, the middle one) for so long: today's ground, for this visit; so many visits: for this session. */
+  slow: 25,
+  slowFor: 3000,
+  visits: 2,
+};
+
+/** What the page's thread asks once a step, while the switch is on (`./land-for-all-watch.ts`): what one is near, and what is to be asked for. `end`: another background is worn. */
+export type LandWatch = { step: (state: unknown) => void; end: () => void };
+export const LAND_WATCH: { now: LandWatch | null } = { now: null };
+/** Somebody to watch, once OMEGA is worn with the switch on. */
+export function watchForLand(): void {
+  if (LAND_WATCH.now !== null) return;
+  import('./land-for-all-watch').then(
+    (its) => {
+      LAND_WATCH.now ??= its.makeWatch();
+    },
+    () => undefined, // (it didn't come: today's ground)
+  );
+}

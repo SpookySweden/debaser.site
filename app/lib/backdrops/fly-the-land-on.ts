@@ -40,10 +40,10 @@ import { turnBody } from './starfieldplus/turns';
 const N = SIDE * SIDE;
 
 /* ---- The files. One is a number (how long its head is), the head as text, and a gzipped body: `Temp/round-ground/pack.cjs` says how squares lie in it. */
-type Head = [name: string, lines: number, knots?: number, along?: number, skew?: number, over?: number];
-type Place = { at: Three; height: number; yaw: number; sun: Three; world: { body: Parameters<typeof makeWorld>[0]; sun: { heat: number }; seed: number; age: number } };
+export type Head = [name: string, lines: number, knots?: number, along?: number, skew?: number, over?: number];
+export type Place = { at: Three; height: number; yaw: number; sun: Three; world: { body: Parameters<typeof makeWorld>[0]; sun: { heat: number }; seed: number; age: number } };
 /** The squares of one file, each made of its bytes when it is first asked for. */
-function squaresIn(heads: readonly Head[], a: ArrayBuffer): Map<string, () => Square> {
+export function squaresIn(heads: readonly Head[], a: ArrayBuffer): Map<string, () => Square> {
   const b = new Uint8Array(a), M = heads.length, C = 34, out = new Map<string, () => Square>(), zig = (v: number): number => (v & 1 ? -(v + 1) / 2 : v / 2);
   let at = M * (N * 5 + C * C);
   const lines = heads.map(([, many]) => { const from = at; at += many * 8; return from; });
@@ -74,6 +74,8 @@ function squaresIn(heads: readonly Head[], a: ArrayBuffer): Map<string, () => Sq
 }
 /** What starts a thread, once it is known (`fly-the-land-boot.ts`; a Node check has none). */
 let boot: typeof import('./fly-the-land-boot') | null = null;
+/** The threads' starters sent for, once. (No threads: what is in the files, and no other world.) */
+export const bootUp = (): Promise<typeof boot> => import('./fly-the-land-boot').then((its) => (boot = its), () => null);
 /** Squares made of the files' bytes, and finer ones made here, kept at once (0.1 to 0.8 MB each). */
 const KEPT = 420;
 
@@ -81,9 +83,9 @@ const KEPT = 420;
 const ROOTS = [0, 1, 2, 3, 4, 5].map((f) => nameOf(0, f, 0, 0));
 
 /** THE MAP of the files' squares (`map.bin`): inks and its own rivers on levels 2 and 3, how wide the cuts are that rivers lie in on levels 2 to 4. As `Temp/fly-the-land/pack.cjs` lays them. */
-type MapHead = [name: string, inks: number, runs: number, cuts: number];
-type OnMap = Pick<Square, 'paper' | 'courses' | 'cuts'>;
-function mapIn(heads: readonly MapHead[], a: ArrayBuffer): (name: string) => OnMap | null {
+export type MapHead = [name: string, inks: number, runs: number, cuts: number];
+export type OnMap = Pick<Square, 'paper' | 'courses' | 'cuts'>;
+export function mapIn(heads: readonly MapHead[], a: ArrayBuffer): (name: string) => OnMap | null {
   const b = new Uint8Array(a), where = new Map<string, { head: MapHead; ink: number; run: number; cut: number }>(); let ink = 0, run = 0, cut = 0;
   for (const head of heads) { where.set(head[0], { head, ink, run, cut }); ink += head[1] * N; run += head[2] * 9; cut += head[3]; }
   return (name) => {
@@ -169,17 +171,31 @@ export class Files implements Source {
 /* ---- The hand. */
 /** Milliseconds of a picture that may go to finding the prepared world. */
 const SLICE = 12;
-type Turn = readonly [Three, Three, Three];
+export type Turn = readonly [Three, Three, Three];
 const turned = (Q: Turn, x: number, y: number, z: number): Three => [Q[0][0] * x + Q[0][1] * y + Q[0][2] * z, Q[1][0] * x + Q[1][1] * y + Q[1][2] * z, Q[2][0] * x + Q[2][1] * y + Q[2][2] * z];
 const back = (Q: Turn, v: Three): Three => [0, 1, 2].map((c) => Q[0][c] * v[0] + Q[1][c] * v[1] + Q[2][c] * v[2]) as Three;
-const unit = (v: Three): Three => { const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; };
+export const unit = (v: Three): Three => { const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; };
 const cross = (a: Three, b: Three): Three => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** On foot: the lowest the eye comes over the ground (metres), and below which height the keys are steps. */
-const STAND = 1.7, FOOT = 12;
+export const STAND = 1.7, FOOT = 12;
 /** THE FALL WAITS FOR ITS LAND: no lower than so many samples of the finest square there is of the place under one. (Lower, one would stand beside walls between fine land and coarse.) */
-const WAITS = 9;
+export const WAITS = 9;
 /** What the check and the films read, and may hold still. */
 export const SEEN: { eye: Eye | null; look: Look | null; round: Round | null; files: Files | null; camera: TerrainCamera | null; land: boolean; pictures: number; failed: string | null; dt: number | null; /** How much of the new land has come over today's. */ come: number; /** A WORLD FROM AFAR: how the ball stood, how many cells wide to a side, its light. */ afar: { d: From; r: number; look: Look } | null } = { eye: null, look: null, round: null, files: null, camera: null, land: false, pictures: 0, failed: null, dt: null, come: 0, afar: null };
+
+/* ---- A WORLD FROM AFAR (`terrain/round/afar.ts`): how it stands before one, and for which place its light is told. */
+const own = new Float64Array(9);
+/** The eye before it, in the land's own frame. */
+export const before = (view: Pick<GlobeView, 'cx' | 'cy' | 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'camera' | 'fovHalf'>, Q: Turn): From => {
+  const M = view.frame ?? globeFrame(view.spin, view.tilt, own), sun = turned(Q, ...unit([0, 1, 2].map((r) => M[r * 3] * view.lx + M[r * 3 + 1] * view.ly + M[r * 3 + 2] * view.lz) as Three)), b = view.camera;
+  if (b !== undefined) return { at: turned(Q, b.px, b.py, b.pz), right: turned(Q, b.rx, b.ry, b.rz), down: turned(Q, b.dx, b.dy, b.dz), ahead: turned(Q, b.fx, b.fy, b.fz), cell: Math.tan(view.fovHalf ?? 0.5) / view.r, cx: view.cx, cy: view.cy, sun };
+  const T = new Float64Array(9); for (let c = 0; c < 3; c += 1) turned(Q, M[c], M[3 + c], M[6 + c]).forEach((v, r) => { T[r * 3 + c] = v; });
+  return fromDisc(view.cx, view.cy, view.r, view.away, T, sun);
+};
+/** The suns and the night's lights of a view, in the land's own frame. `sun`: its first one there. */
+export function lightsIn(view: Pick<GlobeView, 'spin' | 'tilt' | 'frame' | 'second' | 'nightLights'>, sun: Three, Q: Turn): Lights {
+  const M = view.frame ?? globeFrame(view.spin, view.tilt, own); return lightsOf(view, sun, (x, y, z) => turned(Q, M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z));
+}
 
 export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   CARE.soft = key === 'soft';
@@ -211,7 +227,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     const { body, sun, seed, age } = told.place.world, all = (files = new Files()), paper = readPaper(JSON.parse(inks.head) as PaperHead, inks.body);
     all.map((name) => { const [l, f, i, j] = name.split('/').map(Number); return l < 2 ? paper(l, f, i, j) : null; }); all.map(mapIn((JSON.parse(onMap.head) as { heads: MapHead[] }).heads, onMap.body));
     all.add(squaresIn(told.heads, first.body));
-    void import('./fly-the-land-boot').then((its) => { boot = its; }, () => undefined); // (no threads: what is in the files, and no other world)
+    void bootUp();
     for (const name of told.more) { const f = await file(name); all.add(squaresIn((JSON.parse(f.head) as { heads: Head[] }).heads, f.body)); }
     const s = await file(told.shares); if (!dead) all.grow({ body: { ...body, locked: false }, sun, seed, age }, { head: JSON.parse(s.head) as SharesHead, body: s.body });
     // (Made ready in a thread of its own; where there is none, here.)
@@ -293,17 +309,8 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   };
 
   /* ---- A WORLD FROM AFAR (`terrain/round/afar.ts`): how it stands before one, and who draws it. */
-  const own = new Float64Array(9);
-  /** The eye before it, in the land's own frame. */
-  const before = (view: Pick<GlobeView, 'cx' | 'cy' | 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'camera' | 'fovHalf'>, Q: Turn): From => {
-    const M = view.frame ?? globeFrame(view.spin, view.tilt, own), sun = turned(Q, ...unit([0, 1, 2].map((r) => M[r * 3] * view.lx + M[r * 3 + 1] * view.ly + M[r * 3 + 2] * view.lz) as Three)), b = view.camera;
-    if (b !== undefined) return { at: turned(Q, b.px, b.py, b.pz), right: turned(Q, b.rx, b.ry, b.rz), down: turned(Q, b.dx, b.dy, b.dz), ahead: turned(Q, b.fx, b.fy, b.fz), cell: Math.tan(view.fovHalf ?? 0.5) / view.r, cx: view.cx, cy: view.cy, sun };
-    const T = new Float64Array(9); for (let c = 0; c < 3; c += 1) turned(Q, M[c], M[3 + c], M[6 + c]).forEach((v, r) => { T[r * 3 + c] = v; });
-    return fromDisc(view.cx, view.cy, view.r, view.away, T, sun);
-  };
   /** Its light as the card has it, for the place under one (`round/light-now.ts`). `L`: its suns and what lights its night, as the view has them. */
   const lookNow = (g: Three, L: Lights, way: Three, palette: Palette, warm: number, thick: number): Look => hours.now(g, way, palette, L.heat ?? warm, thick, L);
-  const lightsIn = (view: Pick<GlobeView, 'spin' | 'tilt' | 'frame' | 'second' | 'nightLights'>, sun: Three, Q: Turn): Lights => { const M = view.frame ?? globeFrame(view.spin, view.tilt, own); return lightsOf(view, sun, (x, y, z) => turned(Q, M[0] * x + M[1] * y + M[2] * z, M[3] * x + M[4] * y + M[5] * z, M[6] * x + M[7] * y + M[8] * z)); };
   /** How the ball stood when it was last drawn, and the colour it is a point of then; how large it is drawn out of sight for that. */
   const points = new LightNow(), stands = new WeakMap<World, { stood: Pick<GlobeView, 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'palette'>; point: number | null }>(), POINT = 3; // (as large as it was last seen as a ball)
   let empty: ImageData | null = null, bytes = new Uint8Array(0);
@@ -453,12 +460,14 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
 let gone = 0;
 
 /** Seconds the new land takes to come over today's. */
-const COMES = 1.1;
+export const COMES = 1.1;
 /** Which cells go first: patches of 40 cells down to 5, a place's turn by how many others come before it, so that as much comes in each picture. */
-function makePatches() {
+export function makePatches() {
   let w = 0, h = 0, turn = new Uint8Array(0), mask: OffscreenCanvas | null = null, own: OffscreenCanvas | null = null, cells: ImageData | null = null;
   const draw = (x: number, y: number, s: number): number => { let v = Math.imul(x ^ 0x9e3779b9, 0x85ebca6b); v = Math.imul(v ^ (v >>> 13) ^ y, 0xc2b2ae35); v = Math.imul(v ^ (v >>> 16) ^ s, 0x27d4eb2f); return ((v ^ (v >>> 15)) >>> 0) / 4294967296; };
   return {
+    /** Each cell's turn, 0 to 255. */
+    turn: (): Uint8Array => turn,
     ready(wide: number, tall: number): void {
       if (wide === w && tall === h) return; w = wide; h = tall; const v = new Uint16Array(w * h), count = new Uint32Array(65536); turn = new Uint8Array(w * h);
       for (let y = 0, k = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, k += 1) {
