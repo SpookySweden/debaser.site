@@ -78,6 +78,28 @@ And light by the square of how thick matter lies, in 16 slices through the layer
 ## 4c. The list in TypeScript (`cloths.ts`), ready for the page
 `ropeOf` (a rope's line and its three ways out of the web's dots), `clothsOf` (all cloths of a depth: name, place, ways, size, gap), `sharesOf` and `thickAt` (what each dot stands for). No sines, no dice. `same.cjs` holds it against the bench: weights to the last digit, places and ways within 7e-8 of a map (a cell at depth 5 is 1e-5). A planted fault (a plane turned a little, another reach) goes red. The weights take some 90 ms, once. It lies in `Temp/` as this is a bench; no page uses it yet, and no second browser was asked.
 
+## 4d. FOR THE RIBBON LANE: what is known of the walls that meet a rope (`ribbon.py`, `walls.py`, `drawn.py`; the coarse web itself, no cloths)
+350 thick places by dice, 70 in each of five webs about two places on one chain of ropes; round knots would be left out, broad places not.
+| | depth 3 | 4 | 5 |
+|---|---|---|---|
+| a cut's core is broader than thick: middle (one in ten, nine in ten) | 1.4 (1.2, 2.2) | 1.7 (1.2, 2.0) | 1.5 (1.2, 2.1) |
+| over 2 times as broad | 14% | 7% | 11% |
+| over 3 times | 3% | 1% | 0% |
+| walls on a ring about it, most often | 2 to 4 | 3 | 2 or 3 |
+| the strongest wall's share of what lies on the ring | 0.33 | 0.38 | 0.35 |
+| the two strongest together | 0.59 | 0.63 | 0.58 |
+
+What follows from it, **measured:**
+- **Ribbons are there, but they are the exception:** about one cut in ten is twice as broad as thick. The flat original could only make ribbons.
+- **A rope is fed by two walls above all:** they bring some six tenths of what lies about it. So planes at 0, 60 and 120 degrees give three walls equal rank where the web has two strong ones and some weak ones.
+- **Whose light:** by the law of matter the far feeders come up: at depth 3 the hollow gets 0.42 of its matter with equal shares and 0.88 to 1.01 by the law. That is true matter, and it is why the feeders are now nearly as bright as the rope. Weights can't mend that; a law of light can. The square of the thickness slice by slice (`lay.c`, `slices`) takes the middle tones down by a tenth to a third and leaves the brightest hundredth as it was (depth 4 from the front: half the cells under 2.0 instead of 2.5, the 99th in 100 at 160 both times).
+
+**Thought, not tested:**
+- Lay the first plane INTO the strongest wall and the next into the second, by the ring, once for the web (never by the view), and look at the rope from the broad side of the first. The weights stay right at any angle (`sharesOf` takes any list).
+- A rope whose two strongest walls lie nearly opposite one another should be the ribbon; where the third is strong, the round bundle.
+
+**Not known:** how it goes with age or with `stick`; whether the core is flatter in finer runs than these; other cycles. Cuts of one rope are not independent of one another, and these webs lie about two places only.
+
 ## 5. The flight (`pack.py`, `lay.c`, `flight.py`)
 Every dot goes from its place in the coarser cloth to its own while one nears by one depth; its galaxies are fixed on the even beginning and go with it. One scale of heat for the whole way.
 **The check found a true pop** (picture 84, where depth 3 takes over from 2: the light jumped by 16 of 255). Cause: the thickness of the layer a dot stands for was counted in its own depth's measure and not in the picture's, four times too much at each hand-over. C's `fall.py` has it right. Now, over each join (`joins.py`), a cell changes by 0.4 to 0.7 of 255; an ordinary step beside it by 5 to 10.
