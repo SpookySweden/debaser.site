@@ -100,9 +100,10 @@ const BENT = 0.2;
 const BEHIND = 0.8;
 const ASKEW = 0.6;
 const BACK_IN = 0.08;
-/** OUT OF A CLOUD LIT BY A DEAD SUN IT GOES BY WHERE YOU ARE, and not by the clock: each turn of the wheel hands over its share of the dots, from the star's own sky to the one before it (all of it so many sizes from the star), and from that to the cloud's own picture from outside (of its sizes from its middle). By the clock each was another sky within one turn, and the glow another patch (the coordinator, 2026-12-25). */
+/** INTO A CLOUD LIT BY A DEAD SUN AND OUT OF IT IT GOES BY WHERE YOU ARE, and not by the clock: each turn of the wheel hands over its share of the dots, from the star's own sky to the one before it (all of it so many sizes from the star), and from that to the cloud's own picture from outside (`EDGE`: of its sizes from its middle; or `ROUND_STAR`, from your star, whichever leaves you more of it: a star may stand near the edge). By the clock each was another sky within one turn, and the glow another patch (the coordinator, 2026-12-25). */
 const STAR_LEFT = 0.2;
 const EDGE = { from: 0.82, to: 1.16 };
+const ROUND_STAR = { from: 0.15, to: 0.5 };
 /** ...and at rest between the two it goes on to the second in so many seconds. */
 const CREEPS = 13;
 /** The most dots across a tile. */
@@ -137,8 +138,6 @@ type Cloud = {
   cells: number;
   /** ...and in the picture before. */
   before: number;
-  /** On the way out of it, lit by a dead sun. */
-  leaves: boolean;
   ahead: boolean;
   /** Its own pictures, while you are not in it. */
   view: View;
@@ -288,7 +287,7 @@ const newView = (now: number): View => ({ members: [], here: true, shown: null, 
 /** The camera, in the build every eye has (`kept.ts`). */
 const HERE = new Stand();
 function newCloud(stood: Stood, now: number): Cloud {
-  const c: Cloud = { stood, side: 0, e: new Stand(), off: 0, cells: 0, before: 0, ahead: false, leaves: false, view: newView(now) };
+  const c: Cloud = { stood, side: 0, e: new Stand(), off: 0, cells: 0, before: 0, ahead: false, view: newView(now) };
   c.view.members.push(c);
   return c;
 }
@@ -368,17 +367,14 @@ function starLeft(v: View, now: Now): number | null {
   const { size } = held.before.members[0]?.stood ?? { size: 0 };
   return size <= 0 ? null : Math.min(1, Math.hypot(now.camera.x - v.old.a.x, now.camera.y - v.old.a.y, now.camera.z - v.old.a.z) / (STAR_LEFT * size));
 }
-/** How much of the dots the sky round you may have: all, but on the way out of a cloud lit by a dead sun, whose own picture stands under it, by where you are. (Coming in it is as it was: up by the clock.) */
-function shareOf(round: View, offs: ReadonlyMap<string, number>): number {
-  let share = 1;
-  for (const c of round.members) {
-    if (!litNow(c) || c.off <= EDGE.from) c.leaves = false;
-    else if (c.off > (offs.get(c.stood.name) ?? c.off) + 1e-6) c.leaves = true;
-    if (c.leaves) share = Math.min(share, Math.max(0, (EDGE.to - c.off) / (EDGE.to - EDGE.from)));
-  }
-  // (Nor before each of them has its own picture to go over into.)
-  return share < 1 && round.members.every((c) => c.view.shown !== null && c.view.risen >= 1) ? share : 1;
+/** How much of a cloud lit by a dead sun the sky round you may have where you are, the rest being its own picture's from outside (1: all; every other cloud: all). */
+function shareIn(c: Cloud): number {
+  if (!litNow(c)) return 1;
+  const left = (at: number, { from, to }: { from: number; to: number }): number => Math.max(0, Math.min(1, (to - at) / (to - from)));
+  return Math.max(left(c.off, EDGE), holdsGoal(c) && held !== null ? left(held.away / c.stood.size, ROUND_STAR) : 0);
 }
+/** ...and of all those round you together: not before each has its own picture to share it with. */
+const shareOf = (round: View): number => (round.members.every((c) => c.view.shown !== null && c.view.risen >= 1) ? round.members.reduce((least, c) => Math.min(least, shareIn(c)), 1) : 1);
 /** One picture's worth of time for what a view shows. */
 function goOn(v: View, now: Now, dt: number, up: boolean, quick = 1, most = 1): void {
   v.gave = 0;
@@ -538,13 +534,13 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   }
   // Those you are in and among are one sky round you, the farthest first; one that has just been left stays in it till it has a picture of its own again.
   // (Going out, a cloud is let go of by the sky round you as soon as its own picture stands ready, from `TOO` of its size: what was behind you comes before you there, and only that one has it. Turned back by `BACK_IN`, it is taken in again.)
-  // (One lit by a dead sun is let go of dot by dot till `EDGE.to`, `shareOf`.)
+  // (One lit by a dead sun is let go of dot by dot, `shareIn`.)
   for (const [name, c] of clouds) {
     const most = gone.get(name);
     if (most !== undefined) {
       if (c.off < most - BACK_IN || c.view.shown === null) gone.delete(name);
       else gone.set(name, Math.max(most, c.off));
-    } else if (c.off >= (litNow(c) ? EDGE.to : TOO) && c.off > (offs.get(name) ?? c.off) + 1e-6 && c.view.shown !== null && c.view.risen >= 1 && round.members.includes(c)) gone.set(name, c.off);
+    } else if ((litNow(c) ? shareIn(c) <= 0 : c.off >= TOO) && c.off > (offs.get(name) ?? c.off) + 1e-6 && c.view.shown !== null && c.view.risen >= 1 && round.members.includes(c)) gone.set(name, c.off);
   }
   // (Clouds lie into each other: coming into one with another just behind it, both are looked at together. The second was else still a flat sheet from outside when you stood in it, and you saw where the sheet ends.)
   const fast = Math.hypot(speed.x, speed.y, speed.z);
@@ -580,7 +576,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const into = round.members[round.members.length - 1];
   // (Out of a cloud quickly, and what was seen from within goes as quickly: up still when you were two sizes off, it made the cloud twice as wide.)
   const leaves = Math.max(1, ...[...clouds.values()].filter((c) => round.shown?.a.names.includes(c.stood.name) && c.off > 0.9).map((c) => outward(c) / LEISURE));
-  const share = (held.share = shareOf(round, offs));
+  const share = (held.share = shareOf(round));
   goOn(round, now, dt, round.here, share < round.risen || into === undefined ? GOES * leaves : into.view.shown === null || into.view.risen <= 0 ? 1 : 1 + QUICKER * Math.max(0, Math.min(1, (1 - into.off) / 0.3)), share);
   if (!round.here && round.risen <= 0) forget(round);
   views.sort((p, q) => q.members[0].off * q.members[0].stood.size - p.members[0].off * p.members[0].stood.size);
@@ -912,7 +908,7 @@ function takeHome(clouds: readonly Cloud[], round: View, now: Now): void {
   const ready = there === null || leavesStar || (here !== null && off_(here) < off_(there)) ? here : there;
   // (At rest by your star, the one you stand in is that one, for when you come again.)
   if (has && round.shown !== null && !home.asked && (before.members.length === 0 || (held.goal !== null && Math.hypot(round.shown.a.x - held.goal.x, round.shown.a.y - held.goal.y, round.shown.a.z - held.goal.z) < 0.05 * home.members[0].stood.size)) && !rolling(now) && round.out < OUT.round && round.swapped >= 1 && homeReady(now) === null) home.shown = { a: round.shown.a, b: null, part: 0, turned: 0 };
-  else if (ready !== null && round.here && round.waits !== ready && (held.nears || !rolling(now)) && round.members.some((c) => holdsGoal(c) && c.off < OUTER)) {
+  else if (ready !== null && round.here && round.waits !== ready && (held.nears || !rolling(now)) && round.members.some((c) => holdsGoal(c) && (litNow(c) ? shareIn(c) > 0 : c.off < OUTER))) {
     // (Nor another place's kept up when you are nearer to this one.)
     const least = round.members.reduce((m, c) => Math.min(m, c.stood.size), Infinity);
     const far = (s: Shot): number => Math.hypot(s.x - now.camera.x, s.y - now.camera.y, s.z - now.camera.z) / least;
