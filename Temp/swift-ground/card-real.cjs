@@ -1,5 +1,6 @@
 // IS IT REAL? What the card's things take from the machine's free memory, beside what the graphics process is counted for.
 //   SWIFT_HOLD=<file that says "not now"> node Temp/swift-ground/card-cost.cjs
+require('./not-on-server.cjs');
 const fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process'), hold = process.env.SWIFT_HOLD, held = () => !!hold && fs.existsSync(hold); if (!hold || held()) { console.error('NOT NOW'); process.exit(4); } const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 const lock = path.join(__dirname, 'out', 'chip.lock'), mine = () => { try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); return true; } catch { try { process.kill(Number(fs.readFileSync(lock, 'utf8')), 0); return false; } catch { try { fs.unlinkSync(lock); } catch { /* gone */ } return false; } } };
 (async () => { while (!mine()) await nap(2000); const host = await require('playwright-core').chromium.launchServer({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', args: ['--headless=new', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] }), b = await require('playwright-core').chromium.connect(host.wsEndpoint()), p = await b.newPage(); await p.setContent('<canvas id=c width=64 height=64></canvas>');

@@ -1,0 +1,2 @@
+// NO SPEED TESTS ON SERVER (Luke, 22 December 2026: "we should keep them off the server entirely"). Whatever draws or times here asks this first. The laptop is the place: docs/sessions.md, "Speed tests: never on SERVER".
+const os = require('node:os'); if (process.platform === 'win32' && os.cpus()[0]?.model.includes('i5-8500')) { console.error('NOT ON SERVER: speed tests go to the laptop (docs/sessions.md, "Speed tests: never on SERVER").'); process.exit(5); }

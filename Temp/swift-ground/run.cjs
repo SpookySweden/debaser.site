@@ -1,5 +1,6 @@
 // THE ONLY WAY a page of this bench is run on the small chip: node Temp/swift-ground/run.cjs <page> [seconds]
 // It refuses while a file named in SWIFT_HOLD is there, looks again every second while it runs, and then closes its own browser at once and throws the numbers away.
+require('./not-on-server.cjs');
 const fs = require('node:fs'), path = require('node:path'), hold = process.env.SWIFT_HOLD, held = () => !!hold && fs.existsSync(hold);
 if (!hold) { console.error('SWIFT_HOLD is not set: say which file means "not now".'); process.exit(3); }
 if (held()) { console.error('NOT NOW: the machine is wanted for something else.'); process.exit(4); }
