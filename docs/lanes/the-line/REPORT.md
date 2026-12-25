@@ -21,7 +21,11 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/things-anywhere` | **in** (30d812a07), **on** for worlds without a packed list: section 14 |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
 
-## 15. Turning's first cure: pieces come a little nearer (FEEDBACK 19:15Z and 19:35Z, point 1). On `claude/the-line-nearer`, NOT in the line yet
+## 15. WITHDRAWN, please don't time it: the line has this cure already (967d9326f)
+**Two sessions were keeper at once and built the same thing without knowing of one another.** The line's own is the one to go by: all sixteen claims of `check-choose-land` hold with it, land comes sooner in a fall, and it is further on. What stands here is kept for one number alone: **a skin that is whole from 0.55 of the old distance on, as before, and not from 0.5** (there: `WANT.skin` 0.647 in place of 0.588) costs not one piece more and stays nearer to the picture before: from 160 m 4.2 cells in 100 differ in place of 5.1, from 17 m 3.5 for 4.0, from 3 km 3.3 for 4.6. `boards/15-nearer/three-ways.png`: before, 0.55, 0.5. Whoever keeps the line may take it with his next push or leave it.
+The rest as it was written before that was known:
+
+### 15. Turning's first cure: pieces come a little nearer (FEEDBACK 19:15Z and 19:35Z, point 1). On `claude/the-line-nearer`, NOT in the line yet
 **Kept:** ball, map and coast to the last cell; from 15 km down every river, patch, edge and shade where it was. **Better:** a fifth fewer pieces are made, kept and read (below); who jerks his head round sees a quarter of the late land he saw. **Worse, if anybody sees it:** from 15 km to the bank 1 to 5 cells in 100 differ by over 6 steps, 0.1 to 1.2 by over 24: the farthest stretch of each level is a hair softer. Looked at in full size, one above the other, I can't point at a place that is worse. In a fall one picture in twenty has 7 cells in 100 more that are late (157,000 of 194,000 for 143,000), the middle one 2 fewer.
 **It waits for the word of the one who guards the views,** as FEEDBACK asks. In full size, before above, now below: `boards/15-nearer/valley.png` (160 m), `seventeen.png`, `bank.png`; five views in three columns (before, now, the fade as it was ordered): `three-ways.png`; all ten: `board-1.png`, `board-2.png`. **Please time it meanwhile,** turning and the fall, against 18.9 and 13.8.
 
