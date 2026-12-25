@@ -22,7 +22,7 @@ function putOn(me, g, age, O) {
     edgeOf(px, w, h, seen, ground, O.glow, O.most * share, camera, unit, FOLDS, O.rags * share * low, { ...O, down: low });
     if (age === 'old') Z.drawGrainsIn(px, w, h, camera, unit, g.portrait.grains, SCALE, share * 0.8, 1);
     // (Suns stand in clouds and gaps, great and small, as the gas they came of did.)
-    const blob = (x, z, s, k) => flat(FOLDS, x * s + 0.37, z * s + 0.61, k), clump = O.near ? (x, z) => Math.min(5, 0.12 + 0.88 * (blob(x, z, 2.6, 11) / 0.5) ** 3.2 * (0.35 + 0.65 * (blob(x, z, 9, 47) / 0.5) ** 2.4)) : null, list = O.near ? newList() : null, INK2 = { ...INKS, rose: [255, 92, 150], blue: D('light-blue') };
+    const blob = (x, z, s, k) => flat(FOLDS, x * s + 0.37, z * s + 0.61, k), clump = O.near ? (x, z) => Math.min(7, 0.05 + 0.95 * (blob(x, z, 2.6, 11) / 0.5) ** 3.6 * (0.2 + 0.8 * (blob(x, z, 9, 47) / 0.5) ** 4)) : null, list = O.near ? newList() : null, INK2 = { ...INKS, rose: [255, 92, 150], blue: D('light-blue') };
     drawStars(px, w, h, camera, unit, { map, side: 256, box: 2.8, maps: 5, seed: look.seed & 0xffff, young: age === 'old' ? 0.08 : 1 }, seen, INKS, { ...O, clump, list, bright: O.bright * share });
     if (list) { const N = { suns: 1, great: 1.6, groups: 1.4, spill: 13, glows: 0.75, stream: 1400, ...(age === 'old' ? { clouds: 260, lights: 0, balls: 170, young: 0.06 } : { clouds: 620, lights: 190, balls: 60, young: 1 }), ...O.near, clump, arms: O.arms, inks: INK2, share }; gather(list, camera, unit, w, h, { map, side: 256, box: 2.8, maps: 5, seed: look.seed & 0xffff }, N); layAll(px, w, h, list, ground, FOLDS, N, camera, unit); stat.near = [list.dots.length, list.clouds.length]; }
   };
