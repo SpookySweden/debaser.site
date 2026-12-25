@@ -79,6 +79,21 @@ export type Cloth = { q: Int32Array; r: number; d: number; dots: Float32Array; o
 export const grownAt = (minute: number): number => Math.min(1, movesAt(minute) / movesAt(27));
 /** So many of a net's dots go across a picture: finer than that a thread would be thinner than a cell. */
 export const PER = 300;
+/** Where the net takes a place of a run's lattice (counted in the run's own dots, half a dot off its middle, as in `carriedBy`), added to `u`. As `netted` in the kernel. */
+export function netTo(at: Float32Array, scale: number, gain: number): (u: number[]) => void {
+  const [nx, ny, nz] = NET.dim;
+  return (u) => {
+    const e = u.map((v) => (v + 0.5) * scale - 0.5);
+    const f = e.map(Math.floor);
+    const add = [0, 0, 0];
+    for (let c = 0; c < 8; c += 1) {
+      const part = (c & 1 ? e[0] - f[0] : 1 - e[0] + f[0]) * ((c >> 1) & 1 ? e[1] - f[1] : 1 - e[1] + f[1]) * (c >> 2 ? e[2] - f[2] : 1 - e[2] + f[2]);
+      const o = ((((f[2] + (c >> 2)) & (nz - 1)) * ny + ((f[1] + ((c >> 1) & 1)) & (ny - 1))) * nx + ((f[0] + (c & 1)) & (nx - 1))) * 4;
+      for (let k = 0; k < 3; k += 1) add[k] += part * at[o + k];
+    }
+    for (let k = 0; k < 3; k += 1) u[k] += (add[k] * gain) / scale;
+  };
+}
 /** A cloth laid out in the kernel, ready to carry. `width`: of the picture its depth is made for (map widths). `share`: how far on its way from `dots` to `on`; `later`: laid out at both ends. */
 export type Laid = { carrier: number; all: number; later: number; q: number; parents: number };
 export function laidOut(room: Room, net: number, cloth: Cloth, width: number, share: number, both = false): Laid {

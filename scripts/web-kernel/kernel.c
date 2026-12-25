@@ -166,7 +166,7 @@ OUT void ink(All *a) {
 #define STORE wasm_v128_store
 static inline float layer(float t) { const float a = __builtin_fabsf(2 * t - 1); return 1 - a * a * a; }
 /** Two to the x. */
-static inline float two(float x) { const float f = x - __builtin_floorf(x); union { int i; float f; } b; b.i = (int)((x + 126.94269504f + 0.33718944f * f * (f - 1)) * 8388608.0f); return b.f; }
+static inline float two(float x) { const float f = x - __builtin_floorf(x); union { int i; float f; } b; b.i = (int)((x + 127 + 0.3437f * f * (f - 1)) * 8388608.0f); return b.f; }
 static inline u32 mixed(u32 v) { v = (v ^ (v >> 15)) * 0x85ebca6bu; v = (v ^ (v >> 13)) * 0xc2b2ae35u; return v ^ (v >> 16); }
 static inline float unit(u32 v) { return (float)(v >> 8) * (1.0f / 16777216.0f); }
 /** A galaxy's light by its luck, as `shone` in zoom.c. */
@@ -219,7 +219,7 @@ static void turns(const float *a, float *b, int w, int h) {
 static void soft(float *a, float *b, float *sum, int w, int h, int r) { downs(a, b, sum, w, h, r); turns(b, a, w, h); downs(a, b, sum, h, w, r); turns(b, a, h, w); }
 /** The logarithm to two of four, and two to four; both good to a hundredth. */
 static inline v128_t logs(v128_t v) { const v128_t e = wasm_f32x4_convert_i32x4(wasm_i32x4_sub(wasm_u32x4_shr(v, 23), wasm_i32x4_splat(127))), m = wasm_v128_or(wasm_v128_and(v, wasm_i32x4_splat(0x7fffff)), wasm_i32x4_splat(0x3f800000)); return ADD(e, ADD(SPLAT(-2.1545013f), MUL(m, ADD(SPLAT(3.0445242f), MUL(m, ADD(SPLAT(-1.0464090f), MUL(m, SPLAT(0.1563861f)))))))); }
-static inline v128_t twos(v128_t x) { const v128_t f = SUB(x, wasm_f32x4_floor(x)); return wasm_i32x4_trunc_sat_f32x4(MUL(ADD(x, ADD(SPLAT(126.94269504f), MUL(SPLAT(0.33718944f), MUL(f, SUB(f, SPLAT(1)))))), SPLAT(8388608))); }
+static inline v128_t twos(v128_t x) { const v128_t f = SUB(x, wasm_f32x4_floor(x)); return wasm_i32x4_trunc_sat_f32x4(MUL(ADD(x, ADD(SPLAT(127), MUL(SPLAT(0.3437f), MUL(f, SUB(f, SPLAT(1)))))), SPLAT(8388608))); }
 static inline v128_t clamped(v128_t v) { return wasm_f32x4_max(SPLAT(0), wasm_f32x4_min(SPLAT(1), v)); }
 /**
  * The inks of the originals. `lit`: four numbers a cell. `p`: from and to on the scale of thickness (doublings), how much of its own light the web has, how much of this there is over the picture that stands in `px` (0 to 1), three heats: cold, hot and the most; 0: read from this picture, which are written to `p` + 8 in any case; the minute of the hour, and at 11 how much of the hot gas is shown; by the minute its galaxies light up in the knots first, then along the ropes, last in the hollows.
@@ -250,7 +250,7 @@ OUT void woven(const float *lit, u32 *px, int w, int h, float *p, const float *s
   const int stride = w; float edge[16];
   for (int y = 0; y < h; y++) { const v128_t dots = LOAD(BAYER + (y & 3) * 4); for (int x = 0; x < w; x += 4) {
     const int i = y * W + x; u32 *to = px + y * stride + x; const v128_t own = logs(ADD(LOAD(mass + i), tiny)), wide = logs(ADD(LOAD(about + i), tiny)), t = clamped(MUL(SUB(own, THIN), PER)), lt = logs(wasm_f32x4_max(t, SPLAT(1e-4f))), fine = clamped(MUL(SUB(own, wide), SPLAT(0.3125f))), warmth = clamped(MUL(SUB(LOAD(hot + i), COLD), HEAT));
-    const v128_t skirt = clamped(MUL(logs(ADD(one, MUL(LOAD(gas + i), SPLAT(1.6f)))), SPLAT(wideness / 7))), at = clamped(ADD(MUL(SPLAT(0.2f), warmth), MUL(SPLAT(0.9f), twos(MUL(lt, SPLAT(1.55f)))))), part = wasm_f32x4_min(one, ADD(ADD(SPLAT(0.055f), MUL(SPLAT(1.02f), twos(MUL(lt, SPLAT(1.6f))))), MUL(MUL(SPLAT(0.3f), fine), SUB(one, t))));
+    const v128_t skirt = clamped(MUL(logs(ADD(one, MUL(LOAD(gas + i), SPLAT(1.6f)))), SPLAT(wideness / 7))), at = clamped(ADD(MUL(SPLAT(0.2f), warmth), MUL(SPLAT(0.9f), twos(MUL(lt, SPLAT(1.55f)))))), part = wasm_f32x4_min(one, ADD(ADD(SPLAT(0.076f), MUL(SPLAT(1.02f), twos(MUL(lt, SPLAT(1.6f))))), MUL(MUL(SPLAT(0.3f), fine), SUB(one, t))));
     const v128_t g = MUL(MUL(SPLAT(0.78f), twos(MUL(logs(wasm_f32x4_max(skirt, SPLAT(1e-4f))), SPLAT(1.7f)))), SUB(one, MUL(SPLAT(0.7f), part))), sum1 = MUL(SUB(one, MUL(SUB(one, part), SUB(one, g))), SPLAT(glow)), tone = wasm_f32x4_min(one, MUL(wasm_f32x4_floor(ADD(MUL(sum1, SPLAT(20)), dots)), SPLAT(0.05f)));
     const v128_t k = wasm_i32x4_trunc_sat_f32x4(MUL(at, SPLAT(255))), r0 = LOAD(ramp + wasm_i32x4_extract_lane(k, 0) * 4), r1 = LOAD(ramp + wasm_i32x4_extract_lane(k, 1) * 4), r2 = LOAD(ramp + wasm_i32x4_extract_lane(k, 2) * 4), r3 = LOAD(ramp + wasm_i32x4_extract_lane(k, 3) * 4), a0 = wasm_i32x4_shuffle(r0, r1, 0, 4, 1, 5), a1 = wasm_i32x4_shuffle(r2, r3, 0, 4, 1, 5);
     const v128_t share = wasm_f32x4_div(g, ADD(g, part)), w9 = MUL(skirt, SPLAT(0.9f));

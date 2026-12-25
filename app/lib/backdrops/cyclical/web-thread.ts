@@ -3,7 +3,7 @@ import { listsOf } from './web-points';
 import { makeMoments, makeOnce, type Made, type Moment } from './web-moment';
 import type { Asked } from './web-places';
 import { installSame } from './web-same';
-import { makeStills, type StillAsked, type View } from './web-still';
+import { makeStills, type Piece, type StillAsked, type View } from './web-still';
 
 /** THE WEB IN DEPTH, made on a thread of its own: one question, one answer. The `new Worker(new URL(...))` line is in `web-boot.ts` and registers here, so that the checks, which compile these files for Node, never meet it. */
 export type ToWebThread = { id: number; u: number; n: number; spread: number; minute: number; places?: Asked | null; /** Only what is made once a cycle is wanted. */ once?: boolean; /** That, made. */ made?: Made; /** Strands and hairs are wanted, not a moment (`web-hairs.ts`): the helper that is asked for them does nothing else. */ hairs?: Steered; /** A picture at rest is wanted, or what it needs is told (`web-still.ts`): by a helper that does nothing else either. */ still?: StillAsked };
@@ -120,10 +120,12 @@ export function startWebHelper(heard: (reply: FromWebThread) => void, told: (mad
 export type HairsHelper = { ask: (asked: Steered) => void; busy: () => boolean; end: () => void };
 type Heard = (made: { lit: Float32Array; far: Float32Array } | null) => void;
 /** Which patches a picture made of the cloth can be asked of, and of whom. */
-type Rests = { ask: (patch: Patch, view: View, heard: Heard) => boolean };
+type Rests = { ask: (pieces: readonly ClothOf[], view: View, heard: Heard) => boolean };
+/** A patch's cloth in a view (`Piece`), before the helper's own names for them. */
+export type ClothOf = Omit<Piece, 'id' | 'width'> & { patch: Patch };
 const RESTS = new WeakMap<Patch, Rests>();
-/** The picture at rest of a patch, asked for; false: its helper is busy, or there is none. */
-export const askStill = (patch: Patch, view: View, heard: Heard): boolean => RESTS.get(patch)?.ask(patch, view, heard) ?? false;
+/** A picture made of patches' cloths, asked for, the finest first; false: its helper is busy, or there is none. */
+export const askStill = (pieces: readonly ClothOf[], view: View, heard: Heard): boolean => RESTS.get(pieces[0].patch)?.ask(pieces, view, heard) ?? false;
 /** The helper of the pictures at rest: told of every cloth as it comes, and of the net once. Null where there can be none; one that fails is let go, and the points stand. */
 function startRests(): (Rests & { hold: (patch: Patch) => void; end: () => void }) | null {
   if (start === null) return null;
@@ -164,12 +166,12 @@ function startRests(): (Rests & { hold: (patch: Patch) => void; end: () => void 
       live = [...live.filter((it) => it.depth !== patch.depth), ...mine];
       send({ ...(net === undefined ? {} : { net }), cloth: { id, its: cloth }, live: live.map(({ name }) => name) }, [...clothLists(cloth), ...(net === undefined ? [] : [net.at.buffer as ArrayBuffer])]);
     },
-    ask: (patch, view, heard) => {
-      const name = names.get(patch);
-      if (gone || waits !== null || name === undefined) return false;
+    ask: (asked, view, heard) => {
+      const pieces = asked.flatMap(({ patch, ...its }) => (names.has(patch) ? [{ ...its, id: names.get(patch) as number, width: wideOf(patch.depth) }] : []));
+      if (gone || waits !== null || !names.has(asked[0].patch)) return false;
       id += 1;
       waits = { id, heard };
-      send({ view: { ...view, id: name, width: wideOf(patch.depth) } });
+      send({ view, pieces });
       return true;
     },
     end: () => {

@@ -8,7 +8,7 @@ import type { Grains } from './web-points';
 import type { Look, Shown } from './web-paint';
 import { ease, SIDE } from './web-ripples';
 import { LAYER } from './web-still';
-import { askStill } from './web-thread';
+import { askStill, type ClothOf } from './web-thread';
 
 /**
  * THE WEB'S STRANDS AND HAIRS on the page: which patches (`web-hairs.ts`) are there, how much of each is seen at the size one looks at, which is wanted next, and how far one may go in meanwhile. A finer patch
@@ -203,7 +203,15 @@ function restsOf(near: Near, patch: Patch | null, stand: Stand, w: number, h: nu
     const lens = (eye.lens * w1) / w;
     const runs = runsAt(patch, minute);
     const fine = still ? 1 : NEAR.moving;
-    rest.waits = askStill(patch, { at: eyeFrom(patch, stand), right: eye.right, down: eye.down, ahead: eye.ahead, lens, size: stand.size, w: w1, h: h1, depth, runs, fine }, (made) => {
+    const cloths: ClothOf[] = [{ patch, at: eyeFrom(patch, stand), runs, middle: [0, 0, 0], ball: patch.ball }];
+    // (Where it ends the coarser one goes on.)
+    for (let k = patch.depth - 1, last = patch; k >= DEPTHS.first && k >= patch.depth - 2; k -= 1) {
+      const under = near.patches.filter((it) => it.patch.depth === k && !it.goes).at(-1)?.patch;
+      if (under === undefined) break;
+      cloths.push({ patch: under, at: eyeFrom(under, stand), runs: runsAt(under, minute), middle: offOf(under, last.middle), ball: -last.ball });
+      last = under;
+    }
+    rest.waits = askStill(cloths, { right: eye.right, down: eye.down, ahead: eye.ahead, lens, size: stand.size, w: w1, h: h1, depth, fine }, (made) => {
       rest.waits = false;
       const now = rest.last;
       if (made === null || now === null) return;
@@ -414,6 +422,11 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
     const t = ease(clear(comes(depth, patch.depth)) * shine);
     const runs = runsAt(patch, minute);
     const { now, from, to, go, was, weight, own, light, lives, hers, lit } = drawn;
+    // (Where a finer patch lies, its cloth says where galaxies are: one of this list alone would stand beside every thread.)
+    const finer = near.patches.find((it) => it.patch.depth === patch.depth + 1 && !it.goes);
+    const [f0x, f1x, f2x] = finer?.patch.middle ?? [0, 0, 0];
+    const inner = finer === undefined ? 0 : 0.95 * finer.patch.ball * finer.patch.ball;
+    const less = finer === undefined ? 1 : 1 - ease(clear(comes(depth, patch.depth + 1)) * finer.shine);
     const most = mostOf(drawn, drawn.count, (i) => light[i] * (own[i] >= 0 ? 1 : Math.max(was[i], weight[i])) * lives[i * 3 + 2]);
     // (On its way it may still be some way off from where it will be.)
     const off = reach + (t < 1 ? 0.03 : 0.2 * patch.ball);
@@ -449,7 +462,8 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
       now[q + 1] = y;
       now[q + 2] = z;
       now[q + 3] = had;
-      const seen = put(x, y, z, light[i] * had * old, lives, lit, i, patch.galaxies.name);
+      const by = inner > 0 && less < 1 && short(x - f0x) ** 2 + short(y - f1x) ** 2 + short(z - f2x) ** 2 < inner ? less : 1;
+      const seen = put(x, y, z, light[i] * had * old * by, lives, lit, i, patch.galaxies.name);
       if (list === null && seen) its.at[its.count++] = i;
     }
   }

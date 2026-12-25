@@ -304,17 +304,18 @@ OUT int carrier_size(void) { return sizeof(Carrier); }
 
 /**
  * THE CLOTH LAID INTO A PICTURE: every piece between eight places, in as many parts as it is cells wide, so that a hollow is a cloth stretched thin and not a few grains. `q`: `n` of the run's parents, `s`: into how many each is cut each way.
- * `e`: eye 3, right 3, down 3, ahead 3, focal, near, from, step (how deep the layer is: 0 to 1), what a cell's even matter weighs, galaxies to so much matter as one parent, how bright they are, half the picture's width and height. Into `lit` four numbers a cell: matter, heat times matter, and its galaxies' light and that times their dice; and into `far` how deep in the layer that matter lies, times it. `fine`: into how many a parent is cut where matter is even (`sought`).
+ * `e`: eye 3, right 3, down 3, ahead 3, focal, near, from, step (how deep the layer is: 0 to 1), what a cell's even matter weighs, galaxies to so much matter as one parent, how bright they are, half the picture's width and height, a ball's middle 3 and its radius: within it the cloth is drawn, thinning towards its end, or (the radius less than nothing) only what lies beyond. Into `lit` four numbers a cell: matter, heat times matter, and its galaxies' light and that times their dice; and into `far` how deep in the layer that matter lies, times it. `fine`, `top`: into how many a parent is cut where matter is even, and at the most (`sought`).
  */
 static V bent[33 * 33 * 33];
+static float theirs[33 * 33 * 33];
 /** e to the x, near enough for how finely a piece is cut. */
-static inline float two_e(float x) { const float l = x * 1.44269504f, f = l - __builtin_floorf(l); union { int i; float f; } b; b.i = (int)((l + 126.94269504f + 0.33718944f * f * (f - 1)) * 8388608.0f); return b.f; }
+static inline float two_e(float x) { const float l = x * 1.44269504f, f = l - __builtin_floorf(l); union { int i; float f; } b; b.i = (int)((l + 127 + 0.3437f * f * (f - 1)) * 8388608.0f); return b.f; }
 static inline float layer(float t) { const float a = __builtin_fabsf(2 * t - 1); return 1 - a * a * a; }
 /** A galaxy's light by its luck: few are great, very many faint. As it adds up in a cell (`web-cast.ts`): how much is left of what was there, on the logarithm. */
-static inline float power8(float v) { /* v ^ -0.8 */ union { float f; int i; } a = { v }; const float l = (float)(a.i - 1064866805) * 1.1920929e-7f * -0.8f; const float f = l - __builtin_floorf(l); union { int i; float f; } b; b.i = (int)((l + 126.94269504f + 0.33718944f * f * (f - 1)) * 8388608.0f); return b.f; }
+static inline float power8(float v) { /* v ^ -0.8 */ union { float f; int i; } a = { v }; const float l = (float)(a.i - 1064866805) * 1.1920929e-7f * -0.8f; const float f = l - __builtin_floorf(l); union { int i; float f; } b; b.i = (int)((l + 127 + 0.3437f * f * (f - 1)) * 8388608.0f); return b.f; }
 static inline float shone(float luck, float bright) { const float l = 0.1f * bright * power8(luck + 1e-5f), v = l > 0.95f ? 0.95f : l; return 0.4f * v * (1 + 0.2f * v * (1 + 0.2667f * v)); }
-OUT int weft(const Carrier *k, const int *q, const u8 *s, int n, const float *e, int w, int h, float *lit, float *far, int most, float fine) {
-  int all = 0; const V E = wasm_f32x4_make(e[0], e[1], e[2], 0);
+OUT int weft(const Carrier *k, const int *q, const u8 *s, int n, const float *e, int w, int h, float *lit, float *far, int most, float fine, int top) {
+  int all = 0; if (fine > top) fine = top; const V E = wasm_f32x4_make(e[0], e[1], e[2], 0);
   for (int i = 0; i < n; i += 1) {
     const int c = s[i], C = c + 1, CC = C * C; if (c == 0) continue;
     // (Where it lies thick many pieces lie over one another: each may be laid in fewer parts.)
@@ -323,10 +324,12 @@ OUT int weft(const Carrier *k, const int *q, const u8 *s, int n, const float *e,
     for (int z = 0, o = 0; z < C; z += 1) for (int y = 0; y < C; y += 1) for (int x = 0; x < C; x += 1, o += 1) {
       const float ux = x0 + x * by, uy = y0 + y * by, uz = z0 + z * by; const V P = borne(k, k->all, gone(k, ux, uy, uz)), d = SUB(P, E); const float qx = X_(d), qy = Y_(d), qz = Z_(d), D = qx * e[9] + qy * e[10] + qz * e[11], f = e[12] / D;
       bent[o] = D > e[13] && D < 1e6f ? wasm_f32x4_make((qx * e[3] + qy * e[4] + qz * e[5]) * f + e[19], (qx * e[6] + qy * e[7] + qz * e[8]) * f + e[20], D, W_(P)) : ALL(1e9f);
+      const float bx = X_(P) - e[21], by1 = Y_(P) - e[22], bz = Z_(P) - e[23], off = (bx * bx + by1 * by1 + bz * bz) / (e[24] * e[24]), in = off >= 1 ? 0 : off > 0.6f ? (1 - off) * 2.5f : 1; theirs[o] = e[24] < 0 ? 1 - in : in;
     }
-    const float mass = e[16] / (c * c * c), rate = e[17] / (c * c * c);
+    const float mass1 = e[16] / (c * c * c), rate1 = e[17] / (c * c * c);
     for (int z = 0; z < c; z += 1) for (int y = 0; y < c; y += 1) for (int x = 0; x < c; x += 1) {
       const V *g = bent + z * CC + y * C + x; const V p[8] = { g[0], g[1], g[C], g[C + 1], g[CC], g[CC + 1], g[CC + C], g[CC + C + 1] };
+      const float *f8 = theirs + z * CC + y * C + x, own1 = 0.125f * (f8[0] + f8[1] + f8[C] + f8[C + 1] + f8[CC] + f8[CC + 1] + f8[CC + C] + f8[CC + C + 1]); if (own1 <= 0.004f) continue; const float mass = mass1 * own1, rate = rate1 * own1;
       V a = p[0], b = p[0]; for (int j = 1; j < 8; j += 1) { a = wasm_f32x4_pmin(a, p[j]); b = wasm_f32x4_pmax(b, p[j]); }
       if (X_(b) < 0 || Y_(b) < 0 || X_(a) >= w || Y_(a) >= h || Z_(b) > 1e6f || (Z_(b) - e[14]) * e[15] <= 0 || (Z_(a) - e[14]) * e[15] >= 1) continue;
       int m[3]; for (int j = 0; j < 3; j += 1) { V big = ALL(0); for (int v = 0; v < 8; v += 1) if (!((v >> j) & 1)) big = wasm_f32x4_pmax(big, wasm_f32x4_abs(SUB(p[v | 1 << j], p[v]))); const float f = X_(big) > Y_(big) ? X_(big) : Y_(big); m[j] = f * sharp >= most ? most : (int)(f * sharp) + 1; }
