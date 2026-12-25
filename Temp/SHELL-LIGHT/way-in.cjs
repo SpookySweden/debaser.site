@@ -21,5 +21,5 @@ function ride(on) {
 (async () => {
   const [a, b] = [ride(false), ride(true)], parts = [], B = 2;
   for (const [k, off] of OFFS.entries()) for (const [c, q] of [a, b].entries()) { const { px } = q.shots[k], raw = Buffer.alloc(W * H * 3); px.forEach((v, i) => { raw[i * 3] = v & 255; raw[i * 3 + 1] = (v >>> 8) & 255; raw[i * 3 + 2] = (v >>> 16) & 255; }); parts.push({ input: await sharp(raw, { raw: { width: W, height: H, channels: 3 } }).resize(W * B, H * B, { kernel: 'nearest' }).png().toBuffer(), left: c * (W * B + 10), top: k * (H * B + 10) }); if (c === 0) console.log(`WAY ${off} sizes from it (${a.shots[k].off.toFixed(2)}, ${b.shots[k].off.toFixed(2)}): the picture's light ${a.shots[k].light.toFixed(2)} without, ${b.shots[k].light.toFixed(2)} with; clouds ${b.shots[k].seen.clouds}, within ${b.shots[k].seen.within}, minute ${b.f.toFixed(2)}`); }
-  await sharp({ create: { width: 2 * W * B + 10, height: OFFS.length * (H * B + 10), channels: 3, background: '#000' } }).composite(parts).png().toFile(out); process.exit(0);
+  await sharp({ create: { width: 2 * W * B + 10, height: OFFS.length * (H * B + 10), channels: 3, background: '#000' } }).composite(parts).png().toFile((require('node:fs').mkdirSync(require('node:path').dirname(out), { recursive: true }), out)); process.exit(0);
 })();
