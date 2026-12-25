@@ -6,6 +6,7 @@
  *
  * THE SAME LAND FOR EVERYBODY: what is kept comes from the strokes in their order, by this file's sums, whichever way they were taken in. The card's own lowering is only for the eye and is never read back.
  */
+import { calmKinds } from './calm-kinds';
 import type { CallUp } from './call-up';
 import type { Fell } from './fell';
 import type { Pool } from './pool';
@@ -75,7 +76,7 @@ export type Drawer = { has(name: string): boolean; readonly shown: readonly Pick
 type Get = (l: number, f: number, i: number, j: number) => Square | null;
 /** What a skin's maker sends the card beside the heights: what lies there, how wet, what grows; and METRE's layers. */
 export function numbersOf(S: Square): NonNullable<Square['ready']> {
-  const n = SIDE * SIDE, kind = new Uint8Array(n * 4), N = S.layers, { cut, up } = S; for (let k = 0; k < n; k += 1) { kind[k * 4] = S.kind[k]; kind[k * 4 + 1] = S.wet[k]; kind[k * 4 + 2] = S.cover[k]; } if (N === undefined || cut === undefined || up === undefined) return { kind, lays: null };
+  const n = SIDE * SIDE, kind = new Uint8Array(n * 4), N = S.layers, { cut, up } = S; for (let k = 0; k < n; k += 1) { kind[k * 4] = S.kind[k]; kind[k * 4 + 1] = S.wet[k]; kind[k * 4 + 2] = S.cover[k]; } calmKinds(S, kind); if (N === undefined || cut === undefined || up === undefined) return { kind, lays: null };
   const A = new Float32Array(n * 4), B = new Float32Array(n * 4); for (let k = 0, o = 0; k < n; k += 1, o += 4) { A[o] = N.soil[k]; A[o + 1] = N.sand[k]; A[o + 2] = N.gravel[k]; A[o + 3] = cut[k]; B[o] = N.sun[k]; B[o + 1] = N.wet[k]; B[o + 2] = N.worn[k]; B[o + 3] = up[k]; } return { kind, lays: [A, B] };
 }
 /** THE HELPER, the thread that makes the squares, keeps strokes too: it is told every stroke in its order and which skins and nodes (g, face, i, j) are wanted, and gives each back finished, with how many strokes are in it. */
@@ -168,6 +169,10 @@ export class Hand {
   /** Does a stroke lie on a square, or within so many of its samples of it? */
   private touches(l: number, f: number, i: number, j: number, s: Stroke, more: number): boolean {
     const p = this.spot(f, s); if (p === null) return false; const t = (4 ** l * CORE) / 2, m = (s.r / RADIUS) * t * 1.6 + more, a = p[0] * t - i * CORE, b = p[1] * t - j * CORE; return a > -m && a < CORE + m && b > -m && b < CORE + m;
+  }
+  /** Does the card still have to be told of a stroke for a square, one it lacks (it has `had` of them) and that lies on it or, by its shade, reaches it? All others are drawn without the dig's words. */
+  lacks(l: number, f: number, i: number, j: number, had: number): boolean {
+    const step = (2 * RADIUS) / (4 ** l * CORE); for (let k = this.first + had, n = this.first + this.many; k < n; k += 1) { const s = this.strokes[k]; if (this.touches(l, f, i, j, s, EDGE + 2 + ((Math.abs(s.deep) * 50 + s.r) * 1.6) / step)) return true; } return false; /* (50: how far the look walks at the most, `dugLook`.) */
   }
   /** Which strokes from `n` on touch a square, in their order. */
   private *on(l: number, f: number, i: number, j: number, n: number): Generator<Stroke> {

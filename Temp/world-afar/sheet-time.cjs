@@ -1,0 +1,1 @@
+const L = require('./lib.cjs'), f = L.faces(), A = L.afar(); for (let k = 0; k < 4; k += 1) { const t = performance.now(), s = A.smallSheet(f); console.log('the sheet out of six faces:', (performance.now() - t).toFixed(0), 'ms', s.length); } process.exit(0);
