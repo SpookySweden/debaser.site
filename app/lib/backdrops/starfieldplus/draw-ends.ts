@@ -11,7 +11,7 @@ import { waistOf, type DealSun } from '../cyclical/nebula-deal';
 import { STEPS, type Book } from '../cyclical/book';
 import { END, type End } from '../cyclical/sun-fate';
 import { farCells } from './draw-lists';
-import { CORE, drawCradle } from './cradle';
+import { CORE, drawCradle, leastOf } from './cradle';
 import { TONES, drawGiant, inksOf, type GiantLook } from './giant';
 import { drawQuiet, quietInks, quietLook } from './quiet';
 import { drawShells, shellShare, shellSoon, shellsMayBeMade, shellsOf, type Out, type From, type ShellForm, type Ways } from './shellnear';
@@ -185,7 +185,8 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
     if (outs.length > 0 && widest * unit < SPARK_TO) sparks.push({ depth: s.depth, x: s.x, y: s.y, unit, k: s.k, form, outs: [...outs], fresh: sun.fresh, from });
     else if (outs.length > 0) drawShells(pixels, w, h, s.x, s.y, unit, s.k, s.k * 3 + (lobes ? 1 : before ? 2 : 0), form, outs, ways, ground, sun.fresh, still, from);
     if (s.flash > 0) {
-      flash(pixels, w, h, s.x, s.y, s.flash * s.share, s.near, ground, white);
+      // (It fills the sky of its own worlds, not of a galaxy you have rolled half out of: by how much of the picture their ways take.)
+      flash(pixels, w, h, s.x, s.y, s.flash * s.share, s.near ? smooth(0.02, 0.15, (s.cells * system.reach) / Math.max(w, h)) : 0, ground, white);
       endsDrawn.flashes += 1;
     }
   }
@@ -194,10 +195,10 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
 const BAYER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (n) => (n + 0.5) / 16);
 const FALLS = 2048;
 const falls = new Float32Array(FALLS + 2);
-/** A blast's light: white at its middle, spilling out in one soft fall; the nearer you are the more of the picture it takes. */
-function flash(pixels: Uint32Array, w: number, h: number, x: number, y: number, much: number, near: boolean, ground: number, white: number): void {
-  const reach = (near ? 0.75 : 0.06) * Math.max(w, h) * (0.35 + 0.65 * much);
-  if (!near && reach < 3) {
+/** A blast's light: white at its middle, spilling out in one soft fall; the nearer you are (`near`: 1 among its own worlds, 0 far from them) the more of the picture it takes. */
+function flash(pixels: Uint32Array, w: number, h: number, x: number, y: number, much: number, near: number, ground: number, white: number): void {
+  const reach = (near >= 1 ? 0.75 : 0.06 + 0.69 * near) * Math.max(w, h) * (0.35 + 0.65 * much);
+  if (near <= 0 && reach < 3) {
     farCell(farCells, pixels, w, h, Math.floor(x), Math.floor(y), white);
     return;
   }
@@ -246,8 +247,9 @@ export function drawSwollen(state: StarState, pixels: Uint32Array, w: number, h:
 export function cradleOf(state: StarState, pixels: Uint32Array, w: number, h: number, k: number, sun: SunNow, x: number, y: number, r: number, ways: Ways, ground: number, half: 'back' | 'front' | 'all', near: boolean): void {
   const lived = livedBy(state);
   if (lived === null) return;
-  const { shell, look } = formsOf(state.systems[k], lived.book, k);
-  drawCradle(pixels, w, h, x, y, r, ways, shell.axis, look.seed, sun.gathers, sun.clears, gasTime(state), ground, half, near);
+  const system = state.systems[k];
+  const { shell, look } = formsOf(system, lived.book, k);
+  drawCradle(pixels, w, h, x, y, r, ways, shell.axis, look.seed, sun.gathers, sun.clears, gasTime(state), ground, half, near ? leastOf((r / system.radius) * system.reach) : 0);
 }
 /** Draws a sun in its quiet life (or an ember, which has no grain). `weight`: what it was born weighing. `from`: the radius its grain begins to show at. */
 export function drawShining(state: StarState, pixels: Uint32Array, w: number, h: number, which: number, sun: SunNow, weight: number, x: number, y: number, r: number, from: number, heat: number, colour: (heat: number) => number, ground: number, still: boolean): void {

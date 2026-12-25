@@ -101,7 +101,7 @@ export type StarState = {
   /** OMEGA's road: a flight to a sun still playing, stopped where it is, on the road. */
   halt?: (state: StarState, visit: Visit, values: Values, from?: Visit) => void;
   /** How far out the view is (`p`, 0 to 1), the visit it was worked out for and what it was when that began, the side of the disc it rises on (-1: above), and where the sun followed is. */
-  outer: { p: number; from: number; visit: Visit | null; side: number; sun: Vec; slip?: number };
+  outer: { p: number; from: number; visit: Visit | null; side: number; sun: Vec; slip?: number; /** How much farther out the view still is than what is drawn, on the flight to a far hole (`framing.ts` `viewOut`). */ lag?: number };
   /** How far along its slow loop the camera has drifted, and how far its gaze has turned (SPIN). */
   along: number;
   gaze: number;

@@ -3,8 +3,8 @@ import { armAngle, armsOf, BAR, RADIUS, type Kind } from './layout';
 /**
  * UV1a GALAXIES IN THEIR OWN GRAINS (GALAXY-LIFE 15.2, 16.5): a galaxy's shape at one size worked out once into a small tone map, the
  * STAMP, and put down each frame through the live ink, so colour and brightness still change every frame and the stamp holds none.
- * Pure: nothing here reads the screen, the palette or the clock. `sim.ts` hooks it later, behind the same cap `SMUDGE.cells` keeps
- * (it asks `stampable`, which says no for the plain oval's four cases).
+ * Pure: nothing here reads the screen, the palette or the clock. `sim.ts` puts it down for
+ * every galaxy `stampable` says yes to: all but the edge-on and the too small to read.
  *
  * The one rule: the picture on the web is the galaxy you would enter. A spiral's stamp is read from the same dealt arms the inside is
  * made from (`armsOf`, `armAngle`), so the count, the turn, the bar and the line of each arm are the dealt ones. The oval's own size,
@@ -18,11 +18,16 @@ export const STAMPS = {
   half: 20,
   /** A disc flatter than this (short over long) is seen nearly edge-on: it stays a plain oval. */
   edgeOn: 0.3,
-  /** How many stamps the cache keeps. */
-  cache: 600,
+  /** How many stamps the cache keeps: more than ever stand in one view, at two sizes each. */
+  cache: 1500,
+  /** Cells of stamps made in one picture (a galaxy of 10 cells has about 140), and how many more for those far from their size. */
+  made: 2500,
+  more: 4000,
 };
 
 export type Look = 'spiral' | 'elliptical' | 'dwarf';
+const LOOKS: readonly Look[] = ['spiral', 'elliptical', 'dwarf'];
+const KINDS: readonly Kind[] = ['spiral', 'giant', 'dwarf'];
 
 /** What a galaxy of this kind looks like from middle distance. (A galaxy in a collision, a ragged dwarf: UV1d.) */
 export const lookOf = (kind: Kind): Look => (kind === 'spiral' ? 'spiral' : kind === 'giant' ? 'elliptical' : 'dwarf');
@@ -112,19 +117,14 @@ export function makeStamp(look: Look, kind: Kind, seed: number, cells: number, f
   return { look, seed, n, half, flat, tilt, arms: spiral ? arms.arms : 0, bar: spiral && arms.bar > 0, sense: spiral ? sense : 0, dens, shift };
 }
 
-/** The cells a galaxy's oval takes (what it spends of the frame's budget of shaped cells). */
-export const costOf = (cells: number, flat: number): number => Math.ceil(Math.PI * cells * cells * flat);
-
+/** The cells of an oval, `cells` long in its long half: what a stamp of it takes to make. */
+const costOf = (cells: number, flat: number): number => Math.PI * cells * cells * flat;
 /**
  * Whether a galaxy of look `look`, `cells` long in its long half and `flat` short over long, is stamped or stays a plain oval: not
- * when stamps are off, not edge-on, not too small to read, not while the view is gliding, and not past the frame's budget (`left`,
- * the shaped cells still to spend this frame).
+ * when stamps are off, not edge-on, not too small to read. (By the galaxy alone: not by how many others there are, nor how fast the view goes.)
  */
-export function stampable(look: Look, cells: number, flat: number, now: { gliding: boolean; left: number }): boolean {
-  if (!STAMPS.on || now.gliding) return false;
-  if (!(cells >= STAMPS.least)) return false;
-  if (look === 'spiral' && flat < STAMPS.edgeOn) return false;
-  return now.left >= costOf(cells, flat);
+export function stampable(look: Look, cells: number, flat: number): boolean {
+  return STAMPS.on && cells >= STAMPS.least && !(look === 'spiral' && flat < STAMPS.edgeOn);
 }
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((q) => (q + 0.5) / 16);
@@ -180,25 +180,51 @@ export function stampAt(pixels: Uint32Array, w: number, h: number, cx: number, c
   return lit;
 }
 
-/** A cache of stamps by what makes one (look, seed, size, tilt step, flatness step): at most `STAMPS.cache`, the oldest used let go first. */
-export function makeCache(): { get(look: Look, kind: Kind, seed: number, cells: number, flat: number, tilt: number): Stamp; size(): number } {
-  const kept = new Map<string, Stamp>();
+/**
+ * A cache of stamps by what makes one (look, seed, size, tilt step, flatness step): at most `STAMPS.cache`, the oldest used let go first.
+ * SPREAD OVER THE PICTURES (2026-12-25): a galaxy rolled in on wants its stamp anew at every cell it grows, and in a thick knot hundreds do at once
+ * (41 ms in one picture). After `begin` so many cells are made and no more: whoever is left keeps the stamp it has, read to its size by `stampAt`,
+ * and has its own a picture or two later; one that has none yet gets its smallest. A size far off goes before. `whole`: made now, whatever it takes.
+ */
+export function makeCache(): { begin(cells: number): void; get(look: Look, kind: Kind, seed: number, cells: number, flat: number, tilt: number, whole?: boolean): Stamp; size(): number } {
+  // (By number, and a galaxy that wants what it had last is answered at once: hundreds ask in every picture, and nothing is to be left over for the computer to clear away.)
+  const kept = new Map<number, Stamp>();
+  /** Each galaxy's last one, of whatever size, and what it is kept by. */
+  const last = new Map<number, { key: number; stamp: Stamp }>();
+  let spare = Infinity;
+  const letGo = (map: Map<number, unknown>): void => {
+    if (map.size > STAMPS.cache) map.delete(map.keys().next().value as number);
+  };
+  /** Size, tilt, flatness, look and kind in nineteen bits, under the galaxy's thirty-two. */
+  const keyOf = (look: Look, kind: Kind, seed: number, half: number, tiltStep: number, flatStep: number): number => (seed >>> 0) * 524288 + ((((half << 5) | tiltStep) << 5) | flatStep) * 16 + LOOKS.indexOf(look) * 4 + KINDS.indexOf(kind);
+  const find = (look: Look, kind: Kind, seed: number, half: number, tiltStep: number, flatStep: number): Stamp => {
+    const key = keyOf(look, kind, seed, half, tiltStep, flatStep);
+    const had = kept.get(key);
+    if (had !== undefined) kept.delete(key);
+    else spare -= costOf(half, flatStep / 20);
+    const stamp = had ?? makeStamp(look, kind, seed, half, flatStep / 20, (tiltStep * Math.PI) / 32);
+    kept.set(key, stamp);
+    letGo(kept);
+    last.delete(seed);
+    last.set(seed, { key, stamp });
+    letGo(last);
+    return stamp;
+  };
   return {
-    get(look, kind, seed, cells, flat, tilt) {
-      const half = Math.max(STAMPS.least, Math.min(STAMPS.half, Math.round(cells)));
+    begin(cells) {
+      spare = cells;
+    },
+    get(look, kind, seed, cells, flat, tilt, whole = false) {
       const tiltStep = ((Math.round((tilt * 32) / Math.PI) % 32) + 32) % 32;
       const flatStep = Math.round(flat * 20);
-      const key = `${look}|${kind}|${seed}|${half}|${tiltStep}|${flatStep}`;
-      const had = kept.get(key);
-      if (had !== undefined) {
-        kept.delete(key);
-        kept.set(key, had);
-        return had;
-      }
-      const made = makeStamp(look, kind, seed, half, flatStep / 20, (tiltStep * Math.PI) / 32);
-      kept.set(key, made);
-      if (kept.size > STAMPS.cache) kept.delete(kept.keys().next().value as string);
-      return made;
+      const half = Math.max(STAMPS.least, Math.min(STAMPS.half, Math.round(cells)));
+      const key = keyOf(look, kind, seed, half, tiltStep, flatStep);
+      const now = last.get(seed);
+      if (now?.key === key) return now.stamp;
+      if (whole || spare >= costOf(half, flat) || kept.has(key)) return find(look, kind, seed, half, tiltStep, flatStep);
+      const near = now?.stamp ?? find(look, kind, seed, STAMPS.least, tiltStep, flatStep);
+      const far = Math.max(half / near.half, near.half / half) > 1.25;
+      return far && spare + STAMPS.more >= costOf(half, flat) ? find(look, kind, seed, half, tiltStep, flatStep) : near;
     },
     size: () => kept.size,
   };

@@ -9,7 +9,7 @@ import { RISE_FROM, farEnd, outwards } from './portrait';
 import { sunRadiusOf } from './powers';
 import type { Planet } from './universe';
 import { type StarState, type Visit, num } from './state';
-import { BACK_SECONDS, ease, moonScaleOf, moonsOut, readableIn, sizeOf, starsOf, sunIn } from './whereabouts';
+import { BACK_SECONDS, ease, galaxyCamera, moonScaleOf, moonsOut, readableIn, sizeOf, starsOf, sunIn } from './whereabouts';
 
 /** TO THE HEART: how much of the view's width its black disc takes on arrival (a spiral's, HOME's: 18%; a giant's: 25%), and at the nearest. */
 const heartShare = (r: number): number => Math.min(0.25, Math.max(0.16, 0.18 + (r - 10) * 0.0125));
@@ -122,25 +122,47 @@ export function outOf(state: StarState, visit: Visit, shown: number, most: numbe
   return outwards(shown / g, ZOOM_SYSTEM, most / g);
 }
 
+/** The zoom at which the hole gone to is as far off as it is now, on the flight there. */
+function zoomFrom(state: StarState, visit: Visit, values: Values): number {
+  const [camera, heart] = [galaxyCamera(state), visit.heart ?? { x: 0, y: 0, z: 0 }];
+  const room = Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r;
+  return Math.hypot(camera.x - heart.x, camera.y - heart.y, camera.z - heart.z) / Math.max(1e-30, visitDistance(state, visit, values, room, 1));
+}
+
 /** R12: how far out the view is now: by the zoom drawn, and eased across from the last visit's through a flight (or back to the drift's loop). */
 export function outerStep(state: StarState, values: Values): number {
   const { outer, visit, portrait } = state;
   if (portrait === null) return 0;
   if (outer.visit !== visit) [outer.visit, outer.from] = [visit, outer.p];
+  // (Left before its end, such a flight's view comes the rest of the way at a gentle pace.)
+  let lag = state.rushing ? 0 : Math.max(0, (outer.lag ?? 0) - LAG_STEP);
   if (state.rushing) outer.p = 0;
   else if (visit === null) outer.p = outer.from * ease(Math.max(0, state.back / BACK_SECONDS));
   else {
     const p = visit.planet >= 0 ? 0 : outOf(state, visit, visit.shown, zoomMost(state, visit, values));
     outer.p = outer.from + (p - outer.from) * ease(visit.arrive);
+    // (THE HOLE IS FAR: the flight to it comes ten thousand million times nearer, most of the galaxy in its first second. By the time gone alone one was still outside it
+    // while standing in its heart, whose light, as wide as from outside, lay over the whole screen for four seconds: so what is drawn is no farther out than the wheel has
+    // it from there. The view itself, its roll and where it looks, goes over in the flight's own time as it did: `lag`.)
+    if (visit.heart?.truly !== undefined && visit.arrive < 1) {
+      const view = outer.p;
+      outer.p = Math.max(Math.min(p, view), Math.min(view, outOf(state, visit, zoomFrom(state, visit, values), zoomMost(state, visit, values))));
+      lag = view - outer.p;
+    }
     // (OMEGA's road: another sun followed is a little differently far out; made up over a few steps, so nothing jumps.)
     if (outer.slip !== undefined && outer.slip !== 0) {
       outer.p = Math.min(1, Math.max(0, outer.p + outer.slip));
       outer.slip = Math.abs(outer.slip) < 1e-3 ? 0 : outer.slip * 0.9;
     }
   }
-  if (outer.p <= RISE_FROM) outer.side = visit !== null && visit.pitch > 0 ? 1 : -1;
-  return outer.p;
+  outer.lag = lag;
+  if (viewOut(state) <= RISE_FROM) outer.side = visit !== null && visit.pitch > 0 ? 1 : -1;
+  return viewOut(state);
 }
+/** How far out the view is by its roll and where it looks: as far as what is drawn (`outer.p`), but on the flight to a far hole, which it follows in its own time. */
+export const viewOut = ({ outer }: Pick<StarState, 'outer'>): number => outer.p + (outer.lag ?? 0);
+/** The most of it made up in a picture once that flight is left. */
+const LAG_STEP = 0.006;
 
 /**
  * SKYLINE (R1201-40 push 3; Luke, 2026-12-01: "make it so planets have atmospheres and you can zoom up real close", and

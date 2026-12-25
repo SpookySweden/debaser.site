@@ -30,13 +30,10 @@ export type ModuleDef = {
 
 /** In the order the bar draws them, MODULOS last. Luke's choice: BEATBOX, ANIMATE and DISCOVER start off and are tagged WIP, and CREATIVE holds BEATBOX, STREAM and ANIMATE. */
 export const MODULES: readonly ModuleDef[] = [
-  // (2026-11-14) A first visit's bar is FORUM, MEDIA and STREAM only (Luke: "only on modules by default being now, forum, media,
-  // steam"); PROJECTS, READ and DOCS start off, still a tick away in MODULOS.
-  { key: 'home', label: 'PROJECTS', href: '/projects', group: 'site', startsOn: false },
-  // (2026-11-16) The three hover colours are the ones the account "Good morning" chose (read from its saved choices; Luke: "the hover
-  // colours the account 'good morning' chose": green, light blue, reddish pink), so a first visit has them and "reset everyone"
-  // (modules-slot.ts's new storage key) gives everyone the same.
-  { key: 'forum', label: 'FORUM', href: '/forum', group: 'site', startsOn: true, defaultColour: 'emerald' },
+  // (2026-12-25) A first visit's bar matches Sweden's preferences (Luke: "make my accounts 'sweden' site preferences the default now"):
+  // PROJECTS, MEDIA, DOCS, STREAM, ANIMATE and MODULOS on; FORUM off.
+  { key: 'home', label: 'PROJECTS', href: '/projects', group: 'site', startsOn: true },
+  { key: 'forum', label: 'FORUM', href: '/forum', group: 'site', startsOn: false, defaultColour: 'emerald' },
   { key: 'web', label: 'MEDIA', href: '/media', group: 'site', startsOn: true, defaultColour: 'teal' },
   // Luke's comic (SPEC-comic.md): the reader at /comic, his studio at /comic/studio. On the bar for first visits from 2026-11-20 (Q1A)
   // until 2026-11-21 (Luke: "make comic no longer always on"): an ordinary module now, off until ticked. Its colour stays.
@@ -48,13 +45,11 @@ export const MODULES: readonly ModuleDef[] = [
   { key: 'tagstation', label: 'DISCOVER', href: '/discover', group: 'site', startsOn: false, wip: true },
   // Queues of things sent to people or posted publicly (SPEC-recommendations.md, Luke 2026-11-10): off until ticked.
   { key: 'recommendations', label: 'RECOMMENDATIONS', href: '/recommendations', group: 'site', startsOn: false },
-  // Shared live documents in folders, the lore pages among them (SPEC-live-docs.md): on the bar from a first visit (Luke, 2026-11-13: "on for everyone").
-  { key: 'docs', label: 'DOCS', href: '/docs', group: 'site', startsOn: false },
+  { key: 'docs', label: 'DOCS', href: '/docs', group: 'site', startsOn: true },
   // The music maker (app/features/beatbox).
   { key: 'beatbox', label: 'BEATBOX', href: '/beatbox', group: 'creative', startsOn: false, wip: true },
   { key: 'cytube', label: 'STREAM', href: '/stream', group: 'creative', startsOn: true, defaultColour: 'rose' },
-  // The frame-by-frame animator (SPEC-animator.md).
-  { key: 'animate', label: 'ANIMATE', href: '/animate', group: 'creative', startsOn: false, wip: true },
+  { key: 'animate', label: 'ANIMATE', href: '/animate', group: 'creative', startsOn: true, wip: true },
   // League of Legends stats, scouting and advice (SPEC-leaguebot.md, Luke 2026-11-17: a top-bar key and a shelf key, 10A+B): off until
   // ticked, WIP until all three tabs are built.
   { key: 'leaguebot', label: 'LEAGUEBOT', href: '/leaguebot', group: 'site', startsOn: false, wip: true },

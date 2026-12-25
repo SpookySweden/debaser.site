@@ -36,6 +36,7 @@ fs.mkdirSync(out, { recursive: true });
 const stills = (opt.stills ?? '').split(',').filter(Boolean).map(Number), cards = [];
 const film = stills.length > 0 ? null : fs.openSync(path.join(out, `${opt.name}.rgb`), 'w');
 let [n, kept, held] = [0, 0, null];
+const JUMPS = { was: null, all: [] };
 const row = Buffer.alloc(w * h * 3);
 const frame = (keep = true) => {
   if (held !== null) g.visit.yaw = held;
@@ -60,6 +61,8 @@ const frame = (keep = true) => {
     return;
   }
   const px = p.keep();
+  // (`jumps=1`: how many cells change much from one picture to the next, and what the clouds did in those that change far more than the ones beside them.)
+  if (opt.jumps === '1') { const light = (q) => 0.3 * (q & 255) + 0.59 * ((q >>> 8) & 255) + 0.11 * ((q >>> 16) & 255); let many = 0; if (JUMPS.was) for (let i = 0; i < px.length; i += 1) many += Number(Math.abs(light(px[i]) - light(JUMPS.was[i])) > 40); JUMPS.was = px.slice(); JUMPS.all.push({ many, seen: JSON.stringify({ ...Y.NEBULAE_SEEN, why: undefined }), say: Y.SAY?.() ?? '' }); }
   for (let i = 0; i < px.length; i += 1) { row[i * 3] = px[i] & 255; row[i * 3 + 1] = (px[i] >>> 8) & 255; row[i * 3 + 2] = (px[i] >>> 16) & 255; }
   fs.writeSync(film, row);
   kept += 1;
@@ -67,7 +70,8 @@ const frame = (keep = true) => {
 for (let k = 0; k < 90; k += 1) frame(false);
 // The very clouds and suns `body.cjs` measures.
 const beside = (c, from, to) => { let best = [Infinity, -1]; g.systems.forEach((s, k) => { const off = Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z) / c.r; if (off > from && off < to && Math.abs(off - (from + to) / 2) < best[0]) best = [Math.abs(off - (from + to) / 2), k]; }); return best[1]; };
-const it = given.filter((c) => c.kind === 'lit' && c.unbent !== true).map((c) => ({ c, out: beside(c, 1.4, 3), in: beside(c, -1, 0.55), heart: Math.hypot(c.x, c.z) / c.r })).filter((q) => q.out >= 0 && q.in >= 0 && q.heart > 2.5).sort((a, b) => b.c.r * (b.c.strength ?? 1) - a.c.r * (a.c.strength ?? 1))[Number(opt.nth ?? 0)];
+// (From outside the galaxy HEARTH's disc stands for the clouds, so `given` is empty there since 2026-12-25; `pick=new` has no need of it.)
+const it = opt.pick === 'new' ? {} : given.filter((c) => c.kind === 'lit' && c.unbent !== true).map((c) => ({ c, out: beside(c, 1.4, 3), in: beside(c, -1, 0.55), heart: Math.hypot(c.x, c.z) / c.r })).filter((q) => q.out >= 0 && q.in >= 0 && q.heart > 2.5).sort((a, b) => b.c.r * (b.c.strength ?? 1) - a.c.r * (a.c.strength ?? 1))[Number(opt.nth ?? 0)];
 // (`pick=new`: one of the NEW clouds, worked out from the galaxy alone, so it is the same star whichever clouds are drawn: the greatest with a sun well inside it, away from the heart.)
 if (opt.pick === 'new') {
   const all = require('../NEBULAE/fly.cjs').clouds(p)(Number(opt.minute ?? 24) / 60).filter((n) => n.kind === (opt.kind ?? 'birth')).map((n) => ({ x: n.x, y: n.y, z: n.z, r: n.size, seed: n.seed }));
@@ -98,6 +102,7 @@ for (const star of (opt.stars ?? 'in,out').split(',')) {
   held = null;
 }
 fs.closeSync(film);
+JUMPS.all.forEach((q, k) => { const a = JUMPS.all[k - 1]?.many ?? 0, b = JUMPS.all[k + 1]?.many ?? 0; if (q.many > 300 && q.many > 1.6 * (1 + (a + b) / 2)) console.log(`JUMP ${opt.name} picture ${k} (${(k / 30).toFixed(2)} s): ${a} ${q.many} ${b} | ${q.seen} | ${q.say} || BEFORE ${JUMPS.all[k - 1]?.seen}`); });
 fs.writeFileSync(path.join(out, `${opt.name}.film.json`), JSON.stringify({ w, h, kept }));
 console.log(`${opt.name}: ${kept} pictures of ${w} x ${h}`);
 process.exit(0);

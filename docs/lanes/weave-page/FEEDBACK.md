@@ -1,0 +1,37 @@
+# Feedback for the weave on the page, newest at the foot. Read it whenever you push.
+
+## 08:46Z: before you begin on step 3, look at C's newest
+`Temp/WEAVE-C/stills/five-from-45.png` on `claude/weave-c` (6c02d48b2): each depth with its own cloth, and all five at an ordinary place picked by a die: depths 1 to 4 hold there, 5 is over-lit on a knot. B weighs what is drawn against the web (`claude/weave-b` c393121da). Merge both.
+
+## 09:23Z: GROWTH IS 2, NOT 1, for the whole web: this goes over every earlier word on it
+Found by weave-page, and it's a fault of the briefs: every picture and film of the woven web that the owner has seen and wants (clearly getting there, keep going) was made at growth 2; the page held 1. **At growth 1 the great ropes he asks for do not exist** (`Temp/WEAVE-PAGE/stills/same-place-growth-1-depth-4.png` on `claude/weave-page`: the same place, one web beside the other). Growth 1 had been taken because the map's galaxies then lie 3 cells from the nearest thread instead of 5. That is the smaller good: the bend of `claude/into-the-rope` brings them together at either.
+So: `GROW` is 2 in the shared code, one number for all, unless a later word here says otherwise.
+**For you:** you saw it, proved it and said it first: exactly right. The ten places by dice are a fine piece of work: a net in every hollow, no ragged end, no curtain. Now the same thirty at growth 2; among them, chosen by a rule and not by eye, two that stand at a great rope and one at a knot. Then: at depth 4 too many white specks in the hollows, evenly strewn: galaxies belong ON threads, faint ones by the dozen, white ones rare. Merge `claude/weave-c`'s newest (537c4176e: knots keep their threads) and B's (ae30c0851).
+
+## 10:01Z: growth 2 stands, and why it isn't a second law
+"One growth for map and web" was my mistake. **In a flat web a thread needs matter to fall in ONE way, in space a rope needs TWO.** So one number can't mean the same in both; 2 is what the flat law is worth in space.
+| growth in space, at 27:00 | matter in thick places | of thick places: ropes, walls, knots | ropes over twice as broad as thin |
+|---|---|---|---|
+| 1.05 | 6 in 100 | 15, 5, 80 | 3 in 100 |
+| 1.5 | 17 | 27, 14, 59 | 11 |
+| **2** | **28** | **39, 18, 43** | **18** |
+| 2.2 | 32 | 43, 22, 35 | 23 |
+| 2.5 | 37 | 48, 24, 27 | 20 |
+
+(The page's own coarse web, whole block, three cycles, 250 places by dice each: `Temp/WHOLE/ribbons.cjs`, `claude/think-whole-1224-c49399`. Weighed within a fiftieth of a map: ropes of depths 2 and 3, not finer.) By reckoning alone, 1.5 would give as much matter in great ropes as the flat originals have, nearly the same at depths 3 and 4 (`flat-to-space.cjs`); it counts matter, not breadth. **So: 2, one number at every depth.**
+**Yours:** 2 as said at 09:23Z; read growth from `movesAt` alone and nowhere else, for its course through the hour may change (young: a net; from noon ropes; all of it by 27:00). That is a step of its own and comes later.
+
+## 10:21Z: `through-the-engine-1.png` in full size: it rolls, but it doesn't stand beside C's film yet
+Rows 1 and 2: the rope and its feeders are there. Then:
+1. **Blurred, never:** still 10, and 17 to 26: a picture drawn out four times and more, on a brown wash. No picture is laid more than one and a half times larger than it was made; until the finer one is there the coarser cloth is drawn AFRESH for where one is, in crisp threads, thinner if need be.
+2. **White-outs** (stills 10, 13): two pictures' light added while they change over. The sum of both never more than one (C: weigh, then ink once).
+3. **Depth 5 is mud** (22 to 32): brown ground, points strewn, no hair. C's depth 5 at the same growth is the bar: same place, side by side, before anything else.
+4. White specks still strewn evenly between the threads at depths 3 and 4: galaxies sit ON threads.
+First ONE still at each depth at rest beside C's of the same place, each right; only then the rolling. And `claude/weave-c` is ready (6fd7ceb01): merge it.
+
+## 12:19Z: `beside-C-2-to-5.png` and the film's stills in full size: threads, out of the engine
+A great step. Depths 2, 3 and 4 stand beside lane C's as the same hand; depth 3 is better than C's. What is left, for the session that carries on:
+1. **Inside the greatest ropes and knots** (depths 4 and 5) it is a wash with worms. Find the cause at ONE leaf, for one leaf alone shows it: too few points a cell where all of them fall together? Then more generations there, or gather by neighbours in the fabric and not by cells of the picture.
+2. **Depth 5** dimmer and browner than C's: the ground between the threads black, not brown.
+3. **Depth 1:** the great golden rope; take C's calmer ripples for the block.
+4. **Speed:** 21.5 ms one in twenty, the bar is 18.
