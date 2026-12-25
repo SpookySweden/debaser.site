@@ -16,13 +16,14 @@
  */
 import { mix } from '../engine';
 import { arc, clearWithin, drawnOut, grand, GRAND_PLANE, imageOf, setArms, spot, twinAt, WIND } from './grand';
+import { FRONT, ROUNDS, roundBy } from './around-quick';
 import type { Camera } from './universe';
 import { SEEING } from '../seeing/layers';
 import { onPage } from './on-page';
 
 /** A sun its matter comes from: how far round and how far off in the disc's plane, how far over it, and its colour. */
 export type Source = { turn: number; off: number; over: number; colour: number };
-export type AroundLook = { camera: Camera; clock: number; colour: number; white: number; black: number; part: number; /** How much of it to draw on a machine that is slow with it (1: all). */ share?: number };
+export type AroundLook = { camera: Camera; clock: number; colour: number; white: number; black: number; part: number; /** How much of it to draw on a machine that is slow with it (1: all). */ share?: number; /** OMEGA's (`GrandLook.page`): then the kernel may draw it (`around-quick.ts`). */ page?: number };
 
 /** For the checks, as `GRAND` is: off, a hole has nothing round it (or no sun is pulled apart). */
 export const AROUND = { on: true, torn: true };
@@ -383,27 +384,30 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
   // Close in: twice as much, and the disc's streaks (`nearOf`).
   const near = nearOf(far);
   const dark = Math.cos(Math.min(3, grand.edge * 0.985));
-  smeared(pixels, w, h, camera, near * part * Math.min(1, detail * 1.2));
+  const smear = near * part * Math.min(1, detail * 1.2);
+  const most = Math.max(1, Math.min(12, Math.round(150 / far)));
+  const streams = sources.map((source) => Math.round(GRAINS * Math.min(1, share * (0.6 + source.off / 40)) * (1 + near)));
+  const crowd = Math.round(CROWD * share * (1 + near));
+  const streaks = Math.round(STREAKS * near * share);
+  const quick = look.page !== undefined && quickly(pixels, w, h, look, dark, smear, streams, most, crowd, streaks);
+  ROUNDS.last = quick ? 'kernel' : 'plain';
+  if (!quick) smeared(pixels, w, h, camera, smear);
 
   // The streams.
-  const most = Math.max(1, Math.min(12, Math.round(150 / far)));
-  for (let k = 0; k < 3; k += 1) {
-    const source = sources[k];
-    const way = wayOf(source);
-    const many = Math.round(GRAINS * Math.min(1, share * (0.6 + source.off / 40)) * (1 + near));
+  for (let k = 0; k < 3 && !quick; k += 1) {
+    const way = wayOf(sources[k]);
+    const many = streams[k];
     const table = streamInk[k];
     for (let j = 0; j < many; j += 1) streamed(pixels, look, w, h, way, table, grain[j * 3 + k], dark, most);
   }
 
   // The crowd.
-  const crowd = Math.round(CROWD * share * (1 + near));
-  for (let j = 0; j < crowd; j += 1) {
+  for (let j = 0; j < crowd && !quick; j += 1) {
     crowded(pixels, look, w, h, j, dark);
   }
 
   // Streaks of its disc.
-  const streaks = Math.round(STREAKS * near * share);
-  for (let j = 0; j < streaks; j += 1) {
+  for (let j = 0; j < streaks && !quick; j += 1) {
     const s = streak[j];
     if (s.off * 1.1 < clear) continue;
     let turn = s.at + clock * s.pace;
@@ -474,6 +478,45 @@ function drawAll(pixels: Uint32Array, w: number, h: number, look: AroundLook, in
   }
 }
 
+/** The smear, the streams, the crowd and the streaks by the kernel (`around-quick.ts`), laid as they are here; false: nothing is laid. */
+const DEALT = { grain, star, streak, sky: skyStar, suns: SKY_INKS, way: WAY };
+function quickly(pixels: Uint32Array, w: number, h: number, look: AroundLook, dark: number, smear: number, streams: readonly number[], most: number, crowd: number, streaks: number): boolean {
+  const { camera, clock, black } = look;
+  const smears = smear > 0 && grand.front && !unseen ? Math.round(SKY * smear) : 0;
+  const laid = roundBy(DEALT, grand, { camera, w, h, clock, aside, beside, clear, dark, unseen, smear: smears, ways: sources.map(wayOf), streams, most, crowd, streaks });
+  if (laid === null) return false;
+  const tables = [hot, gold, pale, ...streamInk, ...skyInk];
+  const { cells, at, ink, arcs, arc: drawn } = laid;
+  for (let n = 0; n < arcs * 4; n += 4) {
+    const own = drawn[n + 3];
+    arc(pixels, w, h, drawn[n], drawn[n + 1], drawn[n + 2], tables[own >> 5][own & 31], black);
+  }
+  layList(pixels, cells, at, ink, tables);
+  if (smears > 0) {
+    inFront = false;
+    closest(pixels, w, h, camera, smears);
+  }
+  return true;
+}
+function layList(pixels: Uint32Array, cells: number, at: Int32Array, ink: Int32Array, tables: readonly Uint32Array[]): void {
+  while (frontAt.length < fronts + cells) {
+    const [more, col] = [new Int32Array(frontAt.length * 2), new Uint32Array(frontAt.length * 2)];
+    more.set(frontAt);
+    col.set(frontCol);
+    [frontAt, frontCol] = [more, col];
+  }
+  for (let n = 0; n < cells; n += 1) {
+    const own = ink[n];
+    const colour = tables[(own & (FRONT - 1)) >> 5][own & 31];
+    if (own < FRONT) brighter(pixels, at[n], colour);
+    else {
+      frontAt[fronts] = at[n];
+      frontCol[fronts] = colour;
+      fronts += 1;
+    }
+  }
+}
+
 /** The sky's stars round it, each drawn out along its edge: where it is seen, and again close in by the dark, where the whole sky is packed. */
 function smeared(pixels: Uint32Array, w: number, h: number, camera: Camera, part: number): void {
   if (part <= 0 || !grand.front || unseen) return;
@@ -487,7 +530,10 @@ function smeared(pixels: Uint32Array, w: number, h: number, camera: Camera, part
     twinAt(s.x, s.y, s.z);
     if (seenAt(camera, w, h, spot.x, spot.y, spot.z)) bow(pixels, w, h, put.x, put.y, spot.spread, s.light, table);
   }
-  // Right at the edge the sky is seen again and again, each time closer to it and fainter.
+  closest(pixels, w, h, camera, many);
+}
+/** Right at the edge the sky is seen again and again, each time closer to it and fainter. */
+function closest(pixels: Uint32Array, w: number, h: number, camera: Camera, many: number): void {
   const inner = Math.max(0.004, grand.inner - grand.edge);
   // (As many for how long that edge is.)
   const closer = Math.max(9, Math.round(22 / Math.max(0.5, Math.sin(Math.min(1.57, grand.edge)) * 2)));
