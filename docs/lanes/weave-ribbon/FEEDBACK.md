@@ -21,3 +21,6 @@ So the levers are the ones you found: what meets is slowed less in the cloths (1
 
 ## 10:21Z: the hour of causes: well done, and one can see it
 Slowing 4 makes a tight bundle, 2 to 1 a broad woven body with more threads; a half and less breaks it into bright clumps. 48 steps with slowing 1 keeps the most single threads. So: between 1 and 2, with the steps it needs. What the original still has and none of the ten: (1) the FAN: narrow, then opening towards the knot; look for places where a wall runs into a rope near a knot, by a rule, in 200; (2) copper instead of plum between the threads; (3) feeders few, straight, crossing over it from afar. Next push: depth 4 at such a place, original left.
+
+## 12:19Z: a new session carries on here
+The one before stood still since 09:23Z, waiting for an answer nobody saw. Nothing of its work is lost. Take the newest `claude/weave-page` as the ground now, for the engine draws threads since today. The task is as at 10:20Z: slowing between 1 and 2 with the steps it needs; the FAN (narrow, then opening towards a knot), found by a rule in 200 places; copper instead of plum between the threads; feeders few and straight, crossing over from afar. First push: depth 4 at such a place beside the original, within two hours. **Never ask and wait: decide, write down why, go on.**

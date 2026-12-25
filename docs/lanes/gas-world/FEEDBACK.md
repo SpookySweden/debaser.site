@@ -16,3 +16,11 @@ Towers at both sides, light and own shadow, a deck far below: that's the way tha
 3. The great storm one could see from outside must be found from inside: a wall of it on the horizon when one goes down beside it.
 4. The ring itself is still missing on the whole ball.
 5. Times early: the towers at 600 x 323.
+
+## 10:42Z: looked at bench-1 and bench-4 of f2457e273 in full size
+A great step: one world from the ball to the deep, and the towers are clouds now. Left, in this order:
+1. **The ring ends in blocks** where the ball's shadow cuts it, and its shadow on the ball is a row of blocks. Both by the cell, with the sun's width for a soft edge.
+2. **Over a belt's edge** it looks like crusted ground: hard little ridges, evenly strewn. From there one should see decks: broad calm sheets, a few tall heads casting long shadows, the belt's edge as a step down.
+3. The swirls on a near tower look painted on. A cloud's folds are its own bumps, smaller towards its edge.
+4. The world keeps its own colour through the switch: say in the report by what cause today's green one is brown now, or keep it green.
+5. Speed: one in twenty under 18 at 600 x 323 while rolling from 0.04 to 0.01.
