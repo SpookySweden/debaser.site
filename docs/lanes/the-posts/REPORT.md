@@ -2,7 +2,7 @@
 
 `POSTS.on` is **off**. NATURAL only: in the other ways of seeing the map stays away for now.
 **Look at first:** `posts-film.mp4` (30 s, one galaxy, straight out of the engine), then `POSTS-STILL-1` to `-4`, and `POSTS-DOTTED.png`: the same way in a galaxy that is nearly all single suns. `POSTS-ON-THE-PAGE.png` is the real page on its own brown, words in its own type (taken before DOTS AND GLOW came in: the disc has more suns now).
-DOTS AND GLOW (`claude/dots-glow-edge-held`, its switch on) is merged in.
+DOTS AND GLOW (`claude/dots-glow-edge-held`, its switch on) is merged in. So is its newest state (the dead suns' sparks): after that this lane's proofs, `verify` and five older checks (`omega-glow`, `-hearth`, `-hearth-ways`, `-hole-far`, `-mark-live`) ran again, all ok; the film, the times and `-rolls` are from just before it. `main` can be joined without a conflict.
 
 ## What is not right
 1. **Rolling costs too much.** Up to 1.4 times `main`'s middle picture, up to 1.5 for one in twenty (table below): some 5 to 6 ms a picture instead of 4 to 5. At rest it is mostly cheaper than `main`. The first numbers I gave (nothing over 1.05 in
