@@ -139,7 +139,7 @@ const WAYS = 6 * SIDE * SIDE;
  * of every size, and an eye makes out those that are as wide as this from where it is), and how much flatter than wide they lie, as all the disc's gas does; how the sum becomes light. `most`: of the light of its
  * suns too close together to tell apart, so little, and only where they are thickest: the band is points. (Smooth light was a brown smoke before one.)
  */
-const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 48, fold: 0.9, flat: 2.2, gain: 2, bend: 3.4, most: 38, heart: 190 };
+const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 48, fold: 0.9, flat: 2.2, gain: 2, bend: 3.4, most: 38, heart: 95 };
 /** So many lines of sight a picture while it is being made. */
 const A_PICTURE = 700;
 /** ...and so many rows of the stirred block. */
@@ -452,14 +452,17 @@ function softened(dust: Dust): void {
 const HIGH = 0.036;
 const ON = 0.62;
 /** So many places on a stretch of a line of sight: from outside; and near and inside, where it runs long through lane after lane and each place stands for a good way: there the softer tables are read (by the sharp one the lanes' edges came out as rows of scallops and beads). */
-const ROUNDS = { out: 8, within: 12 };
+const ROUNDS = { out: 5, within: 10 };
+/** Two corners whose light is this near alike (in steps of the eye's) have nothing between them. */
+const ALIKE = 0.22;
+let between = new Float32Array(0);
 const INSIDE_SOFT = 4;
 /** So many heights over its plane the sheet is done. */
 const DEEP = 2.6;
 /** From so far out (in its own reach) its lanes are read at every fourth cell; nearer, and inside it, all is smooth: every eighth. */
 export const FINE = 1.1;
 /** So many steps of light are the brightest dust in view; and so many times at the most the eye opens to it. */
-const PLAIN = 3.2;
+const PLAIN = 2.8;
 const DARK = 60;
 /** For a check: what the last picture's dust was worked from. */
 export const DUST_TOLD = { open: 1, asked: 0, away: 0, far: 0, first: 0, high: 0, gear: 0, much: 0, sum: 0, fine: false };
@@ -522,22 +525,22 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
     return sum * step * b;
   };
   let told = 0, most = 0;
-  for (let ty = 0, n = 0; ty < down; ty += 1) {
-    const upward = (h / 2 - ty * tile) / camera.focal;
-    for (let tx = 0; tx < across; tx += 1, n += 1) {
+  /** What an eye makes of the light along the line through a corner of the tiles. */
+  const seenAt = (tx: number, ty: number): number => {
+      const upward = (h / 2 - ty * tile) / camera.focal;
       const right = (tx * tile - w / 2) / camera.focal;
       const l = 1 / Math.sqrt(1 + upward * upward + right * right);
       const dx = (camera.fx + camera.rx * right + camera.ux * upward) * l, dy = (camera.fy + camera.ry * right + camera.uy * upward) * l, dz = (camera.fz + camera.rz * right + camera.uz * upward) * l;
       const near = dx * sx + dy * sy + dz * sz;
       const b2 = Math.max(1e-6, away2 - near * near);
-      if (b2 > far2 || (near < 0 && away2 > far2)) continue;
+      if (b2 > far2 || (near < 0 && away2 > far2)) return 0;
       const tilt = dx * nx + dy * ny + dz * nz;
       // Where the line lies in the sheet, solved: its height over the plane is under DEEP heights where (high + t tilt)^2 < edge2 (t^2 - 2 t near + away2). Between the two places, when it goes
       // through steeply; before the first and after the second, when it runs along. (Places strewn over the whole line missed the thin sheet, and drew round rings about the sun.)
       const b = Math.sqrt(b2 + core);
       const out = Math.sqrt(far2 - b2);
       const begin = Math.max(0, near - out), end = near + out;
-      if (end <= begin) continue;
+      if (end <= begin) return 0;
       const qa = tilt * tilt - edge2, qb = high * tilt + edge2 * near, qc = high * high - edge2 * away2;
       const root2 = qb * qb - qa * qc;
       let light = 0;
@@ -564,15 +567,26 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
         // (One of the two is on the line's other half, behind the sun's side of it: then there is one stretch only.)
         else light = along(dx, dy, dz, near, b, begin, Math.min(end, two)) + along(dx, dy, dz, near, b, Math.max(begin, one), end);
       }
-      if (light <= 0) continue;
       // (An eye tells shares of light, not amounts: ten times as much is a step more.)
-      const lit = Math.log(1 + light * eye);
+      return light <= 0 ? 0 : Math.log(1 + light * eye);
+  };
+  // (From outside every second corner first; one between is their middle where they are about alike, and worked out by itself only where the light changes: at the lanes' edges.)
+  if (between.length < across * down) between = new Float32Array(across * down);
+  const every = sheet === fine ? 2 : 1;
+  for (let ty = 0; ty < down; ty += every) for (let tx = 0; tx < across; tx += every) between[ty * across + tx] = seenAt(tx, ty);
+  if (every === 2) for (let ty = 0; ty < down; ty += 1) for (let tx = (ty & 1) === 1 ? 0 : 1; tx < across; tx += (ty & 1) === 1 ? 1 : 2) {
+    const x0 = tx - (tx & 1), y0 = ty - (ty & 1), x1 = Math.min(across - 1 - ((across - 1) & 1), x0 + 2 * (tx & 1)), y1 = Math.min(down - 1 - ((down - 1) & 1), y0 + 2 * (ty & 1));
+    const p = between[y0 * across + x0], q = between[y0 * across + x1], r = between[y1 * across + x0], s = between[y1 * across + x1];
+    between[ty * across + tx] = Math.max(p, q, r, s) - Math.min(p, q, r, s) < ALIKE ? (p + q + r + s) / 4 : seenAt(tx, ty);
+  }
+  for (let n = 0; n < across * down; n += 1) {
+      const lit = between[n];
+      if (lit <= 0) continue;
       told += lit;
       if (lit > most) most = lit;
       red[n] += lit * ir;
       green[n] += lit * ig;
       blue[n] += lit * ib;
-    }
   }
   // (In the dark between the lanes the eye opens to what little there is; not farther than an eye can.)
   if (most > 0) dust.open *= Math.exp(Math.max(-0.05, Math.min(0.05, Math.log(Math.max(1, Math.min(DARK, dust.open * (Math.exp(PLAIN) - 1) / Math.max(1e-6, Math.exp(most) - 1))) / dust.open))));

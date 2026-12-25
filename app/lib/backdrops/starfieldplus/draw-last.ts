@@ -99,7 +99,7 @@ export function drawLast(f: DrawBodies): void {
       const coarse = (kept.coarse = faintSheet(kept.coarse, w, h, 8));
       const old = state.age ?? 0;
       // (The heart's gold: an old sun's own colour, of the dyes there are; its suns between that and red.)
-      const gold = mix(mix(dye(palette, 'tangerine'), dye(palette, 'vellum'), 0.45), dye(palette, 'daffodil'), 0.22);
+      const gold = mix(dye(palette, 'tangerine'), dye(palette, 'vellum'), 0.42);
       const warm = mix(gold, sunColour(0.2, 0.2), 0.3);
       if (NEAR_WAYS.band && state.portrait.skyField !== undefined && state.age !== undefined) {
         // (Behind the clouds before it: their dust hides it, as it hides any light.)
