@@ -40,10 +40,14 @@ export const SHELVES: ShelfInfo[] = [
 ];
 
 /** The shelves that are built. The NEW PROJECT form lists only these, so nothing is promised early. */
-export const WORKING_SHELVES: ShelfId[] = ['concepts', 'notes', 'links', 'board', 'timeline', 'gallery', 'people'];
+export const WORKING_SHELVES: ShelfId[] = ['concepts', 'music', 'notes', 'links', 'board', 'timeline', 'gallery', 'people'];
 
 /** The shelves whose rows are pictures. */
 export const PICTURE_SHELVES: ShelfId[] = ['concepts', 'gallery'];
+
+/** What a song on the MUSIC shelf is; kept in the row's words. */
+export const SONG_KINDS = ['SCORE', 'ROUGH MIX'] as const;
+export type SongKind = (typeof SONG_KINDS)[number];
 
 export function shelfInfo(id: ShelfId): ShelfInfo {
   return SHELVES.find((shelf) => shelf.id === id) as ShelfInfo;
@@ -193,6 +197,14 @@ export function cleanItem(shelf: ShelfId, input: ItemInput): Checked<ItemInput> 
     const title = oneLine(input.title);
     if (title.length > LIMITS.title) return no(`A CAPTION IS ${LIMITS.title} LETTERS AT MOST.`);
     return { ok: true, value: { title, body: '', url: '' } };
+  }
+  if (shelf === 'music') {
+    const title = oneLine(input.title);
+    const body = oneLine(input.body);
+    if (title.length === 0) return no('GIVE IT A TITLE.');
+    if (title.length > LIMITS.title) return no(`A TITLE IS ${LIMITS.title} LETTERS AT MOST.`);
+    if (!(SONG_KINDS as readonly string[]).includes(body)) return no('SAY WHETHER IT IS SCORE OR A ROUGH MIX.');
+    return { ok: true, value: { title, body, url: '' } };
   }
   if (shelf === 'links') {
     const url = webAddress(input.url);

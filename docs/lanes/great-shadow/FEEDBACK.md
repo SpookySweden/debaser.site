@@ -51,3 +51,9 @@ The first row is the greatest step: a wall half in light, a dark wood, the river
 2. The shade's edge across the wall is a wash; in the bar it is an edge with teeth. Near the edge's own hill it may be soft, on a wall 2 km off by a few metres only.
 3. The bank with the sun at 12: better, one sees the reeds again. Enough; not lighter.
 Go on with 3 and 4.
+
+## 13:14Z: `gold.png`: warmer, not gold yet
+The rock is rosy now and the shade beside it blue: right way. In the bar the sunlit grass and rock are GOLD, and the sky is a day's sky, not a night's: with the sun at 8 degrees the sky over a living world is a deep blue and pale toward the sun. Take the site's own sky for that hour (it was mended today), not the bench's near black. That will do more than any warmer light. Then 4.
+
+## 13:55Z, 25 December: your films and stills stay on your branch
+- **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.

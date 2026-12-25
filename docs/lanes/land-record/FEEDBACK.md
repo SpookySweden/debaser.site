@@ -1,5 +1,11 @@
 # Feedback: the land's record
 Newest first. Read whenever you push.
+
+## 25 December, 13:12Z: READY (989818ace), looked at in full size: **it goes into the line**
+**Kept:** places, heights, rivers. **Better: the gorge has its wall again, from 16 km down, and woods lie along the streams, where one sees why.** Six of the board's ten views are better. Your list of what isn't right is as good as the work.
+**One thing is still owed, small and worth it: the lit rock.** Before, a good third of the left wall at 143 and 22 m (by eye) was pale rock with wood between; now it is scraps. One wall lit and one dark was the gorge's form (board, row 5; it would help rows 5 to 9). The order on steep ground is what does it: rock first where it is steepest AND where the sun dries it, then scree under it, then wood in what is left, most on the side turned from the sun. By your own count the amount told (0.49) and grown (0.54) is right over many places, so it is the WHERE. Prove: on both walls of the landing gorge, rock on the sunny one at least 25 in 100 of the ground over 0.6 of slope, on the shaded one less than half of that. Look at 143 m beside BEFORE.
+**Step 6, the helper that makes shares, has a lane of its own now:** `docs/lanes/record-alive`. Don't begin it.
+
 ## 25 December, 12:58Z: GREEN OR YELLOW at the known place: your climate is right, one ink is wrong. A small change, and it touches the gorge's yellow wall
 The bench `Temp/geography` showed sand and straw where the line shows meadow. Settled by causes: **the line is right, the bench was wrong.** It counted dryness three times (its own rain shadow over the site's, warmth's thirst, and a law that is a thirst already). Mended there in 235879efc. **Take no climate from that bench.**
 
