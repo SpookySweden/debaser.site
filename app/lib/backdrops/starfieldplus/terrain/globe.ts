@@ -45,10 +45,10 @@ import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, 
 import { restStep, twoLit, type Rest } from './rest';
 import { HIGH_AIR, HIGH_FROM, type HighAir, highAirOf, highAt, waysSteps } from './overhead';
 import { ozoneOf } from './ozone';
-import { EVENING, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litSome, nearRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
+import { EVENING, SECOND_SKY, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litSome, nearRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
 import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, lowBy, toneBy, toneNear, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
-import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
+import { LIGHTS, LIT, SIDES, TWO_INK, beforeTwo, bothHigh, bothInk, bothLit, bothStrong, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, shadedSide, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
 import { LAND } from '../../fly-the-land';
 import { GROWN as BEDS } from './grown/bedded';
@@ -1765,9 +1765,12 @@ function glintTwo(hx: number, hy: number, hz: number, dx: number, dy: number, dz
   const mu = secondHigh(hx, hy, hz);
   if (mu <= 0) return 0;
   // (Half the way between the eye and the sun, less the eye's own way: |L - d|^2 = 2 - 2 L.d.)
-  const n = Math.sqrt(Math.max(1e-9, 2 - 2 * secondHigh(dx, dy, dz)));
-  const thin = (mu - (hx * dx + hy * dy + hz * dz)) / n;
-  const gl = thin > GLINT_NONE ? GLINT_MOST * Math.exp((thin - 1) * GLINT_THIN) * secondLit() : 0;
+  const half = mu - (hx * dx + hy * dy + hz * dz);
+  const far = Math.max(1e-9, 2 - 2 * secondHigh(dx, dy, dz));
+  // (Most of a sea has none: told without the root, squared.)
+  if (half <= 0 || half * half <= GLINT_NONE * GLINT_NONE * far) return 0;
+  const thin = half / Math.sqrt(far);
+  const gl = GLINT_MOST * Math.exp((thin - 1) * GLINT_THIN) * secondLit();
   return gl < GLINT_LEAST * 0.5 ? 0 : gl;
 }
 function anyCloud(g: Weather): boolean {
@@ -2104,8 +2107,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const Lx = v.lx / ll;
   const Ly = v.ly / ll;
   const Lz = v.lz / ll;
-  // SECOND SUNS: its other sun too, where its ground is drawn the readable way.
-  const second = read && v.second !== undefined && twoLit(v.second) ? { ...v.second, lit1: eyeOf(v.second.lit1), lit2: eyeOf(v.second.lit2) } : undefined;
+  // SECOND SUNS: its other sun too, where its ground is drawn the readable way, and on visitors' own by `SECOND_SKY` (without it a second sun lights neither their land nor their sky).
+  const second = (read || SECOND_SKY.on) && v.second !== undefined && twoLit(v.second) ? { ...v.second, lit1: eyeOf(v.second.lit1), lit2: eyeOf(v.second.lit2) } : undefined;
   const two = second !== undefined;
   if (second !== undefined) twoFrame(M, [Lx, Ly, Lz], second, v.sun, v.inks === undefined);
   // The sun in the planet's frame.
@@ -2206,21 +2209,28 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     ofTwo = by2 / (by2 + second.lit1 * (0.05 * up1 + lightAt(air, mu1)) + 0.02);
     const high2 = second.lit2 * (0.05 * up2 + highLight(mu2));
     twoSky = up2;
-    skyTop = mix(skyTop, skyInTwo(highInk(mu2), up2), high2 / (high2 + second.lit1 * (0.05 * up1 + highLight(mu1)) + 0.02));
+    skyTop = bothInk(skyTop, second.lit1 * (0.05 * up1 + highLight(mu1)), skyInTwo(highInk(mu2), up2), high2);
   }
   // (SURFACE SKY: by night the sky takes the colour of what lights it: a moon's, a galaxy heart's.)
   if (covered && deepNight > 0 && COVER.tint !== 0) skyTop = mix(skyTop, COVER.tint, Math.min(0.35, COVER.scatter * 4) * deepNight);
   // (And its low sky, which the far ground goes off into, is this world's own air's colour, as bright as it was: a cold world's teal, not a grey.)
-  let airHue = air.sky[airBin(mu1)];
+  // (Under the evening's sky it goes from the one height's to the next: a bin at a time, a sun going down turned the whole low sky from violet to orange from one picture to the next.)
+  const skyHue = (mu: number): number => {
+    if (!covered || !EVENING.on || !SECOND_SKY.on) return air.sky[airBin(mu)];
+    const k = Math.min(AIR_BINS - 1, Math.max(0, ((mu - AIR_LOW) / (1 - AIR_LOW)) * (AIR_BINS - 1))), n = Math.min(AIR_BINS - 2, k | 0);
+    return mix(air.sky[n], air.sky[n + 1], k - n);
+  };
+  let airHue = skyHue(mu1);
   const lowOf = (mu: number, own: number): number => {
     const plain = mix(mix(mix(airAt(air, mu), own, 0.6), white, 0.4), mix(air.night, air.sky[AIR_BINS - 1], 0.6), deepNight);
     return mix(plain, asBright(own, plain), 0.4 * Math.min(1, Math.max(0, mu * 4)));
   };
   let skyLow = skyIn > 0 ? lowOf(mu1, airHue) : 0;
   if (second !== undefined && skyIn > 0) {
-    const hue2 = air.sky[airBin(mu2)];
-    skyLow = mix(skyLow, skyInTwo(lowOf(mu2, hue2), twoSky), ofTwo);
-    airHue = mix(airHue, skyInTwo(hue2, twoSky), ofTwo);
+    const hue2 = skyHue(mu2);
+    const [low1, low2] = [second.lit1 * (0.05 * Math.min(1, Math.max(0, (mu1 + 0.25) / 0.3)) + lightAt(air, mu1)), second.lit2 * (0.05 * twoSky + lightAt(air, mu2))];
+    skyLow = bothInk(skyLow, low1, skyInTwo(lowOf(mu2, hue2), twoSky), low2);
+    airHue = bothInk(airHue, low1, skyInTwo(hue2, twoSky), low2);
   }
   // (SURFACE SKY: the night sky's own light by what bears on it: thin air near black, deep air blue-black; a moon, a heart,
   // an aurora lift it.)
@@ -2230,12 +2240,12 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (Before it has set as well as after, or it would set with a flash.)
   const duskAt = (mu: number): number => (!covered || mu <= -duskEnd ? 0 : mu >= 0 ? 0.5 : 0.5 * (1 + mu / duskEnd) * (1 + mu / duskEnd));
   const dayAt = (mu: number): number => Math.max(lightAt(air, mu), duskAt(mu));
-  const dayLit = second === undefined ? dayAt(mu1) : Math.max(dayAt(mu1) * second.lit1, dayAt(mu2) * second.lit2);
+  const dayLit = second === undefined ? dayAt(mu1) : bothStrong(dayAt(mu1) * second.lit1, dayAt(mu2) * second.lit2);
   const skyLit = skyIn > 0 ? nightLift + (1 - nightLift) * dayLit : 0;
   // (OVERHEAD: ...and how much more of the day there is up there than down here, at 25 degrees nothing: the sky's strength straight overhead, and against what is behind it.)
   const highDay = (mu: number): number => (mu >= HIGH_FROM ? dayAt(mu) : dayAt(HIGH_FROM) * highEye(mu));
   // (Never less than there was: from about 8 degrees under what is left of the old dusk stands for the light scattered twice, which this law leaves out.)
-  const highMore = !highOn || muCam >= HIGH_FROM ? 0 : 0.55 * Math.max(0, (second === undefined ? highDay(mu1) : Math.max(highDay(mu1) * second.lit1, highDay(mu2) * second.lit2)) - dayLit);
+  const highMore = !highOn || muCam >= HIGH_FROM ? 0 : 0.55 * Math.max(0, (second === undefined ? highDay(mu1) : bothStrong(highDay(mu1) * second.lit1, highDay(mu2) * second.lit2)) - dayLit);
   const highLit = (1 - nightLift) * highMore;
   // (Its finer tones come in a block at a time, over four degrees: all at once the whole sky changed its grain in one picture. And go out again so, from 8 degrees under to 12: the night is as it was.)
   const fine = highOn && muCam < HIGH_FROM ? Math.max(0, Math.min(1, (HIGH_FROM - muCam) / 0.07, (muCam + 0.208) / 0.07)) : 0;
@@ -2274,6 +2284,23 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     glintSoft = mix(glint, pal[BIOME.SEA * TONES + 3], 0.45);
     glintFaint = mix(glint, pal[BIOME.SEA * TONES + 3], 0.8);
   }
+  // SECOND SUNS: the second one's path of light, by its own height and its own colour (it had the first one's: white under a red sun while the first was up, red under a white one once it was down).
+  const paths2 = [glint, glintSoft, glintFaint];
+  if (second !== undefined && !evening && v.inks === undefined) {
+    const low = evenings() ? (1 - Math.min(1, Math.max(0, (mu2 - dip) / 0.42))) * skyS : 0;
+    const own = mix(mix(white, second.ink, 0.3), mix(through(second.ink, (1 + 0.8 * low) / (Math.max(0, mu2 - dip) + 0.025), depth), white, 0.35 - 0.3 * low), low);
+    const sea = pal[BIOME.SEA * TONES + 3];
+    [paths2[0], paths2[1], paths2[2]] = [own, mix(own, sea, 0.45), mix(own, sea, 0.8)];
+  }
+  /** ...where `side` of the light laid over it after is the second's (in SIDES, each made once a picture). */
+  const pathInks: (number[] | undefined)[] = [];
+  const glints2 = (side: number): number[] => {
+    const n = (Math.min(1, side) * SIDES + 0.5) | 0;
+    return (pathInks[n] ??= evening || v.inks !== undefined ? paths2 : paths2.map((c) => beforeTwo(c, n / SIDES)));
+  };
+  /** Whether the light on the sea at a sample is the second sun's: the more of its side is that one's than level water there has. */
+  // (Of the light the haze leaves there: both shares are less by it, and far out on the water none was the second's.)
+  const secondPath = (s: number): boolean => two && sSide[s] > sLevel[s] + ((farHaze > 0 ? 1 - sPart[s] : 1) - sLevel[s]) * 0.15;
   // SECOND SUNS 4: the light that is left as the suns sink (`nightlight.ts`): asked for once any ground in the picture may be in it.
   const darkens = read && covered && v.inks === undefined && muCam < EVEN_FROM + 0.2;
   // (SECOND SUNS 7: under the evening's sky the live ground's slopes have a side by night only from a light that stands there: how much of that is in.)
@@ -2791,7 +2818,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         // (TERRAIN READABLE: level ground stays at the middle tone however high the sun, and a slope is told from it more strongly the higher it stands: with the
         // sun overhead level ground and every face to it were one bright tone, and no hill could be seen.)
         // (Snow a little less so: it stays light, check-terrain-snow.cjs.)
-        const relit = two ? bothLit(nx * up, ny * up, nz * up, qx, qy, qz, COLD_OF[biome] === 1, day) : read && mu > LEVEL_SUN ? LEVEL_SUN + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? 1 : 0.15) + (lit - mu) * RELIEF_SHADE * (1 + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? TELL_SNOW : TELL)) : mu + (lit - mu) * RELIEF_SHADE;
+        const relit = two ? bothLit(nx * up, ny * up, nz * up, COLD_OF[biome] === 1, day) : read && mu > LEVEL_SUN ? LEVEL_SUN + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? 1 : 0.15) + (lit - mu) * RELIEF_SHADE * (1 + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? TELL_SNOW : TELL)) : mu + (lit - mu) * RELIEF_SHADE;
         tv = 0.55 + (relit > 0 ? relit * day : 0) * 3.9;
         // (Nor is level ice in shade because the sun is low: only well toward the evening does it go dark.)
         if (evened > 0 && mu > ICE_DUSK && tv < 2.05) tv += (2.05 - tv) * evened * Math.min(1, (mu - ICE_DUSK) / ICE_DUSK);
@@ -2811,7 +2838,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             let broad: number;
             if (two) {
               const { side } = LIT;
-              broad = bothLit(bx * flatUp, by * flatUp, bz * flatUp, qx, qy, qz, cold, day);
+              broad = bothLit(bx * flatUp, by * flatUp, bz * flatUp, cold, day);
               LIT.side = side;
             } else broad = relit - (lit - (bx * Px + by * Py + bz * Pz) * flatUp) * RELIEF_SHADE * (read && mu > LEVEL_SUN ? 1 + (mu - LEVEL_SUN) * (cold ? TELL_SNOW : TELL) : 1);
             const adds = lowBy(mu, (relit - broad) * day * 3.9);
@@ -3074,7 +3101,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // glint) takes a short path; the rest go cell by cell.
 
   // GRAND part 6: the horizon's band is paler still by day: the far ground runs off into it.
-  const skyPale = skyIn > 0 ? 0.4 * (second === undefined ? lightAt(air, muCam) : Math.max(lightAt(air, mu1) * second.lit1, lightAt(air, mu2) * second.lit2)) : 0;
+  const skyPale = skyIn > 0 ? 0.4 * (second === undefined ? lightAt(air, muCam) : bothStrong(lightAt(air, mu1) * second.lit1, lightAt(air, mu2) * second.lit2)) : 0;
   // GRAND part 6: the world's own sun, where it stands on the screen: its disc shows through its air by day.
   const sunR = skyIn > 0 ? (now.sunDisc?.r ?? 0) : 0;
   const sunX = now.sunDisc?.x ?? 0;
@@ -3711,10 +3738,11 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         return;
       }
       // (The rim models the shell seen from outside it; as the camera sinks into the air the sky takes its place.)
-      const rimMu = two ? levelLit(RAY[3], RAY[4], RAY[5]) : RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz;
+      // (Two suns' light is only worked out where some rim may show: under a whole sky none does.)
+      const rimMu = two ? (rimCan && hgt < air.height ? levelLit(RAY[3], RAY[4], RAY[5]) : -1) : RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz;
       const kR = rimCan && hgt < air.height ? rimK(air, rimMu, hgt) * (1 - skyS) : 0;
       if (!skyCell(i, bayer, a, sd, kR) && pixels[i] === 0) {
-        rim(pixels, i, air, rimMu, hgt, bayer, black);
+        rim(pixels, i, air, two && !(rimCan && hgt < air.height) ? levelLit(RAY[3], RAY[4], RAY[5]) : rimMu, hgt, bayer, black);
         if (two && pixels[i] !== 0) pixels[i] = inTwo(pixels[i], LIT.level, LIT.light);
       }
       if (others !== null) otherSuns(x, x, y, y);
@@ -3792,9 +3820,18 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
     const hazed = part >= 0.04;
     const sky = hazeAt(s00, (mu00 + mu10 + mu01 + mu11) * 0.25, part);
-    const bright = hazed ? veil(glint, sky, part) : glint;
-    const soft = hazed ? veil(glintSoft, sky, part) : glintSoft;
-    const faint = hazed ? veil(glintFaint, sky, part) : glintFaint;
+    let ink0 = glint;
+    let ink1 = glintSoft;
+    let ink2 = glintFaint;
+    if (two && (secondPath(s00) || secondPath(s10) || secondPath(s01) || secondPath(s11))) {
+      const theirs = glints2((sideAt(s00) + sideAt(s10) + sideAt(s01) + sideAt(s11)) * 0.25);
+      ink0 = theirs[0];
+      ink1 = theirs[1];
+      ink2 = theirs[2];
+    }
+    const bright = hazed ? veil(ink0, sky, part) : ink0;
+    const soft = hazed ? veil(ink1, sky, part) : ink1;
+    const faint = hazed ? veil(ink2, sky, part) : ink2;
     // The ripples' size here: the whole halving about RIPPLE_WIDE cells across.
     const dx = sQx[s10] - sQx[s00], dy = sQy[s10] - sQy[s00], dz = sQz[s10] - sQz[s00];
     const want = SN / (RIPPLE_WIDE * Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-12);
@@ -3850,6 +3887,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const glintOn = (c: number, s00: number, fu: number, fv: number, g: number): number => {
     const turned = turnedAt(s00, fu, fv);
     if (turned >= g * GLINT_SHEEN) return c;
+    if (secondPath(s00)) return glints2((sideAt(s00) + sideAt(s00 + 1)) * 0.5)[turned < g ? (turned < g * g * GLINT_BRIGHT ? 0 : 1) : 2];
     return turned < g ? (turned < g * g * GLINT_BRIGHT ? glint : glintSoft) : glintFaint;
   };
   /** ...and how much of the light is on a cell of its path, 0 to 1. */
@@ -3877,7 +3915,13 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   };
 
   /** SECOND SUNS: the second sun's share of the light at a sample: its slope's, or level where a cloud lies over it. */
-  const sideAt = (s: number): number => (weather !== null && sCloud[s] > 0 ? sLevel[s] : sSide[s]);
+  const sideAt = (s: number): number => {
+    if (weather !== null && sCloud[s] > 0) return sLevel[s];
+    // (In a cloud's shadow what is left is the other sun's. Visitors' ground has none: `cast`.)
+    if (cast === null) return sSide[s];
+    const shade = sShade[s];
+    return shade > SHADOW_FROM && sMu[s] > 0 ? shadedSide(sSide[s], shade >= SHADOW_WHOLE ? 1 : (shade - SHADOW_FROM) / (SHADOW_WHOLE - SHADOW_FROM)) : sSide[s];
+  };
   /** Pixel i, drawn as by one sun, in the light of both: `side` the second's share of it, `light` how bright. */
   const twoCell = (i: number, side: number, light: number): void => {
     const k = (((side * SIDES + 0.5) | 0) * (LIGHTS + 1) + ((light * LIGHTS + 0.5) | 0)) * 3;

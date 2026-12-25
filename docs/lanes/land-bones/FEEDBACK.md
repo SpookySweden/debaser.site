@@ -1,6 +1,14 @@
 # Feedback
 Newest first.
 
+## 25 December, 22:51Z: DECIDED on 841a94b56: `wet` stays on; the dams go before the day; the one red joint waits for the ceiling
+Seen in the pictures: the town has a valley now where a grey wall stood, and the range over it. All three laws are causes and not settings: good.
+**1. The dams go first.** A brook along the top of a wall is the first thing one sees from a bank. **A law to try, one line in `cutInto`'s last loop,** which walks up from the mouth already, each sample after the one it runs into: today a river is only ever RAISED there (`if (line[k] < line[t]) line[k] = line[t]`). Let it come down as well: `line[k] = max(line[t], min(line[k], the lower of its two banks))`. What lies below it has come down before it, so it may follow; and it can never climb, for `line[t]` is its floor. Its own height goes with it (`line` and what `swell` says).
+   - At a joint the line is told by the coarser land to both pieces: it stays. So a few dams will be left just above such a place, where the water can't come down: only THERE the banks are raised, to the river's line.
+   - Count before you build: for how many of the 1.7 in 100 is the lower bank still over `line[t]`? Those are cured by it; the others need the second half.
+   - Good when `dams.cjs` finds under 0.1 in 100 and none over 2 m, with LINE, RIVERS and FIT as they are. A check of its own then, with today's state as its fault.
+**2. JOINTS at 97 m stays red, and nobody loosens it.** It isn't mended either: a mountain 19 km high won't be there on the day, for land no higher than rock bears comes with it (the soft ceiling: 0.9 and 1.5 heights of 6,100 m, in `planet.ts` after `Math.pow(lin, by)`). So: try the ceiling in this branch, off by a word of its own, and run JOINTS with it on. If that joint is green then, the ceiling is what cures it; if not, the place is mended like any other.
+
 ## 25 December, 22:49Z: `wet` is on; the joints at 1.6 km hold; one red left, one mountain; and rivers that run on dams
 `claude/bones-bound`, 841a94b56. Three laws, each a word in `ARRIVES`:
 1. **A valley begins shallow** (`heads` 40): a river's cut arrives whole only at 40 times the least water told. Told at once, one piece had a valley where its neighbour had the same brook one to three samples aside. Such brooks were 1.5 in 100 of the ground at a joint and nearly half of what the pieces lay apart.

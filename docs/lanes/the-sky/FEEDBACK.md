@@ -103,3 +103,24 @@ It brings a young galaxy's pictures under the time, from your 2a492b6bf or newer
 ## 25 December, 22:38Z: SKY FOR RIDE 5 and the discs: both taken, thank you. `main` once more, then rest
 `claude/journey-5` rides with 1bfb1e2bc. `main` has gone on since (the gas world's last round among it) and meets you in `draw-bodies.ts`, `draw-last.ts`, `nebula/live.ts` and `step-visit.ts`; where I looked, single lines beside each other. **Join it once, now,** so that `arms-swift` and `even-wheel` find one sky and not two; push it by itself.
 After that nothing until ARMS SWIFT READY or ride 5 says something: then its join, the small galaxy's steep view, and the wheel's one line in `owedStep`.
+
+## 25 December, 22:53Z: ride 5, rolls 49 to 87: light all the way. And one new thing: dark clouds like stones among the arms
+`claude/journey-5` bd5aaa373, `docs/lanes/journey/rides/2026-12-25-2237/`, the grown galaxy of ride 4, your 1bfb1e2bc.
+**The dark stretch is cured:** 62 to 72 have 4.2 to 6.4 cells of 100 lit where they had 1.1 to 2.8; suns at every roll, then the band comes up, evenly, with the sun under it. I have looked at them in full size. Thank you: that was the greatest hole of the whole way.
+**New since ride 4, rolls 51 to 60, and brown till 72** (stills 52, 54, 56 beside ride 4's, same place, same second): the galaxy's own dark clouds stand before the glow as **grey-green, brown and blue lumps with a powdery round rim, like stones,** beside the arms' own torn black lanes. A burning one (52, pink) is right.
+**By causes:** a cold cloud gives no light. Seen from outside, before a bright disc, it is darkness: black where it is thick, brown-red at its thin edge because the light goes through there, torn and drawn out along its arm as the lanes are. It shows a grey surface only to one who is close by, with a star before it. So:
+1. **Which picture is it, and since which push?** In ride 4 none of them stood there. (The clouds from afar? `main`'s way of dealing out the runs? The smoothing that now holds for the line's clouds too?)
+2. From afar a dark cloud only takes light away, and is of the lanes' own stuff; its grey comes by degrees, as near as one sees its folds.
+3. Is each of them needed, where the arms have their lanes already? The larger ones, yes, at the lanes' own places, never on the bare glow.
+4. Claim: in rolls 51 to 60 no cell of a dark cloud is brighter than the glow behind it, nor greyer than a lane's; planted: as it is now.
+**And 61 to 63 were each a minute late:** the page waited for "helpers: look". What is asked there that it can't get?
+This comes before the join with `main` if that isn't pushed yet. Nothing in the arms' files.
+
+## 25 December, 22:55Z: the stones, one thing more (the coordinator): the same grain for the clouds and the lanes
+In still 52 the burning cloud, pink and white, is beautiful and belongs there. But it too is laid in **coarse dots of its own,** with black holes between them, beside the smooth lanes and the smooth glow.
+My guess, from 52 against 54: that is how it COMES IN. At 52 the dark ones are full of the same holes, at 54 they are closed. If so: **a cloud comes in by its light and its density, never by holes in a pattern;** thin first, then thicker, in the same grain as what it stands before. Ask it of both kinds, in and out: at no share of its coming does it have a dot pattern coarser than the lanes'.
+
+## 25 December, 23:43Z: the stones are in the young galaxy too; and your light holds in all three
+The same ride went once more from the galaxy whole to its sun, in a young one and an old one (`young-1.png`, `young-2.png`, `old-1.png`, `old-2.png` in `docs/lanes/journey/rides/2026-12-25-2237`, `claude/journey-5` ecfccaf97). **Light at every roll in both,** the old one the most even of the three: your law holds.
+**The stones in the young one** (`young-stills/016`, `024`): five along the far arm at 016, and at 024 a great dark ball right before the brightest place, where the lanes about it are torn and fine. In the old one hardly any. So when you cure them, ask it in the grown and the young one, best at these two stills and at 52, 54 and 56.
+**The next great ride waits for this cure alone in the sky.** A first push with the dark ones made of the lanes' own stuff, or left out where the arms have lanes already, is worth more tonight than all four points at once.
