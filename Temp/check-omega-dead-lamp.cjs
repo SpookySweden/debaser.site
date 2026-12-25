@@ -12,6 +12,7 @@
  *   FAR    on the way in from outside, from five of its sizes to one and a half, the side the guest does not shine on is as it is without one
  *   FORE   one look tells of its light at a later hour too, and that is the light of a look made then (from outside and from within)
  *   TIMELY while the helper is silent its light goes on fading as it would by a look at each hour; and a picture kept ready, taken twice at one hour, is the same both times (NEBULA LOOK's find)
+ *   RESTS  after long at rest outside a cloud its sky for within is there as you come in, and not of an hour long gone (NEBULA LOOK's question)
  *   ENDS   a dark cloud that comes to its end while you stand in it goes with the sky round you: its light does not flare up once more
  *   EVEN   one light goes over into the other in small steps, evenly over the picture: no dot and no line of dots far from the hour it is, and at the end all of it is there (stripes, seen 2026-12-25)
  * Plants (--plants, or LAMP_PLANT=name): each red at its own claim.   node Temp/check-omega-dead-lamp.cjs [--only LIT,SOFT]
@@ -42,6 +43,8 @@ const PLANTS = {
   inlines: ['EVEN', KEPT, '.sort((p, q) => WHICH[p] - WHICH[q] || Math.imul(p + 1, 2654435761) - Math.imul(q + 1, 2654435761))', ''],
   forgets: ['TIMELY', LIVE, 'const gone = a.gone ?? 0;', 'const gone = p.turned; p.turned = p.part;'],
   unlikes: ['TIMELY', LIVE, 'lentAt(p.a.tick) * (1 - gone) + lentAt(to_.tick) * gone', 'lentAt(p.a.tick)'],
+  keptforgood: ['RESTS', LIVE, 'function homeReady(now: Now, any = false)', 'function homeReady(now: Now, any = true)'],
+  notthere: ['RESTS', LIVE, 'const ready = homeReady(now, true);', 'const ready = homeReady(now);'],
   flares: ['ENDS', LIVE, 'if (within_) v.risen = 0;', ''],
   stands: ['TIMELY', LIVE, 'if (v.shown.b === null && v.shown.a.later !== undefined', 'if (v.shown.b === undefined && v.shown.a.later !== undefined'],
   notold: ['TIMELY', LIVE, 'const then = now.still || now.pace < 0 ? null : laterFor(v.members, tick);', 'const then = null as ReturnType<typeof laterFor>;'],
@@ -97,7 +100,7 @@ if (process.argv.includes('--plants')) {
       const done = a.under.every((c, o) => c === b.under[o]) && a.over.every((c, o) => c === b.over[o]); good &&= done && far < 192 / 8 + 3 && lines < 10; said.push(`${w} by ${h}: a dot ${far.toFixed(0)} from where it should be at most, a line ${lines.toFixed(1)}${done ? '' : ', NOT THERE AT THE END'}`); }
     claim('EVEN', good, `from 240 to 48 in eight rounds, unevenly told: ${said.join('; ')} (27 and 10 at most, and all of it there at the end)`);
   }
-  if (['GOES', 'NEAR', 'WAITS', 'PAST', 'FAR', 'TIMELY', 'ENDS'].some(wants)) {
+  if (['GOES', 'NEAR', 'WAITS', 'PAST', 'FAR', 'TIMELY', 'ENDS', 'RESTS'].some(wants)) {
     const page = (making) => {
       const LL = loader(ROOT), Y = LL.of('starfieldplus/nebula/live.ts'), HP = LL.of('starfieldplus/nebula/helper.ts'), E = LL.of('engine.ts'), LY = LL.of('seeing/layers.ts'), line = []; Y.NEBULAE.on = true;
       HP.nebulaThread.start = () => { const answers = [], helper = HP.makeHelper((m) => answers.push(m), () => 0), it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => line.push(() => { helper.take(structuredClone(m)); while (helper.more()) helper.goOn(); while (answers.length > 0) it.onmessage?.({ data: answers.shift() }); }) }; return it; };
@@ -119,6 +122,13 @@ if (process.argv.includes('--plants')) {
       // (Out to where the other of the two kept ready is up, and back, at one and the same hour.)
       const was = p.settle(90); p.camera.z = -900; p.settle(150); p.camera.z = -330; const again = p.settle(150);
       claim('TIMELY', worst < 0.2 && Math.abs(again - was) < 0.15 * (was - bare), `its helper silent, what a dying lamp adds to the picture, so many ticks on (and looked at anew then): at first ${(first - bare).toFixed(2)}; ${said.join('; ')}: ${(100 * worst).toFixed(0)} in 100 off at most (20); gone away from and come back to at the same hour ${(again - bare).toFixed(2)}, before ${(was - bare).toFixed(2)}`);
+    }
+    if (wants('RESTS')) {
+      const slow = (f) => 10 ** (-(f - 0.4) / (26 * TICK)), said = []; let good = true;
+      for (const [name, on, answers] of [['30 ticks at rest outside', 30, 30], ['the helper silent for the last 12 of them', 30, 18]]) { const p = page(DARK), q = page(DARK), none = page(DARK), star = { x: 30, y: 0, z: 0 }; p.power = q.power = slow; for (const k of [p, q, none]) k.to = star; p.camera.z = -420; p.settle(900);
+        for (let k = 1; k <= on * 20; k += 1) { p.f = 0.4 + (k / 20) * TICK; p.silent = k > answers * 20; p.settle(1); } p.silent = true; for (let k = 1; k <= 90; k += 1) { p.camera.x = (30 * k) / 90; p.camera.z = -420 + (360 * k) / 90; p.settle(1); } const l = p.settle(60);
+        for (const k of [q, none]) { k.f = p.f; k.camera.x = 30; k.camera.z = -60; } const [there, bare] = [q.settle(900), none.settle(900)]; good &&= l > 0.6 * bare && l < 1.25 * there; said.push(`${name}: ${l.toFixed(2)} of 255, looked at anew there ${there.toFixed(2)}, with no lamp ${bare.toFixed(2)}`); }
+      claim('RESTS', good, `then in, with no new look: ${said.join('; ')} (a sky round you, and no more than a quarter too bright)`);
     }
     if (wants('ENDS')) {
       const p = page(DARK); p.power = (f) => Math.max(0, 1 - (f - 0.4) / (4 * TICK)); p.camera.x = 30; p.camera.z = 0; let top = 0, stands = true; const st = p.settle(700); p.power = (f) => (f < 0.4 + 6 * TICK ? 0.6 * 10 ** (-(f - 0.4) / (3 * TICK)) : 0); p.settle(700); for (let k = 1; k <= 200; k += 1) { p.f = 0.4 + (k / 40) * TICK; p.settle(1); } const before = p.settle(40); p.gone = true; void st; void stands;

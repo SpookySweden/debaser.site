@@ -781,13 +781,13 @@ function atHome(clouds: readonly Cloud[]): Cloud[] {
   };
   return clouds.some((c) => c.view.here && holdsGoal(c)) ? clouds.filter((c) => c.view.here && far(c) < ROUND).sort((p, q) => far(q) * q.stood.size - far(p) * p.stood.size) : [];
 }
-/** The sky round your star that stands ready, where it is right still: from there, of these clouds with these suns, and not too many ticks old (a dark cloud's dust does not change: with a dead sun by it only its light is of another hour, and no sky round you at all is worse. A slow helper took longer over one than it was good for, and began again, and again). */
-function homeReady(now: Now): Shot | null {
+/** The sky round your star that stands ready, where it is right still: from there, of these clouds with these suns, and not too many ticks old. `any`: to be taken now, for want of a better: a dark cloud's dust does not change, with a dead sun by it only its light is of another hour, and no sky round you at all is worse (a slow helper takes longer over one than it is good for). A new one is asked for all the same. */
+function homeReady(now: Now, any = false): Shot | null {
   if (held === null || held.goal === null || held.home.shown === null || held.home.members.length === 0) return null;
   const { a } = held.home.shown;
   const { x, y, z } = held.goal;
   const least = held.home.members.reduce((m, c) => Math.min(m, c.stood.size), Infinity);
-  return Math.hypot(a.x - x, a.y - y, a.z - z) < 0.05 * least && a.word === wordOf(held.home, now) && (Math.abs(a.tick - now.tick) <= OLD || held.home.members.every((c) => !c.stood.changes || c.stood.making.kind === 'dark')) ? a : null;
+  return Math.hypot(a.x - x, a.y - y, a.z - z) < 0.05 * least && a.word === wordOf(held.home, now) && (Math.abs(a.tick - now.tick) <= OLD || (any && held.home.members.every((c) => !c.stood.changes || c.stood.making.kind === 'dark'))) ? a : null;
 }
 /** THE SKY ROUND YOUR STAR IS ANOTHER ONE KEPT READY: made while you stand off, it is up the moment you come into the cloud, however slow the machine, and is no work in the roll. */
 function takeHome(clouds: readonly Cloud[], round: View, now: Now): void {
@@ -795,9 +795,9 @@ function takeHome(clouds: readonly Cloud[], round: View, now: Now): void {
   const { home } = held;
   home.members = atHome(clouds);
   const has = round.shown !== null && round.members.some((c) => holdsGoal(c) && round.shown?.a.names.includes(c.stood.name));
-  const ready = homeReady(now);
+  const ready = homeReady(now, true);
   // (At rest by your star, the one you stand in is that one, for when you come again.)
-  if (has && round.shown !== null && !home.asked && !rolling(now) && round.out < OUT.round && round.swapped >= 1 && ready === null) home.shown = { a: round.shown.a, b: null, part: 0, turned: 0 };
+  if (has && round.shown !== null && !home.asked && !rolling(now) && round.out < OUT.round && round.swapped >= 1 && homeReady(now) === null) home.shown = { a: round.shown.a, b: null, part: 0, turned: 0 };
   else if (!has && ready !== null && round.here && round.waits !== ready && (held.nears || !rolling(now)) && round.members.some((c) => holdsGoal(c) && c.off < OUTER)) newer(round, ready);
 }
 /** The looks wanted most, asked for. */
