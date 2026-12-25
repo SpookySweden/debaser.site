@@ -6,7 +6,7 @@
  */
 import type { cloudAt, Weather } from '../globe';
 import { makeNoise, snoise, type Noise } from '../noise';
-import { COARSER, HALVES, HEAP, LUMP, MAP, MOST, ROUND_IN, THINS, cloudF, cloudV, coarserF, topsF } from './cloud-words';
+import { BLOCK, COARSER, HALVES, HEAP, LUMP, MAP, MOST, ROUND_IN, SHADE, SHADE_AT, THINS, aheadF, cloudF, cloudV, coarserF, shadeF, topsF } from './cloud-words';
 import { CORE, EDGE, FACES, RADIUS, SIDE, dot, type Eye, type Three } from './squares';
 
 /** The climate as it stands (climate.ts, a step of it), the world's own pattern (`detailOf`), its sun's longitude and how far the pattern has drifted. */
@@ -84,41 +84,65 @@ const AFAR = [124 / 148, 138 / 156, 178 / 172] as const;
 type Program = { p: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
 /** Colour and light as the cloud wants them (`look.ts`). */
 type Lit = { cloud: number[]; sun: Three; there: Three; round: Three; air: { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } };
+/** Strips a map is laid on in: its numbers, from which on its tops (and them halved), from which on its shade, and all. */
+const TOPS_FROM = 8, SHADE_FROM = 13, STEPS = 29;
 /** THE CLOUDS round an eye: which maps lie on the card, and the picture's own numbers. */
 export class Clouds {
   private maps: (CloudMap | null)[] = HALVES.map(() => null);
   private asked: (string | null)[] = HALVES.map(() => null);
   private had: (string | null)[] = HALVES.map(() => null);
   private come: { map: CloudMap; key: string }[] = [];
+  /** On which of its two layers each map lies, its shade, and the sun that was made for. */
+  private lay = HALVES.map((_, k) => k * 2);
+  private shade = HALVES.map((_, k) => ({ lay: k * 2, sun: [0, 0, 0] as Three }));
+  /** WHAT IS BEING LAID ON THE CARD, a strip a picture: a map (its numbers, its tops, its shade) or only a new shade; the old one is shown until the new is whole. */
+  private job: { map: CloudMap; key: string | null; sun: Three; lay: number; shade: number; step: number } | null = null;
+  private sun: Three = [0, 0, 0];
   private sky: Sky | null = null;
   private step = 0;
-  private card: { gl: WebGL2RenderingContext; look: Program; tops: Program; coarser: Program; frame: WebGLFramebuffer; map: WebGLTexture; roof: WebGLTexture; lump: WebGLTexture; none: WebGLVertexArrayObject } | null = null;
-  private numbers = { e: new Float32Array(12), n: new Float32Array(12), from: new Float32Array(8), half: new Float32Array(4), eye: new Float32Array(3), lump: new Float32Array(3), turn: new Float32Array(9), how: new Float32Array(4), shell: new Float32Array(2), cloud: new Float32Array(12) };
+  private card: { gl: WebGL2RenderingContext; look: Program; ahead: Program; tops: Program; coarser: Program; shadeMaker: Program; frame: WebGLFramebuffer; map: WebGLTexture; roof: WebGLTexture; aside: WebGLTexture; shade: WebGLTexture; lump: WebGLTexture; none: WebGLVertexArrayObject; blocks: { w: number; h: number; t: WebGLTexture; f: WebGLFramebuffer } | null } | null = null;
+  private numbers = { e: new Float32Array(12), n: new Float32Array(12), from: new Float32Array(8), half: new Float32Array(4), eye: new Float32Array(3), lump: new Float32Array(3), turn: new Float32Array(9), how: new Float32Array(4), shell: new Float32Array(2), cloud: new Float32Array(12), lay: new Float32Array(4) };
   /** How many looks a cell near the deck and from high up; the most cloud there may be told (0: none is drawn). */
   knobs = { near: 40, far: 16, fine: 0.02 };
   /** `helper` makes a map somewhere else and hands it back when it is whole. */
   constructor(readonly seed: number, readonly broad: Broad, private readonly helper: (job: Job) => Promise<CloudMap>, private readonly picture: Uint8Array) {}
-  lost(): void { this.card = null; }
+  lost(): void { this.card = null; this.job = null; }
   /** The weather has gone a step (the same grid with only its drift gone on: no step; the maps drift with it). */
   tell(sky: Sky): void { if (this.sky === null || this.sky.grid !== sky.grid || this.sky.sunLon !== sky.sunLon) this.step += 1; this.sky = sky; }
-  get waiting(): number { return this.asked.filter((k) => k !== null).length; }
+  get waiting(): number { return this.asked.filter((k) => k !== null).length + (this.job === null ? 0 : 1); }
   /** Whether there is any cloud in sight at all. None: nothing of this file is asked, and the picture is the one without it. */
   get any(): boolean { return this.maps.some((m) => m !== null && m.any); }
   get drift(): number { return this.any && this.sky !== null ? this.sky.drift : 0; }
   /** Before a picture: which maps want making anew (the eye has gone a tenth of one, or the weather a step), and those that have come. */
-  prepare(gl: WebGL2RenderingContext, eye: Eye): void {
+  prepare(gl: WebGL2RenderingContext, eye: Eye, sun: Three): void {
     const { sky } = this; if (sky === null) return; const l = Math.sqrt(dot(eye.at, eye.at)), at = turned([eye.at[0] / l, eye.at[1] / l, eye.at[2] / l], windOf(sky.drift));
-    if (this.come.length > 0) this.start(gl); for (const { map, key } of this.come.splice(0)) { this.maps[map.layer] = map; this.had[map.layer] = key; this.asked[map.layer] = null; this.put(this.start(gl), map); }
+    this.sun = turned(sun, windOf(sky.drift)); this.lays(gl);
     for (let k = 0; k < HALVES.length; k += 1) { const m = this.maps[k], gone = m === null ? 1e9 : Math.hypot(at[0] - m.middle[0], at[1] - m.middle[1], at[2] - m.middle[2]) * RADIUS; if (this.asked[k] !== null || (this.had[k] === String(this.step) && gone < 0.2 * HALVES[k])) continue; const key = String(this.step); this.asked[k] = key; void this.helper({ layer: k, middle: at, sky, seed: this.seed, broad: this.broad }).then((map) => { this.come.push({ map, key }); }); }
   }
-  /** A map on to the card, and out of it how high and low its clouds reach, halved again and again. */
-  private put(c: NonNullable<Clouds['card']>, m: CloudMap): void {
-    const { gl } = c, TA = gl.TEXTURE_2D_ARRAY; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(TA, c.map); gl.texSubImage3D(TA, 0, 0, 0, m.layer, MAP, MAP, 1, gl.RGBA, gl.FLOAT, m.map); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_3D, c.lump);
-    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true); gl.bindVertexArray(c.none); gl.bindFramebuffer(gl.FRAMEBUFFER, c.frame);
-    // (Each is drawn aside and copied to where it belongs: the picture that is read can't be written.)
-    gl.activeTexture(gl.TEXTURE7); gl.bindTexture(TA, c.roof); const keep = (k: number): void => { const s = MAP >> k; gl.viewport(0, 0, s, s); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE7); gl.copyTexSubImage3D(TA, k, 0, 0, m.layer, 0, 0, s, s); };
-    { const { p, at } = c.tops; gl.useProgram(p); gl.uniform1i(at.uCMap, 4); gl.uniform1i(at.uCLump, 6); gl.uniform1i(at.uLayer, m.layer); gl.uniform3fv(at.uC, m.middle); gl.uniform3fv(at.uE_, m.e); gl.uniform3fv(at.uN, m.n); gl.uniform1f(at.uHalf, HALVES[m.layer]); keep(0); }
-    const { p, at } = c.coarser; gl.useProgram(p); gl.uniform1i(at.uFiner, 7); gl.uniform1i(at.uLayer, m.layer); for (let k = 1; k <= COARSER; k += 1) { gl.uniform1i(at.uLevel, k - 1); keep(k); }
+  /** One picture's share of what is to be laid on the card. Where nothing of a map has been shown yet all of it at once. */
+  private lays(gl: WebGL2RenderingContext): void {
+    if (this.job === null) { const next = this.come.shift(); if (next !== undefined) { const k = next.map.layer; this.job = { ...next, sun: this.sun, lay: this.lay[k] ^ 1, shade: this.shade[k].lay ^ 1, step: next.map.any ? 0 : STEPS }; }
+      else for (const m of this.maps) if (m !== null && m.any && dot(this.shade[m.layer].sun, this.sun) < 0.999995) { this.job = { map: m, key: null, sun: this.sun, lay: this.lay[m.layer], shade: this.shade[m.layer].lay ^ 1, step: SHADE_FROM }; break; } }
+    const j = this.job; if (j === null) return; const c = this.start(gl), k = j.map.layer; do { if (j.step < STEPS) this.strip(c, j); j.step += 1; } while (j.step < STEPS && this.maps[k] === null);
+    if (j.step < STEPS) return; if (j.key !== null) { this.maps[k] = j.map; this.had[k] = j.key; this.asked[k] = null; this.lay[k] = j.lay; } this.shade[k] = { lay: j.shade, sun: j.sun }; this.job = null;
+  }
+  /** (For who times it: a map laid on all at once.) */
+  put(c: NonNullable<Clouds['card']>, map: CloudMap): void { const k = map.layer, j = { map, key: '', sun: this.sun, lay: this.lay[k] ^ 1, shade: this.shade[k].lay ^ 1, step: 0 }; for (; j.step < STEPS; j.step += 1) this.strip(c, j); }
+  /** One strip of it: eight of the map's numbers, four of how high and low its clouds reach, that halved five times, sixteen of its shade. */
+  private strip(c: NonNullable<Clouds['card']>, j: NonNullable<Clouds['job']>): void {
+    const { gl } = c, m = j.map, TA = gl.TEXTURE_2D_ARRAY, n = j.step; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(TA, c.map);
+    if (n < TOPS_FROM) { const rows = MAP / TOPS_FROM; gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage3D(TA, 0, 0, n * rows, j.lay, MAP, rows, 1, gl.RGBA, gl.FLOAT, m.map, n * rows * MAP * 4); this.clear(gl); return; }
+    gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_3D, c.lump); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true); gl.bindVertexArray(c.none); gl.bindFramebuffer(gl.FRAMEBUFFER, c.frame);
+    if (n < SHADE_FROM) {
+      // (Each is drawn aside and copied to where it belongs: the picture that is read can't be written.)
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, c.aside, 0); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(TA, c.roof); const many = SHADE_FROM - 1 - TOPS_FROM, rows = MAP / many;
+      if (n < SHADE_FROM - 1) { const { p, at } = c.tops, y = (n - TOPS_FROM) * rows; gl.useProgram(p); gl.uniform1i(at.uCMap, 4); gl.uniform1i(at.uCLump, 6); gl.uniform1i(at.uLayer, j.lay); gl.uniform1i(at.uKind, m.layer); gl.uniform3fv(at.uC, m.middle); gl.uniform3fv(at.uE_, m.e); gl.uniform3fv(at.uN, m.n); gl.uniform1f(at.uHalf, HALVES[m.layer]); gl.viewport(0, 0, MAP, MAP); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, y, MAP, rows); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST); gl.copyTexSubImage3D(TA, 0, 0, y, j.lay, 0, y, MAP, rows); }
+      else { const { p, at } = c.coarser; gl.useProgram(p); gl.uniform1i(at.uFiner, 7); gl.uniform1i(at.uLayer, j.lay); for (let k = 1; k <= COARSER; k += 1) { const s = MAP >> k; gl.uniform1i(at.uLevel, k - 1); gl.viewport(0, 0, s, s); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.copyTexSubImage3D(TA, k, 0, 0, j.lay, 0, 0, s, s); } }
+    } else {
+      const { p, at } = c.shadeMaker, rows = SHADE / (STEPS - SHADE_FROM), long = HEAP * ROUND_IN, r = RADIUS + SHADE_AT, E = m.middle.map((v) => v * r), one = [0, 0, 0, 0], lay = [0, 0, 0, 0]; one[m.layer] = 1 / HALVES[m.layer]; lay[m.layer] = j.lay; const e = new Float32Array(12), n2 = new Float32Array(12); e.set(m.e, m.layer * 3); n2.set(m.n, m.layer * 3); e.set(m.e, 9); n2.set(m.n, 9); if (m.layer < 3) { one[3] = one[m.layer]; lay[3] = j.lay; }
+      gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, c.shade, 0, j.shade); gl.viewport(0, 0, SHADE, SHADE); gl.useProgram(p); gl.uniform1i(at.uCMap, 4); gl.uniform1i(at.uCLump, 6); gl.uniform3fv(at.uCE, e); gl.uniform3fv(at.uCN, n2); gl.uniform2fv(at.uCFrom, new Float32Array(8)); gl.uniform4fv(at.uCHalf, one); gl.uniform4fv(at.uCLay, lay); gl.uniform3fv(at.uCEye, E); gl.uniform3fv(at.uCLumpAt, E.map((v) => v / long - Math.floor(v / long))); gl.uniform4f(at.uCHow, SHADE_AT, r, 1, 0); gl.uniform3fv(at.uC, m.middle); gl.uniform3fv(at.uE_, m.e); gl.uniform3fv(at.uN, m.n); gl.uniform1f(at.uHalf, HALVES[m.layer]); gl.uniform3fv(at.uSun, j.sun);
+      gl.enable(gl.SCISSOR_TEST); gl.scissor(0, (n - SHADE_FROM) * rows, SHADE, rows); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
+    }
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(null); this.clear(gl);
   }
   private start(gl: WebGL2RenderingContext): NonNullable<Clouds['card']> {
@@ -129,17 +153,22 @@ export class Clouds {
       if (gl.getProgramParameter(p, gl.LINK_STATUS) !== true && !gl.isContextLost()) throw new Error(`clouds: ${gl.getProgramInfoLog(p)} ${(gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderInfoLog(s)).join(' ')}`);
       const at: Program['at'] = {}, many = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number; for (let k = 0; k < (many || 0); k += 1) { const u = gl.getActiveUniform(p, k); if (u !== null) at[u.name.replace('[0]', '')] = gl.getUniformLocation(p, u.name); } return { p, at };
     };
-    gl.activeTexture(gl.TEXTURE4); const layers = (format: number, levels: number, min: number, filter: number): WebGLTexture => { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levels, format, MAP, MAP, HALVES.length); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, filter); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.CLAMP_TO_EDGE); return t; };
-    const map = layers(gl.RGBA16F, 1, gl.LINEAR, gl.LINEAR), roof = layers(gl.RG16F, COARSER + 1, gl.NEAREST_MIPMAP_NEAREST, gl.NEAREST), aside = gl.createTexture() as WebGLTexture, frame = gl.createFramebuffer() as WebGLFramebuffer, lump = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.bindTexture(gl.TEXTURE_2D, aside); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, MAP, MAP); gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, aside, 0); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.bindTexture(gl.TEXTURE_3D, lump); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texStorage3D(gl.TEXTURE_3D, 4, gl.RGBA8, LUMP, LUMP, LUMP); gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, LUMP, LUMP, LUMP, gl.RGBA, gl.UNSIGNED_BYTE, this.picture); gl.generateMipmap(gl.TEXTURE_3D); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.bindTexture(gl.TEXTURE_3D, null); gl.activeTexture(gl.TEXTURE0);
-    this.card = { gl, look: program(cloudF), tops: program(topsF), coarser: program(coarserF), frame, map, roof, lump, none: gl.createVertexArray() as WebGLVertexArrayObject }; for (const m of this.maps) if (m !== null) this.put(this.card, m); return this.card;
+    gl.activeTexture(gl.TEXTURE4); const layers = (format: number, levels: number, min: number, filter: number, size: number = MAP): WebGLTexture => { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levels, format, size, size, HALVES.length * 2); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, filter); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.CLAMP_TO_EDGE); return t; };
+    const map = layers(gl.RGBA16F, 1, gl.LINEAR, gl.LINEAR), roof = layers(gl.RG16F, COARSER + 1, gl.NEAREST_MIPMAP_NEAREST, gl.NEAREST), shade = layers(gl.RG8, 1, gl.LINEAR, gl.LINEAR, SHADE), aside = gl.createTexture() as WebGLTexture, frame = gl.createFramebuffer() as WebGLFramebuffer, lump = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.bindTexture(gl.TEXTURE_2D, aside); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, MAP, MAP); gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, aside, 0); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.bindTexture(gl.TEXTURE_3D, lump); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texStorage3D(gl.TEXTURE_3D, 4, gl.RGBA8, LUMP, LUMP, LUMP); gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, LUMP, LUMP, LUMP, gl.RGBA, gl.UNSIGNED_BYTE, this.picture); gl.generateMipmap(gl.TEXTURE_3D); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.bindTexture(gl.TEXTURE_3D, null); gl.activeTexture(gl.TEXTURE0);
+    this.card = { gl, look: program(cloudF), ahead: program(aheadF), tops: program(topsF), coarser: program(coarserF), shadeMaker: program(shadeF), frame, aside, shade, blocks: null, map, roof, lump, none: gl.createVertexArray() as WebGLVertexArrayObject }; for (const m of this.maps) if (m !== null && m.any) { this.put(this.card, m); this.lay[m.layer] ^= 1; this.shade[m.layer] = { lay: this.shade[m.layer].lay ^ 1, sun: this.sun }; } return this.card; // (A card given back: what was shown is laid on it again.)
   }
-  /** What a program that looks clouds up must be told (cloud-words.ts CLOUD_BODY): the clouds' own program, and the land's for its shade. */
+  /** What the land must be told for the clouds' shade on it (cloud-words.ts CLOUD_SHADE). */
+  shades(gl: WebGL2RenderingContext, at: Program['at'], eye: Eye): void {
+    const c = this.start(gl), by = -windOf((this.sky as Sky).drift), N = this.numbers, l = Math.sqrt(dot(eye.at, eye.at)); for (let k = 0; k < HALVES.length; k += 1) { const m = this.maps[k]; N.half[k] = m === null || !m.any ? 0 : 1 / HALVES[k]; N.lay[k] = this.shade[k].lay; if (m === null) continue; N.e.set(turned(m.e, by), k * 3); N.n.set(turned(m.n, by), k * 3); }
+    gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.shade); gl.uniform1i(at.uCShade, 4); gl.activeTexture(gl.TEXTURE0); gl.uniform3fv(at.uSE, N.e); gl.uniform3fv(at.uSN, N.n); gl.uniform4fv(at.uSHalf, N.half); gl.uniform4fv(at.uSLay, N.lay); gl.uniform3fv(at.uSEye, eye.at); gl.uniform4f(at.uSHow, l - RADIUS, l, eye.tall, 0);
+  }
+  /** What a program that looks clouds up must be told (cloud-words.ts CLOUD_BODY). */
   hand(gl: WebGL2RenderingContext, at: Program['at'], eye: Eye): void {
     const c = this.start(gl), sky = this.sky as Sky, N = this.numbers, by = windOf(sky.drift), E = turned(eye.at, by), l = Math.sqrt(dot(eye.at, eye.at)); let top = 0, floor = 1e9;
-    for (let k = 0; k < HALVES.length; k += 1) { const m = this.maps[k]; N.half[k] = m === null ? 0 : 1 / HALVES[k]; if (m === null) continue; N.e.set(m.e, k * 3); N.n.set(m.n, k * 3); N.from[k * 2] = dot(E, m.e); N.from[k * 2 + 1] = dot(E, m.n); if (m.any) { top = Math.max(top, m.top); floor = Math.min(floor, m.floor); } }
+    for (let k = 0; k < HALVES.length; k += 1) { const m = this.maps[k]; N.half[k] = m === null || !m.any ? 0 : 1 / HALVES[k]; N.lay[k] = this.lay[k]; if (m === null) continue; N.e.set(m.e, k * 3); N.n.set(m.n, k * 3); N.from[k * 2] = dot(E, m.e); N.from[k * 2 + 1] = dot(E, m.n); if (m.any) { top = Math.max(top, m.top); floor = Math.min(floor, m.floor); } }
     const long = HEAP * ROUND_IN; for (let k = 0; k < 3; k += 1) { N.eye[k] = E[k]; N.lump[k] = E[k] / long - Math.floor(E[k] / long); } const co = Math.cos(by), si = Math.sin(by); N.turn.set([co, 0, si, 0, 1, 0, -si, 0, co]); N.how.set([l - RADIUS, l, eye.tall, eye.cell]); N.shell.set([floor, top]);
     ([[gl.TEXTURE_2D_ARRAY, c.map, 'uCMap', 4], [gl.TEXTURE_3D, c.lump, 'uCLump', 6], [gl.TEXTURE_2D_ARRAY, c.roof, 'uCRoof', 7]] as const).forEach(([t, x, u, k]) => { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(t, x); gl.uniform1i(at[u], k); }); gl.activeTexture(gl.TEXTURE0);
-    gl.uniform3fv(at.uCE, N.e); gl.uniform3fv(at.uCN, N.n); gl.uniform2fv(at.uCFrom, N.from); gl.uniform4fv(at.uCHalf, N.half); gl.uniform3fv(at.uCEye, N.eye); gl.uniform3fv(at.uCLumpAt, N.lump); gl.uniformMatrix3fv(at.uCTurn, false, N.turn); gl.uniform4fv(at.uCHow, N.how); gl.uniform2fv(at.uCShell, N.shell);
+    gl.uniform3fv(at.uCE, N.e); gl.uniform3fv(at.uCN, N.n); gl.uniform2fv(at.uCFrom, N.from); gl.uniform4fv(at.uCHalf, N.half); gl.uniform4fv(at.uCLay, N.lay); gl.uniform3fv(at.uCEye, N.eye); gl.uniform3fv(at.uCLumpAt, N.lump); gl.uniformMatrix3fv(at.uCTurn, false, N.turn); gl.uniform4fv(at.uCHow, N.how); gl.uniform2fv(at.uCShell, N.shell);
   }
   /** HOW DEEP IN A CLOUD a place is, as the card has it (cIn, its great lumps and the next two sizes): metres from the world's middle, true height. Told out of the maps that lie there, for who can't ask the card. */
   depth(X: number, Y: number, Z: number): number {
@@ -160,11 +189,17 @@ export class Clouds {
   /** Floor and thickness over a place, by its nearest sample. */
   private at(X: number, Y: number, Z: number): [number, number] | null { const m = this.maps[0]; if (m === null || this.sky === null) return null; const [x, y, z] = turned([X, Y, Z], windOf(this.sky.drift)), i = (w: Three): number => Math.min(MAP - 1, Math.max(0, Math.round(((x * w[0] + y * w[1] + z * w[2]) / HALVES[0] + 1) * (MAP / 2) - 0.5))), o = (i(m.n) * MAP + i(m.e)) * 4; return [m.map[o + 1], m.map[o + 2]]; }
   /** The clouds into what is bound, with their depth, before the land: what they hide is then never worked out. */
-  draw(gl: WebGL2RenderingContext, eye: Eye, look: Lit, lens: readonly [number, number]): void {
-    if (!this.any) return; const c = this.start(gl), { p, at } = c.look, up = eye.up ?? Math.sqrt(dot(eye.at, eye.at)) - RADIUS, t = Math.min(1, Math.max(0, (up - 6000) / 8000)), { right: R, down: D, ahead: H } = eye, N = this.numbers;
-    gl.useProgram(p); gl.bindVertexArray(c.none); this.hand(gl, at, eye); gl.uniform1f(at.uFine, this.knobs.fine); gl.uniform1i(at.uLooks, Math.round(this.knobs.near + (this.knobs.far - this.knobs.near) * t));
+  draw(gl: WebGL2RenderingContext, eye: Eye, look: Lit, lens: readonly [number, number], into: WebGLFramebuffer | null): void {
+    if (!this.any) return; const c = this.start(gl); this.ahead(gl, c, eye, into); const { p, at } = c.look, up = eye.up ?? Math.sqrt(dot(eye.at, eye.at)) - RADIUS, t = Math.min(1, Math.max(0, (up - 6000) / 8000)), { right: R, down: D, ahead: H } = eye, N = this.numbers;
+    gl.useProgram(p); gl.bindVertexArray(c.none); this.hand(gl, at, eye); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, (c.blocks as { t: WebGLTexture }).t); gl.uniform1i(at.uAhead, 5); gl.activeTexture(gl.TEXTURE0); gl.uniform1f(at.uFine, this.knobs.fine); gl.uniform1i(at.uLooks, Math.round(this.knobs.near + (this.knobs.far - this.knobs.near) * t));
     gl.uniform4f(at.uSee, (eye.w * eye.cell) / 2, (eye.h * eye.cell) / 2, lens[0], lens[1]); gl.uniformMatrix3fv(at.uWay, false, [R[0], R[1], R[2], D[0], D[1], D[2], H[0], H[1], H[2]]); gl.uniform3fv(at.uSun, look.sun); for (let k = 0; k < 12; k += 1) N.cloud[k] = look.cloud[k] * (k < 3 ? 1 + (AFAR[k] - 1) * Math.min(1, Math.max(0, Math.log(Math.max(1, up) / 1e4) / Math.log(11))) : 1); gl.uniform3fv(at.uCloud, N.cloud); gl.uniform3fv(at.uThere, look.there); gl.uniform3fv(at.uRound, look.round); gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);
     gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); this.clear(gl);
   }
-  clear(gl: WebGL2RenderingContext): void { for (const [t, k] of [[gl.TEXTURE_2D_ARRAY, 4], [gl.TEXTURE_3D, 6], [gl.TEXTURE_2D_ARRAY, 7]] as const) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(t, null); } gl.activeTexture(gl.TEXTURE0); }
+  /** One look for each block of cells: from where to where it may meet a cloud. */
+  private ahead(gl: WebGL2RenderingContext, c: NonNullable<Clouds['card']>, eye: Eye, into: WebGLFramebuffer | null): void {
+    const w = Math.ceil(eye.w / BLOCK), h = Math.ceil(eye.h / BLOCK), { right: R, down: D, ahead: H } = eye; if (c.blocks === null || c.blocks.w !== w || c.blocks.h !== h) { if (c.blocks !== null) { gl.deleteTexture(c.blocks.t); gl.deleteFramebuffer(c.blocks.f); } const t = gl.createTexture() as WebGLTexture, f = gl.createFramebuffer() as WebGLFramebuffer; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG32F, w, h); for (const q of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, q, gl.NEAREST); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); c.blocks = { w, h, t, f }; }
+    const { p, at } = c.ahead; gl.bindFramebuffer(gl.FRAMEBUFFER, c.blocks.f); gl.viewport(0, 0, w, h); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.useProgram(p); gl.bindVertexArray(c.none); this.hand(gl, at, eye); gl.uniform4f(at.uSee, (eye.w * eye.cell) / 2, (eye.h * eye.cell) / 2, 0, 0); gl.uniformMatrix3fv(at.uWay, false, [R[0], R[1], R[2], D[0], D[1], D[2], H[0], H[1], H[2]]); gl.uniform2f(at.uGrown, (w * BLOCK) / eye.w, (h * BLOCK) / eye.h); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, eye.w, eye.h);
+  }
+  clear(gl: WebGL2RenderingContext): void { for (const [t, k] of [[gl.TEXTURE_2D, 5], [gl.TEXTURE_2D_ARRAY, 4], [gl.TEXTURE_3D, 6], [gl.TEXTURE_2D_ARRAY, 7]] as const) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(t, null); } gl.activeTexture(gl.TEXTURE0); }
 }
