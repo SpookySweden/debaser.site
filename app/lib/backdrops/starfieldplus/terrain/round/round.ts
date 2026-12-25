@@ -25,7 +25,7 @@ import { CORE, FAINT, FLOATS, FACES, RADIUS, SIDE, MESHES, comesIn, cornersOf, d
 /** Where squares come from: what is there now, or null; `ask` tells what is wanted next, the first the most. */
 export type Source = { get(l: number, f: number, i: number, j: number): Square | null; ask(names: readonly string[]): void };
 /** Everything about colour and light, as numbers: `inksFor`, `lightOn`, `airForCard` and the sky give them (`look.ts`). */
-export type Look = { /** The map's inks in its three lights (paper.ts). */ paper: readonly number[]; ink: Float32Array; grown: Float32Array; /** A world without water (`dead-land.ts`): no lines of height on its map. */ dead?: boolean; /** What lies close by, before what stands on it shades it (`MATTERS`). */ matters: Float32Array; sun: Three; sunInk: Three; skyInk: Three; there: Three; round: Three; /** What there is besides the sun and the day's sky (`light-now.ts`); none: a bench's own light, by day. */ night?: Night; air: { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } };
+export type Look = { /** The map's inks in its three lights (paper.ts). */ paper: readonly number[]; ink: Float32Array; grown: Float32Array; /** A world without water (`dead-land.ts`): no lines of height on its map. */ dead?: boolean; /** ...and how its programs' words are read (`airless`). */ words?: (text: string) => string; /** What lies close by, before what stands on it shades it (`MATTERS`). */ matters: Float32Array; sun: Three; sunInk: Three; skyInk: Three; there: Three; round: Three; /** What there is besides the sun and the day's sky (`light-now.ts`); none: a bench's own light, by day. */ night?: Night; air: { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } };
 export type Knobs = { stepCells: number; deepest: number; faces: number; skins: number; ease: number; most: number; looks: number };
 /** The most a picture may hold: this lane's budget (BRIEF, 1, and what the small chip said since). */
 export const BUDGET = { faces: 300_000, skinLooks: 33_000 };
@@ -122,7 +122,7 @@ export class Round {
     if (this.card !== null && this.card.gl === gl) return this.card;
     if (this.card !== null) this.lost();
     gl.getExtension('EXT_color_buffer_float');
-    const smooth = gl.getExtension('OES_texture_float_linear') !== null, programs = new Programs(gl, 'land', Object.entries(PROGRAMS).sort(([m], [n]) => Number(n === 'close') - Number(m === 'close'))), P = programs.done; // (The longest first: it takes longer than all the others together.)
+    const smooth = gl.getExtension('OES_texture_float_linear') !== null, read = this.look.words ?? ((t: string): string => t), programs = new Programs(gl, 'land', Object.entries(PROGRAMS).sort(([m], [n]) => Number(n === 'close') - Number(m === 'close')).map(([n, [v, f]]) => [n, [v, read(f)]] as const)), P = programs.done; // (The longest first: it takes longer than all the others together.)
     const bare_ = this.look.dead === true, layers = Math.min(bare_ ? BARE_LAYERS : LAYERS, gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) as number || 256);
     const tex = (target: number, levels: number, format: number, w: number, h: number, d: number, min: number, mag: number): WebGLTexture => {
       const t = gl.createTexture() as WebGLTexture; gl.bindTexture(target, t);

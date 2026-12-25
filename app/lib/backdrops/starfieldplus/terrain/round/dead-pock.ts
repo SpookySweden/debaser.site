@@ -16,7 +16,7 @@ const STEP = 1.9;
 const FIRST = 14, LAST = 26;
 const PER = Float64Array.from({ length: LAST + 1 }, (_, n) => { let s = 6.6; for (let k = 0; k < n; k += 1) s *= STEP; return s; });
 /** How rough dust is between two samples, against living soil. */
-export const CALM = 0.22;
+export const CALM = 0.07;
 /** CLUMPS AND GAPS, AND HALF OF IT CALM: true chance is uneven, and what fell in one place threw more about there. Fields of these widths (metres) say how much of the small things lies where: from nearly nothing to half as much again. */
 const FIELDS = [900, 130] as const;
 /** Of soft hollows there are so many times more places taken than past.ts takes: ground so old is full of them, one in the other. */

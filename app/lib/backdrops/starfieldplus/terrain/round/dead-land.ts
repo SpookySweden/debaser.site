@@ -151,6 +151,9 @@ const MOST_SHADE = 0.9, shadeOf = (six: ArrayLike<number>): number[] => { const 
 const NOON = 0.5592;
 /** What the sun gives where no air takes any of it, one for each channel, against noon on level ground (light-now.ts had this for a world without air, at every height over five degrees). */
 const SUN = 1.465;
+/** NO EVENING ON THE CARD EITHER: under twenty degrees of sun the living land's eye opens to what faces it (light-words.ts `sunFalls`), which makes level ground at 8 degrees three times as light and every swell of the dust twice as steep. Without air ground
+ * is lit by how it is turned and by nothing else: the law it has at noon, at every hour. */
+export const airless = (text: string): string => text.replace(/(float sunFalls\(float f, float z\) \{)[^}]*\}/, '$1 return min(1.25, max(0.0, f) * 1.22); }');
 /** A look with a dead world's own inks in it: the map's table, and the same six for the ground close by. `own`: the world's own colour (red, green, blue of 255). `high`: the sine of how high the sun stands where one looks. */
 const made = new WeakMap<Look, { high: number; look: Look }>(), tables = new Map<Own, { ink: Float32Array; paper: number[]; shade: number[] }>();
 export function deadLook(look: Look, own: Own, high: number): Look {
@@ -167,5 +170,5 @@ export function deadLook(look: Look, own: Own, high: number): Look {
   const rise = Math.min(1, Math.max(0, high) / NOON), fill = 0.5 + 0.5 * rise;
   // (Its sun is told here and not taken from `look`: that one has the evening's gold, which is air's.)
   const t = Math.min(1, Math.max(0, (high + 0.01) / 0.1)), sun = SUN * t * t * (3 - 2 * t), skyInk = T.shade.map((v) => v * fill) as unknown as Look['skyInk'], sunInk = T.shade.map((v) => sun * (1 - v)) as unknown as Look['sunInk'];
-  const out: Look = { ...look, dead: true, ink: T.ink, skyInk, sunInk, paper: T.paper }; made.set(look, { high, look: out }); return out;
+  const out: Look = { ...look, dead: true, words: airless, ink: T.ink, skyInk, sunInk, paper: T.paper }; made.set(look, { high, look: out }); return out;
 }
