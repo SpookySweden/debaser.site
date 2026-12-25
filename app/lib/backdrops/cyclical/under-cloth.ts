@@ -61,7 +61,8 @@ export function liesOf(run: Run, middle: V3, dim: readonly [number, number, numb
       }
       if (bend !== null) bend(p);
       const [X, Y, Z] = [(p[0] - from[0]) / cell - 0.5, (p[1] - from[1]) / cell - 0.5, (p[2] - from[2]) / cell - 0.5];
-      let [a0, b0, c0] = [Math.floor(X), Math.floor(Y), Math.floor(Z)];
+      let [a0, b0] = [Math.floor(X), Math.floor(Y)];
+      const c0 = Math.floor(Z);
       const [fu, fv, fw] = [X - a0, Y - b0, Z - c0];
       if (c0 < 0 || c0 >= nz - 1) continue;
       let [a1, b1] = [a0 + 1, b0 + 1];
