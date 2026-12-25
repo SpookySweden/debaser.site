@@ -12,7 +12,7 @@ import type { Source } from './round';
 /** The finest level that is grown and not made here. */
 export const GROWN = 8;
 /** Whose a piece is goes by its square at this level (`BRIEF.md`, 4), like the fields of a chessboard. */
-const STRETCH = 8;
+const STRETCH = 10;
 const N = SIDE * SIDE;
 
 /** What lies there, side by side as the card reads it: kind, wetness and cover; then, where METRE's layers are known, soil, sand, gravel and how deep a bed goes; sun, wet, worn and how high it lies over the water. */

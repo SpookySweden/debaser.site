@@ -182,7 +182,7 @@ export class Choice {
     const one = (n: Node, seen: boolean, first: boolean): void => {
       const up = n.parent; if (first && up !== null) this.touch(up);
       if (n.slot < 0) { const r = H.row(n.ask === '' ? (n.ask = `C${n.name}`) : n.ask); if (r === null) { if (rows > 0 && H.wish(n.ask)) rows -= 1; } else if (!full() && (up === null || up.slot >= 0) && this.lay(gl, n, seen, r, null, null)) { H.laid(n.ask); if (seen && first) this.came = true; } }
-      if (this.skinOf(n) === null) { const S = H.finished(n.square); if (S === null) { if (squares > 0 && !this.asked.has(n.square)) { this.asked.add(n.square); if (((seen && first) || this.worth(eye, n)) && H.wish(n.square)) squares -= 1; } } else if (skins > 0 && !full() && (n.l === 0 || this.skinOver(n) !== null) && (S.paper === undefined || this.roomForMap())) { const layer = this.layerFor(eye, n, seen && first); if (layer >= 0) { if (seen && first) this.came = true; R.bake(gl, S, n.square, layer, false); H.laid(n.square); skins -= 1; did += 1; this.busy = true; } } }
+      if (this.skinOf(n) === null) { const S = H.finished(n.square); if (S === null) { if (squares > 0 && !this.asked.has(n.square)) { this.asked.add(n.square); if (((seen && first) || this.worth(eye, n)) && H.wish(n.square)) squares -= 1; } } else if (skins > 0 && !full() && R.bakes(S) && (n.l === 0 || this.skinOver(n) !== null) && (S.paper === undefined || this.roomForMap())) { const layer = this.layerFor(eye, n, seen && first); if (layer >= 0) { if (seen && first) this.came = true; R.bake(gl, S, n.square, layer, false); H.laid(n.square); skins -= 1; did += 1; this.busy = true; } } }
     };
     for (let k = 0; k < M.length; k += 1) one(M[k].node, M[k].far < 1e9, true);
     for (let k = 0; k < this.under.length; k += 1) one(this.under[k].node, this.under[k].far < 1e9, false);
@@ -198,7 +198,7 @@ export class Choice {
     const get = (l: number, f: number, i: number, j: number): Square | null => { const s = R.squareOf(l, f, i, j); if (s === null) ask.push(nameOf(l, f, i, j)); return s; };
     for (let k = 0; k < R.missing.length; k += 1) {
       const { node: n, far } = R.missing[k], up = n.parent; const S = get(n.l, n.f, n.si, n.sj); if (S === null) continue; if (up !== null) this.touch(up);
-      if (this.skinOf(n) === null && skins > 0) { if (n.l > 0 && this.skinOver(n) === null) continue; if (S.paper !== undefined && !this.roomForMap()) continue; const layer = this.layerFor(eye, n, far < 1e9); if (layer < 0) continue; R.bake(gl, S, n.square, layer, false); skins -= 1; }
+      if (this.skinOf(n) === null && skins > 0) { if (!R.bakes(S) || (n.l > 0 && this.skinOver(n) === null)) continue; if (S.paper !== undefined && !this.roomForMap()) continue; const layer = this.layerFor(eye, n, far < 1e9); if (layer < 0) continue; R.bake(gl, S, n.square, layer, false); skins -= 1; }
       if (n.slot < 0 && corners > 0) { const A = up === null ? null : get(up.l, up.f, up.si, up.sj); if ((up !== null && A === null) || !this.lay(gl, n, far < 1e9, null, S, A)) continue; corners -= 1; }
     }
     if (R.told.waiting === 0) skins = this.calmed(gl, null, skins, () => false);

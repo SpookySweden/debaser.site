@@ -46,7 +46,8 @@ ${close ? 'uniform highp sampler2D uLay0, uLay1; uniform vec4 uPlaceIn; /* METRE
 uniform sampler2DArray uH; uniform sampler2D uKind, uRiver; uniform sampler2DArray uB; // (heights; what lies there and how wet; how much river; the parent's slopes)
 uniform int uMany; uniform float uLayer[${ABOVE + 1}]; uniform vec3 uPlace[${ABOVE + 1}]; // (the square and those above it: their layer; where sample (0, 0) of this one lies there, and how long one step of it is there)
 uniform float uStep; uniform vec3 uAt; uniform vec4 uParent; uniform vec4 uSun; uniform vec3 uInk[${INKS}]; uniform vec3 uGrown[5]; uniform vec2 uLattice[4]; uniform float uFrom[4], uEvery[4]; uniform ivec2 uBase; uniform float uGrain; /* from METRE down: 1 */ uniform vec4 uRight, uUp, uOut;
-layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oD; layout(location = 3) out vec4 oK;
+/* ONE PICTURE OF WHOLE NUMBERS, taken apart by apart: a long program that writes several pictures is translated twice, once when it is linked and once more when it is first drawn, and then all stands still. */
+layout(location = 0) out highp uvec4 oU; vec4 oA, oB, oD, oK; uint p8(vec4 v) { uvec4 q = uvec4(clamp(v, 0.0, 1.0) * 255.0 + 0.5); return q.x | q.y << 8 | q.z << 16 | q.w << 24; }
 ${DUGS(ABOVE + 1)}float high(int n, vec2 s) { return texture(uH, vec3((s + ${EDGE}.5) / ${SIDE}.0, uLayer[n])).r; }
 float own(ivec2 s) { return texelFetch(uH, ivec3(s + ${EDGE}, int(uLayer[0])), 0).r; }
 uint hash(ivec2 p, int s) { uint h = (uint(p.x) ^ 0x9e3779b9u) * 0x85ebca6bu; h = (h ^ (h >> 13) ^ uint(p.y)) * 0xc2b2ae35u; h = (h ^ (h >> 16) ^ (uint(s) * 0x27d4eb2fu)) * 0x165667b1u; return h ^ (h >> 15); }
@@ -117,7 +118,11 @@ ${close ? '  if (of_ != 4) { of_ = on_ == 0 || on_ == 1 || on_ == 2 || on_ == 4 
   vec3 own_ = ink / max(vec3(0.02), of_ == 4 ? uInk[13] : of_ == 2 ? uInk[8] : of_ == 3 ? uInk[1] : uInk[0]); own_ = mix(own_, uInk[which] / uInk[4], tree);
   oK = vec4(tree, vec3(of_ == 2, of_ == 3, of_ == 4) * (1.0 - tree));
   oA = vec4(own_ * 0.4, clamp(shade, 0.0, 1.0)); oB = vec4(packed(g), packed(theirs));
+  oU = uvec4(p8(oA), p8(oB), p8(oD), p8(oK));
 }`;
+const apartF = `${HEAD}uniform highp usampler2D uU; layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oD; layout(location = 3) out vec4 oK;
+vec4 u8(uint u) { return vec4(uvec4(u, u >> 8, u >> 16, u >> 24) & 255u) / 255.0; }
+void main() { uvec4 u = texelFetch(uU, ivec2(gl_FragCoord.xy), 0); oA = u8(u.x); oB = u8(u.y); oD = u8(u.z); oK = u8(u.w); }`;
 const halfF = `${HEAD}uniform sampler2D uP0, uP1, uP2; layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oK;
 vec4 four(sampler2D t) { ivec2 p = ivec2(gl_FragCoord.xy) * 2; return (texelFetch(t, p, 0) + texelFetch(t, p + ivec2(1, 0), 0) + texelFetch(t, p + ivec2(0, 1), 0) + texelFetch(t, p + ivec2(1, 1), 0)) * 0.25; }
 void main() { oA = four(uP0); oB = four(uP1); oK = four(uP2); }`;
@@ -158,18 +163,22 @@ export function chances(): Uint8Array {
 /** ...and the same picture once more beside itself, begun elsewhere: two chance numbers in one reading (the line's words read only the first, which is as it was). */
 export function chancePairs(): Uint8Array { const one = chances(), out = new Uint8Array(one.length * 2); for (let k = 0; k < one.length; k += 1) { out[k * 2] = one[k]; out[k * 2 + 1] = one[((((k / CHANCE) | 0) + 101) % CHANCE) * CHANCE + ((k + 57) % CHANCE)]; } return out; }
 const PATCHES = `float patches(vec2 local, int j, int n, vec2 aside) { float size = exp2(float(j)); ivec2 base = j >= 0 ? (vSquare.xy * ${CORE}) >> j : (vSquare.xy * ${CORE}) << -j; vec2 p = (local + (j > 7 ? vec2((vSquare.xy * ${CORE}) & ((1 << j) - 1)) : vec2(0))) / size + aside, f = floor(p), t = p - f; ivec2 i = base + ivec2(f); t = t * t * (3.0 - 2.0 * t); return textureLod(uChances, (vec2((i + ivec2(n * 37, n * 101)) & ${CHANCE - 1}) + t + 0.5) / ${CHANCE}.0, 0.0).r; }`; /* (Also read by paper.ts.) */
+/** ...two of them in one reading (`chancePairs`). */
+const PAIR = PATCHES.replace('float patches(', 'vec2 pair(').replace(', 0.0).r; }', ', 0.0).rg; }');
 const landF = (counts: boolean, dug: boolean) => `${HEAD}${SLOPES}
 in vec3 vUV; in vec3 vWas; in vec3 vR; ${SHADE_WORDS} in vec3 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; uniform sampler2DArray uA, uB, uW, uK, uCut; uniform vec3 uKinds[5]; /* (THE LAND'S RECORD: the inks of meadow, wood, bare, dry, water) */ uniform vec3 uWater, uShallow, uSea; uniform vec4 uFace; /* where water has a face of its own (near.ts): the middle, from the eye, and how far round it */ uniform float uTall; uniform vec3 uSunInk, uSkyInk, uThere, uRound; out vec4 oC; uniform highp usampler2D uPlaces; ivec3 vSquare; /* Its square's place on the face (of 1,024) and level, looked up by its skin's number: handed on by every corner it cost more than all the rest of a corner. */
 ${dug ? DUGF : ''}/* THE GROUND'S GRAIN, looked up at every look: a skin has a sample to every two or three cells, so by itself it is a smear. Patches of every size, each half of the one before, fixed to the ground (their places counted across squares and levels alike); of these the three that are just wide enough to be told, each coming in by its size alone. x: how high the growth stands, y: how much of it is turned to the sun. */
 /* Its chance numbers stand in a small picture (chances, below), four of them blended by the card in one reading, the place bent beforehand; each size begins elsewhere in it. */
 uniform highp sampler2D uChances; uniform float uGrain; /* how much of the grain there is: 0 from some 160 m up */ uniform float uCalm; /* (calm-words.ts) */
 ${PATCHES}
+${PAIR}
 vec2 grainAt(vec2 local, float px, vec2 sun) { float want = log2(max(px, 1e-3) * 1.7), first = ceil(want), come = first - want; vec2 sum = vec2(0); vec2 way = sun * 0.45;
   for (int o = 0; o < 3; o += 1) { int j = clamp(int(first) + o, -9, 7), n = 2 * vSquare.z - j; float k = o == 0 ? come : o == 1 ? 1.0 - 0.45 * come : 0.55 * (1.0 - come), a = patches(local, j, n, vec2(0)), b = patches(local, j, n, way); sum += k * vec2(a - 0.5, a - b); } return sum; }
 /* THE LAND'S RECORD: A CELL IS ONE KIND, the one that leads there. k: the shares as they are here (of the one skin this cell reads). Patches fixed to the ground fray an edge, never finer than some four cells; where a kind has all or nothing there is nothing to fray, so no patch comes of it. */
+vec2 tornBy = vec2(0); /* (The pair that tears an edge aside frays it too: one reading for both. Asked only where kinds really mix.) */
 vec3 kindInk(vec4 k, vec2 local, float px, float trees) {
   float left = clamp(1.0 - k.x - k.y - k.z - k.w, 0.0, 1.0), top = max(max(k.x, k.y), max(k.z, max(k.w, left))); int one = top == k.x ? 1 : top == k.y ? 2 : top == k.z ? 3 : top == k.w ? 4 : 0;
-  if (top < 0.97) { float want = log2(max(px, 1e-3) * 4.0), first = ceil(want), come = first - want; int j = clamp(int(first), -9, 6), n = 2 * vSquare.z - j; vec2 f = vec2(0); for (int o = 0; o < 2; o += 1) f += (o == 0 ? 0.55 * come : 0.45 + 0.55 * (1.0 - come)) * vec2(patches(local, j + o, n - o, vec2(0)) - 0.5, patches(local, j + o, n - o, vec2(9.0)) - 0.5);
+  if (top < 0.8) { vec2 f = tornBy;
     vec4 e = k * (1.0 - k) * 1.6; float a = k.x + 0.5 * e.x * f.x, b = k.y + 0.5 * e.y * f.y, c = k.z - 0.5 * e.z * f.y, d = k.w, m = left - 0.25 * (e.x * f.x + (e.y - e.z) * f.y); one = 0; top = m; if (a > top) { one = 1; top = a; } if (b > top) { one = 2; top = b; } if (c > top) { one = 3; top = c; } if (d > top) one = 4; }
   return one == 1 ? mix(uKinds[1], uKinds[0] * vec3(0.62, 0.68, 0.62), trees) : uKinds[one]; }
 /* THE LAND'S RECORD: A RIVER'S CUT, from the map on: a wall to both sides, as wide as the cut and never under a cell while its river is drawn; how its ground leans against the sun's way. */
@@ -182,8 +191,8 @@ void main() {
   /* THE LAND'S RECORD: while a finer square comes in, a cell reads ONE of the two skins, its own or the parent's, never half of both: which, a patch some four to eight cells wide says, fixed to the ground, against how far the square has come. */
   vec2 local = vUV.xy * ${SKIN}.0 - 1.5; bool mine = vHow.x >= 1.0; if (!mine && vHow.x > 0.0) { int j = clamp(int(ceil(log2(px * 4.0))), -9, 6); mine = clamp((patches(local, j, 2 * vSquare.z - j + 31, vec2(5.0)) - 0.5) * 1.5 + 0.5, 0.01, 0.99) < vHow.x; }
   float lod = max(0.0, log2(px * 1.2)); vec3 from_ = mine ? vUV : vWas; if (!mine) lod = max(0.0, lod - 2.0); vec4 a = textureLod(uA, from_, lod);
-  /* (An edge is torn down to a single cell: what lies there is looked up a little aside, by patches of two cells and of four, fixed to the ground. So an edge frays and nothing is strewn beside it.) */
-  vec4 k_ = textureLod(uK, from_, lod); if (max(max(k_.x, k_.y), max(max(k_.z, k_.w), 1.0 - k_.x - k_.y - k_.z - k_.w)) < 0.995) { int j = clamp(int(ceil(log2(px * 1.6))), -9, 6), n = 2 * vSquare.z - j + 47; vec2 aside = 1.5 * vec2(patches(local, j, n, vec2(1.0)) - 0.5, patches(local, j, n, vec2(6.0)) - 0.5) + 1.5 * vec2(patches(local, j + 1, n, vec2(2.0)) - 0.5, patches(local, j + 1, n, vec2(7.0)) - 0.5); vec3 there = vec3(from_.xy + aside * px * (mine ? 1.0 : 0.25) / ${SKIN}.0, from_.z); k_ = textureLod(uK, there, lod); a.rgb = textureLod(uA, there, lod).rgb; /* (The ink with its kind: a skin holds it as so many times that kind's own.) */ }
+  /* (An edge is torn down to a single cell: what lies there is looked up a little aside, by patches of two cells, fixed to the ground. So an edge frays and nothing is strewn beside it.) */
+  vec4 k_ = textureLod(uK, from_, lod); if (max(max(k_.x, k_.y), max(max(k_.z, k_.w), 1.0 - k_.x - k_.y - k_.z - k_.w)) < 0.9) { int j = clamp(int(ceil(log2(px * 1.6))), -9, 6), n = 2 * vSquare.z - j + 47; tornBy = pair(local, j, n, vec2(1.0)) - 0.5; vec2 aside = 3.0 * tornBy; vec3 there = vec3(from_.xy + aside * px * (mine ? 1.0 : 0.25) / ${SKIN}.0, from_.z); k_ = textureLod(uK, there, lod); a.rgb = textureLod(uA, there, lod).rgb; /* (The ink with its kind: a skin holds it as so many times that kind's own.) */ }
   /* (Where single trees are told, round where one stands, the ground under them is the wood's floor and not its ink.) */
   float told_ = uFace.w > 0.0 && vSquare.z > 6 ? smoothstep(1.0, 0.85, length(vR - uFace.xyz) / uFace.w) * smoothstep(320.0, 160.0, length(vR)) : 0.0;
   a.rgb *= 2.5 * kindInk(k_, local, px, told_); vec4 b = texture(uB, vUV); vec2 g = mix(slopeOf(b.zw), slopeOf(b.xy), vHow.x) * uTall * (1.0 - wetNow); a = mix(a, vec4(wets.x > wets.y ? uWater : mix(uShallow, uSea, 0.92 * vHow.y), max(a.a, 0.75)), wetNow);
@@ -206,6 +215,6 @@ const castV = (dug: boolean) => `${landV(dug).slice(0, landV(dug).indexOf('  vR 
 /** THE LAST STEP: the land's own picture laid on what is there, by how much of a cell it covers (its colours hold that share already). While the eye is still no cell goes more than `uMost` toward what it is to be, so a ridge that rises by a cell comes softly. */
 const layF = `${HEAD}uniform sampler2D uNow, uWas; uniform float uMost; out vec4 oC;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = texelFetch(uNow, p, 0); if (uMost < 1.0) { vec4 b = texelFetch(uWas, p, 0); a = b + clamp(a - b, -uMost, uMost); } oC = a; }`;
-export const PROGRAMS = { lay: [FULL, layF], river: [riverV, riverF], cut: [riverV, cutF], skin: [FULL, skinF(false)], close: [FULL, skinF(true)], half: [FULL, halfF], sheet: [FULL, sheetF(HEAD)], ways: [wayV(HEAD, SKIN), wayF(HEAD)], broad: [FULL, broadF(HEAD)], paper: [landV(false).replace('out float vDown;', 'out float vDown; out vec2 vLie;').replace('vDown = down;', 'vDown = down; vLie = vec2(dot(r, ea), dot(r, eb));'), paperF(HEAD, `uniform highp sampler2D uChances;
+export const PROGRAMS = { lay: [FULL, layF], river: [riverV, riverF], cut: [riverV, cutF], skin: [FULL, skinF(false)], close: [FULL, skinF(true)], apart: [FULL, apartF], half: [FULL, halfF], sheet: [FULL, sheetF(HEAD)], ways: [wayV(HEAD, SKIN), wayF(HEAD)], broad: [FULL, broadF(HEAD)], paper: [landV(false).replace('out float vDown;', 'out float vDown; out vec2 vLie;').replace('vDown = down;', 'vDown = down; vLie = vec2(dot(r, ea), dot(r, eb));'), paperF(HEAD, `uniform highp sampler2D uChances;
 ${PATCHES.replace('float patches(', 'vec2 patches(').replace(', 0.0).r; }', ', 0.0).rg; }')}`, SKIN)], land: [landV(false), landF(false, false)], dug: [landV(true), landF(false, true)], cast: [castV(false), `${HEAD}void main() { }`], castDug: [castV(true), `${HEAD}void main() { }`], count: [landV(true), landF(true, true)] } as const;
 export const CORNER_TEXELS = CORNERS * CORNERS * 2;

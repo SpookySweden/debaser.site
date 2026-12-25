@@ -1,4 +1,4 @@
-import type { EngineEnv } from './engine';
+import type { EngineEnv, Palette } from './engine';
 import type { Values } from './knobs';
 import type { World } from './starfieldplus/terrain/planet';
 import type { GlobeView } from './starfieldplus/terrain/globe';
@@ -19,7 +19,7 @@ export function landAsked(search: string): LandKey | null {
 /** What the page's thread asks, once it is there (`./fly-the-land-on.ts`). */
 export type LandHand = {
   /** Before a step of the world: the page put over the prepared one (another world than the one it was handed, once), and the camera's floor and walk. */
-  step: (state: unknown, values: Values, env: EngineEnv) => unknown;
+  step: (state: unknown, values: Values, env: EngineEnv, palette: Palette) => unknown;
   /** Whether the card draws this world's ground in this picture. Then the page draws its sky alone, seen from so many radii higher (the ground's own height there); null: today's ground. */
   takes: (world: World, view: GlobeView, w: number, h: number) => number | null;
   /** The picture with its land onto the canvas. 'old': put it there as ever; 'again': the card failed under a picture that has no ground, so it is drawn once more with today's. */

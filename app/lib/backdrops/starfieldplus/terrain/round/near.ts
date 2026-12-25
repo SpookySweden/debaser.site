@@ -6,6 +6,7 @@
 import { BALLS, CallUp, cutTiles, LEAVES, margin, PEBBLES, SLOTS, TUFTS, TWIGS, WOOD, type Cut, type Lot, type Rung, type Sight } from './call-up';
 import { BALL, BLADES, LEAF, NEAR_PROGRAMS } from './near-words';
 import type { Far } from './far';
+import { done, opened, told, type Program } from './programs';
 import { FEW, Shade, places, thrownBack, type Drawn, type Way } from './shade';
 import { RADIUS, dot, type Eye, type Three } from './squares';
 import type { Look, Source } from './round';
@@ -26,7 +27,6 @@ const NAMES = { stone: 'stones', pebble: 'pebbles', blade: 'blades', wood: 'wood
 /** How many of a tuft's blades are drawn, by how near its square is. */
 const bladesOf = (band: number, fine: number): number => Math.min(1, (band === 0 ? 1 : band === 1 ? 0.62 : 0.4) * RUNG.blades * Math.min(1.6, fine));
 const LARGER = (a: Lot, b: Lot): number => b.blades - a.blades;
-type Program = { p: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
 /** Parts picked, the first `n` of `all`; their places are used again picture after picture. */
 type Lots = { all: Lot[]; n: number };
 export type NearTold = { faces: number; shade: number; draws: number; fine: number; drewShade: boolean; /** One is near enough for any of it. */ near: boolean; by: Record<string, number> };
@@ -77,22 +77,22 @@ export class Near {
   private ask(gl: WebGL2RenderingContext, most: number): void {
     if (this.askedOf !== gl) { this.askedOf = gl; this.asked.clear(); } let n = 0;
     for (const [name, [v, f]] of Object.entries(NEAR_PROGRAMS)) {
-      if (this.asked.has(name)) continue; if (n >= most) return; n += 1; const p = gl.createProgram() as WebGLProgram; for (const [kind, text] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]] as const) { const s = gl.createShader(kind) as WebGLShader; gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); } gl.linkProgram(p); this.asked.set(name, p);
+      if (this.asked.has(name)) continue; if (n >= most) return; n += 1; this.asked.set(name, told(gl, v, f));
     }
   }
   /** ALL MADE READY while one is still far off, a little each picture: one program asked for, then (where the card can say so without being waited for, when it says all are done) the rows and shapes handed over. */
   private early(gl: WebGL2RenderingContext): void {
     if (this.card !== null || gl.isContextLost()) return; const all = Object.keys(NEAR_PROGRAMS).length; if (this.askedOf !== gl || this.asked.size < all) { this.ask(gl, 1); return; }
-    const can = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null; if (can !== null) { for (const p of this.asked.values()) if (gl.getProgramParameter(p, can.COMPLETION_STATUS_KHR) !== true) return; } else if ((this.waited += 1) < 60) return; this.start(gl);
+    for (const p of this.asked.values()) if (!done(gl, p)) return; if (gl.getExtension('KHR_parallel_shader_compile') === null && (this.waited += 1) < 60) return; this.start(gl);
   }
   private waited = 0;
+  /** (As `round.background`: whoever is near before the card is ready sees the bare land until it is.) */
+  background = false;
   private start(gl: WebGL2RenderingContext): NonNullable<Near['card']> {
     if (this.card !== null && this.card.gl === gl) return this.card;
     this.ask(gl, 99); const P: Record<string, Program> = {};
     for (const [name, p] of this.asked) {
-      if (gl.getProgramParameter(p, gl.LINK_STATUS) !== true && !gl.isContextLost()) throw new Error(`${name}: ${gl.getProgramInfoLog(p)} ${(gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderInfoLog(s)).join(' ')}`);
-      const at: Program['at'] = {}; for (let k = 0, n = (gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number) || 0; k < n; k += 1) { const u = gl.getActiveUniform(p, k); if (u !== null) at[u.name.replace('[0]', '')] = gl.getUniformLocation(p, u.name); }
-      P[name] = { p, at };
+      P[name] = opened(gl, name, p);
     }
     const buffer = (target: number, data: ArrayBuffer | ArrayBufferView): WebGLBuffer => { const b = gl.createBuffer() as WebGLBuffer; gl.bindBuffer(target, b); gl.bufferData(target, data as ArrayBuffer, gl.STATIC_DRAW); return b; }, vao = (f: () => void): WebGLVertexArrayObject => { const v = gl.createVertexArray() as WebGLVertexArrayObject; gl.bindVertexArray(v); f(); gl.bindVertexArray(null); return v; };
     const list = this.call.begin(gl), each = (): void => { gl.bindBuffer(gl.ARRAY_BUFFER, list); gl.enableVertexAttribArray(1); gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 0, 0); gl.vertexAttribDivisor(1, 1); };
@@ -202,7 +202,7 @@ export class Near {
     const q = this.things.at, re = Math.sqrt(dot(eye.at, eye.at)), d = dot(eye.at, q), E: Three = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), 0]; if (d <= 0 || Math.hypot(E[0], E[1]) > 30_000 || re - RADIUS > 9000) { this.warm(); this.early(gl); return false; }
     // (The frame is level where one landed; the ball bends away under it, which the card takes off again thing by thing.)
     E[2] = re - RADIUS; this.eyeHere = E; this.hand?.ages();
-    this.start(gl); this.here = this.told.near = true; const px = 1 / eye.cell, R = this.into(eye.right), D = this.into(eye.down), A = this.into(eye.ahead), s = this.sight, g = this.rung; s.ex = E[0]; s.ey = E[1]; s.ez = E[2]; s.px = px;
+    if (this.background && this.card === null) { this.early(gl); if (this.card === null) return false; } this.start(gl); this.here = this.told.near = true; const px = 1 / eye.cell, R = this.into(eye.right), D = this.into(eye.down), A = this.into(eye.ahead), s = this.sight, g = this.rung; s.ex = E[0]; s.ey = E[1]; s.ez = E[2]; s.px = px;
     // THE BUDGET: fewer things, all alike, while there are too many; and back again slowly.
     const was = Math.min(this.most, this.fine), costs = (fine: number): number => { s.fine = fine; s.pebbles = this.pebbles; g.full = RUNG.full * fine; g.last = RUNG.last * Math.min(1.35, 0.5 + 0.5 * fine); g.leaf = RUNG.leaf / (fine * fine); this.sides(eye, R, D, A, margin(g.leaf)); return (this.costs = this.pick(E, false, px, fine, this.lots)); };
     this.fine = Math.min(this.most, was * 1.01); if (costs(this.fine) > this.budget.faces) { this.fine = was; for (let t = 0; t < 60 && costs(this.fine) > this.budget.faces; t += 1) this.fine *= 0.97; }

@@ -3,31 +3,37 @@
  * drawer (`starfieldplus/terrain/round/`), and its picture laid into the page's through LAST HAND's door. It decides nothing of how the land looks.
  *
  * ONE PREPARED WORLD (`public/land/`, made by `Temp/fly-the-land/pack.cjs`): its squares and near things come as files, and the page opens over it. What isn't in the files,
- * and every other living world, is grown in two threads (`fly-the-land-grow.ts`) as it is asked for; until a square is there the coarser one it lies in is drawn: plainer, never missing.
+ * and every other living world, is grown in two threads with what lies on it (THE RECORD, ALIVE: `terrain/grown/record-live.ts`) as it is asked for; until a square is there the coarser one it lies in is drawn: plainer, never missing.
  */
 import { CYCLE_EPOCH } from './cyclical/cycle';
 import { omegaDoor } from './cyclical/block-door';
+import { galaxyMade, galaxySeed, makeAhead, rememberGalaxy, specOfDot, workAhead } from './cyclical/galaxies';
 import { dive, galaxyValues, type OmegaState } from './cyclical/dive';
 import { CYCLICAL_CLOCK } from './cyclical/sim';
 import { mix, pixel, type EngineEnv, type Palette } from './engine';
 import { CARE, lastHand } from './last-hand';
 import type { LandHand, LandKey } from './fly-the-land';
-import type { FromGrow, ToGrow } from './fly-the-land-grow';
+import { file, things as thingsOf } from './fly-the-land-file';
 import type { Values } from './knobs';
 import { bodiesOf } from './starfieldplus/layers';
 import { goTo } from './starfieldplus/flights';
 import { radiusOf, visitDistance } from './starfieldplus/framing';
+import { renderSteps } from './starfieldplus/sim';
 import type { StarState, TerrainView } from './starfieldplus/state';
+import type { GlobeView } from './starfieldplus/terrain/globe';
 import { sunHere } from './starfieldplus/sun-now';
 import { AIR_BINS, AIR_LOW, airBin, makeAir } from './starfieldplus/terrain/atmosphere';
 import { CAMERA_FROM, type TerrainCamera } from './starfieldplus/terrain/camera';
 import { makeWorld, worldBasics, type World } from './starfieldplus/terrain/planet';
 import { isGrown } from './starfieldplus/terrain/grown/pieces';
+import { readPaper, type PaperHead, type SharesHead } from './starfieldplus/terrain/grown/record-file';
+import type { Ingredients } from './starfieldplus/terrain/grown/record-helper';
+import { RecordLand } from './starfieldplus/terrain/grown/record-live';
 import { LAYERS, dig, type Layers } from './starfieldplus/terrain/round/bed';
 import { finerOf } from './starfieldplus/terrain/round/finer';
 import { LandHelpers } from './starfieldplus/terrain/round/land-helper';
 import { lookOf } from './starfieldplus/terrain/round/look';
-import { Near, type Part } from './starfieldplus/terrain/round/near';
+import { Near, type Things } from './starfieldplus/terrain/round/near';
 import { Round, tallAt, type Look, type Source } from './starfieldplus/terrain/round/round';
 import { CORE, EDGE, FACES, RADIUS, SIDE, dot, nameOf, type Eye, type Square, type Three } from './starfieldplus/terrain/round/squares';
 import { inLight, whiteUnder } from './starfieldplus/terrain/sun-hue';
@@ -39,14 +45,6 @@ const N = SIDE * SIDE;
 /* ---- The files. One is a number (how long its head is), the head as text, and a gzipped body: `Temp/round-ground/pack.cjs` says how squares lie in it. */
 type Head = [name: string, lines: number, knots?: number, along?: number, skew?: number, over?: number];
 type Place = { at: Three; height: number; yaw: number; sun: Three; world: { body: Parameters<typeof makeWorld>[0]; sun: { heat: number }; seed: number; age: number } };
-async function file(name: string): Promise<{ head: string; body: ArrayBuffer }> {
-  const got = await fetch(`/land/${name}`);
-  if (!got.ok) throw new Error(`${name}: ${got.status}`);
-  const all = await got.arrayBuffer(), long = new DataView(all).getUint32(0, true);
-  const body = new Response(new Blob([new Uint8Array(all, 4 + long)]).stream().pipeThrough(new DecompressionStream('gzip')));
-  return { head: new TextDecoder().decode(new Uint8Array(all, 4, long)), body: await body.arrayBuffer() };
-}
-
 /** The squares of one file, each made of its bytes when it is first asked for. */
 function squaresIn(heads: readonly Head[], a: ArrayBuffer): Map<string, () => Square> {
   const b = new Uint8Array(a), M = heads.length, C = 34, out = new Map<string, () => Square>(), zig = (v: number): number => (v & 1 ? -(v + 1) / 2 : v / 2);
@@ -77,79 +75,64 @@ function squaresIn(heads: readonly Head[], a: ArrayBuffer): Map<string, () => Sq
   }));
   return out;
 }
-/** Their bytes were sorted by place in a row of `wide` bytes: put back in order. */
-function sorted(a: ArrayBuffer, wide: number): ArrayBuffer {
-  const s = new Uint8Array(a), b = new Uint8Array(s.length), m = s.length / wide;
-  for (let k = 0; k < s.length; k += 1) b[k] = s[(k % wide) * m + Math.floor(k / wide)];
-  return b.buffer;
-}
-
 /** What starts a thread, once it is known (`fly-the-land-boot.ts`; a Node check has none). */
 let boot: typeof import('./fly-the-land-boot') | null = null;
-/** Threads that grow, squares asked of each at once, and grown ones kept here (0.1 to 0.8 MB each). */
-const GROWERS = 2, ASKED = 10, KEPT = 420;
+/** Squares made of the files' bytes, and finer ones made here, kept at once (0.1 to 0.8 MB each). */
+const KEPT = 420;
+
+/** THE MAP of the files' squares (`map.bin`): inks and its own rivers on levels 2 and 3, how wide the cuts are that rivers lie in on levels 2 to 4. As `Temp/fly-the-land/pack.cjs` lays them. */
+type MapHead = [name: string, inks: number, runs: number, cuts: number];
+type OnMap = Pick<Square, 'paper' | 'courses' | 'cuts'>;
+function mapIn(heads: readonly MapHead[], a: ArrayBuffer): (name: string) => OnMap | null {
+  const b = new Uint8Array(a), where = new Map<string, { head: MapHead; ink: number; run: number; cut: number }>(); let ink = 0, run = 0, cut = 0;
+  for (const head of heads) { where.set(head[0], { head, ink, run, cut }); ink += head[1] * N; run += head[2] * 9; cut += head[3]; }
+  return (name) => {
+    const w = where.get(name); if (w === undefined) return null; const [, inks, many, cuts] = w.head, out: OnMap = {};
+    if (inks === 1) {
+      out.paper = b.slice(w.ink, w.ink + N); const from = ink + w.run, c = new Float32Array(many * 5), at = (k: number, q: number): number => (b[from + q * 2 * many + k] + b[from + (q * 2 + 1) * many + k] * 256) / 32 - 64;
+      for (let k = 0; k < many; k += 1) c.set([at(k, 0), at(k, 1), at(k, 2), at(k, 3), 2 ** (b[from + 8 * many + k] / 5)], k * 5); out.courses = c;
+    }
+    if (cuts > 0) out.cuts = Float32Array.from(b.subarray(ink + run + w.cut, ink + run + w.cut + cuts), (v) => (v === 0 ? 0 : 2 ** ((v - 80) / 16)));
+    return out;
+  };
+}
 
 /** The land as the drawer asks for it: out of the files, else grown, and under them made finer. How many it holds is bounded: the oldest go first, and are made again. */
 export class Files implements Source {
   private packed = new Map<string, () => Square>();
   private made = new Map<string, Square>();
-  private grown = new Map<string, Square>();
-  /**
-   * Grown, but not handed out yet. A LEVEL COMES IN WHOLE: a fine square beside one many times coarser stands over it or under it by hundreds of metres, a pit with straight walls. So it waits until nothing as coarse as itself or coarser is still
-   * wanted; till then what it lies in is drawn.
-   */
-  private held = new Map<string, Square>();
-  private threads: Worker[] = [];
-  private said: string[] = [];
-  private gone = false;
-  readonly told = { grown: 0, asked: 0 };
-  /** `begin`: what a growing thread is told first. */
-  constructor(private readonly begin: ToGrow) {}
-  /** Nothing is grown before all that comes as files is here. */
-  whole = false;
+  /** What isn't in the files: made as it is asked for, its record with it. A level comes in whole there. */
+  private deep: RecordLand | null = null;
+  /** What lies on the files' squares beside their land, for the map. */
+  private readonly lies: ((name: string) => OnMap | null)[] = [];
+  get told(): { grown: number; asked: number } { return { grown: this.deep?.told.came ?? 0, asked: this.deep?.told.want ?? 0 }; }
+  get failed(): string | null { return this.deep?.failed ?? null; }
   add(more: Map<string, () => Square>): void { for (const [n, f] of more) this.packed.set(n, f); }
-  end(): void { this.gone = true; for (const t of this.threads) t.terminate(); this.threads = []; }
+  map(of: (name: string) => OnMap | null): void { this.lies.push(of); }
+  /** From now on the rest is grown, by two threads. `shares`: what the prepared world's own record begins with; null: told from above. */
+  grow(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null): void { if (this.deep === null && boot !== null) this.deep = new RecordLand(world, shares, { get: (l, f, i, j) => this.filed(nameOf(l, f, i, j)), ask: () => undefined }, boot.startRecord); }
+  end(): void { this.deep?.end(); this.deep = null; }
+  private keep(name: string, S: Square): Square { this.made.set(name, S); if (this.made.size > KEPT) this.made.delete(this.made.keys().next().value as string); return S; }
+  private had(name: string): Square | null { const S = this.made.get(name); if (S === undefined) return null; this.made.delete(name); this.made.set(name, S); return S; }
+  /** One of the files' own. */
+  private filed(name: string): Square | null {
+    const had = this.had(name); if (had !== null) return had; const S = this.packed.get(name)?.() ?? null; if (S === null) return null;
+    for (const of of this.lies) { const on = of(name); if (on !== null) Object.assign(S, on); }
+    return this.keep(name, S);
+  }
   get(l: number, f: number, i: number, j: number): Square | null {
-    const name = nameOf(l, f, i, j), had = this.made.get(name);
-    if (had !== undefined) { this.made.delete(name); this.made.set(name, had); return had; }
-    let S: Square | null = null;
-    if (l <= 8) {
-      const g = this.grown.get(name); if (g !== undefined) { this.grown.delete(name); this.grown.set(name, g); return g; }
-      S = this.packed.get(name)?.() ?? null;
-    } else { const up = this.get(l - 1, f, i >> 2, j >> 2); if (up !== null) S = finerOf(up, i, j); }
-    if (S === null) return null;
-    this.made.set(name, S);
-    if (this.made.size > KEPT) this.made.delete(this.made.keys().next().value as string);
-    return S;
+    if (l <= 8) return this.deep === null ? this.filed(nameOf(l, f, i, j)) : this.deep.get(l, f, i, j);
+    const name = nameOf(l, f, i, j), had = this.had(name); if (had !== null) return had;
+    const up = this.get(l - 1, f, i >> 2, j >> 2); return up === null ? null : this.keep(name, finerOf(up, i, j));
   }
-  /** What is wanted now, the first the most: shared out by the stretch it lies in, so that what one has grown serves what lies under it. */
-  ask(names: readonly string[]): void {
-    if (this.gone || !this.whole || boot === null) return;
-    const by: string[][] = Array.from({ length: GROWERS }, () => []), seen = new Set<string>(); let least = 99;
-    for (const n of names) {
-      const at = n.split('/').map(Number), f = at[1]; let [l, , i, j] = at; while (l > 8) { l -= 1; i >>= 2; j >>= 2; }
-      const name = nameOf(l, f, i, j); if (seen.has(name) || this.packed.has(name) || this.grown.has(name)) continue;
-      seen.add(name); if (this.held.has(name)) continue;
-      least = Math.min(least, l); const t = 4 ** Math.max(0, l - 3), list = by[(Math.floor(i / t) + Math.floor(j / t) + f) % GROWERS]; if (list.length < ASKED) list.push(name);
-    }
-    for (const [n, S] of this.held) if (S.l < least) { this.held.delete(n); this.grown.set(n, S); if (this.grown.size > KEPT) this.grown.delete(this.grown.keys().next().value as string); }
-    if (least === 99) return;
-    if (this.threads.length === 0) for (let k = 0; k < GROWERS; k += 1) {
-      const t = (boot as NonNullable<typeof boot>).startGrower(); this.threads.push(t); this.said.push('');
-      t.onmessage = (e: MessageEvent<FromGrow>) => { this.said[k] = ''; this.told.grown += 1; this.held.set(e.data.name, e.data.square); if (this.held.size > KEPT) this.held.delete(this.held.keys().next().value as string); };
-      // (One that fails: no finer land from it, what is there stays.)
-      t.onerror = (e) => { e.preventDefault(); this.end(); };
-      t.postMessage(this.begin);
-    }
-    this.told.asked = seen.size;
-    by.forEach((list, k) => { const words = list.join(); if (words === this.said[k] || list.length === 0) return; this.said[k] = words; this.threads[k]?.postMessage({ type: 'want', names: list } satisfies ToGrow); });
-  }
+  /** What is wanted now, the first the most. */
+  ask(names: readonly string[]): void { this.deep?.ask(names); }
   /** The finest level there is of a place. */
   finest(p: Three): number {
     let f = 0, top = -1;
     FACES.forEach((F, k) => { const d = dot(p, F.slice(0, 3)); if (d > top) { top = d; f = k; } });
     const F = FACES[f], x = (dot(p, F.slice(3, 6)) / top + 1) / 2, y = (dot(p, F.slice(6, 9)) / top + 1) / 2;
-    for (let l = 8; l > 0; l -= 1) { const t = 4 ** l, name = nameOf(l, f, Math.min(t - 1, Math.floor(x * t)), Math.min(t - 1, Math.floor(y * t))); if (this.packed.has(name) || this.grown.has(name)) return l; }
+    for (let l = 8; l > 0; l -= 1) { const t = 4 ** l, name = nameOf(l, f, Math.min(t - 1, Math.floor(x * t)), Math.min(t - 1, Math.floor(y * t))); if (this.packed.has(name) || this.deep?.has(name)) return l; }
     return 0;
   }
   /** How high the ground is at a way from the middle (metres), by the finest square there of level `most` or coarser. */
@@ -204,6 +187,8 @@ function lookAt(palette: Palette, q: Three, sun: Three, way: Three, heat: number
 /* ---- The hand. */
 /** The hour of OMEGA's clock the page opens in, always the same one: its suns alight, half an hour left of it. (The universe is another every hour, and in some none is.) */
 const HOUR = 503.45;
+/** Milliseconds of a picture that may go to finding the prepared world. */
+const SLICE = 12;
 type Turn = readonly [Three, Three, Three];
 const turned = (Q: Turn, x: number, y: number, z: number): Three => [Q[0][0] * x + Q[0][1] * y + Q[0][2] * z, Q[1][0] * x + Q[1][1] * y + Q[1][2] * z, Q[2][0] * x + Q[2][1] * y + Q[2][2] * z];
 const back = (Q: Turn, v: Three): Three => [0, 1, 2].map((c) => Q[0][c] * v[0] + Q[1][c] * v[1] + Q[2][c] * v[2]) as Three;
@@ -214,11 +199,14 @@ const STAND = 1.7, FOOT = 12;
 /** THE FALL WAITS FOR ITS LAND: no lower than so many samples of the finest square there is of the place under one. (Lower, one would stand beside walls between fine land and coarse.) */
 const WAITS = 9;
 /** What the check and the films read, and may hold still. */
-export const SEEN: { eye: Eye | null; look: Look | null; round: Round | null; files: Files | null; camera: TerrainCamera | null; land: boolean; pictures: number; failed: string | null; dt: number | null } = { eye: null, look: null, round: null, files: null, camera: null, land: false, pictures: 0, failed: null, dt: null };
+export const SEEN: { eye: Eye | null; look: Look | null; round: Round | null; files: Files | null; camera: TerrainCamera | null; land: boolean; pictures: number; failed: string | null; dt: number | null; /** How much of the new land has come over today's. */ come: number } = { eye: null, look: null, round: null, files: null, camera: null, land: false, pictures: 0, failed: null, dt: null, come: 0 };
 
 export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   CARE.soft = key === 'soft';
   const SAME: Turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+  /** The new land comes over today's by the patch: how much of it there is (0 to 1), and which cells go first. */
+  let opening: { goes: Generator<void, OmegaState>; at: number } | null = null;
+  let come = 0, fence: { gl: WebGL2RenderingContext; sync: WebGLSync; whole: boolean } | null = null; const patches = makePatches();
   let files: Files | null = null, place: Place | null = null, prepared: World | null = null, Q: Turn = SAME, landed = false, dead = false, opened = false;
   // The world whose land the card draws, its land and its drawer: one at a time. (The one before is let go; the prepared one's files are kept.)
   let on: World | null = null, source: Files | null = null, round: Round | null = null, since = 0;
@@ -226,39 +214,48 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   const give = (why: string): void => { if (dead) return; dead = true; SEEN.failed = why; SEEN.land = false; round?.helpers?.end(); files?.end(); source?.end(); round = null; say(`${why}: TODAY'S GROUND`); };
   const load = async (): Promise<void> => {
     say('THE NEW GROUND IS COMING');
-    const first = await file('ball.bin'), told = JSON.parse(first.head) as { place: Place; heads: Head[]; more: string[]; things: string };
-    const { body, sun, seed, age } = told.place.world, all = (files = new Files({ type: 'prepared', body, sun, seed, age }));
+    const [first, inks, onMap] = await Promise.all([file('ball.bin'), file('paper.bin'), file('map.bin')]), told = JSON.parse(first.head) as { place: Place; heads: Head[]; more: string[]; things: string; shares: string };
+    const { body, sun, seed, age } = told.place.world, all = (files = new Files()), paper = readPaper(JSON.parse(inks.head) as PaperHead, inks.body);
+    all.map((name) => { const [l, f, i, j] = name.split('/').map(Number); return l < 2 ? paper(l, f, i, j) : null; }); all.map(mapIn((JSON.parse(onMap.head) as { heads: MapHead[] }).heads, onMap.body));
     all.add(squaresIn(told.heads, first.body));
     place = told.place;
     void import('./fly-the-land-boot').then((its) => { boot = its; }, () => undefined); // (no threads: what is in the files, and no other world)
     for (const name of told.more) { const f = await file(name); all.add(squaresIn((JSON.parse(f.head) as { heads: Head[] }).heads, f.body)); }
-    all.whole = true;
-    const t = await file(told.things), list = JSON.parse(t.head) as { at: Three; parts: Part[]; rows: number; water?: { parts: number[][]; reach: number; level: number } }, cut = list.rows * 32;
-    waiting = things = new Near({ at: list.at, parts: list.parts, body: sorted(t.body.slice(0, cut), 32), water: list.water && { ...list.water, body: sorted(t.body.slice(cut), 40) } });
+    const s = await file(told.shares); if (!dead) all.grow({ body: { ...body, locked: false }, sun, seed, age }, { head: JSON.parse(s.head) as SharesHead, body: s.body });
+    // (Made ready in a thread of its own; where there is none, here.)
+    const near = await new Promise<Things | null>((ok) => { if (boot === null) return ok(null); const t = boot.startThings(), end = (m: Things | null): void => { t.terminate(); ok(m); }; t.onmessage = (e: MessageEvent<Things | null>) => end(e.data); t.onerror = (e) => { e.preventDefault(); end(null); }; t.postMessage(told.things); });
+    waiting = things = new Near(near ?? (await thingsOf(told.things)));
   };
   let waiting: Near | null = null, things: Near | null = null;
   const clock = makeClock(say);
   load().catch((e: unknown) => give(place === null ? `THE NEW GROUND DID NOT COME (${e instanceof Error ? e.message : String(e)})` : 'NOT ALL OF THE NEW GROUND CAME'));
 
-  /** The page opened over the prepared world: a galaxy in the middle of its life, a temperate world of one sun in it, and the camera where the ground's own takes over. */
-  const open = (values: Values, env: EngineEnv, p: Place): OmegaState => {
-    const from = Date.now(), noon = CYCLE_EPOCH + HOUR * 3_600_000;
-    CYCLICAL_CLOCK.now = () => noon + Date.now() - from;
+  /** The page opened over the prepared world: a galaxy in the middle of its life, a temperate world of one sun in it, and the camera where the ground's own takes over.
+   * A SLICE A PICTURE: to look for it all at once took a second and a half, and the sky stood still. So it says `yield` wherever it may be put down, and the sky that was there goes on meanwhile. */
+  const open = function* (values: Values, env: EngineEnv, palette: Palette, p: Place): Generator<void, OmegaState> {
     const state = omegaDoor.init(env, values), { matter } = state.cosmos.cycle;
-    omegaDoor.step(state, values, env);
+    yield; omegaDoor.step(state, values, env); yield;
     // (One galaxy after another until there is such a world, its sun alight.)
     for (let dot_ = Math.floor(matter.n / 5), tries = 0; dot_ < matter.n && tries < 12; dot_ += 1) {
       if (state.cosmos.rails.matterIn[dot_] === 1) continue;
       tries += 1; state.rung = 'cosmos';
-      dive(state, dot_, values, { ...env, still: true });
+      // (Its galaxy made ahead, a piece at a time, as the page's own way in has it.)
+      const { cosmos } = state, seed = galaxySeed(cosmos.u, cosmos.n, matter, dot_); rememberGalaxy(seed, specOfDot(cosmos.cycle, matter, dot_, seed));
+      while (!galaxyMade(seed)) { makeAhead(seed); workAhead(SLICE / 2, () => performance.now()); yield; }
+      dive(state, dot_, values, { ...env, still: true }); yield;
       const galaxy = state.galaxy; if (galaxy === null) continue;
-      for (let n = 0; n < 240 && sunHere(galaxy, 0) === null; n += 1) omegaDoor.step(state, values, env); // (its suns' lives are worked out a little a step)
+      for (let n = 0; n < 240 && sunHere(galaxy, 0) === null; n += 1) { omegaDoor.step(state, values, env); yield; } // (its suns' lives are worked out a little a step)
       const gv = galaxyValues(state, values), all = bodiesOf(galaxy.systems); let best: { k: number; p: number } | null = null, least = Infinity;
       galaxy.systems.slice(0, Math.min(200, Math.round(Number(gv.systems) || 200))).forEach((s, k) => {
         if (all[k].suns.length !== 1 || sunHere(galaxy, k)?.state !== 'shining') return;
         for (const b of all[k].bodies) { if (b.moon !== -1 || b.air <= 0 || s.planets[b.planet] === undefined) continue; const w = worldBasics(b, all[k].suns[0]); if (w.kind !== 'temperate') continue; const off = Math.abs(w.thick - 0.8) + Math.abs(all[k].suns[0].heat - 0.4); if (off < least) { least = off; best = { k, p: b.planet }; } }
       });
-      if (best !== null) return settle(state, galaxy, gv, all[(best as { k: number }).k].suns[0].heat, best, p);
+      if (best === null) continue;
+      yield; const over = settle(state, galaxy, gv, all[(best as { k: number }).k].suns[0].heat, best, p); yield;
+      patches.ready(env.w, env.h); yield;
+      // (Its first picture drawn beforehand where nobody sees it, in pieces: all that is worked out once for a galaxy and a world is there then.)
+      const unseen = new Uint32Array(env.w * env.h); for (let n = 0; n < 2; n += 1) { yield* renderSteps(galaxy, galaxyValues(over, values), unseen, palette, env); yield; }
+      return over;
     }
     throw new Error('no such world this hour');
   };
@@ -289,20 +286,33 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   const over_ = (w: World, look: Look): Round => {
     if (round !== null) { round.helpers?.end(); round.lost(); }
     if (source !== files) source?.end();
-    on = w; ready = false; since = 0; ground = NaN; steered = w === prepared && steered;
-    source = w === prepared ? files : new Files({ type: 'world', world: w }); if (source !== null && source !== files) source.whole = true;
-    const made = new Round(source as Files, look);
+    on = w; ready = false; since = 0; come = 0; fence = null; ground = NaN; steered = w === prepared && steered;
+    source = w === prepared ? files : new Files(); if (source !== null && source !== files) source.grow({ made: w }, null);
+    const made = new Round(source as Files, look); made.background = true;
     if (boot !== null && source !== null) made.helpers = new LandHelpers(source, boot.startLand);
     if (w === prepared) waiting = things;
     return made;
   };
 
+  /** TODAY'S GROUND, while it is still seen, turned as the new one is: so the same side of the world lies under one, and what comes in by the patch is that same land. (Camera and world together: the light and the sky stay.) */
+  let lent: ArrayLike<number> | null = null;
+  const turnToday = (view: GlobeView): void => {
+    const M = view.frame, b = view.camera; if (M === undefined || b === undefined || M === lent) return;
+    const F = new Float64Array(9); for (let c = 0; c < 3; c += 1) turned(Q, M[c], M[3 + c], M[6 + c]).forEach((v, r) => { F[r * 3 + c] = v; });
+    const [p, right, down, ahead] = [turned(Q, b.px, b.py, b.pz), turned(Q, b.rx, b.ry, b.rz), turned(Q, b.dx, b.dy, b.dz), turned(Q, b.fx, b.fy, b.fz)];
+    view.camera = { ...b, px: p[0], py: p[1], pz: p[2], rx: right[0], ry: right[1], rz: right[2], dx: down[0], dy: down[1], dz: down[2], fx: ahead[0], fy: ahead[1], fz: ahead[2] }; view.frame = lent = F as unknown as NonNullable<GlobeView['frame']>;
+  };
+
   let over: TerrainView | null = null, fell: TerrainView | null = null, sunWay: Three | null = null;
   return {
-    step(state, values, env) {
+    step(state, values, env, palette) {
       clock.begin();
       if (dead || place === null) return state;
-      if (!opened) { opened = true; try { return open(values, env, place); } catch (e) { give(`THE PREPARED WORLD COULD NOT BE REACHED (${e instanceof Error ? e.message : String(e)})`); return state; } }
+      if (!opened) {
+        // (The picture under it is another hour's: the clock is the new sky's only while that is made, until it is shown.)
+        const own = CYCLICAL_CLOCK.now, began = performance.now(); try { opening ??= { goes: open(values, env, palette, place), at: Date.now() }; const { at } = opening; CYCLICAL_CLOCK.now = () => CYCLE_EPOCH + HOUR * 3_600_000 + Date.now() - at;
+          for (;;) { const now = opening.goes.next(); if (now.done === true) { opened = true; opening = null; return now.value; } if (performance.now() - began > SLICE) break; } CYCLICAL_CLOCK.now = own; return state;
+        } catch (e) { CYCLICAL_CLOCK.now = own; opened = true; give(`THE PREPARED WORLD COULD NOT BE REACHED (${e instanceof Error ? e.message : String(e)})`); return state; } }
       const t = (state as OmegaState).galaxy?.visit?.terrain ?? null; if (t === null || prepared === null) { over = null; return state; }
       if (over !== t) { over = t; steered = false; if (!landed) { landed = true; overLanding(t, sunWay ?? [1, 0, 0], place); } }
       if (!ready || on === null) return state;
@@ -313,7 +323,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       if (c.lhAim !== aimed) { if (steered) aimAt(c, place); } else if (steered && c.idle === 0 && Math.hypot(c.gAim[0] - back(Q, place.at)[0], c.gAim[1] - back(Q, place.at)[1], c.gAim[2] - back(Q, place.at)[2]) > 1e-12) steered = false;
       // (How low the hand has asked to be is kept, and gone to as the land comes in.)
       if (c.lhAim !== aimed) asked = c.lhAim > aimed ? c.lhAim : asked + c.lhAim - aimed;
-      const finest = source?.finest(turned(on === prepared ? Q : SAME, c.g[0], c.g[1], c.g[2])) ?? 0, least = finest >= 8 ? c.floor : Math.max(c.floor, (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS);
+      const finest = Math.min(source?.finest(turned(on === prepared ? Q : SAME, c.g[0], c.g[1], c.g[2])) ?? 0, round?.closeReady === false ? 7 : 8), /* (while the card still translates what the ground close by is made with, no lower than the ground before it is good for) */ least = finest >= 8 ? c.floor : Math.max(c.floor, (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS);
       asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least));
       // (No drift by itself down here, and a key on foot is a step, not a leap.)
       c.idle = Math.min(c.idle, 1);
@@ -341,8 +351,8 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       round.look = (lookFor as NonNullable<typeof lookFor>).look;
       if (waiting !== null) { round.near = waiting; waiting = null; }
       Object.assign(SEEN, { eye, look: round.look, round, files: source });
-      owes = ready;
-      if (!ready) return null;
+      owes = ready && come >= 1;
+      if (!owes) { patches.ready(w, h); if (world === prepared) turnToday(view); return null; }
       // (THE PAGE'S BALL A LITTLE SMALLER than the land's, or it stands out past it by a cell: seen from so much higher that its rim lies a cell and a half further in.)
       const high = Math.max(r, RADIUS + up) / RADIUS, rim = Math.asin(1 / high) - 1.5 * eye.cell;
       return 1 / Math.sin(rim) - away;
@@ -350,12 +360,16 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     show(context, image) {
       const it = eye, drawer = round, owed = owes; eye = null; owes = false;
       if (dead || it === null || drawer === null) return owed ? 'again' : 'old';
+      // THE CARD IS NEVER ASKED FOR A SECOND PICTURE before it has drawn the first, until the land is shown: whatever a program needs at its first use is then done while today's ground is still there, and nobody waits for it.
+      if (!owed && !ready) { if (fence !== null && fence.gl.getSyncParameter(fence.sync, fence.gl.SYNC_STATUS) !== fence.gl.SIGNALED && !fence.gl.isContextLost()) return 'old'; if (fence?.whole === true) { ready = true; say('THE NEW GROUND'); } if (fence !== null) fence.gl.deleteSync(fence.sync); fence = null; }
       let failed: string | null = null;
       const picture = lastHand(image, (gl) => { try { clock.card(gl, () => { drawer.prepare(gl, it, gone); drawer.draw(gl, it); }); } catch (e) { failed = e instanceof Error ? e.message : String(e); } }, null);
       // (No card is told by the door's own silence; one still making its first program is waited for.)
       if (picture === null && !CARE.waits) give(SEEN.land ? 'THE GRAPHICS CARD WAS LOST' : 'NO GRAPHICS CARD FOR THE NEW GROUND'); else if (failed !== null) give(`THE CARD WOULD NOT DRAW THE NEW GROUND (${String(failed).slice(0, 60)})`);
       if (dead || picture === null) return owed ? 'again' : 'old';
-      if (!owed) { if (drawer.drawn.length > 0) since += 1; if (since > 0 && (drawer.told.waiting === 0 || since > 60)) { ready = true; say('THE NEW GROUND'); } return 'old'; }
+      if (!owed && !ready) { if (drawer.drawn.length > 0) since += 1; const { card } = CARE, sync = card?.fenceSync(card.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? null; if (card !== null && sync !== null) { card.flush(); fence = { gl: card, sync, whole: since > 0 && (drawer.told.waiting === 0 || since > 60) }; } return 'old'; }
+      // (BY THE PATCH: today's picture, and over it the cells of the new one whose turn has come.)
+      if (!owed) { SEEN.come = come = Math.min(1, come + gone / COMES); context.putImageData(image, 0, 0); patches.lay(context, picture, come); SEEN.land = true; SEEN.pictures += 1; return 'shown'; }
       context.globalCompositeOperation = 'copy';
       context.imageSmoothingEnabled = false;
       context.drawImage(picture, 0, 0);
@@ -367,6 +381,31 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   };
 }
 let gone = 0;
+
+/** Seconds the new land takes to come over today's. */
+const COMES = 1.1;
+/** Which cells go first: patches of 40 cells down to 5, a place's turn by how many others come before it, so that as much comes in each picture. */
+function makePatches() {
+  let w = 0, h = 0, turn = new Uint8Array(0), mask: OffscreenCanvas | null = null, own: OffscreenCanvas | null = null, cells: ImageData | null = null;
+  const draw = (x: number, y: number, s: number): number => { let v = Math.imul(x ^ 0x9e3779b9, 0x85ebca6b); v = Math.imul(v ^ (v >>> 13) ^ y, 0xc2b2ae35); v = Math.imul(v ^ (v >>> 16) ^ s, 0x27d4eb2f); return ((v ^ (v >>> 15)) >>> 0) / 4294967296; };
+  return {
+    ready(wide: number, tall: number): void {
+      if (wide === w && tall === h) return; w = wide; h = tall; const v = new Uint16Array(w * h), count = new Uint32Array(65536); turn = new Uint8Array(w * h);
+      for (let y = 0, k = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, k += 1) {
+        let sum = 0; for (let o = 0, size = 40, much = 0.5; o < 4; o += 1, size /= 2, much /= 2) { const X = x / size, Y = y / size, i = Math.floor(X), j = Math.floor(Y), a = X - i, b = Y - j, u = a * a * (3 - 2 * a), t = b * b * (3 - 2 * b); sum += much * ((draw(i, j, o) * (1 - u) + draw(i + 1, j, o) * u) * (1 - t) + (draw(i, j + 1, o) * (1 - u) + draw(i + 1, j + 1, o) * u) * t); }
+        v[k] = sum * 65535; count[v[k]] += 1;
+      }
+      for (let k = 1; k < 65536; k += 1) count[k] += count[k - 1];
+      for (let k = 0; k < v.length; k += 1) turn[k] = Math.floor(((count[v[k]] - 1) / v.length) * 255);
+      mask = new OffscreenCanvas(w, h); own = new OffscreenCanvas(w, h); cells = null;
+    },
+    lay(context: OffscreenCanvasRenderingContext2D, picture: OffscreenCanvas, much: number): void {
+      const m = mask?.getContext('2d') ?? null, o = own?.getContext('2d') ?? null; if (mask === null || own === null || m === null || o === null || picture.width !== w || picture.height !== h) return;
+      cells ??= m.createImageData(w, h); const to = much * 256; for (let k = 0; k < turn.length; k += 1) cells.data[k * 4 + 3] = turn[k] < to ? 255 : 0; m.putImageData(cells, 0, 0);
+      o.globalCompositeOperation = 'copy'; o.drawImage(picture, 0, 0); o.globalCompositeOperation = 'destination-in'; o.drawImage(mask, 0, 0); context.imageSmoothingEnabled = false; context.drawImage(own, 0, 0);
+    },
+  };
+}
 
 /**
  * HOW LONG A PICTURE TAKES, for the corner: the middle of the last 240 and one in twenty, said once a second. `PICTURE`: from one to the next, as one sees it (a screen's own pace, 16.7 at 60 a second, is the least it can be).
