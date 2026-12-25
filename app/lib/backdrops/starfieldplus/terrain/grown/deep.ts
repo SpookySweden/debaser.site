@@ -558,16 +558,41 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   for (const c of ends) {
     const x = c % N;
     const y = (c - x) / N;
+    // (All that runs into it: no water for it to go to, nor to go across, or it went round and round.)
+    const mine = W.seen.fill(0);
+    chain.length = 0;
+    chain.push(c);
+    mine[c] = 1;
+    while (chain.length > 0) {
+      const q = chain.pop() as number;
+      const u = q % N;
+      const v = (q - u) / N;
+      for (let d = 0; d < 8; d += 1) {
+        const a = u + DX[d];
+        const b = v + DY[d];
+        if (a < 0 || b < 0 || a >= N || b >= N) continue;
+        const n = q + STEP[d];
+        if (own[n] < 0 || to[n] !== q || mine[n] === 1) continue;
+        mine[n] = 1;
+        chain.push(n);
+      }
+    }
+    /** The way to a place: the first water on it, or -1 where its own lies between. */
+    const meets = (gx: number, gy: number): number => {
+      const steps = Math.max(Math.abs(gx - x), Math.abs(gy - y));
+      for (let q = 1; q <= steps; q += 1) {
+        const n = Math.round(y + ((gy - y) * q) / steps) * N + Math.round(x + ((gx - x) * q) / steps);
+        if (own[n] >= 0) return mine[n] === 1 ? -1 : n;
+        if (fixed[n] === GROUND.SEA) return n;
+      }
+      return -1;
+    };
     let goal = -1;
     let least = BRIDGES * BRIDGES + 1;
     for (let b = Math.max(1, y - BRIDGES); b <= Math.min(N - 2, y + BRIDGES); b += 1) for (let a = Math.max(1, x - BRIDGES); a <= Math.min(N - 2, x + BRIDGES); a += 1) {
       const q = b * N + a;
       const d = (a - x) * (a - x) + (b - y) * (b - y);
-      if (d >= least || q === c || (own[q] < 0 && fixed[q] !== GROUND.SEA)) continue;
-      // (Not one that runs into it, or it went round and round.)
-      let n = own[q] < 0 ? -1 : q;
-      while (n >= 0 && n !== c) n = own[n] < 0 ? -1 : to[n];
-      if (n === c) continue;
+      if (d >= least || mine[q] === 1 || (own[q] < 0 && fixed[q] !== GROUND.SEA) || meets(a, b) < 0) continue;
       least = d;
       goal = q;
     }
@@ -583,7 +608,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     for (let q = 1; q <= steps; q += 1) {
       const n = Math.round(y + ((gy - y) * q) / steps) * N + Math.round(x + ((gx - x) * q) / steps);
       to[last] = n;
-      if (n === goal || own[n] >= 0 || fixed[n] === GROUND.SEA) break;
+      if (own[n] >= 0 || fixed[n] === GROUND.SEA) break;
       own[n] = own[c];
       area[n] = area[c];
       bed[n] = fixed[n] === GROUND.LAKE ? h[n] : bed[c];
