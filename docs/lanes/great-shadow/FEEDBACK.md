@@ -44,3 +44,10 @@
 - Not worked out: how the mist comes and goes with the hours. Until that is done: only in the first hour or two after sunrise.
 
 The bench took 60 looks along each way and no care for time. Yours are 9, at a quarter of the cells, thicker where the mist lies: whether the sheets still show with so few is the first thing to find out.
+
+## 12:46Z: `point-2.png` in full size: the town has its shade, and one sees into it
+The first row is the greatest step: a wall half in light, a dark wood, the river leading down. To the bar:
+1. **The sunlit half is grey; in the bar it is gold.** At 8 degrees the light has gone through forty times the air: warm, on rock and grass alike. That is what makes the shade blue. Ask the line's own sun ink at that hour before you invent one.
+2. The shade's edge across the wall is a wash; in the bar it is an edge with teeth. Near the edge's own hill it may be soft, on a wall 2 km off by a few metres only.
+3. The bank with the sun at 12: better, one sees the reeds again. Enough; not lighter.
+Go on with 3 and 4.
