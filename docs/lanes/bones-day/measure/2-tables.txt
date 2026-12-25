@@ -1,0 +1,83 @@
+temperate:11 all wet 40 places 30615 rows 0 cuts 186570 ms
+temperate:0 all wet 40 places 31400 rows 0 cuts 194279 ms
+temperate:6 all wet 40 places 31400 rows 0 cuts 204292 ms
+temperate:3 all wet 40 places 29830 rows 0 cuts 206636 ms
+desert:2 all dry 40 places 31399 rows 0 cuts 164421 ms
+desert:5 all dry 40 places 31400 rows 0 cuts 163556 ms
+ocean:2 all wet 40 places 31400 rows 0 cuts 183670 ms
+ocean:1 all wet 40 places 31400 rows 0 cuts 191851 ms
+temperate:7 all wet 40 places 31400 rows 0 cuts 152741 ms
+desert:0 all dry 40 places 31400 rows 0 cuts 161229 ms
+temperate:2 all wet 40 places 31400 rows 0 cuts 174127 ms
+ocean:4 all wet 40 places 31400 rows 0 cuts 188468 ms
+temperate:3 hills wet 24 places 18840 rows 87 cuts 181172 ms
+temperate:6 hills wet 24 places 18840 rows 114 cuts 169803 ms
+temperate:0 hills wet 24 places 18840 rows 103 cuts 200392 ms
+temperate:11 hills wet 24 places 18840 rows 107 cuts 203339 ms
+ocean:1 hills wet 24 places 18840 rows 62 cuts 180349 ms
+ocean:2 hills wet 24 places 18840 rows 95 cuts 175357 ms
+desert:2 hills dry 24 places 18840 rows 84 cuts 251863 ms
+desert:5 hills dry 24 places 18840 rows 65 cuts 274522 ms
+temperate:2 hills wet 24 places 18840 rows 129 cuts 208494 ms
+temperate:7 hills wet 24 places 18840 rows 97 cuts 219087 ms
+ocean:4 hills wet 24 places 18840 rows 113 cuts 160856 ms
+temperate:3 great wet 16 places 0 rows 134 cuts 96263 ms
+temperate:0 great wet 16 places 0 rows 130 cuts 92440 ms
+desert:0 hills dry 24 places 18840 rows 66 cuts 266493 ms
+temperate:11 great wet 16 places 0 rows 152 cuts 103864 ms
+temperate:6 great wet 16 places 0 rows 126 cuts 112225 ms
+ocean:1 great wet 16 places 0 rows 139 cuts 106032 ms
+desert:2 great dry 16 places 0 rows 122 cuts 85171 ms
+temperate:7 great wet 16 places 0 rows 116 cuts 76451 ms
+temperate:2 great wet 16 places 0 rows 132 cuts 101974 ms
+grown in 1457 s
+learnt on desert:2 (dry, 24), desert:2 (dry, 40), desert:5 (dry, 24), desert:5 (dry, 40), ocean:1 (wet, 24), ocean:1 (wet, 40), ocean:2 (wet, 24), ocean:2 (wet, 40), temperate:0 (wet, 24), temperate:0 (wet, 40), temperate:11 (wet, 24), temperate:11 (wet, 40), temperate:3 (wet, 24), temperate:3 (wet, 40), temperate:6 (wet, 24), temperate:6 (wet, 40)
+tried on  desert:0 (dry, 24), desert:0 (dry, 40), ocean:4 (wet, 24), ocean:4 (wet, 40), temperate:2 (wet, 24), temperate:2 (wet, 40), temperate:7 (wet, 24), temperate:7 (wet, 40)
+slope      0.002 0.003 0.005 0.008 0.013 0.022 0.035 0.056 0.090 0.144 0.232 0.373 0.601 0.966 1.554 2.500
+6 m rock   0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.001 0.029 0.203 0.641 0.745 0.895
+24 m rock  0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.001 0.003 0.016 0.072 0.239 0.532 0.685 0.843
+24 m soil  0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.001 0.002 0.011 0.039 0.103 0.136 0.107
+l2 water0  0.000 0.000 0.000 0.001 0.004 0.012 0.016 0.019 0.022 0.024 0.027 0.027 0.027 0.027 0.027 0.027
+l2 water1  0.000 0.000 0.000 0.002 0.012 0.027 0.052 0.054 0.054 0.054 0.054 0.054 0.054 0.054 0.054 0.054
+l2 water2  0.000 0.000 0.003 0.019 0.049 0.049 0.049 0.049 0.049 0.049 0.049 0.049 0.049 0.049 0.049 0.048
+l3 water0  0.000 0.000 0.000 0.001 0.002 0.004 0.006 0.010 0.019 0.033 0.057 0.100 0.146 0.189 0.206 0.206
+l3 water1  0.000 0.001 0.001 0.002 0.007 0.015 0.026 0.040 0.053 0.070 0.101 0.125 0.157 0.193 0.206 0.206
+l3 water2  0.000 0.000 0.002 0.014 0.036 0.059 0.063 0.063 0.075 0.087 0.126 0.181 0.181 0.197 0.206 0.206
+l4 water0  0.000 0.000 0.000 0.000 0.001 0.001 0.002 0.005 0.011 0.026 0.054 0.092 0.155 0.232 0.314 0.391
+l4 water1  0.000 0.000 0.001 0.002 0.006 0.015 0.028 0.043 0.062 0.085 0.117 0.165 0.226 0.279 0.330 0.379
+l4 water2  0.000 0.000 0.000 0.001 0.003 0.005 0.007 0.019 0.047 0.067 0.103 0.176 0.219 0.223 0.267 0.363
+l5 water0  0.000 0.000 0.000 0.000 0.000 0.001 0.001 0.002 0.005 0.014 0.040 0.092 0.175 0.278 0.374 0.466
+l5 water1  0.000 0.000 0.000 0.001 0.004 0.008 0.011 0.020 0.036 0.060 0.090 0.123 0.174 0.248 0.338 0.526
+l5 water2  0.000 0.000 0.000 0.000 0.000 0.001 0.002 0.005 0.017 0.047 0.127 0.155 0.233 0.284 0.373 0.469
+ON THE FOUR, all land
+level 2: 256 places, rock grown 0.87, told 0.98 in 100; within 2 in 100 of the ground 91 in 100; off by 96 in 100 of the rock there is  holds
+level 3: 4096 places, rock grown 0.87, told 0.90 in 100; within 2 in 100 of the ground 89 in 100; off by 98 in 100 of the rock there is  RED
+level 4: 65536 places, rock grown 0.87, told 0.83 in 100; within 2 in 100 of the ground 91 in 100; off by 90 in 100 of the rock there is  holds
+level 5: 131072 places, rock grown 0.86, told 0.78 in 100; within 2 in 100 of the ground 94 in 100; off by 68 in 100 of the rock there is  holds
+ON THE FOUR, land that falls by over 0.035
+level 2: 109 places, rock grown 1.88, told 1.93 in 100; within 2 in 100 of the ground 81 in 100; off by 89 in 100 of the rock there is  holds
+level 3: 1598 places, rock grown 2.07, told 2.04 in 100; within 2 in 100 of the ground 75 in 100; off by 91 in 100 of the rock there is  holds
+level 4: 25547 places, rock grown 2.18, told 2.06 in 100; within 2 in 100 of the ground 78 in 100; off by 89 in 100 of the rock there is  holds
+level 5: 50881 places, rock grown 2.20, told 1.96 in 100; within 2 in 100 of the ground 85 in 100; off by 67 in 100 of the rock there is  holds
+ROCK TOLD: RED
+level 2: the deepest cut in a sample 153.8 m, told 160.7, off by 53.2
+level 3: the deepest cut in a sample 48.0 m, told 48.9, off by 21.1
+level 4: the deepest cut in a sample 13.4 m, told 13.2, off by 5.6
+level 5: the deepest cut in a sample 3.0 m, told 2.8, off by 1.0
+hangs l2   0.001 0.001 0.001 0.005 0.037 0.122 0.169 0.202 0.228 0.247 0.292 0.292 0.291 0.291 0.291 0.291
+hangs l3   0.000 0.001 0.002 0.005 0.016 0.044 0.071 0.117 0.217 0.347 0.492 0.619 0.720 0.783 0.805 0.805
+hangs l4   0.000 0.000 0.001 0.002 0.006 0.016 0.034 0.073 0.170 0.342 0.539 0.683 0.790 0.870 0.930 0.958
+hangs l5   0.000 0.000 0.000 0.001 0.002 0.005 0.012 0.037 0.115 0.304 0.579 0.783 0.883 0.928 0.948 0.961
+too steep to graze, in 100 of a 6 km sample: grown 9.0, told 9.8
+PLANTED: the table of desert:2 and its rock alone
+level 2: 109 places, rock grown 1.88, told 0.76 in 100; within 2 in 100 of the ground 78 in 100; off by 83 in 100 of the rock there is  RED
+level 3: 1598 places, rock grown 2.07, told 0.93 in 100; within 2 in 100 of the ground 80 in 100; off by 89 in 100 of the rock there is  RED
+level 4: 25547 places, rock grown 2.18, told 1.18 in 100; within 2 in 100 of the ground 84 in 100; off by 86 in 100 of the rock there is  RED
+level 5: 50881 places, rock grown 2.20, told 1.29 in 100; within 2 in 100 of the ground 88 in 100; off by 68 in 100 of the rock there is  RED
+the fault is seen
+written
+dug at level 2: 335 places learnt, 73 tried deep 2 6 15 79 79 79 bare beside 0.001 0.007 0.031 0.182 0.182 0.182 | tried: is 5 m, told 6, off by 5; bare is 0.011, told 0.008
+dug at level 3: 332 places learnt, 152 tried deep 1 11 26 36 62 62 bare beside 0.000 0.013 0.038 0.065 0.124 0.124 | tried: is 32 m, told 26, off by 26; bare is 0.069, told 0.046
+dug at level 4: 853 places learnt, 428 tried deep 1 8 15 27 51 99 bare beside 0.000 0.006 0.017 0.042 0.106 0.223 | tried: is 17 m, told 20, off by 13; bare is 0.028, told 0.032
+written
+tables in 1458 s

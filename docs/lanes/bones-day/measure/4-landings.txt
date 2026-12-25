@@ -1,6 +1,6 @@
-the ball summed 61823 ms
-the ball summed 60549 ms
-town    temperate:8 | the old place now: 1568.8 m, FLOOR | 518 stretches within 30 km, 5 tried | lands 6.3 km from it at 1869 m, mark -0.9 (with view and light -0.9), 100 in 100 lit, river 12.2 m wide, 19 km2 of rain, land beside it 585 m, skyline up the river 19.6 degrees at 1020 m | 76 s
-tables  temperate:8 | the old place now: 1427 m, BED | 536 stretches within 30 km, 3 tried | lands 16.6 km from it at 1521 m, mark -1.9 (with view and light -1.9), 100 in 100 lit, river 136.2 m wide, 4584 km2 of rain, land beside it 515 m, skyline up the river 12.4 degrees at 1020 m | 63 s
-film    temperate:3 | the old place now: 885.1 m, FLOOR | 733 stretches within 30 km, 3 tried | lands 11.0 km from it at 865 m, mark -2.9 (with view and light -2.9), 88 in 100 lit, river 14.7 m wide, 41 km2 of rain, land beside it 509 m, skyline up the river 19.5 degrees at 3168 m | 61 s
-written /home/user/debaser.site/Temp/bones-day/landings.json 212826 ms
+the ball summed 71983 ms
+the ball summed 65489 ms
+town    temperate:8 | the old place now: 1659.1 m, FLOOR | 466 stretches within 30 km, 2 tried | lands 26.5 km from it at 1818 m, mark -5.5 (with view and light -5.5), 100 in 100 lit, bank 0.6 m over one, river 11.8 m wide, 36 km2 of rain, land beside it 522 m, skyline up the river 5.9 degrees at 2255 m | 60 s
+tables  temperate:8 | the old place now: 1427.2 m, BED | 536 stretches within 30 km, 3 tried | lands 6.9 km from it at 1347 m, mark -0.5 (with view and light -0.5), 100 in 100 lit, bank 0.6 m over one, river 67.8 m wide, 1507 km2 of rain, land beside it 482 m, skyline up the river 7.1 degrees at 648 m | 65 s
+film    temperate:3 | the old place now: 885.1 m, FLOOR | 729 stretches within 30 km, 5 tried | lands 11.0 km from it at 891 m, mark -3.6 (with view and light -3.0), 100 in 100 lit, bank 0 m over one, river 14.7 m wide, 41 km2 of rain, land beside it 377 m, skyline up the river 14.8 degrees at 4451 m | 72 s
+written /home/user/debaser.site/Temp/bones-day/landings.json 222840 ms

@@ -1,3 +1,5 @@
 THE DAY, step by step; seconds since it began (4 cores)
 14  ok    1-peaks
 47  ok    1-helper
+1505  ok    2-tables
+1728  ok    4-landings
