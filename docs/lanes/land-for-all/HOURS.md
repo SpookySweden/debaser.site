@@ -73,6 +73,8 @@ None comes from this lane's files. The first is mended, the others are not.
 - **Cured (`grown/stands.ts`, asked by the page's record and by the bench alike), so the keeper finds it in the line:**
   - Needle or broad goes by the place's own warmth, evenly from 8 to 12 degrees, in every climate zone, torn by the record's own patches. On the shady side needle climbs two degrees lower down (`leads.ts`).
   - Where both grow, a sample is needle as often as the share says, by a dice of the place: stands of 4 km, 1 km and 250 m, each size told by the levels that can hold it. Counted at six levels: right to 1.3 in 100.
+  - On the prepared world (`temperate:3`, 240 squares beside their files): the other wood in 0.5 to 2.4 of 100 cells at levels 0 to 4, in none of the 59 squares at levels 5 to 7; another kind of ground in 0.2 of 100 at the most.
+  - **`public/land/` was packed by the old law.** The page's helpers, given its `shares.bin`, tell another wood than the bench (`check-record-alive.cjs`, ORDER and DIES red); given the bench's own shares ORDER is green. It wants packing anew.
   - Before and after: `bench-10-3010-3000.png`, `bench-10-3010-3000-woods.png`.
 
 **2. A bank that comes up at once in 520.** Beside a river 125 m wide METRE lays the ground level (781 m) and cuts the bank upright (up to 806 m within a few metres), square `8/1/64861/27082`. The square above, `7/1/16215/6770`, slopes evenly from 782 to 809 there. So the ground sinks by 11 m on the whole, 30 at the most, as the finest level comes in. The rims of the fine squares meet to the last bit.
