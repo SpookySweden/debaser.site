@@ -22,7 +22,7 @@ const PLANTS = {
   stayslit: ['GOES', LIVE, "${stood.guests ?? ''}", ''],
   notasked: ['GOES', H, "${(guests ?? []).map((g) => `/${g.x},${g.y},${g.z},${g.heat},${g.power}`).join('')}", ''],
   pales: ['NEAR', LIVE, '** strengthOf(lentBy(near.stood.guestsAt?.(painted / TICKS)))', '** 2.6'],
-  palesround: ['NEAR', KEPT, 'OWN - (OWN - 1) * lent * (1 - own)', 'OWN'],
+  palesround: ['NEAR', KEPT, 'OWN - (OWN - 1) * lent * (1 - own)', 'OWN * 4'],
   farside: ['GOES', KEPT, 'paleAt(off) ** ((OWN - 1) * lent * own)', '1'],
   allown: ['NEAR', M, 'sSky / (sLit + sGlow)', '1'],
   ofnow: ['WAITS', LIVE, 'guestsAt?.(painted / TICKS)', 'guestsAt?.(now.tick / TICKS)'],
