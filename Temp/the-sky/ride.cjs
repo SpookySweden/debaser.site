@@ -38,8 +38,8 @@ change("['/usr/bin/google-chrome', '/usr/bin/chromium']", "['/opt/pw-browsers/ch
 change("n < 170 && (await inGalaxy())", 'n < 0 && (await inGalaxy())');
 change("n < 40 && (await inGalaxy()) === false", 'n < 0 && (await inGalaxy()) === false');
 // (Its probe's imports go in after whatever this copy takes from `hearth-live`: a lane may take more.)
-const taken = /import \{[^}]*\} from '\.\/hearth-live';\n/.exec(fs.readFileSync(path.join(copy, `${SFP}draw-behind.ts`), 'utf8'))[0];
-ride = ride.replaceAll("import { hearthNow } from './hearth-live';\n", () => taken.replace(/\n$/, '\\n'));
+const taken = /import \{[^}]*\} from '\.\/hearth-live';/.exec(fs.readFileSync(path.join(copy, `${SFP}draw-behind.ts`), 'utf8'))[0];
+ride = ride.replaceAll("import { hearthNow } from './hearth-live';", () => taken);
 fs.mkdirSync(path.join(copy, 'Temp/WAYS'), { recursive: true });
 fs.writeFileSync(path.join(copy, 'Temp/WAYS/ride.cjs'), ride);
 const r = spawnSync(process.execPath, ['Temp/WAYS/ride.cjs', '--ride', arg('--ride', 'spiral-grown'), '--out', out, '--as', 'ride', '--minutes', '30'], { cwd: copy, stdio: 'inherit', env: { ...process.env, FLEET: '1' } });
