@@ -1,49 +1,57 @@
 # THE LAND'S BEDS: report
-Branch `claude/land-beds`, with `claude/land-bones` up to 58361d18 and `main` merged in. Switch `GROWN.pile` in `grown/pile-switch.ts`, off. It needs `GROWN.deep` and `GROWN.bones`.
+Branch `claude/land-beds`, with `claude/land-bones` READY (7208c5bb) and `main` merged in. All four steps are in. Switch `GROWN.pile` in `grown/pile-switch.ts`, off. It needs `GROWN.deep` and `GROWN.bones`. Everything is measured with rain and seas, no ice, as decided at 14:41Z.
 
-**Kept:** the bare land under the beds, to the last bit, on twelve worlds: rivers, their ways, water and depth. Flat land stays flat. **Better:** dry high land has tables with whole tops, walls of 150 to 350 m with loose stone at their feet, buttresses and side gorges of which no two are alike; ranges have a wall, a ledge and a second wall behind it; the beds dip, come up again and break.
+**Kept:** the bare land under the beds, to the last bit, on twelve worlds: rivers, their ways, water and depth. Flat land stays flat. With the switch off the ladder's land is what it was. **Better:** dry high land has tables with whole tops and one crisp rim, walls of 100 to 350 m, loose stone in cones at their feet, bays and side gorges of which no two are alike; ranges have a wall, a ledge and a second wall behind it; beds dip, come up again and break.
 
 ## TO BE DECIDED, not by this lane: two lanes have written the beds
-The bones' FEEDBACK gave steps 4 and 5 to this lane at 12:46Z and told the bones to "go on with 4 and 5" at 13:25Z. Both did. **`stills/2-none-theirs-these.png` shows both on the same land from the same stands:** left no beds, middle theirs (`bones-beds.ts`), right these (`pile.ts`).
-- Theirs: many low hard beds (the tallest some 90 m), laid into the land that finer land grows from, and only where it falls already. In dry high land nothing is seen of them.
-- These: few great beds among many thin ones, laid last. They make tables.
-- Nothing of theirs was changed. With `GROWN.pile` on theirs are not laid, or beds would lie on beds; off, all is as their lane has it. **My advice: these, and theirs out;** their `rockIn` and this lane's `rockAt` tell whoever draws what rock lies at a place, so only one of the two may be asked.
+The bones' FEEDBACK gave steps 4 and 5 to this lane at 12:46Z and told the bones to "go on with 4 and 5" at 13:25Z. Both did. **`stills/4-none-theirs-these.png` shows both on the same land from the same stands:** left no beds, middle theirs (`bones-beds.ts`), right these (`pile.ts`).
+- Theirs: many low hard beds, the tallest some 90 m, laid into the land that finer land grows from, only where it falls already. In the pictures they are hardly seen, and dry high land has no tables.
+- These: few great beds among many thin ones, laid last.
+- Nothing of theirs was changed. With `GROWN.pile` on, theirs are not laid, or beds would lie on beds; with it off, all is as their lane has it. **My advice: these on, theirs out.** Whoever draws rock must then ask `rockAt` (`pile.ts`), not `rockIn`.
 
 ## What isn't right
-1. **Cost:** 23 to 31 ms a piece more on the two finest levels, 24 to 45 on the third, but 46 to 63 on the two coarsest, where the bound is 40. One thread, times go up and down by some 15 ms.
-2. **The mean over 25 km** holds to 0.2 in 100 of the land's spread in the middle window of 88, 1.9 at one in ten, 6.9 at the worst. Asked for: 1.
-3. **343 of 1.2 million stretches of river hang** more than 3 m over all ground round them (none without beds). None climbs.
-4. **397 joints go on higher than the stretch before ended;** the land without beds has 610.
-5. **9 of 45 walls don't run level** by the measure: their lip goes up and down by more than half their height within a kilometre. Mostly in wet ranges where three beds stand close; not all looked at.
-6. At 97 m a sample one gorge's rim still has small teeth (`stills/2-wall-and-table.png`, 3 km, left).
-7. The loose stone lies evenly along a wall's foot; it should lie in cones, and in places not at all.
-8. A great bed thins to a quarter of itself every ten kilometres or so (`stills/3-folds-and-breaks.png`): more often than rock does.
+1. **Cost: over the 40 ms on two levels.** The beds' own time for a piece, the middle one, at two places: 33 and 34 ms (1.6 km a sample), **44 and 66** (389 m), **46 and 48** (97 m), 30 and 35, 29 and 31. One in ten takes up to 77. And some 600 KB more a piece in memory; much of that could be had in half.
+2. **The mean over 25 km** moves by 0.15 in 100 of the land's spread in the middle one of 88 windows, but 1.8 at one in ten and 7.9 at the worst. Asked for: 1.
+3. **596 of 1.19 million stretches of river hang** more than 3 m over all ground round them; none without beds. None climbs.
+4. 373 joints go on higher than the stretch before ended; the land without beds has 590.
+5. **Joints between pieces:** one place in a hundred is 0.32 of a sample apart, 0.14 without beds. Asked for: no larger than today's. The middle one and nineteen of twenty are as good.
+6. **The new place of tables (`temperate:8`) has tables, but no river 600 m below them.** How deep a river lies is the bones' to say. Ground over 0.36 within 5 km there is 3.5 in 100; the bench has 35.
+7. Two of the twelve walls (`stills/4-twelve-worlds.png`, third row, middle and right) have fine pleats, a sample or two wide. On the plain before the new tables one thin straight line can be seen from 3 km (`stills/4-wall-and-table.png`, left): not looked into.
+8. From 15 km the green wall is still restless.
+9. **Law 2 asks a hard bed to stand three times as steep.** In wet land it may be up to 3.2 times, but never steeper than 2.4; on ground that is steep already it is therefore less than three times. In dry land it is far more than three times, up to 85: with three, land that rises 4 in 100 has no wall at all.
+10. The three other places of tables named at 14:30Z (`temperate:16`, `4`, `17`) were not looked at.
+11. **Not looked at in the site's own picture, in a browser or with a helper thread:** only in plain drawings, in Node. `npm run verify` passes (lint, tokens, typecheck, build). Of the site's own checks only the bones' OFF was run.
 
-## 1. One wall and one table: `stills/1-wall-and-table.png`, on the land before the bones' ridges; `stills/2-wall-and-table.png`, on them
-From 15 km, 3 km, 300 m and from the foot, sun 10 degrees high from the side.
+## A fault far above this lane: some worlds are far too high
+In the whole-world net, before any ladder, `temperate:3` has land at 28,280 m and `temperate:0` at 17,148 m, over 9 km on 0.5 and 0.2 in 100 of the land; COUNTRY's tops there reach 31,695 and 20,321 m. Ice or none, bones or none. The bench picks the highest ranges, so it stands there often; the flat-cut skylines in `stills/4-twelve-worlds.png` (1 and 3) are the drawing's own ceiling at 9,500 m. Not touched.
 
-## 2. Unevenness proved (`node Temp/check-land-beds.cjs`, twelve worlds, 45 walls, three minutes; `measure/2-twelve-worlds.txt`)
-A wall's outline is laid against itself, shifted. What repeats comes back at one shift and at twice that shift. How high such a peak may be isn't a figure of mine: it is what one in twenty lines of the same length has that wander at random.
+## The pictures
+- `stills/4-wall-and-table.png`: one table (the place agreed on at 14:30Z) and one wall (the green place) from 15 km, 3 km, 300 m and from the foot, sun 10 degrees high from the side. `1-` and `2-`: the same as the work went on, at the old dry place; `0-before.png`: without.
+- `stills/4-twelve-worlds.png`: each world at the tallest wall about one of its places.
+- `stills/4-folds-and-breaks.png`: four cuts of 160 km, heights ten times too tall, great beds dark, the land before the beds red.
 
-| | Stretches of wall with such a peak |
-|---|---|
-| the land, 280 stretches of 6.2 and 1.9 km | 17, 6 in 100 (chance: 5) |
-| planted: niches 250 m apart, 105 stretches | 23, 22 in 100: seen red |
-| an even wave drawn by hand, though it shifts and the line wanders | found in 120 of 120 |
+## The proof (`node Temp/check-land-beds.cjs`, twelve worlds, 45 walls, three and a half minutes; `--plants`, `--ice`; `measure/4-all.txt`)
+| Claim | The land | With its fault planted, seen red |
+|---|---|---|
+| **UNEVEN**: a wall's outline against itself, shifted | 8 of 241 stretches have a peak that comes back at twice its shift; by chance 12 would | niches 250 m apart: 24 of 127 |
+| **LEVEL**: how much height alone tells of how steep the ground is | 45 in 100; without beds 22 | a pile bowed by 100 m every 1.5 km: 27, without 25 |
+| **MEAN** over 25 km | as above | nothing given back: 26 in 100 |
+| **RIVERS** | as above | a river left at its old height: 19,009 hang at one place |
+| **FLAT**: ground that rises and falls by under 60 m | 0.00 in 100 of it moved by 2 m | beds everywhere: 42 |
+| **UNDER**: the land beneath | 120 pieces, 0 differ | finer land grown from the beds: 8 of 10 |
+| **JOINTS** | as above | each piece its own pile |
 
-The measure found three faults of this lane's own on the way: teeth where a gully's height was multiplied by a gorge's wall; a wall round every arm of a river on its own flat floor; and the tracer itself, which went round closed rings. The last had made an earlier planted fault look caught that wasn't.
+How high a peak may be isn't a figure of mine: it is what one in twenty lines of the same length has that wander at random. The measure was tried on lines made by hand as well: an even wave is found in 120 of 120.
+With old ice on, all seven hold on four worlds.
 
-The other laws, each with its fault seen red: LEVEL, MEAN, RIVERS, FLAT, UNDER, JOINTS (two pieces meet as well as they did without beds for 19 places in 20; one in a hundred is 0.12 of a sample apart, 0.07 without).
-
-## 3. Folds and breaks (`stills/3-folds-and-breaks.png`, `node Temp/land-beds/cut.cjs`)
-Four cuts of 160 km, heights ten times too tall, great beds dark, the land before the beds red. Beds lie by some 1 in 100, one place in ten by 3 to 4; 4 to 10 great beds come up along a cut; at the lower left a break of 500 m. Every wall stands where a hard bed comes out, and where beds dip with a hill one side of it is a cliff and the other a slope. Breaks begin, run some tens of kilometres and die out.
+**Three earlier forms of these proofs were thrown away,** for they didn't tell the land from the fault: the outline's tracer had gone round closed rings, and that alone had made a planted fault look caught; and LEVEL was asked in three ways that came out nearly the same for both.
 
 ## How it is built, and why
-- `grown/pile.ts`, asked once in `deep.ts` where a height is final. A piece keeps the bare height for finer land to grow from, and hands out the bedded one.
-- A wall follows the valleys, not every gully; by a great river's floor it follows the land itself. The floor stays as it is, and the wall begins at its edge.
+- `grown/pile.ts`, asked once in `deep.ts` where a height is final. A piece keeps the bare height (`Deep.bare`) for finer land to grow from, and hands out the bedded one (`Deep.h`). So no level lays beds on beds.
+- **What made rows of windows:** walls that followed every gully. They follow a calm height now: all of a valley, little of what is narrower than a wall is tall. Spurs and bays come from the land's own valleys and four waves of unequal length, strong here and nearly absent there.
+- By a great river's floor the land stays as it lies, and the wall begins at the floor's edge.
 - What the beds take is measured on the two first levels and given back over 25 km and 6 km.
-- A river with 12 square km of full rain lies where it lay. A lesser one goes up and down with its ground, falls where a wall falls, and cuts through where its ground rises.
-- `rockAt` in `pile.ts` tells what lies at a place: wall, loose stone or soft rock, and which bed.
-
-## For THE LAND'S BONES
-**Old ice lies on the two places everybody was asked to look at:** `Temp/land-bones/lib.cjs` opens the land with ice; then the dry place, 21 degrees at the sea, 1,500 m up, is a smooth cap: 25,389 of 25,600 samples of its PARISH piece said ICE (at 685c7945). The geography bench has no ice. This lane looks without.
+- A river with 12 square km of full rain lies where it lay. A lesser one goes with its ground, falls where a wall falls, and cuts through where its ground rises.
+- No wall is narrower than two samples of the level that draws it, or its rim goes in beads.
+- Under a wall lies loose stone at 33 degrees, in cones some 400 m apart that bury up to a third of it; the lip stays level. **`rockAt(world, x, y, z, height)`** tells what lies at a place: wall, loose stone or soft rock, and which bed.
+- How dry it is is the bones' own count (`dryAt`), so both agree on it.

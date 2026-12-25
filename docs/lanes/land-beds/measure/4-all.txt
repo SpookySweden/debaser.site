@@ -1,0 +1,46 @@
+node Temp/check-land-beds.cjs: twelve worlds, rain and seas, no ice
+UNEVEN's measure finds an even wave in 120 of 120 lines made by hand
+ok   UNEVEN  241 stretches of wall (6.2 and 1.9 km): 8 with a peak that chance gives less than once in twenty; the middle peak 0.01 (spurs), 0.01 (folds), the highest 0.54
+ok   LEVEL   about 45 walls, 2 km square: height tells 45 in 100 of how steep the ground is in the middle one, 22 on the land without beds; more than there at 38
+ok   MEAN    88 windows of 25 km: moved by 0.15 in 100 of the land's spread in the middle one, 1.8 at one in ten, 7.9 at the worst
+ok   RIVERS  1188678 stretches by walls: 0 climb, 373 go on higher than the one before ended (without beds 590), 596 hang more than 3 m over all the ground round them (without beds 0)
+ok   FLAT    132 DISTRICT pieces anywhere: 39 in 100 of their ground is flat, 0.00 in 100 of that moved by more than 2 m; of all ground 6 in 100 moved by more than 10 m
+ok   UNDER   120 pieces, 120 with beds: 0 other than the land without
+ok   JOINTS  15600 places on joints: two pieces apart by 0.000, 0.025, 0.322 of a sample (the middle one, one in twenty, one in a hundred); without beds 0.000, 0.017, 0.138
+205 s
+
+--plants: each fault planted
+UNEVEN's measure finds an even wave in 120 of 120 lines made by hand
+seen red UNEVEN  a row of niches in every wall, 250 m apart | 127 stretches of wall (6.2 and 1.9 km): 24 with a peak that chance gives less than once in twenty; the middle peak 0.14 (spurs), 0.00 (folds), the highest 0.77
+seen red LEVEL   the pile is bowed by some 100 m every kilometre and a half | about 14 walls, 2 km square: height tells 27 in 100 of how steep the ground is in the middle one, 25 on the land without beds; more than there at 6
+seen red MEAN    nothing given back | 4 windows of 25 km: moved by 26.37 in 100 of the land's spread in the middle one, 29.0 at one in ten, 29.0 at the worst
+seen red RIVERS  a river keeps its height from before the beds | 93673 stretches by walls: 0 climb, 9 go on higher than the one before ended (without beds 26), 19009 hang more than 3 m over all the ground round them (without beds 0)
+seen red FLAT    beds everywhere | 12 DISTRICT pieces anywhere: 49 in 100 of their ground is flat, 41.71 in 100 of that moved by more than 2 m; of all ground 17 in 100 moved by more than 10 m
+seen red UNDER   finer land grows from the beds | 10 pieces, 10 with beds: 8 other than the land without
+seen red JOINTS  each piece deals a pile of its own | 1300 places on joints: two pieces apart by 0.050, 2.929, 3.291 of a sample (the middle one, one in twenty, one in a hundred); without beds 0.000, 0.003, 0.019
+94 s
+
+--ice: four worlds with old ice
+UNEVEN's measure finds an even wave in 120 of 120 lines made by hand
+ok   UNEVEN  90 stretches of wall (6.2 and 1.9 km): 2 with a peak that chance gives less than once in twenty; the middle peak 0.00 (spurs), 0.00 (folds), the highest 0.42
+ok   LEVEL   about 14 walls, 2 km square: height tells 54 in 100 of how steep the ground is in the middle one, 26 on the land without beds; more than there at 12
+ok   MEAN    32 windows of 25 km: moved by 0.23 in 100 of the land's spread in the middle one, 3.1 at one in ten, 9.0 at the worst
+ok   RIVERS  358782 stretches by walls: 0 climb, 94 go on higher than the one before ended (without beds 156), 233 hang more than 3 m over all the ground round them (without beds 3)
+ok   FLAT    39 DISTRICT pieces anywhere: 28 in 100 of their ground is flat, 0.01 in 100 of that moved by more than 2 m; of all ground 9 in 100 moved by more than 10 m
+ok   UNDER   40 pieces, 40 with beds: 0 other than the land without
+ok   JOINTS  5200 places on joints: two pieces apart by 0.000, 0.014, 0.123 of a sample (the middle one, one in twenty, one in a hundred); without beds 0.000, 0.010, 0.057
+68 s
+
+check-land-bones.cjs --only OFF
+ok   OFF      36 pieces, six depths: 0 other than before this lane
+24 s
+
+time.cjs: the beds' own time for a piece, the middle one (one in ten)
+GREEN level 3: 34 (40) of 113 ms, 10 pieces   level 4: 44 (53) of 124 ms, 14 pieces   level 5: 46 (56) of 166 ms, 12 pieces   level 6: 35 (39) of 139 ms, 12 pieces   level 7: 29 (38) of 125 ms, 8 pieces
+TABLES level 3: 33 (37) of 109 ms, 12 pieces   level 4: 66 (77) of 140 ms, 12 pieces   level 5: 48 (64) of 136 ms, 12 pieces   level 6: 30 (33) of 129 ms, 14 pieces   level 7: 31 (50) of 143 ms, 8 pieces
+
+cut.cjs
+temperate:2: toward 0; beds lie by 0.8 in 100 (one in ten 3.3); 5 great beds come up; the most within a kilometre 44 m
+temperate:8: toward 23; beds lie by 0.6 in 100 (one in ten 1.2); 4 great beds come up; the most within a kilometre 20 m
+temperate:3: toward 90; beds lie by 1.1 in 100 (one in ten 2.3); 10 great beds come up; the most within a kilometre 328 m
+desert:2: toward 68; beds lie by 1.4 in 100 (one in ten 3.3); 6 great beds come up; the most within a kilometre 521 m
