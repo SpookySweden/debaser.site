@@ -24,17 +24,9 @@ With `S.paper` there the drawer draws the map by itself; without it, as today. R
 
 `node Temp/record-alive/pack.cjs` makes both files (three and a half minutes the first time, for it sums the ball; then 20 seconds) and reads them back: 0 inks and 0 shares other than the bench's, rivers' ends within a hundredth of a sample.
 
-## Second push: levels 2 to 7, made as one flies
-`RecordLand` (`starfieldplus/terrain/grown/record-live.ts`) is a `Source` like your `Files`, and stands behind it: what your files have is taken from there, the rest is made by the two helpers that grow land. Heights, kinds, rivers, inks, cuts: the bench's squares, byte for byte.
-
-    import { RecordLand } from './starfieldplus/terrain/grown/record-live';
-    import { startGrower } from './starfieldplus/terrain/grown/record-boot';                // (fetch both only with the key)
-    const s = await file('shares.bin');
-    const land = new RecordLand(place.world, { head: JSON.parse(s.head), body: s.body }, files, startGrower);
-    round = new Round(land, look);      // in the place of `files`
-    land.end();                         // when the world is left
-    // land.failed: null, or why both helpers are gone; what is there stays. land.told: how many came, how many are wanted.
-
-- `place.world` is just what your `ball.bin` has: `{ body, sun, seed, age }`; put `locked` into the body as you do for `makeWorld`. **Give the ingredients, not the finished World:** the helper makes its own, with the fallen seas of the new ground, whose switch is off on the page and stays off.
-- Level 8 and finer aren't made here: your packed ones, or `finerOf`, as now.
-- Level 2 is slow (its coasts are asked of the level below: some seconds a square). Keep your packed squares of level 2, and 3 if there is room.
+## Ready: it can take the place of your growers
+**`docs/lanes/record-alive/for-fly-the-land.patch` is the change, tried in your page** (`patch -p1 < ...` over your dd490386d, after merging this branch; the one conflict is the line's REPORT.md). It swaps your two growing threads for the two of the record: levels 2 to 8 by the record, byte for byte the bench's; and any other world has its ball told from above, with inks and rivers. `fly-the-land-grow.ts` and `fly-the-land.worker.ts` are then without use. Your rule that a level comes in whole is in it.
+- `ONLY_HELPERS = true` leaves your packed levels 2 to 8 unread, for their kinds are from before the record. Pack them anew after the merge and set it to false, or keep it and save 22 MB, at the price of waiting for the land.
+- The prepared world is handed over as its ingredients, another one as the page has it (`{ made: world }`), so its coasts stay those seen from orbit.
+- The ball of another world takes 5 to 15 s: draw today's until then, as you do.
+- Your check's GROWN reads your own grower and must read `Temp/check-record-alive.cjs`'s squares instead. I ran `see.cjs` and another world, not your whole check.
