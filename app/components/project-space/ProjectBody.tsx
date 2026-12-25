@@ -14,6 +14,7 @@ import BoardShelf from './BoardShelf';
 import ConceptsShelf from './ConceptsShelf';
 import GalleryShelf from './GalleryShelf';
 import LinksShelf from './LinksShelf';
+import MusicShelf from './MusicShelf';
 import NotesShelf from './NotesShelf';
 import PeopleShelf from './PeopleShelf';
 import ProjectName, { CoverSlot } from './ProjectName';
@@ -81,6 +82,7 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
           {shelf === 'links' ? <LinksShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'board' ? <BoardShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'timeline' ? <TimelineShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
+          {shelf === 'music' ? <MusicShelf repository={repository} projectId={project.id} projectName={project.name} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'concepts' ? <ConceptsShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'gallery' ? <GalleryShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'people' ? <PeopleShelf repository={repository} projectId={project.id} viewerId={viewer?.id ?? null} manages={manages} onChanged={refresh} /> : null}

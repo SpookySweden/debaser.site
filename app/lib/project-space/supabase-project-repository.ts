@@ -7,13 +7,13 @@
  * that hide somebody who has "show my name to visitors" off.
  */
 import { getSupabaseBrowserClient } from '../supabase/client';
-import { PROJECT_FILES_BUCKET, picturePath, pictureRefusal } from './files';
+import { PROJECT_FILES_BUCKET, picturePath, pictureRefusal, soundPath, soundRefusal } from './files';
 import { PICTURE_SHELVES, cleanItem, cleanPerson, cleanProject, isShelfId, tidyShelves } from './rules';
 import type { ItemInput, Lane, OpenProject, Project, ProjectCrew, ProjectItem, ProjectPerson, ProjectRepository, ProjectRole, ProjectViewer, ProjectVisibility, ShelfId } from './types';
 
 const OPEN_COLUMNS = 'id, slug, name, line, cover, colour, visibility, shelves, created_at, updated_at';
 const PROJECT_COLUMNS = `${OPEN_COLUMNS}, owner, owner_label`;
-const OPEN_ITEM_COLUMNS = 'id, project, shelf, title, body, url, file, thumb, lane, on_date, date_words, position, created_at, updated_at';
+const OPEN_ITEM_COLUMNS = 'id, project, shelf, title, body, url, file, thumb, seconds, lane, on_date, date_words, position, created_at, updated_at';
 const ITEM_COLUMNS = `${OPEN_ITEM_COLUMNS}, assignee, added_by, added_label`;
 
 /** Every folder a project's files can be in (the storage rules' own list). */
@@ -48,6 +48,7 @@ type ItemRow = {
   assignee?: string | null;
   on_date: string | null;
   date_words: string;
+  seconds: number | null;
   created_at: string;
   updated_at: string;
   added_by?: string | null;
@@ -85,6 +86,7 @@ const toItem = (row: ItemRow): ProjectItem => ({
   assignee: row.assignee ?? null,
   date: row.on_date,
   dateWords: row.date_words,
+  seconds: row.seconds,
   addedById: row.added_by ?? '',
   addedByName: row.added_label ?? 'ANONYMOUS',
   createdAt: row.created_at,
@@ -240,6 +242,15 @@ export function createSupabaseProjectRepository(viewer: ProjectViewer | null): P
       return { file, thumb: await send(small) };
     },
 
+    async fileSound(projectId, sound) {
+      const why = soundRefusal(sound);
+      if (why !== null) throw new Error(why);
+      const path = soundPath(projectId, sound.type);
+      const { error } = await client().storage.from(PROJECT_FILES_BUCKET).upload(path, sound, { contentType: sound.type, upsert: false });
+      if (error !== null) throw new Error(/row-level security|unauthorized/i.test(error.message) ? 'THE SONG WAS REFUSED: THE PROJECT MAY BE FULL, OR TRY AGAIN IN A FEW MINUTES.' : 'THE SONG WAS NOT FILED.');
+      return path;
+    },
+
     pictureUrl(path) {
       return client().storage.from(PROJECT_FILES_BUCKET).getPublicUrl(path).data.publicUrl;
     },
@@ -303,8 +314,10 @@ export function createSupabaseProjectRepository(viewer: ProjectViewer | null): P
       const clean = cleanItem(shelf, input);
       if (!clean.ok) throw new Error(clean.why);
       if (PICTURE_SHELVES.includes(shelf) !== (input.picture !== undefined)) throw new Error('CHOOSE A PICTURE.');
+      if ((shelf === 'music') !== (input.sound !== undefined)) throw new Error('CHOOSE A SOUND FILE.');
       const picture = input.picture === undefined ? {} : { file: input.picture.file, thumb: input.picture.thumb };
-      const { data, error } = await client().from('project_items').insert({ project: projectId, shelf, ...toColumns(clean.value), ...picture }).select(ITEM_COLUMNS).single();
+      const sound = input.sound === undefined ? {} : { file: input.sound.file, seconds: input.sound.seconds, file_bytes: input.sound.bytes };
+      const { data, error } = await client().from('project_items').insert({ project: projectId, shelf, ...toColumns(clean.value), ...picture, ...sound }).select(ITEM_COLUMNS).single();
       if (error !== null) throw fault(error, 'IT WAS NOT ADDED.');
       return toItem(data as unknown as ItemRow);
     },
