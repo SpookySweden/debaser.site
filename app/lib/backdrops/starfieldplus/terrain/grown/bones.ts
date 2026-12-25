@@ -271,8 +271,8 @@ export function nextOf(rec: Uint8Array): Int32Array {
   });
 }
 
-/** COUNTRY as the ladder reads it: its rivers' lines laid as deep as they lie, its heights the means with the cuts in them (`h` is changed). `handed`: from how much water on a sample is a river that is handed down. */
-export function boned(name: number, h: Float32Array, water: Float32Array, rec: Uint8Array, sunk: Float32Array, handed: (k: number) => number): { line: Float32Array; deep: Uint16Array } {
+/** COUNTRY as the ladder reads it: its rivers' lines laid as deep as they lie, its heights the means with the cuts in them (`h` is changed). `handed`: from how much water on a sample is a river that is handed down; `ice`: whether a body of ice lies there, under which one ends. */
+export function boned(name: number, h: Float32Array, water: Float32Array, rec: Uint8Array, sunk: Float32Array, handed: (k: number) => number, ice: (k: number) => boolean): { line: Float32Array; deep: Uint16Array } {
   const cells = KEEPS * KEEPS;
   const cell = SIZE[whereIs(name).l] * RADIUS;
   const line = h.slice();
@@ -286,10 +286,19 @@ export function boned(name: number, h: Float32Array, water: Float32Array, rec: U
     line[k] = h[k] - sinks(sunk[k], cell);
   }
   const to = nextOf(rec);
-  cutInto(KEEPS, h, line, river, free, to, runOf(to), meansOf(KEEPS, h), RIDGE * cell, BANKS * HELD * cell);
+  const run = runOf(to);
+  cutInto(KEEPS, h, line, river, free, to, run, meansOf(KEEPS, h), RIDGE * cell, BANKS * HELD * cell);
+  for (let k = 0; k < cells; k += 1) if (river[k] === 0) line[k] = h[k];
+  // (Where ice has worn the ground COUNTRY's own rivers climb out of its hollows: there the water stands as high as it must to go on, or the river would end, and each finer level look for another way.)
+  for (let q = cells - 1; q >= 0; q -= 1) {
+    const k = run[q];
+    const t = to[k];
+    if (t < 0 || line[k] >= line[t] || h[k] <= 0 || water[k] < handed(k) * 0.95 || ice(k) || ice(t)) continue;
+    line[k] = line[t];
+    if (h[k] < line[k]) h[k] = line[k];
+  }
   const deep = new Uint16Array(cells);
   for (let k = 0; k < cells; k += 1) {
-    if (river[k] === 0) line[k] = h[k];
     if (water[k] >= handed(k) * 0.95) deep[k] = depthOf(h, k, STEP, KEEPS, line[k]);
   }
   return { line, deep };

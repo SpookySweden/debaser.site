@@ -60,7 +60,7 @@ function ofCountry(p: Piece): Above {
   const made: Above = { name: p.name, h, water, rec: p.rec, ground: null, ice: p.ice ?? null, up: p.up, upTo: METRES / UPS, wet: p.wet, side: SKIES, every: EVERY, line: null, deep: null };
   if (p.sunk !== undefined) {
     const o = whereIs(p.name);
-    Object.assign(made, boned(p.name, h, water, p.rec, p.sunk, (k) => HANDED * oneAt(made, o, k % KEEPS, Math.floor(k / KEEPS))));
+    Object.assign(made, boned(p.name, h, water, p.rec, p.sunk, (k) => HANDED * oneAt(made, o, k % KEEPS, Math.floor(k / KEEPS)), (k) => isIce(made, k)));
   }
   countries.set(p, made);
   return made;
