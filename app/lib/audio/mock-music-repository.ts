@@ -6,6 +6,7 @@ import { playlistId, validatePlaylistName, type LikedTrack, type Playlist, type 
 import type { WatchLink } from '../watch/types';
 import { readPlaylistItems } from '../playlists/import-draft';
 import type { CreateFolderInput, LibraryRead, MusicFolder, MusicRepository, OwnQueue, PublishQueueInput, UploadTrackInput } from './repository';
+import { PROJECT_SONG_STAYS, isProjectSong, withoutProjectSongs } from './project-song';
 import { normaliseAudioTags } from './tags';
 import type { AudioTrack } from './tracks';
 import { cappedCounts, type Listen } from './listens';
@@ -504,7 +505,7 @@ class MockMusicRepository implements MusicRepository {
    * the Supabase function's job (`music_play_counts`).
    */
   async logListen(userId: string, src: string): Promise<void> {
-    if (!hasStorage()) return;
+    if (!hasStorage() || isProjectSong(src)) return;
     try {
       const listens = readListens();
       const now = new Date();
@@ -662,7 +663,7 @@ class MockMusicRepository implements MusicRepository {
       name: input.name.trim(),
       createdAt: existing?.createdAt ?? new Date().toISOString(),
       // An edit keeps whatever is in the list; only a caller that passes items replaces them.
-      items: input.items ?? existing?.items ?? [],
+      items: withoutProjectSongs(input.items ?? existing?.items ?? []),
       // An edit keeps PUBLIC too, as the database's upsert leaves `is_public` alone.
       ...(existing?.isPublic === true ? { isPublic: true } : {}),
     };
@@ -677,6 +678,8 @@ class MockMusicRepository implements MusicRepository {
   }
 
   async togglePlaylistTrack(input: { ownerId: string; playlistId: string; trackId: string; link?: WatchLink }): Promise<Playlist> {
+    // A playlist can be made public, so a project's song never goes into one.
+    if (isProjectSong(input.trackId) || isProjectSong(input.link?.url)) throw new Error(`${PROJECT_SONG_STAYS}.`);
     const record = recordFor(input.ownerId);
     const list = record.playlists.find((entry) => entry.id === input.playlistId);
 
@@ -755,6 +758,7 @@ class MockMusicRepository implements MusicRepository {
   }
 
   async publishQueue(input: PublishQueueInput): Promise<void> {
+    if (isProjectSong(input.trackId)) return;
     const current = loadQueues();
     const previous = current.find((queue) => queue.userId === input.userId);
     const rows = current.filter((queue) => queue.userId !== input.userId);

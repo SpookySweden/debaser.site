@@ -50,8 +50,8 @@ export const putWhole = (room: WeaveRoom, list: ArrayLike<number>): number => {
 
 /** How it is gathered. `mesh`: a strip's squares at the end (picture widths; `early`: so much wider at the first step). `strip`: how wide a strip began (where the dots lie wider apart, by as much wider: such a leaf is pressed together as much); `least`: so many squares each has at the least, on average; `fills`: its mesh has at the most so many squares to a dot; `lap`: what share of that two lie over one another. `fine`: how much stronger every finer tile of ripples is, `tame`: what lies thicker pulls by its logarithm. `calm`: ripples shorter than that are left out, by depth.
  * `pass`, `parts`: IN A HEAP matter flies through one another. Where a leaf's dots pass each other by more than `pass` of a picture in one of the web's steps, that step goes in parts, at the most so many: in one leap across the heap they would come down anywhere, and a leaf be torn to a wash (12 cells between two that were neighbours; 2 so).
- * `clots`, `heap`: what meets is slowed by `stick`; where matter lies thicker still, by more, up to `clots` where it lies `heap` times the even: so a knot is drawn together into threads that run into it. */
-export const WEAVE = { mesh: 0.0018, early: 0.8, slack: 1.35, strip: 0.5, lap: 0.25, least: 60, fills: 5, fine: 1.15, tame: 1.5, calm: [0.003, 0.003, 0.0018, 0, 0, 0], soft: 1.25, stick: 4, cool: 0.5, pass: 0.12, parts: 4, clots: 8, heap: 24 };
+ * `clots`, `own`, `heap`: what meets is slowed by `stick`; where matter lies thicker still, by more, till it lies `heap` times the even: up to `own` against the leaf's own flow, which draws its threads, and up to `clots` against the web's, which all leaves share. With the leaf's own alone each came to rest about a middle of its own, and a knot had as many short bright crumbs in it as there are leaves; so they have one core, and the threads run into it. */
+export const WEAVE = { mesh: 0.0018, early: 0.8, slack: 1.35, strip: 0.5, lap: 0.25, least: 60, fills: 5, fine: 1.15, tame: 1.5, calm: [0.003, 0.003, 0.0018, 0, 0, 0], soft: 1.25, stick: 4, cool: 0.5, pass: 0.12, parts: 4, clots: 24, own: 8, heap: 24 };
 /** What the web hands a sheet: its finest run, the one round that (the same, where it is the block itself), and the law of its ripples. `ends`: how many of the steps lie before now. */
 export type Ground = { law: Law; near: Run; far: Run; gs: readonly number[]; /** The place it is all counted from, its picture's width (map widths). */ middle: V3; wide: number; depth: number };
 /** A gathered sheet: its dots, in squares: x y z heat, in picture widths from the ground's middle; and how they move, with what a dot weighs. */
@@ -249,11 +249,11 @@ export function gather(room: WeaveRoom, { law, near, far, gs, middle: mid, wide:
     const by = (1 - keep) / middle;
     const over = Math.log(to / g);
     // (Read by how thick matter lies, evenly from where slowing begins to `heap`: up to the first `full` as ever, from there on to `clots`.)
-    const holds1 = (from: number, full: number): number => put(room, Float32Array.from({ length: 64 }, (_, i) => {
+    const holds1 = (from: number, full: number, clots: number): number => put(room, Float32Array.from({ length: 64 }, (_, i) => {
       const k = from + ((WEAVE.heap - from) * i) / 63;
-      return Math.exp(-over * (k < full ? (WEAVE.stick * (k - from)) / (full - from) : WEAVE.stick + ((WEAVE.clots - WEAVE.stick) * (k - full)) / (WEAVE.heap - full)));
+      return Math.exp(-over * (k < full ? (WEAVE.stick * (k - from)) / (full - from) : WEAVE.stick + ((clots - WEAVE.stick) * (k - full)) / (WEAVE.heap - full)));
     }));
-    const [hold, hold2] = [holds1(1.8, 5.8), holds1(1.5, 4.5)];
+    const [hold, hold2] = [holds1(1.8, 5.8, WEAVE.clots), holds1(1.5, 4.5, WEAVE.own)];
     const [box, c] = boxOf(near, near.low[s], on);
     const [box2] = boxOf(far, far.low[s], on);
     const hill = put(room, near.low[s].at);

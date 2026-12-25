@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { applyMoves, type Move } from '../../lib/project-space/order';
 import { getProjectRepository } from '../../lib/project-space/repository';
 import type { OpenProject, ProjectItem, ProjectRepository, ProjectViewer, ShelfId } from '../../lib/project-space/types';
 import { useAuth } from '../AuthProvider';
@@ -81,4 +82,33 @@ export function useShelfItems(repository: ProjectRepository, projectId: string, 
   }, [onChanged, reread]);
 
   return { items, setItems, error, setError, changed, reread };
+}
+
+type MoveTarget = { setItems: Dispatch<SetStateAction<ProjectItem[] | null>>; setError: (words: string | null) => void; reread: () => void };
+
+/** Draws a move at once, saves moves one after another, and reads the rows again once the last is in. */
+export function useMoves(repository: ProjectRepository, { setItems, setError, reread }: MoveTarget) {
+  const saving = useRef<Promise<void>>(Promise.resolve());
+  const waiting = useRef(0);
+
+  return useCallback(
+    (rows: ProjectItem[], moves: Move[]) => {
+      if (moves.length === 0) return;
+      setItems(applyMoves(rows, moves));
+      setError(null);
+      waiting.current += 1;
+      saving.current = saving.current.then(async () => {
+        let fault: string | null = null;
+        try {
+          for (const one of moves) await repository.moveItem(one.id, one);
+        } catch (caught: unknown) {
+          fault = faultWords(caught, 'IT WAS NOT MOVED.');
+        }
+        waiting.current -= 1;
+        if (waiting.current === 0) reread();
+        if (fault !== null) setError(fault);
+      });
+    },
+    [repository, reread, setError, setItems],
+  );
 }
