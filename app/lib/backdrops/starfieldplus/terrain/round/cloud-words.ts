@@ -75,6 +75,7 @@ void main() {
     if (!beside) { float free = cFree(w, alt); if (free > least) { float rises = slope * low; t += free * inversesqrt(1.0 - slope * slope + rises * rises); was = max(was, t - 150.0); vWas = -0.2; continue; } } /* (The land and its clouds are drawn too tall: a step's height counts so much less.) */
     cWide = px / max(0.02, abs(slope)); m = cMap(w, px); float u = (alt - m.y) / m.z, reach = min(1.0, m.x * 1.6 - 0.095); /* (No cloud reaches higher than that: a line over clouds.ts reachOf.) */
     if (slope < -0.05 && u > reach) { float next = min((u - reach) * m.z * uCHow.z / -slope, 2.0 / (uCHalf[on_map] * ${MAP}.0)); if (next > least) { t += next; was = max(was, t - 150.0); vWas = -0.2; continue; } }
+    if (slope > 0.05 && u < 0.0) { t += min(-u * m.z * uCHow.z / slope + 5.0, 16.0 / (uCHalf[on_map] * ${MAP}.0)); was = max(was, t - 60.0); vWas = -0.2; continue; } /* (And from below up to its floor.) */
     vec3 o = d * t; float v = cIn(o, h, m, px, true); if (t < 600.0) v -= opens(o, alt * (uCHow.z - 1.0) / r); looks += 1; if (v > 0.0) { on = t; vOn = v; break; } was = t; vWas = v; beside = v > -0.12;
     t += min(max(max(uFine * t, uFine * 2500.0) * mix(1.0, 10.0, pow(float(looks) / float(uLooks), 3.0)) * clamp(-v * 10.0, 0.4, 1.5), min(-v - 0.06, 0.6) * ${HEAP * 0.35}.0), 500.0 * uCHow.z / max(1e-4, abs(slope)));
   }
@@ -86,8 +87,8 @@ void main() {
   /* By the side's own turn to the sun, and by how much cloud stands between: six looks, each a longer step. */
   const vec2 T = vec2(1.0, -1.0); vec3 g = -(T.xyy * inOn(o + T.xyy * q, m, px) + T.yyx * inOn(o + T.yyx * q, m, px) + T.yxy * inOn(o + T.yxy * q, m, px) + T.xxx * inOn(o + T.xxx * q, m, px)); g = normalize(g + up * 1e-5);
   float much = m.x, floor_ = m.y, dark = 0.0, top = uCShell.y * uCHow.z; for (int k = 1; k <= 6; k += 1) { vec3 o2 = o + sun * (${(HEAP * 0.025).toFixed(1)} * float(k * k) * uCHow.z); vec2 h = cHigh(o2); if (h.x > top) break; if (k > 4) m = cMap(cWhere(o2, h.y), px); dark += clamp(cIn(o2, h, m, max(px, 60.0), false) * 5.0, 0.0, 1.0) / 6.0; }
-  /* A floor lets the sun through where little cloud stands over it, and hangs unevenly: lower where the great lumps are heavy. */
-  float under = 0.0; if (dot(g, up) < 0.0 && cHigh(o).x / uCHow.z - floor_ < 440.0) { vec4 n = textureLod(uCLump, uCLumpAt + o / ${L}, 0.0); under = 0.34 * (1.0 - dark) + 0.8 * max(0.0, 0.47 - 0.6 * n.x - 0.4 * n.y); }
+  /* To who looks up at it a floor lets the sun through where little cloud stands over it, and hangs unevenly: lower where the great lumps are heavy. */
+  float under = 0.0; if (dot(d, up) > 0.0 && dot(g, up) < 0.0 && cHigh(o).x / uCHow.z - floor_ < 440.0) { vec4 n = textureLod(uCLump, uCLumpAt + o / ${L}, 0.0); under = 0.34 * (1.0 - dark) + 0.8 * max(0.0, 0.47 - 0.6 * n.x - 0.4 * n.y); }
   float f = 0.62 * max(0.0, dot(g, sun)) + 0.38 * (0.5 + 0.5 * dot(g, up)) - 0.75 * dark * mix(0.45, 1.0, smoothstep(150.0, 900.0, on)) - 1.6 * smoothstep(500.0, 2500.0, px) * max(0.0, 0.61 - much) + under, /* (From where no lump is told any more the thin rim of a field is a light darker than its middle.) */ day = dot(up, sun), level_ = 0.38 + 0.62 * max(0.05, day); int li = int(step(0.13 * level_, f) + step(0.48 * level_, f) + step(0.9 * level_, f)); /* (Where one light ends and the next begins, told against what lies level under this sun, so that they share a cloud as they do in the aim under any.) */
   vec3 c = uCloud[li] * (0.05 + 0.95 * smoothstep(-0.12, 0.1, day));
   /* The air between, as it lies over the land (words.ts). */
