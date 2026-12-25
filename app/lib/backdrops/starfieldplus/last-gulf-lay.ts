@@ -21,14 +21,14 @@ export type Ink = readonly [number, number, number];
 const WIDE = 16;
 const DOWN = 8;
 const BAYER = Float64Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (v) => (v + 0.5) / 16);
-/** (Of 256.) */
-const BAYER256 = Int32Array.from(BAYER, (v) => Math.floor(v * 256));
+/** From how many lit cells of 256 on each is lit, 64 cells by 64: its place in the pattern, and a little by luck, or so even a light ended in rings (by a share of its step, half to half as much again: never under it, or the faintest light of all lit a cell in ten the whole screen over at once). */
+const LIT_FROM = Int32Array.from({ length: 4096 }, (_, n) => (Math.floor(BAYER[(((n >> 6) & 3) << 2) + (n & 3)] * 256) * (256 + ASIDE_X[n])) >> 8);
 /**
  * FROM LIGHT TO DOTS, as the clouds round about are drawn (`nebula/kept.ts` `INK`; measured on them by `Temp/last-gulf/texture.cjs`: a square of a cloud has a fifth, a half or two thirds of its cells
  * lit, and a lit one is as bright in all of them, the rest is the page). So thin gas is few dots and thick gas many: how many are lit goes by the light, and only past `full` does the dot itself get brighter.
- * `tones`: an ink's, as theirs. `most`: some stay dark in the thickest. `black`: what is fainter is the sky's own dark. `deep`, `gain`: how much darker the thin is made beside the thick.
+ * `tones`: an ink's, as theirs. `most`: some stay dark in the thickest. (The glow with gas before it and without are laid by two hands, `inked` and `glowing`: both by this, to the letter, or the whole sky changed its grain in the picture where the last gas left a block.) `deep`, `gain`: how much darker the thin is made beside the thick.
  */
-export const DOTS = { tones: 16, full: 0.42, gold: 0.34, most: 0.9, black: 0.035, deep: 1.35, gain: 0.72 };
+export const DOTS = { tones: 16, full: 0.38, most: 0.9, deep: 1.35, gain: 0.72 };
 const TONES = DOTS.tones;
 /** How much light a place shows, of so much there. */
 const shownOf = (most: number): number => (most <= 0 ? 0 : Math.min(1.6, DOTS.gain * Math.pow(most, DOTS.deep)));
@@ -69,7 +69,7 @@ function fillTable(inks: GasInks, ground: number): void {
     const c = lit(inks, (g / (GOLDS - 1)) ** 2 * TOP, 0, 0);
     const most = Math.max(1e-6, c[0], c[1], c[2]);
     const shows = shownOf(most);
-    const ink = Math.max(DOTS.gold, shows);
+    const ink = Math.max(DOTS.full, shows);
     goldMany[g] = Math.min(DOTS.most, shows / ink) * 256;
     goldInk[g] = inkOf(c[0], c[1], c[2], most, Math.min(TONES, Math.round(ink * TONES)), ground);
   }
@@ -208,6 +208,11 @@ const HALF = WIDE / 2;
 const ROWS = DOWN / 2;
 const CELLS = HALF * ROWS;
 const [red, blue, cold, thro, half] = Array.from({ length: 5 }, () => new Float64Array(CELLS));
+/**
+ * In a window of more cells than this the gas is looked up for every second sample across, and the one beside it goes half way to the next: a third less of the dearest work, and what is lit is still told cell by cell.
+ */
+const LARGE = 150_000;
+let every = 1;
 const order = new Int32Array(64);
 const farOf = new Float64Array(64);
 
@@ -245,6 +250,7 @@ export function layGas(pixels: Uint32Array, w: number, h: number, c: Sight, { su
     family.to = list.length;
   }
   slots = list.length;
+  every = w * h > LARGE ? 2 : 1;
   if (slots === 0 && much.gold <= 0) return;
   // (Where the knots stand on the screen: only there are they asked after.)
   shown = 0;
@@ -371,7 +377,7 @@ function block(pixels: Uint32Array, w: number, h: number, i: number, y: number, 
         const du = (u1 + (u3 - u1) * f + ROUND - u) / HALF;
         const dv = (v1 + (v3 - v1) * f - v) / HALF;
         const dw = (w1 + (w3 - w1) * f - much) / HALF;
-        for (let x = 0; x < HALF; x += 1, at += 1, u += du, v += dv, much += dw) {
+        for (let x = 0; x < HALF; x += every, at += every, u += du * every, v += dv * every, much += dw * every) {
           if (v < 0 || v >= high) continue;
           const dot = dots[((v | 0) << 10) + ((u | 0) & (ROUND - 1))];
           if (dot === 0) continue;
@@ -381,12 +387,24 @@ function block(pixels: Uint32Array, w: number, h: number, i: number, y: number, 
       }
     }
     if (!passed) half.set(thro);
+    if (every === 2 && some) between();
   }
   if (y < knotY1 && y + DOWN > knotY0) some = knotted(x0, y, w, h, focal, off, n === 0) || some;
   if (some) {
     LAID_GULF.blocks += 1;
     coloured(w, h, i, y, g0, g1, g2, g3, ground, inks.cold, before);
   } else if (g0 + g1 + g2 + g3 > 0) glowing(pixels, w, h, x0, y, g0, g1, g2, g3);
+}
+/** The samples passed over, each half way between the two beside it (a row's last: as the one before it). */
+function between(): void {
+  for (let at = 1; at < CELLS; at += 2) {
+    const next = at % HALF === HALF - 1 ? at - 1 : at + 1;
+    red[at] = (red[at - 1] + red[next]) / 2;
+    blue[at] = (blue[at - 1] + blue[next]) / 2;
+    cold[at] = (cold[at - 1] + cold[next]) / 2;
+    thro[at] = (thro[at - 1] + thro[next]) / 2;
+    half[at] = (half[at - 1] + half[next]) / 2;
+  }
 }
 /** A block with nothing in it but the suns' own glow. (Its corners told by their root.) */
 function glowing(pixels: Uint32Array, w: number, h: number, x0: number, y: number, g0: number, g1: number, g2: number, g3: number): void {
@@ -397,14 +415,11 @@ function glowing(pixels: Uint32Array, w: number, h: number, x0: number, y: numbe
     const f = j / DOWN;
     let gold = (g0 + (g2 - g0) * f) * by;
     const dg = ((g1 + (g3 - g1) * f) * by - gold) / WIDE;
-    const line = ((y + j) & 3) << 2;
     const noise = ((y + j) & 63) << 6;
     let cell = (y + j) * w + x0;
     for (let x = 0; x < wide; x += 1, gold += dg, cell += 1) {
       const g = gold >= GOLDS - 1 ? GOLDS - 1 : (gold + 0.5) | 0;
-      // (A little by luck, or so even a light ended in rings.)
-      const many = goldMany[g];
-      if (many === 0 || many <= BAYER256[line + ((x0 + x) & 3)] + (ASIDE_X[noise + ((x0 + x) & 63)] >> 2)) continue;
+      if (goldMany[g] <= LIT_FROM[noise + ((x0 + x) & 63)]) continue;
       const ink = goldInk[g];
       const was = pixels[cell];
       pixels[cell] = was === 0 ? ink : brighter(was, ink);
@@ -472,7 +487,7 @@ function coloured(w: number, h: number, i: number, y: number, g0: number, g1: nu
       }
       const most = r > g ? (r > b ? r : b) : g > b ? g : b;
       const shows = most >= 4 ? 1.6 : SHOWN[(most * 100) | 0];
-      if (shows < DOTS.black) {
+      if (shows < 0.004) {
         sampLit[to] = 0;
         continue;
       }
@@ -503,7 +518,6 @@ function inked(pixels: Uint32Array, w: number, h: number, ground: number): void 
   const wide = sampWide;
   for (let y = 0; y < h; y += 1) {
     const blocks = (y >> 3) * across;
-    const line = (y & 3) << 2;
     const noise = (y & 63) << 6;
     const own = (y >> 1) * wide;
     for (let i = 0; i < across - 1; i += 1) {
@@ -519,7 +533,7 @@ function inked(pixels: Uint32Array, w: number, h: number, ground: number): void 
         else if (sy > last) sy = last;
         // (Beside a block with none its own stands. A block is 8 samples by 4.)
         const s = blockIs[(sy >> 2) * across + (sx >> 3)] === picture ? sy * wide + sx : own + (x >> 1);
-        const lit_ = sampLit[s] > BAYER256[line + (x & 3)];
+        const lit_ = sampLit[s] > LIT_FROM[n];
         const cell = y * w + x;
         const was = pixels[cell];
         if (was === 0) {
@@ -555,7 +569,7 @@ function edged(slot: Slot, x0: number, y: number, w: number, h: number, focal: n
   let some = false;
   const { f, r, u } = slot.family;
   const { dots, high } = slot.s;
-  for (let j = 0, at = 0; j < ROWS; j += 1) for (let x = 0; x < HALF; x += 1, at += 1) {
+  for (let j = 0, at = 0; j < ROWS; j += 1) for (let x = 0; x < HALF; x += every, at += every) {
     const a = x0 + x * 2 + 1 - w / 2;
     const b = h / 2 - y - j * 2 - 1;
     meet(slot, f[0] * focal + r[0] * a + u[0] * b, f[1] * focal + r[1] * a + u[1] * b, f[2] * focal + r[2] * a + u[2] * b, Math.sqrt(focal * focal + a * a + b * b), off);
