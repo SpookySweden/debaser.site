@@ -153,6 +153,9 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
   const step = n === KEEPS ? STEP : Int32Array.from(DX, (x, d) => x + DY[d] * n);
   const cells = n * n;
   const more = new Float32Array(cells);
+  const all = n !== KEEPS;
+  /** (COUNTRY's own ways climb where ice has worn the ground: what never fell is not made to fall here.) */
+  const before = all ? h : h.slice();
   let some = false;
   for (let k = 0; k < cells; k += 1) {
     if (river[k] === 0 || river[k] === 3) continue;
@@ -187,7 +190,6 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
     evenOut(n, h, says, river, free, 1);
   } else for (let k = 0; k < cells; k += 1) if (more[k] !== 0) h[k] += more[k];
   // (No river's sample stands higher on the whole than what runs into it, nor lower than what it runs into; its line falls all the way. That moves the means again: so by turns.)
-  const all = n !== KEEPS;
   for (let turn = 0; turn < (all ? 2 : TURNS); turn += 1) {
     if (stands >= 1e8) evenOut(n, h, says, river, free, turn === 0 ? 2 : 1);
     for (let q = 0; q < cells; q += 1) {
@@ -199,7 +201,7 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
     for (let q = cells - 1; q >= 0; q -= 1) {
       const k = run[q];
       const t = to[k];
-      if (t < 0) continue;
+      if (t < 0 || (!all && before[k] < before[t])) continue;
       if (river[k] !== 0 && river[t] !== 0 && line[k] < line[t]) line[k] = line[t];
       // (On COUNTRY only rivers are told of: which way the ground beside them drains is the next level's to find.)
       if (far !== null && river[k] === 0 && free[k] === 1) {
@@ -274,6 +276,9 @@ export function nextOf(rec: Uint8Array): Int32Array {
   });
 }
 
+/** No hollow is filled higher than this (metres): a way that climbs more is no river's, and ends. */
+const HOLLOW = 200;
+
 /** COUNTRY as the ladder reads it: its rivers' lines laid as deep as they lie, its heights the means with the cuts in them (`h` is changed). `handed`: from how much water on a sample is a river that is handed down; `ice`: whether a body of ice lies there, under which one ends. */
 export function boned(name: number, h: Float32Array, water: Float32Array, rec: Uint8Array, sunk: Float32Array, handed: (k: number) => number, ice: (k: number) => boolean): { line: Float32Array; deep: Uint16Array } {
   const cells = KEEPS * KEEPS;
@@ -296,7 +301,7 @@ export function boned(name: number, h: Float32Array, water: Float32Array, rec: U
   for (let q = cells - 1; q >= 0; q -= 1) {
     const k = run[q];
     const t = to[k];
-    if (t < 0 || line[k] >= line[t] || h[k] <= 0 || water[k] < handed(k) * 0.95 || ice(k) || ice(t)) continue;
+    if (t < 0 || line[k] >= line[t] || h[k] <= 0 || water[k] < handed(k) * 0.95 || ice(k) || ice(t) || line[t] - h[k] > HOLLOW) continue;
     line[k] = line[t];
     if (h[k] < line[k]) h[k] = line[k];
   }
