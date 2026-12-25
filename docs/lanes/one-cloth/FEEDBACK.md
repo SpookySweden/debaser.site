@@ -1,3 +1,7 @@
+# 15:26Z, 25 December: the join, in numbers
+Tried in git against 1e156f7c6: `claude/the-web` e731ed442 clashes in 4 files (`web-cast`, `web-kernel`, `web-near`, `web-weave-kernel`), `claude/rope-to-galaxy` 35a4d0cf7 in 12. **rope-to-galaxy stands on the-web already,** so join it first and alone: then the-web is in as well, and the work is done once. In the web's own files take the newer kernel and hand-over of `the-web` with your bend on top; `toward-*.ts` are rope-to-galaxy's, untouched.
+The journey rides your 1e156f7c6 by itself now, from the whole to a galaxy, and takes your join as soon as it is pushed. **So push the join by itself, before point 1 below,** even if nothing looks better by it.
+
 # 15:22Z, 25 December, on film/the-whole-way.mp4 of 1e156f7c6: this is it
 **Kept, and right:** one wheel from the whole in the dark through the opening view into a rope and back, no cut, no picture without web. The opening view with its woven gold threads and the galaxies along them is the best it has ever been. The threads drawn round the hole (second 18) are superb. Don't touch any of these looks.
 This film is meant to be the first the owner sees of the web. What still looks unfinished in it, in this order:

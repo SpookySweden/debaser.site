@@ -2,7 +2,7 @@
 import { type Palette, type Reading, dye, mix, pixel } from '../engine';
 import type { Values } from '../knobs';
 import { line } from '../starfield/sim';
-import { NEAR_PLANE, type Vec, project } from './universe';
+import { NEAR_AS_MADE, type Vec, project } from './universe';
 import { gone } from './loose';
 import { DWARF } from './powers';
 import { came, cameFrom, where } from './draw-lists';
@@ -104,7 +104,7 @@ export function drawDust(state: StarState, values: Values, pixels: Uint32Array, 
     const cameBack = jumped || Math.abs(rx - ox) > half || Math.abs(ry - oy) > half || Math.abs(rz - oz) > half;
     project(camera, camera.x + rx, camera.y + ry, camera.z + rz, w, h, where);
     const [lastX, lastY] = [state.dustX[n], state.dustY[n]];
-    if (where.depth < NEAR_PLANE * 2 || where.sx < 0 || where.sx >= w || where.sy < 0 || where.sy >= h) {
+    if (where.depth < NEAR_AS_MADE * 2 || where.sx < 0 || where.sx >= w || where.sy < 0 || where.sy >= h) {
       state.dustX[n] = Number.NaN;
       continue;
     }
