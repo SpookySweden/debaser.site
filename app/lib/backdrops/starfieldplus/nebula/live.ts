@@ -793,6 +793,11 @@ function takeReady(clouds: readonly Cloud[], round: View, now: Now): void {
     if (v.shown === null && !v.asked) newer(v, shot);
     if (v.shown === null || v.shown.a === shot) continue;
     const { a } = v.shown;
+    // (With a dead sun by it the one that was up as you came in still has the light of then, while the two kept ready are made again as it fades: going out it was half as bright again as the sky you had stood in.)
+    if (v.swapped >= 1 && litNow(c) && ageOf(a, now) > ageOf(shot, now) + 1) {
+      newer(v, shot);
+      continue;
+    }
     if (v.swapped >= 1 && !round.members.includes(c) && (aside || (rolling(now) ? !faces(c, a) || bent(c, a) || a.dots < dotsFor(v, false, now, false) * 0.7 : a.dots >= shot.dots * 0.5 && !faces(c, a)))) newer(v, shot);
   }
 }
@@ -920,7 +925,7 @@ function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: No
   if (!all && round.here && (none || (coarse && !now.turning)) && !round.asked && thread.looks() <= ASKED && round.members.some((c) => stillIn(c, round.took))) lookAt(round, true, thread, now, 0);
   // (The two kept ready: a quick one of each first, then from the finest block; for the clouds you head for before all else, for the others at rest and while nothing else is asked.)
   const lacks = (c: Cloud): number => (c.view.asked || !c.view.here ? -1 : [0, 1].find((n) => (c.off > FROM[n] || round.members.includes(c)) && (!isReady(c, n, now, OLD) || (c.side >= FINEST && (c.view.ready[n] as Shot).fine < FINEST))) ?? -1);
-  for (const { view } of left) if (thread.looks() < ASKED && !isReady(view.members[0], 0, now) && !view.asked && view.waits === null) lookAt(view, false, thread, now, NEAR);
+  for (const { view } of left) if (thread.looks() < ASKED && !isReady(view.members[0], 0, now, litNow(view.members[0]) ? OLD : Infinity) && !view.asked && view.waits === null) lookAt(view, false, thread, now, NEAR);
   // (But the sky round you, where there is none yet, before those.)
   if (!now.turning && !(round.here && none)) for (const c of held?.firsts ?? []) if (thread.looks() < ASKED && lacks(c) >= 0) lookAt(c.view, false, thread, now, NEAR + lacks(c));
   // (And the sky round your star: a rough one, made a piece at a time so it keeps no other waiting; then, with nothing else to do, a good one.)
