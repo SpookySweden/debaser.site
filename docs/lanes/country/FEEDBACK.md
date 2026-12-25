@@ -1,6 +1,9 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 13:55Z, 25 December: your films and stills stay on your branch
+- **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
+
 ## 13:41Z: on push 6, down to 300 m (44aba34e7), `stills/4-down-to-300m.png` in full size
 **Kept:** the map, the canyon world's calm. **Better: one hand from 3 km to 300 m.** The dark disc is gone, the blue shade runs down the gorge at every height, the meadow keeps its tone. The way between the mountains is in, and it needs no lane beside yours.
 1. **You stand on an old record: merge `claude/land-record`'s READY (989818ace).** The gorge's sunny wall is bare lemon in your pictures; there it carries wood again. Look at your fall once more after that. Its rock comes from a lane of its own (`docs/lanes/lit-rock`), which takes rock's ink from you by one named line.

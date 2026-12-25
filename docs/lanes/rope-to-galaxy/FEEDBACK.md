@@ -7,3 +7,7 @@
 - **`POINT_B_LY` in `width-words.ts` stays 31e9:** that is the whole one can see, 93 billion at its widest, not the map. The corner then says `IN VIEW 2.0 OF 93 BILLION LIGHT-YEARS` at the whole map, and that is right; `ALL ... IN VIEW` no longer comes there.
 - **Give it a true name** (`MAP_LY`) and mend its comment, which still calls the box the observable universe; the old name may go on pointing to it.
 - **Checks that hold the old number:** `check-omega-one-story.cjs` (around line 191 it divides the universe's width by this number: take `distanceShare`), `check-omega-where.cjs` (a 93e9 of its own), `check-omega-light-way.cjs`. Mend what they say, don't loosen it.
+
+## 25 December, 13:57Z: put the web's one line under you now
+Your branch stands on `claude/weave-page` and joined `into-the-rope` by itself. `claude/the-web` (1af031153) has made that same join, otherwise: the two clash in seven files (`under-hairs`, `under-pane`, `web-cast`, `web-thread`, `web-zoom` and two kernels). `claude/one-cloth` builds on `the-web` from 13:55Z.
+Merge `claude/the-web` before your next step; in those seven files **its side stands**, and you add only what a galaxy on its strands needs. Today that is one step's work; in a day it is not.

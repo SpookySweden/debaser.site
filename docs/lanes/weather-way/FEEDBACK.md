@@ -1,5 +1,8 @@
 # THROUGH THE WEATHER: feedback
 
+## 13:55Z, 25 December: your films and stills stay on your branch
+- **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
+
 ## 25 December, 12:20Z: your way of drawing clouds, timed on the small chip before you build it
 Numbers and all ways tried: `docs/lanes/round-ground/TIMES.md`, "What clouds may cost". In short:
 1. **Your way of drawing them is right.** Even steps, the hit halved, six looks to the sun, four flat lights: of all I drew only these look like clouds. No dice for where a look begins: that alone makes crumbs.

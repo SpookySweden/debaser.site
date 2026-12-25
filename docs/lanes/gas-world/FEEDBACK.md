@@ -33,3 +33,6 @@ Then the film anew: from the whole ball down between the towers and back, 25 sec
 
 ## 13:33Z: 3.1 is on its way to the owner
 As soon as the film stands say GAS WORLD 3 READY: it is the next thing he sees.
+
+## 13:55Z, 25 December: your films and stills stay on your branch
+- **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.

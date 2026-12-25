@@ -1,3 +1,4 @@
+import { thickAt, thickOf } from './one-light';
 import { armAngle, armsOf, BAR, RADIUS, type Kind } from './layout';
 
 /**
@@ -37,7 +38,7 @@ export const lookOf = (kind: Kind): Look => (kind === 'spiral' ? 'spiral' : kind
  * (`flat`: short over long). `dens` is how thick the grains lie (0 none, 255 solid); `shift` how many steps older (+) or younger (-)
  * than the galaxy's own ink the cell is read: a spiral's core +2, its rim 0, young arm grains -1; an elliptical +1 all through. No colour.
  */
-export type Stamp = { look: Look; seed: number; n: number; half: number; flat: number; tilt: number; arms: number; bar: boolean; sense: number; dens: Uint8Array; shift: Int8Array; /** its cells are lit by a luck of their own, not the even dither: its edge thins out as grains do, not as a lattice (what a meeting leaves, `pair-make.ts`) */ loose?: boolean };
+export type Stamp = { look: Look; seed: number; n: number; half: number; flat: number; tilt: number; arms: number; bar: boolean; sense: number; dens: Uint8Array; shift: Int8Array; /** How many of its cells lie how thick, by their age (`one-light.ts`). */ thick?: Uint16Array; /** its cells are lit by a luck of their own, not the even dither: its edge thins out as grains do, not as a lattice (what a meeting leaves, `pair-make.ts`) */ loose?: boolean };
 
 const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 const smoothstep = (a: number, b: number, x: number): number => {
@@ -114,7 +115,7 @@ export function makeStamp(look: Look, kind: Kind, seed: number, cells: number, f
     }
   }
   const sense = armAngle(arms, 0, 0.8 * RADIUS.spiral, 1) - armAngle(arms, 0, 0.4 * RADIUS.spiral, 1) >= 0 ? 1 : -1;
-  return { look, seed, n, half, flat, tilt, arms: spiral ? arms.arms : 0, bar: spiral && arms.bar > 0, sense: spiral ? sense : 0, dens, shift };
+  return { look, seed, n, half, flat, tilt, arms: spiral ? arms.arms : 0, bar: spiral && arms.bar > 0, sense: spiral ? sense : 0, dens, shift, thick: thickOf(dens, shift) };
 }
 
 /** The cells of an oval, `cells` long in its long half: what a stamp of it takes to make. */
@@ -139,9 +140,9 @@ function grainOf(i: number, j: number, seed: number): number {
  * each lit cell coloured by `ink(tone, shift)` (tone 1 an edge, 2 a middle, 3 a bright cell; shift as the stamp holds it). Dithered
  * as the oval is: a cell is lit where its thickness beats the Bayer tone of its place. Young arm grains (shift -1) show only where the
  * galaxy's own chance of one is under `young` (0 to 1), else the cell is read at shift 0. `part` (0 to 1, CYCLICAL's hook): only that
- * share of its cells, by a grain's luck that stays put, so a galaxy coming near turns into its stamp grain by grain. Returns the cells it lit.
+ * share of its cells, by a grain's luck that stays put, so a galaxy coming near turns into its stamp grain by grain. `gain`: so much thicker than it was made. Returns the cells it lit.
  */
-export function stampAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, stamp: Stamp, cells: number, ink: (tone: number, shift: number) => number, young: number, part = 1): number {
+export function stampAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, stamp: Stamp, cells: number, ink: (tone: number, shift: number) => number, young: number, part = 1, gain = 1): number {
   const scale = stamp.half / cells;
   const cos = Math.cos(stamp.tilt);
   const sin = Math.sin(stamp.tilt);
@@ -169,7 +170,7 @@ export function stampAt(pixels: Uint32Array, w: number, h: number, cx: number, c
       if (i < 0 || i >= n || row2 < 0 || row2 >= n) continue;
       const at = row2 * n + i;
       const d = dens[at];
-      if (d === 0 || d / 255 <= (loose ? grainOf(x - gx, y - gy, seed + 11) : BAYER[row + (x & 3)])) continue;
+      if (d === 0 || (gain === 1 ? d / 255 : thickAt(d, gain)) <= (loose ? grainOf(x - gx, y - gy, seed + 11) : BAYER[row + (x & 3)])) continue;
       if (part < 1 && (loose ? grainOf(x - gx, y - gy, seed + 3) : grainOf(i, j, seed + 3)) >= part) continue;
       let s = shift[at];
       if (s < 0 && grainOf(i, j, seed) >= young) s = 0;

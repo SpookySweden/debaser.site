@@ -1,5 +1,8 @@
 # Feedback
 
+## 13:55Z, 25 December: your films and stills stay on your branch
+- **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
+
 ## 13:12Z: **land-record may go in (989818ace), and ball-and-map after it (174205052, its READY)**
 The gorge has its wall again; I looked at the six heights and at the board's round 3 (`claude/land-board` b236c98fb): **Better** ball, map, coast, country, mountains, valley. **Kept** 17 m, bank, river. **Worse, a close call: 3 km,** where the gorge is found at a glance now but has lost its lit face of rock. It goes in all the same, for one reason and not as a habit: `claude/country` draws exactly that view and the one from 15 km anew, with a lit and a shaded side, far over what the line has. **So country is the third to go in, as soon as it says it may, and row 5 must then be better than round 1's.** The rock itself is asked for in land-record's FEEDBACK.
 **With it, please:**
