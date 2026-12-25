@@ -113,6 +113,8 @@ export const BIOME = {
   // A sea frozen for long (CLIMATE FIRST, `CLIMATE_FIRST.ice`): its bare old ice, blue; and ice dark with dust. (New snow on it, and new ice, is SEA_ICE.)
   OLD_ICE: 62,
   DUST_ICE: 63,
+  // (...and the clear dark ice a long crack froze over with: blue, and it lets the deep show through.)
+  DARK_ICE: 64,
 } as const;
 /** How many kinds of ground there are: counted, never written down. */
 export const BIOMES = Object.keys(BIOME).length;
@@ -144,9 +146,9 @@ export const BELTS: readonly (readonly [kind: number, green: number, bare: numbe
 export type Biome = (typeof BIOME)[keyof typeof BIOME];
 
 /** Under the sea (any of these). */
-export const isSea = (b: number): boolean => b <= BIOME.SEA_ICE || b === BIOME.BRINE || b === BIOME.BRINE_DEEP || b === BIOME.REEF || b === BIOME.OLD_ICE || b === BIOME.DUST_ICE;
+export const isSea = (b: number): boolean => b <= BIOME.SEA_ICE || b === BIOME.BRINE || b === BIOME.BRINE_DEEP || b === BIOME.REEF || b === BIOME.OLD_ICE || b === BIOME.DUST_ICE || b === BIOME.DARK_ICE;
 /** A frozen sea (any of these). */
-export const isSeaIce = (b: number): boolean => b === BIOME.SEA_ICE || b === BIOME.OLD_ICE || b === BIOME.DUST_ICE;
+export const isSeaIce = (b: number): boolean => b === BIOME.SEA_ICE || b === BIOME.OLD_ICE || b === BIOME.DUST_ICE || b === BIOME.DARK_ICE;
 
 /** The grid of climate means: rows of latitude (south to north) by columns round. */
 export const MEAN_LAT = 48;
@@ -481,7 +483,7 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
     if (warm < -FLOES || (warm < FLOES && (w.first !== undefined && CLIMATE_FIRST.ice ? warm < FLOES * edgeAt(w, x, y, z, fp) : warm < FLOES * floesAt(w, x, y, z)))) {
       if (w.first === undefined || !CLIMATE_FIRST.ice) return BIOME.SEA_ICE;
       const lies = frozenSea(w, meansOf(w), x, y, z, CLIMATE[0], CLIMATE[1], fp);
-      return lies === ICED.old ? BIOME.OLD_ICE : lies === ICED.dust ? BIOME.DUST_ICE : lies === ICED.open ? BIOME.SEA : BIOME.SEA_ICE;
+      return lies === ICED.old ? BIOME.OLD_ICE : lies === ICED.dust ? BIOME.DUST_ICE : lies === ICED.open ? BIOME.DEEP : lies === ICED.dark ? BIOME.DARK_ICE : BIOME.SEA_ICE;
     }
     if (laid === LIES.rim || laid === LIES.coast) return BIOME.REEF;
     if (h > -0.07 + 0.03 * j) return BIOME.SHELF;

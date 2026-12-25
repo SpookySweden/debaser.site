@@ -117,7 +117,7 @@ export function inksOf(w: World, own: Uint32Array, tones: number, heat: number |
   if (was !== undefined && was.of === own && was.heat === (heat ?? -1)) return was.inks;
   const T = under(w.sunHeat ?? 0.4);
   const say: Record<number, Rgb> = {
-    [BIOME.DEEP]: DEEP, [BIOME.SEA]: SEA, [BIOME.SHELF]: SHALLOWS, [BIOME.SEA_ICE]: at(ICE, 0.36), [BIOME.OLD_ICE]: at(ICE, 0.3), [BIOME.DUST_ICE]: at(ICE, 0.22), [BIOME.SAND]: SAND, [BIOME.GRASS]: T.grass, [BIOME.SAVANNA]: T.straw, [BIOME.HOT_DESERT]: SAND, [BIOME.COLD_DESERT]: T.crust, [BIOME.FOREST]: T.broad,
+    [BIOME.DEEP]: DEEP, [BIOME.SEA]: SEA, [BIOME.SHELF]: SHALLOWS, [BIOME.SEA_ICE]: at(ICE, 0.36), [BIOME.OLD_ICE]: at(ICE, 0.3), [BIOME.DUST_ICE]: at(ICE, 0.22), [BIOME.DARK_ICE]: at(ICE, 0.16), [BIOME.SAND]: SAND, [BIOME.GRASS]: T.grass, [BIOME.SAVANNA]: T.straw, [BIOME.HOT_DESERT]: SAND, [BIOME.COLD_DESERT]: T.crust, [BIOME.FOREST]: T.broad,
     [BIOME.BOREAL]: T.needle, [BIOME.JUNGLE]: at(T.broad, lightOf(T.broad) * 0.8), [BIOME.WETLAND]: T.marsh, [BIOME.TUNDRA]: T.moss, [BIOME.ICE]: ICE, [BIOME.SNOW]: SNOW, [BIOME.ROCK]: T.rock, [BIOME.BASALT]: BASALT, [BIOME.LAVA]: LAVA,
     [BIOME.ASH]: ASH, [BIOME.METAL]: [150, 156, 170], [BIOME.MIRROR]: [186, 200, 214], [BIOME.RUST]: SOIL, [BIOME.REGOLITH]: [168, 162, 158], [BIOME.MARE]: BASALT, [BIOME.DUNES]: SAND, [BIOME.SALT]: SALT,
   };
@@ -127,7 +127,7 @@ export function inksOf(w: World, own: Uint32Array, tones: number, heat: number |
     Object.assign(T, { fresh: L.fresh });
     for (const b of [BIOME.BASALT, BIOME.ASH, BIOME.METAL, BIOME.MIRROR, BIOME.REGOLITH, BIOME.MARE]) say[b] = by(say[b]);
     Object.assign(say, {
-      [BIOME.DEEP]: L.deep, [BIOME.SEA]: L.sea, [BIOME.SHELF]: L.shallows, [BIOME.SEA_ICE]: at(L.ice, 0.36), [BIOME.OLD_ICE]: at(L.ice, 0.3), [BIOME.DUST_ICE]: at(L.ice, 0.22), [BIOME.SAND]: L.sand, [BIOME.GRASS]: L.grass, [BIOME.SAVANNA]: L.straw, [BIOME.HOT_DESERT]: L.sand, [BIOME.COLD_DESERT]: L.crust, [BIOME.FOREST]: L.broad,
+      [BIOME.DEEP]: L.deep, [BIOME.SEA]: L.sea, [BIOME.SHELF]: L.shallows, [BIOME.SEA_ICE]: at(L.ice, 0.36), [BIOME.OLD_ICE]: at(L.ice, 0.3), [BIOME.DUST_ICE]: at(L.ice, 0.22), [BIOME.DARK_ICE]: at(L.ice, 0.16), [BIOME.SAND]: L.sand, [BIOME.GRASS]: L.grass, [BIOME.SAVANNA]: L.straw, [BIOME.HOT_DESERT]: L.sand, [BIOME.COLD_DESERT]: L.crust, [BIOME.FOREST]: L.broad,
       [BIOME.BOREAL]: L.needle, [BIOME.JUNGLE]: at(L.broad, lightOf(L.broad) * 0.8), [BIOME.WETLAND]: L.marsh, [BIOME.TUNDRA]: L.moss, [BIOME.ICE]: L.ice, [BIOME.SNOW]: L.snow, [BIOME.ROCK]: L.rock, [BIOME.RUST]: L.soil, [BIOME.DUNES]: L.sand, [BIOME.SALT]: L.salt,
     });
   }
