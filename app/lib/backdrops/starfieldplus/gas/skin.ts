@@ -9,7 +9,7 @@ import type { GasAir } from './grow';
 
 export const WINDOW = 512;
 export const LEVELS = 10;
-type Level = { cells: Uint8Array; /** The window's corner, in this level's squares (its rows and columns are kept rolled round). */ x: number; y: number; /** Which rows are made for that corner. */ rowX: Int32Array; rowY: Int32Array; done: boolean };
+type Level = { cells: Uint8Array; /** How high each square stands (`heightOf`). */ high: Uint8Array; /** The sun on each square (128: as on a level one), for which sun it was worked out, and how far that has come. */ lit: Uint8Array; sun: number; next: number; /** The window's corner, in this level's squares (its rows and columns are kept rolled round). */ x: number; y: number; /** Which rows are made for that corner. */ rowX: Int32Array; rowY: Int32Array; done: boolean; /** Where anything stands (`standing`), by tiles of `1 << tile` squares a side: each row's own, and all rows' with their neighbours'. */ tile: number; row: Uint8Array; stands: Uint8Array };
 export type Skin = { readonly air: GasAir; readonly curls: Curls; readonly levels: Level[]; /** The finest level that may be read, going over from one to the next evenly. */ fine: number };
 
 /** The whole ball with its curls, level 0 (a twentieth of a second's work: the helper does it). */
@@ -18,8 +18,73 @@ export function wholeOf(air: GasAir, curls: Curls): Uint8Array {
   for (let j = 0; j < air.h; j += 1) fillRow(air, curls, 0, 0, j, air.w, whole, j * air.w * 4, air.w - 1);
   return whole;
 }
+/**
+ * How high the tops stand over the low sheet, 0 to 255 (255: a depth of the decks, `DEEP`): two sheets with a step between them, by a square's ice; and on them the towers' heads.
+ */
+const SHEETS = Uint8Array.from({ length: 256 }, (_, n) => { const c = Math.min(1, Math.max(0, (n - 92) / 46)); return Math.round(c * c * (3 - 2 * c) * 87 + (n / 255) * 13); });
+const HEADS = Uint8Array.from({ length: 256 }, (_, t) => (t < 41 ? 0 : Math.round(87 + 168 * ((t - 40) / 215))));
+const heightOf = (ice: number, tower: number): number => { const a = SHEETS[ice], b = HEADS[tower]; return a > b ? a : b; };
+function highOf(cells: Uint8Array): Uint8Array {
+  const high = new Uint8Array(cells.length >> 2);
+  for (let n = 0; n < high.length; n += 1) high[n] = heightOf(cells[n << 2], cells[(n << 2) + 3]);
+  return high;
+}
 export function makeSkin(air: GasAir, curls: Curls, whole = wholeOf(air, curls)): Skin {
-  return { air, curls, levels: [{ cells: whole, x: 0, y: 0, rowX: new Int32Array(0), rowY: new Int32Array(0), done: true }], fine: 0 };
+  return { air, curls, levels: [{ cells: whole, high: highOf(whole), lit: new Uint8Array(0), sun: 0, next: WINDOW, x: 0, y: 0, rowX: new Int32Array(0), rowY: new Int32Array(0), done: true, tile: 0, row: new Uint8Array(0), stands: new Uint8Array(0) }], fine: 0 };
+}
+
+/** Thunder towers stand on a loose lattice, one to so many of the map's squares: the same ones from above (here, from level `HEADS_FROM` up) and among them (`near.ts`). */
+export const TOWER_GRID = 1.15, HEADS_FROM = 1;
+export const lot = (a: number, b: number, c: number): number => {
+  let x = (Math.imul(a + 1013, 374761393) + Math.imul(b + 77, 668265263) + Math.imul(c + 5, 1440662683)) | 0;
+  x = Math.imul(x ^ (x >>> 13), 1274126177);
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+};
+const strengths = new WeakMap<GasAir, Map<number, number>>();
+/** How strong a tower stands at place (`i`, `j`) of the lattice (0: none, to 255): where the air is torn open and whirls with the ball (a belt), in clumps; none in calm zones. */
+function towerAt(air: GasAir, curls: Curls, i: number, j: number): number {
+  let known = strengths.get(air);
+  if (known === undefined) strengths.set(air, (known = new Map()));
+  const key = (j + 64) * 8192 + (i + 4096);
+  const has = known.get(key);
+  if (has !== undefined) return has;
+  if (known.size > 40000) known.clear();
+  const { w, h, cells } = air, A = curls[0], B = curls[3], b = CURL >> 3, a1 = CURL / 64, b1 = b / 8;
+  const x = (i + 0.15 + 0.7 * lot(i, j, 81)) * TOWER_GRID, y = (j + 0.15 + 0.7 * lot(i, j, 82)) * TOWER_GRID;
+  const yi = Math.max(0, Math.min(h - 1, Math.floor(y))), o = (yi * w + (Math.floor(x) & (w - 1))) * 4, ice = cells[o], whirl = cells[o + 2];
+  const wall = whirl > 146 ? Math.max(0, 1 - Math.abs(whirl - 166) / 20) : 0;
+  const pd = ((Math.floor(y * a1 * 3.1 + CURL * 0.37) & (CURL - 1)) * CURL + (Math.floor(x * a1 + CURL * 0.5) & (CURL - 1))) * 2, pe = ((Math.floor(y * b1 * 1.2 + b * 0.61) & (b - 1)) * b + (Math.floor(x * b1 + b * 0.25) & (b - 1))) * 2;
+  const tower = (B[pe] - 128) * 1.5 + (A[pd + 1] - 128) * 1.3 - 118 - Math.max(0, whirl - 176) * 0.8 - Math.max(0, ice - 170) * 0.35 + wall * 105;
+  // (Few rise all the way; most stop low.)
+  const luck = lot(i, j, 87), strong = tower <= 0 ? 0 : (tower > 100 ? 255 : tower * 2.55) * (0.22 + 0.78 * luck);
+  known.set(key, strong);
+  return strong;
+}
+/** The towers' heads across one row of a level, seen from above: each a heap of round lumps, as high at its middle as it is strong. */
+function stampHeads(air: GasAir, curls: Curls, l: number, from: number, row: number, many: number, out: Uint8Array, at: number, mask: number): void {
+  const k = 1 / (1 << l), y = (row + 0.5) * k - 0.5, x0 = (from + 0.5) * k - 0.5, x1 = x0 + many * k, fine = curls[1], n1 = (CURL >> 1) - 1;
+  const j0 = Math.floor((y - 1.2) / TOWER_GRID - 0.85), j1 = Math.ceil((y + 1.2) / TOWER_GRID), i0 = Math.floor((x0 - 1.4) / TOWER_GRID - 0.85), i1 = Math.ceil((x1 + 1.4) / TOWER_GRID);
+  for (let j = j0; j <= j1; j += 1) for (let i = i0; i <= i1; i += 1) {
+    const strong = towerAt(air, curls, i, j);
+    if (strong <= 40) continue;
+    const cx = (i + 0.15 + 0.7 * lot(i, j, 81)) * TOWER_GRID, cy = (j + 0.15 + 0.7 * lot(i, j, 82)) * TOWER_GRID, size = lot(i, j, 84), r0 = 0.16 + strong * 0.0008 + 0.24 * size * size, long = 1 + 0.5 * lot(i, j, 86);
+    // (One great lump and six round it, drawn out along the wind.)
+    for (let q = 0; q < 7; q += 1) {
+      const way = q * 0.167 + lot(i, j, 110 + q) * 0.16, r = q === 0 ? r0 : r0 * (0.28 + 0.42 * lot(i, j, 150 + q)), off = q === 0 ? 0 : r0 * (0.6 + 0.5 * lot(i, j, 170 + q)), turn = (way - Math.floor(way)) * 4;
+      // (Round without a sine: along a diamond, near enough.)
+      const ax = turn < 2 ? 1 - turn : turn - 3, ay = turn < 1 ? turn : turn < 3 ? 2 - turn : turn - 4, al = Math.sqrt(ax * ax + ay * ay), bx = cx + (ax / al) * off * long, dy = (y - (cy + (ay / al) * off)) / r;
+      if (dy * dy > 1.2) continue;
+      const wide = r * 1.12, n0 = Math.max(0, Math.ceil((bx - wide - x0) / k)), n2 = Math.min(many - 1, Math.floor((bx + wide - x0) / k)), high = strong * (q === 0 ? 1 : 0.45 + 0.45 * lot(i, j, 190 + q));
+      const ty = (Math.floor(y * 58) & n1) * (n1 + 1);
+      for (let n = n0; n <= n2; n += 1) {
+        const x = x0 + n * k, dx = (x - bx) / r, p = (ty + (Math.floor(x * 58) & n1)) * 2;
+        const d = 1 + (fine[p] - 128) * 0.0034 - dx * dx - dy * dy;
+        if (d <= 0) continue;
+        const v = high * (0.42 + 0.58 * Math.sqrt(d > 1 ? 1 : d)) + (fine[p + 1] - 128) * 0.12, o = at + (((from + n) & mask) << 2) + 3;
+        if (v > out[o]) out[o] = v > 255 ? 255 : v;
+      }
+    }
+  }
 }
 
 /** One row of level `l`: `many` squares from column `from`, at row `row`, put at `at` (columns rolled round by `mask`). */
@@ -34,6 +99,8 @@ function fillRow(air: GasAir, curls: Curls, l: number, from: number, row: number
   const a1 = a / 64, b1 = b / 8, c1 = c;
   const ja = (Math.floor(y * a1 * 2.2) & (a - 1)) * a, jb = (Math.floor(y * b1 * 1.7 + 77) & (b - 1)) * b, jc = (Math.floor(y * c1 * 1.3 + 31) & (c - 1)) * c;
   const ja2 = (Math.floor(y * a1 * 3.1 + a * 0.37) & (a - 1)) * a, jb2 = (Math.floor(y * b1 * 1.2 + b * 0.61) & (b - 1)) * b;
+  // (Its ice is grained as seen from afar; from near a deck is smooth, and only its edge curls.)
+  const rough = l < 1 ? 0.24 : l < 2 ? 0.19 : 0.13;
   for (let n = 0; n < many; n += 1) {
     const col = from + n;
     const x = (col + 0.5) * k - 0.5;
@@ -59,7 +126,7 @@ function fillRow(air: GasAir, curls: Curls, l: number, from: number, row: number
     const wild = 0.35 + 1.3 * Math.max(0, Math.min(1, (whirl2(cells, w, xi, yi) - 4) / 26));
     // (A great storm's edge is a wall: the air it turns away rises round it.)
     const wall = whirl > 146 ? Math.max(0, 1 - Math.abs(whirl - 166) / 20) : 0;
-    const high = ice * 0.86 + 14 + wall * 46 + (thread - 128) * 0.42 + (ay * 0.1 * wild + bx * 0.24 + cy * 0.12) * torn;
+    const high = ice * 0.86 + 14 + wall * 46 + (thread - 128) * 0.42 + (ay * 0.1 * wild + bx * rough + cy * rough * rough * 2.1) * torn;
     const o = at + ((col & mask) << 2);
     out[o] = high < 0 ? 0 : high > 255 ? 255 : high;
     const dirt = dust + (ax * 0.1 + by * 0.1) * wild + (thread - 128) * 0.2;
@@ -68,30 +135,34 @@ function fillRow(air: GasAir, curls: Curls, l: number, from: number, row: number
     // (Gaps lie in streets, along the wind.)
     const under = 128 + (A[pd] - 128) * 0.85 + (B[pe + 1] - 128) * 0.45 + cx * 0.15;
     out[o + 2] = under < 0 ? 0 : under > 255 ? 255 : under;
-    // Thunder towers: where the air is torn open and whirls with the ball (a belt), in clumps; none in calm zones.
+    // (Nearer, the towers' own heads: `stampHeads`.)
+    if (l >= HEADS_FROM) { out[o + 3] = 0; continue; }
     const tower = (B[pe] - 128) * 1.5 + (A[pd + 1] - 128) * 1.3 + cy * 0.1 - 118 - Math.max(0, whirl - 176) * 0.8 - Math.max(0, ice - 170) * 0.35 + wall * 105;
     out[o + 3] = tower < 0 ? 0 : tower > 100 ? 255 : tower * 2.55;
   }
+  if (l >= HEADS_FROM) stampHeads(air, curls, l, from, row, many, out, at, mask);
 }
 
 /**
  * The windows brought round the place (`x`, `y`, in the map's squares) as far as level `want`, at most `rows` rows made; says how many it made. Coarse levels first: what is far is
  * wanted before what is near.
  */
-export function tend(skin: Skin, x: number, y: number, want: number, rows: number): number {
+export function tend(skin: Skin, x: number, y: number, want: number, rows: number, sun: SunLine): number {
   let left = rows;
   const top = Math.min(LEVELS, Math.ceil(want));
   for (let l = 1; l <= top; l += 1) {
-    if (skin.levels[l] === undefined) skin.levels[l] = { cells: new Uint8Array(WINDOW * WINDOW * 4), x: 0, y: 0, rowX: new Int32Array(WINDOW).fill(-(1 << 30)), rowY: new Int32Array(WINDOW).fill(-(1 << 30)), done: false };
+    if (skin.levels[l] === undefined) skin.levels[l] = { cells: new Uint8Array(WINDOW * WINDOW * 4), high: new Uint8Array(WINDOW * WINDOW), lit: new Uint8Array(WINDOW * WINDOW).fill(128), sun: -1, next: 0, x: 0, y: 0, rowX: new Int32Array(WINDOW).fill(-(1 << 30)), rowY: new Int32Array(WINDOW).fill(-(1 << 30)), done: false, tile: Math.min(5, Math.max(2, l - 1)), row: new Uint8Array(WINDOW * (WINDOW >> 2)), stands: new Uint8Array((WINDOW >> 2) ** 2) };
     const level = skin.levels[l];
     // (The corner goes in hops, so a slow drift asks for nothing most pictures.)
     const cx = Math.round((x * (1 << l) - WINDOW / 2) / 32) * 32, cy = Math.round((y * (1 << l) - WINDOW / 2) / 16) * 16;
+    let came: [number, number] | null = null;
     if (cx !== level.x || cy !== level.y) {
       // (A whole window stands where it is till there is time to bring it on, unless the camera has all but left it.)
       const far = Math.max(Math.abs(cx - level.x), Math.abs(cy - level.y));
       const costs = Math.abs(cx - level.x) + Math.abs(cy - level.y) + 6;
       if (level.done && far <= 160 && costs > left && left < rows) continue;
       const hop = level.done && far <= 160;
+      if (hop) came = [level.x, level.y]; else level.next = 0;
       [level.x, level.y] = [cx, cy];
       level.done = false;
       // (Begun, a hop is done in one go: half brought on it could not be read.)
@@ -109,14 +180,87 @@ export function tend(skin: Skin, x: number, y: number, want: number, rows: numbe
         if (moved > 0 && moved < WINDOW) fillRow(skin.air, skin.curls, l, level.rowX[r] + WINDOW, row, moved, level.cells, r * WINDOW * 4, WINDOW - 1);
         else if (moved < 0 && moved > -WINDOW) fillRow(skin.air, skin.curls, l, cx, row, -moved, level.cells, r * WINDOW * 4, WINDOW - 1);
         else fillRow(skin.air, skin.curls, l, cx, row, WINDOW, level.cells, r * WINDOW * 4, WINDOW - 1);
+        if (moved > 0) marks(level, r, moved < WINDOW ? level.rowX[r] + WINDOW : cx, Math.min(moved, WINDOW)); else marks(level, r, cx, moved > -WINDOW ? -moved : WINDOW);
         level.rowX[r] = cx; level.rowY[r] = row;
         left -= Math.min(1, 0.01 + Math.abs(moved) / WINDOW);
       }
-      level.done = whole;
+      if (whole) standing(level);
+      if (whole && came !== null) {
+        // (What came in, and what its shadows fall on.)
+        const s = 1 << l, ex = sun.x * sun.far * s, ey = sun.y * sun.far * s, near = [cx > came[0] ? came[0] + WINDOW : cx, cx > came[0] ? cx + WINDOW : came[0], cy > came[1] ? came[1] + WINDOW : cy, cy > came[1] ? cy + WINDOW : came[1]];
+        const a = Math.max(cx, near[0] - Math.max(0, ex)), b = Math.min(cx + WINDOW, near[1] + Math.max(0, -ex)), c = Math.max(cy, near[2] - Math.max(0, ey)), d = Math.min(cy + WINDOW, near[3] + Math.max(0, -ey));
+        for (let row = cy; row < cy + WINDOW; row += 1) { if (row >= c && row < d && near[3] > near[2]) lightRow(level, s, sun, row, cx, cx + WINDOW); else if (near[1] > near[0]) lightRow(level, s, sun, row, a, b); }
+        level.done = true;
+      } else if (whole) {
+        level.sun = sun.key;
+        while (level.next < WINDOW && left > 0) { lightRow(level, 1 << l, sun, cy + level.next, cx, cx + WINDOW); level.next += 1; left -= 0.3; }
+        level.done = level.next >= WINDOW;
+      }
+    } else if (level.sun !== sun.key || level.next < WINDOW) {
+      // (The sun has gone a little way: the light follows, some rows a picture.)
+      if (level.sun !== sun.key) { level.sun = sun.key; level.next = 0; }
+      for (let n = 0; level.next < WINDOW && n < Math.max(12, rows / 4); n += 1) { lightRow(level, 1 << l, sun, cy + level.next, cx, cx + WINDOW); level.next += 1; }
     }
     if (!level.done) break;
   }
   return rows - left;
+}
+/** A row just made: how high each square stands, and how high what stands in each tile is, a head or a step from one sheet to the other (0: neither). */
+function marks(level: Level, r: number, from: number, many: number): void {
+  const { cells, high, row, tile } = level, wide = 1 << tile;
+  for (let n = 0; n < many; n += wide) {
+    const c = (from + n) & (WINDOW - 1);
+    let least = 255, most = 0;
+    for (let k = 0; k < wide; k += 1) { const q = r * WINDOW + c + k, o = q << 2, z = heightOf(cells[o], cells[o + 3]); high[q] = z; if (z < least) least = z; if (z > most) most = z; }
+    row[r * (WINDOW >> 2) + (c >> tile)] = most > 100 || most - least > 22 ? most : 0;
+  }
+}
+function standing(level: Level): void {
+  const { row, stands, tile } = level, many = WINDOW >> tile;
+  stands.fill(0);
+  const own = new Uint8Array(many * many);
+  for (let r = 0; r < WINDOW; r += 1) for (let c = 0; c < many; c += 1) { const z = row[r * (WINDOW >> 2) + c], q = (r >> tile) * many + c; if (z > own[q]) own[q] = z; }
+  for (let t = 0; t < many; t += 1) for (let c = 0; c < many; c += 1) {
+    const z = own[t * many + c];
+    if (z > 0) for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) { const q = ((t + b) & (many - 1)) * many + ((c + a) & (many - 1)); if (stands[q] < z) stands[q] = z; }
+  }
+}
+/** The sun's line over the map near the camera: which way (for one of the decks' depths over the ground), how fast it rises over that, how far a shadow can reach; `key`: which line it is. */
+export type SunLine = { readonly x: number; readonly y: number; readonly falls: number; readonly far: number; readonly key: number };
+/**
+ * How the sun falls on the squares `from` to `to` of a row: a lit side and a dim one by how the tops rise toward it, and the shadow of whatever stands between, looked for at six places along
+ * the sun's line, soft at its end.
+ */
+function lightRow(level: Level, s: number, sun: SunLine, row: number, from: number, to: number): void {
+  const { high, lit, tile } = level, wide = 1 << tile, edge = WINDOW - 1, base = (row & edge) * WINDOW, lx = sun.x * s, ly = sun.y * s, reach = sun.far, yEnd = level.y + WINDOW, xEnd = level.x + WINDOW;
+  for (let c = (Math.floor(from) >> tile) << tile; c < to; c += wide) {
+    if (calm(level, s, c / s, (c + wide - 1) / s, row / s, row / s, sun.x * reach, sun.y * reach, 255)) { const at = base + (c & edge); lit.fill(128, at, at + wide); continue; }
+    for (let x = c; x < c + wide; x += 1) {
+      const q = base + (x & edge), here = high[q], head = here > 100;
+      let by = head ? 0.12 : 0.34;
+      if (by * s < 1.5) by = 1.5 / s;
+      const read = (d: number): number => { const nx = Math.round(x + lx * d), ny = Math.round(row + ly * d); return nx < level.x || nx >= xEnd || ny < level.y || ny >= yEnd ? 0 : high[(ny & edge) * WINDOW + (nx & edge)]; };
+      const rise = (here - read(by)) / (255 * by);
+      let li = head ? (rise < -1.3 ? 0.62 : rise > 0.8 ? 1.24 : 1 + rise * 0.3) : rise < -0.7 ? 0.72 : rise > 0.6 ? 1.24 : 1 + rise * 0.4;
+      if (here < 230) {
+        let over = 0;
+        for (let k = 0; k < 6; k += 1) { const d = reach * (0.05 + k * 0.17), z = d * sun.falls * 255 + here; if (z > 250) break; const o = read(d) - z; if (o > over) over = o; }
+        if (over > 0) li *= 1 - 0.55 * Math.min(1, over / 28);
+      }
+      lit[q] = li * 128;
+    }
+  }
+}
+/** Whether nothing stands in a stretch of a level (`x0` to `x1`, `y0` to `y1`, the map's squares), nor, on the way from there by `dx`, `dy`, as high as a line that rises to `top` over it: a calm sheet, that needs no more than its colour. */
+export function calm(level: Level, s: number, x0: number, x1: number, y0: number, y1: number, dx: number, dy: number, top: number): boolean {
+  const { stands, tile } = level, many = WINDOW >> tile, k = s / (1 << tile), wide = (x1 - x0) * k, high = (y1 - y0) * k;
+  if (stands.length === 0 || wide > 5 || high > 5) return false;
+  const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) * k);
+  for (let n = 0; n <= steps; n += 1) {
+    const u = steps === 0 ? 0 : n / steps, over = Math.max(0, u - 1 / steps) * top, ax = Math.floor((x0 + dx * u) * k), bx = Math.floor((x1 + dx * u) * k), ay = Math.floor((y0 + dy * u) * k), by = Math.floor((y1 + dy * u) * k);
+    for (let b = ay; b <= by; b += 1) for (let a = ax; a <= bx; a += 1) if (stands[(b & (many - 1)) * many + (a & (many - 1))] > over) return false;
+  }
+  return true;
 }
 /** The finest level whose window is whole round the camera now. */
 export function ready(skin: Skin, want: number): number {

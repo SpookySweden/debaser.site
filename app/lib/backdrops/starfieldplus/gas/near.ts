@@ -6,7 +6,7 @@
  * second deck, clear air, the last; and thunder towers from the last one up through both. Each head is a ball whose skin the stirred air roughens, lit by how it faces the sun.
  */
 import type { GasLook } from './looks';
-import { LEVELS, WINDOW, type Skin } from './skin';
+import { LEVELS, TOWER_GRID, WINDOW, lot as draw, type Skin } from './skin';
 import { DEEP } from './way';
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -183,11 +183,6 @@ const pIce = new Float32Array(MOST), pDust = new Float32Array(MOST), pLit = new 
 let heads = 0;
 /** For each column of a stretch of the ring, the heads that lie across it (chained). */
 let first = new Int32Array(0), chain = new Int32Array(0), owner = new Int32Array(0), links = 0;
-const draw = (a: number, b: number, c: number): number => {
-  let x = (Math.imul(a + 1013, 374761393) + Math.imul(b + 77, 668265263) + Math.imul(c + 5, 1440662683)) | 0;
-  x = Math.imul(x ^ (x >>> 13), 1274126177);
-  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
-};
 
 /** Sets down every head within sight, of the columns `from` to `to`, a stretch of ground at a time. All lengths here are in DEEP, which is a square of the map. */
 function* gather(s: NearSight, from: number, to: number): Generator<void, void, void> {
@@ -256,7 +251,7 @@ function* gather(s: NearSight, from: number, to: number): Generator<void, void, 
     }
   });
   // Thunder towers, from the last deck up through the others, each heap leaning a little on the one under it, and spread out at the top where it can rise no higher.
-  yield* grid(1.15, ends, 81, (x, y, e, n, i, j) => {
+  yield* grid(TOWER_GRID, ends, 81, (x, y, e, n, i, j) => {
     const o = read(x, y), t = cells[o + 3];
     if (t <= TOWER_FROM) return;
     const strong = clamp01((t - TOWER_FROM) / (255 - TOWER_FROM)), top = 0.16 + 0.62 * strong + 0.16 * draw(i, j, 83), r0 = 0.36 + 0.22 * strong + 0.12 * draw(i, j, 84), dust = cells[o + 1] * 0.45;

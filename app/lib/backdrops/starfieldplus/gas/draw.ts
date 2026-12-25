@@ -6,7 +6,7 @@
 import { pixel } from '../../engine';
 import type { GasLook } from './looks';
 import { FAR, LOOK, NONE, RING, TONES, less, PASS, lookAlong, ringRound, ringShown, ringWas, tendRing } from './near';
-import { LEVELS, WINDOW, type Skin, ready, tend } from './skin';
+import { LEVELS, WINDOW, type Skin, calm, ready, tend } from './skin';
 import { DEEP } from './way';
 
 export type GasView = {
@@ -116,8 +116,35 @@ function atan2Fast(y: number, x: number): number {
 }
 
 /** The net: at each point the light that comes along the line (red, green, blue), how much of what is behind is hidden, and where the clouds' own marks are read: the map's square, how fine, how strongly. */
-/** Which way on the map the sun stands from under the camera: two squares' step. */
-const SUNWARD = [0, 0];
+/** The sun's line over the map under the camera (its shadows drawn some twice as long as they are, or one wouldn't see them): one of the map's squares toward the sun, how fast it rises over that (both in the decks' measure), and how far a shadow can reach. */
+const LINE = { x: 0, y: 0, falls: 1, far: 1, calm: 0, deep: 0, x0: 0, y0: 0, narrow: 1, key: 0 };
+/** What ink a square's ice has: from afar its own, nearer that of its sheet (a low one, a high one, a step between, as `skin.ts` lays them). */
+const SHEET = new Uint8Array(256);
+function decks(calm: number): void {
+  if (LINE.calm === calm && SHEET[255] > 0) return;
+  LINE.calm = calm;
+  for (let n = 0; n < 256; n += 1) {
+    const step = ease((n - 92) / 46), flat = 66 + step * 112 + (n - 92 - step * 46) * 0.3;
+    SHEET[n] = Math.max(0, Math.min(255, Math.round(n + (flat - n) * calm)));
+  }
+}
+/** (Said here again as plain numbers: they are asked for at every cell.) */
+const SIDE: number = WINDOW, EDGE = SIDE - 1;
+/** How far a line has come over the map, toward the eye, for each step it is over the sheet. */
+const V = new Float64Array(2);
+/**
+ * What a line meets on its way down to the sheet at (`x`, `y`): the first thing that stands as high as the line is there, asked at four heights; else the sheet itself. Its square's number in
+ * the level. (`s`: the level's squares in one of the map's; `up`: this cell's own part of a step.)
+ */
+function topsAt(high: Uint8Array, x: number, y: number, s: number, up: number): number {
+  const vx = (V[0] * s) / 255, vy = (V[1] * s) / 255;
+  for (let z = (3.25 + 0.75 * up) * 60; z > 0; z -= 60) {
+    const q = (((y + vy * z) | 0) & EDGE) * SIDE + (((x + vx * z) | 0) & EDGE);
+    if (high[q] >= z) return q;
+  }
+  return ((y | 0) & EDGE) * SIDE + ((x | 0) & EDGE);
+}
+/** The net: at each point the light that comes along the line (red, green, blue), how much of what is behind is hidden, and where the clouds' own marks are read: the map's square, how fine, how strongly. */
 let R = new Float32Array(0), G = new Float32Array(0), B = new Float32Array(0), A = new Float32Array(0), X = new Float32Array(0), Y = new Float32Array(0), L = new Float32Array(0), M = new Float32Array(0), T = new Float32Array(0), E = new Float32Array(0), Q = new Float32Array(0);
 
 /** Draws the world over what is there. */
@@ -147,9 +174,20 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
   const lat0 = Math.asin(eye[1] / away), lon0 = Math.atan2(eye[0], eye[2]);
   const camX = lon0 * perRad, camY = (Math.PI / 2 - lat0) * perRad;
   const texel = TAU / air.w;
+  // The camera's own east, north and up, for the short sums near by.
+  const cosLat = Math.max(0.05, Math.cos(lat0));
+  const ux = eye[0] / away, uy = eye[1] / away, uz = eye[2] / away;
+  const el = Math.hypot(ux, uz) || 1;
+  const eX = uz / el, eZ = -ux / el;
+  const nX = uy * eZ, nY = uz * eX - ux * eZ, nZ = -uy * eX;
+  const sunUp = ux * sun[0] + uy * sun[1] + uz * sun[2], sunE = eX * sun[0] + eZ * sun[2], sunN = nX * sun[0] + nY * sun[1] + nZ * sun[2];
+  // (In steps, so that what is worked out by it holds for a while: a forty-eighth of a turn, a tenth of its height.)
+  const turnS = Math.round((Math.atan2(sunN, sunE) / TAU) * 48), lowS = Math.round(Math.log(Math.max(0.3, (Math.max(0, sunUp) / Math.max(0.05, Math.hypot(sunE, sunN))) * 0.45)) / Math.log(1.1)), fallsS = 1.1 ** Math.min(10, lowS);
+  Object.assign(LINE, { x: Math.cos((turnS / 48) * TAU) / cosLat, y: -Math.sin((turnS / 48) * TAU), falls: fallsS, far: 1 / fallsS, key: (turnS + 48) * 100 + Math.min(10, lowS) + 50, x0: camX, y0: camY, narrow: cosLat, deep: ease((0.6 - height) / 0.45) });
+  decks(Math.round(ease((0.42 - height) / 0.3) * 32) / 32);
   const clear = Math.max(height + 0.04 * DEEP, DEEP * 0.1);
   const want = Math.min(LEVELS, Math.max(0, Math.log2((texel * focal) / Math.max(1e-9, clear * 1.5))));
-  DONE.rows = tend(skin, camX, camY, want, rows);
+  DONE.rows = tend(skin, camX, camY, want, rows, LINE);
   const have = ready(skin, want);
   // (A level that has just come is gone over to in a few pictures.)
   skin.fine = v.still === true || skin.fine > have ? have : Math.min(have, skin.fine + 0.12);
@@ -162,15 +200,7 @@ const over = ease((height / DEEP - 0.12) / 0.3);
   const most = (DEEP * 0.36 * focal) / 9, FAR_OFF = most * ease((0.27 * most - height) / (0.11 * most));
   const relief = FAR_OFF > 0.002 ? 1 : 0;
   const inAir = depthNow(height);
-  // The camera's own east, north and up, for the short sums near by.
-  const cosLat = Math.max(0.05, Math.cos(lat0));
-  const ux = eye[0] / away, uy = eye[1] / away, uz = eye[2] / away;
-  const el = Math.hypot(ux, uz) || 1;
-  const eX = uz / el, eZ = -ux / el;
-  const nX = uy * eZ, nY = uz * eX - ux * eZ, nZ = -uy * eX;
-  const sunUp = ux * sun[0] + uy * sun[1] + uz * sun[2], sunE = eX * sun[0] + eZ * sun[2], sunN = nX * sun[0] + nY * sun[1] + nZ * sun[2];
   const [sr, sg, sb] = v.sun;
-  { const q = 2.2 / Math.max(0.3, Math.hypot(sunE / cosLat, sunN)); SUNWARD[0] = (sunE / cosLat) * q; SUNWARD[1] = -sunN * q; }
   const two = v.two;
   if (v.ring !== undefined) ringletsFor(v.ringOf ?? 0);
   const fogFar = 0.09 + height * 2.2;
@@ -374,7 +404,7 @@ function moonShade(x: number, y: number, z: number, moon: { x: number; y: number
 const SCATTER = Float32Array.from({ length: 256 }, (_, n) => { const v = (n & 15) * 0.7548776662 + (n >> 4) * 0.5698402910; return v - Math.floor(v); });
 const BAYER255 = BAYER.map((v) => v * 255);
 /** The three other turnings of the pattern: which level, and how far aside a cell looks. */
-const BAYER1 = BAYER.map((_, n) => BAYER[((n + 1) & 3) + (((n >> 2) + 2) & 3) * 4]), BAYER2 = BAYER.map((_, n) => BAYER[((n >> 2) & 3) + (((n & 3) + 1) & 3) * 4]);
+const BAYER1 = BAYER.map((_, n) => BAYER[((n + 1) & 3) + (((n >> 2) + 2) & 3) * 4]), BAYER2 = BAYER.map((_, n) => BAYER[((n >> 2) & 3) + (((n & 3) + 1) & 3) * 4]), BAYER3 = BAYER.map((_, n) => BAYER[((n + 2) & 3) + (((n >> 2) + 1) & 3) * 4]);
 const ROOT = new Float32Array(1026);
 for (let n = 0; n < 1026; n += 1) ROOT[n] = Math.sqrt(n / 1024);
 function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: Skin, ink: Float32Array, x0: number, x1: number, y0: number, y1: number, cols: number, step: number, finest: number, near: number, struck: boolean): void {
@@ -388,7 +418,10 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
   const { c0: rc0, c1: rc1, r0: rr0, r1: rr1, tall } = now;
   const { w: mapW, h: mapH } = skin.air;
   // (How hard the clouds' own height throws light and shade: more the nearer, till the march takes over.)
-  const carve = ease((0.55 - v.height) / 0.5) * 0.006;
+  const carve = LINE.deep;
+  // (A head that stands high is fresh ice: whiter than the sheet, with little dust.)
+  // (And on the sheets lie streets of thicker and thinner cloud, along the wind.)
+  const white = LINE.calm, streets = 0.42 * LINE.calm, pale = LINE.calm > 0.5 ? 5 : 4;
   // The ring's shadow: how wide its edge is (the sun's width, over the way from the ring down to the clouds, aslant).
   const { ring } = v, blur = ((v.sunWide ?? SUN_WIDE) * 0.8) / Math.max(0.2, Math.abs(sun[1])), dark0 = ring === undefined ? 9 : ring[0] - blur, dark1 = ring === undefined ? 0 : ring[1] + blur;
   for (let by = y0, j = 0; by <= y1; by += step, j += 1) {
@@ -420,7 +453,7 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
       }
       const m0 = M[g], m1 = M[g1], m2 = M[g2], m3 = M[g3], any = m0 + m1 + m2 + m3 > 0.004, whole = m0 > 0 && m1 > 0 && m2 > 0 && m3 > 0;
       // Which two levels this block is read from, each with room for all of it; else a coarser one.
-      let cells1 = skin.levels[0].cells, cells2 = cells1, k1 = 1, k2 = 1, fine1 = false, fine2 = false, share = 0, ox = 0, oy = 0;
+      let cells1 = skin.levels[0].cells, cells2 = cells1, high1 = skin.levels[0].high, high2 = high1, lit1 = skin.levels[0].lit, lit2 = lit1, k1 = 1, k2 = 1, fine1 = false, fine2 = false, share = 0, stood = false;
       if (any) {
         const least = Math.min(m0 > 0 ? X[g] : Infinity, m1 > 0 ? X[g1] : Infinity, m2 > 0 ? X[g2] : Infinity, m3 > 0 ? X[g3] : Infinity), most = Math.max(m0 > 0 ? X[g] : -Infinity, m1 > 0 ? X[g1] : -Infinity, m2 > 0 ? X[g2] : -Infinity, m3 > 0 ? X[g3] : -Infinity);
         const low = Math.min(m0 > 0 ? Y[g] : Infinity, m1 > 0 ? Y[g1] : Infinity, m2 > 0 ? Y[g2] : Infinity, m3 > 0 ? Y[g3] : Infinity), high = Math.max(m0 > 0 ? Y[g] : -Infinity, m1 > 0 ? Y[g1] : -Infinity, m2 > 0 ? Y[g2] : -Infinity, m3 > 0 ? Y[g3] : -Infinity);
@@ -433,9 +466,15 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
         share = f - l1;
         while (l1 > 0 && !fits(l1)) l1 -= 1;
         while (l2 > l1 && !fits(l2)) l2 -= 1;
-        [k1, k2, fine1, fine2, cells1, cells2] = [1 << l1, 1 << l2, l1 > 0, l2 > 0, skin.levels[l1].cells, skin.levels[l2].cells];
-        // (A step toward the sun on the map: two squares of the level.)
-        [ox, oy] = [SUNWARD[0], SUNWARD[1]];
+        const one = skin.levels[l1], next = skin.levels[l2];
+        k1 = 1 << l1; k2 = 1 << l2; fine1 = l1 > 0; fine2 = l2 > 0; cells1 = one.cells; cells2 = next.cells; high1 = one.high; high2 = next.high; lit1 = one.lit; lit2 = next.lit;
+        if (carve > 0) {
+          // (Toward the eye over the map: far off as flat as the line is, but no flatter than a head can still be told.)
+          const ex = (LINE.x0 - (least + most) / 2) * LINE.narrow, ey = LINE.y0 - (low + high) / 2, ground = Math.hypot(ex, ey) + 1e-6, lie = (carve * Math.min(3.2, ground * DEEP / Math.max(1e-6, v.height + (ground * DEEP) ** 2 / 2) * (1 + (ground * DEEP) ** 2))) / ground;
+          V[0] = (ex * lie) / LINE.narrow; V[1] = ey * lie;
+          const lv = skin.levels[l1 > 0 ? l1 : l2];
+stood = l2 > 1 && !calm(lv, l1 > 0 ? k1 : k2, least, most, low, high, V[0] * 0.95, V[1] * 0.95, 240);
+        }
       }
       if (whole && dye === undefined && m0 === 1 && m1 === 1 && m2 === 1 && m3 === 1 && (near <= 0 || (FA[g] <= 0 && FA[g1] <= 0 && FA[g2] <= 0 && FA[g3] <= 0 && !passing))) {
         // Nothing here but the tops (most of a ball): their light is one for so small a block, only their marks are each cell's own.
@@ -453,16 +492,11 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
           if (shaded) { met = Q[g] * uy + Q[g2] * ty; metd = (Q[g1] * uy + Q[g3] * ty - met) * inv; }
           for (let x = bx; x <= xEnd; x += 1, xx += xd, yy += yd, day += dayd, met += metd) {
             const p = (x & 3) + row, bay = BAYER[p], second = share > BAYER1[p], s = second ? k2 : k1, cells = second ? cells2 : cells1, inWindow = second ? fine2 : fine1;
-            const mx = xx * s + s * 0.5 + bay + 1048575.5, my = yy * s + s * 0.5 + BAYER2[p] + 1048575.5, cx = mx | 0, cy = my | 0;
-            const o = inWindow ? ((cy & (WINDOW - 1)) * WINDOW + (cx & (WINDOW - 1))) << 2 : ((cy < 1048576 ? 0 : cy >= 1048576 + mapH ? mapH - 1 : cy - 1048576) * mapW + (cx & (mapW - 1))) << 2;
-            const ice = cells[o] + cells[o + 3] * 0.35, n = ((cells[o + 1] >> 4) * 64 + (ice > 255 ? 63 : ice >> 2)) * 3;
-            let li = 1;
-            if (carve > 0) {
-              const nx = (mx + ox) | 0, ny = (my + oy) | 0;
-              const q = inWindow ? ((ny & (WINDOW - 1)) * WINDOW + (nx & (WINDOW - 1))) << 2 : ((ny < 1048576 ? 0 : ny >= 1048576 + mapH ? mapH - 1 : ny - 1048576) * mapW + (nx & (mapW - 1))) << 2;
-              const rise = (ice - cells[q] - cells[q + 3] * 0.35) * carve;
-              li = rise < -0.3 ? 0.7 : rise > 0.22 ? 1.22 : 1 + rise;
-            }
+            const mx = xx * s + s * 0.5 + bay + 1048575.5, my = yy * s + s * 0.5 + BAYER2[p] + 1048575.5;
+            let li = 1, o = 0;
+            if (inWindow) { const q = stood && s >= 4 ? topsAt(second ? high2 : high1, mx, my, s, BAYER3[p]) : ((my | 0) & EDGE) * SIDE + ((mx | 0) & EDGE); o = q << 2; if (carve > 0) li = 1 + ((second ? lit2 : lit1)[q] * 0.0078125 - 1) * carve; }
+            else o = ((my < 1048576 ? 0 : my >= 1048576 + mapH ? mapH - 1 : (my | 0) - 1048576) * mapW + ((mx | 0) & (mapW - 1))) << 2;
+            const t = cells[o + 3], ice = t > 40 && white > 0.5 ? 138 + t * 0.44 : SHEET[cells[o]] + t * 0.35 + (cells[o + 2] - 128) * streets, n = ((cells[o + 1] >> (t > 40 ? pale : 4)) * 64 + (ice > 255 ? 63 : ice < 0 ? 0 : ice >> 2)) * 3;
             li *= day;
             if (shaded) li *= ringLets(met, ring, blur);
             const r = (ink[n] * br + ar) * li, gr = (ink[n + 1] * bg + ag) * li, b = (ink[n + 2] * bb + ab) * li;
@@ -534,17 +568,10 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
             // (Between two levels, and between two squares, the pattern decides: nothing is ever smeared.)
             const second = share > BAYER1[p], s = second ? k2 : k1, cells = second ? cells2 : cells1, inWindow = second ? fine2 : fine1;
             const mx = xx * s + s * 0.5 + bay - 0.5 + 1048576, my = yy * s + s * 0.5 + BAYER2[p] - 0.5 + 1048576;
-            const cx = mx | 0, cy = my | 0;
-            const o = inWindow ? ((cy & (WINDOW - 1)) * WINDOW + (cx & (WINDOW - 1))) << 2 : ((cy < 1048576 ? 0 : cy >= 1048576 + mapH ? mapH - 1 : cy - 1048576) * mapW + (cx & (mapW - 1))) << 2;
-            const ice = cells[o] + cells[o + 3] * 0.35;
-            const n = ((cells[o + 1] >> 4) * 64 + (ice > 255 ? 63 : ice >> 2)) * 3;
-            let li = ma;
-            if (carve > 0) {
-              const nx = (mx + ox) | 0, ny = (my + oy) | 0;
-              const q = inWindow ? ((ny & (WINDOW - 1)) * WINDOW + (nx & (WINDOW - 1))) << 2 : ((ny < 1048576 ? 0 : ny >= 1048576 + mapH ? mapH - 1 : ny - 1048576) * mapW + (nx & (mapW - 1))) << 2;
-              const rise = (ice - cells[q] - cells[q + 3] * 0.35) * carve;
-              li *= rise < -0.3 ? 0.7 : rise > 0.22 ? 1.22 : 1 + rise;
-            }
+            let li = ma, o = 0;
+            if (inWindow) { const q = stood && s >= 4 ? topsAt(second ? high2 : high1, mx, my, s, BAYER3[p]) : ((my | 0) & EDGE) * SIDE + ((mx | 0) & EDGE); o = q << 2; if (carve > 0) li *= 1 + ((second ? lit2 : lit1)[q] * 0.0078125 - 1) * carve; }
+            else o = ((my < 1048576 ? 0 : my >= 1048576 + mapH ? mapH - 1 : (my | 0) - 1048576) * mapW + ((mx | 0) & (mapW - 1))) << 2;
+            const t = cells[o + 3], ice = t > 40 && white > 0.5 ? 138 + t * 0.44 : SHEET[cells[o]] + t * 0.35 + (cells[o + 2] - 128) * streets, n = ((cells[o + 1] >> (t > 40 ? pale : 4)) * 64 + (ice > 255 ? 63 : ice < 0 ? 0 : ice >> 2)) * 3;
             if (met > dark0 && met < dark1 && ring !== undefined) li *= ringLets(met, ring, blur);
             r += (ink[n] + (hr - ink[n]) * tt) * fr * li;
             gr += (ink[n + 1] + (hg - ink[n + 1]) * tt) * fg * li;
