@@ -145,7 +145,7 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
       V lump = one, lit = one;
       const V some = wasm_v128_and(wasm_f32x4_gt(ADD(mG, mY), F(0.02)), wasm_f32x4_gt(ADD(cG, cY), F(0.002)));
       if (wasm_v128_any_true(wasm_v128_and(some, go))) {
-        const V a = foldsOf(MUL(Xm, F(FA)), MUL(Ym, F(FAY)), MUL(Zm, F(FA))), size = MAX(whole_, MUL(mid, MUL(pix, F(2)))), r1 = MUL(size, F(P[46] * (FA / 3.7f))), r2 = MUL(size, F(P[46] * (FB / 3.7f))), k1 = MUL(lumpy, DIV(one, ADD(one, MUL(r1, r1)))), k2 = MUL(lumpy, DIV(one, ADD(one, MUL(r2, r2))));
+        const V a = foldsOf(MUL(Xm, F(FA)), MUL(Ym, F(FAY)), MUL(Zm, F(FA))), size = MAX(MUL(whole_, MUL(often_, F(1 / P[49]))), MUL(mid, MUL(pix, F(2)))), r1 = MUL(size, F(P[46] * (FA / 3.7f))), r2 = MUL(size, F(P[46] * (FB / 3.7f))), k1 = MUL(lumpy, DIV(one, ADD(one, MUL(r1, r1)))), k2 = MUL(lumpy, DIV(one, ADD(one, MUL(r2, r2))));
         const V b = !wasm_v128_any_true(wasm_f32x4_gt(k2, F(0.12))) ? F(0.6086) : foldsOf(ADD(MUL(Xm, F(FB)), MUL(a, F(0.3))), MUL(Ym, F(FB * 1.31f)), SUB(MUL(Zm, F(FB)), MUL(a, F(0.3))));
         // (Each has a mean of one, so that seen from far it changes nothing.)
         const V s_ = clamp01(MUL(SUB(a, F(PA)), F(QA))), n1_ = MUL(s_, F(NA)), n2_ = MUL(MUL(b, b), F(2.7)), c1_ = MUL(MUL(s_, s_), F(LA)), c2_ = MUL(MUL(b, MUL(b, b)), F(3.7));
