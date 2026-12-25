@@ -4,7 +4,7 @@ import { cutTiles } from './starfieldplus/terrain/round/call-up';
 import type { Three } from './starfieldplus/terrain/round/squares';
 
 /** FLY THE LAND: how its files lie (`public/land/`): a number (how long the head is), the head as text, a gzipped body. */
-export async function file(name: string): Promise<{ head: string; body: ArrayBuffer }> {
+export async function file(name: string): Promise<Opened> {
   // (By what is in it: browsers and Cloudflare keep a file for hours under its name, and an old one beside new ones is no land.)
   const sha = LAND_FILES[name];
   if (sha === undefined) throw new Error(`${name}: not one of this build's files`);
@@ -12,12 +12,12 @@ export async function file(name: string): Promise<{ head: string; body: ArrayBuf
   if (!got.ok) throw new Error(`${name}: ${got.status}`);
   return opened(await got.arrayBuffer());
 }
-export type Opened = { head: string; body: ArrayBuffer };
+export type Opened = { head: string; body: ArrayBuffer; /** Its body once more. */ unpack: () => Promise<ArrayBuffer> };
 /** One of them out of its bytes. */
 export async function opened(all: ArrayBuffer): Promise<Opened> {
   const long = new DataView(all).getUint32(0, true);
-  const body = new Response(new Blob([new Uint8Array(all, 4 + long)]).stream().pipeThrough(new DecompressionStream('gzip')));
-  return { head: new TextDecoder().decode(new Uint8Array(all, 4, long)), body: await body.arrayBuffer() };
+  const packed = new Blob([new Uint8Array(all, 4 + long)]), unpack = (): Promise<ArrayBuffer> => new Response(packed.stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  return { head: new TextDecoder().decode(new Uint8Array(all, 4, long)), body: await unpack(), unpack };
 }
 /** Their bytes were sorted by place in a row of `wide` bytes: put back in order. */
 function sorted(a: ArrayBuffer, wide: number): ArrayBuffer {
@@ -29,6 +29,6 @@ function sorted(a: ArrayBuffer, wide: number): ArrayBuffer {
 export async function things(from: string | ArrayBuffer): Promise<Things> {
   const t = await (typeof from === 'string' ? file(from) : opened(from)), list = JSON.parse(t.head) as { at: Three; parts: Part[]; rows: number; water?: { parts: number[][]; reach: number; level: number } }, cut = list.rows * 32;
   const all: Things = { at: list.at, parts: list.parts, body: sorted(t.body.slice(0, cut), 32), water: list.water && { ...list.water, body: sorted(t.body.slice(cut), 40) } };
-  // (Given its bytes, `land-for-all-on.ts`: whatever draws has the tiles, so the rows they were cut from aren't handed on.)
-  return { ...all, cut: cutTiles(all), ...(typeof from === 'string' ? {} : { body: new ArrayBuffer(0) }) };
+  // (In their tiles they are all there is: the rows they came in, 46 MB, are needed by nobody after this.)
+  return { ...all, cut: cutTiles(all), body: new ArrayBuffer(0) };
 }

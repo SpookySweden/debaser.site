@@ -17,7 +17,7 @@ export class Roof {
   private card: { gl: WebGL2RenderingContext; t: WebGLTexture } | null = null;
   private dirty: [number, number, number, number] | null = null;
   constructor(readonly call: CallUp, readonly parts: readonly Part[], readonly base: number) {}
-  lost(): void { this.card = null; }
+  lost(): void { this.card = null; if (this.sheet === null) this.told = 0; }
   get texture(): WebGLTexture | null { return this.card?.t ?? null; }
   /** Where its middle lies, as a share of its width (THINGS ANYWHERE: a sheet that walks along wraps round). */
   readonly middle: readonly [number, number] = [0, 0];
@@ -44,9 +44,9 @@ export class Roof {
   private told = 0;
   prepare(gl: WebGL2RenderingContext): void {
     if (this.card !== null && this.card.gl === gl && this.dirty === null) return; gl.activeTexture(gl.TEXTURE13); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-    while (!this.early()); const sheet = this.sheet; if (this.dirty !== null && sheet !== null) { const [x0, y0, x1, y1] = this.dirty, w = x1 - x0, some = w > 0 && y1 > y0 ? this.tell(x0, y0, x1, y1) : null; if (some !== null) { for (let y = y0; y < y1; y += 1) sheet.set(some.subarray((y - y0) * w * 4, (y - y0 + 1) * w * 4), (y * N + x0) * 4); if (this.card !== null && this.card.gl === gl) { gl.bindTexture(gl.TEXTURE_2D, this.card.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, w, y1 - y0, gl.RGBA, gl.FLOAT, some); } } }
+    if (this.card !== null && this.card.gl !== gl) this.lost(); while (!this.early()); const sheet = this.sheet; if (this.dirty !== null) { const [x0, y0, x1, y1] = this.dirty, w = x1 - x0, some = w > 0 && y1 > y0 ? this.tell(x0, y0, x1, y1) : null; if (some !== null) { if (sheet !== null) for (let y = y0; y < y1; y += 1) sheet.set(some.subarray((y - y0) * w * 4, (y - y0 + 1) * w * 4), (y * N + x0) * 4); if (this.card !== null && this.card.gl === gl) { gl.bindTexture(gl.TEXTURE_2D, this.card.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, w, y1 - y0, gl.RGBA, gl.FLOAT, some); } } }
     this.dirty = null;
-    if (this.card === null || this.card.gl !== gl) { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, N, N); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.FLOAT, this.sheet as Float32Array); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); this.card = { gl, t }; }
+    if (this.card === null || this.card.gl !== gl) { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, N, N); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.FLOAT, this.sheet as Float32Array); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE); this.card = { gl, t }; this.sheet = null; /* (It lies on the card, 16 MB: whoever digs has his corner told out of the rows, and a card that is lost has all of it told again.) */ }
     gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
   }
 }
