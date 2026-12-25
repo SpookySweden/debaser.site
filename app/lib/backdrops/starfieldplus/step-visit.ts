@@ -8,7 +8,7 @@ import { darkOf } from './hole-far';
 import { NO_DECK, deckEase, deckOf } from './giants';
 import { CAMERA_FROM, cameraFromOrbit } from './terrain';
 import { aimOf, pitchOf, roadPitch, rollOf, settled } from './portrait';
-import { wayDown } from './posts';
+import { standsStill, wayDown } from './posts';
 import { ROLL_PACE, springStep } from './zoomfx';
 import { type Camera, NEAR_PLANE, type Vec, aimCamera, placeOnOrbit } from './universe';
 import { DAY_ASIDE, keepDay, letEyeGo } from './flights';
@@ -45,7 +45,8 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   } else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit, values);
   else if (state.sb.grab === null) {
     // Nobody holding it: it turns slowly round by itself (faster or the other way with LOOK AROUND).
-    visit.yaw += ((0.05 + (num(values, 'spin') / 100) * 0.3) / 60) * deckEase(visit.deck) * (state.turns ?? 1);
+    // (THE POSTS: out over a galaxy or on the way through its disc it stands: a map is read there, and the way out is the way in.)
+    if (!standsStill(state, visit)) visit.yaw += ((0.05 + (num(values, 'spin') / 100) * 0.3) / 60) * deckEase(visit.deck) * (state.turns ?? 1);
     letEyeGo(visit);
   }
   // STORMS: the one ridden turns the view over it and brings it down; a drag ends the ride.

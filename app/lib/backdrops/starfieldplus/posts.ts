@@ -8,8 +8,8 @@ import type { StarState, Visit } from './state';
 /** The one switch. Off: every picture is as it was, dot for dot. */
 export const POSTS = { on: false as boolean };
 
-/** POST 1, a galaxy from outside: how far off its middle one stands there, in its radii: some 145,000 light-years of a galaxy 100,000 wide are in the picture. And how far to either side of it is still the post's (two rolls). */
-export const POST = { at: 1.56, rolls: 2, step: 1.25 };
+/** POST 1, a galaxy from outside: how far off its middle one stands there, in its radii: some 150,000 light-years of a galaxy 100,000 wide are in the picture, all of its disc. And how far to either side of it is still the post's (two rolls). */
+export const POST = { at: 1.62, round: 2.3, rolls: 2, step: 1.25 };
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 const ease = (t: number): number => t * t * (3 - 2 * t);
@@ -55,6 +55,8 @@ export type Low = { own: number; slip: number; at: number; share: number };
 const GIVEN = Math.log(1.25 ** 3);
 const slipNow = (low: Low, away: number, share: number): number => (low.slip === 0 ? 0 : low.slip * (1 - ease(clamp01(Math.abs(Math.log(away / low.at)) / GIVEN))) * Math.min(1, share / Math.max(1e-6, low.share)));
 
+/** Whether the view of a visit does not turn by itself: anywhere the galaxy is seen from outside its suns' own systems. */
+export const standsStill = (state: StarState, visit: Visit): boolean => POSTS.on && state.features.omega && state.portrait !== null && visit.planet < 0 && state.outer.p > 0;
 /** Whether this galaxy has the way: a spiral, in OMEGA, seen from outside or among its arms. */
 export const hasWay = (state: StarState): boolean => POSTS.on && state.features.omega && !state.rushing && state.portrait !== null && (state.portrait.field as { readonly kind?: string } | undefined)?.kind === 'spiral';
 /** The slant a visit is drawn at: `own`, the road's, brought down to the way. `away`, `y`: how far off what is followed is, and how high it lies, in the galaxy's own numbers. */
@@ -90,7 +92,7 @@ export function wayKept(state: StarState, visit: Visit, was: { readonly pitch: n
  * WHOSE HAND DRAWS IT (NATURAL, a lit spiral): `whole`: how much of the galaxy is drawn as one, by the flat disc and the march together (the rest is today's body and clouds, near a sun); `deep`: how much of that is the
  * march's: by how near the gas is, or by how flat one looks along the disc, where a flat sheet is no galaxy any more.
  */
-export const HAND = { near: [0.46, 0.2], flat: [13, 9], leaves: [0.075, 0.15] } as const;
+export const HAND = { near: [0.4, 0.24], flat: [12, 9], leaves: [0.075, 0.15] } as const;
 export function deepNow(camera: { readonly x: number; readonly y: number; readonly z: number }, r: number): number {
   const [rho, high] = [Math.hypot(camera.x, camera.z) / r, Math.abs(camera.y) / r];
   const near = Math.hypot(Math.max(0, rho - 1), high);

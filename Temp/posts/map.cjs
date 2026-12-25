@@ -1,0 +1,22 @@
+/* THE POSTS, looked at: one galaxy come to rest at, and its map. node Temp/posts/map.cjs <out.png> [--kind spiral --nth 6] [--size 384x216] [--brown]      Words are measured as the page's own (40 px, bold), a cell 5 px. */
+'use strict';
+const { open, ROOT } = require('./kit.cjs'), sharp = require('sharp'), opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; };
+const INK = { sun: '#f6c35e', heart: '#fdf6e3', arm: '#7ea6ff', dark: '#ff5c7a', ruler: '#fdf6e3' }, BY = 5, PX = 40;
+/** How large a word is on the page, in cells of `cell` pixels: Arial's bold capitals are some 0.69 of their height wide. */
+const sizeOf = (name, cell = BY, px = PX) => ({ w: (name.text.length * px * 0.7) / cell, h: (px * 1.1) / cell });
+/** A picture and its words, `by` dots a cell, as an image buffer. */
+async function sheet(me, px, says, w, h, { by = 3, much = { suns: 1, rest: 1 } } = {}) {
+  const raw = Buffer.alloc(w * by * h * by * 3); for (let y = 0; y < h * by; y += 1) for (let x = 0; x < w * by; x += 1) { const p = px[Math.floor(y / by) * w + Math.floor(x / by)] || me.ground, i = (y * w * by + x) * 3; raw[i] = p & 255; raw[i + 1] = (p >>> 8) & 255; raw[i + 2] = (p >>> 16) & 255; }
+  const image = sharp(raw, { raw: { width: w * by, height: h * by, channels: 3 } }); if (says === null) return image; return image.composite([{ input: words(me, says, w, h, by, much) }]);
+}
+function words(me, says, w, h, by, much = { suns: 1, rest: 1 }) {
+  const placed = me.L('post-names.ts').placeNames(says, (n) => sizeOf(n), w, h, 12), size = (PX / BY) * by;
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w * by}" height="${h * by}">${placed.map((p) => `<text x="${p.x * by}" y="${(p.y + p.h * 0.8) * by}" textLength="${p.w * by}" lengthAdjust="spacingAndGlyphs" font-family="Liberation Sans, Arial, sans-serif" font-weight="bold" font-size="${size}" fill="${INK[p.name.kind]}" stroke="#000" stroke-width="${by * 0.8}" paint-order="stroke" opacity="${p.name.kind === 'sun' || p.name.kind === 'heart' ? much.suns : much.rest}">${p.name.text}</text>`).join('')}</svg>`);
+}
+module.exports = { sheet, words, sizeOf };
+if (require.main === module) (async () => {
+  const [w, h] = opt('size', '384x216').split('x').map(Number), kind = opt('kind', 'spiral'), me = open({ on: true, kind, nth: Number(opt('nth', kind === 'spiral' ? 6 : 0)), w, h, post: kind === 'spiral' ? 1.55 : kind === 'dwarf' ? 3.4 : 2.3 }), M = me.L('cyclical/post-map.ts'); void ROOT;
+  if (process.argv.includes('--brown')) me.env.ground = me.ground = me.E.pixel(58, 40, 30);
+  me.point(w * 0.5, h * 0.5); const say = []; for (let k = 0; k < 240; k += 1) { me.step(); me.draw(); const m = M.mapNow(me.g); if (k % 20 === 0) say.push(`${(k / 60).toFixed(1)} ${m.suns.toFixed(2)}/${m.rest.toFixed(2)}`); }
+  const m = M.mapNow(me.g); console.log(`far ${me.far().toFixed(2)}`, say.join('  ')); if (m.says) console.log(m.says.names.map((n) => `${n.text} ${Math.round(n.x)},${Math.round(n.y)}`).join(' | ')); await (await sheet(me, me.px, m.says, w, h, { by: Number(opt('by', 3)) })).png().toFile(process.argv[2]);
+})();

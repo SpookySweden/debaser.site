@@ -11,11 +11,11 @@ import { HAZE } from './posts-haze-kernel';
 type Kernel = { readonly memory: WebAssembly.Memory; open(): number; window(many: number, cells: number): number; at(what: number): number; coarser(): void; march(W: number, H: number, from: number, every: number): void; lay(w: number, h: number, W: number, H: number, by: number, share: number, ground: number): void; work(): number };
 /**
  * The switch (the checks), and the numbers one can turn, each from where the flat disc hands over (0) to where one is in the gas (1): how thick the dust; how rough the gas; how much of the old suns' light; how much the cold
- * gas shows of itself; what is too faint to count (`toe`: so that it is dark between the bright places); how far a cloud's young light and its births are drawn in when one stands beside them. And how long a stretch
+ * gas shows of itself; what is too faint to count (`toe`: so that it is dark between the bright places); how far a cloud's young light and its births are drawn in when one stands beside them (`young`, `births`), and how blue it is. And how long a stretch
  * is: a share of the way so far (`grow`), or by how high over the disc it lies (`thin`, `rise`).
  */
 type Two = readonly [number, number];
-export const LOOK = { on: true, dust: [0.7, 1.35] as Two, lumps: [0.6, 1] as Two, old: [0.27, 0.2] as Two, cold: [0.3, 0.27] as Two, toe: [0, 0.16] as Two, young: [0, 0.16] as Two, births: [0, 0.35] as Two, grow: 0.36, thin: 0.011, rise: 0.75 };
+export const LOOK = { on: true, dust: [0.7, 1.35] as Two, lumps: [0.6, 1] as Two, old: [0.27, 0.12] as Two, cold: [0.3, 0.27] as Two, toe: [0, 0.16] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 1.7] as Two, grow: 0.4, thin: 0.0125, rise: 0.8 };
 let kernel: Kernel | null | undefined;
 let opened: ArrayBuffer | null = null;
 let rooms = { many: 0, cells: 0 };
@@ -181,7 +181,7 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   P.set([camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx * by, camera.ry * by, camera.rz * by, camera.ux * by, camera.uy * by, camera.uz * by, 1 / BOX, (BOX / 2 - 0.03) ** 2, heart?.flat ?? 0, heart?.reach ?? 1]);
   [inks.old, inks.blue, inks.white, inks.birth, inks.cold].forEach((ink, n) => P.set(ink, 16 + n * 3));
   const at = ([far, close]: Two): number => far + (close - far) * near;
-  P.set([at(LOOK.dust), at(LOOK.lumps), by, LOOK.grow, at(LOOK.cold), LOOK.thin, LOOK.rise, at(LOOK.toe), at(LOOK.young), at(LOOK.births), at(LOOK.old)], 34);
+  P.set([at(LOOK.dust), at(LOOK.lumps), by, LOOK.grow, at(LOOK.cold), LOOK.thin, LOOK.rise, at(LOOK.toe), at(LOOK.young), at(LOOK.births), at(LOOK.old), at(LOOK.blue)], 34);
   if (heart !== null && inside.heart !== heart.a) {
     const table = new Float32Array(buffer, k.at(1), 1024 * 4);
     for (let i = 0; i < 1024; i += 1) for (let c = 0; c < 3; c += 1) table[i * 4 + c] = heart.a[i * 3 + c];
@@ -206,8 +206,8 @@ function shifted(P: Float32Array, W: number, H: number, w: number, h: number, ev
 const last = { from: new Float64Array(16), odd: 0, fresh: 0, of: '' };
 /** Moved by less than this share of a line's width, it stands. */
 const STANDS = 0.02;
-/** How many dots a line of sight stands for. */
-export const EVERY = 4;
+/** How many dots a line of sight stands for: one more, each way, on a large window. */
+export const everyOf = (cells: number): number => (cells > 150_000 ? 5 : 4);
 /** One picture of it, as `drawHaze`, with what can be kept from the last one kept. `of`: whose, and in what light. */
 export function hazeNow(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, inks: Inks, heart: Heart | null, share: number, ground: number, near: number, of: string): boolean {
   const now = [camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.focal, near];
@@ -215,7 +215,8 @@ export function hazeNow(pixels: Uint32Array, w: number, h: number, camera: Camer
   const close = Math.max(0.05, Math.hypot(now[0], now[1], now[2]) - 1);
   let moved = 0;
   for (let n = 0; n < now.length; n += 1) moved = Math.max(moved, Math.abs(now[n] - last.from[n]) / (n < 3 ? Math.min(close, 0.2) : 1));
-  const line = EVERY / camera.focal;
+  const every = everyOf(w * h);
+  const line = every / camera.focal;
   let turns: 0 | 1 | 2 | 3 = 0;
   if (name === last.of) {
     if (moved < STANDS * line) turns = last.fresh >= 2 ? 3 : ((1 + (last.odd ^= 1)) as 1 | 2);
@@ -227,7 +228,7 @@ export function hazeNow(pixels: Uint32Array, w: number, h: number, camera: Camer
   }
   if (turns === 1 || turns === 2) last.fresh += 1;
   last.of = name;
-  return drawHaze(pixels, w, h, camera, unit, inks, heart, EVERY, share, ground, near, turns);
+  return drawHaze(pixels, w, h, camera, unit, inks, heart, every, share, ground, near, turns);
 }
 /** Moved by more than this between two pictures (a flight, a view put elsewhere) all of it is worked out anew. */
 const JUMP = 0.12;

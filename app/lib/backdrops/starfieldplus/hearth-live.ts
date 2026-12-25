@@ -447,7 +447,8 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
     draw() {
       const deep = way.there * way.deep;
       if (deep < 1) {
-        drawDisc(pixels, w, h, camera, unit, look.dress, look.heart, share, ask.ground);
+        // (With the way there, all but a hair of it: that is the kernel's to draw, in half the time.)
+        drawDisc(pixels, w, h, camera, unit, look.dress, look.heart, way.there > 0 ? Math.min(share, 0.9995) : share, ask.ground);
         if (share > 0) drawPoints(pixels, w, h, camera, unit, look, share * (1 - deep), ask.ground, ask.palette);
       }
       if (deep <= 0 || share <= 0) return;

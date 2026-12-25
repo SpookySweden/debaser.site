@@ -19,6 +19,7 @@ import { type EditLive, pickAt } from './edit-live';
 import { edged } from './map-marks';
 import { FACE, LETTER, wordWidth } from './map-words';
 import { leftAt, markOf, MARKGO, planLeg, rollT, stepT, type Leg } from './mark-go';
+import { postSunAt } from './post-map';
 import { letTurnGo, stopFlight } from './road';
 import { TO_HEART } from './structure';
 import { kelvinOf } from './variety';
@@ -726,7 +727,8 @@ function marks({ visit }: StarState, [k, planet]: Hit): boolean {
 export function markPress(state: Omega & object, galaxy: StarState, x: number, y: number, values: Values, move: boolean): boolean {
   PRESSED.delete(state);
   if (!MARK_LIVE.on || move || (values.press ?? 'look') !== 'look' || state.rung !== 'galaxy' || (galaxy.visit?.terrain ?? null) !== null) return false;
-  const hit = bodyUnder(galaxy, x, y);
+  const ringed = postSunAt(galaxy, x, y); // (THE POSTS: a great sun's rings on the map are that sun.)
+  const hit: Hit | null = ringed >= 0 ? [ringed, -1] : bodyUnder(galaxy, x, y);
   PRESSED.set(state, { x, y, hit });
   const told = (globalThis as Record<string, unknown>).__debaserMarkSeen;
   if (typeof told === 'object' && told !== null) Object.assign(told, { clicked: { star: hit?.[0] ?? -1, planet: hit?.[1] ?? -1 } }); // (The drive's window: `tellDrive`.)
@@ -758,6 +760,10 @@ function click(state: Omega & object, galaxy: StarState, live: Live | undefined,
     if (planet !== visit.planet) goTo(galaxy, k, values, planet);
     return true;
   }
+  return markIt(state, galaxy, live, k, values);
+}
+/** Star `k` marked: the wheel goes to it. */
+function markIt(state: Omega & object, galaxy: StarState, live: Live | undefined, k: number, values: Values): boolean {
   if (live !== undefined && live.star === k && live.go?.arrived !== true) return true;
   if (live !== undefined) letGo(live, values);
   const mark = live ?? { galaxy, star: -1, go: null, aside: null, back: false, left: null, ink: 0, pressed: false, held: null, drift: null };
@@ -766,6 +772,12 @@ function click(state: Omega & object, galaxy: StarState, live: Live | undefined,
   if (MARK_LIVE.quiet && state.edit) [state.edit, state.editShut] = [null, true];
   LIVE.set(state, mark);
   return true;
+}
+/** THE POSTS: a great sun's name clicked on a galaxy's map: as a click on that sun. */
+export function markStar(state: Omega & object, galaxy: StarState, k: number, values: Values): void {
+  if (!MARK_LIVE.on || galaxy.systems[k] === undefined || gone(galaxy.sb, k)) return;
+  const live = LIVE.get(state);
+  markIt(state, galaxy, live?.galaxy === galaxy ? live : undefined, k, values);
 }
 
 /** After the galaxy's step: the leg goes on, and the camera is put where it goes. */
