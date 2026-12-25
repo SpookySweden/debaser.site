@@ -6,12 +6,13 @@
  * faces and three readings a look. All it holds on the card can be made again from the squares (`lost`).
  */
 import { ABOVE, CORNER_TEXELS, PROGRAMS, SKIN } from './words';
+import type { Near } from './near';
 import { CORE, FAINT, FLOATS, FACES, RADIUS, SIDE, MESHES, cornersOf, dot, makeNode, meshFor, meshIndex, nameOf, pick, placeIn, splitAt, unhidden, type Eye, type Node, type Pick, type Square, type Three } from './squares';
 
 /** Where squares come from: what is there now, or null; `ask` tells what is wanted next, the first the most. */
 export type Source = { get(l: number, f: number, i: number, j: number): Square | null; ask(names: readonly string[]): void };
 /** Everything about colour and light, as numbers: `inksFor`, `lightOn`, `airForCard` and the sky give them (`look.ts`). */
-export type Look = { ink: Float32Array; grown: Float32Array; sun: Three; sunInk: Three; skyInk: Three; there: Three; round: Three; air: { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } };
+export type Look = { ink: Float32Array; grown: Float32Array; /** What lies close by, before what stands on it shades it (`MATTERS`). */ matters: Float32Array; sun: Three; sunInk: Three; skyInk: Three; there: Three; round: Three; air: { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } };
 export type Knobs = { stepCells: number; deepest: number; faces: number; skins: number; ease: number; most: number; looks: number };
 /** The most a picture may hold: this lane's budget (BRIEF, 1, and what the small chip said since). */
 export const BUDGET = { faces: 300_000, skinLooks: 33_000 };
@@ -33,6 +34,8 @@ export class Round {
   private held = new Set<Node>();
   readonly told: Told = { faces: 0, nodes: 0, made: 0, corners: 0, waiting: 0, finest: 0, step: 0, faint: 0, levels: [] };
   knobs: Knobs = { ...KNOBS };
+  /** What stands and lies there; null: the bare land. */
+  near: Near | null = null;
   private skins = new Map<string, Skin>();
   private free: number[] = [];
   private slots: (Node | null)[] = [];
@@ -51,7 +54,7 @@ export class Round {
 
   /** The card was lost, or is another: all of it is made again as it is asked for. */
   lost(): void {
-    this.card = null; this.skins.clear(); this.free = []; this.slots = [];
+    this.card = null; this.near?.lost(); this.skins.clear(); this.free = []; this.slots = [];
     const clear = (n: Node): void => { n.slot = -1; n.risen = 0; n.kids?.forEach(clear); };
     this.roots.forEach(clear); this.fresh = true;
   }
@@ -177,6 +180,9 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, eye.w, eye.h);
   }
 
+  /** (A square of the sun's with nothing in it: the program must have one to read.) */
+  private empty: { gl: WebGL2RenderingContext; t: WebGLTexture } | null = null;
+  private noShade(gl: WebGL2RenderingContext): WebGLTexture { if (this.empty !== null && this.empty.gl === gl && gl.isTexture(this.empty.t)) return this.empty.t; const t = gl.createTexture() as WebGLTexture; gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 1, 1); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); this.empty = { gl, t }; return t; }
   /** Where the eye was in the last picture, as text: the same, and it is still. */
   private was = '';
   private ownFor(gl: WebGL2RenderingContext, w: number, h: number): NonNullable<NonNullable<Round['card']>['own']> {
@@ -191,9 +197,9 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
   /** The land over what is in `into`. It is drawn by itself first; a cell it doesn't cover is left as it is. */
   draw(gl: WebGL2RenderingContext, eye: Eye, into: WebGLFramebuffer | null = null): void {
     const c = this.card; if (c === null || c.gl !== gl || gl.isContextLost()) return;
-    const own = this.ownFor(gl, eye.w, eye.h), now = `${eye.at}|${eye.ahead}|${eye.right}|${eye.tall}`, still = this.was === now; this.was = now;
+    const own = this.ownFor(gl, eye.w, eye.h), now = `${eye.at}|${eye.ahead}|${eye.right}|${eye.tall}`, still = this.was === now; this.was = now; this.near?.prepare(gl, eye, this.look);
     gl.bindFramebuffer(gl.FRAMEBUFFER, own.m); gl.viewport(0, 0, eye.w, eye.h); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    this.land(gl, eye);
+    this.land(gl, eye); this.near?.draw(gl, eye, this.look);
     const copy = (from: WebGLFramebuffer, to: WebGLFramebuffer): void => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to); gl.blitFramebuffer(0, 0, eye.w, eye.h, 0, 0, eye.w, eye.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); };
     copy(own.m, own.f[0]);
     // What is shown is kept (own.f[1]), for the next picture to go on from while the eye is still.
@@ -222,6 +228,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     const { p, at } = count ? c.P.count : c.P.land, A = 2 / Math.log2(FAR / NEAR), E = eye.at, high = Math.sqrt(dot(E, E)) - RADIUS;
     gl.useProgram(p); gl.bindVertexArray(c.mesh); gl.bindBuffer(gl.ARRAY_BUFFER, c.each); gl.bufferSubData(gl.ARRAY_BUFFER, 0, rows, 0, q * 20);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.corners); gl.uniform1i(at.uCorners, 0); (['uA', 'uB'] as const).forEach((u, k) => { gl.activeTexture(gl.TEXTURE1 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[k]); gl.uniform1i(at[u], k + 1); }); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.rivers); gl.uniform1i(at.uW, 3); gl.uniform3f(at.uWater, look.ink[39], look.ink[40], look.ink[41]); gl.uniform3f(at.uShallow, look.ink[42], look.ink[43], look.ink[44]);
+    const sun = this.near?.forLand() ?? null; gl.uniform1i(at.uShade, 4); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, sun === null ? this.noShade(gl) : sun.texture); if (sun === null) gl.uniform4f(at.uS, 0, 0, 0, 0); else { gl.uniform4f(at.uS, ...sun.at); gl.uniform3fv(at.uSU, sun.su); gl.uniform3fv(at.uSV, sun.sv); gl.uniform3fv(at.uTo, sun.to); }
     const { right: R, down: D, ahead: H } = eye; gl.uniformMatrix3fv(at.uLook, false, [R[0], D[0], H[0], R[1], D[1], H[1], R[2], D[2], H[2]]); gl.uniform4f(at.uLens, 2 / (eye.w * eye.cell), 2 / (eye.h * eye.cell), A, -1 - A * Math.log2(NEAR));
     gl.uniform4f(at.uEye, Math.max(0, high / 1000), eye.tall, SKIRT, 0); gl.uniform3f(at.uFrom, E[0] / 1000, E[1] / 1000, E[2] / 1000); gl.uniform1f(at.uTall, eye.tall); gl.uniform3fv(at.uSun, look.sun); gl.uniform3fv(at.uRights, FACES.flatMap((v) => v.slice(3, 6))); gl.uniform3fv(at.uFaceUps, FACES.flatMap((v) => v.slice(6, 9)));
     gl.uniform3fv(at.uSunInk, look.sunInk); gl.uniform3fv(at.uSkyInk, look.skyInk); gl.uniform3fv(at.uThere, look.there); gl.uniform3fv(at.uRound, look.round); gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);

@@ -28,7 +28,7 @@ const WORDS = () => {
   window.keepSky = false; window.cells = () => { const b = pixels(), w = canvas.width, h = canvas.height, top = new Int16Array(w).fill(-1); let holes = 0; for (let x = 0; x < w; x += 1) { let last = -1, first = -1; for (let y = h - 1; y >= 0; y -= 1) if (b[(y * w + x) * 4 + 3] === 255) { if (first < 0) first = h - 1 - y; last = h - 1 - y; } top[x] = first; if (first >= 0) for (let r = first; r <= last; r += 1) if (b[((h - 1 - r) * w + x) * 4 + 3] !== 255) { holes += 1; window.lastHole = `column ${x}, row ${r}, the skyline at ${first}`; } } return { top, holes, b }; };
   window.blank = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); };
 };
-const begun = async (plants, eye) => { const p = q(), S = await stage({ look: hour(p.at, { yaw: p.yaw, az: 250, high: 30 }).look, plants, alpha: true }); await S.page.evaluate(WORDS); if (eye !== null) await S.all(JSON.parse(fs.readFileSync(LIST))); return S; };
+const begun = async (plants, eye) => { const p = q(), S = await stage({ look: hour(p.at, { yaw: p.yaw, az: 120, high: 32 }).look, plants, alpha: true }); await S.page.evaluate(WORDS); if (eye !== null) await S.all(JSON.parse(fs.readFileSync(LIST))); return S; };
 /** Each part of the fall is flown once, and read by three claims. */
 let flown = null; const fallen = (plants, part) => (flown ??= fly(plants, part));
 const fly = async (plants, part) => {

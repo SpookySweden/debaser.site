@@ -2,7 +2,7 @@
  * ROUND GROUND: colour and light as the card wants them, out of the two files of ONE INK (`one-ink.ts`, `one-air.ts`), which stay as they are. The only file here that knows them by name.
  */
 import { airForCard, airOf, type AirWorld } from '../one-air';
-import { GROWN, KINDS, NOON_UP, SEEN, inksFor, sunOn, type GroundLight } from '../one-ink';
+import { GROWN, KINDS, MATTERS, NOON_UP, SEEN, inksFor, sunOn, type GroundLight } from '../one-ink';
 import type { Look } from './round';
 import type { Three } from './squares';
 
@@ -15,6 +15,7 @@ export function lookOf(h: Hour): Look {
   NEAR.forEach((m, n) => { const s = SEEN(m); for (let c = 0; c < 3; c += 1) ink[(KINDS.length + n) * 3 + c] = (T.matters[m][c] * s[c]) / 255; });
   // (What grows in a meadow, each as one sees it as a whole: `SEEN` is what stands on it shading it.)
   for (let n = 0; n < 5; n += 1) { const m = GROWN[n], s = SEEN(m); for (let c = 0; c < 3; c += 1) grown[n * 3 + c] = (T.matters[m][c] * s[c]) / 255; }
+  const matters = new Float32Array(MATTERS.length * 3); MATTERS.forEach((m, n) => { for (let c = 0; c < 3; c += 1) matters[n * 3 + c] = T.matters[m][c] / 255; });
   const all = three((c) => h.noon.sky * h.noon.skyInk[c] + h.noon.sun * h.noon.sunInk[c] * flat);
-  return { ink, grown, sun: h.sun, sunInk: three((c) => (h.light.sun * h.light.sunInk[c]) / all[c]), skyInk: three((c) => (h.light.sky * h.light.skyInk[c]) / all[c]), there: h.there, round: h.round, air: airForCard(airOf(h.air)) };
+  return { ink, grown, matters, sun: h.sun, sunInk: three((c) => (h.light.sun * h.light.sunInk[c]) / all[c]), skyInk: three((c) => (h.light.sky * h.light.skyInk[c]) / all[c]), there: h.there, round: h.round, air: airForCard(airOf(h.air)) };
 }
