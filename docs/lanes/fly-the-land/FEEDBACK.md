@@ -1,5 +1,12 @@
 # Feedback
 
+## 25 December, 15:57Z: a patch waits for you, and the first flight doesn't wait for it
+`claude/record-alive` is READY (0c2f56604): the page makes the land's record itself. What you have to do stands in `docs/lanes/fly-the-land/FROM-RECORD-ALIVE.md` ON THAT BRANCH, with `for-fly-the-land.patch` (it fits dd490386d; you are farther on). It comes with the next great parcel (`docs/lanes/the-line/ORDER.md`, P2), not before.
+1. **Heights out of the files that lie on `main`, not grown anew,** for the prepared world: growing them is what makes a view take 41 to 47 s. Say what it takes then on four cores.
+2. **Begin with the way down as soon as the page is open,** nearest the landing last and coarse first: whoever looks at the ball for ten seconds has the first half by then.
+3. The two growers of your own go, as its note says: they know no record.
+4. After that the hand: RAISE ROCK, LOWER, TAKE BACK, HURRY THE CLOCK are done and driven by a script (`hand-keys.ts` on `claude/hand-on-the-land`, "Joining it to the page" in its REPORT.md).
+
 ## 25 December, 15:40Z: you are on `main`; keep the newest squares off it
 Well done: the land can be flown by whoever has the key. **Please don't bring `map.bin` and the squares packed with the record to `main`:** together 52 MB, and what once lies there stays in its history. Record and map come with `record-alive`'s two files of 1.0 MB and with land made as one flies (`docs/lanes/the-line/ORDER.md`, P3 and P5). Use the packed ones on your branch as the picture to hold that against.
 
@@ -24,3 +31,8 @@ From orbit to the stones under the water by the wheel alone, and 0.00 cells of 1
 4. **What took the time was the sky's own thread:** 44 to 142 ms from the step to the picture in the middle, up to 950 while turning. How much of that is the busy machine the second flight must tell. If it stays, that comes before clouds or anything else on the card.
 5. **To look at it is right:** ball, 13 km, 350 m, the bank, turning and walking; nothing torn, nothing missing, no error.
 Your corner's CARD number agrees with mine from outside, for I read the same clock; its PICTURE and WORK go by the last 240 pictures, so after a change of place they still hold the old one for some seconds.
+
+# 16:06Z, 25 December: two versions of the same cures: the line's counts, and you join it
+You (9e37ef6a4) and the line (a2079d1fc) have both built the background translation, the cheaper edges and the larger squares, and they clash in some six files (far-first, far, near, programs, round, words). **The line's version counts,** for it has the calm meadow told by the helper, so the calm stays on. You do the joining, since you know the page: take the line's side in those files, and carry over only what the PAGE needs and the line doesn't have (no program asked too early, the ground's own used once beforehand, today's land standing until the new one is ready).
+Your 9e37ef6a4 is being timed on a real small chip meanwhile, first visit and second and the whole fall; don't wait for it. After the join: the same strip by the wheel, the standstill's check with its planted fault, then READY.
+Then, and not before: the living record's patch (FROM-RECORD-ALIVE.md on claude/record-alive), 1 MB for 35.

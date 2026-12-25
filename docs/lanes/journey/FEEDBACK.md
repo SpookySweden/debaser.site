@@ -1,5 +1,10 @@
 # The journey: feedback
 
+## 25 December, 15:50Z: the suns are on the page; take `claude/galaxy-arms` 348b82189
+Read in the code: with `ARMS.on` the page itself draws them now, made ahead, and `?arms=1` reaches the sky's thread. **So you needn't fill the slot yourself.** It has the newer map of a galaxy in it as well (`claude/galaxy-map`'s). On top, without a clash: `claude/galaxy-suns` 08cce3c2e, the small galaxies from within (rides 1 and 2 were black there on the way out).
+Also READY: `claude/true-worlds` 6796a17eb (on the near ways). **Not in ride 3:** it changes how far off every world is, and then the rolls from the sun to the ball can't be laid beside ride 2. Ride 4.
+If ride 3 is already under way without these, let it finish and say what it had.
+
 ## 25 December, 15:26Z: ride 3 in two parts, for the top can be one wheel now
 `claude/one-cloth` 1e156f7c6 rolls from the whole in the dark through the opening view into a rope and back, by one wheel, without a cut (`?journey=cloth`; its film: `docs/lanes/one-cloth/film/the-whole-way.mp4`). Tried in git at 15:25Z: **with your branch as it was at ride 2 it clashes in 2 files** (`under-words.ts`, `web-words.ts`: only the switches), but with `the-web` round 4 in 4 and with `rope-to-galaxy` in 12. That large join is one-cloth's own, and it does it next. **Don't do it a second time.** So:
 - **Ride 3, the main one:** as the table below says, with `the-web` round 4, `rope-to-galaxy`, the arms, the far world, the land. The web's CUTs are still in it. This one is counted.
