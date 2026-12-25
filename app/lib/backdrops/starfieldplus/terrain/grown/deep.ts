@@ -287,6 +287,9 @@ const SIDES = 0.5;
 const BANK = 0.002;
 /** A river that breaks off is led on to water no farther than this (samples). */
 const BRIDGES = 16;
+/** Climbing by this share of a sample is as far as going a sample on; and how wide a pool is where a river finds no water at all. */
+const DAMS = 0.004;
+const POOL = 2;
 /** Two rivers join within so many stretches or they don't join here. */
 const JOINS = 12;
 
@@ -588,16 +591,30 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       return -1;
     };
     let goal = -1;
-    let least = BRIDGES * BRIDGES + 1;
+    let least = BRIDGES + 0.5;
     for (let b = Math.max(1, y - BRIDGES); b <= Math.min(N - 2, y + BRIDGES); b += 1) for (let a = Math.max(1, x - BRIDGES); a <= Math.min(N - 2, x + BRIDGES); a += 1) {
       const q = b * N + a;
-      const d = (a - x) * (a - x) + (b - y) * (b - y);
-      if (d >= least || mine[q] === 1 || (own[q] < 0 && fixed[q] !== GROUND.SEA) || meets(a, b) < 0) continue;
-      least = d;
+      const d = Math.sqrt((a - x) * (a - x) + (b - y) * (b - y));
+      if (d >= least || mine[q] === 1 || (own[q] < 0 && fixed[q] !== GROUND.SEA)) continue;
+      const n = meets(a, b);
+      if (n < 0) continue;
+      // (Water that stands higher counts as farther off: it would be dammed up to there.)
+      const cost = d + (own[n] < 0 || bed[n] <= bed[c] ? 0 : (bed[n] - bed[c]) / (DAMS * cell));
+      if (cost >= least) continue;
+      least = cost;
       goal = q;
     }
     if (goal < 0) {
+      // (None: it ends in a pool of its own, the sea's where the land above has a sea too small for ours to show.)
       TOLD.ends += 1;
+      const sea = bed[c] <= LEAST * 2;
+      for (let b = Math.max(0, y - POOL); b <= Math.min(N - 1, y + POOL); b += 1) for (let a = Math.max(0, x - POOL); a <= Math.min(N - 1, x + POOL); a += 1) {
+        const q = b * N + a;
+        if (q !== c && (fixed[q] !== 0 || (a - x) * (a - x) + (b - y) * (b - y) > POOL * POOL)) continue;
+        fixed[q] = sea ? GROUND.SEA : GROUND.LAKE;
+        h[q] = sea ? 0 : bed[c];
+        if (sea) own[q] = to[q] = -1;
+      }
       continue;
     }
     mended = true;
