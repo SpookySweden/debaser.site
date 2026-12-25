@@ -315,8 +315,8 @@ function chains(list) {
 }
 
 const { exec } = require('node:child_process');
-const run = (command, onChild) => new Promise((resolve, reject) => {
-  const child = exec(command, { cwd: ROOT, maxBuffer: 1024 * 1024, windowsHide: true }, (error, stdout, stderr) => {
+const run = (command, onChild, env) => new Promise((resolve, reject) => {
+  const child = exec(command, { cwd: ROOT, maxBuffer: 1024 * 1024, windowsHide: true, ...(env ? { env } : {}) }, (error, stdout, stderr) => {
     if (error) { error.stdout = stdout; error.stderr = stderr; reject(error); } else resolve(String(stdout));
   });
   if (onChild) onChild(child);
@@ -338,7 +338,10 @@ async function runOne(check, onChild) {
  * So a check whose own code broke (or was never compiled) says so in its line and on the last one: TESTED NOTHING, or after how many claims. A plain `Error` stays a red claim: several checks
  * throw one for theirs. And one that had to skip everything (no keys, not this system) is counted as skipped, not as passed.
  */
-const BROKE = /^(?:Type|Reference|Range|Syntax|Eval|URI)Error\b|^Error: Cannot find module/;
+const BROKE = /^(?:Type|Reference|Range|Syntax|Eval|URI)Error\b|^Error: (?:Cannot find module|ENOENT\b)/;
+/** How many claims each check asked (scripts/claims.cjs), of those that could be counted. (Some checks copy this file into a folder of their own without that one: there nothing is counted, as before.) */
+const CLAIMS = existsSync(join(__dirname, 'claims.cjs')) ? require('./claims.cjs') : null;
+const claims = {};
 const claimsIn = (said) => said.split('\n').filter((line) => /^\s*(?:ok|pass|fail|red|holds?|held|caught|not ok|✓|\d+[.)])(?:\b|\s|$)/i.test(line)).length;
 const SKIPPED = /^skip(?:ped)?\b|^[\w-]+: skipped\b|so there is nothing to check/i;
 
@@ -357,14 +360,20 @@ function whyRed(said) {
 
 async function runIt({ dir, name, steps }, onChild) {
   let begun = false;
+  const count = CLAIMS === null ? null : CLAIMS.counter();
   try {
     for (const step of steps) await run(direct(step), onChild);
     begun = true;
-    const said = await run(`node "${join(dir, name)}"`, onChild);
+    const said = await run(`node "${join(dir, name)}"`, onChild, count?.env);
+    const asked = count === null ? null : count.end(said);
     const output = (said.split('\n').find((line) => line.trim() !== '') ?? '').trim();
     if (SKIPPED.test(output) && claimsIn(said) === 0) return { name, line: `skip ${name.padEnd(34)} ${output.replace(/^skip(?:ped)?:?\s+/i, '')}`, ok: true, skipped: true };
+    // It asks by `assert`, and came to its end without having asked once: green, and nothing is known.
+    if (asked === 0 && /require\(['"](?:node:)?assert/.test(readFileSync(join(dir, name), 'utf8'))) return { name, line: `FAIL ${name.padEnd(34)} TESTED NOTHING: it ended without one claim: ${output}`, ok: false, crashed: 'TESTED NOTHING' };
+    if (asked !== null) claims[name] = asked;
     return { name, line: `ok   ${name.padEnd(34)} ${output}`, ok: true };
   } catch (error) {
+    const counted = count === null ? null : count.end(String(error.stdout ?? ''), String(error.stderr ?? ''));
     // NOT JUDGED (R1201-08, coordinator 2026-12-01): exit 3 AND the check's own "NOT JUDGED:" line (a check that merely
     // crashes with 3 is still a failure), never in a run that has just built (DEBASER_JUST_BUILT=1: there it fails).
     const marker = String(error.stdout ?? '').split('\n').find((line) => line.startsWith('NOT JUDGED:'));
@@ -378,7 +387,7 @@ async function runIt({ dir, name, steps }, onChild) {
     const detail = (reason ? [reason] : said.filter(Boolean).slice(0, 4)).join(' / ').trim();
     const broke = String(error.stderr ?? '').split('\n').find((line) => /AssertionError|^\w*Error: /.test(line));
     if (begun && !BROKE.test(broke ?? '')) return { name, line: `FAIL ${name.padEnd(34)} ${detail}`, ok: false };
-    const told = begun ? claimsIn(String(error.stdout ?? '')) : 0;
+    const told = !begun ? 0 : counted ?? claimsIn(String(error.stdout ?? ''));
     const crashed = told > 0 ? `after ${told} claim${told === 1 ? '' : 's'}` : 'TESTED NOTHING';
     return { name, line: `FAIL ${name.padEnd(34)} ${told > 0 ? `CRASHED ${crashed}` : `${crashed}: ${begun ? 'it crashed before it told of any claim' : 'it was not compiled'}`}: ${detail}`, ok: false, crashed };
   }
@@ -513,6 +522,10 @@ function finishRun() {
     console.log('  Red alone too: a real regression. Green alone: load. The run stays red either way until that alone run is green.');
   }
   if (process.env.FLEET === '1' && took.size) console.log(`\nTIMES ${[...took].map(([name, s]) => `${name} ${s}`).join(', ')}`);
-  console.log(`\n${files.length - failures.length - notJudged.length - skipped.length}/${files.length} checks passed${unjudged}${left}${broken}${failures.length ? `; failed: ${failures.join(', ')}` : ''}`);
+  if (process.env.FLEET === '1' && Object.keys(claims).length) console.log(CLAIMS.write(claims));
+  // (Compared with the last green run only where that one ran, on GitHub: elsewhere other parts are skipped.)
+  const against = Object.keys(claims).length ? CLAIMS.compare(claims, process.env.FLEET === '1' ? CLAIMS.table() : {}) : null;
+  const asked = against === null ? '' : `; ${against.said}${against.fewer.length ? `; FEWER CLAIMS THAN BEFORE: ${against.fewer.join(', ')}` : ''}`;
+  console.log(`\n${files.length - failures.length - notJudged.length - skipped.length}/${files.length} checks passed${asked}${unjudged}${left}${broken}${failures.length ? `; failed: ${failures.join(', ')}` : ''}`);
   if (failures.length > 0) process.exitCode = 1;
 }
