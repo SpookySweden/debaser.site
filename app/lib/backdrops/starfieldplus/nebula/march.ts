@@ -103,7 +103,8 @@ export const AFAR: Phase = { near: 0, inside: 0, pixel: 1, to: Infinity };
 /** How much of the sky a cloud takes from so far off its middle (its own sizes): next to nothing far off, a half at its edge, all of it in its middle. */
 export const skyOf = (off: number): number => (off > 0.98 ? (1 - Math.sqrt(1 - (0.98 / off) * (0.98 / off))) / 2 : 1 - off / 1.96);
 export const nearAt = (off: number): number => smooth(0.045, 0.19, skyOf(off));
-export const insideAt = (off: number): number => smooth(0.42, 0.72, skyOf(off));
+/** (From its edge on, a half of the sky, and not sooner: in the last hundredth before the edge a ball goes from 43 to 50 in 100 of the sky, and what came in there came as a cut.) */
+export const insideAt = (off: number): number => smooth(0.5, 0.72, skyOf(off));
 /** Its numbers (chosen by eye on one cloud at one age). */
 export const NEARER = {
   /** How far fresh shapes stand out of a wall (half blocks), by size: great towers, spurs, crumbs; and how far each is drawn out along the light (the crumbs hardly: drawn out like the towers they were a comb). */

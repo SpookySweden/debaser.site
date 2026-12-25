@@ -272,7 +272,7 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks_: Inks, long = 1,
 export const DEPTHS = [-0.35, 0.1] as const;
 /** ...and no cut is a sharp one: gas this near to one is shared by the depths on both sides. (Cut sharply, a wall that goes through came apart in black cracks as you moved.) */
 export const SHARED = 0.2;
-const shareOf = (far: number, layer: number): number => {
+export const shareOf = (far: number, layer: number): number => {
   // (How much of what lies `far` behind the middle plane is behind each cut.)
   const behind = (cut: number): number => { const t = Math.max(0, Math.min(1, (far - cut) / (2 * SHARED) + 0.5)); return t * t * (3 - 2 * t); };
   return layer === 0 ? behind(DEPTHS[1]) : layer === 1 ? behind(DEPTHS[0]) * (1 - behind(DEPTHS[1])) : 1 - behind(DEPTHS[0]);

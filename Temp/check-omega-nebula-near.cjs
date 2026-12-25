@@ -1,0 +1,107 @@
+/*
+ * A CLOUD IN THREE WAYS (`starfieldplus/nebula/march.ts` Phase, `kept.ts` paintDeep, `live.ts` MET): afar as ever, before you a body that moves as one, round you full; no cut on the way; no light without a sun.
+ *   node Temp/check-omega-nebula-near.cjs [--plant afar|gaps|flat|cut|lamp|more|torn|sliver]     each plant must turn it red
+ * (That the sky ROUND you holds a move is not claimed: it does not, `docs/lanes/nebula-near/REPORT.md`.)
+ */
+const path = require('node:path'), { spawnSync } = require('node:child_process'), { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
+const plant = process.argv.includes('--plant') ? process.argv[process.argv.indexOf('--plant') + 1] : null;
+const M = 'starfieldplus/nebula/march.ts', K = 'starfieldplus/nebula/kept.ts';
+const PLANTS = {
+  afar: [M, 'smooth(0.045, 0.19, skyOf(off))', 'smooth(0.01, 0.19, skyOf(off))'], gaps: [M, 'if (rim > 0) haze +=', 'if (rim > 9) haze +='], flat: [K, 'export const DEPTHS = [-0.35, 0.1] as const;', 'export const DEPTHS = [-9, -9] as const;'],
+  cut: [M, 'smooth(0.5, 0.72, skyOf(off))', '(skyOf(off) > 0.5 ? 1 : 0)'], lamp: [M, 'let [thrown, blue] = [1, 1];', 'let [thrown, blue] = [1, 1];\n      sGlow += 0.01 * nears;'], more: [M, 'return sum / weights;', 'return (sum / weights) * (on.every(Boolean) ? 1 : 2.5);'], torn: [K, 'export const SHARED = 0.2;', 'export const SHARED = 0.0001;'], sliver: null,
+};
+if (plant !== null && !(plant in PLANTS)) throw new Error(`no plant ${plant}`);
+// (A plant is only shown to the part that must see it.)
+const SEES = { afar: ['afar'], gaps: ['full'], flat: ['moves'], torn: ['moves'], lamp: ['suns'], more: ['suns'], sliver: ['sliver'], cut: ['cut1', 'cut2'] };
+const PARTS = plant !== null ? SEES[plant] : ['afar', 'full', 'moves', 'suns', 'sliver', 'cut0', 'cut1', 'cut2', 'cut3', 'cut4', 'cut5'];
+if (isMainThread) {
+  const { told } = require('./nebula-near/cloud.cjs'), said = told(), all = {}, todo = [...PARTS];
+  let left = todo.length;
+  const done = () => {
+    // The way in, joined: no part of the picture may change over 1.6 times what it does in the pictures beside it.
+    const way = [...PARTS.filter((q) => q.startsWith('cut')).flatMap((q) => all[q])].sort((a, b) => a.n - b.n), pops = way.map((q, k) => (k > 1 && k < way.length - 1 ? [q.off, q.most / (1 + Math.max(way[k - 1].most, way[k + 1].most))] : [q.off, 0])), worst = pops.reduce((a, b) => (b[1] > a[1] ? b : a), [0, 0]);
+    const lines = [...['afar', 'full', 'moves', 'suns'].flatMap((q) => all[q] ?? []), ...(way.length === 0 ? [] : [{ ok: worst[1] <= 1.6, say: `no cut on the way in: from 2.7 to 0.1 of its size in ${way.length} steps no part changes over ${worst[1].toFixed(2)} times what it does in the steps beside it (1.6 allowed), at ${worst[0].toFixed(2)}` }]), ...(all.sliver ?? [])];
+    for (const { ok, say } of lines) console.log(`${ok ? 'ok  ' : 'FAIL'} ${say}`);
+    const bad = lines.filter((q) => !q.ok).length;
+    console.log(bad === 0 ? 'a cloud in three ways: all held' : `a cloud in three ways: ${bad} not held`);
+    process.exit(bad === 0 ? 0 : 1);
+  };
+  const go = () => { const part = todo.shift(); if (part === undefined) return; const w = new Worker(__filename, { argv: process.argv.slice(2), workerData: { part, told: said } }); w.on('error', (e) => { console.error(e); process.exit(1); }); w.on('message', (m) => { all[part] = m; w.terminate(); go(); if ((left -= 1) === 0) done(); }); };
+  for (let k = 0; k < 4; k += 1) go();
+} else {
+  const { ROOT, loader, tell, cloudOf, inksOf, norm } = require('./nebula-near/cloud.cjs');
+  tell(workerData.told);
+  const { part } = workerData, every = [[M, 'export const SLABS = 14;', 'export const SLABS = 1500;'], [M, 'const SLABS_NEAR = 48;', 'const SLABS_NEAR = 1500;'], [M, 'if (sDust < 0.004 && sGlow < 0.0008) return;', 'if (sDust <= 0 && sGlow <= 0) return;'], [M, '    now = s;\n', '    close();\n    now = s;\n']];
+  const L = part === 'sliver' ? null : loader(ROOT, [...(plant !== null && PLANTS[plant] ? [PLANTS[plant]] : []), ...(part === 'full' || part === 'moves' ? every : [])]), of = (n) => L.of(`starfieldplus/nebula/${n}.ts`);
+  const ways = (n) => Array.from({ length: n }, (_, q) => { const z = 1 - (2 * (q + 0.5)) / n, a = q * 2.399963, c = Math.sqrt(1 - z * z); return [c * Math.cos(a), z, c * Math.sin(a)]; }), at = (l, p) => [...l].sort((a, b) => a - b)[Math.floor(l.length * p)] ?? 0;
+  const focal = 0.9 * 323, both = { near: true, inside: true };
+  const frameAt = (eye, w, h, wide = 600) => { const f = norm(eye.map((q) => -q)), r = norm([f[2], 0, -f[0]]), u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]]; return { nx: f[0], ny: f[1], nz: f[2], rx: r[0], ry: r[1], rz: r[2], ux: u[0], uy: u[1], uz: u[2], plane: 1, left: -wide / 2 / focal, low: -161 / focal, wide: wide / focal, high: 322 / focal, w, h }; };
+  const JOBS = {
+    afar: () => {
+      const KP = of('kept'), V = of('volume'), MK = of('makers'), R = of('march'), { inks } = { inks: inksOf(L) };
+      let [n, other] = [0, 0];
+      for (const seed of [3, 9, 71]) { const v = V.finish(MK.makeNebula({ kind: 'birth', seed, along: seed * 0.7, long: 1.4, thick: 0.6, lamps: [{ x: 0.1, y: 0.25, z: 0, heat: 0.95, power: 1 }], side: 40 })); V.finish(V.lightVolume(v, 0.4, () => true));
+        for (const off of [2.37, 2.6, 4]) for (const w of [[0, 0.3, 1], [1, 0.1, -0.4]]) { const [x, y, z] = norm(w).map((q) => q * off), f = KP.outside(x, y, z, 80), a = V.finish(KP.paint([{ v, on: [true], x, y, z }], f, inks)), b = V.finish(KP.paint([{ v, on: [true], x, y, z }], f, inks, 1, both)); n += 1; if (R.skyOf(off) > 0.045) throw new Error('not afar'); if (a.under.some((q, k) => q !== b.under[k]) || a.over.some((q, k) => q !== b.over[k]) || a.near.some((q, k) => q !== b.near[k])) other += 1; } }
+      return [{ ok: other === 0, say: `afar it is the same: under 4.5 in 100 of the sky ${n - other} of ${n} pictures of three clouds are dot for dot today's` }];
+    },
+    full: () => {
+      const R = of('march'), { v, on, told } = cloudOf(L), out = R.newTold(), ds = 2 / R.LOOK.steps, gaps = [];
+      for (const eye of [[0.1, 0.08, 0.1], [0.22, 0.05, 0.15], [0.05, -0.04, -0.02], [-0.08, 0, -0.1], [0.2, 0.1, -0.15], [-0.2, 0.05, 0.15], [0, 0.25, 0.1], [0.1, -0.25, 0], [-0.2, -0.1, -0.15], [0.05, 0.1, 0.25]]) for (const d of ways(120)) {
+        const off = Math.hypot(...eye);
+        R.look(v, on, ...eye, ...d, 0.5, out, 1, { near: R.nearAt(off), inside: R.insideAt(off), pixel: 1 / focal, to: Infinity });
+        // (To where the cloud thins out; and not behind a wall, where the look ends.)
+        let [last, most] = [0, 0];
+        for (let k = 0; k < out.n; k += 1) { const s = out.at[k], p = eye.map((q, i) => q + d[i] * s); if (Math.hypot(...p) > 0.72) break; if (out.slab[k].glow + out.slab[k].dust < 1e-5) continue; const mid = eye.map((q, i) => q + (d[i] * (s + last)) / 2); if (!told.lamps.some((l) => Math.hypot(l.x - mid[0], l.y - mid[1], l.z - mid[2]) < 0.12)) most = Math.max(most, s - last - ds); last = s; }
+        gaps.push(most);
+      }
+      const most = Math.max(...gaps);
+      return [{ ok: most <= 0.1, say: `round you it is full: on ${gaps.length} lines from ten places inside the longest gap with nothing in it is ${most.toFixed(2)} of its size (0.1 allowed)` }];
+    },
+    moves: () => {
+      const R = of('march'), KP = of('kept'), Y = L.of('seeing/layers.ts'), { v, on } = cloudOf(L), inks = inksOf(L), out = R.newTold(), seen = Y.newSeen(), misses = [];
+      for (const far of [1.6, 1.35, 1.1]) for (const w of [[0, 0.62, 0.78], [-0.65, 0.12, -0.75]]) { const eye = norm(w).map((q) => q * far), front = eye.map((q) => -q / far), how = { near: R.nearAt(far), inside: 0, pixel: 1 / focal, to: Infinity };
+        for (const d of ways(1800)) { if (d[0] * front[0] + d[1] * front[1] + d[2] * front[2] < 0.5) continue; R.look(v, on, ...eye, ...d, 0.5, out, 1, how); let pass = 1; const bits = []; for (let k = 0; k < out.n; k += 1) { Y.see(out.slab[k], inks.eye, seen); bits.push([out.at[k], pass * (Math.max(seen.r, seen.g, seen.b) + 0.15 * (1 - seen.passG))]); pass *= seen.passG; }
+          const all = bits.reduce((s, b) => s + b[1], 0); if (all <= 1e-6) continue; let miss = 0;
+          for (let n = 0; n < 3; n += 1) { const mine = bits.map(([a, m]) => [a, m * KP.shareOf(a - far, n)]), sum = mine.reduce((s, b) => s + b[1], 0); if (sum <= 0) continue; const one = mine.reduce((s, b) => s + b[1] / Math.max(0.02, b[0]), 0) / sum; for (const [a, m] of mine) miss += m * Math.abs(Math.atan(0.1 / Math.max(0.02, a)) - Math.atan(0.1 * one)); }
+          misses.push((miss / all) * focal); } }
+      const [mid, ten] = [at(misses, 0.5), at(misses, 0.9)], said = [{ ok: mid <= 3 && ten <= 8, say: `before you it moves as a body: after a move of a tenth of it light is ${mid.toFixed(1)} cells out of place, one line in ten ${ten.toFixed(1)} (3 and 8 allowed)` }];
+      // At rest the depths laid one on the other are the one picture; and moved, no black cracks in the gas.
+      const L2 = loader(ROOT, plant !== null && PLANTS[plant] ? [PLANTS[plant]] : []), K2 = L2.of(K), V2 = L2.of('starfieldplus/nebula/volume.ts'), c = cloudOf(L2), eye = norm([0, 0.62, 0.78]).map((q) => q * 1.2), here = { v: c.v, on: c.on, x: eye[0], y: eye[1], z: eye[2] }, fr = K2.outside(...eye, 300), law = { near: true, inside: false }, deep = V2.finish(K2.paintDeep(here, fr, inksOf(L2), 1, law)), one = V2.finish(K2.paint([here], fr, inksOf(L2), 1, law));
+      const [W, H] = [300, 162], lay = (tiles, to) => { const f = norm(to.map((q) => -q)), r = norm([f[2], 0, -f[0]]), u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]], sheet = new Int32Array(W * H); K2.lay(sheet, W, H, { x: to[0], y: to[1], z: to[2], fx: f[0], fy: f[1], fz: f[2], rx: r[0], ry: r[1], rz: r[2], ux: u[0], uy: u[1], uz: u[2], focal: 145 }, tiles, ...eye, 0, 256, 0, 1, { light: 1, hides: 1, scattered: true, ground: inksOf(L2).ground, big: 0 }); return Float32Array.from(sheet, (q) => (q & 255) + ((q >>> 8) & 255) + ((q >>> 16) & 255)); };
+      const soft = (p) => { const o = []; for (let j = 0; j < H - 2; j += 3) for (let i = 0; i < W - 2; i += 3) { let s = 0; for (let y = 0; y < 3; y += 1) for (let x = 0; x < 3; x += 1) s += p[(j + y) * W + i + x]; o.push(s / 9); } return o; };
+      const [a, b] = [soft(lay(deep, eye)), soft(lay([one], eye))], apart = a.reduce((s, q, k) => s + Math.abs(q - b[k]), 0) / b.reduce((s, q) => s + q, 0);
+      said.push({ ok: apart < 0.04, say: `at rest its three depths laid one on the other are the one picture: ${(100 * apart).toFixed(1)}% apart (4 allowed)` });
+      const crack = (p) => { let n = 0; for (let j = 2; j < H - 2; j += 1) for (let i = 2; i < W - 2; i += 1) { const k = j * W + i; if (p[k] < 30 && Math.min(p[k - 2], p[k + 2]) > 130) n += 1; else if (p[k] < 30 && Math.min(p[k - 2 * W], p[k + 2 * W]) > 130) n += 1; } return n; };
+      const to = [eye[0] + 0.1, eye[1], eye[2]], [now, was] = [crack(lay(deep, to)), crack(lay([one], to))];
+      said.push({ ok: now <= was * 1.5 + 12, say: `and moved a tenth they do not come apart: ${now} black cracks in bright gas, ${was} in the one picture moved as far` });
+      return said;
+    },
+    suns: () => {
+      const R = of('march'), V = of('volume'), told = workerData.told, MK = of('makers'), lamps = told.lamps, make = () => V.finish(MK.makeNebula({ kind: told.kind, seed: told.seed, along: told.along, lamps, waist: 0, axis: norm([0.3, 1, 0.2]), long: told.long, thick: told.thick, dusty: told.dusty, side: 56 })), v = make(), out = R.newTold(), lights = [];
+      // (The galaxy's own faint light on its cold dust is not a sun of the cloud's: left out.)
+      const measure = (on) => { V.finish(V.lightVolume(v, told.age, (k) => on[k])); const l = []; for (const eye of [[0.1, 0.08, 0.1], [-0.15, 0.05, -0.1]]) for (const d of ways(500)) { const off = Math.hypot(...eye); R.look(v, on, ...eye, ...d, 0.5, out, 1, { near: 1, inside: R.insideAt(off), pixel: 1 / focal, to: Infinity }); let s = 0; for (let k = 0; k < out.n; k += 1) s += out.slab[k].glow + 0.0008 * out.slab[k].lit * out.slab[k].dust; l.push(s); } return l; };
+      const all = lamps.map(() => true), whole = measure(all), none = measure(all.map(() => false)).reduce((a, b) => a + b, 0);
+      let more = 0;
+      lamps.forEach((_, k) => { const l = measure(all.map((__, q) => q !== k)); lights.push(l.reduce((a, b) => a + b, 0)); l.forEach((q, n) => { if (q > whole[n] * 1.05 + 1e-3) more += 1; }); });
+      const sum = whole.reduce((a, b) => a + b, 0);
+      return [{ ok: none === 0, say: `every sun of it out, and it is black inside: light ${none}` }, { ok: more <= whole.length * lamps.length * 0.01, say: `one sun out and only its own light goes: brighter without it are ${more} of ${whole.length * lamps.length} lines; left with each of ${lamps.length} out ${lights.map((q) => ((100 * q) / sum).toFixed(0)).join(', ')}%` }];
+    },
+    cut: () => {
+      const KP = of('kept'), V = of('volume'), { v, on } = cloudOf(L, {}, 64), inks = inksOf(L), STEPS = 156, third = Number(part.slice(3)), rows = [], from = Math.floor((STEPS * third) / 6) - (third > 0 ? 1 : 0), to = Math.floor((STEPS * (third + 1)) / 6);
+      let was = null;
+      for (let n = from; n < to; n += 1) { const off = 2.7 / 1.0215 ** n, eye = norm([0.05, 0.62, 0.78]).map((q) => q * off), blk = new Float32Array(15 * 8), t = V.finish(KP.paint([{ v, on, x: eye[0], y: eye[1], z: eye[2] }], frameAt(eye, 120, 64), inks, 1, both));
+        for (let j = 0; j < 64; j += 1) for (let i = 0; i < 120; i += 1) { const k = j * 120 + i, share = (t.under[k] >>> 24) / 255, ink = (q) => 0.3 * (q & 255) + 0.59 * ((q >>> 8) & 255) + 0.11 * ((q >>> 16) & 255); blk[(j >> 3) * 15 + (i >> 3)] += (ink(t.under[k]) * (1 - share) + ink(t.over[k]) * share) / 64; }
+        if (was !== null) rows.push({ n, off, most: Math.max(...blk.map((q, k) => Math.abs(q - was[k]))) });
+        was = blk; }
+      return rows;
+    },
+    sliver: () => {
+      // The page itself: the way in on which a cloud was a torn sliver (`nebula-body/film.cjs`), counted clock, a helper as slow as a laptop's.
+      const run = spawnSync(process.execPath, [path.join(__dirname, 'nebula-body', 'film.cjs'), path.join(__dirname, 'shots', 'near'), 'name=check', 'on=1', 'pick=new', 'stars=in', 'stand=0.1', 'every=14', 'cell=10', 'lag=laptop', 'steady=1', 'which=1', 'cloud=284718271', 'edge=1', plant === 'sliver' ? 'met=' : 'met=near'], { encoding: 'utf8', maxBuffer: 1 << 28 });
+      if (run.status !== 0) return [{ ok: false, say: `the page's own film: ${run.stderr.slice(0, 300)}` }];
+      const bad = run.stdout.split('\n').filter((l) => /^EDGE film/.test(l) && Number(/up ([\d.]+)/.exec(l)[1]) > 0.2).length;
+      return [{ ok: bad === 0, say: `no torn sliver on the way in: a cloud's picture made from over 60 degrees round is up in ${bad} of the film's looked-at pictures` }];
+    },
+  };
+  parentPort.postMessage((JOBS[part] ?? JOBS.cut)());
+}

@@ -39,13 +39,20 @@ if (!isMainThread) {
     for (const [k, to] of Object.entries(p)) { const m = /^(phase|look|t)\.(\w+)$/.exec(k); if (m === null) { if (k === 'grains') grains = Number(to); continue; } if (m[1] === 't') R.NEARER.towers[Number(m[2])] = Number(to); else (m[1] === 'phase' ? (m[2] in met ? met : R.NEARER) : R.LOOK)[m[2]] = Number(to); }
     KP.ALIKE.light = 0.02;
     const frame = { nx: f[0], ny: f[1], nz: f[2], rx: r[0], ry: r[1], rz: r[2], ux: u[0], uy: u[1], uz: u[2], plane: 1, left: -W / 2 / focal, low: -H / 2 / focal, wide: W / focal, high: H / focal, w: W, h: H };
-    const tile = V.finish(KP.paint([{ v, on, x: eye[0], y: eye[1], z: eye[2] }], frame, { ...inks, expose: 1 }, 1, p.law === 'old' ? undefined : { near: true, inside: p.outside === undefined })), px = new Uint32Array(W * H);
-    let [light, lit] = [0, 0];
-    for (let j = 0; j < H; j += 1) for (let i = 0; i < W; i += 1) {
-      const k = j * W + i, a = tile.under[k], b = tile.over[k], ink = KP.WHICH[((j & 63) << 6) + (i & 63)] < (a >>> 24) ? b & 0xffffff : a & 0xffffff;
-      px[(H - 1 - j) * W + i] = ink === 0 ? 0 : (0xff000000 | ink) >>> 0;
-      if (ink !== 0) { lit += 1; light += 0.3 * (ink & 255) + 0.59 * ((ink >>> 8) & 255) + 0.11 * (ink >>> 16); }
+    const px = new Uint32Array(W * H), law = p.law === 'old' ? undefined : { near: true, inside: p.outside === undefined };
+    // (`kept=1`: as the page has it: from pictures it keeps, looked at from here (or, `from=x/y/z`, from there): before you in depths, round you as one sky; laid as it lays them.)
+    if (p.kept !== undefined) {
+      const at_ = p.from === undefined ? eye : nums(p.from), far_ = Math.hypot(...at_), here = [{ v, on, x: at_[0], y: at_[1], z: at_[2] }], my = { ...inks, expose: 1 }, sheet = new Int32Array(W * H), look1 = (fr) => V.finish(KP.paint(here, fr, my, 1, law));
+      const tiles = far_ < 1 ? KP.joined(KP.within(() => Math.round(Math.min(150, focal * 0.54))).map(look1)) : (() => { const fr = KP.outside(...at_, Math.round(Math.min(Number(p.dots ?? 700), (2 * 0.98 * focal) / Math.sqrt(far_ ** 2 - 0.9604)))); return law !== undefined && phaseAt(far_).near > 0 ? V.finish(KP.paintDeep(here[0], fr, my, 1, law)) : [look1(fr)]; })();
+      const c = { x: eye[0], y: eye[1], z: eye[2], fx: f[0], fy: f[1], fz: f[2], rx: r[0], ry: r[1], rz: r[2], ux: u[0], uy: u[1], uz: u[2], focal };
+      KP.lay(sheet, W, H, c, tiles, ...at_, 0, 256, 0, 1, { light: 1, hides: 1, scattered: true, ground: inks.ground, big: 0, full: far_ < 1 });
+      sheet.forEach((q, k) => { px[k] = (q & 0xffffff) === 0 ? 0 : (0xff000000 | (q & 0xffffff)) >>> 0; });
+    } else {
+      const tile = V.finish(KP.paint([{ v, on, x: eye[0], y: eye[1], z: eye[2] }], frame, { ...inks, expose: 1 }, 1, law));
+      for (let j = 0; j < H; j += 1) for (let i = 0; i < W; i += 1) { const k = j * W + i, a = tile.under[k], b = tile.over[k], ink = KP.WHICH[((j & 63) << 6) + (i & 63)] < (a >>> 24) ? b & 0xffffff : a & 0xffffff; px[(H - 1 - j) * W + i] = ink === 0 ? 0 : (0xff000000 | ink) >>> 0; }
     }
+    let [light, lit] = [0, 0];
+    for (const ink of px) if (ink !== 0) { lit += 1; light += 0.3 * (ink & 255) + 0.59 * ((ink >>> 8) & 255) + 0.11 * ((ink >>> 16) & 255); }
     const add = (x, y, c) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const k = y * W + x, was = px[k] === 0 ? inks.ground : px[k]; px[k] = E.pixel(Math.min(255, (was & 255) + c[0]), Math.min(255, ((was >>> 8) & 255) + c[1]), Math.min(255, ((was >>> 16) & 255) + c[2])); };
     const out = R.newTold(), seen = Y.newSeen();
     /** What is left of light from so far off along a way: red, green, blue. */

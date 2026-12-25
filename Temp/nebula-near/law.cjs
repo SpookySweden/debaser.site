@@ -96,5 +96,5 @@ const look = [
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** How much of the sky a cloud takes from so far off its middle (its own sizes): 0 to a half at its edge, on to all of it in its middle; and the two ways of being seen that go by it. */
 const skyOf = (off) => (off > 0.98 ? (1 - Math.sqrt(1 - (0.98 / off) ** 2)) / 2 : 0.5 + 0.5 * (1 - off / 0.98));
-const phaseAt = (off) => { const sky = skyOf(off); return { sky, near: smooth(0.045, 0.19, sky), inside: smooth(0.42, 0.72, sky) }; };
+const phaseAt = (off) => { const sky = skyOf(off); return { sky, near: smooth(0.045, 0.19, sky), inside: smooth(0.5, 0.72, sky) }; };
 module.exports = { look, phaseAt, skyOf, smooth, M, K };
