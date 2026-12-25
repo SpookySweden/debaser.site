@@ -8,7 +8,7 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 const SIM = 'backdrops/cyclical/sim.ts';
 const STAMPS = 'backdrops/cyclical/stamps.ts';
 const PLANTS = {
-  'the stamp from another galaxy\'s seed': [SIM, 'galaxySeed(state.u, state.n, state.cycle.matter, i), a, flat, tilt, always)', 'galaxySeed(state.u, state.n, state.cycle.matter, i + 1), a, flat, tilt, always)'],
+  'the stamp from another galaxy\'s seed': [SIM, 'galaxySeed(state.u, state.n, state.cycle.matter, i), a, flat, tilt, always ||', 'galaxySeed(state.u, state.n, state.cycle.matter, i + 1), a, flat, tilt, always ||'],
   'every stamp a spiral\'s look': [SIM, '  const look = lookOf(kind);\n  const long = longOf(c.zoom[j]);', "  const look = lookOf('spiral');\n  const long = longOf(c.zoom[j]);"],
   'the tilt twice the oval\'s': [SIM, '  const tilt = kindIx === 1 ? (((trait >> 3) & 31) * Math.PI) / 32 : 0;', '  const tilt = kindIx === 1 ? (((trait >> 3) & 31) * Math.PI) / 16 : 0;'],
   'the colour baked in': [SIM, '    const base = litOf(inkOf(state, i, heat, s), light, floor);', '    const base = litOf(pixel(170, 190, 255), light, floor);'],

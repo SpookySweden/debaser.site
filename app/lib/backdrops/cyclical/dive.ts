@@ -1496,7 +1496,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   // stepped frame moved a fifth of the picture at once), its camera easing half as far a step so it arrives as fast as before.
   state.cosmos.root.ease = WEB_EASE;
   if (state.rung !== 'galaxy') cyclicalEngine.step(state.cosmos, values, state.rung === 'cosmos' ? env : { ...env, pointer: null });
-  else stampsAgain(); // (The galaxies round it are the web's, which stands still meanwhile.)
+  else stampsAgain(state.cosmos); // (The galaxies round it are the web's, which stands still meanwhile.)
   if (state.rung === 'cosmos') lookAhead(state, values, env);
   // MAP INTUITIVE N2: a clicked galaxy gone in to, as the + key goes in from there, once the web is drawn as far in as it goes.
   if (state.rung === 'cosmos' && goingIn(state.cosmos.root) && drawnIn(state) && madeFor(state.cosmos, clickedTo(state.cosmos.root))) actOmega(state, 'zoom-in', values, env);

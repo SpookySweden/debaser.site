@@ -587,7 +587,7 @@ function makeNext(state: CyclicalState): void {
 }
 
 export function stepCyclical(state: CyclicalState, values: Values, env: EngineEnv): void {
-  stampsAgain();
+  stampsAgain(state);
   const root = state.root;
   // AUTO's ladder times from the first step after a picture to the end of the next picture (what the thread does a frame).
   if (root.frameFrom < 0) root.frameFrom = CYCLICAL_CLOCK.perf();
@@ -1969,9 +1969,15 @@ type InkSource = { state: CyclicalState; heat: Float32Array | null; floor: numbe
  * UV1a's look: a step of age (of POTENTIAL_STEPS' 32) and how far a bright cell goes to white.
  */
 export const STAMP_LOOK = { age: 4, bright: 0.55 };
-const STAMPS_KEPT = makeCache();
+/** Each sky's own stamps: which are made and which still wait hangs on the way it came, and on nothing another sky did. */
+const STAMPS_KEPT = new WeakMap<CyclicalState, ReturnType<typeof makeCache>>();
+function stampsOf(state: CyclicalState): ReturnType<typeof makeCache> {
+  let kept = STAMPS_KEPT.get(state);
+  if (kept === undefined) STAMPS_KEPT.set(state, (kept = makeCache()));
+  return kept;
+}
 /** So many stamps may be made again: once a step, not once a picture, so that a picture drawn twice is the same twice. */
-export const stampsAgain = (): void => STAMPS_KEPT.begin(STAMPS.made);
+export const stampsAgain = (state: CyclicalState): void => stampsOf(state).begin(STAMPS.made);
 /** The stamp drawn now: its long half in cells, the galaxy's twelve colours (four ages by three tones), its young share. */
 export const STAMP_NOW = { cells: 0, young: 0, tones: new Uint32Array(12), ink: (tone: number, shift: number): number => STAMP_NOW.tones[(shift + 1) * 3 + tone - 1] };
 /** A galaxy's light as `drawDeep` puts it on the floor (-1: its ink as it is). */
@@ -1999,7 +2005,7 @@ export function stampFor(c: Crowd, j: number, source: InkSource, always = false)
   if (!always && !stampable(look, a, flat)) return null;
   const tilt = kindIx === 1 ? (((trait >> 3) & 31) * Math.PI) / 32 : 0;
   const { state, heat, floor } = source;
-  const stamp = STAMPS_KEPT.get(look, kind, galaxySeed(state.u, state.n, state.cycle.matter, i), a, flat, tilt, always || source.whole === true);
+  const stamp = stampsOf(state).get(look, kind, galaxySeed(state.u, state.n, state.cycle.matter, i), a, flat, tilt, always || source.whole === true);
   const light = c.light[j];
   const going = goingNow(state, i).light;
   for (let s = -1; s <= 2; s += 1) {
