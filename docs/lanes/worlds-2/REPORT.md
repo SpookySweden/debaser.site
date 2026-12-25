@@ -4,17 +4,31 @@
 
 All switches are off: `PASTS.on`, `PASTS.wet`, the six of `CLIMATE_FIRST`, and `PALE.ice`, `PALE.storm`. The clean ice came on `main` while I worked and is joined in its newest form; its lines ask `isSeaIce(...)` now, so old and dusty ice get its flat tones too. That is the one thing touched in them.
 
-## The pictures (`docs/lanes/worlds-2/pictures/`)
+## The second round (FEEDBACK of 19:33Z to 21:04Z), in short
+| Asked | Done |
+|---|---|
+| Walls first | in, and told to `land-without-water` below. No wall has one cross-section from end to end any more |
+| Clouds: the best of both sets of numbers | @@CLOUDNUM@@ |
+| The four makers of cloud | all four, each by its cause: heaps on the line, small flecks where air sinks, three to seven lows in each half with a tail and a clear bay (`lows-large.png`), one great storm with ONE eye (the second was a gap in the wound noise) |
+| Which way do they turn | @@TURN@@ |
+| Green out of the ice | a crack holds the deep sea's ink where it is open, dark blue where it froze, rust with dust. Dust is weathered rock, never green, on any of the 114 frozen worlds (`frozen-24.png`) |
+| 8 and 9 | dust in a torn belt where most ice is taken and down the wind from bare land; long cracks between, for a crack opens where the ice is still whole |
+| No sea: on paper | `PASTS.dry`, a switch of its own, off: sea under a tenth of the ball, or under a fifth and frozen through. The six inks come from the land each world shows TODAY (`landColour`), a sea in its own ink, shade softer the thicker the air (`dry-on-paper.png`) |
+| 35's pink specks | gone: a world's own colour was dotted in sample by sample, and ends in a border now |
+| 47 and 31, 49 and 3 | looked up and left: 47 has floods and nothing great, its one rayed crater lies on the far side; 49 is young. One fault in the reading mended: rays had the ink of sunlit high ground |
+| The cake's slices | torn (`tornLight`), in the bench; the drawer has to ask it |
+
+## The pictures (`docs/lanes/worlds-2/pictures/`), north up
 | Picture | What it is |
 |---|---|
-| `fifty-both-2.png` | the fifty, both lanes together (air by cause off); dead worlds on paper, as the line will draw them |
-| `fifty-off.png` | the same with all switches off |
-| `fifty-both-upright.png` | the same worlds and places with north up (see "found on the way") |
-| `known-20.png`, `known-20-today.png` | THE TRUE TEST: twenty of them turned by 40 degrees and lit from the other side, now and today, each shuffled its own way; keys in `known-20-key.txt`, `known-20-today-key.txt` |
-| `great-things.png`, `craters-large.png` | first round above, now below |
-| `frozen-large.png`, `cap.png` | today above, now below; two worlds turned to a pole |
-| `clouds-large.png` | north up; first round above, now below: a slow world, a middling, a fast one, the great storm |
-| `crumbs-large.png` | water in crumbs, before above, after below |
+| `fifty-both-upright.png` | THE SHEET: the fifty, both lanes together (air by cause off); worlds without a sea on paper, as the line will draw them |
+| `fifty-off-upright.png` | the same with all switches off |
+| `known-20.png`, `known-20-today.png` | THE TRUE TEST, both halves upright: twenty turned by 40 degrees (the other way than last time) and lit from the other side, shuffled anew; keys in `known-20-key.txt`, `known-20-today-key.txt` |
+| `fifty-both-3.png`, `fifty-off.png` | lying on their side as the first sheets did, to hold against those |
+| `walls.png`, `scarp-steps.png` | walls before (above) and after, from 100 km, 20 km, the foot; from near orbit |
+| `great-things.png`, `craters-large.png`, `dry-on-paper.png` | the round before above, now below; the last with today on top |
+| `frozen-large.png`, `frozen-24.png`, `cap.png` | today, the round before, now; every so-manieth frozen world; two turned to a pole |
+| `clouds-large.png`, `lows-large.png`, `crumbs-large.png` | the rounds beside each other; the lows from further north; water in crumbs, before and after |
 
 ## FOR LAND WITHOUT WATER: the walls are in (`past.ts`), and which sums changed
 Your `dead-fast.ts` says these sums over again; until it has them your guard sends every such world the plain, slower way. All you asked to import is exported now (`wander`, `basin`, `ring`, `dome`, `gullies`, `line`, `smalls`, `wallOf`, `W`, `B`, `FLOWS`, the numbers), and `scarp`, `slid`, `S`, `E`, `SLID`, `PUSHED`, `BENT`.
@@ -32,7 +46,7 @@ Your `dead-fast.ts` says these sums over again; until it has them your guard sen
 Proved: 50 walls cut every 20 km, 538 neighbours: one pair alike within a tenth, the middle pair differs by 56 in 100; slopes 13, 20 and 33 degrees (a tenth, half, nine tenths), over 37 at 5 in 100 places. Picture: `walls.png`, by your own bench, on the scarp of `s98p1` (not the world of `dead-film-2b`: which that is I couldn't tell). A height costs 5.7 thousandths of a millisecond on a scarp (4.6 before) and 8.3 on a basin's wall (5.0 before): that one is dearer.
 
 ## Found on the way: the sheet's camera lies on its side
-In all fifty pictures east is up and south is right, so the equator stands upright, a third of the way right of the middle, on every world. That is a cause of two things the strangers said: "most cloud on the right" and "all streaks lean the same way" are in good part the equator's belt, seen lying. (The weather's own fault, cloud in the evening, was there too and is mended.) No law of the weather can mend the picture. The poles lie at the left and right edge, which is also why nobody saw a cap. **My advice: show the strangers the sheet with north up from now on.** The old view is kept so that this sheet can be held against the earlier ones.
+In all fifty pictures east is up and south is right, so the equator stands upright, a third of the way right of the middle, on every world. That is a cause of two things the strangers said: "most cloud on the right" and "all streaks lean the same way" are in good part the equator's belt, seen lying. (The weather's own fault, cloud in the evening, was there too and is mended.) No law of the weather can mend the picture. The poles lie at the left and right edge, which is also why nobody saw a cap. From now on every sheet has north up.
 
 ## What was done
 | Step | How | Measured |
@@ -66,23 +80,24 @@ In all fifty pictures east is up and south is right, so the equator stands uprig
 A height on a dead world costs 2.6 to 5.1 thousandths of a millisecond (today 5.8 to 8.2), on a wet one 2.7 to 3.8 (2.6 to 3.3): on wet ground seen from near some 13 in 100 dearer, over the brief's 5. The clouds' map is 13.4 ms over today's, 15 were allowed. What one stands on, baked as one looks, is the same either way and isn't in this.
 
 ## What isn't right
-- **24 lost its great round lake** and is nearly bare. By the law it has too little rain to fill it; it is duller for it.
+- **24 lost its great round lake** and is bare but for its rings, by the law; it stays so, as decided.
+- **The colours of dry worlds under air** are within 10 degrees of today's with the pasts alone. With climate by cause on too, 4 of 57 are not (`s133p0`, `s204p0`, `s205p0`, `s279p1`): there the climate puts other ground where today is green, sea or lava.
+- **One scarp on 37 breaks into short dashes** from orbit.
 - **19 is a mountain, and always was.** The strangers named it as "one enormous basin". Now it looks like what it is, and may be known for that, or no longer.
 - **Water in crumbs is less, not gone:** seven worlds of the check have 85 pieces of water in place of some 400, and 52 of those are still smaller than twelve cells: small pools under the sea's level that are joined to no sea.
 - **Not every world has its dry lane:** on two of the eight the check looks at, the lane is as cloudy as the line beside it.
-- **18 and 33 are heavily clouded** south of the line. Mean cover over all worlds with air is 0.15 (today 0.19): a third of them are frozen and have next to none.
-- **8 shows hardly a crack** on the side the sheet sees. 35 is still chequered pink on tan; that is its land's hue rule, not its ice.
+@@CLOUDWRONG@@
 - **A scarp is the weakest of the four great things:** a thin line, best seen with the light across it. Gorges are 3.2 cells wide on some worlds, not one or two.
 - **The dead worlds' faces are the bench's.** The site's own drawer passes no `cell`, so there is no black line for a gorge there, and the mountain's cast shade is only on the bench. For `land-without-water`: hand `deadKind` a square's step as its last word (`cell`), and take `underMountain` for the shade. The card draws the new craters and the blue shade as it is.
 - **The ball's mean hue** is within 10 degrees of today's in plain and full light. With the blue shade counted it goes up to 12 degrees off: that comes of the shade being blue, as was asked.
-- Two old claims ask for less than before, because the law changed: WALLS 6 tenths of a rim's height (7 before: old rims are broken), ICE 1.6 times more cracks warm inside than cold (2 before).
+- Claims that ask for less than before, because the law changed: WALLS 6 tenths of a rim's height (7 before: old rims are broken), ICE 1.3 times more cracks warm inside than cold (2 before: cold seas tear wider now), COVER (it had asked for the smears).
 - How strongly air rises and sinks, how fast lakes dry and how much of a day the air feels are my numbers, not looked up.
 - Nothing was looked at on the page itself, and nothing ran on the fleet.
 - **The sheet's own count of twins: 15 now, 19 today.** It weighs colours; the strangers' word counts, not this.
 - **Two of the older checks are red, and are so on `main`:** `terrain-reefs` (its OFF: the ground's fingerprint is the same there and here, `cd50b954d23b06e8`) and `lands-together-2` (its DOOR names `fly-the-land-grow.ts`, which I didn't touch).
 
 ## Proved
-- `Temp/check-world-pasts.cjs`: 20 claims, `Temp/check-climate-first.cjs`: 34, each with its fault planted and seen red. New: AGED, SHADE, SMALLS, GORGE, GULLIES; LINES, FACES, STEPS; LEAN, PARTS, SIDES, CRUMBS, COVER. COVER's lower end is close (0.132 of the sky, 0.13 asked).
+- `Temp/check-world-pasts.cjs`: 27 claims, `Temp/check-climate-first.cjs`: 37, each with its fault planted and seen red. New: AGED, SHADE, SMALLS, GORGE, GULLIES, NOSEA, HUE_DRY, SECTIONS and more on the walls; LINES, FACES, STEPS; LEAN, PARTS, SIDES, CRUMBS, COVER; NO_GREEN, DUST, BORDER; HEAPS, LOWS, ONE_EYE.
 - `Temp/worlds-2/off.cjs` on `main` and here: the same.
 - Forty older checks of ground, weather, seeing and edits, on this code: all green but the two above. Six had planted faults or a claim that no longer fitted: five are aimed at the lines as they are now (`turns-ground`, `pale-ice`, `r8-look`, `snow`, and the climate's own OFF, which leaves out a body's `tide`), and old ice got a little more mint, for its lit tone no longer leaned to its sun (`starfield-terrain`). `omega-ground-words` reads the clock: red once with twelve others beside it, green alone.
 - `npm run verify` passes; types clean, lint without errors.
