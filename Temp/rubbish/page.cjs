@@ -3,6 +3,8 @@
  * (rolled), falling to a world, standing on it.
  *   node Temp/rubbish/page.cjs trace [rounds=2]     the browser's own trace: of the pictures over 35 ms how many hold a clearing of the engine's memory (GC), on the thread that draws, and how much of them it is
  *   node Temp/rubbish/page.cjs heap                 the engine's own sampler, with names kept in the build: MB a second by function, each thread by itself, what was thrown away counted as well
+ *   node Temp/rubbish/page.cjs why [rounds=3]       what holds the pictures over 35 ms: the running function a thousand times a second, names kept: what they have more of than the stage's other pictures, whose work
+ *                                                  it is, and how long the thread waited for a processor (by its own clock)
  * Only on GitHub's computers: it changes the files it stands in (a handle into the sky's thread, one mark a picture).
  */
 const { spawn, spawnSync } = require('node:child_process');
@@ -16,9 +18,9 @@ const head = 'export function stepOmega(state: OmegaState, values: Values, env: 
 patch('app/lib/backdrops/cyclical/dive.ts', [[head, `${head}\n  if ((globalThis as unknown as { __h?: unknown }).__h === undefined) (globalThis as unknown as { __h?: unknown }).__h = { state, dive: (dot: number) => dive(state, dot, values, env), go: (k: number, p: number) => goTo(state.galaxy as StarState, k, galaxyValues(state, values), p), away: () => (state.galaxy === null || state.galaxy === undefined ? null : terrainAway(state.galaxy)) };`]]);
 patch('app/lib/backdrops/starfieldplus/nebula/live.ts', [['  NEBULAE_SEEN.less = now.less.dots;\n', '  NEBULAE_SEEN.less = now.less.dots;\n  (globalThis as unknown as { __clouds?: unknown }).__clouds = clouds;\n']]);
 patch('app/lib/backdrops/backdrop.worker.ts', [["      draw();\n      say({ type: 'drawn'", "      draw();\n      performance.mark('PICTURE');\n      say({ type: 'drawn'"]]);
-if (mode === 'heap') {
+if (mode !== 'trace') {
   const t = fs.readFileSync('next.config.ts', 'utf8');
-  fs.writeFileSync('next.config.ts', /\n  experimental: \{/.test(t) ? t.replace(/\n  experimental: \{/, '\n  experimental: {\n    turbopackMinify: false,') : t.replace('const nextConfig: NextConfig = {', 'const nextConfig: NextConfig = {\n  experimental: { turbopackMinify: false },'));
+  fs.writeFileSync('next.config.ts', /\n  experimental: \{/.test(t) ? t.replace(/\n  experimental: \{/, '\n  experimental: {\n    turbopackMinify: false,\n    turbopackScopeHoisting: false,') : t.replace('const nextConfig: NextConfig = {', 'const nextConfig: NextConfig = {\n  experimental: { turbopackMinify: false, turbopackScopeHoisting: false },'));
 }
 const env = { NEXT_FONT_GOOGLE_MOCKED_RESPONSES: path.resolve('Temp/google-fonts.cjs'), ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
 for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${one}_DATA_SOURCE`] = 'mock';
@@ -141,6 +143,71 @@ async function trace() {
   fs.mkdirSync('Temp/shots', { recursive: true }); fs.writeFileSync('Temp/shots/rubbish-trace.json', JSON.stringify({ total, rows }, null, 1));
 }
 
+/* ---- what holds them ---- */
+/** Where a function of ours stands: by its name, in the sky's own files. */
+const WHERE = new Map();
+(function walk(dir) { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const file = path.join(dir, e.name); if (e.isDirectory()) walk(file); else if (/\.ts$/.test(e.name)) for (const [, a, b] of fs.readFileSync(file, 'utf8').matchAll(/(?:function\*?\s+(\w+)\s*[(<]|(?:const|let)\s+(\w+)\s*(?::[^=\n]+)?=\s*(?:function|\([^\n]*=>|\w+\s*=>))/g)) { const k = a ?? b, at = file.replace(/\\/g, '/').replace('app/lib/backdrops/', ''); if (!WHERE.has(k)) WHERE.set(k, new Set()); WHERE.get(k).add(at); } } })('app/lib/backdrops');
+const placed = (name) => { const at = WHERE.get(name) ?? WHERE.get(name.replace(/\d+$/, '')); return at === undefined ? name : `${name} (${[...at].slice(0, 2).join(' | ')}${at.size > 2 ? ' ...' : ''})`; };
+/** The samples of one thread: [time in us, the way down to the running function]. */
+function samplesOf(events, pid, tid) {
+  const begun = events.filter((e) => e.name === 'Profile' && e.pid === pid && e.tid === tid);
+  const out = [];
+  for (const p of begun) {
+    const nodes = new Map(); let at = p.args.data.startTime;
+    for (const c of events.filter((e) => e.name === 'ProfileChunk' && e.pid === pid && e.id === p.id).sort((a, b) => a.ts - b.ts)) {
+      const { cpuProfile = {}, timeDeltas = [] } = c.args.data;
+      for (const n of cpuProfile.nodes ?? []) nodes.set(n.id, { name: n.callFrame.functionName || '(no name)', up: n.parent ?? null });
+      (cpuProfile.samples ?? []).forEach((id, k) => { at += timeDeltas[k] ?? 0; out.push([at, id]); });
+    }
+    const ways = new Map(), way = (id) => { if (ways.has(id)) return ways.get(id); const n = nodes.get(id); const w = n === undefined ? [] : [...(n.up === null ? [] : way(n.up)), n.name]; ways.set(id, w); return w; };
+    for (const s of out) if (typeof s[1] === 'number') s[1] = way(s[1]);
+  }
+  return out.sort((a, b) => a[0] - b[0]);
+}
+async function why() {
+  const causes = new Map(), all = { n: 0, long: 0, gc: 0, wait: 0, ms: 0 };
+  for (let round = 0; round < Number(opt.rounds ?? 3); round += 1) for (const [name, [way, act]] of Object.entries(STAGES)) {
+    if (opt.only && !name.includes(opt.only)) continue;
+    const browser = await launch();
+    try {
+      const p = await open(browser);
+      await way(p);
+      await browser.startTracing(p.page, { categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline', 'v8', 'disabled-by-default-v8.cpu_profiler', 'disabled-by-default-v8.compile', 'blink.user_timing', 'toplevel'] });
+      await act(p);
+      const buffer = await browser.stopTracing(), events = JSON.parse(buffer.toString()).traceEvents, sky = read(buffer).reduce((a, t) => (t.marks.length > (a?.marks.length ?? 0) ? t : a), null);
+      console.log(`\n== ${name}, round ${round + 1} -> ${JSON.stringify(await p.see())}${p.errors.length ? ` ERRORS ${p.errors.slice(0, 2)}` : ''}`);
+      if (sky === null) { console.log('  no picture in the trace'); process.exitCode = 1; continue; }
+      const [pid, tid] = sky.k.split('/').map(Number), samples = samplesOf(events, pid, tid), builds = events.filter((e) => e.pid === pid && e.tid === tid && e.ph === 'X' && /^V8\.(?!GC)|^v8\.compile/.test(e.name) && !/background|concurrent/i.test(e.name)).map((e) => [e.ts, e.ts + (e.dur ?? 0)]);
+      const ranges = sky.clears.map((c) => [c.from, c.to]), held = (list, a, b) => union(list.filter(([x, y]) => y > a && x < b).map(([x, y]) => [Math.max(x, a), Math.min(y, b)])) / 1000;
+      const pics = sky.marks.map((at) => sky.tasks.filter((e) => e.ts <= at && e.ts + e.dur >= at).sort((a, b) => b.dur - a.dur)[0]).filter(Boolean).map((t) => ({ from: t.ts, to: t.ts + t.dur, ms: t.dur / 1000, own: t.tdur === undefined ? null : t.tdur / 1000, gc: held(ranges, t.ts, t.ts + t.dur), jit: held(builds, t.ts, t.ts + t.dur), of: new Map(), self: new Map(), n: 0, ways: [] }));
+      let k = 0;
+      for (const [at, w] of samples) { while (k < pics.length && pics[k].to < at) k += 1; const q = pics[k]; if (q === undefined || at < q.from) continue; q.n += 1; q.ways.push(w); for (const one of new Set(w)) q.of.set(one, (q.of.get(one) ?? 0) + 1); const last = w.at(-1); q.self.set(last, (q.self.get(last) ?? 0) + 1); }
+      const long = pics.filter((q) => q.ms > LONG && q.n > 5), short = pics.filter((q) => q.ms <= LONG && q.n > 0), mean = (list, f) => (list.length === 0 ? 0 : list.reduce((s, q) => s + f(q), 0) / list.length);
+      const waits = long.filter((q) => q.own !== null).map((q) => q.ms - q.own);
+      Object.assign(all, { n: all.n + pics.length, long: all.long + long.length, gc: all.gc + long.reduce((s, q) => s + q.gc, 0), wait: all.wait + waits.reduce((a, b) => a + b, 0), ms: all.ms + long.reduce((s, q) => s + q.ms, 0), jit: (all.jit ?? 0) + long.reduce((s, q) => s + q.jit, 0) });
+      console.log(`  ${pics.length} pictures, middle ${mid(pics.map((q) => q.ms)).toFixed(1)} ms; over ${LONG}: ${long.length}, ${mean(long, (q) => q.ms).toFixed(1)} ms each, of it waiting for a processor ${waits.length ? (waits.reduce((a, b) => a + b, 0) / waits.length).toFixed(1) : '?'}, clearing ${mean(long, (q) => q.gc).toFixed(1)}, getting code ready ${mean(long, (q) => q.jit).toFixed(1)}; samples ${samples.length}`);
+      if (long.length === 0) continue;
+      // What the long ones have more of, by the time a function and all it calls take (ms a picture).
+      const per = (q, one) => ((q.of.get(one) ?? 0) / q.n) * q.ms, names = new Set(long.flatMap((q) => [...q.of.keys()]));
+      const more = [...names].map((one) => [one, mean(long, (q) => per(q, one)), mean(short, (q) => per(q, one))]).sort((a, b) => b[1] - b[2] - (a[1] - a[2]));
+      console.log(`  more in the long ones (ms a picture, long / others): ${more.filter(([one]) => !/^\((root|program)\)$/.test(one)).slice(0, 14).map(([one, a, b]) => `${placed(one)} ${a.toFixed(1)}/${b.toFixed(1)}`).join(';  ')}`);
+      const selves = new Set(long.flatMap((q) => [...q.self.keys()])), own = (q, one) => ((q.self.get(one) ?? 0) / q.n) * q.ms;
+      console.log(`  itself running (long / others): ${[...selves].map((one) => [one, mean(long, (q) => own(q, one)), mean(short, (q) => own(q, one))]).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([one, a, b]) => `${placed(one)} ${a.toFixed(1)}/${b.toFixed(1)}`).join(';  ')}`);
+      // Each long one's cause: down the way that holds half of it or more, to the last function that does.
+      for (const q of long) {
+        let ways = q.ways, depth = 0, cause = '(spread)', trail = [];
+        for (;;) { const c = new Map(); for (const w of ways) if (w[depth] !== undefined) c.set(w[depth], (c.get(w[depth]) ?? 0) + 1); const [one, much] = [...c].sort((a, b) => b[1] - a[1])[0] ?? [null, 0]; if (one === null || much < q.n / 2) break; cause = one; trail.push(one); ways = ways.filter((w) => w[depth] === one); depth += 1; }
+        const next = new Map(); for (const w of ways) next.set(w[depth] ?? '(itself)', (next.get(w[depth] ?? '(itself)') ?? 0) + 1);
+        q.cause = cause; q.trail = trail.slice(-3).join(' > '); q.next = [...next].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([one, n]) => `${one} ${Math.round((100 * n) / q.n)}%`).join(', ');
+        const key = `${name} | ${cause}`, c = causes.get(key) ?? { n: 0, ms: 0, most: 0, gc: 0, wait: 0, next: q.next }; c.n += 1; c.ms += q.ms; if (q.ms > c.most) { c.most = q.ms; c.next = q.next; } c.gc += q.gc; c.wait += q.own === null ? 0 : q.ms - q.own; causes.set(key, c);
+      }
+      for (const q of [...long].sort((a, b) => b.ms - a.ms).slice(0, 5)) console.log(`  ${q.ms.toFixed(0)} ms (waiting ${q.own === null ? '?' : (q.ms - q.own).toFixed(0)}, clearing ${q.gc.toFixed(1)}, code ${q.jit.toFixed(1)}): ${q.trail} [${q.next}]`);
+    } catch (e) { console.log(`\n== ${name}, round ${round + 1}: RED ${String(e.stack).slice(0, 500)}`); process.exitCode = 1; } finally { await browser.close(); }
+  }
+  console.log(`\nALL: ${all.n} pictures, over ${LONG} ms ${all.long}; of their time clearing ${((100 * all.gc) / Math.max(1, all.ms)).toFixed(1)}%, waiting for a processor ${((100 * all.wait) / Math.max(1, all.ms)).toFixed(1)}%, getting code ready ${((100 * (all.jit ?? 0)) / Math.max(1, all.ms)).toFixed(1)}%\nCAUSES (the last function that holds half the picture; how often, ms in the middle, the longest, waiting, clearing; what it does then)`);
+  for (const [key, c] of [...causes].sort((a, b) => b[1].ms - a[1].ms).slice(0, 40)) console.log(`${String(c.n).padStart(4)} x ${(c.ms / c.n).toFixed(0).padStart(4)} ms, longest ${c.most.toFixed(0).padStart(4)}, waiting ${(c.wait / c.n).toFixed(0).padStart(3)}, clearing ${(c.gc / c.n).toFixed(1).padStart(4)}  ${key.split(' | ')[0].padEnd(20)} ${placed(key.split(' | ')[1])}  [${c.next}]`);
+}
+
 /* ---- who makes it ---- */
 async function debuggerOf() {
   const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${DEBUG}/json/version`)).json(), ws = new WebSocket(webSocketDebuggerUrl), waits = new Map(), attached = [];
@@ -198,7 +265,7 @@ async function heap() {
 
 (async () => {
   for (let n = 0; n < 60; n += 1) { if (await fetch(`http://localhost:${PORT}/forum`).then((r) => r.ok, () => false)) break; await sleep(1000); }
-  await (mode === 'heap' ? heap() : trace());
+  await (mode === 'heap' ? heap() : mode === 'why' ? why() : trace());
   site.kill();
   process.exit(process.exitCode ?? 0);
 })().catch((e) => { site.kill(); console.log('RED ' + e.stack); process.exit(1); });
