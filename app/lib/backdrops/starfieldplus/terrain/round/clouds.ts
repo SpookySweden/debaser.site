@@ -6,7 +6,7 @@
  */
 import type { cloudAt, Weather } from '../globe';
 import { makeNoise, snoise, type Noise } from '../noise';
-import { COARSER, HALVES, HEAP, MAP, MOST, ROUND_IN, cloudF, cloudV, coarserF, topsF } from './cloud-words';
+import { COARSER, HALVES, HEAP, LUMP, MAP, MOST, ROUND_IN, THINS, cloudF, cloudV, coarserF, topsF } from './cloud-words';
 import { CORE, EDGE, FACES, RADIUS, SIDE, dot, type Eye, type Three } from './squares';
 
 /** The climate as it stands (climate.ts, a step of it), the world's own pattern (`detailOf`), its sun's longitude and how far the pattern has drifted. */
@@ -18,10 +18,8 @@ export type Job = { layer: number; middle: Three; sky: Sky; seed: number; broad:
 /** m (how much cloud: over a half the climate says cloud), floor and thickness (metres), four numbers a place; the highest top and lowest floor of all. */
 export type CloudMap = { layer: number; middle: Three; e: Three; n: Three; map: Float32Array; top: number; floor: number; any: boolean };
 
-/** Samples a side of the lumps' picture. */
-export const LUMP = 128;
 /** How thick a cloud may grow, and how much more a storm lets it (metres). Of this a place takes a quarter to all, by how much cloud there is. */
-const THICK = 2400, STORMY = 6400;
+const THICK = 2900, STORMY = 6400;
 /** Over broad land higher than this no floor goes up with it: the air is too thin to carry a cloud up there (chosen). */
 const HIGHEST = 5000;
 /**
@@ -31,11 +29,11 @@ const HIGHEST = 5000;
 const A_DEGREE = 125, HOLDS_MORE = 0.065, LEAST = 700;
 export const floorOver = (heat: number, wet: number): number => { const full = Math.min(1, Math.max(0.05, wet / (0.3 * Math.exp(2 * (heat - 0.5))))); return Math.max(LEAST, (A_DEGREE * -Math.log(full)) / HOLDS_MORE); };
 /** How much cloud out of how far into one the climate says a place is: a half at its edge, none well out of it, and never a whole lid. */
-export const muchOf = (c: number): number => (c <= 0 ? Math.max(0, 0.5 + 1.7 * c) : 0.5 + 0.08 * (1 - Math.exp(-c / 0.08)));
+export const muchOf = (c: number): number => (c <= 0 ? Math.max(0, 0.5 + 2.8 * c) : 0.5 + 0.13 * (1 - Math.exp(-c / 0.046)));
 /** (Under this no lump is high enough to be cloud.) */
 export const NONE = 1 - MOST;
 /** How high a cloud reaches, as a share of `thick`: the words' own sum turned round. */
-export const reachOf = (m: number): number => { const over = MOST - (1 - m); return over <= 0 ? 0 : Math.min(1, (0.25 + (over / 0.42) ** (2 / 3)) * (0.25 + 0.75 * Math.min(1, m * 1.25))); };
+export const reachOf = (m: number): number => { const over = MOST - (1 - m); return over <= 0 ? 0 : Math.min(1, (0.25 + (over / THINS) ** (2 / 3)) * (0.25 + 0.75 * Math.min(1, m * 1.25))); };
 
 /** Round the world's axis with the wind: a place as it is now, into the clouds' own air (`by`: 2 pi drift), and back (-by). */
 export const turned = (v: ArrayLike<number>, by: number): Three => { const c = Math.cos(by), s = Math.sin(by); return [v[0] * c - v[2] * s, v[1], v[0] * s + v[2] * c]; };
@@ -54,8 +52,8 @@ function gridAt(g: Weather, a: ArrayLike<number>, x: number, y: number, z: numbe
   const row = Math.min(g.rows - 1, Math.max(0, (Math.PI / 2 - Math.asin(Math.min(1, Math.max(-1, y)))) * (g.rows / Math.PI) - 0.5)); let col = (Math.atan2(z, x) - sunLon + g.sunAt) * (g.cols / (Math.PI * 2)) - 0.5; col -= Math.floor(col / g.cols) * g.cols; if (col >= g.cols) col = 0;
   const r = Math.floor(row), q = Math.min(g.rows - 1, r + 1), c = Math.floor(col), d = (c + 1) % g.cols, u = col - c, v = row - r; return (a[r * g.cols + c] * (1 - u) + a[r * g.cols + d] * u) * (1 - v) + (a[q * g.cols + c] * (1 - u) + a[q * g.cols + d] * u) * v;
 }
-/** Clouds stand in groups: two sizes of them (metres), and how much each adds or takes. Only where a map has some samples to one. */
-const GROUPS = [[23_000, 0.1], [11_000, 0.08]] as const, noises = new Map<number, Noise>();
+/** Clouds stand in groups: three sizes of them (metres), and how much each adds or takes. Only where a map has some samples to one. */
+const GROUPS = [[52_000, 0.13], [23_000, 0.1], [11_000, 0.06]] as const, noises = new Map<number, Noise>();
 /** What the climate says at a place of the clouds' own air. Out: m, floor, thick. */
 export function skyAt(told: typeof cloudAt, job: Pick<Job, 'sky' | 'seed' | 'broad'>, x: number, y: number, z: number, sample: number, out: Float32Array | number[], o = 0): void {
   const { sky, broad } = job, p = turned([x, y, z], -windOf(sky.drift)), c = told(sky.grid, sky.detail, p[0], p[1], p[2], sky.sunLon, sky.drift); let m = muchOf(c);
@@ -95,7 +93,7 @@ export class Clouds {
   private card: { gl: WebGL2RenderingContext; look: Program; tops: Program; coarser: Program; frame: WebGLFramebuffer; map: WebGLTexture; roof: WebGLTexture; lump: WebGLTexture; none: WebGLVertexArrayObject } | null = null;
   private numbers = { e: new Float32Array(12), n: new Float32Array(12), from: new Float32Array(8), half: new Float32Array(4), eye: new Float32Array(3), lump: new Float32Array(3), turn: new Float32Array(9), how: new Float32Array(4), shell: new Float32Array(2) };
   /** How many looks a cell near the deck and from high up; the most cloud there may be told (0: none is drawn). */
-  knobs = { near: 24, far: 12, fine: 0.02 };
+  knobs = { near: 24, far: 16, fine: 0.02 };
   /** `helper` makes a map somewhere else and hands it back when it is whole. */
   constructor(readonly seed: number, readonly broad: Broad, private readonly helper: (job: Job) => Promise<CloudMap>, private readonly picture: Uint8Array) {}
   lost(): void { this.card = null; }
@@ -130,7 +128,7 @@ export class Clouds {
       const at: Program['at'] = {}, many = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number; for (let k = 0; k < (many || 0); k += 1) { const u = gl.getActiveUniform(p, k); if (u !== null) at[u.name.replace('[0]', '')] = gl.getUniformLocation(p, u.name); } return { p, at };
     };
     gl.activeTexture(gl.TEXTURE4); const layers = (format: number, levels: number, min: number, filter: number): WebGLTexture => { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levels, format, MAP, MAP, HALVES.length); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, filter); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.CLAMP_TO_EDGE); return t; };
-    const map = layers(gl.RGBA16F, 1, gl.LINEAR, gl.LINEAR), roof = layers(gl.RG16F, COARSER + 1, gl.NEAREST_MIPMAP_NEAREST, gl.NEAREST), aside = gl.createTexture() as WebGLTexture, frame = gl.createFramebuffer() as WebGLFramebuffer, lump = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.bindTexture(gl.TEXTURE_2D, aside); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, MAP, MAP); gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, aside, 0); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.bindTexture(gl.TEXTURE_3D, lump); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texStorage3D(gl.TEXTURE_3D, 1, gl.RGBA8, LUMP, LUMP, LUMP); gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, LUMP, LUMP, LUMP, gl.RGBA, gl.UNSIGNED_BYTE, this.picture); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_3D, k, gl.LINEAR); gl.bindTexture(gl.TEXTURE_3D, null); gl.activeTexture(gl.TEXTURE0);
+    const map = layers(gl.RGBA16F, 1, gl.LINEAR, gl.LINEAR), roof = layers(gl.RG16F, COARSER + 1, gl.NEAREST_MIPMAP_NEAREST, gl.NEAREST), aside = gl.createTexture() as WebGLTexture, frame = gl.createFramebuffer() as WebGLFramebuffer, lump = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.bindTexture(gl.TEXTURE_2D, aside); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, MAP, MAP); gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, aside, 0); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.bindTexture(gl.TEXTURE_3D, lump); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texStorage3D(gl.TEXTURE_3D, 4, gl.RGBA8, LUMP, LUMP, LUMP); gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, LUMP, LUMP, LUMP, gl.RGBA, gl.UNSIGNED_BYTE, this.picture); gl.generateMipmap(gl.TEXTURE_3D); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.bindTexture(gl.TEXTURE_3D, null); gl.activeTexture(gl.TEXTURE0);
     this.card = { gl, look: program(cloudF), tops: program(topsF), coarser: program(coarserF), frame, map, roof, lump, none: gl.createVertexArray() as WebGLVertexArrayObject }; for (const m of this.maps) if (m !== null) this.put(this.card, m); return this.card;
   }
   /** What a program that looks clouds up must be told (cloud-words.ts CLOUD_BODY): the clouds' own program, and the land's for its shade. */
@@ -143,7 +141,7 @@ export class Clouds {
   }
   /** The clouds into what is bound, with their depth, before the land: what they hide is then never worked out. */
   draw(gl: WebGL2RenderingContext, eye: Eye, look: Lit, lens: readonly [number, number]): void {
-    if (!this.any) return; const c = this.start(gl), { p, at } = c.look, up = eye.up ?? Math.sqrt(dot(eye.at, eye.at)) - RADIUS, t = Math.min(1, Math.max(0, (up - 5000) / 3000)), { right: R, down: D, ahead: H } = eye;
+    if (!this.any) return; const c = this.start(gl), { p, at } = c.look, up = eye.up ?? Math.sqrt(dot(eye.at, eye.at)) - RADIUS, t = Math.min(1, Math.max(0, (up - 8000) / 6000)), { right: R, down: D, ahead: H } = eye;
     gl.useProgram(p); gl.bindVertexArray(c.none); this.hand(gl, at, eye); gl.uniform1f(at.uFine, this.knobs.fine); gl.uniform1i(at.uLooks, Math.round(this.knobs.near + (this.knobs.far - this.knobs.near) * t));
     gl.uniform4f(at.uSee, (eye.w * eye.cell) / 2, (eye.h * eye.cell) / 2, lens[0], lens[1]); gl.uniformMatrix3fv(at.uWay, false, [R[0], R[1], R[2], D[0], D[1], D[2], H[0], H[1], H[2]]); gl.uniform3fv(at.uSun, look.sun); gl.uniform3fv(at.uCloud, look.cloud); gl.uniform3fv(at.uThere, look.there); gl.uniform3fv(at.uRound, look.round); gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);
     gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); this.clear(gl);
