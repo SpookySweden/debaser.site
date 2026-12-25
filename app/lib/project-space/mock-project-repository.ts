@@ -81,13 +81,18 @@ const refuse = (why = 'YOU CAN\'T DO THAT HERE.') => new Error(why);
 const now = () => new Date().toISOString();
 
 /** A project this reader may open, with what they are to it: what the browser-only chat asks (`project-chat/`). */
-export function mockProjectFor(viewer: ProjectViewer | null, projectId: string): { project: Project; role: ProjectRole | null } | null {
+export function mockProjectFor(viewer: ProjectViewer | null, projectId: string): { project: Project; role: ProjectRole | null; person: ProjectPerson | null } | null {
   const store = read();
   const project = store.projects.find((row) => row.id === projectId);
   if (project === undefined) return null;
   const person = viewer === null ? null : (store.people.find((row) => row.projectId === projectId && row.personId === viewer.id) ?? null);
   const role = roleFor(project, person, viewer?.id ?? null);
-  return canRead(project, role, viewer) ? { project, role } : null;
+  return canRead(project, role, viewer) ? { project, role, person } : null;
+}
+
+/** Whether a project is there at all, whoever asks: a deleted one's documents go home (`lib/docs`). */
+export function mockProjectExists(projectId: string): boolean {
+  return read().projects.some((row) => row.id === projectId);
 }
 
 export function createMockProjectRepository(viewer: ProjectViewer | null): ProjectRepository {

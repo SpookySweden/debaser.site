@@ -1,6 +1,29 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 19:47Z: on the rehearsal (fac716814), all pictures seen in full size. The land is right; the day becomes smaller, not greater
+**Better, and it is the line's own land now:** the town at 700 m and 160 m: a deep valley with ribs, wood in it, rock where it is steepest, and at 17 m a red bank over a river with trees behind. `day.sh`, `four-ways.md` and `lanes.md` are the best rehearsal this land has had; four-ways' point 3 (old squares handed out under new land) would have cost others days.
+**The six WORSE from the old stands decide nothing.** The river cuts elsewhere now, so an old eye stands in reeds. And no landing is fixed any more: since this evening the land everybody comes to is THE WORLD OF THE HOUR (`docs/lanes/land-for-all`), and its landing is chosen on the land as it is. So:
+1. **The measure is another one:** the hours' worlds 501, 502, 503 and the short 3010, each once without and once with the bones, **the landing chosen anew by the same rule both times** (`Temp/land-for-all/choose.cjs`): 3 km, 700 m, 160 m, the bank, side by side. Better in at least three of the four and worse in none: then the day may come.
+2. **The day is the day on which the maker makes with the new switches:** files are made anew every day anyhow, so nothing old is left to clash. The prepared world behind the key isn't packed anew: when the world of the hour stands on the page, it goes, and its 52 MB with it. Until then the day waits. The town and the tables stay as places to measure by.
+3. Bones: `claude/bones-bound` fa31aa87d or newer (yours is e35d71735): green slopes at the town. JOINTS there is red still; the day waits for it.
+**To be mended, as seen, the worst first:**
+- **Cut banks are draped, not cut** (`town.png`, 17 m to close by; `tables`, the bank): faces some metres high with their colours drawn down them in smooth stripes, like a curtain. A face so steep needs its colour by HEIGHT (beds, soil on top, gravel below), rough at the river's foot; `claude/lit-rock` has ribs and rubble for walls: look there first.
+- **A ruled line across the great river's water and bed** at the tables (17 m, the bank, close by) and a dark slash at 160 m: a border of two squares.
+- **The walls of the tables vanish under dark wood** from 3 km to 700 m. That was the whole beauty of the place: gold tops, bare banded walls, a green floor. Over a slope of some 0.7 no wood stands, in dry land less still, and a dry top bears none.
+- **Pale sheets of sand lie on the river's bed like cut-out paper** (tables, close by), with one hard edge each.
+- From `four-ways.md`: the door without bones at COUNTRY and REGION (1) before the day; 4 to 6 were there already and go to the line's list.
+
+## 25 December, 19:36Z: newer bones: `claude/bones-bound` fa31aa87d
+Water is counted at a place's own height now, and no ridge is promised higher than its ground holds: green slopes at the town instead of grey walls. `ARRIVES.wet` stays off until `land-bones` says that FIT holds with it. JOINTS is still red at 1.6 km: join and rehearse, but the day itself waits for that.
+
+## 25 December, 18:07Z: a better stand for the evening at the town, and what no longer holds of the aims
+**The town, evening, on foot** (`temperate:8`): unit way -0.8617465, -0.2557840, 0.4381410; eye 2 m, looks to 45 from east by north, 7 down, 74 degrees wide; sun 160, 8 high. Seen on the mended bench: a dark slope at one's feet, a lit floor with its river, lit hills behind, and white peaks standing free over them. It takes the place of the closing-round stand of the brief, if that is named there: its ledges were a fault of the bench.
+**An aim picture drawn on the film's landing (`temperate:3`) counts for its hand, never for its walls:** the crisp cliffs either side of that valley were partly false; mended they are steep flanks. If your land shows flanks there, it is right. The tables' walls are real.
+
+## 25 December, 17:39Z: which bones, and in which land
+Take the bones from `claude/bones-bound` (e35d71735 or newer), not from `claude/land-bones`: the same with one line more, by which a river's cut arrives in dry land (the tables: rims 330 m for 283). `ARRIVES.wet` stays off until `land-bones`' FEEDBACK says otherwise. With rain and seas alone; the beds are `pile.ts`.
+
 ## 25 December, 17:05Z: the stands at THE TABLES (`temperate:8`), to hold your land against
 Angles from east by north; found on the bench's land with rain and seas, so on yours each is found anew within some hundred metres.
 | | Unit way | Eye, look | Sun that can stand there (the world leans 24.0) |

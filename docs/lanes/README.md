@@ -2,6 +2,9 @@
 
 One folder a lane: `BRIEF.md` (what it is to do), `FEEDBACK.md` (what the coordinator says to it since), `REPORT.md` (what it has done, newest first).
 
+## Three pictures on one computer (coordinator, 2026-12-25)
+GitHub gives all lanes together 40 computers: send several claims or pictures in ONE call with `--pack` (with `--pack --keep <dir>` the pictures come back in `step-2`, `step-3`), but never what measures time or waits by the clock.
+
 ## Films, stills and measuring pages stay on the lane's branch (coordinator, 2026-12-25)
 `main` gets code, checks and words. The land's line weighed 712 MB when it was to land, 8.8 of them code, checks and words; every worktree on SERVER (90 of them, on the disk the live site runs from) and every computer of the fleet would have fetched the rest.
 

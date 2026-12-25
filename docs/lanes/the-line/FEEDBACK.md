@@ -1,5 +1,48 @@
 # Feedback
 
+## 19:35Z: the cure below is CONFIRMED by a count on the real hills: build it (point 1)
+Counted on e44bbe57c: pieces in use at the most, those seen only from 0.85 D outward, and what is left. A piece that something finer still lies on isn't counted as saved.
+| | in use, most (mean) | only from 0.85 D out | left at the most |
+|---|---|---|---|
+| turning | 378 (345) | 90 (75) | 290 |
+| walking | 350 (325) | 85 (75) | 270 |
+| **falling from 4 km** | 358 (226) | 84 (51) | **352** |
+| from 160 m, turning | 254 (217) | 60 (46) | 197 |
+
+**`LAYERS`: 360, not 320.** The fall needs 352 in single pictures; with 320 some would come late just there. Each piece costs the small chip 1.2 MB in truth, so 40 fewer are some 50 MB. Whoever wants 320 first finds out which pictures of the fall ask for so many (is the depth of a place already passed still held?), and shows the fall without a late piece.
+Still to be seen side by side before it goes in: 160 m, 17 m, the bank.
+
+## 19:15Z: TURNING, measured: it is both, half and half. THE FIRST CURE, before anybody joins: don't make what nobody sees
+Turning 18.8 ms, standing up the river 12.9: **3.0 are making** (ground 2.2, shadows 0.6; every lap anew, for up to 377 pieces are wanted at once and there is room for 400), **2.7 are the dearer directions.** More room is no way out: the memory is over already.
+**Where the pieces go, read in the code:** a square is wanted from `D = wide / (16 x 7 x cell)` on (`splitAt`), and only then does its skin fade in over the parent's: `vHow.x = 1 - smoothstep(0.55, 0.96, far / D)` (`words.ts`). So at 0.96 D it shows nothing, at 0.9 D 6 in 100, at 0.85 D 18, half at 0.75 D. But most squares lie in just that outer ring. Counted on flat ground (hills not reckoned): **of the skins in sight 29 in 100 show less than half of themselves, 7 in 100 nothing at all.**
+1. **Ask for a square from 0.85 D on, and let it fade in from 0.85 to 0.5** (today 0.96 to 0.55); the shape's `rise` (0.72 to 0.96) the same way, to 0.85. By my count **a fifth fewer pieces** in the picture as in what is asked for past its edge: some 300 instead of 377, so a hundred stay behind one's back instead of twenty. That takes off making, memory AND the reading of two skins at once in that ring. What it costs: a square comes some 12 in 100 nearer than today, so the land there is that much softer. **Two or three stands side by side in full size (160 m, 17 m, the bank) for the one who guards the views, before it goes in.**
+2. **Then `LAYERS` from 400 to 360, not 320** (corrected 19:35Z, see the entry above). A piece weighs some 440 KB on the card (three skins 267, heights 72, rivers 68, cuts 34), 173 MB for 400: 35 less, and by the timer's count the chip takes some three times that.
+3. **Rivers and cuts only for squares that have any:** a third of `rivers` and `cuts` lies empty beside squares without water. A list of its own, some 160 layers, and one empty layer for all the others: some 24 MB.
+4. **Past the edge one turns to** (`LEAD`, up to 0.7 radians) ask for the whole depth only in the first 0.3, farther out for the parent alone.
+5. A question, not a cure: `bake` draws a skin into sheets of its own and copies it over in ten pieces (`copyTexSubImage3D`). Is there a reason not to draw into the layer itself? If not, that is time won for each.
+One push for 1, please time (turning and the fall); then the others one by one. **The dearest directions** (105 to 120 degrees: 232,000 faces of leaves, small things 9.4 ms; 270 to 285: the meadow itself, 10 ms) stay at 16 to 17 even so: that is the crowns' work and the country's. **So `over-the-crowns` moves up, right behind the country and before `lit-rock`,** and both are timed at 105 and at 270 degrees too.
+
+## 18:09Z: TURNING: two possible causes, not one. Build no cure before the timer has told them apart
+The standing view looks up the river, a cheap direction; into the wood the near things alone were 6 ms dearer this afternoon. So turning may be dear because it sees the wood, and not because anything is made. The timer has a run for it: four laps, the later ones over squares already there, then 24 directions standing still. It waits for the chip.
+- **If it is the MAKING** (first lap dearer than the later ones): the cure is in what is made or laid on the card for new squares, as said below.
+- **If it is the DIRECTION** (the later laps as dear, single directions of the 24 far over the rest): then standing into the wood is over 16 too, and the cure is fewer leaves in `near.ts`: far trees as crowns (`over-the-crowns` takes them off it), the grown ones by their number. **In that case the crowns move up right behind the country,** before `lit-rock`, and are timed from the dearest direction, not up the river.
+**In either case the dearest of the 24 directions is worth a row of its own from now on:** nobody stands on a bank and looks only up the river.
+
+## 18:04Z: THE LINE IS OPEN AGAIN, by one door
+e44bbe57c on the small chip: standing 12.1, walking 12.7, **turning 18.9**, falling 13.8, from 160 m 12.7, from 4 km 4.5 ms. Five of six are under 16. Good work, and so is `claude/the-line-waiting` 37fb29a34 (17:49Z): just what was needed next.
+**The door:** ONE joining at a time, as a push of its own, "please time" in its subject. **After each the timer takes turning and the fall, against the row before.** What makes turning dearer by more than 0.3 ms (the clock's own doubt is 0.2), or brings any other view over 16, goes out again or stays in switched off, and waits outside for its cure. The next comes in only when the last one's two numbers are there. The great shadow stays off until all six are under 16 WITH it.
+**In this order:**
+1. **What makes turning cheaper,** whenever it is there; it goes before everybody. Where to look, from the timer's own rows: turning was 12.7 before the land's record came in (c2fcecb64) and 18.4 right after (715a4ea52): 5.7 more, where standing got 3.1 more. (CORRECTED 18:09Z: the cures did reach turning, 20.3 to 18.8 in turns on one push; and part of the difference is the direction, see the entry above.) My guess, not measured: something the record brought is paid only while one turns: what is made or laid on the card for squares that come into sight (its sheets, their coarser steps), or edges at the picture's rim. The timer is asked to split it.
+2. **`things-anywhere`** 30d812a07: it is in already; take its last commits (no clash) and **switch it on** where one lands without a packed list. The world of the hour needs it. On the chip it should cost nothing new, for the pool is the same; a hand keeps its packed lists until the two are joined.
+3. **`the-line-waiting`: the country 16,** if its number with `COUNTRY_ON` true against false holds the door's rule. It may win time.
+4. **`lit-rock`** 21684d8dc, then 5. **`over-the-crowns`** 4ac8df3ad with `CLOSED` off. **Both were built on the country (its 10th push) and can't come in before it:** 8 and 12 clashes against the line today. Their lanes take `the-line-waiting` in first; if the country has to wait, they wait with it.
+6. **`weather-way`** 890bccb52 last (2 clashes): by its own reckoning 5 ms from 8 km and 7 from 15 where 3 are allowed. It is timed on its own branch meanwhile and comes when it is under.
+**Beside the order,** for they touch none of the six views: `world-afar` 3892537c1 (no clash) as soon as its read-back is timed. The bones have a day of their own.
+What comes into the line isn't on for the visitor: country, crowns and clouds go to `main` only after the owner has seen each.
+
+## 17:48Z: `claude/the-line-waiting` is worth keeping fresh: it spares everybody nine clashes
+`claude/country` 98fa0eee1 (the 16th, with a switch of its own) goes into it without a clash; it lacks some 60 of the line's commits (seven files clash: `call-up.ts`, `near.ts`, `round.ts`, `shade.ts`, `squares.ts`, `fly-the-land-on.ts`, `stage.cjs`). When the line rests for its times, bring both in there. Nothing of it goes into the line before the country's own price is known.
+
 ## 16:54Z: the owner has said "switch on"; what that asks of the line
 `docs/lanes/the-line/ORDER.md` begins with it. For you, before anything else that waits:
 1. **`claude/things-anywhere` (b9c0c6ee5) into the line, alone,** without the country and the bones it stands with on `claude/the-line-waiting`: `docs/lanes/land-for-all` needs it, for on any other world but the prepared one the ground close by is bare without it. Timed like every join.
@@ -249,3 +292,9 @@ On the land as it is on main (from f19615870) the check drew: WALKING 51 skins, 
 
 # 16:55Z: THE LINE IS STILL CLOSED. things-anywhere (3903a8742) came too early
 Nobody has opened it: all six views under 16 ms on the small chip first (a2079d1fc has no table yet), then one join a push, each timed before the next. Put things-anywhere behind its switch, off, as it stands, or take the join back by a commit; whichever leaves the picture and the time of a2079d1fc. Its turn is P5 in ORDER.md.
+
+## 17:34Z: the last three checks on a2079d1fc, as far as they came
+All three ran out of time at GitHub.
+- **`check-round-ground`:** red are PLACES (from 160 m 4.5 in 100 places lie over half a cell off) and STILL (from 4 km single cells of the bare land change by up to 123 steps while one stands). GROUND, GRAIN, SQUARE and FLOWERS hold; SKYLINE, SKIRTS, BEHIND and BUDGET hold in the two of four parts I read.
+- **`check-dig`:** red are FIVE, AWAY, LOW, HELP and SUN: 94 to 96 of 100 changed cells are right in the first picture after the stroke. PIT, FALL, HEAP and HELPED hold.
+- **`check-calm-meadow`:** no result in 55 minutes.

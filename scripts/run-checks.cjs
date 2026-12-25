@@ -133,6 +133,12 @@ for (const flag of ['--names', '--skip-names']) {
   files.splice(0, files.length, ...keep);
 }
 
+// On SERVER, started by nobody but a hand: away with it (scripts/not-here.cjs). Some checks copy this file into a folder of their own without that one: there all is as it was.
+if (existsSync(join(__dirname, 'not-here.cjs'))) {
+  const away = require('./not-here.cjs').sendAway(files.map(({ name }) => name), ROOT);
+  if (away !== null) process.exit(away);
+}
+
 /**
  * A whole run starts from nothing. Compiled output left by an earlier run let checks pass against old code: two compiled
  * nothing at all and were still reading files from September until 2026-11-04. A narrowed run keeps them, to stay quick.

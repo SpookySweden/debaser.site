@@ -1,0 +1,87 @@
+# WORLDS 2: feedback, newest first
+World pasts and climate first go on as one lane, `claude/worlds-2`. What still counts of their two pages stands here; the old pages are closed.
+
+## 25 December, 19:33Z: your first sheet with both together (072c4fe11), the true test, and the clouds
+### The true test: twenty worlds turned and lit from the other side, three strangers, no word told
+| | Right, of 60 | Right and sure of it | Without the kept ones: right and sure, of 45 | Sure and wrong |
+|---|---|---|---|---|
+| yours (`known-20`) | 48 | **39** | **29** | 5 |
+| today's (`known-20-today`) | 49 | 28 | 18 | 1 |
+
+**So: known no more often, but far more surely.** Today people go by colour alone and call it a guess; with yours they say what they know it by: "starburst crater", "maroon land", "huge dark ragged basin", "packed with small craters". That is worth having, and it is honest to say what it isn't.
+**Whom they mix up, and that is your list:** 47 taken for 31 by all three (both blue with a dark floor) · 49 for 3 by all (both yellow, pocked) · 12 and 39 for each other by two (frozen, green lines) · 22 for 36 by two (blue, green land, slanting cloud).
+19, 2, 7, 17, 24 are known at once by everybody; 24, alas, because it's empty.
+
+### Better, and to be kept
+**The dead worlds are splendid now.** The hand's deep blue does what I hoped; small craters by the hundred; the mountain with its flows (`great-things`, second below) is the best single thing on any sheet so far; the gorge is read at a glance. 13, half sea and half desert, 26 with its bay, a cap on 13 above and below: new faces. The frozen ones have something to see at last. The ten points on small planets are exactly what that day needs.
+
+### WORSE, and the cause: the clouds (07a59547d)
+Look at your own `clouds-large.png`: **the upper row is right, the lower one isn't.** Above, the great storm has fine arms with gaps and bands that fray out; below, slabs. All three strangers: "brush smears", "stamped dashes". It isn't the belts (`climate.ts`): those are right and stay. In that same push seven numbers in `globe.ts` were turned toward "few broad shapes, no crumbs". Put them back, all seven:
+| | as it was, and shall be | in 07a59547d |
+|---|---|---|
+| share of each finer patch (`SMALLER`), and the first | 0.5, 0.5 | 0.38, 0.72 |
+| `RAGGED` | 0.3 | 0.12 |
+| `PARTED` | 0.3 | 0.08 |
+| `PATCHES_A_BELT` | 1.7 | 1.25 |
+| `RISING` | 0.16 | 0.05 |
+| `LIFTS` | 0.16 | 0 |
+| `cloudsGiven` | (0.2 + 0.9 root w) · e^((T - 14) / 26) | thicker everywhere |
+
+("No crumbs" was said of water on tan worlds. Of a cloud the crumbs are what makes it one.)
+**Then the next step, for the lean is still one and the same all over a half of the ball.** It comes from one shear for each latitude: whatever is drawn out by it lies parallel. Real weather has more than one maker of shape, and each has its place, by cause:
+1. **On the line, where air rises:** heaps in clusters, round, of many sizes, no streaks at all.
+2. **Where it sinks:** nearly nothing; thin flecks in rows, very small, over sea only.
+3. **In the middle latitudes: lows.** Three to seven round the ball in each half (your `far` waves have the number already), each a small whirl that winds the noise about itself as the great storm does, 0.08 to 0.2 of the radius, each with one long thin tail toward the line and a clear bay behind it. **They bring the commas and the slants, one unlike the next.** Then `LEANS` may go down to some 1.2.
+4. **The great storm:** one eye (your lower picture shows two), three or four arms, clear lanes between them from half its width outward, the ends frayed. As the upper picture has it.
+And worlds that differ in HOW MUCH: a dry one with three clouds, a wet one half shut, now and then one shut. Say for the fifty how many hundredths each has.
+
+### Others, small to large
+- **Green lines on ice (12, 39, 48) read as rivers with woods, or as map contours. Green means life,** and nothing lives there. Open water in a crack is the deep sea's own ink; a frozen one blue; brown or rust with dust. That alone parts 12 from 39.
+- **8 and 9:** "flat cut-out blotches". Dust should lie where one could guess why: a torn belt where most ice is taken, streaks in the lee of high ground; not large even spots. And the ice between wants its cracks.
+- **24, 35, 50, 5: dry worlds under air fall between the two hands.** Their rings and mountains are there, but as pale lines without light, so they look unpainted. **Whatever has no sea belongs on paper, with or without air:** the same three lights and the same shade, only softer the thicker the air. (`land-without-water` hears it too.)
+- 35's pink specks are noise. 1 is kept and stays as it is.
+- 47 needs one thing of its own on each side of its ball: two worlds of one colour are only told apart by form. Not by dealing it: look whether its list has something great that lies in no light or is too faint.
+- On the great mountain and in the great basin (`great-things`, second) the light changes along ruled lines from the middle outward, like slices of a cake. Tear them as every other border is torn.
+
+### In this order
+1. The seven numbers back; the fifty; `clouds-large` again. An hour. 2. Green out of the ice; 8 and 9. 3. No sea: on paper. 4. The four makers of cloud. 5. The slices. 6. FIFTY with the same twenty, shuffled anew, turned by another 40 degrees.
+Every sheet beside the last one, not only beside today's: this time the round before was better in one thing, and one sees that only so.
+
+## 25 December, 17:57Z: where the two stand, and what comes next
+
+### What strangers saw (three, each sheet alone, no word told)
+Asked "which would you know again, be strict", everybody names eight to ten, today's sheet included. So that question is blunt, and the hoped 25 of 50 is taken back. What tells is whom they name:
+| Kept in mind | Why | Not seen by anybody |
+|---|---|---|
+| **31** by both | a vast dark floor with a ragged shore; both want to stand on it | mountains, gorges, scarps, trenches, though the lists have many |
+| **19, 45** by both | one enormous basin; the great ringed crater | polar caps |
+| **33** by all three | the great storm: "it feels like real weather" | cracks as cracks, on most frozen worlds |
+| 17, 23, 26, 40 | the grey one; the white round; the ring of land; the web of cracks | |
+
+Said of both sheets: craters like one stamp · cloud streaks leaning the same way everywhere, most on the right · the frozen worlds 8 9 12 35 39 48 blank, "half drawn", "nothing to visit" · teal specks over the tan worlds 11 13 24, "not yet painted".
+
+### Decided
+- **Air by cause: not yet.** By cause all 263 worlds without air keep one, for the smallest planet dealt is 1.75 Earths wide. Small planets first; that touches which bodies there are and gets a day of its own. `CLIMATE_FIRST.air` stays off, its sheet stays. If the ten lines on what dealing small planets would take aren't written yet, write them (`universe.ts`: how many, how small, near which suns, who else reads a planet's size), changing nothing.
+- **The shade is the hand's own deep blue** on every world, never a darker paint of the world's colour.
+- **Who makes the line's squares for worlds without water** is a lane of its own beside you: `docs/lanes/land-without-water`. It only reads `past.ts`, `paper-dead.ts` and `paper-dead-card.ts`; these stay yours. If it asks for something here, that goes first.
+
+### In this order, a push after each
+1. **The two joined,** all switches off: nothing changed. Then everything on together (air off, `PALE.ice` too once it is on `main`), and one FIFTY of that: nobody has seen both at once.
+2. **Great things readable from orbit at a glance:** a gorge one black line a cell or two wide and a quarter of the ball long, a mountain by its long shade, a scarp by one lit or shaded edge. No deeper than the law has them: look whether long, narrow things get lost in the ball's coarse samples. One of each, from the side that has it.
+3. **Craters as they age:** a sharp one with terraces, a rim broken by a later hit, a drowned ring, a soft hollow, a doublet; small ones by the hundred down to the edge of seeing; rays only round the youngest. The list knows each one's age: let its look say it. Nothing new is dealt.
+4. **Frozen worlds with something to see:** long cracks one can follow, a ridge, a darker old sea, blue ice against white, a cap (turn some worlds so that a pole is seen). Three of them large beside today's.
+5. **Streaks that bend with the turning, the other way south of the equator;** belts that part where winds part; cloud not always on the evening side.
+6. No water in crumbs under some 12 cells.
+7. FIFTY again, with the true test.
+
+### The true test
+Beside that FIFTY, as `known-20.png`: the worlds 2 4 7 9 12 14 17 19 22 24 27 29 32 34 37 39 42 44 47 49 of the sheet, shuffled, each turned by 40 degrees about its axis and lit from the other side, lettered A to T without numbers; the key only in a text file beside it, `known-20-key.txt`. The strangers get both pictures and say which letter is which number. Make the same twenty of today's worlds too (`known-20-today.png`), or there is nothing to hold it against.
+
+### Still holds from before
+- **Kept worlds** go by the body's own name (`terrain/kept.ts`, one list), never by `kind:number`: such a number says another world once kinds change. Checks that count worlds by a name need the same before a switch goes on. Of the fifty 1 2 4 6 10 14 15 27 34 are kept and can't change.
+- **The frozen sea's tones are not yours** (`iceTorn`, `iceTone`, `stepIce`, `PALE` in `globe.ts`; they come on `main` switched off). When they meet your two new kinds of ice: `isSeaIce(...)` in place of `=== BIOME.SEA_ICE`. Yours are the cracks and leads on that ice, the cap's edge, and where cloud lies.
+- Ask for causes, never for a name: how thick the air is, not "airless". The same past under any air, only worn.
+- **The colours stay,** hue within 10 degrees of today's.
+- The switches in the order you'd turn them on: `seas` alone at any time, then `on`, `winds`, `storm`, `ice` together, `PASTS.on` beside them. All off until the word comes.
+- Sheets go to strangers: FIFTY in the subject, and not a word of what one should see.
+- What visitors have been to: your findings stand (the browser knows systems, not planets; two visitors must never see two different worlds). So the list by hand and one day for everybody.

@@ -50,3 +50,10 @@ What the eye still minds, in this order:
 
 ## 25 December, 16:33Z: `claude/one-cloth` has joined you; stand on it from here on
 4a4436815 holds your 8f7f11bd5 and the web's line. Your two pushes since (7895a4304, the quick row of pictures; c8518bd1e) aren't in it. **Merge one-cloth now, before any new step,** and push that by itself: its bend and its cloth stand in the web's files, your quick row and `toward-*.ts` come on top. Then it takes them in without a clash, and there is one web and not two.
+
+## 25 December, 17:38Z: seen on the way, ride 3b (`docs/lanes/journey/rides/2026-12-25-1700/top-1.png` on `claude/journey`)
+From the whole web to your galaxy without a cut. What is left there is yours, in this order:
+1. **35 and 38: a coarse web swells over the whole picture,** thick yellow bands and grey rags, for one roll each. A picture made for a far wider place is stretched to this one (your quick row of pictures?). A quick picture may be coarse, but only at its own width or the next one; else the one before stays.
+2. **39 and 40: black,** then a minute's wait until the threads stand at 41. Ask for them while the hand is still at some 10 million.
+3. **31 to 32:** golden strands, and in one roll brown powder of another web; the way out has the same at 52 and 53. Both are there for some three rolls and change over strand by strand, bright by bright.
+On the way OUT your stretch is fine from the first roll on: it is only the making that comes too late.

@@ -1209,7 +1209,7 @@ html[data-backdrop='tile'] .aquarium-key {
    between the strips, its title line stands aside and the desk shows no margin, from `md` up as before. Laid out here, from the
    mark, rather than from classes React swaps in: the mark is written before the first paint, so a reload never draws the normal
    window first and then jumps (Luke, 2026-11-14). Unlayered, so it wins over the window's own size utilities. A page that fills by
-   itself (`SiteWindow`'s `fill`: the beat box, ANIMATE, the reader) carries the same sizes as classes and never reads the mark. */
+   itself (`SiteWindow`'s `fill`: the beat box, BROWSER, the reader) carries the same sizes as classes and never reads the mark. */
 @media (width >= theme(--breakpoint-md)) {
   html[data-site-fill='on'] [data-site-window='desk'] {
     padding: 0;
@@ -4454,6 +4454,13 @@ section[data-tv-in-keys] > .media-tv-hints [data-tv-hint='leaves'] {
 .window-key:focus-visible {
   background-color: var(--key-ink, var(--color-accent-ink));
   color: var(--key-hover-ink, var(--color-paper));
+}
+
+/* The one key of a window's that wants finding: ANIMATE's FULL SCREEN (Luke, 2026-12-25: "like the usual one just a bit more
+   engaged"). The same tile, standing on the accent plate; pointed at, it fills as the others do. */
+.window-key-lit:not(:hover, :focus-visible, :active) {
+  background-color: var(--color-sun);
+  color: var(--color-ink-plate);
 }
 
 /* (Its keyboard ring is the house one every `.key` wears: check-focus-ring.) */
