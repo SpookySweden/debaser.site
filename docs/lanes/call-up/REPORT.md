@@ -48,6 +48,8 @@ BESIDE, TURN, FALL and LOW are held against the old way with all its leaves give
 
 **The ground's own proof** (`check-round-ground.cjs`: DOOR, LOST, BUDGET, STILL) holds with it. I didn't run its other claims: they don't draw near things.
 
+`npm run verify` passes (a fresh clone first wants `npx next typegen`). After it the newest `round-ground` (fb2826c4a) and `main` were merged in: types, lint, BESIDE, PEBBLES, ARRIVE and DIG were run again over that, the build and the other claims not.
+
 ## How it is made
 - `call-up.ts`: tiles, reaches, boxes, the list, the change. How far plants lean stands there once, and the shaders draw by the same numbers.
 - `near.ts`: which squares, the calls, the sun's square. What throws a shadow is one function, `throwers`.
