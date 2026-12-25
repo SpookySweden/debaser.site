@@ -60,7 +60,7 @@ export type ProjectPerson = {
 /** A column of a project's BOARD. */
 export type Lane = 'todo' | 'doing' | 'done';
 
-/** One row of a list shelf (NOTES, LINKS, CONCEPTS, GALLERY and BOARD today; MUSIC and TIMELINE later). */
+/** One row of a list shelf (NOTES, LINKS, CONCEPTS, GALLERY, BOARD and TIMELINE today; MUSIC later). */
 export type ProjectItem = {
   id: string;
   projectId: string;
@@ -77,6 +77,9 @@ export type ProjectItem = {
   /** A BOARD card's column and whom it is for; null on every other shelf (and whom is null for a visitor). */
   lane: Lane | null;
   assignee: string | null;
+  /** A TIMELINE event's real day (`2026-12-25`), or null with its time in `dateWords` instead. */
+  date: string | null;
+  dateWords: string;
   addedById: string;
   addedByName: string;
   createdAt: string;
@@ -112,7 +115,7 @@ export type ProjectCrew = {
 
 /** A row's words, and on a picture shelf the picture it is filed with (given when it is added, never changed after). */
 /** `lane` is given when a card is made (a move changes it afterwards); `assignee` left out keeps whom it is for. */
-export type ItemInput = { title: string; body: string; url: string; picture?: FiledPicture; lane?: Lane | null; assignee?: string | null };
+export type ItemInput = { title: string; body: string; url: string; picture?: FiledPicture; lane?: Lane | null; assignee?: string | null; date?: string | null; dateWords?: string };
 
 /** A picture already filed under the project: where it and its small copy are. */
 export type FiledPicture = { file: string; thumb: string };
@@ -154,7 +157,7 @@ export interface ProjectRepository {
   listItems(projectId: string, shelf: ShelfId): Promise<ProjectItem[]>;
   addItem(projectId: string, shelf: ShelfId, input: ItemInput): Promise<ProjectItem>;
   updateItem(id: string, input: ItemInput): Promise<ProjectItem>;
-  /** A BOARD card to a column and a place in it (`order.ts`). One card, one row written. */
-  moveItem(id: string, to: { lane: Lane; position: number }): Promise<void>;
+  /** A BOARD card to a column and a place in it, or a TIMELINE event to a place (`order.ts`). One row written. */
+  moveItem(id: string, to: { lane?: Lane; position: number }): Promise<void>;
   removeItem(id: string): Promise<void>;
 }
