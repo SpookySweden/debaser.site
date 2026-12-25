@@ -1,5 +1,5 @@
 /**
- * THE COUNTRY (docs/lanes/country/BRIEF.md): the paper map's hand carried down to where a cell covers some 0.6 to 700 m (300 m up at the least). A few great calm pieces of land, one deep blue shade across all of them, small dark woods by which one sees how large it
+ * THE COUNTRY (docs/lanes/country/BRIEF.md): the paper map's hand carried down to where a cell covers some 1.2 to 700 m (from 300 m up all of the picture). A few great calm pieces of land, one deep blue shade across all of them, small dark woods by which one sees how large it
  * is. The ground, its kinds, its heights and its shadows are the line's own; only how they are inked and lit is told here. `paper.ts` keeps the table of inks and the three lights of the map, and calls `countryLook` from one line.
  *
  *  - THE GROUND IS CALM: a square's third sheet says which ink leads there when woods are left out, read broad; detached pieces go (`countryOf`).
@@ -10,7 +10,7 @@ import { litBy } from '../ground-inks';
 import { CORE, EDGE, RADIUS, SIDE } from './squares';
 
 /** A cell covers so many metres where the country is the map's (from), where it is wholly itself (whole), and where the line's own drawing takes over, whole nodes at a time (to). */
-export const COUNTRY = { from: 700, whole: 380, to: 0.6, levels: 8 } as const;
+export const COUNTRY = { from: 700, whole: 380, to: 1.2, levels: 8 } as const;
 /** The two woods, a step lighter than the map's, or shade and wood were one dark. */
 const WOODS = { needle: [42, 92, 76], broad: [66, 116, 62] } as const;
 /** Shade: so much of its ink and so much of the ground's own. Sunlit: so much of the ground's ink and so much of the sun's, never over `most`; snow is held by `snow`. Water in shade. Under and over what level ground gets. */
@@ -126,9 +126,9 @@ void under(vec3 at, vec2 move, out vec4 inks, out vec4 w) { vec2 p = clamp(at.xy
 /* ink, sea, lie: what the map says of this cell. s: how far the country is itself; between it and the map a patch is one of the two, never half of both. */
 vec3 countryLook(inout float ink, bool sea, vec3 lie, float metres, float px, float stepIs, vec2 move, float mine) {
   vec2 local = vUV.xy * ${skin}.0 - 1.5; float s = 1.0 - smoothstep(${Math.log2(COUNTRY.whole).toFixed(3)}, ${Math.log2(COUNTRY.from).toFixed(3)}, log2(metres)); vec4 told = mine >= 1.0 ? textureLod(uLand, vUV, 0.0) : mix(textureLod(uLand, vWas, 0.0), textureLod(uLand, vUV, 0.0), mine);
-  vec3 a = uInks[${many} + int(ink)]; float at = clumpAt(local, px, vec2(3.37, 7.71), 0.0);
+  vec3 a = uInks[${many} + int(ink)]; float at = s < 1.0 || (mine > 0.0 && mine < 1.0) ? clumpAt(local, px, vec2(3.37, 7.71), 0.0) : 0.5; /* (asked only where something changes over) */
   if (ink < ${numbers.FRESH}.0 && at < s) { vec4 b, wb; if (at < mine) under(vUV, move, b, wb); else under(vWas, move * 0.25, b, wb); /* (one of the two squares a patch, never both weighed: where a whole field is one kind above and another below, it would all turn over in one picture) */ float share; ink = leader(b, b, wb, vec4(0), false, share); a = uInks[${many} + int(ink)];
-    if (ink != ${numbers.FRESH}.0 && clumpAt(local, px, vec2(41.37, 23.71), smoothstep(${LITTLE}, ${LITTLE} + 0.2, told.r)) < woodOf(told.r)) { ink = told.b > 0.5 ? ${numbers.NEEDLE}.0 : ${numbers.BROAD}.0; a = uWoods[told.b > 0.5 ? 0 : 1]; } }
+    if (told.r > 0.01 && clumpAt(local, px, vec2(41.37, 23.71), smoothstep(${LITTLE}, ${LITTLE} + 0.2, told.r)) < woodOf(told.r)) { ink = told.b > 0.5 ? ${numbers.NEEDLE}.0 : ${numbers.BROAD}.0; a = uWoods[told.b > 0.5 ? 0 : 1]; } }
   float near = 1.0 - smoothstep(${Math.log2(FORM.whole).toFixed(3)}, ${Math.log2(FORM.from).toFixed(3)}, log2(metres)), layer = float(texelFetch(uPlaces, ivec2(int(vUV.z + 0.5), 1), 0).x);
   /* A river: few and sure; one that is wide is as wide as it is. */
   bool wet = ink >= ${numbers.FRESH}.0;
