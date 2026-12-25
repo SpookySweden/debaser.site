@@ -67,7 +67,7 @@ function treeFor(far, high) { const R = TREES.rows, E = [ROUND.dot(eye(0, 1.7, 0
 async function tree(far, high, { side = 90, pitch = 2, sun = null, times = [0, 0.8, 1.6, 2.2, 2.7] } = {}) {
   await digReady(eye(0, 1.7, pitch), sun && sunFrom(...sun)); await planted(); const t = treeFor(far, high), e = eye(t.yaw, 1.7, pitch); await whole(round, e); const out = { tree: t, shots: {} }; show(round, e); out.shots.stands = png(show(round, e));
   const w = Math.atan2(t.E[1] - t.y, t.E[0] - t.x) + side * rad, root = ROUND.rootOf(t.thick), s = { x: t.x + Math.cos(w) * root.wide * 0.75, y: t.y + Math.sin(w) * root.wide * 0.75, r: root.wide * 1.25, deep: root.deep * 1.5 }; hand.dig({ ...s, r: s.r * 0.5, deep: s.deep * 0.3 }); show(round, e); out.little = hand.fell.moves.length; hand.dig(s); out.falls = hand.fell.moves.length; out.share = ROUND.undermined(hand.strokes, t.x, t.y, t.thick); let now = 0; const m = hand.fell.moves[0]; if (!m) return out; out.by = m.by; out.sink = m.sink;
-  for (const q of times) { while (now < q - 1e-6) { const dt = Math.min(0.1, q - now); now += dt; show(round, e, dt); } out.shots[`t${q}`] = png(show(round, e, 1e-6)); }
+  out.shade = []; for (const q of times) { while (now < q - 1e-6) { const dt = Math.min(0.1, q - now); now += dt; show(round, e, dt); out.shade.push(near.shade.told.faces); } out.shots[`t${q}`] = png(show(round, e, 1e-6)); }
   for (let k = 0; k < 400 && hand.fell.moves.length; k += 1) { show(round, e, 1 / 20); now += 1 / 20; } out.whole = now; out.left = hand.fell.moves.length; for (let k = 0; k < 2000 && hand.told.waiting; k += 1) show(round, e); out.shots.lies = png(show(round, e)); const T = hand.fell.trees.get(t.k); out.lies = { over: T.over / rad, z: T.z, stood: T.stood, rough: T.rough }; return out;
 }
 

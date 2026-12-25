@@ -23,7 +23,7 @@ vec3 felled(vec3 p, int n) { if (n == 0) return p; vec4 f = uFall[n * 2 - 2]; re
 
 type Tree = { n: number; x: number; y: number; /** Where its foot is now, and where it stood. */ z: number; stood: number; high: number; thick: number; /** The way it lies, and how far over (nought: it stands). */ wx: number; wy: number; over: number; strokes: Heap[]; move: Move | null; /** The ground there wasn't known as finely as it can be when its rest was reckoned. */ rough: boolean };
 /** One turning of a tree: from how it was to where it comes to rest. `by`: how far (radians), `sink`: how far the foot goes down; `t`: seconds; `slot`: which fall on the card, -1: it waits for one; `tiles`: those that hold any of it and haven't taken it. */
-type Move = { tree: Tree; by: number; sink: number; t: number; far: number; slot: number; tiles: Set<number>; lies: boolean };
+type Move = { tree: Tree; by: number; sink: number; t: number; far: number; /** How far over it was when its shadow was last drawn. */ shown: number; slot: number; tiles: Set<number>; lies: boolean };
 
 /** The points a root's circle is asked at: 61, evenly, those near the trunk counting more. */
 const ASK: readonly (readonly [number, number, number])[] = (() => { const out: [number, number, number][] = [[0, 0, 1]]; for (let k = 1; k <= 4; k += 1) for (let q = 0; q < k * 6; q += 1) { const a = ((q + (k & 1) / 2) / (k * 6)) * 2 * Math.PI; out.push([(Math.cos(a) * k) / 4.5, (Math.sin(a) * k) / 4.5, 1 - (k / 4.5) ** 2 * 0.6]); } return out; })();
@@ -66,7 +66,7 @@ export class Fell {
   }
   private move(t: Tree): void {
     const r = this.rest(t), over = r === null ? 1.4 : r.over, sink = r === null ? 0 : t.z - r.z; t.rough = r === null || !r.fine; if (t.over !== 0 && Math.abs(over - t.over) * t.high < 1e-3 && Math.abs(sink) < 1e-3) return; // (Its rest hangs on the land alone, not on how often it was asked: so it lies alike for everybody.)
-    const m: Move = { tree: t, by: over - t.over, sink, t: 0, far: 0, slot: -1, tiles: new Set(), lies: false }; t.move = m; this.moves.push(m); this.seat();
+    const m: Move = { tree: t, by: over - t.over, sink, t: 0, far: 0, shown: 0, slot: -1, tiles: new Set(), lies: false }; t.move = m; this.moves.push(m); this.seat();
   }
   /** Those that wait get a place on the card, the first first; what of the call-up's holds any of it is loosened. */
   private seat(): void { for (const m of this.moves) { if (m.slot >= 0) continue; const k = this.slots.indexOf(null); if (k < 0) return; this.slots[k] = m; m.slot = k; const t = m.tree; this.call.fell(t.x, t.y, t.z - Math.max(0, m.sink), t.high * 1.25 + 1, t.n, k + 1, this.things.of, m.tiles); } }
@@ -77,7 +77,7 @@ export class Fell {
       if (m.slot < 0 || m.lies) continue; some = true; m.t += dt; const { tree: t } = m;
       // (A rod that tips over its foot: slowly at first, then ever faster. One that lies already and shifts takes half a second.)
       if (t.over === 0) { m.far = Math.min(1, (0.035 * (Math.cosh(m.t * Math.sqrt(14.7 / Math.max(1, t.high))) - 1)) / Math.max(0.05, m.by)); } else { const q = Math.min(1, m.t / 0.5); m.far = q * q * (3 - 2 * q); }
-      if (m.far >= 1) { m.far = 1; m.lies = true; } moved.push([t.x, t.y, t.high * 1.25 + 1, 'falls']);
+      if (m.far >= 1) { m.far = 1; m.lies = true; } if (m.lies || Math.abs(m.by) * (m.far - m.shown) * t.high > 0.04) { m.shown = m.far; moved.push([t.x, t.y, t.high * 1.25 + 1, 'falls']); } // (Its shadow is dear: drawn anew when its top has gone four centimetres.)
     }
     this.told.falling = this.moves.length; return some;
   }
