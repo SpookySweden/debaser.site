@@ -68,7 +68,7 @@ export class Shade {
   /** Its places on the card given back. */
   end(gl: WebGL2RenderingContext): void { const c = this.card; if (c !== null && c.gl === gl) { for (const t of c.shade) gl.deleteTexture(t); gl.deleteFramebuffer(c.frame); gl.deleteSampler(c.compare); gl.deleteSampler(c.raw); for (const r of [this.near, this.middle]) gl.deleteBuffer(r.list); } this.card = null; this.near.lost(); this.middle.lost(); this.roof.lost(); }
   /** The sheet of what stands over each place, told while one is still far off. */
-  early(): void { this.roof.early(); }
+  early(): boolean { return this.roof.early(); }
   /** Somebody dug, heaped or felled there. */
   /** The land close by lies still again. */
   landed(): void { this.stale = true; }

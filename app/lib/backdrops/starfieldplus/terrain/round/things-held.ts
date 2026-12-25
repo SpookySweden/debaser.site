@@ -46,7 +46,7 @@ export class Sheet {
   get texture(): WebGLTexture | null { return this.card?.t ?? null; }
   /** Nothing is left to be done on it. */
   get rests(): boolean { return this.work.length === 0 && (this.card === null || this.dirty === 0); }
-  lost(): void { this.card = null; } end(gl: WebGL2RenderingContext): void { if (this.card !== null) gl.deleteTexture(this.card.t); this.card = null; } early(): void { /* (nothing to be told beforehand) */ } change(): void { /* (what a hand digs or fells: with the lane that brings it) */ }
+  lost(): void { this.card = null; } end(gl: WebGL2RenderingContext): void { if (this.card !== null) gl.deleteTexture(this.card.t); this.card = null; } early(): boolean { return true; /* (nothing to be told beforehand) */ } change(): void { /* (what a hand digs or fells: with the lane that brings it) */ }
   put(p: Patch, sign: number): void { this.work.push({ p, sign, k: 0, strip: null }); }
   /** Goes along with whoever walks, a stride at a time, once all else is done. `lying`: all that is in it. */
   follow(x: number, y: number, lying: () => Patch[]): void {

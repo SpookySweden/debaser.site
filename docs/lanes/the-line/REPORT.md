@@ -13,13 +13,27 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/country` | 13 (00ee57ad6) joined and drawn on `claude/the-line-waiting`: only 15 km still a little worse (section 9). Waits, as all looks do, till the line is under 16 ms |
 | `claude/hand-on-the-land` | **in** (f144a7679) |
 | `claude/world-afar` | **in** (d83d6cdbe), behind its key |
-| `claude/fly-the-land` | next; clashes in seven files, asks for its own lane's hand (section 10) |
+| `claude/fly-the-land` | **in**, by way of `main` (section 13) |
 | the keeper's cures (ORDER.md, row 0) | **in**, waiting to be timed |
 | `claude/record-alive` | **in** (0c2f56604) |
 | P1, the first parcel for `main` | **ready** on `claude/the-line-p1` |
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
-| `claude/things-anywhere` | **in** (ac014b00c), asked for by nobody yet: section 11 |
+| `claude/things-anywhere` | in (ac014b00c), **switched off**: section 12 |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 13. `main` taken in, with the flight that landed there (4c3fe3d0b, and `fly-the-land` as it stood, 00d44ced8)
+No new join: this is what `main` holds already, so that the line and the page don't drift apart. **Every program's words, land and near things, are letter for letter those of section 12**, so whoever times that push has timed this one. **Kept:** ten views, 0 cells differ. **Better:** the first visit without a standstill (the flight's own work: the sheet of leaves told in strips, the ground's program used once beforehand). **Worse:** nothing.
+- Four clashes: the flight's own list reader (taken as it is), `draw-bodies.ts` (the same line twice), `round.ts` (two neighbours), `check-structure`'s list (as `main` has it). One word of things anywhere follows the sheet told in strips.
+- **52 MB of packed land lie in `public/land`** here, as on `main`.
+
+**Checks:** types, lint, build, tokens, `npm run verify`, `check-structure` green. `check-fly-the-land`: SAME (1,008 pictures without the key, 0 differ), QUIET, BENCH (0.00 of 100 at all five heights), LAND, LOST, NONE, FIRST, ANY hold. FIRST stood still for 192, 140 and 221 ms with three other jobs on this machine (200 asked, by the middle one). ANY once stood waiting at 224 km with those jobs beside it, and by itself went to 2.8 m without a hole: **on a machine that is busy with other work another world's land may come too late for the fall**, and with it the ground at one's feet; worth knowing for `land-for-all`. `check-world-afar`: as in section 10; POINT sways from run to run, on the flight's own branch too (4.5, 7.2, 11 of 255; 6 allowed).
+
+### On copies, ready for when the line opens
+- **`claude/country` 15 (77461ceba)**, which has a switch of its own now, over all of this: joins, types and programs green, its ten views being drawn; on `claude/the-line-waiting`.
+
+## 12. Things anywhere put behind its switch, off (FEEDBACK 16:55Z)
+**It was my mistake:** the line is closed until all six views are under 16 ms, and nobody had opened it. `round/things-switch.ts`, `ANYWHERE`, false. **Off, every program's words, land and near things, are letter for letter those of the push before it** (compared: the only change it had made was 45 letters in how the sheet of leaves is asked), and `round.anywhere` does nothing. Its own check switches it on for itself. A switch and not a taking back, for a join taken back would be skipped by git when its turn comes.
+**So this push can be timed as a2079d1fc:** since that one the land's programs differ in one place, how far a whole face's skirt hangs (`min(iUp.w, 1e8)`, world-afar's mend, asked for at 15:12Z); the near things' in none. A hand on the land and a world from afar have programs of their own that nobody makes until they are asked for. **From here on nothing joins until the table is there.** What is ready stands on copies.
 
 ## 11. Joined things anywhere (ac014b00c), asked for by nobody yet
 **Kept:** all ten views, 0 cells differ. **Better:** stones, grass, trees and water can be made square by square wherever one lands, by the land's helpers (`round/things-made.ts`, `things-held.ts`; `near.held`). **Worse:** nothing. The page doesn't call it: with a landing that is packed, as today's, nothing of it runs.

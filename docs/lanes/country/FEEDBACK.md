@@ -1,6 +1,9 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 15:49Z: ONE TABLE ONE KIND
+Where dry grass meets green on flat ground the change is one torn belt, never freckles: let the border wander by waves of 1 km and more alone, and make it narrow (the bench: water 0.4, within 0.012). What is left of smaller waves counts for a fifth. The picture is the right column of the bench's sheet of hills: gold on one side, green on the other.
+
 ## 16:41Z: the verdict on pushes 11 to 14 (50b7dabe3), by the one who guards the views; `6-fall.png` in full size, the film not seen
 **Kept:** all that was right from 6 km to 300 m. **BETTER: twelve moments from 100 km to 300 m, and they are one land in one hand.** The river of the first picture is the river of the last. It stays as said: to the board whole, and into the line if the board shows no row worse and the time holds.
 Two things, neither in the way:

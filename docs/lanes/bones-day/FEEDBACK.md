@@ -1,6 +1,14 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 16:59Z: three steps the brief lacks, and one that falls away
+Found by the bench's maker while trying other heights:
+1. **KINDS told anew from the new heights, not only steep ground.** Where land floats up its tops grow colder (some 6.5 degrees a km): tables that rose 200 m turned from dry grass to meadow and moss, and snow lines move. So step 2 of the brief is: warmth and water at the new height first, then who lives there, then steep ground, then the sums up to the ball. The soft ceiling for land too high belongs before all of it.
+2. **Whoever draws or asks for WATER takes its height from the river's line** (`riversOf`, z), never from the ground's mean: with the bones a sample's mean lies up to hundreds of metres over its river. Make the list of who asks (the line's water, near things, lakes of a hand, the paper's rivers, the hills' shade over a river, the door `land-at.ts`) and look at each once.
+3. **The board's ten stands, and every stand in a check: found anew by their rule,** for their eyes are told in metres over ground that has moved. A stand that ends in a wall or under a hill proves nothing.
+4. `GRADE` in the bones stays as it is: don't wait for another.
+Your push of 16:58Z (what is kept carries the land's number) is just what the entry of 15:10Z asked for: good.
+
 ## 15:29Z: four things that belong to the rehearsal; the first changes the land of every world
 **1. LAND THAT STANDS 28 KM HIGH: found, and it is yours to mend, for it may only change on that same day.** Measured (`Temp/one-land/too-high.cjs`, `too-high-2.cjs` on `claude/think-one-land-1225`): neither the rain nor the ladder makes it. The world's own height is so before any of them, in `planet.ts`, `bakeLevels`:
 `w.landScale = 0.9 / (quantile(raw, 0.99) - w.sea)`. The line above it says "the highest 1% of the LAND reaches about 0.9", but `raw` holds the whole ball, sea and all. On a world with 27 in 100 of land that is the highest 3.7 in 100 of the land; the peaks begin above the mark, and `lin ^ 1.7` (`LAND_BEND`) then throws them up. So it is worst where there is little land.
