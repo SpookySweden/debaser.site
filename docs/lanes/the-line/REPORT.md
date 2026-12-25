@@ -1,4 +1,4 @@
-# THE LINE: report
+# THE LINE: report, and what waits
 Newest join first. "Same" for a view means: no cell differs by more than 6 of 255 from the round before, and looked at in full size. Boards: `boards/`.
 
 ## Where each branch stands
@@ -10,12 +10,32 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/dig` | **in** (87afffa7a) |
 | `claude/ball-and-map` | **in** (174205052) |
 | `claude/calm-meadow` | **in**, switched on (48f9ebef1) |
-| `claude/country` | next of the big ones, as soon as its lane says it may |
-| `claude/great-shadow` | points 1 to 4 **in** (68f6b2901), with the low sun's gold |
-| `claude/things-anywhere` | **in**, its five steps (82b22349f); it waits for `Round.anywhere` to be switched on |
-| `claude/land-bones` | **in** as far as it is (3bf23e224), switched off |
+| `claude/country` | joined and drawn on `claude/the-line-waiting` (61c7f5189): 3 km, 700 m, coast and 17 m better, **15 km and 160 m worse**. Waits, as all looks do, till the line is under 16 ms |
+| `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
+| `claude/things-anywhere` | joined and proved on `claude/the-line-waiting` (82b22349f), ten views the same. Waits for the line to open |
+| `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
 
-## 6. Joined things anywhere, steps 1 to 5 (82b22349f), and the land's bones (3bf23e224, switched off)
+# THIS BRANCH ISN'T THE LINE. It is what is joined already and waits for the line to open
+On it, over the line as of 4ef79fa20: `claude/things-anywhere` (82b22349f), `claude/land-bones` (3bf23e224, off) and `claude/country` push 9 (61c7f5189). **For their lanes, and for lit-rock, the crowns and the hand: take this as your base, and nobody has to join them a second time.** The commit 87a981d27 on it is the line of 14:19Z with things and bones alone, without the country.
+
+## WAITS, 2: the country, push 9 (61c7f5189)
+Board: `boards/waits-country/` (against things anywhere, sun 32 degrees high; drawn with the great shadow still on). **Two views are worse:**
+
+| View | Than the line | What changed, and what is wrong |
+|---|---|---|
+| 3 Coast | **better** | a pale rim down to the nearest shore, rivers whole, lighter woods |
+| 4 Country, 15 km | **WORSE** | the land's folds are gone and nothing takes their place: at this sun there is no shade yet, so it is one dull olive from edge to edge. The woods lie as loose specks and no longer along the streams, where one saw why. A step of the kinds' ink where a node goes over runs level across the far land |
+| 5 From 3 km | **better** | one wall lit, with rock on it, one in blue shade: found at once. Against the first round it has less rock and a duller plain, but the two faces are plainer |
+| 6 Mountains, 700 m | **better** | calm floor, two clean rivers, blue shade. The woods are a noise of single dark cells |
+| 7 Valley, 160 m | **WORSE** | **two hands in one picture:** a border runs across the meadow some 500 m off, lemon this side and olive that; the wood is smooth dark on this side of it and speckled on that. Won: a great piece of rock on the lit wall |
+| 8 From 17 m | **better** | the lit hill has its rock again, the sky is a day's |
+| 1, 2, 9, 10 | same | |
+
+**For its lane:** the valley first. The line's own drawing below 0.6 m a cell and the country above it have to say the same meadow and the same wood where they meet; that is one ink each, and the speckle has to go or go on. Then 15 km: woods by the streams, and some form where no shade lies.
+**How it was joined:** by way of the lit rock's base (94109e097), word by word; the height law (`rest`, `standAt`) goes through the choice, the dig, the map, the things and the shade. The great shadow is told the true land (its `tall` is 1): what is drawn by those words lies nearer than 3 km. The trees' shades on the country's sheets are asked only where squares of shade are told.
+**Not proved yet:** its own check over this join, the cost, and the ten views with the great shadow off.
+
+## WAITS, 1: things anywhere, steps 1 to 5 (82b22349f), and the land's bones (3bf23e224, switched off)
 **Kept:** all ten views. Down to 700 m the same to the cell; from 160 m down trees, water, banks and shade stand where they stood, and single tufts and stones have been thrown anew (the dice are fixed to the ball now, no longer to the landing). **Better:** nothing on the board, for it stands at the prepared landing; with `Round.anywhere` the near ground begins by itself wherever one comes down. **Worse:** nothing.
 - **How it was joined:** the frame of the near things goes along with the eye now, and the great shadow keeps its own, fixed one; both are told apart. The page's land for things and shade goes through the hand, so a dug pit counts for them too.
 - **Three faults of the join, found by the lane's own claims LOST and BACK, and mended:** (1) the dig keeps for each tile how many strokes it has taken, in a list made when things begin; tiles that came later had no place in it, and every stone and leaf of them was drawn as thing nought: nothing stood there at all (`call-up.ts`). (2) The great shadow leaves closed crowns out where single trees stand, round the middle of the frame; after a fall that middle lies 8 km off, and meadows lay in the shade of a wood that isn't closed there. Now it goes by the eye (`far.ts`, `along`). (3) The shade's nets were laid out by the sea's height, 0.85 m aside of their ground at 8 km on land 700 m high (`far.ts`, `lay`).
@@ -26,6 +46,16 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 **Checks over the joined whole:** types, lint, tokens, the build; `check-land-bones` and `check-world-ladder` whole; `check-choose-land` whole. Of `check-things-anywhere` PORT, SAME, BORDER, STANDS, WATER, LOST and BACK hold; `check-dig` PIT, HEAP, TREE and TREE2 (a pit is right in the first picture, a tree falls when its ground is gone); `check-round-ground` GRAIN, SQUARE, FLOWERS, FACES, GROUND, DOOR, LOST, AIR and BED.
 **Red, the lane's own and known there:** LATE (arriving, the nearest square lacks 21 m off, walking 32 m) and THREAD (one picture in twenty 1.2 to 1.4 ms, singles 3 to 5). Measured on a shared machine without a card; its report names both.
 **Red as before:** PLACES (4.5 in 100 between the corners, 4 allowed), WOOD and HIGH of the great shadow, STILL, and the three claims about shadows of twice as many trees.
+
+## 6. The great shadow behind a switch, off; and the one word for the nets
+Two things in one push, both without a change to the picture; whoever times it times both.
+**Kept:** all ten views as they were before the great shadow (the push of 14:08Z): 0 cells differ, not by one step of colour. **Better:** on the card (to be timed). **Worse:** the great shadow's look is gone from the line for now: no shade away from a prepared landing, none thrown by far woods, no opened eye, no gold at a low sun.
+- **`round/great-switch.ts`, `GREAT`, false.** Off, the land's shade is what it was before that join, word for word: the old far reach and the old shade's words stand as they were in `far-first.ts` and `shade-words-first.ts`. So nothing of the great shadow is asked, made or bound: no fifth net, no crowns, no frames that move, no work above 160 m that wasn't there before. Whoever switches it on for good takes those two files out.
+- **`textureLod` in `farEdge`,** in the old reach as in the great shadow's. There is one level, so the number is the same.
+- **`check-great-shadow` switches it on for itself** and goes on proving it; `check-ground-shadows` HILLS counts woods only while it is on.
+- **`check-lands-together-2` DOOR** asks whether a file FETCHES the land's numbers, not whether it uses the word. It is shown four faults first, at every run, and must see each.
+
+**Checks:** types, lint; every program of the drawer compiled and linked. `check-ground-shadows` and `check-great-shadow` (switched on) run as this is pushed and are told at the next.
 
 ## 5. Joined the great shadow, points 1 to 4 (68f6b2901)
 **Kept:** all ten views: ball, map, coast and 15 km to the cell; the six from 3 km down differ in 2 to 10 cells of 100 by a shade nobody sees without looking twice, and none is worse. **Better:** not on the board, for its sun stands high; on the lane's own stills. The land throws shade wherever one is on the ball, with one sharp edge, the eye opens to it, woods throw shade from afar, and the low sun is gold on the lit half. **Worse:** nothing.
