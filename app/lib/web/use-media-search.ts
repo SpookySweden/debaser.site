@@ -48,6 +48,11 @@ export type MediaSearchOptions = {
   /** M14's kept search: the page starts as it was left and asks nothing. */
   initial?: KeptSearch;
   /**
+   * Opens as if the address said nothing. A MOVIES or SHOWS address's words are that part's alone (WebStream.tsx), so the
+   * list underneath opens empty of them and asks no source about them.
+   */
+  wordless?: boolean;
+  /**
    * A new search has started (`asked` is its number), after its sources are asked: what the screen clears or asks beside
    * it. `isCurrent(asked)` says later whether that search is still the one on screen, so the screen's own late answers
    * (the desktop's DID YOU MEAN) drop with the search's.
@@ -61,8 +66,10 @@ export type MediaSearchOptions = {
 };
 
 /** MEDIA's search and live merge for one screen. */
-export function useMediaSearch(params: { get(name: string): string | null; getAll?(name: string): string[] }, options: MediaSearchOptions) {
+export function useMediaSearch(address: { get(name: string): string | null; getAll?(name: string): string[] }, options: MediaSearchOptions) {
   const { subscribed, initial: back } = options;
+  // Read for the first answer only.
+  const [params] = useState(() => (options.wordless === true ? { get: () => null } : address));
   // What the screen does beside a new search, and where it writes the address: read when a search starts, as they stand then.
   const extras = useRef({ onStart: options.onStart, address: options.address });
   useEffect(() => {

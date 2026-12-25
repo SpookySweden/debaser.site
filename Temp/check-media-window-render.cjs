@@ -117,8 +117,8 @@ test('each card: its picture or its mark, its title, the keys on the picture, on
   assert.ok(count(html, /data-media-mark="video"/g) >= 5, 'the rest show their kind\'s mark');
   assert.match(html, /data-media-card-title="[^"]*">CARD 0</, 'its title');
   // The words line since 2026-12-19 (card-words.ts, the same as the page's card): who · from · age, each its own piece, the full date on hover.
-  const { ageWords } = require(`${OUT}/lib/web/media-age.js`);
-  const age = ageWords('2026-11-30T10:00:00Z');
+  const { ageFor } = require(`${OUT}/lib/web/media-age.js`);
+  const age = ageFor('youtube', '2026-11-30T10:00:00Z');
   const lines = [...html.matchAll(/title="2026-11-30" data-media-card-words[^>]*>((?:<span[^>]*>[^<]*<\/span>)+)<\/span>/g)].map((found) => [...found[1].matchAll(/<span([^>]*)>([^<]*)<\/span>/g)]);
   assert.equal(lines.length, 10, 'every card has its quiet line, with the full date on hover');
   for (const parts of lines) {

@@ -27,7 +27,11 @@ const ASK_TIMEOUT_MS = 3_000;
 const ASK_MAX_BYTES = 64 * 1024;
 /** One server is asked about one title at most this often, per instance, however many people search for it. */
 const ASK_REMEMBER_MS = 10 * 60_000;
-const asked = new Map<string, { holds: boolean; at: number }>();
+/** A server that did not say is asked again soon: it was busy or switching on, not without the film. */
+const SILENT_REMEMBER_MS = 20_000;
+/** `silent`: the server did not say (down, slow, an error page). */
+export type ServerAnswer = 'holds' | 'not' | 'silent';
+const asked = new Map<string, { answer: ServerAnswer; at: number }>();
 
 /** The address of a title's player page on a server. A show asks its whole-show page, or else its first episode. */
 export function playerAddress(server: MediaServer, hit: Pick<TmdbHit, 'type' | 'tmdbId'>): string {
@@ -35,18 +39,23 @@ export function playerAddress(server: MediaServer, hit: Pick<TmdbHit, 'type' | '
   return `${server.base}${pattern.replace('{tmdb}', String(hit.tmdbId)).replace('{season}', '1').replace('{episode}', '1')}`;
 }
 
-async function serverHolds(server: MediaServer, hit: Pick<TmdbHit, 'type' | 'tmdbId'>, fetchImpl: FetchLike | undefined, now: number): Promise<boolean> {
+export async function askServer(server: MediaServer, hit: Pick<TmdbHit, 'type' | 'tmdbId'>, fetchImpl: FetchLike | undefined, now: number, timeoutMs = ASK_TIMEOUT_MS): Promise<ServerAnswer> {
   const address = playerAddress(server, hit);
   const known = asked.get(address);
-  if (known && now - known.at < ASK_REMEMBER_MS) return known.holds;
-  let holds = true;
+  if (known && now - known.at < (known.answer === 'silent' ? SILENT_REMEMBER_MS : ASK_REMEMBER_MS)) return known.answer;
+  let answer: ServerAnswer = 'holds';
   try {
-    await safeFetchText(address, { allowedHosts: [serverHost(server)], timeoutMs: ASK_TIMEOUT_MS, maxBytes: ASK_MAX_BYTES, accept: 'text/html,*/*', ...(fetchImpl ? { fetchImpl } : {}) });
+    await safeFetchText(address, { allowedHosts: [serverHost(server)], timeoutMs, maxBytes: ASK_MAX_BYTES, accept: 'text/html,*/*', ...(fetchImpl ? { fetchImpl } : {}) });
   } catch (error) {
-    holds = !(error instanceof SafeFetchError && (error.status === 404 || error.status === 410));
+    answer = error instanceof SafeFetchError && (error.status === 404 || error.status === 410) ? 'not' : 'silent';
   }
-  asked.set(address, { holds, at: now });
-  return holds;
+  asked.set(address, { answer, at: now });
+  return answer;
+}
+
+/** A search keeps a button for a server that did not say: only the server can say it doesn't have something. */
+async function serverHolds(server: MediaServer, hit: Pick<TmdbHit, 'type' | 'tmdbId'>, fetchImpl: FetchLike | undefined, now: number): Promise<boolean> {
+  return (await askServer(server, hit, fetchImpl, now)) !== 'not';
 }
 
 /** One TMDB hit as a media row held by every given server. Pure. */

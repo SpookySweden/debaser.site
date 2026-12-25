@@ -1,0 +1,24 @@
+function core(M, palette, mark) {
+  const bytes = (px) => new Uint8Array(px.buffer.slice(0));
+  return {
+    // Made-up sets of awkward sizes, the same everywhere: whole numbers and plain sums only.
+    async made(kernel) {
+      const S = M.slide; S.SLIDING.kernel = kernel; let seed = 99; const luck = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296, whole = (a, b) => a + Math.floor(luck() * (b - a + 1)), all = []; let drawn = 0, last = '';
+      for (let turn = 0; turn < 60; turn += 1) {
+        const wide = whole(8, 300), tall = whole(6, 160), fill = luck(), setOf = () => { const x = [], y = []; for (let b = 0; b < tall; b += 1) for (let a = 0; a < wide; a += 1) if (luck() < fill) { x.push(a); y.push(b); } const n = x.length; return { n, wide, tall, x: Int16Array.from(x), y: Int16Array.from(y), luck: Uint8Array.from({ length: n }, () => whole(0, 255)), ink: Uint8Array.from({ length: n }, () => whole(0, 59)), pair: null, taken: null }; };
+        const now = setOf(), was = setOf(); now.pair = new Int32Array(now.n).fill(-1); now.taken = new Uint8Array(was.n); for (let i = 0; i < now.n; i += 1) { const j = whole(0, Math.floor(was.n * 1.3)); if (j < was.n && !now.taken[j]) { now.pair[i] = j; now.taken[j] = 1; } }
+        const ways = S.waysOf(now, was), lit = Uint32Array.from({ length: 60 }, (_, k) => 0xff000000 + k + 1);
+        for (const part of [0, 1, 100, 255, 256]) { const by = part === 100 ? 1 : 0.4 + luck() * 2.4, w = whole(5, 320), h = whole(5, 200), ws = Math.round(wide * by), hs = Math.round(tall * by), no = Uint8Array.from({ length: w * (h + 2) }, () => Number(luck() < 0.5)), px = new Uint32Array(w * h); drawn += S.slideAll(px, new Uint8Array(w * h), no, lit, now, ways, part, whole(64, 256), { w, h, by, ox: luck() * wide * by, oy: luck() * tall * by, ws, hs }); last = S.SLIDING.last; all.push(await mark(bytes(px))); }
+      }
+      return { mark: await mark(new TextEncoder().encode(all.join())), drawn, last };
+    },
+    // The whole universe at six tenths of cycle 505, ten minutes long (a set of specks slides into the next every second and a half) (the map gathers gently there), at rest and dragged: every picture.
+    async map(kernel, many) {
+      const { sim, survey, cycle, def, knobs, slide, cosmology, grand, aim } = M; slide.SLIDING.kernel = kernel; slide.SLIDING.last = ''; sim.AUTO.on = false; const minutes = 10, w = 384, h = 216; let tick = 0, seed = 7;
+      const values = knobs.parseValues(def.CYCLICAL_DEF, { ...def.CYCLICAL_DEF.defaults, detail: 'high', minutes, cell: 5, pointer: 'ignore' }); let now = cycle.CYCLE_EPOCH + (505 + 0.6) * minutes * 60000; sim.CYCLICAL_CLOCK.now = () => now; sim.CYCLICAL_CLOCK.perf = () => (tick += 0.25); grand.CARE.now = sim.CYCLICAL_CLOCK.perf; aim.AIM_CLOCK.now = sim.CYCLICAL_CLOCK.perf;
+      const env = { w, h, pointer: null, solids: [], random: () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296), ground: 0 }, V = survey.surveyEngine, st = V.init(env, values), px = new Uint32Array(w * h), ways = {}, marks = [];
+      for (let i = 0; i < many; i += 1) { now += 1000 / 60; if (i === 5) V.action(st, 'survey', values, env); if (i > many / 2) env.pointer = { x: w / 2 + 40 * Math.cos(i / 20), y: h / 2 + 40 * Math.sin(i / 20), down: true }; px.fill(0); V.step(st, values, env); V.render(st, values, px, palette, env); ways[slide.SLIDING.last] = (ways[slide.SLIDING.last] ?? 0) + 1; marks.push(await mark(bytes(px))); }
+      return { last: Array.from(px), marks, ways, lit: px.reduce((n, p) => n + Number(p !== 0), 0) };
+    },
+  };
+}

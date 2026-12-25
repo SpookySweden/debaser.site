@@ -31,7 +31,7 @@ import { watchLinkForItem } from '../../lib/web/bridges';
 import { canWatch } from '../WebBridgeKeys';
 import { PLATE_LINK } from '../../lib/ui/controls';
 import { explain, NOTE } from '../../lib/ui/explain';
-import { ageWords } from '../../lib/web/media-age';
+import { ageFor } from '../../lib/web/media-age';
 import { embedReferrer, EMBED_SANDBOX, GRID_SLOTS, KIND_LABELS, KindShapes, readingKeyLabel, rowTitleId, type FeedWhy } from './card-parts';
 
 /** Where the bar's globe sends a listener back to, for a track started here: the archive (WEB until 2026-11-03). */
@@ -148,7 +148,7 @@ export function useMediaRow(item: WebStreamItem, extraHosts: ExtraHosts, found: 
   const view = layoutView(shown);
   /** COMPACT shows the title and the main keys only. */
   const full = view !== 'compact';
-  const age = ageWords(item.publishedAt);
+  const age = ageFor(item.platform, item.publishedAt);
   // An Archive item with two or more videos is a series (SPEC-stream-series.md): marked here, ticked in a room's queue.
   const seriesCount = useSeriesCount(item);
   const archiveSubtitles = useArchiveRowSubtitles(item);
