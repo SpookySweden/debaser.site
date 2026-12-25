@@ -19,7 +19,7 @@ import { DWARF, sunRadiusOf } from './powers';
 import { sunArcs } from './draw-behind';
 import type { DrawGas } from './draw-gas';
 import {
-  BLOOM_DOTS, CLUMP_X, CLUMP_Y, clumpOf, TWO_AT, at, came, cameFrom, comerFar, comersOf, companionsOf, depthBehind, farCells, farPick, haloAt, pairPicked, scratch, where,
+  BLOOM_DOTS, CLUMP_X, CLUMP_Y, TWO_AT, at, came, cameFrom, comerFar, comersOf, companionsOf, depthBehind, farCells, farPick, haloAt, pairPicked, scratch, where,
 } from './draw-lists';
 import { drawWorlds } from './draw-worlds';
 import { farNow, ownSun } from './faraway';
@@ -28,6 +28,7 @@ import { drawnAt } from './step-visit';
 import { IN_FRAME, LOG_ROLL, NO_MOON, arrivalHalf, bloomStretch, gearOfSystem, rulerAt, stretched, sunIn } from './whereabouts';
 import { overPage } from './on-page';
 import { GLIDE, endSeen, noEnds } from './draw-ends';
+import { bodyLeft } from './hearth-live';
 import { SUNS_LIVE, heatSeen, sunHere } from './sun-now';
 import { HAZE, NEAR_WAYS, SUN_TOLD, raysAt, raysOf } from './near-ways';
 import { UNITS } from '../cyclical/edit-model';
@@ -147,7 +148,13 @@ export function drawSystems(f: DrawGas) {
           continue;
         }
         const cx = Math.round(where.sx - 0.5), cy = Math.round(where.sy - 0.5);
-        for (let c = 0; c < CLUMP_X.length; c += 1) farCell(farCells, pixels, w, h, cx + CLUMP_X[c], cy + CLUMP_Y[c], starless ? clumpInk : mix(clumpOf(farGround), 0xff2a3cb8, 0.6 * gathers));
+        if (starless) for (let c = 0; c < CLUMP_X.length; c += 1) farCell(farCells, pixels, w, h, cx + CLUMP_X[c], cy + CLUMP_Y[c], clumpInk);
+        else {
+          // (SUNS LIVE AND DIE: farther off its clump is one cell that comes up as it falls together, and from outside it goes with the galaxy's own grains; before that there is only the gas it will be made of, and nothing to
+          // see. Five cells in a cross stood for each sun not yet born, at any distance and long before: dark little crosses beside a galaxy seen whole, 2026-12-25.)
+          const glows = 0.6 * gathers * (1 - wave) * bodyLeft(f.hearth);
+          if (glows > 0.02) farCell(farCells, pixels, w, h, cx, cy, mix(farGround, 0xff2a3cb8, glows));
+        }
       }
       continue;
     }

@@ -8,6 +8,7 @@ import { darkOf } from './hole-far';
 import { NO_DECK, deckEase, deckOf } from './giants';
 import { CAMERA_FROM, cameraFromOrbit } from './terrain';
 import { aimOf, pitchOf, roadPitch, rollOf, settled } from './portrait';
+import { standsStill, wayDown } from './posts';
 import { ROLL_PACE, springStep } from './zoomfx';
 import { type Camera, NEAR_PLANE, type Vec, aimCamera, placeOnOrbit } from './universe';
 import { DAY_ASIDE, keepDay, letEyeGo } from './flights';
@@ -61,7 +62,8 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   else if (visit.onWay === true) Object.assign(visit, { onWay: false, heading: visit.yaw, lean: visit.pitch });
   else if (state.sb.grab === null) {
     // Nobody holding it: it turns slowly round by itself (faster or the other way with LOOK AROUND).
-    visit.yaw += ((0.05 + (num(values, 'spin') / 100) * 0.3) / 60) * deckEase(visit.deck) * (state.turns ?? 1);
+    // (THE POSTS: out over a galaxy or on the way through its disc it stands: a map is read there, and the way out is the way in.)
+    if (!standsStill(state, visit)) visit.yaw += ((0.05 + (num(values, 'spin') / 100) * 0.3) / 60) * deckEase(visit.deck) * (state.turns ?? 1);
     letEyeGo(visit);
   }
   // STORMS: the one ridden turns the view over it and brings it down; a drag ends the ride.
@@ -122,7 +124,9 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   }
   // Where the orbit puts the camera: out from the target, against the way it looks.
   if (road && settled(outside) <= 0) visit.turned = 0;
-  const pitch = state.portrait === null ? visit.pitch : road ? settling(visit, roadPitch(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT, visit.turned ?? 0), there) : pitchOf(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT);
+  const slant = state.portrait === null ? visit.pitch : road ? settling(visit, roadPitch(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT, visit.turned ?? 0), there) : pitchOf(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT);
+  // (THE POSTS: on the way down through a galaxy's disc it goes lower, `posts.ts`. In the galaxy's own numbers: a sun's visit is in its ruler's.)
+  const pitch = road && visit.arrive >= 1 ? wayDown(state, visit, slant, distance / (state.ruler.of >= 0 ? state.ruler.g : 1), followedAt(state, visit)) : slant;
   const cos = Math.cos(pitch);
   const fx = Math.sin(visit.yaw) * cos;
   const fy = Math.sin(pitch);
@@ -220,6 +224,13 @@ export const stillSettling = (visit: Visit): boolean => SETTLES.get(visit)?.late
 /** NEAR WAYS: how fast the view comes level in the gulf, at the most (radians a step). */
 const LEVELS = 0.009;
 const along: [number, number] = [0, 0];
+/** Where what is followed is, in the galaxy's own numbers. */
+const followedAt = (state: StarState, visit: Visit): Vec => {
+  const there = visit.heart ?? visit.spot;
+  if (there !== undefined) return there;
+  const [s, off, k] = [state.systems[visit.system], state.sb.off, visit.system * 3];
+  return { x: s.x + off[k], y: s.y + off[k + 1], z: s.z + off[k + 2] };
+};
 /** M1: the most a flight's view turns in a frame (the scale check holds every frame to 10 degrees). */
 const MOST_TURN = (2.4 * Math.PI) / 180;
 /** Turns the camera back toward the way it looked last frame so it has turned at most MOST_TURN; true when it was held. */

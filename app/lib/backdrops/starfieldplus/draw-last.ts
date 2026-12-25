@@ -1,6 +1,7 @@
 /* OMEGA's picture, 8, OVER EVERYTHING: the bracket, the eye's exposure, the afterglow, the near dust, the bloom. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { dye, mix } from '../engine';
 import { bloomDraw, bloomKeep, bloomKeepNone, isKept } from './bloom';
+import { POSTS } from './posts';
 import { skyShare } from '../seeing/looking';
 import { farNow } from './faraway';
 import { farSky } from './galaxy';
@@ -166,7 +167,7 @@ export function drawLast(f: DrawBodies): void {
       }
     }
     // (NEBULAE: among its clouds the glow is added in its own dots all the way, or on their faint light its first whole step is the edge of a disc.)
-    bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, clouded ? 1 : farNow.along);
+    bloomDraw(pixels, w, h, farGround, POSTS.on ? airy * (1 - f.hearth) : airy, terrainNow === null, clouded ? 1 : farNow.along);
   }
   // NIGHT SKY: the light the empty sky has of its own at this hour of the universe (none through the long middle: black).
   // (Close to a star only, never over the whole galaxy: there the black round it stays black. Luke: "the space itself needs to be blacker".)

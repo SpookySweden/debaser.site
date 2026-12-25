@@ -1,0 +1,11 @@
+(globalThis as any).__disc = (g: any) => {
+  const out: any = { marks: [], plain: [], ways: {}, apart: 0, spoilt: 0, lit: 0 };
+  const mark = (px: Uint32Array) => { let [a, b] = [0x811c9dc5, 0x1000193]; for (const p of px) { a = Math.imul(a ^ p, 0x01000193) >>> 0; b = (Math.imul(b, 0x85ebca6b) + p) >>> 0; } return `${a.toString(16)}${b.toString(16)}`; };
+  for (const v of g.looks) {
+    const base = Uint32Array.from({ length: v.w * v.h }, (_, i) => (Math.imul(i + 7, 0x9e3779b1) >>> 28 < 3 ? 0xff406080 : 0));
+    const draw = (on: boolean) => { const px = base.slice(); DISCS.kernel = on; DISCS.last = 'nothing'; setGrand(v.cam, v.at[0], v.at[1], v.at[2], Math.sqrt(27) / 2, v.w, v.h); setArms(v.arms); drawGrand(px, v.w, v.h, { ...v.look, camera: v.cam, page: v.look.page ?? undefined }); const way = `${on ? 'asked' : 'not asked'}: ${DISCS.last}`; out.ways[way] = (out.ways[way] ?? 0) + 1; return px; };
+    const [K, P] = [draw(true), draw(false)]; DISCS.kernel = true; if (g.plant && out.marks.length % 10 === 3) { K[(v.w * v.h) >> 1] ^= 0x010000; }
+    let off = 0; for (let i = 0; i < K.length; i += 1) { if (K[i] !== P[i]) off += 1; if (P[i] !== base[i]) out.lit += 1; } out.apart += off; if (off > 0) out.spoilt += 1; out.marks.push(mark(K)); out.plain.push(mark(P));
+  }
+  return out;
+};

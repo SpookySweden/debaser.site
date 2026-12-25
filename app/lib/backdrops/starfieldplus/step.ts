@@ -17,7 +17,7 @@ import { SUNS_LIVE } from './sun-now';
 import { worldEnded } from './draw-ends';
 import { sunIn } from './whereabouts';
 import { stepStorms } from './storms';
-import { outerStep } from './framing';
+import { outerStep, viewOut } from './framing';
 import { holdStep } from './hands';
 import { CLICK, clickSky, dragStep, panOpen } from './hands-picks';
 import { LOOP, placeCamera } from './new-stars';
@@ -196,7 +196,7 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
     // (The drift's flight is in the galaxy's numbers: into an attended system's ruler, when the camera works in one.)
     if (state.ruler.of >= 0) setGalaxyCamera(state, { x: state.camera.x, y: state.camera.y, z: state.camera.z });
   }
-  if (state.portrait !== null) rollCamera(state.camera, rollOf(state.portrait, state.outer.p));
+  if (state.portrait !== null) rollCamera(state.camera, rollOf(state.portrait, viewOut(state)));
   state.turn?.(state);
   holdStep(state, values, env);
   const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);

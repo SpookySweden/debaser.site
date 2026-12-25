@@ -1,0 +1,6 @@
+/* DOTS AND GLOW: one galaxy in all nine ways of seeing, for the eye. node Temp/glow/ways.cjs <out.png> [--of 5979@38] [--brown: the page's own ground, NATURAL and WHAT IS LEFT alone] */
+'use strict';
+const { NINE, see, at, lawOf, png } = require('./kit.cjs'), opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; }, [patch, minute] = opt('of', '5979@38').split('@').map(Number), brown = process.argv.includes('--brown');
+const me = at(patch, minute, { up: 38 }), { w, h } = me.env, ways = brown ? ['natural', 'left'] : NINE, across = brown ? 2 : 3, rows = Math.ceil(ways.length / across), all = new Uint32Array(w * across * h * rows);
+if (brown) { me.env.ground = me.ground = me.E.pixel(26, 21, 37); me.L('starfieldplus/hearth-live.ts').forgetHearth(); }
+ways.forEach((way, n) => { see(me, way); for (let k = 0; k < 50; k += 1) { me.step(); me.draw(); } const px = me.draw(); for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) all[(Math.floor(n / across) * h + y) * w * across + (n % across) * w + x] = px[y * w + x] || me.ground; }); console.log(lawOf(me)); png(process.argv[2], all, w * across, h * rows, brown ? 2 : Number(opt('by', 1)));

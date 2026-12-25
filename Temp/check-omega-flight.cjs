@@ -1,6 +1,6 @@
 /*
  * FLIGHT SPEED (2026-12-23): flying from star to star in a galaxy works nothing out for what cannot be seen, and draws what it always drew.
- * No clock (a machine's speed is its own): the work is counted, a picture, over two whole flights (through a spiral's heart, and a long one in a round galaxy):
+ * No clock (a machine's speed is its own): the work is counted, with the kernel of what is round a hole switched off (`ROUNDS`), a picture, over two whole flights (through a spiral's heart, and a long one in a round galaxy):
  *   grains gone through, far stars and faint stars gone through, reads of the galaxy's map, light paths laid round a hole, things placed round it, lines of sight.
  * Asserts: 1. each count is under its limit; 2. with every short cut taken out again (`WHOLE`: as it was before) each is over it, so the limits hold something;
  *   3. the pictures of the two are the same, cell for cell; 4. a short cut that lets go of something seen is caught by that (`WRONG`).
@@ -56,7 +56,8 @@ if (process.argv[2] === '--one') {
   const C = (globalThis.__flightWork = Object.fromEntries(Object.keys(COUNTED).map((k) => [k, 0])));
   const p = home(loader(root, (file, code) => {
     // (The limits were measured with every sun there: which are out decides from how near the hole a flight begins. So they are held still.)
-    let text = code.replace('SUNS_LIVE = { on: true', 'SUNS_LIVE = { on: false');
+    // (And what is round a hole goes the plain way: its kernel does the same work where none of it is counted.)
+    let text = code.replace('SUNS_LIVE = { on: true', 'SUNS_LIVE = { on: false').replace('ROUNDS = { kernel: true', 'ROUNDS = { kernel: false');
     for (const [n, [of, was, now]] of all.entries()) if (of === file && text.includes(was)) { text = text.replace(was, now); done.add(n); }
     for (const [what, [of, line]] of Object.entries(COUNTED)) if (of === file) { if (!text.includes(line)) throw new Error(`the line that counts ${what} is gone from ${file}`); text = text.replace(line, `globalThis.__flightWork[${JSON.stringify(what)}] += 1; ${line}`); }
     return text;

@@ -490,9 +490,70 @@ html[data-omega-show] .cyclical-label {
   text-decoration: underline;
 }
 
+/* THE POSTS (PostNames.tsx): the words of a galaxy's map, each beside its own thing, as large as a storm's name (STORMS), in the site's inks with a black edge, so they read over any dot. The great suns and
+   the heart come first, the rest after them; all go in a sixth of a second. */
+.post-name {
+  position: absolute;
+  left: var(--post-x, 0);
+  top: var(--post-y, 0);
+  white-space: pre;
+  font-size: var(--text-display);
+  line-height: 1.1;
+  font-weight: 700;
+  color: var(--dye-vellum);
+  text-shadow:
+    var(--border-width-line) var(--border-width-line) 0 var(--dye-black),
+    calc(-1 * var(--border-width-line)) var(--border-width-line) 0 var(--dye-black),
+    var(--border-width-line) calc(-1 * var(--border-width-line)) 0 var(--dye-black),
+    calc(-1 * var(--border-width-line)) calc(-1 * var(--border-width-line)) 0 var(--dye-black);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 150ms linear, visibility 0s linear 150ms;
+}
+
+.post-name-sun {
+  color: var(--dye-gold);
+}
+
+.post-name-arm {
+  color: var(--dye-light-blue);
+}
+
+.post-name-dark {
+  color: var(--dye-light-red);
+}
+
+[data-post-names][data-up='yes'] .post-name-sun[data-placed='yes'],
+[data-post-names][data-up='yes'] .post-name-heart[data-placed='yes'] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 400ms linear;
+}
+
+[data-post-names][data-up='yes'][data-all='yes'] .post-name[data-placed='yes'] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 800ms linear;
+}
+
+[data-post-names][data-up='yes'] .post-name-sun[data-placed='yes'] {
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.post-name-sun:hover {
+  text-decoration: underline;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-post-names] .post-name {
+    transition: none;
+  }
+}
+
 /* (The page filling the screen covers the sky, `backgroundCovered` in runtime.ts, and the names left standing with it.) */
 @media (min-width: 768px) {
-  html:is([data-site-fill='on'], :has([data-page-fill])):not([data-site-hidden='on'], [data-see-glass], [data-gate='up']) [data-storm-tags] {
+  html:is([data-site-fill='on'], :has([data-page-fill])):not([data-site-hidden='on'], [data-see-glass], [data-gate='up']) :is([data-storm-tags], [data-post-names]) {
     display: none;
   }
 }
