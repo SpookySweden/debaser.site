@@ -243,7 +243,7 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
             const cells = skin.levels[lastLevel].cells;
             const ice = cells[o], dust = cells[o + 1], low = cells[o + 2], tower = cells[o + 3];
             const high = HIGH[ice] + (tower / 255) * TOWER * 0.5;
-            const foot = tower > 60 ? -DEEP * 2 : high - THICK[ice] * (1 + tower / 90);
+            const foot = high - THICK[ice] * (1 + tower / 90) - (tower > 40 ? (tower - 40) * DEEP * 0.016 : 0);
             const under = UNDER[low];
             looks += 1;
             // How far this step goes: a share of the way there, or of the air left before the next cloud.
@@ -305,7 +305,7 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
             s += dt;
           }
           // (Come to the end of the steps and not to the end of the clouds: the haze takes the rest.)
-          if (s < to && clearAir > 0.03 && flatly < 1) { const own = clamp01((sunUp + 0.12) / 0.4) * 0.8 * clearAir * less(Math.max(0, -height / DEEP) ** 2 * 3); red += look.haze[0] * own * sr; green += look.haze[1] * own * sg; blue += look.haze[2] * own * sb; clearAir = 0; if (last === 0) last = s; }
+          if (s < to && clearAir > 0.03 && flatly < 1) { const own = clamp01((sunUp + 0.12) / 0.4) * 0.62 * clearAir * less(Math.max(0, -height / DEEP) ** 2 * 3); red += look.haze[0] * own * sr; green += look.haze[1] * own * sg; blue += look.haze[2] * own * sb; clearAir = 0; if (last === 0) last = s; }
           hidden = 1 - clearAir;
           left = clearAir;
           // Aerial: what is far off is seen through the haze over it.
@@ -401,8 +401,8 @@ function skyOf(low: number, b: number, height: number, high: number, sunUp: numb
   // The sun, a dull spot through the cloud over one: wider and dimmer the deeper.
   const spot = inAir * (0.55 * Math.max(0, toSun) ** 40 + 0.35 * Math.max(0, toSun) ** 7);
   const up = clamp01(b * 1.6);
-  const light = day * (0.42 + (0.4 - 0.3 * inAir) * Math.min(1, thin / 3) + 0.3 * inAir * up + spot);
-  for (let c = 0; c < 3; c += 1) skyC[c] = ((look.deep[c] * 0.8 + (look.haze[c] - look.deep[c] * 0.8) * clamp01(thin * 0.5)) * (1 - inAir) + (look.haze[c] * 0.65 + look.second[c] * 0.35) * inAir) * light * s[c] * less((dim / look.reach[c]) ** 2) + look.glow[c] * look.ember * dim * dim * 0.5;
+  const light = day * (1 - 0.25 * inAir) * (0.42 + (0.4 - 0.3 * inAir) * Math.min(1, thin / 3) + 0.3 * inAir * up + spot);
+  for (let c = 0; c < 3; c += 1) skyC[c] = ((look.deep[c] * 0.8 + (look.haze[c] - look.deep[c] * 0.8) * clamp01(thin * 0.24)) * (1 - inAir) + (look.haze[c] * 0.65 + look.second[c] * 0.35) * inAir) * light * s[c] * less((dim / look.reach[c]) ** 2) + look.glow[c] * look.ember * dim * dim * 0.5;
   return cover;
 }
 function ringShade(x: number, y: number, z: number, ring: readonly [number, number]): number {
@@ -543,6 +543,55 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
           pixels[at] = 0xff000000 | ((b > kb ? b : kb) << 16) | ((gr > kg ? gr : kg) << 8) | (r > kr ? r : kr);
         }
       }
+    }
+  }
+}
+
+/** How finely a ring's ringlets lie. */
+const RINGLETS = 340;
+const ringlet = new Float32Array(RINGLETS);
+let ringletsOf = -1;
+const drawn = (a: number, b: number, c: number): number => {
+  let x = (Math.imul(a + 1013, 374761393) + Math.imul(b + 77, 668265263) + Math.imul(c + 5, 1440662683)) | 0;
+  x = Math.imul(x ^ (x >>> 13), 1274126177);
+  return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
+};
+/**
+ * Its ring from low down: a band of small bodies across the sky, dark where the world's own shadow falls. Laid before the world is drawn, so the air's haze and the clouds stand before
+ * it. `part` of them are shown (nearer than its inner edge one is always under it, never beyond). The rest, from farther out, is `draw-behind.ts`'s own ring.
+ */
+export function drawGasRing(pixels: Uint32Array, w: number, h: number, v: GasView, look: GasLook, which: number, part: number): void {
+  const ring = v.ring;
+  if (ring === undefined || part <= 0) return;
+  seat(w, h, v);
+  if (ringletsOf !== which) {
+    ringletsOf = which;
+    let slow = 0.6, fast = 0.5;
+    for (let n = 0; n < RINGLETS; n += 1) {
+      if (n % 26 === 0) slow = drawn(n, which, 1);
+      fast += (drawn(n, which, 2) - fast) * 0.6;
+      const u = n / RINGLETS;
+      ringlet[n] = u > 0.48 && u < 0.56 ? 0 : clamp01((0.25 + slow * 0.65 + (fast - 0.5) * 0.7) * Math.min(1, u * 14, (1 - u) * 9));
+    }
+  }
+  const tones = [0.5, 0.75, 1].map((k) => pixel((look.ice[0] * 0.6 + 90) * k * v.sun[0], (look.ice[1] * 0.6 + 88) * k * v.sun[1], (look.ice[2] * 0.6 + 84) * k * v.sun[2]));
+  const away = 1 + v.height;
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const dx = at0[0] + across[0] * (x + 0.5) + down[0] * (y + 0.5), dy = at0[1] + across[1] * (x + 0.5) + down[1] * (y + 0.5), dz = at0[2] + across[2] * (x + 0.5) + down[2] * (y + 0.5);
+      const t = -eye[1] / dy;
+      if (!(t > 0)) continue;
+      const px = eye[0] + dx * t, pz = eye[2] + dz * t, reach = Math.sqrt(px * px + pz * pz);
+      if (reach <= ring[0] || reach >= ring[1]) continue;
+      const b = eye[0] * dx + eye[1] * dy + eye[2] * dz;
+      if (b < 0 && away * away - (b * b) / (dx * dx + dy * dy + dz * dz) < 1) continue;
+      const toward = px * sun[0] + pz * sun[2];
+      if (toward < 0 && reach * reach - toward * toward < 1) continue;
+      const n = (((reach - ring[0]) / (ring[1] - ring[0])) * RINGLETS) | 0;
+      const turn = Math.atan2(px, pz) + (0.012 * v.clock) / (reach * Math.sqrt(reach));
+      const clump = drawn(Math.floor((turn / TAU) * 900), n, 9);
+      if (BAYER[(x & 3) + ((y & 3) << 2)] >= ringlet[n] * (0.55 + 0.9 * clump) || drawn(x, y, 3) >= part) continue;
+      pixels[y * w + x] = tones[clump > 0.8 ? 2 : clump > 0.35 ? 1 : 0];
     }
   }
 }
