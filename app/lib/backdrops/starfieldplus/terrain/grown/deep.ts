@@ -1426,10 +1426,6 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   const shores = bones && coast.includes(1);
   for (let k = 0; k < (bones && !shores ? 4 : 8); k += 1) {
     hold(1);
-    if (bones && k < ARRIVES.fresh) {
-      ran = flow(W, far);
-      ribs(ran);
-    }
     if (bones) stand(ran);
     settle();
   }
