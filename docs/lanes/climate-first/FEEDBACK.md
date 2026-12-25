@@ -1,5 +1,8 @@
 # CLIMATE FIRST: feedback, newest first
 
+## 25 December, 16:00Z: the frozen sea's tones are done elsewhere
+Its dots go, it gets flat tones with one step between light and shade, and borders torn by patches fixed to the ground (`terrain/globe.ts`; the lines are in `Temp/fifty-worlds/pale-ice.cjs` on `claude/fifty-worlds`). It comes on main after the land's line, by the one who wrote your brief. **Leave these lines alone** (`iceTorn`, `iceTone`, `stepIce`, the `dithered` rule, the storm cloud's ink). Yours are the cracks and leads ON that ice, the cap's edge, and where cloud lies (`cloudOver`, `detailRows`).
+
 ## 25 December, before you begin
 **1. Air by cause is where we are going** (the coordinator; it answers section 2, "Look at row 2 first"). The laws have to be right, and what comes out is shown. Your way there:
 - Reckon it and report it: of the 263 worlds without air how many keep theirs by cause, which lose it and why (pull, light, age), sources beside the numbers.
