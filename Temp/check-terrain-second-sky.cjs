@@ -56,11 +56,12 @@ if (process.argv.includes('--plants')) {
   const [W, H, rad] = [256, 150, Math.PI / 180];
   const [WHITE, RED] = [{ ink: L.E.pixel(255, 244, 214), heat: 0.5 }, { ink: L.E.pixel(255, 142, 84), heat: 0.1 }];
   /** A picture: the first sun `[up, az]` in degrees and what it is, the second likewise with its light. */
+  let seen = null;
   const shot = (first, second, more = {}) => {
     const way = (at, [up, az]) => at.g.map((v, i) => v * Math.sin(up * rad) + (at.t[i] * Math.cos(az * rad) + at.right[i] * Math.sin(az * rad)) * Math.cos(up * rad));
     let px = null;
     const suns = (_n, at) => { const f = { first: way(at, first.at) }; if (second === null) return f; const [x, y, z] = way(at, second.at); return { ...f, second: { x, y, z, lit1: second.lit1 ?? 1, lit2: second.lit, ink: second.of.ink, heats: [first.of.heat, second.of.heat] } }; };
-    fly(L, { kind: 'temperate', path: 'still', away: 1.004, frames: 12, W, H, clouds: false, user: 0.3, sunInk: first.of.ink, suns, ...more }, (at) => { px = at.px.slice(); });
+    fly(L, { kind: 'temperate', path: 'still', away: 1.004, frames: 12, W, H, clouds: false, user: 0.3, sunInk: first.of.ink, suns, ...more }, (at) => { px = at.px.slice(); const q = at.probe; seen = { GW: q.PROBE_AT.GW, SN: q.PROBE_AT.SN, hit: Uint8Array.from(q.sHit), biome: Uint8Array.from(q.sBiome) }; });
     return px;
   };
   const mean = (px, x0, x1, y0, y1) => { const s = [0, 0, 0]; let n = 0; for (let y = Math.floor(y0 * H); y < y1 * H; y += 1) for (let x = Math.floor(x0 * W); x < x1 * W; x += 1) { for (let k = 0; k < 3; k += 1) s[k] += (px[y * W + x] >>> (8 * k)) & 255; n += 1; } return s.map((v) => v / n); };
@@ -93,19 +94,32 @@ if (process.argv.includes('--plants')) {
     const path = (px, from = 0.68, to = 1, W = 256, H = 150) => { const c = []; for (let y = Math.floor(from * H); y < to * H; y += 1) for (let x = Math.floor(0.72 * W); x < 0.9 * W; x += 1) { const p = [0, 8, 16].map((k) => (px[y * W + x] >>> k) & 255); c.push(p); } return c.sort((a, b) => lum(b) - lum(a)).slice(0, 25).reduce((s, p) => s.map((v, k) => v + p[k] / 25), [0, 0, 0]); };
     const low = { at: [4, 30], of: RED, lit: 0.5 };
     const [a, b] = [{ at: [-7, -26], of: RED }, { at: [18, 30], of: WHITE, lit: 0.5 }], over = shot(a, b);
-    // (Over an ocean, from its horizon down, at his window's size: the reddest any band of the path is, eight rows each, by the cells that stand out of the water beside them.)
-    const sea = shot(a, b, { W: 600, H: 323, kind: 'ocean', user: 0.1 });
-    let far = [0, 0, 0];
-    for (let y0 = 120; y0 < 315; y0 += 8) {
+    // (Over an ocean, from its horizon down, at his window's size: the reddest any band of the path is, four rows each, by the cells that stand out of the water beside them.)
+    const w = require('./terrain-readable/lib.cjs').worldOf(L, 'ocean', 0).w, pts = L.T.fibonacci(3000);
+    let open = null;
+    for (let n = 0; n < 3000 && open === null; n += 1) {
+      const g = [pts[n * 3], pts[n * 3 + 1], pts[n * 3 + 2]], l = Math.hypot(g[0], g[2]), t = [g[2] / l, 0, -g[0] / l], r = [g[1] * t[2] - g[2] * t[1], g[2] * t[0] - g[0] * t[2], g[0] * t[1] - g[1] * t[0]];
+      const deep = (d, e) => { const q = g.map((v, i) => v + t[i] * d + r[i] * e), m = Math.hypot(...q); return L.T.sample(w, ...q.map((v) => v / m), 0.01, false) < -0.02; };
+      if (Math.abs(g[1]) < 0.5 && [0, 0.03, 0.06, 0.1, 0.15].every((d) => [-0.06, 0, 0.06].every((e) => deep(d, e)))) open = { g, t };
+    }
+    L.T.SKYCOVER.depth = 0.85;
+    const sea = shot(a, b, { W: 600, H: 323, kind: 'ocean', over: open, away: 1.006, user: 0.1 }), { GW, SN, hit, biome } = seen;
+    L.T.SKYCOVER.depth = 0.7;
+    const water = (x, y) => { const k = Math.floor(y / SN) * GW + Math.floor(x / SN); return [k, k + 1, k + GW, k + GW + 1].every((q) => biome[q] !== 255 && hit[q] === 1); };
+    let far = [0, 0, 0], bands = 0;
+    for (let y0 = 0; y0 < 315; y0 += 4) {
       const lit = [];
-      for (let y = y0; y < y0 + 8; y += 1) for (let x = 340; x < 590; x += 1) { const at = (i) => [0, 8, 16].map((k) => (sea[y * 600 + i] >>> k) & 255), p = at(x); if (lum(p) > Math.max(lum(at(x - 4)), lum(at(x + 4))) + 14) lit.push(p); }
+      for (let y = y0; y < y0 + 4; y += 1) for (let x = 320; x < 596; x += 1) {
+        if (!water(x, y)) continue;
+        const at = (i) => [0, 8, 16].map((k) => (sea[y * 600 + i] >>> k) & 255), p = at(x); if (lum(p) > Math.max(lum(at(x - 4)), lum(at(x + 4))) + 14) lit.push(p); }
       if (lit.length < 12) continue;
+      bands += 1;
       const m = [0, 1, 2].map((k) => lit.reduce((q, p) => q + p[k], 0) / lit.length);
       if (process.env.SKY_SAY) console.log('band', y0, lit.length, say(m));
       if (m[0] - m[2] > far[0] - far[2]) far = m;
     }
     const [down, up, white] = [path(shot({ at: [-7, -26], of: WHITE }, low)), path(shot({ at: [30, -100], of: WHITE }, low)), path(over)];
-    claim('PATH', down[0] - down[2] > 45 && up[0] - up[2] > 25 && white[0] - white[2] < 40 && far[0] - far[2] < 40, `a red sun 4 degrees up lays ${say(down)} with the first down, ${say(up)} with it up; a white one at 18 degrees over a red one gone down ${say(white)}, and over an ocean, where it is reddest, ${say(far)}`);
+    claim('PATH', down[0] - down[2] > 45 && up[0] - up[2] > 25 && white[0] - white[2] < 40 && bands > 5 && far[0] - far[2] < 40, `a red sun 4 degrees up lays ${say(down)} with the first down, ${say(up)} with it up; a white one at 18 degrees over a red one gone down ${say(white)}, and over an ocean, where it is reddest of ${bands} bands, ${say(far)}`);
   }
   if (wants('RINGS')) {
     // (Alone in the sky, 7 degrees up: along a level line out from it, pieces four cells square, where the light still falls off: how many are in one tone of the glow, the sky's own two apart.)
