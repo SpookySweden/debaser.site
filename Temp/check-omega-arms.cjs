@@ -27,7 +27,7 @@ const PLANTS = {
   veiled: [CLOUDS, 'Object.assign(seam, { w, h, veil, veilFar: far });', 'Object.assign(seam, { w, h, veil: new Float32Array(w * h).fill(1), veilFar: far });', '6'],
   blued: ['C', 'through[3] = {MUL(F(0.5f), ADD(t, wasm_f32x4_sqrt(t))), t, MUL(F(0.5f), ADD(t, MUL(t, t)))}', 'through[3] = {MUL(F(0.5f), ADD(t, MUL(t, t))), t, MUL(F(0.5f), ADD(t, wasm_f32x4_sqrt(t)))}', '6'],
   nobody: ['starfieldplus/hearth-live.ts', 'Object.assign(SUNS, { in: sunsIn, ready: sunsReady });', '', '7'],
-  unheard: ['cyclical/dive.ts', '    ARMS.on = POSTS.on = action === ARMS_ON;', '    void ARMS;', '7'],
+  unheard: ['cyclical/dive.ts', '    wayIn(action === ARMS_ON);', '    void wayIn;', '7'],
   late: ['starfieldplus/hearth-live.ts', '&& SUNS.ready?.(sunsLook(look, map, ask)) === false) return NO_WAY;', '&& false) return NO_WAY;', '7'],
 };
 const only = opt('--only', null)?.split(','), plant = opt('--plant', null);
@@ -42,7 +42,7 @@ const hash = (a) => createHash('sha1').update(new Uint8Array(a.buffer, a.byteOff
 const AGES = { young: [0.3, ['young', 'burning']], grown: [0.42, ['burning', 'young']], old: [0.66, ['fading', 'ember', 'spent', 'burning']] };
 /** Into a galaxy with all of it on, seen whole. */
 function whole(age, nth, w = 384, h = 216) {
-  const { side, dotOf, into } = require('./hearth/kit.cjs'), [f, stages] = AGES[age], me = side(ROOT, { hearth: true, w, h, f, plants: planted() }); me.L(POSTS).POSTS.on = true; me.L(ARMSF).ARMS.on = true; const g = into(me, dotOf(me, 'spiral', nth, stages)), W = me.L('starfieldplus/whereabouts.ts'), R = g.portrait.radius;
+  const { side, dotOf, into } = require('./hearth/kit.cjs'), [f, stages] = AGES[age], me = side(ROOT, { hearth: true, w, h, f, plants: planted() }); me.L(POSTS).POSTS.on = true; me.L(ARMSF).ARMS.on = true; /* (The page makes the clouds' folds in the web, before one goes in; this ride begins inside. Claim 7 has them late.) */ while (!me.L('starfieldplus/posts-haze.ts').foldsAhead()); const g = into(me, dotOf(me, 'spiral', nth, stages)), W = me.L('starfieldplus/whereabouts.ts'), R = g.portrait.radius;
   me.g = g; me.R = R; me.cam = () => W.galaxyCameraOf(g); me.far = () => { const c = me.cam(); return Math.hypot(c.x, c.y, c.z) / R; }; me.roll = (way) => { me.act(way); for (let j = 0; j < 26; j += 1) { me.step(); if (j % 4 === 3) me.draw(); } me.draw(); }; me.env.pointer = { x: w / 2, y: h / 2, down: false };
   for (let k = 0; k < 12 && me.far() < 2.5; k += 1) me.roll('wheel-out'); for (let k = 0; k < 120; k += 1) { me.step(); if (k % 4 === 0) me.draw(); } me.goal = () => { const v = g.visit; return v ? v.heart ?? v.spot ?? g.systems[v.system] : null; }; me.away = () => { const c = me.cam(), q = me.goal(); return q ? Math.hypot(q.x - c.x, q.y - c.y, q.z - c.z) / R : 9; }; return me;
 }

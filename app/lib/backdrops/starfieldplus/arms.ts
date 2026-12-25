@@ -3,7 +3,7 @@
  * The clouds: `arms-clouds.ts`; the suns: `arms-suns.ts`; what the two hand each other: `arms-seam.ts`.
  */
 
-/** The one switch. Off: every picture is as it was, dot for dot. (The way down through the disc, `POSTS` in `posts.ts`, goes with it: without that it does nothing.) */
+/** The arms' switch, for their own checks: the page turns them on with the near ways, never alone (`way-in.ts`). Off: every picture is as it was, dot for dot. (The way down through the disc, `POSTS` in `posts.ts`, goes with it: without that it does nothing.) */
 export const ARMS = { on: false as boolean };
 /** What the page tells the sky, whose thread has no address of its own (`components/backdrops/ArmsAsked.tsx`). */
 export const ARMS_ON = 'galaxy-arms-on';

@@ -9,7 +9,7 @@ Branch `claude/the-sky`. It builds nothing of its own; it joins. Every switch is
    - Stills 86 to 97: the galaxy's band ends to the right in **a ragged, upright edge** (94 and 95 most), beyond which there is black sky.
    - Stills 81 to 91: the disc of dust seen from inside still lies as red grain over more than half of the picture.
 2. **The dark stretch from the arms to the first sun is cured** (below), but for a dip round 2,900 light-years off (young: 15.8, then 10.1), an old galaxy that is dim all the way (1 to 3 of 255), and **a small galaxy, where one still looks 76 degrees down** at a sun under it and has 0.6 to 1.7 of light. The lower path is a spiral's alone (`posts.ts` `hasWay`); the same law wants to hold there. The arms' lane.
-3. **With the arms on, the door to a galaxy holds, till one line is moved.** Found, and tried: "The door", below. The arms don't go on before it is written.
+3. **The door into a galaxy doesn't stand any more** (with the arms on; "The door", below).
 4. **Without the near ways the ride doesn't end at the same world every time:** the wheel or the key takes up whichever world stands there in that second (a gas world, a yellow one, the sun itself). So only the stretch from the galaxy to the suns can be laid still by still beside the last; for the clouds a second ride was made, into a star-birth cloud.
 5. **In a gas world the ball changes its look before one's eyes:** its air takes some seconds to grow, so the first still at it (122) has today's stripes and the next the new belts. The lane says so itself.
 6. **Rolls 8 to 28 of the ride are nearly black** (0.3 to 2.4 cells of 100 lit): from the web to the galaxy. That is `main`.
@@ -81,7 +81,25 @@ Ridden on the built page, a still each roll once it has come to rest, the newest
 - **It stays for a giant galaxy,** which has no arms and no other cure. Not ridden here.
 - What hangs on it: `bandNow.seam` itself stays, for these ask it: `nebula/live.ts` (`outOfTheWay`, `blackThere`), `draw-systems.ts` (the sun ahead), `drawPassing`, `cyclical/road.ts` (levelling off). `levelledAt` in `posts.ts` goes by `PATH_ARMS.out` and so moves inward with it, as tried. Its claims 11 and 15 are measured without arms and have to be asked with them on.
 
-## The door into a galaxy (feedback of 18:43Z, 2): found, and tried
+## The door into a galaxy (feedback of 18:43Z, 2): found, and written
+**It is the door's own (`cyclical/dive.ts`), and it is written here,** in three parts, all of them only with the way in switched on (`POSTS`); off, every picture of a dive into a galaxy not yet made is `main`'s.
+1. **What was waited for is made before.** The folds, one pattern for the whole page, stood inside the making of the first galaxy: 12,786 pieces of work instead of 1,204. They are made while one is in the web now, before the warm-up (`foldsOn`): some five seconds of the web at rest. Not there in time, they come softly once one is in; today's galaxy stands meanwhile, and the way down doesn't begin before its suns stand.
+2. **It never stands.** While a galaxy is still being made the web goes on toward it, a tenth of its size a second, slower the longer it takes, never past 1.6 times its nearest (`DOOR`, `creepOn`).
+3. **No roll is lost.** Those made meanwhile are carried out once one is in, eight a second, less what the web went on by itself. One roll out, or any other key, ends them.
+
+| The built page, a roll every 260 ms, straight in | In at roll | The web stood, at the longest |
+|---|---|---|
+| Before, arms and near ways, much other work beside it | not in after 40 | 4.3 s |
+| Now, the same, other work beside it | 25 | never over 0.2 s |
+| Now, every switch on, other work beside it | 25 | never over 0.2 s |
+| Now, every switch on, a roll every 120 ms | 28 | never over 0.2 s |
+
+(`Temp/the-sky/door-stands.cjs`. The slowest single picture among them was 256 to 372 ms on this crowded machine: that is a slow picture, not a door, and it is told apart.)
+**Its check, `Temp/check-omega-door.cjs`:** 1 off is `main`; 2 on a machine so slow that a galaxy takes 105 pictures to be made it grows in every fifth of a second, by 1.4 in 100 at the least; 3 no roll lost (0.3 of a roll from where a galaxy that was there would have one); 4 no piece more in a galaxy's making for the arms; 5 one switch. Nine planted faults, the wait put back among them.
+**Green over it:** types, off is `main` (the engine's rides, cell for cell), `-no-hitch`, `-galaxy-map`, the near ways' 26, `-nebula-near`, and all eight claims of the arms. Two of those were red at first and had a reason each: the way down could begin before its suns stood when the folds came late (mended in `hearth-live.ts`), and the check's own rides begin inside a galaxy, where nobody has been in the web to make the folds (it makes them first now). Running as this is pushed: `-rolls`; `-gas-way` was cut off by its own six-minute guard with too much beside it and runs again.
+**Left as it is:** a galaxy CLICKED and flown to waits as it did, if it isn't made when the flight ends. It is worked at during the whole flight; not seen standing, not measured.
+
+### How it was found
 **It isn't the arms' clouds or suns that are waited for. It is one line in `hearth-live.ts` `hearthSteps`:** `if (POSTS.on && kind === 'spiral') yield* readyFolds();`. The folds are one pattern of noise for the whole page, the same for every galaxy. That line makes them inside the making of the first galaxy gone to, and the door (`dive.ts` `dueStep`, `madeFor`) opens only when a galaxy is made. So the first door of a page waits for them, and no later one: the second time in went at the 23rd roll in every run.
 
 | Rolled straight in, a roll every 350 ms | Work asked of the page for that galaxy | The web at its nearest, till the galaxy is there |
@@ -206,6 +224,8 @@ For 2 and 3 together: types and lint are green, and "all switches off is `main`"
 - Also green over join 15: types, tokens, the arms' eight claims, `-hearth`, `-hearth-ways`, `-glow`, the near ways' 26.
 - **The suns' own check (`check-omega-arms-suns`) has two reds, for the arms' lane:** its claim 2 (young: 22 of 34,015 suns change by more than a twentieth in one roll, 0.075 at the most) and its claim 6, a time (over in 8 of 12 rows, with much other work beside it; it asks for a quiet machine). The last change to `arms-suns.ts` is `near`, 0.088 to 0.04, in 41bce3bed; it isn't proved to be the cause.
 
+**17. ONE switch for the arms and the near ways:** `WAY_IN.on` in `starfieldplus/way-in.ts` (off). `?arms=1` turns on the arms, the way down and the near ways together, `?arms=0` all three off; the lanes' own switches stay for their checks. Claim 5 of `check-omega-door` holds it.
+
 **Checks over the line.** Two rounds on GitHub's computers, 320 and 330 checks, before and after the arms came in; eleven more can only be judged at home (`check-cyclical-dive`, `-true-colour`, `check-last-hand`, `check-build-trace`, `check-floating-player`, `check-fly-the-land`, `check-land-in-the-picture`, `check-owed-renders`, `check-starfieldplus-grand`, `-omega`, `check-terrain-shattered`). Types, lint, build and tokens are green. What was red, and whose:
 - **Mended here:** `check-structure` (a name `any` in the near ways' `road.ts` read as a type), `check-specimen` (the map's letters weren't on the specimen page), `check-omega-hearth` (it took light-stays to be on), and lines the near ways or true worlds rewrote, which `check-omega-true-sun`, `-glare`, `-readable-sky` and `-true-moons` look for by their text. Each planted fault is caught again.
 - **On `main` as well:** eleven checks (`check-cyclical` and others) tested nothing at all till this evening, for their compiled files lay a folder deeper than they looked; `main` has mended that, and they run and are green here. `check-world-afar` still crashes, on `main` too. `check-metre`, `check-terrain-blue-noon` and `check-terrain-soft-landing` were red in the same words as on `main`.
@@ -213,7 +233,7 @@ For 2 and 3 together: types and lint are green, and "all switches off is `main`"
 - **The last round, over 15:** (running as this is pushed; the gas world, the near ways and the arms by themselves are green.)
 
 ## Waiting
-- For `claude/galaxy-judge-2-1225`: the door, and a small galaxy's view (above). For `claude/near-ways`: `seam` out.
+- For `claude/galaxy-judge-2-1225`: a small galaxy's view (above). The door is done here: `mends/the-door-folds-made-ahead.patch` is not needed any more. For `claude/near-ways`: `seam` out.
 - `claude/galaxies-meet-map-2`, `claude/true-sizes-2`: never, by the feedback.
 - The mend of the torn cloud on `claude/nebula-look-1223-ec32a9`: on `main` already, whole.
 

@@ -268,6 +268,11 @@ From a point to the map one world: over 40 cells of radius the card draws the ba
 Hooks: `terrain/globe.ts` `drawOnce` (one question at its head), `draw-bodies.ts` (which world, from 2.5 cells on), `own-ink.ts`, `draw-open.ts`, `draw-worlds.ts` (the point's colour).
 Proof: `Temp/check-world-afar.cjs` (`--plants`); stills, film, times: `Temp/world-afar/`.
 
+## The way in: one switch, and a door that never stands (2026-12-25)
+
+`WAY_IN.on` in `starfieldplus/way-in.ts` (off) turns the arms (`ARMS`), the way down (`POSTS`) and the near ways (`NEAR_WAYS`) on together, as `?arms=1` does for one tab: the arms without the near ways end in the dark.
+A galaxy rolled in on before it is made: `cyclical/dive.ts` `dueStep`, `creepOn` (the web goes on toward it), `owedStep` (the rolls made meanwhile), `foldsOn` (what the arms' clouds are cut from, made in the web). A tool that begins INSIDE a galaxy has to make that itself first (`posts-haze.ts` `foldsAhead`), or its first pictures have no clouds. Proof: `Temp/check-omega-door.cjs` (`--plants`); on the page `Temp/the-sky/door-stands.cjs`.
+
 ## The near ways (2026-12-25)
 
 From among a galaxy's suns to a world's first air. One switch: `NEAR_WAYS.on` in `starfieldplus/near-ways.ts` (off: every picture as it was), and a part for each of its rows. Brief and report: `docs/lanes/near-ways/`.

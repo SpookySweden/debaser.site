@@ -70,7 +70,7 @@ function turned(pattern: Float32Array): Float32Array {
   for (let q = 0; q < 16; q += 1) for (let level = 0; level < 512; level += 1) out[level * 16 + q] = pattern[q * 512 + level];
   return out;
 }
-/** The folds (NEBULAE's own block of stirred gas, half a second's work once for the page), made ahead with the first galaxy, a piece at a time. */
+/** The folds (NEBULAE's own block of stirred gas, half a second's work once for the page), made while one is still in the web (`foldsAhead`), a piece at a time: made with the first galaxy, they kept its door shut. */
 let folds: Uint8Array | null = null;
 /** The folds, if they are made. */
 export const foldsMade = (): Uint8Array | null => folds;
@@ -81,7 +81,13 @@ export function* readyFolds(): Generator<void, void, void> {
 /** A galaxy's maps on their way into the kernel, a piece a picture. */
 let coming: { readonly map: Float32Array; readonly key: string; readonly work: Generator<void, void, void> } | null = null;
 let folding: Generator<void, void, void> | null = null;
-/** (Not made with the galaxy, the folds take so long of each picture.) */
+/** A piece of the folds made; whether there is nothing left to make of them. */
+export function foldsAhead(): boolean {
+  if (folds !== null || hazeKernel() === null) return true;
+  folding ??= readyFolds();
+  return folding.next().done === true;
+}
+/** (Not made in the web yet, the folds take so long of each picture.) */
 const PIECE_MS = 1.5;
 /**
  * Whether galaxy `map` can be drawn here now; if not, it is worked at. `hold`: the march is to be seen just now, so what it has of the SAME galaxy stands (`whose`), and the newer maps wait till nobody looks.
@@ -89,9 +95,8 @@ const PIECE_MS = 1.5;
 export function hazeReady(whose: number, map: Float32Array, left: Left, hold: boolean): boolean {
   if (!LOOK.on || hazeKernel() === null) return false;
   if (folds === null) {
-    folding ??= readyFolds();
     const until = performance.now() + PIECE_MS;
-    while (performance.now() < until) if (folding.next().done === true) break;
+    while (performance.now() < until) if (foldsAhead()) break;
     return false;
   }
   const key = keyOf(left);

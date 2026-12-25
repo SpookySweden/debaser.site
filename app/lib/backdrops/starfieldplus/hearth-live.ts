@@ -13,8 +13,8 @@ import { askGas, gasAsked } from './hearth-helper';
 import { BOX, CLOUDS_GONE, HEARTH, MAPS, SIDE, drawDisc, dress, heartTable, inksAt, leavesNow, newDress, putBack, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
 import { drawRound, drawSealed, dressIn, heartIn, heartOf, lumpsOf, middleOf, readyWays, roundIn, wayInks, type Lens, type Lump, type Round, type Sealed, type Seeing, type WayInks } from './hearth-ways';
 import { starInks } from '../seeing/looking';
-import { POSTS, cloudsNow, deepNow, hasWay, wholeNow } from './posts';
-import { drawGrainsIn, foldsMade, hazeNow, hazeReady, readyFolds } from './posts-haze';
+import { cloudsNow, deepNow, hasWay, wholeNow } from './posts';
+import { drawGrainsIn, foldsMade, hazeNow, hazeReady } from './posts-haze';
 import { ARMS } from './arms';
 import { SUNS, type ArmsLook } from './arms-seam';
 import { cloudsOf, cloudsReady, drawClouds } from './arms-clouds';
@@ -113,7 +113,6 @@ export function* hearthSteps(kind: Kind, seed: number, made: { readonly systems:
   look.map ??= withSuns(smooth, unitOf(kind, radius), made.systems);
   waitsNow();
   leavesNow();
-  if (POSTS.on && kind === 'spiral') yield* readyFolds();
   yield;
   look.points ??= pointsOf(grains, unitOf(kind, radius));
   if (!GLOW.on) return;
@@ -659,7 +658,8 @@ function throughNow(state: StarState, camera: Camera, unit: number, ask: HearthA
   const [whole, deep] = [wholeNow(away, ask.wave, Math.hypot(camera.x, camera.y, camera.z) / unit), deepNow(camera, unit)];
   if (!hazeReady(look.seed, map, leftNow(look, ask), whole > 0 && deep > 0 && look.last > 0)) return NO_WAY;
   if (ARMS.on && !cloudsReady(look.seed & 0xffff, map, foldsMade(), whole > 0 && deep > 0 && look.last > 0)) return NO_WAY;
-  if (ARMS.on && !(whole > 0 && deep > 0 && look.last > 0) && SUNS.ready?.(sunsLook(look, map, ask)) === false) return NO_WAY;
+  // (Where one is on the way already and what it needs came late, it doesn't begin before its suns stand.)
+  if (ARMS.on && !(whole > 0 && deep > 0 && look.last > 0 && SINCE.has(look.seed)) && SUNS.ready?.(sunsLook(look, map, ask)) === false) return NO_WAY;
   let since = SINCE.get(look.seed);
   if (since === undefined || since > state.clock) SINCE.set(look.seed, (since = look.last > 0 && deep > 0 ? state.clock : state.clock - THERE));
   if (SINCE.size > KEPT) SINCE.delete(SINCE.keys().next().value as number);
