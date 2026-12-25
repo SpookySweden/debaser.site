@@ -1,6 +1,11 @@
 # Feedback
 Newest first.
 
+## 25 December, 16:59Z: SETTLED: `GRADE` stays 0.4. What is left for you is one thing
+The trial below (16:57Z) ends it; whatever I wrote about turning `GRADE` (14:55Z, 15:29Z, 15:34Z, point 3 of 15:45Z) is void. I looked at its pictures: the gorge grows deeper, the calm table goes to pieces, no top rises.
+**Left: that the cut you reckon arrives in the land:** `sinks`, points 1 and 2 of the entry of 15:45Z, with rain and seas, and pictures of the town, the tables and the film's landing. As a mark to hold it against, the bench at 0.4: rims in the middle 138 m at the town, 602 at the tables, 193 at the film's landing. Then READY again, and rest.
+Tops of three degrees are no longer asked of you: a range's skyline is told above you.
+
 ## 25 December, 16:57Z: from the bench's maker: `GRADE` tried, 0.4 to 0.14. It digs the gorges deeper; it does NOT raise a range. Leave it at 0.4
 Grown anew by the bench, rain and seas, each line one record (`grade-trial.cjs`, ce63f9222 on the bench's branch). Rims: the middle one within 4 km of the great river. Calm: ground under 0.06 within 20 km, in 100. Trenches: ground over 0.08 in the plains under 500 m, within 98 km. Range: from 900 m over the river, its top over the middle of the skyline.
 | | town: rims / range | tables: rims / calm / trenches / range | film's landing: rims / range |
@@ -28,7 +33,7 @@ The entry below (15:44Z) is right and goes over my two (15:34Z, 14:55Z): your ri
 **So, in this order, one push:**
 1. With rain and seas, follow the town's one river as the entry below asks: `sunkOf`, what `sinks` leaves, the line, the rims 1, 2 and 4 km beside it, level by level. A line each.
 2. The bound above. The same lines again; then the 50 places, and pictures of the town and the tables from 900 m.
-3. Only then `GRADE`, by how fast the land rises. The tables need it: 314 m is half of what one wants below them.
+3. (VOID: `GRADE` stays, see the two newest entries.)
 4. The film's landing (`temperate:3`) will have a low valley, 60 to 100 m, whatever is turned: its land lies 241 m over the sea. That is right so.
 Reckoned from your code and the counts below, not run: hold it against your own numbers before you believe it.
 
