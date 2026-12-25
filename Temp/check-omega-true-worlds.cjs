@@ -189,7 +189,10 @@ function beforeTree() {
   const { execFileSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), root = path.join(__dirname, '..');
   const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 1e9 }).trim();
   // (The newest of the near ways in this branch, and what `main` has brought since, without this lane's files: today's tree with the lane's own changes taken back.)
+  // (Joined into a line of lanes, the others' files and mends are in it too: then it is the line as it stood just before this came into it.)
+  const [came, ...from] = git('log', '-1', '--first-parent', '--diff-filter=A', '--format=%H %P', 'HEAD', '--', 'app/lib/backdrops/starfieldplus/true-worlds.ts').split(' ');
+  const before = came !== '' && from.length > 1 ? from[0] : git('merge-base', 'HEAD', 'origin/claude/near-ways');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'worlds-before-')); process.on('exit', () => fs.rmSync(dir, { recursive: true, force: true }));
-  const tar = path.join(dir, 'a.tar'); execFileSync('git', ['archive', '-o', tar, git('merge-base', 'HEAD', 'origin/claude/near-ways'), 'app/lib', 'app/theme/tokens.css'], { cwd: root }); execFileSync('tar', ['-xf', tar, '-C', dir]); fs.rmSync(tar);
+  const tar = path.join(dir, 'a.tar'); execFileSync('git', ['archive', '-o', tar, before, 'app/lib', 'app/theme/tokens.css'], { cwd: root }); execFileSync('tar', ['-xf', tar, '-C', dir]); fs.rmSync(tar);
   return dir;
 }
