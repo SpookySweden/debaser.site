@@ -66,3 +66,10 @@ Grown, 1,890 under: 6 to 34, never dark (tried on your line and this branch merg
 2. **If it carries the light, it comes back, in that stretch only,** and it is the one cure for grown and old ones. If not, the arms' lane has to give a grown galaxy light near by (folds, lit clouds, its own suns), and you say from where to where.
 3. The bar: no roll under 3 cells of 100 brighter than 24 of 255, none under two thirds of the one before.
 One hand writes it, as before.
+
+## 25 December, 20:42Z: the law for the dark stretch (the coordinator): the disc's glow IS the band
+In ride 4 the galaxy's light until roll 57 is one smooth glow of the whole disc, and from 73 on a band of single suns. Between them the first has gone and the second isn't there yet. **By causes neither ends: seen from within, the glow of the disc and the band are the same light,** only told by finer grains the nearer one is.
+- **So the band comes up OUT OF the glow, from roll 58 on** (some 19,000 times the system's width off), at the place where the glow lies in the picture: above the middle, sloping down to the right. And the glow goes only as far as the band's own light carries it. Nothing fades to black to make room.
+- **The claim:** from 58 to 77 the light of both together is never under what stands at 58 or at 77, whichever is less; and no place where the glow lies goes dark before grains stand there. **Planted fault: the glow gone by today's numbers with the band not yet up.** Asked in a young, a grown and an old galaxy, at a sun in the disc and one far under it.
+- **Measure light-stays with the turned view first, as asked at 20:44Z.** If it does just this, it is the cure; if it does half, say which half is missing. Whoever then writes, writes to this law and to no other.
+When it stands, ride 4's stretch 58 to 77 once more, one still a roll, beside the last one. The owner's film waits for it.

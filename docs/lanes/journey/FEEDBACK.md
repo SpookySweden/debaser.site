@@ -1,5 +1,12 @@
 # The journey: feedback
 
+## 25 December, 20:42Z: ride 4: the way out, then a film at the hand's own pace
+1. **The way out** to the whole in the dark, as begun, one still for every third roll, with its strip.
+2. **A film of the way in at real pace,** as a hand rolls: some two rolls a second where all goes by, three seconds' rest at the whole, the opening view, a rope, the galaxy whole, among its arms, at the sun, at the world, at the bank. The page itself, 1,920 wide, near-black, nothing written into it, the corner's words out of sight. Where the slow machine has to wait, the waiting is cut out and nothing else: say in the report where, and how long.
+   - Look at it yourself in full before you push it: whatever leaps or flickers in motion a still doesn't show. One line for each, with the second.
+   - It stays on your branch. **It is a trial for the builders:** the one for the owner is made the same way once 62 to 72 have light.
+3. Write down the command that makes it, so that it can be made again within the hour.
+
 ## 25 December, 20:41Z: ride 4 judged, the way in (rolls 0 to 146)
 | Rolls in | As it shall be | Nearly | Not yet | Black |
 |---|---|---|---|---|
