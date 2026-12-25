@@ -10,7 +10,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const TSC = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
 const SIM = 'cyclical/sim.ts';
 const PLANTS = [
-  ['shaped-cell cap removed', SIM, 'if (total > SMUDGE.cells) {', 'if (false) {'],
+  ['past so many cells no galaxy shaped', SIM, '    if (c.colour[j] === 0) continue;\n    // (The one its own sky', '    if (c.colour[j] === 0 || drawn > 2000) continue;\n    // (The one its own sky'],
   ['the web clipped again (no slab fix)', SIM, 'const e = smooth((view.z - SLAB.from) / (SLAB.full - SLAB.from));', 'const e = 0;'],
   ['galaxies not boosted at 16', SIM, 'boost: 0.7', 'boost: 0'],
   ['spirals not longer at 48', SIM, 'longer: 0.5', 'longer: 0'],
