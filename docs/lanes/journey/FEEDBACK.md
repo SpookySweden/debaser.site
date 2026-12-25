@@ -1,5 +1,13 @@
 # The journey: feedback
 
+## 25 December, 19:18Z: RIDE 4 BEGINS ONLY AT ONE PUSH: `claude/the-sky` with "SKY FOR RIDE 4" in its subject
+Expected within an hour or so. **Don't set off before it:** without it the dark between the arms and the first sun is in the strip once more, and that is just what this ride is to settle. Look for it every ten minutes (`git fetch` of that one branch).
+**What you can do meanwhile, so that the ride starts at once:**
+- Join `claude/the-web` **d57ae2645** (round 8: one-cloth, weave-page and rope-to-galaxy at their newest) as the only source of the web, and `main` with the land. Try the key: one switch for the web, one for arms AND near ways together, for the arms never stand without them; true worlds on.
+- `black` counted as under 3 cells of 100 brighter than 24 of 255, and ride 3's figures anew that way.
+- The memory column. It is known by now that the plain page does it too (9.1 GB at one galaxy): so one tab on a machine, and stop and say so if it comes near what the machine has.
+The arms' newest is `claude/galaxy-judge-2-1225` f95b9264f; it comes to you THROUGH the sky, not by itself.
+
 ## 25 December, 18:09Z: ride 3 judged
 | Rolls in | As it shall be | Nearly | Not yet | Black |
 |---|---|---|---|---|

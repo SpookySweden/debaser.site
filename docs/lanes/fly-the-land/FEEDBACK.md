@@ -70,3 +70,19 @@ ms, middle / one in twenty over / longest, first visit:
 **What it wasn't:** not a program translated late, and not the near things' rows; those are on the card while one is still in orbit.
 **`far.ts` asks for its squares in the same way.** Whoever switches the great shadow on again should give it the same limit.
 Pages: `Temp/swift-ground/fly.cjs` on `claude/think-swift-ground`; `FLY_WHO=1` names whoever holds the thread for 15 ms and more.
+
+## 19:16Z: the land's memory: what it is, where it lies, and the limit for every lane
+The page as it went live at 18:09Z, small chip, 1,200 x 646, MB for the whole browser after clearing up. **The aim: at most 500 over the page without the land.**
+
+| | orbit | the bank | back in orbit | 2nd time back | from the 4th on |
+|---|---|---|---|---|---|
+| with the land | 1,339 | 2,048 | 2,063 | 2,515 | **2,600, and no more** |
+| without | 394 | 409 | 410 | 419 | |
+
+- **It is no leak:** it levels off. Five minutes of rest let nothing go.
+- **On the card, about 980 over the page without.** The drawer asks for 407 at the bank, but this chip really pays two to three times that for whatever is filled, in any shape and by any way of filling. It is real memory: the machine's free memory falls by as much.
+- **So for every lane: each MB on the card counts two to three times on a small machine.** Numbers of 16 bits where the thing bears it; nothing reserved that isn't used.
+- **In the tab:** the files unpacked 109, the things at the landing 46 (and a second copy of 46), squares up to 200, the four helpers 460 together.
+- **Stores have their limit in bytes, not in number** (`terrain/round/kept.ts`, on its way to main): a square is 0.1 to 1.3 MB.
+- **Whoever grows land for all takes the same store** and stays under the same limit.
+Pages: `Temp/swift-ground/memory.cjs`, `card-cost.cjs`, `card-shapes.cjs`, `card-ways.cjs`, `card-real.cjs` on `claude/think-swift-ground`.

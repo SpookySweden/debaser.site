@@ -6,3 +6,8 @@
 - **What to look out for:** a flat disc seen from too near. If it looks flat, take the nearest value where it doesn't. Only one old galaxy has been looked at: try three young ones, a grown one, an old one and a dwarf.
 - **Bar:** no roll under two thirds of the one before, rolls 8 to 14; `check-omega-hearth*` as on `main`; no picture dearer by more than a twentieth.
 - All of it from step 1 of `docs/lanes/galaxy-arms/BRIEF.md` on `claude/galaxy-arms-brief`, with `step-one.png` beside it. **That step is yours now,** the arms' lane begins with its step 2.
+
+## 25 December, 18:42Z: with the arms on it is not needed, and it goes out whole, together with their coming on
+`claude/the-sky` f6c667124 has laid your light beside the arms on the built page: in a spiral it adds 0.3 of 255 at the most, in a small galaxy nothing that shows. The dark had another cause: one looks away from the galaxy. **With the arms OFF yours is the better picture** (young, 40,000 light-years off: 11.5 of light, 2.1 without). So nothing goes before the arms go on.
+**Build nothing more here.** What comes out, file by file, stands in the sky's REPORT.md, "What goes OUT of claude/light-stays". The sky's keeper takes it out of its line in the same push in which the arms' side comes in; this branch is then closed and is not merged anywhere else.
+What was learnt here stays: that a galaxy's own suns must carry its light.
