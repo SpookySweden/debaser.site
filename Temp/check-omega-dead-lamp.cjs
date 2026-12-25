@@ -8,6 +8,8 @@
  *   GOES   on the page: it comes and goes, and after it the cloud is as dark as before
  *   WAITS  a guest that comes while the helper is silent changes nothing in the picture that is up (NEBULA LOOK's find)
  *   NEAR   on the way in, from six of the cloud's sizes to within it, its light stays: never less of it than half of what it is from afar, and none is made up where there is no guest
+ *   PAST   one you fly past or through on the way to a star beyond it has no more of its own light for a guest than without one (NEBULA LOOK's find)
+ *   FAR    on the way in from outside, from five of its sizes to one and a half, the side the guest does not shine on is as it is without one
  * Plants (--plants, or LAMP_PLANT=name): each red at its own claim.   node Temp/check-omega-dead-lamp.cjs [--only LIT,SOFT]
  */
 'use strict';
@@ -22,6 +24,8 @@ const PLANTS = {
   stayslit: ['GOES', LIVE, "${stood.guests ?? ''}", ''],
   notasked: ['GOES', H, "${(guests ?? []).map((g) => `/${g.x},${g.y},${g.z},${g.heat},${g.power}`).join('')}", ''],
   pales: ['NEAR', LIVE, '** strengthOf(lentBy(near.stood.guestsAt?.(painted / TICKS)))', '** 2.6'],
+  passes: ['PAST', LIVE, 'passedBy(near) ** OWN *', 'passedBy(near) *'],
+  asmade: ['FAR', KEPT, 'paleAt(off) ** ((OWN - 1) * lent * own)', '1'],
   palesround: ['NEAR', KEPT, 'OWN - (OWN - 1) * lent * (1 - own)', 'OWN * 4'],
   farside: ['GOES', KEPT, 'paleAt(off) ** ((OWN - 1) * lent * own)', '1'],
   allown: ['NEAR', M, 'sSky / (sLit + sGlow)', '1'],
@@ -62,7 +66,7 @@ if (process.argv.includes('--plants')) {
     let [was, most] = [none, 0]; for (let k = 1; k <= 11; k += 1) { const t = k / 11, now = hard(1.2 * t * t * (3 - 2 * t)); most = Math.max(most, many(now, was)); was = now; }
     claim('SOFT', first < 0.01 && most < 0.1, `a guest of a ten-thousandth changes how stripped the gas is by ${first.toFixed(4)} at most (0.01); as it rises, from a tick to the next no more than ${(100 * most).toFixed(1)} in 100 places change by a quarter of the way or more (10)`);
   }
-  if (wants('GOES') || wants('NEAR') || wants('WAITS')) {
+  if (['GOES', 'NEAR', 'WAITS', 'PAST', 'FAR'].some(wants)) {
     const page = (making) => {
       const LL = loader(ROOT), Y = LL.of('starfieldplus/nebula/live.ts'), HP = LL.of('starfieldplus/nebula/helper.ts'), E = LL.of('engine.ts'), LY = LL.of('seeing/layers.ts'), line = []; Y.NEBULAE.on = true;
       HP.nebulaThread.start = () => { const answers = [], helper = HP.makeHelper((m) => answers.push(m), () => 0), it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => line.push(() => { helper.take(structuredClone(m)); while (helper.more()) helper.goOn(); while (answers.length > 0) it.onmessage?.({ data: answers.shift() }); }) }; return it; };
@@ -81,6 +85,14 @@ if (process.argv.includes('--plants')) {
     if (wants('WAITS')) {
       const p = page(DARK); p.camera.z = -330; p.power = (f) => (f > 0.4 + 2 * TICK ? 1 : 0); const before = p.settle(); p.silent = true; p.f = 0.4 + 6 * TICK; /* (it comes after the hour the picture that is up was painted for) */ const waits = p.settle(60); p.silent = false; const then = p.settle();
       claim('WAITS', Math.abs(waits - before) < 0.005 * before && then > 1.05 * before, `a dark cloud's picture is ${before.toFixed(2)} of 255, ${waits.toFixed(2)} a second after a guest has come while the helper is silent (as before), and ${then.toFixed(2)} once it has answered`);
+    }
+    if (wants('PAST')) {
+      const [a, b] = [page(DARK), page(DARK)]; b.power = () => 1; const said = []; for (const off of [1.6, 1.2, 1, 0.8, 0.6]) { for (const q of [a, b]) { q.to = { x: 0, y: 0, z: 6000 }; q.camera.z = -150 * off; q.settle(); } said.push([off, b.sides[0] / Math.max(0.01, a.sides[0]), a.sides[0]]); }
+      claim('PAST', said.every(([, r]) => r < 1.15) && said.some(([, , own]) => own > 0.3), `flown at toward a star beyond it, the side the guest does not shine on against the same without one: ${said.map(([o, r, own]) => `${o}: ${r.toFixed(2)} (of ${own.toFixed(2)})`).join('; ')} (1.15 at most)`);
+    }
+    if (wants('FAR')) {
+      const [a, b] = [page(DARK), page(DARK)]; b.power = () => 1; const said = []; for (const off of [5, 4, 3.4, 3, 2.6, 2.3, 2, 1.7, 1.5]) { for (const q of [a, b]) { q.camera.z = -150 * off; q.settle(); } said.push([off, b.sides[0] / Math.max(0.01, a.sides[0])]); }
+      claim('FAR', said.every(([, r]) => r < 1.2 && r > 0.85), `the side the guest does not shine on against the same without one, on the way in: ${said.map(([o, r]) => `${o}: ${r.toFixed(2)}`).join('; ')} (0.85 to 1.2)`);
     }
     if (wants('NEAR')) {
       const [a, b] = [page(DARK), page(DARK)]; b.power = () => 1; const said = []; let bright = null;
