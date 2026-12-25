@@ -28,11 +28,11 @@ const MASK = [ ['round.ts', 'Math.min(this.knobs.looks, gl.getParameter(gl.MAX_S
   ['round/words.ts', 'calmInk(calmPatch(s))', 'calmInk(WHICH = calmPatch(s))'],
   ['round/words.ts', 'calmInk(k_.on != 7', 'calmInk(WHICH = k_.on != 7'],
   ['round/words.ts', '  bool water = kind >= 13 && kind <= 16;', '  STEEP = length(g); WETS = ${close ? "texelFetch(uLay1, s + 4, 0).y" : "wet"}; bool water = kind >= 13 && kind <= 16;'],
-  ['round/words.ts', 'oA = vec4(ink, clamp(shade, 0.0, 1.0));', 'oA = vec4(float(WHICH) * 10.0 / 255.0, min(1.0, STEEP), WETS, 1.0);'],
+  ['round/words.ts', 'oA = vec4(own_ * 0.4, clamp(shade, 0.0, 1.0));', 'oA = vec4(float(WHICH) * 10.0 / 255.0, min(1.0, STEEP), WETS, 1.0);'],
   ['round/words.ts', 'oC = vec4(mix(c, mix(uRound', 'if (true) { oC = vec4(wetNow > 0.0 ? vec3(0) : texelFetch(uA, ivec3(ivec2(vUV.xy * 132.0), int(vUV.z + 0.5)), 0).rgb, 1); return; } oC = vec4(mix(c, mix(uRound'],
 ];
 /** Where each look lies on the ground: which sample of the level 8 net (1.5 m), eleven bits each way, and whether a finer square says so; read as MASK is. (Not by metres: each square of level 8 counts its own, and two would share a number.) */
-const WHERE = [MASK[0], MASK[1], ['round/words.ts', 'oA = vec4(ink, clamp(shade, 0.0, 1.0));', '{ ivec2 n = ((s + uBase) >> (uStep > 0.7 ? 0 : uStep > 0.2 ? 2 : uStep > 0.05 ? 4 : 6)) & 2047; oA = vec4(float(n.x & 255), float((n.x >> 8) | (uStep > 0.7 ? 0 : 8) | ((n.y & 15) << 4)), float(n.y >> 4), 255.0) / 255.0; }'], MASK[6]];
+const WHERE = [MASK[0], MASK[1], ['round/words.ts', 'oA = vec4(own_ * 0.4, clamp(shade, 0.0, 1.0));', '{ ivec2 n = ((s + uBase) >> (uStep > 0.7 ? 0 : uStep > 0.2 ? 2 : uStep > 0.05 ? 4 : 6)) & 2047; oA = vec4(float(n.x & 255), float((n.x >> 8) | (uStep > 0.7 ? 0 : 8) | ((n.y & 15) << 4)), float(n.y >> 4), 255.0) / 255.0; }'], MASK[6]];
 const FAULTS = {
   KEPT: ['the meadow calmed at every height', [['round.ts', 'this.calm = calmFrom(eye.up ?? 0);', 'this.calm = 1;']]],
   CALM: ['straw up to half wet', [['round/calm-words.ts', 'wet > 0.36 - sure ? 5 : 6;', 'wet > 0.5 ? 5 : 6;']]],

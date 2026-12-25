@@ -104,7 +104,11 @@ export class LandHelpers implements Source {
     if (m.square !== undefined) { if (this.others.includes(m.name)) this.lend(m.name, m.square); this.squares.set(m.name, m.square); if (this.squares.size > SQUARES) this.squares.delete(this.squares.keys().next().value as string); }
   }
   /** (Only its heights: whoever asks beside the skins reads no more.) */
-  private lend(name: string, S: Square): void { this.lent.set(name, { ...S, side: undefined }); if (this.lent.size > LENT) this.lent.delete(this.lent.keys().next().value as string); }
+  private lend(name: string, S: Square): void {
+    // (How much wood stands there goes along: the great shadow (far.ts) lays it beside the heights. It lies in what the card reads, `sideOf`.)
+    let { cover } = S; if (S.side !== undefined && cover.length === 0) { const { both } = S.side; cover = new Uint8Array(both.length / 4); for (let k = 0; k < cover.length; k += 1) cover[k] = both[k * 4 + 2]; }
+    this.lent.set(name, { ...S, cover, side: undefined }); if (this.lent.size > LENT) this.lent.delete(this.lent.keys().next().value as string);
+  }
   /** A finished square for a skin, or null. */
   finished(name: string): Square | null { return this.squares.get(name) ?? null; }
   row(name: string): Row | null { return this.rows.get(name) ?? null; }
