@@ -511,16 +511,20 @@ export function pastAt(p: Past, x: number, y: number, z: number, fp: number, h: 
         const keep = 1 - B[2];
         const old = h;
         h = h * keep + e.ground * B[2] + B[0];
-        // (Dark where its last flows ran, down from the top in tongues; its foot is as pale as any old ground.)
-        if (e.what === 'mountain' && q < 1.02) lava = q < 0.6 + 5 * wob ? 1 : 0;
+        if (e.what === 'mountain' && q < 1.02) {
+          gullies(p, e, x, y, z, FAR[i], f, fp, slope);
+          h += FLOWS[0];
+          // (Dark where its last flows ran, down its gullies from the top, some nearly to the foot; between them it is as pale as any old ground.)
+          lava = f < 0.5 - 0.55 * FLOWS[4] ? 1 : 0;
+        } else FLOWS.fill(0);
         if (slope) {
           const dq = B[1] - (old - e.ground) * B[3];
           const k = FAR[i] > 1e-9 ? (dq * (1 + (by > 0 ? 1.4 * wob * stepSlope(0.5, 0.9, f) : 0))) / (e.size * FAR[i]) : 0;
           const w = dq * by;
           m *= keep;
-          gx = gx * keep + k * (x - e.x) + w * wx;
-          gy = gy * keep + k * (y - e.y) + w * wy;
-          gz = gz * keep + k * (z - e.z) + w * wz;
+          gx = gx * keep + k * (x - e.x) + w * wx + FLOWS[1];
+          gy = gy * keep + k * (y - e.y) + w * wy + FLOWS[2];
+          gz = gz * keep + k * (z - e.z) + w * wz + FLOWS[3];
         }
       } else if (x * e.x + y * e.y + z * e.z > 0) {
         // A line over the ground: how far aside of it, and how far along.
@@ -665,6 +669,35 @@ function dome(e: Happening, q: number, fp: number): void {
   B[0] = e.deep * (cliff + 0.76 * t * (0.45 + 0.55 * t));
   B[1] = e.deep * (dcliff - (q < 1 ? 0.76 * (0.45 + 1.1 * t) : 0));
   if (q < 0.15) { B[0] -= e.deep * 0.2 * (1 - step(0.09, 0.15, q)); B[1] += e.deep * 0.2 * stepSlope(0.09, 0.15, q); }
+}
+/** What lava that ran down a mountain left on its flank: ribs and gullies from under the pit to the foot, a few hundredths of its height. [0] height, [1..3] how it changes, [4] rib or gully here (-1 to 1). */
+const FLOWS = new Float64Array(5);
+const GULLY = 0.034;
+function gullies(p: Past, e: Happening, x: number, y: number, z: number, far: number, f: number, fp: number, slope: boolean): void {
+  FLOWS.fill(0);
+  if (far < 1e-6 || f >= 1) return;
+  const [tx, ty, tz] = [(x - e.x) / far, (y - e.y) / far, (z - e.z) / far];
+  // (Nothing on the top, nothing at the foot.)
+  const on = 4 * f * (1 - f);
+  const don = (4 * (1 - 2 * f)) / e.size;
+  let k = 2.1;
+  let turn = 9;
+  let high = e.deep * GULLY;
+  for (let o = 0; o < 4; o += 1, k *= 2.2, turn *= 2.2, high *= 0.3) {
+    // (Which way it lies from the top says which gully; the place itself lets it wind a little on its way.)
+    const fine = (k / far + turn) * fp;
+    if (fine >= 0.6) return;
+    const shown = fine <= 0.3 ? 1 : 2 - fine / 0.3;
+    const v = snoise(p.lobes, tx * k + x * turn, ty * k + y * turn, tz * k + z * turn, slope) * shown;
+    FLOWS[4] += v * (o === 0 ? 0.7 : 0.7 * 0.4 ** o);
+    FLOWS[0] += high * on * v;
+    if (!slope) continue;
+    const c = GRAD[0] * tx + GRAD[1] * ty + GRAD[2] * tz;
+    const m = high * shown * on;
+    FLOWS[1] += m * ((k * (GRAD[0] - c * tx)) / far + turn * GRAD[0]) + high * v * don * tx;
+    FLOWS[2] += m * ((k * (GRAD[1] - c * ty)) / far + turn * GRAD[1]) + high * v * don * ty;
+    FLOWS[3] += m * ((k * (GRAD[2] - c * tz)) / far + turn * GRAD[2]) + high * v * don * tz;
+  }
 }
 /** What runs along a line, `s` aside of it (radians) and `on` of its full strength there: B[0] height, B[1] its slope by s, B[2] by `on`. */
 function line(e: Happening, s: number, on: number, fp: number): void {

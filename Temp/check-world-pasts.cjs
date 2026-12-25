@@ -24,6 +24,7 @@ const PLANTS = {
   AGED: [['past.ts', 'return k / (1 + k); };', 'return 0 * k; };']],
   SHADE: [['round/paper-dead.ts', 'SHADE.map((v, n) => v * (0.85 + 0.4 * l) + ink[n] * 0.07)', 'ink.map((v, n) => (v / 1.85) * 0.8 + SHADE[n] * 0.2)']],
   GORGE: [['past.ts', 'const half = Math.max(least, gorge ? 0.6 *', 'const half = Math.min(0.0015, gorge ? 0.6 *']],
+  GULLIES: [['past.ts', 'const GULLY = 0.034;', 'const GULLY = 0;']],
   SMALLS: [['past.ts', '/ 65536 > p.small) continue;', '/ 65536 > p.small / (1 + 0.5 * layer)) continue;']],
 };
 const PARTS = Object.keys(PLANTS);
@@ -119,6 +120,11 @@ function part(name, planted) {
       // (It lies along the picture's rows here: so many columns it goes through, of those it should.)
       const cols = new Set(best.map((k) => k % S)); const span = (() => { const u = 0.95 * e.size; const x = (u / (1.75 - Math.sqrt(1 - u * u))) * Math.sqrt(1.75 * 1.75 - 1) * 0.766; return x * S; })(); const share = Math.min(1, cols.size / span); least = Math.min(least, share); wide = Math.max(wide, best.length / Math.max(1, cols.size)); long = Math.min(long, (2 * Math.asin(e.size)) / (2 * Math.PI)); if (share > 0.8) whole += 1; /* (Toward the edge of the ball its last wiggles stand one behind the other, and it may break there.) */ }
     say(n >= 10 && whole === n && wide < 5, `${whole} of ${n} gorges are one unbroken line over eight tenths of their length and more (the least ${(100 * least).toFixed(0)} in 100 of its length), ${wide.toFixed(1)} cells wide at the most as a mean, the shortest ${(100 * long).toFixed(0)} in 100 of the way round`);
+  }
+  if (name === 'GULLIES') {
+    // Round each great mountain by itself, half way down: how often it goes from rib to gully, and how far any of it stands off the even cone.
+    let [least, most, n] = [99, 0, 0]; for (const w of dead(279)) { const e = w.past.list.find((h) => h.what === 'mountain'); if (!e || n >= 25) continue; n += 1; const alone = { ...w.past, list: [{ ...e, ground: 0 }], from: [], small: 0 }; const a = unit([e.y, -e.x, 0.001]); const d2 = [e.y * a[2] - e.z * a[1], e.z * a[0] - e.x * a[2], e.x * a[1] - e.y * a[0]]; const c = 1 - (0.5 * e.size) ** 2 / 2; const q = Math.sqrt(1 - c * c); const hs = Array.from({ length: 720 }, (_, k) => P.pastAt(alone, ...[0, 1, 2].map((m) => [e.x, e.y, e.z][m] * c + q * (Math.cos((k * Math.PI) / 360) * a[m] + Math.sin((k * Math.PI) / 360) * d2[m])), 0.004, 0, false)); const mid = hs.reduce((v, x) => v + x, 0) / 720; let turns = 0; for (let k = 0; k < 720; k += 1) if (hs[k] > mid + 0.002 * e.deep !== hs[(k + 1) % 720] > mid + 0.002 * e.deep) turns += 1; least = Math.min(least, turns / 2); most = Math.max(most, ...hs.map((h) => Math.abs(h - mid) / e.deep)); }
+    say(n >= 20 && least >= 5 && most < 0.06, `${n} mountains: ${least} ribs and as many gullies round each at the least, none more than ${(100 * most).toFixed(1)} in 100 of its height off the even cone (6 allowed)`);
   }
   if (name === 'SMALLS') {
     // The small ones by themselves: what each finer look adds (a layer at a time) covers the same share of the ground, so of those 1.9 times narrower there are 1.9 x 1.9 as many.
