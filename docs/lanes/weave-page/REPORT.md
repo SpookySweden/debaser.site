@@ -24,18 +24,20 @@ It stands on `claude/one-cloth` (4a4436815, by the word of 16:33Z) and the line'
 
 ## Proved in the third round
 - `npm run verify` passes on 50a76b8f2: lint, tokens, types, build.
-- `check-omega-web-depth`: all 83 claims hold (882999a53, before the hand-over came in; of the merged hand-over 29 were run and hold). `check-omega-out`: all of it holds. The board's four outer views: cell for cell the line's round 4 before the join; the hand-over changes none of them.
+- `check-omega-web-depth`: all 83 claims hold (a4cc18d3f, everything in). `check-omega-out`: all of it holds. The board's four outer views: cell for cell the line's round 4 before the join; the hand-over changes none of them.
 - `bends.cjs`: the tide is bent as its leaves are; its fault is red.
-- **Red claims. Each was run on one-cloth alone (4a4436815) as well, and two are this lane's doing:**
+- **Red claims. Each was run on one-cloth alone (4a4436815) as well, and three are this lane's doing (the first two rows and `hangs34`):**
 | Claim | here | one-cloth alone | with the strands out |
 |---|---|---|---|
 | `check-omega-under`, `leaps`: no leap while patches come in | **red:** 6,653 cells at once beside 3,030, 8,151 beside 3,561 | holds | holds |
 | `check-omega-cloth`, `way`: no picture's light leaps by over 40 in 100 | **42** at 0.061 of a map wide | 39, same place | 40, holds |
 | `check-omega-under`, `leaps`: none while the hour runs on | 5,027 cells | 5,163 | 5,019 |
 | `check-omega-under`, `full`: no roll emptier by over 10 in 100 cells | 11 | 11 | |
-| `check-omega-under`, `hangs27`, `hangs34`: the galaxy steered at within 3 cells of a strand | 66 of 72 rolls, 74 of 75 | (being run) | 67 of 72 |
-**The first two come from the strands** (`web-strands.ts`; the veil has no part in either). Where a new patch's picture is laid over the last at once, the same matter has drawn together into strands elsewhere by a little, and sharp strands show it where a wash didn't. That is my reading and not proved. What to try: each patch lays its mesh from its own middle; laid from the map's, the same matter would come to the same strands in both. The hard change of pictures itself is one-cloth's: on a ride straight in from the map (`leap.cjs`) one-cloth alone leaps by 72 in 100 at 0.011 wide, and so does this. The strands stay in, for without them the great knot is a brown field; whoever wants the claims green first sets `DRAWN.on` to 0.
-- `check-omega-under`, `early`, `still`, `hands`: hold (6 claims).
+| `check-omega-under`, `hangs34`: the galaxy steered at within 3 cells of a strand at every roll | **74 of 75** (the one: 5 cells) | 75, holds | not run |
+| the same at 27:00 | 66 of 72 | 67 | 67 |
+| the same at 12:00 | 62 of 63 | 62 | |
+**The first two come from the strands** (`web-strands.ts`; the veil has no part in either); the third most likely too, for a strand drawn together lies a few cells beside where its matter was. Where a new patch's picture is laid over the last at once, the same matter has drawn together into strands elsewhere by a little, and sharp strands show it where a wash didn't. That is my reading and not proved. What to try: each patch lays its mesh from its own middle; laid from the map's, the same matter would come to the same strands in both. The hard change of pictures itself is one-cloth's: on a ride straight in from the map (`leap.cjs`) one-cloth alone leaps by 72 in 100 at 0.011 wide, and so does this. The strands stay in, for without them the great knot is a brown field; whoever wants the claims green first sets `DRAWN.on` to 0.
+- `check-omega-under`, `off`, `without`, `early`, `still`, `hands`: hold (14 claims).
 - **Not proved:** Chrome against node at depth 4 (`same.cjs --deep 4`: Chrome's page ran out of memory here, twice); a browser at all; the page's times with the hand-over in.
 
 ## The bench
