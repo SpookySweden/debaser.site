@@ -30,3 +30,6 @@ The ring is right now, gap, shadow and all; the folds are a cloud's own; from th
 1. **Over a belt's edge** (and a third of the ball, lower half): small hard pimples and crusts strewn on a smooth sheet still say ROCK. From there no single tower should show at all but the few great ones: streets of cloud, long and soft-edged ALONG the wind, sheet over sheet. Look at it beside your own picture of the towers: the same matter from farther off.
 2. **"Between them", with the ring:** a patch of white and orange specks in the middle of the picture, where two clouds meet. Find the cause.
 Then the film anew: from the whole ball down between the towers and back, 25 seconds, new alone, at 1200 wide, and the measuring page for a real card.
+
+## 13:33Z: 3.1 is on its way to the owner
+As soon as the film stands say GAS WORLD 3 READY: it is the next thing he sees.
