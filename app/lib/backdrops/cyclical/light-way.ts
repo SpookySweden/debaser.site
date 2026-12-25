@@ -6,7 +6,7 @@ import { LETTER, wordCells, wordWidth } from './map-words';
 import { KIND_IDS, patchIndexOf, PLACE_IDS, placesOf } from './places';
 import { H, W } from './rails';
 import { lyWords } from './readout';
-import { holesShown, UNIVERSE_LY, type CyclicalState } from './sim';
+import { holesShown, MAP_LY, type CyclicalState } from './sim';
 import { distanceShare } from './width-words';
 
 /**
@@ -143,7 +143,7 @@ export function lightWay(state: CyclicalState, env: EngineEnv, cell: number): Li
   const q = state.cycle.matter;
   const says = [to.lit ? `${KIND_IDS[placesOf(state.cycle).kind[patchIndexOf(q.qx[to.dot], q.qy[to.dot])]]} galaxy`.toUpperCase() : 'NEAREST THREAD'];
   // (Measured as the hover's distances are; nothing where there is nothing to measure against.)
-  if (measuresAt(f).size) says.push(lyWords(far * UNIVERSE_LY * distanceShare(f)));
+  if (measuresAt(f).size) says.push(lyWords(far * MAP_LY * distanceShare(f)));
 
   const gap = cells(WORDS.gap);
   const wide = (size: number): number => Math.max(...says.map(wordWidth)) * size;

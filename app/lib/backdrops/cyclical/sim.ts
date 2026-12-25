@@ -2415,8 +2415,13 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (main && SEEING.layer === 'weight' && state.root.round?.kept === true) weighLight(state.root.round.bare, w, palette, state.ground);
 }
 
-/** The box is the observable universe: 93 billion light-years across (the DESIGN's `UNIVERSE_LY`). */
-export const UNIVERSE_LY = 93e9;
+/**
+ * How wide the map (the box) is at its widest: 2 billion light-years, a piece of what there is, not all one can see (that is 93 billion at
+ * ITS widest: `POINT_B_LY` in `width-words.ts`). Only for distances that are said: no place, zoom or picture may read it (`check-omega-map-width`).
+ */
+export const MAP_LY = 2e9;
+/** Its name while the box was taken for the whole observable universe: for what still asks by it. */
+export const UNIVERSE_LY = MAP_LY;
 
 const HOME_DOTS = new WeakMap<object, number>();
 /**
@@ -2485,7 +2490,7 @@ function whereReadings(state: CyclicalState): Reading[] {
   const aspect = state.countW > 0 && state.countH > 0 ? state.countW / state.countH : W / H;
   const out: Reading[] = [
     // (The web fills the screen, so on one narrower than it its sides are cut off: they are not in view.)
-    { id: 'view-ly', label: 'VIEW', value: (UNIVERSE_LY * Math.min(1, aspect / (W / H))) / cam.z, most: UNIVERSE_LY, quiet: true },
+    { id: 'view-ly', label: 'VIEW', value: (MAP_LY * Math.min(1, aspect / (W / H))) / cam.z, most: MAP_LY, quiet: true },
     { id: 'place', label: 'PLACE', value: places.place[patch], most: 2, quiet: true },
   ];
   if (places.place[patch] === 2) out.push({ id: 'knot', label: 'KNOT', value: knotNumber(state.cycle, patch), most: Math.max(1, state.cycle.holes.length), quiet: true });
@@ -2497,7 +2502,7 @@ function whereReadings(state: CyclicalState): Reading[] {
   const k = spreadOf(state);
   const halfW = aspect / (2 * base * cam.z * k);
   const halfH = 1 / (2 * base * cam.z * k);
-  out.push({ id: 'home-ly', label: 'HOME', value: Math.hypot(dx, dy) * UNIVERSE_LY * k, most: UNIVERSE_LY * k, quiet: true });
+  out.push({ id: 'home-ly', label: 'HOME', value: Math.hypot(dx, dy) * MAP_LY * k, most: MAP_LY * k, quiet: true });
   out.push({ id: 'home-in-view', label: 'HOME IN VIEW', value: Math.abs(dx) <= halfW && Math.abs(dy) <= halfH ? 1 : 0, most: 1, quiet: true });
   return out;
 }
@@ -3147,7 +3152,7 @@ export function galaxyLine(state: CyclicalState, dot: number): string {
   // GALAXY-LIFE GL1: the place with its crowd now (`IN A KNOT OF 31`), and a third line for the nearest galaxy and the pull.
   const here = surroundingsOf(cycle, state.rails.f, patch);
   const place = placeWords(placeCode(here), here.count) ?? PLACE_WORDS[PLACE_IDS[places.place[patch]]];
-  const near = nearWords(here.nearest.length > 0 ? here.nearest[0].distance * UNIVERSE_LY * distanceShare(state.rails.f) : null, here.pull?.strength ?? null, here.pull === null ? null : PULL_FROM.indexOf(here.pull.from));
+  const near = nearWords(here.nearest.length > 0 ? here.nearest[0].distance * MAP_LY * distanceShare(state.rails.f) : null, here.pull?.strength ?? null, here.pull === null ? null : PULL_FROM.indexOf(here.pull.from));
   const home = galaxySeed(state.u, state.n, q, dot) === HOME_SEED;
   const stage = ` · ${stageWord(stageIntoBuf(newPlace(), fateAt(cycle, lifeDotOf(state, dot), newFate()), state.rails.f).stage)}`;
   // MAP INTUITIVE N1: HOME's hover says so first.
