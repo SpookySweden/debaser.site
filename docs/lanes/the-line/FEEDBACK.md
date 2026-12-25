@@ -139,3 +139,11 @@ Page: `Temp/swift-ground/record-one.cjs` on `claude/think-swift-ground` has the 
 
 ## 14:58Z: the cheaper edges have the coordinator's yes
 Judged in full size, left against right, from 160 m and from 4 km: no difference anybody would see. All three steps of the note above go in now, in ONE push with the background translation (both its halves: linked in the background, and one output for `close` and `skin`). The land's judge of looks may still object when it stands on the board.
+
+# 15:09Z, 25 December: THE LINE IS CLOSED until it is under 16 ms again. Before everything else on this page
+On the small chip, with the chip to itself: 989688ec0 stands at 16.1, walks at 16.2, turns at 22.4, falls at 40.7 (one picture in twenty 145), 21.5 from 160 m, 13.8 from 4 km. Before the record it was 10.9, 10.9, 12.7, 12.0, 9.5, 3.8. The great shadow is the largest part of it.
+1. **The great shadow goes behind a switch of its own, off,** today, by itself, as the next push. Its look is right and stays kept; it comes back on when it is cheap (one net a cell and not five, no reading twice, nothing asked above 160 m where nothing was asked before, nets laid anew a strip at a time and never in one picture).
+2. **Then the cures that are here already:** programs translated in the background, `close` as one picture of whole numbers, helpers' squares of 400 m, the record's cheaper edges (seen in full size: yes).
+3. **Nothing new joins before all six views are under 16 ms,** measured on the small chip: no country, no lit rock, no crowns, no clouds, no life. They go on on their own branches and join this line from time to time.
+4. **From then on one join a push, and each is timed before the next.** What costs more than its brief allows goes in switched off.
+The flight on the real page (`claude/fly-the-land`) takes the line without the great shadow.
