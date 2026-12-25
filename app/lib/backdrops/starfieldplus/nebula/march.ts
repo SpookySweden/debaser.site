@@ -25,8 +25,23 @@ import { coldOf, CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, type Volume } fr
 /** The most slabs a line is told in. */
 export const SLABS = 14;
 /** What a line goes through: `n` slabs, the nearest first. */
-export type Told = { n: number; slab: Stuff[]; /** How far off the middle of each is, along the line (the block's own measure). */ at: Float64Array; /** How much of each one's light is what the whole sky throws on it, and no sun's (0 to 1). */ own: Float64Array };
-export const newTold = (): Told => ({ n: 0, slab: Array.from({ length: SLABS }, nothing), at: new Float64Array(SLABS), own: new Float64Array(SLABS).fill(1) });
+export type Told = { n: number; slab: Stuff[]; /** How far off the middle of each is, along the line (the block's own measure). */ at: Float64Array; /** How much of each one's light is what the whole sky throws on it, and no sun's (0 to 1). */ own: Float64Array; /** ...of what its dust throws back alone, and how warm that part is (as `Stuff.by`, by its share): what `relit` goes by. */ sky: Float64Array; warm: Float64Array };
+export const newTold = (): Told => ({ n: 0, slab: Array.from({ length: SLABS }, nothing), at: new Float64Array(SLABS), own: new Float64Array(SLABS).fill(1), sky: new Float64Array(SLABS).fill(1), warm: new Float64Array(SLABS) });
+/**
+ * The same line at another hour, its suns' light `times` as strong: where all of that is lent (a dark cloud with a dead sun by it and no lamp of its own), so nothing else in it changes. What the sky throws on it stays.
+ * (Its light and its glow go up and down with the lamp; that its hard light also reaches less far is left to the next look.)
+ */
+export function relit(t: Told, times: number): void {
+  for (let k = 0; k < t.n; k += 1) {
+    const s = t.slab[k];
+    const sum = t.sky[k] + times * (1 - t.sky[k]);
+    s.by = sum > 0 ? (t.warm[k] + times * (s.by - t.warm[k])) / sum : 0;
+    s.lit *= sum;
+    s.glow *= times;
+    const rest = t.own[k] + times * (1 - t.own[k]);
+    t.own[k] = rest > 0 ? t.own[k] / rest : 1;
+  }
+}
 
 export const LOOK = {
   /** Steps through a whole block. */
@@ -93,7 +108,7 @@ export const paleAt = (off: number): number => {
 /** A dark one's own light is its dust's and goes with it as you come near, more than the dust does: by this power of it. */
 export const OWN = 2.6;
 /** ...but what a dead sun beside it throws on that dust goes only as the dust itself does. How much of a cloud's light can be so: none without a guest, all by a strong one. */
-export const lentBy = (guests: readonly { readonly power: number }[] | undefined): number => Math.min(1, (guests ?? []).reduce((sum, g) => sum + g.power, 0) / 0.5);
+export const lentBy = (guests: readonly { readonly power: number }[] | undefined, times = 1): number => Math.min(1, ((guests ?? []).reduce((sum, g) => sum + g.power, 0) * times) / 0.5);
 /** The power a picture of it is laid with (`live.ts`); its own light is taken down by the rest dot by dot (`kept.ts` `sight`), for one power goes for all of a picture. */
 export const strengthOf = (lent: number): number => OWN - (OWN - 1) * lent;
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
@@ -268,7 +283,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   let [sDust, sGlow, sHard, sLit, sBy, sHot] = [0, 0, 0, 0, 0, 0];
   let [sAt, sMuch, now] = [0, 0, 0];
   // (And how much of its light is what the whole sky throws on it: the rest is some sun's.)
-  let sSky = 0;
+  let [sSky, sWarm] = [0, 0];
   const close = (): void => {
     if (sDust < 0.004 && sGlow < 0.0008) return;
     const s = out.slab[Math.min(out.n, SLABS - 1)];
@@ -282,7 +297,9 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     s.hot = sHot;
     out.at[out.n - 1] = sMuch > 0 ? sAt / sMuch : now;
     out.own[out.n - 1] = sLit + sGlow > 0 ? sSky / (sLit + sGlow) : 1;
-    sAt = sMuch = sSky = 0;
+    out.sky[out.n - 1] = sLit > 0 ? sSky / sLit : 1;
+    out.warm[out.n - 1] = sLit > 0 ? sWarm / sLit : 0;
+    sAt = sMuch = sSky = sWarm = 0;
     [sDust, sGlow, sHard, sLit, sBy, sHot] = [0, 0, 0, 0, 0, 0];
   };
   /** How much the gas at this step counts for, by how far off it is (`NEAR`). */
@@ -418,7 +435,9 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
         const falls = stops * SKYLIT.much * sky[4] * (0.55 + 0.9 * Math.exp(-SKYLIT.lumps * thick)) * (kind === 'dark' ? 1 : SKYLIT.born * cold) * (1 + SKYLIT.side * (x * sky[0] + y * sky[1] + z * sky[2]) + leans * Math.max(0, x * sky[0] + y * sky[1] + z * sky[2]));
         sLit += falls;
         sSky += falls;
-        sBy += falls * sky[3] * (SKYLIT.warm + (SKYLIT.blue - SKYLIT.warm) * smooth(7500, 11500, sky[3]));
+        const warm = falls * sky[3] * (SKYLIT.warm + (SKYLIT.blue - SKYLIT.warm) * smooth(7500, 11500, sky[3]));
+        sBy += warm;
+        sWarm += warm;
       }
       deep += stops;
       if (sDust > CLOSE) close();

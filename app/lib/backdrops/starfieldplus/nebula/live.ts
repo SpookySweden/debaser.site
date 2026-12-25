@@ -115,7 +115,7 @@ const ROWS = { still: 0.05, moved: 0.5, more: 1.4 };
 const FORGET = 20;
 
 /** A picture kept: from where, at what tick, how fine, and (`word`) of which clouds with which suns in which inks. */
-type Shot = { tiles: Tile[]; /** The frames it is in (the same as another's: the two are looked up as one). */ frames: readonly Frame[]; x: number; y: number; z: number; tick: number; fine: number; dots: number; word: string; names: readonly string[]; round: boolean; /** The nearest cloud in it, and how far off its middle was (its own sizes). */ near: string; off: number };
+type Shot = { tiles: Tile[]; /** The frames it is in (the same as another's: the two are looked up as one). */ frames: readonly Frame[]; x: number; y: number; z: number; tick: number; fine: number; dots: number; word: string; names: readonly string[]; round: boolean; /** The nearest cloud in it, and how far off its middle was (its own sizes). */ near: string; off: number; /** THE SAME AT A LATER HOUR (`laterFor`), looked at with it: what it turns into as that comes. */ later?: Shot };
 /** What is shown: a picture, the next tick's, and how far from the one to the other. */
 type Pair = { a: Shot; b: Shot | null; part: number; /** How far `a`'s own dots have been turned into `b`'s (the two in the same frames: then only `a` is looked up). */ turned: number };
 type Cloud = {
@@ -316,15 +316,20 @@ const newer = (v: View, shot: Shot): void => {
   v.shown = { a: shot, b: null, part: 0, turned: 0 };
 };
 
+/** How far a tick is from one picture's to another's, 0 to 1. */
+const partOf = (a: Shot, b: Shot, tick: number): number => Math.max(0, Math.min(1, (tick - a.tick) / (b.tick - a.tick)));
 /** One picture's worth of time for what a view shows. */
 function goOn(v: View, now: Now, dt: number, up: boolean, quick = 1): void {
   v.gave = 0;
   if (v.shown === null) return;
   const [risen, swapped] = [v.risen, v.swapped];
+  const fresh = v.risen === 0 || (v.old !== null && v.swapped === 0);
+  // (Its lamp has gone on since it was looked at: on the way in it is the one made ready that is up, some ticks old. One that only now comes up has that light at once.)
+  if (v.shown.b === null && v.shown.a.later !== undefined && now.pace >= 0 && now.tick > v.shown.a.tick) Object.assign(v.shown, { b: v.shown.a.later, part: fresh ? partOf(v.shown.a, v.shown.a.later, now.tick) : 0, turned: 0 });
   const { a, b } = v.shown;
   if (b !== null) {
     const pair = v.shown;
-    const want = Math.max(0, Math.min(1, (now.tick - a.tick) / (b.tick - a.tick)));
+    const want = partOf(a, b, now.tick);
     if (now.still) {
       if (want >= 1) newer(v, b);
     } else {
@@ -901,6 +906,28 @@ const blockOf = (c: Cloud, side: number): Block => ({ name: `${c.stood.name} ${c
 const wordOf = (v: View, now: Now): string => `${now.inks}|${v.members.map(({ stood }) => `${stood.name} ${stood.made} ${stood.on.map(Number).join('')}${stood.guests ?? ''}`).join('|')}`;
 const fineOf = (v: View, all: boolean): number => v.members.reduce((sum, c) => sum + sideNow(c, all), 0);
 
+/**
+ * A DEAD SUN'S LIGHT FALLS TO A HUNDREDTH IN SOME 26 TICKS, and a look takes its time: a picture made ready was four times too bright when you came. So a look at clouds in which nothing else changes tells of a later hour too, one of these many ticks on: the farthest whose light,
+ * half way there, is half way between the two as the eye has it (by its logarithm), within `EVEN` of now's. With less than `BEFORE` ticks of that left the next is asked for.
+ */
+const SPANS = [8, 4, 2] as const;
+const EVEN = 0.1;
+const BEFORE = 3;
+/** So much stronger, at the most, may the lamp be by then (its hard light reaches farther then, and that a look has to see); and as good as none. */
+const STRONGER = 2;
+const NO_LAMP = 0.01;
+/** How many ticks on, and how strong the guests of each cloud are by then, as a share of now's; null: a look of one hour. */
+function laterFor(members: readonly Cloud[], tick: number): { ticks: number; times: (number | undefined)[] } | null {
+  const lit = members.filter((c) => c.stood.changes);
+  if (lit.length === 0 || lit.some((c) => c.stood.making.kind !== 'dark' || c.stood.on.some(Boolean) || c.stood.guestsAt === undefined)) return null;
+  const at = (c: Cloud, on: number): number => (c.stood.guestsAt?.((tick + on) / TICKS) ?? []).reduce((sum, g) => sum + g.power, 0);
+  const goes = (c: Cloud, ticks: number): boolean => {
+    const [a, half, b] = [at(c, 0), at(c, ticks / 2), at(c, ticks)];
+    return Math.max(a, half, b) < NO_LAMP || (a >= NO_LAMP && b <= STRONGER * a && Math.abs(half - Math.sqrt(a * b)) <= EVEN * a);
+  };
+  const ticks = SPANS.find((n) => lit.every((c) => goes(c, n)));
+  return ticks === undefined ? null : { ticks, times: members.map((c) => (lit.includes(c) ? Math.min(STRONGER, at(c, ticks) / Math.max(1e-6, at(c, 0))) : undefined)) };
+}
 /** NEXT: the next tick's picture. Others: one of now. */
 const NEXT = 1;
 function needOf(v: View, round: boolean, now: Now): [number, number] {
@@ -924,12 +951,15 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
   // (You have come to rest, and it is still the rough one made as you flew: a good one now.)
   if (v.swapped >= 1 && v.drift < 2 && a.dots < dotsFor(v, round, now, false) * 0.6) return [45, 0];
   // (Paused between two ticks it never gets to the second, and with motion off it waits long for it: then the place and the fineness are seen to as ever.)
-  const midway = p.b !== null;
+  // (One that turns into its own later light is looked at by itself all the same: it is a picture of one hour, and a new one takes its place as ever.)
+  const lasts = a.later !== undefined && a.later.tick > now.tick ? a.later : null;
+  const midway = p.b !== null && p.b !== a.later;
   // (Between one tick and the next, so the two of a pair are always seen from one place and are looked up as one.)
   if ((midway && !now.still && Math.abs(now.pace) > 0.02) || v.swapped < 1) return [0, 0];
   if (v.out > (a.round ? OUT.round : OUT.fine)) return [30, 0];
   if (fineOf(v, round) > a.fine || (v.drift < 2 && a.dots < dotsFor(v, round, now, false) * 0.8)) return [25, 0];
   // The next tick, before it is wanted: so far ahead as a look takes to come.
+  if (lasts !== null && (lasts.later !== undefined || lasts.tick - now.tick > BEFORE)) return [0, 0];
   if (!midway && !now.less.still && v.members.some((c) => c.stood.changes) && (Math.abs(now.tick - a.tick) > 0.35 || Math.abs(now.pace) > 0.02)) return [20, NEXT];
   return [0, 0];
 }
@@ -983,7 +1013,10 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
     const ahead = 2 ** Math.max(0, Math.min(3, Math.ceil(Math.log2(Math.max(1e-3, Math.abs(now.pace) * v.took * (1 + REST))))));
     const first = now.pace < 0 ? (Math.ceil(tick / ahead) - 1) * ahead : (Math.floor(tick / ahead) + 1) * ahead;
     tick = now.still ? like.tick + (now.pace < 0 ? -4 : 4) : first === like.tick ? first + Math.sign(now.pace || 1) : first;
+    // (One whose later light is up still: from there on.)
+    if (like.later !== undefined && like.later.tick > now.tick) tick = like.later.tick;
   }
+  const then = now.still || now.pace < 0 ? null : laterFor(v.members, tick);
   const dots = kept >= 0 ? Math.round(((2 * BALL * camera.focal) / Math.sqrt(HOLDS[kept] ** 2 - BALL * BALL)) * ENOUGH * (c.side < FINEST ? QUICK : 1) * now.less.dots) : like?.dots ?? (end !== null ? Math.round(dotsFor(v, true, now, false) * (rough ? ALL_ROUND.rough : ALL_ROUND.good)) : dotsFor(v, all, now, rough));
   // (A rough one, that has to come soon, is whole only where you look, half as fine round about: on a small machine it is a second's work, and four with all of it whole.)
   // (Looked at from a place before you, what is at the edge of your screen now lies farther round from there: more of the sky is wanted fine, or it ends at a straight edge.)
@@ -994,12 +1027,12 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   const nearest = v.members[v.members.length - 1];
   const shot: Shot = { tiles: [], frames, x, y, z, tick, fine: v.members.reduce((sum, m) => sum + sideOf(m), 0), dots, word: wordOf(v, now), names: v.members.map((m) => m.stood.name), round, near: nearest.stood.name, off: like?.off ?? (end !== null ? Math.hypot(x - nearest.stood.x, y - nearest.stood.y, z - nearest.stood.z) / nearest.stood.size : all ? nearest.off : Math.hypot(x, y, z)) };
   const had = v.members.map((m) => ({ m, side: m.side }));
-  const parts = v.members.map((m) => {
+  const parts = v.members.map((m, n) => {
     const side = sideOf(m);
     m.side = Math.max(m.side, side);
     // (Where the camera is in its block; from the place the last was looked at from, for the next tick.)
     const [dx, dy, dz] = all ? [(x - camera.x) / m.stood.size, (y - camera.y) / m.stood.size, (z - camera.z) / m.stood.size] : [x - m.e.x, y - m.e.y, z - m.e.z];
-    return { block: blockOf(m, side), age: m.stood.ageAt(tick / TICKS), on: [...m.stood.on], ...(m.stood.guestsAt === undefined ? {} : { guests: m.stood.guestsAt(tick / TICKS) }), x: m.e.x + dx, y: m.e.y + dy, z: m.e.z + dz, size: all ? m.stood.size : 1 };
+    return { block: blockOf(m, side), age: m.stood.ageAt(tick / TICKS), on: [...m.stood.on], ...(m.stood.guestsAt === undefined ? {} : { guests: m.stood.guestsAt(tick / TICKS) }), ...(then?.times[n] === undefined ? {} : { later: then.times[n] }), x: m.e.x + dx, y: m.e.y + dy, z: m.e.z + dz, size: all ? m.stood.size : 1 };
   });
   v.asked = true;
   // (Every sky round you asked for at rest, the first rough one as you arrive too: that one alone held the helper for the first half of a roll.)
@@ -1022,6 +1055,10 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
       if (!patient) v.took += (long - v.took) * 0.5;
     }
     shot.tiles = tiles;
+    if (then !== null && tiles.every((t) => t.later !== undefined)) shot.later = { ...shot, tick: tick + then.ticks, tiles: tiles.map((t) => ({ ...t, ...t.later, later: undefined })) };
+    // (What goes on from the later light that is up now: hung on to it.)
+    const up = v.shown?.a.later;
+    if (why === NEXT && up !== undefined && up.tick === shot.tick && up.frames === frames) return void (shot.later === undefined ? undefined : (up.later = shot.later));
     if (kept >= 0) return void (v.ready[kept] = shot);
     if (v === mine?.home) return void (v.shown = { a: shot, b: null, part: 0, turned: 0 });
     if (why === NEXT && v.shown !== null && v.shown.b === null && v.shown.a.tick !== shot.tick && v.shown.a.frames === frames) Object.assign(v.shown, { b: shot, part: 0, turned: 0 });
