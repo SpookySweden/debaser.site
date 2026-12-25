@@ -1,0 +1,1 @@
+[{"id":"job-0","os":"ubuntu-latest","minutes":40,"keep":"","name":"echo halve && bash Temp/BLOCK/halve.sh","command":"echo halve && bash Temp/BLOCK/halve.sh"}]

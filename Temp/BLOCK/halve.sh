@@ -1,0 +1,3 @@
+mapfile -t L < <(tr -d '\r' < Temp/BLOCK/halve-list.txt)
+measure() { git fetch -q --depth 1 origin $1 && git checkout -q -f $1; CYCLICAL_SPEED=off npm run checks -- --names check-cyclical-dive.cjs > /tmp/a.txt 2>&1; echo "## $(git log -1 --format='%h %s' | cut -c1-80): $(grep -oE 'median [0-9.]+ ms, 95th [0-9.]+ ms, worst [0-9.]+' /tmp/a.txt | head -1)"; grep -qE 'worst [0-9.]+' /tmp/a.txt || grep -E "FAIL|Error" /tmp/a.txt | head -3 | cut -c1-220 | sed 's/^/##    /'; }
+for r in 1 2; do for c in ad1db070631a28c613333a0f572c0641864694ec "${L[@]}" d6c174e725b74dc373b0d29231d4f3580adc94cb; do measure $c; done; done
