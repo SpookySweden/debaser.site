@@ -214,7 +214,10 @@ function wayOut(stills, rolls = 200) {
     const { spawn } = require('node:child_process');
     const out = path.join(folder, `${which}-film${process.env.NEAR ? '-new' : '-today'}.mp4`);
     const ff = spawn('ffmpeg', ['-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W}x${H}`, '-r', '30', '-i', '-', '-vf', 'scale=1200:646:flags=neighbor', '-c:v', 'libx264', '-crf', '17', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], { stdio: ['pipe', 'inherit', 'inherit'] });
-    const took = [];
+    const took = [], moves = [];
+    // How far the camera goes in each step, as a share of how far off the world is, and how far it turns: a leap shows here and nowhere else.
+    const q3 = { x: 0, y: 0, z: 0 }, world = () => { const s = g.systems[who.sun], v = { ...g.visit, system: who.sun, planet: who.planet }; delete v.spot; delete v.heart; return Wh.visitTarget(g, v, q3); };
+    let lastCam = null;
     for (let k = 0; k < secs * 60; k += 1) {
       if (k % every === 0 && !down()) {
         const on = g.visit?.planet ?? -1, w = spot(who.planet);
@@ -224,6 +227,7 @@ function wayOut(stills, rolls = 200) {
       }
       now += 1000 / 60;
       D.omegaEngine.step(state, values, env);
+      { const c3 = g.camera, p3 = world(), off = Math.hypot(c3.x - p3.x, c3.y - p3.y, c3.z - p3.z), rel = [c3.x - p3.x, c3.y - p3.y, c3.z - p3.z]; if (lastCam !== null) moves.push([k / 60, Math.hypot(rel[0] - lastCam.rel[0], rel[1] - lastCam.rel[1], rel[2] - lastCam.rel[2]) / lastCam.off, (Math.acos(Math.min(1, c3.fx * lastCam.f[0] + c3.fy * lastCam.f[1] + c3.fz * lastCam.f[2])) * 180) / Math.PI, g.visit?.planet ?? -9]); lastCam = { rel, off, f: [c3.fx, c3.fy, c3.fz] }; }
       if (k % 2 === 0) {
         pixels.fill(0);
         const t1 = process.hrtime.bigint();
@@ -237,6 +241,7 @@ function wayOut(stills, rolls = 200) {
     }
     ff.stdin.end();
     await new Promise((q) => ff.on('close', q));
+    console.log('LEAPS (second, share of the way to the world in one step, degrees turned, on):', [...moves].sort((p, q) => q[1] - p[1]).slice(0, 6).map((m) => `${m[0].toFixed(2)}s ${m[1].toFixed(3)} ${m[2].toFixed(1)} ${m[3]}`).join(' | '), '; most turned:', [...moves].sort((p, q) => q[2] - p[2]).slice(0, 3).map((m) => `${m[0].toFixed(2)}s ${m[2].toFixed(1)}`).join(' | '));
     took.sort((p, q) => p - q);
     console.log(`FILM ${out}: the middle picture ${took[took.length >> 1].toFixed(1)} ms, one in twenty over ${took[Math.floor(took.length * 0.95)].toFixed(1)} ms (GitHub's computer: only new beside today)`);
     await Promise.all(shots);
