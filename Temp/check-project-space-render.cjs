@@ -36,6 +36,8 @@ const ProjectName = require('./project-space-render/components/project-space/Pro
 const { CoverSlot } = require('./project-space-render/components/project-space/ProjectName.js');
 const ConceptsShelf = require('./project-space-render/components/project-space/ConceptsShelf.js').default;
 const GalleryShelf = require('./project-space-render/components/project-space/GalleryShelf.js').default;
+const BoardShelf = require('./project-space-render/components/project-space/BoardShelf.js').default;
+const TimelineShelf = require('./project-space-render/components/project-space/TimelineShelf.js').default;
 const PictureForm = require('./project-space-render/components/project-space/PictureForm.js').default;
 const PictureKeys = require('./project-space-render/components/project-space/PictureKeys.js').default;
 const PeopleShelf = require('./project-space-render/components/project-space/PeopleShelf.js').default;
@@ -58,15 +60,20 @@ assert.match(form, /LINKS/);
 assert.match(form, /CONCEPTS/);
 assert.match(form, /GALLERY/);
 assert.match(form, /PEOPLE/);
+assert.match(form, /BOARD/);
+assert.match(form, /TIMELINE/);
 assert.match(form, /Choose a cover picture/);
-for (const unbuilt of ['CHAT', 'BOARD', 'TIMELINE', 'MUSIC', 'ANIMATE', 'DOCS', 'LORE']) {
+for (const unbuilt of ['CHAT', 'MUSIC', 'ANIMATE', 'DOCS', 'LORE']) {
   assert.doesNotMatch(form, new RegExp(`\\b${unbuilt}\\b`), `${unbuilt} is not built, so it is not offered`);
 }
 
-for (const [shelf, key] of [[NotesShelf, 'ADD A NOTE'], [LinksShelf, 'ADD A LINK'], [ConceptsShelf, 'ADD A SHEET'], [GalleryShelf, 'ADD A PICTURE']]) {
+for (const [shelf, key] of [[NotesShelf, 'ADD A NOTE'], [LinksShelf, 'ADD A LINK'], [ConceptsShelf, 'ADD A SHEET'], [GalleryShelf, 'ADD A PICTURE'], [BoardShelf, 'ADD A CARD'], [TimelineShelf, 'ADD AN EVENT']]) {
   assert.match(draw(shelf, { repository, projectId: 'p', canEdit: true, onChanged: none }), new RegExp(key));
   assert.doesNotMatch(draw(shelf, { repository, projectId: 'p', canEdit: false, onChanged: none }), new RegExp(key));
 }
+
+const columns = draw(BoardShelf, { repository, projectId: 'p', canEdit: false, onChanged: none });
+for (const column of ['TO DO', 'DOING', 'DONE']) assert.match(columns, new RegExp(column), `the board has a ${column} column`);
 
 const project = { slug: 'glass-comic', name: 'Glass Comic', shelves: ['notes', 'links'] };
 const nav = draw(ProjectShelfNav, { project, current: 'notes' });
@@ -91,4 +98,4 @@ assert.equal(shelfWords(null), 'ALL SHELVES');
 assert.equal(shelfWords([]), 'NO SHELF YET');
 assert.equal(shelfWords(['notes', 'links']), 'NOTES, LINKS');
 
-console.log('ok check-project-space-render: the key, the form, the shelves, the pictures, the people, the strip and the ink');
+console.log('ok check-project-space-render: the key, the form, the shelves, the pictures, the people, the board, the timeline, the strip and the ink');

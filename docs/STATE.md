@@ -203,7 +203,8 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
 ## Half-done
 - NEW PROJECTS (SPEC-new-projects.md; database change A, `20261224063129_member_projects`, pushed 2026-12-24 on Luke's OK; on since
   the switch in `.env.production`): a signed-in member makes a project (PRIVATE / MEMBERS / EVERYONE) with CONCEPTS, NOTES,
-  LINKS, GALLERY and PEOPLE. Not built yet: BOARD, TIMELINE, MUSIC, LORE, DOCS, CHAT, ANIMATE. The live check with the test
+  LINKS, GALLERY, PEOPLE, BOARD (cards in TO DO / DOING / DONE, moved by drag or by each card's own keys) and TIMELINE
+  (events on a real date or a time in your own words; real dates keep their order). Not built yet: MUSIC, LORE, DOCS, CHAT, ANIMATE. The live check with the test
   accounts is still to do. Change A's rules on a throwaway database: `Temp/db/project-rules.sh` (fleet only).
 - BODY EDITOR B6 (LIVE 2026-12-22, 67042401): on the EDIT card one of MASS, SIZE and DENSITY is held and the other two move together, a sun's size and heat follow its mass, GRAVITY and ESCAPE show, a gas world lights at 0.08 suns, a star under it goes dark, anything at 1,000 G/CM3 is a black hole. An edited world keeps its ground, air, moons it can hold and visit even off its rails, and swells where it stands; an edited sun stays in the middle; AS MADE works from any order of steps; the card names a world's ground (OCEAN WORLD, ICE WORLD...) and counts the moons the label counts. `docs/lanes/body-editor-b6/NOTES.md`.
 - VISITOR / OPERATOR (SPEC-visitor-operator.md; live 2026-12-22): a newcomer (a browser holding nothing, signed out; an account made
@@ -742,6 +743,10 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   cell in its own colour (never its dim night side, never under 55%), so nothing vanishes when small; a world too small to draw
   its moons shows them as cells round it (MOON HALO). BEACONS.on in starfieldplus/beacons.ts; STARFIELDPLUS untouched. The
   GLARE's numbers are written, not drawn: they wait on G0's stretch.ts. Check: check-starfieldplus-beacons (76 claims, 6 plants).
+  THE SKY STRAIGHT OVERHEAD AS A SUN GOES DOWN, AND OZONE FROM LIFE (one switch: `HIGH_AIR.on`, `starfieldplus/terrain/overhead.ts`; on `main` and ON since 2026-12-25; Luke, 2026-12-25, of the picture: "Yes, put it live"): from a sun 25 degrees up down to 12 under, the sky overhead goes by the light that still
+  reaches the high air (a table per world, by its air and its ozone), so it stays blue while the ground is in dusk; by day and by night not one cell is another. Each of two suns lights it for itself. The blue is ozone's, and ozone
+  comes from life (`terrain/ozone.ts`: how much of a world lives, by its ground, times how far its galaxy's age has come): a dead world's dusk overhead is paler. Its place is taken by the ladder of life when that comes. Left out: light
+  scattered twice (the last 4 degrees); under a red sun the high air should be a little less blue (with the new ground). Checks: check-terrain-overhead (9 plants), check-terrain-ozone (7 plants).
   GREY STREAKS (STARFIELD, 700bb980 live 2026-12-12, Luke's grey streaks and the rainbow dashes in body-editor-b1.png): in
   OMEGA a sun's or a dust speck's streak goes back along the camera's move, never its turn, so turning the view streaks
   nothing (49.9 cells before, 0 now) and moving still does. STARFIELDPLUS as it was. Check: `check-omega-streaks`.
