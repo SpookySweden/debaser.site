@@ -89,9 +89,9 @@ Universe 0, cycle 500, minute 24 of 60, the clock at a twentieth of its pace; ga
 To ride: `node Temp/JOURNEY/ride.cjs --build`, then `--part in|out|under --to <folder>` side by side, then `strip.cjs <folder> <rides/date-time> --before <the last ride>`.
 
 ## Proved
-- **Without the key the page is `main`'s, cell for cell:** the whole as it stands on this commit (newer than the ride: `near-ways` a52c4daf4, `gas-world` 83b4e1ab1, `round-ground` 715a4ea52, `fly-the-land` dd490386d) against `main` ae6d9d4b0: 1,604 pictures in 27 scenes, none differs. `NEAR_WAYS` left on, on purpose: seen at the first picture.
+- **Without the key the page is `main`'s, cell for cell:** the whole of ride 2 against `main` adfd17126: 1,604 pictures in 27 scenes, none differs. `NEAR_WAYS` left on, on purpose: seen at the first picture (at the first join).
 - **With it every switch is on before the sky makes its world;** five planted faults, each seen: a switch forgotten, the thread never told, the land sent for too early, two ways of the web at once, a switch left on. `node Temp/check-journey.cjs --plants [--same <a folder with main in it>]`.
-- Types, lint (no error), tokens and build: green. The lanes' own checks over the whole are still running: next push.
+- Types, lint (no error), tokens and build: green. The lanes' own checks over the whole: `near-ways` and `gas-world` green over ride 1's whole; the web's four follow with the next push.
 
 ## Clashes
 Files with words: `FEEDBACK.md` always as `main` has it, `docs/omega-files.md` with both sides. In code: `backdrop.worker.ts` (the land's messages and the web's door: both kept) and, with the newest `main`, one line of names in `cyclical/dive.ts`.
