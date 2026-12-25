@@ -47,10 +47,11 @@ import type { WorldFacts } from '../../life/where';
 import { armsOf, heartRadius, type Kind, LY_PER_UNIT, RADIUS } from './layout';
 import { quietReadings } from './quiet';
 import { surroundingsOf, surroundingsReadings } from './surroundings';
-import { HOME_HEART, patchIndexOf } from './places';
+import { HOME_HEART, KIND_IDS, patchIndexOf } from './places';
 import { heartGear, trulyOff } from '../starfieldplus/hole-far';
 import { LAG, lifePatchOf, webPlaceAt } from './rails';
 import { BY_EDGE } from './drawing-in';
+import { lightAt, lightOf, ONE_LIGHT } from './one-light';
 import type { MarkOut } from '../marks';
 import { AUTO_DOTS, COMES, newNear, resetNear, shedNear, watchNear, type NearPlace } from './auto-near';
 import { NEAR_GROUND, terrainAway } from '../starfieldplus/step-ground';
@@ -84,7 +85,7 @@ import { heightOf, liftsOf, refocus } from './lift';
 import { darken, dim, drawnOut, goneAt, HELD, holdsNow, WAY_OUT, whyGone, type Life, type Why } from './way-out';
 import { comingRound, fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { allMeetings, stampsAgain, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { allMeetings, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { nightOf, shareAlight, skyLit } from './nightmap';
 import { skyIn, skyOf, type SkyGalaxy } from './websky';
 import { ASLEEP_S, follow, moveLine, newLine, type Hours, type Moved, type Running, type WorldLine } from './world-clock';
@@ -1724,17 +1725,41 @@ function renderWeb(state: OmegaState, values: Values, pixels: Uint32Array, palet
   const { cosmos } = state;
   const stand = state.stand ?? null;
   const share = SEEING.layer === 'weight' ? 0 : standShare(state); // (WEIGHT: a galaxy on the web is its weight, not its picture)
-  cosmos.standIn = stand !== null && share > 0 ? { dot: stand.dot, left: 1 - share } : null;
-  cyclicalEngine.render(cosmos, values, pixels, palette, env);
-  cosmos.standIn = null;
-  if (stand === null || share <= 0) return;
+  if (stand === null || share <= 0) {
+    cosmos.standIn = null;
+    cyclicalEngine.render(cosmos, values, pixels, palette, env);
+    return;
+  }
   if (stood.length !== pixels.length) {
     stood = new Uint32Array(pixels.length);
     spots = Float32Array.from(stood, (_, n) => ((Math.imul(n + 1, 2654435761) ^ Math.imul(n + 7, 1597334677)) >>> 0) / 4294967296);
   }
   starfieldplusEngine.render(stand.galaxy, skyValues(stand.galaxy, stand.seed, stand.laid), stood, palette, env); // SKY
-  for (let n = 0; n < pixels.length; n += 1) if (stood[n] !== 0 && spots[n] < share) pixels[n] = stood[n];
+  cosmos.standIn = { dot: stand.dot, left: ONE_LIGHT.on ? grainsLeft(state, stand.dot, share, palette, env) : 1 - share };
+  cyclicalEngine.render(cosmos, values, pixels, palette, env);
+  cosmos.standIn = null;
+  // (Till it is wholly there its dim cells hide none of the map's grains.)
+  const over = ONE_LIGHT.on && share < 1;
+  for (let n = 0; n < pixels.length; n += 1) if (stood[n] !== 0 && spots[n] < share && (!over || lightOf(stood[n]) >= lightOf(pixels[n]))) pixels[n] = stood[n];
 }
+/**
+ * A GALAXY'S LIGHT IS ONE SUM (`one-light.ts`): how much of the map's own grains of dot `dot` still stand while `share` of its sky has come (`stood`): what that has not of the light it has
+ * at this distance. (From far off its own sky is dim; till 2026-12-25 the grains went by the share alone, and a dwarf lost half its light and more on the way.)
+ */
+export function grainsLeft(state: OmegaState, dot: number, share: number, palette: Palette, env: EngineEnv): number {
+  if (share >= 1) return 0;
+  const { cosmos } = state;
+  const zoom = dotZoom(cosmos, dot);
+  const { half } = webOvalOf(cosmos, dot, zoom);
+  webColours(cosmos, palette, env.ground ?? 0);
+  const want = lightAt(KIND_IDS[traitsOf(cosmos.cycle)[dot] & 3], webInkOf(cosmos, dot), zoom) * half * half;
+  let has = 0;
+  for (let n = 0; n < stood.length; n += 1) if (stood[n] !== 0 && spots[n] < share) has += lightOf(stood[n]);
+  // (And none at the last, whatever its sky has.)
+  return Math.max(0, Math.min(1, 1 - has / Math.max(1e-6, want))) * Math.min(1, (1 - share) / LAST_OF);
+}
+/** The last of the grains go over so much of the share. */
+const LAST_OF = 0.2;
 
 /** How far out (`StarState.outer.p`) the galaxies round the one you are in begin to show, and where they are all there. */
 export const AROUND = { from: 0.7, full: 0.9 };

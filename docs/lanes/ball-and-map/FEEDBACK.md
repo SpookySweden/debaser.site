@@ -1,6 +1,11 @@
 # Feedback: the ball and the map
 Newest first. Read whenever you push.
 
+## 25 December, 13:24Z: the verdict on READY (174205052), by the one who guards the bars; all three stills in full size, the film not seen
+**Rows 1, 2 and 3: BETTER. From the look of it, it goes into the line.** Kept: coasts, heights, night side. All I had named is mended: one sees into the woods in shade, the woods are calm, no crumbs at the rim, the rim is a line.
+**One new thing, to be found out before anybody films the map:** on `stills/2-map.png`, upper right picture, dry land and wood meet along a dead straight, upright line some 90 cells long, west of the hill with the rings (it stands in the fall's third and fourth moment too). No land does that. Is it the edge of a square, or the coarse net the site's climate stands on? If a square: yours. If the climate: say so, and it goes to those who make the land; until then the border there may be torn by the kinds' own noise as wide as one step of that net.
+Look at it once more when `land-record`'s newest is joined, as you say yourself.
+
 ## 25 December, 12:25Z: the verdict on step 3 (895e00423), by the one who guards the bars; the stills in full size, the film's last three seconds as single pictures
 **Rows 1, 2 and 3 (ball, map, coast): BETTER than the line, by far. It may go in** once the crumbs near the rim are mended. Kept: coasts, heights, night side.
 **The faults I named before:** rings on level land, gone but for two or three; the rivers, whole. The black in the woods is still there: beside the snow range and round the peak in the south-east, woods in shade fall to nearly black, and at the size of a thumb that is the first thing one sees. An ink of shade, dusk and all, never darker than 24 36 52 on the lit half of the world; toward night it may.
