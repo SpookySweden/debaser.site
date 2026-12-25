@@ -57,7 +57,7 @@ export class LandHand {
   private many = 0;
   /** Milliseconds spent on what is being made. */
   private took = 0;
-  private hear(m: ThingsAsked): void { const was = this.things; this.things = m; /* (What is begun is finished, though others are wanted more by now: dropped half done it would be begun again and again.) */ if (this.doing !== null && (was === null || was.at.some((v, c) => v !== m.at[c]))) this.doing = null; const way = this.many - m.got; if (way > 0) { const out = this.ended.slice(-way); m.want = m.want.filter((n) => !out.includes(n)); } if (this.doing !== null) { const { name } = this.doing; m.want = m.want.filter((n) => n !== name); } }
+  private hear(m: ThingsAsked): void { const was = this.things; this.things = m; /* (What is begun is finished, though others are wanted more by now: dropped half done it would be begun again and again.) */ if (was === null || was.at.some((v, c) => v !== m.at[c])) { this.doing = null; this.took = 0; this.ended.length = 0; /* (What was made for the last frame is no use in this one, on its way or not.) */ } const way = this.many - m.got; if (way > 0) { const out = this.ended.slice(-way); m.want = m.want.filter((n) => !out.includes(n)); } if (this.doing !== null) { const { name } = this.doing; m.want = m.want.filter((n) => n !== name); } }
   /** So many milliseconds of what stands there. False: nothing is left. A job that fails gives none: the ground stays bare there. */
   private stand(most: number): boolean {
     const T = this.things; if (T === null) return false; const till = performance.now() + most;
