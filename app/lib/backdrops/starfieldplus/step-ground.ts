@@ -4,11 +4,12 @@ import type { Values } from '../knobs';
 import { isBanded } from './edits';
 import { planetFrame, turnBody } from './turns';
 import {
-  CAMERA_FROM, type CameraBasis, awayOf, cameraBasis, cameraDrag, cameraLetGo, cameraSettle, cameraStep, cameraTurn, terrainWorld, timeEase, worldBasis,
+  CAMERA_FROM, type CameraBasis, awayOf, cameraBasis, cameraDrag, cameraLetGo, cameraSettle, cameraStep, cameraTurn, notchOf, terrainWorld, timeEase, worldBasis,
 } from './terrain';
 import { type Vec, placeOnOrbit } from './universe';
 import { DAY_ASIDE, sunward } from './flights';
-import { bareSpot, radiusOf, visitDistance } from './framing';
+import { EVEN_WHEEL, glide, glidePace, glideSeen, glideTakes } from '../even-wheel';
+import { bareSpot, planetMost, radiusOf, visitDistance } from './framing';
 import { nearly } from './near-ways';
 import { PLANET_SPIN, type StarState, type TerrainView, type Visit, simTime, skyNow, timeStands, worldClock } from './state';
 import { rideGround } from './storms';
@@ -259,7 +260,7 @@ export function terrainStep(state: StarState, visit: Visit, terrain: TerrainView
   if (timeStands(state)) c.idle = 0;
   // (Motion off: where it was going, at once, so one ESC is back in orbit.)
   if (still) cameraSettle(c, fovHalf);
-  else cameraStep(c, dt, fovHalf);
+  else cameraStep(c, dt, fovHalf, undefined, EVEN_WHEEL.on && state.features.omega ? lowered(terrain) : null);
   const target = visitTarget(state, visit, visitAt);
   const radius = radiusOf(state, visit, values);
   if (awayOf(c) > CAMERA_FROM - 1e-3) {
@@ -274,6 +275,12 @@ export function terrainStep(state: StarState, visit: Visit, terrain: TerrainView
     visit.zoom = zoom;
     visit.shown = zoom;
     visit.swing = 0;
+    // (EVEN WHEEL: the rolls the ground had no way left for are the orbit's, and the eye goes on as fast as it came.)
+    if (EVEN_WHEEL.on && (terrain.over ?? 0) > 0) {
+      const away = awayOf(c);
+      visit.zoom = Math.max(zoom, Math.min(planetMost(state, visit, values), zoom * 1.25 ** (terrain.over ?? 0)));
+      glideTakes(visit, 'near', -Math.log(zoom), (glidePace(c) * (away - 1)) / away, Math.log(1.25));
+    }
     // Back in orbit it goes on being kept to the day side, unless a hand has been on it.
     if (terrain.sun !== null) Object.assign(visit, { heading: visit.yaw, lean: visit.pitch });
     visit.terrain = null;
@@ -284,6 +291,24 @@ export function terrainStep(state: StarState, visit: Visit, terrain: TerrainView
   placeFromTerrain(state, visit, terrain, target, radius);
   state.velocity = (Math.hypot(camera.x - state.lastCamera.x, camera.y - state.lastCamera.y, camera.z - state.lastCamera.z) * 60) / state.ruler.g;
   return true;
+}
+
+/** EVEN WHEEL: the height the wheel's one glide has come to, as its logarithm; null: the wheel didn't send it. (Rolled out past where the orbit takes over, it goes for as far as the rolls would have it: `over`.) */
+function lowered(terrain: TerrainView): number | null {
+  const { c } = terrain, aim = c.lhAim + (terrain.over ?? 0) * notchOf(c);
+  const to = glide(c, 'ground', -c.lh, -aim);
+  if (to === null) glideSeen(c, 'ground', -c.lh, -c.lh - c.lhVel / 60, -aim);
+  return to === null || (to === -c.lh && c.lh === aim) ? null : -to;
+}
+/** ...and a roll the ground's camera can go no farther out by, kept for the orbit (and one in takes one of those back first: true, it is spent). */
+export function rolledOver(terrain: TerrainView, notches: number): boolean {
+  const { c } = terrain, over = terrain.over ?? 0;
+  if (notches > 0) {
+    terrain.over = Math.max(0, over - notches);
+    return over >= notches;
+  }
+  terrain.over = over + Math.max(0, (c.lhAim - notches * notchOf(c) - Math.log(CAMERA_FROM - 1)) / notchOf(c));
+  return false;
 }
 
 /** H3: the pointer's (u, v) on the terrain camera's screen (half-heights from the middle), the middle without one. */

@@ -7,9 +7,10 @@ import { GROUND } from './ground';
 import { darkOf } from './hole-far';
 import { gasDistance, goesIn } from './gas/live';
 import { NO_DECK, deckEase, deckOf } from './giants';
-import { CAMERA_FROM, cameraFromOrbit } from './terrain';
+import { CAMERA_FROM, cameraFromOrbit, notchOf } from './terrain';
 import { aimOf, pitchOf, roadPitch, rollOf, settled } from './portrait';
 import { ROLL_PACE, springStep } from './zoomfx';
+import { EVEN_WHEEL, glide, glideFlies, glidePace, glideSeen, glideTakes } from '../even-wheel';
 import { type Camera, NEAR_PLANE, type Vec, aimCamera, placeOnOrbit } from './universe';
 import { DAY_ASIDE, keepDay, letEyeGo } from './flights';
 import { SKYLINE, SKY_FROM, ZOOM_SYSTEM, bareSpot, grandly, outerStep, radiusOf, skylineZoom, visitDistance } from './framing';
@@ -139,6 +140,11 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   const held = WAYS.get(visit);
   const landing = k >= 1 && !there && held !== undefined && (held.slowed || held.onward);
   if (landing) roundSun(state, visit, camera, target, fx, fy, fz, distance);
+  // (EVEN WHEEL: a roll that ends this flight goes on at its pace.)
+  if (EVEN_WHEEL.on && state.features.omega && k < 1 && visit.planet < 0) {
+    const [was, now] = [state.lastCamera, camera].map((c) => Math.hypot(c.x - target.x, c.y - target.y, c.z - target.z));
+    if (was > 0 && now > 0) glideFlies(visit, Math.log(was / now) * 60, MOST_ZOOM * 60);
+  }
   // Turning to face it early in the flight, then looking at it all the way (on arrival that is the orbit's own heading).
   const lx = target.x - camera.x;
   const ly = target.y - camera.y;
@@ -258,7 +264,10 @@ function easeZoom(visit: Visit, still: boolean, out: number): void {
   const long = nearly('long') && visit.heart === undefined && visit.spot === undefined && (visit.planet >= 0 ? visit.way !== undefined && visit.shown > 5 * (visit.first ?? 1) : inGulf(visit.shown));
   const top = long ? CALM : MOST_ZOOM;
   const most = top + (ROLL_PACE - top) * out;
-  visit.shown = Math.exp(now + Math.max(-most, Math.min(most, next - now)));
+  // (EVEN WHEEL: by the one law, where the wheel sent it.)
+  const by = EVEN_WHEEL.on ? glide(visit, 'near', -now, -goal, most * 60) : null;
+  visit.shown = by === null ? Math.exp(now + Math.max(-most, Math.min(most, next - now))) : by === -goal ? visit.zoom : Math.exp(-by);
+  if (EVEN_WHEEL.on && by === null) glideSeen(visit, 'near', -now, -Math.log(visit.shown), -goal);
 }
 
 /**
@@ -484,6 +493,11 @@ function handOver(state: StarState, visit: Visit, target: Vec, radius: number, d
   const up = toPlanet(m, camera.ux, camera.uy, camera.uz);
   const c = cameraFromOrbit(dir, up, distance / radius, TERRAIN_FLOOR);
   c.fovHalf = Math.atan(state.h / 2 / Math.max(1, camera.focal));
+  // (EVEN WHEEL: what was still to be rolled is so many rolls lower, and the eye goes on as fast as it came.)
+  if (EVEN_WHEEL.on && state.features.omega && visit.shown > visit.zoom * 1.0001) {
+    glideTakes(c, 'ground', -c.lh, (glidePace(visit) * distance) / (distance - radius), notchOf(c));
+    c.lhAim = Math.max(Math.log(c.floor), c.lh - (Math.log(visit.shown / visit.zoom) / Math.log(1.25)) * notchOf(c));
+  }
   visit.eye = undefined;
   visit.terrain = { c, system: visit.system, planet: visit.planet, face: held, basis: newBasis(), sky: newBasis(), turning: false, lastX: 0, lastY: 0, sun: null, late: 0, ...slowing(held, state, visit.system, visit.planet) };
   if (visit.aside !== undefined) {
