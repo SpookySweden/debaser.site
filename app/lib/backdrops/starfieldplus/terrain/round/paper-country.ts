@@ -1,5 +1,5 @@
 /**
- * THE COUNTRY (docs/lanes/country/BRIEF.md): the paper map's hand carried down to where a cell covers some 12 to 700 m. A few great calm pieces of land, one deep blue shade across all of them, small dark woods by which one sees how large it
+ * THE COUNTRY (docs/lanes/country/BRIEF.md): the paper map's hand carried down to where a cell covers some 0.6 to 700 m (300 m up at the least). A few great calm pieces of land, one deep blue shade across all of them, small dark woods by which one sees how large it
  * is. The ground, its kinds, its heights and its shadows are the line's own; only how they are inked and lit is told here. `paper.ts` keeps the table of inks and the three lights of the map, and calls `countryLook` from one line.
  *
  *  - THE GROUND IS CALM: a square's third sheet says which ink leads there when woods are left out, read broad; detached pieces go (`countryOf`).
@@ -10,7 +10,7 @@ import { litBy } from '../ground-inks';
 import { CORE, EDGE, RADIUS, SIDE } from './squares';
 
 /** A cell covers so many metres where the country is the map's (from), where it is wholly itself (whole), and where the line's own drawing takes over, whole nodes at a time (to). */
-export const COUNTRY = { from: 700, whole: 380, to: 12, /** ...and from where on its tone goes there */ last: 20, levels: 7, /** From this level on the roots of the rivers' lands are kept so many times larger, or the map's byte had no room for a brook. */ brooks: [4, 8] } as const;
+export const COUNTRY = { from: 700, whole: 380, to: 0.6, levels: 8 } as const;
 /** The two woods, a step lighter than the map's, or shade and wood were one dark. */
 const WOODS = { needle: [42, 92, 76], broad: [66, 116, 62] } as const;
 /** Shade: so much of its ink and so much of the ground's own. Sunlit: so much of the ground's ink and so much of the sun's, never over `most`; snow is held by `snow`. Water in shade. Under and over what level ground gets. */
@@ -19,6 +19,12 @@ export const SUNLIT = { own: 0.96, much: 0.2, ink: [255, 214, 160], most: [240, 
 const WET = [0.66, 0.68, 0.8], DARK = 0.66, LIT = 1.18;
 /** Land that truly leans by less than this has the plain light: under a low sun two degrees would make a meadow sunlit or dark, and it falls into streaks. (Thrown shadows fall on it all the same.) */
 export const LEANS = 0.1;
+/** FORM on the way down: from how many metres a cell on, and where wholly; how far it may go. Shade opens a little over the same way: so much of its ink, so much of the ground's. */
+export const FORM = { from: 17, whole: 3, least: 0.66, most: 1.41, much: 0.4, own: 0.44 } as const;
+/** The steepest slope a sheet's broad slope can tell, by its level: the country's land has walls. */
+export const steepest = (l: number): string => (l > 3 ? '1.5' : '0.3');
+/** The roots of the rivers' lands are kept so many doublings larger on the country's squares, or the map's byte (from 2^13 m on) had no room for a brook. */
+export const brooks = (l: number): number => Math.max(0, 2 * (l - 3));
 /** Air: at the most so much of it, a way of so many km, how it bends, its ink. */
 export const AIR = { most: 0.82, way: 78, bend: 1.35, ink: [168, 192, 226] } as const;
 /** That way for an eye so many metres up: the higher one stands, the thinner the air one looks through. */
@@ -26,7 +32,7 @@ export const airWay = (up: number): number => { const h = Math.max(0.01, up / 10
 /** How far tone and air are the country's for an eye so high (1), and how far the map's (0): from 20 to 110 km. */
 export const airsAt = (up: number): number => { const x = Math.min(1, Math.max(0, Math.log(Math.max(1, up) / 20000) / Math.log(5.5))); return 1 - x * x * (3 - 2 * x); };
 /** A river is drawn where the root of its land is so many cells. */
-const RIVER = 90;
+const RIVER = 90, /** ...and near by only where it is truly a cell wide. */ BROOK = 470;
 /** The finest clump of a wood is so many cells wide. */
 const CLUMP = 3.4;
 /** Up to this share of the ground wood is little: told by clumps that add up to it. */
@@ -103,7 +109,8 @@ void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 c = texelFetch(uLaid, p, 0)
 const v3 = (c: readonly number[], by = 255): string => `vec3(${c.map((v) => (v / by).toFixed(4)).join(', ')})`;
 /** What the map's look (paper.ts) is told besides: `countryLook`, asked where a cell covers less than `COUNTRY.from`. `numbers`: the map's own (paper.ts NUMBER), `many`: how many inks a light has. It reads the map's words `patches`, `leader` and its uniforms. */
 export const countryWords = (numbers: Record<'NEEDLE' | 'BROAD' | 'SNOW' | 'ICE' | 'FRESH' | 'ROCK', number>, many: number, skin: number, reach: number, root: readonly [number, number], wide: string): string => `
-uniform sampler2DArray uLand; uniform vec3 uWoods[2]; uniform float uAirWay, uAirs;
+uniform sampler2DArray uLand; uniform vec3 uWoods[2]; uniform float uAirWay, uAirs; uniform sampler2DArray uFine, uW; /* the line's skins with their slopes; its rivers */
+float lightOf(vec2 g, float part) { const vec3 W = vec3(0.2126, 0.7152, 0.0722); float up = 1.0 / sqrt(1.0 + dot(g, g)); return (0.55 + 0.45 * up) * dot(uSkyInk, W) + part * min(1.25, max(0.0, (vSun.z - dot(g, vSun.xy)) * up) * 1.22) * dot(uSunInk, W); }
 /* TONE AND AIR go by the eye's height, never by the cell, or near and far ground would stand in two lights: from high up they are the map's, from 20 km down the country's (uAirs). By day an ink is itself, however low the sun stands: the shade says how low. */
 vec3 dayOf(float high) { return mix(uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, high)) + min(0.6822, max(0.0, high) * 1.22) * smoothstep(-0.03, 0.06, high) * uSunInk, mix(vec3(0.05, 0.06, 0.09), vec3(1), smoothstep(-0.12, 0.1, high)), uAirs); }
 vec3 airOver(vec3 c, vec3 to, vec3 veil) { float across = 1.0 - vDown * vDown; return mix(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), veil), mix(c, ${v3(AIR.ink)} * (0.06 + 0.94 * smoothstep(-0.12, 0.1, vSun.z)), ${AIR.most} * (1.0 - exp(-pow(length(to) * 0.001 / uAirWay, ${AIR.bend})))), uAirs); }
@@ -120,23 +127,24 @@ void under(vec3 at, vec2 move, out vec4 inks, out vec4 w) { vec2 p = clamp(at.xy
 vec3 countryLook(inout float ink, bool sea, vec3 lie, float metres, float px, float stepIs, vec2 move, float mine) {
   vec2 local = vUV.xy * ${skin}.0 - 1.5; float s = 1.0 - smoothstep(${Math.log2(COUNTRY.whole).toFixed(3)}, ${Math.log2(COUNTRY.from).toFixed(3)}, log2(metres)); vec4 told = mine >= 1.0 ? textureLod(uLand, vUV, 0.0) : mix(textureLod(uLand, vWas, 0.0), textureLod(uLand, vUV, 0.0), mine);
   vec3 a = uInks[${many} + int(ink)]; float at = clumpAt(local, px, vec2(3.37, 7.71), 0.0);
-  if (ink < ${numbers.FRESH}.0 && at < s) { vec4 b, wb; if (at < mine) under(vUV, move, b, wb); else under(vWas, move * 0.25, b, wb); /* (one of the two squares a patch, never both weighed: where a whole field is one kind above and another below, it would all turn over in one picture) */ ink = leader(b, b, wb, vec4(0), false); a = uInks[${many} + int(ink)];
+  if (ink < ${numbers.FRESH}.0 && at < s) { vec4 b, wb; if (at < mine) under(vUV, move, b, wb); else under(vWas, move * 0.25, b, wb); /* (one of the two squares a patch, never both weighed: where a whole field is one kind above and another below, it would all turn over in one picture) */ float share; ink = leader(b, b, wb, vec4(0), false, share); a = uInks[${many} + int(ink)];
     if (ink != ${numbers.FRESH}.0 && clumpAt(local, px, vec2(41.37, 23.71), smoothstep(${LITTLE}, ${LITTLE} + 0.2, told.r)) < woodOf(told.r)) { ink = told.b > 0.5 ? ${numbers.NEEDLE}.0 : ${numbers.BROAD}.0; a = uWoods[told.b > 0.5 ? 0 : 1]; } }
+  float near = 1.0 - smoothstep(${Math.log2(FORM.whole).toFixed(3)}, ${Math.log2(FORM.from).toFixed(3)}, log2(metres)), layer = float(texelFetch(uPlaces, ivec2(int(vUV.z + 0.5), 1), 0).x);
   /* A river: few and sure; one that is wide is as wide as it is. */
   bool wet = ink >= ${numbers.FRESH}.0;
-  if (!sea) { vec4 q = textureLod(uWays, vUV, 0.0); vec2 v = (q.xy - 0.5) * ${2 * reach}.0; float far = q.a * ${reach}.0, r = q.b; bool own = q.a < 0.97; if (vSquare.z >= ${COUNTRY.brooks[0]}) r -= ${(Math.log2(COUNTRY.brooks[1]) / root[1]).toFixed(5)}; if (mine < 1.0) { vec4 p = textureLod(uWays, vWas, 0.0); if (p.a < 0.97) { if (vSquare.z > ${COUNTRY.brooks[0]}) p.b -= ${(Math.log2(COUNTRY.brooks[1]) / root[1]).toFixed(5)}; float t = own ? mine : 0.0; v = mix((p.xy - 0.5) * ${2 * reach * 4}.0, v, t); far = mix(p.a * ${reach * 4}.0, far, t); r = mix(p.b, r, t); own = true; } }
-    r = exp2(${root[0]}.0 + ${root[1]}.0 * r) / metres; float all = length(v), least = mix(${wide}, ${RIVER}.0, s); if (ink == ${numbers.ROCK}.0 && dot(lie.xy, lie.xy) > 0.078) least *= 4.0; /* (no brook is painted down a wall) */ if (own && r >= least && far - all < 0.8 * mix(4.0, 1.0, mine)) { vec2 ahead = normalize(vLie + 1e-3); float seen = clamp(abs(vDown), 0.12, 1.0), u = dot(v, ahead), w = dot(v, vec2(-ahead.y, ahead.x)), off = seen * all * all / max(1e-5, sqrt(w * w * seen * seen + u * u)) * stepIs / metres; if (off < 0.5 * clamp(1.6 + 0.5 * log2(r / least), 1.6, 3.0) || all * stepIs < 0.00105 * r * metres) { ink = ink == ${numbers.SNOW}.0 || ink == ${numbers.ICE}.0 ? ${numbers.ICE}.0 : ${numbers.FRESH}.0; a = uInks[${many} + int(ink)]; wet = true; } } }
+  if (!sea) { vec4 q = textureLod(uWays, vUV, 0.0); vec2 v = (q.xy - 0.5) * ${2 * reach}.0; float far = q.a * ${reach}.0, r = q.b; bool own = q.a < 0.97; r -= max(0.0, 2.0 * float(vSquare.z - 3)) / ${root[1]}.0; if (mine < 1.0) { vec4 p = textureLod(uWays, vWas, 0.0); if (p.a < 0.97) { p.b -= max(0.0, 2.0 * float(vSquare.z - 4)) / ${root[1]}.0; float t = own ? mine : 0.0; v = mix((p.xy - 0.5) * ${2 * reach * 4}.0, v, t); far = mix(p.a * ${reach * 4}.0, far, t); r = mix(p.b, r, t); own = true; } }
+    r = exp2(${root[0]}.0 + ${root[1]}.0 * r) / metres; float all = length(v), least = mix(mix(${wide}, ${RIVER}.0, s), ${BROOK}.0, near); if (ink == ${numbers.ROCK}.0 && dot(lie.xy, lie.xy) > 0.25) least *= 4.0; /* (no brook is painted down a wall) */ if (own && r >= least && far - all < 0.8 * mix(4.0, 1.0, mine)) { vec2 ahead = normalize(vLie + 1e-3); float seen = clamp(abs(vDown), 0.12, 1.0), u = dot(v, ahead), w = dot(v, vec2(-ahead.y, ahead.x)), off = seen * all * all / max(1e-5, sqrt(w * w * seen * seen + u * u)) * stepIs / metres; if (off < 0.5 * clamp(1.6 + 0.5 * log2(r / least), 1.6, 3.0)) { ink = ink == ${numbers.SNOW}.0 || ink == ${numbers.ICE}.0 ? ${numbers.ICE}.0 : ${numbers.FRESH}.0; a = uInks[${many} + int(ink)]; wet = true; } }
+    /* (Water wider than that: the line's own rivers know their banks.) */
+    if (!wet && mine > 0.0 && vSquare.z > 1) { vec4 w = textureLod(uW, vec3(vUV.xy, layer), 0.0); if (w.x > 0.5 && w.y * 4.0 * stepIs > 1.6 * metres) { ink = ${numbers.FRESH}.0; a = uInks[${many} + int(ink)]; wet = true; } } }
   /* THREE LIGHTS: what a slope gets against level ground, the land as tall as it is drawn and the sun as much higher. Then the shadows. */
-  float flatly = max(1e-4, length(vSun.xy)), T = standAt(length(vR)), g2 = dot(lie.xy, lie.xy), l = 1.0; if (vSun.z > 0.01) { l = (1.0 - dot(lie.xy, vSun.xy) / vSun.z) / sqrt(1.0 + T * T * g2); if (s < 1.0) { float P = uTall * 2.55, m = min(vSun.z, 0.64); l = mix((m - P * dot(lie.xy, vSun.xy) / flatly * sqrt(1.0 - m * m)) / sqrt(1.0 + P * P * g2) / m, l, s); } }
+  float flatly = max(1e-4, length(vSun.xy)), T = standAt(length(vR)), g2 = dot(lie.xy, lie.xy), l = 1.0; if (vSun.z > 0.01) { l = (1.0 - dot(lie.xy, vSun.xy) / vSun.z) / sqrt(1.0 + T * T * g2); if (s < 1.0) { float P = T, m = min(vSun.z, 0.64); l = mix((m - P * dot(lie.xy, vSun.xy) / flatly * sqrt(1.0 - m * m)) / sqrt(1.0 + P * P * g2) / m, l, s); } }
   if (s > 0.5 && g2 < ${LEANS * LEANS}) l = 1.0; bool dark = told.g < 0.5; vec3 c = a;
   if (wet) { if (dark) c = mix(a, a * vec3(${WET.join(', ')}), s); }
-  else if (dark || l < ${DARK}) c = mix(l < ${DARK} ? uInks[int(ink)] : a, ${SHADE.much} * ${v3(SHADE.ink)} + ${SHADE.own} * a, s);
+  else if (dark || l < ${DARK}) c = mix(l < ${DARK} ? uInks[int(ink)] : a, mix(${SHADE.much.toFixed(2)}, ${FORM.much.toFixed(2)}, near) * ${v3(SHADE.ink)} + mix(${SHADE.own.toFixed(2)}, ${FORM.own.toFixed(2)}, near) * a, s);
   else if (l > ${LIT}) { vec3 up = ${SUNLIT.own} * a + ${SUNLIT.much} * ${v3(SUNLIT.ink)}; c = mix(uInks[${2 * many} + int(ink)], min(up, ink == ${numbers.SNOW}.0 || ink == ${numbers.ICE}.0 ? ${v3(SUNLIT.snow)} : ${v3(SUNLIT.most)}), s); }
-  vec3 seen = airOver(c * dayOf(vSun.z), vR, vVeil);
-  /* THE HANDOVER: the last stretch before the line's own drawing takes a node over, tone and ink go evenly to what the line shows there of the same kind, slope and shade, so a node that changes hands changes nothing one could point at. */
-  float left = smoothstep(${Math.log2(COUNTRY.to).toFixed(3)}, ${Math.log2(COUNTRY.last).toFixed(3)}, log2(metres)); if (left >= 1.0) return seen;
-  float up = 1.0 / sqrt(1.0 + T * T * g2), facing = wet ? vSun.z : (vSun.z - T * dot(lie.xy, vSun.xy)) * up, across = 1.0 - vDown * vDown; vec3 theirs = uInks[${many} + int(ink)] * uTurn[int(ink)] * ((0.55 + 0.45 * up) * uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(1.25, max(0.0, facing) * 1.22) * smoothstep(0.35, 0.65, told.g) * smoothstep(-0.03, 0.06, vSun.z) * uSunInk);
-  return mix(mix(theirs, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), vVeil), seen, left);
+  /* FORM, on the way down, and only that: the line's own light by the fine slope against the same light by the broad one, so its mean is one and no place gets darker as a whole. */
+  if (near > 0.0 && !wet) { vec4 b = textureLod(uFine, vec3(vUV.xy, layer), 0.0); vec2 x = (mix(b.zw, b.xy, mine) * 255.0 - 128.0) / 127.0, fine = x * abs(x) * 4.0; float part = dark ? 0.3 : 1.0; c *= mix(1.0, clamp(lightOf(fine * T, part) / max(0.02, lightOf(lie.xy * T, part)), ${FORM.least}, ${FORM.most}), near); }
+  return airOver(c * dayOf(vSun.z), vR, vVeil);
 }
 `;
 /** THE SKY over the country (docs/lanes/country/FEEDBACK.md, 12:41Z): just over the skyline lighter than any land that lies there, deeper upward. `rise`: radians over the skyline; 0 to 255. How much of it there is by the sun's height (the sine of it) and by the eye's: the line's own is there for the night, for the sun's glow and for space. */

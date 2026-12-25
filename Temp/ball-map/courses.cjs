@@ -1,6 +1,6 @@
 // THE GREAT RIVERS OF THE WHOLE BALL, for levels 0 and 1, which have none of their own: every piece of COUNTRY's (level 2, 1,536 of them), those that drain so much land that a map seen from there would show them. Once for a world (a minute, four helpers).
 // Kept as rivers.bin beside its squares, six numbers a stretch: face, x0, y0, x1, y1 (in level 2's samples over the whole face, 0 to 2,048), water. `coursesOf(name)`: a square's, as round.ts wants them (x0, y0, x1, y1 in its own samples, water).
-const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { fork } = require('node:child_process'), LEAST = 6e9;
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { fork } = require('node:child_process'), LEAST = 2.5e9;
 async function ready(W) {
   const file = path.join(W.KEPT, 'rivers.bin'); if (fs.existsSync(file)) return; const t = Date.now(), n = Math.min(4, os.cpus().length), all = [];
   await Promise.all(Array.from({ length: n }, (_, k) => new Promise((ok, no) => { const c = fork(__filename, ['--hand', String(k), String(n)], { serialization: 'advanced' }); c.on('message', (a) => { for (const v of a) all.push(v); }); c.on('exit', (e) => (e ? no(new Error(`rivers: a helper ended with ${e}`)) : ok())); })));
