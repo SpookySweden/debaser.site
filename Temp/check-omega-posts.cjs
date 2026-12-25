@@ -40,7 +40,7 @@ const cellOf = (c, p, w, h) => { const [x, y, z] = [p.x - c.x, p.y - c.y, p.z - 
 
 const test = {
   1() {
-    const base = opt('--base', '0bbbb824'), has = spawnSync('git', ['cat-file', '-e', `${base}^{commit}`], { cwd: ROOT }).status === 0; if (!has) return `NOT PROVED HERE: this copy has no commit ${base}`;
+    const base = opt('--base', 'e2e36f3d'), has = spawnSync('git', ['cat-file', '-e', `${base}^{commit}`], { cwd: ROOT }).status === 0; if (!has) return `NOT PROVED HERE: this copy has no commit ${base}`;
     let tick = 0; const own = performance.now; performance.now = () => (tick += 0.01);
     const film = (root, p) => {
       tick = 1000; const g = [], me = side(root, { hearth: true, plants: p }), keep = () => { me.draw(); g.push(hash(me.px)); };

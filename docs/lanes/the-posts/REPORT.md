@@ -39,7 +39,7 @@ DOTS AND GLOW (`claude/dots-glow-edge-held`, its switch on) is merged in.
 ## Proofs: `node Temp/check-omega-posts.cjs`, and `--plants`: about a minute each here
 | | Result | Planted fault, seen red |
 |---|---|---|
-| 1. Off, as before | 30 pictures, cell for cell, against this branch's ground (`0bbbb824`: hearth-ways-main, main and dots-glow-edge-held) | switch on |
+| 1. Off, as before | 30 pictures, cell for cell, against this branch's ground (`e2e36f3d`: hearth-ways-main, main and dots-glow-edge-held) | switch on |
 | 2. The map only at rest, only at the post | comes after 0.80 s, gone in 0.13 s; also with the pointer on the heart; motion off too; the bed carries nobody off | shown while rolling; shown on the way; a bed without its bound |
 | 3. Names at their things | five galaxies, three windows; none overlaps, none on a road or a border not its own | names mirrored; names heaped; names on roads |
 | 4. In and out | the way out within 0.14 in 100 of the way in, the same pictures; a roll changes the light by 4.7 in 100 at most (5 allowed). This is the galaxy drawn by itself, without the suns on top | the way back another one |
