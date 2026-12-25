@@ -158,8 +158,11 @@ export function wheelAt(state: StarState, inward: boolean, values: Values, point
     // Out in the PULL-BACK, rolled in over another star it flies there (A STAR TO CLICK). Nearer in, the wheel only comes
     // nearer: the pointer wandering over a faint star while zooming on a sun never jumps you somewhere else.
     const other = picked === -2 && pointer !== null && pulledBack(visit) > 0 ? bodyUnder(state, pointer.x, pointer.y) : null;
-    if (ways && pointer !== null && picked >= 0 && picked !== visit.planet) setOff(state, picked, values, pointer.x, pointer.y);
-    else if (picked > -2 && picked !== visit.planet) goTo(state, visit.system, values, picked, true);
+    if (ways && pointer !== null && picked >= 0 && picked !== visit.planet) {
+      setOff(state, picked, values, pointer.x, pointer.y);
+      // (And come back out from it with the pointer where it was, it still means this sun: `stepOut`, and `stillMeant` of the road.)
+      if (state.visit !== null) state.visit.pick = { x: pointer.x, y: pointer.y, at: state.clock * 1000 };
+    } else if (picked > -2 && picked !== visit.planet) goTo(state, visit.system, values, picked, true);
     else if (other !== null && other[0] !== visit.system) goTo(state, other[0], values, other[1], true);
     else if (waysOut(state, visit)) visit.zoom = Math.max(zoomLeast(state, visit, values), wayRolled(visit, visit.zoom, true));
     else visit.zoom = (ways && nearly('long') ? gulfRolled(visit.zoom, true) : null) ?? Math.max(zoomLeast(state, visit, values), visit.zoom / (heartStep(state, visit) ?? 1 / inBy));
@@ -205,6 +208,7 @@ function stepOut(state: StarState, visit: Visit, values: Values): void {
   goTo(state, visit.system, values, -1, true);
   const sun = state.visit;
   if (!state.features.omega || state.halt === undefined || sun === null) return;
+  if (nearly('way') && visit.pick !== undefined) sun.pick = visit.pick;
   state.halt(state, sun, values, visit);
 }
 
