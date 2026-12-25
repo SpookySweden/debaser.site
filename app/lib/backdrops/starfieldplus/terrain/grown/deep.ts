@@ -9,7 +9,7 @@ import { facePoint } from '../tiles';
 import { hash32, snoise } from '../noise';
 import type { World } from '../planet';
 import { ACROSS, BAND, CORE, DEEPEST, EDGE, FINEST, GROWS as N, KEEPS, ON, PAD, SIZE, WHO, onFace, pieceAt, whereIs, whoAt, type Where } from './ball';
-import { ARRIVES, BANKS, GROWN as BONES, HELD, LEANS, boned, cutInto, depthOf, dryBy, gradeOf, nearJoint, runOf, sinks, swell } from './bones';
+import { ARRIVES, BANKS, GROWN as BONES, HELD, LEANS, boned, cutInto, depthOf, dryBy, gradeOf, soakedBy, nearJoint, runOf, sinks, swell } from './bones';
 import { BEDS_FROM, UNDER, bedIn, pileOfParts, pileParts, wallIn } from './bones-beds';
 import { DX, DY, clamp, read, smooth } from './grid';
 import { LAKE, lakeAt } from './lakes';
@@ -1265,7 +1265,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   const falls = new Float64Array(bones ? N * N : 0);
   for (let c = 0; c < falls.length; c += 1) falls[c] = fallOf(c);
   const fallAt = (c: number): number => falls[c];
-  const dry = dryness.some((v) => v > 0);
+  const dry = ARRIVES.count || dryness.some((v) => v > 0);
   const dried = new Float64Array(bones ? N * N : 0);
   if (dry) for (let c = 0; c < dried.length; c += 1) dried[c] = read(dryness, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY);
   const dryAt = (c: number): number => dried[c];
@@ -1278,7 +1278,15 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     return ARRIVES.soil + (1 - ARRIVES.soil) * smooth(1, DRY_FROM, drinks) + (ROCK - 1) * smooth(DRY_FROM, DRY_FULL, drinks);
   });
   const soaked = new Float32Array(holds.length);
-  for (let c = 0; c < soaked.length; c += 1) soaked[c] = read(byWater, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY);
+  if (ARRIVES.count) for (let c = 0; c < soaked.length; c += 1) {
+    const x = ((c % N) - PAD + EDGE) / SKY_EVERY;
+    const y = (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY;
+    const rain = read(wet, SKY_SIDE, x, y);
+    const warm = read(heat, SKY_SIDE, x, y) - (6.5 * Math.max(0, from[c])) / 1000;
+    dried[c] = dryBy(rain, warm);
+    soaked[c] = 1 + (ARRIVES.soil - 1) * soakedBy(rain, warm) + (ROCK - 1) * dried[c];
+  }
+  else for (let c = 0; c < soaked.length; c += 1) soaked[c] = read(byWater, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY);
   const cliff = new Float32Array(bones ? N * N : 0);
   /** Gullies and buttresses: how steep a slope stands goes in waves told at its FOOT, where its water comes to a river or its floor, and is the same up the whole of it: a gully narrow, the ground between two broad. (Once the water's ways are told: `order`, `to`.) */
   const feet = new Float64Array(bones ? N * N : 0).fill(NaN);

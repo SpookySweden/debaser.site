@@ -31,12 +31,15 @@ const HOLDS = 0.18;
 /** Half of what the ground between two rivers holds across a sample, wet land's soil and dry land's rock: no river lies deeper under its land than this share of a sample. */
 const HOLDS_WET = 0.22;
 const HOLDS_DRY = 0.4;
-/** How dry a land is, 0 to 1, by one count of water: what falls (0 to 1) against what the warmth there could drink (degrees at the place's own height). */
-export function dryBy(rain: number, warmth: number): number {
+/** THE ONE COUNT OF WATER, 0 to 1: what falls (0 to 1) against what the warmth there could drink (degrees AT THE PLACE'S OWN HEIGHT: at the sea's the same rain is worth half on high ground). A half: as much falls as is drunk. */
+export function waterBy(rain: number, warmth: number): number {
   const t = warmth < 3 ? 3 : warmth > 30 ? 30 : warmth;
   const falls = (2.9 * Math.max(0, rain)) / (0.3 + 0.05 * t);
-  return smooth(0.46, 0.38, falls / (1 + falls));
+  return falls / (1 + falls);
 }
+/** How dry a land is by it, 0 to 1; and how far it is soaked, so that its slopes are soil. */
+export const dryBy = (rain: number, warmth: number): number => smooth(0.46, 0.38, waterBy(rain, warmth));
+export const soakedBy = (rain: number, warmth: number): number => smooth(0.46, 0.56, waterBy(rain, warmth));
 /** How deep a river lies in the end that would cut so deep, at a level whose samples are so wide: all of it while it is far from the bound, never over it. */
 export function sinks(cut: number, cell: number, dry = 0): number {
   if (cut <= 0) return 0;
