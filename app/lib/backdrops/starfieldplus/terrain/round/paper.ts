@@ -186,7 +186,7 @@ void main() {
   /* Pieces under some sixteen cells aren't there: from afar the calm inks, then the near ones, an island from its middle outward. (And so the parent's, where it alone is read.) */
   vec4 afar = inks20(floor(a / 16.0)), here = inks20(mod(a, 16.0)); b = inks20(mod(b, 16.0)); bool sea = lie.z > 0.0; float share, ink = leader(here, b, wa, wb, sea, share), wide = smoothstep(1.1, 2.4, (own_ <= 0.0 ? 4.0 : 1.0) / long_); if (share * wide < 0.5 && any(notEqual(afar, here))) ink = leader(afar, b, wa, wb, sea, share);
   if (sea && lie.z < min(2.7 * px, 2.8 * mix(4.0, 1.0, own_))) ink = ${NUMBER.SHALLOWS}.0;
-  if (metres < ${COUNTRY.from}.0) oC = vec4(countryLook(ink, sea, lie, metres, long_, stepIs, move, vHow.x * (1.0 - smoothstep(0.9, 1.8, long_))), 1); else { /* (THE COUNTRY: paper-country.ts) */
+  if (metres < ${COUNTRY.from}.0) oC = vec4(countryLook(ink, sea, lie, metres, long_, stepIs, move, vHow.x, vHow.x * (1.0 - smoothstep(2.2, 4.4, long_))), 1); else { /* (THE COUNTRY: paper-country.ts) */
   /* THREE LIGHTS, told as if the sun stood no higher than 40 degrees; the land counted steeper than it is drawn. */
   int light = 1; if (vSun.z > 0.01 && !sea) { float lg = log2(metres), T = ${steepWords()}, m = min(vSun.z, 0.64), level = sqrt(1.0 - m * m); vec2 g = lie.xy * T; float l = (m - dot(g, normalize(vSun.xy + 1e-5)) * level) / sqrt(1.0 + dot(g, g)) / m; light = l > ${LIGHTS.lit} ? 2 : l < ${LIGHTS.dark} ? 0 : 1; }
   int one = light * ${PAPER.length} + int(ink); vec3 a_ = uInks[one];
