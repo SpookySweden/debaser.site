@@ -1,6 +1,6 @@
 /* The new way from within, as a thing any ride can put on: its suns, its dust with an edge, its rags. `PLANT` is where it takes the grains' place; `putOn` hangs it in. And `seen`: what the survey counts in a picture. */
 'use strict';
-const fs = require('node:fs'), path = require('node:path'), { drawStars, edgeOf, stat } = require('./stars.cjs'), ROOT = path.join(__dirname, '..', '..');
+const fs = require('node:fs'), path = require('node:path'), { drawStars, edgeOf, stat } = require('./stars.cjs'), { newList, gather, layAll } = require('./near.cjs'), ROOT = path.join(__dirname, '..', '..');
 const PLANT = ['starfieldplus/hearth-live.ts', '      drawGrainsIn(pixels,', '      if (globalThis.__inside) globalThis.__inside(pixels, w, h, camera, unit, look, share * deep, ask.ground); else drawGrainsIn(pixels,'];
 /** The rags are the gas's own, seen from among it: from above, the disc's own clouds are what one sees. (`low`: how high over the disc they go, in radii.) */
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -18,7 +18,9 @@ function putOn(me, g, age, O) {
     const low = 1 - smooth(O.low[0], O.low[1], Math.abs(camera.y) / unit);
     edgeOf(px, w, h, seen, ground, O.glow, O.most * share, camera, unit, FOLDS, O.rags * share * low, { ...O, down: low });
     if (age === 'old') Z.drawGrainsIn(px, w, h, camera, unit, g.portrait.grains, SCALE, share * 0.8, 1);
-    drawStars(px, w, h, camera, unit, { map, side: 256, box: 2.8, maps: 5, seed: look.seed & 0xffff, young: age === 'old' ? 0.08 : 1 }, seen, INKS, { ...O, bright: O.bright * share });
+    const list = O.near ? newList() : null, INK2 = { ...INKS, rose: D('brilliant-pink'), blue: D('light-blue') };
+    drawStars(px, w, h, camera, unit, { map, side: 256, box: 2.8, maps: 5, seed: look.seed & 0xffff, young: age === 'old' ? 0.08 : 1 }, seen, INKS, { ...O, list, bright: O.bright * share });
+    if (list) { const N = { suns: 1, great: 1, groups: 5, spill: 9, stream: 1400, ...(age === 'old' ? { clouds: 170, lights: 0, balls: 170, young: 0.06 } : { clouds: 420, lights: 260, balls: 60, young: 1 }), ...O.near, inks: INK2, share }; gather(list, camera, unit, w, h, { map, side: 256, box: 2.8, maps: 5, seed: look.seed & 0xffff }, N); layAll(px, w, h, list, ground, FOLDS, N, camera, unit); stat.near = [list.dots.length, list.clouds.length]; }
   };
 }
 /** The survey's numbers of a picture (`Temp/WAYS/ride.cjs` on claude/the-ways-survey, the same sums): black %, light in areas, rows, hues, change since `was`. */
