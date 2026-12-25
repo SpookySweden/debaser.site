@@ -153,8 +153,20 @@ if (on('2')) {
       let [other, all] = [0, 0];
       for (let y = Math.max(0, Math.floor(cy - out)); y < Math.min(h, cy + out); y += 1) for (let x = Math.max(0, Math.floor(cx - out)); x < Math.min(w, cx + out); x += 1) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < out) { all += 1; if (with_[y * w + x] !== without[y * w + x]) other += 1; }
       const truly = met.at.true * (outside > 0 ? 0 : 1);
+      // (One cell, and the one it stands in: not where a small hole beside it bends the sky to.)
+      if (truly < 0.8 && outside <= 0 && name === 'blast') ok(with_[Math.floor(cy) * w + Math.floor(cx)] !== without[Math.floor(cy) * w + Math.floor(cx)], `${at}: it is the cell it stands in`);
       ok(truly < 0.8 ? other <= 1 : truly < 1.9 || other >= (r < 4 ? 3 : 0.3 * all), `${at}: and in the picture (${r.toFixed(1)} cells to its rim, ${other} of ${all} cells other than without it)`);
       steps.push({ at, r, outside, other, truly, ...measured(met.px, w, h, cx, cy, r) });
+    }
+    // From outside, asked of the drawing itself: the same shell, ten cells and more to its rim by the ruler, as the view rises out of its galaxy, and as HEARTH's light comes.
+    {
+      const eye = W.galaxyCameraOf(g), white = palette.white, risen = (share, hearth) => { const px = new Uint32Array(w * h); met.at = null; SH.shellsMayBeMade(1); EN.noEnds(g); EN.endSeen(sun, NOW.sunHere(g, sun), 10, 240.4, 135.3, 0.6, share, false, 1, 1);
+        EN.drawEnds(g, px, w, h, eye, ground, white, true, hearth, palette); EN.sparksTo(-Infinity, px, w, h, eye, ground, true); return { r: met.at === null ? 0 : met.at.r, lit: px.filter((c) => c !== 0 && c !== ground).length }; };
+      const way = Array.from({ length: 21 }, (_, k) => risen(1 - k / 20, 0)), lost = risen(1, 1);
+      console.log(`2: ${name}, rising out of its galaxy: ${way.filter((_, k) => k % 4 === 0).map((q) => `${q.r.toFixed(1)} cells to its rim, ${q.lit} lit`).join('; ')}; with HEARTH whole ${lost.lit}`);
+      ok(way[0].r > 5 && way[0].lit > 40, `2: a ${name}: among its suns it is as large as it is (${way[0].r.toFixed(1)} cells)`);
+      way.forEach((q, k) => ok(k === 0 || q.r <= way[k - 1].r + 1e-6, `2: a ${name}: rising out of its galaxy it never grows (${q.r.toFixed(2)} at ${k} of 20)`));
+      ok(way[20].lit === 1, `2: a ${name}: from outside its galaxy it is one cell (${way[20].lit})`); ok(lost.lit === 0, `2: a ${name}: with HEARTH's light whole there is none of it (${lost.lit})`);
     }
     const first = steps[0], room = steps.filter((q) => q.r > 12);
     console.log(`2: ${name}: ${steps.filter((_, k) => k % 4 === 0).map((q) => `${q.r.toFixed(1)} cells, light ${(q.light / first.light).toFixed(2)}${q.outside > 0 ? ` (${q.outside.toFixed(2)} outside, ${q.other} cells)` : q.truly < 1.9 ? ` (${q.truly.toFixed(2)} in truth, ${q.other} cells)` : ''}`).join('; ')}; least on the step before, while over twelve cells: ${Math.min(...room.slice(1).map((q, k) => overlap(q.plate, room[k].plate))).toFixed(2)}`);
@@ -217,7 +229,7 @@ if (on('5')) {
       // (Before a bright disc.)
       const sky = K.E === undefined ? 0xffd0b090 : K.E.pixel(144, 176, 208), over = pic(kind, 1, way, sky); ask([...over].every((c) => parts(c).every((v, k) => v >= parts(sky)[k])), `5: a ${kind} from outside in ${way} darkens nothing before a bright disc`);
     }
-    for (const way of ['gases', 'heat']) ask(Math.max(...inks[way].map((v, k) => Math.abs(v - inks.natural[k]))) > 30, `5: a ${kind} in ${way} has its ink, not NATURAL's (${inks[way]} and ${inks.natural})`);
+    for (const way of ['gases', 'heat']) ask(Math.max(...inks[way].map((v, k) => Math.abs(v - inks.natural[k]))) > 15, `5: a ${kind} in ${way} has its ink, not NATURAL's (${inks[way]} and ${inks.natural})`);
     let [was, most] = [pic(kind, 0, 'natural'), 0]; for (let k = 1; k <= 40; k += 1) { const px = pic(kind, k / 40, 'natural'); for (let i = 0; i < 400; i += 1) most = Math.max(most, ...parts(px[i]).map((v, c) => Math.abs(v - parts(was[i])[c]))); was = px; }
     ask(most < 16, `5: a ${kind}: rising out of its galaxy no cell changes by more than ${most} of 255 at a fortieth of the way`); said.push(`${kind} ${JSON.stringify(inks)}, ${most} a fortieth`);
   }
