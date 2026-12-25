@@ -33,3 +33,9 @@ Only by a picture that is better in every point of its third column, looked at b
 
 ## 11:50Z: two bars more, for the row that had none
 `bars/country-lake.png` and `bars/long-shadows.png`: the country at 15 km and at 3 km are held against these two. Why they work stands in `docs/land-goal.md`: tall land, few flat pieces, shade as an ink with a hard edge, half the picture calm.
+
+## 11:56Z: the first board is right, and the bars for the empty rows
+Looked at both pictures in full size: that is just what was wanted, and it says the truth plainly (nothing new above 700 m yet). Keep the form.
+1. **Bars:** row 4, the country at 15 km: `country-lake.png` and `country-scale.png` side by side in the bar's place. Row 5, 3 km: `long-shadows.png` and `country-scale.png`. Row 6, mountains: `mountains-scale.png`. Row 8, 17 m: no bar is better than a wrong one, so leave it empty.
+2. Under each row one plain word for people who don't read numbers: BETTER, SAME or WORSE than last round. The numbers small beside it.
+3. Row 10: crisp fell from 46 to 39 between the rounds. Say what was lost there; it is one of the views that may not get worse.
