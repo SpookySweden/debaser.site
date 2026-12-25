@@ -1,7 +1,9 @@
 import type { LandKey } from './fly-the-land';
 import { NEAR_WAYS } from './starfieldplus/near-ways';
 import { ARMS } from './starfieldplus/arms';
-import { SUNS } from './starfieldplus/arms-seam';
+import { STAYS } from './starfieldplus/light-stays';
+import { MET } from './starfieldplus/nebula/live';
+import { CLOUD_ROAD } from './cyclical/road';
 import { GAS_WAY } from './starfieldplus/gas/way';
 import { POSTS } from './starfieldplus/posts';
 
@@ -10,9 +12,9 @@ import { POSTS } from './starfieldplus/posts';
  * blade of grass, for that tab. Without it no switch is touched: each stands as its own lane left it. The page sets them for itself before its
  * sky is made, and its thread is told with its first message and sets them for itself before its first picture (`openAll`).
  *
- * A NEW STRETCH IS ONE LINE in `SWITCHES`. Two stretches are more than a switch:
- * THE WEB has three ways of being seen, and they aren't one yet. `&web=` says which one the key opens: `in` (from the shape inward; also with
- * nothing said), `out` (the map, and on out past it), `under` (the map, and its web under it as one rolls in). (`webWay`: `web-words.ts`, `under-words.ts` ask it.)
+ * A NEW STRETCH IS ONE LINE in `SWITCHES`. (Left off with their lanes' word: the galaxy's map, `GALAXY_MAP`, and `TRUE_WORLDS`.) Two are more than a switch:
+ * THE WEB is told by the page what it is asked for, so its own questions ask this key (`clothAsked` in `cyclical/web-words.ts`, `towardAsked` in `toward-words.ts`): one woven cloth, one wheel from the whole in
+ * the dark to one galaxy.
  * THE LAND is one prepared world, and its files put the page over it as soon as they are there: with this key not before one is on the way to a
  * world, or it would throw one out of the web (`journey-land.ts`). `&land=soft` as ever: a card the processor imitates.
  */
@@ -20,28 +22,15 @@ export type JourneyKey = 'all';
 const said = (search: string, name: string): string | null => new URLSearchParams(search).get(name);
 export const journeyKey = (search: string): JourneyKey | null => (said(search, 'journey') === '1' ? 'all' : null);
 
-/** THE ARMS: the way down through a galaxy (`POSTS`), its clouds, and its suns, whose drawer nobody has put in its place yet: that is done here. (Not `GALAXY_MAP`: another lane has the right one.) */
-function openArms(): void {
-  POSTS.on = true;
-  ARMS.on = true;
-  void import('./starfieldplus/arms-suns').then((its) => { SUNS.in = its.sunsIn; }, () => undefined); // (they didn't come: the galaxy's own few grains stand in)
-}
-
 const SWITCHES: Readonly<Record<string, () => void>> = {
-  'galaxy-suns, with galaxy-arms: into a galaxy, in among its arms': openArms,
+  'galaxy-arms and galaxy-suns: into a galaxy, in among its arms, by the way down that is theirs': () => void (ARMS.on = POSTS.on = true),
+  'light-stays: the light stays on the way in among the suns': () => void (STAYS.on = true),
+  'nebula-near: into a cloud, bright or dark, and through it': () => void (MET.near = MET.inside = MET.dark = CLOUD_ROAD.on = true),
   'near-ways: suns to a world': () => void (NEAR_WAYS.on = true),
   'gas-world: down into a giant': () => void (GAS_WAY.on = true),
 };
 export function openAll(): void {
   for (const open of Object.values(SWITCHES)) open();
-}
-
-export type WebWay = 'in' | 'out' | 'under';
-/** Which way of the web the key opens; null without it. */
-export function webWay(search: string): WebWay | null {
-  if (journeyKey(search) === null) return null;
-  const way = said(search, 'web');
-  return way === 'out' || way === 'under' ? way : 'in';
 }
 
 /** The land's own key, where the address says nothing of the land. */

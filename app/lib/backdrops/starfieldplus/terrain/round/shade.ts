@@ -64,7 +64,7 @@ export class Shade {
   }
   lost(): void { this.card = null; this.near.lost(); this.middle.lost(); this.far.lost(); this.first?.lost(); this.roof.lost(); }
   /** The sheet of what stands over each place, told while one is still far off. */
-  early(): void { this.roof.early(); }
+  early(): boolean { return this.roof.early(); }
   /** Somebody dug, heaped or felled there. */
   /** The land close by lies still again. */
   landed(): void { this.stale = true; }

@@ -1,7 +1,9 @@
 import { GROWN_FIRE } from './starfieldplus/terrain/grown/fire';
 import { webDoor } from './cyclical/web-door';
+import { CYCLE_EPOCH } from './cyclical/cycle';
+import { CYCLICAL_CLOCK } from './cyclical/sim';
 import { fluidEngine } from './fluid/sim';
-import { LAND, sendForLand, type LandKey } from './fly-the-land';
+import { LAND, LAND_HOUR, sendForLand, type LandKey } from './fly-the-land';
 import { byCard } from './last-hand-switch';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
@@ -95,6 +97,8 @@ const say = (message: FromBackdropThread) => self.postMessage(message);
 let landWaits: (() => void) | null = null;
 /** ...sent for on THE JOURNEY's way to a world. */
 let byJourney = false;
+/** The land's own hour, till THE JOURNEY has come to its world. */
+let landHour: (() => number) | null = null;
 function sendNow(): void {
   landWaits?.();
   landWaits = null;
@@ -155,6 +159,12 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       palette = message.palette;
       ground = message.ground;
       env = { w: message.w, h: message.h, pointer: null, solids: message.solids, random: Math.random };
+      if (message.land !== undefined && LAND.hand === null) {
+        // FLY THE LAND: over a prepared world, whose suns are alight in one hour of the clock.
+        const from = Date.now();
+        landHour = () => CYCLE_EPOCH + LAND_HOUR * 3_600_000 + Date.now() - from;
+        if (message.journey === undefined) CYCLICAL_CLOCK.now = landHour;
+      }
       if (!kept) state = engine.init(env, values);
       image = context.createImageData(message.w, message.h);
       pixels = new Uint32Array(image.data.buffer);
@@ -184,9 +194,17 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
         sendNow();
       }
       if (LAND.hand !== null) {
-        const was = state;
-        state = LAND.hand.step(state, values, env);
-        if (byJourney && state !== was) asFarAs(was, state, values);
+        // (On THE JOURNEY the land's own hour comes with its world: while that is looked for, a slice a picture, the sky one is in goes on by its own.)
+        const was = state, clock = CYCLICAL_CLOCK.now;
+        if (byJourney && landHour !== null) CYCLICAL_CLOCK.now = landHour;
+        state = LAND.hand.step(state, values, env, palette);
+        if (byJourney && landHour !== null) {
+          if (state === was) CYCLICAL_CLOCK.now = clock;
+          else {
+            asFarAs(was, state, values);
+            landHour = null;
+          }
+        }
       }
       for (let n = 0; n < message.steps; n += 1) {
         engine.step(state, values, env);

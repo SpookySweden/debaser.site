@@ -308,7 +308,10 @@ function* newWorld(ts: TerrainState, systems: readonly StarSystem[], system: num
   const body = sys?.bodies.find((b) => b.planet === planet && b.moon === moon);
   if (body !== undefined) (ts.madeFrom ??= new Map()).set(`${system}:${planet}:${moon}`, madeFromOf(body, sys.suns[0]));
   if (body === undefined || body.kind === 'gas' || body.kind === 'anomaly') return null;
-  const world = yield* worldSteps(body, sys.suns[0]);
+  return yield* dressSteps(ts, yield* worldSteps(body, sys.suns[0]));
+}
+/** A world as it was worked out, and all that its first picture needs: its inks' ground, its ground's first tiles, its clouds. */
+export function* dressSteps(ts: TerrainState, world: World): Generator<undefined, World> {
   yield* meansSteps(world);
   // (What its ground is, for its inks and for how much of it lives (`ozone.ts`); and the sun's ways through the air over it (`overhead.ts`): both before anybody stands under its evening.)
   yield* kindsSteps(world);
