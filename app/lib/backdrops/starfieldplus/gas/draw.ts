@@ -794,6 +794,7 @@ function ringletsFor(which: number): void {
     ringSum[n + 1] = ringSum[n] + ringlet[n];
   }
 }
+const THICKS = new Float64Array(RINGLETS);
 /** Of a row of the screen (`bandIn`): from which cell to before which the ring's band may lie, and from which to before which its empty middle surely does (-1: nowhere). */
 const SPANS = new Int32Array(4);
 /**
@@ -835,6 +836,9 @@ export function drawGasRing(pixels: Uint32Array, w: number, h: number, v: GasVie
   // How many ringlets a cell holds, and how much of a clump can still be told.
   const wide = Math.max(1, Math.min(60, ((RINGLETS / (ring[1] - ring[0])) * v.height) / v.focal)), clumped = 1 / Math.max(1, wide / 3);
   const [ex, ey, ez] = eye, [ax, ay, az] = across, [lx, , lz] = sun, [inner, outer] = ring, per = RINGLETS / (outer - inner), in2 = inner * inner, out2 = outer * outer;
+  // (The densest a cell can come out, by how much of a clump is told; and each ringlet's thickness, evened over a cell.)
+  const most = 1.001 + 0.45 * clumped, near2 = (v.r + 6) ** 2, far = v.height > 1; // (Nearer, its disc is no longer the circle the page has.)
+  for (let n = 0; n < RINGLETS; n += 1) { const n0 = Math.max(0, Math.floor(n - wide / 2)), n1 = Math.min(RINGLETS, Math.ceil(n + wide / 2)); THICKS[n] = wide > 1 ? (ringSum[n1] - ringSum[n0]) / (n1 - n0) : ringlet[n]; }
   for (let y = y0; y < y1; y += 1) {
     const fx = at0[0] + down[0] * (y + 0.5), fy = at0[1] + down[1] * (y + 0.5), fz = at0[2] + down[2] * (y + 0.5), my = (y + 0.5 - v.cy) * (y + 0.5 - v.cy), row = (y & 3) << 2;
     // (Where in this row the band is at all, and where its empty middle: only there is it asked cell by cell.)
@@ -844,6 +848,7 @@ export function drawGasRing(pixels: Uint32Array, w: number, h: number, v: GasVie
     // (And the ball's own stretch: before the world nothing off it is wanted, behind it nothing on it.)
     const half = my < r2 ? Math.sqrt(r2 - my) : -1, left = Math.ceil(v.cx - half + 1), right = Math.floor(v.cx + half - 1);
     if (front && half < 0) continue;
+    const by = far ? (my < near2 ? Math.sqrt(near2 - my) : -1) : 1e9, nearLeft = v.cx - by - 1, nearRight = v.cx + by;
     const begin = front ? Math.max(from, left - 3) : from, end = front ? Math.min(to, right + 3) : to, hides = !front && half > 2;
     for (let x = begin; x < end; x += 1) {
       if (x === gap) { x = after - 1; gap = after = -1; continue; }
@@ -856,12 +861,10 @@ export function drawGasRing(pixels: Uint32Array, w: number, h: number, v: GasVie
       const dx = fx + ax * (x + 0.5), dz = fz + az * (x + 0.5), px = ex + dx * t, pz = ez + dz * t, far2 = px * px + pz * pz;
       if (far2 <= in2 || far2 >= out2) continue;
       const reach = Math.sqrt(far2), n = ((reach - inner) * per) | 0, bay = BAYER[(x & 3) + row];
-      let thick = ringlet[n];
-      if (wide > 1) { const n0 = Math.max(0, Math.floor(n - wide / 2)), n1 = Math.min(RINGLETS, Math.ceil(n + wide / 2)); thick = (ringSum[n1] - ringSum[n0]) / (n1 - n0); }
-      if (bay >= thick * 1.46) continue;
-      const b = ex * dx + ey * dy + ez * dz, dd = dx * dx + dy * dy + dz * dz, meets = b < 0 && away * away - (b * b) / dd < 1;
-      // (Before the world only what is nearer than it; behind it only what it doesn't hide.)
-      if (meets !== front || (front && t > -b / dd)) continue;
+      const thick = THICKS[n];
+      if (bay >= thick * most) continue;
+      // (Before the world only what is nearer than it; behind it only what it doesn't hide: well off its disc nothing is hid.)
+      if (front || (x > nearLeft && x < nearRight)) { const b = ex * dx + ey * dy + ez * dz, dd = dx * dx + dy * dy + dz * dz, meets = b < 0 && away * away - (b * b) / dd < 1; if (meets !== front || (front && t > -b / dd)) continue; }
       // The world's own shadow on it: as soft at its edge as the sun is wide, the farther behind the softer.
       const toward = px * lx + pz * lz;
       let lit = 1;
@@ -872,7 +875,7 @@ export function drawGasRing(pixels: Uint32Array, w: number, h: number, v: GasVie
         if (lit < 0.3 && lit < drawn(x, y, 4) * 0.3) continue;
       }
       const shown = thick * (0.25 + 0.75 * lit);
-      if (bay >= shown * 1.46) continue;
+      if (bay >= shown * most) continue;
       const turn = atan2Fast(px, pz) + (0.012 * v.clock) / (reach * Math.sqrt(reach)), clump = 0.5 + (drawn(Math.floor((turn / TAU) * 900), n, 9) - 0.5) * clumped;
       if (bay >= shown * (0.55 + 0.9 * clump) || (part < 1 && drawn(x, y, 3) >= part)) continue;
       pixels[y * w + x] = tones[(clump > 0.8 ? 4 : clump > 0.35 ? 3 : 2) - (lit > 0.8 ? 0 : lit > 0.45 ? 1 : 2)];
