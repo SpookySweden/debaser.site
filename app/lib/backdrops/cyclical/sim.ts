@@ -31,7 +31,7 @@ import { drawBent } from './darkweb';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { grainsFor, LIES, lightAt, lightOf, ONE_LIGHT } from './one-light';
-import { GIANT, giantOf, swarmAt, type Giant } from './giants';
+import { dwarfSwarm, GIANT, giantOf, giantSwarm, swarmAt, type Swarm } from './giants';
 import { lookOf, makeCache, stampable, stampAt, STAMPS, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
 import { SOUP, webShows } from './soup';
@@ -1997,14 +1997,16 @@ export function litOf(ink: number, light: number, floor: number): number {
   if (light < 0) return ink;
   return light < 1 ? mix(floor, ink, light) : shade(ink, Math.min(light, 255 / Math.max(1, ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255)));
 }
-/** The giant drawn now, and the light its suns are to have (null: another galaxy, or its stamp). */
-const SWARM_NOW: { giant: Giant | null; seed: number; want: number; older: number; shines: number[] } = { giant: null, seed: 0, want: 0, older: 0, shines: [0, 0, 0, 0, 0, 0] };
+/** The giant or the dwarf drawn now, and the light its suns are to have (null: another galaxy, or its stamp). */
+const SWARM_NOW: { swarm: Swarm | null; want: number; older: number; shines: number[] } = { swarm: null, want: 0, older: 0, shines: [0, 0, 0, 0, 0, 0] };
 const swarmInk = (tone: number, older: boolean): number => STAMP_NOW.ink(tone, older ? 1 : 0);
+/** The least half (cells) a galaxy is drawn sun by sun at. */
+const SWARM_FROM = 2;
 const NO_CELLS = { dens: new Uint8Array(0), shift: new Int8Array(0) };
-/** The galaxy `stampFor` was asked for last, put down: a giant sun by sun (`giants.ts`), another by its stamp. */
+/** The galaxy `stampFor` was asked for last, put down: a giant and a dwarf sun by sun (`giants.ts`), another by its stamp. */
 function grainsAt(pixels: Uint32Array, w: number, h: number, x: number, y: number, stamp: Stamp, part: number): void {
-  const { giant, seed, want, older, shines } = SWARM_NOW;
-  if (giant !== null) swarmAt(pixels, w, h, x, y, STAMP_NOW.cells, giant, seed, want, LIES, swarmInk, shines, older, part);
+  const { swarm, want, older, shines } = SWARM_NOW;
+  if (swarm !== null) swarmAt(pixels, w, h, x, y, STAMP_NOW.cells, swarm, want, LIES, swarmInk, shines, older, part);
   else stampAt(pixels, w, h, x, y, stamp, STAMP_NOW.cells, STAMP_NOW.ink, STAMP_NOW.young, part, STAMP_NOW.gain);
 }
 /**
@@ -2024,14 +2026,15 @@ export function stampFor(c: Crowd, j: number, source: InkSource, always = false)
   // The oval as `shapeAt` draws it: a spiral long and flat, turned by its trait; a giant and a dwarf round.
   const a = kindIx === 1 ? r * long : r;
   const flat = kindIx === 1 ? SMUDGE.flat / long : 1;
-  if (!always && !stampable(look, a, flat)) return null;
+  // EACH GIANT ITS OWN, and each dwarf: no stamp, its own suns one by one (from where there is room for more than a cell or two).
+  const swarms = !always && kindIx !== 1 && GIANT.on && ONE_LIGHT.on && STAMPS.on;
+  if (!always && !(swarms ? a >= SWARM_FROM : stampable(look, a, flat))) return null;
   const tilt = kindIx === 1 ? (((trait >> 3) & 31) * Math.PI) / 32 : 0;
   const { state, heat, floor } = source;
   const seed = galaxySeed(state.u, state.n, state.cycle.matter, i);
-  // EACH GIANT ITS OWN: no stamp, its own suns one by one.
-  const giant = !always && kindIx === 2 && GIANT.on && ONE_LIGHT.on && STAMPS.on ? giantOf(state.cycle, patchIndexOf(state.cycle.matter.qx[i], state.cycle.matter.qy[i]), state.rails.f, allMeetings(state.cycle)) : null;
-  SWARM_NOW.giant = giant;
-  const stamp: Stamp = giant !== null ? { look, seed, n: 0, half: Math.round(a), flat: giant.flat, tilt: giant.lean, arms: 0, bar: false, sense: 0, ...NO_CELLS } : stampsOf(state).get(look, kind, seed, a, flat, tilt, always || source.whole === true);
+  const giant = swarms && kindIx === 2 ? giantOf(state.cycle, patchIndexOf(state.cycle.matter.qx[i], state.cycle.matter.qy[i]), state.rails.f, allMeetings(state.cycle)) : null;
+  SWARM_NOW.swarm = giant !== null ? giantSwarm(giant, seed) : swarms ? dwarfSwarm(seed) : null;
+  const stamp: Stamp = swarms ? { look, seed, n: 0, half: Math.round(a), flat: giant?.flat ?? 1, tilt: giant?.lean ?? 0, arms: 0, bar: false, sense: 0, ...NO_CELLS } : stampsOf(state).get(look, kind, seed, a, flat, tilt, always || source.whole === true);
   const light = c.light[j];
   const going = goingNow(state, i).light;
   for (let s = -1; s <= 2; s += 1) {
@@ -2046,12 +2049,12 @@ export function stampFor(c: Crowd, j: number, source: InkSource, always = false)
   STAMP_NOW.cells = a;
   // A GALAXY'S LIGHT IS ONE SUM: as many grains as the light takes that it has at this distance, its core's taken off (`coreAt`).
   STAMP_NOW.gain = 1;
-  if (giant !== null) {
-    const across = acrossOf(a);
-    SWARM_NOW.seed = seed;
+  if (swarms) {
+    const across = kindIx === 0 ? 0 : acrossOf(a);
     SWARM_NOW.want = Math.max(0, lightAt(kind, c.colour[j], c.zoom[j]) * a * a - across * across * lightOf(mix(c.colour[j], CORE, SMUDGE.core)));
     // (From the one colour its smudge has to its older suns' as its own sky comes.)
-    SWARM_NOW.older = smooth(Math.min(1, Math.max(0, Math.log(c.zoom[j] / ONE_LIGHT.from) / Math.log(ONE_LIGHT.full / ONE_LIGHT.from))));
+    // (A dwarf's suns are all of one age.)
+    SWARM_NOW.older = kindIx === 0 ? 0 : smooth(Math.min(1, Math.max(0, Math.log(c.zoom[j] / ONE_LIGHT.from) / Math.log(ONE_LIGHT.full / ONE_LIGHT.from))));
     for (let tone = 1; tone <= 3; tone += 1) for (const old of [false, true]) SWARM_NOW.shines[tone - 1 + (old ? 3 : 0)] = lightOf(swarmInk(tone, old));
   } else if (ONE_LIGHT.on && !always && stamp.thick !== undefined) {
     const across = kindIx === 0 ? 0 : acrossOf(a);

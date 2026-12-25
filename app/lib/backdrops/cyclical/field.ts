@@ -181,7 +181,7 @@ function lumpAt(t: Float32Array, s: number): number {
 }
 
 /** The dwarf's smear and the dwarf's seed draw: `layout.ts` turns it by its first draw of `seed ^ 0x51ed270b` (the same draw here). */
-function smearTurnOf(seed: number): number {
+export function smearTurnOf(seed: number): number {
   return seeded((seed ^ 0x51ed270b) >>> 0)() * TAU;
 }
 

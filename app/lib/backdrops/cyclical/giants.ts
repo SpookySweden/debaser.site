@@ -1,3 +1,4 @@
+import { smearTurnOf } from './field';
 import type { Meeting } from './great';
 import { KIND_IDS, placesOf } from './places';
 import { H, patchesAt, patchRailsOf, W, type Cycle, type HolePlaces, type PatchPlaces } from './rails';
@@ -11,6 +12,8 @@ import { SURROUND } from './surroundings';
  * sunk to the first. Nothing here is dealt: a giant with nobody near it is round.
  *
  * Its suns stand at places of their own. The n-th is always the same one, at the same place in the galaxy: coming nearer they go apart and others show between them.
+ *
+ * A DWARF is a small bent smear, thick at one end and thin at the other (`layout.ts` lays its suns so, `field.ts` its gas): the map draws that very smear, seen from above.
  *
  * PURE, and one place: whoever draws a giant can ask it (inside, a giant is a round ball still).
  */
@@ -145,15 +148,20 @@ const OUT = ((): Float32Array => {
   return out;
 })();
 const SHELLS = [0.46, 0.66, 0.86] as const;
-/** Where sun `n` of galaxy `seed` stands, into `into`: over and up from its middle (of its half), and how far out it is. */
+/** Sun `n` of galaxy `seed`'s own lucks, one after another. */
+let dealt = 0;
+function dealFor(seed: number, n: number): void {
+  dealt = Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) ^ Math.imul(n + 1, 0x9e3779b1 | 0);
+}
+function luck(): number {
+  dealt = (dealt + 0x6d2b79f5) | 0;
+  let a = Math.imul(dealt ^ (dealt >>> 15), dealt | 1);
+  a ^= a + Math.imul(a ^ (a >>> 7), a | 61);
+  return ((a ^ (a >>> 14)) >>> 0) / 4294967296;
+}
+/** Where sun `n` of galaxy `seed` stands, into `into`: over and down from its middle (of its half), how far out it is, and how soon coming nearer shows its own warmth (0 to 1). */
 export function sunAt(giant: Giant, seed: number, n: number, into: Float64Array): void {
-  let a = Math.imul(seed ^ (n * 374761393), 1274126177) ^ Math.imul(n + 1, 668265263);
-  const luck = (): number => {
-    a = Math.imul(a ^ (a >>> 15), 0x2c1b3c6d);
-    a = Math.imul(a ^ (a >>> 12), 0x297a2d39);
-    a ^= a >>> 15;
-    return (a >>> 0) / 4294967296;
-  };
+  dealFor(seed, n);
   const [q, turn, which] = [luck(), luck() * 2 * Math.PI, luck()];
   let out = OUT[(q * 1024) | 0];
   let x: number;
@@ -179,37 +187,60 @@ export function sunAt(giant: Giant, seed: number, n: number, into: Float64Array)
   into[0] = x * c - y * s + giant.over * out * Math.cos(giant.side);
   into[1] = x * s + y * c + giant.over * out * Math.sin(giant.side);
   into[2] = out;
+  into[3] = luck();
+}
+/** The same of a dwarf: as `layout.ts` lays its suns on their smear (its `smearAt`), `turn` how that is turned (`smearTurnOf`). The map looks down on it with its x to the right and its z up. */
+export function dwarfSunAt(turn: number, seed: number, n: number, into: Float64Array): void {
+  dealFor(seed, n);
+  const t = 1 - 2 * luck() ** 2.6;
+  // (Two lucks make one that lies near the middle, as many do.)
+  const aside = Math.max(-2, Math.min(2, Math.sqrt(-2 * Math.log(Math.max(1e-9, luck()))) * Math.cos(2 * Math.PI * luck())));
+  const u = 1.1 * t;
+  const v = aside * 0.33 * (1 - 0.35 * ((t + 1) / 2)) + 0.3 * t * t;
+  const [c, s] = [Math.cos(turn), Math.sin(turn)];
+  into[0] = u * c - v * s;
+  into[1] = -(u * s + v * c);
+  into[2] = 1;
+  into[3] = luck();
+}
+/** How much of the round about it a dwarf's smear covers. */
+const SMEAR = 0.42;
+export type Swarm = { readonly place: (n: number, into: Float64Array) => void; /** How much of the round about it it covers. */ readonly fills: number };
+export const giantSwarm = (giant: Giant, seed: number): Swarm => ({ place: (n, into) => sunAt(giant, seed, n, into), fills: giant.flat });
+export function dwarfSwarm(seed: number): Swarm {
+  const turn = smearTurnOf(seed);
+  return { place: (n, into) => dwarfSunAt(turn, seed, n, into), fills: SMEAR };
 }
 /** A cell one of its suns has already, for the picture's one galaxy being drawn. */
 let taken = new Uint32Array(0);
-let turn = 0;
+let round = 0;
 /**
- * Giant `giant` put down round (`cx`, `cy`), its half `cells` long: one sun after another, each a cell, till they have `want` of light (as `lightOf` has it) or fill `most` of its cells. `ink(tone, older)`: its colours,
+ * A swarm put down round (`cx`, `cy`), its half `cells` long: one sun after another, each a cell, till they have `want` of light (as `lightOf` has it) or fill `most` of its cells. `ink(tone, older)`: its colours,
  * the brightest in its heart (3) to its plain one (1), of its older suns and of the rest, and `shines` the light of each (the rest's three, then the older's). `older`: how many are the older ones' so far: from afar all have the one
  * colour of the whole, and coming nearer one after another shows its own. `part`: only that share of them, the first ones. Returns how many it lit.
  */
-export function swarmAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, cells: number, giant: Giant, seed: number, want: number, most: number, ink: (tone: number, older: boolean) => number, shines: readonly number[], older: number, part = 1): number {
+export function swarmAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, cells: number, swarm: Swarm, want: number, most: number, ink: (tone: number, older: boolean) => number, shines: readonly number[], older: number, part = 1): number {
   if (taken.length < pixels.length) taken = new Uint32Array(pixels.length);
-  turn = (turn + 1) >>> 0;
-  if (turn === 0) {
+  round = (round + 1) >>> 0;
+  if (round === 0) {
     taken.fill(0);
-    turn = 1;
+    round = 1;
   }
   let has = 0;
   let lit = 0;
   const enough = want * part;
-  const full = most * Math.PI * cells * cells * giant.flat * part;
+  const full = most * Math.PI * cells * cells * swarm.fills * part;
   for (let n = 0; has < enough && lit < full && n < 4 * full + 40; n += 1) {
-    sunAt(giant, seed, n, spot);
+    swarm.place(n, spot);
     const x = Math.floor(cx + spot[0] * cells);
     const y = Math.floor(cy + spot[1] * cells);
     const tone = spot[2] < 0.05 ? 3 : spot[2] < 0.12 ? 2 : 1;
-    const old = (n * 0.6180339887) % 1 < older;
+    const old = spot[3] < older;
     if (x >= 0 && x < w && y >= 0 && y < h) {
       const at = y * w + x;
       // (Two in one cell are one: the light is what is seen.)
-      if (taken[at] === turn) continue;
-      taken[at] = turn;
+      if (taken[at] === round) continue;
+      taken[at] = round;
       pixels[at] = ink(tone, old);
     }
     has += shines[tone - 1 + (old ? 3 : 0)];
@@ -217,4 +248,4 @@ export function swarmAt(pixels: Uint32Array, w: number, h: number, cx: number, c
   }
   return lit;
 }
-const spot = new Float64Array(3);
+const spot = new Float64Array(4);
