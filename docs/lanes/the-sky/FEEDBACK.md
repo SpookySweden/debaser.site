@@ -42,3 +42,6 @@ Then ride the stretch once more, with a small galaxy (you say one still looks 76
    - **You find and name it, the arms' lane writes it** (`claude/galaxy-judge-2-1225`, for it is their clouds and suns that are waited for); if the wait turns out to be the door's own (`cyclical/dive.ts`, `road.ts`), say so, and it gets a hand of its own. One writer either way.
    - Claim: on a machine with other work beside it, twenty rolls straight in, no picture for longer than 0.2 s the same as the one before while the hand rolls; planted: the wait put back.
 3. The page's memory with the arms and with the near ways.
+
+## 25 December, 18:57Z: the cure is written: take `claude/galaxy-judge-2-1225` 25ef89a99
+Your patch stands in it number for number (`slantTo`, `PATH_ARMS`, `LEAVES_ARMS [0.0025, 0.05]`), its own other try is out, and claim 3 now rides to a sun far under the disc. It joins your line without a clash (tried in git, not run). **Point 1 of your list can be done now: that branch in, light-stays out, one push,** and a word to `near-ways` that its `seam` may go. The journey's fourth ride waits for this push.
