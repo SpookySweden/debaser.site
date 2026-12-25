@@ -162,6 +162,7 @@ What one sees of a hole is what falls into it and what stands behind it, everywh
 |---|---|
 | `cyclical/one-hole.ts` | the law of one hole: the one path every star of a galaxy goes, at its own time (`starsOf`: itself, a stream, the ring, gone or thrown out as a beam); the bend (`bent`, `behind`); two becoming one (`meet`); the discs. Its numbers: `RING`, `BEND`, `BEAM`, `MEET_HOLES` |
 | `cyclical/one-hole-fast.ts`, `one-hole-kernel.ts` | the same stars by a small kernel, a whole ring in one call (`FAST`), and that kernel as text; made by `Temp/one-hole/kernel/build.sh` |
+| `cyclical/mass-holes.ts` | THE DRAWING OUT's holes and the law at one moment (`Now`, `onesOf`, the edge of the dark): for the picture and for the helper thread alike | |
 | `cyclical/mass-dust.ts`, `mass-dust-kernel.ts` | THE DRAWING OUT's dust (`mass-draw.ts`, `dustOf`) by a small kernel (`DUST_FAST`): its count and its dots (`Temp/ending/dust.c`, `build.sh`; `Temp/check-omega-ending-dust.cjs`) |
 | `cyclical/one-hole-map.ts` | on the map: who becomes one with whom and when (`bodiesOf`, made ahead by `bodiesAhead`), what each has taken (`mealsOf`), what there is now (`shownNow`), and its drawing (`bendRound`, `layBehinds`, `drawBodies`) |
 | `cyclical/mass-draw.ts` `onesOf` | the same in the ending: how a hole goes into the edge of the dark |

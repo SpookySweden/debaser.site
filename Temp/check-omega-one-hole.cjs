@@ -33,7 +33,7 @@ const PLANTS = {
   'the kernel goes wrong': ['one-hole-fast.ts', 'RING.lag, RING.thick,', 'RING.lag, RING.thick * 1.001,', /KERNELS/],
   'the dust kernel goes wrong': ['mass-draw.ts', 'THINS, perStep, COPIES.up, COPIES.down', 'THINS, perStep, COPIES.up, COPIES.down * 1.01', /KERNELS/],
   'a light round the disc': ['one-hole.ts', 'x <= Math.min(w - 1, mx + half - 0.5); x += 1) pixels[y * w + x] = BLACK;', 'x <= Math.min(w - 1, mx + half - 0.5); x += 1) pixels[y * w + x] = x > mx + half - 1.5 ? 0xff888888 : BLACK;', /RUB OUT/],
-  'gone as it touches the edge': ['mass-draw.ts', 'if (u >= 1) return null;', 'if (u > 0) return null;', /STEPS/],
+  'gone as it touches the edge': ['mass-holes.ts', 'if (u >= 1) return null;', 'if (u > 0) return null;', /STEPS/],
   'one at once': ['one-hole-map.ts', 'if (!(f >= union.at && f < union.at + MEETS)) continue;', 'if (!(f >= union.at + MEETS / 2 && f < union.at + MEETS)) continue;', /STEPS/],
   'an oval disc': ['one-hole.ts', 'const left = r * r - dy * dy;', 'const left = r * r - 1.4 * dy * dy;', /ROUND/],
   'all of it as quick': ['one-hole.ts', '(RING.turn * rho * Math.sqrt(rho))', '(RING.turn * RING.ring * Math.sqrt(RING.ring))', /TURNS/],
