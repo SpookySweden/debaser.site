@@ -217,3 +217,9 @@ Much better at every height. What stands out now:
 2. As the water of the great rivers comes in (8th picture) they turn grey brown at the foot for a moment: bed before water. Water first.
 3. A bank of yellow dapple beside the river just before the blades (12th to 14th) is still the skin's pattern; its patches are far larger than the grass that takes its place.
 4. Then your own list (roots, sand bars, hills in the water, ledges).
+
+## 08:50Z: the owner has looked at the sheet of four (the bar; up the river; down the river; from above)
+1. **He likes the bar's sandy gradient:** the far bank there goes from water over gravel and coarse sand to pale fine sand and into the grass, broad and shallow. He guesses himself it may just be another place, and he's right: **that is the inside of a bend.** So it must come by the river's own law wherever a river bends: shallow and broad inside, sorted from coarse at the water to fine and pale above, damp and dark at the edge, first grass far up; cut and steep outside. Your two views show a nearly straight reach. Show a bend, from the inside and from the outside, beside the bar.
+2. **Up the river needs much better shadows:** a lane of its own builds them: `docs/lanes/ground-shadows/BRIEF.md`. Leave shadows and the light in the shade to it; it merges your newest often.
+3. **From above it reads messily** (17 m; he saw the film before your last one). The grain of fb2826c4a is better, but a view from above wants ORDER one can read: trees and bushes in groups where there's water and shelter, open meadow between, each with its shadow; wet ground darker, dry ridges paler, paths of water one can follow; no dark crumbs strewn evenly, and no pattern that is finer than what makes it. Take the views from 17, 60 and 200 m as pictures of their own and look at them as such: can one say in one second what is wood, meadow, rock, water?
+**So the order for you:** 3, then 1, then your own list.
