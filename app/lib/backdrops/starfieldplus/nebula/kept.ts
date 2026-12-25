@@ -563,8 +563,7 @@ function bentAs(at: From, tiles: readonly Tile[], ex: number, ey: number, ez: nu
  * much smoother as that takes, and no more. Its dots stay as sharp as they are: only how they are moved is smoother. Seen from where it was made, it is what it was.
  */
 export const STEEP = { most: 0.5 };
-type Level = { near: Float32Array; /** The steepest knot of each `PATCH` by `PATCH` of them: which one, and how steep it is there, by a tangent of 1. */ at: Int32Array; steep: Float32Array };
-/** (What draws a place out goes over a patch so evenly that its steepest knot stands for all of it. Every knot asked, some 15,000 of them five times a picture, it was 2 ms of the dearest pictures on the way in, 2026-12-25.) */
+type Level = { near: Float32Array; /** How steep it is at each knot, by a tangent of 1. */ steep: Float32Array; /** Of each `PATCH` by `PATCH` of them: the steepest, and the least and the most of their depths. */ top: Int32Array; low: Float32Array; high: Float32Array };
 const PATCH = 8;
 type Steadied = { levels: Level[]; x: number; y: number; z: number; tiles: readonly Tile[]; own: Tile[] };
 const steadied = new WeakMap<readonly Tile[], Steadied>();
@@ -585,38 +584,61 @@ function levelAt(t: Tile, levels: Level[], n: number): Level {
       for (let j = 0; j < kh; j += 1) for (let i = 0; i < kw; i += 1) near[j * kw + i] = (across[Math.max(0, j - step) * kw + i] + 2 * across[j * kw + i] + across[Math.min(kh - 1, j + step) * kw + i]) / 4;
     }
     const [pw, ph] = [Math.ceil(kw / PATCH), Math.ceil(kh / PATCH)];
-    const steep = new Float32Array(pw * ph);
-    const which = new Int32Array(pw * ph);
+    const steep = new Float32Array(near.length);
+    const top = new Int32Array(pw * ph).fill(-1);
+    const low = new Float32Array(pw * ph).fill(Infinity);
+    const high = new Float32Array(pw * ph).fill(-Infinity);
     const [a, b] = [(kw - 1) / t.wide, (kh - 1) / t.high];
     for (let j = 0; j < kh; j += 1) {
       for (let i = 0; i < kw; i += 1) {
         const at = j * kw + i;
         const right = (i < kw - 1 ? near[at + 1] - near[at] : near[at] - near[at - 1]) * a;
         const up = (j < kh - 1 ? near[at + kw] - near[at] : near[at] - near[at - kw]) * b;
-        const much = Math.sqrt(right * right + up * up);
+        steep[at] = Math.sqrt(right * right + up * up);
         const p = ((j / PATCH) | 0) * pw + ((i / PATCH) | 0);
-        if (much > steep[p]) {
-          steep[p] = much;
-          which[p] = at;
-        }
+        if (top[p] < 0 || steep[at] > steep[top[p]]) top[p] = at;
+        if (near[at] < low[p]) low[p] = near[at];
+        if (near[at] > high[p]) high[p] = near[at];
       }
     }
-    levels.push({ near, at: which, steep });
+    levels.push({ near, steep, top, low, high });
   }
   return levels[n];
 }
-/** The most any place of it is drawn out, moved by (dx, dy, dz) in its own right, up and ahead. */
-function drawnOut(t: Tile, { near, at: which, steep }: Level, dx: number, dy: number, dz: number): number {
+/** The farthest anything of depths from `n0` to `n1` between `u0` and `u1` across can go, moved by `d` across and `dz` ahead: at one of the four corners, for between them it goes one way only. */
+function farthest(d: number, dz: number, u0: number, u1: number, n0: number, n1: number): number {
+  if (1 - dz * n1 < BY || 1 - dz * n0 < BY) return Infinity;
+  const a = (dz * (u0 - d * n0)) / (1 - dz * n0) - d;
+  const b = (dz * (u1 - d * n0)) / (1 - dz * n0) - d;
+  const e = (dz * (u0 - d * n1)) / (1 - dz * n1) - d;
+  const f = (dz * (u1 - d * n1)) / (1 - dz * n1) - d;
+  return Math.max(Math.abs(a), Math.abs(b), Math.abs(e), Math.abs(f));
+}
+/**
+ * The most any place of it is drawn out, moved by (dx, dy, dz) in its own right, up and ahead. The steepest knot of each patch first; then only the patches that by their depths and their place could hold a greater one are gone over, knot by knot: the same number as with every knot asked
+ * (some 15,000 of them, five times a picture: 2 ms of the dearest pictures on the way in, 2026-12-25).
+ */
+function drawnOut(t: Tile, { near, steep, top, low, high }: Level, dx: number, dy: number, dz: number): number {
   const { kw, kh } = t;
-  let most = 0;
-  for (let p = 0; p < which.length; p += 1) {
-    const at = which[p];
+  const outAt = (i: number, j: number): number => {
+    const at = j * kw + i;
     const n = near[at];
     const left = 1 / Math.max(BY, 1 - dz * n);
-    const x = dz * (t.left + ((at % kw) / (kw - 1)) * t.wide - dx * n) * left - dx;
-    const y = dz * (t.low + (((at / kw) | 0) / (kh - 1)) * t.high - dy * n) * left - dy;
-    const much = steep[p] * steep[p] * (x * x + y * y);
-    if (much > most) most = much;
+    const x = dz * (t.left + (i / (kw - 1)) * t.wide - dx * n) * left - dx;
+    const y = dz * (t.low + (j / (kh - 1)) * t.high - dy * n) * left - dy;
+    return steep[at] * steep[at] * (x * x + y * y);
+  };
+  const pw = Math.ceil(kw / PATCH);
+  let most = 0;
+  for (let p = 0; p < top.length; p += 1) most = Math.max(most, outAt(top[p] % kw, (top[p] / kw) | 0));
+  for (let p = 0; p < top.length; p += 1) {
+    const [i0, j0] = [(p % pw) * PATCH, ((p / pw) | 0) * PATCH];
+    const [i1, j1] = [Math.min(kw, i0 + PATCH) - 1, Math.min(kh, j0 + PATCH) - 1];
+    const x = farthest(dx, dz, t.left + (i0 / (kw - 1)) * t.wide, t.left + (i1 / (kw - 1)) * t.wide, low[p], high[p]);
+    const y = farthest(dy, dz, t.low + (j0 / (kh - 1)) * t.high, t.low + (j1 / (kh - 1)) * t.high, low[p], high[p]);
+    // (A hair more, for what is rounded.)
+    if (steep[top[p]] * steep[top[p]] * (x * x + y * y) * 1.0001 <= most) continue;
+    for (let j = j0; j <= j1; j += 1) for (let i = i0; i <= i1; i += 1) most = Math.max(most, outAt(i, j));
   }
   return Math.sqrt(most);
 }
@@ -895,9 +917,14 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
       }
       const last = i + many < i1 ? i + many : i1;
       for (let k = i; k < last; k += 1) {
+        // (In big dots the two cells of one are the same, if the same lay beneath them: inked once, and copied.)
+        const twin = big === 1 && (k & 1) === 0 && k + 1 < last && sheet[row + k] === sheet[row + k + 1] ? 1 : 0;
         if (!all) {
           const mine = WHICH[noise + ((k >> big) & (SPREAD - 1))];
-          if (mine < least || mine >= most) continue;
+          if (mine < least || mine >= most) {
+            k += twin;
+            continue;
+          }
         }
         const upper = (BAYER[((k >> big) & 3) + tones] - (lower >>> 24)) >> 31;
         const ink = ((second & upper) | (lower & ~upper)) & 0xffffff;
@@ -912,6 +939,8 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
         }
         if ((was & 0xffffff) === 0) {
           sheet[at] = ink | (was & MARKS) | marks;
+          sheet[at + twin] = sheet[at];
+          k += twin;
           continue;
         }
         const keeps = 256 - (second >>> 24);
@@ -920,6 +949,8 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
         const green = ((((was >>> 8) & 255) - ((page >>> 8) & 255)) * keeps >> 8) + ((own >>> 8) & 255);
         const blue = ((((was >>> 16) & 255) - (page >>> 16)) * keeps >> 8) + (own >>> 16);
         sheet[at] = (red > 255 ? 255 : red < 0 ? 0 : red) | ((green > 255 ? 255 : green < 0 ? 0 : green) << 8) | ((blue > 255 ? 255 : blue < 0 ? 0 : blue) << 16) | (was & MARKS) | marks;
+        sheet[at + twin] = sheet[at];
+        k += twin;
       }
     }
   };
