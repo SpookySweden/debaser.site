@@ -1015,7 +1015,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   const mine = held;
   const from = now.now;
   // (Long steps only for the rough one: in a fine one they missed thin veils of dust at one dot and caught them at the next, and smooth smoke broke into dark crumbs.)
-  thread.look({ parts, frames: [...frames], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: round && rough ? 1.4 : 1, patient, ...(MET.near || MET.inside ? { law: { ...MET }, deep: !round && isBefore(c, Math.hypot(x, y, z)) } : {}) }, (tiles) => {
+  thread.look({ parts, frames: [...frames], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: round && rough ? 1.4 : 1, patient, ...(MET.near || MET.inside ? { law: { ...MET, cell: 1 / camera.focal }, deep: !round && isBefore(c, Math.hypot(x, y, z)) } : {}) }, (tiles) => {
     v.asked = false;
     if (tiles === null) {
       // (Dropped, maybe before its blocks were made: said to be there, they would be made on the spot in the roll.)

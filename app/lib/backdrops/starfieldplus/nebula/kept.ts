@@ -44,10 +44,10 @@ export type Tile = Frame & {
   readonly deep?: true;
 };
 /** WHICH WAYS A CLOUD IS MET IN (`march.ts` `Phase`) a look is to know: `near`: as a landscape before you; `inside`: as haze round you. Left out: as a thing in the sky, from wherever it is looked at. */
-export type Law = { readonly near: boolean; readonly inside: boolean };
+export type Law = { readonly near: boolean; readonly inside: boolean; /** How wide a cell of the screen is (its tangent; left out: as a dot of the picture). */ readonly cell?: number };
 /** How a cloud so far off (its own sizes) is met in a picture whose dots are so wide. Only where suns are born: the others stay as they are. */
 export const metAt = (law: Law | undefined, kind: Volume['kind'], off: number, pixel: number): Phase =>
-  law === undefined || kind !== 'birth' ? AFAR : { near: law.near ? nearsAt(off) : 0, inside: law.inside ? insideAt(off) : 0, pixel, to: Infinity };
+  law === undefined || kind !== 'birth' ? AFAR : { near: law.near ? nearsAt(off) : 0, inside: law.inside ? insideAt(off) : 0, pixel, cell: law.cell, to: Infinity };
 /** Knots along the side of a tile round you. */
 const ROUND_KNOTS = 13;
 /** Dots from one knot to the next. */

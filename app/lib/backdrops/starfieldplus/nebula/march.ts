@@ -96,9 +96,9 @@ const smooth = (a: number, b: number, x: number): number => {
 
 /**
  * A CLOUD IS MET IN THREE WAYS, and one number decides which: how much of the SKY it takes (`skyOf`). `near`: 0 for a thing in the sky, 1 once it is a landscape before you, its walls and threads broken into ever finer shapes, down to a cell. `inside`: 1 once it is
- * round you: what lies right before the eye counts, and thin gas lies between the threads. At 0 and 0 not one number of the look from afar is another. `pixel`: how wide a dot of the picture is (its tangent); `to`: how far the line goes at the most.
+ * round you: what lies right before the eye counts, and thin gas lies between the threads. At 0 and 0 not one number of the look from afar is another. `pixel`: how wide a dot of the picture is (its tangent): threads finer than that are left out; `cell`: the same of the SCREEN (left out: the dot's), which alone decides how small a tower may be: a rough picture has the good one's outline, and only less sharp; `to`: how far the line goes at the most.
  */
-export type Phase = { readonly near: number; readonly inside: number; readonly pixel: number; readonly to: number };
+export type Phase = { readonly near: number; readonly inside: number; readonly pixel: number; readonly cell?: number; readonly to: number };
 export const AFAR: Phase = { near: 0, inside: 0, pixel: 1, to: Infinity };
 /** How much of the sky a cloud takes from so far off its middle (its own sizes): next to nothing far off, a half at its edge, all of it in its middle. */
 export const skyOf = (off: number): number => (off > 0.98 ? (1 - Math.sqrt(1 - (0.98 / off) * (0.98 / off))) / 2 : 1 - off / 1.96);
@@ -174,7 +174,7 @@ function towersAt(x: number, y: number, z: number, s: number): number {
   const t = folded ?? grainTable();
   const { towers, drawn } = NEARER;
   const on = x * finger[0] + y * finger[1] + z * finger[2];
-  const cell = phase.pixel * Math.max(0.02, s);
+  const cell = (phase.cell ?? phase.pixel) * Math.max(0.02, s);
   const [a, b, c] = [smooth(0.7, 2, 0.05 / cell), smooth(0.7, 2, 0.014 / cell), smooth(0.7, 2, 0.004 / cell)];
   let sum = 0;
   if (a > 0) {
