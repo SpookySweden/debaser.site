@@ -195,8 +195,9 @@ function markPicked(play: string | null) {
  * SUBS (SPEC-subtitles.md, Luke 2026-11-03): `[ SUBS: [flag] ▾ ]` when the video on the stage has subtitles to
  * switch, its pop-up listing OFF, the human-made languages, then the AUTO ones. Each viewer's own: a pick changes
  * only this player. A video starts on English when its audio isn't English (or on the series' carried pick);
- * subtitles burned into the picture say `SUBS: [flag] IN PICTURE`, with nothing to open. The room keys it by the
- * play, so a skip while the pop-up is open closes it and the next video starts from its own rule.
+ * subtitles burned into the picture say `SUBS: [flag] IN PICTURE`, with nothing to open. A player whose subtitles the
+ * room can't switch says `SUBS: IN THE PLAYER` (Luke, 2026-12-25), so nobody hunts for them on this bar. The room keys
+ * it by the play, so a skip while the pop-up is open closes it and the next video starts from its own rule.
  */
 export function SubsKey({
   source,
@@ -204,6 +205,7 @@ export function SubsKey({
   seriesId,
   textAudio,
   burnedIn,
+  inPlayer = false,
 }: {
   source: SubtitleControl | null;
   /** The play on the stage (the room's entry id), which a pick holds for. */
@@ -213,6 +215,8 @@ export function SubsKey({
   /** The audio's language as its title (or the Archive item) says. */
   textAudio: LanguageTag | null;
   burnedIn: LanguageTag | null;
+  /** The video's own player is the only place its subtitles can be switched (it may have none). */
+  inPlayer?: boolean;
 }) {
   const [, heard] = useState(0);
   const [open, setOpen] = useState(false);
@@ -255,7 +259,13 @@ export function SubsKey({
   }, [open]);
 
   if (tracks.length === 0) {
-    if (burnedIn === null) return null;
+    if (burnedIn === null) {
+      return inPlayer ? (
+        <span className="shrink-0" data-watch-subs="in-player" title="Subtitles are in the video's own player" {...explain('This video\'s own player switches its subtitles, if this video has them.', 'The site can\'t switch them there, so use the player\'s own controls.')}>
+          SUBS: IN THE PLAYER
+        </span>
+      ) : null;
+    }
     return (
       <span className="flex shrink-0 items-center gap-1" data-watch-subs="in-picture">
         SUBS: <LanguageFlag tag={burnedIn} subtitles onBar /> IN PICTURE
