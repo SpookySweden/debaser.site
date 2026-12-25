@@ -399,8 +399,7 @@ function* readying(look: Look, state: StarState, portrait: Portrait, unit: numbe
 export const PRACTISED: readonly Seeing[] = ['gases', 'heat', 'left', 'happening', 'goo', 'sealed', 'hot'];
 let madeUp: { readonly map: Float32Array; readonly dress: Dress; readonly middle: Float32Array; readonly lumps: Lump[] } | null = null;
 /**
- * ONE WAY OF SEEING, PRACTISED on a small sheet nobody sees, a piece at a time (`../cyclical/dive.ts` `warming`, while the map is looked at): the very first press of GASES or THE GOO was a picture of 40 to 47 ms,
- * for its code was gone through for the first time in it; from the second on none is over 14. Nothing of it is kept but the code's own speed. `round`: which time it is.
+ * ONE WAY OF SEEING, PRACTISED on a small sheet nobody sees, a piece at a time (`ways-ahead.ts` says why, and when). `round`: which time it is.
  */
 export function* practiseWay(way: Seeing, palette: Palette, round: number): Generator<void, void> {
   if (madeUp === null) {
@@ -416,8 +415,8 @@ export function* practiseWay(way: Seeing, palette: Palette, round: number): Gene
   const own = inksAt((name) => dye(palette, name), 0.3, false);
   yield;
   const job = { dress: like, of: { name: '', map, slant: 1.5, inks: own, left: { gas: 1, young: 1 }, in: { way, inks, middle } }, rows: 0 };
-  for (let k = 0; k < 4; k += 1) {
-    sewn(job, SIDE / 16);
+  for (let k = 0; k < 6; k += 1) {
+    sewn(job, SIDE / 32);
     yield;
   }
   const heart = heartIn(way, round % 2 === 0 ? 'spiral' : 'giant', inks, 1, 1);
