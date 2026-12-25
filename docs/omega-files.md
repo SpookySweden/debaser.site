@@ -174,6 +174,21 @@ One web, seen as a shape in black, as web behind web, and as a room one is in. I
 
 Its proof: `Temp/check-omega-web-depth.cjs` (a minute; `--plants`: each fault). Benches: `Temp/WEB-DEPTH/` (`browser.cjs` a real browser, or an engine alone; `sheet.sh` the shape through the hour; `reach.cjs` how far dots go, cycle by cycle; `ride.cjs` the page by the hand, `speed.cjs` old against new, `film.cjs`).
 
+## One more roll out: past the whole map (behind a switch: `JOURNEY.out` in `web-words.ts`, or an address ending in `?journey=out`; 2026-12-25)
+
+At the whole map (W, or rolled out as far as it goes) one more roll takes the view on, by ONE camera, into the web the map lies in, till that hangs in black as a shape; rolled in, or by W or ESC, one is home and the map stands as it was left. The chart (`survey.ts`) stands beneath it all the while, untouched. Off, not a file of it is fetched. All in `cyclical/`:
+
+| File | What it does |
+|---|---|
+| `web-door.ts`, `out-far.ts` | the way in: the files are fetched once the chart has stood for a second, or at the roll itself; then `outEngine` is what runs |
+| `out-view.ts` | the way, pure: everything goes by `k` alone, how many times larger the view is than the map (its logarithm). The camera, how much of the depth is in, how much of the map's dust, of its dots' light, of the web's. The numbers to turn are here (`OUT`, `ROLLS`) |
+| `out-map.ts` | the map's own part: the chart taken apart into its galaxies and all the rest (`takeApart`), the rest laid in the map's plane (`layDust`), and the galaxies as that camera sees them (`dotsOf`). At `k` = 0 the two are the chart |
+| `out-web.ts` | the web's moments asked of the helper, one ahead of the other; `clearSeats`: where one list for all galaxies is to go |
+| `out-gather.ts`, `out-gather-kernel.ts` | the web that lies on the map: gathered no farther than the map is (`GROW_OUT`), then drawn together in two small steps (kernel made from `scripts/web-kernel/gather.c`); its points are short lines along their threads |
+| `out-journey.ts` | the engine: the hands, the hour, the way home, when a picture is made |
+
+Its proof: `Temp/check-omega-out.cjs` (`--plants`: each fault). Benches: `Temp/ONE-MORE-ROLL/` (`law.cjs`, `self.cjs`, `layer.cjs`: does the web lie on the map; `six.cjs`, `film.cjs`, `rests.cjs`; `speed.cjs`; `drive.cjs`: the page in Chrome).
+
 ## Where everything stands on the web (THE MAP GATHERS GENTLY, 2026-12-24)
 
 `cyclical/rails.ts` `GENTLE`: from cycle `GENTLE_FROM` on, the galaxies come to stand in their threads and stay there. How far along its way a hole is: `movesAt(n, t)`; a galaxy or a grain:

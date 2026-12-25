@@ -98,21 +98,27 @@ function crowdAt(sheet: Sheet, { cosmos: { cycle, rails } }: OmegaState): void {
   const n = cycle.matter.n;
   const { squares: a } = CROWD;
   const b = Math.round((a * H) / W);
+  const { matterX, matterY, matterIn } = rails;
   const many = new Uint16Array(a * b);
-  const at = (i: number): [number, number] => [Math.min(a - 1, Math.floor(rails.matterX[i] * a)), Math.min(b - 1, Math.floor(rails.matterY[i] * a))];
-  for (let i = 0; i < n; i += 1) if (rails.matterIn[i] !== 1) {
-    const [x, y] = at(i);
-    many[y * a + x] += 1;
+  const cell = (i: number): number => Math.min(b - 1, (matterY[i] * a) | 0) * a + Math.min(a - 1, (matterX[i] * a) | 0);
+  for (let i = 0; i < n; i += 1) if (matterIn[i] !== 1) many[cell(i)] += 1;
+  // (How crowded each square is with those about it, once a square.)
+  const full = new Float32Array(a * b);
+  for (let y = 0, o = 0; y < b; y += 1) for (let x = 0; x < a; x += 1, o += 1) {
+    let sum = 0;
+    for (let v = b - 1; v <= b + 1; v += 1) for (let u = a - 1; u <= a + 1; u += 1) sum += many[((y + v) % b) * a + ((x + u) % a)];
+    full[o] = CROWD.lone + (1 - CROWD.lone) * ease((sum - CROWD.few) / (CROWD.many - CROWD.few));
   }
   const first = sheet.crowd.length !== n;
   if (first) sheet.crowd = new Float32Array(n);
+  const { crowd } = sheet;
   for (let i = 0; i < n; i += 1) {
-    const [x, y] = at(i);
-    let sum = 0;
-    for (let v = -1; v <= 1; v += 1) for (let u = -1; u <= 1; u += 1) sum += many[((y + v + b) % b) * a + ((x + u + a) % a)];
-    const off = Math.min(rails.matterX[i], W - rails.matterX[i], rails.matterY[i], H - rails.matterY[i]);
-    const to = (CROWD.lone + (1 - CROWD.lone) * ease((sum - CROWD.few) / (CROWD.many - CROWD.few))) * (CROWD.rim + (1 - CROWD.rim) * ease(off / CROWD.edge));
-    sheet.crowd[i] = first ? to : sheet.crowd[i] + (to - sheet.crowd[i]) * 0.1;
+    const x = matterX[i];
+    const y = matterY[i];
+    const off = Math.min(x, W - x, y, H - y) / CROWD.edge;
+    const rim = off >= 1 ? 1 : CROWD.rim + (1 - CROWD.rim) * off * off * (3 - 2 * off);
+    const to = full[cell(i)] * rim;
+    crowd[i] = first ? to : crowd[i] + (to - crowd[i]) * 0.1;
   }
 }
 /** Far out the chart is not drawn: a twelfth of the galaxies a picture have their ink afresh. */
@@ -126,23 +132,33 @@ export function inkSome(sheet: Sheet, state: OmegaState): void {
   if (sheet.part === 0) crowdAt(sheet, state);
 }
 
-/** The rest of the chart laid into the picture, lying in the map's plane, as much of it as is there still. (The map goes round: past the window's edge it is itself again, less and less of it.) */
-export function layDust(sheet: Sheet, pixels: Uint32Array, chart: Chart, stand: Stand, k: number, w: number, h: number, ground: number): void {
+/** The rest of the chart laid into the picture, lying in the map's plane, as much of it as is there still. (The map goes round: past the window's edge it is itself again, less and less of it.) `ground`: what the chart's own hollows are; `hollow`: the web's. */
+export function layDust(sheet: Sheet, pixels: Uint32Array, chart: Chart, stand: Stand, k: number, w: number, h: number, ground: number, hollow: number): void {
   const much = dustAt(k);
   if (much <= 0 || sheet.w !== w || sheet.h !== h) return;
   const { right, down, ahead, lens } = eyeOf(stand, w, h);
   const step = lens / (w / 2);
-  const { bare } = sheet;
+  // (As whole numbers with a sign: a colour is one of 32 bits, and those a browser reckons with quickly have 31 and a sign.)
+  const bare = new Int32Array(sheet.bare.buffer);
+  const on = new Int32Array(pixels.buffer, pixels.byteOffset, pixels.length);
+  const floor = ground | 0;
   const wide = W * chart.per;
   const high = H * chart.per;
   // (So softly it ends past the window it was seen in: not at all at first.)
   const soft = 0.08 * chart.per;
   const full = Math.round(much * 256);
   const put = (i: number, its: number, s: number): void => {
-    const was = pixels[i];
+    const was = on[i];
     const g = 256 - s;
-    pixels[i] = (0xff000000 | ((((its & 0xff00ff) * s + (was & 0xff00ff) * g) >>> 8) & 0xff00ff) | ((((its & 0xff00) * s + (was & 0xff00) * g) >>> 8) & 0xff00)) >>> 0;
+    on[i] = 0xff000000 | ((((its & 0xff00ff) * s + (was & 0xff00ff) * g) >>> 8) & 0xff00ff) | ((((its & 0xff00) * s + (was & 0xff00) * g) >>> 8) & 0xff00);
   };
+  // (Most of it is hollow on hollow: that is the same every time.)
+  const empty = hollow | 0;
+  const first = on[0];
+  on[0] = empty;
+  put(0, floor, full);
+  const both = on[0];
+  on[0] = first;
   /** Where a place past the window's edge is in it again, or -1; and how far past it lies. */
   const again = (a: number, size: number, span: number): number => {
     const v = Math.floor(a < 0 ? a + span : a >= size ? a - span : a);
@@ -172,7 +188,9 @@ export function layDust(sheet: Sheet, pixels: Uint32Array, chart: Chart, stand: 
         if (cols[x] < 0) continue;
         const past = pasts[x] > down1 ? pasts[x] : down1;
         if (past >= soft) continue;
-        put(i, bare[row + cols[x]] || ground, past === 0 ? full : (full * (1 - past / soft)) | 0);
+        const its = bare[row + cols[x]] || floor;
+        if (past === 0 && its === floor && on[i] === empty) on[i] = both;
+        else put(i, its, past === 0 ? full : (full * (1 - past / soft)) | 0);
       }
     }
     return;
@@ -189,7 +207,7 @@ export function layDust(sheet: Sheet, pixels: Uint32Array, chart: Chart, stand: 
       const past = Math.max(-a, a - w + 1, -b, b - h + 1, 0);
       if (past >= soft) continue;
       const [p, q] = [again(a, w, wide), again(b, h, high)];
-      if (p >= 0 && q >= 0) put(i, bare[q * w + p] || ground, (full * (1 - past / soft)) | 0);
+      if (p >= 0 && q >= 0) put(i, bare[q * w + p] || floor, (full * (1 - past / soft)) | 0);
     }
   }
 }
@@ -251,7 +269,8 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
     if (much <= 0) continue;
     const x = matterX[i];
     const y = matterY[i];
-    if (again) for (let b = -1; b <= 1; b += 1) {
+    // (Most of them stand in no other place of the window.)
+    if (again && (x - W >= x0 || x + W <= x1 || y - H >= y0 || y + H <= y1)) for (let b = -1; b <= 1; b += 1) {
       const py = y + b * H;
       if (py < y0 || py > y1) continue;
       for (let a = -1; a <= 1; a += 1) {

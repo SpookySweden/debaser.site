@@ -24,6 +24,9 @@ export type Dots = { at: Float32Array; ink: Uint32Array; who: Int32Array; count:
 /** `net`: what was laid (four a cell, one cell more on every side): its third number says how much of what lies behind is hidden. */
 function dotted(pixels: Uint32Array, net: Float32Array | null, w: number, { at, ink, count }: Dots, veils: number): void {
   const veiled = net !== null && veils > 0;
+  // (As numbers with a sign: those a browser reckons with quickly.)
+  const on = new Int32Array(pixels.buffer, pixels.byteOffset, pixels.length);
+  const inks = new Int32Array(ink.buffer, ink.byteOffset, ink.length);
   for (let i = 0, o = 0; i < count; i += 1, o += 4) {
     const x = at[o] | 0;
     const y = at[o + 1] | 0;
@@ -33,16 +36,16 @@ function dotted(pixels: Uint32Array, net: Float32Array | null, w: number, { at, 
       const veil = (net as Float32Array)[((y + 1) * (w + 2) + x + 1) * 4 + 2];
       much *= 1 - veils * (veil < 1 ? veil : 1);
     }
-    const its = ink[i];
+    const its = inks[i];
     if (much >= 1) {
-      pixels[c] = its;
+      on[c] = its;
       continue;
     }
     // (In 256ths, two colours at a time.)
     const s = (much * 256 + 0.5) | 0;
     const g = 256 - s;
-    const was = pixels[c];
-    pixels[c] = (0xff000000 | ((((its & 0xff00ff) * s + (was & 0xff00ff) * g + 0x800080) >>> 8) & 0xff00ff) | ((((its & 0xff00) * s + (was & 0xff00) * g + 0x8000) >>> 8) & 0xff00)) >>> 0;
+    const was = on[c];
+    on[c] = 0xff000000 | ((((its & 0xff00ff) * s + (was & 0xff00ff) * g + 0x800080) >>> 8) & 0xff00ff) | ((((its & 0xff00) * s + (was & 0xff00) * g + 0x8000) >>> 8) & 0xff00);
   }
 }
 
