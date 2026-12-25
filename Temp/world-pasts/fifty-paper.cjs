@@ -4,5 +4,5 @@ const [from, out, part = '0', parts = '1'] = process.argv.slice(2); fs.mkdirSync
 // (fly's sun: 0.74 high over the place, to the left and a little behind.)
 const flat = Math.sqrt(1 - 0.74 * 0.74); const sun = unit(g.map((v, i) => v * 0.74 + (-right[i] * 0.8 - t[i] * 0.6) * flat));
 (async () => { for (let n = +part; n < 50; n += +parts) { const name = `w${String(n).padStart(2, '0')}`; const j = JSON.parse(fs.readFileSync(path.join(from, `${name}.json`))); fs.copyFileSync(path.join(from, `${name}.json`), path.join(out, `${name}.json`)); const w = worldOf(L, j.id);
-  if (!w.past) { fs.copyFileSync(path.join(from, `${name}.png`), path.join(out, `${name}.png`)); continue; }
+  if (!w.past || w.past.iron) { fs.copyFileSync(path.join(from, `${name}.png`), path.join(out, `${name}.png`)); continue; }
   const px = ball(L, w, { g, sun, S, away: 1.75, fill: 0.766, up: t }); for (let i = 0; i < px.length; i += 3) if (px[i] + px[i + 1] + px[i + 2] <= 27) px[i] = px[i + 1] = px[i + 2] = 0; await sharp(px, { raw: { width: S, height: S, channels: 3 } }).png().toFile(path.join(out, `${name}.png`)); console.log(n, j.id, w.past.list.filter((e) => e.what !== 'basin' && e.what !== 'scarp').map((e) => e.what).join(' ')); } })();
