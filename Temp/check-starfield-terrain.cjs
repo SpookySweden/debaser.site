@@ -3028,7 +3028,7 @@ const MUTATIONS = [
   { name: "the bend left out of the dunes' slope", file: 'dunes.js', from: /const px = F \* \(-z \/ rr\) \+ TAU \* exports\.DUNE_WARP \* bx;/, to: 'const px = F * (-z / rr);', red: ['SLOPE'] },
   // T4b: each kind's air (the table ignored; globe.ts not passing the kind on).
   { name: "each kind's air ignored (all Earth-like)", file: 'atmosphere.js', from: /const own = kind === undefined \? undefined : exports\.KIND_AIR\[kind\];/, to: 'const own = undefined;', red: ['KINDAIR'] },
-  { name: "the globe's air made without the world's kind", file: 'globe.js', from: /v\.airHeight, w\.first === undefined \? w\.kind : undefined, \(0, by_cause_1\.airOfWorld\)\(w\)\);/, to: 'v.airHeight);', red: ['KINDAIR'] },
+  { name: "the globe's air made without the world's kind", file: 'globe.js', from: /v\.airHeight, w\.first === undefined \? w\.kind : \(0, by_cause_1\.airOfWorld\)\(w\)\);/, to: 'v.airHeight);', red: ['KINDAIR'] },
   // T4b: valley fog (no surroundings; all day; glowing in the dark; from orbit; a step).
   { name: 'the fog read from its own tile (no surroundings: no valleys)', file: 'globe.js', from: /for \(let n = 0; n < exports\.FOG_UP && c\.parent !== null; n \+= 1\)\s*c = c\.parent;/, to: '', red: ['FOG'] },
   { name: 'fog all day (FOG_NOON past the zenith)', file: 'globe.js', from: /exports\.FOG_NOON = 0\.5;/, to: 'exports.FOG_NOON = 2;', red: ['FOG'] },

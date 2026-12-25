@@ -602,7 +602,7 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
               ? nightPal[b]
               : mix(mix(black, pal[b * TONES + n], 0.32 + 0.21 * n), starBlue, 0.26);
   }
-  const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.first === undefined ? w.kind : undefined, airOfWorld(w));
+  const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.first === undefined ? w.kind : airOfWorld(w));
   if (seen === undefined) {
     const ready = ts.made?.get(w.key);
     ts.made?.delete(w.key);

@@ -62,7 +62,9 @@ export const KIND_AIR: Partial<Record<WorldKind, { day: [string, string, number]
  * A planet's air: `thick` 0 to 1 (World.thick), `height` its shell in radii (sim's airOf), from the palette's dyes, the
  * world's own colour and its sun's, and (T4b) the kind of world it is; or (CLIMATE FIRST) what is in its air besides, each by its share (`by-cause.ts` `airOfWorld`).
  */
-export function makeAir(palette: Palette, world: number, sun: number, thick: number, height: number, kind?: WorldKind, besides: readonly (readonly [WorldKind, number])[] = []): Air {
+export function makeAir(palette: Palette, world: number, sun: number, thick: number, height: number, of?: WorldKind | readonly (readonly [WorldKind, number])[]): Air {
+  const kind = typeof of === 'string' ? of : undefined;
+  const besides = typeof of === 'object' ? of : [];
   const dye = (name: string) => palette[name] ?? 0;
   const own = kind === undefined ? undefined : KIND_AIR[kind];
   const day = own?.day ?? ['royal-blue', 'light-blue', 0.55];
