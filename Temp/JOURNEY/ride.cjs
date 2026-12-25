@@ -101,7 +101,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   }
 `],
   ['cyclical/dive.ts', "import { SEEING, seeThrough } from '../seeing/looking';\n", "import { SEEING, seeThrough } from '../seeing/looking';\nimport { underWaits as probeWaits } from './under-door';\n"],
-  ['starfieldplus/draw-behind.ts', "import { hearthNow } from './hearth-live';\n", "import { hearthNow } from './hearth-live';\nimport { bodiesOf as probeBodies } from './layers';\nimport { worldBasics as probeBasics } from './terrain/planet';\nimport { terrainAway as probeAway } from './step-ground';\n"],
+  ['starfieldplus/draw-behind.ts', "import { amongShare, drawAmong, hearthNow } from './hearth-live';\n", "import { amongShare, drawAmong, hearthNow } from './hearth-live';\nimport { bodiesOf as probeBodies } from './layers';\nimport { worldBasics as probeBasics } from './terrain/planet';\nimport { terrainAway as probeAway } from './step-ground';\n"],
   ['starfieldplus/draw-behind.ts', "  // GRAND (`./grand.ts`): OMEGA's giant hole bends the whole sky", `  {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const G = globalThis as any;
