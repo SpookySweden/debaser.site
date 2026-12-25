@@ -228,7 +228,11 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
       if (far !== null && river[k] === 0 && free[k] === 1) {
         let d = 0;
         while (d < 7 && step[d] !== t - k) d += 1;
-        const most = h[t] + steep * (holds === null ? 1 : holds[k]) * far[d];
+        let most = h[t] + steep * (holds === null ? 1 : holds[k]) * far[d];
+        if (ARRIVES.banks) for (let e = 0; e < 8; e += 1) {
+          const b = k + step[e];
+          if (b >= 0 && b < cells && (river[b] === 1 || river[b] === 2) && line[b] > most) most = line[b];
+        }
         if (h[k] > most) h[k] = most;
       }
       if (h[k] < h[t] && (all || river[k] !== 0) && (free[k] === 1 || river[k] === 1 || river[k] === 2)) h[k] = h[t];
