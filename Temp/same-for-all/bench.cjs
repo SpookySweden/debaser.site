@@ -21,8 +21,9 @@ const realDate = Date.now;
 const realRandom = Math.random;
 
 /** The scope a worker has, on our clocks. Put on for as long as a visitor runs. */
-function worker() {
-  globalThis.WorkerGlobalScope = function WorkerGlobalScope() {};
+function worker(listed) {
+  if (listed) delete globalThis.WorkerGlobalScope;
+  else globalThis.WorkerGlobalScope = function WorkerGlobalScope() {};
   Object.defineProperty(performance, 'now', { configurable: true, value: () => VT.now - VT.born + (VT.extra += VT.tick) });
   Date.now = () => VT.now;
 }
@@ -60,9 +61,9 @@ function pictures(t, before, fps) {
 /**
  * `hidden`: [from, to] seconds before `t` in which the page is hidden (nothing drawn, no step). `far`: before this many seconds before `t` only `farFps` pictures a
  * second are drawn (a long wait made short; proved to end the same as the whole one). `plants`: kit.cjs's. `set(L)`: switches, before it opens. `go(me)`: called at
- * each picture (acts). `keep`: pictures (ms before `t`) to keep besides the last.
+ * each picture (acts). `list`: the hour's list of meetings is there from the first picture (a page makes it in bites, some nine seconds). `keep`: pictures (ms before `t`) to keep besides the last.
  */
-function come({ t, before = 60, fps = 60, minutes = 10, w = 600, h = 323, detail = 'high', values = {}, hidden = null, far = Infinity, farFps = 6, seed = 1, tick = 0.02, plants = [], root = ROOT, set = () => {}, go = () => {}, keep = [], hand = null }) {
+function come({ t, before = 60, fps = 60, minutes = 10, w = 600, h = 323, detail = 'high', values = {}, hidden = null, far = Infinity, farFps = 6, seed = 1, tick = 0.02, plants = [], root = ROOT, set = () => {}, go = () => {}, keep = [], list: listed = false }) {
   const L = loader(root, plants);
   VT.queue = []; VT.extra = 0; VT.tick = tick;
   globalThis.setTimeout = (fn, ms = 0) => { VT.queue.push({ at: VT.now + ms, fn }); return VT.queue.length; };
@@ -75,7 +76,7 @@ function come({ t, before = 60, fps = 60, minutes = 10, w = 600, h = 323, detail
   const last = pictures(t, near, fps);
   list.push(...last.out);
   VT.now = VT.born = list.length > 0 ? list[0].at - STEP : t;
-  worker();
+  worker(listed);
   try {
     const E = L('engine.ts');
     const S = L('cyclical/sim.ts');

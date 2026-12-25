@@ -132,8 +132,10 @@ function* fieldThen(kept: Fields, field: Field, bucket: number, cycle: Cycle): G
   yield* makeField(field, bucket, cycle, dots, work);
 }
 
-/** Said by `fieldOf` for the picture being drawn. */
+/** Said by `fieldOf` for the picture being drawn: whether the page slept until it, and how many bites of the work to come it has: two where few pictures are left till it is due (30 a second, in the shortest cycle). */
 let slept = false;
+let bites = 1;
+const FEW = 30;
 /** Everybody's own time, slow enough that each field and set is ready for its moment (the shortest cycle's is 1.5 seconds): what a page that slept missed can be made up. */
 const follows = (view: Partial<DarkView>): boolean => view.shared === true && (view.lasts ?? 0) >= 1400 * MOMENTS;
 
@@ -149,9 +151,10 @@ export function fieldOf(cycle: Cycle & HolePlaces, rails: RailState, view: Parti
     const alone = { ...cycle, matter: { ...cycle.matter, n: 0 } };
     FIELDS.set(cycle, (kept = { at: NaN, tick: NaN, shown: newField(), ahead: [], spare: [newField(), newField(), newField()], target: null, making: null, work: [0, 1, 2, 3].map(() => new Float32Array(SIZE)), alone, dots: newState(alone) }));
   }
-  slept = false;
+  [slept, bites] = [false, 1];
   if (kept.at === f) return kept.shown;
   slept = follows(view) && (f - kept.at) * MOMENTS > 0.5 && (view.tick ?? Infinity) - kept.tick <= 3;
+  bites = follows(view) && (bucket + 1) / MOMENTS - f < FEW * (f - kept.at) ? 2 : 1;
   Object.assign(kept, { at: f, tick: view.tick ?? NaN });
   const whole = (n: number): Field => {
     const field = kept.spare.pop() ?? newField();
@@ -532,7 +535,7 @@ function drawWeb(pixels: Uint32Array, w: number, h: number, view: DarkView, cycl
   Object.assign(own, { light, ringed });
   // (The threads to come are worked on before any show, so that no picture has to wait for them. A picture works on them or on the field, not on both.)
   const busy = readyThreads(own.threads, view, cycle, field, rails.f, gentleFrom(cycle.n) ? FINER : 1);
-  if (!busy || rails.f * MOMENTS - field.bucket > 0.5) workOnField(cycle, rails.f);
+  if (!busy || rails.f * MOMENTS - field.bucket > 0.5) for (let n = 0; n < bites; n += 1) workOnField(cycle, rails.f);
   if (Math.max(light, ringed) <= LEAST) return;
   const inks = inksOf(palette, ground, HOW.light);
   if (mark.length !== w * h) mark = new Uint8Array(w * h);
@@ -1332,7 +1335,7 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
     if (from !== null) own.making = nextThreads(own, own.next, own.shown, from, ...gridFor(view, f, from.bucket), finer);
   }
   if (own.making === null) return false;
-  if (own.making.next().done === true) Object.assign(own, { making: null, ready: f });
+  for (let n = 0; n < bites && own.making !== null; n += 1) if (own.making.next().done === true) Object.assign(own, { making: null, ready: f });
   return true;
 }
 

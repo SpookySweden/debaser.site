@@ -78,12 +78,15 @@ const CACHE = new WeakMap<object, Map<number, Cached>>();
 const BUCKET = WINDOW / 5;
 
 /**
- * What hole `k` is doing at universe time `t` (the cycle at share `f`). At most one scan of the cycle's dots a hole a bucket, and only for a
+ * What hole `k` is doing at universe time `now` (the cycle at share `f`). At most one scan of the cycle's dots a hole a bucket, and only for a
  * hole that took something (a quiet one costs two searches).
  */
-export function holeLookOf(cycle: Cycle, k: number, t: number, f: number): HoleLook {
+export function holeLookOf(cycle: Cycle, k: number, now: number, f: number): HoleLook {
   // (From its joining on, once the edge has reached it, a hole is quiet.)
   if (f >= STILL_FROM || f < LIT_FROM || f >= cycle.joins[k]) return QUIET_LOOK;
+  // SAME FOR ALL: as its bucket began, not as whoever looks came in the middle of it.
+  const bucket = Math.floor(now / BUCKET);
+  const t = bucket * BUCKET;
   const list = cycle.feeds[k];
   const upTo = lowerBound(list, t);
   const from = lowerBound(list, t - WINDOW);
@@ -91,7 +94,6 @@ export function holeLookOf(cycle: Cycle, k: number, t: number, f: number): HoleL
   if (taken <= 0) return QUIET_LOOK;
   let cache = CACHE.get(cycle);
   if (cache === undefined) CACHE.set(cycle, (cache = new Map()));
-  const bucket = Math.floor(t / BUCKET);
   const hit = cache.get(k);
   if (hit !== undefined && hit.key === bucket) return hit.look;
   const lo = t - WINDOW;

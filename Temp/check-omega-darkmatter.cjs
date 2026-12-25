@@ -318,6 +318,11 @@ D.OPENING.late = Infinity; // The opening is made at once here, but where its ow
       rails.gooX[i] = ((i % 256) + 0.5) / 256;
       rails.gooY[i] = ((Math.floor(i / 256) % 128) + 0.5) / 256;
     }
+    // (SAME FOR ALL: the field is worked out from the cycle itself, for a moment of its own: so there too each grain stands in its square and stays.)
+    const none = () => new Float32Array(cycle.goo.n);
+    cycle.goo = { ...cycle.goo, qx: rails.gooX, qy: rails.gooY, px: none(), py: none(), ex: none(), ey: none(), d1: none().fill(9), d2: none().fill(9), slide: none() };
+    cycle.gooSwallow = none().fill(9);
+    cycle.takes = [];
     const pixels = new Uint32Array(w * h);
     // Every vault put off the screen, so that none of them bends it.
     cycle.holes = [];
