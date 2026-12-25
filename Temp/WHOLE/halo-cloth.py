@@ -17,7 +17,8 @@ seeds, inside = [], 0.
 for (p, v, hot, n), share in zip(planes, face):
     Q = ((p-mid.astype('f4'))*ONE); r = np.linalg.norm(Q, axis=-1); cold = 1/(1+(hot/H0)**1.5); there = share*S.rim(r.shape); goes = 1-ease((r-450)/600); one = (gap*ONE)**2; inside += float((there*cold*goes*(r < 1050)).sum())*one
     cam = np.stack([Q@right, -(Q@down), Q@ahead], -1).astype('f4'); parts.append((cam, v, hot, there, cold, goes)); a, b, c = p[:-1, :-1], p[:-1, 1:], p[1:, :-1]; thick = np.zeros(r.shape, 'f4'); thick[:-1, :-1] = gap**2/(np.linalg.norm(np.cross(b-a, c-a), axis=-1)+gap**2/400)
-    pick = (r > 850) & (r < 1350) & (cold > .5) & (thick > 3); w = (there*thick**.5)[pick]; U = Q[pick]/r[pick][:, None]; vv = v[pick]; vt = vv-(vv*U).sum(1)[:, None]*U
+    pick = (r > 850) & (r < 1350) & (cold > .5) & (thick > 3); w = (there*np.minimum(thick, 60)**.5)[pick]; U = Q[pick]/r[pick][:, None]; vv = v[pick]; vt = vv-(vv*U).sum(1)[:, None]*U
+    if len(w): b = np.floor((U+1)*14).astype(int); b = b[:, 0]*900+b[:, 1]*30+b[:, 2]; _, b, n_ = np.unique(b, return_inverse=True, return_counts=True); w = w/np.bincount(b.ravel(), w)[b.ravel()]**.6      # (no one side alone: a wall that happens to lie there is one stream among others)
     if len(w): k = rng.choice(len(w), size=min(len(w), int(40000*share)+1), p=w/w.sum()); vt = vt[k]*(.22/np.median(np.linalg.norm(vt, axis=1))); vt *= np.minimum(1, .5/np.linalg.norm(vt, axis=1))[:, None]; g = (vt-.55*U[k]); seeds.append(np.concatenate([cam[pick][k], np.stack([g@right, -(g@down), g@ahead], -1)], 1))
 seeds = np.concatenate(seeds).astype('f4'); seeds.tofile(f'{OUT}/seeds.f32'); json.dump(dict(inside=inside, seeds=len(seeds), h0=H0), open(f'{OUT}/meta.json', 'w')); say(f'{len(seeds)} beginnings of streams, {inside:.3g} of matter goes on in them')
 CW, CH, B = 384, 216, 2; w, h = CW*B, CH*B
