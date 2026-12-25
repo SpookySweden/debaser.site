@@ -21,7 +21,7 @@ export const sizeAt = (depth: number): number => wideOf(depth) / (2 * LENS);
 
 export type Near = { /** Those there, coarse before fine. `age`: 0 to 1, how far it has come; `goes`: another has taken its place. */ patches: { patch: Patch; shown: Shown; drawn: Drawn; age: number; /** The same for its galaxies, which take longer. */ shine: number; goes: boolean; /** How much of it, and of its galaxies, there was when another took its place: from there it goes, and never comes again. */ left: number; dims: number }[]; /** Those to come when their minute does: each goes on where one that is there ends. */ next: Patch[]; /** The page's own galaxies: which they are, and which of them a patch has now. */ names: Map<number, number>; hers: Uint8Array; /** The light they were last shown with. */ lit: Float32Array; /** How much of it the eye let through (`GALAXY.eases`). */ dimmer: number; /** Some of them are still coming up. */ rising: boolean; rest: Resting };
 /** What is known of the pictures made of the cloth: the view last painted, those made (each lies over the one before it), whether one is awaited, and the steps since anything was asked. */
-type Made = { lit: Float32Array; far: Float32Array; patch: Patch; stand: Stand; runs: number; w: number; h: number; lens: number; much: number; fine: number; /** Of the same view as the last, only later or finer: it may come slowly. */ slow: boolean };
+type Made = { lit: Float32Array; far: Float32Array; patch: Patch; stand: Stand; runs: number; w: number; h: number; lens: number; much: number; fine: number; /** The first, which takes over from the web itself, or one of the same view as the last, only later or finer: it may come slowly. */ slow: boolean };
 type Resting = { last: Stand | null; made: Made[]; waits: boolean; since: number; /** How many pictures the helper takes for one, and how the view goes from picture to picture: what one looks at (3), turn, tip, size (on the logarithm). */ took: number; goings: number[]; /** How far the first of them has come: it takes over from the web itself. */ come: number; /** Something still goes over: the next picture is wanted at once. */ goes: boolean };
 export const newNear = (seats: Seats | null = null): Near => ({ patches: [], next: [], names: new Map(seats === null ? [] : [...seats.name].map((name, i): [number, number] => [name, i]).filter(([name]) => name >= 0)), hers: new Uint8Array(seats?.name.length ?? 0), lit: new Float32Array(seats?.name.length ?? 0), dimmer: 1, rising: false, rest: { last: null, made: [], waits: false, since: 0, took: 30, goings: [0, 0, 0, 0, 0, 0], come: 0, goes: false } });
 const NONE = new Float32Array(0);
@@ -214,9 +214,11 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
   rest.last = stand;
   rest.since += 1;
   // (Each comes in over those under it; what lies under a whole one is let go, and what is too far from what one sees now goes.)
-  rest.made.forEach((it) => (it.much = Math.min(1, it.much + 1 / (it.slow ? NEAR.ripens : NEAR.follows))));
-  const top = rest.made.reduce((at, it, i) => (it.much >= 1 ? i : at), 0);
-  rest.made = rest.made.slice(top).filter((it) => !far(it.stand, stand, w, h));
+  // (One is let go only when a later one that is all there covers the window; one of no more use thins away.)
+  for (const it of rest.made) it.much = Math.max(0, Math.min(1, it.much + (far(it.stand, stand, w, h) ? -1 / NEAR.follows : 1 / (it.slow ? NEAR.ripens : NEAR.follows))));
+  const covers = rest.made.reduce((at, it, i) => (it.much >= 1 && carriedTo(it, stand, w, h, minute).whole ? i : at), 0);
+  rest.made = rest.made.slice(covers).filter((it) => it.much > 0);
+  while (rest.made.length > 5) rest.made.shift();
   const newest = rest.made.at(-1);
   rest.come = Math.max(newest === undefined ? 0 : ease(newest.much), rest.made.length > 1 ? 1 : 0, shows === null ? 0 : rest.come - 0.02);
   // (Asked for where the view will be when it is there: half of what it goes in that time and half again on.)
@@ -244,22 +246,23 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
       const now = rest.last;
       if (made === null || now === null) return;
       const under = rest.made.at(-1);
-      const it: Made = { ...made, patch, stand: to, runs, w: w1, h: h1, lens, much: 0, fine, slow: under !== undefined && apart(under.stand, to, w, h) < 0.02 && under.patch === patch };
+      const it: Made = { ...made, patch, stand: to, runs, w: w1, h: h1, lens, much: 1e-6, fine, slow: under === undefined || (apart(under.stand, to, w, h) < 0.02 && under.patch === patch) };
       if (!far(to, now, w, h)) rest.made.push(it);
     });
   }
   rest.goes = rest.made.some((it) => it.much < 1);
-  return rest.made.map((it) => {
-    const drift = DRIFTS.get(it.patch) ?? driftOf(it.patch);
-    const by = foundIn(it, stand, w, h, drift.map((v) => v * (runsAt(it.patch, minute) - it.runs)) as unknown as V3);
-    // (It hides all points, if every corner lies in it.)
-    const whole = [[0, 0], [w, 0], [0, h], [w, h]].every(([x, y]) => {
-      const [d, r, s] = [0, 3, 6].map((i) => by[i] * x + by[i + 1] * y + by[i + 2]);
-      const far = by[13] - by[11];
-      return Math.abs(((by[9] + (far * r) / d) * by[12]) / by[13]) < it.w / 2 - 22 && Math.abs(((by[10] + (far * s) / d) * by[12]) / by[13]) < it.h / 2 - 12;
-    });
-    return { lit: it.lit, far: it.far, w: it.w, h: it.h, much: ease(it.much), by, whole };
+  return rest.made.map((it) => ({ lit: it.lit, far: it.far, w: it.w, h: it.h, much: ease(it.much), ...carriedTo(it, stand, w, h, minute) }));
+}
+/** How a picture is found again from where one stands now, and whether it covers all of the window. */
+function carriedTo(it: Made, stand: Stand, w: number, h: number, minute: number): { by: number[]; whole: boolean } {
+  const drift = DRIFTS.get(it.patch) ?? driftOf(it.patch);
+  const by = foundIn(it, stand, w, h, drift.map((v) => v * (runsAt(it.patch, minute) - it.runs)) as unknown as V3);
+  const whole = [[0, 0], [w, 0], [0, h], [w, h]].every(([x, y]) => {
+    const [d, r, s] = [0, 3, 6].map((i) => by[i] * x + by[i + 1] * y + by[i + 2]);
+    const off = by[13] - by[11];
+    return Math.abs(((by[9] + (off * r) / d) * by[12]) / by[13]) < it.w / 2 - 22 && Math.abs(((by[10] + (off * s) / d) * by[12]) / by[13]) < it.h / 2 - 12;
   });
+  return { by, whole };
 }
 /** In a patch: the layer about what one looks at, `LAYER.half` of the picture's width before it and behind. */
 const lookIn = (s: Stand, w: number, h: number): Look => {

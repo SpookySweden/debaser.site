@@ -13,7 +13,7 @@ import { ease, LATTICES, MIDDLE, SIDE, sizeOf, type Lattice, type Ripples } from
 /** Of the way past its thread a dot still goes: a knot has a body. From far; and in the room, which is the block's own lattice (it hands over to the coarser one at its faces, so nothing steps). */
 export const KEEP = { far: 0.12, room: 0.2 };
 /** How much farther this web gathers than the gentle map does: in three directions the cloth would else fold only once in most places, and there would be walls where the eye wants threads. One number for all three lattices: the whole is one web and one law. */
-export const GROW = 2;
+export const GROW = 1;
 /** How far places have moved at a minute: the gentle map's own law (`movesAt` in `rails.ts`), `GROW` times; for every cycle, those before `GENTLE_FROM` too. */
 export const movesAt = (minute: number): number => GROW * GENTLE.share * (GENTLE.open + (1 - GENTLE.open) * growthAt(minute / 60));
 

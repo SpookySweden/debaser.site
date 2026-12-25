@@ -29,57 +29,38 @@ export function toldOf({ right, down, ahead, lens, size, w, h, depth }: View, { 
   // (Even matter in the layer weighs 1 in a cell: the layer's falling off to its ends leaves three quarters of it.)
   return Float32Array.from([...at, ...right, ...down, ...ahead, focal, size * 0.1, size - LAYER.half * width, 1 / (2 * LAYER.half * width), (mass * focal * focal) / (1.5 * LAYER.half * width), shine > 0 ? mass / (gap * gap * gap) : 0, shine, w / 2, h / 2, ...middle, ball]);
 }
+/**
+ * THE DOOR: how a cloth is drawn, behind one name (`docs/lanes/web-fidelity/DOOR.md`). `lay` adds a cloth, as it is seen, to four numbers a cell (`lit`: matter, even matter in the layer being 1; heat times matter; its galaxies' light; that times their dice) and to `far` (how deep in the layer, 0 to 1, times matter).
+ * `make`, if there is one, is asked once when a cloth comes, and what it hands back is given to every `lay` of that cloth: whatever is dear and the same from every side belongs there.
+ */
+export type Seen = { room: Room; /** The net, in the kernel. */ net: number; cloth: Cloth; made: unknown; piece: Piece; view: View; lit: number; far: number };
+export type Weaver = { make?: (cloth: Cloth, room: Room, net: number) => unknown; lay: (seen: Seen) => void };
+export const WEAVER: { now: Weaver } = { now: { lay: (seen) => layThick(seen) } };
 export type StillAsked = { /** The net, told once; a cloth, told once each by a number of its own, and which of them are still wanted. */ net?: Net; cloth?: { id: number; its: Cloth }; live?: readonly number[]; view?: View; /** The cloths in it, the finest first: where it ends the coarser goes on. */ pieces?: readonly Piece[] };
 export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: Float32Array; ms: number } | null {
   let room: Room | null = null;
   let net = 0;
-  const cloths = new Map<number, Cloth>();
+  const cloths = new Map<number, { its: Cloth; made: unknown }>();
   return ({ net: told, cloth, live, view, pieces = [] }) => {
     room ??= newRoom(1024);
     if (told !== undefined) {
       net = room.take(told.at.byteLength);
       new Float32Array(room.memory.buffer, net, told.at.length).set(told.at);
     }
-    if (cloth !== undefined) cloths.set(cloth.id, cloth.its);
+    if (cloth !== undefined) cloths.set(cloth.id, { its: cloth.its, made: WEAVER.now.make?.(cloth.its, room, net) });
     if (live !== undefined) for (const id of cloths.keys()) if (!live.includes(id)) cloths.delete(id);
     if (view === undefined || net === 0 || !cloths.has(pieces[0]?.id ?? -1)) return null;
     const t0 = performance.now();
-    const { run, memory } = room;
+    const { memory } = room;
     const start = room.mark();
     const cells = view.w * view.h;
     const lit = room.take(cells * 16);
     const far = room.take(cells * 4);
     new Float32Array(memory.buffer, lit, cells * 4).fill(0);
     new Float32Array(memory.buffer, far, cells).fill(0);
-    const across = 2 * view.lens * view.size;
     for (const piece of pieces) {
       const its = cloths.get(piece.id);
-      if (its === undefined) continue;
-      const mark = room.mark();
-      const laid = laidOut(room, net, its, piece.width, piece.runs);
-      const e = room.take(112);
-      new Float32Array(memory.buffer, e, 25).set(toldOf(view, piece, its.d * its.r));
-      // How thick it lies about each piece: laid into squares, a 40th of the picture wide.
-      const side = 64;
-      const cell = (1.6 * across) / side;
-      const mesh = room.take(32);
-      new Int32Array(memory.buffer, mesh, 4).set([side, side, side, 0]);
-      new Float32Array(memory.buffer, mesh + 16, 4).set([...[0, 1, 2].map((c) => piece.at[c] + view.ahead[c] * view.size - (cell * side) / 2), 1 / cell]);
-      const thick = room.take(side * side * side * 4);
-      const cut = room.take(laid.parents);
-      const dots = room.take(its.dots.byteLength);
-      new Float32Array(memory.buffer, dots, its.dots.length).set(its.dots);
-      const fine = (its.d * its.r * LAYER.finest * view.fine) / across;
-      run.laid(mesh, dots, its.dots.length / 4, (its.d / cell) * (its.d / cell) * (its.d / cell), thick);
-      const most = LAYER.places * view.fine;
-      let by = fine;
-      for (let i = 0; i < 4; i += 1) {
-        const all = run.sought(laid.carrier, laid.q, laid.parents, e, view.w, view.h, mesh, thick, by, LAYER.less, LAYER.top, cut);
-        if (all <= most) break;
-        by *= 0.9 * Math.cbrt(most / all);
-      }
-      run.weft(laid.carrier, laid.q, cut, laid.parents, e, view.w, view.h, lit, far, LAYER.most, fine, LAYER.top);
-      room.back(mark);
+      if (its !== undefined) WEAVER.now.lay({ room, net, cloth: its.its, made: its.made, piece, view, lit, far });
     }
     const out = new Float32Array(memory.buffer, lit, cells * 4).slice();
     const deep = new Float32Array(memory.buffer, far, cells).slice();
@@ -87,4 +68,34 @@ export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: F
     room.back(start);
     return { lit: out, far: deep, ms: performance.now() - t0 };
   };
+}
+/** The cloth of a run itself, every piece between eight dots: what is drawn until another weaver takes its place. */
+function layThick({ room, net, cloth: its, piece, view, lit, far }: Seen): void {
+  const { run, memory } = room;
+  const across = 2 * view.lens * view.size;
+  const mark = room.mark();
+  const laid = laidOut(room, net, its, piece.width, piece.runs);
+  const e = room.take(112);
+  new Float32Array(memory.buffer, e, 25).set(toldOf(view, piece, its.d * its.r));
+  // How thick it lies about each piece: laid into squares, a 40th of the picture wide.
+  const side = 64;
+  const cell = (1.6 * across) / side;
+  const mesh = room.take(32);
+  new Int32Array(memory.buffer, mesh, 4).set([side, side, side, 0]);
+  new Float32Array(memory.buffer, mesh + 16, 4).set([...[0, 1, 2].map((c) => piece.at[c] + view.ahead[c] * view.size - (cell * side) / 2), 1 / cell]);
+  const thick = room.take(side * side * side * 4);
+  const cut = room.take(laid.parents);
+  const dots = room.take(its.dots.byteLength);
+  new Float32Array(memory.buffer, dots, its.dots.length).set(its.dots);
+  const fine = (its.d * its.r * LAYER.finest * view.fine) / across;
+  run.laid(mesh, dots, its.dots.length / 4, (its.d / cell) * (its.d / cell) * (its.d / cell), thick);
+  const most = LAYER.places * view.fine;
+  let by = fine;
+  for (let i = 0; i < 4; i += 1) {
+    const all = run.sought(laid.carrier, laid.q, laid.parents, e, view.w, view.h, mesh, thick, by, LAYER.less, LAYER.top, cut);
+    if (all <= most) break;
+    by *= 0.9 * Math.cbrt(most / all);
+  }
+  run.weft(laid.carrier, laid.q, cut, laid.parents, e, view.w, view.h, lit, far, LAYER.most, fine, LAYER.top);
+  room.back(mark);
 }
