@@ -1,10 +1,10 @@
 /*
  * A PICTURE KEPT IN DEPTHS, LAID (starfieldplus/nebula/kept.ts: `layDepth`, `stackRun`, `layBetween`), two and four cells at a time: the same sums in the same order, so the same cells to the last one as `kept.ts`
- * works out where there is no kernel. And soft gas looked through (starfieldplus/nebula/air.ts: `walk`, `layAir`), likewise. Whole numbers and + - x / and roots only.
+ * works out where there is no kernel. And soft gas looked through (starfieldplus/nebula/air.ts: `mixedAir`, `walk`, `layAir`), likewise. Whole numbers and + - x / and roots only.
  * Built by Temp/nebula-near/build-laying.sh into starfieldplus/nebula/laying-kernel.ts; read by starfieldplus/nebula/laying.ts.
  */
 #include <wasm_simd128.h>
-typedef double f64; typedef float f32; typedef unsigned u32; typedef unsigned short u16; typedef unsigned char u8; typedef signed char i8; typedef unsigned long long u64; typedef v128_t V;
+typedef double f64; typedef float f32; typedef unsigned u32; typedef unsigned short u16; typedef unsigned char u8; typedef signed char i8; typedef short i16; typedef unsigned long long u64; typedef v128_t V;
 #define EX(n) __attribute__((export_name(#n)))
 extern unsigned char __heap_base; static u32 top = 0;
 EX(room) void *room(u32 b) { if (!top) top = ((u32)&__heap_base + 15) & ~15u; u32 at = top; top += (b + 15) & ~15u; u32 have = __builtin_wasm_memory_size(0) << 16; if (top > have && __builtin_wasm_memory_grow(0, (top - have + 65535) >> 16) == (u32)-1) return 0; return (void *)at; }
@@ -264,15 +264,58 @@ static f64 expOf(f64 x) {
   f64 r = x - k * 0.6931471805599453; union { u64 u; f64 f; } two = { (u64)((int)k + 1023) << 52 };
   return (1 + r * (1 + r * (1.0 / 2 + r * (1.0 / 6 + r * (1.0 / 24 + r * (1.0 / 120 + r * (1.0 / 720 + r / 5040))))))) * two.f;
 }
-#define X2 wasm_f64x2_convert_low_u32x4
+#define X2 wasm_f64x2_convert_low_i32x4
 #define AD wasm_f64x2_add
+#define SU wasm_f64x2_sub
 #define MU wasm_f64x2_mul
+#define DI wasm_f64x2_div
+#define ALL wasm_f64x2_splat
 static inline V four(const u16 *p) { return wasm_u32x4_load16x4(p); }
 static inline V high(V v) { return wasm_i64x2_shuffle(v, v, 1, 1); }
-/* a line for every `gap` cells: what it gives and lets through (`walk`). `part` 16ths of the lines are the second air's */
+/* two airs as one (`mixedAir`), each number so much of the one's and so much of the other's (`F`: five and five) and its fraction dropped. In whole numbers of 32768ths, up to five of those too few and never too many: only where that could make another number of it are they the page's own sums */
+static void truly(const u16 *x, const u16 *y, u16 *to, int c, int many) { for (int k = 0; k < many; k++, c = c == HAS - 1 ? 0 : c + 1) to[k] = (u16)(int)(x[k] * F[c] + y[k] * F[HAS + c]); }
+static V trulyFour(V x, V y, const f64 *p, const f64 *q) {
+  const V a = AD(MU(X2(x), wasm_v128_load(p)), MU(X2(y), wasm_v128_load(q))), b = AD(MU(X2(high(x)), wasm_v128_load(p + 2)), MU(X2(high(y)), wasm_v128_load(q + 2)));
+  return wasm_i32x4_shuffle(wasm_i32x4_trunc_sat_f64x2_zero(a), wasm_i32x4_trunc_sat_f64x2_zero(b), 0, 1, 4, 5);
+}
+EX(blend) void blend(const u16 *x, const u16 *y, u16 *to, int knots) {
+  V lo[HAS], hi[HAS], lo2[HAS], hi2[HAS], add[HAS * 2]; f64 ps[HAS * 8], qs[HAS * 8]; const u64 firsts = 0x0842108421ull; const V mid = wasm_i16x8_splat(-32768), ends = wasm_i32x4_splat(32767), close = wasm_i32x4_splat(32761);
+  for (int k = 0; k < HAS * 8; k++) {
+    const f64 p = ps[k] = F[k % HAS], q = qs[k] = F[HAS + k % HAS]; const int p1 = (int)(p * 32768), q1 = (int)(q * 32768), p2 = (int)((p * 32768 - p1) * 32768), q2 = (int)((q * 32768 - q1) * 32768), at = (k & 3) * 2;
+    i16 *one = (i16 *)((k & 4 ? hi : lo) + (k >> 3)) + at, *two = (i16 *)((k & 4 ? hi2 : lo2) + (k >> 3)) + at; one[0] = p1; one[1] = q1; two[0] = p2; two[1] = q2; ((int *)add)[k] = 32768 * (p1 + q1) + p2 + q2;
+  }
+  int o = 0;
+  for (; o + 8 <= knots; o += 8, x += HAS * 8, y += HAS * 8, to += HAS * 8) {
+    u64 bare = 0; V a[HAS], b[HAS];
+    for (int k = 0; k < HAS; k++) { a[k] = wasm_v128_load(x + k * 8); b[k] = wasm_v128_load(y + k * 8); bare |= (u64)wasm_i16x8_bitmask(wasm_i16x8_eq(wasm_v128_or(a[k], b[k]), wasm_i16x8_splat(0))) << (k * 8); }
+    if (bare == 0xffffffffffull) { for (int k = 0; k < HAS; k++) wasm_v128_store(to + k * 8, wasm_i16x8_splat(0)); continue; }
+    for (int k = 0; k < HAS; k++) {
+      const V xs = wasm_v128_xor(a[k], mid), ys = wasm_v128_xor(b[k], mid), xl = wasm_i16x8_shuffle(xs, ys, 0, 8, 1, 9, 2, 10, 3, 11), xh = wasm_i16x8_shuffle(xs, ys, 4, 12, 5, 13, 6, 14, 7, 15);
+      const V l = wasm_i32x4_add(wasm_i32x4_add(wasm_i32x4_dot_i16x8(xl, lo[k]), add[k * 2]), wasm_i32x4_shr(wasm_i32x4_dot_i16x8(xl, lo2[k]), 15)), h = wasm_i32x4_add(wasm_i32x4_add(wasm_i32x4_dot_i16x8(xh, hi[k]), add[k * 2 + 1]), wasm_i32x4_shr(wasm_i32x4_dot_i16x8(xh, hi2[k]), 15));
+      V is = wasm_u16x8_narrow_i32x4(wasm_i32x4_shr(l, 15), wasm_i32x4_shr(h, 15));
+      if (wasm_v128_any_true(wasm_v128_or(wasm_i32x4_gt(wasm_v128_and(l, ends), close), wasm_i32x4_gt(wasm_v128_and(h, ends), close)))) {
+        const V c = trulyFour(wasm_u32x4_extend_low_u16x8(a[k]), wasm_u32x4_extend_low_u16x8(b[k]), ps + k * 8, qs + k * 8), d = trulyFour(wasm_u32x4_extend_high_u16x8(a[k]), wasm_u32x4_extend_high_u16x8(b[k]), ps + k * 8 + 4, qs + k * 8 + 4);
+        is = wasm_i16x8_shuffle(c, d, 0, 2, 4, 6, 8, 10, 12, 14);
+      }
+      wasm_v128_store(to + k * 8, is);
+    }
+    /* (a knot with neither red nor dust in either has nothing at all, whatever else it says) */
+    for (u64 none = bare & (bare >> 3) & firsts & ~(bare >> 1 & bare >> 2 & bare >> 4); none; none &= none - 1) { u16 *t = to + __builtin_ctzll(none); t[0] = t[1] = t[2] = t[3] = t[4] = 0; }
+  }
+  for (; o < knots; o++, x += HAS, y += HAS, to += HAS) { if (!(x[3] | y[3] | x[0] | y[0])) to[0] = to[1] = to[2] = to[3] = to[4] = 0; else truly(x, y, to, 0, HAS); }
+}
+/* the light between eight knots, two of what they have at a time */
+#define SOFT(A, B) MU(AD(MU(AD(AD(AD(MU(A(p), v1), MU(A(p + 5), v2)), MU(A(p + row), v3)), MU(A(p + row + 5), v4)), vv), MU(AD(AD(AD(MU(A(p2), v1), MU(A(p2 + 5), v2)), MU(A(p2 + row), v3)), MU(A(p2 + row + 5), v4)), vz)), B)
+#define LOW2(at) X2(four(at))
+#define HIGH2(at) X2(high(four(at)))
+#define LAST2(at) X2(wasm_i32x4_make((at)[4], (at)[4 + page], 0, 0))
+#define MOST 64
+/* a line for every `gap` cells: what it gives and lets through (`walk`). `part` 16ths of the lines are the second air's. Two steps at a time, and those with no gas about them left out before anything dear is worked out: they give nothing and stop nothing */
 EX(walk) void walk(int w, int h, int gap, int across, int down, int steps, int n, int dark, int two, f64 part, const u16 *cells1, int many1, const u16 *cells2, int many2, f32 *lines) {
   const int row = n * HAS, page = n * n * HAS; const f64 last = n - 1.001, wide = (n - 1) / 2.0, g = F[FORWARD], much = F[MUCH], near2 = F[NEAR2], span = F[SPAN], to_ = F[REACH];
-  const f64 ox = F[CX] - F[BX], oy = F[CY] - F[BY_], oz = F[CZ] - F[BZ], inner = ox * ox + oy * oy + oz * oz - to_ * to_; f64 throws[TURNS + 1];
+  const f64 ox = F[CX] - F[BX], oy = F[CY] - F[BY_], oz = F[CZ] - F[BZ], inner = ox * ox + oy * oy + oz * oz - to_ * to_; f64 throws[TURNS + 2];
+  const V no = ALL(0), yes = ALL(1), halves = ALL(0.5), cx = ALL(F[CX]), cy = ALL(F[CY]), cz = ALL(F[CZ]), wide2 = ALL(wide), last2 = ALL(last);
+  f64 shares[MOST + 2]; for (int k = 0; k < steps + 2; k++) shares[k] = k / (f64)steps;
   for (int j = 0, o = 0; j < down; j++) for (int i = 0; i < across; i++, o += 4) {
     const f64 a = (i * gap - w / 2.0) / F[FOCAL], b = (h / 2.0 - j * gap) / F[FOCAL], q = 1 / __builtin_sqrt(1 + a * a + b * b);
     const f64 dx = (F[FX] + F[RX] * a + F[UX] * b) * q, dy = (F[FY] + F[RY] * a + F[UY] * b) * q, dz = (F[FZ] + F[RZ] * a + F[UZ] * b) * q;
@@ -282,34 +325,55 @@ EX(walk) void walk(int w, int h, int gap, int across, int down, int steps, int n
     const f64 half = __builtin_sqrt(root), first = mid - half > 0 ? mid - half : 0, lengthy = mid + half - first;
     if (lengthy <= 0) continue;
     const int it = two && ((i * 7 + j * 11) & 15) < part * 16; const u16 *cells = it ? cells2 : cells1; const f64 *unit = AIR[it], *lamps = unit + 5; const int many = it ? many2 : many1;
-    for (int turn = 0; turn < TURNS; turn++) {
-      const f64 s = first + (lengthy * (turn + 0.35)) / TURNS, x = F[CX] + dx * s, y = F[CY] + dy * s, z = F[CZ] + dz * s; f64 sum = 0, weight = 1e-9;
+    /* where each step is, and of which there is gas about */
+    const f64 even = first < 0.3 ? 0.4 + 2 * first : 1; const V even2 = ALL(even), odd = ALL(1 - even), dx2 = ALL(dx), dy2 = ALL(dy), dz2 = ALL(dz), firsts = ALL(first), longs = ALL(lengthy);
+    f64 S[MOST], D[MOST], M[MOST], PX[MOST], PY[MOST], PZ[MOST], X[MOST], Y[MOST], Z[MOST]; const u16 *P[MOST]; int gas = 0; V before = no;
+    for (int k = 1; k <= steps; k += 2) {
+      const V share = wasm_v128_load(shares + k), to = MU(share, AD(even2, MU(odd, share))), was = wasm_i64x2_shuffle(before, to, 1, 2), both = AD(was, to), s = AD(firsts, MU(MU(longs, both), halves)), ds = MU(longs, SU(to, was));
+      const V px = AD(cx, MU(dx2, s)), py = AD(cy, MU(dy2, s)), pz = AD(cz, MU(dz2, s)), x = MU(AD(px, yes), wide2), y = MU(AD(py, yes), wide2), z = MU(AD(pz, yes), wide2);
+      before = to;
+      const int out = wasm_i64x2_bitmask(wasm_v128_or(wasm_f64x2_lt(wasm_f64x2_pmin(wasm_f64x2_pmin(x, y), z), no), wasm_f64x2_gt(wasm_f64x2_pmax(wasm_f64x2_pmax(x, y), z), last2)));
+      if (out == 3) continue;
+      const V ix = wasm_f64x2_floor(x), iy = wasm_f64x2_floor(y), iz = wasm_f64x2_floor(z), at = AD(AD(MU(iz, ALL(page)), MU(iy, ALL(row))), MU(ix, ALL(HAS)));
+#define ONE(L) if (!(out >> L & 1) && k + L <= steps) { \
+        const u16 *p = cells + (int)wasm_f64x2_extract_lane(at, L), *p2 = p + page; \
+        if (*(const u64 *)p | *(const u64 *)(p + 5) | *(const u64 *)(p + row) | *(const u64 *)(p + row + 5) | *(const u64 *)p2 | *(const u64 *)(p2 + 5) | *(const u64 *)(p2 + row) | *(const u64 *)(p2 + row + 5)) { \
+          P[gas] = p; wasm_v128_store64_lane(S + gas, s, L); wasm_v128_store64_lane(D + gas, ds, L); wasm_v128_store64_lane(M + gas, both, L); wasm_v128_store64_lane(PX + gas, px, L); wasm_v128_store64_lane(PY + gas, py, L); wasm_v128_store64_lane(PZ + gas, pz, L); \
+          wasm_v128_store64_lane(X + gas, SU(x, ix), L); wasm_v128_store64_lane(Y + gas, SU(y, iy), L); wasm_v128_store64_lane(Z + gas, SU(z, iz), L); gas++; } }
+      ONE(0) ONE(1)
+    }
+    if (gas == 0) continue;
+    P[gas] = P[gas - 1]; S[gas] = S[gas - 1]; D[gas] = M[gas] = PX[gas] = PY[gas] = PZ[gas] = X[gas] = Y[gas] = Z[gas] = 0;
+    for (int turn = 0; turn < TURNS; turn += 2) {
+      const V s = AD(firsts, DI(MU(longs, AD(wasm_f64x2_make(turn, turn + 1), ALL(0.35))), ALL(TURNS))), x = AD(cx, MU(dx2, s)), y = AD(cy, MU(dy2, s)), z = AD(cz, MU(dz2, s)); V sum = no, weight = ALL(1e-9);
       for (int k = 0; k < many; k++) {
-        const f64 *l = lamps + k * 4, p = l[0] - x, r = l[1] - y, t = l[2] - z, far = p * p + r * r + t * t + 1e-6, own = l[3] / (far + 0.06), under = 1 + g * g - (2 * g * (p * dx + r * dy + t * dz)) / __builtin_sqrt(far);
-        sum += (own * (1 - g * g)) / (under * __builtin_sqrt(under)); weight += own;
+        const f64 *l = lamps + k * 4; const V p = SU(ALL(l[0]), x), r = SU(ALL(l[1]), y), t = SU(ALL(l[2]), z), far = AD(AD(AD(MU(p, p), MU(r, r)), MU(t, t)), ALL(1e-6)), own = DI(ALL(l[3]), AD(far, ALL(0.06)));
+        const V under = SU(ALL(1 + g * g), DI(MU(ALL(2 * g), AD(AD(MU(p, dx2), MU(r, dy2)), MU(t, dz2))), wasm_f64x2_sqrt(far)));
+        sum = AD(sum, DI(MU(own, ALL(1 - g * g)), MU(under, wasm_f64x2_sqrt(under)))); weight = AD(weight, own);
       }
-      throws[turn] = sum / weight;
+      wasm_v128_store(throws + turn, DI(sum, weight));
     }
     throws[TURNS] = throws[TURNS - 1];
-    V rg = wasm_f64x2_splat(0); f64 blue = 0, pass = 1, dust = 0, was = 0; const f64 even = first < 0.3 ? 0.4 + 2 * first : 1; const V u01 = wasm_v128_load(unit), u23 = wasm_v128_load(unit + 2); const f64 u4 = unit[4];
-    for (int k = 1; k <= steps; k++) {
-      const f64 share = k / (f64)steps, to = share * (even + (1 - even) * share), s = first + lengthy * (was + to) * 0.5, ds = lengthy * (to - was); f64 along = (was + to) * 0.5 * TURNS - 0.35;
-      along = along < 0 ? 0 : along; const f64 t0 = throws[(int)along], t1 = throws[(int)along + 1]; along -= (int)along; was = to;
-      const f64 px = F[CX] + dx * s, py = F[CY] + dy * s, pz = F[CZ] + dz * s, bx = px - F[BX], by = py - F[BY_], bz = pz - F[BZ]; f64 edge = (to_ - __builtin_sqrt(bx * bx + by * by + bz * bz)) * span;
-      edge = edge <= 0 ? 0 : edge >= 1 ? 1 : edge * edge * (3 - 2 * edge);
-      if (edge <= 0) continue;
-      f64 x = (px + 1) * wide, y = (py + 1) * wide, z = (pz + 1) * wide;
-      if (x < 0 || y < 0 || z < 0 || x > last || y > last || z > last) continue;
-      const int ix = (int)x, iy = (int)y, iz = (int)z; x -= ix; y -= iy; z -= iz;
-      const u16 *p = cells + iz * page + iy * row + ix * HAS, *p2 = p + page;
-      const f64 w1 = (1 - x) * (1 - y), w2 = x * (1 - y), w3 = (1 - x) * y, w4 = x * y, v = 1 - z; const V v1 = wasm_f64x2_splat(w1), v2 = wasm_f64x2_splat(w2), v3 = wasm_f64x2_splat(w3), v4 = wasm_f64x2_splat(w4), vv = wasm_f64x2_splat(v), vz = wasm_f64x2_splat(z);
-      const V a1 = four(p), a2 = four(p + 5), a3 = four(p + row), a4 = four(p + row + 5), b1 = four(p2), b2 = four(p2 + 5), b3 = four(p2 + row), b4 = four(p2 + row + 5);
-      const V c01 = MU(AD(MU(AD(AD(AD(MU(X2(a1), v1), MU(X2(a2), v2)), MU(X2(a3), v3)), MU(X2(a4), v4)), vv), MU(AD(AD(AD(MU(X2(b1), v1), MU(X2(b2), v2)), MU(X2(b3), v3)), MU(X2(b4), v4)), vz)), u01);
-      const V c23 = MU(AD(MU(AD(AD(AD(MU(X2(high(a1)), v1), MU(X2(high(a2)), v2)), MU(X2(high(a3)), v3)), MU(X2(high(a4)), v4)), vv), MU(AD(AD(AD(MU(X2(high(b1)), v1), MU(X2(high(b2)), v2)), MU(X2(high(b3)), v3)), MU(X2(high(b4)), v4)), vz)), u23);
-      const f64 thrown = ((p[4] * w1 + p[9] * w2 + p[row + 4] * w3 + p[row + 9] * w4) * v + (p2[4] * w1 + p2[9] * w2 + p2[row + 4] * w3 + p2[row + 9] * w4) * z) * u4;
-      const f64 counts = ((s * s) / (s * s + near2)) * ds * edge * much, e = wasm_f64x2_extract_lane(c23, 1) * counts; dust += e;
-      const f64 lets = 1 / (1 + e + e * e * 0.5), by_ = pass * counts * (1 + thrown * (t0 + (t1 - t0) * along - 1)) * (e > 1e-3 ? (1 - lets) / e : 1);
-      rg = AD(rg, MU(c01, wasm_f64x2_splat(by_))); blue += wasm_f64x2_extract_lane(c23, 0) * by_; pass *= lets;
+    V rg = no; f64 blue = 0, pass = 1, dust = 0; const V u01 = wasm_v128_load(unit), u23 = wasm_v128_load(unit + 2), u4 = ALL(unit[4]);
+    for (int k = 0; k < gas; k += 2) {
+      V c01[2], c23[2], c4[2];
+      for (int m = 0; m < 2; m++) {
+        const u16 *p = P[k + m], *p2 = p + page; const f64 x = X[k + m], y = Y[k + m], z = Z[k + m];
+        const V v1 = ALL((1 - x) * (1 - y)), v2 = ALL(x * (1 - y)), v3 = ALL((1 - x) * y), v4 = ALL(x * y), vv = ALL(1 - z), vz = ALL(z);
+        c01[m] = SOFT(LOW2, u01); c23[m] = SOFT(HIGH2, u23);
+        const V t = MU(AD(AD(AD(MU(LAST2(p), v1), MU(LAST2(p + 5), v2)), MU(LAST2(p + row), v3)), MU(LAST2(p + row + 5), v4)), wasm_f64x2_make(1 - z, z)); c4[m] = AD(t, high(t));
+      }
+      const V s = wasm_v128_load(S + k), bx = SU(wasm_v128_load(PX + k), ALL(F[BX])), by = SU(wasm_v128_load(PY + k), ALL(F[BY_])), bz = SU(wasm_v128_load(PZ + k), ALL(F[BZ]));
+      V edge = MU(SU(ALL(to_), wasm_f64x2_sqrt(AD(AD(MU(bx, bx), MU(by, by)), MU(bz, bz)))), ALL(span)); edge = wasm_f64x2_pmin(wasm_f64x2_pmax(edge, no), yes); edge = MU(MU(edge, edge), SU(ALL(3), MU(ALL(2), edge)));
+      const V along = AD(MU(MU(wasm_v128_load(M + k), halves), ALL(TURNS)), ALL(-0.35)), al = wasm_f64x2_pmax(along, no), t = wasm_f64x2_floor(al), part_ = SU(al, t); const int ta = (int)wasm_f64x2_extract_lane(t, 0), tb = (int)wasm_f64x2_extract_lane(t, 1);
+      const V t01 = wasm_v128_load(throws + ta), t23 = wasm_v128_load(throws + tb), t0 = wasm_i64x2_shuffle(t01, t23, 0, 2), t1 = wasm_i64x2_shuffle(t01, t23, 1, 3);
+      const V counts = MU(MU(MU(DI(MU(s, s), AD(MU(s, s), ALL(near2))), wasm_v128_load(D + k)), edge), ALL(much)), e = MU(wasm_i64x2_shuffle(c23[0], c23[1], 1, 3), counts), lets = DI(yes, AD(AD(yes, e), MU(MU(e, e), halves)));
+      const V thrown = MU(wasm_i64x2_shuffle(c4[0], c4[1], 0, 2), u4), aside = AD(yes, MU(thrown, SU(AD(t0, MU(SU(t1, t0), part_)), yes))), own = wasm_v128_bitselect(DI(SU(yes, lets), e), yes, wasm_f64x2_gt(e, ALL(1e-3)));
+#define GIVES(L) { const f64 by_ = pass * wasm_f64x2_extract_lane(counts, L) * wasm_f64x2_extract_lane(aside, L) * wasm_f64x2_extract_lane(own, L); \
+        dust += wasm_f64x2_extract_lane(e, L); rg = AD(rg, MU(c01[L], ALL(by_))); blue += wasm_f64x2_extract_lane(c23[L], 0) * by_; pass *= wasm_f64x2_extract_lane(lets, L); }
+      GIVES(0)
+      if (pass < 0.01 || k + 1 == gas) break;
+      GIVES(1)
       if (pass < 0.01) break;
     }
     f64 red = wasm_f64x2_extract_lane(rg, 0), green = wasm_f64x2_extract_lane(rg, 1);
@@ -320,13 +384,19 @@ EX(walk) void walk(int w, int h, int gap, int across, int down, int steps, int n
     lines[o] = (f32)red; lines[o + 1] = (f32)green; lines[o + 2] = (f32)blue; lines[o + 3] = (f32)pass;
   }
 }
-/* that gas (`far`, or none) over what is on the stack, made into the page's tones on the sheet (`layAir`) */
+/* that gas (`far`, or none) over what is on the stack, made into the page's tones on the sheet (`layAir`). `stack` none: there is nothing on it */
+static inline int bareLine(const f32 *l) { return l[0] == 0 && l[1] == 0 && l[2] == 0 && l[3] == 1; }
 EX(air) void air(u32 *sheet, const u32 *stack, const f32 *far, int across, int gap, int w, int h, int first, int every, int big, int least, int end_, u32 ground, int levels, f64 light, f64 hides, const f32 *to, const f32 *from, int MANY, f64 unit) {
   const V page1 = wasm_f64x2_make(ground & 255, (ground >> 8) & 255), page2 = wasm_f64x2_make((ground >> 16) & 255, 0), dim = wasm_f64x2_splat(light), none = wasm_f64x2_splat(0), full_ = wasm_f64x2_splat(255); const f64 one = 1 / (f64)gap; const int wide = across * 4, pair = big ? 2 : 1;
-  f64 shares[256]; for (int n = 0; n <= levels; n++) shares[n] = n / (f64)levels;
+  f64 shares[256], tones[257 * 4]; for (int n = 0; n <= levels; n++) shares[n] = n / (f64)levels;
+  /* (of each tone: how full it is of 255, and what of the page is left in it) */
+  for (int n = 0; n <= levels; n++) { f64 *t = tones + n * 4; const f64 rest = 1 - shares[n]; t[0] = 255 * shares[n]; t[1] = (ground & 255) * rest; t[2] = ((ground >> 8) & 255) * rest; t[3] = ((ground >> 16) & 255) * rest; }
+  const V pr = ALL(ground & 255), pg = ALL((ground >> 8) & 255), pb = ALL((ground >> 16) & 255), units = ALL(unit), mosts = ALL(MANY), many = ALL(levels), hidden = ALL(hides), whole_ = ALL(4503599627370496.0), inks = wasm_i64x2_splat(0xffffff); const int plain = far && !stack && least <= 0 && end_ >= 256;
   for (int j = first; j < h; j += every) {
-    const int y = j / gap; const f64 f = (j - y * gap) * one; const u8 *noise = WHICH + (((j >> big) & 63) << 6); int at = j * w;
+    const int y = j / gap; const f64 f = (j - y * gap) * one; const u8 *noise = WHICH + (((j >> big) & 63) << 6); int at = j * w; f64 lucks[64]; if (plain) for (int n = 0; n < 64; n += 2) wasm_v128_store(lucks + n, wasm_f64x2_make(noise[n], noise[n + 1]));
     for (int i0 = 0, k = y * wide; i0 < w; i0 += gap, k += 4) {
+      /* (between four lines that met nothing) */
+      if (plain && bareLine(far + k) && bareLine(far + k + 4) && bareLine(far + k + wide) && bareLine(far + k + wide + 4)) { at += gap; continue; }
       V rg = none, bp = wasm_f64x2_make(0, 1), drg = none, dbp = none;
       if (far) {
         const f32 *l = far + k, *m = l + wide; const V ff = wasm_f64x2_splat(f), by = wasm_f64x2_splat(one);
@@ -335,10 +405,33 @@ EX(air) void air(u32 *sheet, const u32 *stack, const f32 *far, int across, int g
       }
       if (pair == 2) { drg = wasm_f64x2_mul(drg, wasm_f64x2_splat(2)); dbp = wasm_f64x2_mul(dbp, wasm_f64x2_splat(2)); }
       const int end = i0 + gap < w ? i0 + gap : w;
-      for (int i = i0; i < end; i += pair, at += pair, rg = wasm_f64x2_add(rg, drg), bp = wasm_f64x2_add(bp, dbp)) {
+      int i = i0;
+      /* (two at a time) */
+      if (plain) for (const V drg2 = drg, dbp2 = dbp; i + 2 * pair <= end; i += 2 * pair, at += 2 * pair) {
+        const V rg1 = AD(rg, drg2), bp1 = AD(bp, dbp2), x = wasm_i64x2_shuffle(rg, rg1, 0, 2), y2 = wasm_i64x2_shuffle(rg, rg1, 1, 3), z = wasm_i64x2_shuffle(bp, bp1, 0, 2), left = wasm_i64x2_shuffle(bp, bp1, 1, 3), luck = wasm_v128_load(lucks + ((i >> big) & 63));
+        rg = AD(rg1, drg2); bp = AD(bp1, dbp2);
+        const V most = wasm_f64x2_pmax(wasm_f64x2_pmax(x, y2), z), n = AD(wasm_f64x2_floor(wasm_f64x2_pmin(wasm_f64x2_pmax(none, MU(most, units)), mosts)), whole_);
+        const V shown = wasm_f64x2_promote_low_f32x4(wasm_v128_load32_lane(to + wasm_i32x4_extract_lane(n, 2), wasm_v128_load32_zero(to + wasm_i32x4_extract_lane(n, 0)), 1));
+        const V level = wasm_v128_and(wasm_f64x2_floor(wasm_f64x2_pmin(AD(MU(shown, many), MU(luck, ALL(1 / 256.0))), many)), wasm_f64x2_gt(most, none)), lit = wasm_f64x2_gt(level, none);
+        const V stops = MU(MU(SU(ALL(1), left), hidden), full_), does = wasm_v128_or(lit, wasm_v128_not(wasm_f64x2_lt(stops, ALL(2))));
+        if (!wasm_v128_any_true(does)) continue;
+        const V had = pair == 1 ? wasm_u64x2_load32x2(sheet + at) : wasm_v128_and(wasm_v128_load(sheet + at), wasm_i64x2_splat(0xffffffff)), beyond = wasm_i64x2_ne(wasm_v128_and(had, inks), wasm_i64x2_splat(0)), l = AD(level, whole_);
+        const f64 *ta = tones + wasm_i32x4_extract_lane(l, 0) * 4, *tb = tones + wasm_i32x4_extract_lane(l, 2) * 4; const V a0 = wasm_v128_load(ta), a1 = wasm_v128_load(ta + 2), b0 = wasm_v128_load(tb), b1 = wasm_v128_load(tb + 2), by = DI(wasm_i64x2_shuffle(a0, b0, 0, 2), most);
+        V r = AD(pr, MU(wasm_f64x2_pmax(none, SU(AD(wasm_i64x2_shuffle(a0, b0, 1, 3), MU(x, by)), pr)), dim)), g = AD(pg, MU(wasm_f64x2_pmax(none, SU(AD(wasm_i64x2_shuffle(a1, b1, 0, 2), MU(y2, by)), pg)), dim)), b = AD(pb, MU(wasm_f64x2_pmax(none, SU(AD(wasm_i64x2_shuffle(a1, b1, 1, 3), MU(z, by)), pb)), dim));
+        if (wasm_v128_any_true(beyond)) {
+          const V keeps = SU(ALL(1), DI(stops, full_)), few = wasm_i32x4_shuffle(had, had, 0, 2, 0, 2), eight = wasm_i32x4_splat(255);
+#define BEHIND(q, page_, by_) wasm_v128_bitselect(wasm_f64x2_pmin(wasm_f64x2_pmax(AD(q, MU(SU(X2(wasm_v128_and(wasm_u32x4_shr(few, by_), eight)), page_), keeps)), none), full_), q, beyond)
+          r = BEHIND(r, pr, 0); g = BEHIND(g, pg, 8); b = BEHIND(b, pb, 16);
+        }
+        const V sum = AD(AD(AD(wasm_f64x2_floor(r), MU(wasm_f64x2_floor(g), ALL(256))), MU(wasm_f64x2_floor(b), ALL(65536))), whole_), marks = wasm_v128_or(wasm_v128_and(wasm_f64x2_lt(luck, stops), wasm_i64x2_splat(VEIL)), wasm_v128_and(wasm_f64x2_lt(luck, AD(stops, stops)), wasm_i64x2_splat(REDS)));
+        const V ink = wasm_v128_bitselect(wasm_v128_or(wasm_v128_or(wasm_v128_and(wasm_v128_and(sum, inks), wasm_v128_or(lit, beyond)), wasm_v128_and(had, wasm_i64x2_splat(MARKS))), marks), had, does);
+        if (pair == 1) wasm_v128_store64_lane(sheet + at, wasm_i32x4_shuffle(ink, ink, 0, 2, 0, 2), 0);
+        else { if (wasm_i64x2_extract_lane(does, 0)) sheet[at] = sheet[at + 1] = wasm_i32x4_extract_lane(ink, 0); if (wasm_i64x2_extract_lane(does, 1)) sheet[at + 2] = sheet[at + 3] = wasm_i32x4_extract_lane(ink, 2); }
+      }
+      for (; i < end; i += pair, at += pair, rg = wasm_f64x2_add(rg, drg), bp = wasm_f64x2_add(bp, dbp)) {
         const int luck = noise[(i >> big) & 63];
         if (luck < least || luck >= end_) continue;
-        const u32 kept = stack[at]; f64 x = wasm_f64x2_extract_lane(rg, 0), y2 = wasm_f64x2_extract_lane(rg, 1), z = wasm_f64x2_extract_lane(bp, 0), left = wasm_f64x2_extract_lane(bp, 1);
+        const u32 kept = stack ? stack[at] : 0; f64 x = wasm_f64x2_extract_lane(rg, 0), y2 = wasm_f64x2_extract_lane(rg, 1), z = wasm_f64x2_extract_lane(bp, 0), left = wasm_f64x2_extract_lane(bp, 1);
         if (kept) {
           const int q0 = kept & 255, q1 = (kept >> 8) & 255, q2 = (kept >> 16) & 255; int t = q0 > q1 ? q0 : q1; if (q2 > t) t = q2;
           if (t > 0) { const f64 back = (f64)from[t] * left, gone = 0.3 * (1 - left); x += q0 * back * (1 + gone); y2 += q1 * back; z += q2 * back * (1 - gone); }

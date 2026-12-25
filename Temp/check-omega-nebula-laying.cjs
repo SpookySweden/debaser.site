@@ -2,6 +2,7 @@
  * A CLOUD'S PICTURE LAID BY ITS KERNEL (starfieldplus/nebula/laying.ts), beside what `kept.ts` and `air.ts` work out cell by cell themselves:
  *   1 pictures kept in depths, one or two, from outside, at their rim and from within, whole, by some rows, in big dots, over an empty sky and over another cloud: the same cells to the last one      2 dots turned into the next age's are seen by it
  *   3 soft gas looked through, bright and dark, one air and two, gone over in several goes      4 `between`: every other row of two pictures: hardly a cell is another, and all is as bright
+ *   8 two airs as one, mixed by the kernel: each number of every knot as the page has it, and pictures of more such pairs than have a place
  *   7 the fine fire's patches, some still coming: the same cells      5 more tiles than it has room for      6 switched off, or with no WebAssembly, it is all worked out cell by cell
  * Run: node Temp/check-omega-nebula-laying.cjs [--plants] (each planted fault must be caught)
  */
@@ -17,6 +18,9 @@ const PLANTS = {
   tones: [LAYING, 'if (r.tones !== how.tones) {', 'if (r.tones === null) {'],
   behind: [LAYING, '  carry(r.sheet, sheet, w, from, j1, every);\n', ''],
   unlit: [LAYING, 'fire.k, fire.there, Math.ceil(fire.come)', 'fire.k, 0, 256'],
+  mixture: [LAYING, 'set([...p, ...q])', 'set([...q, ...p])'],
+  oldmix: [LAYING, 'if (mine.air !== air) {', 'if (mine.air.n === 0) {'],
+  place: [LAYING, 'if (oldest === null || (like.length < most &&', 'if (oldest === null || (like.length < 1 &&'],
   between: [LAYING, "const WIDE = 2.5;", 'const WIDE = 0;'],
 };
 if (process.argv.includes('--plants')) {
@@ -30,7 +34,7 @@ if (process.argv.includes('--plants')) {
   };
   for (let k = 0; k < 4; k += 1) next();
 } else {
-const at = process.argv.indexOf('--plant'), L = loader(ROOT, at < 0 ? [] : [PLANTS[process.argv[at + 1]]]), of = (n) => L.of(`starfieldplus/nebula/${n}.ts`), K = of('kept'), Q = of('laying');
+const at = process.argv.indexOf('--plant'), L = loader(ROOT, at < 0 ? [] : [PLANTS[process.argv[at + 1]]]), of = (n) => L.of(`starfieldplus/nebula/${n}.ts`), K = of('kept'), Q = of('laying'), A = of('air');
 let seed = 77;
 const luck = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296, between = (a, b) => a + luck() * (b - a), pick = (...l) => l[Math.floor(luck() * l.length)];
 const unit = (a) => { const l = Math.hypot(...a); return a.map((v) => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -122,6 +126,33 @@ test('3 soft gas, the same cells', () => {
     assert.equal(unlike(), 0, `picture ${n}: ${unlike()} cells differ`);
   }
   return '60 pictures';
+});
+test('8 two airs as one, by the kernel', () => {
+  const k = new WebAssembly.Instance(new WebAssembly.Module(Buffer.from(of('laying-kernel').LAYING, 'base64'))).exports;
+  // (Gas in shreds, so that knots with nothing lie beside others; some with no red and no dust but something else all the same, which count as nothing; and here and there the two ages alike, where a tenth and nine tenths come out a hair under a whole number.)
+  const torn = (n, like) => { const q = air(n, false); for (let o = 0; o < q.cells.length; o += 5) { const luck_ = luck(); if (luck_ < 0.3) q.cells.fill(0, o, o + 5); else if (luck_ < 0.4) q.cells[o] = q.cells[o + 3] = 0; else if (like && luck_ < 0.7) q.cells.set(like.cells.subarray(o, o + 5), o); else if (luck_ < 0.75) q.cells.fill(65535, o, o + 5); } if (like) for (let c = 0; c < 5; c += 1) if (luck() < 0.5) q.by[c] = like.by[c]; return q; };
+  let knots = 0;
+  for (const n of [5, 16, 24, 31]) for (let time = 0; time < 6; time += 1) {
+    const a = torn(n), b = torn(n, a), long = n ** 3 * 10, [x, y, to] = [0, 1, 2].map(() => k.room(long));
+    if (time === 5) b.by[4] = a.by[4] = 0;
+    new Uint16Array(k.memory.buffer, x, long / 2).set(a.cells); new Uint16Array(k.memory.buffer, y, long / 2).set(b.cells); new Uint16Array(k.memory.buffer, to, long / 2).fill(9);
+    for (let share = 1; share < 10; share += 1) {
+      const both = A.mixedAir(a, b, share / 10);
+      new Float64Array(k.memory.buffer, k.says(), 10).set([...both.mixed.p, ...both.mixed.q]);
+      k.blend(x, y, to, n ** 3);
+      const its = new Uint16Array(k.memory.buffer, to, long / 2), other = both.cells.findIndex((v, o) => v !== its[o]);
+      assert.equal(other, -1, `${n} knots a side, ${share} tenths: number ${other} is ${its[other]}, not ${both.cells[other]}`);
+      knots += n ** 3;
+    }
+  }
+  const pairs = Array.from({ length: 5 }, () => { const a = torn(24); return [a, torn(24, a)]; });
+  for (let n = 0; n < 60; n += 1) {
+    const [, now] = shot(between(0.1, 2.5)), [a, b] = pairs[n < 20 ? 0 : n < 40 ? n % 2 : n % 5], much = luck(), how = { light: 1, hides: 1, ground, big: n % 4 === 3 ? 1 : 0, scattered: true, sky: { off: 1, inside: much, expose: 1, dark: false, ball: { air: A.mixedAir(a, b, (n % 11) / 10), other: null, part: 0, x: 0, y: 0, z: 0, much, all: true } } };
+    const ways = twice((s) => { if (Q.LAYS.kernel === false) K.layAlone(new Int32Array(w * h), w, h, { ...now, x: now.x + 0.01 }, 0, 9, how); Q.LAYS.air = ''; K.layAlone(s, w, h, now, 0, how.big ? 2 : 1, how); }, pick(empty, sky));
+    assert.deepEqual([ways[0][1], ways[1][1]], ['kernel', 'cells'], 'not walked the one way and the other');
+    assert.equal(unlike(), 0, `picture ${n}: ${unlike()} cells differ`);
+  }
+  return `${knots} knots, 60 pictures`;
 });
 const lum = (v) => { const p = v & 0xffffff || ground; return 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * (p >>> 16); };
 test('4 every other row between two', () => {

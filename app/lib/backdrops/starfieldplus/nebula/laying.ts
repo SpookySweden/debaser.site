@@ -1,11 +1,11 @@
-import type { Air, AirLaid, Ball } from './air';
+import type { Air, AirLaid, Ball, Mixed } from './air';
 import { fireNow, type Box, type Deep, type Fire, type From, type Laid, type Tile } from './kept';
 import { LAYING } from './laying-kernel';
 
 /**
  * A PICTURE KEPT IN DEPTHS, LAID BY A KERNEL (`kept.ts` `layBetween`): two and four cells at a time, in WebAssembly, for it is most of what a cloud before you or round you costs the page: three depths, six while one picture gives way to another, each cell of the screen
  * looked up softly in every one. The same cells to the last one as `kept.ts` works out itself, which it does where there is no kernel (but for `between`; `Temp/check-omega-nebula-laying.cjs` holds the two together).
- * And soft gas looked through (`air.ts` `walk`, `layAir`), by the same kernel in a memory of its own: likewise the same cells, and with no jolt the first time, or after a while without it.
+ * And soft gas looked through (`air.ts` `mixedAir`, `walk`, `layAir`), by the same kernel in a memory of its own: likewise the same cells, and with no jolt the first time, or after a while without it.
  * What it reads lies in its own memory: a tile is carried in when it is first laid, a sheet as it is laid on. All its room is taken at once, for one size of screen, and it never grows.
  */
 
@@ -27,6 +27,7 @@ type Kernel = {
   between(stack: number, clears: number, w: number, h: number, first: number, every: number): void;
   mix(a: number, b: number, w: number, i0: number, i1: number, from: number, j1: number, every: number, mine: number): void;
   airs(which: number): number;
+  blend(a: number, b: number, to: number, knots: number): void;
   walk(w: number, h: number, gap: number, across: number, down: number, steps: number, n: number, dark: number, two: number, part: number, cells: number, lamps: number, cells2: number, lamps2: number, lines: number): void;
   air(sheet: number, stack: number, lines: number, across: number, gap: number, w: number, h: number, first: number, every: number, big: number, least: number, most: number, ground: number, levels: number, light: number, hides: number, to: number, from: number, many: number, unit: number): void;
   tones(sheet: number, stack: number, clears: number, w: number, i0: number, i1: number, from: number, j1: number, every: number, big: number, scattered: number, least: number, most: number, page: number, light: number, dust: number): void;
@@ -194,13 +195,17 @@ export function laidByKernel(sheet: Int32Array, w: number, h: number, c: From, o
 
 /* ---- soft gas looked through (`air.ts`) ---- */
 
-/** An air carried in. */
-type Carried = { air: Air; readonly at: number; readonly long: number; used: number };
+/** An air carried in, or two of them as one, mixed right here (`its`: whose place it is, `Air.mixed`'s own `place` or the air itself). */
+type Carried = { its: object; air: Air; readonly at: number; readonly long: number; used: number };
 type AirRoom = { readonly k: Kernel; readonly cells: number; readonly sheet: number; readonly stack: number; readonly lines: number; readonly long: number; readonly to: number; readonly from: number; tones: AirLaid['tones'] | null; readonly airs: Carried[]; now: number };
 let airy: AirRoom | null = null;
-/** Two airs of one size at the most: the one there is and the next age's. */
+/** Two airs of one size at the most: the one there is and the next age's; and of those that are mixed twice two and what each comes to, where so many were asked for within the last `LATELY` walks. */
 const AIRS = 2;
+const MIXES = 6;
+const LATELY = 8;
 const LAMPS = 16;
+/** What a knot of an air has. */
+const HAS = 5;
 /** (Room for a screen this large from the first, or the tiny one it warms up on would be all there is.) */
 const SCREEN = 1 << 18;
 
@@ -218,19 +223,36 @@ function airRoom(cells: number, long: number): AirRoom | null {
   }
   return airy;
 }
-function airIn(r: AirRoom, air: Air): number {
-  r.now += 1;
-  const long = air.cells.byteLength;
-  let mine = r.airs.find((q) => q.air === air);
+/** A place for an air of so many bytes: its own, or one nobody asked for lately, or a new one. */
+function placeFor(r: AirRoom, its: object, long: number, most: number): Carried {
+  let mine = r.airs.find((q) => q.its === its && q.long === long);
   if (mine === undefined) {
     const like = r.airs.filter((q) => q.long === long);
-    if (like.length < AIRS) r.airs.push((mine = { air, at: take(r.k, long), long, used: 0 }));
-    else mine = like.reduce((a, b) => (b.used < a.used ? b : a));
-    mine.air = air;
-    new Uint16Array(r.k.memory.buffer, mine.at, air.cells.length).set(air.cells);
+    const oldest = like.reduce<Carried | null>((a, b) => (a !== null && a.used <= b.used ? a : b), null);
+    if (oldest === null || (like.length < most && (most === AIRS || oldest.used > r.now - LATELY))) r.airs.push((mine = { its, air: NONE, at: take(r.k, long), long, used: 0 }));
+    else mine = oldest;
+    mine.its = its;
+    mine.air = NONE;
   }
   mine.used = r.now;
+  return mine;
+}
+const NONE: Air = { n: 0, cells: new Uint16Array(0), by: new Float32Array(0), lamps: [] };
+function airIn(r: AirRoom, air: Air, most = AIRS): number {
+  const { mixed } = air;
+  // (Its two first: neither can have the other's place, nor it one of theirs, for all three are of this very walk.)
+  const from = mixed === undefined ? null : [airIn(r, mixed.a, MIXES), airIn(r, mixed.b, MIXES)];
+  const mine = placeFor(r, mixed?.place ?? air, air.n ** 3 * HAS * 2, from === null ? most : MIXES);
+  if (mine.air !== air) {
+    if (mixed === undefined || from === null) new Uint16Array(r.k.memory.buffer, mine.at, air.cells.length).set(air.cells);
+    else blended(r.k, mixed, from, mine.at, air.n ** 3);
+    mine.air = air;
+  }
   return mine.at;
+}
+function blended(k: Kernel, { p, q }: Mixed, from: readonly number[], to: number, knots: number): void {
+  new Float64Array(k.memory.buffer, k.says(), 2 * HAS).set([...p, ...q]);
+  k.blend(from[0], from[1], to, knots);
 }
 /** `air.ts` `walk` by the kernel: the lines, in its memory; null: not by it. `says`: the eye and the ball, in the order `laying.c` names them. */
 export function walkedByKernel(ball: Ball, w: number, h: number, gap: number, across: number, down: number, steps: number, says: readonly number[]): Float32Array | null {
@@ -242,6 +264,7 @@ export function walkedByKernel(ball: Ball, w: number, h: number, gap: number, ac
   if (r === null) return null;
   const { k } = r;
   let at: number[];
+  r.now += 1;
   try {
     at = both.map((q) => airIn(r, q));
   } catch {
@@ -255,8 +278,8 @@ export function walkedByKernel(ball: Ball, w: number, h: number, gap: number, ac
   k.walk(w, h, gap, across, down, steps, air.n, air.dark === true ? 1 : 0, other === null ? 0 : 1, part, at[0], air.lamps.length, at[1] ?? 0, other?.lamps.length ?? 0, r.lines);
   return new Float32Array(buffer, r.lines, long);
 }
-/** `layAir` by the kernel, of lines it walked itself (null: no ball); false: not by it, and nothing is touched. */
-export function airByKernel(sheet: Int32Array, stack: Int32Array, w: number, h: number, lines: Float32Array | null, across: number, gap: number, first: number, every: number, how: AirLaid, unit: number): boolean {
+/** `layAir` by the kernel, of lines it walked itself (null: no ball), over what is on the stack (null: nothing); false: not by it, and nothing is touched. */
+export function airByKernel(sheet: Int32Array, stack: Int32Array | null, w: number, h: number, lines: Float32Array | null, across: number, gap: number, first: number, every: number, how: AirLaid, unit: number): boolean {
   if (first >= h) return true;
   const r = airRoom(w * h, 0);
   if (r === null || (lines !== null && lines.buffer !== r.k.memory.buffer) || how.tones.to.length !== 4097) return false;
@@ -268,10 +291,10 @@ export function airByKernel(sheet: Int32Array, stack: Int32Array, w: number, h: 
     new Float32Array(buffer, r.to, 4097).set(how.tones.to);
     new Float32Array(buffer, r.from, 256).set(how.tones.from);
   }
-  const [mine, under] = [new Int32Array(buffer, r.sheet, w * h), new Int32Array(buffer, r.stack, w * h)];
+  const mine = new Int32Array(buffer, r.sheet, w * h);
   carry(mine, sheet, w, first, h, every);
-  carry(under, stack, w, first, h, every);
-  k.air(r.sheet, r.stack, lines === null ? 0 : r.lines, across, gap, w, h, first, every, how.big, how.least, how.most, how.ground, how.levels, how.light, how.hides, r.to, r.from, 4096, unit);
+  if (stack !== null) carry(new Int32Array(buffer, r.stack, w * h), stack, w, first, h, every);
+  k.air(r.sheet, stack === null ? 0 : r.stack, lines === null ? 0 : r.lines, across, gap, w, h, first, every, how.big, how.least, how.most, how.ground, how.levels, how.light, how.hides, r.to, r.from, 4096, unit);
   carry(sheet, mine, w, first, h, every);
   return true;
 }
