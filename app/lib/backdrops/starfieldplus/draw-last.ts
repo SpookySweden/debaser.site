@@ -1,6 +1,8 @@
 /* OMEGA's picture, 8, OVER EVERYTHING: the bracket, the eye's exposure, the afterglow, the near dust, the bloom. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { dye, mix } from '../engine';
 import { bloomDraw, bloomKeep, bloomKeepNone, keptMarks } from './bloom';
+import { ARMS } from './arms';
+import { POSTS } from './posts';
 import { skyShare } from '../seeing/looking';
 import { farNow } from './faraway';
 import { farSky } from './galaxy';
@@ -75,7 +77,8 @@ function stepSkyBand(f: DrawBodies): number {
   if (kept.goal !== visit.system && (kept.lit = Math.max(0, kept.lit - SEAM_PACE)) === 0) kept.goal = visit.system;
   if (kept.goal === visit.system) kept.lit = still ? want : Math.min(kept.seam, kept.lit + SEAM_PACE);
   Object.assign(bandNow, { goal: kept.goal, lit: kept.lit });
-  return bandComes(band, still) * Math.max(kept.seam, Math.min(1, farNow.along * 10));
+  // (GALAXY ARMS: nor before the galaxy one flies through has gone, whose own suns stand all round one.)
+  return bandComes(band, still) * Math.max(kept.seam, Math.min(1, farNow.along * 10) * (ARMS.on ? 1 - f.hearth : 1));
 }
 /** What is faint beside each sun seen as a disc: lost in its glare. */
 function drownedBySuns(f: DrawBodies, sheet: Faint): void {
@@ -207,7 +210,7 @@ export function drawLast(f: DrawBodies): void {
     if (banded > 0 && airy > 0) drawBandSuns(f, pixels, banded * airy, marks);
     bandNow.share = banded;
     // (NEBULAE: among its clouds the glow is added in its own dots all the way, or on their faint light its first whole step is the edge of a disc.)
-    bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, clouded ? 1 : farNow.along);
+    bloomDraw(pixels, w, h, farGround, POSTS.on ? airy * (1 - f.hearth) : airy, terrainNow === null, clouded ? 1 : farNow.along);
   }
   // NIGHT SKY: the light the empty sky has of its own at this hour of the universe (none through the long middle: black).
   // (Close to a star only, never over the whole galaxy: there the black round it stays black. Luke: "the space itself needs to be blacker".)
