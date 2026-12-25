@@ -33,6 +33,7 @@ const CLAIMS = {
   24: ['before the galaxy\'s heart a cloud has no black crumbs about it: where its gas is thin the even light behind it is dimmed, never holed, and where it is thickest it is black', [`${SP}system-dust.ts`, 'const at = start + y * w + x, was = cells[at];', "const at = start + y * w + x, was = cells[at]; if (hidden !== null && (require('./nebula/live').dustStands(w, h)[at] & 0x01000000) !== 0) continue;", 'if (a + b1 + c + d < 4) {', 'if (false) {']],
   25: ['the disc of dust seen flat from the side is grains at every roll through it, in and out, no smooth pale plate, and its light steps by less than half from one to the next', [`${SP}system-dust.ts`, 'const GRAINED = { from: 4, low: 0.6, whole: 1 };', 'const GRAINED = { from: 1.1, low: 0, whole: 1 };']],
   26: ['a hand that points at a quick world and rolls a sixth or a third of a second later takes it up, by the third roll at the most; one that goes to the sun stays with the sun', [`${SP}hands-picks.ts`, 'const PASSED = { ago: 0.45,', 'const PASSED = { ago: 0,']],
+  27: ['away from the heart the band is points on black: no even light lies there as grey clouds without an edge', [`${SP}sky-band.ts`, 'lightOfBand(light / sky.eye)', 'lightOfBand((light * band.open) / sky.eye)']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
@@ -401,6 +402,16 @@ function one(c, planted) {
         T.point(hit); T.go(late, 2); T.act('wheel-in'); rolls += 1; T.go(30, 3);
       }
       good = good && stays && g.visit.planet >= 0 && g.visit.system === sun; told.push(`${name} ${sun}, ${(late / 60).toFixed(2)} s late: ${g.visit.planet >= 0 ? `taken up at roll ${rolls}` : 'never'}${stays ? '' : ', the sun left'}`);
+    }
+    say(good, told.join('; '));
+  }
+  if (c === '27') {
+    // The young and the middle sun's sky, a quarter round from the heart and right away from it, once the eye has opened: how much of the picture has the band's even light on it (4 of 255 and more).
+    const told = []; let good = true;
+    for (const name of ['young', 'middle']) {
+      const { sky, o } = skyOf(require('./SPARKLE/kit.cjs').load(undefined, 'now', plant), name), K = require('./SPARKLE/kit.cjs').load(undefined, 'now', plant), B = K.at('starfieldplus/sky-band'), Du = K.at('starfieldplus/system-dust'), U = K.at('starfieldplus/universe'), home = Math.atan2(-o.x, -o.z);
+      const share = [0, 3.1].map((off) => { const camera = U.newCamera(), band = { ...B.newBand(), now: sky, shown: 1 }; camera.focal = 330; camera.yaw = home + off; camera.pitch = 0; U.aimCamera(camera); let lit = 0, all = 0; for (let k = 0; k < 200; k += 1) { const sheet = Du.faintSheet(null, 600, 323, 8); B.bandInto(sheet, band, sky, camera, 600, 323, 1, 0xffffffff, 0xffffffff); if (k === 199) for (const v of sheet.r) { all += 1; if (v >= 4) lit += 1; } } return (100 * lit) / all; });
+      good = good && share[0] > 30 && share[1] < 20; told.push(`${name}: ${share[0].toFixed(0)} of 100 toward the heart, ${share[1].toFixed(1)} away from it`);
     }
     say(good, told.join('; '));
   }
