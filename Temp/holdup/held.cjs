@@ -25,7 +25,7 @@ const middle = (v, at = 0.5) => [...v].sort((a, b) => a - b)[Math.min(v.length -
   const running = ask('logman', ['query', LOG, '-ets']);
   if (running.ok) { console.log('NOTHING RAN: somebody else has the kernel trace on; it is left alone'); process.exit(3); }
   // process, thread, cswitch, dispatcher (who is made ready), hard page faults
-  const on = ask('logman', ['start', LOG, '-p', 'Windows Kernel Trace', '0x2813', '-o', etl, '-ets', '-bs', '1024', '-nb', '64', '320', '-max', '600']);
+  const on = ask('logman', ['start', LOG, '-p', 'Windows Kernel Trace', '0x2813', '-o', etl, '-ets', '-bs', '1024', '-nb', '16', '64', '-max', '600']);
   if (!on.ok) { console.log(`NOTHING RAN: the trace could not be switched on (it needs administrator rights): ${on.said.slice(0, 300)}`); fs.rmSync(dir, { recursive: true, force: true }); process.exit(3); }
   for (const sign of ['SIGINT', 'SIGTERM']) process.on(sign, () => end(130));
   const perf = spawn('typeperf', ['\\Processor Information(_Total)\\% Processor Performance', '\\Memory\\Available MBytes', '\\Memory\\Pages Input/sec', '\\Processor Information(_Total)\\% Processor Time', '-si', '1'], { windowsHide: true }); let counted = ''; perf.stdout.on('data', (d) => { counted += d; }); perf.on('error', () => {});
