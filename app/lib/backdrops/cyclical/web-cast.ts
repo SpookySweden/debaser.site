@@ -150,7 +150,8 @@ export function newCaster(): Caster {
   const places = new Map<object, { at: number; bytes: number }>();
   const spare: { at: number; bytes: number }[] = [];
   let sized = { w: 0, h: 0, net: 0, pixels: 0, lit: 0, fine: 0, room: 0 };
-  let resting = { at: 0, cells: 0 };
+  /** The pictures at rest that lie in the kernel: each is put there once, and its room given to another when it is gone. */
+  let resting: { of: Float32Array | null; at: number; cells: number }[] = [];
   let sorted = { keys: 0, order: 0, part: 0, boxes: 0 };
   let shown: readonly Shown[] = [];
   let finer: readonly Shown[] = [];
@@ -300,12 +301,18 @@ export function newCaster(): Caster {
     }
     for (const rest of rests) {
       const cells = rest.far.length;
-      if (cells > resting.cells) resting = { cells, at: room(cells * 20) };
-      const G = new Float32Array(memory.buffer);
-      G.set(rest.lit, resting.at / 4);
-      G.set(rest.far, resting.at / 4 + cells * 4);
-      G.set(rest.by, by / 4);
-      its.over(sized.fine, w, h, resting.at, resting.at + cells * 16, rest.w, rest.h, by, rest.much);
+      let its1 = resting.find((it) => it.of === rest.lit);
+      if (its1 === undefined) {
+        for (const it of resting) if (!rests.some(({ lit }) => lit === it.of)) it.of = null;
+        its1 = resting.find((it) => it.of === null && it.cells >= cells) ?? { of: null, cells, at: room(cells * 20) };
+        if (!resting.includes(its1)) resting = [...resting, its1];
+        const G = new Float32Array(memory.buffer);
+        G.set(rest.lit, its1.at / 4);
+        G.set(rest.far, its1.at / 4 + cells * 4);
+        its1.of = rest.lit;
+      }
+      new Float32Array(memory.buffer).set(rest.by, by / 4);
+      its.over(sized.fine, w, h, its1.at, its1.at + cells * 16, rest.w, rest.h, by, rest.much);
     }
     const last = new Float32Array(memory.buffer);
     const rgb = (name: Parameters<typeof dye>[1]): number[] => [0, 8, 16].map((q) => (dye(palette, name) >>> q) & 255);
