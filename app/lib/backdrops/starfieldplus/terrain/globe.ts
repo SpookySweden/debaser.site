@@ -605,9 +605,6 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
               ? nightPal[b]
               : mix(mix(black, pal[b * TONES + n], 0.32 + 0.21 * n), starBlue, 0.26);
   }
-<<<<<<< HEAD
-  const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.first === undefined ? w.kind : airOfWorld(w));
-=======
   if (PALE.ice && w.eight && !read && v.inks === undefined) {
     for (const p of [pal, palNear]) stepIce(p);
     for (let n = 0; n < SOFT_AT.length; n += 1) {
@@ -615,8 +612,7 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
       soft.near[n] = palNear[SOFT_AT[n]];
     }
   }
-  const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.kind);
->>>>>>> origin/claude/frozen-sea
+  const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.first === undefined ? w.kind : airOfWorld(w));
   if (seen === undefined) {
     const ready = ts.made?.get(w.key);
     ts.made?.delete(w.key);
