@@ -26,7 +26,7 @@ import type { Palette } from '../engine';
 import { type Heart, heartTable, inksAt } from './hearth';
 import { gone } from './loose';
 import { VEIL } from './nebula/kept';
-import { dustStands } from './nebula/live';
+import { dustShares, dustStands } from './nebula/live';
 import { nearly } from './near-ways';
 import { passingSuns } from './one-light';
 import { type Band, bandComes, bandGrains, bandInto, bandNow, bandStep, drowned, heartInto, heartSuns, newBand, seamAt, skiesOf } from './sky-band';
@@ -91,7 +91,7 @@ function drawBandLight(f: DrawBodies, pixels: Uint32Array, share: number, airy: 
   const kind = kindOf(f), old = Math.min(1, (state.age ?? 0) / RED_AGE);
   if (kind !== null && kind !== 'dwarf') for (const [one, part] of skiesOf(kept.band)) heartInto(coarse, one, heartOfAge(palette, kind === 'giant', old), gcam, unitOf(kind, state.portrait?.radius ?? 1), w, h, part * share * (kind === 'giant' ? 1 : HEART_WITHIN.young + (HEART_WITHIN.old - HEART_WITHIN.young) * old));
   drownedBySuns(f, coarse);
-  layFaint(pixels, w, h, coarse, airy, marks, dustStands(w, h), VEIL);
+  layFaint(pixels, w, h, coarse, airy, marks, dustShares(w, h));
 }
 function drawBandSuns(f: DrawBodies, pixels: Uint32Array, share: number, marks: Uint8Array | null): void {
   const { state, w, h, gcam, sunColour, white, palette } = f, kept = nearOf(state);
