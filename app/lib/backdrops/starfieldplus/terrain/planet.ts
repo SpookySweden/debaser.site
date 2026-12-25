@@ -25,6 +25,8 @@ import { GROWN } from './grown/life';
 import type { Body, Sun } from '../bodies';
 import { UNIVERSE_SEED } from '../universe';
 import { R8, RAW, READ, REUSE, finishOver, scaleEight } from './finish';
+import { CLIMATE_FIRST, climateOf, nameOf, type First } from './climate-first';
+import { isKept } from './kept';
 import { DRY, HELD, dryMiddle, eyeMu } from './eye';
 import { OLD, SHAPE, agedKind, drownedAt } from './drowned';
 import { hueAge } from './hue';
@@ -117,6 +119,8 @@ export type World = {
   thirst: boolean;
   /** Made with WORLD PASTS' switch on (past.ts), and its crust never moved: what it has gone through. */
   past?: Past;
+  /** Made with CLIMATE FIRST's switch on (climate-first.ts), and no kept one: its climate by cause. Its `kind` is then only the name read off it. */
+  first?: First;
 };
 
 /* ------------------------------------------------------------------ the world from its body */
@@ -139,7 +143,7 @@ const AIR_FULL = 0.017;
  * do), then its years. The years come last and change only a kind already dealt: SHATTERED is a young temperate or desert world, DROWNED an old ocean, SALT
  * an old desert, so a world can be only one of the three, and every other is what it was before there were any.
  */
-export function kindOf(body: Pick<Body, 'kind' | 'air' | 'locked'>, light: number, roll: number, age = 0.5): WorldKind {
+export function kindOf(body: Pick<Body, 'kind' | 'air' | 'locked'>, light: number, roll: number, age = 0.5, named?: WorldKind): WorldKind {
   if (body.kind === 'gas') return 'gas';
   if (body.kind === 'anomaly') return 'anomaly';
   if (body.kind === 'metal') return 'metal';
@@ -147,12 +151,14 @@ export function kindOf(body: Pick<Body, 'kind' | 'air' | 'locked'>, light: numbe
   // (EYE WORLDS, eye.ts: one face always to its sun, and air to hold a sky.)
   if (body.locked === true || HELD.has(body)) return 'eye';
   // (Its years: SHATTERED, shattered.ts; DROWNED and SALT, drowned.ts, salt.ts.)
-  if (NEW_KINDS.shattered && isShattered(age, light, () => kindOf(body, light, roll))) return 'shattered';
+  if (NEW_KINDS.shattered && isShattered(age, light, () => kindOf(body, light, roll, 0.5, named))) return 'shattered';
   if (age > OLD) {
-    const was = kindOf(body, light, roll);
+    const was = kindOf(body, light, roll, 0.5, named);
     const aged = agedKind(was);
     return (aged === 'salt' && !NEW_KINDS.salt) || (aged === 'drowned' && !NEW_KINDS.drowned) ? was : aged;
   }
+  // (CLIMATE FIRST: its name, read off its climate.)
+  if (named !== undefined) return named;
   if (light > 1.9) return roll < 0.55 ? 'volcanic' : 'desert';
   if (light > 1.35) return roll < 0.6 ? 'desert' : 'temperate';
   if (light < 0.33) return 'ice';
@@ -175,6 +181,25 @@ const WATER: Record<WorldKind, readonly [number, number]> = {
   gas: [0, 0],
   anomaly: [0, 0],
 };
+/** What the first facts of a world are read from. */
+type BasicBody = Pick<Body, 'id' | 'kind' | 'radius' | 'air' | 'spin' | 'axis' | 'starDistance' | 'locked'>;
+/** A world's first facts: its kind, its sea and (CLIMATE FIRST) its climate by cause. The two throws are the seed's first: the old kinds' and the water's; by cause only the second counts. */
+function factsOf(body: BasicBody, sun: Pick<Sun, 'heat'>, galaxySeed: number, age: number, light: number, random: () => number): { kind: WorldKind; water: number; first?: First } {
+  const key = `${galaxySeed}:${body.id}`;
+  const years = hueAge({ key, age });
+  const roll = random();
+  const given = random();
+  if (CLIMATE_FIRST.on && body.kind === 'rocky' && body.air > 0 && body.locked !== true && !HELD.has(body) && !isKept(key)) {
+    const first = climateOf({ light, sunHeat: sun.heat, radius: body.radius, far: body.starDistance, thick: Math.min(1, body.air / AIR_FULL), spin: body.spin, axis: body.axis, age: years, given });
+    const name = nameOf(first);
+    // (The kinds of a world's years have causes of their own.)
+    if (kindOf(body, light, roll, years, name) === name) return { kind: name, water: first.water, first };
+  }
+  const kind = kindOf(body, light, roll, years);
+  const [least, more] = WATER[kind];
+  return { kind, water: least + more * given };
+}
+
 /** A world with no sea still has low plains (basins, maria, mirror flats): this share of its ground. */
 const BASINS = 0.3;
 
@@ -214,7 +239,7 @@ export function makeWorld(
  * kind, sea and air, drawn exactly as `worldSteps` draws them first (`check-cyclical-home-arrival` holds them to `makeWorld`).
  */
 export function worldBasics(
-  body: Pick<Body, 'id' | 'kind' | 'air' | 'starDistance' | 'locked'>,
+  body: BasicBody,
   sun: Pick<Sun, 'heat'>,
   galaxySeed = UNIVERSE_SEED,
   age = 0.5,
@@ -225,21 +250,28 @@ export function worldBasics(
   const basicsSeed = hash32(galaxySeed, idHash, 0x7e44a1);
   const random = stream(basicsSeed);
   const light = lightOf(sun.heat, body.starDistance);
-  const kind = kindOf(body, light, random(), hueAge({ key: `${galaxySeed}:${body.id}`, age }));
-  const [least, more] = WATER[kind];
-  return { seed: basicsSeed, light, kind, water: least + more * random(), thick: Math.min(1, body.air / AIR_FULL) };
+  const { kind, water } = factsOf(body, sun, galaxySeed, age, light, random);
+  return { seed: basicsSeed, light, kind, water, thick: Math.min(1, body.air / AIR_FULL) };
+}
+
+/** ...and with them its climate by cause (CLIMATE FIRST; unset with the switch off, on a kept world and on one with no climate). */
+export function firstFacts(body: BasicBody, sun: Pick<Sun, 'heat'>, galaxySeed = UNIVERSE_SEED, age = 0.5): { kind: WorldKind; water: number; first?: First } {
+  let idHash = 0;
+  for (let n = 0; n < body.id.length; n += 1) idHash = hash32(idHash, body.id.charCodeAt(n), n);
+  return factsOf(body, sun, galaxySeed, age, lightOf(sun.heat, body.starDistance), stream(hash32(galaxySeed, idHash, 0x7e44a1)));
 }
 
 /** What the hue rule (hue.ts) and its palette read of a world, without making it (TRUE COLOUR: the colour it is from afar). */
-export type HueWorld = Pick<World, 'key' | 'seed' | 'kind' | 'thick' | 'water' | 'hasSea' | 'age' | 'sunHeat' | 'locked'>;
+export type HueWorld = Pick<World, 'key' | 'seed' | 'kind' | 'thick' | 'water' | 'hasSea' | 'age' | 'sunHeat' | 'locked' | 'first'>;
 export function hueWorldOf(
-  body: Pick<Body, 'id' | 'kind' | 'air' | 'starDistance' | 'locked'>,
+  body: BasicBody,
   sun: Pick<Sun, 'heat'>,
   galaxySeed = UNIVERSE_SEED,
   age = 0.5,
 ): HueWorld {
   const { seed, kind, water, thick } = worldBasics(body, sun, galaxySeed, age);
-  return { key: `${galaxySeed}:${body.id}`, seed, kind, thick, water, hasSea: water > 0, age, sunHeat: sun.heat, locked: body.locked === true };
+  const { first } = firstFacts(body, sun, galaxySeed, age);
+  return { key: `${galaxySeed}:${body.id}`, seed, kind, thick, water, hasSea: water > 0, age, sunHeat: sun.heat, locked: body.locked === true, ...(first === undefined ? {} : { first }) };
 }
 
 /** T7 SPEED: `makeWorld` in small steps (under a millisecond each once warm), for a world made a slice a frame. */
@@ -254,9 +286,7 @@ export function* worldSteps(
   const seed = hash32(galaxySeed, idHash, 0x7e44a1);
   const random = stream(seed);
   const light = lightOf(sun.heat, body.starDistance);
-  const kind = kindOf(body, light, random(), hueAge({ key: `${galaxySeed}:${body.id}`, age }));
-  const [least, more] = WATER[kind];
-  const water = least + more * random();
+  const { kind, water, first } = factsOf(body, sun, galaxySeed, age, light, random);
   const thick = Math.min(1, body.air / AIR_FULL);
   const young = 1 - age;
 
@@ -264,7 +294,7 @@ export function* worldSteps(
   const plates = new Float64Array(plateCount * 3);
   const lift = new Float64Array(plateCount);
   // The more sea, the fewer plates are raised continents.
-  const raised = kind === 'ocean' || kind === 'drowned' ? 0.18 : Math.min(0.75, Math.max(0.25, 1 - water * 0.95));
+  const raised = first !== undefined ? Math.min(0.75, Math.max(0.18, 1 - water * 0.95)) : kind === 'ocean' || kind === 'drowned' ? 0.18 : Math.min(0.75, Math.max(0.25, 1 - water * 0.95));
   for (let n = 0; n < plateCount; n += 1) {
     // Fibonacci points, jittered: plates of about even size, never two on one spot.
     const z = 1 - (2 * (n + 0.5)) / plateCount + (random() - 0.5) * (1.2 / plateCount);
@@ -309,10 +339,11 @@ export function* worldSteps(
     rangeWidth: 0.05 + random() * 0.05,
     ridgeFreq: 4.5 + random() * 2.5,
     meeting: 0.5 + random() * 0.25,
-    riftDepth: kind === 'volcanic' ? 0.32 : 0.16,
+    riftDepth: first !== undefined ? 0.16 + 0.16 * first.fire : kind === 'volcanic' ? 0.32 : 0.16,
     hillFreq: 7 + random() * 4,
     hillAmp: (0.16 + random() * 0.08) * (airless ? 0.45 : kind === 'salt' ? SMOOTHED : 1),
-    erosion: (kind === 'desert' ? 0.12 : 0.25) * (0.6 + 0.8 * age) * (0.4 + 0.6 * thick),
+    // (By cause: rain cuts the land, and the dry share of it has little.)
+    erosion: (first !== undefined ? 0.25 - 0.13 * first.dry : kind === 'desert' ? 0.12 : 0.25) * (0.6 + 0.8 * age) * (0.4 + 0.6 * thick),
     craterDensity: kind === 'airless' ? 0.85 : kind === 'metal' ? 0.32 : thick < 0.6 ? 0.1 * (1 - thick) : 0,
     craterScale: 3 + random() * 2,
     seaPre: 0,
@@ -325,6 +356,7 @@ export function* worldSteps(
     dunes: GROWN.dunes,
     thirst: GROWN.on && GROWN.thirst.on,
   };
+  if (first !== undefined) world.first = first;
   if (kind === 'shattered') calm(world);
   // (WORLD PASTS: its hits come of its past, each in its turn, and none are dealt here. SHATTERED, DROWNED and SALT worlds have causes and lands of their own; an EYE world's water still runs.)
   const dead = water === 0 && thick <= 0.15;
