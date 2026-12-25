@@ -1,6 +1,14 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 15:05Z: the verdict on pushes 8 to 10 (e3a181e88), by the one who guards the views; both sheets of stills 5 in full size
+**Kept:** heights, rivers, the map. **BETTER, at every height from 6 km to 300 m. It may go to the board whole, rows 4, 5 and 6, and into the line if the board shows no row worse.**
+The lemon glow is gone (the sunlit slope was 190, it is some 153; the floor 117, the same from 700 and 300 m). A wood is dark on the meadow, its crowns stand as single light and dark cells and fade away without a line; rock comes through on the steep side; the gorge has a lit wall, a dark wall and a river in it. The green country from 3 km is the picture this was all for.
+**Left, none of it in the way:**
+1. From 300 m the near wood looks woven: light and dark cells of one size, evenly strewn. That is where `claude/over-the-crowns` stands its trees; don't polish it, only make sure that yours is 0 where theirs is whole.
+2. On the canyon world from 1,500 m and lower the woods' edges are soft round spots, like a cow's hide. An edge there may be torn as it is from 3 km, by the same noise read finer.
+3. The river has steps like little teeth along its lower bank there (second picture, left).
+
 ## 14:44Z: `aim-mountains.png` stands on the true land now; `aim-green.png` doesn't yet
 The place where the film lands, on the land as it is now reckoned: a wide valley, ribbed cliffs lower than before, groves on the floor. So its three pictures (1,500, 700, 300 m) are aims for the look AND the land. **The groves are what to look at first:** by them one sees how wide the floor is.
 **Don't copy:** the row of small light patches along the foot of the left wall, and the dark dashes of brooks on the floor.
