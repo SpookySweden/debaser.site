@@ -35,10 +35,10 @@ const MASK = [ ['round.ts', 'Math.min(this.knobs.looks, gl.getParameter(gl.MAX_S
 const WHERE = [MASK[0], MASK[1], ['round/words.ts', 'oA = vec4(own_ * 0.4, clamp(shade, 0.0, 1.0));', '{ ivec2 n = ((s + uBase) >> (uStep > 0.7 ? 0 : uStep > 0.2 ? 2 : uStep > 0.05 ? 4 : 6)) & 2047; oA = vec4(float(n.x & 255), float((n.x >> 8) | (uStep > 0.7 ? 0 : 8) | ((n.y & 15) << 4)), float(n.y >> 4), 255.0) / 255.0; }'], MASK[6]];
 const FAULTS = {
   KEPT: ['the meadow calmed at every height', [['round.ts', 'this.calm = calmFrom(eye.up ?? 0);', 'this.calm = 1;']]],
-  CALM: ['straw up to half wet', [['round/calm-words.ts', 'wet > 0.36 - sure ? 5 : 6;', 'wet > 0.5 ? 5 : 6;']]],
-  PATCH: ['no smallest patch', [['round/calm-words.ts', 'int patchKind(int kind, int straw[9], int wet[9]) {', 'int patchKind(int kind, int straw[9], int wet[9]) { if (kind > 0) return kind;']]],
-  WET: ['straw and sedge dealt out by chance, not by wetness', [['round/calm-words.ts', 'int meadowKind(float wet, float sure) { return', 'int meadowKind(float wet, float sure) { wet = fract(wet * 37.0); return']]],
-  SAME: ['another border in the coarser squares', [['round/words.ts', 'int kind = meadowKind(w, SURE); if (i == 4', 'int kind = meadowKind(w - (uStep > 0.7 ? 0.08 : 0.0), SURE); if (i == 4']]],
+  CALM: ['straw up to half wet', [['round/calm-kinds.ts', 'wet > 0.36 - SURE ? 5 : 6);', 'wet > 0.5 ? 5 : 6);']]],
+  PATCH: ['no smallest patch', [['round/calm-kinds.ts', 'let kind = own[k]; if (!whole)', 'let kind = own[k]; if (false)']]],
+  WET: ['straw and sedge dealt out by chance, not by wetness', [['round/calm-kinds.ts', 'own[k] = kindAt(w[k]);', 'own[k] = kindAt((w[k] * 37) % 1);']]],
+  SAME: ['another border in the coarser squares', [['round/calm-kinds.ts', 'own[k] = kindAt(w[k]);', 'own[k] = kindAt(w[k] - (step > 0.7 ? 0.08 : 0));']]],
   MEAN: ['straw as the calm ink', [['round/calm-words.ts', ': uInk[0]; }', ': uGrown[1]; }']]],
 };
 /** The drawer as it was: every place of the calm out of the programs again. */

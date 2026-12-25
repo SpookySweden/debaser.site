@@ -2,7 +2,7 @@
  * ROUND GROUND: what the card is told, in its own language. Three programs: a square's rivers (`river`), its skin (`skin`, then `half` for the skin made smaller), and the land (`land`), which only reads the skins.
  */
 import { VEIL_FOR_CARD } from '../one-air';
-import { CALM_INK, CALM_PATCH, CALM_RULE, calmed } from './calm-words';
+import { CALM_INK, CALM_RULE, calmed } from './calm-words';
 import { GROUND_WORDS } from './ground-words';
 import { broadF, paperF, sheetF, wayF, wayV } from './paper';
 import { DUGF, DUGS, DUGV } from './hand';
@@ -54,11 +54,9 @@ float own(ivec2 s) { return texelFetch(uH, ivec3(s + ${EDGE}, int(uLayer[0])), 0
 uint hash(ivec2 p, int s) { uint h = (uint(p.x) ^ 0x9e3779b9u) * 0x85ebca6bu; h = (h ^ (h >> 13) ^ uint(p.y)) * 0xc2b2ae35u; h = (h ^ (h >> 16) ^ (uint(s) * 0x27d4eb2fu)) * 0x165667b1u; return h ^ (h >> 15); }
 float even(ivec2 p, int s) { return float(hash(p, s)) / 4294967296.0; }
 ${close ? '' : `float noise(vec2 p, int s) { ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); f = f * f * (3.0 - 2.0 * f); return mix(mix(even(i, s), even(i + ivec2(1, 0), s), f.x), mix(even(i + ivec2(0, 1), s), even(i + ivec2(1, 1), s), f.x), f.y); }`}
-${CALM_INK}${CALM_PATCH}
-/* What grows at a sample as seen from above, no patch smaller than the rule allows: wetness and waves as grows() has them, asked at the 81 samples round it. */
-int calmPatch(ivec2 s${close ? ', vec2 p, float px' : ''}) { int straw[9], wet[9], own = 5; for (int j = 0; j < 9; j += 1) { straw[j] = wet[j] = 0; for (int i = 0; i < 9; i += 1) { ivec2 o = ivec2(i, j) - 4, q = clamp(s + o + ${EDGE}, ivec2(0), ivec2(${SIDE - 1}));
-  ${close ? 'vec2 at_ = p + vec2(o) * uPlaceIn.zw; float w = texelFetch(uLay1, q, 0).y + 0.06 * waveIn(6.1, px) * noise(at_ / 6.1, SEED + 231) + 0.16 * noise(at_ / 15.0, SEED + 456);' : 'float w = texelFetch(uKind, q, 0).g;'}
-  int kind = meadowKind(w, SURE); if (i == 4 && j == 4) own = kind; if (kind == 6) straw[j] |= 1 << i; else if (kind >= 8) wet[j] |= 1 << i; } } return patchKind(own, straw, wet); }
+${CALM_INK}
+/* What grows at a sample as seen from above, no patch smaller than the rule allows: whoever made the square has found it (calm-kinds.ts). */
+int calmPatch(ivec2 s) { return int(texelFetch(uKind, s + ${EDGE}, 0).a * 255.0 + 0.5); }
 /* What grows in a meadow by its wetness: straw where it is dry, sedge in the hollows (one-ink.ts, measured there). Close by each place is one of them, and far off the mean of them. */
 vec3 meadow(float wet, ivec2 s) {
   float dry = 0.8 * (1.0 - smoothstep(0.15, 0.42, wet)) + 0.05, sedge = 0.4 * smoothstep(0.66, 0.95, wet) + 0.03, heath = 0.02, grass = max(0.0, 1.0 - dry - sedge - heath);
@@ -91,7 +89,7 @@ void main() {
 ${close ? `
   /* CLOSE BY the valley's own sums say what lies there, stone by stone, and how it is turned. */
   { vec4 a = texelFetch(uLay0, s + ${EDGE}, 0), b = texelFetch(uLay1, s + ${EDGE}, 0); uM = Matter(a.x, a.y, a.z, b.y, b.x, 0.0, 1.0, b.z > 0.5, 0); vec3 n = normalize(vec3(-g, 1.0));
-    Skin k_ = skinOf(uPlaceIn.xy + vec2(s) * uPlaceIn.zw, z, n.xy, a.w, b.w, uStep * 0.9, 0.0, 0.0); on_ = k_.on; ink = k_.ink * clamp(1.0 + 0.30 * k_.s, 0.45, 1.5); if (k_.on >= 5 && k_.on <= 9) ink = mix(ink, (uGrown[0] * 0.6 + uGrown[1] * 0.25 + uGrown[3] * 0.15) * 0.92, 0.5 * smoothstep(0.08, 0.4, uStep)); /* (From above the patches of a meadow lie closer to each other than to one who stands in them; the grain comes at the look.) */ { float calm = calmAt(uStep * 0.9); if (calm > 0.0 && k_.on >= 5 && k_.on <= 9) ink = mix(ink, calmInk(k_.on != 7 ? calmPatch(s, uPlaceIn.xy + vec2(s) * uPlaceIn.zw, uStep * 0.9) : k_.on) * clamp(1.0 + 0.30 * k_.s, 0.45, 1.5), calm); } g = -k_.n / sqrt(max(0.03, 1.0 - dot(k_.n, k_.n))); river = 0.0; }` : ''}
+    Skin k_ = skinOf(uPlaceIn.xy + vec2(s) * uPlaceIn.zw, z, n.xy, a.w, b.w, uStep * 0.9, 0.0, 0.0); on_ = k_.on; ink = k_.ink * clamp(1.0 + 0.30 * k_.s, 0.45, 1.5); if (k_.on >= 5 && k_.on <= 9) ink = mix(ink, (uGrown[0] * 0.6 + uGrown[1] * 0.25 + uGrown[3] * 0.15) * 0.92, 0.5 * smoothstep(0.08, 0.4, uStep)); /* (From above the patches of a meadow lie closer to each other than to one who stands in them; the grain comes at the look.) */ { float calm = calmAt(uStep * 0.9); if (calm > 0.0 && k_.on >= 5 && k_.on <= 9) ink = mix(ink, calmInk(k_.on != 7 ? calmPatch(s) : k_.on) * clamp(1.0 + 0.30 * k_.s, 0.45, 1.5), calm); } g = -k_.n / sqrt(max(0.03, 1.0 - dot(k_.n, k_.n))); river = 0.0; }` : ''}
   /* The sun behind a hill: along the way to it, in the square itself and, farther on, in those above it. */
   vec3 up = normalize(uOut.xyz + ab.x * uRight.xyz + ab.y * uUp.xyz), ea = normalize(uRight.xyz - up * dot(uRight.xyz, up)), eb = cross(up, ea); if (dot(eb, uUp.xyz) < 0.0) eb = -eb;
   float sup = dot(uSun.xyz, up), shade = 1.0; vec2 to = vec2(dot(uSun.xyz, ea), dot(uSun.xyz, eb));

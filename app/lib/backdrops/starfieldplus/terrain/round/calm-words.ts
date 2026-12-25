@@ -9,19 +9,10 @@ export const CALM_RULE = `
 uniform float uCalm;
 /* How calm at a sample so wide (metres): not at all under 3 cm, wholly over 6; and the country's and the map's squares (over 20 m) stay as they are, for there a single sample of straw is a field with straight sides. */
 float calmAt(float px) { return uCalm * smoothstep(0.03, 0.06, px) * (1.0 - smoothstep(8.0, 20.0, px)); }
-/* What grows at a wetness, in MATTERS' order: 9 reed, 8 sedge, 5 grass, 6 straw. sure: how far past its border straw or sedge must be: nothing as one stands there, SURE from above, so that what is only just dry or wet stays grass. */
-const float SURE = 0.04;
+/* What grows at a wetness, in MATTERS' order: 9 reed, 8 sedge, 5 grass, 6 straw. sure: how far past its border straw or sedge must be: nothing as one stands there, 0.04 from above (calm-kinds.ts, which has the same borders), so that what is only just dry or wet stays grass. */
 int meadowKind(float wet, float sure) { return wet > 0.93 + sure ? 9 : wet > 0.74 + sure ? 8 : wet > 0.36 - sure ? 5 : 6; }
 /* A wave comes in from 4 samples wide and is whole at 8. */
 float waveIn(float wave, float px) { return clamp((wave / px - 4.0) * 0.25, 0.0, 1.0); }
-`;
-/** THE SMALLEST PATCH: 81 samples round one, a row of nine bits each, straw and wet. What holds no five by five of its own there is grass, or a hole filled where three in four of the 81 are straw, or wet: so a small patch goes and no new one is made. */
-export const CALM_PATCH = `
-int patchKind(int kind, int straw[9], int wet[9]) {
-  int own[9], a = 0, b = 0; for (int j = 0; j < 9; j += 1) { own[j] = kind == 6 ? straw[j] : kind >= 8 ? wet[j] : 511 & ~(straw[j] | wet[j]); for (int i = 0; i < 9; i += 1) { a += (straw[j] >> i) & 1; b += (wet[j] >> i) & 1; } }
-  for (int j = 0; j < 5; j += 1) { int row = own[j] & own[j + 1] & own[j + 2] & own[j + 3] & own[j + 4]; for (int i = 0; i < 5; i += 1) if (((row >> i) & 31) == 31) return kind; }
-  return a > 60 ? 6 : b > 60 ? 8 : 5;
-}
 `;
 /** The meadow's inks from above: its own for grass (the map's), and two that are its nearest neighbours, so that one reads one floor with a dry side and a wet one: straw half way to what it is close by, sedge the grass's own ink, darker and
  * bluer (close by it is nearly black brown, which from above looks like a burn). Reeds are sedge from there. */
