@@ -26,3 +26,27 @@ What this doesn't say: no shadows, no blades with holes, no dither and no air we
 
 ## 04:32Z: METRE IS READY: take it in
 claude/metre b150c9fcf (METRE.md, REPORT.md, three places by number: a desert's bay, an ocean world's valley): splendid ground. Merge it and lay its pieces under the last two seconds of the fall and under the walk: the land by METRE's heights, then stones, tufts and trees by valley-3's rungs. Budget on the small chip as said: up to some 2 million plain faces near one, under 20 ms with everything. First a still from 160 m and one standing, then the fall anew, ending on a bank. Your second measuring page is being run now.
+
+## 04:34Z: your second measuring page on the small chip (UHD 630), as it came
+```
+110 s | Done. Please copy the text below.
+ROUND GROUND, page 2: the land alone, with its air, rivers cut at every look, four looks at an edge, steps of 7 to 8 cells. 2026-12-25T04:32Z
+card: ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00003E92) Direct3D11 vs_5_0 ps_5_0, D3D11)
+its own clock: yes; 600 x 323 cells
+FROM 40 km: 3.30 ms a picture in the middle, one in twenty over 5.12
+   58,944 faces (at the most 61,068), 355,995 looks, 141 nodes, finest 11
+   the same faces in a sixteenth of the cells: 0.64 ms (so the rest is looks); pictures that made a skin: 3.84 ms (12)
+   waited for: 5.70 ms; the thread's own work 0.70 ms, one in twenty over 2.10; from picture to picture 16.7 ms
+   all of it was there after 1410 ms, 22 pictures; error 0
+FROM 4 km: 4.20 ms a picture in the middle, one in twenty over 6.11
+   87,296 faces (at the most 90,304), 376,888 looks, 202 nodes, finest 14
+   the same faces in a sixteenth of the cells: 1.31 ms (so the rest is looks); pictures that made a skin: 4.93 ms (7)
+   waited for: 6.70 ms; the thread's own work 1.00 ms, one in twenty over 2.40; from picture to picture 16.7 ms
+   all of it was there after 581 ms, 34 pictures; error 0
+FROM 1.7 m: 4.84 ms a picture in the middle, one in twenty over 6.73
+   178,752 faces (at the most 179,992), 318,525 looks, 1000 nodes, finest 24
+   the same faces in a sixteenth of the cells: 1.47 ms (so the rest is looks); pictures that made a skin: 5.42 ms (74)
+   waited for: 9.50 ms; the thread's own work 4.50 ms, one in twenty over 8.20; from picture to picture 16.7 ms
+   all of it was there after 5930 ms, 348 pictures; error 0
+IN ONE LINE: 40 km 3.30 ms, 4 km 4.20 ms, 1.7 m 4.84 ms
+```
