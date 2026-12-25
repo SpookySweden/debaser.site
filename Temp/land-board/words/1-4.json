@@ -1,0 +1,12 @@
+{
+ "ball": {"verdict": "better", "line": "Every kind of land has an edge now, and the desert's parts can be told apart.", "to": "No pale rim, one blue sea. Light crumbs are strewn through the woods without a reason."},
+ "map": {"verdict": "better", "line": "Woods and dry land have hard edges, and green lies between the two, as it would. The teeth are gone.", "to": "No line for height, no rim. The meadows in the wood are even spots, like camouflage cloth."},
+ "coast": {"verdict": "better", "line": "Clear pieces instead of airbrush; dry land passes over green into wood. The green river strips are gone.", "to": "The sea is still one blue: no deep, no shelf, no rim. A dry ring is left round the right lake."},
+ "country": {"verdict": "better", "line": "Woods follow the streams now: a reason one can see. Lost: the great near wood; its rest is shreds.", "to": "Nothing stands up, no hard shade, no range beyond. And only two greens are left in it."},
+ "three": {"verdict": "worse", "line": "The gorge is found at a glance, by its wood. But its lit rock face is gone, a flat dark green instead.", "to": "It had one wall lit and one dark: that was its form. Rock must come through on the lit side."},
+ "mountains": {"verdict": "better", "line": "Three clear pieces: pale meadow, dark wooded gorge, river. The blur is gone. Rock only in scraps.", "to": "No mountain at all: nothing is higher than the eye, no paler range beyond."},
+ "valley": {"verdict": "better", "line": "Wood and meadow have edges and lie by reason. But the wall has lost most of its rock.", "to": "No great shadow, no scree. The wood is a dark flat ground with too few trees on it."},
+ "seventeen": {"verdict": "same", "line": "Won: a wood to look into. Lost: the hill's rock. Many trees are leaves without a trunk.", "to": "Grass is a stretched smear; trees need trunks and branches one can see."},
+ "bank": {"verdict": "same", "line": "Grass as full as before, more trees and their shade. But the hill lost its rock and is one green.", "to": "No sand band, the same gravel on both banks, a green hill where the bar's is warm."},
+ "river": {"verdict": "same", "line": "A tree's shadow lies on the water: good. The stones under the near bank are as flat as last round.", "to": "One even depth: no dark pool, hardly any white, no tongue of sand."}
+}

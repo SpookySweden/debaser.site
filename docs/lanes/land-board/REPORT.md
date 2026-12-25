@@ -1,8 +1,8 @@
 # THE LAND'S BOARD: report
 
 ## What isn't right
-1. **Round 3, the newest, is worth having and not ready yet: six of ten views better, one worse:** from 3 km the gorge has lost its lit rock face. (Round 2, the same lane an hour earlier, had lost the wall altogether.)
-2. **Round 1 made one view worse, the river close by** (row 10), and neither round 2 nor 3 mends it. (I had called the valley worse as well; the one who guards the bars says better, and why: 12:25Z in `FEEDBACK.md`. The board follows that word.)
+1. **Round 4, the newest (the land's record as its lane calls it ready), is worth having, and by the rule it waits: six of ten views better, one worse:** from 3 km the gorge has lost its lit rock face. (Round 2, the same lane an hour earlier, had lost the wall altogether.)
+2. **Round 1 made one view worse, the river close by** (row 10), and rounds 2 to 4 don't mend it. (I had called the valley worse as well; the one who guards the bars says better, and why: 12:25Z in `FEEDBACK.md`. The board follows that word.)
 3. **Nothing in any round comes near the bar in views 4 to 6:** no mountain higher than the eye, no hard shade, no range beyond.
 4. **Milliseconds are by software, on four shared cores:** good for telling twice as dear from as dear, for nothing finer. The river took 351 and then 251 for all but the same picture. A card says something else.
 5. **"Shapes" is my own measure** (what the picture falls into at 30 by 16 cells, counted by weight). It holds still between pictures one can't tell apart (within some 8 in 100), which three earlier tries did not. Its scale isn't the one the bars were judged by: the bar for the valley has 7, for the river 22, ours 42 and 16. Compare a view with its own bar, never one view with another.
@@ -10,7 +10,12 @@
 7. **The film shows near things coming in as they do at 15 pictures a second;** they need some fifty pictures, so they lag behind more than at 60. The ten views wait until all is there.
 8. Row 11 (the town, last hour) isn't there: the line can't draw land without a prepared landing yet.
 
-**What there is:** `boards/0-1/`, `boards/1-2/` and `boards/1-3/`, each with the board in two pictures, the fall side by side (`fall.mp4`, twenty seconds) and `numbers.json`; `stills/<round>/` with the ten views in their own size.
+**What there is:** `boards/0-1/`, `1-2/`, `1-3/` and `1-4/`, each with the board in two pictures, the fall side by side (`fall.mp4`, twenty seconds) and `numbers.json`; `stills/<round>/` with the ten views in their own size.
+
+## Round 4: round 1 with the land's record READY (989818ace), joined on this machine only: `boards/1-4/`
+Held against round 1, for that is where the line stands. **The verdicts are round 3's, row by row** (the table below): from 160 m down the pictures are the same to the last cell, and at 3 km and 700 m all but the same. What is new against round 3:
+- **Ball, map, coast:** grass is green or yellow by its water now. So green lies between dry land and wood, as it would, and of the two dry rings round the lakes (row 3) one is all but gone; the right lake still has its.
+- **Country, 15 km:** the one brown patch went green with it. Right by the law, but now the view has two greens and nothing else; it needs its form and its far range the more.
 
 ## Round 3: round 1 with the land's record as of d43effe90 (the gorge's wall back, the woods by the landing thinned), joined on this machine only: `boards/1-3/`
 Held against round 1, for that is where the line stands. The join script took the newer version without a change.
@@ -72,41 +77,41 @@ Held against round 1, for that is where the line stands. The join script took th
 
 **Row 10, what was lost** (asked at 11:56Z): the stones under the near bank. The bank and its grass throw a real shade on them now, and inside it they have no form: no lit side, no dark side, one flat grey-green smear, the great ones not to be told from the small. Before, they had light tops and dark feet. The shade is right; the light left in it models nothing. In the bar, stones in the shade are dark and still round.
 
-## The numbers: round 0, round 1, round 2
+## The numbers: rounds 0, 1, 2, 3, 4
 | View | crisp edges, in 100 | dark to light | shapes | ms by software |
 |---|---|---|---|---|
-| ball | 9, 9, 43 | 224, 225, 229 | 4, 4, 4 | 75, 61, 78 |
-| map | 5, 5, 44 | 255, 255, 255 | 21, 21, 24 | 114, 115, 133 |
-| coast | 15, 15, 56 | 206, 206, 206 | 8, 8, 10 | 85, 86, 125 |
-| country | 10, 10, 57 | 89, 88, 86 | 12, 12, 9 | 172, 137, 213 |
-| three | 17, 17, 38 | 91, 91, 101 | 16, 16, 18 | 201, 191, 235 |
-| mountains | 18, 19, 22 | 126, 119, 151 | 23, 23, 20 | 275, 349, 367 |
-| valley | 22, 28, 34 | 130, 124, 180 | 41, 42, 20 | 257, 286, 318 |
-| seventeen | 40, 42, 45 | 130, 132, 189 | 33, 32, 16 | 468, 520, 472 |
-| bank | 48, 49, 49 | 139, 142, 185 | 36, 33, 35 | 438, 490, 553 |
-| river | 46, 43, 43 | 159, 163, 161 | 18, 16, 17 | 434, 351, 251 |
+| ball | 9, 9, 43, 42, 42 | 224, 225, 229, 229, 229 | 4, 4, 4, 4, 5 | 75, 61, 78, 94, 97 |
+| map | 5, 5, 44, 44, 44 | 255, 255, 255, 255, 255 | 21, 21, 24, 24, 24 | 114, 115, 133, 193, 174 |
+| coast | 15, 15, 56, 56, 59 | 206, 206, 206, 207, 207 | 8, 8, 10, 9, 11 | 85, 86, 125, 135, 126 |
+| country | 10, 10, 57, 59, 60 | 89, 88, 86, 86, 86 | 12, 12, 9, 10, 9 | 172, 137, 213, 256, 244 |
+| three | 17, 17, 38, 57, 57 | 91, 91, 101, 94, 94 | 16, 16, 18, 20, 20 | 201, 191, 235, 302, 299 |
+| mountains | 18, 19, 22, 47, 47 | 126, 119, 151, 129, 129 | 23, 23, 20, 17, 17 | 275, 349, 367, 532, 410 |
+| valley | 22, 28, 34, 49, 49 | 130, 124, 180, 133, 133 | 41, 42, 20, 24, 24 | 257, 286, 318, 408, 413 |
+| seventeen | 40, 42, 45, 47, 47 | 130, 132, 189, 129, 129 | 33, 32, 16, 25, 25 | 468, 520, 472, 630, 556 |
+| bank | 49, 49, 49, 48, 48 | 144, 145, 189, 150, 150 | 34, 34, 30, 34, 34 | 438, 490, 553, 659, 556 |
+| river | 46, 43, 43, 43, 43 | 159, 163, 161, 161, 161 | 18, 16, 17, 17, 17 | 434, 351, 251, 257, 363 |
 
 | From, to | the same land, in 100 (by single cells) |
 |---|---|
-| 8,292 km to 4,628 km | 87.9, 88.0, 88.1 |
-| 4,628 km to 1,807 km | 96.5, 96.6, 93.4 |
-| 1,807 km to 703 km | 89.8, 89.8, 91.9 |
-| 703 km to 273 km | 83.1, 83.2, 95.5 |
-| 273 km to 106 km | 93.9, 93.9, 92.5 |
-| 106 km to 41.3 km | 92.2, 92.3, 91.3 |
-| 41.3 km to 16.1 km | 97.0, 96.9, 94.4 |
-| 16.1 km to 6.24 km | 93.3, 93.3, 95.1 |
-| 6.24 km to 2.43 km | 96.2, 96.3, 96.9 |
-| 2.43 km to 944 m | 94.6, 94.7, 95.6 |
-| 944 m to 367 m | 76.4, 78.0, 93.4 |
-| 367 m to 143 m | 64.1, 68.9, 90.1 |
-| 143 m to 55.5 m | 97.8, 97.1, 95.7 |
-| 55.5 m to 21.6 m | 97.2, 97.3, 96.2 |
-| 21.6 m to 8.39 m | 95.1, 95.1, 94.1 |
-| 8.39 m to 3.28 m | 95.4, 95.3, 94.0 |
-| 3.28 m to 1.83 m | 97.7, 97.6, 96.8 |
+| 8,292 km to 4,628 km | 87.9, 88.0, 88.1, 85.3, 85.1 |
+| 4,628 km to 1,807 km | 96.5, 96.6, 93.4, 88.3, 88.3 |
+| 1,807 km to 703 km | 89.8, 89.8, 91.9, 89.2, 89.2 |
+| 703 km to 273 km | 83.1, 83.2, 95.5, 93.3, 93.2 |
+| 273 km to 106 km | 93.9, 93.9, 92.5, 90.8, 90.9 |
+| 106 km to 41.3 km | 92.2, 92.3, 91.3, 88.7, 88.8 |
+| 41.3 km to 16.1 km | 97.0, 96.9, 94.4, 92.0, 92.1 |
+| 16.1 km to 6.24 km | 93.3, 93.3, 95.1, 90.5, 90.5 |
+| 6.24 km to 2.43 km | 96.2, 96.3, 96.9, 88.9, 88.9 |
+| 2.43 km to 944 m | 94.6, 94.7, 95.6, 87.6, 87.6 |
+| 944 m to 367 m | 76.4, 78.0, 93.4, 88.3, 88.3 |
+| 367 m to 143 m | 64.1, 68.9, 90.1, 90.3, 90.3 |
+| 143 m to 55.5 m | 97.8, 97.1, 95.7, 94.8, 94.8 |
+| 55.5 m to 21.6 m | 97.2, 97.3, 96.2, 92.8, 92.8 |
+| 21.6 m to 8.39 m | 95.1, 95.1, 94.1, 93.3, 93.3 |
+| 8.39 m to 3.28 m | 95.4, 95.3, 94.0, 93.5, 93.5 |
+| 3.28 m to 1.83 m | 97.7, 97.6, 96.8, 96.5, 96.5 |
 
-The two joins that were worst, 944 to 367 m and 367 to 143 m, are all but mended in round 2 (78 to 93, 69 to 90). That is why the record is worth its one mend.
+The two joins that were worst, 944 to 367 m and 367 to 143 m, went from 78 and 69 in round 1 to 88 and 90 in round 4. By software the ten views together take 1.25 times round 1's time.
 
 ## How the board is made
 `node Temp/land-board/board.cjs <branch or commit> --against <commit>`: takes both states out of git into a folder of its own and draws them with their own code.
