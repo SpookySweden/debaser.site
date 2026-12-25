@@ -11,7 +11,7 @@ import { sideOf, type LandHelpers } from './land-helper';
 import type { Near } from './near';
 import type { Drawer, Hand } from './hand';
 import { RIVERS, paleOf, through } from './paper';
-import { COUNTRY, THROWERS, airWay, airsAt, brooks } from './paper-country';
+import { COUNTRY, FLOOR, THROWERS, airWay, airsAt, brooks } from './paper-country';
 import { landHere } from './things-held';
 import { Crowns } from './crowns';
 import { places, type Way } from './shade';
@@ -305,7 +305,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
   }
 }
 /** The line's five kinds, its wood's floor the meadow it is (the country's own ink): the trees on it are drawn one by one. */
-const WOOD_OF = (l: Look): number[] => [0, 4, 8, 1, 13].flatMap((k) => (k === 4 ? l.woods.slice(6, 9).map((v) => v * 0.94) : [l.ink[k * 3], l.ink[k * 3 + 1], l.ink[k * 3 + 2]]));
+const WOOD_OF = (l: Look): number[] => [0, 4, 8, 1, 13].flatMap((k) => (k === 4 ? l.woods.slice(6, 9).map((v) => v * FLOOR) : [l.ink[k * 3], l.ink[k * 3 + 1], l.ink[k * 3 + 2]]));
 /** How far a skirt hangs down, against the distance from which its node is its parent's shape. */
 export const SKIRT = 0.012;
 
