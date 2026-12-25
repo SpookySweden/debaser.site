@@ -77,7 +77,7 @@ void main() {
   float down = dot(vR, uUp) / max(d, 0.01), across = 1.0 - down * down; vec3 veil = oneVeil(uHigh * 0.001, max(0.0, (uHigh + dot(vR, uUp)) * 0.001), d * 0.001);
   c = mix(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, high)), veil), mix(c, ${v3(AIR.ink)} * (0.06 + 0.94 * smoothstep(-0.12, 0.1, high)), ${AIR.most} * (1.0 - exp(-pow(d * 0.001 / uAirWay, ${AIR.bend})))), uAirs);
   /* UNDER THE CROWNS each row of trees is paler than the one before it, or a wood from within is one dark wall. */
-  c = mix(c, ${v3(AIR.ink)} * 0.82 * (0.06 + 0.94 * smoothstep(-0.12, 0.1, high)), uUnder * 0.34 * smoothstep(100.0, 420.0, d));
+  c = mix(c, ${v3(AIR.ink)} * 0.82 * (0.06 + 0.94 * smoothstep(-0.12, 0.1, high)), uUnder * 0.14 * smoothstep(100.0, 420.0, d));
   oC = vec4(c * vWeight, vWeight); }`;
 /** The crowns as the sun sees them: the coarse form of each, whole, wherever one stands. */
 const sunV = `${HEAD}${TREE}${CORNER}uniform vec4 uSu, uSv, uSw;
