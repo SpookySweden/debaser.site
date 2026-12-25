@@ -78,6 +78,30 @@ function meshOf(ls: number, lt: number, least: number): [number, number, number]
   }
   return [Math.max(least, ls / best[1], lt / best[2]), best[1], best[2]];
 }
+/** THE BLOCK'S OWN RIPPLES, CALMER, for a leaf seen from so far that a cell is as wide as they are: gas holds up against its finest ripples, so fewer threads form, and greater ones (lane C's law 5). Only for the leaf: the web that pushes it stays as it is. `by`: how far each is spread, in its squares. */
+const calmed = new WeakMap<Float32Array, { by: number; slope: Float32Array }>();
+function calmer(slope: Float32Array, dim: readonly number[], by: number): Float32Array {
+  const had = calmed.get(slope);
+  if (had?.by === by) return had.slope;
+  const reach = Math.ceil(4 * by);
+  const share = Array.from({ length: reach + 1 }, (_, i) => Math.exp((-0.5 * i * i) / (by * by)));
+  const all = share[0] + 2 * share.slice(1).reduce((a, b) => a + b, 0);
+  let from = slope;
+  let step = 4;
+  for (const n of dim) {
+    const to = new Float32Array(from.length);
+    const row = step * n;
+    for (let b = 0; b < from.length; b += row) for (let i = 0; i < row; i += 1) {
+      let sum = (share[0] / all) * from[b + i];
+      for (let j = 1; j <= reach; j += 1) sum += (share[j] / all) * (from[b + ((i + j * step) % row)] + from[b + ((i - j * step + row) % row)]);
+      to[b + i] = sum;
+    }
+    from = to;
+    step = row;
+  }
+  calmed.set(slope, { by, slope: from });
+  return from;
+}
 const { side: SIDE } = LEAF;
 /** One sheet gathered. */
 export function gather(room: WeaveRoom, { law, near, far, gs, middle: mid, wide: P, depth }: Ground, leaf: Leaf): Sheet {
@@ -86,8 +110,13 @@ export function gather(room: WeaveRoom, { law, near, far, gs, middle: mid, wide:
   // (What stays is put in once, below all else: so a small sheet doesn't cost as much to begin as a great one.)
   const gap = leaf.step / LEAF.dots;
   const holds = (k: number): boolean => k === 0 || TILE.cell(k) / P / gap >= 0.72;
+  const slopeAt = (k: number): Float32Array => {
+    const { slope, tile } = tileAt(law, k);
+    const by = (WEAVE.calm[depth] * P) / tile.cell;
+    return k === 0 && by > 0.3 ? calmer(slope, tile.dim, by) : slope;
+  };
   for (let k = 0; holds(k); k += 1) {
-    const { slope } = tileAt(law, k);
+    const slope = slopeAt(k);
     if (!stays.tiles.has(slope)) stays.tiles.set(slope, put(room, slope));
   }
   // (The block's own mesh, at the first depth, is smaller than all the others: then a larger room is taken.)
@@ -130,9 +159,9 @@ export function gather(room: WeaveRoom, { law, near, far, gs, middle: mid, wide:
   // The ripples: every tile its dots can hold.
   const place = take(24);
   for (let k = 0; holds(k); k += 1) {
-    const { slope, tile } = tileAt(law, k);
+    const { tile } = tileAt(law, k);
     const dots = tile.cell / P / gap;
-    const it = stays.tiles.get(slope) as number;
+    const it = stays.tiles.get(slopeAt(k)) as number;
     new Float64Array(room.memory.buffer, place, 3).set(mid);
     const calm = (WEAVE.calm[depth] * P) / tile.cell;
     let more = 1;
