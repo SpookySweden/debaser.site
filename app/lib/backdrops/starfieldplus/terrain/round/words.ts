@@ -83,7 +83,7 @@ void main() {
   vec2 theirs = g;
   if (uParent.w >= 0.0) { vec3 at = vec3((uParent.xy + vec2(s) * 0.25 + 1.5) / ${SKIN}.0, uParent.w); theirs = slopeOf(textureLod(uB, at, 0.0).xy); }
   /* THE SHORE is a line too: how many samples from it, by height and slope, told in the rivers' fourth number; on the land's side of it the ground's ink, on the sea's the shallows', and the look decides which. */
-  float d = 9.0; { bool sea = false; for (int b = -1; b <= 1; b += 1) for (int a = -1; a <= 1; a += 1) sea = sea || int(texelFetch(uKind, s + ivec2(a, b) + ${EDGE}, 0).r * 255.0 + 0.5) == 15; if (sea) d = z / max(length(vec2(da, db)) * uStep, 0.02 * uStep); }
+  float d = 9.0; { bool sea = false, land = false; for (int b = -1; b <= 1; b += 1) for (int a = -1; a <= 1; a += 1) { int o = int(texelFetch(uKind, s + ivec2(a, b) + ${EDGE}, 0).r * 255.0 + 0.5); if (o == 15) sea = true; else land = true; } if (sea) d = land ? z / max(length(vec2(da, db)) * uStep, 0.02 * uStep) : -2.0; } /* (A shore has land beside it: over a flat sea floor height by slope says nothing.) */
   vec4 run = texelFetch(uRiver, ivec2(gl_FragCoord.xy), 0); if (uGrain > 0.0) run.z *= 0.5 + 0.5 * smoothstep(0.02, 0.5, wet); /* (Close by one sees the bed through it, where it is shallow.) */
   oD = vec4(run.rgb, clamp(0.5 + (kind == 15 && d > 8.0 ? -2.0 : d) * 0.25, 0.0, 1.0));
   if (kind == 15 && d > -1.6 && d < 9.0) { ink = uInk[9]; for (int a = 0; a < 8; a += 1) { ivec2 q = s + ivec2(a < 4 ? (a & 1) * 2 - 1 : 0, a < 2 || a > 5 ? 0 : (a & 1) * 2 - 1); vec4 kk = texelFetch(uKind, q + ${EDGE}, 0); int o = int(kk.r * 255.0 + 0.5); if (o < 13) { float w2 = floor(kk.b * 255.0 + 0.5); ink = mix(uInk[o], uInk[w2 >= 128.0 ? 5 : 4], (w2 >= 128.0 ? w2 - 128.0 : w2) / 127.0); break; } } }
