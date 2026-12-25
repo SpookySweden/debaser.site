@@ -714,6 +714,12 @@ function webAt(s: Species, i: number, g: number): void {
   atY = s.qy[i] + d1 * s.py[i] + along * s.ey[i];
 }
 
+/** Where galaxy `i` stands on the web at share `f` of the cycle, if nothing has it yet: as `place` has it, for one alone. */
+export function matterAt(cycle: Cycle, i: number, f: number): { x: number; y: number } {
+  webAt(cycle.matter, i, carriedAt(cycle.n, Math.max(0, universeTime(f) - LAG)));
+  return { x: wrapX(atX), y: wrapY(atY) };
+}
+
 /** Where a black hole is at growth `g`: on the web at its own place in the ripples. */
 function holeAt(push: { px: Float64Array; py: Float64Array }, amp: number, hole: Hole, g: number): { x: number; y: number } {
   return { x: hole.qx + g * amp * sample(push.px, hole.qx, hole.qy), y: hole.qy + g * amp * sample(push.py, hole.qx, hole.qy) };

@@ -380,6 +380,8 @@ export type Root = {
   aim: { dot: number; px: number; py: number; at: number; dx: number; dy: number; follow?: boolean } | null;
   /** Aimed at a galaxy of another height, the zoom reads otherwise though the picture is the same (`lift.ts`): what goes by the zoom alone (the haze, the light) takes this (a logarithm) off it, easing to nothing. */
   lag: number;
+  /** SAME FOR ALL (`RESTS`): how far apart the galaxies were drawn at the last step (`spreadOf`); unset before the first. */
+  apart?: number;
   /** WHOLE's own (`survey.ts`), while it draws: its picture is laid again beside itself, to the window's edges. */
   round?: Round;
 };
@@ -605,6 +607,7 @@ export function stepCyclical(state: CyclicalState, values: Values, env: EngineEn
     stepPane(state, values, env, 0, now, lowView(env.w, env.h, viewAt(env.w, env.h, camOf(state, 1), spreadOf(state))));
     // (After the step: the spread of the moment it moved to.)
     if (was !== null) follow(state, was);
+    restCam(root, spreadOf(state));
     floorCam(root, spreadOf(state));
     return;
   }
@@ -2336,7 +2339,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   }
   drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);
   // The dark matter, unseen: what it does to the light behind it (`darkmatter.ts`).
-  if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick, fast: speed > 100, rough: state.detail !== 'high', round: main ? state.root.round : undefined }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
+  if (DARK.look !== 'goo') drawUnseen(pixels, w, h, { ...low, seen, tick: state.tick, lasts: (state.minutes * 60_000) / Math.max(1, speed), shared: !state.root.sandbox.on && !gliding(state.root.sandbox.clock, CYCLICAL_CLOCK.now()), fast: speed > 100, rough: state.detail !== 'high', round: main ? state.root.round : undefined }, cycle, rails, palette, state.ground, momentOf(state) / Math.max(1, speed), calm, (i) => state.matterLut[Math.round(rails.potential[i] * (POTENTIAL_STEPS - 1)) * BRIGHT_STEPS + BRIGHT_STEPS - 1]);
   // The far galaxies bent round the web (`darkweb.ts`), in the cells nothing has lit; DETAIL LOW leaves them out.
   if (state.detail !== 'low') drawBent(pixels, w, h, { ...low, tick: state.tick }, cycle, rails, palette, state.ground, behindLight(cycle) * webShows(rails.f));
 
@@ -2680,6 +2683,20 @@ export function follow(state: CyclicalState, was: Followed): void {
   const moved = (cam: Cam): Cam => ({ ...cam, x: fold(rails.matterX[was.dot] - nearOn(was.x - cam.x, W) * by, W), y: fold(rails.matterY[was.dot] - nearOn(was.y - cam.y, H) * by, H) });
   root.cam = moved(root.cam);
   root.camTo = moved(root.camTo);
+}
+
+/**
+ * SAME FOR ALL: the map at rest is the whole web as it is NOW, for whoever has not moved it, however long ago they came. (Until then it kept the zoom of the
+ * moment it was opened at, or 1 once a cycle had turned: two people saw one web at two sizes.) A view moved by hand is left alone. `on` false: as it was.
+ */
+export const RESTS = { on: true };
+function restCam(root: Root, k: number): void {
+  const was = root.apart ?? k;
+  root.apart = k;
+  const to = root.camTo;
+  if (!RESTS.on || HOME.on || was === k || root.roamed || to.z !== 1 / was || to.x !== HOME_CAM.x || to.y !== HOME_CAM.y) return;
+  root.camTo = { ...to, z: 1 / k };
+  root.cam = root.cam.z === to.z ? { ...root.cam, z: 1 / k } : { ...root.cam, z: (root.cam.z * was) / k };
 }
 
 /** GL6b: never nearer out than the whole universe (1/k), as BACK draws it in. */

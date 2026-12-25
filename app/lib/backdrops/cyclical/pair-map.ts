@@ -795,6 +795,8 @@ export function drawMeetMarks(state: CyclicalState, pixels: Uint32Array, palette
   const real = CYCLICAL_CLOCK.now();
   const holes = holesShown(state, env);
   const seen: { meet: Meet; x: number; y: number; r: number; off: number }[] = [];
+  // SAME FOR ALL: on the map as it rests the nearest two have the marks, whoever had them before; a view moved by hand keeps them, or they would flicker as it goes.
+  const keeps = state.root.roamed ? 0.8 : 1;
   for (const meet of meets.on) {
     const zoom = zoomOf(view.height, lift[meet.host]);
     // (Riding one, the others' marks are away: you have what you came for.)
@@ -811,7 +813,7 @@ export function drawMeetMarks(state: CyclicalState, pixels: Uint32Array, palette
     // (Never round a black hole, whose own ring it would be taken for.)
     if (holes.some((hole) => Math.hypot(hole.x - x, hole.y - y) < r + hole.r + 2)) continue;
     // The nearest the middle first, the larger counting as nearer; one that is marked keeps its mark against one hardly nearer.
-    seen.push({ meet, x, y, r, off: (Math.hypot(x - w / 2, y - h / 2) - 4 * half) * (meet.mark > 0 ? 0.8 : 1) });
+    seen.push({ meet, x, y, r, off: (Math.hypot(x - w / 2, y - h / 2) - 4 * half) * (meet.mark > 0 ? keeps : 1) });
   }
   seen.sort((p, q) => p.off - q.off || p.meet.host - q.meet.host);
   const chosen = new Set(seen.slice(0, MEET_MARK.most).map((each) => each.meet));
