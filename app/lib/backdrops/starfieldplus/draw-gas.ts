@@ -26,6 +26,7 @@ import { BLOOM_DOTS, farCells } from './draw-lists';
 import { NO_CLOUDS, glowOver, shareOf } from './draw-marks';
 import type { OpenSystems } from './draw-open';
 import { putBack } from './hearth';
+import { ARMS } from './arms';
 import { POSTS } from './posts';
 import { AGE_DWARFS, ageDraw } from './new-stars';
 import { type StarState, sunOn, gasTime, ownTime } from './state';
@@ -38,7 +39,7 @@ import { heatSeen, livedBy, sunHere } from './sun-now';
 const wispsHeld = { portrait: null as Portrait | null, sky: null as StarState | null, wisps: null as Wisps | null };
 /** The near wisps of the galaxy last drawn (read by `Temp/check-omega-world-clock.cjs`). */
 export const wispsNow = (): Wisps | null => wispsHeld.wisps;
-const wispClock = { at: 0, gas: 0 };
+const wispClock = { at: 0, gas: 0, /** Which picture of four this is. */ turn: 0 };
 /** The gas's time and the camera's place when its wake was last looked at. */
 const wakeAt = { gas: Number.NaN, x: 0, y: 0, z: 0 };
 /** LIVING SKY: the shells round this galaxy's dead suns, joined to its clouds (`./deadshells.ts`). */
@@ -337,7 +338,10 @@ export function* drawGas(f: OpenSystems) {
       const heart = state.visit?.heart;
       const nearHeart = heart !== undefined && Math.hypot(heart.x - camera.x, heart.y - camera.y, heart.z - camera.z) < ARRIVE_AT * darkOf(heart);
       const look = { palette, colours: chosen, suns: state.systems, sunColour: colourOfSun };
-      stepWisps(wisps, {
+      // (GALAXY ARMS, beside NEBULAE's clouds: no wisp is drawn, and all they do is light the slow veils of the galaxy's heart. Moved in every fourth picture, by the time that has gone by, it is the same to the eye.)
+      wispClock.turn = (wispClock.turn + 1) % 4;
+      const waits = ARMS.on && made && !still && !nearHeart && wisps.last !== null && wispClock.turn !== 0;
+      if (!waits) stepWisps(wisps, {
         camera,
         dt: wisps.last === null ? 0 : clock - wispClock.at,
         drift: wisps.last === null ? 0 : gas - wispClock.gas,
@@ -356,8 +360,7 @@ export function* drawGas(f: OpenSystems) {
         // LIVING SKY part 6: a nova's shell crossing a wisp brightens it and carries it outward.
         shells: shellsOf(novasHeld.novas, wispShells),
       });
-      wispClock.at = clock;
-      wispClock.gas = gas;
+      if (!waits) Object.assign(wispClock, { at: clock, gas });
       yield;
       // LIVING SKY part 8: round the galaxy's heart the near wisps stream instead of drifting (an unlit galaxy has its own: below).
       const hush = state.features.omega === true && !starless ? drawHeartVeils(state, on, w, h, camera, wisps, { seed: field.seed, clock, gas, still, ground: farGround, white }) : null;
