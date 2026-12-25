@@ -1,0 +1,11 @@
+THE DAY, step by step; seconds since it began (4 cores)
+12  ok    1-peaks
+44  ok    1-helper
+1292  ok    2-tables
+1505  ok    4-landings
+1505  committed 8476b4ccd
+2223  ok    7-old-stands
+2663  ok    7-film
+3339  ok    7-town
+4101  ok    7-tables
+5308  ok    6-files
