@@ -20,6 +20,7 @@ function dive(dir) {
   const at = (file) => require(path.join(dir, 'backdrops', file));
   const O = at('cyclical/dive.js'), S = at('cyclical/sim.js'), K = at('knobs.js'), E = at('engine.js'), { CYCLICAL_DEF } = at('cyclical/def.js');
   S.AUTO.on = false;
+  at('cyclical/cosmology.js').SPREAD.on = false; // (The web's spreading apart moves the galaxy from under the wheel: check-cyclical-dive has it off as well.)
   const palette = Object.fromEntries(E.DYES.map((name, n) => [name, E.pixel((n * 97 + 20) % 256, (n * 57 + 140) % 256, (n * 151 + 60) % 256)]));
   const v = K.parseValues(CYCLICAL_DEF, { twinkle: 0, crowd: 0, colours: 'mix' });
   let seed = 7;
@@ -36,7 +37,7 @@ function dive(dir) {
   const times = [];
   let rolled = 0;
   for (let after = 0; after < 90 && rolled < 60;) {
-    if (state.rung === 'cosmos' && times.length % 6 === 0) { state.stand = null; O.omegaEngine.action(state, 'wheel-in', v, env); rolled += 1; }
+    if (state.rung === 'cosmos' && times.length % 6 === 0) { if (rolled === 0) state.stand = null; O.omegaEngine.action(state, 'wheel-in', v, env); rolled += 1; }
     times.push(picture());
     if (state.rung !== 'cosmos') after += 1;
   }
