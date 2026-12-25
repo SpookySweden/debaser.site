@@ -14,7 +14,8 @@ import { farCells } from './draw-lists';
 import { CORE, drawCradle } from './cradle';
 import { TONES, drawGiant, inksOf, type GiantLook } from './giant';
 import { drawQuiet, quietInks, quietLook } from './quiet';
-import { drawShells, shellShare, shellSoon, shellsMayBeMade, shellsOf, type Out, type Outside, type ShellForm, type Ways } from './shellnear';
+import { drawShells, shellShare, shellSoon, shellsMayBeMade, shellsOf, type Out, type From, type ShellForm, type Ways } from './shellnear';
+import { bodyLeft } from './hearth-live';
 import { farCell } from './stages';
 import { type StarState, gasTime } from './state';
 import { WHOLE } from './powers';
@@ -57,12 +58,13 @@ export function formsOf(system: StarSystem, book: Book, k: number): { readonly s
 }
 
 /**
- * ONE CLOUD AT EVERY DISTANCE, AND AS LARGE AS IT IS (the coordinator, 2026-12-24: "nothing is swapped" also means that nothing refuses to shrink): a dead sun's shells are the same drawing from their own worlds to
- * the far side of the galaxy, smaller by their true share with every roll, till there is a spark of two or three cells left in their own colours. That stays, faint: something is there and can be flown to.
- * FROM OUTSIDE (`Outside`) the ruler is the galaxy's, and there it is next to nothing: as the view rises it draws together to a spark, and the spark to one cell, a star among the others.
- * `spark`: how many cells to its rim it is never under; `turns`: how sharply the one goes over into the other; `faint`: how much of its light a spark has. `on` false: nothing left once it is too small (a check's).
+ * ONE CLOUD AT EVERY DISTANCE, AND AS LARGE AS IT IS (the coordinator, 2026-12-24): a dead sun's shells are the same drawing from their own worlds to the far side of the galaxy, smaller by their true share with every
+ * roll. Where they truly cover no more than a cell there is one cell, a star among the others and as bright as one is at that distance; nothing is kept larger or brighter so that it can be found (2026-12-25). FROM OUTSIDE
+ * the ruler is the galaxy's, and there a shell is next to nothing: as the view rises it draws together to that one cell, and that goes with the galaxy's own grains as HEARTH's light takes their place.
+ * `spark`: how many cells to its rim a small one is drawn at (only its heart's cell of it where it is truly smaller: `wide`, from the one to the other); `turns`: how sharply the one goes over into the other; `faint`: how much
+ * of its light a small one has. `on` false: nothing left once it is too small (a check's).
  */
-export const GLIDE = { on: true as boolean, spark: 1.6, turns: 6, faint: 0.62 };
+export const GLIDE = { on: true as boolean, spark: 1.6, turns: 6, faint: 0.62, wide: [0.8, 1.9] as const };
 /** How many cells it is to the rim of what is truly `size` cells. */
 export function glided(size: number): number {
   if (!GLIDE.on || size <= 0) return size;
@@ -72,16 +74,16 @@ export function glided(size: number): number {
 }
 
 /* ------------------------------------------------------------------ the shells of a picture */
-type Seen = { k: number; depth: number; x: number; y: number; cells: number; veil: number; share: number; flash: number; near: boolean };
+type Seen = { k: number; depth: number; x: number; y: number; cells: number; veil: number; star: number; share: number; flash: number; near: boolean };
 const seen: Seen[] = [];
 /** Before a picture's suns. */
 export function noEnds(sky: StarState): void {
   seen.length = 0;
   shellsOf(sky);
 }
-/** A sun with something round it, or in its flash: where it is on the picture, how many cells one unit of its own ruler is there, and how much of its light the clouds before it let through (`veil`). */
-export function endSeen(k: number, sun: SunNow, depth: number, x: number, y: number, cells: number, share: number, near: boolean, veil = 1): void {
-  if (sun.puffs > 0 || sun.flash > 0 || sun.gathers > 0) seen.push({ k, depth, x, y, cells, veil, share, flash: sun.flash, near });
+/** A sun with something round it, or in its flash: where it is on the picture, how many cells one unit of its own ruler is there, how much of its light the clouds before it let through (`veil`), and how much of it a star shows at that distance (`star`). */
+export function endSeen(k: number, sun: SunNow, depth: number, x: number, y: number, cells: number, share: number, near: boolean, veil = 1, star = 1): void {
+  if (sun.puffs > 0 || sun.flash > 0 || sun.gathers > 0) seen.push({ k, depth, x, y, cells, veil, star, share, flash: sun.flash, near });
 }
 const own = newSunNow();
 const outs: Out[] = [];
@@ -102,7 +104,7 @@ const LARGE = 24;
 /** Under so many cells to its rim it is a spark, and none of it is made (`shellnear.ts` TINY). */
 const SPARK_TO = 1.79;
 /** A spark waiting for its turn among the bodies. */
-type Spark = { readonly depth: number; readonly x: number; readonly y: number; readonly unit: number; readonly k: number; readonly form: ShellForm; readonly outs: readonly Out[]; readonly fresh: number; readonly from: Outside };
+type Spark = { readonly depth: number; readonly x: number; readonly y: number; readonly unit: number; readonly k: number; readonly form: ShellForm; readonly outs: readonly Out[]; readonly fresh: number; readonly from: From | undefined };
 let sparks: Spark[] = [];
 /**
  * The sparks as far off as `depth` or farther, the farthest first: just before the first body nearer than they are, and after the holes behind that body have bent the sky. (Drawn before them, a small hole beside a spark
@@ -114,8 +116,10 @@ export function sparksTo(depth: number, pixels: Uint32Array, w: number, h: numbe
     drawShells(pixels, w, h, s.x, s.y, s.unit, s.k, s.k * 3, s.form, s.outs, ways, ground, s.fresh, still, s.from);
   }
 }
+/** How much of its light is left: what the clouds before it let through, and less as HEARTH's light takes the place of all that shines among the grains. */
+export const lightLeft = (veil: number, hearth: number): number => veil * bodyLeft(hearth);
 /** What a way of seeing makes of a shell's heart and its rim, by its kind (the light on it hard by its ember, softer at its rim). NATURAL, and none: null, its own colours. */
-export function inksSeen(palette: Palette, kind: ShellForm['kind']): Outside['inks'] {
+export function inksSeen(palette: Palette, kind: ShellForm['kind']): From['inks'] {
   const layer = looking();
   if (layer === null || layer === 'natural') return null;
   return kind === 'ring' || kind === 'late' ? [shedInk(layer, palette, 0.95, 20_000), shedInk(layer, palette, 0.4, 2000)] : [shedInk(layer, palette, 0.3, 4000), shedInk(layer, palette, 0.9, 2000)];
@@ -155,7 +159,14 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
     for (let n = 0; n < sun.puffs; n += 1) if (sun.puff[n].much > 0.02) widest = Math.max(widest, wideOf(n));
     // (All of it together is never smaller than a spark.)
     const out = GLIDE.on ? Math.max(1 - s.share, hearth) : 0;
-    const unit = widest > 0 ? glided(Math.max(1e-3, widest * s.cells * (1 - smooth(0, 0.6, out)))) / widest : s.cells;
+    const truly = widest * s.cells * (1 - smooth(0, 0.6, out));
+    const unit = widest > 0 ? glided(Math.max(1e-3, truly)) / widest : s.cells;
+    const form = lobes ? burst : before ? breath : shell;
+    const from: From | undefined = GLIDE.on ? { wide: smooth(GLIDE.wide[0], GLIDE.wide[1], truly), star: s.star, inks: inksSeen(palette, form.kind) } : undefined;
+    const inks = from?.inks ?? null;
+    // (A way of seeing that sees nothing of it: nothing, and nothing darkened.)
+    const seenAtAll = inks === null || Math.max(...inks[0], ...inks[1]) > 12;
+    const left = !seenAtAll ? 0 : GLIDE.on ? lightLeft(s.veil, hearth) : s.share;
     const dim = GLIDE.on ? 1 - (1 - GLIDE.faint) * smooth(6, 2, widest * unit) : 1;
     for (let n = 0; n < sun.puffs; n += 1) {
       const p = sun.puff[n];
@@ -164,16 +175,15 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
       if (cells < 1.4 || cells > 4 * Math.max(w, h)) continue;
       // (Once you are deep inside it there is only its far side, faint, all round.)
       const inside = 1 - 0.6 * smooth(1.2, 3.5, cells / Math.max(w, h));
-      const much = p.much * inside * dim * (GLIDE.on ? s.veil : s.share);
+      const much = p.much * inside * dim * left;
       if (much < 0.02) continue;
       outs.push({ wide, lit: p.lit, age: p.run, much });
       endsDrawn.shells += 1;
       endsDrawn.wide = Math.max(endsDrawn.wide, cells);
     }
     // (All of them at once: they are one plate, laid on in one go.)
-    const form = lobes ? burst : before ? breath : shell;
-    if (outs.length > 0 && widest * unit < SPARK_TO) sparks.push({ depth: s.depth, x: s.x, y: s.y, unit, k: s.k, form, outs: [...outs], fresh: sun.fresh, from: { out, inks: out > 0 ? inksSeen(palette, form.kind) : null } });
-    else if (outs.length > 0) drawShells(pixels, w, h, s.x, s.y, unit, s.k, s.k * 3 + (lobes ? 1 : before ? 2 : 0), form, outs, ways, ground, sun.fresh, still);
+    if (outs.length > 0 && widest * unit < SPARK_TO) sparks.push({ depth: s.depth, x: s.x, y: s.y, unit, k: s.k, form, outs: [...outs], fresh: sun.fresh, from });
+    else if (outs.length > 0) drawShells(pixels, w, h, s.x, s.y, unit, s.k, s.k * 3 + (lobes ? 1 : before ? 2 : 0), form, outs, ways, ground, sun.fresh, still, from);
     if (s.flash > 0) {
       flash(pixels, w, h, s.x, s.y, s.flash * s.share, s.near, ground, white);
       endsDrawn.flashes += 1;

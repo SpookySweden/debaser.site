@@ -1,13 +1,13 @@
 /**
- * WHAT A DEAD SUN LETS GO OF IS ONE THING AT EVERY DISTANCE (app/lib/backdrops/starfieldplus/draw-ends.ts GLIDE, shellnear.ts `smaller`), as the coordinator set it, 2026-12-24:
- *   1. how large it is drawn: as large as it is, smaller by its true share with every roll, never a jump, till a spark of two or three cells is left, which stays;
- *   2. over a roll of forty steps from its own worlds out to where its galaxy is seen, for a ring and for a blast, with time standing: it is in the picture at every step, at its true size or as a spark; while there is
+ * WHAT A DEAD SUN LETS GO OF IS ONE THING AT EVERY DISTANCE (app/lib/backdrops/starfieldplus/draw-ends.ts GLIDE, shellnear.ts `smaller`), as the coordinator set it, 2026-12-24 and 25:
+ *   1. how large it is drawn: as large as it is, smaller by its true share with every roll, never a jump; a small one is drawn at two or three cells, and only its heart's cell of that is left where it is truly smaller than a cell;
+ *   2. over a roll of forty steps from its own worlds out to where its galaxy is seen, for a ring and for a blast, with time standing: it is drawn at every step, at its true size or as one cell; while there is
  *      room for a shape (twelve cells to its rim) that lies on the step before's by more than 80 in 100, and a cell of it is as bright as close by; its inks keep their order from the ember out, to the last. And the one
  *      before you is made whole in time, however many far ones there are;
  *   3. small: it is the large one seen smaller, neighbouring shells run together, cell by cell; its light is the same wherever it falls between the cells; a ring's spark is blue in its heart and warm round it;
  *   4. a blast is mostly holes: its middle is dark beside its rim, most of what is behind its middle is seen, and there is more of it on one side than on the other.
- *   5. FROM OUTSIDE its galaxy (2026-12-25: squares of nine cells at full strength lay on galaxies fifty long): as the view rises it draws together and its rim goes, never a jump; outside it is one cell, no brighter than a
- *      sun that is seen from there (half its light), darkens nothing, and in GASES and HEAT it has their inks, not NATURAL's.
+ *   5. ONE STAR (2026-12-25: squares of nine cells at full strength lay on galaxies fifty long): truly smaller than a cell it is one cell, no brighter than a star is there, and darkens nothing; it grows out of that cell
+ *      without a jump; in GASES and HEAT it has their inks at every size, not NATURAL's; and with HEARTH's light whole there is none of it.
  * Plants (SHELL_PLANT=name, or --plants): each must fail at the claim named. `todays-gap`: its true size and no other, as it was.
  * Run: node Temp/check-omega-one-shell.cjs [--plants]
  */
@@ -20,19 +20,20 @@ const PLANTS = {
   'todays-gap': ['2', ENDS, 'GLIDE = { on: true as boolean', 'GLIDE = { on: false as boolean'],
   'a-jump': ['1', ENDS, 'return more * (1 + (less / more) ** turns) ** (1 / turns);', 'return size > 8 ? size : spark;'],
   'refuses-to-shrink': ['1', ENDS, 'const { spark, turns } = GLIDE;', 'const { turns } = GLIDE, spark = 60;'],
-  'stays-large-far-off': ['2', ENDS, 'glided(widest * s.cells) / widest', 'glided(Math.max(30, widest * s.cells)) / widest'],
+  'stays-large-far-off': ['2', ENDS, 'glided(Math.max(1e-3, truly)) / widest', 'glided(Math.max(30, truly)) / widest'],
   'another-shape': ['2', ENDS, 'const form = lobes ? burst : before ? breath : shell;', "const form = lobes ? burst : before ? breath : widest * unit < 60 ? { ...shell, seed: shell.seed ^ 77, kind: shell.kind === 'ring' ? 'torn' : 'ring' } : shell;"],
-  'dims-on-the-way': ['2', ENDS, '(GLIDE.on ? s.veil : s.share)', '(widest * unit < 40 ? 0.3 : 1)'],
+  'dims-on-the-way': ['2', ENDS, 'lightLeft(s.veil, hearth)', '(widest * unit < 40 ? 0.3 : 1)'],
   'out-of-sight-far-off': ['2', SYSTEMS, 'gd <= farSys || (GLIDE.on && !rush && sun.puffs > 0)', 'gd <= farSys && gd < 100'],
   'other-inks': ['2', SHELL, 'to.data[o + c] = (from.data[a + c]', 'to.data[o + (n === 0 ? [2, 1, 0, 3][c] : c)] = (from.data[a + c]'],
   'bent-out-of-shape': ['2', ENDS, 'widest * unit < SPARK_TO', 'widest * unit < 0'],
   'a-full-middle': ['4', SHELL, 'bright: 3.6, face: 0.1 }', 'bright: 3.6, face: 1 }'],
   'a-closed-stone': ['4', SHELL, 'thread: 22, bright: 3.6, face: 0.1 }', 'thread: 1, bright: 1.4, face: 0.6 }'],
-  'squares-outside': ['5', SHELL, '1 - smooth(0.35, 0.95, outside)', '1'],
-  'too-bright-outside': ['5', SHELL, '1 - (1 - emberOf(true, 1)) * outside', '1'],
+  'squares-outside': ['5', SHELL, '(from === undefined ? 1 : from.star) : wide;', '(from === undefined ? 1 : from.star) : 1;'],
+  'too-bright-outside': ['5', SHELL, '(from === undefined ? 1 : from.star) : wide;', '1 : wide;'],
   'the-same-in-every-way': ['5', ENDS, "if (layer === null || layer === 'natural') return null;", 'if (layer !== null) return null;'],
   'stays-wide-outside': ['2', ENDS, '(1 - smooth(0, 0.6, out))', '1'],
-  'rim-stays-in-the-galaxy': ['2', ENDS, 'Math.max(1 - s.share, hearth) : 0', '0 : 0'],
+  'rim-stays-in-the-galaxy': ['2', ENDS, 'wide: smooth(GLIDE.wide[0], GLIDE.wide[1], truly)', 'wide: 1'],
+  'stays-in-the-hearth': ['5', ENDS, 'veil * bodyLeft(hearth)', 'veil'],
   'met-and-missed': ['3', SHELL, 'smaller(sum, Math.max(0, Math.min(4, Math.ceil(Math.log2(side / (2 * far) / 1.25)))))', 'smaller(sum, 0)'],
 };
 if (process.argv.includes('--plants')) {
@@ -126,7 +127,7 @@ if (on('2')) {
     for (const px = new Uint32Array(w * h); pictures < 400 && !SH.shellMade(sun * 3); pictures += 1) { hold(from); px.fill(0); D.omegaEngine.render(state, values, px, palette, env); }
     console.log(`2: ${name}: made whole in ${pictures} pictures, ${EN.endsDrawn.shells} shells in view`);
     ok(pictures > 0 && pictures <= 75, `2: a ${name}: the shell before you is made whole in ${pictures} pictures`);
-    const steps = [];
+    const steps = []; let gone = 0;
     for (let k = 0; k <= 40; k += 1) {
       hold(from * (1500 / from) ** (k / 40));
       go(1);
@@ -140,6 +141,8 @@ if (on('2')) {
       met.out = false;
       env.still = false;
       const eye = W.galaxyCameraOf(g), far = Math.hypot(s.x - eye.x, s.y - eye.y, s.z - eye.z), at = `2: a ${name}, step ${k} of 40 (${far.toFixed(1)} units off)`;
+      // (From outside HEARTH's light takes its place.)
+      if (met.at === null && truth.out > 0) { gone += 1; continue; }
       ok(met.at !== null, `${at}: it is drawn`);
       const { cx, cy, r } = met.at;
       const outside = truth.out;
@@ -149,14 +152,15 @@ if (on('2')) {
       const out = r < 4 ? 2.4 : r * 0.9;
       let [other, all] = [0, 0];
       for (let y = Math.max(0, Math.floor(cy - out)); y < Math.min(h, cy + out); y += 1) for (let x = Math.max(0, Math.floor(cx - out)); x < Math.min(w, cx + out); x += 1) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) < out) { all += 1; if (with_[y * w + x] !== without[y * w + x]) other += 1; }
-      ok(outside >= 1 ? other === 1 : other >= (outside > 0 ? 1 : r < 4 ? 3 : 0.3 * all), `${at}: and in the picture (${r.toFixed(1)} cells to its rim, ${other} of ${all} cells other than without it)`);
-      steps.push({ at, r, outside, other, ...measured(met.px, w, h, cx, cy, r) });
+      const truly = met.at.true * (outside > 0 ? 0 : 1);
+      ok(truly < 0.8 ? other <= 1 : truly < 1.9 || other >= (r < 4 ? 3 : 0.3 * all), `${at}: and in the picture (${r.toFixed(1)} cells to its rim, ${other} of ${all} cells other than without it)`);
+      steps.push({ at, r, outside, other, truly, ...measured(met.px, w, h, cx, cy, r) });
     }
     const first = steps[0], room = steps.filter((q) => q.r > 12);
-    console.log(`2: ${name}: ${steps.filter((_, k) => k % 4 === 0).map((q) => `${q.r.toFixed(1)} cells, light ${(q.light / first.light).toFixed(2)}${q.outside > 0 ? ` (${q.outside.toFixed(2)} outside, ${q.other} cells)` : ''}`).join('; ')}; least on the step before, while over twelve cells: ${Math.min(...room.slice(1).map((q, k) => overlap(q.plate, room[k].plate))).toFixed(2)}`);
-    ok(first.r > 60 && room.length >= 5 && steps[40].r < 2, `2: a ${name}: from ${first.r.toFixed(0)} cells to its rim down to a spark of ${steps[40].r.toFixed(1)}, ${room.length} steps with room for a shape`);
+    console.log(`2: ${name}: ${steps.filter((_, k) => k % 4 === 0).map((q) => `${q.r.toFixed(1)} cells, light ${(q.light / first.light).toFixed(2)}${q.outside > 0 ? ` (${q.outside.toFixed(2)} outside, ${q.other} cells)` : q.truly < 1.9 ? ` (${q.truly.toFixed(2)} in truth, ${q.other} cells)` : ''}`).join('; ')}; least on the step before, while over twelve cells: ${Math.min(...room.slice(1).map((q, k) => overlap(q.plate, room[k].plate))).toFixed(2)}`);
+    ok(first.r > 60 && room.length >= 5 && steps.at(-1).r < 2 && steps.some((q) => q.truly < 0.8 && q.outside <= 0), `2: a ${name}: from ${first.r.toFixed(0)} cells to its rim down to one star, ${gone} steps where HEARTH has taken its place, ${room.length} steps with room for a shape`);
     steps.forEach((q, k) => {
-      if (q.outside <= 0) ok(q.light >= (q.r > 12 ? 0.6 : 0.2) * first.light, `${q.at}: its light is ${(q.light / first.light).toFixed(2)} of what it is close by (${q.r.toFixed(1)} cells to its rim)`);
+      if (q.truly >= 1.9) ok(q.light >= (q.r > 12 ? 0.6 : 0.2) * first.light, `${q.at}: its light is ${(q.light / first.light).toFixed(2)} of what it is close by (${q.r.toFixed(1)} cells to its rim)`);
       if (k > 0 && q.r > 12) ok(overlap(q.plate, steps[k - 1].plate) > 0.8, `${q.at}: its shape lies on the step before's by ${overlap(q.plate, steps[k - 1].plate).toFixed(2)}`);
       if (q.r > 12) ok(q.blues.every((b, n) => Math.abs(b - first.blues[n]) < 0.1), `${q.at}: the same inks from the ember out (blue ${q.blues.map((b) => b.toFixed(2)).join(' ')}; near ${first.blues.map((b) => b.toFixed(2)).join(' ')})`);
       if (name === 'ring' && q.r > 12) ok(q.blues.slice(1).every((b, n) => b < q.blues[n] + 0.03) && q.blues[0] > 0.6 && q.blues[4] < 0.45, `${q.at}: blue by the ember, warm at the rim (${q.blues.map((b) => b.toFixed(2)).join(' ')})`);
@@ -202,7 +206,7 @@ if (on('3')) {
 if (on('5')) {
   const L = K.at('seeing/layers'), pic = (kind, out, way, sky = 0) => { L.SEEING.layer = way; const px = new Uint32Array(400).fill(sky); SH.shellsMayBeMade(1);
     const [form, ways] = [{ seed: 11, kind, axis: [0.3, 0.9, 0.3], waist: 0.2, uneven: 0.2 }, { rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, fx: 0, fy: 0, fz: 1 }];
-    SH.drawShells(px, 20, 20, 10.3, 9.8, EN.GLIDE.spark, 41, 0, form, [{ wide: 1, lit: 1, age: 0.4, much: EN.GLIDE.faint }], ways, K.ground, 0, true, { out, inks: EN.inksSeen(K.palette, kind) }); L.SEEING.layer = 'natural'; return px; };
+    SH.drawShells(px, 20, 20, 10.3, 9.8, EN.GLIDE.spark, 41, 0, form, [{ wide: 1, lit: 1, age: 0.4, much: EN.GLIDE.faint }], ways, K.ground, 0, true, { wide: 1 - out, star: 1 - 0.5 * out, inks: EN.inksSeen(K.palette, kind) }); L.SEEING.layer = 'natural'; return px; };
   const parts = (c) => [0, 8, 16].map((n) => ((c || K.ground) >>> n) & 255), base = parts(0), said = [], asked = [], ask = (c, what) => void asked.push([c, what]);
   for (const kind of ['ring', 'torn', 'lobes', 'late']) {
     const inks = {};
@@ -217,7 +221,10 @@ if (on('5')) {
     let [was, most] = [pic(kind, 0, 'natural'), 0]; for (let k = 1; k <= 40; k += 1) { const px = pic(kind, k / 40, 'natural'); for (let i = 0; i < 400; i += 1) most = Math.max(most, ...parts(px[i]).map((v, c) => Math.abs(v - parts(was[i])[c]))); was = px; }
     ask(most < 16, `5: a ${kind}: rising out of its galaxy no cell changes by more than ${most} of 255 at a fortieth of the way`); said.push(`${kind} ${JSON.stringify(inks)}, ${most} a fortieth`);
   }
-  console.log(`5: from outside: ${said.join('; ')}`); for (const [c, what] of asked) ok(c, what);
+  const left = K.at('starfieldplus/hearth-live').bodyLeft;
+  ask(left(0) === 1 && left(1) === 0, '5: the grains are whole without HEARTH and gone with it');
+  ask(EN.lightLeft(1, 0) === 1 && EN.lightLeft(0.5, 0) === 0.5 && EN.lightLeft(1, 1) === 0, '5: with HEARTH whole there is none of it');
+  console.log(`5: one star: ${said.join('; ')}`); for (const [c, what] of asked) ok(c, what);
 }
 if (on('4')) {
   const [w, h, r] = [240, 240, 84], f = { rx: 0.825, ry: 0, rz: -0.565, ux: 0.246, uy: 0.9, uz: 0.359, fx: 0.508, fy: -0.435, fz: 0.743 };
