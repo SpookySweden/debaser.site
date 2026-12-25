@@ -52,7 +52,13 @@ export function* skySteps(field: SkyField, radius: number, x: number, y: number,
   for (let at = 0; at < WAYS; at += A_PIECE) { waysOf(band, at, Math.min(WAYS, at + A_PIECE)); yield; }
   band.eye = Float32Array.from(band.old).sort()[Math.floor(WAYS * 0.985)];
   for (let at = 0; at < GRAINS; at += DEALT) { grainsOf(band, at, Math.min(GRAINS, at + DEALT)); yield; }
-  return { old: band.old, young: band.young, eye: band.eye, grains: band.bins.map((one) => Float32Array.from(one)) };
+  return { old: band.old, young: band.young, eye: band.eye, grains: band.bins.map(byNeed) };
+}
+/** A part's grains, those an eye sees first before the rest. */
+function byNeed(one: number[]): Float32Array {
+  const many = one.length / 6, order = Array.from({ length: many }, (_, k) => k).sort((a, b) => one[a * 6 + 5] - one[b * 6 + 5]), out = new Float32Array(one.length);
+  order.forEach((from, to) => { for (let c = 0; c < 6; c += 1) out[to * 6 + c] = one[from * 6 + c]; });
+  return out;
 }
 /** The light and the dust along so many lines of sight. */
 function waysOf(band: Making, from: number, end: number): void {

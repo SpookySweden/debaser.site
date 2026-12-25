@@ -41,23 +41,29 @@ export function bandStep(band: Band, field: Field, x: number, y: number, z: numb
     if (step.done === true) [band.wait, band.work] = [step.value, null];
   }
 }
+/** How far a part of the sky reaches from its middle, at the most (the sine of it). */
+const BIN = 0.18;
 const corner = new Float64Array(3);
 /** The band's grains, each its own cell, on empty sky and through thin gas (never on a world: `kept`). */
-export function bandGrains(pixels: Uint32Array, w: number, h: number, band: Band, sky: Sky, camera: Camera, share: number, old: number, young: number, kept: Uint8Array | null, hidden: ((at: number) => boolean) | null): void {
+export function bandGrains(pixels: Uint32Array, w: number, h: number, band: Band, sky: Sky, camera: Camera, share: number, old: number, young: number, kept: Uint8Array | null, hidden: Int32Array | null, by: number): void {
   if (share <= 0) return;
   const open = band.open;
   const wideEnough = Math.cos(Math.atan(Math.hypot(w, h) / 2 / camera.focal) + 0.16);
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
+  const side = w / 2 / focal, tall = h / 2 / focal;
   const or = old & 255, og = (old >>> 8) & 255, ob = (old >>> 16) & 255, yr = young & 255, yg = (young >>> 8) & 255, yb = (young >>> 16) & 255;
   for (let bin = 0; bin < sky.grains.length; bin += 1) {
    const lit = sky.grains[bin];
    if (lit.length === 0) continue;
    binWay(bin, corner);
-   if (corner[0] * fx + corner[1] * fy + corner[2] * fz < wideEnough) continue;
+   const ahead = corner[0] * fx + corner[1] * fy + corner[2] * fz;
+   if (ahead < wideEnough) continue;
+   // (Wholly past one side of the picture, or past its top or foot.)
+   if (Math.abs(corner[0] * rx + corner[1] * ry + corner[2] * rz) - side * ahead > BIN * Math.sqrt(1 + side * side) || Math.abs(corner[0] * ux + corner[1] * uy + corner[2] * uz) - tall * ahead > BIN * Math.sqrt(1 + tall * tall)) continue;
    for (let i = 0; i < lit.length; i += 6) {
-    // (Not lit yet to an eye no wider open than this; and it comes up, not on, as the eye opens.)
+    // (They lie by how wide open an eye they need: the rest are not lit yet to this one; and it comes up, not on, as the eye opens.)
     const up = (open - lit[i + 5]) * 6;
-    if (up <= 0) continue;
+    if (up <= 0) break;
     const x = lit[i], y = lit[i + 1], z = lit[i + 2];
     const depth = x * fx + y * fy + z * fz;
     if (depth < 0.2) continue;
@@ -65,7 +71,7 @@ export function bandGrains(pixels: Uint32Array, w: number, h: number, band: Band
     const sx = (w / 2 + (x * rx + y * ry + z * rz) * by) | 0, sy = (h / 2 - (x * ux + y * uy + z * uz) * by) | 0;
     if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
     const at = sy * w + sx, was = pixels[at];
-    if ((was & 0x808080) !== 0 || (kept !== null && kept[at] === 1) || (hidden !== null && hidden(at))) continue;
+    if ((was & 0x808080) !== 0 || (kept !== null && kept[at] === 1) || (hidden !== null && (hidden[at] & by) !== 0)) continue;
     const light = lit[i + 3] * share * (up < 1 ? up : 1), hot = lit[i + 4];
     const r = Math.max(was & 255, light * (or + (yr - or) * hot)), g = Math.max((was >>> 8) & 255, light * (og + (yg - og) * hot)), b = Math.max((was >>> 16) & 255, light * (ob + (yb - ob) * hot));
     pixels[at] = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
@@ -120,7 +126,7 @@ export function bandInto(sheet: Faint, band: Band, sky: Sky, camera: Camera, w: 
       sum += light;
       sum2 += light * light;
       const seen = light * by;
-      if (seen < 0.12) continue;
+      if (seen < 0.35) continue;
       const hot = (tableYoung[at] * (1 - du) + tableYoung[at + 1] * du) * (1 - dv) + (tableYoung[at + SIDE] * (1 - du) + tableYoung[at + SIDE + 1] * du) * dv;
       // (And where they are so many that no eye tells them apart, in the galaxy's heart, it is one light, and grows with how many: never elsewhere.)
       const crowd = light / sky.eye - 1.1;

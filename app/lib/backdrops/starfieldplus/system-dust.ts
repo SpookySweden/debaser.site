@@ -38,8 +38,8 @@ const BAYER = Int32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13
 /** The steps of light it is drawn in (of 255): few, so it is dots between two inks, as every glow here is. */
 const STEP = 11;
 const PART = 65536;
-/** The sheet laid as light added to what stands there, the less the brighter that is; never on a world (`kept`: a mark for every cell, or null), nor where something hides it (`hidden`). In whole numbers: it goes over every cell of the picture. */
-export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint, share: number, kept: Uint8Array | null, hidden: ((at: number) => boolean) | null = null): void {
+/** The sheet laid as light added to what stands there, the less the brighter that is; never on a world (`kept`: a mark for every cell, or null), nor where something hides it (`hidden`: a sheet, and the mark `by` on it). In whole numbers: it goes over every cell of the picture. */
+export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint, share: number, kept: Uint8Array | null, hidden: Int32Array | null = null, by = 0): void {
   if (!sheet.any || share <= 0) return;
   const across = sheet.across, r = sheet.r, g = sheet.g, b = sheet.b;
   const wide = Math.ceil(w / 4), by16 = (share * PART) / STEP;
@@ -49,7 +49,7 @@ export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint
       const p = ty * across + tx, q = p + across;
       const lp = Math.max(r[p], g[p], b[p]), lp1 = Math.max(r[p + 1], g[p + 1], b[p + 1]), lq = Math.max(r[q], g[q], b[q]), lq1 = Math.max(r[q + 1], g[q + 1], b[q + 1]);
       const all = lp + lp1 + lq + lq1;
-      if (all * share < STEP / 8) continue;
+      if (all * share < STEP / 6) continue;
       const hr = ((r[p] + r[p + 1] + r[q] + r[q + 1]) / all) * STEP, hg = ((g[p] + g[p + 1] + g[q] + g[q + 1]) / all) * STEP, hb = ((b[p] + b[p + 1] + b[q] + b[q + 1]) / all) * STEP;
       const xEnd = Math.min(w, tx * 4 + 4), x0 = tx * 4;
       const down = ((lq - lp) * by16) / 4, side = ((lp1 - lp) * by16) / 4, turn = ((lq1 - lq - lp1 + lp) * by16) / 16;
@@ -62,7 +62,7 @@ export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint
           const on = (level + 65535 - BAYER[line4 + (x & 3)]) >> 16;
           if (on <= 0) continue;
           const at = row + x, was = pixels[at];
-          if (hidden !== null && hidden(at)) continue;
+          if (hidden !== null && (hidden[at] & by) !== 0) continue;
           if ((was & 0xffffff) === 0) {
             if (on !== last) {
               last = on;

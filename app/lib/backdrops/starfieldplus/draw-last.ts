@@ -21,6 +21,7 @@ import { notInFront } from './hands-picks';
 import { flashing } from './inside';
 import type { Field } from '../cyclical/field';
 import { gone } from './loose';
+import { VEIL } from './nebula/kept';
 import { dustStands } from './nebula/live';
 import { nearly } from './near-ways';
 import { passingSuns } from './one-light';
@@ -53,11 +54,11 @@ function drawBandLight(f: DrawBodies, pixels: Uint32Array, share: number, airy: 
   const sheet = (kept.sheet = faintSheet(kept.sheet, w, h)), coarse = (kept.coarse = faintSheet(kept.coarse, w, h, 8));
   for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * share * (1 - 0.15 * (state.age ?? 0)), mix(sunColour(0.3, 0.2), white, 0.35), mix(sunColour(0.8, 0.7), white, 0.35), mix(mix(dye(palette, 'tangerine'), dye(palette, 'daffodil'), 0.5), white, 0.15));
   spreadFaint(coarse, sheet);
-  layFaint(pixels, w, h, sheet, airy, keptMarks(w), dustStands(w, h));
+  layFaint(pixels, w, h, sheet, airy, keptMarks(w), dustStands(w, h), VEIL);
 }
 function drawBandSuns(f: DrawBodies, pixels: Uint32Array, share: number): void {
   const { state, w, h, gcam, sunColour, white } = f, kept = nearOf(state);
-  for (const [one, part] of skiesOf(kept.band)) bandGrains(pixels, w, h, kept.band, one, gcam, part * share * (1 - 0.12 * (state.age ?? 0)), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.2), keptMarks(w), dustStands(w, h));
+  for (const [one, part] of skiesOf(kept.band)) bandGrains(pixels, w, h, kept.band, one, gcam, part * share * (1 - 0.12 * (state.age ?? 0)), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.2), keptMarks(w), dustStands(w, h), VEIL);
 }
 /** The suns one goes by on the way to one's own. */
 function drawPassing(f: DrawBodies, pixels: Uint32Array, share: number): void {
