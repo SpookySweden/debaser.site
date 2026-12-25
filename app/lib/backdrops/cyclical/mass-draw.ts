@@ -137,6 +137,8 @@ const NEAR_ENOUGH = 1.6;
 const HELPED = 3;
 /** So much of a picture's step may it be ahead of the picture: the next one, made here, would else step back. (What is asked for is the shorter of the last two steps on: after a picture that took long the next is as ever.) */
 const AHEAD = 0.5;
+/** The rings go round fast: so much of a step may they be beside the picture's moment, either way. (Asked for two pictures ahead: when a picture falls out, the one after it is there, and of just that moment.) */
+const BESIDE = 0.2;
 /**
  * The dust of the map and its copies, counted a cell each, then dots of its blue in four tones: a share of the grains a picture while time creeps, all of them after a jump. Where time goes quicker than that, a helper thread makes the
  * next picture's while this one is drawn (`mass-dust-helper.ts`; `nowAt`: the law at another moment); what is not ready is made here.
@@ -313,6 +315,9 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
     pixels[i] = a >= 1 ? ink : mix(pixels[i] === 0 ? ground : pixels[i], ink, a);
   };
 
+  // (Before anything is drawn: the helper then has the whole of this picture's time.)
+  const rings = ask.holes != null && ONE_HOLE.on && !still ? ringsAhead(cycle, now, w, h, view, ask, zoom, ground) : null;
+
   // The dust, under everything.
   const dust = dustOf(cycle, rails, now, w, h, rows, inks, still, (at2) => nowOf(cycle, at2, w, view));
   if (side === 1) pixels.set(dust);
@@ -383,7 +388,6 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
     if (nw > 0) blur(near, nearTmp, nw, h, Math.max(2, Math.round(3 * zoom)));
     drawBand(w, h, now, cycle, rails, ask, inks, zoom, lay, nx0, nw);
   }
-  const rings = ones !== null && !still ? ringsAhead(cycle, now, w, h, view, ask, zoom, ground) : null;
   drawHoles(pixels, w, h, now, cycle, rails, ask, inks, zoom, lay, ones, rings);
 
   // The end: the last of the dust goes, and at POINT B there is nothing.
@@ -394,7 +398,7 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
 }
 
 /** The rings of the picture before, by its moment and its look: from what the next one's is told; and the moment they were of (`shown`). */
-const RINGS = { of: null as Cycle | null, f: -1, goes: 0, key: '', shown: -1 };
+const RINGS = { of: null as Cycle | null, f: -1, steps: [] as number[], key: '', shown: -1, asked: -1 };
 /**
  * The rings of this picture as the second helper thread made them while the last one was drawn (`mass-rings-helper.ts`), or null: then they are worked out here. And the next picture's are asked for. Only of the whole map, where every
  * galaxy is as big as the others (near by they have shapes of their own), and while time goes on evenly.
@@ -405,20 +409,30 @@ function ringsAhead(cycle: Cycle & HolePlaces, now: Now, w: number, h: number, v
   const key = [w, h, view.s, view.ox, view.oy, ground, zoom, helped.cells, helped.apart].join(' ');
   const goes = RINGS.of === cycle && RINGS.key === key ? now.f - RINGS.f : 0;
   const { shown } = RINGS;
-  const step = Math.min(goes, RINGS.goes > 0 ? RINGS.goes : goes);
-  Object.assign(RINGS, { of: cycle, f: now.f, goes, key, shown: now.f });
+  const asked = goes > 0 ? RINGS.asked : -1;
+  const steps = goes > 0 ? [...RINGS.steps.slice(-4), goes] : [];
+  Object.assign(RINGS, { of: cycle, f: now.f, steps, key, shown: now.f, asked });
   const far = 60 * 0.6 * now.s;
   if (!(goes > 0) || goes * far > 4) return null;
-  const next = now.f + step;
-  if (next < LAST_SWALLOW && ringsFree()) {
-    const one: number[] = [];
-    for (let i = 0; i < cycle.matter.n; i += 1) if (holes.one(i)) one.push(i);
+  // (How far time goes in a picture: the middle of the last five, so that one long picture changes nothing.)
+  const step = [...steps].sort((a, b) => a - b)[(steps.length - 1) >> 1];
+  let one: Int32Array | null = null;
+  // (The next picture's and the one after it, each once: that one has a whole picture's time.)
+  for (let k = asked > now.f + step * 0.5 ? 2 : 1; k <= 2 && ringsFree(); k += 1) {
+    const next = now.f + step * k;
+    if (next >= LAST_SWALLOW || next < asked + step * 0.5) continue;
+    if (one === null) {
+      const all: number[] = [];
+      for (let i = 0; i < cycle.matter.n; i += 1) if (holes.one(i)) all.push(i);
+      one = Int32Array.from(all);
+    }
+    RINGS.asked = next;
     askRings(cycle, key, {
       u: cycle.u, n: cycle.n, made: helped.made, laws: { mass: { ...MASS }, drawn: { ...DRAWN } }, mark: markOf(cycle), f: next, w, h, view, zoom, minutes: holes.minutes, ground, cells: helped.cells, apart: helped.apart,
-      size: holes.size(0), one: Int32Array.from(one),
+      size: holes.size(0), one,
     });
   }
-  const ready = ringsReady(cycle, key, now.f, NEAR_ENOUGH / far, AHEAD * goes, shown);
+  const ready = ringsReady(cycle, key, now.f, BESIDE * step, BESIDE * step, shown);
   if (ready !== null) RINGS.shown = ringsMoment();
   return ready;
 }
