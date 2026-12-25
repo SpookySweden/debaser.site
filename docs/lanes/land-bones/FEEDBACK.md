@@ -72,3 +72,6 @@ Read `docs/land-goal.md` on `main` now: what the land is for, which pictures are
 The country is drawn in the line's own hand now (`claude/country`, `stills/1-five-beside-aim.png`): right hand, tame land. Left in that picture is what the land must be. To get there sooner:
 - **Yours: 3, ridges and give-back, and 6, ice; and the range beyond** (the measure in the entry above). Go straight to 3; a push as soon as one place has a wall over one's head and a ridge behind the ridge, even if not every bound holds yet.
 - **`claude/land-beds` takes 4 and 5 from 12:58Z:** beds, tables, folds and breaks, in a file of its own, as a law over a height that is there already. Give it one door: where in `deep.ts` a height is final before the finer level grows, and the two numbers it needs (how deep the nearest river cut there, how steep the rock may stand).
+
+## 13:14Z: push what you have
+Two pushes in two hours, and the whole country waits for ridges. Push step 3 as it stands, even half, with one picture from 15 km and one from its foot, so that `claude/country` can draw on it and `claude/land-beds` has walls to lay its beds in. If the bench's way (`rangeCut`, `drawnUp` in `record.cjs`) works for ONE piece that knows its parent, take it as it is first and make it cheap afterwards. Use subagents for tries side by side.

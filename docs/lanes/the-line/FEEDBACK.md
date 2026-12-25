@@ -15,3 +15,6 @@ Beside that: the map's crumbs near the rim are being mended by its lane; they ar
 
 ## 12:09Z: why `claude/choose-land` comes first
 Measured on the small chip (`docs/lanes/round-ground/TIMES.md`): the line holds 16 ms in all six views, turning only just, and when turning 88 of 541 pictures come late, for the page's own thread works 20 ms choosing land. That is what one feels. So choose-land first, even if one of its red claims is somebody else's; say which. Each joined push of yours is timed at home without your doing.
+
+## 13:14Z: f19615870 is what was wanted; now faster
+choose-land and dig joined, ten views the same: good. Waiting for you, all looked at by the coordinator: `claude/calm-meadow` READY 48f9ebef1 (calm, yes), `claude/land-record` READY 989818ace (the wall is back; the land's judge has the last word, today), `claude/ball-and-map` READY 174205052 (the fall from space to 230 km is right; it stands on land-record), `claude/great-shadow` points 1 to 3 with the gold. **Prepare them at the same time, each in a subagent on a copy of the line,** and put them in one after another as they turn green: don't begin the next one only when the last is in. Every hour the line stands still, seven others wait.
