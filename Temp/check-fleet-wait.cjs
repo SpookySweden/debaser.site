@@ -20,15 +20,16 @@ const JOBS = [{ id: 1, name: 'plan', status: 'completed', conclusion: 'success' 
  * A pretend GitHub. The run appears at `appears` ms and is over at `ends` ms. `down(t)`: no connection at that moment.
  * `left`: the requests it says are left. Every call is written down.
  */
-function world({ appears = 0, ends = 100000, down = () => false, left = 4000, answer = null } = {}) {
+function world({ appears = 0, ends = 100000, down = () => false, left = 4000, answer = null, marks = false } = {}) {
   let t = 0;
   const calls = [];
+  const counted = { n: 0 };
   const said = [];
   const now = () => t;
   const sleep = async (ms) => { t += ms; };
   const reply = (status, body, headers = {}) => ({ status, ok: status >= 200 && status < 300, headers: { get: (name) => headers[name] ?? null }, json: async () => body, text: async () => String(body) });
   const fetch = async (url, options = {}) => {
-    calls.push({ t, url, auth: options.headers?.authorization ?? null });
+    calls.push({ t, url, auth: options.headers?.authorization ?? null, method: options.method ?? 'GET', known: options.headers?.['if-none-match'] ?? null });
     if (down(t)) throw new TypeError('fetch failed');
     if (url.startsWith('https://logs.example.test/')) return reply(200, 'the log');
     const rate = { 'x-ratelimit-remaining': String(left) };
@@ -37,11 +38,15 @@ function world({ appears = 0, ends = 100000, down = () => false, left = 4000, an
     if (url.includes('/logs')) return reply(302, '', { location: 'https://logs.example.test/1' });
     if (url.includes('/jobs?')) return reply(200, { jobs: JOBS }, rate);
     if (url.includes('?branch=')) return reply(200, { workflow_runs: t >= appears ? [{ id: 7, html_url: 'https://example.test/7', status: 'queued' }] : [] }, rate);
-    return reply(200, { id: 7, status: t >= ends ? 'completed' : 'in_progress' }, rate);
+    const status = t >= ends ? 'completed' : 'in_progress';
+    if (options.method === 'POST') return reply(202, {}, rate);
+    if (marks && options.headers?.['if-none-match'] === status) return reply(304, null, { ...rate, etag: status });
+    if (marks && counted) counted.n += 1;
+    return reply(200, { id: 7, status }, marks ? { ...rate, etag: status } : rate);
   };
   const gh = github({ repo: 'someone/site', token: TOKEN, fetch, sleep, now, say: (line) => said.push(line) });
   const wait = (minutes = 25) => waitForRun({ gh, branch: 'fleet/x', minutes, sleep, now });
-  return { gh, wait, calls, said, now };
+  return { gh, wait, calls, said, now, counted };
 }
 const looks = (calls) => calls.filter((call) => /actions\/runs\/7$/.test(call.url)).map((call) => call.t);
 const jobAsks = (calls) => calls.filter((call) => call.url.includes('/jobs?'));
@@ -58,6 +63,23 @@ const gaps = (times) => times.slice(1).map((time, i) => time - times[i]);
     assert.ok(at.length < 30, `${at.length} looks in ten minutes`);
     assert.equal(jobAsks(w.calls).length, 1);
     assert.ok(jobAsks(w.calls)[0].t >= 600000, 'only once it had ended');
+  });
+
+  await claim('the same question is asked with the last answer\'s mark: "nothing new" stands for that answer, and only what is new is counted', async () => {
+    const w = world({ ends: 600000, marks: true });
+    const out = await w.wait();
+    assert.deepEqual([out.run.id, out.list.length, out.lost], [7, 2, false]);
+    assert.ok(looks(w.calls).length > 15, 'it did look');
+    assert.equal(w.counted.n, 2, `${w.counted.n} of ${looks(w.calls).length} looks counted: under way, and over`);
+  });
+
+  await claim('a run is let go only while it is not over, and only by its own number', async () => {
+    const w = world({});
+    assert.equal(await w.gh.letGo('fleet/old-1'), true);
+    assert.deepEqual(w.calls.filter((call) => call.method === 'POST').map((call) => call.url.replace(/^.*site\//, '')), ['actions/runs/7/cancel']);
+    const over = world({ answer: (url) => (url.includes('?branch=') ? { status: 200, body: { workflow_runs: [{ id: 7, status: 'completed' }] } } : null) });
+    assert.equal(await over.gh.letGo('fleet/old-1'), false);
+    assert.ok(over.calls.every((call) => call.method === 'GET'));
   });
 
   await claim('a connection lost for two minutes, then back, ends as the run ended', async () => {

@@ -18,12 +18,14 @@
  * Checks named in fleet-windows.json need Windows: they go together on one Windows computer, one of the --shards.
  * What must stay at home: the database, the live site, .env, Luke's own programs, and a verdict on speed.
  * A check that is red is asked of main as well, at the commit you started from, by itself: RED ON MAIN TOO names those that are not yours (--no-main: don't ask). On 25 December one red of main's stopped 11 of 15 whole runs.
+ * An older send of the same (this worktree, this GROUP, the same steps, a state this one is built on) is let go, and so is one whose waiter is gone (--beside: leave the older one running).
  * Exit: 0 all passed, 1 something failed, 2 refused or not run.
  */
 const { execFileSync, spawnSync } = require('node:child_process');
 const { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { join, resolve, relative } = require('node:path');
 const { github, waitForRun } = require('./fleet-wait.cjs');
+const { markOf, notes, replaced } = require('./fleet-forgotten.cjs');
 const { readPlan, spread } = require('./fleet-spread.cjs');
 const { fill } = require('./fleet-index.cjs');
 
@@ -121,12 +123,32 @@ try {
   if (git(['diff', '--cached', '--name-only', 'HEAD'], { env }).split('\n').some((p) => /(^|\/)\.env/.test(p))) refuse('a .env file changed: it stays at home');
   const blob = git(['hash-object', '-w', '--stdin'], { env, input: JSON.stringify(plan) });
   git(['update-index', '--add', '--cacheinfo', `100644,${blob},.github/fleet.json`], { env });
-  sha = git(['commit-tree', git(['write-tree'], { env }), '-p', 'HEAD', '-m', `fleet run for ${group} (throwaway)`]);
+  sha = git(['commit-tree', git(['write-tree'], { env }), '-p', 'HEAD', '-m', `fleet run for ${group} (throwaway)\n\nfrom ${markOf(ROOT)}`]);
 } finally {
   rmSync(index, { force: true });
 }
 const pushed = spawnSync('git', ['push', '-q', 'origin', `${sha}:refs/heads/${branch}`], { encoding: 'utf8' });
 if (pushed.status !== 0) refuse(`the push was refused: ${pushed.stderr.trim().slice(0, 400)}`);
+
+/** What this send takes the place of, and what nobody waits for: read from git alone, no request. */
+function toLetGo() {
+  if (flags.includes('--beside')) return [];
+  const mark = markOf(ROOT);
+  const there = spawnSync('git', ['ls-remote', 'origin', `refs/heads/fleet/${group}-*`], { encoding: 'utf8' }).stdout || '';
+  const sent = [];
+  for (const [, at, name] of there.matchAll(/^([0-9a-f]{40})\trefs\/heads\/(fleet\/[\w-]+)$/gm)) {
+    if (name === branch) continue;
+    // (Only what was sent from here is in this repository: anybody else's is not looked at.)
+    const said = spawnSync('git', ['log', '-1', '--format=%P%n%B', at], { encoding: 'utf8' });
+    if (said.status !== 0) continue;
+    const [parent, ...words] = said.stdout.split('\n');
+    try {
+      const names = JSON.parse(git(['show', `${at}:.github/fleet.json`])).map((job) => job.name);
+      sent.push({ branch: name, mark: words.join('\n').match(/^from ([0-9a-f]{12})$/m)?.[1] ?? '', names, before: spawnSync('git', ['merge-base', '--is-ancestor', parent, 'HEAD']).status === 0 });
+    } catch { /* not one of these */ }
+  }
+  return replaced(sent, { mark, names: plan.map((job) => job.name) });
+}
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 const giveUp = (why) => { console.error(`fleet: NOT RUN: ${why}`); process.exitCode = 2; };
@@ -174,8 +196,15 @@ async function askMain(names) {
 
 (async () => {
 const began = Date.now();
+const waiting = notes();
+waiting.put(branch);
+for (const old of new Set([...toLetGo(), ...waiting.forgotten()])) {
+  if (await gh.letGo(old)) console.log(`fleet: ${old} is let go: nobody waits for it any more`);
+  spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${old}`], { encoding: 'utf8' });
+}
 console.log(`fleet: ${plan.length} job(s) on ${os} for ${group} (${git(['rev-parse', '--short', 'HEAD'])} + changes)`);
 const { run, list, reached, lost, denied } = await waitForRun({ gh, branch, minutes, sleep });
+waiting.take(branch);
 spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${branch}`], { encoding: 'utf8' });
 // From here on no process.exit: after a fetch it can crash Node on Windows, with a code of its own. Not red either:
 // nothing is known about the run.
@@ -216,6 +245,7 @@ if (flags.includes('--learn') && Object.keys(took).length) {
   writeFileSync(file, `${JSON.stringify(Object.fromEntries(now), null, 1)}\n`);
   console.log(`fleet: learned the seconds of ${Object.keys(took).length} checks (scripts/fleet-times.json)`);
 }
+if (real.some((job) => job.conclusion === 'cancelled')) console.log('fleet: CANCELLED jobs say nothing: a newer send of the same took its place, or they took too long');
 sayHome();
 console.log(`fleet: ${real.length - bad >= 0 ? plan.length - bad : 0} of ${plan.length} passed in ${Math.round((Date.now() - began) / 1000)} s  ${run.html_url}`);
 process.exitCode = bad === 0 ? 0 : 1;
