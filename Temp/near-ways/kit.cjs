@@ -2,10 +2,10 @@
 const fs = require('node:fs'), path = require('node:path');
 const { load } = require('../SPARKLE/kit.cjs');
 const MINUTE = { young: 21, middle: 28, old: 42 }, CYCLE = 420, MINUTES = 60;
-function stand(which, { near = true, plant = null, w = 384, h = 216, detail = 'high' } = {}) {
-  const K = load(undefined, 'now', plant), { S, C, D, E } = K;
-  const N = K.at('starfieldplus/near-ways').NEAR_WAYS;
-  N.on = near;
+function stand(which, { near = true, plant = null, w = 384, h = 216, detail = 'high', root } = {}) {
+  const K = load(root, 'now', plant), { S, C, D, E } = K;
+  // (A tree of before the near ways has no switch.)
+  let N = null; try { N = K.at('starfieldplus/near-ways').NEAR_WAYS; N.on = near; } catch (e) { if (near) throw e; }
   const St = K.at('starfieldplus/sim'), Wh = K.at('starfieldplus/whereabouts'), Fr = K.at('starfieldplus/framing'), L = K.at('starfieldplus/draw-lists');
   const who = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'NEAR-WAYS', 'cast', `${which}.json`), 'utf8'));
   globalThis.__debaserDriveSeen = {};

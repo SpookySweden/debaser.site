@@ -1,6 +1,6 @@
 /* OMEGA's picture, 8, OVER EVERYTHING: the bracket, the eye's exposure, the afterglow, the near dust, the bloom. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { dye, mix } from '../engine';
-import { bloomDraw, bloomKeep, bloomKeepNone, isKept } from './bloom';
+import { bloomDraw, bloomKeep, bloomKeepNone, keptMarks } from './bloom';
 import { skyShare } from '../seeing/looking';
 import { farNow } from './faraway';
 import { farSky } from './galaxy';
@@ -47,8 +47,8 @@ function drawSystemDust(f: DrawBodies, pixels: Uint32Array, share: number): void
   const ink = mix(sunColour(heat, (system.heat * 7.3) % 1, k), white, 0.5);
   dustInto(sheet, coarse, kept.dust, system, gearOfSystem(state, k, sunIn(state)), camera, w, h, sx, sy, sz, dustLeft(years), ink);
   spreadFaint(coarse, sheet);
-  layFaint(pixels, w, h, sheet, share * shines, isKept);
-  dustGrains(pixels, w, h, kept.dust, camera, sx, sy, sz, ink, share * shines, isKept);
+  layFaint(pixels, w, h, sheet, share * shines, keptMarks(w));
+  dustGrains(pixels, w, h, kept.dust, camera, sx, sy, sz, ink, share * shines, keptMarks(w));
 }
 
 /**

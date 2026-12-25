@@ -34,14 +34,15 @@ export function spreadFaint(from: Faint, into: Faint): void {
     }
   }
 }
-const BAYER = Float32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (n) => (n + 0.5) / 16);
+const BAYER = Int32Array.from([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], (n) => n * 4096 + 2048);
 /** The steps of light it is drawn in (of 255): few, so it is dots between two inks, as every glow here is. */
 const STEP = 11;
-/** The sheet laid on every cell that is still empty, and through what is thin and dark (never on a world: `kept`). */
-export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint, share: number, kept: (x: number, y: number) => boolean, hidden: ((at: number) => boolean) | null = null): void {
+const PART = 65536;
+/** The sheet laid as light added to what stands there, the less the brighter that is; never on a world (`kept`: a mark for every cell, or null). In whole numbers: it goes over every cell of the picture. */
+export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint, share: number, kept: Uint8Array | null): void {
   if (!sheet.any || share <= 0) return;
   const across = sheet.across, r = sheet.r, g = sheet.g, b = sheet.b;
-  const wide = Math.ceil(w / 4);
+  const wide = Math.ceil(w / 4), by16 = (share * PART) / STEP;
   for (let ty = 0; ty * 4 < h; ty += 1) {
     const yEnd = Math.min(h, ty * 4 + 4);
     for (let tx = 0; tx < wide; tx += 1) {
@@ -49,35 +50,30 @@ export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint
       const lp = Math.max(r[p], g[p], b[p]), lp1 = Math.max(r[p + 1], g[p + 1], b[p + 1]), lq = Math.max(r[q], g[q], b[q]), lq1 = Math.max(r[q + 1], g[q + 1], b[q + 1]);
       const all = lp + lp1 + lq + lq1;
       if (all * share < STEP / 8) continue;
-      const by = share / all;
-      const hr = ((r[p] + r[p + 1] + r[q] + r[q + 1]) * by) / share, hg = ((g[p] + g[p + 1] + g[q] + g[q + 1]) * by) / share, hb = ((b[p] + b[p + 1] + b[q] + b[q + 1]) * by) / share;
-      const xEnd = Math.min(w, tx * 4 + 4);
-      // (Six steps at the most are asked for in a tile: each made once.)
+      const hr = ((r[p] + r[p + 1] + r[q] + r[q + 1]) / all) * STEP, hg = ((g[p] + g[p + 1] + g[q] + g[q + 1]) / all) * STEP, hb = ((b[p] + b[p + 1] + b[q] + b[q + 1]) / all) * STEP;
+      const xEnd = Math.min(w, tx * 4 + 4), x0 = tx * 4;
+      const down = ((lq - lp) * by16) / 4, side = ((lp1 - lp) * by16) / 4, turn = ((lq1 - lq - lp1 + lp) * by16) / 16;
       let last = -1, ink = 0;
       for (let y = ty * 4; y < yEnd; y += 1) {
-        const v = ((y & 3) + 0.5) / 4;
-        const left = ((lp + (lq - lp) * v) * share) / STEP;
-        const slope = (((lp1 + (lq1 - lp1) * v) * share) / STEP - left) / 4;
+        const v = (y & 3) + 0.5, slope = (side + turn * v) | 0;
+        let level = (lp * by16 + down * v + slope * 0.5) | 0;
         const line4 = (y & 3) << 2, row = y * w;
-        for (let x = tx * 4; x < xEnd; x += 1) {
-          const was = pixels[row + x];
-          const level = left + slope * ((x & 3) + 0.5);
-          const whole = level | 0;
-          const on = level - whole > BAYER[line4 + (x & 3)] ? whole + 1 : whole;
-          if (on === 0 || (hidden !== null && hidden(row + x))) continue;
-          if (was === 0) {
+        for (let x = x0; x < xEnd; x += 1, level += slope) {
+          const on = (level + 65535 - BAYER[line4 + (x & 3)]) >> 16;
+          if (on <= 0) continue;
+          const at = row + x, was = pixels[at];
+          if ((was & 0xffffff) === 0) {
             if (on !== last) {
               last = on;
-              ink = (0xff000000 | (Math.min(255, hb * on * STEP) << 16) | (Math.min(255, hg * on * STEP) << 8) | Math.min(255, hr * on * STEP)) >>> 0;
+              ink = (0xff000000 | (Math.min(255, hb * on) << 16) | (Math.min(255, hg * on) << 8) | Math.min(255, hr * on)) >>> 0;
             }
-            pixels[row + x] = ink;
+            pixels[at] = ink;
             continue;
           }
-          if (kept(x, y)) continue;
-          // (Light adds to light: the less, the brighter what stands there already is.)
-          const rest = 1 - Math.max(was & 255, (was >>> 8) & 255, (was >>> 16) & 255) / 255;
-          const through = on * STEP * rest * rest;
-          pixels[row + x] = (0xff000000 | (Math.min(255, ((was >>> 16) & 255) + hb * through) << 16) | (Math.min(255, ((was >>> 8) & 255) + hg * through) << 8) | Math.min(255, (was & 255) + hr * through)) >>> 0;
+          if (kept !== null && kept[at] === 1) continue;
+          const wr = was & 255, wg = (was >>> 8) & 255, wb = (was >>> 16) & 255;
+          const rest = 1 - (wr > wg ? (wr > wb ? wr : wb) : wg > wb ? wg : wb) / 255, through = on * rest * rest;
+          pixels[at] = (0xff000000 | (Math.min(255, wb + hb * through) << 16) | (Math.min(255, wg + hg * through) << 8) | Math.min(255, wr + hr * through)) >>> 0;
         }
       }
     }
@@ -162,8 +158,8 @@ function strewn(dust: Dust): void {
     grains[k * 4 + 3] = 0.25 + 0.75 * dealt(k, 6) ** 3;
   }
 }
-/** Its grains laid on what is behind them (never on a world: `kept`): lit by their sun, more by the light they throw on forward. (sx, sy, sz): the sun from the camera. */
-export function dustGrains(pixels: Uint32Array, w: number, h: number, dust: Dust, camera: Camera, sx: number, sy: number, sz: number, ink: number, share: number, kept: (x: number, y: number) => boolean): void {
+/** Its grains laid on what is behind them (never on a world: `kept`, a mark for every cell): lit by their sun, more by the light they throw on forward. (sx, sy, sz): the sun from the camera. */
+export function dustGrains(pixels: Uint32Array, w: number, h: number, dust: Dust, camera: Camera, sx: number, sy: number, sz: number, ink: number, share: number, kept: Uint8Array | null): void {
   if (dust.system === null || share <= 0) return;
   const { grains, far } = dust;
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
@@ -182,7 +178,7 @@ export function dustGrains(pixels: Uint32Array, w: number, h: number, dust: Dust
     const py = (h / 2 - (x * ux + y * uy + z * uz) * by) | 0;
     if (py <= 0 || py >= h) continue;
     const at = py * w + px, was = pixels[at];
-    if (was !== 0 && kept(px, py)) continue;
+    if (kept !== null && kept[at] === 1) continue;
     const r = Math.sqrt(gx * gx + gy * gy + gz * gz), d = Math.sqrt(x * x + y * y + z * z);
     const on = (gx * x + gy * y + gz * z) / (r * d);
     // (The last few come in one by one, each of them slowly.)
@@ -202,8 +198,8 @@ function softened(dust: Dust): void {
 /** How high it lies, as a share of how far out; how strongly its grains throw light on forward. */
 const HIGH = 0.036;
 const ON = 0.62;
-/** So many places on a stretch of a line of sight: from outside; and from inside, where it runs long through the lanes' sharp edges (by few, they came out as a row of scallops) but only every eighth cell is asked. */
-const ROUNDS = { out: 9, within: 26 };
+/** So many places on a stretch of a line of sight: one for so much of an angle seen from the sun, `least` for how high the dust lies, `most` where it runs long. (By a set few, the lanes' sharp edges came out inside as a row of scallops: from inside they are read softer too, `within`.) */
+const ROUNDS = { angle: 0.09, least: 4, most: 20, within: 3 };
 /** So many heights over its plane the sheet is done. */
 const DEEP = 2.6;
 /** From so far out (in its own reach) its lanes are read at every fourth cell; nearer, and inside it, all is smooth: every eighth. */
@@ -228,9 +224,8 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
   const { tile, across, down, r: red, g: green, b: blue } = sheet;
   // (Of its tables the one as soft as a tile is wide there.)
   const wide = away > far ? ((away * tile) / camera.focal) * (RUNGS / far) : 0;
-  const level = Math.min(SOFTER, Math.max(0, Math.round(Math.log2(Math.max(1, wide)))));
+  const level = Math.min(SOFTER, Math.max(Math.round(ROUNDS.within * (1 - smooth(0.7, 1.4, away / far))), Math.round(Math.log2(Math.max(1, wide)))));
   const thin = level === 0 ? dust.thin : dust.soft[level - 1];
-  const places = sheet === fine ? ROUNDS.out : ROUNDS.within;
   sheet.any = true;
   const first = system.planets[0].a * gear;
   // (An eye grows used to the light where it is: far out from the sun the thin light there is as plain as the thick light near it.)
@@ -259,7 +254,9 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
   const along = (dx: number, dy: number, dz: number, near: number, b: number, t0: number, t1: number): number => {
     if (t1 <= t0) return 0;
     const from = Math.atan((t0 - near) / b);
-    const step = (Math.atan((t1 - near) / b) - from) / places;
+    const turned = Math.atan((t1 - near) / b) - from;
+    const places = Math.max(ROUNDS.least, Math.min(ROUNDS.most, Math.ceil(turned / ROUNDS.angle)));
+    const step = turned / places;
     // (The tangent of each angle from the last one's: no other function in here.)
     const turn = Math.tan(step);
     let tan = Math.tan(from + step / 2);
@@ -270,10 +267,13 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
     }
     return sum * step * b;
   };
+  // (On the fine sheet every second corner is worked out, as on a chessboard, and those between are the mean of the ones beside them, more of the two that are more alike: along a lane, not across it.)
+  const every = sheet === fine;
   let told = 0, most = 0;
   for (let ty = 0, n = 0; ty < down; ty += 1) {
     const upward = (h / 2 - ty * tile) / camera.focal;
     for (let tx = 0; tx < across; tx += 1, n += 1) {
+      if (every && ((tx + ty) & 1) === 1) continue;
       const right = (tx * tile - w / 2) / camera.focal;
       const l = 1 / Math.sqrt(1 + upward * upward + right * right);
       const dx = (camera.fx + camera.rx * right + camera.ux * upward) * l, dy = (camera.fy + camera.ry * right + camera.uy * upward) * l, dz = (camera.fz + camera.rz * right + camera.uz * upward) * l;
@@ -308,6 +308,11 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
       green[n] += lit * ig;
       blue[n] += lit * ib;
     }
+  }
+  if (every) for (const one of [red, green, blue]) for (let ty = 0; ty < down; ty += 1) for (let tx = 1 - (ty & 1); tx < across; tx += 2) {
+    const n = ty * across + tx, left = tx > 0 ? n - 1 : n + 1, right = tx + 1 < across ? n + 1 : n - 1, up = ty > 0 ? n - across : n + across, low = ty + 1 < down ? n + across : n - across;
+    const side = (one[left] - one[right]) ** 2 + 1e-6, tall = (one[up] - one[low]) ** 2 + 1e-6;
+    one[n] = ((one[left] + one[right]) * tall + (one[up] + one[low]) * side) / (2 * (side + tall));
   }
   // (In the dark between the lanes the eye opens to what little there is; not farther than an eye can.)
   if (most > 0) dust.open *= Math.exp(Math.max(-0.05, Math.min(0.05, Math.log(Math.max(1, Math.min(DARK, dust.open * (Math.exp(PLAIN.within + (PLAIN.out - PLAIN.within) * smooth(0.6, 1.5, away / far)) - 1) / Math.max(1e-6, Math.exp(most) - 1))) / dust.open))));
