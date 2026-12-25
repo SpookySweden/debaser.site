@@ -208,11 +208,13 @@ step(1, 'every window with a dock button folds, comes back from the dock and clo
     await pressDock(page, each.key);
     const back = await state(page, each.id);
     check(back !== null && !back.folded && same(back.box, before.box), `${each.key}: the dock button brings it back where and as it was`, `${say(back)} for ${say(before)}`);
-    await pressDock(page, each.key);
-    const again = await state(page, each.id);
-    // (A button unticked in MODULES stands only while its window is folded, so here it may have gone and come back.)
-    check(again !== null && again.folded, `${each.key}: the dock button of the open window folds it`, say(again));
-    await pressDock(page, each.key);
+    // A button unticked in MODULES stands only while its window is folded: with the window back, there is none to press.
+    if (each.dock) {
+      await pressDock(page, each.key);
+      const again = await state(page, each.id);
+      check(again !== null && again.folded, `${each.key}: the dock button of the open window folds it`, say(again));
+      await pressDock(page, each.key);
+    } else check((await tile(page, each.key)) === null, `${each.key}: back, its unticked button is gone again`);
     await page.click(`${win(each.id)} [data-window-key="close"]`);
     await sleep(600);
     check((await state(page, each.id)) === null, `${each.key}: the × closes it`);
@@ -365,8 +367,9 @@ step(6, 'ESC closes the front window that is in sight, never a folded one', asyn
 step(7, 'a folded window is out of its group', async (browser) => {
   const { context, page } = await fresh(browser);
   await openByDock(page, 'forum', 'forum');
-  await openByDock(page, 'account', 'account-window');
+  // Moved first: ACCOUNT opens over FORUM's title line, and would take the drag.
   await moveWindow(page, 'forum', 300, 150);
+  await openByDock(page, 'account', 'account-window');
   const forum = (await state(page, 'forum')).box;
   await moveWindow(page, 'account-window', forum.x + forum.w + 4, 152);
   const joined = (await state(page, 'account-window')).box;

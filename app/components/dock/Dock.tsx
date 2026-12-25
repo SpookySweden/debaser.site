@@ -155,13 +155,6 @@ export default function Dock() {
     return () => setDockPlayerAnchor(null);
   }, [showsPlayer, mode]);
 
-  /**
-   * A window's button: shut, it opens; open, it folds away keeping its place; folded, it comes back (folded-windows.ts).
-   * Where a window cannot fold (a phone's sheet) the press shuts it, as it did.
-   */
-  const pressWindow = (key: FoldKey, isOpen: boolean, spentByClose: (search: string) => boolean, toggle: () => void) =>
-    pressDockWindow(key, isOpen, () => pressShelf(isOpen, spentByClose, toggle));
-
   /** A window opened by an address spends it when the key shuts it (as the side panel's keys do), or it opens straight back. */
   const pressShelf = useCallback(
     (wasOpen: boolean, spentByClose: (search: string) => boolean, toggle: () => void) => {
@@ -171,6 +164,13 @@ export default function Dock() {
     },
     [pathname, router],
   );
+
+  /**
+   * A window's button: shut, it opens; open, it folds away keeping its place; folded, it comes back (folded-windows.ts).
+   * Where a window cannot fold (a phone's sheet) the press shuts it, as it did.
+   */
+  const pressWindow = (key: FoldKey, isOpen: boolean, spentByClose: (search: string) => boolean, toggle: () => void) =>
+    pressDockWindow(key, isOpen, () => pressShelf(isOpen, spentByClose, toggle));
 
   const goTo = useCallback(
     (href: string) => {
