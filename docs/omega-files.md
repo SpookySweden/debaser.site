@@ -248,6 +248,12 @@ At the whole map (W, or rolled out as far as it goes) one more roll takes the vi
 | `out-web.ts` | the web's moments asked of the helper, one ahead of the other; `clearSeats`: where one list for all galaxies is to go |
 | `out-bend.ts`, `under-bend.ts` | the web bent to the map: a smooth field over places brings its threads under the galaxies that stand on them, whole at the map's plane, nothing from an eighth of a map on. The field is INTO THE ROPE's own file; here its first level alone, found anew every two minutes of the hour and laid on the cloth in the helper |
 | `out-journey.ts` | the engine: the hands, the hour, the way home, when a picture is made |
+| `life-journey.ts`, `life-view.ts`, `life-far.ts`, `life-boot.ts` | THE LIFE OF THE SHAPE (`JOURNEY.life`, off; docs/lanes/life-of-the-shape/REPORT.md): the engine out there, how far and how large; what is fetched |
+| `life-ripples.ts`, `life-block.ts`, `life-cloth.ts`, `life-once.ts` | the web on the whole, which closes: its ripples on the skin, the map's own block in it, the cloth at a minute on charts that meet; what is made once a cycle |
+| `life-dark.ts`, `life-look.ts` | the ONE function for the dark (`fallenAt`: where what lay so far round from the centre is now); how much one sees, how large, how light |
+| `life-cast.ts`, `life-cast-kernel.ts`, `life-round-kernel.ts` | a picture of it, by kernels (made from `scripts/life-kernel/` by its `build.cjs`) |
+| `life-way.ts`, `life-hot.ts`, `life-torn.ts` | the way into the last light; the hot hours, the map's own picture round the ball; one galaxy torn (film only) |
+| `life-web.ts`, `life-thread.ts`, `life.worker.ts` | the helper: which cloth is wanted next, and the thread that makes it |
 
 Its proof: `Temp/check-omega-out.cjs` (`--plants`: each fault). Benches: `Temp/ONE-MORE-ROLL/` (`law.cjs`, `self.cjs`, `layer.cjs`: does the web lie on the map; `shape.cjs`: the shape at any hour beside another checkout's; `crisp.cjs`: how long its threads are; `moment.cjs`: what a moment costs; `six.cjs`, `film.cjs`, `rests.cjs`; `bend.cjs`: before the bend and after; `speed.cjs`; `drive.cjs`: the page in Chrome).
 
