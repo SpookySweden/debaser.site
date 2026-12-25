@@ -7,7 +7,7 @@
  *   RIVER    a river's middle stays within one FIELD sample of its line, none is missing, and its water only falls
  *   EARTH    what the faces shed all lies somewhere
  *   ROUND    in a corner of the cube a stone is as round as in a face's middle, rolls as far as it says and as far as it would there, and a river is as wide
- *   OFF      nothing on the site reads the folder but the land's own records (grown/record-helper.ts, record-made.ts: the land behind ?land=1, 2026-12-25)
+ *   OFF      nothing on the site reads the folder but the land's own records (grown/record-helper.ts, record-made.ts, fly-the-land-grow.ts: the land behind ?land=1, 2026-12-25)
  *   node Temp/check-metre.cjs [--only JOINTS,MEANS] [--plants]        side by side, about a minute on four cores
  */
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { spawn } = require('node:child_process'); const X = require('./metre/lib.cjs');
@@ -79,7 +79,7 @@ const CLAIMS = {
       out[where] = { stones, egg, off, far: rolled.reduce((s, v) => s + v, 0) / rolled.length, per: per.reduce((s, v) => s + v, 0) / per.length, wide }; } return out;
   },
   OFF() {
-    const APP = path.join(__dirname, '..', 'app'), bad = [], MAY = /[\\/]terrain[\\/]grown[\\/]record-(helper|made)\.ts$/; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) { if (f !== X.DIR) walk(f); } else if (!MAY.test(f) && /\.(ts|tsx|js|mjs)$/.test(e.name) && /(from|import\(|new URL\()\s*['"][^'"]*\/metre(\/|['"])/.test(fs.readFileSync(f, 'utf8'))) bad.push(path.relative(APP, f)); } }; walk(APP); return { bad };
+    const APP = path.join(__dirname, '..', 'app'), bad = [], MAY = /[\\/]terrain[\\/]grown[\\/]record-(helper|made)\.ts$|[\\/]backdrops[\\/]fly-the-land-grow\.ts$/; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) { if (f !== X.DIR) walk(f); } else if (!MAY.test(f) && /\.(ts|tsx|js|mjs)$/.test(e.name) && /(from|import\(|new URL\()\s*['"][^'"]*\/metre(\/|['"])/.test(fs.readFileSync(f, 'utf8'))) bad.push(path.relative(APP, f)); } }; walk(APP); return { bad };
   },
 };
 const sum = (rs, k) => rs.reduce((s, r) => s + r[k], 0), need = (ok, t) => { if (!ok) throw new Error(t); return t; };
