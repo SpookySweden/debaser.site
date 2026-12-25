@@ -5,7 +5,7 @@
 import { UNDER } from '../tiles';
 import { ACROSS, CORE, DEEPEST, EDGE, FINEST, KEEPS, SIZE, WHO, faceIn, whereIs, whoAt } from './ball';
 import { levelFor } from './ask';
-import { METRES, RADIUS, STRETCH, deepSteps, riversOf, type Deep } from './deep';
+import { METRES, RADIUS, STRETCH, channelOf, deepSteps, riversOf, type Deep } from './deep';
 import { DOOR } from './deep-switch';
 import { RUNS, S, UNIT, curve, sayOf, widthOf } from './ground';
 import type { Land } from './pieces';
@@ -16,12 +16,10 @@ const REACH = 12;
 const SQUARE = 8;
 const SQUARES = KEEPS / SQUARE;
 const DRAWN = ACROSS.map((_, l) => 2.5 * UNIT * (SIZE[l] / SIZE[FINEST]) * (SIZE[l] / SIZE[FINEST]) * RADIUS * RADIUS);
-/** How wide a river's channel is (metres) by the root of its water: PIECE.md, 5. */
-const CHANNEL = 0.0021;
 
 /** A piece's rivers as lines on the ball, and which of them come near each square of it. */
 type Lines = { at: Float64Array; near: number[][] };
-const EACH = 7;
+const EACH = 8;
 const known = new WeakMap<Deep, Lines>();
 const P = new Float64Array(3);
 function linesOf(land: Land, p: Deep): Lines {
@@ -38,7 +36,7 @@ function linesOf(land: Land, p: Deep): Lines {
       facePoint(o.f, o.a0 + ((u - EDGE) / CORE) * o.side, o.b0 + ((v - EDGE) / CORE) * o.side, P);
       at.push(P[0], P[1], P[2]);
     }
-    at.push(r[k + 6]);
+    at.push(r[k + 6], channelOf(land, r[k + 6], P[0], P[1], P[2]) / 2 / RADIUS);
     const row = (v: number): number => Math.max(0, Math.min(SQUARES - 1, Math.floor(v / SQUARE)));
     for (let y = row(Math.min(r[k + 1], r[k + 4]) - REACH); y <= row(Math.max(r[k + 1], r[k + 4]) + REACH); y += 1) for (let x = row(Math.min(r[k], r[k + 3]) - REACH); x <= row(Math.max(r[k], r[k + 3]) + REACH); x += 1) near[y * SQUARES + x].push(n);
   }
@@ -63,7 +61,7 @@ function riverAt(land: Land, p: Deep, l: number, u: number, v: number, x: number
     t = t < 0 ? 0 : t > 1 ? 1 : t;
     const [ex, ey, ez] = [x - ax - lx * t, y - ay - ly * t, z - az - lz * t];
     const off = Math.sqrt(ex * ex + ey * ey + ez * ez);
-    const past = off - channel(at[o + 6]);
+    const past = off - at[o + 7];
     if (past >= out) continue;
     out = past;
     best = off;
@@ -71,7 +69,7 @@ function riverAt(land: Land, p: Deep, l: number, u: number, v: number, x: number
   }
   if (water > 0) {
     UNDER[4] = best;
-    UNDER[5] = channel(water);
+    UNDER[5] = channelOf(land, water, x, y, z) / 2 / RADIUS;
     RUNS.broad = widthOf(water / (RADIUS * RADIUS));
   } else {
     if (RUNS.broad === 0) RUNS.broad = UNDER[5];
@@ -79,9 +77,6 @@ function riverAt(land: Land, p: Deep, l: number, u: number, v: number, x: number
     if (UNDER[5] > best / 4) UNDER[5] = best / 4;
   }
 }
-/** Half its channel (radians). */
-const channel = (water: number): number => (Math.sqrt(water) * CHANNEL) / 2 / RADIUS;
-
 export function deepAt(land: Land, x: number, y: number, z: number, wide: number): void {
   const kept = land.deep;
   if (kept === undefined || kept.size === 0) return;

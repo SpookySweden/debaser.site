@@ -1,0 +1,4 @@
+// quick/sums.c made into quick/sums.wasm.cjs (needs clang with its wasm-ld): node Temp/valley/quick/build.cjs
+const { execFileSync } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), os = require('node:os');
+const out = path.join(os.tmpdir(), `sums-${process.pid}.wasm`); execFileSync('clang', ['--target=wasm32', '-O3', '-msimd128', '-ffp-contract=off', '-fno-builtin', '-nostdlib', '-Wl,--no-entry', '-Wl,--strip-all', '-Wl,--max-memory=1073741824', '-o', out, path.join(__dirname, 'sums.c')], { stdio: 'inherit' });
+const b = fs.readFileSync(out); fs.rmSync(out); fs.writeFileSync(path.join(__dirname, 'sums.wasm.cjs'), `// Made by quick/build.cjs out of quick/sums.c: not written by hand.\nmodule.exports = '${b.toString('base64')}';\n`); console.log(`sums.wasm.cjs, ${b.length} bytes`);
