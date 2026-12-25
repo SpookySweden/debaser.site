@@ -2,6 +2,7 @@
  * THE RIDE, WITHOUT A BROWSER: the page's own engine, rolled into a cloud by the wheel with the pointer on it, a still for every roll; the same moment, galaxy, cloud and sun as `Temp/WAYS/ride.cjs` (claude/the-ways-survey) `nebula-birth` and `nebula`. The helper's work is counted at the laptop's pace, by a counted clock, so two versions are met by the same pictures.
  *   node Temp/nebula-near/ride.cjs <out folder> name=today|new [met=near,inside] [kind=birth|dark] [cloud=<seed>|nth] [galaxy=0] [size=600x323] [rolls=60] [aim=sun|cloud] [rest=1.4] [rests=20 (only from so near on)] [stop=0.35 (ends once so near)] [every=8 (no rests: a roll every so many pictures)] [cure=<file with swaps>] [slow=1] [road=1 (the wheel's aim at a cloud on)] [dark=1] [hold=1 (from 8 of its sizes on the pointer rests on it)] [blind=1 (no cloud is looked at: only the way)] [from=3] [to=0]
  *   (`cure`: a file that gives `[file ending, text, text instead]`, `world.cjs`: a planted fault.)
+ *   (`watch_: true`, for times: `world.cjs`'s true stopwatch; `clock(ms, its)`: what each picture took, and what the page's own clock says it took.)
  * `truth=30,31`: beside those rolls what they should be.
  * Writes <name>.ride.json (each still: how far off, what the clouds did) and <name>.ride.rgb; `ride-look.cjs` lays several side by side and counts.
  */
@@ -12,7 +13,7 @@ const CLOCK = { cycle: 253, minutes: 180, f: 0.38 };
 /** `opt` as on the command line; `see(p, info)` for every still, `each(p)` for every picture drawn. */
 function ride(opt, see, each = null) {
   const [w, h] = (opt.size ?? '600x323').split('x').map(Number), kind = opt.kind ?? 'birth', slow = Number(opt.slow ?? 1);
-  const L = loader(opt.tree ?? ROOT, opt.swaps ?? []);
+  const L = loader(opt.tree ?? ROOT, opt.swaps ?? [], { watch: opt.watch_ === true });
   const Y = L.of('starfieldplus/nebula/live.ts'), H = L.of('starfieldplus/nebula/helper.ts');
   for (const k of (opt.met ?? '').split(',').filter(Boolean)) Y.MET[k] = true;
   const R = L.of('cyclical/road.ts');
@@ -49,6 +50,7 @@ function ride(opt, see, each = null) {
   let count = 0;
   const frame = () => {
     step();
+    L.aside(() => {
     for (let time = 1 / 60; line.length > 0; ) {
       const job = line.find((q) => !q.patient) ?? line.find((q) => q.fires) ?? line[0], spent = Math.min(time, job.left);
       job.left -= spent;
@@ -58,12 +60,14 @@ function ride(opt, see, each = null) {
       job.go();
     }
     hand?.();
+    });
     // (`thin=5`: farther off than so many of its sizes only every sixth picture is drawn: the way is the same, and the ride three times as quick.)
     const far = opt.thin !== undefined && (p.it === undefined || p.cell(p.it).off > p.it.size * Number(opt.thin));
     if ((opt.blind !== '1' && !far) || (count += 1) % (opt.blind === '1' ? 12 : 6) === 0) {
-      const from = process.hrtime.bigint();
+      const its = L.now(), from = process.hrtime.bigint();
       draw();
-      opt.clock?.(Number(process.hrtime.bigint() - from) / 1e6);
+      const took = Number(process.hrtime.bigint() - from) / 1e6;
+      opt.clock?.(took, L.now() - its);
     }
     each?.(p);
   };

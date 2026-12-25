@@ -7,16 +7,22 @@ const path = require('node:path');
 const ts = require('typescript');
 const ROOT = path.join(__dirname, '..', '..');
 
-/** `NEBULAE/loader.cjs`, with swaps: [file ending, text, text instead]. A text that is not there is an error, never a silent pass. */
-function loader(root, swaps = []) {
+/**
+ * `NEBULAE/loader.cjs`, with swaps: [file ending, text, text instead]. A text that is not there is an error, never a silent pass.
+ * `watch`: A TRUE STOPWATCH, for times (a film keeps the told clock, which is the same every time). Within a picture the page's clock runs as the real one does, so the page sees how long its own work takes and stops where a browser's would; from one picture to the next it goes on by the told time (`tick`), so the
+ * way does not hang on how quick the computer is. `aside(work)`: what the page does not do itself (its helper's work, in this same process here) stands outside it.
+ */
+function loader(root, swaps = [], { watch = false } = {}) {
   const lib = path.join(root, 'app', 'lib');
   let t = 1000;
-  const performance = { now: () => (t += 0.001), mark() {}, measure() {} };
+  const real = () => Number(process.hrtime.bigint()) / 1e6;
+  let from = real();
+  const performance = { now: watch ? () => t + (real() - from) : () => (t += 0.001), mark() {}, measure() {} };
   const RealDate = Date;
   const NOW = RealDate.UTC(2026, 11, 22, 8);
   class FakeDate extends RealDate {
-    constructor(...a) { if (a.length) super(...a); else super(NOW + t); }
-    static now() { return NOW + t; }
+    constructor(...a) { if (a.length) super(...a); else super(FakeDate.now()); }
+    static now() { return NOW + (watch ? performance.now() : t); }
   }
   let seed = 7;
   Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -41,7 +47,7 @@ function loader(root, swaps = []) {
     new Function('module', 'exports', 'require', 'performance', 'Date', `${js}\n//# sourceURL=${file.replace(/\\/g, '/')}`)(mod, mod.exports, req, performance, FakeDate);
     return mod.exports;
   };
-  return { of: (rel) => load(path.join(lib, 'backdrops', ...rel.split('/'))), tick: (ms) => { t += ms; } };
+  return { of: (rel) => load(path.join(lib, 'backdrops', ...rel.split('/'))), tick: (ms) => { t += ms; from = real(); }, now: () => performance.now(), aside: (work) => { const at = real(); work(); from += real() - at; } };
 }
 
 const N = 'starfieldplus/nebulae.ts';
