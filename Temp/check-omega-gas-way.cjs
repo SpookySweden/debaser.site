@@ -11,14 +11,16 @@
  *  9. NO BRIGHT SPECKS where two clouds meet: light comes through a thin rim only where there is air behind it.
  * 10. NO UPRIGHT LINES on the film's own ride (`gas-way/ride.cjs`): runs of more than 8 cells of one step in light that the same view drawn fresh hasn't.
  * 11. NO GHOSTS on it: no cloud over the horizon where none stands in the same view drawn fresh, and no rows and scatters of single light dots under it. (A film's file by itself: `gas-way/faults.cjs`.)
- * 12. NO DUST ON ITS NIGHT: the near ways' faint light (`system-dust.ts` layFaint) is laid on black sky, and never on a world's own black cells.
+ * 12. NO DOTTED OUTLINE of a storm on the ball, from any distance; its name stays, and a click where its ring would be.
+ * 13. NOTHING LOOSE IN THE SKY: no scrap of 2 to 14 cells of cloud over the horizon that hangs together with no cloud, on the film's own ride, where the thunder head stands before the sky.
+ * 14. NO DUST ON ITS NIGHT: the near ways' faint light (`system-dust.ts` layFaint) is laid on black sky, and never on a world's own black cells.
  * Run: npm run checks -- --only check-omega-gas-way     Plants: node Temp/check-omega-gas-way.cjs --plants
  */
 'use strict';
 setTimeout(() => process.exit(3), 6 * 60_000).unref();
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { execFileSync, spawn } = require('node:child_process');
 const PLANT = process.env.GAS_PLANT ?? '', ROOT = path.join(__dirname, '..'), BASE = '3faef4abda6ecd6b7ee68d63eda46dd123bff69d';
-const PLANTS = { 1: 'off', 2: 'drawer', 3: 'stair', 4: 'belts', 5: 'back', 6: 'leap', 7: 'sine', 8: 'crust', 9: 'specks', 10: 'upright', 11: 'ghost', 12: 'night' };
+const PLANTS = { 1: 'off', 2: 'drawer', 3: 'stair', 4: 'belts', 5: 'back', 6: 'leap', 7: 'sine', 8: 'crust', 9: 'specks', 10: 'upright', 11: 'ghost', 12: 'dotted', 13: 'loose', 14: 'night' };
 if (process.argv.includes('--plants')) {
   // (Side by side, four at a time.)
   const list = Object.entries(PLANTS); let bad = 0, at = 0;
@@ -83,7 +85,7 @@ if (wants(1)) {
 
 WAY.GAS_WAY.on = true;
 const w = P.open(W, H), state = world.follow(w, k, p), px = new Uint32Array(W * H);
-if (!['1', '4', '7', '8', '9', '10', '11', '12'].includes(only)) P.ready(state, k, p);
+if (!['1', '4', '7', '8', '9', '10', '11', '13', '14'].includes(only)) P.ready(state, k, p);
 const pics = (n) => { for (let i = 0; i < n; i += 1) { world.run(w, state, 1); P.draw(w, state, px); } };
 
 if (wants(2)) {
@@ -187,7 +189,9 @@ if (wants(6)) {
     WAY.GAS_WAY.on = true; all.sort((a, b) => a - b); return { most, at, middle: all[all.length >> 1], pop, popAt };
   };
   const today = ride(false), ours = ride(true);
-  must(6, ours.pop <= Math.max(12, today.pop) && ours.most <= 36, `one picture stands out from its neighbours by ${ours.pop.toFixed(1)} at most (its ${ours.popAt}th; today's by ${today.pop.toFixed(1)}); the greatest change from one picture to the next (0 to 255): ${ours.most.toFixed(1)} at zoom ${ours.at.toFixed(4)} (middle ${ours.middle.toFixed(1)}); today's ${today.most.toFixed(1)} at ${today.at.toFixed(4)} (middle ${today.middle.toFixed(1)})`);
+  if (process.env.SAY) console.log('6', { today, ours });
+  // (Not today's own pops, up to 17: held against those a planted leap of 14 went by unseen.)
+  must(6, ours.pop <= 6 && ours.most <= 36, `one picture stands out from its neighbours by ${ours.pop.toFixed(1)} at most (its ${ours.popAt}th; today's by ${today.pop.toFixed(1)}); the greatest change from one picture to the next (0 to 255): ${ours.most.toFixed(1)} at zoom ${ours.at.toFixed(4)} (middle ${ours.middle.toFixed(1)}); today's ${today.most.toFixed(1)} at ${today.at.toFixed(4)} (middle ${today.middle.toFixed(1)})`);
 }
 if (wants(7)) {
   const sum = (cells) => { let h = 2166136261; for (let i = 0; i < cells.length; i += 1) h = Math.imul(h ^ cells[i], 16777619); return h >>> 0; };
@@ -196,16 +200,30 @@ if (wants(7)) {
   const dir = path.join(ROOT, 'app/lib/backdrops/starfieldplus/gas');
   for (const f of ['grow.ts', 'curls.ts', 'skin.ts']) { const code = fs.readFileSync(path.join(dir, f), 'utf8') + (PLANT === 'sine' && f === 'grow.ts' ? '\nMath.sin(1)' : ''), found = [...code.matchAll(/Math\.(sin|cos|tan|exp|pow|atan2?|asin|acos|tanh|log)\b/g)].map((m) => m[0]); must(7, found.length === 0, `${f} asks the browser's own ${found}`); }
 }
-if (wants(12)) {
+if (wants(14)) {
   const D = kit.of('starfieldplus', 'system-dust.ts'), sheet = D.faintSheet(null, 40, 40), black = new Uint32Array(1600).fill(0xff000000), world = new Uint8Array(1600).fill(1, 0, 800);
   for (const of of [sheet.r, sheet.g, sheet.b]) of.fill(60);
   sheet.any = true;
   D.layFaint(black, 40, 40, sheet, 1, PLANT === 'night' ? null : world);
   const lit = (from) => black.subarray(from, from + 800).filter((c) => (c & 0xffffff) !== 0).length;
-  must(12, lit(0) === 0 && lit(800) > 400, `faint light on ${lit(0)} of a world's 800 black cells, and on ${lit(800)} of the sky's`);
+  must(14, lit(0) === 0 && lit(800) > 400, `faint light on ${lit(0)} of a world's 800 black cells, and on ${lit(800)} of the sky's`);
+}
+if (wants(12)) {
+  const Z = kit.of('starfieldplus', 'storms.ts'), was = Z.stormRings, seen = { cells: 0, named: 0, clicked: 0, storms: 0 };
+  Z.stormRings = (storms, weather, pixels, w2, h2, white, view) => {
+    const before = pixels.slice(); was(storms, weather, pixels, w2, h2, white, PLANT === 'dotted' ? { ...view, bare: false } : view);
+    seen.cells += differ(before, pixels); seen.named += storms.tags.length; seen.clicked += storms.rings.length; seen.storms += storms.list.filter((one) => one.light > 0).length;
+  };
+  pics(190); state.visit.zoom = 0.8; pics(40);
+  for (let r = 0; r < 22; r += 1) { P.act(w, state, 'zoom-in'); pics(8); }
+  Z.stormRings = was;
+  must(12, seen.cells === 0 && seen.storms > 100 && seen.named > 100 && seen.clicked > 100, `from the whole ball down to its clouds the storms' rings changed ${seen.cells} cells (${seen.storms} storms counted over the pictures, ${seen.named} names, ${seen.clicked} places to click)`);
+  if (process.env.SAY) console.log('12', seen);
 }
 const end = () => { if (fail > 0) { console.log(`${fail} failed, ${passed} passed`); process.exit(1); } console.log(`ok: ${passed} claims`); process.exit(0); };
-if (!wants(10) && !wants(11)) end();
+if (!wants(10) && !wants(11) && !wants(13)) end();
+/** How many such scraps there may be in all those pictures (13). */
+const LOOSE = 0;
 /**
  * THE FILM ITSELF, from 4 to 20 s, every fifth picture against the same view drawn fresh. Said for each second by the middle one of its pictures: at each roll the camera leaps, and then for a
  * picture nearly everything is elsewhere. The limits come from fresh pictures alone, each held against the fresh one a picture later, which is what an honest picture may be behind by: a second's
@@ -213,8 +231,17 @@ if (!wants(10) && !wants(11)) end();
  * end). The film at fault has up to 455, 31,000 and 7,900. (Planted: the files of the film that was found at fault, `83b4e1ab1`.)
  */
 const film = async () => {
-  const root = PLANT === 'upright' || PLANT === 'ghost' ? unpacked('83b4e1ab1') : ROOT;
+  // (13's plant: the files of the film before the scraps were mended, `7410fbcff`.)
+  const root = PLANT === 'upright' || PLANT === 'ghost' ? unpacked('83b4e1ab1') : PLANT === 'loose' ? unpacked('7410fbcff') : ROOT;
   const { besideFresh } = require('./gas-way/fresh.cjs'), F = require('./gas-way/faults.cjs'), seconds = {};
+  if (wants(13)) {
+    // (From 8.6 to 9.6 s and from 15.8 to 17 s: the head stands before the sky. Drawn fresh: what is loose there is loose in the cloud itself. Over the haze on the horizon, some rows from 125 on, whose own pattern falls into little runs.)
+    const found = []; let looked = 0;
+    await besideFresh(root, { to: 512, look: (f) => f % 3 === 0 && ((f >= 258 && f <= 288) || (f >= 474 && f <= 511)), see: ({ f, fresh, bare, over }) => { looked += 1; for (const one of F.scraps(fresh, bare, over, 600, 323)) if (one.y < 110) found.push({ f, ...one }); } });
+    must(13, looked >= 20 && found.length <= LOOSE, `${found.length} loose scraps of cloud in the sky in ${looked} pictures: ${found.slice(0, 5).map((o) => `${(o.f / 30).toFixed(2)} s, ${o.cells} cells at ${o.x}, ${o.y}`).join('; ')}`);
+    if (process.env.SAY) console.log('13', looked, found.length, found.map((o) => `${o.f}:${o.cells}@${o.x},${o.y}`).join(' '));
+  }
+  if (!wants(10) && !wants(11)) return;
   await besideFresh(root, { to: 600, look: (f) => f >= 120 && f % 5 === 0, bare: wants(11), see: ({ f, moved, fresh, bare, over }) => {
     const [w, h] = [600, 323], one = {};
     if (wants(10)) one.upright = F.uprightsOver(F.uprights(moved, w, h), F.uprights(fresh, w, h)).length;

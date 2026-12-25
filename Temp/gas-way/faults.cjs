@@ -56,6 +56,24 @@ function specks(moved, fresh, over, w, h, reach = 6) {
 }
 
 /**
+ * LOOSE SCRAPS over the horizon: cells unlike the same view of a world without a cloud (`bare`), at least two and at most `most` of them hanging together (corners too), and with no other cloud
+ * within a cell. (A single cell is the pattern's: a veil thins out in them.) `bright`: only scraps lighter than that on the whole; a veil's last cells are dim.
+ */
+function scraps(px, bare, over, w, h, most = 14, bright = 120) {
+  const cloud = new Uint8Array(w * h), l = light(px), out = []; for (let i = 0; i < cloud.length; i += 1) if (px[i] !== bare[i]) cloud[i] = 1;
+  for (let s = 0; s < cloud.length; s += 1) {
+    if (cloud[s] !== 1) continue;
+    const list = [s]; cloud[s] = 2; let edge = false, sum = 0;
+    for (let n = 0; n < list.length; n += 1) {
+      const i = list[n], x = i % w, y = (i / w) | 0; sum += l[i]; if (over[i] === 0 || x === 0 || y === 0 || x === w - 1 || y === h - 1) { edge = true; }
+      for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) { const q = i + b * w + a; if (x + a >= 0 && x + a < w && q >= 0 && q < cloud.length && cloud[q] === 1) { cloud[q] = 2; list.push(q); } }
+    }
+    if (!edge && list.length >= 2 && list.length <= most && sum / list.length > bright) out.push({ x: s % w, y: (s / w) | 0, cells: list.length });
+  }
+  return out;
+}
+
+/**
  * UPRIGHT RUNS: more than `least` cells one under another where the light makes one and the same step (the way it goes, and at least `by`) between a column and the one beside it. The light is
  * evened over two columns and four cells downward: any two columns side by side hold the pattern's tones nearly evenly, so the pattern alone makes no step. An edge, not a slope: greatest
  * at this very column, and all but gone two columns off.
@@ -104,7 +122,7 @@ async function readFilm(file, see, w = 600, h = 323) {
 /** The middle one of a list, and its greatest. */
 const middle = (list) => [...list].sort((a, b) => a - b)[list.length >> 1] ?? 0;
 
-module.exports = { light, overHorizon, strange, ghosts, specks, uprights, uprightsOver, lone, readFilm, middle };
+module.exports = { light, overHorizon, strange, ghosts, specks, scraps, uprights, uprightsOver, lone, readFilm, middle };
 if (require.main === module) (async () => {
   setTimeout(() => process.exit(3), 170_000).unref();
   const [file, every = '1'] = process.argv.slice(2).filter((a) => a !== '--json'), [W, H] = [600, 323], all = [];

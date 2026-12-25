@@ -245,12 +245,26 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
   }
   // (What stands behind the near clouds isn't worked out; should a cell see past them, it is this haze.)
   let [br, bg, bb] = [0, 0, 0];
-  if (relief > 0) { SKY[0] = Math.min(0, height); SKY[1] = -0.4; SKY[2] = height; SKY[3] = hazeHigh; SKY[4] = sunUp; SKY[5] = 0; SKY[6] = 1; skyOf(look, v.sun); [br, bg, bb] = [skyC[0] * 0.7, skyC[1] * 0.7, skyC[2] * 0.7]; }
+  if (relief > 0) { SKY[0] = Math.min(0, height); SKY[1] = -0.4; SKY[2] = height; SKY[3] = hazeHigh; SKY[4] = sunUp; SKY[5] = 0; SKY[6] = 1; skyOf(look, v.sun); [br, bg, bb] = [skyC[0] * 0.7, skyC[1] * 0.7, skyC[2] * 0.7];
+    // (And from the horizon up the sky's own, by how high one looks: a veil before the sky is seen through, and that haze from under one's feet stood in its gaps as a black scatter.)
+    for (let n = 0; n < BEHIND; n += 1) {
+      const t = n * BEHIND_STEP;
+      SKY[0] = height; SKY[1] = t / Math.sqrt(1 + t * t); SKY[2] = height; SKY[3] = hazeHigh; SKY[4] = sunUp; SKY[5] = 0; SKY[6] = inAir;
+      const a = skyOf(look, v.sun); behind[n * 4] = skyC[0] * a; behind[n * 4 + 1] = skyC[1] * a; behind[n * 4 + 2] = skyC[2] * a; behind[n * 4 + 3] = a;
+    }
+  }
   let nodes = 0;
   for (let j = 0; j < lines; j += 1) {
     for (let i = 0; i < cols; i += 1) {
       const g = j * cols + i;
-      if (relief > 0 && HID[g] === 1) { M[g] = 0; A[g] = 1; R[g] = br; G[g] = bg; B[g] = bb; continue; }
+      if (relief > 0 && HID[g] === 1) {
+        M[g] = 0;
+        // (How high this line looks, anew: `UP` is a row of the ring by now.)
+        const sx = x0 + i * step + 0.5, sy = y0 + j * step + 0.5, dx = at0[0] + across[0] * sx + down[0] * sy, dy = at0[1] + across[1] * sx + down[1] * sy, dz = at0[2] + across[2] * sx + down[2] * sy, rise = dx * ux + dy * uy + dz * uz;
+        const up = rise / Math.sqrt(Math.max(1e-9, dx * dx + dy * dy + dz * dz - rise * rise)), t = up <= 0 ? 0 : Math.min(BEHIND - 1.001, up / BEHIND_STEP), n = t | 0, f = t - n, o = n * 4, dim = up >= 0 ? 0 : Math.min(1, up * -8);
+        R[g] = (behind[o] + (behind[o + 4] - behind[o]) * f) * (1 - dim) + br * dim; G[g] = (behind[o + 1] + (behind[o + 5] - behind[o + 1]) * f) * (1 - dim) + bg * dim; B[g] = (behind[o + 2] + (behind[o + 6] - behind[o + 2]) * f) * (1 - dim) + bb * dim; A[g] = (behind[o + 3] + (behind[o + 7] - behind[o + 3]) * f) * (1 - dim) + dim;
+        continue;
+      }
       const sx = x0 + i * step + 0.5, sy = y0 + j * step + 0.5;
       let dx = at0[0] + across[0] * sx + down[0] * sy, dy = at0[1] + across[1] * sx + down[1] * sy, dz = at0[2] + across[2] * sx + down[2] * sy;
       const dl = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -318,6 +332,8 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
   DONE.nodes = nodes; DONE.looks = relief > 0 ? RING.made : 0;
   paint(pixels, w, v, look, skin, ink, x0, x1, y0, y1, cols, step, finest, relief > 0 ? FAR_OFF : 0, struck);
 }
+/** The sky as it stands behind near clouds: its light and how much it hides, at so many heights over the horizon (tangents, a step apart). */
+const BEHIND = 11, BEHIND_STEP = 0.1, behind = new Float32Array(BEHIND * 4);
 let CO = new Float32Array(0), UP = new Float32Array(0), HS = new Float32Array(0), FA = new Float32Array(0), HID = new Uint8Array(0), OPEN = new Uint8Array(0), ROWS = new Uint8Array(0), EA = new Float32Array(0), NO = new Float32Array(0), NC = new Float32Array(0), NR = new Float32Array(0);
 /** Whether the ring shown is bent by more than a cell or two in this picture; then each line's own column and tangent are kept in `CO0`, `UP0` (as column and row of the ring). */
 let BENT = false, CO0 = new Float32Array(0), UP0 = new Float32Array(0);

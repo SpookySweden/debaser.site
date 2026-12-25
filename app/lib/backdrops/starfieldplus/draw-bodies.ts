@@ -14,7 +14,7 @@ import { darkOf } from './hole-far';
 import { SKY, skyHear, skyLights } from './sky';
 import { GROUND, GROUND_FROM, groundView, nightTexture } from './ground';
 import { GAS_DECK, NO_DECK, anomalyGround, cloudTops, deckOf, deckRays, ringNear } from './giants';
-import { drawGasWorld } from './gas/live';
+import { drawGasWorld, goesIn } from './gas/live';
 import { INSIDE, stampDisc, type Felt, drawInside, groundSeen } from './inside';
 import { LAND } from '../fly-the-land';
 import { TERRAIN, eyeSky, isEyeBody, terrainDraw, terrainWorld } from './terrain';
@@ -620,7 +620,7 @@ export function drawBodies(f: AddBodies) {
         const globe = (state.features.terrain || TERRAIN.on) && s.bands[n] === 0 && terrainWorld(state.terrain, state.systems, s.system[n], (s.which[n] - 1) % 16) !== null;
         stormRings(state.storms, state.weather, pixels, w, h, white, {
           cx: s.sx[n], cy: s.sy[n], r, cap: s.cap[n], frame, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], globe,
-          camera: terraHere && terrainNow !== null ? terrainNow.basis : null, fovHalf: Math.atan(h / 2 / focal), aim: state.aim, solids, ...(gassy ? { fades: true } : {}),
+          camera: terraHere && terrainNow !== null ? terrainNow.basis : null, fovHalf: Math.atan(h / 2 / focal), aim: state.aim, solids, ...(goesIn(state, s.system[n], (s.which[n] - 1) % 16) ? { bare: true } : {}),
         });
       }
     };
