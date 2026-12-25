@@ -220,6 +220,8 @@ export function bloomKeep(w: number, h: number, cx: number, cy: number, r: numbe
   }
 }
 
+/** What is kept out of the glow, a mark for every cell of a picture `w` wide; null: nothing is. */
+export const keptMarks = (w: number): Uint8Array | null => (kept.length === 0 || keptW !== w ? null : kept);
 const isKept = (x: number, y: number): boolean => kept.length !== 0 && kept[y * keptW + x] === 1;
 
 /* ------------------------------------------------------------------ the halo round a sun close up */
