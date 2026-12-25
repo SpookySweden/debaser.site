@@ -414,7 +414,11 @@ export function* paintDeep(c: Seen, coarse: Frame, inks: Inks, long = 1, law?: L
   const middle = Math.max(DEPTHS_WITHIN, off);
   const inner = how.inside;
   // (A dark one has but its two or three faintest tones: those only run into each other, or it lies in flat patches with an edge round each.)
-  const [EVEN, CLEAR] = c.v.kind === 'dark' ? [INK_INSIDE.even, 0.2] : [INK.even + (INK_INSIDE.even - INK.even) * inner, INK.clear + (INK_INSIDE.clear - INK.clear) * inner];
+  // (And one before you or round you is all slow slopes between its threads: half of each tone outright stood there as flat rings with an edge, 2026-12-25.)
+  const [EVEN, CLEAR] = c.v.kind === 'dark' ? [INK_INSIDE.even, 0.2] : [INK_INSIDE.even, INK.clear + (INK_INSIDE.clear - INK.clear) * inner];
+  // (How steep a slope is, is told by the cells of the screen: from one wide dot to the next it is as many times as much, and slow haze was taken for a rim.)
+  const cells = law?.cell === undefined ? 1 : Math.max(1, f.wide / w / law.cell);
+  const STEEP_IS = INK.steep * cells;
   const beside = others.map((o) => ({ o, told: newTold(), by: (o.size ?? 1) / (c.size ?? 1), how: metAt(law, o.v.kind, Math.sqrt(o.x * o.x + o.y * o.y + o.z * o.z), f.wide / w) }));
   const slabs: (typeof told.slab)[number][] = [];
   const ats: number[] = [];
@@ -533,7 +537,7 @@ export function* paintDeep(c: Seen, coarse: Frame, inks: Inks, long = 1, law?: L
         const [i, j, from] = [slot % k, Math.floor(slot / k) % k, slot - (slot % (k * k))];
         const slope = Math.max(Math.abs(most_(from + j * k + Math.min(k - 1, i + 1)) - most_(from + j * k + Math.max(0, i - 1))), Math.abs(most_(from + Math.min(k - 1, j + 1) * k + i) - most_(from + Math.max(0, j - 1) * k + i))) * INK.tones * 0.5;
         under[slot] = Math.round(Math.min(1, dots[o]) * 255) | (Math.round(Math.min(1, dots[o + 1]) * 255) << 8) | (Math.round(Math.min(1, dots[o + 2]) * 255) << 16);
-        over[slot] = Math.max(1, Math.round((EVEN + (CLEAR - EVEN) * Math.min(1, slope / INK.steep)) * 255)) | (Math.round(dots[o + 3] * 255) << 24);
+        over[slot] = Math.max(1, Math.round((EVEN + (CLEAR - EVEN) * Math.min(1, slope / STEEP_IS)) * 255)) | (Math.round(dots[o + 3] * 255) << 24);
       }
       return { ...coarse, w: k, h: all / k, under, over, near: new Float32Array(0), kw: 0, kh: 0, deep: true as const };
     });
@@ -558,7 +562,7 @@ export function* paintDeep(c: Seen, coarse: Frame, inks: Inks, long = 1, law?: L
   const clears = Uint8Array.from({ length: w * h }, (_, at) => {
     const [i, j] = [at % w, Math.floor(at / w)];
     const slope = Math.max(Math.abs(brightest(i < w - 1 ? at + 1 : at) - brightest(i > 0 ? at - 1 : at)), Math.abs(brightest(j < h - 1 ? at + w : at) - brightest(j > 0 ? at - w : at))) * INK.tones * 0.5;
-    return Math.max(1, Math.round((EVEN + (CLEAR - EVEN) * Math.min(1, slope / INK.steep)) * 255));
+    return Math.max(1, Math.round((EVEN + (CLEAR - EVEN) * Math.min(1, slope / STEEP_IS)) * 255));
   });
   return knots.map(([sums, weighs], n) => {
     const [under, over] = [new Int32Array(w * h), new Int32Array(w * h)];
@@ -1404,11 +1408,11 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
   if (most <= least || kept.length === 0) return 0;
   const deep = kept[0].deep === true;
   if (deep && stack === null) return kept[0].plane === 0 ? laySky(sheet, w, h, at, kept, ex, ey, ez, least, most, first, every, how) : layDeep(sheet, w, h, at, kept, ex, ey, ez, least, most, first, every, how);
+  // (Nor is one kept in depths made smooth, `steady`, each depth by itself: tried on fourteen of them, 2026-12-25, it was farther from the truth in every one it touched, 29 in 100 other and not 19.)
   // (Not one kept in depths: which of those stands, and how long, is `live.ts` `trust` and `share` alone. Bent as well, one made ahead was 41 in 100 other than the truth at 0.8 of the cloud's sizes, and 21 left as it is.)
   const c = deep ? at : asFrom(at, kept, ex, ey, ez);
   const tiles = deep ? kept : steady(c, kept, ex, ey, ez);
   fly(c, ex, ey, ez, how.full === true);
-  // (Nor is one kept in depths made smooth, `steady`, each depth by itself: tried on fourteen of them, 2026-12-25, it was farther from the truth in every one it touched, 29 in 100 other and not 19.)
   const flat = tiles[0].plane === 0;
   const { ground, big } = how;
   const scattered = how.scattered === true;
