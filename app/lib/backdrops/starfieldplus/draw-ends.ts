@@ -60,7 +60,7 @@ export function formsOf(system: StarSystem, book: Book, k: number): { readonly s
  * the far side of the galaxy, smaller by their true share with every roll, till there is a spark of two or three cells left in their own colours. That stays, faint: something is there and can be flown to.
  * `spark`: how many cells to its rim it is never under; `turns`: how sharply the one goes over into the other; `faint`: how much of its light a spark has. `on` false: nothing left once it is too small (a check's).
  */
-export const GLIDE = { on: true as boolean, spark: 1.6, turns: 6, faint: 0.62 };
+export const GLIDE = { on: false as boolean, spark: 1.6, turns: 6, faint: 0.62 };
 /** How many cells it is to the rim of what is truly `size` cells. */
 export function glided(size: number): number {
   if (!GLIDE.on || size <= 0) return size;
