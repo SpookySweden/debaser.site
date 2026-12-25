@@ -71,6 +71,22 @@ export const LANE: { from: number; to: number; out: number } = { from: 0.05, to:
 export const THIN = 0.3;
 const RAGGED = 0.45;
 
+/** The heaps a dwarf's suns lie in, one or two: where (its own units, at its kind's own size), how wide, and where each ends, by the way out from its middle: in and out in a few waves. */
+export type Heaps = { readonly clumps: readonly (readonly [number, number])[]; readonly wide: number; readonly edge: (heap: number, turn: number) => number };
+/** Dwarf `seed`'s. `random`: its grains' own luck, at its beginning (the map asks this too: `giants.ts`). */
+export function heapsOf(seed: number, random = seeded((seed ^ 0x6b43a9b5) >>> 0)): Heaps {
+  // (They are `layout.ts`'s own: its first draws, from the layout's seed.)
+  const lay = seeded((seed ^ 0x51ed270b) >>> 0);
+  const one = lay() < 0.4;
+  const turn = one ? 0 : lay() * Math.PI * 2;
+  const clumps: [number, number][] = one ? [[0, 0]] : [
+    [Math.cos(turn) * 340, Math.sin(turn) * 340],
+    [-Math.cos(turn) * 340, -Math.sin(turn) * 340],
+  ];
+  const waves = clumps.map(() => [2, 3, 5].map((times) => ({ times, at: random() * Math.PI * 2 })));
+  return { clumps, wide: one ? 880 : 640, edge: (heap, way) => 1 + (RAGGED * waves[heap].reduce((t, { times, at }) => t + Math.sin(way * times + at), 0)) / 3 };
+}
+
 /** Dust: points that light behind them does not get through. `size`: how far each reaches, in the galaxy's units. */
 export type Dust = { readonly n: number; readonly x: Float32Array; readonly y: Float32Array; readonly z: Float32Array; readonly size: Float32Array };
 
@@ -184,20 +200,8 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
   // Where the arms start: at the ends of the bar, where there is one.
   const armsFrom = Math.max(500, arms.bar * RADIUS.spiral);
   const barTurn = armAngle(arms, 0, armsFrom * g, g);
-  // A dwarf's clumps are `layout.ts`'s own: its first draws, from the layout's seed.
-  const clumps = ((): Array<[number, number]> => {
-    if (kind !== 'dwarf') return [];
-    const lay = seeded((seed ^ 0x51ed270b) >>> 0);
-    if (lay() < 0.4) return [[0, 0]];
-    const turn = lay() * Math.PI * 2;
-    return [
-      [Math.cos(turn) * 340, Math.sin(turn) * 340],
-      [-Math.cos(turn) * 340, -Math.sin(turn) * 340],
-    ];
-  })();
-  // Where a dwarf's lump ends, by the way out from its middle: in and out in a few seeded waves.
-  const waves = kind !== 'dwarf' ? [] : clumps.map(() => [2, 3, 5].map((times) => ({ times, at: random() * Math.PI * 2 })));
-  const edge = (clump: number, turn: number): number => 1 + (RAGGED * waves[clump].reduce((t, { times, at }) => t + Math.sin(turn * times + at), 0)) / 3;
+  const heaps = kind !== 'dwarf' ? null : heapsOf(seed, random);
+  const clumps = heaps?.clumps ?? [];
   // A dwarf's one dark gap: a slab, a little off the middle of its first (its bigger) heap, on a seeded slant.
   const gapTurn = random() * Math.PI;
   const gap = { x: Math.cos(gapTurn), y: 0.5 * (random() * 2 - 1), z: Math.sin(gapTurn), at: 60 + 60 * random(), wide: 34 * g };
@@ -231,8 +235,8 @@ export function* grainSteps(kind: Kind, seed: number, radius: number, heartR: nu
     const c = clumps[lump];
     const [dx, dy, dz] = ball();
     const way = Math.sqrt(h) * 1.3;
-    const r = (clumps.length === 1 ? 880 : 640) * g * way;
-    return kept(way / edge(lump, Math.atan2(dz, dx))) ? [c[0] * g + dx * r, dy * r * 0.7, c[1] * g + dz * r] : null;
+    const r = (heaps?.wide ?? 0) * g * way;
+    return kept(way / (heaps?.edge(lump, Math.atan2(dz, dx)) ?? 1)) ? [c[0] * g + dx * r, dy * r * 0.7, c[1] * g + dz * r] : null;
   };
 
   // A giant's shells (each part of a ball, round a seeded way) and its streams (each part of a ring, tipped).
