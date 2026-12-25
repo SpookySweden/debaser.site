@@ -9,7 +9,7 @@ import { facePoint } from '../tiles';
 import { hash32, snoise } from '../noise';
 import type { World } from '../planet';
 import { ACROSS, BAND, CORE, DEEPEST, EDGE, FINEST, GROWS as N, KEEPS, ON, PAD, SIZE, WHO, onFace, pieceAt, whereIs, whoAt, type Where } from './ball';
-import { BANKS, GROWN as BONES, HELD, LEANS, boned, cutInto, depthOf, gradeOf, nearJoint, runOf, sinks, swell } from './bones';
+import { BANKS, GROWN as BONES, HELD, LEANS, boned, cutInto, depthOf, dryBy, gradeOf, nearJoint, runOf, sinks, swell } from './bones';
 import { BEDS_FROM, UNDER, bedIn, pileOfParts, pileParts, wallIn } from './bones-beds';
 import { DX, DY, clamp, read, smooth } from './grid';
 import { LAKE, lakeAt } from './lakes';
@@ -60,7 +60,7 @@ function ofCountry(p: Piece): Above {
   const made: Above = { name: p.name, h, water, rec: p.rec, ground: null, ice: p.ice ?? null, up: p.up, upTo: METRES / UPS, wet: p.wet, side: SKIES, every: EVERY, line: null, deep: null };
   if (p.sunk !== undefined) {
     const o = whereIs(p.name);
-    Object.assign(made, boned(p.name, h, water, p.rec, p.sunk, (k) => HANDED * oneAt(made, o, k % KEEPS, Math.floor(k / KEEPS)), (k) => isIce(made, k)));
+    Object.assign(made, boned(p.name, h, water, p.rec, p.sunk, (k) => HANDED * oneAt(made, o, k % KEEPS, Math.floor(k / KEEPS)), (k) => isIce(made, k), (k) => dryBy(read(p.wet, SKIES, (k % KEEPS) / EVERY, Math.floor(k / KEEPS) / EVERY), read(p.heat, SKIES, (k % KEEPS) / EVERY, Math.floor(k / KEEPS) / EVERY) - (6.5 * Math.max(0, h[k])) / 1000)));
   }
   countries.set(p, made);
   return made;
@@ -1459,7 +1459,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       river[c] = 1;
       if (low >= h[c]) continue;
       sunk[c] = low;
-      line[c] = h[c] - sinks(h[c] - low, cell);
+      line[c] = h[c] - sinks(h[c] - low, cell, dryAt(c));
     }
     // (What ends at ice ends before it: that stands higher.)
     const way = new Int32Array(N * N).fill(-1);

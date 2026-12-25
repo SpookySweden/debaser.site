@@ -2,10 +2,10 @@
 const X = require('../world-ladder/lib.cjs'), path = require('node:path'), fs = require('node:fs'), os = require('node:os'), { spawn } = require('node:child_process'); const R = 6.371e6;
 const TEN = ['temperate:0', 'temperate:2', 'temperate:3', 'temperate:6', 'temperate:11', 'ocean:1', 'ice:1', 'desert:0', 'desert:2', 'desert:5'];
 /** THE TWO PLACES that are looked at after every step (feedback of 25 December): green mountains by the sea; tables and gorges in dry high land. And an empty plain, as the proof that flat land stays flat. */
-const TWO = { green: { world: 'temperate:8', q: [-0.8617041, -0.2555291, 0.438373] }, dry: { world: 'temperate:2', q: [-0.8800565, -0.3509965, 0.3198468] }, plain: { world: 'desert:2', q: null } };
+const TWO = { green: { world: 'temperate:8', q: [-0.8617041, -0.2555291, 0.438373] }, dry: { world: 'temperate:8', q: [-0.943654, 0.2801845, 0.1761076] }, plain: { world: 'desert:2', q: null } };
 /** The place the brief knows: a river of 42 square km of rain on temperate:3. */
 const KNOWN = { world: 'temperate:3', q: [-0.5178655549459867, -0.4261633570332834, -0.7417547169533927], water: 42127644 };
-function open({ bones = false, ...opts } = {}) { const L = X.open(opts, 'rain,seas,ice'); L.LAKES = L.get(path.join(L.bench.TERRAIN, 'grown', 'lakes.ts')); const f = path.join(L.bench.TERRAIN, 'grown', 'bones-switch.ts'); if (bones) { if (!fs.existsSync(f)) throw new Error('no bones yet'); L.get(f).GROWN.bones = true; } return L; }
+function open({ bones = false, ...opts } = {}) { const L = X.open(opts, process.env.LAND_ICE === '1' ? 'rain,seas,ice' : 'rain,seas'); L.LAKES = L.get(path.join(L.bench.TERRAIN, 'grown', 'lakes.ts')); const f = path.join(L.bench.TERRAIN, 'grown', 'bones-switch.ts'); if (bones) { if (!fs.existsSync(f)) throw new Error('no bones yet'); L.get(f).GROWN.bones = true; } return L; }
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (q) => { const m = Math.hypot(...q); return q.map((v) => v / m); };
 /** East and north at a place; and the place so many metres east and north of it. */
 const frame = (q) => { const l = Math.hypot(q[0], q[2]), e = [q[2] / l, 0, -q[0] / l]; return [e, [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]]]; };
