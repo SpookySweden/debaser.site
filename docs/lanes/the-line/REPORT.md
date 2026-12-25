@@ -51,6 +51,19 @@ No reason against it in the drawing itself: the pass that takes a skin apart rea
 
 **Checks:** types; `check-choose-land`: 16 of 16 (its two CHOICE faults caught). `check-things-anywhere`: all ten hold. `check-fly-the-land` LAND, LOST, NONE, FIRST hold, BENCH 0.00 at five heights. `check-round-ground` GRAIN, BEHIND, SKYLINE, SKIRTS, BUDGET hold.
 **Red, and whose:** PLACES, **a hair worse by this cure:** 4.8 of 100 places at 160 m lie over half a cell off, 4.5 before, 4 allowed. It is the softer ring itself. **ANY is unsteady:** in one run of two the fall to another world hung at 219 m through 1,540 pictures, with other checks beside it; by itself it came down to 2.4 m in 264. Seen once before this cure too. Why isn't found; it may be slowness, it may be a fall that waits for a square that doesn't come.
+`npm run verify`, tokens and `check-structure` are green.
+
+### Points 2 and 4, tried without a card, not in this push
+| | wanted at the most | skins made in 5 s | cells late, one picture in twenty |
+|---|---|---|---|
+| turning: as it is / 360 layers | 290 / 294 | 329 / **343** | 0 / 0 |
+| turning fast: as it is / 360 layers | 358 / 358 | 643 / **722** | 6,015 / **11,619** |
+| turning fast: past 0.3 the parent alone | 324 | 642 | 6,015 |
+| falling: as it is / 360 layers | 245 / 248 | 553 / 552 | same |
+
+- **360 layers are paid for in making:** 4 in 100 more skins while one turns, 12 while one turns fast, for some 50 MB. So it is timed by itself, and turning may take a little of its gain back.
+- **Point 4 saves nothing at an ordinary turn:** land is asked for past 0.3 only from 34 degrees a second on, and even a fast turn makes no skin less for it. I would leave it out.
+
 **`LAYERS`** goes to 360 next (FEEDBACK 19:35Z), a push of its own. `main` is taken in; its pale ice is off there and here.
 
 ## 14. Things anywhere switched on (30d812a07), where one lands without a packed list
