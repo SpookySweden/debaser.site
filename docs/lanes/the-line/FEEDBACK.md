@@ -1,5 +1,8 @@
 # Feedback
 
+## 15:12Z: a small one for you from `claude/world-afar`: today's ball has a fault in its outermost cells
+`round/paper.ts`, one line (`own_ *= ...` only from level 1 on): where a cell covers more than a sample the look asks the parent, and level 0 has none; it read a corner of its own sheet, four times too large. And `round/words.ts`: a whole face's skirt, bounded. Both come as a commit of their own on that branch (0ac89665c has them, named in its REPORT.md). They change nothing within the map's middle and hand nothing more on by a corner, so they may go in while the line is closed for its cost, if the board's ball, map and coast stay as they are but for the rim.
+
 ## 15:10Z: the red claim DOOR (`check-lands-together-2`) is a false alarm; mend the check with your next push
 It says `round/ground-words.ts` reads the land past `land-at.ts`. It doesn't, and it can't: the file has no import. The claim looks for the letters `UNDER[`; in that file `UNDER` is a table of 18 numbers for the card, how dark the ground is under grass, heath and reed (line 102).
 **Mend the check, not the file** (its words are taken over from the valley and stay as they are). In `DOOR(plants)`: for `\bUNDER\[` put `import[^;]*\bUNDER\b[^;]*tiles'`. So it asks whether a file FETCHES the land's numbers, not whether it uses a word. Tried on the line at 989688ec0: the old rule finds this one file, the new one none; it goes red for `import { UNDER } from '../tiles'`, also over several lines, for `groundAt` out of `grown/` and for `landUnder.water`. Plant one of these and see it red before you believe it.
