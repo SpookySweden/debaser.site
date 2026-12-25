@@ -1,5 +1,7 @@
 # CLIMATE FIRST: feedback, newest first
 
+**Closed, 25 December.** This lane goes on together with its sister as `claude/worlds-2`; what still counts stands in `docs/lanes/worlds-2/FEEDBACK.md`.
+
 ## 25 December, 17:47Z: decided, and more for the steps below
 - **Air by cause: not yet,** as advised below. Small planets first; that touches which bodies there are and gets a day of its own, with everything measured that is kept. Your ten lines on it are what that day will begin with. The switch and the sheet stay as they are.
 - **The streaks:** they bend with the world's turning, **the other way south of its equator**, and belts part where winds part. That is what will end "the same lean everywhere".

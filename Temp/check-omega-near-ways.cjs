@@ -12,7 +12,7 @@ const CLAIMS = {
   3: ['rolled in and out again: the same zoom to a thousandth, the same sun followed', [`${SP}hands-picks.ts`, 'visit.way?.sun ?? sun.shown * outBy', 'sun.shown * outBy']],
   4: ['on a click the world never grows by more than a third in a tenth of a second, nor does the flight pass by its sun', [`${SP}step-visit.ts`, "nearly('way') && !state.rushing) flyToWorld", 'false) flyToWorld']],
   5: ['the dust from inside has no ring about the sun but at a lane: along a circle its light never steps by over a tenth', [`${SP}system-dust.ts`, 'if (qa >= 0) continue;', 'continue;']],
-  6: ['one colour, near and far: a world\'s mean changes by less than 12 of 255 between 3 and 8 cells across its radius', [`${SP}draw-open.ts`, "nearly('colour') ? ownInk(state, k, p, far) : far", 'far']],
+  6: ['one colour, near and far: a world\'s mean changes by less than 12 of 255 between 3 and 8 cells across its radius', [`${SP}draw-open.ts`, "(nearly('colour') || LAND.hand !== null) ? ownInk(state, k, p, far) : far", 'true ? far : far']],
   7: ['black stays black: out in the gulf, 60 degrees off the galaxy\'s plane, 95 of 100 cells are 0 but for the stars', [`${SP}sky-band.ts`, 'if (seen < 0.35) continue;', '', 'lit = Math.max(0, most * full * full - FAINT);', 'lit = most * 0.5;']],
   8: ['no sun, no light: a system whose sun is out has no dust to be seen', [`${SP}draw-last.ts`, 'if (shines <= 0) return;', '', 'coarse : sheet, share * shines, marks', 'coarse : sheet, share, marks', 'ink, share * shines, marks', 'ink, share, marks']],
   9: ['in the gulf a far dark cloud has no light of its own: a dark patch is black, not a brown one before the band', [`${SP}nebula/live.ts`, '** OWN * outs * blackThere(near)', '** OWN', '* outs * (v === round', '* (v === round', 'floor: v === round ? 0 : FAINTEST * (1 - blackThere(near))', 'floor: 0']],
@@ -175,8 +175,10 @@ function one(c, planted) {
         const mean = {}, again = {};
         for (const wide of [8, 3, 8.001]) {
           for (let n = 0; n < 60 && Math.abs((T.spot(who.sun, p)?.r ?? 99) / wide - 1) > 0.02; n += 1) { const by = (T.spot(who.sun, p)?.r ?? 99) / wide; g.visit.zoom = g.visit.shown = g.visit.zoom * Math.max(0.5, Math.min(2, by)); T.go(2, 2); }
-          T.go(60, 2); const d = T.spot(who.sun, p); let n = 0; const s = [0, 0, 0];
-          for (let y = Math.floor(d.y - wide); y <= d.y + wide; y += 1) for (let x = Math.floor(d.x - wide); x <= d.x + wide; x += 1) { if (Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) > wide * 0.85) continue; const q = T.pixels[y * T.w + x]; if (most(q) < 60) continue; n += 1; s[0] += q & 255; s[1] += (q >>> 8) & 255; s[2] += (q >>> 16) & 255; }
+          // (Over a dozen moments of its turning: one face against another differs by up to 50, whichever way it is drawn.)
+          let n = 0; const s = [0, 0, 0];
+          for (let at = 0; at < 12; at += 1) { T.go(at === 0 ? 60 : 240, at === 0 ? 2 : 120); const d = T.spot(who.sun, p);
+          for (let y = Math.floor(d.y - wide); y <= d.y + wide; y += 1) for (let x = Math.floor(d.x - wide); x <= d.x + wide; x += 1) { if (Math.hypot(x + 0.5 - d.x, y + 0.5 - d.y) > wide * 0.85) continue; const q = T.pixels[y * T.w + x]; if (most(q) < 60) continue; n += 1; s[0] += q & 255; s[1] += (q >>> 8) & 255; s[2] += (q >>> 16) & 255; } }
           (wide === 8.001 ? again : mean)[Math.round(wide)] = s.map((v) => v / Math.max(1, n));
         }
         mean[8] = mean[8].map((v, i) => (v + again[8][i]) / 2);

@@ -1,5 +1,7 @@
 # WORLD PASTS: feedback, newest first
 
+**Closed, 25 December.** This lane goes on together with its sister as `claude/worlds-2`; what still counts stands in `docs/lanes/worlds-2/FEEDBACK.md`.
+
 ## 25 December, 17:47Z: more on point 2 below (the coordinator has seen your sheet in full size: 31, 19, 45, 17)
 **Why the craters look stamped:** most are whole, round, and alike in rim and tone. So: old ones worn down and cut by younger ones; small ones by the hundred, down to the edge of seeing; rays only round the youngest. **And the shade is the hand's own deep blue,** not a darker paint of the world's colour. Your list has the ages already; nothing new is dealt.
 **Your point "who makes the line's squares" has a lane of its own now:** `docs/lanes/land-without-water`, after land-for-all. Read its section 1: if `paper-dead-card.ts` lacks something for it, add that now. Air by cause stays off, so the dead worlds stay as many as they are.

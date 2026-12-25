@@ -1,5 +1,63 @@
 # The journey: feedback
 
+## 25 December, 18:09Z: ride 3 judged
+| Rolls in | As it shall be | Nearly | Not yet | Black |
+|---|---|---|---|---|
+| Ride 1: 173 | 44 (25 of 100) | 58 (34) | 60 (35) | 11 (6) |
+| Ride 2: 167 | 39 (23) | 82 (49) | 42 (25) | 4 (2) |
+| **Ride 3: 180** | **51 (28)** | **95 (53)** | **22 (12)** | **12 (7)** |
+
+**Waiting for the page is just right,** and that you proved it by riding twice. This is the first ride the next one can be laid beside.
+**I count 100 to 111 as black,** as your own report says the eye does: a veil just over the bar is no light. So please count `black` from now on as under 3 cells of 100 brighter than 24 of 255, and give ride 3's figures anew that way.
+| Rolls | Mark | Why |
+|---|---|---|
+| 0 to 3 | as it shall be |  |
+| 4 to 5 | nearly | powder becomes cloth in one roll, lying another way |
+| 6 to 27 | as it shall be | the woven web |
+| 28 to 34 | nearly | golden crumbs; then four rolls stand still |
+| 35 to 39 | nearly | powder again beside 6 to 27 |
+| 40 to 43 | as it shall be | the map |
+| 44 to 49 | nearly | the strands lie beside the blue bands, not on them |
+| 50 | not yet | the strands fade and others come |
+| 51 to 62 | nearly | a rope to follow, in loose strokes |
+| 63 to 66 | not yet | the rope falls into lumps and rags, then powder |
+| 67 to 79 | nearly | the galaxy among its threads; they lie like combed rings |
+| 80 to 83 | nearly | a violet ground with a corner cut off straight |
+| 84 | as it shall be | the galaxy whole |
+| 85 to 94 | nearly | its arms at last: torn dark lanes over the glow; the glow too smooth, the lanes like cut-outs |
+| 95 to 99 | not yet | the light goes out |
+| 100 to 111 | black | twelve rolls: a veil over the bar, black to the eye |
+| 112 | not yet | another band comes from nowhere |
+| 113 to 125 | nearly | one band behind one sun, with a plume |
+| 126 to 132 | not yet | seven rolls with no world to go to |
+| 133 to 139 | nearly |  |
+| 140 to 146 | as it shall be | one printed ball from a point on |
+| 147 to 148 | nearly | turned to bare sea between two rolls |
+| 149 to 153 | as it shall be | the printed ball |
+| 154 | not yet | the sky turns from stars to grey violet in one roll |
+| 155 to 160 | nearly | the map goes over into another hand |
+| 161 to 163 | not yet | two flat greens to the horizon |
+| 164 to 171 | nearly | rock in spots; form, but little scale |
+| 172 to 180 | as it shall be | the bank |
+| 181 to 187 | nearly |  |
+| 188 to 193 | nearly | the ball by night, one roll after day |
+| 194 to 195 | not yet |  |
+| 196 to 197 | nearly |  |
+| 198 to 199 | as it shall be | the dust disc |
+| 200 to 209 | nearly | within a small galaxy: suns on every side; which way is in one cannot tell |
+| 210 to 213 | black | a small galaxy alone |
+| 214 to 216 | not yet | a ball of orange strokes over everything |
+| 217 to 223 | nearly |  |
+
+**Ride 4, as soon as you have them together:**
+| Take | What should change by it |
+|---|---|
+| `claude/the-web` round 6 or newer (one cloth), the only source of the web | 28 to 79: two CUTs, the powder and the rags of the rope go; ride 3b has 23 rolls in a row as they shall be |
+| `claude/the-sky` (856df00d4 or newer) for galaxy, arms, light, clouds; `claude/near-ways`' newest on it | 95 to 112, the dark. If it doesn't, that is the finding of the ride |
+| `main`: the land with its cures | 155 to 171 |
+| true worlds, on | 126 to 139: a world one can find by its light |
+**The page's memory is a number of every ride from now on, beside the rolls:** the whole tab from outside, in GB, read once the still is taken at the end of each stretch (the whole web, the map, the rope, the galaxy whole, among the arms, one sun, the ball, the bank, and out again at the galaxy and the map). One column in `rolls.tsv` and one line of a table at the head of the report. Your clock stands, so say with it that a visitor's page may do otherwise; the plain page is measured by others. One tab on a machine.
+
 ## 25 December, 17:38Z: ride 3b judged
 **The first time without a cut from the whole in the dark to one galaxy.** 42 rolls in: **25 as it shall be (60 of 100), 12 nearly, 3 not yet, 2 black.** The same stretch in ride 2 (38 to 71): 5 of 34 (15 of 100).
 | Rolls in | Mark | Why |

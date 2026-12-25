@@ -32,7 +32,7 @@ import { VEIL } from './nebula/kept';
 import { dustShares, dustStands } from './nebula/live';
 import { nearly } from './near-ways';
 import { passingSuns } from './one-light';
-import { type Band, bandComes, bandGrains, bandInto, bandNow, bandStep, drowned, heartInto, heartSuns, newBand, seamAt, skiesOf } from './sky-band';
+import { type Band, bandComes, bandGrains, bandInto, bandNow, bandStep, drowned, heartInto, heartSuns, keepLight, lightKept, newBand, seamAt, skiesOf } from './sky-band';
 import { dustPassing } from './dust-passing';
 import { dustSpecks } from './dust-specks';
 import { type Dust, type Faint, dustGrains, dustInto, dustLeft, faintSheet, layFaint, newDust, grainedOf } from './system-dust';
@@ -92,10 +92,16 @@ const kindOf = (f: DrawBodies): Kind | null => (f.state.portrait?.field as { rea
 function drawBandLight(f: DrawBodies, pixels: Uint32Array, share: number, airy: number, marks: Uint8Array | null): void {
   const { state, w, h, gcam, sunColour, white, palette } = f, kept = nearOf(state);
   const coarse = (kept.coarse = faintSheet(kept.coarse, w, h, 8));
-  for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * share * (1 - 0.5 * (state.age ?? 0)), mix(sunColour(0.3, 0.2), white, 0.48), mix(sunColour(0.8, 0.7), white, 0.35));
-  // (And its heart, the one it has from outside: in the same place, behind this sky's dust.)
-  const kind = kindOf(f), old = Math.min(1, (state.age ?? 0) / RED_AGE);
-  if (kind !== null && kind !== 'dwarf') for (const [one, part] of skiesOf(kept.band)) heartInto(coarse, one, heartOfAge(palette, kind === 'giant', old), gcam, unitOf(kind, state.portrait?.radius ?? 1), w, h, part * share * (kind === 'giant' ? 1 : HEART_WITHIN.young + (HEART_WITHIN.old - HEART_WITHIN.young) * old), kind === 'giant' ? 1 : SOONER.young + (SOONER.old - SOONER.young) * old);
+  const { band } = kept, kind = kindOf(f), old = Math.min(1, (state.age ?? 0) / RED_AGE), unit = unitOf(kind ?? 'spiral', state.portrait?.radius ?? 1), cool = mix(sunColour(0.3, 0.2), white, 0.48), hot = mix(sunColour(0.8, 0.7), white, 0.35);
+  // (While the view rests it is what it was: `lightKept`. The camera's place counts for the heart alone, in the galaxy's one.)
+  const view = [gcam.fx, gcam.fy, gcam.fz, gcam.rx, gcam.ry, gcam.rz, gcam.ux, gcam.uy, gcam.uz], exact = [gcam.focal, w, h, cool, hot], near = [share, old, (gcam.x / unit) * 10, (gcam.y / unit) * 10, (gcam.z / unit) * 10];
+  if (!lightKept(coarse, band, view, exact, near)) {
+    const { open } = band;
+    for (const [one, part] of skiesOf(band)) bandInto(coarse, band, one, gcam, w, h, part * share * (1 - 0.5 * (state.age ?? 0)), cool, hot);
+    // (And its heart, the one it has from outside: in the same place, behind this sky's dust.)
+    if (kind !== null && kind !== 'dwarf') for (const [one, part] of skiesOf(band)) heartInto(coarse, one, heartOfAge(palette, kind === 'giant', old), gcam, unit, w, h, part * share * (kind === 'giant' ? 1 : HEART_WITHIN.young + (HEART_WITHIN.old - HEART_WITHIN.young) * old), kind === 'giant' ? 1 : SOONER.young + (SOONER.old - SOONER.young) * old);
+    keepLight(coarse, band, view, exact, near, open);
+  }
   drownedBySuns(f, coarse);
   layFaint(pixels, w, h, coarse, airy, marks, dustShares(w, h));
 }

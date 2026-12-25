@@ -102,12 +102,15 @@ RUNS.seldom = async (kind, plants, which) => {
 RUNS.ground = async (kind, plants, which) => {
   const L = B.loader(which, plants);
   const TL = L('starfieldplus/terrain/tiles.ts');
-  const { BIOMES, isSea } = L('starfieldplus/terrain/biome.ts');
+  const { BIOME, BIOMES, isSea } = L('starfieldplus/terrain/biome.ts');
+  // (Of the kinds worlds can have as the switches stand: those after SALT are the new lands' (`terrain/grown/`, NEW_KINDS), off; one switched on, and all are asked for.)
+  const life = L('starfieldplus/terrain/grown/life.ts').GROWN, on = [L('starfieldplus/terrain/grown/by-rain.ts').GROWN.rain, life.on, life.dunes, life.thirst.on, L('starfieldplus/terrain/grown/dry.ts').GROWN.dry, L('starfieldplus/terrain/grown/reefs.ts').GROWN.reefs, L('starfieldplus/terrain/grown/seas.ts').GROWN.seas, L('starfieldplus/terrain/grown/deltas.ts').GROWN.deltas, ...Object.values(L('starfieldplus/terrain/planet.ts').NEW_KINDS)].some(Boolean);
+  const kinds = on ? BIOMES : BIOME.SALT + 1;
   const wt = TL.practiceTiles({ eight: true }, 0);
   const steeps = Array.from({ length: BIOMES }, () => new Set());
   const child = TL.finest(wt, 0, 0.3, 0.3, 9, 1);
   for (const t of wt.roots) t.biome.forEach((b, k) => steeps[b].add(Math.round(Math.hypot(t.slope[k * 3], t.slope[k * 3 + 1], t.slope[k * 3 + 2]) / 40)));
-  return { missing: steeps.flatMap((x, b) => (x.size >= (isSea(b) ? 1 : 3) ? [] : [b])), deep: child.level, asked: wt.wanted.length, shape: Object.keys(child).join() === Object.keys(TL.makeTile(0, 0, 0, 0, null, true)).join() };
+  return { missing: steeps.slice(0, kinds).flatMap((x, b) => (x.size >= (isSea(b) ? 1 : 3) ? [] : [b])), deep: child.level, asked: wt.wanted.length, shape: Object.keys(child).join() === Object.keys(TL.makeTile(0, 0, 0, 0, null, true)).join() };
 };
 
 if (process.argv[2] === '--one') {

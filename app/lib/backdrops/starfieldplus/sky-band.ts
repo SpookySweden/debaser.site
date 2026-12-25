@@ -5,7 +5,7 @@
 import { askSky } from './band-helper';
 import { BINS, LINE, OPENS, SIDE, type Sky, lightOfBand, skySteps } from './band-make';
 import type { Field } from '../cyclical/field';
-import type { Faint } from './system-dust';
+import { type Faint, SAME } from './system-dust';
 import { BYTE, HEARTS, type Heart } from './hearth';
 import type { Camera } from './universe';
 
@@ -28,8 +28,12 @@ export type Band = {
   now: Sky | null; shown: number; wait: Sky | null; over: number;
   /** How far the eye has opened to the part of the sky it looks at (1: to the brightest there is; `OPENS` at the most). */
   open: number;
+  /** ...and is on its way to. */
+  want: number;
+  /** Its even light and the heart's as summed last, and what from (`lightKept`). */
+  last: { skies: readonly (readonly [Sky, number])[]; from: number[]; rgb: Float32Array[] } | null;
 };
-export const newBand = (): Band => ({ field: null, x: Infinity, y: 0, z: 0, work: null, now: null, shown: 0, wait: null, over: 0, open: 1 });
+export const newBand = (): Band => ({ field: null, x: Infinity, y: 0, z: 0, work: null, now: null, shown: 0, wait: null, over: 0, open: 1, want: 1, last: null });
 /** Sees to it that the sky of (x, y, z) in a galaxy is on its way: asked for anew once that is a fiftieth of its radius from the last. `all`: the whole of it now. */
 export function bandStep(band: Band, field: Field, x: number, y: number, z: number, all: boolean, age: number): void {
   if (band.field !== field || Math.hypot(x - band.x, y - band.y, z - band.z) > field.radius * 0.02) {
@@ -51,13 +55,15 @@ const BIN = 0.18;
 /** So faint a light under its suns is none (a share of all there is). */
 const FAINT = 0.008;
 const corner = new Float64Array(3);
+/** Whether a view (its nine lines, then its focal length) has turned by less than part of a cell: at rest it drifts by 0.4 a picture, and what goes by whole cells may stand for a second one. */
+const standsYet = (view: readonly number[], was: Float64Array): boolean => view[9] === was[9] && view.every((v, n) => Math.abs(v - was[n]) * was[9] < SAME.cells);
 /** Where a sky's grains fall on a picture, for as long as the view doesn't turn (they are infinitely far off: moving changes nothing): by cell, then how bright, how hot, how wide the eye must be open; those an eye sees first in each part before the rest. */
 export type Fallen = { w: number; h: number; view: Float64Array; many: number; cells: Uint32Array; told: Float32Array };
 const FALLEN = new WeakMap<Pick<Sky, 'grains'>, Fallen>();
 export function fallenOf(sky: Pick<Sky, 'grains'>, w: number, h: number, camera: Camera): Fallen {
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera, view = [fx, fy, fz, rx, ry, rz, ux, uy, uz, focal];
   let kept = FALLEN.get(sky);
-  if (kept !== undefined && kept.w === w && kept.h === h && view.every((v, n) => v === (kept as Fallen).view[n])) return kept;
+  if (kept !== undefined && kept.w === w && kept.h === h && standsYet(view, kept.view)) return kept;
   if (kept === undefined) {
     const all = sky.grains.reduce((n, one) => n + one.length / 6, 0);
     FALLEN.set(sky, (kept = { w, h, view: new Float64Array(10), many: 0, cells: new Uint32Array(all), told: new Float32Array(all * 3) }));
@@ -163,8 +169,27 @@ export function bandInto(sheet: Faint, band: Band, sky: Sky, camera: Camera, w: 
   }
   if (sky !== band.now) return;
   // (To what the light it sees comes from, on the whole; not to the one brightest corner.)
-  const want = Math.max(1, Math.min(OPENS, (0.55 * sky.eye * sum) / Math.max(1e-9, sum2)));
-  band.open += (want - band.open) * OPENING;
+  band.want = Math.max(1, Math.min(OPENS, (0.55 * sky.eye * sum) / Math.max(1e-9, sum2)));
+  band.open += (band.want - band.open) * OPENING;
+}
+/**
+ * The sheet as it was summed last, where nothing it comes from has changed: a view at rest summed the same light anew for every picture. `view`: the camera's lines, which may turn by less than a cell (`SAME`); `exact`: what must be the same to the last digit; `near`: what may differ by a four hundredth. (`exact[0]`: the camera's focal length. The
+ * eye goes on opening meanwhile, and once that shows it is summed again.) False: `keepLight` once it is summed.
+ */
+export function lightKept(sheet: Faint, band: Band, view: readonly number[], exact: readonly number[], near: readonly number[]): boolean {
+  const { last } = band, skies = skiesOf(band);
+  if (last === null || last.rgb[0].length !== sheet.r.length || last.skies.length !== skies.length || last.from.length !== view.length + exact.length + near.length + 1) return false;
+  if (!skies.every(([sky, part], n) => sky === last.skies[n][0] && part === last.skies[n][1]) || !exact.every((v, n) => v === last.from[view.length + n]) || !view.every((v, n) => Math.abs(v - last.from[n]) * exact[0] < SAME.cells)) return false;
+  if (![...near, band.open].every((v, n) => Math.abs(v - last.from[view.length + exact.length + n]) < 0.0025)) return false;
+  [sheet.r, sheet.g, sheet.b].forEach((one, c) => one.set(last.rgb[c]));
+  sheet.any = true;
+  band.open += (band.want - band.open) * OPENING;
+  return true;
+}
+export function keepLight(sheet: Faint, band: Band, view: readonly number[], exact: readonly number[], near: readonly number[], open: number): void {
+  const { r, g, b } = sheet, kept = band.last?.rgb[0].length === r.length ? band.last.rgb : [new Float32Array(r.length), new Float32Array(r.length), new Float32Array(r.length)];
+  [r, g, b].forEach((one, c) => kept[c].set(one));
+  band.last = { skies: skiesOf(band), from: [...view, ...exact, ...near, open], rgb: kept };
 }
 
 const smooth = (a: number, b: number, x: number): number => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -262,7 +287,7 @@ const CROWDS = new WeakMap<Sky, CrowdFallen>();
 function crowdFallen(sky: Sky, w: number, h: number, camera: Camera, ox: number, oy: number, oz: number, end: number, off: number): CrowdFallen {
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera, view = [fx, fy, fz, rx, ry, rz, ux, uy, uz, focal];
   let fallen = CROWDS.get(sky);
-  if (fallen !== undefined && fallen.w === w && fallen.h === h && fallen.end === end && Math.hypot(ox - fallen.x, oy - fallen.y, oz - fallen.z) * focal < 0.25 * Math.max(0.05, off - 0.55) && view.every((v, n) => v === (fallen as CrowdFallen).view[n])) return fallen;
+  if (fallen !== undefined && fallen.w === w && fallen.h === h && fallen.end === end && Math.hypot(ox - fallen.x, oy - fallen.y, oz - fallen.z) * focal < 0.25 * Math.max(0.05, off - 0.55) && standsYet(view, fallen.view)) return fallen;
   if (fallen === undefined) CROWDS.set(sky, (fallen = { w, h, end, view: new Float64Array(10), x: 0, y: 0, z: 0, many: 0, cells: new Uint32Array(CROWD + WIDER), told: new Float32Array((CROWD + WIDER) * 2) }));
   Object.assign(fallen, { w, h, end, x: ox, y: oy, z: oz });
   fallen.view.set(view);
