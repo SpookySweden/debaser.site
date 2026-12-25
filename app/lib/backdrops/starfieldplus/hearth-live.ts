@@ -591,7 +591,8 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   if (look.kind === 'giant') return { by, body: 1, shines: 1, clouds: cloudsLeft(by), tints: null, draw: () => undefined, last: () => drawDisc(pixels, w, h, camera, unit, null, look.heart, by, ask.ground) };
   look.points ??= pointsOf(portrait.grains, unit);
   const dwarf = look.kind === 'dwarf';
-  const share = dwarf ? discShare(by, CLOUDS_GONE, 0.22) : discShare(by, DISC_FROM, 0.17);
+  // (GALAXY ARMS: on the way down as much as there is, evenly.)
+  const share = ARMS.on && way.there >= 1 ? by : dwarf ? discShare(by, CLOUDS_GONE, 0.22) : discShare(by, DISC_FROM, 0.17);
   return {
     by,
     body: bodyLeft(by),
