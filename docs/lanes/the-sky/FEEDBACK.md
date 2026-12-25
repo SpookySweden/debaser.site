@@ -18,4 +18,5 @@ That ride had an older `galaxy-arms` and `near-ways`, and no `light-stays`. All 
 1. **Join the newest of all three and ride only this stretch,** from the galaxy whole to its sun, one still a roll: a young, a grown and an old galaxy, by the wheel, waiting for the page.
 2. **Then ONE of them has the picture there, and you say which:** where the arms end, where the near sky begins, by how far off one is; the other two give way in that stretch. No roll under two thirds of the light of the one before, and the band already there while the arms still are.
 3. Name the lane that writes what is missing. Only that one touches it.
+4. **What you say then stands (the coordinator, 18:10Z): ONE cure stays, and the other two take theirs OUT of their branches,** not just off, so that nobody builds it a fourth time. Name in REPORT.md, for each of the two, the files and the switch or part that goes, and what else hangs on it. Nobody takes anything out before you have said it; it is written into their feedbacks from your list.
 This comes before the memory table of today.

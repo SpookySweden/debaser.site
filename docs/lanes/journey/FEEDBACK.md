@@ -56,7 +56,7 @@
 | `claude/the-sky` (856df00d4 or newer) for galaxy, arms, light, clouds; `claude/near-ways`' newest on it | 95 to 112, the dark. If it doesn't, that is the finding of the ride |
 | `main`: the land with its cures | 155 to 171 |
 | true worlds, on | 126 to 139: a world one can find by its light |
-The web's memory is being measured elsewhere; ride with one tab on a machine.
+**The page's memory is a number of every ride from now on, beside the rolls:** the whole tab from outside, in GB, read once the still is taken at the end of each stretch (the whole web, the map, the rope, the galaxy whole, among the arms, one sun, the ball, the bank, and out again at the galaxy and the map). One column in `rolls.tsv` and one line of a table at the head of the report. Your clock stands, so say with it that a visitor's page may do otherwise; the plain page is measured by others. One tab on a machine.
 
 ## 25 December, 17:38Z: ride 3b judged
 **The first time without a cut from the whole in the dark to one galaxy.** 42 rolls in: **25 as it shall be (60 of 100), 12 nearly, 3 not yet, 2 black.** The same stretch in ride 2 (38 to 71): 5 of 34 (15 of 100).
