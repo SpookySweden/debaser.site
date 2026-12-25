@@ -3,13 +3,14 @@ import { mix } from '../engine';
 import type { Values } from '../knobs';
 import { planetFrame, rollOf as poleRoll } from './turns';
 import { isBanded, skyAir } from './edits';
-import { BEACONS, DISC_FULL } from './beacons';
+import { BEACONS, DISC_FULL, GLARE_CELLS, glareCross } from './beacons';
 import type { Companion } from '../cyclical/variety';
 import { nightShare } from '../seeing/looking';
 import { type Camera, NEAR_PLANE, type StarSystem, placeOnOrbit, project } from './universe';
 import { GIANT_MOONS_ROLLS, MOONS_ROLLS, gearOf } from './stretch';
 import { GIANT_RADIUS, moonsOf } from './spheres';
-import { SUN_TINT, at, depthBehind, scratch, twoLight, where } from './draw-lists';
+import { SUN_TINT, at, depthBehind, farCells, scratch, twoLight, where } from './draw-lists';
+import { farCell } from './stages';
 import { beaconed } from './draw-marks';
 import { drawMoons, drawRails } from './draw-moons';
 import { drawOrbit } from './draw-orbits';
@@ -21,6 +22,11 @@ import { blastOn, scorched, skinOut, swallowsTo } from './draw-ends';
 import { deepOf } from './bloom';
 import { sunHere } from './sun-now';
 import { overPage } from './on-page';
+import { worldShare } from './true-bodies';
+import { TRAILS, trailInk, trailLeft, trailSpark } from './trails';
+
+/** The cross of the world one goes to: this long (cells) from `over` e-folds under a cell across, and this long at one. */
+const SPARK_ARM = { least: 2, most: 6.5, over: 4 };
 
 /** One open system's worlds. */
 export function drawWorlds({
@@ -72,6 +78,7 @@ export function drawWorlds({
   pair: readonly Companion[] | null;
 }) {
   const s = scratch;
+  const share = worldShare(state);
   const planets = Math.min(most, system.planets.length);
   // SUNS LIVE AND DIE: its sun as it is now: how far out its skin is, how far that has been; and what light a blast near by throws on its worlds.
   const itsSun = sunHere(state, k);
@@ -105,7 +112,7 @@ export function drawWorlds({
       const trueMoons = moonsOf(planet.radius, moonsIn(state));
       const outer = planet.moons[planet.moons.length - 1];
       // (The same sum `zoomMoons` frames by, the outermost moon's FAR end: so the gear is exactly full where the wheel stops.)
-      const reachMoons = where.depth > NEAR_PLANE ? (((outer.a * (1 + outer.e) + (state.features.omega ? moonsOut(planet, size) : 0)) * trueMoons) * focal) / where.depth : Infinity;
+      const reachMoons = where.depth > NEAR_PLANE ? (((outer.a * (1 + outer.e) + (state.features.omega ? moonsOut(planet, size) : 0)) * trueMoons * share) * focal) / where.depth : Infinity;
       state.moonGear[k * 16 + p] = reachMoons === Infinity ? trueMoons : gearOf(Math.log(gearFrameMoons / reachMoons) / LOG_ROLL, trueMoons, planet.radius > GIANT_RADIUS ? GIANT_MOONS_ROLLS : MOONS_ROLLS);
     }
     if (terra) [where.sx, where.sy, where.depth] = [w / 2, h / 2, Math.hypot(px - camera.x, py - camera.y, pz - camera.z)];
@@ -113,10 +120,10 @@ export function drawWorlds({
     if (terra && drawn >= MOST_DRAWN) continue;
     where.sx += bentX;
     where.sy += bentY;
-    let rad = terra ? h / 2 : (planet.radius * size * focal) / where.depth;
+    let rad = terra ? h / 2 : (planet.radius * size * share * focal) / where.depth;
     // SKYLINE: close up, the true size of a ball seen this near (bigger than its depth says), blended in from LIMB_FROM
     // radii away, so farther out it is drawn as it always was.
-    const away = followed ? Math.hypot(px - camera.x, py - camera.y, pz - camera.z) / (planet.radius * size) : Infinity;
+    const away = followed ? Math.hypot(px - camera.x, py - camera.y, pz - camera.z) / (planet.radius * size * share) : Infinity;
     if (away < LIMB_FROM && !terra) rad += (focal / Math.sqrt(Math.max(1e-4, away * away - 1)) - rad) * Math.min(1, LIMB_FROM - away);
     if (followed) followedAway = away;
     if (where.sx < -rad * 3 || where.sx > w + rad * 3 || where.sy < -rad * 3 || where.sy > h + rad * 3) continue;
@@ -168,6 +175,21 @@ export function drawWorlds({
     }
     // TWO SUNS: a world of a pair is lit by its brightest other sun too (two lit sides, two shadows; `two-suns.ts`).
     if (pair !== null) twoLight(system, pair, at, simTime(state), drawn, away < LIMB_FROM ? face : camera);
+    // TRAILS: under a few dots across it is a spark: its cell a step toward white, short arms round it, going as its disc comes.
+    if ((TRAILS.on || share !== 1) && readable && !terra && rad < DISC_FULL * 2) {
+      const spark = trailLeft(rad * (followed && share !== 1 ? 1.2 : 2)) * Math.min(1, fade) * airy;
+      if (spark > 0.02) {
+        const bright = mix(s.colour[drawn], white, 0.6 * spark);
+        s.colour[drawn] = bright;
+        if (rad < DISC_FULL * 1.5) s.night[drawn] = mix(s.night[drawn], bright, spark);
+        const put = (x: number, y: number, c: number) => farCell(farCells, pixels, w, h, x, y, c);
+        // (TRUE SIZES 2: the one gone to shines the more the nearer one is, as any lit thing does, so it is never lost among the stars.)
+        if (followed && share !== 1) {
+          const cells = glareCross(GLARE_CELLS, SPARK_ARM.least + (SPARK_ARM.most - SPARK_ARM.least) * Math.min(1, Math.max(0, 1 + Math.log(Math.max(1e-9, rad)) / SPARK_ARM.over)), spark);
+          for (let c = 0; c < cells; c += 1) put(Math.round(where.sx - 0.5) + GLARE_CELLS.dx[c], Math.round(where.sy - 0.5) + GLARE_CELLS.dy[c], mix(farGround, mix(trailInk(hue), white, 0.35), GLARE_CELLS.w[c]));
+        } else trailSpark(put, where.sx, where.sy, farGround, trailInk(hue), spark, planet.radius > GIANT_RADIUS);
+      }
+    }
     s.ring[drawn] = planet.ring && rad > 1.2 ? p : -1;
     s.which[drawn] = k * 16 + p + 1;
     s.bands[drawn] = isBanded(planet) ? 3 + Math.floor(((planet.tone * 91.7) % 1) * 5) : 0;

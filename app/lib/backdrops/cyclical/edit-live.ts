@@ -11,6 +11,7 @@ import { ADDED, canVisit, dropLoose, holdingMass, settleLoose } from '../starfie
 import { leaveVisit } from '../starfieldplus/flights';
 import type { Visit } from '../starfieldplus/state';
 import { aimCamera, type Vec } from '../starfieldplus/universe';
+import { worldShare } from '../starfieldplus/true-bodies';
 import { heldMoons, linkMoon, moonLinkOf } from './moon-links';
 
 /**
@@ -518,7 +519,7 @@ export function followLive(live: EditLive, galaxy: StarState): void {
   // G1: stood off at today's sizes in the system's own ruler.
   attendTo(galaxy, live.k);
   const cam = galaxy.camera;
-  const extent = /p\d+/.test(live.id) ? f.r * 3.5 + 0.3 : system.reach * (galaxy.features.omega === true ? RATIOS.SUN : 1) * 1.1 + f.r * 2; // (TRUE BODIES: its orbits as wide as they are drawn)
+  const extent = /p\d+/.test(live.id) ? (f.r * 3.5 + 0.3) * worldShare(galaxy) : system.reach * (galaxy.features.omega === true ? RATIOS.SUN : 1) * 1.1 + f.r * 2; // (TRUE BODIES: its orbits as wide as they are drawn)
   const away = (extent * cam.focal) / Math.max(8, Math.min(galaxy.w, galaxy.h) / 2);
   const ahead = { x: Math.sin(cam.yaw) * Math.cos(cam.pitch), y: Math.sin(cam.pitch), z: Math.cos(cam.yaw) * Math.cos(cam.pitch) };
   // (A sun's: round where it is among its worlds, since the picture draws its own way from there far wider than theirs.)

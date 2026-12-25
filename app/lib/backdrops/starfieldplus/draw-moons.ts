@@ -17,6 +17,8 @@ import { MOST_DRAWN, type StarState, simTime } from './state';
 import { drawnAt } from './step-visit';
 import { moonGearOf, moonsIn, moonsOut, slowed, stretched } from './whereabouts';
 import { overPage } from './on-page';
+import { worldShare } from './true-bodies';
+import { TRAILS, pastTrail, railTrail, trailInk, trailLeft, wasOn } from './trails';
 
 /** The rails round one world, and its moons as cells while it is too small for them. */
 export function drawRails({
@@ -56,11 +58,33 @@ export function drawRails({
   col: number;
 }) {
   const out = state.features.omega ? moonsOut(planet, size) : 0;
-  const moonScale = moonsIn(state) === 1 ? 1 : moonGearOf(state, k, planet, system, false); // (G3 and SECTION 24: the moons' rails and halo are drawn that many times as far out as the gear has them now: x1 as shipped)
+  const share = worldShare(state);
+  const moonScale = (moonsIn(state) === 1 ? 1 : moonGearOf(state, k, planet, system, false)) * share; // (G3 and SECTION 24: the moons' rails and halo are drawn that many times as far out as the gear has them now: x1 as shipped)
   if (LAYERS.on && k === visiting) {
     // THE ORBIT LAYERS (DESCENT push 3): the moons' rails (the sky's, and the ringed giant's data-only ones), and with
     // MAN-MADE on the satellites' and stations', each a faint dotted ring; a satellite or a station a light on its ring.
-    if (moons) {
+    if (moons && TRAILS.on && readable) {
+      // TRAILS (`trails.ts`): where each moon has been, by the same law as a world's (a ringed giant's data-only ones too).
+      const now = simTime(state);
+      const world = { depth: where.depth, x: px, y: py, z: pz };
+      const alone = dataMoonsOf(state.systems, k, p).map((rail) => ({ rail, ink: col, disc: 0 }));
+      for (const { rail, ink, disc } of [...planet.moons.map((moon) => ({ rail: moon, ink: planetColour(moon.tone * 0.3 + 0.55, k, planet.a), disc: moon.radius })), ...alone]) {
+        const cells = ((rail.a + out) * moonScale * focal) / where.depth;
+        const light = Math.min(1, fade) * airy * Math.min(1, Math.max(0, (cells - 3) / ORBIT_FADE)) * trailLeft((disc * size * share * focal) / where.depth);
+        if (rail.lost === true || light <= 0.02) continue;
+        const on = { pixels, w, h, camera, black, ink: trailInk(ink), light, picked: false, bentX, bentY, farthest: Infinity, world };
+        const scale = (1 + out / rail.a) * moonScale;
+        if (rail.loose === undefined) railTrail(on, rail, rail.m0 + rail.n * (out > 0 ? now * slowed(rail as Planet['moons'][number], out) : now), px, py, pz, scale, 0, cells);
+        else {
+          const was = wasOn(state, k, p, rail);
+          const place = { x: 0, y: 0, z: 0 };
+          pastTrail(on, state, was.key ?? rail, rail.loose, (Math.PI * 2) / Math.abs(was.rail?.n ?? rail.n), (from) => {
+            [place.x, place.y, place.z] = [from.x * scale + px, from.y * scale + py, from.z * scale + pz];
+            return place;
+          }, was.rail);
+        }
+      }
+    } else if (moons) {
       for (const moon of planet.moons) {
         if (moon.lost === true) continue;
         if (readable) {
@@ -68,7 +92,7 @@ export function drawRails({
           onRing.e = moon.e;
           onRing.ink = planetColour(moon.tone * 0.3 + 0.55, k, planet.a);
           onRing.light = Math.min(1, fade) * airy * Math.min(1, Math.max(0, ((moon.a + out) * moonScale * focal) / where.depth - 3) / ORBIT_FADE);
-          onRing.disc = (moon.radius * size * focal) / where.depth;
+          onRing.disc = (moon.radius * size * share * focal) / where.depth;
         }
         layerRing(pixels, camera, w, h, moon, (1 + out / moon.a) * moonScale, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black, readable);
       }
@@ -76,7 +100,7 @@ export function drawRails({
       for (const rail of dataMoonsOf(state.systems, k, p)) layerRing(pixels, camera, w, h, rail, (1 + out / rail.a) * moonScale, px, py, pz, where.depth, focal, col, RING_LIGHT.moons * fade * airy, black, readable);
     }
     if (values.manmade === true) {
-      const scale = planet.radius * size;
+      const scale = planet.radius * size * share;
       for (const rail of railsOf(state.systems, k, p)) {
         layerRing(pixels, camera, w, h, rail, scale, px, py, pz, where.depth, focal, col, RING_LIGHT[rail.layer] * fade * airy, black);
         const shown = Math.min(1, Math.max(0, ((rail.a * scale * focal) / where.depth - 3) / ORBIT_FADE));
@@ -192,7 +216,7 @@ export function drawMoons({
     s.sy[drawn] = where.sy;
     // B9: a moon whose middle is behind the followed planet's sphere goes down before it (the planet covers what it hides).
     s.depth[drawn] = depthBehind(camera, px + moonAt.x, py + moonAt.y, pz + moonAt.z, where.depth);
-    s.rad[drawn] = (moon.radius * size * focal) / where.depth;
+    s.rad[drawn] = (moon.radius * size * worldShare(state) * focal) / where.depth;
     s.colour[drawn] = overPage(black, blooming ? mix(mcol, sunCol, SUN_TINT) : mcol, 0.85 * fade);
     s.night[drawn] = mix(black, mcol, nightShare(0.18) * fade);
     if (BEACONS.on && state.features.omega && s.rad[drawn] < DISC_FULL * 1.5) s.night[drawn] = beaconed(s.night[drawn], s.colour[drawn], s.rad[drawn], (k * 16 + p + 1) * 64 + moonNo);

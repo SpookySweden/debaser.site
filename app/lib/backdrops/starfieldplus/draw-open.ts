@@ -24,6 +24,8 @@ import { FAR, GLOW_SWELL, REPEAT, type StarState, TOP_SPEED, num, simTime, sunOn
 import { nearGround } from './step-ground';
 import { NO_MOON, STRETCH_HUNG, galaxyCamera, projectNear, readableIn, sizeOf, starsOf, stretched } from './whereabouts';
 import { PAGE } from './on-page';
+import { setNear, worldShare } from './true-bodies';
+import { TRAILS, pointAt } from './trails';
 
 /** The colours, the camera and the sizes of this picture. */
 export function openFrame(state: StarState, values: Values, pixels: Uint32Array, palette: Palette, env?: EngineEnv) {
@@ -38,6 +40,7 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   const camera = gcam;
   state.camera = gcam;
   pixels.fill(0);
+  setNear(state);
   hearSpace(state, values);
   // SKY SOUND hears nothing until the sky over the followed planet's horizon is drawn below (out of the air: silence).
   state.hear.air = 0;
@@ -115,6 +118,7 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   PAGE.ink = PAGE.on ? farGround : 0;
   // Where the windows are: no storm's name is written over one.
   const solids = env?.solids ?? [];
+  if (TRAILS.on) pointAt(state, env?.pointer ?? null);
   farCells.count = 0;
   // C8, INSIDE AN UNLIT GALAXY (COSMOLOGY.md; OMEGA only): `starless` draws no sun, planet, ring or moon, but a small dim clump of
   // gas where each sun will be (the blueprint); `heart` (0 to 1) is the share of its full radius the giant hole is drawn and bends
@@ -184,7 +188,7 @@ export function openSystems(f: ListHoles) {
     placeOnOrbit(vs.planets[state.visit.planet], simTime(state), at);
     const k3 = state.visit.system * 3;
     stretched(state, vs, vs.planets[state.visit.planet], vs.x + sb.off[k3], vs.y + sb.off[k3 + 1], vs.z + sb.off[k3 + 2], at, NO_MOON, hider);
-    hider.r = vs.planets[state.visit.planet].radius * size;
+    hider.r = vs.planets[state.visit.planet].radius * size * worldShare(state);
     hider.depth = projectNear(realCamera, hider.x, hider.y, hider.z, w, h, hiderWhere).depth;
     // Only within LIMB_FROM radii, where it is drawn at the true size of its ball. Farther out it is drawn bigger than its
     // moons' rails (the SIZE knob swells the planets, not the orbits), so a ball that size would hide them all: the old order.

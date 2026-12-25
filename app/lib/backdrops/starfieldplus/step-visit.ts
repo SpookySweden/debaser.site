@@ -17,6 +17,8 @@ import {
   TERRAIN_FLOOR, angleOf, newBasis, placeFromTerrain, planetTurn, slowing, sunOver, terrainCanFollow, terrainStep, toPlanet,
 } from './step-ground';
 import { rideOrbit } from './storms';
+import { TRUE_DECK } from './terrain/deck';
+import { setNear, toWorld, worldShare } from './true-bodies';
 import {
   NEAR_LEAST, NO_MOON, PITCH_MOST_CLOSE, PITCH_MOST_ORBIT, aimAt, aimExactly, clampPitch, ease, face, facingFrame, orbitAt, projectNear,
   rulerAt, stretched, turnToward, visitAt, visitTarget,
@@ -26,6 +28,7 @@ import {
 export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: number, dy: number): void {
   const visit = state.visit as Visit;
   const { camera } = state;
+  setNear(state);
   const drawn = visit.carrying === true ? { ...camera } : null;
   // TERRAIN H2: below CAMERA_FROM the terrain camera holds the view, until it climbs back out (then the orbit, this frame).
   if (visit.terrain !== undefined && visit.terrain !== null && terrainStep(state, visit, visit.terrain, values, env)) return;
@@ -119,6 +122,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   if (k >= 1 && visit.heart?.truly !== undefined) [camera.x, camera.y, camera.z] = [target.x - fx * distance, target.y - fy * distance, target.z - fz * distance];
   if (k < 1 && state.features.omega) {
     if (visit.heart !== undefined) heartFlight(camera, from, target, fx, fy, fz, distance, visit.arrive);
+    else if (visit.planet >= 0 && worldShare(state) !== 1) flyToWorld(state, visit, camera, target, fx, fy, fz, distance);
     else if (visit.planet >= 0) roundSun(state, visit, camera, target, fx, fy, fz, distance);
   }
   // (One held back on its way comes in by that same way to the last: put there as its time was up, it leapt the rest.)
@@ -444,6 +448,13 @@ function roundWith(it: Vec, from: Vec, to: Vec, part: number): void {
 }
 /** From this share of a flight on it looks at where it goes (`visitStep`). */
 const FACED = 0.3;
+/** TRUE SIZES 2: the flight to a world drawn its true size (`true-bodies.ts` `toWorld`). */
+function flyToWorld(state: StarState, visit: Visit, camera: Camera, target: Vec, fx: number, fy: number, fz: number, distance: number): void {
+  const system = state.systems[visit.system];
+  const off = state.sb.off;
+  const sun = { x: system.x + off[visit.system * 3] + visit.ox, y: system.y + off[visit.system * 3 + 1] + visit.oy, z: system.z + off[visit.system * 3 + 2] + visit.oz };
+  toWorld(camera, visit.from, target, sun, { x: fx, y: fy, z: fz }, distance, visit.arrive);
+}
 /** A flight's most closing on any body in a frame: the coordinator's 1.25 on the screen, less a margin for the view's own turn as it goes. */
 const CLOSING = 1.2;
 const flownWas: Vec = { x: 0, y: 0, z: 0 };
@@ -462,6 +473,7 @@ function handOver(state: StarState, visit: Visit, target: Vec, radius: number, d
   const dir = toPlanet(m, out[0] / length, out[1] / length, out[2] / length);
   const up = toPlanet(m, camera.ux, camera.uy, camera.uz);
   const c = cameraFromOrbit(dir, up, distance / radius, TERRAIN_FLOOR);
+  if (TRUE_DECK.on && state.features.omega) c.low = TRUE_DECK.low;
   c.fovHalf = Math.atan(state.h / 2 / Math.max(1, camera.focal));
   visit.eye = undefined;
   visit.terrain = { c, system: visit.system, planet: visit.planet, face: held, basis: newBasis(), sky: newBasis(), turning: false, lastX: 0, lastY: 0, sun: null, late: 0, slowing: slowing(held, state, visit.system, visit.planet) };

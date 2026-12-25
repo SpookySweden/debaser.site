@@ -15,6 +15,8 @@ import type { DrawSystems } from './draw-systems';
 import { MOST_DRAWN, type StarDots, type StarState } from './state';
 import { IN_FRAME, LOOSE_OUT, freeInFrame, gearOfSystem, inFrameDrawn, moonDrawn, rulerAt, seenAt, seenPlace, sunIn } from './whereabouts';
 import { overPage } from './on-page';
+import { worldShare } from './true-bodies';
+import { TRAILS, pastTrail, trailInk, trailLeft } from './trails';
 
 /**
  * C6: the handed dots that can be seen, farthest last, into `dotAt` and the rest; returns how many. (Sorted as plain
@@ -172,6 +174,23 @@ function whereDrawn(b: Free, part: { k: number; p: number; m: number }, drawn: n
   for (let n = 0; n < drawn; n += 1) if (s.kind[n] === kind && s.which[n] === which && s.system[n] === part.k) [b.sx, b.sy, b.sr] = [s.sx[n], s.sy[n], s.rad[n]];
 }
 
+/** TRAILS: how long (seconds of its time) the trail of a thing on no rail is, and the most of them that have one. */
+const FREE_ROUND = 24;
+const MOST_TRAILS = 12;
+/** Where a thrown world or a comet has been, by the same law as a world on its rail (`trails.ts`). `disc`: how big it is drawn, `off` its depth. */
+function freeTrail(f: DrawSystems, camera: Camera, b: Free, ink: number, disc: number): void {
+  const { state, pixels, w, h, black, rf, gearG, rulerSun, far } = f;
+  const k = b.of !== undefined ? b.of >> 4 : rulerSun;
+  const [sun, off] = [state.systems[k], state.sb.off];
+  const [sx, sy, sz] = sun === undefined ? [0, 0, 0] : [sun.x + off[k * 3], sun.y + off[k * 3 + 1], sun.z + off[k * 3 + 2]];
+  const place = { x: 0, y: 0, z: 0 };
+  const on = { pixels, w, h, camera, black, ink: trailInk(ink), light: trailLeft(disc), picked: false, bentX: 0, bentY: 0, farthest: far * gearG };
+  pastTrail(on, state, b, { x: b.x - sx, y: b.y - sy, z: b.z - sz }, FREE_ROUND, (from) => {
+    seenAt(state, from.x + sx, from.y + sy, from.z + sz, place);
+    return rf === null ? place : (freeInFrame(state, b, place, rf, gearG, rulerSun), place);
+  });
+}
+
 /** What was added, and the holes, put in the list of bodies. */
 export function addBodies(f: DrawSystems) {
   const {
@@ -186,6 +205,7 @@ export function addBodies(f: DrawSystems) {
   IN_FRAME.on = false;
   camera = rf === null ? gcam : realCamera;
   const holeColour = looking() !== null ? hotInk(looking()!, palette) : chosen === 'sky' ? dye(palette, 'tangerine') : fromSet(0.08);
+  let trails = 0;
   for (const b of sb.free) {
     b.sx = Number.NaN;
     if (drawn >= MOST_DRAWN) continue;
@@ -203,7 +223,7 @@ export function addBodies(f: DrawSystems) {
     }
     project(camera, at.x, at.y, at.z, w, h, where);
     if (where.depth < NEAR_PLANE || (rf === null ? where.depth : where.depth / gearG) > far) continue;
-    const rad = (b.r * size * focal) / where.depth;
+    const rad = (b.r * size * (b.kind === PLANET ? worldShare(state) : 1) * focal) / where.depth;
     if (where.sx < -rad * 3 || where.sx > w + rad * 3 || where.sy < -rad * 3 || where.sy > h + rad * 3) continue;
     [b.sx, b.sy, b.sr] = [where.sx, where.sy, rad];
     s.sx[drawn] = where.sx;
@@ -222,6 +242,7 @@ export function addBodies(f: DrawSystems) {
     } else if (b.kind === PLANET) {
       const from = b.of === undefined ? undefined : state.systems[b.of >> 4]?.planets[b.of & 15];
       const col = from === undefined || b.of === undefined ? planetColour(b.tone) : planetInk(b.of >> 4, b.of & 15);
+      if (TRAILS.on && f.readable && f.orbitsShown > 0 && (trails += 1) <= MOST_TRAILS) freeTrail(f, camera, b, col, rad);
       s.kind[drawn] = 1;
       s.colour[drawn] = col;
       s.night[drawn] = mix(black, col, 0.22);

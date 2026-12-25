@@ -1,9 +1,10 @@
 import type { AtlasStore } from '../starfieldplus/atlas';
 import { SUNS_LIVE } from '../starfieldplus/sun-now';
 import { addFree, burst, centreOf, DWARF, flash, freeCap, PLANET, SUN, sunRadiusOf, underScreen, WHOLE, type Free, type Sandbox } from '../starfieldplus/powers';
-import { placeOnOrbit, project, type Camera, type Moon, type Planet, type StarSystem, type Vec } from '../starfieldplus/universe';
+import { placeOnOrbit, project, type Camera, type Moon, type Orbit, type Planet, type StarSystem, type Vec } from '../starfieldplus/universe';
+import { TRAILS } from '../starfieldplus/trails';
 import type { Shed } from './debris';
-import { cappedOf, fatedState, isBrief, sinkShare, spikeMoons, type BodyFate, type FatedEvent, type FatedState } from './fated';
+import { cappedOf, fatedState, isBrief, sinkOf, sinkShare, spikeMoons, type BodyFate, type FatedEvent, type FatedState } from './fated';
 import type { Companion, VariedSystem } from './variety';
 import { asCompanion, isWanderer, LET_GO, letLoose, looseAt, PULLED_MOST, wanderAt, wanderEnds, wanderOf, wanderSeconds, wanderWords, type Loose, type Wander, type WanderNow } from './wander-play';
 import { fellBetween, newSpikeLive, spikeShed, spikeU, spikeWrite, type SpikeLive } from './spike-play';
@@ -242,6 +243,7 @@ function railsBack(live: FatedLive): void {
   for (const [body, a] of live.rail) {
     body.a = a;
     if ('railMade' in body) delete body.railMade;
+    delete body.sunk;
   }
   for (const [planet, moons] of live.moons) {
     planet.moons = moons;
@@ -264,15 +266,34 @@ function writeRails(live: FatedLive, systems: readonly StarSystem[]): void {
       else {
         moon.railMade = live.rail.get(moon) ?? moon.a;
         moon.a = moon.railMade * size;
+        sinks(live, b, moon, size);
       }
     } else if (b.gone) planet.gone = true;
-    else planet.a = (live.rail.get(planet) ?? planet.a) * size;
+    else {
+      planet.a = (live.rail.get(planet) ?? planet.a) * size;
+      sinks(live, b, planet, size);
+    }
   }
   for (const key of live.state.rings) {
     const [k, p] = key.split(':').map(Number);
     const planet = systems[k]?.planets[p];
     if (planet !== undefined) planet.ring = true;
   }
+}
+
+/** TRAILS: how much farther out a sinking body was a while ago, for its trail (none for one held, or settled where a hand left it: it has no curve to go back by). */
+function sinks(live: FatedLive, b: BodyFate, body: Orbit, size: number): void {
+  if (!TRAILS.on || live.hold?.key === b.key || !(size > 0)) return;
+  const after = live.after.get(b.event.id);
+  if (after !== undefined && 'settle' in after) return;
+  const length = sinkShare(b.event, live.minutes);
+  if (!(length > 0)) return;
+  body.sunk = (ago) => {
+    const s = live.s - ago / (60 * live.minutes);
+    if (after === undefined) return sinkOf((s - (b.event.at - length)) / length, b.event.floor) / size;
+    const u = Math.min(1, Math.max(0, (s - after.from) / Math.max(1e-12, b.event.at - after.from)));
+    return (after.size - u * u * (after.size - b.event.floor)) / size;
+  };
 }
 
 /** A sinking body's orbit size now: in the hand, let go, or on fate's curve. */
