@@ -349,16 +349,28 @@ const THIN = Float32Array.from({ length: 1282 }, (_, n) => Math.exp(-((n / 256) 
 const thinned = (x: number): number => (x <= 0 ? 1 : x >= 5 ? 0 : THIN[(x * 256 + 0.5) | 0]);
 /** So many of its own widths off, at the most, a head is met truly. */
 const UNDERFOOT = 2;
-function underfoot(p: number, a: number, u: number, z: number, seed: number, tile: Uint8Array, heaped: Uint8Array, col: number): void {
+function underfoot(p: number, a: number, u: number, z: number, seed: number, tile: Uint8Array, heaped: Uint8Array, col: number, truly: number): void {
   const { focal } = seen, r = pWide[p], flat = 1 / (pFlat[p] * pFlat[p]), soft = pKind[p] === 5 ? 1.5 : 0.24, tu = ((u * 46 + 512) | 0) + (seed & 255), across = u * u * r * r, per = 1 / (r * pFlat[p]);
-  for (let row = rowA; row < rowB; row += 1) {
+  // (Which rows can meet it, by the lines that touch its outermost skin.)
+  const wide = (1 + MOST_ROUGH) * r * r - across, high = wide / flat, A0 = a * a - wide, C0 = z * z - high, root = a * a * z * z - A0 * C0;
+  if (wide <= 0) return;
+  let lowest = -Infinity, highest = Infinity;
+  if (root > 0 && Math.abs(A0) > 1e-6) {
+    const m1 = (a * z - Math.sqrt(root)) / A0, m2 = (a * z + Math.sqrt(root)) / A0;
+    if (A0 > 0) { if (a < 0) return; lowest = m1; highest = m2; } else if (C0 > 0) { if (z < 0) highest = Math.min(m1, m2); else lowest = Math.max(m1, m2); }
+  }
+  const top = Math.max(rowA, Math.ceil((UP - highest) * focal - 0.5)), end = Math.min(rowB, Math.ceil((UP - lowest) * focal - 0.5)), nearest = a - Math.sqrt(wide);
+  for (let row = top; row < end; row += 1) {
+    if (nearest >= near[row]) continue;
+    const fray = FRAY[((row * 7 + col * 3) & 7) * 8 + ((col * 5 + row) & 7)];
+    if (fray >= truly) continue;
     const slope = (UP * focal - row - 0.5) / focal, A = 1 + slope * slope * flat, half = (a + slope * z * flat) / A, deepest = half * half - (a * a + across + z * z * flat - r * r * (1 + MOST_ROUGH)) / A;
     // (Even with its highest swellings the line goes by it.)
     if (deepest <= 0) continue;
     const at = half - Math.sqrt(deepest) * 0.8;
     let v = (slope * at - z) * per;
     const q = ((((v * 46 + 512 + (seed >> 8)) | 0) & 255) << 8) | (tu & 255), rough = (tile[q << 1] - 128) * 0.0025 + (heaped[q * 3 + 2] - 150) * 0.0034, meets = deepest + (r * r * (rough - MOST_ROUGH)) / A;
-    if (meets <= 0 || (meets * A) / (r * r) < soft * FRAY[((row * 7 + col * 3) & 7) * 8 + ((col * 5 + row) & 7)]) continue;
+    if (meets <= 0 || (meets * A) / (r * r) < soft * fray) continue;
     const deep = half - Math.sqrt(meets);
     if (deep <= 0.02) continue;
     v = (slope * deep - z) * per;
@@ -377,8 +389,10 @@ export function column(at: number): void {
     const u = aside / r, z = pHigh[p] - camera - (pFar[p] * pFar[p] * DEEP) / 2, thin = pFlat[p], k = focal / far, seed = (pSeed[p] * 60000) | 0;
     if (u > STANDS || u < -STANDS) continue;
     // (Right over one or under one's feet: there it is no disc set up before the eye, which ended in a straight upright edge where the disc went by; it is met where the line meets it.)
-    if (pFar[p] < r * UNDERFOOT) { underfoot(p, far, u, z, seed, tile, heaped, col); continue; }
-    if (far <= 0.02) continue;
+    // (Between the two, as one drifts by, cell by cell the one or the other.)
+    const truly = (UNDERFOOT - pFar[p] / r) * 1.6;
+    if (truly > 0) underfoot(p, far, u, z, seed, tile, heaped, col, truly);
+    if (truly >= 1 || far <= 0.02) continue;
     const reach = r * thin * STANDS;
     let r0 = Math.ceil(UP * focal - (z + reach) * k - 0.5), r1 = Math.ceil(UP * focal - (z - reach) * k - 0.5);
     if (r0 < top) r0 = top;
@@ -400,7 +414,8 @@ export function column(at: number): void {
       const d = 1 + rough - u * u - v * v;
       if (d <= 0) continue;
       // (And it is thin there: some cells of it are seen past. A veil is all so.)
-      if (d < soft * FRAY[((row * 7 + col * 3) & 7) * 8 + ((col * 5 + row) & 7)]) continue;
+      const fray = FRAY[((row * 7 + col * 3) & 7) * 8 + ((col * 5 + row) & 7)];
+      if (d < soft * fray || fray < truly) continue;
       const deep = far - Math.sqrt(d) * r * 0.9;
       if (deep >= near[row]) { if (deep < back[row]) back[row] = deep; } else { back[row] = near[row]; near[row] = deep; who[row] = p; side[row] = u; over[row] = v; }
     }
