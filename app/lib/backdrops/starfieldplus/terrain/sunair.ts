@@ -18,6 +18,11 @@ import { BAYER4 } from './dither';
  * world is cell for cell the one there was, by day and by night (`check-terrain-evening-off`). On since 2026-12-24, with Luke's yes of that day.
  */
 export const EVENING = { on: true as boolean };
+/**
+ * A SECOND SUN IN VISITORS' SKY (2026-12-25), its one switch: on the ground visitors have (READ off) a second sun lights the sky, the land and the sea, each sun by its height and its colour, their light
+ * added; and under any sun the evening's glow has no rings (every step dithered whole) and the low sky's colour glides with the sun's height. Off: that ground and its sky are cell for cell what they were.
+ */
+export const SECOND_SKY = { on: false as boolean };
 
 /** A sun as the air is given it: the way to it (the facing frame, a unit vector), its own colour, how bright its light is there as the eye has it (0 to 1). */
 export type AirSun = { x: number; y: number; z: number; ink: number; lit: number };
@@ -38,8 +43,9 @@ export const evenings = (): boolean => SUNS.some((s) => s.red > 0);
 
 /** Steps of tone from the sky to a sun's core. */
 export const STEPS = 14;
-/** How much of a step is dithered into the next: the rest is flat. */
-const SOFT = 0.6;
+/** How much of a step is dithered into the next, the rest flat: 0.6 was, and the flat rest of each step stood round a low sun as a ring one could follow; with `SECOND_SKY` all of it. */
+const SOFT = { was: 0.6, all: 1 };
+let soft = SOFT.was;
 /** What each colour loses by each airmass, in deep air: red least, blue most. */
 const TAKEN = [0.004, 0.028, 0.065];
 /** The least air a sun's light comes through is 1; on the horizon some forty times that. */
@@ -132,7 +138,8 @@ export type AirFrame = {
 let MADE_OF: number[] = [];
 /** The frame's suns taken: before any sky is drawn. Whether all of it is as it was for the picture before (a view at rest: three pictures of four). */
 export function airFrame(f: AirFrame): boolean {
-  const of = [f.within, f.dip, f.camK, f.depth, f.dusty ? 1 : 0, f.seed, f.sky, f.dusk, f.white, f.plain ? 1 : 0, ...f.up, ...f.pole, f.cam[3], f.cam[4], f.cam[5], f.cam[6], f.cam[7], f.cam[8], f.cam[9], f.cam[10], f.cam[11]];
+  softBy(SECOND_SKY.on);
+  const of = [SECOND_SKY.on ? 1 : 0, f.within, f.dip, f.camK, f.depth, f.dusty ? 1 : 0, f.seed, f.sky, f.dusk, f.white, f.plain ? 1 : 0, ...f.up, ...f.pole, f.cam[3], f.cam[4], f.cam[5], f.cam[6], f.cam[7], f.cam[8], f.cam[9], f.cam[10], f.cam[11]];
   for (const s of f.suns) of.push(s.x, s.y, s.z, s.ink, s.lit);
   const same = of.length === MADE_OF.length && of.every((k, i) => k === MADE_OF[i]);
   MADE_OF = of;
@@ -308,6 +315,13 @@ function thrown(c: number): number {
   return by > 0 ? by : 0;
 }
 
+/**
+ * The last trace of a glow, less than a fifth of its first step, is none: dithered with all the rest (`SOFT.all`) it lay as a dust of gold over the whole evening's sky and took the blue out of it.
+ * It goes out of the glow over the first step, never at a line.
+ */
+const TRACE = 0.22 / STEPS;
+const seen = (k: number): number => (soft !== SOFT.all ? k : k <= TRACE ? 0 : k >= 5 * TRACE ? k : (k - TRACE) * 1.25);
+
 /** How strong the glow of sun `g` is toward the unit way (x, y, z), `v` its height, 0 to 1, without the core; `streak` how much the haze's layers cut there. */
 function glowOf(g: Glow, x: number, y: number, z: number, v: number, streak: number): number {
   const c = x * g.x + y * g.y + z * g.z;
@@ -324,7 +338,7 @@ function glowOf(g: Glow, x: number, y: number, z: number, v: number, streak: num
   }
   const cut = g.low > 0 ? 1 - 0.62 * g.low * LOOK.soft * streak : 1;
   const lit = g.lit * thrown(c);
-  return 1 - (1 - lit * g.lift) * (1 - lit * g.wide * fall(Math.sqrt(wide) / g.wideBy) * cut) * (1 - g.litMid * g.mid * fall(Math.sqrt(near) / g.midBy) * (0.4 + 0.6 * cut));
+  return seen(1 - (1 - lit * g.lift) * (1 - lit * g.wide * fall(Math.sqrt(wide) / g.wideBy) * cut) * (1 - g.litMid * g.mid * fall(Math.sqrt(near) / g.midBy) * (0.4 + 0.6 * cut)));
 }
 /** ...of sun `n`, toward one way. */
 export function glowAt(n: number, x: number, y: number, z: number): number {
@@ -377,7 +391,7 @@ function laid(c: number, key: number): number {
 }
 /** Colour `c` in the glows HERE, its cell's dither `bayer`. */
 export function lit(c: number, bayer: number): number {
-  const off = 0.5 + (bayer - 0.47) * SOFT;
+  const off = 0.5 + (bayer - 0.47) * soft;
   let key = 0;
   for (let n = 0; n < GLOWS.length; n += 1) key |= Math.min(STEPS, (HERE[n] * STEPS + off) | 0) << (n * 4);
   return laid(c, key);
@@ -396,7 +410,14 @@ function laidOnce(c: number, key: number): number {
   return LAID[at + 2];
 }
 /** What a cell's dither adds to its steps, by its place in the dither. */
-const OFFS = Float64Array.from(BAYER4, (bayer) => 0.5 + (bayer - 0.47) * SOFT);
+const OFFS = Float64Array.from(BAYER4, (bayer) => 0.5 + (bayer - 0.47) * soft);
+/** How much of a step is dithered in this picture (`SECOND_SKY`). */
+function softBy(on: boolean): void {
+  const now = on ? SOFT.all : SOFT.was;
+  if (now === soft) return;
+  soft = now;
+  for (let d = 0; d < 16; d += 1) OFFS[d] = 0.5 + (BAYER4[d] - 0.47) * soft;
+}
 /** The sky of a row of blocks that is all its own (nothing shows through it), by block. */
 export type PlainSky = { is: Uint8Array; one: Int32Array; two: Int32Array; from: Float64Array };
 /**
@@ -880,7 +901,7 @@ function fire(c: number, key: number): number {
 /** A cloud before a sun itself (`k` its core: `coreAt`): thin, it hardly dims it; thick, a pale place shows where it is. */
 export function burning(c: number, k: number, n: number, thick: number, bayer: number): number {
   const t = k * (1 - 0.62 * thick);
-  const p = Math.min(STEPS, (t * STEPS + 0.5 + (bayer - 0.47) * SOFT) | 0);
+  const p = Math.min(STEPS, (t * STEPS + 0.5 + (bayer - 0.47) * soft) | 0);
   return p === 0 ? c : over(c, GLOWS[n].ramp[p], p / STEPS);
 }
 
