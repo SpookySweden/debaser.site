@@ -5,7 +5,7 @@ Branch `claude/bones-day`: the newest `claude/round-ground` (445adec1a), `claude
 
 ## What isn't right, the worst first
 1. **The deciding measure isn't won: see "The worlds of the hour".**
-2. **The river close by gets worse** (row 10 of the board, new landing): it lies in the shade of its own gorge, so its water is dark and few stones are seen on its bed. Cause: walls stand there now. The bench gives shade no light from the sky on stones (known since 12:25Z); with the bones that shows everywhere, not in one corner.
+2. **In a gorge's shade water and stones are flat and dark** (`boards/new-landing/`, row 10, second pass: WORSE). The bench gives shade no light from the sky on stones (known since 12:25Z); with the bones there is far more shade. The landing's rule goes round it (six tenths of what lies before one is lit); the look isn't mended.
 3. **The first landing waits 1.3 to 1.6 s longer** (town 2.4 to 3.9 s, tables 1.8 to 3.1, film 2.7 to 4.2; two helpers, four cores, nothing beside; measured with the second pass' bones, only one turn each). Reckoned were 0.6 to 1 s. By FEEDBACK 15:29Z the two dear levels must come first in the queue: not done here, the queue is the page's (`fly-the-land-grow.ts`).
 4. **Close to a great river the drawing breaks** (`stills/tables-first-stand.png`): a ruled line across water and bed, a hole in the water at one's feet, sand on the bed like cut-out paper, the bank stretched like cloth. No earlier landing had a river over 15 m wide, so nobody had seen it.
 5. **Rock is stretched down every wall like hung cloth** (160 m, 17 m). The ground's grain is laid from above; until now there were hardly any walls to show it.
@@ -54,7 +54,7 @@ Asked was: better in three of four, worse in none. **No universe does it.**
 
 ## Step by step
 **1. Land 28 km high: mended** (`planet.ts` BEARS, `grown/peaks-switch.ts`), as FEEDBACK has it. Highest land 28,280 to 8,642 m on `temperate:3`, 17,148 to 8,263 on `temperate:0`, 14,707 to 8,102 on `temperate:8`. Under 5.5 km no bare height moves, none overtakes another, no coast moves. **But the rained land under it does:** some 1.5 in 100 lower on the whole, and at the film's old stand 100 m higher, for rivers take other ways. Young, torn worlds keep their own law. It changes today's globe for everybody the moment it is on.
-**2. The table of steep ground, on twelve worlds.** The sum of rock is told right: 0.98 told, 0.87 grown in 100, on worlds it never saw. Within 2 in 100 of the ground lie 91, 89, 91 and 94 of 100 places (levels 2 to 5; 90 asked, so **level 3 is red by one**). With the bones of 17:39Z it was 74 to 92: the newer ones are far easier to tell. What would mend it for good: telling rock by how deep the nearest river lies as well as by the slope.
+**2. The table of steep ground, on twelve worlds.** The sum of rock is told right: 0.98 told, 0.87 grown in 100, on worlds it never saw. Within 2 in 100 of the ground lie 91, 89, 91 and 94 of 100 places (levels 2 to 5; 90 asked, so **level 3 is red by one**). With the bones of 17:39Z it was 74 to 92: the newer ones are far easier to tell. **Parent and children, the brief's own proof (`2-parents.cjs`): holds on all ten worlds.** Rock and wood lie within 0.6 in 100 of each other on each of them; of the 298 squares asked 93 to 100 in 100 are within 2. What would mend the table for good: telling rock by how deep the nearest river lies as well as by the slope.
 The rivers' own cuts (`cutsOf`) replace the guess in the bench's record and in the page's helpers alike; both give the same squares.
 **4. The landings** (`landings.json`), all by rule: 15 to 50 square km of rain (the tables: the great river), the most land beside it, a dry bank, no tree before one. Four things had to be added, each because a landing had failed by it: within a day's walk of the old one; the view open for half a kilometre; the bank lit at the landing's hour over six tenths; no gutter. And a fixed number of tries, never a time limit, or a slow machine lands elsewhere.
 
@@ -67,10 +67,11 @@ The rivers' own cuts (`cutsOf`) replace the guess in the bench's record and in t
 **Why the film's gorge isn't where it was** (`4-gorge.cjs`, second pass' bones): within 3 km of the old stand land rises and falls by 584 m without the bones and by 372 with them, for the river there may cut only some 60 m. At the new landing it is 464 without and 1,368 with.
 **The door** (`four-ways.md`). Off, 89 of 1,008 places differ between the door and the pieces, on, 143. The new part of it, the door without bones from COUNTRY up (up to 518 m), **is mended:** whoever grows a piece lays the bones into it (`bones.ts` bonesIn), and door and ladder read that. The rest was there before and is the line's.
 
-## The board (`boards/new-landing/`, `boards/old-stands/`; second pass' bones; before: a2079d1fc)
-**Kept:** ball, map, coast. **Better:** 15 km, 3 km, 700 m, 160 m, 17 m. **Same:** the bank. **Worse:** the river close by (above, 2).
-From the old stands six of ten are worse, for the river has moved away from under them; by FEEDBACK 19:47Z that decides nothing.
-**Crisp edges fell** at 700 m (52 to 30 in 100) and 160 m (52 to 42): great smooth slopes where woods stood.
+## The board (before: a2079d1fc)
+**With the newest bones, from the film's new landing (`boards/newest-bones/`): no view is worse. Kept:** ball, map, coast, the bank, the river close by. **Better:** 15 km, 3 km, 700 m, 160 m, 17 m.
+**The two others with the newest bones** (no "before" was drawn there): `stills/tables-newest-bones.png`, golden tops, dark rims, a river in bends, the finest country of all three from 15 km to 160 m; its bank is a gravel bar with the water far off. `stills/town-newest-bones.png`, a green valley of many folds, good down to the bank.
+The same board with the second pass' bones (`boards/new-landing/`) had one worse row, the river close by. From the old stands (`boards/old-stands/`) six of ten are worse, for the river has moved away from under them; by FEEDBACK 19:47Z that decides nothing.
+**Crisp edges fall** (`numbers.json`): great smooth slopes where woods stood.
 
 ## Lanes that hadn't joined when this began (`lanes.md`)
 Record alive, things anywhere and a world from afar hold on the new land in every claim that was run, once the files are made anew and the cuts are the rivers' own. About half of their heavier claims were not run.

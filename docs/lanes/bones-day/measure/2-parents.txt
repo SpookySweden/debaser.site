@@ -1,0 +1,18 @@
+ok  temperate:3    30 squares | rock told 0.9, there 1.1 in 100, within 2 at 97 in 100 of them | wood told 17.1, there 17.2, within 2 at 93
+ok  temperate:8    30 squares | rock told 0.3, there 0.4 in 100, within 2 at 100 in 100 of them | wood told 15.6, there 15.5, within 2 at 100
+ok  temperate:0    30 squares | rock told 0.8, there 1.3 in 100, within 2 at 93 in 100 of them | wood told 9.4, there 9.5, within 2 at 100
+ok  temperate:6    30 squares | rock told 0.4, there 0.7 in 100, within 2 at 97 in 100 of them | wood told 6.3, there 6.3, within 2 at 100
+ok  temperate:16   30 squares | rock told 0.1, there 0.2 in 100, within 2 at 100 in 100 of them | wood told 23.4, there 22.8, within 2 at 97
+ok  temperate:2    29 squares | rock told 1.0, there 1.2 in 100, within 2 at 97 in 100 of them | wood told 52.6, there 52.4, within 2 at 100
+ok  ocean:1        29 squares | rock told 0.5, there 0.6 in 100, within 2 at 100 in 100 of them | wood told 3.8, there 4.0, within 2 at 93
+ok  ocean:4        30 squares | rock told 0.4, there 0.6 in 100, within 2 at 97 in 100 of them | wood told 15.9, there 15.9, within 2 at 97
+ok  desert:0       30 squares | rock told 1.3, there 1.5 in 100, within 2 at 100 in 100 of them | wood told 20.8, there 21.2, within 2 at 93
+ok  desert:2       30 squares | rock told 1.1, there 1.2 in 100, within 2 at 100 in 100 of them | wood told 21.7, there 21.7, within 2 at 100
+ok  into level 3   58 squares | rock told 0.5, there 0.5 in 100, within 2 at 100 in 100 of them | wood told 19.4, there 19.0, within 2 at 97
+ok  into level 4   60 squares | rock told 0.5, there 0.5 in 100, within 2 at 100 in 100 of them | wood told 21.0, there 21.0, within 2 at 97
+ok  into level 5   60 squares | rock told 0.5, there 0.8 in 100, within 2 at 98 in 100 of them | wood told 16.6, there 16.7, within 2 at 97
+ok  into level 6   60 squares | rock told 0.8, there 1.1 in 100, within 2 at 95 in 100 of them | wood told 17.6, there 17.8, within 2 at 97
+ok  into level 7   60 squares | rock told 1.1, there 1.4 in 100, within 2 at 97 in 100 of them | wood told 18.4, there 18.5, within 2 at 100
+ok  in ranges     150 squares | rock told 1.0, there 1.4 in 100, within 2 at 96 in 100 of them | wood told 13.8, there 13.9, within 2 at 96
+ok  elsewhere     148 squares | rock told 0.4, there 0.4 in 100, within 2 at 100 in 100 of them | wood told 23.4, there 23.3, within 2 at 99
+PARENTS: holds 2427985 ms
