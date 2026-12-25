@@ -164,7 +164,7 @@ void main() {
   vec4 a = vec4(0), b = vec4(0), wa = vec4(0), wb = vec4(0); vec3 lie = vec3(0); if (own_ > 0.0) ask(vUV, move, own_, a, wa, lie, 1.0); if (own_ < 1.0) { ask(vWas, move * 0.25, 1.0 - own_, b, wb, lie, 4.0); if (own_ <= 0.0) { a = b; wa = wb; wb = vec4(0); } }
   bool sea = lie.z > 0.0; float ink = leader(a, b, wa, wb, sea);
   if (sea && lie.z < min(2.7 * px, 2.8 * mix(4.0, 1.0, own_))) ink = ${NUMBER.SHALLOWS}.0;
-  if (metres < ${COUNTRY.from}.0) { oC = vec4(countryLook(ink, sea, lie, metres, px, stepIs, move, own_), 1); return; } /* (THE COUNTRY: paper-country.ts) */
+  if (metres < ${COUNTRY.from}.0) oC = vec4(countryLook(ink, sea, lie, metres, px, stepIs, move, own_), 1); else { /* (THE COUNTRY: paper-country.ts) */
   /* THREE LIGHTS, told as if the sun stood no higher than 40 degrees; the land counted steeper than it is drawn. */
   int light = 1; if (vSun.z > 0.01 && !sea) { float T = uTall * mix(${STEEP[0][1].toFixed(1)}, ${STEEP[1][1].toFixed(1)}, clamp(log2(metres / ${STEEP[0][0]}.0) / ${Math.log2(STEEP[1][0] / STEEP[0][0]).toFixed(4)}, 0.0, 1.0)), m = min(vSun.z, 0.64), level = sqrt(1.0 - m * m); vec2 g = lie.xy * T; float l = (m - dot(g, normalize(vSun.xy + 1e-5)) * level) / sqrt(1.0 + dot(g, g)) / m; light = l > ${LIGHTS.lit} ? 2 : l < ${LIGHTS.dark} ? 0 : 1; }
   int one = light * ${PAPER.length} + int(ink); vec3 a_ = uInks[one];
@@ -186,6 +186,6 @@ void main() {
   /* (A map is looked at through no air: what lies straight under one is taken off everywhere, so the rim keeps its own; it comes back evenly before the line's own drawing takes over.) */
   vec3 air = max(vec3(0), 1.0 - (1.0 - vVeil) * mix(vec3(1), uThrough, smoothstep(${Math.log2(TURNS[1]).toFixed(3)}, ${Math.log2(2200).toFixed(3)}, log2(metres))));
   float across = 1.0 - vDown * vDown; air *= mix(1.0, smoothstep(0.75, 1.0, across), smoothstep(${Math.log2(TURNS[1]).toFixed(3)}, ${Math.log2(2200).toFixed(3)}, log2(metres))); oC = vec4(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), air), 1);
-  if (uAirs > 0.0) oC.rgb = mix(oC.rgb, airOver(c, vR, vVeil), uAirs); /* (THE COUNTRY) */
+  if (uAirs > 0.0) oC.rgb = mix(oC.rgb, airOver(c, vR, vVeil), uAirs); } /* (THE COUNTRY) */
   /*LAST*/
 }`;
