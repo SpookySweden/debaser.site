@@ -1,0 +1,123 @@
+/**
+ * THE NEAR WAYS, THE BAND ALL ROUND, being made: every line of sight from one sun, its galaxy's suns added up along it, dimmed by the dust before them, and the points of light that stand for them (`skySteps`). Some 1.3 seconds'
+ * work: for a thread of its own (`band-helper.ts`), so a file here never leads to the one that starts it. No clock and no chance: the same sky for everybody.
+ */
+import { foldsAt, foldsBySlices } from './nebula/folds';
+import type { SkyField } from './starsky';
+
+/** A sky that is made: how bright each way is and how much of that is hot young suns' light; the light of its brightest seventieth, what an eye grown used to it calls bright; its grains, by the part of the sky they lie in: a way (three numbers), how bright, how hot, how wide the eye must be open. */
+export type Sky = { old: Float32Array; young: Float32Array; eye: number; grains: Float32Array[] };
+export const SIDE = 96;
+const WAYS = 6 * SIDE * SIDE;
+/**
+ * The line of sight: so many steps, each so much longer than the last, out to 2.4 radii; how much the dust on it hides; how large a block of its folds is, as a share of how far off it lies (stirred gas has folds
+ * of every size, and an eye makes out those that are as wide as this from where it is), and how much flatter than wide they lie, as all the disc's gas does; how the sum becomes light. `most`: of the light of its
+ * suns too close together to tell apart, so little, and only where they are thickest: the band is points. (Smooth light was a brown smoke before one.)
+ */
+export const LINE = { steps: 20, first: 0.012, growth: 1.245, hides: 48, fold: 0.9, flat: 2.2, gain: 2, bend: 3.4, most: 38, heart: 190 };
+/** So many lines of sight, and so many of its grains, in one piece of the work. */
+const A_PIECE = 256;
+/** The band is suns: so many ways round, each with its own turn at being lit and its own light; the dust before them puts them out. */
+const GRAINS = 800_000;
+const DEALT = 4000;
+/** They are kept by the part of the sky they lie in, so many to a side of each of its six faces (so those behind one cost nothing). */
+export const BINS = 8;
+/** Looking away from the heart the sky is darker, and the eye opens: so many times at the most. */
+export const OPENS = 2.2;
+function wayOf(n: number, out: Float64Array): void {
+  const face = Math.floor(n / (SIDE * SIDE));
+  const u = (((n % SIDE) + 0.5) / SIDE) * 2 - 1;
+  const v = (((Math.floor(n / SIDE) % SIDE) + 0.5) / SIDE) * 2 - 1;
+  const [x, y, z] = face === 0 ? [1, v, u] : face === 1 ? [-1, v, u] : face === 2 ? [u, 1, v] : face === 3 ? [u, -1, v] : face === 4 ? [u, v, 1] : [u, v, -1];
+  const l = Math.hypot(x, y, z);
+  [out[0], out[1], out[2]] = [x / l, y / l, z / l];
+}
+const read = { stars: 0, young: 0, gas: 0, dust: 0 };
+/** How thick the threads are at a place so far off (all in blocks a radius wide): of the size an eye makes out from here, going over from one size to the next. 1 on the whole. */
+function threadsAt(folds: Uint8Array, x: number, y: number, z: number, t: number): number {
+  const size = Math.log2(t * LINE.fold), k = Math.floor(size), over = size - k;
+  const one = 2 ** -k, two = one / 2, fine = one * 3.3, up = y * LINE.flat;
+  const f = 0.6 * (foldsAt(folds, x * one, up * one, z * one) * (1 - over) + foldsAt(folds, x * two, up * two, z * two) * over) + 0.4 * foldsAt(folds, x * fine, up * fine, z * fine);
+  return 9 * (f * f * f) ** 2;
+}
+const line = new Float64Array(3);
+/** One sky as it is being made: the galaxy's gas and suns by place, its radius, and where it is seen from. */
+export type Making = { field: SkyField; radius: number; x: number; y: number; z: number; folds: Uint8Array; old: Float32Array; young: Float32Array; /** How much dust lies on each way, its folds left out. */ dim: Float32Array; eye: number; bins: number[][] };
+/** The block of stirred gas its dust lies in: made once. */
+let block: Uint8Array | null = null;
+/** The sky of one place, a piece at a time. */
+export function* skySteps(field: SkyField, radius: number, x: number, y: number, z: number): Generator<void, Sky, void> {
+  if (block === null) block = yield* foldsBySlices();
+  const band: Making = { field, radius, x, y, z, folds: block, old: new Float32Array(WAYS), young: new Float32Array(WAYS), dim: new Float32Array(WAYS), eye: 0, bins: Array.from({ length: 6 * BINS * BINS }, () => []) };
+  for (let at = 0; at < WAYS; at += A_PIECE) { waysOf(band, at, Math.min(WAYS, at + A_PIECE)); yield; }
+  band.eye = Float32Array.from(band.old).sort()[Math.floor(WAYS * 0.985)];
+  for (let at = 0; at < GRAINS; at += DEALT) { grainsOf(band, at, Math.min(GRAINS, at + DEALT)); yield; }
+  return { old: band.old, young: band.young, eye: band.eye, grains: band.bins.map((one) => Float32Array.from(one)) };
+}
+/** The light and the dust along so many lines of sight. */
+function waysOf(band: Making, from: number, end: number): void {
+  const { field, radius } = band, wide = 1 / radius;
+  for (let way = from; way < end; way += 1) {
+    wayOf(way, line);
+    let t = 0, step = LINE.first, clear = 1, old = 0, young = 0, dim = 0;
+    for (let k = 0; k < LINE.steps && clear > 0.02; k += 1) {
+      const d = (t + step / 2) * radius;
+      const px = band.x + line[0] * d, py = band.y + line[1] * d, pz = band.z + line[2] * d;
+      // (Dust outlasts the gas it came with: an old galaxy has its black lanes still.)
+      read.dust = 0;
+      const at = field.at(px, py, pz, read);
+      const gas = at.gas ?? 0, dust = read.dust;
+      const light = at.stars * step * clear;
+      old += light;
+      young += light * at.young + gas * at.young * step * clear * 0.5;
+      if (dust > 0.004) {
+        // (Threads with thin gas between: as much on the whole as if it lay evenly.)
+        clear *= Math.exp(-LINE.hides * dust * step * threadsAt(band.folds, px * wide, py * wide, pz * wide, t + step / 2));
+        dim += dust * step;
+      }
+      t += step;
+      step *= LINE.growth;
+    }
+    band.old[way] = old;
+    band.dim[way] = dim * LINE.hides;
+    band.young[way] = Math.min(1, young / Math.max(1e-9, old) / 0.4);
+  }
+}
+/** A grain's own numbers, the same everywhere: 0 to 1. */
+const dealt = (n: number, salt: number): number => {
+  let h = Math.imul(n + 1, 0x9e3779b1) ^ Math.imul(salt, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+};
+/** Which grains are lit in this sky: those whose turn comes before the light there. */
+function grainsOf(band: Making, from: number, end: number): void {
+  const { folds } = band, wide = 1 / band.radius;
+  for (let k = from; k < end; k += 1) {
+    const z = 2 * dealt(k, 1) - 1, turn = dealt(k, 2) * Math.PI * 2, across = Math.sqrt(1 - z * z);
+    const x = across * Math.cos(turn), y = across * Math.sin(turn);
+    const ax = Math.abs(x), ay = Math.abs(y), az = Math.abs(z);
+    const face = ax >= ay && ax >= az ? (x > 0 ? 0 : 1) : ay >= az ? (y > 0 ? 2 : 3) : z > 0 ? 4 : 5;
+    const [u, v] = face < 2 ? [z / ax, y / ax] : face < 4 ? [x / ay, z / ay] : [x / az, y / az];
+    const at = (face * SIDE + Math.min(SIDE - 1, ((v + 1) / 2) * SIDE | 0)) * SIDE + Math.min(SIDE - 1, ((u + 1) / 2) * SIDE | 0);
+    const turn3 = dealt(k, 3);
+    let seen = band.old[at] / band.eye;
+    if (turn3 > lightOfBand(seen * OPENS)) continue;
+    // (The table's ways lie a degree apart; the finest threads are finer: read for each sun by itself, on two shells about one, as dark as there is dust that way.)
+    if (band.dim[at] > 0.02) {
+      const [ox, oy, oz] = [band.x * wide, band.y * wide * LINE.flat, band.z * wide];
+      const near = 9 / LINE.fold / 0.12, far = 9 / LINE.fold / 0.4;
+      const f = 0.5 * foldsAt(folds, (ox + x * 0.12) * near, (oy + y * 0.12 * LINE.flat) * near, (oz + z * 0.12) * near) + 0.5 * foldsAt(folds, (ox + x * 0.4) * far, (oy + y * 0.4 * LINE.flat) * far, (oz + z * 0.4) * far);
+      seen *= Math.exp(-Math.min(2.5, band.dim[at]) * 6 * (f * f * f) ** 2);
+      if (turn3 > lightOfBand(seen * OPENS)) continue;
+    }
+    // (Few bright and many faint, as suns are.)
+    const bin = (face * BINS + Math.min(BINS - 1, ((v + 1) / 2) * BINS | 0)) * BINS + Math.min(BINS - 1, ((u + 1) / 2) * BINS | 0);
+    // (Each the brighter the more suns stand behind it: where they are few, faint points on black, not snow.)
+    band.bins[bin].push(x, y, z, (0.3 + 0.7 * dealt(k, 4) ** 3) * (0.45 + 0.55 * lightOfBand(seen * 1.6)), band.young[at] * 0.7 + 0.3 * dealt(k, 5) ** 3, neededFor(turn3) / Math.max(1e-6, seen));
+  }
+}
+/** How much light a grain whose turn that is needs to be lit (`lightOfBand` turned round). */
+const neededFor = (turn: number): number => (-Math.log(Math.max(1e-9, 1 - turn)) / 0.45) ** (1 / LINE.bend) / LINE.gain;
+/** How much of all there could be a way of so much light has (1: as bright as the eye calls bright). */
+export const lightOfBand = (seen: number): number => 1 - Math.exp(-((seen * LINE.gain) ** LINE.bend) * 0.45);

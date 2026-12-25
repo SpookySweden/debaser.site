@@ -37,6 +37,11 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
     visit.looked = [camera.fx, camera.fy, camera.fz];
     visit.behind = true;
   }
+  if (visit.level !== undefined) {
+    // (NEAR WAYS: only while a roll is still playing out, so at rest nothing turns.)
+    if (state.dragX !== null || visit.planet >= 0) delete visit.level;
+    else if (Math.abs(Math.log(visit.zoom / visit.shown)) > 0.01) visit.pitch += Math.max(-LEVELS, Math.min(LEVELS, (visit.level - visit.pitch) * 0.02));
+  }
   if (state.dragX !== null) {
     // Held (nothing in the hand: that is POWERS, and the drag moves it, not the view): the drag turns the view round it.
     visit.yaw += (dx / Math.max(1, state.w)) * 5;
@@ -204,6 +209,8 @@ const SETTLES = new WeakMap<Visit, { at: number; own: number; turned: number | u
 /** Whether it was held back so in the last picture: the web waits for it (`dive.ts`). */
 export const stillSettling = (visit: Visit): boolean => SETTLES.get(visit)?.late === true;
 
+/** NEAR WAYS: how fast the view comes level in the gulf, at the most (radians a step). */
+const LEVELS = 0.006;
 /** M1: the most a flight's view turns in a frame (the scale check holds every frame to 10 degrees). */
 const MOST_TURN = (2.4 * Math.PI) / 180;
 /** Turns the camera back toward the way it looked last frame so it has turned at most MOST_TURN; true when it was held. */

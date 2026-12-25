@@ -19,6 +19,10 @@ function stand(which, { near = true, plant = null, w = 384, h = 216, detail = 'h
   const HL = K.at('starfieldplus/nebula/helper'), said = [], heard = []; let it = null, hand = null;
   HL.nebulaThread.start = () => { hand = HL.makeHelper((m) => heard.push(m), () => Number(process.hrtime.bigint()) / 1e6); return (it = { onmessage: null, onerror: null, onmessageerror: null, postMessage: (m) => said.push(structuredClone(m)), terminate: () => { said.length = 0; it = null; } }); };
   const pump = () => { while (said.length > 0) hand.take(said.shift()); while (hand !== null && hand.more()) hand.goOn(); while (heard.length > 0 && it !== null) it.onmessage?.({ data: heard.shift() }); };
+  // The band's helper, the same way; its answer comes when a real one would have it done: after `late` pictures (45: a second and a half).
+  const late = [];
+  if (near) { const BH = K.at('starfieldplus/band-helper'), make = K.at('starfieldplus/band-make').skySteps, field = K.at('cyclical/field').fieldFor; BH.bandThread.start = () => { const it2 = { onmessage: null, onerror: null, terminate: () => { late.length = 0; }, postMessage: (m) => { late.length = 0; late.push({ left: 45, done: () => { const { of } = m, work = make(field(of.kind, of.seed, of.radius, of.stage), of.radius, of.x, of.y, of.z); let step = work.next(); while (step.done !== true) step = work.next(); it2.onmessage?.({ data: { id: m.id, sky: step.value } }); } }); } }; return it2; }; }
+  const answer = () => { for (const one of late.slice()) if ((one.left -= 1) <= 0) { late.splice(late.indexOf(one), 1); one.done(); } };
   const pixels = new Uint32Array(w * h);
   const state = D.omegaEngine.init(env, values);
   D.omegaEngine.step(state, values, env);
@@ -28,7 +32,7 @@ function stand(which, { near = true, plant = null, w = 384, h = 216, detail = 'h
   const g = state.galaxy, gv = () => D.galaxyValues(state, values);
   const T = {
     K, N, St, Wh, Fr, D, g, gv, who, env, pixels, state, values, w, h,
-    draw() { pixels.fill(0); D.omegaEngine.render(state, values, pixels, K.palette, env); pump(); },
+    draw() { pixels.fill(0); D.omegaEngine.render(state, values, pixels, K.palette, env); pump(); answer(); },
     /** `n` steps of a sixtieth, a picture at every `each`th; `see` after each step. */
     go(n, each = 2, see = null) { for (let k = 0; k < n; k += 1) { now += 1000 / 60; D.omegaEngine.step(state, values, env); if (k % each === each - 1 || k === n - 1) T.draw(); if (see !== null) see(k); } },
     act: (name) => D.omegaEngine.action(state, name, values, env),

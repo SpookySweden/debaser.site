@@ -394,6 +394,8 @@ export type Visit = {
   lean?: number;
   /** NEAR WAYS: on the way to the planet followed by the wheel, or back out from it (`world-way.ts`). */
   way?: WorldWay;
+  /** NEAR WAYS: the pitch the view is coming to in the gulf (a hand's drag ends it). */
+  level?: number;
   /** FOLLOW AN EYE WORLD (`flights.ts` keepEye): how fast the view turns and tips to keep up with it now (radians a second). */
   eye?: { turn: number; tip: number };
   /**

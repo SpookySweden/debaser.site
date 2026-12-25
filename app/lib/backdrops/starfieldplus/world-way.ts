@@ -101,7 +101,7 @@ export function turnOnWay(state: StarState, visit: Visit, still: boolean): void 
   const way = visit.way as WorldWay;
   let want: Line = line(way.yaw, way.pitch);
   // (Level with the plane its system's dust lies in as one comes into it: its band stands behind the world then, not over one's head.)
-  if (nearly('dust')) want = round(want, levelOf(state.systems[visit.system], want), 1 - smooth(Math.log(LEVEL.by), 0, Math.log(visit.shown / way.top)));
+  if (nearly('dust')) want = round(want, levelOf(state.systems[visit.system], visit.planet, want), 1 - smooth(Math.log(LEVEL.by), 0, Math.log(visit.shown / way.top)));
   const day = 1 - smooth(Math.log(DAY.whole), Math.log(DAY.from), Math.log(arrivals(visit)));
   if (day > 0) {
     placeOnOrbit(state.systems[visit.system].planets[visit.planet], simTime(state), sunward);
