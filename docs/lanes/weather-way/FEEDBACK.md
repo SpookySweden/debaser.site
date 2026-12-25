@@ -1,5 +1,8 @@
 # THROUGH THE WEATHER: feedback
 
+## 25 December, 15:16Z: the line is closed for its cost; your turn is 7, and in two halves: from 2 km up first, from the ground later
+Who joins when, and what must be ready by then: `docs/lanes/the-line/ORDER.md`. Until then go on here and take the line in from time to time. From 4 km there is room, on the ground there isn't. So a switch for each half. What counts is your row for d16a766de.
+
 ## 13:55Z, 25 December: your films and stills stay on your branch
 - **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
 
