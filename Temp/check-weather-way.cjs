@@ -24,15 +24,15 @@ async function weather() {
   console.log(JSON.stringify({ all, two, right })); await S.close();
 }
 
-/** THE SHADE. From cells of the land in a picture a second eye on that very ground looks to the sun: is there cloud before it? The land must be in shade there and nowhere else, but for two cells round an edge. */
+/** THE SHADE, by true heights however tall the land is drawn. From cells of the land in a picture a second eye on that very ground looks to the sun: is there cloud before it? The land must be in shade there and nowhere else, but for two cells round an edge. */
 async function shade() {
-  const plants = FAULT ? [['cloud-words.ts', 'vec3 o = uCTurn * r, sun = uCTurn * uSun; float s = dot(normalize(uCEye + o), sun);', 'vec3 o = uCTurn * r, sun = normalize(uCEye + o); float s = 1.0;']] : []; const S = await stage({ look: H.look, plants }), T = await stage({ look: H.look, w: 3, h: 3 }); await lands(S); let wrong = 0, all = 0, dark = 0;
+  const plants = FAULT ? [['cloud-words.ts', ' + uSun * ((${SHADE_AT}.0 - h) / s);', ';']] : []; const S = await stage({ look: H.look, plants }), T = await stage({ look: H.look, w: 3, h: 3 }); await lands(S); let wrong = 0, all = 0, dark = 0;
   for (const clock of [103, 131]) { const sky = CL.skyFor(clock, H.look.sun); await CL.withClouds(S, sky); await CL.withClouds(T, sky); const e = F.eyeAt(C, q, 5000), m = await CL.mask(S, e);
     // The land with and without the clouds' shade: where they differ a cloud's shade lies. (Its own words are asked, not its colours judged.)
     const pic = async (shaded) => { await S.page.evaluate((y) => { round.sky.knobs.only = y; }, shaded); return (await S.picture(e, { whole: true })).px; }, a = await pic(true); await S.page.evaluate(() => { window.keep = round.sky; round.sky = null; }); const b = await pic2(S, e); await S.page.evaluate(() => { round.sky = window.keep; }); const sh = new Uint8Array(600 * 323); for (let k = 0; k < sh.length; k += 1) sh[k] = m[k] ? 2 : Math.abs(a[k * 3] - b[k * 3]) + Math.abs(a[k * 3 + 1] - b[k * 3 + 1]) + Math.abs(a[k * 3 + 2] - b[k * 3 + 2]) > 8 ? 1 : 0;
     let s = 5; const next = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; for (let n = 0; n < 140; n += 1) { const x = 4 + Math.floor(next() * 592), y = 60 + Math.floor(next() * 258), k = y * 600 + x; if (sh[k] === 2) continue; let same = true; for (let v = -2; v <= 2; v += 1) for (let u = -2; u <= 2; u += 1) if (sh[k + v * 600 + u] !== sh[k]) same = false; if (!same) continue;
       const d = unit([0, 1, 2].map((c) => e.ahead[c] + (x + 0.5 - 300) * e.cell * e.right[c] + (y + 0.5 - 161.5) * e.cell * e.down[c])), g = groundOn(e, d); if (g === null) continue; const to = H.look.sun, up = unit(g), side = unit([to[1] * up[2] - to[2] * up[1], to[2] * up[0] - to[0] * up[2], to[0] * up[1] - to[1] * up[0]]), down = [side[1] * to[2] - side[2] * to[1], side[2] * to[0] - side[0] * to[2], side[0] * to[1] - side[1] * to[0]];
-      const look = { at: g, ahead: to, right: side, down, cell: 0.0025, w: 3, h: 3, tall: e.tall, up: 100 }, c = (await CL.mask(T, look))[4]; all += 1; dark += c; if ((c === 1) !== (sh[k] === 1)) wrong += 1; } }
+      const look = { at: up.map((c) => c * (R + (Math.hypot(...g) - R) / e.tall)), ahead: to, right: side, down, cell: 0.0025, w: 3, h: 3, tall: 1, up: 100 }, c = (await CL.mask(T, look))[4]; all += 1; dark += c; if ((c === 1) !== (sh[k] === 1)) wrong += 1; } }
   say('THE SHADE', all > 100 && dark > 20 && wrong / all <= 0.08, `of ${all} cells of land (${dark} with a cloud before the sun) ${wrong} are lit where they shouldn't be, or dark`); await S.close(); await T.close();
 }
 const pic2 = async (S, e) => (await S.picture(e, { whole: true })).px;
