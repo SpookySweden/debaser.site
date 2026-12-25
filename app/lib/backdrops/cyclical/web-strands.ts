@@ -1,3 +1,5 @@
+import { bentLeaf, type Level } from './under-bend';
+import type { V3 } from './web-leaves';
 import type { Ground } from './web-weave';
 
 /**
@@ -11,12 +13,55 @@ export const DRAWN = { on: 1, nodes: 56, apart: 0.03, mesh: 160, soft: 2, turns:
 /** The way each place is pressed least, as six numbers (its products with itself: so that two that point against each other are the same), and how much of the law holds there; and how surely a leaf is torn there everywhere. */
 export type Tide = { n: number; at: Float32Array };
 
+/** What a leaf was gathered on, and by what it was bent since (`web-loom.ts`). */
+export type Laid = { ground: Ground; bend?: { levels: readonly Level[]; to: V3 } };
 const tides = new WeakMap<Ground, Tide | null>();
 /** (`reach`: of the parts, picture widths.) */
-export function tideOf(ground: Ground, reach: number): Tide | null {
+export function tideOf({ ground, bend }: Laid, reach: number): Tide | null {
   let its = tides.get(ground);
-  if (its === undefined) tides.set(ground, (its = readTide(ground, reach)));
+  if (its === undefined) {
+    its = readTide(ground, reach);
+    if (its !== null && bend !== undefined) its = bentTide(its, ground, bend, reach);
+    tides.set(ground, its);
+  }
   return its;
+}
+/** THE TIDE BENT AS ITS LEAVES ARE: each node goes where the bend takes it and gives what it holds to the nodes about it there; its way is the one between two places close beside it, bent. */
+function bentTide({ n, at }: Tide, { middle, wide }: Ground, { levels, to }: Required<Laid>['bend'], reach: number): Tide {
+  const gap = (2 * reach) / (n - 1);
+  const nodes: number[] = [];
+  for (let i = 0; i < n * n * n; i += 1) if (at[i * 8 + 6] > 0) nodes.push(i);
+  // (Its place, and one a third of a node before and behind.)
+  const p = new Float32Array(nodes.length * 12);
+  nodes.forEach((i, q) => {
+    const o = i * 8;
+    const c = at[o] >= at[o + 1] && at[o] >= at[o + 2] ? 0 : at[o + 1] >= at[o + 2] ? 1 : 2;
+    const d = [[at[o], at[o + 3], at[o + 4]], [at[o + 3], at[o + 1], at[o + 5]], [at[o + 4], at[o + 5], at[o + 2]]][c];
+    const l = gap / 3 / Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+    const x = [i % n, Math.floor(i / n) % n, Math.floor(i / n / n)];
+    for (let k = 0; k < 3; k += 1) for (let j = 0; j < 3; j += 1) p[q * 12 + j * 4 + k] = x[k] * gap - reach + (j === 0 ? 0 : j === 1 ? -l : l) * d[k];
+  });
+  bentLeaf(levels, p, middle, to, wide);
+  const out = new Float32Array(at.length);
+  const all = new Float32Array(n * n * n);
+  nodes.forEach((i, q) => {
+    const o = q * 12;
+    const d = [0, 1, 2].map((k) => p[o + 8 + k] - p[o + 4 + k]);
+    const l = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] + 1e-30;
+    const its = [(d[0] * d[0]) / l, (d[1] * d[1]) / l, (d[2] * d[2]) / l, (d[0] * d[1]) / l, (d[0] * d[2]) / l, (d[1] * d[2]) / l, at[i * 8 + 6], at[i * 8 + 7]];
+    const u = [0, 1, 2].map((k) => (p[o + k] + reach) / gap);
+    const f = u.map(Math.floor);
+    if (f.some((v) => v < 0 || v >= n - 1)) return;
+    for (let c = 0; c < 8; c += 1) {
+      const w = (c & 1 ? u[0] - f[0] : 1 - u[0] + f[0]) * (c & 2 ? u[1] - f[1] : 1 - u[1] + f[1]) * (c & 4 ? u[2] - f[2] : 1 - u[2] + f[2]);
+      const j = ((f[2] + (c >> 2)) * n + f[1] + ((c >> 1) & 1)) * n + f[0] + (c & 1);
+      all[j] += w;
+      for (let k = 0; k < 8; k += 1) out[j * 8 + k] += w * its[k];
+    }
+  });
+  // (Where only a rim of one reaches it holds as much less; where several do, their mean.)
+  for (let j = 0; j < all.length; j += 1) if (all[j] > 1) for (let k = 0; k < 8; k += 1) out[j * 8 + k] /= all[j];
+  return { n, at: out };
 }
 /** The eigenvector of the least eigenvalue of a symmetric 3 x 3: by turns of two axes at a time. */
 function least(m: number[]): [number, number, number, /** How far it is from the next, against all of them. */ number] {

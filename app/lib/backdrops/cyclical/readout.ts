@@ -335,7 +335,7 @@ export function rulerMark(meters: readonly { id: string; value: number }[]): { a
 
 /**
  * GL6 (GALAXY-LIFE 6.2, OUT AND BACK): the universe's true width at this real time and how much of it is in view, one line,
- * `IN VIEW 31 OF 61 BILLION LIGHT-YEARS · SPREADING OUT` (`WIDTH 2.0 BILLION LIGHT-YEARS · THE SPREAD` while the sky sends no view), at the cosmos scale only (the scale reading 0; inside a galaxy the readout speaks of the galaxy), or null. Its moment is the
+ * `IN VIEW 1.3 OF 61 BILLION LIGHT-YEARS · SPREADING OUT` (`WIDTH 2.0 BILLION LIGHT-YEARS · THE SPREAD` while the sky sends no view), at the cosmos scale only (the scale reading 0; inside a galaxy the readout speaks of the galaxy), or null. Its moment is the
  * readout's own (`readoutAt`'s cycle), so it turns with the title's act.
  */
 export function widthReadout(nowMs: number, minutes: number, meters: readonly { id: string; value: number }[]): string | null {

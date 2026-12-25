@@ -31,7 +31,7 @@ let grounds = {}; function groundAt(places, depth, minute) { const key = JSON.st
 /** And cut. */
 function woven(places, depth, way, minute = 27, say = null) {
   return kept('woven', WOVE, [places.slice(0, depth), depth, way, minute, SEWN, CUT, 'afresh', ...(depth === 1 ? [2] : [])], () => {
-    const W = L('web-weave.ts'), g = sheets(places, depth, way, minute, say), room = (rooms.gather ??= W.newWeaveRoom(512)), t = performance.now(), out = g.sheets.map((s) => W.partsOf(room, s, g.sheets.length, groundAt(places, depth, minute)));
+    const W = L('web-weave.ts'), g = sheets(places, depth, way, minute, say), room = (rooms.gather ??= W.newWeaveRoom(512)), t = performance.now(), out = g.sheets.map((s) => W.partsOf(room, s, g.sheets.length, false, { ground: groundAt(places, depth, minute) }));
     say?.(`  cut in ${((performance.now() - t) / 1000).toFixed(2)} s: ${(out.reduce((a, o) => a + o.count, 0) / 1e6).toFixed(2)} million parts, ${out.reduce((a, o) => a + o.stars.length / 8, 0)} galaxies`); return { leaves: out, wide: g.wide, says: g.says };
   });
 }
@@ -50,7 +50,7 @@ const standAt = (depth, turn, tip = 0) => ({ at: [0, 0, 0], turn: (turn * Math.P
 /** Laid by the site's own thrower. `held`: [{ held, ball, off, gone }], the finest first. */
 function laid(held, stand, w, h, depth, shares, eye = null) {
   const W = L('web-throw.ts'), E = L('web-eye.ts'), H = L('web-near.ts'), e = { ...E.eyeOf(stand, w, h), ...eye }, [w1, h1] = [w, h].map((v) => 2 * Math.round((v * H.NEAR.wider) / 2)), lit = new Float32Array(w1 * h1 * 4), far = new Float32Array(w1 * h1), at = e.ahead.map((v) => -v * stand.size), t = performance.now(), into = W.slicesOf((rooms.lay ??= L('web-weave.ts').newWeaveRoom(256)), w1, h1), view = { right: e.right, down: e.down, ahead: e.ahead, lens: (e.lens * w1) / w, size: stand.size, w: w1, h: h1, depth, fine: 1 };
-  for (const { held: it, ball = 0, off = [0, 0, 0], gone = 1 } of held) W.throwWoven(it, into, { at: at.map((v, c) => v + off[c]), ball, middle: [0, 0, 0] }, view, gone, (shares ?? ((a) => W.sharesOf(a, undefined, depth)))(e.ahead)); into.put(lit, far);
+  for (const { held: it, ball = 0, off = [0, 0, 0], gone = 1, cold = 0, rim = 0 } of held) W.throwWoven(it, into, { at: at.map((v, c) => v + off[c]), ball, middle: [0, 0, 0], cold, rim }, view, gone, (shares ?? ((a) => W.sharesOf(a, undefined, depth)))(e.ahead)); into.put(lit, far);
   const ms = performance.now() - t; for (let i = 0; i < far.length; i += 1) far[i] = lit[i * 4] > 0 ? far[i] / lit[i * 4] : 0.5; return { lit, far, w1, h1, ms };
 }
 const hold = (list, wide) => { const W = L('web-throw.ts'), it = W.holdNone(wide); for (const l of list) W.holdLeaf(it, l); for (const l of list) it.stage[l.way] = 2; return it; };

@@ -1,5 +1,6 @@
 import { ZOOM_KERNEL } from './web-zoom-kernel';
 import { D, H, pow, tileOf, TILE, W, type Tile } from './web-zoom-law';
+import { pathOf, pulledIn, weighIn, type Pull, type Pulled } from './toward-pull';
 
 /**
  * THE WEB'S STRANDS AND HAIRS: the web gathered ANEW, finer and finer, about one place. The first run is the whole block, coarse; each after it is a ball about the place looked at, a quarter as wide,
@@ -68,7 +69,7 @@ function flowOf(f: Float32Array, at: number, [nx, ny, nz]: Dim): Flow {
   return { bricks, at: out };
 }
 /** One run. A dot is a `r`th of a parent each way; `q`: the parents, whole numbers on the lattice of parents. `middle`: what its dots' places are counted from. */
-export type Run = { d: number; r: number; q: Int32Array; count: number; middle: V3; dots: Float32Array; /** The same a step of growth further on (`ahead`); without one, `dots` itself. */ on: Float32Array; /** How they move there, so that the run can go on (`further`), and how many steps it has gone. */ go: Float32Array | null; steps: number; low: Low[]; dim: Dim; /** So many parents end within the ball. */ sure: number; /** Null: this is the whole block, which goes round. */ above: true | null; beside: Int32Array | null; ms: number };
+export type Run = { d: number; r: number; q: Int32Array; count: number; middle: V3; dots: Float32Array; /** The same a step of growth further on (`ahead`); without one, `dots` itself. */ on: Float32Array; /** How they move there, so that the run can go on (`further`), and how many steps it has gone. */ go: Float32Array | null; steps: number; low: Low[]; dim: Dim; /** So many parents end within the ball. */ sure: number; /** Null: this is the whole block, which goes round. */ above: true | null; beside: Int32Array | null; /** A galaxy's own weight in it (`toward-pull.ts`): where that sets out from, and how soft it was taken here. */ pulled?: Pulled | null; ms: number };
 
 const tables = new Map<number, Float32Array>();
 const tableOf = (n: number): Float32Array => {
@@ -123,7 +124,7 @@ export function slopeOf(room: Room, { at, dim, cell }: Tile): Float32Array {
 }
 
 /** What all runs of a cycle share. */
-export type Law = { amp: number; tiles: { slope: Float32Array; tile: Tile }[]; kernel: Room; seed: (k: number) => number };
+export type Law = { amp: number; tiles: { slope: Float32Array; tile: Tile }[]; kernel: Room; seed: (k: number) => number; /** The galaxy one steers at, whose dark halo pulls (`toward-pull.ts`); none: the web alone. */ pull?: Pull | null };
 export function lawOf(first: Float32Array, amp: number, seed: (k: number) => number, room: Room): Law {
   const half = (first.length / 2) | 0;
   const at = new Float32Array(first.length);
@@ -187,7 +188,7 @@ function thickOf(f: Float32Array, at: number, cells: number): number {
   return pow(2, i / 8 - 8);
 }
 /** One run through all growths. `above`: the coarser one, already run; null: the whole block. */
-export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; d: number; r: number; middle: V3; dim: Dim; /** So many parents end within: the mesh follows them. */ sure: number }, above: Run | null, top: number | readonly number[], onward = true, ahead = 0, begun: Run | null = null): Run {
+export function fall(law: Law, { q, d, r, middle, dim, sure, wide: round = W }: { q: Int32Array; d: number; r: number; middle: V3; dim: Dim; /** So many parents end within: the mesh follows them. */ sure: number; /** How wide what goes round is, if it isn't the block (`boxRun`). */ wide?: number }, above: Run | null, top: number | readonly number[], onward = true, ahead = 0, begun: Run | null = null, pulled: Pulled | null = null, /** Shown its dots at every step's middle, where the pushes are read. */ watch: ((dots: Float32Array) => void) | null = null): Run {
   const t0 = performance.now();
   const room = law.kernel;
   const { run } = room;
@@ -239,8 +240,9 @@ export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; 
     const keep = (g / to) * Math.sqrt(g / to);
     const over = Math.log(to / g);
     run.drift(at, go, count, mid - g);
+    watch?.(F().subarray(at / 4, at / 4 + count * 4));
     // The mesh: the block's own, or a box that closes in about the dots.
-    let cell = above === null ? W / dim[0] : 0;
+    let cell = above === null ? round / dim[0] : 0;
     let from: [number, number, number] = [-middle[0], -middle[1], -middle[2]];
     const its = above?.low[s - 1];
     const wide = its === undefined ? 0 : (FALL.soft * its.cell * (FALL.soft * its.cell)) / 2;
@@ -293,6 +295,7 @@ export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; 
       }
     }
     room.back(m);
+    if (pulled !== null && law.pull) weighIn(new Float32Array(room.memory.buffer), [re, im], dim, from, cell, middle, law.pull, pulled, above?.pulled ?? null, mid, s - 1);
     if (onward || FLOWS.on) low.push({ at: F().slice(im / 4, im / 4 + cells), from, cell });
     run.pushes(re, mesh, cell, push);
     run.pushed(mesh, at, go, count, push, above === null ? 0 : beyond, wider, keep, (1 - keep) / mid, mass, flow2);
@@ -308,7 +311,7 @@ export function fall(law: Law, { q, d, r, middle, dim, sure }: { q: Int32Array; 
   const dots = here ?? on;
   const moves = past ? F().slice(go / 4, go / 4 + count * 4) : null;
   room.back(mark);
-  return { d, r, q, count, middle, dots, on, go: moves, steps: gs.length - 1, low, dim, sure, above: above === null ? null : true, beside: null, ms: performance.now() - t0 };
+  return { d, r, q, count, middle, dots, on, go: moves, steps: gs.length - 1, low, dim, sure, above: above === null ? null : true, beside: null, pulled, ms: performance.now() - t0 };
 }
 
 /** The whole block, coarse: `n` dots along it. */
@@ -321,6 +324,28 @@ export function wholeRun(law: Law, top: number | readonly number[], n = 256, dim
     q[i + 2] = z - p / 4;
   }
   return fall(law, { q, d: W / n, r: 2, middle: [W / 2, H / 2, 0], dim, sure: 0 }, null, top, true, ahead);
+}
+/** The law of THE WHOLE BOX the block lies in (`web-ripples.ts`): its ripples in place of the block's own, on `n` squares each way. `from`: where its first square is. */
+export function boxLawOf(at0: Float32Array, n: number, wide: number, from: V3, amp: number, seed: (k: number) => number, room: Room): Law {
+  const cell = wide / n;
+  const by = from.map((v) => ((-Math.round(v / cell) % n) + n) % n);
+  const at = new Float32Array(at0.length);
+  for (let z = 0, i = 0; z < n; z += 1) for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1, i += 1) at[i] = at0[(((z + by[2]) % n) * n + ((y + by[1]) % n)) * n + ((x + by[0]) % n)];
+  const tile: Tile = { at, dim: [n, n, n], cell };
+  return { amp, tiles: [{ tile, slope: slopeOf(room, tile) }], kernel: room, seed };
+}
+/** The whole box, coarse: `n` dots along it, a cube `wide` across that goes round. `from`: where it begins (whole parents). */
+export function boxRun(law: Law, top: number | readonly number[], n: number, wide: number, from: V3, ahead = 0): Run {
+  const p = n / 2;
+  const d = wide / n;
+  const first = from.map((v) => Math.round(v / d / 2));
+  const q = new Int32Array(p * p * p * 3);
+  for (let z = 0, i = 0; z < p; z += 1) for (let y = 0; y < p; y += 1) for (let x = 0; x < p; x += 1, i += 3) {
+    q[i] = first[0] + x;
+    q[i + 1] = first[1] + y;
+    q[i + 2] = first[2] + z;
+  }
+  return fall(law, { q, d, r: 2, middle: from.map((v) => v + wide / 2) as unknown as V3, dim: [n, n, n], sure: 0, wide }, null, top, true, ahead);
 }
 const BLOCK = [W, H, D];
 /** The dots of a run that end within `ball` of a place, and those beside them, as the parents of a finer run (whole numbers on the run's own lattice of dots; unrolled about the place). */
@@ -389,7 +414,13 @@ export function besideOf(q: Int32Array): Int32Array {
 export function nearer(law: Law, above: Run, place: V3, ball: number, top: number | readonly number[], budget: number, dim: Dim, onward = true, ahead = 0): Run {
   const { q, sure } = endsIn(above, place, ball);
   const r = Math.max(1, Math.min(16, Math.round(Math.cbrt(budget / (q.length / 3)))));
-  return fall(law, { q, d: above.d / r, r, middle: place, dim, sure }, above, top, onward, ahead);
+  // (A galaxy's weight rides with the matter that ends at it: the first run that feels it is run once before, coarse and without it, to see which way that went.)
+  const ridden = (): V3[] => {
+    const steps: Float32Array[] = [];
+    const bare = fall(law, { q, d: above.d, r: 1, middle: place, dim: [64, 64, 64], sure }, above, top, false, ahead, null, null, (dots) => void steps.push(dots.slice()));
+    return pathOf(steps, bare.dots, sure, (law.pull as Pull).at.map((v, c) => v - place[c]));
+  };
+  return fall(law, { q, d: above.d / r, r, middle: place, dim, sure }, above, top, onward, ahead, null, pulledIn(law.pull ?? null, above.pulled ?? null, place, ball, ridden));
 }
 /** The same run a step further, `gs`: all its steps with the new last one. Its dots go on as they were going: so where one piece ends the next begins, to the last digit. */
-export const further = (law: Law, run: Run, above: Run | null, gs: readonly number[], onward = true): Run => fall(law, { q: run.q, d: run.d, r: run.r, middle: run.middle, dim: run.dim, sure: run.sure }, above, gs, onward, gs[gs.length - 1], run);
+export const further = (law: Law, run: Run, above: Run | null, gs: readonly number[], onward = true, wide = W): Run => fall(law, { q: run.q, d: run.d, r: run.r, middle: run.middle, dim: run.dim, sure: run.sure, wide }, above, gs, onward, gs[gs.length - 1], run, run.pulled ?? null);
