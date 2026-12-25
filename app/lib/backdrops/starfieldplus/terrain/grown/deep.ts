@@ -60,7 +60,13 @@ function ofCountry(p: Piece): Above {
   const made: Above = { name: p.name, h, water, rec: p.rec, ground: null, ice: p.ice ?? null, up: p.up, upTo: METRES / UPS, wet: p.wet, side: SKIES, every: EVERY, line: null, deep: null };
   if (p.sunk !== undefined) {
     const o = whereIs(p.name);
-    Object.assign(made, boned(p.name, h, water, p.rec, p.sunk, (k) => HANDED * oneAt(made, o, k % KEEPS, Math.floor(k / KEEPS)), (k) => isIce(made, k), (k) => dryBy(read(p.wet, SKIES, (k % KEEPS) / EVERY, Math.floor(k / KEEPS) / EVERY), read(p.heat, SKIES, (k % KEEPS) / EVERY, Math.floor(k / KEEPS) / EVERY) - (6.5 * Math.max(0, h[k])) / 1000)));
+    Object.assign(made, boned(p.name, h, water, p.rec, p.sunk, (k) => HANDED * oneAt(made, o, k % KEEPS, Math.floor(k / KEEPS)), (k) => isIce(made, k), (k) => dryBy(read(p.wet, SKIES, (k % KEEPS) / EVERY, Math.floor(k / KEEPS) / EVERY), read(p.heat, SKIES, (k % KEEPS) / EVERY, Math.floor(k / KEEPS) / EVERY) - (6.5 * Math.max(0, h[k])) / 1000), ARRIVES.above ? (k) => {
+      const x = (k % KEEPS) / EVERY;
+      const y = Math.floor(k / KEEPS) / EVERY;
+      const rain = read(p.wet, SKIES, x, y);
+      const warm = read(p.heat, SKIES, x, y) - (6.5 * Math.max(0, h[k])) / 1000;
+      return 1 + (ARRIVES.soil - 1) * soakedBy(rain, warm) + (ROCK - 1) * dryBy(rain, warm);
+    } : null));
   }
   countries.set(p, made);
   return made;
