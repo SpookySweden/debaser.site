@@ -122,7 +122,13 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
       LEVEL(-4.0f * P[40]); LEVEL(-1.8f * P[40]); LEVEL(-P[39]); LEVEL(P[39]); LEVEL(1.8f * P[40]); LEVEL(4.0f * P[40]);
       // (P[49]: how much of that length. A line asked too seldom guesses the clouds between two places, and guesses otherwise in every picture: that was the flicker. A fifth, on fewer lines.)
       const V whole_ = ADD(F(0.006), MUL(t, F(P[37])));
-      V next = MIN(MIN(ADD(t, MUL(F(P[49]), whole_)), ADD(t, MUL(MAX(MAX(F(1e-5), SUB(fall, to)), MUL(F(P[47]), ADD(F(0.012), ABS(Y0)))), slow))), t1);
+      // (Often only where there are clouds to guess: over them, and far off where they are smaller than what a stretch must span, it may be long. By height and distance, evenly, so nothing jumps.)
+#ifndef OVER_
+#define OVER_ 0.022f
+#define FAR_ 0.5f
+#endif
+      const V often_ = MIN(one, ADD(F(P[49]), ADD(MUL(F(1 - P[49]), clamp01(MUL(SUB(ABS(Y0), F(OVER_)), F(1 / 0.03f)))), MUL(F(0.5), clamp01(MUL(SUB(t, F(FAR_)), F(1 / 0.9f)))))));
+      V next = MIN(MIN(ADD(t, MUL(often_, whole_)), ADD(t, MUL(MAX(MAX(F(1e-5), SUB(fall, to)), MUL(F(P[47]), ADD(F(0.012), ABS(Y0)))), slow))), t1);
       const V mid = MUL(ADD(t, next), half), Xm = ADD(Ox, MUL(dx, mid)), Zm = ADD(Oz, MUL(dz, mid)), Ym = ADD(Oy, MUL(dy, mid)), Y1 = ADD(Oy, MUL(dy, next)), long_ = SUB(next, t);
       const V e1 = expOf(MUL(ABS(Y1), F(-1 / OLD_)));
       // How much of each layer is in it: the old suns', and those of a third and a quarter of their height.
