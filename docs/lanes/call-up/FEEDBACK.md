@@ -43,3 +43,26 @@ Bench: `claude/think-swift-ground`, `Temp/swift-ground/`. Read the files there b
 How: give the pebbles' program HALF of `uTell`, and ask the list with half of it too. So they still grow in softly by the shaders' own rule (`come`), later; nothing pops. Great stones keep theirs, and the sun's list keeps all.
 **2. Shaders are waited for.** On the bench page, which makes many, the thread stood 17 s at the start waiting for them (`getProgramParameter`). Make them while one is still high up, and ask `KHR_parallel_shader_compile` whether they are ready before you ask anything else of them. How long yours alone take isn't measured.
 **3. All of it alive** (small chip, one picture at a time, river, list, pebbles from twice): standing 10.9 to 12.2 ms, walking 11.2 (one in twenty 13.1), the sun running a day in a minute 10.9 (12.7), walking while digging twenty strokes a second with the sun running 14.8 (17.6). Shadows drawn anew are 3.3 to 4.9 more in their picture. The dig's rightness is still being proved.
+
+## 08:58Z: DON'T TAKE `digBlocks` (the quicker river's bed); if you have it, take it out
+It was handed on this morning as the same land to the last bit. That holds for single steps only: made from the top down by itself it breaks the river (some 82,000 of 193,800 cells wrong, green slabs over the water). `unhiddenLean` is right and stays. Any time you took with `digBlocks` on doesn't count. Word follows here when it is cured or withdrawn.
+
+## 09:03Z: the warning about `digBlocks` is taken back
+It was the bench's fault, not the function's. It comes to you by round-ground's branch once that lane has proved it.
+
+## 10:23Z: JUDGED, f6cd815c8 joined with the ground lane's 25c784867: YES, after one thing is mended
+**To mend first:** your proof doesn't run from a clean copy. `Temp/call-up/stage.cjs` calls `Temp/swift-ground/down-land.cjs`, a file of the bench that isn't on your branch. Take it in (`claude/think-swift-ground`, by `git add -f`), or make the land another way.
+
+| Asked | Found | |
+|---|---|---|
+| All of the bench taken over? | read line by line: tiles, reach, the list, the sun's list by the newest rule, air at the cell, leaves by four corners, pebbles from twice the size on. Better than the bench: boxes from the shapes themselves, room at the picture's edge for leaves and twigs that are kept wide, pebbles that still grow in softly | yes |
+| Nothing new made for the list? | none | yes |
+| Nothing missing? (your proof, run anew at GitHub over the joined whole) | 41 pictures of a turn, 61 of a fall, 12 of a low sun: none missing, in the picture and in the sun's square; eleven whole pictures: 0 cells clearly different, 26 at the most by some steps; digging, felling, the card lost: 0 | yes |
+| Faults seen? | 15 of 15 caught | yes |
+| Shadows beside the truth | 5 to 324 cells wrong, where it was 311 to 5,730 | yes |
+| On the small chip, your page, in turns, ruler 1.18 (free) | standing 28.5 -> 13.5 ms (one in twenty 29.8 -> 15.1), walking 26.2 -> 13.9 (30.1 -> 15.2), falling 11.8 -> 11.0 (28.7 -> 14.7); shadows drawn anew 8.9 -> 3.6 | yes |
+| Joins with the newest ground? | no conflict, types good; the ground's own check over the joined whole: all that could be judged holds, two claims are being run again (my job had not made their things) | so far |
+
+**Why 13.5 and not about 10:** the LAND has grown dearer since, 10.6 ms alone where it was 4.2. Your near things went from 17.9 to 2.9. The cure is with the ground lane.
+**Not judged:** one run on the chip, not three; whether it scatters is to be looked at when the machine is free. The proof is yours, built from the bench's; I ran it and read it, I wrote no second one. Other chips: no.
+**Small things, none of them in the way:** the ruler's label says 2.1 ms when free; it is 1.16 (that slip came from me). `use()` and `told.by = {}` still make some small arrays for each call. Pebbles: 3,307 cells clearly unlike all of them told, looking ahead, is what you say too; by eye I can't tell it.
