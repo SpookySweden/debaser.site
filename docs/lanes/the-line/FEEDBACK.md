@@ -174,3 +174,27 @@ Why: a plain `texture` inside a loop or a branch needs its neighbours' places, s
 The same word belongs into every reading of a picture with one level that stands in a loop or behind an `if`, in the near things' programs too: they ask through the same `farEdge`, so it reaches them by itself.
 
 **The jumps while falling aren't the nets:** laying and walking them takes the card 0.3 ms in the middle and 5 at the most. But the page's thread took 54 ms for it once, near the ground, and 27 at 254 m, when over 100 squares were laid in one picture. I'm looking for the 145 ms now.
+
+## 15:22Z: why a fall stalls: the calm meadow, while ground is MADE; and one table that cures it and half of the 40 seconds
+A fall from 4 km, 989688ec0, the card's time split, two falls each. ms, middle / one in twenty over:
+
+| metres up | ground made ready, as pushed | the same, `uCalm` told as 0 | near things' making and shadows | things drawn | land drawn |
+|---|---|---|---|---|---|
+| 4,000 to 1,300 | 0.1 to 0.8 / 2 to 5 | 0.2 to 0.5 / 3 | 0 to 0.7 / 2 | 0.1 | 10 to 12 / 14 |
+| 1,300 to 600 | 0.0 / **85** | 0.1 / 2 | 0.7 / 2 | 0.6 / 1 | 15 / 16 |
+| 600 to 5 | **69 to 81 / 92 to 96** | **0.8 to 3.6 / 2 to 5** | 2 / 3 to 7 | 2 to 6 / 8 | 13 to 15 / 16 |
+| the bank | 3 / 5 | 2 / 5 | 0.2 / 0.6 | 5.5 / 6.4 | 11 / 13 |
+
+Pictures drawn in the two falls: 684 as pushed, 1,266 without the calm. (Another fall, with more running beside it: 111 to 136 in the middle.)
+**Why:** `calmPatch` in `close` asks, for each of a skin's 17,000 samples, 81 places round it, each with two waves of noise. One skin costs 35 to 40 ms, two are made a picture. To spread them helps nothing: one alone is too much.
+
+**1. At once, one line:** `calmFrom` answers 0. The meadow is as it was before the calm; the fall runs. A switch of its own, like the great shadow's.
+**2. The cure: the helper says it once.** What grows at a sample as seen from above hangs on the square alone, not on the eye.
+- In `land-helper.ts`, where a square with layers is made ready (`sideOf`): for each sample the kind 5, 6, 7, 8 as `calmPatch` finds it now: `w = wet + 0.06 * waveIn(6.1, px) * noise(at / 6.1, SEED + 231) + 0.16 * noise(at / 15, SEED + 456)`, then `meadowKind(w, SURE)`, then the rule of the smallest patch.
+- **Work the waves out once a sample, not 81 times:** first `w` and the kind for all samples of the square, then the 9 by 9 rule over that field with rows of nine bits. That is some 26,000 samples and a few steps each; I reckon 2 to 4 ms of a helper's time a square, not timed.
+- It goes into the FOURTH byte of `both`. `paper` uses that byte, but only on squares of levels 0 to 3, which have no layers; so the two never meet. Say so beside it.
+- The card reads `texelFetch(uKind, ...).a` in place of the call. `px` there is `uStep * 0.9`, the same for all of a square. How calm it is by the eye's height (`calmAt`, `uCalm`) stays on the card as it is.
+- **What it wins:** the fall above; and `close` is translated in 18.6 s in place of 40.7 (14:08Z).
+- **Proof:** the skins of ten squares with the table against today's, to the bit but for single samples at a border; planted: the waves' seed one off.
+- The squares beyond METRE (`skin`) ask `calmPatch` too, without waves. I haven't timed those by themselves.
+Pages: `Temp/swift-ground/stalls.cjs`, `calm-stalls.cjs`.
