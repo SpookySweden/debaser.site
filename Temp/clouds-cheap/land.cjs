@@ -1,0 +1,4 @@
+// The land the views look at, grown once and kept (Temp/round-ground/out): node Temp/clouds-cheap/land.cjs [turns, degrees: 0]
+const fs = require('node:fs'), path = require('node:path'), W = require('../round-ground/world.cjs'), { need } = require('../round-ground/need.cjs'), V = require('./views.cjs');
+(async () => { const C = W.code(), q = W.river(), t = Date.now(), turns = (process.argv[2] ?? '0').split(',').map(Number), all = [];
+  for (const [name, [up, pitch]] of Object.entries(V.VIEWS).sort((a, b) => b[1][0] - a[1][0])) { all.push(...await need(C, turns.map((a) => V.eyeOf(C, q, up, pitch, a)))); console.log(name, new Set(all).size, 'squares', ((Date.now() - t) / 1000).toFixed(0), 's'); fs.writeFileSync(path.join(__dirname, 'out/squares.json'), JSON.stringify([...new Set(all)])); } W.rest(); })();
