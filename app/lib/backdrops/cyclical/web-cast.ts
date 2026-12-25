@@ -70,7 +70,7 @@ function cooled(net: Float32Array, w: number, h: number): void {
  * OVER A CLOTH THAT IS INKED ALREADY: a dot's light that isn't its own any more goes up the web's own ramp from what lies in its cell: violet on nothing, rose on violet, gold on rose; never a new hue.
  */
 export function joinedInked(pixels: Uint32Array, w: number, { at, ink, own, count, worth }: Dots, palette: Palette): void {
-  const ramp = ([0.55, 1, 1, 1] as const).map((by, i) => [0, 8, 16].map((c) => ((dye(palette, (['orchid', 'light-red', 'tangerine', 'daffodil'] as const)[i]) >>> c) & 255) * by));
+  const ramp = Float64Array.from(([0.55, 1, 1, 1] as const).flatMap((by, i) => [0, 8, 16].map((c) => ((dye(palette, (['orchid', 'light-red', 'tangerine', 'daffodil'] as const)[i]) >>> c) & 255) * by)));
   for (let i = 0; i < count; i += 1) {
     const rest = at[i * 4 + 2] * (1 - own[i]);
     if (rest <= 0.002) continue;
@@ -78,9 +78,11 @@ export function joinedInked(pixels: Uint32Array, w: number, { at, ink, own, coun
     const v = Math.min(0.8, JOINS.inked * worth * rest * (((its & 255) + ((its >>> 8) & 255) + ((its >>> 16) & 255)) / 765));
     const o = (at[i * 4 + 1] | 0) * w + (at[i * 4] | 0);
     const was = pixels[o];
-    const [r, g, b] = [was & 255, (was >>> 8) & 255, (was >>> 16) & 255];
-    const to = ramp[r < 90 ? 0 : r < 175 ? 1 : g < 120 ? 2 : 3];
-    pixels[o] = (0xff000000 | (Math.max(b, b + (to[2] - b) * v) << 16) | (Math.max(g, g + (to[1] - g) * v) << 8) | Math.max(r, r + (to[0] - r) * v)) >>> 0;
+    const r = was & 255;
+    const g = (was >>> 8) & 255;
+    const b = (was >>> 16) & 255;
+    const to = r < 90 ? 0 : r < 175 ? 3 : g < 120 ? 6 : 9;
+    pixels[o] = (0xff000000 | (Math.max(b, b + (ramp[to + 2] - b) * v) << 16) | (Math.max(g, g + (ramp[to + 1] - g) * v) << 8) | Math.max(r, r + (ramp[to] - r) * v)) >>> 0;
   }
 }
 /** How bright an ink is to the eye. */
@@ -495,14 +497,19 @@ export function newCaster(/** How much of what has changed in the scale of its i
   /** Those in the kernel, each put there once; its room is another's when it is gone. */
   let inkeds: { of: Uint32Array | null; at: number; cells: number }[] = [];
   let carriedLast: Carried | null = null;
-  function glide(pixels: Uint32Array, w: number, h: number, all: readonly Rest[], none: number, hurried?: boolean): boolean {
+  function glide(pixels: Uint32Array, w: number, h: number, given: readonly Rest[], none: number, hurried?: boolean): boolean {
     size(w, h);
+    // (Over one that hides all, what is hardly there yet is left out, and what is all but there is there: each costs as much as a whole one.)
+    const full = given.some(({ whole, much }) => whole && much >= 1);
+    const all = full ? given.filter(({ much }) => much >= HARDLY).map((rest) => (rest.much > 1 - HARDLY && rest.much < 1 ? { ...rest, much: 1 } : rest)) : given;
     // (Never where finer leaves are coming in: the one and the other by turns would flash.)
     const hurry = hurried === true && !all.some(({ other, much }) => other === true && much > 0 && much < 1);
     // (Never more than three. In a hurry one: the newest, if it is more there than not and hides all, else what it comes over; they are of the same cloth, and the next picture has both again.)
     const under = all.reduce((at, rest, i) => (rest.whole && rest.much >= 1 ? i : at), 0);
     const last = all.at(-1);
-    const rests = hurry && last !== undefined && last.whole && last.much >= 0.5 ? [{ ...last, much: 1 }] : hurry && all[under]?.whole === true ? [all[under]] : all.slice(Math.max(under, all.length - 3));
+    // (Of four the lowest is never the one left out, if it is there and hides all: the others don't reach the window's edge, and it would be black there at once.)
+    const covers = all[under]?.whole === true && all[under].much >= 1;
+    const rests = hurry && last !== undefined && last.whole && last.much >= 0.5 ? [{ ...last, much: 1 }] : hurry && all[under]?.whole === true ? [all[under]] : covers && all.length - under > 3 ? [all[under], ...all.slice(-2)] : all.slice(Math.max(under, all.length - 3));
     // (Nothing has moved by as much as a twentieth of a cell, and nothing has come: the same picture again.)
     const now = { w, h, none, rests: rests.map(({ ink, much, by: b }) => ({ ink, much, by: b })) };
     if (carriedLast !== null && carriedLast.none === none && carriedLast.w === w && carriedLast.h === h && carriedLast.rests.length === rests.length && now.rests.every((one, i) => sameAs(one, (carriedLast as Carried).rests[i], w, h))) {
@@ -528,9 +535,12 @@ export function newCaster(/** How much of what has changed in the scale of its i
       }
       new Float32Array(memory.buffer).set(by0, by / 4);
       its.carried(sized.pixels, w, h, its1.at, its1.at + cells * 4, w0, h0, by, much, none);
-      if (hurried !== undefined || i > 0 || rests.length < 2 || !whole || much < 1) continue;
+      if (hurried !== undefined || i > 0 || rests.length < 2 || much < 1) continue;
       const cells1 = new Uint32Array(memory.buffer, sized.pixels, w * h);
-      for (let q = 0; q < cells1.length; q += 1) if (cells1[q] === none) cells1[q] = black;
+      // (Where it covers a part of the window it is so in that part: else all that lies over it would be there at once as soon as one corner of it is in the window.)
+      if (whole) {
+        for (let q = 0; q < cells1.length; q += 1) if (cells1[q] === none) cells1[q] = black;
+      } else blackIn(cells1, w, h, by0, w0, h0, none, black);
       marked = true;
     }
     if (marked) {
@@ -549,6 +559,27 @@ export function newCaster(/** How much of what has changed in the scale of its i
     if (lies.bytes > 0) new Uint8Array(memory.buffer, lies.at, lies.bytes).fill(0);
   }
   return { kernel: true, anew, glide, hold, strands, paint, dots, carry };
+}
+/** So little of a picture isn't seen. */
+const HARDLY = 0.025;
+/** The black cells of a picture carried so, where it lies: all in the plane one looks at. (Along a row each of its four edges is passed once, so of a row only two ends are reckoned.) */
+function blackIn(cells: Uint32Array, w: number, h: number, by: readonly number[], w0: number, h0: number, none: number, black: number): void {
+  const [d0, d1, d2, r0, r1, r2, s0, s1, s2, right, down, ahead, f, size] = by;
+  const off = size - ahead;
+  const [most, high] = [w0 / 2 - 1, h0 / 2 - 1].map((v) => (v * size) / f);
+  // (Inside is where all four are above 0: `a` times the column, `b` times the row, and `c`.)
+  const edges = [[r0, r1, r2, right, most], [s0, s1, s2, down, high]].flatMap(([u, v, c, at, far]) => [1, -1].map((way) => [d0, d1, d2].map((d, q) => far * d - way * (at * d + off * [u, v, c][q]))));
+  for (let y = 0; y < h; y += 1) {
+    let from = 0;
+    let to = w;
+    for (const [a, b, c] of edges) {
+      const at = b * y + c;
+      if (a > 0) from = Math.max(from, Math.floor(-at / a) + 1);
+      else if (a < 0) to = Math.min(to, Math.ceil(-at / a));
+      else if (at <= 0) to = 0;
+    }
+    for (let q = y * w + from, end = y * w + to; q < end; q += 1) if (cells[q] === none) cells[q] = black;
+  }
 }
 type Carried = { w: number; h: number; none: number; rests: { ink: Uint32Array | undefined; much: number; by: readonly number[] }[] };
 /** Whether a picture is carried to the same cells as before, at the window's corners and in its middle. */
