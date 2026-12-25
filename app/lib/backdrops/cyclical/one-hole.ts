@@ -48,12 +48,12 @@ export const smallness = (r: number): number => soft((SMALL.none - r) / (SMALL.n
 /** How many of its stars go by their piece in a ring round a hole `r` cells half wide. */
 export const shareAt = (r: number): number => PIECES.share + (SMALL.share - PIECES.share) * smallness(r);
 /**
- * How many stars a ring has room for, counting those already gone: `cells` for its half width squared, seen from above, `all` at most, the first where dozens of rings are on the picture, the second near by (`near`, 0 to 1); by `strokes` fewer where each is a stroke, and `always` so many, or the small ones would have gaps (under three cells of half width fewer again: there is no more room).
+ * How many stars a ring has room for, counting those already gone: `cells` for its half width squared, seen from above, `all` at most, the first where dozens of rings are on the picture, the second near by (`near`, 0 to 1); by `strokes` fewer where each is a stroke, and `always` so many, or the small ones would have gaps.
  */
 export const FULL = { cells: [12, 24], all: [3000, 4400], strokes: 0.45, always: 100 };
 export function roomIn(r: number, plane: { ax: number; ay: number; bx: number; by: number }, near = 1): number {
   const across = r * roomAt(r);
-  return FULL.always * Math.min(1, r / SMALL.full) + Math.min(FULL.all[0] + (FULL.all[1] - FULL.all[0]) * near, (FULL.cells[0] + (FULL.cells[1] - FULL.cells[0]) * near) * across * across * Math.abs(plane.ax * plane.by - plane.ay * plane.bx)) * (1 - FULL.strokes * smallness(r));
+  return FULL.always + Math.min(FULL.all[0] + (FULL.all[1] - FULL.all[0]) * near, (FULL.cells[0] + (FULL.cells[1] - FULL.cells[0]) * near) * across * across * Math.abs(plane.ax * plane.by - plane.ay * plane.bx)) * (1 - FULL.strokes * smallness(r));
 }
 /** How many stars a galaxy has, against the mean. */
 export function weightOf(id: number): number {
@@ -570,13 +570,38 @@ export function thrown(hole: Hole, meal: Meal, q: number, from: number, now: num
 
 const BLACK = pixel(0, 0, 0);
 const luma = (p: number): number => 3 * (p & 255) + 6 * ((p >>> 8) & 255) + ((p >>> 16) & 255);
+const BEST = new Map<number, number>();
+/** Of the dots in `DOTS` only what is seen of them is left: the brightest in each cell, of those behind their hole and of those before it. */
+export function onlySeen(ground: number): void {
+  BEST.clear();
+  let n = 0;
+  for (let k = 0; k < DOTS.n; k += 1) {
+    const [x, y, z] = [Math.floor(DOTS.x[k]), Math.floor(DOTS.y[k]), DOTS.z[k]];
+    const ink = mix(ground, DOTS.ink[k], DOTS.light[k]);
+    const cell = ((x + 8192) * 16384 + y + 8192) * 2 + (z >= 0 ? 1 : 0);
+    let at = BEST.get(cell);
+    if (at === undefined) {
+      at = n;
+      n += 1;
+      BEST.set(cell, at);
+    } else if (luma(ink) <= luma(DOTS.ink[at])) continue;
+    // (Never past the one that is being read: there are no more of them than were read.)
+    DOTS.x[at] = x + 0.5;
+    DOTS.y[at] = y + 0.5;
+    DOTS.z[at] = z;
+    DOTS.light[at] = 1;
+    DOTS.ink[at] = ink;
+    DOTS.who[at] = DOTS.who[k];
+  }
+  DOTS.n = n;
+}
 /** Lays the dots kept in `DOTS` that are behind their hole (`front` false) or before it; the brighter of two in one cell is seen. `size`: cells across a dot; `mx`, `my`: moved by so many cells; `seen` gets every ink laid. */
 export function layDots(pixels: Uint32Array, w: number, h: number, ground: number, front: boolean, size = 1, mx = 0, my = 0, seen?: Set<number>): void {
   for (let n = 0; n < DOTS.n; n += 1) {
     if (DOTS.z[n] >= 0 !== front) continue;
     const [x0, y0] = [Math.floor(DOTS.x[n] + mx), Math.floor(DOTS.y[n] + my)];
     if (x0 <= -size || y0 <= -size || x0 >= w || y0 >= h) continue;
-    const ink = mix(ground, DOTS.ink[n], DOTS.light[n]);
+    const ink = DOTS.light[n] >= 1 ? DOTS.ink[n] : mix(ground, DOTS.ink[n], DOTS.light[n]);
     seen?.add(ink);
     for (let e = 0; e < size * size; e += 1) {
       const [x, y] = [x0 + (e % size), y0 + Math.floor(e / size)];

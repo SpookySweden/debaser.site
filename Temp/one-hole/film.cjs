@@ -1,7 +1,7 @@
 /*
  * ONE HOLE, filmed by the site's own engine, as it runs (every step taken, every picture drawn), without it on the left and with it on the
  * right, at a cycle's real pace. In parts side by side, then joined.
- *   node Temp/one-hole/film.cjs out.mp4 [--live: the map before the turn, today's ending off] [--n 456] [--from 34 --to 52] [--minutes 10] [--fps 15] [--parts 4] [--view whole|rest|<zoom> --x 0.5 --y 0.25] [--only: this one alone, large]
+ *   node Temp/one-hole/film.cjs out.mp4 [--live: the map before the turn, today's ending off] [--n 456] [--from 34 --to 52] [--minutes 10] [--fps 15] [--parts 4] [--view whole|rest|<zoom> --x 0.5 --y 0.25] [--only: this one alone, large] [--plain: no clock, and TODAY and NEW the only words] (--parts 1: in one run; the parts' joints show as small steps, for a map goes by what was drawn before)
  */
 'use strict';
 const fs = require('node:fs');
@@ -87,9 +87,10 @@ const child = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-p
     frame.fill(12);
     const m = FROM + ((k / FPS) * 60) / (MIN * 60);
     const s = Math.floor(m * 60);
-    words(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, 12, 10, 5);
-    if (!ONLY) words(process.argv.includes('--live') ? 'AS IT IS TODAY' : 'WITHOUT', 160, 12, 4);
-    words('ONE HOLE', (ONLY ? 0 : CW * BY + GAP) + 160, 12, 4);
+    const plain = process.argv.includes('--plain');
+    if (!plain) words(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, 12, 10, 5);
+    if (!ONLY) words(plain ? 'TODAY' : process.argv.includes('--live') ? 'AS IT IS TODAY' : 'WITHOUT', plain ? 12 : 160, 12, 4);
+    words(plain ? 'NEW' : 'ONE HOLE', (ONLY ? 0 : CW * BY + GAP) + (plain ? 12 : 160), 12, 4);
     sides.forEach(({ go, px, GROUND }, n) => {
       go(k);
       const x0 = n * (CW * BY + GAP);

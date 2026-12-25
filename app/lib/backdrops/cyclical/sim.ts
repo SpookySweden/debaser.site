@@ -814,7 +814,8 @@ function holesAsk(state: CyclicalState, view: View, low: View, w: number, h: num
     cell: (x, y) => ({ x: x * low.s - low.ox, y: y * low.s - low.oy }),
     disc: (mass, grown) => discOf(mass, size, h) * grown, grown: (k) => grownOf(cycle, rails.f, k),
     ink: (i) => inkOf(state, i, null, 0, dwarfs), size: (i) => (traits.length > i ? smudgeRadius(view.z, traits[i]) * longOf(view.z) * 0.7 : 0.6), one: (i) => flags !== null && flags[i] !== 0 && oneWith(state, i) !== i,
-    ws: low.free ? low.ws : 0, hs: low.free ? low.hs : 0, near: view.z >= ZOOM.smudgeFrom,
+    // (Shown once but filling the picture, the map still has its holes at either border: every copy that shows is drawn, so none leaves at one side to come in at the other.)
+    ...(low.free || (low.s * W >= w && low.s * H >= h) ? { ws: low.s * W, hs: low.s * H } : { ws: 0, hs: 0 }), near: view.z >= ZOOM.smudgeFrom,
   };
 }
 const holeDisc = (cycle: Cycle & HolePlaces, rails: SeenRails, k: number, s: number, h = 0): number => (rails.flat === true ? darkDisc(cycle, rails, k, rails.holeMass[k], s, h) : discOf(rails.holeMass[k], s, h) * grownOf(cycle, rails.f, k));

@@ -160,3 +160,39 @@ Check: while a hole is going in, no run of more than 30 rows on the picture wher
 
 Then the table of point 5 of the carry-on (you write that the live map costs no more than today's: show it, all three windows), the checks, and `ONE HOLE READY`.
 **One question to answer in the report:** can `ONE_HOLE.on` go on by itself, with today's ending (`MASS.on` off)? If the ending looks right that way too, the new holes needn't wait for the new ending. Stills at 38:00, 44:00, 47:00 and 50:00 will do.
+
+## After the films: PART THEM. The new holes first, by themselves; the new ending after
+This is no longer a question but the order: the holes go on with today's ending as soon as they are right, the new ending follows. It changes what comes first.
+
+**Two switches, four states.** Each must be right by itself:
+| `ONE_HOLE.on` | `MASS.on` | What it is | What proves it |
+|---|---|---|---|
+| off | off | as today | main, cell for cell |
+| **on** | **off** | **the first landing** | a check of its own, below |
+| off | on | never goes live, but nothing may break | the same cells as `claude/ending-swift` in that state |
+| on | on | the second landing | your checks as they are |
+
+**The first landing, what is new in it:** from 36:00 to 51:00 the new holes meet TODAY's ending. There the dark spreads from the map's heaviest hole, has no drawn edge, and a hole it reaches fades with its ring (`JOINED` in `rim-look.ts`). So look at these, and prove them:
+- A hole that the dark reaches must not pop: disc, ring and bent light go together, over at least a second at real pace. The heaviest goes last.
+- What today's ending takes by its edge and not by a hole is no meal: it feeds no ring.
+- Your steps check from 36:00 to 51:00 in this state too, with its own planted fault.
+- The rings' helper thread sets `ONE_HOLE.on` for itself: with `MASS.on` off it must either draw today's ending right or not be asked.
+- Pointing at a hole, going to one and into one, THE BLOCK and the other ways of seeing (WEIGHT, HEAT, GASES): one look each. THE BLOCK keeps today's dark here.
+- The opening after it is main's, cell for cell, from where no hole is left.
+
+**Which points belong to which:** to the first landing 3 and 4 above, the cost of the live map and of today's ending with the new holes, and point 1 as far as it shows there. To the second 1, 2 and 5, and the cost of the new ending. 2 only comes sooner if today's map does it too.
+
+**The order now:**
+1. Point 4, then 3. Then the state on / off with the list above.
+2. **A film of ten seconds:** the map at rest, 31:00 to 32:00 at real pace, today at the left and new at the right, in one run and not in parts. This one is for the owner once it is right, so take care over it: no words on it but TODAY and NEW. Beside it one of today's ending with the new holes, 44:00 to 51:00, for us.
+3. The table: live map at rest (33:00), near a hole (32:00) and today's ending (44:00, 47:00, 49:00), old holes against new by turns, 384 x 216, 480 x 258 and **600 x 323**, DETAIL HIGH, a cycle of 10 minutes, with helper threads and without. Say which commit and which line of command, for it will be timed again in the owner's own window.
+4. The checks, the report, last commit: **`HOLES READY`**, both switches still off.
+5. Only then the ending: 1, 2, 5, its film in the whole view 46:00 to 51:00, its table, `ONE HOLE READY`.
+
+## 17:25Z, 25 December: the films anew (6fb31ddd5), counted again. Four points are done, the fifth isn't yours
+- **The ring close to the disc:** right, on the bench, near a hole and at rest. **The ruled edge:** round now, at 49:36 and after. **The name:** gone.
+- **The bent light at 49:02** now lets go over some 0.6 seconds instead of 0.2, while the hole itself slides into the dark. It no longer pops. Leave it.
+- **The small steps at 31:30, 32:00, 32:15 and 32:30:** today's side of your film has them as well (the 32:30 one plainly), so they come from the film being made in parts, and from something in today's map that goes by what was drawn before. Not yours, drop it. But that is why the film for the owner must be made **in one run**.
+- **The new holes with today's ending** (`by-itself.png`): right in all four stills. I counted at 47:00: the two bright ones really swallow much, the dim one little.
+
+**What is left for `HOLES READY`** (see "PART THEM" above, which came after your push): the steps from 36:00 to 51:00 with `MASS.on` off; the ten-second film in one run; the table; the one look each at pointing, going in, THE BLOCK and the other ways of seeing. Nothing about the look of the holes is open any more: please don't change it again.
