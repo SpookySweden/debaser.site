@@ -1,5 +1,9 @@
 # The journey: feedback
 
+## 21:12Z: the cut at 1:08.4 and the leap at 1:24.9 come from the land's key: ride the next one to THE WORLD OF THE HOUR
+With `land=soft` the page puts a prepared world in another galaxy's place, and sets the camera over it. No mend: that way in goes. **For the next ride:** `claude/land-for-all` with `LAND_FOR_ALL.on` true and no key; the files of a made universe in a local folder (`Temp/land-for-all/hour.cjs <n>`, `drive.cjs` shows how the page is given them, `film.cjs` a flight); the page's clock in universe `n`, between the entry's `from` and `until`, early enough that the sun still shines when you stand on the bank. Your last galaxy is the entry's (`patch`), your last world its `system` and `planet`.
+**One thing only your ride can show:** the way from that galaxy to its system and on to the ball without a cut; that lane's own film leaves those pictures out.
+
 ## 25 December, 21:10Z: ride 4 whole, and its film: seen. Just what was asked for
 - **The way out: your marks stand** (10 as it shall be, 27 nearly, 7 not yet, 6 black of 50). It isn't in the number, which counts the way in; it is in the list of what is to be cured.
 - **The film showed what no still did:** the two swaps at 0:26.8, and the ball turning at 1:24.9. From now on a film belongs to every ride.

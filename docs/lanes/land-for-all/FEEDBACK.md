@@ -1,6 +1,12 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 21:12Z: the journey ends at your world, so one claim more: NO LEAP
+The key's way had two leaps (the state changed in one picture; the camera set over the landing), and they are the last ones between the web and the grass. Yours has neither, as far as your film shows. Hold it by number:
+- **NO LEAP:** from the galaxy to the bank, picture by picture: the way the eye looks, what lies under it and the sky behind the ball turn by no more than one's own hand and the world's turning give, and never by over 2 degrees in a sixtieth of a second; the galaxy, the system and the body stay the same. Fault to plant: the camera set over the landing, as `overLanding` in `fly-the-land-on.ts` does it.
+- **The film without the cut at 5.4 s** (point 6 of 20:25Z) is now asked by two: the galaxy, its system, its world, in one flight.
+- Seen besides: from 8 to 9 s the ball grows by the wheel's notches, fast, then still, then fast. If the page glides between two notches, let the film turn the wheel as evenly as a hand does.
+
 ## 25 December, 21:02Z: the ruled edge: your cause goes further than mine; both cures belong together. And three words on 302731021
 **The edge.** HOURS.md has it right: the share of needle glides over 3 km (0.38 to 0.95), and `cover`'s bit 128 turns at one half, so the dark begins at once. My entry of 20:25Z named only why the share runs along a slope's foot at all (the zone's yes or no). So:
 1. **The bit follows the share: as many samples needle as the share says,** by a dice of the PLACE, in patches of some 250 m and 1 km (never sample by sample: that would be freckles), so the border is a belt some kilometres broad in which stands of dark wood lie among light. The same dice at every level, or the belt changes as one falls. Do it yourselves in `record-made.ts` (138, 314, 368) and tell the keeper; the hours need it first.
