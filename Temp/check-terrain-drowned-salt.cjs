@@ -29,7 +29,7 @@ const CARD = path.join(SF, '..', 'cyclical', 'edit-model.ts');
 const at = (f) => (f === 'edit-model.ts' ? CARD : path.join(SF, f));
 const PLANTS = [
   { n: 1, red: 'WHICH', file: 'terrain/drowned.ts', from: 'export const OLD = 0.6;', to: 'export const OLD = 0.5;' },
-  { n: 2, red: 'WHICH', file: 'true-colour.ts', from: 'hueAge({ key: `${UNIVERSE_SEED}:${body.id}`, age: 0.5 })', to: '0.5' },
+  { n: 2, red: 'WHICH', file: 'true-colour.ts', from: 'return worldBasics(body, sys.suns[0]).kind;', to: 'return worldBasics(body, sys.suns[0], undefined, 0.500001).kind;' },
   { n: 3, red: 'OTHERS', file: 'terrain/planet.ts', from: "const drowned = w.kind === 'drowned';", to: "const drowned = w.kind === 'drowned' || w.kind === 'ocean';" },
   { n: 4, red: 'LAND', file: 'terrain/drowned.ts', from: 'const FLOOR_TOP = -0.13;', to: 'const FLOOR_TOP = 0.13;' },
   { n: 5, red: 'LAND', file: 'terrain/biome.ts', from: '  drowned: [20, 28],\n', to: '' },
@@ -41,7 +41,7 @@ const PLANTS = [
   { n: 11, red: 'FAR', file: 'true-colour.ts', from: 'salt: [[[BIOME.SALT, 1]]]', to: 'salt: [[[BIOME.JUNGLE, 1]]]' },
   { n: 12, red: 'THREE', file: 'terrain/hue.ts', from: "if (w.kind === 'salt') look = 'not';", to: '' },
   { n: 13, red: 'WORDS', file: 'edit-model.ts', from: "drowned: 'DROWNED WORLD', salt: 'SALT WORLD', ", to: '' },
-  { n: 14, red: 'WORDS', file: 'edit-model.ts', from: 'worldBasics({ id: b.id, kind, air: b.air, starDistance, locked }', to: 'worldBasics({ id: b.id, kind, air: 0.008, starDistance, locked }' },
+  { n: 14, red: 'WORDS', file: 'edit-model.ts', from: 'worldBasics({ id: b.id, kind, radius: b.r, air: b.air, spin: b.spin, axis: b.axis, starDistance, locked }', to: 'worldBasics({ id: b.id, kind, air: 0.008, starDistance, locked }' },
   { n: 15, red: 'SAME', file: 'terrain/finish.ts', from: "w.kind === 'drowned' || w.kind === 'shattered' ? 0 :", to: "w.kind === 'shattered' ? 0 :" },
   { n: 16, red: 'SAME', file: 'terrain/finish.ts', from: "w.kind === 'salt' ? 0 : 1;", to: '1;' },
   { n: 17, red: 'STEPS', file: 'terrain/salt.ts', from: 'const SEEN = 1.7;', to: 'const SEEN = 0;' },

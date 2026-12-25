@@ -1096,7 +1096,7 @@ export function groundOf(b: EditBody): WorldKind | undefined {
   const kind = GROUND_FROM[b.type];
   if (b.soil === undefined || kind === undefined) return undefined;
   const { starDistance, heat, locked } = b.soil;
-  return worldBasics({ id: b.id, kind, air: b.air, starDistance, locked }, { heat }).kind;
+  return worldBasics({ id: b.id, kind, radius: b.r, air: b.air, spin: b.spin, axis: b.axis, starDistance, locked }, { heat }).kind;
 }
 /** The card's words for a ground. */
 const GROUND_WORDS: Partial<Record<WorldKind, string>> = { temperate: 'TEMPERATE WORLD', ocean: 'OCEAN WORLD', desert: 'DESERT WORLD', ice: 'ICE WORLD', volcanic: 'VOLCANIC WORLD', metal: 'METAL WORLD', airless: 'AIRLESS WORLD', drowned: 'DROWNED WORLD', salt: 'SALT WORLD', shattered: 'SHATTERED WORLD', eye: 'EYE WORLD' };

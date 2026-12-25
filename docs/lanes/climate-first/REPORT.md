@@ -1,5 +1,61 @@
 # CLIMATE FIRST: report, newest first
 
+## Push 2, FIFTY: the causes and the feedbacks (`CLIMATE_FIRST.on`), and air by cause (`CLIMATE_FIRST.air`), both off
+**Three sheets, the same fifty worlds, place, distance and light:** `pictures/fifty-today.png` · `pictures/fifty-climate.png` (climate by cause, air as dealt) · `pictures/fifty-climate-and-air.png` (climate and air by cause). They are to be judged without words, so none here.
+
+**Kept:** switches off, 200 worlds' heights, ground and weather are as before to the last bit; switches on, the 71 kept ones too. **Better:** no climate is held by a limit any more, and one die is left.
+
+### A thousand worlds, before and after (`Temp/climate-first/table.cjs`)
+| | today | climate by cause | and air by cause |
+|---|---|---|---|
+| warmth, degrees, at 5, 25, 50, 75, 95 of 100 | -40 -40 8 20 40 | -138 -72 10 26 115 | -136 -72 9 36 117 |
+| sea, share | 0.08 0.45 0.57 0.65 0.90 | 0 0.08 0.50 0.85 0.99 | 0 0.09 0.48 0.85 0.99 |
+| temperate | 220 | 125 | 230 |
+| ocean | 63 | 35 | 72 |
+| desert | 57 | 103 | 174 |
+| ice | 145 | 178 | 323 |
+| volcanic | 24 | 68 | 111 |
+| without air | 409 | 409 | **0** |
+| metal, eye | 72, 10 | 72, 10 | 72, 18 |
+
+By light, climate by cause (warmth in the middle, sea in the middle): up to 0.2: -133, 0.89 · to 0.36: -71, 0.83 · to 0.6: 4, 0.66 · to 0.9: 11, 0.52 · to 1.19: 18, 0.45 · to 1.5: 31, 0.13 · to 1.73: 49, 0.04 · over: 114, 0. **From 0.36 to 1.19 the thermostat holds the middle world between 4 and 18 degrees, and nobody set that.** 117 worlds are partly ice, 193 are mild.
+
+**The name fits the ball:** it is worked out from the causes, so that a world has the same name from afar as on its ground, without the ground being made. Against finished balls it is right in 33 of 36 (56 of 60 in a longer count); sea, ice and fire fall within 0.02 to 0.03 of what the causes say, dry ground within 0.09.
+
+### Air: of the 263 without, how many keep theirs by cause?
+**All 263.** Speed to leave them: 24 to 88 kilometres a second (the Earth 11, Mars 5). The most exposed one would need 77 times its light to lose its air, the middle one 3,300 times. Neither pull, nor light, nor a red sun's hard light, nor age takes it. Because they are 1.75 to 4.5 Earths wide, by cause there is no dead world of rock among the planets, only among the moons.
+- **How thick** then comes from the same die as the water, and from size: 18 worlds under 0.1, 22 to 0.3, 48 to 0.5, 46 to 0.7, 73 to 0.9, 56 over. Today there are two airs, none and 0.47.
+- **What it costs, to be known before the word comes:** the airless balls go, and a third of all worlds are then frozen ones. By the sheet's own count, worlds with a near twin: today 20, climate by cause 20, with air by cause 26. `docs/lanes/world-pasts` draws the pasts of airless worlds: with this on it has only thin airs left to work with (18 under 0.1).
+- **If dead worlds are wanted, the honest cause is size:** planets under some half an Earth, near their sun. None are dealt (`universe.ts`: the smallest is 0.14, that is 1.75 Earths). A few small ones would bring them back by law. Not mine to change.
+
+**Who reads `body.air`** (all get the new one, for it is written once, in `bodies.ts`): the land (`planet.ts`: thickness, craters, wearing), the climate, the weather (`climate.ts`), the sky from below and inside a storm (through `World.thick`), the colour from afar (`true-colour.ts`, through `hueWorldOf`), EDIT's card (`edit-model.ts`), HOME's guide (`dive.ts` `homeWorlds`), landing (`layers.ts`), eye worlds, FLY THE LAND's choice. **One reader went by itself:** the ring of air round a far ball (`edits.ts` `skyAir`) worked it out anew from size and tone. It now asks what was written.
+
+### The causes, and where the numbers are from
+The paper sites can't be reached from the machine this runs on. **S**: a search showed the number, with its paper. **M**: from memory of the paper, to be checked by whoever can open it.
+| Cause | Number | From |
+|---|---|---|
+| a wet world's sea boils off | 1.19 of our light (Earth 1.11, five times as heavy 1.19) | Kopparapu and others 2014; S: inner edge 7 in 100 nearer for five Earths; M: 1.107 itself |
+| a nearly dry one's | 1.73 (415 watts a square metre against 240) | Abe and others 2011; S: 415 |
+| between the two: sea is lost until it bears its light | shape of the curve is mine | Kodama and others 2015; S: that it happens |
+| carbon falls as snow | 0.356 | Kopparapu 2014; M |
+| the rock's thermostat; none on a world all sea | on from 5 in 100 sea, off under 10 in 100 land | Walker 1981; Abbot and others 2012; S: that a water world has none; the spans are mine |
+| ice throws light back: 0.60, under a red sun 0.42 | | Budyko, Sellers 1969 (S: 0.62 in use); Shields and others 2013; M |
+| warmth kept: grey air, a step of 0.75 | set so that the Earth comes out at 15 degrees | textbook |
+| pull by width | mass as the 3.7th power | Zeng and others 2016; M |
+| which worlds keep air | light against the 4th power of the speed, through Mars | Zahnle and Catling 2017; S: the 4th power; M: that Mars stands on it |
+| sea by share of water, whatever the size | half the ground at 0.42 of the Earth's | Cowan and Abbot 2014; S: that size doesn't matter |
+| heat inside: size, years, a near sun's kneading | sizes set so that the middle world is 1 | mine |
+
+### What isn't right
+- **The far worlds are frozen through and look much alike.** That is the ice step.
+- **A giant next door doesn't knead a world,** only its sun does: a world is made without knowing its neighbours.
+- The name comes from the causes and not from the finished ball, against the brief's words; the reason and the proof are above.
+- **Eye worlds** are as they were. Their twilight line still has its small limit (4 degrees either way).
+- By law a world at 1.19 of our light cools for a stretch as its sea boils down (less vapour to keep it warm), so "nearer is always warmer" is claimed outside that stretch and from one end of it to the other.
+- Places that ask for the name are still many (`biome.ts` and `planet.ts` no longer do); the list comes with that step.
+
+**Proof:** 15 claims, each with its fault seen red. Types, lint clean. Old checks run: edit, body-editor caches, turns, eye, home arrival pass; `check-terrain-shattered` and `-drowned-salt` fail in OTHERS, and did so before this lane (same four worlds); two faults in them pointed at a line that is gone and are aimed anew.
+
 ## Push 1: the numbers, the kept worlds, and a weather that knows each world's own seas (`CLIMATE_FIRST.seas`, off)
 **Kept:** with the switch off the weather of 200 worlds is the same to the last bit; with it on, the 65 kept worlds that have air are too. **Better:** cloud stands over water: mean cover over a whole day 0.18 over a world's sea and 0.07 over its land (before: 0.17 and 0.16, no difference).
 

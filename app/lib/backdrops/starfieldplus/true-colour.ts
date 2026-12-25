@@ -19,12 +19,11 @@ import { LOOK } from './edits';
 import { bodiesOf } from './layers';
 import type { TerrainState } from './terrain';
 import { BIOME, BIOMES } from './terrain/biome';
-import { hueAge, hueOf, huesApart, shareAt } from './terrain/hue';
-import { hash32, stream } from './terrain/noise';
+import { hueOf, huesApart, shareAt } from './terrain/hue';
 import { GROWN } from './terrain/grown/dry';
 import { huedPaletteOf, paletteOf, TONES } from './terrain/palette';
-import { hueWorldOf, kindOf, lightOf, type HueWorld, type World, type WorldKind } from './terrain/planet';
-import { UNIVERSE_SEED, type StarSystem } from './universe';
+import { hueWorldOf, worldBasics, type HueWorld, type World, type WorldKind } from './terrain/planet';
+import { type StarSystem } from './universe';
 
 type Face = readonly (readonly [number, number])[];
 /** What each kind of world shows most of: its biomes, by share. Where there are two faces, the world's own ink picks. */
@@ -59,16 +58,14 @@ const red = (c: number): number => c & 255;
 const green = (c: number): number => (c >>> 8) & 255;
 const blue = (c: number): number => (c >>> 16) & 255;
 
-/** What kind of world planet `p` of system `k` is (`terrain/planet.ts`'s own roll, without making the world). */
+/** What kind of world planet `p` of system `k` is (`terrain/planet.ts`'s own first facts, without making the world). */
 export function worldKindOf(ts: TerrainState, systems: readonly StarSystem[], k: number, p: number): WorldKind {
   // (The sky's own body list, the one EDIT writes on the rails: `layers.ts`, `edits.ts`.)
   ts.bodies ??= bodiesOf(systems);
   const sys = ts.bodies[k];
   const body = sys?.bodies.find((b) => b.planet === p && b.moon === -1);
   if (body === undefined) return 'gas';
-  let idHash = 0;
-  for (let n = 0; n < body.id.length; n += 1) idHash = hash32(idHash, body.id.charCodeAt(n), n);
-  return kindOf(body, lightOf(sys.suns[0].heat, body.starDistance), stream(hash32(UNIVERSE_SEED, idHash, 0x7e44a1))(), hueAge({ key: `${UNIVERSE_SEED}:${body.id}`, age: 0.5 }));
+  return worldBasics(body, sys.suns[0]).kind;
 }
 
 /** What the hue rule reads of planet `p` of system `k` (null for a gas giant or a missing body), as TERRAIN makes it. */

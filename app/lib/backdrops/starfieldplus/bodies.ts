@@ -10,6 +10,8 @@
  * exactly as they were. Where the sky already draws something (a planet's size, ring, air, axis), the data says the same.
  */
 import { airOf } from './closeup';
+import { AIR_HIGH, CLIMATE_FIRST, airByCause, givenOf, lightAt, ownAir } from './terrain/climate-first';
+import { isKept } from './terrain/kept';
 import { oddTurn, turnSeed } from './turns';
 import { orbitOf, seeded, tipped, UNIVERSE_SEED, type Orbit, type StarSystem } from './universe';
 
@@ -148,6 +150,11 @@ export function makeBodies(systems: readonly StarSystem[], seed = BODY_SEED): Sy
         const from = sys.from ?? k;
         const turned = oddTurn(turnSeed(from, at), turnSeed(from, at, 1), body.spin, body.axis, !gas, at < madeOf(sys) / 3, planet.n);
         Object.assign(body, { spin: turned.spin, axis: turned.axis }, turned.kind === 'locked' ? { locked: true } : {});
+      }
+      // (CLIMATE FIRST, its air by cause: written once, here, and read by all: the land, the weather, the sky round it, the card.)
+      if (CLIMATE_FIRST.air && odd === null && !gas && !isKept(`${UNIVERSE_SEED}:${body.id}`)) {
+        body.air = AIR_HIGH * airByCause({ radius: body.radius, light: lightAt(sys.heat, planet.a), sunHeat: sys.heat, given: givenOf(body.id, UNIVERSE_SEED) });
+        ownAir.set(planet, body.air);
       }
       bodies.push(body);
       for (const [m, moon] of planet.moons.entries()) {

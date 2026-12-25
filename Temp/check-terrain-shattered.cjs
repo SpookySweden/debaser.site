@@ -34,7 +34,7 @@ const CARD = path.join(SF, '..', 'cyclical', 'edit-model.ts');
 const at = (f) => (f === 'edit-model.ts' ? CARD : path.join(SF, f));
 const PLANTS = [
   { n: 1, red: 'WHICH', file: 'terrain/shattered.ts', from: 'if (age >= SHATTER.age || light < SHATTER.light) return false;', to: 'if (age >= SHATTER.age) return false;' },
-  { n: 2, red: 'WHICH', file: 'true-colour.ts', from: 'age: 0.5 }));', to: 'age: 0.6 }));' },
+  { n: 2, red: 'WHICH', file: 'true-colour.ts', from: 'return worldBasics(body, sys.suns[0]).kind;', to: 'return worldBasics(body, sys.suns[0], undefined, 0.6).kind;' },
   { n: 3, red: 'OTHERS', file: 'terrain/planet.ts', from: "  const torn = w.kind === 'shattered';\n  if (torn) {\n    for", to: "  const torn = w.kind === 'shattered' || w.kind === 'temperate';\n  if (torn) {\n    for" },
   { n: 4, red: 'TILT', file: 'terrain/shattered.ts', from: 'const k = (LEAN_LEAST + LEAN_MORE * roll(n, 5))', to: 'const k = 0 * (LEAN_LEAST + LEAN_MORE * roll(n, 5))' },
   { n: 5, red: 'TILT', file: 'terrain/shattered.ts', from: 'const SIZES = 0.18;', to: 'const SIZES = 0;' },
@@ -49,7 +49,7 @@ const PLANTS = [
   { n: 14, red: 'SAME', file: 'terrain/planet.ts', from: 'const edge = d1 - d2;', to: 'const edge = d1 - d2; if (torn && fp > 0.005) height += 0.12;' },
   { n: 15, red: 'AFAR', file: 'true-colour.ts', from: 'shattered: [[[BIOME.BASALT, 1]]]', to: 'shattered: [[[BIOME.DEEP, 1]]]' },
   { n: 16, red: 'WORDS', file: 'edit-model.ts', from: "shattered: 'SHATTERED WORLD', ", to: '' },
-  { n: 17, red: 'WORDS', file: 'edit-model.ts', from: 'worldBasics({ id: b.id, kind, air: b.air, starDistance, locked }', to: 'worldBasics({ id: b.id, kind, air: b.air || 0.008, starDistance, locked }' },
+  { n: 17, red: 'WORDS', file: 'edit-model.ts', from: 'worldBasics({ id: b.id, kind, radius: b.r, air: b.air, spin: b.spin, axis: b.axis, starDistance, locked }', to: 'worldBasics({ id: b.id, kind, air: b.air || 0.008, starDistance, locked }' },
   { n: 18, red: 'TORN', file: 'terrain/shattered.ts', from: 'if (least > most) [most, a] = [least, angle];', to: 'a = Math.PI * 2 * n * 0.277;' },
   { n: 20, red: 'WHITE', file: 'terrain/biome.ts', from: 'BIOME.ROCK : BIOME.BASALT;\n  }', to: 'BIOME.SNOW : BIOME.BASALT;\n  }' },
   { n: 21, red: 'QUIET', file: 'terrain/palette.ts', from: 'shade(mix(a[k], b[k], 0.3), YOUNG_ROCK)', to: 'b[k]' },
