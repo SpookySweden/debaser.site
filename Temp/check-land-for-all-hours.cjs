@@ -14,13 +14,15 @@ const say = (ok, what) => { if (!ok) red += 1; console.log(ok ? 'ok  ' : 'FAIL',
 const { terrainWorld, makeTerrainState } = K.of('starfieldplus/terrain/globe'), { makeWorld, worldBasics } = K.of('starfieldplus/terrain/planet');
 /** Everything a World is, as text: arrays by their numbers. */
 const print = (w) => JSON.stringify(w, (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v instanceof Map ? [...v] : typeof v === 'function' ? String(v).length : v));
+/** One World and another, number by number. (Two versions of Node differ in the last digit of a sine: one radius in eight came back from GitHub's computers so. As much as the page allows, `land-for-all-on.ts` `like`, a thousand times less.) */
+const alike = (a, b) => (typeof a === 'number' && typeof b === 'number' ? Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(a), Math.abs(b)) : typeof a !== 'object' || a === null || typeof b !== 'object' || b === null ? a === b : Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((k) => alike(a[k], b[k]))), same = (a, b) => alike(JSON.parse(print(a)), JSON.parse(print(b)));
 /** What is wrong with an entry in the universe `n`: '' if nothing is. */
 function wrong(e, n, whole = true) {
   for (const detail of K.DETAILS) {
     const g = K.galaxyAt(n, e.patch, detail); if (g === null) return `${detail}: no dot in patch ${e.patch}`; if (g.seed !== e.galaxy) return `${detail}: another galaxy`;
     if (e.system >= K.shownOf(g)) return `${detail}: system ${e.system} isn't shown`; const s = K.of('starfieldplus/layers').bodiesOf(g.its.systems)[e.system], b = s?.bodies.find((v) => v.planet === e.planet && v.moon === -1); if (!b) return `${detail}: no such planet`;
     const w = worldBasics(b, s.suns[0]); if (w.seed !== e.id || w.kind !== e.kind) return `${detail}: another body (${w.kind})`; if (!whole || detail !== 'high') continue;
-    const made = makeWorld(e.made.body, e.made.sun, e.made.seed, e.made.age), page = terrainWorld(Object.assign(makeTerrainState(), { whole: true }), g.its.systems, e.system, e.planet); if (made.seed !== e.id) return 'the entry makes another world'; if (print(made) !== print(page)) return 'its World is not the page\'s';
+    const made = makeWorld(e.made.body, e.made.sun, e.made.seed, e.made.age), page = terrainWorld(Object.assign(makeTerrainState(), { whole: true }), g.its.systems, e.system, e.planet); if (made.seed !== e.id) return 'the entry makes another world'; if (!same(made, page)) return 'its World is not the page\'s';
   }
   return '';
 }
@@ -31,6 +33,9 @@ if (!process.argv.includes('--landings')) { // body
   const known = list.size; for (let n = K.Y.cycleAt(Date.now(), 60).n; list.size < 48; n += 1) { if (list.has(`60/${n}`)) continue; const g = K.galaxiesOf(n, 1 + (n % 7)).at(-1), w = K.worldsOf(g, false), one = w[(n * 7919) % w.length]; list.set(`60/${n}`, { n, patch: g.patch, galaxy: g.seed, system: one.system, planet: one.planet, id: one.seed, kind: one.kind, made: K.madeOf(one) }); }
   const all = [...list.values()].slice(0, 48), bad = all.map((e) => [e.n, wrong(e, e.n)]).filter(([, w]) => w); say(bad.length === 0, `the body in the entry is the body in the sky, ${all.length - bad.length} of ${all.length} (${Math.min(known, 48)} chosen or made ones among them) ${bad.slice(0, 3).join(' | ')}`);
   const late = all.map((e) => wrong(e, e.n + 1, false)).filter(Boolean).length; say(late === all.length, `planted, one hour later: seen in ${late} of ${all.length}`); console.log('    ', Date.now() - t0, 'ms');
+}
+{ // (how fine that eye is)
+  const w = { radius: 0.34404940456915345, inks: [1, 2] }; say(same(w, { ...w, radius: 0.3440494045691534 }) && !same(w, { ...w, radius: 0.344049405 }) && !same(w, { ...w, inks: [1, 3] }), 'two Worlds are one but for a last digit; a billionth of a radius more, or one other ink, is another');
 }
 { // landing
   const { frameAt } = require('./land-for-all/land.cjs'), { facePoint, FACES } = require('./round-ground/world.cjs').code(), RAD = 6371000, D = Math.PI / 180, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; let sound = 0; const bad = [], dark = []; void frameAt;
