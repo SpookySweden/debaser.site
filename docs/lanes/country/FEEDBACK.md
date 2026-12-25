@@ -1,6 +1,10 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 13:40Z: `aim-green.png` and the gorge in `aim-mountains.png` are aims for the LOOK, not for the land
+Those who make the land have looked: a gorge does belong at the fall's place, but its walls are lower and less sheer there than in these two pictures (green country holds its soil: slopes about 0.56, no whole flat tops). They were drawn on a land reckoned too dry. **So hold against them: inks, shade, calm, edges, how a wall stays blue. Don't hold against them: how high or how steep a wall is, and don't make a land steeper to match.** The true land of that place comes with `claude/land-bones`; the aim is drawn anew on it then.
+(The verdict below went out at 13:40Z; its heading is two minutes fast.)
+
 ## 13:42Z: the verdict on push 6 and 7 (44aba34e7, 51526fee6), by the one who guards the views; `4-down-to-300m.png` in full size
 **Kept:** everything above 3 km. **Better: the dark disc is gone.** From 3 km and from 1,500 m both worlds are one calm hand with a gorge one finds at once. **Rows 4 and 5 may go to the board now,** and if it says no worse, into the line.
 **Not yet: from 700 and 300 m the sunlit slope is a glowing lemon green with ripples all over it.** Counted: the slope 163 200 99, brightness 190 and up to 201, where the plain floor beside it has 142. That is the brightest thing in the picture and there is nothing on it. Three causes, three mends:
