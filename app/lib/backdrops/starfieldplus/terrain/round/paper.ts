@@ -34,8 +34,8 @@ export function paperInks(heat: number): number[] {
   PAPER.forEach((name, k) => {
     if (name === '') return;
     const { ink, like } = INKS[name], plain = [0, 1, 2].map((c) => un((lin(ink[c]) * lin(now[like][c])) / Math.max(1e-4, lin(ours[like][c])))) as [number, number, number], y = lightOf(plain) + 0.05;
-    // (Snow and sand are held under white: the lighter ink stops where a colour would run out.)
-    let lit: ArrayLike<number> = plain; for (let up: number = LIGHTS.up; up > 1; up -= 0.02) { lit = inkAt(plain, y * up - 0.05); if (Math.max(lit[0], lit[1], lit[2]) <= 248) break; }
+    // (Snow and sand are held under white: they go half way toward it.)
+    let lit: ArrayLike<number> = inkAt(plain, y * LIGHTS.up - 0.05); if (Math.max(lit[0], lit[1], lit[2]) > 248 || name === 'SNOW' || name === 'SAND') lit = plain.map((v) => v + (250 - v) * 0.5);
     const dark = inkAt(plain, Math.max(0.002, y / LIGHTS.down - 0.05));
     const water = k >= NUMBER.FRESH; // (Water is one calm sheet: it has no slope, so no lights.)
     for (let c = 0; c < 3; c += 1) { out[k * 3 + c] = (water ? plain[c] : dark[c] + (LIGHTS.shade[c] - dark[c]) * LIGHTS.over) / 255; out[(PAPER.length + k) * 3 + c] = plain[c] / 255; out[(2 * PAPER.length + k) * 3 + c] = (water ? plain[c] : lit[c]) / 255; }
