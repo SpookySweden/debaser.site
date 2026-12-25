@@ -19,7 +19,7 @@ if (opt.film !== undefined) { const N = Math.round(Number(opt.film) * Number(opt
 if (!isMainThread) {
   const { ROOT, loader, tell, told, cloudOf, inksOf, norm } = require('./cloud.cjs'), { phaseAt, smooth, M, K } = require('./law.cjs');
   tell(workerData.told);
-  const L = loader(ROOT, [[K, 'const WHICH = scatter(', 'export const WHICH = scatter(']]), R = L.of(M), KP = L.of(K), V = L.of('starfieldplus/nebula/volume.ts'), Y = L.of('seeing/layers.ts'), E = L.of('engine.ts');
+  const L = loader(ROOT, []), R = L.of(M), KP = L.of(K), V = L.of('starfieldplus/nebula/volume.ts'), Y = L.of('seeing/layers.ts'), E = L.of('engine.ts');
   const { v, on } = cloudOf(L), inks = inksOf(L), base = { ...R.NEARER, towers: [...R.NEARER.towers] }, lookWas = { ...R.LOOK };
   const focal = 0.9 * H;
   // Stars: far ones, and those of the galaxy round about, at their places (seeded).

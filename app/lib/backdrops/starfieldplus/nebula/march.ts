@@ -98,7 +98,11 @@ const smooth = (a: number, b: number, x: number): number => {
  * A CLOUD IS MET IN THREE WAYS, and one number decides which: how much of the SKY it takes (`skyOf`). `near`: 0 for a thing in the sky, 1 once it is a landscape before you, its walls and threads broken into ever finer shapes, down to a cell. `inside`: 1 once it is
  * round you: what lies right before the eye counts, and thin gas lies between the threads. At 0 and 0 not one number of the look from afar is another. `pixel`: how wide a dot of the picture is (its tangent): threads finer than that are left out; `cell`: the same of the SCREEN (left out: the dot's), which alone decides how small a tower may be: a rough picture has the good one's outline, and only less sharp; `to`: how far the line goes at the most.
  */
-export type Phase = { readonly near: number; readonly inside: number; readonly pixel: number; readonly cell?: number; readonly to: number };
+export type Phase = { readonly near: number; readonly inside: number; readonly pixel: number; readonly cell?: number; readonly to: number; /** How much of the gas round the eye (`BALL_ROUND`) is left out: the page looks through that itself (`air.ts`). */ readonly open?: number; /** A knot of a cloud's air: all gas counts whole, however near, and thin dust throws light every way alike. */ readonly whole?: true };
+/** The ball of gas round the place an open sky is looked at from that is left out of it: all of it up to `from`, none from `to` on (half blocks). */
+export const BALL_ROUND = { from: 0.22, to: 0.39 };
+/** Of the starlight on the dust of the line last looked along: all of it, and what thin gas has. */
+export const thinly = new Float64Array(2);
 export const AFAR: Phase = { near: 0, inside: 0, pixel: 1, to: Infinity };
 /** How much of the sky a cloud takes from so far off its middle (its own sizes): next to nothing far off, a half at its edge, all of it in its middle. */
 export const skyOf = (off: number): number => (off > 0.98 ? (1 - Math.sqrt(1 - (0.98 / off) * (0.98 / off))) / 2 : 1 - off / 1.96);
@@ -313,6 +317,9 @@ const STANDS = Float32Array.from({ length: 1025 }, (_, n) => ((n / 1024) * 1.5) 
 export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, aside: number, out: Told, long = 1, how: Phase = AFAR): Told {
   out.n = 0;
   phase = how;
+  thinly[0] = thinly[1] = 0;
+  const open = how.open ?? 0;
+  const whole = how.whole === true;
   const { near: nears, inside } = how;
   const slabs = SLABS + Math.round((SLABS_NEAR - SLABS) * nears);
   // Where the line goes in and out of the ball the gas is in.
@@ -403,7 +410,8 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       continue;
     }
     const close_ = inside > 0 ? NEAR + (NEARER.close - NEAR) * inside : NEAR;
-    counts = (s * s) / (s * s + close_ * close_);
+    counts = whole ? 1 : (s * s) / (s * s + close_ * close_);
+    if (open > 0) counts *= 1 - open * (1 - smooth(BALL_ROUND.from, BALL_ROUND.to, s));
     let f = there[0];
     if (blast) {
       f += LOOK.torn * fine;
@@ -495,13 +503,17 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
       if (inside > 0 && cold < 0.5 && all > 0) {
         // (It goes over into a wall's as it goes over into a wall.)
         const thin = inside * (1 - 2 * cold);
-        thrown += thin * (NEARER.shine * thrownAt(v, on, x, y, z, dx, dy, dz) - 1);
+        thrown += thin * (NEARER.shine * (whole ? 1 : thrownAt(v, on, x, y, z, dx, dy, dz)) - 1);
         blue += thin * (NEARER.blue / LOOK.warm - 1);
       }
       sDust += stops;
       sAt += stops * s;
       sMuch += stops;
       sLit += stops * all * LOOK.light * thrown;
+      if (whole) {
+        thinly[0] += stops * all;
+        if (cold < 0.5) thinly[1] += stops * all * (1 - 2 * cold);
+      }
       // (Not by how much of it faces the sun: what gets to a thread's shaded side was thrown there by other dust, and blue light is thrown the most. So the side in the sun is warm and the shade is blue, as on the ground.)
       if (here[0] > 0) sBy += (LOOK.warm + LOOK.shade * (1 - all / here[0])) * stops * all * (here[1] / here[0]) * LOOK.light * thrown * blue;
       if (sky !== undefined) {

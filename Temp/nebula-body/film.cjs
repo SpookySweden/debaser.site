@@ -8,14 +8,14 @@ const path = require('node:path');
 const { CURES, CURES3, ROOT, home, loader, lookAt } = require('./world.cjs');
 const [out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('=')));
 const cell = Number(opt.cell ?? 4), [w, h] = (opt.screen ?? '1920x1080').split('x').map((n) => Math.floor(Number(n) / cell)), on = opt.on === '1', every = Number(opt.every ?? 9);
-const L = loader(opt.tree === 'fix' ? require('./fixtree.cjs')() : opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (on ? CURES3 : CURES)[k]).concat(opt.say === '1' ? require('../NEBULA-LOOK/say.cjs') : opt.whynot === '1' ? require('../NEBULA-LOOK/why-not.cjs') : [])
+const L = loader(opt.tree === 'fix' ? require('./fixtree.cjs')() : opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (on ? CURES3 : CURES)[k]).concat(opt.airs === '1' ? [['nebula/live.ts', '  c.airs = true;\n', '  c.airs = true;\n  console.log(`AIR asked at ${now.now.toFixed(1)}: ${c.stood.name}`);\n'], ['nebula/live.ts', '    if (tiles === null || tiles.length === 0) return;\n', '    console.log(`AIR came: ${tiles === null ? "dropped" : tiles.length} at ${held?.at.toFixed(1)}`);\n    if (tiles === null || tiles.length === 0) return;\n'], ['nebula/live.ts', '  v.asked = true;\n  // (Every sky round', '  if (round) console.log(`SKY asked at ${now.now.toFixed(1)} ${v === held?.home ? "home" : "round"} dots ${dots} inside ${shot.inside.toFixed(2)} open ${shot.open !== null} air ${nearest.air !== null} kind ${nearest.stood.making.kind} last ${nearest.stood.name} made ${nearest.stood.made} on ${nearest.stood.on.map(Number).join("")} inks ${String(now.inks).slice(-24)} airword ${nearest.air?.word.slice(-60)} like ${like !== null} why ${why}`);\n  v.asked = true;\n  // (Every sky round']] : []).concat(opt.say === '1' ? require('../NEBULA-LOOK/say.cjs') : opt.whynot === '1' ? require('../NEBULA-LOOK/why-not.cjs') : [])
   // (`edge=1`: every cloud drawn from a picture made from over 60 degrees round, seen nearly edge on: which, how far round, how large on the screen.)
   .concat(opt.edge === '1' ? [['nebula/live.ts', '  drawn = seen.length + (up > 0 ? 1 : 0);', '  drawn = seen.length + (up > 0 ? 1 : 0);\n  (globalThis as any).__edge = seen.filter((v) => backOf(v.members[0], (v.shown as Pair).a)).map((v) => { const c = v.members[0], q = (v.shown as Pair).a; return `${c.stood.name} ${Math.round((Math.acos((q.x * c.e.x + q.y * c.e.y + q.z * c.e.z) / (Math.hypot(q.x, q.y, q.z) * c.off)) * 180) / Math.PI)} round, ${Math.round(c.cells)} cells, ${c.off.toFixed(2)} off, up ${v.risen.toFixed(2)}`; });']] : []));
 let edges = 0;
 const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), H = L.of('starfieldplus/nebula/helper.ts'), Z = L.of('starfieldplus/framing.ts');
 let clock = 0, hand = null, given = [];
 // (`lag=laptop`: what the laptop's own helper takes, by its JOBS lists (roll.cjs why=1, 2026-12-23): 0.2 to 1.2 s a cloud by its dots, 3.7 s a rough sky round you, 6 s a good one.)
-const line = [], slow = Number(opt.slow ?? 1), lagOf = (m) => slow * (opt.lag !== 'laptop' ? Number(opt.lag ?? 0.25) : m.parts.length === 0 ? 0.1 : m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : 0.2 + (m.frames[0].w * m.frames[0].h) / 60000);
+const line = [], slow = Number(opt.slow ?? 1), lagOf = (m) => slow * (opt.lag !== 'laptop' ? Number(opt.lag ?? 0.25) : m.parts.length === 0 ? 0.1 : m.air === true ? 3 : m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : 0.2 + (m.frames[0].w * m.frames[0].h) / 60000);
 H.nebulaThread.start = () => {
   // (`steady=1`: the helper's clock is counted, so two versions have their pictures at the same moments on whatever machine; else a quicker one has its clouds sooner, and the two films are not alike.)
   let ticks = 0;
@@ -67,8 +67,8 @@ const frame = (keep = true) => {
     if (kept > Math.max(...stills)) { require('../NEBULAE/png.cjs').png(path.join(out, `stills-${opt.name}.png`), cards, Number(opt.cols ?? 3), w, h, 1, 0xff0a0a0a); process.exit(0); }
     return;
   }
-  const px = p.keep(), { looks, sky, within, most: near } = { ...Y.NEBULAE_SEEN, most: globalThis.__debaserDriveSeen?.nebulae?.most };
-  says.push([looks, sky ? 1 : 0, within, near === undefined || near === null ? null : Number(near.off.toFixed(3)), near?.dots ?? 0]);
+  const px = p.keep(), { looks, sky, open, grains, within, most: near } = { ...Y.NEBULAE_SEEN, most: globalThis.__debaserDriveSeen?.nebulae?.most };
+  says.push([looks, sky ? 1 : 0, within, near === undefined || near === null ? null : Number(near.off.toFixed(3)), near?.dots ?? 0, open ? 1 : 0, grains ?? 0]);
   for (let i = 0; i < px.length; i += 1) { row[i * 3] = px[i] & 255; row[i * 3 + 1] = (px[i] >>> 8) & 255; row[i * 3 + 2] = (px[i] >>> 16) & 255; }
   fs.writeSync(film, row);
   kept += 1;
@@ -76,7 +76,9 @@ const frame = (keep = true) => {
 for (let k = 0; k < 90; k += 1) frame(false);
 // The very clouds and suns `body.cjs` measures.
 const beside = (c, from, to) => { let best = [Infinity, -1]; g.systems.forEach((s, k) => { const off = Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z) / c.r; if (off > from && off < to && Math.abs(off - (from + to) / 2) < best[0]) best = [Math.abs(off - (from + to) / 2), k]; }); return best[1]; };
-const it = given.filter((c) => c.kind === 'lit' && c.unbent !== true).map((c) => ({ c, out: beside(c, 1.4, 3), in: beside(c, -1, 0.55), heart: Math.hypot(c.x, c.z) / c.r })).filter((q) => q.out >= 0 && q.in >= 0 && q.heart > 2.5).sort((a, b) => b.c.r * (b.c.strength ?? 1) - a.c.r * (a.c.strength ?? 1))[Number(opt.nth ?? 0)];
+const old = given.filter((c) => c.kind === 'lit' && c.unbent !== true).map((c) => ({ c, out: beside(c, 1.4, 3), in: beside(c, -1, 0.55), heart: Math.hypot(c.x, c.z) / c.r })).filter((q) => q.out >= 0 && q.in >= 0 && q.heart > 2.5).sort((a, b) => b.c.r * (b.c.strength ?? 1) - a.c.r * (a.c.strength ?? 1))[Number(opt.nth ?? 0)];
+// (With `pick=new` no old cloud is needed; a galaxy may have none.)
+const it = old ?? {};
 // (`pick=new`: one of the NEW clouds, worked out from the galaxy alone, so it is the same star whichever clouds are drawn: the greatest with a sun well inside it, away from the heart.)
 if (opt.pick === 'new') {
   const all = require('../NEBULAE/fly.cjs').clouds(p)(Number(opt.minute ?? 24) / 60).filter((n) => n.kind === (opt.kind ?? 'birth')).map((n) => ({ x: n.x, y: n.y, z: n.z, r: n.size, seed: n.seed }));
