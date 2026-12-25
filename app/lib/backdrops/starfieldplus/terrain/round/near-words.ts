@@ -33,7 +33,7 @@ const LIGHT = `${VEIL_FOR_CARD} uniform float uHigh; vec3 veil; float down; void
 uniform vec3 uSunInk, uSkyInk, uThere, uRound, uInk[15]; ${SHADE_WORDS} layout(location = 0) out vec4 oC;
 float told(float size, float px) { return smooth1((size / max(px, 1e-5) - 1.6) / 2.0); }
 /* One light for all that stands here, the land's own: so much sky by how it is turned (up: 1 upward, -1 down) and how much of it is seen from there, so much sun by how it faces it. */
-vec3 inked(vec3 ink, float sun, float up, float open) { float day = smoothstep(-0.03, 0.06, uSun.z); vec3 c = ink * (domeOn(uSkyInk, up, open) * (0.05 + 0.95 * smoothstep(-0.2, 0.1, uSun.z)) + min(1.25, sun * 1.22) * day * uSunInk); float across = 1.0 - down * down; return mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, uSun.z)), veil); }
+vec3 inked(vec3 ink, float sun, float up, float open) { float day = smoothstep(-0.03, 0.06, uSun.z); vec2 eye = opened(sun); vec3 c = ink * (domeOn(uSkyInk * eye.x, up, open) * (0.05 + 0.95 * smoothstep(-0.2, 0.1, uSun.z)) + min(1.25, sun * 1.22) * eye.y * day * uSunInk); float across = 1.0 - down * down; return mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, uSun.z)), veil); }
 `;
 const PLAIN = `void main() { }`;
 

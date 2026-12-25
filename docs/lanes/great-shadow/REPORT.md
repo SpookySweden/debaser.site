@@ -48,4 +48,8 @@ See `stills/point-2.png`.
 
 See `stills/point-3.png`.
 
-**Lines touched in shared files.** `round.ts`: imports; `far`; second line of `lost`; first line of `prepare` (and `far.dt`); `shadeFor`, `thrown`, `shaded`; two lines in `draw`; the last line of `land`. `words.ts`: in `landF` the two lines under "What stands on the land". `near-words.ts`: `farLit(inLand(r))` in the stones, `uOpens` in the water's `li`. `near.ts`: imports, `far`, `uOpens` where there is no shade, `shaded`, the call of `shade.prepare`, `back`.
+## The gold (feedback of 12:46Z, 1)
+The line's own sun ink at 8 degrees is gold already (0.94, 0.80, 0.61). What greyed the wall was point 2: the sky's blue, opened 1.88 times, lay on the sunlit half too. Now the eye's opening goes to the light that rules at a place: the sky's in the shade; where the sun falls the sky gets 1.1, and the sun's own light 0.4 of what the sky was spared (`GOLD`, `opened`). Red against blue on the wall: 1.22 in the sun, 0.86 in the shade; without it 1.11. In SEES, with a planted fault. The rock itself is mauve, so it goes tan, not the yellow of the bar's grass.
+Of the other two: the edge came with point 3; the bank isn't lighter than it was.
+
+**Lines touched in shared files.** `round.ts`: imports; `far`; second line of `lost`; first line of `prepare` (and `far.dt`); `shadeFor`, `thrown`, `shaded`; two lines in `draw`; the last line of `land`. `words.ts`: in `landF` the two lines under "What stands on the land", and the sun's share of `c`. `near-words.ts`: `farLit(inLand(r))` in the stones, `uOpens` in the water's `li`, `opened` in `inked`. `near.ts`: imports, `far`, `uOpens` where there is no shade, `shaded`, the call of `shade.prepare`, `back`.

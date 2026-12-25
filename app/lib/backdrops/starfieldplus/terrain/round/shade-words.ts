@@ -1,6 +1,7 @@
 /**
  * GROUND SHADOWS, for the card: how much of the sun and of the sky reaches a cell. The land's program and the near things' ask the same; only the ways their places are told in differ (`uFx`, `uFy`, `uFz`: the frame's east, north and up).
  */
+import { GOLD, LIT } from './air-lit';
 import { FAR_WORDS } from './far';
 import { ROOF_WORDS } from './roof';
 
@@ -26,6 +27,8 @@ float sunOn(vec3 r, vec3 near_, vec3 mid_) {
 }
 /* What of the sky is left a place past the leaves over it and the land about it (asked after sunOn, which finds the second). */
 float skyAt(vec3 r) { return roofOver(inFrame(r)).x * farOpen; }
+/* How far the eye has opened to the sky's light (against uOpens) and to the sun's, on a face that has so much of the sun: to the light that rules there. */
+vec2 opened(float sun) { float sky = mix(uOpens, min(uOpens, ${LIT.toFixed(3)}), smoothstep(0.0, 0.25, sun)); return vec2(sky / uOpens, 1.0 + ${GOLD.toFixed(3)} * (uOpens - sky)); }
 /* The light of the sky for a face turned so far up (1 up, -1 down) that sees so much of it past what stands about; where it sees none, the lit ground's own. */
 vec3 domeOver(vec3 sky, float up, float open, vec3 back) { float e = open * (0.5 + 0.5 * up); return sky * uOpens * e + back * (1.0 - e); }
 vec3 domeOn(vec3 sky, float up, float open) { return domeOver(sky, up, open, uBack); }
