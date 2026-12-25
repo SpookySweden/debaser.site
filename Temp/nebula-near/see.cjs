@@ -1,5 +1,5 @@
 /*
- * PICTURES OF ONE CLOUD, every cell looked at from where the eye truly is, on near-black, in the page's own dots (`kept.ts` paint, its inks and its scatter).
+ * PICTURES OF ONE CLOUD, every cell looked at from where the eye truly is, on near-black, in the page's own dots (`kept.ts` paint, its inks and its scatter). By the engine's own law (`march.ts` `Phase`; the bench it came from was `law.cjs`).
  *   node Temp/nebula-near/see.cjs <name> size=600x323 cols=3 big=2 [hands=4] <picture> <picture> ...
  * A picture: `label:law=new,eye=x/y/z,at=x/y/z[,set.name=number ...]`; `far=2.6`: from so far off its middle along `eye` as a way. law=old: today's look (as far as one cell each can show it).
  */
@@ -17,32 +17,29 @@ const nums = (s) => s.split('/').map(Number);
 // (A film: `film=10 fps=30`, in for half of it and out again by the same way; straight into ffmpeg, picture by picture.)
 if (opt.film !== undefined) { const N = Math.round(Number(opt.film) * Number(opt.fps ?? 30)); for (let n = 0; n < N; n += 1) { const u = n / (N - 1), go = u < 0.52 ? u / 0.52 : (1 - u) / 0.48, t = go < 0.5 ? 0.5 * (go / 0.5) ** 1.25 : 1 - 0.5 * ((1 - go) / 0.5) ** 1.35; pictures.push({ label: `f${n}`, law: opt.law ?? 'new', t: String(Math.max(0, Math.min(1, t))) }); } }
 if (!isMainThread) {
-  const { ROOT, loader, tell, told, cloudOf, inksOf, norm } = require('./cloud.cjs'), { look, phaseAt, smooth, M, K } = require('./law.cjs');
+  const { ROOT, loader, tell, told, cloudOf, inksOf, norm } = require('./cloud.cjs'), { phaseAt, smooth, M, K } = require('./law.cjs');
   tell(workerData.told);
-  const L = loader(ROOT, look), R = L.of(M), KP = L.of(K), V = L.of('starfieldplus/nebula/volume.ts'), Y = L.of('seeing/layers.ts'), E = L.of('engine.ts');
-  const { v, on } = cloudOf(L), inks = inksOf(L), base = { ...R.PHASE, towers: [...R.PHASE.towers] }, lookWas = { ...R.LOOK };
+  const L = loader(ROOT, [[K, 'const WHICH = scatter(', 'export const WHICH = scatter(']]), R = L.of(M), KP = L.of(K), V = L.of('starfieldplus/nebula/volume.ts'), Y = L.of('seeing/layers.ts'), E = L.of('engine.ts');
+  const { v, on } = cloudOf(L), inks = inksOf(L), base = { ...R.NEARER, towers: [...R.NEARER.towers] }, lookWas = { ...R.LOOK };
   const focal = 0.9 * H;
   // Stars: far ones, and those of the galaxy round about, at their places (seeded).
   let s = 4321; const random = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
   const stars = Array.from({ length: 5200 }, (_, k) => { const [a, z, r] = [random() * 2 * Math.PI, random() * 2 - 1, k < 700 ? 0.15 + 2.6 * random() : 40]; const c = Math.sqrt(1 - z * z), warm = random(); return { x: r * c * Math.cos(a), y: r * z, z: r * c * Math.sin(a), much: 0.25 + 0.75 * random() ** 3, hue: warm < 0.55 ? [1, 0.72, 0.5] : warm < 0.85 ? [1, 0.95, 0.86] : [0.66, 0.8, 1] }; });
   const hash = (a, b, c, k) => { let q = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 2147483647) + Math.imul(k, 1274126177)) | 0; q = Math.imul(q ^ (q >>> 13), 1274126177); return ((q ^ (q >>> 16)) >>> 0) / 4294967296; };
-  /** Where slow slopes of light are all there is, the tones run into each other by scattered dots, not in steps; and the eye is set for so much light all round. */
-  const INSIDE = { expose: 0.52, even: 0.05, clear: 0.55 }, inkWas = { even: KP.INK.even, clear: KP.INK.clear };
   const draw = (p) => {
     const at = p.t !== undefined ? smoothly(LOOK, Number(p.t)) : nums(p.at ?? '0/0/0');
     let eye = p.t !== undefined ? smoothly(WAY, Number(p.t)) : nums(p.eye);
     if (p.far !== undefined) eye = norm(eye).map((q, i) => q * Number(p.far) + (p.round === 'at' ? at[i] : 0));
     const f = norm(at.map((q, i) => q - eye[i])), r = norm([f[2], 0, -f[0]]), u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]], off = Math.hypot(...eye);
-    Object.assign(R.PHASE, base, { towers: [...base.towers], pixel: 1 / focal, to: Infinity });
+    Object.assign(R.NEARER, base, { towers: [...base.towers] });
     Object.assign(R.LOOK, lookWas);
     const phase = p.law === 'old' ? { near: 0, inside: 0, sky: 0 } : phaseAt(off);
-    Object.assign(R.PHASE, { near: phase.near, inside: phase.inside });
-    let expose = 1 - (1 - INSIDE.expose) * phase.inside, grains = p.law === 'old' ? 0 : 1;
-    for (const [k, to] of Object.entries(p)) { const m = /^(phase|look|t)\.(\w+)$/.exec(k); if (m === null) { if (k === 'expose') expose = Number(to); if (k === 'grains') grains = Number(to); continue; } if (m[1] === 't') R.PHASE.towers[Number(m[2])] = Number(to); else (m[1] === 'phase' ? R.PHASE : R.LOOK)[m[2]] = Number(to); }
+    const met = { near: phase.near, inside: phase.inside, pixel: 1 / focal, to: Infinity };
+    let grains = p.law === 'old' ? 0 : 1;
+    for (const [k, to] of Object.entries(p)) { const m = /^(phase|look|t)\.(\w+)$/.exec(k); if (m === null) { if (k === 'grains') grains = Number(to); continue; } if (m[1] === 't') R.NEARER.towers[Number(m[2])] = Number(to); else (m[1] === 'phase' ? (m[2] in met ? met : R.NEARER) : R.LOOK)[m[2]] = Number(to); }
     KP.ALIKE.light = 0.02;
-    for (const k of ['even', 'clear']) KP.INK[k] = inkWas[k] + (INSIDE[k] - inkWas[k]) * phase.inside;
     const frame = { nx: f[0], ny: f[1], nz: f[2], rx: r[0], ry: r[1], rz: r[2], ux: u[0], uy: u[1], uz: u[2], plane: 1, left: -W / 2 / focal, low: -H / 2 / focal, wide: W / focal, high: H / focal, w: W, h: H };
-    const tile = V.finish(KP.paint([{ v, on, x: eye[0], y: eye[1], z: eye[2] }], frame, { ...inks, expose })), px = new Uint32Array(W * H);
+    const tile = V.finish(KP.paint([{ v, on, x: eye[0], y: eye[1], z: eye[2] }], frame, { ...inks, expose: 1 }, 1, p.law === 'old' ? undefined : { near: true, inside: p.outside === undefined })), px = new Uint32Array(W * H);
     let [light, lit] = [0, 0];
     for (let j = 0; j < H; j += 1) for (let i = 0; i < W; i += 1) {
       const k = j * W + i, a = tile.under[k], b = tile.over[k], ink = KP.WHICH[((j & 63) << 6) + (i & 63)] < (a >>> 24) ? b & 0xffffff : a & 0xffffff;
@@ -52,7 +49,7 @@ if (!isMainThread) {
     const add = (x, y, c) => { if (x < 0 || y < 0 || x >= W || y >= H) return; const k = y * W + x, was = px[k] === 0 ? inks.ground : px[k]; px[k] = E.pixel(Math.min(255, (was & 255) + c[0]), Math.min(255, ((was >>> 8) & 255) + c[1]), Math.min(255, ((was >>> 16) & 255) + c[2])); };
     const out = R.newTold(), seen = Y.newSeen();
     /** What is left of light from so far off along a way: red, green, blue. */
-    const left = (d, far) => { R.PHASE.to = far; R.look(v, on, ...eye, ...d, 0.5, out); R.PHASE.to = Infinity; const pass = [1, 1, 1]; for (let k = 0; k < out.n; k += 1) { Y.see(out.slab[k], inks.eye, seen); pass[0] *= seen.passR; pass[1] *= seen.passG; pass[2] *= seen.passB; } return pass; };
+    const left = (d, far) => { R.look(v, on, ...eye, ...d, 0.5, out, 1, { ...met, to: far }); const pass = [1, 1, 1]; for (let k = 0; k < out.n; k += 1) { Y.see(out.slab[k], inks.eye, seen); pass[0] *= seen.passR; pass[1] *= seen.passG; pass[2] *= seen.passB; } return pass; };
     let hidden = 0, there = 0;
     for (const q of [...stars, ...told().lamps.map((l) => ({ x: l.x, y: l.y, z: l.z, much: 1 + l.heat, hue: l.heat > 0.7 ? [0.8, 0.9, 1] : [1, 0.8, 0.6], sun: true }))]) {
       const d = [q.x - eye[0], q.y - eye[1], q.z - eye[2]], z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2];
@@ -68,7 +65,7 @@ if (!isMainThread) {
     // NEAR GRAINS AND WISPS: what the thin gas carries, each at a place of its own in the cloud, so they go by as you fly. Only where there is gas, and lit by what light there is.
     let grained = 0;
     if (grains > 0 && phase.inside > 0) {
-      const airs = (x, y, z) => { R.PHASE.to = 0.03; R.look(v, on, x, y, z, f[0], f[1], f[2], 0.5, out); R.PHASE.to = Infinity; let [r1, g1, b1] = [0, 0, 0]; for (let k = 0; k < out.n; k += 1) { Y.see(out.slab[k], { ...inks.eye, dusty: { natural: 0.0016, far: 0.0012, heat: 3.5 } }, seen); r1 += seen.r; g1 += seen.g; b1 += seen.b; } return [r1, g1, b1]; };
+      const airs = (x, y, z) => { R.look(v, on, x, y, z, f[0], f[1], f[2], 0.5, out, 1, { ...met, to: 0.03 }); let [r1, g1, b1] = [0, 0, 0]; for (let k = 0; k < out.n; k += 1) { Y.see(out.slab[k], { ...inks.eye, dusty: { natural: 0.0016, far: 0.0012, heat: 3.5 } }, seen); r1 += seen.r; g1 += seen.g; b1 += seen.b; } return [r1, g1, b1]; };
       const A = 0.03, N = 13, [ei, ej, ek] = eye.map((q) => Math.floor(q / A));
       for (let c = -N; c <= N; c += 1) for (let b = -N; b <= N; b += 1) for (let a = -N; a <= N; a += 1) {
         const [i, j, k] = [ei + a, ej + b, ek + c];

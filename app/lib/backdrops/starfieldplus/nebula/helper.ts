@@ -22,7 +22,7 @@ import type { Making } from './makers';
 import { makeNebula } from './makers';
 import { AIR, grainBySlices } from './march';
 import { lightVolume, type NebulaKind, type Volume } from './volume';
-import { joined, paint, type Seen, type Frame, type Inks, type Tile } from './kept';
+import { joined, paint, paintDeep, type Law, type Seen, type Frame, type Inks, type Tile } from './kept';
 
 /** One cloud's block, by name and by how fine it is. */
 export type Block = { readonly name: string; readonly side: number; readonly making: Making };
@@ -37,7 +37,7 @@ export type ToHelper =
   /** The patient looks are not wanted any more: you have set off. */
   | { type: 'drop' }
   /** (`patient`: made a piece at a time between other work, and dropped when asked: a fine sky round you is six seconds' work on a small machine.) */
-  | { type: 'look'; id: number; parts: Part[]; frames: Frame[]; inks: Inks; long: number; patient?: boolean };
+  | { type: 'look'; id: number; parts: Part[]; frames: Frame[]; inks: Inks; long: number; patient?: boolean; /** Which ways of being met it is to know (left out: a thing in the sky and no more), and whether it is one cloud before you, to be kept in depths. */ law?: Law; deep?: boolean };
 export type FromHelper = { type: 'dealt'; id: number; all: Standing[] } | { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | /** Still at a look: one round you, among several clouds, is many seconds' work on a small machine. */ { type: 'busy' } | { type: 'failed'; why?: string };
 
 /** The most bytes of blocks kept: the finest of the few clouds that matter most (some 15 million each), and the small ones of the rest. (With less, one was let go and made again on the spot in the middle of a roll: four seconds on a small machine.) */
@@ -124,17 +124,21 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   }
   const readyFor = (msg: Extract<ToHelper, { type: 'look' }>): Seen[] => toEnd(readied(msg));
   let lookedLast = 0;
+  /** One frame of a look: one picture of it, or one for each of its depths. */
+  function* painted(parts: Seen[], f: Frame, { inks, long, law, deep }: Extract<ToHelper, { type: 'look' }>): Generator<void, Tile[], void> {
+    return deep === true ? yield* paintDeep(parts[0], f, inks, long, law) : [yield* paint(parts, f, inks, long, law)];
+  }
   /** A patient look, row by row. (Another look in between may have lit the same block for another age: then it is lit again before the next row.) */
   function* patiently(msg: Extract<ToHelper, { type: 'look' }>): Generator<void, Tile[], void> {
     let parts = slices ? yield* readied(msg) : readyFor(msg);
     let mine = lookedLast;
     const tiles: Tile[] = [];
     for (const f of msg.frames) {
-      const work = paint(parts, f, msg.inks, msg.long);
+      const work = painted(parts, f, msg);
       for (;;) {
         const step = work.next();
         if (step.done === true) {
-          tiles.push(step.value);
+          tiles.push(...step.value);
           break;
         }
         yield;
@@ -212,10 +216,10 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
       const parts = readyFor(msg);
       lookedLast = msg.id;
       const began = now();
-      const tiles = joined(msg.frames.map((f) => {
-        const tile = toEnd(paint(parts, f, msg.inks, msg.long));
+      const tiles = joined(msg.frames.flatMap((f) => {
+        const some = toEnd(painted(parts, f, msg));
         still();
-        return tile;
+        return some;
       }));
       answer(msg.id, tiles);
       // (What is being made gets half as long again: with looks asked one after another it would else never be done, and the looks stay rough.)

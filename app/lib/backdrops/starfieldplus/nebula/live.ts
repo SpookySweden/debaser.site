@@ -27,9 +27,16 @@ import { NIGHT } from '../faraway';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
 import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, lay, outside, putSheet, shownAt, TILE_REACH, turnInto, within, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
+import { nearAt } from './march';
 
 /** THE SWITCH: star-birth and dark clouds in place of the galaxy's old coloured gas. (ON: Luke, 2026-12-24: "the nebula may go live, the pictures sent yesterday were great". Off again: `false` here, and the line for `0.3/burning/gulf/still` back in `Temp/omega-laws/known.cjs`.) */
 export const NEBULAE = { on: true as boolean };
+
+/**
+ * A CLOUD MET IN THREE WAYS (`march.ts` `Phase`): `near`: once it fills the picture it is a landscape, its walls and threads ever finer, kept in three depths that slide past each other (`kept.ts` `paintDeep`); `inside`: once it is round you, haze on every side and no
+ * surface. Each OFF till the owner says yes. (`inside` is the look alone: it is still kept as one sky with one distance a line, and that does not hold a move, `docs/lanes/nebula-near/REPORT.md`.)
+ */
+export const MET = { near: false as boolean, inside: false as boolean };
 
 /** A cloud that stands somewhere: what it is made of, where, how big, and how old. */
 export type Stood = {
@@ -94,7 +101,7 @@ const BEHIND = 0.8;
 const ASKEW = 0.6;
 const BACK_IN = 0.08;
 /** The most dots across a tile. */
-const MOST = { outside: 480, within: 150 };
+const MOST = { outside: 480, /** (...of one before you, at rest: down to a cell from 1.3 of its sizes on.) */ before: 700, within: 150 };
 /** How far out of place (cells) a picture may be before one from here is asked for; and so far that a rough one now is better than a fine one later. */
 const OUT = { fine: 1.4, round: 4, rough: 9 };
 /** Asked and not answered, at the most, of what can't wait: one being looked at, one to go on with. */
@@ -261,7 +268,7 @@ function isReady(c: Cloud, n: number, now: Now, old = Infinity): boolean {
   return shot !== null && shot.word === wordOf(c.view, now) && asMade(c, shot) && (!c.stood.changes || Math.abs(shot.tick - now.tick) <= old);
 }
 /** Which of the two is the one for where you are. */
-const whichNow = (c: Cloud): number => (1 / Math.max(LEAD, c.off) > (1 / FROM[0] + 1 / FROM[1]) / 2 ? 0 : 1);
+const whichNow = (c: Cloud): number => (MET.near && c.stood.making.kind === 'birth' ? (nearAt(c.off) > 0 ? 0 : 1) : 1 / Math.max(LEAD, c.off) > (1 / FROM[0] + 1 / FROM[1]) / 2 ? 0 : 1);
 
 const newView = (now: number): View => ({ members: [], here: true, shown: null, old: null, waits: null, ready: [null, null], swapped: 1, risen: 0, asked: false, took: 0.3, out: 0, drift: 0, moved: 0, of: null, gave: 0, seenAt: now });
 function newCloud(stood: Stood, now: number): Cloud {
@@ -880,7 +887,7 @@ const sideFor = (cells: number): number => (SIDES.find((s) => cells <= s.to) ?? 
 /** The block a look may use now: the finest made, or a first one made on the spot; and never back to a coarser one (each size has a little of an outline of its own: `Temp/NEBULA-LOOK/sizes.cjs`). */
 const sideNow = (c: Cloud, all: boolean): number => (c.side > sideFor(c.cells) ? c.side : Math.min(Math.max(c.side, all ? INSIDE : FIRST), sideFor(c.cells)));
 const blockOf = (c: Cloud, side: number): Block => ({ name: `${c.stood.name} ${c.stood.made}`, side, making: c.stood.making });
-const wordOf = (v: View, now: Now): string => `${now.inks}|${v.members.map(({ stood }) => `${stood.name} ${stood.made} ${stood.on.map(Number).join('')}`).join('|')}`;
+const wordOf = (v: View, now: Now): string => `${now.inks}${MET.near ? '|near' : ''}${MET.inside ? '|inside' : ''}|${v.members.map(({ stood }) => `${stood.name} ${stood.made} ${stood.on.map(Number).join('')}`).join('|')}`;
 const fineOf = (v: View, all: boolean): number => v.members.reduce((sum, c) => sum + sideNow(c, all), 0);
 
 /** NEXT: the next tick's picture. Others: one of now. */
@@ -930,12 +937,14 @@ function seenWay(x: number, y: number, z: number, { camera: c, wide, high }: Now
   const up = Math.abs(x * c.ux + y * c.uy + z * c.uz);
   return Math.atan2(right, ahead) < wide + TILE_REACH * 0.8 + more && Math.atan2(up, Math.hypot(ahead, right)) < high + TILE_REACH * 0.8 + more;
 }
+/** Whether a cloud is a landscape before one who is so far off its middle (its own sizes). */
+const isBefore = (c: Cloud, off: number): boolean => MET.near && c.stood.making.kind === 'birth' && nearAt(off) > 0;
 /** Dots across a tile, for a fine picture of it from here. */
 function dotsFor(v: View, round: boolean, { camera: { focal }, less }: Now, rough: boolean): number {
   const c = v.members[0];
   if (round) return Math.max(6, Math.round(Math.min(MOST.within, focal * 0.54) * (rough ? ROUGH : 1) * less.dots));
   const all = (2 * BALL * focal) / Math.sqrt(Math.max(1.1, c.off) ** 2 - BALL * BALL);
-  return Math.max(6, Math.round((rough ? Math.min(180, all * 0.6) : Math.min(MOST.outside, all)) * less.dots));
+  return Math.max(6, Math.round((rough ? Math.min(180, all * 0.6) : Math.min(v.drift < 2 && isBefore(c, c.off) ? MOST.before : MOST.outside, all)) * less.dots));
 }
 function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): void {
   const c = v.members[0];
@@ -989,7 +998,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   const mine = held;
   const from = now.now;
   // (Long steps only for the rough one: in a fine one they missed thin veils of dust at one dot and caught them at the next, and smooth smoke broke into dark crumbs.)
-  thread.look({ parts, frames: [...frames], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: round && rough ? 1.4 : 1, patient }, (tiles) => {
+  thread.look({ parts, frames: [...frames], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: round && rough ? 1.4 : 1, patient, ...(MET.near || MET.inside ? { law: { ...MET }, deep: !round && isBefore(c, Math.hypot(x, y, z)) } : {}) }, (tiles) => {
     v.asked = false;
     if (tiles === null) {
       // (Dropped, maybe before its blocks were made: said to be there, they would be made on the spot in the roll.)
