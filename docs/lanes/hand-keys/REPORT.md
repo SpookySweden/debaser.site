@@ -26,8 +26,11 @@
 | FIRST (`check-hand-keys`), three goes | R held 103 to 109 ms, let go 154 to 236; coming to rest 748 to 796 (it was 6 to 14 s) | | asked for at the first rock only: no words, no rock |
 | FIRST (`check-fly-the-land`), three goes | 117 to 133 ms until 3 s after the land is there | | |
 | PAGE, the real page, mouse and keyboard | holds; an R tapped while one still walks gives its rock | | the keys' one call left out: 0 rocks |
+| SAME, without the key | 1,008 pictures of six journeys: 0 differ from main's in any cell | | the card asked for with no key: 154 of 168 differ |
+| QUIET, without the key | the switch and its sender alone, no thread, no hand | | 44 files |
+| LINE and LAKE | hold; LAKE 4.3 of 100 cells water on the first day, 88.5 after twenty | | 10 of 10 looks in flight; 1.1 |
 
-LINE, LAKE, SAME and QUIET (without the key: main's, cell for cell and file for file) were still running over this commit as it was pushed; the next push says how they came out. Types and lint pass.
+LINE's check looked for the words at a fixed moment and was red on the first commit (8255e4329); the page was right, and the check now waits until R works. Types and lint pass.
 
 **Not known here, only a real card can say:** how long a bite is. On the card this container imitates the first use of the rocks' `land` alone holds a picture for some 5 s, five others 0.3 to 0.6, `dug` 1.3; and that of `close`, which is `main`'s and older than all this, some 15 s in orbit (FIRST doesn't count it: its clock ends inside it). An imitated card puts a program together on the processor, so none of it says anything about the small chip, where the first uses were measured at 16 to 80 ms (`dug` 859 once in three, and `close` may then have been in its way).
 **Where to look if a flight is red:** the one constant is `LAYS` in `round.ts` (pictures between two bites); which program it was, by the lengths in `FEEDBACK.md` (the ring's is the short one with `uInk`).
