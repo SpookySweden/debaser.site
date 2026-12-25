@@ -181,6 +181,7 @@ export class Choice {
     if (H === null) { this.make(gl, eye, most, whole); return; } H.begin(); this.asked.clear(); this.least = null; this.busy = this.came = false;
     let skins = whole ? 1e9 : R.fresh ? SKINS_FRESH : SKINS, did = 0, squares = whole ? 200 : SQUARES_ASKED * (R.fresh ? 2 : 1), rows = ROWS_ASKED; const full = (): boolean => did > 0 && this.clock() > till;
     // One piece: what has come of it goes onto the card, what hasn't is asked for. `seen`: one sees it come.
+    if (!whole && !R.fresh && R.hand !== null && R.hand.lakes !== null) skins = R.hand.moved.length > 0 ? 0 : 1; /* (as `Round.prepare` has it for the hand) */
     let mine = whole ? 1e9 : MINE; /* (pieces with a stroke on them: the page makes those itself, so many a picture) */ const missed = (S: Square | null, name: string): boolean => { if (S !== null) return false; H.wish(name); return true; };
     const one = (n: Node, seen: boolean, first: boolean): void => {
       const up = n.parent; if (first && up !== null) this.touch(up); const own = R.byHand(n.l, n.f, n.si, n.sj);

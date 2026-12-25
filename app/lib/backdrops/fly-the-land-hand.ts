@@ -18,6 +18,8 @@ import { WaterThread, type Thread } from './starfieldplus/terrain/round/water-he
 
 /** Up to how high over the ground the hand reaches (metres); how long one must have stood still (seconds), and what still is: so much of one's height, or of a turn, in a second. */
 export const REACH = 6000;
+/** ...and up to how high it can still take back and hurry time, where there is a rock or a pit: a lake is seen on the map, and may go from there. */
+const SEES = 40_000;
 const RESTS = 0.35, STILL = 0.04;
 /** A rock's half width against how high one is. */
 const WIDE = 0.4;
@@ -36,6 +38,7 @@ export class LandKeys {
   private out = false;
   private turned = 1;
   private rest = 0;
+  private high = false;
   private was: { at: Three; ahead: Three } | null = null;
   private hurried = 0;
   private from = 0;
@@ -44,7 +47,7 @@ export class LandKeys {
 
   /** Another land, or none. What was done here is kept, and comes back with it. */
   end(): void { this.water?.end(); this.water = null; this.keys = null; this.round = null; this.held.clear(); this.out = false; this.rest = 0; this.was = null; this.tell(false); }
-  private tell(shown: boolean): void { const says: HandSays = { shown, out: this.out, doing: !shown || this.keys === null ? null : this.keys.rises !== null ? 'raise' : this.held.has('hurry') ? 'hurry' : null, busy: shown ? this.busy() : '' }, text = JSON.stringify(says); if (text === this.said) return; this.said = text; this.line(says); }
+  private tell(shown: boolean): void { const says: HandSays = { shown, high: this.high, out: this.out, doing: !shown || this.keys === null ? null : this.keys.rises !== null ? 'raise' : this.held.has('hurry') ? 'hurry' : null, busy: shown ? this.busy() : '' }, text = JSON.stringify(says); if (text === this.said) return; this.said = text; this.line(says); }
   private busy(): string {
     const K = this.keys; if (K === null) return ''; if (K.rises !== null) return `THE ROCK IS ${K.rises.toFixed(0)} M HIGH, ${Math.round(K.half * 2)} M WIDE`;
     if (!this.held.has('hurry')) return ''; const hours = Math.floor((K.ahead - this.from) / HOUR), days = Math.floor(hours / 24), gone = days > 0 ? `${days} ${days === 1 ? 'DAY' : 'DAYS'}` : `${hours} ${hours === 1 ? 'HOUR' : 'HOURS'}`, lake = K.lake(); return `${gone} LATER${lake === '' ? '' : ` · ${lake}`}`;
@@ -52,6 +55,7 @@ export class LandKeys {
 
   hear(ask: HandAsk): void {
     const K = this.keys; if (K === null || !K.on) { if ('up' in ask) this.held.delete(ask.up); if ('drop' in ask) this.held.clear(); return; }
+    if (this.high && (('down' in ask && (ask.down === 'raise' || ask.down === 'lower')) || 'out' in ask || 'roll' in ask)) return;
     if ('down' in ask) { if (ask.down === 'hurry' && !this.held.has('hurry')) { this.hurried = 0; this.from = K.ahead; } this.held.add(ask.down); K.down(ask.down); }
     else if ('up' in ask) { this.held.delete(ask.up); K.up(ask.up); }
     else if ('drop' in ask) { this.held.clear(); K.drop(); }
@@ -65,10 +69,11 @@ export class LandKeys {
     if (!near) return; const up = eye.up ?? 0, { was } = this, far = (a: Three, b: Three): number => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), still = was !== null && dt > 0 && far(was.at, eye.at) <= STILL * Math.max(2, up) * dt && far(was.ahead, eye.ahead) <= STILL * dt;
     this.was = { at: [...eye.at], ahead: [...eye.ahead] }; this.rest = still ? this.rest + dt : 0;
     // (Low, but not at rest: a key that is held goes on, or a rock that lifts the ground under one would let itself go.)
-    const low = up <= REACH, here = low && (this.rest >= RESTS || this.held.size > 0);
+    const done = (round.hand?.strokes.length ?? 0) > 0, low = up <= REACH || (done && up <= SEES), here = low && (this.rest >= RESTS || this.held.size > 0);
     if (this.keys === null) {
       const K = (this.keys = new HandKeys(round, (l, f, i, j) => raw.get(l, f, i, j), place.at, place.high, place.name === '' ? null : browserHandStore(), place.name)); void K.back(this.clock());
     }
+    this.high = up > REACH; if (this.high && this.out) { this.out = false; this.turned = 1; }
     const K = this.keys; if (here && !K.on) round.readyRocks(gl); if (!here && K.on) { this.held.clear(); K.drop(); } K.on = here;
     if (here && K.rises === null) K.half = Math.min(ROCK.most, Math.max(ROCK.least, up * WIDE * this.turned));
     if (here && this.held.has('hurry')) { this.hurried += dt; K.ahead += dt * HOUR * (Math.min(FASTEST, 2 ** this.hurried) - 1); }
@@ -77,7 +82,7 @@ export class LandKeys {
     if (this.water === null && round.hand !== null && (round.hand.live !== null || round.hand.strokes.length > 0)) { const start = this.start(); if (start !== null) this.water = new WaterThread(round.hand, round.near?.things.water ?? null, start).on(); }
     this.tell(here);
   }
-  draw(gl: WebGL2RenderingContext, eye: Eye): void { if (!this.out && !this.held.has('raise') && !this.held.has('lower') && this.rest < RESTS) return; this.keys?.draw(gl, eye); }
+  draw(gl: WebGL2RenderingContext, eye: Eye): void { if (this.high) return; if (!this.out && !this.held.has('raise') && !this.held.has('lower') && this.rest < RESTS) return; this.keys?.draw(gl, eye); }
 
   /** How much higher than the bare land one stands at a place (a unit way) for what hands have done there: on a rock, on a lake's water, in a pit. */
   over(p: Three, raw: Source): number {

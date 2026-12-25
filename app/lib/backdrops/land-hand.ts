@@ -3,7 +3,7 @@ import type { HandAsk, HandSays } from './fly-the-land';
 /**
  * FLY THE LAND, THE HAND: the road between its line of words (`../../components/backdrops/LandHand.tsx`) and the sky's thread, which `CanvasBackdrop.tsx` alone talks to. Without the land's key nobody lays it.
  */
-const NOTHING: HandSays = { shown: false, out: false, doing: null, busy: '' };
+const NOTHING: HandSays = { shown: false, high: false, out: false, doing: null, busy: '' };
 let says = NOTHING;
 let road: ((ask: HandAsk) => void) | null = null;
 const listeners = new Set<() => void>();

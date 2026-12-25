@@ -18,7 +18,7 @@ const KEY_ON = 'key key-fill key-on cursor-pointer px-1 text-ink-plate [--key-fi
  * keyboard's and can be pressed with the mouse. RAISE A ROCK, pressed with the mouse, takes the hand out: then the mouse held on the land raises one there, and the wheel sets how wide. Type only.
  */
 export default function LandHand() {
-  const { shown, out, doing, busy } = useSyncExternalStore(subscribeToHandLine, handLine, noHandLine);
+  const { shown, high, out, doing, busy } = useSyncExternalStore(subscribeToHandLine, handLine, noHandLine);
   const strip = useRef<HTMLDivElement>(null);
   /** What is held, and by which letter (none: by the mouse). */
   const held = useRef<{ what: Held; by: string } | null>(null);
@@ -132,7 +132,7 @@ export default function LandHand() {
       <div ref={strip} className="land-hand-field frame bg-hardware text-xl" role="toolbar" aria-label="THE HAND ON THE LAND" onMouseDown={(event) => event.preventDefault()}>
         {doing !== null ? (
           <span data-land-busy="">{busy}</span>
-        ) : out ? (
+        ) : high ? null : out ? (
           <>
             <span>HOLD THE MOUSE ON THE LAND. WHEEL: HOW WIDE</span>
             <button type="button" className={KEY_ON} aria-pressed="true" onClick={() => askHand({ out: false })} data-land-key="away">

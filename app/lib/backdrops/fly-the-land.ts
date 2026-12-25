@@ -21,7 +21,7 @@ export function landAsked(search: string): LandKey | null {
 /** THE HAND ON THE LAND, its keys (`./fly-the-land-hand.ts`): what the page says was pressed; `roll`: the wheel, so many notches forward, while the hand is out. */
 export type HandAsk = { down: 'raise' | 'lower' | 'back' | 'hurry' } | { up: 'raise' | 'lower' | 'back' | 'hurry' } | { drop: true } | { out: boolean } | { roll: number };
 /** ...and what the page's line of words is told: whether it stands there (one is at rest, low over the land), whether the hand is out for the mouse, and what is happening while a key is held (`doing`), in words. */
-export type HandSays = { shown: boolean; out: boolean; doing: 'raise' | 'hurry' | null; busy: string };
+export type HandSays = { shown: boolean; /** One is too high to raise anything, but sees what was raised: taking back and time are left. */ high: boolean; out: boolean; doing: 'raise' | 'hurry' | null; busy: string };
 
 /** What the page's thread asks, once it is there (`./fly-the-land-on.ts`). */
 export type LandHand = {
