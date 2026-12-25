@@ -17,7 +17,7 @@ import { countAround, SURROUND } from './surroundings';
  */
 export const GLOW = {
   /** The one switch. Off: every picture is as it was. */
-  on: false as boolean,
+  on: true as boolean,
   /**
    * FOUR ESTIMATES, NOT MEASURED. `thick`: how much light so much dust throws back (the glow is `1 - e^(-thick x dust)`). `holds`: how much of its dust a kind can hold: a dwarf is too light to keep its ash, a
    * giant's gas is too hot for dust. `crowd`: what the thickest knot tears out of a galaxy.

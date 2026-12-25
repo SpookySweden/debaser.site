@@ -520,7 +520,9 @@ export function* practiseWay(way: Seeing, palette: Palette, round: number): Gene
   const inks = wayInks((name) => dye(palette, name));
   const own = inksAt((name) => dye(palette, name), 0.3, false);
   yield;
-  const job = { dress: like, of: { name: '', map, slant: 1.5, inks: own, left: { gas: 1, young: 1 }, in: { way, inks, middle } }, rows: 0 };
+  // (With as many numbers in `left` as the page hands over, or the browser would learn it anew.)
+  const left: Left = GLOW.on ? { gas: 1, young: 1, dust: 0.5, glow: 0.5 } : { gas: 1, young: 1 };
+  const job = { dress: like, of: { name: '', map, slant: 1.5, inks: own, left, in: { way, inks, middle } }, rows: 0 };
   for (let k = 0; k < 6; k += 1) {
     sewn(job, SIDE / 32);
     yield;
