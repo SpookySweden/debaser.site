@@ -275,10 +275,10 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
   const S = 150, got = [], light = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255);
   for (const to of [1.22, 1.14, 1.05]) {
     const p = on(), at = (off) => { p.camera = { ...p.camera, x: 0, y: 0, z: -off * S }; }; at(to + 0.17); p.settle();
-    for (let k = 1; k <= 14; k += 1) { at(to + 0.17 - 0.012 * k); p.draw(); }
-    const seen = p.px.slice(); p.draw(0.2); const whole = p.px; let [apart, all] = [0, 0];
-    // (Two rows together: in big dots one stands for both.)
-    for (let y = 0; y + 1 < H; y += 2) for (let x = 0; x + 1 < W; x += 2) { const sum = (px) => light(px[y * W + x]) + light(px[y * W + x + 1]) + light(px[(y + 1) * W + x]) + light(px[(y + 1) * W + x + 1]); all += sum(whole); apart += Math.abs(sum(seen) - sum(whole)); }
+    for (let k = 1; k <= 14; k += 1) { at(k === 14 ? to : to + 0.17 - 0.012 * k); p.draw(); }
+    // (Held against the same place come to in one leap, out and back: nothing in that is left of a picture before, and it is in the big dots of flying too.)
+    const seen = p.px; at(to + 0.3); p.draw(); at(to); p.draw(); const whole = p.px; let [apart, all] = [0, 0];
+    for (let k = 0; k < W * H; k += 1) { all += light(whole[k]); apart += Math.abs(light(seen[k]) - light(whole[k])); }
     got.push(apart / Math.max(1, all));
   }
   ok(got.every((q) => q < 0.05), `straight in to its skin every row is where it belongs: at 1.22, 1.14 and 1.05 of its sizes ${got.map((q) => `${(q * 100).toFixed(1)}%`).join(', ')} of its light is not (5 allowed)`);
