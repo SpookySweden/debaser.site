@@ -26,6 +26,8 @@ import { trueShare } from './width-words';
 export const WAY = {
   /** The zoom sizes wait from: as wide as that a galaxy is a mark of a few cells, which is what it truly is some eight rolls on. */
   from: 8,
+  /** What is made for a galaxy ahead of the way to it may begin at this zoom. */
+  soon: 16,
   /** The far galaxies painted behind the web come no nearer than at this zoom. */
   behind: 14,
   /** THE GALAXY STANDS WHOLE: its long half this share of half the window's width, and no more than this share of half its height as it is tilted. */
@@ -193,7 +195,14 @@ function wholeOf(w: number, h: number, { flat, lean }: { flat: number; lean: num
   return (w * long) / Math.min((WAY.whole.wide * w) / 2, (WAY.whole.high * h) / 2 / high);
 }
 /** Null: on the map (nearer out than its last zoom), with nothing steered at, or past the galaxy whole, among its stars. The same number in as out: it goes by the picture alone. */
-export function wayNow(state: OmegaState): Way | null {
+export const wayNow = (state: OmegaState): Way | null => wayFrom(state, ZOOM.most * 0.9999);
+/** Still on the map, from zoom `WAY.soon` on, with a galaxy steered at and on the screen: the same, `at` 0, for whoever has to begin early. Null once `wayNow` isn't. */
+export function waySoon(state: OmegaState): Way | null {
+  const way = state.rung === 'cosmos' && wayNow(state) === null ? wayFrom(state, WAY.soon) : null;
+  const { w, h } = windowOf(state.cosmos);
+  return way !== null && way.centre.x >= 0 && way.centre.y >= 0 && way.centre.x < w && way.centre.y < h ? way : null;
+}
+function wayFrom(state: OmegaState, from: number): Way | null {
   const { cosmos, galaxy } = state;
   const { w, h } = windowOf(cosmos);
   const inside = state.rung === 'galaxy';
@@ -202,7 +211,7 @@ export function wayNow(state: OmegaState): Way | null {
   if (dot < 0 || dot >= cosmos.cycle.matter.n || (inside && (galaxy === null || galaxy.visit === null || galaxy.portrait === null))) return null;
   const deepest = deepestOf(cosmos, dot);
   const zoom = inside && galaxy !== null ? webZoom(galaxy, {}, deepest) : placeZoom(cosmos, dot);
-  if (!(zoom >= ZOOM.most * 0.9999)) return null;
+  if (!(zoom >= from)) return null;
   const trait = traitsOf(cosmos.cycle)[dot];
   const oval = webOvalOf(cosmos, dot, ZOOM.most);
   const size = longLy(trait);

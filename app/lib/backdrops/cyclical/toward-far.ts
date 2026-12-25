@@ -2,4 +2,4 @@
 import './sim';
 
 export * from './toward-way';
-export { towardPane } from './toward-pane';
+export * from './toward-pane';

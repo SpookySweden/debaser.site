@@ -4,18 +4,22 @@ import { COMPANIONS, placeStand } from './deepfield';
 import { placeDots as placeOnMap, refocus, zoomOf, type Lifted, type LiftView } from './lift';
 import type { Cycle, RailState } from './rails';
 import { dotAt, ZOOM, type CyclicalState, type Followed } from './sim';
+import type { Way } from './toward-way';
 import { TOWARD_SAYS } from './toward-words';
 
 /**
  * FROM THE ROPE TO ONE GALAXY, the way in (`toward-way.ts`, `toward-pane.ts`): what `sim.ts`, `dive.ts` and `survey.ts` call. Nothing of it is fetched until the page says that it is wanted; until its files are there, and with
  * it off, each of these answers what those files did by themselves before there was any of this.
  */
-type Far = typeof import('./toward-far');
+/** What `toward-pane.ts` may have besides its picture: begun ahead of the way, whether more is being made, let go. */
+type Makes = { towardSoon?: (state: OmegaState, env: EngineEnv, way: Way) => void; towardMakes?: () => boolean; endToward?: () => void };
+type Far = typeof import('./toward-far') & Makes;
 const DOOR: { far: Far | null; wanted: boolean; coming: boolean } = { far: null, wanted: false, coming: false };
 /** The page's word on it. True: it was meant for this door. */
 export function towardSaid(name: string): boolean {
   if (name === TOWARD_SAYS.off) {
     DOOR.wanted = false;
+    DOOR.far?.endToward?.();
     return true;
   }
   if (name !== TOWARD_SAYS.on) return false;
@@ -33,6 +37,8 @@ export function towardSaid(name: string): boolean {
   return true;
 }
 const far = (): Far | null => (DOOR.wanted ? DOOR.far : null);
+/** For the page, where it draws the sky itself: whether something is still to come, so that with motion off it asks for a picture again. */
+export const towardWaits = (): boolean => DOOR.wanted && (DOOR.far === null || DOOR.far.towardMakes?.() === true);
 /** Whether the wheel goes on past the map. */
 export const towardOn = (): boolean => far() !== null;
 
@@ -77,6 +83,12 @@ export const rulerShare = (state: CyclicalState): number => far()?.rulerShare(st
 /** After the picture and before the marks and words: what lies between the map and the galaxy (`toward-pane.ts`). */
 export function towardOver(pixels: Uint32Array, state: OmegaState, env: EngineEnv, palette: Palette): void {
   const its = far();
-  const way = its?.wayNow(state) ?? null;
-  if (way !== null) its?.towardPane(pixels, state, env, palette, way);
+  if (its === null) return;
+  const way = its.wayNow(state);
+  if (way !== null) {
+    its.towardPane(pixels, state, env, palette, way);
+    return;
+  }
+  const soon = its.towardSoon === undefined ? null : its.waySoon(state);
+  if (soon !== null) its.towardSoon?.(state, env, soon);
 }
