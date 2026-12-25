@@ -17,24 +17,27 @@ export const GROWS = CORE + 2 * PAD;
 export const KEEPS = CORE + 2 * EDGE;
 /** Neighbours are blended over this many samples to either side of their joint. */
 export const BAND = 10;
-export const NAMES = ['WORLD', 'REGION', 'COUNTRY', 'DISTRICT', 'VALE', 'PARISH', 'FARM', 'FIELD'] as const;
+export const NAMES = ['WORLD', 'REGION', 'COUNTRY', 'DISTRICT', 'VALE', 'PARISH', 'FARM', 'FIELD', 'METRE'] as const;
 /** COUNTRY, the finest the rain itself makes. Under it lies the world's own fine noise; with `GROWN.deep` the ladder's land, down to `DEEPEST`. */
 export const FINEST = 2;
 export const DEEPEST = 7;
+/** (METRE, 1.5 m a sample, has its name and its place here; its land is another's to make.) */
 /** Pieces along a face's side at each fineness. */
-export const ACROSS = [1, 4, 16, 64, 256, 1024, 4096, 16384];
+export const ACROSS = [1, 4, 16, 64, 256, 1024, 4096, 16384, 65536];
 /** A sample's size at each (radians, at a face's middle). */
 export const SIZE = ACROSS.map((n, l) => (l === 0 ? 2 / NET : 2 / n / CORE));
 
-/** A piece's name: its fineness, face and place there, in one whole number under 2^38 (no int32: no bit sums on it). */
+/** A piece's name: its fineness, face and place there, in one whole number. REGION and COUNTRY have the small numbers they always had; the ladder's are greater than any int32 and under 2^38 (no bit sums on them). */
 const PLACES = 65536;
-export const nameOf = (l: number, f: number, i: number, j: number): number => ((l * 6 + f) * PLACES + i) * PLACES + j;
-export const faceIn = (name: number): number => Math.floor(name / (PLACES * PLACES)) % 6;
+const OLD = (FINEST + 1) * 6 * 64 * 64;
+export const nameOf = (l: number, f: number, i: number, j: number): number => (l <= FINEST ? ((l * 6 + f) * 64 + i) * 64 + j : ((l * 6 + f) * PLACES + i) * PLACES + j);
+export const faceIn = (name: number): number => Math.floor(name < OLD ? name / 4096 : name / (PLACES * PLACES)) % 6;
 export type Where = { l: number; f: number; i: number; j: number; a0: number; b0: number; side: number };
 export function whereIs(name: number): Where {
-  const j = name % PLACES;
-  const i = Math.floor(name / PLACES) % PLACES;
-  const lf = Math.floor(name / (PLACES * PLACES));
+  const places = name < OLD ? 64 : PLACES;
+  const j = name % places;
+  const i = Math.floor(name / places) % places;
+  const lf = Math.floor(name / (places * places));
   const l = Math.floor(lf / 6);
   const side = 2 / ACROSS[l];
   return { l, f: lf % 6, i, j, a0: -1 + i * side, b0: -1 + j * side, side };
