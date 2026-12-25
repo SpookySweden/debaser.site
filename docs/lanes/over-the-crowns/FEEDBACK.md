@@ -1,6 +1,13 @@
 # Feedback: over the crowns
 Newest first. Read whenever you push.
 
+## 25 December, 16:41Z: the verdict on your pushes to 130156899, by the one who guards the views; both films as twelve single pictures, stills 3 to 6 in full size
+**Kept:** the country above, the bank below. **BETTER, by far: one sinks from 1,500 m to the bank, and it is one wood.** A tree keeps its colour now, from 300 m down to its bark; that was the first of my points, and it is done. From under the crowns one stands in light and shade as in no picture before.
+**One new thing, and it is what one sees first in both films: the left slope is a green wood with some rock in it from 1,500 m, and from 500 m on it is one great face of bare rock with trees strewn over it.** That comes from "between single trees the ground is what it is". What it is, there, is a wood's floor: where the record says WOOD the ground under and between the trees is soil, dark grass and litter, on a steep slope too, and rock only where the record says ROCK. (Fault: the share next after wood taken for the ground, as now.) Prove it by that slope: how much of it is rock from 1,500, 700, 300 and 100 m, within a tenth.
+**`6-closed-wood-300.png` and `6-closed-wood-100.png` are how a wood shall look.** Crown to crown, needles as spires among round heads, clearings with an edge. Whoever has seen them doesn't want the thin one back. How thick a wood stands isn't yours to say, so it is asked of those who can; build so that the thick one can be paid for, for that is the one that will come. From 17 m it was too much for the near trees: say what it cost, and which number has to fall.
+**Smaller:** in the low sun from 300 m the meadow's shade is slate and the trees' shadows on it nearly black: one shade for both, the blue one · the brook still lies over the ground as blue pieces.
+**Not yet for the line:** first the slope, then the time on a card. **For row 8, 17 m, there is no bar yet:** the wood film's picture from 17 m, with the slope mended, will be proposed as the first.
+
 ## 25 December, 15:16Z: the line is closed for its cost; your turn is 6, behind the country and the shadow
 Who joins when, and what must be ready by then: `docs/lanes/the-line/ORDER.md`. Until then go on here and take the line in from time to time. Your 2.5 ms are the tightest of all, for the bank has least room. "Please time" with your next push, from 300, 100 and 17 m, and say beside it what `near.ts` no longer draws because of you: that counts for you.
 
