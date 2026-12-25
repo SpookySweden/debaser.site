@@ -10,11 +10,12 @@
 import { type Palette, dye, mix, pixel } from '../engine';
 import { coarseMap, coarseSteps, dwarfMap, dwarfSteps, unitOf, withSuns } from '../cyclical/hearth-map';
 import { askGas, gasAsked } from './hearth-helper';
-import { BOX, CLOUDS_GONE, HEARTH, MAPS, SIDE, drawDisc, dress, heartTable, inksAt, leavesNow, newDress, putBack, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
+import { BOX, CLOUDS_GONE, HEARTH, MAPS, SIDE, drawDisc, dress, heartTable, inksAt, leavesNow, leavesSteps, newDress, putBack, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
 import { drawRound, drawSealed, dressIn, heartIn, heartOf, lumpsOf, middleOf, readyWays, roundIn, wayInks, type Lens, type Lump, type Round, type Sealed, type Seeing, type WayInks } from './hearth-ways';
+import { allOf, type Steps } from '../shared/slices';
 import { starInks } from '../seeing/looking';
 import { GLOW, type Glow } from '../cyclical/glow';
-import { dotsOf, drawDots, leftInks, lightOf, newSown, sow, sownBetween, sunInks, type Dots, type Sown } from './hearth-dots';
+import { dotsOf, dotSteps, drawDots, leftInks, lightOf, newSown, sow, sownBetween, sunInks, type Dots, type Sown } from './hearth-dots';
 import type { Portrait, PortraitGrains } from './portrait';
 import type { StarState } from './state';
 import type { Camera } from './universe';
@@ -96,7 +97,7 @@ export const forgetHearth = (): void => LOOKS.clear();
 /** What a galaxy's first picture from outside needs, made with it, a piece at a time (`galaxies.ts`): so none of it falls into one picture. */
 export function* hearthSteps(kind: Kind, seed: number, made: { readonly systems: readonly { readonly x: number; readonly z: number; readonly heat: number }[]; readonly portrait: Portrait }): Generator<void, void, void> {
   if (!HEARTH.on) return;
-  if (kind !== 'dwarf') readyHeart(kind === 'giant' ? 'giant' : 'disc');
+  if (kind !== 'dwarf') yield* readyHeart(kind === 'giant' ? 'giant' : 'disc');
   yield* readyWays();
   yield;
   if (kind === 'giant') return;
@@ -105,13 +106,15 @@ export function* hearthSteps(kind: Kind, seed: number, made: { readonly systems:
   yield;
   const look = lookOf(kind, seed);
   look.map ??= withSuns(smooth, unitOf(kind, radius), made.systems);
-  waitsNow();
-  leavesNow();
+  yield;
+  yield* waitSteps();
+  yield;
+  yield* leavesSteps();
   yield;
   look.points ??= pointsOf(grains, unitOf(kind, radius));
   if (!GLOW.on) return;
   yield;
-  look.dots ??= dotsOf(grains, unitOf(kind, radius));
+  look.dots ??= yield* dotSteps(grains, unitOf(kind, radius));
 }
 
 /** Spiral `seed` is being made ahead: its gas may run. */
@@ -140,17 +143,21 @@ export function outsideNow(kind: Kind, camera: { readonly x: number; readonly y:
 
 /** How long each place of the maps waits before its gas arrives, 0 to 1: by lumps some ten places wide, so that it comes in patches and not as a curtain. */
 let waits: Float32Array | null = null;
-function waitsNow(): Float32Array {
+const waitsNow = (): Float32Array => waits ?? allOf(waitSteps());
+function* waitSteps(): Steps<Float32Array> {
   if (waits !== null) return waits;
-  waits = new Float32Array(SIDE * SIDE);
+  const each = new Float32Array(SIDE * SIDE);
   const at = (x: number, y: number): number => ((Math.imul(Math.imul(x + 37, 374761393) ^ Math.imul(y + 91, 668265263), 1274126177) >>> 8) & 0xffff) / 65535;
-  for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) {
-    const [u, v] = [x / 10, y / 10];
-    const [X, Y] = [Math.floor(u), Math.floor(v)];
-    const [p, q] = [u - X, v - Y].map((t) => t * t * (3 - 2 * t));
-    waits[y * SIDE + x] = (at(X, Y) * (1 - p) + at(X + 1, Y) * p) * (1 - q) + (at(X, Y + 1) * (1 - p) + at(X + 1, Y + 1) * p) * q;
+  for (let y = 0; y < SIDE; y += 1) {
+    if (y % 16 === 15) yield;
+    for (let x = 0; x < SIDE; x += 1) {
+      const [u, v] = [x / 10, y / 10];
+      const [X, Y] = [Math.floor(u), Math.floor(v)];
+      const [p, q] = [u - X, v - Y].map((t) => t * t * (3 - 2 * t));
+      each[y * SIDE + x] = (at(X, Y) * (1 - p) + at(X + 1, Y) * p) * (1 - q) + (at(X, Y + 1) * (1 - p) + at(X + 1, Y + 1) * p) * q;
+    }
   }
-  return waits;
+  return (waits = each);
 }
 /** The dress `since` seconds after the gas began to arrive, place by place, into `out`. */
 export function arriving(was: Dress, comes: Dress, since: number, out: Dress): void {
@@ -358,11 +365,11 @@ const HEATS = ['light-red', 'tangerine', 'vellum', 'white', 'light-blue'] as con
 /** The brightest of its grains that show from far outside, spread as they lie: the single suns on top. */
 function pointsOf(grains: PortraitGrains & { readonly far?: Uint8Array }, unit: number): Point[] {
   const { far, light, heat } = grains;
-  const by: number[] = [];
-  for (let n = 0; n < grains.n; n += 1) if (far === undefined || far[n] > 0) by.push(n);
   // (Their own order among equals is a seeded shuffle.)
+  const rows: number[][] = Array.from({ length: 256 }, () => []);
+  for (let n = 0; n < grains.n; n += 1) if (far === undefined || far[n] > 0) rows[255 - light[n]].push(n);
   const first: number[] = [];
-  for (let l = 255; l >= 0 && first.length < POINTS; l -= 1) for (const n of by) if (light[n] === l && first.length < POINTS) first.push(n);
+  for (const row of rows) for (const n of row) if (first.length < POINTS) first.push(n);
   return first.map((n) => {
     const luck = ((Math.imul(n + 5, 0x9e3779b1) >>> 16) & 255) / 255;
     return { x: grains.x[n] / unit, y: grains.y[n] / unit, z: grains.z[n] / unit, heat: heat[n] / 255, much: 0.32 + 0.6 * luck ** 3 };

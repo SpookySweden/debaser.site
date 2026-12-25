@@ -6,6 +6,7 @@
  *   every picture:   `drawDots`: numbers in rows and nothing made, for there are thousands of them
  */
 import { mix, type Palette, dye } from '../engine';
+import { allOf, type Steps } from '../shared/slices';
 import type { Dress } from './hearth';
 import type { PortraitGrains } from './portrait';
 import type { Camera } from './universe';
@@ -55,13 +56,15 @@ const ROUNDS = 64;
 /** How much of a dot so far down its small place's list is seen now. */
 const stands = new Float32Array(ROUNDS);
 const SHARES = [0, 0.25, 0.22, 0.53] as const;
-export function dotsOf(grains: PortraitGrains & { readonly far?: Uint8Array }, unit: number): Dots {
+export const dotsOf = (grains: PortraitGrains & { readonly far?: Uint8Array }, unit: number): Dots => allOf(dotSteps(grains, unit));
+export function* dotSteps(grains: PortraitGrains & { readonly far?: Uint8Array }, unit: number): Steps<Dots> {
   const { far, light } = grains;
   const by: number[] = [];
   // (The brightest first; their own order among equals is a seeded shuffle.)
   const rows: number[][] = Array.from({ length: 256 }, () => []);
   for (let i = 0; i < grains.n; i += 1) if (far === undefined || far[i] > 0) rows[255 - light[i]].push(i);
   for (const row of rows) for (const i of row) by.push(i);
+  yield;
   const n = Math.min(by.length, DOTS.most);
   const of = by.slice(0, Math.min(n, DOTS.least));
   const sorts: number[][] = [[], [], [], []];
@@ -76,9 +79,17 @@ export function dotsOf(grains: PortraitGrains & { readonly far?: Uint8Array }, u
     roundOf.set(i, round);
   };
   for (const i of of) count(i);
-  for (const sort of sorts) {
-    for (const i of sort) count(i);
-    sort.sort((a, b) => (roundOf.get(a) as number) - (roundOf.get(b) as number));
+  for (let q = 0; q < sorts.length; q += 1) {
+    // (Laid out by its round as it is counted, each round in the order it came: what sorting them by it afterwards gave, in one piece.)
+    const byRound: number[][] = [];
+    for (let k = 0; k < sorts[q].length; k += 1) {
+      const i = sorts[q][k];
+      count(i);
+      (byRound[roundOf.get(i) as number] ??= []).push(i);
+      if (k % 2048 === 2047) yield;
+    }
+    sorts[q] = byRound.flat();
+    yield;
   }
   const next = [0, 0, 0, 0];
   while (of.length < n) {
@@ -88,12 +99,23 @@ export function dotsOf(grains: PortraitGrains & { readonly far?: Uint8Array }, u
     if (best === 0) break;
     of.push(sorts[best][next[best]]);
     next[best] += 1;
+    if (of.length % 2048 === 0) yield;
   }
+  yield;
   const row = (at: (i: number) => number): Float32Array => Float32Array.from(of, at);
+  yield;
   const round = Uint8Array.from(of, (i) => Math.min(ROUNDS - 1, roundOf.get(i) as number));
   const rounds = new Float32Array(ROUNDS);
   for (const r of round) rounds[r] += 1 / of.length;
-  return { n: of.length, round, rounds, at: Float32Array.from({ length: of.length * 3 }, (_, q) => [grains.x, grains.y, grains.z][q % 3][of[(q / 3) | 0]] / unit), heat: row((i) => grains.heat[i] / 255), luck: row(luckOf) };
+  yield;
+  const at = new Float32Array(of.length * 3);
+  for (let k = 0; k < of.length; k += 1) {
+    at[k * 3] = grains.x[of[k]] / unit;
+    at[k * 3 + 1] = grains.y[of[k]] / unit;
+    at[k * 3 + 2] = grains.z[of[k]] / unit;
+  }
+  yield;
+  return { n: of.length, round, rounds, at, heat: row((i) => grains.heat[i] / 255), luck: row(luckOf) };
 }
 
 /** The suns' inks by their heat, in so many steps, from the coolest. */

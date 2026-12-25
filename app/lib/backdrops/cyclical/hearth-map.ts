@@ -6,6 +6,7 @@
  *   `withSuns`:  either, with the light of the young suns one can go to
  */
 import { BOX, MAPS, SIDE } from '../starfieldplus/hearth';
+import { allOf, type Steps } from '../shared/slices';
 import { fieldFor, type FieldAt } from './field';
 import { RADIUS, type Kind } from './layout';
 
@@ -16,33 +17,31 @@ export const unitOf = (kind: Kind, radius: number): number => radius * (kind ===
 const MEAN = { from: 0.25, to: 0.85 };
 /** Kept in steps this fine: a last place that differs from machine to machine is the same place on all of them. */
 const FINE = 4096;
-export function evened(map: Float32Array, kind: Kind): Float32Array {
+export const evened = (map: Float32Array, kind: Kind): Float32Array => allOf(evenSteps(map, kind));
+function* evenSteps(map: Float32Array, kind: Kind): Steps<Float32Array> {
   const [r0, r1] = [((kind === 'dwarf' ? 0 : MEAN.from) / BOX) * SIDE, (MEAN.to / BOX) * SIDE];
   for (let k = 0; k < MAPS; k += 1) {
     let s = 0;
     let many = 0;
-    for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) {
-      const r = Math.sqrt((x + 0.5 - SIDE / 2) ** 2 + (y + 0.5 - SIDE / 2) ** 2);
-      if (r < r0 || r >= r1) continue;
-      s += map[(y * SIDE + x) * MAPS + k];
-      many += 1;
+    for (let y = 0; y < SIDE; y += 1) {
+      if (y % 64 === 63) yield;
+      for (let x = 0; x < SIDE; x += 1) {
+        const r = Math.sqrt((x + 0.5 - SIDE / 2) ** 2 + (y + 0.5 - SIDE / 2) ** 2);
+        if (r < r0 || r >= r1) continue;
+        s += map[(y * SIDE + x) * MAPS + k];
+        many += 1;
+      }
     }
+    yield;
     const by = s > 0 ? many / s : 0;
     for (let i = k; i < map.length; i += MAPS) map[i] = Math.round(map[i] * by * FINE) / FINE;
   }
   return map;
 }
 
-/** All at once, what is written as pieces. */
-function whole<T>(steps: Generator<void, T, void>): T {
-  for (;;) {
-    const step = steps.next();
-    if (step.done === true) return step.value;
-  }
-}
 const DIM = 0.36;
 /** The maps as the field alone has them (a pause every few rows: some sixty milliseconds in all). */
-export const coarseMap = (kind: Kind, seed: number): Float32Array => whole(coarseSteps(kind, seed));
+export const coarseMap = (kind: Kind, seed: number): Float32Array => allOf(coarseSteps(kind, seed));
 export function* coarseSteps(kind: Kind, seed: number): Generator<void, Float32Array, void> {
   const R = RADIUS[kind];
   const unit = unitOf(kind, R);
@@ -68,7 +67,8 @@ export function* coarseSteps(kind: Kind, seed: number): Generator<void, Float32A
     }
   }
   yield;
-  evened(map, kind);
+  yield* evenSteps(map, kind);
+  yield;
   // (Fainter than what comes: it is the gas that lights the arms.)
   for (let q = 0; q < map.length; q += MAPS) for (let k = 1; k < 4; k += 1) map[q + k] *= DIM;
   return map;
@@ -107,7 +107,7 @@ function smoothed(a: Float32Array, times: number): Float32Array {
 const FAINT = 0.42;
 type Grains = { readonly n: number; readonly x: Float32Array; readonly z: Float32Array };
 /** A dwarf's maps: small, untidy, blue; clouds where its suns lie thick, a few births in them, no heart. */
-export const dwarfMap = (seed: number, radius: number, grains: Grains): Float32Array => whole(dwarfSteps(seed, radius, grains));
+export const dwarfMap = (seed: number, radius: number, grains: Grains): Float32Array => allOf(dwarfSteps(seed, radius, grains));
 export function* dwarfSteps(seed: number, radius: number, grains: Grains): Generator<void, Float32Array, void> {
   const unit = unitOf('dwarf', radius);
   const lie = new Float32Array(SIDE * SIDE);
@@ -156,7 +156,8 @@ export function* dwarfSteps(seed: number, radius: number, grains: Grains): Gener
     }
   }
   yield;
-  evened(map, 'dwarf');
+  yield* evenSteps(map, 'dwarf');
+  yield;
   // (A small one is a faint one: seen from as near as this it would outshine every spiral.)
   for (let q = 0; q < map.length; q += MAPS) for (let k = 0; k < 4; k += 1) map[q + k] *= FAINT;
   return map;

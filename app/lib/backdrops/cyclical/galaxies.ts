@@ -120,7 +120,7 @@ export const KEPT_BYTES = 24 << 20;
 const GALAXIES: Keep<Galaxy> = newKeep<Galaxy>({ budgetBytes: KEPT_BYTES, size: () => GALAXY_BYTES });
 
 /** How many galaxies have been made (the checks: a dive back into a kept galaxy makes none). */
-export const MADE = { count: 0, ahead: 0 };
+export const MADE = { count: 0, ahead: 0, /** ...and how many were finished, however they were made. */ kept: 0 };
 
 /** The galaxy being made ahead (`makeAhead`), a piece at a time; one at a time, the last asked for. */
 let ahead: { seed: number; steps: Building } | null = null;
@@ -153,6 +153,7 @@ function kept(seed: number, built: Built): Galaxy {
   const made: Galaxy = { seed, systems: built.systems, holes: built.holes, span: built.span, structure: built.structure, portrait: built.portrait };
   model = made;
   put(GALAXIES, seed, made);
+  MADE.kept += 1;
   return made;
 }
 

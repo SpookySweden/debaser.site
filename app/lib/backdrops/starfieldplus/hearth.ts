@@ -9,6 +9,7 @@
  *
  * Lengths are in the galaxy's own one (`unitOf`), its heart at 0, 0, 0; the maps are `BOX` wide.
  */
+import { allOf, type Steps } from '../shared/slices';
 import { drawComing } from './hearth-coming';
 import type { Camera } from './universe';
 
@@ -140,7 +141,7 @@ const BALLS = {
 } as const;
 /** How much of a heart a line of sight has, by how near it passes: once for the page. */
 const through: Partial<Record<keyof typeof BALLS, Float32Array>> = {};
-function heartLight(kind: keyof typeof BALLS): Float32Array {
+function* heartSteps(kind: keyof typeof BALLS): Steps<Float32Array> {
   const kept = through[kind];
   if (kept !== undefined) return kept;
   const { reach, light, much } = BALLS[kind];
@@ -154,12 +155,14 @@ function heartLight(kind: keyof typeof BALLS): Float32Array {
       s += light(Math.sqrt(b + z * z)) * 2 * ((k + 0.5) / 400) * (1.4 / 400);
     }
     out[i] = s * 2 * much;
+    if (i % 64 === 63) yield;
   }
   return (through[kind] = out);
 }
+const heartLight = (kind: keyof typeof BALLS): Float32Array => through[kind] ?? allOf(heartSteps(kind));
 /** The heart's light coloured and squeezed. `much`: how much of it there is. */
-/** What the heart's light takes to work out, once for the page (some ten milliseconds): made ahead. */
-export const readyHeart = (kind: keyof typeof BALLS): void => void heartLight(kind);
+/** What the heart's light takes to work out, once for the page (some ten milliseconds): made ahead, in pieces. */
+export const readyHeart = (kind: keyof typeof BALLS): Steps<unknown> => heartSteps(kind);
 export function heartTable(inks: Inks, kind: keyof typeof BALLS = 'disc', much = 1): Heart {
   const light = heartLight(kind);
   const { reach, flat } = BALLS[kind];
@@ -219,21 +222,23 @@ export const CLOUDS_GONE = 0.15;
  */
 export const LEAVES = 32;
 let leaving: Uint16Array | null = null;
-export function leavesNow(): Uint16Array {
+export const leavesNow = (): Uint16Array => leaving ?? allOf(leavesSteps());
+export function* leavesSteps(): Steps<Uint16Array> {
   if (leaving !== null) return leaving;
   const n = LEAVES * LEAVES;
   const full = Float32Array.from({ length: n }, (_, i) => ((Math.imul(Math.imul(i + 11, 0x9e3779b1) ^ (i >> 3), 0x85ebca6b) >>> 16) / 65536) * 0.35);
   const near: { x: number; y: number; much: number }[] = [];
   for (let y = -6; y <= 6; y += 1) for (let x = -6; x <= 6; x += 1) near.push({ x, y, much: Math.exp(-(x * x + y * y) / 4.5) });
-  leaving = new Uint16Array(n);
+  const order = new Uint16Array(n);
   for (let turn = 0; turn < n; turn += 1) {
+    if (turn % 64 === 63) yield;
     let at = 0;
     for (let i = 1; i < n; i += 1) if (full[i] < full[at]) at = i;
-    leaving[at] = turn;
+    order[at] = turn;
     for (const { x, y, much } of near) full[(((at >> 5) + y) & 31) * LEAVES + ((at + x) & 31)] += much;
     full[at] = Infinity;
   }
-  return leaving;
+  return (leaving = order);
 }
 /** What was there before (`bare`), where the clouds' dots have left: `left` of them are still there (`leavesNow`). */
 export function putBack(pixels: Uint32Array, bare: Uint32Array, w: number, left: number): void {
