@@ -109,7 +109,10 @@ Finding out who meets whom (about 50 ms for the map, 240 for the ending) is done
 
 ## Other checks
 
-On the finished code, joined with main of 25 December, the switch off as it ships: `npm run verify` passes; `checks:changed` ran 176 checks, 169 green, one not judged (`build-trace` wants a finished build). The other six:
+Joined with main of 25 December, the switch off as it ships.
+
+- **On the finished code:** `npm run verify` passes, and 25 checks nearest to what was changed were run: 24 green. `slide` is red in one of its four parts: it builds main's own kernel anew and compares the bytes, and this machine's compiler gives others. This lane doesn't touch that kernel, and all it draws is the same.
+- **Before the last changes for the cost:** `checks:changed` ran 176 checks, 169 green, one not judged (`build-trace` wants a finished build). So were OMEGA's galaxies compared (1,604 pictures). They were not run again after it. The other six:
 
 | Check | Why |
 |---|---|
