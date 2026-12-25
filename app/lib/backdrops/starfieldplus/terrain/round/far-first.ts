@@ -14,6 +14,8 @@ import { CORE, EDGE, FACES, RADIUS, SIDE, dot, facePoint, nameOf, type Square, t
 
 /** Samples along a net; metres from one to the next; the ladder's levels its heights are read from, the coarser ones first, for where the finest isn't there yet. */
 const N = 512, NETS = [{ step: 0.375, levels: [8, 9] }, { step: 1.5, levels: [6, 7, 8] }, { step: 12, levels: [5, 6] }, { step: 96, levels: [3, 4, 5] }] as const, STEPS = 7, FIRST = 0.8;
+/** So many milliseconds of a picture the nets may wait for their squares: a square that was never asked for is opened where it is asked, and all four nets' first ones together held a fall for over half a second. What isn't got goes on in the next picture. */
+export const WAIT = 4;
 /** How far from a net's middle it may be asked; toward the sun it is walked 128 samples: together they never leave it. */
 export const HOLDS = NETS.map((n) => n.step * 120);
 const HIGH = '#version 300 es\nprecision highp float; precision highp sampler2D;\n';
@@ -60,7 +62,7 @@ export class FarFirst {
   rocked(): void { for (const n of this.nets) n.name = ''; this.fell = false; this.looked = 99; }
   dug(): void { this.fell = true; this.job = null; if (this.nets.length > 0) this.nets[0].name = ''; this.looked = 99; }
   private fell = false;
-  lost(): void { this.card = null; this.made = null; this.rounds = null; this.nets = []; this.now = this.was = null; this.job = null; this.glide = 1; }
+  lost(): void { this.card = null; this.made = null; this.rounds = null; this.nets = []; this.now = this.was = null; this.job = null; this.glide = 1; this.ahead = ''; }
 
   /** Its three programs, made in the background (`programs.ts`). False: not done yet, and there is no such shade until they are. */
   private made: Programs | null = null;
@@ -89,14 +91,22 @@ export class FarFirst {
     for (let b = 0; b < n; b += 1) for (let a = 0; a < n; a += 1) V.push(...at(a, b), ...at(a + 1, b), ...at(a, b + 1), ...at(a + 1, b), ...at(a + 1, b + 1), ...at(a, b + 1));
     gl.bindTexture(gl.TEXTURE_2D, c.h); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIDE, SIDE, gl.RED, gl.FLOAT, S.h); gl.bindBuffer(gl.ARRAY_BUFFER, c.corners); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(V), gl.STREAM_DRAW); gl.drawArrays(gl.TRIANGLES, 0, n * n * 6); this.told.squares += 1;
   }
-  /** A net's heights, where one has gone too far from its middle or more of its land has come. True: they were made anew. */
-  private settle(c: Card, k: number, x: number, y: number): boolean {
+  /** A net's heights, where one has gone too far from its middle or more of its land has come. True: they were made anew. `until`: when this picture has waited enough; what is open by then stays open, so the next one gets further. */
+  private settle(c: Card, k: number, x: number, y: number, until: number): boolean {
     const net = this.nets[k], { step, levels } = NETS[k], every = step * 32, far = Math.max(Math.abs(x - net.x), Math.abs(y - net.y)); let nx = net.x, ny = net.y; if (net.heights === null || far > step * 40) { nx = Math.round(x / every) * every; ny = Math.round(y / every) * every; }
-    const there: Square[] = [], lack: string[] = []; for (const l of levels) for (const name of this.over(l, nx, ny, (N / 2) * step)) { const [a, f, i, j] = name.split('/').map(Number), s = this.get(a, f, i, j); if (s !== null) there.push(s); else if (l === levels[levels.length - 1] || l === levels[0]) lack.push(name); }
+    const there: Square[] = [], lack: string[] = []; for (const l of levels) for (const name of this.over(l, nx, ny, (N / 2) * step)) { if (performance.now() > until) { this.looked = 99; return false; } const [a, f, i, j] = name.split('/').map(Number), s = this.get(a, f, i, j); if (s !== null) there.push(s); else if (l === levels[levels.length - 1] || l === levels[0]) lack.push(name); }
     if (lack.length > 0) this.ask(lack); const name = `${nx},${ny},${there.map((s) => `${s.l}/${s.f}/${s.i}/${s.j}`).join()}`; if (name === net.name || there.length === 0) return false;
     const { gl } = c; gl.bindFramebuffer(gl.FRAMEBUFFER, c.hf[k]); gl.viewport(0, 0, N, N); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true); gl.clearColor(-6000, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(c.put); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(c.at.uH, 0); gl.uniform3f(c.at.uNet, nx, ny, 2 / (N * step)); gl.uniform1f(c.at.uBase, this.base); gl.bindVertexArray(c.quad); for (const s of there) this.lay(c, s); gl.bindVertexArray(null);
     net.x = nx; net.y = ny; net.name = name; net.heights = c.heights[k]; return true;
   }
+
+  /** Still too high for the hills' shade to count: the squares the nets will want are opened ahead, a part each picture. Nothing is asked for that isn't there, and nothing drawn. */
+  early(x: number, y: number): void {
+    const at = NETS.map(({ step }) => [Math.round(x / (step * 32)) * step * 32, Math.round(y / (step * 32)) * step * 32] as const), name = at.join(); if (name === this.ahead) return; const until = performance.now() + WAIT;
+    for (let k = NETS.length - 1; k >= 0; k -= 1) for (const l of NETS[k].levels) for (const s of this.over(l, at[k][0], at[k][1], (N / 2) * NETS[k].step)) { if (performance.now() > until) return; const [a, f, i, j] = s.split('/').map(Number); this.get(a, f, i, j); }
+    this.ahead = name;
+  }
+  private ahead = '';
 
   /** One step of the job. The coarsest net first; each ends by going on in the one round it. */
   private pass(c: Card): void {
@@ -122,7 +132,7 @@ export class FarFirst {
   /** One picture's share. `x`, `y`: over what place the eye is, in the frame; `sun` there. `whole`: if nothing is told yet, all of it now. */
   prepare(gl: WebGL2RenderingContext, x: number, y: number, sun: Three, whole = false): void {
     if (gl.isContextLost()) return; if (!this.awake(gl)) return; const c = this.start(gl); this.told.passes = 0; this.told.squares = 0; if (sun[2] < -0.06) { return; }
-    this.since += 1; const moved: number[] = []; this.looked += 1; const due = this.now === null || this.looked >= 20 || Math.max(Math.abs(x - this.eye[0]), Math.abs(y - this.eye[1])) > NETS[0].step * 8; if (this.job === null && due) { this.looked = 0; this.eye = [x, y]; for (let k = 0; k < NETS.length; k += 1) if (this.settle(c, k, x, y)) moved.push(k); if (this.nets.some((n) => n.heights === null)) return; }
+    this.since += 1; const moved: number[] = []; this.looked += 1; const due = this.now === null || this.looked >= 20 || Math.max(Math.abs(x - this.eye[0]), Math.abs(y - this.eye[1])) > NETS[0].step * 8; if (this.job === null && due) { this.looked = 0; this.eye = [x, y]; const until = this.fell || whole ? Infinity : performance.now() + WAIT; /* (What is dug, and who is put down close by, sees it at once.) */ for (let k = 0; k < NETS.length; k += 1) if (this.settle(c, k, x, y, until)) moved.push(k); if (this.nets.some((n) => n.heights === null)) return; }
     if (this.job === null && (moved.length > 0 || this.now === null || dot(sun, this.sun) < 0.9999998)) {
       // (Dug by hand: only the finest net has changed, and it is told at once.)
       const some = this.fell && this.now !== null && moved.length === 1 && moved[0] === 0, passes: Pass[] = []; for (let k = NETS.length - 1; k >= 0; k -= 1) { if (some && k > 0) continue; for (let n = moved.includes(k) || this.now === null ? 0 : WAYS; n < WAYS + STEPS + 2; n += 1) passes.push([k, n]); }

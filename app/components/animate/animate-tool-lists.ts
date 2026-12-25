@@ -1,9 +1,10 @@
 /** The tools as words, for whatever shows them: the pop-up at the pen, and the column beside a pixel sheet. One list, so they can't disagree. */
+import { toolKeyWords } from '../../lib/animate/actions';
 import { getEngine } from '../../lib/animate/engine';
 import type { ToolId } from '../../lib/animate/store';
 import type { TileItem } from './AnimateTiles';
 
-const picker = (inHand: ToolId) => (id: ToolId, label: string, what: string, why: string): TileItem => ({ label, on: inHand === id, run: () => getEngine().setTool(id), words: { what, why } });
+const picker = (inHand: ToolId) => (id: ToolId, label: string, what: string, why: string): TileItem => ({ label, on: inHand === id, run: () => getEngine().setTool(id), keys: toolKeyWords(id), words: { what, why } });
 
 export function pixelToolItems(inHand: ToolId): TileItem[] {
   const pick = picker(inHand);
