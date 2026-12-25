@@ -181,7 +181,7 @@ async function heap() {
         if (profile === null) continue;
         const sums = new Map(), walk = async (node) => { const { functionName, url, lineNumber } = node.callFrame; if (node.selfSize > 0) { const k = `${functionName || '(no name)'} @ ${await fileOf(url, lineNumber)}`; sums.set(k, (sums.get(k) ?? 0) + node.selfSize); } for (const c of node.children) await walk(c); };
         await walk(profile.head);
-        const whole = [...sums.values()].reduce((a, b) => a + b, 0) / 1e6 / s, isSky = [...sums.keys()].some((k) => /stepOmega|cyclical\/dive/.test(k)), title = t.type === 'page' ? 'the page' : isSky ? 'THE SKY' : `a helper (${[...sums.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '-'})`;
+        const whole = [...sums.values()].reduce((a, b) => a + b, 0) / 1e6 / s, isSky = [...sums.keys()].some((k) => /^(layThreads|drawSystems|stepOmega) @/.test(k)), title = t.type === 'page' ? 'the page' : isSky ? 'THE SKY' : `a helper (${[...sums.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '-'})`;
         console.log(`  ${title}: ${whole.toFixed(2)} MB a second`);
         for (const [k, v] of [...sums].sort((a, b) => b[1] - a[1]).slice(0, isSky ? 16 : 5)) console.log(`     ${(v / 1e6 / s).toFixed(2).padStart(7)}  ${k}`);
         if (isSky) for (const [k, v] of sums) { const q = all.get(k) ?? {}; q[name] = v / 1e6 / s; all.set(k, q); }
