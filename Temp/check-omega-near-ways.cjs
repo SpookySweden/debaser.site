@@ -27,6 +27,9 @@ const CLAIMS = {
   19: ['a hand that stops for a second and a half between two rolls, the pointer 20 cells beside the sun it goes to, comes to that sun: never carried off, on the way in, nor out and in again, nor back from a world', ['cyclical/road.ts', ' || stillMeant(galaxy, visit)', '']],
   20: ['on the way to a world and back, once its disc is over 2 cells in radius, it is never night: by a slow hand, a quick one and one that stops to look, both with true worlds and without', [`${SP}world-way.ts`, "if (!nearly('way')) return 1;", 'if (true) return 1;', "nearly('way') && visit.arrive >= 1", 'false', 'cells: 1.6, whole: 7, from: 16', 'cells: 3, whole: 7, from: 1.2']],
   18: ['the galaxy\'s heart is no mist: with one\'s back to it, inside its halo, nothing of it is in the sky', [`${SP}sky-band.ts`, 'const seen = (a[i] - ar) * through;', 'const seen = a[i] * through;', 'r[n] += (a[i] - ar) * through;', 'r[n] += a[i] * through;']],
+  21: ['the band\'s points are dealt as suns are: twice as bright, some two and a half times fewer, few bright and many faint; and off the plane they stand on black', [`${SP}band-make.ts`, 'Math.min(1, LAW.least * Math.max(1e-9, dealt(k, 4)) ** (-1 / LAW.steep))', '0.38 + 0.62 * dealt(k, 4) ** 3']],
+  22: ['no upright columns: what is dark at one height of the band is not dark at the others too, and the dark goes on along the plane further than across it', [`${SP}band-make.ts`, 'foldsAt(folds, 0.36 * x + 0.48 * y - 0.8 * z, 0.6 * y - 0.8 * x, 0.48 * x + 0.64 * y + 0.6 * z)', 'foldsAt(folds, x, y, z)']],
+  23: ['the heart from beside a world is no glow over a third of the sky, and nowhere greener than it is red', [`${SP}sky-band.ts`, 'seen * of ** (sooner - 1)', 'seen', 'red * Math.min(a[i + 1] / a[i], 0.57 + 0.29 * of)', '(a[i + 1] - a[all + 1]) * through']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
@@ -298,6 +301,48 @@ function one(c, planted) {
     const heart = He.heartTable(He.inksAt((name) => E[name], 1), 'disc'), many = 6 * M.SIDE * M.SIDE, sky = { veil: new Float32Array(many).fill(1) }, camera = U.newCamera(); camera.focal = 330; camera.x = 0.19; camera.y = -0.06; const light = {};
     for (const [name, yaw] of [['to it', -Math.PI / 2], ['away', Math.PI / 2]]) { camera.yaw = yaw; camera.pitch = 0; U.aimCamera(camera); const sheet = Du.faintSheet(null, 600, 324, 8); B.heartInto(sheet, sky, heart, camera, 1, 600, 324, 0.42); light[name] = Math.max(...sheet.r); }
     say(light['to it'] > 40 && light.away < 1, `its light at the most (of 255): ${light['to it'].toFixed(0)} toward it, ${light.away.toFixed(0)} with one's back to it`);
+  }
+  // One sun's sky by itself, as its helper makes it.
+  const skyOf = (K, name) => { const M = K.at('starfieldplus/band-make'), o = require('./near-ways/band-of.json')[name], work = M.skySteps(K.at('cyclical/field').fieldFor(o.kind, o.seed, o.radius, o.stage), o.radius, o.x, o.y, o.z, o.age); let step = work.next(); while (step.done !== true) step = work.next(); return { M, o, sky: step.value }; };
+  if (c === '21') {
+    const K = require('./SPARKLE/kit.cjs').load(undefined, 'now', plant), told = []; let good = true;
+    for (const name of ['young', 'middle', 'old']) {
+      const { sky } = skyOf(K, name), B = K.at('starfieldplus/sky-band'), Du = K.at('starfieldplus/system-dust'), U = K.at('starfieldplus/universe'), over = [0, 0, 0, 0]; let all = 0;
+      for (const one of sky.grains) for (let i = 3; i < one.length; i += 6) { all += 1; [0.2, 0.4, 0.8].forEach((b, n) => { if (one[i] > b) over[n] += 1; }); }
+      const fewer = [over[0] / over[1], over[1] / over[2]], bright = over[2] / all;
+      // (What is drawn of it, 60 degrees over the plane.)
+      const camera = U.newCamera(), px = new Uint32Array(600 * 323), band = { ...B.newBand(), now: sky, shown: 1 }, sheet = Du.faintSheet(null, 600, 323, 8); camera.focal = 330; camera.pitch = Math.PI / 3; U.aimCamera(camera);
+      B.bandInto(sheet, band, sky, camera, 600, 323, 1, 0xffffffff, 0xffffffff); Du.layFaint(px, 600, 323, sheet, 1, null); B.bandGrains(px, 600, 323, band, sky, camera, 1, 0xffffffff, 0xffffffff, null, null, 0);
+      let black = 0; for (const q of px) if ((q & 0xffffff) === 0) black += 1; black /= px.length;
+      good = good && fewer.every((f) => f > 2.1 && f < 2.9) && bright < 0.15 && black > 0.9; told.push(`${name}: twice as bright ${fewer.map((f) => f.toFixed(2)).join(' and ')} times fewer, ${(100 * bright).toFixed(0)} of 100 bright, off the plane ${(100 * black).toFixed(0)} of 100 cells black`);
+    }
+    say(good, told.join('; '));
+  }
+  if (c === '22') {
+    // The grains by half a degree along the plane and two across it, each row against its own mean about there: how alike are two rows 4, 8 and 12 degrees apart?
+    const K = require('./SPARKLE/kit.cjs').load(undefined, 'now', plant), { reader, lanes } = require('./near-ways/band-sky.cjs'), told = []; let good = true;
+    for (const name of ['young', 'middle']) {
+      const { sky, M, o } = skyOf(K, name), N = 720, R = 8, home = Math.atan2(-o.x, -o.z), rows = Array.from({ length: R }, () => new Float64Array(N));
+      for (const one of sky.grains) for (let i = 0; i < one.length; i += 6) { const b = (Math.asin(one[i + 1]) * 180) / Math.PI; if (Math.abs(b) < 8 && one[i + 5] < 1.5) rows[Math.floor((b + 8) / 2)][Math.floor((((Math.atan2(one[i], one[i + 2]) - home) / (2 * Math.PI) + 2) % 1) * N)] += 1; }
+      const dark = rows.map((r) => r.map((v, l) => { let q = 0; for (let k = -20; k <= 20; k += 1) q += r[(l + k + N) % N]; q /= 41; return q > 3 ? (v - q) / q : 0; }));
+      const alike = [2, 4, 6].map((k) => { let ab = 0, aa = 0; for (let j = 0; j + k < R; j += 1) for (let l = 0; l < N; l += 1) { ab += dark[j][l] * dark[j + k][l]; aa += (dark[j][l] ** 2 + dark[j + k][l] ** 2) / 2; } return ab / aa; }), L = lanes(reader(sky, M.SIDE, o));
+      good = good && alike.reduce((p, q) => p + q, 0) / 3 < 0.06 && L.along > L.across * 1.4; told.push(`${name}: 4, 8 and 12 degrees apart alike by ${alike.map((v) => v.toFixed(3)).join(' ')}; a dark place goes on ${L.along.toFixed(1)} degrees along the plane, ${L.across.toFixed(1)} across`);
+    }
+    say(good, told.join('; '));
+  }
+  if (c === '23') {
+    // Beside each case's world with the heart before one: what the heart adds to the sheet of even light, and to the picture as suns.
+    const told = []; let good = true;
+    for (const name of ['old', 'middle']) {
+      const T = stand(name, { ...small, w: 600, h: 323 }), { g, who } = T, B = T.K.at('starfieldplus/sky-band'), s = g.systems[who.sun], into = B.heartInto, suns = B.heartSuns; let wide = 0, green = 0, dots = 0, greenDots = 0, top = 0;
+      T.atSun(who.sun); T.St.goTo(g, who.sun, T.gv(), who.planet); for (let q = 0; q < 900 && g.visit.arrive < 1; q += 20) T.go(20, 10); const near = g.visit.zoom;
+      for (let k = 0; k < 40; k += 1) { Object.assign(g.visit, { zoom: near * 2.2, shown: near * 2.2, yaw: Math.atan2(-s.x, -s.z), pitch: -0.08 }); T.go(5, 5); }
+      Object.defineProperty(B, 'heartInto', { value: (sheet, ...a) => { const was = [sheet.r.slice(), sheet.g.slice()]; into(sheet, ...a); wide = green = top = 0; for (let n = 0; n < sheet.r.length; n += 1) { const r = sheet.r[n] - was[0][n], gr = sheet.g[n] - was[1][n]; top = Math.max(top, r); if (r > 11) wide += 1 / sheet.r.length; if (gr > r * 0.88 && gr > 3) green += 1; } } });
+      Object.defineProperty(B, 'heartSuns', { value: (px, ...a) => { const was = px.slice(); suns(px, ...a); dots = greenDots = 0; for (let n = 0; n < px.length; n += 1) if (px[n] !== was[n]) { dots += 1; if (((px[n] >>> 8) & 255) > (px[n] & 255) && ((was[n] >>> 8) & 255) <= (was[n] & 255)) greenDots += 1; } } });
+      T.go(2, 1); good = good && wide < 0.2 && wide > 0.01 && green === 0 && dots > 500 && greenDots === 0 && top > 40;
+      told.push(`${name}: its even light over ${(100 * wide).toFixed(0)} of 100 of the picture, ${top.toFixed(0)} of 255 at the most, ${green} places greener than gold; ${dots} suns, ${greenDots} green`);
+    }
+    say(good, told.join('; '));
   }
   if (c === '8') {
     const T = stand('middle', small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now'); T.N.band = T.N.pass = T.N.colour = false;
