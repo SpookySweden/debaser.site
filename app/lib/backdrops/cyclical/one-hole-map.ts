@@ -755,6 +755,8 @@ function layAll(pixels: Uint32Array, ask: HolesAsk, one: Shown): void {
   // (As far as anything of it reaches: its beams, and what is falling to it.)
   let reach = r * 9;
   for (let n = 0; n < DOTS.n; n += 1) reach = Math.max(reach, Math.abs(DOTS.x[n] - x) + 1, Math.abs(DOTS.y[n] - y) + 1);
+  // (Never more copies than the picture can show, whatever a dot may say of itself.)
+  reach = Math.min(reach, 2 * (w + h) + ask.ws + ask.hs);
   eachWay(x, y, reach, ask, (dx, dy) => {
     layDots(pixels, w, h, ask.ground, false, 1, dx, dy);
     layDiscs(pixels, w, h, dx === 0 && dy === 0 ? one.discs : one.discs.map((d) => ({ ...d, x: d.x + dx, y: d.y + dy })), one.neck);

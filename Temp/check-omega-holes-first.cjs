@@ -2,6 +2,7 @@
  * THE FIRST LANDING: ONE BLACK HOLE with TODAY's ending (`ONE_HOLE.on`, `MASS.on` off; docs/lanes/one-hole/FEEDBACK.md, "PART THEM"). Universe 456, a cycle of 10 minutes, by the site's own engine:
  *   STEPS: from 36:00 to 51:00 at 30 pictures a second no hole jumps, swells or is gone from one picture to the next, nor its ring's light, nor its bend: and as the dark reaches them; and at the live map's own meetings, before the turn (19:44, 23:13, 27:40);
  *   TOGETHER: a hole the dark reaches goes over more than a second, disc, ring and bend at once, and the heaviest goes last;
+ *   NO FREEZE: round a hole of whatever size, down to a millionth of a cell, every dot of its ring is near it, by the plain ways and by the kernel, and few copies are drawn;
  *   MEALS: what today's ending takes by its edge is no meal of any hole;
  *   NO HELPER: the rings' thread, which draws the new ending, is never asked;
  *   AFTER: from where no hole is left every picture is as without the new holes, cell for cell, into the opening of the next.
@@ -15,10 +16,11 @@ const PLANTS = {
   'gone as the dark comes': ['rim-look.ts', 'JOINED = { fade: 0.01 }', 'JOINED = { fade: 0.00002 }', 'TOGETHER'],
   'the ring stays to the last': ['one-hole-map.ts', 'soft(hole.r / LEAST_RING)', '1', 'STEPS 3'],
   'two are one at once': ['one-hole-map.ts', 'if (!(f >= union.at && f < union.at + MEETS)) continue;', 'if (!(f >= union.at + MEETS / 2 && f < union.at + MEETS)) continue;', 'STEPS 5'],
+  'a turn without bounds': ['one-hole.ts', 'Math.min(WIDEST, 1 / (rho * r * room))', '1 / (rho * r * room)', 'NO FREEZE'],
   'the edge feeds them': ['one-hole-map.ts', 'if (by[i] === BY_HOLE && swallow', 'if (swallow', 'MEALS'],
   'a cell of theirs after the end': ['sim.ts', 'if (ONE_HOLE.on && main && env.still !== true) bodiesAhead(', 'if (ONE_HOLE.on) pixels[0] = 0xff0000ff;\n  if (ONE_HOLE.on && main && env.still !== true) bodiesAhead(', 'AFTER'],
 };
-const JOBS = ['STEPS 0', 'STEPS 1', 'STEPS 2', 'STEPS 3', 'STEPS 4', 'STEPS 5', 'TOGETHER', 'MEALS', 'NO HELPER', 'AFTER'];
+const JOBS = ['STEPS 0', 'STEPS 1', 'STEPS 2', 'STEPS 3', 'STEPS 4', 'STEPS 5', 'TOGETHER', 'NO FREEZE', 'MEALS', 'NO HELPER', 'AFTER'];
 const plant = PLANTS[process.env.FIRST_PLANT ?? ''];
 if (process.env.FIRST_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, FIRST_CHILD: only, FIRST_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -46,7 +48,7 @@ function sky(m, on) {
   const e = engine((file, source) => {
     if (plant === undefined || !file.replace(/\\/g, '/').endsWith(`cyclical/${plant[0]}`)) return source;
     assert.ok(source.includes(plant[1]), 'the plant finds its place');
-    return source.replace(plant[1], () => plant[2]);
+    return source.split(plant[1]).join(plant[2]);
   });
   e.lib('cyclical/drawing-in.ts').DRAWN.from = 0;
   e.lib('cyclical/drawing-in.ts').MASS.on = false;
@@ -156,6 +158,28 @@ claim('TOGETHER: disc, ring and bend, and the heaviest last', () => {
   const heaviest = it.e.lib('cyclical/rails.ts').patchRailsOf(cycle).drawn.heaviest;
   assert.ok(left.length > 0 && left.every((v) => v.holes.includes(heaviest) || v.holes.some((k) => !(goes[k] < 50.4 / 60))), 'at 50:24 only the heaviest is left');
   return `${said.join(', ')}; at 50:24 ${left.length} left, the heaviest`;
+});
+claim('NO FREEZE: every dot is near its hole, however small it is', () => {
+  const it = sky(33, true);
+  it.go(33.002);
+  const { ask, shown } = it.M.LAST;
+  const FAST = it.e.lib('cyclical/one-hole-fast.ts').FAST;
+  let [n, worst] = [0, 0];
+  for (const fast of [true, false]) for (const short of fast ? [true] : [true, false]) {
+    [FAST.on, it.O.SHORT.on] = [fast, short];
+    for (const s of shown) for (let r = 3; r > 1e-6; r *= 0.6) for (const ring of s.rings) {
+      it.O.DOTS.n = 0;
+      it.M.ringOf(it.state.cosmos.cycle, ask, { ...ring, hole: { ...ring.hole, r } });
+      for (let k = 0; k < it.O.DOTS.n; k += 1) {
+        const far = Math.hypot(it.O.DOTS.x[k] - ring.hole.x, it.O.DOTS.y[k] - ring.hole.y);
+        assert.ok(far <= Math.hypot(ask.ws, ask.hs), `a dot ${far.toFixed(0)} cells off a hole of ${r.toExponential(1)}`);
+        worst = Math.max(worst, far);
+        n += 1;
+      }
+    }
+  }
+  assert.ok(n > 10000, `only ${n} dots`);
+  return `${n} dots, none farther than ${worst.toFixed(0)} cells (a galaxy on its way)`;
 });
 claim('MEALS: only what falls into a hole', () => {
   const it = sky(37, true);

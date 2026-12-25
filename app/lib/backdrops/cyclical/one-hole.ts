@@ -42,6 +42,8 @@ export const SMALL = { full: 3, none: 16, share: 0.4, dim: 0.4, one: [6, 12], tw
 /** How bright the first and the second cell to either side of a star are, in a ring round a hole `r` cells half wide. */
 export const strokeOne = (r: number): number => soft((SMALL.one[1] - r) / (SMALL.one[1] - SMALL.one[0]));
 export const strokeTwo = (r: number): number => soft((SMALL.two[1] - r) / (SMALL.two[1] - SMALL.two[0]));
+/** So wide a turn at the most from one cell of a stroke to the next: round a hole that is all but gone a cell is more than the whole ring, and the turn is reckoned as a small one. */
+const WIDEST = 0.5;
 /** (Less light than this is no cell of a stroke.) */
 export const LEAST_STROKE = 0.12;
 export const smallness = (r: number): number => soft((SMALL.none - r) / (SMALL.none - SMALL.full));
@@ -385,7 +387,7 @@ export function starsOf(hole: Hole, meal: Meal, now: number, cycle: number): voi
       strokes = soft(age / (0.4 * RING.turn));
     }
     // (Itself first, then the rest of its stroke, a cell apart.)
-    const apart = 1 / (rho * r * room);
+    const apart = Math.min(WIDEST, 1 / (rho * r * room));
     const [own1, thin] = [light, strokes * light];
     const [c1, s1] = [cosTurn(turns), sinTurn(turns)];
     const many = thin * two > LEAST_STROKE ? 4 : thin * one > LEAST_STROKE ? 2 : 0;
@@ -494,7 +496,7 @@ function settled(hole: Hole, meal: Meal, now: number, cycle: number, u: number):
     if (kept > 0 && kept < 1 && age > brief * 0.5) light *= kept;
     if (body) light *= 1 - SMALL.dim * small;
     const strokes = soft(age / (0.4 * RING.turn));
-    const apart = 1 / (rho * r * room);
+    const apart = Math.min(WIDEST, 1 / (rho * r * room));
     const [own1, thin] = [light, strokes * light];
     const [c1, s1] = [cosTurn(turns), sinTurn(turns)];
     const many = thin * two > LEAST_STROKE ? 4 : thin * one > LEAST_STROKE ? 2 : 0;

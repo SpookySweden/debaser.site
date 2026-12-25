@@ -160,7 +160,7 @@ PUT("stars") int stars(int n, int off) {
         if (body) light *= 1 - dim * small;
         strokes = soft(age / (0.4 * TURN));
       }
-      const F apart = 1 / (rho * r * room), c1 = cosine(turns), s1 = sine(turns), own1 = light, thin = strokes * light;
+      const F apart = least2(0.5, 1 / (rho * r * room)), /* (WIDEST) */ c1 = cosine(turns), s1 = sine(turns), own1 = light, thin = strokes * light;
       const int most1 = thin * stwo > leastStroke ? 4 : thin * sone > leastStroke ? 2 : 0;
       for (int e = 0; e <= most1; e += 1) {
       const F v = e == 0 ? 0 : (e & 1) == 1 ? -((e + 1) >> 1) * apart : ((e + 1) >> 1) * apart;
