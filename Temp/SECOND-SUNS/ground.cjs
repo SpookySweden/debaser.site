@@ -220,6 +220,19 @@ if (opt('moons', '') !== '') {
   process.exit(0);
 }
 
+if (opt('why', '') !== '') {
+  // `--why 1`: where the camera is and what is in the way, when no ground is drawn.
+  const planet = system.planets[P], out = [];
+  for (const sec of opt('t', '0').split(',').map(Number)) {
+    settle(sec, 60);
+    const a = M.U.placeOnOrbit(planet, M.SP.simTime(galaxy), { x: 0, y: 0, z: 0 }), cam = galaxy.camera, vt = galaxy.visit;
+    const d = [cam.x - system.x - a.x, cam.y - system.y - a.y, cam.z - system.z - a.z];
+    out.push({ sec, drawn: handed !== null, far: Math.hypot(...d), radius: planet.radius, size: at('state').sizeOf === undefined ? null : 1, visit: vt === null ? null : { system: vt.system, planet: vt.planet, arrive: vt.arrive, terrain: !!vt.terrain, zoom: vt.zoom }, how: galaxy.sb.how[K], life: galaxy.sb.how.length, away: vt?.terrain ? Math.exp(vt.terrain.c.lh) : null, speed: (() => { const b = M.U.placeOnOrbit(planet, M.SP.simTime(galaxy) + 1 / 60, { x: 0, y: 0, z: 0 }); return Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) / planet.radius; })() });
+  }
+  for (const o of out) console.log('WHY', JSON.stringify(o));
+  process.exit(0);
+}
+
 (async () => {
   const film = opt('film', '');
   if (film === '') {
@@ -238,7 +251,8 @@ if (opt('moons', '') !== '') {
   const [part, of] = opt('part', '0/1').split('/').map(Number);
   const [a, b] = [Math.round((all * part) / of), Math.round((all * (part + 1)) / of)];
   const time = (k) => from + ((to - from) * k) / all;
-  settle(time(a));
+  // (`--settle 600`: pictures drawn before the first, for a world come to by a leap in its year: its climate, and so its snow, follows after a while.)
+  settle(time(a), num('settle', 90));
   const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${W * CELL}x${H * CELL}`, '-r', String(FPS), '-i', '-', '-c:v', 'libx264', '-preset', 'medium', '-crf', opt('crf', '20'), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', film], { stdio: ['pipe', 'inherit', 'inherit'] });
   for (let k = a; k < b; k += 1) { frame(time(k)); if (!ff.stdin.write(picture())) await new Promise((r) => ff.stdin.once('drain', r)); }
   ff.stdin.end();
