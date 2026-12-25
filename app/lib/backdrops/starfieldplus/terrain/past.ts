@@ -1,0 +1,554 @@
+/**
+ * WORLD PASTS (docs/lanes/world-pasts/BRIEF.md): what a world has gone through, as one list, oldest first, and what each thing left in its ground. Nothing here asks what a world is called: only how large and old it is, how
+ * warm its sun, how thick its air, how it leans and who pulls at it. The seed says only what no cause can: where a thing fell, and when.
+ *
+ * The list is made once (`pastOf`). A height is then the ground's own with every happening that reaches there laid on it IN ORDER (`pastAt`): so a flood fills the craters before it and is pocked by those after it, a
+ * scarp runs through both, and nobody has to say which covers which. Only `+ - * /`, `floor` and `sqrt` decide land here.
+ *
+ * Lengths are radians of the ball, heights planet.ts's (1: `RELIEF` radii), times thousands of millions of years since the world was made.
+ */
+import { GRAD, hash32, snoise, stream, type Noise } from './noise';
+
+/** The one switch. Off: every world as it was, to the last bit. */
+export const PASTS = { on: false as boolean };
+
+export type Cause = 'hit' | 'heat' | 'lid' | 'cooling' | 'pull' | 'cold';
+export type What = 'basin' | 'flood' | 'mountain' | 'swell' | 'crack' | 'scarp' | 'frost';
+/** One thing that happened. `share`: how many of all the hits this ground ever took had fallen before it (0 to 1): what tells small craters before it from those after. */
+export type Happening = {
+  what: What;
+  cause: Cause;
+  at: number;
+  share: number;
+  /** Its middle; for what runs along a line, the line's own pole too. */
+  x: number;
+  y: number;
+  z: number;
+  px: number;
+  py: number;
+  pz: number;
+  /** How far out it reaches in itself (a basin's rim, a mountain's foot, half a line's length), and how far anything of it does. */
+  size: number;
+  reach: number;
+  /** How deep or high; the ground's height before it; a number of its own. */
+  deep: number;
+  ground: number;
+  own: number;
+};
+export type Rays = { x: number; y: number; z: number; size: number; long: number; at: number; own: number };
+export type Past = {
+  /** Its age in thousands of millions of years, and when its crust stood. */
+  age: number;
+  crust: number;
+  thick: number;
+  list: Happening[];
+  /** The young hits whose rays still show, oldest first. */
+  rays: Rays[];
+  /** How many of the places for small craters are taken. */
+  small: number;
+  seed: number;
+  /** Which of the list reach into each square of the ball: `from[c]` to `from[c + 1]` of `of`. */
+  from: Int32Array;
+  of: Uint8Array;
+  lobes: Noise;
+};
+/** What is known of a world before its past. `tide`: how hard it is kneaded (0: not). */
+export type Causes = { seed: number; radius: number; light: number; thick: number; age: number; axis: number; locked: boolean; tide: number };
+
+/* ------------------------------------------------------------------ the numbers, and where they are from */
+
+/** An Earth's radius in the universe's lengths (its worlds are 1.75 to 4.5 Earths wide). */
+const EARTH = 0.08;
+/** hue.ts's age of 1 is a sun like ours at its end: ten thousand million years. */
+const YEARS = 10;
+/**
+ * HITS IN TIME: Neukum's curve for the Moon (Neukum, Ivanov & Hartmann 2001): craters over 1 km on a square km that is T old: 5.44e-14 (e^(6.93 T) - 1) + 8.38e-4 T. Told from the beginning (4.5) on it is 1.90 at first,
+ * halving every hundred million years, and an even rain ever after.
+ */
+const STORM = 1.9;
+const STORM_FALLS = 6.93;
+const RAIN = 8.38e-4;
+/** The Moon's crust stood some 0.15 after the beginning (Nemchin et al. 2009: its oldest crystals, 4.42 to 4.36). */
+const MOON_CRUST = 0.15;
+/** ...and has 74 basins 200 km and more across (Neumann et al. 2015, GRAIL): on a ball of 1,737 km a rim 0.0576 from the middle. */
+const MOON_BASINS = 74;
+const MOON_FROM = 200 / 2 / 1737;
+/** HOW SIZES FALL: over 64 km across, as many as are over D: D^-2.2 (Hartmann 1984, 2005): twice as wide, 4.6 times fewer. */
+export const FALLS = 2.2;
+/** The smallest hit the list holds; smaller ones are dealt by the lattice. */
+export const LISTED = 0.05;
+/** No basin wider than this: the Moon's South Pole-Aitken (2,500 km) is 0.72 of its radius, Mars' Borealis over 1. */
+const WIDEST = 0.95;
+/** Rays: Tycho's (85 km) are seen to 1,500 km and more: 35 of its radii. Copernicus' (0.8 old) just still are (Hawke et al. 2004). */
+const RAY_REACH = 34;
+const RAY_LASTS = 0.9;
+/** The smallest hit whose rays one can see on a ball. */
+const RAYED = 0.013;
+
+const pow2 = (x: number, times: number): number => { let v = x; for (let n = 0; n < times; n += 1) v *= v; return v; };
+/** e^-x for x of 0 to 60, by multiplying alone (the same on every machine). */
+const fade = (x: number): number => pow2(1 - x / 4096 + (x * x) / 33554432, 12);
+/** The natural logarithm by `+ - * /` alone. */
+const log = (v: number): number => { let k = 0; let m = v; while (m > 1.5) { m /= 2; k += 1; } while (m < 0.75) { m *= 2; k -= 1; } const t = (m - 1) / (m + 1); const q = t * t; return k * 0.6931471805599453 + 2 * t * (1 + q * (1 / 3 + q * (1 / 5 + q * (1 / 7 + q / 9)))); };
+/** v^p, the same way. */
+const power = (v: number, p: number): number => { const e = p * log(v); return e > 0 ? 1 / fade(e) : fade(-e); };
+/** Hits on a ground from `crust` to `at`, as Neukum counts them. */
+const hitsTo = (crust: number, at: number): number => (at <= crust ? 0 : STORM * (fade(STORM_FALLS * crust) - fade(STORM_FALLS * at)) + RAIN * (at - crust));
+
+const step = (a: number, b: number, x: number): number => { const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a); return t * t * (3 - 2 * t); };
+const stepSlope = (a: number, b: number, x: number): number => { const t = (x - a) / (b - a); return t <= 0 || t >= 1 ? 0 : (6 * t * (1 - t)) / (b - a); };
+
+/* ------------------------------------------------------------------ the list */
+
+/** The squares each face of the cube round the ball is cut in, for finding what reaches a place. */
+const NET = 12;
+const cellOf = (x: number, y: number, z: number): number => {
+  const ax = x < 0 ? -x : x;
+  const ay = y < 0 ? -y : y;
+  const az = z < 0 ? -z : z;
+  let face = 0;
+  let a = 0;
+  let b = 0;
+  if (ax >= ay && ax >= az) { face = x > 0 ? 0 : 1; a = y / ax; b = z / ax; } else if (ay >= az) { face = y > 0 ? 2 : 3; a = x / ay; b = z / ay; } else { face = z > 0 ? 4 : 5; a = x / az; b = y / az; }
+  const i = Math.min(NET - 1, Math.floor((a + 1) * 0.5 * NET));
+  const j = Math.min(NET - 1, Math.floor((b + 1) * 0.5 * NET));
+  return (face * NET + j) * NET + i;
+};
+/** Each square's middle and how far its corners are from it. */
+const NET_AT = new Float64Array(6 * NET * NET * 4);
+for (let c = 0; c < 6 * NET * NET; c += 1) {
+  const face = Math.floor(c / (NET * NET));
+  const put = (a: number, b: number): [number, number, number] => { const s = face & 1 ? -1 : 1; const l = Math.sqrt(1 + a * a + b * b); return face < 2 ? [s / l, a / l, b / l] : face < 4 ? [a / l, s / l, b / l] : [a / l, b / l, s / l]; };
+  const i = c % NET;
+  const j = Math.floor(c / NET) % NET;
+  const at = (u: number, v: number) => put(((i + u) / NET) * 2 - 1, ((j + v) / NET) * 2 - 1);
+  const m = at(0.5, 0.5);
+  let r = 0;
+  for (const [u, v] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const p = at(u, v); r = Math.max(r, Math.sqrt((p[0] - m[0]) ** 2 + (p[1] - m[1]) ** 2 + (p[2] - m[2]) ** 2)); }
+  NET_AT.set([...m, r], c * 4);
+}
+
+function netOver(list: readonly Happening[], past: Past): void {
+  const from = new Int32Array(6 * NET * NET + 1);
+  const of: number[] = [];
+  for (let c = 0; c < 6 * NET * NET; c += 1) {
+    from[c] = of.length;
+    for (let n = 0; n < list.length; n += 1) {
+      const h = list[n];
+      const dx = NET_AT[c * 4] - h.x;
+      const dy = NET_AT[c * 4 + 1] - h.y;
+      const dz = NET_AT[c * 4 + 2] - h.z;
+      const far = h.reach + NET_AT[c * 4 + 3];
+      if (dx * dx + dy * dy + dz * dz < far * far) of.push(n);
+    }
+  }
+  from[6 * NET * NET] = of.length;
+  past.from = from;
+  past.of = Uint8Array.from(of);
+}
+
+/** Everywhere (the ball is 2 across). */
+const ALL = 3;
+/** So deep is a hit whose rim is this far out, on this world: Pike's law for the Moon (1977: depth 1.044 D^0.301 km), kept in this land's own tall scale, and lower where a heavier world pulls more. */
+export const deepOf = (size: number, earths: number): number => Math.min(0.95, 0.4 * power(size / 0.05, 0.301)) * power(1.75 / Math.max(1, earths), 0.35);
+/** Its rim over the ground round it: 0.236 D^0.399 of the same law, to its depth. */
+export const RIM = 0.34;
+
+export const ageOf = (c: Causes): number => c.age * YEARS;
+/** The larger a world, the longer till its crust stands: the Moon's 0.15, an Earth's first grains 0.1 to 0.15 (Wilde et al. 2001); four and a half Earths wide 0.28. */
+const crustOf = (earths: number): number => 0.1 + 0.04 * earths;
+/** The share of ground that lava floods when all of it is out: the Moon 17 in 100, Mercury 27 (Head et al. 2011), Venus 80. Past an Earth and a half less and less melts, for the weight on it (Noack, Rivoldini & Van Hoolst 2017; Dorn, Noack & Rozel 2018). */
+const floodAll = (earths: number): number => Math.min(0.75, 0.55 * power(1.5 / Math.max(1.5, earths), 1.5));
+
+/** Reads the ground before it had a past, seen with so wide a sample. */
+type Ground = (x: number, y: number, z: number, footprint: number) => number;
+
+/** A world's past, from its causes. `ground`: its own land, before anything fell on it. */
+export function pastOf(c: Causes, ground: Ground): Past {
+  const seed = hash32(c.seed, 0x9a57);
+  const random = stream(seed);
+  const age = ageOf(c);
+  const earths = c.radius / EARTH;
+  const crust = Math.min(crustOf(earths), age * 0.6);
+  const all = hitsTo(crust, age);
+  const past: Past = { age, crust, thick: c.thick, list: [], rays: [], small: 0, seed, from: new Int32Array(0), of: new Uint8Array(0), lobes: { perm: new Uint8Array(512), grad: new Uint8Array(512) } };
+  { const l = stream(hash32(seed, 5)); const p = new Uint8Array(256); for (let n = 0; n < 256; n += 1) p[n] = n; for (let n = 255; n > 0; n -= 1) { const k = Math.floor(l() * (n + 1)); const t = p[n]; p[n] = p[k]; p[k] = t; } for (let n = 0; n < 512; n += 1) { past.lobes.perm[n] = p[n & 255]; past.lobes.grad[n] = p[n & 255] % 12; } }
+  const spot = (): [number, number, number] => {
+    for (;;) {
+      const [x, y, z] = [random() * 2 - 1, random() * 2 - 1, random() * 2 - 1];
+      const l = Math.sqrt(x * x + y * y + z * z);
+      if (l > 0.1 && l <= 1) return [x / l, y / l, z / l];
+    }
+  };
+  /** When the hit fell before which this share of all had fallen. */
+  const whenOf = (share: number): number => {
+    let [lo, hi] = [crust, age];
+    for (let n = 0; n < 30; n += 1) { const m = (lo + hi) / 2; if (hitsTo(crust, m) < share * all) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  };
+  const shareAt = (at: number): number => hitsTo(crust, at) / all;
+
+  // HITS. As many to a square km as the Moon's ground of the same years, of the same sizes in km: so in shares of a ball it goes by its radius to the 2 - 2.2, hardly at all.
+  const moon = hitsTo(MOON_CRUST, 4.5);
+  const over = (from: number): number => MOON_BASINS * power(MOON_FROM / from, FALLS) * (all / moon) * power((earths * 6371) / 1737, 2 - FALLS);
+  const many = over(LISTED);
+  const hits: Happening[] = [];
+  // (Drawn one after another as a rain is: the gap to the next is even chance's own, so their number is what chance makes of the law.)
+  for (let sum = -log(1 - random()); sum < many && hits.length < 190; sum -= log(1 - random())) {
+    const u = 1 - random();
+    const size = LISTED / power(u, 1 / FALLS);
+    const share = random();
+    const [x, y, z] = spot();
+    const own = random();
+    if (size > WIDEST) continue;
+    // (Air wears the small ones down first: a hit of 0.05 is half gone in 4 under a tenth of a full air, a great basin hardly.)
+    const at = whenOf(share);
+    const worn = 1 / (1 + c.thick * 2.5 * (age - at) * (LISTED / size) * (LISTED / size));
+    hits.push({ what: 'basin', cause: 'hit', at, share, x, y, z, px: 0, py: 0, pz: 0, size, reach: size * 2.1, deep: deepOf(size, earths) * worn, ground: 0, own });
+  }
+  // (Old ground is full at some 40 in 100 of the places: past that a new hit only wipes out an old one: Gault 1970.)
+  past.small = 0.42 * Math.min(1, (all / moon) * 1.25) / (1 + c.thick * 1.5 * age);
+
+  // RAYS: of the hits of the last age, too small for the list or in it, the ones still bright. Dust and small hits dull them, air at once.
+  // (...and while the storm of the beginning lasts nothing stays bright for long: so none from before 0.6 after the crust.)
+  const lasts = Math.min(Math.max(0, age - crust - 0.6), RAY_LASTS / (1 + 60 * c.thick));
+  const young = over(RAYED) * ((RAIN * lasts) / all);
+  for (let sum = -log(1 - random()); sum < young && past.rays.length < 6; sum -= log(1 - random())) {
+    const size = RAYED / power(1 - random(), 1 / FALLS);
+    const old = random();
+    const [x, y, z] = spot();
+    const at = age - old * lasts;
+    // (The greater hit's last longer.)
+    const long = Math.min(1.7, RAY_REACH * size) * (1 - 0.55 * old);
+    const own = random();
+    // (The wider ones are in the list already.)
+    if (size >= LISTED) continue;
+    if (long > 0.25) past.rays.push({ x, y, z, size, long, at, own });
+    hits.push({ what: 'basin', cause: 'hit', at, share: shareAt(at), x, y, z, px: 0, py: 0, pz: 0, size, reach: size * 2.1, deep: deepOf(size, earths), ground: 0, own });
+  }
+  past.rays.sort((a, b) => a.at - b.at);
+  for (const h of hits) if (h.at > age - lasts && h.size >= LISTED && past.rays.length < 6) past.rays.push({ x: h.x, y: h.y, z: h.z, size: h.size, long: Math.min(1.7, RAY_REACH * h.size) * (1 - (0.55 * (age - h.at)) / lasts), at: h.at, own: h.own });
+
+  // (What is older lies under what is younger: the list is laid down in the order it happened.)
+  hits.sort((a, b) => a.at - b.at || a.own - b.own);
+
+  // HEAT INSIDE. It comes up from some 0.4 after the crust on, the later the larger the world, and floods what lies low then, most where the crust is thin: on the side whose land is the lower.
+  const out = age - crust;
+  const kneaded = Math.min(1, c.tide);
+  const flooded = Math.min(0.85, floodAll(earths) * (out / (out + 0.7)) + 0.25 * kneaded);
+  const when = crust + Math.min(out * 0.8, 0.35 + 0.14 * earths);
+  const flood: Happening = { what: 'flood', cause: 'heat', at: when, share: shareAt(when), x: 0, y: 0, z: 0, px: 0, py: 0, pz: 0, size: flooded, reach: ALL, deep: 0, ground: 0, own: 0 };
+
+  const lay = (h: Happening) => {
+    // (The ground a hit fell on: the mean of what was there then, round it.)
+    if (h.what === 'basin') {
+      if (h.size < 0.1) h.ground = pastAt(past, h.x, h.y, h.z, 0.04, ground(h.x, h.y, h.z, 0.04), false);
+      else {
+        const [a, b] = across(h);
+        let sum = 0;
+        for (let n = 0; n < 6; n += 1) {
+          const [u, v] = ROUND[n];
+          const l = Math.sqrt(1 + h.size * h.size);
+          const [x, y, z] = [0, 1, 2].map((k) => ([h.x, h.y, h.z][k] + h.size * (a[k] * u + b[k] * v)) / l);
+          sum += pastAt(past, x, y, z, 0.05, ground(x, y, z, 0.05), false);
+        }
+        h.ground = sum / 6;
+      }
+    }
+    past.list.push(h);
+    netOver(past.list, past);
+  };
+  // (The net is made anew only where the ground is read in between.)
+  let next = 0;
+  for (; next < hits.length && hits[next].at < when; next += 1) lay(hits[next]);
+  if (flooded > 0.02) {
+    const N = 640;
+    const at = new Float64Array(N * 4);
+    for (let n = 0; n < N; n += 1) {
+      const y = 1 - (2 * (n + 0.5)) / N;
+      // (Evenly round the ball without a sine: a turn of the golden angle at a time.)
+      const q = Math.sqrt(1 - y * y);
+      const [u, v] = golden(n);
+      const [x, z] = [q * u, q * v];
+      const h = ground(x, y, z, 0.05);
+      flood.px -= h * x;
+      flood.py -= h * y;
+      flood.pz -= h * z;
+      at.set([x, y, z, pastAt(past, x, y, z, 0.05, h, false)], n * 4);
+    }
+    const l = Math.sqrt(flood.px * flood.px + flood.py * flood.py + flood.pz * flood.pz) || 1;
+    // (How much higher it stands on the thin side: more than a mountain's half over the whole ball.)
+    const tilt = 0.32;
+    flood.px *= tilt / l;
+    flood.py *= tilt / l;
+    flood.pz *= tilt / l;
+    const low = new Float64Array(N);
+    for (let n = 0; n < N; n += 1) low[n] = at[n * 4 + 3] - (at[n * 4] * flood.px + at[n * 4 + 1] * flood.py + at[n * 4 + 2] * flood.pz);
+    low.sort();
+    flood.deep = low[Math.floor(flooded * N)];
+    lay(flood);
+  }
+  for (; next < hits.length; next += 1) lay(hits[next]);
+  return past;
+}
+
+const ROUND: readonly (readonly [number, number])[] = [[1, 0], [0.5, 0.8660254037844386], [-0.5, 0.8660254037844386], [-1, 0], [-0.5, -0.8660254037844386], [0.5, -0.8660254037844386]];
+const across = (h: Pick<Happening, 'x' | 'y' | 'z'>): [number[], number[]] => {
+  const t = h.y > 0.8 || h.y < -0.8 ? [1, 0, 0] : [0, 1, 0];
+  const a = [t[1] * h.z - t[2] * h.y, t[2] * h.x - t[0] * h.z, t[0] * h.y - t[1] * h.x];
+  const l = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+  for (let n = 0; n < 3; n += 1) a[n] /= l;
+  return [a, [h.y * a[2] - h.z * a[1], h.z * a[0] - h.x * a[2], h.x * a[1] - h.y * a[0]]];
+};
+/** The nth turn by the golden angle, by multiplying. */
+const TURNS: [number, number][] = [[1, 0]];
+const golden = (n: number): [number, number] => {
+  while (TURNS.length <= n) { const [a, b] = TURNS[TURNS.length - 1]; TURNS.push([a * -0.7373688780783197 - b * 0.6754902942615238, b * -0.7373688780783197 + a * 0.6754902942615238]); }
+  return TURNS[n];
+};
+
+/* ------------------------------------------------------------------ the ground */
+
+/** What the last `pastAt` found, read straight after it: how the ground's own slope is to be multiplied and what is added to it; then 1 where lava lies on top. */
+export const PAST = new Float64Array(5);
+const MOST = 48;
+const IN = new Int32Array(MOST);
+const FAR = new Float64Array(MOST);
+/** Small craters' height and slope, by how many of the things that reach here came before each. */
+const SMALL = new Float64Array((MOST + 1) * 4);
+
+const SMALL_FROM = 6.6;
+const SMALL_STEP = 1.9;
+const SMALL_LAYERS = 14;
+
+/** The ground at a place, with all that happened to it. `h`: its own height. */
+export function pastAt(p: Past, x: number, y: number, z: number, fp: number, h: number, slope: boolean): number {
+  // What reaches here, oldest first.
+  let many = 0;
+  if (p.list.length > 0) {
+    const c = cellOf(x, y, z);
+    for (let n = p.from[c]; n < p.from[c + 1] && many < MOST; n += 1) {
+      const e = p.list[p.of[n]];
+      if (e.what === 'flood') { IN[many] = p.of[n]; many += 1; continue; }
+      const dx = x - e.x;
+      const dy = y - e.y;
+      const dz = z - e.z;
+      const d = dx * dx + dy * dy + dz * dz;
+      if (d >= e.reach * e.reach) continue;
+      IN[many] = p.of[n];
+      FAR[many] = Math.sqrt(d);
+      many += 1;
+    }
+  }
+  smalls(p, many, x, y, z, fp, slope);
+  let m = 1;
+  let gx = 0;
+  let gy = 0;
+  let gz = 0;
+  let lava = 0;
+  h += SMALL[0];
+  if (slope) { gx = SMALL[1]; gy = SMALL[2]; gz = SMALL[3]; }
+  let wob = -9;
+  let wx = 0;
+  let wy = 0;
+  let wz = 0;
+  for (let i = 0; i < many; i += 1) {
+    const e = p.list[IN[i]];
+    if (e.what === 'flood') {
+      const level = e.deep + e.px * x + e.py * y + e.pz * z;
+      if (h < level) {
+        // (Lava lies flat; what it drowned still shows through by a breath.)
+        lava = 1;
+        h = level + (h - level) * DROWNED;
+        m *= DROWNED;
+        gx = gx * DROWNED + e.px * (1 - DROWNED);
+        gy = gy * DROWNED + e.py * (1 - DROWNED);
+        gz = gz * DROWNED + e.pz * (1 - DROWNED);
+      }
+    } else if (e.what === 'basin') {
+      if (wob === -9) {
+        // (No rim is a compass' circle: it wanders by some hundredths of its width.)
+        wob = 0.05 * snoise(p.lobes, x * 7, y * 7, z * 7, slope);
+        wx = 0.35 * GRAD[0]; wy = 0.35 * GRAD[1]; wz = 0.35 * GRAD[2];
+        wob += 0.02 * snoise(p.lobes, x * 23 + 5, y * 23, z * 23, slope);
+        wx += 0.46 * GRAD[0]; wy += 0.46 * GRAD[1]; wz += 0.46 * GRAD[2];
+      }
+      const q = FAR[i] / e.size + wob;
+      basin(e, q);
+      const keep = 1 - B[2];
+      const old = h;
+      h = h * keep + e.ground * B[2] + B[0];
+      if (q < 0.93) lava = 0;
+      if (slope) {
+        const dq = B[1] - (old - e.ground) * B[3];
+        const k = FAR[i] > 1e-9 ? dq / (e.size * FAR[i]) : 0;
+        m *= keep;
+        gx = gx * keep + k * (x - e.x) + dq * wx;
+        gy = gy * keep + k * (y - e.y) + dq * wy;
+        gz = gz * keep + k * (z - e.z) + dq * wz;
+      }
+    }
+    const at = (i + 1) * 4;
+    h += SMALL[at];
+    if (slope) { gx += SMALL[at + 1]; gy += SMALL[at + 2]; gz += SMALL[at + 3]; }
+  }
+  if (slope) {
+    const out = gx * x + gy * y + gz * z;
+    PAST[1] = gx - out * x;
+    PAST[2] = gy - out * y;
+    PAST[3] = gz - out * z;
+  }
+  PAST[0] = m;
+  PAST[4] = lava;
+  return h;
+}
+const DROWNED = 0.05;
+const GONE = 0.86;
+
+/** A hit's own shape at `q` of its radius: [0] height over the ground it fell on, [1] its slope by q; [2] how much of what was there it has done away with, [3] that one's slope. */
+const B = new Float64Array(4);
+function basin(e: Happening, q: number): void {
+  const { deep, size } = e;
+  const rim = deep * RIM;
+  // How much is gone: all inside, and under what was thrown out beyond the rim less and less.
+  // (A seventh of the old land shows through its floor: none is a table.)
+  B[2] = GONE * (1 - step(0.9, 1.7, q));
+  B[3] = -GONE * stepSlope(0.9, 1.7, q);
+  if (q >= 1) {
+    // What it threw out, thinner with the third power of the way (McGetchin et al. 1973); at the end of its reach nothing.
+    const t = (q - 1) / 1;
+    const end = t >= 1 ? 0 : (1 - t) * (1 - t);
+    const thin = 1 / (q * q * q);
+    B[0] = rim * thin * end;
+    B[1] = t >= 1 ? 0 : rim * (-3 * thin * end / q - 2 * (1 - t) * thin);
+  } else {
+    // A flat floor, a wall in steps: one for a crater, two or three as they are wider (slumped terraces).
+    const foot = size < 0.03 ? 0.45 : size < 0.12 ? 0.68 : 0.76;
+    const t = q <= foot ? 0 : (q - foot) / (1 - foot);
+    const steps = size < 0.03 ? 1 : size < 0.12 ? 2 : 3;
+    // (Half its climb even, half in the steps.)
+    const k = Math.min(steps - 1, Math.floor(t * steps));
+    const u = t * steps - k;
+    const tread = u * u * u * u;
+    const by = steps === 1 ? t * t : 0.35 * t + (0.65 * (k + tread)) / steps;
+    const dby = steps === 1 ? 2 * t : 0.35 + 0.65 * 4 * u * u * u;
+    B[0] = -deep + (deep + rim) * by;
+    B[1] = q <= foot ? 0 : ((deep + rim) * dby) / (1 - foot);
+    // A peak in the middle; from some 0.09 on a ring instead at half its width (Baker et al. 2011), and in the greatest a third between.
+    if (size < 0.09) {
+      const c = 0.16;
+      if (size >= 0.02 && q < c) { const v = 1 - (q * q) / (c * c); B[0] += deep * 0.45 * v * v; B[1] -= (deep * 0.45 * 4 * v * q) / (c * c); }
+    } else {
+      ring(0.5, 0.055, deep * 0.42, q);
+      if (size > 0.32) ring(0.71, 0.04, deep * 0.3, q);
+    }
+  }
+  if (size > 0.32) ring(1.42, 0.09, rim * 0.75, q);
+}
+function ring(at: number, wide: number, high: number, q: number): void {
+  const t = (q - at) / wide;
+  if (t <= -1 || t >= 1) return;
+  const v = 1 - t * t;
+  B[0] += high * v * v;
+  B[1] -= (high * 4 * v * t) / wide;
+}
+
+/** The small craters round a place, into SMALL, each by how many of the `many` things that reach here are older than it. As many of a size as the law has them: each layer 1.9 times finer has 1.9^2 times more. */
+function smalls(p: Past, many: number, x: number, y: number, z: number, fp: number, slope: boolean): void {
+  for (let n = 0; n < (many + 1) * 4; n += 1) SMALL[n] = 0;
+  let s = SMALL_FROM;
+  for (let layer = 0; layer < SMALL_LAYERS; layer += 1, s *= SMALL_STEP) {
+    const k = 3 * s * fp * 3.2;
+    if (k >= 2) return;
+    const shown = k <= 1 ? 1 : 2 - k;
+    // (Air wears out the finest first.)
+    const worn = p.thick > 0 ? 1 / (1 + p.thick * 0.02 * s * s * p.age) : 1;
+    if (worn < 0.02) return;
+    const ix = Math.floor(x * s);
+    const iy = Math.floor(y * s);
+    const iz = Math.floor(z * s);
+    const ox = x * s - ix < 0.5 ? -1 : 0;
+    const oy = y * s - iy < 0.5 ? -1 : 0;
+    const oz = z * s - iz < 0.5 ? -1 : 0;
+    for (let c = 0; c < 8; c += 1) {
+      const cx = ix + ox + (c & 1);
+      const cy = iy + oy + ((c >> 1) & 1);
+      const cz = iz + oz + (c >> 2);
+      const h1 = hash32(cx ^ p.seed, cy, cz);
+      if ((h1 & 0xffff) / 65536 > p.small) continue;
+      const h2 = hash32(h1, 17, layer);
+      let mx = cx + 0.25 + (h2 & 0xffff) / 131072;
+      let my = cy + 0.25 + (h2 >>> 16) / 131072;
+      let mz = cz + 0.25 + (h1 >>> 16) / 131072;
+      // (Its middle on the ball: only a cell the ball runs through has one.)
+      const l = Math.sqrt(mx * mx + my * my + mz * mz) / s;
+      if (l < 1 - 0.29 / s || l > 1 + 0.29 / s) continue;
+      mx /= l * s; my /= l * s; mz /= l * s;
+      const h3 = hash32(h2, 3, layer);
+      const u = (h3 & 0xffff) / 65536;
+      // Within a layer too they fall by the law: from 0.33 of a cell down to a 1.9th of it.
+      const r = 0.33 / s / (1 + 0.9 * u);
+      const ex = x - mx;
+      const ey = y - my;
+      const ez = z - mz;
+      const d = Math.sqrt(ex * ex + ey * ey + ez * ez);
+      const q = d / r;
+      if (q >= 1.5) continue;
+      const share = (h3 >>> 16) / 65536;
+      let b = 0;
+      while (b < many && p.list[IN[b]].share < share) b += 1;
+      const deep = (0.4 * Math.sqrt(r / 0.05) * (0.45 + 0.55 * share)) * shown * worn;
+      const rim = deep * 0.35;
+      let hq = 0;
+      let dq = 0;
+      if (q < 1) { hq = (rim + deep) * q * q - deep; dq = 2 * (rim + deep) * q; } else { const t = (q - 1) / 0.5; hq = rim * (1 - t * t * (3 - 2 * t)); dq = (rim * (-6 * t + 6 * t * t)) / 0.5; }
+      const at = b * 4;
+      SMALL[at] += hq;
+      if (slope && d > 1e-12) { const g = dq / r / d; SMALL[at + 1] += g * ex; SMALL[at + 2] += g * ey; SMALL[at + 3] += g * ez; }
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ the kinds of ground */
+
+/** Whether a young hit's rays lie here: 0 none, 1 pale dust along a line from it, 2 the bright blanket round it. */
+export function rayAt(p: Past, x: number, y: number, z: number): number {
+  for (let n = p.rays.length - 1; n >= 0; n -= 1) {
+    const e = p.rays[n];
+    const c = x * e.x + y * e.y + z * e.z;
+    if (c <= 0 && e.long < 1.4) continue;
+    const dx = x - e.x;
+    const dy = y - e.y;
+    const dz = z - e.z;
+    const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (d > e.long || d < 1e-9) continue;
+    const tear = snoise(p.lobes, x * 19 + 3, y * 19, z * 19) + 0.6 * snoise(p.lobes, x * 47, y * 47 + 9, z * 47);
+    if (d < e.size + (0.02 + 0.5 * e.size) * (1 + 0.7 * tear)) return 2;
+    // Which way it lies from the hit, along the ground there.
+    let tx = x - c * e.x;
+    let ty = y - c * e.y;
+    let tz = z - c * e.z;
+    const tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+    tx /= tl; ty /= tl; tz /= tl;
+    const [a, b] = across(e);
+    const u = tx * a[0] + ty * a[1] + tz * a[2];
+    const v = tx * b[0] + ty * b[1] + tz * b[2];
+    const random = stream(hash32(p.seed, Math.floor(e.own * 1e9)));
+    const lines = 9 + Math.floor(random() * 7);
+    for (let k = 0; k < lines; k += 1) {
+      const [gu, gv] = golden(k);
+      const [ju, jv] = [gu + (random() - 0.5) * 0.7, gv + (random() - 0.5) * 0.7];
+      const jl = Math.sqrt(ju * ju + jv * jv);
+      const far = e.long * (0.3 + 0.7 * random());
+      const wide = (0.012 + 0.24 * e.size) * (0.6 + 0.8 * random());
+      const along = (u * ju + v * jv) / jl;
+      if (along <= 0 || d > far) continue;
+      const aside = Math.abs(u * jv - v * ju) / jl;
+      // (Widest a third of the way out, then to a point; torn, and broken off here and there.)
+      const f = d / far;
+      const half = wide * (f < 0.3 ? 0.5 + f / 0.6 : (1 - f) / 0.7) * (1 + 0.55 * tear);
+      if (aside * tl < half && tear > -1.1 + 0.9 * f) return 1;
+    }
+  }
+  return 0;
+}

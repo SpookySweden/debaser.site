@@ -1,0 +1,33 @@
+// The bench of WORLD PASTS: a world with its past, drawn on paper from orbit, a cell at a time by the site's own laws (no card needed).
+const path = require('node:path'); const sharp = require('sharp'); const { load, paletteOf } = require('../terrain-readable/lib.cjs');
+const TERRAIN = path.join(__dirname, '../../app/lib/backdrops/starfieldplus/terrain');
+function open(plants) { let P; let D; let S; const L = load({ plants, more: (get) => { P = get(path.join(TERRAIN, 'past.ts')); S = get(path.join(TERRAIN, 'noise.ts')); D = get(path.join(TERRAIN, 'round/paper-dead.ts')); } }); L.FIN.READ.on = false; L.P = P; L.D = D; L.N = S; L.all = L.Bo.makeBodies(L.systems); return L; }
+/** Every planet with ground: { b, sun }. */
+const grounds = (L) => L.all.flatMap((s) => s.bodies.filter((b) => b.kind !== 'gas' && b.kind !== 'anomaly' && b.moon === -1 && b.planet >= 0).map((b) => ({ b, sun: s.suns[0] })));
+const worldOf = (L, id, on = true) => { const g = grounds(L).find((o) => o.b.id === id); L.P.PASTS.on = on; const w = L.T.makeWorld(g.b, g.sun); L.P.PASTS.on = false; return Object.assign(w, { body: g.b, sun: g.sun }); };
+/** A world's own colour, as today's ground shows it: its highland's middle tone. */
+function colourOf(L, w) { const pal = paletteOf(L); const pick = (list, at) => pal[list[Math.min(list.length - 1, Math.floor(at * list.length))]]; const sys = L.systems[w.body.system]; const colour = pick(L.dyes.PLANET_DYES, sys.planets[w.body.planet].tone % 1); const all = L.PAL.huedPaletteOf(w, pal, { world: colour, sun: pick(L.dyes.SUN_HEAT, sys.heat) }); const c = all[(all.length > L.Biome.BIOMES * 5 ? L.Biome.BIOMES : 0) * 5 + L.Biome.BIOME.REGOLITH * 5 + 2]; return [c & 255, (c >>> 8) & 255, (c >>> 16) & 255]; }
+const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); }; const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+/** The ball from `away` radii off over place `g`, `S` cells across, the sun `sun` (a unit vector): S x S x 3 bytes. */
+function ball(L, w, { g, sun, S = 270, away = 1.8, fill = 0.735, ink, kinds = null }) {
+  const out = Buffer.alloc(S * S * 3); const right = unit(cross([0, 1, 0], g)); const up = cross(g, right); const inks = L.D.deadInks(...(ink ?? colourOf(L, w)));
+  const limb = 1 / Math.sqrt(away * away - 1); const TALL = 60 * 0.0012; const far = [];
+  for (let j = 0; j < S; j += 1) for (let i = 0; i < S; i += 1) {
+    const u = (((i + 0.5) / S) * 2 - 1) / fill * limb; const v = -(((j + 0.5) / S) * 2 - 1) / fill * limb; const d = unit([0, 1, 2].map((n) => -g[n] + right[n] * u + up[n] * v)); const o = g.map((x) => x * away);
+    const b = o[0] * d[0] + o[1] * d[1] + o[2] * d[2]; const q = b * b - (away * away - 1); const k = (j * S + i) * 3; out[k] = 7; out[k + 1] = 8; out[k + 2] = 12; if (q <= 0) continue;
+    const t = -b - Math.sqrt(q); const p = unit(o.map((x, n) => x + d[n] * t)); const face = -(p[0] * d[0] + p[1] * d[1] + p[2] * d[2]); const mu = p[0] * sun[0] + p[1] * sun[1] + p[2] * sun[2];
+    const cell = (2 * limb * (away - 1)) / S / fill; const fp = Math.min(0.05, cell / Math.max(0.25, face)); L.T.sample(w, ...p, fp * 3.2, true); const O = [L.PLANET.OUT[1], L.PLANET.OUT[2], L.PLANET.OUT[3]]; const h = L.T.sample(w, ...p, fp * 1.2, false); const lava = L.P.PAST[4] > 0;
+    const steep = Math.hypot(...O) * 0.0012; const tear = L.N.snoise(w.past.lobes, p[0] * 60, p[1] * 60, p[2] * 60);
+    const kind = L.D.deadKind(w.past, ...p, h, steep, lava, tear); if (kinds) kinds[j * S + i] = kind + 1;
+    const n = unit(p.map((x, m) => x - O[m] * TALL)); let light = 1;
+    // (The sun for the slopes no higher than 40 degrees over the ground.)
+    let s = sun; if (mu > 0.643) { const flat = unit(sun.map((x, m) => x - mu * p[m])); s = p.map((x, m) => x * 0.643 + flat[m] * 0.766); }
+    const level = Math.max(0.0, p[0] * s[0] + p[1] * s[1] + p[2] * s[2]); light = L.D.lightOn(n[0] * s[0] + n[1] * s[1] + n[2] * s[2], level);
+    let c = L.D.inLight([inks[kind * 3], inks[kind * 3 + 1], inks[kind * 3 + 2]], light);
+    // Toward night in three hard steps.
+    const dusk = mu > 0.3 ? 1 : mu > 0.17 ? 0.8 : mu > 0.06 ? 0.56 : mu > -0.02 ? 0.3 : 0.07; c = c.map((x, m) => x * dusk + [4, 5, 10][m] * (1 - dusk)); for (let m = 0; m < 3; m += 1) out[k + m] = Math.round(c[m]);
+  }
+  return out;
+}
+const save = async (parts, file, scale = 4) => { const W = parts.reduce((s, p) => s + p.w, 0) + 12 * (parts.length + 1); const H = Math.max(...parts.map((p) => p.h)) + 24; let x = 12; const list = parts.map((p) => { const o = { input: p.px, raw: { width: p.w, height: p.h, channels: 3 }, left: x, top: 12 }; x += p.w + 12; return o; }); const flat = await sharp({ create: { width: W, height: H, channels: 3, background: { r: 7, g: 8, b: 12 } } }).composite(list).removeAlpha().raw().toBuffer(); await sharp(flat, { raw: { width: W, height: H, channels: 3 } }).resize(W * scale, H * scale, { kernel: 'nearest' }).png({ palette: true }).toFile(file); };
+module.exports = { open, grounds, worldOf, colourOf, ball, save, unit, cross, load };
