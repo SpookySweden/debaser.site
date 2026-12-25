@@ -14,7 +14,10 @@ const plants = [
   ['the stamp is wider than its oval', (t) => t.replace('if (rho >= 1) continue;', 'if (rho >= 1.3) continue;')],
   ['an edge-on disc is stamped', (t) => t.replace(" && !(look === 'spiral' && flat < STAMPS.edgeOn)", '')],
   ['stamped with the switch off', (t) => t.replace('return STAMPS.on && cells', 'return cells')],
-  ['the cache is never trimmed', (t) => t.replace('if (kept.size > STAMPS.cache) kept.delete(kept.keys().next().value as string);', '')],
+  ['the cache is never trimmed', (t) => t.replace('if (map.size > STAMPS.cache) map.delete(map.keys().next().value as string | number);', '')],
+  ['all made at once', (t) => t.replace('if (whole || spare >= costOf(half, flat) ||', 'if (true ||')],
+  ['never made anew', (t) => t.replace('spare = cells;', 'spare = Math.min(spare, 0);')],
+  ['another one\'s stamp for want of its own', (t) => t.replace('const near = last.get(seed);', 'const near = last.get(seed) ?? [...last.values()].pop();')],
   ['young grains always show', (t) => t.replace('if (s < 0 && grainOf(i, j, seed) >= young) s = 0;', '')],
 ];
 let missed = 0;

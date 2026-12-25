@@ -20,6 +20,9 @@ export const STAMPS = {
   edgeOn: 0.3,
   /** How many stamps the cache keeps: more than ever stand in one view, at two sizes each. */
   cache: 1500,
+  /** Cells of stamps made in one picture (a galaxy of 10 cells has about 140), and how many more for those far from their size. */
+  made: 2500,
+  more: 4000,
 };
 
 export type Look = 'spiral' | 'elliptical' | 'dwarf';
@@ -112,6 +115,8 @@ export function makeStamp(look: Look, kind: Kind, seed: number, cells: number, f
   return { look, seed, n, half, flat, tilt, arms: spiral ? arms.arms : 0, bar: spiral && arms.bar > 0, sense: spiral ? sense : 0, dens, shift };
 }
 
+/** The cells of an oval, `cells` long in its long half: what a stamp of it takes to make. */
+const costOf = (cells: number, flat: number): number => Math.PI * cells * cells * flat;
 /**
  * Whether a galaxy of look `look`, `cells` long in its long half and `flat` short over long, is stamped or stays a plain oval: not
  * when stamps are off, not edge-on, not too small to read. (By the galaxy alone: not by how many others there are, nor how fast the view goes.)
@@ -173,25 +178,46 @@ export function stampAt(pixels: Uint32Array, w: number, h: number, cx: number, c
   return lit;
 }
 
-/** A cache of stamps by what makes one (look, seed, size, tilt step, flatness step): at most `STAMPS.cache`, the oldest used let go first. */
-export function makeCache(): { get(look: Look, kind: Kind, seed: number, cells: number, flat: number, tilt: number): Stamp; size(): number } {
+/**
+ * A cache of stamps by what makes one (look, seed, size, tilt step, flatness step): at most `STAMPS.cache`, the oldest used let go first.
+ * SPREAD OVER THE PICTURES (2026-12-25): a galaxy rolled in on wants its stamp anew at every cell it grows, and in a thick knot hundreds do at once
+ * (41 ms in one picture). After `begin` so many cells are made and no more: whoever is left keeps the stamp it has, read to its size by `stampAt`,
+ * and has its own a picture or two later; one that has none yet gets its smallest. A size far off goes before. `whole`: made now, whatever it takes.
+ */
+export function makeCache(): { begin(cells: number): void; get(look: Look, kind: Kind, seed: number, cells: number, flat: number, tilt: number, whole?: boolean): Stamp; size(): number } {
   const kept = new Map<string, Stamp>();
+  /** Each galaxy's last one, of whatever size. */
+  const last = new Map<number, Stamp>();
+  let spare = Infinity;
+  const letGo = (map: Map<string | number, Stamp>): void => {
+    if (map.size > STAMPS.cache) map.delete(map.keys().next().value as string | number);
+  };
   return {
-    get(look, kind, seed, cells, flat, tilt) {
-      const half = Math.max(STAMPS.least, Math.min(STAMPS.half, Math.round(cells)));
+    begin(cells) {
+      spare = cells;
+    },
+    get(look, kind, seed, cells, flat, tilt, whole = false) {
       const tiltStep = ((Math.round((tilt * 32) / Math.PI) % 32) + 32) % 32;
       const flatStep = Math.round(flat * 20);
-      const key = `${look}|${kind}|${seed}|${half}|${tiltStep}|${flatStep}`;
-      const had = kept.get(key);
-      if (had !== undefined) {
+      const find = (half: number): Stamp => {
+        const key = `${look}|${kind}|${seed}|${half}|${tiltStep}|${flatStep}`;
+        const had = kept.get(key);
         kept.delete(key);
-        kept.set(key, had);
-        return had;
-      }
-      const made = makeStamp(look, kind, seed, half, flatStep / 20, (tiltStep * Math.PI) / 32);
-      kept.set(key, made);
-      if (kept.size > STAMPS.cache) kept.delete(kept.keys().next().value as string);
-      return made;
+        const one = had ?? makeStamp(look, kind, seed, half, flatStep / 20, (tiltStep * Math.PI) / 32);
+        kept.set(key, one);
+        if (had === undefined) spare -= costOf(half, flat);
+        letGo(kept as Map<string | number, Stamp>);
+        last.delete(seed);
+        last.set(seed, one);
+        letGo(last as Map<string | number, Stamp>);
+        return one;
+      };
+      const half = Math.max(STAMPS.least, Math.min(STAMPS.half, Math.round(cells)));
+      if (whole || spare >= costOf(half, flat) || kept.has(`${look}|${kind}|${seed}|${half}|${tiltStep}|${flatStep}`)) return find(half);
+      const near = last.get(seed);
+      if (near === undefined) return find(STAMPS.least);
+      const far = Math.max(half / near.half, near.half / half) > 1.25;
+      return far && spare + STAMPS.more >= costOf(half, flat) ? find(half) : near;
     },
     size: () => kept.size,
   };

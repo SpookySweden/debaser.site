@@ -8,7 +8,7 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 const SIM = 'backdrops/cyclical/sim.ts';
 const STAMPS = 'backdrops/cyclical/stamps.ts';
 const PLANTS = {
-  'the stamp from another galaxy\'s seed': [SIM, 'galaxySeed(state.u, state.n, state.cycle.matter, i), a, flat, tilt)', 'galaxySeed(state.u, state.n, state.cycle.matter, i + 1), a, flat, tilt)'],
+  'the stamp from another galaxy\'s seed': [SIM, 'galaxySeed(state.u, state.n, state.cycle.matter, i), a, flat, tilt, always)', 'galaxySeed(state.u, state.n, state.cycle.matter, i + 1), a, flat, tilt, always)'],
   'every stamp a spiral\'s look': [SIM, '  const look = lookOf(kind);\n  const long = longOf(c.zoom[j]);', "  const look = lookOf('spiral');\n  const long = longOf(c.zoom[j]);"],
   'the tilt twice the oval\'s': [SIM, '  const tilt = kindIx === 1 ? (((trait >> 3) & 31) * Math.PI) / 32 : 0;', '  const tilt = kindIx === 1 ? (((trait >> 3) & 31) * Math.PI) / 16 : 0;'],
   'the colour baked in': [SIM, '    const base = litOf(inkOf(state, i, heat, s), light, floor);', '    const base = litOf(pixel(170, 190, 255), light, floor);'],
@@ -23,7 +23,7 @@ const PLANTS = {
   'past so many cells no more': [SIM, 'const stamp = ink === null ? null : stampFor(c, j, ink);', 'const stamp = ink === null || drawn > 6000 ? null : stampFor(c, j, ink);'],
   'the larger ones back to ovals': [SIM, 'const stamp = ink === null ? null : stampFor(c, j, ink);', 'const stamp = ink === null || c.r[j] > 9 ? null : stampFor(c, j, ink);'],
   'STAMPS.on ignored': [STAMPS, '  return STAMPS.on && cells', '  return cells'],
-  'the stamps\' part ignored': [STAMPS, '      if (part < 1 && grainOf(i, j, seed + 3) >= part) continue;\n', ''],
+  'the stamps\' part ignored': [STAMPS, '      if (part < 1 && (loose ? grainOf(x - gx, y - gy, seed + 3) : grainOf(i, j, seed + 3)) >= part) continue;\n', ''],
 };
 const only = process.argv[2];
 let bad = 0;

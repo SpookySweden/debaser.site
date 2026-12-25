@@ -15,7 +15,7 @@ import { bendWebToHoles, type UniverseFrame } from './web-bend';
 import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
 import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
-import { baseOf, heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
+import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { BY_EDGE } from './drawing-in';
@@ -30,7 +30,7 @@ import { behindLight, DARK, drawEnding, drawRise, drawUnseen, ENDING, keepBare, 
 import { drawBent } from './darkweb';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
-import { lookOf, makeCache, stampable, stampAt, type Stamp } from './stamps';
+import { lookOf, makeCache, stampable, stampAt, STAMPS, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
 import { SOUP, webShows } from './soup';
 import { weighLight, weighSmall, weighWeb } from '../seeing/weigh-web';
@@ -1658,7 +1658,9 @@ function shapeCells(r: number, trait: number, long: number): number {
  * rest were flat discs, and a fast pan made ovals of them all. In a thick knot (370 at once) one after another went from grains to disc and back as
  * others passed it, up to 18 times on one roll in. Nothing here asks what the others do any more (Temp/GRAINS/flips.cjs, cost.cjs).
  */
-export function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, ink: InkSource | null = null): void {
+export function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, ink: InkSource | null = null, still = false): void {
+  // (A picture that stands by itself has them all made.)
+  STAMPS_KEPT.begin(still ? Infinity : STAMPS.made);
   // (What of it is on the screen.)
   const cellsOf = (j: number): number => {
     const r = c.r[j] * longOf(c.zoom[j]) * SMUDGE.halo;
@@ -1913,7 +1915,7 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
       }
     }
   }
-  if (shaped) crowdDraw(crowd, pixels, w, h, { state, heat, floor: 0 });
+  if (shaped) crowdDraw(crowd, pixels, w, h, { state, heat, floor: 0 }, still);
 }
 
 /** A galaxy's ink: its colour by what it has left, its light by how hard it burns now (and how hard you stirred it). `older`
@@ -1996,7 +1998,7 @@ export function stampFor(c: Crowd, j: number, source: InkSource, always = false)
   if (!always && !stampable(look, a, flat)) return null;
   const tilt = kindIx === 1 ? (((trait >> 3) & 31) * Math.PI) / 32 : 0;
   const { state, heat, floor } = source;
-  const stamp = STAMPS_KEPT.get(look, kind, galaxySeed(state.u, state.n, state.cycle.matter, i), a, flat, tilt);
+  const stamp = STAMPS_KEPT.get(look, kind, galaxySeed(state.u, state.n, state.cycle.matter, i), a, flat, tilt, always);
   const light = c.light[j];
   const going = goingNow(state, i).light;
   for (let s = -1; s <= 2; s += 1) {
@@ -2055,7 +2057,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
     if (zoom >= SMUDGE.blend) crowdAdd(crowd, x, y, r, colour, traits[i], zoom, i, light);
     else smudgeAt(pixels, w, h, x, y, r, colour, band === null ? 0 : 1 - goingNow(state, i).left, traits[i]);
   }
-  crowdDraw(crowd, pixels, w, h, { state, heat, floor });
+  crowdDraw(crowd, pixels, w, h, { state, heat, floor }, still);
   if (jobs.length > 0) drawPairs(state, pixels, view, heat, floor, jobs);
 }
 /** How far past the screen's edges a galaxy may stand and still show on it: the biggest one's long half, halo and all. */
