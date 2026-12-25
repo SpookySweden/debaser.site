@@ -19,6 +19,8 @@ export type Caster = {
   /** A picture into `pixels`; hands how many grains were looked at. `base`: how much of the web itself is there still; `over`: what is laid on it, each run in a measure of its own. */
   paint: (pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base?: number, over?: Layers, stars?: Stars | null, /** Lists of the page's own dots whose light joins the web's before the ink is chosen, but for their `own` part. */ joins?: readonly Dots[]) => number;
   kernel: boolean;
+  /** Pictures that have their colours, carried to where one stands; without the kernel there are none. */
+  carry?: (rests: readonly Rest[], w: number, h: number) => Float32Array;
   /** THE MAP'S OWN GALAXIES laid over the picture last painted (`out-map.ts`): each in one cell, in its own ink, with as much of its light as it is told. What stands before one takes at most `veils` of it, so none ever goes out. */
   dots: (pixels: Uint32Array, w: number, h: number, list: Dots, veils: number) => void;
 };
@@ -366,10 +368,7 @@ export function newCaster(): Caster {
   }
   /** The finer runs, so `much` of them over what stands in the pixels: their points laid down as matter, or the picture made at rest, and both in the inks of the flat pictures. */
   function finely(w: number, h: number, over: Layers, palette: Palette, ground: number, minute: number, much: number): number {
-    if (sized.fine === 0) {
-      const [w8, h8] = [(w + 7) & ~7, (h + 7) & ~7];
-      Object.assign(sized, { fine: room(w * h * 16), room: room((w8 * h8 * 6 + 16 * Math.max(w8, h8) + 1040) * 4) });
-    }
+    fineRoom(w, h);
     const F = new Float32Array(memory.buffer);
     F.set(HEATS, heats / 4);
     const depth = over.depth ?? 1;
@@ -389,21 +388,7 @@ export function newCaster(): Caster {
       F.set([(ONE * focal * focal) / (0.75 * deep), look.near, 1 / deep, shine > 0 ? ONE / (gap * gap * gap) : 0, shine], told / 4);
       drawn += its.matter(HEAD, sized.fine, told, heats);
     }
-    for (const rest of rests) {
-      const cells = rest.far.length;
-      let its1 = resting.find((it) => it.of === rest.lit);
-      if (its1 === undefined) {
-        for (const it of resting) if (!rests.some(({ lit }) => lit === it.of)) it.of = null;
-        its1 = resting.find((it) => it.of === null && it.cells >= cells) ?? { of: null, cells, at: room(cells * 20) };
-        if (!resting.includes(its1)) resting = [...resting, its1];
-        const G = new Float32Array(memory.buffer);
-        G.set(rest.lit, its1.at / 4);
-        G.set(rest.far, its1.at / 4 + cells * 4);
-        its1.of = rest.lit;
-      }
-      new Float32Array(memory.buffer).set(rest.by, by / 4);
-      its.over(sized.fine, w, h, its1.at, its1.at + cells * 16, rest.w, rest.h, by, rest.much);
-    }
+    laidOn(rests, w, h);
     const last = new Float32Array(memory.buffer);
     const rgb = (name: Parameters<typeof dye>[1]): number[] => [0, 8, 16].map((q) => (dye(palette, name) >>> q) & 255);
     const mix = (a: number[], b: number[], t: number): number[] => a.map((v, c) => v + (b[c] - v) * t);
@@ -424,8 +409,40 @@ export function newCaster(): Caster {
     warmth = warmth === null ? read : warmth.map((v, i) => v + (read[i] - v) * 0.06);
     return drawn;
   }
+  /** Room for the finer sums of a picture. */
+  function fineRoom(w: number, h: number): void {
+    if (sized.fine !== 0) return;
+    const [w8, h8] = [(w + 7) & ~7, (h + 7) & ~7];
+    Object.assign(sized, { fine: room(w * h * 16), room: room((w8 * h8 * 6 + 16 * Math.max(w8, h8) + 1040) * 4) });
+  }
+  /** Pictures made at rest carried to where one stands, one over the other, into those sums. */
+  function laidOn(rests: readonly Rest[], w: number, h: number): void {
+    for (const rest of rests) {
+      const cells = rest.far.length;
+      let its1 = resting.find((it) => it.of === rest.lit);
+      if (its1 === undefined) {
+        for (const it of resting) if (!rests.some(({ lit }) => lit === it.of)) it.of = null;
+        its1 = resting.find((it) => it.of === null && it.cells >= cells) ?? { of: null, cells, at: room(cells * 20) };
+        if (!resting.includes(its1)) resting = [...resting, its1];
+        const G = new Float32Array(memory.buffer);
+        G.set(rest.lit, its1.at / 4);
+        G.set(rest.far, its1.at / 4 + cells * 4);
+        its1.of = rest.lit;
+      }
+      new Float32Array(memory.buffer).set(rest.by, by / 4);
+      its.over(sized.fine, w, h, its1.at, its1.at + cells * 16, rest.w, rest.h, by, rest.much);
+    }
+  }
+  /** The same alone, for pictures that have their colours already (`toward-pane.ts`): four numbers a cell, whatever they are; good until the next call. */
+  function carry(rests: readonly Rest[], w: number, h: number): Float32Array {
+    size(w, h);
+    fineRoom(w, h);
+    new Float32Array(memory.buffer).fill(0, sized.fine / 4, sized.fine / 4 + w * h * 4);
+    laidOn(rests, w, h);
+    return new Float32Array(memory.buffer, sized.fine, w * h * 4);
+  }
   const dots = (pixels: Uint32Array, w: number, h: number, list: Dots, veils: number): void => dotted(pixels, sized.w === w && sized.h === h && sized.net > 0 ? new Float32Array(memory.buffer, sized.net, (w + 2) * (h + 2) * 4) : null, w, list, veils);
-  return { kernel: true, hold, strands, paint, dots };
+  return { kernel: true, hold, strands, paint, dots, carry };
 }
 const GREAT = 1e6;
 /** What a point's byte says is written on another scale than the web's own (`WORTH`): so many times as much. */
