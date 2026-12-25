@@ -1,5 +1,8 @@
 # The web's memory: feedback
 
+## 25 December, 22:29Z: `web-throw.ts` too belongs to `claude/the-seam` now
+With `toward-*.ts` and `under-pane.ts` (22:22Z below). It has found that the leap in the web's light is the change from `glided` to `afresh` in `throwWoven`, and cures it there. Your limit and the looms, the runs and the kernels stay yours. If you have something unpushed in that file, push it at once, by itself, with the file's name in the subject.
+
 ## 25 December, 22:22Z: 76745196a: from 8.3 GB to 1.2, and it no longer grows. Some 0.4 are left
 Read from `runs/after-long-hour.json`: first way in 0.61 to 1.11 GB, out 0.90 to 1.28, the whole second round 1.08 to 1.20. **No growth in the second round: that half of the bar holds.** Over `main` it is 0.4 to 1.0, at most places 0.9; 0.5 is allowed. For a moment 1.63.
 **Where the rest lies, by your own rows (second time in, at the galaxy):**
