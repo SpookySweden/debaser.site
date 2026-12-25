@@ -19,8 +19,8 @@ const R = 6371000;
 const LAPSE = 0.0065;
 /** Size of a hollow (metres), and how much its water counts: each size about two thirds of the one above, or a border would be all crumbs. */
 const HOLLOWS = [[16000, 0.15], [5000, 0.1], [1600, 0.066], [500, 0.044], [160, 0.03], [50, 0.02]];
-const PLATES = [[2400, 0.045, 21], [400, 0.032, 22], [70, 0.024, 23]];
-const PLATES_MOST = 0.101;
+const PLATES = [[2400, 0.034, 21], [400, 0.024, 22], [70, 0.018, 23]];
+const PLATES_MOST = 0.076;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 /** A reason comes in when its patch is four cells wide and is whole at eight. */
 const told = (wide, g) => { const t = clamp((wide / g - 4) / 4, 0, 1); return t * t * (3 - 2 * t); };
@@ -60,12 +60,13 @@ function makeLead({ height, climate, pole = [0, 1, 0], seed = 1, shift = null })
       const deep = ((n + s + e + w) / 4 - c) / (size * 0.022); const away = ((s - n) * poleward) / (size * 0.2);
       low += k * much * (deep / (1 + Math.abs(deep))); cool += k * much * 0.5 * (away / (1 + Math.abs(away)));
     }
-    const step = Math.max(g * 1.4, 4); const fine = Math.max(g, 1.5);
-    const steep = Math.hypot(at(step, 0, fine) - at(-step, 0, fine), at(0, step, fine) - at(0, -step, fine)) / (2 * step);
-    const h = Math.max(0, height(x, y, z, fine)); const c = climate(x, y, z); const heat = c.heat - LAPSE * h; const rain = c.rain;
+    // (A slope is told over a patch some eight cells wide, as every other reason: over one cell it would be all crumbs. And the wall behind counts: the steeper of two sizes, the wider a little less.)
+    const slopeOver = (step, want) => Math.hypot(at(step, 0, want) - at(-step, 0, want), at(0, step, want) - at(0, -step, want)) / (2 * step);
+    const step = Math.max(g * 4, 5); const steep = slopeOver(step, Math.max(g * 2.5, 1.5));
+    const h = Math.max(0, height(x, y, z, Math.max(g * 2.5, 1.5))); const c = climate(x, y, z); const heat = c.heat - LAPSE * h; const rain = c.rain;
 
     // THE LEADS. All in one measure: 0.1 is a tenth of the way from no rain to all of it, some 4 degrees, or a sixth more slope than soil can bear.
-    const most = holdsSoil(g); const bears = (steep - most) / most;
+    const most = holdsSoil(g * 4); const bears = (steep - most) / most;
     const move = shift === null ? null : shift(x, y, z, g);
     let soil = 0;
     const tell = () => {
@@ -75,7 +76,7 @@ function makeLead({ height, climate, pole = [0, 1, 0], seed = 1, shift = null })
       // Rock shows where soil can't hold, first on ribs; in a hollow or on a ledge the green stays.
       o.rock = 0.5 * bears - 0.9 * low - 0.5 * soil + (move?.rock ?? 0);
       // A wood needs more water the warmer it is, some warmth, and ground to root in.
-      o.wood = Math.min(wet - (0.44 + 0.009 * Math.max(0, heat - 14)), (heat - 1.5) * 0.03 + 0.5 * (soil - low * 0.5), 0.5 * (0.95 - steep / most)) + (move?.wood ?? 0);
+      o.wood = Math.min(wet - (0.44 + 0.009 * Math.max(0, heat - 14)), (heat - 1.5) * 0.03 + 0.5 * (soil - low * 0.5), 0.02 + 0.5 * (1 - steep / most) + 0.9 * low) + (move?.wood ?? 0);
       o.sand = 0.17 + 0.003 * Math.max(0, heat - 15) - wet + (move?.sand ?? 0);
       o.wet = wet;
     };

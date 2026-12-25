@@ -1,6 +1,6 @@
 /** THE LEAD tried on a stand-in land (hills with ribs and hollows, 3 km high) from straight above, one place at five heights, for four borders. Run: node Temp/edges/lead-try.cjs <folder> */
 const fs = require('node:fs'); const path = require('node:path'); const { makeLead, noughtFor } = require('./lead.cjs');
-const OUT = process.argv[2] || 'Temp/edges/out'; const R = 6371000; const W = 300; const H = 200; const CELLS = [120, 24, 5, 1.6, 0.5];
+const OUT = process.argv[2] || 'Temp/edges/out'; const R = 6371000; const W = 270; const H = 180; const CELLS = [120, 24, 5, 1.6, 0.5];
 const rnd = (i, j, k, s) => { let x = Math.imul(i, 0x9e3779b1) ^ Math.imul(j, 0x85ebca6b) ^ Math.imul(k, 0x27d4eb2f) ^ Math.imul(s, 0xc2b2ae35); x = Math.imul(x ^ (x >>> 15), 0x2c1b3c6d); x = Math.imul(x ^ (x >>> 12), 0x297a2d39); return ((x ^ (x >>> 15)) >>> 0) / 2147483648 - 1; };
 const noise = (x, y, z, s) => { const i = Math.floor(x); const j = Math.floor(y); const k = Math.floor(z); let u = x - i; let v = y - j; let w = z - k; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); w = w * w * (3 - 2 * w); const m = (a, b, t) => a + (b - a) * t; const f = (c) => m(m(rnd(i, j, k + c, s), rnd(i + 1, j, k + c, s), u), m(rnd(i, j + 1, k + c, s), rnd(i + 1, j + 1, k + c, s), u), v); return m(f(0), f(1), w); };
 /** Heights: valleys at every size, each finer one told only when asked for so finely. */
@@ -12,7 +12,7 @@ const said = []; const parts = [];
 for (const [name, clim, key, near] of PLACES) {
   const lead = makeLead({ height, climate: () => clim, seed: 3 });
   // A place on that border: the lead nought at the finest, and changing about it.
-  let at = unit(near); let best = 9; for (let n = 0; n < 900; n += 1) { const p = unit(at === null ? near : near.map((c, i) => c + rnd(n, i, 1, 77) * 0.004)); const v = lead(...p, 5); const own = Math.abs(v[key]); const other = Math.min(...['wood', 'snow', 'rock', 'sand'].filter((k) => k !== key).map((k) => (k === 'wood' && key !== 'wood' ? 9 : Math.abs(v[k])))); const worth = own - Math.min(0.03, other); if (worth < best) { best = worth; at = p; } }
+  let at = unit(near); let best = 9; for (let n = 0; n < 500; n += 1) { const p = unit(at === null ? near : near.map((c, i) => c + rnd(n, i, 1, 77) * 0.004)); const v = lead(...p, 5); const own = Math.abs(v[key]); const other = Math.min(...['wood', 'snow', 'rock', 'sand'].filter((k) => k !== key).map((k) => (k === 'wood' && key !== 'wood' ? 9 : Math.abs(v[k])))); const worth = own - Math.min(0.03, other); if (worth < best) { best = worth; at = p; } }
   const up = [0, 1, 0]; const east = unit([up[1] * at[2] - up[2] * at[1], up[2] * at[0] - up[0] * at[2], up[0] * at[1] - up[1] * at[0]]); const north = [at[1] * east[2] - at[2] * east[1], at[2] * east[0] - at[0] * east[2], at[0] * east[1] - at[1] * east[0]];
   const place = (a, b) => unit(at.map((c, i) => c + (east[i] * a + north[i] * b) / R)); const maps = []; let calls = 0; let took = 0;
   CELLS.forEach((g, c) => {
