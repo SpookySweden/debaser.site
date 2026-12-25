@@ -18,6 +18,8 @@ typedef struct {
   /** How many cells in a row a point of a strand lies in at most. */ int row;
   /** A cell is no warmer than `lone` with no light about it, as warm as it will with `crowd` times its own in the eight beside it (`LONE` in web-cast.ts); 0: as warm as it is. */
   float lone, crowd;
+  /** THE GLIDE (web-glide.ts): four numbers a place, places each way, where the first lies and so many to a map width, how far on their way the points are; `strays`: the farthest any goes. 0: they stand. */
+  const float *glide; int gx, gy, gz; float from[3], per, glides, strays;
 } All;
 #define OUT __attribute__((visibility("default")))
 static inline float ease(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
@@ -36,7 +38,7 @@ OUT int look(All *a) {
   int n = 0; double sum = 0;
   u32 *bins = a->bins; for (int i = 0; i < 65537; i++) bins[i] = 0;
   for (int k = 0; k < a->readings; k++) {
-    Reading *g = &a->r[k]; const float half = g->brick / 2, round = half * 1.7320508f + g->wide;
+    Reading *g = &a->r[k]; const float half = g->brick / 2, round = half * 1.7320508f + g->wide + a->strays;
     for (u32 b = 0; b < g->boxes; b++) {
       if (g->fall && a->open <= 0) { float *f = g->fall + b * 4; if (f[0] + maxf(0, f[1]) + maxf(0, f[2]) + maxf(0, f[3]) <= 0) continue; }
       const float *o = g->box + b * 3;
@@ -87,10 +89,26 @@ OUT int lay(All *a) {
     const float d = (X + half) * a->ahead[0] + (Y + half) * a->ahead[1] + (Z + half) * a->ahead[2]; float e = thin_at(a, g->level, d, part) + a->fewer, worthy = 1, next = 0; int whole = 7;
     if (e > 0) { if (e > 6) e = 6; const int r = (int)e; next = 1 - (e - r); whole = 6 - r; worthy = (float)(2 << r) / (1 + next); }
     const float gain = a->gain * worthy;
+    // (Where the box lies among the field's places, by the shortest way round to their middle.)
+    #define PUT(q, n) ((nearest(o[q] + half - a->from[q] - ((n) - 1) * 0.5f / a->per, a->side) - half) * a->per + ((n) - 1) * 0.5f)
+    const v128_t gdot = wasm_f32x4_splat(dot * a->per), g0x = wasm_f32x4_splat(PUT(0, a->gx)), g0y = wasm_f32x4_splat(PUT(1, a->gy)), g0z = wasm_f32x4_splat(PUT(2, a->gz)), gby = wasm_f32x4_splat(a->glides / dot);
     const u32 from = g->first[b * 7], own1 = g->first[b * 7 + whole], to = next > 0 ? g->first[b * 7 + whole + 1] : own1; const u32 *places = g->at, *goes = g->go, *ways = g->way; const v128_t runs = wasm_f32x4_splat(g->runs * 8), none512 = wasm_f32x4_splat(512); const u8 *much = g->much, *folds = g->fold;
     for (u32 i4 = from; i4 < to; i4 += 4) {
       const v128_t q = wasm_v128_load(places + i4), low = wasm_i32x4_splat(1023); v128_t x = wasm_f32x4_convert_i32x4(wasm_v128_and(q, low)), y = wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(q, 10), low)), z = wasm_f32x4_convert_i32x4(wasm_u32x4_shr(q, 20));
       if (goes) { const v128_t p = wasm_v128_load(goes + i4); x = wasm_f32x4_add(x, wasm_f32x4_mul(runs, wasm_f32x4_sub(wasm_f32x4_convert_i32x4(wasm_v128_and(p, low)), none512))); y = wasm_f32x4_add(y, wasm_f32x4_mul(runs, wasm_f32x4_sub(wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(p, 10), low)), none512))); z = wasm_f32x4_add(z, wasm_f32x4_mul(runs, wasm_f32x4_sub(wasm_f32x4_convert_i32x4(wasm_u32x4_shr(p, 20)), none512))); }
+      if (a->glide) {
+        // Each goes as the field has it about its place: between eight of its places.
+        #define PLACE(v, g0, n) wasm_f32x4_pmin(wasm_f32x4_splat((n) - 1.001f), wasm_f32x4_pmax(none, wasm_f32x4_add(g0, wasm_f32x4_mul(v, gdot))))
+        const v128_t px = PLACE(x, g0x, a->gx), py = PLACE(y, g0y, a->gy), pz = PLACE(z, g0z, a->gz), ix = wasm_i32x4_trunc_sat_f32x4(px), iy = wasm_i32x4_trunc_sat_f32x4(py), iz1 = wasm_i32x4_trunc_sat_f32x4(pz), row = wasm_i32x4_splat(a->gx);
+        const v128_t tx = wasm_f32x4_sub(px, wasm_f32x4_convert_i32x4(ix)), ty = wasm_f32x4_sub(py, wasm_f32x4_convert_i32x4(iy)), tz = wasm_f32x4_sub(pz, wasm_f32x4_convert_i32x4(iz1)); int I[4]; v128_t to4[4]; const int up = a->gx * 4, over1 = a->gx * a->gy * 4;
+        wasm_v128_store(I, wasm_i32x4_add(wasm_i32x4_mul(wasm_i32x4_add(wasm_i32x4_mul(iz1, wasm_i32x4_splat(a->gy)), iy), row), ix));
+        #define BETWEEN(p, q1, t) ({ const v128_t p1 = p; wasm_f32x4_add(p1, wasm_f32x4_mul(wasm_f32x4_sub(q1, p1), t)); })
+        #define SHARE(k) { const float *c = a->glide + I[k] * 4; const v128_t u = wasm_i32x4_shuffle(tx, tx, k, k, k, k), v = wasm_i32x4_shuffle(ty, ty, k, k, k, k), s1 = wasm_i32x4_shuffle(tz, tz, k, k, k, k); \
+          to4[k] = BETWEEN(BETWEEN(BETWEEN(wasm_v128_load(c), wasm_v128_load(c + 4), u), BETWEEN(wasm_v128_load(c + up), wasm_v128_load(c + up + 4), u), v), BETWEEN(BETWEEN(wasm_v128_load(c + over1), wasm_v128_load(c + over1 + 4), u), BETWEEN(wasm_v128_load(c + over1 + up), wasm_v128_load(c + over1 + up + 4), u), v), s1); }
+        SHARE(0) SHARE(1) SHARE(2) SHARE(3)
+        const v128_t l0 = wasm_i32x4_shuffle(to4[0], to4[1], 0, 4, 1, 5), l1 = wasm_i32x4_shuffle(to4[2], to4[3], 0, 4, 1, 5), h0 = wasm_i32x4_shuffle(to4[0], to4[1], 2, 6, 2, 6), h1 = wasm_i32x4_shuffle(to4[2], to4[3], 2, 6, 2, 6);
+        x = wasm_f32x4_add(x, wasm_f32x4_mul(gby, wasm_i64x2_shuffle(l0, l1, 0, 2))); y = wasm_f32x4_add(y, wasm_f32x4_mul(gby, wasm_i64x2_shuffle(l0, l1, 1, 3))); z = wasm_f32x4_add(z, wasm_f32x4_mul(gby, wasm_i64x2_shuffle(h0, h1, 0, 2)));
+      }
       #define ALONG(o, p, q1, r) wasm_f32x4_add(wasm_f32x4_add(o, wasm_f32x4_mul(x, p)), wasm_f32x4_add(wasm_f32x4_mul(y, q1), wasm_f32x4_mul(z, r)))
       const v128_t far = ALONG(ahead0, aheadx, aheady, aheadz), iz = wasm_f32x4_div(one, far), u = wasm_f32x4_add(wasm_f32x4_mul(ALONG(right0, rightx, righty, rightz), iz), MU), v = wasm_f32x4_add(wasm_f32x4_mul(ALONG(down0, downx, downy, downz), iz), MV), m = ALONG(M0, M1, M2, M3);
       v128_t in = wasm_v128_and(wasm_v128_and(wasm_v128_and(wasm_f32x4_ge(u, none), wasm_f32x4_lt(u, WU)), wasm_v128_and(wasm_f32x4_ge(v, none), wasm_f32x4_lt(v, WV))), wasm_v128_and(wasm_f32x4_ge(far, least1), wasm_f32x4_gt(m, none)));
