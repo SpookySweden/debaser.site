@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { pluralise } from '../../lib/forum/format';
+import { CHAT_ON } from '../../lib/project-chat/switch';
 import { VISIBILITY_WORDS, canEditShelf, canManage, canReadShelf, canRemove, projectPath, shelfInfo } from '../../lib/project-space/rules';
 import type { ShelfId } from '../../lib/project-space/types';
 import { PLATE, TITLE_BAR } from '../../lib/ui/controls';
@@ -11,6 +12,7 @@ import { explain } from '../../lib/ui/explain';
 import ConfirmKey from '../ConfirmKey';
 import ProfileLink from '../ProfileLink';
 import BoardShelf from './BoardShelf';
+import ChatShelf from './chat/ChatShelf';
 import ConceptsShelf from './ConceptsShelf';
 import GalleryShelf from './GalleryShelf';
 import LinksShelf from './LinksShelf';
@@ -50,6 +52,8 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
   const { project, role, person, counts } = open;
   const manages = canManage(role, viewer);
   const moderates = role !== 'owner' && canRemove(project, role, viewer);
+  // A visitor sees no chat (every line on the site is signed), so no key to it either.
+  const listed = viewer === null ? { ...project, shelves: project.shelves.filter((id) => id !== 'chat') } : project;
 
   async function removeAsModerator(): Promise<void> {
     try {
@@ -82,6 +86,7 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
           {shelf === 'links' ? <LinksShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'board' ? <BoardShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'timeline' ? <TimelineShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
+          {shelf === 'chat' && CHAT_ON ? <ChatShelf project={project} role={role} viewer={viewer} repository={repository} /> : null}
           {shelf === 'music' ? <MusicShelf repository={repository} projectId={project.id} projectName={project.name} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'concepts' ? <ConceptsShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'gallery' ? <GalleryShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
@@ -125,16 +130,18 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
 
       {shelf === undefined ? (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2" data-project-shelves="">
-          {project.shelves.map((id) => {
+          {listed.shelves.map((id) => {
             const info = shelfInfo(id);
             const count = counts[id] ?? 0;
             return (
               <Link key={id} href={projectPath(project.slug, id)} className="block hover:bg-pointed" {...explain(`Opens the ${info.label} shelf of this project.`, info.summary)}>
                 <div className={TITLE_BAR}>
                   <span>{info.label}</span>
-                  <span>
-                    {count} {pluralise(count, info.unit, info.units)}
-                  </span>
+                  {id === 'chat' ? null : (
+                    <span>
+                      {count} {pluralise(count, info.unit, info.units)}
+                    </span>
+                  )}
                 </div>
                 <div className="space-y-1 p-3 text-label font-bold">
                   <p className="text-key">{info.summary}</p>
@@ -142,11 +149,11 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
               </Link>
             );
           })}
-          {project.shelves.length === 0 ? <p className={SAYS}>NO SHELVES ARE ON.</p> : null}
+          {listed.shelves.length === 0 ? <p className={SAYS}>NO SHELVES ARE ON.</p> : null}
         </div>
       ) : (
         <>
-          <ProjectShelfNav project={project} current={shelf} />
+          <ProjectShelfNav project={listed} current={shelf} />
           {shelfBody}
         </>
       )}

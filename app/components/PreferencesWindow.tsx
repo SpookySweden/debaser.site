@@ -249,7 +249,7 @@ function ExplainChoice() {
  * reads and writes. On to begin with; saved to the account (`../lib/backdrops/theme-pref.ts`). No RESET touches it.
  */
 function ApplyThemeChoice() {
-  const on = useSyncExternalStore(subscribeToApplyTheme, applyThemeToBackdrops, () => true);
+  const on = useSyncExternalStore(subscribeToApplyTheme, applyThemeToBackdrops, () => false);
   return (
     <p className="p-2 pb-0" data-preferences-apply-theme={on ? 'on' : 'off'}>
       <button

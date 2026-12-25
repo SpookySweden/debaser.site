@@ -55,6 +55,7 @@ import MediaWatching, { type Watched } from './MediaWatching';
 import MediaWindowFilters, { MEDIA_WINDOW_FILTERS_ID } from './MediaWindowFilters';
 import MediaWindowYours, { MEDIA_WINDOW_YOURS_ID } from './MediaWindowYours';
 import WebSiteFiles from './WebSiteFiles';
+import { useResting } from '../lib/ui/resting';
 
 /** TITLE (stage 5) draws the MEDIA page's KINO and server rows, read only when a title is pressed. */
 const MediaWindowTitle = lazy(() => import('./MediaWindowTitle'));
@@ -113,6 +114,7 @@ export default function MediaWindow() {
   return (
     <DockWindow
       title="MEDIA"
+      foldKey="media"
       id={MEDIA_WINDOW_ID}
       onClose={closeMediaWindow}
       defaultSize={MEDIA_WINDOW.size}
@@ -130,10 +132,12 @@ export default function MediaWindow() {
 export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
   const feed = useMediaFeed(NO_PARAMS, { address: NO_ADDRESS });
   const settings = useReaderSettings();
-  const canGrow = growAllowed(settings);
+  // Folded away, the window rests: nothing grows or previews, and no more cards are read.
+  const resting = useResting();
+  const canGrow = growAllowed(settings) && !resting;
   // No preview while a video plays anywhere: in your room, floating, or on a room's own stage (stage 6; coordinator-1206's GO, (1)).
   const videoPlaying = useVideoPlaying();
-  const canPreview = previewAllowed(settings) && !videoPlaying;
+  const canPreview = previewAllowed(settings) && !videoPlaying && !resting;
 
   const root = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -169,7 +173,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
   useEffect(() => {
     const target = foot.current;
     const area = scroller.current;
-    if (target === null || area === null || !canLoad || busy) return;
+    if (target === null || area === null || !canLoad || busy || resting) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (!entries.some((entry) => entry.isIntersecting)) return;
@@ -184,7 +188,7 @@ export function MediaWindowBody({ width: before = 0 }: { width?: number }) {
     );
     observer.observe(target);
     return () => observer.disconnect();
-  }, [canLoad, busy, more, rows.length, filtered, searched]);
+  }, [canLoad, busy, more, rows.length, filtered, searched, resting]);
 
   // WATCHING (stage 2): what a press put on in your room. The grid stays drawn underneath, hidden, so BACK finds it as it was.
   const [watched, setWatched] = useState<Watched | null>(null);

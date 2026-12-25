@@ -63,6 +63,15 @@ The interview, 2026-12-02, in the box (question, then his answer, word for word)
    all live on the dock now: OS = today's WINDOW (show or hide the site window, the old way), ROOM = today's ROOM door /
    folded room, PLAYER = today's folded player tile (PLAYING / STREAM states kept). When the music bar is open, the dock sits
    just above it.
+   **The fold key** (Luke, 2026-12-25: "tabs like the media tab here should have a collapse button, which saves your
+   place"). Every window with a dock button (MEDIA, FORUM, ACCOUNT, ARCADE, MUSIC, QUEUE, HISTORY, DESK, SEARCH, MODULES)
+   has a `[ _ ]` in its title line, before the fill key. Folding, by that key or by the dock button, puts the window out of
+   sight as it is: size, spot, search, filters, open item and scroll. The button, or anything that opens it on something new
+   (an address, Ctrl+K, MODULOS), brings it back; `×` closes it and it then opens fresh. The bar under its button is solid
+   while open and broken into dots while folded, and the button's name says which; an unticked button stands while its
+   window is folded. A folded window rests (no timers it can do without, nothing more read, no previews; a game played alone
+   waits), is out of its group's drags, and ESC passes it by. It lasts for the visit: after a reload it is shut, and nothing
+   pops up. Rooms keep their own fold; phones keep their sheets. Code: `app/lib/ui/folded-windows.ts`, `resting.ts`.
 2. FIXED + HIDEABLE: the core six and MODULES are in a fixed order. Each core button except MODULES can be hidden (from
    MODULES' ROW part; MODULES itself always stays, so nothing can be lost). The dock remembers per account.
 3. MODULES ROW part: today's MODULES window gets a ROW part listing every possible dock button, each ticked on or off. Core:

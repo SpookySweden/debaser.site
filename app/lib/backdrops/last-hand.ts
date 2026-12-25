@@ -18,7 +18,17 @@
 export type Land = (gl: WebGL2RenderingContext, w: number, h: number) => void;
 
 /** `slow`: a picture that holds the thread longer than this (ms) sends the next ones the old way (`show`). */
-export const CARE = { slow: 4, now: (): number => performance.now() };
+export const CARE = {
+  slow: 4,
+  now: (): number => performance.now(),
+  /** FLY THE LAND: a card the processor imitates counts too (its key's `soft`: for checks and films). */
+  soft: false,
+  /** ...and why the door gave no picture: the card is still making its program ready; or it is gone. */
+  get waits(): boolean {
+    return card !== null;
+  },
+  lost: (): boolean => card?.gl.isContextLost() ?? true,
+};
 
 type Card = {
   gl: WebGL2RenderingContext;
@@ -64,12 +74,12 @@ function find(): Card | null {
     antialias: false,
     depth: true,
     stencil: false,
-    failIfMajorPerformanceCaveat: true,
+    failIfMajorPerformanceCaveat: !CARE.soft,
     powerPreference: 'high-performance',
   });
   if (gl === null) return null;
   const told = gl.getExtension('WEBGL_debug_renderer_info');
-  if (IMITATED.test(String(gl.getParameter(told === null ? gl.RENDERER : told.UNMASKED_RENDERER_WEBGL)))) {
+  if (!CARE.soft && IMITATED.test(String(gl.getParameter(told === null ? gl.RENDERER : told.UNMASKED_RENDERER_WEBGL)))) {
     gl.getExtension('WEBGL_lose_context')?.loseContext();
     return null;
   }
