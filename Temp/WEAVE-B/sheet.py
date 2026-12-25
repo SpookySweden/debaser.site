@@ -6,7 +6,7 @@ for v in sys.argv[4:]:
     k, _, f = v.partition('=')
     if f.endswith('.png'): im = Image.open(f).convert('RGB'); im = im.resize((384, im.height * 384 // im.width), 0)
     else:
-        f, *o = f.split('@'); o = [float(x) for x in o]; import paint as pt; it = both(f, 384, 216, *(o[:2] or [None])); pt.THICK = [o[2]] * 6 if len(o) > 2 else THICK; im = Image.fromarray(paint(it, int(k)))
+        f, *o = f.split('@'); o = [float(x) for x in o]; import paint as pt; it = both(f, int(k), 384, 216, *(o[:2] or [None])); pt.THICK = [o[2]] * 6 if len(o) > 2 else THICK; im = Image.fromarray(paint(it, int(k)))
         m = np.sort(it[..., 0].ravel()); print(f, o, *['%.2g' % m[int(m.size * q)] for q in (.01, .1, .25, .5, .75, .9, .99, .9991)])
     if not f.endswith('.png'): save(np.asarray(im), f'kept/p-{len(its)}.png')
     its.append(im.resize((im.width * by, im.height * by), 0))

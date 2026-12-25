@@ -137,7 +137,7 @@ static void drawThreads(float share) {
   added(); say("threads laid");
 }
 /** The cloth itself, piece by piece, each in as many parts as it is cells wide. */
-static float fine_ = 1.5f;
+static float fine_ = 1.0f;
 static void drawCloth(float share, int cut) {
 #pragma omp parallel
   { sheet(); V *bent = aligned_alloc(64, (cut + 1) * (cut + 1) * (cut + 1) * 16);
@@ -145,7 +145,7 @@ static void drawCloth(float share, int cut) {
     for (int z = 0; z < nz - 1; z++) for (int y = 0; y < ny - 1; y++) for (int x = 0; x < nx - 1; x++) {
       V a = all(1e30f), b = all(-1e30f); int ok = 1; for (int q = 0; q < 8 && ok; q++) { const V p = here(x + (q & 1), y + ((q >> 1) & 1), z + (q >> 2)); if (p[0] > 1e5f) ok = 0; else { const V s = seen(p); a = __builtin_ia32_minps(a, s); b = __builtin_ia32_maxps(b, s); } } if (!ok) continue; const float big = fmaxf(b[0] - a[0], b[1] - a[1]) * 0.35f + 2;
       if (a[0] > 1e6f || b[0] < -big || b[1] < -big || a[0] > w + big || a[1] > h + big) continue; { const float t = (b[2] - a[2]) * 0.4f; if (a[2] - t > far_ + half_ || b[2] + t < far_ - half_) continue; }
-      const int c = cut, C = c + 1; for (int k = 0, o = 0; k <= c; k++) for (int j = 0; j <= c; j++) for (int i = 0; i <= c; i++, o++) { const V p = borne(gone((V){ x + (float)i / c, y + (float)j / c, z + (float)k / c, 0 })); bent[o] = p[0] > 1e5f ? all(1e9f) : seen(p); }
+      const float ext = fmaxf(b[0] - a[0], b[1] - a[1]); const int c = ext > 1.5f * cut ? cut : (int)(ext / 1.5f) + 2 > cut ? cut : (int)(ext / 1.5f) + 2, C = c + 1; /* (a piece small on the picture needs no fine cutting) */ for (int k = 0, o = 0; k <= c; k++) for (int j = 0; j <= c; j++) for (int i = 0; i <= c; i++, o++) { const V p = borne(gone((V){ x + (float)i / c, y + (float)j / c, z + (float)k / c, 0 })); bent[o] = p[0] > 1e5f ? all(1e9f) : seen(p); }
       const float mass = share * gap * gap * gap / (c * c * c);
       for (int k = 0; k < c; k++) for (int j = 0; j < c; j++) for (int i = 0; i < c; i++) { const V *g = bent + (k * C + j) * C + i; const V p[8] = { g[0], g[1], g[C], g[C + 1], g[C * C], g[C * C + 1], g[C * C + C], g[C * C + C + 1] }; V lo_ = p[0], hi = p[0]; for (int q = 1; q < 8; q++) { lo_ = __builtin_ia32_minps(lo_, p[q]); hi = __builtin_ia32_maxps(hi, p[q]); }
         if (hi[0] > 1e6f || hi[0] < 0 || hi[1] < 0 || lo_[0] > w || lo_[1] > h || lo_[2] > far_ + half_ || hi[2] < far_ - half_) continue; int m[3]; for (int q = 0; q < 3; q++) { float f = 0; for (int v = 0; v < 8; v++) if (!((v >> q) & 1)) { const V d = p[v | 1 << q] - p[v]; f = fmaxf(f, fmaxf(fabsf(d[0]), fabsf(d[1]))); } m[q] = f * fine_ > 60 ? 60 : (int)(f * fine_) + 1; } { const int q = m[0] <= m[1] && m[0] <= m[2] ? 0 : m[1] <= m[2] ? 1 : 2; if (m[q] > 2) m[q] = 2; }
@@ -170,6 +170,6 @@ int main(int argc, char **argv) {
   look += right_ * (float)num("aside", 0) + down_ * (float)num("below", 0) + ahead_ * (float)num("beyond", 0); zoom = num("zoom", 1); eye = look - ahead_ * far_; half_ = num("half", 0.1); per = (float)w * w * zoom * zoom / (1.5f * half_); lit = calloc(SIZE, 4);
   const float cells = 1.0f / w; const float share = num("share", 0.6); const int want = num("lines", 16000);
   if (want > 0) { threads(num("pace", 1.3) * cells, num("length", 1.0), want, num("smooth", 0.5), num("seed", 11), num("reach", 0.8)); S = num("mesh", 256); cell_ = num("box", 1.1) / S; mesh = aligned_alloc(64, (size_t)S * S * S * 4); gather(num("rounds", 10), num("across", 2.5) * cells, num("pull", 0.8), num("along", 14)); drawThreads(share); crowd = num("crowd", 60); tired = num("tired", 0.6); if (num("stars", deep > 3)) drawStars(num("every", 2e-6), num("bright", deep == 4 ? 0.55 : 1.3), 1); }
-  if (share < 1 || want == 0) drawCloth(want > 0 ? 1 - share : 1, num("cut", deep < 3 ? 4 : deep == 3 ? 6 : 10));
+  if (share < 1 || want == 0) drawCloth(want > 0 ? 1 - share : 1, num("cut", deep < 3 ? 4 : deep == 3 ? 5 : deep == 4 ? 7 : 6));
   FILE *out = fopen(word("out", "/tmp/out.lit"), "wb"); fwrite(lit, 4, SIZE, out); if (!star) star = calloc((size_t)w * h * 2, 4); fwrite(star, 8, (size_t)w * h, out); fclose(out); say("done"); return 0;
 }
