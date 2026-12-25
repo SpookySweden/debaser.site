@@ -11,6 +11,7 @@
 //  STILL    the fall from 8,000 to 100 km, thirty pictures a second: no picture has over 3 cells in 1,000 whose border moved by over a cell
 //  JOINS    the four joins above the handover: 5 in 100 at the most, an edge allowed to lie a cell off
 const path = require('node:path'), { execFileSync } = require('node:child_process'), W = require('./round-ground/world.cjs'), { need } = require('./round-ground/need.cjs'), { stage } = require('./round-ground/stage.cjs'), { hour } = require('./round-ground/hour.cjs'), E = require('./ball-map/eyes.cjs');
+require('node:fs').mkdirSync(path.join(__dirname, 'ball-map', 'out'), { recursive: true }); // (A clean copy has no such folder.)
 const args = process.argv.slice(2), PLANT = args.includes('--plants'), only = args.find((a) => !a.startsWith('--'))?.split(','), wants = (n) => !only || only.includes(n); let bad = 0;
 const claim = (n, ok, text) => { const good = PLANT ? !ok : ok; if (!good) bad += 1; console.log(`${good ? 'ok  ' : 'BAD '} ${n.padEnd(8)}${PLANT ? (ok ? 'NOT SEEN: ' : 'seen: ') : ''}${text}`); };
 const FAULT = {
