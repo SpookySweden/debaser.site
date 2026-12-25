@@ -27,7 +27,8 @@ export class Near {
   /** What is drawn at all, and whether it throws shadows (to measure one by one). */
   shows: Record<Part['what'], boolean> = { stone: true, tuft: true, wood: true, leaf: true };
   shadows = true;
-  private fine = 0.8;
+  /** ...and how much of that just now (it comes back a hundredth a picture; a bench may set it outright). */
+  fine = 0.8;
   private card: { gl: WebGL2RenderingContext; P: Record<string, Program>; rows: WebGLBuffer; stones: WebGLVertexArrayObject; blades: WebGLVertexArrayObject; plain: WebGLVertexArrayObject; face: WebGLVertexArrayObject; faces: WebGLBuffer | null; shade: WebGLTexture; frame: WebGLFramebuffer } | null = null;
   private frame = 0;
   private shadeAt = '';
