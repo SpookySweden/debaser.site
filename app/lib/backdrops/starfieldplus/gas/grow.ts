@@ -382,12 +382,12 @@ export function* growSteps({ seed, turn }: GasSeed): Generator<void, GasAir, voi
   for (let n = Math.round(TIMES.then / dt); n > 0; n -= 1) { step(dt, dt * 0.22); yield; }
   winds();
   // Finest: the wind stands, and only draws out what it carries.
-  let [fu, fv, a, b] = [finer(u, w, h), finer(v, w, h), finer(ice, w, h), finer(dirt, w, h)];
+  let [fu, fv, a, b]: Float32Array[] = [finer(u, w, h), finer(v, w, h), finer(ice, w, h), finer(dirt, w, h)];
   const spin = finer(zeta.is, w, h), under = finer(psi, w, h);
   [w, h] = [w * 2, h * 2];
   for (let n = 0; n < fu.length; n += 1) { fu[n] *= 2; fv[n] *= 2; }
   const full = new Ball(w, h, 0);
-  let [a2, b2] = [size(), size()];
+  let [a2, b2]: Float32Array[] = [size(), size()];
   yield;
   dt = 0.022;
   // And fine threads, new ones all the time: the wind winds them up in its storms and draws them out along its jets.

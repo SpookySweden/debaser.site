@@ -2,6 +2,7 @@
  * INTO A GAS WORLD: what a world of gas looks like, from causes: how warm its sun makes it, how big it is (what its own heat adds), how fast it turns. (`docs/lanes/gas-world/FACTS.md`.)
  */
 import type { StarSystem } from '../universe';
+import { warmthAt } from '../../cyclical/variety';
 import { turnBody } from '../turns';
 
 export type Rgb = readonly [number, number, number];
@@ -30,13 +31,10 @@ const LOOKS: Record<GasKind, Omit<GasLook, 'kind' | 'warm'>> = {
   hot: { deep: [216, 74, 22], belt: [74, 50, 48], dust: [96, 44, 32], ice: [92, 80, 82], fresh: [164, 146, 138], second: [92, 44, 30], third: [52, 24, 20], haze: [150, 84, 66], veil: 0.12, reach: [0.75, 0.5, 0.38], glow: [255, 104, 26], ember: 0.75, contrast: 1 },
 };
 
-/** How warm a world's tops are: its sun's light where it is, and for a big one what still comes from inside. (Jupiter's place and sun: 125.) */
-export function warmthOf(heat: number, mass: number, far: number, radius: number): number {
-  // (The book has no true units: the sun's strength as its mass's, and its colour; the distance in its own numbers, so scaled that the middle world of a system stands where ice does.)
-  const light = (0.55 + 0.9 * heat) * Math.sqrt(Math.max(0.05, mass));
-  const sun = (560 * Math.sqrt(light)) / Math.sqrt(Math.max(0.2, far));
+/** How warm a world's tops are: its sun's light where it is, by the book's own law (`cyclical/variety.ts`, the EDIT card's), and for a big one what still comes from inside. */
+export function warmthOf(heat: number, sun: number, far: number, radius: number): number {
   const inside = 60 + 70 * Math.max(0, radius - 0.4);
-  return (sun ** 4 + inside ** 4) ** 0.25;
+  return Math.sqrt(Math.sqrt(warmthAt(heat, sun, far) ** 4 + inside ** 4));
 }
 export function kindOf(warm: number, radius: number): GasKind {
   if (warm < 105) return 'cold';
@@ -49,7 +47,7 @@ export const lookOf = (kind: GasKind, warm = 125): GasLook => ({ kind, warm, ...
 /** A world of the book: its look, and what its air is grown from. */
 export function gasOf(systems: readonly StarSystem[], k: number, p: number): { look: GasLook; seed: number; turn: number } {
   const system = systems[k], planet = system.planets[p];
-  const warm = warmthOf(system.heat, system.mass, planet.a, planet.radius);
+  const warm = warmthOf(system.heat, system.radius, planet.a, planet.radius);
   const spin = Math.abs(turnBody(systems, k, p)?.spin ?? 0.2);
   // (A gas world of the book turns at 0.12 to 0.37; a slow one, turned over, at a tenth. The wider the ball, the more belts at the same turning.)
   return { look: lookOf(kindOf(warm, planet.radius), warm), seed: ((system.from ?? k) * 16 + (planet.made ?? p) + 1) | 0, turn: (spin / 0.24) * Math.min(1.4, planet.radius / 0.65) };

@@ -1,0 +1,161 @@
+/**
+ * INTO A GAS WORLD, on the page: which bodies are drawn by it, what it is told of them, and how it comes in. `draw-bodies.ts` calls `drawGasWorld` in place of the striped disc, its
+ * night, its weather, its cloud tops and its air: one drawer from ball to deep. Off, or till a world's air is grown (`helper.ts`), it says no and today's are drawn.
+ */
+import type { StarState } from '../state';
+import type { StarSystem } from '../universe';
+import { looking } from '../../seeing/looking';
+import { GAS_DECK, deckOf } from '../giants';
+import { scratch } from '../draw-lists';
+import { drawGas, drawGasRing, type GasView } from './draw';
+import { type GasLook, gasOf } from './looks';
+import { skinOf } from './helper';
+import type { Skin } from './skin';
+import { DEEP, GAS_WAY, PAGE_LEAST, SHARE_LEAST, heightAt, ringPart } from './way';
+
+type Known = { radius: number; look: GasLook; seed: number; turn: number; key: string };
+const known = new WeakMap<readonly StarSystem[], Map<number, Known | null>>();
+/** What the book says of system `k`'s planet `p`: its look and what its air is grown from; null where it is no gas world. */
+export function gasKnown(systems: readonly StarSystem[], k: number, p: number): Known | null {
+  let list = known.get(systems);
+  if (list === undefined) known.set(systems, (list = new Map()));
+  let one = list.get(k * 16 + p);
+  const radius = systems[k]?.planets[p]?.radius ?? 0;
+  // (Made another size on the EDIT card, it is asked again.)
+  if (one === undefined || (one !== null && one.radius !== radius)) {
+    one = null;
+    if (k >= 0 && deckOf(systems, k, p) === GAS_DECK) { const made = gasOf(systems, k, p); one = { ...made, radius, key: `${made.seed}:${made.turn.toFixed(4)}` }; }
+    list.set(k * 16 + p, one);
+  }
+  return one;
+}
+/** Whether the way goes down into this world (for the camera and the wheel: it doesn't wait for the air to be grown). */
+export const goesIn = (state: StarState, k: number, p: number): boolean => GAS_WAY.on && state.features.omega && gasKnown(state.systems, k, p) !== null;
+
+/** The camera's distance from its middle on the way in, for `plain` (where the zoom alone would put it): the page's, and the true height over its clouds. */
+export function gasDistance(plain: number, radius: number): { distance: number; height: number } {
+  const skyline = 1.1 * radius;
+  if (plain >= skyline) return { distance: plain, height: plain / radius - 1 };
+  const height = heightAt(plain / skyline);
+  return { distance: radius * Math.max(PAGE_LEAST, 1 + height), height };
+}
+export { SHARE_LEAST };
+
+/**
+ * What the corner says of the way in (`cyclical/readout.ts` gasLine): which deck one is in, how far over the clouds (0 under their tops), how much air lies over one and how warm it is.
+ * Null farther out than SKYLINE, off, and anywhere else. (Jupiter's own ladder: 0.7 bar at the tops, 2 at the second deck, 6 at the water, 12 where the light ends.)
+ */
+export function gasSaid(state: StarState): { deck: number; km: number; bar: number; celsius: number } | null {
+  const visit = state.visit, low = visit?.under;
+  if (visit === null || low === undefined || low >= 0.1 || visit.planet < 0) return null;
+  const one = goesIn(state, visit.system, visit.planet) ? gasKnown(state.systems, visit.system, visit.planet) : null;
+  if (one === null) return null;
+  const dep = Math.max(0, -low / DEEP), over = low / DEEP - 0.35;
+  const bar = 0.7 * 17 ** dep;
+  // (Air pressed together warms as its pressure to the 0.29.)
+  return { deck: over > 0 ? 0 : dep < 0.3 ? 1 : dep < 0.62 ? 2 : dep < 0.82 ? 3 : dep < 0.96 ? 4 : 5, km: over > 0 ? low * 71000 * (one.radius / 0.7) : 0, bar, celsius: one.look.warm * 17 ** (0.29 * dep) - 273 };
+}
+
+/** Its colour as one ink, for all that has but one (its point far off, its orbit): what the middle of its light is. */
+export function gasInk(systems: readonly StarSystem[], k: number, p: number): number | null {
+  if (!GAS_WAY.on || looking() !== 'natural') return null;
+  const one = gasKnown(systems, k, p);
+  if (one === null) return null;
+  const { belt, ice, dust } = one.look;
+  const c = [0, 1, 2].map((n) => Math.round(Math.min(255, (belt[n] * 0.35 + ice[n] * 0.45 + dust[n] * 0.2) * 1.05)));
+  return ((255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0;
+}
+
+/**
+ * The first pictures of anything are slow, till the browser has learned the code: so before a world's air is shown it is gone down into on a sheet nobody sees, a small one a picture.
+ * Says whether it still is.
+ */
+const PRACTICE = { left: 40, sheet: new Uint32Array(0) };
+function practise(skin: Skin, look: GasLook): boolean {
+  if (PRACTICE.left <= 0) return false;
+  PRACTICE.left -= 1;
+  const [w, h] = [150, 81];
+  if (PRACTICE.sheet.length === 0) PRACTICE.sheet = new Uint32Array(w * h);
+  const height = [2, 0.4, 0.05, 0.004, -0.002][PRACTICE.left % 5], focal = w * 0.55, r = focal / Math.sqrt(Math.max(4e-5, (1 + height) ** 2 - 1));
+  drawGas(PRACTICE.sheet, w, h, { cx: w / 2, cy: height > 1 ? h / 2 : h / 3 + r, r, height, focal, lx: -0.5, ly: -0.4, lz: -0.75, frame: [1, 0, 0, 0, -1, 0, 0, 0, -1], sun: [1, 1, 1], black: 0xff000000, clock: PRACTICE.left }, look, skin, 6);
+  if (PRACTICE.left <= 0) PRACTICE.sheet = new Uint32Array(0);
+  return PRACTICE.left > 0;
+}
+
+/** When each world's air came, so that it comes in over a moment and not at a blow. */
+const came = new WeakMap<Skin, number>();
+const COMES = 0.9;
+let under = new Uint32Array(0);
+const rgb = (c: number): [number, number, number] => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+
+export type GasHere = { n: number; mine: boolean; focal: number; frame: ArrayLike<number>; facing: { rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; fx: number; fy: number; fz: number }; black: number; pale: number; sun: number; clock: number; still: boolean; second?: { x: number; y: number; z: number; lit2: number; ink: number }; size: number };
+/** Body `n` of the picture, if it is a gas world whose air is grown; `old` draws it as it always was, under one that is just coming. Says whether it did. */
+export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: StarState, here: GasHere, old: () => void): boolean {
+  if (!GAS_WAY.on || !state.features.omega) return false;
+  const s = scratch, { n } = here;
+  const k = s.system[n], p = (s.which[n] - 1) % 16;
+  const one = gasKnown(state.systems, k, p);
+  if (one === null) return false;
+  const skin = skinOf(one);
+  if (skin === null) return false;
+  if (!here.still && practise(skin, one.look)) return false;
+  const v = viewOf(w, h, state, here);
+  let since = came.get(skin);
+  if (since === undefined) came.set(skin, (since = here.still ? -Infinity : state.clock));
+  const part = Math.min(1, Math.max(0, (state.clock - since) / COMES));
+  if (part < 1) {
+    old();
+    if (under.length < pixels.length) under = new Uint32Array(pixels.length);
+    under.set(pixels);
+  }
+  if (v.ring !== undefined && here.mine) drawGasRing(pixels, w, h, v, one.look, s.which[n], ringPart(v.height));
+  drawGas(pixels, w, h, v, one.look, skin, here.mine ? 96 : 24);
+  if (part < 1) for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (((x * 7 + y * 11 + ((x * y) & 5)) & 15) / 16 >= part) pixels[y * w + x] = under[y * w + x];
+  return true;
+}
+function viewOf(w: number, h: number, state: StarState, here: GasHere): GasView {
+  const s = scratch, { n, mine, focal } = here;
+  let [cx, cy, r] = [s.sx[n], s.sy[n], s.rad[n]];
+  let height = Math.sqrt(1 + (focal / r) ** 2) - 1;
+  const low = mine ? state.visit?.under : undefined;
+  if (low !== undefined && low < 0.1) {
+    // Nearer than SKYLINE: the height is the way's own, and the disc's top edge stays where the page has it.
+    height = low;
+    const true_ = focal / Math.sqrt(Math.max(4e-5, (1 + low) ** 2 - 1));
+    let [ex, ey] = [w / 2 - cx, h / 2 - cy];
+    const el = Math.hypot(ex, ey) || 1;
+    [ex, ey] = [ex / el, ey / el];
+    [cx, cy, r] = [cx + ex * (r - true_), cy + ey * (r - true_), true_];
+  }
+  const planet = state.systems[s.system[n]].planets[(s.which[n] - 1) % 16];
+  const layer = looking();
+  // (Through GASES, HEAT and the free colours: its own ink from dark to pale, as every world there.)
+  let dye: GasView['dye'];
+  if (layer !== 'natural') {
+    const [a, b, c] = rgb(s.colour[n]), [x, y, z] = rgb(here.pale), at = (m: number, t: number): [number, number, number] => [(a + (x - a) * t) * m, (b + (y - b) * t) * m, (c + (z - c) * t) * m];
+    dye = [at(0, 0), at(0.2, 0), at(0.4, 0), at(0.58, 0), at(0.76, 0), at(0.92, 0), at(1, 0.15), at(1, 0.38), at(1, 0.6)];
+  }
+  const [sr, sg, sb] = rgb(here.sun), most = Math.max(1, sr, sg, sb), tint = 0.22;
+  // Its moons that stand in the picture, as it has them: their shadows fall on the clouds.
+  const moons: { x: number; y: number; z: number; r: number }[] = [];
+  if (planet.moons.length > 0 && r > 24) {
+    const f = here.facing, m = here.frame, unit = 1 / (planet.radius * here.size);
+    for (let q = 0; q < s.order.length && moons.length < 4; q += 1) {
+      const i = s.order[q];
+      if (s.kind[i] !== 2 || s.system[i] !== s.system[n] || Math.floor(s.which[i]) < 0) continue;
+      const dx = (s.wx[i] - s.wx[n]) * unit, dy = (s.wy[i] - s.wy[n]) * unit, dz = (s.wz[i] - s.wz[n]) * unit;
+      const far = Math.hypot(dx, dy, dz);
+      if (far < 1.05 || far > 60) continue;
+      const a = dx * f.rx + dy * f.ry + dz * f.rz, b = -(dx * f.ux + dy * f.uy + dz * f.uz), c = dx * f.fx + dy * f.fy + dz * f.fz;
+      const size = (s.rad[i] * s.depth[i]) / (focal * planet.radius * here.size);
+      if (size > 0.01 && size < 0.5) moons.push({ x: m[0] * a + m[1] * b + m[2] * c, y: m[3] * a + m[4] * b + m[5] * c, z: m[6] * a + m[7] * b + m[8] * c, r: size });
+    }
+  }
+  const two = here.second;
+  return {
+    cx, cy, r, height, focal, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame: here.frame, black: here.black, clock: here.clock, still: here.still,
+    sun: [1 - tint + (tint * sr) / most, 1 - tint + (tint * sg) / most, 1 - tint + (tint * sb) / most],
+    ...(two === undefined ? {} : { two: { x: two.x, y: two.y, z: two.z, lit: two.lit2, sun: rgb(two.ink).map((c) => 0.5 + (0.5 * c) / 255) as [number, number, number] } }),
+    ...(planet.ring ? { ring: [1.45, 2.3] as const } : {}), ...(moons.length > 0 ? { moons } : {}), ...(dye === undefined ? {} : { dye }),
+  };
+}

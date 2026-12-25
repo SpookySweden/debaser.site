@@ -151,6 +151,8 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
   if (R.length < cols * lines) {
     [R, G, B, A, X] = [0, 0, 0, 0, 0].map(() => new Float32Array(cols * lines));
     [Y, L, M, T, E] = [0, 0, 0, 0, 0].map(() => new Float32Array(cols * lines));
+    [HX, HY, HZ, HS] = [0, 0, 0, 0].map(() => new Float32Array(cols * lines));
+    SKIP = new Uint8Array(cols * lines);
     HELD.of = null;
   }
   // Under the camera.
@@ -187,32 +189,49 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
   // (From over the tops the second deck is what one sees in the gaps from afar; from under them its own colour.)
   const inside2 = ease(0.4 - height / (DEEP * 1.2));
   const fogFar = 0.09 + height * 2.2;
-  // The march is shared out: while pictures follow one another a third of the net's points are looked along in each, the rest stand from the last two.
+  // The march is shared out: while pictures follow one another a third of the net's points are looked along in each, the rest stand from the last.
   const shared = v.still !== true && relief > 0 && HELD.of === skin && HELD.cols === cols && HELD.lines === lines && HELD.x === x0 && HELD.y === y0 && HELD.relief > 0;
-  HELD.turn = (HELD.turn + 1) % SHARE;
+  // (Under the tops every line has farther to go: a fifth of them a picture.)
+  const share = inAir > 0.5 ? 5 : SHARE;
+  HELD.turn = (HELD.turn + 1) % 60;
+  // (And while the view moves by more than a cell a picture, points looked along at different moments would stand beside each other like a comb: then every second one each way is
+  // looked along, all at once, and what lies between two is between them.)
+  let moved = 0;
+  for (let n = 0; n < 3; n += 1) moved = Math.max(moved, Math.abs(at0[n] + across[n] * w * 0.5 + down[n] * h * 0.6 - HELD.way[n]) * focal, (Math.abs(eye[n] - HELD.eye[n]) / Math.max(clear, DEEP * 0.4)) * focal * 0.5);
+  for (let n = 0; n < 3; n += 1) { HELD.way[n] = at0[n] + across[n] * w * 0.5 + down[n] * h * 0.6; HELD.eye[n] = eye[n]; }
+  const swift = shared && moved > 0.9;
+  const rough = finest < want - 0.8;
   Object.assign(HELD, { of: skin, cols, lines, x: x0, y: y0, relief });
   flashes(v.clock, camX, camY, height, air.w, air.h);
   let looks = 0, nodes = 0;
   for (let j = 0; j < lines; j += 1) {
     for (let i = 0; i < cols; i += 1) {
       const g = j * cols + i;
-      if (shared && (i + j * 2 + HELD.turn) % SHARE !== 0) continue;
       const sx = x0 + i * step + 0.5, sy = y0 + j * step + 0.5;
       let dx = at0[0] + across[0] * sx + down[0] * sy, dy = at0[1] + across[1] * sx + down[1] * sy, dz = at0[2] + across[2] * sx + down[2] * sy;
       const dl = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
       dx *= dl; dy *= dl; dz *= dl;
       const b = eye[0] * dx + eye[1] * dy + eye[2] * dz;
       const near2 = away * away - b * b; // (The line's nearest to the middle, squared.)
-      M[g] = 0; L[g] = 0; T[g] = 0;
       const ball = b < 0 ? 1 - near2 : -1;
       E[g] = ball;
       let red = 0, green = 0, blue = 0, hidden = 0;
       nodes += 1;
       // How far off the tops are along this line, and so how much of it is theirs alone.
       const farTop = ball > 0 && over > 0 ? -b - Math.sqrt(ball) : -1;
-      const flatly = farTop > 0 ? ease((farTop / FAR_OFF - 0.45) / 0.55) * over : 0;
+      const flatly = farTop > 0 ? ease((farTop / FAR_OFF - 0.35) / 0.4) * over : 0;
+      // Whether this line must be followed in among the clouds at all: not one that only sees the sky, or grazes the tops far off.
+      const rim2 = top * top - near2, enters = rim2 > 0 && (away <= top || (b < 0 && -b - Math.sqrt(rim2) < FAR_OFF * 0.8));
+      if (flatly < 1 && enters && (swift ? ((i | j) & 1) !== 0 && i < cols - 1 && j < lines - 1 : shared && (i + j * 2 + HELD.turn) % share !== 0)) {
+        SKIP[g] = 1;
+        if (flatly <= 0) continue;
+      } else SKIP[g] = 0;
+      if (SKIP[g] === 0) M[g] = 0;
+      const [wasR, wasG, wasB, wasA, wasM] = SKIP[g] === 1 ? [R[g], G[g], B[g], A[g], M[g]] : NONE;
+      L[g] = 0; T[g] = 0;
       let left = 1;
-      if (relief > 0 && (flatly < 1 || height < TOPS)) {
+      if (SKIP[g] === 0) HZ[g] = 2;
+      if (SKIP[g] === 0 && relief > 0 && (flatly < 1 || height < TOPS)) {
         // Between the clouds: along the line from where it comes to the highest tops (or from the eye), as far as anything is seen.
         const shell = top * top - near2;
         let from = 0, to = -1;
@@ -241,7 +260,18 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
             while (s > until) { l -= 1; until = l > 0 ? until * 2 : Infinity; }
             const o = cellAt(skin, l, mx, my);
             const cells = skin.levels[lastLevel].cells;
-            const ice = cells[o], dust = cells[o + 1], low = cells[o + 2], tower = cells[o + 3];
+            let ice = cells[o], dust = cells[o + 1], low = cells[o + 2], tower = cells[o + 3];
+            if (rough && lastLevel <= finest) {
+              // (Its fine level isn't here yet: read between the squares, or they would show.)
+              const k = 1 << lastLevel, half = 0.5 / k, qx = (mx + 0.5) * k - 0.5, qy = (my + 0.5) * k - 0.5, tx = qx - Math.floor(qx), ty = qy - Math.floor(qy), at = lastLevel;
+              const a = cellAt(skin, at, mx - half, my - half), b2 = cellAt(skin, at, mx + half, my - half), c2 = cellAt(skin, at, mx - half, my + half), d2 = cellAt(skin, at, mx + half, my + half);
+              if (lastLevel === at) {
+                const wa = (1 - tx) * (1 - ty), wb = tx * (1 - ty), wc = (1 - tx) * ty, wd = tx * ty;
+                ice = (cells[a] * wa + cells[b2] * wb + cells[c2] * wc + cells[d2] * wd) | 0; dust = (cells[a + 1] * wa + cells[b2 + 1] * wb + cells[c2 + 1] * wc + cells[d2 + 1] * wd) | 0;
+                low = (cells[a + 2] * wa + cells[b2 + 2] * wb + cells[c2 + 2] * wc + cells[d2 + 2] * wd) | 0; tower = (cells[a + 3] * wa + cells[b2 + 3] * wb + cells[c2 + 3] * wc + cells[d2 + 3] * wd) | 0;
+              }
+              lastLevel = at;
+            }
             const high = HIGH[ice] + (tower / 255) * TOWER * 0.5;
             const foot = high - THICK[ice] * (1 + tower / 90) - (tower > 40 ? (tower - 40) * DEEP * 0.016 : 0);
             const under = UNDER[low];
@@ -291,13 +321,11 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
               const part = a > 0 ? cloud / a : 0;
               const ember = look.ember * dep * dep * (deck >= 2 ? 0.6 + 0.8 * clamp01(1 - low / 160) : 0.8);
               const li = lit + amb;
-              // (Lightning: the cloud round it lights up from inside.)
-              let spark = 0;
-              for (let n = 0; n < SPARKS.length; n += 1) { const p = SPARKS[n]; if (p.light > 0) { const ex = mx - p.x, ey = my - p.y; spark += p.light * less((ex * ex + ey * ey) / p.wide + ((z - p.z) / DEEP) ** 2 * 6); } }
+              if (clearAir > 0.55) { HX[g] = mx; HY[g] = my; HZ[g] = z; }
               const f = clearAir * a;
-              red += f * (((cr * part + look.haze[0] * (1 - part)) * li * sr) * dr + look.glow[0] * ember + 190 * spark);
-              green += f * (((cg * part + look.haze[1] * (1 - part)) * li * sg) * dg + look.glow[1] * ember + 205 * spark);
-              blue += f * (((cb * part + look.haze[2] * (1 - part)) * li * sb) * db + look.glow[2] * ember + 255 * spark);
+              red += f * (((cr * part + look.haze[0] * (1 - part)) * li * sr) * dr + look.glow[0] * ember);
+              green += f * (((cg * part + look.haze[1] * (1 - part)) * li * sg) * dg + look.glow[1] * ember);
+              blue += f * (((cb * part + look.haze[2] * (1 - part)) * li * sb) * db + look.glow[2] * ember);
               if (cloud * clearAir > hit) { hit = cloud * clearAir; last = s; }
               clearAir *= 1 - a;
               if (cloud > 0.2) dt = Math.min(dt, least * 1.5);
@@ -358,11 +386,40 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
         red += skyC[0] * f * sky; green += skyC[1] * f * sky; blue += skyC[2] * f * sky;
         hidden = hidden + (1 - hidden) * sky;
       }
-      R[g] = red; G[g] = green; B[g] = blue; A[g] = hidden;
+      if (SKIP[g] === 1) { R[g] = wasR; G[g] = wasG; B[g] = wasB; A[g] = wasA; M[g] = wasM; } else { R[g] = red; G[g] = green; B[g] = blue; A[g] = hidden; }
     }
   }
   DONE.nodes = nodes; DONE.looks = looks;
+  if (swift) {
+    for (let j = 0; j < lines; j += 1) for (let i = 0; i < cols; i += 1) {
+      const g = j * cols + i;
+      if (SKIP[g] === 0) continue;
+      const l = (i & 1) === 1 ? 1 : 0, u = (j & 1) === 1 ? cols : 0, a = g - l - u, b = g + l - u, c = g - l + u, d = g + l + u;
+      for (const N of [R, G, B, A, M, HX, HY]) N[g] = (N[a] + N[b] + N[c] + N[d]) / 4;
+      HZ[g] = Math.max(HZ[a], HZ[d]) > 1 ? 2 : (HZ[a] + HZ[b] + HZ[c] + HZ[d]) / 4;
+    }
+  }
+  const struck = relief > 0 && lightUp(cols * lines, 1);
   paint(pixels, w, v, look, skin, ink, x0, x1, y0, y1, cols, step, finest);
+  if (struck) lightUp(cols * lines, -1);
+}
+/** Where along each line the cloud is that one sees, on the map and in height. */
+const NONE = [0, 0, 0, 0, 0] as const;
+/** The points not looked along in this picture. */
+let SKIP = new Uint8Array(0);
+let HX = new Float32Array(0), HY = new Float32Array(0), HZ = new Float32Array(0), HS = new Float32Array(0);
+/** Lightning: the cloud round it lights up from inside. Laid on every point of the net for this one picture (`way` 1), and taken off again (-1), whoever looked along it last. */
+function lightUp(many: number, way: 1 | -1): boolean {
+  if (SPARKS.every((p) => p.light <= 0)) return false;
+  for (let g = 0; g < many; g += 1) {
+    if (way === 1) {
+      let s = 0;
+      if (A[g] > 0.05 && HZ[g] < 1) for (let n = 0; n < SPARKS.length; n += 1) { const p = SPARKS[n]; if (p.light > 0) { const ex = HX[g] - p.x, ey = HY[g] - p.y; s += p.light * less((ex * ex + ey * ey) / p.wide + ((HZ[g] - p.z) / DEEP) ** 2 * 6); } }
+      HS[g] = s * (1 - Math.min(1, M[g]));
+    }
+    R[g] += 190 * HS[g] * way; G[g] += 205 * HS[g] * way; B[g] += 255 * HS[g] * way;
+  }
+  return true;
 }
 let FR = new Float32Array(0), FG = new Float32Array(0), FB = new Float32Array(0);
 function X2(g: number, r: number, gg: number, b: number): void {
@@ -386,7 +443,7 @@ function flashes(clock: number, x: number, y: number, height: number, w: number,
   }
 }
 /** Whose net stands from the last picture. */
-const HELD = { of: null as Skin | null, cols: 0, lines: 0, x: 0, y: 0, relief: 0, turn: 0 };
+const HELD = { of: null as Skin | null, cols: 0, lines: 0, x: 0, y: 0, relief: 0, turn: 0, way: new Float64Array(3), eye: new Float64Array(3) };
 export const SHARE = 3;
 const depthNow = (height: number): number => clamp01((HIGH[200] - height) / (DEEP * 0.3));
 

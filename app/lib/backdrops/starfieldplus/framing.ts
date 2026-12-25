@@ -3,6 +3,7 @@ import type { Box } from '../engine';
 import type { Values } from '../knobs';
 import { AIR, AIR_SHARE_LEAST } from './air';
 import { ARRIVE_AT, GRAND, HEART_STEP_TO, HEART_WHEEL, NEAREST_AT, radiiOff } from './grand';
+import { SHARE_LEAST, goesIn } from './gas/live';
 import { darkOf, heartGear } from './hole-far';
 import { RISE_FROM, farEnd, outwards } from './portrait';
 import { sunRadiusOf } from './powers';
@@ -173,7 +174,8 @@ export function zoomLeast(state: StarState, visit: Visit, values: Values): numbe
     return Math.min(ZOOM_NEAREST, (sunR * state.camera.focal) / (62 * Math.max(1e-6, unit)));
   }
   // INTO THE AIR (DESCENT push 4): on down past SKYLINE to AIR_LOW (`air.ts`: the height over the ground follows the zoom).
-  if (AIR.on) return skylineZoom(state, visit, values) * AIR_SHARE_LEAST;
+  // (INTO A GAS WORLD: and into a great world's clouds, till no light is left.)
+  if (AIR.on) return skylineZoom(state, visit, values) * (goesIn(state, visit.system, visit.planet) ? SHARE_LEAST : AIR_SHARE_LEAST);
   return Math.min(ZOOM_NEAREST, skylineZoom(state, visit, values));
 }
 

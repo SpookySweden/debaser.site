@@ -9,19 +9,21 @@ import type { GasAir } from './grow';
 
 export const WINDOW = 512;
 export const LEVELS = 10;
-type Level = { cells: Uint8Array; /** The window's corner, in this level's squares (its rows and columns are kept rolled round). */ x: number; y: number; /** Which rows are made for that corner. */ rowX: Int32Array; rowY: Int32Array; done: boolean; share: number };
+type Level = { cells: Uint8Array; /** The window's corner, in this level's squares (its rows and columns are kept rolled round). */ x: number; y: number; /** Which rows are made for that corner. */ rowX: Int32Array; rowY: Int32Array; done: boolean };
 export type Skin = { readonly air: GasAir; readonly curls: Curls; readonly levels: Level[]; /** The finest level that may be read, going over from one to the next evenly. */ fine: number };
 
-export function makeSkin(air: GasAir, curls: Curls): Skin {
+/** The whole ball with its curls, level 0 (a twentieth of a second's work: the helper does it). */
+export function wholeOf(air: GasAir, curls: Curls): Uint8Array {
   const whole = new Uint8Array(air.w * air.h * 4);
-  const skin: Skin = { air, curls, levels: [{ cells: whole, x: 0, y: 0, rowX: new Int32Array(0), rowY: new Int32Array(0), done: true, share: 1 }], fine: 0 };
-  for (let j = 0; j < air.h; j += 1) fillRow(skin, 0, 0, j, air.w, whole, j * air.w * 4, air.w - 1);
-  return skin;
+  for (let j = 0; j < air.h; j += 1) fillRow(air, curls, 0, 0, j, air.w, whole, j * air.w * 4, air.w - 1);
+  return whole;
+}
+export function makeSkin(air: GasAir, curls: Curls, whole = wholeOf(air, curls)): Skin {
+  return { air, curls, levels: [{ cells: whole, x: 0, y: 0, rowX: new Int32Array(0), rowY: new Int32Array(0), done: true }], fine: 0 };
 }
 
 /** One row of level `l`: `many` squares from column `from`, at row `row`, put at `at` (columns rolled round by `mask`). */
-function fillRow(skin: Skin, l: number, from: number, row: number, many: number, out: Uint8Array, at: number, mask: number): void {
-  const { air, curls } = skin;
+function fillRow(air: GasAir, curls: Curls, l: number, from: number, row: number, many: number, out: Uint8Array, at: number, mask: number): void {
   const { w, h, cells } = air;
   const k = 1 / (1 << l);
   const y = (row + 0.5) * k - 0.5;
@@ -77,11 +79,21 @@ export function tend(skin: Skin, x: number, y: number, want: number, rows: numbe
   let left = rows;
   const top = Math.min(LEVELS, Math.ceil(want));
   for (let l = 1; l <= top; l += 1) {
-    if (skin.levels[l] === undefined) skin.levels[l] = { cells: new Uint8Array(WINDOW * WINDOW * 4), x: 0, y: 0, rowX: new Int32Array(WINDOW).fill(-(1 << 30)), rowY: new Int32Array(WINDOW).fill(-(1 << 30)), done: false, share: 0 };
+    if (skin.levels[l] === undefined) skin.levels[l] = { cells: new Uint8Array(WINDOW * WINDOW * 4), x: 0, y: 0, rowX: new Int32Array(WINDOW).fill(-(1 << 30)), rowY: new Int32Array(WINDOW).fill(-(1 << 30)), done: false };
     const level = skin.levels[l];
     // (The corner goes in hops, so a slow drift asks for nothing most pictures.)
     const cx = Math.round((x * (1 << l) - WINDOW / 2) / 32) * 32, cy = Math.round((y * (1 << l) - WINDOW / 2) / 16) * 16;
-    if (cx !== level.x || cy !== level.y) { [level.x, level.y] = [cx, cy]; level.done = false; }
+    if (cx !== level.x || cy !== level.y) {
+      // (A whole window stands where it is till there is time to bring it on, unless the camera has all but left it.)
+      const far = Math.max(Math.abs(cx - level.x), Math.abs(cy - level.y));
+      const costs = Math.abs(cx - level.x) + Math.abs(cy - level.y) + 6;
+      if (level.done && far <= 160 && costs > left && left < rows) continue;
+      const hop = level.done && far <= 160;
+      [level.x, level.y] = [cx, cy];
+      level.done = false;
+      // (Begun, a hop is done in one go: half brought on it could not be read.)
+      if (hop) left = Math.max(left, costs + 8);
+    }
     if (!level.done) {
       let whole = true;
       for (let n = 0; n < WINDOW; n += 1) {
@@ -91,11 +103,11 @@ export function tend(skin: Skin, x: number, y: number, want: number, rows: numbe
         if (left <= 0) { whole = false; break; }
         const moved = same ? cx - level.rowX[r] : WINDOW;
         // (Only the columns that came in.)
-        if (moved > 0 && moved < WINDOW) fillRow(skin, l, level.rowX[r] + WINDOW, row, moved, level.cells, r * WINDOW * 4, WINDOW - 1);
-        else if (moved < 0 && moved > -WINDOW) fillRow(skin, l, cx, row, -moved, level.cells, r * WINDOW * 4, WINDOW - 1);
-        else fillRow(skin, l, cx, row, WINDOW, level.cells, r * WINDOW * 4, WINDOW - 1);
+        if (moved > 0 && moved < WINDOW) fillRow(skin.air, skin.curls, l, level.rowX[r] + WINDOW, row, moved, level.cells, r * WINDOW * 4, WINDOW - 1);
+        else if (moved < 0 && moved > -WINDOW) fillRow(skin.air, skin.curls, l, cx, row, -moved, level.cells, r * WINDOW * 4, WINDOW - 1);
+        else fillRow(skin.air, skin.curls, l, cx, row, WINDOW, level.cells, r * WINDOW * 4, WINDOW - 1);
         level.rowX[r] = cx; level.rowY[r] = row;
-        left -= Math.min(1, 0.1 + Math.abs(moved) / WINDOW);
+        left -= Math.min(1, 0.01 + Math.abs(moved) / WINDOW);
       }
       level.done = whole;
     }

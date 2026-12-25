@@ -14,6 +14,7 @@ import { darkOf } from './hole-far';
 import { SKY, skyHear, skyLights } from './sky';
 import { GROUND, GROUND_FROM, groundView, nightTexture } from './ground';
 import { GAS_DECK, NO_DECK, anomalyGround, cloudTops, deckOf, deckRays, ringNear } from './giants';
+import { drawGasWorld } from './gas/live';
 import { INSIDE, stampDisc, type Felt, drawInside, groundSeen } from './inside';
 import { TERRAIN, eyeSky, isEyeBody, terrainDraw, terrainWorld } from './terrain';
 import { GAS_HEART } from './portrait';
@@ -39,7 +40,8 @@ import { terrainAway } from './step-ground';
 import { stormAir, stormRings } from './storms';
 import { laidOn, overPage } from './on-page';
 import { type NightLight, moonlight } from './terrain/nightlight';
-import { NO_MOON, moonsOut, slowed, stretched } from './whereabouts';
+import { NO_MOON, face, moonsOut, slowed, stretched } from './whereabouts';
+import { GAS_WAY } from './gas/way';
 
 /** Where the world whose ground is drawn is, from its first sun. */
 const HERE: Vec = { x: 0, y: 0, z: 0 };
@@ -467,7 +469,22 @@ export function drawBodies(f: AddBodies) {
     const drawDeck = (part: number) => low !== null && (deck === GAS_DECK ? cloudTops : anomalyGround)(pixels, w, h, s.sx[n], s.sy[n], r, part, low);
     // (INSIDE A STORM: a giant under thick cloud is drawn a row in eight: `veil.ts`. Not while one rung ripples over another.)
     const veil = INSIDE.on && deck === GAS_DECK && state.features.omega && (entry === null || rippleOf(entry, state.clock) >= 1) ? veilOf(state.storms, w, h, state.clock) : null;
+    // INTO A GAS WORLD (`gas/`, `GAS_WAY.on`): one drawer from ball to deep, in place of the disc, its night, its weather, its cloud tops and its air.
+    let gassy = false;
     const drawPlanet = (close: boolean) => {
+      if (close && own && !terraHere && s.bands[n] > 0 && frame !== undefined) {
+        const planet = state.systems[s.system[n]];
+        // (Its ring's dots as seen from outside, behind it and before it; from low down it is drawn with the sky.)
+        if (ring >= 0 && !(mine && followedAway < 1.2)) drawRing(pixels, state, n, ring, size, true, close);
+        gassy = drawGasWorld(pixels, w, h, state, { n, mine, focal, frame, facing: followedAway < LIMB_FROM && mine ? face : realCamera, black: black === 0 ? pixel(0, 0, 0) : black, pale, sun: sunColour(heatSeen(state, s.system[n], planet.heat), (planet.heat * 7.3) % 1, s.system[n]), clock: airClock(state), still, second, size }, () => drawPlanetOld(close));
+        if (gassy) {
+          if (ring >= 0 && !(mine && followedAway < 1.2)) drawRing(pixels, state, n, ring, size, false, close);
+          return;
+        }
+      }
+      drawPlanetOld(close);
+    };
+    const drawPlanetOld = (close: boolean) => {
       const ringDots = ring >= 0 && (low === null || groundPart === 0);
       if (ringDots && !terraHere) drawRing(pixels, state, n, ring, size, true, close);
       // TERRAIN (R1206-09, hook H1): with its gate on (or this state's `features.terrain`: CYCLICAL OMEGA's), the planet followed, rocky with no bands, is drawn by the terrain (its
@@ -546,11 +563,12 @@ export function drawBodies(f: AddBodies) {
     };
     const part = entry === null ? 1 : rippleOf(entry, state.clock);
     if (terraHere) drawPlanet(true);
+    else if (GAS_WAY.on && part < 1 && entry !== null && entry.from >= 1 && level >= 1 && own && s.bands[n] > 0) drawPlanet(true); // (No seam runs over a world whose look hasn't changed.)
     else if (part < 1 && entry !== null) rippleDraw(pixels, w, h, s.sx[n], s.sy[n], r * (ring >= 0 ? 2.3 : 1.15) + 3, part, (entry.from >= 1) === (level >= 1) ? null : () => drawPlanet(entry.from >= 1), () => drawPlanet(level >= 1));
     else drawPlanet(level >= 1);
     // INSIDE A STORM (OMEGA's, `inside.ts`): seen through the storms, from low down; over the ground here, over a giant after its air.
     const inside = (): void => {
-      if (!INSIDE.on || !state.features.omega || !mine || frame === undefined || (level < 1 && !terraHere)) return;
+      if (gassy || !INSIDE.on || !state.features.omega || !mine || frame === undefined || (level < 1 && !terraHere)) return;
       const planet = (s.which[n] - 1) % 16;
       const grid = WEATHER.on ? state.weather.grids.get(state.storms.key) : undefined;
       if (grid === undefined || state.storms.key !== s.system[n] * 16 + planet) return;
@@ -578,12 +596,13 @@ export function drawBodies(f: AddBodies) {
         });
       }
     };
-    if (!INSIDE.on || !overAir) rings();
+    if (gassy ? followedAway > 1.03 : !INSIDE.on || !overAir) rings();
+    if (gassy && overAir) hearAir(f, n);
     if (terrainNow !== null && s.kind[n] === 1 && s.system[n] === visiting && r >= 0.25 && r < 3) neighbourStar(pixels, w, h, s.sx[n], s.sy[n], r, mix(s.colour[n], white, 0.35), white);
     // INTO THE AIR (DESCENT push 4): under SKYLINE, the sky over the followed planet's horizon fills with its air (over what
     // is farther, drawn already; under what is nearer, drawn after). Its bands are a rung, picked by where the zoom is going,
     // so a new band ripples in from the horizon.
-    if (AIR.on && mine && s.kind[n] === 1 && s.air[n] > 0 && !terraHere) {
+    if (AIR.on && mine && s.kind[n] === 1 && s.air[n] > 0 && !terraHere && !gassy) {
       const d = descentOf(followedAway);
       if (d > 0) {
         const going = descentOf(1 + (followedAway - 1) / ah);
@@ -603,7 +622,7 @@ export function drawBodies(f: AddBodies) {
         }
       }
     }
-    if (INSIDE.on && overAir) {
+    if (INSIDE.on && overAir && !gassy) {
       inside();
       rings();
       if (state.features.skySound && state.features.omega && AIR.on && SKY.on && s.air[n] > 0 && mine) {
@@ -612,7 +631,7 @@ export function drawBodies(f: AddBodies) {
       }
     }
     // A ringed giant's ring across the sky, over its air (or the day would hide it).
-    if (low !== null && ring >= 0 && groundPart > 0) ringNear(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, low);
+    if (low !== null && ring >= 0 && groundPart > 0 && !gassy) ringNear(pixels, w, h, s.sx[n], s.sy[n], r, groundPart, low);
     // SKY SOUND under TERRAIN's camera (OMEGA's `features.skySound` only): down in the air the terrain view is the sky, so
     // nothing of the air sky is drawn over it, but its wind, storm and lightning are heard as they would be, as far down as
     // the terrain camera is.

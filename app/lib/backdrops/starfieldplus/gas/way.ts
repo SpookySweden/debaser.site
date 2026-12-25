@@ -10,7 +10,7 @@ export const DEEP = 0.0062;
 export const DECK = { first: [-0.09, 0.56], second: [-0.56, 0.2], third: [-0.9, 0.16], tower: 0.6 } as const;
 const FROM = 0.1;
 /** The share of SKYLINE's zoom at which the way ends: what is left of the height over the dark. */
-export const SHARE_LEAST = 0.011;
+export const SHARE_LEAST = 0.0025;
 
 /** The height over the clouds' middle top, in radii (under it: less than nothing), at a share `share` of SKYLINE's zoom. */
 export const heightAt = (share: number): number => (FROM + DEEP) * Math.max(SHARE_LEAST, Math.min(1, share)) - DEEP;
