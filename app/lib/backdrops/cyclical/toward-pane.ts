@@ -28,6 +28,8 @@ export const PANE = {
   goes: 66,
   /** And from one picture to the next (two steps) the light changes by no more than so for it (on the logarithm). */
   even: 0.04,
+  /** And where it has to be quick. */
+  quickest: 0.085,
   /** Rolling out, however fast, it begins to give way no sooner than so many times narrower than where its pictures end. */
   ends: 6,
   /** And for one of its own pictures to take another's place. */
@@ -211,8 +213,18 @@ function taking(its: Pane, way: Way, onMap: boolean): void {
   // (And rolling out of a row that isn't made so far out yet it has given way before its last picture ends: it begins as early as that takes at the pace one goes.)
   if (steps > 0) its.pace += (Math.log(way.wide / its.wide) / steps - its.pace) * 0.25;
   its.wide = way.wide;
-  if (its.pace > 1e-4 && !covered(its, way.wide * Math.min(PANE.ends, 1.05 * Math.exp(1.1 * its.pace * goes * its.gone)))) goal = 0;
-  const most = steps / goes;
+  let quick = 1 / goes;
+  if (its.pace > 1e-4) {
+    const end = [...its.there, ...its.before].reduce((v, { station }) => Math.max(v, reaches(station, w)), 0);
+    // (So many steps are left till then, but for a few.)
+    const left = Math.max(1, Math.log(end / way.wide) / its.pace - 6);
+    if (left < 1.15 * goes * its.gone && way.wide * PANE.ends > end) {
+      goal = 0;
+      // (As quickly as it must be, and the light still not by more than a tenth.)
+      quick = Math.max(quick, Math.min(its.gone / left, PANE.quickest / (2 * Math.log(its.dims))));
+    }
+  }
+  const most = steps * quick;
   its.gone += Math.max(-most, Math.min(most, goal - its.gone));
 }
 /** THE GALAXY STEERED AT, while it is a mark of a few cells: its own light, all of it in so few, so the brightest small thing on its strand: a warm heart in a disc as it lies. It goes as its own picture comes. */

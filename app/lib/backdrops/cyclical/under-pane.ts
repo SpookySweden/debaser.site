@@ -6,7 +6,7 @@ import type { UnderPatch } from './under-hairs';
 import { widthAt } from './cosmology';
 import { baseOf, heightOf, liftsOf, keepLifts, openAt } from './lift';
 import { H, W } from './rails';
-import { newCaster, type Caster } from './web-cast';
+import { newCaster, type Caster, type Rest } from './web-cast';
 import { PATCHES as DEPTHS } from './under-words';
 import { wideOf, type Patch } from './web-hairs';
 import { goneAt } from './web-throw';
@@ -375,6 +375,27 @@ function tended(state: CyclicalState, env: EngineEnv, view: View, far = false): 
   }
   return { its, first: first.patch as UnderPatch, plane, height, true1, minute, steps };
 }
+/**
+ * NO MORE THAN THREE PICTURES ARE LAID (each costs the page some milliseconds), and those one sees the most of: how much of each comes through those over it. (By their order alone, the lowest and the last two, the very one that all but fills the eye was left out as soon as two more came: a flash.)
+ */
+function seenMost(rests: readonly Rest[]): readonly Rest[] {
+  const all = rests.slice();
+  while (all.length > 3) {
+    let over = 1;
+    const seen = all.map(() => 0);
+    for (let i = all.length - 1; i >= 0; i -= 1) {
+      seen[i] = all[i].much * over;
+      over *= 1 - all[i].much;
+    }
+    // (The lowest goes only where the next one fills the window too: there is never a hole.)
+    const from = all[1].whole === true ? 0 : 1;
+    let least = from;
+    for (let i = from; i < all.length; i += 1) if (seen[i] < seen[least]) least = i;
+    all.splice(least, 1);
+    if (least === 0) all[0] = { ...all[0], much: 1 };
+  }
+  return all;
+}
 type Made = Near['rest']['made'][number];
 /**
  * PICTURES OF THE WAY IN, KEPT FOR THE WAY OUT. A coarser patch's leaves are let go while one is deep in a finer one (`web-hold.ts`), and rolling out they aren't woven again in time: an oblong of web would hang in the black. So of what one saw a few whole pictures stay, a megabyte each;
@@ -436,8 +457,14 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const steered = heldBy(state, finest);
   keepSome(near, stand, `${w} ${h} ${ground} ${palette.orchid} ${palette.tangerine}`, minute);
   PAGE.bytes = PANE.theirs + keptBytes();
+  // (While two are still coming in over one that fills the window no other is asked for: more than three can't be laid, and whichever is left out is missed.)
+  const { rest } = near;
+  const full = COVERS.now && rest.made.filter(({ much }) => much < 1).length >= 2;
+  const waited = rest.waits;
+  if (full) rest.waits = true;
   const { over } = layersOf(near, stand, w, h, minute, { square: true, half: PANE.layer * true2, shine: PANE.shine, ink: { palette, ground, minute }, atOnce: env.still === true, steps, early: earlyAt(1 + Math.log2(true2) / 2), dot: steered < 0 ? undefined : { is: steered, at: [state.rails.matterX[steered], state.rails.matterY[steered]] } });
-  const rests = over.rests ?? [];
+  if (full) rest.waits = waited;
+  const rests = seenMost(over.rests ?? []);
   COVERS.now = rests.some(({ whole, much }) => whole && much >= 1);
   // (Nothing is laid then, and no dust comes back either.)
   if (PANE.left <= 0) return NOTHING_THERE;
@@ -450,7 +477,9 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
     lay: (pixels, dust) => {
       // (Never in a hurry where a picture of another light is coming: half there it would be shown whole, or not at all, and all of it would flash.)
       const lights = near.rest.made.map(({ light }) => light ?? 0);
-      const even = Math.max(...lights) < 1.06 * Math.min(...lights) + 0.5;
+      // (Nor where a kept one lies beneath: that alone would be shown.)
+      const kept = near.rest.base !== null && rests[0]?.ink === near.rest.base.ink;
+      const even = !kept && Math.max(...lights) < 1.06 * Math.min(...lights) + 0.5;
       caster.glide(web, w, h, rests, ground, env.still !== true && even && performance.now() - BEGUN.at > PANE.dear);
       INKS.read(web, ground);
       if (PANE.left < 1) for (let i = 0; i < web.length; i += 1) web[i] = INKS.dimmed(web[i], PANE.left);

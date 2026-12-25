@@ -3,7 +3,7 @@
 const SHARE = ['toward-pane.ts', '  const share = shareOf(way);', '  const share = (globalThis as { __share?: number }).__share ?? shareOf(way);'];
 module.exports = {
   /** (Not left out: which patches and pictures of the map's web there are, for the bench.) */
-  near: [['under-pane.ts', '  const first = near.patches.find((it) => it.patch.depth === DEPTHS.first && !it.goes);\n  if (first === undefined) return null;', '  (globalThis as { __its?: Pane }).__its = its;\n  const first = near.patches.find((it) => it.patch.depth === DEPTHS.first && !it.goes);\n  if (first === undefined) return null;']],
+  near: [['under-pane.ts', '  const first = near.patches.find((it) => it.patch.depth === DEPTHS.first && !it.goes);\n  if (first === undefined) return null;', '  (globalThis as { __its?: Pane }).__its = its;\n  const first = near.patches.find((it) => it.patch.depth === DEPTHS.first && !it.goes);\n  if (first === undefined) return null;'], ['under-pane.ts', '      caster.glide(web, w, h, rests, ground,', '      (globalThis as { __laid?: object }).__laid = { rests, slow: performance.now() - BEGUN.at, even };\n      caster.glide(web, w, h, rests, ground,']],
   /** (Not left out but told: how much of the way's web is laid, for the benches.) */
   told: [SHARE],
   /** Nothing of the way to one galaxy is ever asked for: the web under the map alone. */

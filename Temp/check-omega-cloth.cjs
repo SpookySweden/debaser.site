@@ -18,7 +18,7 @@ const PLANTS = {
   shuts: ['later', 'web-near.ts', 'opened.set(patch, 1);', 'void 0;'],
   strewn: ['points', 'out-seats.ts', 'ease(k / Math.log(SEATS.sits)) * (1 - backAt(k))', '0 * k'],
   framed: ['points', 'out-map.ts', 'const share = mine ? 1 : 1 - alone;', 'const share = mine ? 1 : 0;'],
-  cuts: ['seam', 'toward-pane.ts', 'const most = steps / (ends ? PANE.goes / 2 : PANE.goes);', 'const most = 1;'],
+  cuts: ['seam', 'toward-pane.ts', 'const most = steps * quick;', 'const most = 1;'],
   sooner: ['seam', 'under-pane.ts', 'if (its.anew || (last !== undefined && !still &&', 'if (false && (last !== undefined && !still &&'],
   torn: ['seam', 'web-near.ts', 'if (i !== stays || it.much < 1) it.much =', 'it.much ='],
   unbent: ['steered', 'web-loom.ts', 'bentLeaf(it.bend.levels, sheet.at,', 'bentLeaf([], sheet.at,'],
