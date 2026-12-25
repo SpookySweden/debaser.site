@@ -355,6 +355,13 @@ no turn: reading, editing, git, `npm run tokens`, `read`, `deploy-status`, read-
 Waiting steps are served first come, first served (2026-11-30; before it one claim waited about 100 minutes while later
 ones got the turn): each keeps a ticket in `<lock>.queue\` beside the lock, `--who` lists them in order, and a dead or
 stuck one (3 minutes) is passed over. The tool as it was: `archive\heavy-step.before-fifo.cjs`.
+**Which computer, how much memory, nobody beside (2026-12-25):** `--on google` or `--on google,laptop` lets a step run only there; `--needs-gb 12` has it wait for a worker with that much and 1 GB more free.
+While an `--alone` step measures on a worker, no other step sends its files there or starts there; one that has to wait says so.
+
+**Bare checks on SERVER (2026-12-25):** `npm run checks`, `checks:changed`, `verify`, `lint` and `typecheck` started there by hand are done by GitHub, but only when nothing uncommitted is there and the commit is on origin already.
+Otherwise nothing runs, and it says which files would become public: `-- --send` sends them all the same, `-- --here` runs it on SERVER (`scripts/not-here.cjs`).
+**One fetcher (2026-12-25):** `I:\DEBASER\sessions\tools\origin-keeper.cjs` fetches `main` and `claude/*` every 150 seconds for all worktrees; a watcher asks `fresh.cjs` beside it and never fetches everything itself.
+
 **Stopped while it ran (2026-12-25):** a `--worker-only` or `--alone` step that a worker ends before it is done (its card at 92 °C, the machine off) is started again once at the most; then it ends with
 `NOT DONE` (code 3). Till then it was started without end: one timing seven times on a hot card. The tool as it was: `heavy-step.before-stopped.cjs`.
 **The lane's tests (2026-12-01):** `I:\DEBASER\sessions\tools\lane-tests\` (its README says how to run each). Every swap

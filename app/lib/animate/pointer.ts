@@ -4,7 +4,9 @@
  * palm never draws.
  */
 import type { AnimateEngine } from './engine';
-import { updateSettings, useStudio } from './store';
+import { MAX_PIXEL_BRUSH, MIN_PIXEL_BRUSH } from './pixel';
+import { updateSettings, useStudio, type ToolId } from './store';
+import { openToolsAt } from './tools-box';
 
 type Handlers = { penDown: (x: number, y: number, event: PointerEvent) => boolean; penMove?: (x: number, y: number, event: PointerEvent) => void; penUp?: (x: number, y: number, event: PointerEvent) => void; penCancel?: () => void };
 
@@ -13,10 +15,38 @@ export const toolHandlers = new Map<string, Handlers>();
 
 type Sample = { x: number; y: number; pressure: number; tilt: number; time: number };
 
+/** The pixel tools that have a size. */
+const PIXEL_SIZED: readonly ToolId[] = ['pxpencil', 'pxeraser', 'pxline', 'pxshade'];
+/** CTRL + ALT and a drag, in a pixel project: how many screen pixels a brush pixel takes. */
+const PIXEL_SIZE_DRAG = 12;
+
+/** The size of what's in hand, or null for a tool that has none. */
+function sizeInHand(engine: AnimateEngine): number | null {
+  const { tool, brushes, settings } = useStudio.getState();
+  if (PIXEL_SIZED.includes(tool)) return settings.pixelTools.size;
+  const brush = engine.brushForTool(tool);
+  return brush === null ? null : brushes[brush].size;
+}
+
+/** The size it had when the drag began, and how far across the pen has gone since: the ring's edge keeps up with the pen. */
+function dragSize(engine: AnimateEngine, from: number, across: number): void {
+  const { tool, settings } = useStudio.getState();
+  const brush = engine.brushForTool(tool);
+  if (brush !== null) {
+    engine.setBrushSize(brush, from + (2 * across) / engine.view.zoom);
+    return;
+  }
+  const size = Math.max(MIN_PIXEL_BRUSH, Math.min(MAX_PIXEL_BRUSH, from + Math.round(across / PIXEL_SIZE_DRAG)));
+  if (size === settings.pixelTools.size) return;
+  updateSettings({ pixelTools: { ...settings.pixelTools, size } });
+  engine.paintUi();
+}
+
 export function attachPen(root: HTMLElement, engine: AnimateEngine): () => void {
   let penSeen = false;
   let activePointer: number | null = null;
-  let mode: 'none' | 'stroke' | 'pan' | 'tool' | 'pick' = 'none';
+  let mode: 'none' | 'stroke' | 'pan' | 'tool' | 'pick' | 'size' = 'none';
+  let sizing = { x: 0, size: 0 };
   let lastClient = { x: 0, y: 0 };
   let toolInUse: Handlers | null = null;
   const touches = new Map<number, { x: number; y: number }>();
@@ -78,8 +108,7 @@ export function attachPen(root: HTMLElement, engine: AnimateEngine): () => void 
     if (event.button === 2) {
       // The right button, or the pen's barrel button: the tools, right here.
       const rect = box();
-      useStudio.setState({ popup: { x: event.clientX - rect.left, y: event.clientY - rect.top } });
-      updateSettings({ hintSeen: true });
+      openToolsAt(event.clientX - rect.left, event.clientY - rect.top);
       return;
     }
     if (event.button === 1 || keysHeld() || useStudio.getState().tool === 'hand') {
@@ -92,6 +121,17 @@ export function attachPen(root: HTMLElement, engine: AnimateEngine): () => void 
 
     // The pen's own eraser end (button 5) erases, whichever tool is picked.
     const eraserEnd = event.button === 5 || (event.buttons & 32) !== 0;
+
+    // Ctrl + Alt and a drag sizes the brush, as in Clip Studio Paint: across to the right is bigger.
+    const size = event.ctrlKey && event.altKey ? sizeInHand(engine) : null;
+    if (size !== null) {
+      engine.setHover({ x: sample.x, y: sample.y });
+      sizing = { x: event.clientX, size };
+      mode = 'size';
+      activePointer = event.pointerId;
+      root.setPointerCapture(event.pointerId);
+      return;
+    }
 
     if (event.altKey || tool === 'pick') {
       const colour = engine.pickColour(sample.x, sample.y);
@@ -146,6 +186,10 @@ export function attachPen(root: HTMLElement, engine: AnimateEngine): () => void 
       if (mode === 'pan') {
         engine.panBy(event.clientX - lastClient.x, event.clientY - lastClient.y);
         lastClient = { x: event.clientX, y: event.clientY };
+        return;
+      }
+      if (mode === 'size') {
+        dragSize(engine, sizing.size, event.clientX - sizing.x);
         return;
       }
       if (mode === 'pick') {
