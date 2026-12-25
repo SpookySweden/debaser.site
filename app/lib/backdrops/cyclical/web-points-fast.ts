@@ -46,12 +46,13 @@ export function pointsOf(cloth: Cloth, reading: Reading): Grains {
   new Int16Array(memory.buffer, offs, n * 3).set(off);
   if (lit !== undefined) new Uint8Array(memory.buffer, lits, n).set(lit);
   const coarse = l.cell / LATTICES[0].cell;
-  const say = (at: number, much: number, fold: number): void => {
+  const say = (at: number, much: number, fold: number, along = 0): void => {
     let o = HEAD / 4;
     const ints = new Int32Array(memory.buffer);
     for (const v of [offs, folds, ways, lits, next, at, much, fold, ...l.dim, of === 0 ? 1 : 0, bx, by, bz, most, thin]) ints[o++] = v;
     const reals = new Float32Array(memory.buffer);
     for (const v of [l.cell / brick, l.cell / FINE / brick, ...[0, 1, 2].map((q) => l.from[q] / brick - from[q]), stroke / brick, even * coarse * coarse * coarse, l.edge / l.cell, wallAt(cloth.minute), FOLD.thin, FOLD_MOST / 255, LOOSE.along, LOOSE.about * reading.loose, LOOSE.knot * reading.loose, FOLD.bright]) reals[o++] = v;
+    ints[o] = along;
   };
   say(0, 0, 0);
   its.folds(HEAD, FOLD.knot, FOLD.wall, FOLD.from, reading.soft ?? FOLD.soft, reading.over);
@@ -68,12 +69,14 @@ export function pointsOf(cloth: Cloth, reading: Reading): Grains {
   }
   const [at, much, fold] = [place(count * 4), place(count), place(count)];
   new Uint32Array(memory.buffer, next, boxes * RANKS).set(begin.subarray(0, boxes * RANKS));
-  say(at, much, fold);
+  const along = reading.lines === true ? place(count * 4) : 0;
+  say(at, much, fold, along);
   its.points(HEAD, 1);
   const out: Grains = {
     brick, count, at: new Uint32Array(memory.buffer, at, count).slice(), much: new Uint8Array(memory.buffer, much, count).slice(), fold: new Uint8Array(memory.buffer, fold, count).slice(),
     box: new Float32Array(some.length * 3), first: new Uint32Array(some.length * RANKS + 1), held: new Float32Array(some.length),
   };
+  if (along !== 0) out.way = new Uint32Array(memory.buffer, along, count).slice();
   some.forEach((i, j) => {
     for (let k = 1; k <= RANKS; k += 1) out.first[j * RANKS + k] = begin[i * RANKS + k];
     frameOf(out, j, i, from, [bx, by], of);

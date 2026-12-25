@@ -1,5 +1,6 @@
 import { makeCycle } from './rails';
 import { chooseCentre, clothAt, type Centre, type Cloth } from './web-cloth';
+import { clothOut, READINGS_OUT } from './out-gather';
 import { pointsAll } from './web-points-fast';
 import type { Grains } from './web-points';
 import type { Scale } from './web-paint';
@@ -23,10 +24,10 @@ export function makeOnce({ u, n, spread }: { u: number; n: number; spread: numbe
 }
 
 /** `ripplesOf`: for the checks, which have them ready. */
-export function makeMoments(ripplesOf?: (u: number, n: number, spread: number) => Ripples): (asked: { u: number; n: number; spread: number; minute: number; places?: Asked | null; /** What is made once a cycle, if another helper has made it (`web-thread.ts`). */ made?: Made | null }) => Moment {
+export function makeMoments(ripplesOf?: (u: number, n: number, spread: number) => Ripples): (asked: { u: number; n: number; spread: number; minute: number; places?: Asked | null; /** What is made once a cycle, if another helper has made it (`web-thread.ts`). */ made?: Made | null; /** The web that lies on the map (`out-gather.ts`). */ out?: boolean }) => Moment {
   let kept: { key: string; ripples: Ripples; centre: Centre; cloths: Cloth[]; lives: { id: number; its: Places['lives'] } } | null = null;
-  return ({ u, n, spread, minute, places = null, made = null }) => {
-    const key = `${u} ${n} ${spread}`;
+  return ({ u, n, spread, minute, places = null, made = null, out = false }) => {
+    const key = `${u} ${n} ${spread} ${out}`;
     let once = 0;
     if (kept === null || kept.key !== key) {
       kept = null;
@@ -36,11 +37,11 @@ export function makeMoments(ripplesOf?: (u: number, n: number, spread: number) =
     }
     const t1 = performance.now();
     const { ripples, centre, cloths } = kept;
-    const cloth = clothAt(ripples, minute, centre, cloths.length > 1 ? (cloths.shift() as Cloth) : null);
+    const cloth = (out ? clothOut : clothAt)(ripples, minute, centre, cloths.length > 1 ? (cloths.shift() as Cloth) : null);
     cloths.push(cloth);
     const t2 = performance.now();
     if (places !== null && kept.lives.id !== places.id) kept.lives = { id: places.id, its: livesFor(places, ripples) };
-    const grains = pointsAll(cloth);
+    const grains = pointsAll(cloth, out ? READINGS_OUT : undefined);
     return { u, n, spread, minute, grains, centre, scale: scaleOf(ripples.amp), places: places === null ? null : { ...placesAt(cloth, places), ...(kept.lives.its === undefined ? {} : { lives: kept.lives.its }) }, ms: [once, t2 - t1, performance.now() - t2] };
   };
 }

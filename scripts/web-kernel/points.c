@@ -9,6 +9,7 @@ typedef struct {
   short *off; u8 *fold; signed char *way; u8 *lit; u32 *next; u32 *at; u8 *much, *folds;
   int nx, ny, nz, whole, bx, by, bz, most, thin;
   float cell, turn, ox, oy, oz, stroke, share, edge, wall, few, top, along, about, knot, bright;
+  /** Along what each lies and how far each way (three tens of bits, 128ths of a box, 512 is none), or 0: they are dots. */ u32 *ways;
 } All;
 #define OUT __attribute__((visibility("default")))
 static inline float ease(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
@@ -43,6 +44,7 @@ OUT void folds(All *a, float knot, float wall, float begin, float soft, int over
 /** The logarithm to two, to a thousandth and better, of + - x / alone. */
 static inline float log2of(float v) { union { float f; u32 i; } a = { v }; int e = (int)(a.i >> 23) - 127; a.i = (a.i & 0x7fffff) | 0x3f800000; if (a.f > 1.41421356f) { a.f *= 0.5f; e++; } const float t = (a.f - 1) / (a.f + 1), t2 = t * t; return e + 2.88539008f * t * (1 + t2 * (0.33333333f + t2 * (0.2f + t2 * 0.142857143f))); }
 static inline u8 byte_of(float v) { const float t = __builtin_floorf((log2of(v) + 14) * 14 + 0.5f); return t < 1 ? 1 : t > 255 ? 255 : (u8)t; }
+static inline u32 along128(float v) { const float t = __builtin_floorf(512.5f + 128 * v); return t < 0 ? 0 : t > 1023 ? 1023 : (u32)t; }
 static inline u32 dice(u32 i, u32 k) { u32 v = (i ^ (k * 0x9e3779b1u)) * 0x85ebca6bu; v ^= v >> 13; v *= 0xc2b2ae35u; return v ^ (v >> 16); }
 static inline float part(u32 i, u32 k) { return (float)(int)(dice(i, k) >> 8) * (1.0f / 16777216.0f); }
 /** Half of all seats have the last of seven ranks, a quarter the one before it, and so on. */
@@ -78,6 +80,8 @@ OUT int points(All *a, int write) {
       const u32 o = a->next[((Z * by + Y) * bx + X) * 7 + rank(i, 50 + k)]++; all++; if (!write) continue;
       const v128_t ten = wasm_i32x4_min(wasm_i32x4_splat(1023), wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_mul(wasm_f32x4_sub(p, c), wasm_f32x4_splat(1024))));
       a->at[o] = ((u32)wasm_i32x4_extract_lane(ten, 2) << 20) | ((u32)wasm_i32x4_extract_lane(ten, 1) << 10) | (u32)wasm_i32x4_extract_lane(ten, 0); a->much[o] = much; a->folds[o] = a->fold[i];
+      // As long as its share of the piece, along the way that is drawn out: the less, the more of a knot it is, and the less it has fallen in at all.
+      if (a->ways) { const float sure = few ? 0 : (1 - kn) * ease((f - a->few) / 0.4f) * 0.5f / n; const v128_t l = wasm_f32x4_mul(ways[way], wasm_f32x4_splat(sure)); a->ways[o] = along128(wasm_f32x4_extract_lane(l, 2)) << 20 | along128(wasm_f32x4_extract_lane(l, 1)) << 10 | along128(wasm_f32x4_extract_lane(l, 0)); }
     }
   }
   return all;

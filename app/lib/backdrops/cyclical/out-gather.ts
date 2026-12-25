@@ -139,4 +139,4 @@ export function clothOut(ripples: Ripples, minute: number, centre: Centre | null
   return cloth;
 }
 /** And how it is read into points: gathered less, a direction counts as fallen in sooner, the coarser the squares. */
-export const READINGS_OUT: readonly Reading[] = READINGS.map((r, k) => ({ ...r, soft: [0.75, 0.6, 0.5][k] }));
+export const READINGS_OUT: readonly Reading[] = READINGS.map((r, k) => ({ ...r, soft: [0.75, 0.6, 0.5][k], lines: true, most: 1, thin: r.thin * 3 }));

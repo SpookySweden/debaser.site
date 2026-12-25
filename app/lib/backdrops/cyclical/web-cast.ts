@@ -16,7 +16,35 @@ export type Caster = {
   /** A picture into `pixels`; hands how many grains were looked at. `base`: how much of the web itself is there still; `over`: what is laid on it, each run in a measure of its own. */
   paint: (pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base?: number, over?: readonly Layer[], stars?: Stars | null) => number;
   kernel: boolean;
+  /** THE MAP'S OWN GALAXIES laid over the picture last painted (`out-map.ts`): each in one cell, in its own ink, with as much of its light as it is told. What stands before one takes at most `veils` of it, so none ever goes out. */
+  dots: (pixels: Uint32Array, w: number, h: number, list: Dots, veils: number) => void;
 };
+/** A list of the page's own dots: where (cells), how much of its light, how far off, four each; and its ink. */
+export type Dots = { at: Float32Array; ink: Uint32Array; count: number };
+/** `net`: what was laid (four a cell, one cell more on every side): its third number says how much of what lies behind is hidden. */
+function dotted(pixels: Uint32Array, net: Float32Array | null, w: number, { at, ink, count }: Dots, veils: number): void {
+  const veiled = net !== null && veils > 0;
+  for (let i = 0, o = 0; i < count; i += 1, o += 4) {
+    const x = at[o] | 0;
+    const y = at[o + 1] | 0;
+    const c = y * w + x;
+    let much = at[o + 2];
+    if (veiled) {
+      const veil = (net as Float32Array)[((y + 1) * (w + 2) + x + 1) * 4 + 2];
+      much *= 1 - veils * (veil < 1 ? veil : 1);
+    }
+    const its = ink[i];
+    if (much >= 1) {
+      pixels[c] = its;
+      continue;
+    }
+    // (In 256ths, two colours at a time.)
+    const s = (much * 256 + 0.5) | 0;
+    const g = 256 - s;
+    const was = pixels[c];
+    pixels[c] = (0xff000000 | ((((its & 0xff00ff) * s + (was & 0xff00ff) * g + 0x800080) >>> 8) & 0xff00ff) | ((((its & 0xff00) * s + (was & 0xff00) * g + 0x8000) >>> 8) & 0xff00)) >>> 0;
+  }
+}
 
 /** One finer run in a picture: the eye and the look in its own measure, `much` of it there (0 to 1), and how far a still finer one has taken over from it where that one is (`held`). `light`: against the web's own. */
 export type Layer = { shown: Shown; /** Map widths to one of its own measure. */ measure: number; eye: Eye; look: Look; much: number; there: number; light: number };
@@ -34,6 +62,7 @@ export function plainCaster(): Caster {
     hold: (its) => void (shown = its),
     // (Without the kernel there are no strands: the web itself stands.)
     strands: () => undefined,
+    dots: (pixels, w, h, list, veils) => dotted(pixels, canvas !== null && canvas.w === w && canvas.h === h ? canvas.at : null, w, list, veils),
     paint: (pixels, w, h, turned, eye, look, scale, palette, ground, minute) => {
       if (canvas === null || canvas.w !== w || canvas.h !== h) canvas = newCanvas(w, h);
       const drawn = lay(canvas, shown, turned, eye, look, scale);
@@ -205,7 +234,7 @@ export function newCaster(): Caster {
     real(w / 2 / eye.lens, eye.lens, lensY, Math.sqrt(1 + eye.lens * eye.lens), Math.sqrt(1 + lensY * lensY), look.near, last, look.open, SIDE, STEPS / FARTHEST);
     const focal = w / 2 / eye.lens;
     const all = strand ? [STRAND.all, STRAND.all, STRAND.all] : PAINT.all;
-    real(...finerAt, INKS, turned, (light * PAINT.gain * focal * focal) / 65536, strand ? STRAND.dot : PAINT.dot, strand ? STRAND.hide : PAINT.hide, look.cap, ...all, strand ? STRAND.budget : PAINT.budget, 0, measure);
+    real(...finerAt, INKS, turned, (light * PAINT.gain * focal * focal) / 65536, strand ? STRAND.dot : (look.dot ?? PAINT.dot), strand ? STRAND.hide : PAINT.hide, look.cap, ...all, strand ? STRAND.budget : (look.budget ?? PAINT.budget), 0, measure);
     whole(w, h, list.length, look.cut === null ? 0 : 1, PAINT.tones, 0);
     for (let k = 0; k < READINGS_MOST; k += 1) {
       if (k >= list.length) {
@@ -224,7 +253,7 @@ export function newCaster(): Caster {
       real(list[k].runs ?? 0, (g.far ?? 0) * (list[k].runs ?? 0));
       whole(g.way === undefined ? 0 : from + (g.go === undefined ? 0 : Math.ceil(g.go.byteLength / 16) * 16));
     }
-    whole(fade, cool, there, worth, strand ? inked2 : inked, strand ? glow2 : glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels, on ? 1 : 0);
+    whole(fade, cool, there, worth, strand ? inked2 : inked, strand ? glow2 : glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels, on ? 1 : 0, look.row ?? 6);
   }
 
   function paint(pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base = 1, over: readonly Layer[] = [], stars: Stars | null = null): number {
@@ -254,7 +283,7 @@ export function newCaster(): Caster {
       its.look(HEAD);
       drawn += its.lay(HEAD);
     }
-    if (stars !== null && stars.count > 0) {
+    if (stars !== null && stars.count > 0 && look.gas !== false) {
       // THEY LIGHT THE GAS: only the brightest (they come brightest first, but for their distance), and only what is truly near, in depth too. So a strand is dark until a galaxy stands on it.
       const some = brightest(stars, GAS.stars);
       F.set(some, star / 4);
@@ -265,6 +294,7 @@ export function newCaster(): Caster {
     pixels.set(new Uint32Array(memory.buffer, sized.pixels, w * h));
     return drawn;
   }
-  return { kernel: true, hold, strands, paint };
+  const dots = (pixels: Uint32Array, w: number, h: number, list: Dots, veils: number): void => dotted(pixels, sized.w === w && sized.h === h && sized.net > 0 ? new Float32Array(memory.buffer, sized.net, (w + 2) * (h + 2) * 4) : null, w, list, veils);
+  return { kernel: true, hold, strands, paint, dots };
 }
 const GREAT = 1e6;

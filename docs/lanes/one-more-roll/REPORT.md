@@ -16,3 +16,5 @@ How far a galaxy of the map is from the nearest lit thread at depth 0, in cells 
 - **Enough threads at 1:** two small steps up the slope of what lies near by (not three: three draw the galaxies' threads a little off, 3.2 for 3.0 at 27:00), and a direction of the cloth counts as fallen in a little sooner. It costs the helper 1.3 to 1.9 s a moment here, by a small kernel of its own.
 - **One rope:** `stills/rope-growth.png`, the same cycle and settings at growth 1 (left) and 2 (right). At 1 its strands are fewer and looser. Strands are not in this lane; `?journey=1` keeps growth 2 and its ropes.
 - Bench: `Temp/ONE-MORE-ROLL/law.cjs`, `self.cjs`, `layer.cjs`, `one-law.cjs`.
+## The way out, first sheet
+`stills/six.png`, 27:00, one camera: the map, 1.1, 1.4, 2, 2.8 times its width, the shape. (Work in progress: film, checks and times follow.)
