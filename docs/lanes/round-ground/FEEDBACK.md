@@ -241,3 +241,15 @@ It was handed on this morning as the same land to the last bit. That holds for s
 The fault was in the bench that built it: its search had come out empty. Proved again with the lane's own search in it: 232 pieces of a walk, and 123 made from the top level down by itself: no number differs, the picture the same; a piece 26.7 to 7.7 ms.
 **When you copy it:** in `Temp/swift-ground/quick.cjs` (`claude/think-swift-ground`) the body of `among` is only a mark, `/*AMONG*/`. Your own loop out of `lineAt` belongs there, from `let best = MOST` to before `return true`.
 **Before it stays in:** the land made from the top down, with and without it, at TEN places by dice, compared as numbers and as pictures you look at yourself; and the empty search as the planted fault: green slabs over the water, seen red.
+
+## 09:16Z: choosing the land, a question that costs 12 ms, new skins timed, and blue patches
+Bench: `claude/think-swift-ground`, `Temp/swift-ground/`. Small chip, SERVER busy beside it.
+**1. One line, all the way down from orbit:** `noShade` asks `gl.isTexture` in every picture that has no near things in it. That question waits for the card: some 12 ms a picture on the page's thread. Leave it out; `lost()` can forget the texture.
+**2. What a new skin costs to make:** on the card 1.0 ms with METRE's layers, 0.7 without. On the thread 0.8, of which 0.6 is putting numbers side by side: done in the helper that makes the square, 0.2 is left.
+**3. Choosing the land** (yours: 4 to 6 ms in the middle, one picture in twenty over 15 to 21; the bed by blocks already in):
+- Pieces are looked up by their text names thousands of times a picture. Remember the skin on its node, and mark a skin as gone when it is given up. The walk over the pieces then takes 0.8 to 1.0 ms instead of 1.5 to 1.8: the same choice in 135 of 135 eyes.
+- Finer pieces, their corners and their skins' numbers from helper threads; the page only passes them on.
+- Choosing in one picture, making ready in the next. The choice looks 0.06 radians wider than the picture, and who turns faster is chosen for anew at once: no land missing at 170 and 400 degrees a second. The strip nobody sees needs its own faces in the budget (1.2 times), else the land in sight grows coarser.
+- **It stands so:** walking 1.9 ms (one in twenty 4.3) and nothing late; falling 1.2 (3.1), as yours; turning 2.0 (4.1), but some 950 of 193,800 cells late in the middle where yours has 80. So: a bench, not a finished thing. `choose.js`; `late.js` is the test that shows what one SEES late.
+**4. Blue patches,** in your own drawing too, with nothing of the bench in it: standing at the landing place, 6 degrees right of the river's way, 17 down: flat blue under the grass at one's feet and in small triangles in the river's bed, left. All land was there.
+**5. Hold yourself to the budget by one command:** merge your newest into a copy of the bench, make `Temp/round-ground/measure.html`, then `node Temp/swift-ground/table.cjs`: every part's price, against 16 and 20 ms.
