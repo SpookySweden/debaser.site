@@ -33,14 +33,14 @@ export const digsAt = (water: number, stepOf: (l: number) => number): number => 
 /** How much of it is too steep to be grazed or to burn: wood hangs there under a grassland's climate as well, a little more where it is turned from the sun (`shade`, over nought). */
 export const hangsWithin = (l: number, g: number, cut = 0, shade = 0): number => within(HANGS, l, g * (1 + 0.25 * Math.max(0, shade)), cut);
 /**
- * WHO LIES ON A STEEP SLOPE, in the order they take the ground (docs/lanes/lit-rock/BRIEF.md). `g`: how steep the hillside is, read over some 50 m; `sun`: 1 where it looks at the noon sun, -1 where it turns its back to it; `dip`: 1 in a gully, -1 on a rib;
+ * WHO LIES ON A STEEP SLOPE, in the order they take the ground (docs/lanes/lit-rock/BRIEF.md). `g`: how steep the hillside is, read over some 50 m; `dip`: `ribAt`; `sun`: 1 where it looks at the noon sun, -1 where it turns its back to it; `dip`: 1 in a gully, -1 on a rib;
  * `dry`: 0 on living land, 1 on land where nothing grows.
- * ROCK begins where soil lets go: at 0.5 on the sun's side, where it dries, cracks and washes off, at 0.75 on the other; a little later in a gully, where it gathers, and on dry land, where no water carries it down. The steeper the surer.
+ * ROCK begins where soil lets go: at 0.5 on the sun's side, where it dries, cracks and washes off, at 0.75 on the other; sooner on a rib and much later in a gully, where it gathers, so rock runs in ribs from top to foot with green between them; and later on dry land, where no water carries it down. The steeper the surer.
  * That is the ground under one's feet. A hillside is ledges and steps: read over 50 m, a third of it is steeper than 0.5 where it falls by 0.4 (measured: Temp/lit-rock/fine.cjs), and from that third on it is told as rock, in one piece, and
  * not as wood with specks in it. In shade roots hold what lies between, so there it takes half of it over 0.75: that is where it falls by 0.65. `sunny` and `shaded` are those two.
  */
-export const BARE = { sunny: 0.4, shaded: 0.65, gully: 0.06, dry: 0.06, most: 0.92 } as const;
-export const bareFrom = (sun: number, dip = 0, dry = 0): number => (BARE.sunny + BARE.shaded) / 2 - ((BARE.shaded - BARE.sunny) / 2) * sun + BARE.gully * dip + BARE.dry * dry;
+export const BARE = { sunny: 0.4, shaded: 0.65, gully: 0.12, rib: 0.1, dry: 0.06, most: 0.92 } as const;
+export const bareFrom = (sun: number, dip = 0, dry = 0): number => (BARE.sunny + BARE.shaded) / 2 - ((BARE.shaded - BARE.sunny) / 2) * sun + (dip > 0 ? BARE.gully : BARE.rib) * dip + BARE.dry * dry;
 /** `edge`: how far to each side of that border a sample holds some of both. */
 export const bareAt = (g: number, sun: number, dip: number, dry: number, edge: number): number => { const at = bareFrom(sun, dip, dry); return BARE.most * smooth(at - edge, at + edge, g); };
 /** WOOD hangs on what is too steep to be grazed or to burn: from 0.18 on in the shade; on the sun's side only from 0.33, with meadow under it, and past 0.6 it finds no hold there. */
@@ -89,11 +89,19 @@ const held = (v: number, most: number): number => most * Math.tanh(v / most);
 const FALL = [0, 0], FLATTER = 1.15;
 function fallAt(h: Float32Array, c: number, l: number, step: number): number {
   const e = l < 7 ? 1 : 4, x = c % RAST, y = (c / RAST) | 0, far = l > 5 && x >= 2 * e && y >= 2 * e && x < RAST - 2 * e && y < RAST - 2 * e, a = 2 * e, m = l === 5 ? FLATTER : 1; let u = (h[c + e] - h[c - e]) / (2 * e * step), v = (h[c + e * RAST] - h[c - e * RAST]) / (2 * e * step);
-  if (far) { u = (2 * u + (h[c + a] - h[c - a]) / (2 * a * step)) / 3; v = (2 * v + (h[c + a * RAST] - h[c - a * RAST]) / (2 * a * step)) / 3; }
+  if (far && u * u + v * v > 0.33 * 0.33) { /* (a step that lies back by itself is no face, however steep it is round it) */ u = (2 * u + (h[c + a] - h[c - a]) / (2 * a * step)) / 3; v = (2 * v + (h[c + a * RAST] - h[c - a * RAST]) / (2 * a * step)) / 3; }
   FALL[0] = u * m; FALL[1] = v * m; return Math.sqrt(u * u + v * v) * m;
 }
-/** 1 in a gully, -1 on a rib: how a place lies against those four samples off. */
-const gullyAt = (h: Float32Array, c: number, step: number): number => Math.tanh(((h[c + 4] + h[c - 4] + h[c + 4 * RAST] + h[c - 4 * RAST]) / 4 - h[c]) / (step * 0.8));
+/**
+ * RIB OR GULLY, for the slope read last (`FALL`): -1 on a rib, 1 in a gully: how a place lies against the ground some 50 m to both sides of it ALONG the wall, there and as far up and down it, so that a rib is one from top to foot.
+ */
+function ribAt(h: Float32Array, c: number, l: number, step: number): number {
+  const n = l === 5 ? 1 : l === 6 ? 2 : 8, m = Math.sqrt(FALL[0] * FALL[0] + FALL[1] * FALL[1]); if (m < 1e-6) return 0;
+  const x0 = c % RAST, y0 = (c / RAST) | 0, ux = (FALL[0] / m) * n, uy = (FALL[1] / m) * n; let sum = 0, all = 0;
+  const at = (x: number, y: number): number => h[Math.min(RAST - 1, Math.max(0, Math.round(y))) * RAST + Math.min(RAST - 1, Math.max(0, Math.round(x)))];
+  for (let k = -1; k <= 1; k += 1) { const x = x0 + k * ux, y = y0 + k * uy, much = k === 0 ? 2 : 1; sum += much * ((at(x - uy, y + ux) + at(x + uy, y - ux)) / 2 - at(x, y)); all += much; }
+  return Math.tanh(sum / all / (0.05 * n * step));
+}
 /** `where`: only there (`mixed`). */
 export function leadsOf(o: Land, where: Uint8Array | null = null): Float32Array {
   const { l, step, h, up } = o, out = new Float32Array(WIDE * WIDE * LAND_KINDS), wants = new Float32Array(WIDE * WIDE);
@@ -103,7 +111,7 @@ export function leadsOf(o: Land, where: Uint8Array | null = null): Float32Array 
     const round = (h[c + 3] + h[c - 3] + h[c + 3 * RAST] + h[c - 3 * RAST]) / 4 - h[c], dip = Math.tanh(round / (step * 0.18)), shade = clamp(-(gx * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + gy * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) * 4, -1, 1), low = 1 - smooth(1, 26, up[c]), flat = o.flat[w], heat = o.heat[w];
     const white = whiteWithin(-9 - heat + 1.5 * shade * smooth(0.03, 0.2, g), g, step), rock = Math.min(0.9, steepWithin(l, g, o.cut[w]) + o.gorge[w]) * (1 - 0.7 * white), soil = Math.min(0.9, soilWithin(l, g, o.cut[w]) + SOIL_BESIDE * o.gorge[w]) * (1 - white);
     // (From 97 m a sample down a wall is told outright, `wallsOf`; what rock the parent has over that goes where the same law comes next: so a face grows a little wider, and nothing is strewn thinly over a hillside.)
-    if (l >= WALLS_FROM) { const hill = fallAt(h, c, l, step), sun = (FALL[0] * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + FALL[1] * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) / Math.max(1e-6, hill); out[k + K.ROCK] = held((hill - bareFrom(sun, gullyAt(h, c, step))) / (l === 5 ? 0.06 : 0.02), 9); }
+    if (l >= WALLS_FROM) { const hill = fallAt(h, c, l, step), sun = (FALL[0] * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + FALL[1] * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) / Math.max(1e-6, hill); out[k + K.ROCK] = held((hill - bareFrom(sun, ribAt(h, c, l, step))) / (l === 5 ? 0.06 : 0.02), 9); }
     else out[k + K.ROCK] = odds(clamp(rock - 0.25 * Math.max(0, dip) * rock, 0, 0.999)); out[k + K.SCREE] = l < 6 ? out[k + K.ROCK] - 0.7 : 6 * smooth(0.18, 0.3, g) - 5 * smooth(0.55, 0.75, g) - 3; /* (a fan lies back) */ out[k + K.SOIL] = odds(clamp(soil, 0, 0.999));
     out[k + K.SNOW] = odds(white); out[k + K.ICE] = 0;
     // A wood keeps to slopes, hollows and shade, off the river's flat, and where the soil is better or no fire was; the more a level can hold, the plainer.
@@ -150,11 +158,19 @@ export function wallsOf(o: Land, alive: Float32Array | null = null): Uint8Array 
   const edge = o.l === 5 ? 0.06 : 0.02, slopeAt = (c: number): number => fallAt(h, c, o.l, step);
   /** ...for the slope read last, `sun` as `bareFrom` has it. */
   const sunAt = (x: number, y: number, g: number): number => (FALL[0] * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + FALL[1] * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) / Math.max(1e-6, g);
-  const dipAt = (c: number): number => gullyAt(h, c, step);
-  const face = new Float32Array(n);
+  const dipAt = (c: number): number => ribAt(h, c, o.l, step); /* (for the slope read last) */
+  const face = new Float32Array(n), own = (c: number): number => { const e = o.l < 7 ? 1 : 4; return Math.hypot(h[c + e] - h[c - e], h[c + e * RAST] - h[c - e * RAST]) / (2 * e * step); };
   for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) {
     const w = y * WIDE + x, c = (y + 4) * RAST + x + 4, g = slopeAt(c); if (g < 0.1) continue;
-    const sun = sunAt(x, y, g), live = alive === null ? 1 : alive[w], white = g > 0.95 ? 0 : whiteWithin(-9 - o.heat[w], g, step), rock = bareAt(g, sun, dipAt(c), 1 - live, edge) * (1 - 0.7 * white), soil = Math.min(1 - rock, 0.35 * soilWithin(o.l, g, o.cut[w])) * (1 - white);
+    face[w] = bareAt(g, sunAt(x, y, g), dipAt(c), 1 - (alive === null ? 1 : alive[w]), edge);
+  }
+  // FEW AND LARGE, AND ROCK RUNS: whether a place is face is said by what lies up and down the slope from it (75 m each way) and a little to its sides: over a quarter of it, for a rib is narrow; so ribs hang together from top to foot, a crumb goes and a hole closes. Never on ground that lies back by itself.
+  if (o.l > 5) { const was = face.slice(), far = o.l === 6 ? 3 : 6, by = o.l === 6 ? 1 : 2, aside = o.l === 6 ? 0.8 : 2.4, get = (u: number, v: number): number => was[Math.min(WIDE - 1, Math.max(0, Math.round(v))) * WIDE + Math.min(WIDE - 1, Math.max(0, Math.round(u)))];
+    for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) { const w = y * WIDE + x, c = (y + 4) * RAST + x + 4, g = slopeAt(c); if (g < 0.2 || own(c) < 0.33) { face[w] = 0; continue; } const ux = (FALL[0] / g) * by, uy = (FALL[1] / g) * by, vx = (-FALL[1] / g) * aside, vy = (FALL[0] / g) * aside; let sum = 0, all = 0;
+      for (let k = -far; k <= far; k += 1) { const much = far + 1 - Math.abs(k), a = x + k * ux, b = y + k * uy; sum += much * (2 * get(a, b) + get(a + vx, b + vy) + get(a - vx, b - vy)); all += 4 * much; } face[w] = BARE.most * smooth(0.22, 0.32, sum / all); } }
+  for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) {
+    const w = y * WIDE + x, g = slopeAt((y + 4) * RAST + x + 4); if (g < 0.1) { face[w] = 0; continue; }
+    const white = g > 0.95 ? 0 : whiteWithin(-9 - o.heat[w], g, step), rock = face[w] * (1 - 0.7 * white), soil = Math.min(1 - rock, 0.35 * soilWithin(o.l, g, o.cut[w])) * (1 - white);
     face[w] = rock; if (rock + soil >= WALL) { out[w] = Math.round(rock * WHOLE); out[n + w] = Math.round(soil * WHOLE); }
   }
   if (o.l === FANS) for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) {
@@ -165,8 +181,8 @@ export function wallsOf(o: Land, alive: Float32Array | null = null): Uint8Array 
       const a = Math.round(u), b = Math.round(v), m = slopeAt((b + 4) * RAST + a + 4); if (m < 1e-3) break; u += FALL[0] / m; v += FALL[1] / m; const p = Math.round(u), q = Math.round(v); if (p < 0 || q < 0 || p >= WIDE || q >= WIDE) break;
       if (face[q * WIDE + p] > 0.5) { if (foot < 0) { foot = q * WIDE + p; far = t; } high += 1; } else if (foot >= 0 || t >= RUBBLE.long) break;
     }
-    if (foot < 0 || far > high * 1.5) continue;
-    const fan = 0.55 * dipAt(((foot / WIDE | 0) + 4) * RAST + (foot % WIDE) + 4) + 0.35 * dipAt(c) + 0.6 * (far / Math.min(RUBBLE.long, high * 1.5)) - 0.12, much = RUBBLE.most * holds * smooth(-0.05, 0.12, fan);
+    if (foot < 0 || far > high * 1.5 || h[((foot / WIDE | 0) + 4) * RAST + (foot % WIDE) + 4] <= h[c]) continue;
+    const footAt = ((foot / WIDE | 0) + 4) * RAST + (foot % WIDE) + 4; slopeAt(footAt); const above = dipAt(footAt); slopeAt(c); const fan = 0.55 * above + 0.35 * dipAt(c) + 0.6 * (far / Math.min(RUBBLE.long, high * 1.5)) - 0.12, much = RUBBLE.most * holds * smooth(-0.05, 0.12, fan);
     if (much > 0.02) out[4 * n + w] = Math.min(WHOLE - out[w] - out[n + w], Math.round(much * WHOLE));
   }
   // (Wood hangs on what is steep and not bare, off the flat a river has worn. Close under the border of a face it is dealt, like all else: what rock the parent has besides goes there, and in a sample already full of wood it would be scraps.)

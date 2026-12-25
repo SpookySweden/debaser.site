@@ -12,11 +12,11 @@
 const fs = require('node:fs'), path = require('node:path'), { spawn } = require('node:child_process'), args = process.argv.slice(2), only = args.includes('--only') ? args[args.indexOf('--only') + 1].split(',') : null, OUT = path.join(__dirname, 'round-ground', 'out', 'squares');
 const PLANTS = [
   { red: 'WALLS', what: 'sun and shade swapped', plant: 'grown/leads.ts|||((BARE.shaded - BARE.sunny) / 2) * sun|||((BARE.shaded - BARE.sunny) / 2) * -sun' },
-  { red: 'WET', what: 'rock from 0.4 on, not 0.6', plant: 'grown/leads.ts|||sunny: 0.4, shaded: 0.65|||sunny: 0.27, shaded: 0.43' },
-  { red: 'RUBBLE', what: 'rubble without a face', plant: 'grown/leads.ts|||if (foot < 0 || far > high * 1.5) continue;|||if (foot < 0) { foot = w; far = 3; high = 6; }' },
+  { red: 'WET', what: 'rock from 0.4 on, not 0.6', plant: 'grown/leads.ts|||sunny: 0.4, shaded: 0.65|||sunny: 0.27, shaded: 0.43', also: 'grown/leads.ts|||own(c) < 0.33|||own(c) < 0.2' },
+  { red: 'RUBBLE', what: 'rubble without a face', plant: 'grown/leads.ts|||if (foot < 0 || far > high * 1.5 || h[((foot / WIDE | 0) + 4) * RAST + (foot % WIDE) + 4] <= h[c]) continue;|||if (foot < 0) { foot = w; far = 3; high = 6; }' },
   { red: 'SUMS', what: 'the finer levels with a law of their own', plant: 'grown/leads.ts|||m = l === 5 ? FLATTER : 1;|||m = l === 5 ? FLATTER : 2.4;' },
   { red: 'PROMISE', what: 'the hanging woods of the table before (HANGS)', env: { LIT_OLD: 'HANGS' } },
-  { red: 'FLAT', what: 'rock wherever nothing falls', plant: 'grown/leads.ts|||if (g < 0.1) continue;\n    const sun = sunAt|||const sun = sunAt', also: 'grown/leads.ts|||return BARE.most * smooth(at - edge, at + edge, g); };|||return Math.max(0.06, BARE.most * smooth(at - edge, at + edge, g)); };' },
+  { red: 'FLAT', what: 'rock wherever nothing falls', plant: 'grown/leads.ts|||if (g < 0.1) { face[w] = 0; continue; }|||', also: 'grown/leads.ts|||rock = face[w] * (1 - 0.7 * white),|||rock = Math.max(0.06, face[w]),' },
 ];
 const WORLDS = ['temperate:3', 'temperate:0', 'temperate:11', 'temperate:6', 'temperate:2', 'temperate:7', 'ocean:1', 'ocean:2', 'ocean:4', 'temperate:5'];
 /** One world's hills as the walls' law sees them: whole pieces of level 6, with nothing but the ladder asked. */
