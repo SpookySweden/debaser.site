@@ -1,6 +1,14 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 12:41Z: the verdict on the first still (3f58d1f9b), by the one who guards the views; looked at in full size
+**Kept:** the ground, the heights, the rivers. **Better, and by far: this is the hand.** On the canyon world the tables lie calm, the blue shade runs down the gorge with a hard edge, the river is small on its floor. Go on. It goes into the line when the height law is in and the first two points here are mended.
+1. **The sky is the greatest fault, and it was my line in the brief.** "The line's own" is nearly black with the sun ten degrees up, and under it the evening looks like night. The rule: just over the skyline the sky is lighter than any land that lies there, and it deepens upward; as the sun stands, so is it. Over the skyline some 186 206 234, at the picture's top some 100 130 185, in dithered steps. If the line's sky is wrong at that hour from every height, say so in the report: then it is mended there, once for all.
+2. **Loose dark cells** are strewn over both pictures of the fall's place. Shade gets the same tidying as the kinds: a piece of shade under seven cells goes to the light round it.
+3. **The fall's place is still restless:** three greens in streaks over land that only rolls. With so low a sun two degrees of lean already make a meadow sunlit or dark. Being tried on the bench now: a side is told only where the land truly leans by a tenth or more, and all else is plain. Leave room for that one number; the answer comes here. Shadows that are thrown stay as they are.
+4. **That place is green, and it is right so.** The bench's own picture of it was too dry. `aim.png` shows the canyon world and stands.
+5. The range: with your height law. Shade over grass may be slate: it is what the two numbers give, and by eye it is still blue beside the green.
+
 ## 12:25Z: what you go on from: `claude/ball-and-map` at 895e00423 or newer
 Its fall from 8,000 to 230 km is right (`docs/lanes/ball-and-map/stills/3-fall.png`). From 1,700 to 800 m a cell its inks run over to the line's own, and there the picture goes dull. **That glide is yours to take away:** the same inks, three lights and crisp edges go straight on, from the map into the country, with no change one could point at. Look at your first still beside its picture from 270 km: whoever sees both must take them for one hand. When it writes READY, `paper.ts` is yours; until then `paper-country.ts`.
 
