@@ -180,11 +180,12 @@ void main() {
     if (own_ < 1.0) { r = textureLod(uWays, vWas, 0.0); if (r.a < 0.97) { vec2 u = (r.xy - 0.5) * ${2 * REACH * 4}.0; float t = own ? own_ : 0.0; v = mix(u, v, t); far = mix(r.a * ${REACH * 4}.0, far, t); root = mix(r.b, root, t); own = true; } }
     root = exp2(${ROOT[0]}.0 + ${ROOT[1]}.0 * root) / metres; float all = length(v);
     if (own && root >= ${RIVERS.from}.0 && far - all < 0.8 * mix(4.0, 1.0, own_)) { float a = dot(v, ahead), b = dot(v, vec2(-ahead.y, ahead.x)), off = seen * all * all / max(1e-5, sqrt(b * b * seen * seen + a * a)) * stepIs / metres; if (off < 0.5 * min(${RIVERS.most}.0, ${RIVERS.wide} + ${RIVERS.more} * log2(root / ${RIVERS.from}.0))) { ink = ink == ${NUMBER.SNOW}.0 || ink == ${NUMBER.ICE}.0 ? ${NUMBER.ICE}.0 : ${NUMBER.FRESH}.0; a_ = mix(a_, uInks[${PAPER.length} + int(ink)], smoothstep(0.13, 0.4, abs(vDown))); } } }
-  const float turn = 0.0; /* (THE COUNTRY goes on in the map's own inks: nothing goes over to the line's any more.) */
+  /* (THE COUNTRY goes on in the map's own inks: nothing goes over to the line's here any more.) */
   /* The round shading toward night and the thin air, as the line has them; an ink is itself wherever the sun stands as high as at noon (34 degrees) or higher. */
-  vec3 c = a_ * (uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(mix(0.6822, 1.25, turn), max(0.0, vSun.z) * 1.22) * smoothstep(-0.03, 0.06, vSun.z) * uSunInk);
+  vec3 c = a_ * dayOf(vSun.z); /* (THE COUNTRY: from low down the map's far land stands in the country's light and air) */
   /* (A map is looked at through no air: what lies straight under one is taken off everywhere, so the rim keeps its own; it comes back evenly before the line's own drawing takes over.) */
   vec3 air = max(vec3(0), 1.0 - (1.0 - vVeil) * mix(vec3(1), uThrough, smoothstep(${Math.log2(TURNS[1]).toFixed(3)}, ${Math.log2(2200).toFixed(3)}, log2(metres))));
   float across = 1.0 - vDown * vDown; air *= mix(1.0, smoothstep(0.75, 1.0, across), smoothstep(${Math.log2(TURNS[1]).toFixed(3)}, ${Math.log2(2200).toFixed(3)}, log2(metres))); oC = vec4(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), air), 1);
+  if (uAirs > 0.0) oC.rgb = mix(oC.rgb, airOver(c, vR, vVeil), uAirs); /* (THE COUNTRY) */
   /*LAST*/
 }`;

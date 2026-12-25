@@ -14,10 +14,10 @@ function hour(q, { az = 215, high = 34, heat = 0.4, thick = 0.8, yaw = 0 } = {})
 const STARS = (() => { let seed = 77; const next = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; return Array.from({ length: 1500 }, () => { const z = next() * 2 - 1, a = next() * 6.2831853, m = Math.sqrt(1 - z * z); return [m * Math.cos(a), m * Math.sin(a), z, 0.25 + 0.75 * next() ** 3]; }); })();
 function behind(eye, q, H) {
   const [e, n, u] = frameAt(q), into = (v) => [v[0] * e[0] + v[1] * e[1] + v[2] * e[2], v[0] * n[0] + v[1] * n[1] + v[2] * n[2], v[0] * u[0] + v[1] * u[1] + v[2] * u[2]], right = into(eye.right), down = into(eye.down), ahead = into(eye.ahead), half = (eye.h / 2) * eye.cell, s = makeSky(H.local, { right, down, ahead, half }, H.heat, Math.max(0.02, H.thick)), px = new Uint8ClampedArray(eye.w * eye.h * 4), re = Math.hypot(...eye.at), up = (re - 6371000) / 1000, dip = Math.acos(Math.min(1, 6371000 / re)), eyeUp = eye.at.map((v) => v / re);
-  const N = 2048, lowest = -dip - 4 * eye.cell, table = Array.from({ length: N + 1 }, (_, k) => SHELL.skyFor(up * 1000, lowest + (Math.PI / 2 - lowest) * (k / N) ** 2)), empty = new Float32Array(eye.w * eye.h).fill(1);
+  const N = 2048, lowest = -dip - 15 * eye.cell, table = Array.from({ length: N + 1 }, (_, k) => SHELL.skyFor(up * 1000, lowest + (Math.PI / 2 - lowest) * (k / N) ** 2)), empty = new Float32Array(eye.w * eye.h).fill(1);
   for (let y = 0; y < eye.h; y += 1) for (let x = 0; x < eye.w; x += 1) {
     const a = (x + 0.5 - eye.w / 2) * eye.cell, b = (y + 0.5 - eye.h / 2) * eye.cell, d = [0, 1, 2].map((c) => eye.ahead[c] + a * eye.right[c] + b * eye.down[c]), l = Math.hypot(...d), v = d.map((c) => c / l), rise = Math.asin(Math.max(-1, Math.min(1, v[0] * eyeUp[0] + v[1] * eyeUp[1] + v[2] * eyeUp[2]))), w = into(v), k = (y * eye.w + x) * 4; px[k + 3] = 255;
-    if (rise + dip < -3 * eye.cell) { empty[k / 4] = 0; continue; } // (The ball itself lies there.)
+    if (rise + dip < -14 * eye.cell) { empty[k / 4] = 0; continue; } // (The ball itself lies there.)
     if (!(H.thick > 0)) continue; const { z, left } = table[Math.round(Math.sqrt(Math.max(0, (rise - lowest) / (Math.PI / 2 - lowest))) * N)], f = Math.hypot(w[0], w[1]) || 1, m = Math.sqrt(1 - z * z), c = s.at((w[0] / f) * m, (w[1] / f) * m, z, s.screenBayer(x, y), NaN, NaN);
     for (let q2 = 0; q2 < 3; q2 += 1) px[k + q2] = ((c >>> (q2 * 8)) & 255) * left; empty[k / 4] = Math.max(0, 1 - left * 1.6);
   }

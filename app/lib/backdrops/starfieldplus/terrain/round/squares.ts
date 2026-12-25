@@ -56,9 +56,35 @@ export function makeNode(g: number, f: number, i: number, j: number, parent: Nod
 /** (Places go past 2^31 at no level here: 2^23 along a side.) */
 export const kidsOf = (n: Node): Node[] => (n.kids ??= [0, 1, 2, 3].map((k) => makeNode(n.g + 1, n.f, n.i * 2 + (k & 1), n.j * 2 + (k >> 1), n)));
 
-/** An eye: where it is (metres from the world's middle, doubles), its three ways, how wide a cell is (radians), and how many times too tall the land is drawn. */
-export type Eye = { at: Three; right: Three; down: Three; ahead: Three; cell: number; w: number; h: number; tall: number; /** How high it is over the ground it looks at (metres); not told: on the ground. */ up?: number };
+/** An eye: where it is (metres from the world's middle, doubles), its three ways, how wide a cell is (radians), and the broad height of the land round it (metres over the sea), from which the far land is told taller. */
+export type Eye = { at: Three; right: Three; down: Three; ahead: Three; cell: number; w: number; h: number; rest: number; /** How high it is over the ground it looks at (metres); not told: on the ground. */ up?: number };
 export const dot = (a: ArrayLike<number>, b: ArrayLike<number>): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+/**
+ * HOW TALL THE LAND STANDS (docs/lanes/country/FEEDBACK.md): how tall a place is drawn goes by how far off IT lies, never by how high the eye is. True up to `from`; past that it grows more slowly than the distance does, so whatever one nears
+ * gets larger in the picture, always. Told from `eye.rest`: a place `z` metres high, `d` off, is drawn at rest + (z - rest) * standAt(d). `d`: the straight way from the eye to the place at the height `rest`, so all that meet there say the same.
+ */
+export const STAND = { from: 3000, per: 12000, bend: 0.36, most: 10 } as const;
+export const standAt = (d: number): number => (d <= STAND.from ? 1 : Math.min(STAND.most, (1 + (d - STAND.from) / STAND.per) ** STAND.bend));
+/** How high (metres) a place `z` metres high at `p` (a unit way) is drawn for an eye. */
+export const drawnHigh = (p: ArrayLike<number>, z: number, eye: Eye): number => { const r = RADIUS + eye.rest; return eye.rest + (z - eye.rest) * standAt(Math.hypot(p[0] * r - eye.at[0], p[1] * r - eye.at[1], p[2] * r - eye.at[2])); };
+/** THE BROAD HEIGHT of the land round a place (a unit way): the mean of 25 places within 12 km, read evenly out of level 3, so no hill one flies over lifts the far land; it runs down to the sea between 40 and 400 km up. Null: not known yet. */
+export function restAt(get: (l: number, f: number, i: number, j: number) => Square | null, at: Three, up: number): number | null {
+  const x = Math.min(1, Math.max(0, Math.log10(Math.max(1, up) / 40000))), fade = 1 - x * x * (3 - 2 * x); if (fade <= 0) return 0;
+  const l = Math.hypot(at[0], at[2]), e: Three = [at[2] / l, 0, -at[0] / l], n: Three = [at[1] * e[2], at[2] * e[0] - at[0] * e[2], -at[1] * e[0]]; let sum = 0;
+  for (let k = 0; k < 25; k += 1) {
+    const g = (12000 / RADIUS) * Math.sqrt(k / 24), t = k * 2.399963, p = at.map((v, c) => v + g * (Math.cos(t) * e[c] + Math.sin(t) * n[c])) as Three; let f = 0, top = -9; FACES.forEach((F, q) => { const d = F[0] * p[0] + F[1] * p[1] + F[2] * p[2]; if (d > top) { top = d; f = q; } });
+    const F = FACES[f], a = (((F[3] * p[0] + F[4] * p[1] + F[5] * p[2]) / top + 1) / 2) * 64, b = (((F[6] * p[0] + F[7] * p[1] + F[8] * p[2]) / top + 1) / 2) * 64, i = Math.min(63, Math.max(0, Math.floor(a))), j = Math.min(63, Math.max(0, Math.floor(b))), S = get(3, f, i, j); if (S === null) return null;
+    const u = (a - i) * CORE + EDGE, v = (b - j) * CORE + EDGE, c = Math.floor(u), r = Math.floor(v), s = u - c, w = v - r, o = r * SIDE + c, h = (q: number): number => Math.max(0, S.h[q]); sum += (h(o) * (1 - s) + h(o + 1) * s) * (1 - w) + (h(o + SIDE) * (1 - s) + h(o + SIDE + 1) * s) * w;
+  }
+  return (sum / 25) * fade;
+}
+/** The lowest and the highest a node is drawn (metres), wherever in it they lie: `far` off its middle, `wide` from there to its corner. */
+const DRAWN: [number, number] = [0, 0];
+function drawnIn(n: Node, eye: Eye): [number, number] {
+  const r = RADIUS + eye.rest, x = n.mid[0] * r - eye.at[0], y = n.mid[1] * r - eye.at[1], z = n.mid[2] * r - eye.at[2], far = Math.sqrt(x * x + y * y + z * z), wide = Math.sqrt(n.hx * n.hx + n.hy * n.hy), s0 = standAt(Math.max(0, far - wide)), s1 = standAt(far + wide), lo = n.low - eye.rest, hi = n.high - eye.rest;
+  DRAWN[0] = eye.rest + lo * (lo < 0 ? s1 : s0); DRAWN[1] = eye.rest + hi * (hi < 0 ? s0 : s1); return DRAWN;
+}
 
 /** From how far on a node gives way to its four kids. */
 export const splitAt = (wide: number, cell: number, stepCells: number): number => wide / STEPS / (stepCells * cell);
@@ -78,11 +104,11 @@ export function pick(roots: readonly Node[], eye: Eye, stepCells: number, deepes
   const planes = [plane(eye.right, 1, halfW), plane(eye.right, -1, halfW), plane(eye.down, 1, halfH), plane(eye.down, -1, halfH)];
   /** How near it comes, or -1 where it can't be seen. */
   const nearest = (n: Node): number => {
-    const tall = eye.tall, flat = (n.hx * n.hx + n.hy * n.hy) / (2 * RADIUS), low = n.low * tall - flat, hz = (n.high * tall - low) / 2, r = RADIUS + low + hz;
+    const [least, high] = drawnIn(n, eye), flat = (n.hx * n.hx + n.hy * n.hy) / (2 * RADIUS), low = least - flat, hz = (high - low) / 2, r = RADIUS + low + hz;
     for (let c = 0; c < 3; c += 1) V[c] = n.mid[c] * r - eye.at[c];
     past = -1; let out = 0; for (const p of planes) out = Math.max(out, -dot(V, p) - (n.hx * Math.abs(dot(n.ea, p)) + n.hy * Math.abs(dot(n.eb, p)) + hz * Math.abs(dot(n.mid, p))));
     if (out > 0 && out > PAST * Math.max(Math.sqrt(dot(V, V)), n.wide)) return -1;
-    if (n.g > 1) { const over = Math.acos(Math.min(1, Math.max(-1, dot(n.mid, eye.at) / re))) - Math.sqrt(n.hx * n.hx + n.hy * n.hy) / RADIUS, top = Math.acos(Math.min(1, base / (RADIUS + Math.max(0, n.high) * tall))); if (over > eyeSees + top) return -1; }
+    if (n.g > 1) { const over = Math.acos(Math.min(1, Math.max(-1, dot(n.mid, eye.at) / re))) - Math.sqrt(n.hx * n.hx + n.hy * n.hy) / RADIUS, top = Math.acos(Math.min(1, base / (RADIUS + Math.max(0, high)))); if (over > eyeSees + top) return -1; }
     const x = Math.max(0, Math.abs(dot(V, n.ea)) - n.hx), y = Math.max(0, Math.abs(dot(V, n.eb)) - n.hy), z = Math.max(0, Math.abs(dot(V, n.mid)) - hz);
     const far = Math.sqrt(x * x + y * y + z * z);
     if (out > 0) { past = far; return -1; }
@@ -114,8 +140,8 @@ export function pick(roots: readonly Node[], eye: Eye, stepCells: number, deepes
 const COLUMNS = 100, risen = new Float64Array(COLUMNS);
 export function unhidden(drawn: readonly Pick[], eye: Eye, shown: Pick[]): void {
   shown.length = 0; const at = eye.at, R = eye.right, re = Math.sqrt(dot(at, at)), u0 = at[0] / re, u1 = at[1] / re, u2 = at[2] / re, up: Three = [u0, u1, u2], steep = dot(eye.ahead, up); if (!(Math.abs(dot(R, up)) < 1e-6 && Math.abs(steep) < 0.8)) { for (let k = 0; k < drawn.length; k += 1) shown.push(drawn[k]); return; }
-  const lie = Math.sqrt(1 - steep ** 2), o0 = (eye.ahead[0] - u0 * steep) / lie, o1 = (eye.ahead[1] - u1 * steep) / lie, o2 = (eye.ahead[2] - u2 * steep) / lie, side = (eye.w / 2) * eye.cell * 1.35 / Math.max(0.5, lie), a0 = at[0], a1 = at[1], a2 = at[2], r0 = R[0], r1 = R[1], r2 = R[2], tall = eye.tall; risen.fill(-1e9);
-  for (let i = 0; i < drawn.length; i += 1) { const p = drawn[i], n = p.node, m = n.mid, A = n.ea, B = n.eb, hx = n.hx, hy = n.hy, flat = (hx * hx + hy * hy) / (2 * RADIUS), hi = RADIUS + n.high * tall, lo = RADIUS + (n.low * tall - flat); let x0 = 1e9, x1 = -1e9, top = -1e9, sure = 1e9, near = 1e9, s0_ = 0, s1_ = 0, s2_ = 0, s3_ = 0;
+  const lie = Math.sqrt(1 - steep ** 2), o0 = (eye.ahead[0] - u0 * steep) / lie, o1 = (eye.ahead[1] - u1 * steep) / lie, o2 = (eye.ahead[2] - u2 * steep) / lie, side = (eye.w / 2) * eye.cell * 1.35 / Math.max(0.5, lie), a0 = at[0], a1 = at[1], a2 = at[2], r0 = R[0], r1 = R[1], r2 = R[2]; risen.fill(-1e9);
+  for (let i = 0; i < drawn.length; i += 1) { const p = drawn[i], n = p.node, m = n.mid, A = n.ea, B = n.eb, hx = n.hx, hy = n.hy, flat = (hx * hx + hy * hy) / (2 * RADIUS), both = drawnIn(n, eye), hi = RADIUS + both[1], lo = RADIUS + both[0] - flat; let x0 = 1e9, x1 = -1e9, top = -1e9, sure = 1e9, near = 1e9, s0_ = 0, s1_ = 0, s2_ = 0, s3_ = 0;
     for (let k = 0; k < 4; k += 1) { const a = k & 1 ? hx : -hx, b = k & 2 ? hy : -hy; let v0 = m[0] * hi + A[0] * a + B[0] * b - a0, v1 = m[1] * hi + A[1] * a + B[1] * b - a1, v2 = m[2] * hi + A[2] * a + B[2] * b - a2, z = v0 * o0 + v1 * o1 + v2 * o2; if (z < near) near = z; let q = z > 1e-3 ? z : 1e-3; const x = (v0 * r0 + v1 * r1 + v2 * r2) / q, y = (v0 * u0 + v1 * u1 + v2 * u2) / q; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y > top) top = y; if (k === 0) s0_ = x; else if (k === 1) s1_ = x; else if (k === 2) s2_ = x; else s3_ = x;
       v0 = m[0] * lo + A[0] * a + B[0] * b - a0; v1 = m[1] * lo + A[1] * a + B[1] * b - a1; v2 = m[2] * lo + A[2] * a + B[2] * b - a2; z = v0 * o0 + v1 * o1 + v2 * o2; if (z < near) near = z; q = z > 1e-3 ? z : 1e-3; const y2 = (v0 * u0 + v1 * u1 + v2 * u2) / q; if (y2 < sure) sure = y2; }
     if (near <= Math.max(hx, hy) * 0.05) { shown.push(p); continue; }
@@ -183,4 +209,4 @@ export function meshIndex(): Uint16Array {
 export const FAINT = [0.35, 0.8] as const;
 /** ...told by its worst corner and by nine in ten of them, the worst counting less: one stray corner shouldn't cost a whole node its lightness. */
 const MOST = 0.6, MANY = 2;
-export const meshFor = ({ node: n, far, part }: Pick, eye: Eye, faint: number): number => { if (part >= 0) return 3 + part; const room = (faint * far * eye.cell) / eye.tall; return n.off[1] < room ? 2 : n.off[0] < room ? 1 : 0; };
+export const meshFor = ({ node: n, far, part }: Pick, eye: Eye, faint: number): number => { if (part >= 0) return 3 + part; const room = (faint * far * eye.cell) / standAt(far); return n.off[1] < room ? 2 : n.off[0] < room ? 1 : 0; };
