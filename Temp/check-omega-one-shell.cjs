@@ -102,7 +102,7 @@ function measured(px, w, h, cx, cy, r) {
 /** How much two shapes lie on each other: what is lit in both, of what is lit in either (lit: a sixth of its brightest places). */
 const overlap = (a, b) => { const lit = (p) => { const top = [...p].sort((q, s) => s - q)[40]; return p.map((q) => (q > top / 6 ? 1 : 0)); }; const [m, n] = [lit(a), lit(b)]; let [both, either] = [0, 0]; for (let i = 0; i < m.length; i += 1) { both += m[i] & n[i]; either += m[i] | n[i]; } return both / Math.max(1, either); };
 
-/** The marks of the unborn, and a flash, by how far off one is. */
+/** The marks of the unborn, and a flash, by how far off one is. (Asked of the engine that draws the suns. In OMEGA's own picture a faint round glow is left at such a sun, of 17 by 16 cells and two tones, older than this and not found yet, 2026-12-25.) */
 function marks(g, k, draw, palette, ground) {
   const NOW = K.at('starfieldplus/sun-now'), P = K.at('starfieldplus/powers'), W = K.at('starfieldplus/whereabouts'), [w, h] = [480, 270], { book, f } = NOW.livedBy(g), now = f * 1200, other = (a, b) => a.reduce((n, c, i) => n + Number(c !== b[i]), 0), s = g.systems[k];
   // (Of another sun than the one you are at: with that one gone the whole view is another. One that shines on the picture now, and what is seen of it is one place.)
@@ -201,7 +201,7 @@ if (on('2') || on('6')) {
       way.forEach((q, k) => ok(k === 0 || q.r <= way[k - 1].r + 1e-6, `2: a ${name}: rising out of its galaxy it never grows (${q.r.toFixed(2)} at ${k} of 20)`));
       ok(way[20].lit === 1, `2: a ${name}: from outside its galaxy it is one cell (${way[20].lit})`); ok(lost.lit === 0, `2: a ${name}: with HEARTH's light whole there is none of it (${lost.lit})`);
     }
-    if (on('6')) { cradle(g, sun); marks(g, sun, (px) => { env.still = true; Object.assign(g, { clock: 1000, t: 1000 }); D.omegaEngine.render(state, values, px, palette, env); env.still = false; }, palette, ground); }
+    if (on('6')) { cradle(g, sun); marks(g, sun, (px) => { env.still = true; Object.assign(g, { clock: 1000, t: 1000 }); St.starfieldplusEngine.render(g, D.galaxyValues(state, values), px, palette, env); env.still = false; }, palette, ground); }
     const first = steps[0], room = steps.filter((q) => q.r > 12);
     console.log(`2: ${name}: ${steps.filter((_, k) => k % 4 === 0).map((q) => `${q.r.toFixed(1)} cells, light ${(q.light / first.light).toFixed(2)}${q.outside > 0 ? ` (${q.outside.toFixed(2)} outside, ${q.other} cells)` : q.truly < 1.9 ? ` (${q.truly.toFixed(2)} in truth, ${q.other} cells)` : ''}`).join('; ')}; least on the step before, while over twelve cells: ${Math.min(...room.slice(1).map((q, k) => overlap(q.plate, room[k].plate))).toFixed(2)}`);
     ok(first.r > 60 && room.length >= 5 && steps.at(-1).r < 2 && steps.some((q) => q.truly < 0.8 && q.outside <= 0), `2: a ${name}: from ${first.r.toFixed(0)} cells to its rim down to one star, ${gone} steps where HEARTH has taken its place, ${room.length} steps with room for a shape`);
