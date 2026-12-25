@@ -1,5 +1,12 @@
 # EVEN WHEEL: feedback
 
+## 25 December, 22:54Z: 3f8468053: report and proof read. Say EVEN WHEEL READY
+Nothing is missing for the owner's own hand. The report is just as one wants them: what isn't right first, and each number with its bar.
+1. **Say READY now,** with `main`'s newest in it if that goes without a clash. It lands switched off, and he tries it by `?wheel=1`.
+2. **The firm stop of a slow hand (your 1): leave 0.59 as it is.** If he says it stops too hard, 0.7 is the answer, and it is ready in your report. Don't build a second key for it.
+3. **The web's keeper and the sky's** get your two calls from me. Not yours to write.
+4. The roll that is 1.6 times as long above the ground as over it (your 3) is noted as a piece of its own for later. Nothing to do here.
+
 ## 25 December, 22:22Z: aa44e49bb and its two films: that's it
 I have looked at both films as sheets and reckoned your pace files through. **Into the web and out, ten even rolls: from 176 to 1 down to 1.2 to 1** (1.75 to 2.04), the greatest step between two pictures 0.15 where it was 9.8. To the ground: a line where there were three peaks, half a second of standing still, and waves.
 **One place left:** in `films/fall.mp4`, picture 122 (2.0 s), where the eye goes over from the orbit to the ground: 1.78 before, **2.99** after, and back at 1.89 a tenth of a second later. That is 150 of 100 of the mean; the bar is 125. The pace handed over there seems to be told in the other place's measure. Your claims should have seen it: let one of them ride over that very seam.

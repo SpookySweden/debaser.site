@@ -1,5 +1,8 @@
 # The web's memory: feedback
 
+## 25 December, 22:45Z: one line in `under-hairs.ts` is written by `claude/the-seam`
+The hand-over of the bend's levels to `toward-make.ts`, nothing else. The rest of that file stays yours.
+
 ## 25 December, 22:38Z: 9f61e75bb: the store shrinks, but the tab doesn't: it stands at some 1.1 GB. Now the account, before more is built
 The second round before this push 1.08 to 1.20 GB, after it 0.86 to 1.45. So this step has not moved the tab. By your own rows, second round, MB:
 | | Web on | `main`, same places |
