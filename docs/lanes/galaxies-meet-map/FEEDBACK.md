@@ -1,3 +1,6 @@
+# 13:55Z: STOP THIS WORK, the order was wrong (the fault is the coordinator's, not yours)
+This piece is on main already, switched off (b29c9264); its look was called jarring and has NO yes. The galaxy that has the yes is another one: docs/lanes/torn-galaxy. And `claude/true-sizes` must never be merged: docs/lanes/true-worlds/BRIEF.md says what is taken from it, by another lane. **So: build neither galaxies-meet-map-2 nor true-sizes-2 any further. Push what you have found out in a REPORT.md of ten lines, last commit STOPPED: wrong order, and end.**
+
 # FEEDBACK for GALAXIES MEET ON THE MAP (coordinator)
 # 08:37Z, on film-1-map.mp4 (42eff89f): not to Luke yet, for one reason
 The mark is right: quiet, two at most, never like a hole. Click, ride, leave: right. The stages are there.
