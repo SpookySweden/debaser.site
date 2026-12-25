@@ -47,11 +47,12 @@ export class LandKeys {
   private said = '';
   private waits = false;
   /** R, pressed before the hand was there: when, and for how long it was held (null: it still is); how long one has flown since. */
-  private ended = false;
   private early: { from: number; held: number | null; flown: number } | null = null;
   /** R, let go before its rock had begun: so many seconds it still rises; how long it has waited for ground to rise from. */
   private owed: { left: number; waited: number } | null = null;
   private since = 0;
+  /** F has just been let go; where the lake is, in words, how long that still stands there, and whether it has been said. */
+  private ended = false;
   private note = '';
   private noted = 0;
   private told = false;
