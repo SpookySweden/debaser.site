@@ -31,6 +31,7 @@ const CLAIMS = {
   22: ['no upright columns: what is dark at one height of the band is not dark at the others too, and the dark goes on along the plane further than across it', [`${SP}band-make.ts`, 'foldsAt(folds, 0.36 * x + 0.48 * y - 0.8 * z, 0.6 * y - 0.8 * x, 0.48 * x + 0.64 * y + 0.6 * z)', 'foldsAt(folds, x, y, z)']],
   23: ['the heart from beside a world is no glow over a third of the sky, and nowhere greener than it is red', [`${SP}sky-band.ts`, 'seen * of ** (sooner - 1)', 'seen', 'red * Math.min(a[i + 1] / a[i], 0.57 + 0.29 * of)', '(a[i + 1] - a[all + 1]) * through']],
   24: ['before the galaxy\'s heart a cloud has no black crumbs about it: where its gas is thin the even light behind it is dimmed, never holed, and where it is thickest it is black', [`${SP}system-dust.ts`, 'const at = start + y * w + x, was = cells[at];', "const at = start + y * w + x, was = cells[at]; if (hidden !== null && (require('./nebula/live').dustStands(w, h)[at] & 0x01000000) !== 0) continue;", 'if (a + b1 + c + d < 4) {', 'if (false) {']],
+  25: ['the disc of dust seen flat from the side is grains at every roll through it, in and out, no smooth pale plate, and its light steps by less than half from one to the next', [`${SP}system-dust.ts`, 'const GRAINED = { from: 4, low: 0.6, whole: 1 };', 'const GRAINED = { from: 1.1, low: 0, whole: 1 };']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
@@ -365,6 +366,25 @@ function one(c, planted) {
       told.push(`${name}: its even light over ${(100 * wide).toFixed(0)} of 100 of the picture, ${top.toFixed(0)} of 255 at the most, ${green} places greener than gold; ${dots} suns, ${greenDots} green`);
     }
     say(good, told.join('; '));
+  }
+  if (c === '25') {
+    // From low over the plane (an eighth, and a quarter of the way off up), nearer by a roll at a time and out again: the picture with the dust and without it, and what lies between. Where nine by nine cells have light of it on the
+    // whole: by how much of that light a cell and the one beside it differ. (Even light in its few steps: a fifth and less; grains: as much as there is and more.)
+    const told = []; let grain = Infinity, step = 1, least = Infinity;
+    for (const [which, up] of [['middle', 0.25], ['middle', 0.12], ['young', 0.2]]) {
+      const T = stand(which, { ...small, w: 450, h: 243 }), { g, who } = T, Du = T.K.at('starfieldplus/system-dust').DUST_TOLD; T.N.band = T.N.pass = false; T.atSun(who.sun);
+      const n = planeOf(g.systems[who.sun].planets[1]), l = Math.hypot(n[2], n[0]) || 1, a = [n[2] / l, 0, -n[0] / l], d = a.map((v, i) => -v * Math.sqrt(1 - up * up) - n[i] * up), row = [];
+      const at = (out) => { for (let k = 0; k < 12; k += 1) { const by = out / (Du.away / Du.far); Object.assign(g.visit, { yaw: Math.atan2(d[0], d[2]), pitch: Math.asin(d[1]) }); g.visit.zoom = g.visit.shown = g.visit.zoom * Math.max(0.8, Math.min(1.25, by ** 0.7)); T.go(3, 3); } T.go(30, 3); };
+      for (const out of [2.2, 1.7, 1.3, 1.05, 0.85, 0.68, 0.85, 1.05, 1.3, 1.7, 2.2]) {
+        at(out); T.draw(); T.draw(); const lit = Float32Array.from(T.pixels, most); T.N.dust = false; T.draw(); const dust = lit.map((v, i) => Math.max(0, v - most(T.pixels[i]))); T.N.dust = true; T.draw();
+        let cells = 0, light = 0, differ = 0;
+        for (let y = 5; y < T.h - 5; y += 1) for (let x = 5; x < T.w - 5; x += 1) { let mean = 0; for (let v = -4; v <= 4; v += 1) for (let u = -4; u <= 4; u += 1) mean += dust[(y + v) * T.w + x + u]; mean /= 81; if (mean < 20) continue; const i = y * T.w + x; cells += 1; light += dust[i]; differ += Math.abs(dust[i] - dust[i + 1]); }
+        row.push({ out, cells, light: light / Math.max(1, cells), grain: differ / Math.max(1, light) });
+      }
+      for (const [k, one] of row.entries()) { grain = Math.min(grain, one.grain); least = Math.min(least, one.cells); if (k > 0) step = Math.max(step, Math.abs(Math.log(one.light / row[k - 1].light)) > Math.log(step) ? Math.max(one.light / row[k - 1].light, row[k - 1].light / one.light) : step); }
+      told.push(`${which} ${up}: ${row.map((v) => `${v.out} ${v.grain.toFixed(2)}/${v.light.toFixed(0)}/${v.cells}`).join(', ')}`);
+    }
+    say(least > 300 && grain > 0.5 && step < 1.5, `the least grain ${grain.toFixed(2)}, the largest step of its light ${step.toFixed(2)} times (so far off, how much two neighbours differ / its light / cells): ${told.join('; ')}`);
   }
   if (c === '8') {
     const T = stand('middle', small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now'); T.N.band = T.N.pass = T.N.colour = false;
