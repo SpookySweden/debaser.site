@@ -18,6 +18,7 @@ import { drawGrainsIn, foldsMade, hazeNow, hazeReady, readyFolds } from './posts
 import { ARMS } from './arms';
 import { SUNS, type ArmsLook } from './arms-seam';
 import { cloudsOf, cloudsReady, drawClouds } from './arms-clouds';
+import { sunsIn, sunsReady } from './arms-suns';
 import { GLOW, type Glow } from '../cyclical/glow';
 import { dotsOf, drawDots, leftInks, lightOf, newSown, sow, sownBetween, sunInks, type Dots, type Sown } from './hearth-dots';
 import type { Portrait, PortraitGrains } from './portrait';
@@ -630,6 +631,8 @@ function drawArms(pixels: Uint32Array, w: number, h: number, camera: Camera, uni
   SUNS.in(pixels, w, h, camera, unit, sunsLook(look, map, ask), share);
   return true;
 }
+// (The two lanes joined: who draws the suns, and who makes them ahead.)
+Object.assign(SUNS, { in: sunsIn, ready: sunsReady });
 /** What the suns are told of a galaxy. */
 const sunsLook = (look: Look, map: Float32Array, ask: HearthAsk): ArmsLook => ({ seed: look.seed, map, gas: fiftieth(ask.gas), young: fiftieth(ask.young), ground: ask.ground, dye: (name) => dye(ask.palette, name as Parameters<typeof dye>[1]) });
 /** A birth's rose, as HEARTH has it over the arms. */

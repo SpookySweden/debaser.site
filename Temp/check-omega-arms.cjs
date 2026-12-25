@@ -6,6 +6,7 @@
  *   4 what is painted on a cloud is painted on the cloud: seen from ten places, worked back into the galaxy, it is one picture
  *   5 with the eye still not a flash; on the slow way, ten rolls, no more than a tenth over the dear truth's own count (every dot asked 4 x 4 times; `--truth 8`): three galaxies
  *   6 what is left for the suns: nothing hidden where there is no cloud, and behind one no more light than comes through
+ *   7 the page's own way in: told `?arms=1` as the page tells it, and by no tool's hand, the suns are drawn, there from the first picture of the way down; told `?arms=0`, none
  *   (the times: Temp/arms/browser.cjs, in a real browser)
  * Run: node Temp/check-omega-arms.cjs [--only 1,3]        node Temp/check-omega-arms.cjs --plants (each planted fault must be caught; the ones in the kernel want clang, as GitHub's Linux has it)
  */
@@ -21,7 +22,10 @@ const PLANTS = {
   black: ['C', 'least = c->lit ? 0.6f : 0.22f;', 'least = 1;', '3'],
   swims: ['C', 't = MAX(t, zero);', 't = MAX(tm, zero);', '4'],
   drifts: ['C', 'c->s[0] = q[8];', 'c->s[0] = q[8] + P[0] * 6;', '5'],
-  veiled: [CLOUDS, '    seam.veil.set(veil);', '    seam.veil.fill(1);', '6'],
+  veiled: [CLOUDS, 'Object.assign(seam, { w, h, veil, veilFar: far });', 'Object.assign(seam, { w, h, veil: new Float32Array(w * h).fill(1), veilFar: far });', '6'],
+  nobody: ['starfieldplus/hearth-live.ts', 'Object.assign(SUNS, { in: sunsIn, ready: sunsReady });', '', '7'],
+  unheard: ['cyclical/dive.ts', '    ARMS.on = POSTS.on = action === ARMS_ON;', '    void ARMS;', '7'],
+  late: ['starfieldplus/hearth-live.ts', '&& SUNS.ready?.(sunsLook(look, map, ask)) === false) return NO_WAY;', '&& false) return NO_WAY;', '7'],
 };
 const only = opt('--only', null)?.split(','), plant = opt('--plant', null);
 /** The kernel built anew out of a changed source, as a plant in the file that holds it. */
@@ -56,7 +60,7 @@ const test = {
     const [a, b] = [film(base, []), film(ROOT, planted())]; performance.now = own; const n = a.findIndex((x, k) => x !== b[k]); assert.equal(n, -1, `picture ${n} of ${a.length} is not the one ${base} draws`); return `${a.length} pictures, dot for dot`;
   },
   2() {
-    const { C, k, folds, ways, camOf } = kernelOf(), K = ways('young', 0), all = C.cloudsOf(K.seed & 0xffff, K.map, 1, 1), n = 384 * 216, one = (q) => { C.cloudsOnly(k, 384, 216, camOf(K.slow[q]), K.unit, all, folds, 1); return hash(new Float32Array(k.memory.buffer, k.at(4), n)) + hash(new Float32Array(k.memory.buffer, k.at(6), n)); };
+    const { C, k, folds, ways, camOf } = kernelOf(), K = ways('young', 0), all = C.cloudsOf(K.seed & 0xffff, K.map, 1, 1), n = 384 * 216, one = (q) => { C.cloudsOnly(k, 384, 216, camOf(K.slow[q]), K.unit, all, folds, 1); k.whole(384, 216); return hash(new Float32Array(k.memory.buffer, k.at(4), n)) + hash(new Float32Array(k.memory.buffer, k.at(6), n)); };
     const there = [40, 150, 230, 330, 420].map(one); one(900); const back = [420, 330, 230, 150, 40].map(one).reverse(); assert.deepEqual(back, there, 'the same place gives another picture the second time');
     // (And in the engine itself: the rolls out are the rolls in.)
     const me = whole('young', 0), hour = me.now, own = me.step; /* (The hour stands still: in the minute and a half of these rolls a galaxy ages by a sixth, and truly has other clouds.) */ me.step = () => { me.now = hour; own(); }; const S = me.L('starfieldplus/arms-seam.ts').seam, seen = []; const keep = () => { for (let j = 0; j < 90; j += 1) me.step(); me.draw(); const c = me.cam(); return { at: [c.x, c.y, c.z].map((v) => v / me.R), veil: S.veil.slice() }; }; for (let r = 0; r < 24; r += 1) { aimAt(me); seen.push(keep()); me.roll('wheel-in'); } let worst = 0, off = 0, many = 0; me.env.pointer = { x: 192, y: 108, down: false };
@@ -84,6 +88,14 @@ const test = {
     const { C, k, folds, ways, camOf, L } = kernelOf(), K = ways('young', 0), all = C.cloudsOf(K.seed & 0xffff, K.map, 1, 1), M = L('starfieldplus/arms-seam.ts'); let hid = 0, clear = 0; for (const [q, w, h] of [[150, 384, 216], [230, 384, 216], [230, 478, 259], [330, 600, 323]]) { const cam = camOf(K.slow[q], w / 384), px = new Uint32Array(w * h).fill(0xffc8c8c8); const drawn = C.drawClouds(px, w, h, cam, K.unit, all, folds, { rose: [0, 0, 0], blue: [0, 0, 0] }, 1, 0xff000000); assert.ok(drawn); const S = M.seam; assert.equal(S.veil.length, w * h);
       for (let i = 0; i < w * h; i += 1) { const seen = (px[i] & 255) / 200; assert.ok(Math.abs(seen - S.veil[i]) < 0.012, `dot ${i} of ${w} x ${h}: ${seen.toFixed(3)} of the light comes through, the suns are told ${S.veil[i].toFixed(3)}`); if (S.veil[i] < 0.5) { hid += 1; assert.ok(S.veilFar[i] > 0 && S.veilFar[i] < 3); assert.equal(M.through(S, i, S.veilFar[i] * 0.9), 1); assert.ok(Math.abs(M.through(S, i, S.veilFar[i] * 1.1) - S.veil[i]) < 1e-6); } else if (S.veil[i] === 1) { clear += 1; assert.equal(M.through(S, i, 9), 1); } } } assert.ok(hid > 5000 && clear > 5000); return `four pictures in three windows: ${hid} dots behind a cloud, ${clear} clear`;
   },
+  7() {
+    const { side, dotOf, into } = require('./hearth/kit.cjs'), me = side(ROOT, { hearth: true, f: 0.3, plants: planted() }), A = me.L(ARMSF), P = me.L(POSTS), M = me.L('starfieldplus/arms-suns.ts'), S = me.L('starfieldplus/arms-seam.ts'), H = me.L('starfieldplus/hearth-live.ts'); assert.deepEqual([A.ARMS.on, P.POSTS.on], [false, false]);
+    assert.equal(A.armsAsked('?a=2&arms=1'), true); assert.equal(A.armsAsked('?arms=0'), false); assert.equal(A.armsAsked('?harms=1'), null); me.act(A.ARMS_ON); assert.deepEqual([A.ARMS.on, P.POSTS.on], [true, true], 'the sky does not hear it');
+    const g = into(me, dotOf(me, 'spiral', 0)), W = me.L('starfieldplus/whereabouts.ts'), seen = []; void H; const own = S.SUNS.in; assert.ok(own, 'nobody draws the suns'); S.SUNS.in = (px, w, h, c, u, look, share) => { const was = px.slice(); own(px, w, h, c, u, look, share); let n = 0; for (let i = 0; i < px.length; i += 1) if (px[i] !== was[i]) n += 1; seen.push([share, n]); };
+    for (let k = 0; k < 12 && Math.hypot(...['x', 'y', 'z'].map((v) => W.galaxyCameraOf(g)[v])) / g.portrait.radius < 2.5; k += 1) { me.act('wheel-out'); for (let j = 0; j < 26; j += 1) { me.step(); me.draw(); } } for (let k = 0; k < 90; k += 1) { me.step(); me.draw(); } seen.length = 0; me.env.pointer = { x: 170, y: 130, down: false };
+    for (let k = 0; k < 14; k += 1) { me.act('wheel-in'); for (let j = 0; j < 26; j += 1) { me.step(); me.draw(); } } const first = seen.findIndex(([s]) => s > 0.2), whole = seen.filter(([s]) => s > 0.9); assert.ok(whole.length > 20, 'the suns are never asked for'); assert.ok(seen[first][1] > 10, `${seen[first][1]} dots of suns in the first picture that has a fifth of the way down`); assert.ok(Math.min(...whole.map((v) => v[1])) > 1500, 'among the arms some picture has hardly a sun');
+    me.act(A.ARMS_OFF); seen.length = 0; for (let k = 0; k < 5; k += 1) { me.step(); me.draw(); } assert.equal(seen.length, 0); return `${seen.length} asked when off; from the first picture on, ${whole.length} pictures with ${Math.min(...whole.map((v) => v[1]))} dots of suns at the least`;
+  },
 };
 const CORES = Math.max(1, Math.min(4, os.cpus().length)), only5 = [['young', 0], ['young', 1], ['grown', 0]];
 const child = (args) => new Promise((done) => { const p = spawn(process.execPath, [__filename, ...args], { cwd: ROOT }); let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d)); p.on('close', (code) => done({ code, out })); });
@@ -92,6 +104,6 @@ async function pool(list, many, work) { const q = [...list]; await Promise.all(A
   if (argv.includes('--count')) { const { flash, leap } = require('./arms/count.cjs').run({ ...JSON.parse(opt('--count')), plants: planted() }); console.log(`COUNTED ${flash} ${leap}`); return; }
   if (argv.includes('--one')) { const n = opt('--one'); try { console.log(`ok   ${n}  ${await test[n]()}`); } catch (e) { console.log(`FAIL ${n}  ${e.message.split('\n')[0]}`); process.exit(1); } return; }
   const cores = CORES, extra = ['--base', '--truth'].flatMap((n) => (opt(n, null) ? [n, opt(n)] : [])); let bad = 0; require('./arms/kit.cjs');
-  if (argv.includes('--plants')) { await pool(Object.entries(PLANTS).filter(([, p]) => !only || only.includes(p[3])), cores, async ([name, p]) => { const r = await child(['--one', p[3], '--plant', name, ...extra]), caught = r.code === 1 && /^FAIL/m.test(r.out); if (!caught) bad += 1; console.log(`${caught ? 'caught' : 'MISSED'} ${name}: ${r.out.trim().split('\n').pop().slice(0, 220)}`); }); console.log(bad ? `${bad} planted faults missed` : 'every planted fault is caught'); process.exit(bad ? 1 : 0); }
+  if (argv.includes('--plants')) { await pool(Object.entries(PLANTS).filter(([, p]) => !only || only.includes(p[3])), cores, async ([name, p]) => { const r = await child(['--one', p[3], '--plant', name, ...extra]), caught = r.code === 1 && /^FAIL/m.test(r.out) && !/plant's line|planted line/.test(r.out); if (!caught) bad += 1; console.log(`${caught ? 'caught' : 'MISSED'} ${name}: ${r.out.trim().split('\n').pop().slice(0, 220)}`); }); console.log(bad ? `${bad} planted faults missed` : 'every planted fault is caught'); process.exit(bad ? 1 : 0); }
   /* (The fifth fills every core by itself.) */ const asked = only ?? Object.keys(test); for (const some of [asked.filter((n) => n !== '5'), asked.filter((n) => n === '5')]) await pool(some, cores, async (n) => { const r = await child(['--one', n, ...extra]); if (r.code !== 0) bad += 1; console.log(r.out.trim()); }); console.log(bad ? `${bad} FAILED` : 'all good'); process.exit(bad ? 1 : 0);
 })();

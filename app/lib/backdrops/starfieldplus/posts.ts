@@ -12,7 +12,9 @@ import type { Vec } from './universe';
 export const POSTS = { on: false as boolean };
 
 /** POST 1, a galaxy from outside: how far off its middle one stands there, in its radii: some 150,000 light-years of a galaxy 100,000 wide are in the picture, all of its disc. And how far to either side of it is still the post's (two rolls). */
-export const POST = { at: 1.62, round: 2.3, rolls: 2, step: 1.25 };
+export const POST = { at: 1.62, round: 2.3, rolls: 2.5, step: 1.25 };
+/** THE GALAXY'S MAP's own one switch (docs/lanes/galaxy-map/BRIEF.md): that lane's, as is `POST`. `?galaxymap=1` turns it on for one tab (`PostNames.tsx`). */
+export const GALAXY_MAP = { on: false as boolean };
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 const ease = (t: number): number => t * t * (3 - 2 * t);
