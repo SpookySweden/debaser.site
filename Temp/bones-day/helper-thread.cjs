@@ -1,0 +1,4 @@
+// One of the land's helpers in a real thread, as grown/land.worker.ts has it: the site's own `makeLandHelper`, its switches read from the files (never told by whoever starts it). BONES_OFF=1: a helper that missed the day (the planted fault).
+const { parentPort } = require('node:worker_threads'), path = require('node:path'), X = require('../world-ladder/lib.cjs');
+const L = X.open({ deep: true }, 'rain,seas'), of = (n) => L.get(path.join(L.bench.TERRAIN, 'grown', `${n}.ts`)); if (process.env.BONES_OFF) { of('bones-switch').GROWN.bones = false; of('pile-switch').GROWN.pile = false; of('peaks-switch').GROWN.borne = false; }
+const handle = of('helper').makeLandHelper((m, give) => parentPort.postMessage(m, give), (run) => setImmediate(run)); parentPort.on('message', handle); parentPort.postMessage({ type: 'up', on: [of('bones-switch').GROWN.bones, of('pile-switch').GROWN.pile, of('peaks-switch').GROWN.borne] });
