@@ -4,6 +4,7 @@ import { WIDTH } from './cosmology';
 import { ease, STILL_FROM } from './cycle';
 import { BY_HOLE, fallen, MASS, massDate, massEdge, massFar, massSide, shellAt } from './drawing-in';
 import { massMiddle } from './drawing-out';
+import { dustBy } from './mass-dust';
 import { tiltOfHole } from './hole-look';
 import { ONE_HOLE, soft as softly, type Hole } from './one-hole';
 import { addBehind, behindsOf, bendRound, bodiesOf, bodyAt, drawBodies, fallingAt, farOf, isBehind, layBehinds, shownNow, type Behinds, type Body, type Great, type HolesAsk, type Shown } from './one-hole-map';
@@ -146,7 +147,13 @@ function dustOf(cycle: Cycle, rails: RailState, now: Now, w: number, h: number, 
   const { sum } = dust;
   if (dust.part === 0) sum.fill(0);
   const { gooX, gooY, gooIn } = rails;
-  for (let i = dust.part; i < goo.n; i += dust.parts) {
+  const { gooBy } = cycle;
+  const counted = dustBy({
+    n: goo.n, part: dust.part, parts: dust.parts, rows, right: now.side === 1, w, h, x: gooX, y: gooY, falls,
+    no: (into) => { for (let i = 0; i < goo.n; i += 1) into[i] = gooIn[i] === 1 && gooBy[i] === BY_HOLE ? 1 : 0; },
+    num: [now.s, now.at, now.down, now.shell, now.edge, now.wide, H, W, MASS.far - 0.5, COPIES.from, MASS.end, THINS, perStep, COPIES.up, COPIES.down],
+  }, sum);
+  if (!counted) for (let i = dust.part; i < goo.n; i += dust.parts) {
     if (gooIn[i] === 1 && cycle.gooBy[i] === BY_HOLE) continue;
     const far = massFar(now.side, gooX[i]);
     for (let row = -rows; row <= rows; row += 1) {
@@ -490,7 +497,7 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
   const [darks, marks]: [Dark[], Mark[]] = [[], []];
   const real = (x: number): number => (side === 1 ? x : w - x);
   const held = (body: Body, place: { x: number; y: number }, r: number): ReturnType<NonNullable<HolesAsk['edge']>> => {
-    if (!(edge > 0.2)) return { ...place, r, near: 0, pull: undefined, shown: 1 };
+    if (!(edge > 0.2)) return { ...place, r, near: 0, pull: undefined, still: true, shown: 1 };
     const X = farOf(cycle, body, f);
     const since = (t - massDate(X)) / minute;
     // Where it is against the edge, in its own half widths, and nothing else, says how far in it is: so it never leaps to it. (Once they touch it goes in
@@ -510,7 +517,8 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
     // (And of what falls to a hole farther off, nothing is seen in the dark either.)
     const pull: Hole['pull'] = (dot) => {
       const e = real(dot.x) - ex;
-      if (drawn <= 0 && e > 4 * r) return 1;
+      // (Too far from the edge to be moved: only what fell into the dark is gone. `still` says so.)
+      if (drawn <= 0) return e > 4 * r || e + ex - (line.length === h ? line[Math.min(h - 1, Math.max(0, Math.floor(dot.y)))] : ex) > 0 ? 1 : 0;
       const g = drawn * softly((middle * r + 2.6 * r - e) / (5.2 * r));
       const drew = e - g * Math.max(0, e) * 0.62;
       dot.x = real(ex + drew);
@@ -519,7 +527,7 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
       const over = drew + ex - (line.length === h ? line[row] : ex);
       return (1 - drawn + drawn * softly(over / (1.1 * r))) * gone * (over > 0 ? 1 : 0);
     };
-    return { x: real(x), y, r, near, pull, shown: 1 };
+    return { x: real(x), y, r, near, pull, still: drawn <= 0, shown: 1 };
   };
   const ask: HolesAsk = { ...given, near: false, w, h, f, s, flat: GREAT, ws: 0, hs: 0, cell: (x, y) => ({ x: real(x * s + at), y: y * s + down }), edge: held };
   const shown = shownNow(cycle, ask);

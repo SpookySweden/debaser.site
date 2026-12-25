@@ -820,11 +820,12 @@ function holesAsk(state: CyclicalState, view: View, low: View, w: number, h: num
   const size = low.s / (low.k / lensOf(state));
   const traits = view.z >= ZOOM.smudgeFrom ? traitsOf(cycle) : NO_TRAITS;
   const dwarfs = DWARFS.on ? dwarfsOf(cycle) : null;
+  const flags = MEET.on ? (pairsAt(state)?.flags ?? null) : null;
   return {
     w, h, f: rails.f, minutes: state.minutes, ground: state.ground === 0 ? pixel(0, 0, 0) : state.ground, s: low.s, flat: null,
     cell: (x, y) => ({ x: x * low.s - low.ox, y: y * low.s - low.oy }),
     disc: (mass, grown) => discOf(mass, size, h) * grown, grown: (k) => grownOf(cycle, rails.f, k),
-    ink: (i) => inkOf(state, i, null, 0, dwarfs), size: (i) => (traits.length > i ? smudgeRadius(view.z, traits[i]) * longOf(view.z) * 0.7 : 0.6), one: (i) => MEET.on && oneWith(state, i) !== i,
+    ink: (i) => inkOf(state, i, null, 0, dwarfs), size: (i) => (traits.length > i ? smudgeRadius(view.z, traits[i]) * longOf(view.z) * 0.7 : 0.6), one: (i) => flags !== null && flags[i] !== 0 && oneWith(state, i) !== i,
     ws: low.free ? low.ws : 0, hs: low.free ? low.hs : 0, near: view.z >= ZOOM.smudgeFrom,
   };
 }
@@ -2476,13 +2477,19 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (holes !== null) {
     atHoles = fallingAt(cycle, rails.f);
     for (const { i } of giving) atHoles[i] = 0;
-    if (bents !== null) for (let i = 0; i < cycle.matter.n; i += 1) {
-      if (atHoles[i] === 1 || rails.matterIn[i] === 1 || (MEET.on && oneWith(state, i) !== i)) continue;
-      let [x, y] = [rails.matterX[i] * view.s - view.ox, rails.matterY[i] * view.s - view.oy];
-      if (view.free) [x, y] = [fold(x, view.ws), fold(y, view.hs)];
-      if (!(x >= 0 && x < w && y >= 0 && y < h) || !isBehind(bents, x, y) || (pairsAt(state)?.flags[i] ?? 0) !== 0) continue;
-      atHoles[i] = 1;
-      addBehind(bents, x, y, holes.ink(i));
+    if (bents !== null) {
+      const { matterX, matterY, matterIn } = rails;
+      const { s, ox, oy, free, ws, hs } = view;
+      const flags = pairsAt(state)?.flags ?? null;
+      for (let i = 0; i < cycle.matter.n; i += 1) {
+        let x = matterX[i] * s - ox;
+        let y = matterY[i] * s - oy;
+        if (free) [x, y] = [fold(x, ws), fold(y, hs)];
+        // (One in a meeting, or one with another, is drawn with that.)
+        if (!(x >= 0 && x < w && y >= 0 && y < h) || !isBehind(bents, x, y) || atHoles[i] === 1 || matterIn[i] === 1 || (flags !== null && flags[i] !== 0)) continue;
+        atHoles[i] = 1;
+        addBehind(bents, x, y, holes.ink(i));
+      }
     }
   }
   try {
