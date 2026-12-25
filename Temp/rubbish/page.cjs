@@ -164,8 +164,18 @@ function samplesOf(events, pid, tid) {
   }
   return out.sort((a, b) => a[0] - b[0]);
 }
+/** Who works while the sky's thread wants to: ms of its own clock each other thread spent in these stretches, by its name (a thread's outermost pieces of work only). */
+function others(events, sky, stretches) {
+  const names = new Map(events.filter((e) => e.name === 'thread_name').map((e) => [`${e.pid}/${e.tid}`, e.args.name])), procs = new Map(events.filter((e) => e.name === 'process_name').map((e) => [e.pid, e.args.name])), by = new Map(), ends = new Map();
+  for (const e of events.filter((q) => q.ph === 'X' && q.dur > 0).sort((a, b) => a.ts - b.ts || b.dur - a.dur)) {
+    const k = `${e.pid}/${e.tid}`; if (k === sky || e.ts < (ends.get(k) ?? 0)) continue; ends.set(k, e.ts + e.dur);
+    const share = (e.tdur ?? e.dur) / e.dur; let much = 0; for (const [a, b] of stretches) { if (b <= e.ts) continue; if (a >= e.ts + e.dur) break; much += Math.min(b, e.ts + e.dur) - Math.max(a, e.ts); }
+    if (much > 0) { const n = `${procs.get(e.pid) ?? '?'}: ${(names.get(k) ?? '?').replace(/\d+$/, '')}`; by.set(n, (by.get(n) ?? 0) + (much * share) / 1000); }
+  }
+  return [...by].sort((a, b) => b[1] - a[1]);
+}
 async function why() {
-  const causes = new Map(), all = { n: 0, long: 0, gc: 0, wait: 0, ms: 0 };
+  const causes = new Map(), hard = new Map(), all = { n: 0, long: 0, gc: 0, wait: 0, ms: 0 };
   for (let round = 0; round < Number(opt.rounds ?? 3); round += 1) for (const [name, [way, act]] of Object.entries(STAGES)) {
     if (opt.only && !name.includes(opt.only)) continue;
     const browser = await launch();
@@ -186,7 +196,11 @@ async function why() {
       const waits = long.filter((q) => q.own !== null).map((q) => q.ms - q.own);
       Object.assign(all, { n: all.n + pics.length, long: all.long + long.length, gc: all.gc + long.reduce((s, q) => s + q.gc, 0), wait: all.wait + waits.reduce((a, b) => a + b, 0), ms: all.ms + long.reduce((s, q) => s + q.ms, 0), jit: (all.jit ?? 0) + long.reduce((s, q) => s + q.jit, 0) });
       console.log(`  ${pics.length} pictures, middle ${mid(pics.map((q) => q.ms)).toFixed(1)} ms; over ${LONG}: ${long.length}, ${mean(long, (q) => q.ms).toFixed(1)} ms each, of it waiting for a processor ${waits.length ? (waits.reduce((a, b) => a + b, 0) / waits.length).toFixed(1) : '?'}, clearing ${mean(long, (q) => q.gc).toFixed(1)}, getting code ready ${mean(long, (q) => q.jit).toFixed(1)}; samples ${samples.length}`);
+      const worked = pics.filter((q) => q.own !== null && q.own > LONG), restless = short.filter((q) => q.own !== null);
+      Object.assign(all, { worked: (all.worked ?? 0) + worked.length, shortMs: (all.shortMs ?? 0) + restless.reduce((s, q) => s + q.ms, 0), shortWait: (all.shortWait ?? 0) + restless.reduce((s, q) => s + q.ms - q.own, 0) });
+      console.log(`  by their own work over ${LONG} ms: ${worked.length}; the others wait ${((100 * restless.reduce((s, q) => s + q.ms - q.own, 0)) / Math.max(1, restless.reduce((s, q) => s + q.ms, 0))).toFixed(0)}% of their time`);
       if (long.length === 0) continue;
+      const span = long.reduce((s, q) => s + q.ms, 0); console.log(`  who else works in the long ones (processors, on average): the sky itself ${(long.reduce((s, q) => s + (q.own ?? q.ms), 0) / span).toFixed(2)}, ${others(events, sky.k, long.map((q) => [q.from, q.to])).slice(0, 8).map(([n, ms]) => `${n} ${(ms / span).toFixed(2)}`).join(', ')}`);
       // What the long ones have more of, by the time a function and all it calls take (ms a picture).
       const per = (q, one) => ((q.of.get(one) ?? 0) / q.n) * q.ms, names = new Set(long.flatMap((q) => [...q.of.keys()]));
       const more = [...names].map((one) => [one, mean(long, (q) => per(q, one)), mean(short, (q) => per(q, one))]).sort((a, b) => b[1] - b[2] - (a[1] - a[2]));
@@ -200,11 +214,12 @@ async function why() {
         const next = new Map(); for (const w of ways) next.set(w[depth] ?? '(itself)', (next.get(w[depth] ?? '(itself)') ?? 0) + 1);
         q.cause = cause; q.trail = trail.slice(-3).join(' > '); q.next = [...next].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([one, n]) => `${one} ${Math.round((100 * n) / q.n)}%`).join(', ');
         const key = `${name} | ${cause}`, c = causes.get(key) ?? { n: 0, ms: 0, most: 0, gc: 0, wait: 0, next: q.next }; c.n += 1; c.ms += q.ms; if (q.ms > c.most) { c.most = q.ms; c.next = q.next; } c.gc += q.gc; c.wait += q.own === null ? 0 : q.ms - q.own; causes.set(key, c);
+        if (q.own !== null && q.own > LONG) { const h = hard.get(key) ?? { n: 0, own: 0, most: 0, jit: 0, next: q.next }; h.n += 1; h.own += q.own; h.jit += q.jit; if (q.own > h.most) { h.most = q.own; h.next = `${q.trail} [${q.next}]`; } hard.set(key, h); }
       }
       for (const q of [...long].sort((a, b) => b.ms - a.ms).slice(0, 5)) console.log(`  ${q.ms.toFixed(0)} ms (waiting ${q.own === null ? '?' : (q.ms - q.own).toFixed(0)}, clearing ${q.gc.toFixed(1)}, code ${q.jit.toFixed(1)}): ${q.trail} [${q.next}]`);
     } catch (e) { console.log(`\n== ${name}, round ${round + 1}: RED ${String(e.stack).slice(0, 500)}`); process.exitCode = 1; } finally { await browser.close(); }
   }
-  console.log(`\nALL: ${all.n} pictures, over ${LONG} ms ${all.long}; of their time clearing ${((100 * all.gc) / Math.max(1, all.ms)).toFixed(1)}%, waiting for a processor ${((100 * all.wait) / Math.max(1, all.ms)).toFixed(1)}%, getting code ready ${((100 * (all.jit ?? 0)) / Math.max(1, all.ms)).toFixed(1)}%\nCAUSES (the last function that holds half the picture; how often, ms in the middle, the longest, waiting, clearing; what it does then)`);
+  console.log(`\nALL: ${all.n} pictures, over ${LONG} ms ${all.long}; of their time clearing ${((100 * all.gc) / Math.max(1, all.ms)).toFixed(1)}%, waiting for a processor ${((100 * all.wait) / Math.max(1, all.ms)).toFixed(1)}%, getting code ready ${((100 * (all.jit ?? 0)) / Math.max(1, all.ms)).toFixed(1)}%; the other pictures wait ${((100 * all.shortWait) / Math.max(1, all.shortMs)).toFixed(1)}% of theirs; over ${LONG} ms by their own work ${all.worked}\nBY THEIR OWN WORK (how often, ms of its own clock in the middle, the longest, of it getting code ready)\n${[...hard].sort((a, b) => b[1].own - a[1].own).slice(0, 25).map(([key, h]) => `${String(h.n).padStart(4)} x ${(h.own / h.n).toFixed(0).padStart(4)} ms, longest ${h.most.toFixed(0).padStart(4)}, code ${(h.jit / h.n).toFixed(0).padStart(3)}  ${key.split(' | ')[0].padEnd(20)} ${placed(key.split(' | ')[1])}  ${h.next}`).join('\n')}\nCAUSES (the last function that holds half the picture; how often, ms in the middle, the longest, waiting, clearing; what it does then)`);
   for (const [key, c] of [...causes].sort((a, b) => b[1].ms - a[1].ms).slice(0, 40)) console.log(`${String(c.n).padStart(4)} x ${(c.ms / c.n).toFixed(0).padStart(4)} ms, longest ${c.most.toFixed(0).padStart(4)}, waiting ${(c.wait / c.n).toFixed(0).padStart(3)}, clearing ${(c.gc / c.n).toFixed(1).padStart(4)}  ${key.split(' | ')[0].padEnd(20)} ${placed(key.split(' | ')[1])}  [${c.next}]`);
 }
 
