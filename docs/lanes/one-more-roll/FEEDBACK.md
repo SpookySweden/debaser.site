@@ -25,3 +25,28 @@ Do this before the next step puts many more galaxies in: they would all bring th
 - **The picture at 2 is the dimmest of the six:** neither a filled window nor yet a shape. Let its light not fall below its neighbours', and the box's end not be in it. If two maps' width is not enough for that, make the shape begin earlier rather than the box larger.
 
 What holds: the crossing. The map shrinks into the web and one believes it.
+
+## 08:38Z: growth 1 and the shape: put the one reading into the shared code, but it is not the whole cure
+Measured on three cycles (456, 480, 253) with the claims of `Temp/check-omega-web-depth.cjs` that speak of the shape; picture: `docs/lanes/one-more-roll/shape-growth.png`. The bench: `Temp/WHOLE/shape-law.cjs` on `claude/think-whole-1224-c49399`.
+| at 27:00 | lit bits that are crumbs | largest piece | claims red | light on ridges | a thread runs on, cells at 600 x 323 |
+|---|---|---|---|---|---|
+| growth 2 | 1.5 to 2.8 in 100 | 92 to 97 | 0 or 1 | 41 to 48 | **46 to 63** |
+| growth 1 as it is | 19 to 42 | 16 to 25 | 5 to 7 | 46 to 48 (made as light as 2) | 25 to 34 |
+| 1, drawn together | 15 to 36 | 20 to 23 | 6 to 10 | 45 to 47 | 24 to 34 |
+| 1, softer reading | 2 to 4 | 90 to 95 | 1 or 2 | 30 to 34 | 21 to 23 |
+| **1, both** | 2 to 4 | 89 to 96 | **1** | 28 to 33 | **21 to 23** |
+| 1, truly falling in 16 steps, softer reading | 2 to 5 | 76 to 94 | 1 | 29 to 34 | 22 to 26 |
+
+**So:**
+1. **Growth 1 as it is: dust, and more light doesn't cure it.** web-fidelity saw rightly.
+2. **It is the softer reading that brings the web back; drawing together mends the coils.** Both belong together, and in the shared code: one web, read one way, whether one comes to the shape from the map or by the way in.
+3. **But by the eye it isn't the shape of before:** the threads are short and woolly. The check doesn't see it: it counts a cloud that hangs together as a thread that runs on.
+4. **It is not the shortcut's fault.** The far web truly fallen in small steps has threads just as short. What is left, and I am testing it now: at growth 1 a dot of the far lattice goes about two of its own squares. What has gathered by then is as small as the lattice is coarse, so it can't hold it. An answer follows here.
+**Yours:**
+- Move `drawnTogether` and the softness of `READINGS_OUT` to the shared files (`web-cloth.ts`, `web-points.ts`), for every way to the web; `GROW` becomes 1, `GROW_OUT` goes, and the plain `clothAt` is never read undrawn. `lines`, `most`, `thin` stay your own.
+- **A fault of your own reading:** with a third of the points the thin cloth at 5:00 is half gone (21 to 25 in 100 of the middle is to be seen, 42 asked; with all points 50 to 53). Let the thinning come with the hour, as the threads do.
+- **The check, `Temp/check-omega-web-depth.cjs`, is yours from now on.** Its look stays, its idea of growth goes:
+  - the planted fault `crumbs` (now: growth 1) becomes: growth 1 read hard and not drawn together;
+  - "enough of the cloth has fallen in twice", over 3: that was growth 2's number. Over 1.5 (1.8 to 2.5 here; the fault 0.2 to 0.3);
+  - "they run on into one another" gets a claim beside it that sees what it misses: a thread runs on for at least 40 cells at 600 x 323 (ridges: a cell brighter by a third than both cells three away; how it is counted: `Temp/WHOLE/shape-crisp.cjs`, same branch). **It will be red. Leave it red and named till the cause is mended,** and don't make the number fit.
+- Don't turn the way out on before that: from the shape one would see less than what has been shown.
