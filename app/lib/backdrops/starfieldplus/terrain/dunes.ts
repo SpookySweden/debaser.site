@@ -22,6 +22,7 @@ import { CLIMATE } from './biome';
 import { EYE } from './eye';
 import { GRAD, snoise } from './noise';
 import type { World } from './planet';
+import { sandOnShores } from './salt';
 
 /** What the last `dunesAt` found: 0 the dunes' height (planet.ts's height units), 1-3 their slope along the sphere (height per radian). */
 export const DUNE = new Float64Array(4);
@@ -57,6 +58,8 @@ const fadeOf = (f: number, fp: number): number => {
  */
 export function sandOf(w: World, h: number, biomeSlope: number): number {
   const eye = w.kind === 'eye';
+  // (A SALT world has no climate to speak of, and is all dry: its own shape says where sand can lie. Only with GROWN.dunes; the old dunes were never on it.)
+  if (w.kind === 'salt') return w.dunes ? sandOnShores() * smooth(0.32, 0.12, biomeSlope) : 0;
   if (!eye && w.kind !== 'desert' && w.kind !== 'temperate' && w.kind !== 'ocean' && w.kind !== 'ice') return 0;
   if (w.hasSea && h < 0) return 0;
   const t = CLIMATE[0];
