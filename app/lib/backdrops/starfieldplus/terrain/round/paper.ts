@@ -135,9 +135,9 @@ int inkOf(ivec2 s) { return int(texelFetch(uKind, clamp(s + ${EDGE}, 0, ${SIDE -
 void main() {
   ivec2 s = ivec2(gl_FragCoord.xy) - 1; int ink = inkOf(s); bool sea = wet(ink);
   /* (How the ground leans all round, the nearest counting most; under the sea the land goes on level.) */
-  float all = 0.0, da = 0.0, db = 0.0, coast = 1e9;
-  for (int b = -3; b <= 3; b += 1) for (int a = -3; a <= 3; a += 1) { float z = max(0.0, at(s + ivec2(a, b))), w = exp(-float(a * a + b * b) / ${(2 * BROAD * BROAD).toFixed(3)}); all += w; da += w * z * float(a); db += w * z * float(b); if (wet(inkOf(s + ivec2(a, b))) != sea) coast = min(coast, length(vec2(a, b))); }
-  da /= all * ${(BROAD * BROAD).toFixed(3)} * uStep; db /= all * ${(BROAD * BROAD).toFixed(3)} * uStep;
+  bool near = uStep < 1000.0; /* (THE COUNTRY: read some six cells to each side, and divided by what was truly weighed; the map's, cut off at three samples, is a quarter gentler than the land, and its lights were settled so.) */ float all = 0.0, far2 = 0.0, da = 0.0, db = 0.0, coast = 1e9;
+  for (int b = -3; b <= 3; b += 1) for (int a = -3; a <= 3; a += 1) { float z = max(0.0, at(s + ivec2(a, b))), w = exp(-float(a * a + b * b) / (near ? ${(2 * 2.2 * 2.2).toFixed(3)} : ${(2 * BROAD * BROAD).toFixed(3)})); all += w; far2 += w * float(a * a); da += w * z * float(a); db += w * z * float(b); if (wet(inkOf(s + ivec2(a, b))) != sea) coast = min(coast, length(vec2(a, b))); }
+  { float by = (near ? far2 : all * ${(BROAD * BROAD).toFixed(3)}) * uStep; da /= by; db /= by; }
   vec2 g = leanOf(vec2(da, db), uAt.xy + vec2(s) * uAt.z);
   oC = vec4(float(ink) / 255.0, packedBroad(g, uStep < 1000.0 ? ${steepest(4)} : ${steepest(0)}), clamp(0.5 + (sea ? 1.0 : -1.0) * (min(coast, 4.0) - 0.5) * 0.125, 0.0, 1.0));
 }`;
