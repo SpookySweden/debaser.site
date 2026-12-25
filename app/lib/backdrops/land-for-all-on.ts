@@ -178,7 +178,9 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
     const c = t.c, h = Math.exp(c.lh), dt = Math.min(0.1, gone); SEEN.camera = c; c.floor = STAND / RADIUS;
     if (Number.isNaN(aimed)) { aimed = asked = c.lhAim; steered = true; going = false; held = null; }
     // ONE FALLS THERE by the wheel, until a hand has slid the land or a key has walked: the land goes by beneath one, never faster than a look can follow.
-    if (c.held !== null || t.turning || (going && held !== null && c.lhAim === aimed && apart(held.g, c.gAim) > 1e-9)) steered = going = false;
+    // (A roll more, asked for as low as one can be, changes the place alone; while one is still coming down there it is a roll. Once one stands there it is a step.)
+    const lands = c.lhAim <= Math.log(c.floor) + 1e-9 && (up > STAND * 1.005 || (held !== null && apart(held.g, c.g) * RADIUS > 0.5));
+    if (c.held !== null || t.turning || (going && held !== null && c.lhAim === aimed && !lands && apart(held.g, c.gAim) > 1e-9)) steered = going = false;
     // (A roll goes toward what the pointer is on, which moves the place too: on the way to the landing it doesn't.)
     if (going && held !== null) { c.gAim.set(held.g); c.tAim.set(held.t); }
     if (c.lhAim < aimed && steered) { going = true; t.sun = null; }
@@ -194,7 +196,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
     const under: Three = [c.g[0], c.g[1], c.g[2]], finest = Math.min(files?.finest(under) ?? 0, round?.closeReady !== true ? 7 : 8), land = finest >= 8 ? c.floor : (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS, least = Math.max(c.floor, land, going ? Math.min(1.2, OFF * left) : 0);
     asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least)); files?.waitsFor(asked < aimed ? under : null);
     c.idle = Math.min(c.idle, 1);
-    if (up < FOOT && c.held === null) { const d = [0, 1, 2].map((k) => c.gAim[k] - c.g[k]), far = Math.hypot(...d) * RADIUS, most = Math.max(1, up * 0.6); if (far > most) { for (let k = 0; k < 3; k += 1) c.gAim[k] = c.g[k] + (d[k] * most) / far; const l = Math.hypot(...c.gAim); for (let k = 0; k < 3; k += 1) c.gAim[k] /= l; if (going) held = placeOf(c); } }
+    if (up < FOOT && c.held === null && !lands) { const d = [0, 1, 2].map((k) => c.gAim[k] - c.g[k]), far = Math.hypot(...d) * RADIUS, most = Math.max(1, up * 0.6); if (far > most) { for (let k = 0; k < 3; k += 1) c.gAim[k] = c.g[k] + (d[k] * most) / far; const l = Math.hypot(...c.gAim); for (let k = 0; k < 3; k += 1) c.gAim[k] /= l; if (going) held = placeOf(c); } }
   };
 
   /* ---- The pace: pictures too slow, for three seconds. */
@@ -216,6 +218,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
       if (view.r < AFAR.point) stands.set(world, { stood: view, point: null });
       return view.r >= AFAR.point;
     },
+    bare(world) { return !dead && !!world && world === mine && share >= 1; },
     ink(world) {
       const its = world ? stands.get(world) : undefined; if (dead || sheet === null || !world || world !== mine || share < 1 || its === undefined) return null;
       if (its.point !== null) return its.point; const { stood } = its;
