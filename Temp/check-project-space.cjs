@@ -1,6 +1,6 @@
 /*
  * Members' projects (SPEC-new-projects.md), the rules and the mock store:
- *   npx tsc app/lib/project-space/types.ts app/lib/project-space/rules.ts app/lib/project-space/files.ts app/lib/project-space/mock-project-repository.ts app/lib/docs/rules.ts app/lib/profile/name-colours.ts app/lib/moderation/mock-moderation-repository.ts --outDir Temp/project-space-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
+ *   npx tsc app/lib/project-space/types.ts app/lib/project-space/rules.ts app/lib/project-space/order.ts app/lib/project-space/files.ts app/lib/project-space/mock-project-repository.ts app/lib/docs/rules.ts app/lib/profile/name-colours.ts app/lib/moderation/mock-moderation-repository.ts --outDir Temp/project-space-out --module commonjs --target es2020 --moduleResolution node --skipLibCheck --esModuleInterop --strict
  *   node Temp/check-project-space.cjs
  *
  *   1. every role against every action: see it, see a shelf, write on a shelf, change its settings, remove it;
@@ -11,7 +11,9 @@
  *   5. pictures: what may go up, who may file one, a row only with a picture from its own folder, and every file gone
  *      with its row, its cover or its project;
  *   6. people: added by the owner and managers, an editor on the ticked shelves only, nobody raising themself, anybody
- *      leaving, and nobody adding a person who blocked them.
+ *      leaving, and nobody adding a person who blocked them;
+ *   7. the board: the order by drag and by key, whom a card is for, who may move one, and two people moving
+ *      different cards both landing.
  *
  * The database's own rules (change A) are asked live when that lands.
  */
@@ -20,6 +22,7 @@ const assert = require('node:assert/strict');
 const rules = require('./project-space-out/project-space/rules.js');
 const { createMockProjectRepository, MOCK_FILES_KEY, MOCK_PROJECTS_KEY } = require('./project-space-out/project-space/mock-project-repository.js');
 const files = require('./project-space-out/project-space/files.js');
+const order = require('./project-space-out/project-space/order.js');
 const { NAME_COLOURS } = require('./project-space-out/profile/name-colours.js');
 
 const kept = new Map();
@@ -228,7 +231,80 @@ const person = (id, role, shelves = null) => ({ projectId: 'p', personId: id, pe
   await bee.removePerson(team.id, 'bee');
   assert.equal((await owner.listPeople(team.id)).people.length, 0);
 
-  console.log('ok check-project-space: every role against every action, addresses, what may be written, the mock store, pictures and people');
+  // 7. The board. First the order, by itself.
+  const card = (id, lane, position) => ({ id, lane, position });
+  const deck = [card('a', null, 1), card('b', 'todo', 2), card('c', 'todo', 3), card('d', 'done', 4)];
+  const column = (cards, lane) => order.inLane(cards, lane).map((one) => one.id).join('');
+  const put = (cards, id, lane, index) => order.applyMoves(cards, order.placeCard(cards, id, lane, index));
+  assert.equal(column(deck, 'todo'), 'abc', 'a card in no column is to do');
+  assert.equal(column(put(deck, 'c', 'todo', 0), 'todo'), 'cab');
+  assert.equal(column(put(deck, 'a', 'todo', 1), 'todo'), 'bac');
+  assert.equal(column(put(deck, 'a', 'todo', 9), 'todo'), 'bca');
+  assert.equal(column(put(deck, 'b', 'done', 0), 'done'), 'bd');
+  assert.deepEqual(order.placeCard(deck, 'b', 'todo', 1), [], 'where it is already, nothing is written');
+  assert.equal(order.placeCard(deck, 'c', 'todo', 1).length, 1, 'one move, one row');
+  // Halving between the same two again and again runs out of numbers: the column is numbered afresh and the order holds.
+  let tight = [card('a', 'todo', 1), card('b', 'todo', 2), card('c', 'todo', 3)];
+  let renumbered = false;
+  for (let n = 0; n < 200; n += 1) {
+    const want = [...column(tight, 'todo')];
+    want.splice(1, 0, want.pop());
+    const moves = order.placeCard(tight, want[1], 'todo', 1);
+    renumbered ||= moves.length > 1;
+    tight = order.applyMoves(tight, moves);
+    assert.equal(column(tight, 'todo'), want.join(''), `move ${n}`);
+  }
+  assert.ok(renumbered, 'and it did run out');
+  // The keys.
+  assert.equal(order.stepFrom(deck, 'a', 'up'), null);
+  assert.equal(order.stepFrom(deck, 'a', 'left'), null);
+  assert.equal(order.stepFrom(deck, 'c', 'down'), null);
+  assert.equal(order.stepFrom(deck, 'd', 'right'), null);
+  assert.deepEqual(order.stepFrom(deck, 'a', 'down'), { lane: 'todo', index: 1 });
+  assert.deepEqual(order.stepFrom(deck, 'c', 'up'), { lane: 'todo', index: 1 });
+  assert.deepEqual(order.stepFrom(deck, 'a', 'right'), { lane: 'doing', index: 0 });
+  assert.deepEqual(order.stepFrom(deck, 'd', 'left'), { lane: 'doing', index: 0 });
+
+  // Then the store.
+  kept.clear();
+  const wall = await owner.create({ ...input, visibility: 'public', shelves: ['notes', 'board', 'people'] });
+  const pin = (repository, title, more = {}) => repository.addItem(wall.id, 'board', { title, body: '', url: '', ...more });
+  const ink = await pin(owner, 'INK');
+  assert.deepEqual([ink.lane, ink.assignee], ['todo', null]);
+  await assert.rejects(pin(owner, 'x', { assignee: 'bee' }), /NOT ON THE PROJECT/);
+  await assert.rejects(pin(owner, ''), /TITLE/);
+  await assert.rejects(pin(owner, 'x', { lane: 'later' }), /PICK A COLUMN/);
+  await owner.addPerson(wall.id, { id: 'bee', name: 'BEE' }, { role: 'editor', credit: '', shelves: ['board'] });
+  await owner.addPerson(wall.id, { id: 'cee2', name: 'CEE' }, { role: 'editor', credit: '', shelves: ['notes'] });
+  const letter = await pin(owner, 'LETTER', { assignee: 'bee' });
+  assert.ok(letter.position > ink.position, 'a new card goes to the bottom');
+  // New words keep its column and whom it is for.
+  await owner.moveItem(letter.id, { lane: 'doing', position: 1 });
+  let edited = await owner.updateItem(letter.id, { title: 'LETTERS', body: 'a\r\nb', url: '' });
+  assert.deepEqual([edited.lane, edited.assignee, edited.title, edited.body], ['doing', 'bee', 'LETTERS', 'a\nb']);
+  await assert.rejects(owner.updateItem(letter.id, { title: 'L', body: '', url: '', assignee: 's' }), /NOT ON THE PROJECT/);
+  edited = await owner.updateItem(letter.id, { title: 'LETTERS', body: '', url: '', assignee: null });
+  assert.equal(edited.assignee, null);
+  await owner.updateItem(letter.id, { title: 'LETTERS', body: '', url: '', assignee: 'bee' });
+  // A visitor reads the columns and is told nobody's name on a card.
+  assert.deepEqual((await visitor.listItems(wall.id, 'board')).map((one) => [one.title, one.lane, one.assignee]), [['INK', 'todo', null], ['LETTERS', 'doing', null]]);
+  // Only who may write the board moves its cards.
+  const cee = createMockProjectRepository(who('cee2'));
+  for (const other of [stranger, visitor, cee]) await assert.rejects(other.moveItem(ink.id, { lane: 'done', position: 1 }));
+  await assert.rejects(owner.moveItem(ink.id, { lane: 'later', position: 1 }));
+  await assert.rejects(owner.moveItem(ink.id, { lane: 'done', position: Number.NaN }));
+  const scrap = await owner.addItem(wall.id, 'notes', { title: 'n', body: '', url: '', assignee: 'bee', lane: 'done' });
+  assert.deepEqual([scrap.lane, scrap.assignee], [null, null], 'only a card has a column');
+  await assert.rejects(owner.moveItem(scrap.id, { lane: 'done', position: 1 }));
+  // Two people, each with the board as it was before the other moved: both moves land.
+  const second = createMockProjectRepository(who('bee'));
+  const mine = await owner.listItems(wall.id, 'board');
+  const theirs = await second.listItems(wall.id, 'board');
+  for (const one of order.placeCard(mine, ink.id, 'done', 0)) await owner.moveItem(one.id, one);
+  for (const one of order.placeCard(theirs, letter.id, 'todo', 0)) await second.moveItem(one.id, one);
+  assert.deepEqual((await owner.listItems(wall.id, 'board')).map((one) => [one.title, one.lane]).sort(), [['INK', 'done'], ['LETTERS', 'todo']]);
+
+  console.log('ok check-project-space: every role against every action, addresses, what may be written, the mock store, pictures, people and the board');
 })().catch((error) => {
   console.error(error);
   process.exit(1);
