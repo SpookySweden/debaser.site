@@ -2,7 +2,7 @@
  * THE WEB IN DEPTH, the kernel of its strands and hairs (32264 bytes). MADE, not written: from `scripts/web-kernel/zoom.c` by `node scripts/web-kernel/build.cjs`.
  * What it does is told in `web-zoom.ts`.
  */
-export const ZOOM_KERNEL_OF = 'dcde5f5570c35d6d';
+export const ZOOM_KERNEL_OF = '635ff54b919c7a94';
 export const ZOOM_KERNEL = [
   'AGFzbQEAAAABiQIYYAAAYAh/f39/f39/fwBgAn9/AX9gD39/f39/f39/f39/f39/fQBgDX9/f39/f39/f39/f30AYAR/f399AGADf39/AGAFf39/fX8AYAN/f30BfWAEf399fwBgC39/f39/f399fX1/AGAJf39/',
   'f39/fX19AGALf39/f39/f319f30AYA1/f39/f31/f39/f31/AX9gB39/f39/f38Bf2AFf399f38AYAV/f39/fwBgAAF/YAx/f39/f39/f39/fX8Bf2AHf39/f39/fwBgBX9/f397AXtgDH9/f39/f39/fX1/fwF8',

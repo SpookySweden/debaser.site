@@ -20,6 +20,9 @@ export const READINGS: readonly [Reading, Reading] = [
   { of: 1, over: 3, stroke: 1 / 340, most: 3, thin: 48, some: 1, brick: 1 / 16, even: 0.79, loose: 1 },
 ];
 
+/** The first cloth's (`within` in `web-ripples.ts`), until the fine one is there: every piece that has fallen in is read, and stands for as much as eight of the fine one's. */
+export const FIRST_READINGS: readonly [Reading, Reading] = [{ of: 0, over: 1, stroke: 1 / 170, most: 4, thin: 14, some: 1, brick: 1 / 8, even: 0.78, loose: 0.3 }, READINGS[1]];
+
 /**
  * IN EACH BOX THEY COME IN `RANKS`: the first few stand for all of it from far, and each rank after them doubles their number as one comes near. So a point never moves and never goes out as one nears: others join it.
  * `at`: a point's place in its box, three times ten bits. `much`: how much it stands for (`MUCH`: so many steps to a doubling, a piece of the coarsest cloth that has fallen in twice is 1), 0: none.

@@ -2,6 +2,8 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), v8 = require('node:v8'), crypto = require('node:crypto');
 const K = require('../WEAVE-PAGE/kit.cjs'), { L, opt } = K, { ripples } = require('../WEB-DEPTH/kit.cjs'), APP = path.join(__dirname, '../../app/lib/backdrops/cyclical'), KEPT = path.join(__dirname, 'kept'), N = 456;
+/** The map's width as the site has it. */
+const widthTold = () => { L('toward-pull.ts').MAP_WIDE.ly = Number(/export const MAP_LY = ([0-9.e]+);/.exec(fs.readFileSync(path.join(APP, 'sim.ts'), 'utf8'))[1]); }; widthTold();
 const FILES = ['web-zoom.ts', 'web-zoom-law.ts', 'web-zoom-kernel.ts', 'web-cloth.ts', 'web-leaves.ts', 'web-weave.ts', 'toward-pull.ts'], CUTS = [['cloth.c', '/* ---- LAID DOWN'], ['weave.c', '/** COLD IS THREAD']];
 for (const s of opt('pulls', '').split(',').filter(Boolean)) { const [a, v] = s.split('='); L('toward-pull.ts').PULLS[a] = Number(v); }
 const sum = () => { const h = crypto.createHash('sha1'); for (const f of FILES) h.update(fs.readFileSync(path.join(APP, f))); for (const [f, to] of CUTS) h.update(fs.readFileSync(path.join(__dirname, '../../scripts/web-kernel', f), 'utf8').split(to)[0]); return h.update(JSON.stringify(L('toward-pull.ts').PULLS)); };
@@ -17,10 +19,10 @@ function chain(g, deep, minute = 27) {
 let room = null;
 /** The leaves of the depths asked for, one way, cut. */
 function woven(g, depths, way = 2, minute = 27, say = null) {
-  let c = null; return Object.fromEntries(depths.map((k) => [k, kept('woven', [g, k, way, minute], () => { c ??= chain(g, Math.max(...depths), minute); const W = L('web-weave.ts'), V = L('web-leaves.ts'), t = performance.now(); room ??= W.newWeaveRoom(512); const ground = { law: c.law, near: c.runs[k], far: c.runs[k - 1], gs: c.gs, middle: g.at, wide: wideOf(k), depth: k }, list = V.leavesOf(c.runs[k], k, wideOf(k), way), out = list.map((l) => W.partsOf(room, W.gather(room, ground, l), list.length)); say?.(`depth ${k}: ${list.length} leaves in ${((performance.now() - t) / 1000).toFixed(1)} s`); return out; })]));
+  let c = null; return Object.fromEntries(depths.map((k) => [k, kept('woven', [g, k, way, minute], () => { c ??= chain(g, Math.max(...depths), minute); const W = L('web-weave.ts'), V = L('web-leaves.ts'), t = performance.now(); room ??= W.newWeaveRoom(512); const ground = { law: c.law, near: c.runs[k], far: c.runs[k - 1], gs: c.gs, middle: g.at, wide: wideOf(k), depth: k }, list = V.leavesOf(c.runs[k], k, wideOf(k), way), out = list.map((l) => W.partsOf(room, W.gather(room, ground, l), list.length, true)); say?.(`depth ${k}: ${list.length} leaves in ${((performance.now() - t) / 1000).toFixed(1)} s`); return out; })]));
 }
 /** The run's own dots about the galaxy (light-years) and what one weighs (suns). */
 const dots = (g, k, minute = 27) => kept('dots', [g, k, minute], () => { const T = L('toward-pull.ts'), r = chain(g, k, minute).runs[k]; return { at: r.dots.map((v, i) => (i % 4 === 3 ? v : v * T.MAP_WIDE.ly)), one: r.d, suns: (r.d * T.MAP_WIDE.ly) ** 3 * T.EVEN }; });
-/** Its hot matter, in squares. */
-const haze = (g, k, minute = 27) => kept('haze', [g, k, minute, L('toward-haze.ts').HAZE], () => { const T = L('toward-pull.ts').MAP_WIDE.ly, d = dots(g, k, minute), one = d.one; return L('toward-haze.ts').hazeOf({ d: one, dots: d.at.map((v, i) => (i % 4 === 3 ? v : v / T)) }, wideOf(k)); });
-module.exports = { haze, ...K, kept, chain, woven, dots, wideOf, N };
+/** Its matter as the leaves have it, and of that the hot, in squares. */
+const matters = new Map(), matter = (g, k, minute = 27) => { const key = JSON.stringify([g, k, minute]); if (!matters.has(key)) matters.set(key, L('toward-haze.ts').matterOf(woven(g, [k], 2, minute)[k])); return matters.get(key); }, haze = (g, k, minute = 27) => L('toward-haze.ts').hazeOf(matter(g, k, minute), wideOf(k));
+module.exports = { widthTold, haze, matter, ...K, kept, chain, woven, dots, wideOf, N };

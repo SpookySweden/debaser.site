@@ -59,8 +59,8 @@ function pullAt(suns: number): (r: number) => number {
 }
 /** Seven numbers a piece of falling gas: from where to where it reaches, and how much is in it (suns). `inside`: all the web's matter from where the cloth has gone, that is cold, and that is hot (suns). */
 export type Halo = { gas: Float32Array; stars: Float32Array; dwarfs: number; edge: number; inside: readonly [number, number] };
-/** `web`: the web's own dots about the galaxy, x y z (light-years) and heat, each weighing `one` suns; from them the threads set out that fall on. Stars: x y z, their ink (0 blue, 1 white, 2 amber, 3 rose), how bright, and which body they belong to. */
-export function haloOf({ seed, suns, disc, up, age }: Galaxy, web: Float32Array, one: number): Halo {
+/** `web`: the web's own dots about the galaxy, x y z (light-years) and heat, each weighing so many suns (`weigh`); from them the threads set out that fall on. Stars: x y z, their ink (0 blue, 1 white, 2 amber, 3 rose), how bright, and which body they belong to. */
+export function haloOf({ seed, suns, disc, up, age }: Galaxy, web: Float32Array, weigh: Float32Array): Halo {
   const edge = edgeOf(suns);
   const inside: [number, number] = [0, 0];
   // (The gas and the stars throw dice of their own: neither moves with the other.)
@@ -82,7 +82,7 @@ export function haloOf({ seed, suns, disc, up, age }: Galaxy, web: Float32Array,
       const r = Math.sqrt(web[i] * web[i] + web[i + 1] * web[i + 1] + web[i + 2] * web[i + 2]);
       const hot = hotOf(web[i + 3]);
       if (r < edge) {
-        const gone = one * (1 - clothAt(r, edge));
+        const gone = weigh[i >> 2] * (1 - clothAt(r, edge));
         inside[0] += gone * (1 - hot);
         inside[1] += gone * hot;
       }
@@ -91,7 +91,7 @@ export function haloOf({ seed, suns, disc, up, age }: Galaxy, web: Float32Array,
       const key = w.reduce((sum, v) => sum * 32 + Math.floor((v + 1) * 6), 0);
       const its = bins.get(key) ?? { much: 0, ways: [] };
       bins.set(key, its);
-      its.much += 1;
+      its.much += weigh[i >> 2];
       its.ways.push([web[i], web[i + 1], web[i + 2]]);
     }
     const taken: { much: number; ways: number[][]; middle: V3 }[] = [];

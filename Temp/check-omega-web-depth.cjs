@@ -28,7 +28,7 @@ const PLANTS = {
   band: ['seam', 'web-paint.ts', '(level === 0 ? 1 - held * finerAt(d)', '(level === 0 ? 1'],
   glass: ['near', 'web-paint.ts', 'L[o + 2] += through * li * PAINT.hide * SHOWN[s];', ''],
   slip: ['round', 'web-eye.ts', 'turn: s.turn + dTurn,', 'turn: s.turn + dTurn * 1.001,'],
-  jump: ['light', 'web-eye.ts', 'open = 1 - ease((s.size - 0.95) / 1.55))', 'open = s.size < 1.5 ? 1 : 0)'],
+  jump: ['light', 'web-eye.ts', 'open = 1 - ease((s.size - 0.95) / 1.55))', 'open = s.size < 2.4 ? 1 : 0)'],
   loose: ['hand', 'web-eye.ts', 'const d = [held[0] - s.at[0], held[1] - s.at[1], held[2] - s.at[2]];', 'const d = [0, 0, 1];'],
   digit: ['same', '', '', ''],
   astray: ['piece', 'web-eye.ts', 'if (k < 1) {', 'if (k < 0) {'],
@@ -75,7 +75,7 @@ const APP = path.join(__dirname, '../app/lib/backdrops/cyclical'), MADE = ['bloc
 const mark = createHash('sha1').update(MADE.map((f) => planted(f, fs.readFileSync(path.join(APP, f), 'utf8').replace(/\r\n/g, '\n'))).join()).digest('hex').slice(0, 12), held = new Map();
 const kept = (name, make) => { if (held.has(name)) return held.get(name); const f = path.join(os.tmpdir(), `web-depth-${mark}-${name}`); let got; try { got = v8.deserialize(fs.readFileSync(f)); } catch { got = make(); try { fs.writeFileSync(`${f}.${process.pid}`, v8.serialize(got)); fs.renameSync(`${f}.${process.pid}`, f); } catch { /* no room: made again next time */ } } held.set(name, got); return got; };
 const cycle = () => (held.has('cycle') ? held.get('cycle') : (held.set('cycle', R.makeCycle(0, N, { detail: 'low' })), held.get('cycle')));
-const ripples = () => kept('ripples', () => W.makeRipples(cycle())), centre = () => kept('centre', () => Q.chooseCentre(ripples())), cloth = () => kept('cloth', () => Q.clothAt(ripples(), 27, centre())), grains = () => kept('grains', () => F.pointsAll(cloth())), young = () => kept('young', () => F.pointsAll(Q.clothAt(ripples(), 5, centre())));
+const ripples = () => kept('ripples', () => W.makeRipples(cycle())), /* (as the helper chooses it: in the first cloth) */ centre = () => kept('centre', () => W.within(() => Q.chooseCentre(W.beginRipples(cycle(), false).coarse))), cloth = () => kept('cloth', () => Q.clothAt(ripples(), 27, centre())), grains = () => kept('grains', () => F.pointsAll(cloth())), young = () => kept('young', () => F.pointsAll(Q.clothAt(ripples(), 5, centre())));
 const shown = () => (held.has('shown') ? held.get('shown') : (held.set('shown', grains().map((g, level) => ({ grains: g, level, falling: P.fallingOf(g, centre().middle, 1.3), late: false }))), held.get('shown')));
 const w = 384, h = 216, GROUND = 0xff050703; let caster = null;
 const paint = (s, list = null, plain = false) => { const px = new Uint32Array(w * h), k = plain ? C.plainCaster() : (caster ??= C.newCaster()); k.hold(list ?? shown()); k.paint(px, w, h, 0, E.eyeOf(s), E.lookOf(s, null, centre().middle), SCALE, e.palette, GROUND, 27); return px; };
@@ -179,7 +179,7 @@ part('look', () => {
 });
 part('stray', () => {
   // On the way in, while it is a shape in black, no piece of it stands apart where the shape has none: what is lit is what the shape's own boxes, unrolled about its middle, put there.
-  let [bad, all] = [0, 0]; for (const size of [3, 2.5, 2.2, 2]) { const c = centre().middle, to = c.map((v, q) => v + [0.5, 0.1, 0.35][q]), s = at(to, 0.35, 0.18, size), look = E.lookOf(s, null, c); for (const g of grains().slice(0, 1)) { const f = P.fallingOf(g, c, 1.3); for (let b = 0; b < g.held.length; b += 1) { if (f[b * 4] < 0.1) continue; all += 1; const on = [0, 1, 2].map((q) => Q.nearest(g.box[b * 3 + q] + g.brick / 2 - look.about[q]) + look.about[q] - c[q]); if (Math.hypot(...on) > 1.12 && Math.hypot(...on.map(Q.nearest)) < Math.hypot(...on) - 0.1) bad += 1; } } } ok(bad < 0.02 * all && all > 500, `going in, no piece of the shape comes in again beside it (${bad} of ${all} boxes)`); });
+  let [bad, all] = [0, 0]; for (const size of [3, 2.5, 2.2, 2]) { const c = centre().middle, to = c.map((v, q) => v + [0.6, 0.2, 0.45][q]), s = at(to, 0.35, 0.18, size), look = E.lookOf(s, null, c); for (const g of grains().slice(0, 1)) { const f = P.fallingOf(g, c, 1.3); for (let b = 0; b < g.held.length; b += 1) { if (f[b * 4] < 0.1) continue; all += 1; const on = [0, 1, 2].map((q) => Q.nearest(g.box[b * 3 + q] + g.brick / 2 - look.about[q]) + look.about[q] - c[q]); if (Math.hypot(...on) > 1.12 && Math.hypot(...on.map(Q.nearest)) < Math.hypot(...on) - 0.1) bad += 1; } } } ok(bad < 0.02 * all && all > 500, `going in, no piece of the shape comes in again beside it (${bad} of ${all} boxes)`); });
 part('coils', () => {
   // Where cloth has fallen in it stands in steps, and a step read from one dot to the next is a knot: a thread then shows as a pile of coils. A true knot is a whole one: walked through along the cloth, one goes into it once and out once.
   const d = W.LATTICES[1].dim, { fold } = G.foldsOf(cloth().at[1].off, d, G.READINGS[1].over); let [knot, turns] = [0, 0]; for (let i = 1; i < fold.length; i += 1) { if (i % d[0] === 0) continue; const [a, b] = [fold[i - 1] >= 140, fold[i] >= 140]; if (b) knot += 1; if (a !== b) turns += 1; } ok(knot > 10000 && turns / knot < 0.5, `a thread is no pile of coils (${(100 * turns / knot).toFixed(0)} times in or out of a knot for a hundred dots of one)`);

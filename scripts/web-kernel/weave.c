@@ -2,19 +2,18 @@
  * THE WEAVE ON THE PAGE: what `cloth.c` (lane A) gathers, cut into parts and thrown onto a picture, every part knowing two places: its own, and where the same bit of matter stands in the leaf of the depth before (`web-weave.ts`, `web-throw.ts`).
  * So a finer leaf begins as the coarser one it lies in, to the cell, and goes over into itself; nothing is there twice and nothing fades. Every sum is one that all browsers do alike.
  */
-#define WOVEN
 #include "cloth.c"
 /** A part: eight whole numbers. Its place (three, over `reach` each way), its heat and its matter by their logarithm (1024 to a doubling, from -40), and the place it comes from (three, over twice `reach`); till that is known (`joined`), where on its leaf it is: along and across, sixteen to a dot, from the leaf's first square on. */
 #define PART 8
 #define WHERE(P) (((u32)whole(Z_(P)) * boxes >> 16) * boxes + ((u32)whole(Y_(P)) * boxes >> 16)) * boxes + ((u32)whole(X_(P)) * boxes >> 16)
 /** A leaf's parts; as `parted` in cloth.c. `b`: its squares, counted from its first. */
-OUT int cut(const float *at0, const float *go0, const int *b0, const int *next, int blocks, float each, const Mesh *box, const float *m, float cells, float per, float reach, int boxes, u16 *out, u16 *where, int room) {
+OUT int cut(const float *at0, const float *go0, const int *b0, const int *next, int blocks, float each, const Mesh *box, const float *m, float cells, float per, float reach, int boxes, u16 *out, u16 *where, int room, int lost) { /* (`lost`: a part's heat is what it has lost, without how unlike the way of others beside it is.) */
   int many = 0, c[8]; float w[8]; const V TO = ALL(65536 / (2 * reach)), R = ALL(reach); for (int k = 0; k < blocks; k += 1) {
     const int own[4] = { k, next[k * 3], next[k * 3 + 1], next[k * 3 + 2] }; const float *go = go0 + k * BLOCK * 4;
     for (int j = 0; j < SIDE; j += 1) { /* (What is left over at a row's beginning goes by dice: begun at a half, a row worth less than half a part would never give any, and where matter lies thickest most of it would be lost.) */ float left = unit(dice((u32)(b0[k * 2] * 73856093) ^ (u32)((b0[k * 2 + 1] * SIDE + j) * 19349663), 5)); const int J = j == SIDE - 1; for (int i = 0; i < SIDE; i += 1) { const int I = i == SIDE - 1; const int b1 = own[I], b2 = own[J * 2], b3 = own[I + J * 2]; if (b1 < 0 || b2 < 0 || b3 < 0) continue;
       const int o0 = (k * BLOCK + j * SIDE + i) * 4, o1 = (b1 * BLOCK + j * SIDE + ((i + 1) & 31)) * 4, o2 = (b2 * BLOCK + ((j + 1) & 31) * SIDE + i) * 4, o3 = (b3 * BLOCK + ((j + 1) & 31) * SIDE + ((i + 1) & 31)) * 4;
       const V a = GET(at0 + o0), b = GET(at0 + o1), d = GET(at0 + o2), e = GET(at0 + o3), v = GET(go + (j * SIDE + i) * 4); const float U = b0[k * 2] * SIDE + i, W1 = b0[k * 2 + 1] * SIDE + j;
-      if (X_(a) * X_(a) + Y_(a) * Y_(a) + Z_(a) * Z_(a) > reach * reach) continue; float heat = W_(a), lies = 0; if (about(box, a, c, w)) { const V f = read8(m, c, w); lies = W_(f); if (lies > 0) { const V o = wasm_f32x4_replace_lane(SUB(v, MUL(f, ALL(1 / lies))), 3, 0); heat += total(MUL(o, o)); } }
+      if (X_(a) * X_(a) + Y_(a) * Y_(a) + Z_(a) * Z_(a) > reach * reach) continue; float heat = W_(a), lies = 0; if (about(box, a, c, w)) { const V f = read8(m, c, w); lies = W_(f); if (lies > 0) { const V o = wasm_f32x4_replace_lane(SUB(v, MUL(f, ALL(1 / lies))), 3, 0); if (!lost) heat += total(MUL(o, o)); } }
       const V s = wasm_f32x4_replace_lane(SUB(b, a), 3, 0), s1 = wasm_f32x4_replace_lane(SUB(e, d), 3, 0), t = wasm_f32x4_replace_lane(SUB(d, a), 3, 0), t1 = wasm_f32x4_replace_lane(SUB(e, b), 3, 0); float l = total(MUL(s, s)), l1 = total(MUL(s1, s1)), h = total(MUL(t, t)), h1 = total(MUL(t1, t1)); if (l1 > l) l = l1; if (h1 > h) h = h1;
       int nu = (int)(__builtin_sqrtf(l) * cells * 1.3f) + 1, nv = (int)(__builtin_sqrtf(h) * cells * 1.3f) + 1; if (nu > 200) nu = 200; if (nv > 200) nv = 200; const float whole1 = each * W_(v), part = whole1 / (nu * nv), least = lies / (cells * cells * per); const u16 hot = whole((lb_(heat + 1e-12f) + 40) * 1024);
       #define SET_(P0, fx, fy, much) { const V P = MUL(ADD(P0, R), TO); u16 *u = out + PART * many; u[0] = whole(X_(P)); u[1] = whole(Y_(P)); u[2] = whole(Z_(P)); u[3] = hot; u[4] = much; u[5] = whole((U + (fx)) * 16); u[6] = whole((W1 + (fy)) * 16); u[7] = 0; where[many++] = (u16)(WHERE(P)); }

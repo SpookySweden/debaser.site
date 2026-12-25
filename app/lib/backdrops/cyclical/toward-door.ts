@@ -12,7 +12,7 @@ import { TOWARD_SAYS } from './toward-words';
  * it off, each of these answers what those files did by themselves before there was any of this.
  */
 /** What `toward-pane.ts` may have besides its picture: begun ahead of the way, whether more is being made, let go. */
-type Makes = { towardSoon?: (state: OmegaState, env: EngineEnv, way: Way) => void; towardMakes?: () => boolean; endToward?: () => void };
+type Makes = { towardSoon?: (state: OmegaState, env: EngineEnv, palette: Palette, way: Way) => void; towardMakes?: () => boolean; endToward?: () => void };
 type Far = typeof import('./toward-far') & Makes;
 const DOOR: { far: Far | null; wanted: boolean; coming: boolean } = { far: null, wanted: false, coming: false };
 /** The page's word on it. True: it was meant for this door. */
@@ -58,8 +58,8 @@ export const steerAt = (state: CyclicalState, dot: number): void => far()?.steer
 export const heldThere = (state: CyclicalState): Followed | null => far()?.heldThere(state) ?? null;
 /** Each step, after the galaxies moved. */
 export const towardStep = (state: CyclicalState): void => (far() ?? DOOR.far)?.towardStep(state, DOOR.wanted);
-/** A roll out from past the map: about the galaxy there, wherever the pointer is. */
-export const outFrom = (state: CyclicalState, env: EngineEnv): { at: { x: number; y: number }; place: { x: number; y: number } } | null => far()?.outFrom(state, env) ?? null;
+/** Past the map a roll goes about the galaxy there: the cell it is on its way to, which it keeps, and its place. */
+export const about = (state: CyclicalState, env: EngineEnv): { at: { x: number; y: number }; place: { x: number; y: number } } | null => far()?.about(state, env) ?? null;
 /** The cell galaxy `i` is on its way to. */
 export const sentAt = (state: CyclicalState, i: number, env: EngineEnv): { x: number; y: number } => far()?.sentAt(state, i, env) ?? dotAt(state, i, env, state.root.camTo);
 
@@ -91,5 +91,5 @@ export function towardOver(pixels: Uint32Array, state: OmegaState, env: EngineEn
   }
   its.towardAway();
   const soon = its.towardSoon === undefined ? null : its.waySoon(state);
-  if (soon !== null) its.towardSoon?.(state, env, soon);
+  if (soon !== null) its.towardSoon?.(state, env, palette, soon);
 }

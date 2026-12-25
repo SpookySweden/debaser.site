@@ -394,8 +394,6 @@ OUT int sown(const Carrier *k, const float *later, float grown, const int *q, co
   return o / 4;
 }
 
-/* ---- the web UNDER THE MAP, as it was strewn before the other was woven (app/lib/backdrops/cyclical/under-strands.ts); the woven one's kernel, which holds this file too, does without it */
-#ifndef WOVEN
 /**
  * A run made ready for the page: single points, in boxes of 1 / `side` of its ball's width, each box's by rank (`web-points.ts`, `Grains`). How many a piece of cloth has, how much light each
  * stands for and its ink go by how thick it lies there (`tables`: 256 steps, eight to a doubling, from 2^-12 on: how many; light and ink as bytes): a thread's heart is not a lamp, and a hollow has a stray one.
@@ -455,4 +453,3 @@ OUT int strew(const float *at, const int *beside, int n, int r, const Mesh *m, c
   }
   return all;
 }
-#endif

@@ -400,7 +400,7 @@ function starsOf({ leaf: { depth, way, number, blocks: which, step }, at }: Shee
   return Float32Array.from(out);
 }
 /** A sheet cut into its parts: every piece between four dots a part to a cell. `laid`: about so many leaves lie in one rope: together they give no cell more parts than one can see. */
-export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9): Woven {
+export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9, /** Its heat is only what it lost where it met others (`toward-haze.ts`). */ lost = false): Woven {
   const { run, take } = room;
   const start = room.mark();
   const { boxes, reach, loose } = PARTS;
@@ -441,7 +441,7 @@ export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9): Woven {
   const parts = take(most * 16);
   const where = take(most * 2);
   const all = boxes * boxes * boxes;
-  const count = run.cut(at, go, mine, next, blocks, gap * gap, box, m, PARTS.cells, per * Math.min(1, PARTS.most / coming), reach, boxes, parts, where, most);
+  const count = run.cut(at, go, mine, next, blocks, gap * gap, box, m, PARTS.cells, per * Math.min(1, PARTS.most / coming), reach, boxes, parts, where, most, lost ? 1 : 0);
   const first = take((all + 1) * 4);
   const balls = take(all * 32);
   const out = take((count + 8) * 16);

@@ -53,7 +53,8 @@ const turn = (v: number, n: number): number => ((v % n) + n) % n;
 /** Those the page has of its own, from the shape on: the giants of the whole box, the next about the block, and those after in it. Brightest first. */
 export type Seats = Asked & { name: Float64Array; light: Float32Array };
 export function seatsOf(id: number, seed: number): Seats {
-  const got: number[][] = [];
+  // (Eight numbers each: its name, where it is, how faint, its dice. In one list: made of twenty thousand little ones it took the page two pictures' time.)
+  const got: number[] = [];
   const s = new Float64Array(7);
   [[SIDE / 2, SIDE / 2, SIDE / 2], [1, 0.5, 0.5], [0.5, 0.25, 0.25]].forEach((half, k) => {
     const cell = GALAXY.cell / (1 << k);
@@ -63,11 +64,22 @@ export function seatsOf(id: number, seed: number): Seats {
       const own = x >= 0 && y >= 0 && x < per[0] && y < per[1] && z >= -per[2] / 2 && z < per[2] / 2;
       // (Beside the block the web is another one, and so are they.)
       seat(k, x, y, own ? turn(z, per[2]) : z + 4096, seed, s);
-      got.push([own ? nameOf(k, x, y, turn(z, per[2])) : -1, (x + s[0]) * cell, (y + s[1]) * cell, (z + s[2]) * cell, s[3], s[4], s[5], s[6]]);
+      got.push(own ? nameOf(k, x, y, turn(z, per[2])) : -1, (x + s[0]) * cell, (y + s[1]) * cell, (z + s[2]) * cell, s[3], s[4], s[5], s[6]);
     }
   });
-  got.sort((a, b) => a[4] - b[4]);
-  return { id, weigh: true, dice: Float32Array.from(got.flatMap((g) => g.slice(5))), q: Float32Array.from(got.flatMap((g) => [g[1], g[2], g[3]])), name: Float64Array.from(got, (g) => g[0]), light: Float32Array.from(got, (g) => lightOf(g[4])) };
+  const n = got.length / 8;
+  const order = Uint32Array.from({ length: n }, (_, i) => i * 8).sort((a, b) => got[a + 4] - got[b + 4]);
+  const out = { id, weigh: true, dice: new Float32Array(n * 3), q: new Float32Array(n * 3), name: new Float64Array(n), light: new Float32Array(n) };
+  for (let i = 0; i < n; i += 1) {
+    const o = order[i];
+    for (let c = 0; c < 3; c += 1) {
+      out.q[i * 3 + c] = got[o + 1 + c];
+      out.dice[i * 3 + c] = got[o + 5 + c];
+    }
+    out.name[i] = got[o];
+    out.light[i] = lightOf(got[o + 4]);
+  }
+  return out;
 }
 
 /** Where a run has carried the piece of cloth that began at a place, into `out` (from the run's own middle); false: it holds none there. */

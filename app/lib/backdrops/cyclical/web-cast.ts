@@ -19,6 +19,8 @@ export type Caster = {
   /** A picture into `pixels`; hands how many grains were looked at. `base`: how much of the web itself is there still; `over`: what is laid on it, each run in a measure of its own. */
   paint: (pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base?: number, over?: Layers, stars?: Stars | null, /** Lists of the page's own dots whose light joins the web's before the ink is chosen, but for their `own` part. */ joins?: readonly Dots[]) => number;
   kernel: boolean;
+  /** Pictures that have their colours, carried to where one stands; without the kernel there are none. */
+  carry?: (rests: readonly Rest[], w: number, h: number) => Float32Array;
   /** THE MAP'S OWN GALAXIES laid over the picture last painted (`out-map.ts`): each in one cell, in its own ink, with as much of its light as it is told. What stands before one takes at most `veils` of it, so none ever goes out. */
   dots: (pixels: Uint32Array, w: number, h: number, list: Dots, veils: number) => void;
 };
@@ -40,6 +42,25 @@ function joined(net: Float32Array, w: number, { at, ink, own, count, worth }: Do
     const v = much * rest * bright * (1 - JOINS.veils * Math.min(1, net[o + 2]));
     net[o] += v;
     net[o + 1] += v * PAINT.thread;
+  }
+}
+/**
+ * GOLD IS THE KNOTS', and a knot is a crowd: points of one that stand alone or in a loose handful, as they do near the eye, have the ink of a thread. So a cell is as warm as there is light about it: no warmer than `warm` with none, as warm as it
+ * will with `much` times its own in the eight beside it.
+ */
+export const LONE = { warm: 0.26, much: 5.5 };
+/** (The kernel does it as it inks: `ink` in `scripts/web-kernel/kernel.c`.) */
+function cooled(net: Float32Array, w: number, h: number): void {
+  const row = (w + 2) * 4;
+  for (let y = 1; y <= h; y += 1) for (let o = y * row + 4, end = o + w * 4; o < end; o += 4) {
+    const l = net[o];
+    if (l === 0) continue;
+    const warm = net[o + 1];
+    if (warm <= LONE.warm * l) continue;
+    const near = net[o - 4] + net[o + 4] + net[o - row - 4] + net[o - row] + net[o - row + 4] + net[o + row - 4] + net[o + row] + net[o + row + 4];
+    if (near >= LONE.much * l) continue;
+    const most = l * (LONE.warm + ((1 - LONE.warm) * near) / (LONE.much * l));
+    if (warm > most) net[o + 1] = most;
   }
 }
 /** `net`: what was laid (four a cell, one cell more on every side): its third number says how much of what lies behind is hidden. */
@@ -72,21 +93,19 @@ function dotted(pixels: Uint32Array, net: Float32Array | null, w: number, { at, 
 }
 
 /** One finer run in a picture: the eye and the look in its own measure, `much` of it there (0 to 1), and how far a still finer one has taken over from it where that one is (`held`). */
-export type Layer = { shown: Shown; /** Map widths to one of its own measure. */ measure: number; eye: Eye; look: Look; much: number; there: number };
+export type Layer = { shown: Shown; /** Map widths to one of its own measure. */ measure: number; eye: Eye; look: Look; much: number; there: number; /** Set: its points have a light and an ink of their own (`THREAD`), so many times the web's light. */ light?: number };
 /** A picture made of the cloth (`web-still.ts`), carried along: its numbers, how much of it is seen, and by which fifteen numbers it is found again from where one looks now (`over` in kernel.c). `whole`: it hides every point. */
 export type Rest = { lit: Float32Array; far: Float32Array; w: number; h: number; much: number; by: readonly number[]; whole: boolean; /** Made of the woven sheets (`web-weave.ts`), which have a scale of their own. */ woven?: boolean; /** How thick its thinnest tenth is (doublings). */ least?: number };
 /** All of them. `depth`: how deep one looks; `half`: how deep the layer in full light is, in the picture's widths. */
-export type Layers = readonly Layer[] & { depth?: number; rests?: readonly Rest[]; /** The strands of the web under the map. */ laid?: readonly Laid[] };
-/** A run laid as light (`under-near.ts`, `under-strands.ts`), as all finer runs were before they were woven. `light`: against the web's own. */
-export type Laid = Layer & { light: number };
+export type Layers = readonly Layer[] & { depth?: number; rests?: readonly Rest[] };
 /** Galaxies in the picture: where (cells), how much light, how old they look (0 to 1) and how far off (map widths), five each. */
 export type Stars = { at: Float32Array; count: number };
-/** The inks of a strand laid as light, by its byte, straight: 0 to 250 cold to hot; 255 a galaxy. */
-const LAID = { ink: Float32Array.from({ length: 256 }, (_, i) => (i > 250 ? 1 : 0.1 + 0.66 * (i / 250))), glow: Float32Array.from({ length: 256 }, () => 0), all: 1.5, budget: 45_000, hide: 0.02, dot: 1.6 };
 /** THE INKS OF THE FINER RUNS, out of the flat pictures they come from. By depth: from and to on the scale of thickness (doublings; even matter is 0), and how much of its own light the web has beside its galaxies. */
 export const STRAND = { thin: [-2, -2, -2.1, -1.6, -1.2, -4.5, -4.5], thick: [4.6, 4.6, 5.2, 7, 5, 6.9, 6.9], glow: [1, 1, 1, 1, 0.75, 0.42, 0.42], /** How much of the hot gas about ropes and knots, and of the light of the page's own galaxies. */ gas: [0.15, 0.15, 0.2, 0.7, 1, 1, 1], stars: [0.5, 0.5, 0.5, 0.5, 0.8, 1, 1], budget: 110_000 };
 /** The same for a picture woven of thin sheets: lane C's own scale (`Temp/WEAVE-C/look.py`), read off the flat pictures. */
 export const WOVEN = { thin: [-2.5, -2.5, -3, -3.7, -4.4, -5, -5], thick: [4.6, 4.6, 5.7, 8.1, 8.6, 8.1, 8.1], gas: [1, 1, 1, 1, 1, 0.35, 0.35], /** (At the fifth so little of the hot gas: more is a brown veil between its threads.) And how much of its own light it has. */ glow: [1, 1, 1, 1, 0.75, 0.55, 0.55], /** Its beginning lies so far under the thinnest tenth of a picture, but goes no more than so far above its own. */ under: 0.8, most: 4.5 };
+/** The inks of such a point by its byte, straight: 0 to 250 cold to hot; 255 a galaxy. */
+export const THREAD = { ink: Float32Array.from({ length: 256 }, (_, i) => (i > 250 ? 1 : 0.1 + 0.66 * (i / 250))), glow: Float32Array.from({ length: 256 }, () => 0), all: 1.5, budget: 45_000, hide: 0.02, dot: 1.6 };
 const HEATS = Float32Array.from({ length: 256 }, (_, i) => 2 ** (BYTES.heat.from + i / BYTES.heat.steps));
 
 /** The sums as `web-paint.ts` has them, for where there is no kernel. */
@@ -103,6 +122,7 @@ export function plainCaster(): Caster {
       if (canvas === null || canvas.w !== w || canvas.h !== h) canvas = newCanvas(w, h);
       const drawn = lay(canvas, shown, turned, eye, look, scale);
       for (const list of joins) joined(canvas.at, w, list);
+      if (joins.length > 0) cooled(canvas.at, w, h);
       ink(canvas, pixels, palette, ground, minute, look.cap);
       return drawn;
     },
@@ -257,8 +277,8 @@ export function newCaster(): Caster {
     sized = { w, h, net: room((w + 2) * (h + 2) * 16), pixels: room(w * h * 4), lit: room((w + 2) * (h + 2) * 12), fine: 0, room: 0 };
   }
 
-  /** One laying of points told to the kernel. `strand`: none, it is the web itself; a finer run laid as `matter` (`finely`), or as `light` over what lies there already (`Laid`). */
-  function tell(list: readonly Shown[], w: number, h: number, turned: number, eye: Eye, look: Look, light: number, finerAt: readonly number[], strand: 'none' | 'matter' | 'light', measure = 1): void {
+  /** One laying of points told to the kernel. `on`: over what lies there already. */
+  function tell(list: readonly Shown[], w: number, h: number, turned: number, eye: Eye, look: Look, light: number, finerAt: readonly number[], /** The web itself; a finer run as matter; or points with an ink of their own, over what lies there already. */ strand: 'web' | 'fine' | 'thread', measure = 1, /** (`LONE`; 0: as warm as it is.) */ lone = 0): void {
     fadesOf(look);
     const F = new Float32Array(memory.buffer);
     const I = new Int32Array(memory.buffer);
@@ -277,10 +297,9 @@ export function newCaster(): Caster {
     real(...eye.at, ...eye.right, ...eye.down, ...eye.ahead, ...look.about, ...(look.cut === null ? [0, 0, 0, 0] : [...look.cut.n, look.cut.d]));
     real(w / 2 / eye.lens, eye.lens, lensY, Math.sqrt(1 + eye.lens * eye.lens), Math.sqrt(1 + lensY * lensY), look.near, last, look.open, SIDE, STEPS / FARTHEST);
     const focal = w / 2 / eye.lens;
-    // (The strands of the web under the map are looked at as they were made: every point of them in light, and none of the web's own thinning.)
-    const all = strand === 'light' ? [LAID.all, LAID.all, LAID.all] : [...PAINT.all, PAINT.all[1]];
-    const budget = look.budget ?? (strand === 'light' ? LAID.budget : strand === 'matter' ? STRAND.budget : PAINT.budget);
-    real(...finerAt, INKS, turned, (light * PAINT.gain * focal * focal) / 65536, strand === 'light' ? LAID.dot : (look.dot ?? PAINT.dot), strand === 'light' ? LAID.hide : PAINT.hide, look.cap, ...all, budget, 0, measure);
+    const all = strand === 'thread' ? [THREAD.all, THREAD.all, THREAD.all] : [...PAINT.all, PAINT.all[1]];
+    const most = look.budget ?? (strand === 'web' ? PAINT.budget : strand === 'fine' ? STRAND.budget : THREAD.budget);
+    real(...finerAt, INKS, turned, (light * PAINT.gain * focal * focal) / 65536, strand === 'thread' ? THREAD.dot : (look.dot ?? PAINT.dot), strand === 'thread' ? THREAD.hide : PAINT.hide, look.cap, ...all, most, 0, measure);
     whole(w, h, list.length, look.cut === null ? 0 : 1, PAINT.tones, 0);
     for (let k = 0; k < READINGS_MOST; k += 1) {
       if (k >= list.length) {
@@ -299,7 +318,8 @@ export function newCaster(): Caster {
       real(list[k].runs ?? 0, (g.far ?? 0) * (list[k].runs ?? 0));
       whole(g.way === undefined ? 0 : from + (g.go === undefined ? 0 : Math.ceil(g.go.byteLength / 16) * 16));
     }
-    whole(fade, cool, there, worth, strand === 'light' ? inked2 : inked, strand === 'light' ? glow2 : glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels, strand === 'light' ? 1 : 0, 6);
+    whole(fade, cool, there, worth, strand === 'thread' ? inked2 : inked, strand === 'thread' ? glow2 : glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels, strand === 'thread' ? 1 : 0, 6);
+    real(lone, LONE.much);
   }
 
   function paint(pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base = 1, over: Layers = [], stars: Stars | null = null, joins: readonly Dots[] = []): number {
@@ -312,46 +332,43 @@ export function newCaster(): Caster {
     F.set(INK, inked / 4);
     F.set(GLOW, glow / 4);
     F.set(THICK, thick / 4);
+    F.set(THREAD.ink, inked2 / 4);
+    F.set(THREAD.glow, glow2 / 4);
     F.set(rollOf(minute), roll / 4);
     new Uint32Array(memory.buffer).set(inks, table / 4);
     const { full, gone } = PAINT.finer;
     let drawn = 0;
     // (The web itself gives way as the strands come: its points thin and dim together. Gone, it isn't even looked at.)
-    tell(base > 0 ? shown : [], w, h, turned, eye, look, scale.light * base, [full, gone, full, gone], 'none');
+    tell(base > 0 ? shown : [], w, h, turned, eye, look, scale.light * base, [full, gone, full, gone], 'web', 1, joins.length > 0 ? LONE.warm : 0);
     its.look(HEAD);
     drawn += its.lay(HEAD);
-    // THE STRANDS OF THE WEB UNDER THE MAP (`under-pane.ts`): laid over as light, among the web's own points and in inks of their own.
-    const { laid = [] } = over;
-    if (laid.length > 0) {
-      F.set(LAID.ink, inked2 / 4);
-      F.set(LAID.glow, glow2 / 4);
-    }
-    for (const layer of laid) {
+    // (Points with an ink of their own, as the web under the map has them, are laid in the web's own sum.)
+    const threads = over.filter(({ light }) => light !== undefined);
+    const webs = base > 0 || threads.length > 0;
+    for (const layer of threads) {
       // (`much` and `there` go in as distances so great that they are the same everywhere: `finerAt`'s own easing gives them back.)
-      tell([layer.shown], w, h, 0, layer.eye, layer.look, scale.light * layer.light, [...everywhere(layer.much), ...everywhere(layer.there)], 'light', layer.measure);
+      const as = (v: number): [number, number] => [-(1 - v) * GREAT, -(1 - v) * GREAT + GREAT];
+      tell([layer.shown], w, h, 0, layer.eye, layer.look, scale.light * (layer.light ?? 1), [...as(layer.much), ...as(layer.there)], 'thread', layer.measure);
       its.look(HEAD);
       drawn += its.lay(HEAD);
     }
-    const fine = over.length === 0 && (over.rests ?? []).length === 0 ? 0 : 1 - base;
-    if (stars !== null && stars.count > 0 && base > 0 && look.gas !== false) {
+    const fine = threads.length > 0 || (over.length === 0 && (over.rests ?? []).length === 0) ? 0 : 1 - base;
+    if (stars !== null && stars.count > 0 && webs && look.gas !== false) {
       // THEY LIGHT THE GAS: only the brightest (they come brightest first, but for their distance), and only what is truly near, in depth too. So a strand is dark until a galaxy stands on it.
       const some = brightest(stars, GAS.stars);
       F.set(some, star / 4);
       its.glow(HEAD, star, some.length / 5, sized.lit, w / 2 / eye.lens, 1 - GAS.dim * look.open * ease((minute - 15) / 7), GAS.much, GAS.most);
     }
     for (const list of joins) joined(new Float32Array(memory.buffer, sized.net, (w + 2) * (h + 2) * 4), w, list);
-    if (base > 0 || laid.length > 0) its.ink(HEAD);
+    if (webs) its.ink(HEAD);
     if (fine > 0) drawn += finely(w, h, over, palette, ground, minute, fine);
-    if (stars !== null) dewed(new Uint32Array(memory.buffer, sized.pixels, w * h), base > 0 || laid.length > 0 ? new Float32Array(memory.buffer, sized.net, (w + 2) * (h + 2) * 4) : null, w, stars, starInks(palette), ground, fine, byDepth(STRAND.stars, over.depth ?? 1));
+    if (stars !== null) dewed(new Uint32Array(memory.buffer, sized.pixels, w * h), webs ? new Float32Array(memory.buffer, sized.net, (w + 2) * (h + 2) * 4) : null, w, stars, starInks(palette), ground, fine, byDepth(STRAND.stars, over.depth ?? 1));
     pixels.set(new Uint32Array(memory.buffer, sized.pixels, w * h));
     return drawn;
   }
   /** The finer runs, so `much` of them over what stands in the pixels: their points laid down as matter, or the picture made at rest, and both in the inks of the flat pictures. */
   function finely(w: number, h: number, over: Layers, palette: Palette, ground: number, minute: number, much: number): number {
-    if (sized.fine === 0) {
-      const [w8, h8] = [(w + 7) & ~7, (h + 7) & ~7];
-      Object.assign(sized, { fine: room(w * h * 16), room: room((w8 * h8 * 6 + 16 * Math.max(w8, h8) + 1040) * 4) });
-    }
+    fineRoom(w, h);
     const F = new Float32Array(memory.buffer);
     F.set(HEATS, heats / 4);
     const depth = over.depth ?? 1;
@@ -360,8 +377,9 @@ export function newCaster(): Caster {
     F.fill(0, sized.fine / 4, sized.fine / 4 + w * h * 4);
     // (Where a picture made at rest has taken over wholly, no point is looked at; nor beside a woven one: its points would be grain round a window.)
     if (!rests.some((rest) => (rest.whole && rest.much >= 1) || (rest.woven === true && rest.much > 0.5))) for (const { shown: one, measure, eye, look, much: own, there: gone } of over) {
+      const as = (v: number): [number, number] => [-(1 - v) * GREAT, -(1 - v) * GREAT + GREAT];
       // (`own` and `gone` go in as distances so great that they are the same everywhere: `finerAt`'s own easing gives them back.)
-      tell([one], w, h, 0, eye, look, 1, [...everywhere(own), ...everywhere(gone)], 'matter', measure);
+      tell([one], w, h, 0, eye, look, 1, [...as(own), ...as(gone)], 'fine', measure);
       its.look(HEAD);
       const focal = w / 2 / eye.lens;
       const deep = look.from - look.near;
@@ -370,21 +388,7 @@ export function newCaster(): Caster {
       F.set([(ONE * focal * focal) / (0.75 * deep), look.near, 1 / deep, shine > 0 ? ONE / (gap * gap * gap) : 0, shine], told / 4);
       drawn += its.matter(HEAD, sized.fine, told, heats);
     }
-    for (const rest of rests) {
-      const cells = rest.far.length;
-      let its1 = resting.find((it) => it.of === rest.lit);
-      if (its1 === undefined) {
-        for (const it of resting) if (!rests.some(({ lit }) => lit === it.of)) it.of = null;
-        its1 = resting.find((it) => it.of === null && it.cells >= cells) ?? { of: null, cells, at: room(cells * 20) };
-        if (!resting.includes(its1)) resting = [...resting, its1];
-        const G = new Float32Array(memory.buffer);
-        G.set(rest.lit, its1.at / 4);
-        G.set(rest.far, its1.at / 4 + cells * 4);
-        its1.of = rest.lit;
-      }
-      new Float32Array(memory.buffer).set(rest.by, by / 4);
-      its.over(sized.fine, w, h, its1.at, its1.at + cells * 16, rest.w, rest.h, by, rest.much);
-    }
+    laidOn(rests, w, h);
     const last = new Float32Array(memory.buffer);
     const rgb = (name: Parameters<typeof dye>[1]): number[] => [0, 8, 16].map((q) => (dye(palette, name) >>> q) & 255);
     const mix = (a: number[], b: number[], t: number): number[] => a.map((v, c) => v + (b[c] - v) * t);
@@ -405,10 +409,41 @@ export function newCaster(): Caster {
     warmth = warmth === null ? read : warmth.map((v, i) => v + (read[i] - v) * 0.06);
     return drawn;
   }
+  /** Room for the finer sums of a picture. */
+  function fineRoom(w: number, h: number): void {
+    if (sized.fine !== 0) return;
+    const [w8, h8] = [(w + 7) & ~7, (h + 7) & ~7];
+    Object.assign(sized, { fine: room(w * h * 16), room: room((w8 * h8 * 6 + 16 * Math.max(w8, h8) + 1040) * 4) });
+  }
+  /** Pictures made at rest carried to where one stands, one over the other, into those sums. */
+  function laidOn(rests: readonly Rest[], w: number, h: number): void {
+    for (const rest of rests) {
+      const cells = rest.far.length;
+      let its1 = resting.find((it) => it.of === rest.lit);
+      if (its1 === undefined) {
+        for (const it of resting) if (!rests.some(({ lit }) => lit === it.of)) it.of = null;
+        its1 = resting.find((it) => it.of === null && it.cells >= cells) ?? { of: null, cells, at: room(cells * 20) };
+        if (!resting.includes(its1)) resting = [...resting, its1];
+        const G = new Float32Array(memory.buffer);
+        G.set(rest.lit, its1.at / 4);
+        G.set(rest.far, its1.at / 4 + cells * 4);
+        its1.of = rest.lit;
+      }
+      new Float32Array(memory.buffer).set(rest.by, by / 4);
+      its.over(sized.fine, w, h, its1.at, its1.at + cells * 16, rest.w, rest.h, by, rest.much);
+    }
+  }
+  /** The same alone, for pictures that have their colours already (`toward-pane.ts`): four numbers a cell, whatever they are; good until the next call. */
+  function carry(rests: readonly Rest[], w: number, h: number): Float32Array {
+    size(w, h);
+    fineRoom(w, h);
+    new Float32Array(memory.buffer).fill(0, sized.fine / 4, sized.fine / 4 + w * h * 4);
+    laidOn(rests, w, h);
+    return new Float32Array(memory.buffer, sized.fine, w * h * 4);
+  }
   const dots = (pixels: Uint32Array, w: number, h: number, list: Dots, veils: number): void => dotted(pixels, sized.w === w && sized.h === h && sized.net > 0 ? new Float32Array(memory.buffer, sized.net, (w + 2) * (h + 2) * 4) : null, w, list, veils);
-  return { kernel: true, hold, strands, paint, dots };
+  return { kernel: true, hold, strands, paint, dots, carry };
 }
 const GREAT = 1e6;
-const everywhere = (v: number): [number, number] => [-(1 - v) * GREAT, -(1 - v) * GREAT + GREAT];
 /** What a point's byte says is written on another scale than the web's own (`WORTH`): so many times as much. */
 const ONE = 2 ** (BYTES.much.from - MUCH.from);

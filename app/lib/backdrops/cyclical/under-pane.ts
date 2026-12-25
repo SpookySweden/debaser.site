@@ -6,10 +6,10 @@ import type { UnderPatch } from './under-hairs';
 import { widthAt } from './cosmology';
 import { baseOf, heightOf, liftsOf, keepLifts, openAt } from './lift';
 import { H, W } from './rails';
-import { newCaster, type Caster, type Laid } from './web-cast';
-import { layersOf } from './under-near';
-import { DEPTHS, wideOf } from './under-strands';
-import { aged, followed, following, newNear, runsAt, sizeAt, taken, untilOf, type Near } from './web-near';
+import { newCaster, type Caster, type Layer } from './web-cast';
+import { PATCHES as DEPTHS } from './under-words';
+import { wideOf } from './web-hairs';
+import { aged, followed, following, layersOf, newNear, runsAt, sizeAt, taken, untilOf, type Near } from './web-near';
 import type { Eye, Look } from './web-paint';
 import { ease } from './web-ripples';
 import { startUnderHelper, type UnderHelper } from './web-thread';
@@ -39,6 +39,8 @@ export const PANE = {
   rests: 30,
   /** Nearer out than this (true width under one), what has moved is matched anew when it is off by so many cells. */
   anew: [12, 5] as readonly number[],
+  /** By depth, so that each comes in as bright as the one it comes out of. */
+  lights: [0, 0, 7.5, 2.3, 0.8, 0.45] as readonly number[],
   /** Light, against the web in depth. */
   light: 1,
   /** Past its own size a patch has ever fewer points in the window: its light rises by so many doublings a depth, so that the picture doesn't sag before the next one is all there. */
@@ -57,7 +59,7 @@ export const PANE = {
 type V3 = readonly [number, number, number];
 type Asking = { depth: number; next: boolean; minute: number; until: number; anew: boolean };
 type Pane = { key: string; helper: UnderHelper | null; failed: boolean; near: Near; caster: Caster; asking: Asking | null; /** What came, till the next picture. */ came: UnderPatch[]; tick: number; minute: number; pace: number; /** Steps the helper needs for a patch. */ takes: number; asked: number; rests: number; at: string; idle: number; pin: number; depths: Float32Array | null; ours: boolean; web: Uint32Array; had: Uint32Array; cover: Float32Array; plane: number };
-const fresh = (key: string): Pane => ({ key, helper: null, failed: false, near: newNear(), caster: newCaster(), asking: null, came: [], tick: -1, minute: NaN, pace: 0, takes: 240, asked: 0, rests: 0, at: '', idle: 0, pin: -1, depths: null, ours: false, web: new Uint32Array(0), had: new Uint32Array(0), cover: new Float32Array(0), plane: NaN });
+const fresh = (key: string): Pane => ({ key, helper: null, failed: false, near: newNear(null, DEPTHS.first), caster: newCaster(), asking: null, came: [], tick: -1, minute: NaN, pace: 0, takes: 240, asked: 0, rests: 0, at: '', idle: 0, pin: -1, depths: null, ours: false, web: new Uint32Array(0), had: new Uint32Array(0), cover: new Float32Array(0), plane: NaN });
 let pane: Pane | null = null;
 export function endUnder(): void {
   pane?.helper?.end();
@@ -285,7 +287,7 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const eyeX = view.cx + shortest(held1[0] - view.cx, W) * (1 - view.k / smooth);
   const eyeY = view.cy + shortest(held1[1] - view.cy, H) * (1 - view.k / smooth);
   const eye: Eye = { ...still1, at: [0, 0, 0], lens: w / 2 / (baseOf(w, h) * smooth) };
-  const { over: every } = layersOf(near, { at: [view.cx - own[0], view.cy - own[1], (finest.patch as UnderPatch).at[2] - size], turn: 0, tip: 0, size }, w, h, minute);
+  const { over: every } = layersOf(near, { at: [view.cx - own[0], view.cy - own[1], (finest.patch as UnderPatch).at[2] - size], turn: 0, tip: 0, size }, w, h, minute, false);
   // (A depth of which there is next to nothing yet costs as much as a whole one: it comes in from nothing a little later.)
   const over = every.map((layer) => ({ ...layer, much: (layer.much - PANE.least) / (1 - PANE.least) })).filter((layer) => layer.much > 0);
   const way = 1 / seen;
@@ -295,13 +297,13 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const slab = true1 >= PANE.opens[1] ? PANE.slab : [Math.max(PANE.slab[0], 1 - 2 * thick), Math.max(PANE.slab[1], 1 - thick), Math.min(PANE.slab[2], 0.45 * thick), Math.min(PANE.slab[3], 1 + 0.6 * thick)];
   const shows = ({ much, there }: { much: number; there: number }): number => much * (1 - 0.6 * there);
   const all = over.reduce((sum, layer) => sum + shows(layer), 1e-6);
-  const layers: Laid[] = over.map((layer) => {
+  const layers: Layer[] = over.map((layer) => {
     const patch = near.patches.find((it) => it.shown === layer.shown)?.patch as UnderPatch;
     const by = shiftOf(state, patch, minute, plane);
     const one = 1 / (2 * patch.ball);
     const s = way * one;
     const look: Look = { about: [0, 0, 0], open: 1, near: slab[0] * s, clear: slab[1] * s, haze: slab[2] * s, from: slab[3] * s, cap: 8, cut: null, budget: Math.max(2000, Math.min(PANE.budget[1], (PANE.budget[0] * shows(layer)) / all)) };
-    return { ...layer, light: layer.light * PANE.light * PANE.thin ** (1 - opened) * 2 ** (PANE.rises * Math.max(-0.3, Math.min(1, 1 + Math.log2(true1) / 2 - patch.depth))), much: layer.much * zooms * PANE.left, look, eye: { ...eye, at: [shortest(eyeX - by[0] - patch.middle[0], W) * one, shortest(eyeY - by[1] - patch.middle[1], H) * one, (-height - by[2] - patch.middle[2]) * one] } };
+    return { ...layer, light: PANE.lights[patch.depth] * PANE.light * PANE.thin ** (1 - opened) * 2 ** (PANE.rises * Math.max(-0.3, Math.min(1, 1 + Math.log2(true1) / 2 - patch.depth))), much: layer.much * zooms * PANE.left, look, eye: { ...eye, at: [shortest(eyeX - by[0] - patch.middle[0], W) * one, shortest(eyeY - by[1] - patch.middle[1], H) * one, (-height - by[2] - patch.middle[2]) * one] } };
   });
   if (layers.length === 0) return null;
   const ground = state.ground === 0 ? 0xff000000 : state.ground;
@@ -309,7 +311,7 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const { web, had, caster } = its;
   return {
     lay: (pixels, dust) => {
-      caster.paint(web, w, h, 0, eye, layers[0].look, { light: (first.patch as UnderPatch).light }, palette, ground, minute, 0, Object.assign([], { laid: layers }), null);
+      caster.paint(web, w, h, 0, eye, layers[0].look, { light: (first.patch as UnderPatch).light }, palette, ground, minute, 0, layers, null);
       // (The corners tell whether any of the window is past the patch: then the dust is drawn too.)
       const least = Math.min(cover(0, 0), cover(w, 0), cover(0, h), cover(w, h), cover(w / 2, 0), cover(w / 2, h), cover(0, h / 2), cover(w, h / 2));
       const dusts = least < 0.995;

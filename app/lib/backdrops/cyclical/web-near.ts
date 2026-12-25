@@ -19,11 +19,11 @@ export const NEAR = { /** Of a depth, before its own size: from where on a patch
 export const depthOf = (size: number): number => 1 - Math.log2(2 * LENS * size) / 2;
 export const sizeAt = (depth: number): number => wideOf(depth) / (2 * LENS);
 
-export type Near = { /** Those there, coarse before fine. `age`: 0 to 1, how far it has come; `goes`: another has taken its place. */ patches: { patch: Patch; shown: Shown; drawn: Drawn; age: number; /** The same for its galaxies, which take longer. */ shine: number; goes: boolean; /** How much of it, and of its galaxies, there was when another took its place: from there it goes, and never comes again. */ left: number; dims: number }[]; /** Those to come when their minute does: each goes on where one that is there ends. */ next: Patch[]; /** The page's own galaxies: which they are, and which of them a patch has now. */ names: Map<number, number>; hers: Uint8Array; /** The light they were last shown with. */ lit: Float32Array; /** How much of it the eye let through (`GALAXY.eases`). */ dimmer: number; /** Some of them are still coming up. */ rising: boolean; rest: Resting };
+export type Near = { /** The depth of its widest patch, which takes over from what was there before any. */ first: number; /** Those there, coarse before fine. `age`: 0 to 1, how far it has come; `goes`: another has taken its place. */ patches: { patch: Patch; shown: Shown; drawn: Drawn; age: number; /** The same for its galaxies, which take longer. */ shine: number; goes: boolean; /** How much of it, and of its galaxies, there was when another took its place: from there it goes, and never comes again. */ left: number; dims: number }[]; /** Those to come when their minute does: each goes on where one that is there ends. */ next: Patch[]; /** The page's own galaxies: which they are, and which of them a patch has now. */ names: Map<number, number>; hers: Uint8Array; /** The light they were last shown with. */ lit: Float32Array; /** How much of it the eye let through (`GALAXY.eases`). */ dimmer: number; /** Some of them are still coming up. */ rising: boolean; rest: Resting };
 /** What is known of the pictures made of the cloth: the view last painted, those made (each lies over the one before it), whether one is awaited, and the steps since anything was asked. */
 type Made = { lit: Float32Array; far: Float32Array; patch: Patch; stand: Stand; runs: number; w: number; h: number; lens: number; much: number; fine: number; /** The first, which takes over from the web itself, or one of the same view as the last, only later or finer: it may come slowly. */ slow: boolean; /** How deep its layer is, and how thick its thinnest tenth (`web-still.ts`). */ deep?: number; least?: number; /** Made of the woven leaves: quickly, so many follow one another; `turn`: with so many of them there. */ woven: boolean; turn: number };
 type Resting = { last: Stand | null; made: Made[]; waits: boolean; since: number; /** How many pictures the helper takes for one, and how the view goes from picture to picture: what one looks at (3), turn, tip, size (on the logarithm). */ took: number; goings: number[]; /** How far the first of them has come: it takes over from the web itself. */ come: number; /** Something still goes over: the next picture is wanted at once. */ goes: boolean };
-export const newNear = (seats: Seats | null = null): Near => ({ patches: [], next: [], names: new Map(seats === null ? [] : [...seats.name].map((name, i): [number, number] => [name, i]).filter(([name]) => name >= 0)), hers: new Uint8Array(seats?.name.length ?? 0), lit: new Float32Array(seats?.name.length ?? 0), dimmer: 1, rising: false, rest: { last: null, made: [], waits: false, since: 0, took: 30, goings: [0, 0, 0, 0, 0, 0], come: 0, goes: false } });
+export const newNear = (seats: Seats | null = null, first = DEPTHS.first): Near => ({ first, patches: [], next: [], names: new Map(seats === null ? [] : [...seats.name].map((name, i): [number, number] => [name, i]).filter(([name]) => name >= 0)), hers: new Uint8Array(seats?.name.length ?? 0), lit: new Float32Array(seats?.name.length ?? 0), dimmer: 1, rising: false, rest: { last: null, made: [], waits: false, since: 0, took: 30, goings: [0, 0, 0, 0, 0, 0], come: 0, goes: false } });
 const NONE = new Float32Array(0);
 /** How much a finer ball says of each box of a coarser patch. */
 function heldBy(patch: Patch, finer: Patch | null): Float32Array {
@@ -61,7 +61,7 @@ export function taken(near: Near, patch: Patch): void {
     it.shown = shownOf(it.patch, patch);
     handed(it.drawn, drawn);
   }
-  if (patch.depth === DEPTHS.first) {
+  if (patch.depth === near.first) {
     near.hers.fill(0);
     for (const j of drawn.own) if (j >= 0) near.hers[j] = 1;
   }
@@ -85,7 +85,7 @@ export function aged(near: Near, still: boolean): boolean {
 }
 const clear = (v: number): number => Math.max(0, Math.min(1, v));
 /** How much of a depth has come in, by how deep one looks. */
-const comes = (depth: number, k: number): number => clear(k === DEPTHS.first ? (depth - (k - NEAR.first)) / NEAR.first : (depth - (k - NEAR.from)) / NEAR.over);
+const comes = (depth: number, k: number, first = DEPTHS.first): number => clear(k === first ? (depth - (k - NEAR.first)) / NEAR.first : (depth - (k - NEAR.from)) / NEAR.over);
 
 const offOf = (p: Patch, q: V3): V3 => [0, 1, 2].map((c) => nearest(q[c] - p.middle[c])) as unknown as V3;
 /** Where the eye stands from a patch's middle: by the shortest way round to what one looks at, for the eye itself may stand more than half the box off. */
@@ -139,7 +139,7 @@ export function alongWith(near: Near, stand: Stand, from: number, to: number): V
 }
 const DRIFTS = new WeakMap<Patch, V3>();
 /** What is laid over the web at this stand, and how much of the web itself is left. */
-export function layersOf(near: Near, stand: Stand, w: number, h: number, minute: number): { base: number; over: Layers } {
+export function layersOf(near: Near, stand: Stand, w: number, h: number, minute: number, /** No: points alone, no picture made of a cloth (`under-pane.ts`). */ rested = true): { base: number; over: Layers } {
   const depth = depthOf(stand.size);
   const over: Layer[] = [];
   let base = 1;
@@ -149,19 +149,21 @@ export function layersOf(near: Near, stand: Stand, w: number, h: number, minute:
     const k = patch.depth;
     const next = near.patches.filter((it) => it.patch.depth === k + 1 && !it.goes);
     // (Where the finer one stands this one gives way to it, as far as it has come; and once it is all there, everywhere.)
-    const there = next.length === 0 ? 0 : comes(depth, k + 1) * here(k + 1);
+    const there = next.length === 0 ? 0 : comes(depth, k + 1, near.first) * here(k + 1);
     const own = goes ? left * (1 - Math.max(0, ...near.patches.filter((it) => it.patch.depth === k && !it.goes).map((it) => it.age))) : age;
-    const much = comes(depth, k) * own * (1 - (there >= 1 ? clear((depth - k - NEAR.gone) / 0.5) * holds(next[0].patch, stand) : 0));
-    if (k === DEPTHS.first && !goes) base = 1 - ease(clear((depth - (k - 0.4)) / 0.45) * here(k));
+    const much = comes(depth, k, near.first) * own * (1 - (there >= 1 ? clear((depth - k - NEAR.gone) / 0.5) * holds(next[0].patch, stand) : 0));
+    // (Not longer than one needs: while both are there a picture costs both.)
+    if (k === near.first && !goes) base = 1 - ease(clear((depth - (k - 0.4)) / 0.25) * here(k));
     if (much <= 0.01) continue;
     const s = standIn(patch, stand);
     shown.runs = runsAt(patch, minute);
     over.push({ shown, measure: 2 * patch.ball, eye: eyeOf(s, w, h), look: lookIn(s, w, h), much, there });
   }
+  if (!rested) return { base, over: over.reverse() };
   const finest = near.patches.filter((it) => !it.goes && comes(depth, it.patch.depth) > 0.5 && holds(it.patch, stand) >= 0.6).at(-1);
   const rests = restsOf(near, finest?.patch ?? null, stand, w, h, minute);
-  // (The web itself stands until a picture made of the cloth is there to take over from it: points alone would be grain.)
-  base = 1 - (1 - base) * Math.max(near.rest.come, clear((depth - 1.6) / 0.4));
+  // (The web itself stands until a picture made of the cloth is there to take over from it: points alone would be grain, and both together cost twice.)
+  base = 1 - (1 - base) * Math.max(near.rest.come, clear((depth - 2.2) / 0.4));
   return { base: base < 0.004 ? 0 : base, over: Object.assign(over.reverse(), { depth, rests }) };
 }
 const dot = (a: readonly number[], b: readonly number[]): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -215,7 +217,8 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
   rest.since += 1;
   // (Each comes in over those under it; what lies under a whole one is let go, and what is too far from what one sees now goes.)
   // (One is let go only when a later one that is all there covers the window; one of no more use thins away.)
-  for (const it of rest.made) it.much = Math.max(0, Math.min(1, it.much + (far(it.stand, stand, w, h) ? -1 / NEAR.follows : 1 / (it.slow ? NEAR.ripens : it.woven ? NEAR.wove : NEAR.follows))));
+  // (And of woven ones that don't cover the window, as when one rolls out, the oldest under two later ones goes quickly: five at once cost as much as all the rest of the page.)
+  for (const [i, it] of rest.made.entries()) it.much = Math.max(0, Math.min(1, it.much + (it.woven && i < rest.made.length - NEAR.over1 && rest.made[i + 1].much >= 1 ? -1 / NEAR.wove : far(it.stand, stand, w, h) ? -1 / NEAR.follows : 1 / (it.slow ? NEAR.ripens : it.woven ? NEAR.wove : NEAR.follows))));
   const covers = rest.made.reduce((at, it, i) => (it.much >= 1 && carriedTo(it, stand, w, h, minute).whole ? i : at), 0);
   rest.made = rest.made.slice(covers).filter((it) => it.much > 0);
   while (rest.made.length > 5) rest.made.shift();
@@ -352,18 +355,18 @@ function mostOf(key: object, n: number, mostAt: (i: number) => number): Float32A
   MOSTS.set(key, most);
   return most;
 }
-/** THE SHORT LIST: of tens of thousands a few thousand can be seen. Each list is gone through whole only once in so many pictures, the lists in turns; between, only those that could be seen then. One that comes into reach meanwhile is still as faint as can be. */
+/** THE SHORT LIST: of tens of thousands a few thousand can be seen. A list is gone through whole only once in so many pictures, a tenth of it in each (all at once it made one picture in ten twice as dear); of the rest only those that could be seen then. One that comes into reach meanwhile is still as faint as can be. */
 const AGAIN = 10;
-const SHORT = new WeakMap<object, { at: Int32Array; count: number; due: number }>();
+/** `at`: those of each tenth, where the tenth itself begins; `count`: how many. */
+type Short = { at: Int32Array; count: Int32Array; anew: boolean };
+const SHORT = new WeakMap<object, Short>();
 let pictures = 0;
-function shortOf(key: object, n: number, turn: number, whole: boolean): { list: Int32Array | null; its: { at: Int32Array; count: number; due: number } } {
-  let its = SHORT.get(key);
-  const anew = its === undefined || whole || pictures >= its.due;
-  if (its === undefined) SHORT.set(key, (its = { at: new Int32Array(n), count: 0, due: 0 }));
-  if (!anew) return { list: its.at, its };
-  its.due = pictures + 1 + ((turn * 2 + AGAIN - 1 - (pictures % AGAIN) + AGAIN) % AGAIN);
-  its.count = 0;
-  return { list: null, its };
+function shortOf(key: object, n: number, whole: boolean): Short {
+  const had = SHORT.get(key);
+  const its = had ?? { at: new Int32Array(n), count: new Int32Array(AGAIN), anew: true };
+  its.anew = had === undefined || whole;
+  if (had === undefined) SHORT.set(key, its);
+  return its;
 }
 /** The shortest way round the box, for what is less than a box and a half off. */
 const short = (d: number): number => (d > SIDE / 2 ? d - SIDE : d < -SIDE / 2 ? d + SIDE : d);
@@ -445,21 +448,27 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
     const { seats, a, b, turned, falls, lives } = held;
     const most = mostOf(b, seats.light.length, (i) => seats.light[i] * Math.max(a[i * 4 + 3], b[i * 4 + 3]) * (lives === undefined ? 1 : lives[i * 3 + 2]));
     const come = open * open;
-    const { list, its } = shortOf(b, most.length, 0, steps === Infinity);
-    const end = list === null ? most.length : its.count;
-    for (let k = 0; k < end; k += 1) {
-      const i = list === null ? k : list[k];
-      if (seats.light[i] < least) break;
-      if (most[i] < least || near.hers[i] === 1) continue;
-      const fall = open >= 1 ? 1 : come + (1 - come) * falls[i];
-      if (fall <= 0) continue;
-      const o = i * 4;
-      if (reach < 1 && (Math.abs(short(a[o] - X)) > reach || Math.abs(short(a[o + 1] - Y)) > reach || Math.abs(short(a[o + 2] - Z)) > reach)) {
-        near.lit[i] = 0;
-        continue;
+    const its = shortOf(b, most.length, steps === Infinity);
+    for (let part = 0; part < AGAIN; part += 1) {
+      const [first, last] = [part, part + 1].map((v) => Math.floor((v * most.length) / AGAIN));
+      const list = its.anew || part === pictures % AGAIN ? null : its.at;
+      const end = list === null ? last : first + its.count[part];
+      let some = first;
+      for (let k = first; k < end; k += 1) {
+        const i = list === null ? k : list[k];
+        if (seats.light[i] < least) break;
+        if (most[i] < least || near.hers[i] === 1) continue;
+        const fall = open >= 1 ? 1 : come + (1 - come) * falls[i];
+        if (fall <= 0) continue;
+        const o = i * 4;
+        if (reach < 1 && (Math.abs(short(a[o] - X)) > reach || Math.abs(short(a[o + 1] - Y)) > reach || Math.abs(short(a[o + 2] - Z)) > reach)) {
+          near.lit[i] = 0;
+          continue;
+        }
+        const seen = put(a[o] + (b[o] - a[o]) * turned, a[o + 1] + (b[o + 1] - a[o + 1]) * turned, a[o + 2] + (b[o + 2] - a[o + 2]) * turned, seats.light[i] * (a[o + 3] + (b[o + 3] - a[o + 3]) * turned) * fall, lives, near.lit, i, seats.name);
+        if (list === null && seen) its.at[some++] = i;
       }
-      const seen = put(a[o] + (b[o] - a[o]) * turned, a[o + 1] + (b[o + 1] - a[o + 1]) * turned, a[o + 2] + (b[o + 2] - a[o + 2]) * turned, seats.light[i] * (a[o + 3] + (b[o + 3] - a[o + 3]) * turned) * fall, lives, near.lit, i, seats.name);
-      if (list === null && seen) its.at[its.count++] = i;
+      if (list === null) its.count[part] = some - first;
     }
   }
   for (const { patch, drawn, shine, goes, dims } of near.patches) {
@@ -482,41 +491,47 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
     const most = mostOf(drawn, drawn.count, (i) => light[i] * (own[i] >= 0 ? 1 : Math.max(was[i], weight[i])) * lives[i * 3 + 2]);
     // (On its way it may still be some way off from where it will be.)
     const off = reach + (t < 1 ? 0.03 : 0.2 * patch.ball);
-    const { list, its } = shortOf(drawn, most.length, patch.depth - 1, steps === Infinity);
-    const end = list === null ? most.length : its.count;
-    for (let k = 0; k < end; k += 1) {
-      const i = list === null ? k : list[k];
-      if (light[i] < least) break;
-      if (most[i] < least || hers[i] === 1) continue;
-      const o = i * 3;
-      if (off < 1 && (Math.abs(short(to[o] - X)) > off || Math.abs(short(to[o + 1] - Y)) > off || Math.abs(short(to[o + 2] - Z)) > off)) {
-        lit[i] = 0;
-        continue;
+    const its = shortOf(drawn, most.length, steps === Infinity);
+    for (let part = 0; part < AGAIN; part += 1) {
+      const [first, last] = [part, part + 1].map((v) => Math.floor((v * most.length) / AGAIN));
+      const list = its.anew || part === pictures % AGAIN ? null : its.at;
+      const end = list === null ? last : first + its.count[part];
+      let some = first;
+      for (let k = first; k < end; k += 1) {
+        const i = list === null ? k : list[k];
+        if (light[i] < least) break;
+        if (most[i] < least || hers[i] === 1) continue;
+        const o = i * 3;
+        if (off < 1 && (Math.abs(short(to[o] - X)) > off || Math.abs(short(to[o + 1] - Y)) > off || Math.abs(short(to[o + 2] - Z)) > off)) {
+          lit[i] = 0;
+          continue;
+        }
+        let x = from[o];
+        let y = from[o + 1];
+        let z = from[o + 2];
+        let had = was[i];
+        const j = own[i];
+        if (j >= 0 && held !== null) {
+          const p = j * 4;
+          x = held.a[p] + (held.b[p] - held.a[p]) * held.turned;
+          y = held.a[p + 1] + (held.b[p + 1] - held.a[p + 1]) * held.turned;
+          z = held.a[p + 2] + (held.b[p + 2] - held.a[p + 2]) * held.turned;
+          had = held.a[p + 3] + (held.b[p + 3] - held.a[p + 3]) * held.turned;
+        }
+        const q = i * 4;
+        x += (to[o] + go[o] * runs - x) * t;
+        y += (to[o + 1] + go[o + 1] * runs - y) * t;
+        z += (to[o + 2] + go[o + 2] * runs - z) * t;
+        had += (weight[i] - had) * t;
+        now[q] = x;
+        now[q + 1] = y;
+        now[q + 2] = z;
+        now[q + 3] = had;
+        const by = inner > 0 && less < 1 && short(x - f0x) ** 2 + short(y - f1x) ** 2 + short(z - f2x) ** 2 < inner ? less : 1;
+        const seen = put(x, y, z, light[i] * had * old * by, lives, lit, i, patch.galaxies.name);
+        if (list === null && seen) its.at[some++] = i;
       }
-      let x = from[o];
-      let y = from[o + 1];
-      let z = from[o + 2];
-      let had = was[i];
-      const j = own[i];
-      if (j >= 0 && held !== null) {
-        const p = j * 4;
-        x = held.a[p] + (held.b[p] - held.a[p]) * held.turned;
-        y = held.a[p + 1] + (held.b[p + 1] - held.a[p + 1]) * held.turned;
-        z = held.a[p + 2] + (held.b[p + 2] - held.a[p + 2]) * held.turned;
-        had = held.a[p + 3] + (held.b[p + 3] - held.a[p + 3]) * held.turned;
-      }
-      const q = i * 4;
-      x += (to[o] + go[o] * runs - x) * t;
-      y += (to[o + 1] + go[o + 1] * runs - y) * t;
-      z += (to[o + 2] + go[o + 2] * runs - z) * t;
-      had += (weight[i] - had) * t;
-      now[q] = x;
-      now[q + 1] = y;
-      now[q + 2] = z;
-      now[q + 3] = had;
-      const by = inner > 0 && less < 1 && short(x - f0x) ** 2 + short(y - f1x) ** 2 + short(z - f2x) ** 2 < inner ? less : 1;
-      const seen = put(x, y, z, light[i] * had * old * by, lives, lit, i, patch.galaxies.name);
-      if (list === null && seen) its.at[its.count++] = i;
+      if (list === null) its.count[part] = some - first;
     }
   }
   const eases = GALAXY.eases * Math.pow(GALAXY.more, Math.max(0, depth - 1));

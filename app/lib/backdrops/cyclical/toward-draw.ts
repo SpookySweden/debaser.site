@@ -12,9 +12,9 @@ const ease = (t: number): number => {
   const v = Math.max(0, Math.min(1, t));
   return v * v * (3 - 2 * v);
 };
-export const DRAWN = { /** How thick a strand of falling gas is, each way (light-years), and how many cells of that are drawn at most. */ thick: 900, most: 3, /** What lies thicker than even is shown by the root of it: a strand here is one, where the web's are the crests of many leaves whose light goes over all of them. */ shows: 0.55, /** Its warmth in the web's own measure. */ heat: 5e-6, /** The haze: how much in the middle, how wide its core (light-years), how it falls. */ haze: { much: 0.06, core: 5.5e4, by: 0.9, web: 0.17, from: 1.5, to: 10 }, stars: 0.95 };
+export const DRAWN = { /** From this width in (light-years) the threads thin out behind one, down to an eighth: the galaxy stands before one alone. */ behind: 7e5, /** How thick a strand of falling gas is, each way (light-years), and how many cells of that are drawn at most. */ thick: 900, most: 3, /** What lies thicker than even is shown by the root of it: a strand here is one, where the web's are the crests of many leaves whose light goes over all of them. */ shows: 0.55, /** Its warmth in the web's own measure. */ heat: 5e-6, /** The haze: how much in the middle, how wide its core (light-years), how it falls. */ haze: { much: 0.06, core: 5.5e4, by: 0.9, web: 0.17, from: 1.5, to: 10 }, stars: 0.95 };
 /** THE INK'S RISE: what lies thinner than a third of the even isn't seen, and light rises steeper than on the woven web's own scale, so that black stays black between its threads. (The bench's: from 2^-1.5, by the power 2.1 where the scale has 1.5.) */
-export const RISES = { from: -1.5, by: 1.4, /** From farther off than this (light-years) the web's own ink, more and more: its threads are thin there and would go out. */ far: [2.4e6, 1.1e7] as readonly number[], scale: [-5, 8.1] as readonly number[] };
+export const RISES = { from: -1.2, by: 1.4, /** From farther off than this (light-years) the web's own ink, more and more: its threads are thin there and would go out. */ far: [2.4e6, 1.1e7] as readonly number[], scale: [-5, 8.1] as readonly number[] };
 const RISE = Float32Array.from({ length: 2048 }, (_, i) => {
   const at = i / 64 - 8;
   const [low, high] = RISES.scale;
@@ -37,7 +37,7 @@ export function gasInto(all: Float32Array, { gas }: Halo, { at, right, down, ahe
   const lit = new Float32Array(w * h);
   // (Even matter weighs 1 in a cell: a cell here is so many cubic light-years of the layer that is lit.)
   const cell = wide / w;
-  const one = (1 / (EVEN * cell * cell * 0.6 * wide));
+  const one = (1 / (EVEN * cell * cell * 0.6 * wide)) * (0.12 + 0.88 * ease((wide / DRAWN.behind - 0.25) / 0.75));
   const seen = (x0: number, y0: number, z0: number): [number, number, number] => {
     const [x, y, z] = [x0 - at[0], y0 - at[1], z0 - at[2]];
     const d = x * ahead[0] + y * ahead[1] + z * ahead[2];
@@ -142,7 +142,7 @@ export function hazeOver(px: Uint32Array, { at, right, down, w, h, focal, size, 
   const comes = ease(Math.log2(3.6e6 / wide) / 2.2) * much * most;
   const c = core * (halo / 7.2e5);
   // (Where the galaxy is on the screen.)
-  const [cx, cy] = [w / 2 - (at[0] * right[0] * focal) / size, h / 2 - (at[1] * down[1] * focal) / size];
+  const [cx, cy] = [w / 2 - ((at[0] * right[0] + at[1] * right[1]) * focal) / size, h / 2 - ((at[0] * down[0] + at[1] * down[1]) * focal) / size];
   // (Nothing in it has an edge: worked out on every fourth cell, and evenly between. Two numbers: how much, and that times how warm.)
   const [w4, h4] = [(w >> 2) + 2, (h >> 2) + 2];
   if (SMOKE.at.length < w4 * h4 * 2) SMOKE.at = new Float32Array(w4 * h4 * 2);
@@ -160,8 +160,8 @@ export function hazeOver(px: Uint32Array, { at, right, down, w, h, focal, size, 
      let g = 0;
      for (const web of webs) {
       const { grows, from: from1 } = web;
-      const a = Math.max(0, Math.min(web.w - 1.001, (from1[0] / 2 + x / grows) / 4));
-      const b = Math.max(0, Math.min(web.h - 1.001, (from1[1] / 2 + y / grows) / 4));
+      const a = Math.max(0, Math.min(web.w - 1.001, (from1[0] / 2 + (x * right[0] + y * down[0]) / grows) / 4));
+      const b = Math.max(0, Math.min(web.h - 1.001, (from1[1] / 2 + (x * right[1] + y * down[1]) / grows) / 4));
       const [k, l] = [a | 0, b | 0];
       const q = l * web.w + k;
       const [p, r] = [a - k, b - l];
@@ -197,7 +197,7 @@ export function hazeOver(px: Uint32Array, { at, right, down, w, h, focal, size, 
 }
 const SMOKE = { at: new Float32Array(0), light: new Float32Array(0), ink: new Uint8Array(0) };
 /** The stars of its dwarfs and torn streams. `inks`: blue, white, amber, rose. Far off a whole dwarf is one mark, as bright as it is near. */
-export function starsOver(px: Uint32Array, { stars }: Pick<Halo, 'stars'>, { at, right, down, ahead, focal, w, h, size, wide }: HaloEye, inks: readonly Ink[]): void {
+export function starsOver(px: Uint32Array, { stars }: Pick<Halo, 'stars'>, { at, right, down, ahead, focal, w, h, size, wide }: HaloEye, inks: readonly Ink[], share = 1, ground = 0): void {
   if (SMOKE.light.length !== w * h) Object.assign(SMOKE, { light: new Float32Array(w * h), ink: new Uint8Array(w * h) });
   const { light, ink } = SMOKE;
   light.fill(0);
@@ -218,6 +218,6 @@ export function starsOver(px: Uint32Array, { stars }: Pick<Halo, 'stars'>, { at,
     if (e > light[i] * 0.6) ink[i] = stars[o + 3];
     light[i] += e;
   }
-  for (let i = 0; i < light.length; i += 1) if (light[i] > 0.03) px[i] = laidOver(px[i], inks[ink[i]], DRAWN.stars * (1 - Math.exp(-1.5 * light[i])));
+  for (let i = 0; i < light.length; i += 1) if (light[i] > 0.03) px[i] = laidOver(px[i] || ground, inks[ink[i]], share * DRAWN.stars * (1 - Math.exp(-1.5 * light[i])));
 }
 const pow2 = (v: number): number => v * Math.sqrt(v);
