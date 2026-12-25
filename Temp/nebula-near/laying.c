@@ -16,10 +16,21 @@ EX(asideX) i8 *asideX(void) { return ASIDE_X; }
 EX(asideY) i8 *asideY(void) { return ASIDE_Y; }
 EX(bayer) u8 *bayer(void) { return BAYER; }
 #define TONES 16
-static f64 LIFTS[(TONES + 1) * 256]; static u16 LEVELS[65536]; static u8 levelled[256];
-EX(begin) void begin(void) { for (int n = 0; n < (TONES + 1) * 256; n++) LIFTS[n] = (f64)((n >> 8) * 255) / (f64)(TONES * ((n & 255) > 1 ? n & 255 : 1)); }
+static f64 LIFTS[(TONES + 1) * 256]; static u16 LEVELS[65536];
+/*
+ * The same lifts for four cells at once, in single precision. A sum lands on the same whole number as in double but for exact ties, and of those only with the pairs of tone and brightness in `ODD` (every page's colour, every colour of a dot, all 134 million, were gone through: `laying-ties.c`): those are marked by a
+ * lift below nothing, and a tie among them is worked out as it was.
+ */
+static f32 QUICK[(TONES + 1) * 256];
+static const u16 ODD[] = { 361, 373, 443, 466, 477, 490, 617, 629, 699, 722, 733, 746, 747, 843, 851, 855, 913, 918, 927, 934, 942, 943, 1129, 1141, 1211, 1234, 1245, 1258, 1259, 1313, 1346, 1399, 1405, 1412, 1425, 1439, 1493, 1518, 1530, 1611, 1619, 1623, 1681, 1686, 1695, 1702, 1710, 1711, 1815, 1838, 1845, 1884, 1889, 1898, 1967, 1976, 1986, 1995, 2001, 2004, 2011, 2015, 2073, 2077, 2098, 2101, 2106, 2139, 2141, 2148, 2151, 2153, 2154, 2164, 2165, 2169, 2230, 2233, 2234, 2235, 2239, 2248, 2251, 2254, 2255, 2258, 2260, 2265, 2269, 2280, 2281, 2282, 2283, 2290, 2469, 2529, 2553, 2593, 2626, 2679, 2685, 2692, 2705, 2719, 2773, 2798, 2810, 2897, 2969, 2975, 2978, 2983, 3051, 3053, 3061, 3147, 3155, 3159, 3217, 3222, 3231, 3238, 3246, 3247, 3363, 3371, 3377, 3398, 3414, 3423, 3426, 3468, 3487, 3491, 3500, 3518, 3524, 3607, 3630, 3637, 3676, 3681, 3690, 3759, 3768, 3778, 3787, 3793, 3796, 3803, 3807, 3867, 3877, 3887, 3894, 3909, 3914, 3934, 3939, 3948, 3973, 3978, 3983, 3988, 3995, 4001, 4009, 4017, 4027, 4028, 4038, 4056, 4061, 4077, 4146, 4154, 4196, 4202, 4212, 4278, 4282, 4296, 4302, 4306, 4308, 4328, 4330, 4338 };
+static void levelsOf(int how);
+EX(begin) void begin(void) {
+  for (int n = 0; n < (TONES + 1) * 256; n++) { LIFTS[n] = (f64)((n >> 8) * 255) / (f64)(TONES * ((n & 255) > 1 ? n & 255 : 1)); QUICK[n] = (f32)LIFTS[n]; }
+  for (u32 n = 0; n < sizeof(ODD) / 2; n++) QUICK[ODD[n]] = -QUICK[ODD[n]];
+  for (int how = 0; how < 256; how++) levelsOf(how);
+}
 static void levelsOf(int how) {
-  levelled[how] = 1; f64 clear = how / 255.0;
+  f64 clear = how / 255.0;
   for (int t = 0; t < 256; t++) {
     f64 tone = (t * (f64)TONES) / 255; int under = (int)tone; f64 x = ((tone - under - clear / 2) / (1 - clear)) * 255; int cut = !(x > 0) ? 0 : x >= 255 ? 255 : (int)__builtin_ceil(x);
     LEVELS[(how << 8) + t] = (u16)((under << 8) | cut);
@@ -133,6 +144,63 @@ static inline void cells(int i0, int i1, int at, int x, int y, int dx, int dy, i
     }
   }
 }
+/*
+ * Four look-ups at once of a run that is all inside the tile and laid softly: the same whole sums as `cells`, side by side. Each of its four dots counts by whole 256ths, and what they come to never goes past sixteen bits, so the order of adding is no matter.
+ * (Nothing of a dot lets all through that lies behind it, so those of the four that are empty need no asking: only how clear the tones are stays as it was there.)
+ */
+static inline void four_(int at, int x, int y, int dx, int dy, int many, int blur, const u8 *noiseX, const u8 *noiseY) {
+  const V one = wasm_i32x4_splat(256), low = wasm_i32x4_splat(255), k = wasm_i32x4_const(0, 1, 2, 3), none = wasm_i32x4_splat(0);
+  const V vx = wasm_i32x4_add(wasm_i32x4_splat(x), wasm_i32x4_mul(k, wasm_i32x4_splat(dx))), vy = wasm_i32x4_add(wasm_i32x4_splat(y), wasm_i32x4_mul(k, wasm_i32x4_splat(dy)));
+  const V sx = wasm_i32x4_sub(vx, wasm_i32x4_splat(FINE >> 1)), sy = wasm_i32x4_sub(vy, wasm_i32x4_splat(FINE >> 1)), wide = wasm_i32x4_splat(tw);
+  const V o = wasm_i32x4_add(wasm_i32x4_mul(wasm_i32x4_shr(sy, 16), wide), wasm_i32x4_shr(sx, 16));
+  const u32 *q0 = dots + wasm_i32x4_extract_lane(o, 0), *q1 = dots + wasm_i32x4_extract_lane(o, 1), *q2 = dots + wasm_i32x4_extract_lane(o, 2), *q3 = dots + wasm_i32x4_extract_lane(o, 3);
+  /* (the upper two dots of two look-ups in one, and the lower two) */
+  const V a0 = wasm_v128_load64_lane(q1, wasm_v128_load64_zero(q0), 1), b0 = wasm_v128_load64_lane(q1 + tw, wasm_v128_load64_zero(q0 + tw), 1), a1 = wasm_v128_load64_lane(q3, wasm_v128_load64_zero(q2), 1), b1 = wasm_v128_load64_lane(q3 + tw, wasm_v128_load64_zero(q2 + tw), 1);
+  if (!wasm_v128_any_true(wasm_v128_or(wasm_v128_or(a0, b0), wasm_v128_or(a1, b1)))) return;
+  const V fx = wasm_v128_and(wasm_i32x4_shr(sx, 8), low), fy = wasm_v128_and(wasm_i32x4_shr(sy, 8), low), gx = wasm_i32x4_sub(one, fx), gy = wasm_i32x4_sub(one, fy);
+  const V w1 = wasm_u32x4_shr(wasm_i32x4_mul(gx, gy), 8), w2 = wasm_u32x4_shr(wasm_i32x4_mul(fx, gy), 8), w3 = wasm_u32x4_shr(wasm_i32x4_mul(gx, fy), 8), w4 = wasm_i32x4_sub(wasm_i32x4_sub(wasm_i32x4_sub(one, w1), w2), w3);
+  const V up = wasm_v128_or(w1, wasm_i32x4_shl(w2, 16)), down = wasm_v128_or(w3, wasm_i32x4_shl(w4, 16));
+#define BESIDE(v) wasm_i8x16_shuffle(v, v, 0, 4, 1, 5, 2, 6, 3, 7, 8, 12, 9, 13, 10, 14, 11, 15)
+  const V p0 = BESIDE(a0), r0 = BESIDE(b0), p1 = BESIDE(a1), r1 = BESIDE(b1);
+#define SUM(half, p, r, n) wasm_u32x4_shr(wasm_i32x4_add(wasm_i32x4_dot_i16x8(wasm_u16x8_extend_##half##_u8x16(p), wasm_i32x4_shuffle(up, up, n, n, n, n)), wasm_i32x4_dot_i16x8(wasm_u16x8_extend_##half##_u8x16(r), wasm_i32x4_shuffle(down, down, n, n, n, n))), 8)
+  const V s0 = SUM(low, p0, r0, 0), s1 = SUM(high, p0, r0, 1), s2 = SUM(low, p1, r1, 2), s3 = SUM(high, p1, r1, 3);
+  const V own01 = wasm_i16x8_narrow_i32x4(s0, s1), own23 = wasm_i16x8_narrow_i32x4(s2, s3);
+  /* (each before the one cell of the stack, or the two) */
+#define ALPHA(v) wasm_i16x8_sub(wasm_i16x8_splat(256), wasm_i16x8_shuffle(v, v, 3, 3, 3, 3, 7, 7, 7, 7))
+#define LAID(was, own) ({ const V w_ = was, m_ = own; wasm_v128_xor(wasm_u16x8_min(wasm_i16x8_add(wasm_u16x8_shr(wasm_i16x8_mul(wasm_v128_xor(w_, turn), ALPHA(m_)), 8), wasm_v128_and(m_, light)), low16), turn); })
+  const V turn = wasm_u16x8_const(0, 0, 0, 255, 0, 0, 0, 255), light = wasm_u16x8_const(65535, 65535, 65535, 0, 65535, 65535, 65535, 0), low16 = wasm_u16x8_splat(255);
+  u32 *to = stack + at;
+  if (many == 2) {
+    const V w_0 = wasm_v128_load(to), w_1 = wasm_v128_load(to + 4);
+    wasm_v128_store(to, wasm_u8x16_narrow_i16x8(LAID(wasm_u16x8_extend_low_u8x16(w_0), wasm_i64x2_shuffle(own01, own01, 0, 0)), LAID(wasm_u16x8_extend_high_u8x16(w_0), wasm_i64x2_shuffle(own01, own01, 1, 1))));
+    wasm_v128_store(to + 4, wasm_u8x16_narrow_i16x8(LAID(wasm_u16x8_extend_low_u8x16(w_1), wasm_i64x2_shuffle(own23, own23, 0, 0)), LAID(wasm_u16x8_extend_high_u8x16(w_1), wasm_i64x2_shuffle(own23, own23, 1, 1))));
+  } else {
+    const V w_0 = wasm_v128_load(to);
+    wasm_v128_store(to, wasm_u8x16_narrow_i16x8(LAID(wasm_u16x8_extend_low_u8x16(w_0), own01), LAID(wasm_u16x8_extend_high_u8x16(w_0), own23)));
+  }
+  /* (how clear its tones are: the dot a little aside, where there is one at all) */
+  const V by = wasm_i32x4_splat(blur), hx = wasm_i32x4_shr(wasm_i32x4_add(vx, wasm_i32x4_mul(wasm_i32x4_extend_low_i16x8(wasm_i16x8_extend_low_i8x16(wasm_v128_load32_zero(noiseX))), by)), 16), hy = wasm_i32x4_shr(wasm_i32x4_add(vy, wasm_i32x4_mul(wasm_i32x4_extend_low_i16x8(wasm_i16x8_extend_low_i8x16(wasm_v128_load32_zero(noiseY))), by)), 16);
+  const V t = wasm_i32x4_add(wasm_i32x4_mul(hy, wide), hx), is = wasm_i64x2_ne(wasm_i64x2_shuffle(own01, own01, 0, 1), none), is2 = wasm_i64x2_ne(own23, none);
+  u8 *c = clears + at;
+  if (wasm_i64x2_all_true(own01) && wasm_i64x2_all_true(own23)) {
+    const u32 h0 = hows[wasm_i32x4_extract_lane(t, 0)], h1 = hows[wasm_i32x4_extract_lane(t, 1)], h2 = hows[wasm_i32x4_extract_lane(t, 2)], h3 = hows[wasm_i32x4_extract_lane(t, 3)];
+    if (many == 2) *(u64 *)c = (u64)((h0 | h1 << 16) * 0x0101u) | (u64)((h2 | h3 << 16) * 0x0101u) << 32; else *(u32 *)c = h0 | h1 << 8 | h2 << 16 | h3 << 24;
+    return;
+  }
+#define CLEAR(n, m, l) if (wasm_i64x2_extract_lane(m, l)) { const u8 how = hows[wasm_i32x4_extract_lane(t, n)]; c[many * n] = how; if (many == 2) c[2 * n + 1] = how; }
+  CLEAR(0, is, 0) CLEAR(1, is, 1) CLEAR(2, is2, 0) CLEAR(3, is2, 1)
+}
+/* which patch of the fine fire each cell of a run is on that shows (0: none), for a run all inside the tile; whether any is */
+static inline int patches(int x, int y, int sx, int sy, int many, int i0, int *on) {
+  const V k = wasm_i32x4_const(0, 1, 2, 3), wide = wasm_i32x4_splat(tw), dx = wasm_i32x4_splat(sx), dy = wasm_i32x4_splat(sy); V vx = wasm_i32x4_add(wasm_i32x4_splat(x), wasm_i32x4_mul(k, dx)), vy = wasm_i32x4_add(wasm_i32x4_splat(y), wasm_i32x4_mul(k, dy)); int any = 0;
+  for (int i = 0; i < many; i += 4, vx = wasm_i32x4_add(vx, wasm_i32x4_shl(dx, 2)), vy = wasm_i32x4_add(vy, wasm_i32x4_shl(dy, 2))) {
+    const V o = wasm_i32x4_add(wasm_i32x4_mul(wasm_i32x4_shr(vy, 16), wide), wasm_i32x4_shr(vx, 16));
+    on[i] = fireAt[wasm_i32x4_extract_lane(o, 0)]; on[i + 1] = fireAt[wasm_i32x4_extract_lane(o, 1)]; on[i + 2] = fireAt[wasm_i32x4_extract_lane(o, 2)]; on[i + 3] = fireAt[wasm_i32x4_extract_lane(o, 3)];
+    if ((on[i] | on[i + 1] | on[i + 2] | on[i + 3]) == 0) continue;
+    for (int n = i; n < i + 4; n++) { if (on[n] > fireThere && WHICH[fireRow + ((i0 + n) & 63)] >= fireCome) on[n] = 0; any |= on[n]; }
+  }
+  return any;
+}
 /* one short run (`stackRun`) */
 static void run(int i0, int i1, f64 x0, f64 y0, f64 px, f64 py, int j, int big) {
   int x = whole(x0 * FINE), y = whole(y0 * FINE);
@@ -144,6 +212,24 @@ static void run(int i0, int i1, f64 x0, f64 y0, f64 px, f64 py, int j, int big) 
   int inner = step < 64 && (((x < x9 ? x : x9) - aside) >> 16) >= 0 && (((y < y9 ? y : y9) - aside) >> 16) >= 0 && (((x < x9 ? x9 : x) + aside) >> 16) < tw && (((y < y9 ? y9 : y) + aside) >> 16) < th;
   int row = (many == 2 ? (j >> 1) & 63 : (j >> big) & 63) * 64, at = j * W + i0;
   fireRow = (j & 63) * 64;
+  if (inner && blur > 60 && (i0 & 15) == 0 && ((i1 - i0) & (4 * many - 1)) == 0) {
+    const int n = row + ((i0 >> half) & 63), all = (i1 - i0) >> half;
+    int on[RUN]; u32 behind[RUN]; u8 clear[RUN]; const int lit = fireAt != 0 && patches(x, y, dx >> half, dy >> half, i1 - i0, i0, on);
+    if (lit) { __builtin_memcpy(behind, stack + at, (i1 - i0) * 4); __builtin_memcpy(clear, clears + at, i1 - i0); }
+    if (many == 2) for (int q = 0; q < all; q += 4) four_(at + q * 2, x + dx * q, y + dy * q, dx, dy, 2, blur, (const u8 *)ASIDE_X + n + q, (const u8 *)ASIDE_Y + n + q);
+    else for (int q = 0; q < all; q += 4) four_(at + q, x + dx * q, y + dy * q, dx, dy, 1, blur, (const u8 *)ASIDE_X + n + q, (const u8 *)ASIDE_Y + n + q);
+    /* (where the fine fire has a patch, that stands there instead, before what was there) */
+    if (lit) for (int i = 0; i < i1 - i0; i++) {
+      const int patch = on[i], fx = x + (dx >> half) * i, fy = y + (dy >> half) * i;
+      if (patch == 0) continue;
+      const int q = ((patch - 1) * fireK + (((fy & 65535) * fireK) >> 16)) * fireK + (((fx & 65535) * fireK) >> 16); const u32 mine = fireDots[q];
+      if (mine == 0) { stack[at + i] = behind[i]; clears[at + i] = clear[i]; continue; }
+      const V own = wasm_u16x8_extend_low_u8x16(wasm_u32x4_splat(mine));
+      stack[at + i] = wasm_i32x4_extract_lane(over(wasm_u16x8_extend_low_u8x16(wasm_u32x4_splat(behind[i])), own, wasm_i16x8_sub(wasm_i16x8_splat(256), wasm_i16x8_shuffle(own, own, 3, 3, 3, 3, 3, 3, 3, 3))), 0);
+      clears[at + i] = fireHows[q];
+    }
+    return;
+  }
   if (fireAt && inner) cells(i0, i1, at, x, y, dx, dy, many, half, blur, row, blur > 60, 1, 1);
   else if (fireAt) cells(i0, i1, at, x, y, dx, dy, many, half, blur, row, blur > 60, 0, 1);
   else if (inner && blur > 60) cells(i0, i1, at, x, y, dx, dy, many, half, blur, row, 1, 1, 0);
@@ -159,12 +245,14 @@ EX(depth) int depth(int w, int h, int first, int every, int big, int full_, int 
     int band = j / BAND;
     for (int q = band; q <= band + 1; q++) if (!have[q]) { have[q] = 1; for (int n = n0, o = q * across + n0; n <= n1; n++, o++) { on[o] = placed(n * RUN + 0.5 - hw, hh - q * BAND - 0.5); nx[o] = putX; ny[o] = putY; } }
     f64 b = hh - j - 0.5, down = (j - band * BAND) / (f64)BAND;
+    /* (where one run ends the next begins) */
+    int ends = -1; f64 xe = 0, ye = 0;
     for (int n = n0, p = band * across + n0; n < n1; n++, p++) {
       int start = n * RUN, stop = start + RUN < w ? start + RUN : w, o = p + across, many = on[p] + on[p + 1] + on[o] + on[o + 1];
       if (many == 0) continue;
       if (many == 4) {
-        f64 x0 = nx[p] + (nx[o] - nx[p]) * down, y0 = ny[p] + (ny[o] - ny[p]) * down, x1 = nx[p + 1] + (nx[o + 1] - nx[p + 1]) * down, y1 = ny[p + 1] + (ny[o + 1] - ny[p + 1]) * down;
-        looked += stop - start; run(start, stop, x0, y0, (x1 - x0) / RUN, (y1 - y0) / RUN, j, big);
+        const int on_ = ends == n; const f64 x0 = on_ ? xe : nx[p] + (nx[o] - nx[p]) * down, y0 = on_ ? ye : ny[p] + (ny[o] - ny[p]) * down, x1 = nx[p + 1] + (nx[o + 1] - nx[p + 1]) * down, y1 = ny[p + 1] + (ny[o + 1] - ny[p + 1]) * down;
+        looked += stop - start; run(start, stop, x0, y0, (x1 - x0) / RUN, (y1 - y0) / RUN, j, big); ends = n + 1; xe = x1; ye = y1;
         continue;
       }
       int i = start, k0 = placed(i + 0.5 - hw, b); f64 x0 = putX, y0 = putY;
@@ -209,10 +297,10 @@ EX(mix) void mix(u32 *a, const u32 *b, int w, int i0, int i1, int from, int j1, 
 #define REDS 0x02000000
 #define MARKS (VEIL | REDS)
 static inline int held(int v) { return v > 255 ? 255 : v < 0 ? 0 : v; }
-/* what is on the stack made into the page's tones on the sheet */
-EX(tones) void tones(u32 *sheet, const u32 *s, const u8 *c, int w, int i0, int i1, int from, int j1, int every, int big, int scattered, int least, int most, u32 page, f64 light, f64 dust) {
+/* what is on the stack made into the page's tones on the sheet: some cells of one row, one by one */
+static void tonesIn(u32 *sheet, const u32 *s, const u8 *c, int w, int i0, int i1, int j, int big, int scattered, int least, int most, u32 page, f64 light, f64 dust) {
   const int pageR = page & 255, pageG = (page >> 8) & 255, pageB = page >> 16, pair = big ? 2 : 1; const V page1 = wasm_f64x2_make(pageR, pageG), page2 = wasm_f64x2_splat(pageB);
-  for (int j = from; j < j1; j += every) {
+  {
     const int row = j * w; const u8 *lows = BAYER + (((j >> big) & 3) << 2), *veils = BAYER + ((((j >> big) + 2) & 3) << 2), *noise = WHICH + ((j >> big) & 63) * 64;
     u32 was_ = 0, shade = 0; int how_ = -1, t = 0, its = 0, hides = 0, toned = -1;
     for (int i = i0; i < i1; i += pair) {
@@ -224,7 +312,7 @@ EX(tones) void tones(u32 *sheet, const u32 *s, const u8 *c, int w, int i0, int i
       if (mine != was_ || how != how_) {
         was_ = mine; how_ = how; toned = -1;
         int r = mine & 255, g = (mine >> 8) & 255, b = (mine >> 16) & 255; t = r > g ? r : g; if (b > t) t = b;
-        hides = (int)((mine >> 24) * dust); if (!levelled[how]) levelsOf(how); its = LEVELS[(how << 8) + t];
+        hides = (int)((mine >> 24) * dust); its = LEVELS[(how << 8) + t];
       }
       u32 ink = 0;
       if (t >= 9) {
@@ -248,6 +336,64 @@ EX(tones) void tones(u32 *sheet, const u32 *s, const u8 *c, int w, int i0, int i
       sheet[at] = ink;
       if (pair == 2 && i + 1 < i1) sheet[at + 1] = ink;
     }
+  }
+}
+
+/* what one part of a colour comes to, in double (for a tie) */
+static inline int inTone(int page, int part, int level, int t) { const f64 p = (f64)page * (1 - level / (f64)TONES) + (f64)part * LIFTS[(level << 8) + t] - page; return (int)(page + (p > 0 ? p : 0) + 0.5); }
+/* ...and four cells at a time, for a cloud that is all there and scatters its dust: the same cells (`big`: two and two of them are one) */
+static inline void tones4(u32 *sheet, const u32 *s, const u8 *c, int row, int i0, int i1, const u8 *noise, const u8 *lows, const u16 *dusts, u32 page, const int big) {
+  const V low = wasm_i32x4_splat(255), none = wasm_i32x4_splat(0), page4 = wasm_i32x4_splat(page), pages[3] = { wasm_i32x4_splat(page & 255), wasm_i32x4_splat((page >> 8) & 255), wasm_i32x4_splat(page >> 16) };
+  const V fpages[3] = { wasm_f32x4_convert_i32x4(pages[0]), wasm_f32x4_convert_i32x4(pages[1]), wasm_f32x4_convert_i32x4(pages[2]) }, ink_ = wasm_i32x4_splat(0xffffff), marks_ = wasm_i32x4_splat(MARKS), sixteen = wasm_i32x4_splat(TONES), part_ = wasm_f32x4_splat(1.0f / TONES), half = wasm_f32x4_splat(0.50005f), tie = wasm_f32x4_splat(1e-4f);
+  const V steps[2] = { big ? wasm_i32x4_make(lows[0], lows[0], lows[1], lows[1]) : wasm_i32x4_make(lows[0], lows[1], lows[2], lows[3]), big ? wasm_i32x4_make(lows[2], lows[2], lows[3], lows[3]) : none };
+#define TWICE(v) (big ? wasm_i32x4_shuffle(v, v, 0, 0, 2, 2) : (v))
+  for (int i = i0; i < i1; i += 4) {
+    const int at = row + i; const V m = TWICE(wasm_v128_load(s + at));
+    if (!wasm_v128_any_true(m)) continue;
+    const V there = wasm_v128_load(sheet + at), was = TWICE(there), how = TWICE(wasm_u32x4_extend_low_u16x8(wasm_u16x8_extend_low_u8x16(wasm_v128_load32_zero(c + at))));
+    V luck = wasm_u32x4_extend_low_u16x8(wasm_u16x8_extend_low_u8x16(wasm_v128_load32_zero(noise + ((i >> big) & 63))));
+    if (big) luck = wasm_i32x4_shuffle(luck, luck, 0, 0, 1, 1);
+    const V part[3] = { wasm_v128_and(m, low), wasm_v128_and(wasm_u32x4_shr(m, 8), low), wasm_v128_and(wasm_u32x4_shr(m, 16), low) }, t = wasm_i16x8_max(wasm_i16x8_max(part[0], part[1]), part[2]), its = wasm_v128_or(wasm_i32x4_shl(how, 8), t);
+#define EACH4(from, v) wasm_i32x4_make(from[wasm_i32x4_extract_lane(v, 0)], from[wasm_i32x4_extract_lane(v, 1)], from[wasm_i32x4_extract_lane(v, 2)], from[wasm_i32x4_extract_lane(v, 3)])
+    const V said = EACH4(LEVELS, its), level = wasm_v128_and(wasm_i32x4_sub(wasm_u32x4_shr(said, 8), wasm_i32x4_lt(steps[big ? (i >> 2) & 1 : 0], wasm_v128_and(said, low))), wasm_i32x4_gt(t, wasm_i32x4_splat(8))), lit = wasm_i32x4_gt(level, none);
+    V shade = none;
+    if (wasm_v128_any_true(lit)) {
+      const V k = wasm_v128_or(wasm_i32x4_shl(level, 8), t), lift = wasm_f32x4_make(QUICK[wasm_i32x4_extract_lane(k, 0)], QUICK[wasm_i32x4_extract_lane(k, 1)], QUICK[wasm_i32x4_extract_lane(k, 2)], QUICK[wasm_i32x4_extract_lane(k, 3)]), by = wasm_f32x4_abs(lift), left = wasm_f32x4_mul(wasm_f32x4_convert_i32x4(wasm_i32x4_sub(sixteen, level)), part_);
+      V odd = none;
+#define ONE(n) ({ const V v = wasm_f32x4_add(wasm_f32x4_pmax(wasm_f32x4_add(wasm_f32x4_mul(fpages[n], left), wasm_f32x4_mul(wasm_f32x4_convert_i32x4(part[n]), by)), fpages[n]), half), q = wasm_i32x4_trunc_sat_f32x4(v); odd = wasm_v128_or(odd, wasm_f32x4_lt(wasm_f32x4_sub(v, wasm_f32x4_convert_i32x4(q)), tie)); q; })
+      const V r = ONE(0), g = ONE(1), b = ONE(2);
+      shade = wasm_v128_or(r, wasm_v128_or(wasm_i32x4_shl(g, 8), wasm_i32x4_shl(b, 16)));
+      odd = wasm_v128_and(odd, wasm_f32x4_lt(lift, none));
+      if (wasm_v128_any_true(odd)) {
+        u32 cells4[4], tones_[4], which[4], over_[4]; wasm_v128_store(cells4, m); wasm_v128_store(tones_, k); wasm_v128_store(which, odd); wasm_v128_store(over_, shade);
+        for (int n = 0; n < 4; n++) if (which[n]) { const int l = tones_[n] >> 8, top_ = tones_[n] & 255; over_[n] = (u32)inTone(page & 255, cells4[n] & 255, l, top_) | ((u32)inTone((page >> 8) & 255, (cells4[n] >> 8) & 255, l, top_) << 8) | ((u32)inTone(page >> 16, (cells4[n] >> 16) & 255, l, top_) << 16); }
+        shade = wasm_v128_load(over_);
+      }
+      shade = wasm_v128_and(shade, lit);
+    }
+    const V dust = wasm_u32x4_shr(m, 24), hides = EACH4(dusts, dust), marks = wasm_v128_or(wasm_v128_or(wasm_v128_and(wasm_i32x4_lt(luck, hides), wasm_i32x4_splat(VEIL)), wasm_v128_and(wasm_i32x4_lt(luck, wasm_i32x4_shl(hides, 1)), wasm_i32x4_splat(REDS))), wasm_v128_and(was, marks_));
+    const V bare = wasm_i32x4_eq(wasm_v128_and(was, ink_), none); V ink = shade;
+    if (!wasm_i32x4_all_true(bare)) {
+      /* (another cloud behind it) */
+      const V keeps = wasm_i32x4_sub(wasm_i32x4_splat(256), hides), own = wasm_v128_bitselect(shade, page4, lit);
+#define BEHIND(n) ({ const V x_ = wasm_i32x4_add(wasm_i32x4_shr(wasm_i32x4_dot_i16x8(wasm_i32x4_sub(wasm_v128_and(wasm_u32x4_shr(was, n * 8), low), pages[n]), keeps), 8), wasm_v128_and(wasm_u32x4_shr(own, n * 8), low)); wasm_i32x4_shl(wasm_i32x4_min(wasm_i32x4_max(x_, none), low), n * 8); })
+      ink = wasm_v128_bitselect(shade, wasm_v128_or(BEHIND(0), wasm_v128_or(BEHIND(1), BEHIND(2))), bare);
+    }
+    wasm_v128_store(sheet + at, wasm_v128_bitselect(there, wasm_v128_or(ink, marks), wasm_i32x4_eq(m, none)));
+  }
+}
+/* all that is asked of it */
+EX(tones) void tones(u32 *sheet, const u32 *s, const u8 *c, int w, int i0, int i1, int from, int j1, int every, int big, int scattered, int least, int most, u32 page, f64 light, f64 dust) {
+  /* (in big dots the pairs begin at the left edge: from an odd one they lie across the fours) */
+  const int four = scattered && least <= 0 && most >= 256 && light == 1 && !(big && (i0 & 1)), a = four ? (i0 + 3) & ~3 : i1, b = four && (i1 & ~3) > a ? i1 & ~3 : a;
+  u16 dusts[256]; if (four) for (int n = 0; n < 256; n++) dusts[n] = (u16)(int)(n * dust);
+  for (int j = from; j < j1; j += every) {
+    if (b > a) {
+      tonesIn(sheet, s, c, w, i0, a, j, big, scattered, least, most, page, light, dust);
+      const u8 *noise = WHICH + ((j >> big) & 63) * 64, *lows = BAYER + (((j >> big) & 3) << 2);
+      if (big) tones4(sheet, s, c, j * w, a, b, noise, lows, dusts, page, 1); else tones4(sheet, s, c, j * w, a, b, noise, lows, dusts, page, 0);
+      tonesIn(sheet, s, c, w, b, i1, j, big, scattered, least, most, page, light, dust);
+    } else tonesIn(sheet, s, c, w, i0, i1, j, big, scattered, least, most, page, light, dust);
   }
 }
 

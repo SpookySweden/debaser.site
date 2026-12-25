@@ -23,7 +23,7 @@ import { makeNebula } from './makers';
 import { AIR, grainBySlices } from './march';
 import { lightVolume, type NebulaKind, type Volume } from './volume';
 import { airing, KNOTS, SOFT_KNOTS } from './air';
-import { eyeWithin, joined, paint, paintDeep, firesIn, type Fires, type Law, type Seen, type Frame, type Inks, type Tile } from './kept';
+import { eyeWithin, joined, paint, paintDeep, firesIn, wearOf, type Fires, type Law, type Seen, type Frame, type Inks, type Tile } from './kept';
 
 /** One cloud's block, by name and by how fine it is. */
 export type Block = { readonly name: string; readonly side: number; readonly making: Making };
@@ -133,6 +133,11 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
     }
     return [yield* paint(parts, f, inks, long, law)];
   }
+  /** ...and with it how worn it will be from so far off, for the page asks that of it in the first picture it is there (`kept.ts` `wornBy`). Only of what is met by the law. */
+  const withWear = (tiles: Tile[], { law, fires, parts }: Extract<ToHelper, { type: 'look' }>): Tile[] => {
+    const size = parts[parts.length - 1]?.size ?? 1;
+    return law === undefined || fires !== undefined || tiles.length === 0 ? tiles : [{ ...tiles[0], worn: { size, by: wearOf(tiles, size) } }, ...tiles.slice(1)];
+  };
   /** A patient look, row by row. (Another look in between may have lit the same block for another age: then it is lit again before the next row.) */
   function* patiently(msg: Extract<ToHelper, { type: 'look' }>): Generator<void, Tile[], void> {
     let parts = slices ? yield* readied(msg) : readyFor(msg);
@@ -174,7 +179,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         }
       }
     }
-    return joined(tiles);
+    return withWear(joined(tiles), msg);
   }
   /** Goes on with a patient look, or else the making, for so long (ms). */
   const goOn = (ms: number): void => {
@@ -254,7 +259,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         still();
         return some;
       }));
-      answer(msg.id, tiles);
+      answer(msg.id, withWear(tiles, msg));
       // (What is being made gets half as long again: with looks asked one after another it would else never be done, and the looks stay rough.)
       goOn(Math.min(400, (now() - began) * 0.5));
     },

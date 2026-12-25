@@ -2,7 +2,7 @@
  * WHERE IT IS DEAR: what each picture of the same way costs the page, today beside new, the middle of several rides picture by picture, by the true stopwatch (`world.cjs` `watch`). No browser; the helper's work stands outside the watch. Two rides: `roll` (rolled in without a stop, and out again) and `stand` (a turn of the wheel, three seconds of looking, and so on).
  *   node Temp/nebula-near/where.cjs [size=600x323] [rides=8] [names=today,new[,was]] [was=<folder of an older tree>] [ways=roll,stand] [by=6 (how many pictures to a line of the curve)] [curve=1] [parts=1 (new's, thing by thing: the rides are then a little slower)] [save=<file>]
  */
-const { spawnSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), opt = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
+const { spawnSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path'), opt = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
 const N = 'starfieldplus/nebula/';
 /** What is told apart: the file it is in and its name. */
 const THINGS = [['live.ts', 'drawNebulae'], ['kept.ts', 'layBetween'], ['kept.ts', 'lay'], ['kept.ts', 'layAlone'], ['kept.ts', 'crossOver'], ['kept.ts', 'putSheet'], ['kept.ts', 'wornBy'], ['kept.ts', 'fireOf'], ['air.ts', 'grainsIn'], ['air.ts', 'mixedAir'], ['air.ts', 'warmed'], ['laying.ts', 'laidByKernel'], ['laying.ts', 'walkedByKernel'], ['laying.ts', 'airByKernel'], ['helper.ts', 'taken']];
@@ -10,7 +10,7 @@ if (opt.one !== undefined) {
   const { ride } = require('./ride.cjs'), took = [], stand = opt.way === 'stand';
   let last = null, was = 99, parts = null, wrapped = false;
   const wrap = (L) => { wrapped = true; for (const [file, name] of THINGS) { let M; try { M = L.of(N + file); } catch { continue; } const own = M[name]; if (typeof own !== 'function') continue; M[name] = (...a) => { const from = process.hrtime.bigint(), out = own(...a); const it = (parts[name] ??= [0, 0]); it[0] += Number(process.hrtime.bigint() - from) / 1e6; it[1] += 1; return out; }; } };
-  ride({ watch_: true, told: '0', thin: 4, ...(stand ? { rest: 3, rests: 3 } : { every: 20 }), stop: 0.2, out: stand ? 0 : 14, size: opt.size, ...(opt.one === 'was' ? { tree: opt.was } : {}), ...(opt.one === 'today' ? {} : { met: 'near,inside', dark: '1' }), clock: (ms, its) => { last = [ms, its, parts]; parts = {}; } }, () => {}, (p) => {
+  ride({ watch_: true, told: '0', thin: 4, ...(stand ? { rest: 3, rests: 3 } : { every: 20 }), stop: 0.2, out: stand ? 0 : 30, size: opt.size, ...(opt.one === 'was' ? { tree: opt.was } : {}), ...(opt.one === 'today' ? {} : { met: 'near,inside', dark: '1' }), clock: (ms, its) => { last = [ms, its, parts]; parts = {}; } }, () => {}, (p) => {
     if (opt.parts === '1' && !wrapped) { parts = {}; wrap(p.L); }
     if (p.it === undefined || last === null) return;
     const off = p.cell(p.it).off / p.it.size, v = p.sky().visit;
@@ -18,7 +18,8 @@ if (opt.one !== undefined) {
     if (off < 3) took.push([+last[0].toFixed(3), +last[1].toFixed(3), +off.toFixed(3), still ? 0 : off <= was ? -1 : 1, ...(opt.parts === '1' ? [last[2]] : [])]);
     was = off; last = null;
   });
-  console.log(JSON.stringify(took));
+  // (By a file: so long a line was cut off at the pipe.)
+  if (opt.to === undefined) console.log(JSON.stringify(took)); else fs.writeFileSync(opt.to, JSON.stringify(took));
   process.exit(0);
 }
 const at = (l, q) => { const s = [...l].sort((a, b) => a - b); return s.length === 0 ? NaN : s[Math.min(s.length - 1, Math.floor(s.length * q))]; }, f = (n) => n.toFixed(1).padStart(5);
@@ -27,9 +28,9 @@ console.log(`${os.cpus()[0].model.trim()}, ${os.cpus().length} threads, node ${p
 for (const size of (opt.size ?? '600x323').split(',')) for (const way of (opt.ways ?? 'roll,stand').split(',')) {
   const all = Object.fromEntries(names.map((n) => [n, []]));
   for (let n = 0; n < rides; n += 1) for (const one of n % 2 === 0 ? names : [...names].reverse()) {
-    const r = spawnSync(process.execPath, [__filename, `one=${one}`, `size=${size}`, `way=${way}`, ...['was', 'parts'].filter((k) => opt[k] !== undefined).map((k) => `${k}=${opt[k]}`)], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    const to = path.join(os.tmpdir(), `where-${process.pid}.json`), r = spawnSync(process.execPath, [__filename, `to=${to}`, `one=${one}`, `size=${size}`, `way=${way}`, ...['was', 'parts'].filter((k) => opt[k] !== undefined).map((k) => `${k}=${opt[k]}`)], { encoding: 'utf8', maxBuffer: 1 << 28 });
     if (r.status !== 0) throw new Error(r.stderr.slice(0, 2000));
-    all[one].push(JSON.parse(r.stdout.trim().split('\n').pop()));
+    all[one].push(JSON.parse(fs.readFileSync(to, 'utf8')));
   }
   saved[`${size} ${way}`] = all;
   const mid = (rs) => rs[0].map((p, k) => [at(rs.map((r) => r[k]?.[0] ?? p[0]), 0.5), p[1], p[2], p[3]]);
