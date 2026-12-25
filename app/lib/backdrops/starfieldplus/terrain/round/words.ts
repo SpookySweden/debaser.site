@@ -49,7 +49,7 @@ vec3 meadow(float wet, ivec2 s) {
   float n = 0.0, all = 0.0, amp = 1.0; for (int o = 0; o < 4; o += 1) { if (uFrom[o] <= 0.0) break; n += amp * uFrom[o] * noise(uLattice[o] + vec2(s) * uEvery[o], 90 + o); all += amp * uFrom[o]; amp *= 0.62; }
   n = clamp((n / all - 0.5) * 1.75 + 0.5, 0.0, 0.9999);
   vec3 one = n < dry ? uGrown[1] : n < dry + heath ? uGrown[2] : n < 1.0 - sedge ? uGrown[0] : uGrown[3];
-  return mix(mean, one, clamp(uFrom[0], 0.0, 1.0) * 0.8);
+  return mix(mean, one, clamp(uFrom[0], 0.0, 1.0) * 0.55);
 }
 void main() {
   ivec2 s = ivec2(gl_FragCoord.xy) - 1; vec4 k = texelFetch(uKind, s + ${EDGE}, 0); int kind = int(k.r * 255.0 + 0.5); float wet = k.g, river = texelFetch(uRiver, ivec2(gl_FragCoord.xy), 0).r, z = own(s);
