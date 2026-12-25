@@ -22,7 +22,7 @@ const PLANTS = {
   darker: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', DARKER, DARKER.replace('ground & 0xffffff', '0')],
   stuck: [LIVE, '(midway && !now.still && Math.abs(now.pace) > 0.02)', 'midway'],
   kept: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '(resting ? 0 : makes.size)', 'makes.size'],
-  beside: [LIVE, "const body = v !== round && near?.stood.making.kind === 'dark' ? passedBy(near) ** OWN * paleBy(near) ** strengthOf(lentBy(near.stood.guestsAt?.(painted / TICKS))) : 1;", "const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** OWN : 1;"],
+  beside: [LIVE, "const body = v !== round && near?.stood.making.kind === 'dark' ? passedBy(near) ** OWN * paleBy(near) ** strengthOf(lent) : 1;", "const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** OWN : 1;"],
   veil: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'if (most < LEAST) {', 'if (most * paled[at] < LEAST) {'],
   comb: [LIVE, 'c.off < ROUND ? (step', 'c.off < 1 ? (step'],
   stripes: [LIVE, 'const begun = held.row + 1 < held.turns;', 'const begun = false;'],

@@ -26,13 +26,13 @@ const PLANTS = {
   leaps: ['SOFT', V, 'const [low, lowPale] = l < own_ ?', 'const [low, lowPale] = l < 99 ?'],
   stayslit: ['GOES', LIVE, "${stood.guests ?? ''}", ''],
   notasked: ['GOES', H, "${(guests ?? []).map((g) => `/${g.x},${g.y},${g.z},${g.heat},${g.power}`).join('')}", ''],
-  pales: ['NEAR', LIVE, '** strengthOf(lentBy(near.stood.guestsAt?.(painted / TICKS)))', '** 2.6'],
+  pales: ['NEAR', LIVE, '** strengthOf(lent)', '** 2.6'],
   passes: ['PAST', LIVE, 'passedBy(near) ** OWN * paleBy(near) **', '(passedBy(near) * paleBy(near)) **'],
   asmade: ['FAR', KEPT, 'paleAt(off) ** ((OWN - 1) * lent * own)', '1'],
   palesround: ['NEAR', KEPT, 'OWN - (OWN - 1) * lent * (1 - own)', 'OWN * 4'],
   farside: ['GOES', KEPT, 'paleAt(off) ** ((OWN - 1) * lent * own)', '1'],
   allown: ['NEAR', M, 'sSky / (sLit + sGlow)', '1'],
-  ofnow: ['WAITS', LIVE, 'guestsAt?.(painted / TICKS)', 'guestsAt?.(now.tick / TICKS)'],
+  ofnow: ['WAITS', LIVE, 'guestsAt?.(tick / TICKS))', 'guestsAt?.(now.tick / TICKS))'],
   foretoldasnow: ['FORE', KEPT, 'if (c.later !== undefined) relit(told, c.later);', ''],
   skytoo: ['FORE', M, 'const sum = t.stays[k] + times * (1 - t.stays[k]);', 'const sum = times;'],
   lentasnow: ['FORE', KEPT, 'lentBy(c.v.guests, c.later)', 'lentBy(c.v.guests)'],
@@ -40,6 +40,7 @@ const PLANTS = {
   allatonce: ['EVEN', KEPT, 'const by = (does - did) / (rounds - did);', 'const by = 1;'],
   inlines: ['EVEN', KEPT, '.sort((p, q) => WHICH[p] - WHICH[q] || Math.imul(p + 1, 2654435761) - Math.imul(q + 1, 2654435761))', ''],
   forgets: ['TIMELY', LIVE, 'const gone = a.gone ?? 0;', 'const gone = p.turned; p.turned = p.part;'],
+  unlikes: ['TIMELY', LIVE, 'lentAt(p.a.tick) * (1 - gone) + lentAt(to_.tick) * gone', 'lentAt(p.a.tick)'],
   stands: ['TIMELY', LIVE, 'if (v.shown.b === null && v.shown.a.later !== undefined', 'if (v.shown.b === undefined && v.shown.a.later !== undefined'],
   notold: ['TIMELY', LIVE, 'const then = now.still || now.pace < 0 ? null : laterFor(v.members, tick);', 'const then = null as ReturnType<typeof laterFor>;'],
   oldair: ['GOES', M, '/${v.lightings ?? 0}`', '`'],
@@ -50,7 +51,7 @@ if (process.argv.includes('--plants')) {
   void Promise.all([0, 1, 2, 3].map(async () => { while (await one()); })).then(() => process.exit(bad === 0 ? 0 : 1));
 } else {
   if (name) { const [, file, from, to] = PLANTS[name], copy = fs.mkdtempSync(path.join(os.tmpdir(), 'dead-lamp-')); fs.cpSync(path.join(ROOT, 'app', 'lib'), path.join(copy, 'app', 'lib'), { recursive: true }); const s = fs.readFileSync(path.join(copy, file), 'utf8').replace(/\r\n/g, '\n'); if (s.split(from).length !== 2) throw new Error(`the plant finds no place: ${name}`); fs.writeFileSync(path.join(copy, file), s.replace(from, () => to)); ROOT = copy; process.on('exit', () => fs.rmSync(copy, { recursive: true, force: true })); }
-  const FORE_MOST = 0.12;
+  const FORE_MOST = 0.02;
   const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : null, wants = (n) => only === null || only.includes(n); let bad = 0;
   const claim = (n, good, said) => { if (!good) { bad += 1; console.error(`AssertionError: ${n}: ${said}`); } console.log(`${good ? 'ok  ' : 'FAIL'} ${n.padEnd(5)} ${said}`); };
   const L = loader(ROOT), VO = L.of('starfieldplus/nebula/volume.ts'), MK = L.of('starfieldplus/nebula/makers.ts'), DL = L.of('cyclical/dead-lamps.ts'), { END } = L.of('cyclical/sun-fate.ts'), TICK = 1 / 512, side = 48;

@@ -571,10 +571,14 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const put = (to: Int32Array, v: View, p: Pair): void => {
     const near = clouds.get(p.a.near);
     // (By the guests this picture was painted with, not by those of now: its own light was taken down for them (`kept.ts` `paledBy`), and the two belong together. One you fly past goes with all its light, the lent as well.)
-    const painted = p.b === null ? p.a.tick : p.a.tick + (p.b.tick - p.a.tick) * p.part;
+    // (Between two hours as its dots are: so much of the one and so much of the other, each with what was lent it then.)
+    const to_ = p.b ?? p.a.later ?? p.a;
+    const gone = to_ === p.a.later ? Math.max(p.part, p.a.gone ?? 0) : p.part;
+    const lentAt = (tick: number): number => lentBy(near?.stood.guestsAt?.(tick / TICKS));
+    const lent = gone === 0 ? lentAt(p.a.tick) : lentAt(p.a.tick) * (1 - gone) + lentAt(to_.tick) * gone;
     // (A dark one's light is its dust's own, and goes with it: or one you fly past, by its first small picture, was a flat disc before you.)
     // (In the sky round you each is paled by itself as it is painted, `kept.ts` `sight`.)
-    const body = v !== round && near?.stood.making.kind === 'dark' ? passedBy(near) ** OWN * paleBy(near) ** strengthOf(lentBy(near.stood.guestsAt?.(painted / TICKS))) : 1;
+    const body = v !== round && near?.stood.making.kind === 'dark' ? passedBy(near) ** OWN * paleBy(near) ** strengthOf(lent) : 1;
     const how: Laid = { light: thinned(p.a, clouds) * body * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near) * (v === round ? 1 : passedBy(near) * paleBy(near)), scattered: true, ground: now.ground, big: big ? 1 : 0, full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
     for (const [first, every] of rows) cells += layPair(to, w, h, v === round ? camera : v.members[0].e, p, 0, 256, first, every, how);
   };
