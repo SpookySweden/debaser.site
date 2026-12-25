@@ -8,6 +8,7 @@
  */
 import { atWay, lot, wayOf } from './giant';
 import { many, noise } from './nebula/volume';
+import { emberOf } from './portrait';
 
 export type ShellForm = {
   readonly seed: number;
@@ -324,9 +325,18 @@ function drawClumps(pixels: Uint32Array, w: number, h: number, cx: number, cy: n
     }
   }
 }
-/** A small one: what is hot in its middle, what is cooler round that, by the same colours. */
-function drawSmall(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, form: ShellForm, moment: ShellMoment, much: number, ground: number, hot: number): void {
-  const [core, rim] = form.kind === 'ring' ? [[70, 130, 214], [246, 160, 74]] : form.kind === 'lobes' ? [[226, 200, 220], [190, 80, 70]] : form.kind === 'late' ? [[236, 214, 150], [120, 180, 240]] : [[226, 60, 80], [120, 190, 250]];
+/** SEEN FROM OUTSIDE ITS GALAXY: how far out the view has risen (0 among its suns, 1 outside), and what the way of seeing makes of its heart and its rim (null: NATURAL, or none: its own colours). */
+export type Outside = { readonly out: number; readonly inks: readonly [Rgb, Rgb] | null };
+/**
+ * A small one: what is hot in its middle, what is cooler round that, by the same colours. FROM OUTSIDE it is one star of its galaxy's more, still to be found and flown to: its rim goes as the view rises, one cell is
+ * left, as bright as a sun that is seen from out there (`portrait.ts` EMBER), and it adds its light and darkens nothing. (Nine cells at full strength were stickers on a galaxy fifty long, 2026-12-25.)
+ */
+function drawSmall(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, r: number, form: ShellForm, moment: ShellMoment, much: number, ground: number, hot: number, from?: Outside): void {
+  const outside = from === undefined ? 0 : from.out;
+  const [core0, rim0] = form.kind === 'ring' ? [[70, 130, 214], [246, 160, 74]] : form.kind === 'lobes' ? [[226, 200, 220], [190, 80, 70]] : form.kind === 'late' ? [[236, 214, 150], [120, 180, 240]] : [[226, 60, 80], [120, 190, 250]];
+  const inked = (own: readonly number[], n: 0 | 1): readonly number[] => (from === undefined || from.inks === null ? own : own.map((c, k) => c + ((from.inks as readonly [Rgb, Rgb])[n][k] - c) * outside));
+  const [core, rim] = [inked(core0, 0), inked(rim0, 1)];
+  const gold = hot * (from === undefined || from.inks === null ? 1 : 1 - outside);
   const lit = form.kind === 'ring' ? 0.25 + 0.75 * moment.lit : 1;
   // (A spark sits on its cells whole, as a star does: between them it would shimmer as you go.)
   if (r < 2.4) [cx, cy] = [Math.floor(cx) + 0.5, Math.floor(cy) + 0.5];
@@ -338,10 +348,11 @@ function drawSmall(pixels: Uint32Array, w: number, h: number, cx: number, cy: nu
     const out = spark ? (q < 0.3 ? 0 : 1) : smooth(0.45, 0.8, q);
     const light = much * lit * (1 - 0.6 * moment.age) * (spark ? (q < 0.3 ? 2.8 : q < (form.kind === 'ring' ? 0.95 : 0.8) ? 1.6 : 0) : (0.35 + 0.65 * out) * (1 - smooth(0.82, 1, q)));
     const steps = light * 6;
-    const by = spark ? Math.min(1, light) : (Math.floor(steps) + (steps % 1 > BAYER[((y & 3) << 2) + (x & 3)] ? 1 : 0)) / 6;
+    const left = q < 0.3 ? 1 - (1 - emberOf(true, 1)) * outside : 1 - smooth(0.35, 0.95, outside);
+    const by = spark ? Math.min(1, light) * left : (Math.floor(steps) + (steps % 1 > BAYER[((y & 3) << 2) + (x & 3)] ? 1 : 0)) / 6;
     if (by <= 0) continue;
     const was = pixels[y * w + x] === 0 ? ground : pixels[y * w + x];
-    const part = (n: number): number => { const own = core[n] + (rim[n] - core[n]) * out; const as = own + ([255, 200, 130][n] - own) * hot; return Math.min(255, ((was >>> (8 * n)) & 255) * (1 - 0.6 * by) + as * by); };
+    const part = (n: number): number => { const own = core[n] + (rim[n] - core[n]) * out; const as = own + ([255, 200, 130][n] - own) * gold; const under = (was >>> (8 * n)) & 255; const laid = Math.min(255, under * (1 - 0.6 * by) + as * by); return laid < under ? laid + (under - laid) * outside : laid; };
     pixels[y * w + x] = (0xff000000 | (part(2) << 16) | (part(1) << 8) | part(0)) >>> 0;
   }
 }
@@ -557,7 +568,7 @@ const newest: Out[] = [];
  * gas's (one sun can throw off two kinds, one after the other). `hot`: how fresh a blast's gas still is (1: as it burst, gold all through; 0: cooled to blue and red).
  * `still`: nothing moves, and this picture is the only one there will be: everything is made whole for it.
  */
-export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, cells: number, id: number, which: number, form: ShellForm, outs: readonly Out[], ways: Ways, ground: number, hot: number, still: boolean): void {
+export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, cells: number, id: number, which: number, form: ShellForm, outs: readonly Out[], ways: Ways, ground: number, hot: number, still: boolean, from?: Outside): void {
   newest.length = 0;
   let ref = 0;
   for (const o of outs) if (o.much > 0 && o.wide * cells >= 1.4) {
@@ -568,7 +579,7 @@ export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number
   const { side, out: wide } = PLATE;
   if (newest.length === 0) return;
   if (cx + wide * r < 0 || cx - wide * r > w || cy + wide * r < 0 || cy - wide * r > h) return;
-  const small = (): void => { for (const o of newest) drawSmall(pixels, w, h, cx, cy, o.wide * cells, form, o, o.much, ground, hot); };
+  const small = (): void => { for (const o of newest) drawSmall(pixels, w, h, cx, cy, o.wide * cells, form, o, o.much, ground, hot, from); };
   const begun = KEPT.get(which);
   // (Small, or one more than can be begun in this picture: its colours round its middle, and no more.)
   if (r < TINY || (!still && (begun === undefined || begun.name !== nameOf(form) || begun.view === null) && made.left <= 0)) {

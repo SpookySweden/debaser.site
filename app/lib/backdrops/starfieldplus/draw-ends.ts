@@ -5,7 +5,8 @@
  *   - its blast: a light that spills over everything, and is seen on the worlds of the suns round it (`blastOn`).
  * Nothing here runs for a sky that has no book (`SUNS_LIVE`).
  */
-import { mix } from '../engine';
+import { mix, type Palette } from '../engine';
+import { looking, shedInk } from '../seeing/looking';
 import { waistOf, type DealSun } from '../cyclical/nebula-deal';
 import { STEPS, type Book } from '../cyclical/book';
 import { END, type End } from '../cyclical/sun-fate';
@@ -13,7 +14,7 @@ import { farCells } from './draw-lists';
 import { CORE, drawCradle } from './cradle';
 import { TONES, drawGiant, inksOf, type GiantLook } from './giant';
 import { drawQuiet, quietInks, quietLook } from './quiet';
-import { drawShells, shellShare, shellSoon, shellsMayBeMade, shellsOf, type Out, type ShellForm, type Ways } from './shellnear';
+import { drawShells, shellShare, shellSoon, shellsMayBeMade, shellsOf, type Out, type Outside, type ShellForm, type Ways } from './shellnear';
 import { farCell } from './stages';
 import { type StarState, gasTime } from './state';
 import { WHOLE } from './powers';
@@ -58,6 +59,7 @@ export function formsOf(system: StarSystem, book: Book, k: number): { readonly s
 /**
  * ONE CLOUD AT EVERY DISTANCE, AND AS LARGE AS IT IS (the coordinator, 2026-12-24: "nothing is swapped" also means that nothing refuses to shrink): a dead sun's shells are the same drawing from their own worlds to
  * the far side of the galaxy, smaller by their true share with every roll, till there is a spark of two or three cells left in their own colours. That stays, faint: something is there and can be flown to.
+ * FROM OUTSIDE (`Outside`) the ruler is the galaxy's, and there it is next to nothing: as the view rises it draws together to a spark, and the spark to one cell, a star among the others.
  * `spark`: how many cells to its rim it is never under; `turns`: how sharply the one goes over into the other; `faint`: how much of its light a spark has. `on` false: nothing left once it is too small (a check's).
  */
 export const GLIDE = { on: true as boolean, spark: 1.6, turns: 6, faint: 0.62 };
@@ -100,7 +102,7 @@ const LARGE = 24;
 /** Under so many cells to its rim it is a spark, and none of it is made (`shellnear.ts` TINY). */
 const SPARK_TO = 1.79;
 /** A spark waiting for its turn among the bodies. */
-type Spark = { readonly depth: number; readonly x: number; readonly y: number; readonly unit: number; readonly k: number; readonly form: ShellForm; readonly outs: readonly Out[]; readonly fresh: number };
+type Spark = { readonly depth: number; readonly x: number; readonly y: number; readonly unit: number; readonly k: number; readonly form: ShellForm; readonly outs: readonly Out[]; readonly fresh: number; readonly from: Outside };
 let sparks: Spark[] = [];
 /**
  * The sparks as far off as `depth` or farther, the farthest first: just before the first body nearer than they are, and after the holes behind that body have bent the sky. (Drawn before them, a small hole beside a spark
@@ -109,11 +111,17 @@ let sparks: Spark[] = [];
 export function sparksTo(depth: number, pixels: Uint32Array, w: number, h: number, ways: Ways, ground: number, still: boolean): void {
   while (sparks.length > 0 && sparks[0].depth >= depth) {
     const s = sparks.shift() as Spark;
-    drawShells(pixels, w, h, s.x, s.y, s.unit, s.k, s.k * 3, s.form, s.outs, ways, ground, s.fresh, still);
+    drawShells(pixels, w, h, s.x, s.y, s.unit, s.k, s.k * 3, s.form, s.outs, ways, ground, s.fresh, still, s.from);
   }
 }
-/** The shells and the flashes, the farthest first, under the bodies; what is no more than a spark waits (`sparksTo`). */
-export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: number, ways: Ways, ground: number, white: number, still: boolean): void {
+/** What a way of seeing makes of a shell's heart and its rim, by its kind (the light on it hard by its ember, softer at its rim). NATURAL, and none: null, its own colours. */
+export function inksSeen(palette: Palette, kind: ShellForm['kind']): Outside['inks'] {
+  const layer = looking();
+  if (layer === null || layer === 'natural') return null;
+  return kind === 'ring' || kind === 'late' ? [shedInk(layer, palette, 0.95, 20_000), shedInk(layer, palette, 0.4, 2000)] : [shedInk(layer, palette, 0.3, 4000), shedInk(layer, palette, 0.9, 2000)];
+}
+/** The shells and the flashes, the farthest first, under the bodies; what is no more than a spark waits (`sparksTo`). `hearth`: how much of the galaxy is drawn as one seen from outside (`hearth-live.ts`). */
+export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: number, ways: Ways, ground: number, white: number, still: boolean, hearth: number, palette: Palette): void {
   endsDrawn.shells = 0;
   endsDrawn.flashes = 0;
   endsDrawn.wide = 0;
@@ -146,7 +154,8 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
     let widest = 0;
     for (let n = 0; n < sun.puffs; n += 1) if (sun.puff[n].much > 0.02) widest = Math.max(widest, wideOf(n));
     // (All of it together is never smaller than a spark.)
-    const unit = widest > 0 ? glided(widest * s.cells) / widest : s.cells;
+    const out = GLIDE.on ? Math.max(1 - s.share, hearth) : 0;
+    const unit = widest > 0 ? glided(Math.max(1e-3, widest * s.cells * (1 - smooth(0, 0.6, out)))) / widest : s.cells;
     const dim = GLIDE.on ? 1 - (1 - GLIDE.faint) * smooth(6, 2, widest * unit) : 1;
     for (let n = 0; n < sun.puffs; n += 1) {
       const p = sun.puff[n];
@@ -163,7 +172,7 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
     }
     // (All of them at once: they are one plate, laid on in one go.)
     const form = lobes ? burst : before ? breath : shell;
-    if (outs.length > 0 && widest * unit < SPARK_TO) sparks.push({ depth: s.depth, x: s.x, y: s.y, unit, k: s.k, form, outs: [...outs], fresh: sun.fresh });
+    if (outs.length > 0 && widest * unit < SPARK_TO) sparks.push({ depth: s.depth, x: s.x, y: s.y, unit, k: s.k, form, outs: [...outs], fresh: sun.fresh, from: { out, inks: out > 0 ? inksSeen(palette, form.kind) : null } });
     else if (outs.length > 0) drawShells(pixels, w, h, s.x, s.y, unit, s.k, s.k * 3 + (lobes ? 1 : before ? 2 : 0), form, outs, ways, ground, sun.fresh, still);
     if (s.flash > 0) {
       flash(pixels, w, h, s.x, s.y, s.flash * s.share, s.near, ground, white);
