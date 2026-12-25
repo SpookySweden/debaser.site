@@ -8,8 +8,8 @@ export type PostName = {
   /** Where its thing is, and how far from it a word begins (cells). */ x: number; y: number; room: number;
   /** Other places that would do as well. */ places?: { x: number; y: number }[];
 };
-/** `lines`: the places of the map's roads and borders (x, y, x, y ...), for no word to lie on. `all`: the lesser words too. */
-export type PostSays = { names: PostName[]; heart: { x: number; y: number; r: number } | null; lines?: number[]; all?: boolean };
+/** `lines`: the places of the map's roads and borders (x, y, x, y ...), for no word to lie on. `roads`: how many of the dots are roads'. `all`: the lesser words too. */
+export type PostSays = { names: PostName[]; heart: { x: number; y: number; r: number } | null; lines?: number[]; roads?: number; all?: boolean };
 export type Placed = { readonly name: PostName; /** Its top left corner and its size. */ readonly x: number; readonly y: number; readonly w: number; readonly h: number };
 
 /** Which is asked first: the ruler has one place, the heart is what all the rest lies round, the suns are what one came for (the nearest first, as they are sent). */
@@ -42,8 +42,11 @@ export function placeNames(says: PostSays, size: (name: PostName) => { w: number
     for (let n = 0; n < lines.length; n += 2) if (lines[n] + 1 > x - off1 && lines[n] < x + a + off1 && lines[n + 1] + 1 > y - off1 && lines[n + 1] < y + b + off1) return false;
     // (Not on the heart, nor on a great sun and its rings.)
     const off = (cx: number, cy: number, r: number): boolean => Math.hypot(Math.max(x - cx, 0, cx - x - a), Math.max(y - cy, 0, cy - y - b)) >= r;
-    if (heart !== null && !off(heart.x, heart.y, own.kind === 'heart' ? heart.r : heart.r * 0.9)) return false;
-    return things.every((t) => off(t.x, t.y, t.room - 1));
+    const gone = (t: PostName): number => Math.hypot(Math.max(x - t.x, 0, t.x - x - a), Math.max(y - t.y, 0, t.y - y - b));
+    if (heart !== null && !off(heart.x, heart.y, heart.r * 0.9)) return false;
+    if (!things.every((t) => off(t.x, t.y, t.room - 1))) return false;
+    // (And a sun's name is nearer its own sun than any other, by a good bit.)
+    return own.kind !== 'sun' || things.every((t) => t === own || gone(t) > gone(own) + line1(own, b) * 0.8);
   };
   // (A road or a border between a sun and its name, and nobody knows whose it is: then the sun is not named there.)
   const straight = (n: PostName, x: number, y: number, a: number, b: number): boolean => {
@@ -60,9 +63,8 @@ export function placeNames(says: PostSays, size: (name: PostName) => { w: number
   for (const name of line) {
     const { w: a, h: b } = size(name);
     const places = name.places ?? [name];
-    let strict = name.kind === 'sun' || name.kind === 'heart';
     const put = (x: number, y: number): boolean => {
-      if (!free(x, y, a, b, name) || (strict && !straight(name, x, y, a, b))) return false;
+      if (!free(x, y, a, b, name) || (name.kind === 'sun' && !straight(name, x, y, a, b))) return false;
       out.push({ name, x, y, w: a, h: b });
       return true;
     };
@@ -72,6 +74,7 @@ export function placeNames(says: PostSays, size: (name: PostName) => { w: number
       // (What nobody has charted has its name in it or not at all.)
       if (name.kind === 'dark') return false;
       // (And an arm's stays close by it.)
+      if (name.kind === 'heart') return put(p.x - a / 2, p.y + name.room);
       return (name.kind === 'arm' ? OFF.slice(0, 2) : OFF).some((far) => SIDES.some(([sx, sy]) => {
         const room = name.room + far * line1(name, b);
         return put(p.x + sx * (room + a / 2) - a / 2, p.y + sy * (room + b / 2) - b / 2);
@@ -80,10 +83,6 @@ export function placeNames(says: PostSays, size: (name: PostName) => { w: number
     if (name.kind === 'arm' && arms >= ARMS) continue;
     if (places.some(at)) {
       if (name.kind === 'arm') arms += 1;
-    } else if (name.kind === 'heart') {
-      // (The heart is named all the same: there is only one.)
-      strict = false;
-      places.some(at);
     }
   }
   return out;

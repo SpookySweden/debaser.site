@@ -43,7 +43,7 @@ const FOOT = 90;
 /** Under this many cells a picture between two steps, the view stands still. */
 const STILL = 0.01;
 /** While one rests here the view's own slow turn softly stops, from so long on (seconds), and stands from so long: a map is read on a still picture. */
-const HOLDS = { from: 0.1, whole: 0.6 };
+const HOLDS = { from: 0.05, whole: 0.45 };
 /** So long (ms) a picture may work at the map while one waits for it. */
 const WORK_MS = 1;
 
@@ -218,9 +218,15 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
   const lines: number[] = [];
   const middle = see(0, 0, 0);
   const heart = middle === null || kind === 'dwarf' ? null : { x: middle.x, y: middle.y, r: Math.max(5 * by, (0.07 * r * c.focal) / middle.d) };
+  // (The heart's name always stands right under it, and roads and borders leave room for it, as a printed map's do.)
+  let bare = [0, 0, 0, 0];
   if (heart !== null) {
-    names.push({ id: 'heart', text: 'THE HEART', kind: 'heart', x: heart.x, y: heart.y, room: heart.r + 1 });
+    const name: PostName = { id: 'heart', text: 'THE HEART', kind: 'heart', x: heart.x, y: heart.y, room: heart.r + 1 };
+    names.push(name);
+    const { w: a, h: b } = sizeOf(name, letters);
+    bare = [heart.x - a / 2 - letters * 0.6, heart.y + name.room - 1, heart.x + a / 2 + letters * 0.6, heart.y + name.room + b + letters * 0.5];
   }
+  const forHeart = (x: number, y: number): boolean => x >= bare[0] && x <= bare[2] && y >= bare[1] && y <= bare[3];
   // The part nobody has charted: hatched, a dotted border, less of its light. (Asked at every second cell; evenly between.)
   const rough = new Float32Array((Math.floor(w / 2) + 2) * (Math.floor(h / 2) + 2));
   const wide = Math.floor(w / 2) + 2;
@@ -228,10 +234,25 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
   let [sx, sz, many] = [0, 0, 0];
   // (Places in it for its name: any that has room will do.)
   const inIt: { x: number; y: number }[] = [];
-  if (sk.uncharted !== null) {
+  const said = sk.cause === null ? 'UNCHARTED' : `UNCHARTED\n${CAUSE_WORD[sk.cause]}`;
+  if (sk.uncharted?.shape === 'all') {
+    // (All of it: there is no part to mark off. It is said under it.)
+    const foot = middle;
+    if (foot !== null) names.push({ id: 'uncharted', text: said, kind: 'dark', x: foot.x, y: Math.min(h * 0.8, foot.y + (0.62 * unitOf(kind, r) * c.focal) / foot.d), room: 0 });
+  } else if (sk.uncharted !== null) {
+    // (In a galaxy with no disc it is a ball, and round from every side; in a spiral a stretch of its disc.)
+    const part = sk.uncharted;
+    const ball = part.shape === 'band' ? null : onScreen(c, part.x, part.shape === 'clump' ? part.y : 0, part.z, w, h);
+    const round = ball === null || part.shape === 'band' ? 0 : (part.r * c.focal) / ball.d;
+    if (ball !== null) inIt.push({ x: ball.x, y: ball.y });
     for (let j = 0; j < rough.length / wide; j += 1) {
       if (j % 4 === 3) yield;
       for (let i = 0; i < wide; i += 1) {
+        if (ball !== null) {
+          const inside = 0.5 + (round - Math.hypot(i * 2 - ball.x, j * 2 - ball.y)) / 8;
+          rough[j * wide + i] = Math.max(0, Math.min(1, inside));
+          continue;
+        }
         const [a, b] = [(i * 2 - w / 2) / c.focal, (h / 2 - j * 2) / c.focal];
         const [dx, dy, dz] = [c.fx + a * c.rx + b * c.ux, c.fy + a * c.ry + b * c.uy, c.fz + a * c.rz + b * c.uz];
         const t = -c.y / dy;
@@ -259,19 +280,21 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
       for (let x = 0; x < w - 1; x += 1) {
         const here = at(x, y) > 0.5;
         if (here) keep[y * w + x] = Math.min(keep[y * w + x], dim);
+        if (forHeart(x, y)) continue;
         if (here !== at(x + 1, y) > 0.5 || here !== at(x, y + 1) > 0.5) {
           lines.push(x, y);
-          if ((x + 2 * y) % HATCHED.edge === 0) put(sheet.rest, x, y, red, HATCHED.edgeInk);
+          if ((x + 2 * y) % HATCHED.edge === 0) put(sheet.rest, x, y, red, ball === null ? HATCHED.edgeInk : 0.9);
         } else if (here && (x + y) % HATCHED.every === 0) put(sheet.rest, x, y, red, HATCHED.ink);
       }
     }
     yield;
-    if (many > 0) {
-      const p = see(sx / many, 0, sz / many);
-      if (p !== null) names.push({ id: 'uncharted', text: sk.cause === null ? 'UNCHARTED' : `UNCHARTED\n${CAUSE_WORD[sk.cause]}`, kind: 'dark', x: p.x, y: p.y, room: 0, places: [{ x: p.x, y: p.y }, ...inIt] });
+    if (many > 0 || ball !== null) {
+      const p = ball ?? see(sx / many, 0, sz / many);
+      if (p !== null) names.push({ id: 'uncharted', text: said, kind: 'dark', x: p.x, y: p.y, room: 0, places: [{ x: p.x, y: p.y }, ...inIt] });
     }
   }
   // The roads: from seat to seat along the arm, in its dark lane; none through what nobody has charted. And the arms' names.
+  let roads = 0;
   if (kind === 'spiral') {
     let gap = 0;
     const road = mix(gold, cream, 0.35);
@@ -288,6 +311,8 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
           const long = Math.hypot(p.x - was.x, p.y - was.y);
           for (; gap < long; gap += MARKED.every) {
             const [X, Y] = [was.x + ((p.x - was.x) * gap) / long, was.y + ((p.y - was.y) * gap) / long];
+            if (forHeart(X, Y)) continue;
+            roads += 1;
             put(sheet.rest, X, Y, road, 1);
             back(X, Y, MARKED.beside * by + 0.5);
             lines.push(Math.round(X), Math.round(Y));
@@ -322,11 +347,11 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
   // (Down on the right, or where no road and no border runs through it.)
   const tall = 3 + letters * 1.8;
   const spots = RULED.map(([x, y]) => [Math.round(w * x), Math.round(h * y)] as const);
-  const bare = ([x, y]: readonly [number, number]): boolean => {
+  const clear = ([x, y]: readonly [number, number]): boolean => {
     for (let n = 0; n < lines.length; n += 2) if (lines[n] > x - 4 && lines[n] < x + Math.max(long, letters * 6) + 4 && lines[n + 1] > y - tall && lines[n + 1] < y + 4) return false;
     return true;
   };
-  const [x0, y0] = spots.find(bare) ?? spots[0];
+  const [x0, y0] = spots.find(clear) ?? spots[0];
   for (let x = 0; x < long; x += 1) {
     put(sheet.rest, x0 + x, y0, cream, 1);
     if (x === 0 || x === long - 1) put(sheet.rest, x0 + x, y0 - 1, cream, 1);
@@ -362,7 +387,7 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
     const many = Math.round((2 * Math.PI * ring) / 2.6);
     for (let q = 0; q < many; q += 1) put(sheet.suns, p.x + ring * Math.cos((q / many) * 2 * Math.PI), p.y + ring * Math.sin((q / many) * 2 * Math.PI), gold, 0.95);
   }
-  sheet.says = { names: [...taken, ...names], heart, lines };
+  sheet.says = { names: [...taken, ...names], heart, lines, roads };
 }
 
 /** By how much of its light a dot keeps, what is left of it in this picture (of 256). */
