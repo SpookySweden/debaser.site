@@ -22,7 +22,7 @@ const PLANTS = {
   'a set in its place when it is made': ['map:10:32.1', D, 'if (waits && f >= due &&', 'if (waits &&'],
   'the field of the picture it was begun in': ['map:10:32.1', D, 'advance(alone, dots, bucket / MOMENTS, {', 'advance(alone, dots, ((globalThis as any).AT ?? 0) + bucket / MOMENTS + 0.0004 * Math.random(), {'],
   'the view of the opening kept': ['map:10:20', 'cyclical/sim.ts', 'export const RESTS = { on: true };', 'export const RESTS = { on: false };'],
-  'a page that slept left behind': ['map:60:32.1', D, 'slept = follows(view)', 'slept = false && follows(view)'],
+  'a page that slept left behind': ['map:60:20', D, 'slept = follows(view)', 'slept = false && follows(view)'],
   'a moved view taken home': ['view', 'cyclical/sim.ts', 'was === k || to.z !== 1 / was', 'was === k'],
 };
 const PARTS = [...[10, 60].flatMap((minutes) => MOMENTS.map((at) => `map:${minutes}:${at}`)), 'view'];
