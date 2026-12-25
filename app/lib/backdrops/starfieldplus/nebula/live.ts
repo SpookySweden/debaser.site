@@ -997,6 +997,9 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
 }
 /** A rough sky round you, that has to come soon, has so much of the dots each way of a fine one; and behind you next to none. */
 const ROUGH = 0.42;
+/** ...and one met as haze so much less: it is laid soft, and takes no long steps (they missed thin clouds the good one has), so it is there as soon. */
+const FEWER = 0.845;
+const fewer = (): number => (MET.near || MET.inside ? FEWER : 1);
 /** The one round your star, made before you are there: as fine all round, for nobody knows which way you will look there. (Fine where you looked as it was asked, its finest part and its coarsest met on the screen in straight seams.) The rough one, and the good one: about as many dots in all as one that is fine only where you look. */
 const ALL_ROUND = { rough: 0.25, good: 0.56 };
 /** Whether any of a tile round you is on the screen. */
@@ -1015,7 +1018,7 @@ const isBefore = (c: Cloud, off: number): boolean => MET.near && c.stood.making.
 /** Dots across a tile, for a fine picture of it from here. */
 function dotsFor(v: View, round: boolean, { camera: { focal }, less }: Now, rough: boolean): number {
   const c = v.members[0];
-  if (round) return Math.max(6, Math.round(Math.min(MOST.within, focal * 0.54) * (rough ? ROUGH : 1) * less.dots));
+  if (round) return Math.max(6, Math.round(Math.min(MOST.within, focal * 0.54) * (rough ? ROUGH * fewer() : 1) * less.dots));
   const all = (2 * BALL * focal) / Math.sqrt(Math.max(1.1, c.off) ** 2 - BALL * BALL);
   return Math.max(6, Math.round((rough ? Math.min(180, all * 0.6) : Math.min(v.drift < 2 && isBefore(c, c.off) ? MOST.before : MOST.outside, all)) * less.dots));
 }
@@ -1048,7 +1051,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
     const first = now.pace < 0 ? (Math.ceil(tick / ahead) - 1) * ahead : (Math.floor(tick / ahead) + 1) * ahead;
     tick = now.still ? like.tick + (now.pace < 0 ? -4 : 4) : first === like.tick ? first + Math.sign(now.pace || 1) : first;
   }
-  const dots = kept >= 0 ? Math.round(((2 * BALL * camera.focal) / Math.sqrt(HOLDS[kept] ** 2 - BALL * BALL)) * ENOUGH * (c.side < FINEST ? QUICK : 1) * now.less.dots) : like?.dots ?? (end !== null ? Math.round(dotsFor(v, true, now, false) * (rough ? ALL_ROUND.rough : ALL_ROUND.good)) : dotsFor(v, all, now, rough));
+  const dots = kept >= 0 ? Math.round(((2 * BALL * camera.focal) / Math.sqrt(HOLDS[kept] ** 2 - BALL * BALL)) * ENOUGH * (c.side < FINEST ? QUICK : 1) * now.less.dots) : like?.dots ?? (end !== null ? Math.round(dotsFor(v, true, now, false) * (rough ? ALL_ROUND.rough * fewer() : ALL_ROUND.good)) : dotsFor(v, all, now, rough));
   // (A rough one, that has to come soon, is whole only where you look, half as fine round about: on a small machine it is a second's work, and four with all of it whole.)
   // (Looked at from a place before you, what is at the edge of your screen now lies farther round from there: more of the sky is wanted fine, or it ends at a straight edge.)
   const inTime = all ? Math.min(0.7, (1.5 * Math.hypot(x - camera.x, y - camera.y, z - camera.z)) / least) : 0;
@@ -1077,7 +1080,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   const mine = held;
   const from = now.now;
   // (Long steps only for the rough one: in a fine one they missed thin veils of dust at one dot and caught them at the next, and smooth smoke broke into dark crumbs.)
-  thread.look({ parts, frames: [...frames], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: round && rough ? 1.4 : 1, patient, ...(MET.near || MET.inside ? { law: { ...MET, cell: 1 / camera.focal, open: shot.open === null ? undefined : parts.length - 1 }, deep: !round && isBefore(c, Math.hypot(x, y, z)) } : {}) }, (tiles) => {
+  thread.look({ parts, frames: [...frames], inks: { eye: now.eye, ground: now.ground, expose: now.expose }, long: round && rough && !MET.near && !MET.inside ? 1.4 : 1, patient, ...(MET.near || MET.inside ? { law: { ...MET, cell: 1 / camera.focal, open: shot.open === null ? undefined : parts.length - 1 }, deep: !round && isBefore(c, Math.hypot(x, y, z)) } : {}) }, (tiles) => {
     v.asked = false;
     if (tiles === null) {
       // (Dropped, maybe before its blocks were made: said to be there, they would be made on the spot in the roll.)
