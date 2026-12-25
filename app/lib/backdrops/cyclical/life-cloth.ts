@@ -171,7 +171,7 @@ export function roundCloth(r: RoundRipples, pushes: readonly ChartPush[], minute
   };
   const points = (k: number, at: number, lit: number): void => {
     const cloth = { minute, at: [{ off: new Int16Array(kernel.memory.buffer, at, n3 * 3), hot: new Uint16Array(0), far, lit: new Uint8Array(kernel.memory.buffer, lit, n3) }] } as unknown as Parameters<typeof pointsOf>[0];
-    parts.push({ pole: CHARTS[k].pole, wide: CHARTS[k].wide, grains: onChart(() => pointsOf(cloth, { ...READINGS[0], ...read })) });
+    parts.push({ pole: CHARTS[k].pole, wide: CHARTS[k].wide, grains: onChart(() => pointsOf(cloth, { ...READINGS[0], ...read, ...(k === 2 ? { some: 1, thin: 25 } : {}) })) });
   };
   const [A, B, C] = slot;
   gather(0, A);

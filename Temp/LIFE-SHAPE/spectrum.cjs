@@ -2,7 +2,7 @@
 'use strict';
 const { bench, opt, say } = require('./kit.cjs'), b = bench({ n: Number(opt('n', 480)), set: JSON.parse(opt('set', '{}')) }), R = b.lib('web-ripples.ts');
 const box = b.kept('box', () => { const r = R.makeRipples(b.lib('rails.ts').makeCycle(0, Number(opt('n', 480)), { detail: 'low' })); return { a: r.at[0], amp: r.amp }; });
-const r = b.P.makeRound({ u: 0, n: Number(opt('n', 480)), amp: box.amp }, b.P.ROUND.radius * 0.0105), phi = new Float32Array(r.kernel.memory.buffer, b.C.readChart(r, 1, b.C.CHART.wide).at, 256 ** 3), n = 256, cell = 2 * b.C.CHART.wide / n * b.P.ROUND.radius * 2;
+const r = b.P.makeRound({ u: 0, n: Number(opt('n', 480)), amp: box.amp }, b.P.ROUND.radius * b.P.CELL_AT), phi = new Float32Array(r.kernel.memory.buffer, b.C.readChart(r, 1, b.C.CHART.wide).at, 256 ** 3), n = 256, cell = 2 * b.C.CHART.wide / n * b.P.ROUND.radius * 2;
 const read = (f, x, y, z) => { const a = Math.floor(x), c = Math.floor(y), d = Math.floor(z), u = x - a, v = y - c, w = z - d; let s = 0; for (let q = 0; q < 8; q += 1) s += (q & 1 ? u : 1 - u) * (q & 2 ? v : 1 - v) * (q & 4 ? w : 1 - w) * f[(((d + (q >> 2)) & 255) * n + ((c + ((q >> 1) & 1)) & 255)) * n + ((a + (q & 1)) & 255)]; return s; };
 const dice = b.e ? require('../THE-VIEW/load.cjs').random(5) : null;
 for (const step of [0.012, 0.024, 0.05, 0.1, 0.2]) { const row = [];

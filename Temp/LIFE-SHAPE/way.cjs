@@ -1,0 +1,4 @@
+/* The way in as stills: node Temp/LIFE-SHAPE/way.cjs <folder> [--z 0,0.1,...] [--minute a,b: from outside to within] */
+'use strict';
+const { bench, opt, say, view } = require('./kit.cjs'), out = process.argv[2], b = bench(), X = b.lib('life-cast.ts'), Y = b.lib('life-way.ts'), [w, h] = [600, 323], px = new Uint32Array(w * h), c = X.newLifeCaster(), [m0, m1] = opt('minute', '48,50').split(',').map(Number), boxed = b.kept('boxed-last', () => X.boxedOf(b.points(48, { read: { some: 2, thin: 50 } }, '-l'), b.n)); c.hold(0, boxed);
+for (const z of opt('z', '0,0.12,0.24,0.36,0.44,0.52,0.6,0.7,0.8,0.9,1').split(',').map(Number)) { const t = performance.now(), r = c.paint(px, w, h, Y.wayIn(z, m0 + (m1 - m0) * z, Number(opt('turn', 0.35)), Number(opt('tip', 0.21))), b.e.palette, 0xff050703); say(`${z}: ${(performance.now() - t).toFixed(1)} ms, ${r.drawn} of ${r.boxes} boxes`); view.png(`${out}/${z}.png`, px, w, h, 1, 0xff050703); }

@@ -11,6 +11,8 @@ import { strengthOf } from './web-ripples';
  */
 export const ROUND = { /** Map widths. */ radius: 0.79, /** The two lattices' sides, in radii (over 2: nothing on the skin meets itself). */ wide: 2.4, fine: 0.66, /** Up to this share of what `wide` can hold it is asked; `fine` holds the rest. */ upTo: 0.62 };
 export const M = 64;
+/** How wide a chart's squares are at the seam, in radii: what is finer than they can hold isn't asked of the ripples. */
+export const CELL_AT = 0.0105;
 type Sums = {
   deal: (re: number, im: number, gain: number, per: number, bell: number, flat: number, seed: number) => void;
   turns: (c: number, s: number) => void;

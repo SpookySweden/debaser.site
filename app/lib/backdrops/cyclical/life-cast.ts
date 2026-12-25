@@ -14,7 +14,7 @@ import { ease } from './web-ripples';
  *
  * THE DRAWING IS A MAP ROUND A PLACE: every other place in its own direction and at its own distance from it. That place is the centre (`slide` 0), or has moved round toward the last place (`slide` pi), on the side one came in by.
  */
-export const CAST = { gain: 15, dot: 1.1, hide: 0.3, haze: 3, /** Thin cloth's light, a knot's: shares of a thread's. */ mist: 0.03, lift: 1.4, /** How far what the drawing stretches keeps its light. */ spread: 0.5, most: 8, gold: 0.85, red: 0.9, /** Points a picture at most, in a window of 600 by 323; a smaller one has fewer, by the root of its cells. */ budget: 235_000, far: 3.5, lens: 0.42 };
+export const CAST = { gain: 15, dot: 1.1, hide: 0.3, haze: 3, /** Thin cloth's light, a knot's: shares of a thread's. */ mist: 0.03, lift: 1.4, /** And before the web has gathered, when thin cloth is nearly all there is (till 13:00, less and less). */ young: 0.3, /** How far what the drawing stretches keeps its light. */ spread: 0.5, most: 8, gold: 0.85, red: 0.9, /** Points a picture at most, in a window of 600 by 323; a smaller one has fewer, by the root of its cells. */ budget: 235_000, far: 3.5, lens: 0.42 };
 /** A moment ready to be drawn: its points (sixteen bytes each), lying in boxes by rank. */
 export type Boxed = { minute: number; count: number; points: Uint8Array; first: Uint32Array; mid: Float32Array };
 export const BOXES = { shells: 40, sides: 3 };
@@ -75,7 +75,7 @@ export function boxedOf(p: RoundPoints, n: number): Boxed {
   return { minute: p.minute, count: p.count, points: new Uint8Array(memory.buffer, to, p.count * EACH).slice(), first: new Uint32Array(memory.buffer, first, boxes * 8).slice(), mid: new Float32Array(memory.buffer, mid, boxes * 8).slice() };
 }
 
-export type LifeView = { minute: number; turn: number; tip: number; /** How far the eye stands from the drawing's middle, and half the picture's width over the distance; none: as from outside. */ from?: number; lens?: number; /** How far round the drawing's middle has moved toward the last place, on the side `way`. */ slide?: number; way?: readonly [number, number, number]; /** Map widths to a radian of the drawing; none: as large as the minute has it. */ per?: number; light?: number; budget?: number; haze?: number; mist?: number; /** From the moment before to the one after. */ turned?: number; /** The dark at another minute than the look. */ fallen?: Fallen };
+export type LifeView = { minute: number; turn: number; tip: number; /** How far the eye stands from the drawing's middle, and half the picture's width over the distance; none: as from outside. */ from?: number; lens?: number; /** How far round the drawing's middle has moved toward the last place, on the side `way`. */ slide?: number; way?: readonly [number, number, number]; /** Map widths to a radian of the drawing; none: as large as the minute has it. */ per?: number; light?: number; budget?: number; haze?: number; mist?: number; /** From the moment before to the one after. */ turned?: number; /** The dark at another minute than the look. */ fallen?: Fallen; /** The eye beside where it would stand (map widths), and how near it things are drawn. */ aside?: readonly [number, number, number]; near?: number };
 export type LifeCaster = { hold: (slot: 0 | 1, moment: Boxed | null) => void; paint: (pixels: Uint32Array, w: number, h: number, view: LifeView, palette: Palette, ground: number) => { drawn: number; boxes: number } };
 export function newLifeCaster(): LifeCaster {
   const { its, memory, from } = made();
@@ -163,7 +163,7 @@ export function newLifeCaster(): LifeCaster {
       const thin = view.mist ?? CAST.mist;
       for (let i = 0; i < 256; i += 1) {
         const f = (i / 255) * FOLD_MOST;
-        F[mist / 4 + i] = (thin + (1 - thin) * Math.max(ease((f - 0.15) / 0.75), young)) * (1 + (CAST.lift - 1) * ease((f - 0.9) / 1.2));
+        F[mist / 4 + i] = (thin + (1 - thin) * Math.max(ease((f - 0.15) / 0.75), young * CAST.young)) * (1 + (CAST.lift - 1) * ease((f - 0.9) / 1.2));
         const deep = i / 64;
         const haze = view.haze ?? CAST.haze;
         F[cool / 4 + i * 2] = Math.exp(-deep * haze * 0.75);
@@ -199,7 +199,7 @@ export function newLifeCaster(): LifeCaster {
       for (; given < 2; given += 1) whole(0, 0, 0, 0, 0);
       const about = moved ? Math.PI - edge : seen.round;
       const way = view.way ?? [0, 0, -1];
-      real(view.turned ?? 0, ...eye.at, ...eye.right, ...eye.down, ...eye.ahead, focal, lensH, (lensH * h) / w, 0.02);
+      real(view.turned ?? 0, ...eye.at.map((v, q) => v + (view.aside?.[q] ?? 0)), ...eye.right, ...eye.down, ...eye.ahead, focal, lensH, (lensH * h) / w, view.near ?? 0.02);
       real(k, Math.cos(slide), Math.sin(slide), ...way);
       whole(moved ? 1 : 0);
       real(edge, moved ? (edge > 0 ? Math.cos(edge) : 2) : seen.full, moved ? 9 : seen.out);

@@ -1,11 +1,23 @@
 # THE LIFE OF THE SHAPE: report
-Branch `claude/life-of-the-shape`, from `claude/the-web` (1af031153) with `main` and `claude/one-more-roll` (60cf1bbc4) joined in. Nothing on the page has changed yet: this is the bench. Look first: `stills/hour.png`.
+Branch `claude/life-of-the-shape`, from `claude/the-web` (1af031153) with `main` and `claude/one-more-roll` (60cf1bbc4) joined in. Nothing on the page has changed yet: this is the bench. Look first: `film/hour.mp4` (41 s, film 2 whole), `stills/hour.png`.
 
 ## What isn't right
 1. **At 46:30 the middle is crowded:** by then all of the far side is seen and the dark has not yet emptied the near.
 2. **From within, threads near the eye are loose points:** that is where the woven cloth belongs.
-3. **Nothing has been seen moving, and no cost measured on the page.** On the bench, in plain node: once a cycle about 45 s, a moment 17 s, a picture 0.4 s. None of it has been hurried yet.
-4. Not seen: other cycles, the soup and the opening, the way in.
+3. **Two knots nearly alike:** in one cycle of six (490) the heaviest knot is another one on charts twice as fine. The choice is made once, always in the same way, so everybody has the same centre; but the next heaviest is all but as heavy there.
+4. **In film 2 the hot hours are the map's own picture laid round the ball,** twice round and not five times as at true width: at five one sees specks. Near the ball's head and foot its rings are drawn wide.
+
+## What it costs (a slow machine, 4 processors, plain node)
+| | |
+|---|---|
+| Once a cycle, in the helper | 20 to 22 s (was 45): ripples 1.5, the centre 4, the map's block 2, bending to it 3.5, the pushes 9 |
+| A moment till 40:00 | **2.6 to 3.6 s** (was 17): only the chart one can see is made |
+| The last cloth, once, ahead of 40:00 | 10.7 s: it serves to the end, for the web's growth goes from 0.394 to 0.400 after that, and the dark is reckoned at every picture |
+| A picture from outside, 600 x 323 | 10 to 15 ms in the middle, at most 235,000 points |
+| Memory | about 1.3 GB in the one process that does all of it at its dearest moment (the last cloth) |
+
+## Film 2
+The opening, the soup, the clearing and the crunch are the map's own picture of that minute, laid round the ball as a globe's map is (`life-hot.ts`): the whole is a fog then and one sees only its outer side. So nothing of it is made anew and both are at the same moment always. Then the web, cloth by cloth at even steps of growth. Counted picture by picture: 1 leap in 1,230 (34.1 s, the point bursting into the next universe).
 
 ## The stills (second push, by `ONE-DARK.md`)
 All six are ONE round web, not five of a box and one of a ball: so nothing changes web between 48:00 and 50:00. Cycle 480, growth 2, no head start, one eye, one side, one scale of light, 600 x 323.
