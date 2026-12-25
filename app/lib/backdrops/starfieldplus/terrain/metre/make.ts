@@ -310,7 +310,7 @@ export function* metreSteps(land: Land, name: number): Generator<undefined, Metr
       facePoint(q.f, (X / SAMPLES) * 2 - 1, (Y / SAMPLES) * 2 - 1, P);
       onFace(f, P[0], P[1], P[2]);
       return find(((ON[0] + 1) / 2) * SAMPLES - i * CORE + EDGE, ((ON[1] + 1) / 2) * SAMPLES - j * CORE + EDGE, near) ? near : null;
-    }, trees);
+    }, trees, land.wood);
   }
   const heightAt = (x: number, y: number): number => {
     const u = Math.min(x, KEEPS - 1.001);

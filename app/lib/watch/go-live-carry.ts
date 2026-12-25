@@ -1,3 +1,4 @@
+import { isProjectSong } from '../audio/project-song';
 import type { AudioTrack } from '../audio/tracks';
 import { floatingState, notePlace, placeOf, playFloating, type RoomSource } from '../ui/floating-player';
 import { ownRoomState } from './own-room-client';
@@ -62,7 +63,7 @@ export function whatToCarry(bar: Bar, screenFirst = false): Carry {
   // A song that is playing, or a paused one your room has on (a song merely left on the bar is not "on").
   const on = read === null ? undefined : currentEntry(read);
   const held = bar.track !== undefined && on !== undefined && isSongLink(on.link) && on.link.url === bar.track.src;
-  if (bar.track !== undefined && (bar.playing || held)) {
+  if (bar.track !== undefined && !isProjectSong(bar.track.src) && (bar.playing || held)) {
     const audio = bar.audioElement();
     return { song: { link: songLink(bar.track), place: audio === null ? 0 : audio.currentTime, playing: bar.playing }, video: null, waiting };
   }

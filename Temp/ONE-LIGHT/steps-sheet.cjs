@@ -1,0 +1,9 @@
+/* The two of `steps.cjs`, before over new, four across: node Temp/ONE-LIGHT/steps-sheet.cjs <out.png> <before.json> <new.json> <title> */
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), sharp = require('sharp'), [out, a, b, title] = process.argv.slice(2), sets = [a, b].map((f) => JSON.parse(fs.readFileSync(f, 'utf8'))), [T, SIDE, PX] = [300, 100, 3], NEAR = [100, 100, 100, 100, 100, 100, 100, 320];
+const text = (t, width, size = 26) => Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${size + 16}"><rect width="100%" height="100%" fill="#0a0908"/><text x="6" y="${size + 3}" font-family="Arial" font-size="${size}" fill="#eee">${t}</text></svg>`);
+(async () => { const parts = [{ input: await sharp(text(title, 1224, 30)).png().toBuffer(), left: 0, top: 0 }]; let top = 50;
+  for (const four of [0, 4]) for (const [q, name] of [[0, 'BEFORE'], [1, 'NEW']]) { const { w, h, shots } = sets[q]; parts.push({ input: await sharp(text(`${name}${four === 0 ? ', far off' : ', nearer'}`, 1224)).png().toBuffer(), left: 0, top }); top += 42;
+    for (let n = four; n < four + 4; n += 1) { const raw = Buffer.from(shots[n].px, 'base64'), side = Math.min(h, NEAR[n]), rgb = Buffer.alloc(w * h * 3); for (let i = 0; i < w * h; i += 1) { rgb[i * 3] = raw[i * 4]; rgb[i * 3 + 1] = raw[i * 4 + 1]; rgb[i * 3 + 2] = raw[i * 4 + 2]; }
+      parts.push({ input: await sharp(rgb, { raw: { width: w, height: h, channels: 3 } }).extract({ left: Math.round((w - side) / 2), top: Math.round((h - side) / 2), width: side, height: side }).resize(T, T, { kernel: 'nearest' }).png().toBuffer(), left: (n - four) * (T + 8), top }); } top += T + 8; }
+  fs.mkdirSync(path.dirname(out), { recursive: true }); await sharp({ create: { width: 1224, height: top, channels: 3, background: '#333' } }).composite(parts).png().toFile(out); process.exit(0); })();

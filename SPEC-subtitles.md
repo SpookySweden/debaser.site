@@ -53,6 +53,16 @@ Rows only show what is cheap to know: a list already in hand (the Archive series
 when asked for one row) or burned-in words. No extra platform request per search result. The full list is
 asked for when the video plays.
 
+## One bar in a room (Luke, 2026-12-25)
+
+"sometimes both bottom bars appear, like for the media player and for our site, sometimes the one from the actual media
+source is the only way to get the subtitles, find the answer to this" ("Build both parts").
+
+A player whose subtitles the room can't switch (VidSrc, PeerTube, the Archive's own player, a media server's player that
+isn't driven or can't list them) keeps its own bar, and ours says `SUBS: IN THE PLAYER` where the SUBS key would be: it
+doesn't promise there are any. A title saying they are burned into the picture still says `IN PICTURE`. YouTube, Vimeo,
+Archive files, streams and Twitch never say it. Proof: `scripts/drive-room-subs.cjs`.
+
 ## Server side
 
 - `GET /api/web/subtitles?ia=<id>&file=<name>` (signed-in only, like every WEB route, until 2026-11-09; open to visitors since): checks the id and file

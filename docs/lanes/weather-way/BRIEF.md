@@ -18,8 +18,8 @@ One falls toward a world and there is weather in between. From above, white fiel
 | **Inside one** | the eye goes where the traveller flies; nobody steers it round. In a cloud one sees 100 to 300 m: the nearest lumps as sheets of the four lights, closing and opening. Never one even white for longer than a second of falling |
 | **Far off** | flat white strips standing one behind another in front of the range: they say how high it is |
 
-## The change of hand lies in here
-The paper's country (`docs/lanes/country`) ends and the line's own drawing begins where a cell covers 20 to 12 m: that is from some 5 km down, where the clouds are. You change nothing about it. But the board's fall will show it with and without clouds, and it must be right without. **Clouds hide no fault.**
+## What changes on the land meanwhile
+Less than this page said at first: the country's inks and its blue shade go on down to 300 m (`docs/lanes/country/BETWEEN-THE-MOUNTAINS.md`). From some 5 km down only the ground's FORM comes in. You change nothing about it. The board's fall will show it with and without clouds, and it must be right without. **Clouds hide no fault.** Your shade on the land is that same blue ink, so that it can't be told from a hill's.
 
 ## How it stays cheap
 - The page's own thread does nothing: a helper keeps two square maps round the eye (cover, floor and top; some 600 km and 60 km wide), made anew when the eye has gone a tenth of one or the weather a step, the old one shown until the new is whole.

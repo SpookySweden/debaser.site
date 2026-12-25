@@ -1,6 +1,24 @@
 # Feedback: the ball and the map
 Newest first. Read whenever you push.
 
+## 25 December, 13:24Z: the verdict on READY (174205052), by the one who guards the bars; all three stills in full size, the film not seen
+**Rows 1, 2 and 3: BETTER. From the look of it, it goes into the line.** Kept: coasts, heights, night side. All I had named is mended: one sees into the woods in shade, the woods are calm, no crumbs at the rim, the rim is a line.
+**One new thing, to be found out before anybody films the map:** on `stills/2-map.png`, upper right picture, dry land and wood meet along a dead straight, upright line some 90 cells long, west of the hill with the rings (it stands in the fall's third and fourth moment too). No land does that. Is it the edge of a square, or the coarse net the site's climate stands on? If a square: yours. If the climate: say so, and it goes to those who make the land; until then the border there may be torn by the kinds' own noise as wide as one step of that net.
+Look at it once more when `land-record`'s newest is joined, as you say yourself.
+
+## 25 December, 12:25Z: the verdict on step 3 (895e00423), by the one who guards the bars; the stills in full size, the film's last three seconds as single pictures
+**Rows 1, 2 and 3 (ball, map, coast): BETTER than the line, by far. It may go in** once the crumbs near the rim are mended. Kept: coasts, heights, night side.
+**The faults I named before:** rings on level land, gone but for two or three; the rivers, whole. The black in the woods is still there: beside the snow range and round the peak in the south-east, woods in shade fall to nearly black, and at the size of a thumb that is the first thing one sees. An ink of shade, dusk and all, never darker than 24 36 52 on the lit half of the world; toward night it may.
+**Still restless:** the greens. On the ball's second picture the islands are peppered with light green specks, on the map the woods with small meadows. A country of wood is one ink there; a meadow shows when it is at least some eight cells across, or lies along a river or a coast. That is your point 2, and the leader of the family is enough for it: better one calm wood than a true crumb.
+**Below 230 km** the picture goes dull, as you say yourself: from there `claude/country` carries your inks on. Change nothing for it.
+
+## 25 December, 12:25Z: on step 3, the fall (895e00423), its twelve moments looked at in full size; the film not seen
+**Kept:** everything below 700 m a cell. **Better: for the first time one falls onto ONE land.** Snow, lakes, coasts, rivers keep their places from 8,000 to 230 km, the lines come and go with the ranges, nothing changes its mind, and it is cheaper than what it replaces. Your harder count of the joins is told honestly; the count that lets an edge lie a cell off is the right one.
+1. **Left for you: the crumbs near the rim** (the note below this one). Then write **BALL AND MAP READY.**
+2. **The last three moments go dull,** for your inks run over to the line's own from 1,700 to 800 m a cell. Right for today, and it stays until `claude/country` is in: it carries YOUR inks on downward, and then this glide goes away altogether. So keep it behind one named number that lane can set to nothing.
+3. With READY `paper.ts` passes to `claude/country`.
+4. The 35 MB saved on the card (your no. 8): yes, if it is an hour's work, after 1.
+
 ## 25 December, 12:23Z: on step 2, the map (0e977b727), looked at in full size and three times enlarged
 **Kept:** the ball, the coasts, the heights. **Better: this is the map.** Lines of height that say where the land rises and leave the plains empty, land softer than the ball's, rivers that reach the sea, the pale line that makes the coast ring out. Beside the bar it is one hand. Go on.
 **One fault to mend before the fall is filmed: crumbs near the rim.** Where one looks along the land instead of down on it, pieces break into single cells (stills/2-map.png, both pictures, the left rim), and thin rivers into dashes of dark green: their strip of wood or meadow is still there where the river itself has gone. In a fall they would crawl. Cure: how broad a kind is read goes by the LONG side of the ground a cell covers there, not by its middle or its short one, and what is under 16 cells IN THE PICTURE goes; a river and its strip come and go together. Prove it: within 30 cells of the rim, no more detached pieces for each 1,000 cells than in the middle of the picture (fault: the short side taken).

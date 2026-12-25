@@ -8,14 +8,14 @@ const ROOT = path.join(__dirname, '..', '..', '..');
 const SIM = 'backdrops/cyclical/sim.ts';
 const STAMPS = 'backdrops/cyclical/stamps.ts';
 const PLANTS = {
-  'the stamp from another galaxy\'s seed': [SIM, 'galaxySeed(state.u, state.n, state.cycle.matter, i), a, flat, tilt, always ||', 'galaxySeed(state.u, state.n, state.cycle.matter, i + 1), a, flat, tilt, always ||'],
+  'the stamp from another galaxy\'s seed': [SIM, 'stampsOf(state).get(look, kind, seed, a, flat', 'stampsOf(state).get(look, kind, seed + 1, a, flat'],
   'every stamp a spiral\'s look': [SIM, '  const look = lookOf(kind);\n  const long = longOf(c.zoom[j]);', "  const look = lookOf('spiral');\n  const long = longOf(c.zoom[j]);"],
   'the tilt twice the oval\'s': [SIM, '  const tilt = kindIx === 1 ? (((trait >> 3) & 31) * Math.PI) / 32 : 0;', '  const tilt = kindIx === 1 ? (((trait >> 3) & 31) * Math.PI) / 16 : 0;'],
   'the colour baked in': [SIM, '    const base = litOf(inkOf(state, i, heat, s), light, floor);', '    const base = litOf(pixel(170, 190, 255), light, floor);'],
   'the ink never aged': [SIM, '    const base = litOf(inkOf(state, i, heat, s), light, floor);', '    const base = litOf(inkOf(state, i, heat, 0), light, floor);'],
   'the ink not lit': [SIM, '    const base = litOf(inkOf(state, i, heat, s), light, floor);', '    const base = inkOf(state, i, heat, s);'],
   'ones too small to read': [STAMPS, 'STAMPS.on && cells >= STAMPS.least && !(look', 'STAMPS.on && !(look'],
-  'the part dropped': [SIM, 'STAMP_NOW.ink, STAMP_NOW.young, shown);', 'STAMP_NOW.ink, STAMP_NOW.young);'],
+  'the part dropped': [SIM, 'STAMP_NOW.ink, STAMP_NOW.young, part, STAMP_NOW.gain);', 'STAMP_NOW.ink, STAMP_NOW.young, undefined, STAMP_NOW.gain);'],
   'the body drawn under the stamp': [SIM, '      if (!body) continue;\n', ''],
   'no core on a stamp': [SIM, '        coreAt(pixels, w, h, c.x[j], c.y[j], c.colour[j], c.trait[j], zoom, STAMP_NOW.cells, shown);\n', ''],
   'no halo round a stamp': [SIM, '        shapeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], c.trait[j], zoom, longOf(zoom), shown, false);\n', ''],
