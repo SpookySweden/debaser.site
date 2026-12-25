@@ -30,3 +30,6 @@ For the board's first column, and for everybody who touches a view. **A bar says
 
 ### A bar may be replaced
 Only by a picture that is better in every point of its third column, looked at beside the old one. The old one stays in `bars/`.
+
+## 11:50Z: two bars more, for the row that had none
+`bars/country-lake.png` and `bars/long-shadows.png`: the country at 15 km and at 3 km are held against these two. Why they work stands in `docs/land-goal.md`: tall land, few flat pieces, shade as an ink with a hard edge, half the picture calm.

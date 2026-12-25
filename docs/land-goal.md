@@ -15,6 +15,7 @@ Pictures in `docs/lanes/land-board/bars/`.
 | | Why it works |
 |---|---|
 | **The paper map** (`paper-5, -8, -9`) | few inks, each with a meaning; hard edges; a line for each step of height; relief from one light; a pale rim of shallows; a calm sea, so the land may be rich |
+| **The country** (`country-lake`, `long-shadows`) | the land stands tall, so it shows its form; a few large flat pieces, each side of a hill one ink: lit, plain or shaded; shade is an ink of its own, deep blue, hard-edged, and runs across everything; half the picture is calm; what a hand does is seen at once (white rim, grey rock, blue lake). Not to take: even terraces, stepped pyramids, one green for all |
 | **The valley in the evening** (`valley-evening`) | four big shapes: dark near slope, calm floor, wall, gold tops. ONE great shadow cuts the wall in two, and that makes it huge. The river leads the eye. Rich things stand on calm ground |
 | **The river** (`river`) | everything lies where water would have laid it: cut bank on the outer bend, gravel by size, sand on top of the bar, foam where it runs fast, and one looks through the water. Fidelity is detail with a reason, not more detail |
 
