@@ -1,0 +1,11 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51320398762",
+ "sha": "650c4799a7f8a2536878b6a7d04cc8b7405c939d",
+ "jobs": [
+  {
+   "name": "node -e \"require('./Temp/storm-inside/bench.cjs').compile('tree')\" && node Temp/storm-insi",
+   "conclusion": "success",
+   "seconds": 156
+  }
+ ]
+}
