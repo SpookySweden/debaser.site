@@ -181,6 +181,14 @@ export type Rung = 'cosmos' | 'in' | 'galaxy';
 export type Stand = { galaxy: StarState; dot: number; seed: number; place: Place; age: number | undefined; own: Values; laid: Values; steps: number; ready: number; /** Its first picture, drawn where nobody sees it (`practise`): under way; or done with. */ first?: Steps<void> | 'done' };
 export const STAND = { made: 12, from: 22, full: 42, ease: 10, late: 4 };
 
+/**
+ * NO ROLL IS LOST ON THE WAY IN. On it a roll is the web's, inside it goes along the galaxy's road from sun to sun; so where eight quick ones end hangs on which of them fall on which side. The way in
+ * waits (ONE COST A PICTURE, and the first picture practised), the hand does not: `asked` counts the steps since it was gone into, `gone` those it has got on, and a roll made while it is behind is kept
+ * and given at the step it would have come at.
+ */
+export type WayIn = { asked: number; gone: number; rolls: { action: string; at: number; pointer: EngineEnv['pointer'] }[] };
+const newWay = (): WayIn => ({ asked: 0, gone: 0, rolls: [] });
+
 export type OmegaState = {
   cosmos: CyclicalState;
   galaxy: StarState | null;
@@ -202,7 +210,8 @@ export type OmegaState = {
   down?: boolean;
   /** Rolled in past the web's deepest zoom: into a galaxy as soon as the picture is there (`aimed`: at the pointer). */
   /** (`dot`: this one it is, and near enough; it is only waited for till it is made: `madeFor`.) */
-  due?: { aimed: boolean; dot?: number } | null;
+  due?: { aimed: boolean; dot?: number; /** (Made: it is gone into in the next picture, and its way in is counted from here.) */ way?: WayIn } | null;
+  way?: WayIn | null;
   /** Rolled in as far as the web goes with no galaxy in reach: the nearest one, shown the way to for a second (`HINT`). */
   hint?: { dot: number; x: number; y: number; at: number } | null;
   stand?: Stand | null;
@@ -1112,6 +1121,7 @@ function live(galaxy: StarState, seed: number): StarState {
 export function dive(state: OmegaState, dot: number, values: Values, env: EngineEnv): void {
   const cosmos = state.cosmos;
   letWebGo(cosmos);
+  const way = state.due?.way ?? newWay();
   // (HOME by another of its dots, once its own is taken: there is nothing to go into.)
   state.due = null;
   if (goneAt(lifeOf(cosmos, dot), cycleAt(momentOf(cosmos), minutesOf(values), cosmos.offset))) return;
@@ -1144,6 +1154,7 @@ export function dive(state: OmegaState, dot: number, values: Values, env: Engine
   state.seed = seed;
   state.rung = 'in';
   state.fade = 0;
+  state.way = env.still === true ? null : way;
   // (Motion off: no steps ease the camera, so it is where it was going.)
   if (env.still === true) cosmos.root.cam = { ...cosmos.root.camTo };
   // The web goes on rolling in meanwhile, on the dot where it is.
@@ -1418,6 +1429,7 @@ function holdFar(galaxy: StarState, values: Values): void {
  */
 export function climb(state: OmegaState, values: Values, env: EngineEnv): void {
   const { cosmos, galaxy } = state;
+  state.way = null;
   letWebGo(cosmos);
   cyclicalEngine.step(cosmos, values, { ...env, pointer: null });
   const root = cosmos.root;
@@ -1460,6 +1472,7 @@ function leave(state: OmegaState): void {
   state.galaxy = null;
   state.phase = null;
   state.due = null;
+  state.way = null;
   state.fade = 0;
   state.under = null;
   // Kept, no longer pinned: the keep may let it go when it needs the room (once it is not on the web from its own sky).
@@ -1532,12 +1545,20 @@ function dueStep(state: OmegaState, values: Values, env: EngineEnv): void {
   const due = state.due ?? null;
   const { root } = state.cosmos;
   if (due !== null) {
-    if (PICTURE.late || !drawnIn(state)) return;
-    state.due = null;
+    if (!drawnIn(state)) return;
     const dot = due.dot ?? dotFor(state, due.aimed, env);
+    if (PICTURE.late) {
+      // (Its way in is counted from here, though it is gone into in the next picture.)
+      if (dot >= 0) due.way ??= wayFrom(state.cosmos, dot);
+      return;
+    }
+    state.due = due.way ? due : null;
     if (dot >= 0) {
       // (One farther off than the rest is gone to first.)
-      if (due.dot === undefined && !aimDot(state.cosmos, dot, env, aimCell(due.aimed, env))) return;
+      if (due.dot === undefined && !aimDot(state.cosmos, dot, env, aimCell(due.aimed, env))) {
+        state.due = null;
+        return;
+      }
       if (madeFor(state.cosmos, dot)) {
         if (due.dot !== undefined) {
           // (The hand may have moved while it was made: rolled on past at that same galaxy, not at whichever lies under the pointer now.)
@@ -1545,13 +1566,15 @@ function dueStep(state: OmegaState, values: Values, env: EngineEnv): void {
           zoomPast(state.cosmos, env, due.aimed);
         }
         dive(state, dot, values, env);
+        state.due = null;
       } else {
         // (The web stands: rolled on past where the galaxy takes its place, it would leap back to it.)
         root.camTo = { ...root.cam };
-        state.due = { aimed: due.aimed, dot };
+        state.due = { aimed: due.aimed, dot, way: due.way ?? wayFrom(state.cosmos, dot) };
       }
       return;
     }
+    state.due = null;
     pointOn(state, due.aimed, env);
   }
   // (As far in as it is: one galaxy may be nearer than the web goes.)
@@ -1572,11 +1595,28 @@ function pullOut(state: OmegaState, values: Values): boolean {
   return true;
 }
 
+/** The way in to a galaxy just made, counted from here; none while it is still being made. */
+const wayFrom = (cosmos: CyclicalState, dot: number): WayIn | undefined => (galaxyMade(galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot)) ? newWay() : undefined);
+/** The rolls kept on the way in, each at its step. */
+function wayStep(state: OmegaState, values: Values, env: EngineEnv): void {
+  const { way } = state;
+  if (!way) return;
+  while (state.way === way && way.rolls.length > 0 && way.rolls[0].at <= way.gone) {
+    const { action, pointer } = way.rolls.shift() as WayIn['rolls'][number];
+    // (Given as if by hand: not to be kept again.)
+    state.way = null;
+    actOmega(state, action, values, { ...env, pointer });
+    if (state.rung !== 'cosmos') state.way = way;
+  }
+  if (state.way === way && state.rung !== 'in' && way.rolls.length === 0) state.way = null;
+}
+
 export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): void {
   if (PACE_METER.from < 0) PACE_METER.from = CYCLICAL_CLOCK.perf();
   PICTURE.steps += 1;
   PICTURE.late = PICTURE.steps > 1 && PICTURE.steps <= PAGE_STEPS && env.still !== true;
   if (!PICTURE.late) PICTURE.kept = MADE.kept;
+  wayStep(state, values, env);
   // Push 6: what a frame's work takes is timed from its first step (inside a galaxy; `roomWatch`).
   if (state.rung !== 'galaxy') state.workFrom = -1;
   else if ((state.workFrom ?? -1) < 0) state.workFrom = CYCLICAL_CLOCK.perf();
@@ -1596,6 +1636,11 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   if (state.rung === 'in' && state.galaxy !== null) fromDot(state.cosmos, state.galaxy, state.dot, galaxyValues(state, values), env, true);
   // (ONE COST A PICTURE: while it is made ready, the galaxy gone into waits for the next one, and for its first picture to be practised.)
   const waits = state.rung === 'in' && state.fade <= DIVE.unseen && (PICTURE.late || (!!state.stand && !practise(state, state.stand, env)));
+  if (state.due?.way) state.due.way.asked += 1;
+  if (state.way) {
+    state.way.asked += 1;
+    if (!waits) state.way.gone += 1;
+  }
   const galaxy = waits ? null : state.galaxy;
   if (galaxy !== null) {
     // D7: stepped in every phase, POINT B included (the layer's `stepped` is not read).
@@ -2152,7 +2197,12 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
       return;
     }
     if (INWARD.has(action) && state.cosmos.root.camTo.z >= ZOOM.most * 0.999) {
-      if (state.due?.dot !== undefined) return;
+      if (state.due?.dot !== undefined) {
+        // (While it is made the web has as many as it takes; made, it is the way in's.)
+        const { way } = state.due;
+        way?.rolls.push({ action, at: way.asked, pointer: env.pointer && { ...env.pointer } });
+        return;
+      }
       const aimed = action === 'wheel-in';
       // (Motion off, the rolls of one flick come with no step between: what is under the pointer is read where they have got to.)
       if (env.still === true) state.cosmos.root.cam = { ...state.cosmos.root.camTo };
@@ -2161,7 +2211,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
       const near = dot >= 0 && aimDot(state.cosmos, dot, env, aimCell(aimed, env));
       const past = env.still !== true && !drawnIn(state);
       if (near && env.still !== true && !madeFor(state.cosmos, dot)) {
-        state.due = { aimed, dot };
+        state.due = { aimed, dot, way: wayFrom(state.cosmos, dot) };
         return;
       }
       if (near ? env.still !== true : dot >= 0 || past) zoomPast(state.cosmos, env, aimed);
@@ -2176,6 +2226,17 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
   }
   const galaxy = state.galaxy;
   if (galaxy === null) return;
+  const { way } = state;
+  if (way) {
+    const behind = way.rolls.length > 0 || way.asked > way.gone;
+    if (behind && INWARD.has(action)) {
+      way.rolls.push({ action, at: way.asked, pointer: env.pointer && { ...env.pointer } });
+      return;
+    }
+    // (A roll out takes back the last one in that is still to come; ESC all of them.)
+    if (action === 'wide') state.way = null;
+    else if (OUTWARD.has(action) && way.rolls.pop() !== undefined) return;
+  }
   if (state.rung === 'in') {
     // Still making it: the web rolls on, or back out of it.
     const { root } = state.cosmos;

@@ -5,6 +5,7 @@
  *   3 the page's first galaxy is drawn unseen before it is shown, small and at its own size; the next one, and any once the warm-up is through, are not
  *   4 that changes nothing: practised in pieces or drawn as often at once, it looks the same from the same place, cell for cell, after as many steps of its sky
  *   5 a galaxy's dots, laid out by rounds in pieces, are those the sort gave
+ *   6 NO ROLL IS LOST: so many quick rolls of the wheel lead to the same place whether the way in waits (a page just opened, one that is behind) or not
  * Reads no real clock.   node Temp/check-omega-first-dive.cjs [--only 1,3]    --plants (each planted fault must be caught)
  * Its files: app/lib/backdrops/cyclical/dive.ts, cyclical/galaxies.ts, cyclical/hearth-map.ts, starfieldplus/hearth.ts, starfieldplus/hearth-live.ts, starfieldplus/hearth-dots.ts, starfieldplus/sim.ts, shared/slices.ts
  */
@@ -20,6 +21,8 @@ const PLANTS = {
   never: [DIVE, '    if (PRACTISED.done || WARM.drawn >= WARM.most) return true;', '    return true;', '3'],
   again: [DIVE, '    PRACTISED.done = true;\n', '', '3'],
   steps: [DIVE, 'const galaxy = waits ? null : state.galaxy;', 'const galaxy = state.galaxy;', '4'],
+  loses: [DIVE, 'const behind = way.rolls.length > 0 || way.asked > way.gone;', 'const behind = false;', '6'],
+  early: [DIVE, 'way.rolls[0].at <= way.gone', 'way.rolls[0].at <= way.asked', '6'],
   rounds: ['starfieldplus/hearth-dots.ts', 'sorts[q] = byRound.flat();', 'sorts[q] = byRound.reverse().flat();', '5'],
 };
 const opt = (name) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? null : process.argv[i + 1]; };
@@ -35,14 +38,15 @@ if (process.argv.includes('--plants')) {
   process.exit(missed === 0 ? 0 : 1);
 }
 const planted = opt('plant') === null ? [] : [PLANTS[opt('plant')].slice(0, 3)];
-const only = opt('only')?.split(',') ?? ['1', '2', '3', '4', '5'];
+const only = opt('only')?.split(',') ?? ['1', '2', '3', '4', '5', '6'];
 let [claims, bad] = [0, 0];
 const ok = (good, words) => { claims += 1; if (!good) { bad += 1; console.log(`  RED  ${words}`); } else if (process.argv.includes('--say')) console.log(`  ok   ${words}`); };
 const hash = (px) => { let s = 0; for (let i = 0; i < px.length; i += 1) s = (Math.imul(s, 31) + px[i]) | 0; return s; };
 
 /** A page just opened, its view as near as the web goes on a galaxy not made yet; the hour stands, and the clock goes on by `tick` ms each time it is asked. */
-function page({ tick = 0.02, warm = false } = {}) {
-  const me = side(ROOT, { plants: planted });
+function page({ tick = 0.02, warm = false, free = false } = {}) {
+  // (`free`: every step of a late picture may take what it likes, as before.)
+  const me = side(ROOT, { plants: free ? [PLANTS.late.slice(0, 3)] : planted });
   const [D, G, F] = [me.O, me.L('cyclical/galaxies.ts'), me.L('starfieldplus/sim.ts')];
   let at = 0;
   me.S.CYCLICAL_CLOCK.perf = () => (at += tick);
@@ -169,6 +173,36 @@ if (only.includes('5')) {
     for (let k = 0; k < of.length && off < 1e6; k += 1) if (dots.at[k * 3] !== Math.fround(g.x[of[k]] / unit) || dots.at[k * 3 + 1] !== Math.fround(g.y[of[k]] / unit) || dots.at[k * 3 + 2] !== Math.fround(g.z[of[k]] / unit) || dots.round[k] !== Math.min(63, round.get(of[k]))) off += 1;
     ok(of.length > 100 && off === 0, `5 a ${kind}'s ${of.length} dots are the ones the sort gave, in its order (${off} are not)`);
   }
+}
+if (only.includes('6')) {
+  // (Rolled in from half as near as the web goes, over a galaxy not made yet; then left alone till all has come to rest.)
+  const rolled = (p, steps, many, every) => {
+    const { me, G } = p;
+    const near = [];
+    const { matter } = me.cosmos.cycle;
+    for (let i = 0; i < matter.n; i += 1) if (me.cosmos.rails.matterIn[i] !== 1) { const c = me.S.dotAt(me.cosmos, i, me.env); if (c) near.push([Math.hypot(c.x - 192, c.y - 108), i]); }
+    near.sort((a, b) => a[0] - b[0]);
+    const dot = near.map(([, i]) => i).find((i) => p.D.dotPlace(me.cosmos, i, me.v).stage === 'burning' && !G.galaxyMade(G.galaxySeed(me.cosmos.u, me.cosmos.n, matter, i)));
+    me.state.stand = null;
+    me.cosmos.root.cam = { ...me.S.camForDot(me.cosmos, dot, me.S.ZOOM.most / 2, 192, 108, me.env) };
+    me.cosmos.root.camTo = { ...me.cosmos.root.cam };
+    me.env.pointer = { x: 192, y: 108, down: false, shift: false };
+    let inAt = -1;
+    for (let k = 0; k < 420; k += 1) {
+      if (k % every === 0 && k / every < many) me.act('wheel-in');
+      p.picture(steps);
+      if (inAt < 0 && me.state.rung === 'galaxy') inAt = k;
+    }
+    const { visit } = me.state.galaxy ?? {};
+    return { inAt, sun: visit?.system ?? -1, zoom: visit?.zoom ?? 0 };
+  };
+  let waited = 0;
+  for (const [steps, many, every] of [[1, 6, 2], [1, 8, 2], [1, 8, 4], [1, 11, 3], [3, 6, 2], [3, 8, 4]]) {
+    const [was, now] = [rolled(page({ warm: true, free: true }), steps, many, every), rolled(page(), steps, many, every)];
+    if (now.inAt > was.inAt + 5) waited += 1;
+    ok(was.inAt > 0 && was.sun === now.sun && Math.abs(was.zoom / now.zoom - 1) < 0.01, `6 ${many} rolls, one every ${every} pictures of ${steps}: in at picture ${now.inAt} and not ${was.inAt}, and at the same place (star ${now.sun} at ${now.zoom.toPrecision(4)}; else ${was.sun} at ${was.zoom.toPrecision(4)})`);
+  }
+  ok(waited === 6, `6 (each of them waited on its way in: ${waited} of 6)`);
 }
 console.log(`${claims} claims, ${bad} red`);
 process.exit(bad === 0 ? 0 : 1);
