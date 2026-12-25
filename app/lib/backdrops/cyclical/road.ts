@@ -3,6 +3,7 @@ import { bodyUnder } from '../starfieldplus/hands-picks';
 import { darkOf, HOLE_FAR } from '../starfieldplus/hole-far';
 import { gone } from '../starfieldplus/loose';
 import { farNow } from '../starfieldplus/faraway';
+import { gulfRolled } from '../starfieldplus/long-roll';
 import { nearly } from '../starfieldplus/near-ways';
 import { endPitchOf, farEnd, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
 import { galaxyCameraOf, heartStep, keptAt, outOf, viewOut, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
@@ -247,6 +248,8 @@ function sunUnder(galaxy: StarState, values: Values, x: number, y: number, reach
   return best;
 }
 
+/** NEAR WAYS: where a roll goes in the gulf before a sun, alone there; null: it is a roll like any other. */
+const longRoll = (visit: Visit, inward: boolean): number | null => (nearly('long') && visit.spot === undefined && visit.heart === undefined ? gulfRolled(visit.zoom, inward) : null);
 /** NEAR WAYS: how far over the plane's edge one looks at the end of the gulf (radians). */
 const LEVEL = 0.05;
 
@@ -482,7 +485,7 @@ export function roadIn(galaxy: StarState, values: Values, at: { x: number; y: nu
     visit.pick = { x: at.x, y: at.y, at: now };
   }
   if (visit.spot !== undefined && awayFrom(galaxy, visit.spot) < ROAD.near) land(galaxy, visit, values, visit.spot, at);
-  visit.zoom = Math.max(zoomLeast(galaxy, visit, values), visit.zoom / (heartStep(galaxy, visit) ?? stepOf(galaxy, visit, 1)));
+  visit.zoom = longRoll(visit, true) ?? Math.max(zoomLeast(galaxy, visit, values), visit.zoom / (heartStep(galaxy, visit) ?? stepOf(galaxy, visit, 1)));
   // (NEAR WAYS: in the gulf the view comes level with the galaxy's plane, a little with each roll: its band stands behind the sun one goes to, not out of sight over one's head.)
   if (nearly('band') && farNow.along > 0.05 && visit.spot === undefined && visit.heart === undefined) visit.level = Math.sign(visit.pitch || -1) * LEVEL;
   return true;
@@ -494,7 +497,7 @@ export function roadOut(galaxy: StarState, values: Values, flying = false): bool
   if (visit === null || visit.planet >= 0 || galaxy.rushing || Number.isNaN(galaxy.aim.x)) return false;
   if (!flying) stopFlight(galaxy, visit, values);
   // (At the giant hole, the heart's own notch: `heartStep`.)
-  visit.zoom = Math.min(visit.zoom * (heartStep(galaxy, visit) ?? stepOf(galaxy, visit, -1)), zoomMost(galaxy, visit, values) * Math.pow(ROAD.step, 24));
+  visit.zoom = longRoll(visit, false) ?? Math.min(visit.zoom * (heartStep(galaxy, visit) ?? stepOf(galaxy, visit, -1)), zoomMost(galaxy, visit, values) * Math.pow(ROAD.step, 24));
   return true;
 }
 

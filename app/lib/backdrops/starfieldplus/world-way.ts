@@ -8,6 +8,7 @@
  */
 import { topOf, visitDistance } from './framing';
 import { DAY_ASIDE, dayPitch, goTo, sunward } from './flights';
+import { rolled, worldRoll } from './long-roll';
 import { nearly } from './near-ways';
 import type { StarState, Visit } from './state';
 import { simTime } from './state';
@@ -37,8 +38,8 @@ const smooth = (a: number, b: number, x: number): number => {
 const roomOf = (state: StarState): number => (Number.isNaN(state.aim.r) ? Math.min(state.w, state.h) / 2 : state.aim.r);
 const to: Vec = { x: 0, y: 0, z: 0 };
 
-/** A world rolled at: followed from here, one roll (`step`) nearer. */
-export function setOff(state: StarState, planet: number, values: Values, step: number, x: number, y: number): void {
+/** A world rolled at: followed from here, one roll nearer. */
+export function setOff(state: StarState, planet: number, values: Values, x: number, y: number): void {
   const { camera } = state;
   const was = state.visit as Visit;
   const [sun, left] = [was.planet < 0 ? was.zoom : undefined, was.planet < 0 ? Math.min(1, was.zoom / was.shown) : 1];
@@ -56,11 +57,17 @@ export function setOff(state: StarState, planet: number, values: Values, step: n
   way.top = zoom * left;
   way.yaw = Math.atan2(dx, dz);
   way.pitch = clampPitch(Math.asin(Math.max(-1, Math.min(1, dy / away))));
-  Object.assign(visit, { arrive: 1, zoom: way.top / step, shown: zoom, yaw: way.yaw, heading: way.yaw, pitch: way.pitch, lean: way.pitch, looked: [camera.fx, camera.fy, camera.fz] });
+  Object.assign(visit, { arrive: 1, zoom: wayRolled(visit, way.top, true), shown: zoom, yaw: way.yaw, heading: way.yaw, pitch: way.pitch, lean: way.pitch, looked: [camera.fx, camera.fy, camera.fz] });
   // (It is turned to gently, off slowly and in slowly, by the road's own hand; where there is no road, by the flights'.)
   visit.behind = state.turn === undefined;
   if (state.turn !== undefined) visit.carry = true;
 }
+
+/** A roll of the wheel on the way to a world, or back: where its zoom goes. */
+export const wayRolled = (visit: Visit, zoom: number, inward: boolean): number => {
+  const first = visit.first ?? 1;
+  return nearly('long') ? rolled(zoom / first, inward, worldRoll) * first : inward ? zoom * 0.8 : zoom * 1.25;
+};
 
 /** Whether a roll in at another world means that one: the pointer has gone to it since this one was taken up. */
 export const meansAnother = (visit: Visit, x: number, y: number): boolean => visit.way === undefined || Math.hypot(x - visit.way.x, y - visit.way.y) > WANDERS;

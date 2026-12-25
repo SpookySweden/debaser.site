@@ -7,12 +7,13 @@ import { aimCamera } from './universe';
 import { FAR_PICK, drawnBy, drawnLast, farPick, scratch } from './draw-lists';
 import { endFlight, goTo, goToHeart, leaveVisit } from './flights';
 import { ZOOM_SYSTEM, heartStep, planetMost, pulledBack, topOf, waysOut, zoomLeast, zoomMost } from './framing';
+import { gulfRolled } from './long-roll';
 import { nearly } from './near-ways';
 import { pressPower, sunUnder } from './hands';
 import { HYPER_SECONDS, type StarState, type Visit, rushMode } from './state';
 import { stormUnder } from './storms';
 import { readableIn, starsOf, sunIn } from './whereabouts';
-import { CLEAR_OF_SUN, meansAnother, setOff, wayBack } from './world-way';
+import { CLEAR_OF_SUN, meansAnother, setOff, wayBack, wayRolled } from './world-way';
 
 /** A warp jump. */
 export function starsPress(state: StarState): void {
@@ -157,10 +158,11 @@ export function wheelAt(state: StarState, inward: boolean, values: Values, point
     // Out in the PULL-BACK, rolled in over another star it flies there (A STAR TO CLICK). Nearer in, the wheel only comes
     // nearer: the pointer wandering over a faint star while zooming on a sun never jumps you somewhere else.
     const other = picked === -2 && pointer !== null && pulledBack(visit) > 0 ? bodyUnder(state, pointer.x, pointer.y) : null;
-    if (ways && pointer !== null && picked >= 0 && picked !== visit.planet) setOff(state, picked, values, 1 / inBy, pointer.x, pointer.y);
+    if (ways && pointer !== null && picked >= 0 && picked !== visit.planet) setOff(state, picked, values, pointer.x, pointer.y);
     else if (picked > -2 && picked !== visit.planet) goTo(state, visit.system, values, picked, true);
     else if (other !== null && other[0] !== visit.system) goTo(state, other[0], values, other[1], true);
-    else visit.zoom = Math.max(zoomLeast(state, visit, values), visit.zoom / (heartStep(state, visit) ?? 1 / inBy));
+    else if (waysOut(state, visit)) visit.zoom = Math.max(zoomLeast(state, visit, values), wayRolled(visit, visit.zoom, true));
+    else visit.zoom = (ways && nearly('long') ? gulfRolled(visit.zoom, true) : null) ?? Math.max(zoomLeast(state, visit, values), visit.zoom / (heartStep(state, visit) ?? 1 / inBy));
     return;
   }
   // A flick (a trackpad or a free-spinning wheel sends many rolls at once) stops at the far zoom: a step out, planet to sun or
@@ -170,7 +172,7 @@ export function wheelAt(state: StarState, inward: boolean, values: Values, point
   state.wheelOut = state.clock;
   // NEAR WAYS: out from a world as one came in to it, roll for roll, and on to its sun where that was left: no stop between them, so no pause is asked for.
   if (waysOut(state, visit)) {
-    const next = visit.zoom * outBy;
+    const next = wayRolled(visit, visit.zoom, false);
     if (next < topOf(state, visit, values) * 0.9999) {
       visit.zoom = next;
       if (next > ZOOM_SYSTEM * (visit.first ?? 1)) wayBack(state, visit, values);

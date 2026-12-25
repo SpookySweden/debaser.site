@@ -67,9 +67,12 @@ function one(c, planted) {
     const zoom = g.visit.zoom; let rolls = 0; T.point(T.spot(who.sun, who.planet));
     for (; rolls < 25; rolls += 1) { T.act('wheel-in'); T.go(14, 7); if (rolls === 0 && g.visit.planet !== who.planet) return fail('the world was not taken up'); }
     const deep = g.visit.zoom;
+    // (And through the gulf before the sun: so many rolls out from its system, and in.)
+    const gulf = () => { T.point(null); const z = g.visit.zoom; for (let n = 0; n < 24; n += 1) { T.act('wheel-out'); T.go(10, 5); } const far = g.visit.zoom; for (let n = 0; n < 24; n += 1) { T.act('wheel-in'); T.go(10, 5); } return [z, far, g.visit.zoom]; };
     for (let n = 0; n < rolls; n += 1) { T.act('wheel-out'); T.go(14, 7); }
     T.go(60, 20);
-    say(g.visit.planet === -1 && g.visit.system === who.sun && Math.abs(g.visit.zoom / zoom - 1) < 1e-3, `${rolls} rolls in (to ${deep.toFixed(3)}) and out: zoom ${zoom.toFixed(5)} > ${g.visit.zoom.toFixed(5)}, on ${g.visit.planet < 0 ? 'the sun' : 'the world'}`);
+    const back = g.visit.zoom, [z0, far, z1] = gulf();
+    say(Math.abs(z1 / z0 - 1) < 1e-3 && g.visit.system === who.sun && far > 50 && g.visit.planet === -1 && g.visit.system === who.sun && Math.abs(back / zoom - 1) < 1e-3, `${rolls} rolls in (to ${deep.toFixed(3)}) and out: zoom ${zoom.toFixed(5)} > ${back.toFixed(5)}; 24 rolls out to ${far.toFixed(0)} and in: ${z1.toFixed(5)}, on ${g.visit.planet < 0 ? 'the sun' : 'the world'}`);
   }
   if (c === '4') {
     const T = stand('middle', small), { g, who } = T; T.N.dust = false;

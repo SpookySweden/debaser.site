@@ -1,6 +1,6 @@
 /**
  * THE NEAR WAYS: what lies between a galaxy's suns and a world's first air. ONE switch, `NEAR_WAYS.on`, off: every picture as it was. Each part has its own beside it, for looking at it alone.
- * Its files: `world-way.ts` (one roll is one roll: the way to a world by the wheel, and by a click), `one-light.ts` (the sun ahead, the suns that pass), `sky-band.ts` (the galaxy's band all round), `system-dust.ts` (the dust of the worlds' plane), `own-ink.ts` (one colour, near and far). Its brief: `docs/lanes/near-ways/`.
+ * Its files: `world-way.ts` (one roll is one roll: the way to a world by the wheel, and by a click), `long-roll.ts` (a longer roll where nothing is near), `one-light.ts` (the sun ahead, the suns that pass), `sky-band.ts` (the galaxy's band all round), `system-dust.ts` (the dust of the worlds' plane), `own-ink.ts` (one colour, near and far). Its brief: `docs/lanes/near-ways/`.
  */
 export const NEAR_WAYS = {
   on: false as boolean,
@@ -12,10 +12,12 @@ export const NEAR_WAYS = {
   band: true,
   /** 2: the suns that pass on the way through the gulf. */
   pass: true,
+  /** 5: where nothing is near a roll carries farther. (No hand has tried it yet.) */
+  long: true,
   /** 4: a world far off is the mean of its own near disc. */
   colour: true,
   /** 3: the dust in the plane its worlds go round in. */
   dust: true,
 };
 /** Whether a part of it is on. */
-export const nearly = (part: 'way' | 'light' | 'band' | 'pass' | 'dust' | 'colour'): boolean => NEAR_WAYS.on && NEAR_WAYS[part];
+export const nearly = (part: 'way' | 'light' | 'band' | 'pass' | 'dust' | 'colour' | 'long'): boolean => NEAR_WAYS.on && NEAR_WAYS[part];
