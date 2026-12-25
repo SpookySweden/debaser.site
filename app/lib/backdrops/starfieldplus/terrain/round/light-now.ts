@@ -32,6 +32,9 @@ const asBright = (c: number, like: number): number => { const k = lum(like) / Ma
 /** The deep night's share, by how high the sun stands: the site's own (`globe.ts`). */
 const deepNight = (mu: number): number => clamp((-0.06 - mu) / 0.16);
 
+/** After sunset the whole sky keeps a glow, gone some eleven degrees under: the site's own (`globe.ts`). (Without it the low sky went out in one step as the sun set.) */
+const DUSK_END = 0.21 * (0.5 + 0.5 * DEPTH), duskAt = (mu: number): number => (mu >= 0 ? 0.5 : mu <= -DUSK_END ? 0 : 0.5 * (1 + mu / DUSK_END) ** 2);
+
 /** A lesser sun as this file reads it: its way (east, north, up), its ink, how bright. */
 type Lesser = { way: Three; ink: number; lit: number };
 type Skies = { air: Air; ink: number; white: number };
@@ -47,9 +50,11 @@ export function light({ air, ink, white }: Skies, sun: Three, thick: number, les
   const black = pixel(0, 0, 0), strong = 0.25 + 0.75 * DEPTH, all = lesser === null ? [{ way: sun, ink, lit: 1 }] : [{ way: sun, ink, lit: 1 }, lesser];
   // (Each sun's own sky, and of two as much of each as it gives light.)
   const each = all.map(({ way, lit }) => {
-    const mu = way[2], bin = (a: ArrayLike<number>): number => a[Math.max(0, Math.min(AIR_BINS - 1, (((mu - AIR_LOW) / (1 - AIR_LOW)) * (AIR_BINS - 1)) | 0))], colour = bin(air.colour), own = air.sky[airBin(mu)], deep = deepNight(mu);
+    // (The site's air is told in 96 heights of the sun, a step of almost a degree: by a low one the land's light would jump from one to the next, so there it goes evenly between two. From 13 degrees up it is as it was.)
+    const mu = way[2], k = ((mu - AIR_LOW) / (1 - AIR_LOW)) * (AIR_BINS - 1), n = Math.max(0, Math.min(AIR_BINS - 1, k | 0)), even = clamp(k - n) * smooth(0.225, 0.19, mu), next = Math.min(AIR_BINS - 1, n + 1), shine = air.light[n] + (air.light[next] - air.light[n]) * even;
+    const colour = even > 0 ? mix(air.colour[n], air.colour[next], even) : air.colour[n], own = even > 0 ? mix(air.sky[n], air.sky[next], even) : air.sky[airBin(mu)], deep = deepNight(mu);
     let top = mix(colour, air.night, 0.2), plain = mix(mix(colour, own, 0.6), white, 0.4); if (deep > 0) { top = mix(top, air.night, deep); plain = mix(plain, mix(air.night, air.sky[AIR_BINS - 1], 0.6), deep); }
-    return { way, lit, top, low: mix(plain, asBright(own, plain), 0.4 * clamp(mu * 4)), day: Math.max(bin(air.light), mu >= 0 ? 0.5 : 0) * lit, pale: 0.4 * bin(air.light) * lit, twilight: Math.max(0.02, thick) * Math.max(0, 1 - Math.abs(mu) / 0.3) * lit, much: lit * (0.05 * clamp((mu + 0.25) / 0.3) + bin(air.light)) };
+    return { way, lit, top, low: mix(plain, asBright(own, plain), 0.4 * clamp(mu * 4)), day: Math.max(shine, duskAt(mu)) * lit, pale: 0.4 * shine * lit, twilight: Math.max(0.02, thick) * Math.max(0, 1 - Math.abs(mu) / 0.3) * lit, much: lit * (0.05 * clamp((mu + 0.25) / 0.3) + shine) };
   });
   const by = each.length === 1 ? 0 : each[1].much / (each[0].much + each[1].much + 0.02), topInk = by > 0 ? mix(each[0].top, each[1].top, by) : each[0].top, lowInk = by > 0 ? mix(each[0].low, each[1].low, by) : each[0].low;
   const day = Math.max(...each.map((e) => e.day)), pale = Math.max(...each.map((e) => e.pale)), lift = 0.06 + 0.14 * DEPTH, bright = lift + (1 - lift) * day;
@@ -78,7 +83,7 @@ export const frameAt = (q: Three): [Three, Three] => { const l = Math.hypot(q[0]
 const NONE: Three = [0, 0, 0], ROUND = 24;
 
 /** THE NIGHT'S STRENGTH (chosen on the sheet of nine lights; the day's level ground at noon is 1): the sky's own, starlight (`nightlight.ts`) in the blue that a clear night has; a full great moon straight on a slope, and from all round; and where nothing hangs there, the side the sun went down on, against the sky's. */
-export const NIGHTS = { sky: [0.13, 0.2, 0.34], moon: 0.26, about: 0.05, side: 0.6 } as const;
+export const NIGHTS = { sky: [0.13, 0.2, 0.34], moon: 0.28, about: 0.065, side: 0.6 } as const;
 /** What lights the night at `q`, the strongest with a side. */
 function nightAt(q: Three, sun: Three, lights: Lights, thick: number): Pick<Night, 'sky' | 'lampWay' | 'lamp'> {
   const air = 0.75 + 0.25 * clamp(thick / 0.3), sky = NIGHTS.sky.map((v) => v * air) as Three; let first: { way: Three; ink: number; strength: number } | null = null, next = 0;
