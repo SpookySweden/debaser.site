@@ -1,5 +1,7 @@
 # A WORLD FROM AFAR: report
 
+**Where it stands (25 December, 16:21Z): steps 1 to 5 are built, proved and pushed. It is not READY for one reason: the read-back has no time from the small chip yet** (no. 2 below; asked for in d83d6cdbe, waited 45 minutes). Under 1 ms it is ready as it is; over that, two buffers in turns are to be built. Step 6, clouds, waits for `weather-way` on the page.
+
 **Kept:** every ink, light, sea and rim (read out of `paper.ts`, none told anew); without the key all 1,008 pictures of six journeys, cell for cell; the ground from 400 km down to the bank. **Better:** behind its key the prepared world is ONE world from a point to 800 km. No roll changes its style any more, and the printed map lies on the real page. **Any other living world one goes to** is one world too, from the moment its small ball is there: 3.5 to 9.5 seconds after one sets out.
 
 - `films/in-and-out.mp4`: twelve seconds by the wheel, a point to some 800 km and out again, on the page's own thread. (The near ways' dust and roll were switched on for the film alone; in the code that switch is off as it was.)
