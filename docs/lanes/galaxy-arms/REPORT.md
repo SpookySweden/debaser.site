@@ -3,42 +3,50 @@
 `?arms=1` turns it on for one tab, clouds and suns together. The switch is **off** in the code: without it every picture is `main`'s, dot for dot.
 Pictures, on this branch: `films/whole-to-a-sun-and-back.mp4` (20 s), `stills/five-places-four-galaxies.png` (left to right: young, young, grown, old), `stills/final-beside-aim.png` (the aim's ride left, the page's own right).
 
+**Of the coordinator's list of 16:07Z:** 1 to 5 are done. **6 to 8, the old galaxy, are not begun** (its great torn clouds, crowds and gaps along its arms, a small gold heart, great suns to choose from). READY here means the young galaxy.
+
 ## What is not right yet
 1. **The second place is looser than the aim's.** There the dark lanes lie close and torn; here they are chains of clouds with room between, and some single ones are still smooth.
 2. **Past a sun one still comes into today's near sky,** and that is dark. It now goes over in nine rolls (from 1,000 light-years to 130), no longer like a lamp, but what should be left is the band and the suns all round: that is `claude/light-stays`, which was not ready, so it is **not merged**.
 3. **A grown galaxy keeps a broad salmon glow** between the arms where suns should be; in an old one the third to the fifth place are suns and little else, and look much alike.
-4. **The brief's first and last film rolls are the flat disc's;** rolls 8 to 12 of a young galaxy are small on a black sky, as they were.
+4. **Rolls 8 to 12 of a young galaxy** are small on a black sky, as they were.
 5. **Where the sun one goes to stands high over the disc,** the last rolls look away from the galaxy. Not touched.
 6. **A torn galaxy** (`claude/torn-galaxy`): not tried. The clouds would stand where the untorn galaxy had them.
 7. **Times are one cloud computer's,** Chromium without a graphics card, in a plain page with nothing else on it. On the owner's machines: not measured.
 
 ## What other lanes should know
-- **The map lane's check cannot run:** `Temp/check-omega-galaxy-map.cjs` asks for `./posts/kit.cjs`, which that lane moved to `Temp/galaxy-map/`. With its own kit put in by hand its map comes at rest in this tree too (0.43 s).
+- **The galaxy's map** (1cd8872ee) is merged in, its side standing for the map. Two of its claims were run here, both green.
 - **`Temp/check-omega-posts.cjs` is red in 2, 3 and 4.** 2 and 3 are the old map's, which is now that lane's. 4 (light a roll, the way down with the clouds off): the old map also brought one to rest at a set place, and the rolls now begin elsewhere; one roll changes the light by up to 13.8 in 100, the bar is 5. Way out is way in still holds there. Nothing on the page has that state: `?arms=1` turns both on. With the clouds on, claims 2 and 3 of this lane's check stand for it.
-- **`Temp/check-omega-arms-suns.cjs`, claim 1, is red** ("only 100 suns to follow", it wants more than 100); the same on the suns' own last commit, before any of this.
+- **The suns** (08cce3c2e) are merged in and drawn by the page. I made their small ones a third more (`LAW.small`, the two smallest sizes). **Their own check was not run again after that**; on their earlier commit its claim 1 was red on this computer ("only 100 suns to follow", it wants more than 100), before anything of mine.
 - The sky's first mend is in here in effect; its second belongs to the near ways, which are not in this tree.
 
-## The proof: `Temp/check-omega-arms.cjs`, all seven green
+## The proof: `Temp/check-omega-arms.cjs`, all eight green, on the last code
 | Claim | Measured |
 |---|---|
 | 1 Off: `main` | 24 pictures, dot for dot |
 | 2 Out is in | ten rolls out of the engine: 0.00000 radii and 0.00 in 100 apart |
-| 3 The light, whole to 500 light-years | never under 0.84 / 0.77 (young), 0.76 (grown), 0.81 (old) of the roll before; the bar is 0.67. In the 600 x 323 ride the least was 0.72 |
+| 3 The light, whole to 500 light-years | never under 0.85 / 0.77 (young), 0.76 (grown), 0.81 (old) of the roll before; the bar is 0.67. In the 600 x 323 rides, to 400 light-years, the least was 0.72 |
 | 4 Painted on the cloud, not on the screen | six clouds from ten places: alike to 0.99 |
-| 5 Flashes / leaps, ten slow rolls | the eye still: none. Mine and the dear truth's: young 3,220 / 8,115 and 3,454 / 8,136; young 4 / 323 and 8 / 304; grown 1,642 / 4,669 and 2,195 / 5,202 |
+| 5 Flashes / leaps, ten slow rolls | the eye still: none. Mine and the dear truth's: young 3,244 / 7,974 and 3,522 / 8,209; young 4 / 325 and 8 / 308; grown 2,048 / 5,048 and 2,812 / 5,712 |
 | 6 What the suns are told | 68,000 dots behind a cloud, each dimmed as the picture is |
 | 7 The page's own way in | told `?arms=1`, suns from the first picture on |
+| 8 Out after another sun was taken up | one rises over the galaxy: 0.23 of the way off over its disc at the least |
 
-Nine planted faults, each caught. The dear truth asks every dot 4 x 4 times, not 8 x 8 as the brief has it (`--truth 8` does): the time. Claim 5 allows, over the tenth, one change in twenty pictures: where a galaxy has next to none, one edge gliding by just over the line that counts is no flicker.
+Ten planted faults, each caught. The dear truth asks every dot 4 x 4 times, not 8 x 8 as the brief has it (`--truth 8` does): the time. Claim 5 allows, over the tenth, one change in twenty pictures: where a galaxy has next to none, one edge gliding by just over the line that counts is no flicker.
 
 **The whole picture's time, suns joined,** among the arms (middle / one in twenty / longest; limits 14 / 18 / 35):
 | Window | ms |
 |---|---|
-| 384 x 216 | 9.3 / 10.9 / 11.9 (four rounds, a little before the last changes) |
-| 480 x 258 | 11.8 / 14.0 / 14.7 (the same) |
-| 600 x 323 | 12.8 / 15.8 / 17.6 (five rounds, the last code); an old galaxy 10.7 / 13.5 / 14.6 |
+| 384 x 216 | 10.1 / 12.0 / 12.8 |
+| 480 x 258 | 12.0 / 14.2 / 15.2 |
+| 600 x 323 | 13.6 / 16.5 / 19.1; an old galaxy 12.1 / 13.6 / 15.2 (four rounds) |
 
-The bench had 91 in the smallest. `npm run verify` passes (after `npx next typegen`, which a fresh copy needs first). The page itself: a dev server with mock data, `?arms=1` and without, no errors. The whole suite of checks was not run.
+Five rounds each, the last code. In the largest window there is no room left: 13.6 of 14.
+
+The bench had 91 in the smallest. `npm run verify` passes (after `npx next typegen`, which a fresh copy needs first). The page itself was looked at once, on a dev server with mock data, with `?arms=1` and without, no errors: before the last changes, down to the second place. The whole suite of checks was not run.
+
+## Out of a galaxy into black
+Low in the disc the wheel can let one sun go for another far across the galaxy. That one's own way is hardly the lower path's, so `wayKept` (`posts.ts`) threw away what the road remembered and kept the slant of that moment, all but level, as the road's own. Rolling out one never rose: one left the galaxy in its plane, past its rim, and saw black. Now the road keeps its slant and the difference is given back over three rolls. Not tried with the coordinator's own film, whose branch was not there to be fetched.
 
 ## Why it flickered, and what mended it
 The brief guessed three causes; two were right, and there was a fourth.

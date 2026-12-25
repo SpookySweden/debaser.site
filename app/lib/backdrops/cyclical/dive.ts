@@ -228,7 +228,7 @@ export type OmegaState = {
   marksSent?: string;
   /** STORMS (`stormMarks`): whether storm names were last sent to the page, so a dropped galaxy can say they are gone. */
   stormsNamed?: { named: boolean };
-  /** THE POSTS (`post-map.ts`): what the page was last told of a galaxy's map. */
+  /** THE GALAXY'S MAP (`post-map.ts`): what the page was last told of a galaxy's map. */
   postTold?: { told: string };
   /** CRASH MARKS (X2): the scratch flight ahead that finds the crashes to come, and when (galaxy seconds from now) the held body's line ends in a sun. */
   foresee?: Foresight & { look?: Look };

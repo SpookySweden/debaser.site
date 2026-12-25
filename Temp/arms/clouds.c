@@ -105,7 +105,7 @@ static void torn(One *c, i32 w4, i32 tx1) {
         const V g1 = foldsOf(c->fine1 + k_, ADD(F(c->s[0] + sh), MUL(a, F(lit ? 0.33f : 0.33f * P[15]))), ADD(F(c->s[1]), MUL(b, F(lit ? 0.26f : 0.5f))), ADD(F(c->s[2] + sh), MUL(e, F(0.3f))));
         A_[k] = a; B_[k] = b; E_[k] = e; G_[k] = g1; f1 = ADD(f1, MUL(SUB(g1, F(0.52f)), F(c->cut[k]))); }
       // (Right at the eye there is little of it; its rim thins out, never cut.)
-      const V rim = MUL(MIN(zero, SUB(MUL(q, F(2.1f)), one)), F(1.55f)) /* (Strong enough that the folds end it, well inside: never the egg it is made in.) */, great = ADD(ADD(MUL(ahead, F(lit ? 1.7f : 1.15f)), MUL(f1, F((lit ? 2.7f : 2.3f) * c->tear))), ADD(rim, F(lit ? -0.6f : -0.1f))), near = smooth(0, 0.6f, out);
+      const V rim = MUL(MIN(zero, SUB(MUL(q, F(2.1f)), one)), F(1.55f)) /* (Strong enough that the folds end it, well inside: never the egg it is made in.) */, great = ADD(ADD(MUL(ahead, F(lit ? 1.7f : 1.15f)), MUL(f1, F((lit ? 2.05f : 2.3f) * c->tear))), ADD(rim, F(lit ? -0.3f : -0.1f))), near = smooth(0, 0.6f, out);
       // (Too far off for its small folds to be seen: they are not asked.)
       if (c->mid > 0) for (i32 k = 0; k < CUTS; k += 1) { if (c->cut[k] <= 0) continue; const f32 sh = k * 0.371f; const V a = A_[k], b = B_[k], e = E_[k], g1 = G_[k];
         const V g2 = foldsOf(c->fine2 + K_[k], ADD(ADD(F(c->s[1] + sh), MUL(a, F(1.05f))), MUL(g1, F(0.25f))), ADD(F(c->s[2]), MUL(b, F(lit ? 0.8f : 1.05f))), SUB(ADD(F(c->s[0] + sh), MUL(e, F(0.95f))), MUL(g1, F(0.25f)))); f2 = ADD(f2, MUL(SUB(g2, F(0.5f)), F(c->cut[k] * c->mid)));

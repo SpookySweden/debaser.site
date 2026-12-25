@@ -727,7 +727,7 @@ function marks({ visit }: StarState, [k, planet]: Hit): boolean {
 export function markPress(state: Omega & object, galaxy: StarState, x: number, y: number, values: Values, move: boolean): boolean {
   PRESSED.delete(state);
   if (!MARK_LIVE.on || move || (values.press ?? 'look') !== 'look' || state.rung !== 'galaxy' || (galaxy.visit?.terrain ?? null) !== null) return false;
-  // (THE POSTS: a great sun's rings on the map are that sun, where no star is under the hand itself: the hover names that one.)
+  // (THE GALAXY'S MAP: a great sun's rings on the map are that sun, where no star is under the hand itself: the hover names that one.)
   const under = bodyUnder(galaxy, x, y);
   const ringed = under === null ? postSunAt(galaxy, x, y) : -1;
   const hit: Hit | null = ringed >= 0 ? [ringed, -1] : under;
@@ -775,7 +775,7 @@ function markIt(state: Omega & object, galaxy: StarState, live: Live | undefined
   LIVE.set(state, mark);
   return true;
 }
-/** THE POSTS: a great sun's name clicked on a galaxy's map: as a click on that sun. */
+/** THE GALAXY'S MAP: a great sun's name clicked on a galaxy's map: as a click on that sun. */
 export function markStar(state: Omega & object, galaxy: StarState, k: number, values: Values): void {
   if (!MARK_LIVE.on || galaxy.systems[k] === undefined || gone(galaxy.sb, k)) return;
   const live = LIVE.get(state);

@@ -13,8 +13,8 @@ function words(me, says, w, h, by, much = { suns: 1, rest: 1 }) {
 }
 module.exports = { sheet, words };
 if (require.main === module) (async () => {
-  const [w, h] = opt('size', '384x216').split('x').map(Number), kind = opt('kind', 'spiral'), me = open({ on: true, kind, nth: Number(opt('nth', kind === 'spiral' ? 3 : 0)), w, h, ...(opt('hour') ? { f: Number(opt('hour')) } : {}), ...(opt('stage') ? { stages: [opt('stage')] } : {}) }), M = me.L('cyclical/post-map.ts'); void ROOT;
+  const [w, h] = opt('size', '384x216').split('x').map(Number), kind = opt('kind', 'spiral'), me = open({ on: true, kind, nth: Number(opt('nth', kind === 'spiral' ? 3 : 0)), w, h, ...(opt('hour') ? { f: Number(opt('hour')) } : {}), meeting: process.argv.includes('--meeting'), ...(opt('stage') ? { stages: [opt('stage')] } : {}) }), M = me.L('cyclical/post-map.ts'); void ROOT;
   if (process.argv.includes('--brown')) me.env.ground = me.ground = me.E.pixel(58, 40, 30);
   me.point(w * 0.5, h * 0.5); const say = []; for (let k = 0; k < 240; k += 1) { me.step(); me.draw(); const m = M.mapNow(me.g); if (k % 20 === 0) say.push(`${(k / 60).toFixed(1)} ${m.suns.toFixed(2)}/${m.rest.toFixed(2)}`); }
-  const m = M.mapNow(me.g); console.log(`far ${me.far().toFixed(2)}`, say.join('  ')); if (m.says) console.log(m.says.names.map((n) => `${n.text} ${Math.round(n.x)},${Math.round(n.y)}`).join(' | ').replace(/\n/g, ' ')); await (await sheet(me, me.px, m.says, w, h, { by: Number(opt('by', 3)) })).png().toFile(process.argv[2]); console.log('placed', me.placed?.map((p) => p.name.text.replace(/\n/, ' ')).join(' | '));
+  const m = M.mapNow(me.g); console.log(`${me.kind} ${me.state.phase?.place.stage} far ${me.far().toFixed(2)}`, say.join('  ')); if (m.says) console.log(m.says.names.map((n) => `${n.text} ${Math.round(n.x)},${Math.round(n.y)}`).join(' | ').replace(/\n/g, ' ')); await (await sheet(me, me.px, m.says, w, h, { by: Number(opt('by', 3)) })).png().toFile(process.argv[2]); console.log('placed', me.placed?.map((p) => p.name.text.replace(/\n/, ' ')).join(' | '));
 })();
