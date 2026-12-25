@@ -1,7 +1,7 @@
 # THE LINE: report, and what waits
 Newest join first. "Same" for a view means: no cell differs by more than 6 of 255 from the round before, and looked at in full size. Boards: `boards/`.
 
-**THIS BRANCH ISN'T THE LINE.** `claude/the-line-waiting` is the line of 21:00Z (section 16, 550d468d0) with the country 18 (7c1227b06) and the bones (switched off) over it. **No view is worse any more: the country is ready to join by its picture; it waits for its price.** Please time `COUNTRY_ON` true against false.
+**THIS BRANCH ISN'T THE LINE.** `claude/the-line-waiting` is `claude/the-line-next` (section 17) with the country 18 (7c1227b06) and the bones (switched off) over it. **No view is worse any more: the country is ready to join by its picture; it waits for its price.** Please time `COUNTRY_ON` true against false.
 
 **The country 18 (21:20Z), drawn over the mended cure and looked at in full size: every row below holds as it stands.** Its 256 sheets, counted again as its lane asked now that squares come later (`Temp/country/count.cjs`): at most **136 of them show** at once (from 300 m; it was 173 before the cure), 123 from 700 m, 102 from 4 km. So 256 is ample, and some 160 would do if only what shows had one.
 

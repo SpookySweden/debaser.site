@@ -1,11 +1,11 @@
-# THE KEEPER'S HAND-OVER (25 December, 21:20Z)
-For whoever keeps `claude/round-ground` next, or this one after a break. What is joined, proved and red stands in `REPORT.md` there (sections 1 to 16); this is only how to go on.
+# THE KEEPER'S HAND-OVER (25 December, 23:50Z)
+For whoever keeps `claude/round-ground` next, or this one after a break. What is joined, proved and red stands in `REPORT.md` there (sections 1 to 17); this is only how to go on.
 
 ## Where it stands
-- **The line:** `claude/round-ground` 550d468d0, turning's first cure as it is meant to be (REPORT 16), "please time turning and the fall" (against 18.9 and 13.8 ms of e44bbe57c). Pushed 21:00Z. Ready for the push after it: a skin drawn straight into its layer (REPORT 16, last part).
+- **The line:** `claude/round-ground` e490198eb, turning's first cure as it is meant to be (REPORT 16). **Its door is shut until the laptop's first row is there** (FEEDBACK 22:25Z: the bar is the laptop's, 14 ms in the middle and 18.5 for one in twenty, all six views). **Next, ready as a push: `claude/the-line-next`** (REPORT 17: a skin drawn straight into its layer, `main` taken in; 0 cells differ): `git push origin claude/the-line-next:claude/round-ground` once its price is known. Then `LAYERS` 360.
 - **The door** (FEEDBACK 18:04Z): one joining a push, "please time" in its subject; the next only when the last one's two numbers are on `main` (`docs/lanes/round-ground/TIMES.md`, FEEDBACK). Over 0.3 ms dearer in turning, or another view over 16: out again, or switched off.
 - **Order (FEEDBACK 19:15Z, 19:35Z, 19:58Z):** turning's cures one by one: `LAYERS` 360 next, then rivers and cuts in a list of their own, drawing into the layer; the edge one turns to saves nothing (REPORT 15). The country waits outside until it is under 1.5 ms in the fall and from 160 m (it is 3.4 and 4.7; its lane has the list), the crowns and `lit-rock` with it. `weather-way` once under 3 ms. The great shadow stays off.
-- **`claude/the-line-waiting`:** the line of 21:00Z with the country 18 (7c1227b06, COUNTRY READY) and the bones (off) over it, kept fresh at each push of the line. Ten views looked at: six better than the line, four the same, as with the 17. Choosing: 16 of 16.
+- **`claude/the-line-waiting`:** `the-line-next` with the country 18 (7c1227b06) and the bones (off) over it. Ten views: the same to the cell as at 21:20Z (six better than the line, four the same). Choosing: 16 of 16.
 
 ## TWO KEEPERS AT ONCE (25 December, 20:00Z)
 A second session was started as keeper from 18:27Z on, told that the first had ended. It hadn't: 967d9326f is its push. So for an hour both did the same (the country 17's views, turning's first cure). **The first one keeps the line; the second pushes nothing there** and hands over on side branches:
