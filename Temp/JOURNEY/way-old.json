@@ -16,5 +16,13 @@
       "airless"
     ]
   },
-  "went": null
+  "went": {
+    "u": 0,
+    "n": 500,
+    "galaxy": 8813,
+    "sun": 206,
+    "sunName": "CYGAL-1",
+    "world": 0,
+    "landing": "the land's own prepared one (public/land/)"
+  }
 }
