@@ -6,6 +6,7 @@
 //   STEP    between its light and its shade lies one ink half way, and it never goes from one to the other without it
 //   TORN    the borders between its tones wander: longer than they were untorn
 //   GROUND  the patches go with the ground: the ball turned, sun and all, the same place has the same tone
+//   STORM   with PALE.storm on, a storm's cloud isn't two inks dotted into one another
 //   NEAR    coming nearer a little, the borders stay where they are on the ground
 // Then each planted fault, in a copy in memory, turns its claim red. Run: npm run checks -- --names check-terrain-pale-ice.cjs
 const { spawn } = require('node:child_process');
@@ -18,6 +19,7 @@ const PLANTS = [
   { n: 5, red: 'TORN', what: 'the borders not torn', from: 'const ICE_TORN = 0.3;', to: 'const ICE_TORN = 0;' },
   { n: 6, red: 'GROUND', what: 'the patches tied to the picture', from: 'iceTorn(ICE_TEAR, qx, qy, qz, fp)', to: 'iceTorn(ICE_TEAR, hx, hy, hz, fp)' },
   { n: 7, red: 'NEAR', what: 'the patches as large on the screen from every height', from: 'snoise(n, x * f, y * f, z * f);', to: 'snoise(n, (x * f) / (fp * 150), (y * f) / (fp * 150), (z * f) / (fp * 150));' },
+  { n: 8, red: 'STORM', what: 'a storm dotted as before', from: 'PALE.storm ? fury > STORM_DARK :', to: 'PALE.storm && fury > 9 ? true :' },
 ];
 if (process.env.PALE_PLANT === undefined) {
   const todo = [{ n: 0 }, ...PLANTS]; let bad = 0;
@@ -46,8 +48,8 @@ const worlds = new Map();
 const worldOf = (T, id) => { const key = `${id}`; const m = worlds.get(T) ?? new Map(); worlds.set(T, m); if (m.has(key)) return m.get(key); const all = T.Bo.makeBodies(T.systems); for (let k = 0; k < all.length; k += 1) for (const b of all[k].bodies) if (b.id === id) { const made = { w: T.T.makeWorld(b, all[k].suns[0]), system: k, planet: b.planet, body: b }; m.set(key, made); return made; } throw new Error(`no world ${id}`); };
 const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 /** One picture of the ball. `turn`: how far it is turned about its axis; the sun stands at `sun` over the GROUND, so it turns with it. */
-function draw(T, id, { ice = true, turn = 0, r = 0.42, clouds = false, sun = [-0.5, 0.3, -0.8] } = {}) {
-  T.G.PALE.ice = ice; const { w, system, planet, body } = worldOf(T, id); const p = paletteOf(T, true); const ts = Object.assign(T.T.makeTerrainState(), { riversAtOnce: true }); const px = new Uint32Array(S * S);
+function draw(T, id, { ice = true, storm = false, turn = 0, r = 0.42, clouds = false, sun = [-0.5, 0.3, -0.8] } = {}) {
+  T.G.PALE.ice = ice; T.G.PALE.storm = storm; const { w, system, planet, body } = worldOf(T, id); const p = paletteOf(T, true); const ts = Object.assign(T.T.makeTerrainState(), { riversAtOnce: true }); const px = new Uint32Array(S * S);
   let grid = null; if (clouds) { const we = T.C.makeWeather(); T.C.stepWeather(we, T.systems, system, planet, 1000, 4000); grid = we.grids.get(system * 16 + planet) ?? null; }
   const c = Math.cos(turn), s = Math.sin(turn); const frame = [c, 0, s, 0, -1, 0, -s, 0, c]; const g = unit(sun);
   const [lx, ly, lz] = [0, 1, 2].map((k) => frame[k] * g[0] + frame[3 + k] * g[1] + frame[6 + k] * g[2]);
@@ -83,4 +85,7 @@ for (const id of ICES) {
   const A = draw(L, id).keep(); const T = agree(A, draw(L, id, { turn: 0.25 }).keep()); claim('GROUND', T.n > 400 && T.off <= T.n * 0.03, `${id}: the ball turned by 14 degrees, ${T.off} of ${T.n} places on the frozen sea have another tone (3 in 100 at the most)`);
   const N = agree(A, draw(L, id, { r: 0.45 }).keep()); claim('NEAR', N.n > 400 && N.off <= N.n * 0.03, `${id}: 7 in 100 nearer, ${N.off} of ${N.n} places have another tone (3 in 100 at the most)`);
 }
+// STORM: among all cells, those standing off both their neighbours along the row, those two alike.
+const specks = (px) => { let on = 0; for (let i = 1; i < px.length - 1; i += 1) { if ((px[i - 1] & 0xffffff) === 0 || (px[i + 1] & 0xffffff) === 0) continue; const [a, b, c] = [light(px[i - 1]), light(px[i]), light(px[i + 1])]; if (Math.abs(a - c) < 8 && Math.abs(b - (a + c) / 2) > 40) on += 1; } return on; };
+for (const id of ['s206p4', 's236p3']) { const was = specks(draw(L, id, { clouds: true }).px), now = specks(draw(L, id, { clouds: true, storm: true }).px); claim('STORM', now < was * 0.9, `${id}: ${now} specks in the picture with it on, ${was} with it off (under nine tenths of them)`); }
 process.exit(failed === 0 ? 0 : 1);

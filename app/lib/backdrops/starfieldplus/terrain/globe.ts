@@ -1196,9 +1196,12 @@ const CRISP_STEEP = 0.2;
 const cliffOf = (kind: World['kind']): number => (kind === 'desert' || kind === 'salt' || kind === 'metal' ? BIOME.RUST : kind === 'volcanic' || kind === 'shattered' ? BIOME.BASALT : BIOME.ROCK);
 
 /**
- * PALE WORLDS, clean from orbit; both off until the owner has said yes. `ice`: THE FROZEN SEA in flat tones (it was dithered as water is; but water's tones lie close together and ice's far apart, so its dots shouted).
+ * PALE WORLDS, clean from orbit; both off until the owner has said yes. `ice`: THE FROZEN SEA in flat tones (it was dithered as water is; but water's tones lie close together and ice's far apart, so its dots shouted). `storm`: a storm's cloud dark or light by how strong
+ * the storm is there, a cell one or the other; it was two inks dotted into one another.
  */
-export const PALE = { ice: false as boolean };
+export const PALE = { ice: false as boolean, storm: false as boolean };
+/** From here on a storm's cloud is dark, with PALE.storm. */
+const STORM_DARK = 0.42;
 /**
  * The frozen sea's tones: dark, shade, ONE STEP BETWEEN, light (its lit tone lay so near the light one that only the ring between them showed). Their borders are torn: the light is asked for a little beside the place,
  * by patches fixed to the ground, never by the screen's cells; the finer ones come in as the ground comes near. Null: as it was.
@@ -4244,7 +4247,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       if (cover * 4.5 > bayer) {
         // A cloud: lit tops by day, the dusk's warmth along the line into night, faint by night; a storm darker.
         const fury = sStorm[s00] * w00 + sStorm[s10] * w10 + sStorm[s01] * w01 + sStorm[s11] * w11;
-        if (fury > 0.05 && bayer < fury * 1.2) c = mu > 0.05 ? stormCol : cloudNight;
+        if (fury > 0.05 && (PALE.storm ? fury > STORM_DARK : bayer < fury * 1.2)) c = mu > 0.05 ? stormCol : cloudNight;
         else if (mu > CLOUD_LIT) c = cover < 0.06 && bayer > 0.55 ? cloudShade : cloudLit;
         else if (mu > 0) c = bayer < mu / CLOUD_LIT ? cloudLit : cloudDusk;
         else c = bayer < (mu - CLOUD_DARK) / -CLOUD_DARK ? cloudDusk : cloudNight;
@@ -4396,7 +4399,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           const cover = cvL + (cvR - cvL) * fu;
           if (cover * 4.5 > bayer) {
             const fury = stormy ? (st00 * (1 - fu) + st10 * fu) * gv + (st01 * (1 - fu) + st11 * fu) * fv : 0;
-            if (fury > 0.05 && bayer < fury * 1.2) c = mu > 0.05 ? stormCol : cloudNight;
+            if (fury > 0.05 && (PALE.storm ? fury > STORM_DARK : bayer < fury * 1.2)) c = mu > 0.05 ? stormCol : cloudNight;
             else if (mu > CLOUD_LIT) c = cover < 0.06 && bayer > 0.55 ? cloudShade : cloudLit;
             else if (mu > 0) c = bayer < mu / CLOUD_LIT ? cloudLit : cloudDusk;
             else c = bayer < (mu - CLOUD_DARK) / -CLOUD_DARK ? cloudDusk : cloudNight;
@@ -4532,7 +4535,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   };
   /** A cloud's colour at a cell: lit tops by day, the dusk's warmth along the line into night, faint by night; a storm darker (as the ground's own blocks had them). */
   const cloudInk = (mu: number, fury: number, bayer: number): number => {
-    if (fury > 0.05 && bayer < fury * 1.2) return mu > 0.05 ? stormCol : cloudNight;
+    if (fury > 0.05 && (PALE.storm ? fury > STORM_DARK : bayer < fury * 1.2)) return mu > 0.05 ? stormCol : cloudNight;
     if (mu > CLOUD_LIT) return cloudLit;
     if (mu > 0) return bayer < mu / CLOUD_LIT ? cloudLit : cloudDusk;
     return bayer < (mu - CLOUD_DARK) / -CLOUD_DARK ? cloudDusk : cloudNight;
@@ -5242,7 +5245,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
                 if (wild) {
                   const fu = (x - xs) * perSN;
                   const fury = (f00 + (f10 - f00) * fu) * (1 - fv) + (f01 + (f11 - f01) * fu) * fv;
-                  if (fury > 0.05 && bayer < fury * 1.2) c = dark;
+                  if (fury > 0.05 && (PALE.storm ? fury > STORM_DARK : bayer < fury * 1.2)) c = dark;
                 }
                 pixels[i + x] = c;
               } else {
