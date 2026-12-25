@@ -192,3 +192,12 @@ From the ball to the pebbles in one go, and the river, the stones by their size 
 
 ## 07:29Z: `SWIFT.md` beside this is NOT for you
 It is the plan for the speed, and lane `claude/call-up` builds it (`docs/lanes/call-up/BRIEF.md`). If you have begun on it: push what you have, say so in your REPORT, and go back to the look.
+
+## 07:38Z: your budget for the look, measured with your river in it (3f3f503bb, small chip, in turns)
+By the list the bank takes **11.2 ms** (one in twenty 12.4), so there are some **4.8 ms for the look.** The water 1.0 to 1.2; pebbles 2.8, of which the smallest, up to four times the least size, 2.5; tufts 1.9, leaves 1.6, land 4.2. Shadows anew + 2.3, a new skin + 0.6 to 1.8, not in every picture. 1.3 times as much of everything 13.9, 1.6 times 16.5.
+**What to buy, in this order:**
+1. **Fine gravel into the ground's skin, with height, and the smallest pebbles out: some 2.5 won.** It must still lie by the river's sizes, catch a low sun, be wet at the edge, and one's own dug patch is laid anew. From the size one can pick up, a stone is a stone.
+2. **1.6 times the grass and leaves: + 3.3,** and that is the first cure for the smear between 300 and 15 m: more of it told from farther off, small.
+3. **Hills mirrored in the water: + 0.3 to 0.8.**
+Together about 12.8, 15.1 when shadows are drawn anew (reckoned). Say what your new skins cost to make: nobody has timed that.
+**A ruler on every measuring page:** a fixed piece of work, timed in turns with yours. The chip slows itself when it isn't pushed (1.16 against 1.7 to 2.1 for the same work); that's likely why pages 3 and 4 differed by twice for the same land.
