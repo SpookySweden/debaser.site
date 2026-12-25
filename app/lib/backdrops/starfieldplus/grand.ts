@@ -16,6 +16,7 @@
 import type { Steps } from '../shared/slices';
 import { mix } from '../engine';
 import type { Camera } from './universe';
+import { discBlocks, discNodes, DISCS } from './disc';
 import { laidOn, onPage, overPage } from './on-page';
 
 /** For the checks, as `BURN` and `MOONS` are: off, a heart is drawn and bends the sky as it did (`heart.ts`, `bendRim`). */
@@ -569,6 +570,8 @@ export function arc(pixels: Uint32Array, w: number, h: number, sx: number, sy: n
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 /** The plane the disc lies in: tipped this much from the galaxy's own. */
+/** Its steps as the disc's matter is held against them. */
+const LEVELS = BAYER.map((step) => step * 0.9);
 const TIP = 0.16;
 const PX = Math.cos(0.7), PZ = Math.sin(0.7);
 const QX = -Math.sin(0.7) * Math.cos(TIP), QY = Math.sin(TIP), QZ = Math.cos(0.7) * Math.cos(TIP);
@@ -952,7 +955,7 @@ function layVeils(pixels: Uint32Array, w: number, noise: Float32Array, asked: nu
 /** The lines of sight worked out at every `BLOCK`th cell of this row of blocks and the next: 15 numbers each. */
 const BLOCK = 8;
 const NODE = 10;
-let nodes = new Float32Array(0);
+let nodes: Float32Array = new Float32Array(0);
 
 /** Draws the hole `setGrand` took, over `pixels`: the dark, and the matter round it (nothing else: it is seen by what it bends). `ink` gets every colour it put down. */
 export function drawGrand(pixels: Uint32Array, w: number, h: number, look: GrandLook, ink?: Set<number>): void {
@@ -1050,8 +1053,12 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   const cols = Math.ceil((x1 - x0 + 1) / BLOCK);
   const rows = Math.ceil((y1 - y0 + 1) / BLOCK);
   const stride = (cols + 1) * NODE;
-  const spare = stride * 2;
-  if (nodes.length < spare + NODE * 9) nodes = new Float32Array(spare + NODE * 9);
+  // (By the kernel, `disc.ts`: every line of sight is laid first, then all the blocks between them. Coming in or going, cell by cell: here.)
+  const quick = held ? null : discNodes(pixels.length, stride * (rows + 1) + NODE * 9, cols * rows);
+  DISCS.last = quick === null ? 'plain' : 'kernel';
+  const spare = stride * (quick === null ? 2 : rows + 1);
+  if (quick !== null) nodes = quick;
+  else if (nodes.length < spare + NODE * 9) nodes = new Float32Array(spare + NODE * 9);
   const fillRow = (to: number, dy: number): void => {
     for (let c = 0; c <= cols; c += 1) node(to + c * NODE, x0 + c * BLOCK + 0.5 - w / 2, dy);
   };
@@ -1351,6 +1358,18 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     else layPairs(bx, by, size, hits, dark);
   };
   fillRow(0, y0 + 0.5 - h / 2);
+  if (quick !== null) {
+    for (let r = 0; r < rows; r += 1) fillRow((r + 1) * stride, y0 + r * BLOCK + BLOCK + 0.5 - h / 2);
+    const left = discBlocks(pixels, { noise, grainRoof, wave, laneRoof, fallen, veiledAt: VEILED_AT, veiledBy: VEILED_BY, bandOfU, levels: LEVELS, asks: ASKS }, { turned, shades, lights, veils }, { w, x0, y0, x1, y1, cols, rows, coarse, wide, veiled, black });
+    // (Those whose corners do not tell enough, along the dark's edge.)
+    for (let n = 0; n < left.length; n += 1) {
+      const c = left[n] % cols;
+      const r = (left[n] - c) / cols;
+      const a = r * stride + c * NODE;
+      block(x0 + c * BLOCK, y0 + r * BLOCK, BLOCK, a, a + NODE, a + stride, a + stride + NODE);
+    }
+    return;
+  }
   let top = 0;
   for (let r = 0; r < rows; r += 1) {
     const by = y0 + r * BLOCK;

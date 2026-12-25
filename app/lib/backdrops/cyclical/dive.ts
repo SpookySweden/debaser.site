@@ -8,7 +8,12 @@ import { coreOf, pinsFor, sunsShown } from '../starfieldplus/skydial'; // SKY
 import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrashLog, nextMode, showOf, systemKey, trimAfter, watchCrashes, type CrashLog, type Mode } from './crash-log';
 import { SEEING, seeThrough } from '../seeing/looking';
 import { ON_WORLD_READING } from '../seeing/switch';
-import { newPassage, passageBegins, passageOver, type Passage } from '../seeing/passage';
+import { newPassage, passageBegins, passageFades, passageOver, type Passage } from '../seeing/passage';
+import { hearthSeen } from '../starfieldplus/hearth-live';
+import { seesNothing, wholeFrom } from '../starfieldplus/hearth-lens';
+import { HEARTH } from '../starfieldplus/hearth';
+import { waysAhead } from '../starfieldplus/ways-ahead';
+import { NOTHING_READING, OUTSIDE_READING } from '../seeing/switch';
 import { conditionsOf, startClimate, stepClimate, tickAt, WEATHER } from '../starfieldplus/climate';
 import { bandSteps, farSky } from '../starfieldplus/galaxy';
 import { RATIOS } from '../starfieldplus/stretch';
@@ -1521,6 +1526,8 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     if (state.rung !== 'in' || state.fade > 0 || (state.stand?.steps ?? 0) > 0) starfieldplusEngine.step(galaxy, gv, state.rung === 'galaxy' && !fatedHolding(galaxy) ? env : { ...env, pointer: null });
     if (turning !== null && galaxy.visit === turning && state.drift !== undefined) state.drift.self = turning.yaw - yawWas;
     if (crowd !== undefined) crowdAfter(crowd, galaxy, gv, (state.cap ??= newRooms()), 1 / 60);
+    // (Every way of seeing practised while one rests here: `ways-ahead.ts`.)
+    if (state.rung === 'galaxy' && env.still !== true) waysAhead(galaxy, values, CYCLICAL_CLOCK.now() / 1000, CYCLICAL_CLOCK.perf);
     if (galaxy.visit !== null) state.at = galaxy.visit.system;
     if (galaxy.visit === null) state.arrived = -1;
     else if (galaxy.visit.arrive >= 1) state.arrived = galaxy.visit.system;
@@ -2240,6 +2247,12 @@ function galaxyReadings(state: OmegaState, values: Values): Reading[] {
   const out: Reading[] = [scaleReading(state)];
   // (Only when there is something to say: in any other way of seeing the readings are what they were.)
   if (values.layer === 'weight' && onWorld(state)) out.push({ id: ON_WORLD_READING, label: 'DOWN', value: 1, most: 1, quiet: true });
+  if (HEARTH.on && state.galaxy !== null && values.layer !== undefined && values.layer !== 'natural' && values.layer !== 'weight') {
+    const gv = galaxyValues(state, values);
+    const whole = wholeFrom(state.galaxy, gv);
+    out.push({ id: OUTSIDE_READING, label: 'WHOLE', value: whole, most: 1, quiet: true });
+    if (whole >= 0.5 && seesNothing(state.galaxy, gv, values.layer as Parameters<typeof seesNothing>[2])) out.push({ id: NOTHING_READING, label: 'NOTHING', value: 1, most: 1, quiet: true });
+  }
   const phase = state.phase;
   // Which cycle the sky is at now, against the one this galaxy is of: stayed in past the turn, it is the last universe's still.
   const { n, f } = cycleAt(momentOf(state.cosmos), minutesOf(values), state.cosmos.offset);
@@ -2851,10 +2864,15 @@ export function seen(state: OmegaState, values: Values, pixels: Uint32Array, env
   const passage = (state.passage ??= newPassage());
   const seconds = CYCLICAL_CLOCK.now() / 1000;
   // (WEIGHT's maps of the web and of a galaxy are two maps: one passes into the other as a layer does.)
-  passageBegins(passage, pixels, SEEING.layer === 'weight' ? `weight ${web ? 'web' : 'galaxy'}` : SEEING.layer, seconds, env.still === true);
+  const way = SEEING.lens ?? SEEING.layer;
+  passageBegins(passage, pixels, SEEING.layer === 'weight' ? `${way} ${web ? 'web' : 'galaxy'}` : way, seconds, env.still === true);
+  hearthSeen.by = 0;
+  hearthSeen.waits = false;
   try {
     draw();
-    passageOver(passage, pixels, env.w, env.h, seconds, env.still === true);
+    // (HEARTH: a galaxy seen whole goes over evenly, as light does.)
+    if (HEARTH.on && hearthSeen.by > 0) passageFades(passage, pixels, seconds, env.still === true, hearthSeen.waits, env.ground || pixel(0, 0, 0));
+    else passageOver(passage, pixels, env.w, env.h, seconds, env.still === true);
   } finally {
     showClay(false);
     seeThrough(null);
