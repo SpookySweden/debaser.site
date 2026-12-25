@@ -144,11 +144,12 @@ out vec3 vUV; out vec3 vWas; out vec3 vR; out vec3 vHow; out vec3 vSun; out vec3
 ${dug ? DUGV : ''}void main() {
   int slot = int(iMid.w) & 4095, skin_ = int(iSkin.x), parent_ = int(iFrom.y), put_ = int(iHow.z + 0.5); vec4 a = texelFetch(uCorners, ivec2(gl_VertexID * 2, slot), 0), b = texelFetch(uCorners, ivec2(gl_VertexID * 2 + 1, slot), 0);
   vec3 up = normalize(iUp.xyz + a.xyz / 6371000.0); a.xyz *= 1.0 + aBase * uEye.y / 6371000.0; /* (so high up the ball is that much wider) */ float far = length(iMid.xyz + a.xyz + up * b.x * uEye.y);
-  float rise = min(iHow.x, 1.0 - smoothstep(${WANT.shape}, 1.0, far / iUp.w)), h = mix(b.x, a.w, rise);
+  float rise = min(iHow.x, 1.0 - smoothstep(iHow.z < 31.5 ? ${WANT.mapShape} : ${WANT.shape}, 1.0, far / iUp.w)), h = mix(b.x, a.w, rise);
   vec3 r = iMid.xyz + a.xyz + up * (h * uEye.y); ${dug ? 'r -= up * dugAt(r, int(iMid.w) >> 12); ' : ''}float d = length(r); r -= up * b.y * uEye.z * min(iUp.w, 1e8); /* (the skirt; a whole face has no parent and so no distance: its skirt hung out past the ball) */
   vR = r; vec3 v = uLook * r; gl_Position = vec4(v.x * uLens.x, -v.y * uLens.y, (log2(max(v.z, 1e-6)) * uLens.z + uLens.w) * v.z, v.z);
   vUV = vec3((iSkin.yz + b.zw * iSkin.w + 1.5) / ${SKIN}.0, float(skin_ & 511)); vWas = vec3((iFrom.zw + (iSkin.yz + b.zw * iSkin.w) * 0.25 + 1.5) / ${SKIN}.0, float(parent_ & 511));
-  vHow = vec3(iHow.w > 0.5 ? min(iHow.y, 1.0 - smoothstep(${WANT.skin}, 1.0, far / iUp.w)) : iHow.w < -0.5 ? 1.0 : 1.0 - smoothstep(${WANT.skin}, 1.0, far / iUp.w * 0.5), smoothstep(3e4, 2e5, d), fract(iMid.w)); /* (third: how far the sun has gone on since its skin was made; second: how far off, for the shallows, which are some hundred metres wide and no more) */ /* (Its nearer nodes go by the square's own reach, twice theirs.) */
+  float whole_ = iHow.z < 31.5 ? ${WANT.mapSkin} : ${WANT.skin}; /* (levels 0 to 3: the map's) */
+  vHow = vec3(iHow.w > 0.5 ? min(iHow.y, 1.0 - smoothstep(whole_, 1.0, far / iUp.w)) : iHow.w < -0.5 ? 1.0 : 1.0 - smoothstep(whole_, 1.0, far / iUp.w * 0.5), smoothstep(3e4, 2e5, d), fract(iMid.w)); /* (third: how far the sun has gone on since its skin was made; second: how far off, for the shallows, which are some hundred metres wide and no more) */ /* (Its nearer nodes go by the square's own reach, twice theirs.) */
   int f = put_ & 7; vec3 R = uRights[f], ea = normalize(R - up * dot(R, up)), eb = cross(up, ea); if (dot(eb, uFaceUps[f]) < 0.0) eb = -eb;
   vSun = vec3(dot(uSun, ea), dot(uSun, eb), dot(uSun, up));
 ${dug ? '  dugTell(skin_ >> 9, put_ >> 3, parent_, up, ea, eb, R, uFaceUps[f]);\n' : ''}  float down = dot(r, up) / max(d, 1e-3); vDown = down;
