@@ -19,6 +19,8 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 - **Not proved, and dearer: the land's helpers while somebody digs.** A helper knows of no stroke, so from the first stroke on the page makes its land itself, as before there were helpers. On the site the page's source would then need the finer squares. To be built by whoever takes the dig to the site: tell the helpers the strokes (`hand.ts`, `helperOf`, has the sums already).
 - `Temp/round-ground/ways.cjs` draws the old ways past the dig's new numbers.
 
+**Checks over the joined whole:** types, lint, tokens, the build; `check-choose-land` whole; of `check-round-ground` FACES, PLACES, BED, AIR, GROUND, LOST and DOOR, and all 17 planted faults: all hold. **Still running as this is pushed:** its other claims, `check-ground-shadows` and `check-dig` (it held whole on its own branch). What they say stands here with the next push.
+
 ## 1. Joined `main` and choosing the land
 **Kept:** all ten views, to the cell: 0 of 100 cells changed in every row. **Better:** who turns sees nothing late, a walk makes 51 skins where it made 355, and the page's thread does a third to a half of its work (the lane's bench; the small chip hasn't timed it). **Worse:** nothing.
 
