@@ -1677,7 +1677,8 @@ function glintTwo(hx: number, hy: number, hz: number, dx: number, dy: number, dz
   const far = Math.max(1e-9, 2 - 2 * secondHigh(dx, dy, dz));
   // (Most of a sea has none: told without the root, squared.)
   if (half <= 0 || half * half <= GLINT_NONE * GLINT_NONE * far) return 0;
-  const gl = GLINT_MOST * Math.exp((half / Math.sqrt(far) - 1) * GLINT_THIN) * secondLit();
+  const thin = half / Math.sqrt(far);
+  const gl = GLINT_MOST * Math.exp((thin - 1) * GLINT_THIN) * secondLit();
   return gl < GLINT_LEAST * 0.5 ? 0 : gl;
 }
 function anyCloud(g: Weather): boolean {
