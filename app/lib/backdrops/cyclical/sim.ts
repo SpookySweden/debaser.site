@@ -30,6 +30,7 @@ import { behindLight, DARK, drawEnding, drawRise, drawUnseen, ENDING, keepBare, 
 import { drawBent } from './darkweb';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
+import { lightAt, lightOf, ONE_LIGHT, thicker } from './one-light';
 import { lookOf, makeCache, stampable, stampAt, STAMPS, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
 import { SOUP, webShows } from './soup';
@@ -1527,6 +1528,7 @@ function smudgeAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: num
   const y0 = Math.max(0, Math.floor(cy - r));
   const y1 = Math.min(h - 1, Math.ceil(cy + r));
   const r2 = r * r;
+  let lit = r > SMUDGE_SURE;
   for (let y = y0; y <= y1; y += 1) {
     const dy = y + 0.5 - cy;
     const b = (y & 3) << 2;
@@ -1535,10 +1537,17 @@ function smudgeAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: num
       const d2 = dx * dx + dy * dy;
       if (d2 >= r2) continue;
       const fade = 1 - d2 / r2;
-      if (fade * fade > BAYER[b + (x & 3)] && (part === 0 || grainOf(x - gx, y - gy, trait + 3) >= part)) pixels[y * w + x] = colour;
+      if (fade * fade > BAYER[b + (x & 3)] && (part === 0 || grainOf(x - gx, y - gy, trait + 3) >= part)) {
+        pixels[y * w + x] = colour;
+        lit = true;
+      }
     }
   }
+  // (So small that it fell between the dither's lit places: one cell, as the dot it was a roll ago. Till 2026-12-25 it went out there.)
+  if (!lit && part === 0 && ONE_LIGHT.on && gx >= 0 && gx < w && gy >= 0 && gy < h) pixels[gy * w + gx] = colour;
 }
+/** Past this half a smudge always hits some. */
+const SMUDGE_SURE = 3;
 
 /** A dot's trait: its galaxy's kind (bits 0-1: 0 dwarf, 1 spiral, 2 giant), 4: it has a heart, bits 3-7: its tilt (32 steps of a half turn), bits 8-10: its size (7b: 0.65 to 1.35 times the kind's, in eight steps). */
 export const TRAIT_PLAIN = 1;
@@ -1695,7 +1704,7 @@ export function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, i
         // UV1a: the halo round it as the oval's, then its own grains in the oval, then the core and heart on top.
         const shown = Math.min(part, left);
         shapeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], c.trait[j], zoom, longOf(zoom), shown, false);
-        stampAt(pixels, w, h, c.x[j], c.y[j], stamp, STAMP_NOW.cells, STAMP_NOW.ink, STAMP_NOW.young, shown);
+        stampAt(pixels, w, h, c.x[j], c.y[j], stamp, STAMP_NOW.cells, STAMP_NOW.ink, STAMP_NOW.young, shown, STAMP_NOW.gain);
         coreAt(pixels, w, h, c.x[j], c.y[j], c.colour[j], c.trait[j], zoom, STAMP_NOW.cells, shown);
         (c.stampedDots ??= [])[c.stamped] = c.dot[j];
         (c.stampedStamps ??= [])[c.stamped] = stamp;
@@ -1723,7 +1732,7 @@ function goingDraw(c: Crowd, j: number, pixels: Uint32Array, w: number, h: numbe
   shapeAt(pixels, w, h, c.x[j], c.y[j], c.r[j], c.colour[j], c.trait[j], zoom, long, Math.min(shown, going.left * (going.shown > 0 ? 1 : 0.5)), true, stroke);
   const stamp = own > 0 ? stampFor(c, j, ink) : null;
   if (stamp !== null) {
-    stampAt(pixels, w, h, c.x[j], c.y[j], stamp, STAMP_NOW.cells, STAMP_NOW.ink, STAMP_NOW.young, Math.min(shown, own));
+    stampAt(pixels, w, h, c.x[j], c.y[j], stamp, STAMP_NOW.cells, STAMP_NOW.ink, STAMP_NOW.young, Math.min(shown, own), STAMP_NOW.gain);
     coreAt(pixels, w, h, c.x[j], c.y[j], c.colour[j], c.trait[j], zoom, STAMP_NOW.cells, Math.min(shown, own), going.light);
   }
   return shapeCells(c.r[j], c.trait[j], long);
@@ -1818,12 +1827,14 @@ export function shapeAt(pixels: Uint32Array, w: number, h: number, cx: number, c
   if (body) coreAt(pixels, w, h, cx, cy, colour, trait, zoom, a, part, stroke?.light);
 }
 
+/** How many cells across the core of one `a` cells long is. */
+const acrossOf = (a: number): number => (a >= 7 ? 3 : a >= 3.5 ? 2 : 1);
 /** A shaped galaxy's bright core (two or three cells, two tones above what is behind it) and its heart: the last of `shapeAt`, and drawn over a stamp. */
 export function coreAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, colour: number, trait: number, zoom: number, a: number, part: number, light = 1): void {
   const kind = trait & 3;
   if (kind === 0 || a < 2 || part < 0.5) return;
   // The core: two or three cells across, bright, and always two tones above what is behind it.
-  const across = a >= 7 ? 3 : a >= 3.5 ? 2 : 1;
+  const across = acrossOf(a);
   const ix = Math.floor(cx) - ((across - 1) >> 1);
   const iy = Math.floor(cy) - ((across - 1) >> 1);
   // (`light`, THE DRAWING IN: a core goes out with the rest of it.)
@@ -1979,7 +1990,7 @@ function stampsOf(state: CyclicalState): ReturnType<typeof makeCache> {
 /** So many stamps may be made again: once a step, not once a picture, so that a picture drawn twice is the same twice. */
 export const stampsAgain = (state: CyclicalState): void => stampsOf(state).begin(STAMPS.made);
 /** The stamp drawn now: its long half in cells, the galaxy's twelve colours (four ages by three tones), its young share. */
-export const STAMP_NOW = { cells: 0, young: 0, tones: new Uint32Array(12), ink: (tone: number, shift: number): number => STAMP_NOW.tones[(shift + 1) * 3 + tone - 1] };
+export const STAMP_NOW = { cells: 0, young: 0, gain: 1, tones: new Uint32Array(12), ink: (tone: number, shift: number): number => STAMP_NOW.tones[(shift + 1) * 3 + tone - 1] };
 /** A galaxy's light as `drawDeep` puts it on the floor (-1: its ink as it is). */
 export function litOf(ink: number, light: number, floor: number): number {
   if (light < 0) return ink;
@@ -2018,6 +2029,13 @@ export function stampFor(c: Crowd, j: number, source: InkSource, always = false)
   const m = Math.min(1, Math.sqrt(state.rails.friction[i] * BURN_FULL));
   STAMP_NOW.young = state.rails.potential[i] * m;
   STAMP_NOW.cells = a;
+  // A GALAXY'S LIGHT IS ONE SUM: as many grains as the light takes that it has at this distance, its core's taken off (`coreAt`).
+  STAMP_NOW.gain = 1;
+  if (ONE_LIGHT.on && !always && stamp.thick !== undefined) {
+    const across = kindIx === 0 ? 0 : acrossOf(a);
+    const core = across * across * lightOf(mix(c.colour[j], CORE, SMUDGE.core));
+    STAMP_NOW.gain = thicker(stamp.thick, stamp.half, STAMP_NOW.tones, STAMP_NOW.young, Math.max(0, lightAt(kind, c.colour[j], c.zoom[j]) - core / (a * a)));
+  }
   return stamp;
 }
 /**
