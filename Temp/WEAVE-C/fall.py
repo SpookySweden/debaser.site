@@ -48,6 +48,7 @@ class Cloths:
         few = 6+2*min(2, max(0, 3-depth))                      # few layers in one line of sight: the cloth that faces the eye counts for most. (Even powers up to the tenth, over six planes a twelfth of a turn apart, add up to the same from every side: nothing pumps while one turns)
         turned = {c['a']: abs(float(c['n']@a))**few for c in o.all}; whole = sum(turned.values()); turned = {k: v/whole for k, v in turned.items()}
         comes = lambda k: 1. if k == 1 else 0. if k > 5 else (lambda x: x*x*(3-2*x))(min(1, max(0, (depth-COMES[k][0])/(COMES[k][1]-COMES[k][0]))))      # how far a finer cloth's dots have gone to their own places: as one comes near enough to see them
+        x = min(1, max(0, depth-3)); shine = 16.**min(0, depth-4)*x*x*(3-2*x)      # a galaxy four times as far is sixteen times fainter; at depth 3 and farther out they are the web's own light
         for c in o.all:
             # a cloth stands for all those that lie beside it: along its own plane one would see as much matter through them as from straight before it, not a band. So it weighs by how squarely it faces the eye, and the shares sum to one
             k = c['k']; faces = turned[c['a']]; mine, finer = comes(k), comes(k+1) if c['hole'] else 0.
@@ -63,8 +64,8 @@ class Cloths:
                 there = weighs(c['r'][pick]/np.float32(wide))*lit*near*near*area*np.float32(faces*part)
                 if there.max() <= 0: continue
                 L.lay(X, Y, X, A[..., 3:6], A[..., 6], there, p.w, p.h, (c['gap']/wide*p.w)**2, p.m, p.mv, p.mm)
-            if c['stars'] is not None and depth > 3.2:
-                st = c['stars']; X, Y, near, lit = on(st[:, :3] if mine >= 1 else st[:, 3:6]+(st[:, :3]-st[:, 3:6])*np.float32(mine)); lit = lit*np.clip((faces-st[:, 8])*8+.5, 0, 1)*mine*(1-st[:, 9]*finer)*min(1, (depth-3.2)/.8); ok = (X >= 0) & (Y >= 0) & (X < p.w) & (Y < p.h) & (lit > 0); p.stars.append(np.column_stack([X[ok]/p.f, Y[ok]/p.f, st[ok, 6], st[ok, 7], lit[ok]]))
+            if c['stars'] is not None and depth > 3:
+                st = c['stars']; X, Y, near, lit = on(st[:, :3] if mine >= 1 else st[:, 3:6]+(st[:, :3]-st[:, 3:6])*np.float32(mine)); lit = lit*np.clip((faces-st[:, 8])*8+.5, 0, 1)*mine*(1-st[:, 9]*finer)*shine; ok = (X >= 0) & (Y >= 0) & (X < p.w) & (Y < p.h) & (lit > 0); p.stars.append(np.column_stack([X[ok]/p.f, Y[ok]/p.f, st[ok, 6], st[ok, 7], lit[ok]]))
         return L.paint(p, depth, stats=stats or scale(depth), tell=tell), p
     def side(o, angle, roll=20): dn, ah = S.turn(o.et, o.en, angle); r, d = S.turn(o.es, dn, roll); return r, d, ah
     def end(o, angle, off=20, roll=0): dn, ah = S.turn(o.et, o.en, angle); a = o.es*np.cos(np.deg2rad(off))+ah*np.sin(np.deg2rad(off)); r = o.es*np.sin(np.deg2rad(off))-ah*np.cos(np.deg2rad(off)); r, d = S.turn(r, dn, roll); return r, d, a
