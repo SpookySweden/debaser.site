@@ -14,6 +14,7 @@ import { GROWN as BEDS } from './bedded';
 import { bankIn, bedsIn, heldIn } from './beds';
 import { cutIn } from './canyon';
 import { coarseOf, type Coarse } from './coarse';
+import type { Deep } from './deep';
 import { mouthsIn } from './deltas-make';
 import { makeRim, openDoors } from './doors';
 import { LAKE, lakeAt, lakesIn, type Lakes } from './lakes';
@@ -81,7 +82,7 @@ export const ICE_BYTES = KEEPS * KEEPS * 4 * 4;
 export const bytesOf = (land: Land): number => PIECE_BYTES + (land.world?.tilt === undefined ? 0 : KEEPS * KEEPS * 8) + (land.world?.sky === undefined ? 0 : ICE_BYTES);
 
 /** A world's land as far as it is grown. */
-export type Land = { w: World; world: WorldLand | null; kept: Map<number, Piece>; /** Work arrays not in use. */ spare: Work[] };
+export type Land = { w: World; world: WorldLand | null; kept: Map<number, Piece>; /** WORLD LADDER: the land under COUNTRY (`deep.ts`; none: its switch is off, or nothing of it is grown). */ deep?: Map<number, Deep>; /** Work arrays not in use. */ spare: Work[] };
 export const makeLand = (w: World): Land => ({ w, world: null, kept: new Map(), spare: [] });
 
 /* ------------------------------------------------------------------ the whole world */

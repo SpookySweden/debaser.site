@@ -7,7 +7,7 @@
 import { snoise } from '../noise';
 import { OUT, sampleBare, type World } from '../planet';
 import { faceOf, facePoint, FA, GROWN_FINE, UNDER } from '../tiles';
-import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
+import { ACROSS, CORE, EDGE, FINEST, KEEPS, NET, SIZE, WHO, cellAt, faceIn, netAt, onNet, pieceAt, whereIs, whoAt } from './ball';
 import { RIVERS_FROM, levelFor } from './ask';
 import { LAKE, lakeAt } from './lakes';
 import { BEFORE, FAN, NOWHERE, fanAt, landed } from './deltas';
@@ -329,8 +329,8 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     for (let k = 0; k < n; k += 1) {
       const p = kept.get(WHO.name[k]);
       if (p === undefined) continue;
-      curve(p.top ?? p.h, 0, KEEPS, WHO.x[k], WHO.y[k], (CORE * ACROSS[l]) / 2, Math.floor(p.name / 4096) % 6, x, y, z, WHO.k[k] / all);
-      if (p.cut !== undefined) curve(p.cut, 0, KEEPS, WHO.x[k], WHO.y[k], (CORE * ACROSS[l]) / 2, Math.floor(p.name / 4096) % 6, x, y, z, -WHO.k[k] / all);
+      curve(p.top ?? p.h, 0, KEEPS, WHO.x[k], WHO.y[k], (CORE * ACROSS[l]) / 2, faceIn(p.name), x, y, z, WHO.k[k] / all);
+      if (p.cut !== undefined) curve(p.cut, 0, KEEPS, WHO.x[k], WHO.y[k], (CORE * ACROSS[l]) / 2, faceIn(p.name), x, y, z, -WHO.k[k] / all);
       if (p.ice !== undefined && p.bal !== undefined) {
         ice += (read(p.ice, KEEPS, WHO.x[k], WHO.y[k]) * WHO.k[k]) / all;
         bal += (read(p.bal, KEEPS, WHO.x[k], WHO.y[k]) * WHO.k[k]) / all;
@@ -357,7 +357,7 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     if (l === FINEST && ready.tilt !== null) {
       for (let k = 0; k < n; k += 1) {
         const p = kept.get(WHO.name[k]);
-        if (p?.shown !== undefined) curve(p.shown, 0, KEEPS, WHO.x[k], WHO.y[k], (CORE * ACROSS[l]) / 2, Math.floor(p.name / 4096) % 6, x, y, z, (WHO.k[k] / all) * t);
+        if (p?.shown !== undefined) curve(p.shown, 0, KEEPS, WHO.x[k], WHO.y[k], (CORE * ACROSS[l]) / 2, faceIn(p.name), x, y, z, (WHO.k[k] / all) * t);
       }
       SHOWN.set(S);
     }

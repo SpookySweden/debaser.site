@@ -1,6 +1,7 @@
 /**
  * The ball cut in pieces: three finenesses, each four times finer or more than the one before (WORLD the whole ball as one net, then REGION and
  * COUNTRY pieces), and who has a say at a place. Only where things are: no land is read here.
+ * WORLD LADDER: and five more under them, each four times finer (`deep.ts`, `docs/lanes/world-ladder/PIECE.md`).
  */
 import { FA, faceOf, facePoint } from '../tiles';
 import { smooth } from './grid';
@@ -16,21 +17,24 @@ export const GROWS = CORE + 2 * PAD;
 export const KEEPS = CORE + 2 * EDGE;
 /** Neighbours are blended over this many samples to either side of their joint. */
 export const BAND = 10;
-export const NAMES = ['WORLD', 'REGION', 'COUNTRY'] as const;
-/** The finest of them. Under it lies the world's own fine noise. */
+export const NAMES = ['WORLD', 'REGION', 'COUNTRY', 'DISTRICT', 'VALE', 'PARISH', 'FARM', 'FIELD'] as const;
+/** COUNTRY, the finest the rain itself makes. Under it lies the world's own fine noise; with `GROWN.deep` the ladder's land, down to `DEEPEST`. */
 export const FINEST = 2;
+export const DEEPEST = 7;
 /** Pieces along a face's side at each fineness. */
-export const ACROSS = [1, 4, 16];
+export const ACROSS = [1, 4, 16, 64, 256, 1024, 4096, 16384];
 /** A sample's size at each (radians, at a face's middle). */
-export const SIZE = [2 / NET, 2 / 4 / CORE, 2 / 16 / CORE];
+export const SIZE = ACROSS.map((n, l) => (l === 0 ? 2 / NET : 2 / n / CORE));
 
-/** A piece's name: its fineness, face and place there, in one number. */
-export const nameOf = (l: number, f: number, i: number, j: number): number => ((l * 6 + f) * 64 + i) * 64 + j;
+/** A piece's name: its fineness, face and place there, in one whole number under 2^38 (no int32: no bit sums on it). */
+const PLACES = 65536;
+export const nameOf = (l: number, f: number, i: number, j: number): number => ((l * 6 + f) * PLACES + i) * PLACES + j;
+export const faceIn = (name: number): number => Math.floor(name / (PLACES * PLACES)) % 6;
 export type Where = { l: number; f: number; i: number; j: number; a0: number; b0: number; side: number };
 export function whereIs(name: number): Where {
-  const j = name % 64;
-  const i = Math.floor(name / 64) % 64;
-  const lf = Math.floor(name / 4096);
+  const j = name % PLACES;
+  const i = Math.floor(name / PLACES) % PLACES;
+  const lf = Math.floor(name / (PLACES * PLACES));
   const l = Math.floor(lf / 6);
   const side = 2 / ACROSS[l];
   return { l, f: lf % 6, i, j, a0: -1 + i * side, b0: -1 + j * side, side };
@@ -70,7 +74,7 @@ export function pieceAt(l: number, x: number, y: number, z: number): number {
 }
 
 /** Who has a say at a place: up to four pieces, where in each (samples of a KEPT piece), and how much. Read straight after `whoAt`. */
-export const WHO = { name: new Int32Array(4), x: new Float64Array(4), y: new Float64Array(4), k: new Float64Array(4) };
+export const WHO = { name: new Float64Array(4), x: new Float64Array(4), y: new Float64Array(4), k: new Float64Array(4) };
 const P = new Float64Array(3);
 let many = 0;
 function ask(l: number, f: number, a: number, b: number, k: number, x: number, y: number, z: number): void {

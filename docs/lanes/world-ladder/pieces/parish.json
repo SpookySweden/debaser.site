@@ -1,0 +1,54 @@
+{
+ "world": "temperate:3",
+ "name": 150380937434,
+ "l": 5,
+ "f": 5,
+ "i": 871,
+ "j": 218,
+ "a0": 0.701171875,
+ "b0": -0.57421875,
+ "side": 0.001953125,
+ "sample_m": 97.21,
+ "arrays": {
+  "h": {
+   "type": "Float32Array",
+   "from": 0,
+   "length": 25600
+  },
+  "water": {
+   "type": "Float32Array",
+   "from": 102400,
+   "length": 25600
+  },
+  "rec": {
+   "type": "Uint8Array",
+   "from": 204800,
+   "length": 25600
+  },
+  "ground": {
+   "type": "Uint8Array",
+   "from": 230400,
+   "length": 25600
+  },
+  "up": {
+   "type": "Uint16Array",
+   "from": 256000,
+   "length": 25600
+  },
+  "heat": {
+   "type": "Float32Array",
+   "from": 307200,
+   "length": 25
+  },
+  "wet": {
+   "type": "Float32Array",
+   "from": 307304,
+   "length": 25
+  },
+  "rivers": {
+   "type": "Float64Array",
+   "from": 307408,
+   "length": 69120
+  }
+ }
+}
