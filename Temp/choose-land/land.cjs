@@ -5,10 +5,12 @@ function bundle(plants = [], old = false, name = 'ROUND') {
   const ids = new Map(), out = [], left = new Set(plants), add = (file) => { if (ids.has(file)) return ids.get(file); const id = ids.size, kept = path.join(__dirname, 'old', path.basename(file)); ids.set(file, id); let text = fs.readFileSync(old && fs.existsSync(kept) ? kept : file, 'utf8').replace(/\r\n/g, '\n');
     for (const p of plants) if (file.endsWith(p[0])) { if (text.split(p[1]).length !== 2) throw new Error(`not once in ${p[0]}: ${p[1]}`); text = text.replace(p[1], () => p[2]); left.delete(p); }
     const js = ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, removeComments: true } }).outputText.replace(/require\("([^"]+)"\)/g, (_, s) => `require(${add(path.join(path.dirname(file), `${s}.ts`))})`); out[id] = `function (module, exports, require) {\n${js}\n}`; return id; };
-  const main = ['squares', 'bed', 'finer', 'words', 'round', 'near-words', 'near', ...(old ? [] : ['land-helper', 'choose'])].map((n) => add(path.join(ROUND, `${n}.ts`))); if (left.size) throw new Error(`not once in ${[...left][0][0]}: no such file read`);
+  const main = ['squares', 'bed', 'finer', 'words', 'round', 'near-words', 'near', ...(old ? [] : ['land-helper', 'choose', 'paper', 'paper-country'])].map((n) => add(path.join(ROUND, `${n}.ts`))); if (left.size) throw new Error(`not once in ${[...left][0][0]}: no such file read`);
   return `const ${name} = (() => { const M = {}, F = [${out.join(',\n')}]; const require = (id) => { if (!M[id]) { M[id] = { exports: {} }; F[id](M[id], M[id].exports, require); } return M[id].exports; }; return Object.assign({}, ${main.map((k) => `require(${k})`).join(', ')}); })();`;
 }
-const drawer = (plants = [], old = false) => new Function(`${bundle(plants, old)} return ROUND;`)();
+/** THE LAW OF HEIGHT (squares.ts `STAND`: far land stands taller) IS LEFT OUT HERE, on both sides: the old way is older than it, this land was packed without it, and which piece is chosen when is asked, not how high it stands. */
+const LEVEL = ['round/squares.ts', 'bend: 0.36, most: 10', 'bend: 0.36, most: 1'];
+const drawer = (plants = [], old = false) => new Function(`${bundle(old ? plants : [...plants, LEVEL], old)} return ROUND;`)();
 /** The prepared land's page: here if its script has made it (Temp/call-up/measure.cjs), or as it stood in the land's line (33 MB: it stays on the branch, docs/lanes/README.md). Without either nothing can be judged, and that is said. */
 function page() {
   if (fs.existsSync(PAGE)) return fs.readFileSync(PAGE, 'utf8');
@@ -19,4 +21,4 @@ function packed() { const t = page(), a = t.indexOf('id="land">') + 10, c = t.la
 const told = (data) => new Function(`${data}\nreturn { PLACE, VIEWS, LOOK, HEADS };`)();
 /** `get(l, f, i, j)`: a square down to level 8, or null. */
 async function land(R) { const { body, data } = packed(), D = told(data), un = new Function('ROUND', `${UNPACK} return unpack;`)(R), one = await un(D.HEADS, body), file = path.join(__dirname, 'more.json'), m = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null, two = m ? await un(m.heads, m.body) : () => null, packed_ = (l, f, i, j) => one(`${l}/${f}/${i}/${j}`); return { ...D, more: m, packed: packed_, get: (l, f, i, j) => packed_(l, f, i, j) ?? two(`${l}/${f}/${i}/${j}`) }; }
-module.exports = { packed, told, land, drawer, bundle, UNPACK, ROOT };
+module.exports = { LEVEL, packed, told, land, drawer, bundle, UNPACK, ROOT };
