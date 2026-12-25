@@ -30,7 +30,7 @@ import { readPaper, type PaperHead, type SharesHead } from './starfieldplus/terr
 import type { Ingredients } from './starfieldplus/terrain/grown/record-helper';
 import { RecordLand } from './starfieldplus/terrain/grown/record-live';
 import { LAYERS, dig, type Layers } from './starfieldplus/terrain/round/bed';
-import { DeadLand, LAND_WITHOUT_WATER, deadLook, isDead } from './starfieldplus/terrain/round/dead-land';
+import { DEEP_AND_HIGH, DeadLand, LAND_WITHOUT_WATER, deadLook, isDead } from './starfieldplus/terrain/round/dead-land';
 import { finerOf } from './starfieldplus/terrain/round/finer';
 import { LandHelpers } from './starfieldplus/terrain/round/land-helper';
 import { lookOf } from './starfieldplus/terrain/round/look';
@@ -330,6 +330,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     source = w === prepared ? files : new Files(); if (source !== null && source !== files) { if (dry(w)) source.dead(w); else source.grow({ made: w }, null); }
     const made = new Round(source as Files, look);
     if (boot !== null && source !== null) made.helpers = new LandHelpers(source, boot.startLand);
+    if (dry(w)) for (const n of made.roots) [n.low, n.high] = DEEP_AND_HIGH; // (Its land lies lifted: by a living world's bounds pieces close by would be taken for out of sight, and never asked for.)
     if (w === prepared) waiting = things;
     return made;
   };
@@ -346,7 +347,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   /** Its light as the card has it, for the place under one. (A look is made anew only where it would be another.) */
   const lookNow = (g: Three, sun: Three, way: Three, palette: Palette, warm: number, thick: number, own: readonly [number, number, number] | null = null): Look => {
     const k = lookFor; if (k !== null && k.own === own && dot(k.sun, sun) >= 0.9999995 && dot(k.at, g) >= 0.99999 && dot(k.way, way) >= 0.9998) return k.look;
-    { const look = lookAt(palette, g, sun, way, warm, thick); lookFor = { sun, at: g, way, own, look: own === null ? look : deadLook(look, own) }; } return lookFor.look;
+    { const look = lookAt(palette, g, sun, way, warm, thick); lookFor = { sun, at: g, way, own, look: own === null ? look : deadLook(look, own, dot(g, sun)) }; } return lookFor.look;
   };
   /**
    * For which place the light is told, so many radii off: near, the one under one (there the evening is the evening). From afar one sees a world, not a place: then for one the sun stands well over, on the way from there toward the sun,

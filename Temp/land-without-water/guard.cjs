@@ -1,0 +1,6 @@
+// THE GUARD of round/dead-fast.ts: which worlds it lets through; with a plant, whether it sees that past.ts says something else. node Temp/land-without-water/guard.cjs 0/3 ['from=>to']
+const path=require('node:path'),fs=require('node:fs'),{open,grounds}=require('../world-pasts/lib.cjs'),L=open(),{TERRAIN,makeLoader}=require('../terrain-bake2/loader.cjs');
+const file=path.join(TERRAIN,'round/dead-fast.ts');let over={};if(process.argv[3]){const [a,b]=process.argv[3].split('=>');const t=fs.readFileSync(file,'utf8');if(t.split(a).length!==2)throw new Error('plant '+a);const p=path.join(__dirname,'out-'+process.pid+'.ts');fs.writeFileSync(p,t.replace(a,()=>b));over[file]=p;}
+const g=makeLoader(over),get=(n)=>g(path.join(TERRAIN,n)),F=get('round/dead-fast.ts'),P=get('planet.ts');get('past.ts').PASTS.on=true;let n=0,held=0,mx=0;const no=[];const [k,of]=process.argv[2].split('/').map(Number);const t=performance.now();
+grounds(L).forEach((o,i)=>{if(i%of!==k)return;const w=P.makeWorld(o.b,o.sun);if(!w.past||!w.past.dead)return;n++;if(F.fastHolds(w,process.argv[4]!=="quick"))held++;else no.push(o.b.id+':'+F.LAST_OFF.is.toFixed(3));mx=Math.max(mx??0,F.LAST_OFF.is);});
+console.log(mx.toFixed(3),process.argv[3]??'as it is',held,'of',n,'hold',no.slice(0,12).join(' '),((performance.now()-t)/n).toFixed(0),'ms each');for(const p of Object.values(over))fs.unlinkSync(p);

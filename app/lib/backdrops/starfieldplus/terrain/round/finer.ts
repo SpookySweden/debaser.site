@@ -3,6 +3,7 @@
  * nothing at the parent's samples. So whatever is known of a place at 6 m stays true to the last centimetre.
  */
 import { LAYERS, dig, type Layers } from './bed';
+import { pock } from './dead-pock';
 import { CORE, EDGE, RADIUS, SIDE, type Square } from './squares';
 
 /** What a sample can be: `KINDS` of one-ink.ts, by number. */
@@ -40,7 +41,7 @@ export function finerOf(P: Square, i: number, j: number): Square {
     }
   }
   // METRE's layers go on too, evenly between its samples; the bed is cut anew, as fine as this square is.
-  let more: Pick<Square, 'layers' | 'cut' | 'up'> = {};
+  let more: Pick<Square, 'layers' | 'cut' | 'up' | 'bare'> = {};
   if (N !== undefined) {
     const O = { ...N, x0: N.x0 + x0 * N.per, y0: N.y0 + y0 * N.per, per: N.per / 4 } as Layers; O.top = h.slice();
     for (const w of LAYERS) { if (w === 'top') continue; const A = N[w], B = new Float32Array(SIDE * SIDE); for (let r = 0; r < SIDE; r += 1) { const q = (r - EDGE) / 4, m = Math.floor(q), t = q - m, o = (y0 + EDGE + m) * SIDE + x0 + EDGE; for (let c = 0; c < SIDE; c += 1) { const p = (c - EDGE) / 4, n = Math.floor(p), u = p - n, k = o + n; B[r * SIDE + c] = (A[k] * (1 - u) + A[k + 1] * u) * (1 - t) + (A[k + SIDE] * (1 - u) + A[k + SIDE + 1] * u) * t; } } O[w] = B; }
@@ -49,5 +50,7 @@ export function finerOf(P: Square, i: number, j: number): Square {
   // (Rivers go on as the lines they are.)
   const lines: number[] = [], L = P.lines;
   for (let k = 0; k < L.length; k += 6) { const a = [(L[k] - x0) * 4, (L[k + 1] - y0) * 4, (L[k + 2] - x0) * 4, (L[k + 3] - y0) * 4], half = (L[k + 4] / step) * 4 + 4; if (Math.max(a[0], a[2]) < -half || Math.max(a[1], a[3]) < -half || Math.min(a[0], a[2]) > CORE + half || Math.min(a[1], a[3]) > CORE + half) continue; lines.push(...a, L[k + 4], L[k + 5]); }
+  // (LAND WITHOUT WATER: small craters, and the blocks round the young ones.)
+  if (P.bare !== undefined) { pock(h, P.bare, l, P.f, i, j, step, (k) => { kind[k] = LAND.ROCK; }); more = { bare: P.bare }; }
   return { l, f: P.f, i, j, h, kind, wet, cover, lines: Float32Array.from(lines), ...more };
 }
