@@ -152,6 +152,8 @@ type Cloud = {
   stages: Stage[];
   staging: boolean;
   settled: number;
+  /** Which of those stands now, which is taking its place, and how far that has; and how much of the cloud they show. */
+  stands: { on: Stage | null; to: Stage | null; much: number; share: number };
   /** What of it was laid in this picture: which of those, and how much of it; and whether it was looked through anew. (A sun behind it asks: `throughNebulae`.) */
   laid: { stage: Stage | null; share: number; soft: boolean };
 };
@@ -307,7 +309,7 @@ const whichNow = (c: Cloud): number => (MET.near && c.stood.making.kind === 'bir
 
 const newView = (now: number): View => ({ members: [], here: true, shown: null, old: null, waits: null, ready: [null, null], swapped: 1, risen: 0, asked: false, took: 0.3, out: 0, drift: 0, moved: 0, of: null, gave: 0, seenAt: now });
 function newCloud(stood: Stood, now: number): Cloud {
-  const c: Cloud = { stood, side: 0, e: { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 1 }, off: 0, cells: 0, before: 0, ahead: false, view: newView(now), air: null, airs: false, soft: null, softly: false, come: 0, stages: [], staging: false, settled: 0, laid: { stage: null, share: 0, soft: false } };
+  const c: Cloud = { stood, side: 0, e: { x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, focal: 1 }, off: 0, cells: 0, before: 0, ahead: false, view: newView(now), air: null, airs: false, soft: null, softly: false, come: 0, stages: [], staging: false, settled: 0, stands: { on: null, to: null, much: 0, share: 0 }, laid: { stage: null, share: 0, soft: false } };
   c.view.members.push(c);
   return c;
 }
@@ -367,12 +369,12 @@ function trust(shot: Shot, c: Cloud | undefined): number {
 
 /**
  * WHAT YOU WILL SEE ON THE WAY IN IS MADE BEFORE YOU ARE THERE. The wheel takes you along one line, and out again, and the view goes slowly round what you go to: so where you will be and which way you will look is known some seconds ahead. For the first moment at which no picture there is holds any more, the next one is made: of what the screen will
- * take in then, sharp, in three depths (`kept.ts` `paintDeep`), so its near walls go by as you move from it to the one after. From one into the next by the place alone (`turns`: of the way between the two), and so back again.
+ * take in then, sharp, in three depths (`kept.ts` `paintDeep`), so its near walls go by as you move from it to the one after. From one into the next, and so back again (`standNow`).
  * One holds as far as `holds` (from, to) from where it was made (`early`: so much less far before you have come there, in it; `last`: so much farther while there is nothing at all to put in its place; the next is wanted from so much of that on: `wants`), and as long as you look its way (`looks`: radians; `stands`: one made for one who stays, which is `stays` times as wide as the screen and the others `spare`); it comes up in `comes` seconds, if you are there before it is; and once you stand still and
  * the sky round you is there, and good, that takes over in `settles`. `begins`: so near the middle (made from before the cloud one holds the farther, the farther off that was); `soon`: no more seconds ahead than that; `dots`: so many of the screen's cells a dot has, at the least and at the most, by the time there is; `cost`: seconds a dot takes, till one is timed; `old`: ticks, and it is no good; `keeps`: so many.
  * (Measured, 2026-12-25, `Temp/nebula-near/stage.cjs`: where it is made 3 in 100 other than the truth, a tenth on 7 to 13; looked through softly, as it was till then, 20 to 60, and a blur.)
  */
-const STAGES = { turns: [0.4, 0.6], holds: [0.28, 0.42], wants: 0.7, last: 1.7, early: 1.8, looks: [0.16, 0.27], stands: [0.3, 0.42], spare: 1.42, stays: 1.65, comes: 0.3, settles: 1.2, begins: 3.2, soon: 6, dots: [0.19, 0.38], cost: 3.2e-5, old: 10, keeps: 7 } as const;
+const STAGES = { turns: 0.7, turned: 0.5, shows: 0.3, holds: [0.28, 0.42], wants: 0.7, last: 1.7, early: 1.8, looks: [0.16, 0.27], stands: [0.3, 0.42], spare: 1.42, stays: 1.65, comes: 0.1, settles: 1.2, begins: 3.2, soon: 6, dots: [0.19, 0.38], cost: 3.2e-5, old: 10, keeps: 7 } as const;
 /** How far one is off a place (the cloud's own sizes), as it counts; and how much it holds for one there who looks that way. */
 function offFrom(s: Stage, x: number, y: number, z: number): number {
   // (Not come to yet, it has nothing of the gas between you and its own place, and does not reach to the sides of the screen: so it counts for much farther off than one gone by.)
@@ -383,28 +385,44 @@ function share(s: Stage, x: number, y: number, z: number, fx: number, fy: number
   const aside = Math.acos(Math.max(-1, Math.min(1, s.fx * fx + s.fy * fy + s.fz * fz)));
   return (1 - smooth(STAGES.holds[0], STAGES.holds[1], offFrom(s, x, y, z) / by)) * (1 - smooth(s.looks[0], s.looks[1], aside / by));
 }
-const heldBy = (s: Stage | undefined, { e, soft }: Cloud, now: Now): number => (!s || !s.word.startsWith(now.inks) ? 0 : s.come * share(s, e.x, e.y, e.z, e.fx, e.fy, e.fz, soft === null ? STAGES.last : 1));
+const heldBy = (s: Stage | undefined, { e, come }: Cloud, now: Now): number => (!s || !s.word.startsWith(now.inks) ? 0 : s.come * share(s, e.x, e.y, e.z, e.fx, e.fy, e.fz, 1 + (STAGES.last - 1) * (1 - come)));
 /** How far off a stage is from you, looking its way (Infinity: it does not hold here). */
-const stageOff = (s: Stage | undefined, c: Cloud, now: Now): number => (heldBy(s, c, now) <= 0 ? Infinity : offFrom(s as Stage, c.e.x, c.e.y, c.e.z) + 0.6 * Math.acos(Math.max(-1, Math.min(1, (s as Stage).fx * c.e.fx + (s as Stage).fy * c.e.fy + (s as Stage).fz * c.e.fz))));
-/** The two nearest, and how much of the second there is. */
+const stageOff = (s: Stage, c: Cloud, now: Now): number => (heldBy(s, c, now) <= 0 ? Infinity : offFrom(s, c.e.x, c.e.y, c.e.z) + 0.6 * Math.acos(Math.max(-1, Math.min(1, s.fx * c.e.fx + s.fy * c.e.fy + s.fz * c.e.fz))));
+/** The one that stands, the one taking its place, and how far that has. */
 function stagesNear(c: Cloud, now: Now): [Stage, Stage | null, number] | null {
-  let [a, b]: (Stage | null)[] = [null, null];
-  let [p, q] = [Infinity, Infinity];
-  for (const s of c.stages) {
-    const off = stageOff(s, c, now);
-    if (off < p) [b, q, a, p] = [a, p, s, off];
-    else if (off < q) [b, q] = [s, off];
-  }
-  if (a === null) return null;
-  return [a, b, b === null || q >  STAGES.holds[1] * 1.6 ? 0 : smooth(STAGES.turns[0], STAGES.turns[1], p / Math.max(1e-6, p + q)) * heldBy(b, c, now)];
+  const { on, to, much } = c.stands;
+  return on === null || !on.word.startsWith(now.inks) ? null : [on, to, much * much * (3 - 2 * much)];
 }
 /** How much of a cloud is shown by those: all of it while they hold. */
-function stageShare(c: Cloud, now: Now): number {
-  if (!goesIn(c) || c.settled >= 1) return 0;
-  // (Between two that each hold for the most part, all of it.)
+const stageShare = (c: Cloud, now: Now): number => (!goesIn(c) || c.settled >= 1 || c.stands.on === null || !c.stands.on.word.startsWith(now.inks) ? 0 : c.stands.share);
+/**
+ * One picture's worth of time for them. Which of them is to stand goes by the place alone: the nearest that holds, and another only when it is nearer by a good deal (`turns`), or two about as near would take turns. That it takes the other's place goes by the clock (`turned`: seconds), and so does how much of the cloud they show (`shows`):
+ * by the place alone a quick roll went from one to the next in three pictures, a jump.
+ */
+function standNow(c: Cloud, now: Now, dt: number): void {
+  const { stands } = c;
+  if (stands.on !== null && !stands.on.word.startsWith(now.inks)) Object.assign(stands, { on: null, to: null, much: 0, share: 0 });
+  let [best, off] = [null as Stage | null, Infinity];
+  for (const s of c.stages) {
+    const its = stageOff(s, c, now) * (s === (stands.to ?? stands.on) ? STAGES.turns : 1);
+    if (its < off) [best, off] = [s, its];
+  }
+  const much = !goesIn(c) ? 0 : (1 - c.settled) * (1 - c.stages.reduce((left, s) => left * (1 - heldBy(s, c, now)), 1));
   // (A hair less than all is all, and a hair more than nothing nothing: what stands in for them costs as much again.)
-  const much = (1 - c.settled) * (1 - c.stages.reduce((left, s) => left * (1 - heldBy(s, c, now)), 1));
-  return Math.max(0, Math.min(1, (much - 0.06) / 0.8));
+  const want = Math.max(0, Math.min(1, (much - 0.06) / 0.8));
+  if (best !== null) {
+    if (stands.on === null || stands.share <= 0) Object.assign(stands, { on: best, to: null, much: 0 });
+    else if (stands.to === null) { if (best !== stands.on) Object.assign(stands, { to: best, much: 0 }); }
+  }
+  if (stands.to !== null) {
+    // (Turned back meanwhile: back to the one before.)
+    // (At the pace of the clock while the one that goes still holds; the less it does, the quicker, for the place it shows is gone by.)
+    const holds = stands.on === null ? 0 : heldBy(stands.on, c, now);
+    stands.much += ((best === stands.on ? -1 : 1) * dt) / (STAGES.turned * (0.12 + 0.88 * holds * holds));
+    if (stands.much >= 1) Object.assign(stands, { on: stands.to, to: null, much: 0 });
+    else if (stands.much <= 0) Object.assign(stands, { to: null, much: 0 });
+  }
+  stands.share = stands.on === null ? 0 : stands.share < want ? Math.min(want, stands.share + dt / STAGES.shows) : Math.max(want, stands.share - dt / STAGES.shows);
 }
 
 /** A picture takes the shown one's place (after the one now doing so, if there is one: nothing jumps). */
@@ -581,6 +599,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     for (const s of c.stages) s.come = Math.min(1, s.come + dt / STAGES.comes);
     const settles = round.members.includes(c) && round.shown !== null && round.risen >= 1 && round.swapped >= 1 && round.shown.a.near === name && round.shown.a.dots >= dotsFor(round, true, now, false) * 0.33 && trust(round.shown.a, c) >= 1;
     c.settled = Math.max(0, Math.min(1, c.settled + (settles && !rolling(now) ? dt : -dt) / STAGES.settles));
+    standNow(c, now, dt);
     c.come = c.soft === null ? 0 : Math.min(1, c.come + dt / SOFT.comes);
     const mine = v.here && c.cells > SPECK && !edgeOn(c) && !(round.members.includes(c) && c.off < LEAVE && holds(round, name));
     goOn(v, now, dt, mine, round.members.includes(c) ? 30 : edgeOn(c) ? GOES : 1);
@@ -626,7 +645,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   };
   const slide = views.reduce((most, v) => Math.max(most, v.shown === null ? 0 : slid(v)), 0);
   // (Where one gives way to another quickly, every row at once: with some rows still the old one's it was drawn in level hairs.)
-  const gives = views.some((v) => v.gave > 0.12);
+  const gives = views.some((v) => v.gave > 0.12) || [...clouds.values()].some((c) => c.stands.to !== null || (c.stands.share > 0 && c.stands.share < 1));
   const wants = swing + slide > ROWS.moved ? 2 : swing + slide > ROWS.still ? 3 : 4;
   // (A round of rows once begun is gone through to its end, the next begins with its first, and where it now moves quicker all that are left of it are gone over at once: turning just between two of these, some rows had their turn in neither for as long as it lasted, every sixth of them, and stood
   // there as the cloud had long gone by: level stripes far out beside it, 2026-12-24.)

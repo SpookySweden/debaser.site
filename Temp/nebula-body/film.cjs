@@ -75,7 +75,7 @@ const frame = (keep = true) => {
   const px = p.keep(), { looks, sky, open, grains, within, most: near } = { ...Y.NEBULAE_SEEN, most: globalThis.__debaserDriveSeen?.nebulae?.most };
   says.push([looks, sky ? 1 : 0, within, near === undefined || near === null ? null : Number(near.off.toFixed(3)), near?.dots ?? 0, open ? 1 : 0, grains ?? 0]);
   // (`jumps=1`: how many cells change much from one picture to the next, and what the clouds did in those that change far more than the ones beside them.)
-  if (opt.jumps === '1') { const light = (q) => 0.3 * (q & 255) + 0.59 * ((q >>> 8) & 255) + 0.11 * ((q >>> 16) & 255); let many = 0; if (JUMPS.was) for (let i = 0; i < px.length; i += 1) many += Number(Math.abs(light(px[i]) - light(JUMPS.was[i])) > 40); JUMPS.was = px.slice(); JUMPS.all.push({ many, seen: JSON.stringify({ ...Y.NEBULAE_SEEN, why: undefined }), say: Y.SAY?.() ?? '' }); }
+  if (opt.jumps === '1') { const light = (q) => 0.3 * (q & 255) + 0.59 * ((q >>> 8) & 255) + 0.11 * ((q >>> 16) & 255); let many = 0; if (JUMPS.was) for (let i = 0; i < px.length; i += 1) many += Number(Math.abs(light(px[i]) - light(JUMPS.was[i])) > 40); const B = 20, blocks = []; for (let y = 0; y + B <= h; y += B) for (let x = 0; x + B <= w; x += B) { let s = 0; for (let v = 0; v < B; v += 1) for (let u = 0; u < B; u += 1) s += light(px[(y + v) * w + x + u]); blocks.push(s / (B * B)); } const soft = JUMPS.blocks ? Math.max(...blocks.map((q, k) => Math.abs(q - JUMPS.blocks[k]))) : 0; JUMPS.blocks = blocks; JUMPS.was = px.slice(); JUMPS.all.push({ many, soft, seen: JSON.stringify({ ...Y.NEBULAE_SEEN, why: undefined }), say: Y.SAY?.() ?? '' }); }
   for (let i = 0; i < px.length; i += 1) { row[i * 3] = px[i] & 255; row[i * 3 + 1] = (px[i] >>> 8) & 255; row[i * 3 + 2] = (px[i] >>> 16) & 255; }
   fs.writeSync(film, row);
   kept += 1;
@@ -117,6 +117,8 @@ for (const star of (opt.stars ?? 'in,out').split(',')) {
   held = null;
 }
 fs.closeSync(film);
+// (...and by how much the light of a block of 20 by 20 cells changes at the most: the change from big dots to fine ones does nothing to that.)
+if (opt.jumps === '1') console.log(`LIGHT ${JUMPS.all.map((q) => q.soft.toFixed(1)).join(' ')}`);
 JUMPS.all.forEach((q, k) => { const a = JUMPS.all[k - 1]?.many ?? 0, b = JUMPS.all[k + 1]?.many ?? 0; if (q.many > 300 && q.many > 1.6 * (1 + (a + b) / 2)) console.log(`JUMP ${opt.name} picture ${k} (${(k / 30).toFixed(2)} s): ${a} ${q.many} ${b} | ${q.seen} | ${q.say} || BEFORE ${JUMPS.all[k - 1]?.seen}`); });
 fs.writeFileSync(path.join(out, `${opt.name}.film.json`), JSON.stringify({ w, h, kept, says }));
 console.log(`${opt.name}: ${kept} pictures of ${w} x ${h}${opt.edge === '1' ? `; clouds drawn from a picture made over 60 degrees round: ${edges}` : ''}`);
