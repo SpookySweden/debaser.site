@@ -7,6 +7,7 @@
  *   EVEN    it only ever grows darker, and by no more than 6 of 255 from one degree to the next, 25 degrees among them (no flash, as check-starfield-terrain has it, is 3 in a third of a degree)
  *   GRAIN   no wide arcs: for the light there is its cells differ from those beside them by less than three quarters of what they did (measured 0.68 of it in thin air, 0.15 and 0.24 in the others; 0.78 with the five tones), and its grain comes in over degrees, not in one picture
  *   TWO     each sun lights the high air for itself: with a second one still up it is the lighter by that one, and under a low red one alone as dark as with it alone
+ *   CLOUDS  a cloud up there gains no more blue by it than the open sky behind it does (it is seen through, and lit from there): one sun as visitors have it, and a low yellow one with a red one 22 up
  * Plants (--plants, or HIGH_PLANT=number): each red at its own claim.
  */
 const { spawn } = require('node:child_process');
@@ -21,6 +22,7 @@ const PLANTS = [
   ['the five tones', 'GRAIN', [[G, 'const fine = highOn && muCam < HIGH_FROM ?', 'const fine = highOn && muCam < -9 ?']]],
   ['its grain changed in one picture', 'GRAIN', [[G, 'Math.min(1, (HIGH_FROM - muCam) / 0.07, (muCam', 'Math.min(1, (muCam']]],
   ['the first sun alone', 'TWO', [[G, 'Math.max(highDay(mu1) * second.lit1, highDay(mu2) * second.lit2)', 'highDay(mu1) * second.lit1']]],
+  ['its clouds are dyed blue', 'CLOUDS', [[G, 'const cloudLit = mix(v.colour, white, 0.8);', 'const cloudLit = mix(v.colour, HIGH_AIR.on ? pixel(110, 150, 255) : white, 0.8);']]],
 ];
 if (process.argv.includes('--plants')) {
   let [next, bad] = [0, 0];
@@ -38,10 +40,10 @@ if (process.argv.includes('--plants')) {
   } } }); }
   const RED = now.E.pixel(255, 110, 70), WHITE = now.E.pixel(255, 250, 240);
   /** The sky up there, the sun `high` degrees up behind you (and a second one `other`): its picture, its mean red, green and blue, and how far its cells differ from the one beside each. */
-  const look = (L, high, { depth = 0.7, other = null, read = false, ink = null } = {}) => {
+  const look = (L, high, { depth = 0.7, other = null, read = false, ink = null, clouds = false, ink2 = WHITE, heats } = {}) => {
     L.Air.EVENING.on = true; L.FIN.READ.on = read; L.T.SKYCOVER.depth = depth; let px = null;
     const way = (at, up, round) => { const [e, a] = [(up * Math.PI) / 180, (round * Math.PI) / 180]; return at.g.map((v, i) => v * Math.sin(e) + (at.t[i] * Math.cos(a) + at.right[i] * Math.sin(a)) * Math.cos(e)); };
-    fly(L, { kind: 'temperate', path: 'still', away: 1.01, frames: 5, W, H, clouds: false, user: 0, ...(ink === null ? {} : { sunInk: ink }), suns: (_n, at) => { const o = { first: way(at, high, 180) }; if (other !== null) { const [x, y, z] = way(at, other, 60); o.second = { x, y, z, lit1: 1, lit2: 1, ink: WHITE }; } return o; } }, (f) => { px = f.px.slice(); });
+    fly(L, { kind: 'temperate', path: 'still', away: 1.01, frames: 5, W, H, clouds, user: 0, ...(ink === null ? {} : { sunInk: ink }), suns: (_n, at) => { const o = { first: way(at, high, 180) }; if (other !== null) { const [x, y, z] = way(at, other, 60); o.second = { x, y, z, lit1: 1, lit2: 1, ink: ink2, ...(heats === undefined ? {} : { heats }) }; } return o; } }, (f) => { px = f.px.slice(); });
     const s = [0, 0, 0]; let rough = 0; for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) { const c = px[y * W + x]; for (let k = 0; k < 3; k += 1) s[k] += (c >>> (8 * k)) & 255; if (x > 0) rough += Math.abs(((c >>> 16) & 255) - ((px[y * W + x - 1] >>> 16) & 255)); }
     const rgb = s.map((v) => v / (W * H)); return { px, rgb, light: 0.3 * rgb[0] + 0.59 * rgb[1] + 0.11 * rgb[2], rough: rough / ((W - 1) * H) };
   };
@@ -66,6 +68,11 @@ if (process.argv.includes('--plants')) {
   if (wants('TWO')) {
     const [alone, both, white] = [look(now, 2, { read: true, ink: RED }), look(now, 2, { read: true, ink: RED, other: 20 }), look(now, 20, { read: true, ink: RED })], gone = look(now, 2, { read: true, ink: RED, other: -20 });
     claim('TWO', both.light > alone.light + 5 && both.light > 0.8 * white.light && Math.abs(gone.light - alone.light) < 2, `a red sun 2 degrees up: ${alone.light.toFixed(1)} of 255 overhead; with a white one 20 up ${both.light.toFixed(1)} (a sun 20 up alone ${white.light.toFixed(1)}); with that one gone ${gone.light.toFixed(1)}`);
+  }
+  if (wants('CLOUDS')) for (const [what, up, how] of [['one sun 5 up', 5, {}], ['one 2 under', -2, {}], ['a yellow one 5 up and a red one 22', 5, { read: true, ink: now.E.pixel(255, 214, 150), ink2: RED, other: 22, heats: [0.42, 0.03] }]]) {
+    const [c1, s1, c0, s0] = [look(now, up, { ...how, clouds: true }), look(now, up, how), look(was, up, { ...how, clouds: true }), look(was, up, how)], blue = (c) => ((c >>> 16) & 255) - (c & 255); let [n, cloud, sky] = [0, 0, 0];
+    for (let i = 0; i < W * H; i += 1) if (c0.px[i] !== s0.px[i]) { n += 1; cloud += blue(c1.px[i]) - blue(c0.px[i]); sky += blue(s1.px[i]) - blue(s0.px[i]); }
+    claim('CLOUDS', n > 300 && cloud / n <= Math.max(0, sky / n) + 1, `${what}: over ${n} cells a cloud covers it gains ${(cloud / n).toFixed(1)} of 255 of blue over red, the open sky there ${(sky / n).toFixed(1)}`);
   }
   process.exit(red === 0 ? 0 : 1);
 }

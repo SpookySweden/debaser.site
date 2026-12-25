@@ -170,6 +170,8 @@ if (process.argv.includes('--plants')) {
       most = Math.max(most, off([r, g, b]));
     }
     if (PLANT !== 23) claim('STARS', wrong === 0 && most <= 6, `white in the second's light, ${pairs} pairs of suns: ${wrong} where the hotter is not the bluer, green out of the way from red to blue by ${most} of 255 at most (6)`);
+    // (Without the high air's own light, which has its own check, `check-terrain-overhead.cjs` CLOUDS: here it is asked of the two suns' light on them.)
+    if (L.High !== undefined) L.High.HIGH_AIR.on = false;
     // The clouds themselves, against the same sky by the one sun: under a red one and a yellow none goes green, under a yellow one and a red none goes blue. (A rosy sky and a pale blue cloud run together to a little violet, and may.)
     const cast = [[0.03, 0.42, ([r, g, b]) => g - Math.max(r, b)], [0.42, 0.03, ([r, , b]) => b - r]].map(([h1, h2, by]) => {
       const conf = { kind: 'ocean', away: 1.006, clouds: true, sunInk: inkAt(h1) };
@@ -181,6 +183,7 @@ if (process.argv.includes('--plants')) {
       return [n, sky];
     });
     claim('STARS', cast.every(([n, sky]) => sky > 5000 && n < 0.01 * sky), `cells of the sky and its clouds gone green under a red sun and a yellow one: ${cast[0].join(' of ')}; gone blue under a yellow one and a red: ${cast[1].join(' of ')} (under one in a hundred)`);
+    if (L.High !== undefined) L.High.HIGH_AIR.on = true;
   }
   if (wants('SLOPES')) {
     // The suns either side of the way: a red second one on the left. A cell's own colour under it against a white one: how much of its light is the second's.
