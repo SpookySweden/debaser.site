@@ -40,7 +40,6 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
   let work: Work | null = null;
   const step = (asked: TowardAsked): Omit<TowardStep, 'key' | 'ms'> => {
     MAP_WIDE.ly = asked.ly;
-    const ly = MAP_WIDE.ly;
     if (work === null || work.key !== asked.key) work = { key: asked.key, near: null, ground: null, coarser: null, leaves: [], phase: 1, dealt: 0, many: { 4: 0, 5: 0 }, held: { 4: holdNone(wideOf(4)), 5: holdNone(wideOf(5)) }, joined: false, evens: 1, woven: [], halo: null, haze: null, made: new Set(), told: false };
     const its = work;
     MADE_OF.now = its;

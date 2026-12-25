@@ -48,6 +48,56 @@ OUT void joined(u16 *parts, int n, const int *first, int boxes3, float reach, fl
 OUT void joinedstars(float *stars, int n, const short *at, const int *ids, int nx, int ny, float keeps, float per, float u0, float v0, float by, const float *off) {
   for (int i = 0; i < n; i += 1, stars += 8) { float p[3]; const int there = onleaf_(at, ids, nx, ny, u0 + stars[4] * per, v0 + stars[5] * per, p); for (int c = 0; c < 3; c += 1) stars[4 + c] = there ? p[c] / keeps * by + off[c] : stars[c]; }
 }
+/** DRAWN TOGETHER ACROSS THE TIDE (`web-strands.ts`). First how thick matter lies: `n` parts into a mesh of `N` squares a way over `reach` each way. */
+OUT void heaped(const u16 *in, int n, int N, float *m) {
+  const int NN = N * N, all = N * NN; __builtin_memset(m, 0, (u32)all * 4); const float to = N / 65536.0f;
+  for (int i = 0; i < n; i += 1, in += PART) { const float x = in[0] * to - 0.5f, y = in[1] * to - 0.5f, z = in[2] * to - 0.5f; if (!(x >= 0 && y >= 0 && z >= 0 && x < N - 1 && y < N - 1 && z < N - 1)) continue; const int a = (int)x, b = (int)y, c = (int)z; const float u = x - a, v = y - b, w = z - c, q = two_e((in[4] * (1.0f / 1024) - 40) * 0.69314718f), q1 = q * w, q0 = q - q1; float *o = m + c * NN + b * N + a;
+    o[0] += q0 * (1 - v) * (1 - u); o[1] += q0 * (1 - v) * u; o[N] += q0 * v * (1 - u); o[N + 1] += q0 * v * u; o += NN; o[0] += q1 * (1 - v) * (1 - u); o[1] += q1 * (1 - v) * u; o[N] += q1 * v * (1 - u); o[N + 1] += q1 * v * u; }
+}
+/** A mesh evened out `soft` times (`spare`: as large). */
+OUT void softer(float *m, int N, int soft, float *spare) {
+  const int NN = N * N, all = N * NN;
+  for (int pass = 0; pass < soft; pass += 1) for (int c = 0; c < 3; c += 1) { const int step = c == 0 ? 1 : c == 1 ? N : NN; __builtin_memcpy(spare, m, (u32)all * 4); for (int i = step; i + step + 4 <= all; i += 4) PUT(m + i, ADD(MUL(GET(spare + i), ALL(0.5f)), MUL(ADD(GET(spare + i - step), GET(spare + i + step)), ALL(0.25f)))); }
+}
+/** The tide at a place (the mesh's squares, from its first one's middle): the way it presses least, how much of the law holds there, and how surely a leaf is torn there everywhere. `tide`: eight numbers a node, `tn` a way over the same room. */
+static inline float tidal_(const float *p, int N, const float *tide, int tn, float *d, float *torn) {
+  const float per = (float)(tn - 1) / N, x = (p[0] + 0.5f) * per, y = (p[1] + 0.5f) * per, z = (p[2] + 0.5f) * per; if (!(x >= 0 && y >= 0 && z >= 0 && x < tn - 1 && y < tn - 1 && z < tn - 1)) return 0; const int a = (int)x, b = (int)y, c = (int)z; const float u = x - a, v = y - b, w = z - c; V t = ALL(0), r = t;
+  for (int q = 0; q < 8; q += 1) { const V s = ALL((q & 1 ? u : 1 - u) * (q & 2 ? v : 1 - v) * (q & 4 ? w : 1 - w)); const float *o = tide + (((c + (q >> 2)) * tn + b + ((q >> 1) & 1)) * tn + a + (q & 1)) * 8; t = ADD(t, MUL(GET(o), s)); r = ADD(r, MUL(GET(o + 4), s)); } const float xx = X_(t), yy = Y_(t), zz = Z_(t), xy = W_(t), xz = X_(r), yz = Y_(r), holds = Z_(r); if (holds < 0.02f) return 0; *torn = W_(r);
+  float d0, d1, d2; if (xx >= yy && xx >= zz) { d0 = xx; d1 = xy; d2 = xz; } else if (yy >= zz) { d0 = xy; d1 = yy; d2 = yz; } else { d0 = xz; d1 = yz; d2 = zz; }
+  for (int k = 0; k < 2; k += 1) { const float e0 = xx * d0 + xy * d1 + xz * d2, e1 = xy * d0 + yy * d1 + yz * d2, e2 = xz * d0 + yz * d1 + zz * d2, l = 1 / __builtin_sqrtf(e0 * e0 + e1 * e1 + e2 * e2 + 1e-30f); d0 = e0 * l; d1 = e1 * l; d2 = e2 * l; } d[0] = d0; d[1] = d1; d[2] = d2; return holds;
+}
+/** The mesh evened out ALONG the tide, over `along` places before and behind, `far` squares apart: so a ridge is one that runs that way. Into `to`. */
+OUT void combed(const float *m, int N, const float *tide, int tn, int along, float far, float *to) {
+  const int NN = N * N; for (int c = 0, i = 0; c < N; c += 1) for (int b = 0; b < N; b += 1) for (int a = 0; a < N; a += 1, i += 1) { const float p[3] = { a, b, c }; float d[3], torn; if (m[i] <= 0 && !(a > 0 && m[i - 1] > 0)) { to[i] = m[i]; continue; } if (tidal_(p, N, tide, tn, d, &torn) <= 0) { to[i] = m[i]; continue; } float all = 0; int many = 0;
+    for (int k = -along; k <= along; k += 1) { const float px = a + k * far * d[0], py = b + k * far * d[1], pz = c + k * far * d[2]; if (!(px >= 0 && py >= 0 && pz >= 0 && px < N - 1 && py < N - 1 && pz < N - 1)) continue; const int a1 = (int)px, b1 = (int)py, c1 = (int)pz; const float f = px - a1, g = py - b1, h = pz - c1; const float *o = m + c1 * NN + b1 * N + a1, *q = o + NN; many += 1; all += ((o[0] + (o[1] - o[0]) * f) * (1 - g) + (o[N] + (o[N + 1] - o[N]) * f) * g) * (1 - h) + ((q[0] + (q[1] - q[0]) * f) * (1 - g) + (q[N] + (q[N + 1] - q[N]) * f) * g) * h; }
+    to[i] = many ? all / many : 0; }
+}
+/** Whether what lies in a square runs on as a thread, whichever way: of thirteen ways the one along which the least that lies 3 and 6 squares before and behind is most, against what lies here (0 to 1). */
+static inline float runs_(const float *m, int N, int x, int y, int z) {
+  static const signed char ways[13][3] = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 }, { 1, 1, 0 }, { 1, -1, 0 }, { 1, 0, 1 }, { 1, 0, -1 }, { 0, 1, 1 }, { 0, 1, -1 }, { 1, 1, 1 }, { 1, 1, -1 }, { 1, -1, 1 }, { 1, -1, -1 } }; if (x < 7 || y < 7 || z < 7 || x >= N - 7 || y >= N - 7 || z >= N - 7) return 1; float best = 0; const float here = m[(z * N + y) * N + x] + 1e-20f;
+  for (int w = 0; w < 13; w += 1) { const int k = w < 3 ? 3 : 2, d = ((ways[w][2] * N + ways[w][1]) * N + ways[w][0]) * k; float low = 1e30f; for (int j = -2; j <= 2; j += 1) { if (!j) continue; /* (A thread seldom lies just on one of thirteen ways: the most of the square and its two neighbours counts.) */ const float *o = m + (z * N + y) * N + x + d * j; float v = o[0]; const int side[6] = { 1, -1, N, -N, N * N, -N * N }; for (int q = 0; q < 6; q += 1) if (o[side[q]] > v) v = o[side[q]]; if (v < low) low = v; } if (low > best) best = low; }
+  best /= here; return best > 1 ? 1 : best;
+}
+/** One place drawn to the ridge beside it, across the tide. `p`: in the mesh's squares from its first one's middle. `e`: turns, how far it goes in the first turn and in the last, how soon it goes so far; and `e[4]`, `e[5]`: where the mesh evened out along the tide (`m`) holds less than that share of what lay there before (`own`) something lies ATHWART the tide: if it runs on some other way (`runs_`) it is a thread with a way of its own, and keeps it; if none, a clump, and is drawn out. */
+static inline void ridge_(float *p, const float *m, const float *own, int N, const float *tide, int tn, const float *e) {
+  float d[3], torn, holds = tidal_(p, N, tide, tn, d, &torn); if (holds <= 0) return; { const int x = (int)(p[0] + 0.5f), y = (int)(p[1] + 0.5f), z = (int)(p[2] + 0.5f), i = (z * N + y) * N + x; float a = (m[i] / (own[i] + 1e-20f) - e[4]) / (e[5] - e[4]); if (a < 1 && torn < 1) { a = a > 0 ? a * a * (3 - 2 * a) : 0; float t = (runs_(own, N, x, y, z) - e[6]) / (e[7] - e[6]); t = t < 0 ? 0 : t > 1 ? 1 : t; holds *= 1 - (1 - a) * t * (1 - torn); if (holds < 0.02f) return; } } const int NN = N * N, turns = (int)e[0]; float X = p[0], Y = p[1], Z = p[2], most = e[1]; const float d0 = d[0], d1 = d[1], d2 = d[2], less = (e[2] - e[1]) / (turns > 1 ? turns - 1 : 1);
+  /* (Read as one smooth hill, through three squares each way: read straight between two, every ridge would lie along the mesh's own lines, a stair instead of a strand.) */
+  for (int turn = 0; turn < turns; turn += 1, most += less) { if (!(X >= 0.5f && Y >= 0.5f && Z >= 0.5f && X < N - 3 && Y < N - 3 && Z < N - 3)) break; const int a1 = (int)(X + 0.5f), b1 = (int)(Y + 0.5f), c1 = (int)(Z + 0.5f); const float f = X - a1, g = Y - b1, h = Z - c1; const float *o = m + (c1 - 1) * NN + (b1 - 1) * N + a1 - 1;
+    #define THREE_(t) { 0.5f * (0.5f - t) * (0.5f - t), 0.75f - t * t, 0.5f * (0.5f + t) * (0.5f + t) }
+    #define SLOPES_(t) { t - 0.5f, -2 * t, t + 0.5f }
+    const float wy[3] = THREE_(g), wz[3] = THREE_(h), sy[3] = SLOPES_(g), sz[3] = SLOPES_(h); V A = ALL(0), B = A, C = A; for (int k = 0; k < 3; k += 1, o += NN) { const V r0 = GET(o), r1 = GET(o + N), r2 = GET(o + 2 * N), r = ADD(ADD(MUL(r0, ALL(wy[0])), MUL(r1, ALL(wy[1]))), MUL(r2, ALL(wy[2]))), q = ADD(ADD(MUL(r0, ALL(sy[0])), MUL(r1, ALL(sy[1]))), MUL(r2, ALL(sy[2]))); A = ADD(A, MUL(r, ALL(wz[k]))); B = ADD(B, MUL(q, ALL(wz[k]))); C = ADD(C, MUL(r, ALL(sz[k]))); }
+    const V wx = wasm_f32x4_make(0.5f * (0.5f - f) * (0.5f - f), 0.75f - f * f, 0.5f * (0.5f + f) * (0.5f + f), 0), sx = wasm_f32x4_make(f - 0.5f, -2 * f, f + 0.5f, 0); const float by = 1 / (total(MUL(A, wx)) + 1e-20f); float g0 = total(MUL(A, sx)) * by, g1 = total(MUL(B, wx)) * by, g2 = total(MUL(C, wx)) * by;
+    const float go = g0 * d0 + g1 * d1 + g2 * d2; g0 -= go * d0; g1 -= go * d1; g2 -= go * d2; const float l = __builtin_sqrtf(g0 * g0 + g1 * g1 + g2 * g2), s = l * e[3] < most ? e[3] : most / l; X += g0 * s; Y += g1 * s; Z += g2 * s; }
+  p[0] += holds * (X - p[0]); p[1] += holds * (Y - p[1]); p[2] += holds * (Z - p[2]);
+}
+/** All parts of a leaf, and which box each is in then. */
+OUT void ridged(u16 *in, u16 *where, int n, int boxes, const float *m, const float *own, int N, const float *tide, int tn, const float *e) {
+  const float to = N / 65536.0f, back = 65536.0f / N; for (int i = 0; i < n; i += 1, in += PART) { float p[3]; for (int c = 0; c < 3; c += 1) p[c] = in[c] * to - 0.5f; ridge_(p, m, own, N, tide, tn, e); for (int c = 0; c < 3; c += 1) in[c] = whole((p[c] + 0.5f) * back); where[i] = (u16)((((u32)in[2] * boxes >> 16) * boxes + ((u32)in[1] * boxes >> 16)) * boxes + ((u32)in[0] * boxes >> 16)); }
+}
+/** And places of their own, `stride` numbers each, over `reach`: the leaf's galaxies, and its dots. */
+OUT void ridgedat(float *at, int n, int stride, float reach, const float *m, const float *own, int N, const float *tide, int tn, const float *e) {
+  const float by = N / (2 * reach), back = 1 / by; for (int i = 0; i < n; i += 1, at += stride) { float p[3]; for (int c = 0; c < 3; c += 1) p[c] = (at[c] + reach) * by - 0.5f; ridge_(p, m, own, N, tide, tn, e); for (int c = 0; c < 3; c += 1) at[c] = (p[c] + 0.5f) * back - reach; }
+}
 /** COLD IS THREAD, HOT IS HAZE (toward-haze.ts): how much of what has so much heat (as `power`) still shows as thread, half of it at `half`; 0: all of it. */
 static float colds[4096], cold_of = -1, /** What share of a ball's square its rim goes over (`e[27]`; 0: 0.36). */ rim_ = 0.36f;
 static void cold_(float half) { if (half == cold_of) return; cold_of = half; for (int i = 0; i < 4096; i += 1) { const float x = half > 0 ? two_e((i / 64.0f - 40) * 0.69314718f) / half : 0; colds[i] = 1 / (1 + x * __builtin_sqrtf(x)); } }

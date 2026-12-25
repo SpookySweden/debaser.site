@@ -96,7 +96,7 @@ export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: Fro
         warped = null;
         const patch = patchOf(hairs);
         handOn(patch, share === true);
-        return { reply: { type: 'patch', id, patch }, transfer: [...listsOf(patch.grains), ...Object.values(patch.galaxies).map((list) => list.buffer as ArrayBuffer), ...(patch.net === undefined ? [] : [patch.net.at.buffer as ArrayBuffer]), ...(patch.cloth === undefined ? [] : clothLists(patch.cloth)), ...(patch.sent === undefined ? [] : sentLists(patch.sent))] };
+        return { reply: { type: 'patch', id, patch }, transfer: [...listsOf(patch.grains), ...Object.values(patch.galaxies).map((list) => list.buffer as ArrayBuffer), ...(patch.net === undefined ? [] : [patch.net.at.buffer as ArrayBuffer]), ...(patch.glide === undefined ? [] : [patch.glide.buffer as ArrayBuffer]), ...(patch.cloth === undefined ? [] : clothLists(patch.cloth)), ...(patch.sent === undefined ? [] : sentLists(patch.sent))] };
       }
       if (once === true) {
         const key = `${asked.u} ${asked.n} ${asked.spread}`;
@@ -204,7 +204,7 @@ export function startWebHelper(heard: (reply: FromWebThread) => void, told: (mad
 export type HairsHelper = { ask: (asked: Steered) => void; busy: () => boolean; end: () => void };
 type Heard = (made: { lit: Float32Array; far: Float32Array; woven: boolean; /** Its cells: fewer than asked for where the leaves there are can't fill as many. */ w: number; h: number; /** How deep its `far` reaches, before and behind (its widths), and how thick its thinnest tenth is (doublings). */ deep?: number; least?: number; ink?: Uint32Array; deeps?: Uint8Array; strand?: Strand | null } | null) => void;
 /** Which patches a picture made of the cloth can be asked of, and of whom. */
-type Rests = { ask: (pieces: readonly ClothOf[], view: View, heard: Heard) => boolean; /** So many ways of patches have been woven whole: when it goes up, a finer picture can be had. */ turn: () => number; /** Whether a patch can be seen from this way at all by now. */ seen: (patch: Patch, way: number) => boolean };
+type Rests = { ask: (pieces: readonly ClothOf[], view: View, heard: Heard) => boolean; /** So many ways of patches have been woven whole: when it goes up, a finer picture can be had. */ turn: () => number; /** Whether a patch can be seen from this way at all by now. */ seen: (patch: Patch, way: number) => boolean; /** Whether all leaves of one of a patch's ways are there: with every fourth alone a knot may be missing. */ whole: (patch: Patch) => boolean };
 /** A patch's cloth in a view (`Piece`), before the helper's own names for them. */
 export type ClothOf = Omit<Piece, 'id' | 'width'> & { patch: Patch };
 const RESTS = new WeakMap<Patch, Rests>();
@@ -212,6 +212,7 @@ const RESTS = new WeakMap<Patch, Rests>();
 export const askStill = (pieces: readonly ClothOf[], view: View, heard: Heard): boolean => RESTS.get(pieces[0].patch)?.ask(pieces, view, heard) ?? false;
 export const wovenFor = (patch: Patch, way: number): boolean => RESTS.get(patch)?.seen(patch, way) ?? false;
 export const wovenTurn = (patch: Patch): number => RESTS.get(patch)?.turn() ?? 0;
+export const wovenWhole = (patch: Patch): boolean => RESTS.get(patch)?.whole(patch) ?? false;
 /** Leaves turned farther than this from the eye can't stand for the web alone; nor can a patch so much coarser than what one looks at, nor one that ends in the picture: from what one looks at it must reach so far (of the picture's width), with so much of its ball. */
 const ENOUGH = { faces: 0.5, coarser: 2.3, reach: 0.45, ball: 0.88 };
 /** The helper of the pictures at rest: told of every cloth as it comes, and of the net once. Null where there can be none; one that fails is let go, and the points stand. */
@@ -246,6 +247,7 @@ function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: P
   return {
     turn: () => turn,
     seen: (patch, way) => live.find((it) => it.name === names.get(patch))?.there[way] === true,
+    whole: (patch) => live.find((it) => it.name === names.get(patch))?.stage.some((stage) => stage >= 2) ?? false,
     leaf: ({ name, woven, way }, stage) => {
       const its = live.find((it) => it.name === name);
       if (gone || its === undefined || woven === null) return;
