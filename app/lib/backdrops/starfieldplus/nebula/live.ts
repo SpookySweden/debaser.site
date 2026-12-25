@@ -372,6 +372,8 @@ const paleBy = (c: Cloud | undefined): number => {
  * not a patch of its own before it. (One you stand by or in stays.)
  */
 const outOfTheWay = (c: Cloud | undefined): number => (!NEAR_WAYS.on || !NEAR_WAYS.band || c === undefined || c.stood.making.kind !== 'dark' ? 1 : 1 - Math.min(1, farNow.along * 2.5) * Math.max(0, Math.min(1, c.off - 1.5)));
+/** ...and in that gulf none of them has a light of its own: it is seen by what it hides, or it was lighter than the dark round it. (One you stand in or right by keeps it.) */
+const blackThere = (c: Cloud | undefined): number => (!NEAR_WAYS.on || !NEAR_WAYS.band || c === undefined ? 1 : 1 - Math.min(1, farNow.along * 2.5) * Math.max(0, Math.min(1, (c.off - 0.3) / 0.7)));
 /** How much of a cloud is there yet (`Stood.shown`). */
 const thereYet = (c: Cloud | undefined): number => Math.max(0, Math.min(1, c?.stood.shown ?? 1));
 /** How much of a picture's light (and of what it hides) is left where its cloud, nearer now, gives less than when it was looked at. */
@@ -562,7 +564,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const put = (to: Int32Array, v: View, p: Pair): void => {
     const near = clouds.get(p.a.near);
     // (A dark one's light is its dust's own, and goes with it: or one you fly past, by its first small picture, was a flat disc before you.)
-    const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** 2.6 * outOfTheWay(near) : 1;
+    const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** 2.6 * outOfTheWay(near) * blackThere(near) : 1;
     const how: Laid = { light: thinned(p.a, clouds) * body * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near) * outOfTheWay(near) * (v === round ? 1 : passedBy(near)) * paleBy(near), scattered: true, ground: now.ground, big: big ? 1 : 0, full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
     for (const [first, every] of rows) cells += layPair(to, w, h, v === round ? camera : v.members[0].e, p, 0, 256, first, every, how);
   };

@@ -51,7 +51,12 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   } else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit, values);
   else if (visit.onWay === true && visit.shown > 9) {
     // (NEAR WAYS: straight at it, till it is near; and level with the plane of its system's dust, which one is coming into, while a roll is playing out.)
-    if (NEAR_WAYS.dust && Math.abs(Math.log(visit.zoom / visit.shown)) > 0.01) visit.pitch += Math.max(-LEVELS, Math.min(LEVELS, (levelOf(state.systems[visit.system], visit.yaw, visit.pitch) - visit.pitch) * 0.03));
+    if (NEAR_WAYS.dust && Math.abs(Math.log(visit.zoom / visit.shown)) > 0.01 && levelOf(state.systems[visit.system], visit.yaw, visit.pitch, along)) {
+      const [turn, tip] = [along[0] - visit.yaw, along[1] - visit.pitch];
+      const share = Math.min(0.03, LEVELS / Math.max(1e-9, Math.hypot(turn * Math.cos(visit.pitch), tip)));
+      visit.yaw += turn * share;
+      visit.pitch += tip * share;
+    }
   }
   else if (visit.onWay === true) Object.assign(visit, { onWay: false, heading: visit.yaw, lean: visit.pitch });
   else if (state.sb.grab === null) {
@@ -213,7 +218,8 @@ const SETTLES = new WeakMap<Visit, { at: number; own: number; turned: number | u
 export const stillSettling = (visit: Visit): boolean => SETTLES.get(visit)?.late === true;
 
 /** NEAR WAYS: how fast the view comes level in the gulf, at the most (radians a step). */
-const LEVELS = 0.006;
+const LEVELS = 0.009;
+const along: [number, number] = [0, 0];
 /** M1: the most a flight's view turns in a frame (the scale check holds every frame to 10 degrees). */
 const MOST_TURN = (2.4 * Math.PI) / 180;
 /** Turns the camera back toward the way it looked last frame so it has turned at most MOST_TURN; true when it was held. */

@@ -196,7 +196,8 @@ export function drawSystems(f: DrawGas) {
     const light3 = ahead <= 0 ? 0 : lightOfSun((state.rushing ? system.radius : system.radius / state.span) * wideNow, kelvinOf(heatNow)), au3 = (outBy / sunIn(state)) * UNITS.auPerUnit;
     const rays3 = ahead <= 0 ? 0 : raysAt(light3, au3, w);
     if (ahead > 0 && k === visiting) Object.assign(SUN_TOLD, { light: light3, au: au3, rays: rays3 });
-    const veiled = (rays3 * HAZE * outBy) / (focal * 0.55);
+    // (Only one's own has a glow on the plate: the others are points, or all together they are a red mist.)
+    const veiled = (rays3 * HAZE * own * outBy) / (focal * 0.55);
     if (blooming) bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, ahead <= 0 ? wide * offBy : Math.exp(Math.log(wide * offBy) * (1 - ahead) + Math.log(Math.max(1e-9, veiled)) * ahead), system.radius * wideNow * glowBy * discBy, dead ? white : bloomInk(palette, sunColour(heatNow, (system.heat * 7.3) % 1, k)), shineNow * (sun?.state === 'ember' ? 0.7 : 1) * veil * Math.min(1, glow * 1.8) * dimBy * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
     const reachOnScreen = depth > NEAR_PLANE ? (system.reach * sunIn(state) * focal) / depth : Infinity; // (G2: its orbits drawn SUN times as wide: the TRUE width, whatever its gear)
     // SECTION 24, THE WIDTH GROWS AS YOU ZOOM: this system's gear from how near it is: n rolls out from its own arrival framing (its true width filling the view), full width there and nearer,
@@ -335,7 +336,7 @@ export function drawSystems(f: DrawGas) {
       const come = Math.min(1, ahead * 1.6);
       // (White where the plate is full; round that its own colour, whole. Its middle is several cells from the first, and grows with every roll: nothing else in that sky is as bright.)
       const core = Math.min(4.5, 0.6 + rays3 * 0.085), far3 = Math.ceil(core + 1);
-      for (let dy = -far3; dy <= far3; dy += 1) for (let dx = -far3; dx <= far3; dx += 1) { const off = Math.hypot(dx, dy); if (off <= core + 0.9) farCell(farCells, pixels, w, h, gx + dx, gy + dy, mix(farGround, mix(signature, white, off <= core * 0.6 ? 0.85 : 0.3), come * Math.min(1, core + 0.9 - off))); }
+      for (let dy = -far3; dy <= far3; dy += 1) for (let dx = -far3; dx <= far3; dx += 1) { const off = Math.hypot(dx, dy); if (off <= core + 0.9) farCell(farCells, pixels, w, h, gx + dx, gy + dy, mix(farGround, mix(signature, white, off <= core * 0.5 ? 0.85 : 0.2), come * Math.min(1, core + 0.9 - off))); }
       raysOf(rays3 * own, (dx, dy, share) => farCell(farCells, pixels, w, h, gx + dx, gy + dy, mix(farGround, mix(signature, white, 0.35 * share), share * come)));
     }
     if (halo > 0.02) {
