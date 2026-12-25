@@ -11,7 +11,7 @@ import { tileAt, type Law, type Low, type Room, type Run } from './web-zoom';
  */
 type WeaveKernel = Record<'even' | 'rippled' | 'coarse' | 'spans' | 'strip' | 'eased' | 'waves' | 'weighs' | 'told' | 'moved' | 'loose' | 'cut' | 'seated' | 'afresh' | 'joined' | 'joinedstars' | 'glided' | 'sliced' | 'hazed' | 'starred', (...a: number[]) => number>;
 /** `stays`: what lies in it from one sheet to the next: the ripples, and room for the web's flow with the bricks last put there. */
-export type WeaveRoom = Omit<Room, 'run'> & { run: WeaveKernel; stays: { tiles: Map<Float32Array, number>; flow: { at: number; bricks: Int32Array } | null } };
+export type WeaveRoom = Omit<Room, 'run'> & { run: WeaveKernel; stays: { tiles: Map<Float32Array, number>; flow: { at: number; squares: number; bricks: Int32Array } | null } };
 let code: WebAssembly.Module | null = null;
 export function newWeaveRoom(pages = 256): WeaveRoom {
   code ??= new WebAssembly.Module(Uint8Array.from(atob(WEAVE_KERNEL), (c) => c.charCodeAt(0)));
@@ -88,9 +88,10 @@ export function gather(room: WeaveRoom, { law, near, far, gs, middle: mid, wide:
     const { slope } = tileAt(law, k);
     if (!stays.tiles.has(slope)) stays.tiles.set(slope, put(room, slope));
   }
-  if (stays.flow === null) {
-    const squares = near.dim[0] * near.dim[1] * near.dim[2] * 4;
-    stays.flow = { at: take(squares * 4), bricks: new Int32Array(0) };
+  // (The block's own mesh, at the first depth, is smaller than all the others: then a larger room is taken.)
+  const squares = near.dim[0] * near.dim[1] * near.dim[2] * 4;
+  if (stays.flow === null || stays.flow.squares < squares) {
+    stays.flow = { at: take(squares * 4), squares, bricks: new Int32Array(0) };
     floats(room).fill(0, stays.flow.at / 4, stays.flow.at / 4 + squares);
   }
   const flows = stays.flow;
@@ -373,6 +374,9 @@ export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9): Woven {
   const first = take((all + 1) * 4);
   const balls = take(all * 32);
   const out = take((count + 8) * 16);
+  // (Its rows are made up to four: what fills them up is nothing, not what lay there before.)
+  new Uint8Array(room.memory.buffer, out, (count + 8) * 16).fill(0);
+  new Uint8Array(room.memory.buffer, balls, all * 32).fill(0);
   run.seated(parts, where, count, all, reach, first, out, balls);
   const { buffer } = room.memory;
   const made: Woven = { rank: rankOf(number, stands), stands, step, depth, way, number, middle: sheet.middle, wide, blocks: which, begins, kept: keptOf(sheet), count, first: new Int32Array(buffer, first, all + 1).slice(), balls: new Float32Array(buffer, balls, all * 8).slice(), parts: new Uint16Array(buffer, out, ((count + 7) & ~3) * 8).slice(), stars: starsOf(sheet) };
