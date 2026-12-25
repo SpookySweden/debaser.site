@@ -62,7 +62,7 @@ void main() { gl_Position = vec4(0, 0, -9, 1); vec3 r0 = foot(); float cells = c
 /** THREE LIGHTS, as the country has them: a face toward the sun, a plain one, and shade, which is an ink of its own. */
 const crownF = `${HEAD}${VEIL_FOR_CARD}${SHADE_WORDS}${CROWN_SUN}
 in vec3 vR; flat in vec3 vNo; flat in float vWeight; flat in int vKind; flat in float vTone; flat in vec3 vMid; flat in float vWide; in float vUp; in vec3 vBall; flat in int vNo_, vWood; layout(location = 0) out vec4 oC;
-uniform vec3 uSunTo, uUp, uGrass, uWoods[2], uSunInk, uSkyInk, uThere, uRound; uniform float uHigh, uAirWay, uAirs, uCell;
+uniform vec3 uSunTo, uUp, uGrass, uWoods[2], uSunInk, uSkyInk, uThere, uRound; uniform float uHigh, uAirWay, uAirs, uCell, uUnder; /* uUnder: how far the eye is under the crowns */
 uint hash(int a, int b, int c) { uint h = (uint(a) ^ 0x9e3779b9u) * 0x85ebca6bu; h = (h ^ (h >> 13) ^ uint(b)) * 0xc2b2ae35u; h = (h ^ (h >> 16) ^ (uint(c) * 0x27d4eb2fu)) * 0x165667b1u; return h ^ (h >> 15); }
 /* From afar a crown wears the ink of the wood it stands in, so nothing changes its kind on the way down; close by it has its own kind's leaves, the mean of what the grown tree has (near-words.ts, leafF), by the world's own grass. */
 const vec3 LEAFY[4] = vec3[4](vec3(0.935, 0.77, 0.815), vec3(1.18, 0.88, 1.43), vec3(0.51, 0.535, 0.845), vec3(1.09, 0.72, 0.705));
@@ -76,6 +76,8 @@ void main() {
   vec3 day = mix(uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, high)) + min(0.6822, max(0.0, high) * 1.22) * smoothstep(-0.03, 0.06, high) * uSunInk, mix(vec3(0.05, 0.06, 0.09), vec3(1), smoothstep(-0.12, 0.1, high)), uAirs); c *= day;
   float down = dot(vR, uUp) / max(d, 0.01), across = 1.0 - down * down; vec3 veil = oneVeil(uHigh * 0.001, max(0.0, (uHigh + dot(vR, uUp)) * 0.001), d * 0.001);
   c = mix(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, high)), veil), mix(c, ${v3(AIR.ink)} * (0.06 + 0.94 * smoothstep(-0.12, 0.1, high)), ${AIR.most} * (1.0 - exp(-pow(d * 0.001 / uAirWay, ${AIR.bend})))), uAirs);
+  /* UNDER THE CROWNS each row of trees is paler than the one before it, or a wood from within is one dark wall. */
+  c = mix(c, ${v3(AIR.ink)} * 0.82 * (0.06 + 0.94 * smoothstep(-0.12, 0.1, high)), uUnder * 0.34 * smoothstep(100.0, 420.0, d));
   oC = vec4(c * vWeight, vWeight); }`;
 /** The crowns as the sun sees them: the coarse form of each, whole, wherever one stands. */
 const sunV = `${HEAD}${TREE}${CORNER}uniform vec4 uSu, uSv, uSw;
