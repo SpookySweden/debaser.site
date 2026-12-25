@@ -24,7 +24,7 @@ export type FromDead = { name: string; ms: number; square: Square } | { small: U
 export type DeadThread = { postMessage(m: ToDead): void; onmessage: ((e: { data: FromDead }) => void) | null; onerror: ((e: ErrorEvent) => void) | null; terminate(): void };
 const FACES_ = [0, 1, 2, 3, 4, 5].map((f) => nameOf(0, f, 0, 0));
 /** Where each of the six stands among the shares `smallSheet` reads (paper.ts OF_SHARE), and how many those are; and which one an ink of the map's is. */
-const SHARE: readonly number[] = [3, 10, 4, 2, 11, 0], SHARES = 15, OF_INK = deadPaper([0, 1, 2, 3, 4, 5]), shareOf = (ink: number): number => SHARE[OF_INK.indexOf(ink)];
+const SHARE: readonly number[] = [3, 10, 4, 2, 11, 0, 9], SHARES = 15, OF_INK = deadPaper([0, 1, 2, 3, 4, 5, 6]), shareOf = (ink: number): number => SHARE[OF_INK.indexOf(ink)];
 
 /** The helper's own side, without its thread. */
 export class DeadHand {
@@ -114,7 +114,7 @@ export type Own = readonly [number, number, number];
 /** Which of the land's kinds have each of the six inks: the one the squares say (`dead-square.ts` AS), and the one the map's own number stands for, or on the way down each would be turned toward green land's ink (paper.ts `toLine`). */
 const PLACES: readonly (readonly [number, readonly number[]])[] = [
   [DEAD.DUST, [LAND.SOIL]], [DEAD.HIGH, [LAND.GRAVEL, LAND.CRUST]], [DEAD.FLOOD, [LAND.SCREE, LAND.STRAW]],
-  [DEAD.RAY, [LAND.SAND]], [DEAD.FROST, [LAND.ICE, LAND.SNOW]], [DEAD.ROCK, [LAND.ROCK]],
+  [DEAD.RAY, [LAND.SAND]], [DEAD.FROST, [LAND.ICE, LAND.SNOW]], [DEAD.ROCK, [LAND.ROCK]], [DEAD.GORGE, [LAND.HEATH, LAND.NEEDLE]],
 ];
 /** No channel of the world's colour is less than this share of its greatest: the map lets nothing in the light be darker than a certain blue (paper.ts LIGHTS), and a colour with no blue at all was another one on the map than close by. Its hue is kept. */
 const PALEST = 0.3;

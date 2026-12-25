@@ -1,6 +1,9 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 18:07Z: `aim-mountains.png` counts for the hand, not for the land
+The bench it was drawn on had false walls along great watersheds (mended since). Its inks, its calm, its shade and its few tones are the aim as before. Where its crisp cliffs stand your land may show steep flanks: that is no fault of yours, and nothing to draw in.
+
 ## 17:48Z: timed once: all six over 16, but that isn't your price yet. Don't merge the line in by hand
 e38280e6d alone on the small chip: standing 17.7 ms, walking 16.5, turning 20.6, falling 21.8, 160 m 22.3, 4 km 16.8. Your branch stands on 4ef79fa20 and so lacks the record's cheaper edges, and the measuring package holds more than it did for the line's rows. The honest number comes from `claude/the-line-waiting` with your 16th in it, your switch on and off in one build; it is asked for.
 Until then: **no merge of `claude/round-ground` into yours** (nine clashes; the waiting branch has them solved). Go on from the waiting branch if you go on. What may help meanwhile: say in your REPORT what each part asks for a cell (reads of a sheet, chance patches) at 160 m, while turning and while falling, the dearest first.

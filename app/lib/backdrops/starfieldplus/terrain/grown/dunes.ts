@@ -17,6 +17,7 @@
  * Not built: star dunes where two winds meet (there the horned ones sink and the ridges go on); dunes that wander; sand piled up before a mountain.
  * Nothing here draws from a world's own dice, and nothing is there or not there by a last digit: every "whether" is a height going to nothing.
  */
+import { isDry } from '../by-cause';
 import { BELTS, BIOME, BIOME_FOOTPRINT, CLIMATE, beltWind, beltsOf, climateAt, slopeOfOut, type Biome } from '../biome';
 import { DRAA_F, DRAA_TALL, DUNE, DUNE_BEND, DUNE_CLEAR, DUNE_TALL, sandOf } from '../dunes';
 import { isEyed } from '../eye';
@@ -607,7 +608,7 @@ const SPARSE: ReadonlySet<number> = new Set([BIOME.GRASS, BIOME.SAVANNA, BIOME.T
 export function groundUnder(w: World, given: Biome, h: number, sand: number): Biome {
   // (Where the seas shrink a pan is the floor of one that dried, and no other is: grown/seas.ts.)
   // (A desert's pans end where they end: `biome.ts` strews that edge with dots, which beside brown ground are loud.)
-  const was = w.kind === 'desert' && (given === BIOME.SALT || given === BIOME.DUNES) ? (w.seas === undefined && h < 0.06 && CLIMATE[1] < 0.25 ? BIOME.SALT : BIOME.DUNES) : given;
+  const was = isDry(w) && (given === BIOME.SALT || given === BIOME.DUNES) ? (w.seas === undefined && h < 0.06 && CLIMATE[1] < 0.25 ? BIOME.SALT : BIOME.DUNES) : given;
   // (LANDS TOGETHER: where who lives there was asked, loose sand comes first: grass stands beside a dune and not on it.)
   if (w.grown && SPARSE.has(was)) {
     const lies = COVER[0] * smooth(0, COUNTRY, sand);
