@@ -205,12 +205,12 @@ export default function ChatRoom({ chat, channel, role, viewer, talks }: ChatRoo
               )}
               <div className="flex flex-wrap gap-1">
                 {talks ? (
-                  <button type="button" className={PLATE} onClick={() => { setAnswering(line); box.current?.focus(); }} aria-label={`REPLY TO ${line.authorName}: ${line.body.slice(0, 40)}`} {...explain('Answers this line.', 'Your line shows which one it answers.')}>
+                  <button type="button" className={PLATE} onClick={() => { setAnswering(line); box.current?.focus(); }} aria-label={`REPLY TO ${line.authorName}: ${line.body.slice(0, 40)}`} {...explain('Starts your answer to this line.', 'Your line shows which one it answers.')}>
                     [ REPLY ]
                   </button>
                 ) : null}
                 {canEditLine(line, viewer) && editing !== line.id ? (
-                  <button type="button" className={PLATE} onClick={() => { setEditing(line.id); setRewrite(line.body); }} {...explain('Rewrites your line.')}>
+                  <button type="button" className={PLATE} onClick={() => { setEditing(line.id); setRewrite(line.body); }} {...explain('Opens your line to be rewritten.', 'It is marked as changed once you keep it.')}>
                     [ EDIT ]
                   </button>
                 ) : null}

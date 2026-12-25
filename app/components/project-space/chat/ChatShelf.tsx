@@ -51,7 +51,7 @@ function ChannelForm({ initial, submit, onSubmit, onCancel }: { initial: { name:
       </label>
       {error === null ? null : <p className={FAULT} role="alert">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={name.trim() === ''} className={PLATE} {...explain('Keeps this channel.')}>
+        <button type="submit" disabled={name.trim() === ''} className={PLATE} {...explain('Keeps this channel, with its name and what it is for.')}>
           [ {submit} ]
         </button>
         <button type="button" onClick={onCancel} className={PLATE} {...explain('Puts this box away without changing anything.')}>
@@ -76,22 +76,20 @@ export default function ChatShelf({ project, role, viewer, repository }: ChatShe
   const manages = canManage(role, viewer);
   const signedIn = viewer !== null;
 
-  const read = useCallback(async () => {
-    try {
-      const found = await chat.channels(project.id);
-      const counts = await chat.unread(project.id);
-      setChannels(found);
-      setUnread(counts);
-      setError(null);
-    } catch (caught: unknown) {
-      setError(faultWords(caught, 'THE CHAT DID NOT LOAD.'));
-    }
+  const read = useCallback(() => {
+    Promise.all([chat.channels(project.id), chat.unread(project.id)])
+      .then(([found, counts]) => {
+        setChannels(found);
+        setUnread(counts);
+        setError(null);
+      })
+      .catch((caught: unknown) => setError(faultWords(caught, 'THE CHAT DID NOT LOAD.')));
   }, [chat, project.id]);
 
   useEffect(() => {
     if (!signedIn) return;
-    void read();
-    return chat.subscribe(project.id, () => void read());
+    read();
+    return chat.subscribe(project.id, read);
   }, [chat, project.id, read, signedIn]);
 
   useEffect(() => {
