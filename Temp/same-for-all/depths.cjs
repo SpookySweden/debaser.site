@@ -116,7 +116,15 @@ const WAYS = {
   'own view, the same': { pose: null },
   'own view, arrived late': { pose: null, arrived: Number(arg('--late', 20.4)) },
 };
-module.exports = { visitor, WAYS, poseOf, stand };
+/** For a check: [cells that differ, lit cells] in a small picture at `place`, between one who came 60 s ago and draws 30 pictures a second and one who came 20 s ago at 60; both held where a scout stood. `how`: anything `come` takes (`plants`). */
+function depth(place, how = {}) {
+  const all = { place, t: B.moment(2484, 32, 10), minutes: 10, w: 300, h: 162, ...how };
+  const { pose } = visitor({ ...all, arrived: 20 });
+  const [a, b] = [visitor({ ...all, pose, arrived: 60, fps: 30 }), visitor({ ...all, pose, arrived: 20 })];
+  const { cells, lit } = B.differ(a.px, b.px, a.w, a.h);
+  return [cells, lit];
+}
+module.exports = { visitor, WAYS, poseOf, stand, depth };
 
 if (require.main === module) {
   const place = arg('--place', 'galaxy');
