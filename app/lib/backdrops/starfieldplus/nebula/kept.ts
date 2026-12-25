@@ -634,7 +634,7 @@ function tileAt(tiles: readonly Tile[], x: number, y: number, z: number): number
   const b = x * t.ux + y * t.uy + z * t.uz;
   return face + (b < -third ? 0 : b < third ? 3 : 6) + (a < -third ? 0 : a < third ? 1 : 2);
 }
-function nearAt(t: Tile, u: number, v: number): number {
+export function nearAt(t: Tile, u: number, v: number): number {
   const w = t.kw;
   let x = (u / t.w) * (w - 1);
   let y = (v / t.h) * (t.kh - 1);
@@ -647,6 +647,45 @@ function nearAt(t: Tile, u: number, v: number): number {
   const n = t.near;
   const top = n[o] + (n[o + 1] - n[o]) * f;
   return top + (n[o + w] + (n[o + w + 1] - n[o + w]) * f - top) * (y - j);
+}
+/** So many places of a picture are asked how far off its gas is, across; and `WEARS` in steps of so long a way, so many of them. */
+const ASKS = 38;
+const WORN = { step: 0.03, many: 100 } as const;
+const wears = new WeakMap<readonly Tile[], Float64Array>();
+/**
+ * HOW WORN A PICTURE IS once you are so far (`gone`, the cloud's own sizes) from where it was looked at, 0 to 1: that way against how far off its gas is, bit by bit, each by how much of the picture it is. So one made before a wall is old after a step, and one from far off lasts long.
+ * (`size`: that of the cloud in the measure its distances are kept in. Measured, 2026-12-25, `Temp/nebula-near/old.cjs`: a picture is by some 40 in 100 of this number more unlike the truth than where it was made, before its place as beyond it; the two go together by 0.97, the bare way and the error by 0.81, and by 0.83 how much of the gas has been gone by or is half as large again.)
+ */
+export function wornBy(tiles: readonly Tile[], gone: number, size = 1): number {
+  let mine = wears.get(tiles);
+  if (mine === undefined) {
+    const sums = new Float64Array(WORN.many + 1);
+    let all = 0;
+    // (Three depths of one frame, the nearest last: what is behind counts by what comes through. The sky's tiles each by itself. And of a frame made with some to spare, what the screen takes in.)
+    const deep = tiles[0]?.deep === true && tiles[0].plane > 0;
+    for (const f of deep ? [tiles[0]] : tiles) {
+      const step = Math.max(1, Math.round(f.w / (tiles[0].plane > 0 ? ASKS : 5)));
+      const [x0, y0] = tiles[0].plane === DEPTHS_WITHIN ? [Math.round(f.w * 0.15), Math.round(f.h * 0.15)] : [step >> 1, step >> 1];
+      for (let y = y0; y < f.h - (y0 >> 1); y += step) for (let x = x0; x < f.w - (x0 >> 1); x += step) {
+        let left = 1;
+        const o = y * f.w + x;
+        for (let n = deep ? tiles.length - 1 : 0; n >= 0; n -= 1) {
+          const t = deep ? tiles[n] : f;
+          const [ink, hides] = [deep ? t.under[o] : t.over[o], (t.over[o] >>> 24) / 255];
+          const much = left * Math.max(hides, Math.max(ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255) / 255);
+          left *= 1 - hides;
+          if (much <= 0) continue;
+          all += much;
+          const near = nearAt(t, x, y) * size;
+          for (let q = 1; q <= WORN.many; q += 1) sums[q] += much * Math.min(1, q * WORN.step * near);
+        }
+      }
+    }
+    wears.set(tiles, (mine = all > 0 ? sums.map((v) => v / all) : sums.map((_, q) => Math.min(1, q * WORN.step))));
+  }
+  const at = Math.min(WORN.many - 0.001, gone / WORN.step);
+  const n = Math.floor(at);
+  return mine[n] + (mine[n + 1] - mine[n]) * (at - n);
 }
 /** The place of a cell in the kept picture, as `placed` leaves it: which tile (-1: none), and how far across and up it, in dots. */
 let putK = -1;

@@ -26,7 +26,7 @@ import type { Camera } from '../universe';
 import { NIGHT, farNow } from '../faraway';
 import { NEAR_WAYS } from '../near-ways';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
-import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, putSheet, shownAt, TILE_REACH, turnInto, WHICH, within, type From, type Frame, type Laid, type Tile } from './kept';
+import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, putSheet, shownAt, TILE_REACH, turnInto, WHICH, within, wornBy, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
 import { expOf, insideAt, nearAt, OWN, paleAt } from './march';
 import { grainsIn, mixedAir, throughAir, TIMES, warmed, type Air, type Ball } from './air';
@@ -187,7 +187,7 @@ type View = {
   gave: number;
   seenAt: number;
 };
-type Held = { /** How many times the helper had been lost, with all its blocks. */ losses: number; /** THE SKY ROUND YOUR STAR, kept ready while you stand off from its cloud: of the clouds that will be round you there. */ home: View; /** Whether the helper was told to rest. */ quiet: boolean; /** Whether nothing was laid in the last picture (`gone`). */ bare: boolean; /** Till when you count as rolling (seconds). */ rolls: number; /** How far off your star was in the last picture. */ away: number; /** Whether you are coming nearer to it. */ nears: boolean; /** Your star; the few clouds that matter most; and of those the ones you head for. */ goal: { x: number; y: number; z: number } | null; few: readonly Cloud[]; firsts: readonly Cloud[]; sky: object; clouds: Map<string, Cloud>; round: View; at: number; tick: number; pace: number; /** The clouds as they lie on the screen, whose rows are gone over in turn, `row` next; and the camera at the last picture. */ sheet: Int32Array; wide: number; row: number; /** ...in rounds of so many. */ turns: number; was: From; swing: number; /** Flying from star to star, by the last picture; and the clouds a sun may be behind, as they lie on the screen now. */ flies: boolean; /** How many of its four bands still have the big dots of a flight. */ fines: number; dusty: Dusty[]; /** How far off each cloud was a picture ago; those the sky round you has let go, with the farthest off they have been since; and how fast the camera goes (units a second), evened out. */ offs: Map<string, number>; left: Map<string, number>; speed: { x: number; y: number; z: number }; /** By how much of what is left you come nearer to what you go to, and by how much the view turns (radians, about the upright), a second: evened out over a roll or two. */ nearing: number; turns_: number; yaw: number; /** When this roll began (seconds). */ begun: number };
+type Held = { /** What was left of the way the wheel takes you (`Looking.left`), and by how much a turn of it takes you nearer. */ carries: number; stride: number; /** When it was last turned, and how long after the time before. */ turned: number; every: number; /** How many times the helper had been lost, with all its blocks. */ losses: number; /** THE SKY ROUND YOUR STAR, kept ready while you stand off from its cloud: of the clouds that will be round you there. */ home: View; /** Whether the helper was told to rest. */ quiet: boolean; /** Whether nothing was laid in the last picture (`gone`). */ bare: boolean; /** Till when you count as rolling (seconds). */ rolls: number; /** How far off your star was in the last picture. */ away: number; /** Whether you are coming nearer to it. */ nears: boolean; /** Your star; the few clouds that matter most; and of those the ones you head for. */ goal: { x: number; y: number; z: number } | null; few: readonly Cloud[]; firsts: readonly Cloud[]; sky: object; clouds: Map<string, Cloud>; round: View; at: number; tick: number; pace: number; /** The clouds as they lie on the screen, whose rows are gone over in turn, `row` next; and the camera at the last picture. */ sheet: Int32Array; wide: number; row: number; /** ...in rounds of so many. */ turns: number; was: From; swing: number; /** Flying from star to star, by the last picture; and the clouds a sun may be behind, as they lie on the screen now. */ flies: boolean; /** How many of its four bands still have the big dots of a flight. */ fines: number; dusty: Dusty[]; /** How far off each cloud was a picture ago; those the sky round you has let go, with the farthest off they have been since; and how fast the camera goes (units a second), evened out. */ offs: Map<string, number>; left: Map<string, number>; speed: { x: number; y: number; z: number }; /** By how much of what is left you come nearer to what you go to, and by how much the view turns (radians, about the upright), a second: evened out over a roll or two. */ nearing: number; turns_: number; yaw: number; /** When this roll began (seconds). */ begun: number };
 /** A picture that may hide a sun: from where it is seen, how far off its cloud is and how big (the galaxy's units), and the circle on the screen it is in (`r2` its square; endless: all round). `part`: less than 1 while the sky round you takes the same cloud over, so it dims nothing twice. */
 type Dusty = { v: View; part: number; from: From; off: number; size: number; sx: number; sy: number; r2: number };
 
@@ -202,6 +202,8 @@ export type Looking = {
   still: boolean;
   /** The star you are at or on your way to (the galaxy's own places): the wheel takes you to it and back from it. */
   to?: { x: number; y: number; z: number };
+  /** How much nearer to it the wheel is still carrying you: what is left of the way, as a share of what it is now (1: you are there; above 1: off from it). */
+  left?: number;
   /** How far on the night is at the star you are at (`../faraway.ts` `nightOf`; 0: none): the clouds you are not in are dimmer by it, and stand where they are. */
   night?: number;
   /** Nothing of them is seen (from outside the galaxy, `../hearth.ts`): all goes on as it does, but none is laid. */
@@ -343,11 +345,10 @@ const smooth = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 /**
- * A PICTURE HOLDS NEAR WHERE IT WAS MADE, and no farther. Laid from elsewhere its near gas is drawn out, by how much nearer you are to that than it was seen from, till it tears and the sky behind the cloud stands in its holes. So before anything of it is twice as large as it was (`drawn`: from, to; of gas `skin` before the cloud's
- * middle), or it is seen from so far aside (`aside`, a cosine), what stands there is the cloud looked through anew: softer, and whole (`kept.ts` `layAlone`). From within: by how far you have gone from where the sky round you was looked at (its sizes); farther where the gas right about that place is looked at anew anyhow (`open`).
- * (Measured, 2026-12-25, `Temp/nebula-near/worn.cjs`, `air.cjs`: the cloud looked through is a fifth other than the truth, a kept sky after a move of 0.17, an open one after 0.27, and one from before the cloud from its edge on.)
+ * A PICTURE HOLDS NEAR WHERE IT WAS MADE, and no farther. Laid from elsewhere its near gas is drawn out, by how much nearer you are to that than it was seen from, till it tears and the sky behind the cloud stands in its holes. How far that is its own gas says (`kept.ts` `wornBy`): it holds whole till so `worn`, and not at all from so worn on,
+ * or seen from so far aside (`aside`, a cosine); then what stands there is the cloud looked through anew: softer, and whole (`layAlone`). ONE rule for every picture there is: from outside, round you, open or not, and made ahead.
  */
-const HOLDS_TO = { skin: 0.4, drawn: [1.5, 2], aside: [0.82, 0.94], whole: [0.12, 0.24], open: [0.2, 0.34], /** ...and from so many of its sizes off on nothing stands in for it: small and far, any picture will do. */ far: [2.7, 3.4] } as const;
+const HOLDS_TO = { worn: [0.2, 0.42], aside: [0.82, 0.94], /** ...and from so many of its sizes off on nothing stands in for it: small and far, any picture will do. */ far: [2.7, 3.4] } as const;
 /** How much a picture may be trusted from here, 0 to 1 (1 also where there is nothing to put in its place). */
 function trust(shot: Shot, c: Cloud | undefined): number {
   if (c === undefined || !goesIn(c) || c.soft === null || c.come <= 0) return 1;
@@ -355,14 +356,13 @@ function trust(shot: Shot, c: Cloud | undefined): number {
   const H = HOLDS_TO;
   let holds: number;
   if (shot.round) {
-    const gone = held === null ? 0 : Math.hypot(held.was.x - shot.x, held.was.y - shot.y, held.was.z - shot.z) / stood.size;
-    const [from, to] = shot.open === null ? H.whole : H.open;
-    holds = 1 - smooth(from, to, gone);
+    // (An open one has none of the gas right about its place: that is looked at anew, and so it wears the slower by itself.)
+    const gone = held === null ? 0 : Math.hypot(held.was.x - shot.x, held.was.y - shot.y, held.was.z - shot.z);
+    holds = 1 - smooth(H.worn[0], H.worn[1], wornBy(shot.tiles, gone / stood.size, stood.size));
   } else {
     const was = Math.hypot(shot.x, shot.y, shot.z);
-    const drawn = (was - H.skin) / Math.max(0.02, off - H.skin);
     const facing = (shot.x * e.x + shot.y * e.y + shot.z * e.z) / Math.max(1e-6, was * off);
-    holds = (1 - smooth(H.drawn[0], H.drawn[1], drawn)) * smooth(H.aside[0], H.aside[1], facing);
+    holds = (1 - smooth(H.worn[0], H.worn[1], wornBy(shot.tiles, Math.hypot(e.x - shot.x, e.y - shot.y, e.z - shot.z)))) * smooth(H.aside[0], H.aside[1], facing);
     holds += (1 - holds) * smooth(H.far[0], H.far[1], off);
   }
   return 1 - (1 - holds) * c.come;
@@ -371,26 +371,26 @@ function trust(shot: Shot, c: Cloud | undefined): number {
 /**
  * WHAT YOU WILL SEE ON THE WAY IN IS MADE BEFORE YOU ARE THERE. The wheel takes you along one line, and out again, and the view goes slowly round what you go to: so where you will be and which way you will look is known some seconds ahead. For the first moment at which no picture there is holds any more, the next one is made: of what the screen will
  * take in then, sharp, in three depths (`kept.ts` `paintDeep`), so its near walls go by as you move from it to the one after. From one into the next, and so back again (`standNow`).
- * One holds as far as `holds` (from, to) from where it was made (`early`: so much less far before you have come there, in it; `last`: so much farther while there is nothing at all to put in its place; the next is wanted from so much of that on: `wants`), and as long as you look its way (`looks`: radians; `stands`: one made for one who stays, which is `stays` times as wide as the screen and the others `spare`); it comes up in `comes` seconds, if you are there before it is; and once you stand still and
- * the sky round you is there, and good, that takes over in `settles`. `begins`: so near the middle (made from before the cloud one holds the farther, the farther off that was); `soon`: no more seconds ahead than that; `dots`: so many of the screen's cells a dot has, at the least and at the most, by the time there is; `cost`: seconds a dot takes, till one is timed; `old`: ticks, and it is no good; `keeps`: so many.
+ * One holds till it is so worn (`holds`: from, to; `kept.ts` `wornBy`), and is made for so far on in the while it is wanted (`mid`; `last`: so much farther while there is nothing at all to put in its place; the next is wanted from so worn on: `wants`), and as long as you look its way (`looks`: radians; `stands`: one made for one who stays, which is `stays` times as wide as the screen and the others `spare`); it comes up in `comes` seconds, if you are there before it is; and once you stand still and
+ * the sky round you is there, and good, that takes over in `settles`. `begins`: so near the middle (made from before the cloud one holds the farther, the farther off that was); `stops`: so many of the places the wheel leaves you at, one made in `quick` seconds, `waits` seconds from one to the next; `soon`: no more seconds ahead than that; `dots`: so many of the screen's cells a dot has, at the least and at the most, by the time there is; `cost`: seconds a dot takes, till one is timed; `old`: ticks, and it is no good; `keeps`: so many.
  * (Measured, 2026-12-25, `Temp/nebula-near/stage.cjs`: where it is made 3 in 100 other than the truth, a tenth on 7 to 13; looked through softly, as it was till then, 20 to 60, and a blur.)
  */
-const STAGES = { turns: 0.7, turned: 0.5, shows: 0.3, holds: [0.28, 0.42], wants: 0.7, last: 1.7, early: 1.8, looks: [0.16, 0.27], stands: [0.3, 0.42], spare: 1.42, stays: 1.65, comes: 0.1, settles: 1.2, begins: 3.2, soon: 6, dots: [0.19, 0.38], cost: 3.2e-5, old: 10, keeps: 7 } as const;
-/** So much farther one holds the farther off the middle it was made; and deep in a cloud less far: a wall gone by, and all looks other than it did. */
-const holdsBy = (off: number): number => Math.max(0.6 + 0.4 * smooth(0.35, 0.8, off), (off - 0.35) * 1.25);
-/** How far one is off a place (the cloud's own sizes), as it counts; and how much it holds for one there who looks that way. */
-function offFrom(s: Stage, x: number, y: number, z: number): number {
-  // (Not come to yet, it has nothing of the gas between you and its own place, and does not reach to the sides of the screen: so it counts for much farther off than one gone by.)
-  const still = (s.x - x) * s.fx + (s.y - y) * s.fy + (s.z - z) * s.fz;
-  return Math.hypot(x - s.x, y - s.y, z - s.z) * (1 + STAGES.early * (1 - 0.55 * smooth(0.95, 1.35, s.off)) * smooth(-0.02, 0.05, still)) / holdsBy(s.off);
+const STAGES = { turns: 0.7, turned: 0.5, shows: 0.3, holds: [0.35, 0.6], wants: 0.2, last: 1.7, mid: 0.6, stops: 3, quick: 0.7, waits: 1.5, looks: [0.16, 0.27], stands: [0.3, 0.42], spare: 1.42, stays: 1.65, comes: 0.1, settles: 1.2, begins: 3.2, soon: 6, dots: [0.19, 0.38], cost: 3.2e-5, old: 10, keeps: 7 } as const;
+/** How far one not made yet will hold, each way, from what those so far off the middle did (`old.cjs`): the nearer the gas, the less far. */
+const willHold = (off: number): number => Math.max(0.07, (off - 0.5) * 0.25);
+/** How worn one is for somebody there; and how much it holds for one there who looks that way. */
+const wornAt = (s: Stage, x: number, y: number, z: number): number => wornBy(s.tiles, Math.hypot(x - s.x, y - s.y, z - s.z));
+/** Whether it is good there still, or another is wanted. */
+function isGood(s: Stage, x: number, y: number, z: number, fx: number, fy: number, fz: number): boolean {
+  return wornAt(s, x, y, z) < STAGES.wants && Math.acos(Math.max(-1, Math.min(1, s.fx * fx + s.fy * fy + s.fz * fz))) < s.looks[0];
 }
 function share(s: Stage, x: number, y: number, z: number, fx: number, fy: number, fz: number, by = 1): number {
   const aside = Math.acos(Math.max(-1, Math.min(1, s.fx * fx + s.fy * fy + s.fz * fz)));
-  return (1 - smooth(STAGES.holds[0], STAGES.holds[1], offFrom(s, x, y, z) / by)) * (1 - smooth(s.looks[0], s.looks[1], aside / by));
+  return (1 - smooth(STAGES.holds[0], STAGES.holds[1], wornAt(s, x, y, z) / by)) * (1 - smooth(s.looks[0], s.looks[1], aside / by));
 }
 const heldBy = (s: Stage | undefined, { e, come }: Cloud, now: Now): number => (!s || !s.word.startsWith(now.inks) ? 0 : s.come * share(s, e.x, e.y, e.z, e.fx, e.fy, e.fz, 1 + (STAGES.last - 1) * (1 - come)));
 /** How far off a stage is from you, looking its way (Infinity: it does not hold here). */
-const stageOff = (s: Stage, c: Cloud, now: Now): number => (heldBy(s, c, now) <= 0 ? Infinity : offFrom(s, c.e.x, c.e.y, c.e.z) + 0.6 * Math.acos(Math.max(-1, Math.min(1, s.fx * c.e.fx + s.fy * c.e.fy + s.fz * c.e.fz))));
+const stageOff = (s: Stage, c: Cloud, now: Now): number => (heldBy(s, c, now) <= 0 ? Infinity : wornAt(s, c.e.x, c.e.y, c.e.z) + 0.6 * Math.acos(Math.max(-1, Math.min(1, s.fx * c.e.fx + s.fy * c.e.fy + s.fz * c.e.fz))));
 /** The one that stands, the one taking its place, and how far that has. */
 function stagesNear(c: Cloud, now: Now): [Stage, Stage | null, number] | null {
   const { on, to, much } = c.stands;
@@ -543,7 +543,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   // (On its way: nothing yet, and never the old clouds for a moment.)
   if (thread === null) return true;
   if (held === null || held.sky !== sky) {
-    held = { losses: thread.losses(), sky, clouds: new Map(), home: newView(how.now), round: newView(how.now), at: how.now, tick: Number.NaN, pace: 0, sheet: new Int32Array(0), wide: 0, row: 3, turns: 4, was: { ...camera }, swing: 0, flies: false, quiet: false, bare: false, rolls: 0, away: 0, nears: false, goal: null, few: [], firsts: [], fines: 0, dusty: [], offs: new Map(), left: new Map(), speed: { x: 0, y: 0, z: 0 }, nearing: 0, turns_: 0, yaw: Number.NaN, begun: -99 };
+    held = { carries: 1, stride: 0.78, turned: -99, every: 99, losses: thread.losses(), sky, clouds: new Map(), home: newView(how.now), round: newView(how.now), at: how.now, tick: Number.NaN, pace: 0, sheet: new Int32Array(0), wide: 0, row: 3, turns: 4, was: { ...camera }, swing: 0, flies: false, quiet: false, bare: false, rolls: 0, away: 0, nears: false, goal: null, few: [], firsts: [], fines: 0, dusty: [], offs: new Map(), left: new Map(), speed: { x: 0, y: 0, z: 0 }, nearing: 0, turns_: 0, yaw: Number.NaN, begun: -99 };
     restTill = 0;
     // (What was asked with patience of the sky before keeps this one's first pictures waiting.)
     thread.drop();
@@ -707,6 +707,10 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     if (how.now - held.rolls > 3) held.begun = how.now;
   }
   if (rolls) held.rolls = how.now + AFTER;
+  // (By how much one turn of the wheel takes you nearer: what is left of the way leaps by it.)
+  const still_ = how.left ?? 1;
+  if (Math.abs(Math.log(still_ / held.carries)) > 0.08) Object.assign(held, { stride: Math.max(0.5, Math.min(2, still_ / held.carries)), every: how.now - held.turned, turned: how.now });
+  held.carries = still_;
   held.goal = how.to ?? null;
   const quiet = rolling(now);
   if (held.quiet !== quiet) thread.hush((held.quiet = quiet));
@@ -1052,9 +1056,11 @@ const withIt = (c: Cloud, clouds: readonly Cloud[]): Cloud[] => [...clouds.filte
 function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helper, now: Now): boolean {
   if (c === undefined || c.staging || thread.looks() >= ASKED || held === null || c.settled > 0) return false;
   // (You stand still, and the sky round you is being made: that is the one for one who stays.)
-  if (!rolling(now) && now.now - held.rolls > 1.5 && c.stages.some((s) => heldBy(s, c, now) > 0.5)) return false;
+  if (!rolling(now) && now.now - held.rolls > 1.5 && c.stages.some((s) => s.word.startsWith(now.inks) && isGood(s, c.e.x, c.e.y, c.e.z, c.e.fx, c.e.fy, c.e.fz))) return false;
   const path = pathOf(c);
   if (path === null) return false;
+  const held_ = held;
+  const { turns_ } = held;
   const { camera } = now;
   const [across, up] = [Math.tan(now.wide), Math.tan(now.high)];
   const { e } = c;
@@ -1062,23 +1068,43 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
   const word = `${now.inks} ${all.map(({ stood }) => `${stood.name} ${stood.made} ${stood.on.map(Number).join('')}`).join('|')}`;
   const look_ = { x: e.fx, y: e.fy, z: e.fz };
   const good = c.stages.filter((s): s is Stage => !!s && s.word === word && (!c.stood.changes || Math.abs(s.tick - now.tick) <= STAGES.old));
-  const holds = (p: Ahead): boolean => { const f = turned(look_, p.by); return good.some((s) => share(s, p.x, p.y, p.z, f.x, f.y, f.z, STAGES.wants) > 0.9); };
+  const holds = (p: Ahead): boolean => { const f = turned(look_, p.by); return good.some((s) => isGood(s, p.x, p.y, p.z, f.x, f.y, f.z)); };
   const [least, most] = STAGES.dots;
   const cells = 2 * across * camera.focal * STAGES.spare;
   const timeOf = (share_: number): number => (share_ * cells) ** 2 * (up / across) * stageCost;
   // (The first moment nothing holds; and how long one made for then will do.)
   let first = timeOf(least) * now.less.dots ** 2;
   while (first < STAGES.soon && holds(path(first))) first += 0.1;
-  const from = path(first);
+  /**
+   * WHERE THE WHEEL LEAVES YOU is known as it turns, and by how much a turn of it takes you nearer: there you stand and look, and so at the next. So those come before any place in between: a quick one for where you will stand now, and while you look about, the next. Only not when it turns so quickly that a picture made for a stop would come after you had gone on.
+   */
+  const g = goalIn(c);
+  const stop = (n: number): Ahead | null => {
+    if (g === null) return null;
+    const by = turns_ * STAGES.waits * n;
+    const [cos, sin, left] = [Math.cos(by), Math.sin(by), (now.left ?? 1) * held_.stride ** n];
+    const [x, y, z] = [e.x - g.x, e.y - g.y, e.z - g.z];
+    return { x: g.x + (x * cos + z * sin) * left, y: g.y + y * left, z: g.z + (z * cos - x * sin) * left, by };
+  };
+  const slow = g !== null && Math.max(held_.every, now.now - held_.turned) > STAGES.quick;
+  let stops: Ahead | null = null;
+  let nth = 0;
+  if (slow) for (; nth < STAGES.stops && stops === null; nth += 1) {
+    const p = stop(nth);
+    if (p !== null && Math.hypot(p.x, p.y, p.z) < STAGES.begins && !holds(p)) stops = p;
+  }
+  if (slow && stops === null) return false;
+  if (stops !== null) first = 0;
+  const from = stops ?? path(first);
   if (first >= STAGES.soon || Math.hypot(from.x, from.y, from.z) > STAGES.begins) return false;
   let long = 0.1;
-  const near = (p: Ahead): number => Math.max(Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z) / (STAGES.holds[0] * 1.3 * holdsBy(Math.hypot(from.x, from.y, from.z))), Math.abs(p.by - from.by) / (STAGES.looks[0] * 1.6));
+  const near = (p: Ahead): number => Math.max(Math.hypot(p.x - from.x, p.y - from.y, p.z - from.z) / (2 * willHold(Math.hypot(from.x, from.y, from.z))), Math.abs(p.by - from.by) / (STAGES.looks[0] * 1.6));
   while (long < 4 && near(path(first + long)) < 1) long += 0.1;
-  const share_ = Math.max(least, Math.min(most, Math.sqrt((0.45 * Math.max(long, first)) / timeOf(1))));
+  const share_ = Math.max(least, Math.min(most, Math.sqrt((stops === null ? 0.45 * Math.max(long, first) : STAGES.quick * (nth > 1 ? 1.5 : 1)) / timeOf(1))));
   const dots = Math.max(24, Math.round(cells * share_ * now.less.dots * (c.stood.making.kind === 'dark' ? 0.55 : 1)));
   const takes = dots * dots * (up / across) * stageCost;
-  // (Made for a little after it begins to be wanted, so it holds the longest: one you have gone by holds farther than one you have not come to. On your way out you look back at where you were, and it is the other way round.)
-  const at = path(Math.max(first, takes) + (held.nearing < 0 ? 0.75 : 0.08) * long);
+  // (Made for the middle of the while it is wanted: it holds as far before its place as beyond it.)
+  const at = stops ?? path(Math.max(first, takes) + STAGES.mid * long);
   const stays = Math.abs(held.nearing) < 0.15;
   const wide = stays ? STAGES.stays / STAGES.spare : 1;
   const [tick, asked] = [Math.round(now.tick), now.now];
@@ -1106,7 +1132,7 @@ function stagesWanted(c: Cloud, now: Now): number {
   for (let till = 0; till < STAGES.soon; till += 0.25) {
     const p = path(till);
     const f = turned({ x: e.fx, y: e.fy, z: e.fz }, p.by);
-    if (Math.hypot(p.x, p.y, p.z) < STAGES.begins && !c.stages.some((s) => s.word.startsWith(now.inks) && share(s, p.x, p.y, p.z, f.x, f.y, f.z, STAGES.wants) > 0.9)) return till;
+    if (Math.hypot(p.x, p.y, p.z) < STAGES.begins && !c.stages.some((s) => s.word.startsWith(now.inks) && isGood(s, p.x, p.y, p.z, f.x, f.y, f.z))) return till;
   }
   return Infinity;
 }
