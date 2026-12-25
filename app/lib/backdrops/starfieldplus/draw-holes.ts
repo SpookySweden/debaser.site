@@ -6,6 +6,7 @@ import { HEART_LEAST, HEART_MOST, HEART_REACH } from './heart';
 import { grand } from './grand';
 import { darkOf } from './hole-far';
 import { MOST_HOLES, NEAR_PLANE, project } from './universe';
+import { ARMS } from './arms';
 import { HOLE } from './powers';
 import { type DrawBehind, holeAway, holeLight } from './draw-behind';
 import {
@@ -154,13 +155,15 @@ export function listHoles(f: DrawBehind) {
       }
     };
     let plain = 0;
+    // (GALAXY ARMS: among the arms a small hole is as small as it is: it bends nothing till one comes to it, and grows as the galaxy round one goes over into its own suns.)
+    const near = ARMS.on ? 1 - f.hearth : 1;
     const loose = grandly(state) && wave < 1;
     for (let k = 0; k < state.holes.length; k += 1) {
       const hole = state.holes[k];
-      if (hole.giant === true) continue;
+      if (hole.giant === true || near <= 0) continue;
       if (plain >= holesShown) break;
       plain += 1;
-      bend(hole.x, hole.y, hole.z, hole.r / holeAway(hole, camera), true, loose ? k : -1);
+      bend(hole.x, hole.y, hole.z, (near * hole.r) / holeAway(hole, camera), true, loose ? k : -1);
     }
     for (const b of state.sb.free) {
       if (b.kind !== HOLE || values.showing === true) continue;
