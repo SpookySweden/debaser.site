@@ -82,13 +82,13 @@ export function smallSheet(faces: readonly Face[]): Uint16Array {
     const sea = new Uint8Array(N), lx = new Float64Array(N), ly = new Float64Array(N); for (let k = 0; k < N; k += 1) sea[k] = leadOf(shares, k * KINDS) === NUMBER.SEA ? 1 : 0;
     // How it leans, read broad, in metres to a metre along the ball: the card's own sums for a square's sheet (paper.ts, `sheetF`).
     for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) {
-      const k = y * SIDE + x; let w9 = 0, da = 0, db = 0, near = 99;
+      const k = y * SIDE + x; let w9 = 0, da = 0, db = 0, near = 9801;
       for (let b = -4; b <= 4; b += 1) for (let a = -4; a <= 4; a += 1) {
-        const u = Math.min(SIDE - 1, Math.max(0, x + a)), v = Math.min(SIDE - 1, Math.max(0, y + b)), c = v * SIDE + u; if (sea[c] !== sea[k]) near = Math.min(near, Math.hypot(a, b)); if (Math.abs(a) > 3 || Math.abs(b) > 3) continue;
-        const z = Math.max(0, h[c]), w = Math.exp(-(a * a + b * b) / (2 * BROAD * BROAD)); w9 += w; da += w * z * a; db += w * z * b;
+        const u = Math.min(SIDE - 1, Math.max(0, x + a)), v = Math.min(SIDE - 1, Math.max(0, y + b)), c = v * SIDE + u; if (sea[c] !== sea[k]) { const d2 = a * a + b * b; if (d2 < near) near = d2; } if (Math.abs(a) > 3 || Math.abs(b) > 3) continue;
+        const z = h[c] > 0 ? h[c] : 0, w = ROUND[(b + 3) * 7 + a + 3]; w9 += w; da += w * z * a; db += w * z * b;
       }
       const s = w9 * BROAD * BROAD * step, A = ((x - EDGE) / CORE) * 2 - 1, B = ((y - EDGE) / CORE) * 2 - 1, m = 1 + A * A + B * B, la = Math.sqrt(1 + B * B) / m, lean = (-A * B) / (m * m) / la, lb = Math.sqrt(Math.max(1e-6, (1 + A * A) / (m * m) - lean * lean));
-      lx[k] = da / s / la; ly[k] = (db / s - lx[k] * lean) / lb; coast[f * N + k] = sea[k] === 1 ? near - 0.5 : 0;
+      lx[k] = da / s / la; ly[k] = (db / s - lx[k] * lean) / lb; coast[f * N + k] = sea[k] === 1 ? Math.sqrt(near) - 0.5 : 0;
     }
     // A sample of the first size covers two steps of level 0 each way: the one in its middle whole, those on its rim shared with what lies beside.
     for (let j = 0; j < first; j += 1) for (let i = 0; i < first; i += 1) {
@@ -121,8 +121,8 @@ function offOf(coast: Float64Array, face: number, i: number, j: number, w: numbe
   const all: number[] = []; for (let b = 0; b <= w; b += 1) for (let a = 0; a <= w; a += 1) { const c = coast[face + (EDGE + j * w + b) * SIDE + EDGE + i * w + a]; if (c > 0) all.push(c); }
   return all.length === 0 ? 0 : all.sort((p, q) => p - q)[all.length >> 1];
 }
-/** How broad a slope is read, in samples (`paper.ts` BROAD). */
-const BROAD = 1.7;
+/** How broad a slope is read, in samples (`paper.ts` BROAD), and how much each sample round one counts. */
+const BROAD = 1.7, ROUND = Float64Array.from({ length: 49 }, (_, k) => { const a = (k % 7) - 3, b = Math.floor(k / 7) - 3; return Math.exp(-(a * a + b * b) / (2 * BROAD * BROAD)); });
 
 /* ---- The drawing. */
 /** An eye before the ball, all in the land's own frame: where it is (radii from the middle), its three ways, how wide a cell is (at one ahead), the cell that lies straight ahead, and the sun's way. */
