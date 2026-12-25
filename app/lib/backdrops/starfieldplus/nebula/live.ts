@@ -24,6 +24,7 @@
 import type { Eye } from '../../seeing/layers';
 import type { Camera } from '../universe';
 import { NIGHT, farNow } from '../faraway';
+import { bandNow } from '../sky-band';
 import { NEAR_WAYS } from '../near-ways';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
 import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, putSheet, shownAt, TILE_REACH, turnInto, WHICH, within, type From, type Frame, type Laid, type Tile } from './kept';
@@ -480,9 +481,9 @@ const metNear = (c: Cloud): number => ((c.stood.making.kind === 'dark' ? MET.dar
  * NEAR WAYS: in the gulf before a sun a far dark cloud gives way to the galaxy's band, which is dimmed by all the galaxy's dust, this cloud's too: seen from there it is one of the band's black threads,
  * not a patch of its own before it. (One you stand by or in stays.)
  */
-const outOfTheWay = (c: Cloud | undefined): number => (!NEAR_WAYS.on || !NEAR_WAYS.band || c === undefined || c.stood.making.kind !== 'dark' ? 1 : 1 - Math.min(1, farNow.along * 2.5) * Math.max(0, Math.min(1, c.off - 1.5)) * (1 - metNear(c)));
+const outOfTheWay = (c: Cloud | undefined): number => (!NEAR_WAYS.on || !NEAR_WAYS.band || c === undefined || c.stood.making.kind !== 'dark' ? 1 : 1 - Math.max(bandNow.seam, Math.min(1, farNow.along * 2.5)) * Math.max(0, Math.min(1, c.off - 1.5)) * (1 - metNear(c)));
 /** ...and in that gulf none of them has a light of its own: it is seen by what it hides, or it was lighter than the dark round it. (One you stand in or right by keeps it.) */
-const blackThere = (c: Cloud | undefined): number => (!NEAR_WAYS.on || !NEAR_WAYS.band || c === undefined ? 1 : 1 - Math.min(1, farNow.along * 2.5) * Math.max(0, Math.min(1, (c.off - 0.3) / 0.7)) * (1 - metNear(c)));
+const blackThere = (c: Cloud | undefined): number => (!NEAR_WAYS.on || !NEAR_WAYS.band || c === undefined ? 1 : 1 - Math.max(bandNow.seam, Math.min(1, farNow.along * 2.5)) * Math.max(0, Math.min(1, (c.off - 0.3) / 0.7)) * (1 - metNear(c)));
 /** ...and what stands in for a cloud's kept picture (looked through anew, or made ahead) gives way as that does: how much of its light is left. */
 const litThere = (c: Cloud): number => (c.stood.making.kind === 'dark' ? outOfTheWay(c) * blackThere(c) : 1);
 /** (So faint is the light of a birth cloud's own dark body, of 255: a brown patch before the galaxy's band.) */
