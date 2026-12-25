@@ -48,3 +48,27 @@ Points 1 to 5 and 7 stand coded on the bench (`claude/think-near-ways-1225`, `ne
 9. **Last, the cost of the young one** (22.7 against 18.3 by your own report): only after 1 to 7, for they change it. What the grains cost in your files is not known: measure it.
 
 Proof for all: the same rides, `bash Temp/NEAR-WAYS/lane-page.sh <out folder> <young, middle, old> <ms between rolls> <rolls between stills> <name>` on the bench branch, which takes your branch, builds it and rolls in and out; look at every still beside the bench's.
+
+## 16:35Z: the second round judged by ten rides of the built page (49dddc06a; ridden: 3cd0d2dba, the same but for a name), seven of them with true worlds on it
+**A great step: this is the sky that was meant.** Eight of ten rides came to a world, down and out again (one stayed at its sun, where the pointer was; one was carried off); no page errors. Of the nine points:
+
+| Point | |
+|---|---|
+| 1 the seam | **done:** no black roll any more. The emptiest stretch left is the middle galaxy's, rolls 15 to 36 |
+| 2 dust from inside, the brown mist | **done:** grains, black between them; the old mist under the band is gone in all three rides of the old galaxy. Its heart is another matter (5 below) |
+| 3 the heart | **done,** and the best thing in it |
+| 4 the band | **half:** thin, black over and under, there all the way in; but still a wall of points (3 below) |
+| 5 the second line | not seen again |
+| 6 the sun shrinks first | **done** |
+| 7 night | **over the ground done; on the way in not** (2 below) |
+| 8 carried off; a sun without light | never at a dark sun's end again; **still carried off** (1 below) |
+| 9 the young one's cost | open, 19.2 by your report |
+
+**Still to do, in this order:**
+1. **A hand that stops for a second to look is carried off to the galaxy's middle.** In four of thirteen rides, all four at 0.7 s a roll, one of them five times over. Found with a probe: `road.ts` `roadIn` chooses anew when the last roll is more than `ROAD.hold` (1000 ms) ago, though the pointer has not moved. The sun one follows need not stand under the pointer (it was 21 cells off: picked by `land`, which reaches 40), so `keepsSun` says no, `sunUnder` finds none, and `spotUnder` sends it to (0, 0, 0). The cure: on the way to a sun a pointer that has not moved since the last choice means what it meant then, however long ago. Only a pointer that moved chooses. Claim 17 tries it with the pointer on the sun; try it 20 cells beside it, with 1.5 s between two rolls.
+2. **Night on the way in.** Half way a world is a bright point; two or three rolls later it is a black ball, then lit, then black again (four of the eight that came to one, between some 12 and 2 of its radii: middle, roll 51 bright, 54 black, 60 day, 63 to 66 night, 69 day). The mend holds close over the ground only. Coming nearer one should come to its day side and stay on it.
+3. **The band is a wall because all its points are equally bright** (middle, half way; `docs/lanes/true-worlds/stills/middle.png`, second row). A real one is a few bright suns, many faint ones, and the most too faint to be told apart: a soft glow. Let the light of a point be dealt so; the faintest go into the even light. And upright dark columns run through its whole height, every 200 cells or so of that still: likely the few steps round the sky its dust is asked at (not proved). The bench has the columns too.
+4. **A cloud before the bright heart is a black patch with black crumbs round it** (roll 39 of your own `2-page-middle-in.png`; ours, rolls 104 to 112). By the code: a cell with `VEIL` is let out by `layFaint` altogether, and thin gas gets that mark in a dither, in the cloud's big cells. Over single points that is right; over smooth light it makes holes. Let the smooth light lose the share the gas takes (kept with the sheet, a number a tile), and the mark hold for points alone.
+5. **An old galaxy's heart seen from beside a world is a smooth olive glow over a third of the sky** (the slow old ride, rolls 60 to 69): it reads as the mist it is not, and it turns green toward its middle. Less of it as even light, falling off sooner; more of it as suns.
+6. **The disc seen flat from the side is a smooth pale plate** with no lanes and no grain, at the roll before one is in it and the roll after one is out (middle, out 28; young, in 42 and out 33). The grains should come before it is so large.
+7. Then the cost of the young one.

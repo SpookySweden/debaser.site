@@ -66,7 +66,10 @@ const CLAIMS = {
   },
   async TIME(of) { const list = squares(of), buf = new Uint8Array(136 * 136 * 4), f = of('calm-kinds').calmKinds, t = []; for (let r = 0; r < 12; r += 1) for (const S of list) { const a = performance.now(); f(S, buf); if (r > 1) t.push(performance.now() - a); } t.sort((a, b) => a - b); return `${t[t.length >> 1].toFixed(2)} ms a square in the middle, ${t[(t.length * 0.95) | 0].toFixed(2)} one in twenty`; },
 };
+/** (In a clean copy the lists of squares aren't there yet: check-calm-meadow.cjs makes them, and the land under them.) */
+const land = () => { if (!['fall-squares.json', 'calm-squares.json'].every((f) => fs.existsSync(path.join(__dirname, 'round-ground/out', f)))) require('node:child_process').execFileSync(process.execPath, [path.join(__dirname, 'check-calm-meadow.cjs'), '--land'], { stdio: 'ignore' }); };
 if (require.main === module) (async () => {
+  land(); { const names = ['calm-squares.json', 'fall-squares.json'].flatMap((f) => JSON.parse(fs.readFileSync(path.join(W.OUT, f)))).filter((n) => /^[78]\//.test(n)); await W.many([...new Set(names)]); }
   let bad = 0; if (process.argv.includes('--plants')) { squares(load()); for (const p of PLANTS) { let said = null; try { said = await CLAIMS[p.red](load(p.at)); } catch (e) { console.log(`caught   ${p.red}  ${p.what}: ${e.message}`); if (/ERROR|there once/.test(e.message)) bad += 1; continue; } console.log(`NOT CAUGHT  ${p.red}  ${p.what}: ${said}`); bad += 1; } }
   else for (const n of Object.keys(CLAIMS)) try { console.log(`holds    ${n}  ${await CLAIMS[n](load())}`); } catch (e) { console.log(`FAILS    ${n}  ${e.message}`); bad += 1; }
   await browser?.close(); W.rest(); if (bad) process.exitCode = 1;
