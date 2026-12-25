@@ -2,7 +2,7 @@
 // of it is water, how much sun. node -r ./Temp/one-land/pw.cjs Temp/one-land/passes.cjs [--n 18] [--name fall]   into Temp/one-land/out/<name>/
 const fs = require('node:fs'), path = require('node:path'), zlib = require('node:zlib'), W = require('../round-ground/world.cjs'), F = require('../round-ground/fall.cjs'), { need } = require('../round-ground/need.cjs'), { stage } = require('../round-ground/stage.cjs'), { hour, behind } = require('../round-ground/hour.cjs'), { png } = require('../world-ladder/lib.cjs');
 const args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; }, N = +opt('n', 18), NAME = opt('name', 'fall'), DIR = path.join(__dirname, 'out', NAME);
-const LAST = "${counts ? 'oC = vec4(1.0 / 255.0, 0, 0, 1);' : ''}", put = (t) => [['words.ts', LAST, t]];
+const LAST = "${counts ? 'oC = vec4(1.0 / 255.0, 0, 0, 1);' : ''}", put = (t) => [[path.join('round', 'words.ts'), LAST, t]];
 const PASSES = {
   shown: null,
   far: put('{ float e = clamp(log2(length(vR) / 0.25) / 28.0, 0.0, 1.0) * 16777215.0, r = floor(e / 65536.0), g_ = floor((e - r * 65536.0) / 256.0); oC = vec4(r / 255.0, g_ / 255.0, floor(e - r * 65536.0 - g_ * 256.0) / 255.0, 1); }'),
