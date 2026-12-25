@@ -10,7 +10,8 @@ Two people at one moment see one resting map, to the last cell, a second after e
 3. **Down by a world's ground most of it is not the same for all.** The time of day goes slowly there from each one's own landing on (97,000 cells), and at 30 pictures a second the clouds differ in 11,758 (before: 11,796). At a sun with its worlds 13 to
    237 cells are left, the glow behind what moves; at 144 pictures a second there and by the ground it is a little MORE than before (74 to 237, 645 to 945).
 4. **In a galaxy the view turns by itself** from when one came, so two people left alone look different ways. What they look at is the same (0 cells, looking the same way).
-5. **In the shortest cycle, ten minutes, a picture can cost more than you allowed:** 0.36 ms at 20:00 (0.06 at 32:00). In the hour's cycle it costs 0.04 to 0.25 ms less.
+5. **Older checks changed, and why.** Glow, hearth, hearth-ways and the galaxy's map hold pictures to old commits: what changed is switched off or left out there. Two bounds are wider: the threads' step onto a new grid (0.5 to 0.6 of their cells, `cyclical-spread`)
+   and the light round a new hole (26 to 28 cells, `map-grows`: two specks of dust behind it). `no-hitch` asked for a set of threads at picture 17; now it asks for the set's own moment.
 6. **At 44:52.7 of universe 2484 a black hole stops feeding in one picture** (some 900 cells). It has no fade to lengthen; it belongs with the new holes. Not mended.
 7. With motion off the one still picture has the threads standing, not on their way (not measured).
 8. Not looked at: a real browser, `npm run verify`, the fleet, PARALLEL's panes, other DETAILs than HIGH, WEIGHT, GASES and HEAT.
@@ -29,6 +30,9 @@ In a galaxy, one switch (`starfieldplus/same-for-all.ts`): the twinkle, the shoo
 
 **Whoever has just come** sees this moment's threads at once; the ones before are made in the first half second, and a glide of a quarter second brings him to where everybody is. No work is heaped into one picture: the first costs what it did (about 0.28 s).
 
+**What it costs** (the processor's own time a picture, mean of 700, `cost.cjs`; a busy machine, so a tenth either way is noise): the hour's cycle 7.39 before and 7.26 now at 20:00, 10.73 and 10.70 at 32:00; the ten minutes' cycle 8.57 and 8.64, 9.36 and 9.46.
+In a galaxy -0.04 ms, at a sun +0.11, by the ground -0.06.
+
 ## Beside it
 - **The step at 44:50:** all the threads of one ink fell a whole tone in one picture, at 44:43 (5,630 cells, now under 881), and with every new set each speck changed its tone at once. Both go over by little now. For that short while a thread's ink lies
   between two of today's: the one place where a still picture is not strictly one that today's map could show.
@@ -46,3 +50,8 @@ planted fault is seen red. At 600 x 323, on commit 335273674, before the last sm
 | 60 min | 20:00 | - | 0 of 25,352 | 0 of 25,352 | 0 of 25,352 | 0 of 25,352 | 0 of 25,352 | 0 of 25,352 |
 | 60 min | 32:00 | - | 0 of 27,664 | 0 of 27,664 | 0 of 27,664 | 0 of 27,664 | 0 of 27,664 | 0 of 27,664 |
 | 60 min | 44:00 | - | 0 of 16,361 | 0 of 16,361 | 0 of 16,361 | 0 of 16,361 | 0 of 16,361 | 0 of 16,361 |
+
+**Older checks.** Green: darkmatter, no-hitch, one-story, survey, world-clock, black-ending, opening-inside, opening-motion, glow, hearth-ways, galaxy-map, mark-live, map-grows, marks-web, pair-map, light-way, gentle-map, gentle-block, no-bars-2, nopop,
+one-life, home-off, seeing, clay, streaks, click-in, red-glow, crashes, sparkle, way-out, near-ways, unlit, wisps, purse, suns-live; `cyclical-` spread, home-show, websky. (Not all on the very last commit: those touched by the last mends were run again.)
+Red here and on `main` alike: `cyclical-dive` (its 12 ms limit, on this machine), `starfieldplus-descent` (a pinned print), `slide` part 4 and `afterglow` part 5 (a kernel against what this machine's compiler makes of it), `nebula-live` (time limits).
+No answer: `ground-words` (failed once under load, its parts pass alone, one never finished)##. Types, lint and tokens are clean.

@@ -498,7 +498,8 @@ const stillOf = (go) => (how, ask = () => go.act(how)) => {
   ask();
   for (let n = 0; n < engine.stillSteps; n += 1) go.step();
 };
-for (const dot of others(0.3, ['spiral', 'giant'], 4)) {
+// (Eight, not four: at which sun one comes out, and so whether it has a rocky world, is chance, and two must be stood on.)
+for (const dot of others(0.3, ['spiral', 'giant'], 8)) {
   const go = journey(0.3, true);
   const still = stillOf(go);
   const { env } = go;
