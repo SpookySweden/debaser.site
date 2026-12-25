@@ -12,7 +12,7 @@ const ease = (t: number): number => {
   const v = Math.max(0, Math.min(1, t));
   return v * v * (3 - 2 * v);
 };
-export const DRAWN = { /** How thick a strand of falling gas is, each way (light-years), and how many cells of that are drawn at most. */ thick: 900, most: 3, /** What lies thicker than even is shown by the root of it: a strand here is one, where the web's are the crests of many leaves whose light goes over all of them. */ shows: 0.55, /** Its warmth in the web's own measure. */ heat: 5e-6, /** The haze: how much in the middle, how wide its core (light-years), how it falls. */ haze: { much: 0.06, core: 5.5e4, by: 0.9, web: 0.2, from: 1.5, to: 10 }, stars: 0.95 };
+export const DRAWN = { /** How thick a strand of falling gas is, each way (light-years), and how many cells of that are drawn at most. */ thick: 900, most: 3, /** What lies thicker than even is shown by the root of it: a strand here is one, where the web's are the crests of many leaves whose light goes over all of them. */ shows: 0.55, /** Its warmth in the web's own measure. */ heat: 5e-6, /** The haze: how much in the middle, how wide its core (light-years), how it falls. */ haze: { much: 0.06, core: 5.5e4, by: 0.9, web: 0.17, from: 1.5, to: 10 }, stars: 0.95 };
 /** THE INK'S RISE: what lies thinner than a third of the even isn't seen, and light rises steeper than on the woven web's own scale, so that black stays black between its threads. (The bench's: from 2^-1.5, by the power 2.1 where the scale has 1.5.) */
 export const RISES = { from: -1.5, by: 1.4, /** From farther off than this (light-years) the web's own ink, more and more: its threads are thin there and would go out. */ far: [2.4e6, 1.1e7] as readonly number[], scale: [-5, 8.1] as readonly number[] };
 const RISE = Float32Array.from({ length: 2048 }, (_, i) => {
@@ -137,13 +137,12 @@ export function hazeSeen({ at: list, wide: cell }: Haze, { at, right, down, ahea
   return { lit, w: w4, h: h4 };
 }
 /** Both hazes laid on: the web's, and the galaxy's own thin hot gas, warm, wide, thinning as a halo's does. `outer`, `inner`: its inks. */
-export function hazeOver(px: Uint32Array, { at, right, down, w, h, focal, size, wide }: HaloEye, halo: number, outer: Ink, inner: Ink, much: number, web: { lit: Float32Array; w: number; h: number; /** Made from farther off or nearer: so many times wider a picture, about so many cells (`from`, twice the galaxy's place in it). */ grows?: number; from?: readonly [number, number] } | null): void {
-  const { core, by, much: most, from, to, web: webs } = DRAWN.haze;
+export function hazeOver(px: Uint32Array, { at, right, down, w, h, focal, size, wide }: HaloEye, halo: number, outer: Ink, inner: Ink, much: number, webs: readonly { /** How much of it. */ much: number; lit: Float32Array; w: number; h: number; /** Made from farther off or nearer: so many times wider a picture, about so many cells (`from`, twice the galaxy's place in it). */ grows: number; from: readonly [number, number] }[]): void {
+  const { core, by, much: most, from, to, web: shows } = DRAWN.haze;
   const comes = ease(Math.log2(3.6e6 / wide) / 2.2) * much * most;
   const c = core * (halo / 7.2e5);
   // (Where the galaxy is on the screen.)
   const [cx, cy] = [w / 2 - (at[0] * right[0] * focal) / size, h / 2 - (at[1] * down[1] * focal) / size];
-  const [grows, from1] = [web?.grows ?? 1, web?.from ?? [w, h]];
   // (Nothing in it has an edge: worked out on every fourth cell, and evenly between. Two numbers: how much, and that times how warm.)
   const [w4, h4] = [(w >> 2) + 2, (h >> 2) + 2];
   if (SMOKE.at.length < w4 * h4 * 2) SMOKE.at = new Float32Array(w4 * h4 * 2);
@@ -157,14 +156,18 @@ export function hazeOver(px: Uint32Array, { at, right, down, w, h, focal, size, 
       v = comes * Math.exp(-by * Math.log(1 + (r / c) * (r / c)));
       t = 1 / (1 + (r / c) * 0.8);
     }
-    if (web !== null) {
+    if (webs.length > 0) {
+     let g = 0;
+     for (const web of webs) {
+      const { grows, from: from1 } = web;
       const a = Math.max(0, Math.min(web.w - 1.001, (from1[0] / 2 + x / grows) / 4));
       const b = Math.max(0, Math.min(web.h - 1.001, (from1[1] / 2 + y / grows) / 4));
       const [k, l] = [a | 0, b | 0];
       const q = l * web.w + k;
       const [p, r] = [a - k, b - l];
       const m = (web.lit[q] * (1 - p) + web.lit[q + 1] * p) * (1 - r) + (web.lit[q + web.w] * (1 - p) + web.lit[q + web.w + 1] * p) * r;
-      const g = m > 1e-3 ? webs * Math.pow(Math.max(0, Math.min(1, (Math.log2(m) - from) / (to - from))), 1.7) : 0;
+      g += m > 1e-3 ? web.much * shows * Math.pow(Math.max(0, Math.min(1, (Math.log2(m) - from) / (to - from))), 1.7) : 0;
+     }
       t = (t * v + 0.3 * g) / Math.max(1e-6, v + g);
       v = 1 - (1 - v) * (1 - g);
     }

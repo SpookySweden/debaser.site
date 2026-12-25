@@ -50,6 +50,29 @@ try {
   const sees = (file) => pickChecks([file], [sky], root).picked.has('check-sky.cjs');
   assert.deepEqual([sees('app/lib/backdrops/starfieldplus/draw-x.ts'), sees('app/lib/backdrops/starfieldplus/other.ts')], [true, false], "a piece of OMEGA's galaxy counts as sim.ts");
 
+  // A check that reaches the site through a helper of its own (2026-12-25): the heart's checks draw the map through a kit that loads it by its short name, the dive's film is a script beside them.
+  write('app/lib/backdrops/cyclical/map.ts', "import { knot } from './knot';\nexport const map = knot;\n");
+  write('app/lib/backdrops/cyclical/knot.ts', 'export const knot = 1;\n');
+  write('app/components/Sheet.tsx', "import { knot } from '../lib/backdrops/cyclical/knot';\nexport default () => knot;\n");
+  write('Temp/kit/inner.cjs', "const { map } = load('cyclical/map');\n");
+  write('Temp/kit/outer.cjs', "const kit = require('./inner.cjs');\n");
+  write('scripts/film.cjs', "const kit = require('../Temp/kit/outer.cjs');\n");
+  const helped = [
+    ['by-kit', "const kit = require('./kit/outer.cjs');\n"],
+    ['by-film', "const FILM = join(ROOT, 'scripts', 'film.cjs');\n"],
+    ['by-page', "const words = read('app/components/Sheet.tsx');\n"],
+    ['by-runner', "const runner = 'scripts/run-checks.cjs';\n"],
+    ['by-other', "// as check-by-kit.cjs does\nconst other = 'check-by-kit.cjs';\n"],
+  ].map(([name, text]) => {
+    write(`Temp/check-${name}.cjs`, text);
+    return { name, path: `Temp/check-${name}.cjs` };
+  });
+  write('scripts/run-checks.cjs', "const known = 'cyclical/map';\n");
+  const through = (file) => [...pickChecks([file], helped, root).picked].sort();
+  assert.deepEqual(through('app/lib/backdrops/cyclical/knot.ts'), ['by-film', 'by-kit'], "a file the check's helper loads, however deep, picks it; a page it only reads, the runner, and another check it names do not");
+  assert.deepEqual(through('Temp/kit/inner.cjs'), ['by-film', 'by-kit'], "a changed helper picks every check that uses it");
+  assert.deepEqual(through('app/components/Sheet.tsx'), ['by-page'], 'a page it reads still picks it');
+
   // A check that reads a component by its name and not its whole path (R1204-15): check-window-layout builds
   // `app/components/${file}.tsx` from a list of names, check-media-feed-rank joins 'app', 'components', 'WebStream.tsx'.
   write('app/components/MusicWindow.tsx', 'export default () => 4;\n');

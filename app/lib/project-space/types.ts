@@ -60,7 +60,7 @@ export type ProjectPerson = {
 /** A column of a project's BOARD. */
 export type Lane = 'todo' | 'doing' | 'done';
 
-/** One row of a list shelf (NOTES, LINKS, CONCEPTS, GALLERY and BOARD today; MUSIC and TIMELINE later). */
+/** One row of a list shelf (NOTES, LINKS, CONCEPTS, GALLERY, BOARD, TIMELINE and MUSIC). */
 export type ProjectItem = {
   id: string;
   projectId: string;
@@ -69,7 +69,7 @@ export type ProjectItem = {
   body: string;
   /** A web address, '' where the row has none. */
   url: string;
-  /** A filed picture and its small copy (CONCEPTS and GALLERY), or null. */
+  /** A filed picture and its small copy (CONCEPTS and GALLERY), or a filed song (MUSIC, no small copy), or null. */
   file: string | null;
   thumb: string | null;
   /** Its place in the order: smaller comes first. */
@@ -77,6 +77,11 @@ export type ProjectItem = {
   /** A BOARD card's column and whom it is for; null on every other shelf (and whom is null for a visitor). */
   lane: Lane | null;
   assignee: string | null;
+  /** A TIMELINE event's real day (`2026-12-25`), or null with its time in `dateWords` instead. */
+  date: string | null;
+  dateWords: string;
+  /** A song's running time, where it is known. */
+  seconds: number | null;
   addedById: string;
   addedByName: string;
   createdAt: string;
@@ -112,7 +117,10 @@ export type ProjectCrew = {
 
 /** A row's words, and on a picture shelf the picture it is filed with (given when it is added, never changed after). */
 /** `lane` is given when a card is made (a move changes it afterwards); `assignee` left out keeps whom it is for. */
-export type ItemInput = { title: string; body: string; url: string; picture?: FiledPicture; lane?: Lane | null; assignee?: string | null };
+export type ItemInput = { title: string; body: string; url: string; picture?: FiledPicture; lane?: Lane | null; assignee?: string | null; date?: string | null; dateWords?: string; sound?: FiledSound };
+
+/** A song already filed under the project (given when the row is added, never changed after). */
+export type FiledSound = { file: string; seconds: number | null; bytes: number };
 
 /** A picture already filed under the project: where it and its small copy are. */
 export type FiledPicture = { file: string; thumb: string };
@@ -140,7 +148,9 @@ export interface ProjectRepository {
   setCover(id: string, cover: string | null): Promise<Project>;
   /** Files a picture and its small copy under the project. A cover is one small picture: `file` and `thumb` are it. */
   filePicture(projectId: string, folder: PictureFolder, picture: Blob, small: Blob): Promise<FiledPicture>;
-  /** The address a filed picture is fetched from. */
+  /** Files a song under the project's music folder, and answers where. */
+  fileSound(projectId: string, sound: Blob): Promise<string>;
+  /** The address a filed picture or song is fetched from. */
   pictureUrl(path: string): string;
   /** The project, everything in it and its files. Owner, or a moderator who can see it. */
   remove(id: string): Promise<void>;
@@ -154,7 +164,7 @@ export interface ProjectRepository {
   listItems(projectId: string, shelf: ShelfId): Promise<ProjectItem[]>;
   addItem(projectId: string, shelf: ShelfId, input: ItemInput): Promise<ProjectItem>;
   updateItem(id: string, input: ItemInput): Promise<ProjectItem>;
-  /** A BOARD card to a column and a place in it (`order.ts`). One card, one row written. */
-  moveItem(id: string, to: { lane: Lane; position: number }): Promise<void>;
+  /** A BOARD card to a column and a place in it, or a TIMELINE event to a place (`order.ts`). One row written. */
+  moveItem(id: string, to: { lane?: Lane; position: number }): Promise<void>;
   removeItem(id: string): Promise<void>;
 }

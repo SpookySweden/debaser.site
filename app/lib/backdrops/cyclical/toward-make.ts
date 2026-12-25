@@ -131,6 +131,10 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
     risen(lit, wide);
     const glow = hazeSeen(haze as Haze, seen, ly, (halo as Halo).edge);
     if (there < 1) for (let i = 0; i < glow.lit.length; i += 1) glow.lit[i] *= there;
+    // (Within a great knot all of the picture lies in it: the eye takes to that, and sees where there is more.)
+    const middle = glow.lit.slice().sort()[glow.lit.length >> 1];
+    const eases = 1 / Math.max(1, middle / 2.2);
+    if (eases < 1) for (let i = 0; i < glow.lit.length; i += 1) glow.lit[i] *= eases;
     return { wide, w: w1, h: h1, at: aside, size, focal: w / 2 / lens, deep, lit, far, least: thinnest(lit), haze: glow.lit, hw: glow.w, hh: glow.h };
   }
   return (asked) => {

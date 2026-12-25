@@ -30,3 +30,6 @@ So: `GROW` is 2 in the shared code, one number for all, unless a later word here
 
 ## 10:42Z: looked at bent.png of 04448479e
 It holds: in three places of four one now arrives in the rope where one came out in the empty before. The fourth is an ordinary place, and that is right. Merge the newest of claude/one-more-roll (finer far lattice), then the film again.
+
+## 13:31Z: how wide the map is
+**THE MAP'S WIDTH IS DECIDED: 2 billion light-years at its widest, a piece of what there is.** It stands in one place, `UNIVERSE_LY` in `app/lib/backdrops/cyclical/sim.ts` (93e9 today, to be 2e9); read it from there and write it nowhere else. `claude/rope-to-galaxy` makes the change; no galaxy moves by it. **For you:** nothing to build. At your last roll, zoom 48, the picture is then about 13 million light-years wide, and one galaxy begins two or three rolls on.

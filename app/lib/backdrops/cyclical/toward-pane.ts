@@ -113,6 +113,30 @@ export function towardShare(way: Way): number {
   const most = [...pane.there, ...pane.before].reduce((v, { station, age }) => (station.wide * STATIONS.wider >= way.wide && station.wide <= way.wide * 3 ? Math.max(v, pane?.before.some((it) => it.station === station) ? 1 : age) : v), 0);
   return between(way.wide, PANE.comes) * ease(most);
 }
+/** THE GALAXY STEERED AT, while it is a mark of a few cells: its own light, all of it in so few, so the brightest small thing on its strand: a warm heart in a disc as it lies. It goes as its own picture comes. */
+function shine(web: Uint32Array, way: Way, w: number, h: number, heart: readonly number[], disc: readonly number[]): void {
+  const much = between(way.wide, [1.5e7, 9e6]) * (1 - between(way.wide, [1.9e6, 1.2e6]));
+  if (much <= 0) return;
+  const long = Math.max(1.5, (way.size / way.wide) * w * 0.8);
+  const short = Math.max(0.9, long * way.flat);
+  const [c, s] = [Math.cos(way.tilt), Math.sin(way.tilt)];
+  const r = Math.ceil(long * 1.6);
+  for (let y = Math.max(0, Math.floor(way.centre.y - r)); y <= Math.min(h - 1, way.centre.y + r); y += 1) for (let x = Math.max(0, Math.floor(way.centre.x - r)); x <= Math.min(w - 1, way.centre.x + r); x += 1) {
+    const [dx, dy] = [x + 0.5 - way.centre.x, y + 0.5 - way.centre.y];
+    const [a, b] = [(dx * c + dy * s) / long, (dy * c - dx * s) / short];
+    const q = a * a + b * b;
+    const v = much * Math.exp(-1.6 * q);
+    if (v < 0.04) continue;
+    const t = Math.exp(-5 * q);
+    const was = web[y * w + x];
+    let to = 255 << 24;
+    for (let k = 0; k < 3; k += 1) {
+      const old = (was >>> (k * 8)) & 255;
+      to |= Math.max(old, Math.round(old + (disc[k] + (heart[k] - disc[k]) * t - old) * v)) << (k * 8);
+    }
+    web[y * w + x] = to >>> 0;
+  }
+}
 export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEnv, palette: Palette, way: Way): void {
   towardSoon(state, env, way);
   const { w, h } = env;
@@ -150,10 +174,11 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
   caster.paint(web, w, h, 0, eye, look, { light: 1 }, palette, ground, state.cosmos.rails.f * 60, 0, Object.assign([], { depth: inkDepth(way.wide), rests }), null);
   const halo = its.asked.galaxy;
   const its1: HaloEye = { at: [...at.map(inLight), -inLight(size)], right: eye.right, down: eye.down, ahead: eye.ahead, focal, w, h, size: inLight(size), wide: way.wide };
-  const last = seen[seen.length - 1].it.station;
-  const grows = last.wide / way.wide;
+  // (Of two that lie over one another the lower shows by what the upper leaves of it.)
+  const smoke = seen.map(({ it: { station: s }, much }, i) => ({ much: much * seen.slice(i + 1).reduce((rest, over) => rest * (1 - over.much), 1), lit: s.haze, w: s.hw, h: s.hh, grows: s.wide / way.wide, from: [s.w - (2 * s.at[0] * s.focal) / s.size, s.h - (2 * s.at[1] * s.focal) / s.size] as const }));
   const [violet, rose, amber] = [rgb(palette, 'orchid'), rgb(palette, 'light-red'), rgb(palette, 'tangerine')];
-  hazeOver(web, its1, haloWide(halo.suns), mixed(violet, rose, 0.45), mixed(rose, amber, 0.6), halo.age === 'young' ? 0.5 : halo.age === 'old' ? 1.35 : 1, { lit: last.haze, w: last.hw, h: last.hh, grows, from: [last.w - (2 * last.at[0] * last.focal) / last.size, last.h - (2 * last.at[1] * last.focal) / last.size] });
+  hazeOver(web, its1, haloWide(halo.suns), mixed(violet, rose, 0.45), mixed(rose, amber, 0.6), halo.age === 'young' ? 0.5 : halo.age === 'old' ? 1.35 : 1, smoke);
+  shine(web, way, w, h, mixed(amber, rgb(palette, 'vellum'), 0.55), rgb(palette, halo.age === 'old' ? 'light-red' : 'light-blue'));
   if (its.stars !== null) starsOver(web, { stars: its.stars }, its1, [rgb(palette, 'light-blue'), rgb(palette, 'vellum'), amber, rose]);
   // (Light over light: the map's own galaxies and the one steered at stand in it.)
   const s = Math.round(share * 256);

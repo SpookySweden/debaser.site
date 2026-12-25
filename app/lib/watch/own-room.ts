@@ -1,6 +1,7 @@
 import type { RoomChange, WatchRepository } from './repository';
 import { frontPosition } from './music-rooms';
 import { noteOwnPlayback } from './device-lead';
+import { isProjectSong } from '../audio/project-song';
 import { queueRefusal } from './links';
 import { hostPosition, nextPlayIndex, nextQueuePosition, playOrder, upcoming } from './rules';
 import type { WatchLink, WatchQueueEntry, WatchRoom, WatchRoomRead } from './types';
@@ -381,6 +382,8 @@ export class OwnRoomSession {
    * a video): it is filed as a play, on now. The same thing already on is left as it is.
    */
   started(link: WatchLink): WatchQueueEntry | null {
+    // A project's song plays on the bar and is not filed in your room, which others may be able to open.
+    if (isProjectSong(link.url)) return null;
     return this.begin((on) => on.link?.url === link.url, link, null);
   }
 

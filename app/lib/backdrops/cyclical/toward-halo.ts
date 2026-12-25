@@ -19,7 +19,7 @@ export const HALO = {
   /** A lighter one is a dwarf: a thread or two, and none smaller torn about it. */
   least: 3e11,
   /** How many threads reach in, by age, of how many strands each, each of so many pieces; what share of the way they are whole; and how near the disc the cold ends. */
-  threads: { young: 16, grown: 13, old: 0 }, strands: 30, pieces: 150, whole: { young: 1, grown: 0.45, old: 0 }, ends: { young: 0, grown: 0.1, old: 1 },
+  threads: { young: 16, grown: 13, old: 0 }, strands: 30, pieces: 150, whole: { young: 1, grown: 0.45, old: 0 }, ends: { young: 0, grown: 0.04, old: 1 },
   dwarfs: { young: 11, grown: 17, old: 22 },
 };
 export const wideOf = (suns: number): number => HALO.wide * Math.cbrt(suns / HALO.suns);
@@ -108,7 +108,7 @@ export function haloOf({ seed, suns, disc, up, age }: Galaxy, web: Float32Array,
     taken.forEach(({ ways, much }) => {
       // (A thread is some strands side by side, each from a dot of the web's own, each falling its own way.)
       const side = unit(cross(ways[0], [bell(), bell(), bell()]));
-      const across = 0.1 + 0.22 * random();
+      const across = 0.04 + 0.13 * random();
       const share = Math.sqrt(much / most);
       const luck = random() * 6.283;
       for (let k = 0; k < HALO.strands; k += 1) {
@@ -172,7 +172,7 @@ export function haloOf({ seed, suns, disc, up, age }: Galaxy, web: Float32Array,
           // (Where it comes nearest without coming in it meets the rest and is lost in the hot: it thins away, it isn't cut.)
           const own = share * bright * (1 - clothAt(r, edge));
           all += own;
-          const left = own * torn * now[3] * (ends < 1.2 * disc ? 1 : ease((1 - t) / 0.45)) * (age === 'young' ? 1 : ease((r / wide - HALO.ends[age]) / 0.35));
+          const left = own * torn * now[3] * (ends < 1.2 * disc ? 1 : ease((1 - t) / 0.45)) * (age === 'young' ? 1 : ease((r / wide - HALO.ends[age]) / 0.25));
           if (left > 0.002) out.push(last[0], last[1], last[2], now[0], now[1], now[2], left);
           last = now;
         }
