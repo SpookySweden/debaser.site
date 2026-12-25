@@ -51,6 +51,8 @@ metadata. Each video plays straight from the friend's (later Luke's own) server.
   own listed host, re-validated; anything else is dropped.
 - Player: the server's own player page in a sandboxed, no-referrer iframe, or a plain `<video>` for a
   direct file, whichever the real list format gives. Reader presses PLAY first (click-to-load, as now).
+- In a room, LUKE'S SERVER's player is driven (2026-11-27), has its subtitles on our SUBS key and its bottom bar hidden
+  while driven (2026-12-25; SPEC-subtitles.md, "One bar in a room").
 
 ## Database (Luke's OK given 2026-11-01 for these tables)
 - New tables for media-server items and their per-server copies (e.g. `web_media_titles`, keyed by TMDB

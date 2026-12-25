@@ -1,4 +1,5 @@
 import { createWindowSlot } from '../ui/window-slot';
+import { unfoldWindow } from '../ui/folded-windows';
 
 /**
  * The HISTORY window's open-or-shut (SPEC-history.md), kept apart from every page so opening it re-renders only the
@@ -17,6 +18,7 @@ export const subscribeToHistoryWindow = slot.subscribe;
 export const HISTORY_HREF = '/forum?history=1';
 
 export function openHistory(): void {
+  unfoldWindow('history');
   if (!slot.state().open) slot.set({ open: true });
 }
 
@@ -25,7 +27,8 @@ export function closeHistory(): void {
 }
 
 export function toggleHistory(): void {
-  if (slot.state().open) closeHistory();
+  // Folded away, a press brings it back rather than shutting it.
+  if (slot.state().open && !unfoldWindow('history')) closeHistory();
   else openHistory();
 }
 
