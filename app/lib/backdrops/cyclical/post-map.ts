@@ -10,6 +10,7 @@ import { lettersOf, placeNames, sizeOf, type PostName, type PostSays } from '../
 import { SEEING } from '../seeing/looking';
 import { gone } from '../starfieldplus/loose';
 import { HEARTH } from '../starfieldplus/hearth';
+import { BODY_GONE, outsideNow } from '../starfieldplus/hearth-live';
 import { GALAXY_MAP, POST } from '../starfieldplus/posts';
 import type { StarState } from '../starfieldplus/state';
 import { sunHere } from '../starfieldplus/sun-now';
@@ -82,16 +83,23 @@ function onPost({ galaxy, lit }: Asked): boolean {
   const { visit } = galaxy;
   return GALAXY_MAP.on && HEARTH.on && lit && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'off') && galaxy.portrait !== null && !galaxy.rushing && visit !== null && visit.planet < 0 && visit.arrive >= 1;
 }
-/** The whole disc is in the picture (but for its last thin edge). */
-const EDGE = 0.92;
-function allIn(galaxy: StarState, kind: Kind, camera: Camera): boolean {
-  const r = EDGE * unitOf(kind, galaxy.portrait?.radius ?? 1);
+/**
+ * The galaxy is in the picture: its heart, and so much of its rim. (All of it, as the brief has it, left one spiral in some with no map at any distance: a sun near the rim is kept where it was pointed at, and the far side
+ * of its galaxy hangs over the picture's edge however far one rolls out. No word is ever put outside the picture.)
+ */
+const RIM = 2 / 3;
+function inPicture(galaxy: StarState, kind: Kind, camera: Camera): boolean {
+  const r = unitOf(kind, galaxy.portrait?.radius ?? 1);
+  // (Drawn as a galaxy, from outside: of the body one flies about in, nothing is left.)
+  if (outsideNow(kind, camera, r) < BODY_GONE + 0.05) return false;
   const { w, h } = galaxy;
-  for (let n = 0; n < 24; n += 1) {
-    const p = onScreen(camera, r * Math.cos((n * Math.PI) / 12), 0, r * Math.sin((n * Math.PI) / 12), w, h);
-    if (p === null || p.x < 1 || p.y < 1 || p.x > w - 1 || p.y > h - 1) return false;
-  }
-  return true;
+  const shows = (x: number, z: number): boolean => {
+    const p = onScreen(camera, x, 0, z, w, h);
+    return p !== null && p.x >= 1 && p.y >= 1 && p.x <= w - 1 && p.y <= h - 1;
+  };
+  let many = 0;
+  for (let n = 0; n < 24; n += 1) if (shows(0.92 * r * Math.cos((n * Math.PI) / 12), 0.92 * r * Math.sin((n * Math.PI) / 12))) many += 1;
+  return many >= 24 * RIM && shows(0, 0);
 }
 function onScreen(c: Camera, X: number, Y: number, Z: number, w: number, h: number): { x: number; y: number; d: number } | null {
   const [x, y, z] = [X - c.x, Y - c.y, Z - c.z];
@@ -100,7 +108,7 @@ function onScreen(c: Camera, X: number, Y: number, Z: number, w: number, h: numb
 }
 
 /** Whether one stands where it can be read. */
-const here = (asked: Asked): boolean => onPost(asked) && Math.abs(rollsOff(asked.galaxy, asked.kind)) <= POST.rolls + 0.05 && allIn(asked.galaxy, asked.kind, galaxyCameraOf(asked.galaxy));
+const here = (asked: Asked): boolean => onPost(asked) && Math.abs(rollsOff(asked.galaxy, asked.kind)) <= POST.rolls + 0.05 && inPicture(asked.galaxy, asked.kind, galaxyCameraOf(asked.galaxy));
 
 /** A roll of the wheel or a key, before it is acted on: the map goes. */
 export function postRoll(asked: Asked): void {

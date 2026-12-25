@@ -19,7 +19,7 @@ const PLANTS = {
   on: [SWITCH, 'export const GALAXY_MAP = { on: false as boolean };', 'export const GALAXY_MAP = { get on() { return true; }, set on(v: boolean) { void v; } };', '1'],
   turning: [MAP, 'if (hold || post.held) galaxy.waits = hold;', '', '2'],
   slow: [MAP, 'post.suns = Math.max(0, post.suns - 1 / 60 / COMES.out);', 'post.suns = Math.max(0, post.suns - 1 / 60 / 0.6);', '2'],
-  onway: [MAP, 'onPost(asked) && Math.abs(rollsOff(asked.galaxy, asked.kind)) <= POST.rolls + 0.05 && allIn(asked.galaxy, asked.kind, galaxyCameraOf(asked.galaxy));', 'onPost(asked);', '2'],
+  onway: [MAP, 'onPost(asked) && Math.abs(rollsOff(asked.galaxy, asked.kind)) <= POST.rolls + 0.05 && inPicture(asked.galaxy, asked.kind, galaxyCameraOf(asked.galaxy));', 'onPost(asked);', '2'],
   mirrored: [MAP, "kind: 'sun', star: k, x: p.x,", "kind: 'sun', star: k, x: w - p.x,", '3'],
   heaped: [NAMES, 'if ([...out, ...kept].some((o) =>', 'if (false && [...out, ...kept].some((o) =>', '3'],
   crossed: [NAMES, 'if (i + 1 > x - off1 &&', 'if (false && i + 1 > x - off1 &&', '3'],
