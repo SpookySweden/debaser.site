@@ -19,7 +19,7 @@ Branch `claude/bones-day`: the newest `claude/round-ground` (445adec1a), `claude
 |---|---|---|---|---|---|
 | 501 | **worse** | better | same | same | without: a golden coast by the sea. With: a dark high valley of fine form, nearly one olive tone |
 | 3010 | same | **worse** | **worse** | same | with: a flat green plain 25 m over the sea |
-| 502 | **worse** | same | better | same | with: a black hole, a third of the picture, lower right at 3 km only (land not drawn; cause not found). A young tree before the bank |
+| 502 | **worse** | same | better | same | with: a black hole, a third of the picture, lower right at 3 km only (the landing lies 6 km from the edge of one of the ball's six faces, and the face beyond wasn't drawn; so nothing of the bones' as far as seen, and any landing by such an edge may show it; why it isn't drawn, not found). A young tree before the bank |
 | 503 | better | better | **much better** | **worse** | rock towers over a great river, the finest 160 m this land has had; the bank is that river's trench, stretched and dark |
 
 Asked was: better in three of four, worse in none. **No universe does it.**
