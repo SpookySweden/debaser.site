@@ -32,6 +32,12 @@ In the shared code: lattice A 256 each way, B gone; one `GROW` = 2, `GROW_OUT` g
 
 What paid for it: B gone; the gathering in the kernel; both kernels in one memory, so nothing is copied; the cloth gone through once, four dots at a time.
 
+## Not drawn together any more (10:42Z), `stills/undrawn.png` (15:00, 27:00, 35:00), `stills/undrawn-near.png`; drawn together left, as it falls right
+Growth 2, fine lattice, made as light as each other. **It is out: knots stay knots.** Of 665 knots in 18 pictures (three cycles, three hours, two sides) 635 still stand as a peak in the same place, with nine tenths of their light. What changes: the threads fray into strands, and there is about half as much GOLD, the lesser knots being rose now.
+**The threads don't run longer on the whole:** 46 cells against 50 in the middle of the 18 (longer in 3 of them, by up to 22). The look is the frayed one that was asked for; the length is not the reason.
+A moment's gathering costs 1.8 to 4.6 s less (three at once: 3.9 to 4.7 s against 6.3 to 8.6). The web was a sixth dimmer for it; `even` gives that back.
+In the shared files: `web-gather.ts`, the head and `TOGETHER.reach` (no steps; the kernel can still take them); `web-cloth.ts`, one word of a comment; `web-points.ts`, `READINGS`, `even` 0.3 to 0.37 and 0.64 to 0.79.
+
 ## One matter, one ink (06:41Z)
 A galaxy with four cells to the next keeps its colour, one with two or less gives its light to the web's sum before the ink is chosen; the map's dust goes the same way. Cells of equal light on the map's ropes and on the web's are at most 5 of 255 apart at 1.35, 2 and the shape (up to 32 with finished inks laid over one another). The map's galaxies stand as deep as the block has them from 1.4 on. The web's points are dots now, not strokes, so strands read as lines; the picture at 2 is no longer the dimmest.
 Chrome found what my benches had not: in a small window the map's crowd shone as a woolly patch. Its light goes by the room it has on the screen now, as the web's own does.

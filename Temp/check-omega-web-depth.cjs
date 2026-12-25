@@ -37,7 +37,7 @@ const PLANTS = {
   leak: ['off', 'web-door.ts', "if (name === WEB.on) fetchWeb();\n      return;", "fetchWeb();\n      globalThis.fetchedWeb += 1;\n      return;"],
   pulse: ['scale', 'web-moment.ts', 'scale: scaleOf(ripples.amp)', 'scale: scaleOf(ripples.amp + minute / 9)'],
   walled: ['look', 'web-points.ts', 'wall: 0.012, knot: 2', 'wall: 0.8, knot: 2', 'thin: 0.22 }', 'thin: 0.95 }'],
-  crumbs: ['look', 'web-gather.ts', 'reach: [3, 2] as readonly number[]', 'reach: [] as readonly number[]', 'its[i] = T0[i] * by;', 'its[i] = (T0[i] * by) / 2;'],
+  crumbs: ['look', 'web-gather.ts', 'its[i] = T0[i] * by;', 'its[i] = (T0[i] * by) / 2;'],
   woolly: ['runs', 'web-points.ts', 'from: 0.12, soft: 0.4,', 'from: 0.12, soft: 1.2,', 'about: 0.35,', 'about: 2,'],
   short: ['runs', 'web-gather.ts', 'its[i] = T0[i] * by;', 'its[i] = (T0[i] * by) / 2;'],
   nearer: ['law', 'web-cloth.ts', 'export const GROW = 2;', 'export const GROW = 1;'],
@@ -102,7 +102,7 @@ part('closes', () => {
   // Begun half a box further on, the gathering comes to the same: no place in it is an end.
   const l = W.LATTICES[0], T = ripples().at[0], [n] = l.dim, roll = (i) => { const x = i % n, y = Math.floor(i / n) % n, z = Math.floor(i / n / n); return (((z + n / 2) % n) * n + ((y + n / 2) % n)) * n + ((x + n / 2) % n); }, R2 = { ...ripples(), at: [Float32Array.from(T, (_, i) => T[roll(i)]), null] }, steps = lib('web-gather.ts').TOGETHER.reach, all = [...steps], others = () => { const one = Q.gatherLattice(ripples(), 0, 27, null), two = Q.gatherLattice(R2, 0, 27, null); let ends = 0; for (let i = 0; i < T.length; i += 1) { const j = roll(i) * 3; for (let d = 0; d < 3; d += 1) if (Math.abs(two.off[i * 3 + d] - one.off[j + d]) > 2) ends += 1; } return ends; };
   // (Drawn together, sums are added in another order there: a few pieces on the very border of two squares then read the other one's slope.)
-  const drawn = others(); steps.length = 0; const bare = others(); steps.push(...all); ok(bare === 0 && drawn <= (3 * T.length) / 1e6, `begun half a box further on it gathers to the same (${bare} numbers another; drawn together ${drawn} of ${3 * T.length}, at most one in a million)`);
+  steps.splice(0, 9, 3, 2); const drawn = others(); steps.length = 0; const bare = others(); steps.push(...all); ok(bare === 0 && drawn <= (3 * T.length) / 1e6, `begun half a box further on it gathers to the same (${bare} numbers another; drawn together, which it could be, ${drawn} of ${3 * T.length}, at most one in a million)`);
   const s = at([0.5, 0.25, 0.95], 0.3, 0.1, 0.8), px = paint(s), py = paint({ ...s, at: [s.at[0], s.at[1], s.at[2] - W.SIDE] }); let off = 0; for (let i = 0; i < px.length; i += 1) if (px[i] !== py[i]) off += 1; ok(off < 8, `out on one side and in on the other: the same picture (${off} cells of ${px.length} another)`);
 });
 part('carry', () => {

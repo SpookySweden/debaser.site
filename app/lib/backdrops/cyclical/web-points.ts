@@ -16,8 +16,8 @@ export const PLACES = 1024;
 /** What a piece of cloth is counted in: a square this wide (map widths). */
 export const PIECE = SIDE / 128;
 export const READINGS: readonly [Reading, Reading] = [
-  { of: 0, over: 1, stroke: 1 / 170, most: 4, thin: 100, some: 4, brick: 1 / 8, even: 0.3, loose: 0.55 },
-  { of: 1, over: 3, stroke: 1 / 340, most: 3, thin: 48, some: 1, brick: 1 / 16, even: 0.64, loose: 1 },
+  { of: 0, over: 1, stroke: 1 / 170, most: 4, thin: 100, some: 4, brick: 1 / 8, even: 0.37, loose: 0.55 },
+  { of: 1, over: 3, stroke: 1 / 340, most: 3, thin: 48, some: 1, brick: 1 / 16, even: 0.79, loose: 1 },
 ];
 
 /**

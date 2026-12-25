@@ -38,7 +38,7 @@ export const nearest = (d: number): number => d - SIDE * Math.round(d / SIDE);
 /** The cloth at one minute. */
 export type Cloth = { minute: number; at: readonly [Gathered, Gathered] };
 
-/** One lattice gathered and drawn together; the centre's mass goes in before the cloth folds, so that the threads themselves turn to it. */
+/** One lattice gathered; the centre's mass goes in before the cloth folds, so that the threads themselves turn to it. */
 export function gatherLattice(ripples: Ripples, k: number, minute: number, centre: Centre | null, lent = false): Gathered {
   const l = LATTICES[k];
   const by = (movesAt(minute) * ripples.amp) / (l.cell * l.cell);

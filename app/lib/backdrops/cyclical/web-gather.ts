@@ -3,10 +3,10 @@ import { FINE, gatherAtOnce, type Gathered } from './web-hull';
 import { LATTICES, sizeOf, type Lattice } from './web-ripples';
 
 /**
- * THE WEB IN DEPTH, a lattice of it gathered: first in one step (`web-hull.ts`), then DRAWN TOGETHER in small ones, each piece up the slope of what lies near by. No farther gathered than the map is, the cloth
- * folds twice in few places; so a thread is thicker and drawn in, and stands where it stood. The kernel does both (`scripts/web-kernel/gather.c`); where there is none, the sums as written.
+ * THE WEB IN DEPTH, a lattice of it gathered: in one step (`web-hull.ts`). What could follow, DRAWING IT TOGETHER in small steps, each piece up the slope of what lies near by, is off: it was the cure for a web gathered
+ * no farther than the map; at `GROW` 2 the knots are knots without it, the threads fray into strands as they should, and a moment costs 2 s less (docs/lanes/one-more-roll/stills/undrawn.png). The kernel does both (`scripts/web-kernel/gather.c`); where there is none, the sums as written.
  */
-export const TOGETHER = { /** How wide "near by" is at each step (squares). */ reach: [3, 2] as readonly number[], /** How much of the way up a piece goes, and of `reach` at most. */ part: 0.8, most: 0.9, /** Only where more lies than this (1: even), wholly from `from + over` on. */ from: 1.2, over: 2 };
+export const TOGETHER = { /** How wide "near by" is at each step (squares); no steps: not drawn together. (It was 3, then 2.) */ reach: [] as readonly number[], /** How much of the way up a piece goes, and of `reach` at most. */ part: 0.8, most: 0.9, /** Only where more lies than this (1: even), wholly from `from + over` on. */ from: 1.2, over: 2 };
 
 /** Run together over `r` squares each way, along one way of the grid. */
 function along(from: Float32Array, to: Float32Array, [nx, ny, nz]: Lattice['dim'], way: 0 | 1 | 2, r: number, round: boolean): void {
