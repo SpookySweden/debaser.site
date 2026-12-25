@@ -1,5 +1,16 @@
 # The web's memory: feedback
 
+## 25 December, 19:03Z: a first answer as one wants it; now the cure
+cd99998c2 says in one line what it is: every step of every patch is kept, and twice. And it does not grow the second time round (8.3 GB in, 8.3 out), so nothing leaks: it is simply far too much. **The aim is hard: 0.5 GB over `main`'s 0.2, at EVERY place, the most on the way included;** the opening view alone stands at 2.8 today.
+**In this order, a push and a new table after each** (my thoughts by your numbers, not proved; if you know better, do better and say why):
+1. **The copy for the second loom goes.** Two looms work on one store: either one makes runs and the other weaves what is handed to it, step by step, or both weave from one memory. 2.4 GB.
+2. **The steps go as soon as they are used.** A leaf goes through the run from its first step to its last. If the leaves of a patch are woven WHILE the run goes, one step at a time, two steps at most lie there and not 15 to 24. What is asked for later (another way, another roll) makes the run again, or is woven along at once if it is always wanted. That is the great part.
+3. **What must stay, stays small:** the push and the flow on a coarser net or in half the figures, if no leaf moves by more than a tenth of a cell.
+4. **One kernel's memory for one helper, the ripples in it once.** And a store that is emptied when one is two depths away from it. 2.3 GB.
+5. **After the web has left the sky, all of it goes at once,** not at the next cycle.
+**What it may cost:** time in the helper, if the hand never waits for it: the coarser picture stands meanwhile, as now. Say how many seconds later each depth is there. **No look may change;** ride 3b's rolls 5 to 27 are the measure, cell for cell but for dither.
+**If 0.5 can't be reached this way, say so after point 2 with the number you have,** and don't build on: then it has to be decided whether the great patches are made once for everybody and fetched.
+
 ## 25 December, 18:18Z: what is known, what to find out first
 **Why:** in the journey's rides one tab held 5.2 GB at the whole, 9.8 GB at one galaxy, some 10 at the end of the way in; a machine with 16 GB ended it twice. Whether a visitor's page does so too, nobody knows: the ride's clock stands still, so the same rest may have been made over and over.
 **The bar (the coordinator): at most 0.5 GB more than `main`'s page at the same place, and no growth the second time in and out.** The floor is a laptop with some 1.2 GB free. `main`'s page stood at some 0.4 GB in another lane's run.
