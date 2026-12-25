@@ -6,7 +6,7 @@ import { ARRIVE_AT, GRAND_PLANE, bendPoint, grand, skyX, skyY, skyZ, spot as ben
 import type { Portrait } from './portrait';
 import { cloudLightAt, cloudsAt, drawClouds, drawWisps, noGas, wispInk } from './nebulae';
 import { drawNebulae, NEBULAE } from './nebula/live';
-import { eyeOf } from '../seeing/layers';
+import { LENS_UNDER, eyeOf } from '../seeing/layers';
 import { WISPS, type Wisps, makeWisps, nearGas, stepWisps } from './wisps';
 import { UNLIT, type UnlitGas, gulfOf as unlitGulf, heatOf, newUnlitGas, ringOf, rippleOf as wellRipple, speedAt, stepUnlit } from './unlitgas';
 import { HEARTGAS } from './heartgas';
@@ -280,11 +280,17 @@ export function* drawGas(f: OpenSystems) {
   const left = f.hearth <= 0 ? 1 : f.cloudsLeft;
   const bare = left < 1 && left > 0 ? copyOf(pixels) : null;
   // (Gone, what keeps a state of its own goes on where nobody sees it: so it is there at once on the way back in.)
-  if (left <= 0 && kept.length !== pixels.length) kept = new Uint32Array(pixels.length);
+  const lens = SEEING.layer === 'weight' ? SEEING.lens : null;
+  if ((left <= 0 || lens !== null) && kept.length !== pixels.length) kept = new Uint32Array(pixels.length);
   const on = left > 0 ? pixels : kept;
   // NEBULAE (`./nebula/live.ts`, one switch): clouds made and lit by the suns that are there, in place of the old coloured ones.
   const layer = SEEING.layer === 'off' ? 'natural' : SEEING.layer;
   const made = NEBULAE.on && SEEING.layer !== 'weight' && portrait?.clouds !== undefined && !rush && drawNebulae(state, on, w, h, camera, { to: state.systems[visiting], eye: eyeOf(layer, palette), inks: `${layer} ${farGround} ${palette.rose}`, ground: farGround, gone: left <= 0, expose: 1, now: performance.now() / 1000, still, night: nightOf(farNow.along) });
+  // (In one of HEARTH's five, seen whole, there is no gas; but the clouds go on unseen here too, in the light one sees them in on the way back in. Asleep meanwhile, they came back one by one: 5 of a spiral's 16 after a second and a half.)
+  if (lens !== null && NEBULAE.on && portrait?.clouds !== undefined && !rush) {
+    const under = LENS_UNDER[lens] === 'weight' ? 'natural' : LENS_UNDER[lens];
+    drawNebulae(state, kept, w, h, camera, { to: state.systems[visiting], eye: eyeOf(under, palette), inks: `${under} ${farGround} ${palette.rose}`, ground: farGround, gone: true, expose: 1, now: performance.now() / 1000, still, night: nightOf(farNow.along) });
+  }
   const shown = made ? NO_CLOUDS : olden;
   if (portrait?.clouds !== undefined && !rush) {
     const colourOfSun = (k: number) => (k < 0 || sunHere(state, k)?.light === 0 || sunHere(state, k)?.state === 'ember' || !sunOn(state, k, count) || gone(sb, k) || sb.how[k] === DWARF ? 0 : sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1));
