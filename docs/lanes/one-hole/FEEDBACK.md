@@ -101,3 +101,27 @@ All in hundredths of the picture's width. In the resting view the dark comes in 
 
 ### And THE BLOCK
 With `MASS.on` there is no heaviest hole (`coast.heaviest` is -1), so `darkDateAt` in `block-dark.ts` gives Infinity: off its first cut THE BLOCK would have no dark at all, and what no hole takes would stay. There it must take the map's own date for its place along the fall (`edgeDateAt` with `coast.side`), the same at every depth, because the edge is straight. Check: with `MASS.on`, a place at depth 0.2 has the same date as the one at depth 0 (`x` 0.5: 47:57). Break it once.
+
+## 15:29Z, 25 December: your first two pushes, looked at in full size. Good; the small rings first, then go on
+**The join:** ten pictures of two universes, both switches off, the same as main's to the last cell. One leftover: `baseOf` is imported in `sim.ts` and no longer used.
+
+**The big ring (60 cells) is right.** It has kept its body and one can follow the pieces: at 7 s the red arc on the left and the white one on the right are what the brief meant. Pieces of ONE arm, and galaxies of unequal weight, are better than what I had. Counted on your film: what moves is 0.35 to 0.45 of the ring's mean light, before it was 0.15 to 0.20. The disc is clean.
+
+**The small ring (6 cells) has got worse, and the brief asks that a ring be read and seen to turn at just that size.** Counted round the hole in 36 parts, how many have any light in them:
+| | As it was: mean, least | Now: mean, least | Most lit cells coming or going in one picture, was / now |
+|---|---|---|---|
+| 60 cells | 100, 100 in 100 | 100, 100 | 2 / 3 in 100 |
+| 18 | 93, 81 | 85, 72 | 9 / 11 |
+| 6 | 55, 42 | **49, 28** | 18 / **31** |
+
+At 6 cells one sees a few dots blinking, not a tilted ring. Your 0.78 there is that blinking. So, before the live map:
+1. **The smaller the ring, the more of it is body.** At 6 cells about two thirds body and one third pieces, sliding to your three quarters of pieces at 40 cells and more. The body fills the ring round, the pieces are brighter on it, never the only thing there.
+2. **As many body dots as the ring covers cells,** so that at 6 cells at least 80 in 100 of the way round has light at every moment, at 18 cells 90. By my estimate a ring of 6 cells covers some 30 to 40, so this costs little.
+3. **Nothing blinks:** at 6 and 18 cells no more than 10 in 100 of the lit cells come or go in one picture. A dot that crosses from one cell to the next counts as both, so measure it, don't guess. If it can't be reached, say what you get.
+4. Make these two the check for small rings, and break each once.
+
+**The second picture of the thread** under the disc is an even violet half circle, at 18 and 6 cells the clearest thing there. It is light that is really there, but it reads as drawn. The threads of the map are looser than the bench's, so look at it on the live map near a hole; if it is as even there, let it have gaps as your arc has them.
+
+**The arc of the ring's own light** is hardly to be told from the ring's near half: the disc is clean without it. Keep it if it costs next to nothing, otherwise leave it out.
+
+Next: the small rings, then the live map 31:00 to 33:00 at rest and near, then point 3 by the numbers above. Push each film as it is done.
