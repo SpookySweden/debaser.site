@@ -14,7 +14,7 @@ const PLANTS = [
   { red: 'WALLS', what: 'sun and shade swapped', plant: 'grown/leads.ts|||((BARE.shaded - BARE.sunny) / 2) * sun|||((BARE.shaded - BARE.sunny) / 2) * -sun' },
   { red: 'WET', what: 'rock from 0.4 on, not 0.6', plant: 'grown/leads.ts|||sunny: 0.4, shaded: 0.65|||sunny: 0.27, shaded: 0.43' },
   { red: 'RUBBLE', what: 'rubble without a face', plant: 'grown/leads.ts|||if (foot < 0 || far > high * 1.5) continue;|||if (foot < 0) { foot = w; far = 3; high = 6; }' },
-  { red: 'SUMS', what: 'the finer levels with a law of their own', plant: 'grown/leads.ts|||wide = o.l === 5 ? 1.3 : 1;|||wide = o.l === 5 ? 1.3 : 2.4;' },
+  { red: 'SUMS', what: 'the finer levels with a law of their own', plant: 'grown/leads.ts|||m = l === 5 ? FLATTER : 1;|||m = l === 5 ? FLATTER : 2.4;' },
   { red: 'PROMISE', what: 'the hanging woods of the table before (HANGS)', env: { LIT_OLD: 'HANGS' } },
   { red: 'FLAT', what: 'rock wherever nothing falls', plant: 'grown/leads.ts|||if (g < 0.1) continue;\n    const sun = sunAt|||const sun = sunAt', also: 'grown/leads.ts|||return BARE.most * smooth(at - edge, at + edge, g); };|||return Math.max(0.06, BARE.most * smooth(at - edge, at + edge, g)); };' },
 ];

@@ -7,6 +7,8 @@
 import { K, LAND_KINDS, REACH, WHOLE, WIDE } from './shares';
 import { CUTS, DUG, HANGS, DUG_BARE, DUG_SLOPES, ROCKS, SOILS, STEEP_BINS, STEEP_FROM, STEEP_TO } from './steep-table';
 
+/** From this level on a wall is told outright by its own height (`wallsOf`). */
+export const WALLS_FROM = 5;
 /** Samples of land known past the square: the shares' own reach, and four more to see a hollow by. */
 export const HALO = REACH + 4;
 export const RAST = 128 + 2 * HALO;
@@ -80,6 +82,18 @@ const odds = (p: number): number => Math.log((p + 1e-5) / (1 - p + 1e-5));
 /** A lead that can't run away: near nought itself, never over `most`. */
 const held = (v: number, most: number): number => most * Math.tanh(v / most);
 
+/**
+ * HOW A HILLSIDE FALLS at sample `c`, for whoever lies on it: over 48 m, and with half that weight over 97, so that one step in it makes no face and a face is one piece. (6 m of ground can be a bump: level 7 reads as far as level 6 does. Over 97 m
+ * alone, on level 5, a hillside is told flatter: `FLATTER`. By more and with a wide edge the sum over many places would come out to the part, but then every smooth hill gets some rock that no finer level can find a place for, and it lies there as scraps: so level 5 says rather too little, and the finer walls come on top.) Into `FALL`: to the right, up.
+ */
+const FALL = [0, 0], FLATTER = 1.15;
+function fallAt(h: Float32Array, c: number, l: number, step: number): number {
+  const e = l < 7 ? 1 : 4, x = c % RAST, y = (c / RAST) | 0, far = l > 5 && x >= 2 * e && y >= 2 * e && x < RAST - 2 * e && y < RAST - 2 * e, a = 2 * e, m = l === 5 ? FLATTER : 1; let u = (h[c + e] - h[c - e]) / (2 * e * step), v = (h[c + e * RAST] - h[c - e * RAST]) / (2 * e * step);
+  if (far) { u = (2 * u + (h[c + a] - h[c - a]) / (2 * a * step)) / 3; v = (2 * v + (h[c + a * RAST] - h[c - a * RAST]) / (2 * a * step)) / 3; }
+  FALL[0] = u * m; FALL[1] = v * m; return Math.sqrt(u * u + v * v) * m;
+}
+/** 1 in a gully, -1 on a rib: how a place lies against those four samples off. */
+const gullyAt = (h: Float32Array, c: number, step: number): number => Math.tanh(((h[c + 4] + h[c - 4] + h[c + 4 * RAST] + h[c - 4 * RAST]) / 4 - h[c]) / (step * 0.8));
 /** `where`: only there (`mixed`). */
 export function leadsOf(o: Land, where: Uint8Array | null = null): Float32Array {
   const { l, step, h, up } = o, out = new Float32Array(WIDE * WIDE * LAND_KINDS), wants = new Float32Array(WIDE * WIDE);
@@ -88,7 +102,9 @@ export function leadsOf(o: Land, where: Uint8Array | null = null): Float32Array 
     const gx = (h[c + 1] - h[c - 1]) / (2 * step), gy = (h[c + RAST] - h[c - RAST]) / (2 * step), g = Math.sqrt(gx * gx + gy * gy);
     const round = (h[c + 3] + h[c - 3] + h[c + 3 * RAST] + h[c - 3 * RAST]) / 4 - h[c], dip = Math.tanh(round / (step * 0.18)), shade = clamp(-(gx * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + gy * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) * 4, -1, 1), low = 1 - smooth(1, 26, up[c]), flat = o.flat[w], heat = o.heat[w];
     const white = whiteWithin(-9 - heat + 1.5 * shade * smooth(0.03, 0.2, g), g, step), rock = Math.min(0.9, steepWithin(l, g, o.cut[w]) + o.gorge[w]) * (1 - 0.7 * white), soil = Math.min(0.9, soilWithin(l, g, o.cut[w]) + SOIL_BESIDE * o.gorge[w]) * (1 - white);
-    out[k + K.ROCK] = odds(clamp(rock - 0.25 * Math.max(0, dip) * rock, 0, 0.999)); out[k + K.SCREE] = l < 7 ? out[k + K.ROCK] - 0.7 : 6 * smooth(0.18, 0.3, g) - 5 * smooth(0.55, 0.75, g) - 3; /* (a fan lies back) */ out[k + K.SOIL] = odds(clamp(soil, 0, 0.999));
+    // (From 97 m a sample down a wall is told outright, `wallsOf`; what rock the parent has over that goes where the same law comes next: so a face grows a little wider, and nothing is strewn thinly over a hillside.)
+    if (l >= WALLS_FROM) { const hill = fallAt(h, c, l, step), sun = (FALL[0] * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + FALL[1] * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) / Math.max(1e-6, hill); out[k + K.ROCK] = held((hill - bareFrom(sun, gullyAt(h, c, step))) / (l === 5 ? 0.06 : 0.02), 9); }
+    else out[k + K.ROCK] = odds(clamp(rock - 0.25 * Math.max(0, dip) * rock, 0, 0.999)); out[k + K.SCREE] = l < 6 ? out[k + K.ROCK] - 0.7 : 6 * smooth(0.18, 0.3, g) - 5 * smooth(0.55, 0.75, g) - 3; /* (a fan lies back) */ out[k + K.SOIL] = odds(clamp(soil, 0, 0.999));
     out[k + K.SNOW] = odds(white); out[k + K.ICE] = 0;
     // A wood keeps to slopes, hollows and shade, off the river's flat, and where the soil is better or no fire was; the more a level can hold, the plainer.
     wants[w] = 0.5 * smooth(0.05, 0.4, g) + 0.12 * low * (1 - smooth(0.02, 0.1, g)) - 0.75 * (1 - smooth(0.55, 1.05, flat)) + 0.12 * dip + 0.07 * shade * smooth(0.02, 0.15, g) + o.soil[w];
@@ -121,7 +137,6 @@ export function wetnessOf(l: number, water: number, g: number, faces: number, fa
 const WALL = 0.05;
 /** ...and one of which so much is too steep to graze carries its wood by itself. */
 const HANG = 0.25;
-export const WALLS_FROM = 5;
 /**
  * RUBBLE LIES UNDER A FACE, where the slope lies back: a fan at the foot of each gully, as long as the face over it is high and at the most some 150 m, narrow above and broad below, with gaps between. No face over it, no rubble. Told once, at 24 m a
  * sample (`FANS`); the finer level is dealt it. `from`, `full`: how steep the ground must be to hold it, `last`, `none`: and where stones roll on; `long`: how many samples at the most. `ofRock`: how much of it there is for each part of rock, for the far land, which sees no fan (measured: Temp/lit-rock/amounts.cjs).
@@ -132,16 +147,14 @@ const FANS = 6;
 export function wallsOf(o: Land, alive: Float32Array | null = null): Uint8Array | null {
   if (o.l < WALLS_FROM) return null;
   const n = WIDE * WIDE, out = new Uint8Array(5 * n), { h, step } = o;
-  // (6 m of ground can be a bump: it is the hillside that is too steep, so level 7 reads its slope over the same 48 m as level 6, and a face is one piece on both.)
-  const e = o.l < 7 ? 1 : 4, edge = o.l === 5 ? 0.2 : o.l === 6 ? 0.05 : 0.03, wide = o.l === 5 ? 1.3 : 1; // (Over 97 m a hillside is told flatter by that much: Temp/lit-rock/fit.cjs.)
-  const lean = [0, 0]; const slopeAt = (c: number): number => { lean[0] = (h[c + e] - h[c - e]) / (2 * e * step); lean[1] = (h[c + e * RAST] - h[c - e * RAST]) / (2 * e * step); return Math.sqrt(lean[0] * lean[0] + lean[1] * lean[1]); };
+  const edge = o.l === 5 ? 0.06 : 0.02, slopeAt = (c: number): number => fallAt(h, c, o.l, step);
   /** ...for the slope read last, `sun` as `bareFrom` has it. */
-  const sunAt = (x: number, y: number, g: number): number => (lean[0] * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + lean[1] * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) / Math.max(1e-6, g);
-  const dipAt = (c: number): number => Math.tanh(((h[c + 4] + h[c - 4] + h[c + 4 * RAST] + h[c - 4 * RAST]) / 4 - h[c]) / (step * 0.8));
+  const sunAt = (x: number, y: number, g: number): number => (FALL[0] * (o.pole[0] + o.pole[2] * (x - REACH) + o.pole[4] * (y - REACH)) + FALL[1] * (o.pole[1] + o.pole[3] * (x - REACH) + o.pole[5] * (y - REACH))) / Math.max(1e-6, g);
+  const dipAt = (c: number): number => gullyAt(h, c, step);
   const face = new Float32Array(n);
   for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) {
     const w = y * WIDE + x, c = (y + 4) * RAST + x + 4, g = slopeAt(c); if (g < 0.1) continue;
-    const sun = sunAt(x, y, g), live = alive === null ? 1 : alive[w], white = g > 0.95 ? 0 : whiteWithin(-9 - o.heat[w], g, step), rock = bareAt(g * wide, sun, dipAt(c), 1 - live, edge) * (1 - 0.7 * white), soil = Math.min(1 - rock, 0.35 * soilWithin(o.l, g, o.cut[w])) * (1 - white);
+    const sun = sunAt(x, y, g), live = alive === null ? 1 : alive[w], white = g > 0.95 ? 0 : whiteWithin(-9 - o.heat[w], g, step), rock = bareAt(g, sun, dipAt(c), 1 - live, edge) * (1 - 0.7 * white), soil = Math.min(1 - rock, 0.35 * soilWithin(o.l, g, o.cut[w])) * (1 - white);
     face[w] = rock; if (rock + soil >= WALL) { out[w] = Math.round(rock * WHOLE); out[n + w] = Math.round(soil * WHOLE); }
   }
   if (o.l === FANS) for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) {
@@ -149,17 +162,17 @@ export function wallsOf(o: Land, alive: Float32Array | null = null): Uint8Array 
     // Up the slope, a sample at a time: is there a face, how far up, and how high is it?
     let u = x, v = y, far = 0, high = 0, foot = -1;
     for (let t = 1; t <= 2 * RUBBLE.long; t += 1) {
-      const a = Math.round(u), b = Math.round(v), m = slopeAt((b + 4) * RAST + a + 4); if (m < 1e-3) break; u += lean[0] / m; v += lean[1] / m; const p = Math.round(u), q = Math.round(v); if (p < 0 || q < 0 || p >= WIDE || q >= WIDE) break;
+      const a = Math.round(u), b = Math.round(v), m = slopeAt((b + 4) * RAST + a + 4); if (m < 1e-3) break; u += FALL[0] / m; v += FALL[1] / m; const p = Math.round(u), q = Math.round(v); if (p < 0 || q < 0 || p >= WIDE || q >= WIDE) break;
       if (face[q * WIDE + p] > 0.5) { if (foot < 0) { foot = q * WIDE + p; far = t; } high += 1; } else if (foot >= 0 || t >= RUBBLE.long) break;
     }
     if (foot < 0 || far > high * 1.5) continue;
     const fan = 0.55 * dipAt(((foot / WIDE | 0) + 4) * RAST + (foot % WIDE) + 4) + 0.35 * dipAt(c) + 0.6 * (far / Math.min(RUBBLE.long, high * 1.5)) - 0.12, much = RUBBLE.most * holds * smooth(-0.05, 0.12, fan);
     if (much > 0.02) out[4 * n + w] = Math.min(WHOLE - out[w] - out[n + w], Math.round(much * WHOLE));
   }
-  // (Wood hangs on what is steep and not bare, off the flat a river has worn.)
+  // (Wood hangs on what is steep and not bare, off the flat a river has worn. Close under the border of a face it is dealt, like all else: what rock the parent has besides goes there, and in a sample already full of wood it would be scraps.)
   for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) {
     const w = y * WIDE + x, live = alive === null ? 1 : alive[w]; if (live === 0) continue; const g = slopeAt((y + 4) * RAST + x + 4); if (g < 0.1) continue;
-    const white = g > 0.95 ? 0 : whiteWithin(-9 - o.heat[w], g, step), hangs = hangsAt(g, sunAt(x, y, g)) * live * (1 - white) * smooth(0.55, 1.05, o.flat[w]);
+    const white = g > 0.95 ? 0 : whiteWithin(-9 - o.heat[w], g, step), sun = sunAt(x, y, g), under = bareFrom(sun, dipAt((y + 4) * RAST + x + 4), 1 - live) - g, hangs = o.l > 5 && under > 0 && under < 0.12 ? 0 : hangsAt(g, sun) * live * (1 - white) * smooth(0.55, 1.05, o.flat[w]);
     if (hangs >= HANG) out[(o.heat[w] < 7 ? 3 * n : 2 * n) + w] = Math.floor(hangs * (WHOLE - out[w] - out[n + w] - out[4 * n + w]));
   }
   return out;
