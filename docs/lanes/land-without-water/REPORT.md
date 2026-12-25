@@ -3,13 +3,14 @@
 **Kept:** with the switch off (`LAND_WITHOUT_WATER.on`, `app/lib/backdrops/land-without-water.ts`, off in every push) nothing is fetched, no thread starts, 336 pictures of two journeys are main's to the last cell; a world's own hue; metal worlds' own inks; the past as `past.ts` tells it, height for height. **Better:** on any dead world of any hour, with no key and no file, one rolls from the system to the foot of a wall and it is one land by one hand all the way: ringed basins and drowned ones, one hue, the hand's blue shade, a black sky, dust that lies calm, blocks with faces, and a landing chosen for its wall.
 
 ## What isn't right, or not known
-1. **Memory is over what is allowed.** At the foot the browser holds 0.62 GB more than before (0.62 and 0.73 over today's page at the same place, second and first fall; allowed 0.5). Of it 290 MB are the drawer's sheets on the card, 97 its two helpers, 52 my two. My own squares went from 60 to 30 MB. The rest is the line's: its limit over all threads is taken here as soon as it is there. A minute after leaving, some 0.15 GB more than today's page keeps are not given back yet; no thread, square or sheet of ours is left, so it is what the browser hasn't cleared. Ten falls one after another are not measured.
+1. **Memory: 0.44 GB over today's page at the same place after a second fall, 0.60 after a first** (allowed 0.5): the browser hasn't cleared up by then what the first one left. Rivers, cuts and courses have no sheets on a dead world any more, and there are 300 skins in place of 400: the card's part went from 330 to 245 MB. The one limit of `land-for-all-memory.ts` holds here too. Ten falls on two worlds in turns (before those sheets went): 952 MB at the second, 1,002 at the tenth, flat from the third on. After leaving, some 0.1 GB more stays than without; no thread, square or sheet of ours is left by then.
 2. **No real card has seen it.** Here the card is imitated. Once, where the ground's camera takes over, one picture waits 13 s for it: the door that hands the picture on waits while the card translates. The page's own work is 16 ms at the most in any picture of a fall. How long a real card takes there must be timed.
-3. **A square costs 24 ms with one helper, 30 with two;** 34 and 40 on a world with three rays (`rayAt` asks two waves for each ray at each sample). It was 20 before worlds-2 aged its craters. The six kept dead worlds go the plain way, 80 ms: they have today's brushes and no past.
+3. **A square costs 24 ms with one helper, 30 with two;** 34 and 40 on a world with three rays (`rayAt` asks two waves for each ray at each sample). It was 20 before worlds-2 aged its craters. Tearing the borders added nothing one can measure (the old and the new form side by side on the same loaded machine: 21 and 22 ms, 19 and 16). The six kept dead worlds go the plain way, 80 ms: they have today's brushes and no past.
 4. **The great shade across a basin from high up is still missing** (18:43Z, 4): the map tells light by slope alone. The line has it (`GREAT`), off for its cost on the small card.
-5. **At a low sun level ground leans to the blue,** up to 18 degrees off the world's own hue at 8 degrees of sun; map, land and foot agree with each other within 1. Floods part from the map by 27 there.
+5. **At a low sun level ground leans to the blue,** on purpose; map, land and foot agree with each other (HUE below).
 6. **Moons:** the page lets nobody visit one as a world (only planets have ground), so there is nothing to put the land on. `isDead` takes them as they are.
-7. Blocks don't lie at the end of a track, strings of craters don't point home, no stand is chosen for a breach in a wall or for a gorge's edge by name: the skyline alone decides.
+7. The wall is still a printed step where a great basin has one, and a scarp one wall of one height: both are `past.ts` (FOR WORLDS 2, 6 and 7). Blocks don't lie at the end of a track; strings of craters don't point home; no stand is chosen for a breach in a wall.
+7a. **"No sea, then your ground" (19:33Z) wouldn't reach the worlds meant.** Counted: without any sea but with air there are 29, all of metal. The 45 dry tan ones and the volcanic ones each have a little sea, 4 to 16 in 100. They need water in these squares: heights under nought not lifted, a shore, the line's sea ink. That is a step of its own; say if it is to come next.
 8. In the films the page's time goes by the picture, so they show the look and not the waits; those are measured apart (below).
 
 ## Step 1: what a square costs
@@ -24,18 +25,25 @@ On the page's own helpers in a browser, four cores, quiet, everything in it that
 The first second is code being compiled; it goes by while one flies there. **How** (`round/dead-fast.ts`): what is smooth over a square is reckoned at every second or fourth sample and laid between; what happened to the world is laid over the whole square, one thing after another; each small crater is looked up once. **Its judge:** each helper holds three squares against `sample` before a world's first one, and where they disagree makes that world the plain way: slower, never another land. `Temp/land-without-water/guard.cjs` asks all 279 dead worlds at a dozen squares each; **run it whenever `past.ts`, `planet.ts` or `finish.ts` changes.**
 
 ## Rolling down in real time (`waits.cjs`, a small picture, four cores)
-From a point in its system to 1.7 m: the ball stood after 8.5 s of rolling, most of it the card's programs; the fall waited for its land 0.28 s at the longest; the page's own work 16 ms at the most in a picture; the card see 2 above.
+From a point in its system to 1.7 m: the ball stood after 8.5 s of rolling, most of it the card's programs; the fall waited for its land 0.3 s at the longest in one run and 1.1 in another, 0.9 of that one picture of the imitated card; the page's own work 20 ms at the most in a picture; the card see 2 above.
 
 ## Pictures (600 x 323, the page's own thread)
 | | |
 |---|---|
-| `films/dead-film.mp4`, `dead-film-b.mp4` | 22 s in one go, by the wheel alone, the world turning: from a point to a floor of blocks under a stepped wall; from a point to calm dust before a wall in the sun. Beside each its moments |
-| `stills/foot-wall.png`, `foot-blocks.png` | two of those moments, large |
+| `films/dead-film-2.mp4`, `dead-film-2b.mp4` | **DEAD FILM 2:** the same two worlds, the same way, after your page of 20:13Z. The page's clock runs on, so the sun stands elsewhere than in the first two |
+| `films/dead-film.mp4`, `dead-film-b.mp4` | the first two: 22 s in one go, by the wheel alone, the world turning: from a point to a floor of blocks under a stepped wall; from a point to calm dust before a wall in the sun. Beside each its moments |
+| `stills/foot-blocks-2.png` | blocks, dust and the light as they are now |
+| `stills/shore.png`, `dust.png`, `foot-wall.png` | the three of the brief: a flood's dark floor before a hill in the sun, open dust with small craters, the foot of a wall; the sun at 9 degrees in the first two |
+| `stills/foot-blocks.png` | a moment of the first film |
 | `stills/way-down.png`, `metal-8000-km.png` | the edge of night on the way; a world of metal in its own inks, with its scarps |
 | `stills/basin-*.png`, `flood-1800-km.png`, `today.png` | the first push, before the craters aged; and the same world today |
 
-## Your points, one by one
-Horizon: mended (`dead-place.ts`: walls within reach, so far off that they stand some ten degrees up, one looks along them, lit from the side, in the light just outside the shade; of these the best skyline; asked for the sun as it will stand, and once more lower down). Who points somewhere falls there. · Even paint at 1 km: swells of 56 to 1,500 m, more soft hollows than sharp ones, in clumps and gaps. · Smeared foot: blocks with faces from a fist to a house; dust between them five times smoother. · From 400 km: see 4 above. · Lines of height: gone on dead worlds. · Hole or hill: the shade is now worlds-2's blue, and falls on one side. · A square of another tone: it was the near ink of a flood without the map's floor; the two are one now.
+## Your points of 20:13Z
+1. **The rope:** the line is for ball and map alone (levels 0 to 3); under them a scarp is rock where it is steep and dust where it isn't. Its form is asked of worlds-2 below. 2. **Straight edges:** the place that is asked is moved by waves of 56 m to 5 km, then by patches of eleven and four samples at every level; pieces of one to three samples go. 3. **The printed step:** worlds-2. 4. **Blocks:** three to seven faces, each as steep as it broke, tops tilted up to one and a half, sunk by a tenth to six tenths, every other one low, one in three with another leaning on it, small ones round the great. Sizes fall by D^-3.4 (Linne's ejecta, blocks over 4.4 m: arXiv 1812.00590), so one as large as a house to some 0.15 square km. 5. **Soft strokes:** it was the skin's grain, laid along the sun; it is an eighth of itself now, and rock lies in no beds. 6. **The light:** the eye no longer opens; the sun is as strong at evening as at noon, level ground at 8 degrees some two fifths as light, the shade half of noon's. 7. **Memory:** above.
+**And one of my own:** the first try landed by night. One is now taken to the day side while the ball is small, and to a morning before an evening: of 93 landings none lies in the dark (sun 1 to 40 degrees up).
+
+## Your points of 18:43Z and 19:06Z
+Horizon: `dead-place.ts`, walls within reach, so far off that they stand some ten degrees up, one looks along them, lit from the side, in the light just outside the shade; of these the best skyline. Who points somewhere falls there. · Even paint at 1 km: swells of 56 to 1,500 m, more soft hollows than sharp ones, in clumps and gaps. · From 400 km: see 4 above. · Lines of height: gone on dead worlds. · Hole or hill: the shade is worlds-2's blue, and falls on one side.
 
 ## Proved: `node Temp/check-land-without-water.cjs` (`--plants`, `--only`)
 | Claim | Found | Its fault, planted |
@@ -44,13 +52,13 @@ Horizon: mended (`dead-place.ts`: walls within reach, so far off that they stand
 | SAME | 20 squares, levels 0 to 11, two helpers, another order: 0 of 1.1 million numbers differ | a throw that hangs on what was asked: seen |
 | HEIGHT | 2,070 places of ten worlds: 0.002 of a step at the most; neighbours, and the cube's faces over their edges, 0 m; 1,920 places between levels, no step | the lift forgotten; a level by its own noise: both seen |
 | RIMS | 108 rims within 0.6 of a sample from ball to map to country | one level's event moved: seen |
-| HUE | ball, map and near ground 1.0 degrees apart; in the page's pictures, 2,000 to 10 km, 7.0 (the brighter half of the lit ground; all that is lit, half shades with it: 11) | green land's inks: 18.9 |
+| HUE | ball, map and near ground, by the look's own numbers; in the page's pictures, 2,000 to 10 km, 6.7 (the brighter half of the lit ground; all that is lit, half shades with it: 11) | green land's inks: 18.9 |
 | SMALL | each half as wide 3.1 to 4.2 times as many, 40 m down to 1.25 | all of one size: seen |
 | GUARD | 14 of 14 | the rim's height: seen |
-| DOOR | `land-at.ts` answers with the shown land, its lift taken off; dust and craters lie 14 m on `sample` at the most | the lift left on: seen |
+| DOOR | `land-at.ts` answers with the shown land, its lift taken off; dust and craters lie 20 m on `sample` at the most | the lift left on: seen |
 | LET GO | left, gone on to a living world, card lost, helpers dead, pictures too slow: today's ground, no thread | `end()` that ends nothing: seen |
 
-The faults were run on the state of 18:42Z; the claims after the last change. HUE's measure on pictures was changed when the shade became blue on purpose: the plain mean is printed beside it.
+Claims and faults both run on this state, all as they should be; `guard.cjs` whole: 279 of 279 dead worlds go the quick way; `npm run verify` passes. **Not judged here:** `check-world-afar` (wants prepared land files), `check-choose-land` (ran out of time beside other work), `check-calm-meadow`, `check-land-for-all`, `check-record-alive` (stopped by me). `check-land-light` has one red line, the night's meadow, wood and river; it is the same on `claude/land-for-all` alone. HUE's measure on pictures was changed when the shade became blue on purpose: the plain mean is printed beside it.
 
 ## Files
 Mine: `land-without-water.ts` (switch, who watches), `land-without-water-on.ts` (the hand), `terrain/round/dead-land.ts` (source, helper, look), `dead-fast.ts`, `dead-square.ts` (its judge, and what lies there), `dead-pock.ts` (swells, small craters, blocks), `dead-place.ts` (where one lands), `dead-land.worker.ts`, `dead-land-boot.ts`. **Lines in others' files:** `fly-the-land-on.ts` (`Files.dead`, `fallsTo`), `fly-the-land-boot.ts` (1), `backdrop.worker.ts` (3), `finer.ts` (4: `P.bare`), `squares.ts` (`bare`), `round.ts` and `paper.ts` (`uLined`), `afar.ts` (1).
@@ -62,6 +70,8 @@ Mine: `land-without-water.ts` (switch, who watches), `land-without-water-on.ts` 
 1. `export` before `wander`, `basin`, `ring`, `dome`, `gullies`, `line`, `smalls`, `wallOf`, `W`, `B`, `FLOWS`, and the numbers `BROKEN`, `GULLY`, `DROWNED`, `GONE`, `SMALL_FROM`, `SMALL_STEP`, `SMALL_LAYERS`: then `dead-fast.ts` says nothing twice. `wander` with a first and last octave.
 2. `rayAt(p, x, y, z, tear?)`: let the two waves be given; a third of a square on worlds with rays.
 3. `deadTable` for seven given inks (metal): I had to say it again (`tableOf`).
+6. A scarp isn't one wall of one height: three to six pieces, each a little beside the next and overlapping it; its height up and down along it between a third and the whole; its brow in lobes of many sizes; its wall as steep as loose rock lies (25 degrees), slides at its foot; younger craters cut it, older ones are cut by it and pushed out of round.
+7. `basin`'s terraces: each step of a height of its own, running out after a while, sinking into the next, buried by a slide; spurs and gullies between them 1 to 4 km apart; notches in the brow where a later hit took it.
 4. The small craters over 40 m lie evenly; `dead-pock.ts` `rough` has clumps and gaps, the same field would do.
 5. The inner ring's straight stretches with corners come from the wander's coarse waves: one more between 7 and 23.
 
