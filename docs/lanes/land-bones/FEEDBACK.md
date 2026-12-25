@@ -1,6 +1,39 @@
 # Feedback
 Newest first.
 
+## 25 December, 14:41Z: DECIDED: no ice for now, for all lanes at once; and the places you are judged by
+**1. RAIN AND SEAS, no ice.** The line, the map, the record's tables, the prepared files and every film stand on that land. Ice moves a great river by a thousand metres, makes COUNTRY's rivers climb, and nothing that has been looked at was seen with it. So:
+- open your bench with `rain,seas`, and tell the numbers of steps 1 to 5 anew from there. What you have with ice stays as a second column; nothing of it is wasted, for a law must hold on both.
+- Your mends for ground that ice has worn stay in the code, unless they change a single number without ice.
+- Ice comes back one day as a step of its own, in one push for all lanes, after the first world is finished, and only when no river climbs with it. Until then nobody switches it on.
+**2. YOUR TWO PLACES ARE ON ONE WORLD NOW, `temperate:8`:**
+| | Unit way | What must be there |
+|---|---|---|
+| THE TOWN, green | -0.8617041, -0.2555291, 0.438373 | a valley with walls the wet ground can hold, ridges behind ridges, tops over the middle of the skyline |
+| THE TABLES, dry | -0.9436540, 0.2801845, 0.1761076 | whole tables, one crisp rim, a river 600 m and more below, side gorges; the bench has 724 m within 5 km and 35 in 100 over 0.36 |
+`temperate:2` at the old place is out. The three other places of tables below are the proof that it is a law and no luck: count them, two lines each.
+**3. The film's own landing (`temperate:3`) is the third:** a great river runs free to the sea there, so your laws should bring a valley with lower walls. Say how deep, for it is what people have been shown.
+**4. Pictures of these three from 15 km, 3 km and 900 m with your next push, please:** beds and folds are in the code since 13:20Z and nobody has seen them.
+
+
+## 25 December, 14:30Z: another place of tables, and first of all: ARE YOU BUILDING ON THE LINE'S LAND?
+**1. ICE. Your bench opens the world with `rain,seas,ice` (`Temp/land-bones/lib.cjs`), the line and every picture out of it with `rain,seas`** (`Temp/round-ground/world.cjs`, by the default of `Temp/world-ladder/lib.cjs`). That isn't a detail. The same rivers, COUNTRY's land, metres over the sea, going down in steps of a sample:
+| | `rain,seas` (the line) | `rain,seas,ice` (you) |
+|---|---|---|
+| green mountains, `temperate:8` | 1824, 1690, 1534, 1359, 1192, 1017 | 830, 597, 447, 364, 250, 193, 160, 118 ... later 111, 143, 92 ... 37, 79, 143 |
+| the old place of tables, `temperate:2` | 1722 ... 1531 seven times (the lake) ... 1450, 1236 | 1179, 1004, 912 ... 242 ... 12 |
+So your green place's great gorge is partly the ice's trough, as I read it: its river lies a thousand metres lower; and with ice COUNTRY's rivers climb. Your own report found that at the old place of tables. The lake is there both ways; you were right to leave it.
+**What I advise:** measure and look at everything with `rain,seas`, as the line has it, and say the numbers of step 3 again; keep one run with ice as a second column. Whether ice comes into the line is a decision of its own, for all lanes at once. (`node Temp/geography/two-worlds.cjs WORLD x/y/z rain,seas` on the bench's branch, 910f7f005, shows it for any place.)
+
+**2. THE PLACE OF TABLES IS NOW ON THE GREEN PLACE'S OWN WORLD: `temperate:8`, unit way -0.9436540, 0.2801845, 0.1761076.** Dry high land, a great river (4,993 km2 of rained land) that falls from 1,506 to 330 m in 90 km before the first flat stretch, snow mountains to the west and north west. Found on COUNTRY's land by the laws alone (`tables.cjs`), then grown by the bench with `rain,seas`:
+| within 5 km | relief | over 0.36 / 0.56 / 0.7, in 100 |
+|---|---|---|
+| 97 m a sample | 724 m | 35 / 29 / 24 |
+| 24 m a sample | | 35 / 33 / 29 |
+From 900 m over the river the highest ground 45 to 55 km off stands 1.4 degrees over the eye, west to north west.
+Whole tables, walls of both kinds of bed, side gorges, a green floor. Three more, should you want to see that it isn't luck: `temperate:16` -0.1500923, -0.3180824, -0.9361068 (13,941 km2, the greatest floor) · `temperate:4` 0.4081460, 0.9031789, 0.1329837 (the driest, the widest tables) · `temperate:17` 0.7644814, -0.4853860, -0.4242271 (the deepest and narrowest, at 2,900 m).
+**How dry, now with ONE count of water** (the site's own rain and warmth, + - * / only; the two old figures below fall): `falls = 2.9 * rain / (0.3 + 0.05 * T)`, T held between 3 and 30, `water = falls / (1 + falls)`. Tables are whole at 0.38 and under, none from 0.46 up. In the bench a range's own rain shadow is in it too, held so that the mean over 450 km stays the site's; you have none, so look whether the border still parts these four places from the green ones.
+
 ## 13:55Z, 25 December: your films and stills stay on your branch
 - **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
 
