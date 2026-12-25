@@ -20,6 +20,8 @@ const POINTS = 2;
 const RING = 96;
 /** A pit is dug a stroke at a time, so many a second, each so deep against its width. */
 const PITS = 6, PIT = 0.06;
+/** TAKING BACK GOES ON WHILE ITS KEY IS HELD: the second stroke so many seconds after the first, each wait then shorter than the last by so much, down to the shortest. (Ten seconds' pit, sixty strokes, is gone in some four.) */
+const AGAIN = { first: 0.45, next: 0.22, less: 0.88, least: 0.03 };
 const HEAD = '#version 300 es\nprecision highp float;\n';
 const RINGS = { ring: [`${HEAD}layout(location = 0) in vec3 a; uniform mat3 uLook; uniform vec2 uLens; void main() { vec3 v = uLook * a; gl_Position = vec4(v.x * uLens.x, -v.y * uLens.y, 0, v.z); }`, `${HEAD}uniform vec3 uInk; out vec4 o; void main() { o = vec4(uInk, 1); }`] } as const;
 
@@ -35,6 +37,9 @@ export class HandKeys {
   private readonly held = new Set<HandKey>();
   private rising: { x: number; y: number; up: number } | null = null;
   private wait = 0;
+  private again: { left: number; next: number } = { left: 0, next: 0 };
+  /** How many strokes this holding of the key has taken back. */
+  taken = 0;
   private now = 0;
   private ring: { gl: WebGL2RenderingContext; made: Ahead; v: WebGLVertexArrayObject; b: WebGLBuffer } | null = null;
   /** `raw`: the land as nobody touched it. `store`, `place`: where strokes are kept, and under what name (`hand-store.ts`). */
@@ -46,7 +51,7 @@ export class HandKeys {
   private hand(): Hand { if (this.round.hand === null) { const h = new Hand(this.at, this.high); this.round.hand = h; if (this.round.near !== null) { h.call = this.round.near.call; this.round.near.hand = h; } } return this.round.hand; }
   private rocks(): Lakes { const h = this.hand(); return (h.lakes ??= new Lakes(h)); }
 
-  down(key: HandKey): void { if (!this.on) return; if (key === 'back' && !this.held.has('back')) this.takeBack(); this.held.add(key); }
+  down(key: HandKey): void { if (!this.on) return; if (key === 'back' && !this.held.has('back')) { this.taken = 0; this.again = { left: AGAIN.first, next: AGAIN.next }; this.takeBack(); } this.held.add(key); }
   up(key: HandKey): void { this.held.delete(key); if (key === 'raise') this.letGo(); }
   /** The page lost the keys (another window, the hand put away): what is rising stays as high as it is. */
   drop(): void { this.held.clear(); this.letGo(); }
@@ -57,7 +62,11 @@ export class HandKeys {
 
   private keep(s: Stroke): void { void this.store?.add(this.place, s); }
   private letGo(): void { if (this.rising === null) return; this.rising = null; const s = this.hand().letGo(this.now, rounded); if (s !== null) this.keep(s); }
-  private takeBack(): void { const h = this.round.hand; if (h === null) return; const s = h.newest(); if (s !== null && h.takeBack(s)) void this.store?.remove(this.place, s); }
+  private takeBack(): void { const h = this.round.hand; if (h === null) return; const s = h.newest(); if (s !== null && h.takeBack(s)) { this.taken += 1; void this.store?.remove(this.place, s); } }
+  /** ALL OF IT AT ONCE, what lies in the store from earlier days too. */
+  takeAll(): void { this.letGo(); const h = this.round.hand; if (h !== null) for (let s = h.newest(); s !== null && h.takeBack(s); s = h.newest()); void this.store?.clear(this.place); }
+  /** How many strokes stand and aren't on their way out. */
+  get stands(): number { return this.round.hand?.stays ?? 0; }
 
   /** Where the way through a cell of the picture meets the ground: some two hundred heights are asked. */
   private pointed(eye: Eye, px: number, py: number): HandKeys['aim'] {
@@ -71,11 +80,19 @@ export class HandKeys {
     if (this.on && this.held.has('hurry')) this.ahead += dt * HURRY; this.now = clock + this.ahead; const lakes = this.round.hand?.lakes ?? null; if (lakes !== null) lakes.now = this.now; if (!this.on) return this.now;
     if (this.rising === null) this.aim = this.pointed(eye, px, py); const { aim } = this;
     if (this.held.has('raise') && aim !== null) { if (this.rising === null) { this.rocks(); this.round.readyRocks(gl); this.rising = { x: Math.round(aim.x * 100) / 100, y: Math.round(aim.y * 100) / 100, up: 0 }; this.half = Math.round(this.half * 100) / 100; } const r = this.rising; r.up = Math.min(this.most, r.up + dt * Math.max(3, this.most * 0.7)); this.hand().rise(r.x, r.y, this.half, r.up, this.most); }
+    if (this.held.has('back')) { const a = this.again; a.left -= dt; while (a.left <= 0) { this.takeBack(); a.left += a.next; a.next = Math.max(AGAIN.least, a.next * AGAIN.less); } }
     if (this.held.has('lower') && aim !== null) { this.wait -= dt; if (this.wait <= 0) { this.wait = 1 / PITS; const s = rounded({ x: aim.x, y: aim.y, r: Math.min(this.half, 60), deep: Math.min(this.half, 60) * PIT, at: this.now }); this.hand().dig(s); this.keep(s); } }
     return this.now;
   }
   /** How the newest lake stands; nothing where there is none. */
   lake(): string { const L = this.round.hand?.lakes ?? null; if (L === null || L.list.length === 0) return ''; const q = L.stands(L.list.length - 1); if (q.basin === null) return ''; return q.full ? 'THE LAKE RUNS OVER' : `THE LAKE IS ${(q.level - q.basin.low).toFixed(1)} M DEEP, ${Math.max(0, q.basin.sill - q.level).toFixed(1)} M TO THE RIM`; }
+  /** Where the newest lake lies for whoever looks: 'behind': beyond the rock that holds it; 'back': behind oneself; null: in sight, or there is none that stands. */
+  hides(eye: Eye): 'behind' | 'back' | null {
+    const hand = this.round.hand, L = hand?.lakes ?? null; if (hand === null || L === null || L.list.length === 0) return null; const k = L.list.length - 1, { basin: b, level, full } = L.stands(k), R = L.list[k].rocks; if (b === null || (!full && level - b.low < 2)) return null;
+    const wide = Math.sqrt(b.from.length); let x = 0, y = 0, n = 0; for (let q = 0; q < b.from.length; q += 1) if (b.from[q] < level) { x += b.x0 + (q % wide) * b.one; y += b.y0 + Math.floor(q / wide) * b.one; n += 1; } if (n === 0) return null; x /= n; y /= n;
+    const [e, m, u] = hand.frame, w = dot(eye.at, u), px = (dot(eye.at, e) / w) * RADIUS, py = (dot(eye.at, m) / w) * RADIUS, rx = R.reduce((s, r) => s + r.x, 0) / R.length, ry = R.reduce((s, r) => s + r.y, 0) / R.length;
+    if ((x - px) * dot(eye.ahead, e) + (y - py) * dot(eye.ahead, m) < 0) return 'back'; return (x - rx) * (rx - px) + (y - ry) * (ry - py) > 0 ? 'behind' : null;
+  }
   /** How high the rock is by now that is just rising (metres); null: none is. */
   get rises(): number | null { return this.rising?.up ?? null; }
   /** Words on keys, no pictures. `name`: what a key is called on this page. */

@@ -17,11 +17,14 @@ export function landAsked(search: string): LandKey | null {
   const said = new URLSearchParams(search).get('land');
   return said === '1' ? 'card' : said === 'soft' ? 'soft' : null;
 }
+/** THE LINE OF NUMBERS (how long a picture takes) is for whoever measures: `&ms=1` beside the key. It is written all the same, hidden, so that a measuring page can read it. */
+export const numbersAsked = (search: string): boolean => new URLSearchParams(search).get('ms') === '1';
+export const isNumbers = (words: string): boolean => words.startsWith('THE NEW GROUND \u00b7 MS');
 
 /** THE HAND ON THE LAND, its keys (`./fly-the-land-hand.ts`): what the page says was pressed; `roll`: the wheel, so many notches forward, while the hand is out. */
-export type HandAsk = { down: 'raise' | 'lower' | 'back' | 'hurry' } | { up: 'raise' | 'lower' | 'back' | 'hurry' } | { drop: true } | { out: boolean } | { roll: number };
+export type HandAsk = { down: 'raise' | 'lower' | 'back' | 'hurry' } | { up: 'raise' | 'lower' | 'back' | 'hurry' } | { drop: true } | /** All that was ever done here goes. */ { all: true } | { out: boolean } | { roll: number };
 /** ...and what the page's line of words is told: whether it stands there (one is at rest, low over the land), whether the hand is out for the mouse, and what is happening while a key is held (`doing`), in words. */
-export type HandSays = { shown: boolean; /** Low over the land, but not there yet (one still flies, or the card is still at what rocks are drawn with): no words, and a rock asked for already comes as soon as it can. */ waits: boolean; /** One is too high to raise anything, but sees what was raised: taking back and time are left. */ high: boolean; out: boolean; doing: 'raise' | 'hurry' | null; busy: string };
+export type HandSays = { shown: boolean; /** Low over the land, but not there yet (one still flies, or the card is still at what rocks are drawn with): no words, and a rock asked for already comes as soon as it can. */ waits: boolean; /** One is too high to raise anything, but sees what was raised: taking back and time are left. */ high: boolean; out: boolean; doing: 'raise' | 'hurry' | 'back' | null; busy: string; /** How many rocks and pits stand, those of earlier days too. */ stands: number; /** Said once, beside the keys: where the lake is. */ note: string };
 
 /** What the page's thread asks, once it is there (`./fly-the-land-on.ts`). */
 export type LandHand = {
