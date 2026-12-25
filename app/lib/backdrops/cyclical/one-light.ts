@@ -5,8 +5,8 @@ import type { KindId } from './places';
  *
  * The light of all its cells added up (as light, not as the numbers of a colour), against its long half squared. A round smudge has `SMUDGE_HAS` of its ink so; its own
  * sky, made of its own suns, has `SKY_HAS` by its kind, whatever its age. Between the two its grains used to have four to six times less than the smudge at one roll, and a
- * giant's half of what its own sky has. Now they lead from the one to the other, the same share at every roll. Nothing is brightened: the grains have the inks they had, and there are
- * as many of them as that light takes.
+ * giant's half of what its own sky has. Now they lead from the one to the other, the same share at every roll. The grains have the inks they had, and there are as many of them as that light takes, but never so many
+ * that they close up into a disc: what light is left then is gathered in the ones there are, as the dots inside a galaxy have theirs (`glow.ts`).
  *
  * PURE: nothing here reads the screen, the palette or the clock.
  */
@@ -40,30 +40,45 @@ export function thickOf(dens: Uint8Array, shift: Int8Array): Uint16Array {
   return out;
 }
 /**
- * How much thicker than they lie a stamp's grains have to be for `want` of light (over the long half squared, its core's own light taken off), read in `inks` (three tones each of
- * four ages, the youngest first), `young` the share of its young grains that are. Never past where every cell it has is lit.
+ * How a stamp's grains come to `want` of light (over the long half squared, its core's own light taken off): so much thicker than they lie (`gain`), and each so much more light
+ * (`each`: 1, but where they may lie no thicker). Read in `inks` (three tones each of four ages, the youngest first), `young` the share of its young grains that are.
  */
-export function thicker(thick: Uint16Array, half: number, inks: ArrayLike<number>, young: number, want: number): number {
+export function grainsFor(thick: Uint16Array, half: number, flat: number, inks: ArrayLike<number>, young: number, want: number, out: { gain: number; each: number }): void {
   const light = (n: number): number => lightOf(inks[n]);
-  // (Each lot's own light, once: a young one shows young or not.)
-  let gain = 1;
-  for (let k = 0; k < 10; k += 1) {
-    let has = 0;
+  /** Its light and its lit cells with so much of `gain`, over its half squared. */
+  let [has, lit] = [0, 0];
+  const with_ = (gain: number): void => {
+    [has, lit] = [0, 0];
     for (let s = 0; s < 4; s += 1) for (let d = 0; d < THICK; d += 1) {
       const count = thick[s * THICK + d];
       if (count === 0) continue;
       const lies = d * 16 + 8;
       const tone = lies >= 180 ? 2 : lies >= 90 ? 1 : 0;
-      const own = s === 0 ? young * light(tone) + (1 - young) * light(3 + tone) : light(s * 3 + tone);
-      has += count * Math.min(1, (lies / 255) * gain) * own;
+      const n = (count * Math.min(1, (lies / 255) * gain)) / (half * half);
+      lit += n;
+      // (A young one shows young or not.)
+      has += n * (s === 0 ? young * light(tone) + (1 - young) * light(3 + tone) : light(s * 3 + tone));
     }
-    const share = has / (half * half);
-    if (share <= 0) return 1;
-    const by = want / share;
+  };
+  const most = LIES * Math.PI * flat;
+  let gain = 1;
+  for (let k = 0; k < 8; k += 1) {
+    with_(gain);
+    if (has <= 0) break;
+    const by = Math.min(want / has, most / lit);
     gain = Math.max(0.1, Math.min(MOST, gain * by));
     if (Math.abs(by - 1) < 0.02) break;
   }
-  return gain;
+  with_(gain);
+  out.gain = has > 0 ? gain : 1;
+  out.each = has > 0 ? Math.max(1, want / has) : 1;
 }
-/** (An old giant's dim grains have to lie thickest: its own sky fills more than half the cells it covers.) */
 const MOST = 60;
+/** The most of its oval a stamp's grains fill: with more they close up. */
+const LIES = 0.2;
+/** A colour with so many times the light, its hue as it is, no further than a colour goes. */
+export function withLight(p: number, times: number): number {
+  const [r, g, b] = [p & 255, (p >>> 8) & 255, (p >>> 16) & 255];
+  const by = Math.min(times ** (1 / 2.2), 255 / Math.max(1, r, g, b));
+  return ((p & 0xff000000) | Math.round(r * by) | (Math.round(g * by) << 8) | (Math.round(b * by) << 16)) >>> 0;
+}

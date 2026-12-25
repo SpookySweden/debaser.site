@@ -30,7 +30,7 @@ import { behindLight, DARK, drawEnding, drawRise, drawUnseen, ENDING, keepBare, 
 import { drawBent } from './darkweb';
 import { CALM, gliding, readSandboxAction, simNow, speedNow, type Sandbox } from './sandbox';
 import { DWARFS, dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
-import { lightAt, lightOf, ONE_LIGHT, thicker } from './one-light';
+import { grainsFor, lightAt, lightOf, ONE_LIGHT, withLight } from './one-light';
 import { lookOf, makeCache, stampable, stampAt, STAMPS, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
 import { SOUP, webShows } from './soup';
@@ -1528,7 +1528,7 @@ function smudgeAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: num
   const y0 = Math.max(0, Math.floor(cy - r));
   const y1 = Math.min(h - 1, Math.ceil(cy + r));
   const r2 = r * r;
-  let lit = r > SMUDGE_SURE;
+  let hit = r > SMUDGE_SURE;
   for (let y = y0; y <= y1; y += 1) {
     const dy = y + 0.5 - cy;
     const b = (y & 3) << 2;
@@ -1539,12 +1539,12 @@ function smudgeAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: num
       const fade = 1 - d2 / r2;
       if (fade * fade > BAYER[b + (x & 3)] && (part === 0 || grainOf(x - gx, y - gy, trait + 3) >= part)) {
         pixels[y * w + x] = colour;
-        lit = true;
+        hit = true;
       }
     }
   }
   // (So small that it fell between the dither's lit places: one cell, as the dot it was a roll ago. Till 2026-12-25 it went out there.)
-  if (!lit && part === 0 && ONE_LIGHT.on && gx >= 0 && gx < w && gy >= 0 && gy < h) pixels[gy * w + gx] = colour;
+  if (!hit && part === 0 && ONE_LIGHT.on && gx >= 0 && gx < w && gy >= 0 && gy < h) pixels[gy * w + gx] = colour;
 }
 /** Past this half a smudge always hits some. */
 const SMUDGE_SURE = 3;
@@ -1996,6 +1996,8 @@ export function litOf(ink: number, light: number, floor: number): number {
   if (light < 0) return ink;
   return light < 1 ? mix(floor, ink, light) : shade(ink, Math.min(light, 255 / Math.max(1, ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255)));
 }
+/** How that galaxy's grains come to their light (`one-light.ts`). */
+const GRAINS_NOW = { gain: 1, each: 1 };
 /**
  * Crowd member `j`'s stamp if it is stamped (GALAXY-LIFE 15.2: its own dealt arms, from the seed the dive enters), or null for the
  * plain oval. Sets STAMP_NOW to what `stampAt` reads.
@@ -2034,7 +2036,9 @@ export function stampFor(c: Crowd, j: number, source: InkSource, always = false)
   if (ONE_LIGHT.on && !always && stamp.thick !== undefined) {
     const across = kindIx === 0 ? 0 : acrossOf(a);
     const core = across * across * lightOf(mix(c.colour[j], CORE, SMUDGE.core));
-    STAMP_NOW.gain = thicker(stamp.thick, stamp.half, STAMP_NOW.tones, STAMP_NOW.young, Math.max(0, lightAt(kind, c.colour[j], c.zoom[j]) - core / (a * a)));
+    grainsFor(stamp.thick, stamp.half, flat, STAMP_NOW.tones, STAMP_NOW.young, Math.max(0, lightAt(kind, c.colour[j], c.zoom[j]) - core / (a * a)), GRAINS_NOW);
+    STAMP_NOW.gain = GRAINS_NOW.gain;
+    if (GRAINS_NOW.each > 1) for (let n = 0; n < 12; n += 1) STAMP_NOW.tones[n] = withLight(STAMP_NOW.tones[n], GRAINS_NOW.each);
   }
   return stamp;
 }
