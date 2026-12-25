@@ -9,7 +9,7 @@ import { candidateOf, crowdOf, type Candidate, CRASHES_ACTION, freeKey, newCrash
 import { SEEING, seeThrough } from '../seeing/looking';
 import { ON_WORLD_READING } from '../seeing/switch';
 import { newPassage, passageBegins, passageFades, passageOver, type Passage } from '../seeing/passage';
-import { hearthSeen } from '../starfieldplus/hearth-live';
+import { PRACTISED, hearthSeen, practiseWay } from '../starfieldplus/hearth-live';
 import { seesNothing, wholeFrom } from '../starfieldplus/hearth-lens';
 import { HEARTH } from '../starfieldplus/hearth';
 import { NOTHING_READING, OUTSIDE_READING } from '../seeing/switch';
@@ -384,8 +384,11 @@ const WAITED_LEAST = 8;
 /** The web's camera ease a step in OMEGA, which steps it every frame: two of these go as far as one `ZOOM.ease` did every second frame. */
 export const WEB_EASE = 1 - Math.sqrt(1 - ZOOM.ease);
 
+/** The warm-up's small pictures of a galaxy from within; then each way of seeing one whole, WEIGHT among them, so many times round (one after another each time: code made quick for one way alone is slow again at the next). */
+const WITHIN = 8;
+const WAYS_ROUND = 3;
 /** The warm-up: how many small pictures it draws, one a turn, and how many it has drawn. */
-export const WARM = { most: 8, drawn: 0 };
+export const WARM = { most: WITHIN + WAYS_ROUND * (PRACTISED.length + 1), drawn: 0 };
 /** From how far off each of them sees the great hole (`visit.zoom`: where it begins to bend the sky, nearer, and at it); 0: one beside a sun. */
 const WARM_HOLE = [0, 60, 0, 12, 1, 0, 60, 3];
 
@@ -447,7 +450,24 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
     skyOf(cosmos.cycle, cosmos.rails, 0, { w: env.w, h: env.h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? 0), k: spreadAt(cosmos.rails.f) }, sky.camera, (i) => webInkOf(cosmos, i), (i, zoom) => webOvalOf(cosmos, i, zoom));
     yield;
   }
+  // (Seen through and put back within one piece: what a picture is seen in is one thing for the page.)
+  const passage = newPassage();
   while (WARM.drawn < WARM.most) {
+    if (WARM.drawn >= WITHIN) {
+      const n = WARM.drawn - WITHIN;
+      const way = PRACTISED[n % (PRACTISED.length + 1)];
+      if (HEARTH.on) {
+        if (way !== undefined) yield* practiseWay(way, {}, Math.floor(n / (PRACTISED.length + 1)));
+        else yield* practiseWeight(sky, values, pixels, small);
+        passageBegins(passage, pixels, `${n}`, n, false);
+        pixels.fill(n + 1);
+        for (let k = 1; k < 4; k += 1) passageFades(passage, pixels, n + k / 8, false, false, 0);
+        passageOver(passage, pixels, small.w, small.h, n + 0.3, false);
+      }
+      WARM.drawn += 1;
+      yield;
+      continue;
+    }
     // (By turns beside its sun and near its great hole. Since THE HOLE IS FAR it bends nothing seen from a sun: all that knows how to bend, the body, the clouds, the stars behind, was gone through for the
     // first time in one picture on the way in to it, of 50 to 110 ms.)
     const near = WARM_HOLE[WARM.drawn % WARM_HOLE.length];
@@ -459,6 +479,23 @@ function* warming(values: Values, env: EngineEnv, cosmos: CyclicalState): Genera
     holdFar(sky, values);
     yield* renderSteps(sky, values, pixels, {}, small);
     WARM.drawn += 1;
+    yield;
+  }
+}
+
+/** WEIGHT of the small galaxy, from a little way off its sun: its first press was a picture of 38 to 45 ms. */
+function* practiseWeight(sky: StarState, values: Values, pixels: Uint32Array, small: EngineEnv): Generator<void, void, void> {
+  goTo(sky, 0, values);
+  if (sky.visit !== null) Object.assign(sky.visit, { arrive: 1, zoom: 60, shown: 60 });
+  for (let k = 0; k < 3; k += 1) {
+    starfieldplusEngine.step(sky, values, small);
+    yield;
+    seeThrough({ ...values, layer: 'weight' });
+    try {
+      starfieldplusEngine.render(sky, values, pixels, {}, small);
+    } finally {
+      seeThrough(null);
+    }
     yield;
   }
 }
