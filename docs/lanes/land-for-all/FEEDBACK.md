@@ -1,6 +1,9 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 18:57Z: take the land's newest line in before the next step
+Since 17:48Z you and the land have moved apart: with `claude/round-ground` 445adec1a you clash in `terrain/round/far-first.ts`, with `main` in that file, `shade.ts` and `backdrop.worker.ts`. The line has `main` in already: **merge `claude/round-ground`, not `main`,** then what is left is small. Under `terrain/round/` its side stands and yours comes on top. The land's memory is being cured in the same files just now, by one hand; so the smaller your changes there, the better.
+
 ## 25 December, 18:18Z: MEMORY has one limit, for you as for the line; and the form (0c4380b87) is good, with one change
 **1. Memory.** Two falls on the prepared world take the browser from 1.3 to 2.5 GB. That is being measured and mended in the line first; the figure in MB comes from there (`docs/lanes/round-ground/TIMES.md`), don't choose one of your own. What holds for you already:
 - **One limit over ALL threads together:** the page's, the drawer's, the helpers', the one for near things, and the card's sheets. Not a limit each.
@@ -23,4 +26,3 @@ The page's own choice CYCLE (a universe that lives 10 minutes instead of an hour
 ## 25 December, 16:59Z: how to know a landing with MOUNTAINS, for step 1's choosing
 Land high over the eye is not a range: a ramp has the same degrees and looks like a flat line. **What tells is the highest top over the MIDDLE of the skyline,** 60 degrees wide, eye 900 m over the river, ground 8 to 95 km off, true heights: under 1 a plain, about 2 hills, from 2.5 on mountains (the bar has 3). It costs one ring of rays over COUNTRY's land (`Temp/geography/free.cjs` and its neighbours on `claude/think-paper-fits-48e9d8` count it).
 So among an hour's candidates a landing with 2.5 and more wins over one without, if its bank is as good and its sun stands over it. On one world counted through, `temperate:3`, there are 17 such stands within 60 km of its landing, on another none among 150: so ask some 100 river stretches of each candidate, not only the first good bank.
-
