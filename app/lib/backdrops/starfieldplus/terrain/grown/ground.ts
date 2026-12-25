@@ -221,6 +221,8 @@ export function sayOf(kept: ReadonlyMap<number, unknown>, name: number, u: numbe
 /** Two pieces' rivers are one where they lie within so many samples. And a line's middle, read between samples, is too low by up to this much: given back, or a thin river has gaps. */
 const AGREE = 1.2;
 const BLUNT = 0.35;
+/** A height is so many metres (deep.ts METRES): what a piece's bones are told in. */
+const BONED_IN = 6100;
 /** Ice so thick is a body of ice (heights). */
 const ICED = 0.012;
 /**
@@ -330,8 +332,10 @@ export function groundAt(land: Land, x: number, y: number, z: number, wide: numb
     for (let k = 0; k < n; k += 1) {
       const p = kept.get(WHO.name[k]);
       if (p === undefined) continue;
-      curve(p.top ?? p.h, 0, KEEPS, WHO.x[k], WHO.y[k], (CORE * ACROSS[l]) / 2, faceIn(p.name), x, y, z, WHO.k[k] / all);
-      if (p.cut !== undefined) curve(p.cut, 0, KEEPS, WHO.x[k], WHO.y[k], (CORE * ACROSS[l]) / 2, faceIn(p.name), x, y, z, -WHO.k[k] / all);
+      // (THE LAND'S BONES: the piece as finer land grows from it, or one stood on other ground from afar than the ladder has there. Its cuts are in it.)
+      if (p.bone !== undefined) curve(p.bone, 0, KEEPS, WHO.x[k], WHO.y[k], (CORE * ACROSS[l]) / 2, faceIn(p.name), x, y, z, WHO.k[k] / all / BONED_IN);
+      else curve(p.top ?? p.h, 0, KEEPS, WHO.x[k], WHO.y[k], (CORE * ACROSS[l]) / 2, faceIn(p.name), x, y, z, WHO.k[k] / all);
+      if (p.bone === undefined && p.cut !== undefined) curve(p.cut, 0, KEEPS, WHO.x[k], WHO.y[k], (CORE * ACROSS[l]) / 2, faceIn(p.name), x, y, z, -WHO.k[k] / all);
       if (p.ice !== undefined && p.bal !== undefined) {
         ice += (read(p.ice, KEEPS, WHO.x[k], WHO.y[k]) * WHO.k[k]) / all;
         bal += (read(p.bal, KEEPS, WHO.x[k], WHO.y[k]) * WHO.k[k]) / all;

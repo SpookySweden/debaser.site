@@ -9,7 +9,7 @@ import { facePoint } from '../tiles';
 import { hash32, snoise } from '../noise';
 import type { World } from '../planet';
 import { ACROSS, BAND, CORE, DEEPEST, EDGE, FINEST, GROWS as N, KEEPS, ON, PAD, SIZE, WHO, onFace, pieceAt, whereIs, whoAt, type Where } from './ball';
-import { BANKS, GROWN as BONES, HELD, LEANS, boned, cutInto, depthOf, gradeOf, nearJoint, runOf, sinks, swell } from './bones';
+import { BANKS, GROWN as BONES, HELD, LEANS, cutInto, depthOf, gradeOf, nearJoint, runOf, sinks, swell } from './bones';
 import { BEDS_FROM, UNDER, bedIn, pileOfParts, pileParts, wallIn } from './bones-beds';
 import { DX, DY, calm, clamp, read, smooth } from './grid';
 import { LAKE, lakeAt } from './lakes';
@@ -59,10 +59,8 @@ function ofCountry(p: Piece): Above {
     water[k] = p.area[k] * RADIUS * RADIUS;
   }
   const made: Above = { name: p.name, h, water, rec: p.rec, ground: null, ice: p.ice ?? null, up: p.up, upTo: METRES / UPS, wet: p.wet, side: SKIES, every: EVERY, line: null, deep: null };
-  if (p.sunk !== undefined) {
-    const o = whereIs(p.name);
-    Object.assign(made, boned(p.name, h, water, p.rec, p.sunk, (k) => HANDED * oneAt(made, o, k % KEEPS, Math.floor(k / KEEPS)), (k) => isIce(made, k)));
-  }
+  // (THE LAND'S BONES: laid by whoever grew it.)
+  if (p.bone !== undefined) Object.assign(made, { h: p.bone, line: p.boneLine, deep: p.boneDeep });
   countries.set(p, made);
   return made;
 }

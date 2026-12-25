@@ -311,6 +311,26 @@ export function boned(name: number, h: Float32Array, water: Float32Array, rec: U
   }
   return { line, deep };
 }
+/** What `deep.ts` counts a river that is handed down by (its HANDED, DEW, ICED): the same numbers, for COUNTRY's bones are laid where COUNTRY is grown. */
+const HANDS = 4;
+const DEWS = 0.08;
+const ICES = 0.012;
+const SKY_STEP = 8;
+/** COUNTRY AND REGION WITH THEIR BONES, laid once, by whoever grows the piece, and kept in it: so the ladder that grows finer land from it, and the door by which everybody else asks for a height (`ground.ts`), have the same land. `h` metres (changed), `water` square metres times rain. */
+export function bonesIn(name: number, h: Float32Array, water: Float32Array, rec: Uint8Array, sunk: Float32Array, wet: Float32Array, ice: Float32Array | null): { bone: Float32Array; boneLine: Float32Array; boneDeep: Uint16Array } {
+  const o = whereIs(name);
+  const s = SIZE[o.l] * RADIUS;
+  const oneAt = (k: number): number => {
+    const x = k % KEEPS;
+    const y = Math.floor(k / KEEPS);
+    const a = o.a0 + ((x - EDGE) / CORE) * o.side;
+    const b = o.b0 + ((y - EDGE) / CORE) * o.side;
+    const m = 1 + a * a + b * b;
+    return ((s * s) / (m * Math.sqrt(m))) * (DEWS + read(wet, KEEPS / SKY_STEP + 1, x / SKY_STEP, y / SKY_STEP));
+  };
+  const { line, deep } = boned(name, h, water, rec, sunk, (k) => HANDS * oneAt(k), (k) => ice !== null && ice[k] > ICES);
+  return { bone: h, boneLine: line, boneDeep: deep };
+}
 /** How deep a bed lies in its cut (decimetres), by the samples to both sides of it. */
 export function depthOf(h: ArrayLike<number>, k: number, step: ArrayLike<number>, n: number, bed: number): number {
   const x = k % n;
