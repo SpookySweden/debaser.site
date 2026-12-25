@@ -213,7 +213,7 @@ const ROUNDS = { angle: 0.08, out: 26, least: 4, most: 30, within: 3 };
 const DEEP = 2.6;
 /** A line is a steep one whose slant (squared) is so many times the sheet's own; one lower is read at so many times as many places. */
 const STEEP = 16;
-const LOW = 4;
+const LOW = 2;
 /** From so far out (in its own reach) its lanes are read at every fourth cell; nearer, and inside it, all is smooth: every eighth. */
 export const FINE = 1.1;
 /** So many steps of light are the brightest dust in view; and so many times at the most the eye opens to it. */
@@ -275,7 +275,7 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
     if (t1 <= t0) return 0;
     const from = Math.atan((t0 - near) / b);
     const turned = Math.atan((t1 - near) / b) - from;
-    const places = Math.max(ROUNDS.least * finer, Math.min(ROUNDS.most, Math.ceil(turned / ROUNDS.angle + (Math.abs(Math.hypot(t1 - near, b) - Math.hypot(t0 - near, b)) / far) * ROUNDS.out)));
+    const places = Math.max(ROUNDS.least * finer, Math.min(ROUNDS.most, Math.ceil(turned / ROUNDS.angle + (Math.abs(Math.sqrt((t1 - near) * (t1 - near) + b * b) - Math.sqrt((t0 - near) * (t0 - near) + b * b)) / far) * ROUNDS.out)));
     const step = turned / places;
     // (The tangent of each angle from the last one's: no other function in here.)
     const turn = Math.tan(step);
@@ -287,13 +287,12 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
     }
     return sum * step * b;
   };
-  // (On the fine sheet every second corner is worked out, as on a chessboard, and those between are the mean of the ones beside them, more of the two that are more alike: along a lane, not across it.)
-  const every = sheet === fine;
+  // (Every second corner is worked out, as on a chessboard, and those between are the mean of the ones beside them, more of the two that are more alike: along a lane, not across it.)
   let told = 0, most = 0;
   for (let ty = 0, n = 0; ty < down; ty += 1) {
     const upward = (h / 2 - ty * tile) / camera.focal;
     for (let tx = 0; tx < across; tx += 1, n += 1) {
-      if (every && ((tx + ty) & 1) === 1) continue;
+      if (((tx + ty) & 1) === 1) continue;
       const right = (tx * tile - w / 2) / camera.focal;
       const l = 1 / Math.sqrt(1 + upward * upward + right * right);
       const dx = (camera.fx + camera.rx * right + camera.ux * upward) * l, dy = (camera.fy + camera.ry * right + camera.uy * upward) * l, dz = (camera.fz + camera.rz * right + camera.uz * upward) * l;
@@ -313,7 +312,7 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
       if (root2 <= 0) {
         // (Wholly within the sheet: in two halves, as one that leaves it for a while is, or there was a step between the two.)
         const half = Math.max(begin, Math.min(end, near));
-        finer = LOW;
+        finer = 1;
         if (qa < 0) { softness(Math.max(0, near), 1); light = along(dx, dy, dz, near, b, begin, half) + along(dx, dy, dz, near, b, half, end); }
       } else {
         const root = Math.sqrt(root2), steep = tilt * tilt > edge2 * STEEP;
@@ -321,14 +320,22 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
         let one = (-qb - root) / qa, two = (-qb + root) / qa;
         if (steep) {
           // (It goes through steeply (a low one, matched so, missed the dust altogether: a row of dark beads along the band): where, by the middle plane first, then by the plane the dust has at that place, and so round again: closely.)
+          let last = -1;
           for (let n = 0; n < 3; n += 1) {
             const mid = Math.max(begin, Math.min(end, (one + two) / 2));
-            const m = Math.min(RUNGS, (Math.hypot(dx * mid - sx, dy * mid - sy, dz * mid - sz) * rungs) | 0) * 3;
-            const [lx, ly, lz] = [plane[m], plane[m + 1], plane[m + 2]];
+            const m = Math.min(RUNGS, (Math.sqrt(away2 - 2 * mid * near + mid * mid) * rungs) | 0) * 3;
+            // (The same place as before: the same answer.)
+            if (m === last) break;
+            last = m;
+            const lx = plane[m], ly = plane[m + 1], lz = plane[m + 2];
             const tilt2 = dx * lx + dy * ly + dz * lz, high2 = -(sx * lx + sy * ly + sz * lz);
             const a2 = tilt2 * tilt2 - own2, b3 = high2 * tilt2 + own2 * near, c2 = high2 * high2 - own2 * away2;
             const under = b3 * b3 - a2 * c2;
-            if (a2 > 0 && under > 0) [one, two] = [(-b3 - Math.sqrt(under)) / a2, (-b3 + Math.sqrt(under)) / a2];
+            if (a2 > 0 && under > 0) {
+              const by = Math.sqrt(under);
+              one = (-b3 - by) / a2;
+              two = (-b3 + by) / a2;
+            }
           }
         }
         softness(Math.max(0, qa > 0 ? (one + two) / 2 : near), qa > 0 ? tilt : 1);
@@ -346,7 +353,7 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
       blue[n] += lit * ib;
     }
   }
-  if (every) for (const one of [red, green, blue]) for (let ty = 0; ty < down; ty += 1) for (let tx = 1 - (ty & 1); tx < across; tx += 2) {
+  for (const one of [red, green, blue]) for (let ty = 0; ty < down; ty += 1) for (let tx = 1 - (ty & 1); tx < across; tx += 2) {
     const n = ty * across + tx, left = tx > 0 ? n - 1 : n + 1, right = tx + 1 < across ? n + 1 : n - 1, up = ty > 0 ? n - across : n + across, low = ty + 1 < down ? n + across : n - across;
     const side = (one[left] - one[right]) ** 2 + 1e-6, tall = (one[up] - one[low]) ** 2 + 1e-6;
     one[n] = ((one[left] + one[right]) * tall + (one[up] + one[low]) * side) / (2 * (side + tall));

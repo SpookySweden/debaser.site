@@ -43,6 +43,8 @@ export function bandStep(band: Band, field: Field, x: number, y: number, z: numb
 }
 /** How far a part of the sky reaches from its middle, at the most (the sine of it). */
 const BIN = 0.18;
+/** So faint a light under its suns is none (a share of all there is). */
+const FAINT = 0.008;
 const corner = new Float64Array(3);
 /** The band's grains, each its own cell, on empty sky and through thin gas (never on a world: `kept`). */
 export function bandGrains(pixels: Uint32Array, w: number, h: number, band: Band, sky: Sky, camera: Camera, share: number, old: number, young: number, kept: Uint8Array | null, hidden: Int32Array | null, mark: number): void {
@@ -130,7 +132,7 @@ export function bandInto(sheet: Faint, band: Band, sky: Sky, camera: Camera, w: 
       const hot = (tableYoung[at] * (1 - du) + tableYoung[at + 1] * du) * (1 - dv) + (tableYoung[at + SIDE] * (1 - du) + tableYoung[at + SIDE + 1] * du) * dv;
       // (And where they are so many that no eye tells them apart, in the galaxy's heart, it is one light, and grows with how many: never elsewhere.)
       const crowd = light / sky.eye - 1.1;
-      const full = lightOfBand((light * band.open) / sky.eye), lit = most * full * full;
+      const full = lightOfBand((light * band.open) / sky.eye), lit = Math.max(0, most * full * full - FAINT);
       if (crowd > 0) {
         const one = (LINE.heart * share * (1 - Math.exp(-crowd * 0.55))) / 255;
         r[n] += one * (heart & 255);

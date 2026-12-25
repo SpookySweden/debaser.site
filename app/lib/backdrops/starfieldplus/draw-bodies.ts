@@ -332,11 +332,12 @@ export function drawBodies(f: AddBodies) {
   };
   // (NEAR WAYS: the worlds' own colours learnt, out of sight, while none is near enough to show its land.)
   if (nearly('colour') && state.features.omega && state.features.terrain && SEEING.layer === 'natural' && visiting >= 0 && state.visit?.heart === undefined && f.rulerSun === visiting && terrainNow === null && !gone(sb, visiting) && !(followedAway < 40)) {
-    const system = state.systems[visiting];
+    const system = state.systems[visiting], itsHeat = heatSeen(state, visiting, system.heat);
+    const itsInk = landSun(palette, state.sb.how[visiting] === DWARF ? white : sunColour(itsHeat, (system.heat * 7.3) % 1, visiting));
     learnInks(state, visiting, followedPlanet, state.visit !== null && Math.abs(state.visit.zoom / state.visit.shown - 1) < 0.01, still, (p) => {
       const planet = system.planets[p], climate = WEATHER.on ? weatherOf(state, visiting, p) : null;
       return {
-        colour: planetColour(planet.tone, visiting, planet.a), sun: landSun(palette, state.sb.how[visiting] === DWARF ? white : sunColour(heatSeen(state, visiting, system.heat), (system.heat * 7.3) % 1, visiting)), airHeight: skyAir(planet), palette: landPalette(palette), inks: groundInks(palette), clock: state.clock,
+        colour: planetColour(planet.tone, visiting, planet.a), sun: itsInk, airHeight: skyAir(planet), palette: landPalette(palette), inks: groundInks(palette), clock: state.clock,
         airClock: airClock(state), manmade: false, weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },
       };
     }, (p) => {
