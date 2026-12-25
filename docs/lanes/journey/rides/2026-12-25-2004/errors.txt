@@ -1,2 +1,2 @@
-all (?journey=1&land=soft): 62 stills; 
+all (?journey=1&land=soft): 117 stills; 
   no error
