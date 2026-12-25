@@ -38,36 +38,39 @@ Switch: `GAS_WAY.on` in `starfieldplus/gas/way.ts`, **off**. Film: `film.mp4` (t
 Done: it closes round one; edges to a cell, heads of several sizes, a lit side and a shadow; light through thin rims, frayed heads, veils; farther ones paler; gaps in streets; the ring on the whole ball; more ovals, and a
 slow turner has few belts (3 to 5). And the storm's wall (4 above).
 
-## Which world became which
-Today a world's colour is a number drawn for it, with no cause. Now it follows from its warmth, by the law the EDIT card shows, and its size. So a colour can change, and nearly every one does. Of HOME's 434 gas worlds:
+## Which world became which: each keeps its colour (`after-4-colours.png`)
+UMOS-93 4, the green one, was brown with the switch on by one cause only: at 137 K and its size its clouds are ammonia, and I had given every ammonia world Jupiter's own browns. That says what its clouds are, not what dyes
+them: nobody knows even for Jupiter (`FACTS.md`). So the green stays. Two things now make a world's look, each with its cause:
+- **Its colour is the page's own ink for it,** as ever, by its number in the book (`tone`); it stands for the stuff that dyes its dust, which the book doesn't name. Belts and dust take most of it, fresh high ice hardly any, the deep a part. From afar, its point, its orbit and its ball are one colour, with the switch on or off, and in every set of colours.
+- **Its clouds follow from its warmth and size:** how light and dark lie, how much haze, how deep one sees, what glows. Of HOME's 434 gas worlds:
 
-| Warmth at its tops | What it is | How many |
+| Warmth at its tops | What its clouds are | How many |
 |---|---|---|
-| under 105 K | cold: methane takes the red, blue | 108 |
-| 105 to 200 K, small | pale: ammonia under thick haze, butter and tan | 133 |
-| 105 to 200 K, large | ammonia: white, brown, red, blue grey gaps | 62 |
-| 200 to 330 K | water clouds: white over blue | 77 |
-| 330 to 620 K | clear: no cloud can form, deep blue | 48 |
-| over 620 K | hot: dark, glowing gaps | 6 |
+| under 105 K | cold: methane ice under haze | 108 |
+| 105 to 200 K, small | pale: ammonia under thick haze | 133 |
+| 105 to 200 K, large | ammonia: strong belts, deep gaps | 62 |
+| 200 to 330 K | water clouds: white over dark | 77 |
+| 330 to 620 K | clear: hardly a cloud can form, dark and even | 48 |
+| over 620 K | hot: dark, with gaps that glow by its warmth whatever its ink | 6 |
 
-| World | Today | Now | Why |
+| World | Its colour, before and now | Its clouds | Why |
 |---|---|---|---|
-| TEL LUXSA 2 | sea green | pale | 110 K, small |
+| TEL LUXSA 2 | green | pale | 110 K, small |
 | TEL LUXSA 3 | grey | cold | 90 K |
 | TEL LUXSA 4, ringed | grey | cold | 92 K |
-| TEL LUXSA 5, ringed | magenta | cold | 83 K |
-| OSZE-3 1 | red | clear | 382 K |
+| TEL LUXSA 5, ringed | violet | cold | 83 K |
+| OSZE-3 1 | coral, darker now | clear | 382 K |
 | OSZE-3 3 | grey | water | 271 K |
-| BELTEL SAGAL 3 | magenta | pale | 187 K, small |
+| BELTEL SAGAL 3 | violet | pale | 187 K, small |
 | BELTEL SAGAL 4 | grey | ammonia | 159 K |
-| QUO LUXVEX 3 | red | water | 210 K |
-| RHEZE-46 4, ringed | sky blue | cold | 104 K |
-| BEL RARA 1 | orange | clear | 470 K |
-| UMOS-93 1 | sky blue | water | 240 K |
+| QUO LUXVEX 3 | coral | water | 210 K |
+| RHEZE-46 4, ringed | light blue | cold | 104 K |
+| BEL RARA 1 | orange, darker now | clear | 470 K |
+| UMOS-93 1 | light blue | water | 240 K |
 | UMOS-93 3, ringed | yellow | pale | 164 K, small |
-| UMOS-93 4 | sea green | ammonia | 137 K |
+| UMOS-93 4 | green | ammonia | 137 K |
 
-No cause makes a green, rose or violet world of gas; those are gone. In the free colours (RAINBOW and its like), GASES and HEAT each keeps the page's own ink, with the new shapes.
+The benches (`bench-1` to `bench-4`) show the four kinds undyed, in the colours their causes alone would give.
 
 ## Lines changed in files others own
 | File | What |
@@ -76,13 +79,12 @@ No cause makes a green, rose or violet world of gas; those are gone. In the free
 | `step-visit.ts` | the camera's distance under SKYLINE, and `visit.under` (three lines, one import) |
 | `state.ts` | `Visit.under` |
 | `draw-bodies.ts` | `drawPlanet` asks `drawGasWorld` first; no ripple's seam, air sky, near ring or storm's inside over a world so drawn |
-| `draw-open.ts` | a gas world's one ink is its clouds' |
 | `draw-moons.ts` | where a moon stands is kept (`wx`, `wy`, `wz`), for its shadow |
 | `giants.ts` | `deckEase`: slower still under 1.03 radii, which nothing reached before |
 | `cyclical/dive.ts`, `readout.ts` | the corner's words on the way in |
 | `Temp/hearth/pack.cjs` | the packer knows the helper's file |
 
-`draw-worlds.ts` is untouched. `claude/think-near-ways-1225` changes other lines of `framing.ts`, `step-visit.ts` and `state.ts`.
+`draw-worlds.ts` and `draw-open.ts` are untouched. `claude/think-near-ways-1225` changes other lines of `framing.ts`, `step-visit.ts` and `state.ts`.
 
 ## Proof
 - `Temp/check-omega-gas-way.cjs`: seven claims, each with a planted fault seen red (`--plants`): off is off (68 pictures down a giant, no cell differs from the commit this lane began at) · one drawer · no stair (the longest

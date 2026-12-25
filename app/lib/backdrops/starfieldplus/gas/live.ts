@@ -8,7 +8,7 @@ import { looking } from '../../seeing/looking';
 import { GAS_DECK, deckOf } from '../giants';
 import { scratch } from '../draw-lists';
 import { drawGas, drawGasRing, type GasView } from './draw';
-import { type GasLook, gasOf } from './looks';
+import { type GasLook, dyedBy, gasOf } from './looks';
 import { skinOf } from './helper';
 import type { Skin } from './skin';
 import { DEEP, GAS_WAY, PAGE_LEAST, SHARE_LEAST, heightAt, ringPart, shareAt } from './way';
@@ -56,14 +56,13 @@ export function gasSaid(state: StarState): { deck: number; km: number; bar: numb
   return { deck: over > 0 ? 0 : dep < 0.3 ? 1 : dep < 0.62 ? 2 : dep < 0.82 ? 3 : dep < 0.96 ? 4 : 5, km: over > 0 ? low * 71000 * (one.radius / 0.7) : 0, bar, celsius: one.look.warm * 17 ** (0.29 * dep) - 273 };
 }
 
-/** Its colour as one ink, for all that has but one (its point far off, its orbit): what the middle of its light is. */
-export function gasInk(systems: readonly StarSystem[], k: number, p: number): number | null {
-  if (!GAS_WAY.on || looking() !== 'natural') return null;
-  const one = gasKnown(systems, k, p);
-  if (one === null) return null;
-  const { belt, ice, dust } = one.look;
-  const c = [0, 1, 2].map((n) => Math.round(Math.min(255, (belt[n] * 0.35 + ice[n] * 0.45 + dust[n] * 0.2) * 1.05)));
-  return ((255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0;
+const rgb = (c: number): [number, number, number] => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+/** A world's look in its own colour, kept while it has that colour. */
+const dyed = new WeakMap<GasLook, { ink: number; look: GasLook }>();
+function ownLook(look: GasLook, ink: number): GasLook {
+  let has = dyed.get(look);
+  if (has === undefined || has.ink !== ink) dyed.set(look, (has = { ink, look: dyedBy(look, rgb(ink)) }));
+  return has.look;
 }
 
 /**
@@ -86,7 +85,6 @@ function practise(skin: Skin, look: GasLook): boolean {
 const came = new WeakMap<Skin, number>();
 const COMES = 0.9;
 let under = new Uint32Array(0);
-const rgb = (c: number): [number, number, number] => [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
 
 export type GasHere = { n: number; mine: boolean; focal: number; frame: ArrayLike<number>; facing: { rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; fx: number; fy: number; fz: number }; black: number; pale: number; sun: number; clock: number; still: boolean; second?: { x: number; y: number; z: number; lit2: number; ink: number }; size: number };
 /** Body `n` of the picture, if it is a gas world whose air is grown; `old` draws it as it always was, under one that is just coming. Says whether it did. */
@@ -99,7 +97,7 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
   const skin = skinOf(one);
   if (skin === null) return false;
   if (!here.still && practise(skin, one.look)) return false;
-  const v = viewOf(w, h, state, here);
+  const v = viewOf(w, h, state, here), look = ownLook(one.look, s.colour[n]);
   let since = came.get(skin);
   if (since === undefined) came.set(skin, (since = here.still ? -Infinity : state.clock));
   const part = Math.min(1, Math.max(0, (state.clock - since) / COMES));
@@ -109,9 +107,9 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
     under.set(pixels);
   }
   const ringed = v.ring === undefined ? 0 : ringPart(v.r);
-  if (ringed > 0) drawGasRing(pixels, w, h, v, one.look, s.which[n], ringed);
-  drawGas(pixels, w, h, v, one.look, skin, here.mine ? (v.height > 0.022 ? 110 : 48) : 16);
-  if (ringed > 0 && v.height > 0.4) drawGasRing(pixels, w, h, v, one.look, s.which[n], ringed, true);
+  if (ringed > 0) drawGasRing(pixels, w, h, v, look, s.which[n], ringed);
+  drawGas(pixels, w, h, v, look, skin, here.mine ? (v.height > 0.022 ? 110 : 48) : 16);
+  if (ringed > 0 && v.height > 0.4) drawGasRing(pixels, w, h, v, look, s.which[n], ringed, true);
   if (part < 1) for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (((x * 7 + y * 11 + ((x * y) & 5)) & 15) / 16 >= part) pixels[y * w + x] = under[y * w + x];
   return true;
 }

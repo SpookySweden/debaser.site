@@ -11,7 +11,6 @@ import { coreOf } from './skydial';
 import { STAGES, STAGE_FAR } from './stages';
 import { wildAt } from './mix';
 import { placeOnOrbit } from './universe';
-import { gasInk } from './gas/live';
 import { isBanded } from './edits';
 import { gone } from './loose';
 import type { ListHoles } from './draw-holes';
@@ -68,8 +67,7 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
   const planetInk = (k: number, p: number): number => {
     const planet = state.systems[k].planets[p];
     if (SEEING.layer === 'heat') return worldWarm(palette, warmthAt(state.systems[k].heat, state.systems[k].radius, planet.a));
-    // (INTO A GAS WORLD: a world of gas has its clouds' own colour, from afar too.)
-    const own = gasInk(state.systems, k, p) ?? planetColour(planet.tone, k);
+    const own = planetColour(planet.tone, k);
     if (!landed || isBanded(planet) || SEEING.layer === 'gases') return own;
     const heat = state.systems[k].heat;
     return trueInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k));

@@ -44,6 +44,23 @@ export function kindOf(warm: number, radius: number): GasKind {
 }
 export const lookOf = (kind: GasKind, warm = 125): GasLook => ({ kind, warm, ...LOOKS[kind] });
 
+/** How much of each part of a look the world's own dye takes: the dust and the belts it lies in most, fresh high ice hardly. */
+const TAKES = { deep: 0.6, belt: 0.92, dust: 0.84, ice: 0.76, fresh: 0.24, second: 0.86, third: 0.6, haze: 0.8 } as const;
+/**
+ * A look in a world's own colour: `ink` (red, green, blue) is what the page has always shown it in, by the book's own number for it (`tone`). What dyes a gas world's dust the book doesn't say,
+ * nor is it settled for Jupiter's (`FACTS.md`); that number is the nearest cause it has. Every part keeps its own lightness beside the others, a dark world's all a little nearer to the ink's. A hot world's gaps still glow by its warmth.
+ */
+export function dyedBy(look: GasLook, ink: Rgb): GasLook {
+  const light = (c: Rgb): number => c[0] * 0.3 + c[1] * 0.55 + c[2] * 0.15, own = Math.max(1, light(ink)), lift = Math.min(1.5, Math.max(0.8, ((0.65 * own) / light(look.belt)) ** 0.35));
+  const part = (c: Rgb, takes: number): Rgb => {
+    const bright = Math.min(235, light(c) * lift), full = Math.max(ink[0], ink[1], ink[2]) * (bright / own), pale = full > 250 ? (250 - bright) / (full - bright) : 1;
+    return [0, 1, 2].map((n) => c[n] + (bright + ((ink[n] * bright) / own - bright) * pale - c[n]) * takes) as unknown as Rgb;
+  };
+  const out = { ...look } as { -readonly [K in keyof GasLook]: GasLook[K] };
+  for (const name of Object.keys(TAKES) as (keyof typeof TAKES)[]) if (look.kind !== 'hot' || name !== 'deep') out[name] = part(look[name], TAKES[name]);
+  return out;
+}
+
 /** A world of the book: its look, and what its air is grown from. */
 export function gasOf(systems: readonly StarSystem[], k: number, p: number): { look: GasLook; seed: number; turn: number } {
   const system = systems[k], planet = system.planets[p];

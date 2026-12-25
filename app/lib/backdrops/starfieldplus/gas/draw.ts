@@ -44,10 +44,10 @@ export const DONE = { nodes: 0, looks: 0, rows: 0, fine: 0 };
 const AMONG = 0.32 * DEEP;
 
 /** Colour by height and dust, 64 x 16, worked out once a look. */
-type Inks = { look: GasLook; at: Float32Array };
-let inks: Inks | null = null;
+const inks = new WeakMap<GasLook, Float32Array>();
 function inksOf(look: GasLook): Float32Array {
-  if (inks !== null && inks.look.kind === look.kind) return inks.at;
+  const has = inks.get(look);
+  if (has !== undefined) return has;
   const at = new Float32Array(64 * 16 * 3);
   for (let d = 0; d < 16; d += 1) {
     const dust = d / 15;
@@ -65,7 +65,7 @@ function inksOf(look: GasLook): Float32Array {
       }
     }
   }
-  inks = { look, at };
+  inks.set(look, at);
   return at;
 }
 
@@ -161,7 +161,8 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
   const x0 = all ? 0 : Math.max(0, Math.floor(v.cx - reach)), x1 = all ? w - 1 : Math.min(w - 1, Math.ceil(v.cx + reach));
   const y0 = all ? 0 : Math.max(0, Math.floor(v.cy - reach)), y1 = all ? h - 1 : Math.min(h - 1, Math.ceil(v.cy + reach));
   if (x0 > x1 || y0 > y1) return;
-  const step = Math.max(1, Math.min(NET, Math.floor(v.r / 10)));
+  // (A small ball's haze is a cell or two high: a wide net made beads of it all round.)
+  const step = Math.max(1, Math.min(v.r < 130 ? NET / 2 : NET, Math.floor(v.r / 10)));
   const cols = Math.floor((x1 - x0) / step) + 2, lines = Math.floor((y1 - y0) / step) + 2;
   if (R.length < cols * lines) {
     [R, G, B, A, X] = [0, 0, 0, 0, 0].map(() => new Float32Array(cols * lines));
