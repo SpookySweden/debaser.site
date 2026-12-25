@@ -55,15 +55,15 @@ export class SkinLight {
     this.step = step > 5 ? this.step : this.step + (step - this.step) * (step > this.step ? 0.5 : 0.1); const card = this.start(gl); if (!this.tells(R) || !card.programs.look() || gl.isContextLost()) return; const began = performance.now(); seen.clear();
     // What of it is in the picture, by how near: a piece's own skin and the one it lies on. (What is drawn as a map has no shade.)
     for (const { node: n, far } of R.drawn) { if (far > 1e8 || (n.l <= PAPER_LEVELS && (n.l < 2 || far * eye.cell >= PAPER_FROM))) continue; for (const s of [R.choice.skinOf(n), R.choice.skinOver(n)]) if (s !== null && s.lit !== undefined && !seen.has(s)) seen.set(s, far); }
-    const todo: { s: Skin; due: number }[] = []; let old = 0, oldest = 0, ready = 0; const near = Math.max(400, (eye.up ?? 0) * 4);
-    for (const s of R.skins.values()) { if (s.lit === undefined || dot(s.mid, sun) < NIGHT) continue; ready += 1; const a = between(s.sun, sun), far = seen.get(s); if (far !== undefined) old = Math.max(old, a); else oldest = Math.max(oldest, a); if (a > LEAST) todo.push({ s, due: far === undefined ? a / BESIDE : (a / GOAL) * (far < near ? 1.3 : 1) }); }
+    const todo: { s: Skin; due: number }[] = []; let old = 0, oldest = 0, ready = 0, worst = 0; const near = Math.max(400, (eye.up ?? 0) * 4);
+    for (const s of R.skins.values()) { if (s.lit === undefined || dot(s.mid, sun) < NIGHT) continue; ready += 1; const a = between(s.sun, sun), far = seen.get(s); worst = Math.max(worst, a); if (dot(s.mid, sun) < 0) { /* (no sun there yet: nobody sees how old it is) */ } else if (far !== undefined) old = Math.max(old, a); else oldest = Math.max(oldest, a); if (a > LEAST) todo.push({ s, due: far === undefined ? a / BESIDE : (a / GOAL) * (far < near ? 1.3 : 1) }); }
     told.behind = old; told.beside = oldest; told.skins = ready; if (todo.length === 0) return;
-    const pace = 1.25 * this.step * (seen.size / GOAL + (ready - seen.size) / BESIDE), many = whole ? todo.length : Math.min(MOST, old > 2 || oldest > 3 ? MOST : Math.max(1, Math.ceil(pace))); todo.sort((p, q) => q.due - p.due);
+    const pace = 1.25 * this.step * (seen.size / GOAL + (ready - seen.size) / BESIDE), many = whole ? todo.length : Math.min(MOST, old > 2 || worst > 3 ? MOST : Math.max(1, Math.ceil(pace))); todo.sort((p, q) => q.due - p.due);
     // (Those not yet due wait: with a slow sun most pictures have none to do.)
     for (let k = 0; k < Math.min(many, todo.length); k += 1) { if (!whole && ((k > 0 && performance.now() - began > SPEND) || (todo[k].due < 0.6 && k >= Math.ceil(pace) && old <= GOAL))) break; this.relight(gl, R, c, card, todo[k].s); told.relit += 1; }
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindVertexArray(null);
     // (How far behind it is now, for whoever holds it to a bound.)
-    old = oldest = 0; for (const s of R.skins.values()) if (s.lit !== undefined && dot(s.mid, sun) >= NIGHT) { const a = between(s.sun, sun); if (seen.has(s)) old = Math.max(old, a); else oldest = Math.max(oldest, a); } told.behind = old; told.beside = oldest; told.ms = performance.now() - began;
+    old = oldest = 0; for (const s of R.skins.values()) if (s.lit !== undefined && dot(s.mid, sun) >= 0) { const a = between(s.sun, sun); if (seen.has(s)) old = Math.max(old, a); else oldest = Math.max(oldest, a); } told.behind = old; told.beside = oldest; told.ms = performance.now() - began;
   }
   private readonly layers = new Float32Array(ABOVE + 1); private readonly places = new Float32Array((ABOVE + 1) * 3);
   private relight(gl: WebGL2RenderingContext, R: Round, c: Its, { programs: { done: P }, work, frames, into }: NonNullable<SkinLight['card']>, s: Skin): void {

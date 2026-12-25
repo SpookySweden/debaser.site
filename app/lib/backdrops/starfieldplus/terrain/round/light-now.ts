@@ -83,7 +83,7 @@ export const frameAt = (q: Three): [Three, Three] => { const l = Math.hypot(q[0]
 const NONE: Three = [0, 0, 0], ROUND = 24;
 
 /** THE NIGHT'S STRENGTH (chosen on the sheet of nine lights; the day's level ground at noon is 1): the sky's own, starlight (`nightlight.ts`) in the blue that a clear night has; a full great moon straight on a slope, and from all round; and where nothing hangs there, the side the sun went down on, against the sky's. */
-export const NIGHTS = { sky: [0.13, 0.2, 0.34], moon: 0.28, about: 0.065, side: 0.6 } as const;
+export const NIGHTS = { sky: [0.145, 0.22, 0.37], moon: 0.21, about: 0.05, side: 0.6 } as const;
 /** What lights the night at `q`, the strongest with a side. */
 function nightAt(q: Three, sun: Three, lights: Lights, thick: number): Pick<Night, 'sky' | 'lampWay' | 'lamp'> {
   const air = 0.75 + 0.25 * clamp(thick / 0.3), sky = NIGHTS.sky.map((v) => v * air) as Three; let first: { way: Three; ink: number; strength: number } | null = null, next = 0;
