@@ -132,12 +132,12 @@ for (const file of AWAITING_LUKE) {
 // LIVING SKY 2026-12-13: cyclical/gasdraw.ts (a gas-rich galaxy's dot bluer from afar) waits for CYCLICAL, whose web it colours.
 const WAITING_WIRING = new Set(['app/lib/backdrops/cyclical/great-stages.ts', 'app/lib/backdrops/cyclical/octree.ts', 'app/lib/backdrops/cyclical/gpu-gravity.ts', 'app/lib/backdrops/shared/bake-client.ts', 'app/lib/backdrops/cyclical/sandbox-tools.ts', 'app/lib/backdrops/cyclical/throw.ts', 'app/lib/backdrops/cyclical/gasdraw.ts']);
 WAITING_WIRING.add('app/lib/backdrops/starfieldplus/lanes.ts'); // GALAXY MEANING M5a part 1: part 2's call in sim.ts takes it off
-// THE LAND'S LINE 2026-12-25 (landed switched off): parts of the new ground whose call comes with its next steps; each comes off when it is called (docs/lanes/the-line/REPORT.md).
+// THE LAND'S LINE 2026-12-25 (landed switched off): four parts of the new ground whose call comes with its next steps; each comes off when it is called (docs/lanes/the-line/REPORT.md).
 for (const [file, waitsFor] of [
   ['metre/metre.worker.ts', 'METRE made in the page by a helper thread'],
   ['metre/read.ts', 'METRE asked of on foot'],
-  ['round/hand-keys.ts', "a hand on the land by its keys: fly-the-land's part (docs/lanes/hand-on-the-land/REPORT.md, Joining it to the page)"],
   ['round/shell.ts', 'the air as a shell round the ball, now only on the bench'],
+  ['round/hand-keys.ts', 'the hand on the land: its keys, for the page\'s flight (docs/lanes/hand-on-a-world)'],
 ]) if (waitsFor) WAITING_WIRING.add(`app/lib/backdrops/starfieldplus/terrain/${file}`);
 WAITING_WIRING.add('app/lib/backdrops/fly-the-land-grow.ts'); // FLY THE LAND 2: land grown in the page, for docs/lanes/land-for-all
 for (const file of WAITING_WIRING) {
