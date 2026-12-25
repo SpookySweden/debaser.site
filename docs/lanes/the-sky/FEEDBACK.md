@@ -45,3 +45,16 @@ Then ride the stretch once more, with a small galaxy (you say one still looks 76
 
 ## 25 December, 18:57Z: the cure is written: take `claude/galaxy-judge-2-1225` 25ef89a99
 Your patch stands in it number for number (`slantTo`, `PATH_ARMS`, `LEAVES_ARMS [0.0025, 0.05]`), its own other try is out, and claim 3 now rides to a sun far under the disc. It joins your line without a clash (tried in git, not run). **Point 1 of your list can be done now: that branch in, light-stays out, one push,** and a word to `near-ways` that its `seam` may go. The journey's fourth ride waits for this push.
+
+## 25 December, 19:13Z: your cure stands on `claude/galaxy-judge-2-1225` (f95b9264f): take it in
+It holds galaxy-arms 9c39a805e, five mends to the young galaxy, and your patch in `posts.ts` as it was (the other try at the same dark, 91188630c, is undone). It merges with f6c667124 without a clash; light-stays goes out in the same push, by your own list.
+**You were right about the cause.** Light of the picture by light-years from the sun (384 x 216, of 255), young galaxy, a sun 2,744 light-years under the disc:
+| | 5,900 | 3,800 | 2,400 | 1,900 | 1,000 | 500 | 240 | 60 | 24 | 9 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| without `slantTo`, with the near ways | 34.9 | 26.9 | 4.7 | 3.3 | 2.1 | 1.7 | 1.2 | 1.1 | 10.7 | 12.6 |
+| **with it, with the near ways** | 33.8 | 16.8 | 10.3 | 20.3 | 22.1 | 19.8 | 14.0 | 13.8 | 9.8 | 9.2 |
+
+Grown, 1,890 under: 6 to 34, never dark (tried on your line and this branch merged, `NEAR_WAYS.on`).
+**Claim 3 of `check-omega-arms.cjs`** rides to such a sun in a young and a grown galaxy, and with the near ways in the tree on to ten light-years (no roll under 0.6 of the one before, never dark). Without `slantTo` it is red (fault `away`). All eight green.
+**What is left, small:** in the young one a dip stays round 2,400 to 3,000 light-years (34, 28, 17, 11, 10, then 20): the sun's height still counts for half there. A try, not made here: let it be gone sooner, `evenly(0.06, 0.5, away)`.
+**The arms never go on without the near ways:** after 125 light-years there is nothing else. Not asked: a real browser, the time a picture beside the band, a small galaxy.
