@@ -22,6 +22,8 @@ export const CLIMATE_FIRST = {
   storm: false,
   /** A world's sea, warmth, ice and fire by cause, its name read off at the end. */
   on: false,
+  /** What one sees of its ice (`sea-ice.ts`, `biome.ts`): old ice blue, dusty ice dark, new snow white, each where wind and sun make it so; a frozen sea cracks where it is kneaded. Asks for `on`. */
+  ice: false,
   /** ...and its air too (`airByCause`), instead of the throw that leaves four in ten without any. Waits for the word. */
   air: false,
 };
@@ -204,6 +206,21 @@ export const lightAt = (sunHeat: number, far: number): number => {
   const r = 6 / far;
   return clamp((0.45 + 1.1 * sunHeat) * r * r, 0.08, 3);
 };
+
+/** What one sees on the ball, as shares of the whole: open sea, ice, dry sand, open fire, green land. */
+export function sharesOf(f: Pick<First, 'water' | 'ice' | 'dry' | 'fire'>): { sea: number; ice: number; sand: number; fire: number; green: number } {
+  const land = (1 - f.water) * (1 - f.ice);
+  return { sea: f.water * (1 - f.ice), ice: f.ice, sand: land * f.dry, fire: land * f.fire, green: land * Math.max(0, 1 - f.dry - f.fire) };
+}
+const SEEN: Readonly<Record<keyof ReturnType<typeof sharesOf>, string>> = { sea: 'SEA', ice: 'ICE', sand: 'SAND', fire: 'FIRE', green: 'GREEN LAND' };
+/** So much of the ball, and the second largest thing on it is named too. */
+export const MIXED_FROM = 0.25;
+/** THE NAME OF A MIXED WORLD, out of its two largest shares: `WORLD OF SEA AND ICE`; null for one that is mostly one thing (its plain name does). */
+export function mixedWords(f: Pick<First, 'water' | 'ice' | 'dry' | 'fire'>): string | null {
+  const shares = sharesOf(f);
+  const [one, two] = (Object.keys(SEEN) as (keyof typeof SEEN)[]).sort((a, b) => shares[b] - shares[a]);
+  return shares[two] < MIXED_FROM ? null : `WORLD OF ${SEEN[one]} AND ${SEEN[two]}`;
+}
 
 /**
  * THE AIR a world keeps, of its causes (0 to 1; `CLIMATE_FIRST.air`). What it was given with its water comes out of its rock, the more rock the more, though not by the whole of its weight (a heavy

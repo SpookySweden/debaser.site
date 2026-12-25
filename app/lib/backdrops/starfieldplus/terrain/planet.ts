@@ -254,7 +254,7 @@ export function firstFacts(body: BasicBody, sun: Pick<Sun, 'heat'>, galaxySeed =
 }
 
 /** What the hue rule (hue.ts) and its palette read of a world, without making it (TRUE COLOUR: the colour it is from afar). */
-export type HueWorld = Pick<World, 'key' | 'seed' | 'kind' | 'thick' | 'water' | 'hasSea' | 'age' | 'sunHeat' | 'locked'>;
+export type HueWorld = Pick<World, 'key' | 'seed' | 'kind' | 'thick' | 'water' | 'hasSea' | 'age' | 'sunHeat' | 'locked' | 'first'>;
 export function hueWorldOf(
   body: BasicBody,
   sun: Pick<Sun, 'heat'>,
@@ -262,7 +262,8 @@ export function hueWorldOf(
   age = 0.5,
 ): HueWorld {
   const { seed, kind, water, thick } = worldBasics(body, sun, galaxySeed, age);
-  return { key: `${galaxySeed}:${body.id}`, seed, kind, thick, water, hasSea: water > 0, age, sunHeat: sun.heat, locked: body.locked === true };
+  const { first } = firstFacts(body, sun, galaxySeed, age);
+  return { key: `${galaxySeed}:${body.id}`, seed, kind, thick, water, hasSea: water > 0, age, sunHeat: sun.heat, locked: body.locked === true, ...(first === undefined ? {} : { first }) };
 }
 
 /** T7 SPEED: `makeWorld` in small steps (under a millisecond each once warm), for a world made a slice a frame. */

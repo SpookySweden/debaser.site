@@ -22,6 +22,7 @@ import { BIOME, BIOMES } from './terrain/biome';
 import { hueOf, huesApart, shareAt } from './terrain/hue';
 import { GROWN } from './terrain/grown/dry';
 import { huedPaletteOf, paletteOf, TONES } from './terrain/palette';
+import { sharesOf, type First } from './terrain/climate-first';
 import { hueWorldOf, worldBasics, type HueWorld, type World, type WorldKind } from './terrain/planet';
 import { type StarSystem } from './universe';
 
@@ -44,6 +45,16 @@ const FACES: Partial<Record<WorldKind, readonly Face[]>> = {
 };
 /** ...and a SALT world whose pans are dried seas (terrain/grown/dry.ts): more mud than salt. */
 const DRIED: readonly Face[] = [[[BIOME.MUD, 0.65], [BIOME.SALT, 0.35]]];
+/** CLIMATE FIRST: what a world shows most of, by its own shares and not by its name: its largest. (Never the mean of all: see above.) */
+function facesOf(f: First): readonly Face[] {
+  const { sea, ice, sand, fire: burnt, green: wood } = sharesOf(f);
+  const parts: (readonly [number, number])[] = [[BIOME.SEA, sea * 0.5], [BIOME.DEEP, sea * 0.5], [BIOME.SEA_ICE, ice * f.water], [BIOME.ICE, ice * (1 - f.water)], [BIOME.DUNES, sand], [BIOME.BASALT, burnt], [BIOME.FOREST, wood]];
+  const most = Math.max(sea, ice, sand, burnt, wood);
+  const of = most === sea ? [BIOME.SEA, BIOME.DEEP] : most === ice ? [BIOME.SEA_ICE, BIOME.ICE] : most === sand ? [BIOME.DUNES] : most === burnt ? [BIOME.BASALT] : [BIOME.FOREST];
+  const kept = parts.filter(([b]) => (of as readonly number[]).includes(b));
+  const all = kept.reduce((sum, [, share]) => sum + share, 0) || 1;
+  return [kept.map(([b, share]) => [b, share / all] as const)];
+}
 /** The land a world with seas shows beside them when the hue rule colours it. */
 const LAND_OF: Partial<Record<WorldKind, number>> = { ocean: BIOME.FOREST, temperate: BIOME.FOREST, ice: BIOME.ICE };
 /** Land this near grey (its brightest channel less its darkest, of its brightest) has no hue of its own. */
@@ -81,7 +92,7 @@ export function hueWorldAt(ts: TerrainState, systems: readonly StarSystem[], k: 
  * its land may be drawn in its own colour.
  */
 export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: number, hw: HueWorld | null = null): number {
-  const faces = kind === 'salt' && GROWN.dry ? DRIED : FACES[kind];
+  const faces = hw?.first !== undefined ? facesOf(hw.first) : kind === 'salt' && GROWN.dry ? DRIED : FACES[kind];
   if (faces === undefined) return own;
   const look = hw === null ? 'not' : hueOf(hw).look;
   const land = look === 'not' || hw === null ? paletteOf({ seed: 0, kind } as World, palette, { world: own, sun }) : huedPaletteOf(hw, palette, { world: own, sun });
@@ -102,7 +113,7 @@ export function faceInk(kind: WorldKind, palette: Palette, own: number, sun: num
   }
   // A hued world's tinted land beside its sea: how much of the world it covers (the sea is set to cover `water` of it:
   // planet.ts), and no further than LEAN from the sea's own colour.
-  const shore = LAND_OF[kind];
+  const shore = hw?.first !== undefined ? (hw.first.ice > 0.6 ? BIOME.ICE : hw.first.dry > 0.55 ? BIOME.DUNES : BIOME.FOREST) : LAND_OF[kind];
   if (hw !== null && look !== 'not' && hw.hasSea && shore !== undefined && !face.some(([at]) => at === shore)) {
     const tinted = mix(land[(shore + BIOMES) * TONES + 2], land[(shore + BIOMES) * TONES + 3], 0.5);
     const dry = (1 - hw.water) * (look === 'fully' ? 1 : shareAt(hueOf(hw), PLAIN_H, PLAIN_MU));

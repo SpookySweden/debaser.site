@@ -1,4 +1,5 @@
 /* OMEGA's picture, 7, EVERY BODY, the farthest first: suns, worlds with their weather, rings, air and ground, the heart. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
+import { tableOf } from './terrain/by-cause';
 import { type Palette, dye, mix, pixel } from '../engine';
 import { groundInks, landPalette, landSun, worldWhite } from '../seeing/looking';
 import { BURN, CLOSE, bandedDisc, cloudDisc, sunClose } from './closeup';
@@ -606,7 +607,7 @@ export function drawBodies(f: AddBodies) {
       const camera = terraHere && terrainNow !== null ? terrainNow.basis : null;
       const felt = drawInside(state.storms, grid, pixels, w, h, {
         cx: s.sx[n], cy: s.sy[n], r, cap: s.cap[n], frame, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], globe: world !== null, camera, fovHalf: Math.atan(h / 2 / focal), aim: state.aim, solids,
-        kind: deck === GAS_DECK ? 'gas' : world?.kind ?? 'rocky', colour: s.colour[n], white: pale,
+        kind: deck === GAS_DECK ? 'gas' : world === null ? 'rocky' : tableOf(world), colour: s.colour[n], white: pale,
         rays: low !== null && deck === GAS_DECK && followedAway < AIR_FROM * 1.02 ? deckRays(w, h, s.sx[n], s.sy[n], r, low) : null,
         ...(camera !== null && world !== null ? groundSeen(state.terrain, world.key, state.clock, camera, frame) : { ground: null, height: null }),
         away: followedAway, clock: airClock(state), real: state.clock, still,

@@ -3,7 +3,8 @@ import { lookMass, lookType } from '../starfieldplus/edits';
 import { HELD } from '../starfieldplus/terrain/eye';
 import { G, HOLE, PLANET, SUN } from '../starfieldplus/powers';
 import { KEPLER, placeOnOrbit, type Orbit, type StarSystem, type Vec } from '../starfieldplus/universe';
-import { worldBasics, type WorldKind } from '../starfieldplus/terrain/planet';
+import { mixedWords } from '../starfieldplus/terrain/climate-first';
+import { firstFacts, type WorldKind } from '../starfieldplus/terrain/planet';
 import { addBody, newWorld, substep, type World } from './nbody';
 
 /**
@@ -1093,10 +1094,14 @@ const GROUND_FROM: Partial<Record<BodyType, 'rocky' | 'gas' | 'metal' | 'anomaly
  * kind, its air, the light that reaches it, and a roll of its own); undefined for a sun, a moon or a body added.
  */
 export function groundOf(b: EditBody): WorldKind | undefined {
+  return groundFacts(b)?.kind;
+}
+/** ...and (CLIMATE FIRST) with it the climate it comes of, where there is one. */
+function groundFacts(b: EditBody): ReturnType<typeof firstFacts> | undefined {
   const kind = GROUND_FROM[b.type];
   if (b.soil === undefined || kind === undefined) return undefined;
   const { starDistance, heat, locked } = b.soil;
-  return worldBasics({ id: b.id, kind, radius: b.r, air: b.air, spin: b.spin, axis: b.axis, starDistance, locked }, { heat }).kind;
+  return firstFacts({ id: b.id, kind, radius: b.r, air: b.air, spin: b.spin, axis: b.axis, starDistance, locked }, { heat });
 }
 /** The card's words for a ground. */
 const GROUND_WORDS: Partial<Record<WorldKind, string>> = { temperate: 'TEMPERATE WORLD', ocean: 'OCEAN WORLD', desert: 'DESERT WORLD', ice: 'ICE WORLD', volcanic: 'VOLCANIC WORLD', metal: 'METAL WORLD', airless: 'AIRLESS WORLD', drowned: 'DROWNED WORLD', salt: 'SALT WORLD', shattered: 'SHATTERED WORLD', eye: 'EYE WORLD' };
@@ -1109,7 +1114,9 @@ function whatItIs(b: EditBody): string {
   const ground = groundOf(b);
   // (An EYE world set turning: its eye is closed for good, whatever its numbers are put back to.)
   if (ground === 'eye' && b.eye !== true) return TYPE_WORDS[b.type];
-  return (ground === undefined ? undefined : GROUND_WORDS[ground]) ?? TYPE_WORDS[b.type];
+  // (A world of two things is called by both.)
+  const first = groundFacts(b)?.first;
+  return (first === undefined ? null : mixedWords(first)) ?? (ground === undefined ? undefined : GROUND_WORDS[ground]) ?? TYPE_WORDS[b.type];
 }
 
 /**

@@ -41,7 +41,7 @@ const PLANTS = [
   { n: 11, red: 'FAR', file: 'true-colour.ts', from: 'salt: [[[BIOME.SALT, 1]]]', to: 'salt: [[[BIOME.JUNGLE, 1]]]' },
   { n: 12, red: 'THREE', file: 'terrain/hue.ts', from: "if (w.kind === 'salt') look = 'not';", to: '' },
   { n: 13, red: 'WORDS', file: 'edit-model.ts', from: "drowned: 'DROWNED WORLD', salt: 'SALT WORLD', ", to: '' },
-  { n: 14, red: 'WORDS', file: 'edit-model.ts', from: 'worldBasics({ id: b.id, kind, radius: b.r, air: b.air, spin: b.spin, axis: b.axis, starDistance, locked }', to: 'worldBasics({ id: b.id, kind, air: 0.008, starDistance, locked }' },
+  { n: 14, red: 'WORDS', file: 'edit-model.ts', from: 'firstFacts({ id: b.id, kind, radius: b.r, air: b.air, spin: b.spin, axis: b.axis, starDistance, locked }', to: 'firstFacts({ id: b.id, kind, radius: b.r, air: 0.008, spin: b.spin, axis: b.axis, starDistance, locked }' },
   { n: 15, red: 'SAME', file: 'terrain/finish.ts', from: "w.kind === 'drowned' || w.kind === 'shattered' ? 0 :", to: "w.kind === 'shattered' ? 0 :" },
   { n: 16, red: 'SAME', file: 'terrain/finish.ts', from: "w.kind === 'salt' ? 0 : 1;", to: '1;' },
   { n: 17, red: 'STEPS', file: 'terrain/salt.ts', from: 'const SEEN = 1.7;', to: 'const SEEN = 0;' },

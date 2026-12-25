@@ -9,6 +9,7 @@
  * kind. Ported line for line from the sheet Luke judged (the same numbers come out), so change its look only on his word.
  * A world keeps the switch as it was when the world was made (`World.eight`): tiles and frames never mix the two grounds.
  */
+import { tableOf } from './by-cause';
 import { onRim } from './grown/reefs';
 import { snoise } from './noise';
 import type { World } from './planet';
@@ -315,7 +316,7 @@ export function finishOver(raw: SampleAt, OUT: Float64Array): SampleAt {
     B_OUT[1] = g1;
     B_OUT[2] = g2;
     B_OUT[3] = g3;
-    const types = B_TYPES[w.kind];
+    const types = B_TYPES[tableOf(w)];
     if (!types) return;
     const face = fFace(x, y, z);
     const [m, a, b] = F_AX[face];

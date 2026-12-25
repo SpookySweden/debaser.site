@@ -49,7 +49,7 @@ const PLANTS = [
   { n: 14, red: 'SAME', file: 'terrain/planet.ts', from: 'const edge = d1 - d2;', to: 'const edge = d1 - d2; if (torn && fp > 0.005) height += 0.12;' },
   { n: 15, red: 'AFAR', file: 'true-colour.ts', from: 'shattered: [[[BIOME.BASALT, 1]]]', to: 'shattered: [[[BIOME.DEEP, 1]]]' },
   { n: 16, red: 'WORDS', file: 'edit-model.ts', from: "shattered: 'SHATTERED WORLD', ", to: '' },
-  { n: 17, red: 'WORDS', file: 'edit-model.ts', from: 'worldBasics({ id: b.id, kind, radius: b.r, air: b.air, spin: b.spin, axis: b.axis, starDistance, locked }', to: 'worldBasics({ id: b.id, kind, air: b.air || 0.008, starDistance, locked }' },
+  { n: 17, red: 'WORDS', file: 'edit-model.ts', from: 'firstFacts({ id: b.id, kind, radius: b.r, air: b.air, spin: b.spin, axis: b.axis, starDistance, locked }', to: 'firstFacts({ id: b.id, kind, radius: b.r, air: b.air || 0.008, spin: b.spin, axis: b.axis, starDistance, locked }' },
   { n: 18, red: 'TORN', file: 'terrain/shattered.ts', from: 'if (least > most) [most, a] = [least, angle];', to: 'a = Math.PI * 2 * n * 0.277;' },
   { n: 20, red: 'WHITE', file: 'terrain/biome.ts', from: 'BIOME.ROCK : BIOME.BASALT;\n  }', to: 'BIOME.SNOW : BIOME.BASALT;\n  }' },
   { n: 21, red: 'QUIET', file: 'terrain/palette.ts', from: 'shade(mix(a[k], b[k], 0.3), YOUNG_ROCK)', to: 'b[k]' },

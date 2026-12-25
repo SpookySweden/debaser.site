@@ -20,7 +20,8 @@
  * climate.ts stays the weather's brain (clouds and storms over time); these are the year's means the land is shaped by.
  * When hook H5 lands, climate.ts reads its seas from `planet.ts`, so the two agree.
  */
-import { climateOf } from './climate-first';
+import { CLIMATE_FIRST, climateOf } from './climate-first';
+import { ICED, frozenSea } from './sea-ice';
 import { drownedGround } from './drowned';
 import { GROWN as BY_RAIN } from './grown/by-rain';
 import { lives, type Water } from './grown/life';
@@ -103,6 +104,9 @@ export const BIOME = {
   CRACK: 57,
   // Coral just under the water (grown/reefs.ts): water still, the palest of it.
   REEF: 58,
+  // A sea frozen for long (CLIMATE FIRST, `CLIMATE_FIRST.ice`): its bare old ice, blue; and ice dark with dust. (New snow on it, and new ice, is SEA_ICE.)
+  OLD_ICE: 59,
+  DUST_ICE: 60,
 } as const;
 /** How many kinds of ground there are: counted, never written down. */
 export const BIOMES = Object.keys(BIOME).length;
@@ -134,7 +138,9 @@ export const BELTS: readonly (readonly [kind: number, green: number, bare: numbe
 export type Biome = (typeof BIOME)[keyof typeof BIOME];
 
 /** Under the sea (any of these). */
-export const isSea = (b: number): boolean => b <= BIOME.SEA_ICE || b === BIOME.BRINE || b === BIOME.BRINE_DEEP || b === BIOME.REEF;
+export const isSea = (b: number): boolean => b <= BIOME.SEA_ICE || b === BIOME.BRINE || b === BIOME.BRINE_DEEP || b === BIOME.REEF || b === BIOME.OLD_ICE || b === BIOME.DUST_ICE;
+/** A frozen sea (any of these). */
+export const isSeaIce = (b: number): boolean => b === BIOME.SEA_ICE || b === BIOME.OLD_ICE || b === BIOME.DUST_ICE;
 
 /** The grid of climate means: rows of latitude (south to north) by columns round. */
 export const MEAN_LAT = 48;
@@ -455,7 +461,11 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
 
   if (w.hasSea && h < 0) {
     const warm = CLIMATE[0] + (w.first !== undefined ? 10 : 15);
-    if (warm < -FLOES || (warm < FLOES && warm < FLOES * floesAt(w, x, y, z))) return BIOME.SEA_ICE;
+    if (warm < -FLOES || (warm < FLOES && warm < FLOES * floesAt(w, x, y, z))) {
+      if (w.first === undefined || !CLIMATE_FIRST.ice) return BIOME.SEA_ICE;
+      const lies = frozenSea(w, meansOf(w), x, y, z, CLIMATE[0], CLIMATE[1], fp);
+      return lies === ICED.old ? BIOME.OLD_ICE : lies === ICED.dust ? BIOME.DUST_ICE : lies === ICED.open ? BIOME.SEA : BIOME.SEA_ICE;
+    }
     if (laid === LIES.rim || laid === LIES.coast) return BIOME.REEF;
     if (h > -0.07 + 0.03 * j) return BIOME.SHELF;
     return h > -0.45 ? BIOME.SEA : BIOME.DEEP;
@@ -492,6 +502,13 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
   if (laid === LIES.rim) return BIOME.SAND;
   if (laid === LIES.hill && h > PEAK + 0.05 * j + PEAK_RAGGED * snoise(w.ridgeNoise, x * 95 + 2.2, y * 95 - 7.4, z * 95 + 5.8)) return t < -3 ? BIOME.SNOW : BIOME.ROCK;
   // Snow and bare rock by height, temperature and slope.
+  // (CLIMATE FIRST, ice: white where wet wind climbs in the cold; behind such a range the ground is bare; what lies long without new snow is old ice.)
+  if (w.first !== undefined && CLIMATE_FIRST.ice && t < -3) {
+    if (steep) return BIOME.ROCK;
+    if (wet > 0.3 && h > 0.1) return BIOME.SNOW;
+    if (t < -12 + 4 * j) return wet < 0.1 ? BIOME.COLD_DESERT : wet > 0.3 ? BIOME.SNOW : BIOME.ICE;
+    if (h > 0.25) return wet < 0.1 ? BIOME.ROCK : BIOME.SNOW;
+  }
   if (t < -12 + 4 * j) return wet > 0.05 ? (steep ? BIOME.ROCK : (w.first === undefined && w.kind === 'ice') || h < 0.5 ? BIOME.ICE : BIOME.SNOW) : BIOME.COLD_DESERT;
   if (h > 0.25 && t < -3) return steep ? BIOME.ROCK : BIOME.SNOW;
   if (steep && h > 0.12) return BIOME.ROCK;

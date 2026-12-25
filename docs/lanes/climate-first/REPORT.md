@@ -1,5 +1,60 @@
 # CLIMATE FIRST: report, newest first
 
+## Push 4, FIFTY: ice from orbit (`CLIMATE_FIRST.ice`), the places that asked for the name, and the mixed names
+**Two sheets, everything on:** `pictures/fifty-all.png` (air as dealt) and `pictures/fifty-all-and-air.png` (air by cause too). Beside them `fifty-today.png`. Eight large: `pictures/ice-large.png`. The kept ones among the fifty: 1 2 4 6 10 14 15 27 34.
+
+**Kept:** everything off is main, and the kept worlds are main with everything on, both to the last bit (200 and 71 worlds: land, ground, weather, clouds' map). The law of ice (`grown/ice.ts`) is not doubled: domes and tongues stay its own. **Better:** a frozen world has a face, and nothing asks for a name any more.
+
+### Ice
+| What | Cause | Measured |
+|---|---|---|
+| new snow, white | falls where the sun takes less than comes down: the colder half | 7 degrees colder than its world's mean |
+| old ice, blue | the sun takes the snow, the ice under it lies bare | between the two |
+| dusty ice, dark, in the colour of the world's own rock | where most is taken the dust stays | 10 degrees warmer than the mean |
+| under some -70 degrees nothing falls | all old, dusty in patches | |
+| cracks, long arcs; dark water where mild, blue where cold, white on dust | how warm it is inside, how near its sun | 0.6, 1.8, 4.5 of 100 places, cold inside to warm |
+| white ranges, bare ground behind | wet wind climbing in the cold | white in 224 of 224 wet cold high places, bare in 2,531 of 2,531 dry ones |
+| the cap's edge | where a year's warmth lets ice last | moves poleward as it warms; wanders 9 degrees either way |
+
+Two new kinds of ground, `OLD_ICE` and `DUST_ICE`, are the two inks allowed. **For the one who mends the frozen sea's dots:** your lines are untouched. Two things when they meet mine: where they ask `=== BIOME.SEA_ICE`, ask `isSeaIce(...)` (`biome.ts`), or the two new kinds keep their dots; and the line with `makeAir(` in `globe.ts`, which your patch looks for, ends otherwise now.
+
+### Who asked for the name
+**Asked for a cause, and is given it now** (`terrain/by-cause.ts`: how dry, how frozen, how much fire, how much sea; the only file where the five names are still read, for worlds made without causes):
+the land's shape (`planet.ts`, `finish.ts`), the ground and its warmth (`biome.ts`), sand (`dunes.ts`, `grown/dunes.ts`), rivers and lakes (`rivers.ts`, `tiles.ts`), cliffs, mist and dust (`globe.ts`), the colours of the air (`atmosphere.ts`: shares of dust, frost, sulphur and sea now, not one of them), how deep the sky is (`skycover.ts`), the readable inks (`read.ts`), the colour from afar (`true-colour.ts`), what falls in a storm (`inside.ts`, told by `draw-bodies.ts`), and behind switches that are off: seas that shrink, deltas, beds, ice, the ladder, near ground, reefs. **Reefs held a second set of limits of warmth by name** (`HELD_BETWEEN`); a world with causes doesn't see it.
+**Only a word, may keep the name:** EDIT's card (`edit-model.ts`), HOME's guide and its share of living ground (`home-arrival.ts` `LIVING`: a lean, by name), the choice of a green world to land on (`fly-the-land-on.ts`), the corner's words.
+**Stay, for they are causes themselves:** eye, drowned, salt, shattered, metal, airless.
+
+### Mixed names
+A world whose second largest share is over a quarter of its ball is called by both on EDIT's card: WORLD OF SAND AND SEA, WORLD OF SEA AND ICE, WORLD OF FIRE AND SAND. 55 of 310 (kept worlds not counted). The words are a proposal; one table (`climate-first.ts` `SEEN`).
+
+### Worlds that exist and are liked (section 5)
+**What a browser already knows, without a new table:** the systems it has been to (`starfieldplus/atlas.ts`: the numbers, in the browser's own store), the galaxies it has been in (`cyclical/omega-atlas.ts`), and the home picked with its name (`home-store.ts`: system and planet). So "this visitor has been in system 17" can be known.
+**What can't:** which of a system's planets was looked at or landed on; what somebody else has been to (the stores never leave the browser); anything before the store was wiped.
+**The trouble with going by it:** two visitors would then see two different worlds in one place, against ONE WORLD CLOCK's "the same for everybody". So I'd advise the list by hand, `kept.ts`, plus the homes picked, if those can be read once by the one who keeps the accounts; and one day for the change, for everybody.
+
+### What it costs
+| Once a world | today | now | allowed over today |
+|---|---|---|---|
+| its first facts and name | 0.003 ms | 0.016 | |
+| the world and its year | 20.6 | 24.9 | 5 with the above |
+| its clouds' map | 39.9 | 51.8 | 15 |
+| its seas for the weather | | 14 in small pieces | |
+
+Measured with other work running beside, so the differences count and not the numbers. In a picture nothing measurable (3.5 and 3.4 ms for 20,000 looks).
+
+### What isn't right, all steps together
+- **Twins.** By the sheet's own count: today 20 of 50 have one (19 in the first count), now 20, with air by cause 22. It counts colours and lights in a coarse grid; 16 of the fifty are airless, 9 are kept, and neither can change here. Judge by the two who look, not by this.
+- **A third of all worlds stand too far out and are frozen through.** That comes from how far out they are dealt (`universe.ts`), not from the climate.
+- **The numbers marked M in push 2 were never opened,** only remembered: the paper sites are closed to this machine.
+- A giant next door doesn't knead a world. Eye worlds' twilight still has its small limit. Streaks don't follow an EDIT of the turning until the page is loaded again. The plain disc from far off knows neither streaks nor arms, and lays the weather the other way round (as before).
+- Nothing was looked at on the page itself, only through the site's own drawing code on the bench, and nothing ran on the fleet.
+- **With `on` true, checks that count worlds by a name (`temperate:8`) will count others.** Kept worlds go by body; those checks need the same before the switch goes on.
+
+### The switches, in the order I'd turn them on
+`seas` (alone, any time) · then `on`, `winds`, `storm` and `ice` together · `air` when the word comes. All off.
+
+**Proof:** `Temp/check-climate-first.cjs`: 26 claims, 26 faults planted and seen red. Types clean; lint without errors.
+
 ## Push 3, FIFTY: clouds by the winds (`CLIMATE_FIRST.winds`), and one great storm (`CLIMATE_FIRST.storm`), both off
 **The sheet:** `pictures/fifty-clouds.png` (climate, seas, winds, storm on; air as dealt). Eight of them large: `pictures/clouds-large.png`. **9 of the fifty are kept worlds and can't change: 1 2 4 6 10 14 15 27 34.** Whoever counts how many are known again should know that.
 
