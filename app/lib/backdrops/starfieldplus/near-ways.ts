@@ -397,7 +397,7 @@ function tableAt(x: number, y: number, z: number): void {
  * THE GALAXY'S HEART, the very one it has from outside and on the way in (`hearth.ts`, `heartTable`): how much light a line of sight has by how near it passes the middle. In the same place, for it is worked out from
  * where the camera is; behind the dust this sky has before it. `unit`: the galaxy's one, in the camera's units.
  */
-export function heartInto(sheet: Faint, sky: Sky, heart: Heart, camera: Camera, unit: number, w: number, h: number, share: number, hidden: ((at: number) => boolean) | null): void {
+export function heartInto(sheet: Faint, sky: Sky, heart: Heart, camera: Camera, unit: number, w: number, h: number, share: number, open: number, hidden: ((at: number) => boolean) | null): void {
   if (share <= 0) return;
   const { tile, across, down, r, g, b } = sheet, F = heart.flat, a = heart.a, by = (share * 255) / BYTE, steps = HEARTS / Math.sqrt(heart.reach), veil = sky.veil;
   const ox = camera.x / unit, oy = (camera.y / unit) * F, oz = camera.z / unit, far2 = ox * ox + oy * oy + oz * oz, reach2 = heart.reach * heart.reach;
@@ -413,7 +413,9 @@ export function heartInto(sheet: Faint, sky: Sky, heart: Heart, camera: Camera, 
       const i = Math.min(HEARTS - 1, (Math.sqrt(Math.sqrt(near2)) * steps) | 0) * 3;
       tableAt(x, y, z);
       const { at, du, dv } = ofTable;
-      const through = by * ((veil[at] * (1 - du) + veil[at + 1] * du) * (1 - dv) + (veil[at + SIDE] * (1 - du) + veil[at + SIDE + 1] * du) * dv);
+      // (`open`: so much of it from among its suns, but the brightest stays as bright, as on the way in: or a white heart went grey.)
+      const m = Math.min(1, Math.max(a[i], a[i + 1], a[i + 2]) / BYTE), m2 = m * m;
+      const through = by * (open + (1 - open) * m2 * m2) * ((veil[at] * (1 - du) + veil[at + 1] * du) * (1 - dv) + (veil[at + SIDE] * (1 - du) + veil[at + SIDE + 1] * du) * dv);
       if (a[i] * through < 4) continue;
       r[n] += a[i] * through;
       g[n] += a[i + 1] * through;
