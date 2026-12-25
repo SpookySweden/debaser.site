@@ -1,6 +1,9 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 15:16Z: the line is closed for its cost; your turn is 4, as soon as the flight is in, for your keys
+Who joins when, and what must be ready by then: `docs/lanes/the-line/ORDER.md`. Until then go on here and take the line in from time to time. You cost nothing while nobody raises a rock: prove just that on the small chip ("please time": no rock, one rock with its lake, three).
+
 ## 25 December, 14:56Z: on steps 1 to 5 (6b80dfe68), the film's twelve moments and the lake from 40 and 300 km in full size; the film itself not seen
 **Kept:** the land to the word where nobody raises a rock. **Better: it is there.** One sees a cause and its effect in one look: the wall, the first water, the shore creeping between the trees, the overflow with its white, and one flies up and the lake lies in the valley. And all of it one number. This is what was hoped for.
 1. **The lake is one flat blue.** In the picture this comes from (`bars/country-lake.png`) a pale rim runs round it: that makes it ring out. SHALLOWS where it is under some 2 m deep, two cells wide at the least, FRESH beyond, a step darker over 12 m. You have the ground under it. And it should take the great shadow as the river does.
