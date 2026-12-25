@@ -15,6 +15,10 @@ const SFP = 'app/lib/backdrops/starfieldplus/', CYC = 'app/lib/backdrops/cyclica
 const SWITCHES = {
   near: [[`${SFP}near-ways.ts`, 'on: false as boolean', 'on: true as boolean']],
   gas: [[`${SFP}gas/way.ts`, 'GAS_WAY = { on: false }', 'GAS_WAY = { on: true }']],
+  worlds: [[`${SFP}true-worlds.ts`, 'on: false as boolean', 'on: true as boolean']],
+  arms: [[`${SFP}arms.ts`, 'ARMS = { on: false as boolean }', 'ARMS = { on: true as boolean }'], [`${SFP}posts.ts`, 'POSTS = { on: false as boolean }', 'POSTS = { on: true as boolean }']],
+  map: [[`${SFP}posts.ts`, 'GALAXY_MAP = { on: false as boolean }', 'GALAXY_MAP = { on: true as boolean }']],
+  stays: [[`${SFP}light-stays.ts`, 'on: false as boolean', 'on: true as boolean']],
   cloud: [
     [`${SFP}nebula/live.ts`, 'near: false as boolean, inside: false as boolean', 'near: true as boolean, inside: true as boolean'],
     [`${SFP}nebula/live.ts`, 'dark: false as boolean', 'dark: true as boolean'],
@@ -36,7 +40,14 @@ change('PORT = 4583', `PORT = ${arg('--port', '4601')}`);
 change("['/usr/bin/google-chrome', '/usr/bin/chromium']", "['/opt/pw-browsers/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium']");
 change("n < 170 && (await inGalaxy())", 'n < 0 && (await inGalaxy())');
 change("n < 40 && (await inGalaxy()) === false", 'n < 0 && (await inGalaxy()) === false');
+// (Its probe's imports go in after whatever this copy takes from `hearth-live`: a lane may take more.)
+const taken = /import \{[^}]*\} from '\.\/hearth-live';/.exec(fs.readFileSync(path.join(copy, `${SFP}draw-behind.ts`), 'utf8'))[0];
+ride = ride.replaceAll("import { hearthNow } from './hearth-live';", () => taken);
+// (The background wears the theme, as it did when the first of these rides was made: since 25 December it is off as it comes, and every black was another one.)
+change("localStorage.setItem('debaser.site.theme.v3', 'signal');", "localStorage.setItem('debaser.site.theme.v3', 'signal'); localStorage.setItem('debaser.backdrop.apply-theme.v1', 'on');");
 fs.mkdirSync(path.join(copy, 'Temp/WAYS'), { recursive: true });
 fs.writeFileSync(path.join(copy, 'Temp/WAYS/ride.cjs'), ride);
-const r = spawnSync(process.execPath, ['Temp/WAYS/ride.cjs', '--ride', arg('--ride', 'spiral-grown'), '--out', out, '--as', 'ride', '--minutes', '30'], { cwd: copy, stdio: 'inherit', env: { ...process.env, FLEET: '1' } });
+// (Google's answers for the site's faces, kept: now and then it gives one Next can't read, and nothing builds.)
+const fonts = [path.join(copy, 'Temp/google-fonts.cjs')].find((f) => fs.existsSync(f));
+const r = spawnSync(process.execPath, ['Temp/WAYS/ride.cjs', '--ride', arg('--ride', 'spiral-grown'), '--out', out, '--as', 'ride', '--minutes', '30'], { cwd: copy, stdio: 'inherit', env: { ...process.env, FLEET: '1', ...(fonts ? { NEXT_FONT_GOOGLE_MOCKED_RESPONSES: fonts } : {}) } });
 process.exit(r.status ?? 1);

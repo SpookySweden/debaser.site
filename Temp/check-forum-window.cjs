@@ -74,7 +74,8 @@ assert.equal(W.forumWindowState().open, false, 'and shuts it');
 
 // 5. Wired: the dock opens the window (not the page), the shell draws it, and its copies of posts wear their own ids.
 const dock = read('app/components/dock/Dock.tsx');
-assert.match(dock, /forum: \(\) => pressShelf\(forumWindowState\(\)\.open, no, toggleForumWindow\)/, 'the dock\'s FORUM key opens the FORUM window');
+// Updated on purpose 2026-12-25 (WINDOW FOLD): the press goes through `pressWindow`, which brings a folded window back before it shuts one.
+assert.match(dock, /forum: \(\) => pressWindow\('forum', forumWindowState\(\)\.open, no, toggleForumWindow\)/, 'the dock\'s FORUM key opens the FORUM window');
 assert.doesNotMatch(dock, /forum: '\/forum'/, 'FORUM is not a page key any more (it lights only while its window is open)');
 assert.match(dock, /forum: useOpen\(subscribeToForumWindow, forumOpen\)/, 'its tile lights while the window is open');
 assert.match(read('app/layout.tsx'), /<ForumWindow \/>/, 'the shell draws it, with the other windows');

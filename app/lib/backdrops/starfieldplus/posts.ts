@@ -13,8 +13,10 @@ export const POSTS = { on: false as boolean };
 /** The map's own switch: the names, the roads and the ruler over a galaxy at rest. Neither needs the other: the way down is POSTS', the map this one's. */
 export const GALAXY_MAP = { on: false as boolean };
 
-/** POST 1, a galaxy from outside: how far off its middle one stands there, in its radii: some 150,000 light-years of a galaxy 100,000 wide are in the picture, all of its disc. And how far to either side of it is still the post's (two rolls). */
-export const POST = { at: 1.62, round: 2.3, rolls: 2, step: 1.25 };
+/** How far off its middle one stands there, in the galaxy's radii: some 150,000 light-years of a galaxy 100,000 wide are in the picture, all of its disc; one that is round, or no shape at all, is seen whole from farther. And how far to either side of it is still the post's (two rolls and a half), but over a spiral never nearer than `least`: there one is on the way into its disc. */
+export const POST = { at: 1.62, least: 1.5, round: 2.3, rolls: 2.5, step: 1.25 };
+/** THE GALAXY'S MAP's own one switch (docs/lanes/galaxy-map/BRIEF.md): that lane's, as is `POST`. `?galaxymap=1` turns it on for one tab (`PostNames.tsx`). */
+export const GALAXY_MAP = { on: false as boolean };
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 const ease = (t: number): number => t * t * (3 - 2 * t);
@@ -72,11 +74,10 @@ const begun = (own: number, away: number, y: number, share: number): Low => ({ o
 /** Whether this galaxy has the way: a spiral, in OMEGA, seen from outside or among its arms. */
 export const hasWay = (state: StarState): boolean => POSTS.on && HEARTH.on && state.features.omega && !state.rushing && state.portrait !== null && (state.portrait.field as { readonly kind?: string } | undefined)?.kind === 'spiral';
 /**
- * AT THE END OF IT THE NEAR WAYS BRING THE VIEW LEVEL, for their band to stand behind the sun. In a galaxy with this way that too goes by how far off one is and by nothing else, from a roll within where the lower path ends to so
- * near, or the way out through the disc would not be the way in: so much of it is done `away` (radii) off.
+ * AT THE END OF IT THE NEAR WAYS BRING THE VIEW LEVEL, for their band to stand behind the sun. In a galaxy with this way that too goes by how far off one is and by nothing else, from a long roll (`long-roll.ts`) within where
+ * the lower path ends over three more, or the way out through the disc would not be the way in: so much of it is done `away` (radii) off.
  */
-const LEVELLED = [PATH.out[0] / 1.25, 0.018] as const;
-export const levelledAt = (away: number): number => evenly(LEVELLED[0], LEVELLED[1], away);
+export const levelledAt = (away: number): number => evenly(path().out[0] / 1.6, path().out[0] / 1.6 ** 4, away);
 /** The slant at the start of that, for a view that stands `pitch` now and is to end at `level`; null: it is begun too far along it, and goes by its rolls as it did. */
 export function steepOf(state: StarState, pitch: number, level: number, away: number): number | null {
   const done = levelledAt(away);
@@ -156,14 +157,24 @@ export function wayBack(state: StarState, visit: Visit, away: number): number | 
  * march's: by how near the gas is, or by how flat one looks along the disc, where a flat sheet is no galaxy any more.
  */
 export const HAND = { near: [0.4, 0.24], flat: [12, 9], leaves: [0.075, 0.15], heart: [0.12, 0.2] } as const;
-/** ...with GALAXY ARMS the galaxy is seen whole till some 500 light-years from a sun. */
-const LEAVES_ARMS = [0.004, 0.012] as const;
+/** GALAXY ARMS: how much of its clouds are there, by how near the gas is: they come up over two or three rolls, over the flat disc already, or the light would fall by two fifths in the one roll in which the march comes. */
+export function cloudsNow(camera: { readonly x: number; readonly y: number; readonly z: number }, r: number): number {
+  return evenly(CLOUDS_COME[0], CLOUDS_COME[1], Math.hypot(Math.max(0, Math.hypot(camera.x, camera.z) / r - 1), camera.y / r));
+}
+const CLOUDS_COME = [1, 0.24] as const;
+/** ...with GALAXY ARMS the galaxy is seen whole till a thousand light-years from a sun, and goes over into today's sky by 130: some nine rolls, half of it gone at 350. (Over three it went out like a lamp.) */
+/** (...and the march comes in the flat disc's place over three rolls and more, not in one: in that one a galaxy turned into another.) */
+const HAND_ARMS = { near: [0.68, 0.2], flat: [12, 9] } as const;
+const LEAVES_ARMS = [0.0025, 0.02] as const;
+/** (...and past the heart: its glow is small from among the arms, so the march need not go for it but right beside it. Gone at 0.2, a ride that passed it lost four fifths of the light.) */
+const HEART_ARMS = [0.025, 0.06] as const;
 export function deepNow(camera: { readonly x: number; readonly y: number; readonly z: number }, r: number): number {
   const [rho, high] = [Math.hypot(camera.x, camera.z) / r, Math.abs(camera.y) / r];
   const near = Math.hypot(Math.max(0, rho - 1), high);
   const steep = (Math.asin(high / Math.max(1e-6, Math.hypot(rho, high))) * 180) / Math.PI;
-  return Math.max(evenly(HAND.near[0], HAND.near[1], near), ease(clamp01((steep - HAND.flat[0]) / (HAND.flat[1] - HAND.flat[0]))));
+  const { near: by, flat } = ARMS.on ? HAND_ARMS : HAND;
+  return Math.max(evenly(by[0], by[1], near), ease(clamp01((steep - flat[0]) / (flat[1] - flat[0]))));
 }
 /** ...`away`: how far off what is followed is, in radii (none followed: undefined), `wave`: how far the view has risen out of the galaxy; `middle`: how far off the galaxy's middle one is: near it its crowd of suns is round one, and its light alone would be a glare. */
-export const wholeNow = (away: number | undefined, wave: number, middle: number): number => (away === undefined ? ease(clamp01(wave / 0.3)) : evenly((ARMS.on ? LEAVES_ARMS : HAND.leaves)[0], (ARMS.on ? LEAVES_ARMS : HAND.leaves)[1], away)) * evenly(HAND.heart[0], HAND.heart[1], middle);
+export const wholeNow = (away: number | undefined, wave: number, middle: number): number => (away === undefined ? ease(clamp01(wave / 0.3)) : evenly((ARMS.on ? LEAVES_ARMS : HAND.leaves)[0], (ARMS.on ? LEAVES_ARMS : HAND.leaves)[1], away)) * evenly((ARMS.on ? HEART_ARMS : HAND.heart)[0], (ARMS.on ? HEART_ARMS : HAND.heart)[1], middle);
 

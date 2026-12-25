@@ -63,6 +63,8 @@ export function layFaint(pixels: Uint32Array, w: number, h: number, sheet: Faint
         const at = start + y * w + x, was = cells[at];
         if (hidden !== null && (hidden[at] & by) !== 0) continue;
         if ((was & 0xffffff) === 0) {
+          // (A gas world's night is black to the last digit, and no sky.)
+          if (kept !== null && kept[at] === 1) continue;
           cells[at] = INKS[on > 31 ? 31 : on];
           continue;
         }

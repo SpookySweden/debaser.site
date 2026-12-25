@@ -1,6 +1,7 @@
 /* OMEGA's picture, 8, OVER EVERYTHING: the bracket, the eye's exposure, the afterglow, the near dust, the bloom. (Cut from `sim.ts`, 2026-12-22; which file for what: docs/omega-files.md.) */
 import { dye, mix } from '../engine';
 import { bloomDraw, bloomKeep, bloomKeepNone, keptMarks } from './bloom';
+import { ARMS } from './arms';
 import { POSTS } from './posts';
 import { skyShare } from '../seeing/looking';
 import { farNow } from './faraway';
@@ -76,7 +77,8 @@ function stepSkyBand(f: DrawBodies): number {
   if (kept.goal !== visit.system && (kept.lit = Math.max(0, kept.lit - SEAM_PACE)) === 0) kept.goal = visit.system;
   if (kept.goal === visit.system) kept.lit = still ? want : Math.min(kept.seam, kept.lit + SEAM_PACE);
   Object.assign(bandNow, { goal: kept.goal, lit: kept.lit });
-  return bandComes(band, still) * Math.max(kept.seam, Math.min(1, farNow.along * 10));
+  // (GALAXY ARMS: nor before the galaxy one flies through has gone, whose own suns stand all round one.)
+  return bandComes(band, still) * Math.max(kept.seam, Math.min(1, farNow.along * 10) * (ARMS.on ? 1 - f.hearth : 1));
 }
 /** What is faint beside each sun seen as a disc: lost in its glare. */
 function drownedBySuns(f: DrawBodies, sheet: Faint): void {

@@ -9,7 +9,7 @@ import { BOX, MAPS, SIDE } from './hearth';
 import { FOLDS_SIDE } from './nebula/folds';
 import type { Camera } from './universe';
 
-type Kernel = { readonly memory: WebAssembly.Memory; open(): number; window(w: number, h: number): number; at(what: number): number; coarser(): void; clouds(w: number, h: number, many: number): void; lay(w: number, h: number, ground: number): void; work(what: number): number };
+type Kernel = { readonly memory: WebAssembly.Memory; open(): number; window(w: number, h: number): number; at(what: number): number; coarser(): void; clouds(w: number, h: number, many: number): void; lay(w: number, h: number, ground: number): void; whole(w: number, h: number): void; work(what: number): number };
 let kernel: Kernel | null | undefined;
 export function cloudKernel(): Kernel | null {
   if (kernel !== undefined) return kernel;
@@ -22,12 +22,12 @@ export function cloudKernel(): Kernel | null {
   return kernel;
 }
 
-/** How many there are in a galaxy with all its gas and young suns; how tall they stand; how bright the lit ones are; how large the great folds are drawn; from how large on (dots, half its length) one is asked every fourth dot, and every second; how much the smallest folds, seen from near by, tear it (`small`). */
-export const CLOUDS = { dark: 620, lit: 190, tall: 1, light: 0.7, folds: 1.7, small: 0.6, every: [150, 48] as [number, number], /** The dear truth (the checks): this many dots of the picture are one real one. */ fine: 1, /** How much coarser the folds are read than the dots are. */ soft: 1, always: false };
+/** How many there are in a galaxy with all its gas and young suns; how tall the dark ones stand when it is old; how bright the lit ones are; how large the great folds are drawn; from how large on (dots, half its length) one is asked every fourth dot, and every second; how much the smallest folds, seen from near by, tear it (`small`). */
+export const CLOUDS = { dark: 620, lit: 190, /** From so little gas on the dark ones grow fewer. */ least: 0.6, tall: 1.5, light: 0.7, folds: 1.7, small: 0.6, every: [70, 24] as [number, number], /** The dear truth (the checks): this many dots of the picture are one real one. */ fine: 1, /** How much coarser the folds are read than the dots are. */ soft: 1, always: false, /** ...and the dark ones, which are flat, by so many times. */ flat: 2.3 };
 /** Numbers a cloud, as the kernel reads them. */
 const EACH = 16;
-type Dealt = { readonly list: Float32Array; readonly many: number };
-const DEALT = new Map<string, Dealt>();
+type Dealt = { readonly list: Float32Array; readonly many: number; readonly map?: Float32Array; /** For what gas and young suns its list is written, and whether the kernel has it so. */ of?: string; fresh?: boolean };
+const DEALT = new Map<number, Dealt>();
 const KEPT = 4;
 
 const hash = (a: number, b: number, c: number, d: number): number => {
@@ -38,52 +38,120 @@ const hash = (a: number, b: number, c: number, d: number): number => {
 };
 const part = (h: number): number => (h >>> 0) / 4294967296;
 
-/** Where a galaxy's clouds lie: the more gas (or births) its maps have at a place, the likelier; each long along its arm. The same for everybody, in the same order for good: with less gas the last of them go first. */
-export function cloudsOf(seed: number, map: Float32Array, gas: number, young: number): Dealt {
-  const [dark, lit] = [Math.round(CLOUDS.dark * Math.min(1.4, gas)), Math.round(CLOUDS.lit * Math.min(1, young))];
-  const key = `${seed}|${dark}|${lit}|${CLOUDS.tall}`;
-  const had = DEALT.get(key);
-  if (had !== undefined) return had;
+/** Where a galaxy's clouds lie: the more gas (or births) its maps have at a place, the likelier; each long along its arm. The same for everybody, in the same order for good. Some at a time: pauses between. */
+function* dealt(seed: number, map: Float32Array): Generator<void, Dealt, void> {
   const top = [0, 0];
   for (let n = 0; n < SIDE * SIDE; n += 7) {
     top[0] = Math.max(top[0], map[n * MAPS + 4]);
     top[1] = Math.max(top[1], map[n * MAPS + 2]);
   }
   const place = (v: number): number => Math.min(SIDE - 1, Math.max(0, ((v / BOX + 0.5) * SIDE) | 0));
-  const list = new Float32Array((dark + lit) * EACH);
+  const list = new Float32Array((CLOUDS.dark + CLOUDS.lit) * EACH);
   let many = 0;
-  for (const [want, which, salt, much, off] of [[dark, 4, 21, 2.2, 0], [lit, 2, 31, 1.6, 1]] as const) {
+  for (const [want, which, salt, much, off] of [[CLOUDS.dark, 4, 21, 2.2, 0], [CLOUDS.lit, 2, 31, 1.6, 1]] as const) {
     const at = (x: number, z: number): number => map[(place(z) * SIDE + place(x)) * MAPS + which];
     const most = Math.max(1e-6, top[off]);
+    /** Which way the arm goes at a place. */
+    const along = (x: number, z: number, or: number): number => {
+      const e = 0.02;
+      const [dx, dz] = [at(x + e, z) - at(x - e, z), at(x, z + e) - at(x, z - e)];
+      return Math.hypot(dx, dz) > 1e-6 ? Math.atan2(dx, -dz) : or;
+    };
     for (let n = 0, got = 0; got < want && n < want * 60; n += 1) {
+      if (n % 1024 === 1023) yield;
       const r = 0.16 + 0.82 * Math.sqrt(part(hash(seed, n, salt, 1)));
       const t = part(hash(seed, n, salt, 2)) * Math.PI * 2;
-      const [x, z] = [r * Math.cos(t), r * Math.sin(t)];
+      let [x, z] = [r * Math.cos(t), r * Math.sin(t)];
       if (part(hash(seed, n, salt, 3)) > Math.min(1, (at(x, z) / most) * much)) continue;
-      const e = 0.012;
-      const [dx, dz] = [at(x + e, z) - at(x - e, z), at(x, z + e) - at(x, z - e)];
-      const along = Math.hypot(dx, dz) > 1e-6 ? Math.atan2(dx, -dz) : t + Math.PI / 2;
       const h = hash(seed, n, salt, 9);
-      const o = many * EACH;
-      if (off === 0) {
-        // Dark: flat; most small, a few great ones.
-        const a = 0.012 + 0.075 * part(hash(h, 1, 1, 1)) ** 2.5;
-        list.set([x, (part(hash(h, 2, 1, 1)) - 0.5) * 0.02 * CLOUDS.tall, z, Math.cos(along), Math.sin(along), a, a * (0.13 + 0.12 * part(hash(h, 3, 1, 1))) * CLOUDS.tall, a * (0.2 + 0.2 * part(hash(h, 4, 1, 1)))], o);
-      } else {
-        const a = 0.006 + 0.026 * part(hash(h, 1, 2, 1)) ** 2;
-        list.set([x, (part(hash(h, 2, 2, 1)) - 0.5) * 0.012, z, Math.cos(along), Math.sin(along), a, a * 0.7, a * 0.8], o);
-        list[o + 11] = (h >>> 5) % 5 < 2 ? 1 : 2;
+      let way = along(x, z, t + Math.PI / 2);
+      // Dark ones lie end to end along the arm, a few to a lane, each a little to the side of the one before, thin; the lanes are what one sees, not the single cloud. A lit one stands alone, each with its own length and lean.
+      const chain = off === 0 ? 1 + Math.floor(6 * part(hash(h, 6, 1, 1)) ** 1.3) : 1;
+      const size = off === 0 ? 0.014 + 0.05 * part(hash(h, 1, 1, 1)) ** 2 : 0.007 + 0.026 * part(hash(h, 1, 2, 1)) ** 2;
+      // (Over the disc's middle and under it: most near it, a few well out of it, so that seen level its rim is no ruler's line.)
+      const round = (part(hash(h, 2, 1, 1)) + part(hash(h, 2, 1, 2)) + part(hash(h, 2, 1, 3))) * 2 - 3;
+      let y = round * (off === 0 ? 0.009 : 0.011);
+      for (let k = 0; k < chain && got < want; k += 1) {
+        const g = hash(h, k, 7, 1);
+        const a = size * (off === 0 ? 0.7 + 0.9 * part(g) : 1);
+        const lean = way + (part(hash(g, 1, 7, 1)) - 0.5) * (off === 0 ? 0.5 : 2.4);
+        const o = many * EACH;
+        const [flat, thin] = [part(hash(g, 3, 1, 1)), part(hash(g, 4, 1, 1))];
+        list.set([x, y, z, Math.cos(lean), Math.sin(lean), a, a * (off === 0 ? 0.13 + 0.13 * flat : 0.42 + 0.4 * flat), a * (off === 0 ? 0.15 + 0.17 * thin : 0.45 + 0.45 * thin)], o);
+        if (off === 1) list[o + 11] = (h >>> 5) % 5 < 2 ? 1 : 2;
+        for (let q = 0; q < 3; q += 1) list[o + 8 + q] = part(hash(g, 5, 5, q + 1));
+        // (Which of its kind it is, 0 to 1: with less gas or fewer young suns the last of them go first, one by one.)
+        list[o + 13] = got / want;
+        many += 1;
+        got += 1;
+        const [sx, sz] = [Math.cos(way), Math.sin(way)];
+        const aside = (part(hash(g, 2, 7, 1)) - 0.5) * 0.5 * a;
+        x += sx * a * 1.25 - sz * aside;
+        z += sz * a * 1.25 + sx * aside;
+        y += (part(hash(g, 3, 7, 1)) - 0.5) * 0.004;
+        // (On along the arm, never back.)
+        const next = along(x, z, way);
+        way = Math.cos(next - way) < 0 ? next + Math.PI : next;
       }
-      for (let k = 0; k < 3; k += 1) list[o + 8 + k] = part(hash(h, 5, 5, k + 1));
-      list[o + 12] = 1;
-      many += 1;
-      got += 1;
     }
   }
-  const out = { list, many };
-  if (DEALT.size >= KEPT) DEALT.delete(DEALT.keys().next().value as string);
-  DEALT.set(key, out);
-  return out;
+  return { list, many, map, of: '' };
+}
+/**
+ * What a galaxy has of them, by its gas and its young suns, one law for all: a young one some 620 dark ones and all its lit ones; an old one, with a fifth of its gas, a third of the dark ones, a little taller, and no lit ones; one with no gas none. Written over the list: a thousand small sums, when either has changed.
+ */
+function had(all: Dealt, gas: number, young: number): void {
+  const of = `${gas}|${young}`;
+  if (all.of === of) return;
+  all.of = of;
+  all.fresh = true;
+  const aged = 1 - Math.min(1, young);
+  const [dark, lit] = [Math.min(1, gas / CLOUDS.least), Math.min(1, young)];
+  const tall = 1 + (CLOUDS.tall - 1) * aged;
+  for (let n = 0; n < all.many; n += 1) {
+    const o = n * EACH;
+    const night = all.list[o + 11] === 0;
+    all.list[o + 12] = Math.max(0, Math.min(1, ((night ? dark : lit) - all.list[o + 13]) * 20));
+    if (night) all.list[o + 14] = tall;
+  }
+}
+/** Those of galaxy `seed`, made at once if they are not (the checks); on the page `cloudsReady` has made them. */
+export function cloudsOf(seed: number, map: Float32Array, gas: number, young: number): Dealt {
+  let all = DEALT.get(seed);
+  if (all === undefined) {
+    const work = dealt(seed, map);
+    let step = work.next();
+    while (step.done !== true) step = work.next();
+    all = step.value;
+    keep(seed, all);
+  }
+  had(all, gas, young);
+  return all;
+}
+function keep(seed: number, all: Dealt): void {
+  DEALT.delete(seed);
+  if (DEALT.size >= KEPT) DEALT.delete(DEALT.keys().next().value as number);
+  DEALT.set(seed, all);
+}
+let dealing: { readonly seed: number; readonly map: Float32Array; readonly work: Generator<void, Dealt, void> } | null = null;
+/** Whether the clouds of a galaxy can be drawn; if not, a piece of what is wanting is made. `hold`: they are to be seen just now, so the same galaxy's stand, whatever newer maps it has. */
+export function cloudsReady(seed: number, map: Float32Array, folds: Uint8Array | null, hold: boolean): boolean {
+  const k = cloudKernel();
+  if (k === null) return true;
+  if (folds === null) return false;
+  if (put.folds !== folds) {
+    foldsIn(k, folds);
+    return false;
+  }
+  const has = DEALT.get(seed);
+  if (has !== undefined && (has.map === map || hold)) return true;
+  if (dealing === null || dealing.seed !== seed || dealing.map !== map) dealing = { seed, map, work: dealt(seed, map) };
+  const step = dealing.work.next();
+  if (step.done === true) {
+    keep(seed, step.value);
+    dealing = null;
+  }
+  return DEALT.has(seed);
 }
 
 const put = { list: null as Float32Array | null, folds: null as Uint8Array | null, w: 0, h: 0 };
@@ -120,13 +188,14 @@ export function drawClouds(pixels: Uint32Array, w: number, h: number, camera: Ca
   if (wide === w) sheet.set(pixels.length === w * h ? pixels : pixels.subarray(0, w * h));
   else for (let y = 0; y < h; y += 1) sheet.set(pixels.subarray(y * w, y * w + w), y * wide);
   k.lay(w, h, ground >>> 0);
-  if (seam.veil.length !== w * h) clearSeam(w, h);
-  Object.assign(seam, { w, h });
   if (wide === w) {
+    // (The suns look at the planes where they lie.)
     pixels.set(sheet);
-    seam.veil.set(veil);
-    seam.veilFar.set(far);
-  } else for (let y = 0; y < h; y += 1) {
+    Object.assign(seam, { w, h, veil, veilFar: far });
+    return true;
+  }
+  clearSeam(w, h);
+  for (let y = 0; y < h; y += 1) {
     const from = y * wide;
     pixels.set(sheet.subarray(from, from + w), y * w);
     seam.veil.set(veil.subarray(from, from + w), y * w);
@@ -141,14 +210,17 @@ export function cloudsOnly(k: Kernel, w: number, h: number, camera: Camera, unit
     Object.assign(put, { w, h });
   }
   if (put.folds !== folds) foldsIn(k, folds);
-  if (put.list !== clouds.list) {
+  if (put.list !== clouds.list || clouds.fresh === true) {
+    clouds.fresh = false;
     new Float32Array(k.memory.buffer, k.at(1), clouds.list.length).set(clouds.list);
     put.list = clouds.list;
   }
+  // (In a larger window a cloud is asked at no more places than in the small one: it has more dots, and no more in it.)
+  const wide = CLOUDS.fine > 1 ? 1 : Math.min(1, 384 / w);
   const by = 1 / camera.focal;
-  const P = new Float32Array(k.memory.buffer, k.at(0), 32);
+  const P = new Float32Array(k.memory.buffer, k.at(0), 40);
   P.set([camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx * by, camera.ry * by, camera.rz * by, camera.ux * by, camera.uy * by, camera.uz * by, share, CLOUDS.light, CLOUDS.fine, CLOUDS.folds]);
-  P.set([CLOUDS.always ? 1 : 4, 0, CLOUDS.soft, CLOUDS.every[0], CLOUDS.every[1], CLOUDS.small], 25);
+  P.set([CLOUDS.always ? 1 : 4, 0, CLOUDS.soft, CLOUDS.every[0] * wide, CLOUDS.every[1] * wide, CLOUDS.small, CLOUDS.fine > 1 ? 1 : CLOUDS.flat], 25);
   k.clouds(w, h, clouds.many);
   return true;
 }

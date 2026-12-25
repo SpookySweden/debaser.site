@@ -1,5 +1,6 @@
 import { createWindowSlot } from '../ui/window-slot';
 import { GAME_IDS, isGameId, type GameId } from './types';
+import { unfoldWindow } from '../ui/folded-windows';
 
 /**
  * The arcade as a window: which one is open, and what it was opened to do.
@@ -52,6 +53,7 @@ export const subscribeToArcadeWindow = slot.subscribe;
 
 /** Opens the arcade, on the floor unless it was opened to do something. */
 export function openArcade(focus: ArcadeFocus = { kind: 'floor' }): void {
+  unfoldWindow('arcade');
   slot.set({ open: true, focus });
 }
 
@@ -91,6 +93,8 @@ export function arcadeHref(focus: ArcadeFocus): string {
  * the key is a reader leaving the arcade, not a reader asking for a different game.
  */
 export function toggleArcade(): void {
+  // Folded away, a press brings it back to the game it held rather than shutting it.
+  if (arcadeWindowState().open && unfoldWindow('arcade')) return;
   if (arcadeWindowState().open) closeArcade();
   else openArcade();
 }
