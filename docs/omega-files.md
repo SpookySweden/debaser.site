@@ -15,6 +15,7 @@ on its first line, and hands on what later stages need in its last line (`return
 | `draw-open.ts` | nothing: the colours, the camera, the sizes, how many systems | |
 | `draw-behind.ts` | the galaxy's own body, its jets, the far stars, the old nebulae, the moments | a galaxy torn by a collision (GL5, GL8), the visitor growing in the sky (GL9) |
 | `draw-holes.ts` | nothing: which black holes bend the sky | |
+| `hole-far.ts` | nothing: how big a galaxy's great hole is, by its mass (`HOLE_FAR.on`: its one switch, on since 2026-12-24), and how long the way in to it is (`HOLE_FAR.way`: 1, all of it) | what one meets on the way: a ring of gas, a dense crowd, the last whirling suns |
 | `faraway.ts` | nothing: NIGHT SKY's law, how much farther off every far thing is drawn as you come to a star (`AWAY.on`: its one switch) | |
 | `on-page.ts` | nothing: the page behind the sky, and the one rule that no light is drawn darker than it (`overPage`, `laidOn`; `PAGE` is told by `draw-open.ts`) | |
 | `nightsky.ts` | how dark the empty sky is by the universe's hour, the field of faint stars, the small far galaxies | galaxies reddening, then turning blue (R1222-08); DARK WEB's bending |
@@ -30,9 +31,40 @@ on its first line, and hands on what later stages need in its last line (`return
 | `draw-added.ts` | loose bodies, the crowd's dots, sparks, flashes | crashes |
 | `draw-bodies.ts` | every body, farthest first: suns, worlds, weather, rings, air, ground, the heart | STORMS; what a world's weather looks like |
 | `draw-last.ts` | the bracket, the eye's exposure, the order of glow, dust and bloom | the CHOSEN's breathing bracket (RT4) |
-| `draw-glow.ts`, `draw-dust.ts` | the afterglow; the near dust | |
+| `draw-glow.ts`, `packed.ts`, `draw-dust.ts` | the afterglow; its kernel (text in `packed-kernel.ts`); the near dust | |
 | `draw-marks.ts` | the small shapes the others use: a dot, a disc, a dotted ring | |
 | `draw-lists.ts` | the lists they share: the bodies in view, what can be picked | |
+
+## A galaxy seen from outside (HEARTH, 2026-12-24)
+
+One switch: `HEARTH.on` in `starfieldplus/hearth.ts` (off: every picture as it was). Seen from far enough, and steeply enough, a galaxy is drawn as one: gold heart, dark lanes, blue-white arms, rose
+births; nearer, today's body (`body.ts`) takes its place, dot by dot. NATURAL only; an unlit galaxy, STARFIELDPLUS's own sky and every sun one can visit are untouched.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/hearth.ts` | pure: the inks, the disc coloured for a slant (`dress`), the heart's table, the drawing (`drawDisc`) |
+| `starfieldplus/hearth-live.ts` | how much of it shows from where (`HANDS`, `outsideNow`), its maps and dresses as they come (`readied`), the gas arriving (`ARRIVES`), the 700 suns on top; `hearthSteps`: what its first picture needs, made with the galaxy |
+| `cyclical/hearth-map.ts` | the five maps, 256 x 256: a spiral's smooth ones off `field.ts`, a dwarf's off its own grains, the light of the young suns one can visit |
+| `cyclical/hearth-gas.ts` | a spiral's gas, two seconds' work: it runs into the arms, piles up, bears suns; then laid on the arms' own lines (`onTheirArms`) |
+| `cyclical/hearth-kernel.ts`, `hearth-sums.ts` | its moving part (from `Temp/hearth/gas.c`, by `build-gas.sh`), and sines and exponentials that are the same in every browser: no built-in ones in the gas's files |
+| `starfieldplus/hearth-helper.ts`, `hearth-boot.ts`; `hearth-hand.ts`, `hearth.worker.ts` | the helper thread the gas runs on: the page's side, and the thread's own; with none, the smooth maps stay |
+
+**Its nine ways of seeing** (`docs/lanes/hearth-ways/`): V goes round NATURAL, GASES, HEAT, WEIGHT; I round five more, what a galaxy IS. All off with `HEARTH.on`.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/hearth-ways.ts` | pure: the same maps dressed for a way (`dressIn`), the light in the middle, the dark part and the thin hot gas far round it (`drawRound`), the marks of WHAT IS SEALED. No built-in sine, exponential or power |
+| `starfieldplus/hearth-lens.ts` | the five over OMEGA's picture: how much (`lensNow`), and today's view in the layer beside it coming in its place as one goes near (`lensOver`). GASES and HEAT go NATURAL's own way, by `hearth-live.ts` |
+| `starfieldplus/ways-ahead.ts` | every way of seeing practised on a small sheet nobody sees, while one rests in a galaxy: without it the first press of WEIGHT, GASES or THE GOO was one picture of 30 to 47 ms |
+| `seeing/layers.ts` `LENS_UNDER`, `SEEING.lens` | which of the four is under each of the five |
+| `seeing/switch.ts` `LENSES`, `lineNow` | their names and lines; what is said nearer, and where there is nothing |
+| `seeing/passage.ts` `passageFades` | one way going over into the next, evenly, half a second; the old picture stands while the new dress is made |
+| `components/backdrops/WayName.tsx` | the name in large words for two seconds; the I key is `CyclicalReadout.tsx`'s, beside V |
+
+Proof: `Temp/check-omega-hearth-ways.cjs` (`--plants`), in a browser `Temp/hearth/ways-browser.cjs`, the sheet and the film `Temp/hearth/ways-show.cjs`.
+
+Hooks: `draw-behind.ts` (beside `drawBody`; `f.hearth` says how much), `draw-gas.ts` (the great clouds go as it comes), `draw-last.ts` (no afterglow of it), `cyclical/galaxies.ts` (`buildAll`).
+Proof: `Temp/check-omega-hearth.cjs` (`--plants`), in a browser `Temp/hearth/browser.cjs`, times `Temp/hearth/laptop.cjs`, the film `Temp/hearth/film.cjs`.
 
 ## Suns' lives (2026-12-23)
 
@@ -115,6 +147,12 @@ rest of the map asks: `pairsAt` (what is on now), `pairPlace` and `pairCam` (whe
 where it is larger than the window; `REPEATS`: how much may be there twice before it comes nearer). `drawChart` lays the web round its box to every edge; `standing` and
 `leftOut` see to it that a black hole, or a glowing place of the opening, is there once. For that the picture without them is kept as it is drawn (`Round` in
 `darkmatter.ts`, `Root.round`, set by WHOLE for its own picture alone). Proof: `Temp/check-omega-no-bars-2.cjs`; is the seam to be seen: `Temp/NO-BARS-2/seam.cjs`.
+
+## Where everything stands on the web (THE MAP GATHERS GENTLY, 2026-12-24)
+
+`cyclical/rails.ts` `GENTLE`: from cycle `GENTLE_FROM` on, the galaxies come to stand in their threads and stay there. How far along its way a hole is: `movesAt(n, t)`; a galaxy or a grain:
+`carriedAt(n, t)`, never `growthAt` (that is WHEN things light). There a dot's `d1` and `d2` say where its way ends; its folds are `foldsAt`'s. The block goes by the same (`block-life.ts`). Proofs:
+`Temp/check-omega-gentle-map.cjs`, `-gentle-block.cjs`, `-gentle-from.cjs` (the number, as it lands); its times `Temp/gentle/laptop.cjs`.
 
 ## What it is seen through
 

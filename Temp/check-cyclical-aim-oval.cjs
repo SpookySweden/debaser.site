@@ -27,6 +27,8 @@ const steps = (s, n) => {
     e.step(s, v, env);
   }
 };
+// (On a black hole the roll aims at the hole: by one, a galaxy's oval can lie half under it.)
+const byHole = (cosmos, p) => S.holesShown(cosmos, env).some((o) => Math.hypot(o.x - p.x, o.y - p.y) <= o.r + 1);
 let passed = 0;
 const ok = (cond, msg) => {
   assert.ok(cond, msg);
@@ -58,7 +60,7 @@ for (const g of wanted) {
       for (let a = 0; a < 8 && spot === null; a += 1) {
         const p = { x: Math.round(mid.x + r * Math.cos((a * Math.PI) / 4)), y: Math.round(mid.y + r * Math.sin((a * Math.PI) / 4)) };
         if (Math.hypot(p.x - mid.x, p.y - mid.y) <= S.AIM.reach + 0.5) continue;
-        if (S.hoverDot(s.cosmos, p.x, p.y, env) === g.d && S.dotUnder(s.cosmos, p.x, p.y, env, S.AIM.reach) < 0) spot = p;
+        if (S.hoverDot(s.cosmos, p.x, p.y, env) === g.d && S.dotUnder(s.cosmos, p.x, p.y, env, S.AIM.reach) < 0 && !byHole(s.cosmos, p)) spot = p;
       }
     }
     if (spot === null) continue;

@@ -1,8 +1,8 @@
 import { D } from './block-fields';
 import { HALF_CUT, placesAt, SOFT, type BlockLife } from './block-life';
 import { dustAt, type BlockDust } from './block-dust';
-import { growthAt, universeTime } from './cycle';
-import { H, W, type Cycle, type HolePlaces } from './rails';
+import { universeTime } from './cycle';
+import { H, movesAt, W, type Cycle, type HolePlaces } from './rails';
 
 /**
  * CYCLICAL OMEGA's block (`block.ts`), one cut of it taken out: what lies on a plane turned by `a` through (y, z), with everything the map's
@@ -84,7 +84,7 @@ export function sliceAt(cycle: Cycle & HolePlaces, life: BlockLife, dust: BlockD
   const { x, owner, swallow, by } = grains;
 
   const t = universeTime(f);
-  const g = growthAt(t);
+  const g = movesAt(life.n, t);
   const at: number[] = [];
   const from = [0];
   const lists: Float32Array[] = [];

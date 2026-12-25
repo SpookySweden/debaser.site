@@ -1,3 +1,4 @@
+import { hearthAhead, hearthSteps } from '../starfieldplus/hearth-live';
 import { UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/universe';
 import { get, has, newKeep, pin, put, unpin, type Keep } from './keep';
 import { heartOf, highPatchOf, HOME_HEART, KIND_IDS, patchIndexOf, patchMiddle, PATCHES_HIGH, placesOf, seatHeart, seatMass } from './places';
@@ -127,10 +128,18 @@ let ahead: { seed: number; steps: Building } | null = null;
 let aside: { seed: number; steps: Building }[] = [];
 const ASIDE = 3;
 
+/** Galaxy `seed` in pieces, and (HEARTH) what its first picture from outside needs. */
+function* buildAll(seed: number): Building {
+  const spec = specOf(seed);
+  const built = yield* buildSteps(seed, spec);
+  yield* hearthSteps(spec.kind, seed, built);
+  return built;
+}
+
 /** Galaxy `seed` made (whatever of it was made ahead, finished) and kept (not pinned). */
 function make(seed: number): Galaxy {
   // Its systems are `makeUniverse(seed)`'s placed as lone islands (`layout.ts`); its holes are the layout's, the heart first.
-  const steps = (ahead?.seed === seed ? ahead : aside.find((each) => each.seed === seed))?.steps ?? buildSteps(seed, specOf(seed));
+  const steps = (ahead?.seed === seed ? ahead : aside.find((each) => each.seed === seed))?.steps ?? buildAll(seed);
   return kept(seed, finishBuild(steps));
 }
 
@@ -172,18 +181,21 @@ export function makeAhead(seed: number): boolean {
   const begun = aside.find((each) => each.seed === seed) ?? null;
   aside = aside.filter((each) => each !== begun);
   if (ahead !== null) aside = [...aside, ahead].slice(-ASIDE);
-  ahead = begun ?? { seed, steps: buildSteps(seed, specOf(seed)) };
+  ahead = begun ?? { seed, steps: buildAll(seed) };
   if (begun !== null) return false;
+  hearthAhead(specOf(seed).kind, seed);
   MADE.ahead += 1;
   return true;
 }
 
+/** How long (ms) a picture's least may take. */
+const LEAST_MS = 8;
 /**
- * The galaxy asked for ahead, then HOME (while HOME is switched off, only what `dive.ts`'s `warming` practises on, and only if no other galaxy is made yet), made for up to `ms` (a piece is never cut short, so a little over; `least` of them whatever the clock says). Returns whether
+ * The galaxy asked for ahead, then HOME (while HOME is switched off, only what `dive.ts`'s `warming` practises on, and only if no other galaxy is made yet), made for up to `ms` (a piece is never cut short, so a little over; `least` of them if that is under `LEAST_MS`). Returns whether
  * there was nothing left to make (so a frame that made the last of it does nothing more).
  */
 export function workAhead(ms: number, now: () => number, least = 1): boolean {
-  const until = now() + ms;
+  const from = now();
   let worked = false;
   let pieces = 0;
   do {
@@ -193,7 +205,7 @@ export function workAhead(ms: number, now: () => number, least = 1): boolean {
     } else if ((!HOME.on && model !== null) || homeAhead(HOME_HEART)) return !worked;
     worked = true;
     pieces += 1;
-  } while (pieces < least || now() < until);
+  } while (now() - from < (pieces < least ? Math.max(ms, LEAST_MS) : ms));
   return false;
 }
 

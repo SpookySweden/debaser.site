@@ -67,7 +67,9 @@ export const farNow = { along: 0, /** ...and how near each star is by the same r
  * How many times farther off than it is a hole is drawn: by its distance, and by the size it was born with (`born`). An old galaxy's hole has grown to 2.5
  * times that, and out in the galaxy it is drawn so; in a night sky it stays a small thing far off, no larger than from the same star when it was young.
  */
-export function holeOff(hole: { x: number; y: number; z: number; r?: number; born?: number }, camera: { x: number; y: number; z: number }): number {
+export function holeOff(hole: { x: number; y: number; z: number; r?: number; born?: number; truly?: object }, camera: { x: number; y: number; z: number }): number {
+  // (THE HOLE IS FAR: one at its true size is drawn at its true distance, from everywhere.)
+  if (hole.truly !== undefined) return 1;
   const grown = hole.r === undefined || hole.born === undefined ? 1 : hole.r / hole.born;
   return awayBy(farNow.along, Math.hypot(hole.x - camera.x, hole.y - camera.y, hole.z - camera.z)) * grown ** farNow.along;
 }

@@ -312,7 +312,18 @@ const run = (command, onChild) => new Promise((resolve, reject) => {
   if (onChild) onChild(child);
 });
 
-async function runOne({ dir, name, steps }, onChild) {
+/** How long each check took, its compiling included, in seconds: said at the end on GitHub's computers, where scripts/fleet.cjs spreads the checks by it. */
+const took = new Map();
+async function runOne(check, onChild) {
+  const from = Date.now();
+  try {
+    return await runIt(check, onChild);
+  } finally {
+    took.set(check.name, Math.max(1, Math.round((Date.now() - from) / 1000)));
+  }
+}
+
+async function runIt({ dir, name, steps }, onChild) {
   try {
     for (const step of steps) await run(direct(step), onChild);
     const output = (await run(`node "${join(dir, name)}"`, onChild)).split('\n')[0];
@@ -455,6 +466,7 @@ function finishRun() {
     console.log(`  The binding verdict: heavy-step <GROUP> --alone -- npm run checks -- --names ${timingReds.join(',')}`);
     console.log('  Red alone too: a real regression. Green alone: load. The run stays red either way until that alone run is green.');
   }
+  if (process.env.FLEET === '1' && took.size) console.log(`\nTIMES ${[...took].map(([name, s]) => `${name} ${s}`).join(', ')}`);
   console.log(`\n${files.length - failures.length - notJudged.length}/${files.length} checks passed${unjudged}${failures.length ? `; failed: ${failures.join(', ')}` : ''}`);
   if (failures.length > 0) process.exitCode = 1;
 }

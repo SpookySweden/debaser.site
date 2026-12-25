@@ -329,7 +329,7 @@
   --z-index-backdrop: -1;
   /* CYCLICAL OMEGA's words in the sky: over the sky and the empty desk (so a key among them takes a press), under every menu and window,
      the page's own included: that one is positioned (`[data-site-window='frame']`, globals.css) and comes later in the page, so on this same
-     layer it lies over them. The storms' names, mounted before the corner's words, lie under those. */
+     layer it lies over them. The storms' names and the crash marks, mounted before the corner's words, lie under those. */
   --z-index-sky-name: 0;
   --z-index-sky-corner: 0;
   --z-index-menu: 70;

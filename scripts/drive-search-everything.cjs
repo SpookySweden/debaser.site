@@ -2,13 +2,14 @@
  * SPEC-search-everything.md, push 1, in a real browser on mock data; the web search's and MEDIA's answers are made up here and
  * nothing outside is asked:
  *   node Temp/run-mock-drive.cjs scripts/drive-search-everything.cjs [--shots Temp/browse/search-everything]
- *   1. typing asks the web nothing; Enter asks once, with the words alone
+ *   1. the site's own answer on every letter; MEDIA once the words rest; typing asks the web nothing; Enter asks once
  *   2. SITES: six real-looking rows and which search found them; OUTSIDE rows carry the date and length each source gave
  *   3. a site opens in BROWSER for its owner; with BROWSER off the bar it is a plain new-tab link
  *   4. a busy search says so and TRY AGAIN asks again; an address is never sent
  *   5. a post titled <script> stays words; 390 wide has no sideways scroll
  *   6. the tabs' counts equal their rows; MORE opens a section's tab, then asks MEDIA for its next page
  *   7. the arrows walk the rows and the tabs; a wide window shows PREVIEW; Q queues, L saves for later, Esc goes back then shuts
+ *   8. ten letters make one MEDIA ask and no web ask; recent and suggested searches under the box
  */
 const { mkdirSync } = require('node:fs');
 const { join } = require('node:path');
@@ -48,6 +49,8 @@ const media = () => {
     ],
     nextCursor: 'page-2',
     statuses: [],
+    // What the source also said (only SEARCH asks, `details=1`).
+    facts: { 'youtube:drive-1': { count: { n: 1234567, of: 'views' }, badge: '4K', makerIcon: 'c'.repeat(32) } },
   };
 };
 /** MEDIA's second page, three more. */
@@ -70,7 +73,7 @@ const kino = () => {
 const ME = { id: 'search-me', name: 'DESKREADER' };
 /** A made-up icon SERVER would hold: one red dot. */
 const DOT = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAFklEQVR4nGM4oaFBEmIY1TCqYfhqAAB8MxgQ+Pjr0gAAAABJRU5ErkJggg==', 'base64');
-const ICONS = { 'synth.museum': `/api/web/icon/${'a'.repeat(32)}`, 'www.youtube.com': `/api/web/icon/${'b'.repeat(32)}` };
+const ICONS = { 'synth.museum': `/api/web/icon/${'a'.repeat(32)}`, 'www.youtube.com': `/api/web/icon/${'b'.repeat(32)}`, [`${'c'.repeat(32)}`]: `/api/web/icon/${'d'.repeat(32)}` };
 
 function seed({ me, browserOn, wide }) {
   if (window.localStorage.getItem('ds-seeded') !== null) return;
@@ -93,7 +96,7 @@ function seed({ me, browserOn, wide }) {
 async function open(browser, { browserOn = true, wide = false, size = [1440, 900] } = {}) {
   const context = await browser.newContext({ viewport: { width: size[0], height: size[1] } });
   await context.addInitScript(seed, { me: ME, browserOn, wide });
-  const log = { web: [], kino: [], pages: [], icons: [], outside: [], answer: 'found' };
+  const log = { web: [], kino: [], media: [], pages: [], details: [], icons: [], outside: [], answer: 'found' };
   await context.route('**/*', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -115,8 +118,11 @@ async function open(browser, { browserOn = true, wide = false, size = [1440, 900
       if (only === 'kino') log.kino.push(url.searchParams.get('q'));
       const cursor = url.searchParams.get('cursor');
       if (cursor !== null) log.pages.push(cursor);
+      else if (only === null) log.media.push(`${url.searchParams.get('q')}${url.searchParams.get('typing') === '1' ? ' (typed)' : ''}`);
+      log.details.push(url.searchParams.get('details'));
       return route.fulfill({ json: only === 'kino' ? kino() : cursor === null ? media() : mediaMore() }).catch(() => {});
     }
+    if (url.pathname === '/api/web/related') return route.fulfill({ json: { suggestion: 'corridors', topics: [{ label: 'LIMINAL SPACE', query: 'liminal space' }] } }).catch(() => {});
     if (url.pathname.startsWith('/api/web/')) return route.fulfill({ json: { items: [], hosts: [] } });
     return route.continue().catch(() => {});
   });
@@ -144,12 +150,17 @@ const sideways = (page) => page.evaluate(() => {
     console.log('1. asked only when searched');
     let { context, page, log } = await open(browser);
     await page.locator('#site-search-box').pressSequentially('corridor', { delay: 80 });
-    await sleep(1500);
-    check(log.web.length === 0, 'typing asks the web nothing', String(log.web.length));
+    check(/corridor/.test(await words(group(page, 'POSTS & REPLIES'))), "the site's own answer before any Enter");
+    await sleep(2500);
+    check(log.web.length === 0 && log.kino.length === 0, 'typing asks the web and the film search nothing', `${log.web.length} ${log.kino.length}`);
+    check(log.media.join(',') === 'corridor (typed)', 'MEDIA is asked once, when the words rest', log.media.join(','));
+    check((await group(page, 'MEDIA').locator('a').count()) > 0, 'and its results show');
+    check(/PRESS ENTER FOR WEB SITES/.test(await words(group(page, 'SITES'))), 'SITES says it waits for Enter');
     await page.locator('#site-search-box').press('Enter');
     await group(page, 'SITES').locator('a').first().waitFor();
     await sleep(1500);
     check(log.web.length === 1 && log.web[0] === JSON.stringify({ q: 'corridor' }), 'Enter asks once, with the words alone', log.web.join(' | '));
+    check(log.media.join(',') === 'corridor (typed),corridor', 'and asks MEDIA again, in full', log.media.join(','));
 
     console.log('2. what the rows say');
     check((await group(page, 'SITES').locator('a').count()) === 6, 'six sites at a glance');
@@ -165,6 +176,9 @@ const sideways = (page) => page.evaluate(() => {
     check((await logoOf('SITES', 'The Moog').locator('img').count()) === 1 && (await logoOf('MEDIA', 'long film').locator('img').count()) === 1, "a site's and a platform's own logo on its row");
     check((await logoOf('MEDIA', 'Corridor reel').textContent()) === 'IA', 'letters where there is no logo');
     check(log.icons.flat().every((host) => /^[a-z0-9.-]+$/.test(host)) && log.icons.flat().includes('synth.museum'), 'only host names are sent', log.icons.flat().join(',').slice(0, 120));
+    check(/10:02 · 1\.2M VIEWS · 4K/.test(outside), "the source's views and quality, after the length");
+    check(log.details.length > 0 && log.details.every((each) => each === '1'), 'every SEARCH ask says it wants them', log.details.join(','));
+    check((await group(page, 'MEDIA').locator('a', { hasText: 'long film' }).locator('[data-row-maker-icon] img').count()) === 1, "the channel's own picture beside its name");
     const films = await words(group(page, 'FILMS & SHOWS'));
     check(/The Corridor Film· FILM1999 · 2:16:00/.test(films), 'a film: its release year and length', films.slice(0, 200));
     check(/Corridor· SHOW2004 · 2 SEASONS · 41 EPISODES/.test(films), 'a show: its year, seasons and episodes');
@@ -216,6 +230,19 @@ const sideways = (page) => page.evaluate(() => {
     await tabKey('all').click();
     await sleep(300);
     await page.screenshot({ path: join(OUT, 'all-tabs.png') });
+
+    console.log('2d. SORT and the filters');
+    const firstMedia = async () => (await words(group(page, 'MEDIA').locator('a').first())).slice(0, 60);
+    await page.locator('[data-search-sort-by="newest"]').click();
+    await sleep(300);
+    check(/Corridor, a long film|Corridor film/.test(await firstMedia()), 'NEWEST puts a recent one first', await firstMedia());
+    await page.locator('[data-search-only="film"]').click();
+    await sleep(300);
+    check((await group(page, 'MEDIA').count()) === 0 && (await group(page, 'SITES').count()) === 0 && (await group(page, 'FILMS & SHOWS').locator('a').count()) === 1, 'FILM shows only the film', await words(page.locator('[data-site-search]')));
+    await page.locator('[data-search-only="film"]').click();
+    await page.locator('[data-search-sort-by="best"]').click();
+    await sleep(300);
+    check((await group(page, 'SITES').count()) === 1, 'and pressed again, everything is back');
 
     console.log('2c. keys and PREVIEW');
     const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-search-row') ?? document.activeElement?.id ?? '');
@@ -332,11 +359,46 @@ const sideways = (page) => page.evaluate(() => {
     const link = group(page, 'SITES').locator('a').first();
     check((await link.getAttribute('href')) === 'https://synth.museum/moog' && (await link.getAttribute('target')) === '_blank', 'BROWSER off the bar: a plain new tab');
     await box.fill('https://bank.example/reset?token=abc');
+    await sleep(1500);
+    check(!log.media.some((q) => q.includes('bank.example')), 'an address is sent nowhere while it is typed', log.media.join(','));
     await box.press('Enter');
     await sleep(1500);
     check(log.web.length === 2, 'an address is never sent to the web search', String(log.web.length));
     check(!log.kino.some((q) => q.includes('bank.example')), 'nor to the film search', log.kino.join(','));
     check((await group(page, 'SITES').count()) === 0, 'and has no SITES section');
+    await context.close();
+
+    console.log('8. as you type; recent and suggested');
+    ({ context, page, log } = await open(browser));
+    {
+      const field = page.locator('#site-search-box');
+      const recent = page.locator('[data-recent-searches]');
+      await field.pressSequentially('co', { delay: 80 });
+      await sleep(1500);
+      check(log.media.length === 0 && /TYPE 3 LETTERS/.test(await words(group(page, 'MEDIA'))), 'two letters ask nothing outside', log.media.join(','));
+      await field.fill('');
+      await field.pressSequentially('modularity', { delay: 80 });
+      await sleep(2500);
+      check(log.media.join(',') === 'modularity (typed)' && log.web.length === 0, 'ten letters: one MEDIA ask and no web ask', `${log.media.join(',')} / ${log.web.length}`);
+      await field.fill('');
+      check((await recent.count()) === 0, 'words only typed are not kept as recent');
+      await field.fill('corridor');
+      await field.press('Enter');
+      await page.locator('[data-search-suggest="corridors"]').waitFor({ timeout: 15_000 }).catch(() => null);
+      check(/DID YOU MEAN:\s*\[ CORRIDORS \]\s*TRY:\s*\[ LIMINAL SPACE \]/.test(await words(page.locator('[data-search-suggested]'))), 'did you mean, and a topic', await words(page.locator('[data-search-suggested]')));
+      await field.fill('');
+      check(/RECENT:\s*\[ CORRIDOR \]/.test(await words(recent)), 'an empty box shows the recent searches', await words(recent));
+      await page.screenshot({ path: join(OUT, 'recent.png') });
+      await recent.locator('[data-recent="corridor"]').click();
+      await group(page, 'SITES').locator('a').first().waitFor();
+      check((await field.inputValue()) === 'corridor', 'a recent search is searched again');
+      await page.locator('[data-search-suggest="corridors"]').click();
+      await sleep(1500);
+      check((await field.inputValue()) === 'corridors' && log.web[log.web.length - 1] === JSON.stringify({ q: 'corridors' }), 'a suggestion is searched in full', log.web.join(' | '));
+      await field.fill('');
+      await page.locator('[data-recent-clear]').click();
+      check((await recent.count()) === 0, 'CLEAR RECENT forgets them');
+    }
     await context.close();
 
     console.log('5. 390 wide');
@@ -354,6 +416,6 @@ const sideways = (page) => page.evaluate(() => {
   } finally {
     await browser.close();
   }
-  console.log(failed === 0 ? 'ok: search everything, push 1' : `${failed} FAILED`);
+  console.log(failed === 0 ? 'ok: search everything' : `${failed} FAILED`);
   process.exit(failed === 0 ? 0 : 1);
 })();

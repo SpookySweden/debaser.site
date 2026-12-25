@@ -10,6 +10,7 @@ import { playedKeys, JOB_NAMES, type Candidate, type UpNextKey } from '../lib/wa
 import { readFormat } from '../lib/watch/up-next-format';
 import type { UpNextState } from '../lib/watch/use-up-next';
 import { setThumb, useThumbOf } from '../lib/watch/up-next-thumbs';
+import { noteAutoStarted, pressInTurn } from '../lib/watch/up-next-auto';
 import { setAutoplayMode, useAutoplayMode, useCountdown } from '../lib/watch/use-up-next-auto';
 import type { MediaMarkKind } from './MediaKindMark';
 import MediaThumb from './media-card/MediaThumb';
@@ -51,10 +52,11 @@ export default function UpNextCards({
   const on = useAutoplayMode();
   // The switch is offered only where it could do something: a key that plays, on the device that plays the room.
   const autoplay = keyKind === 'play' && auto.leads;
-  // Nothing to say (not looked yet, closed, or nothing fitted): the screen still keeps this place.
-  if (!state.looking && state.cards.length === 0) return null;
+  const nothing = !state.looking && state.cards.length === 0 ? (state.empty ?? null) : null;
+  // Nothing to say (not looked yet, or closed): the screen still keeps this place. Nothing found is said (Luke, 2026-12-24).
+  if (!state.looking && state.cards.length === 0 && nothing === null) return null;
   return (
-    <section aria-label="Up next" className="flex w-full flex-col items-center gap-2" data-up-next={state.looking ? 'looking' : 'shown'}>
+    <section aria-label="Up next" className="flex w-full flex-col items-center gap-2" data-up-next={state.looking ? 'looking' : nothing !== null ? 'nothing' : 'shown'}>
       <div className="flex flex-wrap items-center justify-center gap-3">
         <h3 className="text-title text-sun">UP NEXT</h3>
         {autoplay ? (
@@ -85,6 +87,15 @@ export default function UpNextCards({
       </div>
       {state.looking ? (
         <p role="status" className="text-label text-ink-bar">FINDING UP NEXT...</p>
+      ) : nothing !== null ? (
+        <div className="flex flex-wrap items-center justify-center gap-3">
+          <p role="status" className="text-title text-ink-bar" data-up-next-nothing>
+            {nothing === 'unread' ? 'COULD NOT READ WHAT COMES NEXT.' : 'NOTHING TO PLAY NEXT WAS FOUND.'}
+          </p>
+          <button type="button" className={PLATE_ON_BLACK} onClick={state.again} data-up-next-again {...explain('Looks for the next things to play once more.', 'A site that was slow or away may answer this time.')}>
+            [ LOOK AGAIN ]
+          </button>
+        </div>
       ) : (
         <ul className="flex w-full flex-wrap items-start justify-center gap-3">
           {state.cards.map((card, at) => (
@@ -96,7 +107,7 @@ export default function UpNextCards({
               help={words?.key}
               label={words?.label}
               rates={state.rates}
-              counting={at === 0 && autoplay ? { ending: state.ending, state: { on, keyKind, ...auto, cards: state.cards.length } } : null}
+              counting={at === 0 && autoplay ? { ending: state.ending, state: { on, keyKind, ...auto, cards: state.cards.length }, after: state.cards.slice(1) } : null}
             />
           ))}
         </ul>
@@ -105,8 +116,8 @@ export default function UpNextCards({
   );
 }
 
-/** The countdown's facts, on the first card alone. */
-type Counting = { ending: string; state: Parameters<typeof useCountdown>[0]['state'] } | null;
+/** The countdown's facts, on the first card alone; `after`: the picks behind it, for when it will not take. */
+type Counting = { ending: string; state: Parameters<typeof useCountdown>[0]['state']; after: readonly Candidate[] } | null;
 
 const NEVER: Parameters<typeof useCountdown>[0]['state'] = { on: false, keyKind: null, leads: false, ranOutAt: null, cards: 0 };
 
@@ -143,7 +154,21 @@ function Card({
     setBusy(false);
   }
 
-  const left = useCountdown({ ending: counting?.ending ?? null, state: counting?.state ?? NEVER, box, fire: () => void press() });
+  /** The countdown's own press: this pick, else the next, and what took is remembered should it not play. */
+  async function playByItself(after: readonly Candidate[]) {
+    setBusy(true);
+    setProblem(null);
+    try {
+      const took = await pressInTurn([card, ...after], onPress);
+      noteAutoStarted(took.card, took.rest);
+      setWords(took.words);
+    } catch (failure) {
+      setProblem(failure instanceof Error ? failure.message : 'IT COULD NOT BE ADDED.');
+    }
+    setBusy(false);
+  }
+
+  const left = useCountdown({ ending: counting?.ending ?? null, state: counting?.state ?? NEVER, box, fire: () => void playByItself(counting?.after ?? []) });
 
   return (
     <li ref={box} className="flex min-w-32 max-w-44 flex-1 basis-32 flex-col gap-1 text-center" data-up-next-card={card.job} data-up-next-ref={playedKeys(card.ref).own} data-up-next-format={readFormat(card.clues)}>

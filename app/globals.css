@@ -199,6 +199,36 @@ html[data-backdrop]:not([data-backdrop='tile']) [data-site-window='desk'] {
   text-decoration: underline;
 }
 
+/* HEARTH (WayName.tsx): a way of seeing's name as it comes, two seconds, large at the foot of the sky, on the player's own black field as the corner's words are:
+   readable over any window and any picture. */
+.way-name {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--bottom-bar, 3.5rem) + var(--spacing) * 24);
+  display: flex;
+  justify-content: center;
+  padding: 0 calc(var(--spacing) * 4);
+  text-align: center;
+  color: var(--color-ink-bar);
+  pointer-events: none;
+  user-select: none;
+}
+
+.way-name-field {
+  padding: calc(var(--spacing) * 2) calc(var(--spacing) * 6);
+}
+
+.way-name-large {
+  font-size: var(--text-show-line);
+  line-height: 1.15;
+}
+
+.way-name-line {
+  font-size: var(--text-show-card);
+  line-height: 1.3;
+}
+
 /* An open key on this black field (WHAT IS REAL while its card is up): the site's pill for an open key, filled with the key's ink,
    the field's own colour for its words. */
 button.seen-in[aria-expanded='true']:not(:active) {
@@ -423,6 +453,7 @@ html[data-omega-show] .cyclical-label {
   color: var(--dye-orchid);
 }
 
+/* (On the ruler's own dark strip: they lie over the windows too, and pale type is lost on a cream page.) */
 .crash-mark-words {
   position: absolute;
   left: calc(var(--spacing) * 4);
@@ -430,6 +461,8 @@ html[data-omega-show] .cyclical-label {
   white-space: pre;
   text-align: left;
   line-height: normal;
+  padding: 0 var(--spacing);
+  background-color: var(--color-hardware);
   color: var(--color-ink-bar);
 }
 
@@ -503,9 +536,14 @@ html[data-sandbox] .cyclical-readout-label {
   user-select: none;
 }
 
+/* The longest line is 51 letters of 0.6 of their size: in a narrow window they are smaller, so that they stay on one line and the strip as tall as it
+   was (the chart stands clear of it: a taller strip would move it under a held key). */
 .omega-block-words {
   display: flex;
-  gap: calc(var(--spacing) * 8);
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 calc(var(--spacing) * 8);
+  font-size: min(var(--text-4xl), calc((100vw - var(--spacing) * 13) / 31));
   white-space: nowrap;
 }
 

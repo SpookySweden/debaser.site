@@ -57,6 +57,7 @@ const luma = (p) => 0.3 * r(p) + 0.59 * g(p) + 0.11 * b(p);
 const median = (list) => [...list].sort((x, y) => x - y)[list.length >> 1];
 
 /** A sky on a clock the caller moves: `at(f)` the moment at share `f` of the cycle, `frame(real)` one step and its two pictures. */
+let retaken = 0;
 function skyOf(lib) {
   const { S, D, P, C, DEF, E, K } = lib;
   S.AUTO.on = false;
@@ -78,6 +79,7 @@ function skyOf(lib) {
     const off = new Uint32Array(W * H);
     const on = new Uint32Array(W * H);
     const ids = new Uint32Array(W * H);
+    const again = new Uint32Array(W * H);
     const draw = (pixels, sparkling) => {
       D.DWARFS.on = sparkling;
       S.cyclicalEngine.render(state, values, pixels, palette, own);
@@ -98,9 +100,16 @@ function skyOf(lib) {
     const frame = (moment) => {
       now(moment);
       S.cyclicalEngine.step(state, values, own);
-      draw(off, false);
-      draw(on, true);
-      number();
+      // (Meeting galaxies are made a slice at each drawing, GALAXIES MEET, 2026-12-24: one that arrives between OFF and ON is no dwarf's light. So OFF is drawn once more at
+      // the end, and a moment in which it changed is taken again.)
+      for (let k = 0; k < 400; k += 1) {
+        draw(off, false);
+        draw(on, true);
+        number();
+        draw(again, false);
+        if (again.every((ink, c) => ink === off[c])) break;
+        retaken += 1;
+      }
       const seen = new Map();
       for (let c = 0; c < ids.length; c += 1) {
         const i = dotAt(c);
@@ -375,6 +384,8 @@ function run(lib) {
     const parts = [];
     const one = sky.start(sky.at(0.3));
     for (const f of [0.3, 0.36, 0.42, 0.5, 0.6, 0.7]) {
+      // (Twice: two galaxies that meet are made in the first picture after a jump, so that one differs from the next with no dwarf in it. On the map that gathers gently two meet at 0.3.)
+      one.frame(sky.at(f));
       one.frame(sky.at(f));
       let outside = 0;
       let mixed = 0;
@@ -400,6 +411,7 @@ function run(lib) {
       must('field', is2 >= was * 0.92, `the dwarfs together give the light they did (${(is2 / was).toFixed(2)} of it at ${f})`);
     }
     facts.push(`the dwarfs' own light against today's, by moment: ${parts.join(', ')}`);
+    facts.push(`${retaken} moments taken again, a meeting's slice having arrived in them`);
   }
 
   // cost: the same frame, turn about.
