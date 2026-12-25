@@ -77,7 +77,7 @@ Over the bar: the middle picture in 4 of 12 places, one in twenty in 7. No pictu
 than the page; trust the table.** It took 88 s here. Both were taken before the last change of two numbers in the look, which adds no work.
 
 ## The older checks, `POSTS` off
-`npm run verify` is green, the build included. On the merged code `omega-glow`, `-hearth`, `-hearth-ways`, `-hole-far`, `-mark-live` and `-rolls` were run again: OLD3. The others ran before DOTS AND GLOW came in. OMEGA's and the stars' own checks were run, not the site's whole suite. All are ok but these, and each of the first four is red on this branch's ground too:
+`npm run verify` is green, the build included. On the merged code `omega-glow`, `-hearth`, `-hearth-ways`, `-hole-far`, `-mark-live` and `-rolls` were run again, all ok (`-rolls` alone takes some 12 minutes). The others ran before DOTS AND GLOW came in. OMEGA's and the stars' own checks were run, not the site's whole suite. All are ok but these, and each of the first four is red on this branch's ground too:
 - `nebula-live`, `slide`, `starfieldplus-descent`: not this lane's.
 - `cyclical-dive`: a time limit (14.28 ms here, 14.26 ms on the ground, 12 allowed on this computer).
 - `seeing`: its planted line stands twice in `dive.ts`, on the ground as well. Its run on the ground was cut off, so that one is read, not run.
