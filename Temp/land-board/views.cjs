@@ -2,7 +2,7 @@
 // The world and the landing are those of Temp/round-ground/fall.cjs; `at`, `height` and `yaw` are what world.cjs river() found on 25 December 2026, written down here so that no later land can move the stand.
 const D = Math.PI / 180;
 const WORLD = 'temperate:3', HOUR = { az: 330, high: 38 }, W = 600, H = 323, FOV = 74;
-const LANDING = { at: [-0.5178650759145166, -0.4261627081493106, -0.7417554242005227], height: 677.7251330841625, yaw: -2.0031972255323915 };
+const LANDING = { at: [-0.5178650759145166, -0.4261627081493106, -0.7417554242005227], height: 677.7251330841625, river: [-0.5178655549459867, -0.4261633570332834, -0.7417547169533927], water: 42127644, half: 4.634274959540488, yaw: -2.0031972255323915, /** How high the ground is DRAWN there, by which a later land is told to be higher or lower. */ drawn: 677.7297314869752 };
 /** The fall's own line of how far down one looks at a height (degrees), copied from fall.cjs: if that one is ever changed, the board stays. */
 const LOOK = [[0.23, -5], [1.2, -9], [2.2, -16], [3.6, -21], [5, -24], [5.6, -33], [6.18, -49], [6.95, -80]];
 const bend = (P, x) => { const n = P.length; if (x <= P[0][0]) return P[0][1]; if (x >= P[n - 1][0]) return P[n - 1][1]; const s = P.slice(1).map((p, k) => (p[1] - P[k][1]) / (p[0] - P[k][0])), m = P.map((_, k) => k === 0 ? s[0] : k === n - 1 ? s[n - 2] : s[k - 1] * s[k] <= 0 ? 0 : (2 * s[k - 1] * s[k]) / (s[k - 1] + s[k])); let k = 0; while (x > P[k + 1][0]) k += 1; const w = P[k + 1][0] - P[k][0], t = (x - P[k][0]) / w, a = t * t; return (1 + 2 * t) * (1 - t) ** 2 * P[k][1] + t * (1 - t) ** 2 * w * m[k] + a * (3 - 2 * t) * P[k + 1][1] + a * (t - 1) * w * m[k + 1]; };
