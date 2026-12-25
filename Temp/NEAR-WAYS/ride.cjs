@@ -237,7 +237,7 @@ function wayOut(stills, rolls = 200) {
     const place = (name) => {
       const took = { off: [], on: [] };
       for (let k = 0; k < 280; k += 1) {
-        N.on = k % 2 === 1;
+        N.on = process.env.ALWAYS !== undefined || k % 2 === 1;
         now += 1000 / 60; D.omegaEngine.step(state, values, env);
         pixels.fill(0);
         const from = process.hrtime.bigint();
