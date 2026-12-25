@@ -2,8 +2,8 @@
 'use strict';
 const { spawn } = require('node:child_process'), net = require('node:net'), path = require('node:path'), { env } = require('./built.cjs'), { chromium } = require('playwright');
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
-/** `address`: what stands behind the host. Gives the page, `sky(fn, arg)` (asked of the sky's own thread, where `__gas` is), `errors`, and `end()`. */
-async function open(folder, { wide = 1920, tall = 1040, address = '/forum', server = false } = {}) {
+/** `minute`: the site's clock set to that minute of this hour, page and threads (it says how old the galaxy is). `address`: what stands behind the host. Gives the page, `sky(fn, arg)` (asked of the sky's own thread, where `__gas` is), `errors`, and `end()`. */
+async function open(folder, { wide = 1920, tall = 1040, address = '/forum', server = false, minute = null } = {}) {
   const port = await new Promise((ok) => { const s = net.createServer().listen(0, () => { const { port: p } = s.address(); s.close(() => ok(p)); }); }), base = `http://localhost:${port}`;
   const site = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p', String(port)], { cwd: path.resolve(folder), env, stdio: 'ignore' });
   for (let n = 0; ; n += 1) { if (await fetch(`${base}/forum`).then((r) => r.ok, () => false)) break; if (n > 60) { site.kill(); throw new Error('the page is not served'); } await nap(500); }
@@ -11,11 +11,14 @@ async function open(folder, { wide = 1920, tall = 1040, address = '/forum', serv
   const host = server ? await chromium.launchServer({ args }) : null, browser = host === null ? await chromium.launch({ args }) : await chromium.connect(host.wsEndpoint());
   const context = await browser.newContext({ viewport: { width: wide, height: tall } }), errors = [];
   await context.route(/supabase\.co|debaser\.site/, (r) => r.abort());
-  await context.addInitScript(() => {
-    localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 60, detail: 'high', cell: 4, colours: 'true' }));
-    const Real = window.Worker; window.Worker = class extends Real { constructor(...a) { super(...a); this.addEventListener('message', (e) => { if (e.data?.type === 'failed') window.__failed = String(e.data.message); if (e.data?.type === 'drawn') window.__drawn = (window.__drawn ?? 0) + 1; }); } };
-  });
-  const page = await context.newPage(); page.on('pageerror', (e) => errors.push(String(e).slice(0, 300))); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED/.test(m.text())) errors.push(`console: ${m.text().slice(0, 300)}`); });
+  // (The sky's thread gets its clock before the first word is said to it: what is said is held back till then.)
+  const shift = (ms) => { const real = Date.now.bind(Date); Date.now = () => real() + ms; }, by = minute === null ? 0 : (minute - (Date.now() / 60_000) % 60) * 60_000;
+  if (by !== 0) await context.addInitScript(shift, by);
+  await context.addInitScript((held) => {
+    window.__clockSet = !held; localStorage.setItem('debaser.site.backdrop.v3', 'cyclical'); localStorage.setItem('debaser.site.backdrop.cyclical.v1', JSON.stringify({ _d: 4, minutes: 60, detail: 'high', cell: 4, colours: 'true' }));
+    const Real = window.Worker; window.Worker = class extends Real { constructor(...a) { super(...a); this.addEventListener('message', (e) => { if (e.data?.type === 'failed') window.__failed = String(e.data.message); if (e.data?.type === 'drawn') window.__drawn = (window.__drawn ?? 0) + 1; }); if (window.__clockSet) return; const kept = []; this.postMessage = (...all) => (window.__clockSet ? Real.prototype.postMessage.apply(this, all) : void kept.push(all)); const go = setInterval(() => { if (!window.__clockSet) return; clearInterval(go); for (const all of kept.splice(0)) Real.prototype.postMessage.apply(this, all); }, 10); setTimeout(() => (window.__clockSet = true), 10_000); } };
+  }, by !== 0);
+  const page = await context.newPage(); if (by !== 0) page.on('worker', (w) => w.evaluate(shift, by).catch(() => {}).then(() => page.evaluate(() => void (window.__clockSet = true)).catch(() => {}))); page.on('pageerror', (e) => errors.push(String(e).slice(0, 300))); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_FAILED/.test(m.text())) errors.push(`console: ${m.text().slice(0, 300)}`); });
   await page.goto(base + address, { waitUntil: 'load', timeout: 60_000 }); await page.waitForSelector('.backdrop-canvas', { timeout: 40_000 });
   let own = null; for (let n = 0; n < 100 && own === null; n += 1) { for (const w of page.workers()) if (await w.evaluate(() => globalThis.__gas !== undefined).catch(() => false)) own = w; if (own === null) await nap(300); }
   const end = async () => { const failed = await page.evaluate(() => window.__failed ?? null).catch(() => null); if (failed !== null) errors.push(`the sky failed: ${failed}`); await browser.close(); if (host !== null) await host.close(); site.kill(); return errors; };
