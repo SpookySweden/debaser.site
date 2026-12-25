@@ -58,3 +58,11 @@ Grown, 1,890 under: 6 to 34, never dark (tried on your line and this branch merg
 **Claim 3 of `check-omega-arms.cjs`** rides to such a sun in a young and a grown galaxy, and with the near ways in the tree on to ten light-years (no roll under 0.6 of the one before, never dark). Without `slantTo` it is red (fault `away`). All eight green.
 **What is left, small:** in the young one a dip stays round 2,400 to 3,000 light-years (34, 28, 17, 11, 10, then 20): the sun's height still counts for half there. A try, not made here: let it be gone sooner, `evenly(0.06, 0.5, away)`.
 **The arms never go on without the near ways:** after 125 light-years there is nothing else. Not asked: a real browser, the time a picture beside the band, a small galaxy.
+
+## 25 December, 20:41Z: ride 4: the head is turned, but in a grown galaxy there is hardly anything to see. Light-stays has to be asked again
+`docs/lanes/journey/rides/2026-12-25-2004/strip-2.png` on `claude/journey-4`, a grown spiral, with your 316b943bc in it. **Better:** the band comes at 700 times the system's width off (it was 220) and evenly; no leap. **Not cured: rolls 62 to 72, from 8,200 to 880 times, are dark to the eye:** 1.1 to 2.8 cells of 100 brighter than 24 of 255, a few dim suns. Your mean of 3 of 255 says the same; it is no light one can steer by. I had called this stretch solved after the young galaxy's pictures: that was too soon.
+**What I should have seen: light-stays was weighed with the head still turned AWAY.** "0.3 of 255 at the most" was measured as the line was; with the cure it was only left out. What it keeps, the galaxy's own light, lies just where one looks now.
+1. **Measure that first:** `claude/light-stays` 6682dd554 WITH your cure, grown and old, the same suns, the same stretch, light and pictures beside without. An hour, no joining. It is out of your line and stays out till then; its branch is untouched.
+2. **If it carries the light, it comes back, in that stretch only,** and it is the one cure for grown and old ones. If not, the arms' lane has to give a grown galaxy light near by (folds, lit clouds, its own suns), and you say from where to where.
+3. The bar: no roll under 3 cells of 100 brighter than 24 of 255, none under two thirds of the one before.
+One hand writes it, as before.
