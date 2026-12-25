@@ -10,6 +10,7 @@ import { scratch } from './draw-lists';
 import { drawWell } from './draw-added';
 import { skySoundMeters, spaceSoundMeters } from './draw-dust';
 import { drawGas } from './draw-gas';
+import { drawGulf } from './last-gulf-draw';
 import { farSkyDrawn } from './inside';
 import { listHoles } from './draw-holes';
 import { drawBracket, drawLast } from './draw-last';
@@ -113,6 +114,8 @@ function* drawStars(state: StarState, values: Values, pixels: Uint32Array, palet
   const ready = { ...holed, ...openSystems(holed) };
   const gassed = { ...ready, ...(yield* drawGas(ready)) };
   yield;
+  // (THE LAST GULF: what lies between the nearest suns and the hole. One switch: `last-gulf.ts`.)
+  drawGulf(gassed);
   farSkyDrawn(state, pixels);
   // (Light, and marked as such: none of it in WEIGHT.)
   if (SEEING.layer !== 'weight') drawSparkle(gassed);
