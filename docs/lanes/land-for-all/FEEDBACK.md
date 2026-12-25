@@ -1,6 +1,11 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 21:22Z: run on GitHub's computers from b83facaa7: FITS holds with its fault; OFF IS RED, by its list
+- **FITS: green, and red with its fault.** No file, one of another hour, length, form or galaxy, a missing entry, another body, a file cut short or changed: refused, nothing kept, no thread, no word, today's ground.
+- **OFF: red.** Nothing asked for, no hand, no thread of the land's; but its code holds two files more than the claim lists: `fly-the-land-send.ts` and `land-for-all-send.ts`, the small ones that send for the rest. They came in after the claim was written. **Settle it before anything is READY:** if they may be there with the switch off, name them in the claim with a bound for their size; if not, let them come only behind the switch. Don't loosen the claim to "whatever begins with land".
+Run your whole check once more after each join of the line; this one came in with it unseen.
+
 ## 25 December, 21:12Z: the journey ends at your world, so one claim more: NO LEAP
 The key's way had two leaps (the state changed in one picture; the camera set over the landing), and they are the last ones between the web and the grass. Yours has neither, as far as your film shows. Hold it by number:
 - **NO LEAP:** from the galaxy to the bank, picture by picture: the way the eye looks, what lies under it and the sky behind the ball turn by no more than one's own hand and the world's turning give, and never by over 2 degrees in a sixtieth of a second; the galaxy, the system and the body stay the same. Fault to plant: the camera set over the landing, as `overLanding` in `fly-the-land-on.ts` does it.
