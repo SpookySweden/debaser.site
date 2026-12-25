@@ -3,7 +3,7 @@
  */
 import { VEIL_FOR_CARD } from '../one-air';
 import { GROUND_WORDS } from './ground-words';
-import { paperF, sheetF } from './paper';
+import { broadF, paperF, sheetF, wayF, wayV } from './paper';
 import { SHADE_WORDS } from './shade-words';
 import { CORE, CORNERS, EDGE, SIDE } from './squares';
 
@@ -187,6 +187,6 @@ const castV = `${landV.slice(0, landV.indexOf('  vR = r; vec3 v = uLook * r;')).
 /** THE LAST STEP: the land's own picture laid on what is there, by how much of a cell it covers (its colours hold that share already). While the eye is still no cell goes more than `uMost` toward what it is to be, so a ridge that rises by a cell comes softly. */
 const layF = `${HEAD}uniform sampler2D uNow, uWas; uniform float uMost; out vec4 oC;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = texelFetch(uNow, p, 0); if (uMost < 1.0) { vec4 b = texelFetch(uWas, p, 0); a = b + clamp(a - b, -uMost, uMost); } oC = a; }`;
-export const PROGRAMS = { lay: [FULL, layF], river: [riverV, riverF], cut: [riverV, cutF], skin: [FULL, skinF(false)], close: [FULL, skinF(true)], half: [FULL, halfF], sheet: [FULL, sheetF(HEAD)], paper: [landV, paperF(HEAD, `uniform highp sampler2D uChances;
+export const PROGRAMS = { lay: [FULL, layF], river: [riverV, riverF], cut: [riverV, cutF], skin: [FULL, skinF(false)], close: [FULL, skinF(true)], half: [FULL, halfF], sheet: [FULL, sheetF(HEAD)], ways: [wayV(HEAD, SKIN), wayF(HEAD)], broad: [FULL, broadF(HEAD)], paper: [landV.replace('out float vDown;', 'out float vDown; out vec2 vLie;').replace('vDown = down;', 'vDown = down; vLie = vec2(dot(r, ea), dot(r, eb));'), paperF(HEAD, `uniform highp sampler2D uChances;
 ${PATCHES}`, SKIN)], land: [landV, landF(false)], cast: [castV, `${HEAD}void main() { }`], count: [landV, landF(true)] } as const;
 export const CORNER_TEXELS = CORNERS * CORNERS * 2;
