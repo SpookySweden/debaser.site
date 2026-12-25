@@ -351,7 +351,15 @@ const SKIPPED = /^skip(?:ped)?\b|^[\w-]+: skipped\b|so there is nothing to check
  */
 function whyRed(said) {
   const at = said.findIndex((line) => /^\s*(?:Uncaught )?\w*Error(?: \[[\w-]+\])?: ?/.test(line) && !/Command failed/.test(line));
-  if (at === -1) return said.find((line) => /AssertionError|^\w*Error: |error TS\d/.test(line));
+  if (at === -1) {
+    // (A check that tells claim by claim: the red ones and what stands indented under each, never the first four green ones. `near-ways` and `metre` were red one evening, and nobody could read in what.)
+    const own = said.flatMap((line, n) => {
+      if (!/^\s*(?:RED|FAIL(?:ED)?|BAD|MISS(?:ED)?|NOT SEEN|NOT HELD|not ok)\b/.test(line)) return [];
+      const under = said.slice(n + 1).findIndex((next) => !/^\s{2,}\S/.test(next));
+      return [[line, ...said.slice(n + 1, n + 1 + (under === -1 ? 3 : Math.min(3, under)))].map((part) => part.trim()).join(' ')];
+    });
+    return own.length > 0 ? own.slice(0, 3).join(' / ').slice(0, 600) : said.find((line) => /AssertionError|^\w*Error: |error TS\d/.test(line));
+  }
   const more = /:\s*$/.test(said[at]) ? said.slice(at + 1).map((line) => line.trim()).filter(Boolean).slice(0, 4) : [];
   const stack = more.findIndex((line) => line.startsWith('at '));
   if (stack !== -1) more.length = stack;

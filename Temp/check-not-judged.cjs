@@ -109,6 +109,10 @@ try {
   r = one("require('node:assert/strict').equal(1, 2);\n");
   assert.ok(/^FAIL check-zz-one\.cjs +AssertionError \[ERR_ASSERTION\]: Expected values to be strictly equal: 1 !== 2$/m.test(r.out), `one without words of its own says what was found (${r.out.slice(0, 300)})`);
 
+  // (The red claim, and what stands under it, however many green ones came before: near-ways and metre were red one evening and showed four green lines.)
+  r = one("for (const n of [1, 2, 3, 4, 5, 6]) console.log(n === 5 ? 'RED 5. a ring stands round the sun\\n      it steps by 0.14\\n      at 12 cells' : 'ok  ' + n + '. fine\\n      as measured');\nprocess.exit(1);\n");
+  assert.ok(/^FAIL check-zz-one\.cjs +RED 5\. a ring stands round the sun it steps by 0\.14 at 12 cells$/m.test(r.out), `the red claim among green ones is the one that is told (${r.out.slice(0, 300)})`);
+
   r = one("console.error('RED  3. the ring is not round');\nprocess.exit(1);\n");
   assert.ok(/^FAIL check-zz-one\.cjs +RED {2}3\. the ring is not round/m.test(r.out), `one that says it without an error is told as before (${r.out.slice(0, 300)})`);
 
