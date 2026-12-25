@@ -105,6 +105,16 @@ const check = (name, ok, detail = '') => {
   await draw([300, 300], [900, 420]);
   await draw([300, 500], [900, 620]);
   check('two strokes with the mouse', (await marks()) === 2, String(await marks()));
+  // The background shows beside the sheet now: it holds still while the pen is down or the animation plays, and goes on after.
+  const resting = () => page.evaluate(() => document.documentElement.hasAttribute('data-page-rest'));
+  const goesOn = () => page.waitForFunction(() => !document.documentElement.hasAttribute('data-page-rest'), null, { timeout: 5000 }).then(() => true, () => false);
+  const justDrawn = await resting();
+  const afterPen = await goesOn();
+  await page.keyboard.press('Enter');
+  await wait(400);
+  const whilePlaying = await resting();
+  await page.keyboard.press('Enter');
+  check('the background rests for the pen and for PLAY, and goes on after', justDrawn && afterPen && whilePlaying && (await goesOn()), JSON.stringify({ justDrawn, afterPen, whilePlaying }));
   const project = await page.evaluate(() => window.__animate.project.id);
   await page.locator('[data-animate-full-key]').click();
   await wait(400);

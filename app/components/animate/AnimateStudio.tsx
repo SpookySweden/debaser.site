@@ -13,6 +13,7 @@ import { installPictures } from '../../lib/animate/picture';
 import { installPixelTools } from '../../lib/animate/pixel-tools';
 import { installPixelSelect } from '../../lib/animate/pixel-select';
 import { installPixelEffects } from '../../lib/animate/pixel-effects';
+import { restBackground } from '../../lib/animate/rest';
 import { stopPlaying } from '../../lib/animate/playback';
 import { installSmarts } from '../../lib/animate/smart';
 import { installSound } from '../../lib/animate/sound';
@@ -93,6 +94,13 @@ export default function AnimateStudio() {
       void engine.autosave();
     };
   }, []);
+
+  const playing = useStudio((state) => state.playing);
+  useEffect(() => {
+    if (!playing) return undefined;
+    restBackground('play', true);
+    return () => restBackground('play', false);
+  }, [playing]);
 
   return (
     <section

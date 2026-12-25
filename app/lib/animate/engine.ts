@@ -12,6 +12,7 @@ import { PIXEL_AXIS, PIXEL_CHECKER, PIXEL_GRID, PIXEL_TILE_GRID, SAFE_AREA } fro
 import { composite } from './composite';
 import { copyRect, History, restoreRect, type HistoryStep, type PlanePatch } from './history';
 import { forgetFullPen, fullPenDown } from './full-screen';
+import { restBackground } from './rest';
 import { fillStroke, paintPixelOp, paintStroke, strokeBounds, type PaintMask } from './paint';
 import { dabCells, fitZoom, GRID_FROM_ZOOM, mirrorCell, snapZoom, stepZoom, type PixelMark } from './pixel';
 import { copySize, planeMarks, shrinkHard } from './pixel-export';
@@ -287,6 +288,7 @@ export class AnimateEngine {
     this.stage = null;
     this.penInHand = false;
     forgetFullPen();
+    restBackground('pen', false);
     this.refitOwed = false;
     cancelAnimationFrame(this.rafId);
     this.needsPaint = false;
@@ -348,6 +350,7 @@ export class AnimateEngine {
     this.penInHand = on;
     if (!on) this.settleView();
     fullPenDown(on);
+    restBackground('pen', on);
   }
 
   /** A mark or a tool's drag is under the pen now. */

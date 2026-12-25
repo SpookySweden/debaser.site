@@ -44,6 +44,7 @@ buttons with the three buttons". It changes some of what is above: the pop-up no
 - **The window** is the site's usual size (`SiteWindow snug`): no padding, the side panel folded for this page. Its three keys are every
   page's: hide, fill, and ANIMATE's own FULL SCREEN (`AnimateFullKey.tsx`) on the accent plate, which is the backtick key's. `[ LEAVE FULL ]`
   and backtick come back. Asked for mid-stroke, it waits for the pen to lift (`full-screen.ts`). F11 is the browser's own fullscreen.
+  The moving background shows round this window; it holds still while a line is drawn or the animation plays (`rest.ts`), and in full screen.
 - **The tools** stay open while drawing and picking, until their close key, their key or ESC (which drops a stroke under the pen first). Moved
   by the title, sized by the corner, both with the arrows too; one column at the least. Size, place and open or not are kept with the settings.
   The right button brings them to the pen; their key opens them where they last stood.
