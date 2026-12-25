@@ -22,6 +22,8 @@ export type GasView = {
   two?: { x: number; y: number; z: number; lit: number; sun: readonly [number, number, number] };
   /** Where it has a ring: its inner and outer edge in radii (its shadow falls on the clouds). */
   ring?: readonly [number, number];
+  /** Which ring it is (its ringlets are drawn by lot from it), and half how wide its sun stands in its sky (radians): how soft a shadow's edge is. */
+  ringOf?: number; sunWide?: number;
   /** Its moons, in its own frame, in its radii, and how big. */
   moons?: readonly { x: number; y: number; z: number; r: number }[];
   /** Everything through a dye (the ways of seeing): dark to pale; absent: its own colours. */
@@ -116,7 +118,7 @@ function atan2Fast(y: number, x: number): number {
 /** The net: at each point the light that comes along the line (red, green, blue), how much of what is behind is hidden, and where the clouds' own marks are read: the map's square, how fine, how strongly. */
 /** Which way on the map the sun stands from under the camera: two squares' step. */
 const SUNWARD = [0, 0];
-let R = new Float32Array(0), G = new Float32Array(0), B = new Float32Array(0), A = new Float32Array(0), X = new Float32Array(0), Y = new Float32Array(0), L = new Float32Array(0), M = new Float32Array(0), T = new Float32Array(0), E = new Float32Array(0);
+let R = new Float32Array(0), G = new Float32Array(0), B = new Float32Array(0), A = new Float32Array(0), X = new Float32Array(0), Y = new Float32Array(0), L = new Float32Array(0), M = new Float32Array(0), T = new Float32Array(0), E = new Float32Array(0), Q = new Float32Array(0);
 
 /** Draws the world over what is there. */
 export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, look: GasLook, skin: Skin, rows = 400): void {
@@ -136,7 +138,7 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
   const cols = Math.floor((x1 - x0) / step) + 2, lines = Math.floor((y1 - y0) / step) + 2;
   if (R.length < cols * lines) {
     [R, G, B, A, X] = [0, 0, 0, 0, 0].map(() => new Float32Array(cols * lines));
-    [Y, L, M, T, E] = [0, 0, 0, 0, 0].map(() => new Float32Array(cols * lines));
+    [Y, L, M, T, E, Q] = [0, 0, 0, 0, 0, 0].map(() => new Float32Array(cols * lines));
     [CO, UP, HS, FA, CO2, UP2, FA2] = [0, 0, 0, 0, 0, 0, 0].map(() => new Float32Array(cols * lines));
     HID = new Uint8Array(cols * lines);
   }
@@ -170,6 +172,7 @@ const over = ease((height / DEEP - 0.12) / 0.3);
   const [sr, sg, sb] = v.sun;
   { const q = 2.2 / Math.max(0.3, Math.hypot(sunE / cosLat, sunN)); SUNWARD[0] = (sunE / cosLat) * q; SUNWARD[1] = -sunN * q; }
   const two = v.two;
+  if (v.ring !== undefined) ringletsFor(v.ringOf ?? 0);
   const fogFar = 0.09 + height * 2.2;
   // The ring's columns are counted from north, eastward; those the middle of the screen looks along are the middle ones.
   const round = ringRound(focal);
@@ -252,7 +255,8 @@ const over = ease((height / DEEP - 0.12) / 0.3);
         // (Seen aslant, through more of the haze: the edge is softer and dimmer.)
         const rim = (1 - slant) ** 3;
         li *= 1 - 0.35 * rim * clamp01(height * 6);
-        if (v.ring !== undefined && li > 0) li *= ringShade(px, py, pz, v.ring);
+        // (Where the sun's line through here meets the ring: its shadow is laid at every cell, below.)
+        if (v.ring !== undefined) Q[g] = ringMet(px, py, pz);
         if (v.moons !== undefined) for (const moon of v.moons) li *= moonShade(px, py, pz, moon);
         fr = li * sr; fg = li * sg; fb = li * sb;
         if (li < 0.25) for (let n = 0; n < SPARKS.length; n += 1) { const p = SPARKS[n]; if (p.light > 0) { let ex = X[g] - p.far; ex -= Math.round(ex / air.w) * air.w; const ey = Y[g] - p.farY, s = p.light * less((ex * ex + ey * ey) / 26) * (1 - li * 4) * 1.6; fr += s * 0.8; fg += s * 0.86; fb += s; } }
@@ -343,10 +347,21 @@ function skyOf(low: number, b: number, height: number, high: number, sunUp: numb
   for (let c = 0; c < 3; c += 1) skyC[c] = ((look.deep[c] * 0.8 + (look.haze[c] - look.deep[c] * 0.8) * clamp01(thin * 0.24)) * (1 - inAir) + (look.haze[c] * 0.65 + look.second[c] * 0.35) * inAir) * light * s[c] * less((dim / look.reach[c]) ** 2) + look.glow[c] * look.ember * dim * dim * 0.5;
   return cover;
 }
-function ringShade(x: number, y: number, z: number, ring: readonly [number, number]): number {
-  if (sun[1] * y > 0 || Math.abs(sun[1]) < 1e-4) return 1;
-  const t = -y / sun[1], qx = x + sun[0] * t, qz = z + sun[2] * t, d = Math.sqrt(qx * qx + qz * qz);
-  return d < ring[0] || d > ring[1] ? 1 : 1 - 0.55 * Math.min(1, (d - ring[0]) * 8, (ring[1] - d) * 8);
+/** How far from the world's middle the sun's line through a place on its tops goes through the ring's plane: under the ring's inner edge there is none (it never does so on the lit side). */
+function ringMet(x: number, y: number, z: number): number {
+  if (sun[1] * y >= 0 || Math.abs(sun[1]) < 1e-4) return 1;
+  const t = -y / sun[1], qx = x + sun[0] * t, qz = z + sun[2] * t;
+  return Math.min(9, Math.sqrt(qx * qx + qz * qz));
+}
+/** Half how wide the sun stands where nothing says so. */
+const SUN_WIDE = 0.05;
+/** How much light the ring lets through at `d` from the middle: its own ringlets, evened over as much as the sun is wide from there. */
+function ringLets(d: number, ring: readonly [number, number], blur: number): number {
+  const per = RINGLETS / (ring[1] - ring[0]), n = (d - ring[0]) * per, half = Math.max(0.5, blur * per);
+  if (n + half <= 0 || n - half >= RINGLETS) return 1;
+  // (The sums between two ringlets, so that no edge jumps.)
+  const sum = (at: number): number => { if (at <= 0) return 0; if (at >= RINGLETS) return ringSum[RINGLETS]; const i = at | 0; return ringSum[i] + ringlet[i] * (at - i); };
+  return 1 - Math.min(0.85, (0.9 * (sum(n + half) - sum(n - half))) / (2 * half));
 }
 function moonShade(x: number, y: number, z: number, moon: { x: number; y: number; z: number; r: number }): number {
   const ax = moon.x - x, ay = moon.y - y, az = moon.z - z, t = ax * sun[0] + ay * sun[1] + az * sun[2];
@@ -374,6 +389,8 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
   const { w: mapW, h: mapH } = skin.air;
   // (How hard the clouds' own height throws light and shade: more the nearer, till the march takes over.)
   const carve = ease((0.55 - v.height) / 0.5) * 0.006;
+  // The ring's shadow: how wide its edge is (the sun's width, over the way from the ring down to the clouds, aslant).
+  const { ring } = v, blur = ((v.sunWide ?? SUN_WIDE) * 0.8) / Math.max(0.2, Math.abs(sun[1])), dark0 = ring === undefined ? 9 : ring[0] - blur, dark1 = ring === undefined ? 0 : ring[1] + blur;
   for (let by = y0, j = 0; by <= y1; by += step, j += 1) {
     const yEnd = Math.min(y1, by + step - 1);
     for (let bx = x0, i = 0; bx <= x1; bx += step, i += 1) {
@@ -423,12 +440,18 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
       if (whole && dye === undefined && m0 === 1 && m1 === 1 && m2 === 1 && m3 === 1 && (near <= 0 || (FA[g] <= 0 && FA[g1] <= 0 && FA[g2] <= 0 && FA[g3] <= 0 && !passing))) {
         // Nothing here but the tops (most of a ball): their light is one for so small a block, only their marks are each cell's own.
         const tt = (T[g] + T[g1] + T[g2] + T[g3]) / 4, own = 1 - tt, lr = (FR[g] + FR[g1] + FR[g2] + FR[g3]) / 4, lg = (FG[g] + FG[g1] + FG[g2] + FG[g3]) / 4, lb = (FB[g] + FB[g1] + FB[g2] + FB[g3]) / 4;
+        // (Its light goes on evenly from corner to corner, and the ring's shadow is each cell's own.)
+        const even = lg > 0.004 ? 1 / lg : 0, slopes = Math.abs(FG[g] - FG[g3]) + Math.abs(FG[g1] - FG[g2]) > lg * 0.03;
+        const shaded = ring !== undefined && Math.max(Q[g], Q[g1], Q[g2], Q[g3]) > dark0 && Math.min(Q[g], Q[g1], Q[g2], Q[g3]) < dark1;
         const ar = hr * tt * lr, ag = hg * tt * lg, ab = hb * tt * lb, br = own * lr, bg = own * lg, bb = own * lb;
         for (let y = by; y <= yEnd; y += 1) {
           const ty = (y - by) * inv, uy = 1 - ty, row = (y & 3) << 2, line = y * w;
           let xx = X[g] * uy + X[g2] * ty, yy = Y[g] * uy + Y[g2] * ty;
           const xd = (X[g1] * uy + X[g3] * ty - xx) * inv, yd = (Y[g1] * uy + Y[g3] * ty - yy) * inv;
-          for (let x = bx; x <= xEnd; x += 1, xx += xd, yy += yd) {
+          let day = 1, dayd = 0, met = 0, metd = 0;
+          if (slopes) { day = (FG[g] * uy + FG[g2] * ty) * even; dayd = ((FG[g1] * uy + FG[g3] * ty) * even - day) * inv; }
+          if (shaded) { met = Q[g] * uy + Q[g2] * ty; metd = (Q[g1] * uy + Q[g3] * ty - met) * inv; }
+          for (let x = bx; x <= xEnd; x += 1, xx += xd, yy += yd, day += dayd, met += metd) {
             const p = (x & 3) + row, bay = BAYER[p], second = share > BAYER1[p], s = second ? k2 : k1, cells = second ? cells2 : cells1, inWindow = second ? fine2 : fine1;
             const mx = xx * s + s * 0.5 + bay + 1048575.5, my = yy * s + s * 0.5 + BAYER2[p] + 1048575.5, cx = mx | 0, cy = my | 0;
             const o = inWindow ? ((cy & (WINDOW - 1)) * WINDOW + (cx & (WINDOW - 1))) << 2 : ((cy < 1048576 ? 0 : cy >= 1048576 + mapH ? mapH - 1 : cy - 1048576) * mapW + (cx & (mapW - 1))) << 2;
@@ -440,6 +463,8 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
               const rise = (ice - cells[q] - cells[q + 3] * 0.35) * carve;
               li = rise < -0.3 ? 0.7 : rise > 0.22 ? 1.22 : 1 + rise;
             }
+            li *= day;
+            if (shaded) li *= ringLets(met, ring, blur);
             const r = (ink[n] * br + ar) * li, gr = (ink[n + 1] * bg + ag) * li, b = (ink[n + 2] * bb + ab) * li;
             const light = r > gr ? (r > b ? r : b) : gr > b ? gr : b;
             if (light < 0.5) { pixels[line + x] = black; continue; }
@@ -455,6 +480,8 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
         // Along the row everything goes in even steps.
         let aa = A[g] * uy + A[g2] * ty, ra = R[g] * uy + R[g2] * ty, ga = G[g] * uy + G[g2] * ty, ba = B[g] * uy + B[g2] * ty;
         const ad = (A[g1] * uy + A[g3] * ty - aa) * inv, rd = (R[g1] * uy + R[g3] * ty - ra) * inv, gd = (G[g1] * uy + G[g3] * ty - ga) * inv, bd = (B[g1] * uy + B[g3] * ty - ba) * inv;
+        let met = 9, metd = 0;
+        if (whole && ring !== undefined) { met = Q[g] * uy + Q[g2] * ty; metd = (Q[g1] * uy + Q[g3] * ty - met) * inv; }
         let xx = 0, xd = 0, yy = 0, yd = 0, tt = 0, td = 0, fr = 0, frd = 0, fg = 0, fgd = 0, fb = 0, fbd = 0, ma = 0, md = 0;
         if (whole) {
           xx = X[g] * uy + X[g2] * ty; xd = (X[g1] * uy + X[g3] * ty - xx) * inv;
@@ -469,7 +496,7 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
         let co = 0, cod = 0, up = 0, upd = 0, oc = 0, ocd = 0, ou = 0, oud = 0;
         if (passing) { oc = CO2[g] * uy + CO2[g2] * ty; ocd = (CO2[g1] * uy + CO2[g3] * ty - oc) * inv; ou = UP2[g] * uy + UP2[g2] * ty; oud = (UP2[g1] * uy + UP2[g3] * ty - ou) * inv; }
         if (near > 0) { co = CO[g] * uy + CO[g2] * ty; cod = (CO[g1] * uy + CO[g3] * ty - co) * inv; up = UP[g] * uy + UP[g2] * ty; upd = (UP[g1] * uy + UP[g3] * ty - up) * inv; }
-        for (let x = bx; x <= xEnd; x += 1, aa += ad, ra += rd, ga += gd, ba += bd, xx += xd, yy += yd, tt += td, fr += frd, fg += fgd, fb += fbd, ma += md, co += cod, up += upd, oc += ocd, ou += oud) {
+        for (let x = bx; x <= xEnd; x += 1, aa += ad, ra += rd, ga += gd, ba += bd, xx += xd, yy += yd, tt += td, fr += frd, fg += fgd, fb += fbd, ma += md, met += metd, co += cod, up += upd, oc += ocd, ou += oud) {
           const p = (x & 3) + row, bay = BAYER[p];
           let hides = aa, r = ra, gr = ga, b = ba;
           if (any && !whole) {
@@ -482,6 +509,7 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
             ma = on ? (M[g] * a0 + M[g1] * a1 + M[g2] * a2 + M[g3] * a3) * k : 0; md = 0;
             if (on) {
               xx = (X[g] * a0 + X[g1] * a1 + X[g2] * a2 + X[g3] * a3) * k; yy = (Y[g] * a0 + Y[g1] * a1 + Y[g2] * a2 + Y[g3] * a3) * k; tt = (T[g] * a0 + T[g1] * a1 + T[g2] * a2 + T[g3] * a3) * k;
+              if (ring !== undefined) met = (Q[g] * a0 + Q[g1] * a1 + Q[g2] * a2 + Q[g3] * a3) * k;
               fr = (FR[g] * a0 + FR[g1] * a1 + FR[g2] * a2 + FR[g3] * a3) * k; fg = (FG[g] * a0 + FG[g1] * a1 + FG[g2] * a2 + FG[g3] * a3) * k; fb = (FB[g] * a0 + FB[g1] * a1 + FB[g2] * a2 + FB[g3] * a3) * k;
             }
           }
@@ -517,6 +545,7 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
               const rise = (ice - cells[q] - cells[q + 3] * 0.35) * carve;
               li *= rise < -0.3 ? 0.7 : rise > 0.22 ? 1.22 : 1 + rise;
             }
+            if (met > dark0 && met < dark1 && ring !== undefined) li *= ringLets(met, ring, blur);
             r += (ink[n] + (hr - ink[n]) * tt) * fr * li;
             gr += (ink[n + 1] + (hg - ink[n + 1]) * tt) * fg * li;
             b += (ink[n + 2] + (hb - ink[n + 2]) * tt) * fb * li;
@@ -554,6 +583,18 @@ const drawn = (a: number, b: number, c: number): number => {
 };
 /** The ringlets' sums, so that a cell that holds many of them takes their middle. */
 const ringSum = new Float32Array(RINGLETS + 1);
+function ringletsFor(which: number): void {
+  if (ringletsOf === which) return;
+  ringletsOf = which;
+  let slow = 0.6, fast = 0.5;
+  for (let n = 0; n < RINGLETS; n += 1) {
+    if (n % 26 === 0) slow = drawn(n, which, 1);
+    fast += (drawn(n, which, 2) - fast) * 0.6;
+    const u = n / RINGLETS;
+    ringlet[n] = u > 0.48 && u < 0.56 ? 0 : clamp01((0.25 + slow * 0.65 + (fast - 0.5) * 0.7) * Math.min(1, u * 14, (1 - u) * 9));
+    ringSum[n + 1] = ringSum[n] + ringlet[n];
+  }
+}
 /**
  * Its ring, from afar and from low down the same: a band of small bodies round its middle, dark where the world's own shadow falls. What lies behind the world is laid before it is drawn
  * (so the air's haze and the clouds stand before it), what lies before it after (`front`). `part` of its cells are shown.
@@ -562,20 +603,10 @@ export function drawGasRing(pixels: Uint32Array, w: number, h: number, v: GasVie
   const ring = v.ring;
   if (ring === undefined || part <= 0) return;
   seat(w, h, v);
-  if (ringletsOf !== which) {
-    ringletsOf = which;
-    let slow = 0.6, fast = 0.5;
-    for (let n = 0; n < RINGLETS; n += 1) {
-      if (n % 26 === 0) slow = drawn(n, which, 1);
-      fast += (drawn(n, which, 2) - fast) * 0.6;
-      const u = n / RINGLETS;
-      ringlet[n] = u > 0.48 && u < 0.56 ? 0 : clamp01((0.25 + slow * 0.65 + (fast - 0.5) * 0.7) * Math.min(1, u * 14, (1 - u) * 9));
-      ringSum[n + 1] = ringSum[n] + ringlet[n];
-    }
-  }
+  ringletsFor(which);
   const r2 = (v.r + (front ? 1.5 : -1.5)) ** 2;
-  const tones = [0.5, 0.75, 1].map((k) => pixel((look.ice[0] * 0.6 + 90) * k * v.sun[0], (look.ice[1] * 0.6 + 88) * k * v.sun[1], (look.ice[2] * 0.6 + 84) * k * v.sun[2]));
-  const away = 1 + v.height;
+  const tones = [0.2, 0.34, 0.5, 0.75, 1].map((k) => pixel((look.ice[0] * 0.6 + 90) * k * v.sun[0], (look.ice[1] * 0.6 + 88) * k * v.sun[1], (look.ice[2] * 0.6 + 84) * k * v.sun[2]));
+  const away = 1 + v.height, wideSun = v.sunWide ?? SUN_WIDE;
   const out = v.height > 1 ? v.r * ring[1] * (1 + 2 / v.height) + 2 : Infinity;
   const x0 = Math.max(0, Math.floor(v.cx - out)), x1 = Math.min(w, Math.ceil(v.cx + out)), y0 = Math.max(0, Math.floor(v.cy - out)), y1 = Math.min(h, Math.ceil(v.cy + out));
   // How many ringlets a cell holds, and how much of a clump can still be told.
@@ -594,14 +625,21 @@ export function drawGasRing(pixels: Uint32Array, w: number, h: number, v: GasVie
       // (Before the world only what is nearer than it; behind it only what it doesn't hide.)
       if (meets !== front || (front && t > -b / dd)) continue;
       const toward = px * sun[0] + pz * sun[2];
-      if (toward < 0 && reach * reach - toward * toward < 1) continue;
+      // The world's own shadow on it: as soft at its edge as the sun is wide, the farther behind the softer.
+      let lit = 1;
+      if (toward < 0) {
+        const off = Math.sqrt(Math.max(0, reach * reach - toward * toward)) - 1, soft = -toward * wideSun;
+        if (off <= -soft) continue;
+        if (off < soft) lit = 0.5 + (0.5 * off) / soft;
+        if (lit < 0.3 && lit < drawn(x, y, 4) * 0.3) continue;
+      }
       const n = (((reach - ring[0]) / (ring[1] - ring[0])) * RINGLETS) | 0;
       const n0 = Math.max(0, Math.floor(n - wide / 2)), n1 = Math.min(RINGLETS, Math.ceil(n + wide / 2)), thick = wide <= 1 ? ringlet[n] : (ringSum[n1] - ringSum[n0]) / (n1 - n0), bay = BAYER[(x & 3) + ((y & 3) << 2)];
-      if (bay >= thick * 1.46) continue;
+      if (bay >= thick * (0.25 + 0.75 * lit) * 1.46) continue;
       const turn = Math.atan2(px, pz) + (0.012 * v.clock) / (reach * Math.sqrt(reach));
       const clump = 0.5 + (drawn(Math.floor((turn / TAU) * 900), n, 9) - 0.5) * clumped;
-      if (bay >= thick * (0.55 + 0.9 * clump) || drawn(x, y, 3) >= part) continue;
-      pixels[y * w + x] = tones[clump > 0.8 ? 2 : clump > 0.35 ? 1 : 0];
+      if (bay >= thick * (0.25 + 0.75 * lit) * (0.55 + 0.9 * clump) || drawn(x, y, 3) >= part) continue;
+      pixels[y * w + x] = tones[(clump > 0.8 ? 4 : clump > 0.35 ? 3 : 2) - (lit > 0.8 ? 0 : lit > 0.45 ? 1 : 2)];
     }
   }
 }

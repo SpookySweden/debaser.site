@@ -44,7 +44,7 @@ const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
 function still(w, h, one, height, more = {}) {
   const px = new Uint32Array(w * h).fill(0xff0a0808);
   const [lx, ly, lz] = unit(one.light ?? [-0.55, -0.45, -0.7]);
-  const v = { ...framing(w, h, height), height, lx, ly, lz, frame: frameOf(one.lat ?? 14, one.at ?? 0, one.lean ?? 0), sun: one.sun ?? [1, 0.97, 0.92], black: 0xff0a0808, clock: 0, still: true, ...(one.view ?? {}), ...more };
+  const v = { ...framing(w, h, height), height, lx, ly, lz, frame: frameOf(one.lat ?? 14, one.at ?? 0, one.lean ?? 0), sun: one.sun ?? [1, 0.97, 0.92], black: 0xff0a0808, clock: 0, still: true, ringOf: one.seed, ...(one.view ?? {}), ...more };
   const skin = skinOf(one.seed, one.turn);
   const look = LK.lookOf(one.kind);
   D.drawGas(px, w, h, v, look, skin, 1e9); px.fill(0xff0a0808);
