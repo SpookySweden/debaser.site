@@ -109,7 +109,7 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   if (road && settled(outside) <= 0) visit.turned = 0;
   const slant = state.portrait === null ? visit.pitch : road ? settling(visit, roadPitch(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT, visit.turned ?? 0), there) : pitchOf(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT);
   // (THE POSTS: on the way down through a galaxy's disc it goes lower, `posts.ts`. In the galaxy's own numbers: a sun's visit is in its ruler's.)
-  const pitch = road && visit.arrive >= 1 ? wayDown(state, visit, slant, distance / (state.ruler.of >= 0 ? state.ruler.g : 1), followedY(state, visit)) : slant;
+  const pitch = road && visit.arrive >= 1 ? wayDown(state, visit, slant, distance / (state.ruler.of >= 0 ? state.ruler.g : 1), followedAt(state, visit)) : slant;
   const cos = Math.cos(pitch);
   const fx = Math.sin(visit.yaw) * cos;
   const fy = Math.sin(pitch);
@@ -203,8 +203,12 @@ const SETTLES = new WeakMap<Visit, { at: number; own: number; turned: number | u
 /** Whether it was held back so in the last picture: the web waits for it (`dive.ts`). */
 export const stillSettling = (visit: Visit): boolean => SETTLES.get(visit)?.late === true;
 
-/** How high what is followed lies over the disc's middle, in the galaxy's own numbers. */
-const followedY = (state: StarState, visit: Visit): number => (visit.spot !== undefined ? visit.spot.y : state.systems[visit.system].y + state.sb.off[visit.system * 3 + 1]);
+/** Where what is followed is, in the galaxy's own numbers. */
+const followedAt = (state: StarState, visit: Visit): Vec => {
+  if (visit.spot !== undefined) return visit.spot;
+  const [s, off, k] = [state.systems[visit.system], state.sb.off, visit.system * 3];
+  return { x: s.x + off[k], y: s.y + off[k + 1], z: s.z + off[k + 2] };
+};
 /** M1: the most a flight's view turns in a frame (the scale check holds every frame to 10 degrees). */
 const MOST_TURN = (2.4 * Math.PI) / 180;
 /** Turns the camera back toward the way it looked last frame so it has turned at most MOST_TURN; true when it was held. */

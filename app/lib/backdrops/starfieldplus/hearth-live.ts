@@ -452,7 +452,7 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
         if (share > 0) drawPoints(pixels, w, h, camera, unit, look, share * (1 - deep), ask.ground, ask.palette);
       }
       if (deep <= 0 || share <= 0) return;
-      hazeNow(pixels, w, h, camera, unit, look.inks as Inks, look.heart, share * deep, ask.ground, way.deep, `${look.seed}|${look.inked}`);
+      hazeNow(pixels, w, h, camera, unit, look.inks as Inks, look.heart, share * deep, ask.ground, way.deep, `${look.seed}|${look.inked}`, share * deep);
       drawGrainsIn(pixels, w, h, camera, unit, portrait.grains, grainScale(ask.palette), share * deep);
     },
   };

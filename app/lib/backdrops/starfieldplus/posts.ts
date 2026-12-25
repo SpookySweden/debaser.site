@@ -4,6 +4,7 @@
  * so the same rolls out show the same pictures as the same rolls in. What the way looks like: `posts-haze.ts`; the map: `../cyclical/post-map.ts`.
  */
 import type { StarState, Visit } from './state';
+import type { Vec } from './universe';
 
 /** The one switch. Off: every picture is as it was, dot for dot. */
 export const POSTS = { on: false as boolean };
@@ -18,11 +19,13 @@ const evenly = (a: number, b: number, v: number): number => ease(clamp01(Math.lo
 
 /**
  * THE LOWER PATH. Between so far off what one goes to and so far (`in`, in radii; `out` at the near end) the view leaves the road's own slant and goes by `high`: how high over the middle of the disc it stands from
- * how far off. Down through the gas between two arms, a hundredth of a radius over the middle at the lowest, the horizon level with the eye; then up again by a little, where one arrives.
+ * how far off. (`from`: and none of it while one still stands so far off the galaxy's middle, however near what one points at is: that is the post, and seen from its own slant.) Down through the gas between two arms, a hundredth of a radius over the middle at the lowest, the horizon level with the eye; then up again by a little, where one arrives.
  */
-export const PATH = { in: [1.34, 0.52], out: [0.085, 0.19], high: [[1.3, 0.3], [0.8, 0.125], [0.5, 0.045], [0.38, 0.0165], [0.31, 0.01], [0.26, 0.0125], [0.2, 0.024], [0.13, 0.03], [0.08, 0.026]] } as const;
+export const PATH = { from: [1.5, 1.08], in: [1.34, 0.52], out: [0.085, 0.19], high: [[1.3, 0.3], [0.8, 0.125], [0.5, 0.045], [0.38, 0.0165], [0.31, 0.01], [0.26, 0.0125], [0.2, 0.024], [0.13, 0.03], [0.08, 0.026]] } as const;
 /** How much of the way is the lower path's, from so far off: 0 at the post and beside a sun. */
-export const lowShare = (away: number): number => evenly(PATH.in[0], PATH.in[1], away) * evenly(PATH.out[0], PATH.out[1], away);
+export const lowShare = (away: number, far = 0): number => evenly(PATH.in[0], PATH.in[1], away) * evenly(PATH.out[0], PATH.out[1], away) * evenly(PATH.from[0], PATH.from[1], far);
+/** How far off the galaxy's middle one would stand on the road's own slant: `to` what is followed, all in radii. */
+const farOff = (to: Vec, r: number, yaw: number, own: number, away: number): number => Math.hypot(to.x / r - Math.sin(yaw) * Math.cos(own) * away, to.y / r - Math.sin(own) * away, to.z / r - Math.cos(yaw) * Math.cos(own) * away);
 /** How high it stands then. */
 export function highAt(away: number): number {
   const { high } = PATH;
@@ -59,11 +62,12 @@ const slipNow = (low: Low, away: number, share: number): number => (low.slip ===
 export const standsStill = (state: StarState, visit: Visit): boolean => POSTS.on && state.features.omega && state.portrait !== null && visit.planet < 0 && state.outer.p > 0;
 /** Whether this galaxy has the way: a spiral, in OMEGA, seen from outside or among its arms. */
 export const hasWay = (state: StarState): boolean => POSTS.on && state.features.omega && !state.rushing && state.portrait !== null && (state.portrait.field as { readonly kind?: string } | undefined)?.kind === 'spiral';
-/** The slant a visit is drawn at: `own`, the road's, brought down to the way. `away`, `y`: how far off what is followed is, and how high it lies, in the galaxy's own numbers. */
-export function wayDown(state: StarState, visit: Visit, own: number, away: number, y: number): number {
+/** The slant a visit is drawn at: `own`, the road's, brought down to the way. `away`, `to`: how far off what is followed is, and where, in the galaxy's own numbers. */
+export function wayDown(state: StarState, visit: Visit, own: number, away: number, to: Vec): number {
   if (!hasWay(state) || visit.planet >= 0 || visit.heart !== undefined || state.portrait === null) return own;
   const r = state.portrait.radius;
-  const share = lowShare(away / r);
+  const y = to.y;
+  const share = lowShare(away / r, farOff(to, r, visit.yaw, own, away / r));
   if (share <= 0) {
     delete visit.low;
     return own;
@@ -75,10 +79,11 @@ export function wayDown(state: StarState, visit: Visit, own: number, away: numbe
  * Something else is followed, from just where the camera is: `was` the slant and the memory before, `now` the slant the camera has to the new thing. Gives the visit's own slant from here on (as it was: the way out is
  * the way one came) and what is remembered.
  */
-export function wayKept(state: StarState, visit: Visit, was: { readonly pitch: number; readonly low?: Low }, now: number, away: number, y: number): void {
+export function wayKept(state: StarState, visit: Visit, was: { readonly pitch: number; readonly low?: Low }, now: number, away: number, to: Vec): void {
   if (!hasWay(state) || state.portrait === null) return;
   const r = state.portrait.radius;
-  const share = lowShare(away / r);
+  const y = to.y;
+  const share = lowShare(away / r, farOff(to, r, visit.yaw, was.pitch, away / r));
   if (share <= 0 || was.low === undefined || visit.heart !== undefined) {
     delete visit.low;
     return;

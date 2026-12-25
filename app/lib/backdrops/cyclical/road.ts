@@ -368,7 +368,7 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
   visit.zoom = visit.shown * asked;
   visit.turned = settled(galaxy.outer.p);
   // (THE POSTS: on the way down through the disc its own slant is what it was, and the way out is the way in.)
-  wayKept(galaxy, visit, was, visit.pitch, away, to.y);
+  wayKept(galaxy, visit, was, visit.pitch, away, to);
   visit.off = off;
   visit.trail = trail;
   delete visit.held;

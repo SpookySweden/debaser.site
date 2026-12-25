@@ -30,8 +30,8 @@ const BACK = { all: 0.2, dark: 1 / 3 };
 export const MARKED = { rings: [5, 7], lane: 0.075, near: 7 } as const;
 /** Under this many cells a picture between two steps, the view stands still. */
 const STILL = 0.08;
-/** The bed's glide (seconds); it begins when the last roll is as good as over. */
-const BED = { long: 0.5, over: 0.02 };
+/** The bed's glide (seconds); it begins when no roll has come for so long (a slow hand goes on by itself) and the last is as good as over. */
+export const BED = { long: 0.5, after: 0.6, over: 0.02 };
 /** So long (ms) a picture may work at the map while one waits for it. */
 const WORK_MS = 1;
 
@@ -41,13 +41,13 @@ type Sheet = { suns: Dots; rest: Dots; dark: Uint8Array; says: PostSays; done: b
 type Post = {
   last: Float64Array; stands: number; still: number;
   /** How much of the suns' part and of the rest is there. */ suns: number; more: number; sheet: Sheet | null;
-  rolled: boolean; before: number; glide: { from: number; to: number; t: number } | null;
+  rolled: boolean; since: number; before: number; glide: { from: number; to: number; t: number } | null;
   /** What the page was last told. */ told: string;
 };
 const AT = new WeakMap<StarState, Post>();
 const postOf = (galaxy: StarState): Post => {
   let post = AT.get(galaxy);
-  if (post === undefined) AT.set(galaxy, (post = { last: new Float64Array(6), stands: 0, still: 0, suns: 0, more: 0, sheet: null, rolled: false, before: 0, glide: null, told: '' }));
+  if (post === undefined) AT.set(galaxy, (post = { last: new Float64Array(6), stands: 0, still: 0, suns: 0, more: 0, sheet: null, rolled: false, since: 0, before: 0, glide: null, told: '' }));
   return post;
 };
 /** What shows of the map now (the checks). */
@@ -92,6 +92,7 @@ export function postRoll(asked: Asked): void {
   post.stands = 0;
   if (post.glide !== null && asked.galaxy.visit !== null) asked.galaxy.visit.zoom = asked.galaxy.visit.shown;
   post.glide = null;
+  post.since = 0;
   if (!post.rolled) post.before = rollsOff(asked.galaxy, asked.kind);
   post.rolled = true;
 }
@@ -107,7 +108,8 @@ export function postBefore(asked: Asked, env: EngineEnv): void {
     if (env.pointer?.down === true) post.rolled = false;
     return;
   }
-  if (post.glide === null && post.rolled && Math.abs(Math.log(visit.zoom / visit.shown)) < BED.over) {
+  post.since += 1 / 60;
+  if (post.glide === null && post.rolled && post.since >= BED.after && Math.abs(Math.log(visit.zoom / visit.shown)) < BED.over) {
     const now = rollsOff(galaxy, kind);
     post.rolled = false;
     // (Only who was coming to it: nearer its middle than before the rolls, or past it.)

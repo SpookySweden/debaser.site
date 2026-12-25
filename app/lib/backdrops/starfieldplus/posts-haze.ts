@@ -8,14 +8,14 @@ import { BOX, MAPS, SIDE, STEP_OF, type Heart, type Inks, type Left } from './he
 import { FOLDS_SIDE, foldsBySlices } from './nebula/folds';
 import { HAZE } from './posts-haze-kernel';
 
-type Kernel = { readonly memory: WebAssembly.Memory; open(): number; window(many: number, cells: number): number; at(what: number): number; coarser(): void; march(W: number, H: number, from: number, every: number): void; lay(w: number, h: number, W: number, H: number, by: number, share: number, ground: number): void; work(): number };
+type Kernel = { readonly memory: WebAssembly.Memory; open(): number; window(many: number, cells: number): number; at(what: number): number; coarser(): void; march(W: number, H: number, from: number, every: number): void; mend(W: number, H: number, from: number, turned: number, gone: number): void; lay(w: number, h: number, W: number, H: number, by: number, share: number, ground: number, veil: number): void; work(): number };
 /**
  * The switch (the checks), and the numbers one can turn, each from where the flat disc hands over (0) to where one is in the gas (1): how thick the dust; how rough the gas; how much of the old suns' light; how much the cold
  * gas shows of itself; what is too faint to count (`toe`: so that it is dark between the bright places); how far a cloud's young light and its births are drawn in when one stands beside them (`young`, `births`), and how blue it is. And how long a stretch
- * is: a share of the way so far (`grow`), or by how high over the disc it lies (`thin`, `rise`).
+ * is: a share of the way so far (`grow`), or to the next of a few heights over the disc and under it (`thin`, and 1.8 and 4 times `rise`). `sure`: folds no stretch is short enough for are left out, the sooner the greater it is, or they would swim (from high over the disc, and in the gas; `low`: from so high the one, so low the other).
  */
 type Two = readonly [number, number];
-export const LOOK = { on: true, dust: [0.7, 1.35] as Two, lumps: [0.6, 1] as Two, old: [0.27, 0.12] as Two, cold: [0.3, 0.27] as Two, toe: [0, 0.16] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 1.7] as Two, grow: 0.4, thin: 0.014, rise: 1.1 };
+export const LOOK = { on: true, dust: [0.7, 1.55] as Two, lumps: [0.6, 1] as Two, old: [0.27, 0.12] as Two, cold: [0.3, 0.27] as Two, toe: [0, 0.24] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 1.6] as Two, grow: 0.4, thin: 0.005, rise: 0.011, sure: [24, 14] as Two, low: [0.1, 0.035] as Two };
 let kernel: Kernel | null | undefined;
 let opened: ArrayBuffer | null = null;
 let rooms = { many: 0, cells: 0 };
@@ -160,9 +160,9 @@ const GRAIN = { most: 4500, near: 0.012, far: 0.25, behind: 0.8 };
 export const seenThrough = { W: 0, H: 0, by: 1, sky: null as Float32Array | null };
 /**
  * One picture of it over what is there. `every`: a line of sight for so many dots, each way; `turns`: only every second row of lines anew, the others as the last picture had them (1 and 2, in turn); 3: nothing has moved, none anew.
- * `share`: how much of it, 0 to 1; `near`: how far one has come into it, 0 to 1 (`LOOK`).
+ * `share`: how much of it, 0 to 1; `near`: how far one has come into it, 0 to 1 (`LOOK`); `veil`: how much of what is there goes for it; `moves`: how far the view has turned and the eye has gone since the last picture (`mend` in the kernel's source).
  */
-export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, inks: Inks, heart: Heart | null, every: number, share: number, ground: number, near: number, turns: 0 | 1 | 2 | 3 = 0): boolean {
+export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, inks: Inks, heart: Heart | null, every: number, share: number, ground: number, near: number, turns: 0 | 1 | 2 | 3 = 0, veil = 0, moves: Two = [0, 0]): boolean {
   const k = hazeKernel();
   if (k === null || inside.map === null) return false;
   const [W, H] = [Math.ceil(w / every), Math.ceil(h / every)];
@@ -180,8 +180,10 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   const P = new Float32Array(buffer, k.at(0), 64);
   P.set([camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx * by, camera.ry * by, camera.rz * by, camera.ux * by, camera.uy * by, camera.uz * by, 1 / BOX, (BOX / 2 - 0.03) ** 2, heart?.flat ?? 0, heart?.reach ?? 1]);
   [inks.old, inks.blue, inks.white, inks.birth, inks.cold].forEach((ink, n) => P.set(ink, 16 + n * 3));
+  // (How far down in the gas the eye itself is: 0 to 1.)
+  const inIt = Math.max(0, Math.min(1, (LOOK.low[0] - Math.abs(camera.y / unit)) / (LOOK.low[0] - LOOK.low[1])));
   const at = ([far, close]: Two): number => far + (close - far) * near;
-  P.set([at(LOOK.dust), at(LOOK.lumps), by, LOOK.grow, at(LOOK.cold), LOOK.thin, LOOK.rise, at(LOOK.toe), at(LOOK.young), at(LOOK.births), at(LOOK.old), at(LOOK.blue)], 34);
+  P.set([at(LOOK.dust), at(LOOK.lumps), by, LOOK.grow, at(LOOK.cold), LOOK.thin, LOOK.rise, at(LOOK.toe), at(LOOK.young), at(LOOK.births), at(LOOK.old), at(LOOK.blue), LOOK.sure[0] + (LOOK.sure[1] - LOOK.sure[0]) * inIt, inIt], 34);
   if (heart !== null && inside.heart !== heart.a) {
     const table = new Float32Array(buffer, k.at(1), 1024 * 4);
     for (let i = 0; i < 1024; i += 1) for (let c = 0; c < 3; c += 1) table[i * 4 + c] = heart.a[i * 3 + c];
@@ -190,9 +192,10 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   // (The middle of the picture is the middle of the lines, whatever is over at the edge: a line's dots are `every` from the corner.)
   shifted(P, W, H, w, h, every);
   if (turns !== 3) k.march(W, H, turns === 0 ? 0 : turns - 1, turns === 0 ? 1 : 2);
+  if (turns === 1 || turns === 2) k.mend(W, H, turns - 1, moves[0] / by, moves[1] / by);
   const picture = new Uint32Array(buffer, k.at(6), w * h);
   picture.set(pixels.length === w * h ? pixels : pixels.subarray(0, w * h));
-  k.lay(w, h, W, H, every, share, ground >>> 0);
+  k.lay(w, h, W, H, every, share, ground >>> 0, veil);
   pixels.set(picture);
   Object.assign(seenThrough, { W, H, by: every, sky: new Float32Array(buffer, k.at(5), W * H * 4) });
   return true;
@@ -209,12 +212,15 @@ const STANDS = 0.02;
 /** How many dots a line of sight stands for: one more, each way, on a large window. */
 export const everyOf = (cells: number): number => (cells > 150_000 ? 5 : 4);
 /** One picture of it, as `drawHaze`, with what can be kept from the last one kept. `of`: whose, and in what light. */
-export function hazeNow(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, inks: Inks, heart: Heart | null, share: number, ground: number, near: number, of: string): boolean {
+export function hazeNow(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, inks: Inks, heart: Heart | null, share: number, ground: number, near: number, of: string, veil: number): boolean {
   const now = [camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.focal, near];
   const name = `${of}|${w}|${h}|${inside.left}`;
   const close = Math.max(0.05, Math.hypot(now[0], now[1], now[2]) - 1);
   let moved = 0;
   for (let n = 0; n < now.length; n += 1) moved = Math.max(moved, Math.abs(now[n] - last.from[n]) / (n < 3 ? Math.min(close, 0.2) : 1));
+  // (How the picture itself has moved; what it is drawn in may change besides.)
+  const went: [number, number] = [0, Math.hypot(now[0] - last.from[0], now[1] - last.from[1], now[2] - last.from[2])];
+  for (let n = 3; n < 9; n += 1) went[0] = Math.max(went[0], Math.abs(now[n] - last.from[n]));
   const every = everyOf(w * h);
   const line = every / camera.focal;
   let turns: 0 | 1 | 2 | 3 = 0;
@@ -228,7 +234,7 @@ export function hazeNow(pixels: Uint32Array, w: number, h: number, camera: Camer
   }
   if (turns === 1 || turns === 2) last.fresh += 1;
   last.of = name;
-  return drawHaze(pixels, w, h, camera, unit, inks, heart, every, share, ground, near, turns);
+  return drawHaze(pixels, w, h, camera, unit, inks, heart, every, share, ground, near, turns, veil, went);
 }
 /** Moved by more than this between two pictures (a flight, a view put elsewhere) all of it is worked out anew. */
 const JUMP = 0.12;
