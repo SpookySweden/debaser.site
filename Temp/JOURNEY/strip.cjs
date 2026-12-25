@@ -28,6 +28,8 @@ async function sheets(name, tiles, tw, th, across, rows) {
   for (const p of parts) p.stills.forEach((s, i) => all.push({ ...s, cut: s.cut || (i === 0 && all.length > 0 ? 'CUT' : ''), cells: null }));
   /** The last ride's stills by what they are of: part, leg, roll (rides 1 and 2 had no numbers before them). */
   const olds = new Map(before === null ? [] : fs.readdirSync(path.join(before, 'stills')).map((f) => [f.replace(/^\d{3}-(?=[a-z])/, '').replace(/\.webp$/, ''), path.join(before, 'stills', f)])), ids = new Set();
+  // (`hush` is an order to a helper and never answered: ride 3 took it for a question at a few stills.)
+  for (const s of all) if (/^helpers: hush( \+ hush)*$/.test(s.late ?? '')) s.late = '';
   const rows = ['roll\tstretch\tdistance\tlit\tchanges\tcounted\tmark\twaited\tmissing\tmoves\tstand'], tiles = [];
   for (const s of all) s.cells = await raw(path.join(from, s.part, s.file));
   for (const [i, s] of all.entries()) {

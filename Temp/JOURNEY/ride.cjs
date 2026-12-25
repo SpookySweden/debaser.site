@@ -41,12 +41,19 @@ const PROBES = [
   ['fly-the-land-on.ts', '    visit.arrive = 1;\n', '    visit.arrive = 1;\n    (globalThis as { __opened?: boolean }).__opened = true;\n'],
   ['fly-the-land.ts', '  coming = true;\n', '  coming = true;\n  (globalThis as { __landSent?: boolean }).__landSent = true;\n'],
   ['cyclical/web-journey.ts', "import { DEPTHS, type Patch } from './web-hairs';\n", "import { DEPTHS, type Patch } from './web-hairs';\nimport { holds as probeHolds } from './web-near';\n"],
+  // (The wheel goes to the nearest thread under the pointer, and that lies before the fixed place: it slid out of the picture, and the way ended at 75 million light-years. So while the pointer is on it, it is what the wheel goes to.)
+  ['cyclical/web-journey.ts', 'w: number, h: number): V3 => pointedNear(', 'w: number, h: number): V3 => probeAimed(stand, x, y, w, h) ?? pointedNear('],
   ['cyclical/web-journey.ts', 'function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {\n  const web = WEBS.get(state);\n', `/** Where the fixed place is in the picture. */
 function probeAim(stand: Stand | null, env: EngineEnv): object | null {
   const aim = (globalThis as { __aim?: number[] }).__aim;
   if (aim === undefined || stand === null) return null;
   const e = eyeOf(stand, env.w, env.h), d = aim.map((v, c) => nearest(v - stand.at[c])), on = (v: readonly number[]) => d[0] * v[0] + d[1] * v[1] + d[2] * v[2], f = env.w / 2 / e.lens, ahead = on(e.ahead);
   return { x: env.w / 2 + (on(e.right) / ahead) * f, y: env.h / 2 + (on(e.down) / ahead) * f, ahead, steered: stand.at.map((v, c) => v + e.ahead[c] * stand.size) };
+}
+function probeAimed(stand: Stand, x: number, y: number, w: number, h: number): V3 | null {
+  const aim = (globalThis as { __aim?: number[] }).__aim, its = probeAim(stand, { w, h } as EngineEnv) as { x: number; y: number; ahead: number } | null;
+  // (On this side of the box, for the box goes on beyond its faces.)
+  return aim === undefined || its === null || its.ahead <= 0 || Math.hypot(its.x - x, its.y - y) > 3 ? null : (stand.at.map((v, c) => v + nearest(aim[c] - v)) as unknown as V3);
 }
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
   const web = WEBS.get(state);
@@ -123,7 +130,7 @@ for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY L
 const NEXT = path.join('node_modules', 'next', 'dist', 'bin', 'next'), sleep = (ms) => new Promise((go) => setTimeout(go, ms));
 const TOP = process.argv.includes('--top'); // (ride 3b's tree: the one cloth's switch opens the way to one galaxy as well, for the lane says that it goes on from it)
 // (With the one cloth in it `out-journey.ts` draws the whole map too, and is asked at another line.)
-const CLOTH = /fitted\(out, page\)/.test(fs.readFileSync(path.join(ROOT, LIB, 'cyclical/out-journey.ts'), 'utf8'));
+const CLOTH = !fs.readFileSync(path.join(ROOT, LIB, 'cyclical/out-journey.ts'), 'utf8').includes('  if (out === undefined || out.pose.k <= 0) return omegaDoor.render(');
 if (CLOTH) PROBES.splice(PROBES.findIndex(([file]) => file === 'cyclical/out-journey.ts'), 1, ['cyclical/out-journey.ts', '  const env = out === undefined ? page : fitted(out, page);\n  const { w, h } = env;\n', '  const env = out === undefined ? page : fitted(out, page);\n  const { w, h } = env;\n  if (out !== undefined) (globalThis as { __out?: object }).__out = { k: out.pose.k, to: out.to, goes: out.goes, waits: out.waits, far: farOf(out.chart.per, env.w, env.h), view: saysOf(state, out, env)?.view };\n']);
 if (TOP) PROBES.push(['cyclical/toward-words.ts', "new URLSearchParams(search).get('journey') === 'toward'", "['toward', 'cloth'].includes(new URLSearchParams(search).get('journey') ?? '')"]);
 const treeOf = () => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim() + '\n' + require('node:crypto').createHash('sha1').update(execFileSync('git', ['diff', 'HEAD', '--', 'app', 'public', 'package.json'], { cwd: ROOT, maxBuffer: 1e9 }) + JSON.stringify(PROBES)).digest('hex');
@@ -223,7 +230,7 @@ async function ride(part) {
     const MUTE = 20_000;
     const makes = async (now) => {
       const { map, web, out: o, under, toward, land, helpers } = now, left = [];
-      const owes = helpers.filter((it) => it.got > 0 && it.owed > 0 && it.quiet < MUTE || it.quiet < 700);
+      const owes = helpers.filter((it) => it.kind !== 'hush' && (it.got > 0 && it.owed > 0 && it.quiet < MUTE || it.quiet < 700)); // (`hush`: an order, never answered)
       if (part === 'in') {
         if (web === null || web.view === 'wait') return 'the web';
         if (web.going !== 0) left.push('the camera');
