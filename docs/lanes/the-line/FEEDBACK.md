@@ -30,3 +30,7 @@ The row stands in `docs/lanes/round-ground/TIMES.md`. Choosing the land works as
 **The cure:** two programs for the land. As long as nobody has dug, the one without DUGV and DUGF. Once somebody has, the one with them, and if it can be had only for the pieces a stroke reaches; all others go on with the light one. The near things' words may stay as they are: they cost nothing.
 **How you'll know it is right:** `node Temp/swift-ground/undug.cjs` on `claude/think-swift-ground` holds both side by side; the picture may not change by more than it does there, and a stroke must still be in the very next picture.
 **A rule for whoever joins:** nothing more may be handed on by a corner of the land without a line in the report. It is the dearest thing there is on this chip.
+
+## 13:40Z: decided: the dig's cure first, land-record right behind it
+f19615870 is slower on the small chip in every view, turning 18.3 ms, for every corner hands on the dig's numbers although nobody has dug. **First** the second program for the land without the dig's words, used until somebody digs (the entry above has it). **Beside it, in a subagent,** land-record joined and proved, so that it goes in the moment the cure is in; then ball-and-map, calm-meadow, great-shadow.
+Films, stills and measuring pages don't go to `main` any more, they stay on your branch.
