@@ -1,6 +1,18 @@
 # Feedback: the land's record
 Newest first. Read whenever you push.
 
+## 25 December, 11:30Z: step 5, timed on the small chip
+The land alone, 600 x 323, four looks a cell, old and new in turns; about 0.2 ms uncertain.
+| | from 120 m | from 4 km |
+|---|---|---|
+| one ink, two skins (today) | 4.0 | 3.0 |
+| kinds by four plain readings weighed, own skin; the parent as today | 5.3 | 4.4 |
+| kinds, both skins | 6.6 | 5.2 |
+| one plain reading by chance, both skins | 5.4 | 4.2 |
+
+**So: four plain readings weighed, and NEVER both skins. The way by chance is out** (it saves nothing and brings noise).
+But don't mix the parent's ink in either, as the second row has it: that is the blur this lane is there to end. Instead, while a finer square comes in, **each cell reads ONE of the two, its own or the parent's:** which, says a patch fixed to the ground (some four to eight cells wide) against how far the square has risen. By your shares the two agree in 96 to 99 of 100 places, so hardly anything is seen to change, piece by piece, and no cell is ever half of both. Expected cost: the second row or a little less. The skin's slopes may go on being mixed as today; only what LIES there is chosen.
+
 ## 25 December, 10:55Z: on steps 1 to 3 (d37ce323e), read, not run
 **Very good. Twelve joins measured, ten of them cured in half an hour (17 to 0.9, 12 to 3.6).** Your four departures, one by one:
 1. **Walls are not dealt: right, keep it.** A wall is like a shore: its place is a height, not a share. Say it so in `shares.ts`: water AND walls have no share. That sixteen children then aren't their parent's sum on 0.06 to 1 in 100 of the land is no fault of the law; go on counting it.
