@@ -7,10 +7,11 @@
  */
 export const CALM_RULE = `
 uniform float uCalm;
-/* How calm at a sample so wide (metres): not at all under 3 cm, wholly over 6. */
-float calmAt(float px) { return uCalm * smoothstep(0.03, 0.06, px); }
-/* What grows at a wetness, in MATTERS' order: 9 reed, 8 sedge, 5 grass, 6 straw. */
-int meadowKind(float wet) { return wet > 0.93 ? 9 : wet > 0.74 ? 8 : wet > 0.36 ? 5 : 6; }
+/* How calm at a sample so wide (metres): not at all under 3 cm, wholly over 6; and the country's and the map's squares (over 20 m) stay as they are, for there a single sample of straw is a field with straight sides. */
+float calmAt(float px) { return uCalm * smoothstep(0.03, 0.06, px) * (1.0 - smoothstep(8.0, 20.0, px)); }
+/* What grows at a wetness, in MATTERS' order: 9 reed, 8 sedge, 5 grass, 6 straw. sure: how far past its border straw or sedge must be: nothing as one stands there, SURE from above, so that what is only just dry or wet stays grass. */
+const float SURE = 0.04;
+int meadowKind(float wet, float sure) { return wet > 0.93 + sure ? 9 : wet > 0.74 + sure ? 8 : wet > 0.36 - sure ? 5 : 6; }
 /* A wave comes in from 4 samples wide and is whole at 8. */
 float waveIn(float wave, float px) { return clamp((wave / px - 4.0) * 0.25, 0.0, 1.0); }
 `;
@@ -22,14 +23,15 @@ int patchKind(int kind, int straw[9], int wet[9]) {
   return a > 60 ? 6 : b > 60 ? 8 : 5;
 }
 `;
-/** The meadow's inks: its own for grass (the map's), the others as one sees them as a whole; from above reeds are sedge, so that only two break the calm. */
-export const CALM_INK = 'vec3 calmInk(int on) { return on == 6 ? uGrown[1] : on == 7 ? uGrown[2] : on >= 8 ? uGrown[3] : uInk[0]; }';
+/** The meadow's inks from above: its own for grass (the map's), and two that are its nearest neighbours, so that one reads one floor with a dry side and a wet one: straw half way to what it is close by, sedge the grass's own ink, darker and
+ * bluer (close by it is nearly black brown, which from above looks like a burn). Reeds are sedge from there. */
+export const CALM_INK = 'vec3 calmInk(int on) { return on == 6 ? mix(uInk[0], uGrown[1], 0.5) : on == 7 ? mix(uInk[0], uGrown[2], 0.5) : on >= 8 ? uInk[0] * vec3(0.70, 0.85, 1.05) : uInk[0]; }';
 
 /** The valley's sums stay word for word in their file (a check holds them to it); what is calmed is put in here, each place found once. */
 const PLACES: readonly (readonly [string, string])[] = [
   ['int grows(Matter o, vec2 p, float fine) {\n  vec2 pj = p + (fine < 0.2 ? 0.26 *', 'int grows(Matter o, vec2 p, float fine) {\n  float calm = calmAt(fine), rough = 1.0 - calm; vec2 pj = p + (fine < 0.2 ? rough * 0.26 *'],
   ['e = 0.06 * noise(p / 6.1, SEED + 231) + 0.16 * noise(p / 15.0, SEED + 456); if (fine < 1.0) e += 0.06 * noise(p / 1.6, SEED + 232); if (fine < 0.25) e += 0.07 *', 'e = mix(1.0, waveIn(6.1, fine), calm) * 0.06 * noise(p / 6.1, SEED + 231) + 0.16 * noise(p / 15.0, SEED + 456); if (fine < 1.0) e += rough * 0.06 * noise(p / 1.6, SEED + 232); if (fine < 0.25) e += rough * 0.07 *'],
-  ['float wt = o.wet + e + 0.3 * r1;', 'float wt = o.wet + e + rough * 0.3 * r1; int kind = meadowKind(wt);'],
+  ['float wt = o.wet + e + 0.3 * r1;', 'float wt = o.wet + e + rough * 0.3 * r1; int kind = meadowKind(wt, 0.0);'],
   ['if (wt > 0.93) return REED; if (wt > 0.74) return SEDGE;', 'if (kind >= SEDGE) return kind;'],
   ['+ 0.26 * r2 < 0.2) return HEATH; return wt > 0.36 ? GRASS : DRY;', '+ rough * 0.26 * r2 < 0.2) return HEATH; return kind;'],
   ['s += k * 0.28 * noise(p / 5.0, SEED + 501);', 's += k * mix(0.28, 0.10, calmAt(px)) * noise(p / 5.0, SEED + 501);'],
