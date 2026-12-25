@@ -46,7 +46,8 @@ ARCHIVE (/web -> /archive) by another session on 2026-11-03: build on whatever h
 | Vimeo | none | player.js `getTextTracks()` (official) | `enableTextTrack(lang)` / `disableTextTrack()` |
 | PeerTube | `language.id` (already read, checked against the text) | `GET /api/v1/videos/{uuid}/captions` (public) | the embed's `subtitle=<lang>` / its player API, where the room plays it |
 | HLS / DASH files | none | the stream's own subtitle tracks (hls.js `subtitleTracks`, dash.js text tracks) | their APIs |
-| Dailymotion, Twitch, other embeds, media servers | as today | none: no key | none (media servers play in their own players, with their own menus) |
+| LUKE'S SERVER in a room | the file's audio stream | Jellyfin's own list, from its page | its playback manager, in its page (one bar in a room, below) |
+| Dailymotion, Twitch, other embeds, other media servers | as today | none: no key | none (media servers play in their own players, with their own menus) |
 | Burned in (any platform) | as today | words in the title/description: `subbed`, `eng sub(s)`, `english subtitles` -> en; `VOSTFR` -> fr; `legendado` -> pt; `subtitulado`, `sub español` -> es; `OmU`, `Untertitel` -> de; `sub ita` -> it; `napisy` -> pl | none |
 
 Rows only show what is cheap to know: a list already in hand (the Archive series read, PeerTube captions
@@ -62,6 +63,20 @@ A player whose subtitles the room can't switch (VidSrc, PeerTube, the Archive's 
 isn't driven or can't list them) keeps its own bar, and ours says `SUBS: IN THE PLAYER` where the SUBS key would be: it
 doesn't promise there are any. A title saying they are burned into the picture still says `IN PICTURE`. YouTube, Vimeo,
 Archive files, streams and Twitch never say it. Proof: `scripts/drive-room-subs.cjs`.
+
+**LUKE'S SERVER (Jellyfin).** Once its page script lists the film's subtitles, our SUBS key has them (two in one
+language told apart: SDH, FORCED, PICTURE), and once the film plays Jellyfin's bottom bar is hidden; `[ SERVER BAR ]`
+beside SUBS brings it back (audio language and quality are there), for this tab. Each viewer's own: the pick goes to this
+browser's player only, never to the server, where viewers may share one guest account. The start is the same rule, run
+by the room itself (so also with the two-bar foot's `...` list shut), with the server's own audio language. It never
+starts picture subtitles (the server may redraw the whole video for them), and leaves on what the server put on itself
+when that is the film's forced lines. A series pick also carries across one show's episodes. A bridge without the script,
+or a Jellyfin whose player it can't find, changes nothing: the server's bar stays and ours says `SUBS: IN THE PLAYER`.
+
+The script is `scripts/host/jellyfin-subs.js`, served by the bridge as `/debaser/subs.js` (a copy beside
+`G:\MEDIA-HOST\debaser-bridge\bridge.cjs`, written again when it changes; `remote.off` switches it off too). It finds
+Jellyfin's playback manager in the page's built code: after a Jellyfin update run `scripts/drive-jellyfin-subs.cjs` with
+the new image. Also proved by `scripts/check-jellyfin-subs.cjs`.
 
 ## Server side
 
