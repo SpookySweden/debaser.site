@@ -53,7 +53,7 @@ const PLANTS = {
   holes: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'const keeps = 256 - (second >>> 24);', 'const keeps = veil === 0 ? 256 : 0;'],
   stale: [LIVE, 'return c === undefined ? 1 : Math.min(1, by(c.off) / by(shot.off));', 'return 1;'],
   undimmed: [LIVE, '  for (const d of held.dusty) {', '  for (const d of [] as Dusty[]) {'],
-  frame: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'full: how.full === true });\n  const flat = tiles[0].plane === 0;', 'full: how.full === true, Dx: 0, Dy: 0, Dz: 0 });\n  const flat = tiles[0].plane === 0;'],
+  frame: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', 'fly(c, ex, ey, ez, how.full === true);\n  const flat = tiles[0].plane === 0;', 'fly(c, c.x, c.y, c.z, how.full === true);\n  const flat = tiles[0].plane === 0;'],
 };
 if (plant !== null) {
   const [file, from, to] = PLANTS[plant];

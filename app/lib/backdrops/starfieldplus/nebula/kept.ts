@@ -486,15 +486,29 @@ function nearAt(t: Tile, u: number, v: number): number {
 }
 /** The place of a cell in the kept picture, as `placed` leaves it: which tile (-1: none), and how far across and up it, in dots. */
 let putK = -1;
-let putX = 0;
-let putY = 0;
+/**
+ * NO LOOSE NUMBERS. Every fraction handed from one of these to another, or kept in a name of the file, was a small object of its own: a gigabyte of them in the seventeen seconds of one way out of a cloud, and clearing them away held up single pictures by 10 to 40 ms
+ * (the engine's own count, 2026-12-25). So they lie in these: `PUT`: how far across and up it is, in dots; `AT`: the cell asked for, from the middle of the screen; `WAY`: the way looked; `LINE`: where a run begins in its tile, and how far it goes a cell.
+ */
+const PUT = new Float64Array(2);
+const AT = new Float64Array(2);
+const WAY = new Float64Array(3);
+const LINE = new Float64Array(4);
 /** Gas you are now nearer to than this share of what it was off is gone by; and how unlike (a share) a line's place and the gas's own may be for them to meet. */
 const PASSED = 0.3;
 const MISSES = 0.3;
 /** The same two for a picture from outside, in the cloud's own size. */
 const BY = 0.08;
 const ASIDE = 0.6;
-const flight = { Dx: 0, Dy: 0, Dz: 0, focal: 0, full: false };
+const flight = { Dx: 0.5, Dy: 0.5, Dz: 0.5, focal: 0.5, full: false };
+/** From where the picture was looked at (ex, ey, ez) to the eye. */
+function fly(c: From, ex: number, ey: number, ez: number, full: boolean): void {
+  flight.Dx = c.x - ex;
+  flight.Dy = c.y - ey;
+  flight.Dz = c.z - ez;
+  flight.focal = c.focal;
+  flight.full = full;
+}
 /**
  * A PICTURE IS BENT NO FARTHER THAN IT STAYS WHOLE. Laid as seen from too far off the place it was looked at from, its near folds run over its far ones, and what lay behind them it never saw: it ran like wax, and tore in straight-edged holes (live from 2026-12-24
  * till 25; SHIPPER). So past `from` it goes along less and less, and never past `to`: whole, and a little old, till a new one has come, however late that is. `aside`: of a cloud from outside, how far round it (radians); its place and its size on the
@@ -514,12 +528,15 @@ function depthOf(tiles: readonly Tile[]): number {
   }
   return mine;
 }
-const bentFor = { c: null as From | null, tiles: null as readonly Tile[] | null, x: NaN, y: NaN, z: NaN, fx: NaN, fy: NaN, fz: NaN, rx: NaN, ry: NaN, ux: NaN, uy: NaN, focal: NaN, ex: NaN, ey: NaN, ez: NaN, as: null as From | null };
+type Bent = { c: From | null; x: number; y: number; z: number; fx: number; fy: number; fz: number; rx: number; ry: number; ux: number; uy: number; focal: number; ex: number; ey: number; ez: number; as: From | null };
+/** (One for each picture: the suns behind two of them ask now the one and now the other, some five hundred times a picture.) */
+const bents = new WeakMap<readonly Tile[], Bent>();
 /** Where a picture looked at from (ex, ey, ez) is laid as seen from, for one who is at `c`: there, as long as it can be bent so far. (Kept for the rows of one picture. `c` is one object filled anew each picture, so its tilt and its focal length are asked for too.) */
 function asFrom(c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number): From {
-  const last = bentFor;
-  if (last.as !== null && last.c === c && last.tiles === tiles && last.x === c.x && last.y === c.y && last.z === c.z && last.fx === c.fx && last.fy === c.fy && last.fz === c.fz && last.rx === c.rx && last.ry === c.ry && last.ux === c.ux && last.uy === c.uy && last.focal === c.focal && last.ex === ex && last.ey === ey && last.ez === ez) return last.as;
-  Object.assign(last, { c, tiles, x: c.x, y: c.y, z: c.z, fx: c.fx, fy: c.fy, fz: c.fz, rx: c.rx, ry: c.ry, ux: c.ux, uy: c.uy, focal: c.focal, ex, ey, ez, as: bentAs(c, tiles, ex, ey, ez) });
+  let last = bents.get(tiles);
+  if (last === undefined) bents.set(tiles, (last = { c: null, x: NaN, y: NaN, z: NaN, fx: NaN, fy: NaN, fz: NaN, rx: NaN, ry: NaN, ux: NaN, uy: NaN, focal: NaN, ex: NaN, ey: NaN, ez: NaN, as: null }));
+  if (last.as !== null && last.c === c && last.x === c.x && last.y === c.y && last.z === c.z && last.fx === c.fx && last.fy === c.fy && last.fz === c.fz && last.rx === c.rx && last.ry === c.ry && last.ux === c.ux && last.uy === c.uy && last.focal === c.focal && last.ex === ex && last.ey === ey && last.ez === ez) return last.as;
+  Object.assign(last, { c, x: c.x, y: c.y, z: c.z, fx: c.fx, fy: c.fy, fz: c.fz, rx: c.rx, ry: c.ry, ux: c.ux, uy: c.uy, focal: c.focal, ex, ey, ez, as: bentAs(c, tiles, ex, ey, ez) });
   return last.as as unknown as From;
 }
 function bentAs(at: From, tiles: readonly Tile[], ex: number, ey: number, ez: number): From {
@@ -690,18 +707,24 @@ function steady(c: From, tiles: readonly Tile[], ex: number, ey: number, ez: num
   return mine.own;
 }
 /** The way itself, as it was seen from where the picture round you was looked at. */
-function asSeen(tiles: readonly Tile[], dx: number, dy: number, dz: number): void {
+function asSeen(tiles: readonly Tile[]): void {
+  const dx = WAY[0];
+  const dy = WAY[1];
+  const dz = WAY[2];
   putK = tileAt(tiles, dx, dy, dz);
   const t = tiles[putK];
   const on = dx * t.nx + dy * t.ny + dz * t.nz;
-  putX = (((dx * t.rx + dy * t.ry + dz * t.rz) / on - t.left) / t.wide) * t.w;
-  putY = (((dx * t.ux + dy * t.uy + dz * t.uz) / on - t.low) / t.high) * t.h;
+  PUT[0] = (((dx * t.rx + dy * t.ry + dz * t.rz) / on - t.left) / t.wide) * t.w;
+  PUT[1] = (((dx * t.ux + dy * t.uy + dz * t.uz) / on - t.low) / t.high) * t.h;
 }
 /**
  * The same for one who stands in the cloud: there is gas whichever way you look, so every way has an answer, and two ways side by side have two that lie side by side. (Three steps, each a smooth one: where
  * the way meets a ball as large as the gas was off that way. With a rule for what is near and another for what is gone by, the picture cracked along the line between them as it grew old.)
  */
-function placedWithin(tiles: readonly Tile[], dx: number, dy: number, dz: number): void {
+function placedWithin(tiles: readonly Tile[]): void {
+  const dx = WAY[0];
+  const dy = WAY[1];
+  const dz = WAY[2];
   const { Dx, Dy, Dz } = flight;
   const by = 1 / Math.sqrt(dx * dx + dy * dy + dz * dz);
   const [ux, uy, uz] = [dx * by, dy * by, dz * by];
@@ -717,8 +740,8 @@ function placedWithin(tiles: readonly Tile[], dx: number, dy: number, dz: number
     const near = turn < 3 ? nearAt(t, u, v) : 0;
     if (near <= 0) {
       putK = k;
-      putX = u;
-      putY = v;
+      PUT[0] = u;
+      PUT[1] = v;
       return;
     }
     const far = Math.sqrt(x * x + y * y + z * z) / (ahead * near);
@@ -728,7 +751,10 @@ function placedWithin(tiles: readonly Tile[], dx: number, dy: number, dz: number
     z = Dz + uz * s;
   }
 }
-function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
+/** (For the cell in `AT`.) */
+function placed(c: From, tiles: readonly Tile[]): void {
+  const a = AT[0];
+  const b = AT[1];
   const { Dx, Dy, Dz, focal } = flight;
   const dx = c.fx * focal + c.rx * a + c.ux * b;
   const dy = c.fy * focal + c.ry * a + c.uy * b;
@@ -738,7 +764,10 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
   let z = dz;
   putK = -1;
   const flat = tiles[0].plane === 0;
-  if (flat && flight.full) return placedWithin(tiles, dx, dy, dz);
+  WAY[0] = dx;
+  WAY[1] = dy;
+  WAY[2] = dz;
+  if (flat && flight.full) return placedWithin(tiles);
   // (Hardly moved since: every way is a good one.)
   const still = Dx * Dx + Dy * Dy + Dz * Dz;
   if (!flat) {
@@ -769,7 +798,7 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
         if (flat ? left * near < PASSED : left < BY) {
           // (You have gone by this gas. In the sky round you, what was behind it is not known: the way itself, as it was seen; of a picture from outside, nothing.)
           if (!flat) return;
-          return asSeen(tiles, dx, dy, dz);
+          return asSeen(tiles);
         }
         const s = left / along;
         x = Dx + dx * s;
@@ -781,8 +810,8 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
     // Is there gas THERE? This line comes by at `ahead`, the gas seen that way was 1 / `near` off: unlike, and the line misses the cloud.
     if (near > 0 && still * near * near > 0.02 && Math.abs(ahead - 1 / near) > (flat ? MISSES / near : ASIDE) && !flight.full) return;
     putK = k;
-    putX = u;
-    putY = v;
+    PUT[0] = u;
+    PUT[1] = v;
     return;
   }
 }
@@ -791,11 +820,14 @@ export function hiddenAt(w: number, h: number, at: From, kept: readonly Tile[], 
   if (kept.length === 0) return 0;
   const c = asFrom(at, kept, ex, ey, ez);
   const tiles = steady(c, kept, ex, ey, ez);
-  Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal, full });
-  placed(c, tiles, sx - w / 2, h / 2 - sy);
+  fly(c, ex, ey, ez, full);
+  AT[0] = sx - w / 2;
+  AT[1] = h / 2 - sy;
+  placed(c, tiles);
   if (putK < 0) return 0;
   const t = tiles[putK];
-  const [i, j] = [Math.floor(putX), Math.floor(putY)];
+  const i = Math.floor(PUT[0]);
+  const j = Math.floor(PUT[1]);
   // (On a tile of those round you a hair past its edge is its edge.)
   if (t.plane > 0 && (i < 0 || j < 0 || i >= t.w || j >= t.h)) return 0;
   return (t.over[Math.max(0, Math.min(t.h - 1, j)) * t.w + Math.max(0, Math.min(t.w - 1, i))] >>> 24) / 255;
@@ -818,7 +850,7 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
   if (most <= least || kept.length === 0) return 0;
   const c = asFrom(at, kept, ex, ey, ez);
   const tiles = steady(c, kept, ex, ey, ez);
-  Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal, full: how.full === true });
+  fly(c, ex, ey, ez, how.full === true);
   const flat = tiles[0].plane === 0;
   const { ground, big } = how;
   const scattered = how.scattered === true;
@@ -864,22 +896,26 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
   }
   const net = (into: number, y: number): void => {
     for (let n = n0; n <= n1; n += 1) {
-      placed(c, tiles, n * RUN + 0.5 - w / 2, h / 2 - y - 0.5);
+      AT[0] = n * RUN + 0.5 - w / 2;
+      AT[1] = h / 2 - y - 0.5;
+      placed(c, tiles);
       netK[into + n] = putK;
-      netX[into + n] = putX;
-      netY[into + n] = putY;
+      netX[into + n] = PUT[0];
+      netY[into + n] = PUT[1];
     }
   };
   let band = -1;
   let looked = 0;
-  const run = (t: Tile, i0: number, i1: number, x0: number, y0: number, px: number, py: number, j: number): void => {
+  const run = (t: Tile, i0: number, i1: number, j: number): void => {
+    const px = LINE[2];
+    const py = LINE[3];
     const { under, over, w: tw, h: th } = t;
     const row = j * w;
     const tones = ((j >> big) & 3) << 2;
     const veils = (((j >> big) + 2) & 3) << 2;
     const noise = ((j >> big) & (SPREAD - 1)) * SPREAD;
-    let x = (x0 * FINE) | 0;
-    let y = (y0 * FINE) | 0;
+    let x = (LINE[0] * FINE) | 0;
+    let y = (LINE[1] * FINE) | 0;
     const dx = (px * FINE) | 0;
     const dy = (py * FINE) | 0;
     // (Its dots wider than the cells: each cell reads a little aside of its place, so they run into each other; and two cells side by side share one look.)
@@ -980,31 +1016,43 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
         const x1 = netX[n + 1] + (netX[o + 1] - netX[n + 1]) * down;
         const y1 = netY[n + 1] + (netY[o + 1] - netY[n + 1]) * down;
         looked += stop - start;
-        run(tiles[k], start, stop, x0, y0, (x1 - x0) / RUN, (y1 - y0) / RUN, j);
+        LINE[0] = x0;
+        LINE[1] = y0;
+        LINE[2] = (x1 - x0) / RUN;
+        LINE[3] = (y1 - y0) / RUN;
+        run(tiles[k], start, stop, j);
         continue;
       }
       // (Over the seam between two tiles: worked out where it is, the run cut in halves till each half is in one.)
       let i = start;
-      placed(c, tiles, i + 0.5 - w / 2, b);
+      AT[0] = i + 0.5 - w / 2;
+      AT[1] = b;
+      placed(c, tiles);
       let k0 = putK;
-      let x0 = putX;
-      let y0 = putY;
+      let x0 = PUT[0];
+      let y0 = PUT[1];
       while (i < stop) {
         let long = stop - i;
-        placed(c, tiles, i + long + 0.5 - w / 2, b);
+        AT[0] = i + long + 0.5 - w / 2;
+        placed(c, tiles);
         while (long > 1 && putK !== k0) {
           long >>= 1;
-          placed(c, tiles, i + long + 0.5 - w / 2, b);
+          AT[0] = i + long + 0.5 - w / 2;
+          placed(c, tiles);
         }
         if (k0 >= 0) {
           looked += long;
           const same = putK === k0;
-          run(tiles[k0], i, i + long, x0, y0, same ? (putX - x0) / long : 0, same ? (putY - y0) / long : 0, j);
+          LINE[0] = x0;
+          LINE[1] = y0;
+          LINE[2] = same ? (PUT[0] - x0) / long : 0;
+          LINE[3] = same ? (PUT[1] - y0) / long : 0;
+          run(tiles[k0], i, i + long, j);
         }
         i += long;
         k0 = putK;
-        x0 = putX;
-        y0 = putY;
+        x0 = PUT[0];
+        y0 = PUT[1];
       }
     }
   }
