@@ -10,8 +10,9 @@ const was = "stand('middle', { ...small, w: 600, h: 323 }), V = T.K.at('starfiel
 if (t.split(was).length !== 2) throw new Error('claim 9 has moved');
 if (how === 'fixed') t = t.replace(was, () => was.replace('h: 323 }', 'h: 323, fixed: true }'));
 fs.writeFileSync(file, t);
+const mine = how === 'probe' ? [require('node:path').join(__dirname, 'probe9.cjs'), what] : null;
 const burners = Array.from({ length: +spin }, () => spawn(process.execPath, ['-e', 'for(;;){Math.sqrt(Math.random())}'], { stdio: 'ignore' }));
-const once = () => new Promise((done) => { const from = Date.now(), p = spawn(process.execPath, [file, '--claim', '9', ...(what === 'plant' ? ['--plant'] : [])]); let said = ''; p.stdout.on('data', (d) => (said += d)); p.stderr.on('data', (d) => (said += d)); p.on('close', (code) => done({ code, said: said.trim().split('\n').pop().slice(0, 160), s: Math.round((Date.now() - from) / 1000) })); });
+const once = () => new Promise((done) => { const from = Date.now(), p = spawn(process.execPath, mine ?? [file, '--claim', '9', ...(what === 'plant' ? ['--plant'] : [])]); let said = ''; p.stdout.on('data', (d) => { said += d; if (mine !== null) process.stdout.write(d); }); p.stderr.on('data', (d) => (said += d)); p.on('close', (code) => done({ code, said: said.trim().split('\n').pop().slice(0, 160), s: Math.round((Date.now() - from) / 1000) })); });
 (async () => {
   const all = []; let left = +runs;
   await Promise.all(Array.from({ length: +atOnce }, async () => { while (left > 0) { left -= 1; const r = await once(); all.push(r); console.log(`RUN ${how} ${what} ${r.code === 0 ? 'green' : 'RED'} ${r.s} s: ${r.said}`); } }));
