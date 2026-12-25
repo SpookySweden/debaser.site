@@ -103,7 +103,7 @@ const BACK_IN = 0.08;
 /** INTO A CLOUD LIT BY A DEAD SUN AND OUT OF IT IT GOES BY WHERE YOU ARE, and not by the clock: each turn of the wheel hands over its share of the dots, from the star's own sky to the one before it (all of it so many sizes from the star), and from that to the cloud's own picture from outside (`EDGE`: of its sizes from its middle; or `ROUND_STAR`, from your star, whichever leaves you more of it: a star may stand near the edge). By the clock each was another sky within one turn, and the glow another patch (the coordinator, 2026-12-25). */
 const STAR_LEFT = 0.2;
 const EDGE = { from: 0.82, to: 1.16 };
-const ROUND_STAR = { from: 0.15, to: 0.5 };
+const ROUND_STAR = { from: 0.2, to: 0.5 };
 /** ...and at rest between the two it goes on to the second in so many seconds. */
 const CREEPS = 13;
 /** The most dots across a tile. */
