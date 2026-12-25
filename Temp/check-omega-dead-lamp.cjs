@@ -111,7 +111,7 @@ if (process.argv.includes('--plants')) {
   }
   if (wants('STRIPES')) {
     // (A coarse picture's dots are some five cells wide: turned in runs side by side they were level bars, and in small steps rounded one way the gas went grey: NEBULA LOOK, 2026-12-25.)
-    const KP = L.of('starfieldplus/nebula/kept.ts'), [w, h] = [40, 40], ink = ([r, g, b]) => (0xff << 24) | (b << 16) | (g << 8) | r, [A, B] = [[200, 60, 80], [60, 40, 50]], tile = (c) => ({ w, h, under: new Int32Array(w * h).fill(ink(c)), over: new Int32Array(w * h).fill(ink(c)) }), a = tile(A), b = tile(B), said = []; let [at, good] = [0, true];
+    const KP = L.of('starfieldplus/nebula/kept.ts'), [w, h] = [40, 40], ink = ([r, g, b]) => (0xff << 24) | (b << 16) | (g << 8) | r, [A, B] = [[60, 20, 30], [20, 12, 10]], tile = (c) => ({ w, h, under: new Int32Array(w * h).fill(ink(c)), over: new Int32Array(w * h).fill(ink(c)) }), a = tile(A), b = tile(B), said = []; let [at, good] = [0, true];
     for (const to of [0.19, 0.45, 0.7]) { KP.turnSlowly(a, b, 8, at, to, 0); at = to; const v = Array.from(a.over, (c) => c & 255), mean = [0, 8, 16].map((q) => a.over.reduce((z, c) => z + ((c >>> q) & 255), 0) / (w * h)), off = Math.max(...mean.map((m, k) => Math.abs(m - (A[k] + (B[k] - A[k]) * to)))); let [side, down] = [0, 0];
       for (let y = 0; y < h - 1; y += 1) for (let x = 0; x < w - 1; x += 1) { side += Math.abs(v[y * w + x + 1] - v[y * w + x]); down += Math.abs(v[(y + 1) * w + x] - v[y * w + x]); }
       const like = down > 0 ? side / down : 0; good &&= off < 1.5 && like > 0.7 && like < 1.4; said.push(`at ${to}: ${off.toFixed(2)} from its colour, ${like.toFixed(2)} times as unlike sideways as downward`); }
