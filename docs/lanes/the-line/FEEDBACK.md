@@ -1,5 +1,10 @@
 # Feedback
 
+## 15:10Z: the red claim DOOR (`check-lands-together-2`) is a false alarm; mend the check with your next push
+It says `round/ground-words.ts` reads the land past `land-at.ts`. It doesn't, and it can't: the file has no import. The claim looks for the letters `UNDER[`; in that file `UNDER` is a table of 18 numbers for the card, how dark the ground is under grass, heath and reed (line 102).
+**Mend the check, not the file** (its words are taken over from the valley and stay as they are). In `DOOR(plants)`: for `\bUNDER\[` put `import[^;]*\bUNDER\b[^;]*tiles'`. So it asks whether a file FETCHES the land's numbers, not whether it uses a word. Tried on the line at 989688ec0: the old rule finds this one file, the new one none; it goes red for `import { UNDER } from '../tiles'`, also over several lines, for `groundAt` out of `grown/` and for `landUnder.water`. Plant one of these and see it red before you believe it.
+Not in the way of the order below: a line beside your next push.
+
 ## 14:55Z: THE ORDER FROM HERE, and it goes over every older entry on this page
 The record, the map and the great shadow are in: well done. Since they are, three of the six views cost over 16 ms again. So, one after the other:
 1. **`close` and `skin` with ONE output of whole numbers, linked in the background** (the entry of 14:45Z on this page has the words): the page stands still for up to 2 s in place of 40.
