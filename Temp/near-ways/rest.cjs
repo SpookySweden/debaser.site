@@ -1,6 +1,6 @@
 /** The bar's sum with less of a rented computer's noise: today and new in short runs in turns, the quick third of each. node Temp/near-ways/rest.cjs <case> <zoom> [runs, 24]: run two trees' at the same moment to hold them against each other. (WORLDS=1) */
 const { stand } = require('./kit.cjs');
-const [which, zoom, runs = '24'] = process.argv.slice(2), T = stand(which, { w: 600, h: 323 }), { g, who, N } = T, took = { today: [], new: [] }, s = (T.atSun(who.sun), g.systems[who.sun]);
+const [which, zoom, runs = '24'] = process.argv.slice(2), T = stand(which, { told: false, w: 600, h: 323 }), { g, who, N } = T, took = { today: [], new: [] }, s = (T.atSun(who.sun), g.systems[who.sun]);
 Object.assign(g.visit, { yaw: Math.atan2(-s.x, -s.z), pitch: -0.05, zoom: Number(zoom), shown: Number(zoom) }); T.go(110, 2);
 for (let r = 0; r < Number(runs); r += 1) { const kind = r % 2 ? 'new' : 'today'; N.on = kind === 'new'; for (let k = 0; k < Number(process.env.LONG || 24); k += 1) { T.pixels.fill(0); T.D.omegaEngine.step(T.state, T.values, T.env); const t = process.hrtime.bigint(); T.D.omegaEngine.render(T.state, T.values, T.pixels, T.K.palette, T.env); if (k > Number(process.env.LONG || 24) / 2) took[kind].push(Number(process.hrtime.bigint() - t) / 1e6); } }
 const quick = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length / 3)];

@@ -1,6 +1,6 @@
 /** What each part of the near ways adds to a picture at rest and in a roll: all on, one off, today, in turns in one process; the quick fifth of each (a rented computer's noise only adds). node Temp/near-ways/parts.cjs <case> [rounds, 60] (WORLDS=1) */
 const { stand } = require('./kit.cjs');
-const [which, rounds = '60'] = process.argv.slice(2), T = stand(which, { w: 600, h: 323 }), { g, who, N } = T, KINDS = ['all', 'today', 'dust', 'band', 'pass', 'light'];
+const [which, rounds = '60'] = process.argv.slice(2), T = stand(which, { told: false, w: 600, h: 323 }), { g, who, N } = T, KINDS = ['all', 'today', 'dust', 'band', 'pass', 'light'];
 const quick = (l) => [...l].sort((a, b) => a - b)[Math.floor(l.length * 0.2)].toFixed(1);
 const place = (name, move) => {
   const took = Object.fromEntries(KINDS.map((k) => [k, []]));

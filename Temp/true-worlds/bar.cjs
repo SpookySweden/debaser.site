@@ -3,7 +3,7 @@
 const { stand } = require('../near-ways/kit.cjs'); const [which, win = '600x323', rounds = '10'] = process.argv.slice(2), [w, h] = win.split('x').map(Number);
 const at = (l, q) => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * q))];
 const plant = process.env.PLANT === undefined ? null : JSON.parse(process.env.PLANT);
-const T = stand(which, { w, h, worlds: true, plant }), { g, who, W } = T; const all = [0, 0];
+const T = stand(which, { told: false, w, h, worlds: true, plant }), { g, who, W } = T; const all = [0, 0];
 const picture = () => { T.pixels.fill(0); T.D.omegaEngine.step(T.state, T.values, T.env); const t = process.hrtime.bigint(); T.D.omegaEngine.render(T.state, T.values, T.pixels, T.K.palette, T.env); return Number(process.hrtime.bigint() - t) / 1e6; };
 const place = (name) => {
   const took = [[], []];

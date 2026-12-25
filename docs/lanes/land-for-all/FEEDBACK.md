@@ -1,6 +1,52 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 21:32Z: WHAT ONE WORLD COSTS NOW (b83facaa7), measured on GitHub's computers; and a store of lands in place of 144 a day
+| universe | cores, helpers | choosing | making and packing | in all | processor time | most memory over before | files |
+|---|---|---|---|---|---|---|---|
+| 525, 60 min, desert | 4, 4 | 3.3 min | 6.4 | **9.7** | 15.5 min | 5.4 GB | 10.7 MB, first 2.93 |
+| 526, 60 min, green | held to 2, 2 | 6.4 | 8.2 | **14.7** | 13.7 | 3.2 GB | 11.3 MB, first 1.60 |
+| 3100, 10 min, lean, desert | 4, 4 | 5.2 | 10.3 | **15.4** | 24.1 | 4.9 GB | 6.4 MB, first 2.93 |
+
+One run each, on computers that aren't all alike. No browser and no graphics card anywhere. **HOURS.md says 2 to 2.5 and 3.6 to 4.6 minutes: that was before the kinds were dealt; please put it right.** An hour's day is some 6 hours of processor time in all; a day of the short ones 40 to 60, where you had 17 hours of a computer.
+**So 144 made anew each day is too dear. Look at a STORE instead:** you wrote that 504, 507 and 509 would all have had the same world, because land hangs on the body's own number. Then a land made once can serve every universe in which that body turns up with a good sun, and only its small file is new (galaxy, system, from, until). To find out, in this order:
+1. Is the land truly the same to the last number, climate and all, when galaxy, sun and age differ? If the sun's warmth moves it: for how many bodies does it stay the same?
+2. Over a week of short universes (1,008): how many different bodies would be needed if each universe took the best one in the store? If it's some 150 to 300, they are made once, over a few days, and after that a day costs the choosing alone; and choosing gets cheap, for it only asks which stored body is there and has its sun.
+3. The files then lie by land and not by universe (`<at>/lands/<name>/`), and the small file names them. Today's form stays as it is until 1 and 2 are answered.
+The rule "no land twice within a day" stays; from one day to the next a land may come back, under another sun.
+
+## 25 December, 21:22Z: run on GitHub's computers from b83facaa7: FITS holds with its fault; OFF IS RED, by its list
+- **FITS: green, and red with its fault.** No file, one of another hour, length, form or galaxy, a missing entry, another body, a file cut short or changed: refused, nothing kept, no thread, no word, today's ground.
+- **OFF: red.** Nothing asked for, no hand, no thread of the land's; but its code holds two files more than the claim lists: `fly-the-land-send.ts` and `land-for-all-send.ts`, the small ones that send for the rest. They came in after the claim was written. **Settle it before anything is READY:** if they may be there with the switch off, name them in the claim with a bound for their size; if not, let them come only behind the switch. Don't loosen the claim to "whatever begins with land".
+Run your whole check once more after each join of the line; this one came in with it unseen.
+
+## 25 December, 21:12Z: the journey ends at your world, so one claim more: NO LEAP
+The key's way had two leaps (the state changed in one picture; the camera set over the landing), and they are the last ones between the web and the grass. Yours has neither, as far as your film shows. Hold it by number:
+- **NO LEAP:** from the galaxy to the bank, picture by picture: the way the eye looks, what lies under it and the sky behind the ball turn by no more than one's own hand and the world's turning give, and never by over 2 degrees in a sixtieth of a second; the galaxy, the system and the body stay the same. Fault to plant: the camera set over the landing, as `overLanding` in `fly-the-land-on.ts` does it.
+- **The film without the cut at 5.4 s** (point 6 of 20:25Z) is now asked by two: the galaxy, its system, its world, in one flight.
+- Seen besides: from 8 to 9 s the ball grows by the wheel's notches, fast, then still, then fast. If the page glides between two notches, let the film turn the wheel as evenly as a hand does.
+
+## 25 December, 21:02Z: the ruled edge: your cause goes further than mine; both cures belong together. And three words on 302731021
+**The edge.** HOURS.md has it right: the share of needle glides over 3 km (0.38 to 0.95), and `cover`'s bit 128 turns at one half, so the dark begins at once. My entry of 20:25Z named only why the share runs along a slope's foot at all (the zone's yes or no). So:
+1. **The bit follows the share: as many samples needle as the share says,** by a dice of the PLACE, in patches of some 250 m and 1 km (never sample by sample: that would be freckles), so the border is a belt some kilometres broad in which stands of dark wood lie among light. The same dice at every level, or the belt changes as one falls. Do it yourselves in `record-made.ts` (138, 314, 368) and tell the keeper; the hours need it first.
+2. **And one law of warmth in place of the zone** (line 285, `record-above.ts:160`), as told there: that moves the belt off the slope's foot. If it costs more than an hour, 1 alone will do for the film.
+**The bank that comes up at once in 520** goes to the line's keeper. **Tops of 34 to 37 km** (512, 516, 523): the soft ceiling is due with the day of the bones; seen from space alone it holds nothing up.
+**The day by kinds is just what was asked:** seven seas, nine deserts, eight green, a landing refused for too much wood. Thank you for telling that 502 falls out by it.
+**What the coordinator needs is being measured from here** (time, the most memory, 4 cores and 2; and FITS once more on 302731021): nothing for you to do there.
+
+## 25 December, 20:25Z: the film and the evening (994a8d74b), seen picture by picture: IT STANDS. What is left before the owner sees it
+From the web to a river with a gorge, on a body that is there by itself. The valley at 17 s and the bank at the end are the best land there has been. The evening at 160 m and 4 km is now what it ought to be: gold on the slope, pink rock, the hill's shade climbing; keep it as it is.
+**To be mended, in this order:**
+1. **The ruled edge of the woods, from 11 to 14 s, right in the middle of the picture. The cause:** `grown/record-made.ts:285` (and the same thought in `record-above.ts:160`): `needle = who === 'NEEDLE' ? 1 : who === 'BROAD' ? 0 : 1 - smooth(6, 8, heat)`. `who` is the climate's zone of a coarse sample: a yes or no, so its border stands in the land as if cut with scissors. **Needle or broad goes by the place's own warmth everywhere,** as the third case has it already: evenly over some four degrees about the warmth at which the zones part today, the border torn by the waves the record has for meadow and dry grass, needle wood climbing higher on the shady side. The two zones then give the same answer where they meet. One law in both files; the hours are made anew after it.
+2. **The sky at dusk: one flat wine-red from 4 to -4,** with no place where the sun went down. The site has an evening that goes from orange over the horizon to blue overhead (`starfieldplus/sunair.ts`, which `light-now.ts` asks already, and the stars after it). It belongs over this land as well. If only the bench draws without it, prove it by one row ON THE PAGE: the same bank with the sun at 8, 4, 0, -4, -8, -12, looking toward the sunset and once away from it.
+3. **In the hill's shade the grass loses all shape** (the bank from 4 degrees on). The light there comes from the sky, and most of it from the side where it glows: give the sky's light a way it comes from (the glow's place on the horizon, some 25 degrees up), a third of it, so blades, stones and trunks have a lighter and a darker face. None of it where the sky is even, at noon and at night.
+4. **Moons and a galaxy's heart in the water,** where they stand in the sky: the night gives their light already (`nightLights`); the river's mirror asks the same list.
+5. **The ball:** it is the same place, turned on; the coasts under the dots are the map's, and it goes over in patches in a second and a half. Not a jump. **But today's clouds go out with the old ball at 6 s and come back at 12 s, as if they had never been away.** Until clouds from space are in: let them fade as the ball grows, not with the patches.
+6. **The film is cut at 5.4 s, from the galaxy straight to the ball,** for the pictures in which the programs are translated aren't kept. For the owner no cut: the flight from the galaxy to the system and to the ball as the page has it. (If the page itself jumps there, say so: that is another lane's.)
+7. In `mark-sheet.png` the way still to go reads 150,000, 230,000, 380,000, 560,000 light years: does it grow while one nears? And the word covers what it points at in the first.
+**For the owner, all of it on the page:** twenty seconds by day without a cut, and three stills from the same bank: day, evening, night. After 1, 2, 3 and 6. The mark on the web in one still beside them, for that is his to say as well.
+**Tell in your REPORT.md, which I don't find on the branch yet:** how many of the 24 dealt universes are MADE and not only chosen (d); what the mark shows and says (e); how one hour's memory stands after ten falls.
+
 ## 25 December, 19:38Z: the first three hours and the short one (f5c61a150), looked at in full size
 **The banks: YES, all four, and the page's own (501).** Nobody put them there, and each is another place with a light of its own: red reeds and orange bushes over dark water in 501, pebbles seen through the river in 502, the wide bend with its yellow bushes in 503. Keep them as they are. HOURS.md is a model of a report.
 **What isn't right, the worst first:**
@@ -37,3 +83,9 @@ The page's own choice CYCLE (a universe that lives 10 minutes instead of an hour
 ## 25 December, 16:59Z: how to know a landing with MOUNTAINS, for step 1's choosing
 Land high over the eye is not a range: a ramp has the same degrees and looks like a flat line. **What tells is the highest top over the MIDDLE of the skyline,** 60 degrees wide, eye 900 m over the river, ground 8 to 95 km off, true heights: under 1 a plain, about 2 hills, from 2.5 on mountains (the bar has 3). It costs one ring of rays over COUNTRY's land (`Temp/geography/free.cjs` and its neighbours on `claude/think-paper-fits-48e9d8` count it).
 So among an hour's candidates a landing with 2.5 and more wins over one without, if its bank is as good and its sun stands over it. On one world counted through, `temperate:3`, there are 17 such stands within 60 km of its landing, on another none among 150: so ask some 100 river stretches of each candidate, not only the first good bank.
+
+## 20:11Z: memory: what this land may hold, and who doesn't get it (decided)
+- **The aim is 1.0 GB over the page without the land, at the bank,** card and tab together. Not 0.5: that would cost what one sees. Live now it is some 2.1 GB, with `claude/land-memory` some 1.5.
+- **Small machines keep today's ground until there is a lighter land for them** (a laptop with some 1.2 GB free can't hold this one). So rule 5, who can't, doesn't, takes the memory in: by what the page can know, the card's name and what it grants, `deviceMemory` where a browser tells it, and pictures that stay over 25 ms.
+- **The lighter land is only on paper so far:** the ground's coats at half their size beyond the near ring, and near things to a shorter distance. Not less for everybody. Nothing of it is built before 1.0 stands.
+- **For whoever builds here:** squares go into the one store with its limit in bytes (`terrain/round/kept.ts`, with that branch), never into a second one beside it; and each MB on the card counts two to three times on a small chip (`docs/lanes/fly-the-land/FEEDBACK.md`).

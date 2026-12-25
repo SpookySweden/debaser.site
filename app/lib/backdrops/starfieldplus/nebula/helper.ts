@@ -21,14 +21,14 @@ import type { Kind } from '../../cyclical/layout';
 import type { Making } from './makers';
 import { makeNebula } from './makers';
 import { AIR, grainBySlices } from './march';
-import { lightVolume, type NebulaKind, type Volume } from './volume';
+import { lightVolume, type Lamp, type NebulaKind, type Volume } from './volume';
 import { airing, KNOTS, SOFT_KNOTS } from './air';
 import { eyeWithin, joined, paint, paintDeep, firesIn, wearOf, type Fires, type Law, type Seen, type Frame, type Inks, type Tile } from './kept';
 
 /** One cloud's block, by name and by how fine it is. */
 export type Block = { readonly name: string; readonly side: number; readonly making: Making };
 /** One cloud of a look: its block, its age, which of its suns burn, and where it is looked at from (in its own places). */
-export type Part = { block: Block; age: number; on: boolean[]; x: number; y: number; z: number; size?: number };
+export type Part = { block: Block; age: number; on: boolean[]; x: number; y: number; z: number; size?: number; /** Lamps that shine on it for a while (`volume.ts` guests). */ guests?: readonly Lamp[]; /** How strong those are at a later hour, as a share of now: its picture then is wanted too (`kept.ts` `Tile.later`). Only where nothing else in it changes; not told of where a hot sun of its own burns, for whose glow is whose can't be said there. */ later?: number };
 /** A galaxy as the deal needs it, in plain numbers: which map its gas is, its suns, and their lives. */
 export type Galaxy = { readonly field: Pick<Field, 'kind' | 'seed' | 'radius' | 'stage'>; readonly suns: readonly DealSun[]; readonly from: number; readonly to: number; readonly lives: readonly (readonly SunLife[])[]; readonly seed: number; /** Its suns' whole book, where they live by one: its gas is spent as they are born, and its clouds are its crowds' (`cyclical/purse.ts`). */ readonly told?: { readonly book: Book; readonly fate: Fate } };
 export type ToHelper =
@@ -98,28 +98,28 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
     }
   }
   const making = (b: Block): Generator<void, Volume, void> => makeNebula({ ...b.making, kind: ownWord(b.making.kind), side: b.side });
-  const answer = (id: number, tiles: Tile[]): void => say({ type: 'seen', id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer, t.near.buffer as ArrayBuffer]));
+  const answer = (id: number, tiles: Tile[]): void => say({ type: 'seen', id, tiles }, tiles.flatMap((t) => [t.under.buffer as ArrayBuffer, t.over.buffer as ArrayBuffer, t.near.buffer as ArrayBuffer, ...(t.levels ?? []).flatMap((l, n) => (n === 0 ? [l.steep.buffer as ArrayBuffer] : [l.near.buffer as ArrayBuffer, l.steep.buffer as ArrayBuffer])), ...(t.later === undefined ? [] : [t.later.under.buffer as ArrayBuffer, t.later.over.buffer as ArrayBuffer])]));
   /** The blocks of a look, there and lit. (Of one look at a time to its end: two lightings would write over each other.) */
   function* readied(msg: Extract<ToHelper, { type: 'look' }>): Generator<void, Seen[], void> {
     yield* grainBySlices();
     still();
     const wanted = new Set(msg.parts.map((p) => nameOf(p.block)));
     const all: Seen[] = [];
-    for (const { block, age, on, x, y, z, size } of msg.parts) {
+    for (const { block, age, on, x, y, z, size, guests, later } of msg.parts) {
       const name = nameOf(block);
       const mine = kept.get(name) ?? put(name, yield* making(block), wanted);
       // (Asked for: to the end of the line of those that may go.)
       kept.delete(name);
       kept.set(name, mine);
-      const lit = `${age}/${on.map(Number).join('')}`;
+      const lit = `${age}/${on.map(Number).join('')}${(guests ?? []).map((g) => `/${g.x},${g.y},${g.z},${g.heat},${g.power}`).join('')}`;
       if (mine.lit !== lit) {
         // (Dropped half way, it is lit for no age.)
         mine.lit = '';
-        yield* lightVolume(mine.block, age, (k) => on[k]);
+        yield* lightVolume(mine.block, age, (k) => on[k], guests);
         mine.lit = lit;
       }
       still();
-      all.push({ v: mine.block, on, x, y, z, size });
+      all.push({ v: mine.block, on, x, y, z, size, ...(later === undefined || mine.block.strong.some((k) => on[k]) ? {} : { later }) });
     }
     return all;
   }

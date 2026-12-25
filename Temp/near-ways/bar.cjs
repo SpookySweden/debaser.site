@@ -2,7 +2,7 @@
 const { stand } = require('./kit.cjs'), { execFileSync } = require('node:child_process');
 const [which, windows = '384x216,480x258,600x323', many = '40', one] = process.argv.slice(2);
 if (one === undefined) { for (const win of windows.split(',')) process.stdout.write(execFileSync(process.execPath, [__filename, which, win, many, 'one'], { encoding: 'utf8' })); process.exit(0); }
-const [w, h] = windows.split('x').map(Number), T = stand(which, { w, h }), { g, who, N } = T, at = (l, q) => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * q))];
+const [w, h] = windows.split('x').map(Number), T = stand(which, { told: false, w, h }), { g, who, N } = T, at = (l, q) => [...l].sort((a, b) => a - b)[Math.min(l.length - 1, Math.floor(l.length * q))];
 const place = (name) => {
   const took = { today: [], new: [] };
   for (let round = 0; round < 3; round += 1) for (const kind of round % 2 ? ['new', 'today'] : ['today', 'new']) { N.on = kind === 'new'; for (let k = 0; k < Number(many); k += 1) { T.pixels.fill(0); T.D.omegaEngine.step(T.state, T.values, T.env); const t = process.hrtime.bigint(); T.D.omegaEngine.render(T.state, T.values, T.pixels, T.K.palette, T.env); const ms = Number(process.hrtime.bigint() - t) / 1e6; if (k > 7) took[kind].push(ms); } }

@@ -74,7 +74,7 @@ function stepSkyBand(f: DrawBodies): number {
   const kept = nearOf(state), { band } = kept, goal = state.systems[visit.system], { gcam } = f;
   bandStep(band, portrait.skyField(state.age) as Field, goal.x, goal.y, goal.z, still, state.age);
   // (It comes by just so much as the galaxy's own drawing goes: that is seen from where one stands, this from the sun one goes to, and by then the two are the same.)
-  const want = !nearly('seam') ? 0 : seamAt(Math.hypot(goal.x - gcam.x, goal.y - gcam.y, goal.z - gcam.z) / portrait.radius) * (1 - f.hearth) * (1 - f.wave);
+  const giant = kindOf(f) === 'giant', want = ARMS.on && !giant ? (1 - f.hearth) * (1 - f.wave) : seamAt(Math.hypot(goal.x - gcam.x, goal.y - gcam.y, goal.z - gcam.z) / portrait.radius) * (1 - f.hearth) * (1 - f.wave);
   kept.seam = still ? want : kept.seam + Math.max(-SEAM_PACE, Math.min(SEAM_PACE, want - kept.seam));
   bandNow.seam = kept.seam;
   // (Gone to another sun meanwhile, the one's rays draw in before the other's grow.)

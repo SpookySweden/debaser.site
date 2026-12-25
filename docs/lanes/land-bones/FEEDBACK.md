@@ -1,6 +1,18 @@
 # Feedback
 Newest first.
 
+## 25 December, 19:45Z: the marks on the mended bench, and where wet slopes first get steeper than told
+**Marks (these replace 16:59Z's), grade 0.4, rims in the middle:** the town **155 m** (was 138), the tables **607** (602), the film's landing **191** (193). **`GRADE` stays 0.4:** at 0.2 they are 171, 1,028 and 223 m, and the range over the middle is no better at the town (2.1 against 2.0 degrees) or the landing (2.0 against 1.8); the tables gain 0.3 and lose their calm (61 to 47 in 100), with trenches in the plains (3 to 16).
+**Level by level** (`Temp/land-bones/walls-levels.cjs` on `claude/bones-bound`, 55d2ce09f). Said: how much ground the level above has over a slope; kept: the same ground here, its four by fours' means; own: single samples at the finer level (the last from 19:35Z's count).
+| the town, `wet` on, in 100 | said | kept | own |
+|---|---|---|---|
+| 389 to 97 m, over 0.36 | 8.4 | **12.8** | 24 |
+| 389 to 97 m, over 0.56 | 0 | 0 | 3.3 |
+| 97 to 24 m, over 0.56 | 8.4 | 12.7 | **29** |
+1. **First steeper than told: between 389 and 97 m.** Above that, nothing. There it is the means themselves that rise, which is also where FIT is red with `wet` on. Mend that step first.
+2. **At 24 m more than half of the ground over 0.56 is that level's own.** Before the two changes most of it was handed down: 33 of 45. So the promise from above is mended, and what is left is the level's own shapes.
+3. **No great false walls** like the bench's (875 m). Single jumps are left: ground climbing more than 1 between two samples is 0.4 in 100 before, 0.01 with `wet` off, 0.02 with it on (97 m); at 24 m 10.7, 1.1, 1.2. The greatest, metres east and north of the town, `wet` on: 164 m between two samples of 97 m at 7388, 13610, where 0.38 was told; 113 m between two of 24 m at 851, -1555, where 0.6 was told. **I haven't looked at what they are:** a hard bed's cliff may stand so, a joint may not.
+
 ## 25 December, 19:36Z: DECIDED: fa31aa87d is the land's bones now, `wet` off; it goes on when FIT holds with it
 Seen in the pictures: where a wall of grey stood over the town there is a green slope with single rocky places. That is what was wanted. The 0.4 degrees less in the twenty other places is taken: 3.4 is well over the 2.5 asked. `above` and `count` stay on.
 - **`wet` on needs one thing only: FIT.** A piece 16 in 100 off the level above it would shift under one's eye while one falls; that is worse than a lower range. When it holds, switch it on; no need to ask again. **My mark of 15 for calm ground is void:** it was the count of the old land, not a law. 11 at a town 2,000 m up among ranges is right.
