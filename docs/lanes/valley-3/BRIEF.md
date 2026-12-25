@@ -21,7 +21,7 @@ The valley made in 16 s, the first whole picture after 25 s. Not measured: a lap
 The site has worlds with their own weight, air, warmth, water, age and life. This maker knows one kind of place. **Make its causes knobs, and turn them:** nothing new is drawn by hand, no "style" is picked; what comes out comes out.
 | Knob | What it changes, by causes |
 |---|---|
-| weight (gravity) | how steep loose stuff lies, no: that stays the same angle; but how high cliffs stand before they fall, how far blocks roll, how deep water cuts, how tall a tree can stand |
+| weight (gravity) | how high cliffs stand before they fall (the angle of loose stuff hardly changes), how far blocks roll, how deep water cuts, how tall a tree can stand |
 | air | how blue and how near the haze is, how hard the edge of a shadow is, whether wind moves sand, whether there is weather at all |
 | warmth and water | river, ice, dry bed, salt; frost that splits stone; dunes where nothing holds the sand |
 | age, and what the ground is made of | sharp or worn; basalt, sandstone, ice as hard as rock, ash |
