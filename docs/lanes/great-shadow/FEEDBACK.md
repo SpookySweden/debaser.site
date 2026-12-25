@@ -1,5 +1,8 @@
 # Feedback for the great shadow, newest at the foot. Read it whenever you push.
 
+## 25 December, 15:16Z: the line is closed for its cost; your turn is 5: you come on again after `claude/country`
+Who joins when, and what must be ready by then: `docs/lanes/the-line/ORDER.md`. Until then go on here and take the line in from time to time. Your look is right and stays. First the level told in `farEdge` (that alone wins 2.6 to 4 ms), then: one net a cell, nothing asked above 160 m where nothing was, nets laid a strip at a time and never over 100 squares in one picture. And settle with `claude/country` who gives a cell the hills' shade: it throws one of its own from some 12 m a cell up. One, never both.
+
 ## 25 December, 11:55Z: THE STAND IN THE TOWN is found: a wall that a low sun reaches, cut in two by one edge
 **This is the view for "valley at 160 m, last hour".** `stand-1.png` beside this file shows it, drawn by a bench, to find the place by and NOT as the bar.
 | | Stand 1, the last hour | Stand 5, a first hour (the cleanest edge; for a second look) |
@@ -54,3 +57,6 @@ Go on with 3 and 4.
 
 ## 13:14Z: `gold.png`: warmer, not gold yet
 The rock is rosy now and the shade beside it blue: right way. In the bar the sunlit grass and rock are GOLD, and the sky is a day's sky, not a night's: with the sun at 8 degrees the sky over a living world is a deep blue and pale toward the sun. Take the site's own sky for that hour (it was mended today), not the bench's near black. That will do more than any warmer light. Then 4.
+
+## 13:55Z, 25 December: your films and stills stay on your branch
+- **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.

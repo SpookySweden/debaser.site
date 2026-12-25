@@ -25,3 +25,50 @@ Your report was read: a real way in, and the band on a thread of its own is bett
 12. **Cost now**, hosted Linux computer, 600 x 323, middle picture (one in twenty), `main` in brackets: young 11.2 (16.2) [8.4] in the gulf, 15.1 (17.4) [7.8] the system whole, 10.0 (10.8) [3.2] in the dust, 15.5 (16.6) [7.9] at the world; middle 6.3 [4.4], 8.2 [3.2], 9.0 [2.9], 10.2 [5.0]; old 6.2 [4.0], 7.0 [2.6], 6.8 [2.3], 9.6 [4.8]. The young one is over 14 by a little on this machine; the commit but two took 12.7 to 13.0 on another. These computers differ by a third from run to run: only the two beside each other mean anything.
 
 **Still wrong:** in the gulf's first two rolls the round glow draws in to a point, so the sun shrinks before it grows; a hand rolling at a sun can be carried off by another near the pointer; the seam's two pictures are one heart in one place, but the band about it is still broader and duller than the galaxy just before; faint clouds in rows of dots to the right of an old galaxy's band.
+
+# 13:55Z: a lane builds on you: TRUE WORLDS
+`claude/true-worlds` (docs/lanes/true-worlds/BRIEF.md) starts from your branch and takes over how BIG a world is drawn against its sun, and its trails. Leave those two to it; tell it in your report when you change `draw-worlds.ts`, `framing.ts` or `step-visit.ts`. All else stays yours.
+
+## 13:55Z, 25 December: your films and stills stay on your branch
+- **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
+
+## 14:09Z: 3dc92aa92 judged from the bench, by your own pictures and by a real wheel in the built page (fast and slow, in and out)
+**The way itself is right; the sky and the dust are not yet.** Right, leave them as they are: the even way from a system to a world and back; the sun ahead a hard point with rays that grow; the disc with lanes, dark hole and its worlds in them; the black clouds with glowing rims; a world's own colour from far off; the band on a thread of its own; each roll out the way back. By the wheel from the ground's edge out to among the suns again without a stop. No page errors in ten rides.
+
+Points 1 to 5 and 7 stand coded on the bench (`claude/think-near-ways-1225`, `near-ways.ts`, `draw-last.ts`), the numbers in 13:12Z above. Take it over into your files; don't work it out again. **In this order, a commit and a push after each; go on to the next without waiting for a word:**
+1. **The seam: it goes dark.** In the page, rolls 12 to 24 (of 66) are black but for one dull red glow: the galaxy has gone and the band has not come. The mean light falls from 12 to 6 and is 14 only at roll 30. The band must be there, made, while the galaxy is still seen, and come in by just so much as that goes. Proof: no roll between among the suns and roll 30 darker than nine tenths of the darker of its two ends.
+2. **The dust from inside is one smooth brown slab** across the whole sky (rolls 42 to 60, and at the world), with a brown haze over the rest. Grains (`dustGrains`: 150,000 fixed ways, over a third of the even light), the nearest going by (`dustPassing`), and a faintest light (`least`), so that between them the sky is black. Your 6,000 grains are too few to carry it. Seen from close outside the lanes are flat bands with one even brown: denser and brighter toward the sun.
+   And in the old galaxy, in one ride of two, rolls 18 to 30: **a smooth brown mist over the whole lower half of the sky** where there is nothing at all. This one before the grains: an old galaxy has no mist inside.
+3. **The heart is a flat mustard oval,** a second time in the clouds of an old galaxy as rows of dots. HEARTH's own table (`heartInto`) and its crowd of 7,000 suns (`heartSuns`): a bright small middle, at the same place in the sky as the galaxy had it.
+4. **The band is a wall:** its points fill the whole picture like snow in the young and the middle one. As thin as the galaxy is from outside (`THIN`), black above and below. And it goes out as one comes to the sun and the world (rolls 33 to 66): the sky there is nearly empty. It belongs there all the way in; only close round a sun's disc is it drowned (`drowned`).
+5. **A second thin line, scalloped,** along the edge of the dust (your film of the middle one, seconds 3 to 10): 6 above.
+6. **The gulf's first rolls:** a wide soft red glow for nine rolls (15 to 24), then at once a hard point: the sun shrinks before it grows. With the seam mended it may be a point from the first. The bench has this too, unsolved.
+7. **Night:** in the page the world was day at roll 57, night at 60, day at 63. 11 above (`calmed`).
+8. **The wheel takes up a sun that shows no light:** in four of ten rides (both fast ones, both in the old galaxy) it went on to the very end of the way with nothing in the middle of the picture. The page of today does the same in the fast ride, so it is older than your branch; what that body is was not looked into. A roll should mean a sun one can see, or what is dark there must be seen. And in the gulf another sun near the pointer still carries one off (three times in ten rides): the whole sky is exchanged, back among the suns.
+9. **Last, the cost of the young one** (22.7 against 18.3 by your own report): only after 1 to 7, for they change it. What the grains cost in your files is not known: measure it.
+
+Proof for all: the same rides, `bash Temp/NEAR-WAYS/lane-page.sh <out folder> <young, middle, old> <ms between rolls> <rolls between stills> <name>` on the bench branch, which takes your branch, builds it and rolls in and out; look at every still beside the bench's.
+
+## 16:35Z: the second round judged by ten rides of the built page (49dddc06a; ridden: 3cd0d2dba, the same but for a name), seven of them with true worlds on it
+**A great step: this is the sky that was meant.** Eight of ten rides came to a world, down and out again (one stayed at its sun, where the pointer was; one was carried off); no page errors. Of the nine points:
+
+| Point | |
+|---|---|
+| 1 the seam | **done:** no black roll any more. The emptiest stretch left is the middle galaxy's, rolls 15 to 36 |
+| 2 dust from inside, the brown mist | **done:** grains, black between them; the old mist under the band is gone in all three rides of the old galaxy. Its heart is another matter (5 below) |
+| 3 the heart | **done,** and the best thing in it |
+| 4 the band | **half:** thin, black over and under, there all the way in; but still a wall of points (3 below) |
+| 5 the second line | not seen again |
+| 6 the sun shrinks first | **done** |
+| 7 night | **over the ground done; on the way in not** (2 below) |
+| 8 carried off; a sun without light | never at a dark sun's end again; **still carried off** (1 below) |
+| 9 the young one's cost | open, 19.2 by your report |
+
+**Still to do, in this order:**
+1. **A hand that stops for a second to look is carried off to the galaxy's middle.** In four of thirteen rides, all four at 0.7 s a roll, one of them five times over. Found with a probe: `road.ts` `roadIn` chooses anew when the last roll is more than `ROAD.hold` (1000 ms) ago, though the pointer has not moved. The sun one follows need not stand under the pointer (it was 21 cells off: picked by `land`, which reaches 40), so `keepsSun` says no, `sunUnder` finds none, and `spotUnder` sends it to (0, 0, 0). The cure: on the way to a sun a pointer that has not moved since the last choice means what it meant then, however long ago. Only a pointer that moved chooses. Claim 17 tries it with the pointer on the sun; try it 20 cells beside it, with 1.5 s between two rolls.
+2. **Night on the way in.** Half way a world is a bright point; two or three rolls later it is a black ball, then lit, then black again (four of the eight that came to one, between some 12 and 2 of its radii: middle, roll 51 bright, 54 black, 60 day, 63 to 66 night, 69 day). The mend holds close over the ground only. Coming nearer one should come to its day side and stay on it.
+3. **The band is a wall because all its points are equally bright** (middle, half way; `docs/lanes/true-worlds/stills/middle.png`, second row). A real one is a few bright suns, many faint ones, and the most too faint to be told apart: a soft glow. Let the light of a point be dealt so; the faintest go into the even light. And upright dark columns run through its whole height, every 200 cells or so of that still: likely the few steps round the sky its dust is asked at (not proved). The bench has the columns too.
+4. **A cloud before the bright heart is a black patch with black crumbs round it** (roll 39 of your own `2-page-middle-in.png`; ours, rolls 104 to 112). By the code: a cell with `VEIL` is let out by `layFaint` altogether, and thin gas gets that mark in a dither, in the cloud's big cells. Over single points that is right; over smooth light it makes holes. Let the smooth light lose the share the gas takes (kept with the sheet, a number a tile), and the mark hold for points alone.
+5. **An old galaxy's heart seen from beside a world is a smooth olive glow over a third of the sky** (the slow old ride, rolls 60 to 69): it reads as the mist it is not, and it turns green toward its middle. Less of it as even light, falling off sooner; more of it as suns.
+6. **The disc seen flat from the side is a smooth pale plate** with no lanes and no grain, at the roll before one is in it and the roll after one is out (middle, out 28; young, in 42 and out 33). The grains should come before it is so large.
+7. Then the cost of the young one.

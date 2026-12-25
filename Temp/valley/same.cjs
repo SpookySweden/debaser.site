@@ -1,0 +1,17 @@
+// ONE NUMBER, ONE WORLD: the six places made in other makes of engine and compared to the last bit (the land, the trees, the squares the page is handed). The page's own code, in one piece, for each:
+//   V8 (Chrome, Edge) in Node and in a real browser's helper; JavaScriptCore (Safari) by `bun`; SpiderMonkey (Firefox) by the Python package `pythonmonkey`. The last two are asked where they are to be found:
+//   BUN=/path/to/bun MONKEY=/path/to/python node Temp/valley/same.cjs [place ...] [--plant]      (--plant: a sine put in where a place is decided; the engines must part)
+const { execFile } = require('node:child_process'), fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { bundle } = require('./page/build.cjs'), args = process.argv.slice(2), plant = args.includes('--plant');
+const places = args.filter((a) => !a.startsWith('--')).length ? args.filter((a) => !a.startsWith('--')) : Object.keys(require('./worlds.cjs').PLACES), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'same-')), file = path.join(dir, 'all.js');
+const clock = 'globalThis.performance ??= { now: () => 0 }; globalThis.self ??= globalThis;'; let code = `${clock}\n${bundle(path.join(__dirname, 'same-entry.cjs'))}`; if (plant) { const was = code; code = code.replace('return (m0 + (m1 - m0) * q) * 1.5;', 'return (m0 + (m1 - m0) * q) * 1.5 + 1e-9 * Math.pow(Math.abs(Math.sin(x * 1e5)), 1.37) * Math.exp(Math.tan(y));'); if (code === was) throw new Error('nothing planted'); } fs.writeFileSync(file, code);
+const run = (cmd, a) => new Promise((yes) => execFile(cmd, a, { maxBuffer: 1e7 }, (e, out, err) => yes(e && !out ? `(${String(err || e).trim().split('\n').at(-1).slice(0, 200)})` : out.trim())));
+const ENGINES = { 'V8, Node': (p) => run(process.execPath, ['-e', `require(${JSON.stringify(file)}); console.log(SAME('${p}'))`]) };
+if (process.env.BUN) ENGINES['JavaScriptCore, Bun'] = (p) => run(process.env.BUN, ['-e', `(0, eval)(require('fs').readFileSync(${JSON.stringify(file)}, 'utf8')); console.log(SAME('${p}'))`]);
+if (process.env.MONKEY) ENGINES['SpiderMonkey, PythonMonkey'] = (p) => run(process.env.MONKEY, ['-c', `import pythonmonkey as pm\npm.eval(open(${JSON.stringify(file)}).read())\nprint(pm.eval("SAME('${p}')"))`]);
+(async () => {
+  const { chromium } = require('playwright'), b = await chromium.launch(), page = await b.newPage(), said = {}; ENGINES[`V8, Chromium ${b.version()}`] = (p) => page.evaluate(([src, q]) => new Promise((yes) => { const w = new Worker(URL.createObjectURL(new Blob([`${src}\nself.onmessage = () => self.postMessage(SAME('${q}'));`]))); w.onmessage = (e) => { yes(e.data); w.terminate(); }; w.onerror = (e) => yes(`(${e.message})`); w.postMessage(1); }), [code, p]);
+  // (An engine makes one place after another; the engines go side by side.)
+  await Promise.all(Object.entries(ENGINES).map(async ([name, f]) => { said[name] = {}; for (const p of places) said[name][p] = await f(p); })); await b.close(); fs.rmSync(dir, { recursive: true }); let bad = 0; const names = Object.keys(ENGINES);
+  for (const p of places) { const all = names.map((n) => said[n][p]), one = new Set(all).size === 1 && !all[0].startsWith('('); if (!one) bad += 1; console.log(`${one ? 'ok  ' : 'FAIL'} ${p.padEnd(8)} ${one ? `${all[0].slice(p.length + 1)}   in ${names.length} engines` : names.map((n, i) => `\n       ${n}: ${all[i]}`).join('')}`); }
+  console.log(`${names.join(' | ')}: ${bad ? `${bad} of ${places.length} differ` : 'the same to the last bit'}`); process.exitCode = plant ? (bad ? 0 : 1) : bad ? 1 : 0;
+})();

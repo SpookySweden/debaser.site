@@ -87,6 +87,8 @@ export type Engine<State> = {
    * with the step's reply. Undefined: nobody asked. Plain data.
    */
   scene?: (state: State) => unknown;
+  /** Files it needs before a picture that stands alone (motion off) is drawn: none is drawn until they are here. Null: nothing to wait for. */
+  files?: () => Promise<void> | null;
   /** How many steps to run before the one still frame that is shown when motion is off. */
   stillSteps: number;
 };

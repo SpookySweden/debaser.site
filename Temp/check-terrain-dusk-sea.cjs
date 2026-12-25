@@ -65,6 +65,10 @@ if (process.argv.includes('--plants')) {
   const L = load({ plants: [[G, '  const levelL = Math.hypot(', '  globalThis.SKY_TOWARD = skyToward;\n  const levelL = Math.hypot('], ...(PLANTS.find((p) => p.n === PLANT)?.at ?? [])] });
   let was = null;
   const before = () => (was ??= load({ rev: OLD }));
+  // (THE LANDS TOGETHER, 2026-12-24: a low sun shows the land's shape more, on purpose, from 38 degrees down. DAY asks of everything else, with that one law taken out: `toneNear` in globe.ts.)
+  let plain = null;
+  const LOW_SUN = [[G, 'tv += (toneNear(level, toneBy(level, 0.55 + (broad > 0 ? broad * day : 0) * 3.9) + adds) - tv) * evens;', 'tv += (toneBy(level, tv) - tv) * evens; void adds;'], [G, '        if (evens > 0) tv += (toneNear(level, tv) - tv) * evens;\n', '']];
+  const asBefore = () => (plain ??= load({ plants: [...LOW_SUN, ...(PLANTS.find((p) => p.n === PLANT)?.at ?? [])] }));
   let bare = null;
   const glowless = () => (bare ??= load({ rev: OLD, plants: [[G, 'airFrame({ suns: airSuns', 'airFrame({ suns: []']] }));
   // (Two suns' day is this tree's own since 2026-12-25, their light added: it is asked against itself with no glow.)
@@ -233,7 +237,7 @@ if (process.argv.includes('--plants')) {
     const ROUND = 0.001;
     const said = []; let bad = 0;
     for (const [name, first, more] of [['open sea', [0.5, 30], {}], ['a coast, the sun lower', [0.43, 10], { kind: 'temperate', place: null }], ['open sea, two suns', [0.7, -20], { second: [0.6, 40] }], ['a coast under clouds', [0.6, 60], { kind: 'temperate', place: null, clouds: true }], ['from higher up', [0.75, 20], { kind: 'temperate', place: null, away: 1.05 }]]) {
-      const [[a], [b]] = [sea(L, first, more), sea(more.second === undefined ? glowless() : ownGlowless(), first, more)];
+      const [[a], [b]] = more.second === undefined ? [sea(asBefore(), first, more), sea(glowless(), first, more)] : [sea(L, first, more), sea(ownGlowless(), first, more)];
       let [off, sky] = [0, 0];
       a.px.forEach((c, i) => { if (c === b.px[i]) return; if (a.kind[i] === 255) sky += 1; else off += 1; });
       if (off > 0 || sky > ROUND * W * H) bad += 1;
