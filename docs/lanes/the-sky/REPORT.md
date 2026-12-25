@@ -52,10 +52,18 @@ For 2 and 3 together: types and lint are green, and "all switches off is `main`"
 - Worse: nothing. Small: the pointer's own label lies across a road.
 - No clash. Its six claims hold over the join; off is `main` (255 pictures).
 
-**Checks over the line** (near ways and `main` of 15:12Z in it): 236 can be touched, 7 of them can only be judged at home; types, lint, build and the rest are green but for light-stays' own claim above. Three were red at first and are mended: `check-omega-true-sun`, `check-omega-glare` and one planted fault of `check-omega-readable-sky` each look for a line by its text that the near ways rewrote. After the pushes of 5 and 6 the whole round was not run again, only what is named there.
+**7. Joined `claude/true-worlds` (`6796a17eb`, READY).** `rides/7-true-worlds/`; `worlds-beside.webp` there: the line before above, this below.
+- Better: a world is a point of light for longer and opens at the size it has against its sun; the disc of dust opens wider before one.
+- **Weaker, with its switch on:** stills 85 to 92 hardly change (2 to 4 of 255 a roll, eight rolls; three before), and the point is all but lost in the near ways' snow. Its own look needs their black sky first. It is in, switched off, by the rule of the feedback of 15:16Z.
+- No clash, and nothing in the engine was broken by the join. Its twelve claims are green; the first is held against the line as it was before it came (`check-omega-true-worlds`), for against its lane's own base every other lane's work counted as its own.
+- With it off, everything else on: 1,560 pictures are the line's before the join, cell for cell. Off is `main` (588 pictures).
+- **For its lane, before it is switched on:** `cyclical/crowd/hookup.ts` line 539 divides by a world's radius without `worldShare`: the crowd of small bodies thinks one nine times too near and is gone on arrival. And a picture leaps on the way to a world in the young case (21 of 255, its neighbours 10); it doesn't with its switch off.
+- **For the gas world's lane:** no moon casts its shadow there: `gas/live.ts` `viewOf` skips every body numbered under 0, and every moon is.
+
+**Checks over the line** (near ways and `main` of 15:12Z in it): 236 can be touched, 7 of them can only be judged at home; types, lint, build and the rest are green but for light-stays' own claim above. Three were red at first and are mended: `check-omega-true-sun`, `check-omega-glare` and one planted fault of `check-omega-readable-sky` each look for a line by its text that the near ways rewrote. After 5, 6 and 7 the whole round was not run again, only what is named there.
 
 ## Waiting
-- `claude/true-worlds` (READY) and the arms with the suns (`50ac559f2`, on the page itself now): their joins are being worked out. `claude/torn-galaxy`: not READY. `claude/galaxies-meet-map-2`, `claude/true-sizes-2`: never, by the feedback.
+- The arms with the suns (`claude/galaxy-arms` at `50ac559f2`, on the page itself now; `claude/galaxy-suns`): their join is being worked out. `claude/torn-galaxy`: not READY. `claude/galaxies-meet-map-2`, `claude/true-sizes-2`: never, by the feedback.
 - The mend of the torn cloud on `claude/nebula-look-1223-ec32a9`: on `main` already, whole.
 
 ## Lines decided in a clash, and why
