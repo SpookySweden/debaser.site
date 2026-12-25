@@ -93,10 +93,19 @@ if (process.argv.includes('--plants')) {
     const path = (px, from = 0.68, to = 1, W = 256, H = 150) => { const c = []; for (let y = Math.floor(from * H); y < to * H; y += 1) for (let x = Math.floor(0.72 * W); x < 0.9 * W; x += 1) { const p = [0, 8, 16].map((k) => (px[y * W + x] >>> k) & 255); c.push(p); } return c.sort((a, b) => lum(b) - lum(a)).slice(0, 25).reduce((s, p) => s.map((v, k) => v + p[k] / 25), [0, 0, 0]); };
     const low = { at: [4, 30], of: RED, lit: 0.5 };
     const [a, b] = [{ at: [-7, -26], of: RED }, { at: [18, 30], of: WHITE, lit: 0.5 }], over = shot(a, b);
-    // (The first of the water under the far shore, at his window's size.)
-    const far = path(shot(a, b, { W: 600, H: 323 }), 0.69, 0.76, 600, 323);
+    // (Over an ocean, from its horizon down, at his window's size: the reddest any band of the path is, eight rows each, by the cells that stand out of the water beside them.)
+    const sea = shot(a, b, { W: 600, H: 323, kind: 'ocean', user: 0.1 });
+    let far = [0, 0, 0];
+    for (let y0 = 120; y0 < 315; y0 += 8) {
+      const lit = [];
+      for (let y = y0; y < y0 + 8; y += 1) for (let x = 340; x < 590; x += 1) { const at = (i) => [0, 8, 16].map((k) => (sea[y * 600 + i] >>> k) & 255), p = at(x); if (lum(p) > Math.max(lum(at(x - 4)), lum(at(x + 4))) + 14) lit.push(p); }
+      if (lit.length < 12) continue;
+      const m = [0, 1, 2].map((k) => lit.reduce((q, p) => q + p[k], 0) / lit.length);
+      if (process.env.SKY_SAY) console.log('band', y0, lit.length, say(m));
+      if (m[0] - m[2] > far[0] - far[2]) far = m;
+    }
     const [down, up, white] = [path(shot({ at: [-7, -26], of: WHITE }, low)), path(shot({ at: [30, -100], of: WHITE }, low)), path(over)];
-    claim('PATH', down[0] - down[2] > 45 && up[0] - up[2] > 25 && white[0] - white[2] < 40 && far[0] - far[2] < 40, `a red sun 4 degrees up lays ${say(down)} with the first down, ${say(up)} with it up; a white one at 18 degrees over a red one gone down ${say(white)}, and far out in the haze ${say(far)}`);
+    claim('PATH', down[0] - down[2] > 45 && up[0] - up[2] > 25 && white[0] - white[2] < 40 && far[0] - far[2] < 40, `a red sun 4 degrees up lays ${say(down)} with the first down, ${say(up)} with it up; a white one at 18 degrees over a red one gone down ${say(white)}, and over an ocean, where it is reddest, ${say(far)}`);
   }
   if (wants('RINGS')) {
     // (Alone in the sky, 7 degrees up: along a level line out from it, pieces four cells square, where the light still falls off: how many are in one tone of the glow, the sky's own two apart.)
