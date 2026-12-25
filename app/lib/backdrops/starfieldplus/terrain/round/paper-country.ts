@@ -16,7 +16,7 @@ export const COUNTRY = { from: 700, whole: 380, to: COUNTRY_ON ? 1.2 : 700, leve
 /** The two woods, a step lighter than the map's, or shade and wood were one dark, and darker than a meadow, as a wood is close by. Their sunlit side is an eighth lighter and no more (`WOODLIT`), so a wood stays under a meadow and its hills keep their relief: all of it comes in evenly from `COUNTRY.from` metres a cell down to `wooded`. */
 const WOODS = { needle: [40, 82, 68], broad: [62, 102, 62], /** And its meadow, quieter than the map's, which was made to be seen from space: the very ink the line's own drawing has close by (one-ink.ts), so there is one meadow on both sides of the border. */ grass: [107, 142, 60] } as const;
 /** How many times steeper than it truly is the land is counted for its three lights, by how many metres a cell covers: small as it is seen from high up, no fold of rolling land would be told; close by a meadow stays one meadow. Even by the logarithm. */
-export const COUNTED = [[700, 5], [150, 2.5], [50, 1.5], [20, 1]] as const;
+export const COUNTED = [[700, 6], [150, 4], [50, 3], [20, 1]] as const;
 /** The meadow keeps the map's ink down to so many metres a cell, and is wholly the quiet one at so many. */
 const MEADOW = [150, 25] as const;
 const WOODLIT = [1.17, 1.13, 1.02];
@@ -40,8 +40,10 @@ export const AIR = { most: 0.82, way: 78, bend: 1.35, ink: [168, 192, 226] } as 
 export const airWay = (up: number): number => { const h = Math.max(0.01, up / 1000); return (AIR.way * 0.73) / ((8 / h) * (1 - Math.exp(-h / 8))); };
 /** How far tone and air are the country's for an eye so high (1), and how far the map's (0): from 20 to 110 km. */
 export const airsAt = (up: number): number => { if (!COUNTRY_ON) return 0; const x = Math.min(1, Math.max(0, Math.log(Math.max(1, up) / 20000) / Math.log(5.5))); return 1 - x * x * (3 - 2 * x); };
+/** ONE LAW OF DAY for the map and the country: full inks until the sun is some six degrees up, and dim only under that. From 160 km up it goes over to the ball's own light, which has to be round (none of it from 1,800 km). */
+export const daysAt = (up: number): number => { if (!COUNTRY_ON) return 0; const x = Math.min(1, Math.max(0, Math.log(Math.max(1, up) / 160000) / Math.log(11.25))); return 1 - x * x * (3 - 2 * x); };
 /** A river is drawn where the root of its land is so many cells. */
-const RIVER = 90, /** ...and near by only where it is truly a cell wide. */ BROOK = 470;
+const RIVER = 70, /** ...and near by only where it is truly a cell wide. */ BROOK = 470;
 /** The finest clump of a wood is so many cells wide. */
 const CLUMP = 3.4;
 /** ...and seen from high up, where a cell covers some 45 m and more: fewer and larger, for a speck there is only a speck. */
@@ -49,7 +51,9 @@ const GROVE = 10;
 /** Up to this share of the ground wood is little: told by clumps that add up to it. */
 export const LITTLE = 0.2;
 /** Beside a river wood stands whole where it has so much of a sample. */
-const HEM = 0.34;
+const HEM = 0.2;
+/** THE LEE SIDE OF A FOLD, a fourth light, for what is seen small: from so many metres a cell on it is there, whole from so many. Under `less` of what level ground gets (never where shade already lies), a slope is `ink` times itself. So a valley has a light side and a dark one long before it throws a shadow. */
+const LEE = { from: 14, whole: 40, less: 0.87, ink: [0.76, 0.83, 0.88], /** Its light side goes so far back to the plain ink there, */ soft: 0.4, /** and a wood is so much darker, or it is lost among them. */ wood: [0.8, 0.88, 0.92] } as const;
 
 const lin = (v: number): number => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
 const un = (v: number): number => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055);
@@ -137,10 +141,10 @@ export const SHADE_OVER = `if (uAirs > 0.0) { float over = smoothstep(${(COUNTRY
 const countedWords = (): string => COUNTED.slice(1).reduce((s, [m, v], k) => `mix(${v.toFixed(1)}, ${s}, clamp((lg - ${Math.log2(m).toFixed(4)}) / ${Math.log2(COUNTED[k][0] / m).toFixed(4)}, 0.0, 1.0))`, COUNTED[0][1].toFixed(1));
 /** What the map's look (paper.ts) is told besides: `countryLook`, asked where a cell covers less than `COUNTRY.from`. `numbers`: the map's own (paper.ts NUMBER), `many`: how many inks a light has. It reads the map's words `patches`, `leader` and its uniforms. */
 export const countryWords = (numbers: Record<'NEEDLE' | 'BROAD' | 'SNOW' | 'ICE' | 'FRESH' | 'ROCK' | 'GRASS', number>, many: number, skin: number, reach: number, root: readonly [number, number], wide: string): string => `
-uniform sampler2DArray uLand; uniform vec3 uWoods[3]; uniform float uAirWay, uAirs; uniform sampler2DArray uFine, uW; /* the line's skins with their slopes; its rivers */
+uniform sampler2DArray uLand; uniform vec3 uWoods[3]; uniform float uAirWay, uAirs, uDays; uniform sampler2DArray uFine, uW; /* the line's skins with their slopes; its rivers */
 float lightOf(vec2 g, float part) { const vec3 W = vec3(0.2126, 0.7152, 0.0722); float up = 1.0 / sqrt(1.0 + dot(g, g)); return (0.55 + 0.45 * up) * dot(uSkyInk, W) + part * min(1.25, max(0.0, (vSun.z - dot(g, vSun.xy)) * up) * 1.22) * dot(uSunInk, W); }
 /* TONE AND AIR go by the eye's height, never by the cell, or near and far ground would stand in two lights: from high up they are the map's, from 20 km down the country's (uAirs). By day an ink is itself, however low the sun stands: the shade says how low. */
-vec3 dayOf(float high) { return mix(uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, high)) + min(0.6822, max(0.0, high) * 1.22) * smoothstep(-0.03, 0.06, high) * uSunInk, mix(vec3(0.05, 0.06, 0.09), vec3(1), smoothstep(-0.12, 0.1, high)) * mix(${NOON[0].toFixed(2)}, ${NOON[1].toFixed(2)}, smoothstep(0.17, 0.55, high)), uAirs); }
+vec3 dayOf(float high) { return mix(uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, high)) + min(0.6822, max(0.0, high) * 1.22) * smoothstep(-0.03, 0.06, high) * uSunInk, mix(vec3(0.05, 0.06, 0.09), vec3(1), smoothstep(-0.12, 0.1, high)) * mix(${NOON[0].toFixed(2)}, ${NOON[1].toFixed(2)}, smoothstep(0.17, 0.55, high)), uDays); }
 vec3 airOver(vec3 c, vec3 to, vec3 veil) { float across = 1.0 - vDown * vDown; return mix(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), veil), mix(c, ${v3(AIR.ink)} * (0.06 + 0.94 * smoothstep(-0.12, 0.1, vSun.z)), ${AIR.most} * (1.0 - exp(-pow(length(to) * 0.001 / uAirWay, ${AIR.bend})))), uAirs); }
 /* One size of patch, as paper's own patches: how far from the middle, and how much it may stray there (between its corners a patch strays less). */
 vec2 strayAt(vec2 local, int j, int n, vec2 aside) { float size = exp2(float(j)); ivec2 base = j >= 0 ? (vSquare.xy * ${CORE}) >> j : (vSquare.xy * ${CORE}) << -j; vec2 p = (local + (j > 7 ? vec2((vSquare.xy * ${CORE}) & ((1 << j) - 1)) : vec2(0))) / size + aside, f = floor(p), t = p - f; t = t * t * (3.0 - 2.0 * t); vec2 v = t * t + (1.0 - t) * (1.0 - t); return vec2(textureLod(uChances, (vec2((ivec2(f) + base + ivec2(n * 37, n * 101)) & 255) + t + 0.5) / 256.0, 0.0).r - 0.5, v.x * v.y / 12.0); }
@@ -172,10 +176,11 @@ vec3 countryLook(inout float ink, bool sea, vec3 lie, float metres, float px, fl
   bool dark = told.g < 0.5; if (!dark && uShadeOn.w > 0.0 && metres < ${COUNTRY.trees}.0) { vec3 out_ = normalize(${GREAT ? 'uGz' : 'uFz'}.xyz); if (sunOn(vR, out_ * 0.02, out_ * 0.35) < 1.0 - 0.5 * uShadeOn.x) dark = true; }
   /* The crowns' lot: some cells of a wood darker, others lighter, its mean as it was; from twelve metres a cell, where no crown can be told, ever stronger. */
   if (wet) wood = 0.0; if (wood > 0.0 && metres < ${COUNTRY.crowns}.0) { int j = 2 * (vSquare.z - 7); a *= 1.0 + 0.12 * smoothstep(${COUNTRY.to.toFixed(1)}, ${(2.5 * COUNTRY.to).toFixed(1)}, metres) * (1.0 - smoothstep(${COUNTRY.trees}.0, ${COUNTRY.crowns}.0, metres)) * sign(strayAt(local, j, 14, vec2(5.3, 9.1)).x); }
+  bool lee = !dark && !wet && l < ${LEE.less} && ink != ${numbers.SNOW}.0 && ink != ${numbers.ICE}.0; float small = s * smoothstep(${Math.log2(LEE.from).toFixed(3)}, ${Math.log2(LEE.whole).toFixed(3)}, lg); if (ink < 2.0 && !wet) a *= mix(vec3(1), ${v3(LEE.wood, 1)}, small); if (lee) a *= mix(vec3(1), ${v3(LEE.ink, 1)}, small); /* (the lee side) */
   vec3 c = a;
   if (wet) { if (dark) c = mix(a, a * vec3(${WET.join(', ')}), s); }
   else if (dark || l < ${DARK}) c = mix(l < ${DARK} ? uInks[int(ink)] : a, mix(${SHADE.much.toFixed(2)}, ${FORM.much.toFixed(2)}, near) * ${v3(SHADE.ink)} + mix(${SHADE.own.toFixed(2)}, ${FORM.own.toFixed(2)}, near) * a, s);
-  else if (l > ${LIT}) { vec3 up = ${SUNLIT.own} * a + ${SUNLIT.much} * ${v3(SUNLIT.ink)}; c = mix(uInks[${2 * many} + int(ink)], min(up, ink == ${numbers.SNOW}.0 || ink == ${numbers.ICE}.0 ? ${v3(SUNLIT.snow)} : ${v3(SUNLIT.most)}), s); c = mix(c, a * ${v3(WOODLIT, 1)}, wood); }
+  else if (l > ${LIT}) { vec3 up = ${SUNLIT.own} * a + ${SUNLIT.much} * ${v3(SUNLIT.ink)}; c = mix(uInks[${2 * many} + int(ink)], min(up, ink == ${numbers.SNOW}.0 || ink == ${numbers.ICE}.0 ? ${v3(SUNLIT.snow)} : ${v3(SUNLIT.most)}), s); c = mix(mix(c, a * ${v3(WOODLIT, 1)}, wood), a, ${LEE.soft} * small); }
   /* FORM, on the way down, and only that: the line's own light by the fine slope against the same light by the broad one, so its mean is one and no place gets darker as a whole. */
   if (near > 0.0 && !wet) { vec4 b = textureLod(uFine, vec3(vUV.xy, layer), clamp(log2(4.0 * metres / stepIs), 0.0, 2.0)); /* (read some two cells to each side: what is narrower is no fold, it is the land's own net) */ bool grows = ink < 8.0; vec2 x = (mix(b.zw, b.xy, mine) * 255.0 - 128.0) / 127.0, fine = x * abs(x) * 4.0; float part = dark ? 0.3 : 1.0; c *= mix(1.0, clamp(lightOf(fine * T, part) / max(0.02, lightOf(lie.xy * T, part)), grows ? ${FORM.grass[0]} : ${FORM.least}, grows ? ${FORM.grass[1]} : ${FORM.most}), near); }
   if (!wet && ink != ${numbers.SNOW}.0 && ink != ${numbers.ICE}.0) { c = min(c, mix(vec3(1), ${v3(SUNLIT.most)}, s)); if (ink < 8.0) c *= min(1.0, mix(1.0, ${(FORM.green / 255).toFixed(4)} / max(0.01, dot(c, vec3(0.2126, 0.7152, 0.0722))), s)); }
