@@ -23,7 +23,7 @@ function read(): Store {
   try {
     const saved = JSON.parse(window.localStorage.getItem(MOCK_PROJECTS_KEY) ?? 'null') as Partial<Store> | null;
     if (saved === null) return { projects: [], people: [], items: [] };
-    return { projects: saved.projects ?? [], people: saved.people ?? [], items: (saved.items ?? []).map((item) => ({ ...item, lane: item.lane ?? null, assignee: item.assignee ?? null })) };
+    return { projects: saved.projects ?? [], people: saved.people ?? [], items: (saved.items ?? []).map((item) => ({ ...item, lane: item.lane ?? null, assignee: item.assignee ?? null, date: item.date ?? null, dateWords: item.dateWords ?? '' })) };
   } catch {
     return { projects: [], people: [], items: [] };
   }
@@ -273,6 +273,8 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
         url: clean.value.url,
         lane: shelf === 'board' ? (clean.value.lane ?? 'todo') : null,
         assignee,
+        date: clean.value.date ?? null,
+        dateWords: clean.value.dateWords ?? '',
         file: picture?.file ?? null,
         thumb: picture?.thumb ?? null,
         position: rows.reduce((most, row) => Math.max(most, row.position), 0) + 1,
@@ -304,8 +306,11 @@ export function createMockProjectRepository(viewer: ProjectViewer | null): Proje
       const row = store.items.find((item) => item.id === id);
       if (row === undefined) throw refuse('THAT ROW IS GONE.');
       editable(store, row.projectId, row.shelf);
-      if (row.shelf !== 'board' || !isLane(to.lane) || !Number.isFinite(to.position)) throw refuse();
-      write({ ...store, items: store.items.map((held) => (held.id === id ? { ...held, lane: to.lane, position: to.position, updatedAt: now() } : held)) });
+      // A card always has a column and an event never does.
+      const fits = row.shelf === 'board' ? isLane(to.lane) : row.shelf === 'timeline' && to.lane === undefined;
+      if (!fits || !Number.isFinite(to.position)) throw refuse();
+      const lane = to.lane ?? null;
+      write({ ...store, items: store.items.map((held) => (held.id === id ? { ...held, lane, position: to.position, updatedAt: now() } : held)) });
     },
 
     async removeItem(id) {

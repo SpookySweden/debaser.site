@@ -9,11 +9,11 @@
 import { getSupabaseBrowserClient } from '../supabase/client';
 import { PROJECT_FILES_BUCKET, picturePath, pictureRefusal } from './files';
 import { PICTURE_SHELVES, cleanItem, cleanPerson, cleanProject, isShelfId, tidyShelves } from './rules';
-import type { Lane, OpenProject, Project, ProjectCrew, ProjectItem, ProjectPerson, ProjectRepository, ProjectRole, ProjectViewer, ProjectVisibility, ShelfId } from './types';
+import type { ItemInput, Lane, OpenProject, Project, ProjectCrew, ProjectItem, ProjectPerson, ProjectRepository, ProjectRole, ProjectViewer, ProjectVisibility, ShelfId } from './types';
 
 const OPEN_COLUMNS = 'id, slug, name, line, cover, colour, visibility, shelves, created_at, updated_at';
 const PROJECT_COLUMNS = `${OPEN_COLUMNS}, owner, owner_label`;
-const OPEN_ITEM_COLUMNS = 'id, project, shelf, title, body, url, file, thumb, lane, position, created_at, updated_at';
+const OPEN_ITEM_COLUMNS = 'id, project, shelf, title, body, url, file, thumb, lane, on_date, date_words, position, created_at, updated_at';
 const ITEM_COLUMNS = `${OPEN_ITEM_COLUMNS}, assignee, added_by, added_label`;
 
 /** Every folder a project's files can be in (the storage rules' own list). */
@@ -46,6 +46,8 @@ type ItemRow = {
   position: number;
   lane: Lane | null;
   assignee?: string | null;
+  on_date: string | null;
+  date_words: string;
   created_at: string;
   updated_at: string;
   added_by?: string | null;
@@ -81,6 +83,8 @@ const toItem = (row: ItemRow): ProjectItem => ({
   position: row.position,
   lane: row.lane,
   assignee: row.assignee ?? null,
+  date: row.on_date,
+  dateWords: row.date_words,
   addedById: row.added_by ?? '',
   addedByName: row.added_label ?? 'ANONYMOUS',
   createdAt: row.created_at,
@@ -95,6 +99,11 @@ const toPerson = (row: PersonRow): ProjectPerson => ({
   credit: row.credit,
   shelves: row.shelves === null ? null : row.shelves.filter(isShelfId),
 });
+
+/** A checked row's words under the database's own column names. */
+function toColumns({ date, dateWords, ...words }: ItemInput) {
+  return { ...words, ...(date === undefined ? {} : { on_date: date }), ...(dateWords === undefined ? {} : { date_words: dateWords }) };
+}
 
 /** The database's own words only where it wrote them for a person (its guards); anything else is said plainly. */
 function fault(error: { message: string }, otherwise: string): Error {
@@ -295,7 +304,7 @@ export function createSupabaseProjectRepository(viewer: ProjectViewer | null): P
       if (!clean.ok) throw new Error(clean.why);
       if (PICTURE_SHELVES.includes(shelf) !== (input.picture !== undefined)) throw new Error('CHOOSE A PICTURE.');
       const picture = input.picture === undefined ? {} : { file: input.picture.file, thumb: input.picture.thumb };
-      const { data, error } = await client().from('project_items').insert({ project: projectId, shelf, ...clean.value, ...picture }).select(ITEM_COLUMNS).single();
+      const { data, error } = await client().from('project_items').insert({ project: projectId, shelf, ...toColumns(clean.value), ...picture }).select(ITEM_COLUMNS).single();
       if (error !== null) throw fault(error, 'IT WAS NOT ADDED.');
       return toItem(data as unknown as ItemRow);
     },
@@ -307,14 +316,14 @@ export function createSupabaseProjectRepository(viewer: ProjectViewer | null): P
       if (held.data === null) throw new Error('THAT ROW IS GONE.');
       const clean = cleanItem((held.data as { shelf: ShelfId }).shelf, input);
       if (!clean.ok) throw new Error(clean.why);
-      const { data, error } = await db.from('project_items').update(clean.value).eq('id', id).select(ITEM_COLUMNS).maybeSingle();
+      const { data, error } = await db.from('project_items').update(toColumns(clean.value)).eq('id', id).select(ITEM_COLUMNS).maybeSingle();
       if (error !== null) throw fault(error, 'IT WAS NOT KEPT.');
       if (data === null) throw new Error('YOU CAN\'T CHANGE THIS.');
       return toItem(data as unknown as ItemRow);
     },
 
     async moveItem(id, to) {
-      const { data, error } = await client().from('project_items').update({ lane: to.lane, position: to.position }).eq('id', id).eq('shelf', 'board').select('id');
+      const { data, error } = await client().from('project_items').update(to.lane === undefined ? { position: to.position } : { lane: to.lane, position: to.position }).eq('id', id).select('id');
       if (error !== null) throw fault(error, 'IT WAS NOT MOVED.');
       if ((data ?? []).length === 0) throw new Error('YOU CAN\'T MOVE THIS.');
     },
