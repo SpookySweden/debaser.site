@@ -23,6 +23,7 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { join, resolve, relative } = require('node:path');
 const { github, waitForRun } = require('./fleet-wait.cjs');
+const { readPlan, spread } = require('./fleet-spread.cjs');
 const { fill } = require('./fleet-index.cjs');
 
 const args = process.argv.slice(2);
@@ -52,9 +53,9 @@ let atHome = [];
 function shards(want, count) {
   const all = [...new Set(git(['ls-files', 'Temp', 'scripts']).split('\n').map((p) => p.split('/')).filter((p) => p.length === 2 && /^check-.*\.cjs$/.test(p[1])).map((p) => p[1]))];
   let asked = all;
+  // The runner's own pick, and who shares what with whom, asked here (it reads files and git and runs nothing), so that it can be spread out.
+  const said = spawnSync(process.execPath, ['scripts/run-checks.cjs', ...(want === 'changed' ? ['--changed'] : []), '--jobs', '3', '--plan'], { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout || '';
   if (want === 'changed') {
-    // The runner's own pick, asked here (it reads git and runs nothing), so that it can be spread out.
-    const said = spawnSync(process.execPath, ['scripts/run-checks.cjs', '--changed', '--jobs', '3', '--plan'], { encoding: 'utf8', maxBuffer: 1 << 28 }).stdout || '';
     const from = said.indexOf('alone, after the rest:');
     asked = from === -1 ? [] : [...new Set(said.slice(from).match(/check-[\w-]+\.cjs/g) || [])];
     console.log(`fleet: ${(said.match(/^.*checks can be affected\./m) || ['the runner named no checks'])[0]}`);
@@ -76,17 +77,13 @@ function shards(want, count) {
   for (const name of inParts) if (names.length) count = Math.max(1, count - PARTS[name]);
   let times = {};
   try { times = JSON.parse(readFileSync(join(__dirname, 'fleet-times.json'), 'utf8')); } catch { /* none yet: all weigh the same */ }
-  const bins = Array.from({ length: Math.min(count, names.length) }, () => ({ s: 0, names: [] }));
-  for (const name of names.sort((a, b) => (times[b] ?? 5) - (times[a] ?? 5))) {
-    const bin = bins.reduce((a, b) => (b.s < a.s ? b : a));
-    bin.s += times[name] ?? 5;
-    bin.names.push(name);
-  }
+  const bins = spread(names, count, { times, ...readPlan(said) });
+  if (bins.length) console.log(`fleet: ${names.length} checks over ${bins.length} computers, the last done after about ${Math.max(...bins.map((bin) => bin.seconds))} s of checks`);
   const run = (list) => `npm run -s checks -- --jobs 3 --names ${list.join(',')}`;
-  const spread = bins.map((bin, i) => ({ name: `checks ${i + 1} of ${bins.length}`, command: run(bin.names) }));
-  if (onWindows.length) spread.push({ name: `checks on Windows (${onWindows.length})`, os: 'windows-latest', command: run(onWindows) });
-  for (const name of inParts) for (let n = 1; n <= PARTS[name]; n += 1) spread.push({ name: `${name.slice(6, -4)} ${n} of ${PARTS[name]}`, command: `node Temp/${name} --shard ${n}/${PARTS[name]}` });
-  return spread;
+  const jobs = bins.map((bin, i) => ({ name: `checks ${i + 1} of ${bins.length}`, command: run(bin.names) }));
+  if (onWindows.length) jobs.push({ name: `checks on Windows (${onWindows.length})`, os: 'windows-latest', command: run(onWindows) });
+  for (const name of inParts) for (let n = 1; n <= PARTS[name]; n += 1) jobs.push({ name: `${name.slice(6, -4)} ${n} of ${PARTS[name]}`, command: `node Temp/${name} --shard ${n}/${PARTS[name]}` });
+  return jobs;
 }
 
 const jobs = commands.map((command) => ({ name: command.slice(0, 90), command }));
