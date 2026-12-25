@@ -5,7 +5,7 @@ const ROOT = path.join(__dirname, '..', '..'), T = path.join(ROOT, 'app/lib/back
 function code(plants = []) {
   const had = new Map(); const load = (file) => { if (had.has(file)) return had.get(file).exports; let text = fs.readFileSync(file, 'utf8'); for (const [f, a, b] of plants) if (file.endsWith(f)) { if (text.split(a).length !== 2) throw new Error(`not once in ${f}: ${a}`); text = text.replace(a, () => b); }
     const m = { exports: {} }; had.set(file, m); const js = ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText; new Function('module', 'exports', 'require', js)(m, m.exports, (s) => load(path.join(path.dirname(file), `${s}.ts`))); return m.exports; };
-  const of = (n) => load(path.join(T, 'round', `${n}.ts`)); return { ...of('squares'), ...of('finer'), ...of('round'), ...of('words'), bed: of('bed'), air: load(path.join(T, 'one-air.ts')) };
+  const of = (n) => load(path.join(T, 'round', `${n}.ts`)); return { ...of('squares'), ...of('finer'), ...of('round'), ...of('words'), ...of('paper'), bed: of('bed'), air: load(path.join(T, 'one-air.ts')) };
 }
 const { SIDE, EDGE, CORE, nameOf, facePoint, LAND } = code(), HALO = 18, RAST = CORE + 2 * HALO, MW = 21; const N = SIDE * SIDE, LINES = 6;
 const fileOf = (name) => path.join(TOLD, `${name.replaceAll('/', '-')}.bin`);
