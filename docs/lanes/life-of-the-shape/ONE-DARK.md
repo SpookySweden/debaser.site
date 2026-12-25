@@ -36,7 +36,7 @@ The map's edge is straight and upright, so 15 degrees is too much without bendin
 | about 43:00 | the same | first threads lead into nothing: the dark is large enough to find |
 | 46:32 | the near end of the map goes in, beyond the picture's border. **On the picture the edge comes in at about 47:28** (the whole view) | 20 in 100 gone; one begins to see through |
 | 47:57 | what stood in the map's middle goes in; the edge is **straight** and stands a third of the picture in | it is halfway round, 57 in 100 gone: a shell with black inside. Halfway round a ball a circle IS straight: that is why |
-| 49:11 | the map's last is in; what lay behind it follows. **The dark must be SEEN to go on growing here**: today the view travels with the edge and it stands still; being changed, a fifth of the picture at first, about half at the end | 90 in 100 gone; what is left lies on the far side |
+| 49:11 | the map's last is in; what lay behind it follows. **The dark must be SEEN to go on growing here**: today the view travels with the edge and it stands still; being changed, in the whole view a third of the picture at first, 43 in 100 at 50:12, always with the whole way into the dark beside it | 90 in 100 gone; what is left lies on the far side |
 | 50:16 | black, but for the last threads from behind | the last island, 13 degrees to its rim |
 | 50:42 | nothing left | nothing left |
 | to 55:48 | black | black. Then the crunch's lights, on both |
