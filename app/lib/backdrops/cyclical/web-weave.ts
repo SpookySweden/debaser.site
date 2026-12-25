@@ -299,8 +299,8 @@ const firstOf = (which: Int32Array): readonly [number, number] => {
   return [u0, v0];
 };
 
-/** How a sheet is cut. `boxes`: so many a way over `reach` (picture widths) each way. `cells`: parts to a picture's width, `per`: so many at the most in one of a rope's cells, from three leaves together. `gap`: a galaxy to a cube of even matter so wide (map widths); `stars`: from which depth on they are dealt, and which: those of a `luck` from so much to so much (the brightest have least). A finer depth has all those of the ones before, and its own. `on`: they shine where matter has drawn together: on a piece of leaf less than so many times as thick as it began one is as faint as one of so much more luck, by the power `by`; those with more than `none` aren't kept. `most`: a leaf that fills a heap would come to twenty million parts: it is cut into about so many, each worth as much more. */
-export const PARTS = { boxes: 24, reach: 0.8, cells: 380, per: 3, loose: 96, gap: 1 / 2000, stars: [{ depth: 3, luck: [0, 1 / 32] }, { depth: 4, luck: [1 / 32, 1] }], on: 5, by: 1.6, none: 6, most: 4.5e6 };
+/** How a sheet is cut. `boxes`: so many a way over `reach` (picture widths) each way. `cells`: parts to a picture's width, `per`: so many at the most in one of a rope's cells, from three leaves together. `gap`: a galaxy to a cube of even matter so wide (map widths); `stars`: from which depth on they are dealt, and which: those of a `luck` from so much to so much (the brightest have least). A finer depth has all those of the ones before, and its own. `on`: they shine where matter has drawn together: on a piece of leaf less than so many times as thick as it began one is as faint as one of so much more luck, by the power `by`; those with more than `none` aren't kept, by depth; `seen`: of a leaf that has more than so many (one through a heap may have a million) only the brightest are. `most`: a leaf that fills a heap would come to twenty million parts: it is cut into about so many, each worth as much more. */
+export const PARTS = { boxes: 24, reach: 0.8, cells: 380, per: 3, loose: 96, gap: 1 / 2000, stars: [{ depth: 3, luck: [0, 1 / 32] }, { depth: 4, luck: [1 / 32, 1] }, { depth: 5, luck: [1, 9] }], on: 5, by: 1.6, none: [6, 6, 6, 6, 6, 20], seen: 24000, most: 4.5e6 };
 /** A sheet ready to be thrown: eight numbers a part, in boxes, with the balls those lie in; and its galaxies, eight numbers each (`weave.c`). */
 export type Woven = { /** Its rank, for how many leaves it stands and how far apart its dots lie (`web-leaves.ts`). */ rank: number; stands: number; step: number; depth: number; way: number; number: number; /** Where it is counted from, and its picture's width (map widths). */ middle: V3; wide: number; /** Its squares, and the first of them; its dots, if a finer one may set out from it. */ blocks: Int32Array; begins: readonly [number, number]; kept: Int16Array | null; count: number; first: Int32Array; balls: Float32Array; parts: Uint16Array; stars: Float32Array };
 const mixed = (a: number, b: number): number => {
@@ -319,7 +319,8 @@ function starsOf({ leaf: { depth, way, number, blocks: which, step }, at }: Shee
     return block === undefined ? -1 : (block * SIDE * SIDE + (v & 31) * SIDE + (u & 31)) * 4;
   };
   for (const { depth: base, luck } of PARTS.stars) {
-    if (depth < base) continue;
+    // (The lists go from the brightest on: once there are more than may be seen, no fainter ones are dealt.)
+    if (depth < base || out.length / 8 > PARTS.seen) continue;
     const per = 4 ** (depth - base) / step;
     let [m, own, of] = [number, 0, 1];
     for (let k = depth; k > base; k -= 1) {
@@ -356,11 +357,16 @@ function starsOf({ leaf: { depth, way, number, blocks: which, step }, at }: Shee
           const across = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]];
           const lies = (step * step) / (LEAF.dots * LEAF.dots) / Math.max(1e-12, Math.sqrt(across[0] * across[0] + across[1] * across[1] + across[2] * across[2]));
           const own1 = (luck[0] + dice[2] * (luck[1] - luck[0])) * (lies >= PARTS.on ? 1 : pow(PARTS.on / lies, PARTS.by));
-          if (own1 > PARTS.none) continue;
+          if (own1 > PARTS.none[depth]) continue;
         if (p[0] * p[0] + p[1] * p[1] + p[2] * p[2] > PARTS.reach * PARTS.reach) continue;
         out.push(...p, own1, u - u1 * SIDE, v - v1 * SIDE, 0, dice[3]);
       }
     }
+  }
+  if (out.length / 8 > PARTS.seen) {
+    const lucks = Float32Array.from({ length: out.length / 8 }, (_, i) => out[i * 8 + 3]).sort();
+    const last = lucks[PARTS.seen];
+    return Float32Array.from(out.filter((_, i) => out[i - (i % 8) + 3] < last));
   }
   return Float32Array.from(out);
 }

@@ -12,7 +12,7 @@ import { floats, KEEPS, newWeaveRoom, PARTS, put, putWhole, type WeaveRoom, type
  * `comes`: between which depths the many faint galaxies come up after the few bright ones.
  * `sets`: past a depth by so much the finer leaves set out from it, and by so much they have arrived: not before their ball nearly fills the picture, or it would be a window in the middle.
  */
-export const THROW = { half: 0.2, /** A leaf seen from so much nearer than its parts were cut for is drawn from its dots. */ afresh: 1.6, most: 0.5, haze: 60, about: 4, slices: 8, shine: [0, 0, 0, 0.45, 0.45, 1.3, 1.3], comes: [3.8, 4.2], few: 10, least: 0.004, sets: [0.5, 1.05] };
+export const THROW = { half: 0.2, /** A leaf seen from so much nearer than its parts were cut for is drawn from its dots. */ afresh: 1.6, most: 0.5, haze: 60, about: 4, slices: 8, shine: [0, 0, 0, 0.45, 0.45, 6, 6], comes: [3.8, 4.2], few: 10, least: 0.004, sets: [0.5, 1.05] };
 /** How far the leaves of depth `k` have gone to their own places, seen from `depth`. */
 export function goneAt(depth: number, k: number): number {
   const t = Math.max(0, Math.min(1, (depth - (k - 1 + THROW.sets[0])) / (THROW.sets[1] - THROW.sets[0])));
