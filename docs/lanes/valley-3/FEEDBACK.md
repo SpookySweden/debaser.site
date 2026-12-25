@@ -8,3 +8,11 @@ The page of round two (`valley.html`), opened by itself in a real browser on a s
 3. **The page finds its own rung:** it measures its first pictures and goes down as far as it must, evenly and without a jump, and says which rung it stands on. The land, the light and the places are the same on every rung; only how fine the near things are differs.
 4. First the coarse land at once, then from the feet outward: nobody waits 100 s for a whole picture.
 Put a table into the report: rung, faces, sums a cell, time on your software card, and from that by proportion what the small chip would take.
+
+## 01:52Z: six rough stills: superb, go on like this
+They went to the owner at once. Dunes, ice and the bare wet world are places already. What my eye asks for, by causes:
+- **No air:** the dullest of the six, and it needn't be. Nothing there wears anything down: craters in craters of every size down to a hand's breadth, their rays, blocks thrown out and lying where they fell, one hard low light with shadows quite black. Its sun low, please: that is when such a world has a shape.
+- **Lava:** the glowing threads are everywhere alike, like a net laid over it. A flow has a middle that still runs, plates of crust that broke and turned, edges long cold; glowing only where the crust is torn, and it lights the rock beside it.
+- **Ice:** the front has teeth one column wide. Ice breaks along crevasses: slabs and towers.
+- **Dunes:** the one steep side in the sun's shade is what makes it. Keep it.
+Then the first feedback above: the rungs for a weak chip come before the full detail.
