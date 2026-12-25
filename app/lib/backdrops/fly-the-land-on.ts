@@ -30,6 +30,7 @@ import type { Ingredients } from './starfieldplus/terrain/grown/record-helper';
 import { RecordLand } from './starfieldplus/terrain/grown/record-live';
 import { LAYERS, dig, type Layers } from './starfieldplus/terrain/round/bed';
 import { DeadLand } from './starfieldplus/terrain/round/dead-land';
+import type { Stand } from './starfieldplus/terrain/round/dead-place';
 import { finerOf } from './starfieldplus/terrain/round/finer';
 import { LandHelpers } from './starfieldplus/terrain/round/land-helper';
 import { LightNow, frameAt, lightsOf, litOver, type Lights } from './starfieldplus/terrain/round/light-now';
@@ -116,6 +117,7 @@ export class Files implements Source {
   grow(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null): void { if (this.deep === null && boot !== null) this.deep = new RecordLand(world, shares, { get: (l, f, i, j) => this.filed(nameOf(l, f, i, j)), ask: () => undefined }, boot.startRecord); }
   /** LAND WITHOUT WATER: or made by helpers of its own, each square by itself. */
   dead(world: World): void { if (this.deep === null && boot !== null) this.deep = new DeadLand(world, boot.startDead); }
+  fallsTo(at: Three, sun: Three, wide: number): Stand | null | undefined { return this.deep instanceof DeadLand ? this.deep.fallsTo(at, sun, wide) : null; }
   end(): void { this.deep?.end(); this.deep = null; }
   private keep(name: string, S: Square): Square { this.made.set(name, S); if (this.made.size > KEPT) this.made.delete(this.made.keys().next().value as string); return S; }
   private had(name: string): Square | null { const S = this.made.get(name); if (S === undefined) return null; this.made.delete(name); this.made.set(name, S); return S; }

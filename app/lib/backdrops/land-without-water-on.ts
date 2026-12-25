@@ -20,6 +20,7 @@ import { TONES, huedPaletteOf } from './starfieldplus/terrain/palette';
 import type { World } from './starfieldplus/terrain/planet';
 import type { GlobeView } from './starfieldplus/terrain/globe';
 import { AFAR, cellsOf, drawAfar, type From } from './starfieldplus/terrain/round/afar';
+import type { Stand } from './starfieldplus/terrain/round/dead-place';
 import { DEEP_AND_HIGH, deadLook, type Own } from './starfieldplus/terrain/round/dead-land';
 import { biomeOf } from './starfieldplus/terrain/round/dead-square';
 import { LandHelpers } from './starfieldplus/terrain/round/land-helper';
@@ -42,6 +43,11 @@ const GREY: Own = { colour: [128, 128, 128], inks: null };
 const SAME: Turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 /** Under the terrain camera the small ball stands in for land that has been let go and is on its way again, down to here (metres). */
 const STANDS_IN = 1.6e6;
+/** ONE COMES DOWN AT THE FOOT OF A WALL (`dead-place.ts`), as over a prepared land at its landing: taken there at so many of one's own heights a second at the most, the look comes round so fast (radians a second), and one is let no
+ * lower than so much of the way that is left. */
+const GLIDES = 1.5, LOOKS_ROUND = 0.8, OFF = 0.7;
+/** How far aside of where one falls a wall is looked for (radians). */
+const REACH = 0.3;
 /** How often the pictures were too slow in this session, over all worlds. */
 let slowVisits = 0;
 
@@ -54,6 +60,14 @@ function ownOf(w: World, view: Pick<GlobeView, 'colour' | 'sun' | 'palette'>): O
   const own: Own = { colour: parts(c), inks: w.kind !== 'metal' ? null : [BIOME.METAL, BIOME.RUST, BIOME.MIRROR, BIOME.MIRROR, BIOME.FROST, BIOME.RUST].flatMap(of).concat(of(BIOME.RUST).map((v) => v * 0.2)) };
   owns.set(w, own); return own;
 }
+
+/** `v` turned about the unit way `a`. */
+const turnedBy = (v: ArrayLike<number>, a: Three, w: number): Three => {
+  const c = Math.cos(w), s = Math.sin(w), k = (a[0] * v[0] + a[1] * v[1] + a[2] * v[2]) * (1 - c);
+  return [v[0] * c + (a[1] * v[2] - a[2] * v[1]) * s + a[0] * k, v[1] * c + (a[2] * v[0] - a[0] * v[2]) * s + a[1] * k, v[2] * c + (a[0] * v[1] - a[1] * v[0]) * s + a[2] * k];
+};
+const cross = (a: ArrayLike<number>, b: ArrayLike<number>): Three => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const apart = (a: ArrayLike<number>, b: ArrayLike<number>): number => Math.atan2(Math.hypot(...cross(a, b)), a[0] * b[0] + a[1] * b[1] + a[2] * b[2]);
 
 export function makeDeadHand(): DeadLandHand {
   const patches = makePatches();
@@ -123,17 +137,31 @@ export function makeDeadHand(): DeadLandHand {
   let beside: { cells: Uint32Array; x0: number; y0: number; x1: number; y1: number; on: boolean } | null = null;
 
   /* ---- The camera over it. */
-  let over_: TerrainView | null = null, floor = 0, aimed = NaN, asked = NaN;
+  let over_: TerrainView | null = null, floor = 0, steered = false, going = false, aimed = NaN, asked = NaN, held: { g: Three; t: Three } | null = null;
+  const placeOf = (c: TerrainCamera): { g: Three; t: Three } => ({ g: [c.gAim[0], c.gAim[1], c.gAim[2]], t: [c.tAim[0], c.tAim[1], c.tAim[2]] });
   /** The camera's own floor given back, and one who stood lower lifted to it. */
   const giveBack = (c: TerrainCamera): void => { if (floor > 0 && c.floor !== floor) { c.floor = floor; c.lhAim = Math.max(c.lhAim, Math.log(floor)); } };
-  const overLand = (t: TerrainView): void => {
-    const c = t.c; SEEN.camera = c; c.floor = STAND / RADIUS; if (Number.isNaN(aimed)) aimed = asked = c.lhAim;
-    // THE FALL WAITS FOR ITS LAND, and how low the hand has asked to be is kept.
+  const overLand = (t: TerrainView, p: Stand | null): void => {
+    const c = t.c, h = Math.exp(c.lh), dt = Math.min(0.1, gone); SEEN.camera = c; c.floor = STAND / RADIUS;
+    if (Number.isNaN(aimed)) { aimed = asked = c.lhAim; steered = true; going = false; held = null; }
+    // ONE FALLS THERE by the wheel, until a hand has slid the land or a key has walked: the land goes by beneath one, never faster than a look can follow.
+    if (c.held !== null || t.turning || (going && held !== null && c.lhAim === aimed && apart(held.g, c.gAim) > 1e-9)) steered = going = false;
+    // (A roll goes toward what the pointer is on, which moves the place too: on the way to the landing it doesn't.)
+    if (going && held !== null) { c.gAim.set(held.g); c.tAim.set(held.t); }
+    if (c.lhAim < aimed && steered && p !== null) { going = true; t.sun = null; }
     if (c.lhAim !== aimed) asked = c.lhAim > aimed ? c.lhAim : asked + c.lhAim - aimed;
-    const under: Three = [c.g[0], c.g[1], c.g[2]], finest = Math.min(files?.finest(under) ?? 0, round?.closeReady !== true ? 7 : 8), land = finest >= 8 ? c.floor : (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS, least = Math.max(c.floor, land);
+    let left = 0;
+    if (going && p !== null) {
+      left = apart(c.gAim, p.at);
+      if (left > 1e-12) { const a = cross(c.gAim, p.at), l = Math.hypot(...a), axis: Three = l < 1e-14 ? unit(cross(c.gAim, Math.abs(c.gAim[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0])) : [a[0] / l, a[1] / l, a[2] / l], by = Math.min(left, GLIDES * h * dt); c.gAim.set(turnedBy(c.gAim, axis, by)); c.tAim.set(turnedBy(c.tAim, axis, by)); left -= by; }
+      // (Its look comes round as one nears.)
+      if (left < h * 2) { const { to } = p, g = [...c.gAim] as unknown as Three, w = apart(c.tAim, to), s = Math.sign(dot(cross(c.tAim, to), g)) || 1; if (w > 1e-9) c.tAim.set(turnedBy(c.tAim, g, s * Math.min(w, LOOKS_ROUND * dt))); }
+      held = placeOf(c);
+    }
+    const under: Three = [c.g[0], c.g[1], c.g[2]], finest = Math.min(files?.finest(under) ?? 0, round?.closeReady !== true ? 7 : 8), land = finest >= 8 ? c.floor : (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS, least = Math.max(c.floor, land, going ? Math.min(1.2, OFF * left) : 0);
     asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least)); files?.waitsFor(asked < aimed ? under : null);
     c.idle = Math.min(c.idle, 1);
-    if (up < FOOT && c.held === null) { const d = [0, 1, 2].map((k) => c.gAim[k] - c.g[k]), far = Math.hypot(...d) * RADIUS, most = Math.max(1, up * 0.6); if (far > most) { for (let k = 0; k < 3; k += 1) c.gAim[k] = c.g[k] + (d[k] * most) / far; const l = Math.hypot(...c.gAim); for (let k = 0; k < 3; k += 1) c.gAim[k] /= l; } }
+    if (up < FOOT && c.held === null) { const d = [0, 1, 2].map((k) => c.gAim[k] - c.g[k]), far = Math.hypot(...d) * RADIUS, most = Math.max(1, up * 0.6); if (far > most) { for (let k = 0; k < 3; k += 1) c.gAim[k] = c.g[k] + (d[k] * most) / far; const l = Math.hypot(...c.gAim); for (let k = 0; k < 3; k += 1) c.gAim[k] /= l; if (going) held = placeOf(c); } }
   };
 
   /* ---- The pace: pictures too slow, for three seconds. */
@@ -188,7 +216,7 @@ export function makeDeadHand(): DeadLandHand {
       if (t !== null && t !== over_) { over_ = t; floor = t.c.floor; aimed = NaN; }
       if (t === null) { over_ = null; eye = null; }
       const shown = t !== null && share >= 1 && ready;
-      if (t !== null) { if (shown) overLand(t); else { giveBack(t.c); aimed = NaN; } }
+      if (t !== null) { if (shown) overLand(t, files?.fallsTo([t.c.g[0], t.c.g[1], t.c.g[2]], SEEN.look?.sun ?? [1, 0, 0], REACH) ?? null); else { giveBack(t.c); aimed = NaN; } }
       if (shown && SHOWN.land === null && files !== null) {
         // (Told in the ground's own heights: the card's land lies lifted. And in today's kinds for it.)
         const own = files; SHOWN.land = (w, x, y, z, wide, to) => { if (w !== mine || !liesAt(own, x, y, z, wide, to)) return false; const at = squareAt(own, [x, y, z], wide); to.h -= LIFTED; to.grown = false; if (at !== null) to.kind = biomeOf(at.S.kind[Math.round(at.v) * SIDE + Math.round(at.u)]); return true; };

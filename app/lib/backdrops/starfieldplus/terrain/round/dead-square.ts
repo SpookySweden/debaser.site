@@ -8,7 +8,7 @@ import { BIOME, type Biome } from '../biome';
 import { snoise } from '../noise';
 import { PAST, type Past } from '../past';
 import { OUT, RELIEF, sample, type World } from '../planet';
-import { pock, type Bare } from './dead-pock';
+import { pock, swell, type Bare } from './dead-pock';
 import { LAND } from './finer';
 import { DEAD, deadKind, type DeadKind } from './paper-dead';
 import { LIFTED, deadPaper } from './paper-dead-card';
@@ -71,6 +71,7 @@ export function squareOf(l: number, f: number, i: number, j: number, { h, kinds 
   for (let k = 0; k < N; k += 1) { high[k] = (h[k] + LIFTED) * METRES; kind[k] = AS[kinds[k] as DeadKind]; }
   const S: Square = { l, f, i, j, h: high, kind, wet: new Uint8Array(N), cover: new Uint8Array(N), lines: new Float32Array(0) };
   if (l <= MAPPED) S.paper = deadPaper(kinds);
+  if (bare !== null && l > MAPPED) swell(high, bare, l, f, i, j);
   if (bare !== null && l === FINEST) { pock(high, bare, l, f, i, j, 0); S.bare = bare; }
   return S;
 }

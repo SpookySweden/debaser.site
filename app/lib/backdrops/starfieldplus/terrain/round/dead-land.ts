@@ -6,21 +6,22 @@
 import type { World } from '../planet';
 import { smallSheet, type Face } from './afar';
 import { fastLieOf } from './dead-fast';
+import { standNear, type Stand } from './dead-place';
 import { FINEST, METRES, bareOf, lieOf, squareOf } from './dead-square';
 import { LAND } from './finer';
 import { DEAD, deadInks, inLight } from './paper-dead';
 import { deadPaper, deadTable } from './paper-dead-card';
 import { LIGHTS, PAPER, SOFT } from './paper';
 import type { Look, Source } from './round';
-import { nameOf, type Square } from './squares';
+import { nameOf, type Square, type Three } from './squares';
 
 /** Between which heights (metres, lifted) any such land lies: what is thought of a piece whose own bounds aren't known yet. */
 export const DEEP_AND_HIGH: [number, number] = [METRES, 5 * METRES];
 
 /* ---- The helper. */
 /** `faces`: the six squares of level 0, their heights and inks: out of them comes the whole world's small sheet (A WORLD FROM AFAR). */
-export type ToDead = { world: World } | { make: string } | { faces: { h: Float32Array; paper: Uint8Array }[] };
-export type FromDead = { name: string; ms: number; square: Square } | { small: Uint16Array };
+export type ToDead = { world: World } | { make: string } | { faces: { h: Float32Array; paper: Uint8Array }[] } | { fall: { at: Three; sun: Three; wide: number } };
+export type FromDead = { name: string; ms: number; square: Square } | { small: Uint16Array } | { stand: Stand | null };
 export type DeadThread = { postMessage(m: ToDead): void; onmessage: ((e: { data: FromDead }) => void) | null; onerror: ((e: ErrorEvent) => void) | null; terminate(): void };
 const FACES_ = [0, 1, 2, 3, 4, 5].map((f) => nameOf(0, f, 0, 0));
 /** Where each of the six stands among the shares `smallSheet` reads (paper.ts OF_SHARE), and how many those are; and which one an ink of the map's is. */
@@ -34,6 +35,7 @@ export class DeadHand {
     if ('world' in m) { this.world = m.world; return; }
     if ('faces' in m) { const small = smallSheet(m.faces.map(({ h, paper }): Face => { const shares = new Uint8Array(paper.length * SHARES); for (let k = 0; k < paper.length; k += 1) shares[k * SHARES + shareOf(paper[k])] = 255; return { shares, h }; })); this.say({ small }, [small.buffer as ArrayBuffer]); return; }
     const w = this.world; if (w === null) return;
+    if ('fall' in m) { this.say({ stand: standNear(w, m.fall.at, m.fall.sun, m.fall.wide) }, []); return; }
     // (Level 0 the plain way: it is as quick there, and what `dead-fast.ts` has to ask of a world before its first square comes after the ball.)
     const from = performance.now(), [l, f, i, j] = m.make.split('/').map(Number), S = squareOf(l, f, i, j, l === 0 ? lieOf(w, l, f, i, j) : fastLieOf(w, l, f, i, j), bareOf(w));
     this.say({ name: m.make, ms: performance.now() - from, square: S }, [S.h, S.kind, S.wet, S.cover, S.lines, S.paper].flatMap((v) => (v === undefined ? [] : [v.buffer as ArrayBuffer])));
@@ -75,10 +77,18 @@ export class DeadLand implements Source {
   }
   private hear(m: FromDead, k: number): void {
     this.news = true; if ('small' in m) { const S = this.squares.get(FACES_[5]) ?? this.held.get(FACES_[5]); if (S !== undefined) S.small = m.small; return; }
+    if ('stand' in m) { this.stand = m.stand; return; }
     this.busy[k].delete(m.name); this.told.came += 1; this.told.ms += m.ms; this.held.set(m.name, m.square);
     // (The six coarsest are there: the small sheet, from what they are.)
     if (m.square.l === 0 && !this.sheet) { const all = FACES_.map((n) => this.squares.get(n) ?? this.held.get(n)); if (all.every((S) => S !== undefined)) { this.sheet = true; this.threads[k]?.postMessage({ faces: all.map((S) => ({ h: (S as Square).h, paper: (S as Square).paper as Uint8Array })) }); } }
     this.send();
+  }
+  /** Where one who falls comes down (`dead-place.ts`): undefined, nobody has said yet; null, nowhere better than here. Asked for once. */
+  stand: Stand | null | undefined = undefined;
+  private asked = false;
+  fallsTo(at: Three, sun: Three, wide: number): Stand | null | undefined {
+    if (!this.asked) { this.asked = true; this.threads.find((t) => t !== null)?.postMessage({ fall: { at, sun, wide } }); }
+    return this.stand;
   }
   /** The next names to whoever has fewest. */
   private send(): void {
