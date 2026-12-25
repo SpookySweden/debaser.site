@@ -16,7 +16,7 @@ import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
 import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
 import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, refocus, webLiftAt, type LiftView } from './lift';
-import { behindBy, behindLeft, deepestOf, heldThere, mostNow, outFrom, placeAt, placeCompanions, placeDots, refocusAt, sentAt, shareNow, steerAt, steeredTo, towardOn, towardStep } from './toward-door';
+import { about, behindBy, behindLeft, deepestOf, heldThere, mostNow, placeAt, placeCompanions, placeDots, refocusAt, sentAt, shareNow, steerAt, steeredTo, towardOn, towardStep } from './toward-door';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { BY_EDGE } from './drawing-in';
@@ -2983,7 +2983,8 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
   if (action === 'wheel-in' || action === 'wheel-out') {
     const under = { x: p?.x ?? mid.x, y: p?.y ?? mid.y };
     const aimed = aimOf(state, env, under.x, under.y, action === 'wheel-in');
-    const lone = aimed === null ? outFrom(state, env) : null;
+    // (TOWARD: about the one there, wherever the pointer is.)
+    const lone = about(state, env);
     const at = lone?.at ?? under;
     zoomAbout(root, env, action === 'wheel-in' ? ZOOM.step : 1 / ZOOM.step, at.x, at.y, lone?.place ?? aimed, mostNow(state), spreadOf(state));
     aimMet(state, env);
@@ -3004,7 +3005,7 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
     } else zoomAbout(root, env, ZOOM.step, mid.x, mid.y, null, ZOOM.most, spreadOf(state));
   }
   else if (action === 'zoom-out') {
-    const lone = outFrom(state, env);
+    const lone = about(state, env);
     zoomAbout(root, env, 1 / ZOOM.step, lone?.at.x ?? mid.x, lone?.at.y ?? mid.y, lone?.place ?? null, ZOOM.most, spreadOf(state));
   }
   // (Riding a meeting, ESC lets go of it and the view stays; an arrow lets go too.)
@@ -3477,7 +3478,9 @@ export function zoomPast(state: CyclicalState, env: EngineEnv, aimed: boolean): 
   if (panesShown(state) !== 1) return;
   state.root.glide = null;
   const at = (aimed ? env.pointer : null) ?? { x: env.w / 2, y: env.h / 2 };
-  zoomAbout(state.root, env, ZOOM.step, at.x, at.y, aimOf(state, env, at.x, at.y, aimed), mostNow(state) * Math.pow(ZOOM.step, 24), spreadOf(state));
+  const its = aimOf(state, env, at.x, at.y, aimed);
+  const lone = about(state, env);
+  zoomAbout(state.root, env, ZOOM.step, lone?.at.x ?? at.x, lone?.at.y ?? at.y, lone?.place ?? its, mostNow(state) * Math.pow(ZOOM.step, 24), spreadOf(state));
   aimMet(state, env);
 }
 

@@ -58,8 +58,8 @@ export const steerAt = (state: CyclicalState, dot: number): void => far()?.steer
 export const heldThere = (state: CyclicalState): Followed | null => far()?.heldThere(state) ?? null;
 /** Each step, after the galaxies moved. */
 export const towardStep = (state: CyclicalState): void => (far() ?? DOOR.far)?.towardStep(state, DOOR.wanted);
-/** A roll out from past the map: about the galaxy there, wherever the pointer is. */
-export const outFrom = (state: CyclicalState, env: EngineEnv): { at: { x: number; y: number }; place: { x: number; y: number } } | null => far()?.outFrom(state, env) ?? null;
+/** Past the map a roll goes about the galaxy there: the cell it is on its way to, which it keeps, and its place. */
+export const about = (state: CyclicalState, env: EngineEnv): { at: { x: number; y: number }; place: { x: number; y: number } } | null => far()?.about(state, env) ?? null;
 /** The cell galaxy `i` is on its way to. */
 export const sentAt = (state: CyclicalState, i: number, env: EngineEnv): { x: number; y: number } => far()?.sentAt(state, i, env) ?? dotAt(state, i, env, state.root.camTo);
 

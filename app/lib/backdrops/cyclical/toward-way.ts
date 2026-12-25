@@ -1,4 +1,5 @@
 import type { EngineEnv } from '../engine';
+import { galaxyCameraOf, type StarState } from '../starfieldplus/sim';
 import { goingTo } from './click-go';
 import { WIDTH } from './cosmology';
 import { STILL_FROM } from './cycle';
@@ -30,7 +31,7 @@ export const WAY = {
   soon: 16,
   /** The far galaxies painted behind the web come no nearer than at this zoom. */
   behind: 14,
-  /** THE GALAXY STANDS WHOLE: its long half this share of half the window's width, and no more than this share of half its height as it is tilted. */
+  /** THE GALAXY STANDS WHOLE: its long half this share of half the window's width, its short half no more than this share of half its height. (It stands level by then.) */
   whole: { wide: 0.66, high: 0.86 },
 };
 /** The map at its widest, in light-years. (Until it is changed at its one place, `sim.ts`, what it was decided to be: 2 billion; whichever is the smaller.) */
@@ -176,7 +177,7 @@ export function sentAt(state: CyclicalState, i: number, env: EngineEnv): { x: nu
   const to = dotAt(state, i, env, state.root.camTo);
   return to.x >= 0 && to.y >= 0 && to.x < env.w && to.y < env.h ? to : dotAt(state, i, env);
 }
-export function outFrom(state: CyclicalState, env: EngineEnv): { at: { x: number; y: number }; place: { x: number; y: number } } | null {
+export function about(state: CyclicalState, env: EngineEnv): { at: { x: number; y: number }; place: { x: number; y: number } } | null {
   const dot = steeredTo(state, env);
   if (dot < 0 || (MEET.on && inMeeting(state, dot))) return null;
   return { at: sentAt(state, dot, env), place: { x: state.rails.matterX[dot], y: state.rails.matterY[dot] } };
@@ -185,14 +186,20 @@ export function outFrom(state: CyclicalState, env: EngineEnv): { at: { x: number
 // The way, for whoever draws it.
 /**
  * Where one is between the map and the galaxy. `wide`: the picture's width in light-years; `at`: 0 at the map's last zoom, 1 with the galaxy whole, evenly in the logarithm of the width; `centre`: the cell its middle is drawn at.
- * `tilt` (radians, clockwise from level), `flat` (its short half over its long): as it stands there now and all the way in. `size`: its long half in light-years; `cells`: that as it is drawn now (while it is a mark, more than is true);
+ * `tilt` (radians, clockwise from level, the short way round), `flat` (its short half over its long): as it stands there NOW. Its own sky turns the VIEW level on the way in, from some 700,000 light-years on; `turned`: how far it has by now, so what lies
+ * about the galaxy turns with it; `ends`: how it stands once it is whole. `size`: its long half in light-years; `cells`: that as it is drawn now (while it is a mark, more than is true);
  * `whole`: how wide the picture is with it whole.
  */
-export type Way = { dot: number; seed: number; kind: (typeof KIND_IDS)[number]; wide: number; at: number; centre: { x: number; y: number }; tilt: number; flat: number; size: number; cells: number; whole: number };
+export type Way = { dot: number; seed: number; kind: (typeof KIND_IDS)[number]; wide: number; at: number; centre: { x: number; y: number }; tilt: number; flat: number; turned: number; ends: { tilt: number; flat: number }; size: number; cells: number; whole: number };
 /** How wide the picture is with a galaxy whole. */
-function wholeOf(w: number, h: number, { flat, lean }: { flat: number; lean: number }, long: number): number {
-  const high = Math.hypot(Math.sin(lean), flat * Math.cos(lean));
-  return (w * long) / Math.min((WAY.whole.wide * w) / 2, (WAY.whole.high * h) / 2 / high);
+const wholeOf = (w: number, h: number, flat: number, long: number): number => (w * long) / Math.min((WAY.whole.wide * w) / 2, (WAY.whole.high * h) / 2 / flat);
+/** An oval turned half round is itself. */
+const shortWay = (turn: number): number => turn - Math.PI * Math.round(turn / Math.PI);
+/** How the disc lies in its own sky, by the camera there: its axis is the galaxy's own `y`. */
+function discIn(galaxy: StarState): { tilt: number; flat: number } {
+  const { ry, uy, fy } = galaxyCameraOf(galaxy);
+  const flat = Math.abs(fy);
+  return { tilt: flat > 0.95 ? 0 : shortWay(Math.PI / 2 - Math.atan2(uy, ry)), flat };
 }
 /** Null: on the map (nearer out than its last zoom), with nothing steered at, or past the galaxy whole, among its stars. The same number in as out: it goes by the picture alone. */
 export const wayNow = (state: OmegaState): Way | null => wayFrom(state, ZOOM.most * 0.9999);
@@ -217,13 +224,15 @@ function wayFrom(state: OmegaState, from: number): Way | null {
   const size = longLy(trait);
   const wide = wideAt(w, h, zoom);
   const first = wideAt(w, h, ZOOM.most);
-  const whole = wholeOf(w, h, oval, size);
+  const whole = wholeOf(w, h, oval.flat, size);
+  const lean = oval.flat > 0.95 ? 0 : shortWay(oval.lean);
+  const lies = inside && galaxy !== null ? discIn(galaxy) : { tilt: lean, flat: oval.flat };
   const at = Math.log(first / wide) / Math.log(first / whole);
   if (at > 1.0001) return null;
   const centre = inside && galaxy !== null ? middleCell(galaxy) : dotAt(cosmos, dot, { w, h } as EngineEnv);
   const cells = inside ? (farCells(trait) * zoom) / deepest : webOvalOf(cosmos, dot, zoom * shareNow(cosmos, dot)).half;
   const seed = state.rung === 'cosmos' ? galaxySeed(cosmos.u, cosmos.n, cosmos.cycle.matter, dot) : state.seed;
-  return { dot, seed, kind: KIND_IDS[trait & 3], wide, at: clamp01(at), centre, tilt: oval.lean, flat: oval.flat, size, cells, whole };
+  return { dot, seed, kind: KIND_IDS[trait & 3], wide, at: clamp01(at), centre, tilt: lies.tilt, flat: lies.flat, turned: shortWay(lies.tilt - lean), ends: { tilt: 0, flat: oval.flat }, size, cells, whole };
 }
 /** (Only as one came: following its middle. Come out from a star, that is kept, as it was.) */
 export function beforeIt(state: OmegaState): boolean {
