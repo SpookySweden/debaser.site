@@ -19,11 +19,11 @@ export const NEAR = { /** Of a depth, before its own size: from where on a patch
 export const depthOf = (size: number): number => 1 - Math.log2(2 * LENS * size) / 2;
 export const sizeAt = (depth: number): number => wideOf(depth) / (2 * LENS);
 
-export type Near = { /** Those there, coarse before fine. `age`: 0 to 1, how far it has come; `goes`: another has taken its place. */ patches: { patch: Patch; shown: Shown; drawn: Drawn; age: number; /** The same for its galaxies, which take longer. */ shine: number; goes: boolean; /** How much of it, and of its galaxies, there was when another took its place: from there it goes, and never comes again. */ left: number; dims: number }[]; /** Those to come when their minute does: each goes on where one that is there ends. */ next: Patch[]; /** The page's own galaxies: which they are, and which of them a patch has now. */ names: Map<number, number>; hers: Uint8Array; /** The light they were last shown with. */ lit: Float32Array; /** How much of it the eye let through (`GALAXY.eases`). */ dimmer: number; /** Some of them are still coming up. */ rising: boolean; rest: Resting };
+export type Near = { /** The depth of its widest patch, which takes over from what was there before any. */ first: number; /** Those there, coarse before fine. `age`: 0 to 1, how far it has come; `goes`: another has taken its place. */ patches: { patch: Patch; shown: Shown; drawn: Drawn; age: number; /** The same for its galaxies, which take longer. */ shine: number; goes: boolean; /** How much of it, and of its galaxies, there was when another took its place: from there it goes, and never comes again. */ left: number; dims: number }[]; /** Those to come when their minute does: each goes on where one that is there ends. */ next: Patch[]; /** The page's own galaxies: which they are, and which of them a patch has now. */ names: Map<number, number>; hers: Uint8Array; /** The light they were last shown with. */ lit: Float32Array; /** How much of it the eye let through (`GALAXY.eases`). */ dimmer: number; /** Some of them are still coming up. */ rising: boolean; rest: Resting };
 /** What is known of the pictures made of the cloth: the view last painted, those made (each lies over the one before it), whether one is awaited, and the steps since anything was asked. */
 type Made = { lit: Float32Array; far: Float32Array; patch: Patch; stand: Stand; runs: number; w: number; h: number; lens: number; much: number; fine: number; /** The first, which takes over from the web itself, or one of the same view as the last, only later or finer: it may come slowly. */ slow: boolean; /** How deep its layer is, and how thick its thinnest tenth (`web-still.ts`). */ deep?: number; least?: number; /** Made of the woven leaves: quickly, so many follow one another; `turn`: with so many of them there. */ woven: boolean; turn: number };
 type Resting = { last: Stand | null; made: Made[]; waits: boolean; since: number; /** How many pictures the helper takes for one, and how the view goes from picture to picture: what one looks at (3), turn, tip, size (on the logarithm). */ took: number; goings: number[]; /** How far the first of them has come: it takes over from the web itself. */ come: number; /** Something still goes over: the next picture is wanted at once. */ goes: boolean };
-export const newNear = (seats: Seats | null = null): Near => ({ patches: [], next: [], names: new Map(seats === null ? [] : [...seats.name].map((name, i): [number, number] => [name, i]).filter(([name]) => name >= 0)), hers: new Uint8Array(seats?.name.length ?? 0), lit: new Float32Array(seats?.name.length ?? 0), dimmer: 1, rising: false, rest: { last: null, made: [], waits: false, since: 0, took: 30, goings: [0, 0, 0, 0, 0, 0], come: 0, goes: false } });
+export const newNear = (seats: Seats | null = null, first = DEPTHS.first): Near => ({ first, patches: [], next: [], names: new Map(seats === null ? [] : [...seats.name].map((name, i): [number, number] => [name, i]).filter(([name]) => name >= 0)), hers: new Uint8Array(seats?.name.length ?? 0), lit: new Float32Array(seats?.name.length ?? 0), dimmer: 1, rising: false, rest: { last: null, made: [], waits: false, since: 0, took: 30, goings: [0, 0, 0, 0, 0, 0], come: 0, goes: false } });
 const NONE = new Float32Array(0);
 /** How much a finer ball says of each box of a coarser patch. */
 function heldBy(patch: Patch, finer: Patch | null): Float32Array {
@@ -61,7 +61,7 @@ export function taken(near: Near, patch: Patch): void {
     it.shown = shownOf(it.patch, patch);
     handed(it.drawn, drawn);
   }
-  if (patch.depth === DEPTHS.first) {
+  if (patch.depth === near.first) {
     near.hers.fill(0);
     for (const j of drawn.own) if (j >= 0) near.hers[j] = 1;
   }
@@ -85,7 +85,7 @@ export function aged(near: Near, still: boolean): boolean {
 }
 const clear = (v: number): number => Math.max(0, Math.min(1, v));
 /** How much of a depth has come in, by how deep one looks. */
-const comes = (depth: number, k: number): number => clear(k === DEPTHS.first ? (depth - (k - NEAR.first)) / NEAR.first : (depth - (k - NEAR.from)) / NEAR.over);
+const comes = (depth: number, k: number, first = DEPTHS.first): number => clear(k === first ? (depth - (k - NEAR.first)) / NEAR.first : (depth - (k - NEAR.from)) / NEAR.over);
 
 const offOf = (p: Patch, q: V3): V3 => [0, 1, 2].map((c) => nearest(q[c] - p.middle[c])) as unknown as V3;
 /** Where the eye stands from a patch's middle: by the shortest way round to what one looks at, for the eye itself may stand more than half the box off. */
@@ -149,10 +149,10 @@ export function layersOf(near: Near, stand: Stand, w: number, h: number, minute:
     const k = patch.depth;
     const next = near.patches.filter((it) => it.patch.depth === k + 1 && !it.goes);
     // (Where the finer one stands this one gives way to it, as far as it has come; and once it is all there, everywhere.)
-    const there = next.length === 0 ? 0 : comes(depth, k + 1) * here(k + 1);
+    const there = next.length === 0 ? 0 : comes(depth, k + 1, near.first) * here(k + 1);
     const own = goes ? left * (1 - Math.max(0, ...near.patches.filter((it) => it.patch.depth === k && !it.goes).map((it) => it.age))) : age;
-    const much = comes(depth, k) * own * (1 - (there >= 1 ? clear((depth - k - NEAR.gone) / 0.5) * holds(next[0].patch, stand) : 0));
-    if (k === DEPTHS.first && !goes) base = 1 - ease(clear((depth - (k - 0.4)) / 0.45) * here(k));
+    const much = comes(depth, k, near.first) * own * (1 - (there >= 1 ? clear((depth - k - NEAR.gone) / 0.5) * holds(next[0].patch, stand) : 0));
+    if (k === near.first && !goes) base = 1 - ease(clear((depth - (k - 0.4)) / 0.45) * here(k));
     if (much <= 0.01) continue;
     const s = standIn(patch, stand);
     shown.runs = runsAt(patch, minute);

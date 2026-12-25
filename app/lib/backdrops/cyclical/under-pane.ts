@@ -7,7 +7,8 @@ import { widthAt } from './cosmology';
 import { baseOf, heightOf, liftsOf, keepLifts, openAt } from './lift';
 import { H, W } from './rails';
 import { newCaster, type Caster, type Layer } from './web-cast';
-import { DEPTHS, wideOf } from './web-hairs';
+import { PATCHES as DEPTHS } from './under-words';
+import { wideOf } from './web-hairs';
 import { aged, followed, following, layersOf, newNear, runsAt, sizeAt, taken, untilOf, type Near } from './web-near';
 import type { Eye, Look } from './web-paint';
 import { ease } from './web-ripples';
@@ -56,7 +57,7 @@ export const PANE = {
 type V3 = readonly [number, number, number];
 type Asking = { depth: number; next: boolean; minute: number; until: number; anew: boolean };
 type Pane = { key: string; helper: UnderHelper | null; failed: boolean; near: Near; caster: Caster; asking: Asking | null; /** What came, till the next picture. */ came: UnderPatch[]; tick: number; minute: number; pace: number; /** Steps the helper needs for a patch. */ takes: number; asked: number; rests: number; at: string; idle: number; pin: number; depths: Float32Array | null; ours: boolean; web: Uint32Array; had: Uint32Array; cover: Float32Array; plane: number };
-const fresh = (key: string): Pane => ({ key, helper: null, failed: false, near: newNear(), caster: newCaster(), asking: null, came: [], tick: -1, minute: NaN, pace: 0, takes: 240, asked: 0, rests: 0, at: '', idle: 0, pin: -1, depths: null, ours: false, web: new Uint32Array(0), had: new Uint32Array(0), cover: new Float32Array(0), plane: NaN });
+const fresh = (key: string): Pane => ({ key, helper: null, failed: false, near: newNear(null, DEPTHS.first), caster: newCaster(), asking: null, came: [], tick: -1, minute: NaN, pace: 0, takes: 240, asked: 0, rests: 0, at: '', idle: 0, pin: -1, depths: null, ours: false, web: new Uint32Array(0), had: new Uint32Array(0), cover: new Float32Array(0), plane: NaN });
 let pane: Pane | null = null;
 export function endUnder(): void {
   pane?.helper?.end();
