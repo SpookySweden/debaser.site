@@ -13,7 +13,7 @@ const PLANTS = {
   twice: ['matter', 'toward-make.ts', 'CLOTH = { cold: HAZE.half,', 'CLOTH = { cold: 0 * HAZE.half,'],
   asked: ['off', 'toward-door.ts', 'if (name !== TOWARD_SAYS.on) return false;', 'if (name !== TOWARD_SAYS.on) { if (!DOOR.wanted) towardSaid(TOWARD_SAYS.on); return false; }'],
   leap: ['way', 'toward-door.ts', 'export const mostNow = (state: CyclicalState): number => far()?.mostNow(state) ?? ZOOM.most;', 'export const mostNow = (state: CyclicalState): number => { void state; return ZOOM.most; };'],
-  gone: ['way', 'toward-pane.ts', 'const share = towardShare(way);', 'const share = 0 * towardShare(way); pixels.fill(ground0(state));', 'let pane: Pane | null = null;', 'let pane: Pane | null = null;\nconst ground0 = (s: OmegaState): number => (s.cosmos.ground === 0 ? 0xff000000 : s.cosmos.ground);'],
+  gone: ['way', 'toward-pane.ts', 'const share = shareOf(way);', 'const share = 0 * shareOf(way); pixels.fill(ground0(state));', 'let pane: Pane | null = null;', 'let pane: Pane | null = null;\nconst ground0 = (s: OmegaState): number => (s.cosmos.ground === 0 ? 0xff000000 : s.cosmos.ground);'],
 };
 const GROUPS = [['strands:0:14'], ['strands:14:27'], ['strands:27:40'], ['matter'], ['off'], ['way']];
 const run = (args) => new Promise((done) => { let said = ''; const p = spawn(process.execPath, ['--max-old-space-size=3800', __filename, ...args]); p.stdout.on('data', (d) => { said += d; }); p.stderr.on('data', (d) => { said += d; }); p.on('close', (code) => done({ code, said })); });

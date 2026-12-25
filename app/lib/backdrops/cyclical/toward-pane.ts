@@ -8,6 +8,7 @@ import { WEB_LY } from './map-width';
 import { CYCLICAL_CLOCK } from './sim';
 import { inLight, inMaps, MAP_WIDE } from './toward-pull';
 import type { Way } from './toward-way';
+import { WIDTH, widthAt } from './cosmology';
 import { PANE as UNDER, underGoes, underWeb } from './under-pane';
 import { newCaster, type Caster } from './web-cast';
 import { PAGE } from './web-hold';
@@ -55,6 +56,14 @@ export const towardSays = (): string => (pane === null ? 'nothing asked' : `row 
 /** For the benches. */
 export const towardThere = (): number => pane?.there.length ?? 0;
 
+/**
+ * ONE MEASURE WITH THE MAP. The web's cloth is counted in maps, and the map spreads as the hour runs: a picture of it at a zoom is so much narrower in light-years early in the hour than late, and holds the same cloth. The helper's light-years are those of the map at its WIDEST; so all
+ * that is asked of it, and every width held against one of its pictures, is told in those. (Else the web about the galaxy is another size than the web it takes over from: 1.13 times at minute 24, 1.76 at minute 12.)
+ */
+const atWidest = (way: Way, f: number): Way => {
+  const by = WIDTH.widest / widthAt(f);
+  return { ...way, wide: way.wide * by, size: way.size * by, whole: way.whole * by };
+};
 const between = (v: number, [from, to]: readonly number[]): number => ease(Math.max(0, Math.min(1, Math.log(v / from) / Math.log(to / from))));
 /** Which way its disc is turned, from how it stands on the screen: its long half `tilt` from level, `flat` its short half over its long. */
 const upOf = ({ tilt: now, turned, flat }: Way): readonly number[] => {
@@ -103,7 +112,8 @@ function byOf(it: Station, at: readonly number[], turned: number, size: number, 
   return [0, 0, 1, c, s, (-c * w - s * h) / 2, -s, c, (s * w - c * h) / 2, at[0] - it.at[0], at[1] - it.at[1], it.size - size, it.focal, it.size, (it.deep * it.size * (it.w / 2)) / it.focal];
 }
 /** On the way there, or nearly: what is wanted is asked for. */
-export function towardSoon(state: OmegaState, env: EngineEnv, palette: Palette, way: Way): void {
+export function towardSoon(state: OmegaState, env: EngineEnv, palette: Palette, seen: Way): void {
+  const way = atWidest(seen, state.cosmos.rails.f);
   const { w, h } = env;
   // (By the clock on the wall: the map's own steps stand still while one is in a galaxy's sky.)
   const now = CYCLICAL_CLOCK.now();
@@ -147,7 +157,9 @@ const mixed = (a: readonly number[], b: readonly number[], t: number): [number, 
 /** How wide a picture is that this one covers (light-years), but for its last soft cells. */
 const reaches = (s: Station, w: number): number => (s.wide * (s.w - 40)) / w;
 /** How much of the way's own web stands in the picture (the rest is the web under the map). */
-export function towardShare(way: Way): number {
+export const towardShare = (way: Way | null): number => (way === null ? 0 : WIDE.share);
+const WIDE = { share: 0 };
+function shareOf(way: Way): number {
   if (pane === null) return 0;
   const most = [...pane.there, ...pane.before].reduce((v, { station, age }) => (reaches(station, pane?.asked.w ?? 1) >= way.wide && station.wide < way.wide * 2.9 ? Math.max(v, pane?.before.some((it) => it.station === station) ? 1 : age) : v), 0);
   return between(way.wide, PANE.comes) * ease(most);
@@ -211,13 +223,16 @@ function stays(pixels: Uint32Array, way: Way, w: number, h: number, much: number
     pixels[i] = to >>> 0;
   }
 }
-export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEnv, palette: Palette, way: Way): void {
-  towardSoon(state, env, palette, way);
+export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEnv, palette: Palette, seen1: Way): void {
+  towardSoon(state, env, palette, seen1);
+  const way = atWidest(seen1, state.cosmos.rails.f);
+  WIDE.share = 0;
   const { w, h } = env;
   if (pane === null) return;
   const its = pane;
   MAP_WIDE.ly = WEB_LY;
-  const share = towardShare(way);
+  const share = shareOf(way);
+  WIDE.share = share;
   // (One web, not two: what this one has taken over the other no longer lays. This one comes up first, then the other goes: both half there at once the light would sag.)
   UNDER.left = 1 - ease(Math.max(0, Math.min(1, (share - 0.45) / 0.55)));
   if (state.rung === 'cosmos') LAST.at = underWeb() === null ? null : { wide: way.wide, x: way.centre.x, y: way.centre.y };

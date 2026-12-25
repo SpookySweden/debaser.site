@@ -1,0 +1,20 @@
+/* THE SEAM, looked at: where the web under the map hands over to the way to one galaxy, in the page's own code. Waits at zoom --from till all is made, rolls in with --rate rolls a second to --to light-years, rests, and rolls out again; thirty pictures a second.
+   node --max-old-space-size=5000 Temp/THE-SEAM/seam.cjs <folder> [--rate 2] [--slow 0.3: how slow the helper] [--leave a,b: parts left out, LEFT below] [--png 1] [--n 500 --minute 24 --dot 8813: the journey's own] [--w 384 --h 216]
+   Of each picture against the one before, carried by as much as the wheel moved it: `light` (how much brighter or darker all of it is, in 100), `same` (1: the same threads in the same places; high-passed and correlated), `off` (how far the threads lie beside, cells: the nine tenths of the tiles that hold a thread). */
+'use strict';
+const fs = require('node:fs'), { stage, opt } = require('../ROPE-TO-GALAXY/wheel-kit.cjs'), { compare } = require('./against.cjs');
+/** What can be left out, a line of the source changed. */
+const LEFT = require('./left.cjs');
+const out = process.argv[2], num = (n, d) => Number(opt(n, d)), w = num('w', 384), h = num('h', 216), rate = num('rate', 2), leave = (opt('leave', '') || '').split(',').filter(Boolean);
+const planted = leave.length === 0 ? null : (file, source) => { for (const n of leave) for (const [f, a, b] of LEFT[n]) if (file.replace(/\\/g, '/').endsWith(`/${f}`)) { if (!source.includes(a)) throw new Error(`${n}: nothing to leave out in ${f}`); source = source.replace(a, b); } return source; };
+(async () => { fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
+  const p = await stage({ toward: true, web: true, n: num('n', 500), minute: num('minute', 24), w, h, skip: 1000, slow: num('slow', 0.3), planted }), P = p.lib('toward-pane.ts'), dot = num('dot', 8813), U = p.pane(), t0 = Date.now();
+  const waits = (on, most = 6000) => { for (let k = 0; k < most && on(); k += 10) p.tick(10); }, from = num('from', 12);
+  p.over(dot, from); p.tick(3); waits(() => U.underWaits() || U.underMakes()); p.over(dot, from); p.tick(20); waits(() => !U.underRests(), 1500); p.over(dot, from); p.tick(60);
+  const rows = []; let was = null, f = 0, step = 0; const per = 60 / rate;
+  const look = (what) => { p.draw(); const way = p.way(), wide = p.wide(dot), at = p.where(dot), px = p.px, r = was === null ? { light: 0, same: 1, off: 0, mean: 0, lit: 0 } : compare(was.px, px, w, h, { by: wide / was.wide, from: was.at, to: at }); if (was === null) Object.assign(r, compare(px, px, w, h, { by: 1, from: at, to: at })); rows.push({ f, what, wide: wide / 1e6, rung: p.state.rung, share: way === null ? 0 : P.towardShare(way), left: U.PANE.left, there: P.towardThere(), ...r }); was = { px: px.slice(), wide, at }; if (opt('png', '0') === '1') p.png(`${out}/${String(f).padStart(4, '0')}.png`); f += 1; };
+  const go = (n, what) => { for (let i = 0; i < n; i += 1) { p.tick(1, false); step += 1; if (step % 2 === 0) look(what); } };
+  go(20, 'rest'); let rolls = 0; for (; rolls < 40 && p.wide(dot) / 1e6 > num('to', 3); rolls += 1) { p.act('wheel-in'); go(per, 'in'); } go(num('rest', 60), 'deep'); for (let r = 0; r < rolls; r += 1) { p.act('wheel-out'); go(per, 'out'); } go(60, 'end');
+  fs.writeFileSync(`${out}/rows.json`, JSON.stringify(rows)); const top = (list, key, sign = 1) => [...list].sort((a, b) => sign * (b[key] - a[key])).slice(0, 4).map((r) => `${r[key].toFixed(2)} at ${r.f} (${r.what}, ${r.wide.toFixed(1)})`).join('; ');
+  for (const way of ['in', 'out']) { const l = rows.filter((r) => (way === 'in' ? ['in', 'deep'] : ['out', 'end']).includes(r.what)); console.log(`${leave.join() || 'as it is'}, ${way}, ${rate} rolls a second: light ${top(l, 'light')} | least alike ${top(l, 'same', -1)} | off ${top(l, 'off')} | least lit ${top(l, 'lit', -1)}`); }
+  console.log(`${rows.length} pictures, ${rolls} rolls, ${((Date.now() - t0) / 1000).toFixed(0)} s; kept MB of the way ${(p.lib('web-hold.ts').PAGE.bytes / 1048576).toFixed(0)}; ${P.towardSays()}`); process.exit(0); })();
