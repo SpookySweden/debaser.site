@@ -18,8 +18,7 @@ const CLOUDS = 'starfieldplus/arms-clouds.ts', KERNEL = 'starfieldplus/arms-kern
 const PLANTS = {
   on: [ARMSF, 'export const ARMS = { on: false as boolean };', 'export const ARMS = { on: true as boolean };', '1'],
   hangs: ['C', 'WORK = TILES = DRAWN = 0; for', 'static i32 often_; often_ += 1; WORK = TILES = DRAWN = 0; P[0] += (often_ & 7) * 2e-4f; for', '2'],
-  atonce: [POSTS, 'const CLOUDS_COME = [0.62, 0.24] as const;', 'const CLOUDS_COME = [0.25, 0.24] as const;', '3'],
-  black: ['C', 'least = c->lit ? 0.6f : 0.22f;', 'least = 1;', '3'],
+  lamp: [POSTS, 'const LEAVES_ARMS = [0.0025, 0.02] as const;', 'const LEAVES_ARMS = [0.0125, 0.0145] as const;', '3'],
   swims: ['C', 't = MAX(t, zero);', 't = MAX(tm, zero);', '4'],
   drifts: ['C', 'c->s[0] = q[8];', 'c->s[0] = q[8] + P[0] * 6;', '5'],
   veiled: [CLOUDS, 'Object.assign(seam, { w, h, veil, veilFar: far });', 'Object.assign(seam, { w, h, veil: new Float32Array(w * h).fill(1), veilFar: far });', '6'],
@@ -91,9 +90,9 @@ const test = {
   7() {
     const { side, dotOf, into } = require('./hearth/kit.cjs'), me = side(ROOT, { hearth: true, f: 0.3, plants: planted() }), A = me.L(ARMSF), P = me.L(POSTS), M = me.L('starfieldplus/arms-suns.ts'), S = me.L('starfieldplus/arms-seam.ts'), H = me.L('starfieldplus/hearth-live.ts'); assert.deepEqual([A.ARMS.on, P.POSTS.on], [false, false]);
     assert.equal(A.armsAsked('?a=2&arms=1'), true); assert.equal(A.armsAsked('?arms=0'), false); assert.equal(A.armsAsked('?harms=1'), null); me.act(A.ARMS_ON); assert.deepEqual([A.ARMS.on, P.POSTS.on], [true, true], 'the sky does not hear it');
-    const g = into(me, dotOf(me, 'spiral', 0)), W = me.L('starfieldplus/whereabouts.ts'), seen = []; void H; const own = S.SUNS.in; assert.ok(own, 'nobody draws the suns'); S.SUNS.in = (px, w, h, c, u, look, share) => { const was = px.slice(); own(px, w, h, c, u, look, share); let n = 0; for (let i = 0; i < px.length; i += 1) if (px[i] !== was[i]) n += 1; seen.push([share, n]); };
+    const g = into(me, dotOf(me, 'spiral', 0)), W = me.L('starfieldplus/whereabouts.ts'), seen = []; void H; const own = S.SUNS.in; assert.ok(own, 'nobody draws the suns'); let made = null; S.SUNS.in = (px, w, h, c, u, look, share) => { made ??= M.sunsReady(look); const was = px.slice(); own(px, w, h, c, u, look, share); let n = 0; for (let i = 0; i < px.length; i += 1) if (px[i] !== was[i]) n += 1; seen.push([share, n]); };
     for (let k = 0; k < 12 && Math.hypot(...['x', 'y', 'z'].map((v) => W.galaxyCameraOf(g)[v])) / g.portrait.radius < 2.5; k += 1) { me.act('wheel-out'); for (let j = 0; j < 26; j += 1) { me.step(); me.draw(); } } for (let k = 0; k < 90; k += 1) { me.step(); me.draw(); } seen.length = 0; me.env.pointer = { x: 170, y: 130, down: false };
-    for (let k = 0; k < 14; k += 1) { me.act('wheel-in'); for (let j = 0; j < 26; j += 1) { me.step(); me.draw(); } } const first = seen.findIndex(([s]) => s > 0.2), whole = seen.filter(([s]) => s > 0.9); assert.ok(whole.length > 20, 'the suns are never asked for'); assert.ok(seen[first][1] > 10, `${seen[first][1]} dots of suns in the first picture that has a fifth of the way down`); assert.ok(Math.min(...whole.map((v) => v[1])) > 1500, 'among the arms some picture has hardly a sun');
+    for (let k = 0; k < 14; k += 1) { me.act('wheel-in'); for (let j = 0; j < 26; j += 1) { me.step(); me.draw(); } } const first = seen.findIndex(([s]) => s > 0.2), whole = seen.filter(([s]) => s > 0.9); assert.ok(whole.length > 20, 'the suns are never asked for'); assert.equal(made, true, 'the first picture of the way down asks for suns nobody has made yet'); assert.ok(seen[first][1] > 10, `${seen[first][1]} dots of suns in the first picture that has a fifth of the way down`); assert.ok(Math.min(...whole.map((v) => v[1])) > 1500, 'among the arms some picture has hardly a sun');
     me.act(A.ARMS_OFF); seen.length = 0; for (let k = 0; k < 5; k += 1) { me.step(); me.draw(); } assert.equal(seen.length, 0); return `${seen.length} asked when off; from the first picture on, ${whole.length} pictures with ${Math.min(...whole.map((v) => v[1]))} dots of suns at the least`;
   },
 };
