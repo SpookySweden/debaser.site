@@ -5,7 +5,7 @@
  */
 'use strict';
 const K = require('../hearth/kit.cjs'), { ROOT } = K, W = require('../hearth/ways-kit.cjs');
-const BASE = '79ffeb4c1';
+const BASE = 'cf02f5108';
 const FORCED = new WeakMap();
 /** Before an engine starts: the switch, and the way in for `force`. */
 const lit = (on, mist = null) => (L) => { let G; try { G = L('cyclical/glow.ts'); } catch { return; } G.GLOW.on = on; const was = G.glowIn, it = { mist }; G.glowIn = (v) => (G.GLOW.on ? it.mist ?? was(v) : null); FORCED.set(L, it); };
