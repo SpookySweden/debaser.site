@@ -21,7 +21,7 @@ const s = T.sky(hour);
 const meet = s.list()[k];
 const m = meet.plan.swing.moments;
 const name = `${meet.plan.bodies[0].kind}-${meet.plan.bodies[1].kind}`;
-const STAGES = [['1-alone', -0.01], ['2-first-touch', 0.12 * m.pass1], ['3-first-pass', m.pass1 + 0.025], ['4-tails', m.pass1 + 0.6 * (m.pass2 - m.pass1)], ['5-falling-together', m.pass2 + 0.6 * (m.meet - m.pass2)], ['6-one-galaxy', 1.05], ['7-later', 1.6]];
+const STAGES = [['1-alone', -0.01], ['2-first-touch', 0.12 * m.pass1], ['3-first-pass', m.pass1 + 0.025], ['4-tails', m.pass1 + 0.6 * (m.pass2 - m.pass1)], ['5-falling-together', m.pass2 + 0.6 * (m.meet - m.pass2)], ['6-one-galaxy', 1.05]];
 const ready = () => { for (let q = 0; q < 14; q += 1) { s.full(); if (meet.pair !== null || meet.left !== null) break; } return s.full(); };
 console.log(name, 'moments', JSON.stringify(m));
 for (const [stage, f] of STAGES) {

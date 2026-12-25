@@ -436,7 +436,8 @@ function* restOf(pair: Pair, d: 0 | 1): Generator<number, Rest, void> {
     if (i % MAKE.slice.grains === MAKE.slice.grains - 1) yield i;
     grainInto(pair, 1, d, i, p, 0);
     for (let q = 0; q < 3; q += 1) rest.at[i * 3 + q] = Math.max(-32767, Math.min(32767, Math.round(p[q] * REST)));
-    rest.tone[i] = isTail(pair, d, i) ? 0 : newly ? lies(p) : toneOut((Math.hypot(p[0], p[1], p[2]) * s.radius) / UNIT);
+    // (Each by a line of its own, a hair nearer in or farther out: ridden, one line for all is the hard edge of a ball.)
+    rest.tone[i] = isTail(pair, d, i) ? 0 : newly ? lies(p) : toneOut(((Math.hypot(p[0], p[1], p[2]) * s.radius) / UNIT) * (0.5 + luck(s.body.seed, 0x97, i)));
     rest.old[i] = Math.floor(255.99 * (s.seeds.old?.[i] ?? luck(s.body.seed, 0x96, i)));
   }
   return rest;
