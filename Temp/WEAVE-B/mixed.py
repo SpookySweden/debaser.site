@@ -5,18 +5,17 @@ import sys, os, json, numpy as np
 import flight as F
 from pack import piece
 FAN, OUT, CAP = (0, 60, 120), (-4, -3, -2, 2, 3, 4), .4          # no bit of a cloth stands for more than so far to a side (pictures)
-STEP = .02
-def shares(fan=FAN, out=OUT, R=3.2, many=6_000_000):
-    """For every cloth: how thick a piece of the beginning a dot of it stands for, by how far from the line it began."""
-    p = np.random.default_rng(3).uniform(-R, R, (many, 2)); best, who, where = np.full(many, CAP), np.full(many, -1), np.zeros(many)
-    for i, c in enumerate([*fan, *(('leaf', n) for n in out)]):
-        if isinstance(c, tuple): off, t = p[:, 1]-c[1]*.3, p[:, 0]
-        else: a = np.radians(c); t, off = p[:, 0]*np.cos(a)+p[:, 1]*np.sin(a), p[:, 1]*np.cos(a)-p[:, 0]*np.sin(a)
-        s = np.abs(off) < best; best[s] = np.abs(off[s]); who[s] = i; where[s] = t[s]
-    n = int(2*R/STEP); got = {}
-    for i, c in enumerate([*fan, *(('leaf', n_) for n_ in out)]):
-        h = np.bincount(np.clip(((where[who == i]+R)/STEP).astype(int), 0, n-1), minlength=n)*(2*R)**2/many/STEP; h = (h+h[::-1])/2 if not isinstance(c, tuple) else h; got[c] = np.convolve(np.pad(h, 2, mode='edge'), np.ones(5)/5, 'valid')
-    return lambda c, t: np.interp(t, (np.arange(n)+.5)*STEP-R, got[c])
+R, STEP, FINE = 3.2, .02, .001
+H60 = np.sqrt(.75); WAYS = {0: (1., 0.), 60: (.5, H60), 120: (-.5, H60)}          # a plane's way across the rope
+def shares():
+    """For every cloth: how thick a piece of the beginning a dot of it stands for, by how far along its way from the line it began: straight up and down from the dot, as far as no other cloth is nearer. The same sum as `sharesOf` in cloths.ts."""
+    lines = [(*WAYS[a], 0.) for a in FAN]+[(1., 0., n*.3) for n in OUT]; t = (np.arange(int(round(2*R/STEP)))+.5)*STEP-R; u = (np.arange(int(round(2*CAP/FINE)))+.5)*FINE-CAP; got = {}
+    for i, c in enumerate([*FAN, *(('leaf', n) for n in OUT)]):
+        x, y, off = lines[i]; px, py = t[:, None]*x-u*y, t[:, None]*y+u*x+off; mine = np.abs(u)*np.ones((len(t), 1)); ok = np.ones_like(mine, bool)
+        for j, (X, Y, o) in enumerate(lines):
+            if j != i: d = np.abs((py-o)*X-px*Y); ok &= (d > mine) | ((d == mine) & (j > i))
+        got[c] = ok.sum(1)*FINE
+    return lambda c, v: np.interp(v, t, got[c])
 class Mixed(F.Flight):
     def __init__(o, fan='kept/three', leaves='kept/leaves', levels=(1, 2, 3, 4, 5), stars=True):
         super().__init__(fan, [str(a) for a in FAN], levels, False); W = shares(); o.fan = [str(a) for a in FAN]

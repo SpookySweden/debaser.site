@@ -50,8 +50,25 @@ One plane, nine cloths, 0.3 of a picture apart where matter was even. Each stand
 *Fault:* one cloth alone: 65 of 100 empty (a longer way). No jump in the light on the way through (at most 1.04 times the neighbouring steps).
 **And from the side they are no curtains:** `leaves.png` shows them from 0, 45 and 90 degrees (lower left: straight along their planes; lower right: the fan). The coarse web has bent them so much that no bars and no bands are seen.
 **How woven** (`woven.cjs`, original / leaves from 0, 45, 90 degrees): threads in ten cells 1.0 / 1.3, 1.3, 1.3; width 5.1 / 3.0, 3.4, 3.4; gaps 0.56 / 0.49, 0.49, 0.51; followed 21 / 18, 17, 27; white 0.8 / 0. So finer and more of them than the original's, no white knots, and the same from every side.
-**So I propose leaves instead of a fan:** the matter adds up by itself, no angle is preferred, the list is a plain count (depth, number of the leaf), and one gathers only those that come into the picture. Price: about nine at depth 3 instead of three to six; by A's 3.1 s that is some 28 s on one core, less where a leaf ends outside.
-**How they could nest:** a finer depth's leaves every quarter of that, each fourth one lying in a coarser leaf and gliding out of it; the three between come in from the one beside them. Not tried.
+**But nine leaves in one rope make a wash again,** seen at depth 4: each has fine threads of its own that don't feel the others', and nine sets of them one behind another even out. That is the suspicion of the brief, come back.
+
+## 4b. THE BEST OF BOTH: the fan in the rope, leaves in the hollows (`mixed.py`)
+Three planes through the rope's line, which glide from depth to depth; and beside the first of them three leaves to either side (0.6, 0.9, 1.2 pictures off), which come in as one nears. **Every bit of the beginning belongs to the cloth nearest to it:** as all of them hold the rope's way, that is one small sum in the plane across it (`shares`), and nothing is set by hand whatever cloths are in the list.
+| | the whole | the rope | the hollow |
+|---|---|---|---|
+| depth 3, nine cloths | 0.99 | 0.94 | 0.94 |
+| depth 4, nine cloths | 0.90 | 1.00 | **0.32** (its own cloths alone; what fell in from farther off lies in the coarser cloths, which are drawn too but not counted here) |
+
+And light by the square of how thick matter lies, in 16 slices through the layer (B's from the first round): one dense thread outshines the thin many behind one another.
+| Woven at depth 4 | the original | from 60 | from 0 | from 90 |
+|---|---|---|---|---|
+| threads in ten cells | 1.7 | 1.5 | 1.4 | 1.6 |
+| width | 2.2 | 2.2 | 2.1 | 2.0 |
+| gaps darker by | 0.50 | 0.48 | 0.49 | 0.47 |
+| followed | 11 | 14 | 15 | 13 |
+| white in 1,000 | 6.1 | 6.0 | 4.3 | 8.6 |
+
+**For A and C:** the list is then nine cloths a depth: name, plane, how far from the line; and a dot's weight is a table by how far along its cloth it began. The fan first, the leaves while one looks.
 
 ## 5. The flight (`pack.py`, `lay.c`, `flight.py`)
 Every dot goes from its place in the coarser cloth to its own while one nears by one depth; its galaxies are fixed on the even beginning and go with it. One scale of heat for the whole way.
