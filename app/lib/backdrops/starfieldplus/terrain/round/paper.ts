@@ -8,7 +8,7 @@
  *  - THREE LIGHTS out of the slope read broad: sunlit, plain, shade. Each kind has its three inks in a table made beforehand, so nothing is mixed at a look.
  */
 import { at as inkAt, lightOf, litBy } from '../ground-inks';
-import { COUNTRY, countryWords, steepest } from './paper-country';
+import { COUNTED, COUNTRY, countryWords, steepest } from './paper-country';
 import { CORE, EDGE, RADIUS, SIDE } from './squares';
 
 /** The families, four numbers each. (SHALLOWS, SEA and DEEP are told by depth, lakes are FRESH.) */
@@ -92,9 +92,9 @@ function without(out: Uint8Array, crumb: number): void {
   }
 }
 
-/** HOW MANY TIMES STEEPER THAN IT TRULY IS the land is counted for its light, by how many metres a cell covers; under the first of them evenly over to what the line itself draws, whole at `STEEP_END`. */
-const STEEP = [[3500, 10], [5000, 12], [10000, 22], [20000, 52], [25000, 60]] as const, STEEP_END = 900;
-const steepWords = (): string => STEEP.slice(1).reduce((s, [m, v], k) => `mix(${s}, ${v.toFixed(1)}, clamp((lg - ${Math.log2(STEEP[k][0]).toFixed(4)}) / ${Math.log2(m / STEEP[k][0]).toFixed(4)}, 0.0, 1.0))`, `mix(standAt(length(vR)), ${STEEP[0][1].toFixed(1)}, clamp((lg - ${Math.log2(STEEP_END).toFixed(4)}) / ${Math.log2(STEEP[0][0] / STEEP_END).toFixed(4)}, 0.0, 1.0))`);
+/** HOW MANY TIMES STEEPER THAN IT TRULY IS the land is counted for its light, by how many metres a cell covers; under the first of them evenly over to what the line itself draws, whole at `STEEP_END` (the country goes on from there: `COUNTED`). */
+const STEEP = [[3500, 10], [5000, 12], [10000, 22], [20000, 52], [25000, 60]] as const, STEEP_END = COUNTRY.from;
+const steepWords = (): string => STEEP.slice(1).reduce((s, [m, v], k) => `mix(${s}, ${v.toFixed(1)}, clamp((lg - ${Math.log2(STEEP[k][0]).toFixed(4)}) / ${Math.log2(m / STEEP[k][0]).toFixed(4)}, 0.0, 1.0))`, `mix(${COUNTED[0][1].toFixed(1)}, ${STEEP[0][1].toFixed(1)}, clamp((lg - ${Math.log2(STEEP_END).toFixed(4)}) / ${Math.log2(STEEP[0][0] / STEEP_END).toFixed(4)}, 0.0, 1.0))`);
 
 /** LINES OF HEIGHT: where a cell covers so many metres (none, all; all, none again); one for so many metres, every fifth a heavy one; how much darker than the ink under them; which stand is decided on the ground: a common one where its neighbour is so many metres off or more, a fifth where so many, none where over so many. */
 export const LINES = { from: [3500, 5700, 14000, 23000], step: 1100, dark: [1.75, 2.3], apart: [65000, 18000, 600000] } as const;
