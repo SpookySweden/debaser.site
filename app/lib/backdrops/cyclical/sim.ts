@@ -2001,7 +2001,7 @@ export function litOf(ink: number, light: number, floor: number): number {
 const SWARM_NOW: { swarm: Swarm | null; want: number; older: number; shines: number[] } = { swarm: null, want: 0, older: 0, shines: [0, 0, 0, 0, 0, 0] };
 const swarmInk = (tone: number, older: boolean): number => STAMP_NOW.ink(tone, older ? 1 : 0);
 /** The least half (cells) a galaxy is drawn sun by sun at. */
-const SWARM_FROM = 2;
+export const SWARM_FROM = 2;
 const NO_CELLS = { dens: new Uint8Array(0), shift: new Int8Array(0) };
 /** The galaxy `stampFor` was asked for last, put down: a giant and a dwarf sun by sun (`giants.ts`), another by its stamp. */
 function grainsAt(pixels: Uint32Array, w: number, h: number, x: number, y: number, stamp: Stamp, part: number): void {
