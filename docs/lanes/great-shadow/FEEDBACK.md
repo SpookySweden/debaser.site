@@ -20,3 +20,27 @@
 **What the still gets wrong, so don't copy it:** single yellow cells on the far crowns; the wood in the shade nearly black (your point 2 is for that); blue threads running down the wall, which are the land's streams drawn as lines, not light.
 
 **When one point is in, look at this view first.** One edge on the wall, its teeth from the wood on the ridge behind one (point 3), the rock over it warm, and under it beds, gullies and trees still to be told apart.
+
+## 25 December, 12:15Z: THE MIST that is liked, and its recipe (point 5 of the brief)
+**`mist-evening.png` is the look to keep:** mist in sheets, the hills coming out of it one behind the other, lit from the side one looks to, full colours close by. But its sun stands in the west, so it is an evening, and mist like that belongs to a morning. **`mist-morning.png` is the same recipe under a true morning sun:** build and judge the mist there; hold its sheets and its hills against the other. Weaker in it: no great hill behind. Both are a bench's.
+
+| | The morning | The evening |
+|---|---|---|
+| World, unit way | temperate:8, -0.8615809, -0.2556232, 0.4385604 (land 1,931 m, the river's lowest place near by) | the same |
+| Eye | 160 m over the land, 8 down, 74 wide | the same |
+| Looks to, from east by north | 300 | 120 |
+| Sun, from east by north | 0, 9 high: `hour(q, { az: 90, high: 9, yaw: 300 })` | 180, 9 high: `az: 270, yaw: 120` |
+| Its hour | 0.026 of a day after sunrise, its day close to the equinox | 0.026 of a day before sunset |
+
+**Both suns stand 60 degrees to the side of the view, a little ahead: that is why the mist glows.** With the sun behind one it is grey.
+
+**The recipe,** from `Temp/one-land/light-for.cjs` on `claude/think-one-land-1225` (`misty`, `pool`, `air`); how much light a kilometre of it takes:
+- Dust 0.03 at the sea's level, a third of it 1,300 m up. Under a lid of warm air 0.12 more, up to some 350 m over the valley's floor, gone by 440.
+- **Mist 9, in a layer 60 m deep** over the FLOOR: the lowest ground within 1.5 km, evened out over as much. Never over the sea's level, or it climbs the hills.
+- **Three sheets in it,** at 0.12, 0.50 and 0.88 of the 60 m, each some 0.15, 0.12 and 0.09 of them thick (falling off as a bell), of strength 1, 0.75 and 0.5, bent up and down by a slow noise of 900 m.
+- **Gaps:** noise of 640 by 420 m, 0.6 of it, and of 170 by 130 m, 0.4; each sheet its own; the higher the sheet, the more gaps.
+- Each look along the way asks the shade's height there: lit mist glows by how near one looks to the sun, mist in shade has the sky's blue only.
+- The nearest 270 m of the way are left out, so what is close by keeps its colours. A choice for the eye, not a law.
+- Not worked out: how the mist comes and goes with the hours. Until that is done: only in the first hour or two after sunrise.
+
+The bench took 60 looks along each way and no care for time. Yours are 9, at a quarter of the cells, thicker where the mist lies: whether the sheets still show with so few is the first thing to find out.
