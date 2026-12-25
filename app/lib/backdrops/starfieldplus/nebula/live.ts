@@ -1098,8 +1098,12 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
   const slow = g !== null && Math.max(held_.every, now.now - held_.turned) > STAGES.quick;
   const rested = now.now - held_.turned > STAGES.waits;
   let stops: Ahead | null = null;
-  let nth = 0;
-  if (slow) for (; nth < STAGES.stops && stops === null; nth += 1) for (let till = STAGES.quick + nth * STAGES.waits, end = till + STAGES.looksOn * (1 - nth); till <= end && stops === null; till += 0.3) {
+  // (While the wheel keeps its beat, and that is too quick for a picture of here and one of the next: only the next, or each would come as you leave.)
+  const one = Math.max(STAGES.quick, timeOf(least) * now.less.dots ** 2);
+  const beats = now.now - held_.turned < 1.2 * held_.every && held_.every < 2.2 * one + 0.3;
+  const first_ = beats ? 1 : 0;
+  let nth = first_;
+  if (slow) for (; nth < STAGES.stops && stops === null; nth += 1) for (let till = beats ? held_.every : STAGES.quick + nth * STAGES.waits, end = till + STAGES.looksOn * (1 - nth); till <= end && stops === null; till += 0.3) {
     const p = stop(nth, till);
     if (p === null || Math.hypot(p.x, p.y, p.z) > STAGES.begins || holds(p, nth === 0 && rested ? STAGES.rests : STAGES.wants)) continue;
     // (Half of the while it will be good: till the view has turned too far, or the way round has gone by what stands near.)
