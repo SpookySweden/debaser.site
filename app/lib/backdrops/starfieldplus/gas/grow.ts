@@ -164,7 +164,7 @@ function carry(w: number, h: number, u: Float32Array, v: Float32Array, dt: numbe
       if (y < 0) y = 0; else if (y > h - 1.001) y = h - 1.001;
       let xi = Math.floor(x), yi = Math.floor(y);
       let fx = x - xi, fy = y - yi;
-      let a = yi * w + (xi & mask), b = yi * w + ((xi + 1) & mask);
+      const a = yi * w + (xi & mask), b = yi * w + ((xi + 1) & mask);
       const uu = (u[a] * (1 - fx) + u[b] * fx) * (1 - fy) + (u[a + w] * (1 - fx) + u[b + w] * fx) * fy;
       const vv = (v[a] * (1 - fx) + v[b] * fx) * (1 - fy) + (v[a + w] * (1 - fx) + v[b + w] * fx) * fy;
       x = i - uu * dt; y = j - vv * dt;
@@ -382,7 +382,8 @@ export function* growSteps({ seed, turn }: GasSeed): Generator<void, GasAir, voi
   for (let n = Math.round(TIMES.then / dt); n > 0; n -= 1) { step(dt, dt * 0.22); yield; }
   winds();
   // Finest: the wind stands, and only draws out what it carries.
-  let [fu, fv, a, b]: Float32Array[] = [finer(u, w, h), finer(v, w, h), finer(ice, w, h), finer(dirt, w, h)];
+  const [fu, fv] = [finer(u, w, h), finer(v, w, h)];
+  let [a, b] = [finer(ice, w, h), finer(dirt, w, h)];
   const spin = finer(zeta.is, w, h), under = finer(psi, w, h);
   [w, h] = [w * 2, h * 2];
   for (let n = 0; n < fu.length; n += 1) { fu[n] *= 2; fv[n] *= 2; }
@@ -419,6 +420,5 @@ export function* growSteps({ seed, turn }: GasSeed): Generator<void, GasAir, voi
       cells[at * 4 + 3] = put(0.5 + threads[at] * 0.3);
     }
   }
-  [fu, fv] = [a, b];
   return { w, h, cells, belts };
 }

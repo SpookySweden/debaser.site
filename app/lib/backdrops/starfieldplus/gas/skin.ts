@@ -66,7 +66,7 @@ function fillRow(air: GasAir, curls: Curls, l: number, from: number, row: number
     const under = 128 + (A[pd] - 128) * 0.6 + (B[pe + 1] - 128) * 0.55 + cx * 0.2;
     out[o + 2] = under < 0 ? 0 : under > 255 ? 255 : under;
     // Thunder towers: where the air is torn open and whirls with the ball (a belt), in clumps; none in calm zones.
-    const tower = (B[pe] - 128) * 1.5 + (A[pd + 1] - 128) * 1.3 + cy * 0.25 - 150 - Math.max(0, whirl - 140) * 0.7 - Math.max(0, ice - 170) * 0.6;
+    const tower = (B[pe] - 128) * 1.5 + (A[pd + 1] - 128) * 1.3 + cy * 0.1 - 118 - Math.max(0, whirl - 140) * 0.5 - Math.max(0, ice - 170) * 0.35;
     out[o + 3] = tower < 0 ? 0 : tower > 100 ? 255 : tower * 2.55;
   }
 }

@@ -6,8 +6,6 @@ export const GAS_WAY = { on: false };
 
 /** Where the light ends, under the tops of the clouds, in the world's radii (Jupiter's 140 km would be 0.002: drawn three times as deep, so the decks stand apart). */
 export const DEEP = 0.0062;
-/** Heights of the decks' tops, and how far they go up and down, in shares of DEEP. */
-export const DECK = { first: [-0.09, 0.56], second: [-0.56, 0.2], third: [-0.9, 0.16], tower: 0.6 } as const;
 const FROM = 0.1;
 /** The share of SKYLINE's zoom at which the way ends: what is left of the height over the dark. */
 export const SHARE_LEAST = 0.0025;
