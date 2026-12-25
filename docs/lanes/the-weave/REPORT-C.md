@@ -1,6 +1,6 @@
 # THE WEAVE, C: the sheets themselves
 **One rope, one matter, from depth 1 to 5, and the same law at places thrown by dice.** `Temp/WEAVE-C/stills/`:
-`five.png` and `3-and-4.png` (original left, this right, enlarged below each) · `sides.png` (0, 30, 60, 90 degrees and from near its end) · `five-from-45.png` (original, the same rope from 45 degrees, **an ordinary place**) · `ten-by-dice-3.png`, `ten-by-dice-4.png` · `film.mp4` (20 s: past the rope to depth 5, then once round it) · `numbers.txt`.
+`five.png` and `3-and-4.png` (original left, this right, enlarged below each) · `sides.png` (0, 30, 60, 90 degrees and from near its end) · `five-from-45.png` (original, the same rope from 45 degrees, **an ordinary place**) · `ten-by-dice-3.png`, `ten-by-dice-4.png` (and three hollows) · `film.mp4` (20 s: past the rope to depth 5, then once round it) · `numbers.txt`.
 
 ## What isn't right
 1. **Not for the page as it is:** Python on a bench, far too slow (below). Lane A's kernel gathers; nobody lays down fast yet. A knot at depth 5 took a minute to draw with other work beside it.
@@ -13,7 +13,6 @@
 8. **One ripple has two strengths:** the cloths have the finer ones stronger (`fine` 1.15 a step), the coarse web that pushes them does not.
 9. Cloths don't feel one another's fine threads, only through the coarse web, four to six cells wide. A true limit of this way.
 10. A flight straight through a cloth was not tested.
-11. **The film is older than laws 5 and 6** as they stand now: in it depth 1 has more threads, and knots are whiter.
 
 ## The laws, for the page
 1. **Which cloth at which depth.** At a depth one sees that depth's own cloth. The finer one's dots set out from their places in it there, and have arrived half a depth on (lane B's glide). Any earlier is wrong: at depth 2 it draws the rope's strands into one line, at depth 4 it leaves loose dust in the rope. **That was the dust.** Exception, by eye: at depth 3 the finer one is there already, for with its own alone the rope is one smooth stroke. (`COMES` in `fall.py`.)
@@ -47,15 +46,15 @@ Ten dots of all the matter there is, thrown once, none left out; then steered as
 **For the lane of the ribbon:** at those three, the greatest ropes, the wider cloth brought what the original of depth 4 has: a broad body with a gold rim and threads running through it (place 1 above all). **A rope's body is matter from far away.** The rope on the big sheets is a small one, and its cloth is cut off at 5 pictures.
 
 ## The film
-480 pictures, drawn one by one. `jumps.py` (lane B's check): the change from one picture to the next is never more than 1.04 times its neighbours'; the whole light's biggest step is 0.91 of 255. A planted flash gives a step of 17.2 and is found at its picture. It found a real one: the galaxies came on within a few pictures at depth 3.2 (steps of 1.4 on end). Now they grow as things do that come nearer, by the square of the distance.
+480 pictures, drawn one by one. `jumps.py` (lane B's check): the change from one picture to the next is never more than 1.04 times its neighbours'; the whole light's biggest step is 0.67 of 255. A planted flash gives a step of 16.5 and is found at its picture. It found a real one: the galaxies came on within a few pictures at depth 3.2 (steps of 1.4 on end). Now they grow as things do that come nearer, by the square of the distance.
 0.8 cells in 100 flash for a single picture (1.9 at most): the galaxies are single cells and hop from cell to cell as one moves. Not tested: a flight straight through a cloth.
 
 ## What it costs
 The better of two passes, one thread, nothing beside it (`costs.py`). 76 million dots in all cloths.
 | ms a picture | depth 1 | 2 | 3 | 4 | 5 |
 |---|---|---|---|---|---|
-| 384 cells wide | 670 | 520 | 1,480 | 2,110 | 3,210 |
-| 600 | 1,060 | 1,140 | 2,460 | 3,400 | 5,390 |
+| 384 cells wide | 730 | 530 | 1,460 | 1,870 | 2,370 |
+| 600 | 870 | 950 | 1,810 | 2,700 | 3,750 |
 
 The page can bear 12. Gathering a cloth: 18 s (depth 1) to 100 s (depth 5) with three at a time on four cores. Lane A's kernel has it at 3.1 s on one core.
 
