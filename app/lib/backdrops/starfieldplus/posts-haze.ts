@@ -204,8 +204,7 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   }
   // (The middle of the picture is the middle of the lines, whatever is over at the edge: a line's dots are `every` from the corner.)
   shifted(P, W, H, w, h, every);
-  if (turns !== 3) k.march(W, H, turns === 0 ? 0 : turns - 1, turns === 0 ? 1 : 2);
-  if (turns === 1 || turns === 2) k.mend(W, H, turns - 1, moves[0] / by, moves[1] / by);
+  if (turns !== 3) k.march(W, H, 0, 1);
   // (The eye closes a little where all is bright, a cloud one stands beside, and opens where all is dark: so no roll is a flash.)
   const opens = Math.max(EYE.least, Math.min(EYE.most, ((EYE.rests * (0.35 + 0.65 * inside.glow)) / Math.max(0.01, k.level(W * H))) ** EYE.much)) ** near;
   const picture = new Uint32Array(buffer, k.at(6), w * h);
@@ -224,8 +223,8 @@ function shifted(P: Float32Array, W: number, H: number, w: number, h: number, ev
 const last = { from: new Float64Array(16), odd: 0, fresh: 0, of: '' };
 /** Moved by less than this share of a line's width, it stands. */
 const STANDS = 0.02;
-/** How many dots a line of sight stands for: one more, each way, on a large window. */
-export const everyOf = (cells: number): number => (cells > 150_000 ? 7 : 6);
+/** How many dots a line of sight stands for, each way: about as many lines whatever the window, for each asks often (`often`). */
+export const everyOf = (cells: number): number => (cells > 150_000 ? 10 : cells > 100_000 ? 9 : 8);
 /** One picture of it, as `drawHaze`, with what can be kept from the last one kept. `of`: whose, and in what light. */
 export function hazeNow(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, inks: Inks, heart: Heart | null, share: number, ground: number, near: number, of: string, veil: number): boolean {
   const now = [camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.focal, near];

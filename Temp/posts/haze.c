@@ -87,10 +87,6 @@ static i32 WORK; __attribute__((export_name("work"))) i32 work(void) { return WO
 #define LA 3.0449f
 #define FB 9.0f
 #endif
-#ifndef MENDS
-#define MENDS 0.6f
-#define MENDW 0.9f
-#endif
 #define OLD_ 0.045f
 #define TALL 0.15f
 __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 every) {
@@ -122,13 +118,7 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
       LEVEL(-4.0f * P[40]); LEVEL(-1.8f * P[40]); LEVEL(-P[39]); LEVEL(P[39]); LEVEL(1.8f * P[40]); LEVEL(4.0f * P[40]);
       // (P[49]: how much of that length. A line asked too seldom guesses the clouds between two places, and guesses otherwise in every picture: that was the flicker. A fifth, on fewer lines.)
       const V whole_ = ADD(F(0.006), MUL(t, F(P[37])));
-      // (Often only where there are clouds to guess: over them, and far off where they are smaller than what a stretch must span, it may be long. By height and distance, evenly, so nothing jumps.)
-#ifndef OVER_
-#define OVER_ 0.022f
-#define FAR_ 0.5f
-#endif
-      const V often_ = MIN(one, ADD(F(P[49]), ADD(MUL(F(1 - P[49]), clamp01(MUL(SUB(ABS(Y0), F(OVER_)), F(1 / 0.03f)))), MUL(F(0.5), clamp01(MUL(SUB(t, F(FAR_)), F(1 / 0.9f)))))));
-      V next = MIN(MIN(ADD(t, MUL(often_, whole_)), ADD(t, MUL(MAX(MAX(F(1e-5), SUB(fall, to)), MUL(F(P[47]), ADD(F(0.012), ABS(Y0)))), slow))), t1);
+      V next = MIN(MIN(ADD(t, MUL(F(P[49]), whole_)), ADD(t, MUL(MAX(MAX(F(1e-5), SUB(fall, to)), MUL(F(P[47]), ADD(F(0.012), ABS(Y0)))), slow))), t1);
       const V mid = MUL(ADD(t, next), half), Xm = ADD(Ox, MUL(dx, mid)), Zm = ADD(Oz, MUL(dz, mid)), Ym = ADD(Oy, MUL(dy, mid)), Y1 = ADD(Oy, MUL(dy, next)), long_ = SUB(next, t);
       const V e1 = expOf(MUL(ABS(Y1), F(-1 / OLD_)));
       // How much of each layer is in it: the old suns', and those of a third and a quarter of their height.
@@ -145,7 +135,7 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
       V lump = one, lit = one;
       const V some = wasm_v128_and(wasm_f32x4_gt(ADD(mG, mY), F(0.02)), wasm_f32x4_gt(ADD(cG, cY), F(0.002)));
       if (wasm_v128_any_true(wasm_v128_and(some, go))) {
-        const V a = foldsOf(MUL(Xm, F(FA)), MUL(Ym, F(FAY)), MUL(Zm, F(FA))), size = MAX(MUL(whole_, MUL(often_, F(1 / P[49]))), MUL(mid, MUL(pix, F(2)))), r1 = MUL(size, F(P[46] * (FA / 3.7f))), r2 = MUL(size, F(P[46] * (FB / 3.7f))), k1 = MUL(lumpy, DIV(one, ADD(one, MUL(r1, r1)))), k2 = MUL(lumpy, DIV(one, ADD(one, MUL(r2, r2))));
+        const V a = foldsOf(MUL(Xm, F(FA)), MUL(Ym, F(FAY)), MUL(Zm, F(FA))), size = MAX(whole_, MUL(mid, MUL(pix, F(2)))), r1 = MUL(size, F(P[46] * (FA / 3.7f))), r2 = MUL(size, F(P[46] * (FB / 3.7f))), k1 = MUL(lumpy, DIV(one, ADD(one, MUL(r1, r1)))), k2 = MUL(lumpy, DIV(one, ADD(one, MUL(r2, r2))));
         const V b = !wasm_v128_any_true(wasm_f32x4_gt(k2, F(0.12))) ? F(0.6086) : foldsOf(ADD(MUL(Xm, F(FB)), MUL(a, F(0.3))), MUL(Ym, F(FB * 1.31f)), SUB(MUL(Zm, F(FB)), MUL(a, F(0.3))));
         // (Each has a mean of one, so that seen from far it changes nothing.)
         const V s_ = clamp01(MUL(SUB(a, F(PA)), F(QA))), n1_ = MUL(s_, F(NA)), n2_ = MUL(MUL(b, b), F(2.7)), c1_ = MUL(MUL(s_, s_), F(LA)), c2_ = MUL(MUL(b, MUL(b, b)), F(3.7));
@@ -184,7 +174,7 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
 __attribute__((export_name("mend"))) void mend(i32 W, i32 H, i32 from, f32 turned, f32 gone) {
   const V half = F(0.5f); const f32 high = __builtin_fabsf(P[1]) + 0.02f;
   for (i32 y = 1 - from; y < H; y += 2) {
-    const f32 up = H * 0.5f - y - 0.5f, down = __builtin_fabsf(P[4] + up * P[10]); f32 away = high / (down < 0.01f ? 0.01f : down); away = away < 0.05f ? 0.05f : away; const f32 much = (turned + gone / away - MENDS) * (1 / MENDW); if (much <= 0) continue; const V M = F(much > 1 ? 1 : much);
+    const f32 up = H * 0.5f - y - 0.5f, down = __builtin_fabsf(P[4] + up * P[10]); f32 away = high / (down < 0.01f ? 0.01f : down); away = away < 0.05f ? 0.05f : away; const f32 much = (turned + gone / away - 0.9f) * (1 / 0.2f); if (much <= 0) continue; const V M = F(much > 1 ? 1 : much);
     f32 *row = SKY + y * W * 4; const f32 *a = y > 0 ? row - W * 4 : row + W * 4, *b = y < H - 1 ? row + W * 4 : row - W * 4; for (i32 i = 0; i < W * 4; i += 4) { const V was = wasm_v128_load(row + i), now = MUL(ADD(wasm_v128_load(a + i), wasm_v128_load(b + i)), half); wasm_v128_store(row + i, ADD(was, MUL(SUB(now, was), M))); }
   }
 }
@@ -213,6 +203,12 @@ __attribute__((export_name("lay"))) void lay(i32 w, i32 h, i32 W, i32 H, f32 by,
       const V top = MAX(R, MAX(G, B)), level = wasm_i32x4_min(wasm_i32x4_trunc_sat_f32x4(MUL(top, F(share))), wasm_i32x4_const_splat(LEVELS - 1));
       const V step = wasm_f32x4_make(pattern[wasm_i32x4_extract_lane(level, 0) * 16], pattern[wasm_i32x4_extract_lane(level, 1) * 16 + 1], pattern[wasm_i32x4_extract_lane(level, 2) * 16 + 2], pattern[wasm_i32x4_extract_lane(level, 3) * 16 + 3]);
       V shows = wasm_f32x4_gt(step, F(0)); if (x0 + 4 > w) shows = wasm_v128_and(shows, wasm_i32x4_lt(wasm_i32x4_const(0, 1, 2, 3), wasm_i32x4_splat(w - x0))); if (veil > 0) { shows = wasm_i32x4_const_splat(-1); if (x0 + 4 > w) shows = wasm_i32x4_lt(wasm_i32x4_const(0, 1, 2, 3), wasm_i32x4_splat(w - x0)); } else if (!wasm_v128_any_true(shows)) continue;
+      if (veil >= 1 && x0 + 4 <= w) { /* (The march is all there is: nothing under it to be read or mixed. The same sums, without what comes to nought.) */
+        const V laid = MUL(step, Share), page = SUB(F(1), MIN(F(1), MUL(MUL(top, laid), F(1 / 255.0))));
+#define ALONE(C, shift) wasm_i32x4_min(low, wasm_i32x4_trunc_sat_f32x4(ADD(MUL(F(ground >> shift & 255), page), MUL(C, laid))))
+        const V o = wasm_v128_or(wasm_v128_or(full, ALONE(R, 0)), wasm_v128_or(wasm_i32x4_shl(ALONE(G, 8), 8), wasm_i32x4_shl(ALONE(B, 16), 16)));
+        const V was = wasm_v128_load(row + x0); wasm_v128_store(row + x0, SEL(o, was, wasm_v128_andnot(wasm_i32x4_const_splat(-1), wasm_v128_and(wasm_i32x4_eq(was, F(0)), wasm_f32x4_le(step, F(0)))))); continue;
+      }
       const V was = wasm_v128_load(row + x0), under = SEL(Ground, was, wasm_i32x4_eq(was, F(0))), laid = MUL(step, Share), cover = MIN(F(1), MUL(MUL(top, laid), F(1 / 255.0))), rest = SUB(F(1), MAX(cover, F(veil))), page = MAX(F(0), SUB(F(veil), cover));
 #define MIXED(C, shift) wasm_i32x4_min(low, wasm_i32x4_trunc_sat_f32x4(ADD(ADD(MUL(wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(under, shift), low)), rest), MUL(F(ground >> shift & 255), page)), MUL(C, laid))))
       const V o = wasm_v128_or(wasm_v128_or(full, MIXED(R, 0)), wasm_v128_or(wasm_i32x4_shl(MIXED(G, 8), 8), wasm_i32x4_shl(MIXED(B, 16), 16))); wasm_v128_store(row + x0, SEL(o, was, veil > 0 ? wasm_v128_andnot(shows, wasm_v128_and(wasm_i32x4_eq(was, F(0)), wasm_f32x4_le(step, F(0)))) : shows));

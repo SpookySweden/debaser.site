@@ -1,2 +1,0 @@
-/* The other choice: every row in every picture, a line for 8 dots (9 on a large window). It changes posts-haze.ts in this copy only. node Temp/posts2/rows.cjs */
-const fs = require('node:fs'), f = 'app/lib/backdrops/starfieldplus/posts-haze.ts'; let t = fs.readFileSync(f, 'utf8'); for (const [a, b] of [['turns === 0 ? 0 : turns - 1, turns === 0 ? 1 : 2);', '0, 1);'], ['moves[0] / by, moves[1] / by);', '-9, 0);'], ['(cells > 150_000 ? 7 : 6)', '(cells > 150_000 ? 9 : 8)']]) { if (!t.includes(a)) throw new Error(a); t = t.replace(a, b); } fs.writeFileSync(f, t);
