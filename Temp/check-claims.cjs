@@ -38,6 +38,13 @@ try {
   r = run({ 'check-zz-a.cjs': "console.log('fine');\n" });
   assert.ok(r.code === 0 && /1 test asked 0 claims \(1 ask in a way of their own that can't be counted\)$/.test(r.last), `one that can't be counted is named as that (${said(r)})`);
 
+  // One that counts for itself is believed, and one that counted none has asked nothing.
+  const counts = (n) => `const assert = require('node:assert');\nif (process.argv[2]) assert.ok(false);\nconsole.log('zz: ok (${n} held; days within 2.4%)');\n`;
+  r = run({ 'check-zz-a.cjs': counts(16) });
+  assert.ok(r.code === 0 && r.last === '1/1 checks passed; 1 test asked 16 claims', `its own count (${said(r)})`);
+  r = run({ 'check-zz-a.cjs': counts(0) });
+  assert.ok(r.code === 1 && /TESTED NOTHING: it ended without one claim/.test(r.out), `its own count of none (${said(r)})`);
+
   // Broken on purpose, four ways.
   for (const [how, text, words] of [
     ['asks nothing', "const assert = require('node:assert/strict');\nfor (const one of []) assert.ok(one);\nconsole.log('the list holds');\n", 'it ended without one claim: the list holds'],
@@ -65,6 +72,7 @@ try {
 
   const names = compare({ 'check-a.cjs': 3, 'check-b.cjs': 4, 'check-new.cjs': 5 }, { 'check-a.cjs': 3, 'check-b.cjs': 4, 'check-gone.cjs': 9 });
   assert.equal(names.said, '3 tests asked 12 claims (the last green run: 7, for the 2 that were in it, which now asked 7)', 'only the same tests are compared');
+  assert.deepEqual(compare({ 'check-a.cjs': 353000, 'check-b.cjs': 100000, 'check-c.cjs': 11 }, { 'check-a.cjs': 353174, 'check-b.cjs': 353174, 'check-c.cjs': 12 }).fewer, ['check-b.cjs 100000 of 353174', 'check-c.cjs 11 of 12'], 'a loop that came by a little less often is no finding');
   assert.deepEqual([learn({ a: 5 }, { a: 3, b: 1 }), learn({ a: 5 }, { a: 3 }, true)], [{ a: 5, b: 1 }, { a: 3 }], 'fewer does not become the new measure by itself');
 
   // Not sorted in with "red on main too".

@@ -3,7 +3,7 @@
  *
  * Read in front of a test (`node --require`, CLAIMS_DIR set; scripts/run-checks.cjs does it) it notes each PLACE in the test's text from which `assert.equal`, `.ok` and the rest were asked: once a place, however often
  * a loop comes by, so that the number is the same tomorrow. It looks on as the function is fetched, and hands out Node's own: what a red claim says does not change. The processes a test starts are counted in with it.
- * A test that doesn't ask by `assert` is counted by the lines it says (`ok ...`, `caught ...`); one that says none either can't be counted, and that is said.
+ * A test that doesn't ask by `assert` is counted by the lines it says (`ok ...`, `caught ...`), or by its own count (`16 held`, `341 claims`); one that says neither can't be counted, and that is said.
  */
 const fs = require('node:fs');
 const os = require('node:os');
@@ -47,6 +47,9 @@ if (process.env.CLAIMS_DIR && module.parent?.id === 'internal/preload') look(pro
 /** The lines in which a test says a claim of its own. */
 const linesOf = (said) => String(said).split('\n').filter((line) => /^\s*(?:ok|pass|fail|red|holds?|held|caught|not ok|✓|\d+[.)])(?:\b|\s|$)/i.test(line)).length;
 
+/** What a test counted itself: `16 held`, `341 claims`, `107 passed`, `13/13 checks passed`. */
+const countIn = (said) => Math.max(0, ...[...String(said).matchAll(/(?<![\d.,])(\d+) (?:held|passed|claims?|checks?|cases|tests?)\b/g)].map(([, n]) => Number(n)));
+
 /**
  * A folder for one test's notes, what to start it with, and the count at its end: the places, or the lines if there are more of those. `broke`: what a crash said. A place it points to was only being got ready
  * (`assert.ok(require('./missing.js'))`): nothing was asked there.
@@ -61,7 +64,7 @@ function counter() {
       fs.rmSync(dir, { recursive: true, force: true });
     } catch { /* one half written: the others count */ }
     const asked = [...places].filter((place) => !broke.includes(`${place.slice(0, place.lastIndexOf(':'))}:`));
-    return Math.max(asked.length, linesOf(said));
+    return Math.max(asked.length, linesOf(said), countIn(said));
   };
   return { env, end };
 }
@@ -71,7 +74,8 @@ function compare(now, before) {
   const names = Object.keys(now);
   const known = names.filter((name) => before[name] !== undefined);
   const sum = (from, list) => list.reduce((all, name) => all + from[name], 0);
-  const fewer = known.filter((name) => now[name] < before[name]);
+  // (Hundreds of thousands are what a loop came by, counted by the test itself: there a tenth is chance.)
+  const fewer = known.filter((name) => now[name] < before[name] * (before[name] > 1000 ? 0.9 : 1));
   const none = names.filter((name) => now[name] === 0);
   const said = [
     `${names.length} test${names.length === 1 ? '' : 's'} asked ${sum(now, names)} claims`,
@@ -93,4 +97,4 @@ function learn(before, now, fewerOk = false) {
   return Object.fromEntries(Object.entries(all).sort(([a], [b]) => (a < b ? -1 : 1)));
 }
 
-module.exports = { learn, compare, counter, linesOf, read, table, write };
+module.exports = { learn, compare, countIn, counter, linesOf, read, table, write };
