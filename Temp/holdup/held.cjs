@@ -1,14 +1,14 @@
 /*
  * WHAT HOLDS A PICTURE UP, on Windows: runs a command under Windows' own trace (every change of thread on every processor and why the old one stopped, every thread made ready and by whom, every page that had to come
  * back from disk) and says of each long picture how long its thread ran, how long it was ready and got no processor (and who had them), and how long it waited, for what, and who ended the wait.
- *   node Temp/holdup/held.cjs [over=35] -- <command ...>
+ *   node Temp/holdup/held.cjs [over=35] -- node <script ...>
  * The command writes its pictures into the file named in HELD_FILE, one a line: {"from": ms since 1970, "to": ms, "own": ms of its thread's own processor time}. It only reads: the trace is switched on and off again, no
  * setting is changed. It needs administrator rights (it says so and ends) and leaves nothing behind; what a run left that was cut off, the next one clears away, and the trace stops by itself at 600 MB.
  * The trace knows every program on the machine; it stays there and is deleted. Said by name are only Windows' own, browsers and ours; any other is "another program" (names=1: by name, only with the owner's word).
  */
 const { spawn, spawnSync } = require('node:child_process'), fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const cut = process.argv.indexOf('--'), opt = Object.fromEntries(process.argv.slice(2, cut).map((a) => a.split('='))), command = process.argv.slice(cut + 1), OVER = Number(opt.over ?? 35);
-if (process.platform !== 'win32' || cut < 0 || command.length === 0) { console.log('on Windows: node Temp/holdup/held.cjs [over=35] -- <command ...>'); process.exit(2); }
+if (process.platform !== 'win32' || cut < 0 || command[0] !== 'node') { console.log('on Windows: node Temp/holdup/held.cjs [over=35] -- <command ...>'); process.exit(2); }
 const LOG = 'NT Kernel Logger', dir = fs.mkdtempSync(path.join(os.tmpdir(), 'held-')), etl = path.join(dir, 'k.etl'), bin = path.join(dir, 'k.bin'), held = path.join(dir, 'pictures.jsonl');
 // (Each program by its own name, so that the lane can read what is started: three that only read or switch the trace, and PowerShell for read.ps1 beside this file and one question about the battery.)
 const HOW = { encoding: 'utf8', maxBuffer: 1 << 28, windowsHide: true }, answer = (r) => ({ ok: r.status === 0, said: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() });
@@ -31,7 +31,7 @@ const middle = (v, at = 0.5) => [...v].sort((a, b) => a - b)[Math.min(v.length -
   if (!on.ok) { console.log(`NOTHING RAN: the trace could not be switched on (it needs administrator rights): ${on.said.slice(0, 300)}`); fs.rmSync(dir, { recursive: true, force: true }); process.exit(3); }
   for (const sign of ['SIGINT', 'SIGTERM']) process.on(sign, () => end(130));
   const perf = spawn('typeperf', ['\\Processor Information(_Total)\\% Processor Performance', '\\Memory\\Available MBytes', '\\Memory\\Pages Input/sec', '\\Processor Information(_Total)\\% Processor Time', '-si', '1'], { windowsHide: true }); let counted = ''; perf.stdout.on('data', (d) => { counted += d; }); perf.on('error', () => {});
-  const code = await new Promise((done) => { const c = spawn(command[0], command.slice(1), { env: { ...process.env, HELD_FILE: held }, stdio: 'inherit', windowsHide: true }); c.on('error', (e) => { console.log(String(e)); done(1); }); c.on('close', (n) => done(n ?? 1)); });
+  const code = await new Promise((done) => { const c = spawn(process.execPath, command.slice(1), { env: { ...process.env, HELD_FILE: held }, stdio: 'inherit', windowsHide: true }); c.on('error', (e) => { console.log(String(e)); done(1); }); c.on('close', (n) => done(n ?? 1)); });
   perf.kill();
   ask('logman', ['stop', LOG, '-ets']);
   const pics = fs.existsSync(held) ? fs.readFileSync(held, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
