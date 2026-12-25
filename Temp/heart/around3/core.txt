@@ -1,0 +1,14 @@
+import { setGrand as __setGrand } from './grand';
+import { PAGE as __PAGE } from './on-page';
+(globalThis as any).__round = (g: any) => {
+  const out: any = { marks: [], plain: [], ways: {}, cells: 0, light: 0, square: 0 }, lum = (p: number) => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
+  const mark = (px: Uint32Array) => { let [a, b] = [0x811c9dc5, 0x1000193]; for (const p of px) { a = Math.imul(a ^ p, 0x01000193) >>> 0; b = (Math.imul(b, 0x85ebca6b) + p) >>> 0; } return `${a.toString(16)}${b.toString(16)}`; };
+  const [on, inkWas] = [__PAGE.on, __PAGE.ink]; Object.assign(__PAGE, { on: true, ink: 0xff251520 });
+  for (const v of g.holes) {
+    const { w, h } = v, draw = (kernel: boolean) => { const px = new Uint32Array(w * h).fill(0xff251520); ROUNDS.kernel = kernel; ROUNDS.last = 'nothing'; __setGrand(v.camera, 0, 0, 0, Math.sqrt(27) / 2, w, h); setSources(v.suns, (k) => [0xff3cb0ff, 0xffa0dcff, 0xffffc8aa][k % 3], 0, 0, 0, 1); const look: any = { camera: v.camera, clock: v.clock, colour: 0xff46aaff, white: 0xffebfaff, black: 0xff070806, part: 1, share: v.share, page: 0xff251520 }; drawAround(px, w, h, look, true); const way = `${kernel ? 'asked' : 'not asked'}: ${ROUNDS.last}`; out.ways[way] = (out.ways[way] ?? 0) + 1; drawAround(px, w, h, look, false); return px; };
+    const [K, P] = [draw(true), draw(false)]; ROUNDS.kernel = true; if (g.plant && out.marks.length % 10 === 3) for (let y = 24; y < 36; y += 1) for (let x = 24; x < 36; x += 1) K[y * w + x] ^= 0x303030;
+    let [off, a, b] = [0, 0, 0]; for (let i = 0; i < K.length; i += 1) { if (K[i] !== P[i]) off += 1; a += lum(P[i]); b += lum(K[i]); } out.cells = Math.max(out.cells, (100 * off) / K.length); out.light = Math.max(out.light, 100 * Math.abs(b / a - 1));
+    for (let y = 0; y + 12 <= h; y += 12) for (let x = 0; x + 12 <= w; x += 12) { let d = 0; for (let t = 0; t < 12; t += 1) for (let u = 0; u < 12; u += 1) { const i = (y + t) * w + x + u; d += lum(K[i]) - lum(P[i]); } out.square = Math.max(out.square, Math.abs(d) / 144); } out.marks.push(mark(K)); out.plain.push(mark(P));
+  }
+  Object.assign(__PAGE, { on, ink: inkWas }); return out;
+};
