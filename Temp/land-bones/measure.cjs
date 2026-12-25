@@ -20,7 +20,9 @@ function measure(L, name) {
 }
 module.exports = { riverNear, follow, passes, steepOf, reliefOf, measure };
 if (require.main === module) (async () => {
+  if (args.includes('--job') && args.includes('--two')) { const k = ['green', 'dry'][+opt('job')], L = X.open({ bones: args.includes('--bones') }), W = X.world(L, X.TWO[k].world), q = X.unit(X.TWO[k].q), s5 = L.ball.SIZE[5] * R, z = X.square(L, W, q, 5, 104, s5), [a, b] = steepOf(z, 104, s5, 5000); console.log(JSON.stringify({ k, relief: reliefOf(z, 104, s5, 5000), a, b })); return; }
   if (args.includes('--job')) { const L = X.open({ bones: args.includes('--bones') }); const t0 = Date.now(), m = measure(L, WORLDS[+opt('job')]); if (args.includes('--times')) console.error(m.world, Date.now() - t0, 'ms'); console.log(JSON.stringify(m)); return; }
+  const two = await X.side(__filename, 2, [...args, '--two']); for (const v of two) console.log(`THE TWO PLACES, ${v.k}: relief within 5 km ${v.relief.toFixed(0)} m, over 0.36: ${(100 * v.a).toFixed(1)} in 100, over 0.7: ${(100 * v.b).toFixed(1)}  (the bench: ${v.k === 'green' ? '627, 13, 0.2' : '800, 33, 23'})`); if (args.includes("--two")) return;
   const t = Date.now(), all = await X.side(__filename, WORLDS.length, args); if (opt('out', '')) fs.writeFileSync(opt('out'), JSON.stringify(all)); const f = (v, d = 0) => (Number.isFinite(v) ? v.toFixed(d) : '-'), pc = (v) => (100 * v).toFixed(1);
   for (const w of all) console.log(w.world.padEnd(13), 'relief', w.ranges.map((r) => f(r.relief)).join(' ').padEnd(26), '| over 0.36 / 0.7', w.ranges.map((r) => `${f(100 * r.over36)}/${f(100 * r.over70)}`).join(' ').padEnd(30), '| passes', w.ranges.map((r) => r.passes).join(' ').padEnd(14), '| anywhere', w.land.map((r) => `${f(r.relief)}:${f(100 * r.over36)}`).join(' '));
   const G = all.flatMap((w) => w.ranges), A = all.flatMap((w) => w.land), m = (g, k) => X.mid(g.map((r) => r[k]));
