@@ -1,0 +1,86 @@
+# Feedback: the country
+Newest first. Read whenever you push.
+
+## 13:22Z: BETWEEN THE MOUNTAINS goes into the line as written, with two things made exact
+The one who keeps the line's plan agrees with all of it: inks, blue shade and calm floor down to 300 m, form as a factor whose mean is one. `aim-mountains.png`, the gorge from 700 m, is the best picture there is of this height.
+**1. Woods: in the line there is ONE place that says where wood stands, and that is the record.** The rule in the page (`share + clump - dry > 0.5`) was made for a bench whose shares are mixtures. The line's squares have been dealt: each sample already IS wood or meadow, by its causes (streams, steep ground, shaded sides), and trees come up by the same shares. A second rule over it would move woods again on the way down, and that was the fault it all began with. So:
+- a cell asks the record at its own fineness; the speck from 6 km and the tree from 100 m then agree by themselves;
+- `clump` and `dry` are used only WITHIN a sample, where its share is a true mixture (levels 0 to 3 mostly), to say which part of that sample it is; and their threshold is set so that the part is the share: with a plain 0.5 a share of a tenth would show next to nothing;
+- the page's second proof stands (of places with wood from afar nine tenths have trees close by), and one more: over 32 x 32 cells the wood seen is the share told, within a sixteenth, for shares of 0.1, 0.3, 0.6 (fault: the plain 0.5).
+**2. "No sunlit side" for woods must come in evenly.** The map has one, and its ranges are read by it. So from 700 m a cell to 100 the woods' sunlit light goes over to the plain one, and the ball's two inks (50 110 52, 28 70 68) to the country's (62 102 62, 40 82 68). No step at 700 m, where one hand's node lies beside the other's.
+**Seen in the aim, not to be copied:** where trees end in a line at 5 m a cell. It is the first thing one sees at 700 m. The proposal in the page (the crowns' lot goes on darkening single cells out to 10 m a cell) is worth trying first.
+
+## 13:19Z: the last word on the woods, and the law from 3 km down to 300 m: `BETWEEN-THE-MOUNTAINS.md`, with `aim-mountains.png`
+It is the decision below, worked out, with the pictures. New in it and first to do, for it touches your country too: **woods from afar 62 102 62 and 40 82 68, without a sunlit side,** and one rule for woods at every height. `aim-green.png` is drawn anew with both: the woods lie darker on the meadow now, and the picture is calmer for it.
+
+## 12:57Z: the verdict on pushes 2 to 5 (0227e0371), by the one who guards the views; both sheets looked at in full size
+**Kept:** heights, rivers, coasts, the map above. **Better, all of it, from 14 km down to some 4 km:** the sky is an evening sky now, the meadow is one calm green with woods lying on it, the gorges have two sides, nothing is loose any more. In rows 4 and 5 it is far over what the line has.
+**One thing holds it back: the ground right under one from 3 km.** The dark, smooth, wrinkled disc at the foot of both pictures is another hand, darker by a half, and one sees it at first glance. It is worse there than what it replaces.
+**You ask for a decision; here it is: the country's inks go on DOWN, and the line's own drawing takes the country's daylight.** Tried on the bench at 1,500, 700 and 300 m, in a gorge and over a wooded valley, and it holds:
+1. **The inks, the three lights and the blue shade stay the same down to 300 m over the ground at the least.** Nothing glides to another ink at 20 to 12 m a cell.
+2. **What comes in on the way down is FORM, and only that:** the line's own light by the fine slope, divided by the same light by the broad slope (six cells to each side). So its mean is one, and no place gets darker as a whole. Held between 0.66 and 1.41. Nothing of it from 17 m a cell up, all of it from 3 m down, evenly between.
+3. **Shade opens a little as one nears:** from 0.52 of 44 60 122 and 0.27 of the ground's ink to 0.40 and 0.44, over the same way.
+4. Single trees, and their own shadows, from 5 m a cell down, when a crown covers two cells. The great thrown shadow is yours all the way.
+**Prove:** the mean brightness of one meadow, plain and in shade, from 3 km, 1.5 km, 700 m and 300 m over it: within a twentieth of each other (fault: the line's own light back again). It is the same meadow; it may not know how high one stands.
+**Then it goes to the board, rows 4, 5 and 6.** Its pictures to aim at for 700 and 300 m, and the last word on the woods, come within the hour.
+**Not yours:** at the fall's place the bench's land has rock walls and a white range beyond, the line's land has neither. That is the land, and it is told to those who make it. Your picture is right for the land it stands on.
+
+## 12:49Z: calm light: the number is 0.1, and the green place has an aim of its own (`aim-green.png`)
+`aim-green.png` is the fall's own place on the land as it is now known to be, green, with rock on the steep walls. Settings: eye 6,000 m, 11 degrees down, the land 1.6 times too tall, sun 12 degrees up. Hold your second still beside it.
+**The rule for the three lights gets one line more:** where the land's TRUE slope, read six cells to each side, is under 0.1, the light is the plain one; above it, as before. Shadows that are thrown fall on it all the same. Seen on four bench pictures, two worlds: the tables went from three greens in streaks to one, and every gorge kept its two sides. **Kept by it:** walls, folds, shade. Where all the land is steep it changes nothing, and there the picture is still busy: that is the rule of two leading kinds a slope, not this one.
+**Prove:** on the fall's place, among cells of one kind under 0.1 of slope and not in a thrown shadow, there is one light (fault: the line taken out).
+**A brook is never drawn on rock steeper than 0.5:** the bench did so, and it reads as blue scratches on the wall. Don't take that over.
+**The woods' rule will change a little, so don't polish it yet:** one rule for the speck from 6 km and for the tree close by is being tried. It comes here.
+
+## 12:41Z: the verdict on the first still (3f58d1f9b), by the one who guards the views; looked at in full size
+**Kept:** the ground, the heights, the rivers. **Better, and by far: this is the hand.** On the canyon world the tables lie calm, the blue shade runs down the gorge with a hard edge, the river is small on its floor. Go on. It goes into the line when the height law is in and the first two points here are mended.
+1. **The sky is the greatest fault, and it was my line in the brief.** "The line's own" is nearly black with the sun ten degrees up, and under it the evening looks like night. The rule: just over the skyline the sky is lighter than any land that lies there, and it deepens upward; as the sun stands, so is it. Over the skyline some 186 206 234, at the picture's top some 100 130 185, in dithered steps. If the line's sky is wrong at that hour from every height, say so in the report: then it is mended there, once for all.
+2. **Loose dark cells** are strewn over both pictures of the fall's place. Shade gets the same tidying as the kinds: a piece of shade under seven cells goes to the light round it.
+3. **The fall's place is still restless:** three greens in streaks over land that only rolls. With so low a sun two degrees of lean already make a meadow sunlit or dark. Being tried on the bench now: a side is told only where the land truly leans by a tenth or more, and all else is plain. Leave room for that one number; the answer comes here. Shadows that are thrown stay as they are.
+4. **That place is green, and it is right so.** The bench's own picture of it was too dry. `aim.png` shows the canyon world and stands.
+5. The range: with your height law. Shade over grass may be slate: it is what the two numbers give, and by eye it is still blue beside the green.
+
+## 12:25Z: what you go on from: `claude/ball-and-map` at 895e00423 or newer
+Its fall from 8,000 to 230 km is right (`docs/lanes/ball-and-map/stills/3-fall.png`). From 1,700 to 800 m a cell its inks run over to the line's own, and there the picture goes dull. **That glide is yours to take away:** the same inks, three lights and crisp edges go straight on, from the map into the country, with no change one could point at. Look at your first still beside its picture from 270 km: whoever sees both must take them for one hand. When it writes READY, `paper.ts` is yours; until then `paper-country.ts`.
+
+## 12:24Z: from the one who guards the views: the height law is final; air, sky and calm from higher up
+Seen on ten bench pictures from 900 m to 14 km. From 5,200 m the range closes the canyon as a mass: the law stays as it is.
+1. **Air: the 78 km in the brief are right for an eye at 5 km only.** From 9 and 14 km the snow melted into the sky. The higher one stands, the thinner the air one looks through, so: `78 km x 0.73 / m`, with `m = (8 / h) x (1 - exp(-h / 8))` and `h` the eye's height over the ground in km. That is 61 km at 1, 78 at 5, 95 at 9, 121 at 14. One number a picture, worked out on the page. **A range's edge against the sky must stay an edge from every height.**
+2. **Sky: no flat rings.** Steps without dots between them drew arcs one sees at once. The line's own sky, as the brief says; if it has steps, they are dithered (dots are allowed in the sky, never on land or in shade).
+3. **Calm, from 9 km up: two leading kinds a slope, no more.** The green world from 14 km was the weakest of the ten: every slope streaked in five greens and greys. A third kind there goes to the nearer of the two; it comes in when a cell covers less than some 40 m. Try your still of the green world from 14 km too, not only the canyon: that is where the law is tested.
+
+## 12:22Z: the law of height, confirmed by the pictures
+Drawn on the bench from 14 km down to 230 m with exactly the figures below: the canyon's range climbs from 8 degrees under the level to 4.7 over it and never sinks until the near wall hides it. From 5,200 m, 10 down, 60 wide it stands over the skyline as in `aim.png`. **The 12 km and the 0.36 stay.** One line of the proofs below was wrong and is mended: peaks are reckoned, not looked for in the picture.
+
+## 12:17Z: how tall the land stands: one law, from the bank to space. You build it
+**The law.** How tall a place is drawn goes by how far off IT lies, never by how high the eye is:
+`standAt(d) = 1` up to 3 km, past that `(1 + (d - 3 km) / 12 km) ^ 0.36`, 10 at the most. `d` is the straight way from the eye to the place.
+
+| d | 3 | 10 | 30 | 50 | 100 | 400 | 1,000 | 6,000 km |
+|---|---|---|---|---|---|---|---|---|
+| times | 1 | 1.18 | 1.53 | 1.77 | 2.2 | 3.6 | 4.9 | 9.4 |
+
+It is told from the land round the eye: `drawn = z0 + (true - z0) x standAt(d)`. `z0` is the broad height of that land, the mean of some 25 places within 12 km, so that no hill one flies over lifts the far land; it glides as one goes, and runs evenly down to 0 (the sea) between 40 and 400 km up. The eye stands `up` over the ground as drawn under it.
+
+**Why, seen in a fall drawn on the bench** (canyon, straight down, the range 30 to 80 km off; its top in degrees over the level):
+
+| eye at | 9 to 10 km | 4 km | 2.4 to 2.9 km | 1 to 1.2 km | 0.65 to 0.85 km | under 0.5 km |
+|---|---|---|---|---|---|---|
+| one height for the whole picture, by the eye's (as `tallAt` works, only stronger) | 2.1 | 3.9 | 4.1 | **3.3** | **2.8** | **gone behind the wall** |
+| by each place's distance (a stronger trial, 0.32 without the 12 km) | -2.2 | 3.2 | 4.5 | 6.2 | 6.4 | 6.7 |
+
+By the first the range rises and then sinks before one's eyes. By the second it only ever rises: `standAt` grows more slowly than the distance itself, so whatever one nears gets larger in the picture, always. The figures of the law above lie between the two bars' 3 to 4 degrees and that trial; a picture from 5,200 m follows here. If a figure moves, only the 12 and the 0.36 do.
+
+**Where in the line** (`terrain/round/`, by today's `claude/round-ground`): `GLIDE` and `tallAt` give way to `standAt` · `round.ts`, where a node's place is taken from the eye (`RADIUS + base * eye.tall`): in full on the page with the node's own `d`, the rest in the corner's words, each corner by its own · `uEye.y` · `uTall` in the slope of the light · `eyeAt` (`ground * tall + up`) · the bounds a node is thrown away by (`n.high * tall`; `claude/choose-land` has them too): take them from its nearest and its farthest place, or a peak vanishes at the picture's edge. Neighbouring nodes ask by the corner's own place, so no crack can open.
+**What doesn't change:** the land itself; shades, thrown by the true land; all near things, for within 3 km everything is true. That is simpler than today, where the ground stands 1.03 times too tall under one's feet from 500 m up.
+**Prove:** in a fall from 14 km to 200 m, on two worlds, **three peaks picked beforehand, 25 to 60 km off, reckoned and not looked for in the picture:** the way each one's drawn top rises over the level, in degrees, never comes down by more than 0.02 from one picture to the next (fault: `tallAt` back again). (What one SEES of a range may sink in the end, when a near wall climbs before it: in the bench from 4.8 to 3.9 degrees under 500 m up. That is right, so don't measure it in the picture) · going 20 km level over hills, a far peak moves by less than a cell a picture through `z0` (fault: the ground just under the eye taken) · within 3 km the picture is as before.
+
+**Who holds `paper.ts`:** `claude/ball-and-map`, until its map is pushed. You write into a file of your own beside it, `paper-country.ts`, and need one named line in `paper.ts`, where a cell covers less than 700 m. The ink table and the three lights stay its; read them, don't copy them. The height law is yours alone; the ball's lane takes it from you.
+**Below 20 m a cell:** as your brief has it. That is where the clouds will be (`docs/lanes/weather-way`); it must be right without them.
+
+
+## 12:46Z: `1-five-beside-aim.png` in full size: the hand is right, the land isn't there yet
+Your drawing stands: calm ground, one blue shade, few rivers. What is missing beside the aim is not yours: the aim was drawn on land with gorges, walls and a range, the line's land is a gentle cloth. `claude/land-bones` and `claude/land-beds` bring that; don't make up for it with ink. Yours next: 1. the height law, as you say; 2. grass in shade: blue by the bar (56 72 80 is measured there), so give the shade over green a little more of the deep blue; 3. loose single dark cells near by: gone. Then draw the same views on land-bones' newest push, merged on your own machine, and tell both lanes what one sees.
+
+## 12:56Z: `3-heights.png`: the light sky and the clean slopes are right
+Good. The foot of the last row (dark, soft ground near by) is where your hand ends and the line's begins: one sees the seam as a round dark hill. That border belongs to you: a node at a time, and the shade on both sides the same ink. Everything else waits for the land.

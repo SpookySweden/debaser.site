@@ -1185,6 +1185,24 @@ test('WatchList: back with a free copy playing, it opens once; after that, shutt
     floating.closeFloating();
   }
 });
+// (2026-12-25: 92b732917 counted four embeds that may not have the title, so WATCH said 6 for a film with 2 servers.)
+test('WatchList: the number never counts an embed nobody knows to play, and does not jump while VidSrc is asked', () => {
+  const { WatchList } = require('./owed-render/components/KinoSources.js');
+  const list = (answer, serverCount) =>
+    visible(
+      draw(el(WatchList, { sources: null, title: 'A Film', audio: null, serverCount, vidsrc: { kinoTitle: { type: 'movie', tmdbId: 603 } } }), {
+        WatchList: (initial) => (initial === 'loading' ? answer : initial === false ? true : undefined),
+      }),
+    );
+  assert.ok(list('loading', 2).includes('[ WATCH · 2 '), 'still asking: the two servers');
+  assert.ok(!list('loading', 2).includes('VIDSRC') && !list('loading', 2).includes('2EMBED'), 'still asking: no embed offered yet');
+  assert.ok(list('unavailable', 2).includes('[ WATCH · 2 '), list('unavailable', 2));
+  assert.ok(list('unavailable', 2).includes('2EMBED'), 'VidSrc has not got it: the fallbacks are offered');
+  assert.ok(list('available', 2).includes('[ WATCH · 3 '), list('available', 2));
+  assert.ok(list('available', 2).includes('VIDSRC') && list('available', 2).includes('2EMBED'), 'VidSrc has it: it, and the fallbacks beside it');
+  assert.ok(!list('loading', 0).includes('WATCH'), 'nothing known yet: no key');
+  assert.ok(list('unavailable', 0).includes('[ WATCH · 4 '), 'only the fallbacks: the key has to be there');
+});
 test('WebMediaRow: third-party words are text, never markup', () => {
   const html = row({ ...FILM, title: '<img src=x onerror=alert(1)>' });
   assert.ok(!html.includes('<img src=x'));
@@ -1277,11 +1295,14 @@ test('WebMediaRow: a show picks season and episode; a server without that episod
   assert.equal(floating.floatingState().entry.player.src, 'https://owed-one.test/play/tv/1399/1/1');
   floating.closeFloating();
 });
-test('WebMediaRow: KinoRow, TMDB\'s details and its link, its real seasons only, and says no server has it', () => {
+test('WebMediaRow: KinoRow, TMDB\'s details and its link, its real seasons only; no "NO SERVER" because embed sources cover it', () => {
   const html = draw(el(KinoRow, { item: KINO, titleId: 'kino-title' }));
   const words = visible(html);
   // Updated on purpose 2026-11-14 (Luke's list M8): the TMDB link is the small ↗ in the poster's corner.
-  for (const word of ['A Film Nobody Holds', 'SHOW', 'DRAMA', 'SEASON 1', 'EPISODE 8', 'NO SERVER HAS THIS.', 'NOT ENDORSED, CERTIFIED, OR OTHERWISE APPROVED BY TMDB.']) assert.ok(words.includes(word), word);
+  // (2026-12-25, dc7fa8529+92b732917: "NO SERVER HAS THIS." hidden for any KINO item with a TMDB ID, because VidSrc and
+  // fallback embed sources can play it. Luke: "no server has this needs to be removed next to titles that are actually available".)
+  for (const word of ['A Film Nobody Holds', 'SHOW', 'DRAMA', 'SEASON 1', 'EPISODE 8', 'NOT ENDORSED, CERTIFIED, OR OTHERWISE APPROVED BY TMDB.']) assert.ok(words.includes(word), word);
+  assert.ok(!words.includes('NO SERVER HAS THIS.'), 'a KINO title with a TMDB ID does not say NO SERVER: embed sources cover it');
   // (Its seasons are a picker since VIDSRC, 2026-12-23, no longer a line of words.)
   for (const word of ['SEASON 0', 'EPISODE 9']) assert.ok(!words.includes(word), word + ': the specials are not a season here, and a season has no more episodes than TMDB says');
   assert.match(html, /<a href="https:\/\/www\.themoviedb\.org\/movie\/603"[^>]*aria-label="&quot;A Film Nobody Holds&quot; on TMDB \(opens a new tab\)"[^>]*data-thumb-open/);
@@ -1576,7 +1597,7 @@ test('WebStream: each row is drawn by its kind: a server\'s title with its keys,
   const html = draw(el(WebStream), arrived([FILM, KINO]));
   const words = visible(html);
   assert.ok(words.includes('[ WATCH · 2 ▾ ]'), 'the server row has its WATCH key, shut');
-  assert.ok(words.includes('NO SERVER HAS THIS.'));
+  assert.ok(!words.includes('NO SERVER HAS THIS.'), 'the KINO row does not say NO SERVER: embed sources cover it (2026-12-25)');
   assert.ok(html.includes('id="web-row-owed_one-film-1"') && html.includes('id="web-row-kino-film-2"'));
 });
 test('WebStream: when nothing arrived it says so, for the stream and for a search', () => {

@@ -21,7 +21,7 @@ import { over, rippleDraw, rippleOf, rungOf } from './zoomfx';
 import { type Camera, NEAR_PLANE, type StarSystem, type Vec, placeOnOrbit, project } from './universe';
 import { bloomHalo } from './bloom';
 import { DWARF } from './powers';
-import { cradleOf, drawEnds, drawShining, drawSwollen } from './draw-ends';
+import { cradleOf, drawEnds, drawShining, drawSwollen, sparksTo } from './draw-ends';
 import { SUNS_LIVE, heatNow, heatSeen, sunHere } from './sun-now';
 import { AGE_COOL } from './new-stars';
 import { type AddBodies, listDots } from './draw-added';
@@ -309,7 +309,7 @@ export function drawBodies(f: AddBodies) {
     }
   };
   // The handed dots (C6), as far as this depth: each covers a body behind it, as a satellite does; over the open sky and its clouds it is a light, and darkens nothing (`on-page.ts`).
-  if (SUNS_LIVE.on) drawEnds(state, pixels, w, h, camera, f.farGround, white, f.clouded === true, still);
+  if (SUNS_LIVE.on) drawEnds(state, pixels, w, h, camera, f.farGround, white, still, f.hearth, palette);
   let handed = state.dots ? listDots(state, state.dots, w, h, planetColour, black, rf, gearG) : 0;
   for (let d = 0; d < handed; d += 1) dotSky[d] = pixels[dotAt[d]];
   const handedTo = (depth: number) => {
@@ -322,7 +322,8 @@ export function drawBodies(f: AddBodies) {
   const bendAt = (k: number) => {
     if (lensDisc[k] === Infinity) return;
     if (lensDisc[k] <= 0) bendSky(pixels, w, h, lensX[k], lensY[k], lensRing[k]);
-    else if (holesShown > 0) bendRim(pixels, w, h, lensX[k], lensY[k], lensDisc[k], bandGlow);
+    // (HEARTH: from outside, the heart's light stands round its hole, not behind it: bent, it was hollow.)
+    else if (holesShown > 0 && f.hearth < 0.5) bendRim(pixels, w, h, lensX[k], lensY[k], lensDisc[k], bandGlow);
   };
   let lensNext = 0;
   // OMEGA's burning sun is not drawn where the planet followed will cover it (but whole if a hole between bends it).
@@ -343,6 +344,7 @@ export function drawBodies(f: AddBodies) {
       dotsTo(lensDepth[k]);
       bendAt(k);
     }
+    if (SUNS_LIVE.on) sparksTo(s.depth[n], pixels, w, h, camera, f.farGround, still);
     // RIPPLE (R1201-40 push 4): suns and planets of a system are drawn at their rung (`rungOf`, with slack, from where the
     // zoom is going for the body followed), and a change of rung spreads across the disc (`rippleDraw`).
     const ah = mine ? ahead : 1;
@@ -501,6 +503,7 @@ export function drawBodies(f: AddBodies) {
             ? {}
             : { second: { x: second.x, y: second.y, z: second.z, lit1: second.lit1, lit2: second.lit2, ink: landSun(palette, second.ink), ...heatsHere(n, system.heat), ...(terraHere && terrainNow !== null ? { discs: othersSeen(system, s.system[n], placeOnOrbit(system.planets[(s.which[n] - 1) % 16], simTime(state), HERE), simTime(state), terrainNow.face, drawn, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))), suns: othersThere(system, HERE, simTime(state), terrainNow.face, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))) } : {}) } }),
           airHeight: s.air[n],
+          lived: state.age,
           palette: landPalette(palette),
           inks: groundInks(palette),
           clock: state.clock,
@@ -622,6 +625,7 @@ export function drawBodies(f: AddBodies) {
     dotsTo(lensDepth[k]);
     bendAt(k);
   }
+  if (SUNS_LIVE.on) sparksTo(-Infinity, pixels, w, h, camera, f.farGround, still);
   dotsTo(-Infinity);
   glintsTo(-Infinity);
   handedTo(-Infinity);

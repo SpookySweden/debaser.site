@@ -8,7 +8,7 @@
  *   OPEN     from 25 degrees up, over 30 degrees from the sun, the picture is main's cell for cell
  *   BLUE     at 60 degrees the open sky's mean is main's to 2 of 255
  *   EVENLY   from 80 degrees down to 6 the glow only grows, and no degree brings a jump
- *   EVENING  from 6 degrees down it is the evening there was, to 2 of 255
+ *   EVENING  from 6 degrees down: close round the sun (15 degrees) it is the evening Luke said yes to, to 18 of 255, one of its glow's fourteen tones (before 2026-12-24 all of the sky was, to 2); with one's back to the sun it is main's sky, to 2: the gold is the sun's own light, and none is thrown there
  *   DEEP     deep air's evening begins sooner than thin air's
  *   SIDES    the live ground (READ off) once its sun has set: no slope is lighter for the way it faces with no moon up; with one up those that face it are, wherever it stands
  * Heights are the sun's over level where one stands, in degrees. Two suns: a white one so high, and a red one 12 degrees lower beside it.
@@ -153,7 +153,8 @@ const apart = (a, b) => (a === null || b === null ? 0 : Math.max(...a.map((x, i)
 
 function look({ w, plant }) {
   if (w === null) return nightsOf(plant);
-  const now = load({ plants: plant === null ? [] : PLANTS[plant][2] });
+  // (The gold's own law: without the blue overhead, which has check-terrain-overhead.)
+  const now = load({ plants: [...(plant === null ? [] : PLANTS[plant][2]), ['overhead.ts', 'HIGH_AIR = { on: true', 'HIGH_AIR = { on: false']] });
   const was = load({ rev: WAS });
   const said = [];
   const bad = [];
@@ -180,7 +181,9 @@ function look({ w, plant }) {
       if (others > 0) fail('OPEN', `${high} up${back ? ', back to it' : ''}: ${others} cells over 30 degrees from the sun are not main's`);
     }
     if (high === 60 && apart(open(three[0]), open(three[2])) > 2) fail('BLUE', `60 up: the open sky is ${apart(open(three[0]), open(three[2])).toFixed(1)} of 255 off main's`);
-    if (high <= 6 && apart(b, n) > 2) fail('EVENING', `${high} up: ${apart(b, n).toFixed(1)} of 255 from the evening that was`);
+    const close = (s) => mean3(s, (i) => s.sky[i] === 1 && s.off[i] < 15);
+    if (high <= 6 && !back && apart(close(three[1]), close(three[2])) > 18) fail('EVENING', `${high} up: close round the sun ${apart(close(three[1]), close(three[2])).toFixed(1)} of 255 from the evening that was (18)`);
+    if (high <= 6 && back && w.suns === 1 && apart(m, n) > 2) fail('EVENING', `${high} up, back to it: ${apart(m, n).toFixed(1)} of 255 from main's (2)`);
   }
   if (!shots && w.suns === 1) {
     // (How much light the glow adds, a degree at a time, all round it: by its own numbers, no picture.)

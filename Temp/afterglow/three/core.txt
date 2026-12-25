@@ -1,0 +1,18 @@
+(globalThis as any).__glow = (g: any) => {
+  // (As a sky inside a galaxy keeps it, four pictures long: which way each was laid. The map has no afterglow.)
+  const sky: any = { features: { omega: true }, glow: null, glowBase: null, glowAt: 0, glowBaseAt: 0, clock: 0 }, kept: string[] = []; for (let k = 0; k < 4; k += 1) { PACKED.last = 'none'; sky.clock = k / 60; keepGlow(sky, { afterglow: 10 } as any, new Uint32Array(20736).fill(0xff102030 + k), 1, 0xff050703); kept.push(PACKED.last); }
+  const out: any = { real: kept.join(' '), marks: [], plain: [], cells: 0, ways: {}, apart: 0 };
+  let seed = 4711; const roll = (n: number) => { seed = (Math.imul(seed, 1103515245) + 12345) >>> 0; return (seed >>> 8) % n; };
+  const mark = (...lists: Uint32Array[]) => { let [a, b] = [0x811c9dc5, 0x1000193]; for (const list of lists) for (const p of list) { a = Math.imul(a ^ p, 0x01000193) >>> 0; b = (Math.imul(b, 0x85ebca6b) + p) >>> 0; } return `${a.toString(16)}${b.toString(16)}`; };
+  const light = () => { const v = roll(256); return (v * v) >> 8; }, dot = () => (roll(20) < 9 ? 0 : (0xff000000 | (light() << 16) | (light() << 8) | light()) >>> 0), count = (way: string) => { out.ways[way] = (out.ways[way] ?? 0) + 1; };
+  for (const { n, fade, page } of g.skies) {
+    let from = packedOf(Uint32Array.from({ length: n }, dot)), into = placeBeside(from);
+    for (let k = 0; k < 4; k += 1) {
+      const now = k === 2 ? new Uint32Array(n) : Uint32Array.from({ length: n }, dot), turn = roll(4096) / 4096, [P, kept, plainInto] = [now.slice(), Uint32Array.from(from), new Uint32Array(n)];
+      layPacked(from, into, now, fade, turn, page); count(`asked: ${PACKED.last}`); PACKED.kernel = false; layPacked(kept, plainInto, P, fade, turn, page); count(`not asked: ${PACKED.last}`); PACKED.kernel = true;
+      const next = Uint32Array.from(into); if (g.plant && out.marks.length % 10 === 3) now[n >> 1] ^= 0x010000;
+      for (let i = 0; i < n; i += 1) if (now[i] !== P[i] || next[i] !== plainInto[i]) out.apart += 1; out.marks.push(mark(now, next)); out.plain.push(mark(P, plainInto)); out.cells += n; [from, into] = [into, from];
+    }
+  }
+  return out;
+};

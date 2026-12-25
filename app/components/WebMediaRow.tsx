@@ -430,7 +430,7 @@ export function KinoRow({ item, titleId, action }: { item: WebItem & { media: Me
         vidsrc={vidsrcProps}
         beside={
           <>
-            {action ?? (watchCount(sources) > 0 ? null : <p className="text-title font-bold text-ink">NO SERVER HAS THIS.</p>)}
+            {action ?? (watchCount(sources) > 0 || vidsrcProps ? null : <p className="text-title font-bold text-ink">NO SERVER HAS THIS.</p>)}
             {/* The rest behind the arrow, as on every MEDIA result (Luke, 2026-11-16). No server holds it: find a source for it
                 in a room (SPEC-media-servers.md; Luke 2026-11-07). Media tab only. */}
             {action === undefined ? (

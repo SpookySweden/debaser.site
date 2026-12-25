@@ -3,7 +3,8 @@ import { spreadAt } from './cosmology';
 import { universeTime } from './cycle';
 import { shownScale as scaleAt } from './darkmatter';
 import { leftAt } from './fate';
-import { galaxySeed } from './galaxies';
+import { galaxySeed, patchSeed } from './galaxies';
+import type { Pass } from './glow';
 import { GREAT, type Meeting } from './great';
 import { baseOf, heightOf, LIFT, lightOf, liftsOf, zoomOf, type Lifted, type LiftView } from './lift';
 import { BOLD_UNDER, edged, MAP_MARKS } from './map-marks';
@@ -15,7 +16,7 @@ import { FALL, H, highPlaceAt, highStarts, patchRailsOf, W, type Cycle, type Hol
 import { gliding, speedNow } from './sandbox';
 import {
   coreAt, crowdAdd, goingNow, crowdDraw, CYCLICAL_CLOCK, focusDot, galaxyLine, goDotAt, holesShown, keptMeetings, litOf, inkOf, longOf, momentOf, newCrowd, panesShown, shapeAt, sizeOf,
-  SMUDGE, smudgeRadius, spreadOf, STAMP_NOW, stampFor, topInk, traitsOf, webInkOf, webOvalOf, type Cam, type Crowd, type CyclicalState,
+  SMUDGE, smudgeRadius, spreadOf, STAMP_NOW, stampFor, topInk, traitOf, traitsOf, webInkOf, webOvalOf, type Cam, type Crowd, type CyclicalState,
 } from './sim';
 import type { Stamp } from './stamps';
 
@@ -182,12 +183,7 @@ function meetOf(state: CyclicalState, m: Meeting, a: number, b: number, starts: 
   if (zoom === 0) return null;
   const s = baseOf(MEET.screen[0], MEET.screen[1]) * zoom * spreadAt(m.start);
   const [dx, dy] = [nearOn(v.x - h.x, W) * s, nearOn(v.y - h.y, H) * s];
-  const body = (i: number): Body => {
-    const trait = traits[i];
-    const spiral = (trait & 3) === 1;
-    // (As `stampFor` and the stamps' own steps have it.)
-    return { ...like(i), seed: galaxySeed(state.u, state.n, cycle.matter, i), cells: halfOf(trait, MEET.at), flat: spiral ? Math.round((SMUDGE.flat / longOf(MEET.at)) * 20) / 20 : 1, tilt: spiral ? (((trait >> 3) & 31) * Math.PI) / 32 : 0 };
-  };
+  const body = (i: number): Body => ({ ...like(i), seed: galaxySeed(state.u, state.n, cycle.matter, i), ...laidOf(traits[i]) });
   const [ba, bb] = [body(host), body(visitor)];
   const gap = Math.hypot(dx, dy) / ba.cells;
   if (gap > MEET.within) return null;
@@ -199,6 +195,33 @@ function meetOf(state: CyclicalState, m: Meeting, a: number, b: number, starts: 
     now: { of: null, at: -1, f: 0, rails: [{ x: 0, y: 0 }, { x: 0, y: 0 }], still: 1, dx: 0, dy: 0 },
   };
 }
+
+/** DOTS AND GLOW: how the pass of a meeting the hour shows lies for each of its two (`discLeft`'s `spin` and `gap`), as `meetOf`'s own plan has it, but told by their patches alone: the same at every DETAIL. */
+const PASSES = new WeakMap<Meeting, readonly [Pass, Pass]>();
+export function passOf(cycle: Cycle & HolePlaces, m: Meeting, patch: number): Pass | null {
+  const { home, kind, cols } = placesOf(cycle);
+  if (keptMeetings(cycle)?.has(m) !== true || home[m.i] === 1 || home[m.j] === 1) return null;
+  let both = PASSES.get(m);
+  if (both === undefined) {
+    const starts = highStarts(cycle, [m.i, m.j]);
+    const [a, b] = [m.i, m.j].map((i) => highPlaceAt(cycle, starts.get(i) as Place, universeTime(m.start)));
+    const body = (i: number): Body => {
+      const trait = traitOf(kind[i], i);
+      return { kind: KIND_IDS[kind[i]], size: sizeOf(trait), ...laidOf(trait), seed: patchSeed(cycle.u, cycle.n, i % cols, Math.floor(i / cols)) };
+    };
+    // (How far apart they are, and their gas and age, change nothing of how they lie.)
+    const plan = planPair({ a: body(m.i), b: body(m.j), dx: nearOn(b.x - a.x, W), dy: nearOn(b.y - a.y, H), short: m.len < GREAT.long * 0.75, gas: 1, age: 0 });
+    const [host, visitor] = plan.lay.map((lay) => ({ spin: lay.turn * plan.sense * lay.up, gap: plan.gap }));
+    both = plan.swapped ? [visitor, host] : [host, visitor];
+    PASSES.set(m, both);
+  }
+  return both[patch === m.i ? 0 : 1];
+}
+/** How a galaxy's oval lies, as `stampFor` and the stamps' own steps have it. */
+const laidOf = (trait: number): Pick<Body, 'cells' | 'flat' | 'tilt'> => {
+  const spiral = (trait & 3) === 1;
+  return { cells: halfOf(trait, MEET.at), flat: spiral ? Math.round((SMUDGE.flat / longOf(MEET.at)) * 20) / 20 : 1, tilt: spiral ? (((trait >> 3) & 31) * Math.PI) / 32 : 0 };
+};
 
 /** The meetings begun by now and what each dot is to them; null: none (or the switch is off). */
 export function pairsAt(state: CyclicalState): Meets | null {
@@ -512,7 +535,6 @@ const readsFor = (cells: number): number => Math.min(800, Math.round(60 + 8 * ce
 function fill(c: Crowd, state: CyclicalState, view: LiftView, meet: Meet, heat: Float32Array | null, floor: number, shown: boolean): void {
   const traits = traitsOf(state.cycle);
   c.n = 0;
-  c.moving = false;
   c.stood = -1;
   c.left = state.standIn?.left;
   for (const who of [0, 1] as const) {
@@ -524,14 +546,14 @@ function fill(c: Crowd, state: CyclicalState, view: LiftView, meet: Meet, heat: 
     const light = seen === 0 ? 0 : lightOf(zoom, view.seen);
     const at = seatOf(state, meet, who, view);
     if (shown && dot === state.standIn?.dot) c.stood = c.n;
-    crowdAdd(c, at.x, at.y, smudgeRadius(zoom, traits[dot]) * lensOf(state), litOf(inkOf(state, dot, heat), light, floor), traits[dot], 0, zoom, dot, light);
+    crowdAdd(c, at.x, at.y, smudgeRadius(zoom, traits[dot]) * lensOf(state), litOf(inkOf(state, dot, heat), light, floor), traits[dot], zoom, dot, light);
   }
 }
 
 /** The one galaxy that is left: its halo, the stamp the meeting left, its core. */
 function drawOne(state: CyclicalState, pixels: Uint32Array, w: number, h: number, meet: Meet, heat: Float32Array | null, floor: number): void {
   const c = two;
-  stampFor(c, 0, { state, heat, floor }, Infinity, true);
+  stampFor(c, 0, { state, heat, floor }, true);
   shapeAt(pixels, w, h, c.x[0], c.y[0], c.r[0], c.colour[0], c.trait[0], c.zoom[0], longOf(c.zoom[0]), 1, false);
   drawLeft(pixels, w, h, meet.left as Left, { x: c.x[0], y: c.y[0] }, STAMP_NOW.cells, STAMP_NOW.tones);
   coreAt(pixels, w, h, c.x[0], c.y[0], c.colour[0], c.trait[0], c.zoom[0], STAMP_NOW.cells, 1);
@@ -548,7 +570,7 @@ function drawGrains(state: CyclicalState, pixels: Uint32Array, w: number, h: num
   const young: number[] = [];
   for (const g of [0, 1]) {
     at.push({ x: c.x[g], y: c.y[g] });
-    stamps.push(stampFor(c, g, { state, heat, floor }, Infinity, true) as Stamp);
+    stamps.push(stampFor(c, g, { state, heat, floor }, true) as Stamp);
     inks.push(STAMP_NOW.tones.slice());
     cells.push(STAMP_NOW.cells);
     young.push(STAMP_NOW.young);
@@ -576,7 +598,7 @@ export function drawPairs(state: CyclicalState, pixels: Uint32Array, view: LiftV
     SCRATCH.set(pixels);
     draw(SCRATCH, job);
     fill(plain, state, view, job.meet, heat, floor, true);
-    crowdDraw(plain, pixels, w, h, { state, heat, floor }, false);
+    crowdDraw(plain, pixels, w, h, { state, heat, floor });
     for (let n = 0; n < pixels.length; n += 1) if (LUCK[n] < job.part) pixels[n] = SCRATCH[n];
   }
 }
