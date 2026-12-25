@@ -425,6 +425,15 @@ const JITTER_WET = 0.05;
 const FLOES = 3;
 const floesAt = (w: World, x: number, y: number, z: number): number =>
   0.8 * snoise(w.hillNoise, x * 60 + 4.2, y * 60 - 8.8, z * 60 + 1.7) + 0.4 * snoise(w.ridgeNoise, x * 230 - 6.1, y * 230 + 2.9, z * 230 + 7.4);
+/** ...and (CLIMATE FIRST, ice) as bays and tongues from far off, the floes only from where one can tell them apart: finer than a look can carry they strewed the cap's edge with single cells. */
+const edgeAt = (w: World, x: number, y: number, z: number, fp: number): number => {
+  const seen = (f: number): number => Math.max(0, Math.min(1, 1.4 - 2.4 * f * fp));
+  const [near, nearer] = [seen(60), seen(230)];
+  let v = 0.7 * snoise(w.hillNoise, x * 11 - 3.4, y * 11 + 6.7, z * 11 + 2.3);
+  if (near > 0) v += 0.6 * near * snoise(w.hillNoise, x * 60 + 4.2, y * 60 - 8.8, z * 60 + 1.7);
+  if (nearer > 0) v += 0.4 * nearer * snoise(w.ridgeNoise, x * 230 - 6.1, y * 230 + 2.9, z * 230 + 7.4);
+  return v;
+};
 
 /**
  * The biome at a point of the unit sphere, its height `h` (from `sample`) and slope (radii per radian along the ground, the
@@ -469,7 +478,7 @@ export function biomeAt(w: World, x: number, y: number, z: number, h: number, sl
 
   if (w.hasSea && h < 0) {
     const warm = CLIMATE[0] + (w.first !== undefined ? 10 : 15);
-    if (warm < -FLOES || (warm < FLOES && warm < FLOES * floesAt(w, x, y, z))) {
+    if (warm < -FLOES || (warm < FLOES && (w.first !== undefined && CLIMATE_FIRST.ice ? warm < FLOES * edgeAt(w, x, y, z, fp) : warm < FLOES * floesAt(w, x, y, z)))) {
       if (w.first === undefined || !CLIMATE_FIRST.ice) return BIOME.SEA_ICE;
       const lies = frozenSea(w, meansOf(w), x, y, z, CLIMATE[0], CLIMATE[1], fp);
       return lies === ICED.old ? BIOME.OLD_ICE : lies === ICED.dust ? BIOME.DUST_ICE : lies === ICED.open ? BIOME.SEA : BIOME.SEA_ICE;
