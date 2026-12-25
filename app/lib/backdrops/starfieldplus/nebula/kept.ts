@@ -471,13 +471,26 @@ export function turnInto(a: Tile, b: Tile, from: number, to: number): void {
   }
 }
 
-/** The cells of `WHICH` in the order of their numbers, those alike in no order: the dots of a tile, taken so, lie evenly over it at every moment. */
-const EVENLY = Uint16Array.from({ length: SPREAD * SPREAD }, (_, n) => n).sort((p, q) => WHICH[p] - WHICH[q] || Math.imul(p + 1, 2654435761) - Math.imul(q + 1, 2654435761));
 /**
- * ...and the same in runs of so many dots side by side, each by its first. A dot at a time, each lay somewhere else in memory: 5,700 of them took half a millisecond a picture on a quick machine and two on Luke's (2026-12-25), nearly all of it waiting.
+ * THE ORDER A PICTURE'S DOTS GO IN from one light to another: 64 dots by 64 in runs of so many side by side, each by its first. Eight times round, every time one run of every row, the rows and the runs of each in an order of their own: so no part of a picture is ahead of another,
+ * and no row. In runs, for a dot at a time each lay somewhere else in memory: 5,700 of them took half a millisecond a picture, 90 ns each, nearly all of it waiting (2026-12-25; in runs a third of that).
  */
 const RUN_OF = 8;
-const RUNS = EVENLY.filter((n) => n % RUN_OF === 0);
+const RUNS = ((): Uint16Array => {
+  const random = seeded(29);
+  const shuffled = (n: number): number[] => {
+    const out = Array.from({ length: n }, (_, k) => k);
+    for (let k = n - 1; k > 0; k -= 1) {
+      const o = Math.floor(random() * (k + 1));
+      [out[k], out[o]] = [out[o], out[k]];
+    }
+    return out;
+  };
+  const each = Array.from({ length: SPREAD }, () => shuffled(SPREAD / RUN_OF));
+  const out: number[] = [];
+  for (let turn = 0; turn < SPREAD / RUN_OF; turn += 1) for (const y of shuffled(SPREAD)) out.push(y * SPREAD + each[y][turn] * RUN_OF);
+  return Uint16Array.from(out);
+})();
 /** One ink on its way to another, by so many 65536ths of what is left of it. (None is the page's own ground on the way, and none again only at the end. Plain numbers: a picture made ready some ticks ago is brought to its hour in one go, every dot of it.) */
 function nearer(from: number, to: number, by: number, ground: number): number {
   if (from === to || by >= 65536) return to;

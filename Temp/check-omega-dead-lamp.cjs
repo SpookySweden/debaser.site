@@ -41,7 +41,7 @@ const PLANTS = {
   lentasnow: ['FORE', KEPT, 'lentBy(c.v.guests, c.later)', 'lentBy(c.v.guests)'],
   ownsuns: ['FORE', M, 'sStays += own * stops * all * LOOK.light;', ''],
   allatonce: ['EVEN', KEPT, 'const by = Math.round((65536 * (does - did)) / (rounds - did));', 'const by = 65536;'],
-  inlines: ['EVEN', KEPT, '.sort((p, q) => WHICH[p] - WHICH[q] || Math.imul(p + 1, 2654435761) - Math.imul(q + 1, 2654435761))', ''],
+  inlines: ['EVEN', KEPT, 'for (let turn = 0; turn < SPREAD / RUN_OF; turn += 1) for (const y of shuffled(SPREAD)) out.push(', 'for (let y = 0; y < SPREAD; y += 1) for (let turn = 0; turn < SPREAD / RUN_OF; turn += 1) out.push('],
   forgets: ['SPREAD', LIVE, 'const gone = a.gone ?? 0;', 'const gone = p.turned; p.turned = p.part;'],
   unlikes: ['TIMELY', LIVE, 'lentAt(p.a.tick) * (1 - gone) + lentAt(to_.tick) * gone', 'lentAt(p.a.tick)'],
   inonego: ['SPREAD', LIVE, 'const part = Math.min(want, gone + dt / SWAP);', 'const part = want - gone > 0.6 ? want : gone;'],
