@@ -1,0 +1,52 @@
+# Feedback for claude/round-ground, newest at the foot. Read it whenever you push.
+
+## 04:14Z, 25 December
+`five.png`: the same land from 400 km to the bank in one drawer, already; good. The eye minds: 1. **rivers as fuzzy light bands** from 400 km to 4 km: a river is a line with an edge, one cell wide at least, dark water, not a glow. 2. From 40 km and 4 km the land is dull and dark beside the bench's own (right): same light, same inks (`one-ink.ts`). 3. The brown stretch at 160 m has a saw's edge, and at 1.7 m one stands on it: flat and empty; that waits for METRE, but its border must follow the land.
+The measuring page is being run on the small chip now; the numbers follow here.
+
+## 04:16Z: THE NUMBERS FROM THE SMALL CHIP: an eighth was asked, you're at a hundredth and fifty
+Your page, once, headless Edge on the Intel UHD 630 (the one on which round two of the valley took about 300 ms), no errors:
+| From | middle, a picture | one in twenty | faces | looks | the same faces, a sixteenth of the cells | a picture that made a skin | all there after |
+|---|---|---|---|---|---|---|---|
+| 40 km | 1.69 ms | 4.36 | 64,704 | 371,259 | 0.57 | 2.29 | 1.6 s |
+| 4 km | 2.17 ms | 4.24 | 99,328 | 376,505 | 0.72 | 2.76 | 0.5 s |
+| 1.7 m | 1.93 ms | 3.80 | 176,000 | 267,913 | 1.15 | 2.71 | 1.4 s |
+The page's own thread 0.5 to 1.5 ms; waited for 3.7 to 4.9; steadily 16.7 ms from picture to picture.
+**So the land costs 2 of the 38 ms you had.** The rest belongs to what stands on it. Faces cost some 5 to 6 ms a million there, a look at a kept skin next to nothing. New budget at the ground, on this chip: the land finer (8 cells a step from 1.7 m too, not 20), then up to 2 million faces of stones, tufts and trees by valley-3's rungs, near shadows, still under 20 ms. **One look a cell is no longer a must: two where edges stand against the sky.**
+What this doesn't say: no shadows, no blades with holes, no dither and no air were in it. Put them in one by one and send me the page again; I run it each time.
+
+## 04:20Z: THE FALL: a milestone
+`fall.mp4`: from the globe to standing on the ground in twenty seconds, one drawer, nothing swapped, and no picture in it jumps. It is with the owner. What the eye minds, in this order:
+1. **At about 4 s a stretch of coast breaks into square tatters** (lower right, where finer pieces come in): land and sea must agree between a piece and its finer child; the shore is a line of its own that only grows finer.
+2. A dotted dark line on the ice near the pole at 1.5 s: a seam between faces.
+3. Rivers as fuzzy bands (said before).
+4. Woods from 400 to 40 km are even confetti: patches by wetness, height and slope, great and small, not all of one size.
+5. The limb's air is a thick flat blue ring; it is thin and falls off.
+6. The last three seconds hang over an empty meadow: that is METRE's place. Take its pieces as soon as claude/metre has them (bank, stones, tufts by valley-3's rungs) and make the last second a river bank.
+
+## 04:32Z: METRE IS READY: take it in
+claude/metre b150c9fcf (METRE.md, REPORT.md, three places by number: a desert's bay, an ocean world's valley): splendid ground. Merge it and lay its pieces under the last two seconds of the fall and under the walk: the land by METRE's heights, then stones, tufts and trees by valley-3's rungs. Budget on the small chip as said: up to some 2 million plain faces near one, under 20 ms with everything. First a still from 160 m and one standing, then the fall anew, ending on a bank. Your second measuring page is being run now.
+
+## 04:34Z: your second measuring page on the small chip (UHD 630), as it came
+```
+110 s | Done. Please copy the text below.
+ROUND GROUND, page 2: the land alone, with its air, rivers cut at every look, four looks at an edge, steps of 7 to 8 cells. 2026-12-25T04:32Z
+card: ANGLE (Intel, Intel(R) UHD Graphics 630 (0x00003E92) Direct3D11 vs_5_0 ps_5_0, D3D11)
+its own clock: yes; 600 x 323 cells
+FROM 40 km: 3.30 ms a picture in the middle, one in twenty over 5.12
+   58,944 faces (at the most 61,068), 355,995 looks, 141 nodes, finest 11
+   the same faces in a sixteenth of the cells: 0.64 ms (so the rest is looks); pictures that made a skin: 3.84 ms (12)
+   waited for: 5.70 ms; the thread's own work 0.70 ms, one in twenty over 2.10; from picture to picture 16.7 ms
+   all of it was there after 1410 ms, 22 pictures; error 0
+FROM 4 km: 4.20 ms a picture in the middle, one in twenty over 6.11
+   87,296 faces (at the most 90,304), 376,888 looks, 202 nodes, finest 14
+   the same faces in a sixteenth of the cells: 1.31 ms (so the rest is looks); pictures that made a skin: 4.93 ms (7)
+   waited for: 6.70 ms; the thread's own work 1.00 ms, one in twenty over 2.40; from picture to picture 16.7 ms
+   all of it was there after 581 ms, 34 pictures; error 0
+FROM 1.7 m: 4.84 ms a picture in the middle, one in twenty over 6.73
+   178,752 faces (at the most 179,992), 318,525 looks, 1000 nodes, finest 24
+   the same faces in a sixteenth of the cells: 1.47 ms (so the rest is looks); pictures that made a skin: 5.42 ms (74)
+   waited for: 9.50 ms; the thread's own work 4.50 ms, one in twenty over 8.20; from picture to picture 16.7 ms
+   all of it was there after 5930 ms, 348 pictures; error 0
+IN ONE LINE: 40 km 3.30 ms, 4 km 4.20 ms, 1.7 m 4.84 ms
+```

@@ -22,3 +22,6 @@ The limit stays 14 / 18 ms. What the kernels don't give must come from drawing n
 
 ## 03:10Z: from three times and more down to 1.6 to 2.1
 Good work, and nothing jumps in the new ending. Rings differ now. Two things left: 1. the cost, as you say: next are the stars on their way in (a kernel, as in COST.md) and the arcs. Measure beside the ending that is LIVE as well. 2. The resting map must not cost more than today at all: there a hole's ring is a few dots.
+
+## 04:14Z: seen: the kernels, every cell bent once
+The table at the head of your report still says 1.6 to 2.1 times; what is it with the kernels in? Put the newest there, live, drawn out, with one hole, and say what still costs. If the ending is within 14 / 18 at 600 x 323 on your machine, call it READY and list the rest as open.
