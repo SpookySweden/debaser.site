@@ -1,0 +1,29 @@
+// THINGS ANYWHERE (docs/lanes/things-anywhere/BRIEF.md): what stands and lies where one lands, made square by square. node Temp/check-things-anywhere.cjs [CLAIM ...] [--plants: each claim's planted fault, which must be seen]
+// Needs the bench's land once: the head of docs/lanes/things-anywhere/REPORT.md says how. Every claim runs in a process of its own, side by side.
+const { fork } = require('node:child_process'), os = require('node:os'), args = process.argv.slice(2), only = args.filter((a) => /^[A-Z]+$/.test(a));
+const PLANTS = [
+  { red: 'PORT', what: 'gravel sorted by another size', at: [['things-made.ts', '[ON.GRAVEL]: [0.75, 0.75, 0.6, 0.28,', '[ON.GRAVEL]: [0.75, 0.75, 0.6, 0.3,']] },
+  { red: 'PORT', what: 'a branch lets go a little later', at: [['things-made.ts', '/ count[side[k]] < 0.17)', '/ count[side[k]] < 0.15)']] },
+  { red: 'SAME', what: 'a tree shaded only by those already grown', at: [['things-made.ts', 'g = grow(t, crowns(land.trees, t));', 'g = grow(t, crowns(land.trees.filter((q) => kept.has(q.own ?? q.no)), t));']] },
+  { red: 'SAME', what: 'grown trees remembered by a number two of them may have', at: [['things-made.ts', 'own = t.own ?? t.no;', 'own = t.no;']] },
+  { red: 'SAME', what: 'a square read out of its neighbour', at: [['land-helper.ts', 'S = this.square(GROWN, f, a, b); if (S === null) continue;', 'S = this.square(GROWN, f, a, b); this.square(GROWN, f, a + 1, b); if (S === null) continue;']] },
+  { red: 'BORDER', what: "a square's far side counted in", at: [['things-made.ts', 'x >= b.x0 && x < b.x1', 'x >= b.x0 && x < b.x1 + 0.3']] },
+  { red: 'BORDER', what: 'a strip belongs to nobody', at: [['things-made.ts', 'y >= b.y0 && y < b.y1', 'y >= b.y0 && y < b.y1 - 0.2']] },
+  { red: 'STANDS', what: 'nobody hears of the river', at: [['things-made.ts', 'found = list.length > 0 && among(N, knots, u + 16, v + 16, list)', 'found = false']] },
+  { red: 'STANDS', what: 'a fallen tree lies by foot and tip alone', at: [['things-made.ts', 'q < 16 && least > 0.4;', 'q < 1;']] },
+  { red: 'WATER', what: 'each stretch laid across by itself', at: [['things-made.ts', 'was === null ? one(here_) : mid(was, here_)', 'one(here_)'], ['things-made.ts', 'to = mid(here_, next)', 'to = one(here_)']] },
+  { red: 'WATER', what: 'a stretch that is in the square with its lower end', at: [['things-made.ts', 'mine = inside(B, (knots[o] - 16 + X0) * UNIT, (knots[o + 1] - 16 + Y0) * UNIT)', 'mine = inside(B, (knots[p] - 16 + X0) * UNIT + 9, (knots[p + 1] - 16 + Y0) * UNIT)']] },
+  { red: 'LOST', what: 'the land leaves its rivers to water that never came', at: [['things-held.ts', 'const w = this.wants.get(\'W\'); if (w === undefined) return 0;', 'const w = this.wants.get(\'W\'); if (w !== null) return 300;']] },
+  { red: 'BACK', what: 'the old frame kept for good', at: [['things-held.ts', '- d * d)) < FRAME) return now;', '- d * d)) < 1e9) return now;']] },
+  { red: 'BACK', what: 'the dice thrown by the frame', at: [['things-made.ts', 'const c = name[1] as Class, [l,', '(land as any).seed = 7 + (Math.abs(Math.round(at[0] * 1e6)) % 9973); const c = name[1] as Class, [l,']] },
+  { red: 'LATE', what: 'far trees before what lies at one\'s feet', at: [['things-held.ts', 'A: [0, 3], B: [-0.25, 1], C: [0.15, 1.1], D: [0.3, 0.8], E: [0.45, 0.6], F: [0.6, 0.5]', 'A: [-9, 3], B: [-0.25, 1], C: [0.15, 1.1], D: [0.3, 0.8], E: [0.45, 0.6], F: [0.6, 0.5]']] },
+  { red: 'THREAD', what: 'all classes looked round for in every picture', at: [['things-held.ts', '- v.r > reach) this.go(v); break;', '- v.r > reach) this.go(v);'], ['things-held.ts', 'CLASSES[c].reach * 0.1)', '-1)'], ['things-held.ts', 'if (this.frame % 2 === 1 && this.wants.size > 0) { this.wish(); return; }', 'this.wish();']] },
+];
+/** (Timed ones run by themselves, after the others.) */
+const ALONE = ['LATE', 'THREAD'];
+if (args[0] === '--one') { (async () => { const [, claim, plant] = args, all = { ...require('./things-anywhere/claims.cjs') }; const t = Date.now(); let r; try { r = await all[claim](plant ? PLANTS[+plant].at : []); } catch (e) { r = { ok: false, broke: true, say: String(e.stack ?? e).slice(0, 400) }; } process.send({ ...r, ms: Date.now() - t }, () => process.exit(0)); })(); }
+else (async () => {
+  const CLAIMS = ['PORT', 'SAME', 'BORDER', 'STANDS', 'WATER', 'LOST', 'BACK', 'LATE', 'THREAD'].filter((c) => !only.length || only.includes(c)), jobs = args.includes('--plants') ? PLANTS.flatMap((p, k) => (CLAIMS.includes(p.red) ? [{ c: p.red, k, what: p.what }] : [])) : CLAIMS.map((c) => ({ c })); let bad = 0; const began = Date.now();
+  const go = (jobs, wide) => Promise.all(Array.from({ length: wide }, async () => { for (let j = jobs.shift(); j; j = jobs.shift()) { const r = await new Promise((ok) => { const p = fork(__filename, ['--one', j.c, ...(j.k === undefined ? [] : [String(j.k)])], { silent: true }); let said = null, err = ''; p.stderr.on('data', (d) => { err += d; }); p.on('message', (m) => { said = m; }); p.on('exit', () => ok(said ?? { ok: false, broke: true, say: `ended without a word: ${err.slice(0, 300)}` })); }); const good = j.k === undefined ? r.ok : !r.ok && !r.broke; if (!good) bad += 1; console.log(`${good ? 'ok  ' : 'FAIL'} ${j.c}${j.what ? ` (planted: ${j.what}${good ? '; seen' : r.broke ? '; BROKE' : '; NOT SEEN'})` : ''}: ${r.say} [${r.ms} ms]`); } })); await go(jobs.filter((j) => !ALONE.includes(j.c)), Math.min(4, os.cpus().length)); await go(jobs.filter((j) => ALONE.includes(j.c)), 1);
+  console.log(bad ? `${bad} FAILED` : 'all hold', `${Date.now() - began} ms`); process.exit(bad ? 1 : 0);
+})();
