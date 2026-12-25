@@ -1275,7 +1275,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   const holds = new Float32Array(bones ? N * N : 0);
   const byWater = heat.map((v, k) => {
     const drinks = wet[k] / clamp(0.6 + 0.04 * v, 0.8, 2.2);
-    return SOIL + (1 - SOIL) * smooth(1, DRY_FROM, drinks) + (ROCK - 1) * smooth(DRY_FROM, DRY_FULL, drinks);
+    return ARRIVES.soil + (1 - ARRIVES.soil) * smooth(1, DRY_FROM, drinks) + (ROCK - 1) * smooth(DRY_FROM, DRY_FULL, drinks);
   });
   const soaked = new Float32Array(holds.length);
   for (let c = 0; c < soaked.length; c += 1) soaked[c] = read(byWater, SKY_SIDE, ((c % N) - PAD + EDGE) / SKY_EVERY, (Math.floor(c / N) - PAD + EDGE) / SKY_EVERY);
@@ -1325,7 +1325,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       const y = Math.floor(c / N) / STEPS;
       pile[c] = pileOfParts(read(slow, M, x, y), read(breaks, M, x, y));
       // (Under rain and soil a wall gives way sooner.)
-      cliff[c] = wallIn(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], h[c], pile[c], steep) * (0.3 + 0.7 * dryAt(c));
+      cliff[c] = wallIn(w, at[c * 3], at[c * 3 + 1], at[c * 3 + 2], h[c], pile[c], steep) * (ARRIVES.wetCliff + (1 - ARRIVES.wetCliff) * dryAt(c));
     }
     yield;
   }
@@ -1528,8 +1528,6 @@ const TABLES = 14e6;
 const WATERS = 5e6;
 /** So many samples from a sea or a lake on they speak. */
 const COASTAL = 10;
-/** ...how steeply ground stands under so much rain as its warmth can drink and more, and where it is all dry, against ground between; the waves of a slope (metres) and how much each does. */
-const SOIL = 0.8;
 const ROCK = 1.5;
 const RIBS = [830, 310, 130];
 const RIBBED = 0.2;
