@@ -12,6 +12,7 @@
  *   FAR    on the way in from outside, from five of its sizes to one and a half, the side the guest does not shine on is as it is without one
  *   FORE   one look tells of its light at a later hour too, and that is the light of a look made then (from outside and from within)
  *   TIMELY while the helper is silent its light goes on fading as it would by a look at each hour; and a picture kept ready, taken twice at one hour, is the same both times (NEBULA LOOK's find)
+ *   EVEN   one light goes over into the other in small steps, evenly over the picture: no dot and no line of dots far from the hour it is, and at the end all of it is there (stripes, seen 2026-12-25)
  * Plants (--plants, or LAMP_PLANT=name): each red at its own claim.   node Temp/check-omega-dead-lamp.cjs [--only LIT,SOFT]
  */
 'use strict';
@@ -36,6 +37,9 @@ const PLANTS = {
   skytoo: ['FORE', M, 'const sum = t.stays[k] + times * (1 - t.stays[k]);', 'const sum = times;'],
   lentasnow: ['FORE', KEPT, 'lentBy(c.v.guests, c.later)', 'lentBy(c.v.guests)'],
   ownsuns: ['FORE', M, 'sStays += own * stops * all * LOOK.light;', ''],
+  allatonce: ['EVEN', KEPT, 'const by = (does - did) / (rounds - did);', 'const by = 1;'],
+  inlines: ['EVEN', KEPT, '.sort((p, q) => WHICH[p] - WHICH[q] || Math.imul(p + 1, 2654435761) - Math.imul(q + 1, 2654435761))', ''],
+  forgets: ['TIMELY', LIVE, 'const gone = a.gone ?? 0;', 'const gone = p.turned; p.turned = p.part;'],
   stands: ['TIMELY', LIVE, 'if (v.shown.b === null && v.shown.a.later !== undefined', 'if (v.shown.b === undefined && v.shown.a.later !== undefined'],
   notold: ['TIMELY', LIVE, 'const then = now.still || now.pace < 0 ? null : laterFor(v.members, tick);', 'const then = null as ReturnType<typeof laterFor>;'],
   oldair: ['GOES', M, '/${v.lightings ?? 0}`', '`'],
@@ -82,6 +86,13 @@ if (process.argv.includes('--plants')) {
       const look = (power, later) => { lit(v, 0.03, [GUEST(power)]); return frames.map((q) => VO.finish(KP.paint([{ v, on: [true], x: at[0], y: at[1], z: at[2], later }], q, inks))); }, now = look(a, b / a), then = look(b); let [all, off, stale] = [0, 0, 0];
       then.forEach((q, n) => q.over.forEach((c, k) => { all += of(c); off += Math.abs(of(c) - of(now[n].later.over[k])); stale += Math.abs(of(c) - of(now[n].over[k])); })); good &&= off < 0.5 * stale && off < FORE_MOST * all; said.push(`${where} ${a} to ${b}${suns ? ', a sun of its own burning' : ''}: off by ${((100 * off) / all).toFixed(1)} in 100, left as it was ${((100 * stale) / all).toFixed(1)}`); }
     claim('FORE', good, `what a look tells of a later hour against one made then: ${said.join('; ')} (half of that, and ${100 * FORE_MOST}, at most)`);
+  }
+  if (wants('EVEN')) {
+    const KP = L.of('starfieldplus/nebula/kept.ts'), ink = (n) => (0xff << 24) | (n << 16) | (n << 8) | n, said = []; let good = true;
+    for (const [w, h] of [[110, 110], [333, 333], [47, 47], [152, 152]]) { const tile = (n) => ({ w, h, under: new Int32Array(w * h).fill(ink(n)), over: new Int32Array(w * h).fill(ink(n)) }), a = tile(240), b = tile(48); let [at, far, lines] = [0, 0, 0];
+      for (const to of [0.03, 0.05, 0.11, 0.2, 0.21, 0.5, 0.62, 0.97, 1]) { KP.turnSlowly(a, b, 8, at, to, 0); at = to; const want = 240 - 192 * to; let sum = 0; const slant = new Map(); a.over.forEach((c, o) => { const v = c & 255; sum += v; far = Math.max(far, Math.abs(v - want)); const q = ((o % w) * 7 + Math.floor(o / w) * 3) >> 3; const s = slant.get(q) ?? [0, 0]; s[0] += v; s[1] += 1; slant.set(q, s); }); for (const [, [s, n]] of slant) if (n > 60) lines = Math.max(lines, Math.abs(s / n - sum / (w * h))); }
+      const done = a.under.every((c, o) => c === b.under[o]) && a.over.every((c, o) => c === b.over[o]); good &&= done && far < 192 / 8 + 3 && lines < 10; said.push(`${w} by ${h}: a dot ${far.toFixed(0)} from where it should be at most, a line ${lines.toFixed(1)}${done ? '' : ', NOT THERE AT THE END'}`); }
+    claim('EVEN', good, `from 240 to 48 in eight rounds, unevenly told: ${said.join('; ')} (27 and 10 at most, and all of it there at the end)`);
   }
   if (['GOES', 'NEAR', 'WAITS', 'PAST', 'FAR', 'TIMELY'].some(wants)) {
     const page = (making) => {

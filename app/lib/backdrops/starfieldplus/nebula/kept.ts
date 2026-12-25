@@ -471,6 +471,38 @@ export function turnInto(a: Tile, b: Tile, from: number, to: number): void {
   }
 }
 
+/** The cells of `WHICH` in the order of their numbers, those alike in no order: the dots of a tile, taken so, lie evenly over it at every moment. */
+const EVENLY = Uint16Array.from({ length: SPREAD * SPREAD }, (_, n) => n).sort((p, q) => WHICH[p] - WHICH[q] || Math.imul(p + 1, 2654435761) - Math.imul(q + 1, 2654435761));
+/** One ink on its way to another, by so much of what is left of it. (None is the page's own ground on the way, and none again only at the end.) */
+function nearer(from: number, to: number, by: number, ground: number): number {
+  if (by >= 1) return to;
+  const [p, q] = [(from & 0xffffff) === 0 ? ground : from, (to & 0xffffff) === 0 ? ground : to];
+  if ((from & 0xffffff) === 0 && (to & 0xffffff) === 0) return from;
+  const at = (shift: number, a: number, b: number): number => Math.round(((a >>> shift) & 255) + (((b >>> shift) & 255) - ((a >>> shift) & 255)) * by) << shift;
+  return at(0, p, q) | at(8, p, q) | at(16, p, q) | at(24, from, to);
+}
+/**
+ * As `turnInto`, where the two are far apart (a dying sun's light, some ticks on): every dot goes there in `rounds` steps, one a round, and never all at once, or half a picture stood at the old light and half at the new, in stripes (2026-12-25).
+ * `from`, `to`: how much of all the rounds is done and is to be done, 0 to 1. What a dot has become is where it goes on from, so nothing is kept beside it, and it must be told truly how far it has come.
+ */
+export function turnSlowly(a: Tile, b: Tile, rounds: number, from: number, to: number, ground: number): void {
+  const all = EVENLY.length;
+  const [u, v] = [Math.floor(from * rounds * all), to >= 1 ? rounds * all : Math.floor(to * rounds * all)];
+  const { w, h } = a;
+  for (let n = v - u >= all ? 0 : u, last = v - u >= all ? all : v; n < last; n += 1) {
+    const k = n % all;
+    // (How many rounds this one has behind it, then and now.)
+    const [did, does] = [Math.max(0, Math.ceil((u - k) / all)), Math.max(0, Math.ceil((v - k) / all))];
+    if (does <= did) continue;
+    const by = (does - did) / (rounds - did);
+    for (let y = Math.floor(EVENLY[k] / SPREAD); y < h; y += SPREAD) for (let x = EVENLY[k] % SPREAD; x < w; x += SPREAD) {
+      const o = y * w + x;
+      a.under[o] = nearer(a.under[o], b.under[o], by, ground);
+      a.over[o] = nearer(a.over[o], b.over[o], by, ground);
+    }
+  }
+}
+
 /** How a picture is laid: how much of its light and of what it hides is left (1: all), over which ground; `big` 1: in dots two cells wide and high (rows drawn double). */
 export type Laid = { /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean };
 const AS_IT_IS: Laid = { light: 1, hides: 1, ground: 0, big: 0 };

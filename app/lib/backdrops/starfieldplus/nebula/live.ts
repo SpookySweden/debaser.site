@@ -25,7 +25,7 @@ import type { Eye } from '../../seeing/layers';
 import type { Camera } from '../universe';
 import { NIGHT } from '../faraway';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
-import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, lay, outside, putSheet, shownAt, TILE_REACH, turnInto, within, type From, type Frame, type Laid, type Tile } from './kept';
+import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, lay, outside, putSheet, shownAt, TILE_REACH, turnInto, turnSlowly, within, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
 import { lentBy, OWN, paleAt, strengthOf } from './march';
 import type { Lamp } from './volume';
@@ -115,7 +115,7 @@ const ROWS = { still: 0.05, moved: 0.5, more: 1.4 };
 const FORGET = 20;
 
 /** A picture kept: from where, at what tick, how fine, and (`word`) of which clouds with which suns in which inks. */
-type Shot = { tiles: Tile[]; /** The frames it is in (the same as another's: the two are looked up as one). */ frames: readonly Frame[]; x: number; y: number; z: number; tick: number; fine: number; dots: number; word: string; names: readonly string[]; round: boolean; /** The nearest cloud in it, and how far off its middle was (its own sizes). */ near: string; off: number; /** THE SAME AT A LATER HOUR (`laterFor`), looked at with it: what it turns into as that comes. */ later?: Shot };
+type Shot = { tiles: Tile[]; /** The frames it is in (the same as another's: the two are looked up as one). */ frames: readonly Frame[]; x: number; y: number; z: number; tick: number; fine: number; dots: number; word: string; names: readonly string[]; round: boolean; /** The nearest cloud in it, and how far off its middle was (its own sizes). */ near: string; off: number; /** THE SAME AT A LATER HOUR (`laterFor`), looked at with it: what it turns into as that comes; and how far its own dots have (`kept.ts` `turnSlowly`: whoever shows it goes on from there). */ later?: Shot; gone?: number };
 /** What is shown: a picture, the next tick's, and how far from the one to the other. */
 type Pair = { a: Shot; b: Shot | null; part: number; /** How far `a`'s own dots have been turned into `b`'s (the two in the same frames: then only `a` is looked up). */ turned: number };
 type Cloud = {
@@ -325,7 +325,7 @@ function goOn(v: View, now: Now, dt: number, up: boolean, quick = 1): void {
   const [risen, swapped] = [v.risen, v.swapped];
   const fresh = v.risen === 0 || (v.old !== null && v.swapped === 0);
   // (Its lamp has gone on since it was looked at: on the way in it is the one made ready that is up, some ticks old. One that only now comes up has that light at once.)
-  if (v.shown.b === null && v.shown.a.later !== undefined && now.pace >= 0 && now.tick > v.shown.a.tick) Object.assign(v.shown, { b: v.shown.a.later, part: fresh ? partOf(v.shown.a, v.shown.a.later, now.tick) : 0, turned: 0 });
+  if (v.shown.b === null && v.shown.a.later !== undefined && now.pace >= 0 && now.tick > v.shown.a.tick) Object.assign(v.shown, { b: v.shown.a.later, part: Math.max(v.shown.a.gone ?? 0, fresh ? partOf(v.shown.a, v.shown.a.later, now.tick) : 0), turned: 0 });
   const { a, b } = v.shown;
   if (b !== null) {
     const pair = v.shown;
@@ -681,6 +681,14 @@ function tell(clouds: readonly Cloud[], tick: number): void {
 
 function layPair(sheet: Int32Array, w: number, h: number, from: From, p: Pair, least: number, most: number, row: number, every: number, how: Laid): number {
   const { a, b } = p;
+  if (b !== null && b === a.later) {
+    const gone = a.gone ?? 0;
+    if (p.part > gone) {
+      a.tiles.forEach((t, n) => turnSlowly(t, b.tiles[n], b.tick - a.tick, gone, p.part, how.ground));
+      a.gone = p.part;
+    }
+    return lay(sheet, w, h, from, a.tiles, a.x, a.y, a.z, least, most, row, every, how);
+  }
   if (b !== null && b.frames === a.frames) {
     a.tiles.forEach((t, n) => turnInto(t, b.tiles[n], Math.floor(p.turned * t.over.length), Math.floor(p.part * t.over.length)));
     p.turned = p.part;
