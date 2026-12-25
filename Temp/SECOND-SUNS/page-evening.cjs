@@ -16,6 +16,8 @@ setTimeout(() => { console.error('PAGE stopped at its limit'); process.exit(3); 
   const page = await context.newPage(); page.on('pageerror', (e) => errors.push(String(e)));
   let stage = { dot: 11, sys: P.sys, world: P.world, ups: P.ups, toward: P.toward, within: P.within, away: false, tilt: 0.12, serial: 0 };
   const give = (w) => w.evaluate((s) => void (globalThis.__debaserStage = s), stage).catch(() => {});
+  page.on('console', (m) => { if (m.type() === 'error') console.log(`PAGE console: ${m.text().slice(0, 300)}`); });
+  await page.addInitScript(() => { const R = window.Worker; window.Worker = class extends R { constructor(...a) { super(...a); this.addEventListener('message', (e) => { if (e.data?.type === 'failed') console.error(`thread failed: ${e.data.message}`); }); this.addEventListener('error', (e) => console.error(`thread error: ${e.message} ${e.filename}:${e.lineno}`)); } }; });
   page.on('worker', (w) => w.evaluate(shift, by).then(() => give(w)).catch(() => {}));
   const says = async () => { for (const w of [...page.workers(), page]) { const v = await w.evaluate(() => globalThis.__debaserStageSays ?? null).catch(() => null); if (v?.rung !== undefined) return v; } return null; };
   await page.goto(`${BASE}/forum`, { waitUntil: 'load', timeout: 180_000 }); await page.waitForSelector('.backdrop-canvas', { timeout: 60_000 });

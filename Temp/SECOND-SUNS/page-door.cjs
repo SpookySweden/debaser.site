@@ -55,5 +55,8 @@ export function pageDoor(state, values, env, dive) {
 `);
 const f = path.join(DIR, 'dive.ts'); let t = fs.readFileSync(f, 'utf8'); const at = '  step: stepOmega,';
 if (t.split(at).length !== 2) throw new Error('page-door: dive.ts is not as it was');
-t = `import { pageDoor } from './page-door';\n${t.replace(at, '  step: (state, values, env) => { stepOmega(state, values, env); pageDoor(state, values, env, dive); },')}`;
+// (After all of dive.ts's own: put first, it changes the order the engine's files load in, and the sky's thread never starts.)
+t = t.replace(/\r\n/g, '\n').replace(/((?:^import [^;]+;\n)+)(?![\s\S]*^import )/m, (all) => `${all}import { pageDoor } from './page-door';\n`);
+if (t.split('./page-door').length !== 2) throw new Error('page-door: no place for the import');
+t = t.replace(at, '  step: (state, values, env) => { stepOmega(state, values, env); pageDoor(state, values, env, dive); },');
 fs.writeFileSync(f, t); console.log('the door is in');
