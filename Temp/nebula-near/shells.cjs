@@ -2,6 +2,7 @@
  * DO SHELLS HOLD? The sky round you kept in a few shells by distance, each shell with ONE distance a line (as `kept.ts` keeps one a knot): after a move of a tenth of the cloud, how many cells
  * out of place is the light, against where its own gas is? From ten places inside, 600 lines each, with the law of `march.ts`. Wanted: 3 in the middling line, 8 for one line in ten.
  *   node Temp/nebula-near/shells.cjs [move=0.1] [cuts=0.25/0.7]
+ * `haze=0`: the walls and threads alone, without the thin gas between them.
  * `from=outside`: the same for BEFORE YOU, from ten places before the cloud (1.6 to 1.0 off); cuts are then depths before (-) and behind its middle: cuts=-0.35/0.1.
  */
 const { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
@@ -19,7 +20,7 @@ if (!isMainThread) {
   const L = loader(ROOT, swaps), R = L.of(M), Y = L.of('seeing/layers.ts'), { v, on } = cloudOf(L), inks = inksOf(L), out = R.newTold(), seen = Y.newSeen();
   for (const n of workerData.mine) {
     const eye = PLACES[n], { near, inside } = phaseAt(Math.hypot(...eye));
-    const met = { near, inside, pixel: 1 / focal, to: Infinity };
+    const met = { near, inside: opt.haze === '0' ? 0 : inside, pixel: 1 / focal, to: Infinity };
     const mid = OUT ? Math.hypot(...eye) : 0, front = norm(eye.map((q) => -q));
     const lines = SETS.map(() => []), split = [0, 0, 0, 0];
     for (let q = 0; q < N; q += 1) {
