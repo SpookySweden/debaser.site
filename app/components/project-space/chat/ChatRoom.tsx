@@ -10,6 +10,7 @@ import { FIELD, PLATE, PLATE_MAIN } from '../../../lib/ui/controls';
 import { explain, NOTE } from '../../../lib/ui/explain';
 import AsciiEmoticonPicker from '../../AsciiEmoticonPicker';
 import ConfirmKey from '../../ConfirmKey';
+import { ReportKey } from '../../ModerationKeys';
 import { useModeration } from '../../ModerationProvider';
 import ProfileName from '../../ProfileName';
 import TimeStamp from '../../TimeStamp';
@@ -214,6 +215,7 @@ export default function ChatRoom({ chat, channel, role, viewer, talks }: ChatRoo
                     [ EDIT ]
                   </button>
                 ) : null}
+                {line.authorId === '' ? null : <ReportKey target={{ accountId: line.authorId, name: line.authorName, context: { kind: 'project_line', id: line.id, text: line.body } }} />}
                 {canRemoveLine(line, role, viewer) ? (
                   <ConfirmKey label="[ REMOVE ]" question="[ REMOVE IT? ]" onConfirm={() => void remove(line.id)} className={PLATE} what="Takes this line out of the channel, after asking once more." askingWhat="Removes it for everybody." />
                 ) : null}
