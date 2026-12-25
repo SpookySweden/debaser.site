@@ -16,6 +16,8 @@ typedef struct {
   float *fade, *cool, *there, *worth, *ink, *glow, *thick; u32 *keys, *order, *bins; float *part; float *net; float *roll; u32 *table; u32 *pixels;
   /** 1: laid on what is there already (a finer run's points, each run in a measure of its own). */ int on;
   /** How many cells in a row a point of a strand lies in at most. */ int row;
+  /** A cell is no warmer than `lone` with no light about it, as warm as it will with `crowd` times its own in the eight beside it (`LONE` in web-cast.ts); 0: as warm as it is. */
+  float lone, crowd;
 } All;
 #define OUT __attribute__((visibility("default")))
 static inline float ease(float t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
@@ -153,7 +155,9 @@ OUT void ink(All *a) {
   const float top = a->inks - 1; const int wide = a->tones + 2, w = a->w; u32 *px = a->pixels;
   for (int y = 0; y < a->h; y++) { const float *s = a->net + ((y + 1) * (w + 2) + 1) * 4, *dots = BAYER + (y & 3) * 4; for (int x = 0; x < w; x++, s += 4, px++) {
     const float all = s[0], l = all < a->cap ? all : a->cap; if (all <= 1e-6f) { *px = a->table[(int)(a->roll[0] + dots[x & 3])]; continue; }
-    const int j = l < 7.99f ? (int)(l * 256) : 2047; const float c = (s[1] / all + a->thick[j]) * top;
+    const int j = l < 7.99f ? (int)(l * 256) : 2047; float warm = s[1] / all;
+    if (a->lone > 0 && warm > a->lone) { const float *u = s - (w + 2) * 4, *d = s + (w + 2) * 4, near = (s[-4] + s[4] + u[-4] + u[0] + u[4] + d[-4] + d[0] + d[4]) / (a->crowd * all); if (near < 1 && warm > a->lone + (1 - a->lone) * near) warm = a->lone + (1 - a->lone) * near; }
+    const float c = (warm + a->thick[j]) * top;
     *px = a->table[(c < top ? (int)c : (int)top) * wide + (int)(a->roll[j] + dots[x & 3])];
   } }
 }

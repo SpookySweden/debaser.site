@@ -2,7 +2,7 @@ import { pixel, type Engine, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
-import { chartOf, dotsOf, dustOf, fallSome, inkSome, layDust, listed, newSheet, takeApart, type Sheet } from './out-map';
+import { chartOf, cutApart, dotsOf, drawnFor, dustOf, fallSome, inkSome, layDust, listed, newSheet, takeApart, type Sheet } from './out-map';
 import { askWeb, clearSeats, endWeb, heldOf, inHour, minuteOf, newWeb, PACE, readyFor, turnWeb, type Web } from './out-web';
 import { deepAt, farOf, freeAt, inkAt, lightAt, lookOut, newPose, OUT, rolledIn, ROLLS, standOf, type Chart, type Pose } from './out-view';
 import { charted, SURVEY_ACTION } from './survey';
@@ -17,7 +17,7 @@ import { HOMEWARD, ROLL, type WebSays } from './web-words';
  * takes the view out into the web the map lies in; ONE CAMERA (`out-view.ts`), and the map's own galaxies go along (`out-map.ts`). Rolled in again, or by W or ESC, one is home, and the chart stands as it was left.
  * At the map itself this is today's OMEGA: its picture, its hand, its words.
  */
-const REST = { /** At rest one picture in so many is made afresh. */ again: 12, /** While its dust is to be seen the chart is drawn afresh: at rest once in so many pictures, on one for which nothing else is made (so little of it changes at a time); on the way only once it is as old as `old`. */ chart: 12, old: 270, /** Steps after one is home, or after the chart stood unused, till the helper and all it made are let go. */ home: 3600, unused: 18000, /** How much of a dot what stands before it may take. */ veils: 0.5, /** About how many points a picture has: so many, and so many a cell. */ points: 26_000, percell: 0.42, /** Where the map's own dust need not be laid, so many times more; and where it must, so much less. */ more: 1.35, less: 0.4, /** And the most light one has. */ dot: 1.4 };
+const REST = { /** At rest one picture in so many is made afresh. */ again: 12, /** While its dust is to be seen the chart is drawn afresh: at rest once in so many pictures, on one for which nothing else is made (so little of it changes at a time); on the way only once it is as old as `old`. */ chart: 12, old: 270, /** Steps after one is home, or after the chart stood unused, till the helper and all it made are let go. */ home: 3600, unused: 18000, /** How much of a dot what stands before it may take. */ veils: 0.5, /** About how many points a picture has: so many, and so many a cell. */ points: 26_000, percell: 0.42, /** Where the map's own dust need not be laid, so many times more; and where it must, so much less. */ more: 1.25, less: 0.4, /** And the most light one has. */ dot: 1.4 };
 type Out = {
   web: Web | null;
   sheet: Sheet;
@@ -79,7 +79,7 @@ function letGo(out: Out): void {
 /** At the map at once, whatever was on its way. */
 function atHome(out: Out): void {
   if (away(out)) out.rests = 0;
-  out.sheet.w = 0;
+  Object.assign(out.sheet, { w: 0, drawn: false, never: true });
   Object.assign(out, { pose: newPose(), to: 0, goes: 0, home: null, held: false, spin: null, waits: false, of: '' });
 }
 /** Sent home by itself. */
@@ -186,18 +186,23 @@ const BLACK = pixel(3, 7, 5);
 export function viewNow(out: Out, w: number, h: number): { stand: Stand; look: Look; middle: V3 | null } {
   const middle = out.web?.before?.centre.middle ?? null;
   const stand = standOf(out.chart, out.pose, middle, w, h);
-  return { stand, middle, look: { ...lookOut(stand, out.pose.k, middle), budget: (REST.points + REST.percell * w * h) * (1 - REST.less + (REST.more - 1 + REST.less) * ease((out.pose.k - Math.log(OUT.dust)) / 0.15)), gas: false, dot: REST.dot } };
+  return { stand, middle, look: { ...lookOut(stand, out.pose.k, middle), budget: (REST.points + REST.percell * w * h) * (1 - REST.less + (REST.more - 1 + REST.less) * ease((out.pose.k - Math.log(OUT.ink)) / 0.15)), gas: false, dot: REST.dot } };
 }
 
+const NONE = 0.1;
+const NO_STARS = { at: new Float32Array(0), count: 0 };
 /** On the way in the chart is drawn this much before its dust shows. */
 const NEARS = 1.15;
-/** The chart drawn afresh and taken apart. (A picture of its own: nothing else is made for it, so none costs more than the rest.) */
+/** The chart drawn afresh, and in the next picture taken apart; with motion off both at once. (Pictures of their own: nothing else is made for them, so none costs more than the rest.) */
 function drawApart(state: OmegaState, out: Out, values: Values, palette: Palette, env: EngineEnv): void {
-  takeApart(out.sheet, state, out.chart, env.w, env.h, env, (into) => omegaDoor.render(state, values, into, palette, { ...env, pointer: null }));
+  const draw = (into: Uint32Array): void => omegaDoor.render(state, values, into, palette, { ...env, pointer: null });
+  if (env.still === true) takeApart(out.sheet, state, out.chart, env.w, env.h, env, draw);
+  else if (out.sheet.drawn) cutApart(out.sheet, state, out.chart, env);
+  else drawnFor(out.sheet, state, out.chart, env.w, env.h, draw);
 }
 /** Whether it is time for that: the map's own dust is to be seen (or is about to be), and what there is of it is none, or old. `rests`: the view stands; `due`: a picture is to be made anyway. */
 function stale({ sheet, pose: { k }, to }: Out, still: boolean, w: number, h: number, rests: boolean, due: boolean): boolean {
-  if (sheet.w !== w || sheet.h !== h) return true;
+  if (sheet.w !== w || sheet.h !== h || sheet.drawn) return true;
   if (k >= Math.log(OUT.dust * (to < k ? NEARS : 1))) return false;
   return still || sheet.age >= (rests ? REST.chart * (due ? 2 : 1) : REST.old);
 }
@@ -221,7 +226,9 @@ function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): v
     pixels.fill(BLACK);
   } else {
     clearSeats(web, state, out.chart.per);
-    const stars = starsOf(web.near, heldOf(web), stand, w, h, look, minute, env.still === true || k < 0.1 ? Infinity : out.steps);
+    // (Beside the map, where only a thin layer is in, the web's own galaxies are not looked for: they come up from none.)
+    if (k < NONE) web.near.lit.fill(0);
+    const stars = k < NONE ? NO_STARS : starsOf(web.near, heldOf(web), stand, w, h, look, minute, env.still === true ? Infinity : out.steps);
     // (Of the depth that is not in yet its galaxies are not either.)
     const deep = deepAt(k);
     if (deep < 1) for (let i = 0; i < stars.count; i += 1) {
@@ -248,12 +255,22 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
   const rests = of === out.from;
   const due = of !== out.of || out.age >= REST.again;
   out.from = of;
+  // (A moment of the web has just been taken in, which costs half a picture: the last one stands for this once.)
+  const taken = out.web?.fresh === true && env.still !== true && !out.sheet.never;
+  if (out.web !== null) out.web.fresh = false;
+  if (taken) {
+    out.of = '';
+    pixels.set(out.picture);
+    return;
+  }
   if (stale(out, env.still === true, w, h, rests, due)) {
-    const first = out.sheet.w !== w || out.sheet.h !== h;
+    const anew = out.sheet.w !== w || out.sheet.h !== h;
+    const early = out.pose.k < 0.05;
     drawApart(state, out, values, palette, env);
-    // (The first picture of the way out is the chart's own. Later on the last one stands a sixtieth of a second longer.)
-    if (first && env.still !== true && out.pose.k < 0.05) out.picture.set(out.sheet.chart);
-    if (env.still !== true && (!first || out.pose.k < 0.05)) {
+    // (The first two pictures of the way out are the chart's own. Later on the last one stands two sixtieths of a second longer.)
+    if (early && env.still !== true && (anew || out.sheet.never)) out.picture.set(out.sheet.chart);
+    if (out.sheet.age === 0) out.sheet.never = false;
+    if (env.still !== true && (!anew || early)) {
       if (due) out.of = '';
       pixels.set(out.picture);
       return;

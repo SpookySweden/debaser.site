@@ -4,12 +4,12 @@ import { makeCycle } from './rails';
 import { chooseCentre, clothAt, type Centre } from './web-cloth';
 import { pointsAll } from './web-points-fast';
 import { FIRST_READINGS, READINGS, type Grains } from './web-points';
-import type { Scale } from './web-paint';
+import { fallingOf, fallsOf, waveOf, type Falling, type Scale } from './web-paint';
 import { livesFor, placesAt, type Asked, type Places } from './web-places';
 import { beginRipples, endRipples, within, type Begun, type Ripples } from './web-ripples';
 
 /** THE WEB IN DEPTH, what its helper does: asked for a cycle at a minute, it gathers the cloth and hands its grains. The ripples and the centre are made once a cycle; the cloth itself is gone when the next is asked for. */
-export type Moment = { u: number; n: number; spread: number; minute: number; grains: readonly [Grains, Grains]; centre: Centre; scale: Scale; /** Where the places asked for are at this moment (`web-places.ts`). */ places: Places | null; /** Milliseconds: once a cycle, the gathering, the grains. */ ms: [number, number, number]; /** This is the first cloth, coarse, and the fine one comes after it. */ first?: boolean };
+export type Moment = { u: number; n: number; spread: number; minute: number; grains: readonly [Grains, Grains]; centre: Centre; scale: Scale; /** Where the places asked for are at this moment (`web-places.ts`). */ places: Places | null; /** Milliseconds: once a cycle, the gathering, the grains. */ ms: [number, number, number]; /** How the shape falls off over its grains' boxes, and at each of the places: reckoned here, for on the page it took as long as a picture. */ falling?: readonly [Falling, Falling]; falls?: Float32Array; /** This is the first cloth, coarse, and the fine one comes after it. */ first?: boolean };
 
 /** The light's scale, read once a cycle and never per picture: how much a point is worth. A cycle that gathers more strongly has more in its threads, and the same light. (Cycle 456's own is 1.) */
 const AMP = 3.343;
@@ -57,7 +57,12 @@ export function makeMoments(ripplesOf?: (u: number, n: number, spread: number) =
     const t2 = performance.now();
     if (places !== null && kept.lives.id !== places.id) kept.lives = { id: places.id, its: livesFor(places, ripples) };
     const grains = pointsAll(cloth, made?.first === true ? FIRST_READINGS : READINGS);
-    return { u, n, spread, minute, grains, centre, scale: scaleOf(ripples.amp), places: places === null ? null : { ...placesAt(cloth, places), ...(kept.lives.its === undefined ? {} : { lives: kept.lives.its }) }, ms: [once, t2 - t1, performance.now() - t2], ...(made?.first === true ? { first: true } : {}) };
+    const its = places === null ? null : { ...placesAt(cloth, places), ...(kept.lives.its === undefined ? {} : { lives: kept.lives.its }) };
+    const m = centre.middle;
+    const wave = waveOf(n);
+    const falling = [fallingOf(grains[0], m, wave), fallingOf(grains[1], m, wave)] as const;
+    const falls = its === null ? undefined : fallsOf(its.at, m, wave);
+    return { u, n, spread, minute, grains, centre, scale: scaleOf(ripples.amp), places: its, falling, ...(falls === undefined ? {} : { falls }), ms: [once, t2 - t1, performance.now() - t2], ...(made?.first === true ? { first: true } : {}) };
   };
   return (asked) => (asked.made?.first === true ? within(() => momentOf(asked)) : momentOf(asked));
 }

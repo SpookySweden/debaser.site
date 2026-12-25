@@ -32,6 +32,14 @@ export type Sheet = {
   bare: Uint32Array;
   /** Where a hole's own ring, its bending and its bubbles are drawn: that is the map's hand, not matter, and never goes over into the web. */
   ringed: Uint8Array;
+  /** The cells its dust is in, and how many. */
+  cells: Int32Array;
+  grains: number;
+  /** The chart is drawn and not yet taken apart; and where each galaxy stood then (NaN: gone). */
+  drawn: boolean;
+  /** It has never been taken apart since one left the map. */
+  never: boolean;
+  stood: Float32Array;
   /** Each galaxy's ink, and whether the chart shows it (something of a hole's may lie over it: then it comes as that goes). */
   ink: Uint32Array;
   shows: Uint8Array;
@@ -54,7 +62,7 @@ const noDots = (): Dots => ({ at: new Float32Array(0), ink: new Uint32Array(0), 
 function roomIn(dots: Dots, most: number): void {
   if (dots.ink.length < most) Object.assign(dots, { at: new Float32Array(most * 4), ink: new Uint32Array(most), who: new Int32Array(most), own: new Float32Array(most) });
 }
-export const newSheet = (): Sheet => ({ w: 0, h: 0, chart: new Uint32Array(0), bare: new Uint32Array(0), ringed: new Uint8Array(0), ink: new Uint32Array(0), shows: new Uint8Array(0), crowd: new Float32Array(0), fall: new Float32Array(0), about: '', deep: new Float32Array(0), of: '', age: Infinity, part: 0, dots: noDots(), dust: noDots() });
+export const newSheet = (): Sheet => ({ w: 0, h: 0, chart: new Uint32Array(0), bare: new Uint32Array(0), ringed: new Uint8Array(0), cells: new Int32Array(0), grains: 0, drawn: false, never: true, stood: new Float32Array(0), ink: new Uint32Array(0), shows: new Uint8Array(0), crowd: new Float32Array(0), fall: new Float32Array(0), about: '', deep: new Float32Array(0), of: '', age: Infinity, part: 0, dots: noDots(), dust: noDots() });
 
 /** Every place of the window where the map's galaxy at (x, y) stands on the chart. */
 function onChart(chart: Chart, x: number, y: number, w: number, h: number, each: (cell: number) => void): void {
@@ -79,48 +87,70 @@ function ringsOf({ ringed, w, h }: Sheet, state: OmegaState, chart: Chart, env: 
     }
   }
 }
-/** The chart drawn afresh (`draw`), and taken apart: its galaxies, and all the rest. */
+/** The chart drawn afresh (`draw`), and taken apart: its galaxies, and all the rest. In two halves, for two pictures (`drawnFor`, `cutApart`): together they cost twice what any other does. */
 export function takeApart(sheet: Sheet, state: OmegaState, chart: Chart, w: number, h: number, env: EngineEnv, draw: (into: Uint32Array) => void): void {
-  if (sheet.chart.length !== w * h) Object.assign(sheet, { w, h, chart: new Uint32Array(w * h), bare: new Uint32Array(w * h), ringed: new Uint8Array(w * h) });
-  Object.assign(sheet, { w, h, age: 0 });
+  drawnFor(sheet, state, chart, w, h, draw);
+  cutApart(sheet, state, chart, env);
+}
+/** Which galaxy is seen in each cell of the chart that was drawn: the last one drawn into it, or none (-1). */
+let last = new Int32Array(0);
+/** The first half: the chart, and, of the same moment, which galaxy is where in it and in what ink. */
+export function drawnFor(sheet: Sheet, state: OmegaState, chart: Chart, w: number, h: number, draw: (into: Uint32Array) => void): void {
+  if (sheet.chart.length !== w * h) Object.assign(sheet, { chart: new Uint32Array(w * h), bare: new Uint32Array(w * h), ringed: new Uint8Array(w * h), cells: new Int32Array(w * h), grains: 0 });
+  Object.assign(sheet, { w, h, drawn: true });
   draw(sheet.chart);
-  ringsOf(sheet, state, chart, env);
   const { cycle, rails } = state.cosmos;
   const n = cycle.matter.n;
-  if (sheet.ink.length !== n) Object.assign(sheet, { ink: new Uint32Array(n), shows: new Uint8Array(n), crowd: new Float32Array(0) });
-  crowdAt(sheet, state);
+  if (sheet.ink.length !== n) Object.assign(sheet, { ink: new Uint32Array(n), shows: new Uint8Array(n), crowd: new Float32Array(0), stood: new Float32Array(n * 2) });
   const dwarfs = DWARFS.on ? dwarfsOf(cycle) : null;
-  // (The last one drawn into a cell is the one that is seen there.)
-  const last = new Int32Array(w * h).fill(-1);
+  if (last.length !== w * h) last = new Int32Array(w * h);
+  last.fill(-1);
+  const { ink, stood } = sheet;
   for (let i = 0; i < n; i += 1) {
-    if (rails.matterIn[i] === 1) continue;
-    sheet.ink[i] = inkOf(state.cosmos, i, null, 0, dwarfs);
-    onChart(chart, rails.matterX[i], rails.matterY[i], w, h, (cell) => {
+    if (rails.matterIn[i] === 1) {
+      stood[i * 2] = NaN;
+      continue;
+    }
+    stood[i * 2] = rails.matterX[i];
+    stood[i * 2 + 1] = rails.matterY[i];
+    ink[i] = inkOf(state.cosmos, i, null, 0, dwarfs);
+    onChart(chart, stood[i * 2], stood[i * 2 + 1], w, h, (cell) => {
       last[cell] = i;
     });
   }
-  const { chart: from, bare } = sheet;
+}
+/** The second: what is a galaxy's and what isn't. */
+export function cutApart(sheet: Sheet, state: OmegaState, chart: Chart, env: EngineEnv): void {
+  const { w, h, chart: from, bare, ink, stood, shows, ringed, cells } = sheet;
+  Object.assign(sheet, { age: 0, drawn: false });
+  crowdAt(sheet, state);
+  ringsOf(sheet, state, chart, env);
   bare.set(from);
-  for (let i = 0; i < n; i += 1) {
-    sheet.shows[i] = 0;
-    if (rails.matterIn[i] === 1) continue;
-    onChart(chart, rails.matterX[i], rails.matterY[i], w, h, (cell) => {
-      const top = last[cell];
-      if (from[cell] === sheet.ink[top]) sheet.shows[i] = 1;
+  for (let i = 0; i < shows.length; i += 1) {
+    shows[i] = 0;
+    if (stood[i * 2] !== stood[i * 2]) continue;
+    onChart(chart, stood[i * 2], stood[i * 2 + 1], w, h, (cell) => {
+      if (from[cell] === ink[last[cell]]) shows[i] = 1;
     });
   }
-  // Under a galaxy lies what lies beside it.
-  for (let cell = 0; cell < last.length; cell += 1) {
-    if (last[cell] < 0 || from[cell] !== sheet.ink[last[cell]]) continue;
-    let under = 0;
-    for (const by of [1, w, -1, -w]) {
-      const c = cell + by;
-      if (c < 0 || c >= last.length || last[c] >= 0) continue;
-      under = from[c];
-      break;
+  // Under a galaxy lies what lies beside it. And of what is left the dust is listed: whatever isn't hollow, nor a ring's.
+  let grains = 0;
+  for (let i = 0; i < bare.length; i += 1) {
+    if (last[i] >= 0 && from[i] === ink[last[i]]) {
+      let under = 0;
+      for (let q = 0; q < 4; q += 1) {
+        const c = q === 0 ? i + 1 : q === 1 ? i + w : q === 2 ? i - 1 : i - w;
+        if (c < 0 || c >= bare.length || last[c] >= 0) continue;
+        under = from[c];
+        break;
+      }
+      bare[i] = under;
     }
-    bare[cell] = under;
+    if (bare[i] === 0 || ringed[i] === 1) continue;
+    cells[grains] = i;
+    grains += 1;
   }
+  sheet.grains = grains;
 }
 /**
  * FROM FAR THE MAP IS NO CARD: its plane ends at the block's faces, and what stands alone in its hollows would tell so by a sharp edge. So from far a galaxy keeps the more of its light the more stand about it,
@@ -262,18 +292,21 @@ export function layDust(sheet: Sheet, pixels: Uint32Array, chart: Chart, stand: 
 
 /** The part of the map's dust that has the web's ink by now: its cells one by one where the camera sees them, as light for the web's own sum. */
 export function dustOf(sheet: Sheet, chart: Chart, stand: Stand, k: number, w: number, h: number, ground: number, joins = inkAt(k)): Dots {
-  const { dust, bare, ringed } = sheet;
+  const { dust, bare, cells, grains } = sheet;
   dust.count = 0;
   const much = dustAt(k) * joins * Math.exp(-2 * k);
   if (much <= 0 || sheet.w !== w || sheet.h !== h) return dust;
-  roomIn(dust, w * h);
+  roomIn(dust, grains);
   const { right, down, ahead, lens } = eyeOf(stand, w, h);
   const focal = w / 2 / lens;
   const { at, ink } = dust;
   let count = 0;
-  for (let y = 0, i = 0; y < h; y += 1) for (let x = 0; x < w; x += 1, i += 1) {
+  for (let j = 0; j < grains; j += 1) {
+    const i = cells[j];
     const its = bare[i];
-    if (its === 0 || its === ground || ringed[i] === 1) continue;
+    if (its === ground) continue;
+    const y = (i / w) | 0;
+    const x = i - y * w;
     // (Each somewhere in its cell, the same every time: else two grids laid over one another show lines.)
     const luck = Math.imul(i ^ (i >>> 7), 0x9e3779b1) >>> 0;
     const dx = chart.x + (x + (luck & 1023) / 1024 - w / 2) / chart.per - stand.at[0];
@@ -340,6 +373,7 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
   };
   // (The part of the map's plane that is in the window: of the map shown again only what lies in that is gone through.)
   const again = k < Math.log(OUT.again);
+  const beside = againAt(k);
   let [x0, x1, y0, y1] = [0, 0, 0, 0];
   if (again) {
     const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([u, v]) => {
@@ -365,7 +399,7 @@ export function dotsOf(sheet: Sheet, state: OmegaState, chart: Chart, stand: Sta
       for (let a = -1; a <= 1; a += 1) {
         const px = x + a * W;
         if (px < x0 || px > x1 || (a === 0 && b === 0)) continue;
-        const part = againAt(k, Math.max(-px, px - W, -py, py - H));
+        const part = beside(Math.max(-px, px - W, -py, py - H));
         if (part > 0) put(px, py, much * part, i, -1 - i);
       }
     }

@@ -21,7 +21,7 @@ function page({ n = 480, minute = 27, cycle = 60, w = 480, h = 270, planted = nu
   /** The whole map standing, and the web ready: the fine one, or (`first`) already the first cloth. */
   its.stand = (most = 90, first = false) => { its.act('survey'); its.tick(100); const from = now; while (!(its.out()?.web?.before) || (!first && its.out().web.before.first === true)) { its.tick(); if (now - from > most) throw new Error('the web never came'); } its.tick(5); return its; };
   /** Straight to so many map widths (the view stands there). */
-  its.at = (q) => { const o = its.out(); if (o.pose.k <= 0) its.act('wheel-out'); const far = lib('out-view.ts').farOf(lib('out-map.ts').chartOf(state, env).per, w, h); o.to = q === 'shape' ? far : Math.min(far, Math.log(q)); for (let i = 0; i < 400 && Math.abs(o.pose.k - o.to) > 1e-4; i += 1) its.tick(); its.tick(2); return its; };
+  its.at = (q) => { const o = its.out(); if (o.pose.k <= 0) its.act('wheel-out'); const far = lib('out-view.ts').farOf(lib('out-map.ts').chartOf(state, env).per, w, h); o.to = q === 'shape' ? far : Math.min(far, Math.log(q)); for (let i = 0; i < 400 && Math.abs(o.pose.k - o.to) > 1e-4; i += 1) its.tick(); its.tick(2); /* (In the next pictures the chart is drawn and taken apart, or a moment taken in, and the last one stands: they are past.) */ for (let i = 0; i < 4; i += 1) its.draw(); return its; };
   its.png = (file, by = 2, px = its.px) => view.png(file, px, w, h, by, 0xff050703); return its;
 }
 module.exports = { page, opt, view };

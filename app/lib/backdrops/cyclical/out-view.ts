@@ -15,11 +15,11 @@ export const OUT = {
   /** By here its galaxies stand as deep as they do in the block. */
   deep: 1.4,
   /** By here the map's own dust has given way to the web's threads. */
-  dust: 1.4,
+  dust: 1.32,
   /** By here all that is of the map has the web's own ink, and nothing is left of the rings about its holes: within the first notch. */
   ink: 1.16,
   /** By here nothing is left of the map shown again beside itself; and so far off it (map widths) it is thinner sooner. */
-  again: 1.45, beside: 0.3,
+  again: 1.32, beside: 0.3,
   /** A dot of the map: how much of its light it keeps from ever farther off, and the least. */
   dims: 1.2, dot: 0.26,
   /** How much more light the web has where it fills the window. */
@@ -81,9 +81,11 @@ export function lookOut(s: Stand, k: number, middle: V3 | null): Look {
 export const dustAt = (k: number): number => 1 - ease(k / Math.log(OUT.dust));
 /** How far what is of the map has given up its own colour for the web's: one matter, one ink. */
 export const inkAt = (k: number): number => ease(k / Math.log(OUT.ink));
-export function againAt(k: number, off: number): number {
+export function againAt(k: number): (off: number) => number {
   const e = ease(k / Math.log(OUT.again));
-  return Math.max(0, Math.min(1, (1.15 * (1 - e) - Math.min(1, off / OUT.beside) * Math.min(1, e * 6)) / 0.15));
+  const most = 1.15 * (1 - e);
+  const less = Math.min(1, e * 6);
+  return (off) => Math.max(0, Math.min(1, (most - Math.min(1, off / OUT.beside) * less) / 0.15));
 }
 /** The web's light: beside the map, where only a thin layer of it is in, and while it fills the window, more than at the shape, where all of it lies behind itself. */
 export const lightAt = (k: number): number => 1 + OUT.light * (1 - ease((k - 0.45) / 0.65));

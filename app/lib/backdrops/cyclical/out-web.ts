@@ -1,10 +1,9 @@
 import type { OmegaState } from './dive';
 import { newCaster, type Caster } from './web-cast';
-import { nearest } from './web-cloth';
 import { seatsOf, type Seats } from './web-galaxies';
 import type { Moment } from './web-moment';
 import { newNear, type Held, type Near } from './web-near';
-import { fallingAt, fallingOf, type Shown } from './web-paint';
+import { fallingOf, fallsOf, waveOf, type Shown } from './web-paint';
 import { CYCLICAL_SEED, H, hash, W } from './rails';
 import { startWebHelper, type FromWebThread, type WebHelper } from './web-thread';
 import { HOUR } from './web-words';
@@ -52,14 +51,11 @@ export const readyFor = (web: Web, state: OmegaState): boolean => isOf(web.befor
 
 function hold(web: Web): void {
   const { before, after } = web;
-  const of = (m: Moment | null, late: boolean): Shown[] => (m === null ? [] : m.grains.map((grains, k) => ({ ...(web.shown.find((s) => s.grains === grains) ?? { grains, level: k as 0 | 1, falling: fallingOf(grains, m.centre.middle, (m.n * 2.39996) % 6.28318) }), late })));
+  const of = (m: Moment | null, late: boolean): Shown[] => (m === null ? [] : m.grains.map((grains, k) => ({ ...(web.shown.find((s) => s.grains === grains) ?? { grains, level: k as 0 | 1, falling: m.falling?.[k] ?? fallingOf(grains, m.centre.middle, waveOf(m.n)) }), late })));
   web.shown = [...of(before, false), ...of(after, true)];
   web.caster.hold(web.shown);
   if (before !== null && web.seats !== null && before.places?.id === web.seats.id) {
-    const { at } = before.places;
-    const m = before.centre.middle;
-    const u = (before.n * 2.39996) % 6.28318;
-    web.falls = Float32Array.from(web.seats.light, (_, i) => fallingAt(nearest(at[i * 4] - m[0]), nearest(at[i * 4 + 1] - m[1]), nearest(at[i * 4 + 2] - m[2]), u));
+    web.falls = before.falls ?? fallsOf(before.places.at, before.centre.middle, waveOf(before.n));
   }
   web.fresh = true;
 }
