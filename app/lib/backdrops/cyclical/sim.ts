@@ -635,8 +635,8 @@ function stepPane(state: CyclicalState, values: Values, env: EngineEnv, i: numbe
     return;
   }
   const creeping = state.rails.f >= 0 && f >= state.rails.f && f - state.rails.f < JUMP;
-  // (Unseen and at full size, only WEIGHT's sheet reads the goo as it stands here: the map's threads have a goo of their own moments, `darkmatter.ts` `fieldThen`. Half as much a step pays for that.)
-  const parts = DARK.look === 'goo' || scaleAt(f) < 1 ? GOO_PARTS : GOO_PARTS * 2;
+  // (Unseen and at full size, and not seen by its WEIGHT, nothing reads the goo as it stands here: the map's threads have a goo of their own moments, `darkmatter.ts` `fieldThen`. Half as much a step pays for that.)
+  const parts = DARK.look === 'goo' || scaleAt(f) < 1 || (state.seenIn ?? 'weight') === 'weight' ? GOO_PARTS : GOO_PARTS * 2;
   advance(state.cycle, state.rails, f, creeping ? { part: state.tick % parts, parts } : undefined);
   state.tick += 1;
   if (f >= STILL_FROM && state.next === null) makeNext(state);
