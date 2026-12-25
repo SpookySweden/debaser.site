@@ -39,7 +39,27 @@ export const GIANT = {
 };
 
 const near = (d: number, span: number): number => d - span * Math.round(d / span);
-const PLACED = new WeakMap<Float64Array, PatchPlaces>();
+/** Every galaxy at that moment, and which stand in which square of the map (as wide as one asks round oneself): so who stands near is asked of nine squares, not of all eighteen thousand. */
+type Placed = { readonly at: PatchPlaces; readonly reach: number; readonly cols: number; readonly rows: number; readonly from: Int32Array; readonly who: Int32Array };
+const PLACED = new WeakMap<Float64Array, Placed>();
+function placed(cycle: Cycle & HolePlaces): Placed {
+  const known = PLACED.get(cycle.ripples);
+  if (known !== undefined) return known;
+  const at = patchesAt(cycle, patchRailsOf(cycle), GIANT.asked);
+  const count = at.x.length;
+  const reach = (SURROUND.reach * W) / Math.sqrt((count * W) / H);
+  const [cols, rows] = [Math.floor(W / reach), Math.floor(H / reach)];
+  const from = new Int32Array(cols * rows + 1);
+  const square = (i: number): number => Math.min(rows - 1, Math.floor((at.y[i] / H) * rows)) * cols + Math.min(cols - 1, Math.floor((at.x[i] / W) * cols));
+  for (let i = 0; i < count; i += 1) from[square(i) + 1] += 1;
+  for (let k = 0; k < cols * rows; k += 1) from[k + 1] += from[k];
+  const next = from.slice();
+  const who = new Int32Array(count);
+  for (let i = 0; i < count; i += 1) who[next[square(i)]++] = i;
+  const out = { at, reach, cols, rows, from, who };
+  PLACED.set(cycle.ripples, out);
+  return out;
+}
 const LAID = new WeakMap<Float64Array, Map<number, Omit<Giant, 'shells' | 'second' | 'apart'>>>();
 
 /** How it lies, by who stands round it. */
@@ -48,12 +68,12 @@ function laid(cycle: Cycle & HolePlaces, patch: number): Omit<Giant, 'shells' | 
   if (all === undefined) LAID.set(cycle.ripples, (all = new Map()));
   const known = all.get(patch);
   if (known !== undefined) return known;
-  let at = PLACED.get(cycle.ripples);
-  if (at === undefined) PLACED.set(cycle.ripples, (at = patchesAt(cycle, patchRailsOf(cycle), GIANT.asked)));
+  const { at, reach, cols, rows, from, who } = placed(cycle);
   const { kind } = placesOf(cycle);
-  const reach = (SURROUND.reach * W) / Math.sqrt((at.x.length * W) / H);
+  const [col, row] = [Math.min(cols - 1, Math.floor((at.x[patch] / W) * cols)), Math.min(rows - 1, Math.floor((at.y[patch] / H) * rows))];
   let [xx, xy, yy, sx, sy, sum] = [0, 0, 0, 0, 0, 0];
-  for (let i = 0; i < at.x.length; i += 1) {
+  for (let k = 0; k < 9; k += 1) for (let q = ((row + ((k / 3) | 0) - 1 + rows) % rows) * cols + ((col + (k % 3) - 1 + cols) % cols), n = from[q]; n < from[q + 1]; n += 1) {
+    const i = who[n];
     if (i === patch || at.gone[i] === 1) continue;
     const dx = near(at.x[i] - at.x[patch], W);
     const dy = near(at.y[i] - at.y[patch], H);
@@ -115,7 +135,7 @@ const OUT = ((): Float32Array => {
   for (let k = 1; k <= n; k += 1) {
     const r = (k - 0.5) / n;
     // (As the light of real giants falls: by the fourth root of how far out, and none past its edge.)
-    sum[k] = sum[k - 1] + r * Math.exp(-7.67 * (Math.sqrt(Math.sqrt(r / 0.3)) - 1)) * (1 - r * r) ** 2;
+    sum[k] = sum[k - 1] + r * Math.exp(-7.67 * (Math.sqrt(Math.sqrt(r / 0.42)) - 1)) * (1 - r * r) ** 2;
   }
   const out = new Float32Array(1025);
   for (let q = 0, k = 0; q <= 1024; q += 1) {
@@ -164,10 +184,11 @@ export function sunAt(giant: Giant, seed: number, n: number, into: Float64Array)
 let taken = new Uint32Array(0);
 let turn = 0;
 /**
- * Giant `giant` put down round (`cx`, `cy`), its half `cells` long: one sun after another, each a cell, till they have `want` of light (as `lightOf` has it) or fill `most` of its cells. `ink(tone)`: its colours,
- * the brightest in its heart (3) to its plain one (1), and `shines` the light of each. `part`: only that share of them, the first ones. Returns how many it lit.
+ * Giant `giant` put down round (`cx`, `cy`), its half `cells` long: one sun after another, each a cell, till they have `want` of light (as `lightOf` has it) or fill `most` of its cells. `ink(tone, older)`: its colours,
+ * the brightest in its heart (3) to its plain one (1), of its older suns and of the rest, and `shines` the light of each (the rest's three, then the older's). `older`: how many are the older ones' so far: from afar all have the one
+ * colour of the whole, and coming nearer one after another shows its own. `part`: only that share of them, the first ones. Returns how many it lit.
  */
-export function swarmAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, cells: number, giant: Giant, seed: number, want: number, most: number, ink: (tone: number) => number, shines: readonly number[], part = 1): number {
+export function swarmAt(pixels: Uint32Array, w: number, h: number, cx: number, cy: number, cells: number, giant: Giant, seed: number, want: number, most: number, ink: (tone: number, older: boolean) => number, shines: readonly number[], older: number, part = 1): number {
   if (taken.length < pixels.length) taken = new Uint32Array(pixels.length);
   turn = (turn + 1) >>> 0;
   if (turn === 0) {
@@ -182,15 +203,16 @@ export function swarmAt(pixels: Uint32Array, w: number, h: number, cx: number, c
     sunAt(giant, seed, n, spot);
     const x = Math.floor(cx + spot[0] * cells);
     const y = Math.floor(cy + spot[1] * cells);
-    const tone = spot[2] < 0.06 ? 3 : spot[2] < 0.2 ? 2 : 1;
+    const tone = spot[2] < 0.05 ? 3 : spot[2] < 0.12 ? 2 : 1;
+    const old = (n * 0.6180339887) % 1 < older;
     if (x >= 0 && x < w && y >= 0 && y < h) {
       const at = y * w + x;
       // (Two in one cell are one: the light is what is seen.)
       if (taken[at] === turn) continue;
       taken[at] = turn;
-      pixels[at] = ink(tone);
+      pixels[at] = ink(tone, old);
     }
-    has += shines[tone - 1];
+    has += shines[tone - 1 + (old ? 3 : 0)];
     lit += 1;
   }
   return lit;

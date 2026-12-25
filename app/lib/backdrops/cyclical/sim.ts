@@ -1998,13 +1998,13 @@ export function litOf(ink: number, light: number, floor: number): number {
   return light < 1 ? mix(floor, ink, light) : shade(ink, Math.min(light, 255 / Math.max(1, ink & 255, (ink >>> 8) & 255, (ink >>> 16) & 255)));
 }
 /** The giant drawn now, and the light its suns are to have (null: another galaxy, or its stamp). */
-const SWARM_NOW: { giant: Giant | null; seed: number; want: number; shines: [number, number, number] } = { giant: null, seed: 0, want: 0, shines: [0, 0, 0] };
-const swarmInk = (tone: number): number => STAMP_NOW.ink(tone, 1);
+const SWARM_NOW: { giant: Giant | null; seed: number; want: number; older: number; shines: number[] } = { giant: null, seed: 0, want: 0, older: 0, shines: [0, 0, 0, 0, 0, 0] };
+const swarmInk = (tone: number, older: boolean): number => STAMP_NOW.ink(tone, older ? 1 : 0);
 const NO_CELLS = { dens: new Uint8Array(0), shift: new Int8Array(0) };
 /** The galaxy `stampFor` was asked for last, put down: a giant sun by sun (`giants.ts`), another by its stamp. */
 function grainsAt(pixels: Uint32Array, w: number, h: number, x: number, y: number, stamp: Stamp, part: number): void {
-  const { giant, seed, want, shines } = SWARM_NOW;
-  if (giant !== null) swarmAt(pixels, w, h, x, y, STAMP_NOW.cells, giant, seed, want, LIES, swarmInk, shines, part);
+  const { giant, seed, want, older, shines } = SWARM_NOW;
+  if (giant !== null) swarmAt(pixels, w, h, x, y, STAMP_NOW.cells, giant, seed, want, LIES, swarmInk, shines, older, part);
   else stampAt(pixels, w, h, x, y, stamp, STAMP_NOW.cells, STAMP_NOW.ink, STAMP_NOW.young, part, STAMP_NOW.gain);
 }
 /**
@@ -2050,7 +2050,9 @@ export function stampFor(c: Crowd, j: number, source: InkSource, always = false)
     const across = acrossOf(a);
     SWARM_NOW.seed = seed;
     SWARM_NOW.want = Math.max(0, lightAt(kind, c.colour[j], c.zoom[j]) * a * a - across * across * lightOf(mix(c.colour[j], CORE, SMUDGE.core)));
-    for (let tone = 1; tone <= 3; tone += 1) SWARM_NOW.shines[tone - 1] = lightOf(swarmInk(tone));
+    // (From the one colour its smudge has to its older suns' as its own sky comes.)
+    SWARM_NOW.older = smooth(Math.min(1, Math.max(0, Math.log(c.zoom[j] / ONE_LIGHT.from) / Math.log(ONE_LIGHT.full / ONE_LIGHT.from))));
+    for (let tone = 1; tone <= 3; tone += 1) for (const old of [false, true]) SWARM_NOW.shines[tone - 1 + (old ? 3 : 0)] = lightOf(swarmInk(tone, old));
   } else if (ONE_LIGHT.on && !always && stamp.thick !== undefined) {
     const across = kindIx === 0 ? 0 : acrossOf(a);
     const core = across * across * lightOf(mix(c.colour[j], CORE, SMUDGE.core));
