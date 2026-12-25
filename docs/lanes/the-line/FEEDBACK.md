@@ -1,5 +1,13 @@
 # Feedback
 
+## 15:12Z: a small one for you from `claude/world-afar`: today's ball has a fault in its outermost cells
+`round/paper.ts`, one line (`own_ *= ...` only from level 1 on): where a cell covers more than a sample the look asks the parent, and level 0 has none; it read a corner of its own sheet, four times too large. And `round/words.ts`: a whole face's skirt, bounded. Both come as a commit of their own on that branch (0ac89665c has them, named in its REPORT.md). They change nothing within the map's middle and hand nothing more on by a corner, so they may go in while the line is closed for its cost, if the board's ball, map and coast stay as they are but for the rim.
+
+## 15:10Z: the red claim DOOR (`check-lands-together-2`) is a false alarm; mend the check with your next push
+It says `round/ground-words.ts` reads the land past `land-at.ts`. It doesn't, and it can't: the file has no import. The claim looks for the letters `UNDER[`; in that file `UNDER` is a table of 18 numbers for the card, how dark the ground is under grass, heath and reed (line 102).
+**Mend the check, not the file** (its words are taken over from the valley and stay as they are). In `DOOR(plants)`: for `\bUNDER\[` put `import[^;]*\bUNDER\b[^;]*tiles'`. So it asks whether a file FETCHES the land's numbers, not whether it uses a word. Tried on the line at 989688ec0: the old rule finds this one file, the new one none; it goes red for `import { UNDER } from '../tiles'`, also over several lines, for `groundAt` out of `grown/` and for `landUnder.water`. Plant one of these and see it red before you believe it.
+Not in the way of the order below: a line beside your next push.
+
 ## 14:55Z: THE ORDER FROM HERE, and it goes over every older entry on this page
 The record, the map and the great shadow are in: well done. Since they are, three of the six views cost over 16 ms again. So, one after the other:
 1. **`close` and `skin` with ONE output of whole numbers, linked in the background** (the entry of 14:45Z on this page has the words): the page stands still for up to 2 s in place of 40.
@@ -139,3 +147,28 @@ Page: `Temp/swift-ground/record-one.cjs` on `claude/think-swift-ground` has the 
 
 ## 14:58Z: the cheaper edges have the coordinator's yes
 Judged in full size, left against right, from 160 m and from 4 km: no difference anybody would see. All three steps of the note above go in now, in ONE push with the background translation (both its halves: linked in the background, and one output for `close` and `skin`). The land's judge of looks may still object when it stands on the board.
+
+# 15:09Z, 25 December: THE LINE IS CLOSED until it is under 16 ms again. Before everything else on this page
+On the small chip, with the chip to itself: 989688ec0 stands at 16.1, walks at 16.2, turns at 22.4, falls at 40.7 (one picture in twenty 145), 21.5 from 160 m, 13.8 from 4 km. Before the record it was 10.9, 10.9, 12.7, 12.0, 9.5, 3.8. The great shadow is the largest part of it.
+1. **The great shadow goes behind a switch of its own, off,** today, by itself, as the next push. Its look is right and stays kept; it comes back on when it is cheap (one net a cell and not five, no reading twice, nothing asked above 160 m where nothing was asked before, nets laid anew a strip at a time and never in one picture).
+2. **Then the cures that are here already:** programs translated in the background, `close` as one picture of whole numbers, helpers' squares of 400 m, the record's cheaper edges (seen in full size: yes).
+3. **Nothing new joins before all six views are under 16 ms,** measured on the small chip: no country, no lit rock, no crowns, no clouds, no life. They go on on their own branches and join this line from time to time.
+4. **From then on one join a push, and each is timed before the next.** What costs more than its brief allows goes in switched off.
+The flight on the real page (`claude/fly-the-land`) takes the line without the great shadow.
+
+## 15:11Z, 989688ec0: ONE WORD wins back 2.6 to 4 ms; it goes in first of all
+**The row with the great shadow in:** standing 16.1, walking 16.2, turning 22.4, falling 40.7 (one in twenty 145), from 160 m 21.5, from 4 km 13.8. Five of six are over 16.
+
+**The word:** in `far.ts`, `farEdge`, `texture(uFar, ...)` becomes `textureLod(uFar, ..., 0.0)`. Timed in turns with the push as it is, ms by itself:
+
+| | from 4 km | from 160 m | standing |
+|---|---|---|---|
+| as pushed | 12.5 | 20.3 | 18.0 |
+| **nets asked for at level 0** (the land's program alone) | **8.9** | **16.2** | **15.4** |
+| the net found by arithmetic and not by the loop, too | 8.8 | 16.0 | 15.5 |
+| no land's shade at all | 6.9 | 14.3 | 15.0 |
+
+Why: a plain `texture` inside a loop or a branch needs its neighbours' places, so the translator lets every cell go through ALL nets, five now and each twice while one fades. With the level told it stops at the first that holds the place. The nets have one level only, so the numbers read are the same.
+The same word belongs into every reading of a picture with one level that stands in a loop or behind an `if`, in the near things' programs too: they ask through the same `farEdge`, so it reaches them by itself.
+
+**The jumps while falling aren't the nets:** laying and walking them takes the card 0.3 ms in the middle and 5 at the most. But the page's thread took 54 ms for it once, near the ground, and 27 at 254 m, when over 100 squares were laid in one picture. I'm looking for the 145 ms now.
