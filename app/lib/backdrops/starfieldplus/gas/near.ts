@@ -26,9 +26,11 @@ export const NONE = 255;
  * On the way there they go over into the tops as seen from afar: first each head SINKS into its deck (`sunkAt`: lower, flatter, and of the deck's own tone and light), and a little behind
  * that the two colours of a cell go over into one another evenly (`draw.ts`, MIX). So nothing ever hangs half gone where it stood.
  */
-export const toldTo = (height: number, focal: number): number => { const c = clamp01((3.7 - height / DEEP) / 2.1); return DEEP * 0.04 * focal * c * (2 - c); };
+export const toldTo = (height: number, focal: number): number => { const c = clamp01((3.55 - height / DEEP) / 1.95); return DEEP * 0.04 * focal * c * (2 - c); };
+/** From which share of that on the near clouds go over into the tops, and over how much more of it. Past both nothing of them is seen, so nothing is made there (a storm's wall alone). */
+export const SURE = 0.37, GOES = 0.3;
 /** How far a head `far` off is sunk into its deck (0 to 1), near clouds being told as far as `told`. */
-const sunkAt = (far: number, told: number): number => { const c = clamp01((far / Math.max(1e-9, told) - 0.28) / 0.42); return c * c * (3 - 2 * c); };
+const sunkAt = (far: number, told: number): number => { const c = clamp01((far / Math.max(1e-9, told) - 0.28) / 0.38); return c * c * (3 - 2 * c); };
 /** How many steps of light an ink has (each cell takes the one under or over its own, by the pattern). */
 export const TONES = 13;
 
@@ -243,7 +245,7 @@ function* gather(s: NearSight, from: number, to: number): Generator<void, void, 
     }
     return most;
   };
-  const l = Math.min(3, Math.floor(s.finest)), ends = NEAR_ENDS / DEEP;
+  const l = Math.min(3, Math.floor(s.finest)), ends = Math.min(NEAR_ENDS / DEEP, told * (SURE + GOES) + 1);
   let asked = 0;
   const grid = function* (size: number, reach: number, salt: number, each: (x: number, y: number, e: number, n: number, i: number, j: number) => void): Generator<void, void, void> {
     const i0 = Math.floor((s.x - reach / kx) / size), i1 = Math.ceil((s.x + reach / kx) / size), j0 = Math.floor((s.y - reach / ky) / size), j1 = Math.ceil((s.y + reach / ky) / size);
@@ -409,6 +411,7 @@ function column(at: number): void {
     }
   }
   let flat = 0; // (JOIN: how far the nearest head is sunk.)
+  const gone = Math.min(told * (SURE + GOES), (NEAR_ENDS * 0.9) / DEEP);
   const [sr, sg, sb] = s.sun, day = s.day, deepHere = Math.max(0, -camera), [hr, hg, hb] = look.haze;
   // How far one sees: over the tops as far as the ball goes; among the clouds some dozen of their heights; at the bottom a few. (In DEEP.)
   const sight = 9 - 5.4 * clamp01(deepHere * 1.6 + 0.2) - 2.4 * clamp01(deepHere * 1.7 - 0.75);
@@ -420,6 +423,7 @@ function column(at: number): void {
     let far = near[row], p = -1, li = 0.62, tone = 90, dust = 128, kind = 3, z = floorAt;
     if (far < 1e8) {
       p = who[row]; kind = pKind[p]; flat = pSunk[p];
+      if (far > gone && kind !== 6) { step[base + row] = NONE; continue; }
       const u = side[row], v = over[row], seed = (pSeed[p] * 60000) | 0, w = Math.sqrt(Math.max(0, 1 - u * u - v * v)), size = kind === 4 || kind === 1 || kind === 6 ? 1 : 0.6;
       z = (camera + slope * far) * (1 - flat);
       // Its folds are its own swellings, laid round the ball: smaller and closer toward its edge; and where one is near enough, theirs on them.
@@ -439,7 +443,7 @@ function column(at: number): void {
     } else {
       // Nothing there: under the last deck only the dark; over it, clear air.
       far = slope < -1e-4 ? (floorAt - camera) / slope : 1e9;
-      if (!(far > 0) || far * DEEP > NEAR_ENDS * 0.9 || height > DEEP * 3) { step[base + row] = NONE; continue; }
+      if (!(far > 0) || far > gone || height > DEEP * 3) { step[base + row] = NONE; continue; }
       flat = sunkAt(far, told); z *= 1 - flat; li += (1 - li) * flat; tone += 40 * flat;
     }
     const dep = z < 0 ? -z : 0, fog = 1 - thinned((kind === 6 ? far * 0.45 : far) / sight);

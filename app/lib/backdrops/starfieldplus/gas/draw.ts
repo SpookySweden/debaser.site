@@ -5,7 +5,7 @@
  */
 import { pixel } from '../../engine';
 import type { GasLook } from './looks';
-import { FAR, NONE, RING, TONES, less, PASS, lookAll, ringRound, ringShown, ringWas, tendRing, toldTo } from './near';
+import { FAR, NONE, RING, TONES, less, PASS, lookAll, ringRound, ringShown, ringWas, SURE, GOES, tendRing, toldTo } from './near';
 import { LEVELS, WINDOW, type Skin, calm, ready, tend } from './skin';
 import { DEEP } from './way';
 
@@ -415,8 +415,7 @@ const BAYER255 = BAYER.map((v) => v * 255);
  */
 const AIRY = Float32Array.from({ length: 64 }, (_, n) => BAYER[(n & 3) + ((n >> 3) & 3) * 4] - 0.03125 + ([0, 2, 3, 1][((n >> 2) & 1) + ((n >> 5) & 1) * 2] + 0.5) / 64);
 const FILLS = 0.35, filled = (hides: number): number => { const f = (hides - FILLS) * 1.6; return f > 1 ? 1 : f * f; };
-/** From which share of `FAR_OFF` on the near clouds go over into the tops as from afar, and over how much of it; and for each of the ring's steps how much of them there is by then. */
-const SURE = 0.35, GOES = 0.38;
+/** For each of the ring's steps of distance, how much of a cell is the tops as from afar by then (0: none, the near cloud alone; the last step, nothing there, all). */
 const MIX = new Float32Array(256).fill(1);
 /** The three other turnings of the pattern: which level, and how far aside a cell looks. */
 const BAYER1 = BAYER.map((_, n) => BAYER[((n + 1) & 3) + (((n >> 2) + 2) & 3) * 4]), BAYER2 = BAYER.map((_, n) => BAYER[((n >> 2) & 3) + (((n & 3) + 1) & 3) * 4]), BAYER3 = BAYER.map((_, n) => BAYER[((n + 2) & 3) + (((n >> 2) + 1) & 3) * 4]);
@@ -470,18 +469,22 @@ function skyBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEn
   const s0 = Math.max(R[g], G[g], B[g]), s1 = Math.max(R[g1], G[g1], B[g1]), s2 = Math.max(R[g2], G[g2], B[g2]), s3 = Math.max(R[g3], G[g3], B[g3]);
   for (let y = by; y <= yEnd; y += 1) {
     const ty = (y - by) * inv, uy = 1 - ty, row = (y & 3) << 2, line = y * w, aa = A[g] * uy + A[g2] * ty, ad = (A[g1] * uy + A[g3] * ty - aa) * inv, sa = s0 * uy + s2 * ty, sd = (s1 * uy + s3 * ty - sa) * inv;
+    // (Along so short a row its light is one, and so are the two tones that lies between: only how much of it there is is each cell's own.)
+    const half = (xEnd - bx) / 2, mid = aa + ad * half, full = sa + sd * half, light = mid < 0.97 ? full / Math.max(1e-3, mid) : full;
+    if (light < 0.5) { for (let x = bx; x <= xEnd; x += 1) { const hides = aa + ad * (x - bx); if (hides >= 0.97 || AIRY[((y & 7) << 3) | (x & 7)] < hides) pixels[line + x] = black; } continue; }
+    const q = ROOT[light >= 255 ? 1024 : (light * 4.0157) | 0], n = q | 0, k0 = TONE[n], k1 = TONE[n + 1], from = 1 - (q - n), low = inkOf(cr * k0, cg * k0, cb * k0, kr, kg, kb), high = inkOf(cr * k1, cg * k1, cb * k1, kr, kg, kb);
+    // (And the cells left over, over the bare ground.)
+    const f = mid < FILLS ? 0 : filled(mid), over = f > 0 ? between(ground, low, f) : 0, overs = f > 0 ? between(ground, high, f) : 0;
     for (let x = bx; x <= xEnd; x += 1) {
-      const hides = aa + ad * (x - bx), bay = BAYER[(x & 3) + row], hole = hides < 0.97 && AIRY[((y & 7) << 3) | (x & 7)] >= hides;
-      if (hole && hides < FILLS) continue;
-      const full = sa + sd * (x - bx), light = hides < 0.97 ? full / hides : full;
-      if (light < 0.5) { if (!hole) pixels[line + x] = black; continue; }
-      const k = TONE[(ROOT[light >= 255 ? 1024 : (light * 4.0157) | 0] + bay) | 0];
-      let pr = cr * k, pg = cg * k, pb = cb * k;
-      if (hole) { const f = filled(hides), was = pixels[line + x] || ground; pr = pr * f + (was & 255) * (1 - f); pg = pg * f + ((was >>> 8) & 255) * (1 - f); pb = pb * f + ((was >>> 16) & 255) * (1 - f); }
-      pixels[line + x] = 0xff000000 | ((pb > kb ? pb : kb) << 16) | ((pg > kg ? pg : kg) << 8) | (pr > kr ? pr : kr);
+      const hides = aa + ad * (x - bx), up = BAYER[(x & 3) + row] >= from;
+      if (hides >= 0.97 || AIRY[((y & 7) << 3) | (x & 7)] < hides) pixels[line + x] = up ? high : low;
+      else if (f > 0) { const was = pixels[line + x]; pixels[line + x] = was === 0 ? (up ? overs : over) : between(was, up ? high : low, f); }
     }
   }
 }
+/** A colour as a cell holds it, nothing under the page's black; and one `f` of the way from another. */
+const inkOf = (r: number, g: number, b: number, kr: number, kg: number, kb: number): number => (0xff000000 | ((b > kb ? b : kb) << 16) | ((g > kg ? g : kg) << 8) | (r > kr ? r : kr)) >>> 0;
+const between = (a: number, b: number, f: number): number => (0xff000000 | (((a >>> 16) & 255) * (1 - f) + ((b >>> 16) & 255) * f) << 16 | (((a >>> 8) & 255) * (1 - f) + ((b >>> 8) & 255) * f) << 8 | ((a & 255) * (1 - f) + (b & 255) * f)) >>> 0;
 /** Which two levels a block is read from, each with room for all of it; else a coarser one: into `LEVEL`. */
 function levelsOf(skin: Skin, g: number, g1: number, g2: number, g3: number): void {
   const { carve, finest } = PICTURE, m0 = M[g], m1 = M[g1], m2 = M[g2], m3 = M[g3];
@@ -675,7 +678,7 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
   const [hr, hg, hb] = look.haze;
   // (For nearly all of a picture among the clouds: the ring has the two tones ready.)
   const quick = dye === undefined, now = ringShown(), was = ringWas(), stale = near > 0 ? SINCE.stale : 0, passing = near > 0 && PASS.part < 1, passed = PASS.part, sure = near * SURE;
-  if (near > 0) for (let n = 0; n < FAR.length; n += 1) MIX[n] = ease((FAR[n] - sure) / (near * GOES));
+  if (near > 0) for (let n = 0; n < FAR.length; n += 1) { const m = ease((FAR[n] - sure) / (near * GOES)); MIX[n] = m < 0.04 ? 0 : m > 0.96 ? 1 : m; }
   const { w: mapW, h: mapH } = skin.air;
   // (How hard the clouds' own height throws light and shade: more the nearer, till the march takes over.)
   const carve = LINE.deep;
