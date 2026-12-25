@@ -883,12 +883,14 @@ export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: nu
 export function putSheet(picture: Uint32Array, sheet: Int32Array, gone: Uint8Array | null = null, w = 0): void {
   const across = Math.ceil(w / 4) + 1;
   if (gone !== null) gone.fill(0);
+  // (The row a cell is in, kept as they go by: found by a division for each it was a third of what this costs.)
+  let start = 0, row = 0, y = 0;
   for (let at = 0; at < sheet.length; at += 1) {
     const mine = sheet[at];
     if (mine === 0) continue;
     if (gone !== null && (mine & VEIL) !== 0) {
-      const y = (at / w) | 0;
-      gone[(y >> 2) * across + ((at - y * w) >> 2)] += 1;
+      while (at >= start + w) { start += w; y += 1; row = (y >> 2) * across; }
+      gone[row + ((at - start) >> 2)] += 1;
     }
     const ink = mine & 0xffffff;
     const was = picture[at] & 0xffffff;
