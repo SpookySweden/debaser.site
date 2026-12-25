@@ -6,7 +6,7 @@ const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ?
   fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true }); const t0 = Date.now(), at = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`, P = await open({ key: 'land=soft', base: opt('base'), wide: 1280, tall: 720 }), shot = (n) => P.page.screenshot({ path: path.join(OUT, `${n}.png`) }), told = [];
   const settle = async (most) => { for (let k = 0; k < most; k += 1) await P.next(); };
   let n = 0, said = '', after = 0; for (let k = 0; k < 900 && after < 45; k += 1) { await P.next(); const w = (await P.words()) ?? ''; if (w !== said) { said = w; console.log(at(), w); } if (w.includes('TODAY')) break; if (w.startsWith('THE NEW GROUND') && !w.includes('COMING')) after += 1; if (after > 0 ? after % 4 === 1 && after < 45 : k % 40 === 0) { await shot(`first-${two(n)}`); n += 1; } }
-  for (const [way, by] of [['down', -100], ['up', 100]]) for (let roll = 0; roll <= +opt('rolls', 27) + (way === 'up' ? 2 : 0); roll += 1) {
+  for (const [way, by] of [['down', -100], ['up', 100]]) for (let roll = 0; roll <= +opt('rolls', 27) + (way === 'up' ? 6 : 0); roll += 1) {
     if (roll > 0) { await P.page.mouse.wheel(0, by); await settle(+opt('each', 13)); } if (way === 'down' && roll === +opt('rolls', 27)) await settle(80); await shot(`${way}-${two(roll)}`); const w = await P.words(); told.push(`${way} ${roll}: ${w?.match(/[\d.]+ K?M UP/)?.[0] ?? w}`); if (roll % 5 === 0) console.log(at(), told.at(-1)); }
   fs.writeFileSync(path.join(OUT, 'told.txt'), told.join('\n')); console.log('done', at(), JSON.stringify(await P.page.evaluate(() => window.__sky.failed)), P.wrong.slice(0, 4)); await P.close();
   execFileSync('python3', ['-c', `
