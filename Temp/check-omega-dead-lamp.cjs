@@ -12,7 +12,7 @@
  */
 'use strict';
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), { spawn, spawnSync } = require('node:child_process'), { loader } = require('./SPLIT-OMEGA/same-sky.cjs');
-const LIB = 'app/lib/backdrops/', V = `${LIB}starfieldplus/nebula/volume.ts`, LIVE = `${LIB}starfieldplus/nebula/live.ts`, H = `${LIB}starfieldplus/nebula/helper.ts`, M = `${LIB}starfieldplus/nebula/march.ts`, D = `${LIB}cyclical/dead-lamps.ts`;
+const LIB = 'app/lib/backdrops/', V = `${LIB}starfieldplus/nebula/volume.ts`, LIVE = `${LIB}starfieldplus/nebula/live.ts`, H = `${LIB}starfieldplus/nebula/helper.ts`, M = `${LIB}starfieldplus/nebula/march.ts`, KEPT = `${LIB}starfieldplus/nebula/kept.ts`, D = `${LIB}cyclical/dead-lamps.ts`;
 const PLANTS = {
   everyend: ['BOOK', D, 'if (end !== END.ring && end !== END.bared) return 0;', 'if (end === 99) return 0;'],
   atonce: ['BOOK', D, '* rises *', '* 1 *'],
@@ -21,8 +21,10 @@ const PLANTS = {
   leaps: ['SOFT', V, 'const [low, lowPale] = l < own_ ?', 'const [low, lowPale] = l < 99 ?'],
   stayslit: ['GOES', LIVE, "${stood.guests ?? ''}", ''],
   notasked: ['GOES', H, "${(guests ?? []).map((g) => `/${g.x},${g.y},${g.z},${g.heat},${g.power}`).join('')}", ''],
-  pales: ['NEAR', LIVE, '** strengthOf(lentBy(near?.stood.guestsAt?.(painted / TICKS)))', '** 2.6'],
-  farside: ['GOES', M, 'const falls = ownLeft * stops', 'const falls = stops'],
+  pales: ['NEAR', LIVE, '** strengthOf(lentBy(near.stood.guestsAt?.(painted / TICKS)))', '** 2.6'],
+  palesround: ['NEAR', KEPT, 'OWN - (OWN - 1) * lent * (1 - own)', 'OWN'],
+  farside: ['GOES', KEPT, 'paleAt(off) ** ((OWN - 1) * lent * own)', '1'],
+  allown: ['NEAR', M, 'sSky / (sLit + sGlow)', '1'],
   ofnow: ['WAITS', LIVE, 'guestsAt?.(painted / TICKS)', 'guestsAt?.(now.tick / TICKS)'],
   oldair: ['GOES', M, '/${v.lightings ?? 0}`', '`'],
 };
@@ -77,7 +79,7 @@ if (process.argv.includes('--plants')) {
       claim('GOES', lit2[1] > 1.3 * bare[1] && Math.abs(lit2[0] - bare[0]) < 0.12 * bare[0] && Math.abs(leapt - before) < 0.01 * before && Math.abs(after - before) < 0.01 * before && jump < 0.12 * (top - before), `a dark cloud's picture is ${before.toFixed(2)} of 255 before, ${top.toFixed(2)} at its height (the side it stands on ${(lit2[1] / bare[1]).toFixed(2)} times as bright, over 1.3; the far one ${(lit2[0] / bare[0]).toFixed(2)}, within 0.12 of what it was), ${after.toFixed(2)} after it has gone (as before); ${high.toFixed(2)} and then past its end at one go ${leapt.toFixed(2)}; from a picture to the next ${jump.toFixed(3)} at most (${(0.12 * (top - before)).toFixed(3)})`);
     }
     if (wants('WAITS')) {
-      const p = page(DARK); p.camera.z = -330; const before = p.settle(); p.silent = true; p.power = () => 1; const waits = p.settle(60); p.silent = false; const then = p.settle();
+      const p = page(DARK); p.camera.z = -330; p.power = (f) => (f > 0.4 + 2 * TICK ? 1 : 0); const before = p.settle(); p.silent = true; p.f = 0.4 + 6 * TICK; /* (it comes after the hour the picture that is up was painted for) */ const waits = p.settle(60); p.silent = false; const then = p.settle();
       claim('WAITS', Math.abs(waits - before) < 0.005 * before && then > 1.05 * before, `a dark cloud's picture is ${before.toFixed(2)} of 255, ${waits.toFixed(2)} a second after a guest has come while the helper is silent (as before), and ${then.toFixed(2)} once it has answered`);
     }
     if (wants('NEAR')) {
