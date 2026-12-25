@@ -4,6 +4,8 @@ import type { Values } from '../knobs';
 import { quietSuns } from './body';
 import { TERRAIN } from './terrain';
 import { gasOnly, knotOf, reachRatio, systemLeast, waveOf } from './portrait';
+import { nearly } from './near-ways';
+import { ownInk } from './own-ink';
 import { trueInk } from './true-colour';
 import { SEEING, looking, sunInk, worldInk, worldWarm } from '../seeing/looking';
 import { warmthAt } from '../cyclical/variety';
@@ -70,7 +72,8 @@ export function openFrame(state: StarState, values: Values, pixels: Uint32Array,
     const own = planetColour(planet.tone, k);
     if (!landed || isBanded(planet) || SEEING.layer === 'gases') return own;
     const heat = state.systems[k].heat;
-    return trueInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k));
+    const far = trueInk(state.terrain, state.systems, k, p, palette, own, sunColour(heat, (heat * 7.3) % 1, k));
+    return SEEING.layer === 'natural' && nearly('colour') ? ownInk(state, k, p, far) : far;
   };
   const white = dye(palette, 'white');
   const size = sizeOf(state, values);

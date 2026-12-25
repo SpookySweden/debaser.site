@@ -107,19 +107,21 @@ export const SLOTS = 17, BALLS = 0, PEBBLES = 3, TUFTS = 5, WOOD = 11, LEAVES = 
 const STEPS = 24;
 
 export class CallUp {
-  constructor(readonly cut: Cut, readonly parts: readonly Part[]) {}
+  constructor(readonly cut: Cut, readonly parts: readonly Part[]) { const room = cut.box.length / 6; /* (Not `cut.tiles`: with things-held.ts tiles come later, and there is room for all of them from the first.) */ this.ages = new Uint8Array(room); this.loose = new Uint8Array(room); }
   /** The list: thing numbers (24 bits; the upper eight are kept free for how often a thing's tile has been changed), slot after slot: where each begins, and how many. */
   ids = new Uint32Array(1 << 18);
   readonly start = new Uint32Array(SLOTS); readonly many = new Uint32Array(SLOTS);
   /** What the last list was made of. */
   readonly told = { things: 0, looked: 0 };
+  /** THE HAND (`hand.ts`): how many of the strokes the card is told each tile has taken already, and which tiles lack some: their boxes are loosened, and which shape a stone has is left to the card. */
+  readonly ages: Uint8Array; private readonly loose: Uint8Array; private tag = 0;
   /** What was found, in runs: the first thing, how many, and slot and step in one. */
   private runs = 0; private runAt = new Uint32Array(1 << 15); private runN = new Uint32Array(1 << 15); private runK = new Uint16Array(1 << 15);
   private readonly count = new Uint32Array(SLOTS * STEPS);
 
   private run(at: number, n: number, k: number): void {
     if (this.runs === this.runAt.length) { const wider = <T extends Uint32Array | Uint16Array>(a: T, b: T): T => { b.set(a); return b; }, l = this.runs * 2; this.runAt = wider(this.runAt, new Uint32Array(l)); this.runN = wider(this.runN, new Uint32Array(l)); this.runK = wider(this.runK, new Uint16Array(l)); }
-    this.runAt[this.runs] = at; this.runN[this.runs] = n; this.runK[this.runs] = k; this.runs += 1; this.count[k] += n;
+    this.runAt[this.runs] = at + this.tag; this.runN[this.runs] = n; this.runK[this.runs] = k; this.runs += 1; this.count[k] += n;
   }
 
   /** THE LIST for one picture, or (`light`) for the sun's square, out of the first `lotsN` parts that near.ts has found. How many things it holds. */
@@ -150,13 +152,15 @@ export class CallUp {
         else if (w === 'tuft') { let k = (last - far) / (last * 0.33); if (k <= 0) continue; if (k > 1) k = 1; need = (far > full ? far / full : 1) / Math.sqrt(k * k * (3 - 2 * k)); }
         else if (w === 'leaf') need = (far > 0.5 ? far : 0.5) / leafReach;
         else need = light ? least : (far > 0.5 ? far : 0.5) / px;
-        need *= 0.9995; // (The card reckons in shorter numbers.)
+        need *= 0.9995 / (l.part.come ?? 1); // (The card reckons in shorter numbers. `come`: a square that has just come, THINGS ANYWHERE.)
         const a = from[t], e = from[t + 1]; let lo = a, hi = e; if (R[lo] <= need) continue;
         if (R[e - 1] > need) lo = e; else { while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (R[mid] > need) lo = mid; else hi = mid; } lo += 1; }
-        let step = far < 0.5 ? 0 : (Math.log2(far) * 2 + 2) | 0; if (step >= STEPS) step = STEPS - 1;
+        this.tag = this.ages[t] * 16777216; let step = far < 0.5 ? 0 : (Math.log2(far) * 2 + 2) | 0; if (step >= STEPS) step = STEPS - 1;
+        if (slot >= WOOD && this.falls.size > 0) { const by = this.falls.get(t); if (by !== undefined) { for (let i = a, since = a; i < lo; i += 1) if (i + 1 === lo || by[i + 1 - a] !== by[i - a]) { this.tag = by[i - a] * 16777216; this.run(since, i + 1 - since, slot * STEPS + step); since = i + 1; } continue; } }
         if (balls < 0 || (!light && big[t] * px < 0.999 * ball * (far > 0.3 ? far : 0.3))) { if (slot >= 0) this.run(a, lo - a, slot * STEPS + step); continue; }
         if (light) { this.run(a, lo - a, balls * STEPS + step); continue; }
         // A tile with stones large enough for their full shape: each goes where it belongs, its neighbours with it as long as they are alike.
+        if (this.loose[t] === 1) { if (slot >= 0) this.run(a, lo - a, slot * STEPS + step); this.run(a, lo - a, balls * STEPS + step); continue; }
         let was = 0, since = a;
         for (let i = a; i <= lo; i += 1) {
           let is = 0; if (i < lo) { const r = i * 8, u = F[r] - ex, v = F[r + 1] - ey, z = F[r + 2] - ez, d = Math.sqrt(u * u + v * v + z * z), cells = (Math.abs(F[r + 3]) * px) / (d > 0.3 ? d : 0.3); is = cells < ball * 0.999 ? 1 : cells > ball * 1.001 ? 2 : 3; }
@@ -171,17 +175,49 @@ export class CallUp {
     this.told.things = at; this.told.looked = looked; return at;
   }
 
+  /** Every tile with something to lower (trees stand on their roots) that comes within a circle. */
+  touched(x: number, y: number, r: number, f: (t: number) => void): void {
+    const { box, first } = this.cut; for (let k = 0; k < this.parts.length; k += 1) { const p = this.parts[k]; if (p.what === 'wood' || p.what === 'leaf' || p.x > x + r + 1 || p.x + p.size < x - r - 1 || p.y > y + r + 1 || p.y + p.size < y - r - 1) continue; for (let t = first[k]; t < first[k + 1]; t += 1) { const b = t * 6; if (box[b] <= x + r && box[b + 3] >= x - r && box[b + 1] <= y + r && box[b + 4] >= y - r) f(t); } }
+  }
+  /** A stroke was made: what lies there is `deep` lower at the most (or higher), and is looked for so until its tile has taken it. */
+  loosen(x: number, y: number, r: number, deep: number): void { const { box, part } = this.cut; let last = -1; this.touched(x, y, r, (t) => { const k = part[t], p = this.parts[k]; this.loose[t] = 1; if (deep > 0) box[t * 6 + 2] -= deep; else box[t * 6 + 5] -= deep; if (k !== last) { last = k; if (deep > 0) p.lo -= deep; else p.hi -= deep; } }); }
+  /** TREES THAT FALL (`fell.ts`): the tiles that hold some of them, and by which fall's number each of their things goes. */
+  private readonly falls = new Map<number, Uint8Array>();
+  /** What goes with a thing's number in its upper eight bits, for whoever lists tiles by himself (`shade.ts`): its tile's strokes, or its fall. */
+  tagOf(t: number, k: number): number { return (this.falls.size > 0 ? this.falls.get(t)?.[k] ?? this.ages[t] : this.ages[t]) * 16777216; }
+  /** A tree begins to fall: every tile with any of it, into `tiles`; it is looked for all round its foot from now on, so far as it reaches. */
+  fell(x: number, y: number, z: number, reach: number, tree: number, slot: number, of: Uint16Array, tiles: Set<number>): void {
+    const { box, first, from, whose } = this.cut; for (let k = 0; k < this.parts.length; k += 1) {
+      const p = this.parts[k]; if ((p.what !== 'wood' && p.what !== 'leaf') || p.x > x + reach || p.x + p.size < x - reach || p.y > y + reach || p.y + p.size < y - reach) continue; let some = false;
+      for (let t = first[k]; t < first[k + 1]; t += 1) { const b = t * 6; if (box[b] > x + reach || box[b + 3] < x - reach || box[b + 1] > y + reach || box[b + 4] < y - reach) continue; let had = this.falls.get(t), here = false; for (let i = from[t]; i < from[t + 1]; i += 1) if (of[whose[i]] === tree) { if (had === undefined) this.falls.set(t, (had = new Uint8Array(from[t + 1] - from[t]))); had[i - from[t]] = slot; here = true; }
+        if (!here) continue; tiles.add(t); some = true; box[b] = Math.min(box[b], x - reach); box[b + 1] = Math.min(box[b + 1], y - reach); box[b + 2] = Math.min(box[b + 2], z - reach * 0.8); box[b + 3] = Math.max(box[b + 3], x + reach); box[b + 4] = Math.max(box[b + 4], y + reach); box[b + 5] = Math.max(box[b + 5], z + reach); }
+      if (!some) continue; const x0 = Math.min(p.x, x - reach), y0 = Math.min(p.y, y - reach); p.size = Math.max(p.x + p.size, x + reach) - x0; p.size = Math.max(p.size, p.y + p.size - y0, y + reach - y0); p.x = x0; p.y = y0; p.lo = Math.min(p.lo, z - reach * 0.8); p.hi = Math.max(p.hi, z + reach);
+    }
+  }
+  /** It lies: what one tile has of it is changed for good, by `f`. */
+  lay(t: number, slot: number, f: (rows: Float32Array, o: number, wood: boolean) => void): void {
+    const had = this.falls.get(t), { from, rows } = this.cut; if (had === undefined) return; const wood = this.parts[this.cut.part[t]].what === 'wood', a = from[t]; let more = false; for (let k = 0; k < had.length; k += 1) { if (had[k] === slot) { f(rows, (a + k) * 8, wood); had[k] = 0; } else if (had[k] !== 0) more = true; }
+    // (Another tree of the same tile still falls: its things keep their places, and all its room.)
+    if (more) { if (!this.changed.includes(t)) this.changed.push(t); } else { this.falls.delete(t); this.anew(t); }
+  }
+  /** A tile whose rows were changed: sorted and boxed again, and sent. */
+  anew(t: number): void { settle(this.cut, this.parts[this.cut.part[t]].what, t); this.loose[t] = 0; if (!this.changed.includes(t)) this.changed.push(t); }
+
   /** The tiles changed since the card last had them. */
   readonly changed: number[] = [];
 
   private card: { gl: WebGL2RenderingContext; rows: WebGLTexture; list: WebGLBuffer } | null = null;
   lost(): void { this.card = null; }
+  /** Its places on the card given back. */
+  end(gl: WebGL2RenderingContext): void { if (this.card !== null && this.card.gl === gl) { gl.deleteTexture(this.card.rows); gl.deleteBuffer(this.card.list); } this.card = null; }
   /** All rows to the card, and the buffer the lists will lie in. */
   begin(gl: WebGL2RenderingContext): WebGLBuffer {
-    const { rows } = this.cut, tall = rows.length / (ACROSS * 4), t = gl.createTexture() as WebGLTexture, list = gl.createBuffer() as WebGLBuffer; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, ACROSS, tall); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ACROSS, tall, gl.RGBA, gl.FLOAT, rows);
+    const { rows } = this.cut, tall = rows.length / (ACROSS * 4), t = gl.createTexture() as WebGLTexture, list = gl.createBuffer() as WebGLBuffer; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, ACROSS, tall); if (this.cut.tiles > 1 || this.parts.length > 1) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ACROSS, tall, gl.RGBA, gl.FLOAT, rows); // (THINGS ANYWHERE: an empty pool needn't be sent.)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.bindTexture(gl.TEXTURE_2D, null); this.changed.length = 0; this.card = { gl, rows: t, list }; return list;
   }
   get buffer(): WebGLBuffer | null { return this.card?.list ?? null; }
+  /** THINGS ANYWHERE: rows laid into the cut from the `a`th thing on, `n` of them, onto the card, in whole stretches. */
+  rowsLaid(gl: WebGL2RenderingContext, a: number, n: number): void { const c = this.card; if (c === null || c.gl !== gl) return; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, c.rows); for (let t = a * 2, e = (a + n) * 2; t < e;) { const x = t % ACROSS, w = Math.min(ACROSS - x, e - t), h = x === 0 && w === ACROSS ? Math.floor((e - t) / ACROSS) : 1; gl.texSubImage2D(gl.TEXTURE_2D, 0, x, (t - x) / ACROSS, w, h, gl.RGBA, gl.FLOAT, this.cut.rows, t * 4); t += w * h; } gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); }
   /** The last list to the card, and the rows of the tiles that were changed since, those alone. The rows are left bound at the sixth place. */
   send(gl: WebGL2RenderingContext, ids = true): void {
     const c = this.card; if (c === null) return; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, c.rows); const { from, rows } = this.cut;

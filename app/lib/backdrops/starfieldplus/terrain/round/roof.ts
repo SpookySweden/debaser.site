@@ -18,6 +18,8 @@ export class Roof {
   constructor(readonly call: CallUp, readonly parts: readonly Part[], readonly base: number) {}
   lost(): void { this.card = null; }
   get texture(): WebGLTexture | null { return this.card?.t ?? null; }
+  /** Where its middle lies, as a share of its width (THINGS ANYWHERE: a sheet that walks along wraps round). */
+  readonly middle: readonly [number, number] = [0, 0];
   change(x: number, y: number, r: number): void { const at = (v: number): number => Math.min(N, Math.max(0, Math.floor((v + HALF) / STEP))), more = r + 8, d = this.dirty, n = [at(x - more), at(y - more), at(x + more) + 1, at(y + more) + 1]; this.dirty = d === null ? [n[0], n[1], Math.min(N, n[2]), Math.min(N, n[3])] : [Math.min(d[0], n[0]), Math.min(d[1], n[1]), Math.min(N, Math.max(d[2], n[2])), Math.min(N, Math.max(d[3], n[3]))]; }
 
   /** The sheet over samples x0 to x1, y0 to y1, out of the rows. */
@@ -44,6 +46,6 @@ export class Roof {
   }
 }
 /** What of the sky a place sees past the leaves over it, and how thick the grass stands there: x, y. `w`: metres in the frame, its height told from the base. */
-export const ROOF_WORDS = `uniform highp sampler2D uRoof;
-vec2 roofOver(vec3 w) { vec2 u = w.xy / ${(N * STEP).toFixed(1)} + 0.5, e = abs(u - 0.5); if (max(e.x, e.y) > 0.498) return vec2(1.0, 0.0); vec4 a = texture(uRoof, u); if (a.x < 0.002) return vec2(1.0, a.w); float mid = a.y / a.x, deep = 1.7 * a.z / a.x, over = clamp((mid + deep - w.z) / (2.0 * deep), 0.0, 1.0); return vec2(exp(-0.55 * a.x * over), a.w); }
+export const ROOF_WORDS = `uniform highp sampler2D uRoof; uniform highp vec2 uRoofAt;
+vec2 roofOver(vec3 w) { vec2 u = w.xy / ${(N * STEP).toFixed(1)} + 0.5, e = abs(u - 0.5 - uRoofAt); if (max(e.x, e.y) > 0.43) return vec2(1.0, 0.0); vec4 a = texture(uRoof, u); if (a.x < 0.002) return vec2(1.0, a.w); float mid = a.y / a.x, deep = 1.7 * a.z / a.x, over = clamp((mid + deep - w.z) / (2.0 * deep), 0.0, 1.0); return vec2(exp(-0.55 * a.x * over), a.w); }
 `;

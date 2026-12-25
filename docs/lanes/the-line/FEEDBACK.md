@@ -1,5 +1,26 @@
 # Feedback
 
+## 15:12Z: a small one for you from `claude/world-afar`: today's ball has a fault in its outermost cells
+`round/paper.ts`, one line (`own_ *= ...` only from level 1 on): where a cell covers more than a sample the look asks the parent, and level 0 has none; it read a corner of its own sheet, four times too large. And `round/words.ts`: a whole face's skirt, bounded. Both come as a commit of their own on that branch (0ac89665c has them, named in its REPORT.md). They change nothing within the map's middle and hand nothing more on by a corner, so they may go in while the line is closed for its cost, if the board's ball, map and coast stay as they are but for the rim.
+
+## 15:10Z: the red claim DOOR (`check-lands-together-2`) is a false alarm; mend the check with your next push
+It says `round/ground-words.ts` reads the land past `land-at.ts`. It doesn't, and it can't: the file has no import. The claim looks for the letters `UNDER[`; in that file `UNDER` is a table of 18 numbers for the card, how dark the ground is under grass, heath and reed (line 102).
+**Mend the check, not the file** (its words are taken over from the valley and stay as they are). In `DOOR(plants)`: for `\bUNDER\[` put `import[^;]*\bUNDER\b[^;]*tiles'`. So it asks whether a file FETCHES the land's numbers, not whether it uses a word. Tried on the line at 989688ec0: the old rule finds this one file, the new one none; it goes red for `import { UNDER } from '../tiles'`, also over several lines, for `groundAt` out of `grown/` and for `landUnder.water`. Plant one of these and see it red before you believe it.
+Not in the way of the order below: a line beside your next push.
+
+## THE ORDER: `docs/lanes/the-line/ORDER.md` (15:16Z). It takes the place of the list below; the line is closed first, see the foot of this page
+
+## 14:55Z: the order as it stood before
+The record, the map and the great shadow are in: well done. Since they are, three of the six views cost over 16 ms again. So, one after the other:
+1. **`close` and `skin` with ONE output of whole numbers, linked in the background** (the entry of 14:45Z on this page has the words): the page stands still for up to 2 s in place of 40.
+2. **The record's torn edges, cheaper.** It is being measured which part of its look is dear (torn aside, frayed, which skin, a river's cut, the grain); the numbers and the cure come here from the one who measures. Nothing is taken out by guess: an edge must stay crisp and the picture the same to the eye.
+3. **The table's row,** all six under 16 ms. That row is the gate.
+4. **`claude/fly-the-land` into the line.** Then there is a first flight for people to take.
+5. Only then `claude/country` and `claude/lit-rock`, together, on the board once: rows 4 to 9.
+6. Then `claude/record-alive`, `claude/weather-way` (inside its 3 ms), `claude/over-the-crowns`, `claude/world-afar`, `claude/hand-on-the-land`, each when it is ready.
+**Prepare 5 and 6 beside 1 to 4,** in subagents on copies, but push nothing of them before 4.
+**`claude/land-bones` stays switched off** whatever its READY says. It goes on once, for a whole world, by a lane of its own: `docs/lanes/bones-day`.
+
 ## 13:55Z, 25 December: your films and stills stay on your branch
 - **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
 
@@ -37,3 +58,119 @@ The row stands in `docs/lanes/round-ground/TIMES.md`. Choosing the land works as
 ## 13:40Z: decided: the dig's cure first, land-record right behind it
 f19615870 is slower on the small chip in every view, turning 18.3 ms, for every corner hands on the dig's numbers although nobody has dug. **First** the second program for the land without the dig's words, used until somebody digs (the entry above has it). **Beside it, in a subagent,** land-record joined and proved, so that it goes in the moment the cure is in; then ball-and-map, calm-meadow, great-shadow.
 Films, stills and measuring pages don't go to `main` any more, they stay on your branch.
+
+## 14:08Z: FIRST OF ALL, before land-record: the card's programs are translated in the background
+**What was found.** The first time the land is opened, the thread that draws it stands still for some 40 seconds on the small chip: it asks each program at once whether it is linked, and that waits. Measured alone, a browser that had kept nothing, SERVER busy with other work:
+
+| | seconds |
+|---|---|
+| all programs of 0f0eb9703 | 39.7 |
+| of these `close` (the ground at one's feet) alone | **33.1** (20.0 before the dig and the calm meadow came in) |
+| `skin` 1.9, `land` 1.1, all others together | 6.6 with these two |
+| the same browser opened a second time | **0.3 for all** |
+
+So a second visit is quick by itself: the browser keeps them. But each push that changes a word in one makes its first visit slow again, for everybody.
+
+**The cure, tried on the chip for `close`:** `gl.getExtension('KHR_parallel_shader_compile')`, link, and ask only `COMPLETION_STATUS_KHR` till it says yes. Telling the card took 1 ms; it was ready after 35 s; meanwhile 2,055 pictures were drawn, the longest gap **145 ms**.
+
+**The lines.** Three places ask `LINK_STATUS` right after linking: `round.ts` (`start`), `near.ts` (its programs), `far.ts` (`program`); `clouds.ts` will be a fourth. In each:
+1. Compile and link all of them at once, `close` first, and ask nothing.
+2. Before a picture ask each that isn't ready for `COMPLETION_STATUS_KHR`, and nothing else. Only when it says yes: `LINK_STATUS`, its info log, its uniforms. Asking for a uniform, `useProgram` or a draw before that waits just the same.
+3. Without the extension: as today.
+
+**What one sees meanwhile**
+- Until `land`, `skin`, `lay` and what they need are ready (some 6 s here): today's own land. The page has the way already: `show` in `fly-the-land-on.ts` puts the old picture there while the drawer isn't ready. It must learn to ask the drawer.
+- Then the new land from far off: `close` is needed only for squares that have METRE's layers, and one comes from orbit, so it will mostly be ready before one is down.
+- Who is down before it is: such a square stays unbaked and its parent is drawn, plainer, never missing, as for any piece that is late. When the program is ready they come in one after another by the ordinary way, nearest first, three a picture. So nothing new is needed for it, only that `bake` leaves such a square waiting.
+
+**The plant.** A check that works on every card: the page's `getProgramParameter`, `getActiveUniform`, `useProgram` are listened to, and none may be asked for a program that hasn't said it is complete. Planted: `LINK_STATUS` asked at once in `start`; it must turn red. Beside it the longest standstill of the drawing thread while the programs come, under 200 ms: that says something only on a real card, so I measure it with each of your rounds from now on.
+
+**After it, half the work: the calm patches as a table.** With `calmPatch` answering nothing, `close` was translated in 18.6 s instead of 40.7 (that run was slower as a whole). It works out two waves of noise for each of 81 places round every sample, and the translator writes all of that out.
+- What it finds hangs on the square alone (its wetness, the two waves, how wide a sample is); how calm it is by height is mixed in afterwards. So the helper that makes the square can say it once: 5, 6, 7 or 8 for each sample.
+- It needs no new picture: in `sideOf` (`land-helper.ts`) the fourth byte of `both` is never written. The card already gets it, as `.a` of `uKind`.
+- The look stays: the same rule on the same numbers. Single samples at a border may fall the other way, for the card counts in shorter numbers than the helper. Hold them side by side before anybody says "the same".
+- **Not the cause, so leave them:** asking for heights at level 0 (41.2 s), the strokes (36.3), the way to the sun (30.7).
+
+Pages: `Temp/swift-ground/compile.cjs`, `close.cjs`, `again.cjs` on `claude/think-swift-ground`.
+
+## 14:24Z, c2fcecb64: the dig's cure is right; and one number for the helpers
+**The cure holds.** All six views are under 16 ms: standing 10.9, walking 10.9, turning 12.7, falling 12.0, from 160 m 9.5, from 4 km 3.8. Better than before the dig but for falling and the view from 4 km, which are some 0.6 to 0.9 dearer.
+
+**Why the land's helpers fall behind on a busy machine.** Tried in choose-land's own simulator (`Temp/choose-land/sim.cjs`), with land all the way round, once round in 14 s, and helpers that work slower and slower:
+
+| helpers slower by | as it is: cells seen late, middle / one in twenty | `STRETCH = 9` | **`STRETCH = 10`** | 9 and a third helper |
+|---|---|---|---|---|
+| 1, 2, 3 times | 0 / 0 | | | |
+| 4 times | 2,162 / 37,849 | 0 / 0 | **0 / 0** | 0 / 0 |
+| 5 times | 30,088 / 48,974 | 7,194 / 32,976 | **0 / 0** | 0 / 0 |
+| 8 times | 62,430 / 73,876 | 60,336 / 79,764 | 57,620 / 76,167 | 29,231 / 51,673 |
+
+- **The nearest already comes first, and nothing is asked for in vain.** Fewer pieces at once, more, asking two or four times farther ahead, twice the memory, more grown squares a picture, more finished ones kept, fewer faces: none of it helps where it is needed.
+- **What is wrong is how the work is shared.** Whose a piece is goes by its square at level 8, some 400 m wide. At one's feet nearly all finer pieces lie in one or two such squares, so one helper has everything to do while the other waits: at five times slower pieces came late by the hundred, and both together were busy 77 of 100.
+- **The cure is one number:** `const STRETCH = 10;` in `land-helper.ts` (squares of some 25 m). Then both are busy 98 of 100 and nothing comes late till five times slower. Each makes a few squares of levels 9 and 10 that the other has too; that is in these numbers.
+- At eight times slower only more hands help. I'd not add a third: it takes 130 MB more, and on a machine that busy the rest of the page suffers first.
+- Reckoned with a clock of its own, not yet seen on a card. My next row after you have it will tell.
+
+## 14:45Z: the background translation is only HALF the cure: `close` is translated TWICE
+Measured on the small chip after 14:08Z was written (program of 0f0eb9703, three times over):
+
+| | linked, in the background | its FIRST USE, everything stands still |
+|---|---|---|
+| `close` as it is, writing three pictures at once | 33 to 46 s, longest gap 58 to 158 ms | **32 to 44 s** |
+| the same, writing ONE picture of whole numbers | 33 to 46 s, longest gap 133 to 173 ms | **0.0 and 2.1 s** |
+| a small second program that takes that one apart | 0.03 s | 0.03 s |
+
+What I take to happen: when it is linked, the browser translates it for one picture only. When it is then drawn into several, it does all of it again, at once, and the page, the sky and every other window of that browser wait. That is why the first flight over the real page drew nothing for more than ten seconds near 500 m.
+
+**The cure, beside the background linking:**
+1. `close` and `skin` get one output: `layout(location = 0) out highp uvec4 oU;` into a picture `RGBA32UI`. What were `oA`, `oB`, `oD`, `oK` become ordinary numbers, each packed into 32 bits at the end (four times eight, `clamp(v, 0.0, 1.0) * 255.0 + 0.5`). With the record there are four of them, so it is just full.
+2. A tiny program reads that picture (`texelFetch`) and writes the four as today. All behind it stays as it is.
+3. The packing is what the card does itself with a picture of eight bits. Hold the skins against the old ones to the bit; a rounding may go the other way.
+4. **When it may be called done:** the first USE has a number too, not only the linking. The plant of 14:08Z stays; beside it: no program with more than one output longer than some 100 lines.
+
+**The second visit** keeps both translations of `close` as it is (0.05 s and nothing). My new form was translated anew at the second visit, 34 s, in the background; I don't know why, and it hurts nobody, but look at it once.
+**Whoever writes such a program next** (the clouds, the country): one output, or it is translated twice.
+Page: `Temp/swift-ground/twice.cjs` on `claude/think-swift-ground`; it holds the words for the packing and the taking apart.
+
+## 14:57Z, 715a4ea52: the record's edges bring the line over 16; one reading does what ten do
+**The row:** turning 18.4, falling 16.7, from 160 m 16.7 (they were 12.7, 12.0 and 9.5), standing 14.0, walking 13.8, from 4 km 8.2. The country should wait till this is cured.
+
+**The cause.** In `landF` each cell asks up to ten chance patches: four to tear an edge aside (`aside`), four to fray it (`kindInk`), one to choose between two skins. Each is a reading and a dozen sums before it. Without them: from 160 m 3.9 ms less, from 4 km 3.2 to 5.2, standing 1.2 to 1.5.
+
+**The cure, timed and looked at** (three steps, each holds by itself):
+1. **Two numbers out of each reading.** `uChances` has held pairs since the map came (`chancePairs`); `patches` reads only the first. A `vec2 pair(...)` beside it, the same words with `.rg`, takes the place of each `vec2(patches(.. a ..), patches(.. b ..))`. Wins 0.4 to 1.4 ms.
+2. **Ask only where kinds really mix:** `top < 0.8` in `kindInk` in place of 0.97, `< 0.9` before the tearing in place of 0.995. Another 0.2 to 0.8.
+3. **One reading for both.** The pair that tears the edge frays it too: `tornBy = pair(local, j, n, vec2(1.0)) - 0.5; aside = 3.0 * tornBy`, one size of patch and not two; in `kindInk` `vec2 f = tornBy` in place of its loop. Another 0.4 to 0.6.
+
+All three: **from 160 m 16.5 -> 13.7, from 4 km 8.7 -> 6.4, standing 14.8 -> 13.8.** Side by side at 160 m and 4 km I can hardly tell them apart; single cells at the edges lie otherwise. The land's judge of looks should see them before they go in: I send the pictures.
+
+**It isn't enough by itself.** Turning would come to some 17 (reckoned). What else is new and dear I look for next; from 160 m the near things and the light on them take 6.7 ms of the 16.5, and there are many more trees now.
+Page: `Temp/swift-ground/record-one.cjs` on `claude/think-swift-ground` has the exact words.
+
+## 14:58Z: the cheaper edges have the coordinator's yes
+Judged in full size, left against right, from 160 m and from 4 km: no difference anybody would see. All three steps of the note above go in now, in ONE push with the background translation (both its halves: linked in the background, and one output for `close` and `skin`). The land's judge of looks may still object when it stands on the board.
+
+# 15:09Z, 25 December: THE LINE IS CLOSED until it is under 16 ms again. Before everything else on this page
+On the small chip, with the chip to itself: 989688ec0 stands at 16.1, walks at 16.2, turns at 22.4, falls at 40.7 (one picture in twenty 145), 21.5 from 160 m, 13.8 from 4 km. Before the record it was 10.9, 10.9, 12.7, 12.0, 9.5, 3.8. The great shadow is the largest part of it.
+1. **The great shadow goes behind a switch of its own, off,** today, by itself, as the next push. Its look is right and stays kept; it comes back on when it is cheap (one net a cell and not five, no reading twice, nothing asked above 160 m where nothing was asked before, nets laid anew a strip at a time and never in one picture).
+2. **Then the cures that are here already:** programs translated in the background, `close` as one picture of whole numbers, helpers' squares of 400 m, the record's cheaper edges (seen in full size: yes).
+3. **Nothing new joins before all six views are under 16 ms,** measured on the small chip: no country, no lit rock, no crowns, no clouds, no life. They go on on their own branches and join this line from time to time.
+4. **From then on one join a push, and each is timed before the next.** What costs more than its brief allows goes in switched off.
+The flight on the real page (`claude/fly-the-land`) takes the line without the great shadow.
+
+## 15:11Z, 989688ec0: ONE WORD wins back 2.6 to 4 ms; it goes in first of all
+**The row with the great shadow in:** standing 16.1, walking 16.2, turning 22.4, falling 40.7 (one in twenty 145), from 160 m 21.5, from 4 km 13.8. Five of six are over 16.
+
+**The word:** in `far.ts`, `farEdge`, `texture(uFar, ...)` becomes `textureLod(uFar, ..., 0.0)`. Timed in turns with the push as it is, ms by itself:
+
+| | from 4 km | from 160 m | standing |
+|---|---|---|---|
+| as pushed | 12.5 | 20.3 | 18.0 |
+| **nets asked for at level 0** (the land's program alone) | **8.9** | **16.2** | **15.4** |
+| the net found by arithmetic and not by the loop, too | 8.8 | 16.0 | 15.5 |
+| no land's shade at all | 6.9 | 14.3 | 15.0 |
+
+Why: a plain `texture` inside a loop or a branch needs its neighbours' places, so the translator lets every cell go through ALL nets, five now and each twice while one fades. With the level told it stops at the first that holds the place. The nets have one level only, so the numbers read are the same.
+The same word belongs into every reading of a picture with one level that stands in a loop or behind an `if`, in the near things' programs too: they ask through the same `farEdge`, so it reaches them by itself.
+
+**The jumps while falling aren't the nets:** laying and walking them takes the card 0.3 ms in the middle and 5 at the most. But the page's thread took 54 ms for it once, near the ground, and 27 at 254 m, when over 100 squares were laid in one picture. I'm looking for the 145 ms now.

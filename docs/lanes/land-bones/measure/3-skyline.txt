@@ -1,0 +1,5 @@
+green without the bones best of eight: over the middle 0.8 (to 180), highest top there -0.4, highest 20 to 50 km off -0.0 | to 45: -0.0 / 0.6, to 120: -1.7 / 0.0, to 240: -0.3 / 0.3, to 195: -0.3 / 0.2 | towers 0
+green with the bones    best of eight: over the middle 0.7 (to 180), highest top there -0.1, highest 20 to 50 km off 0.4 | to 45: 0.2 / 0.7, to 120: -1.5 / 0.0, to 240: 0.0 / 0.2, to 195: 0.0 / 0.3 | towers 0
+dry   without the bones best of eight: over the middle 1.0 (to 270), highest top there 0.3, highest 20 to 50 km off 0.2 | to 45: 0.0 / 0.8, to 120: 0.2 / 0.3, to 240: 0.4 / 0.2, to 195: 0.5 / 0.1 | towers 0
+dry   with the bones    best of eight: over the middle 1.1 (to 270), highest top there 0.4, highest 20 to 50 km off 0.2 | to 45: 0.0 / 0.8, to 120: 0.2 / 0.3, to 240: 0.4 / 0.2, to 195: 0.5 / 0.1 | towers 0
+50 places in ranges, degrees (a tenth / the middle / nine tenths). Highest top over the middle of the skyline: 1.0 / 1.5 / 2.9 without, 1.0 / 2.0 / 3.0 with; higher in 23, lower in 9. Highest ground 20 to 50 km off: 0.8 / 2.5 / 4.7 without, 0.8 / 2.6 / 5.3 with; higher in 30, lower in 11. Towers: 0 without, 0 with

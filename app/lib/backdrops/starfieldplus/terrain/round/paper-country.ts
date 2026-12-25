@@ -6,6 +6,7 @@
  *  - A WOOD LIES ON IT: how much wood there is stays a share, and a look sets it as clumps, as many as the share says, fixed to the ground.
  *  - SHADE IS AN INK, the same for a side turned away and for a shadow thrown. Shadows are thrown by the true land and the true sun, worked out once a square (`landF`).
  */
+import { GREAT } from './great-switch';
 import { litBy } from '../ground-inks';
 import { CORE, EDGE, RADIUS, SIDE } from './squares';
 
@@ -147,7 +148,7 @@ vec3 countryLook(inout float ink, bool sea, vec3 lie, float metres, float px, fl
   float flatly = max(1e-4, length(vSun.xy)), T = standAt(length(vR)), g2 = dot(lie.xy, lie.xy), l = 1.0; if (vSun.z > 0.01) { l = (1.0 - dot(lie.xy, vSun.xy) / vSun.z) / sqrt(1.0 + T * T * g2); if (s < 1.0) { float P = T, m = min(vSun.z, 0.64); l = mix((m - P * dot(lie.xy, vSun.xy) / flatly * sqrt(1.0 - m * m)) / sqrt(1.0 + P * P * g2) / m, l, s); } }
   if (s > 0.5 && g2 < ${LEANS * LEANS}) l = 1.0;
   /* The trees' own shadows (shade-words.ts), as hard as the great ones. */
-  bool dark = told.g < 0.5; if (!dark && uShadeOn.x > 0.0 && metres < ${COUNTRY.trees}.0) { vec3 out_ = normalize(uFz.xyz); if (sunOn(vR, out_ * 0.02, out_ * 0.35) < 1.0 - 0.5 * uShadeOn.x) dark = true; }
+  bool dark = told.g < 0.5; if (!dark && uShadeOn.w > 0.0 && metres < ${COUNTRY.trees}.0) { vec3 out_ = normalize(${GREAT ? 'uGz' : 'uFz'}.xyz); if (sunOn(vR, out_ * 0.02, out_ * 0.35) < 1.0 - 0.5 * uShadeOn.x) dark = true; }
   /* The crowns' lot: some cells of a wood darker, others lighter, its mean as it was; from twelve metres a cell, where no crown can be told, ever stronger. */
   if (wet) wood = 0.0; if (wood > 0.0 && metres < ${COUNTRY.crowns}.0) { int j = 2 * (vSquare.z - 7); a *= 1.0 + 0.12 * (1.0 - smoothstep(${COUNTRY.trees}.0, ${COUNTRY.crowns}.0, metres)) * sign(strayAt(local, j, 14, vec2(5.3, 9.1)).x); }
   vec3 c = a;

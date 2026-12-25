@@ -1,0 +1,142 @@
+{
+ "was": "36930d6ca9c7ccc2f9daaf08ca96d0d9bfd69a1c",
+ "now": "ae461bc3751a6d687f50cdd879f40c9a0df3e08b",
+ "views": {
+  "ball": {
+   "was": {
+    "crisp": 85,
+    "range": 205,
+    "shapes": 6
+   },
+   "now": {
+    "crisp": 85,
+    "range": 205,
+    "shapes": 6
+   }
+  },
+  "map": {
+   "was": {
+    "crisp": 86,
+    "range": 236,
+    "shapes": 21
+   },
+   "now": {
+    "crisp": 86,
+    "range": 236,
+    "shapes": 21
+   }
+  },
+  "coast": {
+   "was": {
+    "crisp": 80,
+    "range": 219,
+    "shapes": 11
+   },
+   "now": {
+    "crisp": 90,
+    "range": 211,
+    "shapes": 10
+   }
+  },
+  "country": {
+   "was": {
+    "crisp": 59,
+    "range": 86,
+    "shapes": 9
+   },
+   "now": {
+    "crisp": 95,
+    "range": 80,
+    "shapes": 6
+   }
+  },
+  "three": {
+   "was": {
+    "crisp": 57,
+    "range": 94,
+    "shapes": 21
+   },
+   "now": {
+    "crisp": 92,
+    "range": 65,
+    "shapes": 14
+   }
+  },
+  "mountains": {
+   "was": {
+    "crisp": 51,
+    "range": 125,
+    "shapes": 17
+   },
+   "now": {
+    "crisp": 65,
+    "range": 98,
+    "shapes": 19
+   }
+  },
+  "valley": {
+   "was": {
+    "crisp": 51,
+    "range": 132,
+    "shapes": 22
+   },
+   "now": {
+    "crisp": 52,
+    "range": 127,
+    "shapes": 19
+   }
+  },
+  "seventeen": {
+   "was": {
+    "crisp": 51,
+    "range": 119,
+    "shapes": 26
+   },
+   "now": {
+    "crisp": 51,
+    "range": 117,
+    "shapes": 21
+   }
+  },
+  "bank": {
+   "was": {
+    "crisp": 49,
+    "range": 151,
+    "shapes": 39
+   },
+   "now": {
+    "crisp": 49,
+    "range": 143,
+    "shapes": 34
+   }
+  },
+  "river": {
+   "was": {
+    "crisp": 43,
+    "range": 161,
+    "shapes": 17
+   },
+   "now": {
+    "crisp": 43,
+    "range": 152,
+    "shapes": 17
+   }
+  }
+ },
+ "changed": {
+  "ball": 0.19,
+  "map": 4.01,
+  "coast": 48.07,
+  "country": 99.97,
+  "three": 99.95,
+  "mountains": 99.3,
+  "valley": 67,
+  "seventeen": 61.31,
+  "bank": 44.89,
+  "river": 26.56
+ },
+ "sameLand": [
+  null,
+  null
+ ]
+}
