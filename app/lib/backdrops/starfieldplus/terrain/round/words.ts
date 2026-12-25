@@ -201,7 +201,7 @@ void main() {
   /* What stands on the land and the land itself take the sun from it (shade-words.ts); its skin's own shade is finer close by, but as old as the skin. */
   vec3 sky = (0.55 + 0.45 * up) * uSkyInk; if (uShadeOn.x > 0.0) { vec3 out_ = normalize(uFz.xyz), w = inFrame(vR); float own = mix(a.a, 1.0, vHow.z * uShadeOn.x); float s = own > 0.004 && facing_ > 0.0 ? sunOn(vR, out_ * 0.02, out_ * 0.35) : farLit(w); a.a = min(s, own); vec2 over = roofOver(w); /* (Grass darkens its floor as far as its tufts are told there; from farther off the ground's own ink holds it.) */ sky = mix(sky, domeOn(uSkyInk, up, over.x * min(1.0, farOpen / (0.5 + 0.5 * up)) * exp(-0.9 * min(2.0, over.y) * min(1.0, 81.0 / dot(vR, vR)))), uShadeOn.x * (1.0 - wetNow)); }
   /* (OVER THE CROWNS: farther off than the grown trees stand, uCrownOn metres, the crowns' own shadows.) */
-  if (uCrownOn > 0.0 && facing_ > 0.0) a.a = min(a.a, mix(1.0, crownSun(vR), smoothstep(0.85, 1.0, length(vR) / uCrownOn)));
+  if (uCrownOn > 0.0 && facing_ > 0.0) a.a = min(a.a, mix(1.0, max(crownSun(vR), 0.36 * smoothstep(130.0, 420.0, length(vR))), smoothstep(0.85, 1.0, length(vR) / uCrownOn))); /* (Farther off as light as the country's shade, or there would be a seam where its drawing begins.) */
   /* (Water gives the sky back, the more the flatter one looks at it.) */
   if (wetNow > 0.0) a.rgb = mix(a.rgb, uThere * 0.85, wetNow * 0.75 * pow(1.0 + min(0.0, vDown), 5.0));
   vec3 c = a.rgb * (sky * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(1.25, max(0.0, facing_) * 1.22) * a.a * day * uSunInk);
