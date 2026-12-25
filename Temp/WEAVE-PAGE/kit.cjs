@@ -12,7 +12,7 @@ const ZOOM = ['web-zoom.ts', 'web-zoom-law.ts', 'web-zoom-kernel.ts', 'web-cloth
 const textOf = (f) => fs.readFileSync(path.join(__dirname, '../../scripts/web-kernel', f), 'utf8'), SEWN = crypto.createHash('sha1').update(textOf('cloth.c').split("/* ---- LAID DOWN")[0]).digest('hex').slice(0, 10), CUT = crypto.createHash('sha1').update(textOf('weave.c').split("/** One leaf's parts thrown")[0]).digest('hex').slice(0, 10), WEAVE_TS = fs.readFileSync(path.join(APP, 'web-weave.ts'), 'utf8').split('/** WHERE A FINER LEAF COMES FROM')[0];
 /** The coarse runs to a place, as `makeHairs` has them. */
 function chain(minute = 27) {
-  const Z = L('web-zoom.ts'), R = L('rails.ts'), r = ripples(N), law = Z.lawOf(r.at[2], r.amp, (k) => R.hash(R.CYCLICAL_SEED, 53, 0, N, k), Z.newRoom(1024)), gs = Z.growths(L('web-cloth.ts').movesAt(minute)); let whole = null, had = {};
+  const Z = L('web-zoom.ts'), R = L('rails.ts'), r = ripples(N), law = Z.lawOf(r.at.at(-1), r.amp, (k) => R.hash(R.CYCLICAL_SEED, 53, 0, N, k), Z.newRoom(1024)), gs = Z.growths(L('web-cloth.ts').movesAt(minute)); let whole = null, had = {};
   return { law, gs, runs: (places, deep) => { whole ??= Z.wholeRun(law, gs, 128, [128, 64, 64]); const key = JSON.stringify(places), runs = had.key === key ? had.runs : [null, whole]; had = { key, runs }; for (let k = 2; k <= deep; k += 1) runs[k] ??= Z.nearer(law, runs[k - 1], places[k - 1], 0.68 * 4 ** (1 - k), gs, 900000, [128, 128, 128], true); return runs; }, whole: () => (whole ??= Z.wholeRun(law, gs, 128, [128, 64, 64])) };
 }
 /** All leaves of one way at a place and depth, gathered. `places`: one to a depth, from the first on. */

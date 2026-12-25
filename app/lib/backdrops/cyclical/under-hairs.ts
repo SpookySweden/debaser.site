@@ -1,5 +1,6 @@
 import { GROW, movesAt } from './web-cloth';
-import { DEPTHS, HAIRS, wideOf, type Patch } from './web-hairs';
+import { PATCHES as DEPTHS } from './under-words';
+import { HAIRS, wideOf, type Patch } from './web-hairs';
 import { strewn } from './under-strewn';
 import { bent, levelOf, softened, stoodOut, type Level, type Seeker } from './under-bend';
 import { liesOf } from './under-cloth';
