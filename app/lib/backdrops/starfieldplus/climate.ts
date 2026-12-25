@@ -79,6 +79,8 @@ export type Conditions = {
   planet: number;
   /** Its ground is its own land's (`ownSeas`), laid as its ball shows it; and so is the season: unset, the grid's north is the ball's south. */
   own?: true;
+  /** CLIMATE FIRST's winds: its air rises and sinks by its belts, and feels only so much of a day's swing (`swingOf`). */
+  belted?: boolean;
   /** CLIMATE FIRST's winds: how much cloud there is to make (1: a middling world's), and how far the sky is shut for good. */
   gives?: number;
   shut?: number;
@@ -159,7 +161,7 @@ function turnedNow(c: Conditions | null): Conditions | null {
  * worlds: so clouds rose over dry ground. Here the world's own land is asked, its height at the middle of each cell, once, a little a frame; its weather begins when that is known (until
  * then the conditions rule alone shows, as for any world whose weather isn't worked out yet), so it is the same for everybody. An EDIT that makes another land of it goes on with the old seas until the new are known.
  */
-type Known = Pick<Conditions, 'ground' | 'gives' | 'shut' | 'great'>;
+type Known = Pick<Conditions, 'ground' | 'belted' | 'gives' | 'shut' | 'great'>;
 type Asked = { c: Conditions; steps: Generator<undefined, Known> | null; own: Conditions | null };
 const ownFor = new WeakMap<readonly StarSystem[], Map<number, Asked>>();
 /** How fine a cell's height is asked for (radians; a cell is some 0.2). */
@@ -181,8 +183,8 @@ export function* seaSteps(body: Body, sun: { heat: number }): Generator<undefine
     if ((j & 1) === 1) yield;
   }
   const { first } = world;
-  if (first === undefined) return { ground };
-  const winds = CLIMATE_FIRST.winds ? { gives: cloudsGiven(first), shut: skyShut(first, world.thick) } : {};
+  if (first === undefined) return CLIMATE_FIRST.winds ? { ground, belted: true } : { ground };
+  const winds = CLIMATE_FIRST.winds ? { belted: true, gives: cloudsGiven(first), shut: skyShut(first, world.thick) } : {};
   const great = CLIMATE_FIRST.storm ? greatOf(first, { light: world.light, spin: world.spin, thick: world.thick, belts: beltsOf(world.spin) }, (row, col) => ground[row * LON + col] === 1) : undefined;
   return { ground, ...winds, ...(great === undefined ? {} : { great }) };
 }
@@ -285,6 +287,21 @@ const LAND_DAMP = 0.7;
 /** ...and over its own seas, as full as this (the land has less, and as much cloud as before stands over the whole). */
 const SEA_DAMP = 0.82;
 
+/**
+ * CLIMATE FIRST's winds: HOW MUCH OF A DAY'S SWING THE AIR FEELS (0: none, 1: all of it). The rule warmed and cooled it by the hour as if it weighed nothing: so on every world, however fast it turned, noon was clear and
+ * cloud stood along the edge of night. Air holds its warmth for days: under a quick day it feels the day's mean, the more so the thicker it is; under a long one the hour's; where the sun stands still, all of it.
+ */
+const FEELS_THIN = 15;
+const FEELS_THICK = 60;
+const swingOf = (c: Conditions): number => 1 / (1 + Math.abs(c.spin - c.orbit.n) * (FEELS_THIN + FEELS_THICK * c.thick));
+/** ...and by its belts: air that rises (the equator, between the second and third belt) is so much fuller of water, air that sinks (between the first and second) so much drier. */
+const RISES = 0.17;
+const risen = new Float32Array(LAT);
+function riseRows(c: Conditions): void {
+  const belts = beltsOf(Math.abs(c.spin));
+  for (let j = 0; j < LAT; j += 1) risen[j] = 1.12 + RISES * Math.cos(Math.abs(Math.asin(ROW_SIN[j])) * 2 * belts);
+}
+
 const where: Vec = { x: 0, y: 0, z: 0 };
 /** The universe's own frame as a facing frame (x right, y down, z away): the frame `planetFrame` hands back is then the world's. */
 const FACE: Facing = { rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, fx: 0, fy: 0, fz: 1 };
@@ -326,8 +343,10 @@ function ruleCloud(c: Conditions, j: number, i: number, sunAt: number, sunNorth:
   // Positive: the ground has had the sun (afternoon, evening); negative: it is coming (night's end, morning). The sun goes
   // round `way` (TURNS T6: on most worlds toward smaller longitudes, the ground turning past it).
   const fromSun = way * Math.atan2(Math.sin(sunAt - lon), Math.cos(sunAt - lon));
-  const belt = Math.exp(-(((lat - sunNorth) / 0.3) ** 2)) * Math.max(0, Math.cos(fromSun - 0.6));
-  const night = Math.max(0, -Math.cos(fromSun + 0.5)) * 0.8;
+  // (CLIMATE FIRST's winds: as much of the hour as the air feels, the rest the day's mean.)
+  const hour = c.belted === true ? swingOf(c) : 1;
+  const belt = Math.exp(-(((lat - sunNorth) / 0.3) ** 2)) * (Math.max(0, Math.cos(fromSun - 0.6)) * hour + (1 - hour) / Math.PI);
+  const night = (Math.max(0, -Math.cos(fromSun + 0.5)) * hour + (1 - hour) / Math.PI) * 0.8;
   const bends = 1 + c.spin * 9;
   const track = Math.max(0, Math.cos(lat * bends * 2)) * Math.min(1, Math.abs(lat) * 2) * 0.35;
   const strength = Math.sqrt(Math.min(1.5, light));
@@ -419,6 +438,9 @@ export function stepClimate(grid: Climate, c: Conditions, offset: number): void 
     for (let i = 0; i < LON; i += 1) sum += Math.max(0, ROW_SIN[j] * sunS + ROW_COS[j] * sunC * colCos[i]);
     rowMean[j] = sum / LON;
   }
+  const belted = c.belted === true;
+  const hour = belted ? swingOf(c) : 1;
+  if (belted) riseRows(c);
   // Winds: pulled toward warmer air, bent by the spin, slowed by the ground.
   for (let j = 0; j < LAT; j += 1) {
     const cos = Math.max(COS_LEAST, ROW_COS[j]);
@@ -473,7 +495,8 @@ export function stepClimate(grid: Climate, c: Conditions, offset: number): void 
       sampleBoth(heat, wet, row, col);
       let h = carried.heat;
       let q = carried.wet;
-      const lit = Math.max(0, ROW_SIN[j] * sunS + ROW_COS[j] * sunC * colCos[i]);
+      const now = Math.max(0, ROW_SIN[j] * sunS + ROW_COS[j] * sunC * colCos[i]);
+      const lit = belted ? rowMean[j] + (now - rowMean[j]) * hour : now;
       // Warmed by the sun through the cloud, cooled toward the cold of space (dry land faster than sea); heat spreads to the
       // cells round it. (Heat is the planet's own: 1 is as warm as its noon gets.)
       const wetness = c.ground[k];
@@ -497,8 +520,9 @@ export function stepClimate(grid: Climate, c: Conditions, offset: number): void 
       // it dries, so it fills toward dawn and cloud forms; the afternoon's warmth leaves it room, so it clears but for towers.
       const usual = 0.2 * thick + rowMean[j] * (1 - 0.3 * thick);
       // (CLIMATE FIRST: held so whatever lay below, dry ground was as cloudy as the sea. Over its own land the air is let be for longer, so it keeps what the wind brings in from the sea, and is held to less.)
-      if (c.own === true && wetness < 1) q += dt * LAND_HOLD * (holds(0.5 * (ruled + usual)) * DAMP * LAND_DAMP - q);
-      else q += dt * HOLD * (holds(0.5 * (ruled + usual)) * (c.own === true ? SEA_DAMP : DAMP) - q);
+      const up = belted ? risen[j] : 1;
+      if (c.own === true && wetness < 1) q += dt * LAND_HOLD * (holds(0.5 * (ruled + usual)) * DAMP * LAND_DAMP * up - q);
+      else q += dt * HOLD * (holds(0.5 * (ruled + usual)) * (c.own === true ? SEA_DAMP : DAMP) * up - q);
       // Cloud is where the air is nearly full of water (cooling air: the night side, the dawn, the poles), and towers where
       // winds meeting push wet air up; thin air makes thin cloud. A storm: strong lifting in nearly full air.
       const full = q / holds(h);
