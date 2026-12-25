@@ -3,7 +3,7 @@ self.process = { env: { NODE_ENV: 'production' } };
 const tell = self.postMessage.bind(self), out = { failed: [], words: [], threads: 0, alive: 0 }; let drawn = 0;
 self.postMessage = (m) => { if (m.type === 'failed') out.failed.push(m.message); if (m.type === 'land') out.words.push(m.words); if (m.type === 'drawn') drawn += 1; };
 const first = await new Promise((yes) => { self.onmessage = (e) => yes(e.data); }), canvas = first.canvas, { w, h } = first;
-/* (Threads begun and still going.) */ { const Own = self.Worker; self.Worker = class extends Own { constructor(...a) { super(...a); out.threads += 1; out.alive += 1; this.ended = false; (self.helpers_ ??= []).push(this); } terminate() { if (!this.ended) { this.ended = true; out.alive -= 1; } super.terminate(); } }; }
+/* (Threads begun and still going.) */ { const Own = self.Worker; self.Worker = class extends Own { constructor(...a) { super(...a); out.threads += 1; out.alive += 1; this.ended = false; (self.helpers_ ??= []).push(this); } terminate() { if (!this.ended) { this.ended = true; out.alive -= 1; self.helpers_ = self.helpers_.filter((t) => t !== this); } super.terminate(); } }; }
 /* WHAT LIES ON THE CARD, as it is asked for: textures and buffers with their bytes, until they are given back or their context is lost. */
 const GL = WebGL2RenderingContext.prototype, cards = [], lies = new Map(), bound = new WeakMap(), SIZE = { 0x8058: 4, 0x8D7C: 4, 0x8D70: 16, 0x881A: 8, 0x8814: 16, 0x822E: 4, 0x8236: 4, 0x8229: 1, 0x822B: 2, 0x81A6: 4, 0x8CAC: 4, 0x8230: 8, 0x822F: 4, 0x823A: 4, 0x8C3A: 4, 0x8D8E: 4, 0x8D88: 8, 0x8D76: 8, 0x8232: 1, 0x8238: 2, 0x823C: 8, 0x81A5: 2, 0x88F0: 4, 0x822D: 2, 0x8234: 2 };
 const now = (gl, k) => { let m = bound.get(gl); if (!m) bound.set(gl, (m = new Map())); return k === undefined ? m : m.get(k); }, own = {}, wrap = (n, f) => { own[n] = GL[n]; GL[n] = function (...a) { f(this, ...a); return own[n].apply(this, a); }; }, unitOf = (gl) => now(gl, 'unit') ?? 0;
@@ -16,7 +16,7 @@ for (const n of ['deleteTexture', 'deleteBuffer', 'deleteRenderbuffer']) wrap(n,
 if (first.memory !== undefined) Object.defineProperty(self.navigator, 'deviceMemory', { value: first.memory }); if (first.phone) Object.defineProperty(self.navigator, 'userAgentData', { value: { mobile: true } });
 
 const S = await import('./backdrops/land-for-all.js'), HAND = await import('./backdrops/last-hand.js').catch(() => null), { CYCLE_EPOCH } = await import('./backdrops/cyclical/cycle.js'), { CYCLICAL_CLOCK } = await import('./backdrops/cyclical/sim.js');
-if (S) { S.LAND_FOR_ALL.on = first.on === true; Object.assign(S.RULES, first.rules ?? {}); } if (first.soft !== false) HAND.CARE.soft = true;
+if (S) { S.LAND_FOR_ALL.on = first.on === true; Object.assign(S.RULES, first.rules ?? {}); } if (first.most) (await import('./backdrops/land-for-all-memory.js')).MEMORY.most = first.most; if (first.soft !== false) HAND.CARE.soft = true;
 let clock = CYCLE_EPOCH + (first.n + first.f) * first.minutes * 60000, real = first.real === true ? Date.now() : null; CYCLICAL_CLOCK.now = () => (real === null ? clock : clock + Date.now() - real);
 await import('./backdrops/backdrop.worker.js'); const thread = self.onmessage, send = (m) => thread({ data: m });
 const { parseValues } = await import('./backdrops/knobs.js'), { CYCLICAL_DEF } = await import('./backdrops/cyclical/def.js'), { DYES, pixelFromHex } = await import('./backdrops/engine.js'), themes = await import('./ui/themes.js'), { LAND } = await import('./backdrops/fly-the-land.js');

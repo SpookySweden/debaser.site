@@ -51,7 +51,7 @@ export class FarFirst {
   private now: Told[] | null = null; private was: Told[] | null = null; private glide = 1; private took = 1; private since = 0;
   /** What is being made: which sun, and the next step of it. */
   private job: { sun: Three; nets: Told[]; passes: Pass[]; step: number } | null = null;
-  private sun: Three = [0, 0, 0]; private readonly ran: Three = [0, 0, 0];
+  private sun: Three = [0, 0, 0]; /** (...and of the last told, which still shows while the new glides in: for a check.) */ sunWas: Three = [0, 0, 0]; private readonly ran: Three = [0, 0, 0];
   /** Which land lies under the nets is asked anew when one has gone some metres, and three times a second. */
   private looked = 0; private eye: [number, number] = [0, 0];
   private readonly F: readonly [Three, Three, Three];
@@ -141,7 +141,7 @@ export class FarFirst {
       const some = this.fell && this.now !== null && moved.length === 1 && moved[0] === 0, passes: Pass[] = []; for (let k = NETS.length - 1; k >= 0; k -= 1) { if (some && k > 0) continue; for (let n = moved.includes(k) || this.now === null ? 0 : WAYS; n < WAYS + STEPS + 2; n += 1) passes.push([k, n]); }
       this.job = { sun: some ? this.sun : [...sun], nets: this.nets.map(({ x: a, y: b }, k) => (some && k > 0 ? (this.now as Told[])[k] : { x: a, y: b, layer: [0, 1, 2].find((l) => l !== this.now?.[k].layer && l !== this.was?.[k].layer) ?? 0 })), passes, step: 0 }; }
     // (Three layers: the last told, the new, and the one being made, which nobody reads yet. A sun that runs is followed faster.)
-    if (this.job !== null) { const all = this.job.passes.length, once = (whole && this.now === null) || this.fell; const fast = dot(sun, this.sun) < 0.99997 ? 3 : 1; let left = once ? all : this.most * fast; while (left > 0 && this.job.step < all) { this.pass(c); left -= 1; } if (this.job.step >= all) { this.was = this.now; this.now = this.job.nets; this.sun = this.job.sun; this.glide = this.was === null || once ? 1 : 0; this.fell = false; this.took = Math.max(1, Math.min(30, this.since)); this.since = 0; this.job = null; this.told.whole += 1; } }
+    if (this.job !== null) { const all = this.job.passes.length, once = (whole && this.now === null) || this.fell; const fast = dot(sun, this.sun) < 0.99997 ? 3 : 1; let left = once ? all : this.most * fast; while (left > 0 && this.job.step < all) { this.pass(c); left -= 1; } if (this.job.step >= all) { this.was = this.now; this.now = this.job.nets; this.sunWas = this.sun; this.sun = this.job.sun; this.glide = this.was === null || once ? 1 : 0; this.fell = false; this.took = Math.max(1, Math.min(30, this.since)); this.since = 0; this.job = null; this.told.whole += 1; } }
     if (this.glide < 1) this.glide = Math.min(1, this.glide + 1 / this.took);
   }
   private readonly out = new Float32Array(NETS.length * 8);

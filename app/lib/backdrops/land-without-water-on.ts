@@ -10,6 +10,7 @@ import type { LandHand } from './fly-the-land';
 import { COMES, FOOT, Files, SEEN, STAND, WAITS, before, bootUp, lightsIn, makePatches, unit, type Turn } from './fly-the-land-on';
 import { LightNow, litOver, type Lights } from './starfieldplus/terrain/round/light-now';
 import { RULES } from './land-for-all';
+import { roomOf } from './land-for-all-memory';
 import { isDead } from './land-without-water';
 import type { OmegaState } from './cyclical/dive';
 import type { TerrainCamera } from './starfieldplus/terrain/camera';
@@ -38,6 +39,8 @@ export type DeadLandHand = LandHand & {
   /** Nothing more on this machine in this session: no card, or too slow twice. */
   readonly over_: boolean;
 };
+/** What each of the drawer's two helpers may keep: its share of the one limit (`land-for-all-memory.ts`) in squares as light as these (0.15 MB, no layers). */
+const FINER = { made: 60, grown: 80 };
 /** (Before a view has said what colour a world is.) */
 const GREY: Own = { colour: [128, 128, 128], inks: null };
 const SAME: Turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
@@ -70,7 +73,7 @@ const cross = (a: ArrayLike<number>, b: ArrayLike<number>): Three => [a[1] * b[2
 const apart = (a: ArrayLike<number>, b: ArrayLike<number>): number => Math.atan2(Math.hypot(...cross(a, b)), a[0] * b[0] + a[1] * b[1] + a[2] * b[2]);
 
 export function makeDeadHand(): DeadLandHand {
-  const patches = makePatches();
+  const patches = makePatches(), room = roomOf();
   let boot: Awaited<ReturnType<typeof bootUp>> = null;
   void bootUp().then((its) => { boot = its; if (its === null) stop('its threads did not come'); });
   /** What stays of each world: its small sheet, and whether the new land has been wholly over it. */
@@ -92,12 +95,12 @@ export function makeDeadHand(): DeadLandHand {
   /** Nothing more of it, from this very picture on. */
   const stop = (because: string): void => { SEEN.failed = because; dead = true; share = 0; drop(); };
   /** Another world's land from now on: the one before goes at once, all of it. */
-  const take = (world: World): void => { if (files !== null) drop(); mine = world; share = 0; rises = false; paces = []; files = new Files(); files.dead(world); };
+  const take = (world: World): void => { if (files !== null) drop(); mine = world; share = 0; rises = false; paces = []; files = new Files(room); files.dead(world); };
 
   /* ---- The light and the eye. */
   const lookNow = (g: Three, L: Lights, way: Three, palette: Palette, world: World): Look => deadLook(hours.now(g, way, palette, L.heat ?? world.sunHeat ?? 0.4, world.thick, L), owns.get(world) ?? GREY, dot(g, L.sun));
   const drawer = (look: Look): Round => {
-    if (round === null) { round = new Round(files as Files, look); ready = false; over = 0; ground = NaN; if (boot !== null) round.helpers = new LandHelpers(files as Files, boot.startLand);
+    if (round === null) { round = new Round(files as Files, look); ready = false; over = 0; ground = NaN; if (boot !== null) round.helpers = new LandHelpers(files as Files, boot.startLand, 2, FINER);
       // (Its land lies lifted: by a living world's bounds pieces close by would be taken for out of sight, and never asked for.)
       for (const n of round.roots) [n.low, n.high] = DEEP_AND_HIGH; }
     round.look = look; SEEN.round = round; SEEN.files = files; return round;
@@ -213,7 +216,7 @@ export function makeDeadHand(): DeadLandHand {
       const state = given as OmegaState, galaxy = state.cosmos !== undefined && state.rung !== 'cosmos' ? state.galaxy : null, visit = galaxy?.visit ?? null, its = visit === null ? null : (galaxy?.terrain.worlds.get(`${visit.system}:${visit.planet}:-1`) ?? null);
       if (dead) return given;
       // WHICH WORLD: the one that is followed, if nothing flows there. (On the way to another one, dead or living, the last one's is held until that one is there, or its two minutes are over.)
-      if (its !== null && its !== mine && isDead(its) && boot !== null && slowVisits < RULES.visits) { tired = false; take(its); } else if (its !== null && its === mine && files === null && !tired && boot !== null) { files = new Files(); files.dead(its); }
+      if (its !== null && its !== mine && isDead(its) && boot !== null && slowVisits < RULES.visits) { tired = false; take(its); } else if (its !== null && its === mine && files === null && !tired && boot !== null) { files = new Files(room); files.dead(its); }
       const followed = its !== null && its === mine, t = followed && visit !== null ? (visit.terrain ?? null) : null; up = t === null ? Infinity : Math.exp(t.c.lh) * RADIUS;
       if (followed) lastThere = now; else if (its !== null && files !== null) { share = 0; drop(); } else if (files !== null && now - lastThere > RULES.left) drop();
       if (mine !== null && files !== null && !sheets.has(mine)) { if (round === null) files.ask([]); const small = files.get(0, 5, 0, 0)?.small; if (small !== undefined) sheets.set(mine, small); }

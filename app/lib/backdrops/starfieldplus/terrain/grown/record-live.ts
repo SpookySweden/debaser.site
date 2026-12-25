@@ -43,13 +43,14 @@ export class RecordLand implements Source {
    * `coarse`: who has levels 0 and 1, and whatever else is there beforehand (a square it has is never made). `line`: a new line between two threads, its two ends (a MessageChannel's).
    */
   private readonly from: number;
-  constructor(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null, private readonly coarse: Source, start: () => RecordThread, many: 1 | 2 = 2, line: () => [Mate, Mate] = () => { const c = new MessageChannel(); return [c.port1 as unknown as Mate, c.port2 as unknown as Mate]; }) {
+  constructor(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null, private readonly coarse: Source, start: () => RecordThread, many: 1 | 2 = 2, line: (() => [Mate, Mate]) | undefined = undefined, private readonly most: { bytes: number; helper?: { pieces: number; metres: number } } = { bytes: BYTES }) {
+    line ??= () => { const c = new MessageChannel(); return [c.port1 as unknown as Mate, c.port2 as unknown as Mate]; };
     this.from = shares === null ? 0 : FROM;
     const ends = many === 2 ? line() : [null];
     ends.forEach((mate, hand) => {
       const t = start(); this.threads.push(t);
       t.onmessage = (e) => this.hear(e.data, hand); t.onerror = (e) => { e.preventDefault?.(); this.lose(hand, 'a helper of the land ended'); };
-      t.postMessage({ type: 'record-init', world, shares, mate, hand }, mate === null ? [] : [mate as unknown as Transferable]);
+      t.postMessage({ type: 'record-init', world, shares, mate, hand, ...(most.helper === undefined ? {} : { most: most.helper }) }, mate === null ? [] : [mate as unknown as Transferable]);
     });
   }
   /** One is gone: the other goes on alone. */
@@ -66,13 +67,15 @@ export class RecordLand implements Source {
     const size = (s: Square): number => (s.layers === undefined ? SMALL : LARGE);
     if (!this.squares.delete(name)) this.bytes += size(S);
     this.squares.set(name, S);
-    for (const [n, s] of this.squares) { if (this.bytes <= BYTES) break; this.squares.delete(n); this.bytes -= size(s); }
+    for (const [n, s] of this.squares) { if (this.bytes <= this.most.bytes) break; this.squares.delete(n); this.bytes -= size(s); }
   }
   get(l: number, f: number, i: number, j: number): Square | null {
     const first = this.coarse.get(l, f, i, j); if (first !== null || l < this.from) return first;
     const name = nameOf(l, f, i, j), S = this.squares.get(name); if (S === undefined) return null;
     this.squares.delete(name); this.squares.set(name, S); return S;
   }
+  /** What its squares are, in bytes. */
+  get holds(): number { return this.bytes; }
   /** Whether a square made here can be handed out. */
   has(name: string): boolean { return this.squares.has(name); }
   /** The drawer says in every picture what it lacks, the first the most. (A square finer than level 8 is made from the one of level 8 it lies in.) */

@@ -61,12 +61,16 @@ export class DeadLand implements Source {
   private want: string[] = [];
   private last: string[] = [];
   private news = true;
+  private readonly most: number;
+  /** What it holds (bytes). */
+  get holds(): number { return (this.squares.size + this.held.size) * EACH; }
   /** The small sheet has been asked for. */
   private sheet = false;
   failed: string | null = null;
   readonly told = { came: 0, ms: 0, want: 0 };
   /** `many`: two threads, a third where there are eight cores and more. */
-  constructor(world: World, start: () => DeadThread, many = (globalThis.navigator?.hardwareConcurrency ?? 4) >= 8 ? 3 : 2) {
+  constructor(world: World, start: () => DeadThread, many = (globalThis.navigator?.hardwareConcurrency ?? 4) >= 8 ? 3 : 2, room = BYTES) {
+    this.most = Math.min(BYTES, room);
     for (let k = 0; k < many; k += 1) {
       const t = start(); this.threads.push(t); this.busy.push(new Set());
       t.onmessage = (e) => this.hear(e.data, k); t.onerror = (e) => { e.preventDefault?.(); this.lose(k); };
@@ -102,7 +106,7 @@ export class DeadLand implements Source {
       this.busy[to].add(name); this.threads[to]?.postMessage({ make: name });
     }
   }
-  private keep(name: string, S: Square): void { this.squares.set(name, S); for (const n of this.squares.keys()) { if (this.squares.size * EACH <= BYTES) break; this.squares.delete(n); } }
+  private keep(name: string, S: Square): void { this.squares.set(name, S); for (const n of this.squares.keys()) { if (this.squares.size * EACH <= this.most) break; this.squares.delete(n); } }
   get(l: number, f: number, i: number, j: number): Square | null { const name = nameOf(l, f, i, j), S = this.squares.get(name); if (S === undefined) return null; this.squares.delete(name); this.squares.set(name, S); return S; }
   has(name: string): boolean { return this.squares.has(name); }
   ask(names: readonly string[]): void {
