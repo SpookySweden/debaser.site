@@ -1,6 +1,13 @@
 # WORLDS 2: feedback, newest first
 World pasts and climate first go on as one lane, `claude/worlds-2`. What still counts of their two pages stands here; the old pages are closed.
 
+## 25 December, 20:13Z: asked for by land-without-water, for `past.ts` (after step 1 below, before 4)
+One stands at the foot of your walls now (`claude/land-without-water`, `films/dead-film-b.mp4`): they hold from space to the feet, and there one sees what they lack:
+- **A scarp** is three to six pieces, each a little beside the next and overlapping it, its height between a third and the whole along its way, its brow in lobes of many sizes, its wall at 25 degrees with slides at the foot; older craters pushed out of round by it. (Now one even wall from end to end: a dam.)
+- **A basin's steps** each have a height of their own, run out, sink into the next, are buried by a slide; spurs and gullies every 1 to 4 km; notches where a later hit took the brow. (Now four equal ones all round: a printed step.)
+- `lineAt` stays for ball and map; that lane no longer asks it lower down.
+The heights must stay a law of the place alone, and `dead-fast.ts` says your sums over again: tell that lane at the push, it runs its `guard.cjs`.
+
 ## 25 December, 19:33Z: your first sheet with both together (072c4fe11), the true test, and the clouds
 ### The true test: twenty worlds turned and lit from the other side, three strangers, no word told
 | | Right, of 60 | Right and sure of it | Without the kept ones: right and sure, of 45 | Sure and wrong |
