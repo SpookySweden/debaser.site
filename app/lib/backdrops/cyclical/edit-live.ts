@@ -433,7 +433,7 @@ const drawnAt = (galaxy: StarState, body: Vec, wide?: boolean): Vec =>
   wide !== true && 'kind' in body && !((body as Free).kind === PLANET && (body as Free).of !== undefined) ? seenPlace(galaxy, body, { x: 0, y: 0, z: 0 }) : freePlace(galaxy, body);
 
 /** How far off a visit to a world stands: 3.5 of its radii and a little, to fit the screen. */
-const worldStand = (galaxy: StarState, r: number): number => ((r * 3.5 + 0.3) * galaxy.camera.focal) / Math.max(8, Math.min(galaxy.w, galaxy.h) / 2);
+const worldStand = (galaxy: StarState, r: number): number => ((r * 3.5 + 0.3) * worldShare(galaxy) * galaxy.camera.focal) / Math.max(8, Math.min(galaxy.w, galaxy.h) / 2);
 
 /**
  * BODY EDITOR B6: a loose sun or hole is drawn at its true size, under a cell from where a visit stands (on its rails it has its

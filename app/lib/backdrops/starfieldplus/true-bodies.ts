@@ -28,20 +28,23 @@ const THROWN = 0.3;
  * The sunlight a world too small to see throws at the eye, in Suns at the earth's distance: weaker the farther it is from its sun, stronger the nearer one is to it, and none from its night side.
  * `seen` its radius over how far off it is, `au` how far from its sun, `sun` that sun's light, `toward` the cosine between the way to its sun and the way to the eye, from it (1: its whole day is seen).
  */
-export function lightOff(seen: number, au: number, sun: number, toward: number): number {
+export const lightOff = (seen: number, au: number, sun: number, toward: number): number => (THROWN * daySeen(toward) * seen * seen * sun) / Math.max(1e-6, au * au);
+/** How much of its day is seen of it, by its light: 1 from its sun's side, 0 from its night's. */
+export function daySeen(toward: number): number {
   const turned = Math.acos(Math.max(-1, Math.min(1, toward)));
-  const day = (Math.sin(turned) + (Math.PI - turned) * Math.cos(turned)) / Math.PI;
-  return (THROWN * day * seen * seen * sun) / Math.max(1e-6, au * au);
+  return Math.max(0, (Math.sin(turned) + (Math.PI - turned) * Math.cos(turned)) / Math.PI);
 }
+/** A thin crescent has its sun close beside it, whose glare drowns its rays: under so much of its day they go. */
+const CRESCENT = 0.1;
 /**
  * How far its rays go (cells of a picture 600 wide): by the logarithm of its light, as the suns' do (`one-light.ts`), so by as much with every roll. The eye is open to the light there is: under a faint
  * `sun` (Suns) it sees a fainter world, though not as well as under a bright one (`opens`).
  */
-const RAYS = { ten: 1.5, from: 13.2, most: 11, opens: 0.7 };
-export const worldRays = (light: number, sun: number, w: number): number =>
-  light <= 0 || sun <= 0 ? 0 : Math.max(0, Math.min(RAYS.most, RAYS.ten * (Math.log10(light) - RAYS.opens * Math.log10(sun) + RAYS.from))) * (w / 600);
+const RAYS = { ten: 1.5, from: 12.7, most: 11, opens: 0.7 };
+export const worldRays = (light: number, sun: number, toward: number, w: number): number =>
+  light <= 0 || sun <= 0 ? 0 : Math.min(1, daySeen(toward) / CRESCENT) * Math.max(0, Math.min(RAYS.most, RAYS.ten * (Math.log10(light) - RAYS.opens * Math.log10(sun) + RAYS.from))) * (w / 600);
 /** How much of its rays a world drawn `disc` cells across its radius still has: its own disc takes over from them. */
 export const raysLeft = (disc: number): number => {
-  const t = Math.max(0, Math.min(1, (disc - 2) / 6));
+  const t = Math.max(0, Math.min(1, (disc - 6) / 7));
   return 1 - t * t * (3 - 2 * t);
 };

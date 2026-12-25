@@ -141,7 +141,7 @@ function layAll(on: TrailOn, n: number, round: number): void {
     if (many > 8 && d > 0 && NO[d] - NO[d - 1] < many) [next, many] = [d - 1, NO[d] - NO[d - 1]];
     if (next < 0 || many <= 0) continue;
     // How far apart the dots are here, and from it whether this one's level shows.
-    const step = Z[next] > NEAR_PLANE ? Math.hypot(X[next] - X[d], Y[next] - Y[d]) / many : Infinity;
+    const step = Z[next] > NEAR_PLANE ? Math.sqrt((X[next] - X[d]) ** 2 + (Y[next] - Y[d]) ** 2) / many : Infinity;
     const gap = GAP.head + (GAP.tail - GAP.head) * B[d];
     const shown = clamp01((step * levelOf(NO[d]) - gap) / (0.3 * gap));
     if (shown > 0) lay(on, d, on.light * shown * trailLight(B[d], on.picked));
@@ -167,6 +167,8 @@ const PLACE: Vec = { x: 0, y: 0, z: 0 };
 const FINEST = 2 ** 26;
 /** Its first pieces, each looked at whether it is in view. */
 const PIECES = 32;
+/** A piece of so many is laid as it is. */
+const LEAF = 8;
 
 /**
  * The trail of a body on its rail round (cx, cy, cz), which is `cells` across its radius on the screen. `m` its mean anomaly now; `wide` how much wider than today it is drawn: that
@@ -191,7 +193,9 @@ export function railTrail(on: TrailOn, orbit: Orbit, m: number, cx: number, cy: 
     const by = was * (sunR > 0 && out < near2 ? sunRamp(out, sunR, wide) : wide);
     const x = a * (cos - e) * by;
     const y = b * Math.sin(E) * by;
-    [PLACE.x, PLACE.y, PLACE.z] = [cx + orbit.px * x + orbit.qx * y, cy + orbit.py * x + orbit.qy * y, cz + orbit.pz * x + orbit.qz * y];
+    PLACE.x = cx + orbit.px * x + orbit.qx * y;
+    PLACE.y = cy + orbit.py * x + orbit.qy * y;
+    PLACE.z = cz + orbit.pz * x + orbit.qz * y;
     return PLACE;
   };
   // How far off the middle a line of sight at a corner goes, for whether a ball is in view.
@@ -201,7 +205,7 @@ export function railTrail(on: TrailOn, orbit: Orbit, m: number, cx: number, cy: 
   const dot = (no: number): void => {
     if (n >= MOST) return;
     const E = (no / round) * TURN;
-    const { x, y, z } = place(E);
+    const at = place(E), x = at.x, y = at.y, z = at.z;
     put(on, n, x, y, z);
     NO[n] = no;
     if (Z[n] > NEAR_PLANE && X[n] >= 0 && X[n] < w && Y[n] >= 0 && Y[n] < h) {
@@ -210,26 +214,31 @@ export function railTrail(on: TrailOn, orbit: Orbit, m: number, cx: number, cy: 
     }
     n += 1;
   };
-  /** The dots from `from` up to `from + many`, if any of that piece can be in view: it lies in the ball round its middle through its farther end. */
-  const piece = (from: number, many: number): void => {
-    const { x, y, z } = place(((from + many / 2) / round) * TURN);
-    const p = place((from / round) * TURN), r1 = Math.hypot(p.x - x, p.y - y, p.z - z);
-    const q = place(((from + many) / round) * TURN), r = 1.1 * Math.max(r1, Math.hypot(q.x - x, q.y - y, q.z - z));
-    const [dx, dy, dz] = [x - camera.x, y - camera.y, z - camera.z];
+  /** The dots from `from` up to `from + many`, if any of that piece can be in view: it lies in the ball round its middle through its farther end. Its ends are told (a, b), its middle goes on to its halves. */
+  const piece = (from: number, many: number, ax: number, ay: number, az: number, qx: number, qy: number, qz: number): void => {
+    const mid = place(((from + many / 2) / round) * TURN), x = mid.x, y = mid.y, z = mid.z;
+    const r = 1.1 * Math.sqrt(Math.max((ax - x) ** 2 + (ay - y) ** 2 + (az - z) ** 2, (qx - x) ** 2 + (qy - y) ** 2 + (qz - z) ** 2));
+    const dx = x - camera.x, dy = y - camera.y, dz = z - camera.z;
     const depth = dx * camera.fx + dy * camera.fy + dz * camera.fz;
     if (depth + r < NEAR_PLANE || depth - r > on.farthest) return;
     if (Math.abs(dx * camera.rx + dy * camera.ry + dz * camera.rz) - depth * tx > r * sx || Math.abs(dx * camera.ux + dy * camera.uy + dz * camera.uz) - depth * ty > r * sy) return;
-    // (Near its near end two dots may stand far apart, at its far end in one cell: a piece all of whose dots are closer than half a dot apart is laid in fewer.)
-    if (many <= 8 || (depth - r > 0 && (r / (depth - r)) * camera.focal < GAP.head)) {
-      if (many <= 8) for (let k = 0; k < many; k += 1) dot(from + k);
-      else dot(from);
+    // (At its far end all the dots of a piece may be nearer each other than two that show: there one stands for them.)
+    if (depth - r > 0 && r * camera.focal < GAP.head * (depth - r)) return dot(from);
+    if (many <= LEAF) {
+      for (let k = 0; k < many; k += 1) dot(from + k);
       return;
     }
-    piece(from, many / 2);
-    piece(from + many / 2, many / 2);
+    piece(from, many / 2, ax, ay, az, x, y, z);
+    piece(from + many / 2, many / 2, x, y, z, qx, qy, qz);
   };
   const each = round / PIECES;
-  for (let k = 0; k < PIECES; k += 1) piece(k * each, each);
+  const start = place(0);
+  let [lx, ly, lz] = [start.x, start.y, start.z];
+  for (let k = 0; k < PIECES; k += 1) {
+    const end = place(((k + 1) / PIECES) * TURN), ex = end.x, ey = end.y, ez = end.z;
+    piece(k * each, each, lx, ly, lz, ex, ey, ez);
+    [lx, ly, lz] = [ex, ey, ez];
+  }
   layAll(on, n, round);
 }
 

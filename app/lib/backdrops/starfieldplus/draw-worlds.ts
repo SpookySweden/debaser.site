@@ -90,7 +90,7 @@ export function drawWorlds({
   const glowing = deepOf(sunCol);
   const flashed = itsSun === null ? 0 : blastOn(state, k);
   // (TRUE WORLDS: its sun's light, in Suns, as `one-light.ts` has it: what a small world is seen by.)
-  const shines = share === 1 || k !== visiting ? 0 : lightOfSun((system.radius / state.span) * (itsSun?.size ?? 1), kelvinOf(heatSeen(state, k, system.heat))) * (itsSun?.light ?? 1);
+  const shines = share === 1 || k !== visiting ? 0 : lightOfSun(system.radius * (itsSun?.size ?? 1), kelvinOf(heatSeen(state, k, system.heat))) * (itsSun?.light ?? 1);
   for (let p = 0; p < planets; p += 1) {
     const planet = system.planets[p];
     // FATED CRASHES (CYCLICAL OMEGA's F4): a world fallen into its sun is not drawn (nor picked: picks are what is drawn).
@@ -164,8 +164,8 @@ export function drawWorlds({
     // (TRUE WORLDS: in place of that cross the sunlight it throws at the eye: longer the nearer one is, shorter the farther its sun is, none from its night side.)
     if (share !== 1 && k === visiting && near && !terra) {
       const [ex, ey, ez] = [camera.x - px, camera.y - py, camera.z - pz], off = Math.hypot(ex, ey, ez) || 1, left = raysLeft(rad) * Math.min(1, fade) * airy;
-      const light = lightOff(rad / focal, length * UNITS.auPerUnit, shines, (tx * ex + ty * ey + tz * ez) / (length * off));
-      const long = worldRays(light, shines, w) * left, ray = mix(trailInk(col), white, 0.4);
+      const toward = (tx * ex + ty * ey + tz * ez) / (length * off), light = lightOff(rad / focal, length * UNITS.auPerUnit, shines, toward);
+      const long = worldRays(light, shines, toward, w) * left, ray = mix(trailInk(col), white, 0.4);
       const gx = Math.floor(where.sx), gy = Math.floor(where.sy);
       if (long > 0.3) raysOf(long, (dx, dy, part) => { if (part > 0.04) farCell(farCells, pixels, w, h, gx + dx, gy + dy, mix(black, ray, part * left)); });
     }
