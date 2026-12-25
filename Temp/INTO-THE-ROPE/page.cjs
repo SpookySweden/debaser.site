@@ -2,7 +2,7 @@
 'use strict';
 const view = require('../THE-VIEW/load.cjs'), fs = require('node:fs'), v8 = require('node:v8'), path = require('node:path'), crypto = require('node:crypto');
 const opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; }, APP = path.join(__dirname, '../../app/lib/backdrops/cyclical'), KEPT = path.join(__dirname, '../WEB-DEPTH/kept');
-const FILES = ['web-ripples.ts', 'block-fields.ts', 'web-hull.ts', 'web-cloth.ts', 'web-moment.ts', 'web-hairs.ts', 'web-zoom.ts', 'web-zoom-law.ts', 'web-zoom-kernel.ts', 'under-bend.ts', 'under-cloth.ts', 'under-strands.ts', 'under-hairs.ts'];
+const FILES = ['web-ripples.ts', 'block-fields.ts', 'web-hull.ts', 'web-cloth.ts', 'web-moment.ts', 'web-hairs.ts', 'web-zoom.ts', 'web-zoom-law.ts', 'web-zoom-kernel.ts', 'under-bend.ts', 'under-cloth.ts', 'under-strands.ts', 'under-hairs.ts', 'toward-pull.ts', 'toward-halo.ts', 'toward-haze.ts', 'toward-draw.ts', 'toward-make.ts', 'web-throw.ts', 'web-weave.ts', 'web-leaves.ts', 'web-weave-kernel.ts'].filter((f) => fs.existsSync(path.join(APP, f)));
 /** `n`, `minute`: the moment it begins at; `cycle`: minutes to an hour; `planted`: a fault, (file, source) => source; `slow`: how many times slower the helper is than this machine; `on`: the switch. */
 async function page({ n = 480, minute = 27, cycle = 60, w = 600, h = 323, planted = null, slow = 1, seed = 7, still = false, detail = 'high', on = true, skip = 1 } = {}) {
   const e = view.engine(planted), lib = (f) => e.lib(`cyclical/${f}`), T = lib('web-thread.ts'), D = lib('web-door.ts'), words = lib('under-words.ts');
