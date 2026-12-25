@@ -58,7 +58,8 @@ export function makeNode(g: number, f: number, i: number, j: number, parent: Nod
   const F = FACES[f], along = F[3] * mid[0] + F[4] * mid[1] + F[5] * mid[2], ea: Three = [F[3] - mid[0] * along, F[4] - mid[1] * along, F[5] - mid[2] * along], len = Math.sqrt(dot(ea, ea)), P: Three = [0, 0, 0];
   ea[0] /= len; ea[1] /= len; ea[2] /= len;
   const eb: Three = [mid[1] * ea[2] - mid[2] * ea[1], mid[2] * ea[0] - mid[0] * ea[2], mid[0] * ea[1] - mid[1] * ea[0]]; let hx = 0, hy = 0;
-  for (let k = 0; k < 4; k += 1) { facePoint(f, -1 + (2 * (i + (k & 1))) / n, -1 + (2 * (j + (k >> 1))) / n, P); P[0] -= mid[0]; P[1] -= mid[1]; P[2] -= mid[2]; hx = Math.max(hx, Math.abs(dot(P, ea)) * RADIUS); hy = Math.max(hy, Math.abs(dot(P, eb)) * RADIUS); }
+  // (THE BOX HOLDS ALL OF THE PIECE: on a ball the middle of an edge bulges out past its corners, for a whole face by 800 km, and what lay out there was neither drawn nor asked for. So of the coarse ones points all along the edges too.)
+  const at = g < 5 ? 8 : 1; for (let k = 0; k < (at + 1) ** 2; k += 1) { const p = k % (at + 1), q = (k - p) / (at + 1); if (p > 0 && p < at && q > 0 && q < at) continue; facePoint(f, -1 + (2 * (i + p / at)) / n, -1 + (2 * (j + q / at)) / n, P); P[0] -= mid[0]; P[1] -= mid[1]; P[2] -= mid[2]; hx = Math.max(hx, Math.abs(dot(P, ea)) * RADIUS); hy = Math.max(hy, Math.abs(dot(P, eb)) * RADIUS); }
   return { g, f, i, j, name: nameOf(g, f, i, j), ea, eb, hx: hx * 1.004, hy: hy * 1.004, square: nameOf(l, f, si, sj), l, si, sj, parent, kids: null, mid, wide: (2 / n) * RADIUS, low: parent?.low ?? -11000, high: parent?.high ?? 9000, slot: -1, risen: 0, seen: -1, off: [1e9, 1e9], skin: null, over: null, overName: '', ask: '', shown: -9, due: 0 };
 }
 /** (Places go past 2^31 at no level here: 2^23 along a side.) */
