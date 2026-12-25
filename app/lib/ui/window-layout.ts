@@ -24,7 +24,8 @@
  *            grows one side and shrinks the other, so the group stays flush with no gap and no overlap,
  *            and it stops at the first window's minimum.
  *   MAXIMISE fills the area under the top bar; the second press puts it back - into its group, if it is
- *            still flush with it.
+ *            still flush with it. Filled, it has no edges to size it by; pulled by its title line, it takes its old
+ *            size under the pointer. The old size is never lost to anything but the reader moving or sizing it.
  *   REMEMBER one layout per screen shape (`bucketFor`), handed to the saver at most once a second, after a
  *            drag or resize finishes rather than on every pixel.
  *
@@ -141,6 +142,8 @@ export const SHAKE_WINDOW = 700;
 export const PHONE_BELOW = 640;
 /** The least time between two saves. */
 export const SAVE_EVERY = 1000;
+/** How far a filled window's title line is pulled before it gives up the fill: past the tremble of a double press. */
+export const PULL_FREE = 16;
 
 /** Width ÷ height: below 1.45 is tall/square (4:3, 5:4), up to 1.95 is standard (16:10, 16:9), above is wide. */
 export function bucketFor(width: number, height: number): ScreenBucket {
@@ -482,6 +485,20 @@ export function fitWindows(
   return out;
 }
 
+/**
+ * The old box of a filled window, ready to go back to. As it was, wherever a hand could have left it (it may hang off the foot
+ * of the screen, its title line still on it). `was` is the screen it was filled on: on a smaller one it is brought wholly on
+ * screen, shortened or narrowed only if it really does not fit.
+ */
+export function boxToReturnTo(rect: WindowRect, viewport: WindowSize, top: number, was: WindowSize | undefined): WindowRect {
+  const w = Math.min(rect.w, viewport.w);
+  const h = Math.min(rect.h, Math.max(TITLE_BAR, viewport.h - top));
+  const smaller = was !== undefined && (viewport.w < was.w || viewport.h < was.h);
+  const x = Math.max(0, Math.min(viewport.w - w, rect.x));
+  const y = Math.max(top, Math.min(viewport.h - (smaller ? h : TITLE_BAR), rect.y));
+  return { x, y, w, h };
+}
+
 /** Where a window goes when nobody has put it anywhere: the corner it always used. */
 export function defaultRect(spec: WindowSpec, viewport: WindowSize, top: number): WindowRect {
   const w = Math.min(spec.size.w, viewport.w - 24);
@@ -512,6 +529,13 @@ export function defaultRect(spec: WindowSpec, viewport: WindowSize, top: number)
 const specs: Record<string, WindowSpec> = {};
 let saved: SavedLayouts = {};
 let order: string[] = [];
+/**
+ * The windows folded away just now (`setWindowAway`): still open, but out of sight - no part of a group's drag or resize,
+ * nothing to snap to, no box set on them from outside, and saved as shut, so that none pops up by itself after a reload.
+ */
+const away = new Set<string>();
+/** The screen each filled window was filled on (`boxToReturnTo`). */
+const filledOn = new Map<string, WindowSize>();
 /** The current screen shape's pop-up memory (`PopoutMemory`), oldest first. */
 let popouts: Record<string, PopoutMemory> = {};
 let saver:((layouts: SavedLayouts) => void) | null = null;
@@ -564,8 +588,8 @@ function write(next: Record<string, SavedWindow>, patch: Partial<Omit<LayoutStat
   order = [...order.filter((id) => id in next), ...Object.keys(next).filter((id) => !order.includes(id))];
 
   const openPerGroup = new Map<string, number>();
-  for (const w of Object.values(next)) {
-    if (w.open && w.group !== null) openPerGroup.set(w.group, (openPerGroup.get(w.group) ?? 0) + 1);
+  for (const [id, w] of Object.entries(next)) {
+    if (w.open && w.group !== null && !away.has(id)) openPerGroup.set(w.group, (openPerGroup.get(w.group) ?? 0) + 1);
   }
 
   const windows: Record<string, LiveWindow> = {};
@@ -573,7 +597,7 @@ function write(next: Record<string, SavedWindow>, patch: Partial<Omit<LayoutStat
     const w = next[id];
     const prev = state.windows[id];
     const z = order.indexOf(id);
-    const grouped = w.open && w.group !== null && (openPerGroup.get(w.group) ?? 0) >= 2;
+    const grouped = w.open && !away.has(id) && w.group !== null && (openPerGroup.get(w.group) ?? 0) >= 2;
     const flash = (prev?.flash ?? 0) + (flashed === id ? 1 : 0);
     const unchanged =
       prev !== undefined &&
@@ -601,7 +625,9 @@ function plain(): Record<string, SavedWindow> {
 
 /** The current bucket, as it would be saved. */
 function snapshotBucket(): SavedBucket {
-  const bucket: SavedBucket = { screen: { ...state.viewport }, windows: plain(), order: [...order] };
+  const windows = plain();
+  for (const id of away) if (windows[id] !== undefined) windows[id] = { ...windows[id], open: false };
+  const bucket: SavedBucket = { screen: { ...state.viewport }, windows, order: [...order] };
   if (Object.keys(popouts).length > 0) bucket.popouts = { ...popouts };
   return bucket;
 }
@@ -682,7 +708,7 @@ function members(id: string, windows = state.windows): string[] {
   const group = windows[id]?.group ?? null;
   if (group === null) return [id];
   // The grabbed window first: a drag treats `ids[0]` as the one in the hand.
-  return [id, ...Object.keys(windows).filter((other) => other !== id && windows[other].open && windows[other].group === group)];
+  return [id, ...Object.keys(windows).filter((other) => other !== id && windows[other].open && !away.has(other) && windows[other].group === group)];
 }
 
 /** Rejoins a window to its saved group only if it still sits flush against an open member of it. */
@@ -726,10 +752,24 @@ export function windowOpened(id: string): void {
 /** A window closed. The rest of its group stays put; it keeps its group id so it can rejoin. */
 export function windowClosed(id: string): void {
   mounted.delete(id);
+  away.delete(id);
   const known = state.windows[id];
   if (known === undefined || !known.open) return;
 
   write({ ...plain(), [id]: { ...plain()[id], open: false } });
+  scheduleSave();
+}
+
+/** A window folded away, or brought back. Back again, it rejoins its group only if it still sits flush against it. */
+export function setWindowAway(id: string, on: boolean): void {
+  if (away.has(id) === on) return;
+  if (on) away.add(id);
+  else away.delete(id);
+  if (state.windows[id] === undefined) return;
+
+  const next = plain();
+  if (!on) next[id] = { ...next[id], group: settleGroup(id, next) };
+  write(next);
   scheduleSave();
 }
 
@@ -751,7 +791,7 @@ export function detachWindow(id: string, flash = true): void {
   const oldGroup = known.group;
   next[id] = { ...next[id], group: null };
 
-  const rest = Object.keys(next).filter((other) => next[other].open && next[other].group === oldGroup);
+  const rest = Object.keys(next).filter((other) => next[other].open && !away.has(other) && next[other].group === oldGroup);
   const pieces = connectedPieces(rest.map((other) => ({ id: other, rect: next[other].rect })));
   pieces.forEach((piece, index) => {
     const group = piece.length < 2 ? null : index === 0 ? oldGroup : newGroupId();
@@ -774,6 +814,8 @@ type Drag = {
   moved: boolean;
   /** How far down a window kept above the bar may reach (`WindowSpec.aboveBar`), or null when nobody said. */
   floor: number | null;
+  /** The window in the hand fills the page: it stands until pulled `PULL_FREE`, then takes its old size (`pullFree`). */
+  filled?: boolean;
 };
 let drag: Drag | null = null;
 
@@ -805,15 +847,42 @@ export function beginMove(id: string, x: number, y: number, floor: number | null
   // Nothing moves until the saved layout has arrived, or the arrival would throw the move away.
   if (state.windows[id] === undefined || !state.ready) return;
   bringToFront(id);
-  // A maximised window stays put: it fills the screen, and its way back is the second double-click.
-  if (state.windows[id].restore !== null) return;
+  // A filled window is picked up alone, and only comes away once it is really pulled: a click or a double press leaves it.
+  if (state.windows[id].restore !== null) {
+    drag = { ...startDragOf([id], x, y, null), floor, filled: true };
+    return;
+  }
   drag = startDragOf(members(id), x, y, floor);
   drag.shake.feed(x, performance.now());
+}
+
+/**
+ * A filled window pulled by its title line: its old size, out of any group, with the pointer as far along the title line as
+ * it was along the wide one. The drag then carries on with it as with any window.
+ */
+function pullFree(id: string, from: Drag): Drag {
+  const full = state.windows[id].rect;
+  const old = boxToReturnTo(state.windows[id].restore!.rect, state.viewport, state.top, filledOn.get(id));
+  const along = Math.max(0, Math.min(1, (from.pointerX - full.x) / Math.max(1, full.w)));
+  const next = plain();
+  next[id] = { ...next[id], rect: { ...old, x: Math.round(from.pointerX - old.w * along), y: full.y }, group: null, restore: null };
+  write(next);
+  return { ...startDragOf([id], from.pointerX, from.pointerY, from.floor), moved: true };
 }
 
 export function moveTo(x: number, y: number, time = performance.now()): void {
   if (drag === null) return;
   const lead = drag.ids[0];
+
+  if (drag.filled) {
+    // Already brought back by something else (the key, from the keyboard): the press has nothing left to pull.
+    if (state.windows[lead].restore === null) {
+      drag = null;
+      return;
+    }
+    if (Math.hypot(x - drag.pointerX, y - drag.pointerY) < PULL_FREE) return;
+    drag = pullFree(lead, drag);
+  }
 
   // Shaken loose: the grabbed window carries on alone, from where it is now.
   if (drag.ids.length > 1 && drag.shake.feed(x, time)) {
@@ -824,7 +893,7 @@ export function moveTo(x: number, y: number, time = performance.now()): void {
 
   const moving = drag.ids.map((id) => drag!.starts[id]);
   const others = Object.keys(state.windows)
-    .filter((id) => !drag!.ids.includes(id) && state.windows[id].open)
+    .filter((id) => !drag!.ids.includes(id) && state.windows[id].open && !away.has(id))
     .map((id) => state.windows[id].rect);
   const snapped = snapOffset(moving, others, x - drag.pointerX, y - drag.pointerY);
   const floors = drag.ids.map((id) => floorFor(id, drag!.floor));
@@ -853,7 +922,7 @@ export function endMove(): void {
   const next = plain();
   const touching = new Set<string>();
   for (const other of Object.keys(next)) {
-    if (ids.includes(other) || !next[other].open) continue;
+    if (ids.includes(other) || !next[other].open || away.has(other)) continue;
     if (ids.some((id) => areFlush(next[id].rect, next[other].rect))) touching.add(other);
   }
 
@@ -888,6 +957,8 @@ let resize: Resize | null = null;
 export function beginResize(id: string, edges: ResizeEdges, x: number, y: number, floor: number | null = null): void {
   if (state.windows[id] === undefined || !state.ready) return;
   bringToFront(id);
+  // A filled window has no size of its own to change: sizing it would throw the old one away (a slip at the screen's edge).
+  if (state.windows[id].restore !== null) return;
   const starts: Record<string, WindowRect> = {};
   for (const other of Object.keys(state.windows)) starts[other] = startRect(other, floor);
   resize = { id, edges, starts, pointerX: x, pointerY: y, floor };
@@ -900,7 +971,7 @@ export function resizeTo(x: number, y: number): void {
 
   // The windows a shared edge can move: open members of the same group (and the grabbed one).
   const pool = Object.keys(state.windows).filter(
-    (other) => other === id || (group !== null && state.windows[other].open && state.windows[other].group === group),
+    (other) => other === id || (group !== null && state.windows[other].open && !away.has(other) && state.windows[other].group === group),
   );
   let rects: Record<string, WindowRect> = {};
   for (const other of pool) rects[other] = starts[other];
@@ -951,7 +1022,7 @@ export function windowMinSize(id: string): WindowSize | null {
  */
 export function setWindowRect(id: string, rect: WindowRect): void {
   const known = state.windows[id];
-  if (known === undefined || !state.ready) return;
+  if (known === undefined || !state.ready || away.has(id)) return;
   const min = specs[id]?.min ?? { w: 160, h: 120 };
   const w = Math.round(Math.min(state.viewport.w, Math.max(min.w, rect.w)));
   const h = Math.round(Math.min(state.viewport.h - state.top, Math.max(min.h, rect.h)));
@@ -973,6 +1044,7 @@ export function toggleMaximise(id: string): void {
 
   const next = plain();
   if (known.restore === null) {
+    filledOn.set(id, { ...state.viewport });
     next[id] = {
       ...next[id],
       restore: { rect: known.rect, group: known.group },
@@ -981,7 +1053,8 @@ export function toggleMaximise(id: string): void {
     };
     order = [...order.filter((other) => other !== id), id];
   } else {
-    next[id] = { ...next[id], rect: known.restore.rect, group: known.restore.group, restore: null };
+    const rect = boxToReturnTo(known.restore.rect, state.viewport, state.top, filledOn.get(id));
+    next[id] = { ...next[id], rect, group: known.restore.group, restore: null };
     next[id] = { ...next[id], group: settleGroup(id, next) };
   }
 
@@ -992,14 +1065,34 @@ export function toggleMaximise(id: string): void {
 /* --- the screen ---------------------------------------------------------------------------------- */
 
 /** Opens one bucket's saved layout over whatever is open now; windows not in it fall back to their corners. */
-function loadBucket(bucket: ScreenBucket, viewport: WindowSize, top: number, keepOpen: Record<string, boolean>) {
+function loadBucket(
+  bucket: ScreenBucket,
+  viewport: WindowSize,
+  top: number,
+  keepOpen: Record<string, boolean>,
+  filled: Record<string, NonNullable<SavedWindow['restore']>> = {},
+) {
   const layout = saved[bucket];
   const next: Record<string, SavedWindow> = {};
   popouts = { ...(layout?.popouts ?? {}) };
+  const savedOn = layout !== undefined && layout.screen.w > 0 ? layout.screen : undefined;
 
   if (layout !== undefined) {
-    for (const [id, w] of Object.entries(layout.windows)) next[id] = { ...w, open: keepOpen[id] ?? false };
+    for (const [id, w] of Object.entries(layout.windows)) {
+      next[id] = { ...w, open: keepOpen[id] ?? false };
+      if (w.restore !== null && savedOn !== undefined) filledOn.set(id, { ...savedOn });
+    }
     order = [...layout.order];
+  }
+  // A window filling the page goes on filling it on the new shape. Its way back is the box this shape has for it, or, where
+  // this shape has never had it, the one it was filled from.
+  for (const [id, was] of Object.entries(filled)) {
+    const here = next[id];
+    if (here === undefined) next[id] = { rect: was.rect, group: null, open: true, restore: was };
+    else if (here.restore === null) {
+      next[id] = { ...here, group: null, restore: { rect: here.rect, group: here.group } };
+      if (savedOn !== undefined) filledOn.set(id, { ...savedOn });
+    }
   }
   for (const [id, open] of Object.entries(keepOpen)) {
     if (next[id] === undefined && specs[id] !== undefined) {
@@ -1025,8 +1118,13 @@ export function setViewport(viewport: WindowSize, top: number): void {
   if (!sameShape) {
     if (state.ready) saved = currentLayouts();
     const open: Record<string, boolean> = {};
-    for (const [id, w] of Object.entries(state.windows)) if (w.open) open[id] = true;
-    const next = state.ready ? loadBucket(bucket, viewport, top, open) : fitWindows(plain(), specs, viewport, top);
+    const filled: Record<string, NonNullable<SavedWindow['restore']>> = {};
+    for (const [id, w] of Object.entries(state.windows)) {
+      if (!w.open) continue;
+      open[id] = true;
+      if (w.restore !== null) filled[id] = w.restore;
+    }
+    const next = state.ready ? loadBucket(bucket, viewport, top, open, filled) : fitWindows(plain(), specs, viewport, top);
     write(next, { bucket, viewport, top });
     return;
   }
@@ -1095,6 +1193,8 @@ export function resetLayoutStore(): void {
   saved = {};
   order = [];
   popouts = {};
+  filledOn.clear();
+  away.clear();
   mounted.clear();
   state = { ...state, ready: false, windows: {} };
   for (const listener of listeners) listener();

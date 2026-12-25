@@ -12,9 +12,25 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/calm-meadow` | **in**, switched on (48f9ebef1) |
 | `claude/country` | joined and drawn on `claude/the-line-waiting` (61c7f5189): 3 km, 700 m, coast and 17 m better, **15 km and 160 m worse**. Waits, as all looks do, till the line is under 16 ms |
 | the keeper's cures (ORDER.md, row 0) | **in**, waiting to be timed |
+| `claude/record-alive` | **in** (0c2f56604) |
+| P1, the first parcel for `main` | **ready** on `claude/the-line-p1` |
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
 | `claude/things-anywhere` | joined and proved on `claude/the-line-waiting` (82b22349f), ten views the same. Waits for the line to open |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 8. Joined the record made as one flies (0c2f56604, READY), and the two mends for the ball (world-afar's f7c959501)
+**Kept:** nine views, 0 cells differ. **Better:** the ball's rim: a grey land that isn't there is gone from the sea on the left, and on the right one sees the land in place of a band of sea (1.2 cells in 100, all of them in the outermost ring; `boards/8-record-alive/rim.png`: before, after, where). **Worse:** nothing.
+- **The record** joined without a clash. The page's helpers can make levels 2 to 7 themselves from two files of 1.0 MB (`public/land/shares.bin`, `paper.bin`), so the 52 MB of packed squares needn't go to `main` (P3). Nothing on the page asks for it yet: those lines are `fly-the-land`'s (`docs/lanes/record-alive/for-fly-the-land.patch`). Its report says what it still lacks: land comes slower than one falls, and a world without a file has a rougher ball that takes 5 to 15 s.
+- **The mends:** level 0 asks no parent for its ink; a whole face's skirt is bounded.
+- **To `claude/country`:** which part of 15 km and of 160 m got worse, with both pictures: `docs/lanes/country/FROM-THE-LINE.md`.
+- **P1 is cut and pushed:** `claude/the-line-p1`, `main` with c2fcecb64 and the calm told off. Ten views: 0 cells against what `main` draws. Its section stands in that branch's REPORT.md.
+
+**Checks:** types, lint, build, tokens, `npm run verify` green. `check-record-alive`: LOST, PAGE (0.025 ms a picture in the middle, 0.4 one in a thousand), OFF, FILE hold; SAME, ORDER, DIES, DEAD, NEW, WASTE run as this is pushed. `check-record-above` holds.
+
+### What the checks of 7 and 6 said since
+- `check-choose-land`: fifteen of sixteen hold. **TURNING is red by a hair:** one picture in twenty has 82 of its 193,800 cells late, where none is asked for. It comes with `STRETCH` 10, which FEEDBACK 14:24Z chose because helpers five times slower then still keep up; with 8 it is 0. I left it as ordered and the claim as strict as it was. (Its stand-in card had to learn to say that a program is done.)
+- `check-dig` PIT, HEAP: hold. `check-round-ground` GRAIN, SQUARE, FLOWERS, FACES, GROUND: hold. `check-lands-together-2`: holds.
+- `check-ground-shadows`, as far as it has run here: HILLS, SEAM 1/2 hold; **BEYOND red by a hair**, 5 of 6,000 places in the free air dark at one of three suns, 3 allowed. It came with the record's land. The rest, and `check-great-shadow` (switched on): owed.
 
 ## 7. The keeper's cures for the time, all in one push (ORDER.md, row 0)
 **Please time it**, all six views and the fall from 4 km. No look is meant to change here.

@@ -35,3 +35,18 @@ Ridden with both switches on and nothing planted, from the whole to 4,000 light-
 - **New: the end goes out like a lamp.** Between 550 and 450 light-years the rose cloud loses most of its light in a third of a second (roll 32), and after it comes the old sky with its round glows (grown 1, roll 35). Let it take four or five rolls, and what is left should be the band and the suns all round, not black.
 - **The road:** where the sun one goes to stands high over the disc (grown 1, old 0) the last ten rolls look into an empty, evenly grey sky. That is no fault of the clouds, but there one needs the galaxy in the picture: it is what tells one where one is.
 - **The order I would take:** 2 (disc to clouds), 3 (the heart), the end, 5 and the gable (one mend: no egg's edge), 4 (coal), 1 (the page), 6, 7. After the first four this ride can be shown.
+
+## 25 December, 15:54Z: third part, on b2d087ae0 with the suns' 08cce3c2e joined
+**Most of the list is done,** in three quarters of an hour: the dark clouds are torn and run into each other, the black gable is gone, the end keeps its light down to 670 light-years, and the grown galaxy has become a place of its own (grown 0, rolls 15 to 19 and 26 to 30: a black shore before a red light. Keep that).
+In motion the disc no longer turns into another one: the dark clouds come up in it while it is still whole.
+**Tried for you, take it:** `HEART_HIGH = [0.3, 0.1]` in `posts-haze.ts` (your `heart: [1, ...]` as it is). At the coast the heart is then half as broad, not burnt out, and the brown over the arms beside it is gone. On `claude/galaxy-judge-1225`.
+**Left, worst first:**
+1. **The page:** `SUNS.in` and `armsAsked` are still asked by nobody, and `sunsReady(look)` wants asking while one is still outside (the suns' report says where).
+2. **Young 0, sun 174, a quick hand (12 pictures a roll):** at rolls 15 and 16 the galaxy is a violet, blurred plate without a cloud on it; they come a roll later. With the aim's sun they are there in time. Not looked into; perhaps what is asked for too late, perhaps the road.
+3. **One step of a tenth of a second** is left between disc and clouds, where brown tips over to violet: the same colours on both sides of it.
+4. **The rose cloud of the fourth and fifth place** is two small torn pieces now; in the aim it is one great one that grows and closes round one. The new tearing takes too much off the lit ones: give them back their size, and leave a lit body between the tears.
+5. **Lit clouds near by** (young 0, roll 25) are round still, though torn at the rim.
+
+## 25 December, 16:04Z: one real fault, before anything else: out of a grown galaxy into black
+On the way out the whole picture fades to black within a second at some 50,000 light-years from the sun one came from, and stays black: as if one had left the galaxy, but no map comes. To see it: `node Temp/arms/film.cjs <folder> --age grown --rolls 23` on `claude/galaxy-judge-1225` (abfa3f2ad), from 16.4 s on. The same galaxy ridden by `judge.cjs` (34 rolls in, 34 out, 12 pictures each) comes out as it should, and so does the young film. So it hangs on how one rolled.
+**What is different, and my suspicion (read, not proved):** on the way in the wheel took up another sun than the one begun with (the distance to the first stands still at 2,000 to 3,000 light-years). `wayBack` in `posts.ts` then takes up the first one again and sets the zoom to what it had; if that is farther out than the galaxy's own end, the engine lets one leave. Look there first, with the switch off as well.
