@@ -8,14 +8,14 @@ import { BOX, MAPS, SIDE, STEP_OF, type Heart, type Inks, type Left } from './he
 import { FOLDS_SIDE, foldsBySlices } from './nebula/folds';
 import { HAZE } from './posts-haze-kernel';
 
-type Kernel = { readonly memory: WebAssembly.Memory; open(): number; window(many: number, cells: number): number; at(what: number): number; coarser(): void; march(W: number, H: number, from: number, every: number): void; mend(W: number, H: number, from: number, turned: number, gone: number): void; lay(w: number, h: number, W: number, H: number, by: number, share: number, ground: number, veil: number): void; work(): number };
+type Kernel = { readonly memory: WebAssembly.Memory; open(): number; window(many: number, cells: number): number; at(what: number): number; coarser(): void; march(W: number, H: number, from: number, every: number): void; mend(W: number, H: number, from: number, turned: number, gone: number): void; lay(w: number, h: number, W: number, H: number, by: number, share: number, ground: number, veil: number, opens: number): void; level(many: number): number; work(): number };
 /**
  * The switch (the checks), and the numbers one can turn, each from where the flat disc hands over (0) to where one is in the gas (1): how thick the dust; how rough the gas; how much of the old suns' light; how much the cold
  * gas shows of itself; what is too faint to count (`toe`: so that it is dark between the bright places); how far a cloud's young light and its births are drawn in when one stands beside them (`young`, `births`), and how blue it is. And how long a stretch
- * is: a share of the way so far (`grow`), or to the next of a few heights over the disc and under it (`thin`, and 1.8 and 4 times `rise`). `sure`: folds no stretch is short enough for are left out, the sooner the greater it is, or they would swim (from high over the disc, and in the gas; `low`: from so high the one, so low the other).
+ * is: a share of the way so far (`grow`), or to the next of a few heights over the disc and under it (`thin`, and 1.8 and 4 times `rise`). `sure`: folds no stretch is short enough for are left out, the sooner the greater it is, or they would swim (from high over the disc, and in the gas; `low`: from so high the one, so low the other). `until`: no line goes farther than this (the checks).
  */
 type Two = readonly [number, number];
-export const LOOK = { on: true, dust: [0.7, 1.55] as Two, lumps: [0.6, 1] as Two, old: [0.27, 0.12] as Two, cold: [0.3, 0.27] as Two, toe: [0, 0.24] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 1.6] as Two, grow: 0.4, thin: 0.005, rise: 0.011, sure: [24, 14] as Two, low: [0.1, 0.035] as Two };
+export const LOOK = { on: true, dust: [0.7, 1.55] as Two, lumps: [0.6, 1] as Two, old: [0.27, 0.12] as Two, cold: [0.3, 0.27] as Two, toe: [0, 0.45] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 1.6] as Two, grow: 0.4, thin: 0.005, rise: 0.011, sure: [24, 14] as Two, low: [0.1, 0.035] as Two, until: 9 };
 let kernel: Kernel | null | undefined;
 let opened: ArrayBuffer | null = null;
 let rooms = { many: 0, cells: 0 };
@@ -156,6 +156,8 @@ export function drawGrainsIn(pixels: Uint32Array, w: number, h: number, camera: 
 /** The most of them; none nearer than so much of the galaxy's radius; full so near; and all the gas of a line is before those so far off. */
 const GRAIN = { most: 4500, near: 0.012, far: 0.25, behind: 0.8 };
 
+/** How bright a picture leaves the eye as it is, how much of what is over or under that it makes up for (all: 1), and how far it closes and opens. */
+const EYE = { rests: 0.155, much: 0.68, least: 0.45, most: 2.2 };
 /** What the last march had: how many lines, how many dots one stands for, and (four numbers a line) its colour and how much gas is before it. */
 export const seenThrough = { W: 0, H: 0, by: 1, sky: null as Float32Array | null };
 /**
@@ -183,7 +185,7 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   // (How far down in the gas the eye itself is: 0 to 1.)
   const inIt = Math.max(0, Math.min(1, (LOOK.low[0] - Math.abs(camera.y / unit)) / (LOOK.low[0] - LOOK.low[1])));
   const at = ([far, close]: Two): number => far + (close - far) * near;
-  P.set([at(LOOK.dust), at(LOOK.lumps), by, LOOK.grow, at(LOOK.cold), LOOK.thin, LOOK.rise, at(LOOK.toe), at(LOOK.young), at(LOOK.births), at(LOOK.old), at(LOOK.blue), LOOK.sure[0] + (LOOK.sure[1] - LOOK.sure[0]) * inIt, inIt], 34);
+  P.set([at(LOOK.dust), at(LOOK.lumps), by, LOOK.grow, at(LOOK.cold), LOOK.thin, LOOK.rise, at(LOOK.toe), at(LOOK.young), at(LOOK.births), at(LOOK.old), at(LOOK.blue), LOOK.sure[0] + (LOOK.sure[1] - LOOK.sure[0]) * inIt, inIt, LOOK.until], 34);
   if (heart !== null && inside.heart !== heart.a) {
     const table = new Float32Array(buffer, k.at(1), 1024 * 4);
     for (let i = 0; i < 1024; i += 1) for (let c = 0; c < 3; c += 1) table[i * 4 + c] = heart.a[i * 3 + c];
@@ -193,9 +195,11 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   shifted(P, W, H, w, h, every);
   if (turns !== 3) k.march(W, H, turns === 0 ? 0 : turns - 1, turns === 0 ? 1 : 2);
   if (turns === 1 || turns === 2) k.mend(W, H, turns - 1, moves[0] / by, moves[1] / by);
+  // (The eye closes a little where all is bright, a cloud one stands beside, and opens where all is dark: so no roll is a flash.)
+  const opens = Math.max(EYE.least, Math.min(EYE.most, (EYE.rests / Math.max(0.01, k.level(W * H))) ** EYE.much)) ** near;
   const picture = new Uint32Array(buffer, k.at(6), w * h);
   picture.set(pixels.length === w * h ? pixels : pixels.subarray(0, w * h));
-  k.lay(w, h, W, H, every, share, ground >>> 0, veil);
+  k.lay(w, h, W, H, every, share, ground >>> 0, veil, opens);
   pixels.set(picture);
   Object.assign(seenThrough, { W, H, by: every, sky: new Float32Array(buffer, k.at(5), W * H * 4) });
   return true;

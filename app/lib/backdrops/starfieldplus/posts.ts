@@ -54,12 +54,12 @@ const slantTo = (away: number, y: number, side: number): number => Math.asin(Mat
  * What a visit remembers of its way down (`Visit.low`): the slant it had as it began (`own`; what a hand has turned since is added), and, when something else is followed from the same place, how far off the way that
  * place was (`slip`, at `at` and with so much of the way `share`), given back over the next three rolls: choosing never moves the camera.
  */
-export type Low = { own: number; slip: number; at: number; share: number };
+export type Low = { own: number; slip: number; at: number; share: number; /** How much of the way is the lower path's now. */ now?: number; /** What was followed before, all it had, and from how near (radii) it was let go for this one: the way out takes it up again there. */ was?: { readonly visit: Partial<Visit>; readonly away: number; readonly yaw: number; readonly pitch: number } };
 const GIVEN = Math.log(1.25 ** 3);
 const slipNow = (low: Low, away: number, share: number): number => (low.slip === 0 ? 0 : low.slip * (1 - ease(clamp01(Math.abs(Math.log(away / low.at)) / GIVEN))) * Math.min(1, share / Math.max(1e-6, low.share)));
 
 /** Whether the view of a visit does not turn by itself: anywhere the galaxy is seen from outside its suns' own systems. */
-export const standsStill = (state: StarState, visit: Visit): boolean => POSTS.on && state.features.omega && state.portrait !== null && visit.planet < 0 && state.outer.p > 0;
+export const standsStill = (state: StarState, visit: Visit): boolean => POSTS.on && state.features.omega && state.portrait !== null && visit.planet < 0 && (state.outer.p > 0 || visit.low !== undefined);
 /** Whether this galaxy has the way: a spiral, in OMEGA, seen from outside or among its arms. */
 export const hasWay = (state: StarState): boolean => POSTS.on && state.features.omega && !state.rushing && state.portrait !== null && (state.portrait.field as { readonly kind?: string } | undefined)?.kind === 'spiral';
 /** The slant a visit is drawn at: `own`, the road's, brought down to the way. `away`, `to`: how far off what is followed is, and where, in the galaxy's own numbers. */
@@ -73,6 +73,7 @@ export function wayDown(state: StarState, visit: Visit, own: number, away: numbe
     return own;
   }
   const low = (visit.low ??= { own, slip: 0, at: away / r, share });
+  low.now = share;
   return own + share * (slantTo(away / r, y / r, low.own > 0 ? 1 : -1) - low.own) + slipNow(low, away / r, share);
 }
 /**
@@ -91,6 +92,38 @@ export function wayKept(state: StarState, visit: Visit, was: { readonly pitch: n
   const drawn = was.pitch + share * (slantTo(away / r, y / r, was.low.own > 0 ? 1 : -1) - was.low.own);
   visit.pitch = was.pitch;
   visit.low = { own: was.low.own, slip: now - drawn, at: away / r, share };
+}
+/** What a visit has of what it follows, to be taken up again (`wayBack`). */
+const KEPT = ['system', 'spot', 'yaw', 'pitch', 'twist', 'off', 'trail', 'turned', 'low'] as const;
+export const followedNow = (visit: Visit): Partial<Visit> => Object.fromEntries(KEPT.map((k) => [k, visit[k]]));
+/** Something else has just been followed on the way: what was before is kept with it, and how far off the new one is (the galaxy's own numbers). */
+export function wayFrom(state: StarState, visit: Visit, before: Partial<Visit>, wasZoom: { shown: number; zoom: number }, away: number): void {
+  if (visit.low === undefined || state.portrait === null) return;
+  visit.low.was = { visit: { ...before, ...wasZoom }, away: away / state.portrait.radius, yaw: visit.yaw, pitch: visit.pitch };
+}
+/**
+ * THE WAY OUT IS THE WAY IN: rolled out past where one thing was let go for another, the one before is taken up again, from the same place, so the galaxy is left as it was come into. (Not when a hand has turned the
+ * view since: then it is left from there.) `away`: how far off what is followed is now. Gives how many times as far as then: the zoom is to be so much past what it had.
+ */
+export function wayBack(state: StarState, visit: Visit, away: number): number | null {
+  const was = visit.low?.was;
+  if (was === undefined || state.portrait === null || !(visit.zoom >= visit.shown) || visit.arrive < 1) return null;
+  const by = away / state.portrait.radius / was.away;
+  if (by < 1) return null;
+  if (Math.abs(visit.yaw - was.yaw) > 1e-6 || Math.abs(visit.pitch - was.pitch) > 1e-6) {
+    delete (visit.low as Low).was;
+    return null;
+  }
+  const [zoom, shown] = [visit.zoom, visit.shown];
+  for (const k of KEPT) if (was.visit[k] === undefined) delete visit[k];
+  Object.assign(visit, was.visit);
+  visit.shown = (was.visit.shown ?? shown) * by;
+  visit.zoom = (visit.shown * zoom) / shown;
+  // (The rolls out are the rolls in: a whole number of them from where the other was let go; what a sun nearer or farther than the place made of one is a hair.)
+  const from = was.visit.zoom ?? visit.zoom;
+  const rolls = Math.round(Math.log(visit.zoom / from) / Math.log(POST.step));
+  if (Math.abs(Math.log(visit.zoom / from) / Math.log(POST.step) - rolls) < 0.3) visit.zoom = from * POST.step ** rolls;
+  return by;
 }
 
 /**

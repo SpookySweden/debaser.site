@@ -31,7 +31,7 @@ export const MARKED = { rings: [5, 7], lane: 0.075, near: 7 } as const;
 /** Under this many cells a picture between two steps, the view stands still. */
 const STILL = 0.08;
 /** The bed's glide (seconds); it begins when no roll has come for so long (a slow hand goes on by itself) and the last is as good as over. */
-export const BED = { long: 0.5, after: 0.6, over: 0.02 };
+export const BED = { long: 0.5, after: 0.6, over: 0.02, down: 0.35 };
 /** So long (ms) a picture may work at the map while one waits for it. */
 const WORK_MS = 1;
 
@@ -103,17 +103,18 @@ export function postBefore(asked: Asked, env: EngineEnv): void {
   const { galaxy, kind, values } = asked;
   const post = postOf(galaxy);
   const { visit } = galaxy;
-  if (!onPost(asked) || visit === null || env.still === true || env.pointer?.down === true) {
+  if (!onPost(asked) || visit === null || env.pointer?.down === true) {
     post.glide = null;
     if (env.pointer?.down === true) post.rolled = false;
     return;
   }
   post.since += 1 / 60;
-  if (post.glide === null && post.rolled && post.since >= BED.after && Math.abs(Math.log(visit.zoom / visit.shown)) < BED.over) {
+  if (post.glide === null && post.rolled && (post.since >= BED.after || env.still === true) && Math.abs(Math.log(visit.zoom / visit.shown)) < BED.over) {
     const now = rollsOff(galaxy, kind);
     post.rolled = false;
     // (Only who was coming to it: nearer its middle than before the rolls, or past it.)
-    if (Math.abs(now) > POST.rolls || Math.abs(now) < 0.02 || (Math.abs(now) >= Math.abs(post.before) && now * post.before > 0) || Math.abs(post.before) < 0.05) return;
+    // (And nobody who has come down toward the gas already: that is the way, not the post.)
+    if (Math.abs(now) > POST.rolls || (visit.low?.now ?? 0) > BED.down || Math.abs(now) < 0.02 || (Math.abs(now) >= Math.abs(post.before) && now * post.before > 0) || Math.abs(post.before) < 0.05) return;
     const c = galaxyCameraOf(galaxy);
     const s = visit.spot ?? galaxy.systems[visit.system];
     const [x, y, z] = [c.x - s.x, c.y - s.y, c.z - s.z];
@@ -124,7 +125,7 @@ export function postBefore(asked: Asked, env: EngineEnv): void {
     const root = b * b - (s.x * s.x + s.y * s.y + s.z * s.z - r * r);
     if (root <= 0) return;
     const to = (visit.shown * (Math.sqrt(root) - b)) / away;
-    if (to > 0 && to < zoomMost(galaxy, visit, values)) post.glide = { from: visit.shown, to, t: 0 };
+    if (to > 0 && to < zoomMost(galaxy, visit, values)) post.glide = { from: visit.shown, to, t: env.still === true ? 1 : 0 }; // (Motion off, at once.)
   }
   const { glide } = post;
   if (glide === null) return;
@@ -151,8 +152,7 @@ export function postAfter(asked: Asked, env: EngineEnv): void {
   post.stands = stands ? post.stands + 1 / 60 : 0;
   if (!stands && post.suns === 0) post.sheet = null;
   if (env.still === true) {
-    // (Motion off it is there or it is not, and there is no picture between: the roll that stopped here is over.)
-    post.rolled = false;
+    // (Motion off it is there or it is not. Two steps go to a picture: in the second the bed has had its say.)
     const there = onPost(asked) && Math.abs(rollsOff(galaxy, kind)) <= POST.rolls + 0.05 && allIn(galaxy, kind, c);
     post.suns = post.more = there ? 1 : 0;
     post.sheet = null;

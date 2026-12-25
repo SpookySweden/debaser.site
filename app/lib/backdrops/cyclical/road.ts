@@ -3,7 +3,7 @@ import { bodyUnder } from '../starfieldplus/hands-picks';
 import { darkOf, HOLE_FAR } from '../starfieldplus/hole-far';
 import { gone } from '../starfieldplus/loose';
 import { endPitchOf, farEnd, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
-import { wayKept } from '../starfieldplus/posts';
+import { followedNow, wayBack, wayFrom, wayKept } from '../starfieldplus/posts';
 import { galaxyCameraOf, heartStep, keptAt, outOf, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Hole, type Projected, type Vec } from '../starfieldplus/universe';
 
@@ -209,6 +209,13 @@ function putOnCell(galaxy: StarState): void {
   else TURNS.set(galaxy, { x: axis.x / l, y: axis.y / l, z: axis.z / l, angle });
 }
 
+/** THE POSTS, before the galaxy's step: rolled out past where the road took up something else on the way down, what was followed before is taken up again. */
+export function roadBack(galaxy: StarState, values: Values): void {
+  const { visit } = galaxy;
+  if (visit?.low?.was === undefined || visit.planet >= 0 || !hasRoad(galaxy)) return;
+  if (wayBack(galaxy, visit, awayFrom(galaxy, followed(galaxy, visit))) !== null) galaxy.outer.slip = galaxy.outer.p - outOf(galaxy, visit, visit.shown, zoomMost(galaxy, visit, values));
+}
+
 /* ---- what is followed */
 
 /** The visit the road is on: a sun or a spot's, out in the pull-back. */
@@ -296,8 +303,10 @@ function stepOf(galaxy: StarState, visit: Visit, way: 1 | -1): number {
   const to = followed(galaxy, visit);
   const at = galaxyCam(galaxy);
   const k = visit.zoom / visit.shown;
-  const [x, y, z] = [(at.x - to.x) * k, (at.y - to.y) * k, (at.z - to.z) * k];
+  let [x, y, z] = [(at.x - to.x) * k, (at.y - to.y) * k, (at.z - to.z) * k];
   const away = Math.hypot(x, y, z);
+  // (THE POSTS: on the way down the camera is on no one line: measured on the road's own, the same whichever way one goes, or a roll out were not the roll in.)
+  if (visit.low !== undefined) [x, y, z] = [-Math.sin(visit.yaw) * Math.cos(visit.pitch) * away, -Math.sin(visit.pitch) * away, -Math.cos(visit.yaw) * Math.cos(visit.pitch) * away];
   if (!(away > 0)) return ROAD.step;
   /** How far one roll in goes from `e` off what is followed, on the line the camera is on. */
   const unitsAt = (e: number): number => {
@@ -343,6 +352,8 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
     trail.push({ x: off.x - was.x, y: off.y - was.y, away });
     trail = trail.filter((t) => Math.hypot(t.x, t.y) > 0.1).slice(-24);
   }
+  const before = followedNow(visit);
+  const wasZoom = { shown: visit.shown, zoom: visit.zoom };
   visit.system = k;
   visit.planet = -1;
   if (spot === undefined) delete visit.spot;
@@ -369,6 +380,7 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
   visit.turned = settled(galaxy.outer.p);
   // (THE POSTS: on the way down through the disc its own slant is what it was, and the way out is the way in.)
   wayKept(galaxy, visit, was, visit.pitch, away, to);
+  if (before.low !== undefined) wayFrom(galaxy, visit, before, wasZoom, away);
   visit.off = off;
   visit.trail = trail;
   delete visit.held;
