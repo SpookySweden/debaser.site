@@ -2,13 +2,14 @@
 
 ## 25 December, 19:03Z: a first answer as one wants it; now the cure
 cd99998c2 says in one line what it is: every step of every patch is kept, and twice. And it does not grow the second time round (8.3 GB in, 8.3 out), so nothing leaks: it is simply far too much. **The aim is hard: 0.5 GB over `main`'s 0.2, at EVERY place, the most on the way included;** the opening view alone stands at 2.8 today.
-**In this order, a push and a new table after each** (my thoughts by your numbers, not proved; if you know better, do better and say why):
+**First of all, small and by itself (the coordinator): after the web has left the sky everything of it is let go AT ONCE.** 8.3 GB held for nobody is a fault of its own and the easiest gain. Mind who comes back a moment later: the web is made anew then, and the coarse one stands meanwhile.
+**Then in this order, a push and a new table after each** (my thoughts by your numbers, not proved; if you know better, do better and say why):
 1. **The copy for the second loom goes.** Two looms work on one store: either one makes runs and the other weaves what is handed to it, step by step, or both weave from one memory. 2.4 GB.
 2. **The steps go as soon as they are used.** A leaf goes through the run from its first step to its last. If the leaves of a patch are woven WHILE the run goes, one step at a time, two steps at most lie there and not 15 to 24. What is asked for later (another way, another roll) makes the run again, or is woven along at once if it is always wanted. That is the great part.
-3. **What must stay, stays small:** the push and the flow on a coarser net or in half the figures, if no leaf moves by more than a tenth of a cell.
+3. **What must stay, stays small.** A place moves smoothly through its steps: four or five of them kept in 16 bits, with a curve between, tell the rest (the coordinator's thought; reckoned at a tenth of the room, not tried). Only if point 2 isn't enough, and only if no leaf moves by more than a tenth of a cell.
 4. **One kernel's memory for one helper, the ripples in it once.** And a store that is emptied when one is two depths away from it. 2.3 GB.
-5. **After the web has left the sky, all of it goes at once,** not at the next cycle.
 **What it may cost:** time in the helper, if the hand never waits for it: the coarser picture stands meanwhile, as now. Say how many seconds later each depth is there. **No look may change;** ride 3b's rolls 5 to 27 are the measure, cell for cell but for dither.
+**To write down only, nothing is built on it:** how much one universe's web would weigh ready-made, for the opening view and for one rope, in MB as a file and in memory once it is laid out. It would be the same for everybody and is known before its hour. Whether that is ever done is the owner's to say.
 **If 0.5 can't be reached this way, say so after point 2 with the number you have,** and don't build on: then it has to be decided whether the great patches are made once for everybody and fetched.
 
 ## 25 December, 18:18Z: what is known, what to find out first
