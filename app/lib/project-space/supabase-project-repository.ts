@@ -9,12 +9,12 @@
 import { getSupabaseBrowserClient } from '../supabase/client';
 import { PROJECT_FILES_BUCKET, picturePath, pictureRefusal } from './files';
 import { PICTURE_SHELVES, cleanItem, cleanPerson, cleanProject, isShelfId, tidyShelves } from './rules';
-import type { OpenProject, Project, ProjectCrew, ProjectItem, ProjectPerson, ProjectRepository, ProjectRole, ProjectViewer, ProjectVisibility, ShelfId } from './types';
+import type { Lane, OpenProject, Project, ProjectCrew, ProjectItem, ProjectPerson, ProjectRepository, ProjectRole, ProjectViewer, ProjectVisibility, ShelfId } from './types';
 
 const OPEN_COLUMNS = 'id, slug, name, line, cover, colour, visibility, shelves, created_at, updated_at';
 const PROJECT_COLUMNS = `${OPEN_COLUMNS}, owner, owner_label`;
-const OPEN_ITEM_COLUMNS = 'id, project, shelf, title, body, url, file, thumb, position, created_at, updated_at';
-const ITEM_COLUMNS = `${OPEN_ITEM_COLUMNS}, added_by, added_label`;
+const OPEN_ITEM_COLUMNS = 'id, project, shelf, title, body, url, file, thumb, lane, position, created_at, updated_at';
+const ITEM_COLUMNS = `${OPEN_ITEM_COLUMNS}, assignee, added_by, added_label`;
 
 /** Every folder a project's files can be in (the storage rules' own list). */
 const FOLDERS = ['concepts', 'gallery', 'music', 'cover'];
@@ -44,6 +44,8 @@ type ItemRow = {
   file: string | null;
   thumb: string | null;
   position: number;
+  lane: Lane | null;
+  assignee?: string | null;
   created_at: string;
   updated_at: string;
   added_by?: string | null;
@@ -77,6 +79,8 @@ const toItem = (row: ItemRow): ProjectItem => ({
   file: row.file,
   thumb: row.thumb,
   position: row.position,
+  lane: row.lane,
+  assignee: row.assignee ?? null,
   addedById: row.added_by ?? '',
   addedByName: row.added_label ?? 'ANONYMOUS',
   createdAt: row.created_at,
@@ -307,6 +311,12 @@ export function createSupabaseProjectRepository(viewer: ProjectViewer | null): P
       if (error !== null) throw fault(error, 'IT WAS NOT KEPT.');
       if (data === null) throw new Error('YOU CAN\'T CHANGE THIS.');
       return toItem(data as unknown as ItemRow);
+    },
+
+    async moveItem(id, to) {
+      const { data, error } = await client().from('project_items').update({ lane: to.lane, position: to.position }).eq('id', id).eq('shelf', 'board').select('id');
+      if (error !== null) throw fault(error, 'IT WAS NOT MOVED.');
+      if ((data ?? []).length === 0) throw new Error('YOU CAN\'T MOVE THIS.');
     },
 
     async removeItem(id) {
