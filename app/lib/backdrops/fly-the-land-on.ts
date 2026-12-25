@@ -5,11 +5,9 @@
  * ONE PREPARED WORLD (`public/land/`, made by `Temp/fly-the-land/pack.cjs`): its squares and near things come as files, and the page opens over it. What isn't in the files,
  * and every other living world, is grown in two threads with what lies on it (THE RECORD, ALIVE: `terrain/grown/record-live.ts`) as it is asked for; until a square is there the coarser one it lies in is drawn: plainer, never missing.
  */
-import { CYCLE_EPOCH } from './cyclical/cycle';
 import { omegaDoor } from './cyclical/block-door';
 import { galaxyMade, galaxySeed, makeAhead, rememberGalaxy, specOfDot, workAhead } from './cyclical/galaxies';
 import { dive, galaxyValues, type OmegaState } from './cyclical/dive';
-import { CYCLICAL_CLOCK } from './cyclical/sim';
 import { mix, pixel, type EngineEnv, type Palette } from './engine';
 import { CARE, lastHand } from './last-hand';
 import type { LandHand, LandKey } from './fly-the-land';
@@ -185,8 +183,6 @@ function lookAt(palette: Palette, q: Three, sun: Three, way: Three, heat: number
 }
 
 /* ---- The hand. */
-/** The hour of OMEGA's clock the page opens in, always the same one: its suns alight, half an hour left of it. (The universe is another every hour, and in some none is.) */
-const HOUR = 503.45;
 /** Milliseconds of a picture that may go to finding the prepared world. */
 const SLICE = 12;
 type Turn = readonly [Three, Three, Three];
@@ -205,7 +201,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   CARE.soft = key === 'soft';
   const SAME: Turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
   /** The new land comes over today's by the patch: how much of it there is (0 to 1), and which cells go first. */
-  let opening: { goes: Generator<void, OmegaState>; at: number } | null = null;
+  let opening: Generator<void, OmegaState> | null = null;
   let come = 0, fence: { gl: WebGL2RenderingContext; sync: WebGLSync; whole: boolean } | null = null; const patches = makePatches();
   let files: Files | null = null, place: Place | null = null, prepared: World | null = null, Q: Turn = SAME, landed = false, dead = false, opened = false;
   // The world whose land the card draws, its land and its drawer: one at a time. (The one before is let go; the prepared one's files are kept.)
@@ -232,13 +228,13 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
 
   /** The page opened over the prepared world: a galaxy in the middle of its life, a temperate world of one sun in it, and the camera where the ground's own takes over.
    * A SLICE A PICTURE: to look for it all at once took a second and a half, and the sky stood still. So it says `yield` wherever it may be put down, and the sky that was there goes on meanwhile. */
-  const open = function* (values: Values, env: EngineEnv, palette: Palette, p: Place): Generator<void, OmegaState> {
-    const state = omegaDoor.init(env, values), { matter } = state.cosmos.cycle;
-    yield; omegaDoor.step(state, values, env); yield;
+  const open = function* (shown: OmegaState, values: Values, env: EngineEnv, palette: Palette, p: Place): Generator<void, OmegaState> {
+    // (The same universe as the sky that is seen, with a camera of its own: nobody sees it being looked through.)
+    const again = (): OmegaState => ({ ...shown, cosmos: { ...shown.cosmos, root: { ...shown.cosmos.root } } }), { matter } = shown.cosmos.cycle;
     // (One galaxy after another until there is such a world, its sun alight.)
     for (let dot_ = Math.floor(matter.n / 5), tries = 0; dot_ < matter.n && tries < 12; dot_ += 1) {
-      if (state.cosmos.rails.matterIn[dot_] === 1) continue;
-      tries += 1; state.rung = 'cosmos';
+      if (shown.cosmos.rails.matterIn[dot_] === 1) continue;
+      tries += 1; const state = again();
       // (Its galaxy made ahead, a piece at a time, as the page's own way in has it.)
       const { cosmos } = state, seed = galaxySeed(cosmos.u, cosmos.n, matter, dot_); rememberGalaxy(seed, specOfDot(cosmos.cycle, matter, dot_, seed));
       while (!galaxyMade(seed)) { makeAhead(seed); workAhead(SLICE / 2, () => performance.now()); yield; }
@@ -254,7 +250,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       yield; const over = settle(state, galaxy, gv, all[(best as { k: number }).k].suns[0].heat, best, p); yield;
       patches.ready(env.w, env.h); yield;
       // (Its first picture drawn beforehand where nobody sees it, in pieces: all that is worked out once for a galaxy and a world is there then.)
-      const unseen = new Uint32Array(env.w * env.h); for (let n = 0; n < 2; n += 1) { yield* renderSteps(galaxy, galaxyValues(over, values), unseen, palette, env); yield; }
+      const unseen = new Uint32Array(env.w * env.h); for (let n = 0; n < 3; n += 1) { omegaDoor.step(over, values, env); yield; yield* renderSteps(galaxy, galaxyValues(over, values), unseen, palette, env); yield; }
       return over;
     }
     throw new Error('no such world this hour');
@@ -309,10 +305,9 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       clock.begin();
       if (dead || place === null) return state;
       if (!opened) {
-        // (The picture under it is another hour's: the clock is the new sky's only while that is made, until it is shown.)
-        const own = CYCLICAL_CLOCK.now, began = performance.now(); try { opening ??= { goes: open(values, env, palette, place), at: Date.now() }; const { at } = opening; CYCLICAL_CLOCK.now = () => CYCLE_EPOCH + HOUR * 3_600_000 + Date.now() - at;
-          for (;;) { const now = opening.goes.next(); if (now.done === true) { opened = true; opening = null; return now.value; } if (performance.now() - began > SLICE) break; } CYCLICAL_CLOCK.now = own; return state;
-        } catch (e) { CYCLICAL_CLOCK.now = own; opened = true; give(`THE PREPARED WORLD COULD NOT BE REACHED (${e instanceof Error ? e.message : String(e)})`); return state; } }
+        const began = performance.now(); try { opening ??= open(state as OmegaState, values, env, palette, place);
+          for (;;) { const now = opening.next(); if (now.done === true) { opened = true; opening = null; return now.value; } if (performance.now() - began > SLICE) return state; }
+        } catch (e) { opened = true; give(`THE PREPARED WORLD COULD NOT BE REACHED (${e instanceof Error ? e.message : String(e)})`); return state; } }
       const t = (state as OmegaState).galaxy?.visit?.terrain ?? null; if (t === null || prepared === null) { over = null; return state; }
       if (over !== t) { over = t; steered = false; if (!landed) { landed = true; overLanding(t, sunWay ?? [1, 0, 0], place); } }
       if (!ready || on === null) return state;

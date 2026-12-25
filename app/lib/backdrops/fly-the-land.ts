@@ -10,6 +10,8 @@ import type { GlobeView } from './starfieldplus/terrain/globe';
  *
  * `land=1`: with a real card. `land=soft`: with one the processor imitates too (slow; for the checks and films, whose machines have no other).
  */
+/** The hour of OMEGA's clock the page opens in with the key, always the same one: its suns alight, half an hour left of it. (The universe is another every hour, and in some none is.) */
+export const LAND_HOUR = 503.45;
 export type LandKey = 'card' | 'soft';
 export function landAsked(search: string): LandKey | null {
   const said = new URLSearchParams(search).get('land');
