@@ -52,6 +52,8 @@ const HEARTS_KEPT = new Map<string, Heart>();
 let heartsOf: Palette | null = null;
 /** So much of its light from among its suns: its crowd carries the rest. (All of it as one glow was a blob that outshone the sun one goes to.) */
 const HEART_WITHIN = { young: 0.33, old: 0.42 };
+/** ...and that falls off so much sooner than it does from outside (`heartInto`), the older the more: from beside a world it was a glow over a third of the sky. */
+const SOONER = { young: 1.2, old: 2.8 };
 function heartOfAge(palette: Palette, giant: boolean, age: number): Heart {
   const old = Math.round(age * 50) / 50, key = `${giant}|${old}`;
   if (heartsOf !== palette || HEARTS_KEPT.size > 60) HEARTS_KEPT.clear();
@@ -86,19 +88,19 @@ const kindOf = (f: DrawBodies): Kind | null => (f.state.portrait?.field as { rea
 function drawBandLight(f: DrawBodies, pixels: Uint32Array, share: number, airy: number, marks: Uint8Array | null): void {
   const { state, w, h, gcam, sunColour, white, palette } = f, kept = nearOf(state);
   const coarse = (kept.coarse = faintSheet(kept.coarse, w, h, 8));
-  for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * share * (1 - 0.5 * (state.age ?? 0)), mix(sunColour(0.3, 0.2), white, 0.35), mix(sunColour(0.8, 0.7), white, 0.35));
+  for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * share * (1 - 0.5 * (state.age ?? 0)), mix(sunColour(0.3, 0.2), white, 0.48), mix(sunColour(0.8, 0.7), white, 0.35));
   // (And its heart, the one it has from outside: in the same place, behind this sky's dust.)
   const kind = kindOf(f), old = Math.min(1, (state.age ?? 0) / RED_AGE);
-  if (kind !== null && kind !== 'dwarf') for (const [one, part] of skiesOf(kept.band)) heartInto(coarse, one, heartOfAge(palette, kind === 'giant', old), gcam, unitOf(kind, state.portrait?.radius ?? 1), w, h, part * share * (kind === 'giant' ? 1 : HEART_WITHIN.young + (HEART_WITHIN.old - HEART_WITHIN.young) * old));
+  if (kind !== null && kind !== 'dwarf') for (const [one, part] of skiesOf(kept.band)) heartInto(coarse, one, heartOfAge(palette, kind === 'giant', old), gcam, unitOf(kind, state.portrait?.radius ?? 1), w, h, part * share * (kind === 'giant' ? 1 : HEART_WITHIN.young + (HEART_WITHIN.old - HEART_WITHIN.young) * old), kind === 'giant' ? 1 : SOONER.young + (SOONER.old - SOONER.young) * old);
   drownedBySuns(f, coarse);
   layFaint(pixels, w, h, coarse, airy, marks, dustStands(w, h), VEIL);
 }
 function drawBandSuns(f: DrawBodies, pixels: Uint32Array, share: number, marks: Uint8Array | null): void {
   const { state, w, h, gcam, sunColour, white, palette } = f, kept = nearOf(state);
-  for (const [one, part] of skiesOf(kept.band)) bandGrains(pixels, w, h, kept.band, one, gcam, part * share * (1 - 0.3 * (state.age ?? 0)), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.2), marks, dustStands(w, h), VEIL);
+  for (const [one, part] of skiesOf(kept.band)) bandGrains(pixels, w, h, kept.band, one, gcam, part * share * (1 - 0.15 * (state.age ?? 0)), mix(sunColour(0.3, 0.2), white, 0.45), mix(sunColour(0.8, 0.7), white, 0.2), marks, dustStands(w, h), VEIL);
   if (kindOf(f) !== 'spiral' || state.portrait === null) return;
   const gold = mix(dye(palette, 'tangerine'), dye(palette, 'vellum'), 0.42), cream = mix(gold, white, 0.45), butter = mix(gold, dye(palette, 'daffodil'), 0.2);
-  for (const [one, part] of skiesOf(kept.band)) heartSuns(pixels, w, h, one, gcam, unitOf('spiral', state.portrait.radius), part * share, [butter, cream, gold, dye(palette, 'tangerine'), white, dye(palette, 'light-red')], marks, dustStands(w, h), VEIL);
+  for (const [one, part] of skiesOf(kept.band)) heartSuns(pixels, w, h, one, gcam, unitOf('spiral', state.portrait.radius), part * share, [butter, cream, gold, dye(palette, 'tangerine'), mix(cream, white, 0.4), dye(palette, 'light-red')], marks, dustStands(w, h), VEIL, Math.min(1, (state.age ?? 0) / RED_AGE) ** 2);
 }
 /** The suns one goes by on the way to one's own. */
 function drawPassing(f: DrawBodies, pixels: Uint32Array, share: number, marks: Uint8Array | null): void {
