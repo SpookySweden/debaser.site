@@ -11,72 +11,94 @@ import { RUNS, S, UNIT, curve, sayOf, widthOf } from './ground';
 import type { Land } from './pieces';
 import { facePoint } from '../tiles';
 
-/** A river is told of so many samples to either side; from so much water on one is drawn, at each fineness as COUNTRY has it: so many of its own samples. */
-const REACH = 12;
-const SQUARE = 8;
+/** A river is told of so many samples to either side; from so much water on one is drawn: three times as many samples as COUNTRY asks for, or low down the land were all water. */
+const REACH = 9;
+/** Half a river's width at the least, in the picture's samples: one with just enough water to be drawn, and one with nine times that. */
+const THIN = 0.75;
+const THREAD = 1.05;
+const SQUARE = 4;
 const SQUARES = KEEPS / SQUARE;
-const DRAWN = ACROSS.map((_, l) => 2.5 * UNIT * (SIZE[l] / SIZE[FINEST]) * (SIZE[l] / SIZE[FINEST]) * RADIUS * RADIUS);
+const MORE = 3;
+const DRAWN = ACROSS.map((_, l) => MORE * 2.5 * UNIT * (SIZE[l] / SIZE[FINEST]) * (SIZE[l] / SIZE[FINEST]) * RADIUS * RADIUS);
 
-/** A piece's rivers as lines on the ball, and which of them come near each square of it. */
-type Lines = { at: Float64Array; near: number[][] };
-const EACH = 8;
+/** A piece's rivers as lines, five numbers each: from and to (samples), half the channel (samples); their water; and which of them come near each square of it (from `first[square]` to the next one's in `list`). */
+type Lines = { at: Float64Array; water: Float64Array; first: Int32Array; list: Int32Array };
+const EACH = 5;
 const known = new WeakMap<Deep, Lines>();
 const P = new Float64Array(3);
 function linesOf(land: Land, p: Deep): Lines {
   const had = known.get(p);
   if (had !== undefined) return had;
   const o = whereIs(p.name);
-  const r = riversOf(land, p.name);
+  // (With five hundred samples of land there may be the five hundred and sixty of full rain that are asked for: fewer are never drawn.)
+  const r = riversOf(land, p.name, 500);
   const at: number[] = [];
+  const water: number[] = [];
   const near: number[][] = Array.from({ length: SQUARES * SQUARES }, () => []);
+  const row = (v: number): number => Math.max(0, Math.min(SQUARES - 1, Math.floor(v / SQUARE)));
   for (let k = 0; k < r.length; k += STRETCH) {
     if (r[k + 6] < DRAWN[o.l]) continue;
-    const n = at.length / EACH;
-    for (const [u, v] of [[r[k], r[k + 1]], [r[k + 3], r[k + 4]]]) {
-      facePoint(o.f, o.a0 + ((u - EDGE) / CORE) * o.side, o.b0 + ((v - EDGE) / CORE) * o.side, P);
-      at.push(P[0], P[1], P[2]);
-    }
-    at.push(r[k + 6], channelOf(land, r[k + 6], P[0], P[1], P[2]) / 2 / RADIUS);
-    const row = (v: number): number => Math.max(0, Math.min(SQUARES - 1, Math.floor(v / SQUARE)));
-    for (let y = row(Math.min(r[k + 1], r[k + 4]) - REACH); y <= row(Math.max(r[k + 1], r[k + 4]) + REACH); y += 1) for (let x = row(Math.min(r[k], r[k + 3]) - REACH); x <= row(Math.max(r[k], r[k + 3]) + REACH); x += 1) near[y * SQUARES + x].push(n);
+    const n = water.length;
+    facePoint(o.f, o.a0 + ((r[k] - EDGE) / CORE) * o.side, o.b0 + ((r[k + 1] - EDGE) / CORE) * o.side, P);
+    const half = channelOf(land, r[k + 6], P[0], P[1], P[2]) / 2 / RADIUS / SIZE[o.l];
+    at.push(r[k], r[k + 1], r[k + 3], r[k + 4], half);
+    water.push(r[k + 6]);
+    const far = REACH + half;
+    for (let y = row(Math.min(r[k + 1], r[k + 4]) - far); y <= row(Math.max(r[k + 1], r[k + 4]) + far); y += 1) for (let x = row(Math.min(r[k], r[k + 3]) - far); x <= row(Math.max(r[k], r[k + 3]) + far); x += 1) near[y * SQUARES + x].push(n);
   }
-  const made = { at: Float64Array.from(at), near };
+  const first = new Int32Array(SQUARES * SQUARES + 1);
+  near.forEach((l, k) => {
+    first[k + 1] = first[k] + l.length;
+  });
+  const made = { at: Float64Array.from(at), water: Float64Array.from(water), first, list: Int32Array.from(near.flat()) };
   known.set(p, made);
   return made;
 }
 
 /** The river nearest a place in a piece, into `UNDER` 4 and 5. None near: what COUNTRY said of one lies aside of its bed here, and is moved out of the way. */
-function riverAt(land: Land, p: Deep, l: number, u: number, v: number, x: number, y: number, z: number): void {
-  const { at, near } = linesOf(land, p);
-  const list = near[Math.min(SQUARES - 1, Math.floor(v / SQUARE)) * SQUARES + Math.min(SQUARES - 1, Math.floor(u / SQUARE))];
-  let best = REACH * SIZE[l];
-  let water = 0;
-  // (By how far outside its water a place is: beside a great river a brook's line may be nearer.)
-  let out = best;
-  for (const n of list) {
-    const o = n * EACH;
-    const [ax, ay, az] = [at[o], at[o + 1], at[o + 2]];
-    const [lx, ly, lz] = [at[o + 3] - ax, at[o + 4] - ay, at[o + 5] - az];
-    let t = ((x - ax) * lx + (y - ay) * ly + (z - az) * lz) / (lx * lx + ly * ly + lz * lz || 1e-30);
+function riverAt(land: Land, p: Deep, l: number, u: number, v: number, x: number, y: number, z: number, wide: number): void {
+  const { at, water, first, list } = linesOf(land, p);
+  const s = Math.min(SQUARES - 1, Math.floor(v / SQUARE)) * SQUARES + Math.min(SQUARES - 1, Math.floor(u / SQUARE));
+  // (By how far outside its water a place is: beside a great river a brook's line may be nearer. In samples: which it is hangs on no more.)
+  let out = REACH;
+  let its = -1;
+  let [cu, cv] = [0, 0];
+  for (let k = first[s]; k < first[s + 1]; k += 1) {
+    const o = list[k] * EACH;
+    const ax = at[o];
+    const ay = at[o + 1];
+    const lx = at[o + 2] - ax;
+    const ly = at[o + 3] - ay;
+    let t = ((u - ax) * lx + (v - ay) * ly) / (lx * lx + ly * ly || 1e-12);
     t = t < 0 ? 0 : t > 1 ? 1 : t;
-    const [ex, ey, ez] = [x - ax - lx * t, y - ay - ly * t, z - az - lz * t];
-    const off = Math.sqrt(ex * ex + ey * ey + ez * ez);
-    const past = off - at[o + 7];
-    if (past >= out) continue;
-    out = past;
-    best = off;
-    water = at[o + 6];
+    const ex = u - ax - lx * t;
+    const ey = v - ay - ly * t;
+    const far = out + at[o + 4];
+    const d2 = ex * ex + ey * ey;
+    if (d2 >= far * far) continue;
+    out = Math.sqrt(d2) - at[o + 4];
+    its = list[k];
+    cu = ax + lx * t;
+    cv = ay + ly * t;
   }
-  if (water > 0) {
-    UNDER[4] = best;
-    UNDER[5] = channelOf(land, water, x, y, z) / 2 / RADIUS;
-    RUNS.broad = widthOf(water / (RADIUS * RADIUS));
-  } else {
-    if (RUNS.broad === 0) RUNS.broad = UNDER[5];
-    if (UNDER[4] < best) UNDER[4] = best;
-    if (UNDER[5] > best / 4) UNDER[5] = best / 4;
+  if (its >= 0) {
+    // (How far, by the ball: over a cube's face samples lie askew.)
+    const w = whereIs(p.name);
+    facePoint(w.f, w.a0 + ((cu - EDGE) / CORE) * w.side, w.b0 + ((cv - EDGE) / CORE) * w.side, P);
+    const [ex, ey, ez] = [x - P[0], y - P[1], z - P[2]];
+    UNDER[4] = Math.sqrt(ex * ex + ey * ey + ez * ez);
+    // (Seen from so high that its water is under a sample wide it is drawn broader, the more the more water it has: a thread that the samples hit and miss is a row of dots.)
+    const much = Math.sqrt(water[its] / DRAWN[l]);
+    UNDER[5] = Math.max(at[its * EACH + 4] * SIZE[l], wide * (much >= 3 ? THREAD : THIN + ((THREAD - THIN) * Math.max(0, much - 1)) / 2));
+    RUNS.broad = widthOf(water[its] / (RADIUS * RADIUS));
+    return;
   }
+  const best = REACH * SIZE[l];
+  if (RUNS.broad === 0) RUNS.broad = UNDER[5];
+  if (UNDER[4] < best) UNDER[4] = best;
+  if (UNDER[5] > best / 4) UNDER[5] = best / 4;
 }
+
 export function deepAt(land: Land, x: number, y: number, z: number, wide: number): void {
   const kept = land.deep;
   if (kept === undefined || kept.size === 0) return;
@@ -98,7 +120,7 @@ export function deepAt(land: Land, x: number, y: number, z: number, wide: number
     }
     for (let k = 0; k < 4; k += 1) UNDER[k] += (S[k] / METRES - UNDER[k]) * t;
     if (t > own) own = t;
-    if (t >= 0.5) riverAt(land, p, l, WHO.x[0], WHO.y[0], x, y, z);
+    if (t >= 0.5) riverAt(land, p, l, WHO.x[0], WHO.y[0], x, y, z, wide);
   }
   // (The world's own fine noise is laid on COUNTRY by this number, `tiles.ts` `fineOver`: where the ladder has the say its ground is there already.)
   if (own > 0 && UNDER[6] > 1) UNDER[6] = 1 + (UNDER[6] - 1) * (1 - own);

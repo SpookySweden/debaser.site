@@ -25,8 +25,8 @@ import { LAYERS, dig, type Layers } from './starfieldplus/terrain/round/bed';
 import { finerOf } from './starfieldplus/terrain/round/finer';
 import { lookOf } from './starfieldplus/terrain/round/look';
 import { Near, type Part } from './starfieldplus/terrain/round/near';
-import { Round, tallAt, type Look, type Source } from './starfieldplus/terrain/round/round';
-import { CORE, EDGE, FACES, RADIUS, SIDE, dot, nameOf, type Eye, type Square, type Three } from './starfieldplus/terrain/round/squares';
+import { Round, type Look, type Source } from './starfieldplus/terrain/round/round';
+import { CORE, EDGE, FACES, RADIUS, SIDE, dot, nameOf, restAt, standAt, type Eye, type Square, type Three } from './starfieldplus/terrain/round/squares';
 import { inLight, whiteUnder } from './starfieldplus/terrain/sun-hue';
 import { HERE, STEPS, SUNLIGHT, airFrame, glowAt, glows, lit, sunlightAt } from './starfieldplus/terrain/sunair';
 import { turnBody } from './starfieldplus/turns';
@@ -165,7 +165,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
   CARE.soft = key === 'soft';
   const files = new Files();
   let place: Place | null = null, prepared: World | null = null, Q: Turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], round: Round | null = null, dead = false, opened = false;
-  let eye: Eye | null = null, owes = false, ready = false, ground = NaN, last = 0, steered = true, aimed = NaN, lookFor: { sun: Three; at: Three; way: Three; look: Look } | null = null, heat = 0.4;
+  let eye: Eye | null = null, owes = false, ready = false, ground = NaN, rest = 0, last = 0, steered = true, aimed = NaN, lookFor: { sun: Three; at: Three; way: Three; look: Look } | null = null, heat = 0.4;
   const give = (why: string): void => { if (dead) return; dead = true; SEEN.failed = why; SEEN.land = false; round = null; say(`${why}: TODAY'S GROUND`); };
   const load = async (): Promise<void> => {
     say('THE NEW GROUND IS COMING');
@@ -247,13 +247,14 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       if (dead || prepared === null || world !== prepared || view.frame === undefined || view.fovHalf === undefined) return null;
       const M = view.frame, sun = unit([0, 1, 2].map((r) => M[r * 3] * view.lx + M[r * 3 + 1] * view.ly + M[r * 3 + 2] * view.lz) as Three); sunWay = sun;
       const b = view.camera; if (b === undefined) return null;
-      const away = Math.hypot(b.px, b.py, b.pz), g = turned(Q, b.px / away, b.py / away, b.pz / away), up = Math.max(STAND * 0.5, (away - 1) * RADIUS), tall = tallAt(up);
+      const away = Math.hypot(b.px, b.py, b.pz), g = turned(Q, b.px / away, b.py / away, b.pz / away), up = Math.max(STAND * 0.5, (away - 1) * RADIUS);
       // (The ground under one, by a square about as fine as one can tell from there; it is ridden softly, for finer land comes in under one's feet.)
       const want = Math.max(0, files.height(g, Math.max(0, Math.min(10, Math.ceil(Math.log((2 * RADIUS) / CORE / Math.max(0.05, up / 60)) / Math.log(4))))));
       const now = performance.now(), dt = SEEN.dt ?? Math.min(0.1, Math.max(0, (now - last) / 1000)); if (SEEN.dt === null) last = now; gone = dt;
       ground = Number.isNaN(ground) || Math.abs(want - ground) < 1e-3 ? want : ground + (want - ground) * (1 - Math.exp(-dt / 0.12));
-      const r = RADIUS + ground * tall + up;
-      eye = { at: [g[0] * r, g[1] * r, g[2] * r], right: turned(Q, b.rx, b.ry, b.rz), down: turned(Q, b.dx, b.dy, b.dz), ahead: turned(Q, b.fx, b.fy, b.fz), cell: Math.tan(view.fovHalf) / view.r, w, h, tall, up };
+      // (THE COUNTRY: how tall a place is drawn goes by how far off it lies, told from the broad height of the land round here; so the eye rides on the ground as it is drawn under it.)
+      rest = restAt((l, f, i, j) => files.get(l, f, i, j), g, up) ?? rest; const r = RADIUS + rest + (ground - rest) * standAt(up) + up;
+      eye = { at: [g[0] * r, g[1] * r, g[2] * r], right: turned(Q, b.rx, b.ry, b.rz), down: turned(Q, b.dx, b.dy, b.dz), ahead: turned(Q, b.fx, b.fy, b.fz), cell: Math.tan(view.fovHalf) / view.r, w, h, rest, up };
       const S = turned(Q, ...sun), k = lookFor;
       if (k === null || dot(k.sun, S) < 0.9999995 || dot(k.at, g) < 0.99999 || dot(k.way, eye.ahead) < 0.9998) lookFor = { sun: S, at: g, way: eye.ahead, look: lookAt(view.palette, g, S, eye.ahead, heat, world.thick) };
       if (round === null) round = new Round(files, (lookFor as NonNullable<typeof lookFor>).look);

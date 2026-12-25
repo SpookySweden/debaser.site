@@ -1,0 +1,18 @@
+THE TWO PLACES, green: relief within 5 km 997 m, over 0.36: 39.5 in 100, over 0.7: 6.1  (the bench: 627, 13, 0.2)
+THE TWO PLACES, dry: relief within 5 km 258 m, over 0.36: 0.0 in 100, over 0.7: 0.0  (the bench: 800, 33, 23)
+temperate:0   relief 1616 773 283 202 293       | over 0.36 / 0.7 27/2 2/0 0/0 0/0 0/0           | passes 28 7 0 2 2     | anywhere 11:0 5:0 6:0
+temperate:2   relief 1040 342 969 638 489       | over 0.36 / 0.7 11/1 0/0 4/0 0/0 0/0           | passes 13 3 7 0 0     | anywhere 4:0 15:0 39:0
+temperate:3   relief 1111 1793 739 934 309      | over 0.36 / 0.7 3/0 29/2 0/0 12/2 0/0          | passes 12 16 0 10 0   | anywhere 15:0 16:0 9:0
+temperate:6   relief 2139 739 777 954 1106      | over 0.36 / 0.7 31/3 1/0 3/0 0/0 3/0           | passes 26 8 0 7 18    | anywhere 25:0 324:0 12:0
+temperate:11  relief 1294 917 704 454 776       | over 0.36 / 0.7 41/6 4/0 1/0 0/0 0/0           | passes 14 3 0 0 2     | anywhere 49:0 39:0 9:0
+ocean:1       relief 1523 1532 1020 1606 1802   | over 0.36 / 0.7 18/2 30/3 11/1 22/1 45/4       | passes 26 20 18 29 22 | anywhere 0:0 1207:30 20:0
+ice:1         relief 118 982 1252 303 751       | over 0.36 / 0.7 0/0 5/0 8/0 0/0 15/1           | passes 0 10 1 1 1     | anywhere 6:0 45:0 34:0
+desert:0      relief 796 1243 1085 1169 884     | over 0.36 / 0.7 2/0 21/2 15/1 7/0 0/0          | passes 0 15 22 4 0    | anywhere 59:0 79:0 150:0
+desert:2      relief 1743 785 1084 861 812      | over 0.36 / 0.7 40/4 0/0 4/0 2/0 1/0           | passes 51 0 22 0 0    | anywhere 68:0 15:0 32:0
+desert:5      relief 1675 1390 1549 795 1413    | over 0.36 / 0.7 25/2 57/6 49/5 6/0 23/2        | passes 37 31 63 10 50 | anywhere 5:0 59:0 43:0
+RANGES (50): relief within 5 km 309 / 954 / 1675 m (a tenth, the middle, nine tenths); ground over 0.36: 11.5 in 100, over 0.7: 1.0; passes in 50 by 50 km: 7 in the middle one, 14 places with none
+ANYWHERE (30): relief within 3 km 25 m in the middle; over 0.36: 1.0, over 0.7: 0.1
+A RIVER'S BED, level 2 to 7 (50 followed): sunk since level 2, the middle one 0.0, 2.2, 2.8, 2.8, 2.6, 2.6 m, the worst 0, 89, 133, 146, 151, 152; under the land 1 km beside, the middle one 138, 123, 123, 100, 87, 92 m
+A BROOK'S BED, level 3 to 7 (49 followed): sunk since level 3, the middle one 0.0, 1.0, 0.8, 0.7, 0.8 m, the worst 0, 44, 57, 61, 63; under the land 1 km beside, the middle one 126, 123, 108, 123, 132 m
+THE KNOWN PLACE: land at level 2 966 | level: bed / under the land beside 3: 918 / 62  4: 917 / 69  5: 917 / 69  6: 918 / 68  7: 918 / 69
+137 s

@@ -13,12 +13,13 @@ import { bakeHand, facePoint, footprintAt, landCame, landUnder, type Tile, type 
 import type { World } from '../planet';
 import { ACROSS, FINEST, WHO, whereIs, whoAt } from './ball';
 import type { Deep } from './deep';
-import { DEEP_BYTES, DOOR, deepFiles, hasDeep } from './deep-switch';
+import { BONE_BYTES, DEEP_BYTES, DOOR, deepFiles, hasDeep } from './deep-switch';
 import { HALF, type Fan } from './deltas';
 import { EACH, fanNeeds, fanSteps } from './deltas-make';
 import { FIRST_FAN, type FromLand, type ToLand } from './helper';
 import { levelFor } from './ask';
 import { banksAt } from './banks';
+import { GROWN as BONES } from './bones-switch';
 import { bedAt, bedOf, groundAt } from './ground';
 import { GROWN, iceKind, lakeFrozen } from './ice';
 import { bytesOf, isGrown, makeLand, parentsOf, pieceSteps, worldSteps, type Land, type Piece } from './pieces';
@@ -195,7 +196,7 @@ export function makeLandHand(now: () => number = () => performance.now()): LandH
         h.post({ type: 'land-forget', names: far });
       }
     }
-    told.bytes = [...lands.values()].reduce((n, o) => n + o.land.kept.size * bytesOf(o.land) + (o.land.deep?.size ?? 0) * DEEP_BYTES, 0);
+    told.bytes = [...lands.values()].reduce((n, o) => n + o.land.kept.size * bytesOf(o.land) + (o.land.deep?.size ?? 0) * (DEEP_BYTES + (BONES.bones ? BONE_BYTES : 0)), 0);
     for (const o of lands.values()) {
       const { deep } = o.land;
       if (deep === undefined || deep.size === 0) continue;

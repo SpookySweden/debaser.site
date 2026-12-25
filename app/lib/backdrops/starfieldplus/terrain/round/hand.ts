@@ -226,7 +226,7 @@ export class Hand {
     gl.uniform2fv(at.uNet, [P[0][0], P[0][1], (P[1][0] - P[0][0]) / CORE, (P[1][1] - P[0][1]) / CORE, (P[2][0] - P[0][0]) / CORE, (P[2][1] - P[0][1]) / CORE]); gl.uniform1iv(at.uHad, names.map((k, q) => (q === 0 ? n : this.skinAge(k))));
   }
   /** The tiles' ages for the list (`call-up.ts`). */
-  ages(): void { const c = this.call; if (c === null) return; if (this.tookTile.length !== c.cut.tiles) this.tookTile = new Uint32Array(c.cut.tiles); const { tookTile: T, first } = this, A = c.ages; for (let t = 0; t < A.length; t += 1) { const v = T[t] - first; A[t] = v <= 0 ? 0 : v > MOST ? MOST : v; } }
+  ages(): void { const c = this.call; if (c === null) return; if (this.tookTile.length !== c.ages.length) this.tookTile = new Uint32Array(c.ages.length); const { tookTile: T, first } = this, A = c.ages; for (let t = 0; t < A.length; t += 1) { const v = T[t] - first; A[t] = v <= 0 ? 0 : v > MOST ? MOST : v; } }
 
   private keyOf(q: Piece): string | Node | number { return q.kind === 0 ? q.name : q.kind === 1 ? (q.node as Node) : q.tile; }
   private put(key: string | Node | number, i: number, kind: 0 | 1 | 2, rank: number, near: number): void {

@@ -1,4 +1,4 @@
-# THE LINE: report
+# THE LINE: report, and what waits
 Newest join first. "Same" for a view means: no cell differs by more than 6 of 255 from the round before, and looked at in full size. Boards: `boards/`.
 
 ## Where each branch stands

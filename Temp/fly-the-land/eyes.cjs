@@ -3,8 +3,8 @@ const path = require('node:path'), F = require('../round-ground/fall.cjs'), { ma
 /** `turn`: radians to the left of the landing's own way; `aside`: metres walked that way. The page's screen is 16 by 9, its focal length 0.55 of the width. */
 function eyeAt(C, q, up, turn = 0, aside = 0, w = 640, h = 360) {
   const l = Math.hypot(q.at[0], q.at[2]), e = [q.at[2] / l, 0, -q.at[0] / l], o = [q.at[1] * e[2], q.at[2] * e[0] - q.at[0] * e[2], -q.at[1] * e[0]], a = q.yaw + turn, t = e.map((v, k) => v * Math.cos(a) + o[k] * Math.sin(a)), g0 = q.at.map((v, k) => v + (t[k] * aside) / R), n = Math.hypot(...g0), g = g0.map((v) => v / n);
-  const c = CAM.makeCamera(...g, ...t, 1 + up / R, 1e-9); c.fovHalf = Math.atan(h / 2 / (0.55 * w)); const b = CAM.cameraBasis(c, {}), tall = C.tallAt(up), r = R + Math.max(0, q.height) * tall + up;
-  return { at: g.map((v) => v * r), right: [b.rx, b.ry, b.rz], down: [b.dx, b.dy, b.dz], ahead: [b.fx, b.fy, b.fz], cell: Math.tan(c.fovHalf) / (h / 2), w, h, tall, up };
+  const c = CAM.makeCamera(...g, ...t, 1 + up / R, 1e-9); c.fovHalf = Math.atan(h / 2 / (0.55 * w)); const b = CAM.cameraBasis(c, {}), rest = require('../round-ground/world.cjs').restOf(g, up) ?? 0, r = R + rest + (Math.max(0, q.height) - rest) * C.standAt(up) + up;
+  return { at: g.map((v) => v * r), right: [b.rx, b.ry, b.rz], down: [b.dx, b.dy, b.dz], ahead: [b.fx, b.fy, b.fz], cell: Math.tan(c.fovHalf) / (h / 2), w, h, rest, up };
 }
 /** Straight down in 60 pictures; from low down all round too; and some steps to either side. */
 function all(C, q) {

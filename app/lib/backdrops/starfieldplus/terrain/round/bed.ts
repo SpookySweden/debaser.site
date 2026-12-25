@@ -36,7 +36,7 @@ export function lineAt(N: Layers, x: number, y: number): boolean {
   return among(N, L, x, y, s);
 }
 /** ...the same among those stretches alone. */
-function among(N: Layers, L: Float64Array, x: number, y: number, s: readonly number[]): boolean {
+export function among(N: Layers, L: Float64Array, x: number, y: number, s: readonly number[]): boolean {
   let best = MOST, bk = -1, bt = 0, bn = 0;
   for (const k of s) {
     const o = k * KNOT, q = L[o + 8] * KNOT, ux = N.along * (L[q] - L[o]) + N.skew * (L[q + 1] - L[o + 1]), uy = N.over * (L[q + 1] - L[o + 1]), px = N.along * (x - L[o]) + N.skew * (y - L[o + 1]), py = N.over * (y - L[o + 1]), l = ux * ux + uy * uy;
