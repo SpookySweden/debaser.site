@@ -9,6 +9,9 @@ let t = fs.readFileSync('Temp/check-omega-near-ways.cjs', 'utf8');
 const was = "stand('middle', { ...small, w: 600, h: 323 }), V = T.K.at('starfieldplus/nebula/live'), Ke = T.K.at('starfieldplus/nebula/kept'); inGulf(T, 60);";
 if (how === 'fixed' && t.split(was).length !== 2) throw new Error('claim 9 has moved');
 if (how === 'fixed') t = t.replace(was, () => was.replace('h: 323 }', 'h: 323, fixed: true }'));
+// (Half of the planted fault alone: `body`, a dark cloud's own light; `floor`, the faint light of any.)
+const halves = { body: [", 'floor: v === round ? 0 : FAINTEST * (1 - blackThere(near))', 'floor: 0'", ''], floor: ["'* outs * stays(blackThere(near))', '', ", ''] };
+if (halves[how] !== undefined) { if (t.split(halves[how][0]).length !== 2) throw new Error('its plant has moved'); t = t.replace(halves[how][0], () => ''); }
 fs.writeFileSync(file, t);
 const mine = how === 'probe' ? [require('node:path').join(__dirname, 'probe9.cjs'), what] : null;
 const burners = Array.from({ length: +spin }, () => spawn(process.execPath, ['-e', 'for(;;){Math.sqrt(Math.random())}'], { stdio: 'ignore' }));
