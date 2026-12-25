@@ -69,3 +69,7 @@ Picture: `docs/lanes/one-more-roll/shape-fine.png` (two cycles). Bench: `Temp/WH
 **Why:** by 27:00 at growth 1 a piece of cloth has gone about two squares of the coarse lattice. What has gathered by then is small, and that lattice hasn't got it. So the shape needs no more growth, but what is small in it.
 **What one sees:** crisp again, black between the threads, gold in the knots. It isn't growth 2's picture: more and shorter threads, more knots, fewer long sweeping ones. That is what this law makes, at this hour.
 **Yours:** still nothing to build. The far web comes from `claude/one-more-roll`, twice as fine, one lattice fewer (B goes): look where your engine names lattice 1.
+
+## 09:23Z: GROWTH IS 2, NOT 1, for the whole web: this goes over every earlier word on it
+Found by weave-page, and it's a fault of the briefs: every picture and film of the woven web that the owner has seen and wants (clearly getting there, keep going) was made at growth 2; the page held 1. **At growth 1 the great ropes he asks for do not exist** (`Temp/WEAVE-PAGE/stills/same-place-growth-1-depth-4.png` on `claude/weave-page`: the same place, one web beside the other). Growth 1 had been taken because the map's galaxies then lie 3 cells from the nearest thread instead of 5. That is the smaller good: the bend of `claude/into-the-rope` brings them together at either.
+So: `GROW` is 2 in the shared code, one number for all, unless a later word here says otherwise.

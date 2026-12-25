@@ -217,3 +217,39 @@ Much better at every height. What stands out now:
 2. As the water of the great rivers comes in (8th picture) they turn grey brown at the foot for a moment: bed before water. Water first.
 3. A bank of yellow dapple beside the river just before the blades (12th to 14th) is still the skin's pattern; its patches are far larger than the grass that takes its place.
 4. Then your own list (roots, sand bars, hills in the water, ledges).
+
+## 08:50Z: the owner has looked at the sheet of four (the bar; up the river; down the river; from above)
+1. **He likes the bar's sandy gradient:** the far bank there goes from water over gravel and coarse sand to pale fine sand and into the grass, broad and shallow. He guesses himself it may just be another place, and he's right: **that is the inside of a bend.** So it must come by the river's own law wherever a river bends: shallow and broad inside, sorted from coarse at the water to fine and pale above, damp and dark at the edge, first grass far up; cut and steep outside. Your two views show a nearly straight reach. Show a bend, from the inside and from the outside, beside the bar.
+2. **Up the river needs much better shadows:** a lane of its own builds them: `docs/lanes/ground-shadows/BRIEF.md`. Leave shadows and the light in the shade to it; it merges your newest often.
+3. **From above it reads messily** (17 m; he saw the film before your last one). The grain of fb2826c4a is better, but a view from above wants ORDER one can read: trees and bushes in groups where there's water and shelter, open meadow between, each with its shadow; wet ground darker, dry ridges paler, paths of water one can follow; no dark crumbs strewn evenly, and no pattern that is finer than what makes it. Take the views from 17, 60 and 200 m as pictures of their own and look at them as such: can one say in one second what is wood, meadow, rock, water?
+**So the order for you:** 3, then 1, then your own list.
+
+## 08:56Z: THE OWNER HAS JUDGED THE FALL. From now on you build the near ground only: up to about 160 m
+**The near ground is judged splendid; everything above it a step back from what there was:** another art style at every height (airbrushed blobs from far, even neon green with blue veins in the middle), and a geography that changes its mind (a flat plain turns into a gorge). The fault lies with the briefs, not with you: nobody gave you the looks for ball and map that he had already said yes to.
+A group of sessions makes the system for all heights now: one land, layers on one clock, a look for every height in one hand, and ways between them. Until its brief comes:
+1. **Don't change anything above some 160 m any more:** no new inks, no new grain there.
+2. **The bank and the valley are yours, and they're the bar for everything:** go on with bends (sand inside, cut bank outside), the view from 17 and 60 m that one can read, the merging of `claude/call-up`, and your own list.
+3. What you know about the drawer (skin, halvings, the rim, hand-over without a leap) will be needed: write in your REPORT in ten lines how a layer with a look of its own, handed over by a thing's size on the screen, could go into it.
+
+## 08:58Z: DON'T TAKE `digBlocks` (the quicker river's bed); if you have it, take it out
+It was handed on this morning as the same land to the last bit. That holds for single steps only: made from the top down by itself it breaks the river (some 82,000 of 193,800 cells wrong, green slabs over the water). `unhiddenLean` is right and stays. Any time you took with `digBlocks` on doesn't count. Word follows here when it is cured or withdrawn.
+
+## 09:02Z: new wishes for the look, with references; what they mean for the near ground
+**Fidelity without clutter:** rich where the eye rests, calm elsewhere; everything has to say something (what grows, what broke, where water ran), what says nothing goes. Squint at each picture: five or six clear shapes must be left. **Depth one can step into:** something near at one's feet, a drop, a floor below, walls behind, ranges behind those, each a sheet of air paler and bluer. **Rock in clear beds** with flat tops, broken along their joints, grass and trees on the edge. **Where wood, meadow, gravel and sand meet:** crisp edges with islands of the one in the other, thinning out by a reason; no blur, no salt and pepper. Trees in clumps, their own shadows long.
+
+## 09:03Z: `digBlocks` is right after all; you may take it, with a check of your own
+The fault was in the bench that built it: its search had come out empty. Proved again with the lane's own search in it: 232 pieces of a walk, and 123 made from the top level down by itself: no number differs, the picture the same; a piece 26.7 to 7.7 ms.
+**When you copy it:** in `Temp/swift-ground/quick.cjs` (`claude/think-swift-ground`) the body of `among` is only a mark, `/*AMONG*/`. Your own loop out of `lineAt` belongs there, from `let best = MOST` to before `return true`.
+**Before it stays in:** the land made from the top down, with and without it, at TEN places by dice, compared as numbers and as pictures you look at yourself; and the empty search as the planted fault: green slabs over the water, seen red.
+
+## 09:16Z: choosing the land, a question that costs 12 ms, new skins timed, and blue patches
+Bench: `claude/think-swift-ground`, `Temp/swift-ground/`. Small chip, SERVER busy beside it.
+**1. One line, all the way down from orbit:** `noShade` asks `gl.isTexture` in every picture that has no near things in it. That question waits for the card: some 12 ms a picture on the page's thread. Leave it out; `lost()` can forget the texture.
+**2. What a new skin costs to make:** on the card 1.0 ms with METRE's layers, 0.7 without. On the thread 0.8, of which 0.6 is putting numbers side by side: done in the helper that makes the square, 0.2 is left.
+**3. Choosing the land** (yours: 4 to 6 ms in the middle, one picture in twenty over 15 to 21; the bed by blocks already in):
+- Pieces are looked up by their text names thousands of times a picture. Remember the skin on its node, and mark a skin as gone when it is given up. The walk over the pieces then takes 0.8 to 1.0 ms instead of 1.5 to 1.8: the same choice in 135 of 135 eyes.
+- Finer pieces, their corners and their skins' numbers from helper threads; the page only passes them on.
+- Choosing in one picture, making ready in the next. The choice looks 0.06 radians wider than the picture, and who turns faster is chosen for anew at once: no land missing at 170 and 400 degrees a second. The strip nobody sees needs its own faces in the budget (1.2 times), else the land in sight grows coarser.
+- **It stands so:** walking 1.9 ms (one in twenty 4.3) and nothing late; falling 1.2 (3.1), as yours; turning 2.0 (4.1), but some 950 of 193,800 cells late in the middle where yours has 80. So: a bench, not a finished thing. `choose.js`; `late.js` is the test that shows what one SEES late.
+**4. Blue patches,** in your own drawing too, with nothing of the bench in it: standing at the landing place, 6 degrees right of the river's way, 17 down: flat blue under the grass at one's feet and in small triangles in the river's bed, left. All land was there.
+**5. Hold yourself to the budget by one command:** merge your newest into a copy of the bench, make `Temp/round-ground/measure.html`, then `node Temp/swift-ground/table.cjs`: every part's price, against 16 and 20 ms.
