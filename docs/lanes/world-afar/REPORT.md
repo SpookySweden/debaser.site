@@ -7,17 +7,18 @@
 
 ## What isn't right
 1. **"At most 6 cells of 100 unlike, none by a family" holds only if an edge may lie one cell aside.** So counted: 1.3 to 3.8 of 100 at 40 cells, 0.6 to 2.0 by a family (four sides of the world). Cell for cell it is 5 to 14, and 3 to 10 by a family: **missed.** The card is no nearer to itself: against its own large ball counted small it is 6 to 15 off. It asks one place in a cell and tears its edges; the small ball counts what lies in the cell.
-2. **Nothing was timed on a real card.** From 2.4 radii out to 40 cells the page now reads the card's ball back into its own cells, so that moons and dust lie before and behind it. A read-back makes the page wait for the card. How long, only a real chip can tell: **the first thing to measure.** If it is dear: lay the card's picture under the page's instead, and lose the glow of dust before the ball.
+2. **PLEASE TIME: the read-back, on the small chip.** From 2.4 radii out to 40 cells the page reads the card's ball back into its own cells (so moons and dust lie before and behind it), and waits for the card while it does. It is the ball's own square of cells already, not the whole picture. **How to read it:** `/forum?land=1`, wait for the ground, one to seven rolls out: the corner then says `READ BACK`, the middle and one in twenty, in ms. (Here, with a card a processor imitates, 10 ms: that says nothing.) If it is over 1 ms: two buffers in turns, one picture late, as the feedback allows; not built before the number is known.
 3. **0.71 ms at 40 cells, where 0.6 is allowed**, on this rented processor; 0.17 at 20, 0.04 at 10 (allowed: 0.1).
 4. **Another world changes its look once while one watches:** today's ball stands there until its helpers have told level 0 (3.5 to 9.5 s here, with two or three browsers on the machine; the brief wants no such change). Sooner would be to begin at the system's edge, for the world one looks at. And **only the world one goes to** is made: the other worlds of a system stay today's points and balls, so a sibling's colour isn't its land's yet. The brief wants their mean ink and small sheet too; at some 20 s of a processor a world that must be a queue at rest, not built.
 5. **Step 6 isn't done: no clouds.** `weather-way` has them from space, but the page's card doesn't draw them yet. Clouds on the small ball alone would vanish at 40 cells.
 6. The very first picture at the opening shows no lit ball: the land is turned to its sun only once one picture has told where that is.
 7. From 111 to 139 cells the card's level 1 comes in, and a roll there changes 12 cells of 100 on one side of the world (3 on the other). That is the card's own join, not this change of drawers.
-8. A thin pale ring stands on the ball between some 50 and 110 cells: a mark of the page's own that was there before. Left alone.
+8. **The thin pale ring is found and gone:** it was the front of the page's ripple (`zoomfx.ts` `rippleDraw`), which runs over a ball from the middle out whenever the page changes how it draws it: at 5 cells, 4 radii, 2.4 radii. For these worlds nothing changes there, so no ripple runs any more (one line in `draw-bodies.ts`). All others keep theirs.
 9. Which side one comes in over hangs on the hour; it may be the night side. That is the page's camera.
 10. The prepared world was tried from four sides, two others (ocean, desert) from afar, one (temperate) down to the water. `Temp/ball-map/still.cjs --was` no longer runs: `round.ts` has changed under the line it replaces.
 
 ## What had to be mended outside this lane's files, for their keepers to look at
+**The two mends for the card are one commit of their own, 84327391c**, straight on the line's 829b6524a: it can be taken as it is. The line up to there is merged in here; my claims, SAME, LAND and BENCH hold with it.
 | File | Line | Why |
 |---|---|---|
 | `round/paper.ts` | `own_ *= ...` only from level 1 on | where a cell covers more than a sample the look asks the parent. Level 0 has none and read a corner of its own sheet, four times too large: three quarters of the ball at 40 cells. **Today's ball had it too, in its outermost cells** |

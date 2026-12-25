@@ -380,13 +380,13 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     if (dead || picture === null || gl === null) return false;
     if (!ready) { if (drawer.drawn.length > 0) since += 1; if (since === 0 || (drawer.told.waiting > 0 && since <= 60)) return false; ready = true; say('THE NEW GROUND'); }
     if (bytes.length < wide * tall * 4) bytes = new Uint8Array(wide * tall * 4);
-    gl.readPixels(x0, h - y1, wide, tall, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+    clock.read(() => gl.readPixels(x0, h - y1, wide, tall, gl.RGBA, gl.UNSIGNED_BYTE, bytes));
     if (CARE.lost()) { give('THE GRAPHICS CARD WAS LOST'); return false; }
     for (let y = 0; y < tall; y += 1) for (let x = 0, o = (tall - 1 - y) * wide * 4, k = (y0 + y) * w + x0; x < wide; x += 1, o += 4, k += 1) {
       const a = bytes[o + 3]; if (a === 0) continue;
       const was = pixels[k], left = (255 - a) / 255; pixels[k] = pixel(Math.min(255, Math.round(bytes[o] + (was & 255) * left)), Math.min(255, Math.round(bytes[o + 1] + ((was >>> 8) & 255) * left)), Math.min(255, Math.round(bytes[o + 2] + ((was >>> 16) & 255) * left)));
     }
-    SEEN.pictures += 1; return true;
+    SEEN.pictures += 1; clock.done(up, w, h); return true;
   };
   /** Under the terrain camera the small ball stands in for land that hasn't come, and one falls no lower than this until it has (metres). */
   const STANDS_IN = 1.6e6;
@@ -494,7 +494,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
       context.drawImage(picture, 0, 0);
       context.globalCompositeOperation = 'source-over';
       if (CARE.lost()) { give('THE GRAPHICS CARD WAS LOST'); return 'again'; }
-      SEEN.land = true; SEEN.pictures += 1; clock.done(it.up ?? 0, it.w, it.h);
+      SEEN.land = true; SEEN.pictures += 1; clock.near(); clock.done(it.up ?? 0, it.w, it.h);
       return 'shown';
     },
   };
@@ -503,13 +503,17 @@ let gone = 0;
 
 /**
  * HOW LONG A PICTURE TAKES, for the corner: the middle of the last 240 and one in twenty, said once a second. `PICTURE`: from one to the next, as one sees it (a screen's own pace, 16.7 at 60 a second, is the least it can be).
+ * `READ BACK` (A WORLD FROM AFAR): how long the page waits for the card's ball to come into its own cells, from 2.4 radii out to 40 cells; of that ball's own square alone.
  * `WORK`: this thread's own, sky and all, from the step to the canvas. `CARD`: the land on the card by the card's own clock, where it has one and tells (many don't).
  */
 function makeClock(say: (words: string) => void) {
-  const all: Record<'PICTURE' | 'WORK' | 'CARD', number[]> = { PICTURE: [], WORK: [], CARD: [] }, note = (w: keyof typeof all, ms: number): void => { all[w].push(ms); if (all[w].length > 240) all[w].shift(); };
+  const all: Record<'PICTURE' | 'WORK' | 'CARD' | 'READ BACK', number[]> = { PICTURE: [], WORK: [], CARD: [], 'READ BACK': [] }, note = (w: keyof typeof all, ms: number): void => { all[w].push(ms); if (all[w].length > 240) all[w].shift(); };
   let from = 0, shown = 0, told = 0, asked: { gl: WebGL2RenderingContext; own: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null; out: WebGLQuery[]; on: WebGLQuery | null } | null = null;
   return {
     begin(): void { from = performance.now(); },
+    /** The read-back, timed: over the ground there is none, so its old numbers go. */
+    read(work: () => void): void { const t = performance.now(); work(); note('READ BACK', performance.now() - t); },
+    near(): void { all['READ BACK'].length = 0; },
     /** Round what the card draws. (Its answers come some pictures later; nobody waits for them.) */
     card(gl: WebGL2RenderingContext, draw: () => void): void {
       if (asked === null || asked.gl !== gl) asked = { gl, own: gl.getExtension('EXT_disjoint_timer_query_webgl2') as { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null, out: [], on: null };
