@@ -7,7 +7,7 @@ import { cloudAt, detailOf, type GlobeView } from './starfieldplus/terrain/globe
 import type { World } from './starfieldplus/terrain/planet';
 
 /** Whole from so many radii off, gone at so many. */
-const FADES = { whole: 3, gone: 2.45 };
+const FADES = { whole: 4.2, gone: 2.45 };
 const DETAIL = new WeakMap<World, Float32Array>();
 /** How much of them there is, so many radii off. */
 export const cloudsFrom = (away: number): number => { const t = Math.min(1, Math.max(0, (away - FADES.gone) / (FADES.whole - FADES.gone))); return t * t * (3 - 2 * t); };
