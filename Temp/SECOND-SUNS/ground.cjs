@@ -186,7 +186,9 @@ const pose = () => {
   c.gVel.fill(0); c.tVel.fill(0); c.lhVel = c.userVel = 0; c.idle = -1e9; c.held = null;
   terrain.sun = null; terrain.late = 0;
 };
-const frame = (sec) => { hour(sec); pose(); step(); pose(); hour(sec); };
+// (The step ends at the hour asked for: the clock put back after it left the camera where the world is a moment later, and off one that goes fast round its suns that is out in space.)
+let went = 0;
+const frame = (sec) => { hour(sec - went); const was = M.SP.simTime(galaxy); pose(); step(); went = M.SP.simTime(galaxy) - was; pose(); };
 const pixels = new Uint32Array(W * H);
 const palette = T.inks(M.E);
 const picture = () => { M.D.omegaEngine.render(state, v, pixels, palette, env); return T.rgb(pixels, W, H, CELL); };

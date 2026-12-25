@@ -3,7 +3,7 @@
 'use strict';
 const { execFileSync } = require('node:child_process'), path = require('node:path'), sharp = require('sharp');
 const [dot, sys, world, apart, out, places = '3'] = process.argv.slice(2), G = path.join(__dirname, 'ground.cjs');
-const run = (...a) => execFileSync(process.execPath, [G, '--dot', dot, '--sys', sys, '--world', world, ...(Number(apart) > 0 ? ['--apart', apart] : []), '--live', '1', '--share', process.env.SHARE ?? '0.3', '--wide', process.env.WIDE ?? '0', ...a], { encoding: 'utf8', maxBuffer: 1e8 });
+const run = (...a) => execFileSync(process.execPath, [G, '--dot', dot, '--sys', sys, '--world', world, ...(Number(apart) > 0 ? ['--apart', apart] : []), '--live', '1', '--share', process.env.SHARE ?? '0.3', '--wide', process.env.WIDE ?? '0', '--days', process.env.DAYS ?? '60', ...a], { encoding: 'utf8', maxBuffer: 1e8 });
 (async () => {
   const said = run(Number(apart) > 0 ? '--find' : '--beside', places); console.log(said);
   const day = Number(/a day is ([\d.]+)/.exec(said)[1]), best = said.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)), tiles = [], [W, H, GAP] = [260, 140, 4];
