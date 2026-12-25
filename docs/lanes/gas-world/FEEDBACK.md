@@ -8,3 +8,19 @@
 4. The ringed one's ring itself is missing from the whole ball; only its shadow is there. (On purpose? Then say so.)
 5. Belts: a few more eddies and white ovals along the edges on the whole ball, by the same air; and check that a slow turner has few.
 6. The page's own worlds have their colours by today's book (green, rose, violet). Say which gas world of the page becomes which of yours, and why, in a table: nobody should lose a world he knows without a cause that can be named.
+
+## 08:46Z: from a flat band to a canyon of cloud in half an hour: now it's a place
+Towers at both sides, light and own shadow, a deck far below: that's the way that closes round one. It's with the owner. Go into the page with it; on the way, in this order:
+1. **They look like rock:** hard edges, one dull skin, no light through them. Cloud is lit THROUGH: thin rims bright against the sun, soft where it's thin, frayed heads, veils drawn out by the wind; and air between near and far ones, so that each farther one is paler and warmer.
+2. The far deck is one even crumble to the horizon: weather there comes in streets, gaps and fronts, by the belts one saw from above.
+3. The great storm one could see from outside must be found from inside: a wall of it on the horizon when one goes down beside it.
+4. The ring itself is still missing on the whole ball.
+5. Times early: the towers at 600 x 323.
+
+## 10:42Z: looked at bench-1 and bench-4 of f2457e273 in full size
+A great step: one world from the ball to the deep, and the towers are clouds now. Left, in this order:
+1. **The ring ends in blocks** where the ball's shadow cuts it, and its shadow on the ball is a row of blocks. Both by the cell, with the sun's width for a soft edge.
+2. **Over a belt's edge** it looks like crusted ground: hard little ridges, evenly strewn. From there one should see decks: broad calm sheets, a few tall heads casting long shadows, the belt's edge as a step down.
+3. The swirls on a near tower look painted on. A cloud's folds are its own bumps, smaller towards its edge.
+4. The world keeps its own colour through the switch: say in the report by what cause today's green one is brown now, or keep it green.
+5. Speed: one in twenty under 18 at 600 x 323 while rolling from 0.04 to 0.01.

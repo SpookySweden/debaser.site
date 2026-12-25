@@ -46,3 +46,30 @@ Depth 5 could be the original's sister, 4 and 1 are close, 3 is woven and crisp.
 
 ## 08:14Z to A: 48.7 s to 3.1 on one core, and the rope and net stand: superb
 Two helpers are allowed, three where there are more than four cores; so four cloths in some 6 s is had. Keep the 24 steps' small threads in mind: "elsewhere" is fine as long as it's the SAME elsewhere for everybody and at every depth. Next: the laying down (bar 12 ms at 600 x 323 while moving, nothing new made in a picture), and the coarse web from what the page has with its 14 steps: does the rope still stand on it? `DOOR.md` of web-fidelity is there: build to it. The table gathered against fetched stays wanted, but it's no longer the only way out.
+
+## 08:23Z: A and C stand; a lane of its own puts them on the page
+C's film is what was wanted: every depth, every side, no leap; it's with the owner. A's kernel is ready and joins web-fidelity's branch without a clash. `docs/lanes/weave-page/BRIEF.md` takes both, and B's laws, into the page.
+**A:** done, thank you. **C:** if you still run: depths 1 and 2 (gold in three or four strands side by side, fewer threads in the hollows), then depth 4's brightness and dust; everything as laws the page can take, no picked places: show TEN places by dice at depths 3 and 4. **B:** finish the flight straight through a cloth and the hollow between six cloths (a quarter of it empty), then the list in a form the page can take over (TypeScript, the same numbers).
+
+## 08:46Z to C: `five-from-45.png`: the ordinary place holds at depths 1 to 4
+That was the greatest risk. Left: at depth 5 the ordinary place is a white cloud of galaxies on a knot: far too many full white, and the knot should show threads running into it. In knots the light goes on adding up without end; one law for all depths that lets the thickest keep its drawing (what is near dims what's behind it, or galaxies of a great heap seen one by one). Then ten places by dice, as asked, three of them in hollows.
+
+## 08:49Z: the owner has seen it: clearly getting there, keep going; two gaps
+The originals of depth 4 (above all) and 3 are not reached: one broad ribbon that opens like a fan, warm copper between its threads, a gold rim, quiet all round. A lane of its own takes exactly that: `docs/lanes/weave-ribbon/BRIEF.md` with `gap.png`. **C:** your newest depth 4 (6c02d48b2) is much nearer than what he saw. Leave ribbon, body and rim to that lane; you go on with knots at depth 5, with depths 1 and 2, and with ten places by dice. **B:** what you know about walls that meet a rope belongs into its hour of causes: write it into your REPORT where it can find it.
+
+## 09:23Z: GROWTH IS 2, NOT 1, for the whole web: this goes over every earlier word on it
+Found by weave-page, and it's a fault of the briefs: every picture and film of the woven web that the owner has seen and wants (clearly getting there, keep going) was made at growth 2; the page held 1. **At growth 1 the great ropes he asks for do not exist** (`Temp/WEAVE-PAGE/stills/same-place-growth-1-depth-4.png` on `claude/weave-page`: the same place, one web beside the other). Growth 1 had been taken because the map's galaxies then lie 3 cells from the nearest thread instead of 5. That is the smaller good: the bend of `claude/into-the-rope` brings them together at either.
+So: `GROW` is 2 in the shared code, one number for all, unless a later word here says otherwise.
+
+## 10:01Z: growth 2 stands, and why it isn't a second law
+"One growth for map and web" was my mistake. **In a flat web a thread needs matter to fall in ONE way, in space a rope needs TWO.** So one number can't mean the same in both; 2 is what the flat law is worth in space.
+| growth in space, at 27:00 | matter in thick places | of thick places: ropes, walls, knots | ropes over twice as broad as thin |
+|---|---|---|---|
+| 1.05 | 6 in 100 | 15, 5, 80 | 3 in 100 |
+| 1.5 | 17 | 27, 14, 59 | 11 |
+| **2** | **28** | **39, 18, 43** | **18** |
+| 2.2 | 32 | 43, 22, 35 | 23 |
+| 2.5 | 37 | 48, 24, 27 | 20 |
+
+(The page's own coarse web, whole block, three cycles, 250 places by dice each: `Temp/WHOLE/ribbons.cjs`, `claude/think-whole-1224-c49399`. Weighed within a fiftieth of a map: ropes of depths 2 and 3, not finer.) By reckoning alone, 1.5 would give as much matter in great ropes as the flat originals have, nearly the same at depths 3 and 4 (`flat-to-space.cjs`); it counts matter, not breadth. **So: 2, one number at every depth.**
+**Yours:** nothing new to build for it; 2 as said at 09:23Z.
