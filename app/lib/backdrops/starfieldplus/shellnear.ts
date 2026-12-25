@@ -364,7 +364,7 @@ export type Out = { readonly wide: number; readonly lit: number; readonly age: n
 type Laid = { outs: Out[]; hot: number; kept: Kept; view: View; made: number; ref: number };
 /** What was shown last (`seen`): a jump in time is told by that, not by what is kept, which is always a little behind. */
 /** (Light on it, red green blue as it is laid, and how much it covers: 0 to 1 for one shell.) `base`: how far the last whole one has dissolved into the newest. */
-type Sum = { seen: Laid | null; was: Float32Array; is: Float32Array; next: Float32Array; now: Float32Array; of: Laid | null; to: Laid | null; row: number; base: number; glow0: number; glow1: number; shown: number; last: number; live: boolean; coarse: boolean; lo: Int16Array; hi: Int16Array; /** `now` made smaller, by halves (`smaller`): how many of them are of what is shown. */ halves: Half[]; ready: number };
+type Sum = { seen: Laid | null; was: Float32Array; is: Float32Array; next: Float32Array; now: Float32Array; /** From where to where each row of those four has anything (`endsIn`): a shell is round, and its plate a square with a wide rim. */ ends: { was: Int16Array; is: Int16Array; next: Int16Array; now: Int16Array }; of: Laid | null; to: Laid | null; row: number; base: number; glow0: number; glow1: number; shown: number; last: number; live: boolean; coarse: boolean; lo: Int16Array; hi: Int16Array; /** `now` made smaller, by halves (`smaller`): how many of them are of what is shown. */ halves: Half[]; ready: number };
 /** A plate of `side` places, and from where to where each of its rows has anything. */
 type Half = { readonly side: number; readonly data: Float32Array; readonly lo: Int16Array; readonly hi: Int16Array };
 let SUMS = new Map<number, Sum>();
@@ -378,12 +378,24 @@ export function shellsOf(sky: object): Mine {
   SUMS = mine.sums;
   return mine;
 }
+/** Notes from where to where row `j` of a plate has anything at all (`side` to -1: nothing). */
+function endsIn(data: Float32Array, ends: Int16Array, j: number): void {
+  const { side } = PLATE;
+  const row = j * side * 4 + 3;
+  let first: number = 0;
+  while (first < side && data[row + first * 4] === 0) first += 1;
+  let last = side - 1;
+  while (last > first && data[row + last * 4] === 0) last -= 1;
+  ends[j * 2] = first;
+  ends[j * 2 + 1] = first === side ? -1 : last;
+}
 function sumOf(id: number): Sum {
   let sum = SUMS.get(id);
   if (sum === undefined) {
     const { side } = PLATE;
     const empty = (): Float32Array => new Float32Array(side * side * 4);
-    sum = { seen: null, was: empty(), is: empty(), next: empty(), now: empty(), of: null, to: null, row: -1, base: 1, glow0: 0, glow1: 0, shown: -1, last: 0, live: true, coarse: false, lo: new Int16Array(side), hi: new Int16Array(side), halves: [], ready: 0 };
+    const bare = (): Int16Array => Int16Array.from({ length: side * 2 }, (_, n) => (n % 2 === 0 ? side : -1));
+    sum = { seen: null, was: empty(), is: empty(), next: empty(), now: empty(), ends: { was: bare(), is: bare(), next: bare(), now: bare() }, of: null, to: null, row: -1, base: 1, glow0: 0, glow1: 0, shown: -1, last: 0, live: true, coarse: false, lo: new Int16Array(side), hi: new Int16Array(side), halves: [], ready: 0 };
   }
   SUMS.delete(id);
   if (SUMS.size >= KEEP) SUMS.delete(SUMS.keys().next().value as number);
@@ -623,13 +635,17 @@ export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number
   if (still) {
     sum.of = laidNow();
     sum.glow0 = sum.glow1 = glow;
-    for (let row = 0; row < side; row += 1) sumRow(kept.body, form, sum.of, side, row, sum.is, row * side * 4);
+    for (let row = 0; row < side; row += 1) {
+      sumRow(kept.body, form, sum.of, side, row, sum.is, row * side * 4);
+      endsIn(sum.is, sum.ends.is, row);
+    }
     Object.assign(sum, { row: -1, to: null, base: 1, shown: -1, live: true, coarse: false });
   } else if (how === 2 || far0) {
     // (Nothing kept is like it: a coarse one now, and the full one dissolves in.)
     sum.of = laidNow();
     sum.glow0 = sum.glow1 = glow;
     sumCoarse(kept, sum.of, sum.is);
+    for (let row = 0; row < side; row += 1) endsIn(sum.is, sum.ends.is, row);
     Object.assign(sum, { row: -1, to: null, base: 1, shown: -1, live: true, coarse: true });
   } else if (made.share > 0) {
     if (sum.row < 0 && (how === 1 || sum.coarse)) {
@@ -638,9 +654,13 @@ export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number
     }
     const rows = Math.max(4, Math.round(A_PICTURE.sum * made.share));
     if (sum.row >= 0 && sum.to !== null) {
-      for (let k = 0; k < rows && sum.row < side; k += 1, sum.row += 1) sumRow(kept.body, form, sum.to, side, sum.row, sum.next, sum.row * side * 4);
+      for (let k = 0; k < rows && sum.row < side; k += 1, sum.row += 1) {
+        sumRow(kept.body, form, sum.to, side, sum.row, sum.next, sum.row * side * 4);
+        endsIn(sum.next, sum.ends.next, sum.row);
+      }
       if (sum.row >= side) {
         [sum.was, sum.is, sum.next] = [sum.is, sum.next, sum.was];
+        [sum.ends.was, sum.ends.is, sum.ends.next] = [sum.ends.is, sum.ends.next, sum.ends.was];
         sum.glow0 = sum.glow1;
         sum.glow1 = glowOf(sum.to.outs);
         Object.assign(sum, { of: sum.to, to: null, row: -1, base: sum.live ? 0 : 1, live: true, coarse: false, shown: -1, last: ref });
@@ -660,7 +680,15 @@ export function drawShells(pixels: Uint32Array, w: number, h: number, cx: number
     for (let j = 0; j < side; j += 1) {
       let first: number = side;
       let last = -1;
-      for (let i = 0, at = j * side * 4; i < side; i += 1, at += 4) {
+      // (Only where either of the two has anything; and what the last picture had beyond that is wiped.)
+      const { ends } = sum;
+      const from = Math.min(ends.was[j * 2], ends.is[j * 2]);
+      const to = Math.max(ends.was[j * 2 + 1], ends.is[j * 2 + 1]);
+      const [had, hadTo] = [ends.now[j * 2], ends.now[j * 2 + 1]];
+      if (hadTo >= had && (had < from || hadTo > to)) now.fill(0, (j * side + had) * 4, (j * side + hadTo + 1) * 4);
+      ends.now[j * 2] = from;
+      ends.now[j * 2 + 1] = to;
+      for (let i = from, at = (j * side + from) * 4; i <= to; i += 1, at += 4) {
         const cover = was[at + 3] + (is[at + 3] - was[at + 3]) * part;
         now[at + 3] = cover;
         if (cover <= 0.004) {
