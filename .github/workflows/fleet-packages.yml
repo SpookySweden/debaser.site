@@ -1,0 +1,29 @@
+# The fleet's packages, kept where every branch can find them. What a run of GitHub's keeps is seen by its own branch and by nobody else, but for what is kept on main: and the fleet only ever runs on
+# throwaway branches, so more than half its computers installed everything anew (12 to 35 seconds each, 2026-12-25). So main keeps them, under the name fleet.yml looks for.
+# No secret is used here: never add one.
+name: fleet packages
+on:
+  push:
+    branches: [main]
+    paths: ['package-lock.json', '.github/workflows/fleet-packages.yml']
+  # (What nobody asked for in seven days is thrown away: once a week makes sure of it.)
+  schedule:
+    - cron: '17 4 * * 1'
+permissions:
+  contents: read
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - id: packages
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: packages-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - if: steps.packages.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund

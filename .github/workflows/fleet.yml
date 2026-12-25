@@ -63,8 +63,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      # (Only looked for: main keeps them for everybody, fleet-packages.yml. What is kept on a throwaway branch nobody else ever sees.)
       - id: packages
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: node_modules
           key: packages-${{ runner.os }}-${{ hashFiles('package-lock.json') }}

@@ -240,7 +240,7 @@ function tell({ name: called, text, ok, seconds }, job) {
   if (!ok && /^FAIL check-/m.test(text)) redJobs += 1;
   if (!ok) reds.push(...[...text.matchAll(/^FAIL (check-[\w-]+\.cjs)/gm)].map(([, name]) => name));
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${called} (${seconds} s${ok ? '' : `, ${job.conclusion}`})${ok ? '' : `  log: ${relative(ROOT, file).replace(/\\/g, '/')}`}`);
-  if (!ok) {
+  if (!ok && job.conclusion !== 'cancelled') {
     const at = text.lastIndexOf('##[error]Process completed');
     const lines = text.slice(0, at === -1 ? undefined : at).trimEnd().split('\n');
     const red = lines.filter((line) => /^(FAIL|RED|not ok|\s+FAIL)|error TS|✖ \d+ problem|checks passed|did not pass|failed:/i.test(line));
