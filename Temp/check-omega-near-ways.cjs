@@ -12,7 +12,11 @@ const CLAIMS = {
   3: ['rolled in and out again: the same zoom to a thousandth, the same sun followed', [`${SP}hands-picks.ts`, 'visit.way?.sun ?? sun.shown * outBy', 'sun.shown * outBy']],
   4: ['on a click the world never grows by more than a third in a tenth of a second, nor does the flight pass by its sun', [`${SP}step-visit.ts`, "nearly('way') && !state.rushing) flyToWorld", 'false) flyToWorld']],
   5: ['the dust from inside has no ring about the sun but at a lane: along a circle its light never steps by over a tenth', [`${SP}system-dust.ts`, 'if (qa < 0) light = along(dx, dy, dz, near, b, begin, end);', 'if (qa < 0) light = 0;']],
+  7: ['black stays black: out in the gulf, 60 degrees off the galaxy\'s plane, 95 of 100 cells are 0 but for the stars', [`${SP}sky-band.ts`, 'if (seen < 0.35) continue;', '', 'lit = most * full * full;', 'lit = most * 0.5;']],
   8: ['no sun, no light: a system whose sun is out has no dust to be seen', [`${SP}draw-last.ts`, 'if (shines <= 0) return;', '', 'sheet, share * shines, kept', 'sheet, share, kept', 'ink, share * shines, kept', 'ink, share, kept']],
+  9: ['in the gulf a far dark cloud has no light of its own: a dark patch is black, not a brown one before the band', [`${SP}nebula/live.ts`, '** OWN * outs * blackThere(near)', '** OWN', '* outs * (v === round', '* (v === round', 'floor: v === round ? 0 : FAINTEST * (1 - blackThere(near))', 'floor: 0']],
+  10: ['from one sun to another the band\'s light never falls under two thirds of what it was', [`${SP}sky-band.ts`, 'Object.assign(band, { field, x, y, z, work: null });', 'Object.assign(band, { field, x, y, z, work: null, now: null, shown: 0 });']],
+  11: ['the band is there: rolled in at a hand\'s pace it is whole before the third roll of the gulf, and holds three times the light there was', [`${SP}band-helper.ts`, 'if (failed || (bandThread.start === null', 'if (true || (bandThread.start === null']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
@@ -86,6 +90,52 @@ function one(c, planted) {
     for (const r of [24, 40, 64, 100]) { const read = (t) => { const x = (w / 2 + r * Math.cos(t)) / sheet.tile, y = (h / 2 + r * Math.sin(t)) / sheet.tile, i = x | 0, j = y | 0, u = x - i, v = y - j, n = j * sheet.across + i; return (sheet.r[n] * (1 - u) + sheet.r[n + 1] * u) * (1 - v) + (sheet.r[n + sheet.across] * (1 - u) + sheet.r[n + sheet.across + 1] * u) * v; }; let last = read(0); const each = 2 / r; for (let t = each; t < Math.PI * 2; t += each) { const v = read(t); step = Math.max(step, Math.abs(v - last)); last = v; } }
     let lit = 0; for (const v of sheet.r) if (v > bright * 0.15) lit += 1;
     say(bright > 10 && step / bright < 0.1 && lit / sheet.r.length > 0.1, `the largest step between neighbours, two cells apart, on four circles: ${(100 * step / bright).toFixed(1)} of 100 of its brightest; ${(100 * lit / sheet.r.length).toFixed(0)} of 100 of the picture has dust in it`);
+  }
+  /** At this case's sun, looking along the galaxy's plane past its heart, so far out in its gulf. */
+  const inGulf = (T, zoom, pitch = -0.05, rest = 150) => { const { g, who } = T; T.atSun(who.sun); const s = g.systems[who.sun]; Object.assign(g.visit, { yaw: Math.atan2(-s.x, -s.z), pitch, zoom, shown: zoom }); T.go(rest, 1); };
+  const most = (q) => Math.max(q & 255, (q >>> 8) & 255, (q >>> 16) & 255);
+  if (c === '7') {
+    const T = stand('middle', small); inGulf(T, 60, -Math.PI / 3);
+    // (Cell by cell where its line of sight goes: 60 degrees off and more; not round the sun one goes to. A star is a cell with four dark ones two off.)
+    const c3 = T.St.galaxyCameraOf(T.g), sun = T.spot(T.who.sun, -1); let all = 0, lit = 0, stars = 0;
+    for (let y = 2; y < T.h - 2; y += 1) for (let x = 2; x < T.w - 2; x += 1) {
+      const a = (x - T.w / 2) / c3.focal, b = (T.h / 2 - y) / c3.focal, up = (c3.fy + c3.ry * a + c3.uy * b) / Math.sqrt(1 + a * a + b * b);
+      if (Math.abs(up) < Math.sin(Math.PI / 3) || Math.hypot(x - sun.x, y - sun.y) < 45) continue;
+      all += 1; const i = y * T.w + x; if (most(T.pixels[i]) === 0) continue;
+      if ([-2, 2, -2 * T.w, 2 * T.w].filter((d) => most(T.pixels[i + d]) === 0).length >= 3) stars += 1; else lit += 1;
+    }
+    say(all > 5000 && lit / all < 0.05 && stars / all < 0.12, `of ${all} cells 60 degrees off the plane and more ${((100 * lit) / all).toFixed(1)} of 100 have light in them that is no star's, and ${((100 * stars) / all).toFixed(1)} a star's`);
+  }
+  if (c === '9') {
+    const T = stand('middle', { ...small, w: 600, h: 323 }), V = T.K.at('starfieldplus/nebula/live'), Ke = T.K.at('starfieldplus/nebula/kept'); inGulf(T, 60);
+    const sheet = V.dustStands(T.w, T.h); if (sheet === null) return fail('no cloud was laid');
+    let under = 0, dim = 0; for (const q of sheet) if ((q & Ke.VEIL) !== 0) { under += 1; const l = most(q); if (l > 0 && l < 36) dim += 1; }
+    say(under > 200 && dim / under < Number(process.env.DIM || 0.1), `${dim} of ${under} cells under a cloud's dust have a faint light of their own`);
+  }
+  if (c === '10') {
+    const T = stand('middle', small), B = T.K.at('starfieldplus/sky-band'), H = T.K.at('starfieldplus/band-helper'), { g, who } = T; H.bandThread.start = null;
+    const field = g.portrait.skyField(g.age), a = g.systems[who.sun], b = g.systems.find((s) => Math.hypot(s.x - a.x, s.y - a.y, s.z - a.z) > field.radius * 0.1), band = B.newBand(), U = T.K.at('starfieldplus/universe'), camera = U.newCamera(), px = new Uint32Array(300 * 162);
+    camera.focal = 165; camera.yaw = Math.atan2(-a.x, -a.z); U.aimCamera(camera);
+    const light = () => { px.fill(0); const by = B.bandComes(band, false); for (const [sky, part] of B.skiesOf(band)) B.bandGrains(px, 300, 162, band, sky, camera, part * by, 0xffffffff, 0xffffffff, null, null, 0); let s = 0; for (const q of px) s += q & 255; return s / px.length; };
+    B.bandStep(band, field, a.x, a.y, a.z, true); let was = 0; for (let k = 0; k < 60; k += 1) was = light();
+    let least = Infinity, last = 0; for (let k = 0; k < 420; k += 1) { B.bandStep(band, field, b.x, b.y, b.z, false); last = light(); least = Math.min(least, last); }
+    say(band.wait === null && band.work === null && least > Math.min(was, last) * (2 / 3), `${was.toFixed(1)} before, ${last.toFixed(1)} after, never under ${least.toFixed(1)} (420 pictures; the page makes it by itself here, the slow way)`);
+  }
+  if (c === '11') {
+    const light = [], whole = [];
+    for (const near of [false, true]) {
+      const T = stand('middle', { ...small, near }), { g, who, St, Wh } = T, far = T.K.at('starfieldplus/faraway').farNow; let share = null; try { share = T.K.at('starfieldplus/sky-band').bandNow; } catch { /* none */ }
+      St.goTo(g, who.sun, T.gv()); for (let q = 0; q < 700 && g.visit.arrive < 1; q += 60) T.go(60, 60);
+      const s = g.systems[who.sun], stars = Wh.starsOf(g) / Wh.sunIn(g), zoom = St.ZOOM_SYSTEM * (St.zoomMost(g, g.visit, T.gv()) / stars / St.ZOOM_SYSTEM) ** 0.42 * stars;
+      for (let k = 0; k < 30; k += 1) { Object.assign(g.visit, { zoom, shown: zoom, yaw: Math.atan2(-s.x, -s.z), pitch: -0.5 }); T.go(1, 6); }
+      T.point(null); let gulf = 0;
+      for (let roll = 0; roll < 40 && gulf < 8; roll += 1) { T.act('wheel-in'); T.go(18, 2); if (far.along > 0.02) { gulf += 1; if (near) whole.push(share.share); } }
+      // (Its area: a strip as high as a third of the picture, where the galaxy's plane crosses it: found by where the light is.)
+      const rows = Array.from({ length: T.h }, (_, y) => { let q = 0; for (let x = 0; x < T.w; x += 1) q += most(T.pixels[y * T.w + x]); return q / T.w; }), third = Math.floor(T.h / 3); let best = 0;
+      for (let y = 0; y + third < T.h; y += 1) best = Math.max(best, rows.slice(y, y + third).reduce((p, q) => p + q, 0) / third);
+      light.push(best);
+    }
+    say(whole[2] > 0.95 && light[1] > light[0] * 3, `how much of it is there, by the gulf's rolls: ${whole.map((v) => v.toFixed(2)).join(' ')}; its strip has ${(light[1] / light[0]).toFixed(1)} times the light it had`);
   }
   if (c === '8') {
     const T = stand('middle', small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now');

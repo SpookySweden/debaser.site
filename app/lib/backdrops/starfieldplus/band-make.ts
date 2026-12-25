@@ -23,7 +23,7 @@ const DEALT = 4000;
 /** They are kept by the part of the sky they lie in, so many to a side of each of its six faces (so those behind one cost nothing). */
 export const BINS = 8;
 /** Looking away from the heart the sky is darker, and the eye opens: so many times at the most. */
-export const OPENS = 2.2;
+export const OPENS = 1.9;
 function wayOf(n: number, out: Float64Array): void {
   const face = Math.floor(n / (SIDE * SIDE));
   const u = (((n % SIDE) + 0.5) / SIDE) * 2 - 1;
@@ -120,7 +120,7 @@ function grainsOf(band: Making, from: number, end: number): void {
     // (Few bright and many faint, as suns are.)
     const bin = (face * BINS + Math.min(BINS - 1, ((v + 1) / 2) * BINS | 0)) * BINS + Math.min(BINS - 1, ((u + 1) / 2) * BINS | 0);
     // (Each the brighter the more suns stand behind it: where they are few, faint points on black, not snow.)
-    band.bins[bin].push(x, y, z, (0.3 + 0.7 * dealt(k, 4) ** 3) * (0.45 + 0.55 * lightOfBand(seen * 1.6)), band.young[at] * 0.7 + 0.3 * dealt(k, 5) ** 3, neededFor(turn3) / Math.max(1e-6, seen));
+    band.bins[bin].push(x, y, z, (0.38 + 0.62 * dealt(k, 4) ** 3) * (0.45 + 0.55 * lightOfBand(seen * 1.6)), band.young[at] * 0.7 + 0.3 * dealt(k, 5) ** 3, neededFor(turn3) / Math.max(1e-6, seen));
   }
 }
 /** How much light a grain whose turn that is needs to be lit (`lightOfBand` turned round). */

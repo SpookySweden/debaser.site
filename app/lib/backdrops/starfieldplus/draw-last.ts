@@ -46,7 +46,7 @@ function stepSkyBand(f: DrawBodies): number {
   const { band } = nearOf(state), goal = state.systems[visit.system];
   bandStep(band, portrait.skyField(state.age) as Field, goal.x, goal.y, goal.z, still);
   // (It is ready before one is in the gulf, and whole by its third roll.)
-  return bandComes(band, still) * Math.min(1, farNow.along * 8);
+  return bandComes(band, still) * Math.min(1, farNow.along * 10);
 }
 /** The band's own faint light where its suns are thickest (behind the clouds before it: their dust hides it), and after the rest of what is faint its suns. */
 function drawBandLight(f: DrawBodies, pixels: Uint32Array, share: number, airy: number): void {
