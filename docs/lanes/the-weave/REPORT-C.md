@@ -59,7 +59,7 @@ The better of two passes, one thread, nothing beside it (`costs.py`). 76 million
 The page can bear 12. Gathering a cloth: 18 s (depth 1) to 100 s (depth 5) with three at a time on four cores. Lane A's kernel has it at 3.1 s on one core.
 
 ## How it is made
-1. `web.cjs`: the page's own coarse web (`web-zoom.ts`, growth 1) about a place on a rope. Its push and its flow at every step are written out. 15 to 32 s for a depth.
+1. `web.cjs`: the page's own coarse web (`web-zoom.ts`) about a place on a rope, **at growth 2** (`GROW` in `web-cloth.ts` on this branch, 0.38 at minute 27). All pictures here are made at 2; an earlier state of this report said 1, wrongly. Its push and its flow at every step are written out. 15 to 32 s for a depth.
 2. `cloth.py`: one flat piece of the even beginning, one and a half to three million dots. The coarse web pushes it all three ways: that bends, tilts and gathers it in real space. What that web's mesh can't hold, the cloth's own gravity does, on a mesh about half a cell wide. The ripples are the web's own.
 3. `nested.py`: the same planes at every depth, a finer piece set into each coarser one. Six contain the rope, 30 degrees apart, one goes straight across it.
 4. `fall.py`: draws all of it from anywhere, with true perspective. `look.py`: the originals' own laying down of cloth, scale, inks, hot gas and galaxies.
