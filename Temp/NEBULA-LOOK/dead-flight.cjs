@@ -1,6 +1,6 @@
 /*
  * NEBULA LOOK: A DEAD SUN SHINING IN THE CLOUD, by single turns of the wheel, in and out again, with a helper as slow as a laptop's (the coordinator, 2026-12-25).
- *   node Temp/NEBULA-LOOK/dead-flight.cjs <out folder> name=<x> [late=1] [lamp=yes|no] [begins=22 (ticks after its end)] [galaxy=2] [sun=20] [cloud=1167491264] [rests=2.7] [stay=6 (seconds by the star)] [again=1 (in a second time)]
+ *   node Temp/NEBULA-LOOK/dead-flight.cjs <out folder> name=<x> [late=1] [lamp=yes|no] [begins=22 (ticks after its end)] [galaxy=2] [sun=20] [cloud=1167491264] [rests=2.7] [stay=6 (seconds by the star)] [again=1 (in a second time)] [turn=0 (degrees the view is turned by, slowly, in the first half of the stay by the star; it stays so)]
  * A real sun of galaxy 2 at CYCLE 60, dead in a real dark cloud (SUNS' own, `SHELL-LIGHT/way-in.cjs`). Every stop of the wheel is a card on the sheet, and a line: how far off, the lamp's power, the picture's light, the worst corner of the picture from outside (`whole.cjs` `shape`).
  * And of every picture drawn while nothing rolls: the greatest leap of the light from one to the next, in hundredths of what it is: a flare or a drop. `red`: how much more red than green the picture has, the glow itself.
  * STEP: the greatest change of that red and of the light from ANY picture to the next, rolling too. It does NOT see a glow that goes out in one click: one sky gives way to the next over some fifty pictures (2026-12-25: 0.47 with the fault and without). For that set `red` beside itself from STOP to STOP. (`standing`: the flight's own beginning, no fault.)
@@ -35,7 +35,7 @@ const off = () => { const e = WH.galaxyCameraOf(g); return Math.hypot(e.x - all.
 const tick = () => NOW.livedBy(g).f * 1200, power = () => { const at = Y.standingNow?.(g)?.find((n) => String(n.name).includes(String(seed))) ?? null; return (at?.guestsAt?.(NOW.livedBy(g).f) ?? []).reduce((q, l) => q + l.power, 0); };
 St.goTo(g, sun, p.gv(), -1);
 for (let k = 0; k < 900 && (g.visit === null || g.visit.arrive < 1); k += 1) p.step(1000 / 60);
-const back = [s.x - all.x, s.y - all.y, s.z - all.z], long = Math.hypot(...back) || 1, yaw = Math.atan2(-back[0] / long, -back[2] / long) + 0.9;
+const back = [s.x - all.x, s.y - all.y, s.z - all.z], long = Math.hypot(...back) || 1; let yaw = Math.atan2(-back[0] / long, -back[2] / long) + 0.9;
 const hold = () => { if (g.visit !== null) Object.assign(g.visit, { yaw, pitch: -0.35 }); };
 for (let k = 0, zoom = 300; k < 60; k += 1) { hold(); Object.assign(g.visit, { zoom, shown: zoom }); p.step(1); zoom *= Math.min(4, Math.max(0.25, 4 / fromSun())); }
 const light = () => { let q = 0; for (const c of p.px) q += (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); return q / (3 * p.px.length); };
@@ -53,7 +53,7 @@ for (let k = 0; k < 60 * 12; k += 1) frame('standing', 0);
 const go = (way, act, enough) => { for (let n = 1; n <= 40; n += 1) { p.act(act); rolls = 40; for (let k = 0; k < beat; k += 1) { frame(way, n); if (k === beat - 20) { cards.push(p.keep()); const q = laid, bad = q === null ? null : shape({ lay: was }, W, H, q.c, q.tiles, q.made, q.full); told.push({ way, n, off: off(), tick: tick(), power: power(), light: light(), red: redOf(), level: levelOf(), bad }); } } if (enough()) return; } };
 go('in', 'wheel-in', () => fromSun() < 0.12);
 const inside = cards.length;
-for (let k = 0; k < 60 * Number(opt.stay ?? 6); k += 1) frame('resting', 0);
+for (let k = 0; k < 60 * Number(opt.stay ?? 6); k += 1) { if (k < 30 * Number(opt.stay ?? 6)) yaw += (Number(opt.turn ?? 0) * Math.PI) / 180 / (30 * Number(opt.stay ?? 6)); frame('resting', 0); }
 go('out', 'wheel-out', () => fromSun() > (opt.again === '1' ? 1.6 : 4));
 const gone = cards.length;
 if (opt.again === '1') go('again', 'wheel-in', () => fromSun() < 0.12);
