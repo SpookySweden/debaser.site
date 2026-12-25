@@ -160,6 +160,7 @@ static void drawStars(float every, float bright, float share) {
   star = calloc((size_t)w * h * 2, 4);
   for (int i = 0; i < many; i++) { const Line l = lines[i]; for (int k = 0; k + 1 < l.n; k++) { const u32 id = dice(i, 977) + k * 7919u; float n = share * M[l.at + k] / every, over = Rho[l.at + k] / crowd; if (over > 1) n *= powf(over, -tired); int c = (int)n; if (unit(dice(id, 5)) < n - c) c++; for (int j = 0; j < c; j++) { const V p = seen(P[l.at + k] + (P[l.at + k + 1] - P[l.at + k]) * unit(dice(id, j * 3 + 6))); const int x = (int)floorf(p[0]), y = (int)floorf(p[1]); if (x < 0 || y < 0 || x >= w || y >= h) continue; const float la = layer((p[2] - far_) / (2 * half_) + 0.5f); if (la <= 0) continue; float v = 0.1f * bright * powf(unit(dice(id, j * 3 + 7)) + 1e-5f, -0.8f) * la; if (v > 1) v = 1; float *o = star + (y * w + x) * 2; o[0] += v; o[1] += v * unit(dice(id, j * 3 + 8)); } } }
 }
+#ifndef FILM
 int main(int argc, char **argv) {
   argc_ = argc; argv_ = argv; clock0 = omp_get_wtime(); w = num("w", 384); h = num("h", 216); const char *kept = word("kept", "kept"); const int deep = num("deep", 3); char f[400]; int head[8]; float real[8];
   sprintf(f, "%s/cloth-%d.bin", kept, deep); FILE *in = fopen(f, "rb"); if (!in || fread(head, 4, 8, in) != 8 || fread(real, 4, 8, in) != 8) return 1; nx = head[0]; ny = head[1]; nz = head[2]; memcpy(lo, head + 4, 12); const size_t n = (size_t)nx * ny * nz; cloth = aligned_alloc(64, n * 16); if (fread(cloth, 16, n, in) != n) return 1; fclose(in);
@@ -173,3 +174,4 @@ int main(int argc, char **argv) {
   if (share < 1 || want == 0) drawCloth(want > 0 ? 1 - share : 1, num("cut", deep < 3 ? 4 : deep == 3 ? 5 : deep == 4 ? 7 : 6));
   FILE *out = fopen(word("out", "/tmp/out.lit"), "wb"); fwrite(lit, 4, SIZE, out); if (!star) star = calloc((size_t)w * h * 2, 4); fwrite(star, 8, (size_t)w * h, out); fclose(out); say("done"); return 0;
 }
+#endif
