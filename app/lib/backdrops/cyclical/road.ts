@@ -275,6 +275,9 @@ function sunSeenAt(galaxy: StarState, values: Values, x: number, y: number, reac
   return best;
 }
 
+/** How far over the plane's edge one looks at the end of it (radians). */
+const LEVEL = 0.05;
+
 /** The sun nearest a place; -1: none is left. */
 function sunNearest(galaxy: StarState, values: Values, to: Vec): number {
   let best = -1;
@@ -510,6 +513,8 @@ export function roadIn(galaxy: StarState, values: Values, at: { x: number; y: nu
   }
   if (visit.spot !== undefined && awayFrom(galaxy, visit.spot) < ROAD.near) land(galaxy, visit, values, visit.spot, at);
   visit.zoom = Math.max(zoomLeast(galaxy, visit, values), visit.zoom / (heartStep(galaxy, visit) ?? stepOf(galaxy, visit, 1)));
+  // (NEAR WAYS: in the gulf the view comes level with the galaxy's plane, a little with each roll: its band stands behind the sun one goes to, not out of sight over one's head.)
+  if (NEAR_WAYS.on && NEAR_WAYS.band && farNow.along > 0.05 && visit.spot === undefined && visit.heart === undefined) visit.level = Math.sign(visit.pitch || -1) * LEVEL;
   return true;
 }
 

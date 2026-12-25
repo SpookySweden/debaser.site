@@ -382,6 +382,8 @@ export type Visit = {
   deck?: number;
   /** NEAR WAYS: on the way to a world by the wheel: its day side is turned to only once it is near. */
   onWay?: boolean;
+  /** NEAR WAYS: the pitch the view is coming to in the gulf (a hand's drag ends it). */
+  level?: number;
   /** OMEGA, a ringed giant rolled down to (`giants.ts` ringside): where the orbit goes so its ring stands open ahead. */
   ringside?: Ringside | null;
   /** The ESC climb remembered (`features.terrain` only): ESC in the air climbed to SKYLINE, so the next one leaves. */

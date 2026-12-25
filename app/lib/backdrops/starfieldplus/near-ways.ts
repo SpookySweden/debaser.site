@@ -26,8 +26,8 @@ export const glareAt = (light: number, au: number, w: number): number => VEIL * 
 
 /** A sun is a hard point, never a ball of mist: of that veil only so much is haze close about it; the rest are its rays. */
 export const HAZE = 0.22;
-/** How far its rays go (cells), and how strong they are at its rim. */
-export const raysAt = (veil: number): number => veil * 0.62;
+/** How far its rays go (cells): past the brightest far star's from the first, for nothing in that sky is as near; and longer with every roll. */
+export const raysAt = (veil: number): number => 5 + veil * 0.8;
 /** The rays of a sun at a cell: four long, four short between them, each fading outward. `put`: a cell from the sun's own, and how much of its light. */
 export function raysOf(long: number, put: (dx: number, dy: number, share: number) => void): void {
   for (let s = 1; s <= long; s += 1) {
@@ -153,9 +153,9 @@ const line = new Float64Array(3);
 export function bandStep(band: Band, field: SkyField, radius: number, x: number, y: number, z: number, all: boolean): void {
   // (Its dust lies as stirred gas does: the block is made first, a slice a picture.)
   if (band.folds === null) {
-    band.making ??= foldsBySlices();
+    const making = (band.making ??= foldsBySlices());
     do {
-      const step = band.making.next();
+      const step = making.next();
       if (step.done === true) { band.folds = step.value; band.making = null; }
     } while (all && band.folds === null);
     if (band.folds === null) return;
