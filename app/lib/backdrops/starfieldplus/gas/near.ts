@@ -303,7 +303,12 @@ function* gather(s: NearSight, from: number, to: number): Generator<void, void, 
   if (first.length < many) first = new Int32Array(many + 64);
   first.fill(-1, 0, many);
   links = 0;
-  for (let p = 0; p < heads; p += 1) {
+  // (The farthest first, so that each column's list begins with the nearest: what stands behind that needn't be worked out.)
+  const order = new Float64Array(heads);
+  for (let p = 0; p < heads; p += 1) order[p] = Math.floor((pFar[p] - pWide[p]) * 4096 + 65536) * 16384 + p;
+  order.sort();
+  for (let k = heads - 1; k >= 0; k -= 1) {
+    const p = order[k] % 16384;
     const a = Math.max(from, Math.floor(pWay[p] - pHalf[p])), b = Math.min(to, Math.ceil(pWay[p] + pHalf[p]));
     if (links + b - a + 1 > chain.length) { const size = Math.max(65536, (links + b - a + 1) * 2), c = new Int32Array(size), d = new Int32Array(size); c.set(chain); d.set(owner); chain = c; owner = d; }
     for (let c = a; c <= b; c += 1) { chain[links] = first[c - from]; owner[links] = p; first[c - from] = links; links += 1; }
@@ -345,8 +350,17 @@ function heapOf(): Uint8Array {
 }
 /** How far round a ball a place on its disc lies, for its distance from the middle, squared (64 steps): what is on it crowds together toward its edge. */
 const BEND = Float32Array.from({ length: 66 }, (_, n) => { const d = Math.sqrt(Math.min(1, n / 64)); return d < 0.05 ? 1 : (Math.asin(d) / d) * (1 + 0.25 * d * d); });
-/** (`back`: how far off the next cloud behind the nearest is.) */
-const near = new Float32Array(2600), back = new Float32Array(2600), who = new Int32Array(2600), side = new Float32Array(2600), over = new Float32Array(2600);
+/**
+ * The nearest cloud at each row, and the next behind it (`back`): how far off, whose head, where on its disc, and how much of it there is (`much`: 1 and over, it hides all; under that
+ * a thin edge). `last`: how far off the one behind that is, as far as it was met. `shut`: neither is anything seen through the nearest there, nor does light come through it: what stands behind needn't be known.
+ */
+const near = new Float32Array(2600), who = new Int32Array(2600), side = new Float32Array(2600), over = new Float32Array(2600), much = new Float32Array(2600), shut = new Uint8Array(2600);
+const back = new Float32Array(2600), who2 = new Int32Array(2600), side2 = new Float32Array(2600), over2 = new Float32Array(2600), much2 = new Float32Array(2600), last = new Float32Array(2600);
+/**
+ * How deep into a head one still sees past it, and how deep light still comes through (as shares of its disc: 0 at its edge, 1 in its middle). A far one is a few cells wide: there both
+ * go as many CELLS deep as they must to be told, or its edge is one white line.
+ */
+const softOf = (cells: number): number => (cells > 21 ? 0.24 : cells < 12.5 ? 0.4 : 5 / cells), glowOf = (cells: number): number => (cells > 28 ? 0.5 : cells < 20 ? 0.7 : 14 / cells);
 /** How light each of the tones' steps is, 0 to 255; and how much is seen through so much air (of what one sees through at all), from a table. */
 const STEP_LIGHT = Float64Array.from({ length: TONES + 3 }, (_, n) => Math.min(1, n / TONES) ** 2 * 255);
 const THIN = Float32Array.from({ length: 1282 }, (_, n) => Math.exp(-((n / 256) ** 1.3)));
@@ -355,38 +369,42 @@ const thinned = (x: number): number => (x <= 0 ? 1 : x >= 5 ? 0 : THIN[(x * 256 
 function column(at: number): void {
   const s = seen, { look, ink, focal, height } = s, { step, low, light, part, round } = ring, out = ring.ink, top = ring.r0, tall = ring.r1;
   const col = (((ring.c0 + at) % round) + round) % round, base = col * ring.tall, camera = height / DEEP, tile = s.skin.curls[1], heaped = heapOf();
-  near.fill(1e9, top, tall); back.fill(1e9, top, tall);
+  near.fill(1e9, top, tall); back.fill(1e9, top, tall); much.fill(0, top, tall); shut.fill(0, top, tall); last.fill(1e9, top, tall);
   const way = (col / round) * Math.PI * 2, east = Math.sin(way), north = Math.cos(way);
   for (let link = first[at]; link >= 0; link = chain[link]) {
     const p = owner[link], r = pWide[p], turn = ((pWay[p] - col - Math.round((pWay[p] - col) / round) * round) / round) * Math.PI * 2;
     const far = pFar[p] * Math.cos(turn), aside = -pFar[p] * Math.sin(turn);
     if (far <= 0.02) continue;
     const u = aside / r, z = pHigh[p] - camera - (pFar[p] * pFar[p] * DEEP) / 2, thin = pFlat[p], k = focal / far, seed = (pSeed[p] * 60000) | 0;
-    if (u > 1.2 || u < -1.2) continue;
-    const reach = r * thin * 1.16;
+    // (As far up and down as its skin can stand out there at all.)
+    const stands = 1.376 - u * u;
+    if (stands <= 0) continue;
+    const reach = r * thin * Math.min(1.16, Math.sqrt(stands));
     let r0 = Math.ceil(UP * focal - (z + reach) * k - 0.5), r1 = Math.ceil(UP * focal - (z - reach) * k - 0.5);
     if (r0 < top) r0 = top;
     if (r1 > tall) r1 = tall;
     const per = 1 / (k * r * thin), mid = (UP * focal - z * k - 0.5);
-    const soft = pKind[p] === 5 ? 1.5 : 0.24;
+    const wide = k * r, soft = pKind[p] === 5 ? 1.5 : softOf(wide), whole = 1.1 / soft, glow = glowOf(wide);
+    // (One very near is torn less: its frays, many cells wide each, hung down from it as straight strips.)
+    const torn = far > 1.4 ? 1 : far < 0.5 ? 0.36 : far / 1.4;
     const tu = ((u * 46 + 512) | 0) + (seed & 255);
     // (What stands wholly behind another needn't be asked after.)
     const front = far - r * 1.2;
     for (let row = r0; row < r1; row += 1) {
-      if (front >= near[row]) {
-        // (But it may stand close behind the rim of what is nearest: then no light comes through there.)
-        if (front < back[row]) { const v = (mid - row) * per, d = 1 - u * u - v * v; if (d > 0) { const deep = far - Math.sqrt(d) * r * 0.9; if (deep < back[row]) back[row] = deep; } }
-        continue;
-      }
-      const v = (mid - row) * per;
+      const hidden = front >= near[row];
+      if (hidden && (shut[row] === 1 || front >= back[row])) continue;
+      const v = (mid - row) * per, e = 1 - u * u - v * v;
+      // (Behind what hides it, it only keeps the light from coming through there: its ball will do.)
+      if (hidden && much[row] >= 1) { if (e > 0) { const deep = far - Math.sqrt(e) * r * 0.9; if (deep < back[row]) { back[row] = deep; much2[row] = e * whole; } } continue; }
       // (Its edge isn't a circle: its swellings stand out there too, and the stirred air frays it.)
-      const q = ((((v * 46 + 512 + (seed >> 8)) | 0) & 255) << 8) | (tu & 255), rough = (tile[q << 1] - 128) * 0.0025 + (heaped[q * 3 + 2] - 150) * 0.0034;
-      const d = 1 + rough - u * u - v * v;
+      const q = ((((v * 46 + 512 + (seed >> 8)) | 0) & 255) << 8) | (tu & 255), d = (e < 0 ? e * 1.8 : e) + ((tile[q << 1] - 128) * 0.0025 + (heaped[q * 3 + 2] - 150) * 0.0034) * torn;
       if (d <= 0) continue;
-      // (And it is thin there: some cells of it are seen past. A veil is all so.)
-      if (d < soft * FRAY[((row * 7 + at * 3) & 7) * 8 + ((at * 5 + row) & 7)]) continue;
-      const deep = far - Math.sqrt(d) * r * 0.9;
-      if (deep >= near[row]) { if (deep < back[row]) back[row] = deep; } else { back[row] = near[row]; near[row] = deep; who[row] = p; side[row] = u; over[row] = v; }
+      const deep = far - Math.sqrt(d) * r * 0.9, m = d * whole;
+      if (deep < near[row]) {
+        // (What was nearest is the next now; where that is thin itself, some cells of it are seen past.)
+        if (much[row] >= 1 || much[row] >= FRAY[((row * 7 + at * 3) & 7) * 8 + ((at * 5 + row) & 7)]) { last[row] = back[row]; back[row] = near[row]; who2[row] = who[row]; side2[row] = side[row]; over2[row] = over[row]; much2[row] = much[row]; }
+        near[row] = deep; who[row] = p; side[row] = u; over[row] = v; much[row] = m; shut[row] = m >= 1 && e >= glow ? 1 : 0;
+      } else if (deep < back[row] && shut[row] === 0 && (m >= 1 || m >= FRAY[((row * 7 + at * 3) & 7) * 8 + ((at * 5 + row) & 7)])) { last[row] = back[row]; back[row] = deep; who2[row] = p; side2[row] = u; over2[row] = v; much2[row] = m; }
     }
   }
   const [sr, sg, sb] = s.sun, day = s.day, deepHere = Math.max(0, -camera), [hr, hg, hb] = look.haze;
@@ -397,43 +415,53 @@ function column(at: number): void {
   const floorAt = -1.06, [kr, kg, kb] = s.black, wr = 1 / (look.reach[0] * look.reach[0]), wg = 1 / (look.reach[1] * look.reach[1]), wb = 1 / (look.reach[2] * look.reach[2]);
   for (let row = top; row < tall; row += 1) {
     const slope = (UP * focal - row - 0.5) / focal;
-    let far = near[row], p = -1, li = 0.62, tone = 90, dust = 128, kind = 3, z = floorAt;
-    if (far < 1e8) {
-      p = who[row]; kind = pKind[p];
-      const u = side[row], v = over[row], seed = (pSeed[p] * 60000) | 0, w = Math.sqrt(Math.max(0, 1 - u * u - v * v)), size = kind === 4 || kind === 1 || kind === 6 ? 1 : 0.6;
-      z = camera + slope * far;
-      // Its folds are its own swellings, laid round the ball: smaller and closer toward its edge; and where one is near enough, theirs on them.
-      const bend = BEND[((1 - w * w) * 64) | 0] * 36, x = u * bend + (seed & 255), y = v * bend + (seed >> 8);
-      const a = (((y & 255) << 8) | (x & 255)) * 3, b = ((((y * 4.7 + x * 1.3) & 255) << 8) | ((x * 4.7 - y * 1.3) & 255)) * 3, close = clamp01(((focal * pWide[p]) / far - 45) / 90);
-      const bu = ((heaped[a] - 128) * 0.0082 + (heaped[b] - 128) * 0.0042 * close) * size, bv = ((heaped[a + 1] - 128) * 0.0082 + (heaped[b + 1] - 128) * 0.0042 * close) * size;
-      const fold = heaped[a + 2] * 0.0039;
-      const faces = (u + bu) * sunRight + (v + bv) * sunUp - w * sunAway;
-      li = pLit[p] * (0.4 + 0.24 * clamp01(0.5 + 0.5 * (v + bv)) + 0.68 * clamp01(0.3 + faces * 0.85));
-      // Light goes through where it is thin: a bright rim toward the sun, a paler edge all round.
-      // (Only where there is air behind it: before another cloud a thin edge lets nothing through but that one's own dimness. Lit all the same it stood as a patch of bright specks where two clouds meet.)
-      const rim = 1 - w, thin = rim * rim * rim * clamp01((back[row] - far - 1) * 0.6);
-      li += pLit[p] * thin * (0.22 + 0.75 * clamp01(sunAway * 0.9 + 0.35 * v + 0.3 * u * sunRight));
-      li *= 0.66 + 0.46 * fold;
-      tone = pIce[p] + v * 16 + fold * 22 - 14; dust = pDust[p];
-    } else {
-      // Nothing there: under the last deck only the dark; over it, clear air.
-      far = slope < -1e-4 ? (floorAt - camera) / slope : 1e9;
-      if (!(far > 0) || far * DEEP > NEAR_ENDS * 0.9 || height > DEEP * 3) { step[base + row] = NONE; continue; }
+    const first = near[row], cover = first < 1e8 ? much[row] : 0, next = back[row];
+    // (Under the last deck only the dark; over it, clear air.)
+    const floor = cover < 1 && slope < -1e-4 ? (floorAt - camera) / slope : 1e9, floored = floor > 0 && floor * DEEP <= NEAR_ENDS * 0.9 && height <= DEEP * 3;
+    // Its thin edge is a part of its own colour and a part of what stands behind it. (Only where that is the open sky, which isn't known here, some cells of it are left out.)
+    const past = cover > 0 && cover < 1 && (next < 1e8 || floored);
+    if (cover === 0 ? !floored : !past && cover < FRAY[((row * 7 + at * 3) & 7) * 8 + ((at * 5 + row) & 7)]) { step[base + row] = NONE; continue; }
+    let red = 0, green = 0, blue = 0, shows = first, wall = false;
+    for (let layer = past ? 1 : 0; layer >= 0; layer -= 1) {
+      const behind = layer === 1;
+      let far = behind ? next : first, li = 0.62, tone = 90, dust = 128, kind = 3, z = floorAt;
+      if (far < 1e8) {
+        const p = behind ? who2[row] : who[row], u = behind ? side2[row] : side[row], v = behind ? over2[row] : over[row]; kind = pKind[p];
+        const seed = (pSeed[p] * 60000) | 0, e = 1 - u * u - v * v, size = kind === 4 || kind === 1 || kind === 6 ? 1 : 0.6, cells = (focal * pWide[p]) / far;
+        z = camera + slope * far;
+        // Its folds are its own swellings, laid round the ball: smaller and closer toward its edge; and where one is near enough, theirs on them.
+        const bend = BEND[e > 0 ? ((1 - e) * 64) | 0 : 64] * 36, x = u * bend + (seed & 255), y = v * bend + (seed >> 8);
+        const a = (((y & 255) << 8) | (x & 255)) * 3, b = ((((y * 4.7 + x * 1.3) & 255) << 8) | ((x * 4.7 - y * 1.3) & 255)) * 3, close = clamp01((cells - 45) / 90);
+        const bu = ((heaped[a] - 128) * 0.0082 + (heaped[b] - 128) * 0.0042 * close) * size, bv = ((heaped[a + 1] - 128) * 0.0082 + (heaped[b + 1] - 128) * 0.0042 * close) * size;
+        const fold = heaped[a + 2] * 0.0039;
+        const faces = (u + bu) * sunRight + (v + bv) * sunUp - (e > -0.25 ? Math.sqrt((e + 0.25) * 0.8) : 0) * sunAway;
+        li = pLit[p] * (0.4 + 0.24 * clamp01(0.5 + 0.5 * (v + bv)) + 0.68 * clamp01(0.3 + faces * 0.85));
+        // Light goes through where it is thin: brighter toward the sun, a little all round; and evenly less the thicker it is, over many cells (by the ball it is, not by its frayed skin).
+        // (As much as there is air behind it: before another cloud a thin edge lets through nothing but that one's own dimness. Where that one is thin itself, some still comes.)
+        // (And the next one's own, or it would go out all at once where the first one's edge begins.)
+        const thin = e < 0.7 ? 1 - (e + 0.25) / (glowOf(cells) + 0.25) : 0;
+        if (thin > 0) { const then = behind ? last[row] : next, air = then > 1e8 ? 1 : 1 - (1 - clamp01((then - far - 0.6) * 0.4)) * (behind || much2[row] > 1 ? 1 : much2[row]); li += pLit[p] * thin * thin * air * (0.14 + 0.5 * clamp01(sunAway * 0.9 + 0.35 * v + 0.3 * u * sunRight)); }
+        li *= 0.66 + 0.46 * fold;
+        tone = pIce[p] + v * 16 + fold * 22 - 14; dust = pDust[p];
+      } else far = floor; // (Nothing there: the dark under the last deck.)
+      const dep = z < 0 ? -z : 0, fog = 1 - thinned((kind === 6 ? far * 0.45 : far) / sight);
+      const d2 = dep * dep, dr = less(d2 * wr), dg = less(d2 * wg), db = less(d2 * wb);
+      const i = ((dust >> 4) * 64 + (tone < 0 ? 0 : tone > 252 ? 63 : tone >> 2)) * 3;
+      let cr = ink[i], cg = ink[i + 1], cb = ink[i + 2];
+      if (kind === 2 || kind === 3) {
+        const c = kind === 3 ? look.third : look.second, own = kind === 3 ? 0.85 : 0.4 + 0.6 * clamp01(deepHere * 3), f = 0.7 + tone / 420;
+        cr = (cr + (c[0] - cr) * own) * f; cg = (cg + (c[1] - cg) * own) * f; cb = (cb + (c[2] - cb) * own) * f;
+      }
+      const ember = look.ember * dep * dep * (kind === 2 || kind === 3 ? 1 : 0.6) * (0.7 + 0.5 * (1 - tone / 255));
+      let r0 = cr * li * day * sr * dr, g0 = cg * li * day * sg * dg, b0 = cb * li * day * sb * db;
+      // The air between: paler over the tops and among them, and with the depth as dark as the depth is.
+      const airy = 0.8 * day, mean = deepHere * 0.5 + dep * 0.5, m2 = mean * mean;
+      r0 += (hr * airy * sr * less(m2 * wr) - r0) * fog; g0 += (hg * airy * sg * less(m2 * wg) - g0) * fog; b0 += (hb * airy * sb * less(m2 * wb) - b0) * fog;
+      r0 += look.glow[0] * ember; g0 += look.glow[1] * ember; b0 += look.glow[2] * ember;
+      if (behind) { red = r0; green = g0; blue = b0; shows = far; wall = kind === 6; }
+      else if (past) { red += (r0 - red) * cover; green += (g0 - green) * cover; blue += (b0 - blue) * cover; if (cover > 0.4) { shows = far; wall = kind === 6; } }
+      else { red = r0; green = g0; blue = b0; shows = far; wall = kind === 6; }
     }
-    const dep = z < 0 ? -z : 0, fog = 1 - thinned((kind === 6 ? far * 0.45 : far) / sight);
-    const d2 = dep * dep, dr = less(d2 * wr), dg = less(d2 * wg), db = less(d2 * wb);
-    const i = ((dust >> 4) * 64 + (tone < 0 ? 0 : tone > 252 ? 63 : tone >> 2)) * 3;
-    let cr = ink[i], cg = ink[i + 1], cb = ink[i + 2];
-    if (kind === 2 || kind === 3) {
-      const c = kind === 3 ? look.third : look.second, own = kind === 3 ? 0.85 : 0.4 + 0.6 * clamp01(deepHere * 3), f = 0.7 + tone / 420;
-      cr = (cr + (c[0] - cr) * own) * f; cg = (cg + (c[1] - cg) * own) * f; cb = (cb + (c[2] - cb) * own) * f;
-    }
-    const ember = look.ember * dep * dep * (kind === 2 || kind === 3 ? 1 : 0.6) * (0.7 + 0.5 * (1 - tone / 255));
-    let red = cr * li * day * sr * dr, green = cg * li * day * sg * dg, blue = cb * li * day * sb * db;
-    // The air between: paler over the tops and among them, and with the depth as dark as the depth is.
-    const airy = 0.8 * day, mean = deepHere * 0.5 + dep * 0.5, m2 = mean * mean;
-    red += (hr * airy * sr * less(m2 * wr) - red) * fog; green += (hg * airy * sg * less(m2 * wg) - green) * fog; blue += (hb * airy * sb * less(m2 * wb) - blue) * fog;
-    red += look.glow[0] * ember; green += look.glow[1] * ember; blue += look.glow[2] * ember;
     let most = red > green ? red : green;
     if (blue > most) most = blue;
     if (most < 0.5) most = 0.5;
@@ -446,7 +474,7 @@ function column(at: number): void {
     light[base + row] = (0xff000000 | (Math.max(kb, Math.min(255, blue * k1)) << 16) | (Math.max(kg, Math.min(255, green * k1)) << 8) | Math.max(kr, Math.min(255, red * k1))) >>> 0;
     part[base + row] = (q - q0) * 255;
     // (A wall far off counts as nearer than it is, so that no far tops are drawn before it.)
-    step[base + row] = Math.max(0, Math.min(kind === 6 ? WALL_STEP : STEPS - 1, Math.round(Math.log((far * DEEP) / FIRST) * PER_STEP)));
+    step[base + row] = Math.max(0, Math.min(wall ? WALL_STEP : STEPS - 1, Math.round(Math.log((shows * DEEP) / FIRST) * PER_STEP)));
   }
 }
 const PER_STEP = 1 / Math.log(STEP);
