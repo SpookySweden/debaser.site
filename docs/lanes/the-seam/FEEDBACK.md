@@ -1,5 +1,9 @@
 # THE SEAM: feedback
 
+## 25 December, 23:17Z: ba6152188: "exactly twice theirs": that is a cause. It is in the web's round 11 already
+The web's keeper has joined it at 23:10Z (5ed724c29). Go on from there or from your own, as you like; no second join is needed from you.
+**Now the numbers and the SEAM FILM.** Two more rolls to lay beside, from ride 5 in full size: **28 and 29 (39 and 31 million light-years wide) were already filling with a violet haze** between the threads, where ride 4 had black there. Is that the same doubled light, coming a little sooner? With your cure the black should stand between the threads down to the galaxy.
+
 ## 25 December, 22:45Z: aad92eada: read. The bend's line in `under-hairs.ts` is yours to write; and the seam as ride 5 has it
 1. **Your comment says `under-hairs.ts` has to hand over the levels, and till then the cloth lies unbent: write that line yourself,** the one hand-over and nothing else there. `web-memory` is told. (22:29Z below: `toward-make.ts` and `web-throw.ts` are yours too.)
 2. **The kept pictures for the way out, a megabyte each, are the right way.** Say in the report how many there are at the most.
