@@ -28,7 +28,7 @@ export type Knobs = { stepCells: number; deepest: number; faces: number; skins: 
 export const BUDGET = { faces: 300_000, skinLooks: 33_000 };
 /** A step of the mesh is this many cells wide at the most (half that at the least), and wider only where `faces` would be passed; skins made new in a picture; seconds a square takes to rise; steps of 255 a cell may go in a picture while the eye is still; looks a cell at an edge. */
 export const KNOBS: Knobs = { stepCells: 7, deepest: 11, faces: BUDGET.faces, skins: 2, ease: 0.9, most: 8, looks: 4 };
-const SLOTS = 4096, LAYERS = 400, NEAR = 0.04, FAR = 2e8;
+const SLOTS = 4096, LAYERS = 400, /** Pictures between two stores laid out. */ LAYS = 6, NEAR = 0.04, FAR = 2e8;
 
 /** A river comes into sight where its own land is so many samples (and so, there, cells) across, and is wholly there at so many. By nearness alone. */
 const PLAIN = [8, 44] as const;
@@ -101,7 +101,7 @@ export class Round {
 
   /** The card was lost, or is another: all of it is made again as it is asked for. */
   lost(): void {
-    this.card = null; this.closeAt = 'no'; this.rocky = null; this.near?.lost(); for (const s of this.skins.values()) s.gone = true; this.skins.clear(); this.choice.lost(); this.hand?.lost(); this.hand?.lakes?.lost(); this.free = []; this.slots = [];
+    this.card = null; this.closeAt = 'no'; this.laid = 0; this.rocky = null; this.near?.lost(); for (const s of this.skins.values()) s.gone = true; this.skins.clear(); this.choice.lost(); this.hand?.lost(); this.hand?.lakes?.lost(); this.free = []; this.slots = [];
     const clear = (n: Node): void => { n.slot = -1; n.risen = 0; n.kids?.forEach(clear); };
     this.far.lost(); this.roots.forEach(clear); this.fresh = true;
   }
@@ -153,7 +153,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
       if (C !== undefined) for (let k = 0; k < C.length; k += 1) if (C[k] > 0 && Math.sqrt(L[k * 6 + 5]) / step >= PLAIN[0]) wide.push(L[k * 6], L[k * 6 + 1], L[k * 6 + 2], L[k * 6 + 3], L[k * 6 + 4] / step, Math.min(1, C[k] / step / 2));
       gl.bindFramebuffer(gl.FRAMEBUFFER, c.cutFrame); gl.viewport(0, 0, SKIN, SKIN); gl.clearColor(0.5, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       if (wide.length > 0) { gl.useProgram(c.P.cut.p); gl.uniform2f(c.P.cut.at.uWay, x / len, y / len); gl.uniform1f(c.P.cut.at.uDeep, 2 * step * 0.62); gl.bindVertexArray(c.bars); gl.bindBuffer(gl.ARRAY_BUFFER, c.bar); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(wide), gl.STREAM_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, wide.length / 6); }
-      gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.cuts); gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, 0, 0, SKIN, SKIN); }
+      this.laid = null; gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.cuts); gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, 0, 0, SKIN, SKIN); }
     }
     // THE BALL AND THE MAP: its sheet, where it has one.
     // (It knows nothing of the sun. And levels 0 and 1 are never drawn but as a map: they need no other skin.)
@@ -195,8 +195,20 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     this.told.made += 1;
   }
 
+  /**
+   * THE STORES ARE LAID OUT BEFOREHAND. A card finds the room for a store (35 MB each for the inks) only when something is first copied into it. From orbit only the map is drawn, so the first ground was copied just as one began to fall, into
+   * four of them at once: a third of a second without a picture. So one cell of nothing goes into each, a few pictures apart, as soon as the drawer is there.
+   */
+  private lay(c: NonNullable<Round['card']>): void {
+    if (this.laid === null || c.gl.isContextLost()) return; this.laid += 1; if (this.laid % LAYS !== 0) return;
+    const { gl } = c, one = ([[c.cutFrame, 0, c.cuts], [c.frames[0], 0, c.skin[0]], [c.frames[0], 1, c.skin[1]], [c.frames[0], 3, c.skin[2]], [c.frames[0], 2, c.rivers]] as const)[this.laid / LAYS - 1]; if (one === undefined) { this.laid = null; return; }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, one[0]); gl.readBuffer(gl.COLOR_ATTACHMENT0 + one[1]); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, one[2]); gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, 0, 0, 1, 1); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.flush();
+  }
+  /** Pictures since there is a drawer; null: all are laid out, or the first ground has been made (which lays them out itself). */
+  private laid: number | null = 0;
+
   /** Asks the programs still out whether they are done. False: some without which no land can be drawn aren't. */
-  private awake(): boolean { const c = this.card; if (c === null) return false; c.programs.look(); this.tryClose(c.gl); this.rocky?.look(); return c.programs.has(NEEDED); }
+  private awake(): boolean { const c = this.card; if (c === null) return false; c.programs.look(); this.lay(c); this.tryClose(c.gl); this.rocky?.look(); return c.programs.has(NEEDED); }
   /**
    * THE FIRST USE OF `close` COUNTS AS WELL as its making: a card may put a program together only when it is drawn with. So it draws one cell of nothing as soon as it is there, and no ground is made with it before the card says that this is done.
    * (A card that can't say when a program is ready is waited for as ever: there it counts at once.)

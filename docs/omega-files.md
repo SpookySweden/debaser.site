@@ -287,6 +287,13 @@ From a point to the map one world: over 40 cells of radius the card draws the ba
 Hooks: `terrain/globe.ts` `drawOnce` (one question at its head), `draw-bodies.ts` (which world, from 2.5 cells on), `own-ink.ts`, `draw-open.ts`, `draw-worlds.ts` (the point's colour).
 Proof: `Temp/check-world-afar.cjs` (`--plants`); stills, film, times: `Temp/world-afar/`.
 
+## The way in: one switch, and a door that never stands (2026-12-25)
+
+`WAY_IN.on` in `starfieldplus/way-in.ts` (off) turns the arms (`ARMS`), the way down (`POSTS`) and the near ways (`NEAR_WAYS`) on together, as `?arms=1` does for one tab: the arms without the near ways end in the dark.
+A galaxy's neighbours seen from outside it: `cyclical/websky.ts` `skyOf` gives each its place, `galaxy.ts` `seenFrom` sees it there; from within they are infinitely far. Proof: `Temp/check-omega-neighbours.cjs` (`--plants`).
+From the arms to the first sun: `light-stays.ts` tells the disc's glow sun by sun between the arms' own glow and the near ways' band (`hearth-live.ts` `amongShare`, `drawAmong`), with the arms alone; `Temp/check-omega-arms.cjs` claim 9.
+A galaxy rolled in on before it is made: `cyclical/dive.ts` `dueStep`, `creepOn` (the web goes on toward it), `owedStep` (the rolls made meanwhile), `folds-helper.ts`, `folds-boot.ts`, `folds.worker.ts` (what the arms' clouds are cut from, made in the web by a thread asked once; with none, `foldsOn`). A tool that begins INSIDE a galaxy has to make that itself first (`posts-haze.ts` `foldsAhead`), or its first pictures have no clouds. Proof: `Temp/check-omega-door.cjs` (`--plants`); on the page `Temp/the-sky/door-stands.cjs`.
+
 ## The near ways (2026-12-25)
 
 From among a galaxy's suns to a world's first air. One switch: `NEAR_WAYS.on` in `starfieldplus/near-ways.ts` (off: every picture as it was), and a part for each of its rows. Brief and report: `docs/lanes/near-ways/`.
@@ -304,7 +311,7 @@ From among a galaxy's suns to a world's first air. One switch: `NEAR_WAYS.on` in
 | `starfieldplus/own-ink.ts` | `colour`: a far world wears the mean of its own near disc |
 
 Hooks: `draw-last.ts` (band, dust, passing suns), `draw-systems.ts` (the sun ahead), `draw-worlds.ts` (a small world's point), `draw-bodies.ts` (colours learnt), `draw-behind.ts` (the old body goes as the band comes), `hands-picks.ts` and `cyclical/road.ts` (the wheel), `step-visit.ts` (the camera), `nebula/live.ts` (far dark clouds have no light of their own).
-Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `Temp/near-ways/`; in a built page `Temp/NEAR-WAYS/page.cjs`.
+Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `Temp/near-ways/` (its kit goes by the told clock; what times pictures says `told: false`); in a built page `Temp/NEAR-WAYS/page.cjs`, on one's own machine `page-here.sh`.
 
 ## True worlds (2026-12-25)
 

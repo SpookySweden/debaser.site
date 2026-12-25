@@ -6,6 +6,7 @@ import { POSTS } from './posts';
 import { skyShare } from '../seeing/looking';
 import { farNow } from './faraway';
 import { farSky } from './galaxy';
+import { staysCells } from './light-stays';
 import { drawGlow, fillGlow, laySky, skyHour } from './nightsky';
 import { CARE, careAfter } from './grand';
 import { expose, exposeBy, eyeEase, eyeStep, lightOfScreen } from './zoomfx';
@@ -73,7 +74,7 @@ function stepSkyBand(f: DrawBodies): number {
   const kept = nearOf(state), { band } = kept, goal = state.systems[visit.system], { gcam } = f;
   bandStep(band, portrait.skyField(state.age) as Field, goal.x, goal.y, goal.z, still, state.age);
   // (It comes by just so much as the galaxy's own drawing goes: that is seen from where one stands, this from the sun one goes to, and by then the two are the same.)
-  const want = !nearly('seam') ? 0 : seamAt(Math.hypot(goal.x - gcam.x, goal.y - gcam.y, goal.z - gcam.z) / portrait.radius) * (1 - f.hearth) * (1 - f.wave);
+  const giant = kindOf(f) === 'giant', want = ARMS.on && !giant ? (1 - f.hearth) * (1 - f.wave) : seamAt(Math.hypot(goal.x - gcam.x, goal.y - gcam.y, goal.z - gcam.z) / portrait.radius) * (1 - f.hearth) * (1 - f.wave);
   kept.seam = still ? want : kept.seam + Math.max(-SEAM_PACE, Math.min(SEAM_PACE, want - kept.seam));
   bandNow.seam = kept.seam;
   // (Gone to another sun meanwhile, the one's rays draw in before the other's grow.)
@@ -194,6 +195,8 @@ export function drawLast(f: DrawBodies): void {
   // The far stages' cells are kept out of the glow: a twinkle or a hand-over fading leaves nothing behind (R1201-11).
   drawBracket(f, (x, y, ink) => farCell(farCells, pixels, w, h, x, y, ink));
   hideFar(farCells, pixels);
+  // (The galaxy's own suns round one, too: `light-stays.ts`.)
+  hideFar(staysCells, pixels);
   // EYE ADJUSTING (R1201-40 push 4): the picture at the exposure the eye has (the far stages' cells, out just now, left as drawn);
   // it adjusts only while zoomed onto a system.
   // (OMEGA's is smooth and quick; STARFIELDPLUS, frozen, keeps its steps.)
@@ -204,6 +207,7 @@ export function drawLast(f: DrawBodies): void {
   // (INTO A GAS WORLD: none with a gas world large before one: on the way out its bright edge stood round it as a torn green smear.)
   keepGlow(state, values, pixels, airy * (1 - f.hearth) * (1 - GAS_NEAR.part), farGround);
   GAS_NEAR.part = 0;
+  showFar(staysCells, pixels);
   showFar(farCells, pixels);
   drawDust(state, values, pixels, palette, trail, count, (k) => sunColour(heatSeen(state, k, state.systems[k].heat), (state.systems[k].heat * 7.3) % 1, k));
   // THE BLOOM, on what is still empty sky (and as light on its faintest dots): never on a planet, a moon or a hole, and AFTERGLOW

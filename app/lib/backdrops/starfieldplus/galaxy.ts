@@ -127,7 +127,7 @@ export function* bandSteps(): Steps<Band> {
 }
 
 /** A far galaxy: its direction, how big (a sine of its half length), how flat, which way it leans, its tint (`ink`: a colour of its own). */
-export type Far = { x: number; y: number; z: number; size: number; flat: number; lean: number; tone: number; ink?: number };
+export type Far = { x: number; y: number; z: number; size: number; flat: number; lean: number; tone: number; ink?: number; at?: { readonly x: number; readonly y: number; readonly z: number; readonly off: number } };
 let fars: Far[] | null = null;
 
 export function farGalaxies(): Far[] {
@@ -148,7 +148,7 @@ export function farGalaxies(): Far[] {
 }
 
 /** OMEGA (DIVE part 4): the web's own galaxies in place of the nine painted ones, when set (`cyclical/websky.ts`). */
-export const farSky: { list: Far[] | null; /** The universe's hour (a share of its cycle), for how dark its sky is (`nightsky.ts`). */ hour?: number; /** What the map says at that hour (`cyclical/nightmap.ts`): its galaxies alight round this one, and how many of all there are, 0 to 1. */ near?: readonly NightGalaxy[]; share?: number; /** While the universe is still a hot soup (`cyclical/soup.ts`): lays it on an empty sky, and says whether it did. */ soup?: (sky: Uint32Array, w: number, h: number, camera: Camera) => boolean } = { list: null };
+export const farSky: { list: Far[] | null; /** Where one stands in the galaxy's own numbers, and its radius: with it, a neighbour with a place is seen there from outside (`seenFrom`); none: all are infinitely far. */ from?: { x: number; y: number; z: number; r: number } | null; /** The universe's hour (a share of its cycle), for how dark its sky is (`nightsky.ts`). */ hour?: number; /** What the map says at that hour (`cyclical/nightmap.ts`): its galaxies alight round this one, and how many of all there are, 0 to 1. */ near?: readonly NightGalaxy[]; share?: number; /** While the universe is still a hot soup (`cyclical/soup.ts`): lays it on an empty sky, and says whether it did. */ soup?: (sky: Uint32Array, w: number, h: number, camera: Camera) => boolean } = { list: null };
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 
@@ -329,11 +329,34 @@ function drawBandStars(stars: Band, first: number, last: number, camera: Camera,
   }
 }
 
+/**
+ * THE NEIGHBOURS OF A GALAXY SEEN FROM OUTSIDE (docs/lanes/the-sky/FEEDBACK.md, 25 December, 21:12Z). From among its suns they are as good as infinitely far. From outside each has its own place on the thread, and grows and shrinks as the
+ * galaxy does: infinitely far there too, a row of discs stood as large as ever beside a galaxy that had become a speck. From so many radii off its middle to so many the one goes over into the other; where one came in the two are the same.
+ */
+export const NEIGHBOURS = { from: 1.5, till: 3.5 };
+const spotted = { x: 0, y: 0, z: 0, size: 0 };
+/** The way to a neighbour from where one stands (one long), and how large it is seen (a sine). */
+export function seenFrom(far: Far, from: { readonly x: number; readonly y: number; readonly z: number; readonly r: number } | null | undefined): { x: number; y: number; z: number; size: number } {
+  Object.assign(spotted, { x: far.x, y: far.y, z: far.z, size: far.size });
+  const { at } = far;
+  if (from == null || at === undefined) return spotted;
+  const t = Math.max(0, Math.min(1, Math.log(Math.max(1e-6, Math.hypot(from.x, from.y, from.z) / from.r) / NEIGHBOURS.from) / Math.log(NEIGHBOURS.till / NEIGHBOURS.from)));
+  if (t <= 0) return spotted;
+  const much = t * t * (3 - 2 * t);
+  const [dx, dy, dz] = [at.x - from.x, at.y - from.y, at.z - from.z];
+  const off = Math.max(1e-6, Math.hypot(dx, dy, dz));
+  const [x, y, z] = [far.x + (dx / off - far.x) * much, far.y + (dy / off - far.y) * much, far.z + (dz / off - far.z) * much];
+  const long = Math.max(1e-6, Math.hypot(x, y, z));
+  // (Never larger than half the sky: one may fly right by it.)
+  return Object.assign(spotted, { x: x / long, y: y / long, z: z / long, size: Math.min(0.5, far.size * (at.off / off) ** much) });
+}
 /** The far galaxies: small tilted ovals, a dithered haze round a bright core. */
 function drawFarGalaxies(camera: Camera, w: number, h: number, pixels: Uint32Array, palette: Palette, colours: GalaxyColours, black: number, light: number): void {
   const focal = camera.focal;
   for (const far of farSky.list ?? farGalaxies()) {
-    let { x: fx, y: fy, z: fz } = far;
+    const seen = seenFrom(far, farSky.from);
+    let { x: fx, y: fy, z: fz } = seen;
+    const { size } = seen;
     if (grand.on) {
       imageOf(fx, fy, fz);
       ({ x: fx, y: fy, z: fz } = spot);
@@ -342,7 +365,7 @@ function drawFarGalaxies(camera: Camera, w: number, h: number, pixels: Uint32Arr
     if (depth < 0.2) continue;
     const cx = w / 2 + ((fx * camera.rx + fy * camera.ry + fz * camera.rz) / depth) * focal;
     const cy = h / 2 - ((fx * camera.ux + fy * camera.uy + fz * camera.uz) / depth) * focal;
-    const long = (far.size * focal) / depth;
+    const long = (size * focal) / depth;
     if (long < 1.5 || cx < -long || cx > w + long || cy < -long || cy > h + long) continue;
     const short = Math.max(1, long * far.flat);
     const [c, s] = [Math.cos(far.lean), Math.sin(far.lean)];

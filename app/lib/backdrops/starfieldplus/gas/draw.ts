@@ -261,7 +261,7 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
         M[g] = 0;
         // (How high this line looks, anew: `UP` is a row of the ring by now.)
         const sx = x0 + i * step + 0.5, sy = y0 + j * step + 0.5, dx = at0[0] + across[0] * sx + down[0] * sy, dy = at0[1] + across[1] * sx + down[1] * sy, dz = at0[2] + across[2] * sx + down[2] * sy, rise = dx * ux + dy * uy + dz * uz;
-        const up = rise / Math.sqrt(Math.max(1e-9, dx * dx + dy * dy + dz * dz - rise * rise)), t = up <= 0 ? 0 : Math.min(BEHIND - 1.001, up / BEHIND_STEP), n = t | 0, f = t - n, o = n * 4, dim = up >= 0 ? 0 : Math.min(1, up * -8);
+        const up = rise / Math.sqrt(Math.max(1e-9, dx * dx + dy * dy + dz * dz - rise * rise)), t = up <= 0 ? 0 : Math.min(BEHIND - 1.001, up / BEHIND_STEP), n = t | 0, f = t - n, o = n * 4, dim = up >= 0 ? 0 : Math.min(1, up * -8) * inAir; // (Over the tops there is haze under one too, no dark.)
         R[g] = (behind[o] + (behind[o + 4] - behind[o]) * f) * (1 - dim) + br * dim; G[g] = (behind[o + 1] + (behind[o + 5] - behind[o + 1]) * f) * (1 - dim) + bg * dim; B[g] = (behind[o + 2] + (behind[o + 6] - behind[o + 2]) * f) * (1 - dim) + bb * dim; A[g] = (behind[o + 3] + (behind[o + 7] - behind[o + 3]) * f) * (1 - dim) + dim;
         continue;
       }

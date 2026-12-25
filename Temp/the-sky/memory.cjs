@@ -3,7 +3,7 @@
  * the page's own heap, every worker's, and the whole tab's memory from outside (`/proc`: kernels and pictures don't show in a heap).
  *   node Temp/the-sky/memory.cjs build <throwaway copy>
  *   node Temp/the-sky/memory.cjs serve <copy> <port>
- *   node Temp/the-sky/memory.cjs run <port> <out.json> [--on arms,near] [--turns 2]
+ *   node Temp/the-sky/memory.cjs run <port> <out.json> [--on arms,near] [--turns 2] [--rest 130]        (--rest: so many seconds after one has left it is asked once more: what is let go)
  * One build: `ARMS`, `POSTS` and `NEAR_WAYS` are off in it by a mark the run turns on in what it hands its browser. `build` CHANGES the copy it is given.
  */
 const { spawnSync, spawn, execFileSync } = require('node:child_process');
@@ -222,6 +222,7 @@ async function run(site, out) {
     console.log('out after', outAt);
     for (let n = 0; n < 40; n += 1) { const { map } = await look(); if ((await inGalaxy()) || map.to < 0.39) break; await roll('out'); }
     await place('the map', turn);
+    if (Number(arg('--rest', 0)) > 0) { await sleep(Number(arg('--rest', 0)) * 1000); await place(`the map, ${arg('--rest', 0)} s after`, turn); }
   }
   clearInterval(watch);
   for (const e of errors) console.log('the page said:', e.slice(0, 300));
