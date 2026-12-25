@@ -5,7 +5,7 @@ import type { Asked } from './web-places';
 import { installSame } from './web-same';
 
 /** THE WEB IN DEPTH, made on a thread of its own: one question, one answer. The `new Worker(new URL(...))` line is in `web-boot.ts` and registers here, so that the checks, which compile these files for Node, never meet it. */
-export type ToWebThread = { id: number; u: number; n: number; spread: number; minute: number; places?: Asked | null; /** Only what is made once a cycle is wanted. */ once?: boolean; /** Its points as ONE MORE ROLL OUT has them (`web-moment.ts`). */ out?: boolean; /** That, made. */ made?: Made; /** Strands and hairs are wanted, not a moment (`web-hairs.ts`): the helper that is asked for them does nothing else. */ hairs?: Steered };
+export type ToWebThread = { id: number; u: number; n: number; spread: number; minute: number; places?: Asked | null; /** Only what is made once a cycle is wanted. */ once?: boolean; /** That, made. */ made?: Made; /** Strands and hairs are wanted, not a moment (`web-hairs.ts`): the helper that is asked for them does nothing else. */ hairs?: Steered };
 export type FromWebThread = { type: 'moment'; id: number; moment: Moment } | { type: 'made'; id: number; made: Made } | { type: 'patch'; id: number; patch: Patch } | { type: 'failed'; id: number; message: string };
 
 /** The helper's side. `own`: this thread is the helper's alone, so its sines may be made everybody's (`web-same.ts`). */

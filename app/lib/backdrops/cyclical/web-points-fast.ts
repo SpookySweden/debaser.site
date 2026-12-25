@@ -11,7 +11,7 @@ import { LATTICES, sizeOf } from './web-ripples';
  */
 export const pointsKernelHere = (): boolean => helperKernels() !== null;
 /** Numbers to a point as the kernel hands it. */
-const EACH = 4;
+const EACH = 3;
 export function pointsOf(cloth: Cloth, reading: Reading): Grains {
   const got = helperKernels();
   if (got === null) return pointsPlain(cloth, reading);
@@ -37,9 +37,9 @@ export function pointsOf(cloth: Cloth, reading: Reading): Grains {
   const coarse = l.cell / PIECE;
   let o = HEAD / 4;
   const ints = new Int32Array(memory.buffer);
-  for (const v of [offs, lit === undefined ? 0 : lits, next, to, room, ...l.dim, of === 0 ? 1 : 0, bx, by, bz, most, thin, reading.some, reading.over, reading.lines === true ? 1 : 0]) ints[o++] = v;
+  for (const v of [offs, lit === undefined ? 0 : lits, next, to, room, ...l.dim, of === 0 ? 1 : 0, bx, by, bz, most, thin, reading.some, reading.over]) ints[o++] = v;
   const reals = new Float32Array(memory.buffer);
-  for (const v of [l.cell / brick, l.cell / FINE / brick, ...[0, 1, 2].map((q) => l.from[q] / brick - from[q]), stroke / brick, even * coarse * coarse * coarse, l.edge / l.cell, wallAt(cloth.minute), FOLD.thin, FOLD_MOST / 255, LOOSE.along, LOOSE.about * reading.loose, LOOSE.knot * reading.loose, FOLD.bright, FOLD.knot, FOLD.wall, FOLD.from, FOLD.soft]) reals[o++] = v;
+  for (const v of [l.cell / brick, l.cell / FINE / brick, ...[0, 1, 2].map((q) => l.from[q] / brick - from[q]), stroke / brick, coarse * coarse * coarse, even, l.edge / l.cell, wallAt(cloth.minute), FOLD.thin, FOLD_MOST / 255, LOOSE.along, LOOSE.about * reading.loose, LOOSE.knot * reading.loose, FOLD.bright, FOLD.knot, FOLD.wall, FOLD.from, FOLD.soft]) reals[o++] = v;
   const many = new Uint32Array(memory.buffer, next, boxes * RANKS);
   many.fill(0);
   const count = reads.points(HEAD);
@@ -53,8 +53,6 @@ export function pointsOf(cloth: Cloth, reading: Reading): Grains {
     if (begin[b + RANKS] > begin[b]) some.push(i);
   }
   const out: Grains = { brick, count, at: new Uint32Array(count), much: new Uint8Array(count), fold: new Uint8Array(count), box: new Float32Array(some.length * 3), first: new Uint32Array(some.length * RANKS + 1), held: new Float32Array(some.length) };
-  const way = reading.lines === true ? new Uint32Array(count) : null;
-  if (way !== null) out.way = way;
   // Each into its box.
   const upTo = begin.slice();
   const list = new Uint32Array(memory.buffer, to, count * EACH);
@@ -64,7 +62,6 @@ export function pointsOf(cloth: Cloth, reading: Reading): Grains {
     at[j] = list[i + 1];
     much[j] = list[i + 2] & 255;
     fold[j] = list[i + 2] >>> 8;
-    if (way !== null) way[j] = list[i + 3];
   }
   some.forEach((i, j) => {
     for (let k = 1; k <= RANKS; k += 1) out.first[j * RANKS + k] = begin[i * RANKS + k];

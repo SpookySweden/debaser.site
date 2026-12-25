@@ -10,8 +10,8 @@ import { startWebHelper, type FromWebThread, type WebHelper } from './web-thread
 import { HOUR } from './web-words';
 
 /**
- * ONE MORE ROLL OUT, the web it goes out into: moments of it asked of the helper as the hour runs, one ahead of the other, and held for the picture. (As `web-journey.ts` does for `?journey=1`; this one has a
- * third of the points, `readingsOut`, and no strands.)
+ * ONE MORE ROLL OUT, the web it goes out into: moments of it asked of the helper as the hour runs, one ahead of the other, and held for the picture. (As `web-journey.ts` does for `?journey=1`; this one has no
+ * strands.)
  */
 /** Minutes of the hour from one moment to the next while one only stands at the map (`rests`) and while one is out (`step`), the most between two that are run between, and in how many steps the one goes over into the next at least. */
 export const PACE = { rests: 2, step: 0.25, far: 4, over: 180, wait: 900 };
@@ -111,7 +111,7 @@ export function askWeb(web: Web, state: OmegaState, rests: boolean): void {
   const { seats } = web;
   const say = (at: number): void => {
     web.asked = 0;
-    web.helper?.ask({ u: cosmos.u, n: cosmos.n, spread: cosmos.spread, minute: at, out: true, places: { id: seats.id, q: seats.q, weigh: true, dice: seats.dice } });
+    web.helper?.ask({ u: cosmos.u, n: cosmos.n, spread: cosmos.spread, minute: at, places: { id: seats.id, q: seats.q, weigh: true, dice: seats.dice } });
   };
   const now = Math.floor(minute / PACE.step) * PACE.step;
   const last = web.after ?? web.before;

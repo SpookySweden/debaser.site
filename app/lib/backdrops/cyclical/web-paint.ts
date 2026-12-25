@@ -37,9 +37,7 @@ export type Look = {
   budget?: number;
   /** false: its galaxies don't light the gas about them (which goes through every cell of the picture three times). */
   gas?: boolean;
-  /** How many cells in a row one of its points lies in at most, where they lie along their thread (`Grains.way`): six, if nothing is said. */
-  row?: number;
-  /** The most light one point has, where not `PAINT.dot`: one that lies in several cells shares it out among them. */
+  /** The most light one point has, where not `PAINT.dot`. */
   dot?: number;
 };
 /** What the pictures of a cycle go by, read once a cycle: how much light a point is worth (`web-moment.ts`). */

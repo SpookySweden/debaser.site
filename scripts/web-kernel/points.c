@@ -7,10 +7,10 @@
 #include <wasm_simd128.h>
 typedef unsigned int u32; typedef unsigned char u8;
 typedef struct {
-  /** Written: four numbers a point (which box and rank, its place there, `much` and `fold` in two bytes, its way). `next`: how many each box has of each rank. */
+  /** Written: three numbers a point (which box and rank, its place there, `much` and `fold` in two bytes). `next`: how many each box has of each rank. */
   short *off; u8 *lit; u32 *next, *to; int room;
-  int nx, ny, nz, whole, bx, by, bz, most, thin, some, over, lines;
-  float cell, turn, ox, oy, oz, stroke, share, edge, wall, few, top, along, about, knot, bright;
+  int nx, ny, nz, whole, bx, by, bz, most, thin, some, over;
+  float cell, turn, ox, oy, oz, stroke, share, even, edge, wall, few, top, along, about, knot, bright;
   /** `FOLD`'s own: what a knot counts, a wall, and from where on and how softly a direction has fallen in. */ float k_knot, k_wall, k_from, k_soft;
 } All;
 #define OUT __attribute__((visibility("default")))
@@ -63,7 +63,6 @@ static void folds(const All *a, int y, int z) {
 /** The logarithm to two, to a thousandth and better, of + - x / alone. */
 static inline float log2of(float v) { union { float f; u32 i; } a = { v }; int e = (int)(a.i >> 23) - 127; a.i = (a.i & 0x7fffff) | 0x3f800000; if (a.f > 1.41421356f) { a.f *= 0.5f; e++; } const float t = (a.f - 1) / (a.f + 1), t2 = t * t; return e + 2.88539008f * t * (1 + t2 * (0.33333333f + t2 * (0.2f + t2 * 0.142857143f))); }
 static inline u8 byte_of(float v) { const float t = __builtin_floorf((log2of(v) + 14) * 14 + 0.5f); return t < 1 ? 1 : t > 255 ? 255 : (u8)t; }
-static inline u32 along128(float v) { const float t = __builtin_floorf(512.5f + 128 * v); return t < 0 ? 0 : t > 1023 ? 1023 : (u32)t; }
 static inline u32 dice(u32 i, u32 k) { u32 v = (i ^ (k * 0x9e3779b1u)) * 0x85ebca6bu; v ^= v >> 13; v *= 0xc2b2ae35u; return v ^ (v >> 16); }
 static inline float part(u32 i, u32 k) { return (float)(int)(dice(i, k) >> 8) * (1.0f / 16777216.0f); }
 /** Half of all seats have the last of seven ranks, a quarter the one before it, and so on. */
@@ -86,7 +85,7 @@ OUT int points(All *a) {
     const v128_t ways[3] = { wasm_f32x4_sub(B, A), wasm_f32x4_sub(C, A), wasm_f32x4_sub(E, A) }; float longest = 0; int way = 0;
     for (int q = 0; q < 3; q++) { const v128_t s = wasm_f32x4_mul(ways[q], ways[q]); const float l = wasm_f32x4_extract_lane(s, 0) + wasm_f32x4_extract_lane(s, 1) + wasm_f32x4_extract_lane(s, 2); if (l > longest) { longest = l; way = q; } }
     int n = 1; if (!few) { n = (int)__builtin_ceilf(__builtin_sqrtf(longest) / a->stroke); n = n < 1 ? 1 : n > a->most ? a->most : n; }
-    const u8 much = byte_of(minf(f, a->bright) * a->share * light * stands / n);
+    const u8 much = byte_of(minf(f, a->bright) * a->share * (few ? 1 : a->even) * light * stands / n);
     for (int k = 0; k < n; k++) {
       float t[3]; for (int q = 0; q < 3; q++) t[q] = part(i, k * 3 + q); t[way] = (k + t[way]) / n;
       const v128_t u = wasm_f32x4_splat(t[0]), v = wasm_f32x4_splat(t[1]), w = wasm_f32x4_splat(t[2]);
@@ -99,9 +98,7 @@ OUT int points(All *a) {
       const u32 o = ((Z * by + Y) * bx + X) * 7 + rank(i, 50 + k); a->next[o]++; all++;
       const v128_t ten = wasm_i32x4_min(wasm_i32x4_splat(1023), wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_mul(wasm_f32x4_sub(p, c), wasm_f32x4_splat(1024))));
       to[0] = o; to[1] = ((u32)wasm_i32x4_extract_lane(ten, 2) << 20) | ((u32)wasm_i32x4_extract_lane(ten, 1) << 10) | (u32)wasm_i32x4_extract_lane(ten, 0); to[2] = much | (u32)fold[x] << 8;
-      // As long as its share of the piece, along the way that is drawn out: the less, the more of a knot it is, and the less it has fallen in at all.
-      if (a->lines) { const float sure = few ? 0 : (1 - kn) * ease((f - a->few) / 0.4f) * 0.5f / n; const v128_t l = wasm_f32x4_mul(ways[way], wasm_f32x4_splat(sure)); to[3] = along128(wasm_f32x4_extract_lane(l, 2)) << 20 | along128(wasm_f32x4_extract_lane(l, 1)) << 10 | along128(wasm_f32x4_extract_lane(l, 0)); }
-      to += 4;
+      to += 3;
     }
   } }
   return all;

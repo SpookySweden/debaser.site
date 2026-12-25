@@ -1,7 +1,7 @@
 import { makeCycle } from './rails';
 import { chooseCentre, clothAt, type Centre } from './web-cloth';
 import { pointsAll } from './web-points-fast';
-import { readingsOut, type Grains } from './web-points';
+import type { Grains } from './web-points';
 import type { Scale } from './web-paint';
 import { livesFor, placesAt, type Asked, type Places } from './web-places';
 import { makeRipples, type Ripples } from './web-ripples';
@@ -23,10 +23,10 @@ export function makeOnce({ u, n, spread }: { u: number; n: number; spread: numbe
 }
 
 /** `ripplesOf`: for the checks, which have them ready. */
-export function makeMoments(ripplesOf?: (u: number, n: number, spread: number) => Ripples): (asked: { u: number; n: number; spread: number; minute: number; places?: Asked | null; /** What is made once a cycle, if another helper has made it (`web-thread.ts`). */ made?: Made | null; /** Its points as ONE MORE ROLL OUT has them (`readingsOut`). */ out?: boolean }) => Moment {
+export function makeMoments(ripplesOf?: (u: number, n: number, spread: number) => Ripples): (asked: { u: number; n: number; spread: number; minute: number; places?: Asked | null; /** What is made once a cycle, if another helper has made it (`web-thread.ts`). */ made?: Made | null }) => Moment {
   let kept: { key: string; ripples: Ripples; centre: Centre; lives: { id: number; its: Places['lives'] } } | null = null;
-  return ({ u, n, spread, minute, places = null, made = null, out = false }) => {
-    const key = `${u} ${n} ${spread} ${out}`;
+  return ({ u, n, spread, minute, places = null, made = null }) => {
+    const key = `${u} ${n} ${spread}`;
     let once = 0;
     if (kept === null || kept.key !== key) {
       kept = null;
@@ -39,7 +39,7 @@ export function makeMoments(ripplesOf?: (u: number, n: number, spread: number) =
     const cloth = clothAt(ripples, minute, centre, true);
     const t2 = performance.now();
     if (places !== null && kept.lives.id !== places.id) kept.lives = { id: places.id, its: livesFor(places, ripples) };
-    const grains = pointsAll(cloth, out ? readingsOut(minute) : undefined);
+    const grains = pointsAll(cloth);
     return { u, n, spread, minute, grains, centre, scale: scaleOf(ripples.amp), places: places === null ? null : { ...placesAt(cloth, places), ...(kept.lives.its === undefined ? {} : { lives: kept.lives.its }) }, ms: [once, t2 - t1, performance.now() - t2] };
   };
 }

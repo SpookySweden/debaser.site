@@ -256,7 +256,7 @@ export function newCaster(): Caster {
       real(list[k].runs ?? 0, (g.far ?? 0) * (list[k].runs ?? 0));
       whole(g.way === undefined ? 0 : from + (g.go === undefined ? 0 : Math.ceil(g.go.byteLength / 16) * 16));
     }
-    whole(fade, cool, there, worth, strand ? inked2 : inked, strand ? glow2 : glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels, on ? 1 : 0, look.row ?? 6);
+    whole(fade, cool, there, worth, strand ? inked2 : inked, strand ? glow2 : glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels, on ? 1 : 0, 6);
   }
 
   function paint(pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base = 1, over: readonly Layer[] = [], stars: Stars | null = null): number {

@@ -17,7 +17,7 @@ import { HOMEWARD, ROLL, type WebSays } from './web-words';
  * takes the view out into the web the map lies in; ONE CAMERA (`out-view.ts`), and the map's own galaxies go along (`out-map.ts`). Rolled in again, or by W or ESC, one is home, and the chart stands as it was left.
  * At the map itself this is today's OMEGA: its picture, its hand, its words.
  */
-const REST = { /** At rest one picture in so many is made afresh. */ again: 12, /** While its dust is to be seen the chart is drawn afresh: at rest once in so many pictures, on one for which nothing else is made (so little of it changes at a time); on the way only once it is as old as `old`. */ chart: 12, old: 270, /** Steps after one is home, or after the chart stood unused, till the helper and all it made are let go. */ home: 3600, unused: 18000, /** How much of a dot what stands before it may take. */ veils: 0.5, /** About how many points a picture has: so many, and so many a cell. */ points: 10_000, percell: 0.17, /** Where the map's own dust need not be laid, so many times more; and where it must, so much less. */ more: 1.35, less: 0.35, /** And how long each may be (cells), and the most light one has. */ row: 5, dot: 2.2 };
+const REST = { /** At rest one picture in so many is made afresh. */ again: 12, /** While its dust is to be seen the chart is drawn afresh: at rest once in so many pictures, on one for which nothing else is made (so little of it changes at a time); on the way only once it is as old as `old`. */ chart: 12, old: 270, /** Steps after one is home, or after the chart stood unused, till the helper and all it made are let go. */ home: 3600, unused: 18000, /** How much of a dot what stands before it may take. */ veils: 0.5, /** About how many points a picture has: so many, and so many a cell. */ points: 36_000, percell: 0.61, /** Where the map's own dust need not be laid, so many times more; and where it must, so much less. */ more: 1.35, less: 0.35, /** And the most light one has. */ dot: 1.4 };
 type Out = {
   web: Web | null;
   sheet: Sheet;
@@ -184,7 +184,7 @@ const BLACK = pixel(3, 7, 5);
 export function viewNow(out: Out, w: number, h: number): { stand: Stand; look: Look; middle: V3 | null } {
   const middle = out.web?.before?.centre.middle ?? null;
   const stand = standOf(out.chart, out.pose, middle, w, h);
-  return { stand, middle, look: { ...lookOut(stand, out.pose.k, middle), budget: (REST.points + REST.percell * w * h) * (1 - REST.less + (REST.more - 1 + REST.less) * ease((out.pose.k - Math.log(OUT.dust)) / 0.15)), gas: false, row: REST.row, dot: REST.dot } };
+  return { stand, middle, look: { ...lookOut(stand, out.pose.k, middle), budget: (REST.points + REST.percell * w * h) * (1 - REST.less + (REST.more - 1 + REST.less) * ease((out.pose.k - Math.log(OUT.dust)) / 0.15)), gas: false, dot: REST.dot } };
 }
 
 /** On the way in the chart is drawn this much before its dust shows. */
