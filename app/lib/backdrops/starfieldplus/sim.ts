@@ -54,7 +54,7 @@ export {
   arrivalHalf, BLOOM_NEAR, bloomStretch, planetPlace, inFrameDrawn, freePlace, seenPlace, fromDrawn, handShare, moonDrawn, attendTo, syncRuler,
   galaxyCameraOf, setGalaxyCamera, PITCH_MOST_CLOSE, inFrameOf, MOONS,
 } from './whereabouts';
-export { HEART_NEAREST, heartStep, ZOOM_SYSTEM, PULL_FAR, BRACKET, MOONS_FRAME, zoomMoons, zoomMost, outOf, SKYLINE, zoomLeast } from './framing';
+export { HEART_NEAREST, heartStep, ZOOM_SYSTEM, PULL_FAR, BRACKET, MOONS_FRAME, zoomMoons, zoomMost, outOf, SKYLINE, zoomLeast, viewOut } from './framing';
 export { flightSeconds, goTo, goToHeart, leaveVisit } from './flights';
 export { actOn } from './keys';
 export { keptAt, stillSettling } from './step-visit';
