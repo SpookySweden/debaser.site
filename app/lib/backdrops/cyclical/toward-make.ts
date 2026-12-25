@@ -65,7 +65,7 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
       law.pull = pullOf(at, asked.galaxy.suns, asked.scale, gs[gs.length - 1]);
       try {
         // (The web under the map has the fourth depth already: the finer cloth is made of that. A run of its own for the coarser cloth comes when its leaves are wanted.)
-        its.near = nearer(law, had.runs[4] ?? nearer(law, above, at, 0.68 * wideOf(4), gs, STATIONS.dots, mesh, true), at, 0.68 * wideOf(5), gs, STATIONS.dots, mesh, true);
+        its.near = nearer(law, had.runs[4] ?? nearer(law, above, at, 0.68 * wideOf(4), gs, STATIONS.dots, mesh), at, 0.68 * wideOf(5), gs, STATIONS.dots, mesh);
       } finally {
         law.pull = pull;
       }
@@ -73,7 +73,7 @@ export function makeToward(cloth: () => UnderCloth | null): (asked: TowardAsked)
       const outer = had.runs[4] ?? above;
       its.ground = { fine: ground(its.near, outer, 5), coarse: null };
       its.coarser = () => {
-        const far = nearer(law, above, at, 0.68 * wideOf(4), gs, STATIONS.dots, mesh, true);
+        const far = nearer(law, above, at, 0.68 * wideOf(4), gs, STATIONS.dots, mesh);
         const list = leavesOf(far, 4, wideOf(4), 2).filter((leaf) => rankOf(leaf.number, leaf.stands) < 2);
         return { ground: ground(far, above, 4), leaves: list };
       };

@@ -24,7 +24,7 @@ const waysFor = (ahead: readonly number[]): number[] => [0, 1, 2].sort((a, b) =>
 const GONE = (): never => {
   throw new Error('its leaves are listed already');
 };
-export const TOGETHER = { dots: 8e5 };
+export const TOGETHER = { dots: 2.4e6 };
 /** So many of these leaves are woven together, from the first on. */
 export function together(leaves: readonly Leaf[]): number {
   let [to, dots] = [0, 0];

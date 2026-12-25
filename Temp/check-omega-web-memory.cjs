@@ -13,7 +13,7 @@ const PLANTS = {
   forgets: ['share', 'web-hold.ts', 'if (rank > 0 && sum > most) break;', 'if (sum > most) break;'],
   moved: ['store', 'web-throw.ts', "for (const name of ['from', 'first', 'balls', 'parts', 'stars'] as const)", "for (const name of ['from', 'first', 'balls', 'stars'] as const)"],
   stays: ['store', 'web-throw.ts', '  room.back(to);\n}\n/** The leaves of a patch told', '}\n/** The leaves of a patch told'],
-  kept: ['runs', 'web-zoom.ts', 'const MIDDLE = 0.5;', 'const MIDDLE = 1;'],
+  kept: ['runs', 'web-zoom.ts', 'its.at = new Float32Array(manyOn(its.on) * 512);', 'its.on.fill(1);\n    its.at = new Float32Array(manyOn(its.on) * 512);'],
 };
 const run = (args) => new Promise((done) => { let said = ''; const p = spawn(process.execPath, ['--expose-gc', '--max-old-space-size=5000', __filename, ...args]); p.stdout.on('data', (d) => { said += d; }); p.stderr.on('data', (d) => { said += d; }); p.on('close', (code) => done({ code, said })); });
 if (process.argv.includes('--plants')) (async () => { let red = 0; for (const n of Object.keys(PLANTS)) { const { code, said } = await run(['--only', PLANTS[n][0], '--plant', n]), seen = code === 1 && /RED/.test(said) && !/Error/.test(said); if (!seen) red += 1; console.log(`  ${seen ? 'ok  ' : 'NOT SEEN'} ${n}: ${seen ? said.split('\n').filter((l) => /RED/.test(l)).map((l) => l.trim().slice(5, 200)).join('  AND  ') : said.slice(-400)}`); } console.log(red ? `${red} faults not seen` : 'every fault is seen'); process.exit(red ? 1 : 0); })();

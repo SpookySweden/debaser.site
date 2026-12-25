@@ -242,11 +242,11 @@ export function makeHairs(/** Told of every patch that leaves can be woven of (`
       // (Kept while the place still lies well within it; one that is made again takes all finer ones with it.)
       const its1 = run === undefined ? goal : (run.middle.map((v, c) => v + (its.moved[k]?.[c] ?? 0)) as unknown as V3);
       if (run !== undefined && run.steps < its.gs.length - 1 && (follows || within(its1, goal, 0.3 * wideOf(k)))) {
-        run = further(cycle.law, run, above, its.gs, k < DEPTHS.last);
+        run = further(cycle.law, run, above, its.gs);
         its.runs[k] = run;
       } else if (run === undefined || (k === depth ? !within(its1, goal, 1e-9) : !within(its1, goal, 0.3 * wideOf(k)))) {
         its.moved.length = k;
-        run = nearer(cycle.law, above, goal, (DEPTHS.ball + 0.02) * wideOf(k), its.gs, HAIRS.dots, [HAIRS.mesh, HAIRS.mesh, HAIRS.mesh], k < DEPTHS.last, ahead);
+        run = nearer(cycle.law, above, goal, (DEPTHS.ball + 0.02) * wideOf(k), its.gs, HAIRS.dots, [HAIRS.mesh, HAIRS.mesh, HAIRS.mesh], ahead);
         its.runs.length = k;
         its.runs[k] = run;
       }

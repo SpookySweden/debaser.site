@@ -2,7 +2,6 @@ import { DEPTHS, makeHairs, wideOf, type Patch, type Steered } from './web-hairs
 import { chooseCentre, nearest } from './web-cloth';
 import { holding, shared, type Holding } from './web-hold';
 import { makeList, makeLoom, seenAt, type Asks, type Looked, type Told, type Warp } from './web-loom';
-import { CYCLICAL_SEED, hash } from './rails';
 import { listsOf } from './web-points';
 import { firstOf, makeHalf, makeMoments, makeOnce, type Half, type Made, type Moment } from './web-moment';
 import type { Asked } from './web-places';
@@ -11,6 +10,7 @@ import { beginRipples, makeRipples, MIDDLE, within } from './web-ripples';
 import { installSame } from './web-same';
 import { makeToward, towardLists, type TowardAsked, type TowardStep } from './toward-make';
 import { makeUnder, type UnderAsked, type UnderPatch } from './under-hairs';
+import { cleared } from './web-room';
 import { restRoom } from './web-weave';
 import { makeStills, type Piece, type StillAsked, type Strand, type View } from './web-still';
 
@@ -22,7 +22,7 @@ const clothLists = ({ q, dots, on }: NonNullable<Patch['cloth']>): ArrayBuffer[]
 const leafLists = ({ first, balls, parts, stars, blocks, kept }: NonNullable<Told['woven']>): ArrayBuffer[] => [first, balls, parts, stars, blocks, ...(kept === null ? [] : [kept])].map((list) => list.buffer as ArrayBuffer);
 const carried = ({ grains, places, falling, falls }: Moment): ArrayBuffer[] => [...grains.flatMap(listsOf), ...[...(falling ?? []), ...(places === null ? [] : [places.at]), ...(falls === undefined ? [] : [falls])].map((list) => list.buffer as ArrayBuffer)];
 /** So long without a question (ms). */
-const IDLE = 1500;
+const IDLE = 3000;
 /** The helper's side. `own`: this thread is the helper's alone, so its sines may be made everybody's (`web-same.ts`). */
 export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: FromWebThread; transfer: ArrayBuffer[] } {
   if (own) installSame();
@@ -30,6 +30,8 @@ export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: Fro
   let idle: ReturnType<typeof setTimeout> | undefined;
   const rests = (): void => {
     restRoom();
+    cleared();
+    setTimeout(cleared, 200);
   };
   const momentOf = makeMoments();
   let patchOf: ReturnType<typeof makeHairs> | null = null;
@@ -43,6 +45,8 @@ export function makeWebHelper(own = false): (asked: ToWebThread) => { reply: Fro
   const told = (its: Omit<Warp, 'name'>): void => loom?.warp({ ...its, name });
   return ({ id, once, first, hairs, still, leaf, under, toward, block, box, ...asked }): { reply: FromWebThread; transfer: ArrayBuffer[] } => {
     if (own) {
+      // (Once this is answered: it leaves lists behind as large as what it makes.)
+      if (leaf !== undefined || under !== undefined || toward !== undefined || still?.leaf !== undefined) setTimeout(cleared, 0);
       clearTimeout(idle);
       idle = setTimeout(rests, IDLE);
     }

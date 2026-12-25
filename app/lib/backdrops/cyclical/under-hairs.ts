@@ -231,13 +231,13 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
       const last = its.pins[k];
       // (A coarser one is kept while what is steered at still lies well within it. One that is made again takes all finer ones with it.)
       const off = last === undefined ? Infinity : Math.max(...[0, 1].map((c) => Math.abs(shortest(at[c] + by[c] - its.map[last.dot * 3 + c] + last.slid[c] - last.by[c], c === 0 ? 1 : 0.5)))) / wide;
-      if (run !== undefined && last !== undefined && run.steps < its.gs.length - 1 && (follows || off < 0.3)) its.runs[k] = further(law, run, above, its.gs, k < DEPTHS.last);
+      if (run !== undefined && last !== undefined && run.steps < its.gs.length - 1 && (follows || off < 0.3)) its.runs[k] = further(law, run, above, its.gs);
       else if (run === undefined || last === undefined || (k === depth ? off > 1e-6 || last.dot !== pin : off > 0.3)) {
         its.runs.length = k;
         its.pins.length = k;
         its.levels.length = k - 1;
         const middle: V3 = [at[0] + by[0], at[1] + by[1], at[2]];
-        const made = nearer(law, above, unbent(its.levels, middle), (DEPTHS.ball + 0.03) * wide, its.gs, DOTS, [HAIRS.mesh, HAIRS.mesh, HAIRS.mesh], k < DEPTHS.last, top(its.until));
+        const made = nearer(law, above, unbent(its.levels, middle), (DEPTHS.ball + 0.03) * wide, its.gs, DOTS, [HAIRS.mesh, HAIRS.mesh, HAIRS.mesh], top(its.until));
         its.runs[k] = made;
         its.levels.push(newLevel(its, made, k, pin, at, by));
         its.pins[k] = { dot: pin, piece: unbent(its.levels, at), by, slid };
