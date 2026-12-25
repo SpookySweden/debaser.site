@@ -63,7 +63,7 @@ float wetOf(float over, float o, float up) { return over > 1.9 ? 0.0 : smooth1((
 vec3 raised(vec3 n, vec3 r, float up) { vec3 a = dFdx(r), b = dFdy(r), x = cross(b, n), y = cross(n, a); float d = dot(a, x); vec3 g = sign(d) * (dFdx(up) * x + dFdy(up) * y); return normalize(abs(d) * n - g); }
 vec3 stoneInk(vec3 n, float o, float round, vec3 r, float wetTo, float hollow, float moss, float over) {
   vec3 ink = uInk[round > 0.5 ? 1 : 2] * (0.74 + 0.5 * o); if (o > 0.8) ink.r *= 1.08; if (o < 0.25) ink.b *= 1.08; ink *= 1.0 - 0.5 * hollow; ink = mix(ink, uInk[11] * 0.8, moss); ink *= 1.0 - 0.45 * wetTo;
-  float nl = max(0.0, dot(n, uSun)); return inked(ink, nl > 0.0 ? nl * sunOn(r, n * 0.012 + uSun * 0.02, n * 0.5 + uSun * 0.5) : 0.0, n.z, roofOver(inFrame(r)).x * over);
+  float nl = max(0.0, dot(n, uSun)), sun = nl * (nl > 0.0 ? sunOn(r, n * 0.012 + uSun * 0.02, n * 0.5 + uSun * 0.5) : farLit(inFrame(r))); return inked(ink, sun, n.z, skyAt(r) * over);
 }
 `;
 const stoneF = `${HEAD}${LIGHT}${STONEINK}
@@ -115,7 +115,7 @@ void main() {
   airTo(vR); float h = mix(0.64, vUp, 0.22 + 0.78 * vShape), o = mix(0.5, vTone, 0.25 + 0.75 * vShape); vec3 ink = (vOn == 12 ? mix(vec3(0.42, 0.33, 0.24), vec3(0.66, 0.60, 0.50), o) : uInk[vOn]) * (vOn == 12 ? 1.0 : 0.98 + (o - 0.5) * 0.34); if (o > 0.78) ink.r *= 1.12; if (vBloom >= 0.0 && vUp > 0.95 - 1.1 * vWay.x) ink = BLOOM[int(vBloom)] * (0.82 + 0.3 * o);
   /* A blade is thin: the sun lies on the side one sees or comes through it, yellower. At its foot its neighbours stand about it. */
   vec2 way = length(vWay) > 0.1 ? normalize(vWay) : vec2(1, 0), over = roofOver(inFrame(vR)); vec3 n = normalize(vec3(way, 0.25 + 0.7 * vUp)); float s = dot(n, uSun), through = s * dot(n, vR) > 0.0 ? 1.0 : 0.0, deep = 1.0 - vUp, open = over.x * exp(-(0.35 + 1.4 * min(1.5, over.y)) * deep);
-  oC = vec4(inked(ink * mix(vec3(0.86), vec3(0.98, 0.9, 0.56), through), sunOn(vR, uSun * 0.02, uSun * 0.5) * abs(s), 0.6, open), 1);
+  float sun = sunOn(vR, uSun * 0.02, uSun * 0.5) * abs(s); oC = vec4(inked(ink * mix(vec3(0.86), vec3(0.98, 0.9, 0.56), through), sun, 0.6, open * farOpen), 1);
 }`;
 
 const woodV = `${HEAD}${EYE}

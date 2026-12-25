@@ -17,19 +17,23 @@ const HIGH = '#version 300 es\nprecision highp float; precision highp sampler2D;
 const PUTV = `${HIGH}layout(location = 0) in vec4 aP; out vec2 vS; out vec2 vP; uniform vec3 uNet; void main() { vS = aP.zw; vP = aP.xy; gl_Position = vec4((aP.xy - uNet.xy) * uNet.z, 0, 1); }`;
 const PUTF = `${HIGH}in vec2 vS; in vec2 vP; uniform sampler2D uH; uniform float uBase; out vec4 oC;
 void main() { vec2 p = vS + ${EDGE}.0, f = floor(p), t = p - f; ivec2 i = clamp(ivec2(f), ivec2(0), ivec2(${SIDE - 2})); vec4 h = vec4(texelFetch(uH, i, 0).r, texelFetch(uH, i + ivec2(1, 0), 0).r, texelFetch(uH, i + ivec2(0, 1), 0).r, texelFetch(uH, i + ivec2(1, 1), 0).r); oC = vec4(mix(mix(h.x, h.y, t.x), mix(h.z, h.w, t.x), t.y) - uBase - dot(vP, vP) / ${2 * RADIUS}.0, 0, 0, 1); }`;
-/** x: the edge's height over the frame's own nought; y: how far off what throws it stands. */
+/** x: the edge's height over the frame's own nought; y: how far off what throws it stands; z: how much of the sky the land leaves the place. */
 const FULLV = `${HIGH}void main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1, 0, 1); }`;
-const WALKF = `${HIGH}uniform sampler2D uFrom, uMore; uniform vec4 uGo; uniform vec3 uOn; uniform int uHow; out vec4 oC;
-/* uGo: samples to go, metres that is, how far a ray falls on it. uHow: 0 begin from the heights, 1 twice as far, 2 go on in the net round this one: uOn, a place of ours there. */
-void main() { vec2 p = gl_FragCoord.xy / ${N}.0, q = p + uGo.xy / ${N}.0; if (uHow == 0) { oC = vec4(texture(uFrom, q).r - uGo.w, uGo.z, 0, 1); return; }
-  vec2 a = texture(uFrom, p).rg, b = uHow == 1 ? texture(uFrom, q).rg : texture(uMore, (p - 0.5) * uOn.z + uOn.xy + uGo.xy / ${N}.0).rg; b += vec2(-uGo.w, uGo.z); oC = vec4(b.x > a.x ? b : a, 0, 1); }`;
+const WALKF = `${HIGH}uniform sampler2D uFrom, uMore, uOpen; uniform vec4 uGo; uniform vec3 uOn; uniform int uHow; out vec4 oC;
+/* uGo: samples to go, metres that is, how far a ray falls on it. uHow: 0 begin from the heights, 1 twice as far, 2 go on in the net round this one: uOn, a place of ours there; 3 there is none round it. */
+void main() { vec2 p = gl_FragCoord.xy / ${N}.0, q = p + uGo.xy / ${N}.0; if (uHow == 0) { oC = vec4(texture(uFrom, q).r - uGo.w, uGo.z, 1, 1); return; } if (uHow == 3) { oC = vec4(texture(uFrom, p).rg, texture(uOpen, p).r, 1); return; }
+  vec2 a = texture(uFrom, p).rg, b = uHow == 1 ? texture(uFrom, q).rg : texture(uMore, (p - 0.5) * uOn.z + uOn.xy + uGo.xy / ${N}.0).rg; b += vec2(-uGo.w, uGo.z); oC = vec4(b.x > a.x ? b : a, uHow == 2 ? min(texture(uOpen, p).r, texture(uMore, (p - 0.5) * uOn.z + uOn.xy).b) : 1.0, 1); }`;
+/** THE SKY a place is left by the land: the steepest rise in eight ways out to 64 samples, a way a time, an eighth each. */
+const OPENF = `${HIGH}uniform sampler2D uFrom; uniform vec3 uWay; out vec4 oC; void main() { vec2 p = gl_FragCoord.xy / ${N}.0; float h = texture(uFrom, p).r, s = 0.0, d = 1.0; for (int k = 0; k < 7; k += 1) { s = max(s, (texture(uFrom, p + uWay.xy * d / ${N}.0).r - h) / (d * uWay.z)); d *= 2.0; } oC = vec4(0.125 / (1.0 + s * s)); }`;
 
 type Net = { /** Its middle, metres in the frame. */ x: number; y: number; heights: WebGLTexture | null; name: string; asked: boolean };
-type Told = { nets: { x: number; y: number }[]; layer: number };
-type Card = { gl: WebGL2RenderingContext; put: WebGLProgram; walk: WebGLProgram; at: Record<string, WebGLUniformLocation | null>; h: WebGLTexture; quad: WebGLVertexArrayObject; corners: WebGLBuffer; none: WebGLVertexArrayObject; heights: WebGLTexture[]; hf: WebGLFramebuffer[]; work: WebGLTexture[]; wf: WebGLFramebuffer[]; out: WebGLTexture; of: WebGLFramebuffer };
+type Told = { x: number; y: number; layer: number };
+/** One pass: of which net, and which (`WAYS` of the sky, then the walk). */
+type Pass = readonly [number, number]; const WAYS = 8;
+type Card = { gl: WebGL2RenderingContext; put: WebGLProgram; walk: WebGLProgram; sky: WebGLProgram; at: Record<string, WebGLUniformLocation | null>; h: WebGLTexture; quad: WebGLVertexArrayObject; corners: WebGLBuffer; none: WebGLVertexArrayObject; heights: WebGLTexture[]; hf: WebGLFramebuffer[]; open: WebGLTexture[]; ff: WebGLFramebuffer[]; work: WebGLTexture[]; wf: WebGLFramebuffer[]; out: WebGLTexture; of: WebGLFramebuffer };
 
 /** What a drawer's program is told: `at` two nets' worth of middles, `glide` 0 the last told, 1 the new. */
-export type FarTold = { texture: WebGLTexture; nets: Float32Array; layers: [number, number]; glide: number };
+export type FarTold = { texture: WebGLTexture; nets: Float32Array; glide: number };
 
 export class Far {
   /** Steps a picture may take (one is a net's 262,000 samples read three times); more of them while the sun runs. */
@@ -37,9 +41,9 @@ export class Far {
   readonly told = { passes: 0, squares: 0, whole: 0 };
   private card: Card | null = null;
   private nets: Net[] = [];
-  private now: Told | null = null; private was: Told | null = null; private glide = 1; private took = 1; private since = 0;
+  private now: Told[] | null = null; private was: Told[] | null = null; private glide = 1; private took = 1; private since = 0;
   /** What is being made: which sun, and the next step of it. */
-  private job: { sun: Three; nets: { x: number; y: number }[]; step: number; layer: number } | null = null;
+  private job: { sun: Three; nets: Told[]; passes: Pass[]; step: number } | null = null;
   private sun: Three = [0, 0, 0];
   /** Which land lies under the nets is asked anew when one has gone some metres, and three times a second. */
   private looked = 0; private eye: [number, number] = [0, 0];
@@ -48,16 +52,19 @@ export class Far {
   constructor(readonly at: Three, readonly base: number, readonly get: (l: number, f: number, i: number, j: number) => Square | null, readonly ask: (names: readonly string[]) => void) {
     const l = Math.hypot(at[0], at[2]), e: Three = [at[2] / l, 0, -at[0] / l]; this.F = [e, [at[1] * e[2], at[2] * e[0] - at[0] * e[2], -at[1] * e[0]], at];
   }
+  /** Somebody dug or heaped close by: the finest net is read anew, and told in the next picture. */
+  dug(): void { this.fell = true; this.job = null; if (this.nets.length > 0) this.nets[0].name = ''; this.looked = 99; }
+  private fell = false;
   lost(): void { this.card = null; this.rounds = null; this.nets = []; this.now = this.was = null; this.job = null; this.glide = 1; }
 
   private start(gl: WebGL2RenderingContext): Card {
     if (this.card !== null && this.card.gl === gl) return this.card; if (this.card !== null) this.lost(); gl.getExtension('EXT_color_buffer_float');
     const program = (v: string, f: string): WebGLProgram => { const p = gl.createProgram() as WebGLProgram; for (const [k, t] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]] as const) { const s = gl.createShader(k) as WebGLShader; gl.shaderSource(s, t); gl.compileShader(s); gl.attachShader(p, s); } gl.linkProgram(p); if (gl.getProgramParameter(p, gl.LINK_STATUS) !== true && !gl.isContextLost()) throw new Error(`far: ${gl.getProgramInfoLog(p)} ${(gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderInfoLog(s)).join(' ')}`); return p; };
     const T2 = gl.TEXTURE_2D, TA = gl.TEXTURE_2D_ARRAY, tex = (target: number, format: number, size: number, layers: number, filter: number): WebGLTexture => { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(target, t); if (layers > 0) gl.texStorage3D(target, 1, format, size, size, layers); else gl.texStorage2D(target, 1, format, size, size); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(target, k, filter); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(target, k, gl.CLAMP_TO_EDGE); return t; }, frame = (t: WebGLTexture): WebGLFramebuffer => { const f = gl.createFramebuffer() as WebGLFramebuffer; gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, T2, t, 0); return f; };
-    gl.activeTexture(gl.TEXTURE0); const put = program(PUTV, PUTF), walk = program(FULLV, WALKF), at: Card['at'] = {}; for (const [p, names] of [[put, ['uNet', 'uH', 'uBase']], [walk, ['uFrom', 'uMore', 'uGo', 'uOn', 'uHow']]] as const) for (const n of names) at[n] = gl.getUniformLocation(p, n);
+    gl.activeTexture(gl.TEXTURE0); const put = program(PUTV, PUTF), walk = program(FULLV, WALKF), sky = program(FULLV, OPENF), at: Card['at'] = {}; for (const [p, names] of [[put, ['uNet', 'uH', 'uBase']], [walk, ['uFrom', 'uMore', 'uOpen', 'uGo', 'uOn', 'uHow']], [sky, ['uWay']]] as const) for (const n of names) at[n] = gl.getUniformLocation(p, n);
     const quad = gl.createVertexArray() as WebGLVertexArrayObject, corners = gl.createBuffer() as WebGLBuffer; gl.bindVertexArray(quad); gl.bindBuffer(gl.ARRAY_BUFFER, corners); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
-    const heights = NETS.map(() => tex(T2, gl.RG16F, N, 0, gl.LINEAR)), work = [0, 1].map(() => tex(T2, gl.RG16F, N, 0, gl.LINEAR)), out = tex(TA, gl.RG16F, N, NETS.length * 3, gl.LINEAR), h = tex(T2, gl.R32F, SIDE, 0, gl.NEAREST);
-    this.nets = NETS.map(() => ({ x: 0, y: 0, heights: null, name: '', asked: false })); return (this.card = { gl, put, walk, at, h, quad, corners, none: gl.createVertexArray() as WebGLVertexArrayObject, heights, hf: heights.map(frame), work, wf: work.map(frame), out, of: gl.createFramebuffer() as WebGLFramebuffer });
+    const heights = NETS.map(() => tex(T2, gl.RG16F, N, 0, gl.LINEAR)), open = NETS.map(() => tex(T2, gl.R8, N, 0, gl.LINEAR)), work = [0, 1].map(() => tex(T2, gl.RG16F, N, 0, gl.LINEAR)), out = tex(TA, gl.RGBA16F, N, NETS.length * 3, gl.LINEAR), h = tex(T2, gl.R32F, SIDE, 0, gl.NEAREST);
+    this.nets = NETS.map(() => ({ x: 0, y: 0, heights: null, name: '', asked: false })); return (this.card = { gl, put, walk, sky, at, h, quad, corners, none: gl.createVertexArray() as WebGLVertexArrayObject, heights, hf: heights.map(frame), open, ff: open.map(frame), work, wf: work.map(frame), out, of: gl.createFramebuffer() as WebGLFramebuffer });
   }
 
   /** The squares of a level that a net lies over, by its rim and by every few samples within it. */
@@ -86,47 +93,53 @@ export class Far {
 
   /** One step of the job. The coarsest net first; each ends by going on in the one round it. */
   private pass(c: Card): void {
-    const j = this.job as NonNullable<Far['job']>, { gl } = c, turn = Math.floor(j.step / (STEPS + 2)), k = NETS.length - 1 - turn, n = j.step % (STEPS + 2), { step } = NETS[k], flat = Math.max(1e-6, Math.hypot(j.sun[0], j.sun[1])), tan = j.sun[2] / flat, ux = j.sun[0] / flat, uy = j.sun[1] / flat;
+    const j = this.job as NonNullable<Far['job']>, { gl } = c, [k, n0] = j.passes[j.step], n = n0 - WAYS, { step } = NETS[k];
+    if (n < 0) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.ff[k]); gl.viewport(0, 0, N, N); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true); if (n0 === 0) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); } gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.useProgram(c.sky); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.heights[k]); const a = ((n0 + 0.5) / WAYS) * 2 * Math.PI; gl.uniform3f(c.at.uWay, Math.cos(a), Math.sin(a), step); gl.bindVertexArray(c.none); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); gl.disable(gl.BLEND); gl.bindTexture(gl.TEXTURE_2D, null); j.step += 1; this.told.passes += 1; return; }
+    const flat = Math.max(1e-6, Math.hypot(j.sun[0], j.sun[1])), tan = j.sun[2] / flat, ux = j.sun[0] / flat, uy = j.sun[1] / flat;
     // (0: begin most of a sample off, so that no slope shades itself; 1 to 7: twice as far; last: on in the net round it, and kept.)
     const last = n === STEPS + 1, q = n === 0 ? FIRST : last ? 2 ** STEPS - 1 + FIRST : 2 ** (n - 1), how = n === 0 ? 0 : last ? 2 : 1; gl.useProgram(c.walk); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
-    if (last) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.of); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, c.out, 0, j.layer * NETS.length + k); } else gl.bindFramebuffer(gl.FRAMEBUFFER, c.wf[n & 1]);
+    if (last) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.of); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, c.out, 0, j.nets[k].layer * NETS.length + k); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, c.open[k]); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(c.at.uOpen, 2); } else gl.bindFramebuffer(gl.FRAMEBUFFER, c.wf[n & 1]);
     gl.viewport(0, 0, N, N); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.colorMask(true, true, true, true); gl.bindTexture(gl.TEXTURE_2D, n === 0 ? c.heights[k] : c.work[(n + 1) & 1]); gl.uniform1i(c.at.uFrom, 0); gl.uniform1i(c.at.uMore, 1); gl.uniform4f(c.at.uGo, ux * q, uy * q, q * step, q * step * tan); gl.uniform1i(c.at.uHow, how);
-    if (last) { const more = NETS[k + 1]; if (more === undefined) { gl.uniform1i(c.at.uHow, 1); gl.uniform4f(c.at.uGo, 0, 0, 0, 1e4); } else { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.kept(c, k + 1)); const r = step / more.step, a = j.nets[k], b = j.nets[k + 1], w = N * more.step; gl.uniform3f(c.at.uOn, 0.5 + (a.x - b.x) / w, 0.5 + (a.y - b.y) / w, r); gl.uniform4f(c.at.uGo, ux * q * r, uy * q * r, q * step, q * step * tan); } }
+    if (last) { const more = NETS[k + 1]; if (more === undefined) gl.uniform1i(c.at.uHow, 3); else { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.kept(c, k + 1)); const r = step / more.step, a = j.nets[k], b = j.nets[k + 1], w = N * more.step; gl.uniform3f(c.at.uOn, 0.5 + (a.x - b.x) / w, 0.5 + (a.y - b.y) / w, r); gl.uniform4f(c.at.uGo, ux * q * r, uy * q * r, q * step, q * step * tan); } }
     gl.bindVertexArray(c.none); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
     if (last && k > 0) { gl.bindTexture(gl.TEXTURE_2D, this.kept(c, k)); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.kept(c, k)); gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, N, N); }
-    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); j.step += 1; this.told.passes += 1;
+    for (const u of [gl.TEXTURE2, gl.TEXTURE1, gl.TEXTURE0]) { gl.activeTexture(u); gl.bindTexture(gl.TEXTURE_2D, null); } j.step += 1; this.told.passes += 1;
   }
   /** (What a finer net goes on in: a coarser one's whole answer, as a picture of its own.) */
   private rounds: { gl: WebGL2RenderingContext; t: WebGLTexture[] } | null = null;
   private kept(c: Card, k: number): WebGLTexture {
-    const { gl } = c; if (this.rounds === null || this.rounds.gl !== gl) this.rounds = { gl, t: NETS.map(() => { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, N, N); for (const q of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, q, gl.LINEAR); for (const q of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, q, gl.CLAMP_TO_EDGE); return t; }) };
+    const { gl } = c; if (this.rounds === null || this.rounds.gl !== gl) this.rounds = { gl, t: NETS.map(() => { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, N, N); for (const q of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, q, gl.LINEAR); for (const q of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, q, gl.CLAMP_TO_EDGE); return t; }) };
     return this.rounds.t[k];
   }
 
   /** One picture's share. `x`, `y`: over what place the eye is, in the frame; `sun` there. `whole`: all of it now (the first time it is so by itself). */
   prepare(gl: WebGL2RenderingContext, x: number, y: number, sun: Three, whole = false): void {
     if (gl.isContextLost()) return; const c = this.start(gl); this.told.passes = 0; this.told.squares = 0; if (sun[2] < -0.06) { return; }
-    this.since += 1; const all = (STEPS + 2) * NETS.length; let moved = false; this.looked += 1; const due = this.now === null || this.looked >= 20 || Math.max(Math.abs(x - this.eye[0]), Math.abs(y - this.eye[1])) > NETS[0].step * 8; if (this.job === null && due) { this.looked = 0; this.eye = [x, y]; for (let k = 0; k < NETS.length; k += 1) if (this.settle(c, k, x, y)) moved = true; if (this.nets.some((n) => n.heights === null)) return; }
-    if (this.job === null && (moved || this.now === null || dot(sun, this.sun) < 0.9999998)) { this.job = { sun: [...sun], nets: this.nets.map(({ x: a, y: b }) => ({ x: a, y: b })), step: 0, layer: [0, 1, 2].find((l) => l !== this.now?.layer && l !== this.was?.layer) ?? 0 }; }
+    this.since += 1; const moved: number[] = []; this.looked += 1; const due = this.now === null || this.looked >= 20 || Math.max(Math.abs(x - this.eye[0]), Math.abs(y - this.eye[1])) > NETS[0].step * 8; if (this.job === null && due) { this.looked = 0; this.eye = [x, y]; for (let k = 0; k < NETS.length; k += 1) if (this.settle(c, k, x, y)) moved.push(k); if (this.nets.some((n) => n.heights === null)) return; }
+    if (this.job === null && (moved.length > 0 || this.now === null || dot(sun, this.sun) < 0.9999998)) {
+      // (Dug by hand: only the finest net has changed, and it is told at once.)
+      const some = this.fell && this.now !== null && moved.length === 1 && moved[0] === 0, passes: Pass[] = []; for (let k = NETS.length - 1; k >= 0; k -= 1) { if (some && k > 0) continue; for (let n = moved.includes(k) || this.now === null ? 0 : WAYS; n < WAYS + STEPS + 2; n += 1) passes.push([k, n]); }
+      this.job = { sun: some ? this.sun : [...sun], nets: this.nets.map(({ x: a, y: b }, k) => (some && k > 0 ? (this.now as Told[])[k] : { x: a, y: b, layer: [0, 1, 2].find((l) => l !== this.now?.[k].layer && l !== this.was?.[k].layer) ?? 0 })), passes, step: 0 }; }
     // (Three layers: the last told, the new, and the one being made, which nobody reads yet. A sun that runs is followed faster.)
-    if (this.job !== null) { const fast = dot(sun, this.sun) < 0.99997 ? 3 : 1; let left = whole || this.now === null ? all : this.most * fast; while (left > 0 && this.job.step < all) { this.pass(c); left -= 1; } if (this.job.step >= all) { this.was = this.now; this.now = { nets: this.job.nets, layer: this.job.layer }; this.sun = this.job.sun; this.glide = this.was === null || whole ? 1 : 0; this.took = Math.max(1, Math.min(30, this.since)); this.since = 0; this.job = null; this.told.whole += 1; } }
+    if (this.job !== null) { const all = this.job.passes.length, once = whole || this.fell; const fast = dot(sun, this.sun) < 0.99997 ? 3 : 1; let left = once || this.now === null ? all : this.most * fast; while (left > 0 && this.job.step < all) { this.pass(c); left -= 1; } if (this.job.step >= all) { this.was = this.now; this.now = this.job.nets; this.sun = this.job.sun; this.glide = this.was === null || once ? 1 : 0; this.fell = false; this.took = Math.max(1, Math.min(30, this.since)); this.since = 0; this.job = null; this.told.whole += 1; } }
     if (this.glide < 1) this.glide = Math.min(1, this.glide + 1 / this.took);
   }
-  private readonly out = new Float32Array(NETS.length * 4);
+  private readonly out = new Float32Array(NETS.length * 8);
   /** For whoever draws; null: nothing is known yet. */
   tell(): FarTold | null {
-    if (this.card === null || this.now === null) return null; const was = this.glide < 1 && this.was !== null ? this.was : this.now; [was, this.now].forEach((t, a) => t.nets.forEach((n, k) => { this.out[(a * NETS.length + k) * 2] = n.x; this.out[(a * NETS.length + k) * 2 + 1] = n.y; })); return { texture: this.card.out, nets: this.out, layers: [was.layer, this.now.layer], glide: this.glide };
+    if (this.card === null || this.now === null) return null; const was = this.glide < 1 && this.was !== null ? this.was : this.now; [was, this.now].forEach((t, a) => t.forEach((n, k) => { const o = (a * NETS.length + k) * 4; this.out[o] = n.x; this.out[o + 1] = n.y; this.out[o + 2] = n.layer * NETS.length + k; })); return { texture: this.card.out, nets: this.out, glide: this.glide };
   }
 }
 
 /**
  * How much of the sun stands over the land, for whoever stands at `w` (metres in the frame, its height told from the base). `level`: how many metres of height a cell may be wrong by.
- * uFar: the edges; uFarNets: their middles, the last told and the new; uFarHow: which layers, how far the new has come in, and the sun's half width over how high it stands.
+ * uFar: the edges; uFarNets: their middles and layers, the last told and the new; uFarHow: z how far the new has come in, w the sun's half width over how high it stands.
  */
 const M = NETS.length, num = (v: number): string => (Number.isInteger(v) ? `${v}.0` : `${v}`);
-export const FAR_WORDS = `uniform highp sampler2DArray uFar; uniform vec2 uFarNets[${M * 2}]; uniform vec4 uFarHow; const float FAR_STEP[${M}] = float[${M}](${NETS.map((n) => num(n.step)).join(', ')});
-vec2 farEdge(int a, vec2 at, int k, float layer) { return texture(uFar, vec3((at - uFarNets[a * ${M} + k]) / (FAR_STEP[k] * ${N}.0) + 0.5, layer * ${M}.0 + float(k))).rg; }
-float farLit1(vec3 w, int k) { vec2 e = farEdge(1, w.xy, k, uFarHow.y); if (uFarHow.z < 1.0) e = mix(farEdge(0, w.xy, k, uFarHow.x), e, uFarHow.z); float s = FAR_STEP[k], soft = e.y * uFarHow.w + 0.03 * s; return smoothstep(-soft, soft, w.z - e.x + 0.08 * s); }
+export const FAR_WORDS = `uniform highp sampler2DArray uFar; uniform vec4 uFarNets[${M * 2}]; uniform vec4 uFarHow; const float FAR_STEP[${M}] = float[${M}](${NETS.map((n) => num(n.step)).join(', ')}); float farOpen = 1.0;
+vec3 farEdge(int a, vec2 at) { vec4 n = uFarNets[a]; return texture(uFar, vec3((at - n.xy) / (FAR_STEP[a % ${M}] * ${N}.0) + 0.5, n.z)).rgb; }
+vec2 farLit1(vec3 w, int k) { vec3 e = farEdge(${M} + k, w.xy); if (uFarHow.z < 1.0) e = mix(farEdge(k, w.xy), e, uFarHow.z); float s = FAR_STEP[k], soft = e.y * uFarHow.w + 0.03 * s; return vec2(smoothstep(-soft, soft, w.z - e.x + 0.08 * s), e.z); }
+/* (What of the sky the land leaves the place is told along with it: farOpen.) */
 float farLit(vec3 w) { if (uFarHow.w <= 0.0) return 1.0;
-  for (int k = 0; k < ${M}; k += 1) { vec2 a = abs(w.xy - uFarNets[${M} + k]); float x = max(a.x, a.y) / (FAR_STEP[k] * 120.0); if (x >= 1.0) continue; float l = farLit1(w, k); return x < 0.85 ? l : mix(l, k + 1 < ${M} ? farLit1(w, k + 1) : 1.0, (x - 0.85) / 0.15); } return 1.0; }
+  for (int k = 0; k < ${M}; k += 1) { vec2 a = abs(w.xy - uFarNets[${M} + k].xy); float x = max(a.x, a.y) / (FAR_STEP[k] * 120.0); if (x >= 1.0) continue; vec2 l = farLit1(w, k); if (x > 0.85) l = mix(l, k + 1 < ${M} ? farLit1(w, k + 1) : vec2(1), (x - 0.85) / 0.15); farOpen = l.y; return l.x; } return 1.0; }
 `;
