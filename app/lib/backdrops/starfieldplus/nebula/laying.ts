@@ -92,6 +92,11 @@ export function readyLaying(w: number, h: number, scatter: Scatter): boolean {
   }
   return true;
 }
+/** Lets go of the kernels and all their memory (which never grows less by itself): no cloud is near. They are made again before they are needed, `readyLaying`. */
+export function restLaying(): void {
+  room = null;
+  airy = null;
+}
 /** (A byte for every four by four dots: where there is anything.) */
 const blocksOf = (w: number, h: number): number => (((w + 3) >> 2) * ((h + 3) >> 2) + 15) & ~15;
 const longOf = (t: Tile): number => ((t.w * t.h * 5 + 15) & ~15) + ((t.near.byteLength + 15) & ~15) + blocksOf(t.w, t.h);

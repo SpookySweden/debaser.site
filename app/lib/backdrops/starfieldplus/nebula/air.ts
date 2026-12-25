@@ -471,6 +471,15 @@ export function throughAir(w: number, h: number, sx: number, sy: number): number
   return lines[(Math.round(sy / APART) * across + Math.round(sx / APART)) * 4 + 3];
 }
 
+/** Lets go of every air and all that was looked up in one: no cloud is near (`live.ts` `FAR_OFF`). */
+export function forgetAirs(): void {
+  mixes.length = 0;
+  Object.assign(walked, { air: null, other: null });
+  lines = new Float32Array(0);
+  [walkedW, walkedH] = [0, 0];
+  Object.assign(near, { air: null, at: new Uint16Array(0), list: [], looked: 0 });
+}
+
 /* ------------------------------------------------------------------ grains and wisps */
 
 const hash = (a: number, b: number, c: number, k: number): number => {
