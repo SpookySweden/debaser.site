@@ -9,7 +9,7 @@ import { gasDistance, goesIn } from './gas/live';
 import { NO_DECK, deckEase, deckOf } from './giants';
 import { CAMERA_FROM, cameraFromOrbit } from './terrain';
 import { aimOf, pitchOf, roadPitch, rollOf, settled } from './portrait';
-import { ROLL_PACE, springStep } from './zoomfx';
+import { HEARD, MOST_ZOOM, ROAD_EASE, ROLL_PACE, softly, springStep } from './zoomfx';
 import { type Camera, NEAR_PLANE, type Vec, aimCamera, placeOnOrbit } from './universe';
 import { DAY_ASIDE, keepDay, letEyeGo } from './flights';
 import { SKYLINE, SKY_FROM, ZOOM_SYSTEM, bareSpot, grandly, outerStep, radiusOf, skylineZoom, visitDistance } from './framing';
@@ -237,20 +237,23 @@ function mostTurn(camera: Camera, lastFx: number, lastFy: number, lastFz: number
   return true;
 }
 
-/** OMEGA: the zoom drawn follows the wheel as the cosmos's web does (0.3 of the way a thirtieth of a second, on its logarithm). */
-const ROAD_EASE = 1 - Math.sqrt(0.7);
-/** M1: the most the zoom drawn moves in a frame (C's 1.2x: what is followed grows or shrinks no faster on the screen). */
-const MOST_ZOOM = Math.log(1.2);
-/** ...and in one of the near ways' long rolls. */
+/** The most the zoom drawn moves in a frame in one of the near ways' long rolls (else `MOST_ZOOM`). */
 const CALM = 0.04;
+/** Under this height over a gas world's clouds (radii) a roll sets off softly. */
+const SOFT_UNDER = 0.04;
 /** `out`: how far the view has settled to the galaxy's far end, 0 to 1: the pace goes to the web's with it (`ROLL_PACE`). */
 function easeZoom(visit: Visit, still: boolean, out: number): void {
+  const last = visit.swing / 60;
   visit.swing = 0;
   if (still || !(visit.shown > 0)) {
     visit.shown = visit.zoom;
+    visit.heard = undefined;
     return;
   }
-  const goal = Math.log(visit.zoom);
+  // (INTO A GAS WORLD, near its clouds: the view goes after what the wheel said `HEARD` steps ago, so where it will be is known by the time a picture of it is made.)
+  if (visit.under !== undefined && visit.under < SOFT_UNDER) (visit.heard ??= new Array<number>(HEARD).fill(visit.zoom)).push(visit.zoom);
+  else visit.heard = undefined;
+  const goal = Math.log(visit.heard?.shift() ?? visit.zoom);
   const now = Math.log(visit.shown);
   const was = now - goal;
   const next = Math.abs(was) > 1e-4 ? goal + was * (1 - ROAD_EASE) : goal;
@@ -258,7 +261,13 @@ function easeZoom(visit: Visit, still: boolean, out: number): void {
   const long = nearly('long') && visit.heart === undefined && visit.spot === undefined && (visit.planet >= 0 ? visit.way !== undefined && visit.shown > 5 * (visit.first ?? 1) : inGulf(visit.shown));
   const top = long ? CALM : MOST_ZOOM;
   const most = top + (ROLL_PACE - top) * out;
-  visit.shown = Math.exp(now + Math.max(-most, Math.min(most, next - now)));
+  let step = Math.max(-most, Math.min(most, next - now));
+  // (INTO A GAS WORLD, near its clouds.)
+  if (visit.under !== undefined) {
+    if (visit.under < SOFT_UNDER) step = softly(step, last);
+    visit.swing = step * 60;
+  }
+  visit.shown = Math.exp(now + step);
 }
 
 /**
