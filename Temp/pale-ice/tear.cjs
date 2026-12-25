@@ -1,0 +1,9 @@
+/** How rough the borders on the frozen sea are, near the ground: one row a world and height, one column a way of tearing. node Temp/pale-ice/tear.cjs <folder> */
+const fs = require('node:fs'); const path = require('node:path'); const sharp = require('sharp'); const { load, fly } = require('../terrain-readable/lib.cjs');
+const out = process.argv[2]; fs.mkdirSync(out, { recursive: true }); const S = 400; const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); }; const was = /const ICE_FALL = [\d.]+;/.exec(fs.readFileSync(path.join(__dirname, '../../app/lib/backdrops/starfieldplus/terrain/globe.ts'), 'utf8'))[0];
+const COLUMNS = [1.85, 1.6, 1.45, 1.3]; const ROWS = [[88, 1.12], [88, 1.04], [26, 1.12], [26, 1.75]];
+(async () => { const parts = [];
+  for (let c = 0; c < COLUMNS.length; c += 1) { const L = load({ plants: [['globe.ts', was, `const ICE_FALL = ${COLUMNS[c]};`]] }); L.FIN.READ.on = false; if (L.Air?.EVENING !== undefined) L.Air.EVENING.on = false; L.G.PALE.ice = L.G.PALE.storm = true;
+    for (let r = 0; r < ROWS.length; r += 1) { const g = unit([0.62, 0.34, 0.71]); const t = unit([g[2], 0, -g[0]]); let px = null; fly(L, { kind: 'ice', nth: ROWS[r][0], path: 'still', away: ROWS[r][1], frames: 1, W: S, H: S, over: { g, t }, white: true, clouds: false, sunHigh: 0.5 }, (f) => { px = f.px; });
+      const raw = Buffer.alloc(S * S * 3); for (let i = 0; i < S * S; i += 1) { raw[i * 3] = px[i] & 255; raw[i * 3 + 1] = (px[i] >>> 8) & 255; raw[i * 3 + 2] = (px[i] >>> 16) & 255; } parts.push({ input: await sharp(raw, { raw: { width: S, height: S, channels: 3 } }).png().toBuffer(), left: c * (S + 6), top: r * (S + 6) }); } }
+  await sharp({ create: { width: COLUMNS.length * (S + 6), height: ROWS.length * (S + 6), channels: 3, background: '#0b0d10' } }).composite(parts).png().toFile(path.join(out, 'tear.png')); })();
