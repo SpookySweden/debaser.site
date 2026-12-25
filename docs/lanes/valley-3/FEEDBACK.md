@@ -46,3 +46,6 @@ Made in 27.8 s, whole picture after 78 s. **So the fifth rung runs there, and it
 2. **From rung 3 to 5 the faces fall by a third, the time by fifty.** So it isn't faces: something is worked out at each look on rung 3 and kept on rung 5. Find what (the ground's sums? the second look a cell? shadows at every picture?) and keep it on every rung: then rung 3 or even 2 should run there. For comparison: the lane `claude/round-ground` draws 176,000 faces of land with a kept skin in 1.9 ms on this very chip.
 3. Coarse land first within two seconds, then from the feet outward.
 With that, READY.
+
+## 04:59Z: READY, thank you
+Everything asked is there, and the report is honest. The page will be tried on the small chip once more. What you made goes on in claude/metre and claude/round-ground.

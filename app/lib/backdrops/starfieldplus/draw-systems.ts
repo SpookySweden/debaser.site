@@ -157,8 +157,10 @@ export function drawSystems(f: DrawGas) {
       if (!dead) sunArcs(pixels, w, h, gcam, gbx, gby, gbz, bent.x, bent.y, bent.spread, sunColour(heatNow, (system.heat * 7.3) % 1, k), black, gas ? emberOf(k < EMBERS, wave) : 1);
     }
     if (left && sun !== null) {
+      // (As bright as a star is at that distance, and from outside as one that is seen from there.)
+      const starHere = (gas ? emberOf(true, wave) : 1) * Math.max(least, gd <= far ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (gd - far * 0.5) / (far * 0.5))) : farFade(gd / reach));
       // (What it let go of is seen from any distance, one drawing of it: `draw-ends.ts` GLIDE.)
-      if (depth > NEAR_PLANE && (gd <= farSys || (GLIDE.on && !rush && sun.puffs > 0))) endSeen(k, sun, depth, where.sx, where.sy, (gearOfSystem(state, k, sunIn(state)) * focal) / depth, 1 - wave, k === visiting, k === visiting || !clouded ? 1 : throughNebulae(state, w, h, where.sx, where.sy, Math.hypot(gbx - gcam.x, gby - gcam.y, gbz - gcam.z)));
+      if (depth > NEAR_PLANE && (gd <= farSys || (GLIDE.on && !rush && sun.puffs > 0))) endSeen(k, sun, depth, where.sx, where.sy, (gearOfSystem(state, k, sunIn(state)) * focal) / depth, 1 - wave, k === visiting, k === visiting || !clouded ? 1 : throughNebulae(state, w, h, where.sx, where.sy, Math.hypot(gbx - gcam.x, gby - gcam.y, gbz - gcam.z)), starHere);
       if (gone(sb, k)) {
         state.lastX[k] = Number.NaN;
         continue;

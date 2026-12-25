@@ -8,13 +8,15 @@ const path = require('node:path');
 const { CURES, CURES3, ROOT, home, loader, lookAt } = require('./world.cjs');
 const [out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('=')));
 const cell = Number(opt.cell ?? 4), [w, h] = (opt.screen ?? '1920x1080').split('x').map((n) => Math.floor(Number(n) / cell)), on = opt.on === '1', every = Number(opt.every ?? 9);
-const L = loader(opt.tree === 'fix' ? require('./fixtree.cjs')() : opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (on ? CURES3 : CURES)[k]).concat(opt.say === '1' ? require('../NEBULA-LOOK/say.cjs') : []));
+const L = loader(opt.tree === 'fix' ? require('./fixtree.cjs')() : opt.tree === 'proto' ? require('./proto.cjs')(opt.parts?.split(',')) : opt.tree ?? ROOT, (opt.cure ?? '').split(',').filter(Boolean).flatMap((k) => (on ? CURES3 : CURES)[k]).concat(opt.say === '1' ? require('../NEBULA-LOOK/say.cjs') : opt.whynot === '1' ? require('../NEBULA-LOOK/why-not.cjs') : []));
 const Y = L.of('starfieldplus/nebula/live.ts'), N = L.of('starfieldplus/nebulae.ts'), H = L.of('starfieldplus/nebula/helper.ts'), Z = L.of('starfieldplus/framing.ts');
 let clock = 0, hand = null, given = [];
 // (`lag=laptop`: what the laptop's own helper takes, by its JOBS lists (roll.cjs why=1, 2026-12-23): 0.2 to 1.2 s a cloud by its dots, 3.7 s a rough sky round you, 6 s a good one.)
 const line = [], lagOf = (m) => (opt.lag !== 'laptop' ? Number(opt.lag ?? 0.25) : m.parts.length === 0 ? 0.1 : m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : 0.2 + (m.frames[0].w * m.frames[0].h) / 60000);
 H.nebulaThread.start = () => {
-  const answers = [], helper = H.makeHelper((m) => answers.push(m), () => Number(process.hrtime.bigint()) / 1e6);
+  // (`steady=1`: the helper's clock is counted, so two versions have their pictures at the same moments on whatever machine; else a quicker one has its clouds sooner, and the two films are not alike.)
+  let ticks = 0;
+  const answers = [], helper = H.makeHelper((m) => answers.push(m), opt.steady === '1' ? () => (ticks += 0.02) : () => Number(process.hrtime.bigint()) / 1e6);
   const tell = () => { while (answers.length > 0) it.onmessage?.({ data: answers.shift() }); };
   hand = () => { for (let k = 0; k < (opt.lag === 'laptop' ? 40 : 2) && helper.more(); k += 1) helper.goOn(); tell(); };
   const it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => {
