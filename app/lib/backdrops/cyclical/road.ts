@@ -6,6 +6,7 @@ import { farNow } from '../starfieldplus/faraway';
 import { gulfRolled } from '../starfieldplus/long-roll';
 import { nearly } from '../starfieldplus/near-ways';
 import { bandNow } from '../starfieldplus/sky-band';
+import { SUN_TOLD } from '../starfieldplus/one-light';
 import { endPitchOf, farEnd, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
 import { galaxyCameraOf, heartStep, keptAt, outOf, viewOut, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Hole, type Projected, type Vec } from '../starfieldplus/universe';
@@ -251,6 +252,19 @@ function sunUnder(galaxy: StarState, values: Values, x: number, y: number, reach
 
 /** NEAR WAYS: where a roll goes in the gulf before a sun, alone there; null: it is a roll like any other. */
 const longRoll = (visit: Visit, inward: boolean): number | null => (nearly('long') && visit.spot === undefined && visit.heart === undefined ? gulfRolled(visit.zoom, inward) : null);
+/** NEAR WAYS: the share of its rays within which a pointer is on the sun ahead; and so near another's cell, and so far from its own, it is that other one that is meant. */
+const HELD = { rays: 0.45, other: 2, off: 5 };
+/**
+ * NEAR WAYS: a hand rolling at the one light ahead keeps to it: its rays are many cells long, and a faint sun some cells off the pointer carried it off. Another is meant only when it is pointed right at, clear of that sun's own cell.
+ */
+function keepsSun(galaxy: StarState, visit: Visit, values: Values, x: number, y: number): boolean {
+  if (!nearly('light') || visit.spot !== undefined || visit.heart !== undefined || bandNow.goal !== visit.system || bandNow.lit < 0.3 || gone(galaxy.sb, visit.system)) return false;
+  cellOf(galaxyCam(galaxy), sunAt(galaxy, visit.system), galaxy.w, galaxy.h);
+  const gap = Math.hypot(seen.sx - x, seen.sy - y);
+  if (!(seen.depth > 0) || gap > Math.max(ROAD.sun, SUN_TOLD.rays * HELD.rays)) return false;
+  const other = gap > HELD.off ? sunUnder(galaxy, values, x, y, HELD.other) : -1;
+  return other < 0 || other === visit.system;
+}
 /** NEAR WAYS: how far over the plane's edge one looks at the end of the gulf (radians). */
 const LEVEL = 0.05;
 
@@ -449,6 +463,7 @@ function heartFromSun(galaxy: StarState, values: Values, at: { x: number; y: num
 /** What a roll in at the pointer goes to, chosen: nothing moves. */
 function choose(galaxy: StarState, visit: Visit, values: Values, x: number, y: number): void {
   if (chooseHeart(galaxy, visit, values, x, y)) return;
+  if (keepsSun(galaxy, visit, values, x, y)) return;
   const sun = sunUnder(galaxy, values, x, y, ROAD.sun);
   if (sun >= 0) {
     if (sun !== visit.system || visit.spot !== undefined) follow(galaxy, visit, sun, undefined, values);

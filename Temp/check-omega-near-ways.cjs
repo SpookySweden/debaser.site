@@ -20,6 +20,7 @@ const CLAIMS = {
   11: ['the band is there: rolled in at a hand\'s pace it is whole before the third roll of the gulf, and holds three times the light there was', [`${SP}band-helper.ts`, 'if (failed || (bandThread.start === null', 'if (true || (bandThread.start === null']],
   12: ['the dust has no holes in it: seen low, no row of dark beads runs along its band', [`${SP}system-dust.ts`, 'const STEEP = 16;', 'const STEEP = 0;', 'n < 3; n += 1', 'n < 1; n += 1']],
   15: ['no dark roll: from among the arms into the gulf no roll has less than seven tenths of the light of the darker end, the sun one goes to keeps seven tenths of its own, and a quarter of the band and more is there before the gulf begins', [`${SP}sky-band.ts`, 'export const seamAt = (off: number): number => ', 'export const seamAt = (off: number): number => 0 * ']],
+  16: ['a hand rolling at the sun ahead, some cells off its middle, is not carried off to another; one pointing right at another, clear of it, goes there', ['cyclical/road.ts', '  if (keepsSun(galaxy, visit, values, x, y)) return;', '']],
 };
 const which = opt('--claim');
 if (which !== null) one(which, args.includes('--plant'));
@@ -202,6 +203,19 @@ function one(c, planted) {
       told.push(`${which}: ${lights.map((v) => v.toFixed(0)).join(' ')} (darkest ${dark.toFixed(2)}); its sun ${suns.map((v) => v.toFixed(0)).join(' ')} (${sun.toFixed(2)}); of the band ${before.toFixed(2)} there before the gulf`);
     }
     say(good, told.join('; '));
+  }
+  if (c === '16') {
+    // At each of the places round the sun ahead: the first in the gulf at which another sun stands nearer the pointer than it does.
+    const T = stand('old', small), { g, who } = T, V = T.K.at('starfieldplus/state'); let asked = 0, away = 0, others = 0, went = 0; T.atSun(who.sun);
+    for (const zoom of [300, 200, 120, 60, 30]) for (let turn = 0; turn < 6; turn += 1) {
+      Object.assign(g.visit, { zoom, shown: zoom, yaw: turn * 1.05, pitch: -0.1 }); T.go(26, 1);
+      const p = T.spot(who.sun, -1), kept = { ...g.visit }; if (p === null) continue;
+      let near = null, clear = null; for (let k = 0; k < g.systems.length; k += 1) { if (k === who.sun || Number.isNaN(g.lastX[k]) || g.sb.how[k] !== 0 || !V.sunOn(g, k, Number(T.gv().systems))) continue; const d = Math.hypot(g.lastX[k] - p.x, g.lastY[k] - p.y); if (d > 3.5 && d < 9) near = k; if (d > 14 && d < 60 && g.lastX[k] > 9 && g.lastX[k] < T.w - 9 && g.lastY[k] > 9 && g.lastY[k] < T.h - 9) clear = k; }
+      const roll = (x, y) => { delete g.visit.pick; T.point({ x, y }); T.act('wheel-in'); const to = g.visit.system; g.visit = { ...kept }; T.go(2, 1); return to; };
+      if (near !== null) { const by = 4 / Math.hypot(g.lastX[near] - p.x, g.lastY[near] - p.y); asked += 1; if (roll(p.x + (g.lastX[near] - p.x) * by, p.y + (g.lastY[near] - p.y) * by) !== who.sun) away += 1; }
+      if (clear !== null) { others += 1; if (roll(g.lastX[clear], g.lastY[clear]) !== who.sun) went += 1; }
+    }
+    say(asked > 1 && away === 0 && others > 2 && went > others * 0.6, `with another sun close by, carried off ${away} of ${asked} times; pointing right at another, gone to it ${went} of ${others} times`);
   }
   if (c === '8') {
     const T = stand('middle', small), { g, who } = T, Sn = T.K.at('starfieldplus/sun-now'); T.N.band = T.N.pass = T.N.colour = false;
