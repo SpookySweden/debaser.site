@@ -7,10 +7,10 @@ import { DEAD, deadInks, inLight, type DeadKind } from './paper-dead';
 import { NUMBER, PAPER, SOFT } from './paper';
 
 /** Which place of the table each of the six has: ground that is bare in one family, so that whatever has most of a cell leads it; a gorge and frost are families of their own. */
-const PLACE: Readonly<Record<DeadKind, number>> = { [DEAD.DUST]: NUMBER.SOIL, [DEAD.HIGH]: NUMBER.CRUST, [DEAD.RAY]: NUMBER.SAND, [DEAD.ROCK]: NUMBER.ROCK, [DEAD.FLOOD]: NUMBER.STRAW, [DEAD.FROST]: NUMBER.SNOW, [DEAD.GORGE]: NUMBER.NEEDLE };
+const PLACE: Readonly<Record<DeadKind, number>> = { [DEAD.DUST]: NUMBER.SOIL, [DEAD.HIGH]: NUMBER.CRUST, [DEAD.RAY]: NUMBER.SAND, [DEAD.ROCK]: NUMBER.ROCK, [DEAD.FLOOD]: NUMBER.STRAW, [DEAD.FROST]: NUMBER.SNOW, [DEAD.GORGE]: NUMBER.NEEDLE, [DEAD.SEA]: NUMBER.SEA, [DEAD.LIFE]: NUMBER.GRASS };
 
-/** The whole table for a world whose own colour is this, as `paperInks` gives one: shade, plain, sunlit, twenty inks each, 0 to 1; then the same three as the map has them, softer. */
-export function deadTable(r: number, g: number, b: number): number[] {
+/** The whole table for a world whose own colour is this, as `paperInks` gives one: shade, plain, sunlit, twenty inks each, 0 to 1; then the same three as the map has them, softer. `thick`: its air. */
+export function deadTable(r: number, g: number, b: number, thick = 0): number[] {
   const P = PAPER.length;
   const out = new Array<number>(P * 18).fill(0);
   const inks = deadInks(r, g, b);
@@ -18,7 +18,7 @@ export function deadTable(r: number, g: number, b: number): number[] {
     const k = Number(kind) * 3;
     const plain: [number, number, number] = [inks[k], inks[k + 1], inks[k + 2]];
     for (let light = 0; light < 3; light += 1) {
-      const c = inLight(plain, light);
+      const c = Number(kind) === DEAD.SEA ? plain : inLight(plain, light, thick); // (Water has no slope, so no lights.)
       for (let n = 0; n < 3; n += 1) {
         out[(light * P + place) * 3 + n] = Math.min(255, c[n]) / 255;
         // (Toward the plain ink only, never toward cream: that would turn a blue world's hue.)

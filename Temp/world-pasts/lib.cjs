@@ -13,8 +13,13 @@ function colourOf(L, w) { const past = w.past; w.past = undefined; const pal = p
 const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); }; const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** Height, slope and lava at a place: the land itself read broad (6 cells: its ribs are no crumbs), what happened to it as fine as a cell shows. The two are laid together just as planet.ts `sampleBefore` does. */
 function groundAt(L, w, p, fp) { const past = w.past; w.past = undefined; L.T.sample(w, ...p, fp * 6, true); const G = [L.PLANET.OUT[1], L.PLANET.OUT[2], L.PLANET.OUT[3]]; const own = L.T.sample(w, ...p, fp * 1.2, false); w.past = past; const h = L.P.pastAt(past, ...p, fp * 1.35, own, true); const F = L.P.PAST; return { h, O: G.map((v, k) => v * F[0] + F[k + 1]), lava: F[4] > 0 }; }
+/** What little a dry world has besides its ground, asked of the site's own law of kinds (biome.ts). */
+function dryAt(L, w, p, fp, h) { const B = L.Biome.BIOME; const past = w.past; w.past = undefined; L.T.sample(w, ...p, fp * 2.5, true); const O = L.PLANET.OUT; const b = L.T.biomeAt(w, ...p, h, Math.hypot(O[1], O[2], O[3]) * 0.0012, 0.5); w.past = past; const cold = b === B.ICE || b === B.SNOW || L.T.isSeaIce(b); return { wet: h < 0 && w.hasSea, cold, burnt: b === B.LAVA || b === B.BASALT || b === B.ASH, green: GREEN.some((k) => B[k] === b) }; }
+const GREEN = ['GRASS', 'SAVANNA', 'FOREST', 'BOREAL', 'JUNGLE', 'WETLAND'];
+/** Its clouds, laid by the one door (globe.ts `cloudAt`) under the weather `grid`, the sun over longitude `sunLon`: hard-edged, in the page's two inks. */
+function cloudsOf(L, w, grid, sunLon) { if (grid === null) return null; const detail = L.G.detailOf(w); const g = { cloud: grid.cloud, storm: grid.storm, rows: L.C.LAT, cols: L.C.LON, sunAt: grid.sunAt, eye: grid.eye }; const f = (p) => L.G.cloudAt(g, detail, ...p, sunLon, 0); const own = colourOf(L, w); f.inks = [0.8, 0.5].map((by) => own.map((v) => v + (255 - v) * by)); return f; }
 /** The ball from `away` radii off over place `g`, `S` cells across, the sun `sun` (a unit vector): S x S x 3 bytes. */
-function ball(L, w, { g, sun, S = 270, away = 1.8, fill = 0.735, ink, kinds = null, up: top = null, steeper = 60 }) {
+function ball(L, w, { g, sun, S = 270, away = 1.8, fill = 0.735, ink, kinds = null, up: top = null, steeper = 60, cloud = null }) {
   const out = Buffer.alloc(S * S * 3); const right = top ? cross(top, g) : unit(cross([0, 1, 0], g)); const up = top ?? cross(g, right); const inks = L.D.deadInks(...(ink ?? colourOf(L, w)));
   const limb = 1 / Math.sqrt(away * away - 1); const TALL = steeper * 0.0012; const far = [];
   for (let j = 0; j < S; j += 1) for (let i = 0; i < S; i += 1) {
@@ -23,16 +28,16 @@ function ball(L, w, { g, sun, S = 270, away = 1.8, fill = 0.735, ink, kinds = nu
     const t = -b - Math.sqrt(q); const p = unit(o.map((x, n) => x + d[n] * t)); const face = -(p[0] * d[0] + p[1] * d[1] + p[2] * d[2]); const mu = p[0] * sun[0] + p[1] * sun[1] + p[2] * sun[2];
     const cell = (2 * limb * (away - 1)) / S / fill; const fp = Math.min(0.05, cell / Math.max(0.25, face)); const { h, O, lava } = groundAt(L, w, p, fp);
     const steep = Math.hypot(...O) * 0.0012; const shaded = L.P.underMountain?.(w.past, ...p, h, sun, TALL) ?? false; const tear = L.N.snoise(w.past.lobes, p[0] * 60, p[1] * 60, p[2] * 60);
-    const kind = L.D.deadKind(w.past, ...p, h, steep, lava, tear, (cell * t) / (away - 1)); if (kinds) kinds[j * S + i] = kind + 1;
+    const own = L.D.dryKind !== undefined && !w.past.dead; const on = own ? dryAt(L, w, p, fp, h) : null; const kind = own ? L.D.dryKind(w.past, ...p, h, steep, lava, tear, (cell * t) / (away - 1), on) : L.D.deadKind(w.past, ...p, h, steep, lava, tear, (cell * t) / (away - 1)); const torn = L.P.tornLight?.(w.past, ...p, fp) ?? 1; const air = w.thick > 0.15 ? w.thick : 0; if (kinds) kinds[j * S + i] = kind + 1;
     const n = unit(p.map((x, m) => x - O[m] * TALL)); let light = 1;
     // (The sun for the slopes no higher than 40 degrees over the ground.)
     let s = sun; if (mu > 0.643) { const flat = unit(sun.map((x, m) => x - mu * p[m])); s = p.map((x, m) => x * 0.643 + flat[m] * 0.766); }
-    const level = Math.max(0.0, p[0] * s[0] + p[1] * s[1] + p[2] * s[2]); light = shaded ? 0 : L.D.lightOn(n[0] * s[0] + n[1] * s[1] + n[2] * s[2], level);
-    let c = L.D.inLight([inks[kind * 3], inks[kind * 3 + 1], inks[kind * 3 + 2]], light);
+    const level = Math.max(0.0, p[0] * s[0] + p[1] * s[1] + p[2] * s[2]); light = shaded ? 0 : L.D.lightOn((n[0] * s[0] + n[1] * s[1] + n[2] * s[2]) * torn, level); if (kind === 7) light = 1;
+    let c = L.D.inLight([inks[kind * 3], inks[kind * 3 + 1], inks[kind * 3 + 2]], light, air);
     // Toward night in three hard steps.
-    const dusk = mu > 0.3 ? 1 : mu > 0.17 ? 0.8 : mu > 0.06 ? 0.56 : mu > -0.02 ? 0.3 : 0.07; c = c.map((x, m) => x * dusk + [4, 5, 10][m] * (1 - dusk)); for (let m = 0; m < 3; m += 1) out[k + m] = Math.round(c[m]);
+    const low = mu + (torn - 1) * 0.35; const under = cloud === null ? 0 : cloud(p); if (under > 0) { const [lit, shade] = cloud.inks; c = (under < 0.06 ? shade : lit).slice(); } const dusk = low > 0.3 ? 1 : low > 0.17 ? 0.8 : low > 0.06 ? 0.56 : low > -0.02 ? 0.3 : 0.07; c = c.map((x, m) => x * dusk + [4, 5, 10][m] * (1 - dusk)); for (let m = 0; m < 3; m += 1) out[k + m] = Math.round(c[m]);
   }
   return out;
 }
 const save = async (parts, file, scale = 4) => { const W = parts.reduce((s, p) => s + p.w, 0) + 12 * (parts.length + 1); const H = Math.max(...parts.map((p) => p.h)) + 24; let x = 12; const list = parts.map((p) => { const o = { input: p.px, raw: { width: p.w, height: p.h, channels: 3 }, left: x, top: 12 }; x += p.w + 12; return o; }); const flat = await sharp({ create: { width: W, height: H, channels: 3, background: { r: 7, g: 8, b: 12 } } }).composite(list).removeAlpha().raw().toBuffer(); await sharp(flat, { raw: { width: W, height: H, channels: 3 } }).resize(W * scale, H * scale, { kernel: 'nearest' }).png({ palette: true }).toFile(file); };
-module.exports = { groundAt, open, grounds, worldOf, colourOf, ball, save, unit, cross, load };
+module.exports = { groundAt, cloudsOf, open, grounds, worldOf, colourOf, ball, save, unit, cross, load };

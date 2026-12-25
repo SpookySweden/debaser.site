@@ -10,12 +10,19 @@
 import { GRAD, hash32, snoise, stream, type Noise } from './noise';
 
 /** The switch. Off: every world as it was, to the last bit. `wet`, of its own and only beside `on`: worlds with water too, where their crust never moved. */
-export const PASTS = { on: false as boolean, wet: false as boolean };
+export const PASTS = { on: false as boolean, wet: false as boolean, /** Beside `on`: a world with air and not a drop has a past too, only worn; and whoever draws on paper may ask `noSea`. */ dry: false as boolean };
 /**
  * Whether a world's crust stands still, so that its ground is old and keeps its past: water is what lets plates slide (m: Regenauer-Lieb, Yuen & Branlund 2001), and it has to be water, not ice. A crust that moves is made new
  * every few hundred million years: of an Earth's great basins none is left.
  */
 export const standsStill = (water: number, light: number): boolean => water < 0.2 || light < 0.33;
+
+/**
+ * WHETHER A WORLD HAS NO SEA TO SPEAK OF, so that it belongs on paper, under any air (round/paper-dead.ts): `water` its share of sea, `global` how warm it is as a mean (degrees; unknown: not frozen).
+ * - Under a tenth of the ball: too little for rain that would feed rivers, or for a coast that leads the eye. What there is of it is a lake in the lowest basin.
+ * - Under a fifth, and frozen through: that ice is ground like any other, and its crust stands still (`standsStill`).
+ */
+export const noSea = (water: number, global = 0): boolean => water < 0.1 || (water < 0.2 && global < -40);
 
 export type Cause = 'hit' | 'heat' | 'lid' | 'cooling' | 'pull' | 'cold';
 export type What = 'basin' | 'flood' | 'mountain' | 'swell' | 'crack' | 'scarp' | 'frost';
@@ -58,6 +65,8 @@ export type Past = {
   belts: number;
   /** How far its sea stands from where it stood before the first hit (heights): it has no more water than it was given, so it runs together in what is deepest now. */
   sea: number;
+  /** How high half its ground lies (heights over its sea): what is called high there. A dead world's is 0, as its ground is counted from there. */
+  mid: number;
   list: Happening[];
   /** The young hits whose rays still show, oldest first. */
   rays: Rays[];
@@ -203,7 +212,7 @@ export function pastOf(c: Causes, ground: Ground): Past {
   const earths = c.radius / EARTH;
   const crust = Math.min(crustOf(earths), age * 0.6);
   const all = hitsTo(crust, age);
-  const past: Past = { age, crust, thick: c.thick, frost: 0, far: false, dead: !(c.water !== undefined && c.water > 0), iron: c.iron === true, belts: c.thick > 0.004 ? beltsOf(c.spin ?? 0.08) : 0, sea: 0, list: [], rays: [], small: 0, seed, from: new Int32Array(0), of: new Uint16Array(0), lobes: { perm: new Uint8Array(512), grad: new Uint8Array(512) } };
+  const past: Past = { age, crust, thick: c.thick, frost: 0, far: false, dead: !(c.water !== undefined && c.water > 0), iron: c.iron === true, belts: c.thick > 0.004 ? beltsOf(c.spin ?? 0.08) : 0, sea: 0, mid: 0, list: [], rays: [], small: 0, seed, from: new Int32Array(0), of: new Uint16Array(0), lobes: { perm: new Uint8Array(512), grad: new Uint8Array(512) } };
   { const l = stream(hash32(seed, 5)); const p = new Uint8Array(256); for (let n = 0; n < 256; n += 1) p[n] = n; for (let n = 255; n > 0; n -= 1) { const k = Math.floor(l() * (n + 1)); const t = p[n]; p[n] = p[k]; p[k] = t; } for (let n = 0; n < 512; n += 1) { past.lobes.perm[n] = p[n & 255]; past.lobes.grad[n] = p[n & 255] % 12; } }
   const spot = (): [number, number, number] => {
     for (;;) {
@@ -401,6 +410,7 @@ export function pastOf(c: Causes, ground: Ground): Past {
     for (let n = 0; n < N; n += 1) { const y = 1 - (2 * (n + 0.5)) / N; const q = Math.sqrt(1 - y * y); const [u, v] = golden(n); low[n] = pastAt(past, q * u, y, q * v, 0.03, ground(q * u, y, q * v, 0.03), false); }
     low.sort();
     past.sea = low[Math.floor((c.water ?? 0) * N)];
+    past.mid = low[N >> 1] - past.sea;
   }
   return past;
 }
@@ -1067,6 +1077,14 @@ export function lineAt(p: Past, x: number, y: number, z: number, least: number):
 }
 /** Half as long as this and longer (radians) a scarp is a line of its own from orbit: the few great ones, not the net of small. */
 const LONG = 0.26;
+
+/** The light's borders are torn as all others are: by how much more or less light a place counts as having (1: as much as it has), in patches fixed to the ground, from a hundredth of the ball down to four samples. Else light on a wide smooth thing changes along a ruled line. */
+export function tornLight(p: Past, x: number, y: number, z: number, fp: number): number {
+  let sum = 0;
+  let a = 0.075;
+  for (let f = 6; f * fp < 0.25; f *= 2.7, a *= 0.62) sum += a * snoise(p.lobes, x * f - 4.4, y * f + 7.1, z * f + 2.6);
+  return 1 + sum;
+}
 
 /** Whether the great mountain's own shade falls on a place: `h` the height there, `sun` a unit vector, `tall` how many radii a height of one counts for the light (the ball counts its land steeper than it is). One hard edge. */
 export function underMountain(p: Past, x: number, y: number, z: number, h: number, sun: ArrayLike<number>, tall: number): boolean {
