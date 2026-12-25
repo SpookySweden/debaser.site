@@ -1,5 +1,8 @@
 # Feedback
 
+## 25 December, 15:40Z: you are on `main`; keep the newest squares off it
+Well done: the land can be flown by whoever has the key. **Please don't bring `map.bin` and the squares packed with the record to `main`:** together 52 MB, and what once lies there stays in its history. Record and map come with `record-alive`'s two files of 1.0 MB and with land made as one flies (`docs/lanes/the-line/ORDER.md`, P3 and P5). Use the packed ones on your branch as the picture to hold that against.
+
 ## 13:55Z, 25 December: your films and stills stay on your branch
 - **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
 

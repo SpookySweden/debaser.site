@@ -11,9 +11,21 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/ball-and-map` | **in** (174205052) |
 | `claude/calm-meadow` | **in**, switched on (48f9ebef1) |
 | `claude/country` | joined and drawn on `claude/the-line-waiting` (61c7f5189): 3 km, 700 m, coast and 17 m better, **15 km and 160 m worse**. Waits, as all looks do, till the line is under 16 ms |
+| the keeper's cures (ORDER.md, row 0) | **in**, waiting to be timed |
 | `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
 | `claude/things-anywhere` | joined and proved on `claude/the-line-waiting` (82b22349f), ten views the same. Waits for the line to open |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 7. The keeper's cures for the time, all in one push (ORDER.md, row 0)
+**Please time it**, all six views and the fall from 4 km. No look is meant to change here.
+**Kept:** ball, map: 0 cells differ. Coast, 15 km, 3 km, 700 m, 160 m, 17 m, bank, river: the same picture; 1 to 9 cells in 100 differ, single ones along the borders of wood and meadow, because a border is now torn by fewer sums. Looked at in full size side by side: no patch, no river, no shade is another. **Better:** crisper by a hair from 15 km to 160 m (60 to 63, 58 to 59, 50 to 52, 51 to 52); the page no longer stands still while programs are translated; a fall no longer waits for the meadow. **Worse:** nothing seen. In the first seconds the ground at one's feet is plainer until its own program is there (it stood still before that).
+- **Programs come by themselves** (`round/programs.ts`): all are handed to the card at once, and none is asked anything but whether it is done. Until the land's are there nothing is drawn; until `close` is there, the plainer skin stands in; what is dug shows by the light programs' way until its own are done. On a card without that question it is as before.
+- **`close` and `skin` write one picture of whole numbers** in place of four, so they aren't translated a second time; a small program (`apart`) takes them apart again. The longest program left with more than one output has under 100 lines, and a check holds it so.
+- **What grows, seen from above, is told once by the square's maker** (`round/calm-kinds.ts`; 15:22Z, point 2). The card reads one number and no longer asks 81 places with two waves each. Against the card's own old sums: 17 of 278,784 samples in sixteen squares differ, one or two at a border and 11 in one square; the ten views don't differ by a single cell. 1.3 ms of a helper's time a square here. So the switch of point 1 isn't needed: the meadow stays calm.
+- **The record's edges** (`words.ts`, `tornBy`): the torn border is asked for where a cell is near one, not everywhere.
+- **Helpers' stretches** one level finer (`STRETCH` 10), so all four have work over one valley.
+
+**Checks:** types, lint, build and tokens green. `check-calm-table` (new): all three hold, five planted faults caught. `check-programs-come` (new): all four hold. `check-calm-meadow`: all six hold, five of its six faults caught (four now planted in `calm-kinds.ts`); at the sixth, KEPT's, the bench's browser fell over, so it is asked again. The dig, the ground's grain, choosing the land and the ground's shadows (those owed from section 6 too) run as this is pushed and are told at the next.
 
 ## 6. The great shadow behind a switch, off; and the one word for the nets
 Two things in one push, both without a change to the picture; whoever times it times both.

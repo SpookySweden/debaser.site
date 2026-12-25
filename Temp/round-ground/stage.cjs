@@ -1,5 +1,5 @@
 // A stage for the drawer in the bench's browser: squares are served as they are asked for (and made if they aren't there), an eye is handed in, a picture comes back. The browser draws without a graphics card, slowly and rightly.
-const http = require('node:http'), fs = require('node:fs'), { chromium } = require('playwright'), W = require('./world.cjs'), { bundle, lookText } = require('./build.cjs');
+const http = require('node:http'), fs = require('node:fs'), { chromium } = require('./player.cjs'), W = require('./world.cjs'), { bundle, lookText } = require('./build.cjs');
 const PAGE = `<!doctype html><canvas id=c></canvas><script>${'/*CODE*/'}</script><script>
 const kept = new Map(), asked = new Set(); let waiting = 0, list = []; const none = new Set();
 const source = { get(l, f, i, j) { const n = ROUND.nameOf(l, f, i, j), s = kept.get(n); if (s) return s; if (l > 8) { const p = source.get(l - 1, f, i >> 2, j >> 2); if (!p) return null; const q = ROUND.finerOf(p, i, j); kept.set(n, q); return q; } return null; },

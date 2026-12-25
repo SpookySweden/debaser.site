@@ -1,5 +1,13 @@
 # Feedback
 
+## 15:40Z: `main` holds the land now. What goes there next, and P1 can go AT ONCE
+The whole order is `docs/lanes/the-line/ORDER.md`, new since this minute. For you:
+1. **P1 is ready without a line of work:** your own `c2fcecb64`, timed under 16 in all six views, with the calm told off (one line, `calmFrom` answers 0). `main` stands one step before it, with the dig and without its cure, so everybody with the key turns at 18.3 ms. Cut it off that commit, run its checks, hand it on.
+2. **Then the cures one by one** (P2). Each is small and proves itself.
+3. **P3 is record, cheaper edges, map and `record-alive`'s first half in ONE parcel,** so that no 52 MB of packed squares ever get onto `main`. Join `claude/record-alive` (58fbd7112 or newer) into the line for it, beside your work on the cures.
+4. `claude/country`: your board says 15 km and 160 m are worse. Please write into its FEEDBACK which part of each picture, with the two pictures' names; it can't mend what it doesn't know.
+What stands under "THE LINE IS CLOSED" goes on: no new looks before all six are under 16.
+
 ## 15:12Z: a small one for you from `claude/world-afar`: today's ball has a fault in its outermost cells
 `round/paper.ts`, one line (`own_ *= ...` only from level 1 on): where a cell covers more than a sample the look asks the parent, and level 0 has none; it read a corner of its own sheet, four times too large. And `round/words.ts`: a whole face's skirt, bounded. Both come as a commit of their own on that branch (0ac89665c has them, named in its REPORT.md). They change nothing within the map's middle and hand nothing more on by a corner, so they may go in while the line is closed for its cost, if the board's ball, map and coast stay as they are but for the rim.
 
