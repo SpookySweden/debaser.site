@@ -9,7 +9,7 @@
  * simulator can write it later, and from a seed stream of its own, so the systems, their places and the black holes are
  * exactly as they were. Where the sky already draws something (a planet's size, ring, air, axis), the data says the same.
  */
-import { moonTideOf, tideOf } from './terrain/past';
+import { PASTS, moonTideOf, tideOf } from './terrain/past';
 import { airOf } from './closeup';
 import { AIR_HIGH, CLIMATE_FIRST, airByCause, givenOf, lightAt, ownAir } from './terrain/climate-first';
 import { isKept } from './terrain/kept';
@@ -154,8 +154,8 @@ export function makeBodies(systems: readonly StarSystem[], seed = BODY_SEED): Sy
         const turned = oddTurn(turnSeed(from, at), turnSeed(from, at, 1), body.spin, body.axis, !gas, at < madeOf(sys) / 3, planet.n);
         Object.assign(body, { spin: turned.spin, axis: turned.axis }, turned.kind === 'locked' ? { locked: true } : {});
       }
-      // (WORLD PASTS: who kneads it. Read by nothing else, and by nothing at all while that is off.)
-      const tide = gas ? 0 : tideOf(sys.planets, p, sys.mass);
+      // (WORLD PASTS: who kneads it. Read by nothing else; and not there while that is off, for the bodies' print is pinned: Temp/check-starfieldplus-descent.cjs.)
+      const tide = gas || !PASTS.on ? 0 : tideOf(sys.planets, p, sys.mass);
       if (tide > 0.05) body.tide = tide;
       // (CLIMATE FIRST, its air by cause: written once, here, and read by all: the land, the weather, the sky round it, the card.)
       if (CLIMATE_FIRST.air && odd === null && !gas && !isKept(`${UNIVERSE_SEED}:${body.id}`)) {
@@ -164,7 +164,7 @@ export function makeBodies(systems: readonly StarSystem[], seed = BODY_SEED): Sy
       }
       bodies.push(body);
       for (const [m, moon] of planet.moons.entries()) {
-        const pull = moonTideOf(planet, m);
+        const pull = PASTS.on ? moonTideOf(planet, m) : 0;
         bodies.push({
           ...(pull > 0.05 ? { tide: pull } : {}),
           id: `${body.id}m${m}`,
