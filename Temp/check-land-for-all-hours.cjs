@@ -1,4 +1,5 @@
 /**
+ * @serial (3.2 GB: three such at once end a computer of 16)
  * LAND FOR EVERYBODY, THE WORLD OF THE HOUR (docs/lanes/land-for-all/BRIEF.md, step 1), held without a browser and without growing any land:
  *   body     in 48 universes of 48 (every chosen and every made one first, then the coming ones by dice) the body an entry names is the body in that universe's sky: found again by its patch from the dots of DETAIL low, medium and high, one galaxy seed, one system, one planet,
  *            one id and kind; and the World made of the entry's own numbers is the one the page itself makes there (globe.ts `terrainWorld`), number for number. Planted: the entry read one hour later; it must fail in all 48.

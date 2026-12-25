@@ -1,4 +1,5 @@
 /* THE LIGHT AT EVERY HOUR (docs/lanes/land-for-all/BRIEF.md): the new land under a sun that goes round, over the prepared landing's own files, in the bench's page (an imitated card).
+ * @serial (whole pages with an imitated card, two trees of the site: nothing beside it)
  *   node Temp/check-land-light.cjs [--plants] [--only DAY,LOOK,NIGHT,DAWN,EVENING,RUNS,PACE,WORDS] [--from 0.5 --to 1]      each part about a minute, each alone in a process of its own; one after another
  *   DAY     the sun at 32 degrees, heat 0.4: every cell where the sun stands over 6 degrees is the cell it was before this work, at five heights (one look handed to both)
  *   LOOK    ...and the numbers of that look are the numbers it had, from 21 degrees up, by five heats

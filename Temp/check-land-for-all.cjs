@@ -1,4 +1,5 @@
 /**
+ * @serial (it drives whole pages with an imitated card: some gigabytes and all processors, so nothing beside it)
  * LAND FOR EVERYBODY, on the page (docs/lanes/land-for-all/BRIEF.md).      node Temp/check-land-for-all.cjs [--only OFF,FAR,...] [--plants] [--hours <folder> --minutes 10]
  *   OFF     the switch off: the page's own thread goes to the very world whose land lies ready and asks for nothing, starts no more threads, and has none of the land's files but the switches and what sends for them (whose pictures are main's: Temp/check-fly-the-land.cjs --only SAME)
  *   FAR     the switch on, and nobody goes near: the map, another galaxy, a living world in it: its universe's small file is asked for and nothing more, and there is no hand
