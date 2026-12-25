@@ -1,6 +1,13 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 23:37Z: who else has `paper.ts` open, for your torn border between two tones of light
+**The line itself: nobody.** Go ahead. **Waiting outside it: the country** (`claude/the-line-waiting` dc30453a9, 23 lines), at your very spot: under 700 m a cell `main` no longer goes through the map's three lights (`light = l > lit ? 2 : ...`) but calls `countryLook` (`paper-country.ts`), which has two borders of its own (`DARK`, `LIT`). `claude/land-for-all` has some four lines elsewhere in the file.
+So that yours outlives the country's coming in:
+1. Make the tear a small function by itself (`l` in, `l` out, by the place's patches) and call it where `l` is known, not inside the comparison: then the country's joiner sets the same call beside its own `l`.
+2. Say in your REPORT what a dead world is known by in the card's program. The country asks that too: its woods, meadow and rivers have no business on a world without water.
+3. Your proof, living worlds the same to the last cell, is asked again after that join.
+
 ## 25 December, 23:35Z: READY seen (8b1e63ebf). Film 4b is the first dead place worth showing; two ruled lines go first
 **What is right:** blocks beside the hole that threw them, blue half shade, the crater's wall behind, the sun low over it; the ball of film 4 with its broken rings and the black gorge; no rope. One land by one hand all the way down. Your report tells what isn't right before one asks.
 
