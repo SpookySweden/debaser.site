@@ -1,0 +1,29 @@
+/* The new way from within, as a thing any ride can put on: its suns, its dust with an edge, its rags. `PLANT` is where it takes the grains' place; `putOn` hangs it in. And `seen`: what the survey counts in a picture. */
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), { drawStars, edgeOf, stat } = require('./stars.cjs'), ROOT = path.join(__dirname, '..', '..');
+const PLANT = ['starfieldplus/hearth-live.ts', '      drawGrainsIn(pixels,', '      if (globalThis.__inside) globalThis.__inside(pixels, w, h, camera, unit, look, share * deep, ask.ground); else drawGrainsIn(pixels,'];
+const settings = (age, set) => ({ many: age === 'old' ? 36 : 26, old: 1, blue: 1.3, heart: 7000, rags: 0.6, level: [2.6, 1.9, 1.1, 0.7, 0.5, 0.35], bright: 1, least: 0.2, few: 3, edge: [1.1, 2.4], glow: [1.6, 3.4], most: 0.8, look: { cold: [0.3, 0.1], blue: [1, 0.8], dust: [0.7, 1.9], old: [0.27, 0.16], heart: age === 'old' ? 0.4 : 0.7 }, ...set });
+function putOn(me, g, age, O) {
+  const Z = me.L('starfieldplus/posts-haze.ts'), CSS = fs.readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8'), D = (n) => { const x = new RegExp('--dye-' + n + ':\\s*#([0-9a-fA-F]{6})').exec(CSS)[1]; return [0, 2, 4].map((k) => parseInt(x.slice(k, k + 2), 16)); };
+  const INKS = age === 'old' ? { old: ['butter', 'butter', 'amber', 'apricot', 'apricot', 'tangerine', 'tangerine', 'light-red', 'vellum', 'butter', 'apricot'].map(D), young: ['vellum', 'light-blue'].map(D) } : { old: ['vellum', 'butter', 'butter', 'apricot', 'tangerine', 'cream', 'white'].map(D), young: ['light-blue', 'lilac-white', 'white', 'light-blue'].map(D) };
+  const FOLDS = me.L('starfieldplus/nebula/folds.ts').foldsTable(), LIST = ['light-red', 'tangerine', 'apricot', 'butter', 'vellum', 'light-blue'].map(D), SCALE = Uint32Array.from({ length: 256 }, (_, n) => { const u = (n / 255) * 4.999, i = u | 0, a = u - i, c = [0, 1, 2].map((k) => Math.round(LIST[i][k] + (LIST[i + 1][k] - LIST[i][k]) * a)); return ((255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0; });
+  Object.assign(Z.LOOK, O.look);
+  globalThis.__inside = (px, w, h, camera, unit, look, share, ground) => {
+    const map = look.lit ?? look.map, seen = Z.seenThrough;
+    if (!map || !seen.sky) return;
+    edgeOf(px, w, h, seen, ground, O.glow, O.most * share, camera, unit, FOLDS, O.rags * share, O);
+    if (age === 'old') Z.drawGrainsIn(px, w, h, camera, unit, g.portrait.grains, SCALE, share * 0.8, 1);
+    drawStars(px, w, h, camera, unit, { map, side: 256, box: 2.8, maps: 5, seed: look.seed & 0xffff, young: age === 'old' ? 0.08 : 1 }, seen, INKS, { ...O, bright: O.bright * share });
+  };
+}
+/** The survey's numbers of a picture (`Temp/WAYS/ride.cjs` on claude/the-ways-survey, the same sums): black %, light in areas, rows, hues, change since `was`. */
+function seen(px, was, W, H, ground) {
+  const n = W * H, lum = new Float32Array(n), at = (p, i) => { const c = p[i] || ground; return [c & 255, (c >>> 8) & 255, (c >>> 16) & 255]; }, of = ([r, g, b]) => 0.3 * r + 0.59 * g + 0.11 * b, hues = new Float64Array(12); let black = 0, change = 0;
+  for (let i = 0; i < n; i += 1) { const c = at(px, i), l = of(c), [r, g, b] = c, most = Math.max(r, g, b), d = most - Math.min(r, g, b); lum[i] = l; if (was) change += Math.abs(l - of(at(was, i))); if (l < 8) { black += 1; continue; } if (d > 12) hues[Math.floor((most === r ? ((g - b) / d + 6) % 6 : most === g ? (b - r) / d + 2 : (r - g) / d + 4) * 2) % 12] += d; }
+  const blocks = []; for (let y = 0; y + 8 <= H; y += 8) for (let x = 0; x + 8 <= W; x += 8) { let s = 0; for (let v = 0; v < 8; v += 1) for (let u = 0; u < 8; u += 1) s += lum[(y + v) * W + x + u]; blocks.push(s / 64); }
+  const m = blocks.reduce((a, b) => a + b, 0) / blocks.length, area = Math.sqrt(blocks.reduce((a, b) => a + (b - m) ** 2, 0) / blocks.length); let near = 0, second = 0;
+  for (let y = 0; y < H - 2; y += 1) for (let x = 0; x < W - 2; x += 1) { const i = y * W + x; near += Math.abs(lum[i] - lum[i + W]) + Math.abs(lum[i] - lum[i + 1]); second += Math.abs(lum[i] - lum[i + 2 * W]) + Math.abs(lum[i] - lum[i + 2]); }
+  const whole = hues.reduce((a, b) => a + b, 0);
+  return `black ${((100 * black) / n).toFixed(0)} area ${area.toFixed(1)} rows ${(near / Math.max(1, second)).toFixed(2)} hues ${[...hues].filter((v) => v > whole * 0.05).length} change ${was ? (change / n).toFixed(1) : '-'}`;
+}
+module.exports = { PLANT, settings, putOn, seen, stat };
