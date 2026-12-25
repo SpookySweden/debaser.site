@@ -329,8 +329,8 @@ export function* metreSteps(land: Land, name: number): Generator<undefined, Metr
 const HUMP = Float64Array.from({ length: 16 }, (_, k) => [0.55, 1.45, 1.45, 0.55][k & 3] * [0.55, 1.45, 1.45, 0.55][k >> 2]);
 /** So far beside its banks a river's own forms reach (metres): its gravel, sand, older beds. */
 const besideOf = (half: number): number => Math.min(half > 20 ? 40 : 64, 3 + half * 7);
-/** How wide the gravel lies inside a bend. */
-const barOf = (half: number, bend: number): number => Math.min(40, half * (0.35 + 2.4 * bend));
+/** How wide the gravel lies inside a bend: hardly any where it runs straight, broad where it swings, more here and less there (`much`, 0 to 1). */
+const barOf = (half: number, bend: number, much: number): number => Math.min(40, half * (0.12 + 4.2 * bend * (0.45 + 0.8 * much)));
 
 /** One sample's ground: its height, what lies on the rock there, how wet it is, and its top. */
 function layers(w: World, kind: Kind, p: Patch, of: (g: Float32Array, x: number, y: number) => number, gx: number, gy: number, c: number, W: Work, lines: Float64Array, o: number, made: Metre, sun: number, cold: number, k: number): void {
@@ -366,7 +366,7 @@ function layers(w: World, kind: Kind, p: Patch, of: (g: Float32Array, x: number,
     const e = (n.turn < 0 ? -1 : 1) * n.aside;
     const d = Math.abs(n.aside) - n.half;
     const brim = n.level + n.bank;
-    const bar = barOf(n.half, bend);
+    const bar = barOf(n.half, bend, clamp(0.5 + 0.8 * grain(w, 3, 140, X, Y, Z, 21.5), 0, 1));
     const inside = e < 0;
     // (Under six metres nobody has laid its floor: a brook's is laid here, a few steps wide.)
     const floor = 0.0165 * Math.sqrt(n.water);
