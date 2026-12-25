@@ -181,7 +181,7 @@ What one sees of a hole is what falls into it and what stands behind it, everywh
 | `cyclical/mass-draw.ts` `onesOf` | the same in the ending: how a hole goes into the edge of the dark |
 | `starfieldplus/one-heart.ts` | the same in a galaxy, until one is so near that `grand.ts` takes over |
 
-Proof: `Temp/check-omega-one-hole.cjs`, and for the pieces, the small rings, the growing dark and THE BLOCK `Temp/check-omega-one-hole-dark.cjs`; one hole at three sizes: `Temp/one-hole/turns.cjs`; films, stills and cost: `Temp/one-hole/`.
+Proof: `Temp/check-omega-one-hole.cjs`, and for the pieces, the small rings, the growing dark and THE BLOCK `Temp/check-omega-one-hole-dark.cjs`; with today's ending (`MASS.on` off), the first landing: `Temp/check-omega-holes-first.cjs`, its cost and memory `Temp/one-hole/cost-holes.cjs`; one hole at three sizes: `Temp/one-hole/turns.cjs`; films, stills and cost: `Temp/one-hole/`.
 
 ## The whole universe on the screen (WHOLE, the key W)
 
