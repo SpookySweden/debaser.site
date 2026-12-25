@@ -35,6 +35,8 @@ function countryRivers(B, half, least) {
   return out;
 }
 
+/** Half the floor a river has worn wide by wandering (the valley maker's own law, without its stone): decided at the level where it is a sample wide, and only taken over by the finer ones. */
+const floorOf = (water, x, y) => Math.sqrt(water) * 0.0165 * (1 + 0.4 * noise(x / 2300, y / 2300, 23));
 /** A coarser level read at a place. */
 const readZ = (P, x, y) => curve(P.Z, P.n, (x - P.x0) / P.cell, (y - P.y0) / P.cell);
 /** Lines (a, b pairs) softened and set out a `step` apart, with a bend of their own fixed to the place. */
@@ -79,14 +81,17 @@ function finer(P, { name, n, cell, cx, cy, seed, times = 14, least }) {
   for (const Q of beds) { let was = -1; for (const p of Q) { const k = at(p[0], p[1]); if (k >= 0 && edgeOf(k) >= 2) { if (p[3] < bed[k]) bed[k] = p[3]; if (was < 0) enter.set(k, Math.max(enter.get(k) ?? 0, p[2])); was = k; } else was = -1; } }
   for (const [k, v] of [...enter]) if (edgeOf(k) > 4) enter.delete(k); // (One that begins inside gathers its own.)
   void water;
-  const lay = () => { for (let k = 0; k < N; k += 1) if (bed[k] < 1e8) { for (let d = 0; d < 8; d += 1) { const q = k + DX[d] + DY[d] * n; if (bed[q] > 1e8 && h[q] < bed[k] + 0.002 * cell && h[q] > 0) h[q] = bed[k] + 0.002 * cell; } } for (let k = 0; k < N; k += 1) if (h[k] > bed[k] || bed[k] < 1e8) h[k] = bed[k]; };
+  // THE FLOORS: how high at the most the ground stands beside each river: level with it and a little rise as wide as its floor, then sides that begin to climb. What a coarser level has already laid flat is only taken over.
+  const floor = new Float32Array(N).fill(1e9), flat = new Uint8Array(N);
+  for (const Q of beds) for (let q = 0; q < Q.length; q += 2) { const p = Q[q], w = floorOf(p[2], p[0], p[1]); if (w < cell) continue; const r = Math.min(w * 1.25 + 2 * cell, 40 * cell), J = Math.ceil(r / cell), ci = (p[0] - x0) / cell, cj = (p[1] - y0) / cell; for (let j = Math.max(1, Math.floor(cj) - J); j <= Math.min(n - 2, cj + J); j += 1) for (let i = Math.max(1, Math.floor(ci) - J); i <= Math.min(n - 2, ci + J); i += 1) { const d = Math.hypot(i - ci, j - cj) * cell; if (d > r) continue; const z = p[3] + d * 0.012 + (d > w ? (d - w) * 0.55 : 0), k = j * n + i; if (z < floor[k]) floor[k] = z; if (d < w) flat[k] = 1; } }
+  const lay = () => { for (let k = 0; k < N; k += 1) if (h[k] > floor[k]) h[k] = floor[k]; for (let k = 0; k < N; k += 1) if (bed[k] < 1e8) { for (let d = 0; d < 8; d += 1) { const q = k + DX[d] + DY[d] * n; if (bed[q] > 1e8 && h[q] < bed[k] + 0.002 * cell && h[q] > 0) h[q] = bed[k] + 0.002 * cell; } } for (let k = 0; k < N; k += 1) if (h[k] > bed[k] || bed[k] < 1e8) h[k] = bed[k]; };
   lay();
   const F = makeFlow(n), area = new Float64Array(N), open = (k) => edgeOf(k) === 0 || h[k] <= 0;
   const flow = () => { F.run(h, open); area.fill(cell * cell * rain); for (const [k, v] of enter) area[k] += v; for (let o = N - 1; o >= 0; o -= 1) { const k = F.order[o], t = F.to[k]; if (t !== k) area[t] += area[k]; } };
   // The coarser's own means, to be held to.
   const c = Math.round(c8 / cell), m = Math.floor(n / c), low = new Float32Array(m * m), gave = new Float32Array(m * m), means = (A, into) => { into.fill(0); for (let j = 0; j < m * c; j += 1) for (let i = 0; i < m * c; i += 1) into[((j / c) | 0) * m + ((i / c) | 0)] += A[j * n + i]; for (let k = 0; k < m * m; k += 1) into[k] /= c * c; };
   means(from, low);
-  const holdTo = (share) => { means(h, gave); for (let k = 0; k < m * m; k += 1) gave[k] = (low[k] - gave[k]) * share; for (let k = 0; k < N; k += 1) if (h[k] > 0 && bed[k] > 1e8) { const d = line(gave, m, (k % n - (c - 1) / 2) / c, (((k / n) | 0) - (c - 1) / 2) / c); h[k] = Math.max(0.05, h[k] + d); } };
+  const holdTo = (share) => { means(h, gave); for (let k = 0; k < m * m; k += 1) gave[k] = (low[k] - gave[k]) * share; for (let k = 0; k < N; k += 1) if (h[k] > 0 && bed[k] > 1e8 && flat[k] === 0) { const d = line(gave, m, (k % n - (c - 1) / 2) / c, (((k / n) | 0) - (c - 1) / 2) / c); h[k] = Math.max(0.05, h[k] + d); } };
   const old = new Float32Array(N), steep = clamp(0.42 + 0.1 * Math.log2(780 / cell) / 3, 0.42, 0.75);
   for (let t = 0; t < times; t += 1) {
     flow();
@@ -120,4 +125,4 @@ function fit(P, X) {
 }
 /** Rivers as lines for the eye: softened, no bend added. */
 const linesOf = (pairs, step) => bentLines(pairs, step, step * 4, 0, 0);
-module.exports = { linesOf, R, UP, base, countryRivers, finer, fit, readZ, covers, mapAt, norm, rnd };
+module.exports = { floorOf, linesOf, R, UP, base, countryRivers, finer, fit, readZ, covers, mapAt, norm, rnd };
