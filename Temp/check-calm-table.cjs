@@ -37,7 +37,7 @@ int calmPatch(ivec2 s, vec2 p, float px) { int straw[9], wet[9], own = 5; for (i
 void main() { ivec2 s = ivec2(gl_FragCoord.xy) - 4; oC = vec4(float(calmPatch(s, uPlaceIn.xy + vec2(s) * uPlaceIn.zw, uStep)) / 255.0, 0, 0, 1); }`;
 let page = null, browser = null;
 async function card(of, S, side) { // The kinds as the card finds them, all 136 by 136.
-  if (page === null) { browser = await require('playwright').chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); page = await browser.newPage(); await page.setContent('<canvas id="c" width="136" height="136"></canvas>'); }
+  if (page === null) { browser = await require('./round-ground/player.cjs').chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); page = await browser.newPage(); await page.setContent('<canvas id="c" width="136" height="136"></canvas>'); }
   const close = side.lay1 !== null, step = ((2 / 4 ** S.l) * W_R) / 128, L = S.layers, a = close ? L.along * L.per : 0, b = close ? L.over * L.per : 0;
   return page.evaluate(({ f, kind, lay, place, step: st }) => {
     const gl = document.getElementById('c').getContext('webgl2'), raw = (t) => Uint8Array.from(atob(t), (x) => x.charCodeAt(0)), p = gl.createProgram(); for (const [k, t] of [[gl.VERTEX_SHADER, '#version 300 es\nvoid main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0, 1); }'], [gl.FRAGMENT_SHADER, f]]) { const s = gl.createShader(k); gl.shaderSource(s, t); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(p, s); } gl.linkProgram(p); gl.useProgram(p);

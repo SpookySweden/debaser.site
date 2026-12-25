@@ -1,13 +1,21 @@
-# WHO JOINS THE LINE NEXT, AND WHAT HE MUST HAVE READY
-One page, kept by the one who plans the line (25 December, 15:16Z). It goes over every order named elsewhere. **The line is closed** until all six views are under 16 ms on the small chip (`docs/lanes/the-line/FEEDBACK.md`, foot). After that: one join a push, each timed before the next.
-**The rule of the order: what one sees most for the least time.** Not who was ready first.
+# WHO JOINS NEXT, AND WHAT HE MUST HAVE READY
+One page, kept by the one who plans the line (25 December, 15:40Z). It goes over every order named elsewhere.
+**Since 15:36Z the new land is on `main`, behind its key (`?land=1`), as it stood right after the dig joined.** So: `main` is the ground everybody stands on. `claude/round-ground` is where pieces are joined, looked at and timed. **What is under 16 ms in all six views goes on to `main` by itself, small, at once,** never as one great heap. Without the key nothing may change; with it no view may get worse.
 
+# FIRST: the parcels from the line to `main`
+| | What is in it | Why now | Ready? |
+|---|---|---|---|
+| **P1** | **The line at `c2fcecb64`, the calm meadow told off** (`calmFrom` answers 0): choosing the land newest, the dig's words only where somebody digs | `main` has the dig WITHOUT its cure: turning 18.3 ms. `c2fcecb64` was timed: 10.9, 10.9, 12.7, 12.0, 9.5, 3.8, all six under 16 | **today, at once.** Nothing has to be built |
+| **P2** | The other cures, by themselves: nets asked at a told level (`textureLod`), programs translated in the background, `close` and `skin` as one picture of whole numbers, the helpers' squares (`STRETCH` 10) | no standstill of 40 s at the first flight | as soon as each is proved; four small ones rather than one |
+| **P3** | **The record, its cheaper edges, the paper map, AND the first half of `claude/record-alive`, together** | the largest thing one sees: the printed map from space, crisp woods. **Without its own files:** the flight's newest squares, packed with the record, are 52 MB; the record by itself is 1.0 (`shares.bin`, `paper.bin`), and the helpers make levels 2 to 7 as one flies (byte for byte the bench's, 58fbd7112). What once lies on `main` stays in its history for good | when its row is under 16: turning is reckoned at 17 still |
+| **P4** | `claude/world-afar` | one world from a point to the map; nothing in the six views | with its read-back timed; needs P3 |
+| **P5** | `claude/things-anywhere` and the second half of `claude/record-alive` | every living world, near things made as one flies: the 35 MB in `public/land` go down to 1 | needs P3; its thread under 1 ms; a hand can't dig yet where things are made: say so in its words |
+| **P6** | the calm meadow again, its table made by the helper | one calm floor | when a skin costs under 2 ms with it |
+
+# THEN: who joins the line
 | | Who | What one sees | What it costs, as far as is known | Waits for |
 |---|---|---|---|---|
-| **0** | the keeper's cures: the level told in `farEdge`, programs translated in the background, one picture of whole numbers, helpers' squares, the record's cheaper edges; great shadow off | nothing changes, everything runs | wins 3 to 8 ms | - |
-| **1** | **world-afar** | one world from a point to the map, no change of style | **none in the six views:** it is drawn where there is no ground yet. Its read-back must be timed | 0 |
-| **2** | **fly-the-land** (takes 0 and 1 as they come) | the first flight anybody can take | the line's | 0 |
-| **3** | **country, with lit-rock in it** | the largest gain there is: calm, crisp, long shades from 700 km down to 300 m, the gorge with its two faces | **not timed, and it may WIN time:** it draws in place of the line's own look, where the dear torn edges are, not over it. Timed first of all | 0 |
+| **3** | **country, with lit-rock in it.** Tried by the keeper: 3 km, 700 m, coast and 17 m better, 15 km and 160 m WORSE; those two first | the largest gain there is: calm, crisp, long shades from 700 km down to 300 m, the gorge with its two faces | **not timed, and it may WIN time:** it draws in place of the line's own look, where the dear torn edges are, not over it. Timed first of all | 0 |
 | **4** | **hand-on-the-land** | somebody raises a rock and a lake grows | none as long as nobody raises a rock: programs of its own | 2, for its keys |
 | **5** | **great shadow, on again** | the one edge that makes a wall huge; valley and bank | some 2 ms from 4 km and 160 m, 0.4 standing, after cure 0; more to be won | 3: see "one shade" below |
 | **6** | **over-the-crowns** | trees up to the far wall: how large it all is | allowed 2.5 ms, not timed; it takes far leaves off `near.ts` in return | 3 |
