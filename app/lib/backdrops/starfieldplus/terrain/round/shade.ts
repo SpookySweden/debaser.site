@@ -38,7 +38,8 @@ class Reach {
   begin(way: Way, call: Pick<CallUp, 'start' | 'many'>, land = false): void { this.job = { way, layer: [0, 1, 2].find((l) => l !== this.now?.layer && l !== this.was?.layer) ?? 0, left: call.many.slice(), at: call.start.slice(), begun: false, land }; }
   /** What was being made is whole. `at once`: nothing of the last is shown any more. */
   done(once: boolean): void { const j = this.job; if (j === null) return; this.was = this.now; this.now = { way: j.way, layer: j.layer }; this.glide = once || this.was === null ? 1 : 0; this.took = Math.max(2, Math.min(40, this.since)); this.since = 0; this.job = null; }
-  tick(): void { this.since += 1; if (this.glide < 1) this.glide = Math.min(1, this.glide + 1 / this.took); }
+  /** (Where pictures are few it is over in half a second all the same, or the sun would be far on by then.) */
+  tick(dt: number): void { this.since += 1; if (this.glide < 1) this.glide = Math.min(1, this.glide + Math.max(1 / this.took, dt / 0.6)); }
 }
 
 export type ShadeCard = { gl: WebGL2RenderingContext; shade: WebGLTexture[]; frame: WebGLFramebuffer; compare: WebGLSampler; raw: WebGLSampler };
@@ -121,7 +122,7 @@ export class Shade {
   prepare(gl: WebGL2RenderingContext, eye: Eye, E: Three, ahead: Three, floor: number, sun: Three, light: Three, list: (way: Way) => number, draw: Draw, cast: ((way: Way) => number) | null): void {
     const c = this.start(gl), told = this.told; told.faces = 0; told.passes = 0; told.near = told.middle = told.far = false; const up = Math.max(1, E[2] - floor); this.sun = sun; if (this.axes !== null) { for (let k = 0; k < 3; k += 1) for (let v = 0; v < 3; v += 1) this.F[k][v] = this.axes[k][v]; this.eye = [E[0], E[1], E[2]]; } else this.eye = [dot(eye.at, this.F[0]), dot(eye.at, this.F[1]), dot(eye.at, this.F[2]) - RADIUS];
     this.strength = this.on ? strengthAt(up) : 0; if (!this.on) return; if (up > HIGHEST) { this.first?.early(this.eye[0], this.eye[1]); return; } if (sun[2] < -0.02) { this.roof.prepare(gl); return; }
-    this.roof.prepare(gl); const now = this.strength > 0.25; /* (Coming down all of it is begun before it counts, a part each picture; put down close by it is there at once.) */ if (this.first !== null) { this.first.prepare(gl, this.eye[0], this.eye[1], sun, now); told.passes = this.first.told.passes; } else { this.far.prepare(gl, eye.at, light, up, eye.tall, now); told.far = true; told.passes = this.far.told.passes; } for (const r of [this.near, this.middle]) r.tick();
+    this.roof.prepare(gl); const now = this.strength > 0.25; /* (Coming down all of it is begun before it counts, a part each picture; put down close by it is there at once.) */ if (this.first !== null) { this.first.dt = this.far.dt; this.first.prepare(gl, this.eye[0], this.eye[1], sun, now); told.passes = this.first.told.passes; } else { this.far.prepare(gl, eye.at, light, up, eye.tall, now); told.far = true; told.passes = this.far.told.passes; } for (const r of [this.near, this.middle]) r.tick(this.far.dt);
     // THE NEAR SQUARE lies round one's feet, a little ahead, wider by steps the higher one is. Turning the head hardly moves it.
     const low = Math.max(sun[2], 0.03), S: Three = [sun[0], sun[1], low], l = Math.hypot(...S), way = wayOf(S.map((v) => v / l) as Three), step = 2 ** Math.max(0, Math.ceil(Math.log2(up / 7) * 2) / 2), wide = NEAR_REACH * step, flat = Math.hypot(ahead[0], ahead[1]) || 1, on = Math.min(wide * 0.45, wide), feet: Three = [E[0] + (ahead[0] / flat) * on, E[1] + (ahead[1] / flat) * on, floor];
     const runs = dot(this.ran, sun) < 0.9999999999, may_ = runs ? [cosOf(RUNS[0]), cosOf(RUNS[1])] : [0.9999998, 0.9999998]; for (let k = 0; k < 3; k += 1) this.ran[k] = sun[k];
