@@ -3,6 +3,7 @@
  *   node Temp/NEBULA-LOOK/dead-flight.cjs <out folder> name=<x> [late=1] [lamp=yes|no] [begins=22 (ticks after its end)] [galaxy=2] [sun=20] [cloud=1167491264] [rests=2.7] [stay=6 (seconds by the star)] [again=1 (in a second time)]
  * A real sun of galaxy 2 at CYCLE 60, dead in a real dark cloud (SUNS' own, `SHELL-LIGHT/way-in.cjs`). Every stop of the wheel is a card on the sheet, and a line: how far off, the lamp's power, the picture's light, the worst corner of the picture from outside (`whole.cjs` `shape`).
  * And of every picture drawn while nothing rolls: the greatest leap of the light from one to the next, in hundredths of what it is: a flare or a drop. `red`: how much more red than green the picture has, the glow itself.
+ * STEP: the greatest change of that red and of the light from ANY picture to the next, rolling too: set it beside `main`'s. `level`: how much more the gas changes downward than sideways (blocks of 4 cells, where it is red): about 1 for gas, more where it is drawn out into level streaks, inside a cloud as well.
  */
 const fs = require('node:fs'), path = require('node:path'), { home, clouds, ROOT } = require('../NEBULAE/fly.cjs'), { loader } = require('../NEBULAE/loader.cjs'), { png } = require('../NEBULAE/png.cjs'), { shape } = require('./whole.cjs');
 const [out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('='))), [W, H] = [600, 323], late = Number(opt.late ?? 1), sun = Number(opt.sun ?? 20), seed = Number(opt.cloud ?? 1167491264), beat = Math.round(Number(opt.rests ?? 2.7) * 60);
@@ -38,18 +39,26 @@ const hold = () => { if (g.visit !== null) Object.assign(g.visit, { yaw, pitch: 
 for (let k = 0, zoom = 300; k < 60; k += 1) { hold(); Object.assign(g.visit, { zoom, shown: zoom }); p.step(1); zoom *= Math.min(4, Math.max(0.25, 4 / fromSun())); }
 const light = () => { let q = 0; for (const c of p.px) q += (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); return q / (3 * p.px.length); };
 const redOf = () => { let q = 0; for (const c of p.px) q += Math.max(0, (c & 255) - ((c >>> 8) & 255)); return q / p.px.length; };
+const levelOf = () => {
+  const [bw, bh] = [W >> 2, H >> 2], a = new Float64Array(bw * bh); let [down, side] = [0, 0];
+  for (let y = 0; y < bh * 4; y += 1) for (let x = 0; x < bw * 4; x += 1) { const c = p.px[y * W + x]; a[(y >> 2) * bw + (x >> 2)] += ((c & 255) - ((c >>> 8) & 255)) / 16; }
+  for (let y = 0; y < bh - 2; y += 1) for (let x = 0; x < bw - 2; x += 1) { const v = a[y * bw + x]; if (v < 8) continue; down += Math.abs(a[(y + 2) * bw + x] - v); side += Math.abs(a[y * bw + x + 2] - v); }
+  return side > 0 ? down / side : 0;
+};
+const steps = {}; let redBefore = null;
 let before = null, rolls = 0; const leaps = [], cards = [], told = [];
-const frame = (way, stop) => { hold(); p.step(1000 / 60); serve(false); laid = null; p.draw(); const now = light(); rolls = Math.max(0, rolls - 1); if (before !== null && rolls === 0 && Math.abs(g.visit.shown / g.visit.zoom - 1) < 0.002) leaps.push({ way, stop, much: Math.abs(now - before) / Math.max(1, before), from: before, to: now, off: off() }); before = now; };
+const frame = (way, stop) => { hold(); p.step(1000 / 60); serve(false); laid = null; p.draw(); const now = light(), red = redOf(), top = (steps[way] ??= { light: [0], red: [0] }); if (before !== null && Math.abs(now - before) > top.light[0]) top.light = [Math.abs(now - before), before, now, stop, off()]; if (redBefore !== null && Math.abs(red - redBefore) > top.red[0]) top.red = [Math.abs(red - redBefore), redBefore, red, stop, off()]; redBefore = red; rolls = Math.max(0, rolls - 1); if (before !== null && rolls === 0 && Math.abs(g.visit.shown / g.visit.zoom - 1) < 0.002) leaps.push({ way, stop, much: Math.abs(now - before) / Math.max(1, before), from: before, to: now, off: off() }); before = now; };
 for (let k = 0; k < 60 * 12; k += 1) frame('standing', 0);
-const go = (way, act, enough) => { for (let n = 1; n <= 40; n += 1) { p.act(act); rolls = 40; for (let k = 0; k < beat; k += 1) { frame(way, n); if (k === beat - 20) { cards.push(p.keep()); const q = laid, bad = q === null ? null : shape({ lay: was }, W, H, q.c, q.tiles, q.made, q.full); told.push({ way, n, off: off(), tick: tick(), power: power(), light: light(), red: redOf(), bad }); } } if (enough()) return; } };
+const go = (way, act, enough) => { for (let n = 1; n <= 40; n += 1) { p.act(act); rolls = 40; for (let k = 0; k < beat; k += 1) { frame(way, n); if (k === beat - 20) { cards.push(p.keep()); const q = laid, bad = q === null ? null : shape({ lay: was }, W, H, q.c, q.tiles, q.made, q.full); told.push({ way, n, off: off(), tick: tick(), power: power(), light: light(), red: redOf(), level: levelOf(), bad }); } } if (enough()) return; } };
 go('in', 'wheel-in', () => fromSun() < 0.12);
 const inside = cards.length;
 for (let k = 0; k < 60 * Number(opt.stay ?? 6); k += 1) frame('resting', 0);
 go('out', 'wheel-out', () => fromSun() > (opt.again === '1' ? 1.6 : 4));
 const gone = cards.length;
 if (opt.again === '1') go('again', 'wheel-in', () => fromSun() < 0.12);
-for (const q of told) console.log(`STOP ${opt.name} ${q.way.padEnd(3)} ${String(q.n).padStart(2)}: ${q.off.toFixed(2)} off, tick ${q.tick.toFixed(1)}, lamp ${q.power.toFixed(3)}, light ${q.light.toFixed(1)}, red ${q.red.toFixed(1)}, ${q.bad === null ? 'no picture from outside' : `worst corner ${(100 * q.bad).toFixed(0)}%`}`);
+for (const q of told) console.log(`STOP ${opt.name} ${q.way.padEnd(3)} ${String(q.n).padStart(2)}: ${q.off.toFixed(2)} off, tick ${q.tick.toFixed(1)}, lamp ${q.power.toFixed(3)}, light ${q.light.toFixed(1)}, red ${q.red.toFixed(1)}, level ${q.level.toFixed(2)}, ${q.bad === null ? 'no picture from outside' : `worst corner ${(100 * q.bad).toFixed(0)}%`}`);
 for (const way of ['in', 'resting', 'out', 'again']) { const l = leaps.filter((q) => q.way === way).sort((a, b) => b.much - a.much); if (l.length > 0) console.log(`LEAP ${opt.name} ${way}: the greatest at rest ${(100 * l[0].much).toFixed(1)}% in one picture (${l[0].from.toFixed(1)} to ${l[0].to.toFixed(1)}, stop ${l[0].stop}, ${l[0].off.toFixed(2)} off), then ${l.slice(1, 4).map((q) => (100 * q.much).toFixed(1)).join(', ')}; of ${l.length}`); }
+for (const [way, q] of Object.entries(steps)) for (const what of ['light', 'red']) { const [much, a, b, stop, o] = q[what]; if (a !== undefined) console.log(`STEP ${opt.name} ${way} ${what}: ${much.toFixed(2)} in one picture (${a.toFixed(1)} to ${b.toFixed(1)}, stop ${stop}, ${o.toFixed(2)} off)`); }
 console.log(`SEEN ${opt.name}: ${inside} stops in, ${gone - inside} out, ${cards.length - gone} in again; ${JSON.stringify(Y.NEBULAE_SEEN)}`);
 fs.mkdirSync(out, { recursive: true }); png(path.join(out, `dead-${opt.name}.png`), cards, 5, W, H, 1, 0xff404040);
 process.exit(0);
