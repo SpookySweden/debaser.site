@@ -136,3 +136,6 @@ All three: **from 160 m 16.5 -> 13.7, from 4 km 8.7 -> 6.4, standing 14.8 -> 13.
 
 **It isn't enough by itself.** Turning would come to some 17 (reckoned). What else is new and dear I look for next; from 160 m the near things and the light on them take 6.7 ms of the 16.5, and there are many more trees now.
 Page: `Temp/swift-ground/record-one.cjs` on `claude/think-swift-ground` has the exact words.
+
+## 14:58Z: the cheaper edges have the coordinator's yes
+Judged in full size, left against right, from 160 m and from 4 km: no difference anybody would see. All three steps of the note above go in now, in ONE push with the background translation (both its halves: linked in the background, and one output for `close` and `skin`). The land's judge of looks may still object when it stands on the board.
