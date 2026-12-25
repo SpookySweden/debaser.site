@@ -27,20 +27,23 @@ function madeOf(seed, map, side, box, maps, o) {
   const out = { dark, lit, balls, stream }; made.set(key, out); return out;
 }
 /** One picture's list: dots and clouds with how far off they are; then `lay`. */
+const time = { clouds: [], dots: [], gather: [] };
 function newList() { return { dots: [], clouds: [] }; }
 const PAT = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 function layAll(px, w, h, list, ground, F, O, cam, unit) {
   const N = 40, of = (d) => Math.max(0, Math.min(N - 1, Math.floor((Math.log(Math.max(1e-4, d)) - Math.log(2e-4)) / (Math.log(4) - Math.log(2e-4)) * N))), B = Array.from({ length: N }, () => [[], []]); for (const d of list.dots) B[of(d[2])][0].push(d); for (const c of list.clouds) B[of(c.d)][1].push(c);
   const G = [ground & 255, (ground >>> 8) & 255, (ground >>> 16) & 255], put = (x, y, r, g, b, m) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const at = y * w + x, was = px[at] || ground; px[at] = (0xff000000 | (Math.max((was >>> 16) & 255, Math.min(255, b * m)) << 16) | (Math.max((was >>> 8) & 255, Math.min(255, g * m)) << 8) | Math.max(was & 255, Math.min(255, r * m))) >>> 0; };
   const ox = cam.x / unit, oy = cam.y / unit, oz = cam.z / unit, hw = w / 2, hh = h / 2, one = 1 / cam.focal;
+  let took = 0; const all = performance.now();
   for (let k = N - 1; k >= 0; k -= 1) {
-    for (const c of B[k][1].sort((a, b) => b.d - a.d)) cloud(c);
+    const t0 = performance.now(); for (const c of B[k][1].sort((a, b) => b.d - a.d)) cloud(c); took += performance.now() - t0;
     for (const [sx, sy, , r, g, b, m] of B[k][0]) {
       const X = sx | 0, Y = sy | 0; put(X, Y, r, g, b, Math.min(1, m)); if (m <= 1.05) continue;
       // Brighter than a cell can be: the light spills over, as in any eye. The more there is, the wider: never one size for all.
       const far = Math.min(O.spill, 1.05 * m ** 0.55), core = far > 2.6 ? Math.min(3.2, far * 0.26) : 0; for (let y = -Math.ceil(far); y <= far; y += 1) for (let x = -Math.ceil(far); x <= far; x += 1) { const q = Math.hypot(x, y); if (q === 0 || q > far) continue; if (q <= core) { put(X + x, Y + y, 0.5 * r + 128, 0.5 * g + 124, 0.5 * b + 118, 1); continue; } const v = 0.85 * (1 - q / far) ** 2.2 * (x === 0 || y === 0 ? 1.7 : 0.8); if (v > 0.05 + 0.32 * PAT[((Y + y) & 3) * 4 + ((X + x) & 3)]) put(X + x, Y + y, r, g, b, Math.min(1, v + 0.12)); }
     }
   }
+  time.clouds.push(took); time.dots.push(performance.now() - all - took);
   function cloud(c) {
     const [sx, sy, big] = c.at, x0 = Math.max(0, Math.floor(sx - big)), x1 = Math.min(w - 1, Math.ceil(sx + big)), y0 = Math.max(0, Math.floor(sy - big)), y1 = Math.min(h - 1, Math.ceil(sy + big)), ca = Math.cos(c.a), sa = Math.sin(c.a), [ra, rb, rc] = c.r, px0 = ox - c.x, py0 = oy - c.y, pz0 = oz - c.z, a0 = (px0 * ca + pz0 * sa) / ra, b0 = py0 / rb, c0 = (-px0 * sa + pz0 * ca) / rc, s1 = part(hash(c.h, 5, 5, 1)), s2 = part(hash(c.h, 5, 5, 2)), s3 = part(hash(c.h, 5, 5, 3)), ink = c.ink ? O.inks[c.ink] : null;
     for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
@@ -72,4 +75,4 @@ function gather(list, cam, unit, w, h, { map, side, box, maps, seed }, o) {
   for (const c of [...M.dark, ...M.lit]) { const reach = Math.max(...c.r), x = c.x - ox, y = c.y - oy, z = c.z - oz, dist = Math.hypot(x, y, z), d = x * fx + y * fy + z * fz; if (d < -reach) continue; let hit; if (dist < reach * 2.6 || d < reach * 1.5) hit = [hw, hh, w]; else { const p = see(c.x, c.y, c.z, reach * 1.2); if (p === null) continue; hit = [p[0], p[1], (reach * focal * 1.25) / d]; } if (hit[2] < 1) continue; list.clouds.push({ ...c, d: Math.max(2e-4, dist), at: hit, much: share * (c.ink ? 0.95 : 0.93) * smooth(1, 3, hit[2]) });
     if (c.ink === 'blue') for (let k = 0; k < 26; k += 1) { const [bx, by, bz, luck, hue] = BALL[(k * 11 + (c.h & 511)) % BALL.length], p = see(c.x + bx * reach * 0.2, c.y + by * reach * 0.15, c.z + bz * reach * 0.2); if (p === null) continue; const ink = inks.young[hue % inks.young.length]; list.dots.push([p[0], p[1], p[3] * 0.999, ink[0], ink[1], ink[2], share * Math.min(6, (0.35 + 3 * luck ** 6) * Math.min(1.5, 0.08 / p[3]))]); } }
 }
-module.exports = { newList, gather, layAll };
+module.exports = { time, newList, gather, layAll };

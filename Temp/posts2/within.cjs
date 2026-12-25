@@ -1,6 +1,6 @@
 /* The new way from within, as a thing any ride can put on: its suns, its dust with an edge, its rags. `PLANT` is where it takes the grains' place; `putOn` hangs it in. And `seen`: what the survey counts in a picture. */
 'use strict';
-const fs = require('node:fs'), path = require('node:path'), { drawStars, edgeOf, stat } = require('./stars.cjs'), { newList, gather, layAll } = require('./near.cjs'), ROOT = path.join(__dirname, '..', '..');
+const fs = require('node:fs'), path = require('node:path'), { drawStars, edgeOf, stat } = require('./stars.cjs'), { time, newList, gather, layAll } = require('./near.cjs'), ROOT = path.join(__dirname, '..', '..');
 const PLANT = ['starfieldplus/hearth-live.ts', '      drawGrainsIn(pixels,', '      if (globalThis.__inside) globalThis.__inside(pixels, w, h, camera, unit, look, share * deep, ask.ground); else drawGrainsIn(pixels,'];
 /** The rags are the gas's own, seen from among it: from above, the disc's own clouds are what one sees. (`low`: how high over the disc they go, in radii.) */
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -24,7 +24,7 @@ function putOn(me, g, age, O) {
     // (Suns stand in clouds and gaps, great and small, as the gas they came of did.)
     const blob = (x, z, s, k) => flat(FOLDS, x * s + 0.37, z * s + 0.61, k), clump = O.near ? (x, z) => Math.min(7, 0.05 + 0.95 * (blob(x, z, 2.6, 11) / 0.5) ** 3.6 * (0.2 + 0.8 * (blob(x, z, 9, 47) / 0.5) ** 4)) : null, list = O.near ? newList() : null, INK2 = { ...INKS, rose: [255, 92, 150], blue: D('light-blue') };
     drawStars(px, w, h, camera, unit, { map, side: 256, box: 2.8, maps: 5, seed: look.seed & 0xffff, young: age === 'old' ? 0.08 : 1 }, seen, INKS, { ...O, clump, list, bright: O.bright * share });
-    if (list) { const N = { suns: 1, great: 1.6, groups: 1.4, spill: 13, glows: 0.75, stream: 1400, ...(age === 'old' ? { clouds: 260, lights: 0, balls: 170, young: 0.06 } : { clouds: 620, lights: 190, balls: 60, young: 1 }), ...O.near, clump, arms: O.arms, inks: INK2, share }; gather(list, camera, unit, w, h, { map, side: 256, box: 2.8, maps: 5, seed: look.seed & 0xffff }, N); layAll(px, w, h, list, ground, FOLDS, N, camera, unit); stat.near = [list.dots.length, list.clouds.length]; }
+    if (list) { const N = { suns: 1, great: 1.6, groups: 1.4, spill: 13, glows: 0.75, stream: 1400, ...(age === 'old' ? { clouds: 260, lights: 0, balls: 170, young: 0.06 } : { clouds: 620, lights: 190, balls: 60, young: 1 }), ...O.near, clump, arms: O.arms, inks: INK2, share }; const t0 = performance.now(); gather(list, camera, unit, w, h, { map, side: 256, box: 2.8, maps: 5, seed: look.seed & 0xffff }, N); time.gather.push(performance.now() - t0); layAll(px, w, h, list, ground, FOLDS, N, camera, unit); stat.near = [list.dots.length, list.clouds.length]; }
   };
 }
 /** The survey's numbers of a picture (`Temp/WAYS/ride.cjs` on claude/the-ways-survey, the same sums): black %, light in areas, rows, hues, change since `was`. */
@@ -37,4 +37,4 @@ function seen(px, was, W, H, ground) {
   const whole = hues.reduce((a, b) => a + b, 0);
   return `black ${((100 * black) / n).toFixed(0)} area ${area.toFixed(1)} rows ${(near / Math.max(1, second)).toFixed(2)} hues ${[...hues].filter((v) => v > whole * 0.05).length} change ${was ? (change / n).toFixed(1) : '-'}`;
 }
-module.exports = { CURES, PLANT, settings, putOn, seen, stat };
+module.exports = { CURES, PLANT, settings, putOn, seen, stat, time };
