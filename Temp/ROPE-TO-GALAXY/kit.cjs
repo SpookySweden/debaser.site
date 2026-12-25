@@ -3,7 +3,7 @@
 const fs = require('node:fs'), path = require('node:path'), v8 = require('node:v8'), crypto = require('node:crypto');
 const K = require('../WEAVE-PAGE/kit.cjs'), { L, opt } = K, { ripples } = require('../WEB-DEPTH/kit.cjs'), APP = path.join(__dirname, '../../app/lib/backdrops/cyclical'), KEPT = path.join(__dirname, 'kept'), N = 456;
 /** The map's width as the site has it. */
-const widthTold = () => { L('toward-pull.ts').MAP_WIDE.ly = Number(/export const MAP_LY = ([0-9.e]+);/.exec(fs.readFileSync(path.join(APP, 'sim.ts'), 'utf8'))[1]); }; widthTold();
+const widthTold = () => { L('toward-pull.ts').MAP_WIDE.ly = Number(/export const WEB_LY = ([0-9.e]+);/.exec(fs.readFileSync(path.join(APP, 'map-width.ts'), 'utf8'))[1]); }; widthTold();
 const FILES = ['web-zoom.ts', 'web-zoom-law.ts', 'web-zoom-kernel.ts', 'web-cloth.ts', 'web-leaves.ts', 'web-weave.ts', 'toward-pull.ts'], CUTS = [['cloth.c', '/* ---- LAID DOWN'], ['weave.c', '/** COLD IS THREAD']];
 for (const s of opt('pulls', '').split(',').filter(Boolean)) { const [a, v] = s.split('='); L('toward-pull.ts').PULLS[a] = Number(v); }
 const sum = () => { const h = crypto.createHash('sha1'); for (const f of FILES) h.update(fs.readFileSync(path.join(APP, f))); for (const [f, to] of CUTS) h.update(fs.readFileSync(path.join(__dirname, '../../scripts/web-kernel', f), 'utf8').split(to)[0]); return h.update(JSON.stringify(L('toward-pull.ts').PULLS)); };

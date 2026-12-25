@@ -13,6 +13,7 @@ import { fallingAt, fallingOf, type Look, type Shown } from './web-paint';
 import { seatsOf, type Seats } from './web-galaxies';
 import { placeOf, type Asked } from './web-places';
 import { startHairsHelper, startWebHelper, type FromWebThread, type HairsHelper, type WebHelper } from './web-thread';
+import { WEB_LY } from './map-width';
 import { HOUR, WEB, type WebSays } from './web-words';
 
 /**
@@ -363,7 +364,7 @@ function saysOf(state: OmegaState, web: Web): WebSays {
   const size = web.stand?.size ?? SIZES.far;
   const view = !inHour(minuteOf(state)) ? 'rest' : web.failed ? 'failed' : web.come < 1 ? 'wait' : size > (SIZES.far + SIZES.web) / 2 ? 'shape' : size > SIZES.room ? 'web' : 'room';
   // (The whole is drawn many times too small: a width is told only where one is in the map's own piece of it. A map is 2 billion light-years.)
-  return { view, across: view === 'room' ? 2 * web.lens * size * 2e9 : 0 };
+  return { view, across: view === 'room' ? 2 * web.lens * size * WEB_LY : 0 };
 }
 
 function action(state: OmegaState, name: string, values: Values, env: EngineEnv): void {

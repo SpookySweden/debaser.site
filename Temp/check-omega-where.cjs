@@ -24,6 +24,7 @@ const { inTime } = require('./speed.cjs');
 const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
+const WEB = require('./cyclical/both-widths.cjs').bothWidths(__filename);
 
 const ROOT = path.join(__dirname, '..');
 const OUT = path.join(ROOT, 'Temp', 'omega-where-out');
@@ -85,8 +86,8 @@ const ok = (cond, msg) => {
   held += 1;
 };
 // (The map's width, read where it stands: this check compiles only the surroundings and the words.)
-const LY = Number(/export const MAP_LY = ([\d.e]+);/.exec(fs.readFileSync(path.join(ROOT, 'app', 'lib', 'backdrops', 'cyclical', 'sim.ts'), 'utf8'))?.[1]);
-ok(LY > 0, 'the width of the map is found in sim.ts');
+const LY = Number(new RegExp(`export const ${WEB ? 'WEB_LY' : 'UNIVERSE_LY'} = ([\\d.e]+);`).exec(fs.readFileSync(path.join(ROOT, 'app', 'lib', 'backdrops', 'cyclical', 'map-width.ts'), 'utf8'))?.[1]);
+ok(LY > 0, 'the width of the map is found in map-width.ts');
 const N = rails.LATTICES.high.matter[0] * rails.LATTICES.high.matter[1];
 const sample = (k) => Array.from({ length: k }, (_, j) => Math.floor(((j + 0.5) / k) * N));
 const flat = (s) => JSON.stringify(s);
