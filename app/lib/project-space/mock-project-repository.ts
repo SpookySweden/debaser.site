@@ -3,7 +3,7 @@ import { MOCK_MODERATION_KEY } from '../moderation/mock-moderation-repository';
 import { picturePath, pictureRefusal, soundPath, soundRefusal } from './files';
 import { isLane } from './order';
 import { LIMITS, PICTURE_SHELVES, canEditShelf, canManage, canRead, canReadShelf, canRemove, cleanItem, cleanPerson, cleanProject, projectAddress, roleFor } from './rules';
-import type { ItemInput, OpenProject, Project, ProjectInput, ProjectItem, ProjectPerson, ProjectRepository, ProjectViewer, ShelfId } from './types';
+import type { ItemInput, OpenProject, Project, ProjectInput, ProjectItem, ProjectPerson, ProjectRepository, ProjectRole, ProjectViewer, ShelfId } from './types';
 
 /**
  * Projects kept in this browser only, so the pages can be built and driven before the database holds them. It asks
@@ -79,6 +79,16 @@ function hasBlocked(person: string, by: string): boolean {
 
 const refuse = (why = 'YOU CAN\'T DO THAT HERE.') => new Error(why);
 const now = () => new Date().toISOString();
+
+/** A project this reader may open, with what they are to it: what the browser-only chat asks (`project-chat/`). */
+export function mockProjectFor(viewer: ProjectViewer | null, projectId: string): { project: Project; role: ProjectRole | null } | null {
+  const store = read();
+  const project = store.projects.find((row) => row.id === projectId);
+  if (project === undefined) return null;
+  const person = viewer === null ? null : (store.people.find((row) => row.projectId === projectId && row.personId === viewer.id) ?? null);
+  const role = roleFor(project, person, viewer?.id ?? null);
+  return canRead(project, role, viewer) ? { project, role } : null;
+}
 
 export function createMockProjectRepository(viewer: ProjectViewer | null): ProjectRepository {
   const personIn = (store: Store, projectId: string) =>
