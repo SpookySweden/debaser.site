@@ -397,7 +397,7 @@ function tableAt(x: number, y: number, z: number): void {
  * THE GALAXY'S HEART, the very one it has from outside and on the way in (`hearth.ts`, `heartTable`): how much light a line of sight has by how near it passes the middle. In the same place, for it is worked out from
  * where the camera is; behind the dust this sky has before it. `unit`: the galaxy's one, in the camera's units.
  */
-export function heartInto(sheet: Faint, sky: Sky, heart: Heart, camera: Camera, unit: number, w: number, h: number, share: number, open: number, hidden: ((at: number) => boolean) | null): void {
+export function heartInto(sheet: Faint, sky: Sky, heart: Heart, camera: Camera, unit: number, w: number, h: number, share: number, hidden: ((at: number) => boolean) | null): void {
   if (share <= 0) return;
   const { tile, across, down, r, g, b } = sheet, F = heart.flat, a = heart.a, by = (share * 255) / BYTE, steps = HEARTS / Math.sqrt(heart.reach), veil = sky.veil;
   const ox = camera.x / unit, oy = (camera.y / unit) * F, oz = camera.z / unit, far2 = ox * ox + oy * oy + oz * oz, reach2 = heart.reach * heart.reach;
@@ -413,15 +413,61 @@ export function heartInto(sheet: Faint, sky: Sky, heart: Heart, camera: Camera, 
       const i = Math.min(HEARTS - 1, (Math.sqrt(Math.sqrt(near2)) * steps) | 0) * 3;
       tableAt(x, y, z);
       const { at, du, dv } = ofTable;
-      // (`open`: so much of it from among its suns, but the brightest stays as bright, as on the way in: or a white heart went grey.)
-      const m = Math.min(1, Math.max(a[i], a[i + 1], a[i + 2]) / BYTE), m2 = m * m;
-      const through = by * (open + (1 - open) * m2 * m2) * ((veil[at] * (1 - du) + veil[at + 1] * du) * (1 - dv) + (veil[at + SIDE] * (1 - du) + veil[at + SIDE + 1] * du) * dv);
+      const through = by * ((veil[at] * (1 - du) + veil[at + 1] * du) * (1 - dv) + (veil[at + SIDE] * (1 - du) + veil[at + SIDE + 1] * du) * dv);
       if (a[i] * through < 4) continue;
       r[n] += a[i] * through;
       g[n] += a[i + 1] * through;
       b[n] += a[i + 2] * through;
       sheet.any = true;
     }
+  }
+}
+
+/** ...and its crowd: so many suns for good, thickest at the middle (its own suns carry a heart's light; the glow between them is only what is too small to tell apart). In the galaxy's one, five numbers each. */
+const CROWD = 7000;
+let crowdKept: Float32Array | null = null;
+function crowdOfHeart(): Float32Array {
+  if (crowdKept !== null) return crowdKept;
+  crowdKept = new Float32Array(CROWD * 5);
+  for (let n = 0; n < CROWD; n += 1) {
+    const r = -Math.log(1 - 0.985 * dealt(n, 21)) * 0.075, turn = dealt(n, 22) * Math.PI * 2, u = dealt(n, 23) * 2 - 1, q = Math.sqrt(1 - u * u);
+    crowdKept.set([r * q * Math.cos(turn), r * u * 0.62, r * q * Math.sin(turn), dealt(n, 24), dealt(n, 25)], n * 5);
+  }
+  return crowdKept;
+}
+/** `inks`: from its most to its fewest. */
+export function heartSuns(pixels: Uint32Array, w: number, h: number, sky: Sky, camera: Camera, unit: number, share: number, inks: readonly number[], kept: (x: number, y: number) => boolean, hidden: ((at: number) => boolean) | null): void {
+  if (share <= 0) return;
+  const { veil } = sky, { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera, ox = camera.x / unit, oy = camera.y / unit, oz = camera.z / unit;
+  // (None of it in the picture: the ball it lies in is wholly to one side.)
+  const off = Math.hypot(ox, oy, oz), ahead = -(ox * fx + oy * fy + oz * fz);
+  if (ahead < off * Math.cos(Math.min(3, Math.atan(Math.hypot(w, h) / 2 / focal) + Math.asin(Math.min(1, 0.32 / Math.max(1e-6, off)))))) return;
+  const suns = crowdOfHeart();
+  for (let i = 0; i < suns.length; i += 5) {
+    const x = suns[i] - ox, y = suns[i + 1] - oy, z = suns[i + 2] - oz, depth = x * fx + y * fy + z * fz;
+    if (depth < 0.01) continue;
+    const sx = (w / 2 + ((x * rx + y * ry + z * rz) * focal) / depth) | 0, sy = (h / 2 - ((x * ux + y * uy + z * uz) * focal) / depth) | 0;
+    if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+    const at = sy * w + sx, was = pixels[at];
+    if ((was !== 0 && kept(sx, sy)) || (hidden !== null && hidden(at))) continue;
+    tableAt(x, y, z);
+    const light = share * veil[ofTable.at] * (0.3 + 0.7 * suns[i + 3] ** 3) * 1.15;
+    if (light < 0.05) continue;
+    const ink = inks[Math.min(inks.length - 1, (suns[i + 4] ** 1.4 * inks.length) | 0)];
+    pixels[at] = (0xff000000 | (Math.max((was >>> 16) & 255, Math.min(255, ((ink >>> 16) & 255) * light)) << 16) | (Math.max((was >>> 8) & 255, Math.min(255, ((ink >>> 8) & 255) * light)) << 8) | Math.max(was & 255, Math.min(255, (ink & 255) * light))) >>> 0;
+  }
+}
+/**
+ * BESIDE A SUN SEEN AS A DISC what is faint is drowned in its glare: the band, its heart and the dust, from its edge out to some radii (or they stood before its glow, with a ring of their own colour round it).
+ */
+export function drowned(sheet: Faint, sx: number, sy: number, rad: number): void {
+  const reach = rad * 3.2 + 6, { tile, across, down, r, g, b } = sheet;
+  if (!sheet.any || !(rad > 1.5)) return;
+  for (let ty = Math.max(0, Math.floor((sy - reach) / tile)); ty <= Math.min(down - 1, Math.ceil((sy + reach) / tile)); ty += 1) for (let tx = Math.max(0, Math.floor((sx - reach) / tile)); tx <= Math.min(across - 1, Math.ceil((sx + reach) / tile)); tx += 1) {
+    const left = 1 - (1 - smooth(rad * 1.2, reach, Math.hypot(tx * tile - sx, ty * tile - sy))) * smooth(1.5, 5, rad), n = ty * across + tx;
+    r[n] *= left;
+    g[n] *= left;
+    b[n] *= left;
   }
 }
 

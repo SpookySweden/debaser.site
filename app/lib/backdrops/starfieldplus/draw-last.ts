@@ -20,7 +20,7 @@ import { BRACKET, BRACKET_LIGHT } from './framing';
 import { notInFront } from './hands-picks';
 import { flashing } from './inside';
 import { dustStands } from './nebula/live';
-import { NEAR_WAYS, bandNow, bandComes, bandGrains, bandInto, bandStep, skiesOf, dustInto, dustLeft, faintSheet, passingSuns, layFaint, newBand, newDust, spreadFaint, heartInto, dustGrains, dustPassing, type Band, type Dust, type Faint } from './near-ways';
+import { NEAR_WAYS, bandNow, bandComes, bandGrains, bandInto, bandStep, skiesOf, dustInto, dustLeft, faintSheet, passingSuns, layFaint, newBand, newDust, spreadFaint, heartInto, heartSuns, drowned, dustGrains, dustPassing, type Band, type Dust, type Faint } from './near-ways';
 import { type Heart, heartTable, inksAt } from './hearth';
 import { unitOf } from '../cyclical/hearth-map';
 import type { Kind } from '../cyclical/layout';
@@ -145,7 +145,7 @@ export function drawLast(f: DrawBodies): void {
         // (Behind the clouds before it: their dust hides it, as it hides any light.)
         for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * comes * isIn * (1 - 0.6 * old), warm, mix(sunColour(0.95, 0.7), white, 0.25), dustStands(w, h));
         // (And its heart, the one it has from outside.)
-        if (kind !== undefined && kind !== 'dwarf') for (const [one, part] of skiesOf(kept.band)) heartInto(sheet, one, heartOfAge(palette, kind === 'giant', old / 0.85), gcam, unitOf(kind, state.portrait.radius), w, h, part * comes * isIn, kind === 'giant' ? 1 : HEART_WITHIN.young + (HEART_WITHIN.old - HEART_WITHIN.young) * Math.min(1, old / 0.66), dustStands(w, h));
+        if (kind !== undefined && kind !== 'dwarf') for (const [one, part] of skiesOf(kept.band)) heartInto(sheet, one, heartOfAge(palette, kind === 'giant', old / 0.85), gcam, unitOf(kind, state.portrait.radius), w, h, part * comes * isIn * (kind === 'giant' ? 1 : HEART_WITHIN.young + (HEART_WITHIN.old - HEART_WITHIN.young) * Math.min(1, old / 0.66)), dustStands(w, h));
       }
       // (The suns one goes by on the way: over what is behind them.)
       if (NEAR_WAYS.way && state.portrait.skyField !== undefined && state.visit !== null && state.visit.heart === undefined && k >= 0) {
@@ -155,8 +155,13 @@ export function drawLast(f: DrawBodies): void {
         passingSuns(pixels, w, h, gcam, (state.portrait.field?.seed ?? 0) | 0, crowd, { x: goal.x + sb.off[k * 3], y: goal.y + sb.off[k * 3 + 1], z: goal.z + sb.off[k * 3 + 2] }, Math.min(1, farNow.along * 5) * airy, inks, isKept);
       }
       spreadFaint(coarse, sheet);
+      for (let n = 0; n < drawn; n += 1) if (s.kind[n] === 0 && s.rad[n] > 1.5) drowned(sheet, s.sx[n], s.sy[n], s.rad[n]);
       layFaint(pixels, w, h, sheet, airy, isKept);
       if (NEAR_WAYS.band && state.portrait.skyField !== undefined) for (const [one, part] of skiesOf(kept.band)) bandGrains(pixels, w, h, kept.band, one, gcam, part * comes * isIn * airy * (1 - 0.3 * old), mix(warm, white, 0.25), mix(sunColour(0.95, 0.7), white, 0.25), isKept, dustStands(w, h));
+      if (NEAR_WAYS.band && kind === 'spiral') {
+        const cream = mix(gold, white, 0.45), butter = mix(gold, dye(palette, 'daffodil'), 0.2);
+        for (const [one, part] of skiesOf(kept.band)) heartSuns(pixels, w, h, one, gcam, unitOf(kind, state.portrait.radius), part * comes * isIn * airy, [butter, cream, gold, dye(palette, 'tangerine'), white, dye(palette, 'light-red')], isKept, dustStands(w, h));
+      }
     }
     // (NEBULAE: among its clouds the glow is added in its own dots all the way, or on their faint light its first whole step is the edge of a disc.)
     bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, clouded ? 1 : farNow.along);
