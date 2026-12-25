@@ -75,3 +75,6 @@ Above: torn, folded, wrong, yet a cloud with body. Below: from the second still 
 2. Between 1.0 and 0.6: the near gas drawn from the lit block for where one IS (your own `air.ts`), at full crispness, coarser only in the far part; the sky behind it from the last place, never drawn out more than twice.
 3. The last two stills: one stands in a star-birth cloud and sees a faint violet haze and one sun. There should be walls of gas lit by their suns on every side. If that is what the block gives at this place, the block is too coarse or its light too weak: hold it against the cloud's own truth beside it.
 Show the same row again, with the truth (dear, no matter how slow) as a third line. No push of a look before it stands beside that.
+
+## 10:42Z: looked at going-in-today-and-new.png of b7b93ba39
+Row 3 is right: threads all the way in, no fog, and nothing melts, as today's does. The last still's blue sheet is a little flat: let it have its own folds. That today's melts is a live fault others are mending; if a small part of yours cures it alone, say which commit.
