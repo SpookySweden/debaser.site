@@ -25,7 +25,19 @@
 - `round.ts`: the import of `words`; the new `GRAIN` and `grainFrom` under `PLAIN`; in `card` the types `chances` and `places`, in `start` the line that makes them and the one that puts them in; in `bake` the start of `if (!again)`; in `land` `rows[o + 8]` (the layer alone) and `rows[o + 14]` (the face alone), and one new line before `const face`; in `eyeAt` the last word, `up`.
 - `squares.ts`: `Eye.up`.
 - The land's program now reads from the card's places 14 and 15; 8 to 13 are the shadows'.
-- **Joining:** tried by git alone at 10:52Z: `land-record` joins cleanly; `ground-shadows`, `choose-land` and `dig` clash in these lines and no others of mine. Take THEIR side of each, then: strike `vSquare` from `landV`'s `out`s; `vUV`'s third number is `iSkin.x`; `int f = int(iHow.z + 0.5)`; at the end of `landF`'s first line `uniform highp usampler2D uPlaces; ivec3 vSquare;` for `flat in ivec3 vSquare;`; and in `land` keep my new line beside theirs. I haven't built or drawn the joined whole.
+- `near-words.ts` (after the shadows were merged): in the blade's look three lines, for a flower's head.
+- **Joining:** `claude/ground-shadows` is in. `choose-land` and `dig` will clash in `words.ts` and `round.ts` in these lines. Take THEIR side of each, then: strike `vSquare` from `landV`'s `out`s; `vUV`'s third number is `iSkin.x`; `int f = int(iHow.z + 0.5)`; at the end of `landF`'s first line `uniform highp usampler2D uPlaces; ivec3 vSquare;` for `flat in ivec3 vSquare;`; and in `land` keep the line with the card's places 14 and 15. So the shadows were joined, and it held.
+
+**The flowers on the bank** (feedback of 10:52Z). They had never gone: the same heads stood in the same places, but the new light took a head for a blade. It asked which way the blade leans, and a head has no such way, so it got a wrong one; and it was dyed yellow as a blade is against the sun. Of 174 cells of plainly white heads 3 were left, at half the brightness. Now a head keeps its own colour, its petals half up and half toward one, in sun and shade like all else.
+| Up the river, sun at 32 degrees | before the new light | with it | now |
+|---|---|---|---|
+| cells with a head in them | 258 | 169 | 260 |
+| plainly white | 174 | 3 | 180 |
+| plainly yellow | 78 | 52 | 80 |
+
+`stills/flowers.png`: the bank before, with the new light, and now, three times as large. The claim FLOWERS counts them. In the shadows' own "truth" they are missing still: it has a law of its own for blades (`Temp/ground-shadows/truth.js`), which I left. At a sun of 12 degrees 146 cells show of 258, for the hill's shade lies on part of that bank now.
+
+`stills/grain-before-after.png` was drawn before the shadows came in, both sides in the old light.
 
 ## What isn't right
 1. **The river as it looks now has not been measured on a real card.** The last numbers (page 4, below) are from before the bed, the clear water and the fuller grass: 26.3 ms with everything there, inside the brief's 38, over the 20 asked for since. The ground's grain at every look is new as well and costs most from high up, where the time goes by cells. **Page 6 is there to be run.** Until its numbers are in, nobody can say this look holds the 38 ms, nor the 16 since given for it. Choosing what is seen before it is drawn is the lane `claude/call-up`'s; nothing of it is here.

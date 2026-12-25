@@ -543,6 +543,7 @@ exports.CORNER_TEXELS = exports.PROGRAMS = exports.CHANCE = exports.ABOVE = expo
 exports.chances = chances;
 const one_air_1 = require(4);
 const ground_words_1 = require(5);
+const shade_words_1 = require(6);
 const squares_1 = require(0);
 exports.SKIN = squares_1.CORE + 4;
 exports.INKS = 22;
@@ -639,7 +640,7 @@ layout(location = 0) in vec4 iMid; layout(location = 1) in vec4 iUp; layout(loca
 /* iMid: from the eye to its middle (metres), its slot. iUp: the middle's own up; from how far on it is its parent's shape. iSkin: layer, first corner's sample, a step in samples. iHow: how far risen, how much of its own skin at the most, its face, 1: its square's farther nodes, 0: its nearer ones, -1: the whole ball's, which have no parent. */
 uniform sampler2D uCorners; uniform mat3 uLook; uniform vec4 uLens; uniform vec4 uEye; uniform vec3 uSun; uniform vec3 uFrom; /* the eye from the world's middle, km */ uniform vec3 uRights[6]; uniform vec3 uFaceUps[6];
 /* uLens: 2 / (cells across times a cell), the same down, the logarithm's two numbers. uEye: the eye's height (km), how many times too tall, metres one skirt hangs down for each of its width. */
-out vec3 vUV; out vec3 vWas; out vec3 vR; out vec2 vHow; out vec3 vSun; out vec3 vVeil; out float vDown;
+out vec3 vUV; out vec3 vWas; out vec3 vR; out vec3 vHow; out vec3 vSun; out vec3 vVeil; out float vDown;
 void main() {
   int slot = int(iMid.w); vec4 a = texelFetch(uCorners, ivec2(gl_VertexID * 2, slot), 0), b = texelFetch(uCorners, ivec2(gl_VertexID * 2 + 1, slot), 0);
   vec3 up = normalize(iUp.xyz + a.xyz / 6371000.0); a.xyz *= 1.0 + aBase * uEye.y / 6371000.0; /* (so high up the ball is that much wider) */ float far = length(iMid.xyz + a.xyz + up * b.x * uEye.y);
@@ -647,7 +648,7 @@ void main() {
   vec3 r = iMid.xyz + a.xyz + up * (h * uEye.y); float d = length(r); r -= up * b.y * uEye.z * iUp.w; /* (the skirt) */
   vR = r; vec3 v = uLook * r; gl_Position = vec4(v.x * uLens.x, -v.y * uLens.y, (log2(max(v.z, 1e-6)) * uLens.z + uLens.w) * v.z, v.z);
   vUV = vec3((iSkin.yz + b.zw * iSkin.w + 1.5) / ${exports.SKIN}.0, iSkin.x); vWas = vec3((iFrom.zw + (iSkin.yz + b.zw * iSkin.w) * 0.25 + 1.5) / ${exports.SKIN}.0, iFrom.y);
-  vHow = vec2(iHow.w > 0.5 ? min(iHow.y, 1.0 - smoothstep(0.55, 0.96, far / iUp.w)) : iHow.w < -0.5 ? 1.0 : 1.0 - smoothstep(0.55, 0.96, far / iUp.w * 0.5), smoothstep(3e4, 2e5, d)); /* (second: how far off, for the shallows, which are some hundred metres wide and no more) */ /* (Its nearer nodes go by the square's own reach, twice theirs.) */
+  vHow = vec3(iHow.w > 0.5 ? min(iHow.y, 1.0 - smoothstep(0.55, 0.96, far / iUp.w)) : iHow.w < -0.5 ? 1.0 : 1.0 - smoothstep(0.55, 0.96, far / iUp.w * 0.5), smoothstep(3e4, 2e5, d), fract(iMid.w)); /* (third: how far the sun has gone on since its skin was made; second: how far off, for the shallows, which are some hundred metres wide and no more) */ /* (Its nearer nodes go by the square's own reach, twice theirs.) */
   int f = int(iHow.z + 0.5); vec3 R = uRights[f], ea = normalize(R - up * dot(R, up)), eb = cross(up, ea); if (dot(eb, uFaceUps[f]) < 0.0) eb = -eb;
   vSun = vec3(dot(uSun, ea), dot(uSun, eb), dot(uSun, up));
   float down = dot(r, up) / max(d, 1e-3); vDown = down;
@@ -671,7 +672,7 @@ function chances() {
     return out;
 }
 const landF = (counts) => `${HEAD}${SLOPES}
-in vec3 vUV; in vec3 vWas; in vec3 vR; uniform highp sampler2DShadow uShade; uniform vec3 uSU, uSV, uTo; uniform vec4 uS; /* (what stands on the land throws its shadow there: near.ts) */ in vec2 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; uniform sampler2DArray uA, uB, uW; uniform vec3 uWater, uShallow, uSea; uniform vec4 uFace; /* where water has a face of its own (near.ts): the middle, from the eye, and how far round it */ uniform float uTall; uniform vec3 uSunInk, uSkyInk, uThere, uRound; out vec4 oC; uniform highp usampler2D uPlaces; ivec3 vSquare; /* Its square's place on the face (of 1,024) and level, looked up by its skin's number: handed on by every corner it cost more than all the rest of a corner. */
+in vec3 vUV; in vec3 vWas; in vec3 vR; ${shade_words_1.SHADE_WORDS} in vec3 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; uniform sampler2DArray uA, uB, uW; uniform vec3 uWater, uShallow, uSea; uniform vec4 uFace; /* where water has a face of its own (near.ts): the middle, from the eye, and how far round it */ uniform float uTall; uniform vec3 uSunInk, uSkyInk, uThere, uRound; out vec4 oC; uniform highp usampler2D uPlaces; ivec3 vSquare; /* Its square's place on the face (of 1,024) and level, looked up by its skin's number: handed on by every corner it cost more than all the rest of a corner. */
 /* THE GROUND'S GRAIN, looked up at every look: a skin has a sample to every two or three cells, so by itself it is a smear. Patches of every size, each half of the one before, fixed to the ground (their places counted across squares and levels alike); of these the three that are just wide enough to be told, each coming in by its size alone. x: how high the growth stands, y: how much of it is turned to the sun. */
 /* Its chance numbers stand in a small picture (chances, below), four of them blended by the card in one reading, the place bent beforehand; each size begins elsewhere in it. */
 uniform highp sampler2D uChances; uniform float uGrain; /* how much of the grain there is: 0 from some 160 m up */
@@ -688,16 +689,18 @@ void main() {
     float green = smoothstep(1.02, 1.25, a.g / max(0.01, a.r)), much = (0.35 + 0.65 * green) * (1.0 - 0.8 * smoothstep(0.55, 0.8, min(a.r, a.b))) * (1.0 - wetNow) * mix(0.85, 0.07, smoothstep(0.7, 9.0, metres)) * smoothstep(0.008, 0.05, metres) * uGrain;
     if (much > 0.01) { vec2 k = grainAt(vUV.xy * ${exports.SKIN}.0 - 1.5, cell, normalize(vSun.xy + 1e-5)); a.rgb *= clamp(1.0 + much * (0.42 * k.x + 0.85 * k.y), 0.45, 1.6); a.rgb = mix(a.rgb, a.rgb * vec3(1.16, 1.02, 0.80), clamp(much * green * k.x * 0.9, 0.0, 1.0)); } }
   float up = 1.0 / sqrt(1.0 + dot(g, g)), facing_ = (vSun.z - dot(g, vSun.xy)) * up, day = smoothstep(-0.03, 0.06, vSun.z);
-  if (uS.w > 0.0) { vec3 p = vec3((dot(vR, uSU) - uS.x) * uS.w, (dot(vR, uSV) - uS.y) * uS.w, -(dot(vR, uTo) - uS.z) / 160.0); float in_ = smoothstep(1.0, 0.9, max(abs(p.x), abs(p.y))); if (in_ > 0.0) a.a *= mix(1.0, texture(uShade, p * 0.5 + 0.5 - vec3(0, 0, 0.0004)), in_); }
+  /* What stands on the land and the land itself take the sun from it (shade-words.ts); its skin's own shade is finer close by, but as old as the skin. */
+  vec3 sky = (0.55 + 0.45 * up) * uSkyInk; if (uShadeOn.x > 0.0) { vec3 out_ = normalize(uFz.xyz), w = inFrame(vR); float own = mix(a.a, 1.0, vHow.z * uShadeOn.x); float s = own > 0.004 && facing_ > 0.0 ? sunOn(vR, out_ * 0.02, out_ * 0.35) : farLit(w); a.a = min(s, own); vec2 over = roofOver(w); /* (Grass darkens its floor as far as its tufts are told there; from farther off the ground's own ink holds it.) */ sky = mix(sky, domeOn(uSkyInk, up, over.x * min(1.0, farOpen / (0.5 + 0.5 * up)) * exp(-0.9 * min(2.0, over.y) * min(1.0, 81.0 / dot(vR, vR)))), uShadeOn.x * (1.0 - wetNow)); }
   /* (Water gives the sky back, the more the flatter one looks at it.) */
   if (wetNow > 0.0) a.rgb = mix(a.rgb, uThere * 0.85, wetNow * 0.75 * pow(1.0 + min(0.0, vDown), 5.0));
-  vec3 c = a.rgb * ((0.55 + 0.45 * up) * uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(1.25, max(0.0, facing_) * 1.22) * a.a * day * uSunInk);
+  vec3 c = a.rgb * (sky * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(1.25, max(0.0, facing_) * 1.22) * a.a * day * uSunInk);
   float across = 1.0 - vDown * vDown; oC = vec4(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), vVeil), 1);
   ${counts ? 'oC = vec4(1.0 / 255.0, 0, 0, 1);' : ''}
 }`;
+const castV = `${landV.slice(0, landV.indexOf('  vR = r; vec3 v = uLook * r;')).replace('uniform sampler2D uCorners;', 'uniform vec4 uSqU, uSqV, uSqW; uniform sampler2D uCorners;')}  gl_Position = vec4(dot(uSqU.xyz, r) + uSqU.w, dot(uSqV.xyz, r) + uSqV.w, dot(uSqW.xyz, r) + uSqW.w, 1); }`;
 const layF = `${HEAD}uniform sampler2D uNow, uWas; uniform float uMost; out vec4 oC;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = texelFetch(uNow, p, 0); if (uMost < 1.0) { vec4 b = texelFetch(uWas, p, 0); a = b + clamp(a - b, -uMost, uMost); } oC = a; }`;
-exports.PROGRAMS = { lay: [FULL, layF], river: [riverV, riverF], skin: [FULL, skinF(false)], close: [FULL, skinF(true)], half: [FULL, halfF], land: [landV, landF(false)], count: [landV, landF(true)] };
+exports.PROGRAMS = { lay: [FULL, layF], river: [riverV, riverF], skin: [FULL, skinF(false)], close: [FULL, skinF(true)], half: [FULL, halfF], land: [landV, landF(false)], cast: [castV, `${HEAD}void main() { }`], count: [landV, landF(true)] };
 exports.CORNER_TEXELS = squares_1.CORNERS * squares_1.CORNERS * 2;
 
 },
@@ -912,10 +915,496 @@ Skin skinOf(vec2 p, float z, vec2 n, float cut, float over, float px, float damp
 function (module, exports, require) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.SHADE_WORDS = void 0;
+const far_1 = require(7);
+const roof_1 = require(8);
+exports.SHADE_WORDS = `precision highp sampler2DArrayShadow; uniform sampler2DArrayShadow uShadeN, uShadeM; uniform highp sampler2DArray uShadeNz, uShadeMz; uniform vec4 uShadeOn, uSq[12], uSqLayer, uSqWide, uSqDeep, uFx, uFy, uFz; uniform vec2 uSqGlide; uniform vec3 uBack;
+/* uShadeOn: how much of all this there is (from high up: none), whether the sun is up, its half width as a slope. uSq: four squares (near: the last, the new; middle: the same), three rows each: from a place to its sample and depth. uBack: what the lit ground throws back. */
+${far_1.FAR_WORDS}${roof_1.ROOF_WORDS}
+vec3 inFrame(vec3 r) { return vec3(dot(uFx.xyz, r) + uFx.w, dot(uFy.xyz, r) + uFy.w, dot(uFz.xyz, r) + uFz.w); }
+vec3 inSquare(int k, vec3 r) { k *= 3; return vec3(dot(uSq[k].xyz, r) + uSq[k].w, dot(uSq[k + 1].xyz, r) + uSq[k + 1].w, min(1.0, dot(uSq[k + 2].xyz, r) + uSq[k + 2].w)); } /* (What lies farther from the sun than the square is deep still lies in what is thrown there, and in nothing else: not every card holds the depth to its end by itself.) */
+/* CRISP WHERE IT TOUCHES, softer with distance from what throws it: four looks say how far off that stands, five more are spread as wide as the sun's disc is from there. */
+float nearSun(int k, vec3 p) {
+  const float T = 1.0 / 2048.0; float layer = uSqLayer[k], off = 2.0 * uSqDeep[k], one = 0.5 / uSqWide[k]; vec4 z = vec4(texture(uShadeNz, vec3(p.xy + vec2(1.5, 3.5) * T, layer)).r, texture(uShadeNz, vec3(p.xy + vec2(-3.5, 1.5) * T, layer)).r, texture(uShadeNz, vec3(p.xy + vec2(-1.5, -3.5) * T, layer)).r, texture(uShadeNz, vec3(p.xy + vec2(3.5, -1.5) * T, layer)).r), in_ = step(z, vec4(p.z));
+  float n = dot(in_, vec4(1)); if (n <= 0.0) return texture(uShadeN, vec4(p.xy, layer, p.z)); /* (Nothing stands over it: most of a meadow.) */ float far = (p.z - dot(z, in_) / n) * off, wide = clamp(far * uShadeOn.z * one * 1.2, 0.6 * T, 14.0 * T);
+  return (texture(uShadeN, vec4(p.xy, layer, p.z)) + texture(uShadeN, vec4(p.xy + vec2(0.38, 0.92) * wide, layer, p.z)) + texture(uShadeN, vec4(p.xy + vec2(-0.92, 0.38) * wide, layer, p.z)) + texture(uShadeN, vec4(p.xy + vec2(-0.38, -0.92) * wide, layer, p.z)) + texture(uShadeN, vec4(p.xy + vec2(0.92, -0.38) * wide, layer, p.z))) * 0.2;
+}
+float midSun(int k, vec3 p) { const float T = 1.0 / 2048.0; float layer = uSqLayer[k]; return (texture(uShadeM, vec4(p.xy + vec2(0.3, 0.8) * T, layer, p.z)) + texture(uShadeM, vec4(p.xy + vec2(-0.8, 0.3) * T, layer, p.z)) + texture(uShadeM, vec4(p.xy + vec2(-0.3, -0.8) * T, layer, p.z)) + texture(uShadeM, vec4(p.xy + vec2(0.8, -0.3) * T, layer, p.z))) * 0.25; }
+float rim(vec3 p) { vec2 e = abs(p.xy - 0.5); return 1.0 - smoothstep(0.43, 0.495, max(e.x, e.y)); }
+/* How much of the sun's disc is seen from r: past what stands near, what stands round about, and the land. toward: r moved a little toward the sun, where a thing mustn't shade itself; toward far: for the middle, whose leaves are large. */
+float sunOn(vec3 r, vec3 near_, vec3 mid_) {
+  if (uShadeOn.x <= 0.0) return 1.0; float land = farLit(inFrame(r)), s = 1.0; if (uShadeOn.y <= 0.0) return 0.0; if (land <= 0.0) return 1.0 - uShadeOn.x; /* (In a hill's shade nothing else is asked.) */
+  vec3 p = inSquare(1, r + near_); float in_ = rim(p); if (in_ > 0.0) { s = nearSun(1, p); if (uSqGlide.x < 1.0) { vec3 q = inSquare(0, r + near_); float was = rim(q); s = mix(mix(s, nearSun(0, q), was), s, uSqGlide.x); } }
+  if (in_ < 1.0) { vec3 m = inSquare(3, r + mid_); float e = rim(m), t = 1.0; if (e > 0.0) { t = midSun(3, m); if (uSqGlide.y < 1.0) t = mix(midSun(2, inSquare(2, r + mid_)), t, uSqGlide.y); t = mix(1.0, t, e); } s = mix(t, s, in_); }
+  return mix(1.0, s * land, uShadeOn.x);
+}
+/* What of the sky is left a place past the leaves over it and the land about it (asked after sunOn, which finds the second). */
+float skyAt(vec3 r) { return roofOver(inFrame(r)).x * farOpen; }
+/* The light of the sky for a face turned so far up (1 up, -1 down) that sees so much of it past what stands about; where it sees none, the lit ground's own. */
+vec3 domeOn(vec3 sky, float up, float open) { float e = open * (0.5 + 0.5 * up); return sky * e + uBack * (1.0 - e); }
+`;
+
+},
+function (module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.FAR_WORDS = exports.Far = exports.HOLDS = void 0;
+const squares_1 = require(0);
+const N = 512, NETS = [{ step: 0.375, levels: [8, 9] }, { step: 1.5, levels: [6, 7, 8] }, { step: 12, levels: [5, 6] }, { step: 96, levels: [3, 4, 5] }], STEPS = 7, FIRST = 0.8;
+exports.HOLDS = NETS.map((n) => n.step * 120);
+const HIGH = '#version 300 es\nprecision highp float; precision highp sampler2D;\n';
+const PUTV = `${HIGH}layout(location = 0) in vec4 aP; out vec2 vS; out vec2 vP; uniform vec3 uNet; void main() { vS = aP.zw; vP = aP.xy; gl_Position = vec4((aP.xy - uNet.xy) * uNet.z, 0, 1); }`;
+const PUTF = `${HIGH}in vec2 vS; in vec2 vP; uniform sampler2D uH; uniform float uBase; out vec4 oC;
+void main() { vec2 p = vS + ${squares_1.EDGE}.0, f = floor(p), t = p - f; ivec2 i = clamp(ivec2(f), ivec2(0), ivec2(${squares_1.SIDE - 2})); vec4 h = vec4(texelFetch(uH, i, 0).r, texelFetch(uH, i + ivec2(1, 0), 0).r, texelFetch(uH, i + ivec2(0, 1), 0).r, texelFetch(uH, i + ivec2(1, 1), 0).r); oC = vec4(mix(mix(h.x, h.y, t.x), mix(h.z, h.w, t.x), t.y) - uBase - dot(vP, vP) / ${2 * squares_1.RADIUS}.0, 0, 0, 1); }`;
+const FULLV = `${HIGH}void main() { gl_Position = vec4(gl_VertexID == 1 ? 3 : -1, gl_VertexID == 2 ? 3 : -1, 0, 1); }`;
+const WALKF = `${HIGH}uniform sampler2D uFrom, uMore, uOpen; uniform vec4 uGo; uniform vec3 uOn; uniform int uHow; out vec4 oC;
+/* uGo: samples to go, metres that is, how far a ray falls on it. uHow: 0 begin from the heights, 1 twice as far, 2 go on in the net round this one: uOn, a place of ours there; 3 there is none round it. */
+void main() { vec2 p = gl_FragCoord.xy / ${N}.0, q = p + uGo.xy / ${N}.0; if (uHow == 0) { oC = vec4(texture(uFrom, q).r - uGo.w, uGo.z, 1, 1); return; } if (uHow == 3) { oC = vec4(texture(uFrom, p).rg, texture(uOpen, p).r, 1); return; }
+  vec2 a = texture(uFrom, p).rg, b = uHow == 1 ? texture(uFrom, q).rg : texture(uMore, (p - 0.5) * uOn.z + uOn.xy + uGo.xy / ${N}.0).rg; b += vec2(-uGo.w, uGo.z); oC = vec4(b.x > a.x ? b : a, uHow == 2 ? min(texture(uOpen, p).r, texture(uMore, (p - 0.5) * uOn.z + uOn.xy).b) : 1.0, 1); }`;
+const OPENF = `${HIGH}uniform sampler2D uFrom; uniform vec3 uWay; out vec4 oC; void main() { vec2 p = gl_FragCoord.xy / ${N}.0; float h = texture(uFrom, p).r, s = 0.0, d = 1.0; for (int k = 0; k < 7; k += 1) { s = max(s, (texture(uFrom, p + uWay.xy * d / ${N}.0).r - h) / (d * uWay.z)); d *= 2.0; } oC = vec4(0.125 / (1.0 + s * s)); }`;
+const WAYS = 8;
+class Far {
+    at;
+    base;
+    get;
+    ask;
+    most = 2;
+    told = { passes: 0, squares: 0, whole: 0 };
+    card = null;
+    nets = [];
+    now = null;
+    was = null;
+    glide = 1;
+    took = 1;
+    since = 0;
+    job = null;
+    sun = [0, 0, 0];
+    looked = 0;
+    eye = [0, 0];
+    F;
+    constructor(at, base, get, ask) {
+        this.at = at;
+        this.base = base;
+        this.get = get;
+        this.ask = ask;
+        const l = Math.hypot(at[0], at[2]), e = [at[2] / l, 0, -at[0] / l];
+        this.F = [e, [at[1] * e[2], at[2] * e[0] - at[0] * e[2], -at[1] * e[0]], at];
+    }
+    dug() { this.fell = true; this.job = null; if (this.nets.length > 0)
+        this.nets[0].name = ''; this.looked = 99; }
+    fell = false;
+    lost() { this.card = null; this.rounds = null; this.nets = []; this.now = this.was = null; this.job = null; this.glide = 1; }
+    start(gl) {
+        if (this.card !== null && this.card.gl === gl)
+            return this.card;
+        if (this.card !== null)
+            this.lost();
+        gl.getExtension('EXT_color_buffer_float');
+        const program = (v, f) => { const p = gl.createProgram(); for (const [k, t] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) {
+            const s = gl.createShader(k);
+            gl.shaderSource(s, t);
+            gl.compileShader(s);
+            gl.attachShader(p, s);
+        } gl.linkProgram(p); if (gl.getProgramParameter(p, gl.LINK_STATUS) !== true && !gl.isContextLost())
+            throw new Error(`far: ${gl.getProgramInfoLog(p)} ${(gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderInfoLog(s)).join(' ')}`); return p; };
+        const T2 = gl.TEXTURE_2D, TA = gl.TEXTURE_2D_ARRAY, tex = (target, format, size, layers, filter) => { const t = gl.createTexture(); gl.bindTexture(target, t); if (layers > 0)
+            gl.texStorage3D(target, 1, format, size, size, layers);
+        else
+            gl.texStorage2D(target, 1, format, size, size); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+            gl.texParameteri(target, k, filter); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+            gl.texParameteri(target, k, gl.CLAMP_TO_EDGE); return t; }, frame = (t) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, T2, t, 0); return f; };
+        gl.activeTexture(gl.TEXTURE0);
+        const put = program(PUTV, PUTF), walk = program(FULLV, WALKF), sky = program(FULLV, OPENF), at = {};
+        for (const [p, names] of [[put, ['uNet', 'uH', 'uBase']], [walk, ['uFrom', 'uMore', 'uOpen', 'uGo', 'uOn', 'uHow']], [sky, ['uWay']]])
+            for (const n of names)
+                at[n] = gl.getUniformLocation(p, n);
+        const quad = gl.createVertexArray(), corners = gl.createBuffer();
+        gl.bindVertexArray(quad);
+        gl.bindBuffer(gl.ARRAY_BUFFER, corners);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+        gl.bindVertexArray(null);
+        const heights = NETS.map(() => tex(T2, gl.RG16F, N, 0, gl.LINEAR)), open = NETS.map(() => tex(T2, gl.R8, N, 0, gl.LINEAR)), work = [0, 1].map(() => tex(T2, gl.RG16F, N, 0, gl.LINEAR)), out = tex(TA, gl.RGBA16F, N, NETS.length * 3, gl.LINEAR), h = tex(T2, gl.R32F, squares_1.SIDE, 0, gl.NEAREST);
+        this.nets = NETS.map(() => ({ x: 0, y: 0, heights: null, name: '', asked: false }));
+        return (this.card = { gl, put, walk, sky, at, h, quad, corners, none: gl.createVertexArray(), heights, hf: heights.map(frame), open, ff: open.map(frame), work, wf: work.map(frame), out, of: gl.createFramebuffer() });
+    }
+    over(l, x, y, half) {
+        const names = new Set(), t = 4 ** l, wide = (2 / t) * squares_1.RADIUS, n = Math.max(2, Math.ceil((half * 2) / (wide * 0.45)));
+        for (let b = 0; b <= n; b += 1)
+            for (let a = 0; a <= n; a += 1) {
+                const u = x - half + (2 * half * a) / n, v = y - half + (2 * half * b) / n, p = [0, 1, 2].map((c) => this.F[2][c] + (u * this.F[0][c] + v * this.F[1][c]) / squares_1.RADIUS);
+                let f = 0, top = -9;
+                squares_1.FACES.forEach((F, k) => { const d = (0, squares_1.dot)(p, F); if (d > top) {
+                    top = d;
+                    f = k;
+                } });
+                const F = squares_1.FACES[f], i = Math.floor((((p[0] * F[3] + p[1] * F[4] + p[2] * F[5]) / top + 1) / 2) * t), j = Math.floor((((p[0] * F[6] + p[1] * F[7] + p[2] * F[8]) / top + 1) / 2) * t);
+                if (i >= 0 && j >= 0 && i < t && j < t)
+                    names.add((0, squares_1.nameOf)(l, f, i, j));
+            }
+        return [...names];
+    }
+    lay(c, S) {
+        const { gl } = c, n = 8, side = 2 / 4 ** S.l, P = [0, 0, 0], at = (a, b) => { (0, squares_1.facePoint)(S.f, -1 + (S.i + a / n) * side, -1 + (S.j + b / n) * side, P); const up = (0, squares_1.dot)(P, this.F[2]); return [((0, squares_1.dot)(P, this.F[0]) / up) * squares_1.RADIUS, ((0, squares_1.dot)(P, this.F[1]) / up) * squares_1.RADIUS, (a / n) * squares_1.CORE, (b / n) * squares_1.CORE]; }, V = [];
+        for (let b = 0; b < n; b += 1)
+            for (let a = 0; a < n; a += 1)
+                V.push(...at(a, b), ...at(a + 1, b), ...at(a, b + 1), ...at(a + 1, b), ...at(a + 1, b + 1), ...at(a, b + 1));
+        gl.bindTexture(gl.TEXTURE_2D, c.h);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, squares_1.SIDE, squares_1.SIDE, gl.RED, gl.FLOAT, S.h);
+        gl.bindBuffer(gl.ARRAY_BUFFER, c.corners);
+        gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(V), gl.STREAM_DRAW);
+        gl.drawArrays(gl.TRIANGLES, 0, n * n * 6);
+        this.told.squares += 1;
+    }
+    settle(c, k, x, y) {
+        const net = this.nets[k], { step, levels } = NETS[k], every = step * 32, far = Math.max(Math.abs(x - net.x), Math.abs(y - net.y));
+        let nx = net.x, ny = net.y;
+        if (net.heights === null || far > step * 40) {
+            nx = Math.round(x / every) * every;
+            ny = Math.round(y / every) * every;
+        }
+        const there = [], lack = [];
+        for (const l of levels)
+            for (const name of this.over(l, nx, ny, (N / 2) * step)) {
+                const [a, f, i, j] = name.split('/').map(Number), s = this.get(a, f, i, j);
+                if (s !== null)
+                    there.push(s);
+                else if (l === levels[levels.length - 1] || l === levels[0])
+                    lack.push(name);
+            }
+        if (lack.length > 0)
+            this.ask(lack);
+        const name = `${nx},${ny},${there.map((s) => `${s.l}/${s.f}/${s.i}/${s.j}`).join()}`;
+        if (name === net.name || there.length === 0)
+            return false;
+        const { gl } = c;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, c.hf[k]);
+        gl.viewport(0, 0, N, N);
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        gl.disable(gl.CULL_FACE);
+        gl.colorMask(true, true, true, true);
+        gl.clearColor(-6000, 0, 0, 1);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.useProgram(c.put);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.uniform1i(c.at.uH, 0);
+        gl.uniform3f(c.at.uNet, nx, ny, 2 / (N * step));
+        gl.uniform1f(c.at.uBase, this.base);
+        gl.bindVertexArray(c.quad);
+        for (const s of there)
+            this.lay(c, s);
+        gl.bindVertexArray(null);
+        net.x = nx;
+        net.y = ny;
+        net.name = name;
+        net.heights = c.heights[k];
+        return true;
+    }
+    pass(c) {
+        const j = this.job, { gl } = c, [k, n0] = j.passes[j.step], n = n0 - WAYS, { step } = NETS[k];
+        if (n < 0) {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, c.ff[k]);
+            gl.viewport(0, 0, N, N);
+            gl.disable(gl.DEPTH_TEST);
+            gl.disable(gl.CULL_FACE);
+            gl.colorMask(true, true, true, true);
+            if (n0 === 0) {
+                gl.clearColor(0, 0, 0, 0);
+                gl.clear(gl.COLOR_BUFFER_BIT);
+            }
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE);
+            gl.useProgram(c.sky);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, c.heights[k]);
+            const a = ((n0 + 0.5) / WAYS) * 2 * Math.PI;
+            gl.uniform3f(c.at.uWay, Math.cos(a), Math.sin(a), step);
+            gl.bindVertexArray(c.none);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            gl.bindVertexArray(null);
+            gl.disable(gl.BLEND);
+            gl.bindTexture(gl.TEXTURE_2D, null);
+            j.step += 1;
+            this.told.passes += 1;
+            return;
+        }
+        const flat = Math.max(1e-6, Math.hypot(j.sun[0], j.sun[1])), tan = j.sun[2] / flat, ux = j.sun[0] / flat, uy = j.sun[1] / flat;
+        const last = n === STEPS + 1, q = n === 0 ? FIRST : last ? 2 ** STEPS - 1 + FIRST : 2 ** (n - 1), how = n === 0 ? 0 : last ? 2 : 1;
+        gl.useProgram(c.walk);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE0);
+        if (last) {
+            gl.bindFramebuffer(gl.FRAMEBUFFER, c.of);
+            gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, c.out, 0, j.nets[k].layer * NETS.length + k);
+            gl.activeTexture(gl.TEXTURE2);
+            gl.bindTexture(gl.TEXTURE_2D, c.open[k]);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.uniform1i(c.at.uOpen, 2);
+        }
+        else
+            gl.bindFramebuffer(gl.FRAMEBUFFER, c.wf[n & 1]);
+        gl.viewport(0, 0, N, N);
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.BLEND);
+        gl.disable(gl.CULL_FACE);
+        gl.colorMask(true, true, true, true);
+        gl.bindTexture(gl.TEXTURE_2D, n === 0 ? c.heights[k] : c.work[(n + 1) & 1]);
+        gl.uniform1i(c.at.uFrom, 0);
+        gl.uniform1i(c.at.uMore, 1);
+        gl.uniform4f(c.at.uGo, ux * q, uy * q, q * step, q * step * tan);
+        gl.uniform1i(c.at.uHow, how);
+        if (last) {
+            const more = NETS[k + 1];
+            if (more === undefined)
+                gl.uniform1i(c.at.uHow, 3);
+            else {
+                gl.activeTexture(gl.TEXTURE1);
+                gl.bindTexture(gl.TEXTURE_2D, this.kept(c, k + 1));
+                const r = step / more.step, a = j.nets[k], b = j.nets[k + 1], w = N * more.step;
+                gl.uniform3f(c.at.uOn, 0.5 + (a.x - b.x) / w, 0.5 + (a.y - b.y) / w, r);
+                gl.uniform4f(c.at.uGo, ux * q * r, uy * q * r, q * step, q * step * tan);
+            }
+        }
+        gl.bindVertexArray(c.none);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+        gl.bindVertexArray(null);
+        if (last && k > 0) {
+            gl.bindTexture(gl.TEXTURE_2D, this.kept(c, k));
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, this.kept(c, k));
+            gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 0, 0, N, N);
+        }
+        for (const u of [gl.TEXTURE2, gl.TEXTURE1, gl.TEXTURE0]) {
+            gl.activeTexture(u);
+            gl.bindTexture(gl.TEXTURE_2D, null);
+        }
+        j.step += 1;
+        this.told.passes += 1;
+    }
+    rounds = null;
+    kept(c, k) {
+        const { gl } = c;
+        if (this.rounds === null || this.rounds.gl !== gl)
+            this.rounds = { gl, t: NETS.map(() => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, N, N); for (const q of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+                    gl.texParameteri(gl.TEXTURE_2D, q, gl.LINEAR); for (const q of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+                    gl.texParameteri(gl.TEXTURE_2D, q, gl.CLAMP_TO_EDGE); return t; }) };
+        return this.rounds.t[k];
+    }
+    prepare(gl, x, y, sun, whole = false) {
+        if (gl.isContextLost())
+            return;
+        const c = this.start(gl);
+        this.told.passes = 0;
+        this.told.squares = 0;
+        if (sun[2] < -0.06) {
+            return;
+        }
+        this.since += 1;
+        const moved = [];
+        this.looked += 1;
+        const due = this.now === null || this.looked >= 20 || Math.max(Math.abs(x - this.eye[0]), Math.abs(y - this.eye[1])) > NETS[0].step * 8;
+        if (this.job === null && due) {
+            this.looked = 0;
+            this.eye = [x, y];
+            for (let k = 0; k < NETS.length; k += 1)
+                if (this.settle(c, k, x, y))
+                    moved.push(k);
+            if (this.nets.some((n) => n.heights === null))
+                return;
+        }
+        if (this.job === null && (moved.length > 0 || this.now === null || (0, squares_1.dot)(sun, this.sun) < 0.9999998)) {
+            const some = this.fell && this.now !== null && moved.length === 1 && moved[0] === 0, passes = [];
+            for (let k = NETS.length - 1; k >= 0; k -= 1) {
+                if (some && k > 0)
+                    continue;
+                for (let n = moved.includes(k) || this.now === null ? 0 : WAYS; n < WAYS + STEPS + 2; n += 1)
+                    passes.push([k, n]);
+            }
+            this.job = { sun: some ? this.sun : [...sun], nets: this.nets.map(({ x: a, y: b }, k) => (some && k > 0 ? this.now[k] : { x: a, y: b, layer: [0, 1, 2].find((l) => l !== this.now?.[k].layer && l !== this.was?.[k].layer) ?? 0 })), passes, step: 0 };
+        }
+        if (this.job !== null) {
+            const all = this.job.passes.length, once = (whole && this.now === null) || this.fell;
+            const fast = (0, squares_1.dot)(sun, this.sun) < 0.99997 ? 3 : 1;
+            let left = once ? all : this.most * fast;
+            while (left > 0 && this.job.step < all) {
+                this.pass(c);
+                left -= 1;
+            }
+            if (this.job.step >= all) {
+                this.was = this.now;
+                this.now = this.job.nets;
+                this.sun = this.job.sun;
+                this.glide = this.was === null || once ? 1 : 0;
+                this.fell = false;
+                this.took = Math.max(1, Math.min(30, this.since));
+                this.since = 0;
+                this.job = null;
+                this.told.whole += 1;
+            }
+        }
+        if (this.glide < 1)
+            this.glide = Math.min(1, this.glide + 1 / this.took);
+    }
+    out = new Float32Array(NETS.length * 8);
+    tell() {
+        if (this.card === null || this.now === null)
+            return null;
+        const was = this.glide < 1 && this.was !== null ? this.was : this.now;
+        [was, this.now].forEach((t, a) => t.forEach((n, k) => { const o = (a * NETS.length + k) * 4; this.out[o] = n.x; this.out[o + 1] = n.y; this.out[o + 2] = n.layer * NETS.length + k; }));
+        return { texture: this.card.out, nets: this.out, glide: this.glide };
+    }
+}
+exports.Far = Far;
+const M = NETS.length, num = (v) => (Number.isInteger(v) ? `${v}.0` : `${v}`);
+exports.FAR_WORDS = `uniform highp sampler2DArray uFar; uniform vec4 uFarNets[${M * 2}]; uniform vec4 uFarHow; uniform vec3 uFarSun; const float FAR_STEP[${M}] = float[${M}](${NETS.map((n) => num(n.step)).join(', ')}); float farOpen = 1.0;
+vec3 farEdge(int a, vec2 at) { vec4 n = uFarNets[a]; return texture(uFar, vec3((at - n.xy) / (FAR_STEP[a % ${M}] * ${N}.0) + 0.5, n.z)).rgb; }
+/* (Asked a sample or so along the sun's own way: else a steep wall would lie in the shade of its own sample. What is nearer than that the skins and the near square tell.) */
+vec2 farLit1(vec3 w, int k) { w += uFarSun * FAR_STEP[k] * (k == 0 ? 0.5 : 1.25); vec3 e = farEdge(${M} + k, w.xy); if (uFarHow.z < 1.0) e = mix(farEdge(k, w.xy), e, uFarHow.z); float s = FAR_STEP[k], soft = e.y * uFarHow.w + 0.03 * s; return vec2(smoothstep(-soft, soft, w.z - e.x + 0.08 * s), e.z); }
+/* (What of the sky the land leaves the place is told along with it: farOpen.) */
+float farLit(vec3 w) { if (uFarHow.w <= 0.0) return 1.0;
+  for (int k = 0; k < ${M}; k += 1) { vec2 a = abs(w.xy - uFarNets[${M} + k].xy); float x = max(a.x, a.y) / (FAR_STEP[k] * 120.0); if (x >= 1.0) continue; vec2 l = farLit1(w, k); if (x > 0.85) l = mix(l, k + 1 < ${M} ? farLit1(w, k + 1) : vec2(1), (x - 0.85) / 0.15); farOpen = l.y; return l.x; } return 1.0; }
+`;
+
+},
+function (module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.ROOF_WORDS = exports.Roof = void 0;
+const N = 1024, STEP = 0.625, HALF = (N * STEP) / 2, SPREAD = 2;
+const BLADE = [0, 0, 0, 0, 0, 0.18, 0.154, 0.338, 0.2, 0.156, 0, 0, 0.14];
+const LEAFY = 16 * 3 * 0.0033;
+class Roof {
+    call;
+    parts;
+    base;
+    sheet = null;
+    card = null;
+    dirty = null;
+    constructor(call, parts, base) {
+        this.call = call;
+        this.parts = parts;
+        this.base = base;
+    }
+    lost() { this.card = null; }
+    get texture() { return this.card?.t ?? null; }
+    change(x, y, r) { const at = (v) => Math.min(N, Math.max(0, Math.floor((v + HALF) / STEP))), more = r + 8, d = this.dirty, n = [at(x - more), at(y - more), at(x + more) + 1, at(y + more) + 1]; this.dirty = d === null ? [n[0], n[1], Math.min(N, n[2]), Math.min(N, n[3])] : [Math.min(d[0], n[0]), Math.min(d[1], n[1]), Math.min(N, Math.max(d[2], n[2])), Math.min(N, Math.max(d[3], n[3]))]; }
+    tell(x0, y0, x1, y1) {
+        const { cut } = this.call, { box, rows, from, part } = cut, more = SPREAD * 2 + 1, ax = x0 - more, ay = y0 - more, w = x1 - x0 + 2 * more, h = y1 - y0 + 2 * more;
+        let A = new Float32Array(w * h * 4), B = new Float32Array(w * h * 4);
+        const lx = ax * STEP - HALF, ly = ay * STEP - HALF, hx = lx + w * STEP, hy = ly + h * STEP, per = 1 / (STEP * STEP);
+        for (let t = 0; t < cut.tiles; t += 1) {
+            const p = this.parts[part[t]], leaf = p.what === 'leaf' && p.thin === 1;
+            if (!leaf && p.what !== 'tuft')
+                continue;
+            const o = t * 6;
+            if (box[o] > hx || box[o + 3] < lx || box[o + 1] > hy || box[o + 4] < ly)
+                continue;
+            const away = Math.hypot(Math.max(p.x, 0, -p.x - p.size), Math.max(p.y, 0, -p.y - p.size)), least = Math.max(0, Math.ceil(Math.log2(Math.max(1, (away - 6) / 30))));
+            for (let i = from[t]; i < from[t + 1]; i += 1) {
+                const r = i * 8, z = rows[r + 2];
+                if (z < -1e8)
+                    continue;
+                const c = Math.floor((rows[r] - lx) / STEP), q = Math.floor((rows[r + 1] - ly) / STEP);
+                if (c < 0 || q < 0 || c >= w || q >= h)
+                    continue;
+                const k = (q * w + c) * 4;
+                if (leaf) {
+                    const s = LEAFY * per, e = z - this.base;
+                    A[k] += s;
+                    A[k + 1] += s * e;
+                    A[k + 2] += s * e * e;
+                }
+                else
+                    A[k + 3] += rows[r + 5] * (BLADE[rows[r + 3]] ?? 0) * per * 4 ** least;
+            }
+        }
+        for (let turn = 0; turn < 2; turn += 1)
+            for (const [dx, dy] of [[4, 0], [0, w * 4]]) {
+                const s = 1 / (2 * SPREAD + 1), d = dx + dy, m = dx > 0 ? w : h, lines = dx > 0 ? h : w, next = dx > 0 ? w * 4 : 4;
+                for (let l = 0; l < lines; l += 1)
+                    for (let v = 0; v < 4; v += 1) {
+                        const b = l * next + v;
+                        let sum = 0;
+                        for (let k = 0; k < SPREAD; k += 1)
+                            sum += A[b + k * d];
+                        for (let k = 0; k < m; k += 1) {
+                            if (k + SPREAD < m)
+                                sum += A[b + (k + SPREAD) * d];
+                            if (k > SPREAD)
+                                sum -= A[b + (k - SPREAD - 1) * d];
+                            B[b + k * d] = sum * s;
+                        }
+                    }
+                const was = A;
+                A = B;
+                B = was;
+            }
+        const n = (x1 - x0) * (y1 - y0), out = new Float32Array(n * 4);
+        for (let y = y0, k = 0; y < y1; y += 1)
+            for (let x = x0; x < x1; x += 1, k += 4) {
+                const o = ((y - ay) * w + x - ax) * 4, s = Math.max(0, A[o]);
+                if (s > 1e-3) {
+                    const e = A[o + 1] / s, d = Math.sqrt(Math.max(0.04, A[o + 2] / s - e * e));
+                    out[k] = s;
+                    out[k + 1] = s * e;
+                    out[k + 2] = s * d;
+                }
+                out[k + 3] = Math.max(0, A[o + 3]);
+            }
+        return out;
+    }
+    early() { this.sheet ??= this.tell(0, 0, N, N); }
+    prepare(gl) {
+        if (this.card !== null && this.card.gl === gl && this.dirty === null)
+            return;
+        gl.activeTexture(gl.TEXTURE13);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+        const sheet = this.sheet;
+        if (this.dirty !== null && sheet !== null) {
+            const [x0, y0, x1, y1] = this.dirty, w = x1 - x0, some = w > 0 && y1 > y0 ? this.tell(x0, y0, x1, y1) : null;
+            if (some !== null) {
+                for (let y = y0; y < y1; y += 1)
+                    sheet.set(some.subarray((y - y0) * w * 4, (y - y0 + 1) * w * 4), (y * N + x0) * 4);
+                if (this.card !== null && this.card.gl === gl) {
+                    gl.bindTexture(gl.TEXTURE_2D, this.card.t);
+                    gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, w, y1 - y0, gl.RGBA, gl.FLOAT, some);
+                }
+            }
+        }
+        this.dirty = null;
+        this.early();
+        if (this.card === null || this.card.gl !== gl) {
+            const t = gl.createTexture();
+            gl.bindTexture(gl.TEXTURE_2D, t);
+            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA16F, N, N);
+            gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.FLOAT, this.sheet);
+            for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER])
+                gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+            for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+                gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+            this.card = { gl, t };
+        }
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE0);
+    }
+}
+exports.Roof = Roof;
+exports.ROOF_WORDS = `uniform highp sampler2D uRoof;
+vec2 roofOver(vec3 w) { vec2 u = w.xy / ${(N * STEP).toFixed(1)} + 0.5, e = abs(u - 0.5); if (max(e.x, e.y) > 0.498) return vec2(1.0, 0.0); vec4 a = texture(uRoof, u); if (a.x < 0.002) return vec2(1.0, a.w); float mid = a.y / a.x, deep = 1.7 * a.z / a.x, over = clamp((mid + deep - w.z) / (2.0 * deep), 0.0, 1.0); return vec2(exp(-0.55 * a.x * over), a.w); }
+`;
+
+},
+function (module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
 exports.SKIRT = exports.Round = exports.grainFrom = exports.KNOBS = exports.BUDGET = void 0;
 exports.tallAt = tallAt;
 exports.eyeAt = eyeAt;
 const words_1 = require(3);
+const shade_1 = require(10);
 const squares_1 = require(0);
 exports.BUDGET = { faces: 300_000, skinLooks: 33_000 };
 exports.KNOBS = { stepCells: 7, deepest: 11, faces: exports.BUDGET.faces, skins: 2, ease: 0.9, most: 8, looks: 4 };
@@ -951,7 +1440,6 @@ class Round {
         this.look = look;
     }
     lost() {
-        this.empty = null;
         this.card = null;
         this.near?.lost();
         this.skins.clear();
@@ -1340,9 +1828,11 @@ class Round {
         gl.bindFramebuffer(gl.FRAMEBUFFER, into);
         gl.viewport(0, 0, eye.w, eye.h);
     }
-    empty = null;
-    noShade(gl) { if (this.empty !== null && this.empty.gl === gl)
-        return this.empty.t; const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, 1, 1); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); this.empty = { gl, t }; return t; }
+    shadeFor(gl, at) { const n = this.near, s = n?.shade ?? null; if (n === null || s === null || !n.told.near) {
+        (0, shade_1.places)(gl, at);
+        gl.uniform4f(at.uShadeOn, 0, 0, 0, 0);
+        return;
+    } s.tell(gl, at, true, n.back(this.look)); }
     was = '';
     ownFor(gl, w, h) {
         const c = this.card;
@@ -1374,7 +1864,12 @@ class Round {
             return;
         const own = this.ownFor(gl, eye.w, eye.h), now = `${eye.at}|${eye.ahead}|${eye.right}|${eye.tall}`, still = this.was === now;
         this.was = now;
-        this.near?.prepare(gl, eye, this.look);
+        if (this.near !== null) {
+            this.near.land = this.source;
+            this.near.cast = (way) => this.cast(gl, eye, way);
+            this.risen();
+            this.near.prepare(gl, eye, this.look);
+        }
         gl.bindFramebuffer(gl.FRAMEBUFFER, own.m);
         gl.viewport(0, 0, eye.w, eye.h);
         gl.depthMask(true);
@@ -1417,7 +1912,15 @@ class Round {
         gl.disable(gl.BLEND);
         gl.bindVertexArray(null);
     }
-    land(gl, eye, count = false) {
+    moving = false;
+    risen() { let some = this.told.corners > 0; for (const { node: n, far } of this.drawn)
+        if (n.risen < 1 && far < 60) {
+            some = true;
+            break;
+        } if (this.moving && !some)
+        this.near?.shade?.landed(); this.moving = some; }
+    cast(gl, eye, way) { const { faces, nodes, levels, finest, step, faint } = this.told; this.land(gl, eye, false, way); const n = this.told.faces; Object.assign(this.told, { faces, nodes, levels, finest, step, faint }); return n; }
+    land(gl, eye, count = false, way = null) {
         const c = this.card;
         if (c === null || c.gl !== gl || gl.isContextLost())
             return;
@@ -1433,7 +1936,7 @@ class Round {
             for (let w = 0; w < this.shown.length; w += 1) {
                 const pick = this.shown[w];
                 const n = pick.node;
-                if (meshes[w] !== m)
+                if (meshes[w] !== m || (way !== null && pick.far > way.wide * 1.5))
                     continue;
                 const s = this.skins.get(n.square), a = n.l === 0 ? s : this.skins.get((0, squares_1.nameOf)(n.l - 1, n.f, n.si >> 2, n.sj >> 2));
                 if (s === undefined || a === undefined || n.slot < 0 || q >= SLOTS)
@@ -1442,7 +1945,7 @@ class Round {
                 rows[o] = n.mid[0] * r - eye.at[0];
                 rows[o + 1] = n.mid[1] * r - eye.at[1];
                 rows[o + 2] = n.mid[2] * r - eye.at[2];
-                rows[o + 3] = n.slot;
+                rows[o + 3] = n.slot + Math.min(0.96, Math.max(0, (0.99995 - (0, squares_1.dot)(s.sun, look.sun)) * 1200));
                 rows[o + 4] = n.mid[0];
                 rows[o + 5] = n.mid[1];
                 rows[o + 6] = n.mid[2];
@@ -1469,7 +1972,7 @@ class Round {
         told.faces = faces;
         if (q === 0)
             return;
-        const { p, at } = count ? c.P.count : c.P.land, A = 2 / Math.log2(FAR / NEAR), E = eye.at, high = Math.sqrt((0, squares_1.dot)(E, E)) - squares_1.RADIUS;
+        const { p, at } = way !== null ? c.P.cast : count ? c.P.count : c.P.land, A = 2 / Math.log2(FAR / NEAR), E = eye.at, high = Math.sqrt((0, squares_1.dot)(E, E)) - squares_1.RADIUS;
         gl.useProgram(p);
         gl.bindVertexArray(c.mesh);
         gl.bindBuffer(gl.ARRAY_BUFFER, c.each);
@@ -1484,18 +1987,10 @@ class Round {
         gl.uniform3f(at.uWater, look.ink[39], look.ink[40], look.ink[41]);
         gl.uniform3f(at.uShallow, look.ink[42], look.ink[43], look.ink[44]);
         gl.uniform3f(at.uSea, look.ink[45], look.ink[46], look.ink[47]);
-        const sun = this.near?.forLand() ?? null;
-        gl.uniform1i(at.uShade, 4);
-        gl.activeTexture(gl.TEXTURE4);
-        gl.bindTexture(gl.TEXTURE_2D, sun === null ? this.noShade(gl) : sun.texture);
-        if (sun === null)
-            gl.uniform4f(at.uS, 0, 0, 0, 0);
-        else {
-            gl.uniform4f(at.uS, ...sun.at);
-            gl.uniform3fv(at.uSU, sun.su);
-            gl.uniform3fv(at.uSV, sun.sv);
-            gl.uniform3fv(at.uTo, sun.to);
-        }
+        if (way === null)
+            this.shadeFor(gl, at);
+        else
+            this.near?.square(gl, at, way);
         gl.activeTexture(gl.TEXTURE14);
         gl.bindTexture(gl.TEXTURE_2D, c.chances);
         gl.uniform1i(at.uChances, 14);
@@ -1542,6 +2037,7 @@ class Round {
             }
         gl.disable(gl.BLEND);
         gl.bindVertexArray(null);
+        this.near?.shade?.clear(gl);
     }
 }
 exports.Round = Round;
@@ -1570,173 +2066,307 @@ function eyeAt(place, ground, up, yaw, pitch, wide, w, h, back = 0) {
 function (module, exports, require) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.LEAF = exports.BLADES = exports.BALL = exports.NEAR_PROGRAMS = void 0;
-const one_air_1 = require(4);
-const call_up_1 = require(8);
-const HEAD = `#version 300 es
-precision highp float; precision highp int; precision highp sampler2DShadow;
-uint hash(int a, int b, int c) { uint h = (uint(a) ^ 0x9e3779b9u) * 0x85ebca6bu; h = (h ^ (h >> 13) ^ uint(b)) * 0xc2b2ae35u; h = (h ^ (h >> 16) ^ (uint(c) * 0x27d4eb2fu)) * 0x165667b1u; return h ^ (h >> 15); }
-float rnd(int a, int b, int c) { return float(hash(a, b, c)) / 4294967296.0; }
-float smooth1(float t) { t = clamp(t, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
-float noise(vec2 p, int s) { ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); f = f * f * (3.0 - 2.0 * f); return (mix(mix(rnd(i.x, i.y, s), rnd(i.x + 1, i.y, s), f.x), mix(rnd(i.x, i.y + 1, s), rnd(i.x + 1, i.y + 1, s), f.x), f.y) - 0.5) * 1.6; }
-uniform vec3 uTile, uRight, uDown, uAhead, uSun, uSU, uSV; uniform vec4 uLens, uS; uniform vec2 uPx; uniform float uLight, uTell;
-/* uTile: the frame's own nought from the eye. uLens: as the land's. uS: where the sun's square has its middle, from the eye, and one over half its width. uPx: cells to a radian, and half the cells along the sun's square. */
-`;
-const ROWS = `uniform highp sampler2D uRows; vec4 rowOf(int n, int k) { int t = n * 2 + k; return texelFetch(uRows, ivec2(t % ${call_up_1.ACROSS}, t / ${call_up_1.ACROSS}), 0); }
-`;
-const MINE = `${ROWS}layout(location = 1) in uint iThing; vec4 row(int k) { return rowOf(int(iThing & 0xffffffu), k); }
-`;
-const SEEN = `/* (The ball bends away: a thing d metres off lies d d / 2 R lower.) */
-vec3 from(vec3 a) { vec3 r = uTile + a; r.z -= dot(r.xy, r.xy) / 12742000.0; return r; }
-vec4 place(vec3 r) {
-  if (uLight > 0.5) return vec4((dot(r, uSU) - uS.x) * uS.w, (dot(r, uSV) - uS.y) * uS.w, -(dot(r, uSun) - uS.z) / 160.0, 1);
-  float w = dot(r, uAhead); return vec4(dot(r, uRight) * uLens.x, -dot(r, uDown) * uLens.y, (log2(max(w, 1e-6)) * uLens.z + uLens.w) * w, w);
+exports.Shade = exports.DISC = exports.FEW = exports.MIDDLE_REACH = exports.NEAR_REACH = void 0;
+exports.places = places;
+const call_up_1 = require(11);
+const far_1 = require(7);
+const roof_1 = require(8);
+const squares_1 = require(0);
+exports.NEAR_REACH = 18, exports.MIDDLE_REACH = 420;
+exports.FEW = 0.05;
+const SIZE = [2048, 2048], DEEP = [170, 900];
+exports.DISC = 0.00465;
+const wayOf = (to) => { const h = Math.hypot(to[0], to[1]) || 1e-6; return { to: [...to], su: [-to[1] / h, to[0] / h, 0], sv: [(-to[0] * to[2]) / h, (-to[1] * to[2]) / h, h] }; };
+class Reach {
+    size;
+    now = null;
+    was = null;
+    glide = 1;
+    took = 1;
+    since = 0;
+    job = null;
+    list = null;
+    constructor(size) {
+        this.size = size;
+    }
+    lost() { this.now = this.was = null; this.job = null; this.glide = 1; this.list = null; }
+    begin(way, call, land = false) { this.job = { way, layer: [0, 1, 2].find((l) => l !== this.now?.layer && l !== this.was?.layer) ?? 0, left: call.many.slice(), at: call.start.slice(), begun: false, land }; }
+    done(once) { const j = this.job; if (j === null)
+        return; this.was = this.now; this.now = { way: j.way, layer: j.layer }; this.glide = once || this.was === null ? 1 : 0; this.took = Math.max(2, Math.min(40, this.since)); this.since = 0; this.job = null; }
+    tick() { this.since += 1; if (this.glide < 1)
+        this.glide = Math.min(1, this.glide + 1 / this.took); }
 }
-`, EYE = `${MINE}${SEEN}`;
-const LIGHT = `${one_air_1.VEIL_FOR_CARD} uniform float uHigh; vec3 veil; float down; void airTo(vec3 r) { float d = length(r); down = r.z / max(d, 0.01); veil = oneVeil(uHigh * 0.001, max(0.0, (uHigh + r.z) * 0.001), d * 0.001); }
-uniform vec3 uSunInk, uSkyInk, uThere, uRound, uInk[15]; uniform sampler2DShadow uShade; layout(location = 0) out vec4 oC;
-float nearLit(vec3 r) { if (uS.w <= 0.0) return 1.0; vec3 p = vec3((dot(r, uSU) - uS.x) * uS.w, (dot(r, uSV) - uS.y) * uS.w, -(dot(r, uSun) - uS.z) / 160.0); float in_ = smoothstep(1.0, 0.9, max(abs(p.x), abs(p.y))); return in_ <= 0.0 ? 1.0 : mix(1.0, texture(uShade, p * 0.5 + 0.5 - vec3(0, 0, 0.0006)), in_); }
-float told(float size, float px) { return smooth1((size / max(px, 1e-5) - 1.6) / 2.0); }
-/* One light for all that stands here, the land's own: so much sky by how level a face is, so much sun by how it faces it. */
-vec3 inked(vec3 ink, float sun, float up) { float day = smoothstep(-0.03, 0.06, uSun.z); vec3 c = ink * ((0.55 + 0.45 * up) * uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, uSun.z)) + min(1.25, sun * 1.22) * day * uSunInk); float across = 1.0 - down * down; return mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, uSun.z)), veil); }
-`;
-const PLAIN = `void main() { }`;
-const STONE = `uniform vec2 uSpan; uniform float uSoft; /* (over how much a stone grows in: always the same half a cell of its size) */
-struct Stone { vec3 r; float over, size, own, cells, round; int h; vec2 n; };
-Stone stoneOf() { Stone s; vec4 aS = row(0), aH = row(1); s.r = from(aS.xyz); s.round = aS.w < 0.0 ? 1.0 : 0.0; s.size = abs(aS.w); s.h = int(aH.x); s.n = aH.yz; s.over = aH.w; s.own = float((s.h >> 16) & 255) / 255.0; s.cells = s.size * uPx.x / max(0.3, length(s.r)); return s; }
-float come(Stone s) { return smooth1((s.cells * uTell - 0.62 - 0.42 * fract(s.own * 7.31)) / (0.55 * uSoft)); }
-`;
-const stoneV = `${HEAD}${EYE}${STONE}
-layout(location = 0) in vec3 aV; flat out float vRound, vOwn; out vec3 vR; out vec3 vNo; out vec3 vL; flat out float vBase; flat out int vH; out float vOver;
-/* What became of a stone: broken out of its bed and lying sharp, or rolled round by the river. keen: how much of its breaking is left. */
-float shape(int h, vec3 v, float keen) {
-  float q = pow(0.80, keen), t = (rnd(h, 1, 21) - 0.5) * 0.5; vec3 bed = normalize(vec3(t, (rnd(h, 2, 21) - 0.5) * 0.4, 1.0)); q += pow(max(0.0, dot(v, bed)) / (0.60 + 0.25 * rnd(h, 3, 21)), keen) + pow(max(0.0, -dot(v, bed)) / 0.72, keen); int sides = 4 + (h & 1);
-  for (int n = 0; n < sides; n += 1) { float a = (float(n) + 0.8 * rnd(h, n, 22)) / float(sides) * 6.2831853; q += pow(max(0.0, dot(v, normalize(vec3(cos(a), sin(a), (rnd(h, n, 23) - 0.45) * 0.7)))) / (0.62 + 0.36 * rnd(h, n, 24)), keen); }
-  for (int n = 0; n < 4; n += 1) { vec3 c = normalize(vec3(rnd(h, n, 25), rnd(h, n, 26), rnd(h, n, 27)) * 2.0 - 1.0); q += pow(max(0.0, dot(v, c)) / (0.84 + 0.12 * rnd(h, n, 28)), keen * 1.4); }
-  return pow(q, -1.0 / keen) * (1.0 + (keen > 5.0 ? 0.055 : 0.03) * noise(v.xy * 2.6 + v.z * 1.7 + float(h & 63), 29));
+class Shade {
+    things;
+    parts;
+    call;
+    near = new Reach(SIZE[0]);
+    middle = new Reach(SIZE[1]);
+    far;
+    roof;
+    most = 120_000;
+    told = { faces: 0, passes: 0, near: false, middle: false };
+    disc = exports.DISC;
+    on = true;
+    card = null;
+    eye = [0, 0, 0];
+    sun = [0, 0, 1];
+    changed = false;
+    strength = 0;
+    base;
+    ids = new Uint32Array(1 << 15);
+    F;
+    constructor(things, parts, call, get, ask) {
+        this.things = things;
+        this.parts = parts;
+        this.call = call;
+        const q = things.at, l = Math.hypot(q[0], q[2]), e = [q[2] / l, 0, -q[0] / l];
+        this.F = [e, [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]], q];
+        this.base = Math.round(things.water?.level ?? parts[0]?.lo ?? 0);
+        this.far = new far_1.Far(q, this.base, get, ask);
+        this.roof = new roof_1.Roof(call, parts, this.base);
+    }
+    lost() { this.card = null; this.near.lost(); this.middle.lost(); this.far.lost(); this.roof.lost(); }
+    early() { this.roof.early(); }
+    landed() { this.stale = true; }
+    stale = false;
+    where = null;
+    change(x, y, r) { const g = this.where, m = r + 7; this.where = g === null ? [x - m, y - m, x + m, y + m] : [Math.min(g[0], x - m), Math.min(g[1], y - m), Math.max(g[2], x + m), Math.max(g[3], y + m)]; this.changed = true; this.roof.change(x, y, r); this.far.dug(); }
+    start(gl) {
+        if (this.card !== null && this.card.gl === gl)
+            return this.card;
+        if (this.card !== null)
+            this.lost();
+        gl.activeTexture(gl.TEXTURE8);
+        const shade = SIZE.map((s) => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.DEPTH_COMPONENT16, s, s, 3); return t; }), sampler = (compare) => { const s = gl.createSampler(), f = compare ? gl.LINEAR : gl.NEAREST; for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, f], [gl.TEXTURE_MAG_FILTER, f], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, compare ? gl.COMPARE_REF_TO_TEXTURE : gl.NONE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]])
+            gl.samplerParameteri(s, k, v); return s; };
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+        for (const r of [this.near, this.middle])
+            r.list = gl.createBuffer();
+        return (this.card = { gl, shade, frame: gl.createFramebuffer(), compare: sampler(true), raw: sampler(false) });
+    }
+    round({ su, sv, to, middle: m, wide, deep }) {
+        const { cut } = this.call, { box, reach, from, first } = cut, need = 1 / Math.sqrt(exports.FEW * 1.3), start = this.wide.start, many = this.wide.many;
+        many.fill(0);
+        let n = 0;
+        for (const slot of [2, call_up_1.WOOD + 1, call_up_1.LEAVES + 3]) {
+            start[slot] = n;
+            const what = slot === 2 ? 'stone' : slot < call_up_1.LEAVES ? 'wood' : 'leaf', least = what === 'stone' ? 0.6 : what === 'wood' ? 0.05 / 0.08 : need;
+            for (let k = 0; k < this.parts.length; k += 1) {
+                const p = this.parts[k];
+                if (p.what !== what || (what === 'stone' ? p.most < 0.6 : p.thin !== 1))
+                    continue;
+                for (let t = first[k]; t < first[k + 1]; t += 1) {
+                    const o = t * 6, hx = (box[o + 3] - box[o]) / 2, hy = (box[o + 4] - box[o + 1]) / 2, hz = (box[o + 5] - box[o + 2]) / 2;
+                    if (hx < 0)
+                        continue;
+                    const x = box[o] + hx - m[0], y = box[o + 1] + hy - m[1], z = box[o + 2] + hz - m[2], more = wide + 0.5;
+                    if (Math.abs(x * su[0] + y * su[1]) > more + hx * Math.abs(su[0]) + hy * Math.abs(su[1]) || Math.abs(x * sv[0] + y * sv[1] + z * sv[2]) > more + hx * Math.abs(sv[0]) + hy * Math.abs(sv[1]) + hz * sv[2] || Math.abs(x * to[0] + y * to[1] + z * to[2]) > deep + hx + hy + hz)
+                        continue;
+                    const a = from[t], e = from[t + 1];
+                    if (n + e - a > this.ids.length) {
+                        const w = new Uint32Array(this.ids.length * 2);
+                        w.set(this.ids);
+                        this.ids = w;
+                    }
+                    for (let i = a; i < e && (what === 'stone' ? Math.abs(cut.rows[i * 8 + 3]) > 0.5 : reach[i] > least); i += 1)
+                        if (cut.rows[i * 8 + 2] > call_up_1.GONE / 2)
+                            this.ids[n++] = i;
+                }
+            }
+            many[slot] = n - start[slot];
+        }
+        this.wide.n = n;
+    }
+    wide = { start: new Uint32Array(call_up_1.SLOTS), many: new Uint32Array(call_up_1.SLOTS), n: 0 };
+    slice = { start: new Uint32Array(call_up_1.SLOTS), many: new Uint32Array(call_up_1.SLOTS), buffer: null };
+    go(c, r, which, draw, most, cast = null) {
+        const { gl } = c, j = r.job;
+        gl.activeTexture(gl.TEXTURE8);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, c.frame);
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, c.shade[which], 0, j.layer);
+        gl.viewport(0, 0, r.size, r.size);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+        gl.disable(gl.CULL_FACE);
+        if (!j.begun) {
+            gl.clearDepth(1);
+            gl.clear(gl.DEPTH_BUFFER_BIT);
+            j.begun = true;
+        }
+        let left = most;
+        if (j.land && cast !== null) {
+            j.land = false;
+            const n = cast(j.way);
+            this.told.faces += n;
+            left -= n;
+            if (left <= 0)
+                return false;
+            gl.bindFramebuffer(gl.FRAMEBUFFER, c.frame);
+        }
+        const s = this.slice;
+        s.buffer = r.list;
+        s.many.fill(0);
+        let whole = true;
+        for (let g = 0; g < call_up_1.SLOTS && left > 0; g += 1) {
+            if (j.left[g] === 0)
+                continue;
+            const each = g < 3 ? 320 >> (g * 2) : g < 5 ? 2 : g < call_up_1.WOOD ? 6 : 2, n = Math.min(j.left[g], Math.max(64, Math.floor(left / each)));
+            s.start[g] = j.at[g];
+            s.many[g] = n;
+            j.at[g] += n;
+            j.left[g] -= n;
+            left -= n * each;
+        }
+        this.told.faces += draw(s, j.way, r.size, which === 1);
+        for (let g = 0; g < call_up_1.SLOTS; g += 1)
+            if (j.left[g] > 0)
+                whole = false;
+        return whole;
+    }
+    keep(gl, r, ids, n) { gl.bindBuffer(gl.ARRAY_BUFFER, r.list); gl.bufferData(gl.ARRAY_BUFFER, ids, gl.STREAM_DRAW, 0, Math.max(1, n)); gl.bindBuffer(gl.ARRAY_BUFFER, null); }
+    prepare(gl, eye, E, ahead, floor, sun, list, draw, cast) {
+        const c = this.start(gl), told = this.told;
+        told.faces = 0;
+        told.passes = 0;
+        told.near = told.middle = false;
+        const up = Math.max(1, E[2] - floor);
+        this.sun = sun;
+        this.eye = [(0, squares_1.dot)(eye.at, this.F[0]), (0, squares_1.dot)(eye.at, this.F[1]), (0, squares_1.dot)(eye.at, this.F[2]) - squares_1.RADIUS];
+        this.strength = this.on ? Math.min(1, Math.max(0, (1300 - up) / 700)) : 0;
+        if (!this.on || up > 2600)
+            return;
+        if (sun[2] < -0.02) {
+            this.roof.prepare(gl);
+            return;
+        }
+        this.roof.prepare(gl);
+        const now = this.strength > 0.25;
+        this.far.prepare(gl, this.eye[0], this.eye[1], sun, now);
+        told.passes = this.far.told.passes;
+        for (const r of [this.near, this.middle])
+            r.tick();
+        const low = Math.max(sun[2], 0.03), S = [sun[0], sun[1], low], l = Math.hypot(...S), way = wayOf(S.map((v) => v / l)), step = 2 ** Math.max(0, Math.ceil(Math.log2(up / 7) * 2) / 2), wide = exports.NEAR_REACH * step, flat = Math.hypot(ahead[0], ahead[1]) || 1, on = Math.min(wide * 0.45, wide), feet = [E[0] + (ahead[0] / flat) * on, E[1] + (ahead[1] / flat) * on, floor];
+        const stands = (r, w, at, may) => { const g = r.job?.way ?? r.now?.way; return g !== undefined && g.wide === w && Math.hypot(g.middle[0] - at[0], g.middle[1] - at[1]) < may && Math.abs(g.middle[2] - at[2]) < w && (0, squares_1.dot)(g.to, way.to) > 0.9999998; };
+        if (this.changed)
+            this.mend(c, floor, list, draw, cast);
+        const once = this.near.now === null && now;
+        let left = once ? 1e9 : this.most;
+        const nearWay = () => ({ ...way, middle: snapped(feet, way, (2 * wide) / SIZE[0]), wide, deep: DEEP[0] * Math.max(1, step * 0.7) });
+        if (this.near.job === null && (this.near.now === null || this.stale || !stands(this.near, wide, feet, wide * 0.16))) {
+            const w = nearWay(), n = list(w);
+            this.stale = false;
+            this.near.begin(w, this.call, cast !== null && step < 5);
+            this.keep(gl, this.near, this.call.ids, n);
+        }
+        if (this.near.job !== null) {
+            if (this.go(c, this.near, 0, draw, left, cast))
+                this.near.done(once);
+            told.near = true;
+            left -= told.faces;
+        }
+        const about = [E[0], E[1], floor], reach = exports.MIDDLE_REACH * Math.max(1, Math.min(1.5, up / 90)), all = this.middle.now === null && now;
+        if (this.middle.job === null && (this.middle.now === null || (!told.near && !stands(this.middle, reach, about, reach * 0.12)))) {
+            const w = { ...way, middle: snapped(about, way, (2 * reach) / SIZE[1]), wide: reach, deep: DEEP[1] };
+            this.round(w);
+            this.middle.begin(w, this.wide);
+            this.keep(gl, this.middle, this.ids, this.wide.n);
+        }
+        if (this.middle.job !== null && (all || left > 2000)) {
+            if (this.go(c, this.middle, 1, draw, all ? 1e9 : left))
+                this.middle.done(all);
+            told.middle = true;
+        }
+    }
+    mend(c, floor, list, draw, cast) {
+        const { gl } = c, [x0, y0, x1, y1] = this.where ?? [0, 0, 0, 0], low = floor - 60, tall = floor + 90;
+        this.changed = false;
+        this.where = null;
+        [this.near, this.middle].forEach((r, which) => {
+            r.job = null;
+            const g = r.now;
+            if (g === null)
+                return;
+            r.glide = 1;
+            const { way } = g, M = way.middle, span = (a) => { let lo = 1e9, hi = -1e9; for (let k = 0; k < 8; k += 1) {
+                const v = ((k & 1 ? x1 : x0) - M[0]) * a[0] + ((k & 2 ? y1 : y0) - M[1]) * a[1] + ((k & 4 ? tall : low) - M[2]) * a[2];
+                lo = Math.min(lo, v);
+                hi = Math.max(hi, v);
+            } return [Math.max(-way.wide, lo), Math.min(way.wide, hi)]; };
+            const [u0, u1] = span(way.su), [v0, v1] = span(way.sv);
+            if (u1 <= u0 || v1 <= v0)
+                return;
+            const u = (u0 + u1) / 2, v = (v0 + v1) / 2, part = { ...way, middle: [0, 1, 2].map((k) => M[k] + way.su[k] * u + way.sv[k] * v), wide: Math.max(u1 - u0, v1 - v0) / 2 + 1 }, at = (w) => ((w / way.wide) * 0.5 + 0.5) * r.size;
+            if (which === 0) {
+                const n = list(part);
+                this.keep(gl, r, this.call.ids, n);
+                r.begin(way, this.call, cast !== null && way.wide < exports.NEAR_REACH * 5);
+            }
+            else {
+                this.round(part);
+                r.begin(way, this.wide);
+                this.keep(gl, r, this.ids, this.wide.n);
+            }
+            const j = r.job;
+            if (j === null)
+                return;
+            j.layer = g.layer;
+            gl.enable(gl.SCISSOR_TEST);
+            gl.scissor(Math.floor(at(u0)), Math.floor(at(v0)), Math.ceil(at(u1)) - Math.floor(at(u0)), Math.ceil(at(v1)) - Math.floor(at(v0)));
+            this.go(c, r, which, draw, 1e9, cast);
+            gl.disable(gl.SCISSOR_TEST);
+            r.job = null;
+        });
+    }
+    rows = new Float32Array(48);
+    tell(gl, at, land, back) {
+        const c = this.card, far = this.far.tell(), ready = this.sun[2] < -0.02 || (far !== null && this.near.now !== null && this.middle.now !== null), out = (v) => (land ? [0, 1, 2].map((k) => v[0] * this.F[0][k] + v[1] * this.F[1][k] + v[2] * this.F[2][k]) : v), E = this.eye, day = this.sun[2] >= -0.02 && this.near.now !== null && this.middle.now !== null;
+        gl.uniform4f(at.uShadeOn, c === null || !ready ? 0 : this.strength, day ? 1 : 0, this.disc, 0);
+        places(gl, at);
+        if (c === null)
+            return;
+        [out([1, 0, 0]), out([0, 1, 0]), out([0, 0, 1])].forEach((a, k) => { const n = ['uFx', 'uFy', 'uFz'][k]; if (at[n])
+            gl.uniform4f(at[n], a[0], a[1], a[2], E[k] - (k === 2 ? this.base : 0)); });
+        if (at.uBack)
+            gl.uniform3f(at.uBack, back[0], back[1], back[2]);
+        const V = this.rows, layers = [0, 0, 0, 0], sizes = [1, 1, 1, 1], deeps = [1, 1, 1, 1];
+        [this.near.was, this.near.now, this.middle.was, this.middle.now].forEach((g0, k) => { const r = k < 2 ? this.near : this.middle, g = g0 ?? r.now; if (g === null)
+            return; const { way, layer } = g, d = [way.middle[0] - E[0], way.middle[1] - E[1], way.middle[2] - (E[2] + (E[0] * E[0] + E[1] * E[1]) / (2 * squares_1.RADIUS))]; layers[k] = layer; sizes[k] = way.wide; deeps[k] = way.deep; [way.su, way.sv, way.to].forEach((a, m) => { const s = m < 2 ? 0.5 / way.wide : -0.5 / way.deep, o = out(a); for (let q = 0; q < 3; q += 1)
+            V[k * 12 + m * 4 + q] = o[q] * s; V[k * 12 + m * 4 + 3] = 0.5 - (a[0] * d[0] + a[1] * d[1] + a[2] * d[2]) * s; }); });
+        gl.uniform4fv(at.uSq, V);
+        gl.uniform4f(at.uSqLayer, layers[0], layers[1], layers[2], layers[3]);
+        gl.uniform4f(at.uSqWide, sizes[0], sizes[1], sizes[2], sizes[3]);
+        gl.uniform4f(at.uSqDeep, deeps[0], deeps[1], deeps[2], deeps[3]);
+        gl.uniform2f(at.uSqGlide, this.near.glide, this.middle.glide);
+        const tan = this.sun[2] / Math.max(1e-3, Math.hypot(this.sun[0], this.sun[1]));
+        if (far !== null) {
+            gl.uniform4fv(at.uFarNets, far.nets);
+            gl.uniform4f(at.uFarHow, 0, 0, far.glide, this.disc * (1 + tan * tan));
+            const l = Math.max(1e-3, Math.hypot(this.sun[0], this.sun[1]));
+            gl.uniform3f(at.uFarSun, this.sun[0] / l, this.sun[1] / l, tan);
+        }
+        else
+            gl.uniform4f(at.uFarHow, 0, 0, 1, 0);
+        [c.shade[0], c.shade[1], c.shade[0], c.shade[1]].forEach((t, k) => { gl.activeTexture(gl.TEXTURE8 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.bindSampler(8 + k, k < 2 ? c.compare : c.raw); });
+        gl.activeTexture(gl.TEXTURE12);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, far?.texture ?? null);
+        gl.activeTexture(gl.TEXTURE13);
+        gl.bindTexture(gl.TEXTURE_2D, this.roof.texture);
+        gl.activeTexture(gl.TEXTURE0);
+    }
+    clear(gl) { for (let k = 0; k < 6; k += 1) {
+        gl.activeTexture(gl.TEXTURE8 + k);
+        gl.bindTexture(k < 5 ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D, null);
+        gl.bindSampler(8 + k, null);
+    } gl.activeTexture(gl.TEXTURE0); }
 }
-void main() {
-  Stone s = stoneOf(); float g = come(s); if (uLight < 0.5 && (s.cells < uSpan.x || s.cells >= uSpan.y)) g = 0.0; if (g <= 0.0) { gl_Position = vec4(0, 0, -9, 1); return; }
-  int h = s.h; float nz = sqrt(max(0.0, 1.0 - dot(s.n, s.n))), flat_ = 0.5 + 0.35 * float((h >> 8) & 255) / 255.0, wide = 0.72 + 0.28 * s.own, spin = float(h & 255) / 255.0, cu = 1.0 - 2.0 * spin, su = 2.0 * sqrt(max(0.0, spin * (1.0 - spin))), R = s.size * 0.5 * g, keen = s.round > 0.5 ? 2.6 + 1.6 * fract(s.own * 5.3) : 9.0 + 16.0 * fract(s.own * 9.7);
-  vec3 v = aV * shape(h, aV, keen) * 1.12, l = v * R * vec3(1.0, wide, flat_ + (s.round > 0.5 ? 0.0 : 0.12)); vec2 X = vec2(l.x * cu - l.y * su, l.x * su + l.y * cu);
-  vec3 r = s.r + vec3(X + l.z * s.n, l.z * nz + R * flat_ * 0.45 - dot(X, s.n) / max(0.5, nz));
-  vNo = vec3(aV.x * cu - aV.y * su, aV.x * su + aV.y * cu, aV.z / flat_); vL = l; vR = r; vRound = s.round; vH = h; vOwn = fract(s.own * 3.77 + spin); vBase = s.r.z; vOver = s.over + r.z - s.r.z; gl_Position = place(r);
-}`;
-const STONEINK = `
-float wetOf(float over, float o, float up) { return over > 1.9 ? 0.0 : smooth1((0.05 + 0.10 * o - over - 0.05 * up) / 0.05); }
-vec3 raised(vec3 n, vec3 r, float up) { vec3 a = dFdx(r), b = dFdy(r), x = cross(b, n), y = cross(n, a); float d = dot(a, x); vec3 g = sign(d) * (dFdx(up) * x + dFdy(up) * y); return normalize(abs(d) * n - g); }
-vec3 stoneInk(vec3 n, float o, float round, vec3 r, float wetTo, float hollow, float moss) {
-  vec3 ink = uInk[round > 0.5 ? 1 : 2] * (0.74 + 0.5 * o); if (o > 0.8) ink.r *= 1.08; if (o < 0.25) ink.b *= 1.08; ink *= 1.0 - 0.5 * hollow; ink = mix(ink, uInk[11] * 0.8, moss); ink *= 1.0 - 0.45 * wetTo;
-  float nl = max(0.0, dot(n, uSun)); return inked(ink, nl > 0.0 ? nl * nearLit(r + n * 0.012) : 0.0, clamp(0.5 + n.z * 0.5, 0.0, 1.0));
-}
-`;
-const stoneF = `${HEAD}${LIGHT}${STONEINK}
-flat in float vRound, vOwn; flat in int vH; in vec3 vR; in vec3 vNo; in vec3 vL; flat in float vBase; in float vOver;
-void main() { airTo(vR); vec3 f = normalize(cross(dFdx(vR), dFdy(vR))); if (dot(f, vR) > 0.0) f = -f; vec3 n = vRound > 0.5 ? normalize(vNo * 0.75 + f * 0.25) : f; float d = length(vR), px = d / uPx.x, hollow = 0.0;
-  /* A broken one shows its beds as fine lines, a crack or two, and the rough of the break; a rolled one is smooth. */
-  float off = float(vH & 255); vec2 a = abs(f.z) > 0.7 ? vL.xy : vec2(vL.x + vL.y, vL.z); float up = 0.0, k = told(0.05, px);
-  if (k > 0.0) up += k * (vRound > 0.5 ? 0.0012 : 0.005) * noise(a / 0.05 + off, 41); k = told(0.17, px); if (k > 0.0) up += k * (vRound > 0.5 ? 0.002 : 0.014) * noise(a / 0.17 + off, 42);
-  if (vRound < 0.5) { k = told(0.035, px); if (k > 0.0) { float t = (vL.z + 0.18 * vL.x) / 0.085 + 0.5 * noise(a / 0.4 + off, 43), i = floor(t), e = t - i, some = step(0.45, rnd(int(i), vH, 44)); hollow += k * some * (1.0 - smooth1(abs(e - 0.5) / 0.12)) * 0.55; up -= k * some * 0.006 * (1.0 - smooth1(abs(e - 0.5) / 0.2)); } }
-  if (px < 0.05 && up != 0.0) n = raised(n, vR, up); hollow = clamp(hollow, 0.0, 1.0); float wetTo = wetOf(vOver, vOwn, n.z), moss = wetTo > 0.0 || vRound > 0.5 ? 0.0 : 0.7 * smooth1((n.z + 0.8 * vOwn - 1.15 - 0.4 * dot(n.xy, uSun.xy)) / 0.3);
-  oC = vec4(stoneInk(n, vOwn, vRound, vR, wetTo, hollow, moss), 1); }`;
-const pebbleV = `${HEAD}${EYE}${STONE}
-layout(location = 0) in vec3 aV; flat out float vRound, vOwn, vFlat; flat out int vH; out vec2 vQ; out vec3 vR; flat out float vOver;
-void main() {
-  Stone s = stoneOf(); float g = come(s); if (s.cells < uSpan.x || s.cells >= uSpan.y) g = 0.0; vec2 aQ = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0; if (g <= 0.0) { gl_Position = vec4(0, 0, -9, 1); return; }
-  float fl = 0.5 + 0.35 * float((s.h >> 8) & 255) / 255.0, wide = 0.86 + 0.14 * s.own, R = s.size * 0.5 * g * (s.round > 0.5 ? 1.0 : 0.92); vec3 to = uLight > 0.5 ? uSun : normalize(-s.r), side = normalize(vec3(-to.y, to.x, 1e-5)), up = cross(to, side); float tall = sqrt(fl * fl * (1.0 - to.z * to.z) + to.z * to.z * wide * wide);
-  vec3 r = s.r + vec3(0, 0, R * fl * 0.45) + side * aQ.x * R * wide + up * aQ.y * R * tall + (uLight > 0.5 ? vec3(0) : to * R * 0.6); vOver = s.over; vR = r; vQ = aQ; vRound = s.round; vOwn = fract(s.own * 3.77 + float(s.h & 255) / 255.0); vFlat = fl; vH = s.h; gl_Position = place(r);
-}`;
-const pebbleF = `${HEAD}${LIGHT}${STONEINK}
-flat in float vRound, vOwn, vFlat; flat in int vH; in vec2 vQ; in vec3 vR; flat in float vOver;
-void main() { float q = dot(vQ, vQ); if (vRound < 0.5) { vec2 a = abs(vQ); q = max(q * 0.92, a.x + a.y * 0.72 - 0.12 * float(vH & 3)); } if (q > 1.0) discard; airTo(vR); vec3 to = normalize(-vR), side = normalize(vec3(-to.y, to.x, 1e-5)), up = cross(to, side), n = side * vQ.x + up * vQ.y + to * sqrt(max(0.0, 1.0 - dot(vQ, vQ))); n.z /= vFlat;
-  if (vRound < 0.5) n = floor(n * 1.6 + vec3(vH & 7, (vH >> 3) & 7, (vH >> 6) & 7) / 8.0) + 0.5; n = normalize(n); oC = vec4(stoneInk(n, vOwn, vRound, vR, wetOf(vOver, vOwn, n.z), 0.0, 0.0), 1); }`;
-const bladeV = `${HEAD}${EYE}
-uniform float uBlades, uTime, uWind; uniform vec2 uFull;
-out vec3 vR; flat out int vOn; flat out float vTone; out float vUp; out vec2 vWay; out float vEdge; flat out float vBloom, vShape;
-const float WIDE[13] = float[13](0.0, 0.0, 0.0, 0.0, 0.0, 0.020, 0.014, 0.026, 0.020, 0.026, 0.0, 0.0, 0.020), LEAN[13] = float[13](${call_up_1.LEAN.map((v) => v.toFixed(2)).join(', ')}), MANY[13] = float[13](0.0, 0.0, 0.0, 0.0, 0.0, 9.0, 11.0, 13.0, 10.0, 6.0, 0.0, 0.0, 7.0);
-void main() {
-  vec4 aT = row(0), aU = row(1); /* x, y, z, what; rank, tall, number, in flower */
-  gl_Position = vec4(0, 0, -9, 1); int id = gl_VertexID, b = id / 5, k = id % 5; vOn = int(aT.w); int h = int(aU.z); vR = vec3(0); vTone = vUp = vEdge = vBloom = vShape = 0.0; vWay = vec2(0);
-  float many = max(3.0, floor(MANY[vOn] * uBlades + 0.5)); if (float(b) >= many) return;
-  vec3 r0 = from(aT.xyz); float d = length(r0), full = uFull.x * (vOn == 9 ? 1.6 : 1.0), u = min(1.0, full * full / (d * d)) * smooth1((uFull.y - d) / (uFull.y * 0.33)), size = smooth1((u - aU.x) / (0.35 * u + 1e-9)); if (size <= 0.0) return;
-  float broad = (1.0 + 1.3 * (1.0 - sqrt(u))) * pow(MANY[vOn] / many, 0.62), tall = aU.y * size, least = 0.8 * d / uPx.x, wide = max(WIDE[vOn] * (0.6 + 0.4 * size) * broad, least * (uLight > 0.5 ? 0.0 : 1.0));
-  float a = rnd(h, b, 1), a2 = rnd(h, b, 2), a3 = rnd(h, b, 3), t = a * 4.0; int q = int(t); float f = t - float(q); vec2 c = normalize(q == 0 ? vec2(1.0 - f, f) : q == 1 ? vec2(-f, 1.0 - f) : q == 2 ? vec2(f - 1.0, -f) : vec2(f, f - 1.0));
-  float up = tall * (0.55 + 0.45 * a2), lean = LEAN[vOn] * up * (0.25 + 0.75 * a3), base = 0.05 * broad * (0.4 + a3); vec2 P0 = aT.xy;
-  float gust = uWind <= 0.0 ? 0.0 : uWind * (0.35 + 0.9 * smooth1(0.5 + 0.9 * noise(vec2(dot(P0, vec2(0.8, 0.6)) / 11.0 - uTime * 0.42, dot(P0, vec2(-0.6, 0.8)) / 26.0), 78))); vec2 sway = vec2(0.8, 0.6) * up * 0.26 * gust;
-  vec2 side = uLight > 0.5 ? uSU.xy : normalize(uRight.xy * (dot(uRight.xy, vec2(-c.y, c.x)) < 0.0 ? -1.0 : 1.0) + 0.8 * vec2(-c.y, c.x)); float w = wide * 0.5 * (k < 2 ? 1.0 : 0.85); if (uLight > 0.5) w = max(w, 0.6 / uS.w / uPx.y);
-  vec3 r = r0 + vec3(c * base, -0.03); vUp = 0.0; if (k > 1) { r = r0 + vec3(c * (base + lean * 0.35) + sway * 0.35, up * 0.62); vUp = 0.62; } if (k == 4) { r = r0 + vec3(c * (base + lean) + sway, up * (1.0 - 0.18 * a3)); vUp = 1.0; w = 0.0; }
-  vShape = smooth1((WIDE[vOn] * uPx.x / max(0.5, d) - 0.18) / 0.95); /* (what is thinner than a cell is no shape any more but a colour) */
-  vBloom = -1.0; float hdOf = 0.0; if (aU.w >= 0.0 && b < 2 && vOn != 12) { vBloom = aU.w; float hd = (0.013 + 0.014 * a3) * size * sqrt(broad), top = tall * (1.05 + 0.25 * a2); vec2 at0 = c * (base + 0.12 * top * a3) + sway * 1.1; w = max(hd, least * 0.5); if (k > 1) { r = r0 + vec3(at0, top); vUp = 0.95; } if (k == 4) { r = r0 + vec3(at0, top + hd * 0.45); vUp = 1.0; w = 0.0; } hdOf = hd / top; }
-  r.xy += side * ((k & 1) == 0 ? -w : w); vEdge = k == 4 ? 0.0 : (k & 1) == 0 ? -1.0 : 1.0; vTone = float((h >> 9) & 255) / 255.0 * 0.6 + a2 * 0.4; vR = r; vWay = vBloom >= 0.0 ? vec2(hdOf, 0) : c; gl_Position = place(r);
-}`;
-const bladeF = `${HEAD}${LIGHT}
-in vec3 vR; flat in int vOn; flat in float vTone; in float vUp; in vec2 vWay; in float vEdge; flat in float vBloom, vShape;
-const vec3 BLOOM[4] = vec3[4](vec3(0.93, 0.80, 0.24), vec3(0.92, 0.91, 0.84), vec3(0.66, 0.42, 0.66), vec3(0.80, 0.36, 0.30));
-void main() {
-  if (vBloom >= 0.0 && vUp < 0.95) { float from_ = 0.95 - 0.95 * vWay.x * 1.2; if (abs(vEdge) > max(0.16, (vUp - from_) / (0.95 - from_))) discard; }
-  airTo(vR); float h = mix(0.64, vUp, 0.22 + 0.78 * vShape), o = mix(0.5, vTone, 0.25 + 0.75 * vShape); vec3 ink = (vOn == 12 ? mix(vec3(0.42, 0.33, 0.24), vec3(0.66, 0.60, 0.50), o) : uInk[vOn]) * (vOn == 12 ? 1.0 : 0.68 + 0.42 * h + (o - 0.5) * 0.34); if (o > 0.78) ink.r *= 1.12; if (vBloom >= 0.0 && vUp > 0.95 - 1.1 * vWay.x) ink = BLOOM[int(vBloom)] * (0.82 + 0.3 * o);
-  float lit = nearLit(vR + vec3(0, 0, 0.02)), thr = max(0.0, dot(normalize(vR), uSun)); thr *= thr; /* (Against the sun a blade lets it through, yellower.) */
-  oC = vec4(inked(ink * mix(vec3(1), vec3(1.12, 1.08, 0.7), thr), lit * uSun.z * (0.72 + 0.4 * h + 0.6 * thr * h), 0.2 + 0.8 * h), 1);
-}`;
-const woodV = `${HEAD}${EYE}
-uniform vec2 uSwap; out vec3 vR; out float vAcross; flat out vec3 vSide; flat out vec3 vTo; flat out float vDead; flat out int vKind; out float vAlong;
-void main() { vec4 aA = row(0), aB = row(1); vKind = int(aB.w / 10.0); float k = float(gl_VertexID >> 1), e = float(gl_VertexID & 1) * 2.0 - 1.0; vec3 a = from(aA.xyz), b = from(aB.xyz), r = mix(a, b, k), to = uLight > 0.5 ? uSun : normalize(-r), side = normalize(cross(b - a + vec3(0, 0, 1e-4), to)); vR = r; vAcross = e; vSide = side; vTo = to; vDead = aA.w < 0.0 ? 1.0 : 0.0; vAlong = mix(aA.z, aB.z, k);
-  if ((uSwap.y > 0.5) != (length(a.xy) >= uSwap.x)) { gl_Position = vec4(0, 0, -9, 1); return; } float w = mix(abs(aA.w), aB.w - 10.0 * float(vKind), k), cells = 2.0 * smooth1((length(r) - 0.45) / 0.4) * abs(aA.w) * uPx.x / max(0.5, length(r)); if (uLight < 0.5) w = max(w * smooth1((cells - 0.16) / 0.16), cells > 0.24 ? 0.3 * length(r) / uPx.x : 0.0); r += side * e * w; vR = r; gl_Position = place(r); }`;
-const woodF = `${HEAD}${LIGHT}
-in vec3 vR; in float vAcross; flat in vec3 vSide; flat in vec3 vTo; flat in float vDead; flat in int vKind; in float vAlong;
-void main() { airTo(vR); vec3 n = normalize(vSide * vAcross + vTo * sqrt(max(0.05, 1.0 - vAcross * vAcross))); float nl = max(0.0, dot(n, uSun)), px = length(vR) / uPx.x, g = told(0.12, px) > 0.0 ? told(0.12, px) * noise(vec2(vAcross * 2.0, vAlong / 0.16), 751) : 0.0;
-  const vec3 BARK[4] = vec3[4](vec3(0.36, 0.31, 0.27), vec3(0.44, 0.40, 0.29), vec3(0.47, 0.31, 0.22), vec3(0.42, 0.40, 0.38)); vec3 ink = mix(BARK[vKind], vec3(0.58, 0.55, 0.51), vDead) * (1.0 + 0.25 * g); oC = vec4(inked(ink, nl > 0.0 ? nl * nearLit(vR + n * 0.03) : 0.0, 0.5 + 0.3 * n.z), 1); }`;
-const leafV = `${HEAD}${EYE}
-uniform float uLeaf, uTime, uWind; uniform vec2 uSwap; uniform int uSingle; out vec3 vR; out float vTip; flat out uint vLeaf;
-const vec2 C[4] = vec2[4](vec2(0, -1), vec2(0.56, -0.1), vec2(-0.56, -0.1), vec2(0, 1));
-void main() { vec4 aA = row(0), aB = row(1);
-  gl_Position = vec4(0, 0, -9, 1); vTip = 0.0; vLeaf = 0u; vec3 r = from(aA.xyz); vR = r; if ((uSwap.y > 0.5) != (length(r.xy) >= uSwap.x)) return; float d = max(0.5, length(r)), one = 0.15 * uPx.x / d, u = min(1.0, one * one / (uLight > 0.5 ? max(6.0, uLeaf) : uLeaf)), size = smooth1((u * 1.3 - aA.w) / (0.35 * u)); if (uLight < 0.5) size *= smooth1((d - 0.62) / 0.6); if (size <= 0.0) return;
-  int h = int(aB.w), kind = h >> 21, l = gl_VertexID / 4, k = gl_VertexID % 4; float a = rnd(h, l, 1), b = rnd(h, l, 2) * 2.0 - 1.0;
-  float s = 0.082 * size / sqrt(u) * (0.8 + 0.5 * a); if (uSingle > 1) { s *= 0.66; r += vec3(rnd(h, l, 3) - 0.5, rnd(h, l, 4) - 0.5, rnd(h, l, 5) - 0.5) * 0.17; }
-  if (uWind > 0.0) { float g = uWind * (0.4 + 0.8 * noise(vec2(dot(aA.xy, vec2(0.8, 0.6)) / 11.0 - uTime * 0.42, dot(aA.xy, vec2(-0.6, 0.8)) / 26.0), 78)); r.xy += vec2(0.8, 0.6) * g * 0.045 * noise(vec2(aA.x * 0.7 + uTime * 0.9, aA.z * 0.7 + b), 79) * min(1.0, 40.0 / d); }
-  vec3 to = uLight > 0.5 ? uSun : -r / d, x = normalize(cross(to, vec3(0.02, 0.01, 1))), y = cross(x, to); vec2 w = normalize(vec2(b, a - 0.75)); vec2 q = C[k] * s; if (kind == 1) q *= vec2(0.5, 1.45); else if (kind == 2) { q *= vec2(0.62, 1.35); } else if (kind == 3) q *= vec2(0.95, 0.72); r += x * (q.x * w.y + q.y * w.x) + y * (q.y * w.y - q.x * w.x);
-  vLeaf = (iThing & 0xffffffu) | uint(l) << 24; vTip = C[k].y; vR = r; gl_Position = place(r);
-}`;
-const leafF = `${HEAD}${LIGHT}${ROWS}
-in vec3 vR; in float vTip; flat in uint vLeaf;
-void main() { airTo(vR); vec4 aB = rowOf(int(vLeaf & 0xffffffu), 1); int h = int(aB.w), l = int(vLeaf >> 24), vKind = h >> 21; float a = rnd(h, l, 1), b = rnd(h, l, 2) * 2.0 - 1.0; vec3 vN = normalize(vec3(aB.xy, (aB.z < 0.0 ? -1.0 : 1.0) * sqrt(max(0.0, 1.0 - dot(aB.xy, aB.xy))))), vL = vec3(abs(aB.z), a, float(h & 255) / 255.0);
-  vN = normalize(vN + vec3(a - 0.5, b * 0.5, rnd(h, l, 6) - 0.3) * 0.7); float d = length(vR), o = vL.y, nl = max(0.0, dot(vN, uSun)), thr = max(0.0, dot(vR / d, uSun)); thr *= thr; float open = 0.3 + 0.7 * vL.x, lit = 0.35 + 0.65 * nearLit(vR + uSun * 0.25);
-  /* (Close by each kind has its own leaf, told from the world's own grass as the valley's leaves stand to its grass; far off they go over into the wood's ink, as the land has it from afar.) */
-  const vec3 L0[4] = vec3[4](vec3(0.76, 0.68, 0.71), vec3(0.98, 0.78, 1.20), vec3(0.38, 0.45, 0.74), vec3(0.89, 0.63, 0.60)), L1[4] = vec3[4](vec3(1.11, 0.86, 0.92), vec3(1.38, 0.98, 1.66), vec3(0.64, 0.62, 0.95), vec3(1.29, 0.81, 0.81)); vec3 ink = uInk[5] * mix(L0[vKind], L1[vKind], o); ink = mix(ink, (vKind == 2 ? mix(uInk[14], uInk[13], 0.6) : uInk[13]) * (1.25 + 0.7 * o), smooth1((d - 80.0) / 420.0)) * (0.86 + 0.22 * vL.z); ink *= mix(vec3(1), vec3(1.2, 1.12, 0.6), thr * 0.8);
-  oC = vec4(inked(ink * (1.0 + vTip * 0.06), lit * open * (0.34 + 0.8 * nl + 0.5 * thr), open * (0.62 + 0.38 * vN.z)), 1); }`;
-const waterV = `${HEAD}${SEEN}
-layout(location = 0) in vec4 aW; layout(location = 1) in vec4 aX; layout(location = 2) in vec2 aE; /* x, y, z, along; across, fall, how deep, mud; and how far its true edge lies from here */
-out vec3 vR; out vec4 vX; void main() { vec3 r = from(aW.xyz); float d = length(r), far = smooth1((d - 45.0) / 40.0); r.xy += aE * far; vX = vec4(aW.w, aX.xyz); vR = r; gl_Position = place(r); gl_Position.z -= far * 2e-5 * gl_Position.w; }`;
-const waterF = `${HEAD}${LIGHT}
-in vec3 vR; in vec4 vX; uniform sampler2D uUnder; uniform highp sampler2D uDepth; uniform vec2 uSize; uniform float uTime;
-float deepAt(ivec2 at) { return exp2((texelFetch(uDepth, at, 0).r * 2.0 - 1.0 - uLens.w) / uLens.z); }
-void main() {
-  airTo(vR); ivec2 at = ivec2(gl_FragCoord.xy); float d = length(vR), wd = dot(vR, uAhead), px = d / uPx.x; vec3 v = vR / d; float s2 = vX.x, n2 = vX.y, fall = max(0.0, vX.z), farK = smooth1((d - 45.0) / 40.0);
-  /* (Outside its middle an edge's look is reckoned from beyond the face: a fall of nought may come out under it there.) */ float run = 0.35 + 5.0 * sqrt(fall), ro = 0.05 + 0.6 * fall, a1 = told(0.7, px), a2 = told(0.24, px), q1 = a1 > 0.0 ? a1 * noise(vec2((s2 - uTime * run) / 0.8, n2 / 0.3), 601) : 0.0, q2 = a2 > 0.0 ? a2 * noise(vec2((s2 - uTime * run * 1.25) / 0.27, n2 / 0.1), 602) : 0.0; vec2 m = ro * vec2(q1 + q2, q2 - q1);
-  ivec2 bent = clamp(at + ivec2(m * uPx.x / max(1.0, d) * 0.22), ivec2(0), ivec2(uSize) - 1); float deep = deepAt(bent); if (deep < wd) { bent = at; deep = deepAt(at); }
-  vec4 below = texelFetch(uUnder, bent, 0), here = texelFetch(uUnder, at, 0); float under = max(0.0, (deep / wd - 1.0) * -vR.z), goes = min((deep - wd) * d / wd, under * 2.6 + 0.02), own = max(0.03, vX.w); under = mix(under, own, farK); goes = max(0.0, mix(goes, min(own * 2.6, own / max(0.05, -v.z)), farK));
-  vec3 k = exp(-goes * vec3(0.95, 0.42, 0.36)), li = uSkyInk + uSunInk * 0.5 * clamp(uSun.z * 1.4, 0.0, 1.0), c = below.rgb * k * vec3(0.93, 0.95, 0.96) + uInk[12] * li * (1.0 - k);
-  /* (The sky in it: low down toward where one looks, higher up where it is turned up by a wave; the sun's own glint on the waves.) */
-  float dt = dot(v.xy, m) + v.z, away = 1.0 + v.z, f0 = clamp(0.02 + 0.98 * away * away * away * away * away * (1.0 - 0.7 * smooth1(fall / 0.5)), 0.0, 0.9); vec3 up = normalize(vec3(v.xy - 2.0 * dt * m, max(0.02, v.z - 2.0 * dt))); c = mix(c, mix(uThere, uRound * 0.62, smoothstep(0.02, 0.7, up.z)), f0); float gl = max(0.0, dot(up, uSun)); gl = pow(gl, 300.0) * 0.5 * nearLit(vR); c += uSunInk * gl;
-  float br = fall > 0.012 ? smooth1((fall - 0.012) / 0.09) * smooth1((0.55 - under) / 0.4) : 0.0;
-  if (br > 0.0) { float w0 = noise(vec2(s2 / 3.6, n2 / 1.1), 605) + 0.5 * noise(vec2(s2 / 1.2, n2 / 0.5), 604), w1 = noise(vec2((s2 - uTime * run * 1.1) / 0.34, n2 / 0.10), 603) + 0.7 * noise(vec2((s2 - uTime * run * 1.3) / 0.11, n2 / 0.045), 606) * a2, q = smooth1((w1 - 0.55 + 0.5 * br * smooth1((w0 + 0.1) / 0.5)) / 0.3) * smooth1((w0 - 0.12) / 0.3) * 0.75 * br; c = mix(c, vec3(0.886, 0.925, 0.941) * (uSkyInk + uSunInk * (0.25 + 0.55 * nearLit(vR))), q * 0.7); }
-  float day = 0.04 + 0.96 * smoothstep(-0.15, 0.2, uSun.z), across = 1.0 - down * down; c = mix(c, mix(uRound, uThere, across * across) * day, veil); oC = vec4(mix(here.rgb, c, 1.0 - smoothstep(250.0, 500.0, d)), 1);
-}`;
-const pebbleS = `${HEAD}flat in float vRound; in vec2 vQ; void main() { if (dot(vQ, vQ) > 1.0) discard; }`;
-exports.NEAR_PROGRAMS = { stone: [stoneV, stoneF], pebble: [pebbleV, pebbleF], blade: [bladeV, bladeF], wood: [woodV, woodF], leaf: [leafV, leafF], water: [waterV, waterF], stoneS: [stoneV, `${HEAD}${PLAIN}`], pebbleS: [pebbleV, pebbleS], bladeS: [bladeV, `${HEAD}${PLAIN}`], woodS: [woodV, `${HEAD}${PLAIN}`], leafS: [leafV, `${HEAD}${PLAIN}`] };
-exports.BALL = (() => {
-    const g = (1 + Math.sqrt(5)) / 2, gl = Math.sqrt(1 + g * g), V = [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g], [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]].map((v) => v.map((c) => c / gl)), F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
-    const mids = new Map(), mid = (a, b) => { const k = a < b ? a * 999 + b : b * 999 + a; let m = mids.get(k); if (m === undefined) {
-        const v = [0, 1, 2].map((c) => (V[a][c] + V[b][c]) / 2), l = Math.hypot(...v);
-        V.push(v.map((c) => c / l));
-        m = V.length - 1;
-        mids.set(k, m);
-    } return m; }, cut = (L) => L.flatMap(([a, b, c]) => { const x = mid(a, b), y = mid(b, c), z = mid(c, a); return [[a, x, z], [b, y, x], [c, z, y], [x, y, z]]; });
-    const F80 = cut(F), F320 = cut(F80);
-    return { corners: Float32Array.from(V.flat()), index: Uint16Array.from([...F.flat(), ...F80.flat(), ...F320.flat()]), from: [0, 60, 300], faces: [20, 80, 320] };
-})();
-exports.BLADES = { index: Uint16Array.from([...Array.from({ length: 13 }, (_, b) => [0, 1, 2, 1, 3, 2, 2, 3, 4].map((v) => b * 5 + v)).flat(), ...Array.from({ length: 13 }, (_, b) => [0, 1, 4].map((v) => b * 5 + v)).flat()]), thin: 117 };
-exports.LEAF = Uint16Array.from([0, 1, 2].flatMap((l) => [0, 1, 2, 1, 3, 2].map((v) => v + l * 4)));
+exports.Shade = Shade;
+function places(gl, at) { ['uShadeN', 'uShadeM', 'uShadeNz', 'uShadeMz', 'uFar', 'uRoof'].forEach((n, k) => { if (at[n])
+    gl.uniform1i(at[n], 8 + k); }); }
+function snapped(at, w, step) { const n = [w.su, w.sv, w.to].map((a) => Math.floor((0, squares_1.dot)(at, a) / step) * step); return [0, 1, 2].map((k) => n[0] * w.su[k] + n[1] * w.sv[k] + n[2] * w.to[k]); }
 
 },
 function (module, exports, require) {
@@ -2091,7 +2721,7 @@ class CallUp {
         return list;
     }
     get buffer() { return this.card?.list ?? null; }
-    send(gl) {
+    send(gl, ids = true) {
         const c = this.card;
         if (c === null)
             return;
@@ -2107,6 +2737,8 @@ class CallUp {
             }
         }
         this.changed.length = 0;
+        if (!ids)
+            return;
         gl.bindBuffer(gl.ARRAY_BUFFER, c.list);
         if (this.told.things > 0)
             gl.bufferData(gl.ARRAY_BUFFER, this.ids, gl.STREAM_DRAW, 0, this.told.things);
@@ -2149,19 +2781,194 @@ exports.CallUp = CallUp;
 function (module, exports, require) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.LEAF = exports.BLADES = exports.BALL = exports.NEAR_PROGRAMS = void 0;
+const one_air_1 = require(4);
+const call_up_1 = require(11);
+const shade_words_1 = require(6);
+const HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler2DShadow;
+uint hash(int a, int b, int c) { uint h = (uint(a) ^ 0x9e3779b9u) * 0x85ebca6bu; h = (h ^ (h >> 13) ^ uint(b)) * 0xc2b2ae35u; h = (h ^ (h >> 16) ^ (uint(c) * 0x27d4eb2fu)) * 0x165667b1u; return h ^ (h >> 15); }
+float rnd(int a, int b, int c) { return float(hash(a, b, c)) / 4294967296.0; }
+float smooth1(float t) { t = clamp(t, 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+float noise(vec2 p, int s) { ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i); f = f * f * (3.0 - 2.0 * f); return (mix(mix(rnd(i.x, i.y, s), rnd(i.x + 1, i.y, s), f.x), mix(rnd(i.x, i.y + 1, s), rnd(i.x + 1, i.y + 1, s), f.x), f.y) - 0.5) * 1.6; }
+uniform vec3 uTile, uRight, uDown, uAhead, uSun, uSU, uSV; uniform vec4 uLens, uS; uniform vec2 uPx; uniform float uLight, uTell, uDeep, uEven;
+/* uTile: the frame's own nought from the eye. uLens: as the land's. uS: where the sun's square has its middle, from the eye, and one over half its width. uPx: cells to a radian, and half the cells along the sun's square. uDeep: how far toward the sun that reaches. uEven: into the middle square leaves are taken alike wherever one stands, this share of them. */
+`;
+const ROWS = `uniform highp sampler2D uRows; vec4 rowOf(int n, int k) { int t = n * 2 + k; return texelFetch(uRows, ivec2(t % ${call_up_1.ACROSS}, t / ${call_up_1.ACROSS}), 0); }
+`;
+const MINE = `${ROWS}layout(location = 1) in uint iThing; vec4 row(int k) { return rowOf(int(iThing & 0xffffffu), k); }
+`;
+const SEEN = `/* (The ball bends away: a thing d metres off lies d d / 2 R lower.) */
+vec3 from(vec3 a) { vec3 r = uTile + a; r.z -= dot(r.xy, r.xy) / 12742000.0; return r; }
+vec4 place(vec3 r) {
+  if (uLight > 0.5) return vec4((dot(r, uSU) - uS.x) * uS.w, (dot(r, uSV) - uS.y) * uS.w, -(dot(r, uSun) - uS.z) / uDeep, 1);
+  float w = dot(r, uAhead); return vec4(dot(r, uRight) * uLens.x, -dot(r, uDown) * uLens.y, (log2(max(w, 1e-6)) * uLens.z + uLens.w) * w, w);
+}
+`, EYE = `${MINE}${SEEN}`;
+const LIGHT = `${one_air_1.VEIL_FOR_CARD} uniform float uHigh; vec3 veil; float down; void airTo(vec3 r) { float d = length(r); down = r.z / max(d, 0.01); veil = oneVeil(uHigh * 0.001, max(0.0, (uHigh + r.z) * 0.001), d * 0.001); }
+uniform vec3 uSunInk, uSkyInk, uThere, uRound, uInk[15]; ${shade_words_1.SHADE_WORDS} layout(location = 0) out vec4 oC;
+float told(float size, float px) { return smooth1((size / max(px, 1e-5) - 1.6) / 2.0); }
+/* One light for all that stands here, the land's own: so much sky by how it is turned (up: 1 upward, -1 down) and how much of it is seen from there, so much sun by how it faces it. */
+vec3 inked(vec3 ink, float sun, float up, float open) { float day = smoothstep(-0.03, 0.06, uSun.z); vec3 c = ink * (domeOn(uSkyInk, up, open) * (0.05 + 0.95 * smoothstep(-0.2, 0.1, uSun.z)) + min(1.25, sun * 1.22) * day * uSunInk); float across = 1.0 - down * down; return mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, uSun.z)), veil); }
+`;
+const PLAIN = `void main() { }`;
+const STONE = `uniform vec2 uSpan; uniform float uSoft; /* (over how much a stone grows in: always the same half a cell of its size) */
+struct Stone { vec3 r; float over, size, own, cells, round; int h; vec2 n; };
+Stone stoneOf() { Stone s; vec4 aS = row(0), aH = row(1); s.r = from(aS.xyz); s.round = aS.w < 0.0 ? 1.0 : 0.0; s.size = abs(aS.w); s.h = int(aH.x); s.n = aH.yz; s.over = aH.w; s.own = float((s.h >> 16) & 255) / 255.0; s.cells = s.size * uPx.x / max(0.3, length(s.r)); return s; }
+float come(Stone s) { return smooth1((s.cells * uTell - 0.62 - 0.42 * fract(s.own * 7.31)) / (0.55 * uSoft)); }
+`;
+const stoneV = `${HEAD}${EYE}${STONE}
+layout(location = 0) in vec3 aV; flat out float vRound, vOwn; out vec3 vR; out vec3 vNo; out vec3 vL; flat out float vBase; flat out int vH; out float vOver;
+/* What became of a stone: broken out of its bed and lying sharp, or rolled round by the river. keen: how much of its breaking is left. */
+float shape(int h, vec3 v, float keen) {
+  float q = pow(0.80, keen), t = (rnd(h, 1, 21) - 0.5) * 0.5; vec3 bed = normalize(vec3(t, (rnd(h, 2, 21) - 0.5) * 0.4, 1.0)); q += pow(max(0.0, dot(v, bed)) / (0.60 + 0.25 * rnd(h, 3, 21)), keen) + pow(max(0.0, -dot(v, bed)) / 0.72, keen); int sides = 4 + (h & 1);
+  for (int n = 0; n < sides; n += 1) { float a = (float(n) + 0.8 * rnd(h, n, 22)) / float(sides) * 6.2831853; q += pow(max(0.0, dot(v, normalize(vec3(cos(a), sin(a), (rnd(h, n, 23) - 0.45) * 0.7)))) / (0.62 + 0.36 * rnd(h, n, 24)), keen); }
+  for (int n = 0; n < 4; n += 1) { vec3 c = normalize(vec3(rnd(h, n, 25), rnd(h, n, 26), rnd(h, n, 27)) * 2.0 - 1.0); q += pow(max(0.0, dot(v, c)) / (0.84 + 0.12 * rnd(h, n, 28)), keen * 1.4); }
+  return pow(q, -1.0 / keen) * (1.0 + (keen > 5.0 ? 0.055 : 0.03) * noise(v.xy * 2.6 + v.z * 1.7 + float(h & 63), 29));
+}
+void main() {
+  Stone s = stoneOf(); float g = come(s); if (uLight < 0.5 && (s.cells < uSpan.x || s.cells >= uSpan.y)) g = 0.0; if (g <= 0.0) { gl_Position = vec4(0, 0, -9, 1); return; }
+  int h = s.h; float nz = sqrt(max(0.0, 1.0 - dot(s.n, s.n))), flat_ = 0.5 + 0.35 * float((h >> 8) & 255) / 255.0, wide = 0.72 + 0.28 * s.own, spin = float(h & 255) / 255.0, cu = 1.0 - 2.0 * spin, su = 2.0 * sqrt(max(0.0, spin * (1.0 - spin))), R = s.size * 0.5 * g, keen = s.round > 0.5 ? 2.6 + 1.6 * fract(s.own * 5.3) : 9.0 + 16.0 * fract(s.own * 9.7);
+  vec3 v = aV * shape(h, aV, keen) * 1.12, l = v * R * vec3(1.0, wide, flat_ + (s.round > 0.5 ? 0.0 : 0.12)); vec2 X = vec2(l.x * cu - l.y * su, l.x * su + l.y * cu);
+  vec3 r = s.r + vec3(X + l.z * s.n, l.z * nz + R * flat_ * 0.45 - dot(X, s.n) / max(0.5, nz));
+  vNo = vec3(aV.x * cu - aV.y * su, aV.x * su + aV.y * cu, aV.z / flat_); vL = l; vR = r; vRound = s.round; vH = h; vOwn = fract(s.own * 3.77 + spin); vBase = R * flat_; vOver = s.over + r.z - s.r.z; gl_Position = place(r);
+}`;
+const STONEINK = `
+float wetOf(float over, float o, float up) { return over > 1.9 ? 0.0 : smooth1((0.05 + 0.10 * o - over - 0.05 * up) / 0.05); }
+vec3 raised(vec3 n, vec3 r, float up) { vec3 a = dFdx(r), b = dFdy(r), x = cross(b, n), y = cross(n, a); float d = dot(a, x); vec3 g = sign(d) * (dFdx(up) * x + dFdy(up) * y); return normalize(abs(d) * n - g); }
+vec3 stoneInk(vec3 n, float o, float round, vec3 r, float wetTo, float hollow, float moss, float over) {
+  vec3 ink = uInk[round > 0.5 ? 1 : 2] * (0.74 + 0.5 * o); if (o > 0.8) ink.r *= 1.08; if (o < 0.25) ink.b *= 1.08; ink *= 1.0 - 0.5 * hollow; ink = mix(ink, uInk[11] * 0.8, moss); ink *= 1.0 - 0.45 * wetTo;
+  float nl = max(0.0, dot(n, uSun)), sun = nl * (nl > 0.0 ? sunOn(r, n * 0.012 + uSun * 0.02, n * 0.5 + uSun * 0.5) : farLit(inFrame(r))); return inked(ink, sun, n.z, skyAt(r) * over);
+}
+`;
+const stoneF = `${HEAD}${LIGHT}${STONEINK}
+flat in float vRound, vOwn; flat in int vH; in vec3 vR; in vec3 vNo; in vec3 vL; flat in float vBase; in float vOver;
+void main() { airTo(vR); vec3 f = normalize(cross(dFdx(vR), dFdy(vR))); if (dot(f, vR) > 0.0) f = -f; vec3 n = vRound > 0.5 ? normalize(vNo * 0.75 + f * 0.25) : f; float d = length(vR), px = d / uPx.x, hollow = 0.0;
+  /* A broken one shows its beds as fine lines, a crack or two, and the rough of the break; a rolled one is smooth. */
+  float off = float(vH & 255); vec2 a = abs(f.z) > 0.7 ? vL.xy : vec2(vL.x + vL.y, vL.z); float up = 0.0, k = told(0.05, px);
+  if (k > 0.0) up += k * (vRound > 0.5 ? 0.0012 : 0.005) * noise(a / 0.05 + off, 41); k = told(0.17, px); if (k > 0.0) up += k * (vRound > 0.5 ? 0.002 : 0.014) * noise(a / 0.17 + off, 42);
+  if (vRound < 0.5) { k = told(0.035, px); if (k > 0.0) { float t = (vL.z + 0.18 * vL.x) / 0.085 + 0.5 * noise(a / 0.4 + off, 43), i = floor(t), e = t - i, some = step(0.45, rnd(int(i), vH, 44)); hollow += k * some * (1.0 - smooth1(abs(e - 0.5) / 0.12)) * 0.55; up -= k * some * 0.006 * (1.0 - smooth1(abs(e - 0.5) / 0.2)); } }
+  if (px < 0.05 && up != 0.0) n = raised(n, vR, up); hollow = clamp(hollow, 0.0, 1.0); float wetTo = wetOf(vOver, vOwn, n.z), moss = wetTo > 0.0 || vRound > 0.5 ? 0.0 : 0.7 * smooth1((n.z + 0.8 * vOwn - 1.15 - 0.4 * dot(n.xy, uSun.xy)) / 0.3);
+  oC = vec4(stoneInk(n, vOwn, vRound, vR, wetTo, hollow, moss, smoothstep(-0.55, 0.35, vL.z / max(0.02, vBase) )), 1); }`;
+const pebbleV = `${HEAD}${EYE}${STONE}
+layout(location = 0) in vec3 aV; flat out float vRound, vOwn, vFlat; flat out int vH; out vec2 vQ; out vec3 vR; flat out float vOver;
+void main() {
+  Stone s = stoneOf(); float g = come(s); if (s.cells < uSpan.x || s.cells >= uSpan.y) g = 0.0; vec2 aQ = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2.0 - 1.0; if (g <= 0.0) { gl_Position = vec4(0, 0, -9, 1); return; }
+  float fl = 0.5 + 0.35 * float((s.h >> 8) & 255) / 255.0, wide = 0.86 + 0.14 * s.own, R = s.size * 0.5 * g * (s.round > 0.5 ? 1.0 : 0.92); vec3 to = uLight > 0.5 ? uSun : normalize(-s.r), side = normalize(vec3(-to.y, to.x, 1e-5)), up = cross(to, side); float tall = sqrt(fl * fl * (1.0 - to.z * to.z) + to.z * to.z * wide * wide);
+  vec3 r = s.r + vec3(0, 0, R * fl * 0.45) + side * aQ.x * R * wide + up * aQ.y * R * tall + (uLight > 0.5 ? vec3(0) : to * R * 0.6); vOver = s.over; vR = r; vQ = aQ; vRound = s.round; vOwn = fract(s.own * 3.77 + float(s.h & 255) / 255.0); vFlat = fl; vH = s.h; gl_Position = place(r);
+}`;
+const pebbleF = `${HEAD}${LIGHT}${STONEINK}
+flat in float vRound, vOwn, vFlat; flat in int vH; in vec2 vQ; in vec3 vR; flat in float vOver;
+void main() { float q = dot(vQ, vQ); if (vRound < 0.5) { vec2 a = abs(vQ); q = max(q * 0.92, a.x + a.y * 0.72 - 0.12 * float(vH & 3)); } if (q > 1.0) discard; airTo(vR); vec3 to = normalize(-vR), side = normalize(vec3(-to.y, to.x, 1e-5)), up = cross(to, side), n = side * vQ.x + up * vQ.y + to * sqrt(max(0.0, 1.0 - dot(vQ, vQ))); n.z /= vFlat;
+  if (vRound < 0.5) n = floor(n * 1.6 + vec3(vH & 7, (vH >> 3) & 7, (vH >> 6) & 7) / 8.0) + 0.5; n = normalize(n); oC = vec4(stoneInk(n, vOwn, vRound, vR, wetOf(vOver, vOwn, n.z), 0.0, 0.0, smoothstep(-0.9, 0.4, vQ.y)), 1); }`;
+const bladeV = `${HEAD}${EYE}
+uniform float uBlades, uTime, uWind; uniform vec2 uFull;
+out vec3 vR; flat out int vOn; flat out float vTone; out float vUp; out vec2 vWay; out float vEdge; flat out float vBloom, vShape;
+const float WIDE[13] = float[13](0.0, 0.0, 0.0, 0.0, 0.0, 0.020, 0.014, 0.026, 0.020, 0.026, 0.0, 0.0, 0.020), LEAN[13] = float[13](${call_up_1.LEAN.map((v) => v.toFixed(2)).join(', ')}), MANY[13] = float[13](0.0, 0.0, 0.0, 0.0, 0.0, 9.0, 11.0, 13.0, 10.0, 6.0, 0.0, 0.0, 7.0);
+void main() {
+  vec4 aT = row(0), aU = row(1); /* x, y, z, what; rank, tall, number, in flower */
+  gl_Position = vec4(0, 0, -9, 1); int id = gl_VertexID, b = id / 5, k = id % 5; vOn = int(aT.w); int h = int(aU.z); vR = vec3(0); vTone = vUp = vEdge = vBloom = vShape = 0.0; vWay = vec2(0);
+  float many = max(3.0, floor(MANY[vOn] * uBlades + 0.5)); if (float(b) >= many) return;
+  vec3 r0 = from(aT.xyz); float d = length(r0), full = uFull.x * (vOn == 9 ? 1.6 : 1.0), u = min(1.0, full * full / (d * d)) * smooth1((uFull.y - d) / (uFull.y * 0.33)), size = smooth1((u - aU.x) / (0.35 * u + 1e-9)); if (size <= 0.0) return;
+  float broad = (1.0 + 1.3 * (1.0 - sqrt(u))) * pow(MANY[vOn] / many, 0.62), tall = aU.y * size, least = 0.8 * d / uPx.x, wide = max(WIDE[vOn] * (0.6 + 0.4 * size) * broad, least * (uLight > 0.5 ? 0.0 : 1.0));
+  float a = rnd(h, b, 1), a2 = rnd(h, b, 2), a3 = rnd(h, b, 3), t = a * 4.0; int q = int(t); float f = t - float(q); vec2 c = normalize(q == 0 ? vec2(1.0 - f, f) : q == 1 ? vec2(-f, 1.0 - f) : q == 2 ? vec2(f - 1.0, -f) : vec2(f, f - 1.0));
+  float up = tall * (0.55 + 0.45 * a2), lean = LEAN[vOn] * up * (0.25 + 0.75 * a3), base = 0.05 * broad * (0.4 + a3); vec2 P0 = aT.xy;
+  float gust = uWind <= 0.0 ? 0.0 : uWind * (0.35 + 0.9 * smooth1(0.5 + 0.9 * noise(vec2(dot(P0, vec2(0.8, 0.6)) / 11.0 - uTime * 0.42, dot(P0, vec2(-0.6, 0.8)) / 26.0), 78))); vec2 sway = vec2(0.8, 0.6) * up * 0.26 * gust;
+  vec2 side = uLight > 0.5 ? uSU.xy : normalize(uRight.xy * (dot(uRight.xy, vec2(-c.y, c.x)) < 0.0 ? -1.0 : 1.0) + 0.8 * vec2(-c.y, c.x)); float w = wide * 0.5 * (k < 2 ? 1.0 : 0.85); if (uLight > 0.5) w = max(w, 0.6 / uS.w / uPx.y);
+  vec3 r = r0 + vec3(c * base, -0.03); vUp = 0.0; if (k > 1) { r = r0 + vec3(c * (base + lean * 0.35) + sway * 0.35, up * 0.62); vUp = 0.62; } if (k == 4) { r = r0 + vec3(c * (base + lean) + sway, up * (1.0 - 0.18 * a3)); vUp = 1.0; w = 0.0; }
+  vShape = smooth1((WIDE[vOn] * uPx.x / max(0.5, d) - 0.18) / 0.95); /* (what is thinner than a cell is no shape any more but a colour) */
+  vBloom = -1.0; float hdOf = 0.0; if (aU.w >= 0.0 && b < 2 && vOn != 12) { vBloom = aU.w; float hd = (0.013 + 0.014 * a3) * size * sqrt(broad), top = tall * (1.05 + 0.25 * a2); vec2 at0 = c * (base + 0.12 * top * a3) + sway * 1.1; w = max(hd, least * 0.5); if (k > 1) { r = r0 + vec3(at0, top); vUp = 0.95; } if (k == 4) { r = r0 + vec3(at0, top + hd * 0.45); vUp = 1.0; w = 0.0; } hdOf = hd / top; }
+  r.xy += side * ((k & 1) == 0 ? -w : w); vEdge = k == 4 ? 0.0 : (k & 1) == 0 ? -1.0 : 1.0; vTone = float((h >> 9) & 255) / 255.0 * 0.6 + a2 * 0.4; vR = r; vWay = vBloom >= 0.0 ? vec2(hdOf, 0) : c; gl_Position = place(r);
+}`;
+const bladeF = `${HEAD}${LIGHT}
+in vec3 vR; flat in int vOn; flat in float vTone; in float vUp; in vec2 vWay; in float vEdge; flat in float vBloom, vShape;
+const vec3 BLOOM[4] = vec3[4](vec3(0.93, 0.80, 0.24), vec3(0.92, 0.91, 0.84), vec3(0.66, 0.42, 0.66), vec3(0.80, 0.36, 0.30));
+void main() {
+  if (vBloom >= 0.0 && vUp < 0.95) { float from_ = 0.95 - 0.95 * vWay.x * 1.2; if (abs(vEdge) > max(0.16, (vUp - from_) / (0.95 - from_))) discard; }
+  airTo(vR); float h = mix(0.64, vUp, 0.22 + 0.78 * vShape), o = mix(0.5, vTone, 0.25 + 0.75 * vShape); vec3 ink = (vOn == 12 ? mix(vec3(0.42, 0.33, 0.24), vec3(0.66, 0.60, 0.50), o) : uInk[vOn]) * (vOn == 12 ? 1.0 : 0.98 + (o - 0.5) * 0.34); if (o > 0.78) ink.r *= 1.12; bool head = vBloom >= 0.0 && vUp > 0.95 - 1.1 * vWay.x; if (head) ink = BLOOM[int(vBloom)] * (0.82 + 0.3 * o);
+  /* A blade is thin: the sun lies on the side one sees or comes through it, yellower. At its foot its neighbours stand about it. */
+  vec2 way = length(vWay) > 0.1 ? normalize(vWay) : vec2(1, 0), over = roofOver(inFrame(vR)); vec3 n = normalize(vec3(way, 0.25 + 0.7 * vUp)); /* A flower's head keeps its own colour: its petals stand all ways round, half up and half toward one, so some of them always face the sun. */ if (head) n = normalize(vec3(0, 0, 1) - normalize(vR)); float s = dot(n, uSun), through = s * dot(n, vR) > 0.0 ? 1.0 : 0.0, deep = head ? 0.0 : 1.0 - vUp; if (head) s = max(0.7, abs(s)); float open = over.x * exp(-(0.35 + 1.4 * min(1.5, over.y)) * deep);
+  float sun = sunOn(vR, uSun * 0.02, uSun * 0.5) * abs(s); oC = vec4(inked(ink * (head ? vec3(0.96) : mix(vec3(0.86), vec3(0.98, 0.9, 0.56), through)), sun, 0.6, open * farOpen), 1);
+}`;
+const woodV = `${HEAD}${EYE}
+uniform vec2 uSwap; out vec3 vR; out float vAcross; flat out vec3 vSide; flat out vec3 vTo; flat out float vDead; flat out int vKind; out float vAlong;
+void main() { vec4 aA = row(0), aB = row(1); vKind = int(aB.w / 10.0); float k = float(gl_VertexID >> 1), e = float(gl_VertexID & 1) * 2.0 - 1.0; vec3 a = from(aA.xyz), b = from(aB.xyz), r = mix(a, b, k), to = uLight > 0.5 ? uSun : normalize(-r), side = normalize(cross(b - a + vec3(0, 0, 1e-4), to)); vR = r; vAcross = e; vSide = side; vTo = to; vDead = aA.w < 0.0 ? 1.0 : 0.0; vAlong = mix(aA.z, aB.z, k);
+  if ((uSwap.y > 0.5) != (length(a.xy) >= uSwap.x)) { gl_Position = vec4(0, 0, -9, 1); return; } float w = mix(abs(aA.w), aB.w - 10.0 * float(vKind), k), cells = 2.0 * smooth1((length(r) - 0.45) / 0.4) * abs(aA.w) * uPx.x / max(0.5, length(r)); if (uLight < 0.5) w = max(w * smooth1((cells - 0.16) / 0.16), cells > 0.24 ? 0.3 * length(r) / uPx.x : 0.0); r += side * e * w; vR = r; gl_Position = place(r); }`;
+const woodF = `${HEAD}${LIGHT}
+in vec3 vR; in float vAcross; flat in vec3 vSide; flat in vec3 vTo; flat in float vDead; flat in int vKind; in float vAlong;
+void main() { airTo(vR); vec3 n = normalize(vSide * vAcross + vTo * sqrt(max(0.05, 1.0 - vAcross * vAcross))); float nl = max(0.0, dot(n, uSun)), px = length(vR) / uPx.x, g = told(0.12, px) > 0.0 ? told(0.12, px) * noise(vec2(vAcross * 2.0, vAlong / 0.16), 751) : 0.0;
+  const vec3 BARK[4] = vec3[4](vec3(0.36, 0.31, 0.27), vec3(0.44, 0.40, 0.29), vec3(0.47, 0.31, 0.22), vec3(0.42, 0.40, 0.38)); vec3 ink = mix(BARK[vKind], vec3(0.58, 0.55, 0.51), vDead) * (1.0 + 0.25 * g); oC = vec4(inked(ink, nl > 0.0 ? nl * sunOn(vR, n * 0.03 + uSun * 0.03, uSun * 1.0) : 0.0, 0.6 * n.z, roofOver(inFrame(vR)).x), 1); }`;
+const leafV = `${HEAD}${EYE}
+uniform float uLeaf, uTime, uWind; uniform vec2 uSwap; uniform int uSingle; out vec3 vR; out float vTip; flat out uint vLeaf;
+const vec2 C[4] = vec2[4](vec2(0, -1), vec2(0.56, -0.1), vec2(-0.56, -0.1), vec2(0, 1));
+void main() { vec4 aA = row(0), aB = row(1);
+  gl_Position = vec4(0, 0, -9, 1); vTip = 0.0; vLeaf = 0u; vec3 r = from(aA.xyz); vR = r; if ((uSwap.y > 0.5) != (length(r.xy) >= uSwap.x)) return; float d = max(0.5, length(r)), one = 0.15 * uPx.x / d, u = uEven > 0.0 ? uEven : min(1.0, one * one / (uLight > 0.5 ? max(6.0, uLeaf) : uLeaf)), size = smooth1((u * 1.3 - aA.w) / (0.35 * u)); if (uLight < 0.5) size *= smooth1((d - 0.62) / 0.6); if (size <= 0.0) return;
+  int h = int(aB.w), kind = h >> 21, l = gl_VertexID / 4, k = gl_VertexID % 4; float a = rnd(h, l, 1), b = rnd(h, l, 2) * 2.0 - 1.0;
+  float s = 0.082 * size / sqrt(u) * (0.8 + 0.5 * a); if (uSingle > 1) { s *= 0.66; r += vec3(rnd(h, l, 3) - 0.5, rnd(h, l, 4) - 0.5, rnd(h, l, 5) - 0.5) * 0.17; }
+  if (uWind > 0.0) { float g = uWind * (0.4 + 0.8 * noise(vec2(dot(aA.xy, vec2(0.8, 0.6)) / 11.0 - uTime * 0.42, dot(aA.xy, vec2(-0.6, 0.8)) / 26.0), 78)); r.xy += vec2(0.8, 0.6) * g * 0.045 * noise(vec2(aA.x * 0.7 + uTime * 0.9, aA.z * 0.7 + b), 79) * min(1.0, 40.0 / d); }
+  vec3 to = uLight > 0.5 ? uSun : -r / d, x = normalize(cross(to, vec3(0.02, 0.01, 1))), y = cross(x, to); vec2 w = normalize(vec2(b, a - 0.75)); vec2 q = C[k] * s; if (kind == 1) q *= vec2(0.5, 1.45); else if (kind == 2) { q *= vec2(0.62, 1.35); } else if (kind == 3) q *= vec2(0.95, 0.72); r += x * (q.x * w.y + q.y * w.x) + y * (q.y * w.y - q.x * w.x);
+  vLeaf = (iThing & 0xffffffu) | uint(l) << 24; vTip = C[k].y; vR = r; gl_Position = place(r);
+}`;
+const leafF = `${HEAD}${LIGHT}${ROWS}
+in vec3 vR; in float vTip; flat in uint vLeaf;
+void main() { airTo(vR); vec4 aB = rowOf(int(vLeaf & 0xffffffu), 1); int h = int(aB.w), l = int(vLeaf >> 24), vKind = h >> 21; float a = rnd(h, l, 1), b = rnd(h, l, 2) * 2.0 - 1.0; vec3 vN = normalize(vec3(aB.xy, (aB.z < 0.0 ? -1.0 : 1.0) * sqrt(max(0.0, 1.0 - dot(aB.xy, aB.xy))))), vL = vec3(abs(aB.z), a, float(h & 255) / 255.0);
+  vN = normalize(vN + vec3(a - 0.5, b * 0.5, rnd(h, l, 6) - 0.3) * 0.7); float d = length(vR), o = vL.y, s = dot(vN, uSun), through = s * dot(vN, vR) > 0.0 ? 1.0 : 0.0, open = roofOver(inFrame(vR)).x;
+  /* (Close by each kind has its own leaf, told from the world's own grass as the valley's leaves stand to its grass; far off they go over into the wood's ink, as the land has it from afar.) */
+  const vec3 L0[4] = vec3[4](vec3(0.76, 0.68, 0.71), vec3(0.98, 0.78, 1.20), vec3(0.38, 0.45, 0.74), vec3(0.89, 0.63, 0.60)), L1[4] = vec3[4](vec3(1.11, 0.86, 0.92), vec3(1.38, 0.98, 1.66), vec3(0.64, 0.62, 0.95), vec3(1.29, 0.81, 0.81)); vec3 ink = uInk[5] * mix(L0[vKind], L1[vKind], o); ink = mix(ink, (vKind == 2 ? mix(uInk[14], uInk[13], 0.6) : uInk[13]) * (1.25 + 0.7 * o), smooth1((d - 80.0) / 420.0)) * (0.86 + 0.22 * vL.z); ink *= mix(vec3(1), vec3(1.25, 1.12, 0.55), through); /* (The sun on the side one sees, or through it, yellower.) */
+  oC = vec4(inked(ink * (1.0 + vTip * 0.06), sunOn(vR, uSun * 0.06, uSun * 0.7) * abs(s), 0.5 + 0.5 * abs(vN.z), open), 1); }`;
+const waterV = `${HEAD}${SEEN}
+layout(location = 0) in vec4 aW; layout(location = 1) in vec4 aX; layout(location = 2) in vec2 aE; /* x, y, z, along; across, fall, how deep, mud; and how far its true edge lies from here */
+out vec3 vR; out vec4 vX; void main() { vec3 r = from(aW.xyz); float d = length(r), far = smooth1((d - 45.0) / 40.0); r.xy += aE * far; vX = vec4(aW.w, aX.xyz); vR = r; gl_Position = place(r); gl_Position.z -= far * 2e-5 * gl_Position.w; }`;
+const waterF = `${HEAD}${LIGHT}
+in vec3 vR; in vec4 vX; uniform sampler2D uUnder; uniform highp sampler2D uDepth; uniform vec2 uSize; uniform float uTime;
+float deepAt(ivec2 at) { return exp2((texelFetch(uDepth, at, 0).r * 2.0 - 1.0 - uLens.w) / uLens.z); }
+void main() {
+  airTo(vR); ivec2 at = ivec2(gl_FragCoord.xy); float d = length(vR), wd = dot(vR, uAhead), px = d / uPx.x; vec3 v = vR / d; float s2 = vX.x, n2 = vX.y, fall = max(0.0, vX.z), farK = smooth1((d - 45.0) / 40.0);
+  /* (Outside its middle an edge's look is reckoned from beyond the face: a fall of nought may come out under it there.) */ float run = 0.35 + 5.0 * sqrt(fall), ro = 0.05 + 0.6 * fall, a1 = told(0.7, px), a2 = told(0.24, px), q1 = a1 > 0.0 ? a1 * noise(vec2((s2 - uTime * run) / 0.8, n2 / 0.3), 601) : 0.0, q2 = a2 > 0.0 ? a2 * noise(vec2((s2 - uTime * run * 1.25) / 0.27, n2 / 0.1), 602) : 0.0; vec2 m = ro * vec2(q1 + q2, q2 - q1);
+  ivec2 bent = clamp(at + ivec2(m * uPx.x / max(1.0, d) * 0.22), ivec2(0), ivec2(uSize) - 1); float deep = deepAt(bent); if (deep < wd) { bent = at; deep = deepAt(at); }
+  vec4 below = texelFetch(uUnder, bent, 0), here = texelFetch(uUnder, at, 0); float under = max(0.0, (deep / wd - 1.0) * -vR.z), goes = min((deep - wd) * d / wd, under * 2.6 + 0.02), own = max(0.03, vX.w); under = mix(under, own, farK); goes = max(0.0, mix(goes, min(own * 2.6, own / max(0.05, -v.z)), farK));
+  float lit = sunOn(vR, uSun * 0.02, uSun * 0.3); vec3 k = exp(-goes * vec3(0.95, 0.42, 0.36)), li = uSkyInk * roofOver(inFrame(vR)).x + uSunInk * 0.5 * clamp(uSun.z * 1.4, 0.0, 1.0) * lit, c = below.rgb * k * vec3(0.93, 0.95, 0.96) + uInk[12] * li * (1.0 - k);
+  /* (The sky in it: low down toward where one looks, higher up where it is turned up by a wave; the sun's own glint on the waves.) */
+  float dt = dot(v.xy, m) + v.z, away = 1.0 + v.z, f0 = clamp(0.02 + 0.98 * away * away * away * away * away * (1.0 - 0.7 * smooth1(fall / 0.5)), 0.0, 0.9); vec3 up = normalize(vec3(v.xy - 2.0 * dt * m, max(0.02, v.z - 2.0 * dt))); c = mix(c, mix(uThere, uRound * 0.62, smoothstep(0.02, 0.7, up.z)), f0); float gl = max(0.0, dot(up, uSun)); gl = pow(gl, 300.0) * 0.5 * lit; c += uSunInk * gl;
+  float br = fall > 0.012 ? smooth1((fall - 0.012) / 0.09) * smooth1((0.55 - under) / 0.4) : 0.0;
+  if (br > 0.0) { float w0 = noise(vec2(s2 / 3.6, n2 / 1.1), 605) + 0.5 * noise(vec2(s2 / 1.2, n2 / 0.5), 604), w1 = noise(vec2((s2 - uTime * run * 1.1) / 0.34, n2 / 0.10), 603) + 0.7 * noise(vec2((s2 - uTime * run * 1.3) / 0.11, n2 / 0.045), 606) * a2, q = smooth1((w1 - 0.55 + 0.5 * br * smooth1((w0 + 0.1) / 0.5)) / 0.3) * smooth1((w0 - 0.12) / 0.3) * 0.75 * br; c = mix(c, vec3(0.886, 0.925, 0.941) * (uSkyInk + uSunInk * (0.15 + 0.65 * lit)), q * 0.7); }
+  float day = 0.04 + 0.96 * smoothstep(-0.15, 0.2, uSun.z), across = 1.0 - down * down; c = mix(c, mix(uRound, uThere, across * across) * day, veil); oC = vec4(mix(here.rgb, c, 1.0 - smoothstep(250.0, 500.0, d)), 1);
+}`;
+const pebbleS = `${HEAD}flat in float vRound; in vec2 vQ; void main() { if (dot(vQ, vQ) > 1.0) discard; }`;
+exports.NEAR_PROGRAMS = { stone: [stoneV, stoneF], pebble: [pebbleV, pebbleF], blade: [bladeV, bladeF], wood: [woodV, woodF], leaf: [leafV, leafF], water: [waterV, waterF], stoneS: [stoneV, `${HEAD}${PLAIN}`], pebbleS: [pebbleV, pebbleS], bladeS: [bladeV, `${HEAD}${PLAIN}`], woodS: [woodV, `${HEAD}${PLAIN}`], leafS: [leafV, `${HEAD}${PLAIN}`] };
+exports.BALL = (() => {
+    const g = (1 + Math.sqrt(5)) / 2, gl = Math.sqrt(1 + g * g), V = [[-1, g, 0], [1, g, 0], [-1, -g, 0], [1, -g, 0], [0, -1, g], [0, 1, g], [0, -1, -g], [0, 1, -g], [g, 0, -1], [g, 0, 1], [-g, 0, -1], [-g, 0, 1]].map((v) => v.map((c) => c / gl)), F = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8], [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]];
+    const mids = new Map(), mid = (a, b) => { const k = a < b ? a * 999 + b : b * 999 + a; let m = mids.get(k); if (m === undefined) {
+        const v = [0, 1, 2].map((c) => (V[a][c] + V[b][c]) / 2), l = Math.hypot(...v);
+        V.push(v.map((c) => c / l));
+        m = V.length - 1;
+        mids.set(k, m);
+    } return m; }, cut = (L) => L.flatMap(([a, b, c]) => { const x = mid(a, b), y = mid(b, c), z = mid(c, a); return [[a, x, z], [b, y, x], [c, z, y], [x, y, z]]; });
+    const F80 = cut(F), F320 = cut(F80);
+    return { corners: Float32Array.from(V.flat()), index: Uint16Array.from([...F.flat(), ...F80.flat(), ...F320.flat()]), from: [0, 60, 300], faces: [20, 80, 320] };
+})();
+exports.BLADES = { index: Uint16Array.from([...Array.from({ length: 13 }, (_, b) => [0, 1, 2, 1, 3, 2, 2, 3, 4].map((v) => b * 5 + v)).flat(), ...Array.from({ length: 13 }, (_, b) => [0, 1, 4].map((v) => b * 5 + v)).flat()]), thin: 117 };
+exports.LEAF = Uint16Array.from([0, 1, 2].flatMap((l) => [0, 1, 2, 1, 3, 2].map((v) => v + l * 4)));
+
+},
+function (module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
 exports.Near = exports.NEAR_BUDGET = void 0;
-const call_up_1 = require(8);
-const near_words_1 = require(7);
+const call_up_1 = require(11);
+const near_words_1 = require(12);
+const shade_1 = require(10);
 const squares_1 = require(0);
 const RUNG = { ball: 9, stones: 260_000, full: 9, last: 150, blades: 0.62, leaf: 6 };
 exports.NEAR_BUDGET = { faces: 1_600_000, shade: 500_000 };
-const SHADE = 1024, WIDE = 38, DEEP = 160, EVERY = 8;
+const WIDE = 18, DEEP = 170;
+const AWAY = 0.09;
 const NAMES = { stone: 'stones', pebble: 'pebbles', blade: 'blades', wood: 'wood', leaf: 'leaves' };
 const bladesOf = (band, fine) => Math.min(1, (band === 0 ? 1 : band === 1 ? 0.62 : 0.4) * RUNG.blades * Math.min(1.6, fine));
 const LARGER = (a, b) => b.blades - a.blades;
 class Near {
     things;
-    told = { faces: 0, shade: 0, draws: 0, fine: 1, drewShade: false, by: {} };
+    told = { faces: 0, shade: 0, draws: 0, fine: 1, drewShade: false, near: false, by: {} };
     most = 1;
     budget = { ...exports.NEAR_BUDGET };
     shows = { stone: true, tuft: true, wood: true, leaf: true };
@@ -2169,9 +2976,9 @@ class Near {
     pebbles = 0.5;
     fine = 0.8;
     card = null;
-    frame = 0;
-    shadeAt = '';
-    drawnAt = -99;
+    land = null;
+    cast = null;
+    shade = null;
     sun = { middle: [0, 0, 0], su: [1, 0, 0], sv: [0, 1, 0], to: [0, 0, 1], one: 0 };
     F;
     parts;
@@ -2185,7 +2992,7 @@ class Near {
         this.call = new call_up_1.CallUp(things.cut ?? (0, call_up_1.cutTiles)(things), this.parts);
         this.F = [e, [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]], q];
     }
-    lost() { this.card = null; this.askedOf = null; this.asked.clear(); this.here = false; this.waited = 0; this.call.lost(); this.shadeAt = ''; }
+    lost() { this.card = null; this.askedOf = null; this.asked.clear(); this.here = false; this.waited = 0; this.call.lost(); this.shade?.lost(); }
     into = (v) => [(0, squares_1.dot)(v, this.F[0]), (0, squares_1.dot)(v, this.F[1]), (0, squares_1.dot)(v, this.F[2])];
     outOf = (v) => [0, 1, 2].map((c) => v[0] * this.F[0][c] + v[1] * this.F[1][c] + v[2] * this.F[2][c]);
     asked = new Map();
@@ -2263,18 +3070,7 @@ class Near {
                     for (const v of [a, a + 1, a + 7, a + 1, a + 8, a + 7])
                         I[i++] = v;
                 } buffer(gl.ELEMENT_ARRAY_BUFFER, I); });
-        const shade = gl.createTexture();
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, shade);
-        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADE, SHADE);
-        for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]])
-            gl.texParameteri(gl.TEXTURE_2D, k, v);
-        const frame = gl.createFramebuffer();
-        gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
-        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shade, 0);
-        this.shadeAt = '';
-        this.drawnAt = -99;
-        return (this.card = { gl, P, stones, blades, plain, leaves, face, faces, shade, frame });
+        return (this.card = { gl, P, stones, blades, plain, leaves, face, faces });
     }
     here = false;
     warmed = 0;
@@ -2282,6 +3078,10 @@ class Near {
         if (this.warmed >= 80 || this.parts.length === 0)
             return;
         this.warmed += 1;
+        if (this.warmed === 80 && this.land !== null) {
+            this.shaded(this.land).early();
+            return;
+        }
         const s = this.sight, g = this.rung, out = this.shadeLots, at = [0, 0, this.parts[0].hi + 1.7], light = this.warmed % 8 === 0;
         s.ex = s.ey = 0;
         s.ez = at[2];
@@ -2402,7 +3202,7 @@ class Near {
         }
         return faces;
     }
-    use(gl, name, eye, look, light) {
+    use(gl, name, eye, look, light, way = null, size = 1, even = 0) {
         const o = this.card.P[name], { at } = o, E = this.eyeHere, px = 1 / eye.cell, S = this.sun, A = 2 / Math.log2(2e8 / 0.04), lens = [2 / (eye.w * eye.cell), 2 / (eye.h * eye.cell), A, -1 - A * Math.log2(0.04)];
         gl.useProgram(o.p);
         const f3 = (n, v) => { if (at[n])
@@ -2416,9 +3216,11 @@ class Near {
         f3('uSV', S.sv);
         gl.uniform4f(at.uLens, lens[0], lens[1], lens[2], lens[3]);
         gl.uniform4f(at.uS, ...(this.fromEye()), S.one);
-        gl.uniform2f(at.uPx, px, SHADE / 2);
+        gl.uniform2f(at.uPx, px, size / 2);
+        gl.uniform1f(at.uDeep, way?.deep ?? 1);
+        gl.uniform1f(at.uEven, even);
         gl.uniform1f(at.uLight, light);
-        gl.uniform1f(at.uTell, Math.min(1.5, this.fine) * (name === 'pebble' ? this.pebbles : 1));
+        gl.uniform1f(at.uTell, even > 0 ? 1e9 : Math.min(1.5, this.fine) * (name === 'pebble' ? this.pebbles : 1));
         gl.uniform1f(at.uSoft, name === 'pebble' ? this.pebbles : 1);
         gl.uniform1f(at.uHigh, E[2]);
         gl.uniform4fv(at.uAirClean, look.air.uAirClean);
@@ -2430,7 +3232,12 @@ class Near {
             f3('uThere', look.there);
             f3('uRound', look.round);
             gl.uniform3fv(at.uInk, look.matters);
-            gl.uniform1i(at.uShade, 4);
+            if (this.shade !== null)
+                this.shade.tell(gl, at, false, this.back(look));
+            else {
+                (0, shade_1.places)(gl, at);
+                gl.uniform4f(at.uShadeOn, 0, 0, 0, 0);
+            }
         }
         gl.uniform2f(at.uFull, RUNG.full * this.fine, RUNG.last * Math.min(1.35, 0.5 + 0.5 * this.fine));
         gl.uniform1f(at.uLeaf, RUNG.leaf / (this.fine * this.fine));
@@ -2452,8 +3259,6 @@ class Near {
         gl.uniform1i(o.at.uUnder, 5);
         gl.uniform1i(o.at.uDepth, 6);
         gl.uniform2f(o.at.uSize, eye.w, eye.h);
-        gl.activeTexture(gl.TEXTURE4);
-        gl.bindTexture(gl.TEXTURE_2D, c.shade);
         gl.enable(gl.DEPTH_TEST);
         gl.depthFunc(gl.LEQUAL);
         gl.disable(gl.BLEND);
@@ -2477,25 +3282,24 @@ class Near {
         run(from, to);
         gl.bindVertexArray(null);
         under.forEach((_, k) => { gl.activeTexture(gl.TEXTURE5 + k); gl.bindTexture(gl.TEXTURE_2D, null); });
+        this.shade?.clear(gl);
     }
     eyeHere = [0, 0, 0];
     fromEye = () => [0, 1, 2].map((c) => (0, squares_1.dot)([this.sun.su, this.sun.sv, this.sun.to][c], this.sun.middle) - (0, squares_1.dot)([this.sun.su, this.sun.sv, this.sun.to][c], this.eyeHere));
-    forLand() { if (this.card === null || this.sun.one === 0)
-        return null; return { su: this.outOf(this.sun.su), sv: this.outOf(this.sun.sv), to: this.outOf(this.sun.to), at: [...this.fromEye(), this.sun.one], texture: this.card.shade }; }
-    go(gl, eye, look, light) {
-        const c = this.card, { start, many } = this.call, told = this.told, swap = Math.sqrt((0.15 * 0.15 * 1.3 * 16) / this.rung.leaf) / eye.cell;
+    go(gl, eye, look, way = null, list = this.call, size = 1, even = 0) {
+        const c = this.card, light = way === null ? 0 : 1, { start, many } = list, told = this.told, swap = Math.sqrt((0.15 * 0.15 * 1.3 * 16) / this.rung.leaf) / eye.cell;
         let now = '', o = null;
-        this.call.send(gl);
+        this.call.send(gl, way === null);
         for (let g = 0; g < call_up_1.SLOTS; g += 1) {
             const n = many[g];
             if (n === 0)
                 continue;
             const what = g < call_up_1.PEBBLES ? 'stone' : g < call_up_1.TUFTS ? 'pebble' : g < call_up_1.WOOD ? 'blade' : g < call_up_1.LEAVES ? 'wood' : 'leaf';
             if (o === null || what !== now) {
-                o = this.use(gl, light ? `${what}S` : what, eye, look, light);
+                o = this.use(gl, light ? `${what}S` : what, eye, look, light, way, size, even);
                 gl.uniform1i(o.at.uRows, 5);
                 gl.bindVertexArray(what === 'stone' ? c.stones : what === 'blade' ? c.blades : what === 'leaf' ? c.leaves : c.plain);
-                gl.bindBuffer(gl.ARRAY_BUFFER, this.call.buffer);
+                gl.bindBuffer(gl.ARRAY_BUFFER, list.buffer);
                 now = what;
             }
             gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 0, start[g] * 4);
@@ -2517,13 +3321,13 @@ class Near {
                 gl.drawElementsInstanced(gl.TRIANGLES, faces * 3, gl.UNSIGNED_SHORT, (thin ? near_words_1.BLADES.thin : 0) * 2, n);
             }
             else if (what === 'wood') {
-                gl.uniform2f(o.at.uSwap, swap, g - call_up_1.WOOD);
+                gl.uniform2f(o.at.uSwap, even > 0 ? 0 : swap, g - call_up_1.WOOD);
                 gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
             }
             else {
                 const leaves = g - call_up_1.LEAVES < 2 ? 3 : 1;
                 faces = 2 * leaves;
-                gl.uniform2f(o.at.uSwap, swap, (g - call_up_1.LEAVES) & 1);
+                gl.uniform2f(o.at.uSwap, even > 0 ? 0 : swap, (g - call_up_1.LEAVES) & 1);
                 gl.uniform1i(o.at.uSingle, leaves);
                 gl.drawElementsInstanced(gl.TRIANGLES, 6 * leaves, gl.UNSIGNED_SHORT, 0, n);
             }
@@ -2563,11 +3367,12 @@ class Near {
         out.n = n;
         return out;
     }
+    shaded(land) { return (this.shade ??= new shade_1.Shade(this.things, this.parts, this.call, (l, f, i, j) => land.get(l, f, i, j), (names) => land.ask(names))); }
+    aim(way) { const S = this.sun; S.middle = way.middle; S.su = way.su; S.sv = way.sv; S.to = way.to; S.one = 1 / way.wide; }
     prepare(gl, eye, look) {
-        this.frame += 1;
         this.told.faces = this.told.shade = this.told.draws = 0;
         this.told.by = {};
-        this.told.drewShade = false;
+        this.told.drewShade = this.told.near = false;
         this.lots.n = 0;
         const q = this.things.at, re = Math.sqrt((0, squares_1.dot)(eye.at, eye.at)), d = (0, squares_1.dot)(eye.at, q), E = [(0, squares_1.dot)(eye.at, this.F[0]), (0, squares_1.dot)(eye.at, this.F[1]), 0];
         if (d <= 0 || Math.hypot(E[0], E[1]) > 30_000 || re - squares_1.RADIUS > 9000) {
@@ -2577,8 +3382,8 @@ class Near {
         }
         E[2] = re - squares_1.RADIUS;
         this.eyeHere = E;
-        const c = this.start(gl);
-        this.here = true;
+        this.start(gl);
+        this.here = this.told.near = true;
         const px = 1 / eye.cell, R = this.into(eye.right), D = this.into(eye.down), A = this.into(eye.ahead), s = this.sight, g = this.rung;
         s.ex = E[0];
         s.ey = E[1];
@@ -2592,66 +3397,49 @@ class Near {
                 this.fine *= 0.97;
         }
         this.told.fine = this.fine;
-        if (this.lots.n === 0) {
-            this.sun.one = 0;
-            return true;
-        }
         const S = this.sun, to = this.into(look.sun), hl = Math.hypot(to[0], to[1]) || 1e-6;
         S.to = to;
         S.su = [-to[1] / hl, to[0] / hl, 0];
         S.sv = [(-to[0] * to[2]) / hl, (-to[1] * to[2]) / hl, hl];
-        const feet = [E[0] + A[0] * WIDE * 0.45, E[1] + A[1] * WIDE * 0.45, Math.max(this.parts[0]?.lo ?? 0, E[2] - 40)], step = (2 * WIDE) / SHADE * 32, snap = (v) => Math.floor(v / step) * step, abc = [snap((0, squares_1.dot)(feet, S.su)), snap((0, squares_1.dot)(feet, S.sv)), snap((0, squares_1.dot)(feet, S.to))], name = `${abc}|${to.map((v) => v.toFixed(3))}`;
-        if (!this.shadows || E[2] - (this.parts[0]?.lo ?? 0) > 400) {
-            S.one = 0;
+        const floor = Math.max(this.parts[0]?.lo ?? 0, this.things.water?.level !== undefined ? Math.min(E[2] - 1, this.things.water.level) : E[2] - 40);
+        S.one = 0;
+        if (!this.shadows || this.land === null) {
+            if (this.shade !== null)
+                this.shade.on = false;
             return true;
         }
-        if (name !== this.shadeAt && this.frame - this.drawnAt >= EVERY) {
-            this.shadeAt = name;
-            this.drawnAt = this.frame;
-            S.middle = [0, 1, 2].map((k) => abc[0] * S.su[k] + abc[1] * S.sv[k] + abc[2] * S.to[k]);
-            S.one = 1 / WIDE;
-            const near = this.throwers(E, px);
-            s.sun.middle = S.middle;
-            s.sun.su = S.su;
-            s.sun.sv = S.sv;
-            s.sun.to = S.to;
-            gl.activeTexture(gl.TEXTURE4);
-            gl.bindTexture(gl.TEXTURE_2D, null);
-            gl.bindFramebuffer(gl.FRAMEBUFFER, c.frame);
-            gl.viewport(0, 0, SHADE, SHADE);
-            gl.enable(gl.DEPTH_TEST);
-            gl.depthFunc(gl.LEQUAL);
-            gl.depthMask(true);
-            gl.disable(gl.BLEND);
-            gl.disable(gl.CULL_FACE);
-            gl.clearDepth(1);
-            gl.clear(gl.DEPTH_BUFFER_BIT);
-            this.call.list(s, g, near.all, near.n, true);
-            this.go(gl, eye, look, 1);
-            this.told.drewShade = true;
-        }
+        const shade = this.shaded(this.land);
+        shade.on = true;
+        const px_ = px;
+        shade.prepare(gl, eye, E, A, floor, to, (way) => { this.aim(way); const near = this.throwers(E, px_); s.sun.middle = way.middle; s.sun.su = way.su; s.sun.sv = way.sv; s.sun.to = way.to; s.sun.wide = way.wide; s.sun.deep = way.deep; return this.call.list(s, g, near.all, near.n, true); }, (list, way, size, middle) => { const was = this.told.shade; this.aim(way); this.go(gl, eye, look, way, list, size, middle ? shade_1.FEW : 0); return this.told.shade - was; }, this.cast);
+        S.to = to;
+        S.su = [-to[1] / hl, to[0] / hl, 0];
+        S.sv = [(-to[0] * to[2]) / hl, (-to[1] * to[2]) / hl, hl];
+        S.one = 0;
+        this.told.drewShade = shade.told.near || shade.told.middle;
         return true;
     }
+    thrown = [0, 0, 0];
+    back(look) { const g = look.grown, up = Math.max(0, this.sun.to[2]); for (let c = 0; c < 3; c += 1)
+        this.thrown[c] = (g[c] * 0.7 + g[3 + c] * 0.3) * (look.skyInk[c] * 0.6 + look.sunInk[c] * 0.67 * up) * 1.4; return this.thrown; }
+    square(gl, at, way) { const d = [0, 1, 2].map((k) => way.middle[k] - this.eyeHere[k]), put = (n, v, s, more) => { const o = this.outOf(v); gl.uniform4f(at[n], o[0] * s, o[1] * s, o[2] * s, more - (0, squares_1.dot)(v, d) * s); }; put('uSqU', way.su, 1 / way.wide, 0); put('uSqV', way.sv, 1 / way.wide, 0); put('uSqW', way.to, -1 / way.deep, AWAY / way.deep); }
     draw(gl, eye, look) {
         if (this.card === null || this.lots.n === 0)
             return;
         this.call.list(this.sight, this.rung, this.lots.all, this.lots.n, false);
-        gl.activeTexture(gl.TEXTURE4);
-        gl.bindTexture(gl.TEXTURE_2D, this.card.shade);
         gl.enable(gl.DEPTH_TEST);
         gl.depthFunc(gl.LEQUAL);
         gl.disable(gl.BLEND);
         gl.disable(gl.CULL_FACE);
-        this.go(gl, eye, look, 0);
+        this.go(gl, eye, look);
+        this.shade?.clear(gl);
     }
-    change(x, y, r, f) { const n = this.call.change(x, y, r, f); if (n > 0) {
-        this.shadeAt = '';
-        this.drawnAt = -99;
-    } return n; }
+    change(x, y, r, f) { const n = this.call.change(x, y, r, f); if (n > 0)
+        this.shade?.change(x, y, r); return n; }
 }
 exports.Near = Near;
 
-}]; const require = (id) => { if (!M[id]) { M[id] = { exports: {} }; F[id](M[id], M[id].exports, require); } return M[id].exports; }; return Object.assign({}, require(0), require(1), require(2), require(3), require(6), require(7), require(9), require(8)); })();
+}]; const require = (id) => { if (!M[id]) { M[id] = { exports: {} }; F[id](M[id], M[id].exports, require); } return M[id].exports; }; return Object.assign({}, require(0), require(1), require(2), require(3), require(9), require(12), require(13), require(11)); })();
 const OLDLAND = (() => { const HEAD = ROUND.PROGRAMS.half[0].split('void main')[0], VEIL = ROUND.PROGRAMS.land[0].slice(HEAD.length).split('layout(location = 0) in vec4 iMid')[0]; const exports = {}; ((exports, require) => {"use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.CORNER_TEXELS = exports.PROGRAMS = exports.ABOVE = exports.INKS = exports.SKIN = void 0;
@@ -2799,10 +3587,14 @@ void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = texelFetch(uNow, p, 0);
 exports.PROGRAMS = { lay: [FULL, layF], river: [riverV, riverF], skin: [FULL, skinF(false)], close: [FULL, skinF(true)], half: [FULL, halfF], land: [landV, landF(false)], count: [landV, landF(true)] };
 exports.CORNER_TEXELS = squares_1.CORNERS * squares_1.CORNERS * 2;
 })(exports, (n) => (/ground-words/.test(n) ? { GROUND_WORDS: '' } : /one-air/.test(n) ? { VEIL_FOR_CARD: VEIL } : ROUND)); return exports.PROGRAMS.land; })();
-const WAYS = (() => { const once = (t, a, b) => { if (t.split(a).length !== 2) throw new Error('not once: ' + a.slice(0, 70)); return t.replace(a, () => b); }, [v, f] = ROUND.PROGRAMS.land, [v0, f0] = OLDLAND, ask = 'vSquare = ivec3(texelFetch(uPlaces, ivec2(int(vUV.z + 0.5), 0), 0).xyz);';
+const WAYS = (() => { const once = (t, a, b) => { if (t.split(a).length !== 2) throw new Error('not once: ' + a.slice(0, 70)); return t.replace(a, () => b); }, [v, f] = ROUND.PROGRAMS.land, line = (t, a) => t.split('\n').find((l) => l.startsWith(a)), ask = 'vSquare = ivec3(texelFetch(uPlaces, ivec2(int(vUV.z + 0.5), 0), 0).xyz);';
+  /* Told out of the drawer as it stands, whatever else has changed in it: only the two old things are put back. Every corner hands the square's number on: */
+  const hands = (out, set) => once(once(once(once(v, 'out float vDown;', 'out float vDown; ' + out), 'void main() {', 'void main() { int l_ = int(iSkin.x + 0.5), p_ = int(iHow.z + 0.5); ' + set), ', iSkin.x); vWas', ', float(l_ & 511)); vWas'), 'int f = int(iHow.z + 0.5);', 'int f = p_ & 7;'), handed = hands('flat out ivec3 vSquare;', 'vSquare = ivec3((p_ >> 3) & 1023, p_ >> 13, l_ >> 9);'), given = (t) => once(once(t, 'uniform highp usampler2D uPlaces; ivec3 vSquare;', 'flat in ivec3 vSquare;'), ask, '');
+  /* ...and the chance numbers are worked out at every look, at every height: */
+  const worked = once(once(once(f, line(f, 'float patches('), line(OLDLAND[1], 'float lot(') + ' ' + line(OLDLAND[1], 'float patches(')), 'if (uGrain > 0.0) {', '{'), ' * uGrain;', ';');
   /* Both numbers in one program, so that nothing but the number can differ: red where a look's square, green where its layer is not the one its corners hand on. */
-  const both = once(once(once(v, 'out float vDown;', 'out float vDown; flat out ivec4 vHanded;'), 'void main() {', 'void main() { int l_ = int(iSkin.x + 0.5), p_ = int(iHow.z + 0.5); vHanded = ivec4((p_ >> 3) & 1023, p_ >> 13, l_ >> 9, l_ & 511);'), ', iSkin.x); vWas', ', float(vHanded.w)); vWas').replace('int f = int(iHow.z + 0.5);', 'int f = p_ & 7;'), odd = once(f, 'void main() {', 'flat in ivec4 vHanded; void main() {').trimEnd().replace(/[}]$/, ' oC = vec4(vSquare != vHanded.xyz ? 1.0 : 0.0, int(vUV.z + 0.5) != vHanded.w ? 1.0 : 0.0, 1, 1); }');
-  return { 'where they disagree': { v: both, f: odd, was: true }, 'as it was': { v: v0, f: f0, was: true }, 'the grain from a picture': { v: v0, f: once(once(f, 'uniform highp usampler2D uPlaces; ivec3 vSquare;', 'flat in ivec3 vSquare;'), ask, ''), was: true }, 'the square looked up': { v, f: once(once(f0, 'flat in ivec3 vSquare;', 'uniform highp usampler2D uPlaces; ivec3 vSquare;'), 'void main() {', 'void main() { ' + ask), was: false }, 'as it is now': { v, f, was: false }, 'without the grain': { v, f: once(f, 'if (uGrain > 0.0) {', 'if (uGrain > 9.0) {'), was: false } }; })();
+  const odd = once(f, 'void main() {', 'flat in ivec4 vHanded; void main() {').trimEnd().replace(/[}]$/, ' oC = vec4(vSquare != vHanded.xyz ? 1.0 : 0.0, int(vUV.z + 0.5) != vHanded.w ? 1.0 : 0.0, 1, 1); }');
+  return { 'where they disagree': { v: hands('flat out ivec4 vHanded;', 'vHanded = ivec4((p_ >> 3) & 1023, p_ >> 13, l_ >> 9, l_ & 511);'), f: odd, was: true }, 'as it was': { v: handed, f: given(worked), was: true }, 'the grain from a picture': { v: handed, f: given(f), was: true }, 'the square looked up': { v, f: worked, was: false }, 'as it is now': { v, f, was: false }, 'without the grain': { v, f: once(f, 'if (uGrain > 0.0) {', 'if (uGrain > 9.0) {'), was: false } }; })();
 /** The land drawn by one of them; made when first asked for. */
 function wayOf(gl, name) { const w = WAYS[name]; if (w.gl === gl && w.P) return w.P; const p = gl.createProgram(); for (const [k, t] of [[gl.VERTEX_SHADER, w.v], [gl.FRAGMENT_SHADER, w.f]]) { const s = gl.createShader(k); gl.shaderSource(s, t); gl.compileShader(s); gl.attachShader(p, s); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(name + ': ' + gl.getProgramInfoLog(p) + gl.getAttachedShaders(p).map((s) => gl.getShaderInfoLog(s)).join(' ')); const at = {}; for (let k = 0; k < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); k += 1) { const u = gl.getActiveUniform(p, k); at[u.name.replace('[0]', '')] = gl.getUniformLocation(p, u.name); } w.gl = gl; return (w.P = { p, at }); }
 function landBy(gl, round, eye, name) { const own = round.card.P.land; round.card.P.land = wayOf(gl, name); globalThis.WAS = WAYS[name].was; try { round.land(gl, eye); } finally { round.card.P.land = own; globalThis.WAS = false; } }
@@ -2836,7 +3628,7 @@ const ruler = (() => { let o = null, v = null; return () => { if (o === null) { 
     const begin = () => { gl.bindFramebuffer(gl.FRAMEBUFFER, own.m); gl.viewport(0, 0, W, H); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.disable(gl.BLEND); gl.clearColor(0.54, 0.65, 0.78, 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }, end = () => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, own.m); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, own.f[0]); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); };
     const ways = { 'the ruler (1.16 ms when this chip runs freely)': () => { begin(); ruler(); } }; for (const n of NAMES) ways[`the land alone, ${n}`] = (e) => { begin(); landBy(gl, round, e, n); end(); }; for (const n of ['as it was', 'as it is now']) ways[`its corners only, ${n}`] = (e) => { gl.bindFramebuffer(gl.FRAMEBUFFER, own.m); gl.viewport(0, 0, W, H); gl.enable(gl.RASTERIZER_DISCARD); landBy(gl, round, e, n); gl.disable(gl.RASTERIZER_DISCARD); };
     if (whole) for (const n of ['as it was', 'as it is now']) ways[`the whole bank, ${n}`] = (e) => { begin(); near.draw(gl, e, look); landBy(gl, round, e, n); if (near.wets(e)) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, own.m); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, own.u.f); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, own.m); near.water(gl, e, look, own.u.t); } end(); };
-    const ready = (e, dt) => { spent = 0; round.prepare(gl, e, dt); if (whole) near.prepare(gl, e, look); }, shown = () => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, own.f[0]); const a = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, a); return a; };
+    const ready = (e, dt) => { spent = 0; round.prepare(gl, e, dt); if (whole) { near.land = source; near.cast = (way) => round.cast(gl, e, way); round.risen(); near.prepare(gl, e, look); } }, shown = () => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, own.f[0]); const a = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, a); return a; };
     say(`${name}: making its programs...`); if (whole) round.near = near; for (let k = 0; k < 3; k += 1) { ready(at(0), 0.1); for (const f of Object.values(ways)) f(at(0)); wait(); await next(); } /* (Nothing is timed the first time it is done.) */
     /* The square looked up beside the square handed on, all else alike: the same picture, on this very card. */ ways['the land alone, the grain from a picture'](at(0)); const a = shown(); ways['the land alone, as it is now'](at(0)); const b = shown(); let off = 0; for (let k = 0; k < a.length; k += 4) if (a[k] !== b[k] || a[k + 1] !== b[k + 1] || a[k + 2] !== b[k + 2]) off += 1; begin(); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); landBy(gl, round, at(0), 'where they disagree'); end(); const o = shown(); let odd = 0, slip = 0; for (let k = 0; k < o.length; k += 4) if (o[k + 1]) slip += 1; else if (o[k]) odd += 1; /* (slip: at a sliver's edge the skin's own number is stretched past its corners, so the look reads another skin altogether, as it did this morning) */
     say(`${name}, turning.`); const from = performance.now(); let last = from; while (performance.now() - from < SECS * 1000) {
