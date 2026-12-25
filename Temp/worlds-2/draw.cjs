@@ -1,14 +1,14 @@
 /**
- * WORLDS 2: THE SAME FIFTY WORLDS (Temp/fifty-worlds: every so-manieth of all with ground, same place, distance and light), with any switches of both lanes. Worlds without water that have a past are drawn on paper
+ * WORLDS 2: THE SAME FIFTY WORLDS (Temp/fifty-worlds: every so-manieth of all with ground, same place, distance and light), with any switches of both lanes. Worlds without a sea that have a past, with air or without (past.ts `noSea`), are drawn on paper
  * (round/paper-dead.ts), as the line will have them; all else by the site's own ground code, under the weather of an hour when its own sun stands where the picture's does.
  *   node Temp/worlds-2/draw.cjs <folder> <part> <parts> <none | all | switches by commas> [only: numbers by commas, 0 to 49] [size 240] [plain | turned | a place x:y:z]
  * `turned`: each world 40 degrees on about its axis, and lit from the other side (THE TRUE TEST). `upright`: the same place with north up (and upright:x:y:z another). `all`: everything but air by cause. A switch of PASTS is written past, wet; the frozen sea and storm cloud without dots (globe.ts PALE) pale; of CLIMATE_FIRST as it is.
  * PAPER=0 in front: the dead ones by the site's ground code too.
  */
-const fs = require('node:fs'); const path = require('node:path'); const sharp = require('sharp'); const { fly } = require('../terrain-readable/lib.cjs'); const { open, ball, unit, cross } = require('../world-pasts/lib.cjs');
-const ALL = 'past,wet,seas,on,winds,storm,ice,pale'; const HIGH = 0.74; const TURN = (40 * Math.PI) / 180;
+const fs = require('node:fs'); const path = require('node:path'); const sharp = require('sharp'); const { fly } = require('../terrain-readable/lib.cjs'); const { open, ball, cloudsOf, unit, cross } = require('../world-pasts/lib.cjs');
+const ALL = 'past,wet,dry,seas,on,winds,storm,ice,pale'; const HIGH = 0.74; const TURN = (40 * Math.PI) / 180;
 const [out, part, parts, asked = 'none', only = '', size = '240', view = 'plain'] = process.argv.slice(2); const S = +size; const L = open(); const F = L.get('climate-first.ts').CLIMATE_FIRST;
-for (const k of (asked === 'all' ? ALL : asked).split(',')) if (k !== 'none') { if (k === 'past') L.P.PASTS.on = true; else if (k === 'wet') L.P.PASTS.wet = true; else if (k === 'pale') L.G.PALE.ice = L.G.PALE.storm = true; else if (k in F) F[k] = true; else throw new Error(`no such switch: ${k}`); }
+for (const k of (asked === 'all' ? ALL : asked).split(',')) if (k !== 'none') { if (k === 'past') L.P.PASTS.on = true; else if (k === 'wet') L.P.PASTS.wet = true; else if (k === 'dry') L.P.PASTS.dry = true; else if (k === 'pale') L.G.PALE.ice = L.G.PALE.storm = true; else if (k in F) F[k] = true; else throw new Error(`no such switch: ${k}`); }
 /* (All but `upright` lie on their side: east is up, south to the right, and the equator an upright line a third of the way right of the middle.) */ let g = unit([0.62, 0.34, 0.71]); if (view.includes(':')) g = unit(view.replace('upright:', '').split(':').map(Number)); if (view === 'turned') g = [g[0] * Math.cos(TURN) + g[2] * Math.sin(TURN), g[1], g[2] * Math.cos(TURN) - g[0] * Math.sin(TURN)];
 const side = view === 'turned' ? 1 : -1; const t = view.startsWith('upright') ? unit([-g[0] * g[1], 1 - g[1] * g[1], -g[2] * g[1]]) : unit([g[2], 0, -g[0]]); const right = cross(t, g); const flat = Math.sqrt(1 - HIGH * HIGH);
 // (fly's own sun: to the left and a little behind; `turned`: to the right.)
@@ -22,7 +22,7 @@ function weather(b) {
 }
 const want = only === '' ? Array.from({ length: 50 }, (_, n) => n) : only.split(',').map(Number); fs.mkdirSync(out, { recursive: true });
 (async () => { for (const n of want.filter((_, i) => i % +parts === +part)) { const from = Date.now(); const { b, sun: star } = list[Math.floor(((n + 0.5) * list.length) / 50)]; const w = L.T.makeWorld(b, star); Object.assign(w, { body: b }); let raw;
-  if (w.past?.dead && !w.past.iron && process.env.PAPER !== '0') { raw = ball(L, w, { g, sun, S, away: 1.75, fill: 0.766, up: t }); for (let i = 0; i < raw.length; i += 3) if (raw[i] + raw[i + 1] + raw[i + 2] <= 27) raw[i] = raw[i + 1] = raw[i + 2] = 0; }
+  if (w.past && !w.past.iron && (w.past.dead || (L.P.PASTS.dry && L.P.noSea(w.water, w.first?.global))) && process.env.PAPER !== '0') { raw = ball(L, w, { g, sun, S, away: 1.75, fill: 0.766, up: t, cloud: w.thick > 0.15 ? cloudsOf(L, w, weather(b), sunLon) : null }); for (let i = 0; i < raw.length; i += 3) if (raw[i] + raw[i + 1] + raw[i + 2] <= 27) raw[i] = raw[i + 1] = raw[i + 2] = 0; }
   else { const grid = weather(b); let last = null; fly(L, { id: b.id, path: 'still', away: 1.75, frames: 1, W: S, H: S, over: { g, t }, white: true, sunHigh: HIGH, suns: () => ({ first: sun }), ...(grid === null ? {} : { sky: () => grid }) }, (f) => { last = f; });
     raw = Buffer.alloc(S * S * 3); for (let i = 0; i < S * S; i += 1) { const p = last.px[i]; raw[i * 3] = p & 255; raw[i * 3 + 1] = (p >>> 8) & 255; raw[i * 3 + 2] = (p >>> 16) & 255; } }
   const name = path.join(out, `w${String(n).padStart(2, '0')}`); await sharp(raw, { raw: { width: S, height: S, channels: 3 } }).png().toFile(`${name}.png`);

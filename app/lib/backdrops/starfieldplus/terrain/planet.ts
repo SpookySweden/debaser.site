@@ -360,7 +360,9 @@ export function* worldSteps(
   // (WORLD PASTS: its hits come of its past, each in its turn, and none are dealt here. SHATTERED, DROWNED and SALT worlds have causes and lands of their own; an EYE world's water still runs.)
   const dead = water === 0 && thick <= 0.15;
   const wet = water > 0 && PASTS.wet && standsStill(water, light) && world.locked !== true && kind !== 'shattered' && kind !== 'drowned';
-  const kept = !PASTS.on || !(dead || wet) || isKept(world.key);
+  // (Air and not a drop: the same past, worn. But where fire comes up all the time the ground is new.)
+  const dry = water === 0 && !dead && PASTS.dry && world.locked !== true && kind !== 'shattered' && kind !== 'salt' && kind !== 'volcanic' && (world.first?.fire ?? 0) < 0.05;
+  const kept = !PASTS.on || !(dead || wet || dry) || isKept(world.key);
   if (!kept) {
     world.craterDensity = 0;
     if (dead) {
