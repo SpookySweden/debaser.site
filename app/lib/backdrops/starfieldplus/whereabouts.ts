@@ -488,8 +488,8 @@ export function visitTarget(state: StarState, visit: Visit, out: Vec): Vec {
   if (visit.planet >= 0) {
     const planet = system.planets[visit.planet];
     placeOnOrbit(planet, simTime(state), orbitAt);
-    // (SECTION 24: at the full width, where the world will be when the camera gets there, whatever its system's gear is now.)
-    stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out, true);
+    // (SECTION 24: at the full width, where the world will be when the camera gets there, whatever its system's gear is now. NEAR WAYS: rolled at, it is looked at where it is drawn.)
+    stretched(state, system, planet, out.x, out.y, out.z, orbitAt, NO_MOON, out, visit.way === undefined);
   }
   return out;
 }

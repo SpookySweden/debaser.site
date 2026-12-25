@@ -1,0 +1,7 @@
+level 0 (99547 m) -> 1: other in 21.7% of the land; steep 0.00% -> 0.00%;  WOOD->MEADOW 5.9 · WOOD->DRY 5.2 · MEADOW->DRY 2.2 · MOSS->DRY 1.4 · DRY->BARE 1.3
+level 1 (24887 m) -> 2: other in 14.6% of the land; steep 0.00% -> 0.00%;  WOOD->MEADOW 3.9 · DRY->WOOD 3.0 · MEADOW->WOOD 2.9 · MEADOW->DRY 0.7 · DRY->MEADOW 0.6
+level 2 (6222 m) -> 3: other in 19.3% of the land; steep 0.00% -> 0.03%;  DRY->WOOD 7.4 · MEADOW->WOOD 4.7 · WOOD->MEADOW 3.4 · DRY->MEADOW 0.8
+level 3 (1555 m) -> 4: other in 8.4% of the land; steep 0.01% -> 0.11%;  MEADOW->WOOD 3.4 · WOOD->MEADOW 2.3 · DRY->WOOD 0.9
+level 4 (389 m) -> 5: other in 11.5% of the land; steep 0.01% -> 0.15%;  MEADOW->WOOD 6.7 · WOOD->MEADOW 2.7 · DRY->MEADOW 1.9
+level 5 (97 m) -> 6: other in 6.6% of the land; steep 0.25% -> 1.17%;  MEADOW->WOOD 5.0 · WOOD->MEADOW 1.5
+level 6 (24 m) -> 7: other in 10.4% of the land; steep 5.86% -> 9.90%;  MEADOW->WOOD 6.0 · WOOD->BARE 1.9 · WOOD->MEADOW 1.5 · MEADOW->BARE 0.7

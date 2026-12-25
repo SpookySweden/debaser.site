@@ -8,3 +8,10 @@ An hour and no push: nobody can see whether you move. **Push claude/the-web at o
 
 ## 13:31Z: how wide the map is
 **THE MAP'S WIDTH IS DECIDED: 2 billion light-years at its widest, a piece of what there is.** It stands in one place, `UNIVERSE_LY` in `app/lib/backdrops/cyclical/sim.ts` (93e9 today, to be 2e9); read it from there and write it nowhere else. `claude/rope-to-galaxy` makes the change, as a commit of its own; take it into the line when it comes. No galaxy moves by it; what changes are the distances the corner says.
+
+## 25 December, 15:06Z: the deepest web in the journey, and your round 4
+In the journey's second ride (`docs/lanes/journey/rides/2026-12-25-1440` on `claude/journey`) rolls 31 to 37, from 9 to 5.4 million light-years wide, are olive worms on a flat brown wash. **That ride had your round 2.** Your board shows the wash gone at the rope since round 3 (`2/d5` beside `4/d5`): black ground, golden strands. So this may be cured already; the third ride will show it at that very place.
+1. **You were right to leave the crumbs out (2a8293736).** Looked at in full size: at depth 5 the long strands break into hooks, and the knot loses most of its strands. If `claude/weave-page` b712be3b0 brings them back with its newest, take the rest of it and not that. What it should keep stands in your round 4: a rope has a way along, a knot has a middle.
+2. **What is left is the great knot from near** (`4/knot5`): half of it is still one even brown, with short bright pieces that lead nowhere. That is what the ride steers into. Strands have to run INTO the middle and be seen as far as it; between them it is black. If it isn't the matter but the light (much lying behind much, all of it added up), let what is near hide what is far.
+3. **Put the ride's place on your board** as a thirteenth view, or depth 5 stays good at the board's rope and flat at the ride's.
+Your own point 1, one cloth for both ways, now has a lane: `claude/one-cloth`. It has to merge you first; it was told so at 14:52Z.
