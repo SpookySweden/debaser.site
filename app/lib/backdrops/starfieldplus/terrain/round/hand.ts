@@ -22,6 +22,8 @@ export const MOST = 32;
 export const LIMIT = { ms: 2, skins: 2 };
 /** Seconds a stroke that is taken back takes to go. */
 const SINKS = 1.2;
+/** Rocks whose light is told face by face (`lake-words.ts`), at the most: the newest. */
+export const STANDING = 24;
 const COARSEST = 7, NET = 16, KEPT = 256;
 
 /** For any program: the strokes, and how far one of them lowers the ground at `q` from its middle. */
@@ -286,7 +288,7 @@ export class Hand {
   tellRocks(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>, eye: Three): void {
     const { strokes, first } = this, n = this.many, R = new Float32Array(MOST * 4), I = new Int32Array(MOST), ex = dot(eye, this.F[0]), ey = dot(eye, this.F[1]); for (let k = 0; k < n; k += 1) { const s = strokes[first + k]; if (s.rock !== true) continue; R[k * 4] = s.x * this.wider - ex; R[k * 4 + 1] = s.y * this.wider - ey; R[k * 4 + 2] = s.r; R[k * 4 + 3] = -s.deep * (s === this.ghost?.s ? this.ghostUp : 1); I[k] = seedOf(s.x, s.y); }
     const v = this.live; if (at.uLive) gl.uniform4f(at.uLive, v === null ? 0 : v.x * this.wider - ex, v === null ? 0 : v.y * this.wider - ey, v === null ? 1 : v.r, v === null ? 0 : this.up); if (at.uLiveSeed) gl.uniform1i(at.uLiveSeed, v === null ? 0 : seedOf(v.x, v.y));
-    gl.uniform4fv(at.uRock, R); gl.uniform1iv(at.uSeed, I);
+    gl.uniform4fv(at.uRock, R); gl.uniform1iv(at.uSeed, I); if (at.uStands) { const S = strokes.filter((s) => s.rock === true && s !== this.ghost?.s).slice(-STANDING), A = new Float32Array(STANDING * 4), N = new Int32Array(STANDING); S.forEach((s, k) => { A.set([s.x * this.wider - ex, s.y * this.wider - ey, s.r, -s.deep], k * 4); N[k] = seedOf(s.x, s.y); }); gl.uniform4fv(at.uStands, A); gl.uniform1iv(at.uStandsN, N); gl.uniform1i(at.uStanding, S.length); }
   }
   /** The same hand with these strokes alone: for whoever asks how the land would be with them. */
   with(strokes: readonly Stroke[]): Hand { const H = new Hand(this.at, this.high); for (const s of strokes) H.dig(s); return H; }
