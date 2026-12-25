@@ -20,7 +20,7 @@ export type Caster = {
   paint: (pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base?: number, over?: Layers, stars?: Stars | null, /** Lists of the page's own dots whose light joins the web's before the ink is chosen, but for their `own` part. */ joins?: readonly Dots[]) => number;
   kernel: boolean;
   /** Pictures that are inked already (`Rest.ink`), carried along and laid over one another; `none` where there is nothing of them. False: it can't. */
-  glide: (pixels: Uint32Array, w: number, h: number, rests: readonly Rest[], none: number, /** Only one of them: this picture has cost enough already. */ hurry?: boolean) => boolean;
+  glide: (pixels: Uint32Array, w: number, h: number, rests: readonly Rest[], none: number, /** Under the map, which has black ground everywhere. True: only one of them, this picture has cost enough already. */ hurry?: boolean) => boolean;
   /** Pictures that have their colours, carried to where one stands; without the kernel there are none. */
   carry?: (rests: readonly Rest[], w: number, h: number) => Float32Array;
   /** THE MAP'S OWN GALAXIES laid over the picture last painted (`out-map.ts`): each in one cell, in its own ink, with as much of its light as it is told. What stands before one takes at most `veils` of it, so none ever goes out. */
@@ -465,10 +465,10 @@ export function newCaster(/** How much of what has changed in the scale of its i
   /** Those in the kernel, each put there once; its room is another's when it is gone. */
   let inkeds: { of: Uint32Array | null; at: number; cells: number }[] = [];
   let carriedLast: Carried | null = null;
-  function glide(pixels: Uint32Array, w: number, h: number, all: readonly Rest[], none: number, hurried = false): boolean {
+  function glide(pixels: Uint32Array, w: number, h: number, all: readonly Rest[], none: number, hurried?: boolean): boolean {
     size(w, h);
     // (Never where finer leaves are coming in: the one and the other by turns would flash.)
-    const hurry = hurried && !all.some(({ other, much }) => other === true && much > 0 && much < 1);
+    const hurry = hurried === true && !all.some(({ other, much }) => other === true && much > 0 && much < 1);
     // (Never more than three. In a hurry one: the newest, if it is more there than not and hides all, else what it comes over; they are of the same cloth, and the next picture has both again.)
     const under = all.reduce((at, rest, i) => (rest.whole && rest.much >= 1 ? i : at), 0);
     const last = all.at(-1);
@@ -481,7 +481,10 @@ export function newCaster(/** How much of what has changed in the scale of its i
     }
     carriedLast = now;
     new Uint32Array(memory.buffer, sized.pixels, w * h).fill(none);
-    for (const { ink, deep, w: w0, h: h0, by: by0, much } of rests) {
+    // (Where one that covers the window is black it is black, as about the shape, and what comes over it comes little by little there too: marked so by one bit, and unmarked at the end.)
+    const black = (none ^ 0x010000) >>> 0;
+    let marked = false;
+    for (const [i, { ink, deep, w: w0, h: h0, by: by0, much, whole }] of rests.entries()) {
       if (ink === undefined || deep === undefined) continue;
       const cells = ink.length;
       let its1 = inkeds.find((it) => it.of === ink);
@@ -495,6 +498,14 @@ export function newCaster(/** How much of what has changed in the scale of its i
       }
       new Float32Array(memory.buffer).set(by0, by / 4);
       its.carried(sized.pixels, w, h, its1.at, its1.at + cells * 4, w0, h0, by, much, none);
+      if (hurried !== undefined || i > 0 || rests.length < 2 || !whole || much < 1) continue;
+      const cells1 = new Uint32Array(memory.buffer, sized.pixels, w * h);
+      for (let q = 0; q < cells1.length; q += 1) if (cells1[q] === none) cells1[q] = black;
+      marked = true;
+    }
+    if (marked) {
+      const cells1 = new Uint32Array(memory.buffer, sized.pixels, w * h);
+      for (let q = 0; q < cells1.length; q += 1) if (cells1[q] === black) cells1[q] = none;
     }
     pixels.set(new Uint32Array(memory.buffer, sized.pixels, w * h));
     return true;
