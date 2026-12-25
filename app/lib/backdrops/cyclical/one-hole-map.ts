@@ -372,9 +372,15 @@ export function shownNow(cycle: Cycle & HolePlaces, ask: HolesAsk): Shown[] {
 const STARS = { least: 6, crowded: 1.6, crowd: 160, most: 1000, ring: 88, more: 6.2, all: 3600, few: 36 };
 /** So many galaxies in the time a dot goes round at the longest make a ring as hot as it gets. */
 const FEASTS = 150;
+/** The galaxy being laid: one of these for all of them, thousands a picture. */
+const MEAL = { id: 1, at: 0.5, fall: 0.5, dx: 0.5, dy: 0.5, size: 0.5, flat: 0.45, inks: (): readonly [number, number, number] => inksNow(MEAL.id - 1), stars: 0.5, stay: 0.5, beam: 0.5, comes: 0.5 };
 /** The dots of one ring into `DOTS`: every galaxy it has taken not long ago, and those falling. */
 export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }: { hole: Hole; body: Body }): void {
   const { f, flat } = ask;
+  if (INKS.of !== ask) {
+    INKS.of = ask;
+    INKS.is.clear();
+  }
   const meals = mealsOf(cycle);
   const seconds = ask.minutes * 60;
   // (The last to go: one of the longest lives, and its beam.)
@@ -404,33 +410,59 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
     placeOf(cycle, body, n, f, flat !== null);
     const home = ask.cell(AT.x, AT.y);
     const own = { ...hole, feast, off, hx: home.x - hole.x, hy: home.y - hole.y };
-    for (let q = upTo(at, f - past); q < at.length && at[q] <= f + FALL; q += 1) {
+    const fell = fellOf(body, n, at.length);
+    // (Its ring and its beams off the picture: only the last ones, still on their way, can be on it.)
+    for (let q = upTo(at, off && away > beams ? f - FALL * 0.5 : f - past); q < at.length && at[q] <= f + FALL; q += 1) {
+      const t = at[q];
+      if (off && beam[q] <= 0 && f - t > FALL * 0.5) continue;
       const i = who[q];
-      const t = cycle.swallow[i];
-      if (off && (beam[q] <= 0 || away > beams) && f - t > FALL * 0.5) continue;
       if (t < LIT_FROM || ask.one(i)) continue;
       // (Most of them are gone long ago: asked first.)
       const least = sinceAll((f - t) / FALL + 1, FALL * seconds, beam[q]);
       if (least > 1.1 * RING.turn && !anyLeft(i + 1, least, stay, Math.ceil(stay + 0.1), seconds)) continue;
-      const from = fellFrom(cycle, meals, body, n, i, t - FALL, flat);
+      if (Number.isNaN(fell[q * 2])) {
+        const { x, y } = fellThere(cycle, meals, body, n, i, t - FALL, flat);
+        fell[q * 2] = x;
+        fell[q * 2 + 1] = y;
+      }
+      const dx = fell[q * 2] * ux;
+      const dy = fell[q * 2 + 1] * uy;
       const size = ask.size(i);
       // (Nor what never comes nearer to the picture than where it began.)
-      if (off && (beam[q] <= 0 || away > beams) && away > (Math.abs(from.x * ux) + Math.abs(from.y * uy)) * 1.2 + size + wide) continue;
-      const ink = ask.ink(i);
+      if (off && (beam[q] <= 0 || away > beams) && away > (Math.abs(dx) + Math.abs(dy)) * 1.2 + size + wide) continue;
       const stars = Math.max(stay + 1, Math.min(STARS.most, each + 3 * Math.max(0, size * size - 1)));
-      starsOf(own, { id: i + 1, at: t * seconds, fall: FALL * seconds, dx: from.x * ux, dy: from.y * uy, size, flat: 0.45, inks: [mix(ink, WHITE, 0.45), ink, mix(ink, WHITE, 0.15)], stars, stay, beam: beam[q], comes: ask.near === true ? cameOver(f - t + FALL, seconds) : 1 }, f * seconds, seconds);
+      MEAL.id = i + 1;
+      MEAL.at = t * seconds;
+      MEAL.fall = FALL * seconds;
+      MEAL.dx = dx;
+      MEAL.dy = dy;
+      MEAL.size = size;
+      MEAL.stars = stars;
+      MEAL.stay = stay;
+      MEAL.beam = beam[q];
+      MEAL.comes = ask.near === true ? cameOver(f - t + FALL, seconds) : 1;
+      starsOf(own, MEAL, f * seconds, seconds);
     }
   }
 }
-/** Where galaxy `i` stood from the body's `n`th hole as its fall began, on the map or drawn out. */
-const FELL = new WeakMap<Body, Map<number, { x: number; y: number }>>();
-function fellFrom(cycle: Cycle & HolePlaces, meals: Meals, body: Body, n: number, i: number, t: number, flat: Great | null): { x: number; y: number } {
-  let kept = FELL.get(body);
-  if (kept === undefined) FELL.set(body, (kept = new Map()));
-  let from = kept.get(i);
-  if (from === undefined) kept.set(i, (from = fellThere(cycle, meals, body, n, i, t, flat)));
-  return from;
+/** A galaxy's three inks (heart, disc, arms) in the picture `ask` is of: worked out once for all the copies of its hole. */
+const INKS = { of: null as HolesAsk | null, is: new Map<number, [number, number, number]>() };
+function inksNow(i: number): [number, number, number] {
+  let inks = INKS.is.get(i);
+  if (inks === undefined) {
+    const ink = (INKS.of as HolesAsk).ink(i);
+    INKS.is.set(i, (inks = [mix(ink, WHITE, 0.45), ink, mix(ink, WHITE, 0.15)]));
+  }
+  return inks;
 }
+/** Where each galaxy of the body's `n`th hole stood from it as its fall began, once it was asked for (else not a number). */
+const FELL = new WeakMap<Body, Float64Array[]>();
+function fellOf(body: Body, n: number, many: number): Float64Array {
+  let kept = FELL.get(body);
+  if (kept === undefined) FELL.set(body, (kept = []));
+  return (kept[n]?.length === many * 2 ? kept[n] : null) ?? (kept[n] = new Float64Array(many * 2).fill(NaN));
+}
+/** Where galaxy `i` stood from the body's `n`th hole as its fall began, on the map or drawn out. */
 function fellThere(cycle: Cycle & HolePlaces, meals: Meals, body: Body, n: number, i: number, t: number, flat: Great | null): { x: number; y: number } {
   if (!(meals.from[i * 2] > -9)) {
     const { x, y } = fallFrom(cycle, i);
