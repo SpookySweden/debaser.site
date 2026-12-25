@@ -204,10 +204,11 @@ function* smallOnes(seed: number, root: number): Generator<void, Gases, void> {
   const streams: Surface[] = [];
   const to = Math.min(0.6 * small.from, small.to * root);
   const first = random() * 6.283;
+  // (Round as far as it falls: where a heavy hole ends them early they would else wind into a circle.)
   for (let k = 0; k < 3; k += 1) {
     const from = small.from * (0.92 + 0.14 * random());
     const end = to * (0.85 + 0.6 * random());
-    const gas = stream(t, from, end, first + k * 2.09 + 0.7 * random(), 1.5 + 0.7 * random(), random());
+    const gas = stream(t, from, end, first + k * 2.09 + 0.7 * random(), (1.5 + 0.7 * random()) * Math.min(1, Math.log(from / end) / 2.2), random());
     // (Each well out of the ring's own plane, each another way: seen along its sheet a stream goes, and never all three.)
     const own = axesOf(tip + 0.25 * Math.cos(k * 2.09 + first), turn + 0.6 * Math.sin(k * 2.09 + first));
     streams.push(yield* drawn(gas, { of: 'stream', kind: 'sheet', at: 0, from: Math.log(end * 0.8), to: Math.log(from * 1.15), high: Math.ceil(170 * Math.log((from * 1.15) / (end * 0.8))), deep: 1, ...own }, 1));

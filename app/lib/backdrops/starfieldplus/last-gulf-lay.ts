@@ -436,8 +436,8 @@ function coloured(w: number, h: number, i: number, y: number, g0: number, g1: nu
       const at = j * HALF + x;
       const to = row * sampWide + column;
       const pass = thro[at];
-      before[to] = half[at] * 255;
-      sampPass[to] = pass * 256;
+      before[to] = half[at] * 255 + 0.5;
+      sampPass[to] = pass * 256 + 0.5;
       const dither = BAYER[((row & 3) << 2) + (column & 3)];
       // (Of the suns' glow half lies before the hole, half behind it.)
       let gi = (gold * Math.sqrt(0.06 + 0.47 * (pass + half[at])) * step + dither) | 0;
@@ -457,14 +457,15 @@ function coloured(w: number, h: number, i: number, y: number, g0: number, g1: nu
         if (b < 0.833) b += cb * cloth * (1 - 1.2 * b);
       }
       const most = r > g ? (r > b ? r : b) : g > b ? g : b;
-      sampLit[to] = most * TONES * 16;
+      sampLit[to] = most * TONES * 16 + 0.5;
       const over = most > 1 ? Math.min(0.6, (most - 1) * 0.6) : 0;
       const by = most > 0 ? ((1 - over) * 255) / most : 0;
       const up = over * 255;
       // (No less than the page in any colour, `on-page.ts`.)
-      const r8 = r * by + up;
-      const g8 = g * by + up;
-      const b8 = b * by + up;
+      // (Rounded, not cut off: the brightest of the three is 255 to a hair, and by a hair's turn of the view it would be 254.)
+      const r8 = r * by + up + 0.5;
+      const g8 = g * by + up + 0.5;
+      const b8 = b * by + up + 0.5;
       sampRB[to] = ((b8 > groundB ? b8 : groundB) << 16) | (r8 > groundR ? r8 : groundR);
       sampG[to] = (g8 > groundG ? g8 : groundG) << 8;
     }

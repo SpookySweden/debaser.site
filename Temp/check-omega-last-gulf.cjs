@@ -92,6 +92,14 @@ const PARTS = {
       if (r === 49) assert.ok(mean < want, 'far out they stand'); else assert.ok(all.length > 0 && mean > want / 3 && mean < want * 3, `roll ${r}: about ${want} dots a second (${mean.toFixed(2)})`);
     }
   } },
+  /** Come to the hole itself, every cell is the one it was: of the gulf nothing is left. */
+  close: { plants: [[`${B}last-gulf-draw.ts`, 'Math.max(0, 1 - 1.05 * shownAt(cells))', '1']], run(plant) {
+    for (const [kind, nth, from] of [['spiral', 3, 73], ['spiral', 7, 74], ['giant', 3, 53]]) {
+      const [a, b] = [begin({ kind, nth, plant }), begin({ kind, nth, on: false })];
+      for (let r = 1; r <= 86; r += 1) { for (const p of [a, b]) roll(p); if (r < from || (r - from) % 4) continue; a.draw(); b.draw(); let n = 0; for (let i = 0; i < a.px.length; i += 1) if (a.px[i] !== b.px[i]) n += 1; assert.equal(n, 0, `${kind} ${nth}, roll ${r}: ${n} cells are not today's`); }
+      console.log(`${kind} ${nth}: from roll ${from} on cell for cell today's`);
+    }
+  } },
   /** It ships switched off. */
   off: { plants: [], run() { const L = K.open({ on: true }); assert.equal(L.of(`${B}last-gulf`).LAST_GULF.on, false, 'the switch is off'); const [a, b] = [begin({ on: false }), begin({ on: false })]; for (const p of [a, b]) for (let r = 0; r < 20; r += 1) roll(p); a.draw(); assert.equal(a.seen.on, false, 'and nothing of it is worked out'); console.log('off'); } },
 };
