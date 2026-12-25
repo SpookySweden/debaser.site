@@ -42,7 +42,7 @@ const PLANTS = {
   'one side only': ['one-hole.ts', 'if (bright < 0.05) continue;', 'continue;', /BEHIND/],
   'light made out of nothing': ['one-hole.ts', 'if (part < 1 && luck(x, y, 71) >= part) return NOTHING;', '', /CIRCLE/],
   'as hot everywhere': ['one-hole.ts', 'hot = c01((RING.ring + RING.uneven - rho) / (RING.ring + RING.uneven - RING.inner))', 'hot = c01(0.9)', /HEAT/],
-  'the short way goes wrong': ['one-hole.ts', 'const rho0 = RING.ring + from[at + 5];\n    const p0', 'const rho0 = RING.ring + from[at + 5] * 0.999;\n    const p0', /SHORT WAY/],
+  'the short way goes wrong': ['one-hole.ts', 'const rho0 = RING.ring + from[body ? at + 9 : at + 5];\n    const p0', 'const rho0 = RING.ring + from[body ? at + 9 : at + 5] * 0.999;\n    const p0', /SHORT WAY/],
   'all rings alike': ['one-hole-map.ts', 'return v * Math.sqrt(v);', 'return 0.7;', /DIFFER/],
   'an even arc': ['one-hole.ts', 'if (steps > 6 && luck(k, steps, Math.floor(hole.r * 4) + 83) < end * 0.7) continue;', '', /BEHIND/],
   'all its stars at once': ['one-hole-map.ts', 'Math.min(1, (since * seconds) / TAKES)', '1', /TAKES OVER/],
@@ -159,7 +159,8 @@ if (PART >= 1 && PART <= 4) {
     for (const [w, h, z] of PART % 2 === 1 ? [[480, 270, 0], [384, 216, 6]] : [[600, 323, 0]]) {
       const look = { w, h, z, x: 0.103, y: 0.287, whole: PART % 2 === 0 };
       const [a, b] = [old, now].map((e) => sky(e, 17, look));
-      for (const m of [19.8, 24, 30, 33, 35.99, 36.4, 41, 46, 47.8, 49.2, 50.5, 52]) {
+      // (Drawn out: before the turn it is main's map, asked for above; and from 47:00 to 51:00 the dark grows on the picture since 25 December, by order, where drawing-out's stood.)
+      for (const m of mass ? [41, 44, 46, 52] : [19.8, 24, 30, 33, 35.99, 36.4, 41, 46, 47.8, 49.2, 50.5, 52]) {
         const [p, q] = [a.go(m), b.go(m)];
         let k = 0;
         for (let i = 0; i < p.length; i += 1) if (p[i] !== q[i]) k += 1;
@@ -352,6 +353,8 @@ claim('TURNS: nearer is quicker, and at 6 cells it is a tilted ring that turns',
       const p = px[y * size + x];
       const [dx, dy] = [x + 0.5 - size / 2, y + 0.5 - size / 2];
       if (p === 0 || p === 0xff000000) continue;
+      // (The ring, not what is still on its way to it.)
+      if (dx * dx + dy * dy > (3 * 3 * O.roomAt(3)) ** 2) continue;
       if (dx * dx + dy * dy < 9) over += 1;
       n += 1;
       xx += dx * dx; xy += dx * dy; yy += dy * dy;
@@ -362,9 +365,11 @@ claim('TURNS: nearer is quicker, and at 6 cells it is a tilted ring that turns',
     return { on, n, over, wide: Math.sqrt((2 * (mid + d)) / n) / 3, flat: Math.sqrt((mid - d) / (mid + d)) };
   };
   const [a, b] = [at(6), at(6.4)];
+  // (How flat it is seen: over a whole round. Its far half stands higher over the disc since 25 December: rounder than its plane, and still no circle.)
+  a.flat = [0, 1, 2, 3, 4, 5, 6, 7].reduce((sum, k) => sum + at(k).flat, 0) / 8;
   assert.ok(a.n >= 14, `${a.n} cells of ring`);
   assert.ok(a.over <= a.n * 0.12, `${a.over} of ${a.n} on its disc`);
-  assert.ok(a.flat < 0.72, `as flat as ${a.flat.toFixed(2)}`);
+  assert.ok(a.flat < 0.8, `as flat as ${a.flat.toFixed(2)}`);
   assert.ok(a.wide > 3.6, `only ${a.wide.toFixed(1)} discs wide`);
   const moved = [...b.on].filter((v) => !a.on.has(v)).length;
   assert.ok(moved > b.n * 0.3, `${moved} of ${b.n} moved in 0.4 s`);
@@ -388,7 +393,7 @@ claim('FED: a ring is what has been taken', () => {
   };
   const [much, some, little, long, none] = [dots(300), dots(60), dots(5), dots(300, 0.11), dots(300, 0.2)];
   [kept.at[0], kept.who[0], kept.beam[0]] = was;
-  assert.ok(much > 100 && some < much * 0.8 && little < much * 0.2 && little > 0 && long < much * 0.25 && none === 0, `${much}, ${some}, ${little}; long after ${long}, ${none}`);
+  assert.ok(much > 100 && some < much * 0.8 && little < much * 0.1 && little > 0 && long < much * 0.25 && none === 0, `${much}, ${some}, ${little}; long after ${long}, ${none}`);
   return `after 300 galaxies ${much} dots, 60 ${some}, 5 ${little}; long after the last ${long}, then ${none}`;
 });
 

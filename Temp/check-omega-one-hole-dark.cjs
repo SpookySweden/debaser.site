@@ -17,7 +17,7 @@ const { engine, random } = require('./THE-VIEW/load.cjs');
 const PLANTS = {
   'no pieces': ['one-hole.ts', 'share: 0.7, many', 'share: 0, many', /TURNS/],
   'single dots again': ['one-hole.ts', 'const LEAST_STROKE = 0.12', 'const LEAST_STROKE = 9', /SMALL/],
-  'as few as there were': ['one-hole.ts', 'strokes: 0.5, always: 75', 'strokes: 0.9, always: 10', /SMALL/],
+  'as few as there were': ['one-hole.ts', 'strokes: 0.45, always: 100', 'strokes: 0.9, always: 10', /SMALL/],
   'gone at once': ['one-hole.ts', 'light = soft((life - age) / (0.1 * life));', 'light = 1;', /PIECES/],
   'the arc at once': ['one-hole.ts', '? ARC.light * soft', '&& Math.floor(r * 8) % 2 === 0 ? ARC.light * soft', /ARC/, 'one-hole.ts', 'lot < ARC.some ? arcLight(r) * soft(', 'lot < ARC.some && (Math.floor(r * 20) & 1) === 0 ? arcLight(r) * soft('],
   'the edge is held': ['drawing-out.ts', 'to: 0.425', 'to: 0.2', /GROWS/],
@@ -74,7 +74,7 @@ const ring = (hole, meals, t) => { O.DOTS.n = 0; for (const meal of meals) O.sta
 
 claim('TURNS: the ring is seen to turn, and is full', () => {
   const said = [];
-  for (const [r, stay, least, full] of [[30, 240, 0.47, 2300], [9, roomFor(9), 0.25, 200]]) {
+  for (const [r, stay, least, full] of [[30, 240, 0.47, 2300], [9, roomFor(9), 0.48, 200]]) {
     const [meals, plane, rows] = [steady(r, stay), O.planeOf(11), []];
     let lit = 0;
     for (let t = 2; t < 6; t += 0.1) {
