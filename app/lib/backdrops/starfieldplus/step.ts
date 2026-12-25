@@ -8,6 +8,7 @@ import { deckEase } from './giants';
 import { awayOf, terrainWorld } from './terrain';
 import { rollCamera, rollOf } from './portrait';
 import { stepMoments, stepSharedMoments } from './moments';
+import { SAME_FOR_ALL } from './same-for-all';
 import { type Vec, placeOnOrbit } from './universe';
 import { TURNING } from './turns';
 import { canVisit, looseBody, settleLoose } from './loose';
@@ -195,8 +196,8 @@ export function stepStars(state: StarState, values: Values, env: EngineEnv): voi
   state.turn?.(state);
   holdStep(state, values, env);
   const starCount = Math.min(MOST_STARS, Math.round(num(values, 'stars')) * ALL_ROUND);
-  if (state.features.omega) stepSharedMoments(state.moments, num(values, 'moments') / 100, state.clock - (state.began ?? 0), state.clock, galaxyCamera(state), state.w, state.h, env.solids, state.stars, starCount);
-  else stepMoments(state.moments, num(values, 'moments') / 100, state.clock, galaxyCamera(state), state.w, state.h, env.solids, state.stars, starCount);
+  if (state.features.omega && SAME_FOR_ALL.on) stepSharedMoments(state.moments, num(values, 'moments') / 100, state.clock - (state.began ?? 0), state.clock, galaxyCamera(state), state.w, state.h, env.solids, state.stars, starCount);
+  else stepMoments(state.moments, num(values, 'moments') / 100, state.clock - (state.began ?? 0), galaxyCamera(state), state.w, state.h, env.solids, state.stars, starCount);
   const count = Math.min(state.systems.length, Math.round(num(values, 'systems')));
   // BODY EDITOR B6: what is visited off its rails moves now, after the camera was put by it: the camera goes with it.
   const on = state.visit !== null && sb.loose?.has(state.visit.system) === true ? visitTarget(state, state.visit, visitedAt) : null;

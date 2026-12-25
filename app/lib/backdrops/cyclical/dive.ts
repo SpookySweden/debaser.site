@@ -39,6 +39,7 @@ import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from
 import { CHART } from './chart';
 import { drawPostMap, postAfter, postBefore, postRoll, postSays, type Asked } from './post-map';
 import { GALAXY_MAP } from '../starfieldplus/posts';
+import { SAME_FOR_ALL } from '../starfieldplus/same-for-all';
 import { markStar } from './mark-live';
 import { MAP_ON, POST_ACTION } from '../post-names';
 import { chartedCount, sunWords, systemChart } from './chart-words';
@@ -796,11 +797,12 @@ function keepOwn(galaxy: StarState, at: number): void {
 function followLine(state: OmegaState, galaxy: StarState, values: Values): void {
   const line = state.line;
   // (A picture of two or three steps, a slow machine's: each ends at the picture's own moment.)
-  if (line === undefined || STEPPED.again > MORE_STEPS) return;
+  if (line === undefined || STEPPED.again > (SAME_FOR_ALL.on ? MORE_STEPS : 0)) return;
   const way = values.backwards === true ? -1 : 1;
-  if (line.clock?.own === false && line.clock.glide === null && way > 0 && values.time === 1) keepOwn(galaxy, (line.real - line.start) / 1000 - 1 / 60);
+  const shared = SAME_FOR_ALL.on && line.clock?.own === false && line.clock.glide === null && way > 0;
+  if (shared && values.time === 1) keepOwn(galaxy, (line.real - line.start) / 1000 - 1 / 60);
   // (Its worlds as near as this come to the moment itself, so that all have them in one place whatever their machine's pace.)
-  const plain = line.clock?.own === false && line.clock.glide === null && way > 0 && Math.abs(line.air - airClock(galaxy)) <= AT_ONCE && (galaxy.ease < 1 || Math.max(Math.abs(line.orbit - simTime(galaxy)), Math.abs(line.day - worldClock(galaxy))) <= AT_ONCE);
+  const plain = shared && Math.abs(line.air - airClock(galaxy)) <= AT_ONCE && (galaxy.ease < 1 || Math.max(Math.abs(line.orbit - simTime(galaxy)), Math.abs(line.day - worldClock(galaxy))) <= AT_ONCE);
   if (STEPPED.moved === 'none' && !plain) return;
   const free = STEPPED.moved === 'set' || outOfSight(state, galaxy);
   // (The air is never slowed by the ground, so it keeps to the line down there too: `airClock`.)
@@ -1542,8 +1544,8 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
       // (SAME FOR ALL: at the clock's own quarters of a second, not so long after you came in, or two people have two hours up to a second apart. Where the clock stands, by the steps.)
       const now = Math.floor((CYCLICAL_CLOCK.now() * 60) / 1000 + 1e-3);
       const was = phase.now ?? now;
-      const passed = (every: number): boolean => Math.floor(now / every) !== Math.floor(was / every);
-      phase.tick = now === was ? phase.tick + 1 : 0;
+      const passed = (every: number): boolean => SAME_FOR_ALL.on && Math.floor(now / every) !== Math.floor(was / every);
+      phase.tick = now === was || !SAME_FOR_ALL.on ? phase.tick + 1 : 0;
       phase.now = now;
       if (passed(AGE_EVERY) || (phase.tick > 0 && phase.tick % AGE_EVERY === 0)) rephase(state, values, env, passed(PHASE_EVERY) || phase.tick >= PHASE_EVERY);
       if (phase.tick >= PHASE_EVERY) phase.tick = 0;

@@ -5,6 +5,7 @@
  * turning, all slower than a cell in that time, so the picture is the same and a frame costs far less. The first frame that
  * moves is sampled whole again. Only frames a moment apart count (the engine's own): anything else is drawn whole.
  */
+import { SAME_FOR_ALL } from '../same-for-all';
 import type { GlobeView, TerrainState } from './globe';
 
 export type Rest = {
@@ -80,6 +81,7 @@ const held = (v: GlobeView): GlobeView => ({ ...v, ...(v.frame === undefined ? {
  * begun wherever one came to rest, two people's clouds were up to three frames apart. `gap`: seconds since the frame before.
  */
 function lateBy(clock: number, gap: number): number {
+  if (!SAME_FOR_ALL.on) return 0;
   const frame = Math.max(1, Math.round(gap * 60));
   const over = Math.round(clock * 60) % (REST_FRAMES * frame);
   return over % frame !== 0 ? 0 : (REST_FRAMES - over / frame) % REST_FRAMES;

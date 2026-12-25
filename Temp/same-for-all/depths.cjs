@@ -1,6 +1,6 @@
 /*
  * SAME FOR ALL, the three depths: a galaxy at rest, a system (a sun with worlds), near the ground of a world; at one moment, come to several ways.
- *   node Temp/same-for-all/depths.cjs --place galaxy|system|ground [--minutes 10] [--at 32] [--ways <beginnings,...>] [--plants <name,...>] [--from 60] [--late 20.4] [--root <commit>] [--alone]
+ *   node Temp/same-for-all/depths.cjs --place galaxy|system|ground [--minutes 10] [--at 32] [--ways <beginnings,...>] [--plants <name,...>] [--from 60] [--late 20.4] [--root <commit>] [--alone] [--values twinkle=0,moments=0,...]
  * The way there is the engine's own: into the galaxy by `dive`, to its star and its world by `goTo`, down by rolls of the zoom key. A scout goes first and says where it stands; from `HOLD` s before the
  * moment on every visitor is held just there (the view turns slowly by itself for as long as one rests, so whose view is whose is another question: the ways called "own view" are not held, and say how far off it is).
  */
@@ -131,7 +131,7 @@ if (require.main === module) {
   const plants = (arg('--plants', '') || '').split(',').filter(Boolean).flatMap((n) => LEAVE[n]);
   fs.mkdirSync(out, { recursive: true });
   // (`--root <commit>`: the engine as it was then, read out of git.)
-  const all = { place, t, minutes, arrived, plants, root: arg('--root', B.ROOT) };
+  const all = { place, t, minutes, arrived, plants, root: arg('--root', B.ROOT), values: Object.fromEntries((arg('--values', '') || '').split(',').filter(Boolean).map((v) => [v.split('=')[0], Number(v.split('=')[1])])) };
   // (The scout stands there as the late one would: no farther round than anybody comes.)
   const scout = visitor({ ...all, arrived: Math.min(arrived, 25) });
   const pose = scout.pose;

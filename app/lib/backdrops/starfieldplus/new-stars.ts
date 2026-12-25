@@ -12,6 +12,7 @@ import { makeStorms } from './storms';
 import { type Hole, MOST_SYSTEMS, type StarSystem, aimCamera, makeHoles, makeUniverse, newCamera, seeded } from './universe';
 import { DWARF, WHOLE, newSandbox } from './powers';
 import { AGE_COOL, livedBy } from './sun-now';
+import { SAME_FOR_ALL } from './same-for-all';
 import { DUST_BOX, MOST_DUST, MOST_PICKED, MOST_STARS, type StarState, type StarWorld } from './state';
 
 /** The one universe, made once for the page and shared by every state (it never changes; only the time does). */
@@ -43,6 +44,8 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
   const own = world.systems !== undefined;
   if (own && world.systems!.length > MOST_SYSTEMS) throw new Error(`a galaxy of ${world.systems!.length} systems: at most ${MOST_SYSTEMS}`);
   const now = world.now ?? 0;
+  // (SAME FOR ALL: what keeps its own pace, the twinkle and the like, begins at the world's time too, not at nought: whoever came earlier has the same.)
+  const began = SAME_FOR_ALL.on ? now : 0;
   const { stars, starTone, dust } = theFar();
   const holes = world.holes ?? (own ? makeHoles(world.systems!) : theHoles());
   const span = world.span !== undefined && Number.isFinite(world.span) && world.span > 0 ? world.span : 1;
@@ -103,13 +106,12 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     moonGear: new Float32Array(MOST_SYSTEMS * 16).fill(Number.NaN),
     aim: { x: Number.NaN, y: 0, r: 0 },
     sb: newSandbox(span),
-    // (SAME FOR ALL: what keeps its own pace, the twinkle and the like, begins at the world's time too, not at nought: whoever came earlier has the same.)
-    clock: now,
+    clock: began,
+    began,
     ease: 0.5,
-    heldT: 0,
-    heldClock: 0,
-    heldAir: 0,
-    began: now,
+    heldT: began - now,
+    heldClock: began - now,
+    heldAir: began - now,
     weather: makeWeather(),
     storms: makeStorms(),
     wheelOut: -1,
