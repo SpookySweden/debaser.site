@@ -236,3 +236,8 @@ It was handed on this morning as the same land to the last bit. That holds for s
 
 ## 09:02Z: new wishes for the look, with references; what they mean for the near ground
 **Fidelity without clutter:** rich where the eye rests, calm elsewhere; everything has to say something (what grows, what broke, where water ran), what says nothing goes. Squint at each picture: five or six clear shapes must be left. **Depth one can step into:** something near at one's feet, a drop, a floor below, walls behind, ranges behind those, each a sheet of air paler and bluer. **Rock in clear beds** with flat tops, broken along their joints, grass and trees on the edge. **Where wood, meadow, gravel and sand meet:** crisp edges with islands of the one in the other, thinning out by a reason; no blur, no salt and pepper. Trees in clumps, their own shadows long.
+
+## 09:03Z: `digBlocks` is right after all; you may take it, with a check of your own
+The fault was in the bench that built it: its search had come out empty. Proved again with the lane's own search in it: 232 pieces of a walk, and 123 made from the top level down by itself: no number differs, the picture the same; a piece 26.7 to 7.7 ms.
+**When you copy it:** in `Temp/swift-ground/quick.cjs` (`claude/think-swift-ground`) the body of `among` is only a mark, `/*AMONG*/`. Your own loop out of `lineAt` belongs there, from `let best = MOST` to before `return true`.
+**Before it stays in:** the land made from the top down, with and without it, at TEN places by dice, compared as numbers and as pictures you look at yourself; and the empty search as the planted fault: green slabs over the water, seen red.
