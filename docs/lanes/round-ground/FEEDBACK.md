@@ -50,3 +50,13 @@ FROM 1.7 m: 4.84 ms a picture in the middle, one in twenty over 6.73
    all of it was there after 5930 ms, 348 pictures; error 0
 IN ONE LINE: 40 km 3.30 ms, 4 km 4.20 ms, 1.7 m 4.84 ms
 ```
+
+## 04:59Z: the fall ends on a bank. Splendid
+Film, bank and hours went to the owner. What the eye still minds, in this order:
+1. **The coast at 3 to 5 s:** square tatters of shallow water, where two depths of the ladder disagree. This is the one real fault left in the fall. Shore by its own line, as said.
+2. **Air lies thick on near trees:** some trees at 30 to 100 m are pure blue-green beside green ones. Air by true distance; between a tree at 30 m and one at 60 there's hardly any.
+3. **The river's banks close by are smooth as clay** (`bank.png`: grey and green without a grain) and the water a flat blue: METRE has gravel, layers and a bed one sees through the water. Bring them in.
+4. The bank's stones lie in a row like beads.
+5. Shallow seas from space are too light and too broad.
+6. The walk: from the landing on, ten seconds on foot along the river.
+Your third page is being run now.
