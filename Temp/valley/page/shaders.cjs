@@ -28,7 +28,7 @@ float noise(vec2 p, int s) { ${W.count ? 'SUMS_ += 1.0;' : ''}
 /** The eye, and the sun's own two looks at the land. */
 const EYE = `
 uniform vec3 uEye, uRight, uDown, uAhead, uSun; uniform vec4 uLens; /* foc in looks / half the picture's width in looks, / half its height, the near edge, foc in looks */ uniform float uTime, uCell; /* uCell: looks a cell */
-uniform float uWind; uniform int uMode; uniform vec4 uS0, uS1; /* each square of the sun's: where its middle lies from the eye (across, up, along the sun), and how many of its halves a metre is */
+uniform float uWind, uHalf; /* half the cells along the sun's square */ uniform int uMode; uniform vec4 uS0, uS1; /* each square of the sun's: where its middle lies from the eye (across, up, along the sun), and how many of its halves a metre is */
 uniform vec3 uSU, uSV; uniform float uLight; /* 0: the eye's picture; 1, 2: the sun's squares */
 vec4 seenAt(vec3 r) { float w = dot(r, uAhead); float n = uLens.z; return vec4(dot(r, uRight) * uLens.x, -dot(r, uDown) * uLens.y, w - 2.0 * n, w); }
 vec4 fromSun(vec3 r) { vec4 s = uLight < 1.5 ? uS0 : uS1; return vec4((dot(r, uSU) - s.x) * s.w, (dot(r, uSV) - s.y) * s.w, -(dot(r, uSun) - s.z) / 220.0, 1); }
@@ -49,7 +49,7 @@ float square(sampler2DShadow m, vec4 s, vec3 r, float more, out float edge) {
   vec3 t = q * 0.5 + 0.5; return texture(m, t);
 }
 /** ...and that of things near by. r: from the eye. */
-float nearLit(vec3 r, float nl) { float e, v = 1.0, a = square(uSh1, uS1, r, (1.2 + 2.2 * (1.0 - nl)) / 1024.0, e); if (LIFE < 3) e *= 1.0 - smooth1((length(r) - 34.0) / 40.0); /* (where no trees stand, the land's own shadow takes over long before the square ends) */ v = mix(v, a, e); a = square(uSh0, uS0, r, (1.2 + 2.2 * (1.0 - nl)) / 1024.0, e); return mix(v, a, e); }
+float nearLit(vec3 r, float nl) { float e, v = 1.0, a = square(uSh1, uS1, r, (1.2 + 2.2 * (1.0 - nl)) / uHalf, e); if (LIFE < 3) e *= 1.0 - smooth1((length(r) - 34.0) / 40.0); /* (where no trees stand, the land's own shadow takes over long before the square ends) */ v = mix(v, a, e); a = square(uSh0, uS0, r, (1.2 + 2.2 * (1.0 - nl)) / uHalf, e); return mix(v, a, e); }
 /** An ink with so much of the sun on it, so much of the sky, its grain s. The light goes in clear steps. */
 vec3 inked(vec3 ink, float on, float open, float s, float steps, vec3 back) {
   float at = (clamp(on, 0.0, 1.25) + s * 0.17) * steps, st = (floor(at) + smooth1((fract(at) - 0.3) / 0.4)) / steps, sh = floor(s * 2.4 + 0.5) / 2.4;
@@ -392,7 +392,7 @@ void main() { float q = dot(vQ, vQ); if (vRound < 0.5) { vec2 a = abs(vQ); q = m
 const bladeV = `
 uniform vec3 uTile; uniform vec2 uAt2; uniform float uTell, uBlades; /* of its blades, how many are drawn here (1: all; fewer, each for its neighbours too) */
 layout(location=1) in vec4 aT; layout(location=2) in vec3 aU; /* x, y, z, what; rank, tall, number */
-out vec3 vR; out vec2 vP; flat out int vOn; flat out float vTone; out float vUp; flat out float vOwn; out vec2 vWay; out float vEdge; flat out float vBloom; layout(location=3) in float aB;
+out vec3 vR; out vec2 vP; flat out int vOn; flat out float vTone; out float vUp; flat out float vOwn; out vec2 vWay; out float vEdge; flat out float vBloom, vShape; layout(location=3) in float aB;
 const float WIDE[13] = float[13](0.0, 0.0, 0.0, 0.0, 0.0, 0.020, 0.014, 0.026, 0.020, 0.026, 0.0, 0.0, 0.020), LEAN[13] = float[13](0.0, 0.0, 0.0, 0.0, 0.0, 0.55, 0.75, 0.95, 0.6, 0.2, 0.0, 0.0, 5.5), MANY[13] = float[13](0.0, 0.0, 0.0, 0.0, 0.0, 9.0, 11.0, 13.0, 10.0, 6.0, 0.0, 0.0, 7.0);
 uniform vec2 uFull; /* how far all of them stand; and how far the last */
 void main() {
@@ -404,18 +404,19 @@ void main() {
   float up = tall * (0.55 + 0.45 * a2), lean = LEAN[vOn] * up * (0.25 + 0.75 * a3), base = 0.05 * broad * (0.4 + a3); vec2 P0 = uAt2 + aT.xy;
   /* The wind goes over the meadow in waves: what it reaches bends, and comes back. */
   float gust = uWind <= 0.0 ? 0.0 : uWind * (0.35 + 0.9 * smooth1(0.5 + 0.9 * noise(vec2(dot(P0, vec2(0.8, 0.6)) / 11.0 - uTime * 0.42, dot(P0, vec2(-0.6, 0.8)) / 26.0), 78)) + 0.25 * noise(vec2(P0.x * 0.9 + uTime * 1.3, P0.y * 0.9 + a * 0.7), 77)); vec2 sway = vec2(0.8, 0.6) * up * 0.26 * gust;
-  vec2 side = uLight > 0.5 ? uSU.xy : normalize(uRight.xy * (dot(uRight.xy, vec2(-c.y, c.x)) < 0.0 ? -1.0 : 1.0) + 0.8 * vec2(-c.y, c.x)); float w = wide * 0.5 * (k < 2 ? 1.0 : 0.85); if (uLight > 0.5) w = max(w, 0.6 / (uLight < 1.5 ? uS0.w : uS1.w) / 1024.0);
+  vec2 side = uLight > 0.5 ? uSU.xy : normalize(uRight.xy * (dot(uRight.xy, vec2(-c.y, c.x)) < 0.0 ? -1.0 : 1.0) + 0.8 * vec2(-c.y, c.x)); float w = wide * 0.5 * (k < 2 ? 1.0 : 0.85); if (uLight > 0.5) w = max(w, 0.6 / (uLight < 1.5 ? uS0.w : uS1.w) / uHalf);
   vec3 r = r0 + vec3(c * base, -0.03); vUp = 0.0; if (k > 1) { r = r0 + vec3(c * (base + lean * 0.35) + sway * 0.35, up * 0.62); vUp = 0.62; } if (k == 4) { r = r0 + vec3(c * (base + lean) + sway, up * (1.0 - 0.18 * a3) * (1.0 - 0.12 * gust * gust)); vUp = 1.0; w = 0.0; }
   /* (A herb's stem carries its flower over the grass: which kind, the place says; how many stand in bloom, each by its own number.) */
+  vShape = smooth1((WIDE[vOn] * uLens.w / uCell / max(0.5, d) - 0.18) / 0.95); /* (what is thinner than a cell is no shape any more but a colour: its own light and dark run together into their mean) */
   vBloom = -1.0; float hdOf = 0.0; if (aB >= 0.0 && b < 2 && vOn != 12) { vBloom = aB; float hd = (0.013 + 0.014 * a3) * size * sqrt(broad), top = tall * (1.05 + 0.25 * a2); vec2 at0 = c * (base + 0.12 * top * a3) + sway * 1.1; w = max(hd, least * 0.5); if (k > 1) { r = r0 + vec3(at0, top); vUp = 0.95; } if (k == 4) { r = r0 + vec3(at0, top + hd * 0.45); vUp = 1.0; w = 0.0; } hdOf = hd / top; }
   r.xy += side * ((k & 1) == 0 ? -w : w); vEdge = k == 4 ? 0.0 : (k & 1) == 0 ? -1.0 : 1.0;
   float own = float((h >> 9) & 255) / 255.0; vTone = own * 0.6 + a2 * 0.4; vOwn = aU.x; vR = r; vP = P0; vWay = vBloom >= 0.0 ? vec2(hdOf, 0) : c; gl_Position = place(r);
 }`;
 const bladeF = `
-in vec3 vR; in vec2 vP; flat in int vOn; flat in float vTone; in float vUp; flat in float vOwn; in vec2 vWay; in float vEdge; flat in float vBloom; layout(location=0) out vec4 oC;
+in vec3 vR; in vec2 vP; flat in int vOn; flat in float vTone; in float vUp; flat in float vOwn; in vec2 vWay; in float vEdge; flat in float vBloom, vShape; layout(location=0) out vec4 oC;
 void main() {
   if (vBloom >= 0.0 && vUp < 0.95) { float from_ = 0.95 - 0.95 * vWay.x * 1.2; if (abs(vEdge) > max(0.16, (vUp - from_) / (0.95 - from_))) discard; }
-  float h = vUp, o = vTone, d = length(vR); vec3 ink = (vOn == 12 ? mix(vec3(0.42, 0.33, 0.24), vec3(0.66, 0.60, 0.50), o) : INKS[vOn]) * (vOn == 12 ? 1.0 : 0.68 + 0.42 * h + (o - 0.5) * 0.34); if (o > 0.78) ink.r *= 1.16; ink.b *= 0.94; if (vBloom >= 0.0 && h > 0.95 - 1.1 * vWay.x) ink = BLOOM[int(vBloom)] * (0.82 + 0.3 * o);
+  float bloom_h = vUp, h = mix(0.64, vUp, 0.22 + 0.78 * vShape), o = mix(0.5, vTone, 0.25 + 0.75 * vShape), d = length(vR); vec3 ink = (vOn == 12 ? mix(vec3(0.42, 0.33, 0.24), vec3(0.66, 0.60, 0.50), o) : INKS[vOn]) * (vOn == 12 ? 1.0 : 0.68 + 0.42 * h + (o - 0.5) * 0.34); if (o > 0.78) ink.r *= 1.16; ink.b *= 0.94; if (vBloom >= 0.0 && bloom_h > 0.95 - 1.1 * vWay.x) ink = BLOOM[int(vBloom)] * (0.82 + 0.3 * o);
   float lit = farLit(vP, 0.2) * nearLit(vR + vec3(0, 0, 0.02), 0.6), through_ = max(0.0, dot(normalize(vR), uSun)); through_ *= through_; /* (Against the sun a blade lets it through, yellower.) */
   vec3 c = inked(ink * mix(vec3(1), vec3(1.12, 1.08, 0.7), through_), lit * (0.42 + 0.5 * uSun.z + 0.22 * h + 0.55 * through_ * h), 0.45 + 0.55 * h, 0.0, 5.0, bounced(vP, 0.6, 0.3) * h);
   if (uMode == 1) c = LEVEL[levelOf(d, 1.0 - vOwn)] * (0.45 + 0.55 * c.g / 0.45); else if (uMode == 2) { oC = vec4(3.0, d, vOwn, 1); return; } else c = hazed(c, d, vR.xy); oC = vec4(c, 1);
