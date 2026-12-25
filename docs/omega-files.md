@@ -280,14 +280,14 @@ From among a galaxy's suns to a world's first air. One switch: `NEAR_WAYS.on` in
 
 | File | What it does |
 |---|---|
-| `starfieldplus/world-way.ts` | `way`: a world rolled at is followed from where one is, one roll nearer, and rolled out of the same way (`Visit.way`); a click is a flight round its sun (`flyToWorld`) |
+| `starfieldplus/world-way.ts` | `way`: a world rolled at is followed from where one is, one roll nearer, and rolled out of the same way (`Visit.way`); round to its day side while it is still a point, and time slowed near it so that the view can go round with it (`turnOnWay`, `nearEase`, which `step.ts` asks); a click is a flight round its sun (`flyToWorld`) |
 | `starfieldplus/long-roll.ts` | `long`: a roll carries 1.6 where nothing is near; one out undoes one in to the last digit |
 | `starfieldplus/one-light.ts` | `light`, `pass`: the sun ahead as a hard point with rays; the suns one goes by |
-| `starfieldplus/sky-band.ts` | `band`: the galaxy one is in as the band of a night sky: how it comes in, its drawing |
+| `starfieldplus/sky-band.ts` | `band`: the galaxy one is in as the band of a night sky: how it comes in, its drawing; the galaxy's heart as light and as suns (`heartInto`, `heartSuns`) |
 | `starfieldplus/band-make.ts`, `band-hand.ts`, `band.worker.ts`, `band-boot.ts`, `band-helper.ts` | that sky being made (1.3 seconds' work), the helper thread it is made on, and the page's side of it; with none the page makes it itself, slowly |
-| `starfieldplus/system-dust.ts` | `dust`: the dust of the worlds' plane, smooth light and grains; the sheet all faint light is laid by (`layFaint`) |
+| `starfieldplus/system-dust.ts` | `dust`: the dust of the worlds' plane, smooth light and grains; the sheet all faint light is laid by (`layFaint`), dimmed by the share the clouds before it hide (`dustLets`; counted by `nebula/kept.ts` `putSheet`, handed on by `live.ts` `dustShares`: the mark `VEIL` is for points alone) |
 | `starfieldplus/dust-passing.ts` | `dust`: the nearest crumbs of that dust, going by as one goes through it |
-| `starfieldplus/dust-specks.ts` | `dust`: from inside it, its light as grains all round, thick toward the sun |
+| `starfieldplus/dust-specks.ts` | `dust`: its light as grains, thick toward the sun: how much of it is, by how large the disc is and how flat one sees it: `grainedOf` in `system-dust.ts` |
 | `starfieldplus/own-ink.ts` | `colour`: a far world wears the mean of its own near disc |
 
 Hooks: `draw-last.ts` (band, dust, passing suns), `draw-systems.ts` (the sun ahead), `draw-worlds.ts` (a small world's point), `draw-bodies.ts` (colours learnt), `draw-behind.ts` (the old body goes as the band comes), `hands-picks.ts` and `cyclical/road.ts` (the wheel), `step-visit.ts` (the camera), `nebula/live.ts` (far dark clouds have no light of their own).
@@ -301,7 +301,7 @@ A world as big against its sun as it is (nine times smaller than it was drawn), 
 | File | What it does |
 |---|---|
 | `starfieldplus/true-bodies.ts` | the one number, `worldShare`: whoever draws a world, its rings, its moons or stands the camera by it asks it, and nobody who moves them; how near things are still drawn (`setNear`, asked before each picture); the sunlight a far world throws at the eye, by which it is found (`lightOff`, `worldRays`, `lightOfWorld`) |
-| `starfieldplus/trails.ts` | each world's, moon's, thrown world's and comet's way behind it: worked out only where it is in view |
+| `starfieldplus/trails.ts` | each world's, moon's, thrown world's and comet's way behind it: worked out only where it is in view. A moon's: once its world is a disc, a third of a round |
 
 Something new told in a world's radii: `planet.radius * size * worldShare(state)`, or `radiusOf` and `followedRadii`, which have it in them. Proof: `Temp/check-omega-true-worlds.cjs` (`--plants`); stills, films, cost: `Temp/true-worlds/`.
 
