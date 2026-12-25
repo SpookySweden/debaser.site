@@ -38,7 +38,7 @@ export type DeadLandHand = LandHand & {
   readonly over_: boolean;
 };
 /** (Before a view has said what colour a world is.) */
-const GREY: Own = [128, 128, 128];
+const GREY: Own = { colour: [128, 128, 128], inks: null };
 const SAME: Turn = [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
 /** Under the terrain camera the small ball stands in for land that has been let go and is on its way again, down to here (metres). */
 const STANDS_IN = 1.6e6;
@@ -49,7 +49,9 @@ let slowVisits = 0;
 const owns = new WeakMap<World, Own>();
 function ownOf(w: World, view: Pick<GlobeView, 'colour' | 'sun' | 'palette'>): Own {
   const had = owns.get(w); if (had !== undefined) return had;
-  const all = huedPaletteOf({ ...w, past: undefined }, view.palette, { world: view.colour, sun: view.sun }), c = all[((all.length > BIOMES * TONES ? BIOMES : 0) + BIOME.REGOLITH) * TONES + 2], own: Own = [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+  const all = huedPaletteOf({ ...w, past: undefined }, view.palette, { world: view.colour, sun: view.sun }), c = all[((all.length > BIOMES * TONES ? BIOMES : 0) + BIOME.REGOLITH) * TONES + 2], parts = (v: number): [number, number, number] => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255], of = (b: number): [number, number, number] => parts(all[((all.length > BIOMES * TONES ? BIOMES : 0) + b) * TONES + 2]);
+  // (One of metal: its dust, high ground, floods, rays, frost and rock as today's ground has them for it, biome.ts; and a gorge's floor.)
+  const own: Own = { colour: parts(c), inks: w.kind !== 'metal' ? null : [BIOME.METAL, BIOME.RUST, BIOME.MIRROR, BIOME.MIRROR, BIOME.FROST, BIOME.RUST].flatMap(of).concat(of(BIOME.RUST).map((v) => v * 0.2)) };
   owns.set(w, own); return own;
 }
 

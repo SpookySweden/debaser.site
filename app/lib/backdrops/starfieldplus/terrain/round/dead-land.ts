@@ -8,9 +8,9 @@ import { smallSheet, type Face } from './afar';
 import { fastLieOf } from './dead-fast';
 import { FINEST, METRES, bareOf, lieOf, squareOf } from './dead-square';
 import { LAND } from './finer';
-import { DEAD, deadInks } from './paper-dead';
+import { DEAD, deadInks, inLight } from './paper-dead';
 import { deadPaper, deadTable } from './paper-dead-card';
-import { LIGHTS } from './paper';
+import { LIGHTS, PAPER, SOFT } from './paper';
 import type { Look, Source } from './round';
 import { nameOf, type Square } from './squares';
 
@@ -109,8 +109,17 @@ export class DeadLand implements Source {
 }
 
 /* ---- Its look. */
-/** A world's own colour: red, green, blue of 255. */
-export type Own = readonly [number, number, number];
+/** A world's own colour (red, green, blue of 255); for one of metal its own seven inks as well, three numbers each, in the order of `DEAD`: they stay what they are today. */
+export type Own = { colour: readonly [number, number, number]; inks: readonly number[] | null };
+/** The map's table for inks that are told one by one: as `deadTable` makes it out of a world's one colour. */
+function tableOf(inks: ArrayLike<number>): number[] {
+  const P = PAPER.length, out = new Array<number>(P * 18).fill(0);
+  OF_INK.forEach((ink, kind) => {
+    const half = ink & 15, place = half < 4 ? half : half < 14 ? half + 2 : half + 4, plain: [number, number, number] = [inks[kind * 3], inks[kind * 3 + 1], inks[kind * 3 + 2]];
+    for (let light = 0; light < 3; light += 1) inLight(plain, light).forEach((v, n) => { out[(light * P + place) * 3 + n] = Math.min(255, v) / 255; out[((3 + light) * P + place) * 3 + n] = Math.min(255, (v + (plain[n] - v) * SOFT.back) * SOFT.times) / 255; });
+  });
+  return out;
+}
 /** Which of the land's kinds have each of the six inks: the one the squares say (`dead-square.ts` AS), and the one the map's own number stands for, or on the way down each would be turned toward green land's ink (paper.ts `toLine`). */
 const PLACES: readonly (readonly [number, readonly number[]])[] = [
   [DEAD.DUST, [LAND.SOIL]], [DEAD.HIGH, [LAND.GRAVEL, LAND.CRUST]], [DEAD.FLOOD, [LAND.SCREE, LAND.STRAW]],
@@ -127,9 +136,9 @@ const made = new WeakMap<Look, { high: number; look: Look }>(), tables = new Map
 export function deadLook(look: Look, own: Own, high: number): Look {
   let T = tables.get(own);
   if (T === undefined) {
-    const top = Math.max(...own, 1), low = Math.min(...own), by = low < PALEST * top ? (PALEST * top - low) / (top - low) : 0, [r, g, b] = own.map((v) => v + (top - v) * by), six = deadInks(r, g, b), ink = look.ink.slice();
+    const { colour } = own, top = Math.max(...colour, 1), low = Math.min(...colour), by = low < PALEST * top ? (PALEST * top - low) / (top - low) : 0, [r, g, b] = colour.map((v) => v + (top - v) * by), six = own.inks ?? deadInks(r, g, b), ink = look.ink.slice();
     for (const [kind, at] of PLACES) for (const k of at) for (let c = 0; c < 3; c += 1) ink[k * 3 + c] = Math.max(six[kind * 3 + c], LIGHTS.floor[c] * 1.08) / 255; // (A flood no darker in any channel than the map lets it be, or the two would part where they meet.)
-    T = { ink, paper: deadTable(r, g, b) }; if (tables.size > 12) tables.clear(); tables.set(own, T);
+    T = { ink, paper: own.inks === null ? deadTable(r, g, b) : tableOf(own.inks) }; if (tables.size > 12) tables.clear(); tables.set(own, T);
   }
   // (The same look for as long as the light's own is the same: whoever draws keeps a table by it. The ways in it are each picture's.)
   const had = made.get(look); if (had !== undefined && Math.abs(had.high - high) < 0.002 && had.look.paper === T.paper) { had.look.sun = look.sun; had.look.night = look.night; return had.look; }
