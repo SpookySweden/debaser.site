@@ -3,6 +3,7 @@
  *  off: with the switch off the page's own door gives OMEGA's pictures, cell for cell, and no file of the web or of the way out is fetched; on, they are fetched only once the whole map has stood for a second;
  *  ends: the first picture of the way out is the chart's, cell for cell, and so is the last one home; and the two ways of making it meet there: the map's plane and its galaxies laid at the web's own camera are the chart;
  *  dots: no galaxy of the map goes out or leaps on the way: each at most a cell and a half from where the last picture and the roll put it, and lit;
+ *  lies: the web is bent so that its threads lie under the map's galaxies, and no cloth is torn for it;
  *  ink: where they are a crowd the map's galaxies have the web's own ink;
  *  leaps: no leap and no mere grain, out and in;  only: nobody gets there without rolling;  hour: outside the web's part of it the roll does nothing, and whoever is out is home before it ends;
  *  gives: before the web is there the map gives by a twentieth and holds, and goes on by itself;  home: W, ESC and the wheel lead back to the map as it was left, slid or not; a minute after the helper is ended;
@@ -16,6 +17,7 @@ const PLANTS = {
   beside: ['ends', 'out-view.ts', 'const from: V3 = [chart.x, chart.y, 0];', 'const from: V3 = [chart.x + 0.01, chart.y, 0];'],
   websplaces: ['dots', 'out-map.ts', 'const x = matterX[i];\n    const y = matterY[i];\n    // (Most', 'const x = matterX[i] + 0.02 * Math.sin(i + k * 40);\n    const y = matterY[i];\n    // (Most'],
   goneout: ['dots', 'out-map.ts', 'dotAt(k) * Math.max', '(k > 0.6 ? 0 : 1) * dotAt(k) * Math.max'],
+  unbent: ['lies', 'out-bend.ts', 'const much = (out === 0', 'const much = 0 * (out === 0'],
   patch: ['ink', 'out-map.ts', 'dots.worth = (chart.per / JOINS.wide) * (chart.per / JOINS.wide);', 'dots.worth = 1;'],
   finished: ['ink', 'out-map.ts', 'own[count] = 1 - turns *', 'own[count] = 1 - 0 * turns *'],
   dither: ['leaps'],
@@ -29,7 +31,7 @@ const PLANTS = {
   glides: ['still', 'out-journey.ts', 'const there = still ||', 'const there ='],
   otherwise: ['kernel', 'web-gather.ts', '/ 2, TOGETHER.most * reach', '/ 3, TOGETHER.most * reach'],
 };
-const GROUPS = [['off', 'only', 'kernel'], ['ends', 'dots', 'hand', 'ink'], ['leaps', 'still'], ['hour', 'gives', 'home']], run = (args) => new Promise((done) => { let said = ''; const p = spawn(process.execPath, ['--max-old-space-size=3500', __filename, ...args]); p.stdout.on('data', (d) => { said += d; }); p.stderr.on('data', (d) => { said += d; }); p.on('close', (code) => done({ code, said })); });
+const GROUPS = [['off', 'only', 'kernel', 'lies'], ['ends', 'dots', 'hand', 'ink'], ['leaps', 'still'], ['hour', 'gives', 'home']], run = (args) => new Promise((done) => { let said = ''; const p = spawn(process.execPath, ['--max-old-space-size=3500', __filename, ...args]); p.stdout.on('data', (d) => { said += d; }); p.stderr.on('data', (d) => { said += d; }); p.on('close', (code) => done({ code, said })); });
 if (process.argv.includes('--plants')) (async () => { let red = 0; const todo = Object.keys(PLANTS); await Promise.all([0, 1, 2].map(async () => { for (let n = todo.shift(); n !== undefined; n = todo.shift()) { const { code, said } = await run(['--only', PLANTS[n][0], '--plant', n]); const seen = code === 1 && /RED/.test(said) && !/Error/.test(said); if (!seen) red += 1; console.log(`  ${seen ? 'ok  ' : 'NOT SEEN'} ${n}: ${seen ? said.split('\n').filter((l) => /RED/.test(l)).map((l) => l.trim().slice(5, 170)).join('  AND  ') : said.slice(-300)}`); } })); console.log(red ? `${red} faults not seen` : 'every fault is seen'); process.exit(red ? 1 : 0); })();
 else if (opt('only') === null) (async () => { const t = Date.now(), warm = require('./ONE-MORE-ROLL/kit.cjs').page({ w: 96, h: 54 }).stand(); warm.tick(200); let red = 0; for (const { code, said } of await Promise.all(GROUPS.map((g) => run(['--only', g.join()])))) { console.log(said.trimEnd()); if (code !== 0) red += 1; } console.log(red ? 'RED' : `all of it holds (${Math.round((Date.now() - t) / 1000)} s)`); process.exit(red ? 1 : 0); })();
 else {
@@ -69,6 +71,10 @@ else {
         was = { now, at, comes };
       }
       ok(pictures > 200 && out === 0 && dark === 0, `in ${pictures} pictures out, turned and in again none of the map's galaxies went out (${out}, ${dark} of ${looked} looked for)`); ok(worst <= 1.5, `and none was more than ${worst.toFixed(2)} cells from where the last picture and the roll put it`);
+    },
+    lies: async () => {
+      make(); const { was, now, steep } = require('./ONE-MORE-ROLL/bend.cjs').apart(27);
+      ok(now[0] <= 4.5 && now[0] <= was[0] - 1, `bent to the map the web lies under its galaxies: the middle one ${now[0].toFixed(1)} cells from a thread (${was[0].toFixed(1)} unbent; at 600 to a map)`); ok(steep <= 0.25, `and nowhere is its cloth drawn by more than a quarter (${(100 * steep).toFixed(0)} in 100)`);
     },
     ink: async () => {
       // One matter, one ink: cells of equal light, on the map's ropes (where its galaxies stand under two cells from one another) and off the map's galaxies altogether.

@@ -81,6 +81,10 @@ function hear(web: Web, reply: FromWebThread): void {
   hold(web);
 }
 
+/** Where the map's galaxies are now, for the web to be bent to. */
+function mapOf({ cosmos: { rails: { matterX, matterY, matterIn } } }: OmegaState): Float32Array {
+  return Float32Array.from({ length: matterX.length * 2 }, (_, k) => (matterIn[k >> 1] === 1 ? NaN : (k & 1 ? matterY : matterX)[k >> 1]));
+}
 /** The next moment asked for, if the helper is free. `rests`: nobody is out there: one now and then is enough. */
 export function askWeb(web: Web, state: OmegaState, rests: boolean): void {
   const minute = minuteOf(state);
@@ -111,7 +115,7 @@ export function askWeb(web: Web, state: OmegaState, rests: boolean): void {
   const { seats } = web;
   const say = (at: number): void => {
     web.asked = 0;
-    web.helper?.ask({ u: cosmos.u, n: cosmos.n, spread: cosmos.spread, minute: at, places: { id: seats.id, q: seats.q, weigh: true, dice: seats.dice } });
+    web.helper?.ask({ u: cosmos.u, n: cosmos.n, spread: cosmos.spread, minute: at, map: mapOf(state), places: { id: seats.id, q: seats.q, weigh: true, dice: seats.dice } });
   };
   const now = Math.floor(minute / PACE.step) * PACE.step;
   const last = web.after ?? web.before;

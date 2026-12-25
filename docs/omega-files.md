@@ -197,9 +197,10 @@ At the whole map (W, or rolled out as far as it goes) one more roll takes the vi
 | `out-view.ts` | the way, pure: everything goes by `k` alone, how many times larger the view is than the map (its logarithm). The camera, how much of the depth is in, how much of the map's dust, of its dots' light, of the web's. The numbers to turn are here (`OUT`, `ROLLS`) |
 | `out-map.ts` | the map's own part: the chart taken apart into its galaxies and all the rest (`takeApart`), the rest laid in the map's plane (`layDust`), and the galaxies as that camera sees them, each as deep as it stands in the block (`dotsOf`). At `k` = 0 the two are the chart. ONE MATTER, ONE INK: a galaxy one can tell apart keeps its own colour, a crowd one can't has the web's; so has the dust that is going over (`dustOf`): their light joins the web's before its ink is chosen (`joined` in `web-cast.ts`) |
 | `out-web.ts` | the web's moments asked of the helper, one ahead of the other; `clearSeats`: where one list for all galaxies is to go |
+| `out-bend.ts`, `under-bend.ts` | the web bent to the map: a smooth field over places brings its threads under the galaxies that stand on them, whole at the map's plane, nothing from an eighth of a map on. The field is INTO THE ROPE's own file; here its first level alone, found anew every two minutes of the hour and laid on the cloth in the helper |
 | `out-journey.ts` | the engine: the hands, the hour, the way home, when a picture is made |
 
-Its proof: `Temp/check-omega-out.cjs` (`--plants`: each fault). Benches: `Temp/ONE-MORE-ROLL/` (`law.cjs`, `self.cjs`, `layer.cjs`: does the web lie on the map; `shape.cjs`: the shape at any hour beside another checkout's; `crisp.cjs`: how long its threads are; `moment.cjs`: what a moment costs; `six.cjs`, `film.cjs`, `rests.cjs`; `speed.cjs`; `drive.cjs`: the page in Chrome).
+Its proof: `Temp/check-omega-out.cjs` (`--plants`: each fault). Benches: `Temp/ONE-MORE-ROLL/` (`law.cjs`, `self.cjs`, `layer.cjs`: does the web lie on the map; `shape.cjs`: the shape at any hour beside another checkout's; `crisp.cjs`: how long its threads are; `moment.cjs`: what a moment costs; `six.cjs`, `film.cjs`, `rests.cjs`; `bend.cjs`: before the bend and after; `speed.cjs`; `drive.cjs`: the page in Chrome).
 
 ## Where everything stands on the web (THE MAP GATHERS GENTLY, 2026-12-24)
 

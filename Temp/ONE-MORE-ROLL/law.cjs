@@ -6,8 +6,8 @@ const K = require('../WEB-DEPTH/kit.cjs'), { opt } = K, view = require('../THE-V
 const grown = (r, g) => ({ ...r, amp: (r.amp * g) / K.lib('cyclical/web-cloth.ts').GROW }), draws = (on) => { const { reach } = K.lib('cyclical/web-gather.ts').TOGETHER; reach.splice(0, 9, ...(on ? process.reach ?? [3, 2] : [])); };
 const ripples = K.ripples(n), centre = K.centre(n);
 /** How thick the web lies about depth 0 in each cell (1: even), by the block's own cloth, laid piece by piece between its dots. */
-function layer(C, minute, grow, steps, half = deep, more = 3) {
-  draws(steps); const l = K.lib('cyclical/web-ripples.ts').LATTICES[1], g = C.gatherLattice(grown(ripples, grow), 1, minute, null); const [X, Y, Z] = l.dim, off = g.off, a = new Float32Array(W * H), to = l.cell / 256, near = Math.ceil(half / l.cell) + 40;
+function layer(C, minute, grow, steps, half = deep, more = 3, own = null) {
+  draws(steps); const l = K.lib('cyclical/web-ripples.ts').LATTICES[1], { off } = own === null ? C.gatherLattice(grown(ripples, grow), 1, minute, null) : { off: own }; const [X, Y, Z] = l.dim, a = new Float32Array(W * H), to = l.cell / 256, near = Math.ceil(half / l.cell) + 40;
   for (let z = Z / 2 - near; z < Z / 2 + near; z += 1) for (let y = 0; y < Y; y += 1) for (let x = 0; x < X; x += 1) {
     const id = [0, 1, 2, 3, 4, 5, 6, 7].map((q) => ((((z + (q >> 2) + Z) % Z) * Y + ((y + ((q >> 1) & 1)) % Y)) * X + ((x + (q & 1)) % X)) * 3), lo = Math.min(...id.map((i) => off[i + 2])), hi = Math.max(...id.map((i) => off[i + 2])), z0 = l.from[2] + z * l.cell; if (z0 + hi * to + l.cell < -half || z0 + lo * to > half) continue;
     for (let s = 0; s < more ** 3; s += 1) { const u = [(s % more) / more, (((s / more) | 0) % more) / more, ((s / more / more) | 0) / more], p = [0, 0, 0]; for (let q = 0; q < 8; q += 1) { const w = (q & 1 ? u[0] : 1 - u[0]) * ((q >> 1) & 1 ? u[1] : 1 - u[1]) * (q >> 2 ? u[2] : 1 - u[2]); for (let c = 0; c < 3; c += 1) p[c] += w * off[id[q] + c]; }
