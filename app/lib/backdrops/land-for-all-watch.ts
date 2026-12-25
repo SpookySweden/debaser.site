@@ -11,6 +11,7 @@ import type { OmegaState } from './cyclical/dive';
 import { galaxySeed } from './cyclical/galaxies';
 import { LAND } from './fly-the-land';
 import { LENGTHS, FIRST, LAND_NOW, LAND_WATCH, RULES, fileAt, indexAt, worldFor, type HourWorld, type LandWatch } from './land-for-all';
+import { MEMORY, holds } from './land-for-all-memory';
 import type { AllHand } from './land-for-all-on';
 import { drawnBy, scratch } from './starfieldplus/draw-lists';
 
@@ -26,10 +27,10 @@ async function bytesOf(minutes: number, one: HourWorld, name: string): Promise<A
   }
   return all;
 }
-/** A machine that isn't asked at all: a phone, or one with less than 4 GB. (What it doesn't say isn't held against it.) */
+/** A machine that isn't asked at all: a phone, or one with too little memory for this land. (What it doesn't say isn't held against it.) */
 function mayNot(): boolean {
   const n = navigator as Navigator & { deviceMemory?: number; userAgentData?: { mobile: boolean } };
-  return n.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod|Mobile/i.test(n.userAgent) || (n.deviceMemory !== undefined && n.deviceMemory < 4) || typeof OffscreenCanvas === 'undefined' || typeof DecompressionStream === 'undefined';
+  return n.userAgentData?.mobile === true || /Android|iPhone|iPad|iPod|Mobile/i.test(n.userAgent) || (n.deviceMemory !== undefined && n.deviceMemory < MEMORY.least) || typeof OffscreenCanvas === 'undefined' || typeof DecompressionStream === 'undefined';
 }
 
 /** What a check reads: what has been asked for, how one stands to that world, why nothing more is asked. */
@@ -66,7 +67,7 @@ export function makeWatch(): LandWatch {
   const fetchFirst = (its: HourWorld): void => {
     coming = true;
     import('./last-hand').then(({ CARE }) => {
-      if (!CARE.here()) { refuse('no card', true); throw new Error('no card'); }
+      const why = !CARE.here() || CARE.card === null ? 'no card' : !holds(CARE.card) ? 'a small card' : null; if (why !== null) { refuse(why, true); throw new Error(why); }
       WATCHED.asked.push(...FIRST); return Promise.all(FIRST.map(async (f) => [f, await bytesOf(minutes, its, f)] as const));
     }).then(
       (got) => { coming = false; if (one === its && !refused) { first = Object.fromEntries(got); WATCHED.held = true; } },

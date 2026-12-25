@@ -18,7 +18,7 @@ if (first.lend) { const DONE = 0x91B1, from = new WeakMap(), get = GL.getExtensi
 if (first.memory !== undefined) Object.defineProperty(self.navigator, 'deviceMemory', { value: first.memory }); if (first.phone) Object.defineProperty(self.navigator, 'userAgentData', { value: { mobile: true } });
 
 const S = await import('./backdrops/land-for-all.js'), HAND = await import('./backdrops/last-hand.js').catch(() => null), { CYCLE_EPOCH } = await import('./backdrops/cyclical/cycle.js'), { CYCLICAL_CLOCK } = await import('./backdrops/cyclical/sim.js');
-if (S) { S.LAND_FOR_ALL.on = first.on === true; Object.assign(S.RULES, first.rules ?? {}); } if (first.most) (await import('./backdrops/land-for-all-memory.js')).MEMORY.most = first.most; if (first.mark) S.LAND_MARK.on = true; if (first.soft !== false) HAND.CARE.soft = true;
+if (S) { S.LAND_FOR_ALL.on = first.on === true; Object.assign(S.RULES, first.rules ?? {}); } if (first.mark) S.LAND_MARK.on = true; if (first.soft !== false) HAND.CARE.soft = true;
 let clock = CYCLE_EPOCH + (first.n + first.f) * first.minutes * 60000, real = first.real === true ? Date.now() : null; CYCLICAL_CLOCK.now = () => (real === null ? clock : clock + Date.now() - real);
 await import('./backdrops/backdrop.worker.js'); const thread = self.onmessage, send = (m) => thread({ data: m });
 const { parseValues } = await import('./backdrops/knobs.js'), { CYCLICAL_DEF } = await import('./backdrops/cyclical/def.js'), { DYES, pixelFromHex } = await import('./backdrops/engine.js'), themes = await import('./ui/themes.js'), { LAND } = await import('./backdrops/fly-the-land.js');

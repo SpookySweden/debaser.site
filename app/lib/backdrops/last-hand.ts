@@ -34,13 +34,6 @@ export const CARE = {
   lost: (): boolean => card?.gl.isContextLost() ?? true,
   /** LAND FOR EVERYBODY: whether there is a card at all, looked for here if nobody has yet. */
   here: (): boolean => found() !== null,
-  /** LAND FOR EVERYBODY: all that lies on the card let go, the card's hidden canvas with it. Whoever comes to the door next has another one found. (None here, or one that was lost: that stays so.) */
-  end(): void {
-    if (!card || card.gl.isContextLost()) return;
-    card.gl.getExtension('WEBGL_lose_context')?.loseContext();
-    card.canvas.width = card.canvas.height = 1;
-    card = undefined;
-  },
 };
 
 type Card = {
@@ -184,6 +177,12 @@ export function lastHand(behind: ImageData, land: Land | null, front: ImageData 
   }
   if (front !== null) pass(card, card.at, front, true);
   return card.canvas;
+}
+
+/** The card is handed back with all that lies on it. Whoever comes through the door again finds a new one, empty. */
+export function letGo(): void {
+  card?.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  if (card !== null) card = undefined;
 }
 
 /** How many pictures go the old way after a slow one: twice as many each time, half as many after a quick one. */

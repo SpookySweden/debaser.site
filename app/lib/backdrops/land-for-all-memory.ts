@@ -1,37 +1,19 @@
 /**
- * LAND FOR EVERYBODY, WHAT IT MAY HOLD: ONE number over all of it together, the page's thread, the threads that grow the land and the card, and how it is shared out. No holder has a number of its own: whoever is to hold less, or all of them, is
- * told so here. What is over goes, the longest unseen first; what is in the picture has just been seen, so it stays.
- *
- * `most` IS A STAND-IN. The figure is found on the line and stands in `docs/lanes/round-ground/TIMES.md`; when it is there it is put here, and nothing else need be touched. Until then it is what one fall to the bank needs here without a wait more
- * (`Temp/land-for-all/memory.cjs`).
+ * LAND FOR EVERYBODY, WHAT IT MAY HOLD, AND WHO DOESN'T GET IT. The land's squares lie in the line's own stores, each with its limit in bytes (`starfieldplus/terrain/round/kept.ts`); there is none beside them here.
  */
-import type { Square } from './starfieldplus/terrain/round/squares';
-
-const MB = 1048576;
 export const MEMORY = {
-  /** All of it, in MB. */
-  most: 900,
-  /** What the drawer's sheets are on the card, once they are begun (all of one size, whatever lies in them), and what the page has before any of this (today's sky, its worlds and their helpers): counted, not chosen. */
-  card: 370,
-  page: 130,
+  /** Over what the page holds without the land, at the bank, the tab and the card together, all threads (MB): the aim, decided 25 December (docs/lanes/land-for-all/FEEDBACK.md, 20:11Z). `Temp/check-land-for-all.cjs`, MEMORY, holds it to that. */
+  most: 1000,
+  /** A machine that says it has less than this (GB; a browser tells 2, 4, 8 and no more than 8) keeps today's ground until there is a lighter land for it: with 4 there isn't 1.5 to spare. */
+  least: 8,
+  /** What a card has to grant: so wide a picture, so many layers of one. */
+  wide: 8192,
+  layers: 1024,
 };
-/** Of what is left: for each of the two that grow the land, for each of the two that make its finer squares; the rest is the page's own. */
-const SHARES = { grows: 0.13, finer: 0.13 };
-/** One piece of land and one of METRE's in a growing thread; a finer square and a grown one where they are made finer (MB). */
-const PIECE = 0.4, METRE = 0.5, FINER = 0.65, GROWN = 0.6;
-export type Room = {
-  /** For a thread that grows the land (`record-helper.ts`): so many pieces, so many of METRE's. */
-  grows: { pieces: number; metres: number };
-  /** For one that makes it finer (`land-helper.ts`): so many finer squares, so many grown. */
-  finer: { made: number; grown: number };
-  /** The page's own, in bytes: squares out of files and grown ones together, and what stands there. */
-  own: number;
-};
-export function roomOf(m: typeof MEMORY = MEMORY): Room {
-  const left = Math.max(120, m.most - m.card - m.page), grows = left * SHARES.grows, finer = left * SHARES.finer;
-  return { grows: { pieces: Math.max(50, Math.floor((grows * 0.8) / PIECE)), metres: Math.max(12, Math.floor((grows * 0.2) / METRE)) }, finer: { made: Math.max(24, Math.floor((finer * 0.5) / FINER)), grown: Math.max(24, Math.floor((finer * 0.5) / GROWN)) }, own: Math.max(60, left - 2 * grows - 2 * finer) * MB };
-}
-/** What a square is, in bytes: every list of numbers in it. */
-export function bytesOf(S: Square): number {
-  let n = 0; for (const v of [...Object.values(S), ...Object.values(S.layers ?? {})]) if (ArrayBuffer.isView(v)) n += v.byteLength; return n;
+/** Cards of phones and tablets, by the names they give. */
+const SMALL = /mali|adreno|powervr|apple a\d|videocore|vivante|tegra/i;
+/** Whether a card can hold it, by its name and by what it grants. */
+export function holds(gl: WebGL2RenderingContext): boolean {
+  const told = gl.getExtension('WEBGL_debug_renderer_info');
+  return !SMALL.test(String(gl.getParameter(told === null ? gl.RENDERER : told.UNMASKED_RENDERER_WEBGL))) && (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) >= MEMORY.wide && (gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS) as number) >= MEMORY.layers;
 }
