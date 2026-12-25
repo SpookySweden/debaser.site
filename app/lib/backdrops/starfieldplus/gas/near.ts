@@ -54,6 +54,7 @@ export type NearSight = {
 };
 
 /** Which rows a ring needs for tangents `highest` to `lowest`. */
+export const rowOf = (focal: number, up: number): number => (UP - up) * focal;
 export const topRow = (focal: number, highest: number): number => Math.max(0, Math.floor((UP - highest) * focal));
 export const endRow = (focal: number, lowest: number): number => Math.min(Math.ceil((UP + DOWN) * focal), Math.ceil((UP - lowest) * focal) + 1);
 /** The stretch at hand: what it is seen from, its first column, its rows, and where it is put. */
@@ -97,6 +98,52 @@ export function lookAll(it: Readonly<Ring>, many: number, cols: Float32Array, pe
       lc = nc; lr = nr;
       // (It has found its place: asked again it would say the same.)
       if (still && nr >= r0 && nr < r1) break;
+    }
+    outC[g] = lc; outR[g] = lr; outF[g] = off;
+  }
+}
+/**
+ * The same where the camera is NOT where the ring was made for (the hand turned the wheel a moment ago): by as much as `bent` cells for what is nearest, `least` off (radii). Asked twice only,
+ * a line that ends on the far side of a cloud's edge found now the one, now the other: torn rims, and rings round every head. So each line is followed from near to far, by some two cells a
+ * hop: the first thing that stands where the line then is, is what is seen; and what is thinner than the hop is passed behind.
+ */
+export function followAll(it: Readonly<Ring>, many: number, cols: Float32Array, per: number, ups: Float32Array, e: Float32Array, n: Float32Array, east: number, north: number, rise: number, clears: number, outC: Float32Array, outR: Float32Array, outF: Float32Array, bent: number, least: number): void {
+  const { focal, round, c0, cut, r0, r1, a, b } = it, wide = it.cols, tall = r1 - r0, hops = Math.max(2, Math.min(12, Math.ceil(bent / 2))), turn = round / TAU;
+  for (let g = 0; g < many; g += 1) {
+    const c = cols[g] * per, t = ups[g];
+    let lc = c, lr = (UP - t) * focal, off = 0;
+    if (t <= clears && wide > 0) {
+      const ahead = east * e[g] + north * n[g], aside = east * n[g] - north * e[g];
+      let before = least * 0.6, behindC = c, behindR = lr, behindD = 0, k = 0;
+      for (; k <= hops; k += 1) {
+        const far = k === hops ? 1e6 : (least * hops) / (hops - k), was = far + ahead > far * 0.3 ? far + ahead : far * 0.3;
+        lc = c + (aside / was) * turn; lr = (UP - (t * far + rise) / was) * focal;
+        let row = Math.floor(lr), col = Math.floor(lc) - c0;
+        row = row < r0 ? r0 : row >= r1 ? r1 - 1 : row;
+        if (col < 0) col += round; else if (col >= round) col -= round;
+        if (col < 0 || col >= wide) continue;
+        // (The nearest of four cells: a veil is but some of its cells, and lines that hit it by turns combed it out in bristles.)
+        const { step } = col < cut ? a : b, o = (col < cut ? col : col - cut) * tall + (row < r0 + 1 ? 0 : row > r1 - 3 ? Math.max(0, tall - 4) : row - r0 - 1);
+        let q = step[o];
+        if (step[o + 1] < q) q = step[o + 1];
+        if (step[o + 2] < q) q = step[o + 2];
+        if (step[o + 3] < q) q = step[o + 3];
+        const d = q === NONE ? 1e6 : FAR[q];
+        if (d > behindD) { behindD = d; behindC = lc; behindR = lr; }
+        if (d <= was && (d >= before * 0.8 || q === NONE)) { off = d; break; }
+        before = was;
+      }
+      if (off === 0) { lc = behindC; lr = behindR; off = behindD; }
+      if (off >= 1e6) off = 0;
+      else if (off > 0) {
+        // (Between two hops: by its own distance.)
+        const was = off, far = off - ahead > off * 0.3 ? off - ahead : off * 0.3, nc = c + (aside / was) * turn, nr = (UP - (t * far + rise) / was) * focal;
+        const row = Math.floor(nr);
+        let col = Math.floor(nc) - c0;
+        if (col < 0) col += round; else if (col >= round) col -= round;
+        if (col >= 0 && col < wide && row >= r0 && row < r1) { const q = col < cut ? a.step[col * tall + row - r0] : b.step[(col - cut) * tall + row - r0]; if (q !== NONE && Math.abs(FAR[q] - off) < off * 0.12) { lc = nc; lr = nr; off = FAR[q]; } }
+      }
+      lr = lr < r0 ? r0 : lr > r1 - 0.01 ? r1 - 0.01 : lr;
     }
     outC[g] = lc; outR[g] = lr; outF[g] = off;
   }

@@ -43,15 +43,21 @@ function going(s: NearSight, v: InView, now: number): void {
   Object.assign(w, { of: s.skin, now, x: s.x, y: s.y, from: v.from, to: v.to, highest: v.highest, lowest: v.lowest });
 }
 
-/** How many cells the nearest clouds go by between two places. */
+/** How far off the nearest clouds are (radii), from a height; and how many cells they go by between two places. */
+const nearest = (height: number): number => Math.max(0.42 * DEEP, height - 0.5 * DEEP);
 const goneBy = (s: NearSight, height: number, x: number, y: number, h2: number, x2: number, y2: number): number =>
-  (s.focal * (Math.abs(height - h2) + Math.hypot((x - x2) / s.perEast, (y - y2) / s.perNorth))) / Math.max(0.42 * DEEP, Math.min(height, h2) - 0.5 * DEEP);
+  (s.focal * (Math.abs(height - h2) + Math.hypot((x - x2) / s.perEast, (y - y2) / s.perNorth))) / nearest(Math.min(height, h2));
+/** How far the ring shown has to be bent for a place: cells, for the nearest clouds; and how far off those are. */
+export function bentBy(height: number, x: number, y: number, perEast: number, perNorth: number): [number, number] {
+  const it = ringShown(), least = nearest(Math.min(height, it.height));
+  return [(it.focal * (Math.abs(height - it.height) + Math.hypot((x - it.x) / perEast, (y - it.y) / perNorth))) / least, least];
+}
 /** A ring for the view `steps` on, `fine` of the picture's own fineness. */
 function planned(s: NearSight, v: InView, now: number, steps: number, fine: number): Job {
   const w = WENT, focal = s.focal * fine, round = ringRound(focal), per = round / ringRound(s.focal), on = Math.min(steps, 12);
   const height = v.later === undefined ? s.height : v.later(steps), x = s.x + w.dx * on, y = s.y + w.dy * on;
   // (Room on every side for one picture's going by: it may be shown one too early or too late.)
-  const next = v.later === undefined ? height : v.later(steps + w.steps), room = 5 + Math.min(90, 1.3 * goneBy(s, height, x, y, next, x + w.dx * w.steps, y + w.dy * w.steps)) * fine;
+  const next = v.later === undefined ? height : v.later(steps + w.steps), room = 5 + Math.min(48, goneBy(s, height, x, y, next, x + w.dx * w.steps, y + w.dy * w.steps)) * fine;
   let c0 = Math.floor((Math.min(v.from, v.from + w.df * on)) * per - room), c1 = Math.ceil(Math.max(v.to, v.to + w.dt * on) * per + room);
   if (c1 - c0 + 1 > round) { c0 = Math.floor(v.from * per); c1 = c0 + round - 1; }
   const lowest = Math.min(v.lowest, v.lowest + w.dl * on), highest = Math.max(lowest + 0.05, Math.min(Math.max(v.highest, v.highest + w.dh * on), tallest(height) + 0.02));

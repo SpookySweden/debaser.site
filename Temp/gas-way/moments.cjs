@@ -17,7 +17,7 @@ state.visit.zoom = 0.8; for (let n = 0; n < 60; n += 1) { world.run(w, state, 1)
     world.run(w, state, 2);
     if (want.some((n) => f <= n && f > n - 45)) P.draw(w, state, px);
     if (!want.includes(f)) continue;
-    const at = Array.from(px, (v) => (v === 0 ? kit.ground : v)), file = path.join(out, `t${(f / 30).toFixed(1)}`);
+    const at = Array.from(px, (v) => (v === 0 ? kit.ground : v)), file = path.join(out, `t${(f / 30).toFixed(f % 3 ? 2 : 1)}`);
     await K.png(at, W, H, `${file}.png`, 2); if (raw) fs.writeFileSync(`${file}.raw`, Buffer.from(Uint32Array.from(at).buffer));
     console.log(`${file}.png  zoom ${state.visit.shown.toFixed(4)}  height ${((state.visit.under ?? NaN) / WAY.DEEP).toFixed(2)} of the decks' depth`);
   }

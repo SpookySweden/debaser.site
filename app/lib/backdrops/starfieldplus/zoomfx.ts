@@ -30,10 +30,16 @@ export const ROLL_PACE = Math.log(1.25) / 3;
 export const ROAD_EASE = 1 - Math.sqrt(0.7);
 /** M1: the most the zoom drawn moves in a frame (C's 1.2x: what is followed grows or shrinks no faster on the screen). */
 export const MOST_ZOOM = Math.log(1.2);
-/** Where that will have brought it in `steps` more, the wheel left as it is. */
-export function zoomIn(zoom: number, shown: number, steps: number): number {
-  let off = Math.log(shown / zoom);
-  for (let n = 0; n < steps; n += 1) off -= Math.max(-MOST_ZOOM, Math.min(MOST_ZOOM, off * ROAD_EASE));
+/**
+ * INTO A GAS WORLD, near its clouds: a roll sets off softly, each step so much faster than the last at the most (its logarithm), and is on its usual pace some three steps later. Near by a
+ * roll takes the view half its height in a moment: at a blow it is a jerk, and nobody could foretell it (`gas/rings.ts` works out what is near for where the camera will be).
+ */
+const SETS_OFF = 0.006;
+export const softly = (step: number, last: number): number => (step > 0 ? Math.min(step, Math.max(0, last) + SETS_OFF) : Math.max(step, Math.min(0, last) - SETS_OFF));
+/** Where the zoom drawn will be in `steps` more, near those clouds, the wheel left as it is (`last`: its last step, the logarithm). */
+export function zoomIn(zoom: number, shown: number, last: number, steps: number): number {
+  let off = Math.log(shown / zoom), pace = last;
+  for (let n = 0; n < steps; n += 1) { pace = softly(Math.max(-MOST_ZOOM, Math.min(MOST_ZOOM, -off * ROAD_EASE)), pace); off += pace; }
   return zoom * Math.exp(off);
 }
 

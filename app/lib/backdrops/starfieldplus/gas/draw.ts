@@ -5,8 +5,8 @@
  */
 import { pixel } from '../../engine';
 import type { GasLook } from './looks';
-import { FAR, NONE, TONES, less, lookAll, ringRound } from './near';
-import { RING, ringShown, tallest, tendRing } from './rings';
+import { FAR, NONE, type Ring, TONES, followAll, less, lookAll, ringRound, rowOf } from './near';
+import { RING, bentBy, ringShown, tallest, tendRing } from './rings';
 import { LEVELS, WINDOW, type Skin, calm, ready, tend } from './skin';
 import { DEEP } from './way';
 
@@ -310,13 +310,16 @@ const over = ease((height / DEEP - 0.12) / 0.3);
   paint(pixels, w, v, look, skin, ink, x0, x1, y0, y1, cols, step, finest, relief > 0 ? FAR_OFF : 0, struck);
 }
 let CO = new Float32Array(0), UP = new Float32Array(0), HS = new Float32Array(0), FA = new Float32Array(0), HID = new Uint8Array(0), OPEN = new Uint8Array(0), ROWS = new Uint8Array(0), EA = new Float32Array(0), NO = new Float32Array(0), NC = new Float32Array(0), NR = new Float32Array(0);
+/** Whether the ring shown is bent by more than a cell or two in this picture; then each line's own column and tangent are kept in `CO0`, `UP0` (as column and row of the ring). */
+let BENT = false, CO0 = new Float32Array(0), UP0 = new Float32Array(0);
 /**
  * For each line of the net, where in ring `it` to look (`near.ts` lookAll), the camera having gone `east` and `north` since it was seen, and how much lightning there is on its cloud. The
  * lines' own columns and tangents are in `CO` and `UP`; the answers take their place.
  */
 function findAll(it: ReturnType<typeof ringShown>, many: number, round: number, x: number, y: number, perEast: number, perNorth: number, height: number, east: number, north: number, clears: number, struck: boolean): void {
-  const f = FA;
-  lookAll(it, many, CO, it.round / round, UP, EA, NO, east, north, height - it.height, clears, NC, NR, f);
+  const f = FA, [bent, least] = bentBy(height, x, y, perEast, perNorth);
+  if (bent > 2) followAll(it, many, CO, it.round / round, UP, EA, NO, east, north, height - it.height, clears, NC, NR, f, bent, least);
+  else lookAll(it, many, CO, it.round / round, UP, EA, NO, east, north, height - it.height, clears, NC, NR, f);
   // (The lightning wants to know where each line went, before the answers take its place.)
   if (struck) for (let g = 0; g < many; g += 1) {
     let sum = 0;
@@ -325,6 +328,11 @@ function findAll(it: ReturnType<typeof ringShown>, many: number, round: number, 
       for (let k = 0; k < SPARKS.length; k += 1) { const p = SPARKS[k]; if (p.light > 0) { const ex = mx - p.x, ey = my - p.y; sum += p.light * less((ex * ex + ey * ey) / p.wide + ((z - p.z) / DEEP) ** 2 * 5); } }
     }
     HS[g] = sum;
+  }
+  BENT = bent > 2;
+  if (BENT) {
+    if (CO0.length < many) [CO0, UP0] = [new Float32Array(CO.length), new Float32Array(CO.length)];
+    for (let g = 0; g < many; g += 1) { CO0[g] = CO[g] * (it.round / round); UP0[g] = rowOf(it.focal, UP[g]); }
   }
   CO.set(NC.subarray(0, many)); UP.set(NR.subarray(0, many));
 }
@@ -443,6 +451,36 @@ function quickBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, y
   }
   return true;
 }
+/**
+ * A block over a cloud's edge while the ring is bent: its corners have gone different ways, and what lies between two ways is torn. So each cell goes each corner's way, and takes the
+ * nearest that is there indeed; where none is, it is looked up between them as ever.
+ */
+function edgeBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEnd: number, g: number, g1: number, g2: number, g3: number): boolean {
+  const { w, inv, round, tall, now, loose } = PICTURE, { c0, cols, cut, r0, r1 } = now;
+  WAYS[0] = g; WAYS[1] = g1; WAYS[2] = g2; WAYS[3] = g3;
+  for (let y = by; y <= yEnd; y += 1) for (let x = bx; x <= xEnd; x += 1) {
+    const tx = (x - bx) * inv, ty = (y - by) * inv, d3 = tx * ty, d1 = tx - d3, d2 = ty - d3, d0 = 1 - tx - ty + d3, p = (x & 3) + ((y & 3) << 2), sc = SIDE2[p] * loose, sr = SIDE1[p] * loose;
+    const co = CO0[g] * d0 + CO0[g1] * d1 + CO0[g2] * d2 + CO0[g3] * d3, up = UP0[g] * d0 + UP0[g1] * d1 + UP0[g2] * d2 + UP0[g3] * d3;
+    let best = 1e9, found: Ring['a'] = now.a, at = -1;
+    for (let k = 0; k < 5; k += 1) {
+      const q = k < 4 ? WAYS[k] : g, u = Math.floor((k < 4 ? up + UP[q] - UP0[q] : UP[g] * d0 + UP[g1] * d1 + UP[g2] * d2 + UP[g3] * d3) + sr);
+      let c = Math.floor((k < 4 ? co + CO[q] - CO0[q] : CO[g] * d0 + CO[g1] * d1 + CO[g2] * d2 + CO[g3] * d3) + sc) - c0;
+      if (k === 4 && at >= 0) break;
+      if (c < 0) c += round; else if (c >= round) c -= round;
+      if (c < 0 || c >= cols || u < r0 || u >= r1) continue;
+      const it = c < cut ? now.a : now.b, hit = (c < cut ? c : c - cut) * tall + u - r0, n = it.step[hit];
+      if (n === NONE) continue;
+      const far = FAR[n];
+      if (k === 4 || (far < best && Math.abs(far - FA[q]) < FA[q] * 0.12)) { best = far; found = it; at = hit; }
+    }
+    if (at < 0) return false;
+    pixels[y * w + x] = BAYER255[p] < found.part[at] ? found.light[at] : found.low[at];
+  }
+  return true;
+}
+const WAYS = new Int32Array(4);
+/** Whether a block's corners see things far apart from one another. */
+const apart = (g: number, g1: number, g2: number, g3: number): boolean => { const a = FA[g], b = FA[g1], c = FA[g2], d = FA[g3]; return Math.max(a, b, c, d) > Math.min(a, b, c, d) * 1.15; };
 /** A block with nothing in it but the sky's own haze. */
 function skyBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEnd: number, g: number, g1: number, g2: number, g3: number): void {
   const { w, inv, black, kr, kg, kb } = PICTURE;
@@ -647,7 +685,7 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
       const g = j * cols + i, g1 = g + 1, g2 = g + cols, g3 = g2 + 1;
       if (near <= 0 && A[g] + A[g1] + A[g2] + A[g3] < 0.03) continue;
       const xEnd = Math.min(x1, bx + step - 1), lightning = struck && HS[g] + HS[g1] + HS[g2] + HS[g3] > 0.004;
-      if (quick && !lightning && near > 0 && allNear(FA, g, g1, g2, g3, sure) && quickBlock(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3)) continue;
+      if (quick && !lightning && near > 0 && allNear(FA, g, g1, g2, g3, sure) && (BENT && apart(g, g1, g2, g3) ? edgeBlock : quickBlock)(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3)) continue;
       const m0 = M[g], m1 = M[g1], m2 = M[g2], m3 = M[g3], any = m0 + m1 + m2 + m3 > 0.004;
       const beside = near > 0 && (FA[g] > 0 || FA[g1] > 0 || FA[g2] > 0 || FA[g3] > 0);
       if (!any && quick && !beside && !(E[g] > 0 || E[g1] > 0 || E[g2] > 0 || E[g3] > 0)) { skyBlock(pixels, bx, by, xEnd, yEnd, g, g1, g2, g3); continue; }
