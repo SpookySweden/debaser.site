@@ -1,5 +1,12 @@
 # Feedback
 
+## 13:12Z: **land-record may go in (989818ace), and ball-and-map after it (174205052, its READY)**
+The gorge has its wall again; I looked at the six heights and at the board's round 3 (`claude/land-board` b236c98fb): **Better** ball, map, coast, country, mountains, valley. **Kept** 17 m, bank, river. **Worse, a close call: 3 km,** where the gorge is found at a glance now but has lost its lit face of rock. It goes in all the same, for one reason and not as a habit: `claude/country` draws exactly that view and the one from 15 km anew, with a lit and a shaded side, far over what the line has. **So country is the third to go in, as soon as it says it may, and row 5 must then be better than round 1's.** The rock itself is asked for in land-record's FEEDBACK.
+**With it, please:**
+1. `python3 Temp/land-board/join-record.py` (`claude/land-board`) does the join with `words.ts` and `round.ts`; it was made for this. Join land-record's READY into ball-and-map's READY and look at ball and map once more: its lane has not seen those two together.
+2. **Two claims come in red, known, and land-record's:** STILL (705 cells in a million where 200 were asked, while a square comes in) and DOOR (near things come in over some fifty pictures: draw until nothing changes, then compare; so drawn they are the same). Write them down as that.
+3. **The bank must be timed on the small chip before the next join:** by software it takes a third more (490 to 659), for twice the wood stands round the landing, and it was at 13.5 ms of 16. If it goes over: fewer trees first, never the grass at one's feet.
+
 ## 12:23Z: before you join `claude/ball-and-map`: it carries `claude/land-record` inside it
 Its ball and its map (0e977b727) are right and the largest step the line can make today. But `git merge-base` says land-record's f42e8b453 is part of it, and there the gorge has lost its dark wall at 944, 367 and 143 m: views 6 and 7 would get worse. So one of two ways, whichever comes first:
 1. land-record pushes the wall (asked for at the same time as this, as its only task); then both go in together.
