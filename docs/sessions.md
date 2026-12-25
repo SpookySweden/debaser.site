@@ -218,11 +218,11 @@ long file or a failed log; `fm_summarise` for long text. Without those tools, or
 
 ## The fleet, and never paying to wait (Luke, 2026-12-22: "we need to make sure that we are way more efficient this time ... focus on efficiency and achieving the goal more so than anything else"; the same day: "i want to ensure i use it all before the end of the week ... cut down on that in a way that also makes the actual quantity of work getting done way larger")
 **Test steps go to GitHub's own computers first.** The repo is public, so its Actions computers are free and unlimited:
-20 at once, 4 processors and 16 GB each, Linux or Windows, never paused by a game. Proved 2026-12-22: 588 checks,
+40 at once (GitHub Pro, Luke, 2026-12-24; 20 before), 4 processors and 16 GB each, Linux or Windows, never paused by a game. Proved 2026-12-22: 588 checks,
 typecheck, lint, tokens and a full build, 19 of 19 jobs green in 508 s; three browser drives side by side in 166 s.
 - `node scripts/fleet.cjs <GROUP> --checks changed --shards 6 -- "npm run typecheck" "npm run lint" "npm run -s tokens" "npm run build && node Temp/check-build-trace.cjs"`
   is the whole proof of a change, 2 to 5 minutes. On a COMMITTED sha with nothing uncommitted it is a clean copy, so it
-  counts as `verify:clean`. `--checks all --shards 15` is the whole suite, about 8 minutes.
+  counts as `verify:clean`. `--checks all` is the whole suite, spread over 24 computers by what each check took last time (`--learn` renews that list): 11 minutes on 2026-12-25, 32 the evening before with 12.
 - Browser drives: `--os windows -- "node Temp/run-mock-drive.cjs scripts/drive-x.cjs"`, one job per drive, `--keep Temp/shots`
   for its pictures. Chrome is there; there is no graphics card (software drawing), so OMEGA looks go to the gaming PC.
 - It sends HEAD plus changes to tracked files; a new file only when `--also` names it. **The branch and its logs are public**:
@@ -234,7 +234,7 @@ typecheck, lint, tokens and a full build, 19 of 19 jobs green in 508 s; three br
   counts its claims with `Temp/claims.cjs` and fails at none.
 - **What stays home, through heavy-step:** the database, the live site, `.env`, SERVER's own programs, speed tests (never
   on SERVER: below), the graphics card. Nothing else waits in the home queue.
-- 20 jobs is the account's limit: a lane asks for 6 shards, not 15, and only the train runs everything.
+- 40 jobs is the account's limit: a lane asks for 6 shards, not 24, and only the train runs everything.
 
 **What waiting costs (measured on the week of 2026-12-18, main account).** Waiting itself is free. Coming back is not:
 every answer re-reads the whole conversation, and a conversation left alone too long is stored again at 40 times the price
@@ -355,6 +355,8 @@ no turn: reading, editing, git, `npm run tokens`, `read`, `deploy-status`, read-
 Waiting steps are served first come, first served (2026-11-30; before it one claim waited about 100 minutes while later
 ones got the turn): each keeps a ticket in `<lock>.queue\` beside the lock, `--who` lists them in order, and a dead or
 stuck one (3 minutes) is passed over. The tool as it was: `archive\heavy-step.before-fifo.cjs`.
+**Stopped while it ran (2026-12-25):** a `--worker-only` or `--alone` step that a worker ends before it is done (its card at 92 °C, the machine off) is started again once at the most; then it ends with
+`NOT DONE` (code 3). Till then it was started without end: one timing seven times on a hot card. The tool as it was: `heavy-step.before-stopped.cjs`.
 **The lane's tests (2026-12-01):** `I:\DEBASER\sessions\tools\lane-tests\` (its README says how to run each). Every swap
 of `heavy-step.cjs`, `remote-lane.cjs` or a worker file starts by running all of them, the night shift's included, against
 the candidate; each builds its own throwaway lane, so none touches the live lock, queue, ledger or a worker. Its

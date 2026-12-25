@@ -8,7 +8,7 @@ import { GHOST_SECONDS, fireBackdropAction, ghostState, serverGhostState, startG
 import { setBackdropLock, setBackdropSway, setBackdropValues } from '../../lib/backdrops/store';
 import { THEME_KEY } from '../../lib/backdrops/theme';
 import { seeIn } from '../../lib/backdrops/seeing/seen-in';
-import { seenIn, WAYS, wayTip } from '../../lib/backdrops/seeing/switch';
+import { seenIn, allWays, wayTip } from '../../lib/backdrops/seeing/switch';
 import { setApplyThemeToBackdrops } from '../../lib/backdrops/theme-pref';
 import { resetValues } from '../../lib/backdrops/theme-switch';
 import { themeById } from '../../lib/ui/themes';
@@ -165,7 +165,7 @@ function WaysRow({ row, panel, watch }: { row: Extract<Row, { type: 'ways' }>; p
         <Name label={row.label} locked={false} swaying={false} />
       </span>
       <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1" role="group" aria-label={row.label}>
-        {WAYS.map((way) => {
+        {allWays().map((way) => {
           const chosen = panel.values.layer === way.id;
           const as = { ...panel.values, layer: way.id };
           return (

@@ -1,0 +1,6 @@
+/* HEARTH's nine ways in the engine, one galaxy, three across: for the eye. node Temp/hearth/ways-see.cjs <out.png> [--kind spiral] [--nth 2] [--away 2.35] [--by 2] [--stages spent,fading] [--f 0.3] */
+'use strict';
+const { NINE, see, met, png } = require('./ways-kit.cjs'), opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; };
+const kind = opt('kind', 'spiral'), me = met(kind, opt('nth') && Number(opt('nth')), { ...(opt('away') ? { away: Number(opt('away')) } : {}), f: Number(opt('f', 0.3)), up: Number(opt('up', 0)), stages: opt('stages')?.split(',') }), { w, h } = me.env, all = new Uint32Array(w * 3 * h * 3), ways = opt('ways', NINE.join()).split(',');
+ways.forEach((way, n) => { see(me, way); for (let k = 0; k < 50; k += 1) { me.step(); me.draw(); } const px = me.draw(); console.log(way, me.O.omegaEngine.meters(me.state, me.v, me.env).filter((m) => m.id.startsWith('seen-')).map((m) => `${m.id} ${m.value.toFixed(2)}`).join(', ')); for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) all[(Math.floor(n / 3) * h + y) * w * 3 + (n % 3) * w + x] = px[y * w + x] || me.ground; });
+png(process.argv[2], all, w * 3, h * 3, Number(opt('by', 2)));

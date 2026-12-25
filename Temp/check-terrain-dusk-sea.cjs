@@ -139,19 +139,22 @@ if (process.argv.includes('--plants')) {
       for (let gy = 1; gy < Math.floor(H / SN) - 1; gy += 1) for (let gx = 1; gx < GW - 2; gx += 1) {
         const s = gy * GW + gx;
         if (!isSea(p.kind[gy * SN * W + gx * SN])) continue;
-        const [ux, vy] = [(gx * SN + 0.5 - cx) / r, (gy * SN + 0.5 - cy) / r];
+        let least = 1e9;
+        // (By each corner of its block: near a low sun the sky changes from one to the next.)
+        for (const s1 of [s, s + 1, s + GW, s + GW + 1]) {
+        const [ux, vy] = [((gx + (s1 === s + 1 || s1 === s + GW + 1 ? 1 : 0)) * SN + 0.5 - cx) / r, ((gy + (s1 >= s + GW ? 1 : 0)) * SN + 0.5 - cy) / r];
         const d = [0, 1, 2].map((i) => CE[9 + i] + (ux * CE[3 + i] + vy * CE[6 + i]) * camK);
         const dl = Math.hypot(...d);
-        const q = [sQx[s], sQy[s], sQz[s]];
+        const q = [sQx[s1], sQy[s1], sQz[s1]];
         const h = [0, 1, 2].map((i) => M[i] * q[0] + M[3 + i] * q[1] + M[6 + i] * q[2]);
         const down = d.reduce((a, v, i) => a + (v / dl) * h[i], 0);
         const to = d.map((v, i) => v / dl - 2 * down * h[i]);
-        let least = 1e9;
         // (Far off the air before it is the horizon's: that is a sky it shows too.)
         const along = to.map((v, i) => v - CE[i] * (to.reduce((a, x, m) => a + x * CE[m], 0) / (CE[0] ** 2 + CE[1] ** 2 + CE[2] ** 2) + 0.12));
         const al = Math.hypot(...along);
         least = Math.min(least, lum(globalThis.SKY_TOWARD(along[0] / al, along[1] / al, along[2] / al)));
         for (let k = -4; k <= 4; k += 1) { const t = to.map((v, i) => v + h[i] * (k / 4) * lean); const m = Math.hypot(...t); least = Math.min(least, lum(globalThis.SKY_TOWARD(t[0] / m, t[1] / m, t[2] / m))); }
+        }
         // (Its block's every cell; a dither step under it is the sky's own.)
         for (let y = 0; y < SN; y += 1) for (let x = 0; x < SN; x += 1) {
           const c = lum(p.px[(gy * SN + y) * W + gx * SN + x]);
