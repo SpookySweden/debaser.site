@@ -1,6 +1,6 @@
 // Which squares a list of eyes asks for, all levels down to FIELD; makes them. `eyes`: what eyeAt gives. As the drawer picks them (round/squares.ts), corners and all, only without a card.
 const W = require('./world.cjs');
-async function need(C, eyes, { stepCells = C.KNOBS.stepCells, deepest = 7, say = () => {} } = {}) {
+async function need(C, eyes, { stepCells = C.KNOBS.stepCells, deepest = 8, say = () => {} } = {}) {
   const roots = [0, 1, 2, 3, 4, 5].map((f) => C.makeNode(0, f, 0, 0, null)), done = new Set(), all = new Set(), row = new Float32Array(C.FLOATS), drawn = [], missing = []; let left = eyes;
   for (let turn = 0; turn < 60 && left.length > 0; turn += 1) {
     const want = new Set(), again = [];

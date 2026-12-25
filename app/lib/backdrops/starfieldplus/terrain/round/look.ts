@@ -9,8 +9,10 @@ import type { Three } from './squares';
 /** `light` now and `noon` as the site's evening gives them, the sky low down toward one (`there`) and all round (`round`), 0 to 1. */
 export type Hour = { heat: number; sun: Three; light: GroundLight; noon: GroundLight; there: Three; round: Three; air: AirWorld };
 export function lookOf(h: Hour): Look {
-  const T = inksFor(h.heat), ink = new Float32Array(KINDS.length * 3), grown = new Float32Array(5 * 3), flat = sunOn(NOON_UP), three = (f: (c: number) => number): Three => [f(0), f(1), f(2)];
+  const T = inksFor(h.heat), NEAR = ['GRAVEL', 'SCREE', 'HEATH', 'SEDGE', 'REED'] as const, ink = new Float32Array((KINDS.length + NEAR.length) * 3), grown = new Float32Array(5 * 3), flat = sunOn(NOON_UP), three = (f: (c: number) => number): Three => [f(0), f(1), f(2)];
   KINDS.forEach((k, n) => T.kinds[k].forEach((v, c) => { ink[n * 3 + c] = v / 255; }));
+  // (What METRE tells apart, after them: `LAND` in finer.ts.)
+  NEAR.forEach((m, n) => { const s = SEEN(m); for (let c = 0; c < 3; c += 1) ink[(KINDS.length + n) * 3 + c] = (T.matters[m][c] * s[c]) / 255; });
   // (What grows in a meadow, each as one sees it as a whole: `SEEN` is what stands on it shading it.)
   for (let n = 0; n < 5; n += 1) { const m = GROWN[n], s = SEEN(m); for (let c = 0; c < 3; c += 1) grown[n * 3 + c] = (T.matters[m][c] * s[c]) / 255; }
   const all = three((c) => h.noon.sky * h.noon.skyInk[c] + h.noon.sun * h.noon.sunInk[c] * flat);
