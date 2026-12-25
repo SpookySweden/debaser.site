@@ -1,0 +1,4 @@
+(NOT QUIET: load 3.3 so these times are too long)
+town    52 pieces | the whole world's coarse land 727 -> 728 ms | first roll to the finest land 2428 -> 3944 ms (1516 more) | ms a piece by level, without 1: 130x4 2: 129x7 3: 80x9 4: 77x8 5: 91x8 6: 78x8 7: 90x8 | with 1: 157x4 2: 144x7 3: 148x9 4: 173x8 5: 157x8 6: 136x8 7: 124x8
+tables  42 pieces | the whole world's coarse land 590 -> 577 ms | first roll to the finest land 1813 -> 3131 ms (1318 more) | ms a piece by level, without 1: 97x4 2: 99x9 3: 66x6 4: 76x4 5: 84x6 6: 84x6 7: 75x7 | with 1: 117x4 2: 118x9 3: 118x6 4: 162x4 5: 193x6 6: 190x6 7: 146x7
+film    65 pieces | the whole world's coarse land 718 -> 605 ms | first roll to the finest land 2693 -> 4246 ms (1553 more) | ms a piece by level, without 1: 96x6 2: 101x10 3: 68x9 4: 68x9 5: 69x11 6: 78x11 7: 71x9 | with 1: 118x6 2: 121x10 3: 125x9 4: 138x9 5: 131x11 6: 133x11 7: 117x9

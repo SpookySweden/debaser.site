@@ -1,0 +1,8 @@
+temperate:3  highest 24602 -> 8560 m | under 5.5 km moved: 0 (finished: 64 places, by 225 m at most) | overtaken: 0 | slope off by at most 0.000000000 in 100 of 151 | off, other than a2079d1fc: 0
+temperate:0  highest 16963 -> 8259 m | under 5.5 km moved: 0 (finished: 76 places, by 422 m at most) | overtaken: 0 | slope off by at most 0.000000000 in 100 of 164 | off, other than a2079d1fc: 0
+temperate:8  highest 15317 -> 8147 m | under 5.5 km moved: 0 (finished: 77 places, by 581 m at most) | overtaken: 0 | slope off by at most 0.000000000 in 100 of 158 | off, other than a2079d1fc: 0
+temperate:6  highest 16807 -> 8256 m | under 5.5 km moved: 0 (finished: 131 places, by 214 m at most) | overtaken: 0 | slope off by at most 0.000000000 in 100 of 291 | off, other than a2079d1fc: 0
+ocean:1      highest 12859 -> 7924 m | under 5.5 km moved: 0 (finished: 93 places, by 252 m at most) | overtaken: 0 | slope off by at most 0.000000000 in 100 of 162 | off, other than a2079d1fc: 0
+temperate:2  highest 6716 -> 6393 m | under 5.5 km moved: 0 (finished: 59 places, by 66 m at most) | overtaken: 0 | slope off by at most 0.000000000 in 100 of 35 | off, other than a2079d1fc: 0
+desert:0     highest 5682 -> 5655 m | under 5.5 km moved: 0 (finished: 8 places, by 30 m at most) | overtaken: 0 | slope off by at most 0.000000000 in 100 of 3 | off, other than a2079d1fc: 0
+holds 12117 ms

@@ -1,0 +1,4 @@
+temperate:8 the helper reads its switches as [true,true,true] 30 pieces 14 of them at the places
+temperate:3 the helper reads its switches as [true,true,true] 10 pieces 7 of them at the places
+42 the same byte for byte, 0 other  31513 ms
+HELPER IS BENCH: holds

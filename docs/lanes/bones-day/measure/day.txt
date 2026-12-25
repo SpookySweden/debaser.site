@@ -1,0 +1,3 @@
+THE DAY, step by step; seconds since it began (4 cores)
+12  ok    1-peaks
+44  ok    1-helper
