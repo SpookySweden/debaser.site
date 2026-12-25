@@ -17,7 +17,8 @@ const plants = [
   ['the cache is never trimmed', (t) => t.replace('if (map.size > STAMPS.cache) map.delete(map.keys().next().value as string | number);', '')],
   ['all made at once', (t) => t.replace('if (whole || spare >= costOf(half, flat) ||', 'if (true ||')],
   ['never made anew', (t) => t.replace('spare = cells;', 'spare = Math.min(spare, 0);')],
-  ['another one\'s stamp for want of its own', (t) => t.replace('const near = last.get(seed);', 'const near = last.get(seed) ?? [...last.values()].pop();')],
+  ['another one\'s stamp for want of its own', (t) => t.replace('const near = last.get(seed) ?? find(STAMPS.least);', 'const near = last.get(seed) ?? [...last.values()].pop() ?? find(STAMPS.least);')],
+  ['a picture drawn twice goes on making', (t) => t.replace('if (had === undefined) spare -= costOf(half, flat);', 'if (had === undefined) spare -= costOf(half, flat) * 0.5; else spare += 3;')],
   ['young grains always show', (t) => t.replace('if (s < 0 && grainOf(i, j, seed) >= young) s = 0;', '')],
 ];
 let missed = 0;

@@ -587,6 +587,7 @@ function makeNext(state: CyclicalState): void {
 }
 
 export function stepCyclical(state: CyclicalState, values: Values, env: EngineEnv): void {
+  stampsAgain();
   const root = state.root;
   // AUTO's ladder times from the first step after a picture to the end of the next picture (what the thread does a frame).
   if (root.frameFrom < 0) root.frameFrom = CYCLICAL_CLOCK.perf();
@@ -1658,9 +1659,7 @@ function shapeCells(r: number, trait: number, long: number): number {
  * rest were flat discs, and a fast pan made ovals of them all. In a thick knot (370 at once) one after another went from grains to disc and back as
  * others passed it, up to 18 times on one roll in. Nothing here asks what the others do any more (Temp/GRAINS/flips.cjs, cost.cjs).
  */
-export function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, ink: InkSource | null = null, still = false): void {
-  // (A picture that stands by itself has them all made.)
-  STAMPS_KEPT.begin(still ? Infinity : STAMPS.made);
+export function crowdDraw(c: Crowd, pixels: Uint32Array, w: number, h: number, ink: InkSource | null = null): void {
   // (What of it is on the screen.)
   const cellsOf = (j: number): number => {
     const r = c.r[j] * longOf(c.zoom[j]) * SMUDGE.halo;
@@ -1915,7 +1914,7 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
       }
     }
   }
-  if (shaped) crowdDraw(crowd, pixels, w, h, { state, heat, floor: 0 }, still);
+  if (shaped) crowdDraw(crowd, pixels, w, h, { state, heat, floor: 0, whole: still });
 }
 
 /** A galaxy's ink: its colour by what it has left, its light by how hard it burns now (and how hard you stirred it). `older`
@@ -1965,12 +1964,14 @@ function setSparkle(state: CyclicalState, env: EngineEnv, real: number): void {
 /**
  * UV1a: what a stamp reads its colours from. `light`/`floor` are `drawDeep`'s (a galaxy's light against the floor), `heat` the stirring.
  */
-type InkSource = { state: CyclicalState; heat: Float32Array | null; floor: number };
+type InkSource = { state: CyclicalState; heat: Float32Array | null; floor: number; /** A picture that stands by itself: every stamp is made for it. */ whole?: boolean };
 /**
  * UV1a's look: a step of age (of POTENTIAL_STEPS' 32) and how far a bright cell goes to white.
  */
 export const STAMP_LOOK = { age: 4, bright: 0.55 };
 const STAMPS_KEPT = makeCache();
+/** So many stamps may be made again: once a step, not once a picture, so that a picture drawn twice is the same twice. */
+export const stampsAgain = (): void => STAMPS_KEPT.begin(STAMPS.made);
 /** The stamp drawn now: its long half in cells, the galaxy's twelve colours (four ages by three tones), its young share. */
 export const STAMP_NOW = { cells: 0, young: 0, tones: new Uint32Array(12), ink: (tone: number, shift: number): number => STAMP_NOW.tones[(shift + 1) * 3 + tone - 1] };
 /** A galaxy's light as `drawDeep` puts it on the floor (-1: its ink as it is). */
@@ -1998,7 +1999,7 @@ export function stampFor(c: Crowd, j: number, source: InkSource, always = false)
   if (!always && !stampable(look, a, flat)) return null;
   const tilt = kindIx === 1 ? (((trait >> 3) & 31) * Math.PI) / 32 : 0;
   const { state, heat, floor } = source;
-  const stamp = STAMPS_KEPT.get(look, kind, galaxySeed(state.u, state.n, state.cycle.matter, i), a, flat, tilt, always);
+  const stamp = STAMPS_KEPT.get(look, kind, galaxySeed(state.u, state.n, state.cycle.matter, i), a, flat, tilt, always || source.whole === true);
   const light = c.light[j];
   const going = goingNow(state, i).light;
   for (let s = -1; s <= 2; s += 1) {
@@ -2057,7 +2058,7 @@ function drawDeep(state: CyclicalState, pixels: Uint32Array, view: LiftView, hea
     if (zoom >= SMUDGE.blend) crowdAdd(crowd, x, y, r, colour, traits[i], zoom, i, light);
     else smudgeAt(pixels, w, h, x, y, r, colour, band === null ? 0 : 1 - goingNow(state, i).left, traits[i]);
   }
-  crowdDraw(crowd, pixels, w, h, { state, heat, floor }, still);
+  crowdDraw(crowd, pixels, w, h, { state, heat, floor, whole: still });
   if (jobs.length > 0) drawPairs(state, pixels, view, heat, floor, jobs);
 }
 /** How far past the screen's edges a galaxy may stand and still show on it: the biggest one's long half, halo and all. */
