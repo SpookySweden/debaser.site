@@ -60,3 +60,4 @@ Asked: 14 in the middle, 18 at the longest. The longest of all was 17.5, at zoom
 - The film: one leap, at 0.6 s on the whole map, before the first roll: the map's own, for it spreads in steps of a 512th (the same three in 7 s with the switch off, to the cell). It stands for 1.1 s, the rest at the end of the way in.
 - `check-omega-web-depth.cjs`, `check-omega-out.cjs`, `check-omega-survey.cjs` hold after the merge.
 - `npm run verify` passes, here and in a fresh clone (there after `npx next typegen`, for a new copy has not got Next's own types yet); Google's fonts by the repository's stand-in.
+- **For whoever runs the benches:** they keep what the helper made in `Temp/WEB-DEPTH/kept` (not in git), anew after every change of its files. It came to 50 GB in three hours here and filled the disk; its `under-*` and `run-*` files can go at any time.
