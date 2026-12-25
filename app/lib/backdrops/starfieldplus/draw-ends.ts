@@ -1,7 +1,7 @@
 /**
  * HOW A SUN ENDS, DRAWN (Luke, 2026-12-23: the first film of it "needs lots of work"): `sun-now.ts` says what it is doing; here it is laid in the picture.
  *   - swollen: `giant.ts`, its boiling skin, drawn out toward a partner that takes it;
- *   - what it lets go of: `shellnear.ts`, one shell for each puff, for as long as NEBULAE has not taken it over (`handed`);
+ *   - what it lets go of: `shellnear.ts`, one shell for each puff, one drawing at every distance (`GLIDE`);
  *   - its blast: a light that spills over everything, and is seen on the worlds of the suns round it (`blastOn`).
  * Nothing here runs for a sky that has no book (`SUNS_LIVE`).
  */
@@ -10,22 +10,21 @@ import { waistOf, type DealSun } from '../cyclical/nebula-deal';
 import { STEPS, type Book } from '../cyclical/book';
 import { END, type End } from '../cyclical/sun-fate';
 import { farCells } from './draw-lists';
-import { CORE, drawCradle } from './cradle';
+import { CORE, drawCradle, CRADLE } from './cradle';
+import { besideIt } from './posts';
 import { TONES, drawGiant, inksOf, type GiantLook } from './giant';
 import { drawQuiet, quietInks, quietLook } from './quiet';
-import { drawShells, shellSoon, shellsMayBeMade, type Out, type ShellForm, type Ways } from './shellnear';
+import { drawShells, shellShare, shellSoon, shellsMayBeMade, shellsOf, type Out, type ShellForm, type Ways } from './shellnear';
 import { farCell } from './stages';
 import { type StarState, gasTime } from './state';
 import { WHOLE } from './powers';
 import { livedBy, newSunNow, sunHere, sunNow, type SunNow } from './sun-now';
 import type { StarSystem } from './universe';
 
-/** How wide what it let go of runs, in the galaxy's units, by how it ended (`nebula-deal.ts` allOf has the same for its clouds). */
+/** How wide what it let go of runs, by how it ended: round its sun in the system's own ruler, and from across the galaxy in the galaxy's units (`GLIDE`). */
 const RUNS: Readonly<Record<End, number>> = { [END.outlives]: 0, [END.fades]: 18, [END.ring]: 30, [END.bared]: 30, [END.blast]: 72, [END.bare]: 78, [END.dark]: 24 };
 /** An outburst's lobes run so far. */
 const LOBES = 26;
-/** NEBULAE's own cloud takes over from here to here (the galaxy's units a shell is wide), once the dead suns' clouds are among those it stands (`nebula-hookup.ts` ON). */
-export const HANDED = { on: false as boolean, from: 8, to: 14 };
 
 const clamp = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t);
 const smooth = (a: number, b: number, x: number): number => clamp((x - a) / (b - a)) ** 2 * (3 - 2 * clamp((x - a) / (b - a)));
@@ -57,14 +56,31 @@ export function formsOf(system: StarSystem, book: Book, k: number): { readonly s
   return made;
 }
 
+/**
+ * ONE CLOUD AT EVERY DISTANCE, AND AS LARGE AS IT IS (the coordinator, 2026-12-24: "nothing is swapped" also means that nothing refuses to shrink): a dead sun's shells are the same drawing from their own worlds to
+ * the far side of the galaxy, smaller by their true share with every roll, till there is a spark of two or three cells left in their own colours. That stays, faint: something is there and can be flown to.
+ * `spark`: how many cells to its rim it is never under; `turns`: how sharply the one goes over into the other; `faint`: how much of its light a spark has. `on` false: nothing left once it is too small (a check's).
+ */
+export const GLIDE = { on: true as boolean, spark: 1.6, turns: 6, faint: 0.62 };
+/** How many cells it is to the rim of what is truly `size` cells. */
+export function glided(size: number): number {
+  if (!GLIDE.on || size <= 0) return size;
+  const { spark, turns } = GLIDE;
+  const [more, less] = size > spark ? [size, spark] : [spark, size];
+  return more * (1 + (less / more) ** turns) ** (1 / turns);
+}
+
 /* ------------------------------------------------------------------ the shells of a picture */
-type Seen = { k: number; depth: number; x: number; y: number; cells: number; share: number; flash: number; near: boolean };
+type Seen = { k: number; depth: number; x: number; y: number; cells: number; veil: number; share: number; flash: number; near: boolean };
 const seen: Seen[] = [];
 /** Before a picture's suns. */
-export const noEnds = (): void => void (seen.length = 0);
-/** A sun with something round it, or in its flash: where it is on the picture, and how many cells one of the galaxy's units is there. */
-export function endSeen(k: number, sun: SunNow, depth: number, x: number, y: number, cells: number, share: number, near: boolean): void {
-  if (sun.puffs > 0 || sun.flash > 0 || sun.gathers > 0) seen.push({ k, depth, x, y, cells, share, flash: sun.flash, near });
+export function noEnds(sky: StarState): void {
+  seen.length = 0;
+  shellsOf(sky);
+}
+/** A sun with something round it, or in its flash: where it is on the picture, how many cells one unit of its own ruler is there, and how much of its light the clouds before it let through (`veil`). */
+export function endSeen(k: number, sun: SunNow, depth: number, x: number, y: number, cells: number, share: number, near: boolean, veil = 1): void {
+  if (sun.puffs > 0 || sun.flash > 0 || sun.gathers > 0) seen.push({ k, depth, x, y, cells, veil, share, flash: sun.flash, near });
 }
 const own = newSunNow();
 const outs: Out[] = [];
@@ -77,16 +93,38 @@ function shellAhead(state: StarState, book: Book, k: number, sun: SunNow, ways: 
   else if (sun.end === END.bare && sun.bare === 0) shellSoon(k * 3 + 1, burst, ways);
   else shellSoon(k * 3, shell, ways);
 }
-/** How many shells the last picture drew (read by the check). */
-export const endsDrawn = { shells: 0, flashes: 0 };
+/** How many shells the last picture drew, and how wide the widest of them was, in cells (read by the check). */
+export const endsDrawn = { shells: 0, flashes: 0, wide: 0 };
 
-/** The shells and the flashes, the farthest first, under the bodies. `clouded`: NEBULAE's own clouds are drawn, and take a shell over as it widens. */
-export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: number, ways: Ways, ground: number, white: number, clouded: boolean, still: boolean): void {
+/** From so many cells to its rim (when it has run its course) a sun's shells have their full share of a picture's time; a smaller one a quarter of it. */
+const LARGE = 24;
+/** Under so many cells to its rim it is a spark, and none of it is made (`shellnear.ts` TINY). */
+const SPARK_TO = 1.79;
+/** A spark waiting for its turn among the bodies. */
+type Spark = { readonly depth: number; readonly x: number; readonly y: number; readonly unit: number; readonly k: number; readonly form: ShellForm; readonly outs: readonly Out[]; readonly fresh: number };
+let sparks: Spark[] = [];
+/**
+ * The sparks as far off as `depth` or farther, the farthest first: just before the first body nearer than they are, and after the holes behind that body have bent the sky. (Drawn before them, a small hole beside a spark
+ * moved three of its five cells away, its heart among them.)
+ */
+export function sparksTo(depth: number, pixels: Uint32Array, w: number, h: number, ways: Ways, ground: number, still: boolean): void {
+  while (sparks.length > 0 && sparks[0].depth >= depth) {
+    const s = sparks.shift() as Spark;
+    drawShells(pixels, w, h, s.x, s.y, s.unit, s.k, s.k * 3, s.form, s.outs, ways, ground, s.fresh, still);
+  }
+}
+/** The shells and the flashes, the farthest first, under the bodies; what is no more than a spark waits (`sparksTo`). */
+export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: number, ways: Ways, ground: number, white: number, still: boolean): void {
   endsDrawn.shells = 0;
   endsDrawn.flashes = 0;
+  endsDrawn.wide = 0;
+  sparks = [];
   const lived = livedBy(state);
   if (lived === null || seen.length === 0) return;
-  shellsMayBeMade(seen.reduce((n, s) => n + (s.near ? 0 : 1), 1));
+  shellsMayBeMade();
+  const large = (s: Seen): boolean => { const runs = RUNS[lived.book.end[s.k] as End]; return s.near || runs * s.cells >= LARGE; };
+  const many = seen.reduce((n, s) => n + (large(s) ? 1 : 0), 0);
+  shellsOf(state);
   seen.sort((a, b) => b.depth - a.depth);
   for (const s of seen) {
     const system = state.systems[s.k];
@@ -98,25 +136,36 @@ export function drawEnds(state: StarState, pixels: Uint32Array, w: number, h: nu
     const { shell: own1, burst, breath, late } = formsOf(system, lived.book, s.k);
     const again = sun.state === 'gone' && !sun.great;
     const shell = again ? late : own1;
+    const runs = again ? RUNS[END.blast] : RUNS[sun.end];
+    // (Each begins at its sun's skin.)
     const begins = Math.min(9, (system.radius * sun.reached) / 52);
     const lobes = sun.end === END.bare && sun.state !== 'gone';
     const before = sun.great && (sun.state === 'swelling' || sun.end === END.dark) && !lobes;
+    shellShare(large(s) ? Math.max(0.25, 1 / many) : 0.25);
     outs.length = 0;
+    const wideOf = (n: number): number => begins + ((lobes ? LOBES : runs) - begins) * sun.puff[n].run;
+    let widest = 0;
+    for (let n = 0; n < sun.puffs; n += 1) if (sun.puff[n].much > 0.02) widest = Math.max(widest, wideOf(n));
+    // (All of it together is never smaller than a spark.)
+    const unit = widest > 0 ? glided(widest * s.cells) / widest : s.cells;
+    const dim = GLIDE.on ? 1 - (1 - GLIDE.faint) * smooth(6, 2, widest * unit) : 1;
     for (let n = 0; n < sun.puffs; n += 1) {
       const p = sun.puff[n];
-      const wide = begins + ((lobes ? LOBES : again ? RUNS[END.blast] : RUNS[sun.end]) - begins) * p.run;
-      const cells = wide * s.cells;
-      if (cells < 1.5 || cells > 4 * Math.max(w, h)) continue;
-      const mine = clouded && HANDED.on ? 1 - smooth(HANDED.from, HANDED.to, wide) : 1;
+      const wide = wideOf(n);
+      const cells = wide * unit;
+      if (cells < 1.4 || cells > 4 * Math.max(w, h)) continue;
       // (Once you are deep inside it there is only its far side, faint, all round.)
       const inside = 1 - 0.6 * smooth(1.2, 3.5, cells / Math.max(w, h));
-      const much = p.much * mine * inside * s.share;
+      const much = p.much * inside * dim * (GLIDE.on ? s.veil : s.share);
       if (much < 0.02) continue;
       outs.push({ wide, lit: p.lit, age: p.run, much });
       endsDrawn.shells += 1;
+      endsDrawn.wide = Math.max(endsDrawn.wide, cells);
     }
     // (All of them at once: they are one plate, laid on in one go.)
-    if (outs.length > 0) drawShells(pixels, w, h, s.x, s.y, s.cells, s.k, s.k * 3 + (lobes ? 1 : before ? 2 : 0), lobes ? burst : before ? breath : shell, outs, ways, ground, sun.fresh, still);
+    const form = lobes ? burst : before ? breath : shell;
+    if (outs.length > 0 && widest * unit < SPARK_TO) sparks.push({ depth: s.depth, x: s.x, y: s.y, unit, k: s.k, form, outs: [...outs], fresh: sun.fresh });
+    else if (outs.length > 0) drawShells(pixels, w, h, s.x, s.y, unit, s.k, s.k * 3 + (lobes ? 1 : before ? 2 : 0), form, outs, ways, ground, sun.fresh, still);
     if (s.flash > 0) {
       flash(pixels, w, h, s.x, s.y, s.flash * s.share, s.near, ground, white);
       endsDrawn.flashes += 1;
@@ -180,7 +229,7 @@ export function cradleOf(state: StarState, pixels: Uint32Array, w: number, h: nu
   const lived = livedBy(state);
   if (lived === null) return;
   const { shell, look } = formsOf(state.systems[k], lived.book, k);
-  drawCradle(pixels, w, h, x, y, r, ways, shell.axis, look.seed, sun.gathers, sun.clears, gasTime(state), ground, half, near);
+  drawCradle(pixels, w, h, x, y, r, ways, shell.axis, look.seed, sun.gathers, sun.clears, gasTime(state), ground, half, near, CRADLE.least * besideIt(state));
 }
 /** Draws a sun in its quiet life (or an ember, which has no grain). `weight`: what it was born weighing. `from`: the radius its grain begins to show at. */
 export function drawShining(state: StarState, pixels: Uint32Array, w: number, h: number, which: number, sun: SunNow, weight: number, x: number, y: number, r: number, from: number, heat: number, colour: (heat: number) => number, ground: number, still: boolean): void {

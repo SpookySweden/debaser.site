@@ -1,3 +1,3 @@
-# The march with one way of stopping or another, C to WebAssembly to text: bash Temp/posts2/build.sh -DPLANES -DMOST_=34 (GitHub's Linux has clang)
+# The march with other clouds, C to WebAssembly to text: bash Temp/posts2/build.sh FA FAY PA QA FB (GitHub's Linux has clang)
 set -e
-sed "s/-nostdlib/-nostdlib $*/" Temp/posts/build-haze.sh > Temp/posts/build-one.sh; bash Temp/posts/build-one.sh; rm Temp/posts/build-one.sh
+f=$(node Temp/posts2/folds.cjs $*); echo "FLAGS $f"; sed "s/-nostdlib/-nostdlib $f/" Temp/posts/build-haze.sh > Temp/posts/build-one.sh; bash Temp/posts/build-one.sh; rm Temp/posts/build-one.sh

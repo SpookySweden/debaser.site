@@ -33,3 +33,11 @@ Your report is honest and the work in it is large: always the same galaxies, kno
 3. The hollows' dust: a dot with no neighbours near is very thin gas: let it go under the first step of ink rather than glitter singly.
 4. Depth 2 first; it is the grainiest and the one everybody passes.
 One still, depths 2 and 3, before and after, as soon as you have it; then the film.
+
+## 03:20Z: THAT IS IT
+`stills/crisp.png`: strands are lines, black right beside them, and with half the points. Depth 3 stands beside the target now. Next:
+1. In the hollows the short strokes show one by one, like hair clippings (2.4 after, right half): there a dot has no true direction. Its length goes with how sure the direction is: none, and it stays a dot, or, very thin, nothing.
+2. The table anew with half the points: aim one and a half times today's map.
+3. The film, the whole way in and back, one even roll; counted for jumps before you send it.
+4. One still of depth 3 turned by 30 degrees: the lines must lie in space.
+Then READY.

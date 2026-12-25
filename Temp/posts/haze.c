@@ -76,10 +76,16 @@ static i32 WORK; __attribute__((export_name("work"))) i32 work(void) { return WO
  * The lines of rows `from`, `from + every`, ... of W x H of them. P: 0 to 2 where the eye is, 3 to 5 straight ahead, 6 to 8 one line across, 9 to 11 one line up, 12 one over the maps' box, 13 the disc's edge squared,
  * 14 how flat the heart, 15 its reach, 16 to 33 the six inks (old, blue, white, birth, cold, dust's own), 34 all: how thick the dust.
  */
+/* The clouds: how many blocks of folds lie over a radius of the galaxy (and over its height), from what thickness on there is gas, how fast it thickens; NA and LA keep their gas and their light at a mean of one
+   (Temp/posts2/folds.cjs works them out); FB: the small folds in what the great ones have left. */
 #ifndef FA
-#define FA 3.7f
-#define FAY 6.0f
-#define FB 13.0f
+#define FA 2.2f
+#define FAY 5.0f
+#define PA 0.38f
+#define QA 2.3f
+#define NA NA_
+#define LA LA_
+#define FB 9.0f
 #endif
 #define OLD_ 0.045f
 #define TALL 0.15f
@@ -103,30 +109,16 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
     const V th = wasm_f32x4_neg(ADD(ADD(MUL(Ox, dx), MUL(Oy, dy)), MUL(Oz, dz))), h0 = SUB(th, F(0.035)), h1 = ADD(th, F(0.035)); V seen0 = one, seen1 = one;
     V tau = zero, T = one, sO = zero, sM = zero, sY = zero, sF = zero, sG = zero, sD = zero; V Y0 = ADD(Oy, MUL(dy, t)), e0 = expOf(MUL(ABS(Y0), F(-1 / OLD_)));
     V go = wasm_f32x4_lt(t, t1);
-#ifndef MOST_
-#define MOST_ 26
-#endif
-#ifdef PLANES
-    // STOPS THAT STAND STILL IN SPACE (P[49], P[50]: which way they face, one of eight; P[51]: how close they lie at the eye): the line's own way across them.
-    const V across = ADD(MUL(dx, F(P[49])), MUL(dz, F(P[50]))), away_ = wasm_f32x4_lt(across, zero), Du = MAX(ABS(across), F(1e-3)), at0 = F(ox * P[49] + oz * P[50]), U0 = SEL(wasm_f32x4_neg(at0), at0, away_), first_ = F(P[51]);
-#endif
-    for (i32 s = 0; s < MOST_ && wasm_v128_any_true(go); s += 1) {
+    for (i32 s = 0; s < 160 && wasm_v128_any_true(go); s += 1) {
       WORK += 1;
       // As long as a share of the way so far, and never past the next of a few heights that are the galaxy's own (thin near its middle, wide where there is little): so what is asked for stands still in the galaxy as the
       // eye goes by. By how far one has come alone, the places asked slid through the gas, and every picture was another one. (P[47]: but low in the gas oneself, where the heights would be seen as streaks, they count for less and less.)
       const V fall = SEL(Y0, wasm_f32x4_neg(Y0), wasm_f32x4_lt(dy, zero)); V to = F(-TALL - 1);
 #define LEVEL(v) to = SEL(F(v), to, wasm_f32x4_gt(fall, F((v) + 1e-5)))
       LEVEL(-4.0f * P[40]); LEVEL(-1.8f * P[40]); LEVEL(-P[39]); LEVEL(P[39]); LEVEL(1.8f * P[40]); LEVEL(4.0f * P[40]);
-#ifdef PLANES
-      // Every plane near by; farther off only every second, fourth, eighth: and one that is to be left out glides over to the next beforehand, so none ever goes at once.
-      const V want = MAX(DIV(ADD(F(0.006), MUL(t, F(P[37]))), first_), one), ex = wasm_i32x4_shr(want, 23), size_ = wasm_i32x4_shl(ex, 23), glide = clamp01(MUL(SUB(DIV(want, size_), F(1.35)), F(1 / 0.6))), gap = MUL(size_, first_), k0 = wasm_f32x4_floor(ADD(DIV(ADD(U0, MUL(Du, t)), gap), F(1.002))), odd = wasm_v128_and(wasm_i32x4_trunc_sat_f32x4(k0), wasm_i32x4_const_splat(1)), stop = DIV(SUB(MUL(ADD(k0, wasm_v128_and(glide, wasm_i32x4_eq(odd, wasm_i32x4_const_splat(1)))), gap), U0), Du);
-      const V by_ = MAX(stop, ADD(t, F(1e-4)));
-#elif defined(TRUTH)
-      const V by_ = ADD(t, MUL(F(TRUTH), ADD(F(0.006), MUL(t, F(P[37])))));
-#else
-      const V by_ = ADD(t, ADD(F(0.006), MUL(t, F(P[37]))));
-#endif
-      V next = MIN(MIN(by_, ADD(t, MUL(MAX(MAX(F(1e-5), SUB(fall, to)), MUL(F(P[47]), ADD(F(0.012), ABS(Y0)))), slow))), t1);
+      // (P[49]: how much of that length. A line asked too seldom guesses the clouds between two places, and guesses otherwise in every picture: that was the flicker. A fifth, on fewer lines.)
+      const V whole_ = ADD(F(0.006), MUL(t, F(P[37])));
+      V next = MIN(MIN(ADD(t, MUL(F(P[49]), whole_)), ADD(t, MUL(MAX(MAX(F(1e-5), SUB(fall, to)), MUL(F(P[47]), ADD(F(0.012), ABS(Y0)))), slow))), t1);
       const V mid = MUL(ADD(t, next), half), Xm = ADD(Ox, MUL(dx, mid)), Zm = ADD(Oz, MUL(dz, mid)), Ym = ADD(Oy, MUL(dy, mid)), Y1 = ADD(Oy, MUL(dy, next)), long_ = SUB(next, t);
       const V e1 = expOf(MUL(ABS(Y1), F(-1 / OLD_)));
       // How much of each layer is in it: the old suns', and those of a third and a quarter of their height.
@@ -143,20 +135,10 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
       V lump = one, lit = one;
       const V some = wasm_v128_and(wasm_f32x4_gt(ADD(mG, mY), F(0.02)), wasm_f32x4_gt(ADD(cG, cY), F(0.002)));
       if (wasm_v128_any_true(wasm_v128_and(some, go))) {
-        const V a = foldsOf(MUL(Xm, F(FA)), MUL(Ym, F(FAY)), MUL(Zm, F(FA))), 
-#ifdef TRUTH
-          size = MAX(ADD(F(0.006), MUL(t, F(P[37]))), MUL(mid, MUL(pix, F(2))))
-#else
-          size = MAX(long_, MUL(mid, MUL(pix, F(2))))
-#endif
-          , r1 = MUL(size, F(P[46] * (FA / 3.7f))), r2 = MUL(size, F(P[46] * (FB / 3.714f))), k1 = MUL(lumpy, DIV(one, ADD(one, MUL(r1, r1)))), k2 = MUL(lumpy, DIV(one, ADD(one, MUL(r2, r2))));
+        const V a = foldsOf(MUL(Xm, F(FA)), MUL(Ym, F(FAY)), MUL(Zm, F(FA))), size = MAX(whole_, MUL(mid, MUL(pix, F(2)))), r1 = MUL(size, F(P[46] * (FA / 3.7f))), r2 = MUL(size, F(P[46] * (FB / 3.7f))), k1 = MUL(lumpy, DIV(one, ADD(one, MUL(r1, r1)))), k2 = MUL(lumpy, DIV(one, ADD(one, MUL(r2, r2))));
         const V b = !wasm_v128_any_true(wasm_f32x4_gt(k2, F(0.12))) ? F(0.6086) : foldsOf(ADD(MUL(Xm, F(FB)), MUL(a, F(0.3))), MUL(Ym, F(FB * 1.31f)), SUB(MUL(Zm, F(FB)), MUL(a, F(0.3))));
         // (Each has a mean of one, so that seen from far it changes nothing.)
-#ifdef STARK
-        const V s_ = clamp01(MUL(SUB(a, F(PA)), F(QA))), n1_ = MUL(s_, F(NA)), c1_ = MUL(MUL(s_, s_), F(LA)), n2_ = MUL(MUL(b, b), F(2.7)), c2_ = MUL(MUL(b, MUL(b, b)), F(3.7));
-#else
-        const V n1_ = MUL(clamp01(MUL(SUB(a, F(0.28)), F(1.7))), F(1.93)), n2_ = MUL(MUL(b, b), F(2.7)), c1_ = MUL(MUL(clamp01(MUL(SUB(a, F(0.35)), F(1.75))), clamp01(MUL(SUB(a, F(0.35)), F(1.75)))), F(2.9)), c2_ = MUL(MUL(b, MUL(b, b)), F(3.7));
-#endif
+        const V s_ = clamp01(MUL(SUB(a, F(PA)), F(QA))), n1_ = MUL(s_, F(NA)), n2_ = MUL(MUL(b, b), F(2.7)), c1_ = MUL(MUL(s_, s_), F(LA)), c2_ = MUL(MUL(b, MUL(b, b)), F(3.7));
         lump = MUL(ADD(one, MUL(SUB(n1_, one), k1)), ADD(one, MUL(SUB(n2_, one), k2))); lit = MUL(ADD(one, MUL(SUB(c1_, one), k1)), ADD(one, MUL(SUB(c2_, one), k2)));
       }
       // (No gas right at the eye: one stands in a small clear place.)
@@ -192,7 +174,7 @@ __attribute__((export_name("march"))) void march(i32 W, i32 H, i32 from, i32 eve
 __attribute__((export_name("mend"))) void mend(i32 W, i32 H, i32 from, f32 turned, f32 gone) {
   const V half = F(0.5f); const f32 high = __builtin_fabsf(P[1]) + 0.02f;
   for (i32 y = 1 - from; y < H; y += 2) {
-    const f32 up = H * 0.5f - y - 0.5f, down = __builtin_fabsf(P[4] + up * P[10]); f32 away = high / (down < 0.01f ? 0.01f : down); away = away < 0.05f ? 0.05f : away; const f32 much = (turned + gone / away - 0.6f) * (1 / 0.9f); if (much <= 0) continue; const V M = F(much > 1 ? 1 : much);
+    const f32 up = H * 0.5f - y - 0.5f, down = __builtin_fabsf(P[4] + up * P[10]); f32 away = high / (down < 0.01f ? 0.01f : down); away = away < 0.05f ? 0.05f : away; const f32 much = (turned + gone / away - 0.3f) * (1 / 0.45f); if (much <= 0) continue; const V M = F(much > 1 ? 1 : much);
     f32 *row = SKY + y * W * 4; const f32 *a = y > 0 ? row - W * 4 : row + W * 4, *b = y < H - 1 ? row + W * 4 : row - W * 4; for (i32 i = 0; i < W * 4; i += 4) { const V was = wasm_v128_load(row + i), now = MUL(ADD(wasm_v128_load(a + i), wasm_v128_load(b + i)), half); wasm_v128_store(row + i, ADD(was, MUL(SUB(now, was), M))); }
   }
 }

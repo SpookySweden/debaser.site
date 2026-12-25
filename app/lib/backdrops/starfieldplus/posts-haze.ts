@@ -15,19 +15,12 @@ type Kernel = { readonly memory: WebAssembly.Memory; open(): number; window(many
  * is: a share of the way so far (`grow`), or to the next of a few heights over the disc and under it (`thin`, and 1.8 and 4 times `rise`). `sure`: folds no stretch is short enough for are left out, the sooner the greater it is, or they would swim (from high over the disc, and in the gas; `low`: from so high the one, so low the other). `until`: no line goes farther than this (the checks).
  */
 type Two = readonly [number, number];
-export const LOOK = { on: true, dust: [0.7, 1.55] as Two, lumps: [0.6, 1] as Two, old: [0.27, 0.12] as Two, cold: [0.3, 0.27] as Two, toe: [0, 0.45] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 1.6] as Two, grow: 0.4, thin: 0.005, rise: 0.011, sure: [24, 14] as Two, low: [0.1, 0.035] as Two, until: 9, first: 0.003, level: undefined as number | undefined };
-/** Which of eight ways the planes face that a line stops at: the one nearest to where the eye looks, kept till another is a good deal nearer. */
-let faces = 0;
-function facing(camera: Camera): Two {
-  const yaw = Math.atan2(camera.fz, camera.fx) / (Math.PI / 4);
-  if (Math.abs(yaw - faces - 8 * Math.round((yaw - faces) / 8)) > 0.8) faces = Math.round(yaw);
-  return [Math.cos((faces * Math.PI) / 4), Math.sin((faces * Math.PI) / 4)];
-}
+export const LOOK = { on: true, dust: [0.7, 1.55] as Two, lumps: [0.6, 1] as Two, old: [0.27, 0.12] as Two, cold: [0.3, 0.27] as Two, toe: [0, 0.45] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 1.6] as Two, grow: 0.4, thin: 0.005, rise: 0.011, sure: [24, 14] as Two, low: [0.1, 0.035] as Two, until: 9, /** How long a stretch really is, of what `grow` allows: short, or a line guesses the clouds between two places it asks, otherwise in every picture. */ often: 0.2 };
 let kernel: Kernel | null | undefined;
 let opened: ArrayBuffer | null = null;
 let rooms = { many: 0, cells: 0 };
 /** What was put in last: whose maps, whose heart. */
-const inside = { whose: Number.NaN, map: null as Float32Array | null, left: '', folds: null as Uint8Array | null, heart: null as Float32Array | null };
+const inside = { whose: Number.NaN, map: null as Float32Array | null, left: '', folds: null as Uint8Array | null, heart: null as Float32Array | null, /** DOTS AND GLOW: how much cold gas there is to so much dust, and how much of the light is glow. */ cold: 1, glow: 1 };
 
 export function hazeKernel(): Kernel | null {
   if (kernel !== undefined) return kernel;
@@ -68,7 +61,7 @@ export function hazeReady(whose: number, map: Float32Array, left: Left, hold: bo
     while (performance.now() < until) if (folding.next().done === true) break;
     return false;
   }
-  const key = `${left.gas}|${left.young}`;
+  const key = keyOf(left);
   const has = inside.map !== null && inside.whose === whose;
   if (has && inside.map === map && inside.left === key) return true;
   if (has && hold) return true;
@@ -77,6 +70,8 @@ export function hazeReady(whose: number, map: Float32Array, left: Left, hold: bo
   return inside.map !== null && inside.whose === whose;
 }
 
+/** In what state its maps are put in. */
+const keyOf = ({ gas, young, dust, glow }: Left): string => `${gas}|${young}|${dust ?? gas}|${glow ?? 1}`;
 /** How far round a place its young suns light the cold gas (places of the map). */
 const LAMP = 6;
 /** How far out the heart's own light is all there is (places of the map). */
@@ -84,7 +79,7 @@ const COURT = 20;
 /** The maps put in, some rows a call; pauses between. Eight small numbers a place: the five, and how much light falls on the gas there. */
 export function* hazeMaps(whose: number, map: Float32Array, left: Left, folds: Uint8Array): Generator<void, void, void> {
   const k = hazeKernel();
-  const key = `${left.gas}|${left.young}`;
+  const key = keyOf(left);
   if (k === null || (inside.map === map && inside.left === key && inside.folds === folds)) return;
   // (Only a little older, the same galaxy's stand meanwhile; another's never do.)
   if (inside.whose !== whose) inside.map = null;
@@ -117,34 +112,39 @@ export function* hazeMaps(whose: number, map: Float32Array, left: Left, folds: U
     }
     yield;
   }
+  // (DOTS AND GLOW, as `dress` has it: the light that meets no dust is not in the gas but in the suns, `drawGrainsIn`.)
+  const [thick, glow] = [left.dust ?? left.gas, left.glow ?? 1];
+  const lit = left.young * glow;
   const small = (v: number): number => Math.min(32767, Math.round(v * 1024));
   for (let y = 0; y < n; y += 1) {
     const out = new Int16Array(k.memory.buffer, k.at(3) + y * n * 16, n * 8);
     for (let x = 0; x < n; x += 1) {
       const [q, o] = [(y * n + x) * MAPS, x * 8];
-      out[o] = small(map[q]);
-      out[o + 1] = small(map[q + 1]);
+      out[o] = small(map[q] * glow);
+      out[o + 1] = small(map[q + 1] * glow);
       // (The few blue suns of the heart's own court are drawn one by one: as light spread over their places they were a grey ball before the gold, come near.)
       const court = Math.min(1, ((x + 0.5 - n / 2) ** 2 + (y + 0.5 - n / 2) ** 2) / COURT ** 2);
-      out[o + 2] = small(map[q + 2] * left.young * court);
-      out[o + 3] = small(map[q + 3] * left.young * court);
-      out[o + 4] = small(map[q + 4] * left.gas);
+      out[o + 2] = small(map[q + 2] * lit * court);
+      out[o + 3] = small(map[q + 3] * lit * court);
+      out[o + 4] = small(map[q + 4] * thick);
       out[o + 5] = small(0.22 + 0.78 * Math.min(1.6, lamp[y * n + x] * 0.8));
     }
     if (y % 64 === 63) yield;
   }
   k.coarser();
-  Object.assign(inside, { whose, map, left: key });
+  Object.assign(inside, { whose, map, left: key, cold: Math.min(6, left.gas / Math.max(0.02, thick)), glow });
 }
 
 /** Those of a galaxy's own suns that stand in it, each a dot of its own ink where it is, dimmed by the gas before it: by how much of the line lies this side of it. (The brighter of the two in each colour: a sun never darkens.) */
 export type Grains = { readonly n: number; readonly x: Float32Array; readonly y: Float32Array; readonly z: Float32Array; readonly light: Uint8Array; readonly heat: Uint8Array };
-export function drawGrainsIn(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, grains: Grains, inks: Uint32Array, share: number): void {
+export function drawGrainsIn(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, grains: Grains, inks: Uint32Array, share: number, bare = 0): void {
   const { W, H, by, sky } = seenThrough;
   if (sky === null || share <= 0) return;
   const { x: cx, y: cy, z: cz, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
   const [near, far] = [GRAIN.near * unit, GRAIN.far * unit];
-  const step = Math.max(1, Math.ceil(grains.n / GRAIN.most));
+  const step = Math.max(1, Math.ceil(grains.n / (GRAIN.most * (1 + bare))));
+  // (`bare`: how much of the galaxy's light is no glow: its suns have it, so more of them are bright.)
+  const [least, few, dim] = [0.1 + 0.25 * bare, 5 - 3.5 * bare, 0.3 + 0.5 * bare];
   for (let n = 0; n < grains.n; n += step) {
     const [x, y, z] = [grains.x[n] - cx, grains.y[n] - cy, grains.z[n] - cz];
     const d = x * fx + y * fy + z * fz;
@@ -155,7 +155,7 @@ export function drawGrainsIn(pixels: Uint32Array, w: number, h: number, camera: 
     const luck = ((Math.imul(n + 5, 0x9e3779b1) >>> 16) & 255) / 255;
     const tau = sky[(Math.min(H - 1, (Y / by) | 0) * W + Math.min(W - 1, (X / by) | 0)) * 4 + 3];
     // (It comes and goes softly where one passes it; a far one is fainter.)
-    const much = share * (0.1 + 0.9 * luck ** 5) * Math.min(1, (d - near) / near) * Math.min(1, 0.3 + far / d) * Math.exp(-tau * Math.min(1, d / (GRAIN.behind * unit)));
+    const much = share * (least + (1 - least) * luck ** few) * Math.min(1, (d - near) / near) * Math.min(1, dim + far / d) * Math.exp(-tau * Math.min(1, d / (GRAIN.behind * unit)));
     if (much < 0.04) continue;
     const i = Y * w + X;
     const p = pixels[i];
@@ -196,8 +196,7 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   // (How far down in the gas the eye itself is: 0 to 1.)
   const inIt = Math.max(0, Math.min(1, (LOOK.low[0] - Math.abs(camera.y / unit)) / (LOOK.low[0] - LOOK.low[1])));
   const at = ([far, close]: Two): number => far + (close - far) * near;
-  P.set([at(LOOK.dust), at(LOOK.lumps), by, LOOK.grow, at(LOOK.cold), LOOK.thin, LOOK.rise, at(LOOK.toe), at(LOOK.young), at(LOOK.births), at(LOOK.old), at(LOOK.blue), LOOK.sure[0] + (LOOK.sure[1] - LOOK.sure[0]) * inIt, inIt, LOOK.until, ...facing(camera), LOOK.first], 34);
-  if (LOOK.level !== undefined) P[47] = LOOK.level;
+  P.set([at(LOOK.dust), at(LOOK.lumps), by, LOOK.grow, at(LOOK.cold) * inside.cold, LOOK.thin, LOOK.rise, at(LOOK.toe), at(LOOK.young), at(LOOK.births), at(LOOK.old), at(LOOK.blue), LOOK.sure[0] + (LOOK.sure[1] - LOOK.sure[0]) * inIt, inIt, LOOK.until, LOOK.often], 34);
   if (heart !== null && inside.heart !== heart.a) {
     const table = new Float32Array(buffer, k.at(1), 1024 * 4);
     for (let i = 0; i < 1024; i += 1) for (let c = 0; c < 3; c += 1) table[i * 4 + c] = heart.a[i * 3 + c];
@@ -208,7 +207,7 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   if (turns !== 3) k.march(W, H, turns === 0 ? 0 : turns - 1, turns === 0 ? 1 : 2);
   if (turns === 1 || turns === 2) k.mend(W, H, turns - 1, moves[0] / by, moves[1] / by);
   // (The eye closes a little where all is bright, a cloud one stands beside, and opens where all is dark: so no roll is a flash.)
-  const opens = Math.max(EYE.least, Math.min(EYE.most, (EYE.rests / Math.max(0.01, k.level(W * H))) ** EYE.much)) ** near;
+  const opens = Math.max(EYE.least, Math.min(EYE.most, ((EYE.rests * (0.35 + 0.65 * inside.glow)) / Math.max(0.01, k.level(W * H))) ** EYE.much)) ** near;
   const picture = new Uint32Array(buffer, k.at(6), w * h);
   picture.set(pixels.length === w * h ? pixels : pixels.subarray(0, w * h));
   k.lay(w, h, W, H, every, share, ground >>> 0, veil, opens);
@@ -226,7 +225,7 @@ const last = { from: new Float64Array(16), odd: 0, fresh: 0, of: '' };
 /** Moved by less than this share of a line's width, it stands. */
 const STANDS = 0.02;
 /** How many dots a line of sight stands for: one more, each way, on a large window. */
-export const everyOf = (cells: number): number => (cells > 150_000 ? 5 : 4);
+export const everyOf = (cells: number): number => (cells > 150_000 ? 7 : 6);
 /** One picture of it, as `drawHaze`, with what can be kept from the last one kept. `of`: whose, and in what light. */
 export function hazeNow(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, inks: Inks, heart: Heart | null, share: number, ground: number, near: number, of: string, veil: number): boolean {
   const now = [camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.focal, near];
