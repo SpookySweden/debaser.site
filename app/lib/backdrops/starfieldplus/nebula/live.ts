@@ -1466,7 +1466,8 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
   const { x, y, z } = like ?? (all ? soon : lead);
   // A rough one where it must come at once: the first, and as you fly by, and one you are in till the sky round you has it.
   // (The way out, made ready while you rest in a cloud, is a good one.)
-  const rough = v === held?.home ? homeReady(now) === null : kept >= 0 || (!all && c.off < LEAVE && (held?.round.drift ?? 0) < 2) ? false : v.shown === null ? all || c.cells > 20 : v.drift > OUT.rough || v.out > OUT.rough || (!all && (round || hurry(c)));
+  // (Nor is one hurried by whose picture is hardly out of place: far out the view goes round quickly, and each small cloud's was made rough, found too rough, and made rough again, two or three a second for good. The helper never rested, and what it holds never came back.)
+  const rough = v === held?.home ? homeReady(now) === null : kept >= 0 || (!all && c.off < LEAVE && (held?.round.drift ?? 0) < 2) ? false : v.shown === null ? all || c.cells > 20 : v.drift > OUT.rough || v.out > OUT.rough || (!all && (round || (hurry(c) && !(anyMet() && v.out < OUT.fine))));
   // (At a whole tick: looks within one share one lighting of the block, and that is a third of the helper's work.)
   let tick = Math.round(now.tick);
   if (like !== null) {
