@@ -1,0 +1,43 @@
+From 7d9c205fd2342b523ecbffb1233a04ac0d79b7bc Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Fri, 25 Dec 2026 14:31:21 +0000
+Subject: [PATCH] Light-stays: its suns go as the near ways' band comes
+
+The band is the same suns seen from inside: with both on they were there
+twice over the seam and all through the gulf, 3 to 5 of 255 too bright.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01QgbjAXsg9CVrWy6feJBJ5m
+---
+ app/lib/backdrops/starfieldplus/hearth-live.ts | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/app/lib/backdrops/starfieldplus/hearth-live.ts b/app/lib/backdrops/starfieldplus/hearth-live.ts
+index f862b4479..f1fb6e9de 100644
+--- a/app/lib/backdrops/starfieldplus/hearth-live.ts
++++ b/app/lib/backdrops/starfieldplus/hearth-live.ts
+@@ -16,6 +16,7 @@ import { starInks } from '../seeing/looking';
+ import { GLOW, type Glow } from '../cyclical/glow';
+ import { dotsOf, drawDots, leftInks, lightOf, newSown, sow, sownBetween, sunInks, type Dots, type Sown } from './hearth-dots';
+ import { STAYS, crowdsOf, drawStays, dustRound, newCrowds, type Crowds } from './light-stays';
++import { bandNow } from './sky-band';
+ import type { Portrait, PortraitGrains } from './portrait';
+ import type { StarState } from './state';
+ import type { Camera } from './universe';
+@@ -616,11 +617,11 @@ export function drawAmong(state: StarState, portrait: Portrait, camera: Camera,
+   look.suns ??= sunInks(ask.palette);
+   drawStays(pixels, w, h, camera, unit, look.stays.crowds, look.suns, 64 * (1 - 0.5 * Math.min(1, ask.age)), 0.25, share, ask.ground);
+ }
+-/** How much of it is told so in this picture, made ready for it: none in a giant, which is one ball of light from everywhere, nor in another way of seeing than NATURAL. */
++/** How much of it is told so in this picture, made ready for it: none in a giant, which is one ball of light from everywhere, nor in another way of seeing than NATURAL. (NEAR WAYS: its band is these same suns, seen from the one gone to: as it comes these go, or they are there twice.) */
+ export function amongShare(portrait: Portrait, ask: HearthAsk, hearth: number, night: number): number {
+   const field = portrait.field as { readonly kind?: Kind; readonly seed: number } | undefined;
+   if (!STAYS.on || !HEARTH.on || field?.kind === undefined || field.kind === 'giant' || (ask.way ?? 'natural') !== 'natural') return 0;
+-  return stayed(lookOf(field.kind, field.seed), ask) ? staysShare(hearth) * (1 - NIGHT_TAKES * night) : 0;
++  return stayed(lookOf(field.kind, field.seed), ask) ? staysShare(hearth) * (1 - NIGHT_TAKES * night) * (1 - bandNow.share) : 0;
+ }
+ /** How much of the light is told sun by sun while so much of it is drawn from outside. */
+ const staysShare = (by: number): number => 1 - by;
+-- 
+2.43.0
+
