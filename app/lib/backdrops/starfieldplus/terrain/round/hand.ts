@@ -7,6 +7,7 @@
  * THE SAME LAND FOR EVERYBODY: what is kept comes from the strokes in their order, by this file's sums, whichever way they were taken in. The card's own lowering is only for the eye and is never read back.
  */
 import type { CallUp } from './call-up';
+import type { Fell } from './fell';
 import { CORE, EDGE, FACES, FLOATS, RADIUS, SIDE, STEPS, cornersOf, dot, makeNode, nameOf, type Node, type Pick, type Square, type Three } from './squares';
 
 /** Metres east and north of the hand's place, half as wide as it is, and how deep in its middle: the ground goes down by deep * (1 - (d / r)^2)^2. */
@@ -115,6 +116,8 @@ export class Hand {
   /** (How much wider the frame is at the ground's height than at the sea's.) */
   private readonly wider: number;
   call: CallUp | null = null;
+  /** The trees that stand there, and fall (`fell.ts`). */
+  fell: Fell | null = null;
   /** Who helps (`helperOf`, in a thread of its own); null: the page keeps all by itself. What it has made comes back through `got`. */
   helper: ((w: Wish) => void) | null = null;
   private readonly arrived = new Map<string, Made>();
@@ -131,9 +134,20 @@ export class Hand {
   /** A stroke: the card is told in this very picture. What can be seen is chosen by how high things are, so tiles and nodes there are loosened at once; they are taken up in their turn. */
   dig(s: Stroke): void {
     const n = this.strokes.length; this.strokes.push(s); for (let b = Math.floor((s.y - s.r) / NET); b <= Math.floor((s.y + s.r) / NET); b += 1) for (let a = Math.floor((s.x - s.r) / NET); a <= Math.floor((s.x + s.r) / NET); a += 1) { const k = a * 1048576 + b, had = this.net.get(k); if (had === undefined) this.net.set(k, [n]); else had.push(n); }
-    this.call?.loosen(s.x, s.y, s.r, s.deep); this.fresh = true;
+    this.call?.loosen(s.x, s.y, s.r, s.deep); this.fell?.dug(s); this.fresh = true;
   }
   private sunk = 0;
+  /** A moment goes by, before anything is drawn: what falls falls on, its shadow with it. */
+  go(dt: number): void { if (this.fell !== null && this.fell.go(dt)) this.fresh = true; }
+  /**
+   * How high the land lies at a place, everything dug: out of the finest squares that are always told alike (10 cm a sample), or, until those are here, out of coarser ones. The same number for everybody.
+   */
+  heightAt(x: number, y: number, raw: Get): { z: number; fine: boolean } | null {
+    const [e, n, u] = this.F, v: Three = [0, 1, 2].map((c) => u[c] + (x * e[c] + y * n[c]) / RADIUS) as Three; let f = 0, top = -1; FACES.forEach((F, k) => { const d = dot(v, F); if (d > top) { top = d; f = k; } }); const F = FACES[f], a = ((v[0] * F[3] + v[1] * F[4] + v[2] * F[5]) / top + 1) / 2, b = ((v[0] * F[6] + v[1] * F[7] + v[2] * F[8]) / top + 1) / 2;
+    for (let l = 10; l >= COARSEST; l -= 1) { const t = 4 ** l, i = Math.floor(a * t), j = Math.floor(b * t), S = raw(l, f, i, j); if (S === null) continue; const p = (a * t - i) * CORE + EDGE, q = (b * t - j) * CORE + EDGE, c = Math.floor(p), r = Math.floor(q), s = p - c, w = q - r, k = r * SIDE + c, h = S.h; let z = (h[k] * (1 - s) + h[k + 1] * s) * (1 - w) + (h[k + SIDE] * (1 - s) + h[k + SIDE + 1] * s) * w;
+      for (const g of this.net.get(Math.floor(x / NET) * 1048576 + Math.floor(y / NET)) ?? []) { const o = this.strokes[g], m = 1 - ((x - o.x) ** 2 + (y - o.y) ** 2) / (o.r * o.r); if (m > 0) z -= o.deep * m * m; } return { z, fine: l === 10 }; }
+    return null;
+  }
   /** What can be seen is chosen by how low and how high a node is: those under fresh strokes are told so before anything is chosen. */
   sink(roots: readonly Node[]): void { // (...and drawn with as many corners as the stroke needs, about: a bowl between two corners bends by so much.)
     for (; this.sunk < this.strokes.length; this.sunk += 1) { const s = this.strokes[this.sunk], walk = (n: Node): void => { const p = this.spot(n.f, s), k = 2 / 2 ** n.g; if (p === null) return; const m = (s.r * 1.7) / RADIUS + k * 0.13, a = p[0] - n.i * k, b = p[1] - n.j * k; if (a < -m || a > k + m || b < -m || b > k + m) return; if (n.l >= COARSEST) { if (s.deep > 0) n.low -= s.deep; else n.high -= s.deep; const r = s.r / RADIUS; if (a > -r && a < k + r && b > -r && b < k + r) for (let e = 0; e < 2; e += 1) { const h = (n.wide / STEPS) * (2 << e); n.off[e] = Math.max(n.off[e], 0.6 * Math.abs(s.deep) * Math.min(1, (h * h) / (2 * s.r * s.r))); } } if (n.kids !== null) for (const c of n.kids) walk(c); }; for (const n of roots) walk(n); }
@@ -266,6 +280,7 @@ export class Hand {
     const t0 = this.now(), { limit, strokes, told, F } = this, eye: Three = [dot(eyeAt, F[0]), dot(eyeAt, F[1]), 0], sun: Three = [dot(sunAt, F[0]), dot(sunAt, F[1]), dot(sunAt, F[2])], n = strokes.length; told.skins = told.pieces = 0; if (this.call !== null && this.tookTile.length !== this.call.cut.tiles) this.tookTile = new Uint32Array(this.call.cut.tiles);
     // (Six strokes a picture at the least are looked up, some 0.2 ms each: what nobody has found can't go first. And never fewer than the card's room asks.)
     for (let k = 0; this.scan < n && (k < 6 || this.scan < n - 6 - MOST / 2); k += 1) { this.find(strokes[this.scan], this.scan, d, eye, sun); this.scan += 1; }
+    if (this.fell !== null) { let k = 0; this.fell.keep(() => (k += 1) <= 6 || this.now() - t0 < limit.ms * 0.5); }
     this.picture += 1; const fresh = this.before; this.before = n; if (n === this.scan && this.queue.length === 0) { this.first = n; told.waiting = told.active = 0; told.ms = this.now() - t0; this.arrived.clear(); this.warm(d, eye, sun); return; }
     const tight = n - this.first > MOST - 10; if (this.queue.length > 0) { this.weigh(d, eyeAt); for (const q of this.queue) { q.had = this.hadOf(q); q.seen = q.kind === 2 ? 0 : (this.wrong.get(q.kind === 0 ? q.name : (q.node as Node)) ?? 0); } this.queue.sort((a, b) => b.seen - a.seen || a.had - b.had || a.rank - b.rank || a.near - b.near); }
     const helps = this.helper !== null, wish: Wish = { strokes: [], skins: [], nodes: [] };

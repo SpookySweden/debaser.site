@@ -191,7 +191,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     // THE BUDGET IS NEVER PASSED: where there is too much land in sight, first flat nodes may do with fewer corners, then all steps grow a little wider; and both go back when they may.
     // They go back only as far as still fits, tried now and then: else a full picture would swing to and fro with the eye still.
     const look = (): void => { pick(this.roots, eye, this.step, this.knobs.deepest, this.ready, this.drawn, this.missing, this.held); unhidden(this.drawn, eye, this.shown); }, over = (): boolean => this.facesOf(eye) > this.knobs.faces;
-    this.cell = eye.cell; this.hand?.sink(this.roots); look();
+    this.cell = eye.cell; this.hand?.go(dt); this.hand?.sink(this.roots); look();
     // (Where nothing was shown a picture ago, neither a piece nor what it lies on, nobody sees it come: it is whole at once, and so are its kids that are there.)
     for (let turn = 0, some = true; some && turn < 12; turn += 1) { some = false; for (const { node: n } of this.drawn) if (n.risen < 1) { let q: Node | null = n; while (q !== null && this.shownAt.get(q) !== this.frame - 1) q = q.parent; if (q === null) { n.risen = 1; some = true; } } if (some) look(); }
     if (over()) for (let t = 0; t < 40; t += 1) { while (over() && this.faint < FAINT[1]) this.faint = Math.min(FAINT[1], this.faint + 0.01); if (!over()) break; this.step *= 1.03; look(); }

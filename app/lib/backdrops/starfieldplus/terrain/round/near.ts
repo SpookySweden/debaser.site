@@ -8,11 +8,12 @@ import { BALL, BLADES, LEAF, NEAR_PROGRAMS } from './near-words';
 import { RADIUS, dot, type Eye, type Three } from './squares';
 import type { Look } from './round';
 import type { Hand } from './hand';
+import type { Trees } from './fell';
 
 export type Part = { what: 'stone' | 'tuft' | 'wood' | 'leaf'; x: number; y: number; size: number; from: number; n: number; /** The lowest and highest of it. */ lo: number; hi: number; /** The widest stone. */ most?: number; rank?: number; thin?: number; thick?: number[] };
 /** `at`: the place (a unit way) whose east, north and up the rows are told in; heights over the sea. `body`: eight numbers a thing, as floats. */
 /** `water`: running water's face, ten numbers a corner, seven corners across at each step (`lists.cjs` water); its stretches: first corner, steps, and the box round it. `reach`: how far round the place it goes. */
-export type Things = { at: Three; parts: Part[]; body: ArrayBuffer; water?: { body: ArrayBuffer; parts: number[][]; reach: number; level: number }; /** The parts cut into tiles, where the helper that made them has done it already (`call-up.ts`, cutTiles). */ cut?: Cut };
+export type Things = { at: Three; parts: Part[]; body: ArrayBuffer; water?: { body: ArrayBuffer; parts: number[][]; reach: number; level: number }; /** The parts cut into tiles, where the helper that made them has done it already (`call-up.ts`, cutTiles). */ cut?: Cut; /** Which wood and leaves are of which tree: only then can one fall (`fell.ts`). */ trees?: Trees };
 /** The valley's third rung, the middle one, at `fine` 1 (`Temp/valley/page/page.cjs`, RUNGS); its first is near 2, its last near 0.4. */
 const RUNG = { ball: 9, stones: 260_000, full: 9, last: 150, blades: 0.62, leaf: 6 };
 export const NEAR_BUDGET = { faces: 1_600_000, shade: 500_000 };
@@ -137,7 +138,7 @@ export class Near {
     f3('uTile', [-E[0], -E[1], -E[2]]); f3('uRight', this.into(eye.right)); f3('uDown', this.into(eye.down)); f3('uAhead', this.into(eye.ahead)); f3('uSun', S.to); f3('uSU', S.su); f3('uSV', S.sv); gl.uniform4f(at.uLens, lens[0], lens[1], lens[2], lens[3]); gl.uniform4f(at.uS, ...(this.fromEye()), S.one); gl.uniform2f(at.uPx, px, SHADE / 2); gl.uniform1f(at.uLight, light); gl.uniform1f(at.uTell, Math.min(1.5, this.fine) * (name === 'pebble' ? this.pebbles : 1)); gl.uniform1f(at.uSoft, name === 'pebble' ? this.pebbles : 1); gl.uniform1f(at.uHigh, E[2]);
     gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);
     if (light === 0) { f3('uSunInk', look.sunInk); f3('uSkyInk', look.skyInk); f3('uThere', look.there); f3('uRound', look.round); gl.uniform3fv(at.uInk, look.matters); gl.uniform1i(at.uShade, 4); }
-    gl.uniform2f(at.uFull, RUNG.full * this.fine, RUNG.last * Math.min(1.35, 0.5 + 0.5 * this.fine)); gl.uniform1f(at.uLeaf, RUNG.leaf / (this.fine * this.fine)); gl.uniform1f(at.uWind, this.wind); gl.uniform1f(at.uTime, this.time); if (at.uStrokes) { if (this.hand === null) gl.uniform1i(at.uStrokes, 0); else this.hand.tell(gl, at, null); } return o;
+    gl.uniform2f(at.uFull, RUNG.full * this.fine, RUNG.last * Math.min(1.35, 0.5 + 0.5 * this.fine)); gl.uniform1f(at.uLeaf, RUNG.leaf / (this.fine * this.fine)); gl.uniform1f(at.uWind, this.wind); gl.uniform1f(at.uTime, this.time); if (at.uStrokes) { if (this.hand === null) gl.uniform1i(at.uStrokes, 0); else this.hand.tell(gl, at, null); } if (at.uFall && this.hand?.fell) this.hand.fell.tell(gl, at); return o;
   }
   /** Seconds, for what moves (water; blades and leaves by `wind`, 0 to 1). */
   time = 0; wind = 0;

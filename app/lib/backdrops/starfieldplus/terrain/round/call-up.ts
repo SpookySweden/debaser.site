@@ -156,6 +156,7 @@ export class CallUp {
         const a = from[t], e = from[t + 1]; let lo = a, hi = e; if (R[lo] <= need) continue;
         if (R[e - 1] > need) lo = e; else { while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (R[mid] > need) lo = mid; else hi = mid; } lo += 1; }
         this.tag = this.ages[t] * 16777216; let step = far < 0.5 ? 0 : (Math.log2(far) * 2 + 2) | 0; if (step >= STEPS) step = STEPS - 1;
+        if (slot >= WOOD && this.falls.size > 0) { const by = this.falls.get(t); if (by !== undefined) { for (let i = a, since = a; i < lo; i += 1) if (i + 1 === lo || by[i + 1 - a] !== by[i - a]) { this.tag = by[i - a] * 16777216; this.run(since, i + 1 - since, slot * STEPS + step); since = i + 1; } continue; } }
         if (balls < 0 || (!light && big[t] * px < 0.999 * ball * (far > 0.3 ? far : 0.3))) { if (slot >= 0) this.run(a, lo - a, slot * STEPS + step); continue; }
         if (light) { this.run(a, lo - a, balls * STEPS + step); continue; }
         // A tile with stones large enough for their full shape: each goes where it belongs, its neighbours with it as long as they are alike.
@@ -180,6 +181,23 @@ export class CallUp {
   }
   /** A stroke was made: what lies there is `deep` lower at the most (or higher), and is looked for so until its tile has taken it. */
   loosen(x: number, y: number, r: number, deep: number): void { const { box, part } = this.cut; let last = -1; this.touched(x, y, r, (t) => { const k = part[t], p = this.parts[k]; this.loose[t] = 1; if (deep > 0) box[t * 6 + 2] -= deep; else box[t * 6 + 5] -= deep; if (k !== last) { last = k; if (deep > 0) p.lo -= deep; else p.hi -= deep; } }); }
+  /** TREES THAT FALL (`fell.ts`): the tiles that hold some of them, and by which fall's number each of their things goes. */
+  private readonly falls = new Map<number, Uint8Array>();
+  /** A tree begins to fall: every tile with any of it, into `tiles`; it is looked for all round its foot from now on, so far as it reaches. */
+  fell(x: number, y: number, z: number, reach: number, tree: number, slot: number, of: Uint16Array, tiles: Set<number>): void {
+    const { box, first, from, whose } = this.cut; for (let k = 0; k < this.parts.length; k += 1) {
+      const p = this.parts[k]; if ((p.what !== 'wood' && p.what !== 'leaf') || p.x > x + reach || p.x + p.size < x - reach || p.y > y + reach || p.y + p.size < y - reach) continue; let some = false;
+      for (let t = first[k]; t < first[k + 1]; t += 1) { const b = t * 6; if (box[b] > x + reach || box[b + 3] < x - reach || box[b + 1] > y + reach || box[b + 4] < y - reach) continue; let had = this.falls.get(t), here = false; for (let i = from[t]; i < from[t + 1]; i += 1) if (of[whose[i]] === tree) { if (had === undefined) this.falls.set(t, (had = new Uint8Array(from[t + 1] - from[t]))); had[i - from[t]] = slot; here = true; }
+        if (!here) continue; tiles.add(t); some = true; box[b] = Math.min(box[b], x - reach); box[b + 1] = Math.min(box[b + 1], y - reach); box[b + 2] = Math.min(box[b + 2], z - reach * 0.8); box[b + 3] = Math.max(box[b + 3], x + reach); box[b + 4] = Math.max(box[b + 4], y + reach); box[b + 5] = Math.max(box[b + 5], z + reach); }
+      if (!some) continue; const x0 = Math.min(p.x, x - reach), y0 = Math.min(p.y, y - reach); p.size = Math.max(p.x + p.size, x + reach) - x0; p.size = Math.max(p.size, p.y + p.size - y0, y + reach - y0); p.x = x0; p.y = y0; p.lo = Math.min(p.lo, z - reach * 0.8); p.hi = Math.max(p.hi, z + reach);
+    }
+  }
+  /** It lies: what one tile has of it is changed for good, by `f`. */
+  lay(t: number, slot: number, f: (rows: Float32Array, o: number, wood: boolean) => void): void {
+    const had = this.falls.get(t), { from, rows } = this.cut; if (had === undefined) return; const wood = this.parts[this.cut.part[t]].what === 'wood', a = from[t]; let more = false; for (let k = 0; k < had.length; k += 1) { if (had[k] === slot) { f(rows, (a + k) * 8, wood); had[k] = 0; } else if (had[k] !== 0) more = true; }
+    // (Another tree of the same tile still falls: its things keep their places, and all its room.)
+    if (more) { if (!this.changed.includes(t)) this.changed.push(t); } else { this.falls.delete(t); this.anew(t); }
+  }
   /** A tile whose rows were changed: sorted and boxed again, and sent. */
   anew(t: number): void { settle(this.cut, this.parts[this.cut.part[t]].what, t); this.loose[t] = 0; if (!this.changed.includes(t)) this.changed.push(t); }
 
