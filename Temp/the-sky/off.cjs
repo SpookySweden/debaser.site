@@ -8,7 +8,7 @@ const fs = require('node:fs'), os = require('node:os'), path = require('node:pat
 const ROOT = path.join(__dirname, '..', '..'), CASTS = ['young', 'middle', 'old'], WAYS = ['places', 'world', 'gas'];
 if (process.argv[2] === '--ride') {
   const [, , , cast, way, root, plant] = process.argv;
-  const { stand } = require('../near-ways/kit.cjs');
+  const { stand } = require('./kit.cjs');
   const T = stand(cast, { w: 300, h: 162, near: false, fixed: true, root });
   if (plant === 'plant') for (const [f, name] of [['starfieldplus/near-ways', 'NEAR_WAYS'], ['starfieldplus/gas/way', 'GAS_WAY']]) try { T.K.at(f)[name].on = true; } catch { /* not in this tree */ }
   const { g, who, St } = T, list = [];
@@ -35,7 +35,7 @@ if (!fs.existsSync(path.join(dir, 'done'))) {
 }
 const jobs = []; const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : WAYS;
 for (const cast of CASTS) for (const way of only) for (const which of ['main', 'here']) jobs.push({ cast, way, which });
-const KEY = require('node:crypto').createHash('sha1').update(fs.readFileSync(__filename)).update(fs.readFileSync(path.join(__dirname, '../near-ways/kit.cjs'))).digest('hex').slice(0, 10);
+const KEY = require('node:crypto').createHash('sha1').update(fs.readFileSync(__filename)).update(fs.readFileSync(path.join(__dirname, './kit.cjs'))).digest('hex').slice(0, 10);
 const kept = (j) => path.join(dir, `${j.cast}-${j.way}-${KEY}.json`);
 const run = (j) => new Promise((done) => {
   // (Main's own side is worked out once for each commit of it.)
