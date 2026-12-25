@@ -20,3 +20,11 @@ That ride had an older `galaxy-arms` and `near-ways`, and no `light-stays`. All 
 3. Name the lane that writes what is missing. Only that one touches it.
 4. **What you say then stands (the coordinator, 18:10Z): ONE cure stays, and the other two take theirs OUT of their branches,** not just off, so that nobody builds it a fourth time. Name in REPORT.md, for each of the two, the files and the switch or part that goes, and what else hangs on it. Nobody takes anything out before you have said it; it is written into their feedbacks from your list.
 This comes before the memory table of today.
+
+## 25 December, 18:15Z: a script for the page's memory, so that all tables can be laid beside each other
+`Temp/swift-ground/memory.cjs` on `claude/think-swift-ground` (its head says how): it reads each process from outside and every thread's stores after clearing up, the page with a key and then the one without, by the same wheel at the same moments. Take a copy of the file, never merge that branch.
+```
+MEM_KEY="arms=1" MEM_BARE="" MEM_READY="" MEM_WAIT=40 MEM_PLACES="the galaxy:30n:in,its arms:12n:in,a sun:15n:in,back:27n:out" node Temp/swift-ground/memory.cjs <folder of the built page> 3
+```
+`25n` is 25 notches of the wheel; set your own numbers so that the places are those asked for. The words are an example and haven't been run for you: read its head first. **Look at the stills or the distance told before trusting a run:** in another lane's run at GitHub the wheel didn't take. Run it on your own machine, never on the owner's. The dark stretch still comes first.
+What it found for the land: 1.6 GB more than the bare page at the bank, 2.1 the second time round, where 0.5 is allowed. The bare page stands at some 0.4 GB. So look at the second round above all.
