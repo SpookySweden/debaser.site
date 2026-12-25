@@ -1,8 +1,8 @@
 import { MAP_AT } from './life-dark';
-import { M, room, ROUND, turnedTo, type Laid, type RoundRipples } from './life-ripples';
+import { M, room, ROUND, turnedTo, type Laid, type RoundKernel, type RoundRipples } from './life-ripples';
 import { D } from './block-fields';
 import { H, W } from './rails';
-import { MIDDLE, ownAt } from './web-ripples';
+import { SEAM } from './web-ripples';
 
 /**
  * THE LIFE OF THE SHAPE: THE MAP'S OWN PIECE IN THE ROUND WHOLE. The centre is a knot of the free web; the map's block is laid 96 degrees from it, its long side towards it, on the side the map itself says (`sideOf`), and the free
@@ -43,29 +43,16 @@ function readBlock({ a, dim: [nx, ny, nz] }: Laid, x: number, y: number, z: numb
   const [k0, k1] = [(k & (nz - 1)) * ny * nx, ((k + 1) & (nz - 1)) * ny * nx];
   return (1 - fw) * ((1 - fv) * ((1 - fu) * a[k0 + j0 + i0] + fu * a[k0 + j0 + i1]) + fv * ((1 - fu) * a[k0 + j1 + i0] + fu * a[k0 + j1 + i1])) + fw * ((1 - fv) * ((1 - fu) * a[k1 + j0 + i0] + fu * a[k1 + j0 + i1]) + fv * ((1 - fu) * a[k1 + j1 + i0] + fu * a[k1 + j1 + i1]));
 }
-/** The block's own over the free waves on a chart, in place. */
-export function layBlock(list: Float32Array, block: Laid, n: number, wide: number, pole: number): void {
-  const { at, x: way } = frame();
-  const cell = (2 * wide) / n;
+/** The block's own over the free waves on a chart, in place (`list`: where it lies in the kernel; `spare`: where there is room). */
+export function layBlock(kernel: RoundKernel, list: number, spare: number, block: Laid, n: number, wide: number, pole: number): void {
+  const { at, x } = frame();
   const by = 2 * ROUND.radius;
+  room(kernel, spare + 64 + block.a.byteLength);
+  new Float32Array(kernel.memory.buffer, spare, 16).set([...at, ...x, W / 2, H / 2, D / 2]);
+  new Float32Array(kernel.memory.buffer, spare + 64, block.a.length).set(block.a);
   // (Nothing of it lies farther from its middle than its corner and the seam.)
-  const far = Math.cos(2 * Math.atan((Math.hypot(W, H, D) / 2 + 0.15) / by));
-  for (let k = 0, i = 0; k < n; k += 1) for (let j = 0; j < n; j += 1) {
-    const [b, c] = [(j - n / 2) * cell, (k - n / 2) * cell];
-    const bc = b * b + c * c;
-    for (let g = 0; g < n; g += 1, i += 1) {
-      const a = (g - n / 2) * cell;
-      const q = a * a + bc;
-      const s = 2 / (1 + q);
-      const last = (pole * (1 - q)) / (1 + q);
-      const near = a * s * at[0] + last * at[3];
-      if (near < far) continue;
-      const t = by / (1 + near);
-      const [x, y, z] = [(a * s * way[0] + last * way[3]) * t, b * s * t, c * s * t];
-      const w = ownAt(MIDDLE[0] + x, MIDDLE[1] + y, MIDDLE[2] + z);
-      if (w > 0) list[i] += w * (readBlock(block, x, y, z) + block.level - list[i]);
-    }
-  }
+  const far = Math.cos(2 * Math.atan((Math.sqrt(W * W + H * H + D * D) / 2 + 0.15) / by));
+  kernel.block(list, n, wide, pole, spare + 64, ...block.dim, block.level, spare, spare + 16, by, spare + 32, SEAM, far);
 }
 /** The block's potential as a chart's squares can hold it: run together over a square or so of its own. */
 export function calmBlock(a: Float32Array, [nx, ny, nz]: readonly [number, number, number], passes = 2): Float32Array {

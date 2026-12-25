@@ -48,39 +48,39 @@ export function onChart<T>(run: () => T): T {
     all[0] = box;
   }
 }
-/** The potential on a chart, as the skin has it (map widths²). */
-export function readChart(r: RoundRipples, pole: number, wide: number): Float32Array {
+/** The potential on a chart, as the skin has it (map widths²): laid where the kernel's memory is free, and left there. Hands where, and where room is after it. */
+export function readChart(r: RoundRipples, pole: number, wide: number): { at: number; spare: number } {
   const { kernel, free } = r;
   const n = CHART.n ** 3;
   const rot = free;
   const out = free + 64;
   room(kernel, out + n * 4);
   new Float32Array(kernel.memory.buffer, rot, 16).set(r.rot);
-  const list = new Float32Array(kernel.memory.buffer, out, n);
-  list.fill(0);
-  for (const f of [r.wide, r.fine, ...(r.bent === null ? [] : [r.bent])]) kernel.chart(out, f.at, CHART.n, wide, pole, rot, f.per, 1e9, f.m);
-  const all = list.slice();
-  if (r.block !== null) layBlock(all, r.block, CHART.n, wide, pole);
-  return all;
+  new Float32Array(kernel.memory.buffer, out, n).fill(0);
+  for (const f of [r.wide, r.fine, ...(r.bent === null ? [] : [r.bent])]) kernel.chart(out, f.at, CHART.n, wide, pole, rot, f.per, wide * wide, f.m);
+  const spare = out + n * 4;
+  if (r.block !== null) layBlock(kernel, out, spare, r.block, CHART.n, wide, pole);
+  return { at: out, spare };
 }
 /** What is gathered on a chart: the potential as a slope can have it, over the scale squared (chart widths²), and what is to be put back. Both for a growth of 1. */
 export type ChartPush = { T: Float32Array; mend: Float32Array };
-export function pushOf(phi: Float32Array, amp: number, wide: number): ChartPush {
+export function pushOf(r: RoundRipples, pole: number, wide: number): ChartPush {
+  const { at: lies, spare } = readChart(r, pole, wide);
+  const { kernel, amp } = r;
   const { n, mend: m } = CHART;
   const calm = (CHART.calm / CHART.wide) * wide;
   const CELL = (2 * wide) / n;
   const many = n / m;
   const by = amp / (ROUND.radius * ROUND.radius);
+  const phi = new Float32Array(kernel.memory.buffer, lies, n ** 3);
   const at = (i: number): number => (i - n / 2) * CELL;
   // Its level means nothing: the one that leaves least over.
   let [sum, all] = [0, 0];
   const low = new Float64Array(m * m * m);
-  for (let z = 0, i = 0; z < n; z += 1) for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1, i += 1) {
-    const q = at(x) ** 2 + at(y) ** 2 + at(z) ** 2;
-    if (q < 0.6 * wide * wide) {
-      sum += phi[i];
-      all += 1;
-    }
+  for (let z = 0; z < n; z += many) for (let y = 0; y < n; y += many) for (let x = 0; x < n; x += many) {
+    if (at(x) ** 2 + at(y) ** 2 + at(z) ** 2 >= 0.6 * wide * wide) continue;
+    sum += phi[(z * n + y) * n + x];
+    all += 1;
   }
   const level = sum / all;
   for (let z = 0; z < m; z += 1) for (let y = 0; y < m; y += 1) for (let x = 0; x < m; x += 1) {
@@ -118,72 +118,79 @@ export function pushOf(phi: Float32Array, amp: number, wide: number): ChartPush 
   for (const { re, im } of [...W, X]) fft3(re, im, m, m, m, true);
   const mend = new Float32Array(m ** 3 * 3);
   for (let i = 0; i < m ** 3; i += 1) for (let a = 0; a < 3; a += 1) mend[i * 3 + a] = W[a].re[i];
-  const T = new Float32Array(n ** 3);
-  const edge = (v: number): number => ease((wide - Math.abs(v)) / (wide - calm));
-  for (let z = 0, i = 0; z < n; z += 1) for (let y = 0; y < n; y += 1) {
-    const [w0, v0] = [Math.floor(z / many), Math.floor(y / many)];
-    const [fw, fv] = [z / many - w0, y / many - v0];
-    const part = edge(at(z)) * edge(at(y));
-    for (let x = 0; x < n; x += 1, i += 1) {
-      const u0 = Math.floor(x / many);
-      const fu = x / many - u0;
-      const q = at(x) ** 2 + at(y) ** 2 + at(z) ** 2;
-      let k = 0;
-      for (let c = 0; c < 8; c += 1) k += (c & 1 ? fu : 1 - fu) * ((c >> 1) & 1 ? fv : 1 - fv) * (c >> 2 ? fw : 1 - fw) * X.re[(((w0 + (c >> 2)) & (m - 1)) * m + ((v0 + ((c >> 1) & 1)) & (m - 1))) * m + ((u0 + (c & 1)) & (m - 1))];
-      T[i] = ((phi[i] - level) * by * ((1 + q) * (1 + q)) / 4) * part * edge(at(x)) + k;
-    }
-  }
+  room(kernel, spare + m ** 3 * 4);
+  new Float32Array(kernel.memory.buffer, spare, m ** 3).set(X.re);
+  kernel.push(lies, spare, m, n, wide, calm, level, by);
+  const T = new Float32Array(kernel.memory.buffer, lies, n ** 3).slice();
   return { T, mend };
 }
+/** The ripples are needed no more once the pushes are made: their memory is used again. */
+export const letGo = (r: RoundRipples): void => void (r.free = r.wide.at);
 /** The charts' pushes: once a cycle. `finest`: the last place's too. */
-export const pushesOf = (r: RoundRipples, finest = true): ChartPush[] => CHARTS.slice(0, finest ? 3 : 2).map(({ pole, wide }) => pushOf(readChart(r, pole, wide), r.amp, wide));
+export const pushesOf = (r: RoundRipples, finest = true): ChartPush[] => CHARTS.slice(0, finest ? 3 : 2).map(({ pole, wide }) => pushOf(r, pole, wide));
 
 /** The cloth of a minute, read: single points of the skin. `at`: four numbers each, the last towards the centre. `much`: how much matter it stands for (a piece of `PIECE` wide: 1). `fold`: how far its cloth has fallen in, 0 to 255. `rank`: how soon it is among few (`RANKS`). */
 export type RoundPoints = { minute: number; count: number; at: Float32Array; much: Float32Array; fold: Uint8Array; rank: Uint8Array; /** How wide its piece of cloth is, in pieces of `PIECE`. */ size: Float32Array; far: number };
 export type ReadingLike = Partial<Reading>;
-export function roundCloth(r: RoundRipples, pushes: readonly ChartPush[], minute: number, { read = {}, moves = lifeMoves(minute), mass = strengthAt(minute), band = CHART.band, mended = true }: { read?: ReadingLike; moves?: number; mass?: number; band?: number; /** The claims' planted fault: what is no slope is left out. */ mended?: boolean } = {}): RoundPoints {
+/**
+ * TILL `STILL` THE NEAR PART ALONE, and from then on ONE CLOTH TO THE END. Before that nobody sees farther round than the centre's own chart reaches (`SEEN` in life-look.ts), so it alone is made: a third of the work. After it the web hardly
+ * gathers any more (its growth goes from 0.394 to 0.400: less than half a square), and what moves then is the dark's pull, which is reckoned at every picture (life-dark.ts): so that one is made whole, once, ahead of time.
+ */
+export const STILL = 40;
+export function roundCloth(r: RoundRipples, pushes: readonly ChartPush[], minute: number, { read = {}, moves = lifeMoves(Math.min(minute, STILL)), mass = strengthAt(minute), band = CHART.band, mended = true, near = minute < STILL }: { read?: ReadingLike; moves?: number; mass?: number; band?: number; /** The claims' planted fault: what is no slope is left out. */ mended?: boolean; /** The centre's chart alone. */ near?: boolean } = {}): RoundPoints {
   const { n, mend: m } = CHART;
   const n3 = n ** 3;
   const { kernel, free } = r;
-  // The kernel's memory after the ripples: each chart's ways, what is put back, and what comes out.
-  const many = pushes.length;
+  // The kernel's memory: room for three charts' ways, no more, each used again as soon as nobody asks for what it held; what is put back; and what is whose.
   const [WAYS, MEND] = [n3 * 6, m ** 3 * 12];
-  const offs = free;
-  const mends = offs + many * WAYS;
-  const to = mends + many * MEND;
-  const lit = to + many * WAYS;
-  room(kernel, lit + many * n3 + 16);
-  pushes.forEach(({ T, mend }, k) => {
+  const slot = [0, 1, 2].map((k) => free + k * WAYS);
+  const mends = free + 3 * WAYS;
+  const lits = [0, 1].map((k) => mends + 3 * MEND + k * n3);
+  const spare = lits[1] + n3;
+  room(kernel, near ? free + 2 * WAYS : spare + 16);
+  const gather = (k: number, into: number): void => {
     const { pole, wide } = CHARTS[k];
     const cell = (2 * wide) / n;
+    // (`add`: over the list the gathering lies in, so it goes to this kernel and back. The last place is too far to feel it.)
     const add = mass === 0 || k === 2 ? null : (list: Float32Array): void => {
-      const much = CENTRE.mass * mass;
-      const { radius } = ROUND;
-      for (let z = 0, i = 0; z < n; z += 1) for (let y = 0; y < n; y += 1) for (let x = 0; x < n; x += 1, i += 1) {
-        const [a, b, c] = [(x - n / 2) * cell, (y - n / 2) * cell, (z - n / 2) * cell];
-        const q = a * a + b * b + c * c;
-        const s = 2 / (1 + q);
-        const along = (a * r.mass[0] + b * r.mass[1] + c * r.mass[2]) * s + (pole * (1 - q)) / (1 + q) * r.mass[3];
-        if (along < 0.2) continue;
-        const d = radius * Math.acos(Math.min(1, along));
-        list[i] += (much * Math.exp((-d * d) / CENTRE.wide)) / Math.sqrt(d * d + CENTRE.soft * CENTRE.soft) / (radius * radius * s * s * cell * cell);
-      }
+      room(kernel, into + n3 * 4 + 16);
+      new Float32Array(kernel.memory.buffer, into, n3).set(list);
+      new Float32Array(kernel.memory.buffer, into + n3 * 4, 4).set(r.mass);
+      kernel.mass(into, n, wide, pole, into + n3 * 4, ROUND.radius, CENTRE.mass * mass, 1 / CENTRE.wide, CENTRE.soft * CENTRE.soft);
+      list.set(new Float32Array(kernel.memory.buffer, into, n3));
     };
-    const g = onChart(() => gathered(T, moves / (cell * cell), BOX, KEEP.far, add));
-    new Int16Array(kernel.memory.buffer, offs + k * WAYS, n3 * 3).set(g.off);
-    new Float32Array(kernel.memory.buffer, mends + k * MEND, m ** 3 * 3).set(mended ? mend.map((v) => v * moves) : new Float32Array(m ** 3 * 3));
-  });
+    const g = onChart(() => gathered(pushes[k].T, moves / (cell * cell), BOX, KEEP.far, add, true));
+    new Int16Array(kernel.memory.buffer, into, n3 * 3).set(g.off);
+    room(kernel, mends + 3 * MEND + 2 * n3 + 16);
+    new Float32Array(kernel.memory.buffer, mends + k * MEND, m ** 3 * 3).set(mended ? pushes[k].mend.map((v) => v * moves) : new Float32Array(m ** 3 * 3));
+  };
   const parts: { grains: Grains; pole: number; wide: number }[] = [];
   let far = 0;
-  for (let k = 0; k < many; k += 1) {
-    // (The finer one lies within half the whole: what it is told of the other side it never asks.)
-    const o = k === 0 ? 1 : 0;
-    far = Math.max(far, kernel.bake(offs + k * WAYS, offs + o * WAYS, mends + k * MEND, mends + o * MEND, m, n, CHARTS[k].wide, CHARTS[k].pole, FINE, band, to + k * WAYS, lit + k * n3));
-  }
-  if (many > 2) kernel.nest(to + WAYS, lit + n3, CHARTS[1].wide, to + 2 * WAYS, lit + 2 * n3, CHARTS[2].wide, n, FINE, CHART.seam, 2 * band);
-  for (let k = 0; k < many; k += 1) {
-    const cloth = { minute, at: [{ off: new Int16Array(kernel.memory.buffer, to + k * WAYS, n3 * 3), hot: new Uint16Array(0), far, lit: new Uint8Array(kernel.memory.buffer, lit + k * n3, n3) }] } as unknown as Parameters<typeof pointsOf>[0];
+  const bake = (k: number, own: number, o: number, other: number, to: number, lit: number, seam: number): void => {
+    far = Math.max(far, kernel.bake(own, other, mends + k * MEND, mends + o * MEND, m, n, CHARTS[k].wide, CHARTS[k].pole, FINE, seam, to, lit));
+  };
+  const points = (k: number, at: number, lit: number): void => {
+    const cloth = { minute, at: [{ off: new Int16Array(kernel.memory.buffer, at, n3 * 3), hot: new Uint16Array(0), far, lit: new Uint8Array(kernel.memory.buffer, lit, n3) }] } as unknown as Parameters<typeof pointsOf>[0];
     parts.push({ pole: CHARTS[k].pole, wide: CHARTS[k].wide, grains: onChart(() => pointsOf(cloth, { ...READINGS[0], ...read })) });
+  };
+  const [A, B, C] = slot;
+  gather(0, A);
+  if (near) {
+    bake(0, A, 0, A, B, lits[0], 1e-3);
+    points(0, B, lits[0]);
+  } else {
+    gather(1, B);
+    bake(0, A, 1, B, C, lits[0], band);
+    points(0, C, lits[0]);
+    bake(1, B, 0, A, C, lits[0], band);
+    if (pushes.length > 2) {
+      gather(2, A);
+      // (The finer one lies within half the whole: what it is told of the other side it never asks.)
+      bake(2, A, 0, A, B, lits[1], band);
+      kernel.nest(C, lits[0], CHARTS[1].wide, B, lits[1], CHARTS[2].wide, n, FINE, CHART.seam, 2 * band);
+      points(2, B, lits[1]);
+    }
+    points(1, C, lits[0]);
   }
   const count = parts.reduce((s, p) => s + p.grains.count, 0);
   const out: RoundPoints = { minute, count, at: new Float32Array(count * 4), much: new Float32Array(count), fold: new Uint8Array(count), rank: new Uint8Array(count), size: new Float32Array(count), far };

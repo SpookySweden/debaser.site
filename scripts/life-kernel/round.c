@@ -62,7 +62,7 @@ static inline void ways(const i16 *f, int n, float x, float y, float z, float *o
   for (int q = 0; q < 8; q++) { const float s = (q & 1 ? u : 1 - u) * (q & 2 ? v : 1 - v) * (q & 4 ? w : 1 - w); const i16 *g = f + (((q & 4 ? k1 : k) * n + (q & 2 ? j1 : j)) * n + (q & 1 ? i1 : i)) * 3; o[0] += s * g[0]; o[1] += s * g[1]; o[2] += s * g[2]; }
 }
 /** A way on a chart as a way on the skin (four numbers). */
-static inline void push(float x, float y, float z, const float *d, float pole, float *t) { const float q = x * x + y * y + z * z, s = 2 / (1 + q), e = x * d[0] + y * d[1] + z * d[2], g = s * s * e; t[0] = s * d[0] - g * x; t[1] = s * d[1] - g * y; t[2] = s * d[2] - g * z; t[3] = -pole * g; }
+static inline void skinway(float x, float y, float z, const float *d, float pole, float *t) { const float q = x * x + y * y + z * z, s = 2 / (1 + q), e = x * d[0] + y * d[1] + z * d[2], g = s * s * e; t[0] = s * d[0] - g * x; t[1] = s * d[1] - g * y; t[2] = s * d[2] - g * z; t[3] = -pole * g; }
 /* Sine and cosine of a small angle (under 1.6), by their sums. */
 static inline float sine(float a) { const float q = a * a; return a * (1 - q / 6 * (1 - q / 20 * (1 - q / 42 * (1 - q / 72)))); }
 static inline float cosine(float a) { const float q = a * a; return 1 - q / 2 * (1 - q / 12 * (1 - q / 30 * (1 - q / 56 * (1 - q / 90)))); }
@@ -74,9 +74,9 @@ OUT float bake(const i16 *off, const i16 *other, const float *mend, const float 
   const float in = 1 - band * 0.5f, out = 1 + band * 0.5f, in2 = in * in, out2 = out * out, last = (out + 3 * cell) * (out + 3 * cell);
   for (int z = 0; z < n; z++) for (int y = 0; y < n; y++) for (int x = 0; x < n; x++, i++) {
     const float a = (x - n / 2) * cell, b = (y - n / 2) * cell, c = (z - n / 2) * cell, q = a * a + b * b + c * c; lit[i] = 0; if (q > last) { to[i * 3] = off[i * 3]; to[i * 3 + 1] = off[i * 3 + 1]; to[i * 3 + 2] = off[i * 3 + 2]; continue; }
-    float d[3], t[4]; soft(mend, nm, x * small, y * small, z * small, d); d[0] += off[i * 3] * by; d[1] += off[i * 3 + 1] * by; d[2] += off[i * 3 + 2] * by; push(a, b, c, d, pole, t);
+    float d[3], t[4]; soft(mend, nm, x * small, y * small, z * small, d); d[0] += off[i * 3] * by; d[1] += off[i * 3 + 1] * by; d[2] += off[i * 3 + 2] * by; skinway(a, b, c, d, pole, t);
     float own = 1;
-    if (q > in2) { const float r = __builtin_sqrtf(q); own = 1 - ease((r - in) / (out - in)); const float A = a / q, Bb = b / q, Cc = c / q, u = A / cell + n / 2, v = Bb / cell + n / 2, w = Cc / cell + n / 2; float e[3], g[3], s[4]; ways(other, n, u, v, w, e); soft(mend2, nm, u * small, v * small, w * small, g); e[0] = e[0] * by + g[0]; e[1] = e[1] * by + g[1]; e[2] = e[2] * by + g[2]; push(A, Bb, Cc, e, -pole, s);
+    if (q > in2) { const float r = __builtin_sqrtf(q); own = 1 - ease((r - in) / (out - in)); const float A = a / q, Bb = b / q, Cc = c / q, u = A / cell + n / 2, v = Bb / cell + n / 2, w = Cc / cell + n / 2; float e[3], g[3], s[4]; ways(other, n, u, v, w, e); soft(mend2, nm, u * small, v * small, w * small, g); e[0] = e[0] * by + g[0]; e[1] = e[1] * by + g[1]; e[2] = e[2] * by + g[2]; skinway(A, Bb, Cc, e, -pole, s);
       /* (The other chart says 1 - its own share there: at r it is asked at 1 / r. Both are brought to the same sum.) */
       const float r2 = 1 / r, its = 1 - ease((r2 - in) / (out - in)), sum = own + its; own = sum > 0 ? own / sum : 0.5f; for (int k = 0; k < 4; k++) t[k] = own * t[k] + (1 - own) * s[k]; }
     const float s = 2 / (1 + q), p[4] = {a * s, b * s, c * s, pole * (1 - q) / (1 + q)}, l = __builtin_sqrtf(t[0] * t[0] + t[1] * t[1] + t[2] * t[2] + t[3] * t[3]), si = l > 1e-9f ? sine(l) / l : 1, co = cosine(l); float e[4]; for (int k = 0; k < 4; k++) e[k] = p[k] * co + t[k] * si;
@@ -99,4 +99,29 @@ OUT void nest(i16 *a, u8 *la, float wideA, i16 *g, u8 *lg, float wideG, int n, f
       else for (int k = 0; k < 3; k++) t[i * 3 + k] = (i16)__builtin_floorf(e[k] * (co / c) + 0.5f);
       if (l[i]) l[i] = (mix((u32)i * 0x9e3779b1u + (pass ? 5u : 23u)) >> 8) < own * 16777216.0f ? 255 : 0;
     } }
+}
+
+static inline float expo(float x) { /* e to the x, for x under 0 */ if (x < -40) return 0; const float k = __builtin_floorf(x * 1.44269504f + 0.5f), r = x - k * 0.69314718f; union { u32 i; float f; } a = {(u32)(127 + (int)k) << 23}; return a.f * (1 + r * (1 + r * (0.5f + r * (0.16666667f + r * (0.041666667f + r * 0.0083333333f))))); }
+/** The angle whose cosine is c, for c from 0.2 to 1. */
+static inline float angle(float c) { const float s = __builtin_sqrtf(1 - c < 0 ? 0 : (1 - c) / (1 + c)), q = s * s; /* 2 atan s, s to 0.82 */ float t = s, o = 0; if (s > 0.41421356f) { t = (s - 1) / (s + 1); o = 0.78539816f; } const float t2 = t * t; (void)q; return 2 * (o + t * (1 - t2 * (0.33333333f - t2 * (0.2f - t2 * (0.14285714f - t2 * (0.11111111f - t2 * (0.09090909f - t2 * 0.07692308f))))))); }
+/** What is gathered: the potential less its level, over the scale squared, dying away from `calm` to the chart's side; and what makes up the nearest true slope (`mend`: `nm` squares each way), in place. */
+OUT void push(float *phi, const float *more, int nm, int n, float wide, float calm, float level, float by) {
+  const float cell = 2 * wide / n, small = (float)nm / n; const int m = nm - 1; int i = 0;
+  for (int z = 0; z < n; z++) for (int y = 0; y < n; y++) { const float c = (z - n / 2) * cell, b = (y - n / 2) * cell, bc = b * b + c * c, w = z * small, v = y * small; const int k0 = (int)w, j0 = (int)v; const float fw = w - k0, fv = v - j0; const float *A = more + (k0 * nm + j0) * nm, *B = more + (k0 * nm + ((j0 + 1) & m)) * nm, *C2 = more + (((k0 + 1) & m) * nm + j0) * nm, *D = more + (((k0 + 1) & m) * nm + ((j0 + 1) & m)) * nm;
+    for (int x = 0; x < n; x++, i++) { const float a = (x - n / 2) * cell, q = a * a + bc; const float u = x * small; const int i0 = (int)u, i1 = (i0 + 1) & m; const float fu = u - i0;
+      const float k = (1 - fw) * ((1 - fv) * (A[i0] + fu * (A[i1] - A[i0])) + fv * (B[i0] + fu * (B[i1] - B[i0]))) + fw * ((1 - fv) * (C2[i0] + fu * (C2[i1] - C2[i0])) + fv * (D[i0] + fu * (D[i1] - D[i0])));
+      if (q >= wide * wide) { phi[i] = k; continue; } float part = 1; if (q > calm * calm) part = 1 - ease((__builtin_sqrtf(q) - calm) / (wide - calm)); phi[i] = (phi[i] - level) * by * (1 + q) * (1 + q) * 0.25f * part + k; } }
+}
+/** The centre's own mass on a chart's potential (squares²), growing: about `at` (four numbers). */
+OUT void mass(float *T, int n, float wide, float pole, const float *at, float radius, float much, float fades, float soft2) {
+  const float cell = 2 * wide / n; int i = 0; for (int z = 0; z < n; z++) for (int y = 0; y < n; y++) { const float c = (z - n / 2) * cell, b = (y - n / 2) * cell, bc = b * b + c * c; for (int x = 0; x < n; x++, i++) { const float a = (x - n / 2) * cell, q = a * a + bc, s = 2 / (1 + q), along = (a * at[0] + b * at[1] + c * at[2]) * s + pole * (1 - q) / (1 + q) * at[3]; if (along < 0.2f) continue; const float d = radius * angle(along > 1 ? 1 : along); T[i] += much * expo(-d * d * fades) / (__builtin_sqrtf(d * d + soft2) * radius * radius * s * s * cell * cell); } }
+}
+/** The map's own block over the free waves on a chart, in place. `at`, `way`: its middle on the skin and its long side's way there (four numbers; the other two are the chart's own second and third). `half`: half its sides; it goes over within `seam`. */
+OUT void block(float *list, int n, float wide, float pole, const float *a0, int nx, int ny, int nz, float level, const float *at, const float *way, float by, const float *half, float seam, float far) {
+  const float cell = 2 * wide / n; int i = 0; const float ux = nx / (2 * half[0]), uy = ny / (2 * half[1]), uz = nz / (2 * half[2]);
+  for (int z = 0; z < n; z++) for (int y = 0; y < n; y++) { const float c = (z - n / 2) * cell, b = (y - n / 2) * cell, bc = b * b + c * c; for (int x = 0; x < n; x++, i++) {
+    const float a = (x - n / 2) * cell, q = a * a + bc, s = 2 / (1 + q), last = pole * (1 - q) / (1 + q), near = a * s * at[0] + last * at[3]; if (near < far) continue; const float t = by / (1 + near), X = (a * s * way[0] + last * way[3]) * t, Y = b * s * t, Z = c * s * t;
+    float off = (X < 0 ? -X : X) - half[0]; const float oy = (Y < 0 ? -Y : Y) - half[1], oz = (Z < 0 ? -Z : Z) - half[2]; off = off > oy ? off : oy; off = off > oz ? off : oz; const float w = 1 - ease(off / seam); if (w <= 0) continue;
+    const float u = (X + half[0]) * ux, v = (Y + half[1]) * uy, r = (Z + half[2]) * uz, fu0 = __builtin_floorf(u), fv0 = __builtin_floorf(v), fw0 = __builtin_floorf(r), fu = u - fu0, fv = v - fv0, fw = r - fw0; const int i0 = (int)fu0 & (nx - 1), i1 = (i0 + 1) & (nx - 1), j0 = ((int)fv0 & (ny - 1)) * nx, j1 = (((int)fv0 + 1) & (ny - 1)) * nx, k0 = ((int)fw0 & (nz - 1)) * ny * nx, k1 = (((int)fw0 + 1) & (nz - 1)) * ny * nx;
+    const float g = (1 - fw) * ((1 - fv) * ((1 - fu) * a0[k0 + j0 + i0] + fu * a0[k0 + j0 + i1]) + fv * ((1 - fu) * a0[k0 + j1 + i0] + fu * a0[k0 + j1 + i1])) + fw * ((1 - fv) * ((1 - fu) * a0[k1 + j0 + i0] + fu * a0[k1 + j0 + i1]) + fv * ((1 - fu) * a0[k1 + j1 + i0] + fu * a0[k1 + j1 + i1])); list[i] += w * (g + level - list[i]); } }
 }

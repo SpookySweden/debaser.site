@@ -21,6 +21,9 @@ type Sums = {
   chart: (out: number, f: number, n: number, wide: number, pole: number, rot: number, per: number, last: number, m: number) => void;
   bake: (off: number, other: number, mend: number, mend2: number, nm: number, n: number, wide: number, pole: number, fine: number, band: number, to: number, lit: number) => number;
   nest: (a: number, la: number, wideA: number, g: number, lg: number, wideG: number, n: number, fine: number, at: number, band: number) => void;
+  push: (phi: number, more: number, nm: number, n: number, wide: number, calm: number, level: number, by: number) => void;
+  mass: (T: number, n: number, wide: number, pole: number, at: number, radius: number, much: number, fades: number, soft2: number) => void;
+  block: (list: number, n: number, wide: number, pole: number, a: number, nx: number, ny: number, nz: number, level: number, at: number, way: number, by: number, half: number, seam: number, far: number) => void;
   __heap_base: WebAssembly.Global;
 };
 export type RoundKernel = Sums & { memory: WebAssembly.Memory; from: number };
