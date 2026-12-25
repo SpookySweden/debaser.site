@@ -5,6 +5,7 @@
  * come out is worked out once for a parent's sample and goes evenly to the next, so no square of the parent shows. Then the parts are counted out one by one, and the sixteen children add up to their parent to the last of them.
  * A WALL IS NOT DEALT either: ground steeper than soil can lie on is bare because of its own height. It comes off the parent's share before the rest is dealt; where the parent had said too little (a gorge its own slope couldn't show) the wall
  * stays, the other kinds make room for it, and it is counted (`Told.walls`).
+ * Wood hangs on such ground by the same law, where the land lives: it is too steep to be grazed or to burn, and the far land, which sees no slope there, would have it all grass.
  * WATER IS NOT DEALT. Shores and lakes are where the height says; they take their places first, and the land's kinds share what is left as the parent said.
  *
  * Plain sums, no page, no state. A sample (x, y) lies ON the parent's (x / 4, y / 4): so a parent's sample X has the children 4X - 2 to 4X + 1, and that is a BLOCK. Nothing on the site reads this yet.
@@ -85,16 +86,16 @@ export function wholeOf(parts: ArrayLike<number>, sum: number, out: Int32Array):
 
 /**
  * DEALT OUT. `parent`: its shares (SIDE by SIDE by MANY); (px, py): the parent's sample on which this square's sample 0 lies. `leads`: WIDE by WIDE by LAND_KINDS, the first sample being -REACH: how far each kind leads there by the child's own causes, as a
- * logarithm (nought: no better and no worse than elsewhere). `water`: WIDE by WIDE, 0 land, or the kind of water (FRESH, SEA) that fills the sample. `walls`: twice WIDE by WIDE, how many parts of a sample are rock and how many bare soil by its own height (nought: not a wall). Out come SIDE by SIDE by MANY parts, the same whichever of two neighbours asks.
+ * logarithm (nought: no better and no worse than elsewhere). `water`: WIDE by WIDE, 0 land, or the kind of water (FRESH, SEA) that fills the sample. `walls`: four times WIDE by WIDE, how many parts of a sample are rock, bare soil, broadleaf and needle wood by its own height (nought: not a wall). Out come SIDE by SIDE by MANY parts, the same whichever of two neighbours asks.
  */
 export function deal(parent: Uint8Array, px: number, py: number, leads: Float32Array, water: Uint8Array, told: Told = toldNothing(), outright: Uint8Array = OUTRIGHT, walls: Uint8Array | null = null): Uint8Array {
   // (Most kinds are nowhere near: only those the parent has round here are reckoned with. `act`: which they are; rock, stones, soil and meadow by their place among them, -1 where they aren't.)
-  const here = new Uint8Array(LAND_KINDS); here[K.MEADOW] = 1; if (walls !== null) { here[K.ROCK] = 1; here[K.SOIL] = 1; }
+  const here = new Uint8Array(LAND_KINDS); here[K.MEADOW] = 1; if (walls !== null) { here[K.ROCK] = 1; here[K.SOIL] = 1; here[K.BROAD] = 1; here[K.NEEDLE] = 1; }
   for (let y = Math.max(0, py); y < Math.min(SIDE, py + 41); y += 1) for (let x = Math.max(0, px); x < Math.min(SIDE, px + 41); x += 1) for (let q = 0, o = (y * SIDE + x) * MANY; q < LAND_KINDS; q += 1) if (parent[o + q] > 0) here[q] = 1;
   const act: number[] = []; for (let q = 0; q < LAND_KINDS; q += 1) if (here[q] === 1) act.push(q);
-  const iRock = act.indexOf(K.ROCK), iScree = act.indexOf(K.SCREE), iSoil = act.indexOf(K.SOIL), iMeadow = act.indexOf(K.MEADOW), own = act.map((q) => outright[q]);
+  const iRock = act.indexOf(K.ROCK), iScree = act.indexOf(K.SCREE), iSoil = act.indexOf(K.SOIL), iMeadow = act.indexOf(K.MEADOW), iBroad = act.indexOf(K.BROAD), iNeedle = act.indexOf(K.NEEDLE), own = act.map((q) => outright[q]);
   const L = act.length, out = new Uint8Array(SIDE * SIDE * MANY), weight = new Float64Array(WIDE * WIDE * L), nought = new Float64Array(BLOCKS * BLOCKS * L), sum = new Float64Array(L);
-  const W2 = WIDE * WIDE, isWall = (w: number): boolean => walls !== null && walls[w] + walls[W2 + w] > 0, roomOf = (w: number): number => (walls === null ? WHOLE : WHOLE - walls[w] - walls[W2 + w]);
+  const W2 = WIDE * WIDE, isWall = (w: number): boolean => walls !== null && walls[w] + walls[W2 + w] > 0, hung = (w: number): number => (walls === null ? 0 : walls[2 * W2 + w] + walls[3 * W2 + w]), roomOf = (w: number): number => (walls === null ? WHOLE : WHOLE - walls[w] - walls[W2 + w] - hung(w));
   const above = (bx: number, by: number): number => ((py + by + EDGE) * SIDE + px + bx + EDGE) * MANY;
   // What the parent says, gone over evenly, times how the child's causes lean. (`alone`: the one kind there is at a sample, and 1: nothing to weigh there.)
   const alone = new Uint8Array(W2);
@@ -108,6 +109,7 @@ export function deal(parent: Uint8Array, px: number, py: number, leads: Float32A
       weight[k + q] = said > 0 ? (own[q] === 1 ? WHOLE : said) * Math.exp(leads[k0 + e]) : 0;
     }
     if (isWall(y * WIDE + x)) { weight[k + iRock] = 0; if (iScree >= 0) weight[k + iScree] = 0; weight[k + iSoil] = 0; }
+    if (hung(y * WIDE + x) > 0) { weight[k + iBroad] = 0; weight[k + iNeedle] = 0; }
     let many = 0, last = 0; for (let q = 0; q < L; q += 1) if (weight[k + q] > 0) { many += 1; last = q; }
     if (many === 1) alone[y * WIDE + x] = last + 1;
   }
@@ -130,13 +132,13 @@ export function deal(parent: Uint8Array, px: number, py: number, leads: Float32A
   for (let round = 0; round < 2; round += 1) {
     const next = Float64Array.from(nought);
     for (let by = round; by < BLOCKS - round; by += 1) for (let bx = round; bx < BLOCKS - round; bx += 1) {
-      sum.fill(0); let places = 0, land = 0, rock = 0, soil = 0;
-      for (let j = 0; j < 4; j += 1) for (let i = 0; i < 4; i += 1) if (partsAt(bx * 4 + i, by * 4 + j, round > 0)) { places += 1; if (walls !== null) { const w = (by * 4 + j) * WIDE + bx * 4 + i; rock += walls[w]; soil += walls[W2 + w]; } for (let q = 0; q < L; q += 1) sum[q] += one[q]; }
+      sum.fill(0); let places = 0, land = 0, rock = 0, soil = 0, broad = 0, needle = 0;
+      for (let j = 0; j < 4; j += 1) for (let i = 0; i < 4; i += 1) if (partsAt(bx * 4 + i, by * 4 + j, round > 0)) { places += 1; if (walls !== null) { const w = (by * 4 + j) * WIDE + bx * 4 + i; rock += walls[w]; soil += walls[W2 + w]; broad += walls[2 * W2 + w]; needle += walls[3 * W2 + w]; } for (let q = 0; q < L; q += 1) sum[q] += one[q]; }
       const p = above(bx + FIRST, by + FIRST), n = (by * BLOCKS + bx) * L;
       for (let q = 0; q < L; q += 1) land += parent[p + act[q]];
       if (places === 0 || land === 0) continue;
       for (let q = 0; q < L; q += 1) {
-        const to = Math.max(0, (parent[p + act[q]] / land) * WHOLE * places - (q === iRock ? rock : q === iSoil ? soil : 0));
+        const to = Math.max(0, (parent[p + act[q]] / land) * WHOLE * places - (q === iRock ? rock : q === iSoil ? soil : q === iBroad ? broad : q === iNeedle ? needle : 0));
         const most = own[q] === 1 ? BOUND : 12; next[n + q] = Math.min(most, Math.max(-most, nought[n + q] + Math.log((to + 0.001 * WHOLE) / (sum[q] + 0.001 * WHOLE))));
       }
     }
@@ -145,7 +147,7 @@ export function deal(parent: Uint8Array, px: number, py: number, leads: Float32A
   // COUNTED OUT, block by block: what the even nought left over is put right among the sixteen themselves.
   const want = new Float64Array(16 * L), full = new Int32Array(16), dry = new Uint8Array(16), total = new Int32Array(L), units = new Uint8Array(16 * L), share = new Float64Array(L);
   for (let by = 2; by < BLOCKS - 2; by += 1) for (let bx = 2; bx < BLOCKS - 2; bx += 1) {
-    let places = 0, land = 0, hit = false, rock = 0, soil = 0, room = 0;
+    let places = 0, land = 0, hit = false, rock = 0, soil = 0, broad = 0, needle = 0, room = 0;
     const p = above(bx + FIRST, by + FIRST), n = (by * BLOCKS + bx) * L;
     for (let q = 0; q < L; q += 1) land += parent[p + act[q]];
     want.fill(0);
@@ -153,7 +155,7 @@ export function deal(parent: Uint8Array, px: number, py: number, leads: Float32A
       const x = bx * 4 + (c & 3), y = by * 4 + (c >> 2);
       dry[c] = water[y * WIDE + x] !== 0 ? 0 : 1; full[c] = dry[c] === 0 ? 0 : roomOf(y * WIDE + x);
       if (dry[c] === 0) continue;
-      places += 1; room += full[c]; if (walls !== null) { rock += walls[y * WIDE + x]; soil += walls[W2 + y * WIDE + x]; }
+      places += 1; room += full[c]; if (walls !== null) { rock += walls[y * WIDE + x]; soil += walls[W2 + y * WIDE + x]; broad += walls[2 * W2 + y * WIDE + x]; needle += walls[3 * W2 + y * WIDE + x]; }
       if (partsAt(x, y, true)) want.set(one, c * L);
     }
     const inside = bx >= 3 && by >= 3 && bx < BLOCKS - 4 && by < BLOCKS - 4;
@@ -161,10 +163,13 @@ export function deal(parent: Uint8Array, px: number, py: number, leads: Float32A
     for (let q = 0; q < L; q += 1) { if (land > 0) share[q] = parent[p + act[q]]; else { share[q] = 0; for (let c = 0; c < 16; c += 1) share[q] += want[c * L + q]; } if (own[q] === 1 && nought[n + q] >= BOUND && parent[p + act[q]] > 0) hit = true; }
     if (places > 0 && land === 0 && !share.some((v) => v > 0)) share[iMeadow] = 1;
     // (Off the parent's share first: what its walls hold by themselves.)
-    if (rock + soil > 0 && places > 0) {
-      let all = 0; for (let q = 0; q < L; q += 1) all += share[q];
+    if (rock + soil + broad + needle > 0 && places > 0) {
+      let all = 0, more = 0; for (let q = 0; q < L; q += 1) all += share[q];
       for (let q = 0; q < L; q += 1) share[q] *= (WHOLE * places) / all;
-      const more = Math.max(0, rock - share[iRock]) + Math.max(0, soil - share[iSoil]); share[iRock] = Math.max(0, share[iRock] - rock); share[iSoil] = Math.max(0, share[iSoil] - soil);
+      // (Of the two woods either makes up for the other: the parent's needle wood may hang as broadleaf lower down.)
+      const wood = share[iBroad] + share[iNeedle], hangs = broad + needle, stays = wood > 0 ? Math.max(0, wood - hangs) / wood : 0;
+      more = Math.max(0, rock - share[iRock]) + Math.max(0, soil - share[iSoil]) + Math.max(0, hangs - wood);
+      share[iRock] = Math.max(0, share[iRock] - rock); share[iSoil] = Math.max(0, share[iSoil] - soil); share[iBroad] *= stays; share[iNeedle] *= stays;
       if (inside && more > 0) { told.walls += 1; told.more += more; } if (!share.some((v) => v > 0)) share[iMeadow] = 1;
     }
     if (inside) { told.blocks += 1; if (hit) told.bound += 1; if (places !== land) told.water += 1; }
@@ -184,9 +189,17 @@ export function deal(parent: Uint8Array, px: number, py: number, leads: Float32A
       const o = (y * SIDE + x) * MANY;
       const w = (by * 4 + (c >> 2)) * WIDE + bx * 4 + (c & 3);
       if (dry[c] === 0) out[o + water[w]] = WHOLE;
-      else { for (let q = 0; q < L; q += 1) out[o + act[q]] = units[c * L + q]; if (walls !== null) { out[o + K.ROCK] += walls[w]; out[o + K.SOIL] += walls[W2 + w]; } }
+      else { for (let q = 0; q < L; q += 1) out[o + act[q]] = units[c * L + q]; if (walls !== null) { out[o + K.ROCK] += walls[w]; out[o + K.SOIL] += walls[W2 + w]; out[o + K.BROAD] += walls[2 * W2 + w]; out[o + K.NEEDLE] += walls[3 * W2 + w]; } }
     }
   }
+  return out;
+}
+
+/** How much of the land round a sample lives, by the parent: grass, wood or marsh, 0 to 1; WIDE by WIDE. */
+export function living(parent: Uint8Array, px: number, py: number): Float32Array {
+  const own = new Float32Array(SIDE * SIDE), out = new Float32Array(WIDE * WIDE);
+  for (let k = 0; k < SIDE * SIDE; k += 1) own[k] = (parent[k * MANY + K.MEADOW] + parent[k * MANY + K.MARSH] + parent[k * MANY + K.BROAD] + parent[k * MANY + K.NEEDLE] + parent[k * MANY + K.ROCK] + parent[k * MANY + K.SOIL]) / WHOLE;
+  for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) { const u = Math.min(SIDE - 1.001, Math.max(0, (x - REACH) / 4 + px + EDGE)), v = Math.min(SIDE - 1.001, Math.max(0, (y - REACH) / 4 + py + EDGE)), a = Math.floor(u), b = Math.floor(v), s = u - a, t = v - b, k = b * SIDE + a; out[y * WIDE + x] = Math.round(((own[k] * (1 - s) + own[k + 1] * s) * (1 - t) + (own[k + SIDE] * (1 - s) + own[k + SIDE + 1] * s) * t) * 256) / 256; }
   return out;
 }
 
