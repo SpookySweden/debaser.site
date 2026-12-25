@@ -24,7 +24,7 @@ const VIEWS = {
 for (const n of [1, 2, 3]) for (const [v, up] of [['high', 160], ['low', 17]]) VIEWS[v + n] = (C, q) => F.eyeAt(C, { ...q, yaw: q.yaw + n * 90 * D }, up); // (The same two, turned: for SAME only.)
 const FOUR = ['high', 'low', 'bank', 'river'], ROUND = Object.keys(VIEWS).filter((v) => !['bank', 'river'].includes(v));
 const MASK = [ ['round.ts', 'Math.min(this.knobs.looks, gl.getParameter(gl.MAX_SAMPLES) as number)', '0'],
-  ['round/words.ts', 'layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oD;', 'layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oD; int WHICH = 0; float STEEP = 0.0, WETS = 0.0;'],
+  ['round/words.ts', 'layout(location = 0) out highp uvec4 oU;', 'layout(location = 0) out highp uvec4 oU; int WHICH = 0; float STEEP = 0.0, WETS = 0.0;'],
   ['round/words.ts', 'calmInk(calmPatch(s))', 'calmInk(WHICH = calmPatch(s))'],
   ['round/words.ts', 'calmInk(k_.on != 7', 'calmInk(WHICH = k_.on != 7'],
   ['round/words.ts', '  bool water = kind >= 13 && kind <= 16;', '  STEEP = length(g); WETS = ${close ? "texelFetch(uLay1, s + 4, 0).y" : "wet"}; bool water = kind >= 13 && kind <= 16;'],
