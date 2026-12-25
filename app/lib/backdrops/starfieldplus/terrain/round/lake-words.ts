@@ -9,16 +9,18 @@ import { CELLS, MAPS } from './lake';
 import { RISE } from './raise';
 import { CORE, RADIUS } from './squares';
 
+/** Corners of the stream over a sill, at the most. */
+export const POINTS = 64;
 /** Lakes awake at once. */
 export const AWAKE = 8;
 const ROCKS = `${RISE}uniform vec4 uRock[${MOST}]; uniform int uSeed[${MOST}]; float rocksAt(vec2 p, int had, float one) { float z = 0.0; for (int k = had; k < uStrokes; k += 1) if (uRock[k].w > 0.0) z += rockAt(p - uRock[k].xy, uRock[k].zw, uSeed[k], one); return z; }
 `;
-/** The maps. x: from which level on a place is under water; y: which lake; z: how far down the river below the rock it lies (metres; under nought: it doesn't); w: how much of the water there the rock holds back, and 8 times which lake. */
-const MAP = `uniform highp sampler2DArray uLakes; uniform vec3 uLakeAt[${MAPS.length}]; uniform float uLevel[${AWAKE}]; uniform vec2 uFlow[${AWAKE}];
+/** The maps. x: from which level on a place is under water; y: which lake; z: how far down the river below the rock it lies (metres; -1: it doesn't; from -2 on, down: by which stretch of the stream over the sill); w: how much of the water there the rock holds back, and 8 times which lake. */
+const MAP = `uniform highp sampler2DArray uLakes; uniform vec3 uLakeAt[${MAPS.length}]; uniform float uLevel[${AWAKE}]; uniform vec4 uFlow[${AWAKE}];
 vec4 lakeOf(vec2 p) { for (int m = 0; m < ${MAPS.length}; m += 1) { vec2 s = (p - uLakeAt[m].xy) / uLakeAt[m].z; if (min(s.x, s.y) >= 0.0 && max(s.x, s.y) < ${CELLS}.0) return texelFetch(uLakes, ivec3(ivec2(s), m), 0); } return vec4(1e9, 0, -1, 0); }
 float standsAt(vec4 m) { float l = uLevel[int(m.y)]; return m.x < l ? l : -1e9; }
-/* How much of its water runs there. uFlow: seconds since the way was shut, and since the lake ran over (under nought: not yet); both go down the river at a metre a second. */
-float runsAt(vec4 m) { if (m.z < 0.0) return 1.0; int k = int(m.w / 8.0); float held = m.w - 8.0 * float(k); vec2 t = uFlow[k] - m.z; return 1.0 - held * (1.0 - max(1.0 - smoothstep(0.0, 900.0, t.x), smoothstep(0.0, 600.0, t.y))); }
+/* How much of its water runs there. uFlow: seconds since the way was shut, and since the lake ran over (under nought: not yet); both go down the river at a metre a second. Then where on the river the stream from the sill comes out, and how long that is: between the rock and there the bed stays dry. */
+float runsAt(vec4 m) { if (m.z < 0.0) return 1.0; int k = int(m.w / 8.0); float held = m.w - 8.0 * float(k); vec4 f = uFlow[k]; vec2 t = vec2(f.x - m.z, m.z < f.z || f.y < 0.0 ? -1.0 : f.y - f.w - (m.z - f.z)); return 1.0 - held * (1.0 - max(1.0 - smoothstep(0.0, 900.0, t.x), smoothstep(0.0, 600.0, t.y))); }
 `;
 const ONE = `${((2 * RADIUS) / CORE).toFixed(3)} * exp2(-2.0 * float(LEVEL))`;
 function put(text: string, places: readonly (readonly [string, string])[]): string { let out = text; for (const [from, to] of places) { if (out.split(from).length !== 2) throw new Error(`lake-words: not there once: ${from}`); out = out.replace(from, () => to); } return out; }
@@ -30,20 +32,24 @@ export const lakedV = (text: string): string => put(text, [
 ]);
 /** ...and each look: is it under a lake's level, and how far from its shore; and how much of the river's water runs there. */
 export const lakedF = (text: string): string => put(text, [
-  ['void main() {\n  vSquare', `${ROCKS}${MAP}uniform vec3 uGravel, uStone, uPale;
+  ['void main() {\n  vSquare', `${ROCKS}${MAP}uniform vec3 uGravel, uStone, uPale; uniform highp sampler2D uBrooks; uniform float uBrook[${AWAKE}];
+/* THE STREAM OVER THE SILL: how much of a look it is, and (y) how steeply it falls there. uBrooks: its corners a row, from the first map's own corner: x, y, how steep, metres along; uBrook: half as wide as it is on level ground. */
+vec2 brookIn(vec4 m, vec2 p, float cell) { if (m.z > -1.5) return vec2(0); int id = int(m.w / 8.0), k = int(-m.z - 0.5); vec2 q = (p - uLakeAt[0].xy) / uLakeAt[0].z * ${MAPS[0].one.toFixed(1)}, o = vec2(0); float ran = uFlow[id].y; if (ran <= 0.0) return o;
+  for (int j = max(1, k - 1); j <= min(${POINTS - 1}, k + 1); j += 1) { vec4 a = texelFetch(uBrooks, ivec2(j - 1, id), 0), b = texelFetch(uBrooks, ivec2(j, id), 0); if (b.w <= 0.0) break; vec2 d = b.xy - a.xy; float t = clamp(dot(q - a.xy, d) / max(1e-4, dot(d, d)), 0.0, 1.0), fall = mix(a.z, b.z, t), half_ = uBrook[id] * (1.0 - 0.45 * smoothstep(0.1, 0.6, fall)); if (ran < mix(a.w, b.w, t)) continue; float c = clamp((max(half_, 0.55 * cell) - length(q - a.xy - d * t)) / cell + 0.5, 0.0, 1.0); if (c > o.x) o = vec2(c, fall); } return o; }
 /* How much of a look is water, and (y) how many cells it lies from the shore, on the land's side under nought; z: how deep. A square whose samples are as fine as the map tells it by its own height, so the shore is the land's own line; a coarser one counts the map's places in the look. */
 vec3 lakeIn(vec2 p, float one, float z, float slope, float px, vec2 dx, vec2 dy) {
-  if (one < 9.0) { vec4 m = lakeOf(p); if (m.x > 1e8) return vec3(0, -99, 0); float over = uLevel[int(m.y)] - z, l = over / (max(slope, 0.03) * one * px); if (m.x >= uLevel[int(m.y)] && over > 0.0) return vec3(0, -99, 0); return vec3(clamp(l + 0.5, 0.0, 1.0), l, over); }
+  if (one < 9.0) { vec4 m = lakeOf(p); if (m.x > 1e8) return vec3(0, -99, 0); float over = uLevel[int(m.y)] - z, l = over / (max(slope, 0.03) * one * px); if (m.x >= uLevel[int(m.y)]) { /* (The shore may run through a place that is dry in its middle; but one with no water beside it is a hollow the lake hasn't reached.) */ float l0 = uLevel[int(m.y)], e = uLakeAt[0].z; if (min(min(lakeOf(p + vec2(e, 0)).x, lakeOf(p - vec2(e, 0)).x), min(lakeOf(p + vec2(0, e)).x, lakeOf(p - vec2(0, e)).x)) >= l0) return vec3(0, -99, 0); } return vec3(clamp(l + 0.5, 0.0, 1.0), l, over); }
   float n = 0.0, deep = 0.0; for (int j = 0; j < 4; j += 1) for (int i = 0; i < 4; i += 1) { vec4 m = lakeOf(p + dx * ((float(i) - 1.5) * 0.25) + dy * ((float(j) - 1.5) * 0.25)); float l = uLevel[int(m.y)] - m.x; if (m.x < 1e8 && l > 0.0) { n += 1.0; deep += l; } }
-  return vec3(n / 16.0, n >= 15.5 ? 9.0 : n > 0.0 ? 0.5 : -99.0, n > 0.0 ? deep / n : 0.0); }
+  return vec3(n / 16.0, n >= 15.5 ? 9.0 : n > 0.0 ? 0.0 : -99.0, n > 0.0 ? deep / n : 0.0); }
 void main() {\n  vSquare`],
   ['vec2 wets = mix(was_, own_, vHow.x);', `vec2 wets = mix(was_, own_, vHow.x), here_ = vec2(dot(vR, uEast), dot(vR, uNorth)), hx_ = dFdx(here_), hy_ = dFdy(here_); vec4 lake_ = lakeOf(here_); float ran_ = wets.x, runs_ = runsAt(lake_); wets.x *= smoothstep(0.02, 0.35, runs_); ran_ -= wets.x;`],
   ['  if (uStrokes > 0) { vec3 k = dugLook(', `  { /* (Where the river has gone its gravel lies bare.) */ if (vSquare.z < 8) a.rgb = mix(a.rgb, uGravel, clamp(ran_, 0.0, 1.0) * (1.0 - wetNow));
     float one = ${ONE.replace('LEVEL', 'vSquare.z')}, over = one * 4.0; vec2 s_ = vUV.xy * float(${CORE + 4}) - 1.5; int had = vHow.x > 0.5 ? vAge.x : vAge.y;
     if (uStrokes > had) { float e = max(one * px, 0.05), rock = rocksAt(here_, had, one); if (rock > 0.0) { vec2 gr = vec2(rocksAt(here_ + vec2(e, 0), had, one), rocksAt(here_ + vec2(0, e), had, one)) - rock; gr /= e; g -= vec2(0); g += vec2(dot(gr, vTurn.xy), dot(gr, vTurn.zw)) * uTall; a.rgb = mix(a.rgb, uStone, smoothstep(0.25, 0.45, rock)); wetNow *= 1.0 - smoothstep(0.25, 0.45, rock); } }
+    vec2 brook = brookIn(lake_, here_, one * px); if (brook.x > 0.0) { /* (White where it falls, in streaks down its way.) */ float white = smoothstep(0.10, 0.45, brook.y) * (one * px < 1.5 ? smoothstep(-0.25, 0.05, rkN(here_ * 1.3, 77)) : 0.8); a = mix(a, vec4(mix(uWater, vec3(0.86, 0.91, 0.94), white), max(a.a, 0.7)), brook.x); g *= 1.0 - brook.x; wetNow = max(wetNow, brook.x * (1.0 - white)); }
     if (lake_.x < 1e8 || one > 9.0) { float fresh = uStrokes > had ? rocksAt(here_, had, one) : 0.0, slope = length(g) / uTall; vec3 own = lakeIn(here_, one, dugHigh(s_, int(vUV.z + 0.5)) + fresh, slope, px, hx_, hy_), l = own; if (vHow.x < 0.999) { vec3 was = lakeIn(here_, over, dugHigh(vOver + s_ * 0.25, int(vWas.z + 0.5)) + fresh, slope, px * 0.25, hx_, hy_); l = mix(was, own, vHow.x); }
-      /* (A pale rim: what the waves wash clean, half a metre high, and never thinner than a cell.) */ float rim = l.y > -90.0 && l.y < 0.5 ? max(1.0 - smoothstep(1.0, 1.7, -l.y), 1.0 - smoothstep(0.2, 0.35, -l.z)) * (1.0 - smoothstep(0.5, 0.9, slope)) : 0.0; a.rgb = mix(a.rgb, uPale, rim * 0.85);
-      if (l.x > 0.0) { float deep = max(0.0, l.z), blue = 1.0 - exp(-deep * 0.8); vec3 ink = mix(mix(a.rgb, uShallow, 0.35), uWater, blue); a = mix(a, vec4(ink, max(a.a, 0.75)), l.x); g *= 1.0 - l.x; wetNow = max(wetNow, l.x * (0.3 + 0.7 * blue)); } } }
+      /* (A pale rim: what the waves wash clean, half a metre high, and never thinner than a cell.) */ float rim = l.y > -90.0 && l.y < 0.5 ? max(1.0 - smoothstep(1.0, 1.7, -l.y), 1.0 - smoothstep(0.2, 0.35, -l.z)) * (1.0 - smoothstep(0.5, 0.9, slope)) : 0.0; a.rgb = mix(a.rgb, uPale, rim * 0.85 * (1.0 - wetNow));
+      if (l.x > 0.0) { float deep = max(0.0, l.z), blue = 1.0 - exp(-deep * 0.8); vec3 ink = mix(mix(a.rgb, uShallow, 0.35), uWater, blue); a = mix(a, vec4(ink, mix(max(a.a, 0.75), 1.0, blue)), l.x); g *= 1.0 - l.x; wetNow = max(wetNow, l.x * (0.3 + 0.7 * blue)); } } }
   if (uStrokes > 0) { vec3 k = dugLook(`],
 ]);
 /** THE RIVER'S OWN FACE (near-words.ts) where a rock holds it back: it sinks in its bed as less of it runs and is gone where none does, and under a lake there is only the lake. */

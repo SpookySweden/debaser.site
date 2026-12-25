@@ -8,7 +8,7 @@
  */
 import type { CallUp } from './call-up';
 import type { Fell } from './fell';
-import type { Lakes } from './lakes';
+import type { Lakes, Table } from './lakes';
 import type { Pool } from './pool';
 import { ownOf, parted, reachOf, rockAt, rocked, seedOf } from './raise';
 import { CORE, EDGE, FACES, FLOATS, RADIUS, SIDE, STEPS, cornersOf, dot, makeNode, nameOf, type Node, type Pick, type Square, type Three } from './squares';
@@ -83,13 +83,13 @@ export function numbersOf(S: Square): NonNullable<Square['ready']> {
   const A = new Float32Array(n * 4), B = new Float32Array(n * 4); for (let k = 0, o = 0; k < n; k += 1, o += 4) { A[o] = N.soil[k]; A[o + 1] = N.sand[k]; A[o + 2] = N.gravel[k]; A[o + 3] = cut[k]; B[o] = N.sun[k]; B[o + 1] = N.wet[k]; B[o + 2] = N.worn[k]; B[o + 3] = up[k]; } return { kind, lays: [A, B] };
 }
 /** THE HELPER, the thread that makes the squares, keeps strokes too: it is told every stroke in its order and which skins and nodes (g, face, i, j) are wanted, and gives each back finished, with how many strokes are in it. */
-export type Wish = { strokes: Stroke[]; skins: string[]; nodes: [number, number, number, number][] };
-export type Made = { n: number; name: string; skin?: { h: Float32Array; ready: NonNullable<Square['ready']> }; node?: { row: Float32Array; base: number; low: number; high: number; off: [number, number] } };
+export type Wish = { strokes: Stroke[]; skins: string[]; nodes: [number, number, number, number][]; /** How a table of the lakes is made, wanted with all strokes so far (`lakes.ts`, tableOf: handed over by who starts the thread, so that nobody else carries it). */ lakes?: true };
+export type Made = { n: number; name: string; skin?: { h: Float32Array; ready: NonNullable<Square['ready']> }; node?: { row: Float32Array; base: number; low: number; high: number; off: [number, number] }; lakes?: Table };
 /** `raw`: the land as nobody dug it, the same as the page's. What comes of it is made by the hand's own sums, so it is the same land to the last bit whoever makes it. `give`: a finished piece, and what of it may be handed over whole. */
-export function helperOf(raw: Get, at: Three, high: number): (w: Wish, give: (m: Made, over: ArrayBuffer[]) => void) => void {
+export function helperOf(raw: Get, at: Three, high: number, table: ((h: Hand, s: readonly Stroke[], raw: Get) => Table) | null = null): (w: Wish, give: (m: Made, over: ArrayBuffer[]) => void) => void {
   const H = new Hand(at, high), of = (l: number, f: number, i: number, j: number): Square | null => H.square(l, f, i, j, raw);
   return (w, give) => {
-    for (const s of w.strokes) H.dig(s); const n = H.strokes.length;
+    for (const s of w.strokes) H.dig(s); const n = H.strokes.length; if (w.lakes === true && table !== null) { const T = table(H, H.strokes, raw); give({ n, name: 'lakes', lakes: T }, [...T.maps.map((m) => m.buffer as ArrayBuffer), T.brooks.buffer as ArrayBuffer]); }
     for (const name of w.skins) { const [l, f, i, j] = name.split('/').map(Number), S = of(l, f, i, j); if (S === null) continue; const h = Float32Array.from(S.h), ready = numbersOf(S); give({ n, name, skin: { h, ready } }, [h.buffer, ready.kind.buffer, ...(ready.lays ?? []).map((v) => v.buffer)] as ArrayBuffer[]); }
     for (const [g, f, i, j] of w.nodes) { const m = makeNode(g, f, i, j, g > 0 ? makeNode(g - 1, f, i >> 1, j >> 1, null) : null), p = m.parent, S = of(m.l, m.f, m.si, m.sj), A = p === null ? null : of(p.l, p.f, p.si, p.sj); if (S === null || (p !== null && A === null)) continue; const row = new Float32Array(FLOATS), base = cornersOf(m, S, A, row); give({ n, name: m.name, node: { row, base, low: m.low, high: m.high, off: m.off } }, [row.buffer as ArrayBuffer]); }
   };
@@ -134,7 +134,9 @@ export class Hand {
   private readonly arrived = new Map<string, Made>();
   private readonly asked = new Map<string, number>();
   private sent = 0; private picture = 0; private before = 0;
-  got(m: Made): void { const key = m.skin === undefined ? `n${m.name}` : m.name; this.asked.delete(key); const had = this.arrived.get(key); if (had === undefined || had.n < m.n) this.arrived.set(key, m); }
+  /** The table of the lakes is wanted, with every stroke there is. */
+  askLakes(): void { const n = this.strokes.length, strokes = this.strokes.slice(this.sent); this.sent = n; this.helper?.({ strokes, skins: [], nodes: [], lakes: true }); }
+  got(m: Made): void { if (m.lakes !== undefined) { this.lakes?.took(m.lakes); return; } const key = m.skin === undefined ? `n${m.name}` : m.name; this.asked.delete(key); const had = this.arrived.get(key); if (had === undefined || had.n < m.n) this.arrived.set(key, m); }
   /** How many strokes the skin has that is being made just now; -1: all there are. */
   private making = -1;
   /** `at`: the place (a unit way) whose east and north the strokes are told in, the same as the near things'; `high`: about how high its ground is. */

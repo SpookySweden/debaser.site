@@ -43,7 +43,7 @@ export const reachOf = (r: number, one: number): number => Math.max(r, one * 2);
 /** What lies on a square after rock has risen at sample `k` by `up` metres (`o`: its own copy, `ownOf`): rock, dry and bare, with none of METRE's soil on it. */
 export function rocked(o: Square, k: number, up: number): void {
   if (up < BARE) return; o.kind[k] = KIND_ROCK; o.wet[k] = 40; o.cover[k] = 0; const N = o.layers; if (N === undefined) return; const thin = Math.max(0, 1 - up / 1.2);
-  N.soil[k] = 0; N.sand[k] *= thin; N.gravel[k] *= thin; N.worn[k] = 0; N.wet[k] *= 0.3; if (o.up !== undefined) o.up[k] = 9; if (o.cut !== undefined) o.cut[k] = 0;
+  N.soil[k] = 0; N.sand[k] = 0; N.gravel[k] *= thin; N.worn[k] = 0; N.wet[k] *= 0.3; if (o.up !== undefined) o.up[k] = 9; if (o.cut !== undefined) o.cut[k] = 0;
 }
 /** A square of one's own to raise rock in: nothing of what it came out of is changed. */
 export function ownOf(S: Square): Square {

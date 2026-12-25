@@ -64,7 +64,7 @@ export function follow(all: readonly Stretch[], from: Stretch, down: boolean, mo
 
 /** What a basin holds: by level, from `low` on, every `STEP` metres: how much ground is under water (square metres) and how much water (cubic metres). */
 export const STEP = 0.05;
-export type Basin = { map: number; x0: number; y0: number; one: number; /** From which level on a place is under water. */ from: Float32Array; /** The ground there. */ ground: Float32Array; low: number; sill: number; sillAt: [number, number]; wide: number; area: Float64Array; holds: Float64Array; /** Its water reached the map's end: a hollow larger than this stays a rising river. */ open: boolean };
+export type Basin = { map: number; x0: number; y0: number; one: number; /** From which level on a place is under water. */ from: Float32Array; /** The ground there. */ ground: Float32Array; low: number; sill: number; sillAt: [number, number]; wide: number; /** The way down from the sill to where it meets the river again: x, y, how high. */ way: [number, number, number][]; area: Float64Array; holds: Float64Array; /** Its water reached the map's end: a hollow larger than this stays a rising river. */ open: boolean };
 
 /** The heap: places by the level at which water comes to them. */
 class Heap { private k = new Float64Array(1024); private v = new Int32Array(1024); n = 0; push(key: number, val: number): void { if (this.n === this.k.length) { const k = new Float64Array(this.n * 2), v = new Int32Array(this.n * 2); k.set(this.k); v.set(this.v); this.k = k; this.v = v; } let i = this.n; this.n += 1; const { k, v } = this; while (i > 0) { const p = (i - 1) >> 1; if (k[p] < key || (k[p] === key && v[p] <= val)) break; k[i] = k[p]; v[i] = v[p]; i = p; } k[i] = key; v[i] = val; } top = 0; pop(): number { const { k, v } = this, out = v[0]; this.top = k[0]; this.n -= 1; const key = k[this.n], val = v[this.n]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= this.n) break; if (c + 1 < this.n && (k[c + 1] < k[c] || (k[c + 1] === k[c] && v[c + 1] < v[c]))) c += 1; if (k[c] > key || (k[c] === key && v[c] >= val)) break; k[i] = k[c]; v[i] = v[c]; i = c; } k[i] = key; v[i] = val; return out; } }
@@ -83,6 +83,7 @@ export function basinOf(G: Ground, map: number, x: number, y: number, seed: read
   }
   // The sill itself: back from where it led out to the last place that stood as high.
   for (let k = sillK; k >= 0; k = came[k]) if (ground[k] >= sill - 1e-6) { lip = k; break; }
+  const way: [number, number, number][] = []; for (let k = sillK; k >= 0; k = came[k]) { way.push([x0 + ((k % n) + 0.5) * one, y0 + (Math.floor(k / n) + 0.5) * one, high(k)]); if (k === lip) break; } way.reverse();
   const rows = Math.max(2, Math.ceil((sill - low) / STEP) + 1), area = new Float64Array(rows), holds = new Float64Array(rows), A = one * one; for (const k of order) { if (from[k] >= sill) { from[k] = NEVER; continue; } const a = Math.ceil((from[k] - low) / STEP - 1e-9); if (a < rows) { area[a] += A; holds[a] += A * (from[k] - ground[k]) + A * (a * STEP - (from[k] - low)); } }
   // (Each row: what is under water at that level, and what it holds. A hollow behind a bar comes in at once, at the bar's height.)
   { let a = 0, v = 0; for (let k = 0; k < rows; k += 1) { v += a * STEP + holds[k]; a += area[k]; area[k] = a; holds[k] = v; } }
@@ -90,7 +91,7 @@ export function basinOf(G: Ground, map: number, x: number, y: number, seed: read
   const wet = new Uint8Array(n * n); for (const k of order) if (from[k] < NEVER) wet[k] = 1; for (let k = 0; k < n * n; k += 1) if (wet[k] === 0) from[k] = NEVER;
   for (const k of order) if (wet[k] === 1) for (const d of [1, -1, n, -n, n + 1, n - 1, 1 - n, -n - 1]) { const q = k + d; if (wet[q] === 0 && out[q] === 0 && high(q) > sill - 0.02) from[q] = Math.min(from[q], from[k]); }
   let wide = 0; for (const d of [1, -1, n, -n]) for (let k = lip, m = 0; m < 12; m += 1, k += d) { if (ground[k] < sill + 0.4) wide += one / 2; else break; }
-  return { map, x0, y0, one, from, ground, low, sill, sillAt: [x0 + ((lip % n) + 0.5) * one, y0 + (Math.floor(lip / n) + 0.5) * one], wide: Math.max(one, wide), area, holds, open };
+  return { map, x0, y0, one, from, ground, low, sill, sillAt: [x0 + ((lip % n) + 0.5) * one, y0 + (Math.floor(lip / n) + 0.5) * one], wide: Math.max(one, wide), way, area, holds, open };
 }
 /** How high the water stands when so much has run in; the table's rows, evenly between by the ground that goes under. */
 export function levelFor(b: Basin, water: number): number {
