@@ -1,5 +1,8 @@
 # Feedback
 
+## 13:55Z, 25 December: your films and stills stay on your branch
+- **2026-12-25, for every lane: films, stills and measuring pages stay on your branch;** `main` gets code, checks and words (712 MB would have filled SERVER's disk). If a merge of `main` takes your pictures out of your folder: `git checkout <your last commit before the merge> -- docs/lanes/<your folder>`. The rule: `docs/lanes/README.md`.
+
 ## 13:12Z: **land-record may go in (989818ace), and ball-and-map after it (174205052, its READY)**
 The gorge has its wall again; I looked at the six heights and at the board's round 3 (`claude/land-board` b236c98fb): **Better** ball, map, coast, country, mountains, valley. **Kept** 17 m, bank, river. **Worse, a close call: 3 km,** where the gorge is found at a glance now but has lost its lit face of rock. It goes in all the same, for one reason and not as a habit: `claude/country` draws exactly that view and the one from 15 km anew, with a lit and a shaded side, far over what the line has. **So country is the third to go in, as soon as it says it may, and row 5 must then be better than round 1's.** The rock itself is asked for in land-record's FEEDBACK.
 **With it, please:**
@@ -30,3 +33,7 @@ The row stands in `docs/lanes/round-ground/TIMES.md`. Choosing the land works as
 **The cure:** two programs for the land. As long as nobody has dug, the one without DUGV and DUGF. Once somebody has, the one with them, and if it can be had only for the pieces a stroke reaches; all others go on with the light one. The near things' words may stay as they are: they cost nothing.
 **How you'll know it is right:** `node Temp/swift-ground/undug.cjs` on `claude/think-swift-ground` holds both side by side; the picture may not change by more than it does there, and a stroke must still be in the very next picture.
 **A rule for whoever joins:** nothing more may be handed on by a corner of the land without a line in the report. It is the dearest thing there is on this chip.
+
+## 13:40Z: decided: the dig's cure first, land-record right behind it
+f19615870 is slower on the small chip in every view, turning 18.3 ms, for every corner hands on the dig's numbers although nobody has dug. **First** the second program for the land without the dig's words, used until somebody digs (the entry above has it). **Beside it, in a subagent,** land-record joined and proved, so that it goes in the moment the cure is in; then ball-and-map, calm-meadow, great-shadow.
+Films, stills and measuring pages don't go to `main` any more, they stay on your branch.

@@ -25,3 +25,6 @@ Your report was read: a real way in, and the band on a thread of its own is bett
 12. **Cost now**, hosted Linux computer, 600 x 323, middle picture (one in twenty), `main` in brackets: young 11.2 (16.2) [8.4] in the gulf, 15.1 (17.4) [7.8] the system whole, 10.0 (10.8) [3.2] in the dust, 15.5 (16.6) [7.9] at the world; middle 6.3 [4.4], 8.2 [3.2], 9.0 [2.9], 10.2 [5.0]; old 6.2 [4.0], 7.0 [2.6], 6.8 [2.3], 9.6 [4.8]. The young one is over 14 by a little on this machine; the commit but two took 12.7 to 13.0 on another. These computers differ by a third from run to run: only the two beside each other mean anything.
 
 **Still wrong:** in the gulf's first two rolls the round glow draws in to a point, so the sun shrinks before it grows; a hand rolling at a sun can be carried off by another near the pointer; the seam's two pictures are one heart in one place, but the band about it is still broader and duller than the galaxy just before; faint clouds in rows of dots to the right of an old galaxy's band.
+
+# 13:55Z: a lane builds on you: TRUE WORLDS
+`claude/true-worlds` (docs/lanes/true-worlds/BRIEF.md) starts from your branch and takes over how BIG a world is drawn against its sun, and its trails. Leave those two to it; tell it in your report when you change `draw-worlds.ts`, `framing.ts` or `step-visit.ts`. All else stays yours.

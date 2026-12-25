@@ -1,5 +1,5 @@
 # LIT ROCK: the gorge's face stands in the sun again, and rubble lies at its foot
-Read `docs/land-goal.md` first. Branch `claude/lit-rock` from the newest `claude/country` (map, record and country are in it), the line (`claude/round-ground`) as it moves on. It goes INTO the line through its keeper (`docs/lanes/the-line`).
+Read `docs/land-goal.md` first. Branch `claude/lit-rock` from the newest `claude/country` (map and country are in it, but an OLD record, without the gorge's woods): **merge `claude/land-record`'s READY, 989818ace, first of all,** the line (`claude/round-ground`) as it moves on. It goes INTO the line through its keeper (`docs/lanes/the-line`).
 **Yours:** `terrain/grown/leads.ts` and `steep-table.ts` (their lane is READY; `claude/record-alive` only calls them), a new `terrain/round/rock-words.ts`, `Temp/lit-rock/`, `Temp/check-lit-rock.cjs`. **Shared, one named line each:** `paper-country.ts` and `words.ts`, where rock's ink is taken; tell `claude/country` in its FEEDBACK. No heights, no trees, no other kind's law.
 
 ## Why
