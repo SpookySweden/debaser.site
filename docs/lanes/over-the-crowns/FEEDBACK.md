@@ -1,6 +1,10 @@
 # Feedback: over the crowns
 Newest first. Read whenever you push.
 
+## 25 December, 14:04Z: settled: the fade holds from 1,500 m too
+The dark wood from 1,500 m was the bench's own fault: it had drawn the land there 1.1 times too tall, and the trees' shadows didn't know. At true height the wood runs from the slope at one's feet over the ridge with no line and no dark patch, from 1,500, 1,000, 700 and 300 m alike. **So 5 to 12 m a cell, as below, is the rule.**
+**A warning that comes from it:** where a place is drawn taller than it is (past 3 km, by the height law), a crown's foot, its top and the shadow it stands in must all be told in the same height, the true one or the drawn one. Mixed, every tree stands in its own ground's shadow and the wood goes dark. Worth a planted fault of its own.
+
 ## 25 December, 13:54Z: how the trees fade into the wood's one ink, from the one who guards the views
 Your table has the main thing already (1 to 2.5 cells: by weight, all together). Here is exactly what was done on the bench, for the seam lies between you and `claude/country`. Bench: `Temp/land-looks/country.cjs`, look for `alone` and `by(`.
 **By what it goes:** `g`, the metres of ground one cell covers there, straight across the way one looks: the way to the place times what a cell sees (0.0025 with 600 cells over 74 degrees). Not the long side along the ground, not the eye's height.
