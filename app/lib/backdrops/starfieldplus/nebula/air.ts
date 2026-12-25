@@ -478,8 +478,8 @@ const hash = (a: number, b: number, c: number, k: number): number => {
   q = Math.imul(q ^ (q >>> 13), 1274126177);
   return ((q ^ (q >>> 16)) >>> 0) / 4294967296;
 };
-/** The cloud is parted in cubes so wide (its own sizes), and in `share` of them hangs one; seen up to so many cubes off; of all, so many are wisps, of no more than so many dots each. */
-const GRAINS = { wide: 0.03, share: 0.4, far: 12, wisps: 0.4, dots: 130 };
+/** The cloud is parted in cubes so wide (its own sizes), and in `share` of them hangs one; seen up to so many cubes off; of all, so many are wisps, of no more than so many dots each. `light`: how bright one is (of 255, on top of what it hangs before), in the faintest gas and so much more in the brightest: till 2026-12-25 that was 130, and in bright even haze they stood as pale specks in swirls, where the truth is smooth. */
+const GRAINS = { wide: 0.03, share: 0.4, far: 12, wisps: 0.4, dots: 130, light: [26, 40] };
 const smooth = (a: number, b: number, x: number): number => {
   const t = x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a);
   return t * t * (3 - 2 * t);
@@ -517,7 +517,7 @@ function litBy(it: Hangs, { n, cells, by }: Air, of: number): void {
   const b = cells[o + 2] * by[2];
   const top = Math.max(r, g, b);
   if (top * 0.0035 < 0.0006) return;
-  const most = (26 + 130 * Math.min(1, Math.sqrt(top * 0.0035) * 3.2)) / top;
+  const most = (GRAINS.light[0] + GRAINS.light[1] * Math.min(1, Math.sqrt(top * 0.0035) * 3.2)) / top;
   Object.assign(it, { there: true, r: r * most, g: g * most, b: b * most, most: top * most, dust: cells[o + 3] * by[3] });
 }
 /** (A streamer of thin gas, dense along its middle and thinning to nothing on every side: dots, no line.) */
