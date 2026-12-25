@@ -3724,7 +3724,15 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
     const hazed = part >= 0.04;
     const sky = hazeAt(s00, (mu00 + mu10 + mu01 + mu11) * 0.25, part);
-    const [ink0, ink1, ink2] = two && (secondPath(s00) || secondPath(s10) || secondPath(s01) || secondPath(s11)) ? glints2((sideAt(s00) + sideAt(s10) + sideAt(s01) + sideAt(s11)) * 0.25) : [glint, glintSoft, glintFaint];
+    let ink0 = glint;
+    let ink1 = glintSoft;
+    let ink2 = glintFaint;
+    if (two && (secondPath(s00) || secondPath(s10) || secondPath(s01) || secondPath(s11))) {
+      const theirs = glints2((sideAt(s00) + sideAt(s10) + sideAt(s01) + sideAt(s11)) * 0.25);
+      ink0 = theirs[0];
+      ink1 = theirs[1];
+      ink2 = theirs[2];
+    }
     const bright = hazed ? veil(ink0, sky, part) : ink0;
     const soft = hazed ? veil(ink1, sky, part) : ink1;
     const faint = hazed ? veil(ink2, sky, part) : ink2;
