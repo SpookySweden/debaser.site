@@ -84,7 +84,8 @@ import { heightOf, liftsOf, refocus } from './lift';
 import { darken, dim, drawnOut, goneAt, HELD, holdsNow, WAY_OUT, whyGone, type Life, type Why } from './way-out';
 import { comingRound, fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { allMeetings, stampsAgain, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { allMeetings, stampsAgain, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, placeZoom, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { beforeIt, deepestOf, lastRoll, mostNow, rulerShare, steerAt, steeredTo, towardOn, towardOver } from './toward-door';
 import { nightOf, shareAlight, skyLit } from './nightmap';
 import { skyIn, skyOf, type SkyGalaxy } from './websky';
 import { ASLEEP_S, follow, moveLine, newLine, type Hours, type Moved, type Running, type WorldLine } from './world-clock';
@@ -325,7 +326,7 @@ function lookAhead(state: OmegaState, values: Values, env: EngineEnv): void {
   a.py = p.y;
   a.view.px = p.x;
   a.view.py = p.y;
-  a.view.zoom = cosmos.root.camTo.z;
+  a.view.zoom = towardOn() ? Math.min(ZOOM.most, cosmos.root.camTo.z) : cosmos.root.camTo.z;
   const seed = prefetchAt(a.pf, a.view, a.cols, a.ms);
   if (seed !== null) {
     // What the galaxy is comes from the dot it is made for (`galaxies.ts` `specOfDot`).
@@ -974,10 +975,10 @@ export function depthOf(state: OmegaState, values: Values): number {
   // quarter deeper at a fast roll: seed 10 of check-omega-rolls went 80 to 128 in one step at the hand-over, 2026-12-12).
   if (state.rung === 'in' && state.galaxy !== null && state.dot >= 0) {
     const seen = seenZoom(state.cosmos);
-    return seen * (dotZoom(state.cosmos, state.dot) / seen) ** Math.min(1, state.fade / DIVE.unseen);
+    return seen * (placeZoom(state.cosmos, state.dot) / seen) ** Math.min(1, state.fade / DIVE.unseen);
   }
   if (state.rung !== 'galaxy' || state.galaxy === null) return seenZoom(state.cosmos);
-  return webZoom(state.galaxy, galaxyValues(state, values), ZOOM.most);
+  return webZoom(state.galaxy, galaxyValues(state, values), deepestOf(state.cosmos, state.dot));
 }
 
 /** Whether dot `dot` is still galaxy `seed` (not swallowed since, nor its cycle turned over). */
@@ -1113,6 +1114,7 @@ export function dive(state: OmegaState, dot: number, values: Values, env: Engine
     galaxy.visit = visit;
   }
   holdFar(galaxy, laid);
+  steerAt(cosmos, dot);
   state.galaxy = galaxy;
   state.dot = dot;
   state.seed = seed;
@@ -1122,7 +1124,7 @@ export function dive(state: OmegaState, dot: number, values: Values, env: Engine
   if (env.still === true) cosmos.root.cam = { ...cosmos.root.camTo };
   // The web goes on rolling in meanwhile, on the dot where it is.
   const at = dotAt(cosmos, dot, env);
-  cosmos.root.camTo = camForDot(cosmos, dot, Math.max(ZOOM.most, cosmos.root.camTo.z), at.x, at.y, env);
+  cosmos.root.camTo = camForDot(cosmos, dot, Math.max(deepestOf(cosmos, dot), cosmos.root.camTo.z), at.x, at.y, env);
   state.due = null;
   state.rewind = newRewind();
   state.liveS = 0;
@@ -1153,7 +1155,9 @@ function skyNow(state: OmegaState, env: EngineEnv): SkyGalaxy[] | null {
   const web = { w: env.w, h: env.h, x: cam.x, y: cam.y, height: heightOf(cam.z, cam.lift ?? liftsOf(cosmos.cycle).lift[dot] ?? 0), k: spreadAt(cosmos.rails.f) };
   // (GALAXIES MEET: the two of a meeting where they were drawn.)
   const seen = MEET.on ? railsSeen(cosmos, { ...web, seen: cam.z }) : null;
-  const sky = skyOf(cosmos.cycle, seen?.rails ?? cosmos.rails, dot, web, galaxy.camera, (i) => webInkOf(cosmos, i), (i, zoom) => webOvalOf(cosmos, i, zoom), seen?.lift);
+  // (TOWARD: from inside, the others are as large as they always were: they come up as the web's own picture of them, small as it is, goes.)
+  const back = towardOn() && cam.z > ZOOM.most ? 1 / ZOOM.most - 1 / cam.z : 0;
+  const sky = skyOf(cosmos.cycle, seen?.rails ?? cosmos.rails, dot, web, galaxy.camera, (i) => webInkOf(cosmos, i), (i, zoom) => webOvalOf(cosmos, i, back > 0 ? 1 / (1 / zoom + back) : zoom), seen?.lift);
   return sky.length === 0 ? null : skyIn(sky, webSeenIn(cosmos));
 }
 
@@ -1289,7 +1293,7 @@ function fromDot(cosmos: CyclicalState, galaxy: StarState, dot: number, values: 
   const far = visit.zoom;
   const z = dotZoom(cosmos, dot);
   visit.shown = far / sizeAt(cosmos, dot, z);
-  visit.zoom = going ? (far * ZOOM.most) / cosmos.root.camTo.z : visit.shown;
+  visit.zoom = going ? (far * deepestOf(cosmos, dot)) / cosmos.root.camTo.z : visit.shown;
   if (Number.isNaN(galaxy.aim.x)) return;
   const at = dotAt(cosmos, dot, env);
   visit.off = { x: at.x - galaxy.aim.x, y: at.y - galaxy.aim.y };
@@ -1333,7 +1337,8 @@ export function climb(state: OmegaState, values: Values, env: EngineEnv): void {
   letWebGo(cosmos);
   cyclicalEngine.step(cosmos, values, { ...env, pointer: null });
   const root = cosmos.root;
-  root.camTo = { ...root.camTo, z: Math.min(ZOOM.most, root.camTo.z) };
+  const most = dotHeld(state) ? deepestOf(cosmos, state.dot) : ZOOM.most;
+  root.camTo = { ...root.camTo, z: Math.min(most, root.camTo.z) };
   root.cam = { ...root.camTo };
   const life = state.phase?.life ?? null;
   const gone = galaxy === null ? null : goneNow(state, values);
@@ -1350,9 +1355,11 @@ export function climb(state: OmegaState, values: Values, env: EngineEnv): void {
     const far = visit !== null && env.still !== true && atFarEnd(state, values) ? (visit.zoom / zoomMost(galaxy, visit, gv)) : 1;
     if (dotHeld(state)) {
       const at = middleCell(galaxy);
-      const z = env.still === true || visit === null ? ZOOM.most : Math.max(1, Math.min(ZOOM.most * 2, webZoom(galaxy, gv, ZOOM.most)));
+      const deepest = deepestOf(cosmos, state.dot);
+      steerAt(cosmos, state.dot);
+      const z = env.still === true || visit === null ? deepest : Math.max(1, Math.min(deepest * 2, webZoom(galaxy, gv, deepest)));
       root.cam = camForDot(cosmos, state.dot, z, at.x, at.y, env);
-      root.camTo = camForDot(cosmos, state.dot, Math.max(1, ZOOM.most / Math.max(1, far)), at.x, at.y, env);
+      root.camTo = camForDot(cosmos, state.dot, Math.max(1, deepest / Math.max(1, far)), at.x, at.y, env);
       const phase = state.phase ?? null;
       if (phase !== null && env.still !== true && toMiddle(galaxy, gv)) {
         // (A press begun in it is over: let go on the web, it was a click in the galaxy, and dropped or changed the star it follows.)
@@ -1399,13 +1406,14 @@ function pastFarEnd(state: OmegaState, values: Values): boolean {
 }
 
 /** Whether the web is drawn as far in as it goes. */
-const drawnIn = (state: OmegaState): boolean => state.cosmos.root.cam.z >= ZOOM.most * 0.999 && lensOf(state.cosmos) < 1.01;
+const drawnIn = (state: OmegaState): boolean => state.cosmos.root.cam.z >= mostNow(state.cosmos) * 0.999 && lensOf(state.cosmos) < 1.01;
 
 /** The dot nearest the pointer (`aimed`: a roll), or nearest the middle of the screen (the + key, which has nothing to aim with: anywhere on it); -1: none. */
 function dotFor(state: OmegaState, aimed: boolean, env: EngineEnv): number {
   const at = aimCell(aimed, env);
   const held = aimHeld(state.cosmos, at.x, at.y);
-  return held >= 0 ? held : dotUnder(state.cosmos, at.x, at.y, env, aimed && env.pointer !== null ? DIVE.reach : keyReach(env), true);
+  const lone = held >= 0 ? held : steeredTo(state.cosmos, env);
+  return lone >= 0 ? lone : dotUnder(state.cosmos, at.x, at.y, env, aimed && env.pointer !== null ? DIVE.reach : keyReach(env), true);
 }
 
 /** The cell a roll (`aimed`) or the + key goes in at. */
@@ -1467,7 +1475,8 @@ function dueStep(state: OmegaState, values: Values, env: EngineEnv): void {
     pointOn(state, due.aimed, env);
   }
   // (As far in as it is: one galaxy may be nearer than the web goes.)
-  if (root.camTo.z > Math.max(ZOOM.most, root.cam.z)) root.camTo = { ...root.cam, z: Math.max(ZOOM.most, root.cam.z) };
+  const most = mostNow(state.cosmos);
+  if (root.camTo.z > Math.max(most, root.cam.z)) root.camTo = { ...root.cam, z: Math.max(most, root.cam.z) };
 }
 
 /** Out of open flight: flown to the PULL-BACK's far end round the sun last visited, the same road out as ever. False: no sun left. */
@@ -1581,7 +1590,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
       if (stand.steps > DIVE.unseen) stand.ready = Math.min(STAND.ease, stand.ready + STAND.late);
     }
     // (One not drawn on the web yet comes in first, unless the roll goes on and on.)
-    if (state.fade > DIVE.unseen && (stand === null || stand.ready >= STAND.ease || state.cosmos.root.cam.z > ZOOM.most * 1.5)) {
+    if (state.fade > DIVE.unseen && (stand === null || stand.ready >= STAND.ease || state.cosmos.root.cam.z > deepestOf(state.cosmos, state.dot) * 1.5)) {
       state.sky = skyNow(state, env);
       state.rung = 'galaxy';
       state.fade = 0;
@@ -1602,6 +1611,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
   const galaxy = state.galaxy;
   if (state.rung === 'cosmos' || galaxy === null) {
     renderWeb(state, values, pixels, palette, env);
+    towardOver(pixels, state, env, palette);
     // MAP INTUITIVE N1: HOME's rings (or its edge line; HOME off, the way to the light) and the ticks of galaxies gone into (`map-marks.ts`).
     drawMapMarks(state.cosmos, pixels, palette, env, omegaEngine.cell(values));
     // GALAXIES MEET: the marks of the great collisions going on (none while a galaxy is entered).
@@ -1619,6 +1629,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
       return;
     }
     renderWeb(state, values, pixels, palette, env);
+    towardOver(pixels, state, env, palette);
     if (state.under === null || state.under.length !== pixels.length) state.under = new Uint32Array(pixels.length);
     state.under.set(pixels);
     return;
@@ -1678,6 +1689,7 @@ export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Arr
     farSky.soup = undefined;
   }
   drawAround(state, values, pixels, palette, env);
+  towardOver(pixels, state, env, palette);
   if (bare !== null) bareSky(pixels, bare, env.w, env.h, there);
   // (WEIGHT draws no sky to lay it on: over its chart, which comes as it thins.)
   else if (place !== null) opening(place, pixels, env.w, env.h, galaxyCameraOf(galaxy));
@@ -1787,7 +1799,7 @@ function drawAround(state: OmegaState, values: Values, pixels: Uint32Array, pale
   const at = middleCell(galaxy);
   if (around.length !== pixels.length) around = new Uint32Array(pixels.length);
   around.fill(0);
-  renderNeighbours(cosmos, around, palette, env, camForDot(cosmos, state.dot, webZoom(galaxy, galaxyValues(state, values), ZOOM.most), at.x, at.y, env), state.dot);
+  renderNeighbours(cosmos, around, palette, env, camForDot(cosmos, state.dot, webZoom(galaxy, galaxyValues(state, values), deepestOf(cosmos, state.dot)), at.x, at.y, env), state.dot);
   const ground = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   for (let i = 0; i < pixels.length; i += 1) {
     if (around[i] === 0) continue;
@@ -2003,7 +2015,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
       goIn(state.cosmos.root);
       return;
     }
-    if (INWARD.has(action) && state.cosmos.root.camTo.z >= ZOOM.most * 0.999) {
+    if (INWARD.has(action) && state.cosmos.root.camTo.z >= lastRoll(state.cosmos)) {
       if (state.due?.dot !== undefined) return;
       const aimed = action === 'wheel-in';
       // (Motion off, the rolls of one flick come with no step between: what is under the pointer is read where they have got to.)
@@ -2016,8 +2028,10 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
         state.due = { aimed, dot };
         return;
       }
-      if (near ? env.still !== true : dot >= 0 || past) zoomPast(state.cosmos, env, aimed);
-      if (near) dive(state, dot, values, env);
+      // (TOWARD: the roll that comes to its far end goes on into it by what is left of it, so every roll goes as far: motion off too.)
+      const through = env.still === true && dot >= 0 && towardOn();
+      if (near ? env.still !== true || through : dot >= 0 || past) zoomPast(state.cosmos, env, aimed);
+      if (near || (through && state.cosmos.root.camTo.z >= deepestOf(state.cosmos, dot))) dive(state, dot, values, env);
       else if (dot < 0 && past) state.due = { aimed };
       else if (dot < 0) pointOn(state, aimed, env);
       return;
@@ -2034,7 +2048,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     const z = action === 'wide' ? 0 : root.camTo.z * (INWARD.has(action) ? ZOOM.step : OUTWARD.has(action) ? 1 / ZOOM.step : 1);
     const at = dotAt(state.cosmos, state.dot, env);
     root.camTo = camForDot(state.cosmos, state.dot, Math.max(1, z), at.x, at.y, env);
-    if (z < ZOOM.most * 0.999) leave(state);
+    if (z < deepestOf(state.cosmos, state.dot) * 0.999) leave(state);
     if (action === 'wide') cyclicalEngine.action?.(state.cosmos, action, values, env);
     return;
   }
@@ -2081,7 +2095,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
         return;
       }
     }
-  } else if (INWARD.has(action) && roadIn(galaxy, gv, action === 'wheel-in' ? env.pointer : null, galaxy.clock * 1000)) return;
+  } else if (INWARD.has(action) && roadIn(galaxy, gv, action === 'wheel-in' && !beforeIt(state) ? env.pointer : null, galaxy.clock * 1000)) return;
   starfieldplusEngine.action?.(galaxy, action, gv, env);
   // CLEAR takes everything added away, and the crashes with it.
   if (action === 'clear') {
@@ -2203,7 +2217,7 @@ function wayLeft(galaxy: StarState): number {
 
 function rulerReading(state: OmegaState, values: Values): Reading {
   const galaxy = state.galaxy;
-  if (state.rung !== 'galaxy' || galaxy === null) return { id: 'ruler-ly', label: 'RULER', value: UNIVERSE_LY / Math.max(1e-9, depthOf(state, values)), most: UNIVERSE_LY, quiet: true };
+  if (state.rung !== 'galaxy' || galaxy === null) return { id: 'ruler-ly', label: 'RULER', value: (UNIVERSE_LY * rulerShare(state.cosmos)) / Math.max(1e-9, depthOf(state, values)), most: UNIVERSE_LY, quiet: true };
   const { visit } = galaxy;
   if (visit?.heart?.truly !== undefined) {
     const at = galaxyCameraOf(galaxy, RULER_CAMERA);

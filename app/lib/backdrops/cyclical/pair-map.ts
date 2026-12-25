@@ -19,6 +19,7 @@ import {
   SMUDGE, smudgeRadius, spreadOf, STAMP_NOW, stampFor, topInk, traitOf, traitsOf, webInkOf, webOvalOf, type Cam, type Crowd, type CyclicalState,
 } from './sim';
 import type { Stamp } from './stamps';
+import { placeAt, shareNow } from './toward-door';
 
 /**
  * GALAXIES MEET ON THE MAP (docs/lanes/galaxies-meet-map; HOOK.md of docs/lanes/galaxies-meet is the plan it was built to): the hour's
@@ -289,19 +290,21 @@ export function oneWith(state: CyclicalState, i: number): number {
  * throw the other one about, so it is held there: the host's for the visitor's place, the visitor's own the more it is with the host. `lost`: the host's, once gone by.
  */
 function zoomsOf(state: CyclicalState, meet: Meet, height: number, who: 0 | 1, lost: number): [number, number] {
-  const host = zoomOf(height, liftsOf(state.cycle).lift[meet.host]);
-  const visitor = zoomOf(height, pairLift(state, meet.visitor)) || LIFT.fade;
-  return [who === 0 ? host || lost : Math.min(LIFT.fade, host || LIFT.fade), visitor + (Math.min(LIFT.fade, visitor) - visitor) * (1 - meet.now.still)];
+  // (TOWARD: by the zoom it is drawn at, as everything goes by.)
+  const fade = LIFT.fade / shareNow(state, meet.host);
+  const host = placeAt(state, meet.host, height, liftsOf(state.cycle).lift[meet.host]);
+  const visitor = placeAt(state, meet.visitor, height, pairLift(state, meet.visitor)) || fade;
+  return [who === 0 ? host || lost : Math.min(fade, host || fade), visitor + (Math.min(fade, visitor) - visitor) * (1 - meet.now.still)];
 }
 
 /** Where a meeting's host or visitor is drawn, in cells: `heartsOf` (pair-draw.ts) for rails seen through this view. */
-function seatOf(state: CyclicalState, meet: Meet, who: 0 | 1, view: LiftView, lost = LIFT.fade): Place {
+function seatOf(state: CyclicalState, meet: Meet, who: 0 | 1, view: LiftView, lost = LIFT.fade / shareNow(state, meet.host)): Place {
   const { now, plan } = meet;
   const [hz, vz] = zoomsOf(state, meet, view.height, who, lost);
   const s = baseOf(view.w, view.h) * (view.k ?? 1);
   const at = (q: 0 | 1, zoom: number): Place => ({ x: nearOn(now.rails[q].x - view.x, W) * s * zoom, y: nearOn(now.rails[q].y - view.y, H) * s * zoom });
   const h = at(0, hz);
-  const cells = halfOf(traitsOf(state.cycle)[meet.host], hz) * lensOf(state);
+  const cells = halfOf(traitsOf(state.cycle)[meet.host], hz * shareNow(state, meet.host)) * lensOf(state);
   const share = who === 0 ? plan.heavy - 1 : plan.heavy;
   let [x, y] = [h.x, h.y];
   if (who === 1 && now.still > 0) {
@@ -360,7 +363,8 @@ export function pairsInto(out: Lifted, state: CyclicalState, view: LiftView, mar
     for (const who of [0, 1] as const) {
       const dot = who === 0 ? meet.host : meet.visitor;
       if (meets.flags[dot] === MERGED || state.rails.matterIn[dot] === 1) continue;
-      const zoom = zoomOf(view.height, pairLift(state, dot));
+      const share = shareNow(state, dot);
+      const zoom = placeAt(state, dot, view.height, pairLift(state, dot)) * share;
       if (zoom === 0 || zoom < least) continue;
       const at = seatOf(state, meet, who, view);
       if (at.x < -margin || at.x >= view.w + margin || at.y < -margin || at.y >= view.h + margin) continue;
@@ -368,7 +372,7 @@ export function pairsInto(out: Lifted, state: CyclicalState, view: LiftView, mar
       out.x[n] = at.x;
       out.y[n] = at.y;
       out.zoom[n] = zoom;
-      out.light[n] = lightOf(zoom, view.seen);
+      out.light[n] = lightOf(zoom, view.seen * share);
       n += 1;
     }
   }
@@ -386,7 +390,7 @@ export function railsSeen(state: CyclicalState, view: LiftView): { rails: Cyclic
     if (meets.flags[dot] === MERGED) { gone[dot] = 1; continue; }
     const at = seatOf(state, meet, dot === meet.host ? 0 : 1, view);
     depth[dot] = pairLift(state, dot);
-    const zoom = zoomOf(view.height, depth[dot]) || LIFT.fade;
+    const zoom = placeAt(state, dot, view.height, depth[dot]) || LIFT.fade / shareNow(state, dot);
     x[dot] = fold(view.x + (at.x - view.w / 2) / (s * zoom), W);
     y[dot] = fold(view.y + (at.y - view.h / 2) / (s * zoom), H);
   }
@@ -422,7 +426,7 @@ export function pairJobs(state: CyclicalState, view: LiftView, skip: number, sti
   for (const meet of meets.on) {
     // (One the edge of the dark is coming for goes as every other: `rim-look.ts`.)
     if (state.rails.matterIn[meet.host] === 1 || meet.host === skip || meet.visitor === skip || goingNow(state, meet.host).shown < 1) continue;
-    const zoom = zoomOf(view.height, lift[meet.host]);
+    const zoom = placeAt(state, meet.host, view.height, lift[meet.host]) * shareNow(state, meet.host);
     if (zoom <= SMUDGE.blend) continue;
     const size = halfOf(traits[meet.host], zoom) * lensOf(state);
     const at = seatOf(state, meet, 0, view);
@@ -492,9 +496,10 @@ function work(state: CyclicalState, wanted: readonly Meet[], still: boolean): vo
 /** The two's long halves in this view. */
 function cellsOf(state: CyclicalState, view: LiftView, meet: Meet): [number, number] {
   const traits = traitsOf(state.cycle);
-  const [hz, vz] = zoomsOf(state, meet, view.height, 0, LIFT.fade);
+  const [hs, vs] = [shareNow(state, meet.host), shareNow(state, meet.visitor)];
+  const [hz, vz] = zoomsOf(state, meet, view.height, 0, LIFT.fade / hs);
   const lens = lensOf(state);
-  return [halfOf(traits[meet.host], hz) * lens, halfOf(traits[meet.visitor], vz) * lens];
+  return [halfOf(traits[meet.host], hz * hs) * lens, halfOf(traits[meet.visitor], vz * vs) * lens];
 }
 /** Its grains' next moments worked out a few at a time (`aheadOf`): whether they are all there. */
 function isAhead(state: CyclicalState, view: LiftView, meet: Meet, still: boolean): boolean {
@@ -540,10 +545,11 @@ function fill(c: Crowd, state: CyclicalState, view: LiftView, meet: Meet, heat: 
   for (const who of [0, 1] as const) {
     const dot = who === 0 ? meet.host : meet.visitor;
     if (shown && who === 1 && meet.now.f >= meet.plan.swing.moments.meet) continue;
-    const seen = zoomOf(view.height, pairLift(state, dot));
+    const share = shareNow(state, dot);
+    const seen = placeAt(state, dot, view.height, pairLift(state, dot)) * share;
     if (shown && seen === 0) continue;
     const zoom = seen || LIFT.fade;
-    const light = seen === 0 ? 0 : lightOf(zoom, view.seen);
+    const light = seen === 0 ? 0 : lightOf(zoom, view.seen * share);
     const at = seatOf(state, meet, who, view);
     if (shown && dot === state.standIn?.dot) c.stood = c.n;
     crowdAdd(c, at.x, at.y, smudgeRadius(zoom, traits[dot]) * lensOf(state), litOf(inkOf(state, dot, heat), light, floor), traits[dot], zoom, dot, light);
@@ -752,9 +758,9 @@ export function rideStep(state: CyclicalState, env: EngineEnv): void {
   const traits = traitsOf(state.cycle);
   const [h] = meet.now.rails;
   const goal = ride.start.z;
-  const half = halfOf(traits[meet.host], goal);
+  const half = halfOf(traits[meet.host], goal * shareNow(state, meet.host));
   const [from, to] = RIDE.drift;
-  const long = Math.min(env.h * RIDE.big, reachOf(state, meet, goal, env)) * Math.pow(RIDE.nearer, ease((meet.now.f - from) / (to - from)));
+  const long = Math.min(env.h * RIDE.big, reachOf(state, meet, goal * shareNow(state, meet.host), env)) * Math.pow(RIDE.nearer, ease((meet.now.f - from) / (to - from)));
   const lens = (long / half) * ride.own;
   ride.step = env.still === true ? RIDE.steps : ride.step + 1;
   const u = env.still === true ? 1 : ease(ride.step / RIDE.steps);
@@ -796,7 +802,7 @@ export function drawMeetMarks(state: CyclicalState, pixels: Uint32Array, palette
   const holes = holesShown(state, env);
   const seen: { meet: Meet; x: number; y: number; r: number; off: number }[] = [];
   for (const meet of meets.on) {
-    const zoom = zoomOf(view.height, lift[meet.host]);
+    const zoom = placeAt(state, meet.host, view.height, lift[meet.host]) * shareNow(state, meet.host);
     // (Riding one, the others' marks are away: you have what you came for.)
     if (meet.now.f >= 1 || ride.on !== null || zoom === 0 || state.rails.matterIn[meet.host] === 1) continue;
     const half = halfOf(traits[meet.host], zoom) * lensOf(state);

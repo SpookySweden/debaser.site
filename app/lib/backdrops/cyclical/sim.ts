@@ -1,4 +1,4 @@
-import { COMPANIONS, DEEP, drawAllCompanions, drawDeepField, placeStand, practiseWeb, readWeb, webOf } from './deepfield';
+import { COMPANIONS, DEEP, drawAllCompanions, drawDeepField, practiseWeb, readWeb, webOf } from './deepfield';
 import { feed, newGovernor, reset, rungOf } from './governor';
 import { dye, mix, pixel, shade, type Engine, type EngineEnv, type Palette, type Reading } from '../engine';
 import type { Values } from '../knobs';
@@ -15,7 +15,8 @@ import { bendWebToHoles, type UniverseFrame } from './web-bend';
 import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
 import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, spreadAt, type SeedStage } from './cosmology';
-import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
+import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, refocus, webLiftAt, type LiftView } from './lift';
+import { behindBy, behindLeft, deepestOf, heldThere, mostNow, outFrom, placeAt, placeCompanions, placeDots, refocusAt, sentAt, shareNow, steerAt, steeredTo, towardOn, towardStep } from './toward-door';
 import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { BY_EDGE } from './drawing-in';
@@ -600,10 +601,11 @@ export function stepCyclical(state: CyclicalState, values: Values, env: EngineEn
   const k = panesShown(state);
   steer(state, values, env, k);
   if (k === 1) {
-    const was = followed(state, env);
+    const was = followed(state, env) ?? heldThere(state);
     stepPane(state, values, env, 0, now, lowView(env.w, env.h, viewAt(env.w, env.h, camOf(state, 1), spreadOf(state))));
     // (After the step: the spread of the moment it moved to.)
     if (was !== null) follow(state, was);
+    towardStep(state);
     floorCam(root, spreadOf(state));
     return;
   }
@@ -2283,11 +2285,12 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     const web = webOf(cycle);
     readWeb(web, `${Math.floor(rails.f * 200)}/${state.matterLut[0]}`, { n: cycle.matter.n, x: rails.matterX, y: rails.matterY, gone: rails.matterIn, colour: brightest });
     // (Seen through a ride's lens there are as many of them as ever: the sky behind is not left bare.)
-    drawDeepField(pixels, w, h, lensOf(state) === 1 ? view : { ...view, z: view.z * lensOf(state) }, web, state.ground, skyBehind(state));
+    const behind = behindBy(seen);
+    drawDeepField(pixels, w, h, behind !== 1 ? { ...view, z: view.z * behind, s: view.s * behind } : lensOf(state) === 1 ? view : { ...view, z: view.z * lensOf(state) }, web, state.ground, skyBehind(state) * behindLeft(state, seen));
     // (A galaxy stands nearer or farther than the view: its companions follow its own zoom.)
     if (view.z > COMPANIONS.from / 2) {
       const traits = traitsOf(cycle);
-      placeStand(farPlaced, cycle, rails, liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k));
+      placeCompanions(farPlaced, cycle, rails, liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k));
       if (MEET.on) pairsInto(farPlaced, state, liftView(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, seen, view.k), COMPANIONS.margin, COMPANIONS.from);
       drawAllCompanions(pixels, w, h, farPlaced, (i, zoom) => smudgeRadius(zoom, traits[i]) * longOf(zoom) * lensFor(state, i), (i) => dimmed(state, brightest(i), goingNow(state, i)), state.ground);
     }
@@ -2552,7 +2555,8 @@ function heatUp(root: Root, real: number): void {
 /** The camera eased toward where it was sent (`camTo`): a share of the way each step, the zoom on its logarithm. */
 function easeCam(root: Root): void {
   const ease = root.ease ?? ZOOM.ease;
-  root.lag = Math.abs(root.lag) < 1e-3 ? 0 : root.lag * (1 - ease);
+  // (TOWARD: from one galaxy to another far beyond it the reading may be many times other: no faster than twice a roll's pace.)
+  root.lag = Math.abs(root.lag) < 1e-3 ? 0 : towardOn() ? root.lag - Math.sign(root.lag) * Math.min(Math.abs(root.lag) * ease, 2 * ROLL_PACE) : root.lag * (1 - ease);
   const c = root.cam;
   // (Where it is sent is read from the same galaxy it is, whoever sent it: `focusOn` changes the two together.)
   const t = (root.camTo.lift ?? 0) === (c.lift ?? 0) ? root.camTo : (root.camTo = { ...root.camTo, lift: c.lift });
@@ -2575,8 +2579,9 @@ function easeCam(root: Root): void {
 
 /** The zoom read from a galaxy of this lift from here on: not a cell of the picture changes (`lift.ts`). False: the view has gone by it. */
 function focusOn(root: Root, lift: number): boolean {
-  const now = refocus(root.cam.z, root.cam.lift ?? 0, lift);
-  const to = refocus(root.camTo.z, root.camTo.lift ?? root.cam.lift ?? 0, lift);
+  const seen = root.cam.z * Math.exp(-root.lag);
+  const now = refocusAt(root.cam.z, root.cam.lift ?? 0, lift, seen);
+  const to = refocusAt(root.camTo.z, root.camTo.lift ?? root.cam.lift ?? 0, lift, seen);
   if (now === null || to === null) return false;
   root.lag += Math.log(now / root.cam.z);
   root.cam = { ...root.cam, z: now, lift };
@@ -2636,8 +2641,8 @@ export function follow(state: CyclicalState, was: Followed): void {
   if (state.n !== was.n || rails.matterIn[was.dot] === 1) return;
   if (was.seen !== undefined) {
     const { env, at, to } = was.seen;
-    root.cam = camForDot(state, was.dot, dotZoom(state, was.dot, root.cam), at.x, at.y, env);
-    root.camTo = camForDot(state, was.dot, dotZoom(state, was.dot, root.camTo), to.x, to.y, env);
+    root.cam = camForDot(state, was.dot, placeZoom(state, was.dot, root.cam), at.x, at.y, env);
+    root.camTo = camForDot(state, was.dot, placeZoom(state, was.dot, root.camTo), to.x, to.y, env);
     return;
   }
   const by = was.k / spreadOf(state);
@@ -2660,7 +2665,9 @@ function panBy(state: CyclicalState, env: EngineEnv, dx: number, dy: number): vo
   const ux = dx / per;
   const uy = dy / per;
   root.cam = { ...root.cam, x: fold(root.cam.x - ux, W), y: fold(root.cam.y - uy, H) };
-  root.camTo = { ...root.camTo, x: fold(root.camTo.x - ux, W), y: fold(root.camTo.y - uy, H) };
+  // (TOWARD: a hand moves both by the same cells, or what the view is on its way to, many times nearer, would be thousands off.)
+  const less = towardOn() && Math.max(root.cam.z, root.camTo.z) > ZOOM.most ? root.cam.z / root.camTo.z : 1;
+  root.camTo = { ...root.camTo, x: fold(root.camTo.x - ux * less, W), y: fold(root.camTo.y - uy * less, H) };
   root.roamed = true;
 }
 
@@ -2751,7 +2758,9 @@ function goStep(state: CyclicalState, env: EngineEnv): void {
   }
   // (The zoom read from that galaxy's own height all the way: read from another's, the map could go by a near one on its way to it.)
   focusDot(state, go.to);
-  const z = go.inward ? ZOOM.most : Math.min(ZOOM.most, Math.max(root.camTo.z, GO.zoom));
+  steerAt(state, go.to);
+  const most = deepestOf(state, go.to);
+  const z = go.inward ? most : Math.min(most, Math.max(root.camTo.z, GO.zoom));
   root.camTo = camForDot(state, go.to, z, env.w / 2, env.h / 2, env);
   root.roamed = true;
   if (env.still === true) root.cam = { ...root.camTo };
@@ -2830,7 +2839,8 @@ function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, sta
   const rails = state.rails;
   const now = CYCLICAL_CLOCK.now();
   const aim = root.aim;
-  if (aim !== null) {
+  // (TOWARD: rolling at nothing, and come to where there is only one: at that one.)
+  if (aim !== null && !(aim.dot < 0 && steeredTo(state, env) >= 0)) {
     if (Math.hypot(px - aim.px, py - aim.py) <= AIM.moved && now - aim.at <= AIM.hold && (aim.dot < 0 || rails.matterIn[aim.dot] !== 1)) {
       aim.at = now;
       return aimedAt(state, env);
@@ -2842,7 +2852,8 @@ function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, sta
   const t = root.camTo;
   const { x: ux, y: uy } = cellToUniverse(viewAt(env.w, env.h, t, spreadOf(state)), px, py);
   let best = -1;
-  const hole = holeAt(state, env, px, py);
+  const lone = steeredTo(state, env);
+  const hole = lone < 0 && holeAt(state, env, px, py);
   if (hole) focusOn(root, LIFT.floor);
   else if (isDeep(t)) {
     placeDots(placed, state.cycle, rails, liftView(env.w, env.h, t, t.z, spreadOf(state)), 0);
@@ -2862,16 +2873,21 @@ function aimOf(state: CyclicalState, env: EngineEnv, px: number, py: number, sta
   }
   // None that near, but the pointer on a galaxy the hover names (inside its drawn oval: Luke, 2026-12-12, a giant he pointed at
   // "just goes black and points to another nearby galaxy"): that one, held where it is drawn, not slid to the pointer.
-  const named = best < 0 && !hole ? hoverDot(state, px, py, env) : -1;
+  // (TOWARD: past the map a roll anywhere is for the one there.)
+  const named = best < 0 && lone >= 0 ? lone : best < 0 && !hole ? hoverDot(state, px, py, env) : -1;
   if (named >= 0) best = named;
   // (Over the flat map a height changes nothing yet.)
-  if (best >= 0) focusDot(state, best);
-  else if (!hole) {
+  if (best >= 0) {
+    // (TOWARD: sent back out past it but not there yet, the view is still beyond it: it can be aimed at when it is not.)
+    if (focusDot(state, best)) steerAt(state, best);
+    else if (towardOn()) return null;
+  } else if (!hole) {
+    steerAt(state, -1);
     // None there: the zoom is read from the web's own height round that place (not when that is all but gone by).
     const lift = webLiftAt(state.cycle, rails, ux, uy);
     if ((refocus(t.z, t.lift ?? 0, lift) ?? ZOOM.most) < ZOOM.most) focusOn(root, lift);
   }
-  const off = named >= 0 ? dotAt(state, named, env, root.camTo) : null;
+  const off = named >= 0 ? sentAt(state, named, env) : null;
   root.aim = { dot: best, px, py, at: now, dx: off === null ? 0 : off.x - px, dy: off === null ? 0 : off.y - py };
   return aimedAt(state, env);
 }
@@ -2925,11 +2941,12 @@ export function aimHeld(state: CyclicalState, x: number, y: number): number {
 export function aimDot(state: CyclicalState, i: number, env: EngineEnv, p: { x: number; y: number }): boolean {
   if (!focusDot(state, i)) return false;
   const root = state.root;
+  steerAt(state, i);
   if (aimHeld(state, p.x, p.y) !== i) {
-    const at = dotAt(state, i, env, root.camTo);
+    const at = sentAt(state, i, env);
     root.aim = { dot: i, px: p.x, py: p.y, at: CYCLICAL_CLOCK.now(), dx: at.x - p.x, dy: at.y - p.y };
   }
-  return root.camTo.z >= ZOOM.most * 0.999;
+  return root.camTo.z >= deepestOf(state, i) * 0.999;
 }
 
 /**
@@ -2964,8 +2981,11 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
   const roll = action === 'wheel-in' || action === 'zoom-in' ? 1 : action === 'wheel-out' || action === 'zoom-out' ? -1 : 0;
   if (MEET.on && roll !== 0 && rideRoll(state, roll > 0)) return;
   if (action === 'wheel-in' || action === 'wheel-out') {
-    const at = { x: p?.x ?? mid.x, y: p?.y ?? mid.y };
-    zoomAbout(root, env, action === 'wheel-in' ? ZOOM.step : 1 / ZOOM.step, at.x, at.y, aimOf(state, env, at.x, at.y, action === 'wheel-in'), ZOOM.most, spreadOf(state));
+    const under = { x: p?.x ?? mid.x, y: p?.y ?? mid.y };
+    const aimed = aimOf(state, env, under.x, under.y, action === 'wheel-in');
+    const lone = aimed === null ? outFrom(state, env) : null;
+    const at = lone?.at ?? under;
+    zoomAbout(root, env, action === 'wheel-in' ? ZOOM.step : 1 / ZOOM.step, at.x, at.y, lone?.place ?? aimed, mostNow(state), spreadOf(state));
     aimMet(state, env);
   }
   else if (action === 'zoom-in') {
@@ -2974,14 +2994,19 @@ export function actCyclical(state: CyclicalState, action: string, env: EngineEnv
     // deepest zoom it reaches is that galaxy's own and the next press dives. Zoomed about the middle from the web's height, it
     // reached 48 over a deep galaxy still at 9 of its own, the one first nearest having slid away, and that press fell back
     // there (coordinator-1211, 2026-12-12: the key "never dives").
-    const middle = viewAt(env.w, env.h, root.cam, spreadOf(state)).z >= ZOOM.smudgeFrom ? dotUnder(state, mid.x, mid.y, env, keyReach(env), true) : -1;
+    const lone = steeredTo(state, env);
+    const middle = lone >= 0 ? lone : viewAt(env.w, env.h, root.cam, spreadOf(state)).z >= ZOOM.smudgeFrom ? dotUnder(state, mid.x, mid.y, env, keyReach(env), true) : -1;
     if (middle >= 0 && focusDot(state, middle)) {
-      const at = dotAt(state, middle, env, root.camTo);
-      zoomAbout(root, env, ZOOM.step, at.x, at.y, { x: state.rails.matterX[middle], y: state.rails.matterY[middle] }, ZOOM.most, spreadOf(state));
+      steerAt(state, middle);
+      const at = sentAt(state, middle, env);
+      zoomAbout(root, env, ZOOM.step, at.x, at.y, { x: state.rails.matterX[middle], y: state.rails.matterY[middle] }, deepestOf(state, middle), spreadOf(state));
       if (inMeeting(state, middle)) root.camTo = camForDot(state, middle, root.camTo.z, at.x, at.y, env);
     } else zoomAbout(root, env, ZOOM.step, mid.x, mid.y, null, ZOOM.most, spreadOf(state));
   }
-  else if (action === 'zoom-out') zoomAbout(root, env, 1 / ZOOM.step, mid.x, mid.y, null, ZOOM.most, spreadOf(state));
+  else if (action === 'zoom-out') {
+    const lone = outFrom(state, env);
+    zoomAbout(root, env, 1 / ZOOM.step, lone?.at.x ?? mid.x, lone?.at.y ?? mid.y, lone?.place ?? null, ZOOM.most, spreadOf(state));
+  }
   // (Riding a meeting, ESC lets go of it and the view stays; an arrow lets go too.)
   else if (rideEnd(root) && action === 'wide') return;
   else if (action === 'left') step(-0.1, 0);
@@ -3323,7 +3348,8 @@ export function probeCyclical(state: CyclicalState, x: number, y: number, env: E
     const dot = hoverDot(state, x, y, env);
     if (dot >= 0) return galaxyLine(state, dot);
     // As far in as the web goes with nothing there: the nearest, where a roll shows the way to (`dive.ts`).
-    const next = view.z >= ZOOM.most * 0.999 ? dotUnder(state, x, y, env, Infinity) : -1;
+    const lone = steeredTo(state, env);
+    const next = lone >= 0 ? lone : view.z >= ZOOM.most * 0.999 ? dotUnder(state, x, y, env, Infinity) : -1;
     if (next >= 0) return `NEAREST · ${galaxyLine(state, next)}`;
   }
   // (THE MAP GATHERS GENTLY: its threads stand from the first moment, where today's still had to grow; but what is on the screen till the soup has cleared is the opening and the
@@ -3451,12 +3477,13 @@ export function zoomPast(state: CyclicalState, env: EngineEnv, aimed: boolean): 
   if (panesShown(state) !== 1) return;
   state.root.glide = null;
   const at = (aimed ? env.pointer : null) ?? { x: env.w / 2, y: env.h / 2 };
-  zoomAbout(state.root, env, ZOOM.step, at.x, at.y, aimOf(state, env, at.x, at.y, aimed), ZOOM.most * Math.pow(ZOOM.step, 24), spreadOf(state));
+  zoomAbout(state.root, env, ZOOM.step, at.x, at.y, aimOf(state, env, at.x, at.y, aimed), mostNow(state) * Math.pow(ZOOM.step, 24), spreadOf(state));
   aimMet(state, env);
 }
 
-/** The zoom dot `i` is drawn at, through the camera as drawn (`lift.ts`). */
-export const dotZoom = (state: CyclicalState, i: number, cam: Cam = state.root.cam): number => zoomOf(heightOf(cam.z, cam.lift ?? 0), pairLift(state, i)) || cam.z;
+/** The zoom dot `i`'s place is at, through the camera as drawn (`lift.ts`); and the one it is drawn at: the same on the map. */
+export const placeZoom = (state: CyclicalState, i: number, cam: Cam = state.root.cam): number => placeAt(state, i, heightOf(cam.z, cam.lift ?? 0), pairLift(state, i)) || cam.z;
+export const dotZoom = (state: CyclicalState, i: number, cam: Cam = state.root.cam): number => placeZoom(state, i, cam) * shareNow(state, i);
 
 /** Dot `i`'s ink on the web now (DIVE part 4: its colour in the sky inside a galaxy). */
 export const webInkOf = (state: CyclicalState, i: number): number => inkOf(state, i, null);
@@ -3485,7 +3512,7 @@ export function sizeAt(state: CyclicalState, i: number, zoom: number): number {
 export function dotAt(state: CyclicalState, i: number, env: EngineEnv, cam: Cam = state.root.cam): { x: number; y: number } {
   const own = pairPlace(state, i, liftView(env.w, env.h, cam, cam.z, spreadOf(state)), cam.z);
   if (own !== null) return own;
-  const s = Math.max(env.w / W, env.h / H) * dotZoom(state, i, cam) * spreadOf(state);
+  const s = Math.max(env.w / W, env.h / H) * placeZoom(state, i, cam) * spreadOf(state);
   return { x: env.w / 2 + nearOn(state.rails.matterX[i] - cam.x, W) * s, y: env.h / 2 + nearOn(state.rails.matterY[i] - cam.y, H) * s };
 }
 
