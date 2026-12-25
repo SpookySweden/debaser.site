@@ -36,5 +36,6 @@
  "check-visitor-limits.cjs": "speed: judge it at home, alone",
  "check-watch-summary.cjs": "the real database's own rules",
  "check-web-site-server.cjs": "a server of ours or the live site",
+ "check-world-afar.cjs": "the land behind ?land=1; needs its prepared land first (node Temp/record-alive/pack.cjs --look, five minutes at GitHub), without it it tests nothing. Run so on 2026-12-25: SHARES, TURN, SIZE, ROLL, OTHER green; FILE (17 of 32,640 samples), HAND (2.1 of 2 by a family) and POINT (6.6 of 6) red by a hair on GitHub's processors. Owner: the keeper of the land's line",
  "check-youtube-taste.cjs": "the real database's own rules"
 }

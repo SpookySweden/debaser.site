@@ -27,10 +27,10 @@ const PLANTS = {
   line: ['block-cut.ts', 'seatOn(c, s, turn, y, standOf(map.u, map.n, i)[0]);', 'seatOn(c, s, turn, y, 0);'],
   flat: ['block-cut.ts', 'lift[i] = web[i] = -galaxies.w[j];', 'lift[i] = web[i] = 0;'],
   // (`blink`: the block behind a cut only once it has come to rest.)
-  blink: ['block.ts', 'if (part < 1 && b.cut !== null && charted(state)) {', 'if (part <= 0 && b.cut !== null && !b.cut.leaving && charted(state)) {'],
+  blink: ['block.ts', 'if (part < 1 && charted(state)) under(', 'if (part <= 0 && b.cut?.leaving !== true && charted(state)) under('],
   // (`strip`: what lies beside the chart left as it was. `boxes`: a box's far corner not thought of.)
-  strip: ['block-room.ts', 'if (under && pixels[i] !== 0 && !beside', 'if (under && pixels[i] !== 0'],
-  boxes: ['block-room.ts', 'const corner = Math.hypot(sizeY, sizeZ) / 2;', 'const corner = 0;'],
+  strip: ['block-room.ts', 'pixels.fill(0, y * w, (y + 1) * w);', ''],
+  boxes: ['block-room.ts', 'const corner = Math.hypot(sizeY, sizeZ) / 2 + 0.003;', 'const corner = 0;'],
   meters: ['block-cut.ts', 'Object.assign(cut.rails, { entropy, potentialLeft, frictionNow });', ''],
   dust: ['block-cut.ts', 'const grains = Math.min(goo.n, dust.count);', 'const grains = 0;'],
   // (`beside`: the chart's hand reaching into the strips.)
@@ -236,7 +236,7 @@ part('look', () => {
   const numbers = new Map(map.slots);
   const { cycle } = cosmos;
   const before = run.draw();
-  run.at(0.4512);
+  run.at(0.4531);
   run.step(6, 0);
   let kept = 0;
   let moved = 0;
@@ -264,14 +264,18 @@ part('room', () => {
   // (In boxes as the helper sorts them, and as one long list: a copy of the arrays, so that nothing kept of the one is used for the other.)
   const plain = { ...dust, order: { luck: dust.order.luck, from: null } };
   let [worst, lit] = [0, 0];
+  // (By the plain way, whose strengths are the same to the last digit. The kernel looks into the very same boxes: `check-omega-block.cjs`, let, has it beside the plain way.)
+  const { TURNING } = e.lib('cyclical/block-turned.ts');
+  TURNING.kernel = false;
   for (const [angle, y, z, thicker, moving, only] of [[0, 0.25, 0, 0, 0, false], [3, 0.25, 0, 0, 1, false], [31, 0.25, 0, 0, 1, false], [45, 0.1, 0.12, 0, 0, true], [90, 0.4, -0.2, 0, 1, false], [133, 0.25, 0.05, 0, 0, false], [215, 0.02, 0.24, 0.05, 1, false], [300, 0.31, 0, 0.2, 0, false]]) {
-    const look = { a: (angle * Math.PI) / 180, x: 0.5, y, z, thicker, open: M.openWith(angle, 1 + (thicker * 11) / 0.23, z), moving, rings: true, only, pivot: -1 };
+    const look = { a: (angle * Math.PI) / 180, x: 0.5, y, z, thicker, open: M.openWith(angle, 1 + (thicker * 11) / 0.23, z), moving, rings: true, only, at: 0.6 };
     const [a, b] = [M.newRoom(), M.newRoom()];
-    M.paintRoom(a, { cosmos, places, order, dust, spacing }, look, chart, e.palette, env);
-    M.paintRoom(b, { cosmos, places: { ...places }, order: { luck: order.luck, from: null }, dust: plain, spacing }, look, chart, e.palette, env);
+    M.paintRoom(a, { cosmos, places, order, dust, spacing, f: 0, to: 1 }, look, chart, e.palette, env);
+    M.paintRoom(b, { cosmos, places: { ...places }, order: { luck: order.luck, from: null }, dust: plain, spacing, f: 0, to: 1 }, look, chart, e.palette, env);
     worst += off(a.best, b.best);
     lit += a.best.reduce((n, v) => n + (v > 0 ? 1 : 0), 0);
   }
+  TURNING.kernel = true;
   ok(worst === 0 && lit > 100000, `at eight angles, places and depths the boxes leave out nothing that shows (${worst} of ${lit} lit cells differ)`);
 
   // The window filled to every edge, at any shape of it, while it turns and at rest: no strip, no line, and above and below no second chart.
