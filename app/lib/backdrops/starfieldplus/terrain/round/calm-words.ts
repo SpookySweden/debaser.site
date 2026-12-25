@@ -14,8 +14,16 @@ int meadowKind(float wet) { return wet > 0.93 ? 9 : wet > 0.74 ? 8 : wet > 0.36 
 /* A wave comes in from 4 samples wide and is whole at 8. */
 float waveIn(float wave, float px) { return clamp((wave / px - 4.0) * 0.25, 0.0, 1.0); }
 `;
-/** The meadow's inks: its own for grass (the map's), the others as one sees them as a whole. */
-export const CALM_INK = 'vec3 calmInk(int on) { return on == 6 ? uGrown[1] : on == 7 ? uGrown[2] : on == 8 ? uGrown[3] : on == 9 ? uGrown[4] : uInk[0]; }';
+/** THE SMALLEST PATCH: 81 samples round one, a row of nine bits each, straw and wet. What holds no five by five of its own there is grass, or a hole filled where three in four of the 81 are straw, or wet: so a small patch goes and no new one is made. */
+export const CALM_PATCH = `
+int patchKind(int kind, int straw[9], int wet[9]) {
+  int own[9], a = 0, b = 0; for (int j = 0; j < 9; j += 1) { own[j] = kind == 6 ? straw[j] : kind >= 8 ? wet[j] : 511 & ~(straw[j] | wet[j]); for (int i = 0; i < 9; i += 1) { a += (straw[j] >> i) & 1; b += (wet[j] >> i) & 1; } }
+  for (int j = 0; j < 5; j += 1) { int row = own[j] & own[j + 1] & own[j + 2] & own[j + 3] & own[j + 4]; for (int i = 0; i < 5; i += 1) if (((row >> i) & 31) == 31) return kind; }
+  return a > 60 ? 6 : b > 60 ? 8 : 5;
+}
+`;
+/** The meadow's inks: its own for grass (the map's), the others as one sees them as a whole; from above reeds are sedge, so that only two break the calm. */
+export const CALM_INK = 'vec3 calmInk(int on) { return on == 6 ? uGrown[1] : on == 7 ? uGrown[2] : on >= 8 ? uGrown[3] : uInk[0]; }';
 
 /** The valley's sums stay word for word in their file (a check holds them to it); what is calmed is put in here, each place found once. */
 const PLACES: readonly (readonly [string, string])[] = [
