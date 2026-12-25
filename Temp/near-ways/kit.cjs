@@ -31,6 +31,8 @@ function stand(which, { told = true, near = true, worlds = process.env.WORLDS ==
   const late = [];
   if (near) { const BH = K.at('starfieldplus/band-helper'), make = K.at('starfieldplus/band-make').skySteps, field = K.at('cyclical/field').fieldFor; BH.bandThread.start = () => { const it2 = { onmessage: null, onerror: null, terminate: () => { late.length = 0; }, postMessage: (m) => { late.length = 0; late.push({ left: 45, done: () => { const { of } = m, work = make(field(of.kind, of.seed, of.radius, of.stage), of.radius, of.x, of.y, of.z, of.age); let step = work.next(); while (step.done !== true) step = work.next(); it2.onmessage?.({ data: { id: m.id, sky: step.value } }); } }); } }; return it2; }; }
   const answer = () => { for (const one of late.slice()) if ((one.left -= 1) <= 0) { late.splice(late.indexOf(one), 1); one.done(); } };
+  // (`first`, one more of what it is told: the engine as it is loaded, before there is a galaxy in it.)
+  arguments[1]?.first?.(K);
   const pixels = new Uint32Array(w * h);
   const state = D.omegaEngine.init(env, values);
   D.omegaEngine.step(state, values, env);
