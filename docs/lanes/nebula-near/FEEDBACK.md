@@ -40,3 +40,31 @@ If that holds: build it. If the near shell takes the helper more than about a te
 - The three claims that would turn red are named openly; that is right. The limit for loose dots may change with the finer shapes if the owner likes the look. The one bare place of 96 has to go. The row of 11 cells: mend the count, not the page.
 - Still to do before it can go on: the largest new jump on the page (the bright near piece leaving the picture), and a look at it in a real browser.
 - A dark cloud came out black in your still: find out whether that is the cloud or the still.
+
+## 06:49Z: the built page was ridden from end to end; two weak places are at the clouds
+Somebody rode the whole built page by the wheel and marked every stretch. **Inside a star-birth cloud got the best mark of all.** Two places near it are weak. All distances are in the cloud's own sizes from its middle. The rides were made with your switches OFF; that yours mend this or that is read from your code and report, not seen.
+
+### 1. GOING INTO a star-birth cloud (2 of 5), from 2.2 to 0.6
+Smeared swirls, straight cut edges, and a black hole in the middle that grows as one comes nearer (cloud 2360775729; at 1.8 the hole is about a tenth of the cloud, at 1.0 about a quarter of the picture). It is one flat picture made from 1.7, drawn out by its distances till it tears: the near gas moves off and nobody knows what stood behind it.
+- **From 2.2 to about 1.0: `near` should mend the hole,** for its three depths know what stands behind. Show it: the same ride with `near` on.
+- **From about 1.0 to 0.6: NOT mended.** That is the fold with black holes in your own report (`browser-fold-to-mend.png`), and the change from the cloud's own picture to the sky round you. This is the next thing to do, before anything finer.
+- Wanted: from 2.2 to 0.4 no hole through which one sees the galaxy where the gas is thick, no straight edge, and no cell of the old picture drawn out to more than twice its size. Rather a rough soft sky at once than a sharp one that is torn. A check with a planted fault: the old picture held on to till 0.6.
+- The ride to compare with: `Temp/WAYS/ride.cjs` on `claude/the-ways-survey`, ride `nebula-birth`, a cycle of 180 minutes. Yours with both switches on, beside today's, still by still.
+
+### 2. PAST a dark cloud (1 of 5): it is the AIM, and no cloud's fault
+Aimed at all the time, it slides out of the picture; then seventeen rolls of black. The cause stands in `cyclical/road.ts`, and the ride's own numbers agree with it:
+- What a roll in goes to (`choose`) is the galaxy's heart, a sun under the pointer, or else the place where the pointer's line meets the galaxy's DISC. **A cloud is nothing it knows.**
+- Nearer than `ROAD.near` = 900 to that place it lands on the nearest sun instead (`land`). 900 is four to seven of a cloud's sizes. So the cloud stood still under the pointer down to 5.2 of its sizes; there the wheel took a sun, the cloud began to slide (298, 170 to 244, 54 on the screen within six rolls), and at 1.9 it took another sun and turned away.
+- **The mend, a commit of its own behind a switch of its own:** with no sun and not the heart under the pointer, a cloud whose round is under it is what is meant, the nearest one first. What is followed is then the point on the pointer's line as far off as the cloud's middle, so it stays under the pointer all the way. The landing on a sun waits till one is within 0.4 of its size: in a star-birth cloud on a sun in it, as today; through a dark one straight on, and out on the other side. Suns and the heart keep going first, so no way in that works today changes.
+- A check: a roll in with the pointer on a cloud keeps it within 3 cells of the pointer down to 0.5, for ten clouds, dark and star-birth, above, in and below the disc. The planted fault: the landing at 900 as it is.
+- Other lanes change how a roll goes, too: merge `main` first and touch only `choose`, `roadIn` and `land`.
+
+### 3. What one sees in a dark cloud, once one gets there
+Your law goes by `kind === 'birth'` in several places, so a dark cloud stays as it is. Give it a look of its own: before you, a black shape with a thin brown rim against the galaxy's light; in it, the stars redden, go out one after the other and come back; the faintest brown-blue haze from the side most light comes from; never plain black for more than a few rolls. All from the galaxy's light that really falls on it, no floor.
+
+### Three small things that still count
+- **Jumps on the way in may be the clicks of the wheel.** In today's page those at 5.75 and 6.45 s are: flown with `every=10`, 14 and 22 the jumps move with it. Before you mend one, fly once with another `every`; what stays is yours. "No cut" has to know the wheel, or it is red for ever.
+- **`film.cjs` stops since HEARTH is on `main`:** its list of old clouds is empty from outside. Mended for `pick=new` in 81e1c531d, `claude/nebula-jump-1225`.
+- **Another lane goes first with a dead sun's light on the clouds near it:** a cloud gets `guests`, lamps that only shine and eat no gas, kept as `v.guests` and never in `v.lamps`. When you merge it they must reach `thrownAt` in `march.ts`, the lamps and the `Part` in `askAir`, and `airWord`; never the eaters, the tearing or the wind. "Every sun out: black" counts guests among the suns.
+
+**The order:** 1 (from 1.0 to 0.6), then 2, then 3, then speed at home.

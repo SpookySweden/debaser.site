@@ -173,3 +173,6 @@ Small chip, everything there, 37 ways in turns, 151 rounds: 24.4 ms as it is; 21
 1. **Don't spend work on a depth pass first, half-rate looks or fewer looks at an edge:** 2.5 ms at the most, all together.
 2. What will help: things thrown away BEFORE they are drawn (beside the picture, behind land, too small), and light and air once a thing, not once a corner. That is being proved on a bench now (`claude/think-swift-ground`, `Temp/swift-ground`); wait for it and go on with the look: water, bank, gravel, grass, rock.
 3. From the air it IS cells (3.6 ms from 40 km, corners 0.3; 5.5 from 4 km, 0.6). On the page's thread choosing the land takes 3.1 ms while walking, one in twenty over 9.3.
+
+## 06:48Z: the air comes like a sheet today: from outside black, one roll on flat grey
+Looked at on the site as it is: at 1,187 km over an old ice world the sky is black, at 740 km, one roll on, it is grey to the top of the picture; and the ground swaps its look within that same roll. On your road the air must be a thin shell seen edge on: first a bright line on the rim, then a band that grows over some ten rolls, thicker toward the horizon, the stars going out from below upward, black overhead last of all. Same way out again. Show it in the next film of the fall, one still a roll from 1,500 km to 100 km.
