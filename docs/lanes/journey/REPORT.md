@@ -2,7 +2,72 @@
 
 Branch `claude/journey`. **The key: `?journey=1`** (`app/lib/backdrops/journey-key.ts`; `&land=soft` without a real card). Newest ride on top.
 
-## Joined for ride 3, 25 December, 15:50Z (not ridden yet)
+## Ride 3, 25 December, 18:15Z: `rides/2026-12-25-1700/`, beside ride 2 in `beside-1.png` to `beside-8.png`
+**From the whole web to the grass and out to the map again: 224 stills, 4 CUTs, 4 black (13 in ride 2), none of them on the way in.** Same way as before. Built from c447fde85.
+**Don't read "none" as "never dark".** 100 to 111 have a veil just over the bar for `black`; to the eye they are black: 0.7 to 2.4 cells of 100 are brighter than 24 of 255, where 92 has 54.
+
+**What went in, on top of what is told below under "Joined for ride 3":** `galaxy-arms` 9b6de7b9f (the page draws the suns itself), `galaxy-suns` 266539ea9 (the small galaxies), `the-web` ca323568c (round 5) and `rope-to-galaxy` 7895a4304, whose way to one galaxy is on with the key's way under the map. **Left out:** `true-worlds` (by the feedback, ride 4), `one-cloth` (ride 3b), `main` after 15:20Z, `the-sky`. The galaxy's map stays off: it shows at rest, and every still is taken at rest.
+
+| Stretch | Stills | Black (ride 2) | Same | CUT | LATE |
+|---|---|---|---|---|---|
+| the whole web, web behind web | 7 | 0 (0) | 0 | | 0 |
+| in the web | 28 | 0 (0) | 3 | | 0 |
+| the whole web again, past the map | 5 | 0 (0) | 0 | 1 | 0 |
+| the map | 8 | 0 (0) | 0 | 1 | 1 |
+| into a rope | 10 | 0 (0) | 0 | | 0 |
+| to a galaxy | 16 | 0 (0) | 0 | | 4 |
+| among the arms | 42 | 0 (4) | 0 | | 1 |
+| its suns, one sun | 8 | 0 (0) | 0 | | 0 |
+| its worlds | 16 | 0 (0) | 0 | 1 | 1 |
+| the ball | 15 | 0 (0) | 0 | | 0 |
+| clouds, country, bank | 25 | 0 (0) | 0 | | 2 |
+| out again, every third roll | 44 | 4 (9) | | 1 | 3 |
+
+**The worst three seams**
+1. **97 to 111: out of the arms into the dark.** Fifteen rolls in which the light goes out and nothing comes, then at 112 to 116 another band of another making, with grains. *Between `galaxy-arms` and `near-ways`; `light-stays` isn't in here.*
+2. **62 to 67: the rope falls to pieces.** The thick yellow strands of 62 are lumps and rags at 63 to 65, at 66 thin powder, at 67 a violet web that lies another way. *Between the web under the map and `rope-to-galaxy`.*
+3. **209 to 215, on the way out:** a small galaxy alone in black for four rolls, then at one roll an orange ball of strokes over the whole picture. *The web under the map, about a small galaxy.*
+
+**Next worst:** 41 to 45, the map's flat blue bands, and the strands that come lie beside them and not on them; 126 to 132, seven rolls through dust with no world to go to; 154 to 155, black sky to grey violet in one roll; 187 to 188, the ball by day, one still later by night.
+**Smaller:** a purple corner cut off straight at 81 to 83, upper right and lower left; the ball turns so fast between two rolls (143 to 149) that one never sees the same coast twice.
+
+**Better than ride 2:** from the map to the galaxy whole there is always a web (68 to 71 were black); the galaxy has threads and torn streams about it; among the arms one flies through torn dark lanes over glowing gas (84 to 94) where brown patches were; one and the same drawn ball from a point to the bank; the CUT to the land lies at a point (125) and can't be seen but for the sun's place; a small galaxy is there on the way out.
+Page errors: none.
+
+### How a ride is made now, so that two can be laid beside each other
+1. **The page is waited for, not the clock.** A still is taken when the page has nothing left to make for that place, 60 s at the most; then it says `LATE`, and `rolls.tsv` says what was missing. Outside a galaxy the picture must also stand still, and that very picture is the still.
+2. **The sky's clock stands** and goes on by one second of the hour at each roll (`step` in `way.json`; it ran at a twentieth before). So a slow machine sees the same hour.
+3. **One fixed place in the web in depth** (`web.aim` in `way.json`): the pointer is on it at every roll. The wheel goes to the nearest thread under the pointer, which lies before that place, and so it slid out of the picture; in the ride's copy the place itself counts as what is under the pointer.
+4. Every still has its number in the strip in its name. `rolls.tsv` has four columns more, behind `mark`: seconds waited, what was missing, how many cells of 100 move by themselves, and in the web in depth where one stands (`web.stand`), for the web's keeper.
+- **Proved** (`web-twice.tsv`): the web in depth ridden twice. 29 of 35 rolls are the same picture (under 1 cell of 100 apart, most of them none). Not the same: 5 (LATE the first time), 23 (32 of 100) and 31 to 34 (16, nearly all of it faint). On one machine, once with other work beside it and once with little; a second machine there was none.
+- **Which stretch can't say when it is done:** the galaxy, its suns and its worlds. There only the helpers are asked (whether one still owes an answer), and suns, worlds and dust go on moving by themselves, so there two rides stay alike only in the large.
+- **Not laid beside ride 2 one to one:** 0 to 34, for the aim is new.
+- Two things LATE that are no fault: 66 to 69 (a row of finer pictures, some two minutes here) and 173 to 181 (squares of land far off; the picture stood still). A rented machine without a card; it says nothing about a visitor's.
+- **The web's page grows large:** 10 GB in one tab at the end of the way in. Whether the ride does it (its clock stands) isn't known.
+
+## Ride 3b, 25 December, 17:35Z: the top alone, `rides/2026-12-25-1700/top-1.png` to `top-3.png`
+**By one wheel from the whole in the dark to one galaxy whole, and back out: 84 stills, no CUT, 2 black.** Told apart from ride 3 and not counted into it. Built from `claude/one-cloth` 5f53ed2a8 alone (the web's line up to round 6 is in it), `?journey=cloth`. That switch leaves the way to one galaxy off; in the ride's own copy it opens it as well, for the lane says that it goes on from it.
+
+| Stretch | Stills | Black | Same | CUT | LATE |
+|---|---|---|---|---|---|
+| the whole web, past the map | 5 | 0 | 0 | 0 | 0 |
+| the map | 8 | 0 | 0 | 0 | 0 |
+| into a rope | 10 | 0 | 0 | 0 | 0 |
+| to a galaxy | 16 | 0 | 0 | 0 | 0 |
+| the galaxy whole | 3 | 2 | 1 | 0 | 1 |
+| out again, every roll | 42 | 0 | 0 | 0 | 0 |
+
+**The worst three seams**
+1. **35 and 38: a coarse web swells up over the whole picture,** thick yellow bands and grey rags, for one roll each. At 35 two thirds of the picture changed again half a second after the still. Between them, and on the way out at the same widths (44, 47), all is fine: so a picture made for a far wider place is stretched to here before the right one is laid. *The way to one galaxy, `toward-*.ts`.*
+2. **39 and 40: black.** The galaxy alone; its threads and torn streams only come at 41, after a minute's wait, and from there on they stay (42 to 44). They are made too late, not missing.
+3. **31 to 32:** golden strands in one roll, brown powder in the next, another web about the galaxy. On the way out the same change is at 52 and 53, and 53 is dimmer than both beside it.
+
+**Smaller:** 2 to 4, the map's yellow points come up as an oblong patch in the middle of the cloth, before the map does; 78 to 79 the same the other way. 5 and 6 are nearly one picture.
+**Way out against way in:** from 44 to 77 they are the same places with the same strands. The feedback's old point (nothing on the way in, a rich net on the way out) is gone, but for 32 to 40.
+**The page grows large:** its one tab held 5.2 GB at the whole and 9.8 GB at the galaxy; twice it was ended by the machine (16 GB) with a second ride beside it. Whether some of that is the ride's doing (its clock stands, so the same rest is made over and over) isn't known. Somebody should measure it on the plain page before it goes on.
+Page errors: none.
+
+## Joined for ride 3, 25 December, 15:50Z
 **What went in:** `the-web` e731ed442 (round 4), `galaxy-suns` f8fccaf25 with `galaxy-arms` a779c403f, `world-afar` 0ac89665c, `fly-the-land` 35ab02d31, `near-ways` 3cd0d2dba, `main` as of 15:20Z. **Left out:** the newest `the-sky` (1e270bb31: `nebula-near` in it clashes with `near-ways` in three files; its keeper has a patch for just that, it goes in next), `rope-to-galaxy`, `galaxy-map`.
 
 - **The arms need three things on, and the key does all three:** `POSTS.on` (the way down), `ARMS.on` (the clouds), and the suns' drawer put in its place (`SUNS.in = sunsIn`), a line that is in neither lane yet. The older map of a galaxy stays off (`GALAXY_MAP`).
@@ -95,8 +160,8 @@ Page errors: none.
 - `?land=1`, `?journey=under` and `?journey=out` do what they did. `?journey=toward` is left alone.
 
 ## The way, fixed in `Temp/JOURNEY/way.json`
-Universe 0, cycle 500, minute 24 of 60, the clock at a twentieth of its pace; galaxy 8813 (a grown spiral), sun 8, its world 3 (temperate); the land's own landing. Never changed without a word here.
-To ride: `node Temp/JOURNEY/ride.cjs --build`, then `--part in|out|under --to <folder>` side by side, then `strip.cjs <folder> <rides/date-time> --before <the last ride>`.
+Universe 0, cycle 500, minute 24 of 60, one second of the hour a roll; the web's place `web.aim`; galaxy 8813 (a grown spiral), sun 8, its world 3 (temperate); the land's own landing. Never changed without a word here.
+The clock of rides 1 and 2 is no more: see ride 3. To ride: `node Temp/JOURNEY/ride.cjs --build`, then `--part in|out|under --to <folder>` side by side, then `strip.cjs <folder> <rides/date-time> --before <the last ride>`.
 
 ## Proved
 - **Without the key the page is `main`'s, cell for cell:** the whole of ride 2 against `main` adfd17126: 1,604 pictures in 27 scenes, none differs. `NEAR_WAYS` left on, on purpose: seen at the first picture (at the first join).
