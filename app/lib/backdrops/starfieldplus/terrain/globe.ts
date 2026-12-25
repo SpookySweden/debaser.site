@@ -50,6 +50,7 @@ import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenB
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
 import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
+import { LAND } from '../../fly-the-land';
 import { GROWN as BEDS } from './grown/bedded';
 import { GROWN, growFor, landAwaited } from './grown/switch';
 import { strongAt } from './grown/thirst';
@@ -1886,6 +1887,8 @@ export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, wid
 function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
   ts.frame += 1;
   const frame = ts.frame;
+  // (FLY THE LAND: null but with its key: how far the camera is lifted where the card draws the ground, and here only the sky is.)
+  const lift = LAND.hand === null || warming ? null : LAND.hand.takes(w, now, width, height);
   const seen = seenOf(ts, w, now);
   const wt = seen.tiles;
   const { air, detail, read } = seen;
@@ -1906,7 +1909,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const turning = warming ? 0 : turnSome(ts, now.bakeMs ?? BAKE_MS, now.now ?? now0);
   // (Whole at once: by this thread, no helper's answer coming later, and none of it dissolving in.)
   if (ts.whole === true) wt.hand = null;
-  const baked = warming ? 0 : bakeSome(wt, ts.whole === true ? -Infinity : now.clock, Math.max(0, (now.bakeMs ?? BAKE_MS) - turning), now.now ?? now0, frame);
+  const baked = warming || lift !== null ? 0 : bakeSome(wt, ts.whole === true ? -Infinity : now.clock, Math.max(0, (now.bakeMs ?? BAKE_MS) - turning), now.now ?? now0, frame);
   // FIRE AND TIME: the land's past, worked out in a helper for where the view stands (nothing of it is drawn yet).
   if (GROWN_FIRE.on && w.grown && !warming && ts.whole !== true && now.camera !== undefined) firePast.now?.look(w, wt.rivers, now.camera.px, now.camera.py, now.camera.pz, now.airClock ?? now.clock, (now.now ?? now0)() / 1000);
   // T7 SPEED: at rest, this frame is the view the set of samples in the making is of, and takes a share of them.
@@ -1941,7 +1944,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // tied to the ground, M to the planet's turn.
   const cam = v.camera;
   const viaCam = cam !== undefined;
-  if (GROWN.rain && !warming) growFor(w, wt, cam, M, v.away, ts.whole === true);
+  if (GROWN.rain && !warming && lift === null) growFor(w, wt, cam, M, v.away, ts.whole === true);
   softenSnow(seen, (cam === undefined ? v.away : Math.hypot(cam.px, cam.py, cam.pz)) - 1);
   if (cam !== undefined) {
     toFacing(cam.px, cam.py, cam.pz, CE, 0);
@@ -1966,7 +1969,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const h0 = d0 - 1;
     const rt = (RAYCAST_FROM - h0) / (RAYCAST_FROM - RAYCAST_FULL);
     const rs = rt <= 0 ? 0 : rt >= 1 ? 1 : rt * rt * (3 - 2 * rt);
-    rayLift = rs * RELIEF * RELIEF_NEAR * (w.kind === 'shattered' ? STANDS : 1);
+    rayLift = lift === null ? rs * RELIEF * RELIEF_NEAR * (w.kind === 'shattered' ? STANDS : 1) : 0;
+    if (lift !== null) for (let n = 0; n < 3; n += 1) CE[n] *= (d0 + lift) / d0;
     closeIn = rs;
     nearBand = eight && h0 < CRISP_FROM_EIGHT;
     const step = eight && R8.step ? v.crispStep ?? 0 : 0;
@@ -2471,6 +2475,12 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
               if (kR > 0.8 * skyIn * (skyLit * (0.55 + 0.45 * low) + (sd > 0 ? twilight * sd * sd * low * 1.2 : 0))) sHit[s] = 0;
             }
           } else sHit[s] = thick === 0 || (RAY[7] >= air.height && (!edgeOn || RAY[7] * focal >= EDGE * RAY[6])) ? 1 : 0; // (Above the air: 1 where its ray is clear of it.)
+          continue;
+        }
+        if (lift !== null) {
+          // (FLY THE LAND: the ground is the card's; each cell here asks for itself whether it is sky.)
+          sBiome[s] = OFF;
+          sHit[s] = 0;
           continue;
         }
       }
