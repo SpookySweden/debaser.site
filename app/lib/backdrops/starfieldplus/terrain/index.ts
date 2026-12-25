@@ -45,6 +45,7 @@ export {
   cameraStep,
   cameraTurn,
   cameraWheel,
+  notchOf,
   groundAt,
   makeCamera,
   tiltOf,
