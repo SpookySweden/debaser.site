@@ -30,11 +30,11 @@ type Size = { readonly box: number; readonly sees: number; readonly many: number
  * than this a sun goes out softly as one passes it, small ones and great.
  */
 export const LAW = {
-  small: [{ box: 0.32, sees: 7, many: 100, bright: 1.6 }, { box: 0.16, sees: 7, many: 85, bright: 1.6 }, { box: 0.08, sees: 7, many: 75, bright: 1.6 }, { box: 0.04, sees: 8, many: 70, bright: 1.7 }] as Size[],
-  great: [{ box: 0.32, sees: 4, many: 200, bright: 26 }, { box: 0.16, sees: 5, many: 40, bright: 20 }] as Size[],
-  least: 0.12, most: 1, top: 44, soft: 0.09, strong: 1.15, arms: [0.35, 2.5] as readonly [number, number], blue: 2.4, bare: [0.95, 1.9] as readonly [number, number], near: [0.09, 0.13] as readonly [number, number],
+  small: [{ box: 0.32, sees: 7, many: 130, bright: 2 }, { box: 0.16, sees: 7, many: 120, bright: 2 }, { box: 0.08, sees: 7, many: 125, bright: 2 }, { box: 0.04, sees: 8, many: 130, bright: 2 }] as Size[],
+  great: [{ box: 0.32, sees: 5, many: 250, bright: 24 }, { box: 0.16, sees: 7, many: 46, bright: 22 }] as Size[],
+  least: 0.12, most: 1, top: 44, soft: 0.09, strong: 1.15, arms: [0.35, 2.5] as readonly [number, number], blue: 2.4, bare: [0.76, 1.9] as readonly [number, number], near: [0.088, 0.1] as readonly [number, number],
   thick: [0.045, 0.016] as readonly [number, number], knots: 0.5, spill: 11, crisp: 0.9, faintest: 0.06, dust: [1.4, 3] as readonly [number, number],
-  heart: 1.3, stream: 1, halo: 1, disc: 1, room: 7, reach: 0.45,
+  heart: 1.3, stream: 1, halo: 1, disc: 1, room: 9, reach: 0.45,
   /** How much of a place's dots suns may light (more is a glow), and how much of the light over that the glow keeps. */
   crowd: 0.3, keeps: 0.5, cap: 110,
 };
@@ -150,7 +150,7 @@ export const sunsIn: SunsIn = (pixels, w, h, camera, unit, look, share) => {
   const F = floats(k, 1, sizes.length * 16);
   sizes.forEach(({ box, sees, many, bright }, n) => {
     const great = n >= LAW.small.length;
-    F.set([box, sees * box, !great && box >= 0.08 ? 1 : 0, many * more, many * blue, LAW.least, great ? 0.02 * (box / 0.016) * box * box * bright * brighter : 3 * box * bright * brighter, great ? LAW.top : LAW.most, great ? 1 : 0, LAW.soft, great ? LAW.near[1] : LAW.near[0], LAW.thick[0], LAW.thick[1], box <= 0.16 ? LAW.knots : 0, n + 1, great ? 0.9 : 1], n * 16);
+    F.set([box, sees * box, !great && box >= 0.08 ? 1 : 0, many * more, many * blue, LAW.least, great ? 0.02 * (box / 0.016) * box * box * bright * brighter : 3 * box * bright * brighter, great ? LAW.top : LAW.most, great ? 1 : 0, LAW.soft, great ? LAW.near[1] : LAW.near[0], LAW.thick[0], LAW.thick[1], box <= 0.16 ? LAW.knots : 0, n + 1, 1], n * 16);
   });
   for (let n = 0; n < sizes.length; n += 1) k.family(n, look.seed & 0xffff);
   if (LAW.heart > 0) k.own(0, now.heart, 0.75 * LAW.heart, 1.5);

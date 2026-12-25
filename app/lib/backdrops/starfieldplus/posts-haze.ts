@@ -4,6 +4,7 @@
  * is what it is told: HEARTH's own five maps, inks and heart, so that both show one galaxy. With no WebAssembly there is none of it, and today's way stays (`hazeHere`).
  */
 import type { Camera } from './universe';
+import { ARMS } from './arms';
 import { BOX, MAPS, SIDE, STEP_OF, type Heart, type Inks, type Left } from './hearth';
 import { FOLDS_SIDE, foldsBySlices } from './nebula/folds';
 import { HAZE } from './posts-haze-kernel';
@@ -16,11 +17,33 @@ type Kernel = { readonly memory: WebAssembly.Memory; open(): number; window(many
  */
 type Two = readonly [number, number];
 export const LOOK = { on: true, dust: [0.7, 1.55] as Two, lumps: [0.6, 1] as Two, old: [0.27, 0.12] as Two, cold: [0.3, 0.27] as Two, toe: [0, 0.45] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 1.6] as Two, grow: 0.4, thin: 0.005, rise: 0.011, sure: [24, 14] as Two, low: [0.1, 0.035] as Two, until: 9, /** How long a stretch really is, of what `grow` allows: short, or a line guesses the clouds between two places it asks, otherwise in every picture. */ often: 0.2, /** How much of the heart's light is a glow (the rest its suns have). */ heart: 1 };
+/**
+ * ...with GALAXY ARMS (`arms.ts`), where clouds with an edge and suns stand in it: the march is what lies far behind them, darker between the arms; for a galaxy with all its young suns and for one with none, and between the two by how many it has left.
+ */
+export const LOOK_ARMS = {
+  young: { dust: [0.5, 1.3] as Two, old: [0.27, 0.02] as Two, cold: [0.55, 0.3] as Two, toe: [0, 0.9] as Two, young: [0, 0.1] as Two, births: [0, 0.06] as Two, blue: [1.3, 3.5] as Two, heart: [0.75, 0.15] as Two },
+  old: { dust: [0.7, 1.9] as Two, old: [0.27, 0.16] as Two, cold: [0.3, 0.1] as Two, toe: [0, 0.45] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 0.8] as Two, heart: [0.75, 0.12] as Two },
+};
+/** From so high over the disc (radii) to so little. */
+const HEART_HIGH = [0.3, 0.03] as const;
+/** What the march looks like in a galaxy with so many young suns left. */
+function lookNow(young: number, high: number): Omit<typeof LOOK, 'on'> {
+  if (!ARMS.on) return LOOK;
+  const [a, b] = [LOOK_ARMS.old, LOOK_ARMS.young];
+  const t = Math.min(1, young);
+  // (The heart's glow by how high over the disc one is: from above a gold ball, from among the arms a small crowd of suns. In steps of a fiftieth, for its table is made anew.)
+  const down = Math.round(50 * Math.max(0, Math.min(1, Math.log(HEART_HIGH[0] / Math.max(1e-4, high)) / Math.log(HEART_HIGH[0] / HEART_HIGH[1])))) / 50;
+  const mid = (p: Two, q: Two): Two => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+  // (...and the old suns' light between the arms goes the same way, in the first half of it.)
+  const [much, least] = mid(a.old, b.old);
+  const glows = much * (least / much) ** Math.min(1, 1.7 * down + 0.12);
+  return { ...LOOK, dust: mid(a.dust, b.dust), old: [mid(a.old, b.old)[0], glows], cold: mid(a.cold, b.cold), toe: mid(a.toe, b.toe), young: mid(a.young, b.young), births: mid(a.births, b.births), blue: mid(a.blue, b.blue), heart: mid(a.heart, b.heart)[0] * (mid(a.heart, b.heart)[1] / mid(a.heart, b.heart)[0]) ** down };
+}
 let kernel: Kernel | null | undefined;
 let opened: ArrayBuffer | null = null;
 let rooms = { many: 0, cells: 0 };
 /** What was put in last: whose maps, whose heart. */
-const inside = { whose: Number.NaN, map: null as Float32Array | null, left: '', folds: null as Uint8Array | null, heart: null as Float32Array | null, /** DOTS AND GLOW: how much cold gas there is to so much dust, and how much of the light is glow. */ cold: 1, glow: 1 };
+const inside = { whose: Number.NaN, map: null as Float32Array | null, left: '', folds: null as Uint8Array | null, heart: null as Float32Array | null, glows: 1, young: 1, /** DOTS AND GLOW: how much cold gas there is to so much dust, and how much of the light is glow. */ cold: 1, glow: 1 };
 
 export function hazeKernel(): Kernel | null {
   if (kernel !== undefined) return kernel;
@@ -41,6 +64,8 @@ function turned(pattern: Float32Array): Float32Array {
 }
 /** The folds (NEBULAE's own block of stirred gas, half a second's work once for the page), made ahead with the first galaxy, a piece at a time. */
 let folds: Uint8Array | null = null;
+/** The folds, if they are made. */
+export const foldsMade = (): Uint8Array | null => folds;
 export function* readyFolds(): Generator<void, void, void> {
   if (hazeKernel() === null) return;
   folds ??= yield* foldsBySlices();
@@ -132,7 +157,7 @@ export function* hazeMaps(whose: number, map: Float32Array, left: Left, folds: U
     if (y % 64 === 63) yield;
   }
   k.coarser();
-  Object.assign(inside, { whose, map, left: key, cold: Math.min(6, left.gas / Math.max(0.02, thick)), glow });
+  Object.assign(inside, { whose, map, left: key, young: left.young, cold: Math.min(6, left.gas / Math.max(0.02, thick)), glow });
 }
 
 /** Those of a galaxy's own suns that stand in it, each a dot of its own ink where it is, dimmed by the gas before it: by how much of the line lies this side of it. (The brighter of the two in each colour: a sun never darkens.) */
@@ -192,6 +217,7 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
     rooms = { many: W * H, cells: w * h };
     turns = 0;
   }
+  const LOOKS = lookNow(inside.young, Math.abs(camera.y / unit));
   const { buffer } = k.memory;
   if (opened !== buffer) {
     opened = buffer;
@@ -202,13 +228,14 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   P.set([camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx * by, camera.ry * by, camera.rz * by, camera.ux * by, camera.uy * by, camera.uz * by, 1 / BOX, (BOX / 2 - 0.03) ** 2, heart?.flat ?? 0, heart?.reach ?? 1]);
   [inks.old, inks.blue, inks.white, inks.birth, inks.cold].forEach((ink, n) => P.set(ink, 16 + n * 3));
   // (How far down in the gas the eye itself is: 0 to 1.)
-  const inIt = Math.max(0, Math.min(1, (LOOK.low[0] - Math.abs(camera.y / unit)) / (LOOK.low[0] - LOOK.low[1])));
+  const inIt = Math.max(0, Math.min(1, (LOOKS.low[0] - Math.abs(camera.y / unit)) / (LOOKS.low[0] - LOOKS.low[1])));
   const at = ([far, close]: Two): number => far + (close - far) * near;
-  P.set([at(LOOK.dust), at(LOOK.lumps), by, LOOK.grow, at(LOOK.cold) * inside.cold, LOOK.thin, LOOK.rise, at(LOOK.toe), at(LOOK.young), at(LOOK.births), at(LOOK.old), at(LOOK.blue), LOOK.sure[0] + (LOOK.sure[1] - LOOK.sure[0]) * inIt, inIt, LOOK.until, LOOK.often], 34);
-  if (heart !== null && inside.heart !== heart.a) {
+  P.set([at(LOOKS.dust), at(LOOKS.lumps), by, LOOKS.grow, at(LOOKS.cold) * inside.cold, LOOKS.thin, LOOKS.rise, at(LOOKS.toe), at(LOOKS.young), at(LOOKS.births), at(LOOKS.old), at(LOOKS.blue), LOOKS.sure[0] + (LOOKS.sure[1] - LOOKS.sure[0]) * inIt, inIt, LOOKS.until, LOOKS.often], 34);
+  if (heart !== null && (inside.heart !== heart.a || inside.glows !== LOOKS.heart)) {
     const table = new Float32Array(buffer, k.at(1), 1024 * 4);
-    for (let i = 0; i < 1024; i += 1) for (let c = 0; c < 3; c += 1) table[i * 4 + c] = heart.a[i * 3 + c] * LOOK.heart;
+    for (let i = 0; i < 1024; i += 1) for (let c = 0; c < 3; c += 1) table[i * 4 + c] = heart.a[i * 3 + c] * LOOKS.heart;
     inside.heart = heart.a;
+    inside.glows = LOOKS.heart;
   }
   // (The middle of the picture is the middle of the lines, whatever is over at the edge: a line's dots are `every` from the corner.)
   shifted(P, W, H, w, h, every);
@@ -231,8 +258,8 @@ function shifted(P: Float32Array, W: number, H: number, w: number, h: number, ev
 const last = { from: new Float64Array(16), odd: 0, fresh: 0, of: '' };
 /** Moved by less than this share of a line's width, it stands. */
 const STANDS = 0.02;
-/** How many dots a line of sight stands for, each way: about as many lines whatever the window, for each asks often (`often`). */
-export const everyOf = (cells: number): number => (cells > 150_000 ? 10 : cells > 100_000 ? 9 : 8);
+/** How many dots a line of sight stands for, each way: about as many lines whatever the window, for each asks often (`often`). (GALAXY ARMS: fewer, for what has an edge stands before it; and calmer so: 185 flashes on the bench's way, 273 before.) */
+export const everyOf = (cells: number): number => (cells > 150_000 ? 10 : cells > 100_000 ? 9 : 8) * (ARMS.on ? 1.5 : 1);
 /** One picture of it, as `drawHaze`, with what can be kept from the last one kept. `of`: whose, and in what light. */
 export function hazeNow(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, inks: Inks, heart: Heart | null, share: number, ground: number, near: number, of: string, veil: number): boolean {
   const now = [camera.x / unit, camera.y / unit, camera.z / unit, camera.fx, camera.fy, camera.fz, camera.rx, camera.ry, camera.rz, camera.focal, near];

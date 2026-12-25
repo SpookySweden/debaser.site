@@ -22,8 +22,8 @@ extern u8 __heap_base;
 #define ABS wasm_f32x4_abs
 #define SEL wasm_v128_bitselect
 /* (UPTO: four numbers more a line: how much dust there is up to four distances, so that a sun is dimmed by what lies before it and by nothing else.) */
-static f32 *P, *TABLE, *STEP, *SKY, *UPTO; static i16 *MAP[4]; static u8 *FOLD; static u32 *PIX; static i32 SKYROOM;
-static u32 top_;
+static f32 *P, *TABLE, *STEP, *SKY, *UPTO, *LUCK; static i16 *MAP[4]; static u8 *FOLD; static u32 *PIX; static i32 SKYROOM;
+static u32 top_; static i32 luckw_, luckh_;
 static u32 room(u32 bytes) { const u32 at = (top_ + 63) & ~63u; top_ = at + bytes; return at; }
 /** Rooms, once: the numbers, the heart's table, the pattern, the maps at four finenesses (eight small numbers a place), the folds. */
 __attribute__((export_name("open"))) i32 open_(void) {
@@ -34,9 +34,9 @@ __attribute__((export_name("open"))) i32 open_(void) {
 static u32 base_;
 /** ...and by the window: what each line saw (`many` of them), the picture. */
 __attribute__((export_name("window"))) i32 window_(i32 many, i32 cells) {
-  if (!base_) base_ = top_; top_ = base_; const u32 a = room((u32)many * 16 + 64), b = room((u32)cells * 4 + 64), u_ = room((u32)many * 16 + 64);
+  if (!base_) base_ = top_; top_ = base_; const u32 a = room((u32)many * 16 + 64), b = room((u32)cells * 4 + 64), u_ = room((u32)many * 16 + 64), l_ = room((u32)(cells + 4096) * 4 * 2);
   const u32 have = __builtin_wasm_memory_size(0) * 65536u; if (top_ > have && __builtin_wasm_memory_grow(0, (top_ - have + 65535) >> 16) == (u32)-1) return 0;
-  SKY = (f32 *)a; PIX = (u32 *)b; UPTO = (f32 *)u_; SKYROOM = many; return 1;
+  SKY = (f32 *)a; PIX = (u32 *)b; UPTO = (f32 *)u_; LUCK = (f32 *)l_; luckw_ = 0; SKYROOM = many; return 1;
 }
 __attribute__((export_name("at"))) i32 at_(i32 what) { return what == 0 ? (i32)P : what == 1 ? (i32)TABLE : what == 2 ? (i32)STEP : what == 3 ? (i32)MAP[0] : what == 4 ? (i32)FOLD : what == 5 ? (i32)SKY : what == 7 ? (i32)UPTO : (i32)PIX; }
 /** The coarser maps out of the finest: each place the mean of four. */
@@ -193,20 +193,32 @@ __attribute__((export_name("mend"))) void mend(i32 W, i32 H, i32 from, f32 turne
 /** How bright all the lines are together, 0 to 1. */
 __attribute__((export_name("level"))) f32 level_(i32 many) { V sum = F(0); for (i32 i = 0; i < many; i += 1) sum = ADD(sum, MIN(wasm_v128_load(SKY + i * 4), F(255))); return (wasm_f32x4_extract_lane(sum, 0) * 0.3f + wasm_f32x4_extract_lane(sum, 1) * 0.5f + wasm_f32x4_extract_lane(sum, 2) * 0.2f) / (many * 255.0f); }
 /** Up to the dots (`by` to a line), evenly between lines, in the page's 4 x 4 pattern in twenty steps; `share` of it over what is there, of which `veil` goes, however dark the march is there: so one passes into the other as light does; `opens`: how far the eye is open. */
+/** Each dot's own luck, once for a window. */
+static void lucky(i32 w, i32 h) {
+  if (luckw_ == w && luckh_ == h) return; luckw_ = w; luckh_ = h; for (i32 y = 0; y < h; y += 1) for (i32 x0 = 0; x0 < w; x0 += 4) {
+      V luck_ = wasm_i32x4_mul(wasm_i32x4_add(wasm_i32x4_splat((i32)((u32)x0 * 0x1f123bb5u + (u32)y * 0x5f356495u)), wasm_i32x4_make(0, 0x1f123bb5, 0x3e24776a, 0x5d36b31f)), wasm_i32x4_const_splat(0x2c1b3c6d)); luck_ = wasm_v128_xor(luck_, wasm_u32x4_shr(luck_, 15)); luck_ = wasm_i32x4_mul(luck_, wasm_i32x4_const_splat(0x297a2d39));
+      wasm_v128_store(LUCK + y * ((w + 3) & ~3) + x0, SUB(MUL(wasm_f32x4_convert_i32x4(wasm_u32x4_shr(luck_, 12)), F(1 / 1048576.0)), F(0.5))); }
+}
 __attribute__((export_name("lay"))) void lay(i32 w, i32 h, i32 W, i32 H, f32 by, f32 share, u32 ground, f32 veil, f32 opens) {
-  const f32 inv = 1 / by; const V low = wasm_i32x4_const_splat(255), full = wasm_i32x4_const_splat((i32)0xff000000), Ground = wasm_i32x4_splat((i32)ground), Share = F(share * 0.994f);
+  lucky(w, h); const f32 inv = 1 / by; const V low = wasm_i32x4_const_splat(255), full = wasm_i32x4_const_splat((i32)0xff000000), Ground = wasm_i32x4_splat((i32)ground), Share = F(share * 0.994f);
   for (i32 y = 0; y < h; y += 1) {
-    f32 v = (y + 0.5f) * inv - 0.5f; v = v < 0 ? 0 : v > H - 1.001f ? H - 1.001f : v; const i32 j = (i32)v; const V b = F(v - j); const f32 *r0 = SKY + j * W * 4, *r1 = r0 + W * 4, *pattern = STEP + (y & 3) * 4; u32 *row = PIX + y * w; i32 was_ = -9; V left = F(0), right = F(0);
+    f32 v = (y + 0.5f) * inv - 0.5f; v = v < 0 ? 0 : v > H - 1.001f ? H - 1.001f : v; const i32 j = (i32)v; const V b = F(v - j); const f32 *r0 = SKY + j * W * 4, *r1 = r0 + W * 4, *pattern = STEP + (y & 3) * 4, *luckrow = LUCK + y * ((w + 3) & ~3); u32 *row = PIX + y * w; i32 was_ = -9; V left = F(0), right = F(0);
     // (Four dots to a line, as nearly always: a line's own four lie half way to its neighbour on either side, so three lines and two sets of shares do for all four at once.)
     const i32 four = by == 4; V before = F(0), here = F(0), after = F(0);
 #define NODE(i) ({ const i32 i_ = (i) < 0 ? 0 : (i) > W - 1 ? W - 1 : (i); const V p_ = wasm_v128_load(r0 + i_ * 4); ADD(p_, MUL(SUB(wasm_v128_load(r1 + i_ * 4), p_), b)); })
     if (four) { here = NODE(0); before = here; after = here; }
     for (i32 x0 = 0; x0 < w; x0 += 4) {
-      V R, G, B;
+      V R, G, B; i32 one_;
       if (four) {
         const i32 m = x0 >> 2; if (m > 0) { before = here; here = after; } after = NODE(m + 1); const V lo = SUB(before, here), hi = SUB(after, here), l_ = wasm_f32x4_const(0.375f, 0.125f, 0, 0), h_ = wasm_f32x4_const(0, 0, 0.125f, 0.375f);
 #define FOUR_(k) ADD(wasm_i32x4_shuffle(here, here, k, k, k, k), ADD(MUL(wasm_i32x4_shuffle(lo, lo, k, k, k, k), l_), MUL(wasm_i32x4_shuffle(hi, hi, k, k, k, k), h_)))
         R = FOUR_(0); G = FOUR_(1); B = FOUR_(2);
+      } else if (({ const f32 a_ = (x0 + 0.5f) * inv - 0.5f, b_ = (x0 + 3 + 0.5f) * inv - 0.5f; one_ = (i32)a_; a_ >= 0 && b_ <= W - 1.001f && one_ == (i32)b_; })) {
+        // (All four between the same two lines, as nearly always where a line stands for many dots: the same sums, once for all four.)
+        if (one_ != was_) { const V a0 = wasm_v128_load(r0 + one_ * 4), a1 = wasm_v128_load(r1 + one_ * 4), b0 = wasm_v128_load(r0 + one_ * 4 + 4), b1 = wasm_v128_load(r1 + one_ * 4 + 4); left = ADD(a0, MUL(SUB(a1, a0), b)); right = SUB(ADD(b0, MUL(SUB(b1, b0), b)), left); was_ = one_; }
+        const V at_ = SUB(SUB(MUL(ADD(F(x0), wasm_f32x4_const(0.5f, 1.5f, 2.5f, 3.5f)), F(inv)), F(0.5f)), F(one_));
+#define SAME_(k) ADD(wasm_i32x4_shuffle(left, left, k, k, k, k), MUL(wasm_i32x4_shuffle(right, right, k, k, k, k), at_))
+        R = SAME_(0); G = SAME_(1); B = SAME_(2);
       } else {
       V c[4]; for (i32 q = 0; q < 4; q += 1) { f32 u = (x0 + q + 0.5f) * inv - 0.5f; u = u < 0 ? 0 : u > W - 1.001f ? W - 1.001f : u; const i32 i = (i32)u; if (i != was_) { const V a0 = wasm_v128_load(r0 + i * 4), a1 = wasm_v128_load(r1 + i * 4), b0 = wasm_v128_load(r0 + i * 4 + 4), b1 = wasm_v128_load(r1 + i * 4 + 4); left = ADD(a0, MUL(SUB(a1, a0), b)); right = SUB(ADD(b0, MUL(SUB(b1, b0), b)), left); was_ = i; } c[q] = ADD(left, MUL(right, F(u - i))); }
       const V p = wasm_i32x4_shuffle(c[0], c[1], 0, 4, 1, 5), q = wasm_i32x4_shuffle(c[2], c[3], 0, 4, 1, 5), r = wasm_i32x4_shuffle(c[0], c[1], 2, 6, 3, 7), s = wasm_i32x4_shuffle(c[2], c[3], 2, 6, 3, 7); R = wasm_i64x2_shuffle(p, q, 0, 2); G = wasm_i64x2_shuffle(p, q, 1, 3); B = wasm_i64x2_shuffle(r, s, 0, 2);
@@ -214,8 +226,7 @@ __attribute__((export_name("lay"))) void lay(i32 w, i32 h, i32 W, i32 H, f32 by,
       { const V m = MIN(MUL(MAX(R, MAX(G, B)), F(1 / 255.0)), F(1)), o = opens < 1 ? ADD(F(opens), MUL(F(1 - opens), MUL(m, MUL(m, MUL(m, m))))) : F(opens); R = MUL(R, o); G = MUL(G, o); B = MUL(B, o); } /* (Closing, it leaves the brightest as bright: a white heart went grey.) */
       const V top = MAX(R, MAX(G, B)), Q_ = MUL(top, F(share));
       // (FADES: the pattern's first dots come all at once where light is one part in 255, so the faintest light ended in a line, a circle round the heart. Each dot asks a little more or less than its light, by its own fixed luck, and so the light thins out to nothing.)
-      V luck_ = wasm_i32x4_mul(wasm_i32x4_add(wasm_i32x4_splat((i32)((u32)x0 * 0x1f123bb5u + (u32)y * 0x5f356495u)), wasm_i32x4_make(0, 0x1f123bb5, 0x3e24776a, 0x5d36b31f)), wasm_i32x4_const_splat(0x2c1b3c6d)); luck_ = wasm_v128_xor(luck_, wasm_u32x4_shr(luck_, 15)); luck_ = wasm_i32x4_mul(luck_, wasm_i32x4_const_splat(0x297a2d39));
-      const V n_ = SUB(MUL(wasm_f32x4_convert_i32x4(wasm_u32x4_shr(luck_, 12)), F(1 / 1048576.0)), F(0.5)), much_ = MUL(MIN(MUL(Q_, F(FADES)), F(5)), MAX(F(0), SUB(F(1), MUL(Q_, F(1 / 40.0))))), level = wasm_i32x4_min(wasm_i32x4_trunc_sat_f32x4(MAX(F(0), ADD(Q_, MUL(n_, much_)))), wasm_i32x4_const_splat(LEVELS - 1));
+      const V n_ = wasm_v128_load(luckrow + x0), much_ = MUL(MIN(MUL(Q_, F(FADES)), F(5)), MAX(F(0), SUB(F(1), MUL(Q_, F(1 / 40.0))))), level = wasm_i32x4_min(wasm_i32x4_trunc_sat_f32x4(MAX(F(0), ADD(Q_, MUL(n_, much_)))), wasm_i32x4_const_splat(LEVELS - 1));
       V step = wasm_f32x4_make(pattern[wasm_i32x4_extract_lane(level, 0) * 16], pattern[wasm_i32x4_extract_lane(level, 1) * 16 + 1], pattern[wasm_i32x4_extract_lane(level, 2) * 16 + 2], pattern[wasm_i32x4_extract_lane(level, 3) * 16 + 3]);
       step = MUL(step, MIN(F(1), DIV(ADD(wasm_f32x4_convert_i32x4(level), F(1)), MAX(Q_, F(1e-3)))));
       V shows = wasm_f32x4_gt(step, F(0)); if (x0 + 4 > w) shows = wasm_v128_and(shows, wasm_i32x4_lt(wasm_i32x4_const(0, 1, 2, 3), wasm_i32x4_splat(w - x0))); if (veil > 0) { shows = wasm_i32x4_const_splat(-1); if (x0 + 4 > w) shows = wasm_i32x4_lt(wasm_i32x4_const(0, 1, 2, 3), wasm_i32x4_splat(w - x0)); } else if (!wasm_v128_any_true(shows)) continue;
