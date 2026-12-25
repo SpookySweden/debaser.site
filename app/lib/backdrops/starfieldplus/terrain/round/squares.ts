@@ -57,7 +57,7 @@ export function makeNode(g: number, f: number, i: number, j: number, parent: Nod
 export const kidsOf = (n: Node): Node[] => (n.kids ??= [0, 1, 2, 3].map((k) => makeNode(n.g + 1, n.f, n.i * 2 + (k & 1), n.j * 2 + (k >> 1), n)));
 
 /** An eye: where it is (metres from the world's middle, doubles), its three ways, how wide a cell is (radians), and how many times too tall the land is drawn. */
-export type Eye = { at: Three; right: Three; down: Three; ahead: Three; cell: number; w: number; h: number; tall: number };
+export type Eye = { at: Three; right: Three; down: Three; ahead: Three; cell: number; w: number; h: number; tall: number; /** How high it is over the ground it looks at (metres); not told: on the ground. */ up?: number };
 export const dot = (a: ArrayLike<number>, b: ArrayLike<number>): number => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /** From how far on a node gives way to its four kids. */
@@ -109,36 +109,18 @@ export function pick(roots: readonly Node[], eye: Eye, stepCells: number, deepes
 
 /**
  * What a nearer hill surely hides, left out: `drawn` (near ones first) goes to `shown`. Over each of the picture's columns stands how high the land has surely come: a node hides all that lies under its own lowest height, from edge
- * to edge of what it surely covers. Only for an eye that looks along the land; it leaves out faces, never land that is asked for.
+ * to edge of what it surely covers. (Nothing new is made for a node: it runs at every picture.) Only for an eye that looks along the land; it leaves out faces, never land that is asked for.
  */
 const COLUMNS = 100, risen = new Float64Array(COLUMNS);
 export function unhidden(drawn: readonly Pick[], eye: Eye, shown: Pick[]): void {
-  shown.length = 0;
-  const re = Math.sqrt(dot(eye.at, eye.at)), up: Three = [eye.at[0] / re, eye.at[1] / re, eye.at[2] / re], level = Math.abs(dot(eye.right, up)) < 1e-6 && Math.abs(dot(eye.ahead, up)) < 0.8;
-  if (!level) { for (const p of drawn) shown.push(p); return; }
-  const lie = Math.sqrt(1 - dot(eye.ahead, up) ** 2), on: Three = [0, 1, 2].map((c) => (eye.ahead[c] - up[c] * dot(eye.ahead, up)) / lie) as Three, side = (eye.w / 2) * eye.cell * 1.35 / Math.max(0.5, lie), V: Three = [0, 0, 0];
-  risen.fill(-1e9);
-  for (const p of drawn) {
-    const n = p.node;
-    // Its box's eight corners on the upright picture before the eye: across, and how steep up.
-    let x0 = 1e9, x1 = -1e9, top = -1e9, sure = 1e9, near = 1e9; const tall = eye.tall, flat = (n.hx * n.hx + n.hy * n.hy) / (2 * RADIUS), xs: number[] = [];
-    for (let k = 0; k < 4; k += 1) {
-      const a = k & 1 ? n.hx : -n.hx, b = k & 2 ? n.hy : -n.hy;
-      for (const [h, which] of [[n.high * tall, 1], [n.low * tall - flat, 0]] as const) {
-        for (let c = 0; c < 3; c += 1) V[c] = n.mid[c] * (RADIUS + h) + n.ea[c] * a + n.eb[c] * b - eye.at[c];
-        const z = dot(V, on); near = Math.min(near, z); const x = dot(V, eye.right) / Math.max(1e-3, z), y = dot(V, up) / Math.max(1e-3, z);
-        if (which === 1) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); top = Math.max(top, y); xs.push(x); } else sure = Math.min(sure, y);
-      }
-    }
-    if (near <= Math.max(n.hx, n.hy) * 0.05) { shown.push(p); continue; }
-    const c0 = Math.max(0, Math.floor(((x0 / side + 1) / 2) * COLUMNS)), c1 = Math.min(COLUMNS - 1, Math.floor(((x1 / side + 1) / 2) * COLUMNS)); let seen = c0 > c1;
-    for (let c = c0; c <= c1 && !seen; c += 1) if (top > risen[c]) seen = true;
-    if (seen) shown.push(p);
-    if (p.part >= 0) continue;
-    // (Surely covered: between its second and third corner across.)
-    xs.sort((q, r) => q - r); const s0 = Math.ceil(((xs[1] / side + 1) / 2) * COLUMNS), s1 = Math.floor(((xs[2] / side + 1) / 2) * COLUMNS) - 1;
-    for (let c = Math.max(0, s0); c <= Math.min(COLUMNS - 1, s1); c += 1) if (sure > risen[c]) risen[c] = sure;
-  }
+  shown.length = 0; const at = eye.at, R = eye.right, re = Math.sqrt(dot(at, at)), u0 = at[0] / re, u1 = at[1] / re, u2 = at[2] / re, up: Three = [u0, u1, u2], steep = dot(eye.ahead, up); if (!(Math.abs(dot(R, up)) < 1e-6 && Math.abs(steep) < 0.8)) { for (let k = 0; k < drawn.length; k += 1) shown.push(drawn[k]); return; }
+  const lie = Math.sqrt(1 - steep ** 2), o0 = (eye.ahead[0] - u0 * steep) / lie, o1 = (eye.ahead[1] - u1 * steep) / lie, o2 = (eye.ahead[2] - u2 * steep) / lie, side = (eye.w / 2) * eye.cell * 1.35 / Math.max(0.5, lie), a0 = at[0], a1 = at[1], a2 = at[2], r0 = R[0], r1 = R[1], r2 = R[2], tall = eye.tall; risen.fill(-1e9);
+  for (let i = 0; i < drawn.length; i += 1) { const p = drawn[i], n = p.node, m = n.mid, A = n.ea, B = n.eb, hx = n.hx, hy = n.hy, flat = (hx * hx + hy * hy) / (2 * RADIUS), hi = RADIUS + n.high * tall, lo = RADIUS + (n.low * tall - flat); let x0 = 1e9, x1 = -1e9, top = -1e9, sure = 1e9, near = 1e9, s0_ = 0, s1_ = 0, s2_ = 0, s3_ = 0;
+    for (let k = 0; k < 4; k += 1) { const a = k & 1 ? hx : -hx, b = k & 2 ? hy : -hy; let v0 = m[0] * hi + A[0] * a + B[0] * b - a0, v1 = m[1] * hi + A[1] * a + B[1] * b - a1, v2 = m[2] * hi + A[2] * a + B[2] * b - a2, z = v0 * o0 + v1 * o1 + v2 * o2; if (z < near) near = z; let q = z > 1e-3 ? z : 1e-3; const x = (v0 * r0 + v1 * r1 + v2 * r2) / q, y = (v0 * u0 + v1 * u1 + v2 * u2) / q; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y > top) top = y; if (k === 0) s0_ = x; else if (k === 1) s1_ = x; else if (k === 2) s2_ = x; else s3_ = x;
+      v0 = m[0] * lo + A[0] * a + B[0] * b - a0; v1 = m[1] * lo + A[1] * a + B[1] * b - a1; v2 = m[2] * lo + A[2] * a + B[2] * b - a2; z = v0 * o0 + v1 * o1 + v2 * o2; if (z < near) near = z; q = z > 1e-3 ? z : 1e-3; const y2 = (v0 * u0 + v1 * u1 + v2 * u2) / q; if (y2 < sure) sure = y2; }
+    if (near <= Math.max(hx, hy) * 0.05) { shown.push(p); continue; }
+    const c0 = Math.max(0, Math.floor(((x0 / side + 1) / 2) * COLUMNS)), c1 = Math.min(COLUMNS - 1, Math.floor(((x1 / side + 1) / 2) * COLUMNS)); let seen = c0 > c1; for (let c = c0; c <= c1 && !seen; c += 1) if (top > risen[c]) seen = true; if (seen) shown.push(p); if (p.part >= 0) continue;
+    /* (the second and third of four) */ let t; if (s0_ > s1_) { t = s0_; s0_ = s1_; s1_ = t; } if (s2_ > s3_) { t = s2_; s2_ = s3_; s3_ = t; } const second = Math.min(Math.max(s0_, s2_), Math.min(s1_, s3_)), third = Math.max(Math.max(s0_, s2_), Math.min(s1_, s3_)); const e0 = Math.max(0, Math.ceil(((second / side + 1) / 2) * COLUMNS)), e1 = Math.min(COLUMNS - 1, Math.floor(((third / side + 1) / 2) * COLUMNS) - 1); for (let c = e0; c <= e1; c += 1) if (sure > risen[c]) risen[c] = sure; }
 }
 
 /** A node's step in samples of its square, and its first corner there. */

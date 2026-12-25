@@ -113,7 +113,7 @@ export class Pool {
     return c;
   }
   /** Before the river's face is drawn, its program in use: where somebody dug, the river's own flat face doesn't count; water is only where it has run. */
-  tell(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>): void { gl.uniform1i(at.uPools, this.all.length); gl.uniform1i(at.uPool, 7); gl.uniform1i(at.uPoolAt, 8); if (this.all.length === 0) return; const c = this.send(gl); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.cells); gl.activeTexture(gl.TEXTURE8); gl.bindTexture(gl.TEXTURE_2D, c.index); }
+  tell(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>): void { gl.uniform1i(at.uPools, this.all.length); gl.uniform1i(at.uPool, 7); gl.uniform1i(at.uPoolAt, 14); if (this.all.length === 0) return; const c = this.send(gl); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.cells); gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, c.index); }
   /** ...and the pools' faces after it, their own program in use. How many faces. */
   draw(gl: WebGL2RenderingContext, at: Record<string, WebGLUniformLocation | null>): number {
     if (this.told.wet === 0 || this.card === null) return 0; let n = 0; gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.card.cells); gl.uniform1i(at.uPool, 7); gl.bindVertexArray(this.card.none); for (const t of this.all) { gl.uniform3f(at.uPoolTile, t.a * WIDE, t.b * WIDE, t.layer); gl.drawArrays(gl.TRIANGLES, 0, CELLS * CELLS * 6); n += CELLS * CELLS * 2; } return n;

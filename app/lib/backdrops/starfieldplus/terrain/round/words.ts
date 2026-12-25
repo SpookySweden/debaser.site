@@ -4,6 +4,7 @@
 import { VEIL_FOR_CARD } from '../one-air';
 import { GROUND_WORDS } from './ground-words';
 import { DUGF, DUGS, DUGV } from './hand';
+import { SHADE_WORDS } from './shade-words';
 import { CORE, CORNERS, EDGE, SIDE } from './squares';
 
 /** Texels along a skin: the square's samples from one before its first to one after its last. */
@@ -109,54 +110,65 @@ const landV = `${HEAD}${VEIL_FOR_CARD}
 layout(location = 0) in vec4 iMid; layout(location = 1) in vec4 iUp; layout(location = 2) in vec4 iSkin; layout(location = 3) in vec4 iHow; layout(location = 4) in vec4 iFrom; /* (iFrom: its height over the sea; its parent's layer, and where its square begins there) */
 #define aBase iFrom.x
 /* (iMid.w, iSkin.x and iFrom.y carry more than one whole number each, up to 2^24, so nothing is added before they are cut apart: how many strokes each has, hand.ts.) */
-/* iMid: from the eye to its middle (metres), its slot. iUp: the middle's own up; from how far on it is its parent's shape. iSkin: layer and 512 times its square's level, first corner's sample, a step in samples. iHow: how far risen, how much of its own skin at the most, its face and 8 (8192) times its square's place on it (of 1,024), 1: its square's farther nodes, 0: its nearer ones, -1: the whole ball's, which have no parent. */
+/* iMid: from the eye to its middle (metres), its slot. iUp: the middle's own up; from how far on it is its parent's shape. iSkin: layer, first corner's sample, a step in samples. iHow: how far risen, how much of its own skin at the most, its face and 8 times its square's level, 1: its square's farther nodes, 0: its nearer ones, -1: the whole ball's, which have no parent. */
 uniform sampler2D uCorners; uniform mat3 uLook; uniform vec4 uLens; uniform vec4 uEye; uniform vec3 uSun; uniform vec3 uFrom; /* the eye from the world's middle, km */ uniform vec3 uRights[6]; uniform vec3 uFaceUps[6];
 /* uLens: 2 / (cells across times a cell), the same down, the logarithm's two numbers. uEye: the eye's height (km), how many times too tall, metres one skirt hangs down for each of its width. */
-out vec3 vUV; out vec3 vWas; out vec3 vR; out vec2 vHow; out vec3 vSun; out vec3 vVeil; out float vDown; flat out ivec3 vSquare;
+out vec3 vUV; out vec3 vWas; out vec3 vR; out vec3 vHow; out vec3 vSun; out vec3 vVeil; out float vDown;
 ${DUGV}void main() {
-  int layer_ = int(iSkin.x) & 8191, parent_ = int(iFrom.y), put_ = int(iHow.z + 0.5); vSquare = ivec3((put_ >> 3) & 1023, put_ >> 13, layer_ >> 9);
-  int slot = int(iMid.w) & 4095; vec4 a = texelFetch(uCorners, ivec2(gl_VertexID * 2, slot), 0), b = texelFetch(uCorners, ivec2(gl_VertexID * 2 + 1, slot), 0);
+  int slot = int(iMid.w) & 4095, skin_ = int(iSkin.x), parent_ = int(iFrom.y), put_ = int(iHow.z + 0.5); vec4 a = texelFetch(uCorners, ivec2(gl_VertexID * 2, slot), 0), b = texelFetch(uCorners, ivec2(gl_VertexID * 2 + 1, slot), 0);
   vec3 up = normalize(iUp.xyz + a.xyz / 6371000.0); a.xyz *= 1.0 + aBase * uEye.y / 6371000.0; /* (so high up the ball is that much wider) */ float far = length(iMid.xyz + a.xyz + up * b.x * uEye.y);
   float rise = min(iHow.x, 1.0 - smoothstep(0.72, 0.96, far / iUp.w)), h = mix(b.x, a.w, rise);
   vec3 r = iMid.xyz + a.xyz + up * (h * uEye.y); r -= up * dugAt(r, int(iMid.w) >> 12); float d = length(r); r -= up * b.y * uEye.z * iUp.w; /* (the skirt) */
   vR = r; vec3 v = uLook * r; gl_Position = vec4(v.x * uLens.x, -v.y * uLens.y, (log2(max(v.z, 1e-6)) * uLens.z + uLens.w) * v.z, v.z);
-  vUV = vec3((iSkin.yz + b.zw * iSkin.w + 1.5) / ${SKIN}.0, float(layer_ & 511)); vWas = vec3((iFrom.zw + (iSkin.yz + b.zw * iSkin.w) * 0.25 + 1.5) / ${SKIN}.0, float(parent_ & 511));
-  vHow = vec2(iHow.w > 0.5 ? min(iHow.y, 1.0 - smoothstep(0.55, 0.96, far / iUp.w)) : iHow.w < -0.5 ? 1.0 : 1.0 - smoothstep(0.55, 0.96, far / iUp.w * 0.5), smoothstep(3e4, 2e5, d)); /* (second: how far off, for the shallows, which are some hundred metres wide and no more) */ /* (Its nearer nodes go by the square's own reach, twice theirs.) */
+  vUV = vec3((iSkin.yz + b.zw * iSkin.w + 1.5) / ${SKIN}.0, float(skin_ & 511)); vWas = vec3((iFrom.zw + (iSkin.yz + b.zw * iSkin.w) * 0.25 + 1.5) / ${SKIN}.0, float(parent_ & 511));
+  vHow = vec3(iHow.w > 0.5 ? min(iHow.y, 1.0 - smoothstep(0.55, 0.96, far / iUp.w)) : iHow.w < -0.5 ? 1.0 : 1.0 - smoothstep(0.55, 0.96, far / iUp.w * 0.5), smoothstep(3e4, 2e5, d), fract(iMid.w)); /* (third: how far the sun has gone on since its skin was made; second: how far off, for the shallows, which are some hundred metres wide and no more) */ /* (Its nearer nodes go by the square's own reach, twice theirs.) */
   int f = put_ & 7; vec3 R = uRights[f], ea = normalize(R - up * dot(R, up)), eb = cross(up, ea); if (dot(eb, uFaceUps[f]) < 0.0) eb = -eb;
   vSun = vec3(dot(uSun, ea), dot(uSun, eb), dot(uSun, up));
-  dugTell(int(iSkin.x) >> 13, parent_, up, ea, eb, R, uFaceUps[f]);
+  dugTell(skin_ >> 9, put_ >> 3, parent_, up, ea, eb, R, uFaceUps[f]);
   float down = dot(r, up) / max(d, 1e-3); vDown = down;
   /* (The air reads true heights: what stands too tall stands in no thinner air.) */
   /* (Its sums hold for ways that are short beside the world: from high up the way begins where the air does, 90 km over the ground.) */
   float from = uEye.x, way = d * 0.001; if (from > 90.0) { vec3 u = r / max(d, 1e-3); float b = dot(u, uFrom), c = (from - 90.0) * (from + 90.0 + 2.0 * 6371.0), t = -b - sqrt(max(0.0, b * b - c)); way = max(0.0, way - max(0.0, t)); from = 90.0; }
   vVeil = oneVeil(from, max(0.0, (aBase + h) * 0.001), way);
 }`;
+/** The grain's chance numbers: a picture CHANCE wide and high, a byte each, every byte as often as every other, shuffled always alike, so it is the same ground for everybody. */
+export const CHANCE = 256;
+export function chances(): Uint8Array {
+  const out = new Uint8Array(CHANCE * CHANCE).map((_, k) => k & 255); let h = 0x9e3779b9;
+  for (let k = out.length - 1; k > 0; k -= 1) { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; const o = (h >>> 0) % (k + 1), v = out[k]; out[k] = out[o]; out[o] = v; }
+  return out;
+}
 const landF = (counts: boolean) => `${HEAD}${SLOPES}
-in vec3 vUV; in vec3 vWas; in vec3 vR; uniform highp sampler2DShadow uShade; uniform vec3 uSU, uSV, uTo; uniform vec4 uS; /* (what stands on the land throws its shadow there: near.ts) */ in vec2 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; uniform sampler2DArray uA, uB, uW; uniform vec3 uWater, uShallow, uSea; uniform vec4 uFace; /* where water has a face of its own (near.ts): the middle, from the eye, and how far round it */ uniform float uTall; uniform vec3 uSunInk, uSkyInk, uThere, uRound; out vec4 oC; flat in ivec3 vSquare;
+in vec3 vUV; in vec3 vWas; in vec3 vR; ${SHADE_WORDS} in vec3 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; uniform sampler2DArray uA, uB, uW; uniform vec3 uWater, uShallow, uSea; uniform vec4 uFace; /* where water has a face of its own (near.ts): the middle, from the eye, and how far round it */ uniform float uTall; uniform vec3 uSunInk, uSkyInk, uThere, uRound; out vec4 oC; uniform highp usampler2D uPlaces; ivec3 vSquare; /* Its square's place on the face (of 1,024) and level, looked up by its skin's number: handed on by every corner it cost more than all the rest of a corner. */
 ${DUGF}/* THE GROUND'S GRAIN, looked up at every look: a skin has a sample to every two or three cells, so by itself it is a smear. Patches of every size, each half of the one before, fixed to the ground (their places counted across squares and levels alike); of these the three that are just wide enough to be told, each coming in by its size alone. x: how high the growth stands, y: how much of it is turned to the sun. */
-float lot(ivec2 p, int s) { uvec2 q = uvec2(p & 4095); uint h = (q.x * 0x9e3779b9u) ^ (q.y * 0x85ebca6bu) ^ (uint(s + 64) * 0x27d4eb2fu); h = (h ^ (h >> 15)) * 0x2c1b3c6du; h = (h ^ (h >> 12)) * 0x297a2d39u; return float((h ^ (h >> 15)) & 0xffffu) / 65535.0; }
-float patches(vec2 local, int j, int n, vec2 aside) { float size = exp2(float(j)); ivec2 base = j >= 0 ? (vSquare.xy * ${CORE}) >> j : (vSquare.xy * ${CORE}) << -j; vec2 p = (local + (j > 7 ? vec2((vSquare.xy * ${CORE}) & ((1 << j) - 1)) : vec2(0))) / size + aside, f = floor(p), t = p - f; ivec2 i = base + ivec2(f); t = t * t * (3.0 - 2.0 * t); return mix(mix(lot(i, n), lot(i + ivec2(1, 0), n), t.x), mix(lot(i + ivec2(0, 1), n), lot(i + ivec2(1, 1), n), t.x), t.y); }
+/* Its chance numbers stand in a small picture (chances, below), four of them blended by the card in one reading, the place bent beforehand; each size begins elsewhere in it. */
+uniform highp sampler2D uChances; uniform float uGrain; /* how much of the grain there is: 0 from some 160 m up */
+float patches(vec2 local, int j, int n, vec2 aside) { float size = exp2(float(j)); ivec2 base = j >= 0 ? (vSquare.xy * ${CORE}) >> j : (vSquare.xy * ${CORE}) << -j; vec2 p = (local + (j > 7 ? vec2((vSquare.xy * ${CORE}) & ((1 << j) - 1)) : vec2(0))) / size + aside, f = floor(p), t = p - f; ivec2 i = base + ivec2(f); t = t * t * (3.0 - 2.0 * t); return textureLod(uChances, (vec2((i + ivec2(n * 37, n * 101)) & ${CHANCE - 1}) + t + 0.5) / ${CHANCE}.0, 0.0).r; }
 vec2 grainAt(vec2 local, float px, vec2 sun) { float want = log2(max(px, 1e-3) * 1.7), first = ceil(want), come = first - want; vec2 sum = vec2(0); vec2 way = sun * 0.45;
   for (int o = 0; o < 3; o += 1) { int j = clamp(int(first) + o, -9, 7), n = 2 * vSquare.z - j; float k = o == 0 ? come : o == 1 ? 1.0 - 0.45 * come : 0.55 * (1.0 - come), a = patches(local, j, n, vec2(0)), b = patches(local, j, n, way); sum += k * vec2(a - 0.5, a - b); } return sum; }
 /* How much of this look is river: its edge found here, never thinner than a cell; and how much is sea. px: samples to a cell. */
 vec2 waterAt(vec3 at, float px) { px = min(px, 3.8); /* (Two samples to either side is all the line knows.) */ vec4 r = texture(uW, at); float in_ = (r.x - 0.5) * 4.0, half_ = r.y * 2.0; return vec2(r.z * clamp((in_ + max(0.0, 0.55 * px - half_)) / px + 0.5, 0.0, 1.0) * step(0.01, r.x), clamp((0.5 - r.w) * 4.0 / px + 0.5, 0.0, 1.0) * smoothstep(0.02, 0.12, r.w)); }
 void main() {
-  float px = max(1e-4, length(fwidth(vUV.xy)) * ${SKIN}.0 * 0.7071); vec2 wets = mix(waterAt(vWas, px * 0.25), waterAt(vUV, px), vHow.x); if (uFace.w > 0.0) wets.x *= max(smoothstep(0.85, 1.0, length(vR - uFace.xyz) / uFace.w), smoothstep(250.0, 500.0, length(vR))); float wetNow = max(wets.x, wets.y);
+  vSquare = ivec3(texelFetch(uPlaces, ivec2(int(vUV.z + 0.5), 0), 0).xyz);
+  float px = max(1e-4, length(fwidth(vUV.xy)) * ${SKIN}.0 * 0.7071); vec2 was_ = waterAt(vWas, px * 0.25), own_ = waterAt(vUV, px); if (uFace.w > 0.0) { float bare = max(smoothstep(0.85, 1.0, length(vR - uFace.xyz) / uFace.w), smoothstep(250.0, 500.0, length(vR))); if (vSquare.z > 7) own_.x *= bare; if (vSquare.z > 8) was_.x *= bare; } /* (Only a square with its bed cut leaves its river to the water's own face: coarser ones lie over it.) */ vec2 wets = mix(was_, own_, vHow.x); float wetNow = max(wets.x, wets.y);
   vec4 a = mix(texture(uA, vWas), texture(uA, vUV), vHow.x), b = texture(uB, vUV); vec2 g = mix(slopeOf(b.zw), slopeOf(b.xy), vHow.x) * uTall * (1.0 - wetNow); a = mix(a, vec4(wets.x > wets.y ? uWater : mix(uShallow, uSea, 0.92 * vHow.y), max(a.a, 0.75)), wetNow);
   if (uStrokes > 0) { vec3 k = dugLook(vUV.xy * ${SKIN}.0 - 1.5, slopeOf(b.xy), px); g += k.xy * uTall * (1.0 - wetNow); a.a = clamp(a.a + k.z, 0.0, 1.0); a.rgb = mix(a.rgb, uSoil, dugBare * smoothstep(1.02, 1.12, a.g / max(0.01, a.r)) * (1.0 - wetNow)); }
-  { vec2 dx = dFdx(vUV.xy) * ${SKIN}.0, dy = dFdy(vUV.xy) * ${SKIN}.0; float wide = max(length(dx), length(dy)), thin = abs(dx.x * dy.y - dx.y * dy.x) / max(1e-6, wide), cell = max(wide * 0.3, pow(max(thin, 1e-5), 0.8) * pow(wide, 0.2)), metres = 1.52 * exp2(2.0 * float(8 - vSquare.z)) * cell; /* (What grows stands up: looked at from the side it is told by how wide it is, not by how far its ground runs away.) */
-    float green = smoothstep(1.02, 1.25, a.g / max(0.01, a.r)), much = (0.35 + 0.65 * green) * (1.0 - 0.8 * smoothstep(0.55, 0.8, min(a.r, a.b))) * (1.0 - wetNow) * mix(0.85, 0.07, smoothstep(0.7, 9.0, metres)) * smoothstep(0.008, 0.05, metres);
+  if (uGrain > 0.0) { vec2 dx = dFdx(vUV.xy) * ${SKIN}.0, dy = dFdy(vUV.xy) * ${SKIN}.0; float wide = max(length(dx), length(dy)), thin = abs(dx.x * dy.y - dx.y * dy.x) / max(1e-6, wide), cell = max(wide * 0.3, pow(max(thin, 1e-5), 0.8) * pow(wide, 0.2)), metres = 1.52 * exp2(2.0 * float(8 - vSquare.z)) * cell; /* (What grows stands up: looked at from the side it is told by how wide it is, not by how far its ground runs away.) */
+    float green = smoothstep(1.02, 1.25, a.g / max(0.01, a.r)), much = (0.35 + 0.65 * green) * (1.0 - 0.8 * smoothstep(0.55, 0.8, min(a.r, a.b))) * (1.0 - wetNow) * mix(0.85, 0.07, smoothstep(0.7, 9.0, metres)) * smoothstep(0.008, 0.05, metres) * uGrain;
     if (much > 0.01) { vec2 k = grainAt(vUV.xy * ${SKIN}.0 - 1.5, cell, normalize(vSun.xy + 1e-5)); a.rgb *= clamp(1.0 + much * (0.42 * k.x + 0.85 * k.y), 0.45, 1.6); a.rgb = mix(a.rgb, a.rgb * vec3(1.16, 1.02, 0.80), clamp(much * green * k.x * 0.9, 0.0, 1.0)); } }
   float up = 1.0 / sqrt(1.0 + dot(g, g)), facing_ = (vSun.z - dot(g, vSun.xy)) * up, day = smoothstep(-0.03, 0.06, vSun.z);
-  if (uS.w > 0.0) { vec3 p = vec3((dot(vR, uSU) - uS.x) * uS.w, (dot(vR, uSV) - uS.y) * uS.w, -(dot(vR, uTo) - uS.z) / 160.0); float in_ = smoothstep(1.0, 0.9, max(abs(p.x), abs(p.y))); if (in_ > 0.0) a.a *= mix(1.0, texture(uShade, p * 0.5 + 0.5 - vec3(0, 0, 0.0004)), in_); }
+  /* What stands on the land and the land itself take the sun from it (shade-words.ts); its skin's own shade is finer close by, but as old as the skin. */
+  vec3 sky = (0.55 + 0.45 * up) * uSkyInk; if (uShadeOn.x > 0.0) { vec3 out_ = normalize(uFz.xyz), w = inFrame(vR); float own = mix(a.a, 1.0, vHow.z * uShadeOn.x); float s = own > 0.004 && facing_ > 0.0 ? sunOn(vR, out_ * 0.02, out_ * 0.35) : farLit(w); a.a = min(s, own); vec2 over = roofOver(w); /* (Grass darkens its floor as far as its tufts are told there; from farther off the ground's own ink holds it.) */ sky = mix(sky, domeOn(uSkyInk, up, over.x * min(1.0, farOpen / (0.5 + 0.5 * up)) * exp(-0.9 * min(2.0, over.y) * min(1.0, 81.0 / dot(vR, vR)))), uShadeOn.x * (1.0 - wetNow)); }
   /* (Water gives the sky back, the more the flatter one looks at it.) */
   if (wetNow > 0.0) a.rgb = mix(a.rgb, uThere * 0.85, wetNow * 0.75 * pow(1.0 + min(0.0, vDown), 5.0));
-  vec3 c = a.rgb * ((0.55 + 0.45 * up) * uSkyInk * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(1.25, max(0.0, facing_) * 1.22) * a.a * day * uSunInk);
+  vec3 c = a.rgb * (sky * (0.05 + 0.95 * smoothstep(-0.2, 0.1, vSun.z)) + min(1.25, max(0.0, facing_) * 1.22) * a.a * day * uSunInk);
   float across = 1.0 - vDown * vDown; oC = vec4(mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, vSun.z)), vVeil), 1);
   ${counts ? 'oC = vec4(1.0 / 255.0, 0, 0, 1);' : ''}
 }`;
+/** THE LAND INTO THE SUN'S SQUARE, as it is drawn close by (`shade.ts`): so a cut bank shades the stones at its foot. It lies `uAway` deeper than it is, for it mustn't shade itself: its skins and heights do that. */
+const castV = `${landV.slice(0, landV.indexOf('  vR = r; vec3 v = uLook * r;')).replace('uniform sampler2D uCorners;', 'uniform vec4 uSqU, uSqV, uSqW; uniform sampler2D uCorners;')}  gl_Position = vec4(dot(uSqU.xyz, r) + uSqU.w, dot(uSqV.xyz, r) + uSqV.w, dot(uSqW.xyz, r) + uSqW.w, 1); }`;
 /** THE LAST STEP: the land's own picture laid on what is there, by how much of a cell it covers (its colours hold that share already). While the eye is still no cell goes more than `uMost` toward what it is to be, so a ridge that rises by a cell comes softly. */
 const layF = `${HEAD}uniform sampler2D uNow, uWas; uniform float uMost; out vec4 oC;
 void main() { ivec2 p = ivec2(gl_FragCoord.xy); vec4 a = texelFetch(uNow, p, 0); if (uMost < 1.0) { vec4 b = texelFetch(uWas, p, 0); a = b + clamp(a - b, -uMost, uMost); } oC = a; }`;
-export const PROGRAMS = { lay: [FULL, layF], river: [riverV, riverF], skin: [FULL, skinF(false)], close: [FULL, skinF(true)], half: [FULL, halfF], land: [landV, landF(false)], count: [landV, landF(true)] } as const;
+export const PROGRAMS = { lay: [FULL, layF], river: [riverV, riverF], skin: [FULL, skinF(false)], close: [FULL, skinF(true)], half: [FULL, halfF], land: [landV, landF(false)], cast: [castV, `${HEAD}void main() { }`], count: [landV, landF(true)] } as const;
 export const CORNER_TEXELS = CORNERS * CORNERS * 2;

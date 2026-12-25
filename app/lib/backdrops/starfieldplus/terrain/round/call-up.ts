@@ -183,6 +183,8 @@ export class CallUp {
   loosen(x: number, y: number, r: number, deep: number): void { const { box, part } = this.cut; let last = -1; this.touched(x, y, r, (t) => { const k = part[t], p = this.parts[k]; this.loose[t] = 1; if (deep > 0) box[t * 6 + 2] -= deep; else box[t * 6 + 5] -= deep; if (k !== last) { last = k; if (deep > 0) p.lo -= deep; else p.hi -= deep; } }); }
   /** TREES THAT FALL (`fell.ts`): the tiles that hold some of them, and by which fall's number each of their things goes. */
   private readonly falls = new Map<number, Uint8Array>();
+  /** What goes with a thing's number in its upper eight bits, for whoever lists tiles by himself (`shade.ts`): its tile's strokes, or its fall. */
+  tagOf(t: number, k: number): number { return (this.falls.size > 0 ? this.falls.get(t)?.[k] ?? this.ages[t] : this.ages[t]) * 16777216; }
   /** A tree begins to fall: every tile with any of it, into `tiles`; it is looked for all round its foot from now on, so far as it reaches. */
   fell(x: number, y: number, z: number, reach: number, tree: number, slot: number, of: Uint16Array, tiles: Set<number>): void {
     const { box, first, from, whose } = this.cut; for (let k = 0; k < this.parts.length; k += 1) {
@@ -213,10 +215,10 @@ export class CallUp {
   }
   get buffer(): WebGLBuffer | null { return this.card?.list ?? null; }
   /** The last list to the card, and the rows of the tiles that were changed since, those alone. The rows are left bound at the sixth place. */
-  send(gl: WebGL2RenderingContext): void {
+  send(gl: WebGL2RenderingContext, ids = true): void {
     const c = this.card; if (c === null) return; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, c.rows); const { from, rows } = this.cut;
     for (let k = 0; k < this.changed.length; k += 1) { const t = this.changed[k]; for (let a = from[t] * 2, e = from[t + 1] * 2; a < e;) { const x = a % ACROSS, w = Math.min(ACROSS - x, e - a); gl.texSubImage2D(gl.TEXTURE_2D, 0, x, (a - x) / ACROSS, w, 1, gl.RGBA, gl.FLOAT, rows, a * 4); a += w; } } this.changed.length = 0;
-    gl.bindBuffer(gl.ARRAY_BUFFER, c.list); if (this.told.things > 0) gl.bufferData(gl.ARRAY_BUFFER, this.ids, gl.STREAM_DRAW, 0, this.told.things);
+    if (!ids) return; gl.bindBuffer(gl.ARRAY_BUFFER, c.list); if (this.told.things > 0) gl.bufferData(gl.ARRAY_BUFFER, this.ids, gl.STREAM_DRAW, 0, this.told.things);
   }
 
   /**

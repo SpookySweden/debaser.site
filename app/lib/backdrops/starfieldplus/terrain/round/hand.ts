@@ -28,9 +28,9 @@ export const SINK = `${BOWL}vec4 sunk(vec4 a) { for (int k = int(iThing >> 24); 
 /** For the land's corners. How deep they lie under what they are kept as; and, for the cell, how the square lies in the hand's frame, how a sun's ray runs over its samples, and which layers hold it and the two squares above it, each with how many strokes it has. */
 export const DUGV = `${BOWL}uniform vec3 uEast, uNorth; flat out vec4 vTurn, vGo; flat out ivec4 vAge; flat out vec2 vOver; flat out vec3 vNet;
 float dugAt(vec3 r, int had) { float z = 0.0; if (uStrokes > had) { vec2 p = vec2(dot(r, uEast), dot(r, uNorth)); for (int k = had; k < uStrokes; k += 1) z += bowl(p - uStroke[k].xy, uStroke[k].zw); } return z; }
-void dugTell(int ages, int parent, vec3 up, vec3 ea, vec3 eb, vec3 R, vec3 U) {
+void dugTell(int ages, int level, int parent, vec3 up, vec3 ea, vec3 eb, vec3 R, vec3 U) {
   vTurn = vec4(dot(ea, uEast), dot(ea, uNorth), dot(eb, uEast), dot(eb, uNorth)); vAge = ivec4(ages % 33, (parent >> 9) & 63, ages / 33, parent >> 15); vOver = iFrom.zw; vGo = vec4(0); vNet = vec3(1, 0, 1); if (uStrokes <= vAge.x) return;
-  float x = dot(up, R), y = dot(up, U), o = sqrt(max(1e-3, 1.0 - x * x - y * y)); vec2 ab = vec2(x, y) / o; float m = 1.0 + dot(ab, ab), la = sqrt(1.0 + ab.y * ab.y) / m, lean = -ab.x * ab.y / (m * m) / la, lb = sqrt(max(1e-6, (1.0 + ab.x * ab.x) / (m * m) - lean * lean)), wide = ${((2 * RADIUS) / CORE).toFixed(3)} * exp2(-2.0 * float(vSquare.z));
+  float x = dot(up, R), y = dot(up, U), o = sqrt(max(1e-3, 1.0 - x * x - y * y)); vec2 ab = vec2(x, y) / o; float m = 1.0 + dot(ab, ab), la = sqrt(1.0 + ab.y * ab.y) / m, lean = -ab.x * ab.y / (m * m) / la, lb = sqrt(max(1e-6, (1.0 + ab.x * ab.x) / (m * m) - lean * lean)), wide = ${((2 * RADIUS) / CORE).toFixed(3)} * exp2(-2.0 * float(level));
   vNet = vec3(la, lean, lb); vec2 to = vec2(dot(uSun, ea), dot(uSun, eb)); float flatly = max(1e-3, length(to)); to /= flatly; vGo.y = to.y / lb; vGo.x = (to.x - vGo.y * lean) / la; vGo.z = dot(uSun, up) / flatly; vGo.w = wide;
 }
 `;
@@ -137,11 +137,11 @@ export class Hand {
   /** A stroke: the card is told in this very picture. What can be seen is chosen by how high things are, so tiles and nodes there are loosened at once; they are taken up in their turn. */
   dig(s: Stroke): void {
     const n = this.strokes.length; this.strokes.push(s); for (let b = Math.floor((s.y - s.r) / NET); b <= Math.floor((s.y + s.r) / NET); b += 1) for (let a = Math.floor((s.x - s.r) / NET); a <= Math.floor((s.x + s.r) / NET); a += 1) { const k = a * 1048576 + b, had = this.net.get(k); if (had === undefined) this.net.set(k, [n]); else had.push(n); }
-    this.call?.loosen(s.x, s.y, s.r, s.deep); this.fell?.dug(s); this.pool?.dug(s); this.fresh = true;
+    this.call?.loosen(s.x, s.y, s.r, s.deep); this.fell?.dug(s); this.pool?.dug(s); this.moved.push([s.x, s.y, s.r, 'dug']); this.fresh = true;
   }
   private sunk = 0;
   /** A moment goes by, before anything is drawn: what falls falls on, its shadow with it. */
-  go(dt: number): void { this.pool?.go(dt); if (this.fell !== null && this.fell.go(dt)) this.fresh = true; }
+  go(dt: number): void { this.pool?.go(dt); if (this.fell !== null && this.fell.go(dt, this.moved)) this.fresh = true; }
   /**
    * How high the land lies at a place, everything dug: out of the finest squares that are always told alike (10 cm a sample), or, until those are here, out of coarser ones. The same number for everybody.
    */
@@ -155,8 +155,10 @@ export class Hand {
   sink(roots: readonly Node[]): void { // (...and drawn with as many corners as the stroke needs, about: a bowl between two corners bends by so much.)
     for (; this.sunk < this.strokes.length; this.sunk += 1) { const s = this.strokes[this.sunk], walk = (n: Node): void => { const p = this.spot(n.f, s), k = 2 / 2 ** n.g; if (p === null) return; const m = (s.r * 1.7) / RADIUS + k * 0.13, a = p[0] - n.i * k, b = p[1] - n.j * k; if (a < -m || a > k + m || b < -m || b > k + m) return; if (n.l >= COARSEST) { if (s.deep > 0) n.low -= s.deep; else n.high -= s.deep; const r = s.r / RADIUS; if (a > -r && a < k + r && b > -r && b < k + r) for (let e = 0; e < 2; e += 1) { const h = (n.wide / STEPS) * (2 << e); n.off[e] = Math.max(n.off[e], 0.6 * Math.abs(s.deep) * Math.min(1, (h * h) / (2 * s.r * s.r))); } } if (n.kids !== null) for (const c of n.kids) walk(c); }; for (const n of roots) walk(n); }
   }
-  /** Something was dug since the last picture: what throws a shadow stands otherwise. */
+  /** Something was dug since the last picture, or falls. */
   fresh = false;
+  /** Where, for the shadows (`shade.ts`, change): the ground was dug, a tree is falling, or it has come to lie. */
+  readonly moved: [number, number, number, 'dug' | 'falls' | 'lies'][] = [];
 
   /** Where a stroke lies on a face, in halves of the face from its corner; null: it isn't on it. */
   private spot(f: number, s: Stroke): readonly [number, number] | null {
@@ -269,7 +271,7 @@ export class Hand {
         const n = pick.node, p = P[n.f]; if (p === null || n.l < COARSEST) continue; const side = 2 / 2 ** n.g, x = p[0] - n.i * side, y = p[1] - n.j * side, w = Math.min(side, x + r) - Math.max(0, x - r); if (w <= 0) continue; const h = Math.min(side, y + r) - Math.max(0, y - r); if (h <= 0) continue;
         const X = (Math.min(side, Math.max(0, x)) - x) * RADIUS, Y = (Math.min(side, Math.max(0, y)) - y) * RADIUS, away = Math.max(up, Math.hypot(s.x + X - ex, s.y + Y - ey)), much = (w * h * RADIUS * RADIUS) / away ** 3, share = d.share(pick), above = share > 0 ? nameOf(n.l - 1, n.f, n.si >> 2, n.sj >> 2) : '';
         // (Where a node's steps are wide beside the stroke, how many corners it is drawn with hangs on its true shape: a few such, they go before all.)
-        if ((this.tookNode.get(n) ?? 0) <= k) wrong.set(n, (wrong.get(n) ?? 0) + much * (n.wide / STEPS > s.r / 8 ? 1e6 : 1e-6));
+        if ((this.tookNode.get(n) ?? 0) <= k) wrong.set(n, (wrong.get(n) ?? 0) + much * (n.wide / STEPS > s.r / 16 ? 1e6 : 1e-6));
         if ((this.tookSkin.get(n.square) ?? 0) <= k) wrong.set(n.square, (wrong.get(n.square) ?? 0) + much * (1 - share) + 1e-12); if (share > 0 && (this.tookSkin.get(above) ?? 0) <= k) wrong.set(above, (wrong.get(above) ?? 0) + much * share);
       }
     }
@@ -283,7 +285,7 @@ export class Hand {
     const t0 = this.now(), { limit, strokes, told, F } = this, eye: Three = [dot(eyeAt, F[0]), dot(eyeAt, F[1]), 0], sun: Three = [dot(sunAt, F[0]), dot(sunAt, F[1]), dot(sunAt, F[2])], n = strokes.length; told.skins = told.pieces = 0; if (this.call !== null && this.tookTile.length !== this.call.cut.tiles) this.tookTile = new Uint32Array(this.call.cut.tiles);
     // (Six strokes a picture at the least are looked up, some 0.2 ms each: what nobody has found can't go first. And never fewer than the card's room asks.)
     for (let k = 0; this.scan < n && (k < 6 || this.scan < n - 6 - MOST / 2); k += 1) { this.find(strokes[this.scan], this.scan, d, eye, sun); this.scan += 1; }
-    if (this.fell !== null) { let k = 0; this.fell.keep(() => (k += 1) <= 6 || this.now() - t0 < limit.ms * 0.5); }
+    if (this.fell !== null) { let k = 0; this.fell.keep(() => (k += 1) <= 6 || this.now() - t0 < limit.ms * 0.5, this.moved); }
     this.picture += 1; const fresh = this.before; this.before = n; if (n === this.scan && this.queue.length === 0) { this.first = n; told.waiting = told.active = 0; told.ms = this.now() - t0; this.arrived.clear(); this.warm(d, eye, sun); return; }
     const tight = n - this.first > MOST - 10; if (this.queue.length > 0) { this.weigh(d, eyeAt); for (const q of this.queue) { q.had = this.hadOf(q); q.seen = q.kind === 2 ? 0 : (this.wrong.get(q.kind === 0 ? q.name : (q.node as Node)) ?? 0); } this.queue.sort((a, b) => b.seen - a.seen || a.had - b.had || a.rank - b.rank || a.near - b.near); }
     const helps = this.helper !== null, wish: Wish = { strokes: [], skins: [], nodes: [] };

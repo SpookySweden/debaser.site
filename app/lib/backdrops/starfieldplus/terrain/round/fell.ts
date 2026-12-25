@@ -8,6 +8,7 @@ import type { CallUp } from './call-up';
 
 /** `rows`: eight a tree: where it stands (three), how high it is, how wide its crown, how thick at the foot (half), 1 where it lies already, one to spare. `of`: which tree each thing is of, by its place among the things as they came, one more than the tree's own number; nought: of none. */
 export type Trees = { rows: Float32Array; of: Uint16Array };
+type Moved = [number, number, number, 'dug' | 'falls' | 'lies'][];
 export type Heap = { x: number; y: number; r: number; deep: number };
 /** How much of its root's ground may go before it falls; how many fall at once at the most (the rest wait a moment). */
 export const SHARE = 0.4;
@@ -71,12 +72,12 @@ export class Fell {
   private seat(): void { for (const m of this.moves) { if (m.slot >= 0) continue; const k = this.slots.indexOf(null); if (k < 0) return; this.slots[k] = m; m.slot = k; const t = m.tree; this.call.fell(t.x, t.y, t.z - Math.max(0, m.sink), t.high * 1.25 + 1, t.n, k + 1, this.things.of, m.tiles); } }
 
   /** A moment goes by. True: something moves, or has just come to lie. */
-  go(dt: number): boolean {
+  go(dt: number, moved: Moved = []): boolean {
     let some = false; for (const m of this.moves) {
       if (m.slot < 0 || m.lies) continue; some = true; m.t += dt; const { tree: t } = m;
       // (A rod that tips over its foot: slowly at first, then ever faster. One that lies already and shifts takes half a second.)
       if (t.over === 0) { m.far = Math.min(1, (0.035 * (Math.cosh(m.t * Math.sqrt(14.7 / Math.max(1, t.high))) - 1)) / Math.max(0.05, m.by)); } else { const q = Math.min(1, m.t / 0.5); m.far = q * q * (3 - 2 * q); }
-      if (m.far >= 1) { m.far = 1; m.lies = true; }
+      if (m.far >= 1) { m.far = 1; m.lies = true; } moved.push([t.x, t.y, t.high * 1.25 + 1, 'falls']);
     }
     this.told.falling = this.moves.length; return some;
   }
@@ -85,13 +86,13 @@ export class Fell {
   private write(m: Move, R: Float32Array | number[], o: number): void { const t = m.tree, a = m.by * m.far; R[o] = t.x; R[o + 1] = t.y; R[o + 2] = t.z; R[o + 3] = m.sink * m.far; R[o + 4] = t.wx; R[o + 5] = t.wy; R[o + 6] = Math.sin(a); R[o + 7] = Math.cos(a); }
 
   /** THE KEEPING: of those that lie, a tile at a time while `more` says so, the first felled first. A tree all of whose tiles have it gives its place on the card back; if the ground under it has changed since, it moves again. */
-  keep(more: () => boolean): void {
+  keep(more: () => boolean, moved: Moved = []): void {
     const f = [0, 0, 0, 0, 0, 0, 0, 0]; for (let q = 0; q < this.moves.length; q += 1) {
       const m = this.moves[q]; if (!m.lies) continue; const t = m.tree; this.write(m, f, 0);
       for (const k of m.tiles) { if (!more()) break; this.call.lay(k, m.slot + 1, (R, o, wood) => { const p = (at: number): void => { const x = R[at] - f[0], y = R[at + 1] - f[1], z = R[at + 2] - f[2], a = x * f[4] + y * f[5], b = a * f[7] + z * f[6] - a; R[at] = f[0] + x + f[4] * b; R[at + 1] = f[1] + y + f[5] * b; R[at + 2] = f[2] + z * f[7] - a * f[6] - f[3]; }; p(o); if (wood) { p(o + 4); return; }
         // (A leaf's own way is turned with it: two numbers of it are kept, and on which side the third lies.)
         const x = R[o + 4], y = R[o + 5], z = (R[o + 6] < 0 ? -1 : 1) * Math.sqrt(Math.max(0, 1 - x * x - y * y)), a = x * f[4] + y * f[5], b = a * f[7] + z * f[6] - a, up = z * f[7] - a * f[6]; R[o + 4] = x + f[4] * b; R[o + 5] = y + f[5] * b; R[o + 6] = (up < 0 ? -1 : 1) * Math.max(1e-6, Math.abs(R[o + 6])); }); m.tiles.delete(k); }
-      if (m.tiles.size > 0) continue; this.slots[m.slot] = null; this.moves.splice(q, 1); q -= 1; t.move = null; t.over += m.by; t.z -= m.sink; this.told.lying += 1; this.move(t);
+      if (m.tiles.size > 0) continue; this.slots[m.slot] = null; this.moves.splice(q, 1); q -= 1; t.move = null; t.over += m.by; t.z -= m.sink; this.told.lying += 1; moved.push([t.x, t.y, t.high * 1.25 + 1, 'lies']); this.move(t);
     }
     this.seat(); let left = 0; for (const m of this.moves) left += m.tiles.size; this.told.waiting = left;
     // (One whose ground was told only coarsely, from far off, is laid again once it is known.)
