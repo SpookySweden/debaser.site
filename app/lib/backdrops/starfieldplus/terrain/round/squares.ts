@@ -94,8 +94,19 @@ function drawnIn(n: Node, eye: Eye): [number, number, number] {
   DRAWN[0] = eye.rest + lo * (lo < 0 ? s1 : s0); DRAWN[1] = eye.rest + hi * (hi < 0 ? s0 : s1); DRAWN[2] = eye.rest + hi * s0; return DRAWN;
 }
 
+/**
+ * WHEN A SQUARE IS ASKED FOR (docs/lanes/the-line/FEEDBACK.md, 25 December, 19:15Z): only from where it begins to show. `land`: from this share of the distance on at which one step of its mesh is as wide as `stepCells` cells; `map`: the same for the
+ * squares of the ball and the map (levels 0 to 3), which are few and hold all one sees of a world from afar. There its colours and its shape begin to come in over its parent's; at `skin` and at `shape` of the distance at which it was asked for they are
+ * whole. (Every square was asked for at 1, began at 0.96 and was whole at 0.55: a fifth and more of all pieces were made and read, and hardly seen.)
+ */
+export const WANT = { land: 0.85, map: 0.96, skin: 0.588, shape: 0.75 } as const;
+/** The least piece of the map's squares is some 100 km wide, the widest of the land's 50 (both pieces a square is drawn by must go by one law, or its colours break where they meet). */
+const MAPWIDE = 70_000;
+const share = (wide: number): number => (wide > MAPWIDE ? WANT.map : WANT.land);
 /** From how far on a node gives way to its four kids. */
-export const splitAt = (wide: number, cell: number, stepCells: number): number => wide / STEPS / (stepCells * cell);
+export const splitAt = (wide: number, cell: number, stepCells: number): number => (share(wide) * wide) / STEPS / (stepCells * cell);
+/** How far a square's colours have come in at `u` times the distance at which it is asked for (`landV` has the same): 0 nothing of its own, 1 whole. */
+export const comesIn = (u: number): number => { const t = Math.min(1, Math.max(0, (u - WANT.skin) / (1 - WANT.skin))); return 1 - t * t * (3 - 2 * t); };
 
 /** `part`: -1 the whole of it; 0 to 3 that quarter alone, in place of a kid that isn't there yet. */
 export type Pick = { node: Node; far: number; part: number; /** How far past the picture's edge, as a share of its distance (0: in sight, or in the strip beside it). */ out?: number };
@@ -130,7 +141,7 @@ const UNDERS = 160, WIDE = new Float64Array(12), TRUE = new Float64Array(12), ne
 /** What one sees first, coarse before fine; past the edge what comes into sight first: a piece at one's feet a hair beside the picture before the hills far round. (A piece never lies farther out than its kids.) */
 const nextIn = (a: Pick, b: Pick): number => Number(a.far >= 1e9) - Number(b.far >= 1e9) || (a.far >= 1e9 ? (a.out ?? 0) - (b.out ?? 0) : 0) || a.node.g - b.node.g || a.far - b.far;
 export function pick(roots: readonly Node[], eye: Eye, stepCells: number, deepest: number, ready: (n: Node) => boolean, drawn: Pick[], missing: Pick[], held: Set<Node> | null = null, how: How | null = null): void {
-  const H = how ?? AS_IT_WAS, rows = how === null ? [] : H.rows, { wider, soon, ahead, unseen } = H, strip = wider > 0, last = deepest * 2 + 2, unit = STEPS * stepCells * eye.cell; let used = 0;
+  const H = how ?? AS_IT_WAS, rows = how === null ? [] : H.rows, { wider, soon, ahead, unseen } = H, strip = wider > 0, last = deepest * 2 + 2, from_ = (n: Node): number => splitAt(n.wide, eye.cell, stepCells); let used = 0;
   drawn.length = missing.length = 0; held?.clear(); if (soon !== null) soon.length = 0; edgesOf(eye, wider, WIDE); if (strip) edgesOf(eye, 0, TRUE);
   const ex = eye.at[0], ey = eye.at[1], ez = eye.at[2], re = Math.sqrt(ex * ex + ey * ey + ez * ez), base = RADIUS - 12000, sees = re > base ? Math.acos(base / re) : 0; let past = -1, aside = 0;
   const row = (node: Node, far: number, part: number, out = 0): Pick => { let p = rows[used]; if (p === undefined) { p = { node, far, part, out }; rows.push(p); } else { p.node = node; p.far = far; p.part = part; p.out = out; } used += 1; return p; };
@@ -146,11 +157,11 @@ export function pick(roots: readonly Node[], eye: Eye, stepCells: number, deepes
   };
   /** What lies just past the edge is asked for as deep as it will be wanted, so that it is whole when it comes into the picture. */
   const beyond = (n: Node): void => {
-    if (n.g >= last || missing.length > 400) return; nearest(n); if (past < 0 || past >= n.wide / unit) return; const K = kidsOf(n);
+    if (n.g >= last || missing.length > 400) return; nearest(n); if (past < 0 || past >= from_(n)) return; const K = kidsOf(n);
     for (let k = 0; k < 4; k += 1) { const q = K[k], far = nearest(q), p = past; if (ready(q)) { if (far < 0) beyond(q); } else if (far >= 0 || p >= 0) missing.push(row(q, (far >= 0 ? far : p) + 1e9, -1, far >= 0 ? 0 : aside)); }
   };
   const walk = (n: Node, far: number): void => {
-    const from = n.wide / unit;
+    const from = from_(n);
     if (n.g < last && far < from) {
       const K = kidsOf(n); let lack = false, bits = 0, a0 = 0, a1 = 0, a2 = 0, a3 = 0;
       for (let k = 0; k < 4; k += 1) { const q = K[k], f = nearest(q); if (k === 0) a0 = f; else if (k === 1) a1 = f; else if (k === 2) a2 = f; else a3 = f; if (ready(q)) { bits |= 1 << k; continue; } if (f >= 0) { /* (in the strip beside the picture nobody waits for it) */ const seen = !strip || within(q, eye, TRUE); missing.push(row(q, seen ? f : f + 1e9, -1)); if (seen) lack = true; } else if (past >= 0) missing.push(row(q, past + 1e9, -1, aside)); }
@@ -163,7 +174,7 @@ export function pick(roots: readonly Node[], eye: Eye, stepCells: number, deepes
   for (let q = 0; q < roots.length; q += 1) { const n = roots[q], far = nearest(n); if (far < 0) continue; if (ready(n)) walk(n, far); else missing.push(row(n, far, -1)); }
   drawn.sort(nearer); missing.sort(how === null ? coarser : nextIn); if (soon !== null && soon.length > 1) soon.sort(sooner);
   const { under } = H; if (under === null) return; under.length = 0;
-  const deepen = (n: Node, far: number, off: number): void => { if (under.length > UNDERS || n.g >= last || far >= n.wide / unit) return; const K = kidsOf(n), at = under.length; for (let k = 0; k < 4; k += 1) { const f = nearest(K[k]), p = past; if (f >= 0 || p >= 0) under.push(row(K[k], (f >= 0 ? f : p) + (f >= 0 ? off : 1e9), -1, f >= 0 ? 0 : aside)); } for (let k = at, e = under.length; k < e; k += 1) deepen(under[k].node, under[k].far % 1e9, off); };
+  const deepen = (n: Node, far: number, off: number): void => { if (under.length > UNDERS || n.g >= last || far >= from_(n)) return; const K = kidsOf(n), at = under.length; for (let k = 0; k < 4; k += 1) { const f = nearest(K[k]), p = past; if (f >= 0 || p >= 0) under.push(row(K[k], (f >= 0 ? f : p) + (f >= 0 ? off : 1e9), -1, f >= 0 ? 0 : aside)); } for (let k = at, e = under.length; k < e; k += 1) deepen(under[k].node, under[k].far % 1e9, off); };
   for (let k = 0; k < missing.length && k < 80 && under.length < UNDERS; k += 1) { const m = missing[k]; deepen(m.node, m.far % 1e9, m.far >= 1e9 ? 1e9 : 0); }
 }
 
