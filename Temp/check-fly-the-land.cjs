@@ -5,6 +5,7 @@
  *   BENCH   with it, over the prepared world: the page's picture and the bench's at the same eye, sun and moment differ in under 1 cell of 100 at five heights
  *   LAND    a fall by the wheel: no picture without land once it is in; the card lost: today's ground in that very picture; no card: words and today's ground
  *   FIRST   the first visit: no program is asked anything, nor used, before it says that it is done; none that is long writes more than one picture; `close` is drawn with once before any ground is; and until the new land lies over today's the sky's thread never stands still for 200 ms
+ *   BOX     the box a piece is found by holds all of it: else land in sight is neither drawn nor asked for
  *   FOOT    (with ANY) the fall gets down though the drawer never asks for the land under the eye: it stood still for ever at a level's own height, now and then
  *   ANY     another living world from orbit to the ground, its land and what lies on it made by the record's two helpers (their squares are held to the bench's in check-record-alive.cjs): no picture without land or with a hole
  * `--plants` spoils one line for each claim, in a copy, and wants it red. Main's own pictures are kept in the machine's temporary folder by their commit.
@@ -69,7 +70,6 @@ async function beside(up) {
 }
 async function bench() {
   require('./fly-the-land/lists.cjs').asBench(); // (The bench reads the page's own files, squares and lists, by its own unpacker: the question is who draws, not how they are rounded.)
-  { const W = require('./round-ground/world.cjs'), say = console.log; console.log = () => {}; await W.many(require('./fly-the-land/lists.cjs').coarse()); W.rest(); console.log = say; } // (The coarse squares' inks and rivers come from the bench's own land: grown here once, some minutes, or there is nothing to hold the map against.)
   const HEIGHTS = [400000, 40000, 4000, 160, 1.7], got = await many(HEIGHTS.map((up) => () => new Promise((ok) => { const c = spawn(process.execPath, [__filename, '--height', up, ...(PLANTS ? ['--plants'] : [])], { cwd: ROOT }); let out = ''; c.stdout.on('data', (d) => { out += d; }); c.on('exit', () => { try { ok(JSON.parse(out.split('\n').find((l) => l.startsWith('{')))); } catch { ok({ up, off: 100, bad: 0, wrong: out.slice(-300) }); } }); })), 3);
   claim(got.every((g) => g.off < 1), `BENCH: the page's picture and the bench's at one eye, sun and moment: cells of 100 that differ by over 8 steps of 255: ${got.map((g) => `${g.up} m ${g.off.toFixed(2)}${g.wrong ? ` (${g.wrong})` : ''}`).join(', ')}`);
   if (PLANTS) claim(got.every((g) => g.bad >= 1), `  planted, the eye a hundredth of its height aside: ${got.map((g) => g.bad.toFixed(1)).join(', ')}`);
@@ -102,11 +102,18 @@ async function first() {
   const go = async (o = {}) => { const T = await see(o); try { const g = await T.ask('gaps', { ms: 25000, until: 'land' }), p = await T.ask('programs'); return { ...g, early: p.early, wide: p.all.filter((q) => q.outs > 1 && q.lines > 100).map((q) => q.name), used: p.all.filter((q) => q.name !== 'close' && q.use !== null).length }; } finally { await T.close(); } }, middle = (l) => [...l].sort((a, b) => a.gap - b.gap)[l.length >> 1];
   const runs = []; for (let k = 0; k < 3; k += 1) runs.push(await go()); const m = middle(runs), early = [...new Set(runs.flatMap((r) => r.early))], wide = [...new Set(runs.flatMap((r) => r.wide))];
   claim(runs.every((r) => r.landed !== null && r.failed.length === 0) && early.length === 0 && wide.length === 0, `FIRST: ${m.used} programs in use, ${early.length} questions to one that wasn't done${early.length ? ` (${early.slice(0, 3).join(', ')})` : ''}, ${wide.length} long ones that write several pictures`);
-  claim(m.gap < 200, `FIRST: the land is there after ${(m.landed / 1000).toFixed(1)} s; until 3 s later the sky's thread stood still for ${runs.map((r) => r.gap.toFixed(0)).join(', ')} ms at the most`);
+  claim(m.gap < 200, `FIRST: the land is there after ${(m.landed / 1000).toFixed(1)} s; until 3 s later the sky's thread stood still for ${runs.map((r) => r.gap.toFixed(0)).join(', ')} ms at the most (the middle one counts). NOT IN IT: the first use of the ground's own program, close, for which one picture waited ${runs.map((r) => (r.most > r.gap * 2 ? (r.most / 1000).toFixed(1) : '0')).join(', ')} s on this imitated card; only a real one can say what it is there`);
   if (!PLANTS) return;
   // (These three side by side: a busy machine can't hide any of them.)
   const [b, w, s] = await Promise.all([go(planted('first', 'if (can === null || gl.getProgramParameter(p, can.COMPLETION_STATUS_KHR) === true) {', 'if (true) {', 'starfieldplus/terrain/round/programs.ts')), go(planted('wide', 'layout(location = 0) out highp uvec4 oU; vec4 oA,', 'layout(location = 0) out highp uvec4 oU; layout(location = 1) out highp uvec4 oV; vec4 oA,', 'starfieldplus/terrain/round/words.ts')), go(planted('slice', 'const SLICE = 12;', 'const SLICE = 1e9;'))]);
   claim(b.early.length > 0, `  planted, asked at once how they came out: ${b.early.length} questions too early`); claim(w.wide.length > 0, `  planted, a long program that writes two pictures: ${w.wide.join(', ')}`); claim(s.gap >= 200, `  planted, the prepared world looked for in one go: ${s.gap.toFixed(0)} ms`);
+}
+/** What tells whether a piece of land lies in the picture holds all of that piece (`fly-the-land/box.cjs`). Where it didn't, a strip of 800 km along the edges of the ball's six faces was neither drawn nor missing: a fall there had no ground under it. */
+function box() {
+  const ts = require('typescript'), text = fs.readFileSync(path.join(ROOT, 'app/lib/backdrops/starfieldplus/terrain/round/squares.ts'), 'utf8');
+  const out = (t) => { const m = { exports: {} }; new Function('exports', 'module', 'require', ts.transpileModule(t, { compilerOptions: { module: 'commonjs', target: 'es2022' } }).outputText)(m.exports, m, () => ({})); return require('./fly-the-land/box.cjs').past(m.exports).filter((v) => v.side > 0 || v.deep > 0); };
+  const say = (l) => l.map((v) => `size ${v.g}: ${(100 * v.side).toFixed(1)} of 100 past its side, ${(v.deep / 1000).toFixed(0)} km under its foot`).join('; '), bad = out(text); claim(bad.length === 0, `BOX: pieces of 8 sizes on all six faces lie wholly in their boxes${bad.length ? `, but ${say(bad)}` : ''}`);
+  if (PLANTS) { const from = 'g < 5 ? 8 : 1'; if (text.split(from).length !== 2) throw new Error('BOX: not once'); const was = out(text.replace(from, '1')); claim(was.length > 0, `  planted, told by its four corners: ${say(was)}`); }
 }
 /** Another living world from orbit to the ground. */
 async function any() {
@@ -117,4 +124,4 @@ async function any() {
   if (PLANTS) { const b = await one(planted('any', 'const WAITS = 9;', 'const WAITS = 0;')); claim(!fine(b), `  planted, the fall not waiting for its land: ${b.holes} pictures with a hole at the foot`); }
 }
 module.exports = { serve, browser, thread, spoiled, claim, ROOT, many };
-if (require.main === module) if (arg('--height')) beside(+arg('--height')).then((r) => { console.log(JSON.stringify(r)); process.exit(0); }); else (async () => { const t = Date.now(); if (wants('SAME')) await same(); if (wants('QUIET')) await quiet(); if (wants('BENCH')) await bench(); if (wants('LAND')) await fall(); if (wants('FIRST')) await first(); if (wants('ANY')) await any(); console.log(`${reds === 0 ? 'HOLDS' : `${reds} RED`}, ${((Date.now() - t) / 1000).toFixed(0)} s`); process.exit(reds === 0 ? 0 : 1); })().catch((e) => { console.error(e); process.exit(2); });
+if (require.main === module) if (arg('--height')) beside(+arg('--height')).then((r) => { console.log(JSON.stringify(r)); process.exit(0); }); else (async () => { const t = Date.now(); if (wants('SAME')) await same(); if (wants('QUIET')) await quiet(); if (wants('BENCH')) await bench(); if (wants('LAND')) await fall(); if (wants('FIRST')) await first(); if (wants('BOX')) box(); if (wants('ANY')) await any(); console.log(`${reds === 0 ? 'HOLDS' : `${reds} RED`}, ${((Date.now() - t) / 1000).toFixed(0)} s`); process.exit(reds === 0 ? 0 : 1); })().catch((e) => { console.error(e); process.exit(2); });
