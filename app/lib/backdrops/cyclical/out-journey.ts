@@ -2,9 +2,9 @@ import { pixel, type Engine, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
-import { chartOf, cutApart, dotsOf, drawnFor, dustOf, fallSome, inkSome, layDust, listed, newSheet, takeApart, type Sheet } from './out-map';
+import { BESIDES, chartOf, cutApart, dotsOf, drawnFor, dustOf, fallSome, inkSome, layDust, listed, newSheet, practiseDots, roomFor, takeApart, type Sheet } from './out-map';
 import { askWeb, clearSeats, endWeb, heldOf, inHour, minuteOf, newWeb, PACE, readyFor, turnWeb, type Web } from './out-web';
-import { newSeated, seatSome, sitsAt, type Seated } from './out-seats';
+import { newSeated, seatsAt, seatSome, type Seated } from './out-seats';
 import { clothLook, deepAt, farOf, freeAt, inkAt, lightAt, lookOut, newPose, OUT, rolledIn, ROLLS, standOf, type Chart, type Pose } from './out-view';
 import { spreadOf, viewAt } from './sim';
 import { charted, SURVEY_ACTION } from './survey';
@@ -31,6 +31,8 @@ type Out = {
   sheet: Sheet;
   /** Where each galaxy sits on the cloth. */
   seated: Seated;
+  /** So many pictures of the way out have been practised. */
+  practised: number;
   pose: Pose;
   /** How far the hand has rolled (on the logarithm): the view goes there. */
   to: number;
@@ -57,7 +59,7 @@ type Out = {
   /** THE BARS STEP ASIDE out there (`OmegaJourney.tsx`), and the chart keeps clear of them: so it is fitted as it was when one left, till they are back (`fitted`). `now`: what the page says of them now. */
   bars: { left: EngineEnv['solids']; now: EngineEnv['solids'] | null; steps: number } | null;
 };
-const newOut = (): Out => ({ web: null, cloth: null, come: 0, sheet: newSheet(), seated: newSeated(), pose: newPose(), to: 0, goes: 0, home: null, held: false, spin: null, rests: 0, went: false, steps: 0, age: 0, of: '', from: '', picture: new Uint32Array(0), chart: { x: 0.5, y: 0.25, per: 1 }, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] }, waits: false, bars: null });
+const newOut = (): Out => ({ web: null, cloth: null, come: 0, sheet: newSheet(), seated: newSeated(), practised: 0, pose: newPose(), to: 0, goes: 0, home: null, held: false, spin: null, rests: 0, went: false, steps: 0, age: 0, of: '', from: '', picture: new Uint32Array(0), chart: { x: 0.5, y: 0.25, per: 1 }, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] }, waits: false, bars: null });
 const OUTS = new WeakMap<OmegaState, Out>();
 /** For the checks. */
 export const outOf = (state: OmegaState): Out | undefined => OUTS.get(state);
@@ -240,9 +242,8 @@ function clothInto(out: Out, { near, caster, centre }: Wide, state: OmegaState, 
 }
 /** Each galaxy to its own strand of the newest picture of the cloth: a share of them for every picture. */
 function seat({ cosmos: { u, n, cycle, rails } }: OmegaState, out: Out, stand: Stand): void {
-  const { deep } = out.sheet;
-  const comes = ease(out.pose.k / Math.log(OUT.deep));
-  seatSome(out.seated, `${u} ${n}`, cycle.matter.n, out.cloth?.near.rest.made ?? [], stand, rails.matterX, rails.matterY, rails.matterIn, (i) => (deep[i] ?? 0) * comes, Math.max(1, out.steps), sitsAt(out.pose.k) < 0.1);
+  const { k } = out.pose;
+  if (seatsAt(k)) seatSome(out.seated, `${u} ${n}`, cycle.matter.n, out.cloth?.near.rest.made ?? [], stand, rails.matterX, rails.matterY, rails.matterIn, out.sheet.deep, ease(k / Math.log(OUT.deep)), k < BESIDES, Math.max(1, out.steps));
 }
 function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): void {
   const { w, h } = env;
@@ -298,6 +299,10 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
     out.cloth = door.wideCloth(state.cosmos, env, viewAt(w, h, state.cosmos.root.cam, spreadOf(state.cosmos)));
     if (out.cloth === null) return;
     clothInto(out, out.cloth, state, palette, w, h, env.still === true, []);
+    // (Each galaxy's seat, and the room for them all, before anybody rolls: the first notch has enough to do.)
+    seat(state, out, viewNow(out, w, h).stand);
+    roomFor(out.sheet, state.cosmos.cycle.matter.n);
+    if (practiseDots(state, out.chart, viewNow(out, w, h).stand, w, h, out.seated, out.practised)) out.practised += 1;
     const ground = env.ground === undefined || env.ground === 0 ? 0 : env.ground;
     for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0 || pixels[i] === ground) pixels[i] = out.picture[i];
     // (The first pictures of the way out are the last one of the map.)
