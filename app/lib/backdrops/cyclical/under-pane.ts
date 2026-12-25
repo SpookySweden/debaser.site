@@ -273,6 +273,8 @@ function tended(state: CyclicalState, env: EngineEnv, view: View, far = false): 
   if (PANE.shut) return null;
   const minute = state.rails.f * 60;
   // (Another way of seeing, another part of the hour, a meeting's lens: the map alone.)
+  // (Past its part of the hour it doesn't come back before the next cycle: all of it is let go.)
+  if (minute >= HOUR.to && pane !== null) endUnder();
   if (minute < HOUR.from || minute >= HOUR.to || (SEEING.layer !== 'off' && SEEING.layer !== 'natural') || SEEING.lens !== null) return null;
   const key = `${state.u} ${state.n} ${state.spread} ${state.cycle.matter.n}`;
   if (pane === null || pane.key !== key) {

@@ -1,13 +1,14 @@
 import { GROW, movesAt } from './web-cloth';
 import { PATCHES as DEPTHS } from './under-words';
 import { HAIRS, NOTHING, unrolled, wideOf, type Patch } from './web-hairs';
-import type { BoxTold, Warp } from './web-loom';
+import type { Warp } from './web-loom';
+import { threadRoom } from './web-weave';
 import { LATTICES, SIDE } from './web-ripples';
 import { bent, levelOf, softened, stoodOut, type Level, type Seeker } from './under-bend';
 import { liesOf } from './under-cloth';
 import { CYCLICAL_SEED, hash } from './rails';
 import { scaleOf } from './web-moment';
-import { boxLawOf, boxRun, FALL, FLOWS, further, growths, lawOf, nearer, newRoom, wholeRun, type Law, type Room, type Run } from './web-zoom';
+import { boxLawOf, boxRun, FALL, further, growths, lawOf, nearer, wholeRun, type Law, type Room, type Run } from './web-zoom';
 
 /**
  * INTO THE ROPE, what the helper makes: PATCHES of the web (`web-zoom.ts` gathers them) with the map's galaxies on their threads (`under-bend.ts`): a run and the bend that belongs to it, of which the looms weave
@@ -169,8 +170,7 @@ function wholeLevel(chain: Chain, pin: number): void {
 export type UnderCloth = { law: Law; gs: readonly number[]; steps: number; runs: readonly (Run | undefined)[]; pin: number; at: V3 | null };
 /** The helper's side: kept, what it has gathered. */
 export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its: Omit<Warp, 'name'>) => void) | null = null): { patch: (asked: UnderAsked) => UnderPatch; cloth: () => UnderCloth | null } {
-  FLOWS.on = warp !== null;
-  let cycle: { key: string; law: Law; light: number; box: { law: Law; told: BoxTold; centre: V3 } | null } | null = null;
+  let cycle: { key: string; law: Law; light: number; box: { law: Law; centre: V3 } | null } | null = null;
   let room: Room | null = null;
   let chain: Chain | null = null;
   const top = (minute: number): number => movesAt(minute, GROW);
@@ -182,7 +182,7 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
   };
   const patch = ({ u, n, minute, until, depth, follows = false, anew = false, pin, by, map, first, amp, box, slid = [0, 0, 0] }: UnderAsked): UnderPatch => {
     const t0 = performance.now();
-    room ??= newRoom(1024);
+    room ??= threadRoom();
     const key = `${u} ${n}`;
     if (cycle === null || cycle.key !== key) {
       if (first === undefined || amp === undefined) throw new Error('no ripples to go on from');
@@ -212,13 +212,13 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
     if (depth === 0) {
       const amp1 = law.amp;
       const [{ from }] = LATTICES;
-      if (box !== undefined) cycle.box = { law: boxLawOf(box.at, Math.round(Math.cbrt(box.at.length)), SIDE, from, amp1, () => 0, room), told: { at: box.at, amp: amp1 }, centre: box.centre };
+      if (box !== undefined) cycle.box = { law: boxLawOf(box.at, Math.round(Math.cbrt(box.at.length)), SIDE, from, amp1, () => 0, room), centre: box.centre };
       if (cycle.box === null) throw new Error('no box to go on from');
       if (its.box === null) its.box = boxRun(cycle.box.law, its.gs, WHOLE, SIDE, from, top(its.until));
-      else while (its.box.steps < its.gs.length - 1) its.box = further(cycle.box.law, its.box, null, its.gs, true, SIDE);
+      else if (its.box.steps < its.gs.length - 1) its.box = boxRun(cycle.box.law, its.gs, WHOLE, SIDE, from, top(its.until));
       const run = its.box;
       const middle = run.middle;
-      warp?.({ over: run, box: cycle.box.told, bend: { levels: [{ ...its.levels[0], beside: BESIDE }], to: middle }, ground: { law: cycle.box.law, near: run, far: run, gs: its.until > its.minute ? its.gs.slice(0, -1) : its.gs.slice(), middle, wide: SIDE, depth: 0 } });
+      warp?.({ over: () => run, bend: { levels: [{ ...its.levels[0], beside: BESIDE }], to: middle }, ground: { law: cycle.box.law, near: run, far: run, gs: its.until > its.minute ? its.gs.slice(0, -1) : its.gs.slice(), middle, wide: SIDE, depth: 0 } });
       return { n, u, minute: its.minute, until: its.until, depth: 0, middle, asked: [0, 0, 0], ball: ROUND, grains: NOTHING(), galaxies: NONE(), ms: performance.now() - t0, dots: run.count, room: room.most(), pin, at: middle, goes: [0, 0, 0], depths: null, light: cycle.light, centre: cycle.box.centre };
     }
     // (The piece of cloth it stands on, where what is coarser has been moved under it.)
@@ -231,13 +231,13 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
       const last = its.pins[k];
       // (A coarser one is kept while what is steered at still lies well within it. One that is made again takes all finer ones with it.)
       const off = last === undefined ? Infinity : Math.max(...[0, 1].map((c) => Math.abs(shortest(at[c] + by[c] - its.map[last.dot * 3 + c] + last.slid[c] - last.by[c], c === 0 ? 1 : 0.5)))) / wide;
-      if (run !== undefined && last !== undefined && run.steps < its.gs.length - 1 && (follows || off < 0.3)) its.runs[k] = further(law, run, above, its.gs, k < DEPTHS.last);
+      if (run !== undefined && last !== undefined && run.steps < its.gs.length - 1 && (follows || off < 0.3)) its.runs[k] = further(law, run, above, its.gs);
       else if (run === undefined || last === undefined || (k === depth ? off > 1e-6 || last.dot !== pin : off > 0.3)) {
         its.runs.length = k;
         its.pins.length = k;
         its.levels.length = k - 1;
         const middle: V3 = [at[0] + by[0], at[1] + by[1], at[2]];
-        const made = nearer(law, above, unbent(its.levels, middle), (DEPTHS.ball + 0.03) * wide, its.gs, DOTS, [HAIRS.mesh, HAIRS.mesh, HAIRS.mesh], k < DEPTHS.last, top(its.until));
+        const made = nearer(law, above, unbent(its.levels, middle), (DEPTHS.ball + 0.03) * wide, its.gs, DOTS, [HAIRS.mesh, HAIRS.mesh, HAIRS.mesh], top(its.until));
         its.runs[k] = made;
         its.levels.push(newLevel(its, made, k, pin, at, by));
         its.pins[k] = { dot: pin, piece: unbent(its.levels, at), by, slid };
@@ -252,9 +252,11 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
     const step = goesBy(above, mine.piece);
     const then = bentAt(levels, mine.piece.map((v, c) => v + step[c]) as unknown as V3);
     const ball = DEPTHS.ball * wideOf(depth);
+    const [whole, near] = [its.whole, above];
     const middle: V3 = [now[0] + mine.by[0], now[1] + mine.by[1], now[2]];
     const from = unbent(levels, middle);
-    const over = depth < FINER ? unrolled(its.whole, from, DEPTHS.ball + 0.06) : fromThere(above, from);
+    // (Its dots about there are laid out only for as long as it takes to say which leaves end here.)
+    const over = depth < FINER ? () => unrolled(whole, from, DEPTHS.ball + 0.06) : () => fromThere(near, from);
     // (The leaves are of the minute it begins with: without the step it runs on.)
     warp?.({ over, bend: { levels: levels.slice(), to: middle }, ground: { law, near: above, far: depth <= FINER ? its.whole : (its.runs[depth - 1] as Run), gs: its.until > its.minute ? its.gs.slice(0, -1) : its.gs.slice(), middle: from, wide: wideOf(depth), depth } });
     return { n, u, minute: its.minute, until: its.until, depth, middle, asked: mine.slid, ball, grains: NOTHING(), galaxies: NONE(), ms: performance.now() - t0, dots: above.count, room: room.most(), pin: mine.dot, at: now, goes: [0, 1, 2].map((c) => then[c] - now[c]) as unknown as V3, depths: told ? its.depths : null, light: cycle.light };

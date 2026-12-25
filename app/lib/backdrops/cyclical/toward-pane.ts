@@ -10,6 +10,7 @@ import { inLight, inMaps, MAP_WIDE } from './toward-pull';
 import type { Way } from './toward-way';
 import { PANE as UNDER, underGoes, underWeb } from './under-pane';
 import { newCaster, type Caster } from './web-cast';
+import { PAGE } from './web-hold';
 import { ease } from './web-ripples';
 import { HOUR } from './web-words';
 
@@ -26,6 +27,8 @@ export const PANE = {
   rises: 60,
   /** Of the hour that long after it was made, or with the galaxy elsewhere on the screen by so much of its width, they are made again. */
   lasts: 1.5, off: 0.12,
+  /** So long they are kept while one is elsewhere (ms). */
+  stays: 30_000,
   /** How heavy a galaxy's halo is (suns), and its scale radius against an ordinary spiral's: by kind (Behroozi 2019, from its suns' weight). */
   halo: { dwarf: 1e11, spiral: 1.3e12, giant: 6e12 } as Record<Way['kind'], number>,
   /** When its threads come whole, and from when on none do (minutes of the hour). */
@@ -36,10 +39,15 @@ type Pane = { key: string; way: string; minute: number; off: readonly [number, n
 let pane: Pane | null = null;
 export const endToward = (): void => {
   pane = null;
+  Object.assign(PAGE, { bytes: 0, makes: false });
   UNDER.left = 1;
 };
 /** On the map, or among the galaxy's stars: the web under the map is whole again. */
-export const towardAway = (): void => void (UNDER.left = 1);
+export const towardAway = (): void => {
+  UNDER.left = 1;
+  // (Nobody has been on this way for a while: its pictures go. They are made again as they were.)
+  if (pane !== null && CYCLICAL_CLOCK.now() - pane.tick > PANE.stays) endToward();
+};
 /** Something is still to come. */
 export const towardMakes = (): boolean => pane !== null && !pane.done;
 /** For the benches: how far it has come. */
@@ -102,7 +110,10 @@ export function towardSoon(state: OmegaState, env: EngineEnv, palette: Palette, 
   const minute = state.cosmos.rails.f * 60;
   // (Before the map's last zoom the web under it is all there; past that `towardPane` says how much.)
   UNDER.left = 1;
-  if (minute < HOUR.from || minute >= HOUR.to) return;
+  if (minute < HOUR.from || minute >= HOUR.to) {
+    if (pane !== null) endToward();
+    return;
+  }
   // (Where it is on the screen, before the view turned.)
   const [c0, s0] = [Math.cos(way.turned), Math.sin(way.turned)];
   const [dx, dy] = [way.centre.x - w / 2, way.centre.y - h / 2];
@@ -126,7 +137,11 @@ export function towardSoon(state: OmegaState, env: EngineEnv, palette: Palette, 
   // (What one comes to next is made first.)
   its.asked = { ...its.asked, wides: widesFrom(way.wide) };
   if (its.failed === 0) ask(its);
+  PAGE.makes = !its.done;
+  PAGE.bytes = [...its.there, ...its.before].reduce((sum, { station }) => sum + station.ink.byteLength + station.far.byteLength, 0);
 }
+/** (Its colours are told instead.) */
+const NO_LIGHT = new Float32Array(0);
 const rgb = (palette: Palette, name: Parameters<typeof dye>[1]): [number, number, number] => [0, 8, 16].map((by) => (dye(palette, name) >>> by) & 255) as [number, number, number];
 const mixed = (a: readonly number[], b: readonly number[], t: number): [number, number, number] => a.map((v, i) => v + (b[i] - v) * t) as [number, number, number];
 /** How wide a picture is that this one covers (light-years), but for its last soft cells. */
@@ -235,7 +250,7 @@ export function towardPane(pixels: Uint32Array, state: OmegaState, env: EngineEn
   if (seen.length === 0) return;
   const { caster } = its;
   const eye = { at: [0, 0, 0], right: [c, -s1, 0], down: [s1, c, 0], ahead: [0, 0, 1], lens } as const;
-  const rests = seen.map(({ it: { station: s }, much }) => ({ lit: s.lit, far: s.far, w: s.w, h: s.h, much, by: byOf(s, at, way.turned, size, focal, w, h), whole: true, woven: true }));
+  const rests = seen.map(({ it: { station: s }, much }) => ({ lit: NO_LIGHT, inked: s.ink, far: s.far, w: s.w, h: s.h, much, by: byOf(s, at, way.turned, size, focal, w, h), whole: true, woven: true }));
   const carried = caster.carry?.(rests, w, h);
   if (carried === undefined) return;
   const ground = state.cosmos.ground === 0 ? 0xff000000 : state.cosmos.ground;
