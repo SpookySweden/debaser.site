@@ -19,22 +19,6 @@ export function faintSheet(kept: Faint | null, w: number, h: number, tile = 4): 
   sheet.ink = 0;
   return sheet;
 }
-/** The coarse sheet added to the fine one, evenly between its corners. */
-export function spreadFaint(from: Faint, into: Faint): void {
-  if (!from.any) return;
-  into.any = true;
-  for (let c = 0; c < 3; c += 1) {
-    const a = c === 0 ? from.r : c === 1 ? from.g : from.b;
-    const o = c === 0 ? into.r : c === 1 ? into.g : into.b;
-    for (let y = 0, n = 0; y < into.down; y += 1) {
-      const top = (y >> 1) * from.across, low = top + (y & 1) * from.across;
-      for (let x = 0; x < into.across; x += 1, n += 1) {
-        const l = x >> 1, r = l + (x & 1);
-        o[n] += (a[top + l] + a[top + r] + a[low + l] + a[low + r]) * 0.25;
-      }
-    }
-  }
-}
 /** The sixteen cells of four by four in the order they are lit, as the light grows: `place` (down and across), and over what light each is. */
 const ORDER = Int32Array.from([0, 10, 2, 8, 5, 15, 7, 13, 1, 11, 3, 9, 4, 14, 6, 12]);
 /** The steps of light it is drawn in (of 255): few, so it is dots between two inks, as every glow here is. */
@@ -232,6 +216,8 @@ const LOW = 2;
 export const FINE = 1.1;
 /** So many steps of light are the brightest dust in view; and so many times at the most the eye opens to it. */
 const PLAIN = { out: 3.2, within: 3.2 };
+/** How much brighter the thickest is than by that, from outside. */
+const THICK = 1.4;
 /** (In the dust itself an eye never opens so far: its sun is always near.) */
 const DARK = { out: 60, within: 20 };
 /** The faintest light an eye sees, in those steps: under it the sky is black. Within there is a little dust whichever way one looks, and it was a brown haze over everything in place of a band. */
@@ -373,7 +359,8 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
       if (lit > most) most = lit;
       if (lit <= faintest) continue;
       told += lit - faintest;
-      red[n] = (lit - faintest) * bright;
+      // (From outside the thick of it toward its sun stands out from the thin: by its logarithm alone the lanes were flat bands of one brown.)
+      red[n] = (lit - faintest) * bright * (1 + outside * (THICK * Math.min(1, lit / PLAIN.out) ** 0.8 - 1));
     }
   }
   // (In the dark between the lanes the eye opens to what little there is; not farther than an eye can. By the light that comes, not by what is seen of it: or once all was under the faintest it stayed shut.)
