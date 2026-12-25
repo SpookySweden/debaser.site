@@ -1,0 +1,150 @@
+/*
+ * ONE HOLE's stars, the same sums as `starsOf` and `settled` (`one-hole.ts`), in the same doubles and the same order: many galaxies of one ring in one call.
+ * Only for a ring seen from afar (a galaxy is a few dots). What is on the picture comes back; its ink is mixed outside.
+ * Built by build.sh. Only + - * / and roots.
+ */
+typedef double F;
+#define PUT(name) __attribute__((export_name(name)))
+#define IDS 18432
+#define EACH 8
+#define OF 8
+#define MEALS 1024
+#define STEPS 32
+/* A star's lucks and place in its galaxy, as `starInto` has them (written outside, once asked for). */
+static float same[IDS * EACH * OF];
+/* `wayRound`'s table; the ring's numbers; the galaxies: when, where from, how much thrown out, which. */
+static F ways[24 * 24 + 2], num[40], at[MEALS], dx[MEALS], dy[MEALS], beam[MEALS], lean[MEALS * 2];
+static int who[MEALS];
+/* What comes back: place, how far toward us, light, heat, how pressed; which galaxy (its place in the list), which star, which of its inks (3: one to be thrown out, since `ox`). */
+#define OUT (MEALS * EACH)
+static F ox[OUT], oy[OUT];
+static float oz[OUT];
+static F ol[OUT];
+static F oh[OUT], op[OUT];
+static int om[OUT], oq[OUT], ok[OUT];
+static F angle[STEPS + 1];
+PUT("where") void *where(int k) {
+  void *all[] = {same, ways, num, at, dx, dy, beam, lean, who, ox, oy, oz, ol, oh, op, om, oq, ok};
+  return all[k];
+}
+static inline F root(F v) { return __builtin_sqrt(v); }
+static inline F c01(F v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+static inline F soft(F v) { F u = c01(v); return u * u * (3 - 2 * u); }
+static inline F most(F a, F b) { return a > b ? a : b; }
+static inline F least2(F a, F b) { return a < b ? a : b; }
+static inline F sine(F u) {
+  F v = u - __builtin_floor(u + 0.5);
+  if (v > 0.25) v = 0.5 - v; else if (v < -0.25) v = -0.5 - v;
+  F x = v * 6.283185307179586, q = x * x;
+  return x * (1 + q * (-1.0 / 6 + q * (1.0 / 120 + q * (-1.0 / 5040 + q * (1.0 / 362880 - q / 39916800)))));
+}
+static inline F cosine(F u) { return sine(u + 0.25); }
+static inline F inward(F u) { return soft(u * (0.45 + 0.55 * u)); }
+#define N(name, k) const F name = num[k]
+PUT("stars") int stars(int n, int off) {
+  N(x0, 0); N(y0, 1); N(r, 2); N(ax, 3); N(ay, 4); N(az, 5); N(bx, 6); N(by, 7); N(bz, 8); N(hx, 9); N(hy, 10); N(now, 11); N(fall, 12); N(cycle, 13); N(size, 14); N(many, 15); N(stay, 16);
+  N(room, 17); N(away, 18); N(glow, 19); N(broad, 20); N(wide, 21); N(high, 22);
+  /* RING, BEND, BEAM */
+  N(RR, 23); N(UN, 24); N(IN, 25); N(TURN, 26); N(LIFE, 27); N(LONG, 28); N(LAG, 29); N(THICK, 30); N(B2, 31); N(HALF, 32); N(beamed, 33); N(flat, 34);
+  const F turn3 = RR * root(RR), brief = 1.1 * TURN, p1 = root(IN), outer = RR + UN;
+#define TURNING(rho) (turn3 / (TURN * (rho) * root(rho)))
+  const F turn1 = TURNING(1.0);
+  int out = 0;
+  for (int m = 0; m < n; m += 1) {
+    if (who[m] < 0) continue;
+    const F u = (now - at[m]) / fall + 1;
+    if (u < 0) continue;
+    const int falling = u - 1.3 * LAG < 1;
+    const F least = (u - 1 - 1.2 * LAG) * fall - (beam[m] > 0 ? beamed : 0);
+    if (!falling && least > (LIFE + LONG) * cycle) continue;
+    const int all = (int)__builtin_ceil((u - 1 - 1.2 * LAG) * fall > brief ? least2(many, __builtin_ceil(stay + 0.1)) : many);
+    const float *from = same + who[m] * EACH * OF;
+    F D = 0, c0 = 0, s0 = 0, came = 0, over = 0, stretch = 1;
+    int known = 0;
+    for (int q = 0; q < all; q += 1, from += OF) {
+      const F l = from[6], part = (stay - q - from[7]) * 8 + 0.5;
+      const F stays = (LIFE + LONG * l * l) * cycle;
+      if (least > 0 && least > (part > 0 ? stays : brief)) continue;
+      if (!known) {
+        known = 1;
+        D = most(0.3, root(dx[m] * dx[m] + dy[m] * dy[m]) / r);
+        c0 = dx[m] / r / D;
+        s0 = (dy[m] / r / D) * (by < 0 ? -1 : 1);
+        const F v = least2(24 * 24, root(D) * 24);
+        const int k = (int)v;
+        came = (ways[k] + (ways[k + 1] - ways[k]) * (v - k)) * fall;
+        over = most(1e-6, size) * D * r;
+        if (falling) {
+          stretch = soft(u * 1.1);
+          /* (Each step's own turn first, two at a time; then summed up in order.) */
+          static F turn[STEPS + 1], part1[STEPS + 1], part2[STEPS + 1];
+          static int made = 0;
+          if (!made) { made = 1; for (int e = 1; e <= STEPS; e += 1) { const F w = (e - 0.5) / STEPS; part1[e] = inward(w); part2[e] = soft(w * 1.6); } }
+          for (int e = 1; e <= STEPS; e += 1) { const F rho = most(1.2, D + (RR - D) * part1[e]); turn[e] = (TURNING(rho) * part2[e]) / STEPS; }
+          angle[0] = 0;
+          for (int e = 1; e <= STEPS; e += 1) angle[e] = angle[e - 1] + turn[e];
+          const F scale = angle[STEPS] > 0 ? came / angle[STEPS] : 0;
+          for (int e = 1; e <= STEPS; e += 1) angle[e] *= scale;
+        }
+      }
+      const F l1 = from[0], l2 = from[1], l3 = from[2], gx = from[3], gy = (F)from[4] * flat, lc = lean[m * 2], ls = lean[m * 2 + 1];
+      const F px = (gx * lc - gy * ls) * size, py = (gx * ls + gy * lc) * size;
+      const F ahead = -(px * dx[m] + py * dy[m]) / over;
+      const F own = falling ? u + stretch * LAG * (0.8 * ahead + 0.4 * (l2 + l3 - 1)) : u + LAG * (0.8 * ahead + 0.4 * (l2 + l3 - 1));
+      const F rho0 = RR + from[5];
+      F rho, turns, hot = 0, light = 1, x, y, z;
+      F a, b, c, s, fax = ax, fay = ay, faz = az, fbx = bx, fby = by, fbz = bz, on = 1;
+      if (own < 1) {
+        const F v = most(0, own);
+        rho = D + (IN + (rho0 - IN) * broad - D) * inward(v);
+        const int k = (int)least2(STEPS - 1, __builtin_floor(v * STEPS));
+        turns = angle[k] + (angle[k + 1] - angle[k]) * (v * STEPS - k);
+        on = soft(v * 1.25);
+      } else {
+        const F age = (own - 1) * fall;
+        const F kept = c01(part);
+        const F life = kept > 0 ? stays : brief * (0.5 + 0.5 * l);
+        if (age >= life) {
+          /* To be thrown out, if it is one of those: asked outside. */
+          if (kept > 0 && beam[m] > 0) { ox[out] = now - (age - life); om[out] = m; oq[out] = q; ok[out] = 3; out += 1; }
+          continue;
+        }
+        if (off && age > 1.5) continue;
+        const F p0 = root(rho0), pace = (p0 - p1) / life, p = p0 - pace * age, near = p * p;
+        turns = came + (turn1 / (2 * pace)) * (1 / near - 1 / rho0);
+        hot = c01((outer - near) / (outer - IN)) * soft(age / (0.4 * TURN));
+        rho = IN + (near - IN) * broad;
+        light = soft((life - age) / (0.1 * life));
+        if (kept > 0 && kept < 1 && age > brief * 0.5) light *= kept;
+      }
+      c = cosine(turns); s = sine(turns);
+      a = rho * (c0 * c - s0 * s); b = rho * (s0 * c + c0 * s);
+      if (on < 1) {
+        const F sy = by < 0 ? -1 : 1;
+        if (on <= 0) { fax = 1; fay = 0; faz = 0; fbx = 0; fby = sy; fbz = 0; }
+        else { fax = 1 + (ax - 1) * on; fay = 0 + (ay - 0) * on; faz = 0 + (az - 0) * on; fbx = 0 + (bx - 0) * on; fby = sy + (by - sy) * on; fbz = 0 + (bz - 0) * on; }
+      }
+      const F lift = THICK * (l3 - 0.5) * rho * on;
+      const F keep = 1 - soft(own * 1.15);
+      x = a * fax + b * fbx + (px * keep) / r - lift * fbx * 0.4 + hx * (1 - on);
+      y = a * fay + b * fby + (py * keep) / r + lift + hy * (1 - on);
+      z = a * faz + b * fbz;
+      if (z < 0) {
+        const F beta = most(1e-4, root(x * x + y * y));
+        const F far = (beta + root(beta * beta + 4 * (B2 * (-z / (-z + HALF))))) / 2 / beta;
+        x *= far; y *= far;
+      }
+      x *= 1 + (room - 1) * on; y *= 1 + (room - 1) * on;
+      const F X = x0 + x * r, Y = y0 + y * r;
+      if (wide > 0 && (X < 0 || Y < 0 || X >= wide || Y >= high)) continue;
+      const F toward = -(-s * (c0 * faz + s0 * fbz) + c * (c0 * fbz - s0 * faz));
+      light *= least2(1, many - q);
+      const F glows = hot > 0 ? hot * glow * (1.08 - 0.2 * toward) : 0;
+      light *= 1 + on * on * on * ((0.5 - 0.5 * toward) * (0.5 - 0.5 * toward) * (1 - away) * 1.2 + away - 1);
+      if (!(light > 0.03)) continue;
+      ox[out] = X; oy[out] = Y; oz[out] = (float)z; ol[out] = light; oh[out] = glows; op[out] = hot;
+      om[out] = m; oq[out] = q; ok[out] = l1 < 0.22 ? 0 : l3 < 0.55 ? 1 : 2; out += 1;
+    }
+  }
+  return out;
+}

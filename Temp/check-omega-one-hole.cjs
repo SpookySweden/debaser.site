@@ -15,6 +15,7 @@
  *           and bent dust is no thicker than it was;
  *   HEAT: the nearer the inner edge the hotter, from deep red to nearly white; dull where little falls in; the far part in the galaxy's own colour;
  *   SHORT WAY: the stars settled in a ring are worked out by a shorter way: the same dots, to the last bit, on the map and in the ending;
+ *   KERNELS: the stars and THE DRAWING OUT's dust by the small kernels, and by the plain way: the same pictures, cell for cell;
  *   DIFFER: rings differ by what fell in lately for the hole's weight: one that has just taken much is wide and nearly white, a hungry one thin and dull red;
  *   TAKES OVER: near by a galaxy gives way to its own stars over half a second, some at each picture, never all at once.
  * Plants (each must fail its own claim). Run: node Temp/check-omega-one-hole.cjs
@@ -28,7 +29,9 @@ const { engine, random, REPO } = require('./THE-VIEW/load.cjs');
 
 const PLANTS = {
   'on when it is off': ['one-hole.ts', 'export const ONE_HOLE = { on: false };', 'export const ONE_HOLE = { on: true };', /SAME/],
-  'a dot by chance': ['one-hole.ts', 'const rho0 = RING.ring + from[at + 5];\n    let rho', 'const rho0 = Math.random() * 0.01 + RING.ring + from[at + 5];\n    let rho', /TWICE/],
+  'a dot by chance': ['one-hole-fast.ts', 'k.dx[n] = dx;', 'k.dx[n] = dx + Math.random() * 0.01;', /TWICE/],
+  'the kernel goes wrong': ['one-hole-fast.ts', 'RING.lag, RING.thick,', 'RING.lag, RING.thick * 1.001,', /KERNELS/],
+  'the dust kernel goes wrong': ['mass-draw.ts', 'THINS, perStep, COPIES.up, COPIES.down', 'THINS, perStep, COPIES.up, COPIES.down * 1.01', /KERNELS/],
   'a light round the disc': ['one-hole.ts', 'if (darkAt(x + 0.5, y + 0.5, discs, neck) <= 0) pixels[y * w + x] = BLACK;', 'if (darkAt(x + 0.5, y + 0.5, discs, neck) <= 0) pixels[y * w + x] = darkAt(x + 0.5, y + 0.5, discs, neck) > -1 ? 0xff888888 : BLACK;', /RUB OUT/],
   'gone as it touches the edge': ['mass-draw.ts', 'if (u >= 1) return null;', 'if (u > 0) return null;', /STEPS/],
   'one at once': ['one-hole-map.ts', 'if (!(f >= union.at && f < union.at + MEETS)) continue;', 'if (!(f >= union.at + MEETS / 2 && f < union.at + MEETS)) continue;', /STEPS/],
@@ -46,14 +49,14 @@ const PLANTS = {
   'they stand still': ['one-hole.ts', 'let far = start * x8 * x8;', 'let far = start;', /MEETS/],
 };
 const plant = PLANTS[process.env.HOLE_PLANT ?? ''];
-const PARTS = 9;
+const PARTS = 10;
 if (process.env.HOLE_CHILD !== '1') {
   const run = (name, part) => new Promise((done) => {
     execFile(process.execPath, [__filename], { env: { ...process.env, HOLE_CHILD: '1', HOLE_PLANT: name, HOLE_PART: String(part) }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, part, code: error ? 1 : 0, out: `${out}${err}` }));
   });
   (async () => {
-    // (Part 0: everything but SAME and STEPS; 1 to 4: SAME; 5 to 8: STEPS, a quarter of the way each.)
-    const partOf = (want) => (want.test('SAME') ? 1 : want.test('STEPS') ? 6 : 0);
+    // (Part 0: everything but SAME and STEPS; 1 to 4: SAME; 5 to 8: STEPS, a quarter of the way each; 9: KERNELS.)
+    const partOf = (want) => (want.test('SAME') ? 1 : want.test('STEPS') ? 6 : want.test('KERNELS') ? 9 : 0);
     // (Two holes become one on the picture itself in the first quarter.)
     const jobs = [...Array.from({ length: PARTS }, (_, k) => ['', k]), ...Object.entries(PLANTS).map(([name, p]) => [name, name === 'one at once' ? 5 : partOf(p[3])])];
     const all = [];
@@ -76,6 +79,7 @@ if (process.env.HOLE_CHILD !== '1') {
 let failed = 0;
 const claim = (name, fn) => {
   if (plant !== undefined && !plant[3].test(name)) return;
+  if ((Number(process.env.HOLE_PART) === 9) !== name.startsWith('KERNELS')) return;
   try {
     const said = fn();
     console.log(`  ok   ${name}${said ? `: ${said}` : ''}`);
@@ -171,7 +175,7 @@ const [O, M, X, D, R] = ['one-hole', 'one-hole-map', 'mass-draw', 'drawing-in', 
 const [W, H] = [480, 270];
 const luma = (p) => 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
 
-if (PART >= 5) {
+if (PART >= 5 && PART < 9) {
   // The holes of the ending as the whole view has them, a picture every 1/30 s; `mine`: this law's, or film-2's.
   const cycle = R.makeCycle(0, N, { detail: 'low' });
   const FROM = 44 + ((PART - 5) * 6.6) / 4;
@@ -285,7 +289,7 @@ claim('TWICE: the same moment is the same picture', () => {
     assert.ok(a.every((v, k) => Object.is(v, b[k])), 'every dot in its place');
     count += a.length;
   }
-  for (const f of ['one-hole.ts', 'one-hole-map.ts']) {
+  for (const f of ['one-hole.ts', 'one-hole-map.ts', 'one-hole-fast.ts']) {
     const code = fs.readFileSync(path.join(REPO, 'app/lib/backdrops/cyclical', f), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
     const bad = /Math\.(sin|cos|tan|atan2?|asin|acos|exp|expm1|pow|log\w*|cbrt|hypot|random|sinh|cosh|tanh)\b|\*\*/.exec(code);
     assert.equal(bad, null, `${f} has ${bad?.[0]}`);
@@ -479,6 +483,8 @@ claim('SHORT WAY: the same dots', () => {
     const one = site(true, mass);
     const [o, map] = ['one-hole', 'one-hole-map'].map((f) => one.lib(`cyclical/${f}.ts`));
     const it = sky(one, m, { whole: mass });
+    const fast = one.lib('cyclical/one-hole-fast.ts').FAST;
+    fast.on = false;
     const all = (short) => {
       o.SHORT.on = short;
       const out = [];
@@ -495,6 +501,32 @@ claim('SHORT WAY: the same dots', () => {
     n += a.length;
   }
   return `${n} numbers alike`;
+});
+
+claim('KERNELS: the same pictures without them', () => {
+  let pictures = 0;
+  let [stars, dusts] = [0, 0];
+  for (const [mass, m, w, h] of [[false, 33, 480, 270], [true, 46, 600, 323], [true, 47.8, 480, 270], [true, 49.5, 384, 216]]) {
+    const run = (on) => {
+      const one = site(true, mass);
+      const [fast, dust] = [one.lib('cyclical/one-hole-fast.ts').FAST, one.lib('cyclical/mass-dust.ts').DUST_FAST];
+      [fast.on, dust.on] = [on, on];
+      const it = sky(one, m, { w, h, whole: mass });
+      const out = [it.px.slice(), it.go(m + 0.004).slice(), it.go(m + 0.05).slice()];
+      if (on) [stars, dusts] = [stars + fast.last, dusts + Number(dust.last)];
+      else assert.ok(fast.last === 0 && !dust.last, 'the plain way without them');
+      return out;
+    };
+    const [a, b] = [run(true), run(false)];
+    a.forEach((px, k) => {
+      let off = 0;
+      for (let i = 0; i < px.length; i += 1) if (px[i] !== b[k][i]) off += 1;
+      assert.equal(off, 0, `${m}: ${off} cells differ`);
+      pictures += 1;
+    });
+  }
+  assert.ok(stars > 1000 && dusts === 3, `they were at work: ${stars} dots, dust ${dusts} times`);
+  return `${pictures} pictures, ${stars} dots by the kernel`;
 });
 
 claim('DIFFER: no two rings alike that feed differently', () => {

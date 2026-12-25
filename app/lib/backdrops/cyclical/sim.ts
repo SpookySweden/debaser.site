@@ -22,7 +22,7 @@ import { BY_EDGE, massFrom } from './drawing-in';
 import { COMES, darkGrown, drawMass, GREAT, greatDark } from './mass-draw';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, ONE_HOLE, planeOf } from './one-hole';
-import { addBehind, behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, fallingAt, giveWay, givingWay, isBehind, layBehinds, shownNow, type HolesAsk } from './one-hole-map';
+import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, fallingAt, gatherBehind, giveWay, givingWay, layBehinds, shownNow, type HolesAsk } from './one-hole-map';
 import { bandAt, blackAt, discAcross, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
 import { distanceShare } from './width-words';
@@ -2477,20 +2477,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (holes !== null) {
     atHoles = fallingAt(cycle, rails.f);
     for (const { i } of giving) atHoles[i] = 0;
-    if (bents !== null) {
-      const { matterX, matterY, matterIn } = rails;
-      const { s, ox, oy, free, ws, hs } = view;
-      const flags = pairsAt(state)?.flags ?? null;
-      for (let i = 0; i < cycle.matter.n; i += 1) {
-        let x = matterX[i] * s - ox;
-        let y = matterY[i] * s - oy;
-        if (free) [x, y] = [fold(x, ws), fold(y, hs)];
-        // (One in a meeting, or one with another, is drawn with that.)
-        if (!(x >= 0 && x < w && y >= 0 && y < h) || !isBehind(bents, x, y) || atHoles[i] === 1 || matterIn[i] === 1 || (flags !== null && flags[i] !== 0)) continue;
-        atHoles[i] = 1;
-        addBehind(bents, x, y, holes.ink(i));
-      }
-    }
+    if (bents !== null) gatherBehind(bents, rails, view, w, h, atHoles, pairsAt(state)?.flags ?? null, holes.ink);
   }
   try {
     drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);

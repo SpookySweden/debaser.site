@@ -330,8 +330,8 @@ export type HolesAsk = {
 export type Shown = { id: number; mass: number; rings: { hole: Hole; body: Body }[]; discs: Disc[]; neck: number; lenses: Lens[]; near: number };
 
 const WHITE = pixel(255, 255, 255);
-/** (A small hole's bend reaches as much farther as its ring stands farther out.) */
-const lensOf = ({ x, y, r }: Lens): Lens => ({ x, y, r: r * (r > 0 ? roomAt(r) : 1) });
+/** (A small hole's bend reaches farther for its size too, by half as much as its ring stands farther out.) */
+const lensOf = ({ x, y, r }: Lens): Lens => ({ x, y, r: r * (r > 0 ? 0.45 + 0.55 * roomAt(r) : 1) });
 /** What was asked last, and what there was: for the check. */
 export const LAST = { ask: null as HolesAsk | null, shown: [] as Shown[] };
 /** Every hole of the picture now. */
@@ -458,6 +458,8 @@ export function ringOf(cycle: Cycle & HolePlaces, ask: HolesAsk, { hole, body }:
       if (t < LIT_FROM || ask.one(i)) continue;
       // (Most of them are gone long ago: asked first.)
       const least = sinceAll((f - t) / FALL + 1, FALL * seconds, beam[q]);
+      // (Of a ring with room for less than a dot for each, most have none.)
+      if (stay < 0.9 && least > 1.1 * RING.turn && (stay - luck(i + 1, 0, 8)) * 8 + 0.5 <= 0) continue;
       if (!fast && least > 1.1 * RING.turn && !anyLeft(i + 1, least, stay, Math.ceil(stay + 0.1), seconds)) continue;
       if (Number.isNaN(fell[q * 2])) {
         const { x, y } = fellThere(cycle, meals, body, n, i, t - FALL, flat);
@@ -544,26 +546,67 @@ export function bendRound(pixels: Uint32Array, ask: HolesAsk, shown: readonly Sh
  * bends what is at a cell at all (asked for each of thousands: by tiles); `add`: one of them, which is then not to be drawn otherwise; `lay`: all of them.
  */
 const TILE = 8;
-const NONE: readonly Lens[] = [];
-export type Behinds = { tiles: (Lens[] | undefined)[]; across: number; x: number[]; y: number[]; ink: number[] };
+/** `tiles`: which list of holes each tile has (0: none), those lists; and the galaxies kept, `n` of them. */
+export type Behinds = { tiles: Uint16Array; lists: Lens[][]; across: number; n: number; x: Float64Array; y: Float64Array; ink: Uint32Array };
+const roomFor = (n: number): Pick<Behinds, 'x' | 'y' | 'ink'> => ({ x: new Float64Array(n), y: new Float64Array(n), ink: new Uint32Array(n) });
+/** (One of these for each picture size, used again from picture to picture.) */
+const BEHINDS: Behinds = { tiles: new Uint16Array(0), lists: [[]], across: 0, n: 0, ...roomFor(4096) };
 export function behindsOf(ask: HolesAsk, shown: readonly Shown[]): Behinds {
   const { w, h } = ask;
-  const across = Math.ceil(w / TILE);
-  const out: Behinds = { tiles: new Array<Lens[] | undefined>(across * Math.ceil(h / TILE)), across, x: [], y: [], ink: [] };
+  const out = BEHINDS;
+  out.across = Math.ceil(w / TILE);
+  out.n = 0;
+  const down = Math.ceil(h / TILE);
+  if (out.tiles.length !== out.across * down) out.tiles = new Uint16Array(out.across * down);
+  else out.tiles.fill(0);
+  let used = 0;
   for (const one of shown) for (const l of one.lenses) if (l.r > 0.5) eachWay(l.x, l.y, l.r * BENDS, ask, (dx, dy) => {
     const at = { x: l.x + dx, y: l.y + dy, r: l.r };
     const reach = l.r * BENDS;
-    for (let y = Math.max(0, Math.floor((at.y - reach) / TILE)); y <= Math.min(Math.ceil(h / TILE) - 1, (at.y + reach) / TILE); y += 1) {
-      for (let x = Math.max(0, Math.floor((at.x - reach) / TILE)); x <= Math.min(across - 1, (at.x + reach) / TILE); x += 1) (out.tiles[y * across + x] ??= []).push(at);
+    for (let y = Math.max(0, Math.floor((at.y - reach) / TILE)); y <= Math.min(down - 1, (at.y + reach) / TILE); y += 1) {
+      // (Only the tiles its round reach comes to, not all of its square.)
+      const off = Math.max(0, y * TILE - at.y, at.y - (y + 1) * TILE);
+      const half = Math.sqrt(Math.max(0, reach * reach - off * off));
+      for (let x = Math.max(0, Math.floor((at.x - half) / TILE)); x <= Math.min(out.across - 1, (at.x + half) / TILE); x += 1) {
+        const t = y * out.across + x;
+        if (out.tiles[t] === 0) {
+          used += 1;
+          if (out.lists.length <= used) out.lists.push([]);
+          out.lists[used].length = 0;
+          out.tiles[t] = used;
+        }
+        out.lists[out.tiles[t]].push(at);
+      }
     }
   });
   return out;
 }
-export const isBehind = (b: Behinds, x: number, y: number): boolean => b.tiles[(y >> 3) * b.across + (x >> 3)] !== undefined;
+export const isBehind = (b: Behinds, x: number, y: number): boolean => b.tiles[(y >> 3) * b.across + (x >> 3)] !== 0;
 export function addBehind(b: Behinds, x: number, y: number, ink: number): void {
-  b.x.push(x);
-  b.y.push(y);
-  b.ink.push(ink);
+  if (b.n === b.x.length) {
+    const more = roomFor(b.n * 2);
+    more.x.set(b.x);
+    more.y.set(b.y);
+    more.ink.set(b.ink);
+    Object.assign(b, more);
+  }
+  b.x[b.n] = x;
+  b.y[b.n] = y;
+  b.ink[b.n] = ink;
+  b.n += 1;
+}
+/** The galaxies of the resting map, each a cell, that stand behind a hole: put with those to be bent, and marked in `not`: the web is not to draw them. `flags`: those in a meeting, or one with another, are drawn with that. */
+export function gatherBehind(b: Behinds, { matterX, matterY, matterIn }: { matterX: Float32Array; matterY: Float32Array; matterIn: Uint8Array }, view: { s: number; ox: number; oy: number; free: boolean; ws: number; hs: number }, w: number, h: number, not: Uint8Array, flags: Uint8Array | null, ink: (i: number) => number): void {
+  const { s, ox, oy, free, ws, hs } = view;
+  for (let i = 0; i < matterX.length; i += 1) {
+    let x = matterX[i] * s - ox;
+    let y = matterY[i] * s - oy;
+    if (free && (x < 0 || x >= ws)) x -= Math.floor(x / ws) * ws;
+    if (free && (y < 0 || y >= hs)) y -= Math.floor(y / hs) * hs;
+    if (!(x >= 0 && x < w && y >= 0 && y < h) || b.tiles[(y >> 3) * b.across + (x >> 3)] === 0 || not[i] === 1 || matterIn[i] === 1 || (flags !== null && flags[i] !== 0)) continue;
+    not[i] = 1;
+    addBehind(b, x, y, ink(i));
+  }
 }
 export function layBehinds(pixels: Uint32Array, ask: HolesAsk, b: Behinds): void {
   const { w, h, ground } = ask;
@@ -573,9 +616,9 @@ export function layBehinds(pixels: Uint32Array, ask: HolesAsk, b: Behinds): void
     const i = Math.floor(py) * w + Math.floor(px);
     pixels[i] = share >= 1 ? ink : mix(pixels[i] === 0 ? ground : pixels[i], ink, share);
   };
-  for (let n = 0; n < b.x.length; n += 1) {
+  for (let n = 0; n < b.n; n += 1) {
     ink = b.ink[n];
-    behind(b.x[n], b.y[n], b.tiles[(b.y[n] >> 3) * b.across + (b.x[n] >> 3)] ?? NONE, 1, put);
+    behind(b.x[n], b.y[n], b.lists[b.tiles[(b.y[n] >> 3) * b.across + (b.x[n] >> 3)]], 1, put);
   }
 }
 

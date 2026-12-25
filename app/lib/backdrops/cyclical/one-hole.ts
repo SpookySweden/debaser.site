@@ -26,8 +26,8 @@ export const ONE_HOLE = { on: false };
  * on the path (a share of the fall); `away`: how bright the side that goes from us is, against the other.
  */
 export const RING = { ring: 2.75, uneven: 0.6, inner: 1.5, turn: 8, life: 0.012, longer: 0.13, lag: 0.3, thick: 0.05, away: 0.45 };
-/** The bend: the ring of light of what stands right behind and far off, in discs; and how far behind, in discs, a thing has half of it (squared). */
-export const BEND = { ring: 2.2, half: 4.5 };
+/** The bend: the ring of light of what stands right behind and far off, in discs; how far behind, in discs, a thing has half of it (squared); and how far out, in such rings, it is `whole` and dies away to nothing (`reach`). */
+export const BEND = { ring: 2.2, half: 4.5, whole: 1.5, reach: 2.6 };
 /** The beams: how fast (discs a second), how far, how often a lump goes, how wide at the foot and more the farther. */
 export const BEAM = { speed: 2, far: 8, every: 1.6, foot: 0.07, wider: 0.045, grains: 5 };
 
@@ -171,10 +171,10 @@ export function anyLeft(id: number, least: number, stay: number, all: number, cy
 
 /** What is the same of a star at every moment (its lucks, its place in its galaxy), worked out once: for the first few stars of each of the map's galaxies. */
 export const SAME = { ids: 18432, each: 8, of: 8 };
-let same: Float64Array = new Float64Array(0);
+let same: Float32Array = new Float32Array(0);
 let known = new Uint8Array(0);
 const ONE = new Float64Array(8);
-function starInto(into: Float64Array, at: number, id: number, q: number): number {
+function starInto(into: Float64Array | Float32Array, at: number, id: number, q: number): number {
   const [l1, l2, l3] = [luck(id, q, 1), luck(id, q, 2), luck(id, q, 3)];
   // Two arms and a heart, thicker toward the middle.
   const out = l1 < 0.22 ? l1 * 0.9 : (l1 - 0.22) / 0.78;
@@ -189,8 +189,8 @@ function starInto(into: Float64Array, at: number, id: number, q: number): number
   into[at + 7] = luck(id, q, 8);
   return at;
 }
-function sameOf(id: number): Float64Array {
-  if (same.length === 0) [same, known] = [new Float64Array(SAME.ids * SAME.each * SAME.of), new Uint8Array(SAME.ids)];
+function sameOf(id: number): Float32Array {
+  if (same.length === 0) [same, known] = [new Float32Array(SAME.ids * SAME.each * SAME.of), new Uint8Array(SAME.ids)];
   if (known[id] === 0) {
     known[id] = 1;
     for (let q = 0; q < SAME.each; q += 1) starInto(same, (id * SAME.each + q) * SAME.of, id, q);
@@ -198,7 +198,7 @@ function sameOf(id: number): Float64Array {
   return same;
 }
 /** Where they are to be kept from now on (all of it, empty); or that galaxy `id`'s are there. */
-export function sameInto(where: Float64Array | null, id = 0): void {
+export function sameInto(where: Float32Array | null, id = 0): void {
   if (where !== null) [same, known] = [where, new Uint8Array(SAME.ids)];
   else sameOf(id);
 }
@@ -568,7 +568,7 @@ export function behind(x: number, y: number, holes: readonly Lens[], size: numbe
     const near = (beta + root) / 2;
     const other = (beta - root) / 2;
     // (Hidden by the disc: nearly all of them.)
-    if (-other <= 1 && holes.length === 1) continue;
+    if (-other <= (holes.length === 1 ? 1 : 0.8)) continue;
     // How much light it brings, against the dot itself. (Laid by the root of it: a screen's half is a fifth of the light.)
     const e = BEND.ring / other;
     const bright = 1 / Math.max(0.02, Math.abs(1 - e * e * e * e));
@@ -579,9 +579,9 @@ export function behind(x: number, y: number, holes: readonly Lens[], size: numbe
   }
 }
 /** How far out, in discs, a hole bends what is behind it, and how much of it is left so far out. */
-export const BENDS = BEND.ring * 3.2;
+export const BENDS = BEND.ring * BEND.reach;
 /** (As `bendSky`, which bends what is already on the picture by the same law.) */
-const bends = (beta: number): number => 1 - soft((beta - BEND.ring * 1.6) / (BEND.ring * 1.6));
+const bends = (beta: number): number => 1 - soft((beta - BEND.ring * BEND.whole) / (BEND.ring * (BEND.reach - BEND.whole)));
 /** An arc round `hole` through (`x`, `y`), as long as what stands `beta` off is drawn out there. None of it on the disc. */
 function arc(x: number, y: number, hole: Lens, beta: number, size: number, share: number, put: (x: number, y: number, share: number) => void): void {
   const [dx, dy] = [x - hole.x, y - hole.y];
@@ -631,10 +631,10 @@ const SUMS = { of: new Int32Array(0), top: 0, foot: 0, left: 0, right: 0 };
 export function bendOne(w: number, h: number, cx: number, cy: number, ring: number, thins: boolean): void {
   if (!(ring >= 1)) return;
   const [mx, my] = [Math.floor(cx), Math.floor(cy)];
-  const far = Math.ceil(ring * 3.2) + 1;
+  const far = Math.ceil(ring * BEND.reach) + 1;
   if (mx + far < 0 || mx - far >= w || my + far < 0 || my - far >= h) return;
   // (Very near one, its cells are far more than the picture's: those are asked for one by one.)
-  const kept = 41 * ring * ring > 3 * w * h ? null : waysOf(ring, thins);
+  const kept = 4 * (ring * BEND.reach) * (ring * BEND.reach) > 3 * w * h ? null : waysOf(ring, thins);
   const way = kept?.way ?? null;
   const half = kept?.half ?? far;
   const wide = half * 2 + 1;
@@ -674,11 +674,11 @@ export function bendAll(pixels: Uint32Array, w: number, h: number): void {
 const NOTHING = 0x10000000;
 /** Where the cell `x` across and `y` down from a hole's has its light from: how far off that is (across, and down times 16384); 0: itself; `NOTHING`: none. (The hole stands in the middle of its cell.) */
 function wayAt(x: number, y: number, ring: number, thins: boolean): number {
-  const reach = ring * 3.2;
+  const reach = ring * BEND.reach;
   const t2 = x * x + y * y;
   if (t2 >= reach * reach || t2 === 0) return 0;
-  const from = ring * 1.6;
-  const q = t2 <= from * from ? (ring * ring) / t2 : ((ring * ring) / t2) * (1 - soft((Math.sqrt(t2) - from) / from));
+  const from = ring * BEND.whole;
+  const q = t2 <= from * from ? (ring * ring) / t2 : ((ring * ring) / t2) * (1 - soft((Math.sqrt(t2) - from) / (reach - from)));
   const k = 1 - q;
   const sx = Math.floor(0.5 + x * k);
   const sy = Math.floor(0.5 + y * k);
@@ -706,7 +706,7 @@ function waysOf(given: number, thins: boolean): Ways {
   WAYS_KEPT.turn += 1;
   let kept = WAYS_KEPT.all.get(key);
   if (kept === undefined) {
-    const half = Math.ceil(ring * 3.2);
+    const half = Math.ceil(ring * BEND.reach);
     const way = new Int32Array((half * 2 + 1) * (half * 2 + 1));
     for (let y = -half, i = 0; y <= half; y += 1) for (let x = -half; x <= half; x += 1, i += 1) way[i] = wayAt(x, y, ring, thins);
     kept = { half, way, used: 0 };

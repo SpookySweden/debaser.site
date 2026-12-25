@@ -21,7 +21,7 @@ function roomNow(): Room | null {
     const whole = (k: number, n: number): Int32Array => new Int32Array(buffer, kernel.where(k), n);
     const out = MANY * SAME.each;
     // (The stars' own lucks are kept there from now on, and what goes the plain way reads them there too: never twice.)
-    sameInto(doubles(0, SAME.ids * SAME.each * SAME.of));
+    sameInto(new Float32Array(buffer, kernel.where(0), SAME.ids * SAME.each * SAME.of));
     wayRound(1);
     doubles(1, WAYS.at.length).set(WAYS.at);
     room = {
