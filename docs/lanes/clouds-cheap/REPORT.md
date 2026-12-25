@@ -5,7 +5,7 @@
 ## What isn't right
 1. **From 8 and 15 km it is only a fifth to a quarter cheaper** than push 1. If the chip follows software's clock, that is some 7 and 10 ms where 3 are allowed. There nearly every cell is cloud, and each finds its own: no walk by blocks can take that away. What is left there: the lights for fewer cells (a finding of weather-way's, untried), or a coarser cloud from afar. Both change the picture, so I did neither.
 2. **"Under 1 in 100 cells differ" does not hold for the whole.** It holds for the block's walk and the cheaper hits by themselves (0.00 to 0.95; one extra hour, 4 km under a full deck, 1.17). It does not hold with the longer strides and the kept sky, which are weather-way's own newest ways. The table below says how much, and why I took them all the same.
-3. My brief was overtaken: weather-way built the block walk, the shade's map and the strips itself while I worked. I set my work on top of its newest (67d0df0e4) and dropped what was double.
+3. My brief was overtaken: weather-way built the block walk, the shade's map and the strips itself while I worked. I set my work on top of its newest and dropped what was double; its READY (890bccb52) is merged in.
 4. Two of weather-way's proofs do not end well here, on its untouched branch as on mine: `shade` finds 4 of 84 cells wrong (allowed: 8 in 100) but wants over 100 cells to judge by; `clear` stops inside the land's own code (`Choice.roomForMap`). Neither is about this change, but `clear` is therefore **not proven** anew. (`gaps`, a nearly clear hour, differs in 0.00.)
 5. Not tried: the fall as a film, a storm of 9 km, `npm run verify`. The type check passes.
 
@@ -42,7 +42,7 @@ So the approved picture was itself some cells off, and weather-way's newest move
 **If the letter of the limit is wanted:** `Temp/clouds-cheap/steps/2-strict/` holds it against the approved picture in all nine views (0.00 to 0.93). It costs 203 / 261 / 217 from 4 / 8 / 15 km instead of 131 / 216 / 204. It is on the measuring page too.
 
 ## For weather-way: which lines are mine
-All against 67d0df0e4. `round.ts` is untouched.
+All against 890bccb52: `git diff 890bccb52 -- app`. `round.ts` is untouched.
 
 **`clouds.ts`, one line, `keep`: the greatest gain, and a fault.** The kept sky was switched off wherever ANY map had a cloud lower than the eye. This landing lies at 679 m, some cloud of the country's map at 569, so the kept sky never ran here at all. Now it asks the nearest map's floor, and of the farther ones only whether they lie deeper than this sky reaches under the skyline.
 
