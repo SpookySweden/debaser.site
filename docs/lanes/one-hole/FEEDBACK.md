@@ -138,3 +138,13 @@ Next: the small rings, then the live map 31:00 to 33:00 at rest and near, then p
 3. **Late rings have become wires:** in the resting view from 49:36 on a hungry ring is one thin dotted line, where it was a dull red ring with some breadth. Light galaxies leave too little body. A hole that is hungry is dim and red, but keeps its breadth: give the body the same number of cells it covers, as for the small rings, and only make it darker.
 
 **Next, in this order:** 1 to 3; then two films at real pace, the live map 31:00 to 33:00 at rest and near, and the ending 46:00 to 51:00 in both views; then the cost (point 5), with the strokes in it. I look at the films the moment they are there.
+
+## 16:35Z, 25 December: 1055e8303 looked at in full size. All three are right; one old fault found, with its cause. Then the films
+The arc is a faint, broken glow and no hoop any more; the band thins out unevenly; the hungry rings are dim and broad.
+
+**The edge of the dark has a ruled piece with two corners** (`after-16-02.png`, resting, 49:36: some 110 rows exactly one above the other). It is older than your lane and only shows now that the dark stands in the picture. The cause is in `drawHoles` (`mass-draw.ts`): the neck between the dark and a hole that goes in (`joined`) swells out by up to a quarter of its width, but the loop stops one cell past the hole's own rim (`to`), so the swelling is cut off.
+The mend, tried on your commit: add to `to` the sum over `row` of `Math.max(2, d.r * 0.9 * d.near) / 4`. `NECK.png`: left as it is, right mended; the longest ruled run at 49:36 falls from 106 rows to 18, and the dark is one round swelling. (At 50:12 there is a run of 104 rows as well: that one is the straight edge itself, and right.)
+Check: while a hole is going in, no run of more than 30 rows on the picture where the edge should be curved. Break it by the old `to`. The steps check must stay green: the swelling comes out farther now.
+**Look at in the film:** the smaller hole close beside that swelling (at the foot of `NECK.png`) stands almost at the dark and the dark takes no notice of it, because nearness is counted from the straight edge and not from where the dark stands in that row. If it looks wrong in motion, count from there; if not, leave it.
+
+**Now the two films** at real pace: the live map 31:00 to 33:00 at rest and near; the ending 46:00 to 51:00 in the resting and in the whole view. Then the table of point 5: you write that the rings cost no more than before the pieces, and I should like to see it beside the live map.
