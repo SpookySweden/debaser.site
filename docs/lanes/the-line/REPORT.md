@@ -10,10 +10,20 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/dig` | **in** (87afffa7a) |
 | `claude/ball-and-map` | **in** (174205052) |
 | `claude/calm-meadow` | **in**, switched on (48f9ebef1) |
-| `claude/country` | next of the big ones, as soon as its lane says it may |
-| `claude/great-shadow` | points 1 to 4 **in** (68f6b2901), with the low sun's gold |
-| `claude/things-anywhere` | after it; it clashes with it in three files |
-| `claude/land-bones` | step 2 joins without a clash and is switched off; after that |
+| `claude/country` | joined and drawn on `claude/the-line-waiting` (61c7f5189): 3 km, 700 m, coast and 17 m better, **15 km and 160 m worse**. Waits, as all looks do, till the line is under 16 ms |
+| `claude/great-shadow` | in (68f6b2901), **switched off** since 15:09Z: `round/great-switch.ts` |
+| `claude/things-anywhere` | joined and proved on `claude/the-line-waiting` (82b22349f), ten views the same. Waits for the line to open |
+| `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
+
+## 6. The great shadow behind a switch, off; and the one word for the nets
+Two things in one push, both without a change to the picture; whoever times it times both.
+**Kept:** all ten views as they were before the great shadow (the push of 14:08Z): 0 cells differ, not by one step of colour. **Better:** on the card (to be timed). **Worse:** the great shadow's look is gone from the line for now: no shade away from a prepared landing, none thrown by far woods, no opened eye, no gold at a low sun.
+- **`round/great-switch.ts`, `GREAT`, false.** Off, the land's shade is what it was before that join, word for word: the old far reach and the old shade's words stand as they were in `far-first.ts` and `shade-words-first.ts`. So nothing of the great shadow is asked, made or bound: no fifth net, no crowns, no frames that move, no work above 160 m that wasn't there before. Whoever switches it on for good takes those two files out.
+- **`textureLod` in `farEdge`,** in the old reach as in the great shadow's. There is one level, so the number is the same.
+- **`check-great-shadow` switches it on for itself** and goes on proving it; `check-ground-shadows` HILLS counts woods only while it is on.
+- **`check-lands-together-2` DOOR** asks whether a file FETCHES the land's numbers, not whether it uses the word. It is shown four faults first, at every run, and must see each.
+
+**Checks:** types, lint; every program of the drawer compiled and linked. `check-ground-shadows` and `check-great-shadow` (switched on) run as this is pushed and are told at the next.
 
 ## 5. Joined the great shadow, points 1 to 4 (68f6b2901)
 **Kept:** all ten views: ball, map, coast and 15 km to the cell; the six from 3 km down differ in 2 to 10 cells of 100 by a shade nobody sees without looking twice, and none is worse. **Better:** not on the board, for its sun stands high; on the lane's own stills. The land throws shade wherever one is on the ball, with one sharp edge, the eye opens to it, woods throw shade from afar, and the low sun is gold on the lit half. **Worse:** nothing.

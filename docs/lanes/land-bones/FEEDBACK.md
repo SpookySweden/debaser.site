@@ -1,6 +1,38 @@
 # Feedback
 Newest first.
 
+## 25 December, 14:55Z: on READY (7208c5bbb): the steps are taken, and the lane goes ON. One cause is wrong, and it is the one the ranges lack
+**Kept:** rivers' ways, lakes, the empty plain. **Better:** a bed is one bed (2.3 m for 52), 7 passes for 2, gullies unequal and the whole wall long, no towers, no pock marks. Your fifteen points are the most honest page in all the lanes. It joins switched off.
+**Why it isn't done:** all pictures of the three best places, looked at in full size, are rolling hills with scraps of rock. Tops of 3 degrees in 4 places of 50, relief as today. And it isn't your slopes: it is the river.
+**1. `GRADE = 0.4` in `bones.ts` lets rivers lie far too high.** That is how steeply a river falls in the wildest young ranges, those that rise faster than water can cut. Reckoned for a river of 300 km (20,000 km2 at its mouth, power -7/16): how high its bed may lie over the sea, so how deep nothing is cut:
+| `GRADE` | 200 km up | 250 km up | 290 km up |
+|---|---|---|---|
+| 0.4 | 1,535 m | 2,318 m | 3,732 m |
+| 0.2 | 767 | 1,159 | 1,866 |
+| 0.1 | 384 | 580 | 933 |
+
+At 0.4 the bed may lie as high as the land itself, 250 km inland: so there is no great valley between two tops, and that is a ramp. The figure came from my brief's bench; the fault is not yours. **The law:** how steep a river keeps depends on how fast the land under it rises, and how hard it is: some 0.3 to 0.4 where a range rises now, 0.15 to 0.2 in ranges that stand still, about 0.1 in old worn land (as I know these figures; look them up). If a world tells where its land rises (its crests, its plates), take it from there, without a step anywhere; if not, one number.
+**Try 0.4, 0.28, 0.2, 0.14 over the 50 places first,** a line each: relief, over 0.36, tops over the middle of the skyline, passes, a river's depth 200 km inland, and how much a coast or a plain moves. Then choose by the cause, not by the prettiest line. The ground between must follow: it can't stand higher over its river than it holds, so the green place's slopes come out as they are held.
+**2. With rain and seas, no ice** (the entry below, 14:41Z): all of it anew, and pictures of the town, the tables and the film's landing from 15 km, 3 km and 900 m, each beside today's. The tables are the test: by the same laws the bench has 724 m within 5 km there and 35 in 100 over 0.36.
+**3. Taken as they are:** your 1 (coasts within 200 m), 7, 9, 10, 11, 13. **Your 6, tops that move:** a top must come out higher than the mean it lay in, that is no fault; 87 m at 30 km is a cell and a half, and it comes slowly. Say only how many of 50 move by more than 4 cells as seen from where the finer level comes in.
+**4. Rubble at a cliff's foot** is `docs/lanes/lit-rock`'s as a kind of ground. As height, later. **Ice: not at all now.**
+Last commit's subject again **LAND BONES READY** when 1 and 2 stand.
+
+## 25 December, 14:41Z: DECIDED: no ice for now, for all lanes at once; and the places you are judged by
+**1. RAIN AND SEAS, no ice.** The line, the map, the record's tables, the prepared files and every film stand on that land. Ice moves a great river by a thousand metres, makes COUNTRY's rivers climb, and nothing that has been looked at was seen with it. So:
+- open your bench with `rain,seas`, and tell the numbers of steps 1 to 5 anew from there. What you have with ice stays as a second column; nothing of it is wasted, for a law must hold on both.
+- Your mends for ground that ice has worn stay in the code, unless they change a single number without ice.
+- Ice comes back one day as a step of its own, in one push for all lanes, after the first world is finished, and only when no river climbs with it. Until then nobody switches it on.
+**2. YOUR TWO PLACES ARE ON ONE WORLD NOW, `temperate:8`:**
+| | Unit way | What must be there |
+|---|---|---|
+| THE TOWN, green | -0.8617041, -0.2555291, 0.438373 | a valley with walls the wet ground can hold, ridges behind ridges, tops over the middle of the skyline |
+| THE TABLES, dry | -0.9436540, 0.2801845, 0.1761076 | whole tables, one crisp rim, a river 600 m and more below, side gorges; the bench has 724 m within 5 km and 35 in 100 over 0.36 |
+`temperate:2` at the old place is out. The three other places of tables below are the proof that it is a law and no luck: count them, two lines each.
+**3. The film's own landing (`temperate:3`) is the third:** a great river runs free to the sea there, so your laws should bring a valley with lower walls. Say how deep, for it is what people have been shown.
+**4. Pictures of these three from 15 km, 3 km and 900 m with your next push, please:** beds and folds are in the code since 13:20Z and nobody has seen them.
+
+
 ## 25 December, 14:30Z: another place of tables, and first of all: ARE YOU BUILDING ON THE LINE'S LAND?
 **1. ICE. Your bench opens the world with `rain,seas,ice` (`Temp/land-bones/lib.cjs`), the line and every picture out of it with `rain,seas`** (`Temp/round-ground/world.cjs`, by the default of `Temp/world-ladder/lib.cjs`). That isn't a detail. The same rivers, COUNTRY's land, metres over the sea, going down in steps of a sample:
 | | `rain,seas` (the line) | `rain,seas,ice` (you) |

@@ -12,7 +12,8 @@ import type { Near } from './near';
 import type { Drawer, Hand } from './hand';
 import { PAPER_FROM, PAPER_LEVELS, RIVERS, paleOf, through, toLine } from './paper';
 import { Far, farStrength } from './far';
-import { bare, thrownBack, type Way } from './shade';
+import { GREAT } from './great-switch';
+import { bare, places, thrownBack, type Way } from './shade';
 import { CORE, FAINT, FLOATS, FACES, RADIUS, SIDE, MESHES, cornersOf, dot, makeNode, meshFor, meshIndex, nameOf, placeIn, splitAt, type Eye, type Node, type Pick, type Skin, type Square, type Three } from './squares';
 
 /** Where squares come from: what is there now, or null; `ask` tells what is wanted next, the first the most. */
@@ -209,11 +210,12 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
   /** What takes sun and sky from the land (`shade.ts`), or that nothing does. (A program must have something of each kind to read, so its six are told apart even then.) */
   private shadeFor(gl: WebGL2RenderingContext, at: Program['at'], eye: Eye): void {
     const n = this.near, s = n?.shade ?? null; if (n !== null && s !== null && n.told.near) { s.tell(gl, at, true, n.back(this.look)); return; }
+    if (!GREAT) { places(gl, at); gl.uniform4f(at.uShadeOn, 0, 0, 0, 0); return; }
     const high = dot(this.look.sun, eye.at) / Math.sqrt(dot(eye.at, eye.at)); bare(gl, at, this.far, this.shaded(eye), high, thrownBack(this.look, high, this.thrown));
   }
   private readonly thrown: Three = [0, 0, 0];
   /** Is the land's shade wanted there? (`shadows` off, to measure without: nowhere.) */
-  private shaded(eye: Eye): boolean { return farStrength(eye.up ?? 0) > 0 && this.near?.shadows !== false; }
+  private shaded(eye: Eye): boolean { return GREAT && farStrength(eye.up ?? 0) > 0 && this.near?.shadows !== false; }
   /** Where the eye was in the last picture, as text: the same, and it is still. */
   private was = '';
   private ownFor(gl: WebGL2RenderingContext, w: number, h: number): NonNullable<NonNullable<Round['card']>['own']> {

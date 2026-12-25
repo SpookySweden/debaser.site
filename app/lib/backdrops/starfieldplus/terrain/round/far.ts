@@ -200,7 +200,8 @@ const NOWHERE = 1e9;
  */
 const M = NETS.length;
 export const FAR_WORDS = `uniform highp sampler2DArray uFar; uniform vec4 uFarNets[${M * 2}]; uniform vec4 uFarHow, uFarWas[3], uGx, uGy, uGz; uniform vec3 uFarSun; uniform float uFarTall, uFarBase; const float FAR_STEP[${M}] = float[${M}](${NETS.map((n) => num(n.step)).join(', ')}); float farOpen = 1.0;
-vec4 farEdge(int a, vec2 at) { vec4 n = uFarNets[a]; return texture(uFar, vec3((at - n.xy) / (FAR_STEP[a % ${M}] * ${N}.0) + 0.5, n.z)); }
+/* (Its level told: a plain reading in a loop asks for its neighbours, and a small card then goes through every net for every cell. There is one level, so the number is the same.) */
+vec4 farEdge(int a, vec2 at) { vec4 n = uFarNets[a]; return textureLod(uFar, vec3((at - n.xy) / (FAR_STEP[a % ${M}] * ${N}.0) + 0.5, n.z), 0.0); }
 /* (A place on land drawn uFarTall times too tall stands at its true height here.) */
 vec3 inLand(vec3 r) { vec3 w = vec3(dot(uGx.xyz, r) + uGx.w, dot(uGy.xyz, r) + uGy.w, dot(uGz.xyz, r) + uGz.w); if (uFarTall > 1.0) { float sea = -uFarBase - dot(w.xy, w.xy) / ${2 * RADIUS}.0; w.z = sea + (w.z - sea) / uFarTall; } return w; }
 /* (Asked a sample or so along the sun's own way: else a steep wall would lie in the shade of its own sample. What is nearer than that the skins and the near square tell.) */
