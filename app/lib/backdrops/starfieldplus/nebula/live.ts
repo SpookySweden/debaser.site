@@ -115,7 +115,9 @@ const ROWS = { still: 0.05, moved: 0.5, more: 1.4 };
 const FORGET = 20;
 
 /** A picture kept: from where, at what tick, how fine, and (`word`) of which clouds with which suns in which inks. */
-type Shot = { tiles: Tile[]; /** The frames it is in (the same as another's: the two are looked up as one). */ frames: readonly Frame[]; x: number; y: number; z: number; tick: number; fine: number; dots: number; word: string; names: readonly string[]; round: boolean; /** The nearest cloud in it, and how far off its middle was (its own sizes). */ near: string; off: number; /** THE SAME AT A LATER HOUR (`laterFor`), looked at with it: what it turns into as that comes; and how far its own dots have (`kept.ts` `turnSlowly`: whoever shows it goes on from there). */ later?: Shot; gone?: number };
+type Shot = { tiles: Tile[]; /** The frames it is in (the same as another's: the two are looked up as one). */ frames: readonly Frame[]; x: number; y: number; z: number; tick: number; fine: number; dots: number; word: string; names: readonly string[]; round: boolean; /** The nearest cloud in it, and how far off its middle was (its own sizes). */ near: string; off: number; /** THE SAME AT A LATER HOUR (`laterFor`), looked at with it: what it turns into as that comes; and how far its own dots have (`kept.ts` `turnSlowly`: whoever shows it goes on from there). */ later?: Shot; gone?: number; /** (The later one's: the tick of the look it was told by; by that it grows old.) */ asked?: number };
+/** How many ticks ago it was looked at. */
+const ageOf = (s: Shot, now: Now): number => Math.abs((s.asked ?? s.tick) - now.tick);
 /** What is shown: a picture, the next tick's, and how far from the one to the other. */
 type Pair = { a: Shot; b: Shot | null; part: number; /** How far `a`'s own dots have been turned into `b`'s (the two in the same frames: then only `a` is looked up). */ turned: number };
 type Cloud = {
@@ -268,7 +270,7 @@ function asMade(c: Cloud, shot: Shot): boolean {
 /** Whether one of the two is there and right: of this cloud with these suns, from its finest block, its face, and (`old`) not too many ticks old. */
 function isReady(c: Cloud, n: number, now: Now, old = Infinity): boolean {
   const shot = c.view.ready[n];
-  return shot !== null && shot.word === wordOf(c.view, now) && asMade(c, shot) && (!c.stood.changes || Math.abs(shot.tick - now.tick) <= old);
+  return shot !== null && shot.word === wordOf(c.view, now) && asMade(c, shot) && (!c.stood.changes || ageOf(shot, now) <= old);
 }
 /** Which of the two is the one for where you are. */
 const whichNow = (c: Cloud): number => (1 / Math.max(LEAD, c.off) > (1 / FROM[0] + 1 / FROM[1]) / 2 ? 0 : 1);
@@ -326,14 +328,35 @@ function partLent(v: View, a: Shot, b: Shot, tick: number): number {
   const part = partOf(a, b, tick);
   return part <= 0 || part >= 1 || Math.abs(to - from) < 1e-3 ? part : Math.max(0, Math.min(1, (lentIn(v, tick) - from) / (to - from)));
 }
+/** ONES KEPT READY GO ALONG WITH THEIR LAMP while nobody sees them, the one farthest behind a little every picture: brought to their hour all at once as they came up, that was the longest picture of the flight (NEBULA BODY, 2026-12-25: 35 ms, and 51 with it). */
+function bringOn(clouds: ReadonlyMap<string, Cloud>, now: Now, dt: number): void {
+  if (held === null || now.still || now.pace < 0) return;
+  let [best, most]: [{ v: View; s: Shot; to: Shot; want: number } | null, number] = [null, 1e-3];
+  const weigh = (v: View, s: Shot | null | undefined, up: Shot | undefined): void => {
+    if (s == null || s === up || s.later === undefined || now.tick <= s.tick) return;
+    const want = partLent(v, s, s.later, now.tick);
+    if (want - (s.gone ?? 0) > most) [best, most] = [{ v, s, to: s.later, want }, want - (s.gone ?? 0)];
+  };
+  for (const { view } of clouds.values()) for (const s of view.ready) weigh(view, s, view.shown?.a);
+  const { home, round } = held;
+  weigh(home, home.shown?.a, round.shown?.a);
+  if (best === null) return;
+  const { v, s, to, want } = best as { v: View; s: Shot; to: Shot; want: number };
+  const gone = s.gone ?? 0;
+  const part = Math.min(want, gone + dt / SWAP);
+  s.tiles.forEach((t, n) => turnSlowly(t, to.tiles[n], to.tick - s.tick, gone, part, now.ground));
+  s.gone = part;
+  if (part < 1) return;
+  if (v === home) home.shown = { a: to, b: null, part: 0, turned: 0 };
+  else v.ready = v.ready.map((r) => (r === s ? to : r));
+}
 /** One picture's worth of time for what a view shows. */
 function goOn(v: View, now: Now, dt: number, up: boolean, quick = 1): void {
   v.gave = 0;
   if (v.shown === null) return;
   const [risen, swapped] = [v.risen, v.swapped];
-  const fresh = v.risen === 0 || (v.old !== null && v.swapped === 0);
-  // (Its lamp has gone on since it was looked at: on the way in it is the one made ready that is up, some ticks old. One that only now comes up has that light at once.)
-  if (v.shown.b === null && v.shown.a.later !== undefined && now.pace >= 0 && now.tick > v.shown.a.tick) Object.assign(v.shown, { b: v.shown.a.later, part: Math.max(v.shown.a.gone ?? 0, fresh ? partLent(v, v.shown.a, v.shown.a.later, now.tick) : 0), turned: 0 });
+  // (Its lamp has gone on since it was looked at. One made ready has gone along with it unseen, `bringOn`; what is left it does as it comes up.)
+  if (v.shown.b === null && v.shown.a.later !== undefined && now.pace >= 0 && now.tick > v.shown.a.tick) Object.assign(v.shown, { b: v.shown.a.later, part: v.shown.a.gone ?? 0, turned: 0 });
   const { a, b } = v.shown;
   if (b !== null) {
     const pair = v.shown;
@@ -487,6 +510,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   round.members = [...clouds.values()].filter(inIt).sort((p, q) => q.off * q.stood.size - p.off * p.stood.size);
   round.here = round.members.length > 0;
   const views: View[] = [];
+  bringOn(clouds, now, dt);
   for (const [name, c] of clouds) {
     const v = c.view;
     if (c.ahead) v.seenAt = how.now;
@@ -795,7 +819,7 @@ function homeReady(now: Now, any = false): Shot | null {
   const { a } = held.home.shown;
   const { x, y, z } = held.goal;
   const least = held.home.members.reduce((m, c) => Math.min(m, c.stood.size), Infinity);
-  return Math.hypot(a.x - x, a.y - y, a.z - z) < 0.05 * least && a.word === wordOf(held.home, now) && (Math.abs(a.tick - now.tick) <= OLD || (any && held.home.members.every((c) => !c.stood.changes || c.stood.making.kind === 'dark'))) ? a : null;
+  return Math.hypot(a.x - x, a.y - y, a.z - z) < 0.05 * least && a.word === wordOf(held.home, now) && (ageOf(a, now) <= OLD || (any && held.home.members.every((c) => !c.stood.changes || c.stood.making.kind === 'dark'))) ? a : null;
 }
 /** How near your star you are when the sky made for it is taken (sizes of the smallest cloud round it): from farther off it is another sky than yours, and bent to where you are it ran like wax (till 2026-12-25 it was up as soon as you were past the cloud's skin). */
 const AT_HOME = 0.6;
@@ -1095,7 +1119,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
       if (!patient) v.took += (long - v.took) * 0.5;
     }
     shot.tiles = tiles;
-    if (then !== null && tiles.every((t) => t.later !== undefined)) shot.later = { ...shot, tick: tick + then.ticks, tiles: tiles.map((t) => ({ ...t, ...t.later, later: undefined })) };
+    if (then !== null && tiles.every((t) => t.later !== undefined)) shot.later = { ...shot, asked: tick, tick: tick + then.ticks, tiles: tiles.map((t) => ({ ...t, ...t.later, later: undefined })) };
     // (What goes on from the later light that is up now: hung on to it.)
     const up = v.shown?.a.later;
     if (why === NEXT && up !== undefined && up.tick === shot.tick && up.frames === frames) return void (shot.later === undefined ? undefined : (up.later = shot.later));

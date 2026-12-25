@@ -207,7 +207,7 @@ export type Seen = { readonly v: Volume; readonly on: readonly boolean[]; readon
 /* (`jitter`: how far into its first step each line begins apart from the one beside it. None since 2026-12-23: a thin veil of dust was met by one dot and missed by the next, and smooth smoke broke into dark crumbs. No rings came for want of it.) */
 export const ALIKE = { light: 0.09, jitter: 0 };
 /** How many dots tiles have had, and how many of those were looked at (the checks and the timings read it). */
-export const PAINTED = { dots: 0, looked: 0 };
+export const PAINTED = { dots: 0, looked: 0, /** ...and how many `turnSlowly` has taken a step on. */ turned: 0 };
 /**
  * One tile painted, of one cloud or of several, the farthest first. A `yield` every few dots. Every second dot each way is looked at; one between them only where they differ:
  * so an edge or a thread is as fine as the dots are, and an even stretch costs a quarter (and has none of the grain of many lines each begun a little elsewhere).
@@ -506,6 +506,7 @@ export function turnSlowly(a: Tile, b: Tile, rounds: number, from: number, to: n
       const o = y * w + x;
       under[o] = nearer(under[o], underTo[o], by, ground);
       over[o] = nearer(over[o], overTo[o], by, ground);
+      PAINTED.turned += 1;
     }
   }
 }
