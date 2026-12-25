@@ -9,7 +9,8 @@ import type { Look } from './round';
 
 export type Part = { what: 'stone' | 'tuft' | 'wood' | 'leaf'; x: number; y: number; size: number; from: number; n: number; /** The lowest and highest of it. */ lo: number; hi: number; /** The widest stone. */ most?: number; rank?: number; thin?: number; thick?: number[] };
 /** `at`: the place (a unit way) whose east, north and up the rows are told in; heights over the sea. `body`: eight numbers a thing, as floats. */
-export type Things = { at: Three; parts: Part[]; body: ArrayBuffer };
+/** `water`: running water's face, ten numbers a corner, seven corners across at each step (`lists.cjs` water); its stretches: first corner, steps, and the box round it. `reach`: how far round the place it goes. */
+export type Things = { at: Three; parts: Part[]; body: ArrayBuffer; water?: { body: ArrayBuffer; parts: number[][]; reach: number; level: number } };
 /** The valley's third rung, the middle one, at `fine` 1 (`Temp/valley/page/page.cjs`, RUNGS); its first is near 2, its last near 0.4. */
 const RUNG = { ball: 9, stones: 260_000, full: 9, last: 150, blades: 0.62, leaf: 6 };
 export const NEAR_BUDGET = { faces: 1_600_000, shade: 500_000 };
@@ -26,8 +27,8 @@ export class Near {
   /** What is drawn at all, and whether it throws shadows (to measure one by one). */
   shows: Record<Part['what'], boolean> = { stone: true, tuft: true, wood: true, leaf: true };
   shadows = true;
-  private fine = 1;
-  private card: { gl: WebGL2RenderingContext; P: Record<string, Program>; rows: WebGLBuffer; stones: WebGLVertexArrayObject; blades: WebGLVertexArrayObject; plain: WebGLVertexArrayObject; shade: WebGLTexture; frame: WebGLFramebuffer } | null = null;
+  private fine = 0.8;
+  private card: { gl: WebGL2RenderingContext; P: Record<string, Program>; rows: WebGLBuffer; stones: WebGLVertexArrayObject; blades: WebGLVertexArrayObject; plain: WebGLVertexArrayObject; face: WebGLVertexArrayObject; faces: WebGLBuffer | null; shade: WebGLTexture; frame: WebGLFramebuffer } | null = null;
   private frame = 0;
   private shadeAt = '';
   private drawnAt = -99;
@@ -53,10 +54,10 @@ export class Near {
     }
     const buffer = (target: number, data: ArrayBuffer | ArrayBufferView): WebGLBuffer => { const b = gl.createBuffer() as WebGLBuffer; gl.bindBuffer(target, b); gl.bufferData(target, data as ArrayBuffer, gl.STATIC_DRAW); return b; }, vao = (f: () => void): WebGLVertexArrayObject => { const v = gl.createVertexArray() as WebGLVertexArrayObject; gl.bindVertexArray(v); f(); gl.bindVertexArray(null); return v; };
     const rows = buffer(gl.ARRAY_BUFFER, this.things.body), each = (): void => { gl.bindBuffer(gl.ARRAY_BUFFER, rows); for (const k of [1, 2]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 4, gl.FLOAT, false, 32, (k - 1) * 16); gl.vertexAttribDivisor(k, 1); } };
-    const stones = vao(() => { buffer(gl.ARRAY_BUFFER, BALL.corners); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0); each(); buffer(gl.ELEMENT_ARRAY_BUFFER, BALL.index); }), blades = vao(() => { each(); buffer(gl.ELEMENT_ARRAY_BUFFER, BLADES.index); }), plain = vao(each);
+    const stones = vao(() => { buffer(gl.ARRAY_BUFFER, BALL.corners); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 12, 0); each(); buffer(gl.ELEMENT_ARRAY_BUFFER, BALL.index); }), blades = vao(() => { each(); buffer(gl.ELEMENT_ARRAY_BUFFER, BLADES.index); }), plain = vao(each); let faces: WebGLBuffer | null = null; const face = vao(() => { if (this.things.water === undefined) return; faces = buffer(gl.ARRAY_BUFFER, this.things.water.body); for (const [k, n, from] of [[0, 4, 0], [1, 4, 16], [2, 2, 32]]) { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, n, gl.FLOAT, false, 40, from); } const I: number[] = []; for (let q = 0; q < 32; q += 1) for (let m = 0; m < 6; m += 1) { const a = q * 7 + m; I.push(a, a + 1, a + 7, a + 1, a + 8, a + 7); } buffer(gl.ELEMENT_ARRAY_BUFFER, Uint16Array.from(I)); });
     const shade = gl.createTexture() as WebGLTexture; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shade); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADE, SHADE); for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
     const frame = gl.createFramebuffer() as WebGLFramebuffer; gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, shade, 0);
-    this.shadeAt = ''; this.drawnAt = -99; return (this.card = { gl, P, rows, stones, blades, plain, shade, frame });
+    this.shadeAt = ''; this.drawnAt = -99; return (this.card = { gl, P, rows, stones, blades, plain, face, faces, shade, frame });
   }
 
   /** How many faces this picture's near things are, as they were picked. */
@@ -88,7 +89,19 @@ export class Near {
     f3('uTile', [-E[0], -E[1], -E[2]]); f3('uRight', this.into(eye.right)); f3('uDown', this.into(eye.down)); f3('uAhead', this.into(eye.ahead)); f3('uSun', S.to); f3('uSU', S.su); f3('uSV', S.sv); gl.uniform4f(at.uLens, lens[0], lens[1], lens[2], lens[3]); gl.uniform4f(at.uS, ...(this.fromEye()), S.one); gl.uniform2f(at.uPx, px, SHADE / 2); gl.uniform1f(at.uLight, light); gl.uniform1f(at.uTell, Math.min(1.5, this.fine)); gl.uniform1f(at.uHigh, E[2]);
     gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);
     if (light === 0) { f3('uSunInk', look.sunInk); f3('uSkyInk', look.skyInk); f3('uThere', look.there); f3('uRound', look.round); gl.uniform3fv(at.uInk, look.matters); gl.uniform1i(at.uShade, 4); }
-    gl.uniform2f(at.uFull, RUNG.full * this.fine, RUNG.last * Math.min(1.35, 0.5 + 0.5 * this.fine)); gl.uniform1f(at.uLeaf, RUNG.leaf / (this.fine * this.fine)); gl.uniform1f(at.uWind, 0); gl.uniform1f(at.uTime, 0); return o;
+    gl.uniform2f(at.uFull, RUNG.full * this.fine, RUNG.last * Math.min(1.35, 0.5 + 0.5 * this.fine)); gl.uniform1f(at.uLeaf, RUNG.leaf / (this.fine * this.fine)); gl.uniform1f(at.uWind, this.wind); gl.uniform1f(at.uTime, this.time); return o;
+  }
+  /** Seconds, for what moves (water; blades and leaves by `wind`, 0 to 1). */
+  time = 0; wind = 0;
+  /** Where the water has a face of its own: for the land's program, which then paints none there. */
+  face(eye: Eye): [number, number, number, number] | null { const w = this.things.water; if (w === undefined || this.card === null) return null; const r = RADIUS + w.level; return [this.things.at[0] * r - eye.at[0], this.things.at[1] * r - eye.at[1], this.things.at[2] * r - eye.at[2], w.reach]; }
+  wets(eye: Eye): boolean { const f = this.face(eye); return f !== null && Math.hypot(f[0], f[1], f[2]) < f[3] + 500; }
+  /** ...drawn over the picture so far, `under` (its cells, its depth). */
+  water(gl: WebGL2RenderingContext, eye: Eye, look: Look, under: readonly WebGLTexture[]): void {
+    const c = this.card, w = this.things.water; if (c === null || w === undefined || c.faces === null) return; const o = this.use(gl, 'water', eye, look, 0), E = this.eyeHere;
+    under.forEach((t, k) => { gl.activeTexture(gl.TEXTURE5 + k); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.uniform1i(o.at.uUnder, 5); gl.uniform1i(o.at.uDepth, 6); gl.uniform2f(o.at.uSize, eye.w, eye.h); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, c.shade); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(c.face); gl.bindBuffer(gl.ARRAY_BUFFER, c.faces);
+    for (const [first, steps, lx, ly, , hx, hy] of w.parts) { const x = Math.max(lx - E[0], 0, E[0] - hx), y = Math.max(ly - E[1], 0, E[1] - hy); if (Math.hypot(x, y, Math.max(0, E[2] - w.level - 30)) > 500) continue; for (const [k, n, from] of [[0, 4, 0], [1, 4, 16], [2, 2, 32]]) gl.vertexAttribPointer(k, n, gl.FLOAT, false, 40, first * 40 + from); gl.drawElements(gl.TRIANGLES, steps * 36, gl.UNSIGNED_SHORT, 0); this.told.faces += steps * 12; this.told.draws += 1; this.told.by.water = (this.told.by.water ?? 0) + steps * 12; }
+    gl.bindVertexArray(null); under.forEach((_, k) => { gl.activeTexture(gl.TEXTURE5 + k); gl.bindTexture(gl.TEXTURE_2D, null); });
   }
   private eyeHere: Three = [0, 0, 0];
   private fromEye = (): Three => [0, 1, 2].map((c) => dot([this.sun.su, this.sun.sv, this.sun.to][c], this.sun.middle) - dot([this.sun.su, this.sun.sv, this.sun.to][c], this.eyeHere)) as Three;

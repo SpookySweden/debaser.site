@@ -5,6 +5,8 @@
  * depth `g` cuts a face into 2^g by 2^g, so a square is four nodes (g = 2l + 1, a step is four samples) or, nearer, sixteen (g = 2l + 2, a step is two).
  * Which node: by its distance alone. A step is never wider than `stepCells` cells, and from half that on it is the coarser node's turn: with steps of eight a square comes in where its sample is one cell wide.
  */
+import type { Layers } from './bed';
+
 export type Three = [number, number, number];
 export const RADIUS = 6_371_000;
 /** Samples along a square; how many more to its left and below, and right and above (its last sample is the next one's first). */
@@ -29,7 +31,7 @@ export function facePoint(f: number, a: number, b: number, out: Three): Three {
 
 export const nameOf = (l: number, f: number, i: number, j: number): string => `${l}/${f}/${i}/${j}`;
 /** One square's land, SIDE samples a side, sample (0, 0) being the fourth before the square's own first. `lines`: its rivers, six to a stretch: x0, y0, x1, y1 (samples of the square's own), half as wide as it is (metres), water (square metres). `cover`: how much wood stands there, 0 to 127, and 128 more where it is needle wood. */
-export type Square = { l: number; f: number; i: number; j: number; h: Float32Array; kind: Uint8Array; wet: Uint8Array; cover: Uint8Array; lines: Float32Array };
+export type Square = { l: number; f: number; i: number; j: number; h: Float32Array; kind: Uint8Array; wet: Uint8Array; cover: Uint8Array; lines: Float32Array; /** From METRE down, where its layers are known. */ layers?: Layers; /** How deep a bed goes under the old ground, and how high it lies over the water (`bed.ts` dig). */ cut?: Float32Array; up?: Float32Array };
 
 export type Node = {
   g: number; f: number; i: number; j: number; name: string; /** Its square: name, level, place. */ square: string; l: number; si: number; sj: number; parent: Node | null; kids: Node[] | null;

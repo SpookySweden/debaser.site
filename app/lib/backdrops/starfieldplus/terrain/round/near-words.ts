@@ -137,8 +137,27 @@ void main() { float d = length(vR), o = vL.y, nl = max(0.0, dot(vN, uSun)), thr 
   /* (Each kind's own hue about the wood's ink as the land has it from afar: broad leaves, and needles for the third.) */
   const vec3 OWN[4] = vec3[4](vec3(1.12, 1.0, 0.9), vec3(1.35, 1.12, 1.5), vec3(1.0, 1.0, 1.0), vec3(1.4, 1.0, 0.75)); vec3 ink = (vKind == 2 ? mix(uInk[14], uInk[13], 0.6) : uInk[13]) * OWN[vKind] * (1.25 + 0.7 * o) * (0.86 + 0.22 * vL.z); ink *= mix(vec3(1), vec3(1.2, 1.12, 0.6), thr * 0.8);
   oC = vec4(inked(ink * (1.0 + vTip * 0.06), lit * open * (0.34 + 0.8 * nl + 0.5 * thr), open * (0.62 + 0.38 * vN.z)), 1); }`;
+/** The running water's own face, over what lies under it: the bed bent a little by its waves and lost with depth, the blue last; its skin broken by how fast it runs; the sky in it, the more the flatter one looks. */
+const waterV = `${HEAD}${EYE}
+layout(location = 0) in vec4 aW; layout(location = 1) in vec4 aX; layout(location = 2) in vec2 aE; /* x, y, z, along; across, fall, how deep, mud; and how far its true edge lies from here */
+out vec3 vR; out vec4 vX; void main() { vec3 r = from(aW.xyz); float d = length(r), far = smooth1((d - 45.0) / 40.0); r.xy += aE * far; vX = vec4(aW.w, aX.xyz); vR = r; gl_Position = place(r); gl_Position.z -= far * 2e-5 * gl_Position.w; }`;
+const waterF = `${HEAD}${LIGHT}
+in vec3 vR; in vec4 vX; uniform sampler2D uUnder; uniform highp sampler2D uDepth; uniform vec2 uSize; uniform float uTime;
+float deepAt(ivec2 at) { return exp2((texelFetch(uDepth, at, 0).r * 2.0 - 1.0 - uLens.w) / uLens.z); }
+void main() {
+  ivec2 at = ivec2(gl_FragCoord.xy); float d = length(vR), wd = dot(vR, uAhead), px = d / uPx.x; vec3 v = vR / d; float s2 = vX.x, n2 = vX.y, fall = vX.z, farK = smooth1((d - 45.0) / 40.0);
+  float run = 0.35 + 5.0 * sqrt(fall), ro = 0.05 + 0.6 * fall, a1 = told(0.7, px), a2 = told(0.24, px), q1 = a1 > 0.0 ? a1 * noise(vec2((s2 - uTime * run) / 0.8, n2 / 0.3), 601) : 0.0, q2 = a2 > 0.0 ? a2 * noise(vec2((s2 - uTime * run * 1.25) / 0.27, n2 / 0.1), 602) : 0.0; vec2 m = ro * vec2(q1 + q2, q2 - q1);
+  ivec2 bent = clamp(at + ivec2(m * uPx.x / max(1.0, d) * 0.22), ivec2(0), ivec2(uSize) - 1); float deep = deepAt(bent); if (deep < wd) { bent = at; deep = deepAt(at); }
+  vec4 below = texelFetch(uUnder, bent, 0), here = texelFetch(uUnder, at, 0); float under = max(0.0, (deep / wd - 1.0) * -vR.z), goes = min((deep - wd) * d / wd, under * 2.6 + 0.02), own = max(0.03, vX.w); under = mix(under, own, farK); goes = max(0.0, mix(goes, min(own * 2.6, own / max(0.05, -v.z)), farK));
+  vec3 k = exp(-goes * vec3(0.95, 0.42, 0.36)), li = uSkyInk + uSunInk * 0.5 * clamp(uSun.z * 1.4, 0.0, 1.0), c = below.rgb * k * vec3(0.93, 0.95, 0.96) + uInk[12] * li * (1.0 - k);
+  /* (The sky in it: low down toward where one looks, higher up where it is turned up by a wave; the sun's own glint on the waves.) */
+  float dt = dot(v.xy, m) + v.z, away = 1.0 + v.z, f0 = clamp(0.02 + 0.98 * away * away * away * away * away * (1.0 - 1.5 * min(0.5, fall * 3.0)), 0.0, 0.9); vec3 up = normalize(vec3(v.xy - 2.0 * dt * m, max(0.02, v.z - 2.0 * dt))); c = mix(c, mix(uThere, uRound * 0.62, smoothstep(0.02, 0.7, up.z)), f0); float gl = max(0.0, dot(up, uSun)); gl = pow(gl, 300.0) * 0.9 * nearLit(vR); c += uSunInk * gl;
+  float br = fall > 0.012 ? smooth1((fall - 0.012) / 0.05) * smooth1((0.55 - under) / 0.4) : 0.0;
+  if (br > 0.0) { float w0 = noise(vec2(s2 / 3.6, n2 / 1.1), 605) + 0.5 * noise(vec2(s2 / 1.2, n2 / 0.5), 604), w1 = noise(vec2((s2 - uTime * run * 1.1) / 0.34, n2 / 0.10), 603) + 0.7 * noise(vec2((s2 - uTime * run * 1.3) / 0.11, n2 / 0.045), 606) * a2, q = smooth1((w1 - 0.55 + 0.5 * br * smooth1((w0 + 0.1) / 0.5)) / 0.3) * smooth1((w0 - 0.12) / 0.3) * 0.75 * br; c = mix(c, vec3(0.886, 0.925, 0.941) * (uSkyInk + uSunInk * 0.8), q); }
+  float day = 0.04 + 0.96 * smoothstep(-0.15, 0.2, uSun.z), across = 1.0 - vDown * vDown; c = mix(c, mix(uRound, uThere, across * across) * day, vVeil); oC = vec4(mix(here.rgb, c, 1.0 - smoothstep(250.0, 500.0, d)), 1);
+}`;
 const pebbleS = `${HEAD}flat in float vRound; in vec2 vQ; void main() { if (dot(vQ, vQ) > 1.0) discard; }`;
-export const NEAR_PROGRAMS = { stone: [stoneV, stoneF], pebble: [pebbleV, pebbleF], blade: [bladeV, bladeF], wood: [woodV, woodF], leaf: [leafV, leafF], stoneS: [stoneV, `${HEAD}${PLAIN}`], pebbleS: [pebbleV, pebbleS], bladeS: [bladeV, `${HEAD}${PLAIN}`], woodS: [woodV, `${HEAD}${PLAIN}`], leafS: [leafV, `${HEAD}${PLAIN}`] } as const;
+export const NEAR_PROGRAMS = { stone: [stoneV, stoneF], pebble: [pebbleV, pebbleF], blade: [bladeV, bladeF], wood: [woodV, woodF], leaf: [leafV, leafF], water: [waterV, waterF], stoneS: [stoneV, `${HEAD}${PLAIN}`], pebbleS: [pebbleV, pebbleS], bladeS: [bladeV, `${HEAD}${PLAIN}`], woodS: [woodV, `${HEAD}${PLAIN}`], leafS: [leafV, `${HEAD}${PLAIN}`] } as const;
 
 /** A ball of 20, 80 or 320 faces, one out of the other: what a stone is shaped from. */
 export const BALL = (() => {
