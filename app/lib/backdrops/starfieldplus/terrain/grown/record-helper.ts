@@ -29,7 +29,7 @@ export type ToRecord =
 export type FromRecord =
   /** The whole world's coarse land stands. */
   | { type: 'record-ready'; ms: number }
-  | { type: 'record-square'; name: string; /** Its number among those this helper has sent, from 1. */ no: number; square: Square; ms: number }
+  | { type: 'record-square'; name: string; /** Its number among those this helper has sent, from 1. */ no: number; square: Square; ms: number; /** Pieces of land it has begun to grow so far, and the milliseconds of those it ended. */ grown: [pieces: number, ms: number] }
   | { type: 'record-failed'; why: string };
 /** `mine`: taken in hand, or let go again. */
 type Between = { mine: string | number; on: boolean } | { piece: Piece | Deep } | { told: string; no: number; shares: Uint8Array; land: Handed };
@@ -47,6 +47,7 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
   let land: Land | null = null, made: RecordMade | null = null, mate: Mate | null = null, hand = 0, dead = false, going = false, ready = false;
   let goals: string[] = [], growing: { name: number; steps: Generator<undefined, unknown>; ms: number } | null = null;
   const open = new Map<string, Begun>(), theirs = new Set<string | number>(), read = new Map<number, number>(), sent = new Map<string, [hand: number, no: number]>();
+  const grown: [number, number] = [0, 0];
   let turn = 0, no = 0;
 
   const has = (n: number): boolean => land !== null && (whereIs(n).l > FINEST ? land.deep?.has(n) === true : land.kept.has(n));
@@ -70,7 +71,7 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
       let s = growing.steps.next(); while (s.done !== true && now() - from < SLICE) s = growing.steps.next(); growing.ms += now() - from; if (s.done !== true) return true;
       const { name, ms } = growing; growing = null;
       if (name < 0) { land.world = s.value as Land['world']; ready = true; post({ type: 'record-ready', ms }, []); return true; }
-      read.set(name, turn);
+      read.set(name, turn); grown[1] += ms;
       if (mate !== null) { const piece = structuredClone(s.value as Piece | Deep), give = Object.values(piece).filter((v) => ArrayBuffer.isView(v)).map((v) => (v as Float32Array).buffer as ArrayBuffer); say({ piece }, give); }
       limit(); return true;
     }
@@ -84,13 +85,13 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
       goals = goals.filter((n) => n !== b.name); no += 1; sent.set(b.name, [hand, no]);
       const mine = made.give(b.name); if (mate !== null && mine !== null) { const shares = mine.shares.slice(), h = mine.land.h.slice(), lines = mine.land.lines.slice(); say({ told: b.name, no, shares, land: { h, lines } }, [shares.buffer as ArrayBuffer, h.buffer as ArrayBuffer, lines.buffer as ArrayBuffer]); }
       letGo(b);
-      const S = s.value; post({ type: 'record-square', name: b.name, no, square: S, ms: b.ms }, [S.h, S.kind, S.wet, S.cover, S.lines, S.cuts, S.paper, S.courses].flatMap((v) => (v === undefined ? [] : [v.buffer as ArrayBuffer])));
+      const S = s.value; post({ type: 'record-square', name: b.name, no, square: S, ms: b.ms, grown }, [S.h, S.kind, S.wet, S.cover, S.lines, S.cuts, S.paper, S.courses].flatMap((v) => (v === undefined ? [] : [v.buffer as ArrayBuffer])));
       return true;
     }
     // Then a piece one of them waits for, that nobody has in hand.
     for (const b of open.values()) for (const n of needs(b.lacks)) {
       if (theirs.has(n) || !parentsOf(n).every(has)) continue;
-      const l = whereIs(n).l; growing = { name: n, steps: l > FINEST ? deepSteps(land, n) : pieceSteps(land, n), ms: 0 }; say({ mine: n, on: true }); return true;
+      const l = whereIs(n).l; growing = { name: n, steps: l > FINEST ? deepSteps(land, n) : pieceSteps(land, n), ms: 0 }; grown[0] += 1; say({ mine: n, on: true }); return true;
     }
     // Then the next square, but none whose parent the other is just telling. (The second helper begins with the second, so that both don't take the same.)
     if (open.size < OPEN) {

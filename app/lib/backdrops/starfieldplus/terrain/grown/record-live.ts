@@ -26,7 +26,7 @@ export class RecordLand implements Source {
   /** Why both helpers are gone (null: they aren't): what is there stays, nothing more comes. */
   failed: string | null = null;
   /** Squares that have come and the helpers' milliseconds for them; those wanted now; when each helper's coarse world stood (its milliseconds). */
-  readonly told = { came: 0, ms: 0, want: 0, ready: [] as number[] };
+  readonly told = { came: 0, ms: 0, want: 0, ready: [] as number[], /** Pieces of land each helper has begun to grow, and the milliseconds of those it ended. */ grown: [[0, 0], [0, 0]] as [number, number][] };
   /**
    * `coarse`: who has levels 0 and 1, and whatever else is there beforehand (a square it has is never made). `line`: a new line between two threads, its two ends (a MessageChannel's).
    */
@@ -46,7 +46,7 @@ export class RecordLand implements Source {
   private hear(m: FromRecord, hand: number): void {
     if (m.type === 'record-failed') { this.lose(hand, m.why); return; }
     if (m.type === 'record-ready') { this.told.ready.push(m.ms); return; }
-    this.got[hand] = m.no; this.told.came += 1; this.told.ms += m.ms; this.squares.delete(m.name); this.squares.set(m.name, m.square);
+    this.got[hand] = m.no; this.told.came += 1; this.told.ms += m.ms; this.told.grown[hand] = m.grown; this.squares.delete(m.name); this.squares.set(m.name, m.square);
     if (this.squares.size > SQUARES) this.squares.delete(this.squares.keys().next().value as string);
   }
   get(l: number, f: number, i: number, j: number): Square | null {

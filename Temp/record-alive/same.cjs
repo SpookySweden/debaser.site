@@ -6,7 +6,7 @@ const W = require('../round-ground/world.cjs');
 function names() {
   const kept = path.join(W.KEPT, `same-${many}.json`); if (fs.existsSync(kept)) return JSON.parse(fs.readFileSync(kept));
   const C = W.code(), out = []; let s = 11; const next = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; const at = W.WORLD === 'temperate:3' ? [W.river().at] : [];
-  while (at.length < 40) { const z = 2 * next() - 1, a = next() * 2 * Math.PI, r = Math.sqrt(1 - z * z); at.push([r * Math.cos(a), z, r * Math.sin(a)]); }
+  while (at.length < 400) { const z = 2 * next() - 1, a = next() * 2 * Math.PI, r = Math.sqrt(1 - z * z); at.push([r * Math.cos(a), z, r * Math.sin(a)]); }
   const A = require('../metre/lib.cjs').world(W.lib(), W.WORLD).land; const L = W.lib(); // (Only where there is land or a coast: under the open sea nothing is dealt.)
   for (const q of at) { if (out.length >= many) break; L.ball.netAt(...q); if (L.ball.onNet(A.world.h) < 0.002) continue; let f = 0, top = -1; C.FACES.forEach((F, k) => { const d = C.dot(q, F.slice(0, 3)); if (d > top) { top = d; f = k; } }); const F = C.FACES[f], a = (C.dot(q, F.slice(3, 6)) / top + 1) / 2, b = (C.dot(q, F.slice(6, 9)) / top + 1) / 2; for (let l = 2; l <= 7; l += 1) out.push(`${l}/${f}/${Math.floor(a * 4 ** l)}/${Math.floor(b * 4 ** l)}`); }
   fs.writeFileSync(kept, JSON.stringify(out.slice(0, many))); return out.slice(0, many);
