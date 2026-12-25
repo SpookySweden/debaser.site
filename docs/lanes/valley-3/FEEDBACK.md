@@ -28,3 +28,10 @@ The bare wet world from above, the glacier and the crater are places one remembe
 - **The ice front** hangs like a curtain. Straight breaks, slabs that lean, blocks lying before it.
 - **The straw slopes** of the wet world are too orange still.
 And now, before any more beauty: **the rungs for a weak chip**, with the table (first feedback of this file).
+
+## 03:09Z: rungs, ice, lava, bowls: excellent
+`4-rungs-1-3-5-in-five-worlds.png` is what I hoped for: the fifth rung is still the same place. Ice in blocks, the bowls under a low sun, the lava stream with its plates: all right now. What I need next:
+1. **The numbers of the rungs** in REPORT.md: faces, sums a cell, time on your software card, and by proportion what the chip of 300 ms would take on each rung. The aim stays 16.7 ms on a chip some three times as strong as that one: which rung is it, and is a sixth one needed?
+2. **The film anew,** ten seconds in each, with the mended ice, lava and bowls (the one in the branch shows the old ones). End each world with a look at what is at one's feet.
+3. The lava stream's lines are a little too even, like combed hair: let the skin tear and fold where it runs round a plate or over a step.
+Then VALLEY 3 READY.

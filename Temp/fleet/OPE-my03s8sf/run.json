@@ -1,0 +1,96 @@
+{
+ "url": "https://github.com/SpookySweden/debaser.site/actions/runs/51331259938",
+ "sha": "2c39332dcc885edea20b07a561da1c51a94d274a",
+ "jobs": [
+  {
+   "name": "npm run -s tokens",
+   "conclusion": "success",
+   "seconds": 78
+  },
+  {
+   "name": "sed -i 's/export const COAST = { on: true/export const COAST = { on: false/' app/lib/backd",
+   "conclusion": "success",
+   "seconds": 374
+  },
+  {
+   "name": "node Temp/check-omega-laws.cjs --shard 3/4",
+   "conclusion": "success",
+   "seconds": 266
+  },
+  {
+   "name": "npm run build && node Temp/check-build-trace.cjs",
+   "conclusion": "success",
+   "seconds": 133
+  },
+  {
+   "name": "npm run typecheck",
+   "conclusion": "success",
+   "seconds": 74
+  },
+  {
+   "name": "checks 3 of 8",
+   "conclusion": "success",
+   "seconds": 277
+  },
+  {
+   "name": "checks 1 of 8",
+   "conclusion": "success",
+   "seconds": 309
+  },
+  {
+   "name": "node Temp/check-omega-laws.cjs --shard 1/4",
+   "conclusion": "success",
+   "seconds": 324
+  },
+  {
+   "name": "checks 4 of 8",
+   "conclusion": "success",
+   "seconds": 191
+  },
+  {
+   "name": "node Temp/check-omega-laws.cjs --shard 4/4",
+   "conclusion": "success",
+   "seconds": 238
+  },
+  {
+   "name": "node Temp/check-omega-laws.cjs --shard 2/4",
+   "conclusion": "success",
+   "seconds": 355
+  },
+  {
+   "name": "checks 6 of 8",
+   "conclusion": "failure",
+   "seconds": 200
+  },
+  {
+   "name": "npm run lint",
+   "conclusion": "success",
+   "seconds": 120
+  },
+  {
+   "name": "checks 2 of 8",
+   "conclusion": "failure",
+   "seconds": 488
+  },
+  {
+   "name": "checks 8 of 8",
+   "conclusion": "success",
+   "seconds": 1130
+  },
+  {
+   "name": "checks 7 of 8",
+   "conclusion": "success",
+   "seconds": 142
+  },
+  {
+   "name": "checks 5 of 8",
+   "conclusion": "success",
+   "seconds": 424
+  },
+  {
+   "name": "node Temp/check-omega-opening-inside.cjs --plants",
+   "conclusion": "success",
+   "seconds": 385
+  }
+ ]
+}
