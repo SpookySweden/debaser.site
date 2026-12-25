@@ -16,7 +16,7 @@ The bench is the look to reach, not the way to reach it: it looks at every cell 
 | The gas itself lies in thin veils | a line meets about 4 pieces, each 0.1 of the cloud's size, with 0.15 to 0.18 of nothing between; the longest gap 0.7 to 1.0 | the hollow's glow goes by the square of e to the 7 times the fold: between threads next to nothing is left |
 | What is near is not counted | 2.4 to 2.7 times as much light lies there as is shown, nearly all of the difference nearer than 0.3 | `march.ts` `NEAR` = 0.62 |
 | One distance for all on a line | after a move of a tenth of the cloud, what is seen is 11 to 15 cells out of place, one line in ten 23 to 54 | `kept.ts`: one `near` a knot. So the picture goes by as a shell, and the next takes its place |
-Our steps along the line are NOT a cause: steps a fourth as long find the same light and dust within some 6 in 100 (light at one place 13) and still more, still thinner pieces.
+Our steps along the line are NOT a cause: steps a fourth as long find the same light and dust within some 7 in 100 (light at one place 13) and still more, still thinner pieces.
 
 ## The law
 **One number decides, and nothing else: how much of the SKY the cloud takes** (`skyOf`: 0 far off, a half at its edge, all of it in its middle). Not time, not a key, not which way one flies.
@@ -33,7 +33,7 @@ Our steps along the line are NOT a cause: steps a fourth as long find the same l
 2. **Round you:** the sky round you kept in three shells, for instance nearer than 0.25, up to 0.7, and beyond. Each keeps its light, what it lets through of red, green and blue, and its distances; laid from the farthest to the nearest. A line already tells its gas in pieces with a distance each (`told.at`). The far shell holds for long; the near one is coarse, for haze has no edges, and is made anew often.
 3. **The nearest** (grains, wisps) is drawn afresh in each picture by the page: a few hundred points, no look through the gas for each: the helper hands over which there are and their colours.
 4. Suns behind and within: dimmed and reddened by the shells before them.
-Say after the first week's worth of work, or sooner, whether three shells hold the move of a tenth to 3 cells in the middle and 8 for one line in ten. If they don't, say so and stop there.
+Try this before anything is built on it: do three shells hold the move of a tenth to 3 cells in the middle and 8 for one line in ten? If they don't, say so and stop there.
 
 ## Steps, each by itself behind one switch, off till the owner says yes
 1. The law in `march.ts` with `near` and `inside` handed in; at 0 and 0 the same numbers. Stills from the engine itself beside `three.png`.
