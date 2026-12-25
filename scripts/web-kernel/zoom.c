@@ -267,7 +267,7 @@ OUT int cast(const float *at, const int *beside, int n, int r, int many, float s
 /**
  * A run made ready for the page: single points, in boxes of 1 / `side` of its ball's width, each box's by rank (`web-points.ts`, `Grains`). How many a piece of cloth has, how much light each
  * stands for and its ink go by how thick it lies there (`tables`: 256 steps, eight to a doubling, from 2^-12 on: how many; light and ink as bytes): a thread's heart is not a lamp, and a hollow has a stray one.
- * `p`: the ball's middle (3), its width, a galaxy to a piece of cloth, how loosely a point stands about its place (0: not). First with `write` 0: `next` counts; then with 1: `next` says where each begins.
+ * `p`: the ball's middle (3), its width, a galaxy to a piece of cloth, how thin a hollow is, and how much longer than the others its long way must be for a stroke, how much dimmer a dot is (steps of its byte). First with `write` 0: `next` counts; then with 1: `next` says where each begins.
  */
 OUT int strew(const float *at, const int *beside, int n, int r, const Mesh *m, const float *thick, const float *p, int side, const float *many, const u8 *light, const u8 *inks, int star, u32 *next, u32 *out, u8 *much, u8 *fold, int write, const float *on, u32 *go, u32 *way) {
   int c[8], all = 0, sq[8]; float w[8]; const float by = 1 / p[3]; const V mid = wasm_f32x4_make(p[0], p[1], p[2], 0);
@@ -283,13 +283,17 @@ OUT int strew(const float *at, const int *beside, int n, int r, const Mesh *m, c
     const float want = many[b]; int count = (int)want; if (unit(dice(id, 90)) < want - count) count += 1;
     const int stars = unit(dice(id, 91)) < p[4];
     // THE ROOM A POINT FILLS: its piece of cloth is stretched along a strand and hardly across it. The long way of its three edges, and how much longer it is than the others (a sheet's or a knot's is none); the fewer points to a piece, the farther to the next.
-    u32 lies = 512u << 20 | 512u << 10 | 512u;
+    u32 lies = 512u << 20 | 512u << 10 | 512u; int dimmer = 0;
     if (write && way && count + stars > 0) {
       V e[3]; for (int g = 0; g < 3; g += 1) { V a1 = ALL(0); for (int j = 0; j < 8; j += 1) a1 = (j >> g) & 1 ? ADD(a1, q[j]) : SUB(a1, q[j]); e[g] = wasm_f32x4_replace_lane(MUL(a1, ALL(0.25f)), 3, 0); }
       #define DOT(a, b) ({ const V m_ = MUL(a, b); wasm_f32x4_extract_lane(m_, 0) + wasm_f32x4_extract_lane(m_, 1) + wasm_f32x4_extract_lane(m_, 2); })
       const float l0 = DOT(e[0], e[0]), l1 = DOT(e[1], e[1]), l2 = DOT(e[2], e[2]), all2 = l0 + l1 + l2; V v = l0 >= l1 && l0 >= l2 ? e[0] : l1 >= l2 ? e[1] : e[2]; float most = 0;
       if (all2 > 1e-24f) { for (int g = 0; g < 5; g += 1) { v = MUL(v, ALL(1 / __builtin_sqrtf(DOT(v, v) + 1e-30f))); v = ADD(ADD(MUL(e[0], ALL(DOT(e[0], v))), MUL(e[1], ALL(DOT(e[1], v)))), MUL(e[2], ALL(DOT(e[2], v)))); } const float len = __builtin_sqrtf(DOT(v, v)); v = MUL(v, ALL(1 / (len + 1e-30f))); most = len; }
-      const float more = most - (all2 - most), few = want < 0.25f ? 4 : want < 1 ? 1 / want : 1, half = more > 0 ? 0.5f * __builtin_sqrtf(more) * few : 0;
+      const float more = most - (all2 - most), few = want < 0.25f ? 4 : want < 1 ? 1 / want : 1, side1 = (more / (all2 + 1e-30f) - p[6]) / 0.4f, dense = (t / p[5] - 0.5f) / 1.5f;
+      // (As long as its direction is sure: one long way of three, and enough about it to be a strand at all. Else it stays a dot.)
+      const float a1 = side1 < 0 ? 0 : side1 > 1 ? 1 : side1, a2 = dense < 0 ? 0 : dense > 1 ? 1 : dense, half = more > 0 ? 0.5f * __builtin_sqrtf(more) * few * a1 * a2 : 0;
+      // (A dot's gas lies all about it: of its light only a part is in its own cell. Fourteen steps are a half.)
+      dimmer = (int)(p[7] * (1 - a1 * a2));
       const V d = wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_floor(ADD(wasm_f32x4_max(ALL(-511), wasm_f32x4_min(ALL(511), MUL(v, ALL(half * by * side * 128)))), ALL(512.5f))));
       lies = ((u32)wasm_i32x4_extract_lane(d, 2) << 20) | ((u32)wasm_i32x4_extract_lane(d, 1) << 10) | (u32)wasm_i32x4_extract_lane(d, 0);
     }
@@ -314,7 +318,7 @@ OUT int strew(const float *at, const int *beside, int n, int r, const Mesh *m, c
         const V d = wasm_i32x4_trunc_sat_f32x4(wasm_f32x4_floor(ADD(wasm_f32x4_max(ALL(-511), wasm_f32x4_min(ALL(511), MUL(SUB(N, P), ALL(by * side * 128)))), ALL(512.5f))));
         go[to] = ((u32)wasm_i32x4_extract_lane(d, 2) << 20) | ((u32)wasm_i32x4_extract_lane(d, 1) << 10) | (u32)wasm_i32x4_extract_lane(d, 0);
       }
-      much[to] = k < count ? light[b] : (u8)star; fold[to] = k < count ? inks[b] : 255;
+      const int l1 = light[b] - dimmer; much[to] = k < count ? (u8)(l1 < 1 ? 1 : l1) : (u8)star; fold[to] = k < count ? inks[b] : 255;
     }
   }
   return all;

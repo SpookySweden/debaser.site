@@ -23,7 +23,7 @@ export type Layer = { shown: Shown; /** Map widths to one of its own measure. */
 /** Galaxies in the picture: where (cells), how much light, how old they look (0 to 1) and how far off (map widths), five each. */
 export type Stars = { at: Float32Array; count: number };
 /** The inks of a strand by its byte, straight: 0 to 250 cold to hot; 255 a galaxy. */
-export const STRAND = { ink: Float32Array.from({ length: 256 }, (_, i) => (i > 250 ? 1 : 0.1 + 0.66 * (i / 250))), glow: Float32Array.from({ length: 256 }, () => 0), all: 1.5, budget: 300_000, hide: 0.02, dot: 1.6 };
+export const STRAND = { ink: Float32Array.from({ length: 256 }, (_, i) => (i > 250 ? 1 : 0.1 + 0.66 * (i / 250))), glow: Float32Array.from({ length: 256 }, () => 0), all: 1.5, budget: 45_000, hide: 0.02, dot: 1.6 };
 
 /** The sums as `web-paint.ts` has them, for where there is no kernel. */
 export function plainCaster(): Caster {
@@ -44,7 +44,7 @@ export function plainCaster(): Caster {
 }
 
 /** The gas about a galaxy: how many light it, how strongly, the most a cell gets from all of them, and how much dimmer it is by itself then. */
-export const GAS = { stars: 400, much: 2.4, most: 0.45, dim: 0.33 };
+export const GAS = { stars: 250, much: 2.4, most: 0.45, dim: 0.33 };
 const CHOSEN = new Float32Array(5 * GAS.stars);
 /** The `most` brightest of them. */
 function brightest({ at, count }: Stars, most: number): Float32Array {

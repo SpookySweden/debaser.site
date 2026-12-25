@@ -21,7 +21,7 @@ export type Steered = { u: number; n: number; minute: number; /** The minute it 
 export type Patch = { n: number; u: number; minute: number; until: number; depth: number; middle: V3; ball: number; grains: Grains; galaxies: Galaxies; ms: number; dots: number; room: number };
 
 /** `dots`: how many a run may have; `points`: about how many it is shown by. `box`: boxes across a ball. `thin`: how much fewer, `dim`: how much weaker they get as the cloth lies thicker.  `mesh`, `whole`: squares of a run's mesh, and dots along the block's. */
-export const HAIRS = { dots: 900_000, points: 450_000, box: 32, thin: 0.4, dim: 0.05, light: 260, /** The usual thickness of a patch's threads (`strewn`), and how far the light goes with them (0: not at all, 1: wholly). */ usual: [0, 0, 5, 40, 250, 500], adapts: 0.8, /** Where it lies thinner than this against the patch's threads, a galaxy is fainter. */ lone: 1.5, /** How much a thread's standing out counts. */ stand: 1.05, /** So many times thicker than the patch's threads is a knot. */ heart: 14, /** And from so many on a galaxy would be lost among the others. */ crowd: 3, /** Thinner than this (against even matter) is a hollow. */ bare: [0, 0, 4, 15, 34, 50], /** 1: each point lies along its strand, as far as the next. */ lines: 1, mesh: 128, whole: 128, /** So many steps a patch's dots go on, before others are dealt out about the place. */ goes: 10, /** Squares each way in which its thickness is read, for how it is seen. */ seen: 128, /** Ink by how many doublings of the thickness: from, to. */ cold: [0, 0, -0.5, 1, 2, 3], hot: [0, 0, 8, 11, 12.5, 14.5] };
+export const HAIRS = { dots: 900_000, points: 300_000, box: 32, thin: 0.4, dim: 0.05, light: 260, /** The usual thickness of a patch's threads (`strewn`), and how far the light goes with them (0: not at all, 1: wholly). */ usual: [0, 0, 5, 40, 250, 500], adapts: 0.8, /** Where it lies thinner than this against the patch's threads, a galaxy is fainter. */ lone: 1.5, /** How much a thread's standing out counts. */ stand: 1.05, /** So many times thicker than the patch's threads is a knot. */ heart: 14, /** And from so many on a galaxy would be lost among the others. */ crowd: 3, /** Thinner than this (against even matter) is a hollow. */ bare: [0, 0, 10, 35, 70, 100], /** 1: each point lies along its strand, as far as the next. */ lines: 1, sure: -0.1, /** How much dimmer a point without a way of its own is, in steps of its byte: 14 are a half. */ lone0: 45, /** Thinner than this share of a hollow's edge is nothing at all. */ none: 0.6, mesh: 128, whole: 128, /** So many steps a patch's dots go on, before others are dealt out about the place. */ goes: 10, /** Squares each way in which its thickness is read, for how it is seen. */ seen: 128, /** Ink by how many doublings of the thickness: from, to. */ cold: [0, 0, -0.5, 1, 2, 3], hot: [0, 0, 8, 11, 12.5, 14.5] };
 
 /** For the benches: how thick the last patch's threads lay. */
 export const THICK = { last: 0 };
@@ -90,7 +90,7 @@ export function strewn(room: Room, run: Run, middle: V3, ball: number, depth: nu
   const heart = steps[half] * HAIRS.heart;
   // (Under `bare` it is a hollow: a stray point here and there.)
   THICK.last = steps[half];
-  const thin = steps.map((v) => pow(v, -HAIRS.thin) * (v < bare ? (v / bare) * (v / bare) : 1) * (v > heart ? pow(heart / v, 0.8) : 1));
+  const thin = steps.map((v) => pow(v, -HAIRS.thin) * (v < bare * HAIRS.none ? 0 : v < bare ? (v / bare) * (v / bare) : 1) * (v > heart ? pow(heart / v, 0.8) : 1));
   let sum = 0;
   for (let i = 0; i < lies.length; i += 1) if (lies[i] > 0) sum += (near[i] / cube) * thin[Math.max(0, Math.min(255, Math.floor((Math.log2(lies[i]) + 13) * 8)))];
   const per = HAIRS.points / Math.max(1, sum);
@@ -101,7 +101,7 @@ export function strewn(room: Room, run: Run, middle: V3, ball: number, depth: nu
   const [cold, hot] = [HAIRS.cold[depth], HAIRS.hot[depth]];
   const inks = Uint8Array.from(steps, (v) => Math.round(250 * Math.max(0, Math.min(1, (Math.log2(v / sees) - cold) / (hot - cold)))));
   const [a, b, c] = [put(many), put(light), put(inks)];
-  const p = put(Float32Array.from([...local, 2 * ball, 0]));
+  const p = put(Float32Array.from([...local, 2 * ball, 0, bare, HAIRS.sure, HAIRS.lone0]));
   const boxes = HAIRS.box * HAIRS.box * HAIRS.box * RANKS;
   const next = room.take(boxes * 4);
   new Uint32Array(room.memory.buffer, next, boxes).fill(0);

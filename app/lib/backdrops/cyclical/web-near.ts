@@ -147,7 +147,7 @@ export function layersOf(near: Near, stand: Stand, w: number, h: number, minute:
     shown.runs = runsAt(patch, minute);
     over.push({ shown, measure: 2 * patch.ball, eye: eyeOf(s, w, h), look: lookIn(s), much, there, light: NEAR.light[k] });
   }
-  return { base: base < 0.02 ? 0 : base, over: over.reverse() };
+  return { base: base < 0.06 ? 0 : base, over: over.reverse() };
 }
 /** In a patch: a layer about what one looks at in full light, what lies before and behind it dimmer. */
 const lookIn = (s: Stand): Look => ({ about: [0, 0, 0], open: 1, near: NEAR.slab[0] * s.size, clear: NEAR.slab[1] * s.size, haze: NEAR.slab[2] * s.size, from: NEAR.slab[3] * s.size, cap: 8, cut: null });
@@ -218,13 +218,26 @@ const TOLD: number[] = [];
 const WHOSE: Float32Array[] = [];
 const WHICH = new Int32Array(STARS.at.length / 5);
 /** Below this one's light can't be told from none. */
-const NONE_SEEN = 0.012;
+const NONE_SEEN = 0.04;
 /** The most light each of a list can ever give (its own, times what lies about it at its most, times its size), and the farthest any of it goes: once a list. So one that couldn't be seen even close by costs nothing. */
 const MOSTS = new WeakMap<object, Float32Array>();
 function mostOf(key: object, n: number, mostAt: (i: number) => number): Float32Array {
   const most = MOSTS.get(key) ?? Float32Array.from({ length: n }, (_, i) => mostAt(i));
   MOSTS.set(key, most);
   return most;
+}
+/** THE SHORT LIST: of tens of thousands a few thousand can be seen. Each list is gone through whole only once in so many pictures, the lists in turns; between, only those that could be seen then. One that comes into reach meanwhile is still as faint as can be. */
+const AGAIN = 10;
+const SHORT = new WeakMap<object, { at: Int32Array; count: number; due: number }>();
+let pictures = 0;
+function shortOf(key: object, n: number, turn: number, whole: boolean): { list: Int32Array | null; its: { at: Int32Array; count: number; due: number } } {
+  let its = SHORT.get(key);
+  const anew = its === undefined || whole || pictures >= its.due;
+  if (its === undefined) SHORT.set(key, (its = { at: new Int32Array(n), count: 0, due: 0 }));
+  if (!anew) return { list: its.at, its };
+  its.due = pictures + 1 + ((turn * 2 + AGAIN - 1 - (pictures % AGAIN) + AGAIN) % AGAIN);
+  its.count = 0;
+  return { list: null, its };
 }
 /** The shortest way round the box, for what is less than a box and a half off. */
 const short = (d: number): number => (d > SIDE / 2 ? d - SIDE : d < -SIDE / 2 ? d + SIDE : d);
@@ -245,11 +258,12 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
   const room = out.length / 5;
   let count = 0;
   let all = 0;
+  pictures += 1;
   near.rising = false;
   // (What lies behind what one looks at is dimmer, as the strands are.)
   const deep = 0.42;
   const { glare } = GALAXY;
-  const put = (px: number, py: number, pz: number, light: number, lives: Lives | undefined, lit: Float32Array, i: number, names: Float64Array): void => {
+  const put = (px: number, py: number, pz: number, light: number, lives: Lives | undefined, lit: Float32Array, i: number, names: Float64Array): boolean => {
     const x = nearest(px - u0) + f0;
     const y = nearest(py - u1) + f1;
     const z = nearest(pz - u2) + f2;
@@ -264,14 +278,15 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
     }
     if (l < NONE_SEEN) {
       lit[i] = 0;
-      return;
+      // (Nearly: on the short list all the same.)
+      return l > NONE_SEEN * 0.5;
     }
     const u = ((x * r0 + y * r1 + z * r2) / d) * focal + w / 2;
     const v = ((x * d0 + y * d1 + z * d2) / d) * focal + h / 2;
     // (Beside the picture: it comes in at the side with the light it has.)
     if (!(u >= 0 && v >= 0 && u < w && v < h) || count >= room) {
       lit[i] = Math.min(GALAXY.most, l * near.dimmer);
-      return;
+      return true;
     }
     WHOSE[count] = lit;
     WHICH[count] = i;
@@ -284,6 +299,7 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
     all += l < 1 ? l : 1;
     if (told !== null) TOLD[count] = names[i] < 0 ? -1 - i : names[i];
     count += 1;
+    return true;
   };
   // (From how far off not even the brightest is seen.)
   let reach = 1.05;
@@ -295,7 +311,11 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
     const { seats, a, b, turned, falls, lives } = held;
     const most = mostOf(b, seats.light.length, (i) => seats.light[i] * Math.max(a[i * 4 + 3], b[i * 4 + 3]) * (lives === undefined ? 1 : lives[i * 3 + 2]));
     const come = open * open;
-    for (let i = 0; i < most.length && seats.light[i] >= least; i += 1) {
+    const { list, its } = shortOf(b, most.length, 0, steps === Infinity);
+    const end = list === null ? most.length : its.count;
+    for (let k = 0; k < end; k += 1) {
+      const i = list === null ? k : list[k];
+      if (seats.light[i] < least) break;
       if (most[i] < least || near.hers[i] === 1) continue;
       const fall = open >= 1 ? 1 : come + (1 - come) * falls[i];
       if (fall <= 0) continue;
@@ -304,7 +324,8 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
         near.lit[i] = 0;
         continue;
       }
-      put(a[o] + (b[o] - a[o]) * turned, a[o + 1] + (b[o + 1] - a[o + 1]) * turned, a[o + 2] + (b[o + 2] - a[o + 2]) * turned, seats.light[i] * (a[o + 3] + (b[o + 3] - a[o + 3]) * turned) * fall, lives, near.lit, i, seats.name);
+      const seen = put(a[o] + (b[o] - a[o]) * turned, a[o + 1] + (b[o + 1] - a[o + 1]) * turned, a[o + 2] + (b[o + 2] - a[o + 2]) * turned, seats.light[i] * (a[o + 3] + (b[o + 3] - a[o + 3]) * turned) * fall, lives, near.lit, i, seats.name);
+      if (list === null && seen) its.at[its.count++] = i;
     }
   }
   for (const { patch, drawn, shine, goes, dims } of near.patches) {
@@ -317,7 +338,11 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
     const most = mostOf(drawn, drawn.count, (i) => light[i] * (own[i] >= 0 ? 1 : Math.max(was[i], weight[i])) * lives[i * 3 + 2]);
     // (On its way it may still be some way off from where it will be.)
     const off = reach + (t < 1 ? 0.03 : 0.2 * patch.ball);
-    for (let i = 0; i < most.length && light[i] >= least; i += 1) {
+    const { list, its } = shortOf(drawn, most.length, patch.depth - 1, steps === Infinity);
+    const end = list === null ? most.length : its.count;
+    for (let k = 0; k < end; k += 1) {
+      const i = list === null ? k : list[k];
+      if (light[i] < least) break;
       if (most[i] < least || hers[i] === 1) continue;
       const o = i * 3;
       if (off < 1 && (Math.abs(short(to[o] - X)) > off || Math.abs(short(to[o + 1] - Y)) > off || Math.abs(short(to[o + 2] - Z)) > off)) {
@@ -345,7 +370,8 @@ export function starsOf(near: Near, held: Held | null, stand: Stand, w: number, 
       now[q + 1] = y;
       now[q + 2] = z;
       now[q + 3] = had;
-      put(x, y, z, light[i] * had * old, lives, lit, i, patch.galaxies.name);
+      const seen = put(x, y, z, light[i] * had * old, lives, lit, i, patch.galaxies.name);
+      if (list === null && seen) its.at[its.count++] = i;
     }
   }
   const eases = GALAXY.eases * Math.pow(GALAXY.more, Math.max(0, depth - 1));

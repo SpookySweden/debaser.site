@@ -112,7 +112,9 @@ OUT int lay(All *a) {
           const float du = DU[e4], dv = DV[e4], au = du < 0 ? -du : du, av = dv < 0 ? -dv : dv, long1 = au > av ? au : av; int k = (int)(2 * long1 + 0.5f); if (k > 6) k = 6;
           if (k > 1) {
             const float by = 1.0f / k, shrink = long1 > 3 ? 3 / long1 : 1; li *= by;
-            for (int c = 0; c < k; c++) { const float at1 = ((2 * c + 1) * by - 1) * shrink, x1 = U[e4] + du * at1, y1 = VV[e4] + dv * at1; if (!(x1 >= 0 && y1 >= 0 && x1 < wu && y1 < wv)) continue; float *t1 = net + (((int)y1 + 1) * w + (int)x1 + 1) * 4; const float open1 = 1 - t1[2]; if (open1 <= 0) continue; const float own = open1 * li * fade[s]; t1[0] += own; t1[1] += own * inks[f] * cool[s]; t1[3] += own * D[e4] * a->measure; t1[2] += open1 * li * hide * there[s]; }
+            const float own = li * fade[s]; const v128_t lays = wasm_f32x4_make(own, own * inks[f] * cool[s], li * hide * there[s], own * D[e4] * a->measure);
+            const float sx = 2 * du * shrink * by, sy = 2 * dv * shrink * by; float x1 = U[e4] + du * shrink * (by - 1), y1 = VV[e4] + dv * shrink * (by - 1);
+            for (int c = 0; c < k; c++, x1 += sx, y1 += sy) { if (!(x1 >= 0 && y1 >= 0 && x1 < wu && y1 < wv)) continue; float *t1 = net + (((int)y1 + 1) * w + (int)x1 + 1) * 4; const v128_t was = wasm_v128_load(t1); const float open1 = 1 - wasm_f32x4_extract_lane(was, 2); if (open1 > 0) wasm_v128_store(t1, wasm_f32x4_add(was, wasm_f32x4_mul(lays, wasm_f32x4_splat(open1)))); }
             continue;
           }
           if (through <= 0) continue;
