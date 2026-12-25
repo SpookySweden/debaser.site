@@ -15,19 +15,21 @@ import type { Volume } from './volume';
 
 /** Knots a side of an air, and what each has: red, green, blue, dust, and how much of its light is thrown on the way it was going. */
 export const KNOTS = 96;
+/** ...and of the small ones that are there before it. */
+export const SOFT_KNOTS = 64;
 const HAS = 5;
 export type Air = { readonly n: number; readonly cells: Uint16Array; /** What a whole number of each stands for. */ readonly by: Float32Array; readonly lamps: readonly { readonly x: number; readonly y: number; readonly z: number; readonly power: number }[] };
 const WHOLE = 65535;
 /** The most dust a knot has (so much that a step or two of it is a wall). */
 const MOST = 120;
 
-/** Makes a cloud's air, a row of knots at a time. */
-export function* airing(v: Volume, on: readonly boolean[], eye: Eye, n = KNOTS): Generator<void, Pick<Air, 'cells' | 'by'>, void> {
+/** Makes a cloud's air, a row of knots at a time. (`inside` 0: as it is for one who stands before it, with no thin gas between its threads.) */
+export function* airing(v: Volume, on: readonly boolean[], eye: Eye, n = KNOTS, inside = 1): Generator<void, Pick<Air, 'cells' | 'by'>, void> {
   const raw = new Float32Array(n ** 3 * HAS);
   const most = new Float32Array(HAS);
   const [told, seen, part] = [newTold(), newSeen(), nothing()];
   const step = 2 / (n - 1);
-  const how = { near: 1, inside: 1, pixel: step, cell: step, to: step, whole: true as const };
+  const how = { near: 1, inside, pixel: step, cell: step, to: step, whole: true as const };
   for (let k = 0; k < n; k += 1) {
     for (let j = 0; j < n; j += 1) {
       for (let i = 0; i < n; i += 1) {
@@ -62,6 +64,16 @@ export function* airing(v: Volume, on: readonly boolean[], eye: Eye, n = KNOTS):
       yield;
     }
   }
+  // (A small one is made even with what is about each knot: a thread met by one and missed by the next was a string of blobs.)
+  if (n < KNOTS) {
+    for (const apart of [HAS, n * HAS, n * n * HAS]) {
+      const was = Float32Array.from(raw);
+      for (let o = apart; o < raw.length - apart; o += 1) if (o % HAS !== 3) raw[o] = (was[o - apart] + 2 * was[o] + was[o + apart]) / 4;
+    }
+    most.fill(0);
+    for (let o = 0; o < raw.length; o += 1) if (raw[o] > most[o % HAS]) most[o % HAS] = raw[o];
+    yield;
+  }
   const cells = new Uint16Array(raw.length);
   const by = most.map((q) => q / WHOLE);
   for (let o = 0; o < raw.length; o += 1) if (raw[o] > 0) cells[o] = Math.round(raw[o] / by[o % HAS]);
@@ -70,12 +82,36 @@ export function* airing(v: Volume, on: readonly boolean[], eye: Eye, n = KNOTS):
 
 /* ------------------------------------------------------------------ the page's side */
 
+/** Two airs of one cloud as one, `share` of it the second's: knot by knot. (In sixty-fourths, and the last few are kept: a page that stands still makes none.) */
+const mixes: { a: Air; b: Air; share: number; air: Air }[] = [];
+export function mixedAir(a: Air, b: Air, share_: number): Air {
+  const share = Math.round(share_ * 64) / 64;
+  if (share <= 0 || a.n !== b.n) return share < 0.5 ? a : b;
+  if (share >= 1) return b;
+  const had = mixes.find((m) => m.a === a && m.b === b);
+  if (had?.share === share) return had.air;
+  const cells = had?.air.cells ?? new Uint16Array(a.cells.length);
+  const by = a.by.map((v, c) => Math.max(v, b.by[c]));
+  const [p, q] = [a.by.map((v, c) => (v / Math.max(1e-30, by[c])) * (1 - share)), b.by.map((v, c) => (v / Math.max(1e-30, by[c])) * share)];
+  const [x, y] = [a.cells, b.cells];
+  for (let o = 0; o < cells.length; o += HAS) for (let c = 0; c < HAS; c += 1) cells[o + c] = x[o + c] * p[c] + y[o + c] * q[c];
+  const air: Air = { n: a.n, cells, by, lamps: a.lamps };
+  if (had !== undefined) Object.assign(had, { share, air });
+  else {
+    if (mixes.length >= 2) mixes.shift();
+    mixes.push({ a, b, share, air });
+  }
+  return air;
+}
+
 /** The camera in the cloud's own places. */
 type From = { x: number; y: number; z: number; fx: number; fy: number; fz: number; rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; focal: number };
 /** Cells from one line to the next (and in the big dots of a flight, for haze has no edges), and steps along each. */
 const APARTS = [8, 12] as const;
 let APART: number = APARTS[0];
 const STEPS = 12;
+/** ...and through the whole cloud, where no kept picture of it holds (`Ball.all`). */
+const STEPS_ALL = 24;
 const TURNS = 4;
 const throws = new Float64Array(TURNS + 1);
 /** What each line came to: red, green, blue, and how much is let through. */
@@ -103,19 +139,28 @@ export function tonesOf(key: string, shows: (light: number) => number): Tones {
   return mine;
 }
 
+/** Where the whole of a cloud ends, softly (as `airing` has it, 0.97 of its size). */
+const WHOLE_CLOUD = { from: 0.9, to: 0.98 };
 /** Walks through the ball round (bx, by, bz) along a line for every `APART` cells: what it gives and lets through, seen from the camera. `other`: the next age's air, `part` of the lines already its. */
-function walk(air: Air, other: Air | null, part: number, much: number, close: number, w: number, h: number, c: From, bx: number, by: number, bz: number): void {
+function walk(ball: Ball, w: number, h: number, c: From): void {
+  const { air, other, part } = ball;
+  const all = ball.all === true;
+  const close = closeAt(ball.much);
+  const much = all ? 1 : ball.much;
+  const [bx, by, bz] = all ? [0, 0, 0] : [ball.x, ball.y, ball.z];
+  const reach = all ? WHOLE_CLOUD : BALL_ROUND;
+  const steps = all ? STEPS_ALL : STEPS;
   across = Math.ceil(w / APART) + 1;
   const down = Math.ceil(h / APART) + 1;
   if (lines.length < (across * (down + 1) + 2) * 4) lines = new Float32Array((across * (down + 1) + 2) * 4);
   const { n } = air;
   const [row, page, last, wide] = [n * HAS, n * n * HAS, n - 1.001, (n - 1) / 2];
   const near2 = close * close;
-  const r2 = BALL_ROUND.to * BALL_ROUND.to;
+  const r2 = reach.to * reach.to;
   const [ox, oy, oz] = [c.x - bx, c.y - by, c.z - bz];
   const inner = ox * ox + oy * oy + oz * oz - r2;
   const g = NEARER.forward;
-  const span = 1 / (BALL_ROUND.to - BALL_ROUND.from);
+  const span = 1 / (reach.to - reach.from);
   for (let j = 0, o = 0; j < down; j += 1) {
     for (let i = 0; i < across; i += 1, o += 4) {
       const a = (i * APART - w / 2) / c.focal;
@@ -167,10 +212,12 @@ function walk(air: Air, other: Air | null, part: number, much: number, close: nu
       let blue = 0;
       let pass = 1;
       let was = 0;
-      for (let k = 1; k <= STEPS; k += 1) {
+      // (From without they are all as long as each other.)
+      const even = first < 0.3 ? 0.4 + 2 * first : 1;
+      for (let k = 1; k <= steps; k += 1) {
         // (Short steps before the eye, longer ones farther on.)
-        const share = k / STEPS;
-        const to = share * (0.4 + 0.6 * share);
+        const share = k / steps;
+        const to = share * (even + (1 - even) * share);
         const s = first + long * (was + to) * 0.5;
         const ds = long * (to - was);
         let along = (was + to) * 0.5 * TURNS - 0.35;
@@ -183,7 +230,7 @@ function walk(air: Air, other: Air | null, part: number, much: number, close: nu
         const py = c.y + dy * s;
         const pz = c.z + dz * s;
         const from = Math.sqrt((px - bx) * (px - bx) + (py - by) * (py - by) + (pz - bz) * (pz - bz));
-        let edge = (BALL_ROUND.to - from) * span;
+        let edge = (reach.to - from) * span;
         edge = edge <= 0 ? 0 : edge >= 1 ? 1 : edge * edge * (3 - 2 * edge);
         if (edge <= 0) continue;
         let x = (px + 1) * wide;
@@ -225,15 +272,15 @@ function walk(air: Air, other: Air | null, part: number, much: number, close: nu
 }
 
 /** An open sky's ball: whose air, round where (the cloud's own places), how much of it (`march.ts` `insideAt` there), and the next age's. */
-export type Ball = { readonly air: Air; readonly other: Air | null; readonly part: number; readonly x: number; readonly y: number; readonly z: number; readonly much: number };
+export type Ball = { readonly air: Air; readonly other: Air | null; readonly part: number; readonly x: number; readonly y: number; readonly z: number; readonly much: number; /** All of the cloud, and no ball: there is no kept sky behind it. */ readonly all?: boolean };
 export type AirLaid = { readonly tones: Tones; readonly ground: number; readonly light: number; readonly hides: number; /** Which cells (their own of `scatter`, 0 to 256). */ readonly least: number; readonly most: number; readonly big: 0 | 1; readonly levels: number; /** 64 by 64 numbers from 0 to 255, no two alike side by side (`kept.ts` `WHICH`). */ readonly scatter: Uint8Array; readonly veil: number; readonly reds: number };
 /**
  * The ball's gas over a kept sky, both still light and no ink (`stack`: three times eight bits and what is hidden behind it, as `kept.ts` stacks its depths), made into the page's tones on `sheet`, on every `every`th row from `first` on. `ball` null: the sky alone.
  */
 export function layAir(sheet: Int32Array, stack: Int32Array, w: number, h: number, c: From, ball: Ball | null, first: number, every: number, how: AirLaid): void {
   const { ground, big, light, levels, scatter, veil, reds, least, most: end_ } = how;
-  if (ball !== null) APART = APARTS[big];
-  if (ball !== null) walk(ball.air, ball.other, ball.part, ball.much, closeAt(ball.much), w, h, c, ball.x, ball.y, ball.z);
+  if (ball !== null) APART = APARTS[ball.all === true ? 1 : big];
+  if (ball !== null) walk(ball, w, h, c);
   const airy = ball !== null;
   const { to, from } = how.tones;
   const pageR = ground & 255;

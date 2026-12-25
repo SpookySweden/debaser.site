@@ -1029,13 +1029,31 @@ function laySky(sheet: Int32Array, w: number, h: number, c: From, tiles: readonl
   }
   for (let j = first; j < h; j += every) stacks.fill(0, j * w, j * w + w);
   const looked = lay(sheet, w, h, c, tiles, ex, ey, ez, 0, 256, first, every, how, stacks);
-  const { sky } = how;
-  const [off, inside, expose] = sky === undefined ? [1, 0, 1] : [sky.off, sky.inside, sky.expose];
+  intoTones(sheet, w, h, c, least, most, first, every, how);
+  return looked;
+}
+/**
+ * ALL OF A CLOUD LOOKED THROUGH ANEW, with no kept picture of it: softly, and right from wherever you are. What stands in for a picture made too far from here (`live.ts` `trust`): that one would be drawn out till it tore, with the sky behind the cloud in its holes.
+ */
+export function layAlone(sheet: Int32Array, w: number, h: number, c: From, first: number, every: number, how: Laid): void {
+  if (stacks.length < w * h) {
+    stacks = new Int32Array(w * h);
+    clears = new Uint8Array(w * h);
+  }
+  for (let j = first; j < h; j += every) stacks.fill(0, j * w, j * w + w);
+  intoTones(sheet, w, h, c, 0, 256, first, every, how);
+}
+/** How light becomes a share of a full ink from so far off a cloud's middle, so far inside. */
+export function tonesFor(off: number, inside: number, expose: number): ReturnType<typeof tonesOf> {
   const [ceiling, opened] = [lightAt(off), eyeAt(off) * expose * (1 + (INK_INSIDE.expose - 1) * inside)];
   const full = Math.log(1 + INK.stretch * INK.full);
-  const tones = tonesOf(`${ceiling} ${opened}`, (light) => ceiling * Math.min(1, Math.max(0, (Math.log(1 + INK.stretch * light * opened) / full - INK.black) / (1 - INK.black))));
-  layAir(sheet, stacks, w, h, sky?.eye ?? c, sky?.ball ?? null, first, every, { tones, ground: how.ground & 0xffffff, light: how.light, hides: how.hides, least, most, big: how.big, levels: INK.tones, scatter: WHICH, veil: VEIL, reds: REDS });
-  return looked;
+  return tonesOf(`${ceiling} ${opened}`, (light) => ceiling * Math.min(1, Math.max(0, (Math.log(1 + INK.stretch * light * opened) / full - INK.black) / (1 - INK.black))));
+}
+/** What is on the stack, with the gas the page looks through itself before it, made into tones on the sheet. */
+function intoTones(sheet: Int32Array, w: number, h: number, c: From, least: number, most: number, first: number, every: number, how: Laid): void {
+  const { sky } = how;
+  const [off, inside, expose] = sky === undefined ? [1, 0, 1] : [sky.off, sky.inside, sky.expose];
+  layAir(sheet, stacks, w, h, sky?.eye ?? c, sky?.ball ?? null, first, every, { tones: tonesFor(off, inside, expose), ground: how.ground & 0xffffff, light: how.light, hides: how.hides, least, most, big: how.big, levels: INK.tones, scatter: WHICH, veil: VEIL, reds: REDS });
 }
 
 /** So much brighter than the page (its three colours together, of 765) and it is seen; on the whole, each cell having its own (or all that are as bright would come in one picture). */

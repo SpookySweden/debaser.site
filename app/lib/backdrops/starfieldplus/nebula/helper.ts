@@ -22,7 +22,7 @@ import type { Making } from './makers';
 import { makeNebula } from './makers';
 import { AIR, grainBySlices } from './march';
 import { lightVolume, type NebulaKind, type Volume } from './volume';
-import { airing, KNOTS } from './air';
+import { airing, KNOTS, SOFT_KNOTS } from './air';
 import { eyeWithin, joined, paint, paintDeep, type Law, type Seen, type Frame, type Inks, type Tile } from './kept';
 
 /** One cloud's block, by name and by how fine it is. */
@@ -38,7 +38,7 @@ export type ToHelper =
   /** The patient looks are not wanted any more: you have set off. */
   | { type: 'drop' }
   /** (`patient`: made a piece at a time between other work, and dropped when asked: a fine sky round you is six seconds' work on a small machine.) */
-  | { type: 'look'; id: number; parts: Part[]; frames: Frame[]; inks: Inks; long: number; patient?: boolean; /** Which ways of being met it is to know (left out: a thing in the sky and no more), and whether it is one cloud before you, to be kept in depths. */ law?: Law; deep?: boolean; /** No picture, but the air of its one cloud (`air.ts`): answered as one tile, `under` its cells and `near` what they stand for. */ air?: boolean };
+  | { type: 'look'; id: number; parts: Part[]; frames: Frame[]; inks: Inks; long: number; patient?: boolean; /** Which ways of being met it is to know (left out: a thing in the sky and no more), and whether it is one cloud before you, to be kept in depths. */ law?: Law; deep?: boolean; /** No picture, but the air of its one cloud (`air.ts`): answered as one tile, `under` its cells and `near` what they stand for; `soft`: two small ones, there sooner, as it is from within and from before it. */ air?: boolean | 'soft' };
 export type FromHelper = { type: 'dealt'; id: number; all: Standing[] } | { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | /** Still at a look: one round you, among several clouds, is many seconds' work on a small machine. */ { type: 'busy' } | { type: 'failed'; why?: string };
 
 /** The most bytes of blocks kept: the finest of the few clouds that matter most (some 15 million each), and the small ones of the rest. (With less, one was let go and made again on the spot in the middle of a roll: four seconds on a small machine.) */
@@ -133,18 +133,25 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   function* patiently(msg: Extract<ToHelper, { type: 'look' }>): Generator<void, Tile[], void> {
     let parts = slices ? yield* readied(msg) : readyFor(msg);
     let mine = lookedLast;
-    if (msg.air === true) {
-      const work = airing(parts[0].v, parts[0].on, eyeWithin(msg.inks.eye), slices ? KNOTS / 2 : KNOTS);
-      for (;;) {
-        const step = work.next();
-        if (step.done === true) return [{ nx: 0, ny: 0, nz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, plane: 0, left: 0, low: 0, wide: 0, high: 0, w: 0, h: 0, kw: 0, kh: 0, under: new Int32Array(step.value.cells.buffer as ArrayBuffer), over: new Int32Array(0), near: step.value.by }];
-        yield;
-        still();
-        if (lookedLast !== mine) {
-          readyFor(msg);
-          mine = lookedLast;
+    if (msg.air !== undefined && msg.air !== false) {
+      const airs: Tile[] = [];
+      for (const inside of msg.air === 'soft' ? [1, 0] : [1]) {
+        const work = airing(parts[0].v, parts[0].on, eyeWithin(msg.inks.eye), slices ? KNOTS / 2 : msg.air === 'soft' ? SOFT_KNOTS : KNOTS, inside);
+        for (;;) {
+          const step = work.next();
+          if (step.done === true) {
+            airs.push({ nx: 0, ny: 0, nz: 1, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, plane: 0, left: 0, low: 0, wide: 0, high: 0, w: 0, h: 0, kw: 0, kh: 0, under: new Int32Array(step.value.cells.buffer as ArrayBuffer), over: new Int32Array(0), near: step.value.by });
+            break;
+          }
+          yield;
+          still();
+          if (lookedLast !== mine) {
+            readyFor(msg);
+            mine = lookedLast;
+          }
         }
       }
+      return airs;
     }
     const tiles: Tile[] = [];
     for (const f of msg.frames) {
@@ -225,6 +232,11 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         }
         const lives = { from, to, of: (k: number) => each[k] };
         say({ type: 'dealt', id: msg.id, all: allOf(suns, standInGas(fieldFor(ownWord(field.kind), field.seed, field.radius, field.stage), lives, suns.length), seed, lives) }, []);
+        return;
+      }
+      if (msg.air !== undefined && msg.air !== false) {
+        lookedLast = msg.id;
+        answer(msg.id, toEnd(patiently(msg)));
         return;
       }
       const parts = readyFor(msg);

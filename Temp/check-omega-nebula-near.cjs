@@ -1,6 +1,6 @@
 /*
  * A CLOUD IN THREE WAYS (`starfieldplus/nebula/march.ts` Phase, `kept.ts` paintDeep, `live.ts` MET): afar as ever, before you a body that moves as one, round you full; no cut on the way; no light without a sun.
- *   node Temp/check-omega-nebula-near.cjs [--plant afar|gaps|flat|cut|lamp|more|torn|sliver|twice|stays]     each plant must turn it red
+ *   node Temp/check-omega-nebula-near.cjs [--plant afar|gaps|flat|cut|lamp|more|torn|sliver|twice|stays|held]     each plant must turn it red
  */
 const path = require('node:path'), { spawnSync } = require('node:child_process'), { Worker, isMainThread, parentPort, workerData } = require('node:worker_threads');
 const plant = process.argv.includes('--plant') ? process.argv[process.argv.indexOf('--plant') + 1] : null;
@@ -8,19 +8,20 @@ const M = 'starfieldplus/nebula/march.ts', K = 'starfieldplus/nebula/kept.ts';
 const PLANTS = {
   afar: [M, 'smooth(0.045, 0.19, skyOf(off))', 'smooth(0.01, 0.19, skyOf(off))'], gaps: [M, 'if (rim > 0) haze +=', 'if (rim > 9) haze +='], flat: [K, 'export const DEPTHS = [-0.35, 0.1] as const;', 'export const DEPTHS = [-9, -9] as const;'],
   cut: [M, 'smooth(0.5, 0.72, skyOf(off))', '(skyOf(off) > 0.5 ? 1 : 0)'], lamp: [M, 'let [thrown, blue] = [1, 1];', 'let [thrown, blue] = [1, 1];\n      sGlow += 0.01 * nears;'], more: [M, 'return sum / weights;', 'return (sum / weights) * (on.every(Boolean) ? 1 : 2.5);'], torn: [K, 'export const SHARED = 0.2;', 'export const SHARED = 0.0001;'], sliver: null,
-  twice: [M, 'if (open > 0) counts', 'if (open > 9) counts'], stays: ['starfieldplus/nebula/air.ts', 'closeAt(ball.much), w, h, c, ball.x', 'closeAt(ball.much), w, h, { ...c, x: ball.x, y: ball.y, z: ball.z }, ball.x'],
+  twice: [M, 'if (open > 0) counts', 'if (open > 9) counts'], stays: ['starfieldplus/nebula/air.ts', 'if (ball !== null) walk(ball, w, h, c);', 'if (ball !== null) walk(ball, w, h, { ...c, x: ball.x, y: ball.y, z: ball.z });'],
+  held: ['starfieldplus/nebula/live.ts', 'if (!MET.inside || c === undefined || c.soft === null || c.come <= 0) return 1;', 'if (c !== undefined && c.off > 0.6) return 1;\n  if (!MET.inside || c === undefined || c.soft === null || c.come <= 0) return 1;'],
 };
 if (plant !== null && !(plant in PLANTS)) throw new Error(`no plant ${plant}`);
 // (A plant is only shown to the part that must see it.)
-const SEES = { afar: ['afar'], gaps: ['full'], flat: ['moves'], torn: ['moves'], lamp: ['suns'], more: ['suns'], sliver: ['sliver'], twice: ['round'], stays: ['round'], cut: ['cut1', 'cut2'] };
-const PARTS = plant !== null ? SEES[plant] : ['round', 'afar', 'full', 'moves', 'suns', 'sliver', 'cut0', 'cut1', 'cut2', 'cut3', 'cut4', 'cut5'];
+const SEES = { afar: ['afar'], gaps: ['full'], flat: ['moves'], torn: ['moves'], lamp: ['suns'], more: ['suns'], sliver: ['sliver'], twice: ['round'], stays: ['round'], held: ['way0', 'way1'], cut: ['cut1', 'cut2'] };
+const PARTS = plant !== null ? SEES[plant] : ['way0', 'way1', 'round', 'afar', 'full', 'moves', 'suns', 'sliver', 'cut0', 'cut1', 'cut2', 'cut3', 'cut4', 'cut5'];
 if (isMainThread) {
   const { told } = require('./nebula-near/cloud.cjs'), said = told(), all = {}, todo = [...PARTS];
   let left = todo.length;
   const done = () => {
     // The way in, joined: no part of the picture may change over 1.6 times what it does in the pictures beside it.
     const way = [...PARTS.filter((q) => q.startsWith('cut')).flatMap((q) => all[q])].sort((a, b) => a.n - b.n), pops = way.map((q, k) => (k > 1 && k < way.length - 1 ? [q.off, q.most / (1 + Math.max(way[k - 1].most, way[k + 1].most))] : [q.off, 0])), worst = pops.reduce((a, b) => (b[1] > a[1] ? b : a), [0, 0]);
-    const lines = [...['afar', 'full', 'moves', 'round', 'suns'].flatMap((q) => all[q] ?? []), ...(way.length === 0 ? [] : [{ ok: worst[1] <= 1.6, say: `no cut on the way in: from 2.7 to 0.1 of its size in ${way.length} steps no part changes over ${worst[1].toFixed(2)} times what it does in the steps beside it (1.6 allowed), at ${worst[0].toFixed(2)}` }]), ...(all.sliver ?? [])];
+    const lines = [...['afar', 'full', 'moves', 'way0', 'way1', 'round', 'suns'].flatMap((q) => all[q] ?? []), ...(way.length === 0 ? [] : [{ ok: worst[1] <= 1.6, say: `no cut on the way in: from 2.7 to 0.1 of its size in ${way.length} steps no part changes over ${worst[1].toFixed(2)} times what it does in the steps beside it (1.6 allowed), at ${worst[0].toFixed(2)}` }]), ...(all.sliver ?? [])];
     for (const { ok, say } of lines) console.log(`${ok ? 'ok  ' : 'FAIL'} ${say}`);
     const bad = lines.filter((q) => !q.ok).length;
     console.log(bad === 0 ? 'a cloud in three ways: all held' : `a cloud in three ways: ${bad} not held`);
@@ -32,7 +33,7 @@ if (isMainThread) {
   const { ROOT, loader, tell, cloudOf, inksOf, norm } = require('./nebula-near/cloud.cjs');
   tell(workerData.told);
   const { part } = workerData, every = [[M, 'export const SLABS = 14;', 'export const SLABS = 1500;'], [M, 'const SLABS_NEAR = 48;', 'const SLABS_NEAR = 1500;'], [M, 'if (sDust < 0.004 && sGlow < 0.0008) return;', 'if (sDust <= 0 && sGlow <= 0) return;'], [M, '    now = s;\n', '    close();\n    now = s;\n']];
-  const L = part === 'sliver' ? null : loader(ROOT, [...(plant !== null && PLANTS[plant] ? [PLANTS[plant]] : []), ...(part === 'full' || part === 'moves' ? every : [])]), of = (n) => L.of(`starfieldplus/nebula/${n}.ts`);
+  const L = part === 'sliver' || part.startsWith('way') ? null : loader(ROOT, [...(plant !== null && PLANTS[plant] ? [PLANTS[plant]] : []), ...(part === 'full' || part === 'moves' ? every : [])]), of = (n) => L.of(`starfieldplus/nebula/${n}.ts`);
   const ways = (n) => Array.from({ length: n }, (_, q) => { const z = 1 - (2 * (q + 0.5)) / n, a = q * 2.399963, c = Math.sqrt(1 - z * z); return [c * Math.cos(a), z, c * Math.sin(a)]; }), at = (l, p) => [...l].sort((a, b) => a - b)[Math.floor(l.length * p)] ?? 0;
   const focal = 0.9 * 323, both = { near: true, inside: true };
   const frameAt = (eye, w, h, wide = 600) => { const f = norm(eye.map((q) => -q)), r = norm([f[2], 0, -f[0]]), u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]]; return { nx: f[0], ny: f[1], nz: f[2], rx: r[0], ry: r[1], rz: r[2], ux: u[0], uy: u[1], uz: u[2], plane: 1, left: -wide / 2 / focal, low: -161 / focal, wide: wide / focal, high: 322 / focal, w, h }; };
@@ -108,6 +109,20 @@ if (isMainThread) {
         was = blk; }
       return rows;
     },
+    way: () => {
+      // The page itself, rolled into the star-birth cloud that tore (`nebula-near/ride.cjs`), beside what each still should be: from 2.2 to 0.4 of its sizes no hole where there is gas, and nothing where there is none.
+      const { ride, truthOf } = require('./nebula-near/ride.cjs'), [w, h] = [240, 130], B = 8, got = [], quick = part === 'way1';
+      ride({ told: '0', size: `${w}x${h}`, met: 'near,inside', slow: 2, stop: 0.4, wait: 6, ...(quick ? { every: 12 } : { rest: 0.8 }), swaps: plant !== null ? [PLANTS[plant]] : [] }, (p, i) => {
+        if (i.off > 2.2 || i.off < 0.4) return;
+        const light = (px) => { const o = []; for (let j = 0; j + B <= h; j += B) for (let k = 0; k + B <= w; k += B) { let s = 0; for (let y = 0; y < B; y += 1) for (let x = 0; x < B; x += 1) { const q = px[(j + y) * w + k + x]; s += (0.3 * (q & 255) + 0.59 * ((q >>> 8) & 255) + 0.11 * ((q >>> 16) & 255)) / (B * B); } o.push(s); } return o; };
+        const [mine, truth] = [light(p.px), light(truthOf(p))], gas = truth.filter((q) => q > 25).length;
+        // (Farther off the galaxy's own light, which the truth here has none of, is a good part of the picture.)
+        got.push([i.off, truth.filter((q, k) => q > 25 && mine[k] < q * 0.2).length / Math.max(1, gas), mine.reduce((s, q, k) => s + Math.abs(q - truth[k]), 0) / truth.reduce((s, q) => s + q, 0)]);
+      });
+      const [hole, other] = [1, 2].map((k) => got.filter((q) => k === 1 || q[0] < 1.2).reduce((a, b) => (b[k] > a[k] ? b : a)));
+      const what = quick ? 'rolled without a stop' : 'roll by roll';
+      return [{ ok: got.length >= 4 && hole[1] < 0.08, say: `into a star-birth cloud ${what}, from ${got[0][0].toFixed(1)} to ${got[got.length - 1][0].toFixed(1)} of its sizes: no hole where there is gas: at the worst (${hole[0].toFixed(2)}) ${(100 * hole[1]).toFixed(0)}% of the bright gas is not there (8 allowed)` }, { ok: other[2] < 0.6, say: `and nothing of an old picture drawn out: at the worst (${other[0].toFixed(2)}) the still is ${(100 * other[2]).toFixed(0)}% other than what is there (60 allowed); all: ${got.map((q) => `${q[0].toFixed(2)} ${(100 * q[2]).toFixed(0)}`).join(', ')}` }];
+    },
     sliver: () => {
       // The page itself: the way in on which a cloud was a torn sliver (`nebula-body/film.cjs`), counted clock, a helper as slow as a laptop's.
       const run = spawnSync(process.execPath, [path.join(__dirname, 'nebula-body', 'film.cjs'), path.join(__dirname, 'shots', 'near'), 'name=check', 'on=1', 'pick=new', 'stars=in', 'stand=0.1', 'every=14', 'cell=10', 'lag=laptop', 'steady=1', 'which=1', 'cloud=284718271', 'edge=1', plant === 'sliver' ? 'met=' : 'met=near'], { encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -116,5 +131,5 @@ if (isMainThread) {
       return [{ ok: bad === 0, say: `no torn sliver on the way in: a cloud's picture made from over 60 degrees round is up in ${bad} of the film's looked-at pictures` }];
     },
   };
-  parentPort.postMessage((JOBS[part] ?? JOBS.cut)());
+  parentPort.postMessage((JOBS[part] ?? (part.startsWith('way') ? JOBS.way : JOBS.cut))());
 }
