@@ -1,3 +1,13 @@
+# 16:55Z, 25 December: STAND STILL until 00d44ced8 is on `main`
+Just that commit is being timed and proved for the landing. Merge nothing new, not the line either (it has taken things-anywhere in since, and clashes with you in two files), until `main` holds it. Then the join.
+
+## 16:06Z, 25 December: the same cure stands in two places; the line's is the one, and this join comes before anything else
+`claude/round-ground` a2079d1fc and you (faeb11d46) both made `round/programs.ts` at 15:25Z, each in its own way. Since then you clash with the line in seven files: `choose.ts`, `far-first.ts`, `far.ts`, `near.ts`, `programs.ts`, `round.ts`, `words.ts`. The first flight on the page waits for this join, and the line is being timed right now.
+1. **Under `terrain/round/` the line's side stands:** its `programs.ts`, its one output for `skin` and `close`, its table for what grows. What is timed there is then what the page draws.
+2. **Of yours comes on top only what the line doesn't have:** the ground's own program used once beforehand, the world looked for and dressed in slices (eb0e9a626), the squares packed with the record, the world from afar. Where that needs a line in a file of the line's, make it a small commit of its own and name it in your report, so that the keeper can take it over.
+3. **Your claim FIRST, with its three planted faults, over the joined whole:** no program is asked too early, by whichever of the two it was made. That is the proof that matters.
+4. Push the join by itself, subject **FLY IT: THE LINE'S CURES JOINED**, no new look with it. Then it is timed on the small chip.
+
 # Feedback
 
 ## 25 December, 15:57Z: a patch waits for you, and the first flight doesn't wait for it
@@ -31,3 +41,8 @@ From orbit to the stones under the water by the wheel alone, and 0.00 cells of 1
 4. **What took the time was the sky's own thread:** 44 to 142 ms from the step to the picture in the middle, up to 950 while turning. How much of that is the busy machine the second flight must tell. If it stays, that comes before clouds or anything else on the card.
 5. **To look at it is right:** ball, 13 km, 350 m, the bank, turning and walking; nothing torn, nothing missing, no error.
 Your corner's CARD number agrees with mine from outside, for I read the same clock; its PICTURE and WORK go by the last 240 pictures, so after a change of place they still hold the old one for some seconds.
+
+# 16:06Z, 25 December: two versions of the same cures: the line's counts, and you join it
+You (9e37ef6a4) and the line (a2079d1fc) have both built the background translation, the cheaper edges and the larger squares, and they clash in some six files (far-first, far, near, programs, round, words). **The line's version counts,** for it has the calm meadow told by the helper, so the calm stays on. You do the joining, since you know the page: take the line's side in those files, and carry over only what the PAGE needs and the line doesn't have (no program asked too early, the ground's own used once beforehand, today's land standing until the new one is ready).
+Your 9e37ef6a4 is being timed on a real small chip meanwhile, first visit and second and the whole fall; don't wait for it. After the join: the same strip by the wheel, the standstill's check with its planted fault, then READY.
+Then, and not before: the living record's patch (FROM-RECORD-ALIVE.md on claude/record-alive), 1 MB for 35.
