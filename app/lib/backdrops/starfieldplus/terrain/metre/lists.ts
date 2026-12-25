@@ -120,9 +120,14 @@ export function siteAt(p: Patch, u: number, v: number, deep: number): void {
   SITE.wet = clamp(Math.max(between(p.soak, p.w, u, v), floor * 0.95 * clamp(1.15 - (over + 0.8) / 1.25, 0, 1)) + 0.34 - (sun - 0.42) * 1.15 + 0.36 * (between(p.rain, p.w, u, v) - 0.4), 0, 1);
 }
 
+/**
+ * HOW THICK TREES COME by the share of wood the level above gives a place (0 to 1): the chance a seed there comes up, of the half that ever do. In groves, as METRE has them: where only some of it is wood the trees stand together.
+ * `grove`: METRE's own, about -1 to 1. (METRE's own trees along a river's bank are the river's and stay: lines have no share.)
+ */
+export function comes(share: number, grove: number): number { const t = (share + 0.22 * grove * (share < 0.98 ? 1 : 0) - 0.3) / 0.35, s = t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t); return share < 0.02 ? 0 : s; }
 type Tree = { X: number; Y: number; high: number; wide: number; years: number; kind: number; dead: number; well: number; no: number };
 /** The trees of face `g` in the piece: ten numbers each (METRE.md, 5), the height still 0. `line` says what running water is near a place of face `g`. */
-export function treesOf(w: World, kind: Kind, p: Patch, box: readonly number[], f: number, i: number, j: number, line: (X: number, Y: number) => Near | null, out: number[]): void {
+export function treesOf(w: World, kind: Kind, p: Patch, box: readonly number[], f: number, i: number, j: number, line: (X: number, Y: number) => Near | null, out: number[], wood?: (x: number, y: number, z: number) => number): void {
   if (kind.life < 3) return;
   const g = p.f;
   // The seeds whose shade can matter: two goes of shade round what the piece keeps.
@@ -159,6 +164,10 @@ export function treesOf(w: World, kind: Kind, p: Patch, box: readonly number[], 
     const wet = smooth((SITE.wet - 0.42) / 0.3) * (1 - 0.75 * smooth((SITE.wet - 0.86) / 0.1));
     const slope = smooth((SITE.steep - 0.14) / 0.2);
     const come = 0.55 * ((beside ? 1 : 0) * smooth((grove + 0.5) / 0.5) * 0.95 + slope * wet * smooth((grove - 0.05) / 0.4) * 0.8 + (1 - slope) * wet * smooth((grove - 0.62) / 0.3) * 0.5 + 0.006);
+    // (THE LAND'S RECORD: where the level above says how much is wood, that decides, and only the bank keeps METRE's own.)
+    const told = wood === undefined ? -1 : wood(P[0], P[1], P[2]);
+    const share_ = told > 1 ? told - 1 : told;
+    const thick = told < 0 ? 0 : comes(share_, grove);
     const dry = slope * smooth((grove - 0.02) / 0.4) * 0.3;
     const stony = SITE.soil < 0.24 ? 0.16 * smooth((grove + 0.2) / 0.5) : 0.02;
     let which = -1;
@@ -171,8 +180,14 @@ export function treesOf(w: World, kind: Kind, p: Patch, box: readonly number[], 
         which = n;
       }
     });
-    if (which < 0) continue;
-    if (chance > share * Math.min(0.5, [come, come, dry * 1.4 + 0.008, Math.max(stony, come * 0.35)][which])) continue;
+    if (told >= 0) {
+      if (which < 0 || (which !== 1 && which !== 3)) which = which < 0 || told > 1 ? (told > 1 ? 2 : 0) : which;
+      well = Math.max(well, 0.45);
+      if (chance > share * 0.5 * Math.max(thick, beside ? Math.min(1, 2 * come) : 0)) continue;
+    } else {
+      if (which < 0) continue;
+      if (chance > share * Math.min(0.5, [come, come, dry * 1.4 + 0.008, Math.max(stony, come * 0.35)][which])) continue;
+    }
     const luck = r(24);
     const years = r(25) < 0.055 ? 26 + Math.floor(30 * luck) : 4 + Math.floor(15 * luck * (0.55 + 0.45 * r(26)));
     const good = clamp(0.62 + 0.5 * well, 0, 1) * clamp(0.5 + SITE.soil, 0, 1);
