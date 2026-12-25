@@ -2,7 +2,7 @@
 
 `POSTS.on` is **off**. NATURAL only: in the other ways of seeing the map stays away for now.
 **Look at first:** `posts-film.mp4` (30 s, one galaxy, straight out of the engine), then `POSTS-STILL-1` to `-4`, and `POSTS-DOTTED.png`: the same way in a galaxy that is nearly all single suns. `POSTS-ON-THE-PAGE.png` is the real page on its own brown, words in its own type (taken before DOTS AND GLOW came in: the disc has more suns now).
-DOTS AND GLOW (`claude/dots-glow-edge-held`, its switch on) is merged in.
+DOTS AND GLOW (`claude/dots-glow-edge-held`, its switch on) is merged in. So is its newest state (the dead suns' sparks): after that this lane's proofs, `verify` and five older checks (`omega-glow`, `-hearth`, `-hearth-ways`, `-hole-far`, `-mark-live`) ran again, all ok; the film, the times and `-rolls` are from just before it. `main` can be joined without a conflict.
 
 ## What is not right
 1. **Rolling costs too much.** Up to 1.4 times `main`'s middle picture, up to 1.5 for one in twenty (table below): some 5 to 6 ms a picture instead of 4 to 5. At rest it is mostly cheaper than `main`. The first numbers I gave (nothing over 1.05 in
@@ -39,7 +39,7 @@ DOTS AND GLOW (`claude/dots-glow-edge-held`, its switch on) is merged in.
 ## Proofs: `node Temp/check-omega-posts.cjs`, and `--plants`: about a minute each here
 | | Result | Planted fault, seen red |
 |---|---|---|
-| 1. Off, as before | 30 pictures, cell for cell, against this branch's ground (`0bbbb824`: hearth-ways-main, main and dots-glow-edge-held) | switch on |
+| 1. Off, as before | 30 pictures, cell for cell, against this branch's ground (`e2e36f3d`: hearth-ways-main, main and dots-glow-edge-held) | switch on |
 | 2. The map only at rest, only at the post | comes after 0.80 s, gone in 0.13 s; also with the pointer on the heart; motion off too; the bed carries nobody off | shown while rolling; shown on the way; a bed without its bound |
 | 3. Names at their things | five galaxies, three windows; none overlaps, none on a road or a border not its own | names mirrored; names heaped; names on roads |
 | 4. In and out | the way out within 0.14 in 100 of the way in, the same pictures; a roll changes the light by 4.7 in 100 at most (5 allowed). This is the galaxy drawn by itself, without the suns on top | the way back another one |
@@ -77,7 +77,7 @@ Over the bar: the middle picture in 4 of 12 places, one in twenty in 7. No pictu
 than the page; trust the table.** It took 88 s here. Both were taken before the last change of two numbers in the look, which adds no work.
 
 ## The older checks, `POSTS` off
-`npm run verify` is green, the build included. On the merged code `omega-glow`, `-hearth`, `-hearth-ways`, `-hole-far`, `-mark-live` and `-rolls` were run again: OLD3. The others ran before DOTS AND GLOW came in. OMEGA's and the stars' own checks were run, not the site's whole suite. All are ok but these, and each of the first four is red on this branch's ground too:
+`npm run verify` is green, the build included. On the merged code `omega-glow`, `-hearth`, `-hearth-ways`, `-hole-far`, `-mark-live` and `-rolls` were run again, all ok (`-rolls` alone takes some 12 minutes). The others ran before DOTS AND GLOW came in. OMEGA's and the stars' own checks were run, not the site's whole suite. All are ok but these, and each of the first four is red on this branch's ground too:
 - `nebula-live`, `slide`, `starfieldplus-descent`: not this lane's.
 - `cyclical-dive`: a time limit (14.28 ms here, 14.26 ms on the ground, 12 allowed on this computer).
 - `seeing`: its planted line stands twice in `dive.ts`, on the ground as well. Its run on the ground was cut off, so that one is read, not run.

@@ -2,7 +2,7 @@
 set -e
 N=$1; W=$2; shift 2; O=Temp/shots; mkdir -p $O
 (sudo apt-get install -y -q ffmpeg > /dev/null 2>&1) &
-case $W in before:*) git checkout -q "${W#before:}" -- app/lib/backdrops/starfieldplus/nebula/march.ts; git diff --cached --stat | cat;; esac
+case $W in before:*) git checkout -q "${W#before:}" -- app/lib/backdrops/starfieldplus/nebula; git diff --cached --stat | cat;; esac
 node Temp/nebula-body/film.cjs $O on=1 pick=new stars=in every=14 cell=5 lag=laptop steady=1 name=$N "$@"
 wait
 S=$(node -p "const q=require('./$O/$N.film.json');q.w+'x'+q.h")
