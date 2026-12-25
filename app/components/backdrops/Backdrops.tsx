@@ -1,7 +1,8 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
-import { backdropState, subscribeToBackdrop, type BackdropState } from '../../lib/ui/backdrop-slot';
+import { useEffect, useSyncExternalStore } from 'react';
+import { landAsked } from '../../lib/backdrops/fly-the-land';
+import { backdropState, subscribeToBackdrop, wearBackdrop, type BackdropState } from '../../lib/ui/backdrop-slot';
 import Aquarium from '../Aquarium';
 import Contained from '../Contained';
 import { omegaDoor } from '../../lib/backdrops/cyclical/block-door';
@@ -47,6 +48,10 @@ export function StageBackdrop() {
 }
 
 export default function Backdrops() {
+  // FLY THE LAND: with its key in the address OMEGA is worn (never saved) for as long as this page is open.
+  useEffect(() => {
+    if (landAsked(window.location.search) !== null) wearBackdrop('cyclical');
+  }, []);
   return (
     <>
       <Contained name="the SAND background"><CanvasBackdrop engine={sandEngine} /></Contained>

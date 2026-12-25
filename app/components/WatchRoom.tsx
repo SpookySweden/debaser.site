@@ -164,7 +164,7 @@ import MarqueeText from './MarqueeText';
 import PlayerTv from './PlayerTv';
 import { BarDisplay, BarKeys } from './BarHalf';
 import ProfileName from './ProfileName';
-import { QualityKey, SpeakerKey, SubsKey } from './StreamBarKeys';
+import { QualityKey, ServerBarKey, SpeakerKey, SubsKey, useSubtitleStart } from './StreamBarKeys';
 import StreamCrawl from './StreamCrawl';
 import RoomFloatChrome, { useRoomFloatDrag } from './RoomFloatChrome';
 import RoomSettingsWindow from './RoomSettingsWindow';
@@ -1934,6 +1934,11 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   }, [videoElement, linkKind, entryId, archiveFiles]);
   const subtitleSource = hasSubtitleControl(videoElement) ? videoElement : videoSubtitles !== null && videoSubtitles.entryId === entryId ? videoSubtitles.control : null;
   const subtitleTitle = link?.title ?? item?.title ?? '';
+  // LUKE'S SERVER's player, once driven, says its film's subtitles itself (jellyfin-player.ts).
+  const jellyfin = videoElement instanceof JellyfinPlayable ? videoElement : null;
+  /** The series a SUBS pick carries along: one add's, or the server's own show. */
+  const subtitleSeries = entry?.series?.id ?? jellyfin?.seriesKey ?? null;
+  useSubtitleStart(officialOn || song !== null ? null : subtitleSource, entryId, subtitleSeries, jellyfin?.spokenLanguage ?? archiveList?.language ?? detectLanguage(subtitleTitle));
 
   function onTime() {
     const video = videoRef.current;
@@ -2160,7 +2165,10 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
   // as well. Not over a fullscreen stage, where the bar itself already lies over the picture's foot.
   const keysInPicture = useKeysInPicture(user?.id ?? null);
   const pictureBarRef = useRef<HTMLDivElement>(null);
-  const pictureBarOn = keysInPicture && !fullscreen && !remoteFull && !blank && song === null && !pictureOn && !(needsPress && live);
+  // A player that keeps a bar of its own at the picture's foot (another site's, or a server's whose bar is showing) gets no
+  // strip of ours on top of it (Luke, 2026-12-25: one bar); ours under the picture has the keys.
+  const ownBarOnPicture = link !== null && link.kind === 'embed' && jellyfin?.barHidden !== true;
+  const pictureBarOn = keysInPicture && !ownBarOnPicture && !fullscreen && !remoteFull && !blank && song === null && !pictureOn && !(needsPress && live);
   const pictureBarAwake = useIdleBar(pictureBox, pictureBarRef, pictureBarOn);
 
   // The keys, each drawn in whichever of the two bars is showing them.
@@ -2332,8 +2340,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
       key={entryId ?? 'none'}
       source={officialOn ? null : subtitleSource}
       play={entryId}
-      seriesId={entry?.series?.id ?? null}
-      textAudio={archiveList?.language ?? detectLanguage(subtitleTitle)}
+      seriesId={subtitleSeries}
       burnedIn={burnedInSubtitles(subtitleTitle)}
       inPlayer={link !== null && link.kind === 'embed' && !archiveRead.waiting}
     />
@@ -2349,6 +2356,7 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     <>
       <QualityKey source={qualitySource} />
       {subsKey}
+      <ServerBarKey source={jellyfin} />
       {pipKey}
       {fullKey}
     </>

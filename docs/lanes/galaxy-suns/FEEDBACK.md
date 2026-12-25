@@ -21,3 +21,18 @@ Ridden with everything on, six galaxies, in and out, slow and fast; how: see the
 3. **It is sand.** From roll 19 on in the old ones: evenly strewn, no clouds of suns, no gaps, nothing large near by. The goal's third and fifth places have black gaps as wide as a third of the picture, and walls of suns beside them.
 4. **The heart turns grey** as one comes down (old 0, rolls 20 to 24), a small white smudge under a rosy band. It is the place one steers by: gold, small, a crowd one can see single suns in at its rim.
 5. **Few great ones.** In places 4 and 5 one should have some ten suns that are clearly the great ones, each another brightness and colour, to choose from. (Now many are alike and white.)
+
+## 25 December, 15:31Z: second part
+- **Against the dear truth, your check run again here:** six galaxies, flashes and leaps within 1 to 8 in 100 of it. Green on 1 to 5; the times weren't run (no browser in that job). **Flicker is no longer a task.**
+- **The old one, down to the sun** (old 0, sun 86, rolls 28 to 34): some hundred white dots on black, fewer with every roll. There should be more to see the nearer one comes, not less: the goal's fifth place has walls of suns beside black gaps. One of its causes is the road: that sun stands high over the disc.
+- **The order I would take:** gold (2 above), clouds and gaps (3), the great ones to choose from (5), the heart (4).
+
+## 25 December, 15:54Z: third part, on 08cce3c2e with the arms' b2d087ae0
+- **My guess about the gold was wrong:** an old galaxy's `young` is 0 at that hour, not enough to count as young. Never mind why: **the gold is back,** and the old one now has red and gold suns in clouds before black (old 0, sun by `--which 1`, rolls 18 to 32). Good.
+- **Left:** its heart from roll 21 on is hardly there, a thin glow with the jet; let the crowd in it be seen, small and gold. And of ten great suns to choose from in the fourth place one sees three or four.
+- Your finding that the flashes were true motion, and the great ones farther off as its cure: understood, and right.
+
+## 25 December, 16:07Z: both pieces taken, and what is left goes to the arms' lane
+**GALAXY SUNS and SMALL GALAXIES: taken.** In motion they hold: with the eye still nothing changes, on the way no more than what truly goes by.
+**Left, all in `docs/lanes/galaxy-arms/FEEDBACK.md` now, points 2, 4, 7 and 8:** the join and `sunsReady` asked ahead; a third more small suns in places 3 to 5; in an old galaxy crowds and gaps by its own flow; its heart, and great suns to choose from. This lane needs no second start for it.
+(The small galaxies were read in your report only, not ridden here.)

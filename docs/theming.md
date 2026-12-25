@@ -13,7 +13,13 @@ and motion, with the measured value beside each.
 | The faces themselves (which fonts load) | `app/theme/fonts.ts` | `--face-pixel` (only tokens.css reads it) |
 | Colours: the nine dyes, and which dye plays which part in each theme | `app/lib/ui/themes.ts` | `bg-paper`, `text-ink`, `border-ink-plate` |
 
-## The starting look (R1201-34, 2026-12-01)
+## The starting look (2026-12-25)
+Luke: "make my accounts 'sweden' site preferances the default now". Somebody with nothing chosen sees **OBSERVATORY** (`FALLBACK_THEME`),
+**ORIGINAL** (`DEFAULT_CONSTITUTION`) and **CYCLICAL OMEGA** (`DEFAULT_BACKDROP`), with APPLY THEME TO BACKDROPS off
+(`theme-pref.ts`), the PINK cursor, and the bar PROJECTS, MEDIA, DOCS, STREAM, ANIMATE, MODULOS. The look's storage keys did not
+move, so a look somebody picked stays theirs; the bar's did (`debaser-modules-v3`). What follows is the change before it.
+
+### Before: R1201-34, 2026-12-01
 Luke: "identify these preferances and default them for all users", then "The look only" and "Everyone once". A visitor with
 nothing chosen sees **TIGERBREAD CRUMB** (`FALLBACK_THEME` in `themes.ts`, first in the picker), **LIQUID GLASS** (`DEFAULT_CONSTITUTION`;
 ORIGINAL, `PLAIN_CONSTITUTION`, where a browser can't wear glass) and **STARFIELDPLUS** (`DEFAULT_BACKDROP`). "Everyone once": the
@@ -105,7 +111,7 @@ To change one size rather than all: edit its token (`--text-label: calc(13px * v
 
 ## Constitutions: what the surfaces are made of (SPEC-constitution.md, 2026-12-01)
 A theme picks the colours; a **constitution** picks the material: outline, depth, see-through, texture, corners. Eight,
-chosen in PREFERENCES above THEME and saved to the account: ORIGINAL, LIQUID GLASS (the default since 2026-12-01), DITHERED, BEVEL,
+chosen in PREFERENCES above THEME and saved to the account: ORIGINAL, LIQUID GLASS (the default from 2026-12-01 to 2026-12-25; ORIGINAL since), DITHERED, BEVEL,
 PHOSPHOR, BLUEPRINT, RISOGRAPH, SOFT PLASTIC. Every theme and background works on every one.
 - **Where:** the list is `app/lib/ui/constitution-slot.ts` (`CONSTITUTIONS`); the materials are `app/theme/constitution.css`,
   one block each, every rule under `html[data-constitution='<id>']`. ORIGINAL has no rule at all, so it is the site as

@@ -1,6 +1,23 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 16:41Z: the verdict on pushes 11 to 14 (50b7dabe3), by the one who guards the views; `6-fall.png` in full size, the film not seen
+**Kept:** all that was right from 6 km to 300 m. **BETTER: twelve moments from 100 km to 300 m, and they are one land in one hand.** The river of the first picture is the river of the last. It stays as said: to the board whole, and into the line if the board shows no row worse and the time holds.
+Two things, neither in the way:
+1. **The first two moments, 100 and 40 km, are dim; the third is bright.** The same meadow goes from dull olive to clear green while one falls through some 60 km. With the sun ten degrees up it isn't dusk. Let the map have the same full inks until the sun is some 6 degrees up, and dim only below that, map and country by one law.
+2. **At 40 and 20 km the woods are even spots strewn over the meadow, the one place in the fall that still looks like cloth.** In the land's record small patches now count for a third and woods lie in the folds and along the streams; when that reaches the line it is cured there. Don't build anything against it here.
+
+## 25 December, 15:52Z: why 15 km and 160 m are worse on the board, and what mends each (push 9, joined by the keeper: `claude/the-line-waiting` 4e15b1edf, `docs/lanes/the-line/boards/waits-country/`)
+Looked at in full size, both boards. **Kept:** rivers, coasts, heights. **Better:** coast, 3 km, 700 m, 17 m: one wall lit and with rock, one in blue shade, found at once. Two things to know first: the board's sun stands 32 degrees high, not 11 as in your stills, and nearly all of 15 km is land that only rolls.
+**15 km: three causes.**
+1. **The folds are gone because the light's steepness JUMPS.** The map counts the land 10 times steeper than it is at 3.5 km a cell; your calm rule leaves everything under a true slope of 0.1 plain. At 15 km up (some 40 to 150 m a cell) no fold of rolling land has 0.1. Let it glide: counted steeper by 10 at 3.5 km a cell, 5 at 700 m, 2.5 at 150 m, 1.5 at 50 m, 1 from 20 m down, evenly by the logarithm; and **the calm border is 0.1 of the slope SO COUNTED.** So a fold is told as long as it is seen small, and close by a meadow stays one meadow.
+2. **The dull olive is my own advice at 13:41Z, and it was wrong at that height.** The quiet meadow (98 133 67) was read off a picture with a low sun and its air in it. Keep the table's 112 158 66 down to 150 m a cell and reach the quiet one at 25 m a cell, not at 100. And let the plain light follow the sun's height a little: at 32 degrees plain ground is lighter than at 11.
+3. **Woods lie as loose specks and no longer by the streams.** The record has them there (that was the best thing about it); reading the ground 3.5 cells broad loses whatever is narrow. A river and its hem go together: where a river is drawn and the record has wood beside it, the wood is drawn too, two cells wide at the least, before the calm rule is asked. In return no speck under 60 cells away from water at that height.
+**160 m: two hands in one picture.** Across the meadow runs the border where the line's own drawing takes over (0.6 m a cell), and the woods are smooth on one side and speckled on the other.
+4. **One meadow, one wood, one ink on both sides,** told once and read by both: whichever is nearer to `docs/lanes/calm-meadow`'s calm floor. The line's look may add its blades and grain, with a mean of one, as your FORM does.
+5. **The speckle is a stand-in for trees and has to go as soon as trees stand there:** `claude/over-the-crowns` draws them from 12 m a cell down. Take its rule (a cell pays for one wood), and let the ground under crowns be the wood's floor.
+**From now on hold each still at both suns, 11 and 32 degrees,** or the board will show you what your own pictures didn't. The keeper's advice is good: take `claude/the-line-waiting` as your base, all is joined there already.
+
 ## 15:24Z: both aims stand on the true land now, for the look AND the land
 `aim-green.png` (6 km) and `aim-mountains.png` (3 km to 300 m) are drawn anew. The hills from 6 km are right at last: **rock runs along ribs and edges, woods lie in the folds between, meadow on what is left.** That is why they are calm: one can say of each patch why it is there. If your woods or your rock look strewn, that is the thing to look at, not the ink.
 **Don't copy:** a row of small light patches at the foot of the left wall from 700 and 300 m; the dashes of brooks on the floor.
