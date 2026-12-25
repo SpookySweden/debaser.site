@@ -16,6 +16,21 @@ All switches are off: `PASTS.on`, `PASTS.wet`, the six of `CLIMATE_FIRST`, and `
 | `clouds-large.png` | north up; first round above, now below: a slow world, a middling, a fast one, the great storm |
 | `crumbs-large.png` | water in crumbs, before above, after below |
 
+## FOR LAND WITHOUT WATER: the walls are in (`past.ts`), and which sums changed
+Your `dead-fast.ts` says these sums over again; until it has them your guard sends every such world the plain, slower way. All you asked to import is exported now (`wander`, `basin`, `ring`, `dome`, `gullies`, `line`, `smalls`, `wallOf`, `W`, `B`, `FLOWS`, the numbers), and `scarp`, `slid`, `S`, `E`, `SLID`, `PUSHED`, `BENT`.
+1. `pastAt`: scarps are reckoned first (`THROWN`, 12 at most), each added at its own turn; older `basin`s are asked at `x - e + PUSHED * height * pole`, with the chain rule in the slope.
+2. `line()` is cracks only; `scarp()` is new (`piecesOf`, `HEIGHTS`, `slid`, `spurs`): three to six pieces, overlapping.
+3. `wander`: 8 octaves: 12.7, 23, then times 2.7; calm 0.2, 0.4, then times 0.68; faded from 0.4 to 0.8 of a wave a sample.
+4. New `varies()`: `VARIES` 0 to 3 height, 4 to 7 width, 8 to 11 brow; scarps and a basin's steps ask it.
+5. `basin()`: a step is 19 numbers, `E` is 9 long, the rim has a lip on both sides of q = 1; its q is shifted by `spurs` between the foot and just past the rim; steps use `ramp`, not `step`, and lie at 25 degrees (`LIES`).
+6. `ring()` has new arguments and stands in arcs.
+7. All least widths are 2.5 samples (`DRAWN`), cracks and cones too. `lineAt` follows the pieces and is for ball and map only.
+8. A scarp's bend is `BENT` 0.45 (0.7 before), a gorge's 0.36 (0.5). New field `Past.mid`.
+9. Unchanged: floods, small craters, `dome`, `gullies`.
+10. **Who is dead:** a past, not metal, and `past.dead || (PASTS.dry && noSea(w.water, w.first?.global))`. Hand `deadKind` a square's step as its last word (`cell`), take `underMountain` for a mountain's shade, `tornLight` for the borders of light.
+
+Proved: 50 walls cut every 20 km, 538 neighbours: one pair alike within a tenth, the middle pair differs by 56 in 100; slopes 13, 20 and 33 degrees (a tenth, half, nine tenths), over 37 at 5 in 100 places. Picture: `walls.png`, by your own bench, on the scarp of `s98p1` (not the world of `dead-film-2b`: which that is I couldn't tell). A height costs 5.7 thousandths of a millisecond on a scarp (4.6 before) and 8.3 on a basin's wall (5.0 before): that one is dearer.
+
 ## Found on the way: the sheet's camera lies on its side
 In all fifty pictures east is up and south is right, so the equator stands upright, a third of the way right of the middle, on every world. That is a cause of two things the strangers said: "most cloud on the right" and "all streaks lean the same way" are in good part the equator's belt, seen lying. (The weather's own fault, cloud in the evening, was there too and is mended.) No law of the weather can mend the picture. The poles lie at the left and right edge, which is also why nobody saw a cap. **My advice: show the strangers the sheet with north up from now on.** The old view is kept so that this sheet can be held against the earlier ones.
 
