@@ -27,6 +27,8 @@
 - **Pointing:** every hole on the picture says it is one (33:00 at rest and near, 45:00). **Going to one:** the camera ends where today's does, and rolling in further does the same as today.
 - **THE BLOCK** keeps today's dark (33:00 and 46:00, as the map and turned). **GASES** and **HEAT** keep the rings in the glow of their heat; **WEIGHT** draws the holes as it did.
 
+**A freeze, and my own: 3e43984f0, the state you read, can hang for good.** From the afternoon's faster stars on, a hole nearly gone (0.02 cells wide, 39:48 in the whole view of universe 456) threw a dot 259,000 cells off the picture, and the map then went through millions of its own copies. Mended in 5c594cbe0: a stroke has a longest length, and no loop over the copies goes further than the picture. The claim NO FREEZE looks at 969,000 dots (the farthest 86 cells off) and is red without the mend; three other universes (457, 470, 503) ran 15:00 to 51:00 without one. The owner's film is the same with the mend, all 300 pictures cell for cell; of today's ending film 121 of 2,100 pictures differ, by 223 cells of 129,600 at the most. So no film was made again.
+
 **Three faults were found on the way, older than this carry-on, and mended:**
 1. In the resting view, while the map is shown once (before about 23:12), **a hole standing just past the map's border by its own count was missing altogether.**
 2. A ring shrank onto its going hole at full light, and was gone at once.
@@ -35,7 +37,7 @@
 ## What it costs
 
 The ENGINE's time in plain node on this 4-core machine, not the page's. Six pairs by turns, 600 pictures counted a side, none left out but those before the first was drawn; DETAIL HIGH, a cycle of 10 minutes, universe 456. Milliseconds. In this state no helper thread is asked, so with and without them is the same.
-Commit 042c330e9, `node Temp/one-hole/cost-holes.cjs --which`.
+Commit 042c330e9, `node Temp/one-hole/cost-holes.cjs --which`. Measure from the `HOLES READY` commit, not that one: it still has the freeze.
 
 | Window | What | Today's: middle / 95th | over 35 ms | worst | New: middle / 95th | over 35 ms | worst |
 |---|---|---|---|---|---|---|---|
@@ -74,7 +76,7 @@ It does not grow. The kernel for the stars holds another fixed 10.9 MB of its ow
 3. **At 44:50 both sides of the ending's film step a little.** That film was one run, so it is not a joint: it is in today's map as well. Not mended.
 4. **The resting film's small steps** (joints of its parts) come from today's map: come to 32:00 from two starts, every ring dot is alike to the last bit (30,735 numbers), but about 8,300 cells of today's picture differ. What makes them, I did not find.
 5. At 18 cells across 29 in 100 of a ring's lit cells come or go in one picture (66 before), at 6 cells 20 (36 before).
-6. Not looked at: a real browser; other universes than 456; PARALLEL's panes.
+6. Not looked at: a real browser; the look in other universes than 456 (three were only run for the freeze); PARALLEL's panes.
 
 # The second landing: the new ending
 

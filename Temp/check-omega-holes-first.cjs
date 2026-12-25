@@ -1,5 +1,6 @@
 /**
  * THE FIRST LANDING: ONE BLACK HOLE with TODAY's ending (`ONE_HOLE.on`, `MASS.on` off; docs/lanes/one-hole/FEEDBACK.md, "PART THEM"). Universe 456, a cycle of 10 minutes, by the site's own engine:
+ *   GOES OUT: and the smaller a hole is at its end, the less light its ring has, down to none;
  *   STEPS: from 36:00 to 51:00 at 30 pictures a second no hole jumps, swells or is gone from one picture to the next, nor its ring's light, nor its bend: and as the dark reaches them; and at the live map's own meetings, before the turn (19:44, 23:13, 27:40);
  *   TOGETHER: a hole the dark reaches goes over more than a second, disc, ring and bend at once, and the heaviest goes last;
  *   NO FREEZE: round a hole of whatever size, down to a millionth of a cell, every dot of its ring is near it, by the plain ways and by the kernel, and few copies are drawn;
@@ -14,13 +15,13 @@ const { execFile } = require('node:child_process');
 const { engine, random } = require('./THE-VIEW/load.cjs');
 const PLANTS = {
   'gone as the dark comes': ['rim-look.ts', 'JOINED = { fade: 0.01 }', 'JOINED = { fade: 0.00002 }', 'TOGETHER'],
-  'the ring stays to the last': ['one-hole-map.ts', 'soft(hole.r / LEAST_RING)', '1', 'STEPS 3'],
+  'the ring stays to the last': ['one-hole-map.ts', 'soft(hole.r / LEAST_RING)', '1', 'GOES OUT'],
   'two are one at once': ['one-hole-map.ts', 'if (!(f >= union.at && f < union.at + MEETS)) continue;', 'if (!(f >= union.at + MEETS / 2 && f < union.at + MEETS)) continue;', 'STEPS 5'],
   'a turn without bounds': ['one-hole.ts', 'Math.min(WIDEST, 1 / (rho * r * room))', '1 / (rho * r * room)', 'NO FREEZE'],
   'the edge feeds them': ['one-hole-map.ts', 'if (by[i] === BY_HOLE && swallow', 'if (swallow', 'MEALS'],
   'a cell of theirs after the end': ['sim.ts', 'if (ONE_HOLE.on && main && env.still !== true) bodiesAhead(', 'if (ONE_HOLE.on) pixels[0] = 0xff0000ff;\n  if (ONE_HOLE.on && main && env.still !== true) bodiesAhead(', 'AFTER'],
 };
-const JOBS = ['STEPS 0', 'STEPS 1', 'STEPS 2', 'STEPS 3', 'STEPS 4', 'STEPS 5', 'TOGETHER', 'NO FREEZE', 'MEALS', 'NO HELPER', 'AFTER'];
+const JOBS = ['STEPS 0', 'STEPS 1', 'STEPS 2', 'STEPS 3', 'STEPS 4', 'STEPS 5', 'TOGETHER', 'GOES OUT', 'NO FREEZE', 'MEALS', 'NO HELPER', 'AFTER'];
 const plant = PLANTS[process.env.FIRST_PLANT ?? ''];
 if (process.env.FIRST_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, FIRST_CHILD: only, FIRST_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -158,6 +159,28 @@ claim('TOGETHER: disc, ring and bend, and the heaviest last', () => {
   const heaviest = it.e.lib('cyclical/rails.ts').patchRailsOf(cycle).drawn.heaviest;
   assert.ok(left.length > 0 && left.every((v) => v.holes.includes(heaviest) || v.holes.some((k) => !(goes[k] < 50.4 / 60))), 'at 50:24 only the heaviest is left');
   return `${said.join(', ')}; at 50:24 ${left.length} left, the heaviest`;
+});
+claim('GOES OUT: a ring has no light left when its hole has no size left', () => {
+  const it = sky(33, true);
+  it.go(33.002);
+  const { ask, shown } = it.M.LAST;
+  // (The brightest of its dots, for a hole of that half width in cells.)
+  const brightest = (ring, r) => {
+    it.O.DOTS.n = 0;
+    it.M.ringOf(it.state.cosmos.cycle, ask, { ...ring, hole: { ...ring.hole, r } });
+    return it.O.DOTS.light.subarray(0, it.O.DOTS.n).reduce((most, v) => Math.max(most, v), 0);
+  };
+  let [n, worst] = [0, 0];
+  for (const s of shown) for (const ring of s.rings) {
+    const full = brightest(ring, 0.6);
+    if (!(full > 0)) continue;
+    const share = brightest(ring, 0.03) / full;
+    assert.ok(share < 0.1, `a hole of 0.03 cells has a ring with ${(share * 100).toFixed(0)} in 100 of its light`);
+    worst = Math.max(worst, share);
+    n += 1;
+  }
+  assert.ok(n >= 5, `only ${n} rings`);
+  return `${n} rings; at 0.03 cells at the most ${(worst * 100).toFixed(1)} in 100 of their light`;
 });
 claim('NO FREEZE: every dot is near its hole, however small it is', () => {
   const it = sky(33, true);

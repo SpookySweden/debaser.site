@@ -37,7 +37,7 @@ const PLANTS = {
   'one at once': ['one-hole-map.ts', 'if (!(f >= union.at && f < union.at + MEETS)) continue;', 'if (!(f >= union.at + MEETS / 2 && f < union.at + MEETS)) continue;', /STEPS/],
   'an oval disc': ['one-hole.ts', 'const left = r * r - dy * dy;', 'const left = r * r - 1.4 * dy * dy;', /ROUND/],
   'all of it as quick': ['one-hole.ts', '(RING.turn * rho * Math.sqrt(rho))', '(RING.turn * RING.ring * Math.sqrt(RING.ring))', /TURNS/],
-  'a small ring on its disc': ['one-hole.ts', '1 + 2.4 / Math.max(1, r)', '1', /TURNS/],
+  'a small ring on its disc': ['one-hole.ts', 'RING.inner + 0.3 * tiny(r)', '0.6', /TURNS/],
   'a full ring for all': ['one-hole-map.ts', '/ (taken + STARS.few)', '/ Math.max(1, taken)', /FED/],
   'one side only': ['one-hole.ts', 'if (bright < 0.05) continue;', 'continue;', /BEHIND/],
   'light made out of nothing': ['one-hole.ts', 'if (part < 1 && luck(x, y, 71) >= part) return NOTHING;', '', /CIRCLE/],
@@ -321,8 +321,12 @@ claim('RUB OUT: a hole is its disc and nothing else', () => {
     alone(`${what} at ${m}`, () => {
       const px = new Uint32Array(W * H);
       const ask = { ...map.LAST.ask, one: () => true };
-      map.bendRound(px, ask, map.LAST.shown);
-      map.drawBodies(px, it.state.cosmos.cycle, ask, map.LAST.shown);
+      // (Three pictures: the tiny rings are worked out by turns, a third of them on each.)
+      for (let turn = 0; turn < 3; turn += 1) {
+        px.fill(0);
+        map.bendRound(px, ask, map.LAST.shown);
+        map.drawBodies(px, it.state.cosmos.cycle, ask, map.LAST.shown);
+      }
       return { px };
     });
   }
