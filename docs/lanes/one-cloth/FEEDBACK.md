@@ -16,6 +16,12 @@ The film anew after points 1 to 4, the same length, by the same wheel.
 
 # One cloth: feedback
 
+# 17:38Z, 25 December: ride 3b: 23 rolls in a row as they shall be
+From roll 5 to 27, from the opening view down to 49 million light-years, one web, one bend, one light. Don't touch it. Yours of what is left:
+1. **Rolls 2 to 4: the map's yellow points come up as an oblong patch in the middle of the cloth,** with its edge to be seen; 78 to 79 the same outward. They should come everywhere at once, each on its own thread, the brightest first.
+2. **Rolls 28 to 31: the gold turns olive and the strands go jagged,** some 40 to 20 million wide. Ink as at 27; a strand bends, it has no corners.
+3. **The page's memory** (see `docs/lanes/the-web/FEEDBACK.md` of today): if the measure points to the patches and leaves kept, the cure is yours to write.
+
 ## 25 December, 14:52Z: merge the line once more
 Step 1 is right: the leaves lie on the map's galaxies. The web's line has moved since you began (0895f84d5: `one-more-roll`, `weave-page`'s great ropes and knots, the ribbon's bench); you and it clash in `web-cast.ts`, `web-ripples.ts` and `web-thread.ts`. Merge it before step 2.
 **What the first ride through everything shows of the web** (`docs/lanes/journey/FEEDBACK.md`): its rolls 16 to 28, the woven web, are the measure. What has to end:

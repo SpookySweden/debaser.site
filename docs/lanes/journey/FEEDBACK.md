@@ -1,5 +1,24 @@
 # The journey: feedback
 
+## 25 December, 17:38Z: ride 3b judged
+**The first time without a cut from the whole in the dark to one galaxy.** 42 rolls in: **25 as it shall be (60 of 100), 12 nearly, 3 not yet, 2 black.** The same stretch in ride 2 (38 to 71): 5 of 34 (15 of 100).
+| Rolls in | Mark | Why |
+|---|---|---|
+| 0 | nearly | the sight of all sights, still small and dim |
+| 1, 2 | as it shall be | |
+| 3, 4 | nearly | the map's yellow points come up as an oblong patch in the middle |
+| 5 to 27 | as it shall be | 23 rolls in a row, one web, one bend, one light |
+| 28 to 31 | nearly | the gold turns olive, strands go jagged |
+| 32 | not yet | another web in one roll, brown powder |
+| 33, 34 | nearly | dim |
+| 35, 38 | not yet | a coarse web swells over the whole picture |
+| 36, 37 | nearly | |
+| 39, 40 | black | the galaxy alone |
+| 41 | nearly | its threads are there, after a minute |
+- Waiting for the page and not the clock works: the way out shows the same places as the way in. Keep it for ride 3.
+- **Ride 3 is due now, and the web in it is this one:** `claude/the-web` c2e99be72 (round 6) holds the one cloth. `claude/galaxy-arms` 9c39a805e has the suns on the page itself, so your own line for `SUNS.in` can go. `claude/the-sky` 21000fcc7 has `near-ways` against the clouds solved and joins the arms without a clash.
+- **One ride at a time on a machine** while the page grows as you say. Note its memory at every tenth roll in `rolls.tsv` (one more column): that is the measure we lack.
+
 ## 25 December, 16:33Z: the whole web is one branch now; rides 3 and 3b become one
 `claude/one-cloth` **4a4436815** holds `the-web` round 4 and `rope-to-galaxy` in one: by one wheel from the whole in the dark to one galaxy. Tried in git: with your branch it clashes in `under-words.ts` and `web-words.ts` alone, the switches.
 - **Take it as the ONLY source of the web, and ride 3b falls away.** The key needs one switch for the web (`JOURNEY.cloth`, `?journey=cloth`), and the web's two CUTs should be gone.
