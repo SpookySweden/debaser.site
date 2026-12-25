@@ -27,8 +27,9 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
 const { join, resolve, relative } = require('node:path');
 const { github, waitForRun } = require('./fleet-wait.cjs');
-const { markOf, notes, replaced } = require('./fleet-forgotten.cjs');
+const { markOf, notes, ownGroup, replaced } = require('./fleet-forgotten.cjs');
 const { apart, order, pack } = require('./fleet-pack.cjs');
+const { whose, why } = require('./fleet-main.cjs');
 const { readPlan, spread } = require('./fleet-spread.cjs');
 const { fill } = require('./fleet-index.cjs');
 
@@ -144,7 +145,7 @@ function toLetGo() {
   const there = spawnSync('git', ['ls-remote', 'origin', `refs/heads/fleet/${group}-*`], { encoding: 'utf8' }).stdout || '';
   const sent = [];
   for (const [, at, name] of there.matchAll(/^([0-9a-f]{40})\trefs\/heads\/(fleet\/[\w-]+)$/gm)) {
-    if (name === branch) continue;
+    if (name === branch || !ownGroup(name, group)) continue;
     // (Only what was sent from here is in this repository: anybody else's is not looked at.)
     const said = spawnSync('git', ['log', '-1', '--format=%P%n%B', at], { encoding: 'utf8' });
     if (said.status !== 0) continue;
@@ -165,7 +166,8 @@ let bad = 0;
 /** Jobs that are red by their checks. */
 let redJobs = 0;
 /** The red checks at the commit this work started from: red there too, they are main's and not this work's. */
-async function askMain(names) {
+async function askMain(reds) {
+  const names = [...reds.keys()];
   const base = git(['merge-base', 'HEAD', 'origin/main']);
   const there = names.filter((name) => spawnSync('git', ['cat-file', '-e', `${base}:Temp/${name}`]).status === 0);
   if (there.length === 0) return console.log('fleet: main has none of the red checks yet: they are yours');
@@ -186,19 +188,20 @@ async function askMain(names) {
   const { run, list, lost, denied } = await waitForRun({ gh, branch: asked, minutes: 20, sleep });
   spawnSync('git', ['push', '-q', 'origin', `:refs/heads/${asked}`]);
   if (!run || lost || denied) return console.log('fleet: no answer about main: judge the red checks yourself');
-  const [main, mine, unsure] = [[], names.filter((name) => !there.includes(name)), []];
+  const said = new Map();
   for (const name of there) {
     const job = list.find((one) => one.name === name);
-    // (Only a check that ran and failed is main's red: a computer that never came to it says nothing.)
-    const said = job && job.conclusion !== 'success' ? await gh.ask(`actions/jobs/${job.id}/logs`, { text: true }) || '' : '';
-    if (job?.conclusion === 'success') mine.push(name);
-    else if (new RegExp(`FAIL ${name.replace(/\./g, '\\.')}`).test(said)) main.push(name);
-    else unsure.push(name);
+    // (A computer that never came to it says nothing.)
+    if (job?.conclusion === 'success') said.set(name, { ok: true });
+    else if (job?.conclusion === 'failure') said.set(name, { ok: false, text: (await gh.ask(`actions/jobs/${job.id}/logs`, { text: true }) || '').replace(/^\d{4}-\d\d-\d\dT[\d:.]+Z /gm, '').replace(/\u001b\[[\d;]*m/g, '') });
   }
-  if (main.length) console.log(`fleet: RED ON MAIN TOO, not yours: ${main.join(', ')}  ${run.html_url}`);
+  const { main, mine, other, unsure } = whose(new Map([...reds].filter(([name]) => there.includes(name))), said);
+  mine.push(...names.filter((name) => !there.includes(name)));
+  if (main.length) console.log(`fleet: RED ON MAIN TOO, in the same words, not yours: ${main.join(', ')}  ${run.html_url}`);
   if (mine.length) console.log(`fleet: RED ONLY HERE, yours (or by chance: run it once more alone): ${mine.join(', ')}`);
+  if (other.length) console.log(`fleet: RED ON MAIN AS WELL, BUT FOR ANOTHER REASON: judge it yourself: ${other.join(', ')}  ${run.html_url}`);
   if (unsure.length) console.log(`fleet: main did not get to: ${unsure.join(', ')}`);
-  if (main.length && !mine.length && !unsure.length && bad === redJobs) console.log('fleet: NONE OF THE RED CHECKS IS YOURS');
+  if (main.length && !mine.length && !other.length && !unsure.length && bad === redJobs) console.log('fleet: NONE OF THE RED CHECKS IS YOURS');
 }
 
 (async () => {
@@ -214,7 +217,7 @@ const out = join(ROOT, 'Temp', 'fleet', branch.slice(6));
 mkdirSync(out, { recursive: true });
 const secs = (job) => Math.round((Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000);
 const took = {};
-const reds = [];
+const reds = new Map();
 let asked = 0;
 const heard = new Set();
 /** One job that has ended: its log kept, its steps told. */
@@ -225,7 +228,7 @@ async function hear(job, last = false) {
   if (text === '' && !last) return;
   heard.add(job.id);
   const together = stepsOf.get(job.name) ?? [];
-  const parts = together.length > 1 && text !== '' ? apart(text, together.length).map((part, n) => ({ ...part, name: together[n].slice(0, 90) })) : [{ name: job.name, text, ok: job.conclusion === 'success', seconds: secs(job) }];
+  const parts = together.length > 1 && text !== '' ? apart(text, together).map((part, n) => ({ ...part, name: together[n].slice(0, 90) })) : [{ name: job.name, text, ok: job.conclusion === 'success', seconds: secs(job) }];
   if (parts.length > 1) bad += parts.filter((part) => !part.ok).length;
   else if (!parts[0].ok) bad += 1;
   asked += parts.length;
@@ -238,7 +241,7 @@ function tell({ name: called, text, ok, seconds }, job) {
   writeFileSync(file, text);
   for (const [, name, s] of (text.match(/^TIMES .*$/m)?.[0] ?? '').matchAll(/(check-[\w-]+\.cjs) (\d+)/g)) took[name] = Number(s);
   if (!ok && /^FAIL check-/m.test(text)) redJobs += 1;
-  if (!ok) reds.push(...[...text.matchAll(/^FAIL (check-[\w-]+\.cjs)/gm)].map(([, name]) => name));
+  if (!ok) for (const [, name] of text.matchAll(/^FAIL (check-[\w-]+\.cjs)/gm)) reds.set(name, why(text, name));
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${called} (${seconds} s${ok ? '' : `, ${job.conclusion}`})${ok ? '' : `  log: ${relative(ROOT, file).replace(/\\/g, '/')}`}`);
   if (!ok && job.conclusion !== 'cancelled') {
     const at = text.lastIndexOf('##[error]Process completed');
@@ -274,5 +277,5 @@ sayHome();
 if (flags.includes('--pack')) console.log('fleet: steps shared their computers: times in these logs do not count');
 console.log(`fleet: ${asked - bad} of ${asked} passed in ${Math.round((Date.now() - began) / 1000)} s  ${run.html_url}`);
 process.exitCode = bad === 0 ? 0 : 1;
-if (reds.length && !flags.includes('--no-main')) await askMain([...new Set(reds)]);
+if (reds.size && !flags.includes('--no-main')) await askMain(reds);
 })().catch((error) => giveUp(`the waiting failed: ${error.message}`));

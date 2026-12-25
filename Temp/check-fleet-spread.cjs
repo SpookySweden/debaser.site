@@ -6,7 +6,7 @@
  */
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { SIDE, UNKNOWN, readPlan, spread } = require(path.join(__dirname, '..', 'scripts', 'fleet-spread.cjs'));
+const { SIDE, UNKNOWN, readPlan, spread } = require(path.join(process.env.FLEET_SCRIPTS ?? path.join(__dirname, '..', 'scripts'), 'fleet-spread.cjs'));
 
 const names = Array.from({ length: 300 }, (_, i) => `check-n${i}.cjs`);
 const times = Object.fromEntries(names.map((name, i) => [name, 1 + ((i * 7919) % 97) * (i % 13 === 0 ? 4 : 1)]));

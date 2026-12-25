@@ -12,6 +12,9 @@ const { join } = require('node:path');
 /** Which worktree on which machine, as a word that says neither: it stands in a public commit. */
 const markOf = (root, host = hostname()) => createHash('sha256').update(`${host} ${root}`).digest('hex').slice(0, 12);
 
+/** Whether a branch is a send of this very GROUP: not of one whose name only begins with it (SHIP and SHIP-SHORT), nor the question asked of main (GROUP-main-...). */
+const ownGroup = (branch, group) => new RegExp(`^fleet/${group}-[0-9a-z]+$`).test(branch) && branch !== `fleet/${group}-main`;
+
 /** The older sends that this one takes the place of. `sent`: what stands under this name, { branch, mark, names, before }: `before`, whether what was sent is what this one is built on. */
 const replaced = (sent, { mark, names }) => sent.filter((one) => one.mark === mark && one.before && one.names.length === names.length && one.names.every((name, i) => name === names[i])).map((one) => one.branch);
 
@@ -42,4 +45,4 @@ function notes(folder = join(tmpdir(), 'debaser-fleet-waiting'), { alive = (pid)
   };
 }
 
-module.exports = { markOf, notes, replaced };
+module.exports = { markOf, notes, ownGroup, replaced };

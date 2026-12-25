@@ -8,8 +8,8 @@ const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const FILE = path.join(__dirname, '..', 'scripts', 'fleet-pack.cjs');
-const { apart, order, pack } = require(FILE);
+const FILE = path.join(process.env.FLEET_SCRIPTS ?? path.join(__dirname, '..', 'scripts'), 'fleet-pack.cjs');
+const { apart, order, pack, wordOf } = require(FILE);
 
 const steps = ['npx tsc --noEmit -p .', 'npm run lint', 'npm run build', 'node Temp/a.cjs --plants', 'node Temp/a.cjs', 'node Temp/speed.cjs --plants', 'node Temp/b.cjs --plants x,y', 'mkdir -p /tmp/a && node Temp/c.cjs --plants', 'node Temp/drive-x.cjs'];
 assert.deepEqual(pack(steps), [[0, 1, 3], [2], [4], [5], [6], [7], [8]], 'types, lint and plants together, the rest alone');
@@ -33,12 +33,13 @@ const said = spawnSync('bash', ['-c', order(three)], { cwd: repo, encoding: 'utf
 if (said.error || /symlink|EPERM/.test(said.stderr)) console.log('NOT JUDGED: no links between folders on this machine: the runner is judged on GitHub');
 else {
   assert.equal(said.status, 1, said.stderr);
-  const [one, two, last] = apart(said.stdout, 3);
+  const [one, two, last] = apart(said.stdout, three);
   assert.deepEqual([one.ok, one.text], [false, 'broken\n'], 'the red one is red');
   assert.deepEqual([two.ok, two.text], [true, 'whole\n'], 'and its neighbour never saw what it wrote');
   assert.deepEqual([last.ok, last.text], [true, 'whole\nPACK is a word\ndone\n']);
 }
-assert.deepEqual(apart('PACK BEGIN 0\nx\nPACK ok 0 4\nPACK BEGIN 1\nhung', 2).map((part) => part.ok), [true, false], 'a step that never ended is not ok');
+const word = wordOf(['a', 'b', 'c']);
+assert.deepEqual(apart(`${word} BEGIN 0\nx\n${word} ok 0 4\n${word} BEGIN 1\nPACK ok 1 4\nhung`, ['a', 'b', 'c']).map((part) => part.ok), [true, false, false], 'one that never ended is not ok, whatever it says itself, nor one that never began');
 fs.rmSync(place, { recursive: true, force: true });
 console.log('three steps on one computer: each once, each in its own tree, and what times something alone');
 if (said.error || /symlink|EPERM/.test(said.stderr)) process.exitCode = 3;

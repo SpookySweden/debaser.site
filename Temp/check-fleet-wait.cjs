@@ -11,7 +11,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { claim, done } = require('./claims.cjs').claims('the fleet waits');
-const { github, waitForRun } = require(path.join(__dirname, '..', 'scripts', 'fleet-wait.cjs'));
+const { github, waitForRun } = require(path.join(process.env.FLEET_SCRIPTS ?? path.join(__dirname, '..', 'scripts'), 'fleet-wait.cjs'));
 
 const TOKEN = 'made-up-sign-in-0000';
 const JOBS = [{ id: 1, name: 'plan', status: 'completed', conclusion: 'success' }, { id: 2, name: 'one', status: 'completed', conclusion: 'success' }];
