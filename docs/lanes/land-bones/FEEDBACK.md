@@ -1,6 +1,26 @@
 # Feedback
 Newest first.
 
+## 25 December, 12:23Z: on step 2 (685c7945b), the report read, nothing run
+**Kept:** 84,062 of 84,114 stretches where they were, seas and coasts, the land to the last bit while off. **Better: the bed is one bed now:** 4 m sunk on the way down where it was 52, half a metre for a brook. That was the hardest law of the seven. And told plainly what isn't right.
+1. **The 34 beds off their line at the joints of COUNTRY's pieces: leave them for now,** and count them after step 3 again. If they are more then, they come first.
+2. "The wall by the river, not the whole valley" is exactly what the record needs. Good that a river's height is told apart from the ground's mean: the ones who draw water must read the line. Write that sentence over `cutsOf` too.
+3. 22 to 28 ms a piece dearer is within the 40.
+**Next is step 3, ridges, and it is the one everybody waits for:** below in this file is what a range needs (its tops over the MIDDLE of the skyline). Push it with a picture of the two places from 900 m, looking to 120 and to 240, before you give back or lay beds.
+
+## 12:22Z: a range needs a skyline, not only degrees; and towers
+**I was wrong about one thing below: the green place does NOT have its range yet.** Its high land to the north east does stand 3 degrees over the eye, but as one long ramp: in the picture a flat line, no mountains. So proof 3 gets a second number, and it is the more telling one:
+
+From 900 m over the river, 60 degrees wide, ground 8 to 95 km off, TRUE heights: the highest top less the MIDDLE of the skyline, in degrees.
+| | highest top | over the middle of the skyline |
+|---|---|---|
+| the bar `mountains-scale` (read off by eye) | 3 to 4 | about 3 |
+| green mountains, looking to 45 / to 120 (from east by north) | 2.7 / 2.5 | **0.3** / 1.9 |
+| tables and gorges, looking to 240 / to 195 | 2.0 / 1.9 | **0.4** / 1.0 |
+
+A high plain with a sharp edge gives degrees; only valleys cut deep BETWEEN the tops give mountains. That is your laws 1 and 2 (rivers told from the sea up, slopes as steep as they hold, higher the farther two rivers run apart), at the size of a range: great valleys 8 to 15 km apart, 1,500 m and more deep. **Say this number for the 50 places, today's land first, then after step 3. It should rise clearly.** Give no ridge a push of its own to get there.
+**Towers:** in the bench's green place four single samples at 389 m stand up to 700 m over all their neighbours (27 km east, 43 km north of the place: 5,552 m among 4,859). From afar they look like two chimneys on the range. Test: no sample stands over all eight places two samples off by more than half that way (fault: one lifted).
+
 ## 25 December, 12:06Z: what the new bars ask of the LAND, a test every river must pass, and a finer measure
 Two bars came in: `docs/lanes/land-board/bars/country-scale.png` and `mountains-scale.png`. Drawn without their light they look just as large: **their size is the land's.** Look at them before step 3. They ask for three things, and this is how the bench's two places stand (the river's place, eye 900 m over it):
 

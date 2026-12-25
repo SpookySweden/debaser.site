@@ -16,6 +16,8 @@ export const SPEND = { calm: 1.7, late: 3.2, fresh: 7 };
 /** Skins laid on the card in a picture where helpers make them, at the most (1 ms of the card each); and the same before anything has been shown. */
 const SKINS = 3, SKINS_FRESH = 8;
 const CORNERS_A_PICTURE = 32;
+/** The coarsest level whose meadows can be calm: 6 m a sample (calm-words.ts leaves those over 20 m as they are). */
+const CALM_FROM = 7;
 /** Asked of the helpers at once: squares (what waits too long is made for nothing), and rows of corners. */
 const SQUARES_ASKED = 10, ROWS_ASKED = 220;
 /** Who walks: the ring up to so many times the distance at which a piece is wanted. */
@@ -155,9 +157,9 @@ export class Choice {
   private gone(s: Skin): void { s.gone = true; if (s.up !== null) s.up.kids -= 1; this.R.skins.delete(s.name); }
   /** A skin has been made (`round.bake`), or the same again under another sun. */
   made(name: string, layer: number, S: Square): void {
-    const { R } = this, { sun } = R.look, had = R.skins.get(name); if (had !== undefined) { had.sun = [sun[0], sun[1], sun[2]]; had.seen = R.frame; return; }
+    const { R } = this, { sun } = R.look, had = R.skins.get(name); if (had !== undefined) { had.sun = [sun[0], sun[1], sun[2]]; had.seen = R.frame; had.calm = R.calm; return; }
     const up = S.l === 0 ? null : (R.skins.get(nameOf(S.l - 1, S.f, S.i >> 2, S.j >> 2)) ?? null), side = 2 / 4 ** S.l; if (up !== null) up.kids += 1;
-    R.skins.set(name, { map: S.paper !== undefined, layer, seen: R.frame, sun: [sun[0], sun[1], sun[2]], name, mid: facePoint(S.f, -1 + (S.i + 0.5) * side, -1 + (S.j + 0.5) * side, [0, 0, 0]), high: S.h[(SIDE >> 1) * SIDE + (SIDE >> 1)], wide: side * RADIUS, up, kids: 0, gone: false });
+    R.skins.set(name, { map: S.paper !== undefined, calm: R.calm, layer, seen: R.frame, sun: [sun[0], sun[1], sun[2]], name, mid: facePoint(S.f, -1 + (S.i + 0.5) * side, -1 + (S.j + 0.5) * side, [0, 0, 0]), high: S.h[(SIDE >> 1) * SIDE + (SIDE >> 1)], wide: side * RADIUS, up, kids: 0, gone: false });
   }
 
   /** A node's corners onto the card. `r`: finished ones; null: worked out here. */
@@ -179,6 +181,7 @@ export class Choice {
     };
     for (let k = 0; k < M.length; k += 1) one(M[k].node, M[k].far < 1e9, true);
     for (let k = 0; k < this.under.length; k += 1) one(this.under[k].node, this.under[k].far < 1e9, false);
+    if (R.told.waiting === 0) skins = this.calmed(gl, H, skins, full);
     if (skins > 0 && R.told.waiting === 0 && !full()) this.sunGone(gl, H);
     // The ring ahead: whoever turns, only when nothing else waits.
     if (this.turn === 0 || M.length === 0) for (let k = 0; k < this.soon.length; k += 1) one(this.soon[k], true, false);
@@ -193,8 +196,19 @@ export class Choice {
       if (this.skinOf(n) === null && skins > 0) { if (n.l > 0 && this.skinOver(n) === null) continue; const layer = this.layerFor(eye, n, far < 1e9); if (layer < 0) continue; R.bake(gl, S, n.square, layer, false); skins -= 1; }
       if (n.slot < 0 && corners > 0) { const A = up === null ? null : get(up.l, up.f, up.si, up.sj); if ((up !== null && A === null) || !this.lay(gl, n, far < 1e9, null, S, A)) continue; corners -= 1; }
     }
+    if (R.told.waiting === 0) skins = this.calmed(gl, null, skins, () => false);
     if (skins > 0 && R.told.waiting === 0) this.sunGone(gl, null);
     if (ask.length > 0) R.source.ask(ask);
+  }
+  /** The eye has gone up or down: skins as calm as it wants them, those in sight and what they lie on. How many more skins this picture may make. */
+  private calmed(gl: WebGL2RenderingContext, H: Round['helpers'], skins: number, full: () => boolean): number {
+    const { R } = this, near = R.calm === 0 || R.calm === 1 ? 1e-6 : 0.12;
+    for (let k = 0; k < R.drawn.length; k += 1) for (let up = 0; up < 2; up += 1) {
+      const n = R.drawn[k].node; if (n.l - up < CALM_FROM) break; const s = up === 0 ? this.skinOf(n) : this.skinOver(n); if (s === null || Math.abs(s.calm - R.calm) < near) continue;
+      this.busy = true; if (skins <= 0 || full()) return skins; const S = H === null ? R.squareOf(n.l - up, n.f, n.si >> (2 * up), n.sj >> (2 * up)) : H.finished(s.name); if (S === null) { H?.wish(s.name); continue; }
+      R.bake(gl, S, s.name, s.layer, R.hand === null); H?.laid(s.name); skins -= 1;
+    }
+    return skins;
   }
   /** The sun has gone on: the oldest shadows first, with what is left. */
   private sunGone(gl: WebGL2RenderingContext, H: Round['helpers']): void {

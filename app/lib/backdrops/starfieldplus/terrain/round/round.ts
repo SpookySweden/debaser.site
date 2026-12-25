@@ -29,6 +29,8 @@ const SLOTS = 4096, LAYERS = 400, NEAR = 0.04, FAR = 2e8;
 const PLAIN = [8, 44] as const;
 /** The ground's grain is whole up to the first height over the ground (metres) and gone from the second on, where other drawings take over; it goes by the height's logarithm. */
 const GRAIN = [120, 160] as const;
+/** How calm a meadow is drawn (calm-words.ts): not at all for one who stands in it, wholly from 12 m up. */
+export const calmFrom = (up: number): number => { const t = Math.min(1, Math.max(0, Math.log(Math.max(1, up) / 4) / Math.log(3))); return t * t * (3 - 2 * t); };
 export const grainFrom = (up: number): number => { const t = Math.min(1, Math.max(0, Math.log(Math.max(1, up) / GRAIN[0]) / Math.log(GRAIN[1] / GRAIN[0]))); return 1 - t * t * (3 - 2 * t); };
 /** Where a square of level 1 has its place among the 96. */
 const broadAt = (f: number, i: number, j: number): number => f * 16 + j * 4 + i;
@@ -65,6 +67,8 @@ export class Round {
     row: (n, row, base) => { if (this.card === null) return; this.base[n.slot] = base; this.sendCorners(this.card.gl, n.slot, row); },
   };
   private cell = 0.002;
+  /** How calm the meadow is to be, by the eye's height. */
+  calm = 0;
   readonly skins = new Map<string, Skin>();
   free: number[] = [];
   slots: (Node | null)[] = [];
@@ -169,7 +173,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
       const a = N.along * N.per, b = N.over * N.per; gl.uniform4f(at.uPlaceIn, (S.i * CORE * a) % net, (S.j * CORE * b) % net, a, b);
       const I = new Float32Array(54); I.set(look.matters.subarray(0, 39)); for (let k = 13; k < 18; k += 1) I.set(look.ink.subarray(24, 27), k * 3); gl.uniform3fv(at.INKS, I); gl.activeTexture(gl.TEXTURE0);
     }
-    gl.uniform3fv(at.uInk, look.ink); gl.uniform3fv(at.uGrown, look.grown);
+    gl.uniform1f(at.uCalm, this.calm); gl.uniform3fv(at.uInk, look.ink); gl.uniform3fv(at.uGrown, look.grown);
     // Four sizes of patch, fixed to the ground (24, 6, 1.5 and 0.4 m): each there only where it is some samples wide.
     const every = new Float32Array(4), from = new Float32Array(4), lattice = new Float32Array(8);
     for (let o = 0; o < 4; o += 1) { const wide = 4 * 4 ** (S.l - 7 - o); every[o] = 1 / Math.max(1e-6, wide); from[o] = Math.min(1, Math.max(0, (wide - 1.5) / 2)); const u = (S.i * CORE) / wide, v = (S.j * CORE) / wide; lattice[o * 2] = u % 65536; lattice[o * 2 + 1] = v % 65536; }
@@ -189,7 +193,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
   /** One picture's work before it is drawn: `dt` seconds since the last. What is drawn, what is made ready and what is given up for it: `choose.ts`. Its canvas or frame is bound again after. */
   prepare(gl: WebGL2RenderingContext, eye: Eye, dt: number, into: WebGLFramebuffer | null = null, most = this.knobs.skins): void {
     this.start(gl); if (gl.isContextLost()) return;
-    this.cell = eye.cell; if (this.hand !== null) { this.hand.go(dt); this.hand.sink(this.roots); if (this.hand.fresh) this.choice.wake(); } // (What is dug changes how low and how high a piece is, and so what is chosen.)
+    this.calm = calmFrom(eye.up ?? 0); this.cell = eye.cell; if (this.hand !== null) { this.hand.go(dt); this.hand.sink(this.roots); if (this.hand.fresh) this.choice.wake(); } // (What is dug changes how low and how high a piece is, and so what is chosen.)
     this.choice.prepare(gl, eye, dt, most); this.hand?.keep(this.drawer, this.raw, eye.at, this.look.sun);
     gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, eye.w, eye.h);
   }
@@ -259,7 +263,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     if (paper) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.sheets); gl.uniform1i(at.uSheet, 1); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.ways); gl.uniform1i(at.uWays, 2); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.broad); gl.uniform1i(at.uBroad, 5); gl.uniform3fv(at.uPale, paleOf(look.paper)); gl.uniform3fv(at.uTurn, toLine(look.paper, look.ink)); gl.uniform3fv(at.uInks, look.paper); gl.uniform1f(at.uCell, eye.cell); gl.uniform3fv(at.uThrough, through(look.air)); }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.corners); gl.uniform1i(at.uCorners, 0); if (!paper) (['uA', 'uB'] as const).forEach((u, k) => { gl.activeTexture(gl.TEXTURE1 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[k]); gl.uniform1i(at[u], k + 1); }); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.rivers); gl.uniform1i(at.uW, 3); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[2]); gl.uniform1i(at.uK, 7); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.cuts); gl.uniform1i(at.uCut, 6); gl.uniform3fv(at.uKinds, [0, 4, 8, 1, 13].flatMap((k) => [look.ink[k * 3], look.ink[k * 3 + 1], look.ink[k * 3 + 2]])); /* (THE LAND'S RECORD) */ gl.uniform3f(at.uWater, look.ink[39], look.ink[40], look.ink[41]); gl.uniform3f(at.uShallow, look.ink[42], look.ink[43], look.ink[44]); gl.uniform3f(at.uSea, look.ink[45], look.ink[46], look.ink[47]);
     if (paper) { /* (no near thing's shadow falls on a map) */ } else if (way === null) this.shadeFor(gl, at); else this.near?.square(gl, at, way);
-    gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, c.chances); gl.uniform1i(at.uChances, 14); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, c.places); gl.uniform1i(at.uPlaces, 15); gl.uniform1f(at.uGrain, grainFrom(eye.up ?? 0));
+    gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, c.chances); gl.uniform1i(at.uChances, 14); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, c.places); gl.uniform1i(at.uPlaces, 15); gl.uniform1f(at.uGrain, grainFrom(eye.up ?? 0)); gl.uniform1f(at.uCalm, calmFrom(eye.up ?? 0));
     if (hand === null) gl.uniform1i(at.uStrokes, 0); else { hand.tell(gl, at, eye.at); const M = look.matters; gl.uniform3f(at.uSoil, M[12], M[13], M[14]); if (hand.many > 0 && !paper) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.h); } } if (!paper) gl.uniform1i(at.uH, 5);
     const face = this.near?.face(eye) ?? null; if (face === null) gl.uniform4f(at.uFace, 0, 0, 0, 0); else gl.uniform4f(at.uFace, ...face);
     const { right: R, down: D, ahead: H } = eye; gl.uniformMatrix3fv(at.uLook, false, [R[0], D[0], H[0], R[1], D[1], H[1], R[2], D[2], H[2]]); gl.uniform4f(at.uLens, 2 / (eye.w * eye.cell), 2 / (eye.h * eye.cell), A, -1 - A * Math.log2(NEAR));
