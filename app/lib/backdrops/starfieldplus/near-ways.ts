@@ -462,7 +462,7 @@ const DEEP = 2.6;
 /** From so far out (in its own reach) its lanes are read at every fourth cell; nearer, and inside it, all is smooth: every eighth. */
 export const FINE = 1.1;
 /** So many steps of light are the brightest dust in view; and so many times at the most the eye opens to it. */
-const PLAIN = 2.8;
+const PLAIN = 3.3;
 const DARK = 60;
 /** For a check: what the last picture's dust was worked from. */
 export const DUST_TOLD = { open: 1, asked: 0, away: 0, far: 0, first: 0, high: 0, gear: 0, much: 0, sum: 0, fine: false };
@@ -525,6 +525,8 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
     return sum * step * b;
   };
   let told = 0, most = 0;
+  // (There is a faintest light an eye sees: under that the sky is black. From inside, where there is a little dust whichever way one looks, or it was a brown haze over everything in place of a band.)
+  const least = 0.3 + 0.75 * (1 - smooth(0.8, 1.3, away / far));
   /** What an eye makes of the light along the line through a corner of the tiles. */
   const seenAt = (tx: number, ty: number): number => {
       const upward = (h / 2 - ty * tile) / camera.focal;
@@ -568,7 +570,7 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
         else light = along(dx, dy, dz, near, b, begin, Math.min(end, two)) + along(dx, dy, dz, near, b, Math.max(begin, one), end);
       }
       // (An eye tells shares of light, not amounts: ten times as much is a step more.)
-      return light <= 0 ? 0 : Math.log(1 + light * eye);
+      return light <= 0 ? 0 : Math.max(0, Math.log(1 + light * eye) - least);
   };
   // (From outside every second corner first; one between is their middle where they are about alike, and worked out by itself only where the light changes: at the lanes' edges.)
   if (between.length < across * down) between = new Float32Array(across * down);
@@ -589,7 +591,7 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
       blue[n] += lit * ib;
   }
   // (In the dark between the lanes the eye opens to what little there is; not farther than an eye can.)
-  if (most > 0) dust.open *= Math.exp(Math.max(-0.05, Math.min(0.05, Math.log(Math.max(1, Math.min(DARK, dust.open * (Math.exp(PLAIN) - 1) / Math.max(1e-6, Math.exp(most) - 1))) / dust.open))));
+  if (most > 0) dust.open *= Math.exp(Math.max(-0.05, Math.min(0.05, Math.log(Math.max(1, Math.min(DARK, dust.open * (Math.exp(PLAIN) - 1) / Math.max(1e-6, Math.exp(most + least) - 1))) / dust.open))));
   Object.assign(DUST_TOLD, { open: dust.open, away, far, first, high, gear, much, sum: told, fine: sheet === fine });
 }
 
