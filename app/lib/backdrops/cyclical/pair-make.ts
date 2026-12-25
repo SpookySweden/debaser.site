@@ -411,7 +411,7 @@ function* leftOf(pair: Pair): Generator<number, Left, void> {
 }
 
 /** What a galaxy that is left takes to keep. */
-export const leftBytes = ({ stamp, suns }: Left): number => stamp.dens.byteLength * 2 + (suns ?? []).reduce((sum, r) => sum + r.n * 8, 0);
+export const leftBytes = ({ stamp, suns }: Left): number => stamp.dens.byteLength * 2 + (suns === undefined ? 0 : (suns[0].n + suns[1].n) * 8);
 
 /**
  * Side `d`'s suns as the fold leaves them. A giant that ate something is that giant still, its tones by how far out they lie as every giant's on the map; of two discs

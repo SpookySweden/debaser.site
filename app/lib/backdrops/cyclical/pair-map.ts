@@ -517,7 +517,7 @@ function ownOf(stamp: Stamp): Own {
   return stamp.thick === undefined ? suns : { ...suns, gain, shown: Math.ceil(DEAL * litWith(stamp.thick, stamp.half, gain) * cells * cells) };
 }
 /** Each one's suns at rest in what is left: the light it brought, all in the host's inks. */
-function homeOf(state: CyclicalState, c: Crowd, host: Own, cells: number): [Own, Own] {
+function homeOf(c: Crowd, host: Own, cells: number): [Own, Own] {
   const kind = KIND_IDS[c.trait[1] & 3];
   return [host, { want: lightAt(kind, c.colour[0], c.zoom[1]) * cells * cells, shines: host.shines, older: host.older }];
 }
@@ -602,7 +602,7 @@ function drawOne(state: CyclicalState, pixels: Uint32Array, w: number, h: number
     const part = shapedOf(c.zoom[0] * lensOf(state));
     if (part < 1) smudgeAt(pixels, w, h, c.x[0], c.y[0], c.r[0], c.colour[0], part, c.trait[0]);
     shapeAt(pixels, w, h, c.x[0], c.y[0], c.r[0], c.colour[0], c.trait[0], c.zoom[0], longOf(c.zoom[0]), part, false);
-    drawHome(pixels, w, h, meet.left as Left, { x: c.x[0], y: c.y[0] }, cells, lies, inks[0], homeOf(state, c, host as Own, cells[1]), part);
+    drawHome(pixels, w, h, meet.left as Left, { x: c.x[0], y: c.y[0] }, cells, lies, inks[0], homeOf(c, host as Own, cells[1]), part);
     coreAt(pixels, w, h, c.x[0], c.y[0], c.colour[0], c.trait[0], c.zoom[0], cells[0], part);
     return;
   }
@@ -636,7 +636,7 @@ function drawGrains(state: CyclicalState, pixels: Uint32Array, w: number, h: num
   for (const g of hearts) if (part[g] < 1) smudgeAt(pixels, w, h, c.x[g], c.y[g], c.r[g], c.colour[g], part[g], c.trait[g]);
   for (const g of hearts) shapeAt(pixels, w, h, c.x[g], c.y[g], c.r[g], c.colour[g], c.trait[g], c.zoom[g], longOf(c.zoom[g]), part[g], false);
   const both: [number, number] = [cells[0], cells[1]];
-  drawPair(pixels, w, h, pair, { f: meet.now.f, at: [at[0], at[1]], cells: both, stamps: [stamps[0], stamps[1]], inks: [inks[0], inks[1]], young: [young[0], young[1]], fresh: topInk(state), floor, strong: true, ...(same ? { own: [own[0], own[1]] as const, home: homeOf(state, c, own[0], cells[1]), part } : {}), near: near ?? Math.min(1, Math.max(0, (lensOf(state) - 1) / 0.5)) * ease((both[0] - 10) / 14) });
+  drawPair(pixels, w, h, pair, { f: meet.now.f, at: [at[0], at[1]], cells: both, stamps: [stamps[0], stamps[1]], inks: [inks[0], inks[1]], young: [young[0], young[1]], fresh: topInk(state), floor, strong: true, ...(same ? { own: [own[0], own[1]] as const, home: homeOf(c, own[0], cells[1]), part } : {}), near: near ?? Math.min(1, Math.max(0, (lensOf(state) - 1) / 0.5)) * ease((both[0] - 10) / 14) });
   if (near === undefined) aheadOf(pair, meet.now.f, both, readsFor(both[0]));
   for (const g of hearts) coreAt(pixels, w, h, c.x[g], c.y[g], c.colour[g], c.trait[g], c.zoom[g], cells[g], part[g]);
 }
