@@ -232,7 +232,8 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
     const name: PostName = { id: 'heart', text: 'THE HEART', kind: 'heart', x: heart.x, y: heart.y, room: heart.r + 1 };
     names.push(name);
     const { w: a, h: b } = sizeOf(name, letters);
-    bare = [heart.x - a / 2 - letters * 0.6, heart.y + name.room - 1, heart.x + a / 2 + letters * 0.6, heart.y + name.room + b + letters * 0.5];
+    // (A little more than it asks, for a page whose letters are a hair larger.)
+    bare = [heart.x - a * 0.53 - letters * 0.6, heart.y, heart.x + a * 0.53 + letters * 0.6, heart.y + name.room + b * 1.06 + letters * 0.6];
   }
   const forHeart = (x: number, y: number): boolean => x >= bare[0] && x <= bare[2] && y >= bare[1] && y <= bare[3];
   // The part nobody has charted: hatched, a dotted border, less of its light. (Asked at every fourth cell; evenly between.)

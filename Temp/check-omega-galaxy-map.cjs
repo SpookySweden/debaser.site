@@ -2,7 +2,7 @@
  * THE GALAXY'S MAP (docs/lanes/galaxy-map/BRIEF.md): rest at a galaxy, and its names and roads come.
  *   1 off, every picture is the one the code before it drew: into a galaxy, down among its arms, out, a dwarf (against the commit it was begun on; `--base <commit>`; a shallow copy without it says so)
  *   2 never while anything moves: it comes 0.8 s after the hand rests, and the picture stands still while it is there; a roll, a drag or a key puts it out in 0.15 s; the pointer alone leaves it; not on the way in; none in another way of seeing; motion off it is there or not
- *   3 every name stands at its own thing (a sun's where the engine draws that sun, and nearer it than any other), none on another, none on a road, a border, a ring or the heart: five galaxies, three windows; and each great sun ringed has its name
+ *   3 every name stands at its own thing (a sun's where the engine draws that sun, and nearer it than any other), none on another, none on a road, a border, a ring or the heart: five galaxies and an old one, three windows, every stop of the wheel; and each great sun ringed has its name
  *   4 in and out by the same rolls, with no map between: with it on, cell for cell the pictures without it
  *   5 a map for each kind: a round one has no arms and no roads, a dwarf no heart, an old one only suns that shine, one in a meeting has its own; a dead one, and one not lit yet, none
  *   6 a click on a name is a click on that sun
@@ -71,7 +71,8 @@ const test = {
   3() {
     const said = [], all = [['spiral', 3], ['spiral', 0], ['spiral', 6], ['giant', 0], ['dwarf', 1], ...(argv.includes('--part') && opt('--part') === '1' ? [['spiral', 5, { f: 0.5, stages: ['fading'] }]] : [])], sizes = [[384, 216], [480, 258], [600, 323]], part = Number(opt('--part', 0)); let least = 9;
     for (const [kind, nth, more = {}] of all) {
-      const [w, h] = sizes[part], me = open({ kind, nth, w, h, plants, ...more }), M = me.L(MAP); wait(me, M); const { says } = M.mapNow(me.g), at = `${kind} ${nth}, ${w}x${h}`; assert.ok(says !== null, `${at}: no map`); const c = me.cam(), placed = placedOf(me, says), suns = says.names.filter((n) => n.star !== undefined);
+      const [w, h] = sizes[part], me = open({ kind, nth, w, h, plants, ...more }), M = me.L(MAP); let stops = 0, words = 0, ringed = 0;
+      for (let stop = 0; stop < 3; stop += 1) { if (stop > 0) me.roll(-1, 40); wait(me, M, 160); const { says } = M.mapNow(me.g), at = `${kind} ${nth}, ${w}x${h}, ${me.far().toFixed(2)} off`; if (says === null) { assert.ok(stop > 1, `${at}: no map`); break; } stops += 1; const c = me.cam(), placed = placedOf(me, says), suns = says.names.filter((n) => n.star !== undefined);
       for (const n of suns) { const s = me.g.systems[n.star], [x, y] = cellOf(c, s, w, h), off = Math.hypot(x - n.x, y - n.y); assert.equal(n.text, s.name); assert.ok(off < 1, `${at}: ${n.text} stands ${off.toFixed(0)} cells from its sun`); assert.ok(me.L('starfieldplus/sun-now.ts').sunHere(me.g, n.star)?.light !== 0, `${at}: ${n.text} does not shine`); assert.ok(placed.some((p) => p.name === n), `${at}: ${n.text} is ringed and not named`); }
       if (kind !== 'dwarf') { const [x, y] = cellOf(c, { x: 0, y: 0, z: 0 }, w, h), heart = placed.find((p) => p.name.kind === 'heart'); assert.ok(heart && Math.hypot(heart.name.x - x, heart.name.y - y) < 1, `${at}: the heart is not named, or elsewhere`); }
       const far = (p, x, y) => Math.hypot(Math.max(p.x - x, 0, x - p.x - p.w), Math.max(p.y - y, 0, y - p.y - p.h)), high = me.L(NAMES).lettersOf(w, 5) * 1.1;
@@ -83,7 +84,8 @@ const test = {
         if (n.kind !== 'ruler') assert.ok([n, ...(n.places ?? [])].some((q) => far(p, q.x, q.y) <= n.room + high * 1.6), `${at}: ${n.text} is written far from its thing`);
         assert.ok(p.x > 0 && p.y > 0 && p.x + p.w < w && p.y + p.h < h - 18, `${at}: ${n.text} hangs over the edge`);
       }
-      said.push(`${kind} ${nth} ${suns.length} suns, ${placed.length} words`);
+      words += placed.length; ringed += suns.length; }
+      said.push(`${kind} ${nth} at ${stops} stops ${ringed} suns, ${words} words`);
     }
     return `${sizes[part].join('x')}: ${said.join('; ')}; the nearest two ${least.toFixed(1)} of a line apart`;
   },
