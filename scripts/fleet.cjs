@@ -30,7 +30,7 @@ const { github, waitForRun } = require('./fleet-wait.cjs');
 const { markOf, notes, ownGroup, replaced } = require('./fleet-forgotten.cjs');
 const { apart, order, pack } = require('./fleet-pack.cjs');
 const { whose, why } = require('./fleet-main.cjs');
-const { readPlan, spread } = require('./fleet-spread.cjs');
+const { readPlan, spreadWithin } = require('./fleet-spread.cjs');
 const { fill } = require('./fleet-index.cjs');
 
 const args = process.argv.slice(2);
@@ -86,7 +86,9 @@ function shards(want, count) {
   try { times = JSON.parse(readFileSync(join(__dirname, 'fleet-times.json'), 'utf8')); } catch { /* none yet: all weigh the same */ }
   // (Three times what it should take: a computer that hangs is let go, and doesn't hold the rest for the whole of --minutes.)
   const most = (seconds) => Math.min(minutes, Math.max(12, Math.ceil((3 * seconds) / 60) + 5));
-  const bins = spread(names, count, { times, ...readPlan(said) });
+  // (Two thirds of the limit: the rest is for getting ready, and for a slow computer.)
+  const bins = spreadWithin(names, count, { times, ...readPlan(said) }, minutes * 40);
+  if (bins.length > count) console.log(`fleet: ${bins.length} computers for the checks, not ${count}: on fewer they would not be done within ${minutes} minutes`);
   if (bins.length) console.log(`fleet: ${names.length} checks over ${bins.length} computers, the last done after about ${Math.max(...bins.map((bin) => bin.seconds))} s of checks`);
   const run = (list) => `npm run -s checks -- --jobs 3 --names ${list.join(',')}`;
   const jobs = bins.map((bin, i) => ({ name: `checks ${i + 1} of ${bins.length}`, minutes: most(bin.seconds), command: run(bin.names) }));

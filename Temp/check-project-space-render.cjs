@@ -45,6 +45,7 @@ const PictureKeys = require('./project-space-render/components/project-space/Pic
 const PeopleShelf = require('./project-space-render/components/project-space/PeopleShelf.js').default;
 const { shelfWords } = require('./project-space-render/components/project-space/PeopleShelf.js');
 const ChatShelf = require('./project-space-render/components/project-space/chat/ChatShelf.js').default;
+const DocShelf = require('./project-space-render/components/project-space/DocShelf.js').default;
 const { NAME_COLOURS } = require('./project-space-render/lib/profile/name-colours.js');
 
 const draw = (type, props) => renderToStaticMarkup(React.createElement(type, props));
@@ -80,6 +81,10 @@ const columns = draw(BoardShelf, { repository, projectId: 'p', canEdit: false, o
 for (const column of ['TO DO', 'DOING', 'DONE']) assert.match(columns, new RegExp(column), `the board has a ${column} column`);
 
 assert.match(draw(ChatShelf, { project: { id: 'p', shelves: ['chat'] }, role: null, viewer: null, repository }), /SIGN IN TO SEE THE CHAT\./, 'a visitor sees no chat');
+
+assert.match(draw(DocShelf, { projectId: 'p', shelf: 'lore', viewer: { id: 'u', name: 'U' }, canEdit: true }), /NEW PAGE/);
+assert.match(draw(DocShelf, { projectId: 'p', shelf: 'docs', viewer: { id: 'u', name: 'U' }, canEdit: true }), /NEW DOCUMENT/);
+assert.doesNotMatch(draw(DocShelf, { projectId: 'p', shelf: 'lore', viewer: null, canEdit: false }), /NEW PAGE/);
 
 const project = { slug: 'glass-comic', name: 'Glass Comic', shelves: ['notes', 'links'] };
 const nav = draw(ProjectShelfNav, { project, current: 'notes' });
