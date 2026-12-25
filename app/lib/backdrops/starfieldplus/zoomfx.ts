@@ -35,7 +35,9 @@ export const MOST_ZOOM = Math.log(1.2);
  * roll takes the view half its height in a moment: at a blow it is a jerk, and nobody could foretell it (`gas/rings.ts` works out what is near for where the camera will be).
  */
 const SETS_OFF = 0.006;
-export const softly = (step: number, last: number): number => (step > 0 ? Math.min(step, Math.max(0, last) + SETS_OFF) : Math.max(step, Math.min(0, last) - SETS_OFF));
+/** ...and the most it moves in a step there: a flurry of rolls (ten a second) is a glide between the heads, a single roll hardly comes to it. */
+const GLIDES = 0.029;
+export const softly = (step: number, last: number): number => (step > 0 ? Math.min(step, Math.max(0, last) + SETS_OFF, GLIDES) : Math.max(step, Math.min(0, last) - SETS_OFF, -GLIDES));
 /** Where the zoom drawn will be in `steps` more, near those clouds, the wheel left as it is (`last`: its last step, the logarithm). */
 export function zoomIn(zoom: number, shown: number, last: number, steps: number): number {
   let off = Math.log(shown / zoom), pace = last;

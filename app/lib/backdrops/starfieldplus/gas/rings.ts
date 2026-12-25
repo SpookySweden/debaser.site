@@ -65,7 +65,7 @@ function planned(s: NearSight, v: InView, now: number, steps: number, fine: numb
   const r0 = Math.max(0, topRow(focal, highest) - Math.round(room)), r1 = endRow(focal, lowest - room / focal), cols = c1 - c0 + 1;
   return { ring: { of: s.skin, focal, round, height, x, y, c0, cols, cut: cols >> 1, r0, r1: Math.max(r1, r0 + 1), a: NO_CELLS, b: NO_CELLS }, at: now + steps, fine, light: s, asked: now, depth: 0, rooms: [], ids: [0, 0], left: 2, ms: 0 };
 }
-const sightOf = (job: Job): NearSight => ({ ...job.light, focal: job.ring.focal, height: job.ring.height, x: job.ring.x, y: job.ring.y });
+const sightOf = (job: Job): NearSight => ({ ...job.light, focal: job.ring.focal, sees: job.light.focal, height: job.ring.height, x: job.ring.x, y: job.ring.y });
 /** Whether what is in view then is wanted anew: another place, other light, or finer. */
 function wanted(job: Job, before: Job | null, s: NearSight, goes = 0.6): boolean {
   if (before === null || before.ring.of !== s.skin || before.light.focal !== s.focal) return true;

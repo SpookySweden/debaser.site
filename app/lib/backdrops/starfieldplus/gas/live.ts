@@ -88,7 +88,7 @@ const came = new WeakMap<Skin, number>();
 const COMES = 0.9;
 let under = new Uint32Array(0);
 
-export type GasHere = { n: number; mine: boolean; focal: number; frame: ArrayLike<number>; facing: { rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; fx: number; fy: number; fz: number }; black: number; pale: number; sun: number; clock: number; still: boolean; second?: { x: number; y: number; z: number; lit2: number; ink: number }; size: number };
+export type GasHere = { n: number; mine: boolean; focal: number; frame: ArrayLike<number>; facing: { rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; fx: number; fy: number; fz: number }; black: number; ground: number; pale: number; sun: number; clock: number; still: boolean; second?: { x: number; y: number; z: number; lit2: number; ink: number }; size: number };
 /** Body `n` of the picture, if it is a gas world whose air is grown; `old` draws it as it always was, under one that is just coming. Says whether it did. */
 export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: StarState, here: GasHere, old: () => void): boolean {
   if (!GAS_WAY.on || !state.features.omega) return false;
@@ -175,7 +175,7 @@ function viewOf(w: number, h: number, state: StarState, here: GasHere): GasView 
   }
   const two = here.second;
   return {
-    cx, cy, r, height, focal, ...(goes === undefined ? {} : { goes }), ...(later === undefined ? {} : { later, now: Math.round(state.clock * 60) }), lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame: here.frame, black: here.black, clock: here.clock, still: here.still,
+    cx, cy, r, height, focal, ...(goes === undefined ? {} : { goes }), ...(later === undefined ? {} : { later, now: Math.round(state.clock * 60) }), lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame: here.frame, black: here.black, ground: here.ground, clock: here.clock, still: here.still,
     sun: [1 - tint + (tint * sr) / most, 1 - tint + (tint * sg) / most, 1 - tint + (tint * sb) / most],
     ...(two === undefined ? {} : { two: { x: two.x, y: two.y, z: two.z, lit: two.lit2, sun: rgb(two.ink).map((c) => 0.5 + (0.5 * c) / 255) as [number, number, number] } }),
     ...(planet.ring ? { ring: [1.45, 2.3] as const, ringOf: s.which[n], sunWide: Math.min(0.05, Math.max(0.01, state.systems[s.system[n]].radius / planet.a)) } : {}), ...(moons.length > 0 ? { moons } : {}), ...(dye === undefined ? {} : { dye }),
