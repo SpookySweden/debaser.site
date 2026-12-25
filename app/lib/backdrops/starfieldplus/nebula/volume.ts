@@ -44,6 +44,9 @@ export type Volume = {
   /** How straight from a sun the front came there (255: straight; less: round a corner). */
   readonly straight: Uint8Array;
   readonly lamps: readonly Lamp[];
+  /** GUESTS: lamps that shine on it for a while and are none of its own: they ate none of its gas (a dead sun's bare heart, `cyclical/dead-lamps.ts`). As it was last lit; and how many times it has been lit. */
+  guests?: readonly Lamp[];
+  lightings?: number;
   /** The starlight that arrives at `age`, and the same times how hot its suns are in kelvin (two numbers a sample, `m` samples a side: light changes slowly from place to place), and the age it was worked out for (-1: none yet). */
   readonly m: number;
   readonly lit: Float32Array;
@@ -490,9 +493,13 @@ function* tearing(v: Volume, age: number): Generator<void, void, void> {
   strides(bare, cubes);
 }
 
-/** Carries each sun's light through what is left at `age`. `on(k)`: whether lamp k burns. */
-export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean = () => true): Generator<void, void, void> {
-  const { n, m, cells, lit, lamps, dust, hard, ways, strong, falls } = v;
+/** Carries each sun's light through what is left at `age`. `on(k)`: whether lamp k burns; `guests`: those that shine on it for a while beside its own. */
+export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean = () => true, guests: readonly Lamp[] = []): Generator<void, void, void> {
+  const { n, m, cells, lit, dust, hard, ways, strong, falls } = v;
+  const own_ = v.lamps.length;
+  const lamps = guests.length === 0 ? v.lamps : [...v.lamps, ...guests];
+  v.guests = guests;
+  v.lightings = (v.lightings ?? 0) + 1;
   // (The dust left, made once: read along every line.)
   if (left.length !== n ** 3) left = new Float32Array(n ** 3);
   for (let at = 0; at < left.length; at += 1) {
@@ -507,11 +514,13 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
   yield* tearing(v, age);
   yield;
   for (let l = 0; l < lamps.length; l += 1) {
-    if (!on(l)) continue;
+    if (l < own_ && !on(l)) continue;
     const kelvin = kelvinOf(lamps[l].heat);
     const { power } = lamps[l];
     const own = strong.indexOf(l) * m ** 3;
     const give = HARD.gives * power * strips(kelvin + 700);
+    // (A guest's hard light comes up out of nothing: while it has less to give than keeps gas stripped, it counts from what an unlit place has, -1. From 0 at once, the line where stripped gas ends beside it would jump.)
+    const [low, lowPale] = l < own_ ? [0, 0] : [1 - Math.min(1, give / HARD.last), 1 - Math.min(1, (give * harder(kelvin)) / HARD.last)];
     yield* shineFrom(lamps[l], v, left, give, give * harder(kelvin), (at, sum, red, pale, r2, x, y, z) => {
       const arrives = (power / (r2 + 0.06)) * Math.exp(-sum * dust);
       const by = 1 / Math.sqrt(r2 + 1e-6);
@@ -519,8 +528,8 @@ export function* lightVolume(v: Volume, age: number, on: (k: number) => boolean 
       ways[at * 3 + 1] += arrives * y * by;
       ways[at * 3 + 2] += arrives * z * by;
       // (Kept past nothing and past enough, and only cut off where it is read: so where the light gives out is a clean line between the samples.)
-      hard[at * 3] = Math.max(hard[at * 3], Math.min(2, red / HARD.last));
-      hard[at * 3 + 1] = Math.max(hard[at * 3 + 1], Math.min(2, pale / HARD.last));
+      hard[at * 3] = Math.max(hard[at * 3], Math.min(2, red / HARD.last) - low);
+      hard[at * 3 + 1] = Math.max(hard[at * 3 + 1], Math.min(2, pale / HARD.last) - lowPale);
       if (red > 0) {
         const much = red / (r2 + 0.01);
         hard[at * 3 + 2] += much;

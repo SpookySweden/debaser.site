@@ -125,7 +125,8 @@ function grainAt(x: number, y: number, z: number, all: number, close = 0): numbe
 export const AIR = 6;
 const airs = new WeakMap<Volume, { word: string; air: Float32Array }>();
 function airOf(v: Volume, on: readonly boolean[]): Float32Array {
-  const word = `${v.age}/${on.join()}`;
+  // (And which lighting of it this is: its guests change its light at the same age.)
+  const word = `${v.age}/${on.join()}/${v.lightings ?? 0}`;
   const known = airs.get(v);
   if (known !== undefined && known.word === word) return known.air;
   const { m, lit, torn, hard } = v;
