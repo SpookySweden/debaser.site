@@ -9,13 +9,15 @@
  *  7. THE SAME WORLD FOR EVERYBODY: the grown air has a fixed sum, and no built-in sine is in the files that grow it.
  *  8. CLOUD, NOT ROCK: from over a belt's edge the light changes more across the wind than along it (streets), and no field of small hard spots stands there.
  *  9. NO BRIGHT SPECKS where two clouds meet: light comes through a thin rim only where there is air behind it.
+ * 10. NO UPRIGHT LINES on the film's own ride (`gas-way/ride.cjs`): runs of more than 8 cells of one step in light that the same view drawn fresh hasn't.
+ * 11. NO GHOSTS on it: no cloud over the horizon where none stands in the same view drawn fresh, and no rows and scatters of single light dots under it. (A film's file by itself: `gas-way/faults.cjs`.)
  * Run: npm run checks -- --only check-omega-gas-way     Plants: node Temp/check-omega-gas-way.cjs --plants
  */
 'use strict';
 setTimeout(() => process.exit(3), 6 * 60_000).unref();
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { execFileSync, spawn } = require('node:child_process');
 const PLANT = process.env.GAS_PLANT ?? '', ROOT = path.join(__dirname, '..'), BASE = '3faef4abda6ecd6b7ee68d63eda46dd123bff69d';
-const PLANTS = { 1: 'off', 2: 'drawer', 3: 'stair', 4: 'belts', 5: 'back', 6: 'leap', 7: 'sine', 8: 'crust', 9: 'specks' };
+const PLANTS = { 1: 'off', 2: 'drawer', 3: 'stair', 4: 'belts', 5: 'back', 6: 'leap', 7: 'sine', 8: 'crust', 9: 'specks', 10: 'upright', 11: 'ghost' };
 if (process.argv.includes('--plants')) {
   // (Side by side, four at a time.)
   const list = Object.entries(PLANTS); let bad = 0, at = 0;
@@ -33,8 +35,18 @@ if (!process.argv.includes('--only')) {
 const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null, wants = (n) => only === null || only === String(n);
 let fail = 0, passed = 0;
 const must = (n, ok, what) => { if (ok) passed += 1; else { fail += 1; console.log(`FAIL ${n}: ${what}`); } };
+require('./gas-way/quick.cjs');
 const P = require('./gas-way/page.cjs'), { kit, world, ST, engine, WAY, LIVE, HELP, K } = P;
 const [W, H] = [300, 162], [k, p] = [7, 3];
+/** The files as they were at a commit, in the temp folder; unpacked beside and moved into place, for two plants may ask for them at once. */
+const unpacked = (commit) => {
+  const dir = path.join(os.tmpdir(), `gas-way-at-${commit}`), aside = `${dir}.${process.pid}`;
+  if (fs.existsSync(dir)) return dir;
+  fs.mkdirSync(aside, { recursive: true });
+  execFileSync('bash', ['-c', `git -C "${ROOT}" archive ${commit} app/lib Temp/gas-way Temp/gasgiants/world.cjs Temp/omega-sim.cjs Temp/omega-crowd/portrait-kit.cjs | tar x -C "${aside}"`]); fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(aside, 'node_modules'));
+  try { fs.renameSync(aside, dir); } catch { fs.rmSync(aside, { recursive: true }); }
+  return dir;
+};
 const differ = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) n += 1; return n; };
 const lum = (c) => (c & 255) * 0.3 + ((c >>> 8) & 255) * 0.55 + ((c >>> 16) & 255) * 0.15;
 /** The picture's light in 4 x 4 blocks: the pattern evened out. */
@@ -70,7 +82,7 @@ if (wants(1)) {
 
 WAY.GAS_WAY.on = true;
 const w = P.open(W, H), state = world.follow(w, k, p), px = new Uint32Array(W * H);
-if (!['1', '4', '7', '8', '9'].includes(only)) P.ready(state, k, p);
+if (!['1', '4', '7', '8', '9', '10', '11'].includes(only)) P.ready(state, k, p);
 const pics = (n) => { for (let i = 0; i < n; i += 1) { world.run(w, state, 1); P.draw(w, state, px); } };
 
 if (wants(2)) {
@@ -89,8 +101,7 @@ if (wants(8) || wants(9)) {
   // (Planted: the files as they were before this was mended, `4f166b20b`.)
   let kitOf = K;
   if (PLANT === 'crust' || PLANT === 'specks') {
-    const dir = path.join(os.tmpdir(), 'gas-way-crust');
-    if (!fs.existsSync(path.join(dir, 'node_modules'))) { fs.mkdirSync(dir, { recursive: true }); execFileSync('bash', ['-c', `git -C "${ROOT}" archive 4f166b20b app/lib Temp/gas-way Temp/omega-crowd/portrait-kit.cjs | tar x -C "${dir}"`]); fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(dir, 'node_modules')); }
+    const dir = unpacked('4f166b20b');
     kitOf = require(path.join(dir, 'Temp/gas-way/kit.cjs'));
   }
   const view = (seed, turn, kind, lat, lon, height, ring) => kitOf.still(600, 323, { seed, turn, kind, lat, at: kitOf.atLon(lat, lon), ...(ring ? { view: { ring: [1.45, 2.3] } } : {}) }, height).px;
@@ -183,6 +194,25 @@ if (wants(7)) {
   const dir = path.join(ROOT, 'app/lib/backdrops/starfieldplus/gas');
   for (const f of ['grow.ts', 'curls.ts', 'skin.ts']) { const code = fs.readFileSync(path.join(dir, f), 'utf8') + (PLANT === 'sine' && f === 'grow.ts' ? '\nMath.sin(1)' : ''), found = [...code.matchAll(/Math\.(sin|cos|tan|exp|pow|atan2?|asin|acos|tanh|log)\b/g)].map((m) => m[0]); must(7, found.length === 0, `${f} asks the browser's own ${found}`); }
 }
-if (fail > 0) { console.log(`${fail} failed, ${passed} passed`); process.exit(1); }
-console.log(`ok: ${passed} claims`);
-process.exit(0);
+const end = () => { if (fail > 0) { console.log(`${fail} failed, ${passed} passed`); process.exit(1); } console.log(`ok: ${passed} claims`); process.exit(0); };
+if (!wants(10) && !wants(11)) end();
+/**
+ * THE FILM ITSELF, from 4 to 20 s, every fifth picture against the same view drawn fresh. Said for each second by the middle one of its pictures: at each roll the camera leaps, and then for a
+ * picture nearly everything is elsewhere. The limits come from fresh pictures alone, each held against the fresh one a picture later, which is what an honest picture may be behind by: a second's
+ * middle there is 11 to 94 uprights (137 once), 0 to 185 cells in the sky, 3 to 39 dots. The pictures from 11 to 14 s, which are as they should be, have 35 to 121, none and 50 to 198 (441 as they
+ * end). The film at fault has up to 455, 31,000 and 7,900. (Planted: the files of the film that was found at fault, `83b4e1ab1`.)
+ */
+const film = async () => {
+  const root = PLANT === 'upright' || PLANT === 'ghost' ? unpacked('83b4e1ab1') : ROOT;
+  const { besideFresh } = require('./gas-way/fresh.cjs'), F = require('./gas-way/faults.cjs'), seconds = {};
+  await besideFresh(root, { to: 600, look: (f) => f >= 120 && f % 5 === 0, bare: wants(11), see: ({ f, moved, fresh, bare, over }) => {
+    const [w, h] = [600, 323], one = {};
+    if (wants(10)) one.upright = F.uprightsOver(F.uprights(moved, w, h), F.uprights(fresh, w, h)).length;
+    if (wants(11)) { one.ghost = F.ghosts(moved, fresh, bare, over, w, h).all; one.dots = F.specks(moved, fresh, over, w, h).dots; }
+    (seconds[Math.floor(f / 30)] ??= []).push(one);
+  } });
+  const say = (n, what, most, words) => { const each = Object.entries(seconds).map(([s, l]) => [s, F.middle(l.map((o) => o[what]))]), red = each.filter(([, v]) => v > most); must(n, each.length === 16 && red.length === 0, `${words}, the middle picture of each second, over ${most}: ${red.map(([s, v]) => `${s} s ${v}`).join(', ')}`); if (process.env.SAY) console.log(what, each.map(([s, v]) => `${s}: ${v}`).join('  ')); };
+  if (wants(10)) say(10, 'upright', 150, 'upright runs of more than 8 cells that the fresh view has not');
+  if (wants(11)) { say(11, 'ghost', 400, 'cells of cloud in the sky where the fresh view has none within 6 cells'); say(11, 'dots', 1000, 'single light dots under the horizon that the fresh view has not'); }
+};
+film().then(end, (e) => { console.log(e); process.exit(2); });
