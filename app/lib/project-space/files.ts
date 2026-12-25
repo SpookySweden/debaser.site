@@ -1,6 +1,6 @@
 /**
- * A project's pictures: what may go up, where it is filed, and the small copy made in the browser. The database's
- * storage rules hold the same shape (change A: `<project>/<concepts|gallery|cover>/<random>.<ext>`).
+ * A project's files: what may go up and where it is filed; for a picture, the small copy made in the browser. The
+ * database's storage rules hold the same shape (change A: `<project>/<concepts|gallery|music|cover>/<random>.<ext>`).
  */
 
 export const PROJECT_FILES_BUCKET = 'project-files';
@@ -48,4 +48,47 @@ export async function smallCopy(file: Blob): Promise<Blob> {
   const small = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82));
   if (small === null || PICTURE_ENDINGS[small.type] === undefined) throw new Error('THIS BROWSER COULD NOT SHRINK THE PICTURE.');
   return small;
+}
+
+/** The types a song may be, and the ending each is filed under (the storage folder's own list). */
+export const SOUND_ENDINGS: Record<string, string> = {
+  'audio/mpeg': 'mp3',
+  'audio/mp3': 'mp3',
+  'audio/mp4': 'm4a',
+  'audio/x-m4a': 'm4a',
+  'audio/ogg': 'ogg',
+  'audio/wav': 'wav',
+  'audio/x-wav': 'wav',
+  'audio/flac': 'flac',
+  'audio/x-flac': 'flac',
+};
+export const SOUND_ACCEPT = Object.keys(SOUND_ENDINGS).join(',');
+export const SOUND_MAX_BYTES = 20 * 1024 * 1024;
+
+export function soundRefusal(file: { type: string; size: number }): string | null {
+  if (SOUND_ENDINGS[file.type] === undefined) return 'MP3, M4A, OGG, WAV OR FLAC ONLY.';
+  if (file.size > SOUND_MAX_BYTES) return 'A SONG IS 20 MB AT MOST.';
+  return null;
+}
+
+export function soundPath(projectId: string, type: string): string {
+  return `${projectId}/music/${globalThis.crypto.randomUUID()}.${SOUND_ENDINGS[type]}`;
+}
+
+/** How long a song runs, in seconds, or null where this browser can't say. Browser only. */
+export function soundLength(file: Blob): Promise<number | null> {
+  return new Promise((resolve) => {
+    const audio = new Audio();
+    const address = URL.createObjectURL(file);
+    const done = (seconds: number | null) => {
+      window.clearTimeout(timer);
+      URL.revokeObjectURL(address);
+      resolve(seconds);
+    };
+    const timer = window.setTimeout(() => done(null), 8000);
+    audio.onloadedmetadata = () => done(Number.isFinite(audio.duration) && audio.duration <= 86400 ? audio.duration : null);
+    audio.onerror = () => done(null);
+    audio.preload = 'metadata';
+    audio.src = address;
+  });
 }
