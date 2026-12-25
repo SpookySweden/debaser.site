@@ -11,7 +11,7 @@ import { POSTS } from './starfieldplus/posts';
  *
  * A NEW STRETCH IS ONE LINE in `SWITCHES`. Two stretches are more than a switch:
  * THE WEB has three ways of being seen, and they aren't one yet. `&web=` says which one the key opens: `in` (from the shape inward; also with
- * nothing said), `out` (the map, and on out past it), `under` (the map, and its web under it as one rolls in). (`webWay`: `web-words.ts`, `under-words.ts` ask it.)
+ * nothing said), `out` (the map, and on out past it), `under` (the map, its web under it as one rolls in, and on from the rope to one galaxy). (`webWay`: `web-words.ts`, `under-words.ts`, `toward-words.ts` ask it.)
  * THE LAND is one prepared world, and its files put the page over it as soon as they are there: with this key not before one is on the way to a
  * world, or it would throw one out of the web (`journey-land.ts`). `&land=soft` as ever: a card the processor imitates.
  */

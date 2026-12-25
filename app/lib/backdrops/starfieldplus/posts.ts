@@ -10,8 +10,6 @@ import type { Vec } from './universe';
 
 /** The one switch. Off: every picture is as it was, dot for dot. (Nor does it do anything without HEARTH, whose galaxy it is.) */
 export const POSTS = { on: false as boolean };
-/** The map's own switch: the names, the roads and the ruler over a galaxy at rest. Neither needs the other: the way down is POSTS', the map this one's. */
-export const GALAXY_MAP = { on: false as boolean };
 
 /** POST 1, a galaxy from outside: how far off its middle one stands there, in its radii: some 150,000 light-years of a galaxy 100,000 wide are in the picture, all of its disc. And how far to either side of it is still the post's (two rolls). */
 export const POST = { at: 1.62, round: 2.3, rolls: 2.5, step: 1.25 };

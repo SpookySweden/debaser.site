@@ -74,9 +74,9 @@ function key(root) {
     if (!open.atMake?.[n]) wrong.push(`${n} is off when the world is made, with the key`);
   }
   // THE WEB: one of its three ways with the key, and as ever without. THE LAND: sent for at once by its own key, and with this one not till one is on the way to a world.
-  const L = loader(root), W = L.of('cyclical/web-words.ts'), U = L.of('cyclical/under-words.ts');
-  for (const [s, want] of [['', '---'], ['?journey=1', 'i--'], ['?journey=1&web=in', 'i--'], ['?journey=1&web=out', '-o-'], ['?journey=1&web=under', '--u'], ['?journey=out', '-o-'], ['?journey=under', '--u'], ['?web=under', '---'], ['?journey=toward', '---']]) {
-    const got = (W.journeyAsked(s) ? 'i' : '-') + (W.outAsked(s) ? 'o' : '-') + (U.underAsked(s) ? 'u' : '-');
+  const L = loader(root), W = L.of('cyclical/web-words.ts'), U = L.of('cyclical/under-words.ts'), T = L.of('cyclical/toward-words.ts');
+  for (const [s, want] of [['', '----'], ['?journey=1', 'i---'], ['?journey=1&web=in', 'i---'], ['?journey=1&web=out', '-o--'], ['?journey=1&web=under', '--ut'], ['?journey=out', '-o--'], ['?journey=under', '--u-'], ['?web=under', '----'], ['?journey=toward', '---t']]) {
+    const got = (W.journeyAsked(s) ? 'i' : '-') + (W.outAsked(s) ? 'o' : '-') + (U.underAsked(s) ? 'u' : '-') + (T.towardAsked(s) ? 't' : '-');
     if (got !== want) wrong.push(`"${s}" opens ${got} of the web, not ${want}`);
   }
   for (const [n, extra, want] of [['neither key', {}, false], ['its own key', { land: 'soft' }, true], ['the journey', { land: 'soft', journey: 'all' }, false]]) if (told(root, extra).land !== want) wrong.push(`with ${n} the land is ${want ? 'not ' : ''}sent for at the start`);
@@ -105,6 +105,7 @@ const FAULTS = {
   'the thread never opens them': () => broken('backdrop.worker.ts', '      if (message.journey !== undefined) openAll();\n', ''),
   'the land sent for too early': () => broken('backdrop.worker.ts', 'if (message.journey === undefined) sendNow();', 'sendNow();'),
   'two ways of the web at once': () => broken('cyclical/under-words.ts', "webWay(search) === 'under'", 'webWay(search) !== null'),
+  'the way to one galaxy forgotten': () => broken('cyclical/toward-words.ts', "webWay(search) === 'under' || ", ''),
   'a switch left on': () => broken('starfieldplus/gas/way.ts', 'on: false', 'on: true'),
 };
 if (arg('--one', null) !== null) {
