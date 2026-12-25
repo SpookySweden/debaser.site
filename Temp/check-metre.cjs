@@ -7,7 +7,7 @@
  *   RIVER    a river's middle stays within one FIELD sample of its line, none is missing, and its water only falls
  *   EARTH    what the faces shed all lies somewhere
  *   ROUND    in a corner of the cube a stone is as round as in a face's middle, rolls as far as it says and as far as it would there, and a river is as wide
- *   OFF      nothing on the site reads the folder
+ *   OFF      nothing on the site reads the folder but the land's own records (grown/record-helper.ts, record-made.ts: the land behind ?land=1, 2026-12-25)
  *   node Temp/check-metre.cjs [--only JOINTS,MEANS] [--plants]        side by side, about a minute on four cores
  */
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { spawn } = require('node:child_process'); const X = require('./metre/lib.cjs');
@@ -79,7 +79,7 @@ const CLAIMS = {
       out[where] = { stones, egg, off, far: rolled.reduce((s, v) => s + v, 0) / rolled.length, per: per.reduce((s, v) => s + v, 0) / per.length, wide }; } return out;
   },
   OFF() {
-    const APP = path.join(__dirname, '..', 'app'), bad = []; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) { if (f !== X.DIR) walk(f); } else if (/\.(ts|tsx|js|mjs)$/.test(e.name) && /(from|import\(|new URL\()\s*['"][^'"]*\/metre(\/|['"])/.test(fs.readFileSync(f, 'utf8'))) bad.push(path.relative(APP, f)); } }; walk(APP); return { bad };
+    const APP = path.join(__dirname, '..', 'app'), bad = [], MAY = /[\\/]terrain[\\/]grown[\\/]record-(helper|made)\.ts$/; const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) { if (f !== X.DIR) walk(f); } else if (!MAY.test(f) && /\.(ts|tsx|js|mjs)$/.test(e.name) && /(from|import\(|new URL\()\s*['"][^'"]*\/metre(\/|['"])/.test(fs.readFileSync(f, 'utf8'))) bad.push(path.relative(APP, f)); } }; walk(APP); return { bad };
   },
 };
 const sum = (rs, k) => rs.reduce((s, r) => s + r[k], 0), need = (ok, t) => { if (!ok) throw new Error(t); return t; };
@@ -90,7 +90,7 @@ const JUDGE = {
   RIVER: (rs) => { const most = Math.max(...rs.map((r) => r.most)); return need(sum(rs, 'knots') > 3000 && sum(rs, 'far') === 0 && sum(rs, 'climbs') === 0 && sum(rs, 'lost') === 0, `${sum(rs, 'knots')} knots, ${sum(rs, 'far')} farther than a FIELD sample from the line (the farthest ${most.toFixed(1)} m); the water climbs ${sum(rs, 'climbs')} times; of ${sum(rs, 'told')} stretches ${sum(rs, 'lost')} are missing`); },
   EARTH: ([r]) => need(r.pieces >= 9 && r.shed > 5000 && r.worst < 1e-5, `${Math.round(r.shed)} shed on ${r.pieces} steep pieces, ${Math.round(r.lies)} lie there; the worst piece off by ${(r.worst * 100).toFixed(4)} in 100`),
   ROUND: ([r]) => { const { middle: m, corner: c } = r, w = [...m.wide, ...c.wide]; return need(Math.min(m.stones, c.stones) > 60 && c.egg < 1.01 && m.egg < 1.01 && Math.max(m.off, c.off) < 0.5 && Math.abs(c.far / m.far - 1) < 0.15 && Math.abs(c.per / m.per - 1) < 0.35 && w.every((v) => Math.abs(v / 12 - 1) < 0.05), `${c.stones} stones in a corner, ${m.stones} in a middle: longer than wide by ${((c.egg - 1) * 100).toFixed(2)} and ${((m.egg - 1) * 100).toFixed(2)} in 100; rolled ${c.far.toFixed(1)} and ${m.far.toFixed(1)} m (told within ${Math.max(m.off, c.off).toFixed(2)} m); ${c.per.toFixed(1)} and ${m.per.toFixed(1)} to the hectare; a bed of 12 m is ${Math.min(...w).toFixed(1)} to ${Math.max(...w).toFixed(1)} m wide whichever way it runs`); },
-  OFF: ([r]) => need(r.bad.length === 0, `read by ${r.bad.length ? r.bad.join() : 'nothing on the site'}`),
+  OFF: ([r]) => need(r.bad.length === 0, `read by ${r.bad.length ? r.bad.join() : "nothing on the site but the land's records"}`),
 };
 const BY_WORLD = ['JOINTS', 'MEANS', 'RIVER'], arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 if (arg('one')) (async () => { const p = arg('plant'), r = {}; for (const n of arg('one').split(',')) r[n] = await CLAIMS[n](p === undefined ? [] : PLANTS[+p].at, arg('world')); fs.writeFileSync(1, `\n@@${JSON.stringify(r)}\n`); process.exit(0); })().catch((e) => { console.error(e); process.exit(1); });
