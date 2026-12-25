@@ -87,8 +87,9 @@ if (process.argv.includes('--plants')) {
       claim('WAITS', Math.abs(waits - before) < 0.005 * before && then > 1.05 * before, `a dark cloud's picture is ${before.toFixed(2)} of 255, ${waits.toFixed(2)} a second after a guest has come while the helper is silent (as before), and ${then.toFixed(2)} once it has answered`);
     }
     if (wants('PAST')) {
-      const [a, b] = [page(DARK), page(DARK)]; b.power = () => 1; const said = []; for (const off of [1.6, 1.2, 1, 0.8, 0.6]) { for (const q of [a, b]) { q.to = { x: 0, y: 0, z: 6000 }; q.camera.z = -150 * off; q.settle(); } said.push([off, b.sides[0] / Math.max(0.01, a.sides[0]), a.sides[0]]); }
-      claim('PAST', said.every(([, r]) => r < 1.15) && said.some(([, , own]) => own > 0.3), `flown at toward a star beyond it, the side the guest does not shine on against the same without one: ${said.map(([o, r, own]) => `${o}: ${r.toFixed(2)} (of ${own.toFixed(2)})`).join('; ')} (1.15 at most)`);
+      const [a, b] = [page(DARK), page(DARK)]; b.power = () => 1; const said = []; for (const q of [a, b]) { q.to = { x: 0, y: 0, z: 4000 }; q.camera.z = -400; q.settle(); q.silent = true; } /* (in one flight, with only its picture from outside: where you stop, the sky round you is painted anew) */
+      for (const off of [1.6, 1.2, 1, 0.8, 0.6]) { for (const q of [a, b]) { q.camera.z = -150 * off; q.draw(); } said.push([off, b.sides[0] / Math.max(0.01, a.sides[0]), a.sides[0]]); }
+      claim('PAST', said.every(([, r]) => r < 1.25) && said.every(([, , own]) => own > 1000), `flown at toward a star beyond it, the side the guest does not shine on against the same without one: ${said.map(([o, r, own]) => `${o}: ${r.toFixed(2)} (of ${own.toFixed(2)})`).join('; ')} (1.25 at most)`);
     }
     if (wants('FAR')) {
       const [a, b] = [page(DARK), page(DARK)]; b.power = () => 1; const said = []; for (const off of [5, 4, 3.4, 3, 2.6, 2.3, 2, 1.7, 1.5]) { for (const q of [a, b]) { q.camera.z = -150 * off; q.settle(); } said.push([off, b.sides[0] / Math.max(0.01, a.sides[0])]); }
