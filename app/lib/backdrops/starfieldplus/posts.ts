@@ -71,6 +71,16 @@ export const standsStill = (state: StarState, visit: Visit): boolean => POSTS.on
 const begun = (own: number, away: number, y: number, share: number): Low => ({ own, slip: -share * (slantTo(away, y, own > 0 ? 1 : -1) - own), at: away, share });
 /** Whether this galaxy has the way: a spiral, in OMEGA, seen from outside or among its arms. */
 export const hasWay = (state: StarState): boolean => POSTS.on && HEARTH.on && state.features.omega && !state.rushing && state.portrait !== null && (state.portrait.field as { readonly kind?: string } | undefined)?.kind === 'spiral';
+/**
+ * AT THE END OF IT THE NEAR WAYS BRING THE VIEW LEVEL, for their band to stand behind the sun. In a galaxy with this way that too goes by how far off one is and by nothing else, from a long roll (`long-roll.ts`) within where
+ * the lower path ends over three more, or the way out through the disc would not be the way in: so much of it is done `away` (radii) off.
+ */
+export const levelledAt = (away: number): number => evenly(path().out[0] / 1.6, path().out[0] / 1.6 ** 4, away);
+/** The slant at the start of that, for a view that stands `pitch` now and is to end at `level`; null: it is begun too far along it, and goes by its rolls as it did. */
+export function steepOf(state: StarState, pitch: number, level: number, away: number): number | null {
+  const done = levelledAt(away);
+  return !hasWay(state) || done > 0.5 ? null : (pitch - level * done) / (1 - done);
+}
 /** The slant a visit is drawn at: `own`, the road's, brought down to the way. `away`, `to`: how far off what is followed is, and where, in the galaxy's own numbers. */
 export function wayDown(state: StarState, visit: Visit, own: number, away: number, to: Vec): number {
   if (!hasWay(state) || visit.planet >= 0 || state.portrait === null) return own;
@@ -108,7 +118,7 @@ export function wayKept(state: StarState, visit: Visit, was: { readonly pitch: n
   visit.low = { own: was.low.own, slip: now - drawn, at: away / r, share };
 }
 /** What a visit has of what it follows, to be taken up again (`wayBack`). */
-const KEPT = ['system', 'spot', 'heart', 'yaw', 'pitch', 'twist', 'off', 'trail', 'turned', 'low'] as const;
+const KEPT = ['system', 'spot', 'heart', 'yaw', 'pitch', 'twist', 'off', 'trail', 'turned', 'low', 'held'] as const;
 export const followedNow = (visit: Visit): Partial<Visit> => Object.fromEntries(KEPT.map((k) => [k, visit[k]]));
 /** Something else has just been followed on the way: what was before is kept with it, and how far off the new one is (the galaxy's own numbers). */
 export function wayFrom(state: StarState, visit: Visit, before: Partial<Visit>, wasZoom: { shown: number; zoom: number }, away: number): void {
