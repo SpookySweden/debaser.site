@@ -1,6 +1,6 @@
 /*
  * NEBULAE on the page (starfieldplus/nebula/live.ts, kept.ts, helper.ts): nothing waits, nothing jumps, it changes while you watch, everyone sees the same.
- *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout|stripes|silent|hand|impatient|halt|strip|comb]    each plant must turn it red
+ *   node Temp/check-omega-nebula-live.cjs [--plant jump|wait|own|still|frame|stale|undimmed|twice|lost|holes|double|busy|blink|slows|darker|stuck|kept|behind|passed|gaps|dropped|edited|zips|again|wiped|blackout|stripes|silent|hand|impatient|halt|strip|comb|beside]    each plant must turn it red
  * @serial (several claims read a clock: beside other checks on a shared machine it was red once, 24 Dec 2026, at half the speed; alone green 4 of 4)
  * The helper is the site's own (`makeHelper`), run here by hand: so many messages answered when this says so, on a clock of ours.
  */
@@ -22,6 +22,7 @@ const PLANTS = {
   darker: ['app/lib/backdrops/starfieldplus/nebula/kept.ts', DARKER, DARKER.replace('ground & 0xffffff', '0')],
   stuck: [LIVE, '(midway && !now.still && Math.abs(now.pace) > 0.02)', 'midway'],
   kept: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '(resting ? 0 : makes.size)', 'makes.size'],
+  beside: [LIVE, "const body = v !== round && near?.stood.making.kind === 'dark' ? (passedBy(near) * paleBy(near)) ** OWN : 1;", "const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** OWN : 1;"],
   comb: [LIVE, 'c.off < ROUND ? (step', 'c.off < 1 ? (step'],
   stripes: [LIVE, 'const begun = held.row + 1 < held.turns;', 'const begun = false;'],
   silent: ['app/lib/backdrops/starfieldplus/nebula/helper.ts', '    misses += 1;\n    level =', '    failed = true;\n    misses += 1;\n    level ='],
@@ -270,6 +271,14 @@ function lived(p, seconds, { slow, heals = Infinity, each = () => {} }) {
   const seen = p.px; p.draw(0.2); const whole = p.px; let [worst, lit] = [0, 0];
   for (let y = 0; y < H; y += 1) { let [apart, all] = [0, 0]; for (let x = 0; x < W; x += 1) { const [a, b] = [seen[y * W + x], whole[y * W + x]]; if (a === 0 && b === 0) continue; all += 1; apart += Number((a === 0) !== (b === 0)); } if (all > 8) { lit += 1; worst = Math.max(worst, apart / all); } }
   ok(lit > 30 && worst < 0.35, `turning between two paces for a second and a half, no row is left behind: in the worst of ${lit} rows ${(worst * 100).toFixed(0)}% of the cloud's cells are lit where it is not any more, or not yet (35 allowed)`);
+}
+{ // Between a dark cloud and a bright one, in both: the bright one is as bright a step nearer to the dark as a step nearer to it (by the nearest alone all of the sky round you was paled: SUNS, 2026-12-25).
+  const light = (px) => px.reduce((n, c) => n + (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255), 0), got = [];
+  for (const z of [-8, 8]) {
+    const p = on(), [one] = p.stood; p.stood = [{ ...one, name: 'dark', making: { ...one.making, seed: 5, kind: 'dark', lamps: [] }, on: [], changes: false, x: 0, y: 0, z: -75 }, { ...one, name: 'bright', x: 0, y: 0, z: 75 }];
+    p.camera = { ...p.camera, x: 0, y: 0, z }; p.settle(); got.push([light(p.px), p.Y.NEBULAE_SEEN.within, p.Y.NEBULAE_SEEN.sky]);
+  }
+  const [[dark, a, s], [bright, b, t]] = got; ok(a === 2 && b === 2 && s && t && bright > 0 && dark / bright > 0.75 && dark / bright < 1.25, `between a dark cloud and a bright one, in both: a step nearer to the dark the bright one has ${((100 * dark) / bright).toFixed(0)}% of the light it has a step nearer to it (75 to 125 allowed)`);
 }
 { // Straight in to its skin, where it is as wide as the picture and wider: it grows with every picture, and every row of it with it (as if it stood still they were gone over by turns, and it was combed in level hairs, 2026-12-25).
   const S = 150, got = [], light = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255);

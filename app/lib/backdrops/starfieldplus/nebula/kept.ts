@@ -15,7 +15,7 @@ import { mix } from '../../engine';
 import { newSeen, see, type Eye } from '../../seeing/layers';
 import { onPage } from '../on-page';
 import { seeded } from '../universe';
-import { look, newTold } from './march';
+import { look, newTold, OWN, paleAt } from './march';
 import type { Volume } from './volume';
 
 /** Where a tile lies, in the block's own places: the way it faces (`n`), its right and its up; how far off its middle plane is (0: endlessly, a way and not a place), and which part of that plane it covers (`plane` 1 off). */
@@ -102,8 +102,11 @@ function setFor(eye: Eye): Eye & { dusty: { natural: number } } {
 /** What one line of sight comes to: its colour (as light, unmeasured), how bright (0 to 1), and how much of what is behind it is hidden. */
 export type Sight = { r: number; g: number; b: number; most: number; hides: number; /** One over how far off what is seen is, on the whole; and how much is seen. */ near: number; seen: number };
 export const newSight = (): Sight => ({ r: 0, g: 0, b: 0, most: 0, hides: 0, near: 0, seen: 0 });
-/** Looks along the unit way (dx, dy, dz) through all of `clouds`, the farthest first. */
-export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: number, aside: number, inks: Inks, long: number, out: Sight): Sight {
+/**
+ * Looks along the unit way (dx, dy, dz) through all of `clouds`, the farthest first. `round`: for the sky round you: there a dark cloud is paled here, it alone (`paleAt`), and a picture of one cloud where it is laid. (Till 2026-12-25 all of a sky
+ * round you was paled where it was laid, if the nearest cloud in it was a dark one: a bright one beside it lost two thirds of its light as you came nearer to the dark.)
+ */
+export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: number, aside: number, inks: Inks, long: number, out: Sight, round = false): Sight {
   let [red, green, blue, pass, light, held, opened] = [0, 0, 0, 1, 0, 0, 0];
   let [nears, much_] = [0, 0];
   const eye = setFor(inks.eye);
@@ -127,7 +130,8 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
       pg *= seen.passG;
       pb *= seen.passB;
     }
-    const most = hidesAt(off);
+    const pale = round && c.v.kind === 'dark' ? paleAt(off) : 1;
+    const most = hidesAt(off) * pale;
     const through = 1 - most * (1 - pg);
     red = red * (1 - most * (1 - pr)) + r;
     green = green * through + g;
@@ -136,7 +140,7 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
     // (Several on one line: each has its say by how much of the light is its own.)
     const own = Math.max(r, g, b);
     light = light * through + own;
-    held = held * through + own * lightAt(off);
+    held = held * through + own * lightAt(off) * (pale === 1 ? 1 : pale ** OWN);
     opened = opened * through + own * eyeAt(off);
   }
   // (How bright it is goes by its logarithm, `INK`; its colour is its own till it burns out.)
@@ -182,7 +186,7 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
     const unit = 1 / Math.sqrt(1 + a * a + b * b);
     // (Spread evenly over those that are looked at: every second one.)
     const aside = (WHICH[((((j + 1) >> 1) & (SPREAD - 1)) << 6) + (((i + 1) >> 1) & (SPREAD - 1))] / 256) * ALIKE.jitter;
-    const { r, g, b: blue, most, hides } = sight(clouds, (f.nx + f.rx * a + f.ux * b) * unit, (f.ny + f.ry * a + f.uy * b) * unit, (f.nz + f.rz * a + f.uz * b) * unit, aside, inks, long, sighted);
+    const { r, g, b: blue, most, hides } = sight(clouds, (f.nx + f.rx * a + f.ux * b) * unit, (f.ny + f.ry * a + f.uy * b) * unit, (f.nz + f.rz * a + f.uz * b) * unit, aside, inks, long, sighted, flat);
     if (sighted.seen > 0.01) {
       const k = Math.round(((j + 0.5) / h) * (kh - 1)) * kw + Math.round(((i + 0.5) / w) * (kw - 1)), weigh = Math.min(1, sighted.seen);
       sums[k] += flat ? weigh * sighted.near : (weigh * sighted.near) / unit;
