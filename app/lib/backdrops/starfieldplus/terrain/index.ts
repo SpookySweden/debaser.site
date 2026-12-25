@@ -25,7 +25,7 @@ export { BAYER4, groundBayer, screenBayer } from './dither';
 export { COVER, SKYCOVER, airDepth, lumOf, showsThrough } from './skycover';
 export { RAYCAST_FROM, RAYCAST_FULL, rayLast } from './globe';
 export { RAY_MOST, RAY_STEP, makeRayGrid, raycastGrid, type HeightAt, type RayGrid } from './raycast';
-export { BAKE_MS, FOG_DAWN, FOG_DEEP, FOG_FP, FOG_LIT, FOG_MOST, FOG_NOON, FOG_UP, STRIDE, cloudAt, detailOf, fogOf, globeFrame, makeTerrainState, terrainDraw, terrainWorld, townLight, type DrawStats, type GlobeView, type TerrainState, type Weather } from './globe';
+export { BAKE_MS, FOG_DAWN, FOG_DEEP, FOG_FP, FOG_LIT, FOG_MOST, FOG_NOON, FOG_UP, STRIDE, cloudAt, detailOf, fogOf, globeFrame, makeTerrainState, practise, terrainDraw, terrainWorld, townLight, type DrawStats, type GlobeView, type TerrainState, type Weather } from './globe';
 export { EASE_BOTTOM, EASE_FLOOR, EASE_FROM, terrainEase, timeEase } from './time';
 export {
   CAMERA_FROM,

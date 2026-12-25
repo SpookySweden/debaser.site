@@ -155,7 +155,7 @@ function visitor(p, detail, from, to, N0 = N) {
   for (let m = from; m < to; m += 0.2) { now = moment(N0, Math.min(m, to) / 60); go(D.AGE_EVERY); }
   now = moment(N0, to / 60);
   go(2 * D.PHASE_EVERY);
-  return { came, seen: round(state) };
+  return { came, seen: round(state), sky: state.galaxy };
 }
 {
   // Galaxies every DETAIL has: a spiral, a seat (its heart is its hole's), a small one, and one lit in a vault; alight at 20, there at 40.
@@ -222,24 +222,25 @@ if (homes.length > 0) {
 
 /* 3b. A sun dies of age while somebody is there, and a ring or a fall comes due in its system: nobody stopped it. */
 {
-  const { fatedOf } = at('cyclical/fated');
-  const { ageDraw, AGE_DWARFS } = at('starfieldplus/new-stars');
-  const { RED_AGE } = at('cyclical/phase-layer');
-  const ageAt = (fate, f) => { const { stage, age } = F.stageOf(fate, f); return stage === 'swallowed' ? 1 : age * RED_AGE; };
+  // (When each sun dies is SUNS LIVE AND DIE's book now: asked of the book of whoever stands there. The old draw by the galaxy's age named one that happened to die, on today's map alone.)
+  const { livedBy } = at('starfieldplus/sun-now');
+  const { STEPS } = at('cyclical/book');
   let found = null;
-  for (let p = 0, tried = 0; p < high.matter.n && found === null && tried < 60; p += 1) {
+  let visits = 0;
+  for (let p = 0; p < high.matter.n && found === null && visits < 24; p += 1) {
     if (P.placesOf(high).kind[p] !== 1 || P.placesOf(high).home[p] === 1 || !(high.swallow[p] > high.ignite[p] + 0.3)) continue;
-    tried += 1;
-    const seed = GAL.galaxySeed(0, N, high.matter, p);
-    GAL.rememberGalaxy(seed, GAL.specOfDot(high, high.matter, p, seed));
-    const fate = { ignite: high.ignite[p], tau: high.tau[p], swallow: high.swallow[p] };
-    const e = fatedOf(seed, N, 'spiral', GAL.enterGalaxy(seed).systems, fate).find((x) => (x.kind === 'ring' || x.kind === 'fall') && x.at > fate.ignite + 0.06 && x.at < fate.swallow - 0.02 && ageDraw(x.system) < ageAt(fate, x.at) * AGE_DWARFS * 0.95 && ageDraw(x.system) > ageAt(fate, fate.ignite + 0.01) * AGE_DWARFS);
-    if (e !== undefined) found = { p, e, fate };
+    visits += 1;
+    const from = high.ignite[p] + 0.01;
+    const { sky } = visitor(p, 'high', from * 60, from * 60);
+    const { book } = livedBy(sky);
+    // (There from its birth to its death, and a minute over; let out of the galaxy a while before that is taken.)
+    const e = FATED.FATED_OF.get(sky).all.find((x) => (x.kind === 'ring' || x.kind === 'fall') && x.at < high.swallow[p] - 0.08 && book.born[x.system] >= 0 && book.dies[x.system] / STEPS > from + 0.02 && book.dies[x.system] / STEPS < x.at - 0.02);
+    if (e !== undefined) found = { p, e, from: Math.max(from, book.dies[e.system] / STEPS - 0.02) };
   }
-  ok(found !== null, 'a ring or a fall due at a sun that dies of age before it');
-  const { p, e, fate } = found;
-  const stayed = visitor(p, 'high', (fate.ignite + 0.01) * 60, (e.at + 0.01) * 60);
-  ok(stayed.came.dead[e.system] !== String(DWARF) && stayed.seen.dead[e.system] === String(DWARF), `its sun went out while they were there (system ${e.system}, a ${e.kind} at minute ${(e.at * 60).toFixed(1)})`);
+  ok(found !== null, `a ring or a fall due at a sun that dies of age before it (${visits} galaxies looked through)`);
+  const { p, e, from } = found;
+  const stayed = visitor(p, 'high', from * 60, (e.at + 0.01) * 60);
+  ok(stayed.came.dead[e.system] === '0' && stayed.seen.dead[e.system] !== '0', `its sun went out while they were there (system ${e.system}, a ${e.kind} at minute ${(e.at * 60).toFixed(1)}: ${stayed.came.dead[e.system]} to ${stayed.seen.dead[e.system]})`);
   ok(stayed.seen.stopped === '', `and nothing is put down as stopped by them (${stayed.seen.stopped})`);
 }
 

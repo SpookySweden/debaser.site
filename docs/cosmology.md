@@ -49,7 +49,7 @@ Draw it as wider hollows AND thicker threads and knots, or it looks empty instea
 
 | Stop | Width | What it is |
 |---|---|---|
-| THE WHOLE | Unknown, at least about 860 billion light-years round if it closes on itself | A chart, not a view. A ROOM and not a skin: the centre lies buried in web on every side, and the dark is born inside. That the whole closes on itself is a reading. One heavy place. The web is drawn larger than life, and it says so. **Nothing in it is a galaxy** |
+| THE WHOLE | Unknown, at least about 860 billion light-years round if it closes on itself | A chart, not a view. A ROOM and not a skin: the centre lies buried in web on every side, and the dark is born inside. That the whole closes on itself is his working assumption for now (24 December): go straight on for ever and you come back; so there is a last island. Not settled for good, and called an assumption in any words for physicists. One heavy place. The web is drawn larger than life, and it says so. **Nothing in it is a galaxy** |
 | ALL THAT CAN BE SEEN | 93 billion light-years today | A ball round one place. The only honest edge: the edge of sight |
 | THE PIECE | About 2 billion light-years | The map the site has today, in its own style, which stays |
 
@@ -70,3 +70,7 @@ Gathering (small, ragged, blue) · settling (a disc, arms begin) · grown (clean
 ## Words
 
 Say the record, the goo, the one horizon, drawing in. Don't say: bounce, primordial black holes for the goo, evaporation.
+
+## Five lenses, the same at every size
+
+WHAT IS LEFT (potential) · WHAT IS HAPPENING (friction) · THE GOO (where it hangs) · WHAT IS SEALED (the record kept: black holes) · HOW HOT (temperature). One at a time, its name in large words. They stand beside the four ways of seeing the site has (NATURAL, GASES, HEAT, WEIGHT), which show what an instrument would catch.

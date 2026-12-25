@@ -80,6 +80,8 @@ export type GrainsView = {
   readonly inView: number;
   readonly outward: boolean;
   readonly twins: number;
+  /** How far ahead a grain is seen from (1; nearer come close to a far hole). */
+  readonly least?: number;
 };
 
 const sineOf = (cosine: number): number => Math.sqrt(Math.max(0, 1 - cosine * cosine));
@@ -123,7 +125,7 @@ export function seenGrains(grains: PortraitGrains, count: number, view: GrainsVi
       plain = toward + reach <= holeAt || (outward && Math.sqrt(Math.max(0, off2 - toward * toward)) * twins - toward * twinAside > reach);
     }
     if (plain) {
-      if (ahead + reach <= 1) continue;
+      if (ahead + reach <= (view.least ?? 1)) continue;
       const right = dx * rx + dy * ry + dz * rz;
       if (Math.abs(right) * focal - ahead * halfW > reach * longW) continue;
       const up = dx * ux + dy * uy + dz * uz;

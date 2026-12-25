@@ -101,7 +101,7 @@ export function galaxyOut(galaxy: StarState, dot: number, place: Place | null, h
     along: galaxy.along,
     dot,
     place: place === null ? null : { stage: place.stage, age: place.age, years: place.years },
-    visit: visit === null ? null : { system: visit.system, planet: visit.planet, yaw: visit.yaw, pitch: visit.pitch, zoom: visit.zoom },
+    visit: visit === null ? null : { system: visit.system, planet: visit.planet, yaw: visit.yaw, pitch: visit.pitch, zoom: visit.heart?.truly === undefined ? visit.zoom : 1 }, // (THE HOLE IS FAR: a scene opens beside the sun, as it did; the hole's own zoom says nothing there.)
     hold,
     systems,
     moving: sb.moving.slice(),

@@ -3,6 +3,7 @@
 // land they have baked. Then the clock is put on, a part of the world's day at a time, and a picture taken at each: LOOK at them.
 //   node Temp/ground-built.cjs <SWITCH> <file under app/lib/backdrops> [share of the cycle, 0.4] [--off] [--worlds 6]
 //   node Temp/ground-built.cjs NONE - [share] --falls 4          no switch: falls to so many worlds with air, a picture every tenth turn of the wheel, and the words on the page
+// --cycle 464: that universe, not the next one.  --low: from the landing on, a look every ten seconds or so, four ways round each time (SHIFT and a drag), to meet a low sun.
 // Only on GitHub: it changes the copy it stands in
 const { spawn, spawnSync } = require('node:child_process');
 const fs = require('node:fs'), path = require('node:path');
@@ -28,7 +29,7 @@ const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1);
   const { chromium } = require('playwright-core');
   const browser = await chromium.launch({ executablePath: ['/usr/bin/google-chrome', '/usr/bin/chromium'].find((c) => fs.existsSync(c)), args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--hide-scrollbars'] });
   const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
-  const length = 3_600_000, share = (Date.now() - Date.UTC(2026, 11, 5)) / length, by = (Math.floor(share) + 1 + at - share) * length;
+  const length = 3_600_000, share = (Date.now() - Date.UTC(2026, 11, 5)) / length, cycle = process.argv.includes('--cycle') ? Number(process.argv[process.argv.indexOf('--cycle') + 1]) : Math.floor(share) + 1, by = (cycle + at - share) * length;
   const shift = (ms) => { const real = Date.now.bind(Date); Date.now = () => real() + ms; };
   /** In the sky's own thread: the clock, and what its helpers say. */
   const inside = (ms) => {
@@ -96,11 +97,13 @@ const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1);
   await sleep(9000);
   await shot('sun');
   const most = process.argv.includes('--worlds') ? Number(process.argv[process.argv.indexOf('--worlds') + 1]) : 14;
+  // (--at 0: the wheel starts down the moment the flight does, 1500: about as he arrives; else he looks at the world for some seconds.)
+  const wait = process.argv.includes('--at') ? Number(process.argv[process.argv.indexOf('--at') + 1]) : 6000;
   let there = false, fallen = 0;
   for (let k = 1; k <= most && !there; k += 1) {
     if (k % 4 === 0) { await act('next'); await sleep(9000); }
     await act('follow');
-    await sleep(6000);
+    await sleep(wait);
     for (let n = 0; n < 70; n += 1) { await page.mouse.wheel(0, -100); await sleep(110); if (falls > 0 && n % 10 === 9) await shot(`world-${String(k).padStart(2, '0')}-fall-${(n + 1) / 10}`); }
     await sleep(12_000);
     const sent = await land();
@@ -117,7 +120,20 @@ const stop = (why) => { site.kill(); console.log(`RED ${why}`); process.exit(1);
     if (!there) { for (let n = 0; n < 25; n += 1) { await page.mouse.wheel(0, 100); await sleep(60); } await sleep(1500); }
   }
   // (A day down there is some half an hour of the clock: twelve looks, two thirds of the way round it.)
-  if (there && falls === 0) for (let k = 1; k <= 12; k += 1) {
+  if (there && process.argv.includes('--low')) for (let k = 1; k <= 16; k += 1) {
+    for (const way of ['a', 'b', 'c', 'd']) {
+      await shot(`low-${String(k).padStart(2, '0')}-${way}`);
+      await page.keyboard.down('Shift');
+      await page.mouse.move(960, 400);
+      await page.mouse.down();
+      await page.mouse.move(1440, 400, { steps: 6 });
+      await page.mouse.up();
+      await page.keyboard.up('Shift');
+      await sleep(900);
+    }
+    await sleep(3000);
+  }
+  else if (there && falls === 0) for (let k = 1; k <= 12; k += 1) {
     const on = 100_000;
     await Promise.all([page.evaluate(shift, on), ...page.workers().map((w) => w.evaluate(shift, on).catch(() => {}))]);
     await sleep(7000);

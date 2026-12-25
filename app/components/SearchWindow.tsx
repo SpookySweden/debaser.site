@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { continueHref, shelves } from '../lib/books/reading-places';
 import { getBooksRepository } from '../lib/books/repository';
 import type { BookPlace } from '../lib/books/types';
@@ -12,9 +12,16 @@ import type { DocSummary } from '../lib/docs/types';
 import { commentDomId, threadDomId } from '../lib/forum/anchors';
 import { displayTitle } from '../lib/forum/site-author';
 import { useCatalogue } from '../lib/media/catalogue';
-import { detailsLine, fileDetails, itemDetails } from '../lib/search/row-details';
-import { moreWords, TAB_PAGE, TABS, type Section, type Tab } from '../lib/search/sections';
+import { detailsLine, fileDetails, itemDetails, withFacts } from '../lib/search/row-details';
+import type { SourceFacts } from '../lib/web/source-facts';
+import { laterResult, queueResult, type Said } from '../lib/search/row-actions';
+import { useIcons } from '../lib/search/use-icons';
+import { setSearchPictures, useSearchPictures } from '../lib/search/pictures-setting';
+import { arrange, type Only, type Ranks, type Sort } from '../lib/search/sort';
+import { countOf, isEmpty, moreWords, TAB_PAGE, TABS, type Section, type Tab } from '../lib/search/sections';
 import { useOutside, type Outside } from '../lib/search/use-outside';
+import { mayAskTyped, useRested } from '../lib/search/use-rested';
+import { ROWS, useSearchKeys } from '../lib/search/use-search-keys';
 import { browserHref } from '../lib/seeing/address';
 import { SeeLine } from './SeeKey';
 import { extensionVersion } from '../lib/seeing/own-eye';
@@ -34,30 +41,37 @@ import {
   subscribeToSearchWindow,
   toggleSearch,
 } from '../lib/search/site-search';
-import { FIELD, PLATE } from '../lib/ui/controls';
+import { FIELD, PLATE, PLATE_PRESSED } from '../lib/ui/controls';
 import { explain } from '../lib/ui/explain';
 import { MODULES, moduleIsOn } from '../lib/ui/modules';
 import { modulesState, serverModules, subscribeToModules } from '../lib/ui/modules-slot';
 import { getCanvasRepository, type StreamArtPiece } from '../lib/watch/canvas-repository';
 import type { WebStreamItem } from '../lib/web/dedupe';
+import { PLATFORM_LOGOS, siteLogo } from '../lib/web/icons/hosts';
 import { holdsAddress } from '../lib/web/link-shape';
+import { forgetAllSiteSearches, forgetSiteSearch, rememberSiteSearch, useSiteRecentSearches } from '../lib/web/recent-searches';
 import { PLATFORM_LABELS } from '../lib/web/types';
 import { useAuth } from './AuthProvider';
 import { useComms } from './CommsProvider';
 import DockWindow from './DockWindow';
 import { useForum } from './ForumProvider';
 import { PROBLEM_WORDS, canRetry } from './media-card/site-results';
+import { RecentSearches } from './media-search/SearchPieces';
 import { useSites } from './media-card/use-sites';
 import { useModeration } from './ModerationProvider';
-import SearchRow, { type Row } from './search/SearchRow';
+import SearchPreview from './search/SearchPreview';
+import SearchRow, { type Row, type RowPick } from './search/SearchRow';
+import SearchSort from './search/SearchSort';
+import SearchSuggest from './search/SearchSuggest';
 import SearchTabs from './search/SearchTabs';
 import TmdbCredit from './search/TmdbCredit';
+import { useWatchLater } from './WatchLaterKey';
 
 /**
  * The SEARCH window (SPEC-forum-v3.md, S1B and S2A): one box for the whole site, opened by `[ ⌕ SEARCH ]` on the top bar or
  * Ctrl+K from any page. The site's own groups answer at once, from the lists this browser already holds or reads through
  * each page's own store; the outside platforms (MEDIA's search) arrive after as MEDIA and FILMS & SHOWS, and web sites as
- * SITES, so a slow one never holds the rest back. Keys along the top show one kind alone (SPEC-search-everything.md). Every
+ * SITES, so a slow one never holds the rest back. Results come as you type (use-rested.ts). Keys along the top show one kind alone (SPEC-search-everything.md). Every
  * other search box on the site stays as it is (S3A).
  */
 export default function SearchWindow() {
@@ -124,7 +138,10 @@ export default function SearchWindow() {
   );
 }
 
-function Group({ title, rows, onLeave, empty, note, after }: { title: string; rows: Row[]; onLeave: () => void; empty?: ReactNode; note?: string; after?: ReactNode }) {
+/** Whether a row could have a picture: an outside result, or a picture of the site's own. */
+const hasPicture = (row: Row): boolean => row.about?.item !== undefined || row.about?.picture !== undefined;
+
+function Group({ title, rows, onLeave, empty, note, after, pick, pictures }: { title: string; rows: Row[]; onLeave: () => void; empty?: ReactNode; note?: string; after?: ReactNode; pick: (row: Row) => RowPick; pictures: boolean }) {
   if (rows.length === 0 && empty === undefined) return null;
   return (
     <section className="mb-2" data-search-group={title}>
@@ -134,7 +151,7 @@ function Group({ title, rows, onLeave, empty, note, after }: { title: string; ro
       </h3>
       {rows.length === 0 ? <p className="py-0.5 text-label text-ink">{empty}</p> : null}
       {rows.map((row) => (
-        <SearchRow key={row.key} row={row} onLeave={onLeave} />
+        <SearchRow key={row.key} row={row} onLeave={onLeave} pick={pick(row)} pictures={pictures && rows.some(hasPicture)} />
       ))}
       {after}
     </section>
@@ -162,24 +179,63 @@ function useSitesInBrowser(): boolean {
   return onBar && (owner || extension);
 }
 
+/** The window is this wide or wider: PREVIEW stands beside the results. */
+const PREVIEW_FROM = 820;
+function useWide(root: RefObject<HTMLElement | null>): boolean {
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const node = root.current;
+    if (node === null || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(([entry]) => setWide(entry.contentRect.width >= PREVIEW_FROM));
+    watch.observe(node);
+    return () => watch.disconnect();
+  }, [root]);
+  return wide;
+}
+
 export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () => void }) {
   const [text, setText] = useState(initial);
-  const [asked, setAsked] = useState(initial);
+  const current = text.trim();
+  /** What was last searched with Enter; web sites and films are asked for these words alone. */
+  const [asked, setAsked] = useState(initial.trim());
+  /** What the outside platforms were last asked for. */
+  const [rested, askOutside] = useRested(current, initial.trim());
+  const recent = useSiteRecentSearches();
   /** Goes up with every press of SEARCH, so a web search that failed is asked again. */
   const [turn, setTurn] = useState(0);
   const [tab, setTab] = useState<Tab>('all');
+  const [sort, setSort] = useState<Sort>('best');
+  const [only, setOnly] = useState<Only | null>(null);
   /** How many of a section its own tab shows so far. */
   const [shown, setShown] = useState(TAB_PAGE);
   const tabsTop = useRef<HTMLDivElement>(null);
   const pick = (next: Tab) => {
     setTab(next);
     setShown(TAB_PAGE);
+    setSaid(null);
     // A MORE key is at the foot of the list: the tab it opens starts at its keys.
     requestAnimationFrame(() => tabsTop.current?.scrollIntoView({ block: 'nearest' }));
   };
   const box = useRef<HTMLInputElement>(null);
   useEffect(() => box.current?.focus(), []);
-  const words = useMemo(() => searchWords(asked), [asked]);
+  const root = useRef<HTMLDivElement>(null);
+  const wide = useWide(root);
+  const pictures = useSearchPictures();
+  /** The row the PREVIEW shows, and the one tab stop among the rows. */
+  const [picked, setPicked] = useState<string | null>(null);
+  /** What Q or L just did, until another row or tab is picked. */
+  const [said, setSaid] = useState<Said | null>(null);
+  /** Goes up when ← or → changes tab, so its first row takes the keyboard once it is drawn. */
+  const [walked, setWalked] = useState(0);
+  useEffect(() => {
+    if (walked === 0) return;
+    const first = root.current?.querySelector<HTMLElement>(ROWS);
+    (first ?? box.current)?.focus();
+  }, [walked]);
+  const { me: laterMe, later } = useWatchLater();
+  // The site's own things follow every letter.
+  const typed = useDeferredValue(text);
+  const words = useMemo(() => searchWords(typed), [typed]);
   const { user } = useAuth();
   const me = user?.id ?? null;
 
@@ -226,10 +282,10 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
     const posts: Row[] = [];
     for (const thread of forum.threads) {
       if (matchesWords(words, displayTitle(thread), thread.body, thread.author.displayName))
-        posts.push({ key: thread.id, href: `/forum#${threadDomId(thread.id)}`, text: `${displayTitle(thread)} · ${thread.author.displayName}` });
+        posts.push({ key: thread.id, href: `/forum#${threadDomId(thread.id)}`, text: `${displayTitle(thread)} · ${thread.author.displayName}`, about: { words: resultLine(thread.body, 300) }, ranks: { at: Date.parse(thread.createdAt) } });
       for (const comment of thread.comments)
         if (matchesWords(words, comment.body, comment.author.displayName))
-          posts.push({ key: comment.id, href: `/forum#${commentDomId(comment.id)}`, text: `${comment.author.displayName}: "${resultLine(comment.body, 70)}" in ${displayTitle(thread)}` });
+          posts.push({ key: comment.id, href: `/forum#${commentDomId(comment.id)}`, text: `${comment.author.displayName}: "${resultLine(comment.body, 70)}" in ${displayTitle(thread)}`, about: { words: resultLine(comment.body, 300) }, ranks: { at: Date.parse(comment.createdAt) } });
     }
     // The directory's accounts, and anybody with an account who has written on the board (the directory may not list them yet).
     const named = new Map<string, string>();
@@ -243,20 +299,20 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
       .map(([id, name]) => ({ key: id, href: `/profile/${encodeURIComponent(id)}`, text: name }));
     const docRows = docs
       .filter((doc) => matchesWords(words, doc.title, doc.summary))
-      .map((doc) => ({ key: doc.id, href: docPath(doc), text: `${doc.title}${doc.slug === null ? '' : ' · LORE'}` }));
+      .map((doc) => ({ key: doc.id, href: docPath(doc), text: `${doc.title}${doc.slug === null ? '' : ' · LORE'}`, about: { words: doc.summary } }));
     const files = catalogue.items
       .filter((item) => matchesWords(words, item.title, item.kind))
-      .map((item) => ({ key: item.id, href: `/files?kind=${item.kind}`, text: item.title, source: item.kind.toUpperCase(), details: detailsLine(fileDetails(item)) }));
+      .map((item) => ({ key: item.id, href: `/files?kind=${item.kind}`, text: item.title, source: item.kind.toUpperCase(), details: detailsLine(fileDetails(item)), about: { words: item.credit, picture: item.kind === 'image' ? item.src : undefined }, ranks: { at: Date.parse(item.createdAt) || undefined, is: item.kind === 'video' ? (['video'] as const) : [] } }));
     const drawingRows = drawings
       .filter((piece) => matchesWords(words, piece.canvas.title, piece.canvas.hostLabel, piece.canvas.savedByLabel ?? ''))
       .map((piece) => ({ key: piece.canvas.id, href: '/media?art=1', text: `${piece.canvas.title || 'A DRAWING'} · ${piece.canvas.savedByLabel ?? piece.canvas.hostLabel}` }));
     const recs = (recommendations.value ?? [])
       .filter((rec) => matchesWords(words, rec.title, rec.message, rec.senderName))
-      .map((rec) => ({ key: rec.id, href: rec.forumThreadId === null ? '/recommendations' : `/forum#${threadDomId(rec.forumThreadId)}`, text: `${rec.title}${rec.senderName ? ` · ${rec.senderName}` : ''}` }));
+      .map((rec) => ({ key: rec.id, href: rec.forumThreadId === null ? '/recommendations' : `/forum#${threadDomId(rec.forumThreadId)}`, text: `${rec.title}${rec.senderName ? ` · ${rec.senderName}` : ''}`, about: { words: rec.message } }));
     const { reading, read } = shelves(places);
     const books = [...reading, ...read]
       .filter((place) => matchesWords(words, place.title))
-      .map((place) => ({ key: place.bookRef, href: continueHref(place.bookRef), text: place.title || 'A BOOK' }));
+      .map((place) => ({ key: place.bookRef, href: continueHref(place.bookRef), text: place.title || 'A BOOK', ranks: { is: ['book'] as const } }));
     const pages = kept
       .filter((page) => !page.tags.includes('OWN WEB') && matchesWords(words, ...pageWords(page)))
       .map((page) => ({ key: page.id, href: browserHref(null), see: page.hasCopy ? keptAddress(page.id) : page.address, text: `${page.title} · ${page.site}` }));
@@ -264,9 +320,14 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   }, [kept, words, forum.threads, accounts, docs, catalogue.items, drawings, recommendations.value, places]);
 
   // Never an address to the web search or the film search; MEDIA's own search takes a pasted link.
-  const siteWords = asked.trim().length === 0 || holdsAddress(asked) ? null : asked.trim();
-  // MEDIA: its own search, asked once per search and shown after the site's groups (S1B).
-  const media = useOutside(asked.trim());
+  const siteWords = asked.length === 0 || holdsAddress(asked) ? null : asked;
+  // MEDIA: its own search, shown after the site's groups (S1B).
+  const media = useOutside(rested, undefined, rested !== asked);
+  /** MEDIA has, or is about to have, something to say about what is in the box. */
+  const outside = current === asked || mayAskTyped(current);
+  const waiting = media.asking || (current !== rested && media.items.length === 0);
+  /** The box still holds what was searched with Enter. */
+  const entered = current === asked;
   // FILMS & SHOWS: the search above never asks KINO (TMDB's films and shows), so it is asked on its own, for the release
   // year and the seasons (Luke, 2026-12-23: "media needs its date attatched like rarbg does").
   const films = useOutside(siteWords ?? '', 'kino');
@@ -276,11 +337,13 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
   const inBrowser = useSitesInBrowser();
   const found = sites.answer !== null && 'sites' in sites.answer ? sites.answer : null;
   const problem = sites.answer !== null && 'problem' in sites.answer ? sites.answer.problem : null;
-  const siteRows: Row[] = (found?.sites ?? []).map((site) =>
-    inBrowser
-      ? { key: site.address, href: browserHref(site.address), see: site.address, text: site.title, maker: site.site }
-      : { key: site.address, href: site.address, outside: true, text: site.title, maker: site.site },
-  );
+  const siteRows: Row[] = (found?.sites ?? []).map((site) => {
+    // The route sends each site with the pass for its logo (api/web/sites).
+    const logo = siteLogo(site.address, (site as { pass?: string }).pass) ?? undefined;
+    return inBrowser
+      ? { key: site.address, href: browserHref(site.address), see: site.address, text: site.title, maker: site.site, logo, about: { words: site.says }, ranks: { is: ['site'] as const } }
+      : { key: site.address, href: site.address, outside: true, text: site.title, maker: site.site, logo, about: { words: site.says }, ranks: { is: ['site'] as const } };
+  });
   // The shared words for a slow search speak of MEDIA's results, which this window does not call that.
   const siteLine = problem === 'slow' ? 'THE WEB SEARCH TOOK TOO LONG.' : problem !== null ? PROBLEM_WORDS[problem] : found !== null ? 'NO SITES FOUND.' : sites.slow ? 'STILL ASKING THE WEB...' : 'ASKING THE WEB...';
 
@@ -301,14 +364,16 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
           {
             title: 'MEDIA',
             tab: 'media',
-            rows: media.items.map(mediaRow),
-            empty: media.asking ? 'ASKING THE OUTSIDE PLATFORMS...' : media.failed ? 'THE OUTSIDE PLATFORMS DID NOT ANSWER.' : 'NOTHING OUTSIDE.',
-            more: media.more,
-            asking: media.asking,
+            rows: outside ? media.items.map((item) => mediaRow(item, media.facts[item.id])) : [],
+            empty: !outside ? (holdsAddress(current) ? 'PRESS ENTER TO LOOK UP AN ADDRESS.' : 'TYPE 3 LETTERS, OR PRESS ENTER.') : waiting ? 'ASKING THE OUTSIDE PLATFORMS...' : media.failed ? 'THE OUTSIDE PLATFORMS DID NOT ANSWER.' : 'NOTHING OUTSIDE.',
+            more: outside && media.more,
+            asking: outside && waiting,
           },
-          ...(siteWords === null
+          ...(holdsAddress(current)
             ? []
-            : ([
+            : !entered || siteWords === null
+              ? ([{ title: 'SITES', tab: 'sites', rows: [], empty: 'PRESS ENTER FOR WEB SITES, FILMS AND SHOWS.' }] satisfies Section[])
+              : ([
                 {
                   title: 'FILMS & SHOWS',
                   tab: 'media',
@@ -321,13 +386,19 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
               ] satisfies Section[])),
         ];
 
+  // SORT and the filters apply to every section before the tabs count them. Filtered to nothing, a section says nothing.
+  const arranged = sections.map((section) => {
+    const rows = arrange(section.rows, sort, only);
+    return { ...section, rows, empty: only !== null && rows.length === 0 && !section.asking ? undefined : section.empty };
+  });
+
   /** Where a section's next page comes from, for those whose source has pages. */
   const pages: Partial<Record<string, Outside>> = { MEDIA: media, 'FILMS & SHOWS': films };
   /** What stands under a section's rows besides its MORE key. */
   const extras: Partial<Record<string, ReactNode>> = {
     'FILMS & SHOWS': films.items.length > 0 ? <TmdbCredit /> : null,
     SITES:
-      problem !== null && canRetry(problem) ? (
+      entered && problem !== null && canRetry(problem) ? (
         <button type="button" onClick={sites.retry} className={PLATE} {...explain('Asks the web search again for the same words.', 'For when it was busy, slow or did not answer.')}>
           [ TRY AGAIN ]
         </button>
@@ -353,17 +424,78 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
     );
   };
 
-  const drawn = sections.filter((section) => (tab === 'all' || section.tab === tab) && (section.rows.length > 0 || section.empty !== undefined));
+  const drawn = arranged.filter((section) => (tab === 'all' || section.tab === tab) && (section.rows.length > 0 || section.empty !== undefined));
+  const limit = tab === 'all' ? GROUP_LIMIT : shown;
+  // The logos of the rows on screen, filled in as SERVER has them.
+  const onShow = drawn.flatMap((section) => section.rows.slice(0, limit));
+  const icons = useIcons(onShow.flatMap((row) => row.logo ?? []), onShow.flatMap((row) => row.makerIcon?.ref ?? []));
+  const rowsOf = (section: Section) =>
+    section.rows.slice(0, limit).map((row) => ({
+      ...row,
+      ...(row.logo === undefined ? {} : { logo: { ...row.logo, src: icons[row.logo.host] } }),
+      ...(row.makerIcon === undefined ? {} : { makerIcon: { ...row.makerIcon, src: icons[row.makerIcon.ref] } }),
+    }));
+  const rowId = (section: Section, row: Row) => `${section.title}|${row.key}`;
+  const onScreen = drawn.flatMap((section) => rowsOf(section).map((row) => ({ id: rowId(section, row), row })));
+  // The picked row, or the first when nothing is picked or what was picked has gone.
+  const at = onScreen.find((each) => each.id === picked) ?? onScreen[0];
+
+  const pickRow = (id: string) => {
+    if (id === picked) return;
+    setPicked(id);
+    setSaid(null);
+  };
+  const itemOf = (id: string) => onScreen.find((each) => each.id === id)?.row.about?.item;
+  const queue = (item: WebStreamItem) => void queueResult(item, user?.id ?? null).then(setSaid);
+  const onKeyDown = useSearchKeys(root, box, {
+    step: (by) => {
+      const open = TABS.filter((each) => each.id === 'all' || each.id === tab || !isEmpty(countOf(arranged, each.id)));
+      const next = open[(open.findIndex((each) => each.id === tab) + by + open.length) % open.length];
+      pick(next.id);
+      setWalked((times) => times + 1);
+    },
+    queue: (id) => {
+      const item = itemOf(id);
+      if (item === undefined) setSaid({ words: 'THIS ONE CAN’T GO IN A QUEUE.', fault: true });
+      else queue(item);
+    },
+    later: (id) => {
+      const item = itemOf(id);
+      if (item === undefined) setSaid({ words: 'ONLY OUTSIDE VIDEO, SOUND, PICTURES AND READING GO ON WATCH LATER.', fault: true });
+      else void laterResult(item, laterMe, later).then(setSaid);
+    },
+    leave: onLeave,
+  });
+
+  /** Enter, [ SEARCH ], a recent search or a suggestion: everything is asked, and the words are kept as recent. */
+  const searchFor = (next: string) => {
+    const words = next.trim();
+    setText(next);
+    setAsked(words);
+    askOutside(words);
+    setTurn((now) => now + 1);
+    setShown(TAB_PAGE);
+    setSaid(null);
+    rememberSiteSearch(words);
+  };
+  /** A result was opened: what was typed to find it is worth keeping too. */
+  const opened = () => {
+    rememberSiteSearch(current);
+    onLeave();
+  };
+  const pickSearch = (next: string) => {
+    searchFor(next);
+    box.current?.focus();
+  };
 
   return (
-    <div data-site-search>
+    // ESC is this window's: back to the box first, then shut (DockWindow `keepsEscape` leaves it to us).
+    <div data-site-search data-keeps-escape ref={root} onKeyDown={onKeyDown}>
       <form
         className="mb-2 flex gap-2"
         onSubmit={(event) => {
           event.preventDefault();
-          setAsked(text);
-          setTurn((now) => now + 1);
-          setShown(TAB_PAGE);
+          searchFor(text);
         }}
       >
         <label htmlFor="site-search-box" className="sr-only">
@@ -373,35 +505,72 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
           id="site-search-box"
           ref={box}
           value={text}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => {
+            setText(event.target.value);
+            setShown(TAB_PAGE);
+            setSaid(null);
+          }}
           placeholder="POSTS, PEOPLE, DOCS, FILES, BOOKS..."
           className={`${FIELD} min-w-0 flex-1`}
           maxLength={200}
         />
-        <button type="submit" className={PLATE} {...explain('Searches the whole site for what you typed in the box.', 'The site\x27s own posts, people, docs, files, drawings, recommendations and your books come first, then the outside platforms and web sites. Enter in the box does the same.')}>
+        <button type="submit" className={PLATE} {...explain('Searches the whole site for what you typed in the box.', 'The site\x27s own things and the outside platforms already follow as you type; this, or Enter in the box, also asks for web sites, films and shows.')}>
           [ SEARCH ]
         </button>
       </form>
       <SeeLine words={text} onLeave={onLeave} />
+      {/* Recent searches while the box is empty, suggestions for a search made. The line keeps its height as they come. */}
+      <div className="mb-1 min-h-6">
+        {current === '' ? <RecentSearches recent={recent} onPick={pickSearch} onForget={forgetSiteSearch} onForgetAll={forgetAllSiteSearches} /> : null}
+        <SearchSuggest words={entered && siteWords !== null ? siteWords : ''} onPick={pickSearch} />
+      </div>
 
       {groups === null ? (
         <p className="p-1 text-label text-ink">THE SITE&apos;S OWN THINGS FIRST, THEN THE OUTSIDE PLATFORMS AND THE WEB. CTRL+K OPENS THIS FROM ANY PAGE.</p>
       ) : (
         <>
           <div ref={tabsTop}>
-            <SearchTabs sections={sections} current={tab} onPick={pick} />
+            <SearchTabs sections={arranged} current={tab} onPick={pick} />
+            <SearchSort
+              sort={sort}
+              only={only}
+              onSort={(next) => {
+                setSort(next);
+                setShown(TAB_PAGE);
+              }}
+              onOnly={(next) => {
+                setOnly(next);
+                setShown(TAB_PAGE);
+              }}
+            />
+            <div className="mb-1 flex justify-end">
+              <button type="button" aria-pressed={pictures} onClick={() => setSearchPictures(!pictures)} className={pictures ? PLATE_PRESSED : PLATE} data-search-pictures={pictures ? 'on' : 'off'} {...explain('Starts each result with a small picture, or takes them away.', 'Off at first, as pictures change how the list looks. This browser remembers your choice.')}>
+                [ PICTURES ]
+              </button>
+            </div>
           </div>
+          {/* The key hint and what Q or L did share one place, so nothing under them moves. */}
+          <div className="mb-1 grid text-label">
+            <p className={`col-start-1 row-start-1 text-ink-quiet max-sm:hidden ${said === null ? '' : 'invisible'}`}>↑ ↓ WALK · ← → TABS · ENTER OPENS · Q QUEUES · L SAVES · ESC BACK</p>
+            <p role="status" className={`col-start-1 row-start-1 ${said?.fault ? 'w-fit self-start bg-bubble-pale px-1 text-ink-bar' : 'text-ink'}`} data-search-said>
+              {said?.words}
+            </p>
+          </div>
+          <div className={wide ? 'flex items-start gap-3' : undefined}>
+            <div className="min-w-0 flex-1">
           {tab === 'all' && total === 0 ? <p className="p-1 text-key font-bold text-ink">NOTHING ON THE SITE MATCHES.</p> : null}
           {tab !== 'all' && drawn.length === 0 ? <p className="p-1 text-key font-bold text-ink">NOTHING IN {TABS.find((each) => each.id === tab)?.label}.</p> : null}
           {drawn.map((section) => {
-            const rows = section.rows.slice(0, tab === 'all' ? GROUP_LIMIT : shown);
+            const rows = rowsOf(section);
             return (
               <Group
                 key={section.title}
+                pick={(row) => ({ id: rowId(section, row), tabbable: at?.id === rowId(section, row), shown: wide && at?.id === rowId(section, row), onPick: pickRow })}
                 title={section.title}
+                pictures={pictures}
                 note={section.note}
                 rows={rows}
-                onLeave={onLeave}
+                onLeave={opened}
                 empty={section.empty}
                 after={
                   <>
@@ -414,20 +583,34 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
           })}
           {tab === 'all' || tab === 'media' ? (
             <p className="pt-1">
-              <Link href={`/media?q=${encodeURIComponent(asked.trim())}`} onClick={onLeave} className={PLATE} {...explain('Goes to MEDIA with the same search, to see every outside result.', 'This window shows the first pages from the outside platforms. MEDIA shows them all, with its filters and players.')}>
+              <Link href={`/media?q=${encodeURIComponent(current)}`} onClick={opened} className={PLATE} {...explain('Goes to MEDIA with the same search, to see every outside result.', 'This window shows the first pages from the outside platforms. MEDIA shows them all, with its filters and players.')}>
                 [ ALL OF IT IN MEDIA → ]
               </Link>
             </p>
           ) : null}
+            </div>
+            {wide ? <SearchPreview row={at?.row ?? null} onLeave={opened} onQueue={queue} /> : null}
+          </div>
         </>
       )}
     </div>
   );
 }
 
-/** One of MEDIA's results as a row. */
-function mediaRow(item: WebStreamItem): Row {
-  return { key: `${item.platform}-${item.id}`, href: item.url, text: item.title, maker: item.creator, source: PLATFORM_LABELS[item.platform], details: detailsLine(itemDetails(item)), outside: true };
+/** A result's date for NEWEST: its own, never the moment it was read. */
+function dated(item: WebStreamItem): number | undefined {
+  const released = item.media?.details?.date;
+  if (released !== undefined) return Date.parse(released) || undefined;
+  return item.publishedAt === item.fetchedAt ? undefined : Date.parse(item.publishedAt) || undefined;
+}
+
+const BOOKS: readonly string[] = ['books', 'audiobooks', 'standard_ebooks', 'ipfs', 'anna'];
+
+/** One of MEDIA's results as a row, with what its source also said. */
+function mediaRow(item: WebStreamItem, facts: SourceFacts = {}): Row {
+  const ranks: Ranks = { at: dated(item), count: facts.count, source: item.platform, is: [...(item.live ? (['live'] as const) : []), ...(item.kind === 'video' ? (['video'] as const) : []), ...(BOOKS.includes(item.platform) || item.kind === 'text' ? (['book'] as const) : [])] };
+  const makerIcon = facts.makerIcon === undefined ? undefined : { ref: facts.makerIcon };
+  return { key: `${item.platform}-${item.id}`, href: item.url, text: item.title, maker: item.creator, makerIcon, source: PLATFORM_LABELS[item.platform], logo: PLATFORM_LOGOS[item.platform], details: detailsLine(withFacts(itemDetails(item), item, facts)), outside: true, about: { words: item.description, item }, ranks };
 }
 
 /** A film or show: its row opens MEDIA's KINO search for the title, where the WATCH key lists every way to watch it. */
@@ -438,5 +621,7 @@ function filmRow(item: WebStreamItem): Row {
     text: item.title,
     source: item.media?.type === 'tv' ? 'SHOW' : 'FILM',
     details: detailsLine(itemDetails(item)),
+    ranks: { at: dated(item), is: [item.media?.type === 'tv' ? 'show' : 'film'] },
+    about: { words: item.description, item },
   };
 }
