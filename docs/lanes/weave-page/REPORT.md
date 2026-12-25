@@ -19,20 +19,23 @@ It stands on `claude/one-cloth` (4a4436815, by the word of 16:33Z) and the line'
 4. In the thinner half of the room about a great knot lies 7 in 100 less matter than before, in the thickest cells 3 to 4 more; none is lost (`adds.cjs`).
 5. **The hand-over isn't one web to the last thread:** at depth 2 knots still lie 15 to 45 of 384 cells off their threads in the stills, for one field can't take pieces that go several ways; the powder stands about two seconds longer than before, till all leaves of one way are woven; the map's galaxies outside the patch don't glide; at one place the older thick cloth flashes over the woven web for a moment after it.
 6. While rolling quickly a picture now and then shows broken threads for a moment (`film-3-in-stills.png`, third row, the third), as before this round.
-7. The journey's own place (its rolls 31 to 37) is not on this board: that ride's page isn't on this branch. `knot5` stands for it.
+7. **When a new patch comes in under one's eyes the strands jump a little** (the first red claim below).
+8. The journey's own place (its rolls 31 to 37) is not on this board: that ride's page isn't on this branch. `knot5` stands for it.
 
 ## Proved in the third round
 - `npm run verify` passes on 50a76b8f2: lint, tokens, types, build.
 - `check-omega-web-depth`: all 83 claims hold (882999a53, before the hand-over came in; of the merged hand-over 29 were run and hold). `check-omega-out`: all of it holds. The board's four outer views: cell for cell the line's round 4 before the join; the hand-over changes none of them.
 - `bends.cjs`: the tide is bent as its leaves are; its fault is red.
-- **Three claims are red. Each was run on one-cloth alone (4a4436815) as well:**
-| Claim | here | one-cloth alone |
-|---|---|---|
-| `check-omega-cloth`, `way`: no picture's light leaps by over 40 in 100 | **42** at 0.061 of a map wide | 39 at the same place |
-| `check-omega-under`, `full`: no roll emptier by over 10 in 100 cells | 11 | 11 |
-| `check-omega-under`, `leaps`: no leap while patches come and the hour runs | 21,941 cells at most, 5,027 | (being run) |
-The first is a swap of one-cloth's own that my strands make 3 in 100 greater (without them it is 40; the veil has no part in it). I didn't bend a number to get under the limit: on a ride straight in from the map (`leap.cjs`) one-cloth alone leaps by 72 at 0.011 wide, from one picture to the next, and so does this. Where a picture is laid over the last at once, there is the cure. For `claude/one-cloth`.
-The other claims of `check-omega-under` (off, without, early, still, hands, hangs) are being run.
+- **Red claims. Each was run on one-cloth alone (4a4436815) as well, and two are this lane's doing:**
+| Claim | here | one-cloth alone | with the strands out |
+|---|---|---|---|
+| `check-omega-under`, `leaps`: no leap while patches come in | **red:** 6,653 cells at once beside 3,030, 8,151 beside 3,561 | holds | holds |
+| `check-omega-cloth`, `way`: no picture's light leaps by over 40 in 100 | **42** at 0.061 of a map wide | 39, same place | 40, holds |
+| `check-omega-under`, `leaps`: none while the hour runs on | 5,027 cells | 5,163 | 5,019 |
+| `check-omega-under`, `full`: no roll emptier by over 10 in 100 cells | 11 | 11 | |
+| `check-omega-under`, `hangs27`, `hangs34`: the galaxy steered at within 3 cells of a strand | 66 of 72 rolls, 74 of 75 | (being run) | 67 of 72 |
+**The first two come from the strands** (`web-strands.ts`; the veil has no part in either). Where a new patch's picture is laid over the last at once, the same matter has drawn together into strands elsewhere by a little, and sharp strands show it where a wash didn't. That is my reading and not proved. What to try: each patch lays its mesh from its own middle; laid from the map's, the same matter would come to the same strands in both. The hard change of pictures itself is one-cloth's: on a ride straight in from the map (`leap.cjs`) one-cloth alone leaps by 72 in 100 at 0.011 wide, and so does this. The strands stay in, for without them the great knot is a brown field; whoever wants the claims green first sets `DRAWN.on` to 0.
+- `check-omega-under`, `early`, `still`, `hands`: hold (6 claims).
 - **Not proved:** Chrome against node at depth 4 (`same.cjs --deep 4`: Chrome's page ran out of memory here, twice); a browser at all; the page's times with the hand-over in.
 
 ## The bench
