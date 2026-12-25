@@ -6,6 +6,7 @@ import { WINDOW_TITLE_BAR } from '../lib/ui/controls';
 import { explain, explainFrom, type Explanation } from '../lib/ui/explain';
 import { useTitleRows } from '../lib/ui/use-title-rows';
 import { useWindowDrag } from '../lib/ui/use-window-drag';
+import { holdPlace } from '../lib/ui/hold-place';
 import { WindowKey, WindowKeys } from './WindowKey';
 import {
   beginMove,
@@ -280,15 +281,31 @@ export default function DockWindow({
   // A phone keeps the sheet's own drag, exactly as it was before windows had layouts.
   const { offset, dragHandlers: sheetDrag } = useWindowDrag();
 
+  // Filling and coming back change how many columns there are: what was at the head of each list is put back there.
+  const frame = useRef<HTMLElement>(null);
+  const pulled = useRef<(() => void) | null>(null);
+  const toggleFill = () => {
+    const putBack = frame.current === null ? null : holdPlace(frame.current);
+    toggleMaximise(id);
+    putBack?.();
+  };
+
   const layoutHandlers = {
     onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
       if (!managed || event.button !== 0) return;
       capture(event);
+      pulled.current = filled && frame.current !== null ? holdPlace(frame.current) : null;
       // The floor is for whichever windows in the drag are kept above the bar; the store asks each.
       beginMove(id, event.clientX, event.clientY, barFloor());
     },
     onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (managed && event.currentTarget.hasPointerCapture(event.pointerId)) moveTo(event.clientX, event.clientY);
+      if (!managed || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+      moveTo(event.clientX, event.clientY);
+      // Pulled free of the fill just now.
+      if (pulled.current !== null && liveWindow(id)?.restore === null) {
+        pulled.current();
+        pulled.current = null;
+      }
     },
     onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => {
       if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
@@ -300,7 +317,7 @@ export default function DockWindow({
       endMove();
     },
     onDoubleClick: () => {
-      if (managed) toggleMaximise(id);
+      if (managed) toggleFill();
     },
   };
 
@@ -342,6 +359,7 @@ export default function DockWindow({
 
   return (
     <aside
+      ref={frame}
       aria-label={title}
       style={style}
       // `invisible` rather than unmounted: taken out of the page, the video would stop and the room would be
@@ -396,7 +414,7 @@ export default function DockWindow({
               {maximisable && managed ? (
                 <WindowKey
                   mark={live.restore === null ? 'fill' : 'restore'}
-                  onClick={() => toggleMaximise(id)}
+                  onClick={toggleFill}
                   aria-label={live.restore === null ? `Fill the page with ${title}` : `${title} back to its size`}
                   aria-pressed={live.restore !== null}
                   title={live.restore === null ? 'Fill the page' : 'Back to its size'}
@@ -428,9 +446,10 @@ export default function DockWindow({
         />
       ) : null}
 
-      {/* Resize grips: always present on a desktop, outside the content, so revealing nothing and moving
-          nothing. A mouse affordance - the cursor says which way - and hidden from assistive tech. */}
-      {managed
+      {/* Resize grips: present on a desktop, outside the content, so revealing nothing and moving
+          nothing. A mouse affordance - the cursor says which way - and hidden from assistive tech. None on a filled
+          window: they would lie along the screen's edges, where a slip threw its old size away (Luke, 2026-12-25). */}
+      {managed && !filled
         ? GRIPS.map((grip) => (
             <div
               key={grip.className}
