@@ -48,11 +48,13 @@ function stepSkyBand(f: DrawBodies): number {
   // (It is ready before one is in the gulf, and whole by its third roll.)
   return bandComes(band, still) * Math.min(1, farNow.along * 10);
 }
+/** So much of the band's light is lost to an eye beside a sun. */
+const BESIDE = 0.6;
 /** The band's own faint light where its suns are thickest (behind the clouds before it: their dust hides it), and after the rest of what is faint its suns. */
 function drawBandLight(f: DrawBodies, pixels: Uint32Array, share: number, airy: number): void {
   const { state, w, h, gcam, sunColour, white, palette } = f, kept = nearOf(state);
   const sheet = (kept.sheet = faintSheet(kept.sheet, w, h)), coarse = (kept.coarse = faintSheet(kept.coarse, w, h, 8));
-  for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * share * (1 - 0.15 * (state.age ?? 0)), mix(sunColour(0.3, 0.2), white, 0.35), mix(sunColour(0.8, 0.7), white, 0.35), mix(mix(dye(palette, 'tangerine'), dye(palette, 'daffodil'), 0.5), white, 0.15));
+  for (const [one, part] of skiesOf(kept.band)) bandInto(coarse, kept.band, one, gcam, w, h, part * share * (1 - 0.15 * (state.age ?? 0)), mix(sunColour(0.3, 0.2), white, 0.35), mix(sunColour(0.8, 0.7), white, 0.35), mix(mix(dye(palette, 'tangerine'), dye(palette, 'daffodil'), 0.28), white, 0.12));
   spreadFaint(coarse, sheet);
   layFaint(pixels, w, h, sheet, airy, keptMarks(w), dustStands(w, h), VEIL);
 }
@@ -146,10 +148,12 @@ export function drawLast(f: DrawBodies): void {
     // (A planet's or a moon's dot, however small, keeps its own colour: the glow lights only the sky and the faint stars, never a world: Luke, 2026-12-11, planets changing colour with distance.)
     for (let n = 0; n < drawn; n += 1) if (s.kind[n] !== 0 && !notInFront(n) && (s.rad[n] >= 1.5 || s.kind[n] <= 2)) bloomKeep(w, h, s.sx[n], s.sy[n], s.kind[n] >= 3 ? s.rad[n] * 1.06 + 1 : Math.max(0.8, s.rad[n]));
     for (let n = 0; n < BLOOM_DOTS.length; n += 2) bloomKeep(w, h, BLOOM_DOTS[n] + 0.5, BLOOM_DOTS[n + 1] + 0.5, 0.8);
-    if (banded > 0 && airy > 0) drawBandLight(f, pixels, banded, airy);
+    // (An eye beside a sun sees less of the sky: the band steps back behind its system.)
+    const beside = Math.max(0, Math.min(1, (farNow.along - 0.65) / 0.35)), seen = banded * (1 - BESIDE * beside * beside * (3 - 2 * beside));
+    if (seen > 0 && airy > 0) drawBandLight(f, pixels, seen, airy);
     if (nearly('dust')) drawSystemDust(f, pixels, farNow.along * airy);
     if (nearly('pass')) drawPassing(f, pixels, Math.min(1, farNow.along * 5) * airy);
-    if (banded > 0 && airy > 0) drawBandSuns(f, pixels, banded * airy);
+    if (seen > 0 && airy > 0) drawBandSuns(f, pixels, seen * airy);
     bandNow.share = banded;
     // (NEBULAE: among its clouds the glow is added in its own dots all the way, or on their faint light its first whole step is the edge of a disc.)
     bloomDraw(pixels, w, h, farGround, airy, terrainNow === null, clouded ? 1 : farNow.along);

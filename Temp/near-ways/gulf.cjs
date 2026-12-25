@@ -20,5 +20,6 @@ for (const off of (process.env.OFF || '').split(',').filter(Boolean)) if (T.N) T
   }
   console.log(which, told.join(' | '));
   execFileSync(process.execPath, [path.join(__dirname, '..', 'NEAR-WAYS', 'sheet.cjs'), out, cols, wide, ...list]);
-  for (const f of list) fs.rmSync(f.split('=')[0]);
+  if (process.env.KEEP) for (const [i, f] of list.entries()) fs.renameSync(f.split('=')[0], path.join(process.env.KEEP, `${which}-${today === 'today' ? 'today' : 'new'}-${i}.png`));
+  else for (const f of list) fs.rmSync(f.split('=')[0]);
 })();
