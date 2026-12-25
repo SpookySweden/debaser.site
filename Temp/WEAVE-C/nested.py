@@ -6,11 +6,11 @@ W, out, k, ang = (sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]) if __
 SIZE = {1: (1.3, 1.3, .0011), 2: (2.2, 2.2, .0018), 3: (2.6, 3.6, .002), 4: (2.6, 5., .0022), 5: (3.0, 6., .0025)}
 PLACE = (W or '.')+'/place.json'
 if not __import__('os').path.exists(PLACE): PLACE = 'one-place.json'      # (a folder of webs may have a place of its own)
-CALM = {1: .003, 2: .0018, 3: 0., 4: 0., 5: 0.}           # (the two widest: no ripple too small to be seen from there)
+CALM = {1: .003, 2: .003, 3: 0., 4: 0., 5: 0.}           # (the two widest: no ripple too small to be seen from there)
 ACROSS = {1: (1.3, 1.3, .0011), 2: (2.2, 2.2, .0018), 3: (3.4, 3.4, .0021), 4: (4.6, 4.6, .0027), 5: (5., 5., .003)}      # the fourth, straight across the rope (angle 'across')
 def goal(): 
     q0, sv, V, far = K.frame(W+'/n4', 4, .5); at = K.frame(W+'/n5', 5, .3)[0]/256; return at, V          # where the innermost piece began, in map widths from the place
 if __name__ == '__main__':
     at, V = goal(); P = 4.**(1-k); es, (et, en) = (V[1], (V[2], V[0])) if ang == 'across' else (V[0], S.turn(V[1], V[2], float(ang))); web = C.Web(f'{W}/n{k}', P); place = np.array(json.load(open(PLACE))['places'][3]); q0 = (at+place-web.mid)/P; ws, wt, gap = (ACROSS if ang == 'across' else SIZE)[k]; t = time.time()
-    p, v, hot = C.gather(web, q0, es, et, (ws, wt), gap, calm=CALM[k], **K.LAW)
+    p, v, hot = C.gather(web, q0, es, et, (ws, wt), gap, calm=float(sys.argv[5]) if len(sys.argv) > 5 else CALM[k], **K.LAW)
     np.savez(f'{out}/{k}-{ang}.npz', P=(p+((web.mid-place)/P).astype('f4')), V=v, hot=hot, gap=gap, es=es, et=et, en=en); print(k, ang, p.shape, round(time.time()-t, 1), 's', flush=True)

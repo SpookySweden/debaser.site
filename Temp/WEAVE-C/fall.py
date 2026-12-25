@@ -1,11 +1,11 @@
 """THE FALL: the nested cloths (nested.py) seen from anywhere, at any width. Each piece of matter is drawn once, by the finest cloth that holds it and that one is near enough to see."""
 import sys, os, json, numpy as np
 import numba as nb, look as L, shot as S
-DEALT = .6                                          # (weights begin at 1 and go up to 3: so many galaxies less for each, that a picture of depth 4 has the original's fifty thousand)
+DEALT = .8                                          # (weights begin at 1 and go up to 3: so many galaxies less for each, that a picture of depth 4 has the original's fifty thousand)
 THICK, DEEP = .6, 3.                                       # a cloth's dot stands for the wedge of the beginning that lies nearer to its cloth than to any other: the thicker the farther out it began. Against so thick a layer of even matter (picture widths); what began very far off lies deeper than one layer shows
 # (near the middle all cloths stand for the same matter, and there their shares by how they face the eye add up to one)
 def weighs(r): x = np.pi/3*r/THICK; return np.sqrt((1+x*x)/(1+(x/DEEP)**2)).astype('f4')
-COMES = {2: (1.05, 1.5), 3: (2., 2.5), 4: (2.5, 3.), 5: (3.3, 4.)}     # one after another: a finer cloth sets out from where the coarser one has come to rest. Too early, and it draws the strands of a rope into one line
+COMES = {2: (1., 1.5), 3: (2., 2.5), 4: (2.5, 3.), 5: (4., 4.5)}      # at a depth one sees its own cloth, and the finer one sets out from there and has arrived half a depth on. Any earlier, and it draws the strands of a rope into one line (depth 2) or leaves loose dust in it (depth 4). ONE EXCEPTION, by eye: depth 3 already has the finer one, for with its own alone its rope is a smooth stroke
 LAYER, FAR = .2, 1.7                               # full light so far before and behind (picture widths, dying away over as much again); how far the eye stands
 HEAT = dict(top=[0, .0073, .0041, .0035, .0017, .0018], cold=[0, -12, -12, -12.5, -12.5, -12.5], hot=[0, -7.4, -8.3, -8.5, -9.9, -9.9])      # the heat's scale by depth, read once: on a moving picture its own would pump
 scale = lambda d: {k: L.between(v, d) for k, v in HEAT.items()}
