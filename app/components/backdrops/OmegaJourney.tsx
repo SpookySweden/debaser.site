@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { endWebHere, webHere } from '../../lib/backdrops/cyclical/web-door';
+import { underWaits } from '../../lib/backdrops/cyclical/under-door';
+import { SAYS, underAsked } from '../../lib/backdrops/cyclical/under-words';
 import { acrossWords, journeyAsked, outAsked, ROLL, SAID, WEB, type WebSays } from '../../lib/backdrops/cyclical/web-words';
 import { marksNow, subscribeToMarks } from '../../lib/backdrops/marks';
 import { fireBackdropAction } from '../../lib/backdrops/runtime';
@@ -20,6 +22,8 @@ let wantedOnce = false;
 const asked = () => (wantedOnce ||= journeyAsked(window.location.search));
 let outOnce = false;
 const askedOut = () => (outOnce ||= outAsked(window.location.search));
+let underOnce = false;
+const askedUnder = () => (underOnce ||= underAsked(window.location.search));
 const isStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** How often the switch is said again until the sky answers, and how long the line stands. */
 const AGAIN_MS = 700;
@@ -29,8 +33,33 @@ export default function OmegaJourney() {
   const wanted = useSyncExternalStore(noAsk, asked, () => false);
   const id = useSyncExternalStore(subscribeToBackdrop, backdropState, () => null)?.id ?? null;
   const outs = useSyncExternalStore(noAsk, askedOut, () => false);
+  const under = useSyncExternalStore(noAsk, askedUnder, () => false);
   if (id !== 'cyclical') return null;
-  return wanted ? <Journey /> : outs ? <OneMoreRoll /> : null;
+  return (
+    <>
+      {under ? <IntoTheRope /> : null}
+      {wanted ? <Journey /> : outs ? <OneMoreRoll /> : null}
+    </>
+  );
+}
+
+/** INTO THE ROPE (`under-pane.ts`): the web lies under the map where one rolls in. It has no words and no hands of its own: all there is here is its switch. */
+function IntoTheRope() {
+  useEffect(() => {
+    let said = 0;
+    const tick = () => {
+      // (The sky may still be starting, or start again: it is told again now and then. With motion off every word brings a picture, so only till there is something to see.)
+      if (isStill() ? said < 4 || underWaits() : said < 6 || said % 8 === 0) send(SAYS.on);
+      said += 1;
+    };
+    tick();
+    const timer = window.setInterval(tick, AGAIN_MS);
+    return () => {
+      window.clearInterval(timer);
+      send(SAYS.off);
+    };
+  }, []);
+  return null;
 }
 
 /** On the bare sky, and on nothing one could press. */

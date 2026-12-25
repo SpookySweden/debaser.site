@@ -237,7 +237,7 @@ export function newCaster(): Caster {
     real(w / 2 / eye.lens, eye.lens, lensY, Math.sqrt(1 + eye.lens * eye.lens), Math.sqrt(1 + lensY * lensY), look.near, last, look.open, SIDE, STEPS / FARTHEST);
     const focal = w / 2 / eye.lens;
     const all = strand ? [STRAND.all, STRAND.all, STRAND.all] : PAINT.all;
-    real(...finerAt, INKS, turned, (light * PAINT.gain * focal * focal) / 65536, strand ? STRAND.dot : (look.dot ?? PAINT.dot), strand ? STRAND.hide : PAINT.hide, look.cap, ...all, strand ? STRAND.budget : (look.budget ?? PAINT.budget), 0, measure);
+    real(...finerAt, INKS, turned, (light * PAINT.gain * focal * focal) / 65536, strand ? STRAND.dot : (look.dot ?? PAINT.dot), strand ? STRAND.hide : PAINT.hide, look.cap, ...all, strand ? (look.budget ?? STRAND.budget) : (look.budget ?? PAINT.budget), 0, measure);
     whole(w, h, list.length, look.cut === null ? 0 : 1, PAINT.tones, 0);
     for (let k = 0; k < READINGS_MOST; k += 1) {
       if (k >= list.length) {

@@ -1,3 +1,5 @@
+import { pow } from './web-zoom-law';
+
 /**
  * INTO THE ROPE, the bend: the map says where across, the web says how deep. The web's cloth is moved, never the map's galaxies: a smooth field over places, so that the threads come to lie under the galaxies
  * that stand on them. It is a field over PLACES and nowhere steeper than `BEND.steep`: so no thread can break, none can double, and every depth of the web goes the same way by it.
@@ -14,6 +16,10 @@ export const BEND = {
   rounds: [[[9, 26], [7, 16], [5, 10], [4, 7]], [[26, 60], [22, 40], [16, 26], [11, 16], [8, 12]]] as readonly (readonly (readonly [number, number])[])[],
   /** The one steered at is brought all the way: what is left over for it goes with a hump about it, so many times as wide as that is long, and no narrower than so many cells. */
   pin: [13, 60] as readonly number[],
+  /** The one steered at looks so many times farther, and thickness counts so many times more to it. */
+  steered: [1.7, 1.7] as readonly number[],
+  /** And at the last, within so many cells of its thread, to where the layer is thickest as one sees it: through all of its depth. */
+  last: 9,
   /** How much a thread's thickness counts against how near it lies. */
   thick: 1.2,
 };
@@ -160,7 +166,7 @@ function threadsIn(lies: Lies, least: number): Threads {
   return { lies, box, first, cells, says };
 }
 /** The nearest thick thread to a place, `far` (map widths) off at most across, `deep` in depth: its place into `out`. False: there is none. */
-function threadBy({ lies: { from, cell, dim: [nx, ny], round }, box: [bx, by, bz], first, cells, says }: Threads, p: readonly number[], far: number, deep: number, out: Float64Array): boolean {
+function threadBy({ lies: { from, cell, dim: [nx, ny], round }, box: [bx, by, bz], first, cells, says }: Threads, p: readonly number[], far: number, deep: number, out: Float64Array, bold = 1): boolean {
   const u = [0, 1, 2].map((c) => (p[c] - from[c]) / cell - 0.5);
   const [ux, uy, uz] = u;
   const [r, q] = [far / cell, deep / cell];
@@ -179,7 +185,7 @@ function threadBy({ lies: { from, cell, dim: [nx, ny], round }, box: [bx, by, bz
       const y = line - z * ny + oy;
       const d = ((x - ux) * (x - ux) + (y - uy) * (y - uy)) * flat + (z - uz) * (z - uz) * tall;
       if (d > 1) continue;
-      const score = says[j] - 4 * d;
+      const score = says[j] * bold - 4 * d;
       if (score <= best) continue;
       best = score;
       out[0] = from[0] + (x + 0.5) * cell;
@@ -188,6 +194,39 @@ function threadBy({ lies: { from, cell, dim: [nx, ny], round }, box: [bx, by, bz
     }
   }
   return best > -Infinity;
+}
+/** The spot near a place where most lies in the line of sight; its depth is where the most of that lies. In place. */
+function seenBy({ from, cell, dim: [nx, ny, nz], at }: Lies, place: Float64Array, o: number, far: number): void {
+  const [u, v, w] = [0, 1, 2].map((c) => (place[o + c] - from[c]) / cell - 0.5);
+  const r = Math.ceil(far / cell);
+  const [a0, b0] = [Math.round(u), Math.round(v)];
+  const n = 2 * r + 5;
+  const sum = new Float64Array(n * n);
+  for (let b = 0; b < n; b += 1) for (let a = 0; a < n; a += 1) {
+    const [x, y] = [a0 + a - r - 2, b0 + b - r - 2];
+    if (x < 0 || y < 0 || x >= nx || y >= ny) continue;
+    for (let z = 0; z < nz; z += 1) sum[b * n + a] += at[(z * ny + y) * nx + x];
+  }
+  let best = -1;
+  let [X, Y] = [a0, b0];
+  for (let b = 2; b < n - 2; b += 1) for (let a = 2; a < n - 2; a += 1) {
+    const [x, y] = [a0 + a - r - 2, b0 + b - r - 2];
+    const d = ((x - u) * (x - u) + (y - v) * (y - v)) / (r * r);
+    if (d > 1) continue;
+    let near = 0;
+    for (let j = -2; j <= 2; j += 1) for (let i = -2; i <= 2; i += 1) near += sum[(b + j) * n + a + i] * (3 - Math.abs(i)) * (3 - Math.abs(j));
+    const score = near * (1 - 0.6 * d);
+    if (score > best) [best, X, Y] = [score, x, y];
+  }
+  if (best <= 0) return;
+  let [most, Z] = [-1, w];
+  for (let z = 0; z < nz; z += 1) {
+    let near = 0;
+    for (let j = -1; j <= 1; j += 1) for (let i = -1; i <= 1; i += 1) if (X + i >= 0 && Y + j >= 0 && X + i < nx && Y + j < ny) near += at[(z * ny + Y + j) * nx + X + i];
+    const score = near / (1 + ((z - w) * (z - w)) / (r * r));
+    if (score > most) [most, Z] = [score, z];
+  }
+  [X, Y, Z].forEach((c, k) => void (place[o + k] = from[k] + (c + 0.5) * cell));
 }
 /** Run together with the squares beside, so that single points are no strands. */
 export function softened(lies: Lies): Lies {
@@ -228,7 +267,7 @@ export function leastOf({ at }: Lies, share: number): number {
   }
   let [sum, i] = [0, 255];
   while (i > 0 && sum + steps[i] < share * all) sum += steps[i--];
-  return 2 ** (i / 8 - 16);
+  return pow(2, i / 8 - 16);
 }
 
 /**
@@ -253,8 +292,9 @@ export function levelOf(k: number, lies: Lies, seekers: readonly Seeker[], net: 
         bentBy(level, p);
         for (let c = 0; c < 3; c += 1) back[c] += at[c] - p[c] || 0;
       }
-      // (The one steered at looks farther, if there is nothing near.)
-      if (!threadBy(there, back, far * one, deep * one, got) && !(pin === true && threadBy(there, back, 1.7 * far * one, 1.7 * deep * one, got))) return void threads.fill(NaN, i * 3, i * 3 + 3);
+      // (The one steered at looks farther, and more for a thick one: one goes all the way in along it.)
+      const [wider, bold] = pin === true ? BEND.steered : [1, 1];
+      if (!threadBy(there, back, wider * far * one, wider * deep * one, got, bold)) return void threads.fill(NaN, i * 3, i * 3 + 3);
       threads.set(got, i * 3);
       const way = [0, 1, 2].map((c) => (Number.isNaN(at[c]) ? 0 : at[c] - got[c]));
       if (round) for (const [c, span] of [[0, nx * cell], [1, ny * cell]]) way[c] -= span * Math.round(way[c] / span);
@@ -278,6 +318,7 @@ export function levelOf(k: number, lies: Lies, seekers: readonly Seeker[], net: 
     // (Made gentler it may stop short: then again, wider, till it is there.)
     seekers.forEach(({ at, pin }, i) => {
       if (pin !== true || Number.isNaN(threads[i * 3])) return;
+      if (!round) seenBy(lies, threads, i * 3, BEND.last * one);
       const its = threads.slice(i * 3, i * 3 + 3);
       for (let turn = 0; turn < 6; turn += 1) {
         const now = [...its];

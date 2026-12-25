@@ -3,6 +3,7 @@ import { SEEING } from '../seeing/layers';
 import type { CyclicalState, View } from './sim';
 import type { Under } from './under-door';
 import type { UnderPatch } from './under-hairs';
+import { widthAt } from './cosmology';
 import { baseOf, heightOf, liftsOf, keepLifts, openAt } from './lift';
 import { H, W } from './rails';
 import { newCaster, type Caster, type Layer } from './web-cast';
@@ -24,7 +25,7 @@ export const PANE = {
   /** How the depth is seen, in shares of the way to what one steers at: nothing nearer than, all from, then to a third in, beginning at. */
   slab: [0.2, 0.7, 0.28, 1.12] as readonly number[],
   /** A finer patch is asked for so many depths before its own size. */
-  ahead: 1.1,
+  ahead: 1.6,
   /** Its middle lies where the window's will be at so many times its own nearness; another is asked for when it is off by so much of its width. */
   meets: 1.4,
   off: 0.3,
@@ -34,6 +35,10 @@ export const PANE = {
   anew: [12, 5] as readonly number[],
   /** Light, against the web in depth. */
   light: 1,
+  /** Past its own size a patch has ever fewer points in the window: its light rises by so many doublings a depth, so that the picture doesn't sag before the next one is all there. */
+  rises: 0.9,
+  /** About so many points a picture, and a layer of it at most: dealt by how much each layer shows, so that a third one coming in takes from the others, little by little. */
+  budget: [46_000, 32_000] as readonly number[],
   /** Steps with no use for it, and the helper is let go. */
   ends: 3600,
   /** For the benches: today's picture, with the web kept. */
@@ -48,6 +53,8 @@ export function endUnder(): void {
   pane?.helper?.end();
   pane = null;
 }
+/** For the benches: the web of the last picture by itself. */
+export const underWeb = (): Uint32Array | null => pane?.web ?? null;
 export const underWaits = (): boolean => pane !== null && !pane.failed && pane.near.patches.length === 0;
 
 const shortest = (d: number, span: number): number => d - span * Math.round(d / span);
@@ -92,8 +99,8 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
   if (its.failed || its.asking !== null || its.came.length > 0) return;
   const deep = 1 + Math.log2(true1) / 2;
   const looks = true1 > 1.05 || its.rests >= PANE.rests;
-  if (!looks) return;
-  const { dot, at } = steeredAt(state, env, view, true1);
+  const { dot, at } = looks ? steeredAt(state, env, view, true1) : { dot: -1, at: [0, 0] as const };
+  const held = state.root.aim !== null && state.root.aim.dot === dot;
   if (dot < 0) return;
   const there = near.patches.filter((it) => !it.goes).map((it) => it.patch as UnderPatch);
   const takes = Math.max(0.05, its.takes * its.pace);
@@ -130,7 +137,8 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
     const by = shiftOf(state, patch, minute, open);
     const far = Math.max(Math.abs(shortest(middle[0] - patch.middle[0] - by[0], W)), Math.abs(shortest(middle[1] - patch.middle[1] - by[1], H)));
     if (far > (deep > k + 0.8 ? 0.5 : PANE.off) * wideOf(k)) return k === DEPTHS.first ? anew() : send({ depth: k, dot, at: middle, ...ends });
-    if (patch.minute !== first.minute) return send({ depth: k, dot, at: middle, ...ends });
+    // (Made for a neighbour, before the wheel took hold of this one: it hangs on this one's thread from here on. Far past a patch's own size the finer ones say where.)
+    if (patch.minute !== first.minute || (held && patch.pin !== dot && deep < k + 0.8)) return send({ depth: k, dot, at: middle, ...ends });
   }
   if (true1 < 1.05) return;
   const next = following(near, minute, takes, HOUR.to) as UnderPatch | null;
@@ -241,21 +249,28 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
     }
     return zooms * Math.min(1, sum);
   };
-  const eye: Eye = { ...still1, at: [0, 0, 0], lens: w / 2 / (baseOf(w, h) * view.k) };
   // (The first patch is all there from the start for `web-near.ts`; how much of it is seen goes by `zooms`, as the dust does: so the one takes the other's place.)
   const size = sizeAt(Math.max(DEPTHS.first, 1 + Math.log2(true1) / 2));
   // (The stand of `web-near.ts`, in the space of the finest patch that is there: what one looks at.)
   const finest = near.patches.filter((it) => !it.goes).at(-1) ?? first;
   const own = shiftOf(state, finest.patch as UnderPatch, minute, open);
+  // (The map spreads in steps of a 512th, which a crowd of dots doesn't show and a whole web does: it goes evenly, about the galaxy steered at. Never a fifth of a cell between the two.)
+  const smooth = Math.abs(widthAt(state.rails.f) / view.k - 1) < 0.002 ? widthAt(state.rails.f) : view.k;
+  const held1 = placeOf(state, (finest.patch as UnderPatch).pin);
+  const eyeX = view.cx + shortest(held1[0] - view.cx, W) * (1 - view.k / smooth);
+  const eyeY = view.cy + shortest(held1[1] - view.cy, H) * (1 - view.k / smooth);
+  const eye: Eye = { ...still1, at: [0, 0, 0], lens: w / 2 / (baseOf(w, h) * smooth) };
   const { over } = layersOf(near, { at: [view.cx - own[0], view.cy - own[1], (finest.patch as UnderPatch).at[2] - size], turn: 0, tip: 0, size }, w, h, minute);
   const way = 1 / seen;
+  const shows = ({ much, there }: { much: number; there: number }): number => much * (1 - 0.6 * there);
+  const all = over.reduce((sum, layer) => sum + shows(layer), 1e-6);
   const layers: Layer[] = over.map((layer) => {
     const patch = near.patches.find((it) => it.shown === layer.shown)?.patch as UnderPatch;
     const by = shiftOf(state, patch, minute, open);
     const one = 1 / (2 * patch.ball);
     const s = way * one;
-    const look: Look = { about: [0, 0, 0], open: 1, near: PANE.slab[0] * s, clear: PANE.slab[1] * s, haze: PANE.slab[2] * s, from: PANE.slab[3] * s, cap: 8, cut: null };
-    return { ...layer, light: layer.light * PANE.light, much: layer.much * zooms, look, eye: { ...eye, at: [shortest(view.cx - by[0] - patch.middle[0], W) * one, shortest(view.cy - by[1] - patch.middle[1], H) * one, (-height - by[2] - patch.middle[2]) * one] } };
+    const look: Look = { about: [0, 0, 0], open: 1, near: PANE.slab[0] * s, clear: PANE.slab[1] * s, haze: PANE.slab[2] * s, from: PANE.slab[3] * s, cap: 8, cut: null, budget: Math.max(2000, Math.min(PANE.budget[1], (PANE.budget[0] * shows(layer)) / all)) };
+    return { ...layer, light: layer.light * PANE.light * 2 ** (PANE.rises * Math.max(-0.3, Math.min(1, 1 + Math.log2(true1) / 2 - patch.depth))), much: layer.much * zooms, look, eye: { ...eye, at: [shortest(eyeX - by[0] - patch.middle[0], W) * one, shortest(eyeY - by[1] - patch.middle[1], H) * one, (-height - by[2] - patch.middle[2]) * one] } };
   });
   if (layers.length === 0) return null;
   const ground = state.ground === 0 ? 0xff000000 : state.ground;

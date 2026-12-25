@@ -174,6 +174,20 @@ One web, seen as a shape in black, as web behind web, and as a room one is in. I
 
 Its proof: `Temp/check-omega-web-depth.cjs` (a minute; `--plants`: each fault). Benches: `Temp/WEB-DEPTH/` (`browser.cjs` a real browser, or an engine alone; `sheet.sh` the shape through the hour; `reach.cjs` how far dots go, cycle by cycle; `ride.cjs` the page by the hand, `speed.cjs` old against new, `film.cjs`).
 
+## Into the rope: the web under the map (behind a switch: `UNDER.on` in `under-words.ts`, or an address ending in `?journey=under`; 2026-12-25)
+
+Rolled into the map, its threads turn into ropes, strands and hairs. The map stays in charge (camera, wheel, pointer, words, falls); the web only lies beneath its galaxies.
+
+| File | What it does |
+|---|---|
+| `under-words.ts`, `under-door.ts`, `under-far.ts` | the switch; the way in: `sim.ts` `renderPane` asks `underNow` once a picture (null: the map alone, cell for cell); nothing is fetched before it is wanted |
+| `under-pane.ts` | the page's side: which patches there are and which is wanted next, how the map's camera sees them, the dust going out as the web comes up (`PANE`) |
+| `under-hairs.ts` | the helper's side, and THE ONE DOOR for finer cloth: a place, a depth, a minute, a bend in; points with light and ink out. A chain of patches with one bend, which goes on as the hour runs |
+| `under-bend.ts`, `under-cloth.ts` | the bend: across, the map says; a smooth field over places, nowhere steeper than a quarter, so no thread breaks or doubles. The cloth laid into squares, in which each galaxy looks for its thread |
+
+How deep a galaxy's thread lies goes to the map's own depth (`keepLifts`), once a cycle, while the view is so far out that it doesn't show. The map draws its places apart as the hour runs (`spreadAt`): the web goes by the true width, so the map's zoom 48 is depth 4.5 at 27:00.
+Its proof: `Temp/check-omega-under.cjs` (`--plants`: each fault). Benches: `Temp/INTO-THE-ROPE/` (`still.cjs` the bend at rest, `rolls.cjs` every roll, `speed.cjs`, `helper.cjs`, `film.cjs`).
+
 ## One more roll out: past the whole map (behind a switch: `JOURNEY.out` in `web-words.ts`, or an address ending in `?journey=out`; 2026-12-25)
 
 At the whole map (W, or rolled out as far as it goes) one more roll takes the view on, by ONE camera, into the web the map lies in, till that hangs in black as a shape; rolled in, or by W or ESC, one is home and the map stands as it was left. The chart (`survey.ts`) stands beneath it all the while, untouched. Off, not a file of it is fetched. All in `cyclical/`:

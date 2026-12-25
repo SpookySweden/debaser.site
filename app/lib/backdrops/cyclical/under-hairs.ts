@@ -232,8 +232,8 @@ function newLevel({ levels, map, on }: Chain, run: Run, k: number, pin: number, 
   const wide = wideOf(k);
   const cell = wide / 384;
   const laid = softened(softened(liesOf(run, at, [440, 260, 64], cell, 3, (p) => bent(levels, p), 0.02 * wide)));
-  // (First which rope: by how thick it is alone. Finer: which strand, by how far it stands out.)
-  const lies = k === DEPTHS.first ? laid : stoodOut(laid);
+  // (First which rope: by how thick it is alone. Finer, and for one in a hollow from the start: which strand, by how far it stands out.)
+  const lies = k === DEPTHS.first && on[pin] === 1 ? laid : stoodOut(laid);
   const seekers: Seeker[] = [];
   for (let i = 0; i < on.length; i += 1) {
     if (Number.isNaN(map[i * 3]) || (i !== pin && on[i] === 0 && k === DEPTHS.first)) continue;
