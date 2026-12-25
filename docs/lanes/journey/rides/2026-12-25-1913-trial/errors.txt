@@ -1,0 +1,8 @@
+all (?journey=1&land=soft): 142 stills; worker.evaluate: Target page, context or browser has been closed
+  the sky's thread was ended
+  the ride: worker.evaluate: Target page, context or browser has been closed
+    at inside (/home/user/r4/tree/Temp/JOURNEY/ride.cjs:210:42)
+    at look (/home/user/r4/tree/Temp/JOURNEY/ride.cjs:211:24)
+    at made (/home/user/r4/tree/Temp/JOURNEY/ride.cjs:279:27)
+    at async still (/home/user/r4/tree/Temp/JOURNEY/ride.cjs:295:38)
+    at async ride (/home/user/r4/tree/Temp/JOURNEY/ride.cjs:419:9)
