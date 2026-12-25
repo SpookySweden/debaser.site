@@ -5,7 +5,7 @@ import { BURN, CLOSE, bandedDisc, cloudDisc, sunClose } from './closeup';
 import { equatorOf, turnBody } from './turns';
 import { fill, veilOf } from './veil';
 import { type Cover, sunBurn, sunEdge } from './suns';
-import { type Climate, LAT, LON, WEATHER, conditionsOf, ready, ruleGrid } from './climate';
+import { type Climate, type Eye, LAT, LON, WEATHER, conditionsOf, eyeAt, ownSeas, ready, ruleGrid } from './climate';
 import { AIR, AIR_FROM, AIR_RUNGS, airSky, dayOf, descentOf } from './air';
 import { BIGGEST_DISC, bendRim, bendSky } from './lensing';
 import { HEART_LEAST, HEART_REACH, drawHeart } from './heart';
@@ -61,8 +61,16 @@ function weatherOf(state: StarState, system: number, planet: number): Climate | 
   if (ready(grid, worldClock(state), planet)) return grid;
   const conditions = conditionsOf(state.systems, system, planet);
   if (conditions === null) return null;
-  ruled.grid = ruleGrid(conditions, worldClock(state), ruled.grid);
+  // (CLIMATE FIRST: with what is known of it already.)
+  ruled.grid = ruleGrid(state.features.omega ? ownSeas(conditions, { left: 0 }) ?? conditions : conditions, worldClock(state), ruled.grid);
   return ruled.grid;
+}
+/** CLIMATE FIRST: where the world's one great storm stands in this weather (none: undefined, as on most). */
+function eyeOf(state: StarState, system: number, planet: number, climate: Climate): Eye | undefined {
+  if (!state.features.omega || climate === ruled.grid) return undefined;
+  const conditions = conditionsOf(state.systems, system, planet);
+  const own = conditions === null ? null : ownSeas(conditions, { left: 0 });
+  return own === null ? undefined : eyeAt(own, climate.tick);
 }
 /**
  * EYE WORLDS (`terrain/eye.ts`): the same weather gathered over its living ring, for all that is drawn or heard of it outside
@@ -547,7 +555,7 @@ export function drawBodies(f: AddBodies) {
           clock: state.clock,
           airClock: airClock(state),
           manmade: values.manmade === true,
-          weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt },
+          weather: climate === null ? null : { cloud: climate.cloud, storm: climate.storm, rows: LAT, cols: LON, sunAt: climate.sunAt, eye: eyeOf(state, s.system[n], (s.which[n] - 1) % 16, climate) },
         });
         if (groundDrawn.near) groundNear = true;
         groundMs = (groundMs < 0 ? 0 : groundMs) + (CARE.now() - groundFrom);

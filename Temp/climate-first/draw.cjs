@@ -12,7 +12,7 @@ const all = L.Bo.makeBodies(L.systems); const list = []; for (const s of all) fo
 function weather(b) {
   const plain = L.C.conditionsOf(L.systems, b.system, b.planet); if (plain === null) return null; const c = L.C.ownSeas(plain, { left: 1e9 }); let best = 0, near = -2, tmp;
   for (let n = 0; n < 6000; n += 3) { tmp = L.C.ruleGrid(c, (9000 + n) * L.C.CLIMATE_DT, tmp); const north = c.own ? -tmp.sunNorth : tmp.sunNorth; const at = Math.cos(tmp.sunAt - sunLon) * Math.cos(north) * Math.hypot(sun[0], sun[2]) + Math.sin(north) * sun[1]; if (at > near) [near, best] = [at, 9000 + n]; }
-  const grid = L.C.startClimate(c, best, 0); while (grid.tick < best) L.C.stepClimate(grid, c, 0); return { ...grid, sunAt: grid.sunAt };
+  const grid = L.C.startClimate(c, best, 0); while (grid.tick < best) L.C.stepClimate(grid, c, 0); return { ...grid, eye: L.C.eyeAt?.(c, best) };
 }
 const want = only === '' ? Array.from({ length: 50 }, (_, n) => n) : only.split(',').map(Number); fs.mkdirSync(out, { recursive: true });
 (async () => { for (const n of want.filter((_, i) => i % +parts === +part)) { const from = Date.now(); const b = list[Math.floor(((n + 0.5) * list.length) / 50)]; const grid = weather(b); let last = null;

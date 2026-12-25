@@ -1,5 +1,28 @@
 # CLIMATE FIRST: report, newest first
 
+## Push 3, FIFTY: clouds by the winds (`CLIMATE_FIRST.winds`), and one great storm (`CLIMATE_FIRST.storm`), both off
+**The sheet:** `pictures/fifty-clouds.png` (climate, seas, winds, storm on; air as dealt). Eight of them large: `pictures/clouds-large.png`. **9 of the fifty are kept worlds and can't change: 1 2 4 6 10 14 15 27 34.** Whoever counts how many are known again should know that.
+
+**Kept:** off, and on the kept worlds, the clouds' map and what the door says of it are the same to the last bit. Hard edges. `cloudAt` is still the one door: seen from space, from 110 km and from 3 km, 99 to 100 of 100 cells say what it says. **Better:**
+| Law | How | Measured |
+|---|---|---|
+| Cloud is drawn out by its wind | the same noise, asked where that air was some hours before; the winds swing north and south, for no jet runs like a rail | drawn out 0.41 (0: alike all ways, 1: only stripes), today 0.32 |
+| Weather is as large as the turning makes it | few belts, great patches; many belts, small ones | 13 edges from pole to pole on a slow world, 56 on a fast one, never fewer as it turns faster |
+| How much cloud there is comes from warmth and sea | twice as much water in the air for every ten degrees or so, if there is a sea to give it | warm sea worlds 0.21 of the sky, frozen ones 0.01 |
+| A sky can be shut | past half cover the open places close | at full cover 0 of 100 open (before: 37). 7 worlds of 564 are shut |
+| One great storm | over the widest warm sea under much light, or for good between two belts where no land breaks them; its cloud is wound round an open eye | 60 worlds of 564 |
+
+- **The great storm is in the weather itself** (`climate.ts` `layGreat`): so the storms one can follow, the inside of a storm and the shadow on the ground find it without being told. It takes the strength of the others on its world.
+- **Cost, once a world:** clouds' map +11 ms over today's 39 (allowed 15); climate and name +0.01 ms (allowed 5); its seas for the weather 10 ms, in pieces of under one a step. **In a picture:** a look through the door costs 0.19 in place of 0.18 thousandths of a millisecond (one number read, one question asked).
+
+**For `docs/lanes/weather-way`** (it gives the same clouds a body): go on asking `cloudAt`, nothing else, and hand it two things. (1) The clouds' own map as `detailOf` gives it, WHOLE: it is one number longer now, and that last number says by which law it is read. (2) In the weather, `eye` (`climate.ts` `eyeAt(conditions, tick)`), or a great storm has its cloud but no eye and no arms. A cloud's top wants the grid's `storm`, which is high there already.
+
+**What isn't right**
+- An EDIT of a world's turning leaves its clouds' map as it was made; its belts of rain and its weather follow, the streaks don't until the page is loaded again.
+- The plain disc of a world not yet come close to reads only the coarse weather: the great storm is a pale patch there, without arms.
+- The great storm stands where the law puts it. It sways, or goes round with its belt; it is never born and never dies.
+- The weather's bands still swing with the hour: most cloud stands on the evening side of every world, as it did.
+
 ## Push 2, FIFTY: the causes and the feedbacks (`CLIMATE_FIRST.on`), and air by cause (`CLIMATE_FIRST.air`), both off
 **Three sheets, the same fifty worlds, place, distance and light:** `pictures/fifty-today.png` · `pictures/fifty-climate.png` (climate by cause, air as dealt) · `pictures/fifty-climate-and-air.png` (climate and air by cause). They are to be judged without words, so none here.
 

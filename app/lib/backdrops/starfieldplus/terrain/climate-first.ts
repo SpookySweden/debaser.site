@@ -16,6 +16,10 @@ import type { WorldKind } from './planet';
 export const CLIMATE_FIRST = {
   /** The weather knows each world's own seas (`../climate.ts`): water comes off where the ball shows water. */
   seas: false,
+  /** Cloud lies as the winds blow (`terrain/globe.ts` `detailRows`, `cloudOver`): drawn out along them, as large as the world's turning makes weather; as much of it as its warmth and its sea give; a sky may be shut. */
+  winds: false,
+  /** One great storm on a world whose sea, warmth, light and turning keep one alive (`greatOf`); asks for `seas` and `on`. */
+  storm: false,
   /** A world's sea, warmth, ice and fire by cause, its name read off at the end. */
   on: false,
   /** ...and its air too (`airByCause`), instead of the throw that leaves four in ten without any. Waits for the word. */
@@ -215,4 +219,61 @@ export function airByCause(c: Pick<Causes, 'radius' | 'light' | 'sunHeat' | 'giv
   if (hard >= line) return 0;
   const bars = (c.given / Math.max(0.02, 1 - c.given)) * r * Math.min(1, (line / hard - 1) * 2);
   return bars / (bars + 1.13);
+}
+
+/* ------------------------------------------------------------------ its clouds */
+
+/** How much cloud there is for the weather to make, beside a middling world's (1): water in the air doubles with every ten degrees or so (Clausius, Clapeyron), as far as there is a sea to give it. */
+export const cloudsGiven = (f: Pick<First, 'global' | 'water'>): number => clamp((0.2 + 0.9 * Math.sqrt(f.water)) * Math.exp((clamp(f.global, -200, 32) - 14) / 26), 0.05, 1.5);
+/** How far its sky is shut for good: a warm sea nearly all round, under air enough to hold up the cloud. */
+export const skyShut = (f: Pick<First, 'global' | 'water'>, thick: number): number => ramp(24, 40, f.global) * ramp(0.6, 0.85, f.water) * ramp(0.2, 0.45, thick);
+const ramp = (a: number, b: number, x: number): number => {
+  const t = clamp((x - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+/** A world's one great storm: where it stands (its latitude, north over 0, and longitude on the ground), how wide (radians, middle to rim), how strong, how far it wanders and which way it goes round on the sphere (radians a second; 0: it only sways). */
+export type Great = { north: number; lon: number; wide: number; power: number; goes: number };
+
+/**
+ * Whether a world keeps one great storm, and where. Two ways to keep one alive: A WARM WIDE SEA under much light on a world that turns enough to wind it up (on the Earth: over 26 degrees at the sea, 5 or more
+ * from the equator, or it doesn't turn: Gray 1968); or FOR GOOD between two belts of wind that go opposite ways, where no land breaks it (Jupiter's red spot). `seaAt`: 1 where the 16 x 32 cells are sea, the first row north.
+ */
+export function greatOf(f: Pick<First, 'global' | 'spread' | 'water'>, c: { light: number; spin: number; thick: number; belts: number }, seaAt: (row: number, col: number) => boolean): Great | undefined {
+  const turns = Math.abs(c.spin) / 0.08;
+  if (c.thick < 0.2 || turns < 0.5) return undefined;
+  const wide = clamp(0.42 / Math.sqrt(turns), 0.26, 0.5);
+  // Between two belts: a whole row of open sea there, on a world that turns fast.
+  if (c.belts >= 4 && f.global > 0) {
+    for (const row of [Math.floor(8 - 16 / c.belts / 2 - 0.01), Math.floor(8 + 16 / c.belts / 2)]) {
+      let sea = 0;
+      for (let i = 0; i < 32; i += 1) sea += (seaAt(row - 1, i) ? 1 : 0) + (seaAt(row, i) ? 1 : 0) + (seaAt(row + 1, i) ? 1 : 0);
+      if (sea >= 90) return { north: ((7.5 - row) * Math.PI) / 16, lon: 0, wide: wide * 0.85, power: 0.9, goes: -0.004 };
+    }
+  }
+  // The middle of the widest warm sea.
+  if (c.light < 0.8) return undefined;
+  let best = 0;
+  let at: Great | undefined;
+  for (let row = 3; row < 13; row += 1) {
+    const north = ((7.5 - row) * Math.PI) / 16;
+    if (Math.abs(north) < 0.12 || Math.abs(north) > 0.7) continue;
+    // (Its yearly warmth, as `biome.ts` has it for a middling lean; summer adds some ten.)
+    if (f.global - f.spread * 0.24 * (3 * Math.sin(north) ** 2 - 1) + 8 < 26) continue;
+    for (let i = 0; i < 32; i += 1) {
+      let room = 0;
+      while (room < 6 && openSea(seaAt, row, i, room + 1)) room += 1;
+      if (room > best) [best, at] = [room, { north, lon: ((i + 0.5) * Math.PI) / 16, wide: Math.min(wide, 0.12 + room * 0.1), power: 0.75, goes: 0 }];
+    }
+  }
+  return best >= 2 ? at : undefined;
+}
+/** Whether all round a cell, `far` cells off, is sea. */
+function openSea(seaAt: (row: number, col: number) => boolean, row: number, col: number, far: number): boolean {
+  for (let n = 0; n < 12; n += 1) {
+    const [a, b] = [Math.round(far * Math.sin((n * Math.PI) / 6)), Math.round(far * Math.cos((n * Math.PI) / 6))];
+    const j = row + a;
+    if (j < 0 || j > 15 || !seaAt(j, (col + b + 32) % 32)) return false;
+  }
+  return true;
 }
