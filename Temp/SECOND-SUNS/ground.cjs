@@ -49,13 +49,15 @@ console.log(`${system.name} world ${P}: ${world.kind}, heats ${[system, ...syste
 const zero = { t: galaxy.t, heldT: galaxy.heldT, heldClock: galaxy.clock - 0 - (galaxy.clock - galaxy.heldClock), heldAir: galaxy.heldAir };
 const [t0, day0] = [M.SP.simTime(galaxy), galaxy.clock - galaxy.heldClock];
 /** The world time so many seconds from when it was come to: orbits, days and air. */
-function hour(sec) {
+let season = 0;
+function hour(from) {
+  const sec = from + season;
   galaxy.heldT += galaxy.t - (t0 + sec);
   galaxy.t = t0 + sec;
   if (galaxy.simRate !== undefined) galaxy.simT = t0 + sec;
   galaxy.heldClock = galaxy.clock - (day0 + sec);
   galaxy.heldAir = galaxy.t + galaxy.heldT - (zero.air ??= galaxy.t + galaxy.heldT - galaxy.heldAir) - sec;
-  if (WAVES > 0) globalThis.WAVES_AT = 1000 + (sec - num('from', 0)) * WAVES;
+  if (WAVES > 0) globalThis.WAVES_AT = 1000 + (from - num('from', 0)) * WAVES;
 }
 /** The ways to its suns, in its own frame. */
 function suns() {
@@ -72,6 +74,14 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const unit = (a) => { const l = Math.hypot(...a); return a.map((x) => x / l); };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const deg = (r) => (r * 180) / Math.PI;
+// `--apart 32`: from the first time in its year that its two suns stand so many degrees apart (every `--t`, `--from` and `--find` counts from then).
+if (opt('apart', '') !== '') {
+  const want = num('apart', 32), angle = (sec) => { hour(sec); const [a, b] = suns(); return deg(Math.acos(Math.max(-1, Math.min(1, dot(a, b))))); };
+  let [found, least] = [-1, [999, 0]];
+  for (let sec = 0; sec < 60_000 && found < 0; sec += 2) { const off = Math.abs(angle(sec) - want); if (off < least[0]) least = [off, sec]; if (off < 1) found = sec; }
+  season = found < 0 ? least[1] : found;
+  console.log(`its suns ${angle(0).toFixed(0)} degrees apart, ${season} s from now`);
+}
 const pts = TE.fibonacci(6000);
 const spotOf = (n, way) => {
   const p = [pts[n * 3], pts[n * 3 + 1], pts[n * 3 + 2]];
