@@ -1,4 +1,4 @@
-import { thickOf } from './one-light';
+import { thickAt, thickOf } from './one-light';
 import { armAngle, armsOf, BAR, RADIUS, type Kind } from './layout';
 
 /**
@@ -170,7 +170,7 @@ export function stampAt(pixels: Uint32Array, w: number, h: number, cx: number, c
       if (i < 0 || i >= n || row2 < 0 || row2 >= n) continue;
       const at = row2 * n + i;
       const d = dens[at];
-      if (d === 0 || (d * gain) / 255 <= (loose ? grainOf(x - gx, y - gy, seed + 11) : BAYER[row + (x & 3)])) continue;
+      if (d === 0 || (gain === 1 ? d / 255 : thickAt(d, gain)) <= (loose ? grainOf(x - gx, y - gy, seed + 11) : BAYER[row + (x & 3)])) continue;
       if (part < 1 && (loose ? grainOf(x - gx, y - gy, seed + 3) : grainOf(i, j, seed + 3)) >= part) continue;
       let s = shift[at];
       if (s < 0 && grainOf(i, j, seed) >= young) s = 0;

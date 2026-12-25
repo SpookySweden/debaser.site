@@ -54,7 +54,7 @@ export function grainsFor(thick: Uint16Array, half: number, flat: number, inks: 
       if (count === 0) continue;
       const lies = d * 16 + 8;
       const tone = lies >= 180 ? 2 : lies >= 90 ? 1 : 0;
-      const n = (count * Math.min(1, (lies / 255) * gain)) / (half * half);
+      const n = (count * thickAt(lies, gain)) / (half * half);
       lit += n;
       // (A young one shows young or not.)
       has += n * (s === 0 ? young * light(tone) + (1 - young) * light(3 + tone) : light(s * 3 + tone));
@@ -66,7 +66,8 @@ export function grainsFor(thick: Uint16Array, half: number, flat: number, inks: 
     with_(gain);
     if (has <= 0) break;
     const by = Math.min(want / has, most / lit);
-    gain = Math.max(0.1, Math.min(MOST, gain * by));
+    // (Never fewer than it was made with: a small spiral whose core alone has the light was left a white square with no arms.)
+    gain = Math.max(1, Math.min(MOST, gain * by));
     if (Math.abs(by - 1) < 0.02) break;
   }
   with_(gain);
@@ -74,6 +75,10 @@ export function grainsFor(thick: Uint16Array, half: number, flat: number, inks: 
   out.each = has > 0 ? Math.max(1, want / has) : 1;
 }
 const MOST = 60;
+/** The thickest its grains are made to lie anywhere (of 1): some black stays between them in its very middle. */
+const OPEN = 0.7;
+/** What share of the cells that lie so thick (0 to 255) is lit with so much of `gain`. */
+export const thickAt = (lies: number, gain: number): number => (gain <= 1 ? (lies / 255) * gain : Math.max(lies / 255, Math.min(OPEN, (lies / 255) * gain)));
 /** The most of its oval a stamp's grains fill: with more they close up. */
 const LIES = 0.2;
 /** A colour with so many times the light, its hue as it is, no further than a colour goes. */
