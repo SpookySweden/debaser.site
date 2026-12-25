@@ -85,7 +85,7 @@ void main() {
     if (slope < -0.05 && u > reach) { float next = min((u - reach) * m.z * uCHow.z / -slope, 2.0 / (uCHalf[on_map] * ${MAP}.0)); if (next > least) { t += next; was = max(was, t - 150.0); vWas = -0.2; continue; } }
     if (slope > 0.05 && u < 0.0) { t += min(-u * m.z * uCHow.z / slope + 5.0, 16.0 / (uCHalf[on_map] * ${MAP}.0)); was = max(was, t - 60.0); vWas = -0.2; continue; } /* (And from below up to its floor.) */
     vec3 o = d * t; float v = cIn(o, h, m, px, true); if (t < 600.0) v -= opens(o, alt * (uCHow.z - 1.0) / r); looks += 1; if (v > 0.0) { on = t; vOn = v; break; } was = t; vWas = v; beside = v > -0.29; /* (Then the free air is too short to be worth asking.) */ float late = float(looks) / float(uLooks);
-    t += min(max(max(uFine * t, uFine * 2500.0) * mix(1.0, 10.0, late * late * late) * clamp(-v * 10.0, 0.4, 1.5), min(-v - 0.06, 0.6) * ${HEAP * 0.35}.0), 500.0 * uCHow.z / max(1e-4, abs(slope)));
+    t += min(max(max(uFine * t, uFine * 2500.0) * mix(1.0, 10.0, late * late * late) * clamp(-v * 10.0, 0.4, 1.5), min(min(-v, 0.6) * ${HEAP}.0, max(250.0, 0.25 * t))), 500.0 * uCHow.z / max(1e-4, abs(slope)));
   }
   /* (Where the looks end while it brushes along a cloud, there is cloud: a hole there would be a crumb of land in the middle of it.) */
   if (on < 0.0 && looks == uLooks && vWas > -0.16 && t < 40000.0) { on = t; vOn = 1e-3; }
