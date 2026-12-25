@@ -325,7 +325,7 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
     source = w === prepared ? files : new Files(); if (source !== null && source !== files) source.grow({ made: w }, null);
     const made = new Round(source as Files, look);
     if (boot !== null && source !== null) made.helpers = new LandHelpers(source, boot.startLand);
-    if (w === prepared) waiting = things;
+    if (w === prepared) waiting = things; else made.anywhere = true; // (THINGS ANYWHERE: another world has no packed list; what stands there its helpers make, square by square.)
     return made;
   };
 

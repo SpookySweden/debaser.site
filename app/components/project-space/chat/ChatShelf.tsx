@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { createMockChatRepository } from '../../../lib/project-chat/mock-chat-repository';
+import { getChatRepository } from '../../../lib/project-chat/repository';
 import { CHAT_LIMITS, canTalk } from '../../../lib/project-chat/rules';
 import type { ChatChannel } from '../../../lib/project-chat/types';
 import { canManage } from '../../../lib/project-space/rules';
@@ -66,7 +66,7 @@ type ChatShelfProps = { project: Project; role: ProjectRole | null; viewer: Proj
 
 /** A project's CHAT: channels on the left, the lines in the middle, the people on the project on the right. */
 export default function ChatShelf({ project, role, viewer, repository }: ChatShelfProps) {
-  const chat = useMemo(() => createMockChatRepository(viewer), [viewer]);
+  const chat = useMemo(() => getChatRepository(viewer), [viewer]);
   const [channels, setChannels] = useState<ChatChannel[] | null>(null);
   const [unread, setUnread] = useState<Record<string, number>>({});
   const [at, setAt] = useState<string | null>(null);
@@ -105,6 +105,21 @@ export default function ChatShelf({ project, role, viewer, repository }: ChatShe
       cancelled = true;
     };
   }, [project.id, repository, signedIn]);
+
+  // Opening another channel: the one just left has been read, so its NEW count is asked again.
+  useEffect(() => {
+    if (!signedIn || at === null) return;
+    let cancelled = false;
+    chat
+      .unread(project.id)
+      .then((counts) => {
+        if (!cancelled) setUnread(counts);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [at, chat, project.id, signedIn]);
 
   if (!signedIn) return <p className="p-3 text-label font-bold text-ink">SIGN IN TO SEE THE CHAT.</p>;
 
