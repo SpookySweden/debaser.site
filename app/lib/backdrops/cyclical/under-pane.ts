@@ -44,6 +44,8 @@ export const PANE = {
   rises: 0.9,
   /** About so many points a picture, and a layer of it at most: dealt by how much each layer shows, so that a third one coming in takes from the others, little by little. */
   budget: [27_000, 24_000] as readonly number[],
+  /** Less of a depth than this isn't drawn. */
+  least: 0.08,
   /** Steps with no use for it, and the helper is let go. */
   ends: 3600,
   /** For the benches: today's picture, with the web kept. */
@@ -272,7 +274,9 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
   const eyeX = view.cx + shortest(held1[0] - view.cx, W) * (1 - view.k / smooth);
   const eyeY = view.cy + shortest(held1[1] - view.cy, H) * (1 - view.k / smooth);
   const eye: Eye = { ...still1, at: [0, 0, 0], lens: w / 2 / (baseOf(w, h) * smooth) };
-  const { over } = layersOf(near, { at: [view.cx - own[0], view.cy - own[1], (finest.patch as UnderPatch).at[2] - size], turn: 0, tip: 0, size }, w, h, minute);
+  const { over: every } = layersOf(near, { at: [view.cx - own[0], view.cy - own[1], (finest.patch as UnderPatch).at[2] - size], turn: 0, tip: 0, size }, w, h, minute);
+  // (A depth of which there is next to nothing yet costs as much as a whole one: it comes in from nothing a little later.)
+  const over = every.map((layer) => ({ ...layer, much: (layer.much - PANE.least) / (1 - PANE.least) })).filter((layer) => layer.much > 0);
   const way = 1 / seen;
   const opened = clear(Math.log(true1 / PANE.opens[0]) / Math.log(PANE.opens[1] / PANE.opens[0]));
   // (How thick a layer is seen about the plane one looks at, in shares of the way to it.)
