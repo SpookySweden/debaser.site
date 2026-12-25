@@ -6,7 +6,7 @@ On `claude/record-alive`, over `claude/the-line-waiting` (the keeper had joined 
 2. **Such a ball doesn't stand within 2 seconds.** With the two helpers, in Node, all 102 squares stand 5 s after the coarse land on a sea world, 8 on a green one, 15 on a desert. Half goes into REGION's land, which it has to read: from the coarse land alone it was off nearly twice as far. Until then the page draws today's ball.
 3. **Land comes slower than one falls.** A view's 224 squares (levels 4 to 7) take the two helpers some 41 to 47 s, half of them about 25. Growing the land is the greater part (some 80 ms a piece), a square itself 90 to 180 ms warm. The fall must wait for its land, as `fly-the-land` lets it. Level 2 is the slowest: its coasts ask the level below, some seconds a square.
 4. **No real card and no weak machine has run it.** All browser pictures come from a processor imitating a card, which takes the cores the helpers want: there the first other ball took 50 s.
-5. **It isn't switched on by this branch.** `claude/fly-the-land` (eb0e9a626) has taken it in: its page reads the two files, and what its packed squares lack the helpers make. To do without them, see P3 below. (`for-fly-the-land.patch` was for their older page and is done with.)
+5. **It isn't switched on by this branch.** `claude/fly-the-land` (eb0e9a626) has taken it in: its page reads the two files, and what its packed squares lack the helpers make. To do without them, see P3 below.
 6. From space 48, from 700 km 135 of 193,800 cells differ from the bench's: rivers' places are rounded in the file.
 7. A step can last 35 ms, and telling a face of a new ball half a second or more. Only the helper waits, never the page.
 8. **Memory, reckoned and not measured:** some 60 MB of land in each helper, 15 of METRE's pieces, 15 of shares and heights; while a new ball is told 50 more; 60 on the page.
@@ -46,7 +46,7 @@ Heights, inks, looks and every law. The bench's squares to the byte. Without the
 | DIES, LOST | one helper dead half way: the other brings all. Both dead: what was there stays, the rest is the parent |
 | DEAD | with nothing finer ever coming, from 5 km: the parents' picture but for 213 of 193,800 cells along edges; no hole |
 | FILE | every ink and share read back exactly |
-| PAGE | 0.03 ms a picture in the middle, 0.7 one in a thousand |
+| PAGE | 0.03 ms a picture in the middle, 0.05 one in twenty. **The worst in a thousand is 0.7 to 0.8 ms in most runs and was 1.2 in one of five,** over the 1 ms allowed: so this claim comes in red now and then. I took it for the engine clearing its garbage and didn't prove it |
 | OFF | 429 files reached without the key, none of these |
 | WASTE | 552 pieces grown for a view; in the order they were asked for it was 927 to 1,057 |
 | NEW | a new ball by two helpers is one helper's, to the byte |
