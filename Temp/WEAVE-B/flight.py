@@ -34,7 +34,7 @@ class Flight:
         p = L.Pic(cells); wide = 4.**(1-d); e = np.zeros(18, 'f4'); e[:9] = np.concatenate([right, down, ahead]); e[10:12] = FAR, LAYER; m, mh = np.zeros((p.h, p.w), 'f4'), np.zeros((p.h, p.w), 'f4')
         for (k, a), c in o.all.items():
             if k > 1 and d <= k-1: continue
-            s = 4.**(1-k)/wide; g = come(k, d); fin = 1. if d > k and (k+1, a) in o.all else 0.; e[9], e[12], e[13] = s, g, fin; e[15:] = at
+            s = 4.**(1-k)/wide; g = come(k, d); fin = 1. if d > k and o.taken(k, a) else 0.; e[9], e[12], e[13] = s, g, fin; e[15:] = at
             x = np.log2(.75/(c['gap']*s*cells)); s0 = max(0, int(np.floor(x))); f = min(1., max(0., (x-s0-.6)/.4)) if x > 0 else 0.; nt, ns = c['hA'].shape
             for st, part in ((2**s0, 1-f), (2**(s0+1), f)):
                 if part > 0: e[14] = c['gap']**2*part; lib.lay(nt, ns, st, c['A'], c['B'], c['hA'], c['hB'], c['w'], c['cov'], c['inner'], e, p.w, p.h, m, mh)
@@ -47,7 +47,34 @@ class Flight:
                 lit = np.clip(.1*luck[ok]**-.8*(.55+.75*max(0, d-4)), 0, 1)*np.clip(2-np.abs(z[ok])/LAYER, 0, 1)*full*SHINE; lf = (left[0]+g4[:, 0]*(left[1]-left[0])+g5[:, 0]*(left[2]-left[1]))[ok]; old = 1-np.clip(lf/.9, 0, 1); D = L.D; mix = L.mix
                 ink = np.where((old < .35)[:, None], mix(D['blue'], D['pale'], (old/.35)[:, None]), np.where((old < .7)[:, None], mix(D['pale'], D['amber'], ((old-.35)/.35)[:, None]), mix(D['amber'], D['rose'], ((old-.7)/.3)[:, None]))).astype('f4'); light(px, x[ok].astype('i4'), y[ok].astype('i4'), *ink.T, lit.astype('f4'))
         return px.clip(0, 255).astype('u1'), p
+    def taken(o, k, a): return (k+1, a) in o.all
     def side(o, angle, roll=20): dn, ah = S.turn(o.et, o.en, angle); r, d = S.turn(o.es, dn, roll); return r, d, ah
+class Leaves(Flight):
+    """The same flight through leaves (packleaves.py) and not through a fan."""
+    def __init__(o, folder, stars=True):
+        o.all = {}
+        for f in sorted(os.listdir(folder)):
+            if not f.endswith('-meta.npy'): continue
+            k, a = f[:-9].split('-'); k = int(k); m = np.load(f'{folder}/{f}'); c = {q: np.load(f'{folder}/{k}-{a}-{q}.npy', mmap_mode='c') for q in ('A', 'B', 'hA', 'hB', 'cov', 'inner', 't')}; c.update(k=k, a=a, gap=float(m[0]), n=int(m[10]), m=int(m[11]), share=m[12]); c['w'] = (np.asarray(c.pop('t'))/WIDE).astype('f4'); o.all[k, a] = c; o.es, o.et, o.en = m[1:4], m[4:7], m[7:10]
+        o.deep = max(k for k, _ in o.all); o.stars = [x for n in sorted({c['n'] for c in o.all.values() if c['k'] == 3}) if (x := o.deal_leaf(n))] if stars else []
+    def taken(o, k, a): return k < o.deep
+    def deal_leaf(o, n, near=1.3):
+        """A galaxy of a leaf goes with one of the finer leaves that glide out of it, by their matter; and so again."""
+        rng = np.random.default_rng(500+n); c = next(x for x in o.all.values() if x['k'] == 3 and x['n'] == n); P = np.asarray(c['B']); num = rng.poisson((c['gap']/16)**2/(12/93000)**2*.3*(np.linalg.norm(P[:-1, :-1], axis=-1) < near)); num = (num*1.).astype(int); i, j = np.nonzero(num); r = np.repeat(np.arange(len(i)), num[i, j]); N = len(r)
+        if N == 0: return None
+        u, v = (i[r]+rng.random(N)+.5-P.shape[0]/2)*c['gap']/16, (j[r]+rng.random(N)+.5-P.shape[1]/2)*c['gap']/16
+        def on(d, u, v):
+            q = d['gap']*4.**(1-d['k']); B = np.asarray(d['B']); w = np.stack([u/q+B.shape[0]/2-.5, v/q+B.shape[1]/2-.5]); area = np.linalg.norm(np.cross(np.diff(B, axis=0)[:, :-1], np.diff(B, axis=1)[:-1]), axis=-1); return np.stack([mc(B[..., x], w, order=1, mode='nearest') for x in range(3)], -1)*np.float32(4.**(1-d['k'])), mc(np.asarray(d['cov']), w, order=1, mode='constant'), mc((d['gap']**2/(area+d['gap']**2/400)).astype('f4'), w, order=1, mode='nearest')
+        p, _, h = on(c, u, v); at, cov, thick, leaf = [p], [np.ones(N, 'f4')], [h], np.full(N, n)
+        for k in (4, 5):
+            kids = [x for x in o.all.values() if x['k'] == k]; p, cv, h, nxt, dice = at[-1].copy(), np.zeros(N, 'f4'), thick[-1].copy(), np.full(N, 99), rng.random(N)
+            for m in np.unique(leaf):
+                fam = [x for x in kids if x['m'] == m]; low = 0.
+                for x in fam:
+                    high = low+x['share']/4; s = np.flatnonzero((leaf == m) & (dice >= low) & (dice < high)); low = high
+                    if len(s): p[s], cv[s], h[s] = on(x, u[s], v[s]); nxt[s] = x['n']
+            at.append(p); cov.append(cv); thick.append(h); leaf = nxt
+        return at, cov, np.maximum(1e-4, rng.random(N)), [np.clip(.66-.045*np.log2(t+.02), .32, .9) for t in thick]
 SHINE = float(LOOK.get('shine', 1))
 if 'thick' in LOOK: L.THICK = [None]+LOOK['thick'][1:]
 N = 500
@@ -56,7 +83,7 @@ def where(t):
     if t < .6: x = t/.6; return 1+4*(.35*ease(x)+.65*x), 60-60*ease((x-.3)/.7), 20-6*ease(x)
     x = (t-.6)/.4; return 5-.7*ease(x*3)+.7*0, -360*(.6*x+.4*ease(x)), 14+6*ease(x)
 if __name__ == '__main__':
-    import time; f = Flight(sys.argv[1]); what, out = sys.argv[2:4]; os.makedirs(out, exist_ok=True)
+    import time; f = (Leaves if 'leaves' in sys.argv[1] else Flight)(sys.argv[1]); what, out = sys.argv[2:4]; os.makedirs(out, exist_ok=True)
     if what == 'look':          # the heat's scale, read once a depth from four sides (what is empty left out), and kept: on a moving picture its own would pump
         got = {q: [0] for q in ('top', 'cold', 'hot')}
         for d in (1, 2, 3, 4, 5):
