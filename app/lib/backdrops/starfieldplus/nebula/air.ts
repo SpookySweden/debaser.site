@@ -485,10 +485,14 @@ const smooth = (a: number, b: number, x: number): number => {
   return t * t * (3 - 2 * t);
 };
 /** What hangs in one of those cubes, as it is found: where, how bright each colour, how thick the dust there; and a wisp's dots, off its middle. Worked out once, the first time one comes near it. */
-type Hangs = { readonly x: number; readonly y: number; readonly z: number; readonly r: number; readonly g: number; readonly b: number; readonly most: number; readonly dust: number; readonly own: number; readonly dots: Float32Array | null; readonly wide: number };
-const near = { air: null as Air | null, found: new Map<number, Hangs | null>() };
+type Hangs = { readonly x: number; readonly y: number; readonly z: number; readonly r: number; readonly g: number; readonly b: number; readonly most: number; readonly dust: number; readonly own: number; readonly dots: Float32Array | null; readonly wide: number; /** No dot of a wisp is farther off its middle. */ readonly spread: number };
+/** What is known of the cubes of one air: `at`, for each cube its place in `list` and two more (1: nothing hangs in it, 0: not looked at yet); so many looked at. */
+const near = { air: null as Air | null, at: new Uint16Array(0), list: [] as Hangs[], looked: 0 };
 /** The most cubes kept in mind. */
 const MINDS = 60_000;
+/** Cubes a side of all there may be anything in (an air goes from -1 to 1, and half a knot more), and the middle one. */
+const SIDE = 80;
+const MID = SIDE / 2;
 function hangsIn(air: Air, a: number, b: number, d: number): Hangs | null {
   const { n, cells, by } = air;
   const { wide, share, wisps } = GRAINS;
@@ -508,7 +512,7 @@ function hangsIn(air: Air, a: number, b: number, d: number): Hangs | null {
   if (top * 0.0035 < 0.0006) return null;
   const most = (26 + 130 * Math.min(1, Math.sqrt(top * 0.0035) * 3.2)) / top;
   const all = { x, y, z, r: r * most, g: g * most, b: bl * most, most: top * most, dust: cells[o + 3] * by[3], own: hash(a, b, d, 6) };
-  if (hash(a, b, d, 5) >= wisps) return { ...all, dots: null, wide: 0 };
+  if (hash(a, b, d, 5) >= wisps) return { ...all, dots: null, wide: 0, spread: 0 };
   // (A wisp: a streamer of thin gas, dense along its middle and thinning to nothing on every side: dots, no line.)
   let [vx, vy, vz] = [hash(a, b, d, 7) - 0.5, hash(a, b, d, 8) - 0.5, hash(a, b, d, 9) - 0.5];
   const unit = 1 / Math.sqrt(vx * vx + vy * vy + vz * vz + 1e-9);
@@ -524,35 +528,60 @@ function hangsIn(air: Air, a: number, b: number, d: number): Hangs | null {
     const r2 = (hash(a + q, b, d + q, 19) + hash(a, b + q, d + q, 20) - 1) * broad * 1.6;
     dots.push(vx * e * long + mx * r1 + (my * vz - mz * vy) * r2, vy * e * long + my * r1 + (mz * vx - mx * vz) * r2, vz * e * long + mz * r1 + (mx * vy - my * vx) * r2);
   }
-  return { ...all, dots: Float32Array.from(dots), wide: long * broad * 0.16 };
+  let spread = 0;
+  for (let q = 0; q < dots.length; q += 3) spread = Math.max(spread, dots[q] ** 2 + dots[q + 1] ** 2 + dots[q + 2] ** 2);
+  return { ...all, dots: Float32Array.from(dots), wide: long * broad * 0.16, spread: Math.sqrt(spread) * 1.001 };
 }
+/** (No light is more than full.) */
+const toned = (v: number): number => (v > 255 ? 255 : v | 0);
 /** The grains and wisps near one who stands in a cloud, drawn into the picture itself: light added to what is there. Each fades in and out as it comes and goes. `much`: how far inside; `light`: how bright the cloud is laid. */
 export function grainsIn(pixels: Uint32Array, w: number, h: number, c: From, air: Air, much: number, light: number, ground: number): number {
   const { wide, far } = GRAINS;
-  if (near.air !== air || near.found.size > MINDS) {
+  if (near.air !== air || near.looked > MINDS) {
     near.air = air;
-    near.found.clear();
+    if (near.at.length === 0) near.at = new Uint16Array(SIDE ** 3);
+    else near.at.fill(0);
+    near.list = [];
+    near.looked = 0;
   }
-  const { found } = near;
+  const { at: places, list } = near;
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = c;
   const ci = Math.floor(c.x / wide);
   const cj = Math.floor(c.y / wide);
   const ck = Math.floor(c.z / wide);
   const reach = wide * far;
   let count = 0;
-  const add = (x: number, y: number, r: number, g: number, b: number): void => {
-    if (x < 0 || y < 0 || x >= w || y >= h) return;
-    const at = y * w + x;
-    const was = (pixels[at] & 0xffffff) === 0 ? ground : pixels[at];
-    const p = (was & 255) + r;
-    const q = ((was >>> 8) & 255) + g;
-    const s = ((was >>> 16) & 255) + b;
-    pixels[at] = (0xff000000 | (p > 255 ? 255 : p) | ((q > 255 ? 255 : q) << 8) | ((s > 255 ? 255 : s) << 16)) >>> 0;
+  const [middle, level] = [w / 2, h / 2];
+  const bare = ground & 0xffffff;
+  const [right, foot] = [w - 0.5, h - 0.5];
+  /** (At the nearest cell, as `Math.round` has it. Red and blue at once, and green: a colour that runs over is full. And as few forks as can be: which way the next dot goes nobody can guess, and that took longer than the sums.) */
+  const add = (x: number, y: number, rb: number, g: number): void => {
+    if (!(x >= -0.5 && y >= -0.5 && x < right && y < foot)) return;
+    const at = (y < 0.5 ? 0 : (y + 0.5) | 0) * w + (x < 0.5 ? 0 : (x + 0.5) | 0);
+    const had = pixels[at] & 0xffffff;
+    const was = had | (bare & ((had - 1) >> 31));
+    const p = (was & 0xff00ff) + rb;
+    const q = (was & 0xff00) + g;
+    const [over, full] = [p & 0x1000100, q & 0x10000];
+    pixels[at] = 0xff000000 | ((p | (over - (over >>> 8))) & 0xff00ff) | ((q | (full - (full >>> 8))) & 0xff00);
   };
   const half = w / 2 / focal;
   const up = h / 2 / focal;
-  // (Row by row of cubes: only the run of each that can be on the screen.)
-  for (let k = -far; k <= far; k += 1) for (let j = -far; j <= far; j += 1) {
+  /** The four sides of the screen, a cell or more past its edge: the ways out through them, each with its own length. */
+  const sides = [rx, ry, rz, middle, -rx, -ry, -rz, middle, ux, uy, uz, level, -ux, -uy, -uz, level];
+  for (let q = 0; q < 16; q += 4) {
+    const edge = sides[q + 3] + 1;
+    sides[q] = sides[q] * focal - fx * edge;
+    sides[q + 1] = sides[q + 1] * focal - fy * edge;
+    sides[q + 2] = sides[q + 2] * focal - fz * edge;
+    sides[q + 3] = Math.sqrt(sides[q] ** 2 + sides[q + 1] ** 2 + sides[q + 2] ** 2);
+  }
+  const past = (x: number, y: number, z: number, spread: number): boolean => {
+    for (let q = 0; q < 16; q += 4) if (x * sides[q] + y * sides[q + 1] + z * sides[q + 2] > spread * sides[q + 3]) return true;
+    return false;
+  };
+  // (Row by row of cubes: only the run of each that can be on the screen, and in the cloud's own block.)
+  for (let k = Math.max(-far, -MID - ck); k <= far && ck + k < MID; k += 1) for (let j = Math.max(-far, -MID - cj); j <= far && cj + j < MID; j += 1) {
     const qy = (cj + j + 0.5) * wide - c.y;
     const qz = (ck + k + 0.5) * wide - c.z;
     const left = far * far - k * k - j * j;
@@ -561,7 +590,8 @@ export function grainsIn(pixels: Uint32Array, w: number, h: number, c: From, air
     const f0 = qy * fy + qz * fz;
     const r0 = qy * ry + qz * rz;
     const u0 = qy * uy + qz * uz;
-    for (let i = -most; i <= most; i += 1) {
+    const row = ((ck + k + MID) * SIDE + cj + j + MID) * SIDE + ci + MID;
+    for (let i = Math.max(-most, -MID - ci); i <= most && ci + i < MID; i += 1) {
       const qx = (ci + i + 0.5) * wide - c.x;
       const ahead = qx * fx + f0;
       if (ahead < -0.02) continue;
@@ -571,10 +601,14 @@ export function grainsIn(pixels: Uint32Array, w: number, h: number, c: From, air
       if (side > room || side < -room) continue;
       const tall = (ahead + 0.03) * up + 0.05;
       if (lift > tall || lift < -tall) continue;
-      const key = ((ck + k + 64) * 128 + cj + j + 64) * 128 + ci + i + 64;
-      let it = found.get(key);
-      if (it === undefined) found.set(key, (it = hangsIn(air, ci + i, cj + j, ck + k)));
-      if (it === null) continue;
+      let place = places[row + i];
+      if (place === 0) {
+        const hangs = hangsIn(air, ci + i, cj + j, ck + k);
+        near.looked += 1;
+        places[row + i] = place = hangs === null ? 1 : list.push(hangs) + 1;
+      }
+      if (place === 1) continue;
+      const it = list[place - 2];
       const px = it.x - c.x;
       const py = it.y - c.y;
       const pz = it.z - c.z;
@@ -588,25 +622,27 @@ export function grainsIn(pixels: Uint32Array, w: number, h: number, c: From, air
       const by = focal / deep;
       const { dots } = it;
       if (dots === null) {
-        const sx = Math.round(w / 2 + (px * rx + py * ry + pz * rz) * by);
-        const sy = Math.round(h / 2 - (px * ux + py * uy + pz * uz) * by);
+        const sx = Math.round(middle + (px * rx + py * ry + pz * rz) * by);
+        const sy = Math.round(level - (px * ux + py * uy + pz * uz) * by);
         const two = off < 0.05 ? 2 : 1;
-        for (let q = 0; q < two; q += 1) for (let s = 0; s < two; s += 1) add(sx + q, sy + s, (it.r * bright) | 0, (it.g * bright) | 0, (it.b * bright) | 0);
+        const [r, g, b] = [toned(it.r * bright), toned(it.g * bright), toned(it.b * bright)];
+        for (let q = 0; q < two; q += 1) for (let s = 0; s < two; s += 1) add(sx + q, sy + s, r | (b << 16), g << 8);
         continue;
       }
+      // (All of it past one side of the screen: more than a quarter of all dots were worked out for nothing.)
+      if (past(px, py, pz, it.spread)) continue;
       const steps = Math.min(dots.length, 3 * Math.max(5, Math.round(it.wide * by * by)));
       const dim = bright * 0.42;
-      const r = (it.r * dim) | 0;
-      const g = (it.g * dim) | 0;
-      const b = (it.b * dim) | 0;
+      const rb = toned(it.r * dim) | (toned(it.b * dim) << 16);
+      const g = toned(it.g * dim) << 8;
       for (let q = 0; q < steps; q += 3) {
         const ex = px + dots[q];
         const ey = py + dots[q + 1];
         const ez = pz + dots[q + 2];
         const depth = ex * fx + ey * fy + ez * fz;
         if (depth < 0.004) continue;
-        const to = focal / depth;
-        add(Math.round(w / 2 + (ex * rx + ey * ry + ez * rz) * to), Math.round(h / 2 - (ex * ux + ey * uy + ez * uz) * to), r, g, b);
+        const larger = focal / depth;
+        add(middle + (ex * rx + ey * ry + ez * rz) * larger, level - (ex * ux + ey * uy + ez * uz) * larger, rb, g);
       }
     }
   }

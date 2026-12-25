@@ -19,6 +19,7 @@ import { seeded } from '../universe';
 import { layAir, tonesOf, type Ball } from './air';
 import { laidByKernel, readyLaying, turning } from './laying';
 import { AFAR, insideAt, look, nearAt as nearsAt, newTold, OWN, paleAt, type Phase } from './march';
+import { crossedByKernel, putByKernel } from './sheets';
 import type { Volume } from './volume';
 
 /** Where a tile lies, in the block's own places: the way it faces (`n`), its right and its up; how far off its middle plane is (0: endlessly, a way and not a place), and which part of that plane it covers (`plane` 1 off). */
@@ -1376,7 +1377,9 @@ export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: nu
   if (t === 0) return;
   const page = ground & 0xffffff;
   const [i0, i1, j0, j1] = box;
-  for (let j = first + Math.max(0, Math.ceil((j0 - first) / every)) * every; j < j1; j += every) {
+  const from = first + Math.max(0, Math.ceil((j0 - first) / every)) * every;
+  if (crossedByKernel(sheet, other, w, t, from, every, page, box, FAINT, BAYER)) return;
+  for (let j = from; j < j1; j += every) {
     const veils = (j & 3) << 2;
     for (let at = j * w + i0, end = j * w + i1; at < end; at += 1) {
       const a = sheet[at];
@@ -1401,6 +1404,7 @@ export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: nu
 
 /** The sheet over the picture: dust hides what is behind it, in dots; light shows on the empty sky and over what is fainter than it. */
 export function putSheet(picture: Uint32Array, sheet: Int32Array): void {
+  if (putByKernel(picture, sheet)) return;
   for (let at = 0; at < sheet.length; at += 1) {
     const mine = sheet[at];
     if (mine === 0) continue;
