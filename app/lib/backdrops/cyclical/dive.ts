@@ -40,7 +40,7 @@ import { CHART } from './chart';
 import { drawPostMap, postAfter, postBefore, postRoll, postSays, type Asked } from './post-map';
 import { GALAXY_MAP } from '../starfieldplus/posts';
 import { markStar } from './mark-live';
-import { POST_ACTION } from '../post-names';
+import { MAP_ON, POST_ACTION } from '../post-names';
 import { chartedCount, sunWords, systemChart } from './chart-words';
 import { skeletonOf, type Skeleton } from './skeleton';
 import { breathAt, breathList, drawBreath, driftIn, driftTarget, driftTurn, driftWant, drawHomeLabel, drawOrbitDots, GROUNDLESS_LINE, HOME_READINGS, homeWorldFacts, LABEL_FROM_SCALE, ORBIT_DOTS, readHomeAction, warmLight, worldLine, type HomeSky } from './home-arrival';
@@ -1976,6 +1976,12 @@ let stillRoll = 0;
 export function actOmega(state: OmegaState, action: string, values: Values, env: EngineEnv): void {
   // What HOME's keys show, told by the page on a timer: never a touch.
   if (takeShow(state, action)) return;
+  // THE GALAXY'S MAP asked for in the address: the page is answered with no names, and says it no more.
+  if (action === MAP_ON) {
+    if (!GALAXY_MAP.on || state.postTold === undefined) state.postTold = { told: '-' };
+    GALAXY_MAP.on = true;
+    return;
+  }
   // HOME's drift: a key or the wheel is a touch (the home and SANDBOX's clock, told by the page on a timer, are not).
   if (state.drift !== undefined && readHomeAction(action) === undefined && readSandboxAction(action) === null) state.drift.alone = 0;
   if (action !== SCENE_SAVE && readHomeAction(action) === undefined && readSandboxAction(action) === null) state.parked = state.stay = null;

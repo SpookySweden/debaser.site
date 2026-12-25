@@ -29,15 +29,15 @@ export function sizeOf(name: PostName, letters: number): { w: number; h: number 
   const said = name.text.split('\n');
   return { w: Math.max(...said.map((t) => t.length)) * letters * 0.6, h: said.length * letters * 1.1 };
 }
-/** All that have room, in cells. `size`: a word's own (cells), `w`, `h`: the picture's, `foot`: how much of its foot is not to be written on. */
-export function placeNames(says: PostSays, size: (name: PostName) => { w: number; h: number }, w: number, h: number, foot = 0): Placed[] {
+/** All that have room, in cells. `size`: a word's own (cells), `w`, `h`: the picture's, `foot`: how much of its foot is not to be written on, `kept`: what of the page's own stands over the sky (its corner words, its dock). */
+export function placeNames(says: PostSays, size: (name: PostName) => { w: number; h: number }, w: number, h: number, foot = 0, kept: readonly { readonly x: number; readonly y: number; readonly w: number; readonly h: number }[] = []): Placed[] {
   const out: Placed[] = [];
   const { heart, lines = [] } = says;
   const things = says.names.filter((n) => n.kind === 'sun');
   const free = (x: number, y: number, a: number, b: number, own: PostName): boolean => {
     const [gx, gy, off1] = [ROOM.x * line1(own, b), ROOM.y * line1(own, b), ROOM.line * line1(own, b)];
     if (x < gx || y < gy || x + a > w - gx || y + b > h - gy - foot) return false;
-    if (out.some((o) => x < o.x + o.w + gx && x + a + gx > o.x && y < o.y + o.h + gy && y + b + gy > o.y)) return false;
+    if ([...out, ...kept].some((o) => x < o.x + o.w + gx && x + a + gx > o.x && y < o.y + o.h + gy && y + b + gy > o.y)) return false;
     // (Nor on a road or a border.)
     for (let n = 0; n < lines.length; n += 2) if (lines[n] + 1 > x - off1 && lines[n] < x + a + off1 && lines[n + 1] + 1 > y - off1 && lines[n + 1] < y + b + off1) return false;
     // (Not on the heart, nor on a great sun and its rings.)
@@ -91,3 +91,6 @@ export function placeNames(says: PostSays, size: (name: PostName) => { w: number
 
 /** The word a great sun's name sends the sky when it is clicked, then the sun's number. */
 export const POST_ACTION = 'post:';
+/** `?galaxymap=1`: the map for this tab, told to the sky so. */
+export const mapAsked = (search: string): boolean => new URLSearchParams(search).get('galaxymap') === '1';
+export const MAP_ON = 'post-map-on';
