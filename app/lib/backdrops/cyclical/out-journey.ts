@@ -42,8 +42,10 @@ type Out = {
   marks: object;
   /** A roll came before the web was there. */
   waits: boolean;
+  /** THE BARS STEP ASIDE out there (`OmegaJourney.tsx`), and the chart keeps clear of them: so it is fitted as it was when one left, till they are back (`fitted`). `now`: what the page says of them now. */
+  bars: { left: EngineEnv['solids']; now: EngineEnv['solids'] | null; steps: number } | null;
 };
-const newOut = (): Out => ({ web: null, sheet: newSheet(), pose: newPose(), to: 0, goes: 0, home: null, held: false, spin: null, rests: 0, went: false, steps: 0, age: 0, of: '', picture: new Uint32Array(0), chart: { x: 0.5, y: 0.25, per: 1 }, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] }, waits: false });
+const newOut = (): Out => ({ web: null, sheet: newSheet(), pose: newPose(), to: 0, goes: 0, home: null, held: false, spin: null, rests: 0, went: false, steps: 0, age: 0, of: '', picture: new Uint32Array(0), chart: { x: 0.5, y: 0.25, per: 1 }, told: '', marks: { mode: 'smart', now: 0, rate: 1, marks: [] }, waits: false, bars: null });
 const OUTS = new WeakMap<OmegaState, Out>();
 /** For the checks. */
 export const outOf = (state: OmegaState): Out | undefined => OUTS.get(state);
@@ -86,8 +88,25 @@ function goHome(out: Out, still: boolean, far: number): void {
   Object.assign(out, { to: 0, goes: 0, held: false, spin: null, waits: false });
 }
 
-function step(state: OmegaState, values: Values, env: EngineEnv): void {
+/** The same moment with the bars where they were as one left the map. */
+function fitted(out: Out, env: EngineEnv, steps = 0): EngineEnv {
+  const { bars } = out;
+  if (bars === null) return env;
+  if (!away(out)) {
+    // (Home: the page tells of its bars anew within half a second. If they never went it says nothing new, and what it says is as it was.)
+    bars.now ??= env.solids;
+    bars.steps += steps;
+    if (env.solids !== bars.now || bars.steps > 45) {
+      out.bars = null;
+      return env;
+    }
+  }
+  return { ...env, solids: bars.left };
+}
+
+function step(state: OmegaState, values: Values, page: EngineEnv): void {
   const out = outFor(state);
+  const env = fitted(out, page, 1);
   const still = env.still === true;
   const past = away(out);
   omegaDoor.step(state, values, past ? { ...env, pointer: null, trail: undefined } : env);
@@ -208,8 +227,9 @@ function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): v
   if (web !== null) web.caster.dots(pixels, w, h, dotsOf(sheet, state, out.chart, stand, k, w, h), REST.veils * deepAt(k));
 }
 
-function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
+function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, page: EngineEnv): void {
   const out = OUTS.get(state);
+  const env = out === undefined ? page : fitted(out, page);
   if (out === undefined || out.pose.k <= 0) return omegaDoor.render(state, values, pixels, palette, env);
   const { w, h } = env;
   if (out.picture.length !== w * h) out.picture = new Uint32Array(w * h);
@@ -245,8 +265,9 @@ function saysOf(state: OmegaState, out: Out, env: EngineEnv): WebSays | null {
 const OUTWARD: ReadonlySet<string> = new Set(['wheel-out', 'zoom-out']);
 const INWARD: ReadonlySet<string> = new Set(['wheel-in', 'zoom-in']);
 const TURNS: Readonly<Record<string, readonly [number, number]>> = { left: [0.02, 0], right: [-0.02, 0], up: [0, -0.02], down: [0, 0.02] };
-function action(state: OmegaState, name: string, values: Values, env: EngineEnv): void {
+function action(state: OmegaState, name: string, values: Values, page: EngineEnv): void {
   const out = outFor(state);
+  const env = fitted(out, page);
   const still = env.still === true;
   const tell = (): void => {
     said = saysOf(state, out, env);
@@ -262,7 +283,7 @@ function action(state: OmegaState, name: string, values: Values, env: EngineEnv)
   const minute = minuteOf(state);
   if (!away(out)) {
     if (OUTWARD.has(name) && charted(state) && inHour(minute) && minute < HOMEWARD && out.web?.failed !== true) {
-      Object.assign(out, { to: ROLLS.notch, went: true, rests: 0, held: false, spin: null, home: null });
+      Object.assign(out, { to: ROLLS.notch, went: true, rests: 0, held: false, spin: null, home: null, bars: { left: env.solids, now: null, steps: 0 } });
       if (still) step(state, values, env);
       return tell();
     }
@@ -314,14 +335,15 @@ export const outEngine: Engine<OmegaState> = {
   action,
   press: (state, x, y, values, env, move) => {
     const out = OUTS.get(state);
-    if (out === undefined || !away(out)) omegaDoor.press?.(state, x, y, values, env, move);
+    if (out === undefined || !away(out)) omegaDoor.press?.(state, x, y, values, out === undefined ? env : fitted(out, env), move);
   },
   probe: (state, x, y, values, env) => {
     const out = OUTS.get(state);
-    return out !== undefined && away(out) ? null : (omegaDoor.probe?.(state, x, y, values, env) ?? null);
+    return out !== undefined && away(out) ? null : (omegaDoor.probe?.(state, x, y, values, out === undefined ? env : fitted(out, env)) ?? null);
   },
-  marks: (state, values, env) => {
+  marks: (state, values, page) => {
     const out = OUTS.get(state);
+    const env = out === undefined ? page : fitted(out, page);
     const marks = omegaDoor.marks?.(state, values, env) as object | undefined;
     if (marks !== undefined && out !== undefined) out.marks = marks;
     const says = out === undefined ? null : saysOf(state, out, env);

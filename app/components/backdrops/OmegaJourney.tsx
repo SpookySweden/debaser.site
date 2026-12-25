@@ -36,7 +36,7 @@ export default function OmegaJourney() {
 /** On the bare sky, and on nothing one could press. */
 const bare = (event: Event) => event.target === document.body || event.target === document.documentElement || (event.target instanceof Element && event.target.closest('button, a, input, textarea, select, [role="dialog"]') === null);
 
-/** Past the whole map the left button slides what one looks at and the right one turns it; the windows stay where they are, and the only words are the one line at the shape, once. */
+/** Past the whole map the left button slides what one looks at and the right one turns it; the windows and the bars step aside while one is out there, as they do for the block, and the only words are the one line at the shape, once. */
 function OneMoreRoll() {
   const marks = useSyncExternalStore(subscribeToMarks, marksNow, () => null);
   const [here, setHere] = useState<WebSays | null>(null);
@@ -64,8 +64,8 @@ function OneMoreRoll() {
   useEffect(() => {
     if (!away) return;
     const root = document.documentElement;
-    // (The corner's words are the map's.)
-    root.setAttribute('data-web-depth', 'on');
+    // (The corner's words are the map's. The sky holds the map where it stood while the bars are gone: `out-journey.ts`.)
+    for (const name of ['data-web-depth', 'data-sandbox', 'data-site-hidden']) root.setAttribute(name, 'on');
     let last: { x: number; y: number; id: number; turns: boolean } | null = null;
     const down = (event: PointerEvent) => {
       if ((event.button !== 0 && event.button !== 2) || last !== null || !bare(event)) return;
@@ -96,6 +96,8 @@ function OneMoreRoll() {
     return () => {
       up();
       root.removeAttribute('data-web-depth');
+      root.removeAttribute('data-sandbox');
+      if (!siteHidden()) root.removeAttribute('data-site-hidden');
       window.removeEventListener('pointerdown', down);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
