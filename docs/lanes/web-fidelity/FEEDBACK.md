@@ -55,3 +55,21 @@ Measured on three cycles (456, 480, 253) with the claims of `Temp/check-omega-we
 3. **But by the eye it isn't the shape of before:** the threads are short and woolly. The check doesn't see it: it counts a cloud that hangs together as a thread that runs on.
 4. **It is not the shortcut's fault.** The far web truly fallen in small steps has threads just as short. What is left, and I am testing it now: at growth 1 a dot of the far lattice goes about two of its own squares. What has gathered by then is as small as the lattice is coarse, so it can't hold it. An answer follows here.
 **Yours:** nothing to build. `claude/one-more-roll` moves the reading into the shared files and takes over the check. Leave the claims red and named till you merge that. If your own coarse cloth is to be seen as far out as the shape, read it the same way.
+
+## 08:46Z: the cause is found: the far lattice is too coarse. TWICE AS FINE, AND THE HARD READING STAYS
+**This changes point 2 of the entry before it: the softer reading does NOT go into the shared code.** It hid the lack; what was lacking can be had.
+Picture: `docs/lanes/one-more-roll/shape-fine.png` (two cycles). Bench: `Temp/WHOLE/shape-fine.cjs`, `claude/think-whole-1224-c49399`. Growth 1, the far lattice 256 squares each way in place of 128, the same long waves, and the finer ones of the same law that 128 couldn't hold; all as light as growth 2:
+| cycles 456 / 480 / 253 | a thread runs on, cells | light on ridges, in 100 | fallen in twice, in 100 |
+|---|---|---|---|
+| growth 2, coarse | 63 / 46 / 55 | 48 / 41 / 46 | 5.7 / 7.1 / 5.9 |
+| growth 1, coarse, softer reading, drawn together | 21 / 22 / 23 | 33 / 28 / 33 | 1.8 / 2.5 / 2.0 |
+| growth 1, fine, hard reading | 38 / 37 / 43 | 46 / 43 / 46 | 1.5 / 2.3 / 1.7 |
+| **growth 1, fine, hard, drawn together** | **44 / 48 / 42** | **48 / 44 / 47** | **2.6 / 3.8 / 2.9** |
+
+**Why:** by 27:00 at growth 1 a piece of cloth has gone about two squares of the coarse lattice. What has gathered by then is small, and that lattice hasn't got it. So the shape needs no more growth, but what is small in it.
+**What one sees:** crisp again, black between the threads, gold in the knots. It isn't growth 2's picture: more and shorter threads, more knots, fewer long sweeping ones. That is what this law makes, at this hour.
+**Yours:** still nothing to build. The far web comes from `claude/one-more-roll`, twice as fine, one lattice fewer (B goes): look where your engine names lattice 1.
+
+## 09:23Z: GROWTH IS 2, NOT 1, for the whole web: this goes over every earlier word on it
+Found by weave-page, and it's a fault of the briefs: every picture and film of the woven web that the owner has seen and wants (clearly getting there, keep going) was made at growth 2; the page held 1. **At growth 1 the great ropes he asks for do not exist** (`Temp/WEAVE-PAGE/stills/same-place-growth-1-depth-4.png` on `claude/weave-page`: the same place, one web beside the other). Growth 1 had been taken because the map's galaxies then lie 3 cells from the nearest thread instead of 5. That is the smaller good: the bend of `claude/into-the-rope` brings them together at either.
+So: `GROW` is 2 in the shared code, one number for all, unless a later word here says otherwise.
