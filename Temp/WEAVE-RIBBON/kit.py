@@ -36,14 +36,14 @@ def density(depth, X, n=192, half=.9):
 def burns(rho):
     """How much a galaxy has left to burn: the older the thicker the web about it, smoothly, for a neighbourhood lights up together. Set on the original: 0.71 in its hollows (even or less), 0.44 in its rope (the web some 60 times the even)."""
     return np.clip(.71-.045*np.log2(np.maximum(1, rho)), .3, .9)
-def picture(depth, cloths, right, down, ahead, light=0., ref=30., stars=True, shares=None, layer=.2, weigh=None, own=False, only=None, cells=384, age=None):
+def picture(depth, cloths, right, down, ahead, light=0., ref=30., stars=True, shares=None, layer=.2, weigh=None, own=False, only=None, cells=384, age=None, dealt=1., expose=1.):
     """Cloths laid as shot.py does; `light`: a dot's light goes by its matter times (how thick the web lies there / ref) to this power (0: matter alone, as till now)."""
     p = L.Pic(cells); rng = np.random.default_rng(5)
     for c, share in zip(cloths, shares or [1]*len(cloths)):
         P, V, hot, gap = c; X = (P@np.asarray(right, 'f4')+.5)*p.w; Y = P@np.asarray(down, 'f4')*p.w+p.h/2; there = share*S.rim(X.shape); z = np.abs(P@np.asarray(ahead, 'f4')); there = there*np.clip(2-z/layer, 0, 1)
         if only is not None: there = there*(z < only)
         if weigh is not None: there = there*weigh(P.shape, gap)
-        matter = there
+        there = there*expose; matter = there*dealt
         if light: there = there*np.minimum(20., (density(depth, P)/ref))**light
         L.lay(X, Y, X, V, hot, there.astype('f4'), p.w, p.h, (gap*p.w)**2, p.m, p.mv, p.mm)
         if stars and depth >= 4: left = burns(density(depth, P)) if age is None else np.full(P.shape[:2], age); p.stars.append(L.deal(rng, X/p.f, Y/p.f, matter, (gap*4.**(1-depth))**2/(12/93000)**2, p.cw, p.ch, left))

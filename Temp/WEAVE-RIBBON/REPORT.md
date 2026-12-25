@@ -1,6 +1,16 @@
 # THE RIBBON: report
-Bench only, `Temp/WEAVE-RIBBON/`. **State: the hour of causes is done; depth 4 and depth 3 are not built yet.**
+Bench only, `Temp/WEAVE-RIBBON/`. **State: depth 4 at a fan found by a rule, first picture: `stills/depth-4-first.png` (original left). Depth 3 not begun.**
 
+## The first push (what isn't right in it)
+1. **The threads are beads:** short bright pieces, where the original's run on for half a picture. Being worked on.
+2. **More lies round about** than in the original: a second rope runs up beside the ribbon from below.
+3. The knot is a bright woven bar across the ribbon, but not one line with a loop.
+
+**What was found.**
+- **Fans are not rare** (`fans.py`): of 210 thick places by dice in 15 webs, 102 have a rope near them that opens at least twofold towards a knot, seen from the right side. A third show it from three sides of twelve or fewer, one in eight from all twelve. The place shown is the rule's own first.
+- **Copper is matter, not ink.** Lane C's weights gave a dot a third of what it stands for, and a cap on what began far off: only 0.35 to 0.39 of the web's matter was drawn. By the true wedge (`draw.wedge`: pi r against a layer 0.6 deep, no cap) it is 0.94 and 1.10 at two places with nothing set by hand, and the body turns from plum to copper by itself (hue 347 at one of them; the original 346). One number is set by eye: half the light for all.
+
+# The hour of causes (before)
 ## What isn't right yet
 1. **One rope and one plane** (the place all lanes use, plane 120, seen square on). Nothing here has been looked at at other ropes.
 2. **The first rope is only about twice as light as the second** (the original 3.5 times). None of the laws of light tried changes that: the second rope here is a true rope.
