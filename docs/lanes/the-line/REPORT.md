@@ -14,9 +14,10 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/land-bones` | step 2 joins without a clash, switched off; next |
 | `claude/things-anywhere` | no branch yet |
 
-## 3. Joined the land's record (989818ace, READY), the ball and the map (895e00423), the calm meadow (6484ffb12)
+## WAITS on this branch: the land's record (989818ace), the ball and the map (174205052), over the calm meadow
+**This branch isn't the line.** It is the line with these joined, kept so that nobody has to join them again: mend on it, and it goes in. **One view is worse, and so it waits: from 3 km the gorge has lost its lit rock face.** One wall lit, one dark was its form; now both are dark green. The bar for that view asks for just this first. I had called it better, for the gorge is found at once; the board's lane saw it rightly. **The one mend: rock on the lit side of the gorge, from 3 km down to 17 m.**
 In one push, for the map stands on the record. Views: all.
-**Kept:** heights, rivers and coasts; the water, the banks and their gravel. **Better:** seven views. **Worse:** nothing.
+**Kept:** heights, rivers and coasts; the water, the banks and their gravel. **Better:** six views. **Worse:** from 3 km.
 
 | View | Than last round | What changed, and what is still wrong |
 |---|---|---|
@@ -24,7 +25,7 @@ In one push, for the map stands on the record. Views: all.
 | 2 Map | **better** | lines of height, whole rivers. Crumbs at the left rim (its lane mends them) |
 | 3 Coast | **better** | crisp, pale rims in the far half. The dry land right by the lakes is still wrong; nearer than some 230 km the coast has no rim yet |
 | 4 Country, 15 km | same | won: edges. Lost: the great wood's rim (right) is torn to shreds, and the left half is one green |
-| 5 From 3 km | **better** | the gorge has a dark wooded wall and is found at once; before it was a yellow smear |
+| 5 From 3 km | **WORSE** | the gorge is found at once by its wood; but its lit rock face is a flat dark green, like the wall opposite |
 | 6 Mountains, 700 m | **better** | few large shapes; the flecks on the floor are gone. The left wall shows a tenth of its former grey rock |
 | 7 Valley, 160 m | **better** | calm floor, crisp wood by the river, dark wall. The same loss of rock |
 | 8 From 17 m | **better** | the streaks are gone, one calm green with shadows one can read. At the right many trees; the hill behind has lost its rock |
