@@ -1,7 +1,7 @@
 # THE LINE: report, and what waits
 Newest join first. "Same" for a view means: no cell differs by more than 6 of 255 from the round before, and looked at in full size. Boards: `boards/`.
 
-**THIS BRANCH ISN'T THE LINE.** `claude/the-line-waiting` is the line of 18:28Z (section 14, 445adec1a) with the country 17 (e6582cd78) and the bones (switched off) over it. **No view is worse any more: the country is ready to join by its picture; it waits for its price.** Please time `COUNTRY_ON` true against false.
+**THIS BRANCH ISN'T THE LINE.** `claude/the-line-waiting` is the line of 19:52Z (section 15, 967d9326f) with the country 17 (e6582cd78) and the bones (switched off) over it. **No view is worse any more: the country is ready to join by its picture; it waits for its price.** Please time `COUNTRY_ON` true against false.
 
 **The ten views with the country 17** (`boards/waits-country/country-17-*.png`: left the line, right with it), looked at in full size:
 | View | |
