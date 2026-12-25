@@ -4,6 +4,7 @@
  *   map     the resting map at six moments, in a cycle of ten minutes and one of sixty: one who came 1.2 seconds ago, one who came a while ago and drew 30 pictures a
  *           second (another machine, other dice), and one whose page slept till 1.2 seconds ago: not one cell differs.
  *   view    whoever has not moved the map sees all of it, as wide as it is now; a view rolled in and dragged stays where it was put; rolled out again and let go (ESC), it is everybody's.
+ *   slow    one picture a second for eleven minutes, then a machine's usual pace: twelve seconds later, 600 x 323, not one cell differs.
  *   back    dived into a galaxy and home again: not one cell but the ticks round the galaxy you have been in, which are yours alone.
  *   list    LEFT, known and not mended: the list of the hour's meetings takes a page some nine seconds to make (1 to 2 s of work, in bites between the pictures), and till then its map
  *           has no meetings: no marks, the two of a meeting where they would be alone. Held to its number, and red if that grows (`LIST`).
@@ -26,13 +27,14 @@ const PLANTS = {
   'the far specks from when their field was ready': ['map:10:20', D, 'field.was.bucket < field.bucket ? shownTurn(field, field.since, f) : 256;', 'field.was.bucket < field.bucket ? turned(Math.max(field.ready + 0.003, field.since), f) : 256;'],
   'a hole as it was when first looked at': ['map:60:32.1', 'cyclical/hole-look.ts', 'const t = bucket * BUCKET;', 'const t = now;'],
   'the threads behind after a galaxy': ['back', D, '  const away = follows(view) && (f - kept.at) * MOMENTS > 0.5;', '  const away = slept;'],
+  'a slow page a moment behind for good': ['slow', D, 'own.next.bucket < field.bucket && !own.missed', 'own.next.bucket < field.bucket && false', D, 'bites = Math.max(2, Math.min(COMES.most, Math.round((apart * 90) / 1000)));', 'bites = 2;'],
   'the view of the opening kept': ['map:10:20', 'cyclical/sim.ts', 'export const RESTS = { on: true };', 'export const RESTS = { on: false };'],
   'a page that slept left behind': ['map:60:20', D, 'slept = follows(view)', 'slept = false && follows(view)'],
   'a moved view taken home': ['view', 'cyclical/sim.ts', 'was === k || to.z !== 1 / was', 'was === k'],
 };
 /** Cells (of 300 x 162, at 20:00) that a page without the list has otherwise. */
 const LIST = 620;
-const PARTS = [...[10, 60].flatMap((minutes) => MOMENTS.map((at) => `map:${minutes}:${at}`)), 'view', 'back', 'list'];
+const PARTS = [...[10, 60].flatMap((minutes) => MOMENTS.map((at) => `map:${minutes}:${at}`)), 'view', 'slow', 'back', 'list'];
 const [only, plant] = [arg('--only'), arg('--plant')];
 
 if (only === null) {
@@ -61,7 +63,8 @@ if (only === null) {
   });
 } else {
   const B = require('./same-for-all/bench.cjs');
-  const plants = plant === null ? [] : [PLANTS[plant].slice(1)];
+  const [, ...put] = plant === null ? [''] : PLANTS[plant];
+  const plants = Array.from({ length: put.length / 3 }, (_, k) => put.slice(3 * k, 3 * k + 3));
   const [w, h] = [300, 162];
   const see = (minutes, at, how) => {
     globalThis.OPENED = undefined;
@@ -83,6 +86,11 @@ if (only === null) {
       assert.equal(d.cells, 0, `${at}:00 of ${minutes} minutes, ${name}: ${d.cells} of ${d.lit} lit cells differ from one who came ${SOON} s ago`);
       console.log(`${at}:00 of ${minutes} minutes, ${name}: 0 of ${d.lit} lit cells differ`);
     }
+  } else if (part === 'slow') {
+    const big = { w: 600, h: 323, ...listed };
+    const d = B.differ(see(60, 32, { before: SOON, ...big }).px, see(60, 32, { before: 700, far: 12, farFps: 1, ...big }).px, 600, 323);
+    assert.equal(d.cells, 0, `a page that was slow: ${d.cells} of ${d.lit} lit cells differ`);
+    console.log(`a page that was slow is where everybody is: 0 of ${d.lit} lit cells differ`);
   } else if (part === 'list') {
     // (`tick`: a look at the clock is 3 ms, about what one stretch of that work takes.)
     const d = B.differ(see(60, 20, { before: SOON, list: true }).px, see(60, 20, { before: SOON, tick: 3 }).px, w, h);

@@ -133,8 +133,8 @@ function* fieldThen(kept: Fields, field: Field, bucket: number, cycle: Cycle): G
 }
 
 /**
- * Said by `fieldOf` for the picture being drawn: whether the page slept until it; how many bites of the work ahead it has: two where few pictures are left till that is due
- * (30 a second, in the shortest cycle), three in the first second of whoever has just come, so many times more the longer his pictures are apart; and how long `GLIDES` is of the cycle.
+ * Said by `fieldOf` for the picture being drawn: whether the page slept until it; how many bites of the work ahead it has: two or more where few pictures are left till that is due
+ * (30 a second, in the shortest cycle; a slow machine), three in the first second of whoever has just come, so many times more the longer his pictures are apart; and how long `GLIDES` is of the cycle.
  */
 let slept = false;
 let bites = 1;
@@ -175,7 +175,7 @@ export function fieldOf(cycle: Cycle & HolePlaces, rails: RailState, view: Parti
   const away = follows(view) && (f - kept.at) * MOMENTS > 0.5;
   if (follows(view)) {
     if (kept.came >= 0 && (f - kept.came) * (view.lasts ?? 0) < COMES.ms) bites = Math.max(1, Math.min(COMES.most, Math.round((COMES.bites * apart * 60) / 1000)));
-    else if ((bucket + 1) / MOMENTS - f < FEW * (f - kept.at)) bites = 2;
+    else if ((bucket + 1) / MOMENTS - f < FEW * (f - kept.at)) bites = Math.max(2, Math.min(COMES.most, Math.round((apart * 90) / 1000)));
   }
   Object.assign(kept, { at: f, steps: view.steps ?? NaN });
   const whole = (n: number): Field => {
@@ -960,11 +960,11 @@ type Laid = { ways: Ways | null; stands: Ways | null; pair: Int32Array | null; t
  * for its own moment (`ready`: since when; -1: not yet). `on`: `Laid`'s, while one is laid. `back`: `Fields`'; `afresh`: `shown` itself is being laid, out of sight.
  * `source`: the field the one being made is laid from, and the moment that was for: made into another's meanwhile (time jumped), what was laid from it is thrown away.
  */
-type Threads = { at: number; from: number; over: number; back: boolean; afresh: boolean; source: { field: Field; bucket: number } | null; shown: Laid; was: Laid; next: Laid; ready: number; making: Generator<void, void> | null; on: Int32Array } & Glide;
+type Threads = { at: number; from: number; over: number; back: boolean; afresh: boolean; missed: boolean; source: { field: Field; bucket: number } | null; shown: Laid; was: Laid; next: Laid; ready: number; making: Generator<void, void> | null; on: Int32Array } & Glide;
 /** Which of the far dyes it takes, by turns: fewer of the strongest blue, which so much of it would turn it all to. */
 const LAID_DYES = [1, 3, 0, 4, 3, 6, 8, 2];
 const newLaid = (): Laid => ({ ways: null, stands: null, pair: null, taken: null, bucket: -1, n: 0, wide: 0, tall: 0, x: new Int16Array(0), y: new Int16Array(0), ink: new Uint8Array(0), luck: new Uint8Array(0), seenAs: '', cell: new Int32Array(0) });
-const newThreads = (): Threads => ({ at: NaN, from: -1, over: TURN, back: false, afresh: false, source: null, as: 0, glide: -1, shown: newLaid(), was: newLaid(), next: newLaid(), ready: -1, making: null, on: new Int32Array(0) });
+const newThreads = (): Threads => ({ at: NaN, from: -1, over: TURN, back: false, afresh: false, missed: false, source: null, as: 0, glide: -1, shown: newLaid(), was: newLaid(), next: newLaid(), ready: -1, making: null, on: new Int32Array(0) });
 /** How much of it there is at this zoom: all at the widest, none from 4. */
 const wideAt = (z: number): number => 1 - ease(Math.log2(z) / 2);
 
@@ -1382,6 +1382,11 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
       return true;
     }
   }
+  // (In everybody's own time one that is for a moment gone by is thrown away, not shown late, or whoever was slow once stays a moment behind. Never two together: on a machine that slow it is shown.)
+  if (glides > 0 && own.making === null && own.next.bucket >= 0 && own.next.bucket < field.bucket && !own.missed) {
+    own.next.bucket = -1;
+    own.missed = true;
+  }
   const due = own.next.bucket / MOMENTS;
   const waits = own.making === null && own.next.bucket >= 0 && own.ready >= 0;
   if (waits && f >= due && turned(own.from, f, own.over) === 256) {
@@ -1393,6 +1398,7 @@ function readyThreads(own: Threads, view: DarkView, cycle: Cycle, field: Field, 
     own.over = late && !near ? Math.max(TURN / 8, Math.min(TURN, (bucketAt(f) + 1) / MOMENTS - f)) : TURN;
     [own.was, own.shown, own.next, own.from] = [own.shown, own.next, own.was, late && !near ? f : due];
     own.next.bucket = -1;
+    own.missed = false;
   }
   if (own.making !== null && own.source !== null && own.source.field.bucket !== own.source.bucket) {
     own.making = null;
