@@ -295,6 +295,8 @@ export const shareOf = (far: number, layer: number): number => {
   const behind = (cut: number): number => { const t = Math.max(0, Math.min(1, (far - cut) / (2 * SHARED) + 0.5)); return t * t * (3 - 2 * t); };
   return layer === 0 ? behind(DEPTHS[1]) : layer === 1 ? behind(DEPTHS[0]) * (1 - behind(DEPTHS[1])) : 1 - behind(DEPTHS[0]);
 };
+/** ...and for one who is in it, by how far off the gas is and not by where the cloud's middle is: what goes by you, what stands about you, and what lies beyond. */
+export const DEPTHS_WITHIN = 0.6;
 const part = nothing();
 const LAYERS = DEPTHS.length + 1;
 /** Numbers a dot has while it is painted: the whole's light and what it hides; then each depth's own. */
@@ -304,12 +306,17 @@ export function* paintDeep(c: Seen, f: Frame, inks: Inks, long = 1, law?: Law): 
   const { w, h } = f;
   const off = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
   const how = metAt(law, c.v.kind, off, f.wide / w);
+  // (`DEPTHS` told from here: from the cloud's middle as you come, from yourself once you are in it.)
+  const middle = Math.max(DEPTHS_WITHIN, off);
+  const inner = how.inside;
+  // (A dark one has but its two or three faintest tones: those only run into each other, or it lies in flat patches with an edge round each.)
+  const [EVEN, CLEAR] = c.v.kind === 'dark' ? [INK_INSIDE.even, 0.2] : [INK.even + (INK_INSIDE.even - INK.even) * inner, INK.clear + (INK_INSIDE.clear - INK.clear) * inner];
   const eye = setFor(inks.eye);
   const dots = new Float32Array(w * h * NUMBERS);
   const [kw, kh] = [Math.ceil(w / KNOT) + 1, Math.ceil(h / KNOT) + 1];
   const knots = Array.from({ length: LAYERS }, () => [new Float32Array(kw * kh), new Float32Array(kw * kh)] as const);
   PAINTED.dots += w * h;
-  const [ceiling, open] = [lightAt(off), eyeAt(off) * inks.expose];
+  const [ceiling, open] = [lightAt(off), eyeAt(off) * inks.expose * (inner > 0 ? takenIn(c.v.kind === 'dark', inner) : 1)];
   const full = Math.log(1 + INK.stretch * INK.full);
   /** So much light, as a share of a full ink. */
   const shows = (light: number): number => ceiling * Math.min(1, Math.max(0, (Math.log(1 + INK.stretch * light * open) / full - INK.black) / (1 - INK.black)));
@@ -336,7 +343,7 @@ export function* paintDeep(c: Seen, f: Frame, inks: Inks, long = 1, law?: Law): 
     for (let layer = 0; layer < LAYERS; layer += 1) {
       let [r, g, b2, pg, nears, much] = [0, 0, 0, 1, 0, 0];
       for (let q = told.n - 1; q >= 0; q -= 1) {
-        const mine = shareOf(told.at[q] - off, layer);
+        const mine = shareOf(told.at[q] - middle, layer);
         if (mine <= 0.001) continue;
         const slab = told.slab[q];
         Object.assign(part, slab, { glow: slab.glow * mine, dust: slab.dust * mine });
@@ -399,7 +406,7 @@ export function* paintDeep(c: Seen, f: Frame, inks: Inks, long = 1, law?: Law): 
   const clears = Uint8Array.from({ length: w * h }, (_, at) => {
     const [i, j] = [at % w, Math.floor(at / w)];
     const slope = Math.max(Math.abs(brightest(i < w - 1 ? at + 1 : at) - brightest(i > 0 ? at - 1 : at)), Math.abs(brightest(j < h - 1 ? at + w : at) - brightest(j > 0 ? at - w : at))) * INK.tones * 0.5;
-    return Math.max(1, Math.round((INK.even + (INK.clear - INK.even) * Math.min(1, slope / INK.steep)) * 255));
+    return Math.max(1, Math.round((EVEN + (CLEAR - EVEN) * Math.min(1, slope / INK.steep)) * 255));
   });
   return knots.map(([sums, weighs], n) => {
     const [under, over] = [new Int32Array(w * h), new Int32Array(w * h)];
@@ -480,6 +487,13 @@ export function outside(ex: number, ey: number, ez: number, dots: number): Frame
   const [ux, uy, uz] = [ny * rz, nz * rx - nx * rz, -ny * rx];
   const half = BALL / Math.sqrt(off * off - BALL * BALL);
   return { nx, ny, nz, rx, ry: 0, rz, ux, uy, uz, plane: off, left: -half, low: -half, wide: 2 * half, high: 2 * half, w: dots, h: dots };
+}
+/**
+ * What the screen takes in from a place in or before a cloud, looking the way `c` does, with so much to spare all round (1: none): the frame of a picture made AHEAD (`live.ts` `STAGES`), as many dots across as `dots`.
+ */
+export function front(c: From, wide: number, high: number, spare: number, dots: number): Frame {
+  const [a, b] = [wide * spare, high * spare];
+  return { nx: c.fx, ny: c.fy, nz: c.fz, rx: c.rx, ry: c.ry, rz: c.rz, ux: c.ux, uy: c.uy, uz: c.uz, plane: DEPTHS_WITHIN, left: -a, low: -b, wide: 2 * a, high: 2 * b, w: dots, h: Math.max(2, Math.round((dots * b) / a)) };
 }
 /** How far from its middle anything of a nebula is (its block goes from -1 to 1). */
 export const BALL = 0.98;
@@ -790,6 +804,7 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
   const run = (t: Tile, i0: number, i1: number, x0: number, y0: number, px: number, py: number, j: number): void => {
     const { under, over, w: tw, h: th } = t;
     const row = j * w;
+    const rim = tw >> 5;
     const tones = ((j >> big) & 3) << 2;
     const veils = (((j >> big) + 2) & 3) << 2;
     const noise = ((j >> big) & (SPREAD - 1)) * SPREAD;
@@ -814,12 +829,13 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
       }
       tx >>= 16;
       ty >>= 16;
+      // (One you stand in goes on past its edge as it is there: a cell or two of what was not looked at is no straight edge.)
       if (tx >>> 0 >= tw) {
-        if (!flat) continue;
+        if (!flat && !(stack !== null && flight.full && tx > -rim && tx < tw + rim)) continue;
         tx = tx < 0 ? 0 : tw - 1;
       }
       if (ty >>> 0 >= th) {
-        if (!flat) continue;
+        if (!flat && !(stack !== null && flight.full && ty > -rim && ty < th + rim)) continue;
         ty = ty < 0 ? 0 : th - 1;
       }
       const o = ty * tw + tx;
