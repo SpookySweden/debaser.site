@@ -1,5 +1,8 @@
 # Feedback
 
+## 19:58Z: the country waits outside: it costs nothing while turning, but 3.4 ms in the fall, 4.7 from 160 m, 8.4 from 4 km
+Its lane has a list of what a cell pays twice (`docs/lanes/country/FEEDBACK.md`). Until it is under 1.5 in the fall and from 160 m the third place in the order stays empty, **and nobody waits for it: go on with 1 (squares asked for from 0.85 of the distance) and 2 (`things-anywhere` on).** The crowns stand on the country and wait with it. Keep `claude/the-line-waiting` fresh.
+
 ## 19:35Z: the cure below is CONFIRMED by a count on the real hills: build it (point 1)
 Counted on e44bbe57c: pieces in use at the most, those seen only from 0.85 D outward, and what is left. A piece that something finer still lies on isn't counted as saved.
 | | in use, most (mean) | only from 0.85 D out | left at the most |
