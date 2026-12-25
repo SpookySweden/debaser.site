@@ -1,5 +1,23 @@
 # GALAXY SUNS: report
 
+## SMALL GALAXIES: from within one (second piece)
+**What is not right yet**
+1. **Nothing of it is live.** It hangs on the same switch as the rest, `ARMS.on`, off. Off, 96 pictures into a small galaxy and out are dot for dot those of f8fccaf25.
+2. **"The same rolls out as in" holds for the places, not for the last rolls' view:** the distances agree to a half in 100, but beside a sun today's engine turns the view slowly by itself (up to 12 degrees over the ride). `standsStill` in `posts.ts` stops that for a spiral's way only.
+3. **The light, not the dots,** falls under two thirds once in two of the five at 600x323, at the hand-over: as HEARTH comes, the great cloud goes before HEARTH's own disc is there (`CLOUDS_GONE`). My suns carry the dots over it, not all of the light.
+4. The flat red patches in the stills are the engine's old clouds, drawn when there is no helper thread, as in Node. On the page the nebulae's own stand there. Not looked at in a browser.
+5. Beside a sun I begin at 0.0008 radii off and am all there at 0.0055. With `claude/near-ways` joined both would draw there: its band should not be laid where `kind` is `dwarf`; what it needs is `smallNow(...).there` (`arms-small.ts`), how much of the sky is already this.
+
+**The great neighbour:** at the hour of these rides (0.3) no small galaxy has one large in its sky. `Temp/posts2/beside-whom.cjs` asks the map's own places: the nearest pair stands 6.7 million light-years apart, the great one 0.8 degrees wide there, some five dots, and the engine's sky already draws it as a small oval. (Later, at 0.45, one reaches 4.8 degrees.) So by the brief's own rule the dark is right, and nothing was put there. The third galaxy of the stills is that nearest one; it was also the emptiest.
+
+**The bar, five small galaxies** (two young, two old, the one with the nearest neighbour), 384x216 and 600x323, all rolls from its sun to the whole: none under 3 lit dots in 100, none with under two thirds of the dots of the roll before. Before, the emptiest had nine rolls under 3 (384x216).
+Flicker, ten slow rolls: 4 to 17 flashes, 74 to 111 leaps, each within a tenth of the truth's. Time at 600x323: young 3.9 / 4.7 / 5.0, old 2.2 / 2.8 / 3.1 ms.
+
+**How:** the same kernel, the same law, HEARTH's own map of that galaxy, so within and without it is one. The law gets one thing more that a galaxy has, `loose`: how far it is from being a disc. By it the suns lie as thick one way as another, there are fewer and few great ones, no gold heart and no stream, three clusters of the halo and a few in it; and round it lies a wide thin halo of old suns, which the map made for outside leaves out. Files: `arms-small.ts`, and its hook in `draw-behind.ts` (today's round glows and bare body go for it).
+Stills: `steps/04-small-before-over-after.png`, five each, before over after. The ride: `Temp/posts2/small.cjs`.
+
+# The great ones (first piece)
+
 ## What is not right yet
 1. **In the joined picture the suns come in only once their field is made** (nine pictures) and then over a third of a second. Asked ahead, one sees nothing of it: the clouds' lane should call `sunsReady(look)` (`arms-suns.ts`) a picture at a time while one is still outside. Not done: it is a line in `hearth-live.ts`, not mine.
 2. **The join itself** is one line there too: `SUNS.in = sunsIn;`. My tools fill that slot themselves; on the page nothing of this lane is drawn yet, whatever the switch says. Nothing here is live.
@@ -48,7 +66,7 @@ A background is handed only some of the page's dyes; any other name comes back *
 ## Files
 - `starfieldplus/arms-suns.ts` (what is drawn, the law), `arms-knots.ts` (heart, stream, clusters), `arms-suns-kernel.ts` (made; never edited by hand).
 - `Temp/posts2/`: `suns.c`, `build-suns.sh`; `rides.cjs` (the rides, kept), `tally.cjs` (count, stills, the dear truth), `count.cjs` (the bench counted so), `follow.cjs`, `where.cjs` (where the time goes), `suns-browser.cjs`, `five.cjs --joined` and `beside.cjs` (the places beside the goal), `suns-film.cjs`.
-- Proof: `node Temp/check-omega-arms-suns.cjs`, two minutes, `--plants` (eight, each caught by its own claim).
+- Proof: `node Temp/check-omega-arms-suns.cjs`, some three minutes, `--plants` (nine, each caught by its own claim).
 - Pictures, on this branch only: `steps/`, `films/` (places 3 to 5, ten seconds each, young and old).
 
 For `claude/torn-galaxy`: a sun has no number that outlives a picture; it is its box and its place in it. A sun torn away can be left out by where it stands (`put` in `suns.c`).
