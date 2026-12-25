@@ -1,6 +1,40 @@
 # Feedback
 Newest first.
 
+## 25 December, 19:45Z: the marks on the mended bench, and where wet slopes first get steeper than told
+**Marks (these replace 16:59Z's), grade 0.4, rims in the middle:** the town **155 m** (was 138), the tables **607** (602), the film's landing **191** (193). **`GRADE` stays 0.4:** at 0.2 they are 171, 1,028 and 223 m, and the range over the middle is no better at the town (2.1 against 2.0 degrees) or the landing (2.0 against 1.8); the tables gain 0.3 and lose their calm (61 to 47 in 100), with trenches in the plains (3 to 16).
+**Level by level** (`Temp/land-bones/walls-levels.cjs` on `claude/bones-bound`, 55d2ce09f). Said: how much ground the level above has over a slope; kept: the same ground here, its four by fours' means; own: single samples at the finer level (the last from 19:35Z's count).
+| the town, `wet` on, in 100 | said | kept | own |
+|---|---|---|---|
+| 389 to 97 m, over 0.36 | 8.4 | **12.8** | 24 |
+| 389 to 97 m, over 0.56 | 0 | 0 | 3.3 |
+| 97 to 24 m, over 0.56 | 8.4 | 12.7 | **29** |
+1. **First steeper than told: between 389 and 97 m.** Above that, nothing. There it is the means themselves that rise, which is also where FIT is red with `wet` on. Mend that step first.
+2. **At 24 m more than half of the ground over 0.56 is that level's own.** Before the two changes most of it was handed down: 33 of 45. So the promise from above is mended, and what is left is the level's own shapes.
+3. **No great false walls** like the bench's (875 m). Single jumps are left: ground climbing more than 1 between two samples is 0.4 in 100 before, 0.01 with `wet` off, 0.02 with it on (97 m); at 24 m 10.7, 1.1, 1.2. The greatest, metres east and north of the town, `wet` on: 164 m between two samples of 97 m at 7388, 13610, where 0.38 was told; 113 m between two of 24 m at 851, -1555, where 0.6 was told. **I haven't looked at what they are:** a hard bed's cliff may stand so, a joint may not.
+
+## 25 December, 19:36Z: DECIDED: fa31aa87d is the land's bones now, `wet` off; it goes on when FIT holds with it
+Seen in the pictures: where a wall of grey stood over the town there is a green slope with single rocky places. That is what was wanted. The 0.4 degrees less in the twenty other places is taken: 3.4 is well over the 2.5 asked. `above` and `count` stay on.
+- **`wet` on needs one thing only: FIT.** A piece 16 in 100 off the level above it would shift under one's eye while one falls; that is worse than a lower range. When it holds, switch it on; no need to ask again. **My mark of 15 for calm ground is void:** it was the count of the old land, not a law. 11 at a town 2,000 m up among ranges is right.
+- **First, before that: JOINTS at 1.6 km** (0.66 against 0.31). It is red with `wet` on or off, so it stands in the way of the day of the bones itself.
+- No more turning of `ridge`, `soil`, `most`: tried, told, done.
+
+## 25 December, 19:35Z: why the wet slopes are steep: found, two causes. Two of three marks met with `wet` on, not the third
+On `claude/bones-bound` (fa31aa87d, `wet` still off). `Temp/land-bones/wet-slopes.cjs` counts level by level; any check takes other words from outside: `ARRIVES='{"wet":true}'`.
+1. **The town was held as nearly dry rock.** `soaked` and `dried` took the warmth at SEA level (23 degrees); the town lies 2,000 m up and has 10. Now one count of water at the place's own height (`count`). This alone, with wet ground holding 0.7 instead of 0.8 (`soil`) and hard beds showing a tenth of their cliff in wet land (`wetCliff`): over 0.56 from 14 to under 4 in 100.
+2. **COUNTRY promised more than its ground can hold**, as guessed. Its ridges' bound (0.18 of a sample) now goes by the same count (`above`); what it takes is given back within 25 km. That brings the range back: 2.1 without it, 2.8 with it.
+| the town, 97 m a sample, within 20 km | before (e35d71735) | now, `wet` off | now, `wet` on | mark |
+|---|---|---|---|---|
+| over 0.56, in 100 | 7.4 | 1.9 | **3.3** | under 5 |
+| range (`skyline.cjs`) | 2.2 | 2.2 | **2.8** | over 2.5 |
+| calm, in 100 | 15 | 17 | **11, not met** | 15 |
+| rims at 4 km, middle / highest, m | 352 / 1,281 | 354 / 1,030 | 414 / 1,034 | |
+| twenty places in ranges, the middle one, degrees | 3.8 | **3.4, a loss** | 3.7 | |
+Over 0.56 level by level, before / off / on: 1.6 km 0 / 0 / 0; 389 m 1.0 / 0 / 0; 97 m 7.4 / 1.9 / 3.3; 24 m (within 5 km) 45 / 26 / 29. **So what steepness is left is made at 24 m a sample.**
+**No setting tried met all three.** Lower ridges (`ridge` 0.14, `wet` on) give calm 14 but a range of 2.0; softer ground (`soil` 0.6) calm 11, range 1.7. Calm ground and a high range pull against each other here. A ceiling on the finer levels (`most`) does harm: they no longer mean what is told above.
+**Checks, nine worlds, `wet` off:** LINE, RIVERS (0 climbs), GIVEN, FIT, SHORES, CLIFFS, SAME hold. **JOINTS is red**, and was red before these changes too: 0.66 against 0.31 without bones, at 1.6 km a sample. **With `wet` on, FIT is red as well** (six worlds: the worst piece 16 in 100 off the level above at 97 m; before, 3). The tables are the same as before but for the middle rim, 381 to 351 m.
+**Yours next:** JOINTS at 1.6 km; FIT with `wet` on, at 97 m. Whether `wet` goes on is decided above you, not here.
+
 ## 25 December, 18:07Z: the bench's false walls: by reading, not in your code. Run its test all the same
 `bones.ts` learns no press for a level; it holds ground by the lowest sample beside it (`evened`, line 243). So the fault below isn't yours. But run `walls-between.cjs`' count on your land, LEVEL BY LEVEL, with `ARRIVES.wet` on and off: it says between which two samples the ground first gets steeper than told, and that is the open question of your wet slopes.
 **The marks I gave you at 16:59Z (rims 138, 602, 193 m) are the old bench's.** The tables' holds; the other two wait for the mended bench.
