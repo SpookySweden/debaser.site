@@ -90,10 +90,12 @@ const CURES3 = {
 };
 
 /** A spiral of OMEGA's, reached as a visitor reaches it (as `NEBULAE/fly.cjs` `home`, from the web of galaxies in; `watch` sees each picture of the way). */
-function home(L, { ground = [3, 7, 5], w, h, minute = 24, cycle = 60, which = 0, changes = {}, watch = null, first = false }) {
+function home(L, { ground = [3, 7, 5], w, h, minute = 24, cycle = 60, which = 0, changes = {}, watch = null, first = false, n = 24, dot: asked = -1 }) {
   const E = L.of('engine.ts'), K = L.of('knobs.ts'), C = L.of('cyclical/cycle.ts'), S = L.of('cyclical/sim.ts'), O = L.of('cyclical/dive.ts'), P = L.of('starfieldplus/sim.ts');
   const def = L.of('cyclical/def.ts').CYCLICAL_DEF, engine = O.omegaEngine, clock = { ms: 0 };
   S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * 3_600_000 + Math.round((minute / 60) * cycle * 60_000) + clock.ms;
+  // (`n`, `dot`: a cycle by its number and a galaxy by its own, as a ride on the page says them.)
+  if (n !== 24) S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + (n + minute / 60) * cycle * 60_000 + clock.ms;
   S.AUTO.on = false;
   const v = K.parseValues(def, { detail: 'high', minutes: cycle, ...changes });
   const env = { w, h, pointer: null, solids: [], random: Math.random, ground: E.pixel(...ground) };
@@ -107,7 +109,7 @@ function home(L, { ground = [3, 7, 5], w, h, minute = 24, cycle = 60, which = 0,
   p.draw();
   p.step();
   const G = L.of('cyclical/galaxies.ts'), F = L.of('cyclical/fate.ts'), m = state.cosmos.cycle.matter;
-  let dot = -1, left = which;
+  let dot = asked, left = which;
   for (let i = 0; i < m.n && dot < 0; i += 1) {
     if (state.cosmos.rails.matterIn[i] === 1) continue;
     // (`first`: SHIPPER's own galaxy, the first with matter past the first fifth, whatever it is.)
