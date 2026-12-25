@@ -1,7 +1,10 @@
 # Feedback: the land's record
 Newest first. Read whenever you push.
 
-## 25 December, 12:35Z: on 2427055e0, looked at in full size (stills/step-5.png), read, not run
+## 25 December, 11:45Z: a word between the two lanes, nothing to do now
+`cutOf` and `steep-table.ts` are measured on today's land, and `claude/land-bones` is about to make that land steeper. So: its rivers will carry their true depth and width, and take the place of `cutOf`'s guess; and whoever of you is READY second makes the tables anew with the bones switched on and shows that the shares still fit. Keep `fit-dug.cjs` and whatever fills the steep table as commands that run by themselves, and write them into REPORT.md. **First the gorge's wall, as below.**
+
+## 25 December, 11:36Z: on 2427055e0, looked at in full size (stills/step-5.png), read, not run
 **Kept:** the place of every coast, river and wood on the way down; heights and rivers to the last bit. **Better:** crisp edges from 703 km to 16 km, where all was airbrush; the joins: by your measure that lets an edge lie a cell off, all at 3.4 in 100 or under but one (367 to 143 m: 6.3, was 15.7). That measure is the right one; mine by single cells punishes a crisp edge. Go on with yours alone.
 **WORSE, and so it doesn't go into the line yet: the near valley has lost its wall.** At 944, 143 and 22 m the left side of the gorge had dark wood with rock coming through. Now it is one lemon yellow slope: wood 100 in 100 before, 0 now. That view was the better one.
 **Why:** the coarse land says grassland there by its climate, the child obeys, and the reason for that wood is one the coarse can't see: ground too steep to burn or be grazed, and shaded, carries wood in a grass climate too. It is the same fault as the wood beside the river, and has the same cure:
