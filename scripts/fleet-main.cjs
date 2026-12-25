@@ -8,6 +8,9 @@ function why(text, name) {
   return line === undefined ? null : line.slice(5 + name.length).replace(/\d+([.,]\d+)*/g, '#').replace(/\s+/g, ' ').trim();
 }
 
+/** Words that name no fault: the line Node prints for any failed assertion (three different reds of one afternoon all said just that), and a check that broke off before it asked anything: alike on both sides, and still nothing is known. */
+const saysNothing = (reason) => reason === null || reason === '' || /^(throw |node:|at |\^)/.test(reason) || /^(Assertion)?Error( \[\w+\])?:?$/.test(reason) || /TESTED NOTHING|CRASHED/.test(reason);
+
 /** `here`: name -> why it is red here. `there`: name -> { ok, text } on main (missing: main never came to it). */
 function whose(here, there) {
   const out = { main: [], mine: [], other: [], unsure: [] };
@@ -16,10 +19,10 @@ function whose(here, there) {
     const said = one && !one.ok ? why(one.text, name) : null;
     if (one?.ok) out.mine.push(name);
     else if (said === null) out.unsure.push(name);
-    else if (reason !== null && reason !== '' && said === reason) out.main.push(name);
+    else if (!saysNothing(reason) && said === reason) out.main.push(name);
     else out.other.push(name);
   }
   return out;
 }
 
-module.exports = { whose, why };
+module.exports = { saysNothing, whose, why };

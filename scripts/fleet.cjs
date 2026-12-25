@@ -95,7 +95,8 @@ function shards(want, count) {
   return jobs;
 }
 
-const packed = flags.includes('--single') || os !== 'ubuntu-latest' ? commands.map((_, i) => [i]) : pack(commands, { all: flags.includes('--pack') });
+// (With --keep each has its own computer: what the second and third draw stands in their own copies, and only the first one's folder is kept.)
+const packed = flags.includes('--single') || keep || os !== 'ubuntu-latest' ? commands.map((_, i) => [i]) : pack(commands, { all: flags.includes('--pack') });
 const jobs = packed.map((list) => (list.length === 1 ? { name: commands[list[0]].slice(0, 90), command: commands[list[0]] } : { name: `${list.length} together: ${commands[list[0]].slice(0, 60)}`, command: order(list.map((i) => commands[i])) }));
 if (packed.length < commands.length) console.log(`fleet: ${commands.length} steps on ${packed.length} computers (three side by side where they can share; --single: one each)`);
 /** What was asked for, by the name of its job: several where they go together. */
@@ -199,7 +200,7 @@ async function askMain(reds) {
   mine.push(...names.filter((name) => !there.includes(name)));
   if (main.length) console.log(`fleet: RED ON MAIN TOO, in the same words, not yours: ${main.join(', ')}  ${run.html_url}`);
   if (mine.length) console.log(`fleet: RED ONLY HERE, yours (or by chance: run it once more alone): ${mine.join(', ')}`);
-  if (other.length) console.log(`fleet: RED ON MAIN AS WELL, BUT FOR ANOTHER REASON: judge it yourself: ${other.join(', ')}  ${run.html_url}`);
+  if (other.length) console.log(`fleet: RED ON MAIN AS WELL, BUT FOR ANOTHER REASON, OR ITS LINE NAMES NONE: compare the logs yourself: ${other.join(', ')}  ${run.html_url}`);
   if (unsure.length) console.log(`fleet: main did not get to: ${unsure.join(', ')}`);
   if (main.length && !mine.length && !other.length && !unsure.length && bad === redJobs) console.log('fleet: NONE OF THE RED CHECKS IS YOURS');
 }

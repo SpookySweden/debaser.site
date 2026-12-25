@@ -25,6 +25,10 @@ const here = new Map([['check-b.cjs', why(log('AssertionError: 7 of 9 hold'), 'c
 const at = (there) => Object.entries(whose(here, new Map(there ? [['check-b.cjs', there]] : []))).filter(([, list]) => list.length).map(([key]) => key).join();
 assert.equal(at({ ok: false, text: log('AssertionError: 8 of 9 hold') }), 'main', 'red there in the same words: main\'s');
 assert.equal(at({ ok: false, text: log("Error: Cannot find module './x'") }), 'other', 'crashed there: says nothing about this one');
+for (const empty of ['throw new AssertionError(obj);', 'AssertionError [ERR_ASSERTION]:', 'TESTED NOTHING: TypeError: x is not a function', 'CRASHED after 3 claims: ReferenceError']) {
+  const both = whose(new Map([['check-b.cjs', why(log(empty), 'check-b.cjs')]]), new Map([['check-b.cjs', { ok: false, text: log(empty) }]]));
+  assert.deepEqual([both.main, both.other], [[], ['check-b.cjs']], `alike on both sides, but "${empty}" names no fault: never called main's`);
+}
 assert.equal(at({ ok: true }), 'mine', 'green there: this work\'s');
 assert.equal(at({ ok: false, text: 'npm error: no room left' }), 'unsure', 'the computer failed before the check did');
 assert.equal(at(null), 'unsure', 'main never came to it');
