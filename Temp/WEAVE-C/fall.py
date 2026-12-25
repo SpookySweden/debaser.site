@@ -1,10 +1,11 @@
 """THE FALL: the nested cloths (nested.py) seen from anywhere, at any width. Each piece of matter is drawn once, by the finest cloth that holds it and that one is near enough to see."""
 import sys, os, json, numpy as np
 import numba as nb, look as L, shot as S
+DEALT = .6                                          # (weights begin at 1 and go up to 3: so many galaxies less for each, that a picture of depth 4 has the original's fifty thousand)
 THICK, DEEP = .6, 3.                                       # a cloth's dot stands for the wedge of the beginning that lies nearer to its cloth than to any other: the thicker the farther out it began. Against so thick a layer of even matter (picture widths); what began very far off lies deeper than one layer shows
 # (near the middle all cloths stand for the same matter, and there their shares by how they face the eye add up to one)
 def weighs(r): x = np.pi/3*r/THICK; return np.sqrt((1+x*x)/(1+(x/DEEP)**2)).astype('f4')
-COMES = {2: (1.05, 1.5), 3: (1.5, 2.), 4: (2.3, 3.), 5: (3.3, 4.)}
+COMES = {2: (1.05, 1.5), 3: (2., 2.5), 4: (2.5, 3.), 5: (3.3, 4.)}     # one after another: a finer cloth sets out from where the coarser one has come to rest. Too early, and it draws the strands of a rope into one line
 LAYER, FAR = .2, 1.7                               # full light so far before and behind (picture widths, dying away over as much again); how far the eye stands
 HEAT = dict(top=[0, .0073, .0041, .0035, .0017, .0018], cold=[0, -12, -12, -12.5, -12.5, -12.5], hot=[0, -7.4, -8.3, -8.5, -9.9, -9.9])      # the heat's scale by depth, read once: on a moving picture its own would pump
 scale = lambda d: {k: L.between(v, d) for k, v in HEAT.items()}
@@ -36,7 +37,7 @@ class Cloths:
         for c in o.all: c['stars'] = o.deal(c, angles) if c['k'] >= 3 else None
     def deal(o, c, angles):
         """Its galaxies, once for all: by weight, each at its own place on the cloth, its own luck, how much it has left to burn."""
-        k = c['k']; rng = np.random.default_rng(100*k+angles.index(c['a'])); n = rng.poisson(c['gap']**2/(12/93000)**2*weighs(c['r']*4.**(k-1))[:-1, :-1]); i, j = np.nonzero(n); r = np.repeat(np.arange(len(i)), n[i, j]); i, j = i[r], j[r]; u, v = rng.random((2, len(i), 1)).astype('f4')
+        k = c['k']; rng = np.random.default_rng(100*k+angles.index(c['a'])); n = rng.poisson(c['gap']**2/(12/93000)**2*DEALT*weighs(c['r']*4.**(k-1))[:-1, :-1]); i, j = np.nonzero(n); r = np.repeat(np.arange(len(i)), n[i, j]); i, j = i[r], j[r]; u, v = rng.random((2, len(i), 1)).astype('f4')
         on = lambda P: (P[i, j, :3]*(1-u)+P[i, j+1, :3]*u)*(1-v)+(P[i+1, j, :3]*(1-u)+P[i+1, j+1, :3]*u)*v
         P = c['A']; a, b, d = P[i, j, :3], P[i, j+1, :3], P[i+1, j, :3]; g2 = c['gap']**2; thick = g2/(np.linalg.norm(np.cross(b-a, d-a), axis=1)+g2/400)     # (how much its own piece has drawn together)
         x, y = ((q+w[:, 0]-(m-1)/2)*c['gap'] for q, w, m in ((j, u, P.shape[1]), (i, v, P.shape[0]))); hole = c['hole'] or (0, 0)
@@ -45,7 +46,7 @@ class Cloths:
         p = L.Pic(cells, fine); wide = 4.**(1-depth); r, d, a = (np.asarray(v, 'f4') for v in (right, down, ahead)); at = np.asarray(at, 'f4')
         def on(X):                                             # places on the picture (squares), how large things are there, and how much of their light comes
             X = X/np.float32(wide)-at; z = X@a; near = FAR/np.maximum(z+FAR, .25); return (X@r)*near*p.w+p.w/2, (X@d)*near*p.w+p.h/2, near, np.clip(2-np.abs(z)/LAYER, 0, 1)
-        few = 6+2*min(2, max(0, 3-depth))                      # few layers in one line of sight: the cloth that faces the eye counts for most. (Even powers up to the tenth, over six planes a twelfth of a turn apart, add up to the same from every side: nothing pumps while one turns)
+        few = 10                      # few layers in one line of sight: the cloth that faces the eye counts for most. (Even powers up to the tenth, over six planes a twelfth of a turn apart, add up to the same from every side: nothing pumps while one turns)
         turned = {c['a']: abs(float(c['n']@a))**few for c in o.all}; whole = sum(turned.values()); turned = {k: v/whole for k, v in turned.items()}
         comes = lambda k: 1. if k == 1 else 0. if k > 5 else (lambda x: x*x*(3-2*x))(min(1, max(0, (depth-COMES[k][0])/(COMES[k][1]-COMES[k][0]))))      # how far a finer cloth's dots have gone to their own places: as one comes near enough to see them
         x = min(1, max(0, depth-3)); shine = 16.**min(0, depth-4)*x*x*(3-2*x)      # a galaxy four times as far is sixteen times fainter; at depth 3 and farther out they are the web's own light
