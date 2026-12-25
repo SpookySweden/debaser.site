@@ -16,12 +16,19 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 
 **The record and the map are joined already, with everything above, on `claude/the-line-waiting`, and are the next push.** Its report has the ten views, a table, and two things found while joining: a lilac hem along torn edges (two kinds multiplied into a colour neither has; mended but for a faint line one cell wide), and that a clean copy couldn't make the record's land by itself (mended).
 
+## 3b. The cure for the chip: the dig's words only where somebody has dug
+Asked for at 13:40Z (turning cost 18.3 ms of 16). **Kept:** all ten views, 0 cells changed, not one. **Better:** nothing is handed on by a corner of the land any more for the dig as long as nobody digs. **Worse:** nothing. Not timed on the small chip yet: that is done at home.
+- `check-dig` over it so far: PIT, FIVE, FALL, HEAP, AWAY, LOW, SUN, HELP and HELPED hold; a pit is right in the first picture to 100 in 100, a heap to 96.6. Its other claims, its planted faults and `check-ground-shadows` still run and are told at the next push. Types and lint are green.
+- There are two of each program that draws the land (`words.ts`, `landV` and `landF` with `dug`), and round.ts asks for every piece by itself, picture by picture: does a stroke lie on it, or reach it by its shade, that its colours or heights don't hold yet (`hand.ts`, `lacks`)? Only such pieces get the heavy words. **So also after a dig:** once the strokes are taken into what is kept, some pictures later, every piece is light again.
+- The two heavy programs are made with all the others at the start, so the first stroke waits for none.
+- **By the new rule: nothing more is handed on by a corner in this push.** What is: `vUV, vWas, vR, vHow, vSun, vVeil, vDown`, as before the dig.
+
 ## 3. Joined the calm meadow (48f9ebef1, READY), switched on
 **Kept:** ball, map, coast, 15 km, 3 km, bank and river, to the cell. **Better:** mountains, valley, 17 m. **Worse:** nothing.
 - 700 m: the flecks are gone from the meadows. 160 m: one floor with a dry side and a wet one, each with an edge and a place. 17 m: the long streaks are gone.
 - The lane left eight places for the line's keeper to take over. They stand in `round.ts`, in `squares.ts` (`Skin.calm`) and in `choose.ts` (`calmed`), since the choice keeps the skins now; `JOIN` is gone from its check. Made again are only squares from 6 m a sample down: the coarser have no calm.
 
-**Checks over the joined whole:** types, lint, tokens, the build; `check-choose-land` whole; `check-calm-meadow` and its planted faults: all hold. `check-round-ground` was still running as this was pushed.
+**Checks over the joined whole:** types, lint, tokens, the build; `check-choose-land` whole; `check-calm-meadow` and its planted faults: all hold. `check-round-ground`: 11 of its 15 claims, all hold; SKYLINE, SKIRTS, BUDGET and BEHIND still run. `check-dig` stands in section 3b.
 
 ## 2. Joined the dig (87afffa7a, READY)
 **Kept:** all ten views, to the cell: where nobody digs nothing has changed. **Better:** a stroke is in the very next picture, with its shadow; a tree falls when its ground is gone; water runs into a pit. **Worse:** nothing.
