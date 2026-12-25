@@ -156,13 +156,13 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     const c = this.card as NonNullable<Round['card']>, ask: string[] = []; const more = this.fresh ? 3 : 1; let skins = most * more, corners = most > this.knobs.skins ? SLOTS : CORNERS_A_PICTURE * more; // (Nothing is shown yet: a card given back may fill faster.)
    
     const get = (l: number, f: number, i: number, j: number): Square | null => { const s = this.source.get(l, f, i, j); if (s === null) ask.push(nameOf(l, f, i, j)); return s; };
-    for (const { node: n } of this.missing) {
+    for (const { node: n, far } of this.missing) {
       const S = get(n.l, n.f, n.si, n.sj), up = n.parent; if (S === null) continue;
       if (up !== null) this.touch(up);
       if (!this.skins.has(n.square) && skins > 0) { if (n.l > 0 && !this.skins.has(nameOf(n.l - 1, n.f, n.si >> 2, n.sj >> 2))) continue; const layer = this.layerFor(); if (layer < 0) continue; this.bake(gl, S, n.square, layer, false); skins -= 1; }
       if (n.slot < 0 && corners > 0) {
         const A = up === null ? null : get(up.l, up.f, up.si, up.sj); if (up !== null && A === null) continue;
-        n.seen = this.frame; const slot = this.slotFor(); if (slot < 0) continue; this.base[slot] = cornersOf(n, S, A, this.row); this.slots[slot] = n; n.slot = slot; n.risen = up === null || this.fresh ? 1 : 0; corners -= 1; this.told.corners += 1;
+        n.seen = this.frame; const slot = this.slotFor(); if (slot < 0) continue; this.base[slot] = cornersOf(n, S, A, this.row); this.slots[slot] = n; n.slot = slot; n.risen = up === null || this.fresh || far >= 1e9 ? 1 : 0; /* (past the edge nobody sees it come) */ corners -= 1; this.told.corners += 1;
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.corners); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, slot, CORNER_TEXELS, 1, gl.RGBA, gl.FLOAT, this.row);
       }
     }
@@ -188,7 +188,8 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     else if (this.faint > FAINT[0]) { const was = this.faint; this.faint = Math.max(FAINT[0], was - 0.004); if (over()) this.faint = was; }
     for (const p of this.drawn) this.touch(p.node);
     this.fetch(gl, most);
-    for (const { node: n, part } of this.drawn) if (part < 0 && !this.held.has(n)) n.risen = Math.min(1, n.risen + dt / this.knobs.ease);
+    // (One that should have given way to its kids long ago is behind: it rises the faster, up to six times, the farther behind it is.)
+    for (const { node: n, part, far } of this.drawn) if (part < 0 && n.risen < 1 && !this.held.has(n)) n.risen = Math.min(1, n.risen + (dt / this.knobs.ease) * Math.min(6, Math.max(1, (splitAt(n.wide, eye.cell, this.step) / Math.max(1e-3, far) / 1.8) ** 2)));
     if (this.fresh && this.told.waiting === 0 && this.drawn.length > 0) this.fresh = false;
     gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, eye.w, eye.h);
   }
