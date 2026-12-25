@@ -273,6 +273,81 @@ assert.equal(L.liveWindow('b').group, null, 'a moved away, so b does not rejoin'
   assert.match(fs.readFileSync('app/components/DockWindow.tsx', 'utf8'), /aboveBar: aboveBottomBar/, 'the window frame tells the store which windows these are');
 }
 
+/* 8. The fill key always gives the old size and spot back (Luke, 2026-12-25: "pressing the fullscreen button on it again
+ *    once fulslcreened should return it to the same size too"). */
+{
+  const BIG = { w: 1900, h: 1000 };
+  const mine = { x: 900, y: 150, w: 400, h: 500 };
+  const filledBox = (size) => ({ x: 0, y: 0, w: size.w, h: size.h });
+  const set = () => {
+    fresh(BIG);
+    L.windowOpened('a');
+    place('a', mine.x, mine.y);
+    L.toggleMaximise('a');
+    assert.deepEqual(rect('a'), filledBox(BIG), 'filled');
+  };
+
+  // An edge of a filled window lies along the screen's edge: a slip there used to throw the old size away.
+  set();
+  for (const edges of [{ left: true }, { right: true }, { top: true }, { bottom: true }, { left: true, top: true }]) {
+    L.beginResize('a', edges, 3, 3);
+    L.resizeTo(9, 9);
+    L.endResize();
+  }
+  assert.deepEqual(rect('a'), filledBox(BIG), 'a filled window is not sized by any edge');
+  L.toggleMaximise('a');
+  assert.deepEqual(rect('a'), mine, 'and its old size is still there');
+
+  // The title line: a tremble leaves it, a pull brings the old size under the pointer.
+  set();
+  L.beginMove('a', 1140, 10);
+  L.moveTo(1150, 20);
+  L.endMove();
+  assert.deepEqual(rect('a'), filledBox(BIG), 'a tremble leaves it filled');
+  L.beginMove('a', 1140, 10);
+  L.moveTo(1140, 210);
+  L.endMove();
+  assert.equal(L.liveWindow('a').restore, null, 'pulled, it gives up the fill');
+  assert.deepEqual(rect('a'), { x: 1140 - 240, y: 200, w: mine.w, h: mine.h }, 'at its old size, the pointer as far along its title line (0.6) as before');
+
+  // Brought back on a smaller screen it is wholly on it; smaller and back again it is exactly where it was.
+  set();
+  L.setViewport({ w: 1100, h: 620 }, 0);
+  assert.deepEqual(rect('a'), filledBox({ w: 1100, h: 620 }), 'it fills the smaller screen');
+  L.toggleMaximise('a');
+  assert.deepEqual(rect('a'), { x: 700, y: 120, w: 400, h: 500 }, 'brought back wholly on the smaller screen, no smaller than it was');
+  set();
+  L.setViewport({ w: 1100, h: 620 }, 0);
+  L.setViewport(BIG, 0);
+  L.toggleMaximise('a');
+  assert.deepEqual(rect('a'), mine, 'smaller and back: exactly the old spot');
+
+  // A window dragged to hang off the foot of the screen goes back to hanging there.
+  fresh(BIG);
+  L.windowOpened('a');
+  place('a', 100, 900);
+  const hanging = rect('a');
+  L.toggleMaximise('a');
+  L.toggleMaximise('a');
+  assert.deepEqual(rect('a'), hanging, 'what a hand could do is given back as it was');
+
+  // Another shape of screen: still filled there, and filled with its old way back on the first shape.
+  set();
+  L.setViewport({ w: 1000, h: 900 }, 0);
+  assert.equal(L.windowLayoutState().bucket, 'tall');
+  assert.deepEqual(rect('a'), filledBox({ w: 1000, h: 900 }), 'still filled on the other shape');
+  L.setViewport(BIG, 0);
+  L.toggleMaximise('a');
+  assert.deepEqual(rect('a'), mine, 'and back on the first shape the old size waits');
+  set();
+  L.setViewport({ w: 1000, h: 900 }, 0);
+  L.toggleMaximise('a');
+  assert.deepEqual(rect('a'), { x: 600, y: 150, w: 400, h: 500 }, 'brought back on a shape that never had it: the old size, on screen');
+
+  // The sums by themselves.
+  assert.deepEqual(L.boxToReturnTo(mine, { w: 320, h: 400 }, 40, BIG), { x: 0, y: 40, w: 320, h: 360 }, 'a screen too small for it: only then narrowed and shortened');
+}
+
 /* 4. Per-bucket saving. */
 async function buckets() {
   fresh({ w: 1440, h: 900 });

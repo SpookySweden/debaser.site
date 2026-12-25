@@ -2,6 +2,7 @@ import { USING_MOCK_AUTH } from '../auth/auth-repository';
 import { getSupabaseBrowserClient } from '../supabase/client';
 import { NO_CHOICES, parseModuleChoices, type ModuleChoices } from './modules';
 import { createWindowSlot } from './window-slot';
+import { unfoldWindow } from './folded-windows';
 
 /**
  * Whose modules are on, for the bar and the MODULOS window (`modules.ts`). A browser's copy draws the bar at once and is all a signed-out visitor has; a signed-in
@@ -77,7 +78,11 @@ export const serverModules = (): ModuleChoices => NO_CHOICES;
 export const modulesWindowOpen = openSlot.state;
 export const subscribeToModulesWindow = openSlot.subscribe;
 export const serverModulesWindowOpen = (): boolean => false;
-export const toggleModulesWindow = (): void => openSlot.set(!openSlot.state());
+/** The top bar's MODULOS word and the dock. Folded away, a press brings it back rather than shutting it. */
+export const toggleModulesWindow = (): void => {
+  if (openSlot.state() && unfoldWindow('modules')) return;
+  openSlot.set(!openSlot.state());
+};
 export const closeModulesWindow = (): void => openSlot.set(false);
 
 export const modulesSaveFailed = failedSlot.state;

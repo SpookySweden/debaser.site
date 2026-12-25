@@ -6,6 +6,9 @@ import { WINDOW_TITLE_BAR } from '../lib/ui/controls';
 import { explain, explainFrom, type Explanation } from '../lib/ui/explain';
 import { useTitleRows } from '../lib/ui/use-title-rows';
 import { useWindowDrag } from '../lib/ui/use-window-drag';
+import { holdPlace } from '../lib/ui/hold-place';
+import { foldWindow, isFolded, mayFold, subscribeToFolded, type FoldKey } from '../lib/ui/folded-windows';
+import { Resting } from '../lib/ui/resting';
 import { WindowKey, WindowKeys } from './WindowKey';
 import {
   beginMove,
@@ -19,6 +22,7 @@ import {
   moveTo,
   registerWindow,
   resizeTo,
+  setWindowAway,
   subscribeToWindowLayout,
   toggleMaximise,
   windowClosed,
@@ -59,6 +63,11 @@ type DockWindowProps = {
   fill?: boolean;
   /** Opens as tall as `defaultSize` asks, up to the room between the top bar and the player bar (`WindowSpec.tall`). */
   tall?: boolean;
+  /**
+   * The window has a dock button, and a `[ _ ]` key that folds it away keeping its place (`../lib/ui/folded-windows.ts`;
+   * Luke, 2026-12-25): out of sight and resting, until its button (or whatever opens it on something new) brings it back.
+   */
+  foldKey?: FoldKey;
   /**
    * Draws a `[ _ ]` key beside the close key that folds the window away. Only for a window whose contents
    * must keep running out of sight (the stream room keeps playing); the caller draws the way back.
@@ -221,6 +230,7 @@ export default function DockWindow({
   minSize,
   fill,
   tall,
+  foldKey,
   onMinimize,
   minimizeTip = 'Fold away (keeps playing)',
   closeWords,
@@ -252,6 +262,17 @@ export default function DockWindow({
   }, [desktop, id]);
 
   const managed = desktop && live !== undefined && live.open;
+  // Folded from its own key or its dock button: a desktop only, and only for a window that has a button.
+  const folded = useSyncExternalStore(subscribeToFolded, () => foldKey !== undefined && isFolded(foldKey), onServer);
+  // Out of sight either way (a room's own fold, or this one).
+  const away = minimized || folded;
+  useEffect(() => {
+    if (!desktop || foldKey === undefined) return;
+    return mayFold(foldKey);
+  }, [desktop, foldKey]);
+  useEffect(() => {
+    if (foldKey !== undefined) setWindowAway(id, folded);
+  }, [id, foldKey, folded]);
   const titleLine = useRef<HTMLDivElement>(null);
   useTitleRows(titleLine, titleAfter !== undefined, managed ? live.rect.w : null);
   const grouped = managed && live.grouped;
@@ -261,34 +282,50 @@ export default function DockWindow({
     closing.current = onClose;
   });
   useEffect(() => {
-    if (!managed || minimized) return;
+    if (!managed || away) return;
     onScreen.set(id, { room: domId === 'stream', close: () => closing.current() });
     document.addEventListener('keydown', escapeFrontWindow, true);
     return () => {
       onScreen.delete(id);
       if (onScreen.size === 0) document.removeEventListener('keydown', escapeFrontWindow, true);
     };
-  }, [managed, minimized, id, domId]);
+  }, [managed, away, id, domId]);
 
   // Unfolded, it comes back on top: a window opened while it was folded away would otherwise cover it.
-  const wasMinimized = useRef(minimized);
+  const wasAway = useRef(away);
   useEffect(() => {
-    if (wasMinimized.current && !minimized && managed) bringToFront(id);
-    wasMinimized.current = minimized;
-  }, [minimized, managed, id]);
+    if (wasAway.current && !away && managed) bringToFront(id);
+    wasAway.current = away;
+  }, [away, managed, id]);
 
   // A phone keeps the sheet's own drag, exactly as it was before windows had layouts.
   const { offset, dragHandlers: sheetDrag } = useWindowDrag();
+
+  // Filling and coming back change how many columns there are: what was at the head of each list is put back there.
+  const frame = useRef<HTMLElement>(null);
+  const pulled = useRef<(() => void) | null>(null);
+  const toggleFill = () => {
+    const putBack = frame.current === null ? null : holdPlace(frame.current);
+    toggleMaximise(id);
+    putBack?.();
+  };
 
   const layoutHandlers = {
     onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => {
       if (!managed || event.button !== 0) return;
       capture(event);
+      pulled.current = filled && frame.current !== null ? holdPlace(frame.current) : null;
       // The floor is for whichever windows in the drag are kept above the bar; the store asks each.
       beginMove(id, event.clientX, event.clientY, barFloor());
     },
     onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (managed && event.currentTarget.hasPointerCapture(event.pointerId)) moveTo(event.clientX, event.clientY);
+      if (!managed || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+      moveTo(event.clientX, event.clientY);
+      // Pulled free of the fill just now.
+      if (pulled.current !== null && liveWindow(id)?.restore === null) {
+        pulled.current();
+        pulled.current = null;
+      }
     },
     onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => {
       if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
@@ -300,7 +337,7 @@ export default function DockWindow({
       endMove();
     },
     onDoubleClick: () => {
-      if (managed) toggleMaximise(id);
+      if (managed) toggleFill();
     },
   };
 
@@ -331,7 +368,7 @@ export default function DockWindow({
       }
     : {
         // Not while folded: a transform would make the window, not the screen, what a floating picture is placed in.
-        transform: minimized ? undefined : `translate(${offset.x}px, ${offset.y}px)`,
+        transform: away ? undefined : `translate(${offset.x}px, ${offset.y}px)`,
         // The sheet's foot sits on the player's top rather than at its usual 5rem.
         ...(aboveBottomBar ? { bottom: 'calc(var(--music-top, 4.75rem) + 0.25rem)' } : {}),
       };
@@ -342,16 +379,17 @@ export default function DockWindow({
 
   return (
     <aside
+      ref={frame}
       aria-label={title}
       style={style}
       // `invisible` rather than unmounted: taken out of the page, the video would stop and the room would be
       // left. Invisible keeps its box, its sound and its timers, and lets the pointer through to the board.
-      className={`${placement}${minimized ? ' invisible' : ''}${seeThrough ? ' opacity-50' : ''}`}
-      inert={minimized && !pictureOut}
+      className={`${placement}${away ? ' invisible' : ''}${seeThrough ? ' opacity-50' : ''}`}
+      inert={away && !pictureOut}
       onPointerDownCapture={managed ? () => bringToFront(id) : undefined}
       data-dock-window={domId}
       data-grouped={grouped ? 'true' : undefined}
-      data-minimized={minimized ? 'true' : undefined}
+      data-minimized={away ? 'true' : undefined}
       data-headroom={headroom}
     >
       {/* `data-surface`: a CONSTITUTION's whole-window material reaches it (`app/theme/constitution.css`). */}
@@ -384,6 +422,20 @@ export default function DockWindow({
                 />
               ) : null}
               {titleKeys}
+              {foldKey !== undefined && managed ? (
+                <WindowKey
+                  mark="fold"
+                  onClick={(event) => {
+                    foldWindow(foldKey);
+                    // Pressed from the keyboard, the keyboard goes where the window went: its dock button.
+                    if (event.detail === 0) window.requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-dock-key="${foldKey}"]`)?.focus({ preventScroll: true }));
+                  }}
+                  aria-label={`Fold ${title} away`}
+                  title="Fold away (keeps your place)"
+                  data-window-fold=""
+                  {...explain(`Puts the ${title} window away and keeps your place: what you searched, what was open and how far down you were.`, 'Press its button on the dock to have it back. The × closes it instead, and then it opens fresh.')}
+                />
+              ) : null}
               {onMinimize === undefined ? null : (
                 <WindowKey
                   mark="fold"
@@ -396,7 +448,7 @@ export default function DockWindow({
               {maximisable && managed ? (
                 <WindowKey
                   mark={live.restore === null ? 'fill' : 'restore'}
-                  onClick={() => toggleMaximise(id)}
+                  onClick={toggleFill}
                   aria-label={live.restore === null ? `Fill the page with ${title}` : `${title} back to its size`}
                   aria-pressed={live.restore !== null}
                   title={live.restore === null ? 'Fill the page' : 'Back to its size'}
@@ -415,7 +467,9 @@ export default function DockWindow({
         </div>
 
         {/* No foot: its how-to line is the title line's tip, and its close key is the `×` above. */}
-        <div className="min-h-0 flex-1 overflow-y-auto p-2">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto p-2">
+          <Resting.Provider value={folded}>{children}</Resting.Provider>
+        </div>
       </div>
 
       {/* The detach cue: a pink frame that blinks and is gone. Keyed by the detach count, so it plays once
@@ -428,9 +482,10 @@ export default function DockWindow({
         />
       ) : null}
 
-      {/* Resize grips: always present on a desktop, outside the content, so revealing nothing and moving
-          nothing. A mouse affordance - the cursor says which way - and hidden from assistive tech. */}
-      {managed
+      {/* Resize grips: present on a desktop, outside the content, so revealing nothing and moving
+          nothing. A mouse affordance - the cursor says which way - and hidden from assistive tech. None on a filled
+          window: they would lie along the screen's edges, where a slip threw its old size away (Luke, 2026-12-25). */}
+      {managed && !filled
         ? GRIPS.map((grip) => (
             <div
               key={grip.className}

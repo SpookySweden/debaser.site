@@ -1543,6 +1543,11 @@ STARFIELDPLUS is frozen at tag `starfieldplus-1`; STARFIELDPLUS-2 is CYCLICAL OM
   so the last lines scroll up clear of it; the dock stays where it is; at a window's own size, with the dock tucked away or
   the bar folded, no strip. Proof: drive-dock step 16 (`--gap-only`) red 19 failed, then 22/0; drive-dock whole 151/0
   (local mock). WATCHING's scroll carries the same class since MEDIA WINDOW stage 3 (not measured: drive-dock step 16 measures the grid).
+  FOLD AND FILL (2026-12-25, Luke: "a collapse button, which saves your place"; built on branch `l2-window-fold`, NOT live
+  until pushed): every window with a dock button folds away keeping size, spot, search, open item and scroll, and its dock
+  button brings it back (`app/lib/ui/folded-windows.ts`); the fill key always gives the old size and spot back (a filled
+  window has no resize edges; dragging its title line frees it). Proof: `scripts/drive-window-fold.cjs`,
+  `drive-window-fill.cjs` (local mock), Temp/check-window-layout.cjs. Not checked: the live site, a real account.
   GUEST ACCOUNT is live (R1205-17, 2026-12-06; Luke: "a for visitor account words", no drawing slots): a visitor's ACCOUNT
   window fills with what an account gives, five parts (YOUR MUSIC, POST, MESSAGES, YOUR ROOM, A PROFILE) under one lead
   line and the [ LOG IN ] key (still to /account; no form in the window), three across when big, two when wider, one when

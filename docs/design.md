@@ -71,6 +71,9 @@ constitution, which a reader chooses for themselves (Luke, 2026-11-30, `SPEC-con
   and the side panel's shelf has no ARCADE key (`ARCADE_KEY_SHOWN` in `SiteNav.tsx`; the arcade still opens
   from an invitation or a challenge). Docked and pop-up windows have no foot unless they carry their own
   keys there.
+- **Fold, fill, close** (Luke, 2026-12-25): a window with a dock button has `[ _ ]` (folds it away keeping your place),
+  a window that fills has the fill key, then `×`. Folded and shut are told apart by the dock's bar (dots against nothing,
+  solid while open), never by colour alone.
 - **The OS window's keys** (Luke, 2026-12-17: "a lot less jarring and placed more reasonably, make them symbols too"):
   HIDE (the fold mark), FILL / SHRINK (one frame / two frames) and FULLSCREEN (four corners out / in) are window keys
   (`WindowKey.tsx`) at the right end of the title line. Filled, there is no title line and they stand at the end of the

@@ -66,6 +66,7 @@ import SearchSuggest from './search/SearchSuggest';
 import SearchTabs from './search/SearchTabs';
 import TmdbCredit from './search/TmdbCredit';
 import { useWatchLater } from './WatchLaterKey';
+import { useResting } from '../lib/ui/resting';
 
 /**
  * The SEARCH window (SPEC-forum-v3.md, S1B and S2A): one box for the whole site, opened by `[ ⌕ SEARCH ]` on the top bar or
@@ -132,7 +133,7 @@ export default function SearchWindow() {
   if (!state.open) return null;
 
   return (
-    <DockWindow title="SEARCH" onClose={close} id="search" defaultSize={{ w: 560, h: 640 }} minSize={{ w: 360, h: 260 }}>
+    <DockWindow title="SEARCH" foldKey="search" onClose={close} id="search" defaultSize={{ w: 560, h: 640 }} minSize={{ w: 360, h: 260 }}>
       <SearchBody initial={state.words} onLeave={close} />
     </DockWindow>
   );
@@ -217,7 +218,11 @@ export function SearchBody({ initial, onLeave }: { initial: string; onLeave: () 
     requestAnimationFrame(() => tabsTop.current?.scrollIntoView({ block: 'nearest' }));
   };
   const box = useRef<HTMLInputElement>(null);
-  useEffect(() => box.current?.focus(), []);
+  // On opening, and on coming back from a fold, the keyboard is in the box.
+  const resting = useResting();
+  useEffect(() => {
+    if (!resting) box.current?.focus({ preventScroll: true });
+  }, [resting]);
   const root = useRef<HTMLDivElement>(null);
   const wide = useWide(root);
   const pictures = useSearchPictures();
