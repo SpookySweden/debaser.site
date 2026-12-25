@@ -544,11 +544,12 @@ const RUNS = ((): Uint16Array => {
 /**
  * ...BUT A COARSE PICTURE'S DOTS GO ONE BY ONE, and in finer steps. Its dots are some five cells wide, so a run of them was a level bar forty cells long, each at another light than the one above it: close to a dead sun the red gas stood in level bands (2026-12-25; neither the
  * bending nor the cloud's own shape). A tile of up to 64 dots lies whole in the quickest memory, so there is no waiting in any order; and it has so few dots that so many times the steps are still less work than a fine one's.
+ * In small steps a small change is less than half a tone each time: rounded, it stood still while the great ones went on, and the red gas went grey. So they are rounded up or down by chance, each as often as it takes (`fair`).
  */
 export const COARSE = { finer: 4 };
 const DOTS = Uint16Array.from(Array.from(WHICH, (_, n) => n).sort((a, b) => WHICH[a] - WHICH[b] || a - b));
 /** One ink on its way to another, by so many 65536ths of what is left of it. (None is the page's own ground on the way, and none again only at the end. Plain numbers: a picture made ready some ticks ago is brought to its hour in one go, every dot of it.) */
-function nearer(from: number, to: number, by: number, ground: number): number {
+function nearer(from: number, to: number, by: number, ground: number, half = 32768): number {
   if (from === to || by >= 65536) return to;
   const none = (from & 0xffffff) === 0;
   const ends = (to & 0xffffff) === 0;
@@ -559,7 +560,7 @@ function nearer(from: number, to: number, by: number, ground: number): number {
   const g = (p >>> 8) & 255;
   const b = (p >>> 16) & 255;
   const a = from >>> 24;
-  return (r + ((((q & 255) - r) * by + 32768) >> 16)) | ((g + ((((q >>> 8) & 255) - g) * by + 32768 >> 16)) << 8) | ((b + ((((q >>> 16) & 255) - b) * by + 32768 >> 16)) << 16) | ((a + (((to >>> 24) - a) * by + 32768 >> 16)) << 24);
+  return (r + ((((q & 255) - r) * by + half) >> 16)) | ((g + ((((q >>> 8) & 255) - g) * by + half >> 16)) << 8) | ((b + ((((q >>> 16) & 255) - b) * by + half >> 16)) << 16) | ((a + (((to >>> 24) - a) * by + half >> 16)) << 24);
 }
 /**
  * As `turnInto`, where the two are far apart (a dying sun's light, some ticks on): every dot goes there in `steps` steps (a coarse picture's in more, `COARSE`), one a round, and never all at once, or half a picture stood at the old light and half at the new, in stripes (2026-12-25).
@@ -579,11 +580,12 @@ export function turnSlowly(a: Tile, b: Tile, steps: number, from: number, to: nu
     const [did, does] = [Math.max(0, Math.ceil((u - k) / all)), Math.max(0, Math.ceil((v - k) / all))];
     if (does <= did) continue;
     const by = Math.round((65536 * (does - did)) / (rounds - did));
+    const fair = coarse ? (k * 40503 + does * 25717) & 0xffff : 32768;
     for (let y = Math.floor(order[k] / SPREAD); y < h; y += SPREAD) for (let x = order[k] % SPREAD; x < w; x += SPREAD) {
       const end = y * w + Math.min(w, x + long);
       for (let o = y * w + x; o < end; o += 1) {
-        under[o] = nearer(under[o], underTo[o], by, ground);
-        over[o] = nearer(over[o], overTo[o], by, ground);
+        under[o] = nearer(under[o], underTo[o], by, ground, fair);
+        over[o] = nearer(over[o], overTo[o], by, ground, fair);
       }
       turned += end - y * w - x;
     }
