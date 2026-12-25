@@ -13,7 +13,7 @@ const head = 'export function stepOmega(state: OmegaState, values: Values, env: 
 if (was.split(head).length !== 2) throw new Error('stepOmega has moved');
 fs.writeFileSync(file, was.replace(head, `${head}\n  (globalThis as unknown as { __near?: unknown }).__near = { state, dive: (dot: number) => dive(state, dot, values, env), go: (k: number, p: number) => goTo(state.galaxy as StarState, k, galaxyValues(state, values), p) };`));
 // (NEAR=1: the bench's switch on, in this copy alone.)
-if (process.env.NEAR) { const near = 'app/lib/backdrops/starfieldplus/near-ways.ts', now = fs.readFileSync(near, 'utf8'), on = now.replace('NEAR_WAYS = { on: false', 'NEAR_WAYS = { on: true'); if (on === now) throw new Error('no switch'); fs.writeFileSync(near, on); }
+if (process.env.NEAR) { const near = 'app/lib/backdrops/starfieldplus/near-ways.ts', now = fs.readFileSync(near, 'utf8'), on = now.replace(/(NEAR_WAYS = \{\s*on: )false/, '$1true'); if (on === now) throw new Error('no switch'); fs.writeFileSync(near, on); }
 const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock' };
 for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${one}_DATA_SOURCE`] = 'mock';
 const next = path.join('node_modules', 'next', 'dist', 'bin', 'next'), sleep = (ms) => new Promise((go) => setTimeout(go, ms));
@@ -54,7 +54,7 @@ const site = spawn(process.execPath, [next, 'start', '-p', String(PORT)], { env,
   let sky = null;
   for (let n = 0; n < 80 && sky === null; n += 1) { for (const w of page.workers()) if (await w.evaluate(() => globalThis.__near !== undefined).catch(() => false)) sky = w; await sleep(400); }
   if (sky === null) throw new Error('the sky never showed itself');
-  const see = () => sky.evaluate((p) => { const s = globalThis.__near.state, g = s.galaxy, v = g?.visit ?? null; return { rung: s.rung, on: v === null ? null : v.planet, zoom: v?.zoom ?? null, shown: v?.shown ?? null, arrive: v?.arrive ?? null, x: v === null ? null : g.pickX[p], y: v === null ? null : g.pickY[p] }; }, who.planet);
+  const see = () => sky.evaluate((p) => { const s = globalThis.__near.state, g = s.galaxy, v = g?.visit ?? null; return { rung: s.rung, on: v === null ? null : v.planet, zoom: v?.zoom ?? null, shown: v?.shown ?? null, arrive: v?.arrive ?? null, ...((x0, y0) => { if (v === null) return { x: null, y: null }; const here = v.system === p[1] ? [p[0]] : g.systems[v.system].planets.map((_, i) => i); const i = here.find((q) => Number.isFinite(g.pickX[q]) && g.pickX[q] > 4 && g.pickX[q] < 596 && g.pickY[q] > 4 && g.pickY[q] < 319 && Math.hypot(g.pickX[q] - x0, g.pickY[q] - y0) > 14); return i === undefined ? { x: null, y: null } : { x: g.pickX[i], y: g.pickY[i] }; })(g?.lastX?.[v?.system] ?? -99, g?.lastY?.[v?.system] ?? -99) }; }, [who.planet, who.sun]);
   await sky.evaluate((dot) => globalThis.__near.dive(dot), who.dot);
   for (let n = 0; n < 60 && (await see()).rung !== 'galaxy'; n += 1) await sleep(500);
   await sky.evaluate((k) => globalThis.__near.go(k, -1), who.sun);
@@ -72,13 +72,26 @@ const site = spawn(process.execPath, [next, 'start', '-p', String(PORT)], { env,
   for (let n = 0; n < 130; n += 1) {
     const s = await see();
     if (s.rung !== 'galaxy') break;
-    if (s.on < 0 && s.zoom <= 1.05 && s.x !== null && s.x > 4 && s.x < 596 && s.y > 4 && s.y < 319) await page.mouse.move(s.x * 4, s.y * 4);
+    if (s.on < 0 && s.zoom <= 1.3 && s.x !== null && s.x > 4 && s.x < 596 && s.y > 4 && s.y < 319) await page.mouse.move(s.x * 4, s.y * 4);
     else if (s.on >= 0 || s.zoom > 1.05) await page.mouse.move(1200, 646);
     await page.mouse.wheel(0, -100);
-    await sleep(700);
+    await sleep(Number(process.env.WAIT || 700));
     if ((n + 1) % Number(every) === 0) await still(`roll ${n + 1} in`);
     if (s.zoom === last) { if ((same += 1) > 4) break; } else same = 0;
     last = s.zoom;
+  }
+  // (BACK=1: and out again by the same wheel, the pointer resting where it is.)
+  if (process.env.BACK) {
+    last = null; same = 0;
+    for (let n = 0; n < 130; n += 1) {
+      const s = await see();
+      if (s.rung !== 'galaxy' || (s.on < 0 && (s.zoom ?? 0) > 3000)) break;
+      await page.mouse.wheel(0, 100);
+      await sleep(Number(process.env.WAIT || 700));
+      if ((n + 1) % Number(every) === 0) await still(`roll ${n + 1} out`);
+      if (s.zoom === last) { if ((same += 1) > 6) break; } else same = 0;
+      last = s.zoom;
+    }
   }
   fs.writeFileSync(path.join(out, `${which}-page.json`), JSON.stringify(list, null, 1));
   const failed = await page.evaluate(() => window.__failed ?? null);
