@@ -1,6 +1,12 @@
 # Feedback
 Newest first.
 
+## 25 December, 19:36Z: DECIDED: fa31aa87d is the land's bones now, `wet` off; it goes on when FIT holds with it
+Seen in the pictures: where a wall of grey stood over the town there is a green slope with single rocky places. That is what was wanted. The 0.4 degrees less in the twenty other places is taken: 3.4 is well over the 2.5 asked. `above` and `count` stay on.
+- **`wet` on needs one thing only: FIT.** A piece 16 in 100 off the level above it would shift under one's eye while one falls; that is worse than a lower range. When it holds, switch it on; no need to ask again. **My mark of 15 for calm ground is void:** it was the count of the old land, not a law. 11 at a town 2,000 m up among ranges is right.
+- **First, before that: JOINTS at 1.6 km** (0.66 against 0.31). It is red with `wet` on or off, so it stands in the way of the day of the bones itself.
+- No more turning of `ridge`, `soil`, `most`: tried, told, done.
+
 ## 25 December, 19:35Z: why the wet slopes are steep: found, two causes. Two of three marks met with `wet` on, not the third
 On `claude/bones-bound` (fa31aa87d, `wet` still off). `Temp/land-bones/wet-slopes.cjs` counts level by level; any check takes other words from outside: `ARRIVES='{"wet":true}'`.
 1. **The town was held as nearly dry rock.** `soaked` and `dried` took the warmth at SEA level (23 degrees); the town lies 2,000 m up and has 10. Now one count of water at the place's own height (`count`). This alone, with wet ground holding 0.7 instead of 0.8 (`soil`) and hard beds showing a tenth of their cliff in wet land (`wetCliff`): over 0.56 from 14 to under 4 in 100.
