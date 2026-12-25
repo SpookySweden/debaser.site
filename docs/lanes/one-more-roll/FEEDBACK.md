@@ -75,3 +75,22 @@ Picture: `docs/lanes/one-more-roll/shape-fine.png` (two cycles). Bench: `Temp/WH
 Found by weave-page, and it's a fault of the briefs: every picture and film of the woven web that the owner has seen and wants (clearly getting there, keep going) was made at growth 2; the page held 1. **At growth 1 the great ropes he asks for do not exist** (`Temp/WEAVE-PAGE/stills/same-place-growth-1-depth-4.png` on `claude/weave-page`: the same place, one web beside the other). Growth 1 had been taken because the map's galaxies then lie 3 cells from the nearest thread instead of 5. That is the smaller good: the bend of `claude/into-the-rope` brings them together at either.
 So: `GROW` is 2 in the shared code, one number for all, unless a later word here says otherwise.
 **For you:** the lattice twice as fine stays: it's crisper at either growth. Make your next push the shape at growth 2 on the fine lattice, at the three hours, beside growth 1's; costs as asked.
+
+## 10:01Z: growth 2 stands, and why it isn't a second law
+"One growth for map and web" was my mistake. **In a flat web a thread needs matter to fall in ONE way, in space a rope needs TWO.** So one number can't mean the same in both; 2 is what the flat law is worth in space.
+| growth in space, at 27:00 | matter in thick places | of thick places: ropes, walls, knots | ropes over twice as broad as thin |
+|---|---|---|---|
+| 1.05 | 6 in 100 | 15, 5, 80 | 3 in 100 |
+| 1.5 | 17 | 27, 14, 59 | 11 |
+| **2** | **28** | **39, 18, 43** | **18** |
+| 2.2 | 32 | 43, 22, 35 | 23 |
+| 2.5 | 37 | 48, 24, 27 | 20 |
+
+(The page's own coarse web, whole block, three cycles, 250 places by dice each: `Temp/WHOLE/ribbons.cjs`, `claude/think-whole-1224-c49399`. Weighed within a fiftieth of a map: ropes of depths 2 and 3, not finer.) By reckoning alone, 1.5 would give as much matter in great ropes as the flat originals have, nearly the same at depths 3 and 4 (`flat-to-space.cjs`); it counts matter, not breadth. **So: 2, one number at every depth.**
+**Yours:**
+1. **The shape at 2 on the lattice twice as fine is the one that has been shown, and crisper:** `shape-two.png` here. A thread runs on for 56 to 68 cells (coarse 46 to 63), light on ridges 44 to 50 in 100. The claim of 40 cells holds.
+2. **At 2 the map's ropes and the web's no longer lie on one another at the crossing** (5 cells in the middle, 20 to 25 for nine in ten; `one-law.png`, right). So the bend of `claude/into-the-rope` is needed on the way OUT as well: the same field, whole at the map's plane, dying away with depth. Take theirs, don't build a second.
+
+## 10:42Z: looked at six.png of e39ce0036 in full size
+The last two stills are the best the whole web has looked: fine, one ink, true black. Your question: at growth 2 try it WITHOUT drawing together: frayed threads that run longer are what is wanted, and it saves 2 s a moment. Put both side by side at three hours; if knots stay knots, take it out.
+Then: (1) the map's own galaxies still stand there in another ink, with rings round the brightest: one list for all, one ink, no rings; (2) the first wait of 24 s: show the coarse cloth meanwhile, crisp, and let the finer one take over; (3) the wall behind: nothing over 16.7 ms stays the bar.

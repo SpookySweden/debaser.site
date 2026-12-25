@@ -86,6 +86,13 @@ const sweptAt = (age: number): number => Math.exp(SWEPT.grows * Math.max(0, Math
  * (`warm`, and `blue` from 7500 to 11500 kelvin). From far off (`far`, in its own sizes: from the one on, from the other altogether) all its dust has the same light, `plain`, and more of it the farther it lies toward where most of the starlight comes from (`sided`), never less: on a small one the bright rim was a pale line drawn round a flat patch, and with one light for all of it (till 2026-12-24) a flat patch still.
  */
 export const SKYLIT = { /** (In a dark cloud, met: how strongly its dust throws the galaxy's light on the way it was going.) */ on: 0.62, /** ...how much of the light its heart keeps goes as it comes before you, and so much sooner into it, so it is black against the galaxy's but for its rim; and how much bluer the light is that is thrown aside. */ core: 0.8, sooner: 2.5, aside: 0.45, much: 2000, heart: 0.28, born: 0.34, rim: 0.7, thick: 0.8, lumps: 1.1, side: 0.45, warm: 0.3, blue: 0.66, far: [2.5, 5.5], plain: 0.38, sided: 1.6 };
+/** How dark a dark cloud is, by how far off you are (its own sizes): what you stand close to you see into, so a large near one is paler than a small far one. */
+export const paleAt = (off: number): number => {
+  const t = Math.max(0, Math.min(1, (off - 1) / 4));
+  return 0.62 + 0.38 * t * t * (3 - 2 * t);
+};
+/** A dark one's own light is its dust's and goes with it as you come near, more than the dust does: by this power of it. */
+export const OWN = 2.6;
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
 export const NEAR = 0.62;
 /** How far the front's fine grain (finer than the block is kept) moves it. */
@@ -125,6 +132,9 @@ export const NEARER = {
   between: 0.85,
   least: 0.08,
   drifts: 2.4,
+  /** ...and how unevenly light falls on a wall of dust you stand before, by its small folds, where no sun faces it: a wall in the shade was a flat sheet of one colour (`even`: a fold as thick as that is as bright as without). */
+  sheets: 4,
+  even: 0.1,
   calm: 0.5,
   /** The dust in it, how strongly its threads show, how strongly it throws light on the way it was going (0: every way alike), how much of it against a wall's, and how much bluer than it came. */
   dust: 0.6,
@@ -515,6 +525,8 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
         all = Math.max(0.03 * all, Math.min(all, LOOK.thrown * all + Math.max(-LOOK.thrown, LOOK.faces * less) * way[3]));
       }
       let [thrown, blue] = [1, 1];
+      // (Its colour stays: only how much light there is.)
+      if (inside > 0 && cold >= 0.5 && kind !== 'dark' && !whole) thrown = Math.max(0.35, Math.min(1.8, expOf(inside * (2 * cold - 1) * NEARER.sheets * (walled - LOOK.great * great - NEARER.even + 0.8 * finer))));
       if (inside > 0 && cold < 0.5 && all > 0) {
         // (It goes over into a wall's as it goes over into a wall.)
         const thin = inside * (1 - 2 * cold);

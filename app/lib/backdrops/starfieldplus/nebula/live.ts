@@ -27,7 +27,7 @@ import { NIGHT } from '../faraway';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
 import { BALL, boxOf, type Box, crossOver, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, putSheet, shownAt, TILE_REACH, turnInto, WHICH, within, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
-import { expOf, insideAt, nearAt } from './march';
+import { expOf, insideAt, nearAt, OWN, paleAt } from './march';
 import { grainsIn, mixedAir, throughAir, TIMES, warmed, type Air, type Ball } from './air';
 
 /** THE SWITCH: star-birth and dark clouds in place of the galaxy's old coloured gas. (ON: Luke, 2026-12-24: "the nebula may go live, the pictures sent yesterday were great". Off again: `false` here, and the line for `0.3/burning/gulf/still` back in `Temp/omega-laws/known.cjs`.) */
@@ -467,11 +467,9 @@ const passedBy = (c: Cloud | undefined): number => {
   const t = c.off / 1.6;
   return 0.08 + 0.92 * t * t * (3 - 2 * t);
 };
-/** How dark a dark cloud is, by how far off you are (its own sizes): what you stand close to you see into, so a large near one is paler than a small far one. */
 const paleBy = (c: Cloud | undefined): number => {
   if (c === undefined || c.stood.making.kind !== 'dark' || goesIn(c)) return 1;
-  const t = Math.max(0, Math.min(1, (c.off - 1) / 4));
-  return 0.62 + 0.38 * t * t * (3 - 2 * t);
+  return paleAt(c.off);
 };
 /** How much of a cloud is there yet (`Stood.shown`). */
 const thereYet = (c: Cloud | undefined): number => Math.max(0, Math.min(1, c?.stood.shown ?? 1));
@@ -703,8 +701,9 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   };
   const putKept = (to: Int32Array, v: View, p: Pair, near: Cloud | undefined): void => {
     // (A dark one's light is its dust's own, and goes with it: or one you fly past, by its first small picture, was a flat disc before you.)
-    const body = near?.stood.making.kind === 'dark' ? ((v === round ? 1 : passedBy(near)) * paleBy(near)) ** 2.6 : 1;
-    const how: Laid = { light: thinned(p.a, clouds) * body * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near) * (v === round ? 1 : passedBy(near)) * paleBy(near), scattered: true, ground: now.ground, big: big ? 1 : 0, full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
+    // (In the sky round you each is paled by itself as it is painted, `kept.ts` `sight`.)
+    const body = v !== round && near?.stood.making.kind === 'dark' ? (passedBy(near) * paleBy(near)) ** OWN : 1;
+    const how: Laid = { light: thinned(p.a, clouds) * body * thereYet(near) * nightAt(near?.off ?? Infinity, now.night ?? 0), hides: thinned(p.a, clouds, hidesAt) * thereYet(near) * (v === round ? 1 : passedBy(near) * paleBy(near)), scattered: true, ground: now.ground, big: big ? 1 : 0, full: v === round ? standsIn(round) || (p.a.off < 1 && [...clouds.values()].some((c) => c.off < LEAD && p.a.names.includes(c.stood.name))) : v.members[0].off < 1 };
     for (const [first, every] of rows) cells += layPair(to, w, h, v === round ? camera : v.members[0].e, p, 0, 256, first, every, how, v === round ? (s) => skyOf(s, p, clouds, now) : null);
   };
   /** `one`, going over into `two` by so much of it: each laid over what is on the sheet now. */
@@ -808,7 +807,7 @@ const hidesThere = (d: Dusty, p: Pair, w: number, h: number, sx: number, sy: num
   // (What the page looked through itself lies before it.)
   return held !== null && d.v === held.round && p.a.open !== null ? 1 - (1 - kept) * (1 - (1 - throughAir(w, h, sx, sy)) * 0.9) : kept;
 };
-const hidesKept = (d: Dusty, { a }: Pair, w: number, h: number, sx: number, sy: number): number => (a.tiles.length === 0 || held === null ? 0 : hiddenAt(w, h, d.from, a.tiles, a.x, a.y, a.z, sx, sy, d.v === held.round ? standsIn(held.round) : d.v.members[0].off < 1) * thinned(a, held.clouds, hidesAt) * thereYet(held.clouds.get(a.near)) * (d.v === held.round ? 1 : passedBy(held.clouds.get(a.near))) * paleBy(held.clouds.get(a.near)));
+const hidesKept = (d: Dusty, { a }: Pair, w: number, h: number, sx: number, sy: number): number => (a.tiles.length === 0 || held === null ? 0 : hiddenAt(w, h, d.from, a.tiles, a.x, a.y, a.z, sx, sy, d.v === held.round ? standsIn(held.round) : d.v.members[0].off < 1) * thinned(a, held.clouds, hidesAt) * thereYet(held.clouds.get(a.near)) * (d.v === held.round ? 1 : passedBy(held.clouds.get(a.near)) * paleBy(held.clouds.get(a.near))));
 /**
  * How much of a sun's light comes through the clouds drawn last (1: all of it), `off` away in the galaxy's units and seen at (sx, sy): what the
  * dust before it hides. Gas about as far off as the sun is half in front of it.
