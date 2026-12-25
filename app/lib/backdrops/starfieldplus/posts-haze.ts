@@ -27,7 +27,7 @@ export const LOOK_ARMS = {
 };
 /** From so high over the disc (radii) to so little: the march's look, and the heart's glow. */
 const LOOK_HIGH: Two = [0.36, 0.012];
-const HEART_HIGH: Two = [0.3, 0.1];
+const HEART_HIGH: Two = [0.5,0.15];
 /** What the march looks like in a galaxy with so many young suns left. */
 function lookNow(young: number, high: number): Omit<typeof LOOK, 'on'> & { /** How much of the suns a while old is a glow: in an old galaxy, among its arms, they are suns. */ readonly white: number } {
   if (!ARMS.on) return { ...LOOK, white: 1 };
@@ -42,7 +42,7 @@ function lookNow(young: number, high: number): Omit<typeof LOOK, 'on'> & { /** H
     const at = v[0] + (v[1] - v[0]) * down;
     return [at, at];
   };
-  // (The heart's glow, in steps of a fiftieth, for its table is made anew: from above a gold ball, at the coast half of it, from among the arms a small crowd of suns.)
+  // (The heart's glow, in steps of a fiftieth, for its table is made anew: from above a gold ball, on the way down to the coast ever less of it, from among the arms a small crowd of suns.)
   const heart = mid(a.heart, b.heart);
   const glows = heart[0] * (heart[1] / heart[0]) ** (Math.round(50 * by(HEART_HIGH)) / 50);
   return { ...LOOK, dust: now(a.dust, b.dust), old: now(a.old, b.old), cold: now(a.cold, b.cold), toe: now(a.toe, b.toe), young: now(a.young, b.young), births: now(a.births, b.births), blue: now(a.blue, b.blue), heart: glows, white: 1 - 0.8 * down * (1 - t) };
@@ -239,7 +239,7 @@ export function drawHaze(pixels: Uint32Array, w: number, h: number, camera: Came
   // (How far down in the gas the eye itself is: 0 to 1.)
   const inIt = Math.max(0, Math.min(1, (LOOKS.low[0] - Math.abs(camera.y / unit)) / (LOOKS.low[0] - LOOKS.low[1])));
   const at = ([far, close]: Two): number => far + (close - far) * near;
-  P.set([at(LOOKS.dust), at(LOOKS.lumps), by, LOOKS.grow, at(LOOKS.cold) * inside.cold, LOOKS.thin, LOOKS.rise, at(LOOKS.toe), at(LOOKS.young), at(LOOKS.births), at(LOOKS.old), at(LOOKS.blue), LOOKS.sure[0] + (LOOKS.sure[1] - LOOKS.sure[0]) * inIt, inIt, LOOKS.until, LOOKS.often], 34);
+  P.set([at(LOOKS.dust), at(LOOKS.lumps), by, LOOKS.grow, at(LOOKS.cold) * inside.cold, LOOKS.thin, LOOKS.rise, at(LOOKS.toe), at(LOOKS.young), at(LOOKS.births), at(LOOKS.old), at(LOOKS.blue), LOOKS.sure[0] + (LOOKS.sure[1] - LOOKS.sure[0]) * inIt, inIt, LOOKS.until, LOOKS.often, ARMS.on ? 1 : 0], 34);
   if (heart !== null && (inside.heart !== heart.a || inside.glows !== LOOKS.heart)) {
     const table = new Float32Array(buffer, k.at(1), 1024 * 4);
     for (let i = 0; i < 1024; i += 1) for (let c = 0; c < 3; c += 1) table[i * 4 + c] = heart.a[i * 3 + c] * LOOKS.heart;

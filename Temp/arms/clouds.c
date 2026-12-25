@@ -105,7 +105,7 @@ static void torn(One *c, i32 w4, i32 tx1) {
         const V g1 = foldsOf(c->fine1 + k_, ADD(F(c->s[0] + sh), MUL(a, F(lit ? 0.33f : 0.33f * P[15]))), ADD(F(c->s[1]), MUL(b, F(lit ? 0.26f : 0.5f))), ADD(F(c->s[2] + sh), MUL(e, F(0.3f))));
         A_[k] = a; B_[k] = b; E_[k] = e; G_[k] = g1; f1 = ADD(f1, MUL(SUB(g1, F(0.52f)), F(c->cut[k]))); }
       // (Right at the eye there is little of it; its rim thins out, never cut.)
-      const V rim = MUL(MIN(zero, SUB(MUL(q, F(2.1f)), one)), F(1.55f)) /* (Strong enough that the folds end it, well inside: never the egg it is made in.) */, great = ADD(ADD(MUL(ahead, F(lit ? 1.7f : 1.15f)), MUL(f1, F((lit ? 2.05f : 2.3f) * c->tear))), ADD(rim, F(lit ? -0.3f : -0.1f))), near = smooth(0, 0.6f, out);
+      const V rim = MUL(MIN(zero, SUB(MUL(q, F(2.1f)), one)), F(1.55f)) /* (Strong enough that the folds end it, well inside: never the egg it is made in.) */, great = ADD(ADD(MUL(ahead, F(lit ? 1.7f : 1.15f)), MUL(f1, F((lit ? 2.05f : 2.9f) * c->tear))), ADD(rim, F(lit ? -0.3f : 0.0f))), near = smooth(0, 0.6f, out);
       // (Too far off for its small folds to be seen: they are not asked.)
       if (c->mid > 0) for (i32 k = 0; k < CUTS; k += 1) { if (c->cut[k] <= 0) continue; const f32 sh = k * 0.371f; const V a = A_[k], b = B_[k], e = E_[k], g1 = G_[k];
         const V g2 = foldsOf(c->fine2 + K_[k], ADD(ADD(F(c->s[1] + sh), MUL(a, F(1.05f))), MUL(g1, F(0.25f))), ADD(F(c->s[2]), MUL(b, F(lit ? 0.8f : 1.05f))), SUB(ADD(F(c->s[0] + sh), MUL(e, F(0.95f))), MUL(g1, F(0.25f)))); f2 = ADD(f2, MUL(SUB(g2, F(0.5f)), F(c->cut[k] * c->mid)));
@@ -131,7 +131,7 @@ static void laid(One *c, i32 w4, i32 tx1, i32 ty1, f32 part) {
     if (lit) { u8 *shone = SHONE + (c->y0 + ty) * w4 + c->x0 + tx; if (!*shone) { /* (The planes of light are touched only where there is some.) */ *shone = 1; const i32 at_ = ((c->y0 + ty) * st + c->x0 + tx) * 4; for (i32 r = 0; r < 4; r += 1) { PUT(ROSE + at_ + r * st, F(0)); PUT(BLUE + at_ + r * st, F(0)); } }
       const f32 low = -1; ROWS(l, no + ny * wide); f32 *li = (c->blue ? BLUE : ROSE) + ((c->y0 + ty) * st + c->x0 + tx) * 4;
       for (i32 r = 0; r < 4; r += 1) { const V was = LOAD(t + r * st), m = MUL(MUL(v[r], much), F(0.35f)), a = SUB(one, MUL(m, F(g < 0 ? -g : g))), k = g < 0 ? DIV(SUB(one, m), SUB(one, MUL(m, F(1 + g)))) : a, now = MUL(was, k); PUT(li + r * st, ADD(LOAD(li + r * st), MUL(MUL(MUL(l[r], much), was), F(g < 0 ? -g : g)))); PUT(t + r * st, now); PUT(fa + r * st, ADD(LOAD(fa + r * st), MUL(SUB(was, now), Far))); top = MAX(top, now); }
-    } else for (i32 r = 0; r < 4; r += 1) { const V was = LOAD(t + r * st), m = MUL(ADD(MUL(F(0.42f), smooth(-0.12f, 0.25f, v[r])), MUL(F(0.58f), smooth(0.1f, 0.95f, v[r]))), much), k = g < 0 ? DIV(SUB(one, m), SUB(one, MUL(m, F(1 + g)))) : SUB(one, MUL(m, F(g))), now = MUL(was, k); PUT(t + r * st, now); PUT(fa + r * st, ADD(LOAD(fa + r * st), MUL(SUB(was, now), Far))); top = MAX(top, now); }
+    } else for (i32 r = 0; r < 4; r += 1) { const V was = LOAD(t + r * st), m = MUL(ADD(MUL(F(0.42f), smooth(-0.12f, 0.25f, v[r])), MUL(F(0.58f), smooth(0.1f, 1.6f, v[r]))), much), k = g < 0 ? DIV(SUB(one, m), SUB(one, MUL(m, F(1 + g)))) : SUB(one, MUL(m, F(g))), now = MUL(was, k); PUT(t + r * st, now); PUT(fa + r * st, ADD(LOAD(fa + r * st), MUL(SUB(was, now), Far))); top = MAX(top, now); }
     *coarse = wasm_f32x4_extract_lane(MAX(MAX(top, wasm_i32x4_shuffle(top, top, 2, 3, 0, 1)), wasm_i32x4_shuffle(MAX(top, wasm_i32x4_shuffle(top, top, 2, 3, 0, 1)), top, 1, 0, 0, 0)), 0);
   }
 }
@@ -179,7 +179,7 @@ EXPORT("lay") void lay(i32 w, i32 h, u32 ground) {
   for (i32 y = 0; y < h; y += 1) { const V pat = MUL(ADD(LOAD(PAT + (y & 3) * 4), F(0.5f)), F(1 / 16.0f)); u32 *row = PIX + y * st;
     for (i32 x = 0; x < w; x += 4) { const i32 i = y * st + x; const i32 on = SHONE[(y >> 2) * (st >> 2) + (x >> 2)]; const V t = LOAD(T + i), ro = on ? MUL(LOAD(ROSE + i), F(light)) : F(0), bl = on ? MUL(LOAD(BLUE + i), F(light)) : F(0); const V lit = wasm_f32x4_gt(ADD(ro, bl), F(0.004f)); if (!wasm_v128_any_true(wasm_v128_or(lit, wasm_f32x4_lt(t, F(0.996f))))) continue;
 #define STEPS(v) MUL(wasm_f32x4_floor(ADD(MUL(v, F(15)), pat)), F(1 / 15.0f))
-      const V r = STEPS(ro), b = STEPS(bl), was = LOAD(row + x), under = SEL(G, was, wasm_i32x4_eq(was, F(0))), hid = SUB(F(1), t);
-#define ONE_(k, shift) wasm_i32x4_min(low, wasm_i32x4_trunc_sat_f32x4(ADD(ADD(MUL(wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(under, shift), low)), t), MUL(hid, F(P[16 + k]))), ADD(ADD(MUL(r, F(P[19 + k])), MUL(b, F(P[22 + k]))), F(0.5f)))))
+      const V r = STEPS(ro), b = STEPS(bl), was = LOAD(row + x), under = SEL(G, was, wasm_i32x4_eq(was, F(0))), hid = SUB(F(1), t), through[3] = {MUL(F(0.5f), ADD(t, wasm_f32x4_sqrt(t))), t, MUL(F(0.5f), ADD(t, MUL(t, t)))} /* (Dust lets red through before blue: what shines behind it browns, and before black sky it is black.) */;
+#define ONE_(k, shift) wasm_i32x4_min(low, wasm_i32x4_trunc_sat_f32x4(ADD(ADD(MUL(wasm_f32x4_convert_i32x4(wasm_v128_and(wasm_u32x4_shr(under, shift), low)), through[k]), MUL(hid, F(P[16 + k]))), ADD(ADD(MUL(r, F(P[19 + k])), MUL(b, F(P[22 + k]))), F(0.5f)))))
       PUT(row + x, wasm_v128_or(wasm_v128_or(full, ONE_(0, 0)), wasm_v128_or(wasm_i32x4_shl(ONE_(1, 8), 8), wasm_i32x4_shl(ONE_(2, 16), 16)))); } }
 }
