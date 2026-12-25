@@ -205,6 +205,31 @@ function wayOut(stills, rolls = 200) {
     }
     return;
   }
+  if (way === 'night') {
+    // Down to the ground and up again by the wheel, a roll every 0.35 s (WAIT: seconds), over a dozen worlds: how high the sun stands over the place below at each roll (90: right over it; under 0: night), and how long a day is there.
+    const G2 = K.at('starfieldplus/step-ground'), wait = Math.round(Number(process.env.WAIT || 0.35) * 60), N = K.at('starfieldplus/near-ways').NEAR_WAYS;
+    N.on = process.env.NEAR !== undefined;
+    let done = 0; const all = [];
+    for (let k = 0; k < g.systems.length && done < Number(process.env.WORLDS || 12); k += 7) {
+      if (!St.sunOn(g, k, Number(gv().systems))) continue;
+      const m = g.systems[k].planets.findIndex((q, i) => { const t = T.terrainWorld(g.terrain, g.systems, k, i); return t !== null && t !== undefined && t.kind !== 'gas'; });
+      if (m < 0) continue;
+      St.goTo(g, k, gv(), m); go(900, 300);
+      if (g.visit === null || g.visit.planet !== m) continue;
+      done += 1;
+      const said = [], seen = [];
+      const look = (way2) => { const t = g.visit?.terrain, a = St.terrainAway(g); if (!t || a === null) return; const sun = 90 - (G2.angleOf(t.c.g, G2.sunOver(g, t)) * 180) / Math.PI, high = Math.round((a - 1) * g.systems[k].planets[m].radius * M.UNITS.earthsPerRadius * 6371); seen.push(sun); let l = 0; if (process.env.LIGHT) { pixels.fill(0); D.omegaEngine.render(state, values, pixels, K.palette, env); for (let i = 0; i < pixels.length; i += 5) l += Math.max(pixels[i] & 255, (pixels[i] >>> 8) & 255); l /= pixels.length / 5; } said.push(`${way2}${high}km ${sun.toFixed(0)}${process.env.LIGHT ? '/' + l.toFixed(0) : ''} x${g.ease.toFixed(3)}`); };
+      env.pointer = { x: W / 2, y: H / 2, down: false };
+      for (const way2 of ['wheel-in', 'wheel-out']) for (let n = 0; n < 46; n += 1) { act(way2); for (let q = 0; q < wait; q += 1) { now += 1000 / 60; D.omegaEngine.step(state, values, env); } look(way2 === 'wheel-in' ? '' : '^'); if (way2 === 'wheel-out' && St.terrainAway(g) === null) break; }
+      const nights = seen.filter((q) => q < 0).length, most = seen.slice(1).reduce((q, v, i) => Math.max(q, Math.abs(v - seen[i])), 0);
+      all.push([seen.length, nights, most]);
+      console.log(`NIGHT world ${k}/${m} slowing ${g.visit?.terrain?.slowing?.toFixed(2) ?? '-'}: ${nights} of ${seen.length} rolls by night, the sun moved ${most.toFixed(0)} degrees in one roll at the most | ${said.filter((_, i) => i % 3 === 0).join(', ')}`);
+      while (g.visit !== null && g.visit.planet >= 0 && St.terrainAway(g) !== null) { act('wheel-out'); go(20, 20); }
+    }
+    const sum = (i) => all.reduce((q, r) => q + r[i], 0);
+    console.log(`NIGHT in all ${process.env.NEAR ? 'new' : 'today'}: ${all.length} worlds, ${sum(1)} of ${sum(0)} rolls by night, the largest step of the sun ${Math.max(...all.map((r) => r[2])).toFixed(0)} degrees, middle world's ${[...all].map((r) => r[2]).sort((p, q) => p - q)[all.length >> 1]?.toFixed(0)}`);
+    return;
+  }
   if (way === 'time') {
     // What the new parts cost: a picture with them and one without in turns, at five places of the way (one process, one machine: only the two beside each other mean anything).
     const N = K.at('starfieldplus/near-ways').NEAR_WAYS;
