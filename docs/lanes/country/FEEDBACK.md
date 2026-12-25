@@ -1,6 +1,10 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 15:24Z: both aims stand on the true land now, for the look AND the land
+`aim-green.png` (6 km) and `aim-mountains.png` (3 km to 300 m) are drawn anew. The hills from 6 km are right at last: **rock runs along ribs and edges, woods lie in the folds between, meadow on what is left.** That is why they are calm: one can say of each patch why it is there. If your woods or your rock look strewn, that is the thing to look at, not the ink.
+**Don't copy:** a row of small light patches at the foot of the left wall from 700 and 300 m; the dashes of brooks on the floor.
+
 ## 25 December, 15:16Z: the line is closed for its cost; your turn is 3, right behind the first flight
 Who joins when, and what must be ready by then: `docs/lanes/the-line/ORDER.md`. Until then go on here and take the line in from time to time. **You may be a cure and not a cost:** you draw in place of the look where the line's dear edges are. So before anything else push with "please time", in turns with the line from 4 km, 160 m and standing. Beside it: no `texture` in a loop without its level told (that one word cost the line 4 ms), one output a program. And settle with `great-shadow` who gives a cell the hills' shade: one, never both.
 
