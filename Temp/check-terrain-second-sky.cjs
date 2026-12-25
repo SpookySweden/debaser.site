@@ -116,10 +116,10 @@ if (process.argv.includes('--plants')) {
       bands += 1;
       const m = [0, 1, 2].map((k) => lit.reduce((q, p) => q + p[k], 0) / lit.length);
       if (process.env.SKY_SAY) console.log('band', y0, lit.length, say(m));
-      if (m[0] - m[2] > far[0] - far[2]) far = m;
+      if (bands === 1 || m[0] - m[1] > far[0] - far[1]) far = m;
     }
     const [down, up, white] = [path(shot({ at: [-7, -26], of: WHITE }, low)), path(shot({ at: [30, -100], of: WHITE }, low)), path(over)];
-    claim('PATH', down[0] - down[2] > 45 && up[0] - up[2] > 25 && white[0] - white[2] < 40 && bands > 5 && far[0] - far[2] < 40, `a red sun 4 degrees up lays ${say(down)} with the first down, ${say(up)} with it up; a white one at 18 degrees over a red one gone down ${say(white)}, and over an ocean, where it is reddest of ${bands} bands, ${say(far)}`);
+    claim('PATH', down[0] - down[2] > 45 && up[0] - up[2] > 25 && white[0] - white[2] < 40 && bands > 5 && far[0] - far[1] < 10, `a red sun 4 degrees up lays ${say(down)} with the first down, ${say(up)} with it up; a white one at 18 degrees over a red one gone down ${say(white)}, and over an ocean, where it is reddest of ${bands} bands, ${say(far)}`);
   }
   if (wants('RINGS')) {
     // (Alone in the sky, 7 degrees up: along a level line out from it, pieces four cells square, where the light still falls off: how many are in one tone of the glow, the sky's own two apart.)
