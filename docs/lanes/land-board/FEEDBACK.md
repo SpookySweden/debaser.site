@@ -81,3 +81,7 @@ Both boards looked at whole. **I say the same as the report in every row: 1 to 4
 
 ## 17:23Z: row 6b waits: the stand doesn't show what it was chosen for
 Drawn on the bench, on a land grown round that very stand: from 700 m, looking to 276, and to 246, 306 and 336, **no snow range stands over the eye.** What does is one straight wall of even height, many kilometres long, which looks like a seam between two sheets of the bench's land. So don't build the row yet. Those who found the place by counting are asked; the place or the direction follows here, with a bar.
+
+## 18:19Z: row 8, 17 m, has its first bar: `bars/seventeen.png`
+From `claude/over-the-crowns` (4ac8df3ad, its still 8-17). **What must still be there afterwards:** the river leads into the picture · trees on stems on both banks, each with its shadow, near ones rich and far ones a dark wood · behind them a green hill with some rock · sky over all. **It is lost when** leaves hang without a stem, or the wood behind turns to flat paint. **Not part of the bar, for they are faults of it:** the grass as a stretched smear, a stem as thin as a hair at the left.
+**Row 6b:** the peak is there after all, a fault of the bench's land had hidden it. A second place is being looked at first; the choice comes next.
