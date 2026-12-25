@@ -3,7 +3,9 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 
 ## P1: the first parcel for `main` (branch `claude/the-line-p1`), 25 December
 Cut as FEEDBACK 15:40Z asks: `main` with the line at c2fcecb64 merged in, and nothing after it. **In it:** choosing the land's newest step; the dig's words only where somebody digs (the cure for turning, 18.3 ms to 12.7 as timed at c2fcecb64); the calm meadow, **told off** (`CALMED` in `round/round.ts`). No films, stills or measuring pages: they are on `claude/round-ground` at a2079d1fc.
-**Without the key:** nothing: only files of the land behind its key, their checks and words. **With it:** PROOF
+**Without the key:** nothing: only files of the land behind its key, their checks and words. **With it:** the land board's ten views against the line as the dig joined it (which is what `main` draws): **0 cells differ in any of them.**
+**Checks:** types, lint, build, tokens and `npm run verify` green; `check-choose-land` all sixteen hold. `check-dig`, `check-calm-meadow` (it switches the calm on for itself), `check-round-ground` and `check-fly-the-land` run on the fleet as this is pushed; the dig's and the ground's held at c2fcecb64 itself. What they say is written on `claude/round-ground`.
+**To take it:** merge the branch; it clashes with nothing on `main` of 16:00Z.
 
 ## Where each branch stands
 | Branch | |
