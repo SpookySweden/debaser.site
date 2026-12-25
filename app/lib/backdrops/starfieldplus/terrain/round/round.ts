@@ -14,8 +14,10 @@ import type { Drawer, Hand } from './hand';
 import { landHere } from './things-held';
 import { ANYWHERE } from './things-switch';
 import { RIVERS, paleOf, through } from './paper';
-import { COUNTRY, THROWERS, airWay, airsAt, brooks, daysAt } from './paper-country';
+import { COUNTRY, FLOOR, THROWERS, airWay, airsAt, brooks, daysAt } from './paper-country';
 import { Far, farStrength } from './far';
+import { Crowns } from './crowns';
+import { CROWNS_ON } from './crown-switch';
 import { GREAT } from './great-switch';
 import { bare, places, thrownBack, type Way } from './shade';
 import { CORE, FAINT, FLOATS, FACES, RADIUS, SIDE, MESHES, cornersOf, dot, makeNode, meshFor, meshIndex, nameOf, placeIn, splitAt, standAt, type Eye, type Node, type Pick, type Skin, type Square, type Three } from './squares';
@@ -58,6 +60,8 @@ export class Round {
   knobs: Knobs = { ...KNOBS };
   /** What stands and lies there; null: the bare land. */
   near: Near | null = null;
+  /** OVER THE CROWNS: the trees farther off than the grown ones (`crowns.ts`); null: a wood is its one ink. (With the switch off no program knows of them: `crown-switch.ts`.) */
+  crowns: Crowns | null = CROWNS_ON ? new Crowns() : null;
   /** THINGS ANYWHERE: `near` is begun by itself wherever one comes down (`things-held.ts`), as soon as there are `helpers`. */
   anywhere = false;
   /** Who digs and heaps (`hand.ts`); null: nobody. Every square goes through it. */
@@ -100,7 +104,7 @@ export class Round {
 
   /** The card was lost, or is another: all of it is made again as it is asked for. */
   lost(): void {
-    this.card = null; this.closeAt = 'no'; this.rocky = null; this.near?.lost(); for (const s of this.skins.values()) s.gone = true; this.skins.clear(); this.choice.lost(); this.hand?.lost(); this.hand?.lakes?.lost(); this.free = []; this.slots = [];
+    this.card = null; this.closeAt = 'no'; this.rocky = null; this.near?.lost(); this.crowns?.lost(); for (const s of this.skins.values()) s.gone = true; this.skins.clear(); this.choice.lost(); this.hand?.lost(); this.hand?.lakes?.lost(); this.free = []; this.slots = [];
     const clear = (n: Node): void => { n.slot = -1; n.risen = 0; n.kids?.forEach(clear); };
     this.far.lost(); this.roots.forEach(clear); this.fresh = true;
   }
@@ -248,6 +252,8 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     const high = dot(this.look.sun, eye.at) / Math.sqrt(dot(eye.at, eye.at)); bare(gl, at, this.far, this.shaded(eye), high, thrownBack(this.look, high, this.thrown));
   }
   private readonly thrown: Three = [0, 0, 0];
+  /** OVER THE CROWNS: what the crowns shade, from so many metres off on; a picture that no other shares a place with, so a place of its own. */
+  private crownsFor(gl: WebGL2RenderingContext, at: Program['at'], from: number): void { if (!at.uCrownMap) return; if (this.crowns !== null) this.crowns.tell(gl, at, 16, from); else { gl.uniform1i(at.uCrownMap, 16); gl.uniform1f(at.uCrownOn, 0); } }
   /** Is the land's shade wanted there? (`shadows` off, to measure without: nowhere.) */
   private shaded(eye: Eye): boolean { return GREAT && farStrength(eye.up ?? 0) > 0 && this.near?.shadows !== false; }
   /** Where the eye was in the last picture, as text: the same, and it is still. */
@@ -266,11 +272,12 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
   draw(gl: WebGL2RenderingContext, eye: Eye, into: WebGLFramebuffer | null = null): void {
     const c = this.card; if (c === null || c.gl !== gl || gl.isContextLost() || !this.ready) return;
     const own = this.ownFor(gl, eye.w, eye.h), now = `${eye.at}|${eye.ahead}|${eye.right}|${eye.rest}|${eye.cell}`, still = this.was === now && this.hand?.fresh !== true && this.hand?.lakes?.moves() !== true; this.was = now; /* (What is dug is there at once, it doesn't come softly.) */ if (this.hand !== null) this.hand.fresh = false; if (ANYWHERE && this.anywhere) { this.near = landHere(gl, this.near, this.helpers, eye); if (this.near !== null) this.near.far = this.far; } if (this.near !== null) { this.near.land = this.dugLand; this.near.cast = (way) => this.cast(gl, eye, way); this.risen(); if (this.near.shade !== null) this.near.shade.told.far = false; this.near.prepare(gl, eye, this.lit(eye)); }
+    if (CROWNS_ON) { if (this.near !== null) this.near.crowned = this.crowns !== null; this.crowns?.prepare(gl, eye, this.look, this.dugLand, this.fresh); } // (OVER THE CROWNS)
     // (THE BALL AND THE MAP: while all of it is map a cell is looked at once, so no cell is half of two inks; and nothing near is there to draw.)
     const map = this.shown.length > 0 && this.shown.every((v) => this.onMap(v, eye) && v.far * eye.cell >= 12), look = this.lit(eye), on = map ? own.u.f : own.m;
     if (!map && this.shaded(eye) && this.near?.shade?.told.far !== true) this.far.prepare(gl, eye.at, this.look.sun, eye.up ?? 0, 1 /* (The land's shade by the true land: how tall it stands goes by how far off it lies, and what is drawn by these words lies nearer than 3 km, where it is true. The country's sheets have the hills' shade beyond.) */, farStrength(eye.up ?? 0) > 0.25); /* (Where nothing is made ready, the land's own shade all the same.) */
     gl.bindFramebuffer(gl.FRAMEBUFFER, on); gl.viewport(0, 0, eye.w, eye.h); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    if (!map) this.near?.draw(gl, eye, look); this.land(gl, eye); // (What stands before the land first: what it hides is then never worked out.)
+    if (!map) this.near?.draw(gl, eye, look); this.land(gl, eye); if (CROWNS_ON && !map) this.crowns?.draw(gl, eye, this.look, this.near?.told.near ? this.near.swap(eye) : 0, (at) => this.shadeFor(gl, at, eye)); // (What stands before the land first: what it hides is then never worked out.)
     // The water last, over what lies under it: it reads the picture as it is so far.
     if (!map && this.near !== null && this.near.wets(eye)) { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, own.m); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, own.u.f); gl.blitFramebuffer(0, 0, eye.w, eye.h, 0, 0, eye.w, eye.h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, own.m); this.near.water(gl, eye, look, own.u.t); }
     const copy = (from: WebGLFramebuffer, to: WebGLFramebuffer): void => { gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to); gl.blitFramebuffer(0, 0, eye.w, eye.h, 0, 0, eye.w, eye.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); };
@@ -322,8 +329,8 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     if (!lots.some((n, k) => n > 0 && Math.floor(k / P) === kind)) continue;
     const { p, at } = (laked ? this.rock(gl, way !== null ? 'cast' : count ? 'count' : paper ? 'paper' : 'land') : undefined) ?? (way !== null ? ((dug || laked ? c.P.castDug : null) ?? c.P.cast) : count ? c.P.count : paper ? c.P.paper : (dug || laked ? c.P.dug : null) ?? c.P.land); gl.useProgram(p); look = paper ? this.look : this.lit(eye); gl.uniform1f(at.uCell, eye.cell); gl.uniform1f(at.uAirs, airsAt(eye.up ?? 0)); gl.uniform3f(at.uWoodBy, look.woods[3] / look.ink[12], look.woods[4] / look.ink[13], look.woods[5] / look.ink[14]);
     if (paper) { gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.sheets); gl.uniform1i(at.uSheet, 1); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.ways); gl.uniform1i(at.uWays, 2); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.broad); gl.uniform1i(at.uBroad, 5); gl.uniform3fv(at.uPale, paleOf(look.paper)); gl.uniform3fv(at.uInks, look.paper); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.lands); gl.uniform1i(at.uLand, 4); gl.uniform3fv(at.uWoods, look.woods); gl.uniform1f(at.uAirWay, airWay(eye.up ?? 0)); gl.uniform1f(at.uAirs, airsAt(eye.up ?? 0)); gl.uniform1f(at.uDays, daysAt(eye.up ?? 0)); /* (THE COUNTRY) */ gl.uniform1f(at.uCell, eye.cell); gl.uniform3fv(at.uThrough, through(look.air)); }
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.corners); gl.uniform1i(at.uCorners, 0); if (!paper) (['uA', 'uB'] as const).forEach((u, k) => { gl.activeTexture(gl.TEXTURE1 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[k]); gl.uniform1i(at[u], k + 1); }); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.rivers); gl.uniform1i(at.uW, 3); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[2]); gl.uniform1i(at.uK, 7); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.cuts); gl.uniform1i(at.uCut, 6); gl.uniform3fv(at.uKinds, [0, 4, 8, 1, 13].flatMap((k) => [look.ink[k * 3], look.ink[k * 3 + 1], look.ink[k * 3 + 2]])); /* (THE LAND'S RECORD) */ gl.uniform3f(at.uWater, look.ink[39], look.ink[40], look.ink[41]); gl.uniform3f(at.uShallow, look.ink[42], look.ink[43], look.ink[44]); gl.uniform3f(at.uSea, look.ink[45], look.ink[46], look.ink[47]);
-    if (paper) { this.shadeFor(gl, at, eye); /* (THE COUNTRY: the trees' shadows on it) */ gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[1]); gl.uniform1i(at.uFine, 7); /* (8 to 13 are the near things' shadows') */ } else if (way === null) this.shadeFor(gl, at, eye); else this.near?.square(gl, at, way);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, c.corners); gl.uniform1i(at.uCorners, 0); if (!paper) (['uA', 'uB'] as const).forEach((u, k) => { gl.activeTexture(gl.TEXTURE1 + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[k]); gl.uniform1i(at[u], k + 1); }); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.rivers); gl.uniform1i(at.uW, 3); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[2]); gl.uniform1i(at.uK, 7); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.cuts); gl.uniform1i(at.uCut, 6); gl.uniform3fv(at.uKinds, [0, 4, 8, 1, 13].flatMap((k) => [look.ink[k * 3], look.ink[k * 3 + 1], look.ink[k * 3 + 2]])); /* (THE LAND'S RECORD) */ if (this.crowns !== null && !paper) { gl.uniform3fv(at.uKinds, WOOD_OF(look)); gl.uniform3f(at.uWoodBy, 1, 1, 1); } /* (OVER THE CROWNS: under single trees both sides of the border have the country's own floor, so no ink goes over there) */ gl.uniform3f(at.uWater, look.ink[39], look.ink[40], look.ink[41]); gl.uniform3f(at.uShallow, look.ink[42], look.ink[43], look.ink[44]); gl.uniform3f(at.uSea, look.ink[45], look.ink[46], look.ink[47]);
+    if (paper) { this.shadeFor(gl, at, eye); /* (THE COUNTRY: the trees' shadows on it) */ gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[1]); gl.uniform1i(at.uFine, 7); /* (8 to 13 are the near things' shadows') */ if (CROWNS_ON) this.crownsFor(gl, at, 1); } else if (way === null) { this.shadeFor(gl, at, eye); if (CROWNS_ON) this.crownsFor(gl, at, this.near?.told.near ? this.near.swap(eye) : 1); } else this.near?.square(gl, at, way);
     gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, c.chances); gl.uniform1i(at.uChances, 14); gl.activeTexture(gl.TEXTURE15); gl.bindTexture(gl.TEXTURE_2D, paper ? c.mapPlaces : c.places); gl.uniform1i(at.uPlaces, 15); gl.uniform1f(at.uGrain, grainFrom(eye.up ?? 0)); gl.uniform1f(at.uCalm, calmFrom(eye.up ?? 0));
     if (hand === null) gl.uniform1i(at.uStrokes, 0); else { hand.tell(gl, at, eye.at); const M = look.matters; gl.uniform3f(at.uSoil, M[12], M[13], M[14]); if ((hand.many > 0 || laked) && !paper) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.h); } } if (!paper) gl.uniform1i(at.uH, 5);
     if (laked) { (lakes as NonNullable<typeof lakes>).tell(gl, at, eye.at, 4); const I = look.ink; gl.uniform3f(at.uStone, I[24], I[25], I[26]); gl.uniform3f(at.uGravel, I[51], I[52], I[53]); const g_ = look.grown; gl.uniform3f(at.uReed, (g_[9] + g_[12]) * 0.5, (g_[10] + g_[13]) * 0.5, (g_[11] + g_[14]) * 0.5); gl.uniform3f(at.uPale, I[27] * 0.4 + 0.55, I[28] * 0.4 + 0.53, I[29] * 0.4 + 0.48); }
@@ -337,6 +344,8 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     gl.disable(gl.BLEND); gl.bindVertexArray(null); if (this.near?.shade) this.near.shade.clear(gl); else { gl.activeTexture(gl.TEXTURE12); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.activeTexture(gl.TEXTURE0); }
   }
 }
+/** OVER THE CROWNS: the line's five kinds, its wood the floor under single trees, which is the country's. */
+const WOOD_OF = (l: Look): number[] => [0, 4, 8, 1, 13].flatMap((k) => (k === 4 ? l.woods.slice(6, 9).map((v) => v * FLOOR) : [l.ink[k * 3], l.ink[k * 3 + 1], l.ink[k * 3 + 2]]));
 /** How far a skirt hangs down, against the distance from which its node is its parent's shape. */
 export const SKIRT = 0.012;
 
