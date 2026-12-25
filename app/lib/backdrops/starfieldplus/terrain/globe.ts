@@ -5210,7 +5210,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
                 }
                 pixels[i + x] = c;
               } else {
-                const tv = t + bayer;
+                // (Only the tones made ready above: flat ground dotted here took another block's, left standing in TONE_INK.)
+                const tv = t + (dithered ? bayer : 0.5);
                 pixels[i + x] = TONE_INK[tv < 0 ? 0 : tv >= most ? most : tv | 0];
               }
             }
