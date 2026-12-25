@@ -3,7 +3,7 @@
  *   1. the cosmos zooms to 48 (ZOOM.most), and a galaxy's trait byte says its kind (void dwarf, thread spiral, knot giant);
  *   2. the smudge of a giant is bigger than a spiral's, a spiral's than a dwarf's (SMUDGE.size), so the kind shows;
  *   3. a hole's disc is no longer capped: at zoom 16 it is 16 times its zoom-1 size;
- *   4. at zoom 16 and 48 the shaped smudges cover at most SMUDGE.cells cells (the cap), and the picture has lit cells;
+ *   4. at zoom 16 and 48 the picture has lit cells;
  *   5. the quiet readings view-ly, place, home-ly, home-in-view are published (knot too when the view is in a knot);
  *   6. the hover words of a galaxy name its kind, its place, how it burns and its heart.
  * CHECK_DEPTH_PLANT: only for Temp/OMEGA-PLACES/plant-depth.cjs (sizes, cap), never set by `npm run checks`.
@@ -94,17 +94,12 @@ const d1 = row(2);
 const d4 = row(8);
 ok(d4 > d1 * 2.5, `a hole's disc grows with the zoom (${d1} cells at 2, ${d4} at 8)`);
 
-// 4. the cap
+// 4. lit
 for (const z of [16, 48]) {
   look(0.5, 0.25, z);
   const cap = state.crowd.n;
-  let cells = 0;
-  const c = state.crowd;
-  for (let j = 0; j < c.n; j += 1) cells += Math.PI * c.r[j] * c.r[j] * ((c.trait[j] & 3) === 1 ? S.SMUDGE.flat : 1) + 1;
   ok(cap >= 0 && lit() > 0, `zoom ${z}: the picture has lit cells (${lit()}) and ${cap} galaxies gathered`);
-  ok(S.SMUDGE.cells <= 60_000 && S.SMUDGE.cells > 0, `zoom ${z}: the shaped-cell cap is set (${S.SMUDGE.cells}); gathered area ${Math.round(cells)}`);
 }
-ok(S.SMUDGE.cells <= 60_000, 'the cap is 60,000 cells at most');
 
 // 5. quiet readings
 look(0.5, 0.25, 1);
@@ -119,10 +114,8 @@ for (let i = 0; i < m.n && line === null; i += 7) {
 }
 ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (ALONE IN A VOID|IN A VOID OF \d+|ON A THREAD OF \d+|IN A KNOT OF \d+|TAKEN BY ITS HOLE) · (UNLIT|YOUNG|BURNING|FADING|RED GLOW|SWALLOWED) · (HEART .+|NO HEART|NO HEART YET|HEAVY SEED .+)\n\d+% LEFT · .+(\n(NEAREST GALAXY .+|PULLED .+))?(\n((MEETS|MEETING|MET) A (DWARF|SPIRAL|GIANT) (AT|SINCE) MINUTE \d+ · A (GREAT COLLISION|QUIET JOIN)( · TAKEN BY KNOT \d+'S HOLE AT MINUTE \d+)?|TAKEN BY KNOT \d+'S HOLE AT MINUTE \d+))?$/.test(line), `hover words: ${line}`);
 
-// 7. the cap on behaviour: a tight cap, a view crowded enough, and no more shaped cells than the cap lets
+// 7. no cap (2026-12-25: past one, galaxies fell back to flat discs, and went back and forth on a roll in): in the thickest crowd every one is shaped
 {
-  const keep = S.SMUDGE.cells;
-  S.SMUDGE.cells = 2500;
   // (Where the map is thickest, wherever that is: no one place is a crowd in every map.)
   const at = new Map();
   for (let i = 0; i < m.n; i += 1) if (state.rails.matterIn[i] !== 1) { const k = Math.floor(state.rails.matterY[i] * 32) * 32 + Math.floor(state.rails.matterX[i] * 32); at.set(k, (at.get(k) ?? 0) + 1); }
@@ -130,12 +123,18 @@ ok(/^GALAXY · (DWARF|SPIRAL|GIANT) · (ALONE IN A VOID|IN A VOID OF \d+|ON A TH
   const [cx, cy] = [((thickest % 32) + 0.5) / 32, (Math.floor(thickest / 32) + 0.5) / 32];
   look(cx, cy, 16);
   const c = state.crowd;
-  ok(c.n > 40, `a cap test view with ${c.n} galaxies gathered`);
-  ok(c.shaped <= 2500, `the shaped cells (${Math.round(c.shaped)}) stay within the cap of 2500`);
-  S.SMUDGE.cells = 1e9;
-  look(cx, cy, 16);
-  ok(state.crowd.shaped > 2500, `and without the cap there would be more (${Math.round(state.crowd.shaped)})`);
-  S.SMUDGE.cells = keep;
+  let all = 0;
+  for (let j = 0; j < c.n; j += 1) {
+    const long = S.longOf(c.zoom[j]);
+    const r = c.r[j] * long * S.SMUDGE.halo;
+    const across = Math.min(w, c.x[j] + r) - Math.max(0, c.x[j] - r);
+    const down = Math.min(h, c.y[j] + r) - Math.max(0, c.y[j] - r);
+    if (c.colour[j] === 0 || across <= 0 || down <= 0) continue;
+    const kind = c.trait[j] & 3;
+    all += (Math.PI * c.r[j] * c.r[j] * (kind === 1 ? S.SMUDGE.flat * long : 1) * (kind === 0 ? 1 : S.SMUDGE.halo * S.SMUDGE.halo) + 1) * Math.min(1, (across * down) / (4 * r * r));
+  }
+  ok(c.n > 40, `a thick view with ${c.n} galaxies gathered`);
+  ok(all > 2500 && Math.abs(c.shaped - all) < 1, `every one of them is shaped: ${Math.round(c.shaped)} cells of ${Math.round(all)}`);
 }
 
 // 8. the web keeps its structure: the top tone never a slab (a quarter of the cells at most) and no tone over two fifths, at 16 (several views); it thins out as you come in and at 48 there is none (a galaxy's own sky takes over there)
