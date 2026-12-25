@@ -14,7 +14,7 @@ const hash = (a: number, b: number, c: number, d: number): number => {
 const part = (h: number): number => h / 4294967296;
 
 /** How many of each at the most, and how they lie. `heart`: its crowd thins out by `tight`. `halo`: balls, the most of them in an old galaxy, a young one has `few` of that. `disc`: clusters among its suns. */
-export const KNOTS = { heart: 3500, tight: 0.045, flat: 0.62, stream: 1400, halo: 260, few: 0.25, disc: 3600, size: [0.0004, 0.0026] as readonly [number, number] };
+export const KNOTS = { heart: 3500, tight: 0.045, flat: 0.62, stream: 1400, halo: 260, few: 0.25, disc: 3600, size: [0.0005, 0.0024] as readonly [number, number] };
 /** The most suns a cluster has, and five numbers for each: where, in its own radii (thick in the middle), how bright, its ink. One set for all of them, turned for each. */
 export const BALL = 512;
 export function ballTable(): Float32Array {
@@ -85,7 +85,7 @@ export function clusters(seed: number, map: Float32Array, young: number): { read
     if (lit < 0.05) continue;
     const y = (part(hash(seed, n, 61, 5)) + part(hash(seed, n, 61, 6)) - 1) * (isYoung ? 0.012 : 0.04);
     const luck = part(hash(seed, n, 61, 7));
-    list.set([x, y, z, KNOTS.size[0] + (KNOTS.size[1] - KNOTS.size[0]) * luck ** 2.5, 40 + 420 * part(hash(seed, n, 61, 8)) ** 2, lit, isYoung ? 16 : 0, hash(seed, n, 61, 9) & 0xffff], many * 8);
+    list.set([x, y, z, KNOTS.size[0] + (KNOTS.size[1] - KNOTS.size[0]) * luck ** 2, 40 + 420 * part(hash(seed, n, 61, 8)) ** 2, lit, isYoung ? 16 : 0, hash(seed, n, 61, 9) & 0xffff], many * 8);
     many += 1;
   }
   return { list: list.subarray(0, many * 8), halo, many };
