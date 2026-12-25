@@ -87,7 +87,7 @@ const ROOTS = [0, 1, 2, 3, 4, 5].map((f) => nameOf(0, f, 0, 0));
 
 /** THE MAP of the files' squares (`map.bin`): inks and its own rivers on levels 2 and 3, how wide the cuts are that rivers lie in on levels 2 to 4. As `Temp/fly-the-land/pack.cjs` lays them. */
 export type MapHead = [name: string, inks: number, runs: number, cuts: number];
-export type OnMap = Pick<Square, 'paper' | 'courses' | 'cuts'>;
+export type OnMap = Pick<Square, 'paper' | 'courses' | 'cuts' | 'stands'>;
 export function mapIn(heads: readonly MapHead[], a: ArrayBuffer): (name: string) => OnMap | null {
   const b = new Uint8Array(a), where = new Map<string, { head: MapHead; ink: number; run: number; cut: number }>(); let ink = 0, run = 0, cut = 0;
   for (const head of heads) { where.set(head[0], { head, ink, run, cut }); ink += head[1] * N; run += head[2] * 9; cut += head[3]; }

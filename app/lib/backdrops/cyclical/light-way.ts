@@ -119,8 +119,8 @@ const PLACES = [0, 0.5, -0.5, 1, -1].flatMap((on) => [[1, on], [-1, on]]);
 /** Which of them they stood at last. */
 const STOOD = new WeakMap<CyclicalState, (typeof PLACES)[number]>();
 
-/** The line and its words now, or null. `cell`: how many screen pixels a cell is. */
-export function lightWay(state: CyclicalState, env: EngineEnv, cell: number): LightWay | null {
+/** The line and its words now, or null. `cell`: how many screen pixels a cell is. `given`: pointing at this and saying that, in place of the nearest light (`../land-for-all-mark.ts`). */
+export function lightWay(state: CyclicalState, env: EngineEnv, cell: number, given: { dot: number; dx: number; dy: number; says: string[] } | null = null): LightWay | null {
   const { w, h } = env;
   const open = between(env);
   const cells = (px: number): number => Math.ceil(px / cell);
@@ -135,15 +135,15 @@ export function lightWay(state: CyclicalState, env: EngineEnv, cell: number): Li
   const label = sandbox ? { x0: 0, y0: 0, x1: cells(CLEAR.wide), y1: room.y0 } : { x0: 0, y0: room.y1, x1: cells(CLEAR.wide), y1: h };
   // (Under SANDBOX's strip nothing is seen.)
   if (sandbox) open.y1 = room.y1;
-  const to = wayTo(state, env, open, room, label);
+  const to = given === null ? wayTo(state, env, open, room, label) : { ...given, lit: true };
   if (to === null) return null;
   const far = Math.hypot(to.dx, to.dy) || 1;
   const [ux, uy] = [to.dx / far, to.dy / far];
   const f = state.rails.f;
   const q = state.cycle.matter;
-  const says = [to.lit ? `${KIND_IDS[placesOf(state.cycle).kind[patchIndexOf(q.qx[to.dot], q.qy[to.dot])]]} galaxy`.toUpperCase() : 'NEAREST THREAD'];
+  const says = given !== null ? [...given.says] : [to.lit ? `${KIND_IDS[placesOf(state.cycle).kind[patchIndexOf(q.qx[to.dot], q.qy[to.dot])]]} galaxy`.toUpperCase() : 'NEAREST THREAD'];
   // (Measured as the hover's distances are; nothing where there is nothing to measure against.)
-  if (measuresAt(f).size) says.push(lyWords(far * UNIVERSE_LY * distanceShare(f)));
+  if (given === null && measuresAt(f).size) says.push(lyWords(far * UNIVERSE_LY * distanceShare(f)));
 
   const gap = cells(WORDS.gap);
   const wide = (size: number): number => Math.max(...says.map(wordWidth)) * size;
@@ -229,8 +229,7 @@ function clearOfLine(box: Rect, way: { x: number; y: number; ux: number; uy: num
 }
 
 /** Drawn over the web (`map-marks.ts` `drawMapMarks`), each cell with a dark edge where the ground is bright. */
-export function drawLightWay(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, cell: number, ground: number): void {
-  const way = lightWay(state, env, cell);
+export function drawLightWay(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, cell: number, ground: number, way: LightWay | null = lightWay(state, env, cell)): void {
   if (way === null) return;
   const { w, h } = env;
   const ink = dye(palette, 'moon-ink');
