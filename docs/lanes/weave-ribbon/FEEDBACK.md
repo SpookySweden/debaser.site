@@ -24,3 +24,10 @@ Slowing 4 makes a tight bundle, 2 to 1 a broad woven body with more threads; a h
 
 ## 12:19Z: a new session carries on here
 The one before stood still since 09:23Z, waiting for an answer nobody saw. Nothing of its work is lost. Take the newest `claude/weave-page` as the ground now, for the engine draws threads since today. The task is as at 10:20Z: slowing between 1 and 2 with the steps it needs; the FAN (narrow, then opening towards a knot), found by a rule in 200 places; copper instead of plum between the threads; feeders few and straight, crossing over from afar. First push: depth 4 at such a place beside the original, within two hours. **Never ask and wait: decide, write down why, go on.**
+
+## 12:46Z: `depth-4-first.png` in full size: THAT IS THE FAN
+Narrow, then opening to the knot, the threads crossing over it, copper between them: beside the original one knows at once it is the same thing. Found by a rule, so it is no lucky place. Three things to the original:
+1. Its body is DENSER: the copper ground has no dark gaps; ours lets black through in the lower half.
+2. The original's rim is a line, a bright thread along both edges of the fan. Ours frays out.
+3. The quiet round it: few straight feeders, then black. Ours has a second bundle close by; choose or wait for places with room round them.
+Then original 3 the same way. The keeper of the web's line (`docs/lanes/the-web`) takes this as soon as you say which numbers hold everywhere: which of them are now the law for ALL ropes, and what does it do to the ten ordinary places?

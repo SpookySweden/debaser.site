@@ -47,3 +47,6 @@ By the first the range rises and then sinks before one's eyes. By the second it 
 **Who holds `paper.ts`:** `claude/ball-and-map`, until its map is pushed. You write into a file of your own beside it, `paper-country.ts`, and need one named line in `paper.ts`, where a cell covers less than 700 m. The ink table and the three lights stay its; read them, don't copy them. The height law is yours alone; the ball's lane takes it from you.
 **Below 20 m a cell:** as your brief has it. That is where the clouds will be (`docs/lanes/weather-way`); it must be right without them.
 
+
+## 12:46Z: `1-five-beside-aim.png` in full size: the hand is right, the land isn't there yet
+Your drawing stands: calm ground, one blue shade, few rivers. What is missing beside the aim is not yours: the aim was drawn on land with gorges, walls and a range, the line's land is a gentle cloth. `claude/land-bones` and `claude/land-beds` bring that; don't make up for it with ink. Yours next: 1. the height law, as you say; 2. grass in shade: blue by the bar (56 72 80 is measured there), so give the shade over green a little more of the deep blue; 3. loose single dark cells near by: gone. Then draw the same views on land-bones' newest push, merged on your own machine, and tell both lanes what one sees.
