@@ -169,6 +169,10 @@ export class Hand {
   private touches(l: number, f: number, i: number, j: number, s: Stroke, more: number): boolean {
     const p = this.spot(f, s); if (p === null) return false; const t = (4 ** l * CORE) / 2, m = (s.r / RADIUS) * t * 1.6 + more, a = p[0] * t - i * CORE, b = p[1] * t - j * CORE; return a > -m && a < CORE + m && b > -m && b < CORE + m;
   }
+  /** Does the card still have to be told of a stroke for a square, one it lacks (it has `had` of them) and that lies on it or, by its shade, reaches it? All others are drawn without the dig's words. */
+  lacks(l: number, f: number, i: number, j: number, had: number): boolean {
+    const step = (2 * RADIUS) / (4 ** l * CORE); for (let k = this.first + had, n = this.first + this.many; k < n; k += 1) { const s = this.strokes[k]; if (this.touches(l, f, i, j, s, EDGE + 2 + ((Math.abs(s.deep) * 50 + s.r) * 1.6) / step)) return true; } return false; /* (50: how far the look walks at the most, `dugLook`.) */
+  }
   /** Which strokes from `n` on touch a square, in their order. */
   private *on(l: number, f: number, i: number, j: number, n: number): Generator<Stroke> {
     const { strokes } = this; if (strokes.length - n <= 64) { for (let k = n; k < strokes.length; k += 1) if (this.touches(l, f, i, j, strokes[k], EDGE + 2)) yield strokes[k]; return; }

@@ -36,7 +36,7 @@ const LIGHT = `${VEIL_FOR_CARD} uniform float uHigh; vec3 veil; float down; void
 uniform vec3 uSunInk, uSkyInk, uThere, uRound, uInk[15]; ${SHADE_WORDS} layout(location = 0) out vec4 oC;
 float told(float size, float px) { return smooth1((size / max(px, 1e-5) - 1.6) / 2.0); }
 /* One light for all that stands here, the land's own: so much sky by how it is turned (up: 1 upward, -1 down) and how much of it is seen from there, so much sun by how it faces it. */
-vec3 inked(vec3 ink, float sun, float up, float open) { float day = smoothstep(-0.03, 0.06, uSun.z); vec3 c = ink * (domeOn(uSkyInk, up, open) * (0.05 + 0.95 * smoothstep(-0.2, 0.1, uSun.z)) + min(1.25, sun * 1.22) * day * uSunInk); float across = 1.0 - down * down; return mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, uSun.z)), veil); }
+vec3 inked(vec3 ink, float sun, float up, float open) { float day = smoothstep(-0.03, 0.06, uSun.z); vec2 eye = opened(sun); vec3 c = ink * (domeOn(uSkyInk * eye.x, up, open) * (0.05 + 0.95 * smoothstep(-0.2, 0.1, uSun.z)) + min(1.25, sun * 1.22) * eye.y * day * uSunInk); float across = 1.0 - down * down; return mix(c, mix(uRound, uThere, across * across) * (0.04 + 0.96 * smoothstep(-0.15, 0.2, uSun.z)), veil); }
 `;
 const PLAIN = `void main() { }`;
 
@@ -66,7 +66,7 @@ float wetOf(float over, float o, float up) { return over > 1.9 ? 0.0 : smooth1((
 vec3 raised(vec3 n, vec3 r, float up) { vec3 a = dFdx(r), b = dFdy(r), x = cross(b, n), y = cross(n, a); float d = dot(a, x); vec3 g = sign(d) * (dFdx(up) * x + dFdy(up) * y); return normalize(abs(d) * n - g); }
 vec3 stoneInk(vec3 n, float o, float round, vec3 r, float wetTo, float hollow, float moss, float over) {
   vec3 ink = uInk[round > 0.5 ? 1 : 2] * (0.74 + 0.5 * o); if (o > 0.8) ink.r *= 1.08; if (o < 0.25) ink.b *= 1.08; ink *= 1.0 - 0.5 * hollow; ink = mix(ink, uInk[11] * 0.8, moss); ink *= 1.0 - 0.45 * wetTo;
-  float nl = max(0.0, dot(n, uSun)), sun = nl * (nl > 0.0 ? sunOn(r, n * 0.012 + uSun * 0.02, n * 0.5 + uSun * 0.5) : farLit(inFrame(r))); return inked(ink, sun, n.z, skyAt(r) * over);
+  float nl = max(0.0, dot(n, uSun)), sun = nl * (nl > 0.0 ? sunOn(r, n * 0.012 + uSun * 0.02, n * 0.5 + uSun * 0.5) : farLit(inLand(r))); return inked(ink, sun, n.z, skyAt(r) * over);
 }
 `;
 const stoneF = `${HEAD}${LIGHT}${STONEINK}
@@ -158,7 +158,7 @@ void main() {
   /* (Outside its middle an edge's look is reckoned from beyond the face: a fall of nought may come out under it there.) */ float run = 0.35 + 5.0 * sqrt(fall), ro = 0.05 + 0.6 * fall, a1 = told(0.7, px), a2 = told(0.24, px), q1 = a1 > 0.0 ? a1 * noise(vec2((s2 - uTime * run) / 0.8, n2 / 0.3), 601) : 0.0, q2 = a2 > 0.0 ? a2 * noise(vec2((s2 - uTime * run * 1.25) / 0.27, n2 / 0.1), 602) : 0.0; vec2 m = ro * vec2(q1 + q2, q2 - q1);
   ivec2 bent = clamp(at + ivec2(m * uPx.x / max(1.0, d) * 0.22), ivec2(0), ivec2(uSize) - 1); float deep = deepAt(bent); if (deep < wd) { bent = at; deep = deepAt(at); }
   vec4 below = texelFetch(uUnder, bent, 0), here = texelFetch(uUnder, at, 0); float under = max(0.0, (deep / wd - 1.0) * -vR.z), goes = min((deep - wd) * d / wd, under * 2.6 + 0.02), own = max(0.03, vX.w); under = mix(under, own, farK); goes = max(0.0, mix(goes, min(own * 2.6, own / max(0.05, -v.z)), farK));
-  float lit = sunOn(vR, uSun * 0.02, uSun * 0.3); vec3 k = exp(-goes * vec3(0.95, 0.42, 0.36)), li = uSkyInk * roofOver(inFrame(vR)).x + uSunInk * 0.5 * clamp(uSun.z * 1.4, 0.0, 1.0) * lit, c = below.rgb * k * vec3(0.93, 0.95, 0.96) + uInk[12] * li * (1.0 - k);
+  float lit = sunOn(vR, uSun * 0.02, uSun * 0.3); vec3 k = exp(-goes * vec3(0.95, 0.42, 0.36)), li = uSkyInk * uOpens * roofOver(inFrame(vR)).x + uSunInk * 0.5 * clamp(uSun.z * 1.4, 0.0, 1.0) * lit, c = below.rgb * k * vec3(0.93, 0.95, 0.96) + uInk[12] * li * (1.0 - k);
   /* (The sky in it: low down toward where one looks, higher up where it is turned up by a wave; the sun's own glint on the waves.) */
   float dt = dot(v.xy, m) + v.z, away = 1.0 + v.z, f0 = clamp(0.02 + 0.98 * away * away * away * away * away * (1.0 - 0.7 * smooth1(fall / 0.5)), 0.0, 0.9); vec3 up = normalize(vec3(v.xy - 2.0 * dt * m, max(0.02, v.z - 2.0 * dt))); c = mix(c, mix(uThere, uRound * 0.62, smoothstep(0.02, 0.7, up.z)), f0); float gl = max(0.0, dot(up, uSun)); gl = pow(gl, 300.0) * 0.5 * lit; c += uSunInk * gl;
   float br = fall > 0.012 ? smooth1((fall - 0.012) / 0.09) * smooth1((0.55 - under) / 0.4) : 0.0;

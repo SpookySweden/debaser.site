@@ -6,31 +6,55 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 |---|---|
 | `main` | in |
 | `claude/choose-land` | **in** (6871cd558, the lane without the record's fifth step) |
-| `claude/land-record` | **in** (989818ace) |
+| `claude/land-record` | **in** (989818ace). Owed: rock on the lit side of the gorge |
 | `claude/dig` | **in** (87afffa7a) |
-| `claude/ball-and-map` | **in** (895e00423) |
-| `claude/calm-meadow` | **in**, switched on (6484ffb12) |
-| `claude/great-shadow` | point 1 is joined on this machine and drawn next |
-| `claude/land-bones` | step 2 joins without a clash, switched off; next |
-| `claude/things-anywhere` | no branch yet |
+| `claude/ball-and-map` | **in** (174205052) |
+| `claude/calm-meadow` | **in**, switched on (48f9ebef1) |
+| `claude/country` | next of the big ones, as soon as its lane says it may |
+| `claude/great-shadow` | points 1 to 4 **in** (68f6b2901), with the low sun's gold |
+| `claude/things-anywhere` | after it; it clashes with it in three files |
+| `claude/land-bones` | step 2 joins without a clash and is switched off; after that |
 
-## WAITS on this branch: the land's record (989818ace), the ball and the map (174205052), over the calm meadow
-**This branch isn't the line.** It is the line with these joined, kept so that nobody has to join them again: mend on it, and it goes in. **One view is worse, and so it waits: from 3 km the gorge has lost its lit rock face.** One wall lit, one dark was its form; now both are dark green. The bar for that view asks for just this first. I had called it better, for the gorge is found at once; the board's lane saw it rightly. **The one mend: rock on the lit side of the gorge, from 3 km down to 17 m.**
+## 5. Joined the great shadow, points 1 to 4 (68f6b2901)
+**Kept:** all ten views: ball, map, coast and 15 km to the cell; the six from 3 km down differ in 2 to 10 cells of 100 by a shade nobody sees without looking twice, and none is worse. **Better:** not on the board, for its sun stands high; on the lane's own stills. The land throws shade wherever one is on the ball, with one sharp edge, the eye opens to it, woods throw shade from afar, and the low sun is gold on the lit half. **Worse:** nothing.
+- **How it was joined:** the land's shade asks for its squares through the choice's helpers and through the hand, so a dug pit throws shade too. Where all of a picture is map none of it is made. Nothing more is handed on by a corner of the land.
+- **The lane's own list of what isn't right** is in its report: nothing is timed, and from 3 and 15 km one sees almost no difference.
+
+**Checks over the joined whole:** types, lint, the build. `check-great-shadow`: GOES, OPENS, RAY and SEES hold.
+**Red, by the record's woods:** WOOD finds no place at the town any more that a far wood alone shades (its lane had 45, and 40 were asked): the woods lie along the streams now. HIGH: from 15 km 51 of 146 shaded places are missed, a third is allowed (its lane had 42 of 139). Both want another place to stand; the shade itself is the lane's.
+**LOST** (a card lost and given back) went red at first, 41 cells of 100: its first picture was taken before the land's shade had come to rest, for that is told over several pictures now. It waits for that now, and 0.00 of 100 differ.
+**Mended while joining:** what the land's helpers lend the page came without its wood, so on the page (not on the bench) far woods would have thrown the shade of whatever square was laid before. Now the wood goes along (`land-helper.ts`, `lend`).
+**What `claude/country` will meet here:** it takes `tall` out of the eye and puts `rest` in; the great shadow, the dig's strokes and the choice ask for `eye.tall` in `far.ts`, `shade.ts`, `near.ts`, `choose.ts` and `hand.ts`. And both bring a shade of the land over the same ground from 0.6 m a cell up: one of the two has to go there, or it is dark twice.
+
+## 4. Joined the land's record (989818ace, READY) and the ball and the map (174205052, READY)
+**One view is worse, and it goes in all the same, by the coordinator's word (13:12Z) and not as a habit:** from 3 km the gorge has lost its lit rock face; one wall lit, one dark was its form. `claude/country` draws just that view anew and is the next big thing to go in; the rock itself is asked for in the record's lane.
 In one push, for the map stands on the record. Views: all.
-**Kept:** heights, rivers and coasts; the water, the banks and their gravel. **Better:** six views. **Worse:** from 3 km.
+**Kept:** heights, rivers and coasts; the water, the banks and their gravel. **Better:** ball, map, coast, mountains, valley. **Same:** country, 17 m, bank, river. **Worse:** 3 km. Drawn anew with both lanes' READY over the calm meadow, so "better" is against section 3.
 
 | View | Than last round | What changed, and what is still wrong |
 |---|---|---|
 | 1 Ball | **better** | a printed map: hard edges, a pale rim, three seas. Woods in shade beside the snow go nearly black; light green specks in the woods |
-| 2 Map | **better** | lines of height, whole rivers. Crumbs at the left rim (its lane mends them) |
+| 2 Map | **better** | lines of height, whole rivers, no crumbs at the rim any more. A light green speckle in the woods |
 | 3 Coast | **better** | crisp, pale rims in the far half. The dry land right by the lakes is still wrong; nearer than some 230 km the coast has no rim yet |
 | 4 Country, 15 km | same | won: edges. Lost: the great wood's rim (right) is torn to shreds, and the left half is one green |
 | 5 From 3 km | **WORSE** | the gorge is found at once by its wood; but its lit rock face is a flat dark green, like the wall opposite |
-| 6 Mountains, 700 m | **better** | few large shapes; the flecks on the floor are gone. The left wall shows a tenth of its former grey rock |
-| 7 Valley, 160 m | **better** | calm floor, crisp wood by the river, dark wall. The same loss of rock |
-| 8 From 17 m | **better** | the streaks are gone, one calm green with shadows one can read. At the right many trees; the hill behind has lost its rock |
+| 6 Mountains, 700 m | **better** | woods lie by the streams with whole edges, one sees why they are there. The left wall shows a tenth of its former grey rock |
+| 7 Valley, 160 m | **better** | a crisp wood by the river, a dark wall. The same loss of rock, and here it was the lit face |
+| 8 From 17 m | same | won: woods by the river. Lost: the pale rock of the hill behind |
 | 9 Bank | same | a young tree stands before the bend (the board's stand, as its feedback says) |
 | 10 River, close by | same | a tree's shadow on the water. The great stones by the near bank lie elsewhere now, and none is in sight |
+
+**Known, and whose**
+- **Nothing more is handed on by a corner of the land** (the new rule); the map's own program hands on one pair (`vLie`), and it draws where the line's doesn't.
+- **The bank isn't timed on the small chip yet.** By software it takes a third more than before (the record's lane), for twice the wood stands about the landing; it was at 13.5 ms of 16 before the dig. If it goes over: fewer trees first, never the grass at one's feet.
+- **Red, the record's: STILL** (`check-round-ground`): the bare land changes by over 8 steps in 670 cells of a million at 4 km while a square comes in, where 200 were asked; as it is shown, eased, none does.
+- **Red by a hair, the record's: GREEN** (`check-land-record`): on cool dry land 87 of 100 are straw. It counts the squares that happen to be grown beside the check, so here others than on its lane; its law is the lane's to the letter. The other seven hold. On an empty machine this check has too few squares and says five times red: it wants the bench's land first.
+- **Red, by twice as many trees: three claims of `check-ground-shadows`.** ARRIVE: 492,000 faces for the shadows in one picture of the fall, where 330,000 were allowed; **that is a real price, and the first thing to look at when the chip is timed.** TREES at 250 m and FELLED: the shadow of the felled tree stays dark, for its neighbours shade the same ground; there the measure needs a tree that stands alone.
+- **Red by a hair: PLACES**, between the mesh's corners from 160 m: 4.1 places in 100 lie over half a cell off, 4 were allowed (3.5 before). The corners themselves lie to 0.000.
+- BEHIND's last quarter came back red once from a slow runner (13 halvings behind for a picture); here the same quarter is 0.00 behind.
+- Three checks had lost the lines they aim at and are mended: PLACES and the calm meadow's looked for words the choice and the record had rewritten; GRAIN's "as it was" changed the chances of the record's edges too, so other kinds lay there.
+
+**Checks over the joined whole:** types, lint, tokens, the build; `check-metre`, `check-terrain-dusk-sea`, `check-choose-land` whole; `check-ball-map` whole (its ten claims) and `check-calm-meadow` (six): all hold. Of `check-round-ground` SKYLINE, SKIRTS, BUDGET, BEHIND, DOOR, LOST, AIR, BED, GRAIN, SQUARE, FLOWERS, FACES and GROUND hold. `check-dig` over this join still runs; over the cure below it fifteen of its claims hold.
 
 **Looked at and kept out before it was right:** the record as of 8bd202ba7 (17 m, bank and river worse); the map alone with the line's own land under it (a straight cut through the dry land at the coast, for the land itself changed there); the map with the record down to its next level (the country at 15 km lost its woods' edges).
 
@@ -42,6 +66,20 @@ In one push, for the map stands on the record. Views: all.
 
 **For the record's lane, in this order:** the rock on the gorge's wall (views 6 to 8: scraps where a grey face was); the great wood's torn rim at 15 km; dry land beside lakes.
 
+## 3b. The cure for the chip: the dig's words only where somebody has dug
+Asked for at 13:40Z (turning cost 18.3 ms of 16). **Kept:** all ten views, 0 cells changed, not one. **Better:** nothing is handed on by a corner of the land any more for the dig as long as nobody digs. **Worse:** nothing. Not timed on the small chip yet: that is done at home.
+- `check-dig` over it so far: PIT, FIVE, FALL, HEAP, AWAY, LOW, SUN, HELP and HELPED hold; a pit is right in the first picture to 100 in 100, a heap to 96.6. Its other claims, its planted faults and `check-ground-shadows` still run and are told at the next push. Types and lint are green.
+- There are two of each program that draws the land (`words.ts`, `landV` and `landF` with `dug`), and round.ts asks for every piece by itself, picture by picture: does a stroke lie on it, or reach it by its shade, that its colours or heights don't hold yet (`hand.ts`, `lacks`)? Only such pieces get the heavy words. **So also after a dig:** once the strokes are taken into what is kept, some pictures later, every piece is light again.
+- The two heavy programs are made with all the others at the start, so the first stroke waits for none.
+- **By the new rule: nothing more is handed on by a corner in this push.** What is: `vUV, vWas, vR, vHow, vSun, vVeil, vDown`, as before the dig.
+
+## 3. Joined the calm meadow (48f9ebef1, READY), switched on
+**Kept:** ball, map, coast, 15 km, 3 km, bank and river, to the cell. **Better:** mountains, valley, 17 m. **Worse:** nothing.
+- 700 m: the flecks are gone from the meadows. 160 m: one floor with a dry side and a wet one, each with an edge and a place. 17 m: the long streaks are gone.
+- The lane left eight places for the line's keeper to take over. They stand in `round.ts`, in `squares.ts` (`Skin.calm`) and in `choose.ts` (`calmed`), since the choice keeps the skins now; `JOIN` is gone from its check. Made again are only squares from 6 m a sample down: the coarser have no calm.
+
+**Checks over the joined whole:** types, lint, tokens, the build; `check-choose-land` whole; `check-calm-meadow` and its planted faults: all hold. `check-round-ground`: 11 of its 15 claims, all hold; SKYLINE, SKIRTS, BUDGET and BEHIND still run. `check-dig` stands in section 3b.
+
 ## 2. Joined the dig (87afffa7a, READY)
 **Kept:** all ten views, to the cell: where nobody digs nothing has changed. **Better:** a stroke is in the very next picture, with its shadow; a tree falls when its ground is gone; water runs into a pit. **Worse:** nothing.
 
@@ -51,7 +89,7 @@ In one push, for the map stands on the record. Views: all.
 - **Not proved, and dearer: the land's helpers while somebody digs.** A helper knows of no stroke, so from the first stroke on the page makes its land itself, as before there were helpers. On the site the page's source would then need the finer squares. To be built by whoever takes the dig to the site: tell the helpers the strokes (`hand.ts`, `helperOf`, has the sums already).
 - `Temp/round-ground/ways.cjs` draws the old ways past the dig's new numbers.
 
-**Checks over the joined whole:** types, lint, tokens, the build; `check-choose-land` whole; of `check-round-ground` FACES, PLACES, BED, AIR, GROUND, LOST and DOOR, and all 17 planted faults: all hold. **Still running as this is pushed:** its other claims, `check-ground-shadows` and `check-dig` (it held whole on its own branch). What they say stands here with the next push.
+**Checks over the joined whole:** types, lint, tokens, the build; `check-choose-land` whole; `check-round-ground` whole, and all 17 planted faults: all hold. `check-ground-shadows` whole: all hold. `check-call-up` as in section 1. `check-dig` was still running on a runner as this was pushed (it held whole on its own branch); what it says stands here with the next push.
 
 ## 1. Joined `main` and choosing the land
 **Kept:** all ten views, to the cell: 0 of 100 cells changed in every row. **Better:** who turns sees nothing late, a walk makes 51 skins where it made 355, and the page's thread does a third to a half of its work (the lane's bench; the small chip hasn't timed it). **Worse:** nothing.
