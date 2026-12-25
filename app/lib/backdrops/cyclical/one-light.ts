@@ -47,7 +47,7 @@ export function thicker(thick: Uint16Array, half: number, inks: ArrayLike<number
   const light = (n: number): number => lightOf(inks[n]);
   // (Each lot's own light, once: a young one shows young or not.)
   let gain = 1;
-  for (let k = 0; k < 6; k += 1) {
+  for (let k = 0; k < 10; k += 1) {
     let has = 0;
     for (let s = 0; s < 4; s += 1) for (let d = 0; d < THICK; d += 1) {
       const count = thick[s * THICK + d];
@@ -65,4 +65,5 @@ export function thicker(thick: Uint16Array, half: number, inks: ArrayLike<number
   }
   return gain;
 }
-const MOST = 12;
+/** (An old giant's dim grains have to lie thickest: its own sky fills more than half the cells it covers.) */
+const MOST = 60;
