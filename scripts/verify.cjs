@@ -31,6 +31,11 @@ function step(name, hold) {
 }
 
 (async () => {
+  // Started by hand on SERVER: GitHub's computers do it, and it says so (scripts/not-here.cjs, 2026-12-25). `npm run verify -- --here` keeps it here.
+  const away = require('./not-here.cjs').sendCommands('verify', ['npm run lint', 'npm run -s tokens', 'npm run typecheck', 'npm run build']);
+  if (away !== null) process.exit(away);
+  if (process.argv.includes('--here')) process.env.NOT_HERE = 'off';
+
   const jobs = Number(process.env.DEBASER_VERIFY_JOBS) || 1;
   const freeGB = os.freemem() / 1024 ** 3;
   const together = jobs > 1 && freeGB > NEED_FREE_GB;
