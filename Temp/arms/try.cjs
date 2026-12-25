@@ -1,0 +1,12 @@
+/** Trying (the judge's): heart sooner small, births' fields only from far, dark clouds torn and close. node Temp/arms/try.cjs a|b|c|none */
+const fs = require('fs');
+const V = { a: { heart: [0.5, 0.15], from: 0.2, full: 0.9, fold: 2.9, off: 0, wide: [0.24, 0.24], step: 1.05 }, b: { heart: [0.5, 0.15], from: 0.3, full: 1.1, fold: 3.6, off: 0.1, wide: [0.32, 0.26], step: 0.9 }, c: { heart: [0.6, 0.2], from: 0.3, full: 1.1, fold: 4.4, off: 0.1, wide: [0.42, 0.3], step: 0.8 } }[process.argv[2]];
+const E = (f, rs) => { let t = fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n'); for (const [a, b] of rs) { const n = t.split(a).length - 1; if (n !== 1) throw new Error(`${f}: ${a.slice(0, 60)} x${n}`); t = t.replace(a, () => b); } fs.writeFileSync(f, t); };
+if (V) {
+  const D = 'app/lib/backdrops/starfieldplus/', f = (n) => `${Number.isInteger(n) ? n.toFixed(1) : n}f`;
+  E(D + 'posts-haze.ts', [['HEART_HIGH: Two = [0.3, 0.1]', `HEART_HIGH: Two = [${V.heart}]`]]);
+  E('Temp/posts/haze.c', [['MUL(clear, MUL(far_, far_))', `MUL(clear, ({ const V ff_ = clamp01(MUL(SUB(mid, F(${f(V.from)})), F(1 / (${f(V.full)} - ${f(V.from)})))); MUL(ff_, ff_); }))`]]);
+  E('Temp/arms/clouds.c', [['(lit ? 2.05f : 2.3f)', `(lit ? 2.05f : ${f(V.fold)})`], ['F(lit ? -0.3f : -0.1f)', `F(lit ? -0.3f : ${f(V.off)})`]]);
+  E(D + 'arms-clouds.ts', [['0.15 + 0.17 * thin', `${V.wide[0]} + ${V.wide[1]} * thin`], ['x += sx * a * 1.25', `x += sx * a * ${V.step}`], ['z += sz * a * 1.25', `z += sz * a * ${V.step}`]]);
+}
+console.log('TRY', process.argv[2], JSON.stringify(V));
