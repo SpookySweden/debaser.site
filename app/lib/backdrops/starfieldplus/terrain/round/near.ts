@@ -4,7 +4,7 @@
  * whenever the faces of a picture would pass their budget.
  */
 import { BALLS, CallUp, cutTiles, LEAVES, margin, PEBBLES, SLOTS, TUFTS, TWIGS, WOOD, type Cut, type Lot, type Rung, type Sight } from './call-up';
-import { BALL, BLADES, LEAF, NEAR_PROGRAMS } from './near-words';
+import { BALL, BLADES, LEAF, NEAR_PROGRAMS, drained, drowned } from './near-words';
 import type { Far } from './far';
 import { linked, told, type Program } from './programs';
 import { FEW, Shade, places, thrownBack, type Drawn, type Way } from './shade';
@@ -152,9 +152,11 @@ export class Near {
   /** Where the water has a face of its own: for the land's program, which then paints none there. */
   face(eye: Eye): [number, number, number, number] | null { const w = this.things.water; if (w === undefined || this.card === null || !this.here) return null; const r = RADIUS + w.level; return [this.things.at[0] * r - eye.at[0], this.things.at[1] * r - eye.at[1], this.things.at[2] * r - eye.at[2], w.reach]; }
   wets(eye: Eye): boolean { const f = this.face(eye); return f !== null && Math.hypot(f[0], f[1], f[2]) < f[3] + 500; }
+  /** The river's program for a river that a rock holds back, made when it is first needed. */
+  private held(gl: WebGL2RenderingContext, name = 'held'): void { const c = this.card as NonNullable<Near['card']>; if (c.P[name] !== undefined) return; const p = gl.createProgram() as WebGLProgram, [v, f] = name === 'held' ? drained() : drowned()[name]; for (const [kind, text] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]] as const) { const s = gl.createShader(kind) as WebGLShader; gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); } gl.linkProgram(p); if (gl.getProgramParameter(p, gl.LINK_STATUS) !== true && !gl.isContextLost()) throw new Error(`${name}: ${gl.getProgramInfoLog(p)} ${(gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderInfoLog(s)).join(' ')}`); const at: Program['at'] = {}; for (let k = 0, n = (gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number) || 0; k < n; k += 1) { const u = gl.getActiveUniform(p, k); if (u !== null) at[u.name.replace('[0]', '')] = gl.getUniformLocation(p, u.name); } c.P[name] = { p, at }; }
   /** ...drawn over the picture so far, `under` (its cells, its depth). */
   water(gl: WebGL2RenderingContext, eye: Eye, look: Look, under: readonly WebGLTexture[]): void {
-    const c = this.card, w = this.things.water; if (c === null || w === undefined || c.faces === null) return; const o = this.use(gl, 'water', eye, look, 0), E = this.eyeHere;
+    const c = this.card, w = this.things.water; if (c === null || w === undefined || c.faces === null) return; const lakes = this.hand?.lakes ?? null; if (lakes !== null) this.held(gl); const o = this.use(gl, lakes === null ? 'water' : 'held', eye, look, 0); lakes?.tell(gl, o.at, null, 4); const E = this.eyeHere;
     under.forEach((t, k) => { gl.activeTexture(gl.TEXTURE5 + k); gl.bindTexture(gl.TEXTURE_2D, t); }); gl.uniform1i(o.at.uUnder, 5); gl.uniform1i(o.at.uDepth, 6); gl.uniform2f(o.at.uSize, eye.w, eye.h); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.bindVertexArray(c.face); gl.activeTexture(gl.TEXTURE14); gl.bindTexture(gl.TEXTURE_2D, null); const pool = this.hand?.pool ?? null; if (pool === null) { gl.uniform1i(o.at.uPools, 0); gl.uniform1i(o.at.uPool, 7); gl.uniform1i(o.at.uPoolAt, 14); } else pool.tell(gl, o.at);
     // (One call for all that lie one after another and are in sight, a few out of sight between them going along.)
     const run = (from: number, to: number): void => { const n = (to - from) * 12; if (n <= 0) return; gl.drawElements(gl.TRIANGLES, n * 3, gl.UNSIGNED_INT, from * 144); this.told.faces += n; this.told.draws += 1; this.told.by.water = (this.told.by.water ?? 0) + n; }; let from = 0, to = 0, k = 0;
@@ -170,7 +172,7 @@ export class Near {
     const c = this.card as NonNullable<Near['card']>, light = way === null ? 0 : 1, { start, many } = list, told = this.told, swap = Math.sqrt((0.15 * 0.15 * 1.3 * 16) / this.rung.leaf) / eye.cell; let now = '', o: Program | null = null; this.call.send(gl, way === null);
     for (let g = 0; g < SLOTS; g += 1) {
       const n = many[g]; if (n === 0) continue;
-      const what = g < PEBBLES ? 'stone' : g < TUFTS ? 'pebble' : g < WOOD ? 'blade' : g < LEAVES ? 'wood' : 'leaf'; if (o === null || what !== now) { o = this.use(gl, light ? `${what}S` : what, eye, look, light, way, size, even); gl.uniform1i(o.at.uRows, 5); gl.bindVertexArray(what === 'stone' ? c.stones : what === 'blade' ? c.blades : what === 'leaf' ? c.leaves : c.plain); gl.bindBuffer(gl.ARRAY_BUFFER, list.buffer); now = what; }
+      const what = g < PEBBLES ? 'stone' : g < TUFTS ? 'pebble' : g < WOOD ? 'blade' : g < LEAVES ? 'wood' : 'leaf'; if (o === null || what !== now) { const plain = light ? `${what}S` : what, L = this.hand?.lakes ?? null, late = L !== null && (what === 'leaf' || what === 'wood') && L.drowns(); if (late) this.held(gl, `${plain}D`); o = this.use(gl, late ? `${plain}D` : plain, eye, look, light, way, size, even); if (late) (L as NonNullable<typeof L>).tell(gl, o.at, null, 4, true); /* (trees that have stood in water for a season: lake-words.ts) */ gl.uniform1i(o.at.uRows, 5); gl.bindVertexArray(what === 'stone' ? c.stones : what === 'blade' ? c.blades : what === 'leaf' ? c.leaves : c.plain); gl.bindBuffer(gl.ARRAY_BUFFER, list.buffer); now = what; }
       gl.vertexAttribIPointer(1, 1, gl.UNSIGNED_INT, 0, start[g] * 4); let faces = 2;
       if (what === 'stone') { const m = 2 - (g - BALLS); faces = BALL.faces[m]; gl.uniform2f(o.at.uSpan, light ? 0 : RUNG.ball, 1e9); gl.drawElementsInstanced(gl.TRIANGLES, faces * 3, gl.UNSIGNED_SHORT, BALL.from[m] * 2, n); }
       else if (what === 'pebble') { gl.uniform2f(o.at.uSpan, 0, light || g > PEBBLES ? 1e9 : RUNG.ball); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); }
