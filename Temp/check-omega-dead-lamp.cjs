@@ -10,6 +10,8 @@
  *   NEAR   on the way in, from six of the cloud's sizes to within it, its light stays: never less of it than half of what it is from afar, and none is made up where there is no guest
  *   PAST   one you fly past or through on the way to a star beyond it has no more of its own light for a guest than without one (NEBULA LOOK's find)
  *   FAR    on the way in from outside, from five of its sizes to one and a half, the side the guest does not shine on is as it is without one
+ *   FORE   one look tells of its light at a later hour too, and that is the light of a look made then (from outside and from within)
+ *   TIMELY while the helper is silent its light goes on fading as it would by a look at each hour; and a picture kept ready, taken twice at one hour, is the same both times (NEBULA LOOK's find)
  * Plants (--plants, or LAMP_PLANT=name): each red at its own claim.   node Temp/check-omega-dead-lamp.cjs [--only LIT,SOFT]
  */
 'use strict';
@@ -30,6 +32,11 @@ const PLANTS = {
   farside: ['GOES', KEPT, 'paleAt(off) ** ((OWN - 1) * lent * own)', '1'],
   allown: ['NEAR', M, 'sSky / (sLit + sGlow)', '1'],
   ofnow: ['WAITS', LIVE, 'guestsAt?.(painted / TICKS)', 'guestsAt?.(now.tick / TICKS)'],
+  foretoldasnow: ['FORE', KEPT, 'if (c.later !== undefined) relit(told, c.later);', ''],
+  skytoo: ['FORE', M, 'const sum = t.sky[k] + times * (1 - t.sky[k]);', 'const sum = times;'],
+  lentasnow: ['FORE', KEPT, 'lentBy(c.v.guests, c.later)', 'lentBy(c.v.guests)'],
+  stands: ['TIMELY', LIVE, 'if (v.shown.b === null && v.shown.a.later !== undefined', 'if (v.shown.b === undefined && v.shown.a.later !== undefined'],
+  notold: ['TIMELY', LIVE, 'const then = now.still || now.pace < 0 ? null : laterFor(v.members, tick);', 'const then = null as ReturnType<typeof laterFor>;'],
   oldair: ['GOES', M, '/${v.lightings ?? 0}`', '`'],
 };
 let ROOT = path.join(__dirname, '..'); const name = process.env.LAMP_PLANT;
@@ -38,6 +45,7 @@ if (process.argv.includes('--plants')) {
   void Promise.all([0, 1, 2, 3].map(async () => { while (await one()); })).then(() => process.exit(bad === 0 ? 0 : 1));
 } else {
   if (name) { const [, file, from, to] = PLANTS[name], copy = fs.mkdtempSync(path.join(os.tmpdir(), 'dead-lamp-')); fs.cpSync(path.join(ROOT, 'app', 'lib'), path.join(copy, 'app', 'lib'), { recursive: true }); const s = fs.readFileSync(path.join(copy, file), 'utf8').replace(/\r\n/g, '\n'); if (s.split(from).length !== 2) throw new Error(`the plant finds no place: ${name}`); fs.writeFileSync(path.join(copy, file), s.replace(from, () => to)); ROOT = copy; process.on('exit', () => fs.rmSync(copy, { recursive: true, force: true })); }
+  const FORE_MOST = 0.12;
   const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1].split(',') : null, wants = (n) => only === null || only.includes(n); let bad = 0;
   const claim = (n, good, said) => { if (!good) { bad += 1; console.error(`AssertionError: ${n}: ${said}`); } console.log(`${good ? 'ok  ' : 'FAIL'} ${n.padEnd(5)} ${said}`); };
   const L = loader(ROOT), VO = L.of('starfieldplus/nebula/volume.ts'), MK = L.of('starfieldplus/nebula/makers.ts'), DL = L.of('cyclical/dead-lamps.ts'), { END } = L.of('cyclical/sun-fate.ts'), TICK = 1 / 512, side = 48;
@@ -66,7 +74,14 @@ if (process.argv.includes('--plants')) {
     let [was, most] = [none, 0]; for (let k = 1; k <= 11; k += 1) { const t = k / 11, now = hard(1.2 * t * t * (3 - 2 * t)); most = Math.max(most, many(now, was)); was = now; }
     claim('SOFT', first < 0.01 && most < 0.1, `a guest of a ten-thousandth changes how stripped the gas is by ${first.toFixed(4)} at most (0.01); as it rises, from a tick to the next no more than ${(100 * most).toFixed(1)} in 100 places change by a quarter of the way or more (10)`);
   }
-  if (['GOES', 'NEAR', 'WAITS', 'PAST', 'FAR'].some(wants)) {
+  if (wants('FORE')) {
+    const KP = L.of('starfieldplus/nebula/kept.ts'), E = L.of('engine.ts'), inks = { eye: L.of('seeing/layers.ts').eyeOf('natural', Object.fromEntries(E.DYES.map((n, k) => [n, E.pixel(120 + ((k * 97) % 136), 60 + ((k * 57) % 196), 60 + ((k * 151) % 196))]))), ground: 0, expose: 1 }, v = block(L, DARK), of = (c) => (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255), said = []; let good = true;
+    for (const [where, at, frames] of [['from outside', [0.6, 0.4, -2.2], [KP.outside(0.6, 0.4, -2.2, 110)]], ['from within', [0.3, 0.05, -0.3], KP.within(() => 24)]]) for (const [a, b] of [[1, 0.5], [0.6, 0.15]]) {
+      const look = (power, later) => { lit(v, 0.03, [GUEST(power)]); return frames.map((q) => VO.finish(KP.paint([{ v, on: [], x: at[0], y: at[1], z: at[2], later }], q, inks))); }, now = look(a, b / a), then = look(b); let [all, off, stale] = [0, 0, 0];
+      then.forEach((q, n) => q.over.forEach((c, k) => { all += of(c); off += Math.abs(of(c) - of(now[n].later.over[k])); stale += Math.abs(of(c) - of(now[n].over[k])); })); good &&= off < 0.5 * stale && off < FORE_MOST * all; said.push(`${where} ${a} to ${b}: off by ${((100 * off) / all).toFixed(1)} in 100, left as it was ${((100 * stale) / all).toFixed(1)}`); }
+    claim('FORE', good, `what a look tells of a later hour against one made then: ${said.join('; ')} (half of that, and ${100 * FORE_MOST}, at most)`);
+  }
+  if (['GOES', 'NEAR', 'WAITS', 'PAST', 'FAR', 'TIMELY'].some(wants)) {
     const page = (making) => {
       const LL = loader(ROOT), Y = LL.of('starfieldplus/nebula/live.ts'), HP = LL.of('starfieldplus/nebula/helper.ts'), E = LL.of('engine.ts'), LY = LL.of('seeing/layers.ts'), line = []; Y.NEBULAE.on = true;
       HP.nebulaThread.start = () => { const answers = [], helper = HP.makeHelper((m) => answers.push(m), () => 0), it = { onmessage: null, onerror: null, terminate() {}, postMessage: (m) => line.push(() => { helper.take(structuredClone(m)); while (helper.more()) helper.goOn(); while (answers.length > 0) it.onmessage?.({ data: answers.shift() }); }) }; return it; };
@@ -81,6 +96,13 @@ if (process.argv.includes('--plants')) {
       // (And past its end at one go, as a hand on the time does.)
       p.f = 0.4 + 13 * TICK; const high = p.settle(), lit2 = p.sides; p.f = 0.6; const leapt = p.settle();
       claim('GOES', lit2[1] > 1.3 * bare[1] && Math.abs(lit2[0] - bare[0]) < 0.12 * bare[0] && Math.abs(leapt - before) < 0.01 * before && Math.abs(after - before) < 0.01 * before && jump < 0.12 * (top - before), `a dark cloud's picture is ${before.toFixed(2)} of 255 before, ${top.toFixed(2)} at its height (the side it stands on ${(lit2[1] / bare[1]).toFixed(2)} times as bright, over 1.3; the far one ${(lit2[0] / bare[0]).toFixed(2)}, within 0.12 of what it was), ${after.toFixed(2)} after it has gone (as before); ${high.toFixed(2)} and then past its end at one go ${leapt.toFixed(2)}; from a picture to the next ${jump.toFixed(3)} at most (${(0.12 * (top - before)).toFixed(3)})`);
+    }
+    if (wants('TIMELY')) {
+      const fades = (f) => 10 ** (-(f - 0.4) / (13 * TICK)), none = page(DARK), p = page(DARK); for (const q of [none, p]) q.camera.z = -330; p.power = fades; const bare = none.settle(), first = p.settle(); p.silent = true; let worst = 0; const said = [];
+      for (let on = 1; on <= 6; on += 1) { for (let k = 1; k <= 40; k += 1) { p.f = 0.4 + (on - 1 + k / 40) * TICK; p.settle(1); } if (on % 2) continue; const q = page(DARK); q.camera.z = -330; q.power = fades; q.f = 0.4 + on * TICK; const l = p.settle(1), true_ = q.settle(); said.push(`${on}: ${(l - bare).toFixed(2)} (${(true_ - bare).toFixed(2)})`); worst = Math.max(worst, Math.abs(l - true_) / (true_ - bare)); if (on === 6) worst = first - bare < 1.5 * (true_ - bare) ? 9 : worst; }
+      // (Out to where the other of the two kept ready is up, and back, at one and the same hour.)
+      const was = p.settle(90); p.camera.z = -900; p.settle(150); p.camera.z = -330; const again = p.settle(150);
+      claim('TIMELY', worst < 0.2 && Math.abs(again - was) < 0.15 * (was - bare), `its helper silent, what a dying lamp adds to the picture, so many ticks on (and looked at anew then): at first ${(first - bare).toFixed(2)}; ${said.join('; ')}: ${(100 * worst).toFixed(0)} in 100 off at most (20); gone away from and come back to at the same hour ${(again - bare).toFixed(2)}, before ${(was - bare).toFixed(2)}`);
     }
     if (wants('WAITS')) {
       const p = page(DARK); p.camera.z = -330; p.power = (f) => (f > 0.4 + 2 * TICK ? 1 : 0); const before = p.settle(); p.silent = true; p.f = 0.4 + 6 * TICK; /* (it comes after the hour the picture that is up was painted for) */ const waits = p.settle(60); p.silent = false; const then = p.settle();

@@ -334,9 +334,16 @@ function goOn(v: View, now: Now, dt: number, up: boolean, quick = 1): void {
       if (want >= 1) newer(v, b);
     } else {
       // (Time turned round: what it has turned into so far is where it goes back from.)
-      if (want < pair.part - 0.02 || (want === 0 && now.pace !== 0 && now.pace > 0 !== b.tick > a.tick)) v.shown = { a: { ...a, tick: a.tick + (b.tick - a.tick) * pair.part }, b: null, part: 0, turned: 0 };
+      if (want < pair.part - 0.02 || (want === 0 && now.pace !== 0 && now.pace > 0 !== b.tick > a.tick)) v.shown = { a: { ...a, tick: a.tick + (b.tick - a.tick) * pair.part, later: undefined }, b: null, part: 0, turned: 0 };
       else pair.part = Math.max(pair.part, Math.min(pair.part + dt / SWAP, want));
-      if (pair.part >= 1) v.shown = { a: b, b: null, part: 0, turned: 0 };
+      if (pair.part >= 1) {
+        v.shown = { a: b, b: null, part: 0, turned: 0 };
+        // (Its own dots have been turned: where it was kept ready too, what it has become is, with its hour.)
+        if (b === a.later) {
+          v.ready = v.ready.map((s) => (s === a ? b : s));
+          if (held?.home.shown?.a === a) held.home.shown = { ...v.shown };
+        }
+      }
     }
   }
   const out = outOf(v.shown.a, v, now.camera);
@@ -559,7 +566,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   if (big || bands > 0) held.row = turns - 1;
   const rows = how.gone === true ? [] : big ? [[0, 2]] : whole ? [[0, 1]] : bands > 0 ? Array.from({ length: bands * 4 }, (_, n) => [(left - 1 - (n >> 2)) * 4 + (n & 3), 16]) : Array.from({ length: held.row - from + 1 }, (_, n) => [from + n, turns]);
   for (const [first, every] of rows) for (let j = first; j < h; j += every) sheet.fill(0, j * w, j * w + w);
-  for (const s of new Set([...views, held.home].flatMap((v) => [v.shown?.a, v.shown?.b, v.old?.a, v.old?.b, ...v.ready]))) for (const t of s?.tiles ?? []) bytes += t.under.byteLength * 2;
+  for (const s of new Set([...views, held.home].flatMap((v) => [v.shown?.a, v.shown?.b, v.old?.a, v.old?.b, ...v.ready]))) for (const t of [...(s?.tiles ?? []), ...(s?.later?.tiles ?? [])]) bytes += t.under.byteLength * 2;
   /** One picture laid whole over what is on a sheet. */
   const put = (to: Int32Array, v: View, p: Pair): void => {
     const near = clouds.get(p.a.near);
@@ -952,7 +959,7 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
   if (v.swapped >= 1 && v.drift < 2 && a.dots < dotsFor(v, round, now, false) * 0.6) return [45, 0];
   // (Paused between two ticks it never gets to the second, and with motion off it waits long for it: then the place and the fineness are seen to as ever.)
   // (One that turns into its own later light is looked at by itself all the same: it is a picture of one hour, and a new one takes its place as ever.)
-  const lasts = a.later !== undefined && a.later.tick > now.tick ? a.later : null;
+  const lasts = a.later !== undefined && a.later.tick > now.tick && now.pace >= 0 ? a.later : null;
   const midway = p.b !== null && p.b !== a.later;
   // (Between one tick and the next, so the two of a pair are always seen from one place and are looked up as one.)
   if ((midway && !now.still && Math.abs(now.pace) > 0.02) || v.swapped < 1) return [0, 0];
@@ -1014,7 +1021,7 @@ function lookAt(v: View, all: boolean, thread: Helper, now: Now, why: number): v
     const first = now.pace < 0 ? (Math.ceil(tick / ahead) - 1) * ahead : (Math.floor(tick / ahead) + 1) * ahead;
     tick = now.still ? like.tick + (now.pace < 0 ? -4 : 4) : first === like.tick ? first + Math.sign(now.pace || 1) : first;
     // (One whose later light is up still: from there on.)
-    if (like.later !== undefined && like.later.tick > now.tick) tick = like.later.tick;
+    if (like.later !== undefined && like.later.tick > now.tick && now.pace >= 0) tick = like.later.tick;
   }
   const then = now.still || now.pace < 0 ? null : laterFor(v.members, tick);
   const dots = kept >= 0 ? Math.round(((2 * BALL * camera.focal) / Math.sqrt(HOLDS[kept] ** 2 - BALL * BALL)) * ENOUGH * (c.side < FINEST ? QUICK : 1) * now.less.dots) : like?.dots ?? (end !== null ? Math.round(dotsFor(v, true, now, false) * (rough ? ALL_ROUND.rough : ALL_ROUND.good)) : dotsFor(v, all, now, rough));
