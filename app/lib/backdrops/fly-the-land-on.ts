@@ -115,6 +115,8 @@ export class Files implements Source {
   map(of: (name: string) => OnMap | null): void { this.lies.push(of); }
   /** From now on the rest is grown, by two threads. `shares`: what the prepared world's own record begins with; null: told from above. */
   grow(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null): void { if (this.deep === null && boot !== null) this.deep = new RecordLand(world, shares, { get: (l, f, i, j) => this.filed(nameOf(l, f, i, j)), ask: () => undefined }, boot.startRecord); }
+  /** Once a picture. True: the land stood still, and a helper was started afresh. */
+  tidy(): boolean { if (!this.spoken && this.foot !== null) this.ask([]); this.spoken = false; return this.deep?.tidy() === true; }
   end(): void { this.deep?.end(); this.deep = null; }
   private keep(name: string, S: Square): Square { this.made.set(name, S); if (this.made.size > KEPT) this.made.delete(this.made.keys().next().value as string); return S; }
   private had(name: string): Square | null { const S = this.made.get(name); if (S === undefined) return null; this.made.delete(name); this.made.set(name, S); return S; }
@@ -131,11 +133,24 @@ export class Files implements Source {
   }
   /** What is wanted now, the first the most. */
   ask(names: readonly string[]): void {
+    this.spoken = true; if (this.foot !== null && !names.includes(this.foot)) names = [...names, this.foot];
     // (Another world's six coarsest squares before all else, seen or not: with them comes its small sheet.)
     if (!this.told_) { this.told_ = this.packed.size > 0 || this.deep?.has(ROOTS[5]) === true; if (!this.told_) names = [...ROOTS, ...names.filter((n) => !ROOTS.includes(n))]; }
     this.deep?.ask(names);
   }
   private told_ = false;
+  /**
+   * THE SQUARE THE FALL WAITS FOR: the next finer one under whoever would go lower (`null`: nobody waits). The picture asks only for what it shows, and to itself it may be fine enough, or look elsewhere: then the eye waited for a square nobody had asked for, for good.
+   */
+  private foot: string | null = null;
+  /** Whether the picture has asked for anything since the last one. */
+  private spoken = false;
+  waitsAt(p: Three | null): void { this.foot = p === null ? null : this.under(p, Math.min(8, this.finest(p) + 1)); }
+  /** The square of a level a place lies in. */
+  private under(p: Three, l: number): string {
+    let f = 0, top = -1; FACES.forEach((F, k) => { const d = dot(p, F.slice(0, 3)); if (d > top) { top = d; f = k; } });
+    const F = FACES[f], t = 4 ** l, at = (n: number): number => Math.min(t - 1, Math.floor(((dot(p, F.slice(n, n + 3)) / top + 1) / 2) * t)); return nameOf(l, f, at(3), at(6));
+  }
   /** The finest level there is of a place. */
   finest(p: Three): number {
     let f = 0, top = -1;
@@ -427,6 +442,7 @@ export function makeHand(key: LandKey, say: (words: string) => void, line: (says
     step(state, values, env, palette) {
       clock.begin(); pointer = env.pointer;
       if (dead || place === null) return state;
+      { const again = files?.tidy() === true; if ((source !== files && source?.tidy() === true) || again) say('THE LAND STOOD STILL: A HELPER STARTED AFRESH'); }
       if (!opened) {
         const began = performance.now(); try { opening ??= open(state as OmegaState, values, env, palette, place);
           for (;;) { const now = opening.next(); if (now.done === true) { opened = true; opening = null; return now.value; } if (performance.now() - began > SLICE) return state; }
@@ -444,8 +460,8 @@ export function makeHand(key: LandKey, say: (words: string) => void, line: (says
       if (c.lhAim !== aimed) { if (steered) aimAt(c, place); } else if (steered && c.idle === 0 && Math.hypot(c.gAim[0] - back(Q, place.at)[0], c.gAim[1] - back(Q, place.at)[1], c.gAim[2] - back(Q, place.at)[2]) > 1e-12) steered = false;
       // (How low the hand has asked to be is kept, and gone to as the land comes in.)
       if (c.lhAim !== aimed) asked = c.lhAim > aimed ? c.lhAim : asked + c.lhAim - aimed;
-      const finest = Math.min(source?.finest(turned(on === prepared ? Q : SAME, c.g[0], c.g[1], c.g[2])) ?? 0, round === null || !round.closeReady ? 7 : 8), /* (while the card still translates what the ground close by is made with, no lower than the ground before it is good for) */ least = finest >= 8 ? c.floor : Math.max(c.floor, (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS);
-      asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least));
+      const below = turned(on === prepared ? Q : SAME, c.g[0], c.g[1], c.g[2]), there = source?.finest(below) ?? 0, finest = Math.min(there, round === null || !round.closeReady ? 7 : 8), /* (while the card still translates what the ground close by is made with, no lower than the ground before it is good for) */ least = finest >= 8 ? c.floor : Math.max(c.floor, (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS);
+      asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least)); source?.waitsAt(there < 8 && asked < Math.log(least) ? below : null);
       // (No drift by itself down here, and a key on foot is a step, not a leap.)
       c.idle = Math.min(c.idle, 1);
       if (up < FOOT && c.held === null) { const d = [0, 1, 2].map((k) => c.gAim[k] - c.g[k]), far = Math.hypot(...d) * RADIUS, most = Math.max(1, up * 0.6); if (far > most) { for (let k = 0; k < 3; k += 1) c.gAim[k] = c.g[k] + (d[k] * most) / far; const l = Math.hypot(...c.gAim); for (let k = 0; k < 3; k += 1) c.gAim[k] /= l; } }
