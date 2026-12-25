@@ -10,6 +10,7 @@
  *   NECK: where a hole goes in the dark swells out round, with no ruled piece (no more than 30 rows one above the other at 49:36, resting);
  *   NO NAME: while the map is drawn out no name comes up by itself;
  *   AT REST: the tiny rings of the resting map, worked out every third picture, are never behind by more than what moves in two pictures, and on another view they are its own at once;
+ *   BY TURNS: at rest no picture works out more than a third of the tiny rings and one, from the start and after a roll in and out: the work never comes in one lump;
  *   BOXES: bending box by box gives the picture that bending all of it gives, cell for cell;
  *   BLOCK: with THE DRAWING OUT a place has the same date at every depth (x 0.5: 47:57).
  * Plants (each must fail its own claim). Run: node Temp/check-omega-one-hole-dark.cjs
@@ -30,10 +31,11 @@ const PLANTS = {
   'the neck cut off': ['mass-draw.ts', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1 + swells)', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1)', /NECK/],
   'a name by itself': ['light-way.ts', 'if (massAt(state.cycle.n, state.rails.f)) return;', '', /NO NAME/],
   'tiny rings that stand still': ['one-hole-map.ts', 'each: 3, within: 0.07', 'each: 40, within: 9', /AT REST/],
+  'all in one picture': ['one-hole-map.ts', '(tinies.picture + one.id) % TINY.each === 0', 'tinies.picture % TINY.each === 0', /BY TURNS/],
   'a box too small': ['one-hole.ts', 'SUMS.boxes.push(a0, a1, b0, b1);', 'SUMS.boxes.push(a0, a1 - 1, b0, b1);', /BOXES/],
   'no dark in the block': ['block-dark.ts', 'coast.side !== undefined ? edgeDateAt(coast, x, y) : ', '', /BLOCK/],
 };
-const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'AT REST', 'BOXES', 'BLOCK'];
+const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'AT REST', 'BY TURNS', 'BOXES', 'BLOCK'];
 const plant = PLANTS[process.env.DARK_PLANT ?? ''];
 if (process.env.DARK_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, DARK_CHILD: only, DARK_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -300,6 +302,29 @@ claim('AT REST: tiny rings keep up', () => {
   });
   assert.ok(most > 0 && most < 1300 && most < moves, `${most} cells of 129,600 are behind, where ${moves} change from one picture to the next`);
   return `at the most ${most} cells of 129,600 are another than without it; ${moves} change from one picture to the next in any case`;
+});
+
+claim('BY TURNS: never all tiny rings in one picture', () => {
+  D.MASS.on = false;
+  const it = picture(33, 0.36);
+  const { cycle } = it.state.cosmos;
+  let at = 33;
+  const worked = [];
+  const rest = (pictures) => { for (let k = 0; k < pictures; k += 1) { at += 1 / 600; it.go(at); worked.push(M.tiniesWorked(cycle)); } };
+  rest(30);
+  const { root } = it.state.cosmos;
+  const cam = { ...root.cam };
+  for (let k = 1; k <= 12; k += 1) { root.cam = { ...cam, z: cam.z * (1 + 0.1 * Math.min(k, 12 - k)) }; root.camTo = { ...root.cam }; at += 1 / 600; it.go(at); }
+  // (The first of a view works out all there are.)
+  rest(31);
+  const tiny = M.LAST.shown.filter((s) => s.rings.length === 1 && s.discs[0].r < M.TINY.under).length;
+  const later = worked.filter((_, k) => k !== 30);
+  D.MASS.on = true;
+  const most = Math.max(...later);
+  assert.ok(tiny >= 12, `${tiny} tiny rings`);
+  assert.ok(most <= Math.ceil(tiny / M.TINY.each) + 1, `${most} of ${tiny} in one picture`);
+  assert.ok(later.every((v, k) => k < 2 || k === 30 || k === 31 || v + later[k - 1] + later[k - 2] >= tiny * 0.9), 'every one in three pictures');
+  return `of ${tiny} at the most ${most} in one picture, over ${later.length}`;
 });
 
 claim('BOXES: the same picture', () => {

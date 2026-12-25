@@ -683,6 +683,9 @@ export const NEAR_BY = 1.5;
 export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: HolesAsk, shown: readonly Shown[], ready: ((id: number) => Later | null) | null = null): void {
   if (!ONE_HOLE.on) return;
   const { w, h } = ask;
+  const tinies = TINIES.get(cycle);
+  if (tinies === undefined) TINIES.set(cycle, { picture: 0, worked: 0, all: new Map() });
+  else Object.assign(tinies, { picture: tinies.picture + 1, worked: 0 });
   for (const one of [...shown].sort((a, b) => a.mass - b.mass)) {
     // Near by, where the map is far larger than the picture: each copy of it by itself, for next to nothing of it is on the picture. (A galaxy may come from half a map away: those falling are asked for as far.)
     if (ask.ws > w * NEAR_BY && ask.hs > h * NEAR_BY && one.rings.every(({ hole }) => hole.pull == null)) {
@@ -717,29 +720,33 @@ export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: 
  * was in between, a dot for each cell one sees of it: never for longer than `TINY.within` seconds, nor on another view.
  */
 export const TINY = { on: true, under: 3.2, each: 3, within: 0.07 };
-type Tiny = { f: number; view: string; left: number; n: number; x: Float64Array; y: Float64Array; z: Float32Array; light: Float32Array; ink: Uint32Array; who: Int32Array };
-const TINIES = new WeakMap<Cycle, Map<number, Tiny>>();
-const viewOf = (ask: HolesAsk): string => `${ask.w} ${ask.h} ${ask.s} ${ask.ws} ${ask.cell(0, 0).x} ${ask.cell(0, 0).y} ${ask.ground}`;
+type Tiny = { f: number; w: number; h: number; ground: number; s: number; ax: number; ay: number; n: number; x: Float64Array; y: Float64Array; z: Float32Array; light: Float32Array; ink: Uint32Array; who: Int32Array };
+/** `picture`: how many were drawn; `worked`: how many tiny rings were worked out in the last one (for the check). */
+const TINIES = new WeakMap<Cycle, { picture: number; worked: number; all: Map<number, Tiny> }>();
+export const tiniesWorked = (cycle: Cycle): number => TINIES.get(cycle)?.worked ?? 0;
+/** The same view still: the map as large but for the small steps it spreads by, and the hole within a cell of where it was. */
+const sameView = (kept: Tiny, ask: HolesAsk, { x, y }: Disc): boolean => kept.w === ask.w && kept.h === ask.h && kept.ground === ask.ground && Math.abs(kept.s - ask.s) < 0.01 * ask.s && Math.abs(kept.ax - x) < 1 && Math.abs(kept.ay - y) < 1;
 const isTiny = (ask: HolesAsk, one: Shown): boolean => TINY.on && ask.flat === null && ask.near !== true && one.rings.length === 1 && one.discs[0].r < TINY.under && one.rings[0].hole.pull == null;
 function laidAgain(cycle: Cycle, ask: HolesAsk, one: Shown): boolean {
   if (!isTiny(ask, one)) return false;
-  const kept = TINIES.get(cycle)?.get(one.id);
-  const since = kept === undefined ? -1 : (ask.f - kept.f) * ask.minutes * 60;
-  if (kept === undefined || kept.left <= 0 || !(since >= 0 && since < TINY.within) || kept.view !== viewOf(ask)) return false;
-  kept.left -= 1;
+  const tinies = TINIES.get(cycle);
+  const kept = tinies?.all.get(one.id);
+  if (tinies === undefined || kept === undefined) return false;
+  const since = (ask.f - kept.f) * ask.minutes * 60;
+  // (By the count of pictures and its own number, whatever else happened: so never all of them in one picture but the first of a view.)
+  if ((tinies.picture + one.id) % TINY.each === 0 || !(since >= 0 && since < TINY.within) || !sameView(kept, ask, one.discs[0])) return false;
   DOTS.n = kept.n;
   for (const list of ['x', 'y', 'z', 'light', 'ink', 'who'] as const) DOTS[list].set(kept[list]);
   return true;
 }
 function keepTiny(cycle: Cycle, ask: HolesAsk, one: Shown): void {
   if (!isTiny(ask, one)) return;
-  let all = TINIES.get(cycle);
-  if (all === undefined) TINIES.set(cycle, (all = new Map()));
+  const tinies = TINIES.get(cycle);
+  if (tinies === undefined) return;
+  tinies.worked += 1;
   onlySeen(ask.ground);
-  // (Not all of them at one picture: the first time each waits by its number.)
-  const left = all.has(one.id) ? TINY.each - 1 : one.id % TINY.each;
   const { n } = DOTS;
-  all.set(one.id, { f: ask.f, view: viewOf(ask), left, n, x: DOTS.x.slice(0, n), y: DOTS.y.slice(0, n), z: DOTS.z.slice(0, n), light: DOTS.light.slice(0, n), ink: DOTS.ink.slice(0, n), who: DOTS.who.slice(0, n) });
+  tinies.all.set(one.id, { f: ask.f, w: ask.w, h: ask.h, ground: ask.ground, s: ask.s, ax: one.discs[0].x, ay: one.discs[0].y, n, x: DOTS.x.slice(0, n), y: DOTS.y.slice(0, n), z: DOTS.z.slice(0, n), light: DOTS.light.slice(0, n), ink: DOTS.ink.slice(0, n), who: DOTS.who.slice(0, n) });
 }
 /** What is in `DOTS`, the hole's disc between: at every copy that shows. */
 function layAll(pixels: Uint32Array, ask: HolesAsk, one: Shown): void {
