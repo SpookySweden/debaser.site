@@ -4,7 +4,9 @@ const fs = require('node:fs'), path = require('node:path'), { drawStars, edgeOf,
 const PLANT = ['starfieldplus/hearth-live.ts', '      drawGrainsIn(pixels,', '      if (globalThis.__inside) globalThis.__inside(pixels, w, h, camera, unit, look, share * deep, ask.ground); else drawGrainsIn(pixels,'];
 /** The rags are the gas's own, seen from among it: from above, the disc's own clouds are what one sees. (`low`: how high over the disc they go, in radii.) */
 const smooth = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const settings = (age, set) => ({ many: age === 'old' ? 36 : 26, old: 1, blue: 1.3, heart: 7000, rags: 0.6, ragsBy: [0, 0.5, 1, 1], low: [0.03, 0.09], level: [2.6, 1.9, 1.1, 0.7, 0.5, 0.35], bright: 1, least: 0.2, few: 3, edge: [1.1, 2.4], glow: [1.6, 3.4], most: 0.8, look: { cold: [0.3, 0.1], blue: [1, 0.8], dust: [0.7, 1.9], old: [0.27, 0.16], heart: age === 'old' ? 0.4 : 0.7 }, ...set });
+const settings = (age, set) => ({ many: age === 'old' ? 36 : 26, old: 1, blue: 1.3, heart: 7000, rags: 0.6, ragsBy: [0, 0.5, 1, 1], low: [0.03, 0.09], level: [2.6, 1.9, 1.1, 0.7, 0.5, 0.35], bright: 1, least: 0.2, few: 3, edge: [1.1, 2.4], glow: [1.6, 3.4], most: age === 'old' ? 0.8 : 0.6, look: age === 'old' ? { cold: [0.3, 0.1], blue: [1, 0.8], dust: [0.7, 1.9], old: [0.27, 0.16], heart: 0.4 } : { cold: [0.55, 0.18], blue: [1.3, 1.05], dust: [0.5, 1.3], old: [0.27, 0.16], heart: 0.6 }, ...set });
+/** Held on to until one is some hundred light-years from a sun; and down into the disc over more rolls. */
+const CURES = [['starfieldplus/posts.ts', 'leaves: [0.075, 0.15]', 'leaves: [0.004, 0.012]'], ['starfieldplus/posts.ts', 'from: [1.5, 1.08]', 'from: [1.5, 0.8]']];
 function putOn(me, g, age, O) {
   const Z = me.L('starfieldplus/posts-haze.ts'), CSS = fs.readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8'), D = (n) => { const x = new RegExp('--dye-' + n + ':\\s*#([0-9a-fA-F]{6})').exec(CSS)[1]; return [0, 2, 4].map((k) => parseInt(x.slice(k, k + 2), 16)); };
   const INKS = age === 'old' ? { old: ['butter', 'butter', 'amber', 'apricot', 'apricot', 'tangerine', 'tangerine', 'light-red', 'vellum', 'butter', 'apricot'].map(D), young: ['vellum', 'light-blue'].map(D) } : { old: ['vellum', 'butter', 'butter', 'apricot', 'tangerine', 'cream', 'white'].map(D), young: ['light-blue', 'lilac-white', 'white', 'light-blue'].map(D) };
@@ -28,4 +30,4 @@ function seen(px, was, W, H, ground) {
   const whole = hues.reduce((a, b) => a + b, 0);
   return `black ${((100 * black) / n).toFixed(0)} area ${area.toFixed(1)} rows ${(near / Math.max(1, second)).toFixed(2)} hues ${[...hues].filter((v) => v > whole * 0.05).length} change ${was ? (change / n).toFixed(1) : '-'}`;
 }
-module.exports = { PLANT, settings, putOn, seen, stat };
+module.exports = { CURES, PLANT, settings, putOn, seen, stat };
