@@ -263,6 +263,7 @@ function wayOut(stills, rolls = 200) {
         D.omegaEngine.render(state, values, pixels, K.palette, env);
         took.push(Number(process.hrtime.bigint() - t1) / 1e6);
         pump();
+        if (process.env.NEAR && k / 60 > 6.2 && k / 60 < 7.6) { const d = K.at('starfieldplus/near-ways').DUST_TOLD, v = g.visit; let m = 0; for (let i = 0; i < pixels.length; i += 7) m += pixels[i] & 255; console.log(`DUST ${(k / 60).toFixed(2)}s asked ${d.asked} away/far ${(d.away / d.far).toFixed(3)} high/away ${(d.high / d.away).toFixed(3)} gear ${d.gear.toFixed(2)} much ${d.much.toFixed(4)} sum ${d.sum.toFixed(0)} ${d.fine ? 'fine' : 'coarse'} on ${v.planet} zoom ${v.zoom.toFixed(2)} shown ${v.shown.toFixed(2)} ruler ${g.ruler.of} along ${K.at('starfieldplus/faraway').farNow.along.toFixed(3)} red ${(m / (pixels.length / 7)).toFixed(1)}`); }
         const buf = Buffer.alloc(W * H * 3);
         for (let i = 0; i < pixels.length; i += 1) { const q = pixels[i] || ground; buf[i * 3] = q & 255; buf[i * 3 + 1] = (q >>> 8) & 255; buf[i * 3 + 2] = (q >>> 16) & 255; }
         if (!ff.stdin.write(buf)) await new Promise((q) => ff.stdin.once('drain', q));

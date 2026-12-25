@@ -374,10 +374,13 @@ const ROUND = 9;
 const DEEP = 2.6;
 /** From so far out (in its own reach) its lanes are read at every fourth cell; nearer, and inside it, all is smooth: every eighth. */
 export const FINE = 1.1;
+/** For a check: what the last picture's dust was worked from. */
+export const DUST_TOLD = { asked: 0, away: 0, far: 0, first: 0, high: 0, gear: 0, much: 0, sum: 0, fine: false };
 /**
  * The dust added to the sheet. (sx, sy, sz): its sun from the camera, in the camera's own numbers. `much`: how much there is (a young system's, 1; an old one's, a third). `ink`: its sun's.
  */
 export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSystem, gear: number, camera: Camera, w: number, h: number, sx: number, sy: number, sz: number, much: number, ink: number): void {
+  DUST_TOLD.asked += 1;
   if (much <= 0 || system.planets.length === 0) return;
   dustOf(dust, system, gear);
   const { far, thin, nx, ny, nz } = dust;
@@ -425,6 +428,7 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
     }
     return sum * step * b;
   };
+  let told = 0;
   for (let ty = 0, n = 0; ty < down; ty += 1) {
     const upward = (h / 2 - ty * tile) / camera.focal;
     for (let tx = 0; tx < across; tx += 1, n += 1) {
@@ -456,11 +460,13 @@ export function dustInto(fine: Faint, coarse: Faint, dust: Dust, system: StarSys
       if (light <= 0) continue;
       // (An eye tells shares of light, not amounts: ten times as much is a step more.)
       const lit = Math.log(1 + light * eye);
+      told += lit;
       red[n] += lit * ir;
       green[n] += lit * ig;
       blue[n] += lit * ib;
     }
   }
+  Object.assign(DUST_TOLD, { away, far, first, high, gear, much, sum: told, fine: sheet === fine });
 }
 
 /* ------------------------------------------------------------------ 4. suns that pass */
