@@ -4,7 +4,11 @@ const fs = require('node:fs'), path = require('node:path'), hold = process.env.S
 if (!hold) { console.error('SWIFT_HOLD is not set: say which file means "not now".'); process.exit(3); }
 if (held()) { console.error('NOT NOW: the machine is wanted for something else.'); process.exit(4); }
 const pw = require('playwright-core'), exe = process.env.SWIFT_EXE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', page0 = path.join(__dirname, 'out', `${process.argv[2]}.html`), limit = Number(process.argv[3] || 70) * 1000;
+// One page at a time: a second one waits for the first (out/chip.lock holds its number).
+const lock = path.join(__dirname, 'out', 'chip.lock'), mine = () => { try { fs.writeFileSync(lock, String(process.pid), { flag: 'wx' }); return true; } catch { let p = 0; try { p = Number(fs.readFileSync(lock, 'utf8')); process.kill(p, 0); return false; } catch { try { if (Number(fs.readFileSync(lock, 'utf8')) === p) fs.unlinkSync(lock); } catch { /* gone already */ } return false; } } };
+process.on('exit', () => { try { if (Number(fs.readFileSync(lock, 'utf8')) === process.pid) fs.unlinkSync(lock); } catch { /* not mine */ } });
 (async () => {
+  while (!mine()) await new Promise((r) => setTimeout(r, 2000)); if (held()) { console.error('NOT NOW: the machine is wanted for something else.'); process.exit(4); }
   const b = await pw.chromium.launch({ executablePath: exe, headless: false, args: process.env.SWIFT_EXE ? ['--headless=new', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--headless=new', '--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-background-timer-throttling'] }), t0 = Date.now(); let stopped = false, text = '', state = '';
   try {
     const p = await b.newPage(); p.on('pageerror', (e) => console.log('ERR', String(e).slice(0, 300))); const cdp = process.env.SWIFT_PROFILE ? await p.context().newCDPSession(p) : null; await p.goto(`file:///${page0.replace(/\\/g, '/')}#${process.env.SWIFT_HASH || ''}`); if (cdp) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 500 }); await cdp.send('Profiler.start'); }
