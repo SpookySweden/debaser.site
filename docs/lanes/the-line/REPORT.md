@@ -25,7 +25,7 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 - **To `claude/country`:** which part of 15 km and of 160 m got worse, with both pictures: `docs/lanes/country/FROM-THE-LINE.md`.
 - **P1 is cut and pushed:** `claude/the-line-p1`, `main` with c2fcecb64 and the calm told off. Ten views: 0 cells against what `main` draws. Its section stands in that branch's REPORT.md.
 
-**Checks:** CHECKS8
+**Checks:** types, lint, build, tokens, `npm run verify` green. `check-record-alive`: LOST, PAGE (0.025 ms a picture in the middle, 0.4 one in a thousand), OFF, FILE hold; SAME, ORDER, DIES, DEAD, NEW, WASTE run as this is pushed. `check-record-above` holds.
 
 ### What the checks of 7 and 6 said since
 - `check-choose-land`: fifteen of sixteen hold. **TURNING is red by a hair:** one picture in twenty has 82 of its 193,800 cells late, where none is asked for. It comes with `STRETCH` 10, which FEEDBACK 14:24Z chose because helpers five times slower then still keep up; with 8 it is 0. I left it as ordered and the claim as strict as it was. (Its stand-in card had to learn to say that a program is done.)

@@ -14,7 +14,7 @@
  */
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
-const { mkdirSync } = require('node:fs');
+const { mkdirSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const { findChrome } = require('./browser.cjs');
 
@@ -59,6 +59,73 @@ say('hello');
 addEventListener('message', () => say('state'));
 </script></body></html>`;
 
+/*
+ * LUKE'S SERVER with the new bridge: its films, as its player lists their subtitles. Each page is a stand-in for Jellyfin's:
+ * the room's remote (as far as these need it), a `<video>`, its bottom bar, a stand-in for its webpack bundle holding the
+ * playback manager, and the real `scripts/host/jellyfin-subs.js` as the bridge serves it.
+ */
+const stream = (Index, Language, more = {}) => ({ Type: 'Subtitle', Index, Language, IsTextSubtitleStream: true, ...more });
+const FILMS = {
+  // Two episodes of one show, spoken in Japanese.
+  21: { series: 'aa11', audio: 'jpn', on: -1, subs: [stream(5, 'jpn', { IsTextSubtitleStream: false }), stream(4, 'eng', { IsForced: true }), stream(3, 'eng', { IsHearingImpaired: true }), stream(2, 'eng'), stream(6, 'fre')] },
+  22: { series: 'aa11', audio: 'jpn', on: -1, subs: [stream(11, 'fre'), stream(12, 'eng')] },
+  // No subtitles at all.
+  23: { series: null, audio: 'jpn', on: -1, subs: [] },
+  // Spoken in English, the server has the forced lines on.
+  25: { series: null, audio: 'eng', on: 2, subs: [stream(2, 'eng', { IsForced: true }), stream(3, 'eng')] },
+  // Foreign, with English only as pictures of words.
+  26: { series: null, audio: 'kor', on: -1, subs: [stream(2, 'eng', { IsTextSubtitleStream: false })] },
+  // The server does not know the audio's language, and has subtitles on.
+  27: { series: null, audio: 'und', on: 2, subs: [stream(2, 'eng'), stream(3, 'fre')] },
+};
+/** 24 is the old bridge's page for the same film: no subtitles script. */
+const filmPage = (number) => {
+  const film = FILMS[number] ?? FILMS[21];
+  return `<!doctype html><html><head></head><body style="margin:0;background:#101820;color:#ddd;font:16px sans-serif">
+<p style="padding:8px">STAND-IN SERVER FILM ${number}</p>
+<video src="/debaser/tone.wav" muted preload="auto"></video>
+<div class="videoOsdBottom" style="position:fixed;left:0;right:0;bottom:0;background:#333;padding:12px">THE SERVER'S OWN BAR</div>
+<script>
+  var playing = false;
+  function post(event) { parent.postMessage({ debaser: 'debaser-jellyfin', event: event, ready: true, time: 1, duration: 60, paused: !playing, ended: false }, '*'); }
+  addEventListener('message', function (e) {
+    var m = e.data;
+    if (!m || m.debaser !== 'debaser-jellyfin') return;
+    if (m.cmd === 'play' && !playing) { playing = true; post('playing'); }
+    else if (m.cmd === 'pause' && playing) { playing = false; post('pause'); }
+    else post('state');
+  });
+  window.__start = function () { playing = true; post('playing'); };
+  setInterval(function () { if (playing) post('timeupdate'); }, 250);
+  post('hello');
+
+  window.__picks = [];
+  window.__on = ${film.on};
+  var source = { MediaStreams: ${JSON.stringify([{ Type: 'Audio', Index: 1, Language: film.audio }, ...film.subs])} };
+  var modules = {
+    7: function (module, exports) {
+      var o = {};
+      o.setSubtitleStreamIndex=function (index) { window.__picks.push(index); window.__on = index; };
+      o.getSubtitleStreamIndex = function () { return window.__on; };
+      o.getAudioStreamIndex = function () { return 1; };
+      o.getCurrentPlayer = function () { return { isLocalPlayer: true }; };
+      o.currentMediaSource = function () { return source; };
+      o.subtitleTracks = function () { return source.MediaStreams.filter(function (s) { return s.Type === 'Subtitle'; }); };
+      o.currentItem = function () { return { SeriesId: ${JSON.stringify(film.series)} }; };
+      exports.f = o;
+    },
+  };
+  var loaded = {};
+  function load(id) { if (!loaded[id]) { loaded[id] = { exports: {} }; modules[id](loaded[id], loaded[id].exports, load); } return loaded[id].exports; }
+  load.m = modules;
+  window.webpackChunk = [];
+  window.webpackChunk.push = function (chunk) { chunk[2](load); };
+</script>
+${number === 24 ? '' : '<script src="/debaser/subs.js"></script>'}
+</body></html>`;
+};
+const server = (number) => ({ url: `https://media.debaser.site/debaser/play/movie/${number}`, kind: 'embed', title: `DRIVE EPISODE ${number}` });
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 let passed = 0;
 const pass = (what) => {
@@ -68,6 +135,8 @@ const pass = (what) => {
 
 const SEED = `(() => {
   try {
+    // [ KEYS IN THE PICTURE ] on, so the drive sees which players get our strip along the picture's foot.
+    localStorage.setItem('debaser.room.keys-in-picture.v1', '1');
     const kept = JSON.parse(localStorage.getItem('debaser.auth.mock.v1') ?? '{"users":[],"bannedIds":[]}');
     if (!kept.sessionUserId) {
       const user = { id: 'drive-user', email: 'test-drive@debaser.site', displayName: 'TEST DRIVE', createdAt: new Date().toISOString(), salt: '', secretHash: '', hidden: true };
@@ -168,6 +237,7 @@ async function shapes(page, name) {
 const CASES = [
   ['VidSrc', 'vidsrc', { url: 'https://vidsrc.sh/embed/movie/550', kind: 'embed', title: 'DRIVE VIDSRC FILM' }, 'in-player'],
   ['VidSrc, subtitles burned into the picture', 'vidsrc-burned', { url: 'https://vidsrc.sh/embed/movie/551', kind: 'embed', title: 'DRIVE FILM ENG SUB' }, 'in-picture'],
+  ['embed.su, one of the fallback sources', 'embedsu', { url: 'https://embed.su/embed/movie/550', kind: 'embed', title: 'DRIVE EMBEDSU FILM' }, 'in-player'],
   ['PeerTube', 'peertube', { url: 'https://framatube.org/videos/embed/9c9de5e8-0a1e-484a-b099-e80766180a6d', kind: 'embed', title: 'DRIVE PEERTUBE FILM' }, 'in-player'],
   ["the Archive's own player (no file ours can play)", 'archive-only', { url: 'https://archive.org/embed/drive-no-file', kind: 'embed', title: 'DRIVE ARCHIVE ONLY' }, 'in-player'],
   ["LUKE'S SERVER, not driven", 'server', { url: 'https://media.debaser.site/debaser/play/movie/10378', kind: 'embed', title: 'DRIVE SERVER FILM' }, 'in-player'],
@@ -179,6 +249,51 @@ const CASES = [
   ['Vimeo', 'vimeo', { url: 'https://vimeo.com/76979871', kind: 'vimeo', title: 'DRIVE VIMEO' }, null],
   ['Twitch', 'twitch', { url: 'https://www.twitch.tv/drivechannel', kind: 'twitch', title: 'DRIVE TWITCH' }, null],
 ];
+
+/** The script as the bridge serves it: the sites allowed to frame the server made the drive's own. */
+const SUBS_SCRIPT = readFileSync(join(__dirname, 'host', 'jellyfin-subs.js'), 'utf8').replace('__ALLOWED__', JSON.stringify([BASE]));
+const serverAsked = [];
+
+const frameOf = (page, number) => page.frames().find((frame) => frame.url().endsWith(`/movie/${number}`));
+/** What the stand-in film's player has: the orders it got, the track on, and whether its own bar shows. */
+const filmSays = (page, number) => frameOf(page, number).evaluate(() => ({ picks: window.__picks, on: window.__on, bar: getComputedStyle(document.querySelector('.videoOsdBottom')).display !== 'none' }));
+/** Waits for the film's player to satisfy `want`, then says what it has. */
+async function filmUntil(page, number, what, want) {
+  const until = Date.now() + 20000;
+  let said = null;
+  while (Date.now() < until) {
+    said = frameOf(page, number) === undefined ? null : await filmSays(page, number).catch(() => null);
+    if (said !== null && want(said)) return said;
+    await sleep(250);
+  }
+  assert.fail(`${what}: ${JSON.stringify(said)}`);
+}
+const BAR = '[data-stream-bar] [data-watch-bar="music"]';
+const subsKey = (page) => page.locator(`${BAR} [data-watch-subs]`).first();
+/** Opens the SUBS list and says its rows. */
+async function subsList(page) {
+  await subsKey(page).click();
+  await page.waitForSelector('[data-watch-subs-menu]', { timeout: 10000 });
+  return page.evaluate(() => [...document.querySelectorAll('[data-watch-subs-menu] [data-subs-choice]')].map((row) => `${row.getAttribute('data-subs-choice')} ${[...row.querySelectorAll(':scope > span:not(.align-middle)')].map((span) => span.textContent.trim()).filter(Boolean).join(' ') || row.textContent.trim()}`));
+}
+async function pick(page, choice) {
+  if ((await page.locator('[data-watch-subs-menu]').count()) === 0) await subsList(page);
+  await page.locator(`[data-watch-subs-menu] [data-subs-choice="${choice}"]`).click();
+  await sleep(600);
+}
+/** Puts `first` on and `second` waiting behind it. */
+async function putBoth(page, first, second) {
+  await putOn(page, first);
+  await page.evaluate((wanted) => {
+    const tables = JSON.parse(localStorage.getItem('debaser.watch.v1'));
+    const room = tables.rooms.find((held) => held.origin === 'music' && held.endedAt === null);
+    tables.queue.push({ id: crypto.randomUUID(), roomId: room.id, position: 100, inQueue: true, mediaItemId: null, link: wanted, series: null, addedBy: room.hostId, addedAt: new Date().toISOString(), playedAt: null, playIndex: null });
+    localStorage.setItem('debaser.watch.v1', JSON.stringify(tables));
+  }, second);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.waitForSelector(BAR, { timeout: 60000 });
+  await sleep(2000);
+}
 
 /** Every outside address answered (or left waiting) by the drive; only the dev server itself is really asked. */
 async function standIns(context) {
@@ -198,9 +313,19 @@ async function standIns(context) {
   await context.route(/drive-media\.example\.org\/room-subs\//, media);
   await context.route(/archive\.org\/download\//, media);
   await context.route(/^https:\/\/vidsrc\.sh\//, (route) => html(route, plainPage('STAND-IN VIDSRC PLAYER')));
+  await context.route(/^https:\/\/embed\.su\//, (route) => html(route, plainPage('STAND-IN EMBED.SU PLAYER')));
   await context.route(/^https:\/\/framatube\.org\//, (route) => html(route, plainPage('STAND-IN PEERTUBE PLAYER')));
   await context.route(/^https:\/\/archive\.org\/embed\//, (route) => html(route, plainPage('STAND-IN ARCHIVE PLAYER')));
-  await context.route(/^https:\/\/media\.debaser\.site\//, (route) => html(route, route.request().url().includes('/movie/2') ? oldRemotePage : plainPage('STAND-IN SERVER PAGE (NO REMOTE)')));
+  await context.route(/^https:\/\/media\.debaser\.site\//, (route) => {
+    const url = route.request().url();
+    const film = /\/movie\/(2[1-7])$/.exec(url);
+    if (film !== null) return html(route, filmPage(Number(film[1])));
+    if (url.endsWith('/debaser/subs.js')) return route.fulfill({ status: 200, contentType: 'text/javascript', body: SUBS_SCRIPT });
+    if (url.endsWith('/debaser/tone.wav')) return media(route);
+    // Anything else asked of the server is noted: a pick must never go to it.
+    if (!/\/movie\/(2|10378)$/.test(url)) serverAsked.push(url);
+    return html(route, url.endsWith('/movie/2') ? oldRemotePage : plainPage('STAND-IN SERVER PAGE (NO REMOTE)'));
+  });
   await context.route(/\/api\/web\/series\?/, (route) => {
     const id = new URL(route.request().url()).searchParams.get('ia');
     if (id !== 'drive-has-file') return route.fulfill({ status: 404, contentType: 'application/json', body: '{}' });
@@ -223,7 +348,7 @@ async function standIns(context) {
       await run();
     } catch (error) {
       failed += 1;
-      console.log(`  FAIL ${what}: ${error.message.split('\n')[0]}`);
+      console.log(`  FAIL ${what}: ${error.message.split('\n').slice(0, 14).join(' | ')}`);
       await page.screenshot({ path: join(SHOTS, `fail-${failed}.png`) }).catch(() => undefined);
       await page.evaluate(() => document.fullscreenElement && document.exitFullscreen()).catch(() => undefined);
     }
@@ -253,6 +378,173 @@ async function standIns(context) {
         pass(`${what}: ${expected === null ? 'no pointer' : expected === 'in-player' ? 'SUBS: IN THE PLAYER' : 'SUBS: IN PICTURE'} on all three shapes of the bar`);
       });
     }
+
+    console.log('KEYS IN THE PICTURE');
+    const strip = () => page.locator('[data-room-picture-keys]').count();
+    await step("no strip of ours over a player that keeps its own bar", async () => {
+      for (const [what, , link, expected] of CASES) {
+        await putOn(page, link);
+        const want = expected === null ? 1 : 0;
+        assert.equal(await strip(), want, `${what}: ${want === 1 ? 'our strip is on the picture' : 'no strip over its own bar'}`);
+      }
+      pass('the strip is on our players and the driven sites, and on no player that keeps its own bar');
+    });
+    await step("LUKE'S SERVER: the strip once its bar is away, none while it shows", async () => {
+      await alone(page);
+      await putOn(page, server(21));
+      await filmUntil(page, 21, 'the rule', (now) => now.on === 2);
+      assert.equal(await strip(), 0, 'its bar still there: no strip');
+      await frameOf(page, 21).evaluate(() => window.__start());
+      await filmUntil(page, 21, 'its bar hidden', (now) => now.bar === false);
+      await page.waitForSelector('[data-room-picture-keys]', { state: 'attached', timeout: 10000 });
+      const barKey = page.locator(`${BAR} [data-room-server-bar]`);
+      await barKey.click();
+      await filmUntil(page, 21, 'its bar back', (now) => now.bar);
+      await page.waitForSelector('[data-room-picture-keys]', { state: 'detached', timeout: 10000 });
+      await barKey.click();
+      await filmUntil(page, 21, 'its bar hidden again', (now) => now.bar === false);
+      await page.waitForSelector('[data-room-picture-keys]', { state: 'attached', timeout: 10000 });
+      pass("LUKE'S SERVER: our strip while its bar is away, none while its bar shows");
+    });
+
+    console.log("LUKE'S SERVER'S SUBTITLES ON OUR KEY");
+    // The two-bar foot with its "..." list shut: the key is not drawn, and the video still starts on English.
+    await step('the English rule, the list shut', async () => {
+      await halves(page);
+      await page.keyboard.press('Escape');
+      await putOn(page, server(21));
+      assert.equal(await page.locator('[data-bar-more-panel]').count(), 0, 'the list is shut');
+      const said = await filmUntil(page, 21, 'foreign audio starts on the full English text track', (now) => now.on === 2);
+      assert.deepEqual(said.picks, [2], 'one order, not the SDH, forced or picture one');
+      pass('foreign audio, the "..." list shut: the full English track comes on');
+    });
+
+    await step("its own bar goes once the film plays, and our key lists the tracks", async () => {
+      await alone(page);
+      await putOn(page, server(21));
+      await filmUntil(page, 21, 'the rule', (now) => now.on === 2);
+      assert.ok((await filmSays(page, 21)).bar, "before the film plays, the server's own bar is there");
+      await frameOf(page, 21).evaluate(() => window.__start());
+      await filmUntil(page, 21, "the server's bar hidden", (now) => now.bar === false);
+      pass("the film plays: the server's own bar is hidden");
+      const rows = await subsList(page);
+      // Every row can really be pressed: nothing (the dock) lies over the list.
+      const covered = await page.evaluate(() => [...document.querySelectorAll('[data-watch-subs-menu] [data-subs-choice]')].filter((row) => {
+        const box = row.getBoundingClientRect();
+        return !row.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+      }).map((row) => row.getAttribute('data-subs-choice')));
+      assert.deepEqual(covered, [], 'no row of the list is under anything');
+      assert.deepEqual(rows.map((row) => row.replace(/\s+/g, ' ')), ['off OFF', '2 ENGLISH', '3 ENGLISH SDH', '4 ENGLISH FORCED', '6 FRENCH', '5 JAPANESE PICTURE']);
+      await page.screenshot({ path: join(SHOTS, 'server-list.png') });
+      await page.keyboard.press('Escape');
+      pass('the SUBS key lists OFF and every track, the same-language ones told apart');
+      await pick(page, 'off');
+      await filmUntil(page, 21, 'OFF', (now) => now.on === -1);
+      assert.equal(await subsKey(page).getAttribute('data-watch-subs'), 'off');
+      await pick(page, '6');
+      await filmUntil(page, 21, 'French', (now) => now.on === 6);
+      assert.equal(await subsKey(page).getAttribute('data-watch-subs'), '6');
+      pass('OFF and a language picked on our key switch the film');
+
+      const barKey = page.locator(`${BAR} [data-room-server-bar]`);
+      await barKey.click();
+      await filmUntil(page, 21, "the server's bar back", (now) => now.bar);
+      await sleep(1500);
+      assert.ok((await filmSays(page, 21)).bar, 'and it stays while asked for');
+      await barKey.click();
+      await filmUntil(page, 21, "the server's bar hidden again", (now) => now.bar === false);
+      pass("[ SERVER BAR ] brings the server's own bar back and hides it again");
+      await page.screenshot({ path: join(SHOTS, 'server-driven.png') });
+    });
+
+    await step('two viewers', async () => {
+      await alone(page);
+      await putOn(page, server(21));
+      await filmUntil(page, 21, 'the first viewer', (now) => now.on === 2);
+      const other = await context.newPage();
+      other.on('pageerror', (error) => errors.push(error.message));
+      await other.goto(page.url(), { waitUntil: 'domcontentloaded' });
+      await other.waitForSelector('[data-dock-window="stream"] iframe[data-watch-embed="server"]', { timeout: 60000 });
+      await filmUntil(other, 21, 'the second viewer', (now) => now.on === 2);
+      await page.bringToFront();
+      const before = serverAsked.length;
+      await pick(page, '6');
+      await filmUntil(page, 21, 'the first viewer picks French', (now) => now.on === 6);
+      await sleep(2500);
+      const theirs = await filmSays(other, 21);
+      assert.deepEqual([theirs.on, theirs.picks], [2, [2]], "the second viewer's player never heard of it");
+      assert.equal(serverAsked.length, before, `nothing was asked of the server (${serverAsked.slice(before).join(' ')})`);
+      await other.close();
+      pass("one viewer's pick changes their own player only, and nothing goes to the server");
+    });
+
+    await step('the next episode carries the pick', async () => {
+      await alone(page);
+      await putBoth(page, server(21), server(22));
+      await filmUntil(page, 21, 'episode one', (now) => now.on === 2);
+      await pick(page, '6');
+      await filmUntil(page, 21, 'French', (now) => now.on === 6);
+      await page.locator(`${BAR} button[aria-label="Skip to the next video"]`).click();
+      const said = await filmUntil(page, 22, 'episode two starts on French, not on the rule', (now) => now.on === 11);
+      assert.deepEqual(said.picks, [11]);
+      pass('French picked on one episode comes on in the next');
+    });
+
+    await step('no subtitles; forced lines; pictures of words', async () => {
+      await alone(page);
+      await putOn(page, server(23));
+      await page.waitForSelector(`${BAR} [data-room-server-bar]`, { timeout: 20000 });
+      await frameOf(page, 23).evaluate(() => window.__start());
+      await filmUntil(page, 23, 'no subtitles: the bar still goes', (now) => now.bar === false);
+      assert.equal(await page.locator(`${BAR} [data-watch-subs]`).count(), 0, 'no key and no pointer');
+      pass('a film with no subtitles: no key, no pointer, the server bar hidden');
+
+      await putOn(page, server(25));
+      await page.waitForSelector(`${BAR} [data-watch-subs]`, { timeout: 20000 });
+      await sleep(1500);
+      assert.deepEqual([(await filmSays(page, 25)).on, (await filmSays(page, 25)).picks], [2, []]);
+      pass("English audio: the forced lines the server put on stay");
+
+      await putOn(page, server(27));
+      await page.waitForSelector(`${BAR} [data-watch-subs]`, { timeout: 20000 });
+      await sleep(1500);
+      assert.deepEqual([(await filmSays(page, 27)).on, (await filmSays(page, 27)).picks], [2, []]);
+      pass("audio nobody can name: what the server put on stays");
+
+      await putOn(page, server(26));
+      await page.waitForSelector(`${BAR} [data-watch-subs]`, { timeout: 20000 });
+      await sleep(1500);
+      assert.deepEqual([(await filmSays(page, 26)).on, (await filmSays(page, 26)).picks], [-1, []]);
+      await pick(page, '2');
+      await filmUntil(page, 26, 'picked by hand', (now) => now.on === 2);
+      pass('English only as pictures: never started by itself, picked by hand');
+    });
+
+    await step('the old bridge changes nothing', async () => {
+      await alone(page);
+      await putOn(page, server(24));
+      await page.waitForSelector('[data-server-remote="on"]', { timeout: 20000 });
+      await frameOf(page, 24).evaluate(() => window.__start());
+      await sleep(2500);
+      assert.ok((await filmSays(page, 24)).bar, "the server's bar stays");
+      assert.deepEqual((await filmSays(page, 24)).picks, []);
+      assert.equal(await page.locator(`${BAR} [data-room-server-bar]`).count(), 0, 'no SERVER BAR key');
+      assert.equal(await subsKey(page).getAttribute('data-watch-subs'), 'in-player');
+      pass('the old bridge: the bar stays, ours says SUBS: IN THE PLAYER');
+    });
+
+    await step('phone width', async () => {
+      await alone(page);
+      await putOn(page, server(21));
+      await filmUntil(page, 21, 'the rule', (now) => now.on === 2);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await sleep(1500);
+      const wide = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+      assert.ok(wide[0] <= wide[1], `no sideways scroll at 390 wide (${wide.join(' of ')})`);
+      await page.screenshot({ path: join(SHOTS, 'phone.png') });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      pass('390 wide: no sideways scroll');
+    });
 
     assert.deepEqual(errors, [], `no errors on the page (${errors.join(' | ')})`);
   } finally {

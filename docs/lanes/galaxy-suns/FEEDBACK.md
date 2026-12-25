@@ -26,3 +26,8 @@ Ridden with everything on, six galaxies, in and out, slow and fast; how: see the
 - **Against the dear truth, your check run again here:** six galaxies, flashes and leaps within 1 to 8 in 100 of it. Green on 1 to 5; the times weren't run (no browser in that job). **Flicker is no longer a task.**
 - **The old one, down to the sun** (old 0, sun 86, rolls 28 to 34): some hundred white dots on black, fewer with every roll. There should be more to see the nearer one comes, not less: the goal's fifth place has walls of suns beside black gaps. One of its causes is the road: that sun stands high over the disc.
 - **The order I would take:** gold (2 above), clouds and gaps (3), the great ones to choose from (5), the heart (4).
+
+## 25 December, 15:54Z: third part, on 08cce3c2e with the arms' b2d087ae0
+- **My guess about the gold was wrong:** an old galaxy's `young` is 0 at that hour, not enough to count as young. Never mind why: **the gold is back,** and the old one now has red and gold suns in clouds before black (old 0, sun by `--which 1`, rolls 18 to 32). Good.
+- **Left:** its heart from roll 21 on is hardly there, a thin glow with the jet; let the crowd in it be seen, small and gold. And of ten great suns to choose from in the fourth place one sees three or four.
+- Your finding that the flashes were true motion, and the great ones farther off as its cure: understood, and right.

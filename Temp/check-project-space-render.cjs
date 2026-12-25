@@ -44,6 +44,7 @@ const PictureForm = require('./project-space-render/components/project-space/Pic
 const PictureKeys = require('./project-space-render/components/project-space/PictureKeys.js').default;
 const PeopleShelf = require('./project-space-render/components/project-space/PeopleShelf.js').default;
 const { shelfWords } = require('./project-space-render/components/project-space/PeopleShelf.js');
+const ChatShelf = require('./project-space-render/components/project-space/chat/ChatShelf.js').default;
 const { NAME_COLOURS } = require('./project-space-render/lib/profile/name-colours.js');
 
 const draw = (type, props) => renderToStaticMarkup(React.createElement(type, props));
@@ -78,6 +79,8 @@ for (const [shelf, key] of [[NotesShelf, 'ADD A NOTE'], [LinksShelf, 'ADD A LINK
 const columns = draw(BoardShelf, { repository, projectId: 'p', canEdit: false, onChanged: none });
 for (const column of ['TO DO', 'DOING', 'DONE']) assert.match(columns, new RegExp(column), `the board has a ${column} column`);
 
+assert.match(draw(ChatShelf, { project: { id: 'p', shelves: ['chat'] }, role: null, viewer: null, repository }), /SIGN IN TO SEE THE CHAT\./, 'a visitor sees no chat');
+
 const project = { slug: 'glass-comic', name: 'Glass Comic', shelves: ['notes', 'links'] };
 const nav = draw(ProjectShelfNav, { project, current: 'notes' });
 assert.match(nav, /href="\/projects\/glass-comic"/);
@@ -101,4 +104,4 @@ assert.equal(shelfWords(null), 'ALL SHELVES');
 assert.equal(shelfWords([]), 'NO SHELF YET');
 assert.equal(shelfWords(['notes', 'links']), 'NOTES, LINKS');
 
-console.log('ok check-project-space-render: the key, the form, the shelves, the pictures, the people, the board, the timeline, music, the strip and the ink');
+console.log('ok check-project-space-render: the key, the form, the shelves, the pictures, the people, the board, the timeline, music, the chat closed to visitors, the strip and the ink');

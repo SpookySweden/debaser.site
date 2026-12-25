@@ -1,4 +1,5 @@
 import { createWindowSlot } from '../ui/window-slot';
+import { unfoldWindow } from '../ui/folded-windows';
 
 /**
  * The queue window: the things you can listen *along to*, in three tabs.
@@ -71,6 +72,7 @@ export const QUEUES_LIST_HREF = '/forum?queues=queues';
  * would give them.
  */
 export function openQueues(tab: QueueTab = 'queues'): void {
+  unfoldWindow('queue');
   slot.set({ open: true, tab });
 }
 
@@ -93,6 +95,8 @@ export function showQueueTab(tab: QueueTab): void {
  * that sometimes does nothing.
  */
 export function toggleQueues(): void {
+  // Folded away, a press brings it back on the tab it had.
+  if (slot.state().open && unfoldWindow('queue')) return;
   if (slot.state().open) closeQueues();
   else openQueues();
 }
