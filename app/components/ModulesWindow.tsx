@@ -170,6 +170,7 @@ export default function ModulesWindow() {
     // 640px height doesn't keep it short.
     <DockWindow
       title="MODULOS"
+      foldKey="modules"
       onClose={closeModulesWindow}
       status=""
       dock="bottom"

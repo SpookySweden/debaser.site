@@ -613,10 +613,10 @@ export function turnInto(a: Tile, b: Tile, from: number, to: number): void {
 }
 
 /** How a picture is laid: how much of its light and of what it hides is left (1: all), over which ground; `big` 1: in dots two cells wide and high (rows drawn double). */
-export type Laid = { /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean; /** Of a sky round you kept as light (`laySky`): how far off the cloud's middle it was looked at from, how far inside that is, how bright light is taken; and where it is open, the camera in the cloud's own places and the ball to be filled. */ readonly sky?: { readonly off: number; readonly inside: number; readonly expose: number; /** (In a dark one.) */ readonly dark?: boolean; readonly eye?: From; readonly ball?: Ball } };
+export type Laid = { /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** Light fainter than this (of 255) is none: dust is seen by what it hides alone. */ readonly floor?: number; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean; /** Of a sky round you kept as light (`laySky`): how far off the cloud's middle it was looked at from, how far inside that is, how bright light is taken; and where it is open, the camera in the cloud's own places and the ball to be filled. */ readonly sky?: { readonly off: number; readonly inside: number; readonly expose: number; /** (In a dark one.) */ readonly dark?: boolean; readonly eye?: From; readonly ball?: Ball } };
 const AS_IT_IS: Laid = { light: 1, hides: 1, ground: 0, big: 0 };
 /** On a sheet's cell: dust stands there, and hides what is behind it whatever that is; or lets it through, reddened; and both. */
-const VEIL = 0x01000000;
+export const VEIL = 0x01000000;
 const REDS = 0x02000000;
 const MARKS = VEIL | REDS;
 /* ------------------------------------------------------------------ laid as a body: every dot where its own gas is */
@@ -659,6 +659,68 @@ const MISSES = 0.3;
 const BY = 0.08;
 const ASIDE = 0.6;
 const flight = { Dx: 0, Dy: 0, Dz: 0, focal: 0, full: false };
+/**
+ * A PICTURE IS BENT NO FARTHER THAN IT STAYS WHOLE. Laid as seen from too far off the place it was looked at from, its near folds run over its far ones, and what lay behind them it never saw: it ran like wax, and tore in straight-edged holes (live from 2026-12-24
+ * till 25; SHIPPER). So past `from` it goes along less and less, and never past `to`: whole, and a little old, till a new one has come, however late that is. `aside`: of a cloud from outside, how far round it (radians); its place and its size on the
+ * screen are right all the same. `near`: how near its middle (its own
+ * sizes), and nearer than that it only grows: its near folds would pass you, and it knows nothing of what is behind them. `within`: of the sky round you, how far off, as a share of how far off its gas is on the whole.
+ */
+export const BENDS = { aside: [0.26, 0.42], near: [1.25, 1.08], within: [0.35, 0.6] };
+const eased = (much: number, [from, to]: readonly number[]): number => (much <= from ? much : to - (to - from) * Math.exp(-(much - from) / (to - from)));
+/** How far off the gas of a picture round you is, on the whole. */
+const depths = new WeakMap<readonly Tile[], number>();
+function depthOf(tiles: readonly Tile[]): number {
+  let mine = depths.get(tiles);
+  if (mine === undefined) {
+    let [all, n] = [0, 0];
+    for (const t of tiles) for (const v of t.near) if (v > 0) [all, n] = [all + 1 / v, n + 1];
+    depths.set(tiles, (mine = n > 0 ? all / n : Infinity));
+  }
+  return mine;
+}
+const bentFor = { c: null as From | null, tiles: null as readonly Tile[] | null, x: NaN, y: NaN, z: NaN, fx: NaN, fy: NaN, fz: NaN, rx: NaN, ry: NaN, ux: NaN, uy: NaN, focal: NaN, ex: NaN, ey: NaN, ez: NaN, as: null as From | null };
+/** Where a picture looked at from (ex, ey, ez) is laid as seen from, for one who is at `c`: there, as long as it can be bent so far. (Kept for the rows of one picture. `c` is one object filled anew each picture, so its tilt and its focal length are asked for too.) */
+function asFrom(c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number): From {
+  const last = bentFor;
+  if (last.as !== null && last.c === c && last.tiles === tiles && last.x === c.x && last.y === c.y && last.z === c.z && last.fx === c.fx && last.fy === c.fy && last.fz === c.fz && last.rx === c.rx && last.ry === c.ry && last.ux === c.ux && last.uy === c.uy && last.focal === c.focal && last.ex === ex && last.ey === ey && last.ez === ez) return last.as;
+  Object.assign(last, { c, tiles, x: c.x, y: c.y, z: c.z, fx: c.fx, fy: c.fy, fz: c.fz, rx: c.rx, ry: c.ry, ux: c.ux, uy: c.uy, focal: c.focal, ex, ey, ez, as: bentAs(c, tiles, ex, ey, ez) });
+  return last.as as unknown as From;
+}
+function bentAs(at: From, tiles: readonly Tile[], ex: number, ey: number, ez: number): From {
+  let c = at;
+  if (tiles[0].plane === 0) {
+    const [dx, dy, dz] = [c.x - ex, c.y - ey, c.z - ez];
+    const off = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    const deep = depthOf(tiles);
+    if (!(off > BENDS.within[0] * deep)) return c;
+    const by = (eased(off / deep, BENDS.within) * deep) / off;
+    return { ...c, x: ex + dx * by, y: ey + dy * by, z: ez + dz * by };
+  }
+  let p = Math.sqrt(c.x * c.x + c.y * c.y + c.z * c.z);
+  const q = Math.sqrt(ex * ex + ey * ey + ez * ez);
+  const [far, least] = BENDS.near;
+  if (p < far && p > 1e-6) {
+    const as = least + (far - least) * Math.exp((p - far) / (far - least));
+    c = { ...c, x: (c.x * as) / p, y: (c.y * as) / p, z: (c.z * as) / p, focal: (c.focal * as) / p };
+    p = as;
+  }
+  // (The cloud turned under your eye, so far as you have gone round it more than that.)
+  const round = Math.acos(Math.max(-1, Math.min(1, (c.x * ex + c.y * ey + c.z * ez) / Math.max(1e-9, p * q))));
+  if (!(round > BENDS.aside[0])) return c;
+  let [nx, ny, nz] = [c.y * ez - c.z * ey, c.z * ex - c.x * ez, c.x * ey - c.y * ex];
+  // (Right opposite: any way round is as good.)
+  if (Math.hypot(nx, ny, nz) < 1e-6 * p * q) [nx, ny, nz] = Math.abs(c.y) < 0.9 * p ? [c.z, 0, -c.x] : [0, -c.z, c.y];
+  const l = 1 / Math.hypot(nx, ny, nz);
+  [nx, ny, nz] = [nx * l, ny * l, nz * l];
+  const turn = round - eased(round, BENDS.aside);
+  const [s, k] = [Math.sin(turn), Math.cos(turn)];
+  const to = (x: number, y: number, z: number): [number, number, number] => {
+    const on = (nx * x + ny * y + nz * z) * (1 - k);
+    return [x * k + (ny * z - nz * y) * s + nx * on, y * k + (nz * x - nx * z) * s + ny * on, z * k + (nx * y - ny * x) * s + nz * on];
+  };
+  const [[x, y, z], [fx, fy, fz], [rx, ry, rz], [ux, uy, uz]] = [to(c.x, c.y, c.z), to(c.fx, c.fy, c.fz), to(c.rx, c.ry, c.rz), to(c.ux, c.uy, c.uz)];
+  return { ...c, x, y, z, fx, fy, fz, rx, ry, rz, ux, uy, uz };
+}
 /** The way itself, as it was seen from where the picture round you was looked at. */
 function asSeen(tiles: readonly Tile[], dx: number, dy: number, dz: number): void {
   putK = tileAt(tiles, dx, dy, dz);
@@ -761,10 +823,11 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
   }
 }
 /** How much of what is behind it a picture looked at from (ex, ey, ez) hides (0 to 1) at the place (sx, sy) of the screen: one cell's worth, for a sun there; by the same sum its dots are laid by. */
-export function hiddenAt(w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, sx: number, sy: number, full = false): number {
+export function hiddenAt(w: number, h: number, at: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, sx: number, sy: number, full = false): number {
   if (tiles.length === 0) return 0;
   // (Kept in depths: what is left by each of them.)
-  if (tiles[0].deep === true && tiles[0].plane > 0 && tiles.length > 1) return hidesAt(Math.sqrt(ex * ex + ey * ey + ez * ez)) * (1 - tiles.reduce((left, t) => left * (1 - hiddenAt(w, h, c, [t], ex, ey, ez, sx, sy, full)), 1));
+  if (tiles[0].deep === true && tiles[0].plane > 0 && tiles.length > 1) return hidesAt(Math.sqrt(ex * ex + ey * ey + ez * ez)) * (1 - tiles.reduce((left, t) => left * (1 - hiddenAt(w, h, at, [t], ex, ey, ez, sx, sy, full)), 1));
+  const c = tiles[0].deep === true ? at : asFrom(at, tiles, ex, ey, ez);
   Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal, full });
   placed(c, tiles, sx - w / 2, h / 2 - sy);
   if (putK < 0) return 0;
@@ -788,9 +851,11 @@ let netY = new Float64Array(0);
  * ones as you go, and a picture from within and one from outside have every fold in the same place, so one can go over into the other unseen.
  * The place is worked out at the ends of short runs along a row and goes evenly between them; where the two ends are in different tiles the run is halved.
  */
-export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first = 0, every = 1, how: Laid = AS_IT_IS, stack: Int32Array | null = null): number {
+export function lay(sheet: Int32Array, w: number, h: number, at: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first = 0, every = 1, how: Laid = AS_IT_IS, stack: Int32Array | null = null): number {
   if (most <= least || tiles.length === 0) return 0;
-  if (tiles[0].deep === true && stack === null) return tiles[0].plane === 0 ? laySky(sheet, w, h, c, tiles, ex, ey, ez, least, most, first, every, how) : layDeep(sheet, w, h, c, tiles, ex, ey, ez, least, most, first, every, how);
+  if (tiles[0].deep === true && stack === null) return tiles[0].plane === 0 ? laySky(sheet, w, h, at, tiles, ex, ey, ez, least, most, first, every, how) : layDeep(sheet, w, h, at, tiles, ex, ey, ez, least, most, first, every, how);
+  // (Not one kept in depths: which of those stands, and how long, is `live.ts` `trust` and `share` alone. Bent as well, one made ahead was 41 in 100 other than the truth at 0.8 of the cloud's sizes, and 21 left as it is.)
+  const c = tiles[0].deep === true ? at : asFrom(at, tiles, ex, ey, ez);
   Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal, full: how.full === true });
   const flat = tiles[0].plane === 0;
   const { ground, big } = how;
@@ -798,9 +863,18 @@ export function lay(sheet: Int32Array, w: number, h: number, c: From, tiles: rea
   const page = ground & 0xffffff;
   const light = Math.round(how.light * 256);
   const dust = Math.round(how.hides * 256);
-  const dims = light < 256 || dust < 256;
+  const floor = how.floor ?? 0;
+  const dims = light < 256 || dust < 256 || floor > 0;
   const [groundRB, groundG] = [(ground & 0xff00ff) * (256 - light), (ground & 0xff00) * (256 - light)];
-  const dimmed = (ink: number): number => (ink === 0 ? 0 : ((((ink & 0xff00ff) * light + groundRB) >>> 8) & 0xff00ff) | ((((ink & 0xff00) * light + groundG) >>> 8) & 0xff00));
+  const lit = (ink: number): number => (ink === 0 ? 0 : ((((ink & 0xff00ff) * light + groundRB) >>> 8) & 0xff00ff) | ((((ink & 0xff00) * light + groundG) >>> 8) & 0xff00));
+  const dimmed = floor <= 0 ? lit : (ink: number): number => {
+    const all3 = lit(ink);
+    const most3 = Math.max(all3 & 255, (all3 >>> 8) & 255, all3 >>> 16);
+    if (most3 >= floor * 2) return all3;
+    if (most3 <= floor) return 0;
+    const by = most3 / floor - 1;
+    return (((all3 & 255) * by) & 255) | ((((all3 >>> 8) & 255) * by & 255) << 8) | (((all3 >>> 16) * by & 255) << 16);
+  };
   const all = least <= 0 && most >= 256;
   const across = Math.ceil(w / RUN) + 1;
   // (One seen from outside covers a circle and no more: only that is gone over. Not one that was made ahead: other clouds may stand in it, and larger ones.)

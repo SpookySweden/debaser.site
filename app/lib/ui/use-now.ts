@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useResting } from './resting';
 
 /** How often a clock-reading component is redrawn: the finest step a label can show, halved. */
 export const CLOCK_TICK_MS = 30_000;
@@ -21,12 +22,25 @@ export const CLOCK_TICK_MS = 30_000;
  */
 export function useNow(intervalMs: number = CLOCK_TICK_MS): number {
   const [now, setNow] = useState(() => Date.now());
+  // In a folded window the clock stands, and is read again the moment the window is back.
+  const resting = useResting();
+  const rested = useRef(false);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), intervalMs);
+    if (resting) {
+      rested.current = true;
+      return;
+    }
+    const tick = () => setNow(Date.now());
+    const back = rested.current ? window.setTimeout(tick, 0) : undefined;
+    rested.current = false;
+    const id = window.setInterval(tick, intervalMs);
 
-    return () => window.clearInterval(id);
-  }, [intervalMs]);
+    return () => {
+      window.clearTimeout(back);
+      window.clearInterval(id);
+    };
+  }, [intervalMs, resting]);
 
   return now;
 }

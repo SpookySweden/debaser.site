@@ -1,5 +1,5 @@
 # BETWEEN THE MOUNTAINS: from 3 km over the ground down to 300 m
-Read `BRIEF.md` first: this is where it goes on. It takes the place of "the line's own drawing takes over from some 20 down to 12 m a cell". Aim: `aim-mountains.png` (a gorge and a wooded valley, by the bench) and `aim-green.png` (6 km). Both for the look, not for the land: the walls at that place will be lower and gentler. Rows 5, 6 and 7 of the board are judged by it.
+Read `BRIEF.md` first: this is where it goes on. It takes the place of "the line's own drawing takes over from some 20 down to 12 m a cell". Aim: `aim-mountains.png` (the wide valley where the film lands and a wooded one, by the bench, on the land as it is) and `aim-green.png` (6 km). Both on the land as it is: for the look and for the land. Rows 5, 6 and 7 of the board are judged by it.
 
 ## What will be seen
 One flies in over the tables and between the walls, and nothing changes its colour. The blue shade on the wall stays the same blue; the wall's layers come out in it. The floor stays one calm green with the river on it. A dark patch on a slope turns out to be a forest, and each tree throws its shadow.
@@ -24,5 +24,4 @@ One flies in over the tables and between the walls, and nothing changes its colo
 
 ## Not right yet on the bench, so don't copy it
 - Close to the skyline wooded country is still bands of one green: pieces there are one or two cells high. Not solved.
-- The gorge's floor has no tree; the land has none there yet.
 - Where every slope is steep (the wooded valley from 1.5 and 3 km) it is still a little busy; two leading kinds a slope is the rule for it, not tried yet at these heights.

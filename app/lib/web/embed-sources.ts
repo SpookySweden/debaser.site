@@ -1,6 +1,9 @@
 /**
- * Embed sources for KINO titles: VidSrc and its fallbacks. Each uses TMDB IDs.
- * Browser-safe: no server imports.
+ * Embed sources for KINO titles, best quality first. Each uses TMDB IDs. Browser-safe: no server imports.
+ *
+ * Tried in a real browser on 2026-12-25 (a film and Dragon Ball's second episode): VidSrc plays, at 1080 lines. Taken out, since a key
+ * that can't play is worse than none: EMBED.SU (its address is a news page now), MULTIEMBED (sends its frame to Google) and AUTOEMBED (its
+ * address is gone). 2EMBED plays, but only unsandboxed and with a false "I'm not a robot" box over the film: out until Luke says otherwise.
  */
 
 export type EmbedSource = {
@@ -24,51 +27,13 @@ export const EMBED_SOURCES: readonly EmbedSource[] = [
         : `https://vidsrc.sh/embed/tv/${tmdbId}`,
     pattern: /^https:\/\/vidsrc\.sh\/embed\/(?:movie|tv)\/[1-9][0-9]{0,9}(?:\/[1-9][0-9]{0,4}\/[1-9][0-9]{0,4})?$/,
   },
-  {
-    id: '2embed',
-    label: '2EMBED',
-    host: '2embed.cc',
-    movieUrl: (tmdbId) => `https://2embed.cc/embed/${tmdbId}`,
-    tvUrl: (tmdbId, season, episode) =>
-      season !== undefined && episode !== undefined
-        ? `https://2embed.cc/embedtv/${tmdbId}&s=${season}&e=${episode}`
-        : `https://2embed.cc/embedtv/${tmdbId}&s=1&e=1`,
-    pattern: /^https:\/\/2embed\.cc\/embed(?:tv)?\/[1-9][0-9]{0,9}/,
-  },
-  {
-    id: 'embedsu',
-    label: 'EMBED.SU',
-    host: 'embed.su',
-    movieUrl: (tmdbId) => `https://embed.su/embed/movie/${tmdbId}`,
-    tvUrl: (tmdbId, season, episode) =>
-      season !== undefined && episode !== undefined
-        ? `https://embed.su/embed/tv/${tmdbId}/${season}/${episode}`
-        : `https://embed.su/embed/tv/${tmdbId}/1/1`,
-    pattern: /^https:\/\/embed\.su\/embed\/(?:movie|tv)\/[1-9][0-9]{0,9}/,
-  },
-  {
-    id: 'multiembed',
-    label: 'MULTIEMBED',
-    host: 'multiembed.mov',
-    movieUrl: (tmdbId) => `https://multiembed.mov/?video_id=${tmdbId}&tmdb=1`,
-    tvUrl: (tmdbId, season, episode) =>
-      season !== undefined && episode !== undefined
-        ? `https://multiembed.mov/?video_id=${tmdbId}&tmdb=1&s=${season}&e=${episode}`
-        : `https://multiembed.mov/?video_id=${tmdbId}&tmdb=1`,
-    pattern: /^https:\/\/multiembed\.mov\/\?video_id=[1-9][0-9]{0,9}/,
-  },
-  {
-    id: 'autoembed',
-    label: 'AUTOEMBED',
-    host: 'autoembed.cc',
-    movieUrl: (tmdbId) => `https://autoembed.cc/embed/oplayer.php?id=${tmdbId}`,
-    tvUrl: (tmdbId, season, episode) =>
-      season !== undefined && episode !== undefined
-        ? `https://autoembed.cc/embed/oplayer.php?id=${tmdbId}&s=${season}&e=${episode}`
-        : `https://autoembed.cc/embed/oplayer.php?id=${tmdbId}&s=1&e=1`,
-    pattern: /^https:\/\/autoembed\.cc\/embed\/oplayer\.php\?id=[1-9][0-9]{0,9}/,
-  },
 ];
+
+/**
+ * These players refuse to start in any sandboxed frame ("This content can't be embedded in a sandboxed frame"), so theirs has none, as in
+ * a room since 347ba053d. Only an address that matches `pattern` is ever framed so.
+ */
+export const EMBED_SOURCE_SANDBOX: string | undefined = undefined;
 
 /** Whether a URL matches any known embed source. */
 export function isKnownEmbedUrl(url: unknown): boolean {

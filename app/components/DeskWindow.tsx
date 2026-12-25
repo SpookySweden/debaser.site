@@ -380,6 +380,7 @@ export default function DeskWindow() {
   return (
     <DockWindow
       title="DESK"
+      foldKey="desk"
       onClose={close}
       id="desk"
       layoutId={DESK_LAYOUT}

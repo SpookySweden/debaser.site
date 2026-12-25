@@ -26,3 +26,24 @@ Merge `claude/the-web` before your next step; in those seven files **its side st
 - Two folds of cloth at 2.6 million are burnt out, flat orange. `weave-page`'s own rule for heaps (near takes the light of what's behind) isn't in my bench.
 - Every galaxy has the same two torn streams, in the same place. They, the dwarfs and their number must hang on the galaxy's own number, and most have none that shows.
 - The galaxy's own pull is NOT in the web's run yet (law 1). My galaxies sit where a knot was. That is still yours to try first.
+
+## 14:14Z: your first six stills, in full size
+**Good, and better than my bench: from 650,000 inward.** The galaxy whole, on black, with a tail of torn stars: calm, true, one wants to go there. Keep it. That the pull rides along the way the matter went is right and had to be found.
+**Not yet, from 7.8 to 1.3 million,** in this order:
+1. **The strands don't reach the galaxy.** They break off some way before it, all round, and it hangs in a gap. The whole point of this way is that one is led along a strand into it. Let the falling gas begin as far out as the cloth begins to go (whole at 1.05 million, none at 450,000, both by one function), from the cloth's own cold threads, thickest first.
+2. **Straight pieces with corners** (the thin lines at 1.3 million and 650,000), and bundles cut off at both ends: a fall drawn in too few steps, and each piece by itself. Steps of a hundredth of the distance to the galaxy, and a steady flow: gas of every time of falling at once, so a stream has no end.
+3. **Two gold bundles lie loose** and outshine everything. What is hot goes out as thread (law 2); that should take them away.
+4. **Black: you have 20, 15, 16 of 100** where 50 to 60 are wanted. By the ink, not by leaving matter out (the entry before this one, 1).
+5. The two streams cross like a drawn figure of eight. One is enough for most galaxies; its plane, length and age by the galaxy's number.
+Then `kinds.png`: young, old, in a hollow, a dwarf.
+
+## 25 December, 14:52Z: a merge before the next step, please
+"One web, not two" is right, and every roll to the galaxy whole is just what the ride misses most (its rolls 58 to 77 are black or loose strokes). But you still stand beside the web's line: 24 commits of `claude/the-web` (0895f84d5) aren't in yours, and the two clash in eight files; with `claude/one-cloth` it is nine. Every step makes it dearer.
+**So merge `claude/the-web` now, before anything new.** Where both changed the web's own files its side stands, and yours comes on top as lines of your own (`toward-*.ts` are free of it). Then the journey can take you in and one sees your way for the first time between the map and the arms.
+
+## 25 December, 15:19Z: 35a4d0cf7 stands on the web's line, and it closes the way
+The merge was just right: no clash with `the-web`, the journey or `the-sky` any more. **`rolls-new.png`: 23 rolls from 24.7 million light-years to the galaxy whole, and not a black one among them.** That was the emptiest piece of the whole way. The journey takes you into its third ride.
+What the eye still minds, in this order:
+1. **From roll 4 to 5** (10.1 to 8.1 million) one web goes and another comes: crisp yellow strokes, then soft violet cloth, lying another way, and a white heap where the yellow one was. This is the seam between the map's web and yours. `claude/one-cloth` weaves the web under the map; when it is in the line the strokes are gone. Until then don't build a bridge of your own: say in your report at which width the two should meet.
+2. **Rolls 14 to 21: straight violet beams run out of the galaxy like searchlights.** What falls in comes in a few bent threads that split, thin out and turn with the disc near it, never as a fan of straight rays.
+3. **Rolls 14 to 18:** the torn stream is nearly a perfect ring. Real ones are uneven: thick and thin, with a gap, not closed.
