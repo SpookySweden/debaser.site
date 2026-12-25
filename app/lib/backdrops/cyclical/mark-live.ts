@@ -727,8 +727,10 @@ function marks({ visit }: StarState, [k, planet]: Hit): boolean {
 export function markPress(state: Omega & object, galaxy: StarState, x: number, y: number, values: Values, move: boolean): boolean {
   PRESSED.delete(state);
   if (!MARK_LIVE.on || move || (values.press ?? 'look') !== 'look' || state.rung !== 'galaxy' || (galaxy.visit?.terrain ?? null) !== null) return false;
-  const ringed = postSunAt(galaxy, x, y); // (THE POSTS: a great sun's rings on the map are that sun.)
-  const hit: Hit | null = ringed >= 0 ? [ringed, -1] : bodyUnder(galaxy, x, y);
+  // (THE POSTS: a great sun's rings on the map are that sun, where no star is under the hand itself: the hover names that one.)
+  const under = bodyUnder(galaxy, x, y);
+  const ringed = under === null ? postSunAt(galaxy, x, y) : -1;
+  const hit: Hit | null = ringed >= 0 ? [ringed, -1] : under;
   PRESSED.set(state, { x, y, hit });
   const told = (globalThis as Record<string, unknown>).__debaserMarkSeen;
   if (typeof told === 'object' && told !== null) Object.assign(told, { clicked: { star: hit?.[0] ?? -1, planet: hit?.[1] ?? -1 } }); // (The drive's window: `tellDrive`.)

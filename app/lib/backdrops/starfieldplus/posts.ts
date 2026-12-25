@@ -3,10 +3,11 @@
  * Here: the one switch, where the post outside a galaxy is, how one goes down from it through the galaxy's disc (WAY A), and how much of that is drawn by which hand. All of it by how far off one is and by nothing else,
  * so the same rolls out show the same pictures as the same rolls in. What the way looks like: `posts-haze.ts`; the map: `../cyclical/post-map.ts`.
  */
+import { HEARTH } from './hearth';
 import type { StarState, Visit } from './state';
 import type { Vec } from './universe';
 
-/** The one switch. Off: every picture is as it was, dot for dot. */
+/** The one switch. Off: every picture is as it was, dot for dot. (Nor does it do anything without HEARTH, whose galaxy it is.) */
 export const POSTS = { on: false as boolean };
 
 /** POST 1, a galaxy from outside: how far off its middle one stands there, in its radii: some 150,000 light-years of a galaxy 100,000 wide are in the picture, all of its disc. And how far to either side of it is still the post's (two rolls). */
@@ -59,9 +60,11 @@ const GIVEN = Math.log(1.25 ** 3);
 const slipNow = (low: Low, away: number, share: number): number => (low.slip === 0 ? 0 : low.slip * (1 - ease(clamp01(Math.abs(Math.log(away / low.at)) / GIVEN))) * Math.min(1, share / Math.max(1e-6, low.share)));
 
 /** Whether the view of a visit does not turn by itself: anywhere the galaxy is seen from outside its suns' own systems. */
-export const standsStill = (state: StarState, visit: Visit): boolean => POSTS.on && state.features.omega && state.portrait !== null && visit.planet < 0 && (state.outer.p > 0 || visit.low !== undefined);
+export const standsStill = (state: StarState, visit: Visit): boolean => POSTS.on && HEARTH.on && state.features.omega && state.portrait !== null && visit.planet < 0 && (state.outer.p > 0 || visit.low !== undefined);
+/** The memory of a way begun where so much of it (`share`) is the lower path's already. */
+const begun = (own: number, away: number, y: number, share: number): Low => ({ own, slip: -share * (slantTo(away, y, own > 0 ? 1 : -1) - own), at: away, share });
 /** Whether this galaxy has the way: a spiral, in OMEGA, seen from outside or among its arms. */
-export const hasWay = (state: StarState): boolean => POSTS.on && state.features.omega && !state.rushing && state.portrait !== null && (state.portrait.field as { readonly kind?: string } | undefined)?.kind === 'spiral';
+export const hasWay = (state: StarState): boolean => POSTS.on && HEARTH.on && state.features.omega && !state.rushing && state.portrait !== null && (state.portrait.field as { readonly kind?: string } | undefined)?.kind === 'spiral';
 /** The slant a visit is drawn at: `own`, the road's, brought down to the way. `away`, `to`: how far off what is followed is, and where, in the galaxy's own numbers. */
 export function wayDown(state: StarState, visit: Visit, own: number, away: number, to: Vec): number {
   if (!hasWay(state) || visit.planet >= 0 || state.portrait === null) return own;
@@ -72,7 +75,8 @@ export function wayDown(state: StarState, visit: Visit, own: number, away: numbe
     delete visit.low;
     return own;
   }
-  const low = (visit.low ??= { own, slip: 0, at: away / r, share });
+  // (Begun in the middle of the way, beside a sun say: from the slant it has there, and over to the way's within three rolls.)
+  const low = (visit.low ??= begun(own, away / r, y / r, share));
   low.now = share;
   return own + share * (slantTo(away / r, y / r, low.own > 0 ? 1 : -1) - low.own) + slipNow(low, away / r, share);
 }
@@ -85,8 +89,12 @@ export function wayKept(state: StarState, visit: Visit, was: { readonly pitch: n
   const r = state.portrait.radius;
   const y = to.y;
   const share = lowShare(away / r, farOff(to, r, visit.yaw, was.pitch, away / r));
-  if (share <= 0 || was.low === undefined) {
+  if (share <= 0) {
     delete visit.low;
+    return;
+  }
+  if (was.low === undefined) {
+    visit.low = begun(now, away / r, y / r, share);
     return;
   }
   const drawn = was.pitch + share * (slantTo(away / r, y / r, was.low.own > 0 ? 1 : -1) - was.low.own);

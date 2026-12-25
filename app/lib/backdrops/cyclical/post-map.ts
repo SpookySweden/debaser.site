@@ -125,7 +125,9 @@ export function postBefore(asked: Asked, env: EngineEnv): void {
     const root = b * b - (s.x * s.x + s.y * s.y + s.z * s.z - r * r);
     if (root <= 0) return;
     const to = (visit.shown * (Math.sqrt(root) - b)) / away;
-    if (to > 0 && to < zoomMost(galaxy, visit, values)) post.glide = { from: visit.shown, to, t: env.still === true ? 1 : 0 }; // (Motion off, at once.)
+    // (And within two rolls of the hand's own as well: from beside a sun near the rim the middle of the post is many, over the disc and out.)
+    if (!(to > 0) || Math.abs(Math.log(to / visit.shown)) > Math.log(POST.step) * (POST.rolls + 0.3)) return;
+    if (to < zoomMost(galaxy, visit, values)) post.glide = { from: visit.shown, to, t: env.still === true ? 1 : 0 }; // (Motion off, at once.)
   }
   const { glide } = post;
   if (glide === null) return;
