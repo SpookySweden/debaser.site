@@ -25,7 +25,7 @@ module.exports = ({ grown, L: ladder, W, raw, wideIs, T, TOLD, KEPT, lay0Of, lay
       o.heat[k] = soft(big.ch, X, Y) - (6.5 * Math.max(0, h)) / 1000; rain[k] = soft(big.cw, X, Y); sl[k] = soft(big.cs, X, Y);
       for (const v of WAVES) { if (v.there <= 0) continue; const z = v.amp * S.noise(w.w.hillNoise, P[0] * v.f + 3.7 * v.o, P[1] * v.f - 1.9 * v.o, P[2] * v.f + 0.6 * v.o); n[k] += v.there * z; o.soil[k] += v.fresh * z; } }
     { const way = (x, y) => { const at = (u, v) => C.facePoint(f, a0 + (u / 128) * side, b0 + (v / 128) * side, Q)[1], u = at(x + 1, y) - at(x - 1, y), v = at(x, y + 1) - at(x, y - 1), m = Math.hypot(u, v) || 1, s = at(x, y) >= 0 ? 1 : -1; return [(s * u) / m, (s * v) / m]; }, a = way(0, 0), b = way(128, 0), c = way(0, 128); o.pole = [a[0], a[1], (b[0] - a[0]) / 128, (b[1] - a[1]) / 128, (c[0] - a[0]) / 128, (c[1] - a[1]) / 128]; }
-    return { o, water, rain, sl, n, lines: big.lines, near, f, a0, b0, side, l, step };
+    return { o, water, rain, sl, n, lines: big.lines, big, near, f, a0, b0, side, l, step };
   }
   /** The coarsest level says how much there is of each kind: who lives there by the climate, how much of it is wood, and what it can't see itself by the measured sums. */
   function firstParts({ o, rain, sl, n, lines, near, f, a0, b0, side, l, step }) {
@@ -61,7 +61,7 @@ module.exports = ({ grown, L: ladder, W, raw, wideIs, T, TOLD, KEPT, lay0Of, lay
       const sea = X >= -EDGE && Y >= -EDGE && X < SIDE - EDGE && Y < SIDE - EDGE ? h[(Y + EDGE) * SIDE + X + EDGE] <= 0 : one[K.SEA] > 8 * e * e; if (sea) { water[k] = K.SEA; continue; } if (one[K.FRESH] > 8 * e * e) { water[k] = K.FRESH; continue; } let all = 0; for (let q = 0; q < Q; q += 1) all += one[q]; if (all > 0) for (let q = 0; q < Q; q += 1) parts[k * Q + q] = one[q] / all; }
     if (l === 0) return S.first(parts, water); return S.deal(shares(C.nameOf(0, f, 0, 0)), i * 32, j * 32, S.leadsOfParts(parts), water, told, S.ALL_OUTRIGHT);
   }
-  let last = [null, null]; const keep = (name, c) => (last = [name, c]);
+  const g0 = (x, y) => Math.sqrt(x * x + y * y); let last = [null, null]; const keep = (name, c) => (last = [name, c]);
   /** A square for the drawer: its leading kind, its wood, how wet it is. */
   function make(name) {
     if (name[0] === '8') return makeMetre(name);
@@ -69,7 +69,7 @@ module.exports = ({ grown, L: ladder, W, raw, wideIs, T, TOLD, KEPT, lay0Of, lay
     const INK = { ROCK: 'ROCK', SCREE: 'SCREE', SAND: 'SAND', SOIL: 'SOIL', STRAW: 'STRAW', MEADOW: 'GRASS', MARSH: 'MARSH', MOSS: 'MOSS', CRUST: 'CRUST', SNOW: 'SNOW', ICE: 'ICE', FRESH: 'FRESH', SEA: 'SEA' }, as = S.KINDS.map((k) => LAND[INK[k] ?? 'GRASS']);
     for (let y = 0; y < SIDE; y += 1) for (let x = 0; x < SIDE; x += 1) { const k = y * SIDE + x, o = k * MANY, q = leader(u, o); kind[k] = as[q]; if (q >= K.FRESH) continue; const wood = u[o + K.BROAD] + u[o + K.NEEDLE]; if ((q === K.BROAD || q === K.NEEDLE) && u[o + K.STRAW] > u[o + K.MEADOW]) kind[k] = as[K.STRAW]; cover[k] = Math.round((127 * wood) / WHOLE) + (wood > 0 && u[o + K.NEEDLE] >= u[o + K.BROAD] ? 128 : 0);
       if (c === null) { wet[k] = wetHigh(name, r, x, y); continue; }
-      const a = (y - EDGE + HALO) * RAST + x - EDGE + HALO, h = c.o.h, g = Math.min(1, Math.hypot(h[a + 1] - h[a - 1], h[a + RAST] - h[a - RAST]) / (2 * c.step)), b = (y - EDGE + REACH) * WIDE + x - EDGE + REACH; wet[k] = Math.round(255 * Math.min(1, Math.max(0, 0.5 - 0.5 * g + 0.2 * (1 - smooth(1, 26, c.o.up[a])) * (1 - g) + 0.25 * c.n[b]))); }
+      const a = (y - EDGE + HALO) * RAST + x - EDGE + HALO, h = c.o.h, g = Math.min(1, Math.hypot(h[a + 1] - h[a - 1], h[a + RAST] - h[a - RAST]) / (2 * c.step)), b = (y - EDGE + REACH) * WIDE + x - EDGE + REACH; const X = x - EDGE, Y = y - EDGE, L0 = c.o.pole, gx = (h[a + 1] - h[a - 1]) / (2 * c.step), gy = (h[a + RAST] - h[a - RAST]) / (2 * c.step), faces = gx * (L0[0] + L0[2] * X + L0[4] * Y) + gy * (L0[1] + L0[3] * X + L0[5] * Y), fl = c.big.ground[a]; wet[k] = Math.round(255 * S.wetnessOf(l, c.big.water[a], g0(gx, gy), faces, Math.min(1, Math.abs(C.facePoint(f, -1 + (i + X / 128) * 2 / 4 ** l, -1 + (j + Y / 128) * 2 / 4 ** l, [0, 0, 0])[1]) * 2.2), fl === S.G.FLOOR || fl === S.G.BED, c.o.up[a], c.rain[b])); }
     return { l, f, i, j, h: r.h, kind, wet, cover, lines: r.lines };
   }
   /* ---- METRE by the record. What its own piece says is kept beside its layers (`.top`: tops, soil, wetness, crowns; KEEPS a side); then it is dealt level 7's shares. */

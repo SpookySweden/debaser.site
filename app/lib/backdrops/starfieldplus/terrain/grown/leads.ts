@@ -70,6 +70,15 @@ export function leadsOf(o: Land): Float32Array {
   return out;
 }
 
+/**
+ * HOW WET THE GROUND IS, 0 to 1, by METRE's own sum (metre/field.ts and make.ts: what drains through, a river's flat near its water, less where the sun dries it, more where it rains), so that a meadow is straw and sedge in the same places from above.
+ * `water`: square metres that drain through a sample; above 6 m a sample that says nothing of a hillside, and what drains through a common one is taken, on ground a little rougher than its mean. `faces`: how steeply it climbs toward its own pole; `far`: 0 on the line, 1 a good way from it.
+ */
+export function wetnessOf(l: number, water: number, g: number, faces: number, far: number, floor: boolean, up: number, rain: number): number {
+  const soak = 0.75 * clamp(((l >= 7 ? Math.sqrt(water) : 6.5) / (10 + 260 * (l >= 7 ? g : g + 0.04))) * 1.1, 0, 1), near = floor && l >= 6 ? 0.95 * clamp(1.15 - (up + 0.75) / 1.25, 0, 1) : 0, sun = clamp(((1 + faces * 1.15 * far) / Math.sqrt(1 + g * g)) * 0.5, 0, 1);
+  return clamp(Math.max(soak, near) + 0.34 - (sun - 0.42) * 1.15 + 0.36 * (rain - 0.4), 0, 1);
+}
+
 /** A sample of which so much is bare by its own height is a WALL: from 97 m a sample down, where a slope is the land's own and no mean of a hill and a valley. */
 const WALL = 0.05;
 export const WALLS_FROM = 5;
