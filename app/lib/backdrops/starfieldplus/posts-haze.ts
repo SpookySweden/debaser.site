@@ -25,7 +25,7 @@ export const LOOK_ARMS = {
   old: { dust: [0.7, 1.9] as Two, old: [0.27, 0.16] as Two, cold: [0.3, 0.1] as Two, toe: [0, 0.45] as Two, young: [0, 0.1] as Two, births: [0, 0.12] as Two, blue: [1, 0.8] as Two, heart: [0.75, 0.12] as Two },
 };
 /** From so high over the disc (radii) to so little. */
-const HEART_HIGH = [0.3, 0.03] as const;
+const HEART_HIGH = [0.3, 0.1] as const;
 /** What the march looks like in a galaxy with so many young suns left. */
 function lookNow(young: number, high: number): Omit<typeof LOOK, 'on'> {
   if (!ARMS.on) return LOOK;
