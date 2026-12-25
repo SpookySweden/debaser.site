@@ -202,7 +202,7 @@ export class Near {
     }
     out.n = n; return out;
   }
-  private shaded(land: Source): Shade { if (this.shade === null) { this.shade = new Shade(this.things, this.parts, this.call, (l, f, i, j) => land.get(l, f, i, j), (names) => land.ask(names), this.far); if (this.held !== null) { this.shade.roof = this.held.roof; this.shade.axes = this.F; } } return this.shade; }
+  private shaded(land: Source): Shade { if (this.shade === null) { this.shade = new Shade(this.things, this.parts, this.call, (l, f, i, j) => land.get(l, f, i, j), (names) => land.ask(names), this.far); if (this.held !== null) { this.shade.roof = this.held.roof; this.shade.axes = this.F; } this.shade.far.along = this.held !== null; } return this.shade; }
   private aim(way: Way): void { const S = this.sun; S.middle = way.middle; S.su = way.su; S.sv = way.sv; S.to = way.to; S.one = 1 / way.wide; }
   /** Before the land is drawn: what is in sight, and what is due of its shade. False: too far off for any of it. */
   prepare(gl: WebGL2RenderingContext, eye: Eye, look: Look): boolean {
