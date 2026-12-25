@@ -1,12 +1,13 @@
 /*
  * WHAT A PICTURE COSTS THE PAGE on the way into a cloud, in it and out again, today and new in turns (`ride.cjs`, no browser; the helper's work is counted, not timed). A verdict only on the laptop, alone:
- *   node Temp/nebula-near/ride-speed.cjs [size=600x323,384x216] [turns=2] [every=20] [kind=birth|dark]
+ *   node Temp/nebula-near/ride-speed.cjs [size=600x323,384x216] [turns=2] [every=20 | rest=3] [kind=birth|dark]
  */
 const { spawnSync } = require('node:child_process'), opt = Object.fromEntries(process.argv.slice(2).map((a) => a.split('=')));
 if (opt.one !== undefined) {
   const { ride } = require('./ride.cjs'), took = [], now = () => Number(process.hrtime.bigint()) / 1e6;
   let off = 99;
-  const p = ride({ told: '0', every: opt.every ?? 20, stop: 0.2, out: 14, size: opt.size, kind: opt.kind, ...(opt.kind === 'dark' ? { road: opt.one === 'new' ? '1' : '0', stop: 0, past: 5 } : {}), ...(opt.one === 'new' ? { met: 'near,inside', dark: '1' } : {}), clock: (ms) => { if (off < 3) took.push([ms, off]); } }, (_, i) => { off = i.off; });
+  // (`rest=3`: one turn of the wheel at a time and so many seconds of looking after each, in place of rolling on.)
+  const p = ride({ told: '0', thin: 4, ...(opt.rest ? { rest: opt.rest, rests: 3 } : { every: opt.every ?? 20 }), stop: 0.2, out: 14, size: opt.size, kind: opt.kind, ...(opt.kind === 'dark' ? { road: opt.one === 'new' ? '1' : '0', stop: 0, past: 5 } : {}), ...(opt.one === 'new' ? { met: 'near,inside', dark: '1' } : {}), clock: (ms) => { if (off < 3) took.push([ms, off]); } }, (_, i) => { off = i.off; });
   void p; void now;
   console.log(JSON.stringify(took));
   process.exit(0);

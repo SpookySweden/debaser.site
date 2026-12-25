@@ -44,6 +44,8 @@ export type Tile = Frame & {
   readonly much?: Float32Array;
   /** One of a picture kept in DEPTHS (`paintDeep`): then `under` is its own light (three times eight bits), `over` what it hides and, in its last eight, how clear its tones are (`INK`). */
   readonly deep?: true;
+  /** (Of the first of a picture made ahead: where its fine fire is, `firesIn`, the most of it first.) */
+  readonly burns?: Uint32Array;
 };
 /** WHICH WAYS A CLOUD IS MET IN (`march.ts` `Phase`) a look is to know: `near`: as a landscape before you; `inside`: as haze round you. Left out: as a thing in the sky, from wherever it is looked at. */
 export type Law = { readonly near: boolean; readonly inside: boolean; /** ...and a dark cloud the same two ways, by the galaxy's light alone. */ readonly dark?: boolean; /** Which of the clouds is open (`march.ts` `BALL_ROUND`): the page looks through what is right round you itself. */ readonly open?: number; /** How wide a cell of the screen is (its tangent; left out: as a dot of the picture). */ readonly cell?: number };
@@ -484,10 +486,10 @@ export type Fires = { readonly k: number; readonly at: Uint32Array };
 /** ...and as they are laid: `index`: for each dot of the picture 1 and the number of its patch, or 0; the depths' own dots, patch by patch; `come`: how much of those after the first `there` show (of 256: they come point by point). */
 export type Fire = { readonly k: number; readonly index: Int32Array; depths: readonly Pick<Tile, 'under' | 'over'>[]; many: number; there: number; come: number };
 /**
- * Where in a picture made ahead the fine fire is, the most of it first, no more than such a share (`most`) of the dots the screen takes in, with those there already (`had`): where its own dots are rough and red.
+ * Where in a picture made ahead the fine fire is, the most of it first, no more than such a share (`most`) of the dots the screen takes in (the picture is `spare` times as wide): where its own dots are rough and red.
  * (Measured, 2026-12-25, `Temp/nebula-near/threads.cjs`: in the first fifth of the dots by that lie three quarters of the truth's fine edges, in the first tenth a half; looking three times at each beforehand finds no more.)
  */
-export function firesIn(tiles: readonly Tile[], most: number, spare: number, k: number, had: Fire | null = null): Fires {
+export function firesIn(tiles: readonly Tile[], most: number, spare: number): Uint32Array {
   const { w, h } = tiles[0];
   const red = new Float32Array(w * h);
   for (const { under, over } of tiles) for (let at = 0; at < red.length; at += 1) red[at] = red[at] * (1 - (over[at] >>> 24) / 255) + (under[at] & 255);
@@ -502,10 +504,10 @@ export function firesIn(tiles: readonly Tile[], most: number, spare: number, k: 
       squares += v * v;
     }
     const much = (squares / 9 - (sum / 9) * (sum / 9)) * red[at];
-    if (much > 400 && (had === null || had.index[at] === 0)) found.push({ at, much });
+    if (much > 400) found.push({ at, much });
   }
   found.sort((a, b) => b.much - a.much || a.at - b.at);
-  return { k, at: Uint32Array.from(found.slice(0, Math.max(0, Math.round((w - 2 * x0) * (h - 2 * y0) * most) - (had?.many ?? 0))), (q) => q.at) };
+  return Uint32Array.from(found.slice(0, Math.round((w - 2 * x0) * (h - 2 * y0) * most)), (q) => q.at);
 }
 /** Those looked at, with those there already. */
 export function fireOf({ k, at }: Fires, { w, h }: Frame, depths: readonly Tile[], had: Fire | null = null): Fire {

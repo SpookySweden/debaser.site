@@ -181,13 +181,13 @@ EX(depth) int depth(int w, int h, int first, int every, int big, int full_, int 
 /* the rows of a stack wiped */
 EX(wipe) void wipe(u32 *s, int w, int h, int first, int every) { for (int j = first; j < h; j += every) __builtin_memset(s + j * w, 0, w * 4); }
 /* every other row of a stack is what lies between the two beside it (a half goes down in two cells and up in the next two, or it were darker on the whole) */
-EX(between) void between(u32 *s, u8 *c, int w, int h) {
+EX(between) void between(u32 *s, u8 *c, int w, int h, int first, int every) {
   const V low = wasm_i32x4_const(0x01010101, 0x01010101, 0, 0);
-  for (int j = 1; j < h; j += 2) {
-    u32 *to = s + j * w; const u32 *a = to - w, *b = j + 1 < h ? to + w : a; int i = 0;
+  for (int j = first + every; j < h; j += every * 2) {
+    u32 *to = s + j * w; const u32 *a = to - w * every, *b = j + every < h ? to + w * every : a; int i = 0;
     for (; i + 4 <= w; i += 4) { V x = wasm_v128_load(a + i), y = wasm_v128_load(b + i); wasm_v128_store(to + i, wasm_i8x16_sub(wasm_u8x16_avgr(x, y), wasm_v128_and(wasm_v128_xor(x, y), low))); }
     for (; i < w; i++) to[i] = (a[i] & b[i]) + (((a[i] ^ b[i]) >> 1) & 0x7f7f7f7f);
-    __builtin_memcpy(c + j * w, c + (j - 1) * w, w);
+    __builtin_memcpy(c + j * w, c + (j - every) * w, w);
   }
 }
 /* `mine` 256ths of `b` into `a` */

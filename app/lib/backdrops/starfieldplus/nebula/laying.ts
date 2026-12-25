@@ -24,7 +24,7 @@ type Kernel = {
   wipe(stack: number, w: number, h: number, first: number, every: number): void;
   depth(w: number, h: number, first: number, every: number, big: number, full: number, n0: number, n1: number, j0: number, j1: number, stack: number, clears: number, dots: number, hows: number, near: number, tw: number, th: number, kw: number, kh: number, have: number, on: number, x: number, y: number): number;
   fires(index: number, dots: number, hows: number, k: number, there: number, come: number): void;
-  between(stack: number, clears: number, w: number, h: number): void;
+  between(stack: number, clears: number, w: number, h: number, first: number, every: number): void;
   mix(a: number, b: number, w: number, i0: number, i1: number, from: number, j1: number, every: number, mine: number): void;
   airs(which: number): number;
   walk(w: number, h: number, gap: number, across: number, down: number, steps: number, n: number, dark: number, two: number, part: number, cells: number, lamps: number, cells2: number, lamps2: number, lines: number): void;
@@ -160,8 +160,9 @@ export function laidByKernel(sheet: Int32Array, w: number, h: number, c: From, o
   const full = how.full === true;
   // (Every row at once of two pictures, one giving way to the other, their dots so much wider than the cells: every other row is looked up, and the one under it lies between the two beside it. Not the same to the last cell: 2 to 4 in 100 are more than 4 of 255 other than they
   // were, against 10 to 20 from one such picture to the next; all of it is as bright.)
-  const between = LAYS.between && both.length > 1 && every === 1 && full && how.big === 0 && both.every((d) => fireNow(d, how) === null && d.tiles.every((t) => t.wide * c.focal > WIDE * t.w));
-  const step = between ? 2 : every;
+  // (And of one alone too where every second row is due, its dots twice as wide: as you roll.)
+  const between = LAYS.between && (every === 2 || (both.length > 1 && every === 1 && how.big === 0)) && full && both.every((d) => fireNow(d, how) === null && d.tiles.every((t) => t.wide * c.focal > WIDE * every * t.w));
+  const step = between ? every * 2 : every;
   let looked = 0;
   both.forEach((d, n) => {
     k.wipe(r.stacks[n], w, h, first, every);
@@ -180,7 +181,7 @@ export function laidByKernel(sheet: Int32Array, w: number, h: number, c: From, o
       says.set([c.x, c.y, c.z, c.fx, c.fy, c.fz, c.rx, c.ry, c.rz, c.ux, c.uy, c.uz, c.focal, c.x - d.x, c.y - d.y, c.z - d.z, t.nx, t.ny, t.nz, t.rx, t.ry, t.rz, t.ux, t.uy, t.uz, t.plane, t.left, t.low, t.wide, t.high]);
       looked += k.depth(w, h, first, step, how.big, full ? 1 : 0, n0, n1, top, foot, r.stacks[n], r.clears, held.at, held.at + t.w * t.h * 4, held.at + ((t.w * t.h * 5 + 15) & ~15), t.w, t.h, t.kw, t.kh, net.have.byteOffset, net.on, net.x, net.y);
     });
-    if (between) k.between(r.stacks[n], r.clears, w, h);
+    if (between) k.between(r.stacks[n], r.clears, w, h, first, every);
   });
   const from = first + Math.max(0, Math.ceil((j0 - first) / every)) * every;
   if (from >= j1 || i1 <= i0) return looked;

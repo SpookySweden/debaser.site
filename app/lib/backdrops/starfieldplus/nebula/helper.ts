@@ -23,7 +23,7 @@ import { makeNebula } from './makers';
 import { AIR, grainBySlices } from './march';
 import { lightVolume, type NebulaKind, type Volume } from './volume';
 import { airing, KNOTS, SOFT_KNOTS } from './air';
-import { eyeWithin, joined, paint, paintDeep, type Fires, type Law, type Seen, type Frame, type Inks, type Tile } from './kept';
+import { eyeWithin, joined, paint, paintDeep, firesIn, type Fires, type Law, type Seen, type Frame, type Inks, type Tile } from './kept';
 
 /** One cloud's block, by name and by how fine it is. */
 export type Block = { readonly name: string; readonly side: number; readonly making: Making };
@@ -38,7 +38,7 @@ export type ToHelper =
   /** The patient looks are not wanted any more: you have set off. */
   | { type: 'drop' }
   /** (`patient`: made a piece at a time between other work, and dropped when asked: a fine sky round you is six seconds' work on a small machine.) */
-  | { type: 'look'; id: number; parts: Part[]; frames: Frame[]; inks: Inks; long: number; patient?: boolean; /** Which ways of being met it is to know (left out: a thing in the sky and no more), and whether it is one cloud before you, to be kept in depths. */ law?: Law; deep?: boolean; /** One made ahead for the way in (`live.ts` `STAGES`). */ stage?: boolean; /** Of one there already, only these of its dots, each as many (`kept.ts` `Fires`). */ fires?: Fires; /** No picture, but the air of its one cloud (`air.ts`): answered as one tile, `under` its cells and `near` what they stand for; `soft`: two small ones, there sooner, as it is from within and from before it. */ air?: boolean | 'soft' };
+  | { type: 'look'; id: number; parts: Part[]; frames: Frame[]; inks: Inks; long: number; patient?: boolean; /** Which ways of being met it is to know (left out: a thing in the sky and no more), and whether it is one cloud before you, to be kept in depths. */ law?: Law; deep?: boolean; /** One made ahead for the way in (`live.ts` `STAGES`). */ stage?: boolean; /** Of one there already, only these of its dots, each as many (`kept.ts` `Fires`). */ fires?: Fires; /** ...or, of one made ahead and so many times as wide as the screen (`spare`), where its fine fire is, no more than such a share of what the screen takes in. */ burns?: { readonly most: number; readonly spare: number }; /** No picture, but the air of its one cloud (`air.ts`): answered as one tile, `under` its cells and `near` what they stand for; `soft`: two small ones, there sooner, as it is from within and from before it. */ air?: boolean | 'soft' };
 export type FromHelper = { type: 'dealt'; id: number; all: Standing[] } | { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | /** Still at a look: one round you, among several clouds, is many seconds' work on a small machine. */ { type: 'busy' } | { type: 'failed'; why?: string };
 
 /** The most bytes of blocks kept: the finest of the few clouds that matter most (some 15 million each), and the small ones of the rest. (With less, one was let go and made again on the spot in the middle of a roll: four seconds on a small machine.) */
@@ -126,8 +126,12 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   const readyFor = (msg: Extract<ToHelper, { type: 'look' }>): Seen[] => toEnd(readied(msg));
   let lookedLast = 0;
   /** One frame of a look: one picture of it, or one for each of its depths. */
-  function* painted(parts: Seen[], f: Frame, { inks, long, law, deep, fires }: Extract<ToHelper, { type: 'look' }>): Generator<void, Tile[], void> {
-    return deep === true ? yield* paintDeep(parts[parts.length - 1], f, inks, long, law, parts.slice(0, -1), fires) : [yield* paint(parts, f, inks, long, law)];
+  function* painted(parts: Seen[], f: Frame, { inks, long, law, deep, fires, burns }: Extract<ToHelper, { type: 'look' }>): Generator<void, Tile[], void> {
+    if (deep === true) {
+      const tiles = yield* paintDeep(parts[parts.length - 1], f, inks, long, law, parts.slice(0, -1), fires);
+      return burns === undefined ? tiles : [{ ...tiles[0], burns: firesIn(tiles, burns.most, burns.spare) }, ...tiles.slice(1)];
+    }
+    return [yield* paint(parts, f, inks, long, law)];
   }
   /** A patient look, row by row. (Another look in between may have lit the same block for another age: then it is lit again before the next row.) */
   function* patiently(msg: Extract<ToHelper, { type: 'look' }>): Generator<void, Tile[], void> {
