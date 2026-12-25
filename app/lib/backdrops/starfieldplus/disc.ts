@@ -15,8 +15,14 @@ export type DiscNow = { readonly turned: Float32Array; readonly shades: Uint32Ar
 export type DiscWhere = { readonly w: number; readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number; readonly cols: number; readonly rows: number; readonly coarse: boolean; readonly wide: boolean; readonly veiled: boolean; readonly black: number };
 
 type Kernel = { readonly memory: WebAssembly.Memory; table(n: number): number; make(cells: number, numbers: number, blocks: number): number; lay(...all: number[]): number };
-/** The order `disc.c` names its tables in. */
-const [NOISE, GRAIN_ROOF, WAVE, LANE_ROOF, FALLEN, TURNED, VEILED_AT, VEILED_BY, LEVELS, ASKS, BAND_OF_U, SHADES, LIGHTS, VEILS] = Array.from({ length: 14 }, (_, n) => n);
+/** The kernel's tables, in the order `disc.c` names them; looked at anew only when its memory has grown (nothing is made in a picture). */
+function viewsOf(k: Kernel) {
+  const { buffer } = k.memory;
+  const f = (n: number, long: number): Float32Array => new Float32Array(buffer, k.table(n), long);
+  const u = (n: number): Uint32Array => new Uint32Array(buffer, k.table(n), 49);
+  return { buffer, noise: f(0, 128 * 1024), grainRoof: f(1, 128 * 1024), wave: f(2, 128 * 256), laneRoof: f(3, 128 * 256), fallen: f(4, 128), turned: f(5, 128), veiledAt: f(6, 64 * 64), veiledBy: f(7, 64 * 64), levels: new Float64Array(buffer, k.table(8), 16), asks: new Float64Array(buffer, k.table(9), 1), bandOfU: new Uint8Array(buffer, k.table(10), 1025), shades: u(11), lights: u(12), veils: u(13) };
+}
+let views: ReturnType<typeof viewsOf> | null = null;
 
 let kernel: Kernel | null | undefined;
 const room = { cells: 0, numbers: 0, blocks: 0, px: new Uint32Array(0), nodes: new Float32Array(0), left: new Int32Array(0) };
@@ -52,31 +58,31 @@ export function discNodes(cells: number, numbers: number, blocks: number): Float
 /** The blocks between them, over `pixels`; and the numbers of those left to `grand.ts`. */
 export function discBlocks(pixels: Uint32Array, tables: DiscTables, now: DiscNow, at: DiscWhere): Int32Array {
   const k = kernelNow() as Kernel;
-  const { buffer } = k.memory;
-  const lay = (n: number, list: Float32Array | Uint32Array): void => (list instanceof Float32Array ? new Float32Array(buffer, k.table(n), list.length).set(list) : new Uint32Array(buffer, k.table(n), list.length).set(list));
+  if (views === null || views.buffer !== k.memory.buffer) views = viewsOf(k);
+  const to = views;
   if (given.noise !== tables.noise) {
-    lay(NOISE, tables.noise);
-    lay(GRAIN_ROOF, tables.grainRoof);
-    lay(FALLEN, tables.fallen);
-    lay(VEILED_AT, tables.veiledAt);
-    lay(VEILED_BY, tables.veiledBy);
-    new Uint8Array(buffer, k.table(BAND_OF_U), tables.bandOfU.length).set(tables.bandOfU);
-    new Float64Array(buffer, k.table(LEVELS), 16).set(tables.levels);
-    new Float64Array(buffer, k.table(ASKS), 1)[0] = tables.asks;
+    to.noise.set(tables.noise);
+    to.grainRoof.set(tables.grainRoof);
+    to.fallen.set(tables.fallen);
+    to.veiledAt.set(tables.veiledAt);
+    to.veiledBy.set(tables.veiledBy);
+    to.bandOfU.set(tables.bandOfU);
+    to.levels.set(tables.levels);
+    to.asks[0] = tables.asks;
   }
   if (given.wave !== tables.wave) {
-    lay(WAVE, tables.wave);
-    lay(LANE_ROOF, tables.laneRoof);
+    to.wave.set(tables.wave);
+    to.laneRoof.set(tables.laneRoof);
   }
   given = tables;
-  lay(TURNED, now.turned);
-  lay(SHADES, now.shades);
-  lay(LIGHTS, now.lights);
-  lay(VEILS, now.veils);
+  to.turned.set(now.turned);
+  to.shades.set(now.shades);
+  to.lights.set(now.lights);
+  to.veils.set(now.veils);
   const { w, x0, y0, x1, y1, cols, rows } = at;
-  const [from, to] = [y0 * w, (y1 + 1) * w];
-  room.px.set(pixels.subarray(from, to), from);
+  const [from, end] = [y0 * w, (y1 + 1) * w];
+  room.px.set(pixels.subarray(from, end), from);
   const many = k.lay(w, x0, y0, x1, y1, cols, rows, at.coarse ? 1 : 0, at.wide ? 1 : 0, at.veiled ? 1 : 0, at.black);
-  pixels.set(room.px.subarray(from, to), from);
+  pixels.set(room.px.subarray(from, end), from);
   return room.left.subarray(0, many);
 }

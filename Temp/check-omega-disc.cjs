@@ -10,8 +10,8 @@ const ROOT = path.join(__dirname, '..'), DISC = 'starfieldplus/disc.ts', GRAND =
 const PLANTS = {
   silent: [DISC, 'Uint8Array.from(atob(DISC)', 'Uint8Array.from(atob(DISC.slice(4))'],
   arms: [DISC, 'if (given.wave !== tables.wave) {', 'if (given.wave === null) {'],
-  still: [DISC, '  lay(TURNED, now.turned);\n', ''],
-  under: [DISC, 'room.px.set(pixels.subarray(from, to), from);', ''],
+  still: [DISC, '  to.turned.set(now.turned);\n', ''],
+  under: [DISC, 'room.px.set(pixels.subarray(from, end), from);', ''],
   short: [DISC, '(y1 + 1) * w]', 'y1 * w]'],
   edge: [GRAND, 'for (let n = 0; n < left.length; n += 1) {', 'for (let n = 1; n < left.length; n += 1) {'],
   detail: [DISC, 'at.wide ? 1 : 0', '1'],
