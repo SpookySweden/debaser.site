@@ -3,7 +3,7 @@
  * nothing at the parent's samples. So whatever is known of a place at 6 m stays true to the last centimetre.
  */
 import { LAYERS, dig, type Layers } from './bed';
-import { pock } from './dead-pock';
+import { CALM, pock } from './dead-pock';
 import { CORE, EDGE, RADIUS, SIDE, type Square } from './squares';
 
 /** What a sample can be: `KINDS` of one-ink.ts, by number. */
@@ -25,6 +25,7 @@ export function finerOf(P: Square, i: number, j: number): Square {
   const N = P.layers, from = N === undefined ? P.h : N.top;
   const l = P.l + 1, h = new Float32Array(SIDE * SIDE), kind = new Uint8Array(SIDE * SIDE), wet = new Uint8Array(SIDE * SIDE), cover = new Uint8Array(SIDE * SIDE), x0 = (i & 3) * (CORE / 4), y0 = (j & 3) * (CORE / 4), step = ((2 / 4 ** P.l) * RADIUS) / CORE;
   const row = new Float64Array(SIDE * 40), gx = P.i * CORE, gy = P.j * CORE;
+  const grain = P.bare === undefined ? 1 : CALM; // (LAND WITHOUT WATER: fine dust lies smooth; what is rough there has a reason, and `pock` lays it)
   // (First along x, on the parent's rows that count; then along y.)
   for (let r = 0; r < 40; r += 1) { const py = y0 - 2 + r + EDGE; if (py < 0 || py >= SIDE) continue; for (let c = 0; c < SIDE; c += 1) { const x = c - EDGE, q = Math.floor(x / 4), w = W[x - q * 4], k = py * SIDE + x0 + q + EDGE; row[r * SIDE + c] = w[0] * from[k - 1] + w[1] * from[k] + w[2] * from[k + 1] + w[3] * from[k + 2]; } }
   for (let r = 0; r < SIDE; r += 1) {
@@ -36,7 +37,7 @@ export function finerOf(P: Square, i: number, j: number): Square {
       const X = (gx + x0) * 4 + x, Y = (gy + y0) * 4 + y, bx = u / 4 + 0.6 * soft(X, Y, l * 7 + 1), by = v / 4 + 0.6 * soft(X, Y, l * 7 + 2), at = near + (u !== 0 && bx > 0.5 ? 1 : 0) + (v !== 0 && by > 0.5 ? SIDE : 0), own = P.kind[at];
       kind[k] = own; { const a = P.wet[near] * (1 - u / 4) + P.wet[near + 1] * (u / 4), b = P.wet[near + SIDE] * (1 - u / 4) + P.wet[near + SIDE + 1] * (u / 4); wet[k] = a + (b - a) * (v / 4); } cover[k] = P.cover[at];
       const dry = !isWater(own) && !isWater(P.kind[near]) && !isWater(P.kind[near + 1]) && !isWater(P.kind[near + SIDE]) && !isWater(P.kind[near + SIDE + 1]);
-      if ((u !== 0 || v !== 0) && (N !== undefined || dry)) z += draw(X, Y, l * 7) * step * (N === undefined ? ROUGH[own] : 0.02) * (u === 2 || v === 2 ? 0.5 : 0.36);
+      if ((u !== 0 || v !== 0) && (N !== undefined || dry)) z += draw(X, Y, l * 7) * step * (N === undefined ? ROUGH[own] * grain : 0.02) * (u === 2 || v === 2 ? 0.5 : 0.36);
       h[k] = z;
     }
   }

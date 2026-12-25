@@ -1,6 +1,6 @@
 // STEP 1: WHAT A SQUARE COSTS on the page's own helpers, one, two and three, a world with many hits and one with few, and how long until ball, map and a view of 224 squares stand. Quiet machine. node Temp/land-without-water/cost.cjs [nths] [helpers]
 const { open } = require('./lib.cjs');
-(async () => { const T = await open({ w: 480, h: 270 }), t0 = Date.now(), at = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`; await T.ask('ready');
+(async () => { const T = await open({ w: 480, h: 270 }), t0 = Date.now(), at = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`; await T.ask('steps', { n: 2 });
   for (const nth of (process.argv[2] ?? '0').split(',').map(Number)) { const w = await T.ask('dead', { nth }); console.log(JSON.stringify(w), at());
     // The names by the place, not by what a drawer happened to want: the ball (levels 0 and 1 whole on one side), the map, and the squares one falls through round one place, 224 in all.
     const f = 0, ball = [0, 1, 2, 3, 4, 5].map((q) => `0/${q}/0/0`), one = [0, 1, 2, 3, 4].flatMap((q) => Array.from({ length: q === 0 ? 16 : 8 }, (_, k) => `1/${q}/${k % 4}/${k >> 2}`)), map = Array.from({ length: 64 }, (_, k) => `2/${f}/${4 + (k % 8)}/${4 + (k >> 3)}`), fall = [3, 4, 5, 6, 7, 8].flatMap((l) => { const m = Math.floor(4 ** l * 0.5312); return Array.from({ length: l === 3 ? 24 : 17 }, (_, k) => `${l}/${f}/${m - 2 + (k % 5)}/${m - 2 + Math.floor(k / 5)}`); }), all = [...ball, ...one, ...map, ...fall].slice(0, 224);

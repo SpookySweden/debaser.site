@@ -46,8 +46,8 @@ const STANDS_IN = 1.6e6;
 /** ONE COMES DOWN AT THE FOOT OF A WALL (`dead-place.ts`), as over a prepared land at its landing: taken there at so many of one's own heights a second at the most, the look comes round so fast (radians a second), and one is let no
  * lower than so much of the way that is left. */
 const GLIDES = 1.5, LOOKS_ROUND = 0.8, OFF = 0.7;
-/** How far aside of where one falls a wall is looked for (radians). */
-const REACH = 0.3;
+/** How far aside of where one falls a wall is looked for (radians), at first and once more from so many metres up; and how far on the sun will have gone till one stands there (radians): the world turns under one the slower the lower one is. */
+const REACH = [0.3, 0.035] as const, AGAIN = 1.3e5, LATER = [0.22, 0.05] as const;
 /** How often the pictures were too slow in this session, over all worlds. */
 let slowVisits = 0;
 
@@ -141,6 +141,14 @@ export function makeDeadHand(): DeadLandHand {
   const placeOf = (c: TerrainCamera): { g: Three; t: Three } => ({ g: [c.gAim[0], c.gAim[1], c.gAim[2]], t: [c.tAim[0], c.tAim[1], c.tAim[2]] });
   /** The camera's own floor given back, and one who stood lower lifted to it. */
   const giveBack = (c: TerrainCamera): void => { if (floor > 0 && c.floor !== floor) { c.floor = floor; c.lhAim = Math.max(c.lhAim, Math.log(floor)); } };
+  /** Where the fall goes: told by a helper for the sun as it will stand, and once more as one nears. */
+  let points_ = false, sunWas: Three | null = null, sunTurns: Three = [0, 0, 0];
+  const landing = (c: TerrainCamera): Stand | null => {
+    const sun = SEEN.look?.sun; if (sun === undefined || files === null) return null;
+    if (sunWas !== null) { const a = cross(sunWas, sun), l = Math.hypot(...a); if (l > 1e-7) sunTurns = [a[0] / l, a[1] / l, a[2] / l]; } sunWas = [sun[0], sun[1], sun[2]];
+    if (Math.hypot(...sunTurns) === 0 && up > AGAIN) return null; // (two pictures are wanted to see which way it goes)
+    const nears = up < AGAIN ? 1 : 0; return files.fallsTo([c.g[0], c.g[1], c.g[2]], unit(turnedBy(sun, sunTurns, LATER[nears])), REACH[nears], nears) ?? null;
+  };
   const overLand = (t: TerrainView, p: Stand | null): void => {
     const c = t.c, h = Math.exp(c.lh), dt = Math.min(0.1, gone); SEEN.camera = c; c.floor = STAND / RADIUS;
     if (Number.isNaN(aimed)) { aimed = asked = c.lhAim; steered = true; going = false; held = null; }
@@ -148,6 +156,7 @@ export function makeDeadHand(): DeadLandHand {
     if (c.held !== null || t.turning || (going && held !== null && c.lhAim === aimed && apart(held.g, c.gAim) > 1e-9)) steered = going = false;
     // (A roll goes toward what the pointer is on, which moves the place too: on the way to the landing it doesn't.)
     if (going && held !== null) { c.gAim.set(held.g); c.tAim.set(held.t); }
+    if (c.lhAim < aimed && points_) steered = going = false;
     if (c.lhAim < aimed && steered && p !== null) { going = true; t.sun = null; }
     if (c.lhAim !== aimed) asked = c.lhAim > aimed ? c.lhAim : asked + c.lhAim - aimed;
     let left = 0;
@@ -197,7 +206,9 @@ export function makeDeadHand(): DeadLandHand {
       }
       return many === 0 ? null : (its.point = pixel(Math.round(sum[0] / many), Math.round(sum[1] / many), Math.round(sum[2] / many)));
     },
-    step(given) {
+    step(given, _values, env) {
+      // (WHO POINTS SOMEWHERE FALLS THERE, always: only who comes in straight on is taken to the best place in the light.)
+      const at = env.pointer; points_ = at !== null && Math.hypot(at.x - env.w / 2, at.y - env.h / 2) > 0.17 * env.h;
       const now = performance.now(), dt = SEEN.dt ?? Math.min(0.1, Math.max(0, (now - last) / 1000)); if (SEEN.dt === null) last = now; gone = dt;
       const state = given as OmegaState, galaxy = state.cosmos !== undefined && state.rung !== 'cosmos' ? state.galaxy : null, visit = galaxy?.visit ?? null, its = visit === null ? null : (galaxy?.terrain.worlds.get(`${visit.system}:${visit.planet}:-1`) ?? null);
       if (dead) return given;
@@ -216,7 +227,7 @@ export function makeDeadHand(): DeadLandHand {
       if (t !== null && t !== over_) { over_ = t; floor = t.c.floor; aimed = NaN; }
       if (t === null) { over_ = null; eye = null; }
       const shown = t !== null && share >= 1 && ready;
-      if (t !== null) { if (shown) overLand(t, files?.fallsTo([t.c.g[0], t.c.g[1], t.c.g[2]], SEEN.look?.sun ?? [1, 0, 0], REACH) ?? null); else { giveBack(t.c); aimed = NaN; } }
+      if (t !== null) { if (shown) overLand(t, landing(t.c)); else { giveBack(t.c); aimed = NaN; } }
       if (shown && SHOWN.land === null && files !== null) {
         // (Told in the ground's own heights: the card's land lies lifted. And in today's kinds for it.)
         const own = files; SHOWN.land = (w, x, y, z, wide, to) => { if (w !== mine || !liesAt(own, x, y, z, wide, to)) return false; const at = squareAt(own, [x, y, z], wide); to.h -= LIFTED; to.grown = false; if (at !== null) to.kind = biomeOf(at.S.kind[Math.round(at.v) * SIDE + Math.round(at.u)]); return true; };

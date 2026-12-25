@@ -15,6 +15,10 @@ const STEP = 1.9;
 /** The coarsest layer here: past.ts's lattice begins at 6.6 and has 14 layers; this is the fifteenth (radius 40 to 21 m). */
 const FIRST = 14, LAST = 26;
 const PER = Float64Array.from({ length: LAST + 1 }, (_, n) => { let s = 6.6; for (let k = 0; k < n; k += 1) s *= STEP; return s; });
+/** How rough dust is between two samples, against living soil. */
+export const CALM = 0.22;
+/** CLUMPS AND GAPS, AND HALF OF IT CALM: true chance is uneven, and what fell in one place threw more about there. Fields of these widths (metres) say how much of the small things lies where: from nearly nothing to half as much again. */
+const FIELDS = [900, 130] as const;
 /** Of soft hollows there are so many times more places taken than past.ts takes: ground so old is full of them, one in the other. */
 const SOFTER = 1.7;
 /** How much of a crater of this radius samples so wide can show: nothing under 1.6 of them, all of it from 3.2 on. */
@@ -58,6 +62,9 @@ export function pock(h: Float32Array, bare: Bare, l: number, f: number, i: numbe
   const out = F[0] !== 0 ? 0 : F[1] !== 0 ? 1 : 2, u = F[3] !== 0 ? 0 : F[4] !== 0 ? 1 : 2, v = 3 - out - u, su = F[3 + u], sv = F[6 + v], sm = F[out];
   // How wide a sample is on the ground here (metres), along each way; the finer of them decides nothing: the level does.
   const metres = wide * RADIUS, C = [0, 0, 0];
+  if (known === null || known.seed !== bare.seed) known = { seed: bare.seed, noise: makeNoise(hash32(bare.seed, 0x5e11)) }; const { noise } = known;
+  /** How rough it is at a cell of the lattice (0 to 1.5). */
+  const rough = (cu: number, cv: number, cm: number, s: number): number => { const x = (cu + 0.5) / s, y = (cv + 0.5) / s, z = (cm + 0.5) / s, a = RADIUS / FIELDS[0], b = RADIUS / FIELDS[1], n = 0.75 * snoise(noise, x * a + 3, y * a, z * a) + 0.55 * snoise(noise, x * b, y * b + 7, z * b), q = Math.min(1, Math.max(0, (n + 0.12) / 0.62)); return 0.03 + 1.47 * q * q * (3 - 2 * q); };
   const ends = (a: number, b: number): Three => { facePoint(f, a, b, P); return [P[0], P[1], P[2]]; };
   const A = a0 + (SIDE - 1) * wide, B = b0 + (SIDE - 1) * wide, corners = [ends(a0, b0), ends(A, b0), ends(a0, B), ends(A, B), ends((a0 + A) / 2, (b0 + B) / 2)];
   for (let layer = FIRST; layer <= LAST; layer += 1) {
@@ -70,7 +77,7 @@ export function pock(h: Float32Array, bare: Bare, l: number, f: number, i: numbe
       const z = Math.sqrt(left), lean = (Math.abs(x) + Math.abs(y)) / z, top = z * s * sm, from = Math.max(lo[out], Math.floor(top - 0.6 - lean * 0.6)), to = Math.min(hi[out], Math.floor(top + 0.6 + lean * 0.6));
       for (let cm = from; cm <= to; cm += 1) {
         C[u] = cu; C[v] = cv; C[out] = cm;
-        const h1 = hash32(C[0] ^ bare.seed, C[1], C[2]); const taken = (h1 & 0xffff) / 65536; if (taken > Math.min(0.8, bare.small * SOFTER)) continue;
+        const h1 = hash32(C[0] ^ bare.seed, C[1], C[2]); const taken = (h1 & 0xffff) / 65536 / Math.max(0.02, layer < 17 ? 0.5 + 0.5 * rough(cu, cv, cm, s) : rough(cu, cv, cm, s)); if (taken > Math.min(0.8, bare.small * SOFTER)) continue;
         const h2 = hash32(h1, 17, layer); let mx = C[0] + 0.25 + (h2 & 0xffff) / 131072, my = C[1] + 0.25 + (h2 >>> 16) / 131072, mz = C[2] + 0.25 + (h1 >>> 16) / 131072;
         const len = Math.sqrt(mx * mx + my * my + mz * mz) / s; if (len < 1 - 0.29 / s || len > 1 + 0.29 / s) continue;
         mx /= len * s; my /= len * s; mz /= len * s;
@@ -92,7 +99,7 @@ export function pock(h: Float32Array, bare: Bare, l: number, f: number, i: numbe
     for (let cu = lo[u]; cu <= hi[u]; cu += 1) for (let cv = lo[v]; cv <= hi[v]; cv += 1) {
       const x = (cu + 0.5) / s, y = (cv + 0.5) / s, left = 1 - x * x - y * y; if (left <= 0) continue; const z = Math.sqrt(left) * s * sm, lean = (Math.abs(x) + Math.abs(y)) / Math.sqrt(left);
       for (let cm = Math.max(lo[out], Math.floor(z - 0.6 - lean * 0.6)); cm <= Math.min(hi[out], Math.floor(z + 0.6 + lean * 0.6)); cm += 1) {
-        C[u] = cu; C[v] = cv; C[out] = cm; const h1 = hash32(C[0] ^ bare.seed, C[1], C[2] ^ 0x51ab); if ((h1 & 0xffff) / 65536 > 0.05 + 0.012 * layer) continue;
+        C[u] = cu; C[v] = cv; C[out] = cm; const h1 = hash32(C[0] ^ bare.seed, C[1], C[2] ^ 0x51ab); if ((h1 & 0xffff) / 65536 > (0.05 + 0.012 * layer) * rough(cu, cv, cm, s)) continue;
         const h2 = hash32(h1, 23, layer); let mx = C[0] + 0.25 + (h2 & 0xffff) / 131072, my = C[1] + 0.25 + (h2 >>> 16) / 131072, mz = C[2] + 0.25 + (h1 >>> 16) / 131072; const len = Math.sqrt(mx * mx + my * my + mz * mz) / s; if (len < 1 - 0.29 / s || len > 1 + 0.29 / s) continue; mx /= len * s; my /= len * s; mz /= len * s;
         const g = hash32(h2, 7, layer), size = cell * (0.09 + (0.11 * (g & 255)) / 255), much = shows(size, metres) - (was > 0 ? shows(size, was) : 0); if (much > 0) stone(g, size, much, mx, my, mz);
       }

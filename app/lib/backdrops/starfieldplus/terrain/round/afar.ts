@@ -144,7 +144,7 @@ function tablesFor(look: Look): Tables {
   for (let k = 0; k < SUNS; k += 1) {
     const z = ((k + 0.5) / SUNS) * 2 - 1, sky = 0.05 + 0.95 * smooth(-0.2, 0.1, z), sun = Math.min(0.6822, Math.max(0, z) * 1.22) * smooth(-0.03, 0.06, z);
     for (let c = 0; c < 3; c += 1) day[k * 3 + c] = look.skyInk[c] * sky + look.sunInk[c] * sun;
-    for (let c = 0; c < 3; c += 1) floor[k * 3 + c] = (LIGHTS.floor[c] / 255) * smooth(0, 0.3, z); fade[k] = 0.7 * (1 - smooth(0.08, 0.5, z)); dusk[k] = 0.04 + 0.96 * smooth(-0.15, 0.2, z); dark[k] = look.night === undefined ? 0 : 1 - smooth(-0.2, 0.1, z);
+    for (let c = 0; c < 3; c += 1) floor[k * 3 + c] = (LIGHTS.floor[c] / 255) * smooth(0, 0.3, z); fade[k] = look.dead === true ? 1 - smooth(0, 0.2, z) : 0.7 * (1 - smooth(0.08, 0.5, z)); dusk[k] = 0.04 + 0.96 * smooth(-0.15, 0.2, z); dark[k] = look.night === undefined ? 0 : 1 - smooth(-0.2, 0.1, z);
   }
   const own = { none: B[1] < 0.5, clean: [C[0], C[1], C[2]] as const, high: C[3], low: [L[0], L[1], L[2]] as const, lowHigh: L[3], bend: B[0] }, R = RADIUS / 1000;
   for (let k = 0; k < WAYS; k += 1) {

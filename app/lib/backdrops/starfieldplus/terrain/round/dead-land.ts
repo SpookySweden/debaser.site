@@ -13,7 +13,7 @@ import { DEAD, deadInks, inLight } from './paper-dead';
 import { deadPaper, deadTable } from './paper-dead-card';
 import { LIGHTS, PAPER, SOFT } from './paper';
 import type { Look, Source } from './round';
-import { nameOf, type Square, type Three } from './squares';
+import { SIDE, nameOf, type Square, type Three } from './squares';
 
 /** Between which heights (metres, lifted) any such land lies: what is thought of a piece whose own bounds aren't known yet. */
 export const DEEP_AND_HIGH: [number, number] = [METRES, 5 * METRES];
@@ -38,13 +38,16 @@ export class DeadHand {
     if ('fall' in m) { this.say({ stand: standNear(w, m.fall.at, m.fall.sun, m.fall.wide) }, []); return; }
     // (Level 0 the plain way: it is as quick there, and what `dead-fast.ts` has to ask of a world before its first square comes after the ball.)
     const from = performance.now(), [l, f, i, j] = m.make.split('/').map(Number), S = squareOf(l, f, i, j, l === 0 ? lieOf(w, l, f, i, j) : fastLieOf(w, l, f, i, j), bareOf(w));
-    this.say({ name: m.make, ms: performance.now() - from, square: S }, [S.h, S.kind, S.wet, S.cover, S.lines, S.paper].flatMap((v) => (v === undefined ? [] : [v.buffer as ArrayBuffer])));
+    S.wet = S.cover = new Uint8Array(0); // (`NONE`, on the page's side)
+    this.say({ name: m.make, ms: performance.now() - from, square: S }, [S.h, S.kind, S.wet, S.lines, S.paper].flatMap((v) => (v === undefined ? [] : [v.buffer as ArrayBuffer])));
   }
 }
 
 /* ---- The page. */
-/** Squares kept, so many bytes of them in all (0.15 MB each); the longest unasked go first. As `RecordLand` has it. */
-const BYTES = 60e6, EACH = 0.15e6;
+/** Squares kept, so many bytes of them in all (0.11 MB each): somewhat more than the 224 a view wants; the longest unasked go first, and are made again in 20 ms. */
+const BYTES = 30e6, EACH = 0.11e6;
+/** What no such square has (water, wood) is the same nought for all of them: it isn't sent, and lies here once. */
+const NONE = new Uint8Array(SIDE * SIDE);
 const TO = FINEST;
 /** Names a helper has before it: one it makes and one that waits, so that it never stands idle for a message, and what is no longer wanted is made at the most once. */
 const AHEAD = 2;
@@ -77,17 +80,17 @@ export class DeadLand implements Source {
   }
   private hear(m: FromDead, k: number): void {
     this.news = true; if ('small' in m) { const S = this.squares.get(FACES_[5]) ?? this.held.get(FACES_[5]); if (S !== undefined) S.small = m.small; return; }
-    if ('stand' in m) { this.stand = m.stand; return; }
-    this.busy[k].delete(m.name); this.told.came += 1; this.told.ms += m.ms; this.held.set(m.name, m.square);
+    if ('stand' in m) { this.stand = m.stand ?? this.stand ?? null; return; }
+    this.busy[k].delete(m.name); this.told.came += 1; this.told.ms += m.ms; m.square.wet = m.square.cover = NONE; this.held.set(m.name, m.square);
     // (The six coarsest are there: the small sheet, from what they are.)
     if (m.square.l === 0 && !this.sheet) { const all = FACES_.map((n) => this.squares.get(n) ?? this.held.get(n)); if (all.every((S) => S !== undefined)) { this.sheet = true; this.threads[k]?.postMessage({ faces: all.map((S) => ({ h: (S as Square).h, paper: (S as Square).paper as Uint8Array })) }); } }
     this.send();
   }
-  /** Where one who falls comes down (`dead-place.ts`): undefined, nobody has said yet; null, nowhere better than here. Asked for once. */
+  /** Where one who falls comes down (`dead-place.ts`): undefined, nobody has said yet; null, nowhere better than here. Asked for once from high up, and once more as one nears (`round_` 0, 1). */
   stand: Stand | null | undefined = undefined;
-  private asked = false;
-  fallsTo(at: Three, sun: Three, wide: number): Stand | null | undefined {
-    if (!this.asked) { this.asked = true; this.threads.find((t) => t !== null)?.postMessage({ fall: { at, sun, wide } }); }
+  private asked = 9;
+  fallsTo(at: Three, sun: Three, wide: number, round_: 0 | 1): Stand | null | undefined {
+    if (this.asked === 9 || (round_ === 1 && this.asked === 0)) { this.asked = round_; this.threads.find((t) => t !== null)?.postMessage({ fall: { at, sun, wide } }); }
     return this.stand;
   }
   /** The next names to whoever has fewest. */
@@ -137,24 +140,25 @@ const PLACES: readonly (readonly [number, readonly number[]])[] = [
 ];
 /** No channel of the world's colour is less than this share of its greatest: the map lets nothing in the light be darker than a certain blue (paper.ts LIGHTS), and a colour with no blue at all was another one on the map than close by. Its hue is kept. */
 const PALEST = 0.3;
-/** SHADE where there is no air: what the hand's deep blue gives, for each channel, against the same ground at noon. As light as the map's shade is (paper-dead.ts `inLight`), so that a shade stays the same one from 400 km down to one's feet. */
-const SHADE = [0.3, 0.34, 0.62] as const;
+/** SHADE where there is no air: what of its own ink the ground keeps there in each channel, so that a world's dust in the shade comes to the map's own shade, the hand's deep blue (paper-dead.ts `inLight`): the same one from 400 km down to one's
+ * feet, on a yellow world as on a grey one. (No channel wholly: a little of each is left for the sun.) */
+const MOST_SHADE = 0.9, shadeOf = (six: ArrayLike<number>): number[] => { const dust: [number, number, number] = [six[0], six[1], six[2]]; return inLight(dust, 0).map((v, c) => Math.min(MOST_SHADE, v / Math.max(1, dust[c]))); };
 /** The sun at noon as the inks have it (34 degrees: one-ink.ts NOON_UP): its sine, and what the card makes of that. */
 const NOON = 0.5592, NOON_SUN = 0.6822;
 /** A look with a dead world's own inks in it: the map's table, and the same six for the ground close by. `own`: the world's own colour (red, green, blue of 255). `high`: the sine of how high the sun stands where one looks. */
-const made = new WeakMap<Look, { high: number; look: Look }>(), tables = new Map<Own, { ink: Float32Array; paper: number[] }>();
+const made = new WeakMap<Look, { high: number; look: Look }>(), tables = new Map<Own, { ink: Float32Array; paper: number[]; shade: number[] }>();
 export function deadLook(look: Look, own: Own, high: number): Look {
   let T = tables.get(own);
   if (T === undefined) {
     const { colour } = own, top = Math.max(...colour, 1), low = Math.min(...colour), by = low < PALEST * top ? (PALEST * top - low) / (top - low) : 0, [r, g, b] = colour.map((v) => v + (top - v) * by), six = own.inks ?? deadInks(r, g, b), ink = look.ink.slice();
     for (const [kind, at] of PLACES) for (const k of at) for (let c = 0; c < 3; c += 1) ink[k * 3 + c] = Math.max(six[kind * 3 + c], LIGHTS.floor[c] * 1.08) / 255; // (A flood no darker in any channel than the map lets it be, or the two would part where they meet.)
-    T = { ink, paper: own.inks === null ? deadTable(r, g, b) : tableOf(own.inks) }; if (tables.size > 12) tables.clear(); tables.set(own, T);
+    T = { ink, paper: own.inks === null ? deadTable(r, g, b) : tableOf(own.inks), shade: shadeOf(six) }; if (tables.size > 12) tables.clear(); tables.set(own, T);
   }
   // (The same look for as long as the light's own is the same: whoever draws keeps a table by it. The ways in it are each picture's.)
   const had = made.get(look); if (had !== undefined && Math.abs(had.high - high) < 0.002 && had.look.paper === T.paper) { had.look.sun = look.sun; had.look.night = look.night; return had.look; }
   // THE LIGHT: noon on level ground is 1 in each channel, so what the shade has more of blue the sun has less of. Shade is lit by nothing but the ground that lies in the sun, so it sinks as the sun does (the night has its own light:
   // light-now.ts); and THE EYE OPENS: level ground in a low sun is half as light as at noon, not a fifth, and whatever faces the sun stands out against it.
-  const rise = Math.min(1, Math.max(0, high) / NOON), flat = Math.min(NOON_SUN, 1.22 * Math.max(0, high)) / NOON_SUN, fill = 0.2 + 0.8 * rise, open = Math.min(2, (0.5 + 0.5 * rise) / (0.64 * flat + 0.36 * fill));
-  const skyInk = look.skyInk.slice() as Look['skyInk'], sunInk = look.sunInk.slice() as Look['sunInk']; for (let c = 0; c < 3; c += 1) { sunInk[c] *= ((1 - SHADE[c]) / (1 - Math.min(0.9, skyInk[c]))) * open; skyInk[c] = SHADE[c] * fill * open; }
-  const out: Look = { ...look, ink: T.ink, skyInk, sunInk, paper: T.paper }; made.set(look, { high, look: out }); return out;
+  const rise = Math.min(1, Math.max(0, high) / NOON), flat = Math.min(NOON_SUN, 1.22 * Math.max(0, high)) / NOON_SUN, fill = 0.13 + 0.87 * rise, open = Math.min(2, (0.5 + 0.5 * rise) / (0.64 * flat + 0.36 * fill));
+  const skyInk = look.skyInk.slice() as Look['skyInk'], sunInk = look.sunInk.slice() as Look['sunInk']; for (let c = 0; c < 3; c += 1) { sunInk[c] *= ((1 - T.shade[c]) / (1 - Math.min(0.9, skyInk[c]))) * open; skyInk[c] = T.shade[c] * fill * open; }
+  const out: Look = { ...look, dead: true, ink: T.ink, skyInk, sunInk, paper: T.paper }; made.set(look, { high, look: out }); return out;
 }
