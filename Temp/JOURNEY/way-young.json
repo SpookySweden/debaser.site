@@ -15,5 +15,13 @@
       "ocean"
     ]
   },
-  "went": null
+  "went": {
+    "u": 0,
+    "n": 500,
+    "galaxy": 9201,
+    "sun": 197,
+    "sunName": "QUODRA-26",
+    "world": 4,
+    "landing": "the land's own prepared one (public/land/)"
+  }
 }
