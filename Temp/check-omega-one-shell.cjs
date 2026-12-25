@@ -9,7 +9,8 @@
  *   5. ONE STAR (2026-12-25: squares of nine cells at full strength lay on galaxies fifty long): truly smaller than a cell it is one cell, no brighter than a star is there, and darkens nothing; it grows out of that cell
  *      without a jump; in GASES and HEAT it has their inks at every size, not NATURAL's; and with HEARTH's light whole there is none of it.
  *   6. a sun's CRADLE, the clump and the ring it is born in: for the sun you are at it is drawn large enough to be seen, but never wider than the ways of its worlds, so it goes with them as you roll out; close by not a cell is
- *      another than when it was held at its least size however far off you were (2026-12-25: a red oval over the whole galaxy).
+ *      another than when it was held at its least size however far off you were (2026-12-25: a red oval over the whole galaxy), and where that lets go it only shrinks, never at a leap. A sun not yet gathering is not there at
+ *      all; one that gathers far off is one cell. And a blast's flash fills the sky of its own worlds, not of a galaxy you have rolled half out of.
  * Plants (SHELL_PLANT=name, or --plants): each must fail at the claim named. `todays-gap`: its true size and no other, as it was.
  * Run: node Temp/check-omega-one-shell.cjs [--plants]
  */
@@ -37,6 +38,8 @@ const PLANTS = {
   'rim-stays-in-the-galaxy': ['2', ENDS, 'wide: smooth(GLIDE.wide[0], GLIDE.wide[1], truly)', 'wide: 1'],
   'stays-in-the-hearth': ['5', ENDS, 'veil * bodyLeft(hearth)', 'veil'],
   'red-oval': ['6', 'starfieldplus/cradle.ts', 'Math.min(CRADLE.least, way / CRADLE.ring)', 'CRADLE.least'],
+  'crosses-for-the-unborn': ['6', SYSTEMS, 'if (glows > 0.02) farCell(', 'if (glows > -1) farCell('],
+  'flash-at-any-distance': ['6', ENDS, 's.near ? smooth(0.02, 0.15, (s.cells * system.reach) / Math.max(w, h)) : 0', 's.near ? 1 : 0'],
   'too-small-close-by': ['6', 'starfieldplus/cradle.ts', 'Math.min(CRADLE.least, way / CRADLE.ring)', '0'],
   'met-and-missed': ['3', SHELL, 'smaller(sum, Math.max(0, Math.min(4, Math.ceil(Math.log2(side / (2 * far) / 1.25)))))', 'smaller(sum, 0)'],
 };
@@ -99,6 +102,16 @@ function measured(px, w, h, cx, cy, r) {
 /** How much two shapes lie on each other: what is lit in both, of what is lit in either (lit: a sixth of its brightest places). */
 const overlap = (a, b) => { const lit = (p) => { const top = [...p].sort((q, s) => s - q)[40]; return p.map((q) => (q > top / 6 ? 1 : 0)); }; const [m, n] = [lit(a), lit(b)]; let [both, either] = [0, 0]; for (let i = 0; i < m.length; i += 1) { both += m[i] & n[i]; either += m[i] | n[i]; } return both / Math.max(1, either); };
 
+/** The marks of the unborn, and a flash, by how far off one is. */
+function marks(g, k, draw, palette, ground) {
+  const NOW = K.at('starfieldplus/sun-now'), P = K.at('starfieldplus/powers'), W = K.at('starfieldplus/whereabouts'), [w, h] = [480, 270], { book, f } = NOW.livedBy(g), now = f * 1200, other = (a, b) => a.reduce((n, c, i) => n + Number(c !== b[i]), 0), s = g.systems[k];
+  const pic = (born) => { const mine = { ...book, born: Int32Array.from(book.born), dies: Int32Array.from(book.dies) }; mine.born[k] = born; mine.dies[k] = born + 300; NOW.livesIn(g, mine, f); const px = new Uint32Array(w * h); draw(px); return px; }, was = g.sb.how[k];
+  const [later, gathering] = [pic(Math.round(now) + 200), pic(Math.round(now) + 5)]; g.sb.how[k] = P.GONE ?? P.HOLE ?? 9; const without = pic(Math.round(now) + 200); g.sb.how[k] = was; NOW.livesIn(g, book, f);
+  const eye = W.galaxyCameraOf(g), flash = (cells) => { const px = new Uint32Array(w * h), sun = Object.assign(NOW.newSunNow(), { ...NOW.sunHere(g, k), flash: 1, puffs: 0, state: 'gone' }); NOW.livesIn(g, { ...book, end: Uint8Array.from(book.end, (e, i) => (i === k ? K.at('cyclical/sun-fate').END.blast : e)), dies: Int32Array.from(book.dies, (d, i) => (i === k ? Math.floor(now) : d)), mass: Int32Array.from(book.mass, (m, i) => (i === k ? 12000 : m)) }, f); EN.noEnds(g); EN.endSeen(k, sun, 10, 240, 135, cells, 1, true); EN.drawEnds(g, px, w, h, eye, ground, palette.white, true, 0, palette); NOW.livesIn(g, book, f); return px.filter((c) => c !== 0).length / (w * h); };
+  const [near, far] = [flash((0.25 * w) / s.reach), flash((0.004 * w) / s.reach)];
+  console.log(`6: a sun born long after now changes ${other(later, without)} cells, one that gathers ${other(gathering, without)}; a flash takes ${(100 * near).toFixed(0)} in 100 of the picture among its worlds, ${(100 * far).toFixed(1)} from far off`);
+  ok(other(later, without) === 0, `6: a sun not yet gathering is not there (${other(later, without)} cells)`); ok(other(gathering, without) <= 1, `6: one that gathers far off is one cell (${other(gathering, without)})`); ok(near > 0.4 && far < 0.06, `6: a flash fills the sky of its own worlds and not a galaxy's (${near.toFixed(2)}, ${far.toFixed(3)})`);
+}
 /** The cradle of sun `k`, just before it lights and while it clears, as you roll away from it. */
 function cradle(g, k) {
   const { CRADLE } = K.at('starfieldplus/cradle'), W = K.at('starfieldplus/whereabouts'), NOW = K.at('starfieldplus/sun-now'), [w, h] = [480, 270], s = g.systems[k], eye = W.galaxyCameraOf(g), had = CRADLE.least; let [alike, close, worst] = [0, 0, 0]; const said = [];
@@ -108,6 +121,7 @@ function cradle(g, k) {
     if (way >= had * CRADLE.ring) { close += 1; alike += Number(px.every((c, i) => c === full[i])); } worst = Math.max(worst, far - Math.max(way, r * CRADLE.ring)); if (half === 'all' && said.length < 40) said.push([way, far]);
   }
   console.log(`6: the clump, its worlds' ways against how far out it is drawn: ${said.filter((_, n) => n % 5 === 0).map(([way, far]) => `${way.toFixed(1)}: ${far.toFixed(1)}`).join('; ')}; alike close by ${alike} of ${close}`);
+  { let [was, leap] = [Infinity, 0]; for (let r = 3; r > 0.002; r *= 0.98) { const px = new Uint32Array(w * h); EN.cradleOf(g, px, w, h, k, Object.assign(NOW.newSunNow(), { gathers: 0.9 }), 240.5, 135.5, r, eye, K.ground, 'all', true); let far = 0; for (let i = 0; i < px.length; i += 1) if (px[i] !== 0) far = Math.max(far, Math.hypot((i % w) + 0.5 - 240.5, Math.floor(i / w) + 0.5 - 135.5)); if (was !== Infinity) leap = Math.max(leap, Math.abs(far - was)); was = far; } ok(leap < 2.6, `6: rolling out a fiftieth at a time a cradle's edge never leaps by more than ${leap.toFixed(1)} cells (2.6: its rim is ragged)`); }
   ok(close >= 9 && alike === close, `6: close by not a cell of a cradle is another (${alike} of ${close} alike)`); ok(worst < 1.5, `6: no cradle is drawn wider than the ways of its worlds (by ${worst.toFixed(1)} cells)`); ok(said.at(-1)[1] === 0, '6: from far off there is none of it');
 }
 if (on('2') || on('6')) {
@@ -183,7 +197,7 @@ if (on('2') || on('6')) {
       way.forEach((q, k) => ok(k === 0 || q.r <= way[k - 1].r + 1e-6, `2: a ${name}: rising out of its galaxy it never grows (${q.r.toFixed(2)} at ${k} of 20)`));
       ok(way[20].lit === 1, `2: a ${name}: from outside its galaxy it is one cell (${way[20].lit})`); ok(lost.lit === 0, `2: a ${name}: with HEARTH's light whole there is none of it (${lost.lit})`);
     }
-    if (on('6')) cradle(g, sun);
+    if (on('6')) { cradle(g, sun); marks(g, sun, (px) => { env.still = true; Object.assign(g, { clock: 1000, t: 1000 }); D.omegaEngine.render(state, values, px, palette, env); env.still = false; }, palette, ground); }
     const first = steps[0], room = steps.filter((q) => q.r > 12);
     console.log(`2: ${name}: ${steps.filter((_, k) => k % 4 === 0).map((q) => `${q.r.toFixed(1)} cells, light ${(q.light / first.light).toFixed(2)}${q.outside > 0 ? ` (${q.outside.toFixed(2)} outside, ${q.other} cells)` : q.truly < 1.9 ? ` (${q.truly.toFixed(2)} in truth, ${q.other} cells)` : ''}`).join('; ')}; least on the step before, while over twelve cells: ${Math.min(...room.slice(1).map((q, k) => overlap(q.plate, room[k].plate))).toFixed(2)}`);
     ok(first.r > 60 && room.length >= 5 && steps.at(-1).r < 2 && steps.some((q) => q.truly < 0.8 && q.outside <= 0), `2: a ${name}: from ${first.r.toFixed(0)} cells to its rim down to one star, ${gone} steps where HEARTH has taken its place, ${room.length} steps with room for a shape`);
