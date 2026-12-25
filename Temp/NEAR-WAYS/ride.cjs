@@ -176,6 +176,33 @@ function wayOut(stills, rolls = 200) {
 (async () => {
   const t0 = Date.now();
   if (way === 'cast') return;
+  if (way === 'which') {
+    // Which suns a hand reaches, from among them: the pointer at 600 even places; by today's rule (the nearest on the screen) and by the light that comes. Then all the galaxy's suns, for how many there are of each.
+    const N = K.at('starfieldplus/near-ways').NEAR_WAYS, V = K.at('cyclical/variety'), SN = K.at('starfieldplus/sun-now'), road = K.at('cyclical/road');
+    const kindOf = (k) => { const kelvin = V.kelvinOf(SN.heatSeen(g, k, g.systems[k].heat)); return kelvin < 3900 ? 'red' : kelvin < 5300 ? 'orange' : kelvin < 6200 ? 'yellow' : kelvin < 8000 ? 'white' : 'blue'; };
+    const tell = (list) => ['red', 'orange', 'yellow', 'white', 'blue'].map((c) => `${c} ${Math.round((100 * list.filter((x) => x === c).length) / Math.max(1, list.length))}`).join(', ');
+    const many = Number(gv().systems), all = [];
+    for (let k = 0; k < Math.min(many, g.systems.length); k += 1) if ((SN.sunHere(g, k)?.light ?? 1) > 0) all.push(kindOf(k));
+    console.log(`WHICH ${which}: of its ${all.length} suns, in 100: ${tell(all)}`);
+    for (const from of [0.34, 0.26, 0.18]) {
+      process.env.FROM = String(from);
+      for (const on of [false, true]) {
+        N.on = on; among();
+        const taken = [], home = JSON.stringify({ zoom: g.visit.zoom, shown: g.visit.shown, yaw: g.visit.yaw, pitch: g.visit.pitch, system: g.visit.system });
+        for (let q = 0; q < 600; q += 1) {
+          const x = 30 + ((q * 0.754877) % 1) * (W - 60), y = 20 + ((q * 0.569840) % 1) * (H - 40);
+          const saved = g.visit; g.visit = { ...saved }; const outer = { ...g.outer }, visited = [...g.visited];
+          delete g.visit.pick;
+          road.roadIn(g, gv(), { x, y }, 1e9 + q * 1e6);
+          if (g.visit.spot === undefined && g.visit.heart === undefined) taken.push(kindOf(g.visit.system));
+          g.visit = saved; Object.assign(g.outer, outer); g.visited = visited;
+        }
+        void home;
+        console.log(`WHICH ${which}, from ${from} of the way out, ${on ? 'by the light that comes' : 'today'}: a sun taken at ${taken.length} of 600 places, in 100: ${tell(taken)}`);
+      }
+    }
+    return;
+  }
   if (way === 'time') {
     // What the new parts cost: a picture with them and one without in turns, at five places of the way (one process, one machine: only the two beside each other mean anything).
     const N = K.at('starfieldplus/near-ways').NEAR_WAYS;

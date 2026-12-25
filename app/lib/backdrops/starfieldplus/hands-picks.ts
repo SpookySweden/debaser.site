@@ -28,6 +28,8 @@ function setOff(state: StarState, planet: number, values: Values): void {
   delete visit.heading;
   delete visit.lean;
 }
+/** How many cells from its sun a world stands clear of it. */
+const CLEAR_OF_SUN = 12;
 /** Where nothing is near, a roll carries farther: 1.6 times, not 1.25. */
 const WAY_IN = 1 / 1.6;
 
@@ -167,7 +169,9 @@ export function wheelAt(state: StarState, inward: boolean, values: Values, point
   }
   if (inward) {
     const under = pointer === null ? -2 : pickedInVisit(state, visit, pointer.x, pointer.y);
-    const picked = pointer !== null && state.features.omega && keepsTo(state, visit, under, pointer.x, pointer.y) ? -2 : under;
+    const kept = pointer !== null && state.features.omega && keepsTo(state, visit, under, pointer.x, pointer.y) ? -2 : under;
+    // (NEAR WAYS: a world is pointed at only once it stands clear of its sun. Far out its cell lies under a pointer kept on the sun, and the whole system was skipped for it.)
+    const picked = NEAR_WAYS.on && NEAR_WAYS.way && kept >= 0 && visit.planet < 0 && Math.hypot(state.pickX[kept] - state.lastX[visit.system], state.pickY[kept] - state.lastY[visit.system]) < CLEAR_OF_SUN ? -2 : kept;
     // Out in the PULL-BACK, rolled in over another star it flies there (A STAR TO CLICK). Nearer in, the wheel only comes
     // nearer: the pointer wandering over a faint star while zooming on a sun never jumps you somewhere else.
     const other = picked === -2 && pointer !== null && pulledBack(visit) > 0 ? bodyUnder(state, pointer.x, pointer.y) : null;

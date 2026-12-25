@@ -2,6 +2,9 @@ import type { Values } from '../knobs';
 import { bodyUnder } from '../starfieldplus/hands-picks';
 import { darkOf, HOLE_FAR } from '../starfieldplus/hole-far';
 import { gone } from '../starfieldplus/loose';
+import { lightOfSun } from '../starfieldplus/beacons';
+import { heatSeen, sunHere } from '../starfieldplus/sun-now';
+import { kelvinOf } from './variety';
 import { farNow } from '../starfieldplus/faraway';
 import { NEAR_WAYS } from '../starfieldplus/near-ways';
 import { endPitchOf, farEnd, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
@@ -247,6 +250,31 @@ function sunUnder(galaxy: StarState, values: Values, x: number, y: number, reach
   return best;
 }
 
+/**
+ * NEAR WAYS: the sun a hand means at a cell: the one whose light is strongest there. What comes from a sun falls as the square of how far off it is, and spreads about its point as the square of how far
+ * from it one looks. So a great sun a few cells off is taken before a dim one a cell off, as an eye would, and a dim one is reached by pointing right at it. No sun is made, moved or counted another way:
+ * most are small and red still; most of what one SEES never was.
+ */
+function sunSeenAt(galaxy: StarState, values: Values, x: number, y: number, reach: number): number {
+  const camera = galaxyCam(galaxy);
+  const count = shownOf(galaxy, values);
+  let best = -1;
+  let most = 0;
+  for (let k = 0; k < count; k += 1) {
+    if (gone(galaxy.sb, k) || Number.isNaN(galaxy.lastX[k])) continue;
+    const gap2 = (galaxy.lastX[k] - x) ** 2 + (galaxy.lastY[k] - y) ** 2;
+    if (gap2 > reach * reach) continue;
+    const sun = sunHere(galaxy, k);
+    if (sun !== null && sun.light <= 0) continue;
+    const at = sunAt(galaxy, k);
+    const far2 = (at.x - camera.x) ** 2 + (at.y - camera.y) ** 2 + (at.z - camera.z) ** 2;
+    const wide = sun === null || sun.state === 'ember' ? 1 : sun.size;
+    const light = (lightOfSun((galaxy.systems[k].radius / galaxy.span) * wide, kelvinOf(heatSeen(galaxy, k, galaxy.systems[k].heat))) * (sun === null ? 1 : sun.light)) / Math.max(1e-9, far2 * (gap2 + 2));
+    if (light > most) [best, most] = [k, light];
+  }
+  return best;
+}
+
 /** The sun nearest a place; -1: none is left. */
 function sunNearest(galaxy: StarState, values: Values, to: Vec): number {
   let best = -1;
@@ -444,7 +472,7 @@ function heartFromSun(galaxy: StarState, values: Values, at: { x: number; y: num
 /** What a roll in at the pointer goes to, chosen: nothing moves. */
 function choose(galaxy: StarState, visit: Visit, values: Values, x: number, y: number): void {
   if (chooseHeart(galaxy, visit, values, x, y)) return;
-  const sun = sunUnder(galaxy, values, x, y, ROAD.sun);
+  const sun = NEAR_WAYS.on ? sunSeenAt(galaxy, values, x, y, ROAD.sun) : sunUnder(galaxy, values, x, y, ROAD.sun);
   if (sun >= 0) {
     if (sun !== visit.system || visit.spot !== undefined) follow(galaxy, visit, sun, undefined, values);
     return;
@@ -456,7 +484,7 @@ function choose(galaxy: StarState, visit: Visit, values: Values, x: number, y: n
 
 /** Near the spot, what is followed becomes a sun: the one nearest the pointer, or nearest the spot. */
 function land(galaxy: StarState, visit: Visit, values: Values, spot: Vec, at: { x: number; y: number } | null): boolean {
-  const near = at === null ? -1 : sunUnder(galaxy, values, at.x, at.y, ROAD.reach);
+  const near = at === null ? -1 : NEAR_WAYS.on ? sunSeenAt(galaxy, values, at.x, at.y, ROAD.reach) : sunUnder(galaxy, values, at.x, at.y, ROAD.reach);
   const sun = near >= 0 ? near : sunNearest(galaxy, values, spot);
   // (The one still coming to the middle goes on coming.)
   if (sun === visit.system && visit.spot === undefined && visit.off === undefined && comingRound(visit)) return true;
