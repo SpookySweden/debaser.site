@@ -1,6 +1,7 @@
 import { GROWN_FIRE } from './starfieldplus/terrain/grown/fire';
 import { omegaDoor } from './cyclical/block-door';
 import { fluidEngine } from './fluid/sim';
+import { byCard } from './last-hand-switch';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
 import { starfieldplusEngine } from './starfieldplus/sim';
@@ -103,7 +104,7 @@ function draw(): void {
   env.ground = ground;
   engine.render(state, values, pixels, palette, env);
   if (ground !== 0) for (let i = 0; i < pixels.length; i += 1) if (pixels[i] === 0) pixels[i] = ground;
-  context.putImageData(image, 0, 0);
+  if (!byCard(context, image)) context.putImageData(image, 0, 0);
 }
 
 self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
