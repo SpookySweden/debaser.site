@@ -1,12 +1,20 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { marksNow, subscribeToMarks } from '../../lib/backdrops/marks';
-import { placeNames, POST_ACTION, type PostSays } from '../../lib/backdrops/post-names';
+import { MAP_ON, mapAsked, placeNames, POST_ACTION, type PostSays } from '../../lib/backdrops/post-names';
 import { fireBackdropAction } from '../../lib/backdrops/runtime';
 
+/** Once asked for in the address it stays, whatever a window does to the address. */
+let wantedOnce = false;
+const asked = () => (wantedOnce ||= mapAsked(window.location.search));
+/** What of the page's own stands over the sky: no word goes under it. */
+const KEPT = '[data-cyclical-readout], [data-dock], .cyclical-ruler-name';
+/** How often that is said again until the sky answers (its thread may still be starting). */
+const AGAIN_MS = 700;
+
 /**
- * THE POSTS (docs/lanes/the-posts/BRIEF.md): the words of a galaxy's map, over the sky and behind every window: its great suns, its arms, its heart, what nobody has charted, its ruler. What stands there and where is the
+ * THE GALAXY'S MAP (docs/lanes/galaxy-map/BRIEF.md): its words, over the sky and behind every window: a galaxy's great suns, two of its arms, its heart, what nobody has charted, its ruler. What stands there and where is the
  * sky's to say (`../../lib/backdrops/cyclical/post-map.ts`); here each is measured and put beside its own thing, off the others (`placeNames`). They come with the map and go with the first roll. Type only. A great sun's
  * name takes a click, as the sun does; the wheel over it is the sky's.
  */
@@ -15,6 +23,14 @@ export default function PostNames() {
   const box = useRef<HTMLDivElement>(null);
   const down = useRef<{ x: number; y: number } | null>(null);
   const now = marks?.posts;
+  const answered = now !== undefined;
+  useEffect(() => {
+    if (answered || !asked()) return;
+    const say = () => fireBackdropAction('cyclical', MAP_ON);
+    say();
+    const timer = window.setInterval(say, AGAIN_MS);
+    return () => window.clearInterval(timer);
+  }, [answered]);
   const cell = marks?.cell ?? 1;
   // (Gone, the last ones stand while they fade.)
   const [last, setLast] = useState<PostSays | null>(null);
@@ -26,7 +42,8 @@ export default function PostNames() {
     if (element === null || says === null || says === undefined) return;
     const spans = new Map([...element.querySelectorAll<HTMLElement>('[data-post-name]')].map((each) => [each.dataset.postName, each]));
     const bar = parseFloat(document.documentElement.style.getPropertyValue('--bottom-bar')) || 0;
-    const placed = placeNames(says, (name) => { const size = spans.get(name.id)?.getBoundingClientRect(); return { w: (size?.width ?? 0) / cell, h: (size?.height ?? 0) / cell }; }, window.innerWidth / cell, window.innerHeight / cell, bar / cell);
+    const kept = [...document.querySelectorAll(KEPT)].map((each) => each.getBoundingClientRect()).filter((r) => r.width > 0).map((r) => ({ x: r.x / cell, y: r.y / cell, w: r.width / cell, h: r.height / cell }));
+    const placed = placeNames(says, (name) => { const size = spans.get(name.id)?.getBoundingClientRect(); return { w: (size?.width ?? 0) / cell, h: (size?.height ?? 0) / cell }; }, window.innerWidth / cell, window.innerHeight / cell, bar / cell, kept);
     for (const span of spans.values()) span.dataset.placed = 'no';
     for (const { name, x, y } of placed) {
       const span = spans.get(name.id);

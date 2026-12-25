@@ -95,6 +95,22 @@ Hooks: `step-visit.ts` (the slant; no view turns by itself out there), `cyclical
 `cyclical/dive.ts` (the map's steps, its click, its words), `mark-live.ts` (`markStar`), `marks.ts`. Proof: `Temp/check-omega-posts.cjs` (`--plants`); times `Temp/posts/browser.cjs`; what pops `Temp/posts/slow.cjs`; the film
 `Temp/posts/film.cjs`; one look at the way `Temp/posts/strip.cjs`, at a map `Temp/posts/map.cjs`.
 
+## Into a galaxy (GALAXY ARMS and GALAXY SUNS, 2026-12-25)
+
+One switch for both, `ARMS.on` in `starfieldplus/arms.ts` (off; `?arms=1` turns it on for one tab, and `POSTS.on` with it). NATURAL only, a lit spiral. What is not right yet: `docs/lanes/galaxy-arms/REPORT.md`.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/arms-clouds.ts` | where a galaxy's dark and lit clouds lie (`CLOUDS`; dealt once, some at a time: `cloudsReady`), how many it has by its gas and young suns, and one picture of them |
+| `starfieldplus/arms-kernel.ts` | how they are drawn, from `Temp/arms/clouds.c` by `Temp/arms/build.sh`; never edited by hand |
+| `starfieldplus/arms-seam.ts` | what the clouds leave for the suns: how much light comes through at a dot, and from how far off (`through`) |
+| `starfieldplus/arms-suns.ts`, `arms-knots.ts`, `arms-suns-kernel.ts` | the suns (docs/lanes/galaxy-suns) |
+| `starfieldplus/posts.ts` | the way down with them on (`PATH_ARMS`, `HAND_ARMS`, `LEAVES_ARMS`, `cloudsNow`) |
+| `starfieldplus/posts-haze.ts` | the far haze behind them (`LOOK_ARMS`, by age and by how high one is) |
+| `components/backdrops/ArmsAsked.tsx` | tells the sky what the address asks |
+
+Proof: `Temp/check-omega-arms.cjs` (`--plants`); times `Temp/arms/browser.cjs`; a ride roll by roll `Temp/arms/ride.cjs`; flashes against the dear truth `Temp/arms/count.cjs`; the film `Temp/arms/film.cjs`.
+
 ## Suns' lives (2026-12-23)
 
 ONE switch, `SUNS_LIVE.on` in `starfieldplus/sun-now.ts` (on since 2026-12-23): off, every sun is as it always was. On, a galaxy's suns live by its book.

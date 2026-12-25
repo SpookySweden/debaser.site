@@ -17,6 +17,7 @@ import CyclicalReadout from './CyclicalReadout';
 import OmegaBlock from './OmegaBlock';
 import OmegaJourney from './OmegaJourney';
 import SkySound from './SkySound';
+import ArmsAsked from './ArmsAsked';
 import PostNames from './PostNames';
 import StormTags from './StormTags';
 
@@ -64,6 +65,7 @@ export default function Backdrops() {
       <Contained name="the MYSTIFY background"><CanvasBackdrop engine={mystifyEngine} /></Contained>
       <Contained name="the OMEGA background"><CanvasBackdrop engine={webDoor} /></Contained>
       <Contained name="the storms' names"><StormTags /></Contained>
+      <Contained name="the way into a galaxy"><ArmsAsked /></Contained>
       <Contained name="a galaxy's map"><PostNames /></Contained>
       <Contained name="OMEGA's corner words"><CyclicalReadout /></Contained>
       <Contained name="OMEGA's block"><OmegaBlock /></Contained>

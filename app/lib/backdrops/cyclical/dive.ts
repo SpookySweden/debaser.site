@@ -38,9 +38,10 @@ import { SUNS_LIVE } from '../starfieldplus/sun-now';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { CHART } from './chart';
 import { drawPostMap, postAfter, postBefore, postRoll, postSays, type Asked } from './post-map';
+import { ARMS, ARMS_OFF, ARMS_ON } from '../starfieldplus/arms';
 import { GALAXY_MAP, POSTS } from '../starfieldplus/posts';
 import { markStar } from './mark-live';
-import { POST_ACTION } from '../post-names';
+import { MAP_ON, POST_ACTION } from '../post-names';
 import { chartedCount, sunWords, systemChart } from './chart-words';
 import { skeletonOf, type Skeleton } from './skeleton';
 import { breathAt, breathList, drawBreath, driftIn, driftTarget, driftTurn, driftWant, drawHomeLabel, drawOrbitDots, GROUNDLESS_LINE, HOME_READINGS, homeWorldFacts, LABEL_FROM_SCALE, ORBIT_DOTS, readHomeAction, warmLight, worldLine, type HomeSky } from './home-arrival';
@@ -1544,8 +1545,9 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
     const turning = state.rung === 'galaxy' ? driftStep(state, galaxy, env) : null;
     const yawWas = turning?.yaw ?? 0;
     paceGalaxy(galaxy, state.cosmos.root.sandbox.clock, gv);
-    if (POSTS.on && state.rung === 'galaxy') roadBack(galaxy, gv);
     const post = postAsked(state, gv);
+    // (THE POSTS: rolled out past where one thing was let go for another, the one before is taken up again.)
+    if (POSTS.on && state.rung === 'galaxy') roadBack(galaxy, gv);
     if (post !== null) postBefore(post, env);
     if (state.rung !== 'in' || state.fade > 0 || (state.stand?.steps ?? 0) > 0) followLine(state, galaxy, gv);
     if (env.still === true) letTurnGo(galaxy);
@@ -1610,12 +1612,13 @@ function sparkleNow(state: OmegaState, galaxy: StarState, values: Values, whole:
   joinSparkle(galaxy, state.seed, state.cosmos.n, sunsFate(state), shareNow(state.cosmos, values), minutesOf(values), momentOf(state.cosmos), CYCLICAL_CLOCK.now(), whole);
 }
 
-/** THE POSTS: what a galaxy's map is asked with (`post-map.ts`); null: switched off, or not in a galaxy. */
+/** THE GALAXY'S MAP: what it is asked with (`post-map.ts`); null: switched off, or not in a galaxy. (One not lit yet, burnt out or swallowed has none.) */
+const DEAD: ReadonlySet<string> = new Set(['unlit', 'spent', 'swallowed']);
 function postAsked(state: OmegaState, values: Values): Asked | null {
   const { galaxy } = state;
   const structure = !GALAXY_MAP.on || galaxy === null || state.rung !== 'galaxy' ? undefined : STRUCTURE_OF.get(galaxy);
   if (galaxy === null || structure === undefined) return null;
-  return { galaxy, kind: structure.kind, chart: structure.chart, skeleton: () => chartSkeleton(state.seed, structure.kind), values, lit: values.starless !== true && !state.dark };
+  return { galaxy, kind: structure.kind, chart: structure.chart, skeleton: () => chartSkeleton(state.seed, structure.kind), values, lit: values.starless !== true && !state.dark && !DEAD.has(state.phase?.place.stage ?? 'burning'), cell: cyclicalEngine.cell(values) };
 }
 
 export function renderOmega(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, env: EngineEnv): void {
@@ -1975,6 +1978,17 @@ let stillRoll = 0;
 export function actOmega(state: OmegaState, action: string, values: Values, env: EngineEnv): void {
   // What HOME's keys show, told by the page on a timer: never a touch.
   if (takeShow(state, action)) return;
+  // THE GALAXY'S MAP asked for in the address: the page is answered with no names, and says it no more.
+  // GALAXY ARMS, asked for in the address: the way into a galaxy, its clouds and its suns.
+  if (action === ARMS_ON || action === ARMS_OFF) {
+    ARMS.on = POSTS.on = action === ARMS_ON;
+    return;
+  }
+  if (action === MAP_ON) {
+    if (!GALAXY_MAP.on || state.postTold === undefined) state.postTold = { told: '-' };
+    GALAXY_MAP.on = true;
+    return;
+  }
   // HOME's drift: a key or the wheel is a touch (the home and SANDBOX's clock, told by the page on a timer, are not).
   if (state.drift !== undefined && readHomeAction(action) === undefined && readSandboxAction(action) === null) state.drift.alone = 0;
   if (action !== SCENE_SAVE && readHomeAction(action) === undefined && readSandboxAction(action) === null) state.parked = state.stay = null;
@@ -2097,7 +2111,7 @@ export function actOmega(state: OmegaState, action: string, values: Values, env:
     return;
   }
   const gv = galaxyValues(state, values);
-  // THE POSTS: a great sun's name clicked is that sun clicked; any other touch puts the map out.
+  // THE GALAXY'S MAP: a great sun's name clicked is that sun clicked; any other touch puts the map out.
   const post = postAsked(state, gv);
   if (post !== null && action.startsWith(POST_ACTION)) {
     markStar(state, galaxy, Number(action.slice(POST_ACTION.length)), gv);
@@ -2951,7 +2965,7 @@ export function seen(state: OmegaState, values: Values, pixels: Uint32Array, env
   }
 }
 
-/** THE POSTS: and the words of a galaxy's map, when they change (`post-map.ts`). */
+/** THE GALAXY'S MAP: and the words of a galaxy's map, when they change (`post-map.ts`). */
 function withPosts(state: OmegaState, base: unknown): unknown {
   const posts = GALAXY_MAP.on || state.postTold !== undefined ? postSays(state.galaxy, state.rung === 'galaxy' && !state.dark, (state.postTold ??= { told: '' })) : undefined;
   return posts === undefined ? base : { mode: state.crashes ?? 'smart', now: 0, rate: 1, marks: [], ...(base as object | undefined), posts };

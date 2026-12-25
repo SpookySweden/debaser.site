@@ -56,5 +56,5 @@ export type ArmsLook = {
 };
 /** What `arms-suns.ts` is to have as `sunsIn`: laid over `pixels`, the brighter of the two in every dot, dimmed by `through(seam, ...)`. `unit`: the galaxy's radius in the camera's numbers; `share`: how much of all this is there, 0 to 1. */
 export type SunsIn = (pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, look: ArmsLook, share: number) => void;
-/** Who draws them. Until the two lanes are joined there is nobody here and the galaxy's own few grains stand in; joining is one line in `hearth-live.ts`: `SUNS.in = sunsIn;`, imported from `arms-suns.ts`. */
-export const SUNS = { in: null as SunsIn | null };
+/** Who draws them. `hearth-live.ts` puts `arms-suns.ts` here; with nobody (a check) the galaxy's own few grains stand in. `ready`: a piece of what they need made ahead, asked a picture at a time while one is still outside. */
+export const SUNS = { in: null as SunsIn | null, ready: null as ((look: ArmsLook) => boolean) | null };
