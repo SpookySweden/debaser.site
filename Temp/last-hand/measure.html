@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>LAST HAND: what a picture costs</title>
+<style>
+  body { margin: 0; background: #000; color: #fff; font: 18px/1.4 monospace; }
+  main { max-width: 1240px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 34px; margin: 0 0 6px; }
+  #say { font-size: 34px; line-height: 1.25; min-height: 90px; }
+  #stage { height: 330px; }
+  #stage canvas { image-rendering: pixelated; display: none; }
+  #stage canvas.on { display: block; }
+  table { border-collapse: collapse; margin: 10px 0 18px; }
+  th, td { border: 1px solid #777; padding: 6px 16px; text-align: right; }
+  td { font-size: 32px; }
+  th:first-child { text-align: left; font-weight: normal; }
+  .warn { color: #ff0; }
+  textarea { width: 100%; height: 230px; background: #111; color: #fff; font: 14px monospace; }
+</style>
+<main>
+  <h1>What does a picture cost?</h1>
+  <div id="say">Starting. Leave this window in front and touch nothing for a minute.</div>
+  <div id="card"></div>
+  <div id="stage"></div>
+  <div id="out"></div>
+</main>
+<script id="thread" type="text/plain">
+// The same arrangement as the site: the page keeps the clock, a thread owns the visible canvas and draws on it.
+const VERT = `#version 300 es
+void main() { gl_Position = vec4(float((gl_VertexID << 1) & 2) * 2.0 - 1.0, float(gl_VertexID & 2) * 2.0 - 1.0, 0.0, 1.0); }`;
+const FRAG = `#version 300 es
+precision highp float; precision highp int; precision highp usampler2D;
+uniform usampler2D picture; uniform int high; out vec4 cell;
+void main() {
+  uvec4 p = texelFetch(picture, ivec2(int(gl_FragCoord.x), high - 1 - int(gl_FragCoord.y)), 0);
+  cell = vec4((p.rgb * p.a * 2u + 255u) / 510u, p.a) / 255.0;
+}`;
+let soft = false;
+function card(canvas) {
+  const want = { alpha: true, premultipliedAlpha: true, antialias: false, depth: true, stencil: false, preserveDrawingBuffer: false, powerPreference: 'high-performance' };
+  let gl = canvas.getContext('webgl2', { ...want, failIfMajorPerformanceCaveat: true });
+  if (!gl) { soft = true; gl = canvas.getContext('webgl2', want); }
+  if (!gl) return null;
+  const { width: w, height: h } = canvas, p = gl.createProgram();
+  for (const [kind, text] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]]) { const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null;
+  gl.useProgram(p);
+  gl.uniform1i(gl.getUniformLocation(p, 'high'), h);
+  gl.bindVertexArray(gl.createVertexArray());
+  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8UI, w, h);
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+  gl.disable(gl.DITHER); gl.disable(gl.BLEND); gl.viewport(0, 0, w, h);
+  return { gl, draw(bytes) { gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, w, h, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, bytes); gl.drawArrays(gl.TRIANGLES, 0, 3); } };
+}
+function cardName() {
+  const gl = new OffscreenCanvas(1, 1).getContext('webgl2');
+  if (!gl) return 'none';
+  const e = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return name;
+}
+let run = null;
+onmessage = ({ data: m }) => {
+  if (m.name) { postMessage({ name: cardName() }); return; }
+  if (m.canvas) {
+    const { canvas, way, w, h } = m;
+    canvas.width = w; canvas.height = h;
+    const bytes = new Uint8ClampedArray(w * h * 4), cells = new Uint32Array(bytes.buffer), raw = new Uint8Array(bytes.buffer);
+    const image = new ImageData(bytes, w, h);
+    let show = null;
+    if (way === 'a') { const c = canvas.getContext('2d'); show = () => c.putImageData(image, 0, 0); }
+    if (way === 'b') {
+      const c = canvas.getContext('2d'), own = new OffscreenCanvas(w, h), k = card(own);
+      c.imageSmoothingEnabled = false; c.globalCompositeOperation = 'copy';
+      if (k) show = () => { k.draw(raw); if (k.gl.isContextLost()) return; c.drawImage(own, 0, 0); k.gl.isContextLost(); };
+    }
+    if (way === 'c') { const k = card(canvas); if (k) show = () => { k.draw(raw); k.gl.flush(); }; }
+    run = { canvas, cells, w, h, show, n: 0 };
+    postMessage({ ready: show !== null, soft });
+    return;
+  }
+  const { canvas, cells, w, h, show } = run, n = run.n++;
+  // A moving picture, not timed: bands that slide, and empty cells between them.
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const v = (x + n) ^ (y + (n >> 1)); cells[i] = v & 24 ? (0xff000000 | (v * 66051)) >>> 0 : 0; }
+  let t = performance.now();
+  show();
+  const thread = performance.now() - t;
+  let whole = null;
+  if (m.finish) {
+    // To the very end: one cell of what is now on the canvas is asked back, by the same road for all three ways.
+    const s = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+    s.drawImage(canvas, 0, 0); s.getImageData(0, 0, 1, 1);
+    whole = performance.now() - t;
+  }
+  postMessage({ thread, whole });
+};
+</script>
+<script>
+const QUICK = location.hash === '#quick' ? 0.06 : 1;
+const WARM = 700 * QUICK, PLAIN = 5300 * QUICK, FINISH = 3600 * QUICK; // six runs of 9.6 s: a minute
+const SIZES = [[384, 216], [600, 323]];
+const WAYS = { a: "(a) today's: putImageData", b: '(b) the card, then drawImage', c: "(c) a visible canvas of the card's own" };
+const $ = (id) => document.getElementById(id);
+const frame = () => new Promise((r) => requestAnimationFrame(r));
+const sorted = (l) => [...l].sort((x, y) => x - y);
+const at = (l, part) => sorted(l)[Math.min(l.length - 1, Math.floor(l.length * part))];
+const mean = (l) => l.reduce((s, x) => s + x, 0) / l.length;
+const ms = (x) => (x === undefined ? 'n/a' : x.toFixed(2));
+const thread = () => new Worker(URL.createObjectURL(new Blob([$('thread').textContent], { type: 'text/javascript' })));
+const ask = (worker, message, list = []) => new Promise((yes, no) => { worker.onmessage = (e) => yes(e.data); worker.onerror = (e) => no(new Error(e.message)); worker.postMessage(message, list); });
+const rows = [];
+let soft = false, name = '', hidden = false;
+document.addEventListener('visibilitychange', () => { hidden ||= document.hidden; });
+
+async function one(w, h, way, n) {
+  $('say').textContent = `${n} of 6. ${w} x ${h}, ${WAYS[way]}`;
+  const canvas = document.createElement('canvas');
+  canvas.className = 'on';
+  canvas.style.height = '320px';
+  $('stage').replaceChildren(canvas);
+  const worker = thread(), off = canvas.transferControlToOffscreen(), ready = await ask(worker, { canvas: off, way, w, h }, [off]);
+  soft ||= ready.soft;
+  if (!ready.ready) { worker.terminate(); rows.push({ w, h, way }); return; }
+  const plain = [], first = [], whole = [], gaps = [], start = performance.now();
+  let last = 0;
+  for (;;) {
+    const now = await frame(), t = performance.now() - start;
+    if (t > WARM + PLAIN + FINISH) break;
+    const finish = t > WARM + PLAIN, got = await ask(worker, { finish });
+    if (t < WARM) first.push(got.thread);
+    else if (finish) whole.push(got.whole);
+    else { plain.push(got.thread); if (last) gaps.push(now - last); last = now; }
+  }
+  worker.terminate();
+  rows.push({ w, h, way, plain, whole, first: first[0], gap: at(gaps, 0.5), gap20: at(gaps, 0.95) });
+}
+
+function show() {
+  const get = (w, way) => rows.find((r) => r.w === w && r.way === way);
+  const lines = [];
+  let html = '', over = false, known = true;
+  for (const [w] of SIZES) {
+    const a = get(w, 'a'), b = get(w, 'b');
+    if (!a.plain?.length || !b.plain?.length) { known = false; continue; }
+    const middle = at(b.plain, 0.5) - at(a.plain, 0.5), average = mean(b.plain) - mean(a.plain);
+    const dear = Math.max(middle, average) > 0.5;
+    over ||= dear;
+    lines.push(`At ${w} wide, (b) costs ${Math.abs(middle).toFixed(2)} ms ${middle >= 0 ? 'MORE' : 'LESS'} than (a) (average: ${average.toFixed(2)}).`);
+  }
+  $('say').innerHTML = soft || !known
+    ? '<span class="warn">NO REAL GRAPHICS CARD HERE. These numbers decide nothing.</span>'
+    : `<b>${over ? 'STOP: (b) is more than 0.5 ms dearer.' : 'GO ON: (b) is within 0.5 ms.'}</b><br>${lines.join('<br>')}`;
+  const text = [`LAST HAND measure. Card: ${name}${soft ? ' (SOFTWARE)' : ''}`, navigator.userAgent, `Hidden during the run: ${hidden ? 'YES, run it again' : 'no'}`, ...lines];
+  for (const [w, h] of SIZES) {
+    html += `<h1>${w} x ${h}</h1><table><tr><th>milliseconds a picture</th><th>THE THREAD WAITS<br>middle</th><th><br>1 in 20</th><th><br>average</th><th>TO THE VERY END*<br>middle</th><th><br>1 in 20</th></tr>`;
+    for (const way of ['a', 'b', 'c']) {
+      const r = get(w, way), p = r.plain?.length ? r.plain : null, q = r.whole?.length ? r.whole : null;
+      const cells = [p && at(p, 0.5), p && at(p, 0.95), p && mean(p), q && at(q, 0.5), q && at(q, 0.95)].map((x) => (x === null ? 'n/a' : ms(x)));
+      html += `<tr><th>${WAYS[way]}</th>${cells.map((c) => `<td>${c}</td>`).join('')}</tr>`;
+      text.push(`${w}x${h} ${way}: thread ${cells.slice(0, 3).join(' / ')}, to the end ${cells.slice(3).join(' / ')}, first ${ms(r.first)}, frames ${ms(r.gap)} / ${ms(r.gap20)}, pictures ${p?.length ?? 0} + ${q?.length ?? 0}`);
+    }
+    html += '</table>';
+  }
+  $('out').innerHTML = `${html}<p>* With one cell asked back from the finished picture. The asking costs something too, and not the same for each way: read it beside the first columns, not alone. The large words above go by the thread's wait. The browser's clock ticks in tenths of a millisecond, so the average says more than the middle where both are small.</p><p>To send on:</p><textarea readonly></textarea>`;
+  $('out').querySelector('textarea').value = text.join('\n');
+  window.done = { text: text.join('\n'), soft };
+}
+
+(async () => {
+  try {
+    const asker = thread();
+    name = (await ask(asker, { name: true })).name;
+    asker.terminate();
+    soft = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+    $('card').textContent = `Graphics card: ${name}`;
+    // The two sizes take the ways in opposite order, so that warming up favours none.
+    const order = [['a', 'b', 'c'], ['c', 'b', 'a']];
+    let n = 0;
+    for (const [s, [w, h]] of SIZES.entries()) for (const way of order[s]) await one(w, h, way, ++n);
+    $('stage').remove();
+    show();
+  } catch (e) {
+    $('say').textContent = `It could not run here: ${e.message}`;
+    window.done = { failed: String(e.message) };
+  }
+})();
+</script>
+</html>
