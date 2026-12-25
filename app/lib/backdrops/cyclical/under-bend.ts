@@ -11,13 +11,13 @@ type V3 = readonly [number, number, number];
 export const BEND = {
   /** Nowhere is cloth drawn or pressed by more than this through all levels together; each level's own share of it. */
   steep: 0.25,
-  share: [0, 0.12, 0.15, 0.15, 0.15, 0.15] as readonly number[],
+  share: [0, 0.1, 0.12, 0.12, 0.12, 0.12] as readonly number[],
   /** Looked for in so many rounds: how far off a thread may lie, and how wide the ways are run together, in cells of the depth's own picture (600 to its width). */
   rounds: [[[9, 26], [7, 16], [5, 10], [4, 7]], [[26, 60], [22, 40], [16, 26], [11, 16], [8, 12]]] as readonly (readonly (readonly [number, number])[])[],
   /** The one steered at is brought all the way: what is left over for it goes with a hump about it, so many times as wide as that is long, and no narrower than so many cells. */
   pin: [13, 60] as readonly number[],
   /** The one steered at looks so many times farther, and thickness counts so many times more to it. */
-  steered: [1.7, 1.7] as readonly number[],
+  steered: [1.45, 1.7] as readonly number[],
   /** And at the last, within so many cells of its thread, to where the layer is thickest as one sees it: through all of its depth. */
   last: 9,
   /** How much a thread's thickness counts against how near it lies. */
@@ -42,7 +42,7 @@ export function bentBy(level: Level, p: Float64Array | Float32Array | number[], 
     const y = p[o + 1] - middle[1];
     const q = (x * x + y * y) / (ball * ball);
     if (q >= 1) return;
-    if (q > 0.1225) much *= 1 - ease((Math.sqrt(q) - 0.35) / 0.65);
+    if (q > 0.01) much *= 1 - ease((Math.sqrt(q) - 0.1) / 0.9);
   }
   const u = (p[o] - from[0]) / cell;
   const v = (p[o + 1] - from[1]) / cell;

@@ -243,5 +243,5 @@ function newLevel({ levels, map, on }: Chain, run: Run, k: number, pin: number, 
   }
   // (Nothing is left of it at the patch's own edge.)
   const ball = DEPTHS.ball * wide - Math.sqrt(by[0] * by[0] + by[1] * by[1]);
-  return levelOf(k, lies, seekers, { from: [at[0] - 0.7 * wide, at[1] - 0.7 * wide], cell: wide / 80, nx: 113, ny: 113, round: false, middle: at, deep: 0.45 * wide, ball: Math.max(0.3 * wide, ball) }, wide, 0.4).level;
+  return levelOf(k, lies, seekers, { from: [at[0] - 0.7 * wide, at[1] - 0.7 * wide], cell: wide / 80, nx: 113, ny: 113, round: false, middle: at, deep: 0.9 * wide, ball: Math.max(0.3 * wide, ball) }, wide, 0.4).level;
 }

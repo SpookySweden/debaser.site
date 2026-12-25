@@ -43,7 +43,7 @@ export const PANE = {
   /** Past its own size a patch has ever fewer points in the window: its light rises by so many doublings a depth, so that the picture doesn't sag before the next one is all there. */
   rises: 0.9,
   /** About so many points a picture, and a layer of it at most: dealt by how much each layer shows, so that a third one coming in takes from the others, little by little. */
-  budget: [46_000, 32_000] as readonly number[],
+  budget: [36_000, 28_000] as readonly number[],
   /** Steps with no use for it, and the helper is let go. */
   ends: 3600,
   /** For the benches: today's picture, with the web kept. */
