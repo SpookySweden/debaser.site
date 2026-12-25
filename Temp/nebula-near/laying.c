@@ -79,6 +79,42 @@ static int placed(f64 a, f64 b) {
     return 1;
   }
 }
+/*
+ * ...and two of them side by side: the same sums in the same order. Wherever either goes another way than most do (behind the eye, nothing there, too near) both are asked one by one.
+ */
+#define D2 wasm_f64x2_splat
+#define M2 wasm_f64x2_mul
+#define A2 wasm_f64x2_add
+#define S2 wasm_f64x2_sub
+#define Q2 wasm_f64x2_div
+#define IN3(x, y, z, n) A2(A2(M2(x, D2(F[n])), M2(y, D2(F[n + 1]))), M2(z, D2(F[n + 2])))
+static void placed2(f64 a1, f64 a2, f64 b, u8 *on, f64 *px, f64 *py) {
+  const V a = wasm_f64x2_make(a1, a2), none = D2(0), b_ = D2(b), focal = D2(F[FOCAL]), Dx = D2(F[DX]), Dy = D2(F[DY]), Dz = D2(F[DZ]);
+  const V dx = A2(A2(M2(D2(F[FX]), focal), M2(D2(F[RX]), a)), M2(D2(F[UX]), b_)), dy = A2(A2(M2(D2(F[FY]), focal), M2(D2(F[RY]), a)), M2(D2(F[UY]), b_)), dz = A2(A2(M2(D2(F[FZ]), focal), M2(D2(F[RZ]), a)), M2(D2(F[UZ]), b_));
+  const f64 gone = F[DX] * F[NX] + F[DY] * F[NY] + F[DZ] * F[NZ], far = F[PLANE] - gone; const V along = IN3(dx, dy, dz, NX), by = D2(BY);
+  V s, x, y, z, u, v;
+  if (!full || far <= 0 || !wasm_i64x2_all_true(wasm_f64x2_gt(along, none))) goto each;
+  s = Q2(D2(far), along); x = A2(Dx, M2(dx, s)); y = A2(Dy, M2(dy, s)); z = A2(Dz, M2(dz, s));
+  for (int turn = 0;; turn++) {
+    const V ahead = IN3(x, y, z, NX);
+    if (!wasm_i64x2_all_true(wasm_f64x2_gt(ahead, none))) goto each;
+    u = M2(Q2(S2(Q2(IN3(x, y, z, TRX), ahead), D2(F[LEFT])), D2(F[WIDE])), D2(tw)); v = M2(Q2(S2(Q2(IN3(x, y, z, TUX), ahead), D2(F[LOW])), D2(F[HIGH])), D2(th));
+    if (turn == 3) break;
+    const V gx = wasm_f64x2_pmin(wasm_f64x2_pmax(M2(Q2(u, D2(tw)), D2(kw - 1)), none), D2(kw - 1.001)), gy = wasm_f64x2_pmin(wasm_f64x2_pmax(M2(Q2(v, D2(th)), D2(kh - 1)), none), D2(kh - 1.001));
+    const V i = wasm_i32x4_trunc_sat_f64x2_zero(gx), j = wasm_i32x4_trunc_sat_f64x2_zero(gy), f = S2(gx, wasm_f64x2_convert_low_i32x4(i)), g = S2(gy, wasm_f64x2_convert_low_i32x4(j));
+    const f32 *p = near_ + wasm_i32x4_extract_lane(j, 0) * kw + wasm_i32x4_extract_lane(i, 0), *q = near_ + wasm_i32x4_extract_lane(j, 1) * kw + wasm_i32x4_extract_lane(i, 1);
+#define PAIR(l) wasm_f64x2_promote_low_f32x4(wasm_v128_load64_zero(l))
+    const V p0 = PAIR(p), q0 = PAIR(q), p1 = PAIR(p + kw), q1 = PAIR(q + kw), l0 = wasm_i64x2_shuffle(p0, q0, 0, 2), r0 = wasm_i64x2_shuffle(p0, q0, 1, 3), l1 = wasm_i64x2_shuffle(p1, q1, 0, 2), r1 = wasm_i64x2_shuffle(p1, q1, 1, 3);
+    const V t = A2(l0, M2(S2(r0, l0), f)), near = A2(t, M2(S2(A2(l1, M2(S2(r1, l1), f)), t), g));
+    if (!wasm_i64x2_all_true(wasm_f64x2_gt(near, none))) goto each;
+    V left = S2(Q2(D2(1), near), D2(gone)); left = wasm_v128_bitselect(left, by, wasm_f64x2_gt(left, by));
+    s = Q2(left, along); x = A2(Dx, M2(dx, s)); y = A2(Dy, M2(dy, s)); z = A2(Dz, M2(dz, s));
+  }
+  on[0] = on[1] = 1; wasm_v128_store(px, u); wasm_v128_store(py, v);
+  return;
+each:
+  on[0] = placed(a1, b); px[0] = putX; py[0] = putY; on[1] = placed(a2, b); px[1] = putX; py[1] = putY;
+}
 static inline int whole(f64 x) { return (int)(long long)x; }
 /* two cells (or the one) of the stack with this before them */
 static inline V over(V was, V own, V keeps) {
@@ -148,17 +184,18 @@ static inline void cells(int i0, int i1, int at, int x, int y, int dx, int dy, i
  * Four look-ups at once of a run that is all inside the tile and laid softly: the same whole sums as `cells`, side by side. Each of its four dots counts by whole 256ths, and what they come to never goes past sixteen bits, so the order of adding is no matter.
  * (Nothing of a dot lets all through that lies behind it, so those of the four that are empty need no asking: only how clear the tones are stays as it was there.)
  */
-static inline void four_(int at, int x, int y, int dx, int dy, int many, int blur, const u8 *noiseX, const u8 *noiseY) {
-  const V one = wasm_i32x4_splat(256), low = wasm_i32x4_splat(255), k = wasm_i32x4_const(0, 1, 2, 3), none = wasm_i32x4_splat(0);
-  const V vx = wasm_i32x4_add(wasm_i32x4_splat(x), wasm_i32x4_mul(k, wasm_i32x4_splat(dx))), vy = wasm_i32x4_add(wasm_i32x4_splat(y), wasm_i32x4_mul(k, wasm_i32x4_splat(dy)));
-  const V sx = wasm_i32x4_sub(vx, wasm_i32x4_splat(FINE >> 1)), sy = wasm_i32x4_sub(vy, wasm_i32x4_splat(FINE >> 1)), wide = wasm_i32x4_splat(tw);
-  const V o = wasm_i32x4_add(wasm_i32x4_mul(wasm_i32x4_shr(sy, 16), wide), wasm_i32x4_shr(sx, 16));
+/* (numbers that need no more than fifteen bits, times each other) */
+#define TIMES(a, b) wasm_i32x4_dot_i16x8(a, b)
+static inline void four_(int at, V vx, V vy, int many, V by, V wide, const u8 *noiseX, const u8 *noiseY) {
+  const V one = wasm_i32x4_splat(256), low = wasm_i32x4_splat(255), none = wasm_i32x4_splat(0);
+  const V sx = wasm_i32x4_sub(vx, wasm_i32x4_splat(FINE >> 1)), sy = wasm_i32x4_sub(vy, wasm_i32x4_splat(FINE >> 1));
+  const V o = wasm_i32x4_add(TIMES(wasm_i32x4_shr(sy, 16), wide), wasm_i32x4_shr(sx, 16));
   const u32 *q0 = dots + wasm_i32x4_extract_lane(o, 0), *q1 = dots + wasm_i32x4_extract_lane(o, 1), *q2 = dots + wasm_i32x4_extract_lane(o, 2), *q3 = dots + wasm_i32x4_extract_lane(o, 3);
   /* (the upper two dots of two look-ups in one, and the lower two) */
   const V a0 = wasm_v128_load64_lane(q1, wasm_v128_load64_zero(q0), 1), b0 = wasm_v128_load64_lane(q1 + tw, wasm_v128_load64_zero(q0 + tw), 1), a1 = wasm_v128_load64_lane(q3, wasm_v128_load64_zero(q2), 1), b1 = wasm_v128_load64_lane(q3 + tw, wasm_v128_load64_zero(q2 + tw), 1);
   if (!wasm_v128_any_true(wasm_v128_or(wasm_v128_or(a0, b0), wasm_v128_or(a1, b1)))) return;
   const V fx = wasm_v128_and(wasm_i32x4_shr(sx, 8), low), fy = wasm_v128_and(wasm_i32x4_shr(sy, 8), low), gx = wasm_i32x4_sub(one, fx), gy = wasm_i32x4_sub(one, fy);
-  const V w1 = wasm_u32x4_shr(wasm_i32x4_mul(gx, gy), 8), w2 = wasm_u32x4_shr(wasm_i32x4_mul(fx, gy), 8), w3 = wasm_u32x4_shr(wasm_i32x4_mul(gx, fy), 8), w4 = wasm_i32x4_sub(wasm_i32x4_sub(wasm_i32x4_sub(one, w1), w2), w3);
+  const V w1 = wasm_u32x4_shr(TIMES(gx, gy), 8), w2 = wasm_u32x4_shr(TIMES(fx, gy), 8), w3 = wasm_u32x4_shr(TIMES(gx, fy), 8), w4 = wasm_i32x4_sub(wasm_i32x4_sub(wasm_i32x4_sub(one, w1), w2), w3);
   const V up = wasm_v128_or(w1, wasm_i32x4_shl(w2, 16)), down = wasm_v128_or(w3, wasm_i32x4_shl(w4, 16));
 #define BESIDE(v) wasm_i8x16_shuffle(v, v, 0, 4, 1, 5, 2, 6, 3, 7, 8, 12, 9, 13, 10, 14, 11, 15)
   const V p0 = BESIDE(a0), r0 = BESIDE(b0), p1 = BESIDE(a1), r1 = BESIDE(b1);
@@ -179,8 +216,8 @@ static inline void four_(int at, int x, int y, int dx, int dy, int many, int blu
     wasm_v128_store(to, wasm_u8x16_narrow_i16x8(LAID(wasm_u16x8_extend_low_u8x16(w_0), own01), LAID(wasm_u16x8_extend_high_u8x16(w_0), own23)));
   }
   /* (how clear its tones are: the dot a little aside, where there is one at all) */
-  const V by = wasm_i32x4_splat(blur), hx = wasm_i32x4_shr(wasm_i32x4_add(vx, wasm_i32x4_mul(wasm_i32x4_extend_low_i16x8(wasm_i16x8_extend_low_i8x16(wasm_v128_load32_zero(noiseX))), by)), 16), hy = wasm_i32x4_shr(wasm_i32x4_add(vy, wasm_i32x4_mul(wasm_i32x4_extend_low_i16x8(wasm_i16x8_extend_low_i8x16(wasm_v128_load32_zero(noiseY))), by)), 16);
-  const V t = wasm_i32x4_add(wasm_i32x4_mul(hy, wide), hx), is = wasm_i64x2_ne(wasm_i64x2_shuffle(own01, own01, 0, 1), none), is2 = wasm_i64x2_ne(own23, none);
+  const V hx = wasm_i32x4_shr(wasm_i32x4_add(vx, TIMES(wasm_i32x4_extend_low_i16x8(wasm_i16x8_extend_low_i8x16(wasm_v128_load32_zero(noiseX))), by)), 16), hy = wasm_i32x4_shr(wasm_i32x4_add(vy, TIMES(wasm_i32x4_extend_low_i16x8(wasm_i16x8_extend_low_i8x16(wasm_v128_load32_zero(noiseY))), by)), 16);
+  const V t = wasm_i32x4_add(TIMES(hy, wide), hx), is = wasm_i64x2_ne(wasm_i64x2_shuffle(own01, own01, 0, 1), none), is2 = wasm_i64x2_ne(own23, none);
   u8 *c = clears + at;
   if (wasm_i64x2_all_true(own01) && wasm_i64x2_all_true(own23)) {
     const u32 h0 = hows[wasm_i32x4_extract_lane(t, 0)], h1 = hows[wasm_i32x4_extract_lane(t, 1)], h2 = hows[wasm_i32x4_extract_lane(t, 2)], h3 = hows[wasm_i32x4_extract_lane(t, 3)];
@@ -214,17 +251,23 @@ EX(blocks) void blocks(const u32 *d, int w, int h, u8 *out) {
 static const u8 *some, *lits;
 static inline int bound(f64 v, int most) { return v < 0 ? 0 : v > most ? most : (int)v; }
 /* (all a run can read: the dot it is on and the next, half a dot aside at the most, and past the rim the last two there are) */
+static int fiery;
 static inline int bare(f64 x0, f64 y0, f64 x1, f64 y1) {
   const int l = bound((x0 < x1 ? x0 : x1) - 0.6, tw - 2) >> 2, r = bound((x0 < x1 ? x1 : x0) + 1.6, tw - 1) >> 2, b = bound((y0 < y1 ? y0 : y1) - 0.6, th - 2) >> 2, t = bound((y0 < y1 ? y1 : y0) + 1.6, th - 1) >> 2, across = (tw + 3) >> 2;
-  for (int q = b; q <= t; q++) for (int p = l; p <= r; p++) if (some[q * across + p] | (lits ? lits[q * across + p] : 0)) return 0;
-  return 1;
+  u32 any = 0; fiery = 0;
+  for (int q = b; q <= t; q++) for (int p = l; p <= r; p++) { any |= some[q * across + p]; if (lits) fiery |= lits[q * across + p]; }
+  return (any | fiery) == 0;
 }
 /* one short run (`stackRun`) */
 static void run(int i0, int i1, f64 x0, f64 y0, f64 px, f64 py, int j, int big) {
-  int x = whole(x0 * FINE), y = whole(y0 * FINE);
+  /* (four numbers made whole at once, where none is past what fits: beyond it they come round again, as they do on the page) */
+  const V from_ = wasm_f64x2_mul(wasm_f64x2_make(x0, y0), wasm_f64x2_splat(FINE)), step_ = wasm_f64x2_mul(wasm_f64x2_make(px, py), wasm_f64x2_splat(FINE)), most_ = wasm_f64x2_splat(2147480000.0);
+  const int fits = wasm_i64x2_all_true(wasm_v128_and(wasm_f64x2_lt(wasm_f64x2_abs(from_), most_), wasm_f64x2_lt(wasm_f64x2_abs(step_), most_)));
+  const V from4 = wasm_i32x4_trunc_sat_f64x2_zero(from_), step4 = wasm_i32x4_trunc_sat_f64x2_zero(step_);
+  int x = fits ? wasm_i32x4_extract_lane(from4, 0) : whole(x0 * FINE), y = fits ? wasm_i32x4_extract_lane(from4, 1) : whole(y0 * FINE);
   f64 ax = __builtin_fabs(px), ay = __builtin_fabs(py), step = ax > ay ? ax : ay; if (!(step > 0.05)) step = 0.05;
   f64 b = 1 / step - 1.02; b = b > 0 ? b * 1.6 : 0; b = b < 1 ? b : 1;
-  int blur = (int)((b * FINE) / 256 + 0.5), many = blur > 100 || big > 0 ? 2 : 1, half = many >> 1, dx = whole(px * FINE) * many, dy = whole(py * FINE) * many, turns = (i1 - i0 - 1) >> half;
+  int blur = (int)((b * FINE) / 256 + 0.5), many = blur > 100 || big > 0 ? 2 : 1, half = many >> 1, dx = (fits ? wasm_i32x4_extract_lane(step4, 0) : whole(px * FINE)) * many, dy = (fits ? wasm_i32x4_extract_lane(step4, 1) : whole(py * FINE)) * many, turns = (i1 - i0 - 1) >> half;
   int x9 = x + dx * turns, y9 = y + dy * turns, aside = blur * 128 + FINE;
   /* (so long a step may go past all numbers and come back) */
   int inner = step < 64 && (((x < x9 ? x : x9) - aside) >> 16) >= 0 && (((y < y9 ? y : y9) - aside) >> 16) >= 0 && (((x < x9 ? x9 : x) + aside) >> 16) < tw && (((y < y9 ? y9 : y) + aside) >> 16) < th;
@@ -232,10 +275,12 @@ static void run(int i0, int i1, f64 x0, f64 y0, f64 px, f64 py, int j, int big) 
   fireRow = (j & 63) * 64;
   if (inner && blur > 60 && (i0 & 15) == 0 && ((i1 - i0) & (4 * many - 1)) == 0) {
     const int n = row + ((i0 >> half) & 63), all = (i1 - i0) >> half;
-    int on[RUN]; u32 behind[RUN]; u8 clear[RUN]; const int lit = fireAt != 0 && patches(x, y, dx >> half, dy >> half, i1 - i0, i0, on);
+    int on[RUN]; u32 behind[RUN]; u8 clear[RUN]; const int lit = fireAt != 0 && fiery && patches(x, y, dx >> half, dy >> half, i1 - i0, i0, on);
     if (lit) { __builtin_memcpy(behind, stack + at, (i1 - i0) * 4); __builtin_memcpy(clear, clears + at, i1 - i0); }
-    if (many == 2) for (int q = 0; q < all; q += 4) four_(at + q * 2, x + dx * q, y + dy * q, dx, dy, 2, blur, (const u8 *)ASIDE_X + n + q, (const u8 *)ASIDE_Y + n + q);
-    else for (int q = 0; q < all; q += 4) four_(at + q, x + dx * q, y + dy * q, dx, dy, 1, blur, (const u8 *)ASIDE_X + n + q, (const u8 *)ASIDE_Y + n + q);
+    const V sideX = wasm_i32x4_make(0, dx, dx * 2, dx * 3), sideY = wasm_i32x4_make(0, dy, dy * 2, dy * 3), onX = wasm_i32x4_splat(dx * 4), onY = wasm_i32x4_splat(dy * 4), by = wasm_i32x4_splat(blur), wide = wasm_i32x4_splat(tw);
+    V vx = wasm_i32x4_add(wasm_i32x4_splat(x), sideX), vy = wasm_i32x4_add(wasm_i32x4_splat(y), sideY);
+    if (many == 2) for (int q = 0; q < all; q += 4, vx = wasm_i32x4_add(vx, onX), vy = wasm_i32x4_add(vy, onY)) four_(at + q * 2, vx, vy, 2, by, wide, (const u8 *)ASIDE_X + n + q, (const u8 *)ASIDE_Y + n + q);
+    else for (int q = 0; q < all; q += 4, vx = wasm_i32x4_add(vx, onX), vy = wasm_i32x4_add(vy, onY)) four_(at + q, vx, vy, 1, by, wide, (const u8 *)ASIDE_X + n + q, (const u8 *)ASIDE_Y + n + q);
     /* (where the fine fire has a patch, that stands there instead, before what was there) */
     if (lit) for (int i = 0; i < i1 - i0; i++) {
       const int patch = on[i], fx = x + (dx >> half) * i, fy = y + (dy >> half) * i;
@@ -261,7 +306,7 @@ EX(depth) int depth(int w, int h, int first, int every, int big, int full_, int 
   if (j < j0) j += (j0 - first + every - 1) / every * every;
   for (; j <= j1; j += every) {
     int band = j / BAND;
-    for (int q = band; q <= band + 1; q++) if (!have[q]) { have[q] = 1; for (int n = n0, o = q * across + n0; n <= n1; n++, o++) { on[o] = placed(n * RUN + 0.5 - hw, hh - q * BAND - 0.5); nx[o] = putX; ny[o] = putY; } }
+    for (int q = band; q <= band + 1; q++) if (!have[q]) { have[q] = 1; int n = n0, o = q * across + n0; for (; n < n1; n += 2, o += 2) placed2(n * RUN + 0.5 - hw, (n + 1) * RUN + 0.5 - hw, hh - q * BAND - 0.5, on + o, nx + o, ny + o); if (n == n1) { on[o] = placed(n * RUN + 0.5 - hw, hh - q * BAND - 0.5); nx[o] = putX; ny[o] = putY; } }
     f64 b = hh - j - 0.5, down = (j - band * BAND) / (f64)BAND;
     /* (where one run ends the next begins) */
     int ends = -1; f64 xe = 0, ye = 0;
@@ -277,7 +322,7 @@ EX(depth) int depth(int w, int h, int first, int every, int big, int full_, int 
       while (i < stop) {
         int lengthy = stop - i, k = placed(i + lengthy + 0.5 - hw, b);
         while (lengthy > 1 && k != k0) { lengthy >>= 1; k = placed(i + lengthy + 0.5 - hw, b); }
-        if (k0) { looked += lengthy; int same = k == k0; run(i, i + lengthy, x0, y0, same ? (putX - x0) / lengthy : 0, same ? (putY - y0) / lengthy : 0, j, big); }
+        if (k0) { looked += lengthy; int same = k == k0; fiery = 1; run(i, i + lengthy, x0, y0, same ? (putX - x0) / lengthy : 0, same ? (putY - y0) / lengthy : 0, j, big); }
         i += lengthy; k0 = k; x0 = putX; y0 = putY;
       }
     }
