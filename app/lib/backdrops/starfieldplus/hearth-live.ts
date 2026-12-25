@@ -10,7 +10,7 @@
 import { type Palette, dye, mix, pixel } from '../engine';
 import { coarseMap, coarseSteps, dwarfMap, dwarfSteps, unitOf, withSuns } from '../cyclical/hearth-map';
 import { askGas, gasAsked } from './hearth-helper';
-import { BOX, CLOUDS_GONE, HEARTH, SIDE, drawDisc, dress, heartTable, inksAt, leavesNow, newDress, putBack, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
+import { BOX, CLOUDS_GONE, HEARTH, MAPS, SIDE, drawDisc, dress, heartTable, inksAt, leavesNow, newDress, putBack, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
 import { drawRound, drawSealed, dressIn, heartIn, heartOf, lumpsOf, middleOf, readyWays, roundIn, wayInks, type Lens, type Lump, type Round, type Sealed, type Seeing, type WayInks } from './hearth-ways';
 import { starInks } from '../seeing/looking';
 import { POSTS, deepNow, hasWay, wholeNow } from './posts';
@@ -396,6 +396,48 @@ function* readying(look: Look, state: StarState, portrait: Portrait, unit: numbe
     yield;
   }
   look.spare = like;
+}
+
+/** The ways of seeing a galaxy whole that are practised, and a made-up galaxy for it: something of all there is in the maps at every place, so that every branch is gone through. */
+export const PRACTISED: readonly Seeing[] = ['gases', 'heat', 'left', 'happening', 'goo', 'sealed', 'hot'];
+let madeUp: { readonly map: Float32Array; readonly dress: Dress; readonly middle: Float32Array; readonly lumps: Lump[] } | null = null;
+/**
+ * ONE WAY OF SEEING, PRACTISED on a small sheet nobody sees, a piece at a time (`../cyclical/dive.ts` `warming`, while the map is looked at): the very first press of GASES or THE GOO was a picture of 40 to 47 ms,
+ * for its code was gone through for the first time in it; from the second on none is over 14. Nothing of it is kept but the code's own speed. `round`: which time it is.
+ */
+export function* practiseWay(way: Seeing, palette: Palette, round: number): Generator<void, void> {
+  if (madeUp === null) {
+    yield* readyWays();
+    const map = new Float32Array(SIDE * SIDE * MAPS);
+    for (let i = 0; i < map.length; i += 1) map[i] = ((Math.imul(i + 1, 0x9e3779b1) >>> 20) / 4096) * 3;
+    yield;
+    madeUp = { map, dress: newDress(SIDE), middle: middleOf(1), lumps: lumpsOf(1) };
+    yield;
+  }
+  const { map, dress: like, middle, lumps } = madeUp;
+  const inks = wayInks((name) => dye(palette, name));
+  const own = inksAt((name) => dye(palette, name), 0.3, false);
+  yield;
+  const job = { dress: like, of: { name: '', map, slant: 1.5, inks: own, left: { gas: 1, young: 1 }, in: { way, inks, middle } }, rows: 0 };
+  for (let k = 0; k < 4; k += 1) {
+    sewn(job, SIDE / 16);
+    yield;
+  }
+  const heart = heartIn(way, round % 2 === 0 ? 'spiral' : 'giant', inks, 1, 1);
+  yield;
+  const { w, h } = PRACTICE;
+  const sheet = new Uint32Array(w * h);
+  const [down, level] = [Math.sin(0.35), Math.cos(0.35)];
+  const from: Camera = { x: 0, y: 2 * down, z: -2 * level, yaw: 0, pitch: -0.35, focal: w * 0.7, fx: 0, fy: -down, fz: level, rx: 1, ry: 0, rz: 0, ux: 0, uy: level, uz: down };
+  if (way === 'goo' || way === 'hot') {
+    const round1 = roundIn(way, inks, 0);
+    yield;
+    for (let k = 0; k < 4; k += 1) drawRound(sheet, w, h, from, 1, round1, way === 'goo' ? lumps : []);
+    yield;
+  }
+  drawDisc(sheet, w, h, from, 1, like, heart, 1, 0);
+  if (way === 'sealed') drawSealed(sheet, w, h, from, 1, [{ x: 0, y: 0, z: 0, weight: 1, great: true }, { x: 0.3, y: 0, z: 0.2, weight: 0.3, great: false }], [{ x: 0.1, y: 0, z: 0.4, weight: 0, great: false }], inks, 0);
+  yield;
 }
 
 export type Hearth = {
