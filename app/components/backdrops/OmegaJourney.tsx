@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { endWebHere, webHere } from '../../lib/backdrops/cyclical/web-door';
 import { underWaits } from '../../lib/backdrops/cyclical/under-door';
 import { SAYS, underAsked } from '../../lib/backdrops/cyclical/under-words';
-import { acrossWords, journeyAsked, outAsked, ROLL, SAID, WEB, type WebSays } from '../../lib/backdrops/cyclical/web-words';
+import { acrossWords, journeyAsked, LIFE_ON, lifeAsked, outAsked, ROLL, SAID, SAID_LAST, WEB, type WebSays } from '../../lib/backdrops/cyclical/web-words';
 import { marksNow, subscribeToMarks } from '../../lib/backdrops/marks';
 import { fireBackdropAction } from '../../lib/backdrops/runtime';
 import { backdropState, subscribeToBackdrop } from '../../lib/ui/backdrop-slot';
@@ -22,6 +22,8 @@ let wantedOnce = false;
 const asked = () => (wantedOnce ||= journeyAsked(window.location.search));
 let outOnce = false;
 const askedOut = () => (outOnce ||= outAsked(window.location.search));
+let lifeOnce = false;
+const askedLife = () => (lifeOnce ||= lifeAsked(window.location.search));
 let underOnce = false;
 const askedUnder = () => (underOnce ||= underAsked(window.location.search));
 const isStill = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -75,7 +77,10 @@ function OneMoreRoll() {
     let said = 0;
     const tick = () => {
       // (The sky may still be starting, or start again: it is told again now and then. With motion off every word brings a picture, so only a few times.)
-      if (isStill() ? said < 4 : said < 6 || said % 8 === 0) send(ROLL.on);
+      if (isStill() ? said < 4 : said < 6 || said % 8 === 0) {
+        if (askedLife()) send(LIFE_ON);
+        send(ROLL.on);
+      }
       said += 1;
       if (!isStill()) return;
       if (webHere()?.view === 'wait') send(ROLL.look);
@@ -143,7 +148,14 @@ function OneMoreRoll() {
     const timer = window.setTimeout(() => setLine((n) => n + 1), LINE_MS);
     return () => window.clearTimeout(timer);
   }, [atShape, line]);
-  const words = atShape && line < SAID.length ? SAID[line] : '';
+  const atLast = says?.view === 'last';
+  const [lastSaid, setLastSaid] = useState(false);
+  useEffect(() => {
+    if (!atLast || lastSaid) return;
+    const timer = window.setTimeout(() => setLastSaid(true), LINE_MS);
+    return () => window.clearTimeout(timer);
+  }, [atLast, lastSaid]);
+  const words = atShape && line < SAID.length ? SAID[line] : atLast && !lastSaid ? SAID_LAST : '';
   // (Where one is, for a page that is looked at by a machine: it says nothing to anybody.)
   return (
     <div className="pointer-events-none fixed bottom-4 left-4 z-sky-label font-strong text-4xl text-ink-bar" data-omega-journey={says?.view ?? 'map'} data-sandbox-keep="" aria-live="polite">

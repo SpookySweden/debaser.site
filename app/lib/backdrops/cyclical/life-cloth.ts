@@ -127,7 +127,8 @@ export function pushOf(r: RoundRipples, pole: number, wide: number): ChartPush {
 /** The ripples are needed no more once the pushes are made: their memory is used again. */
 export const letGo = (r: RoundRipples): void => void (r.free = r.wide.at);
 /** The charts' pushes: once a cycle. `finest`: the last place's too. */
-export const pushesOf = (r: RoundRipples, finest = true): ChartPush[] => CHARTS.slice(0, finest ? 3 : 2).map(({ pole, wide }) => pushOf(r, pole, wide));
+export const pushesOf = (r: RoundRipples, finest = true): ChartPush[] => (finest ? [0, 1, 2] : [0, 1]).map((k) => pushAt(r, k));
+export const pushAt = (r: RoundRipples, k: number): ChartPush => pushOf(r, CHARTS[k].pole, CHARTS[k].wide);
 
 /** The cloth of a minute, read: single points of the skin. `at`: four numbers each, the last towards the centre. `much`: how much matter it stands for (a piece of `PIECE` wide: 1). `fold`: how far its cloth has fallen in, 0 to 255. `rank`: how soon it is among few (`RANKS`). */
 export type RoundPoints = { minute: number; count: number; at: Float32Array; much: Float32Array; fold: Uint8Array; rank: Uint8Array; /** How wide its piece of cloth is, in pieces of `PIECE`. */ size: Float32Array; far: number };
@@ -137,7 +138,7 @@ export type ReadingLike = Partial<Reading>;
  * gathers any more (its growth goes from 0.394 to 0.400: less than half a square), and what moves then is the dark's pull, which is reckoned at every picture (life-dark.ts): so that one is made whole, once, ahead of time.
  */
 export const STILL = 40;
-export function roundCloth(r: RoundRipples, pushes: readonly ChartPush[], minute: number, { read = {}, moves = lifeMoves(Math.min(minute, STILL)), mass = strengthAt(minute), band = CHART.band, mended = true, near = minute < STILL }: { read?: ReadingLike; moves?: number; mass?: number; band?: number; /** The claims' planted fault: what is no slope is left out. */ mended?: boolean; /** The centre's chart alone. */ near?: boolean } = {}): RoundPoints {
+export function roundCloth(r: RoundRipples, pushes: readonly ChartPush[], minute: number, { read = {}, moves = lifeMoves(Math.min(minute, STILL)), mass = strengthAt(minute), band = CHART.band, mended = true, near = minute < STILL, last = minute >= STILL }: { read?: ReadingLike; moves?: number; mass?: number; band?: number; /** The claims' planted fault: what is no slope is left out. */ mended?: boolean; /** The centre's chart alone: all there is to see of the whole from outside till then. (The map lies across the seam, so whoever may roll in to it needs the other too.) */ near?: boolean; /** The last place's own chart. */ last?: boolean } = {}): RoundPoints {
   const { n, mend: m } = CHART;
   const n3 = n ** 3;
   const { kernel, free } = r;
@@ -183,7 +184,7 @@ export function roundCloth(r: RoundRipples, pushes: readonly ChartPush[], minute
     bake(0, A, 1, B, C, lits[0], band);
     points(0, C, lits[0]);
     bake(1, B, 0, A, C, lits[0], band);
-    if (pushes.length > 2) {
+    if (last && pushes.length > 2) {
       gather(2, A);
       // (The finer one lies within half the whole: what it is told of the other side it never asks.)
       bake(2, A, 0, A, B, lits[1], band);

@@ -1,6 +1,6 @@
 import { makeFields } from './block-fields';
 import { blockSide, calmBlock, layIn } from './life-block';
-import { coarsely, letGo, pushesOf, roundCloth, turnedTo, type ChartPush, type RoundPoints } from './life-cloth';
+import { coarsely, letGo, pushAt, pushesOf, roundCloth, turnedTo, type ChartPush, type RoundPoints } from './life-cloth';
 import { sideOf } from './life-dark';
 import { CELL_AT, makeRound, ROUND, type RoundRipples } from './life-ripples';
 import { makeCycle } from './rails';
@@ -87,7 +87,13 @@ const dice = (seed: number): (() => number) => {
   };
 };
 /** `spread`: as the page's own cycles are made with (rails.ts). `finest`: the last place's chart too. */
-export function makeLife({ u, n, spread }: { u: number; n: number; spread?: number }, finest = true): LifeOnce {
+export function makeLife(asked: { u: number; n: number; spread?: number }, finest = true): LifeOnce {
+  const its = beginLife(asked);
+  restOfLife(its, finest);
+  return its;
+}
+/** What is seen till 40:00 is made of this: the centre's chart and the one about the far point, for the map lies across their seam. */
+export function beginLife({ u, n, spread }: { u: number; n: number; spread?: number }): LifeOnce {
   const cycle = makeCycle(u, n, { detail: 'low', ...(spread === undefined ? {} : { spread }) });
   const r = makeRound({ u, n, amp: makeFields(cycle).amp }, CELL_AT * ROUND.radius);
   const centre = heaviest(freeAt27(r));
@@ -96,7 +102,13 @@ export function makeLife({ u, n, spread }: { u: number; n: number; spread?: numb
   blockSide(sideOf(cycle));
   r.rot = turnedTo(centre);
   const { unlike } = layIn(r, { a: calmBlock(block.at[1], dim), dim, level: 0 }, centre, dice(n * 7 + u));
-  const pushes = pushesOf(r, finest);
-  letGo(r);
-  return { r, pushes, centre, unlike };
+  return { r, pushes: [pushAt(r, 0), pushAt(r, 1)], centre, unlike };
+}
+const DONE = new WeakSet<LifeOnce>();
+/** The last place's chart, for the last cloth; and the ripples are let go of. */
+export function restOfLife(its: LifeOnce, finest = true): void {
+  if (DONE.has(its)) return;
+  DONE.add(its);
+  if (finest) its.pushes.push(pushAt(its.r, 2));
+  letGo(its.r);
 }

@@ -3,7 +3,7 @@ import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
 import { charted } from './survey';
 import { underSaid } from './under-door';
-import { HOUR, ROLL, WEB, type WebSays } from './web-words';
+import { HOUR, LIFE_ON, ROLL, WEB, type WebSays } from './web-words';
 
 /**
  * The way in to THE WEB IN DEPTH (`web-journey.ts`): today's OMEGA (`block-door.ts`), and not even a file of the web until the page says that it is wanted
@@ -27,17 +27,17 @@ function fetchWeb(): void {
       coming = false;
     });
 }
-type Outs = typeof import('./out-far');
+type Outs = Pick<typeof import('./out-far'), 'endOutHere' | 'outEngine' | 'outHere'>;
 let outs: Outs | null = null;
 /** Whether the way out is wanted; steps the chart has stood; and whether one rolled on before its files were there. */
-const OUT = { wanted: false, coming: false, stood: 0, rolled: false };
+const OUT = { /** The whole's life is wanted, and not the way out alone (`life-far.ts`). */ life: false, wanted: false, coming: false, stood: 0, rolled: false };
 /** The chart has stood this long (steps) before its files are fetched; and before a roll goes on past it: so a hand that rolled out to the map in one go stops there. */
 const STOOD = { fetch: 60, roll: 24 };
 function fetchOut(): void {
   if (OUT.coming || outs !== null) return;
   OUT.coming = true;
-  const boot = typeof Worker === 'undefined' ? null : import('./web-boot').catch(() => null);
-  void Promise.all([import('./out-far'), boot])
+  const boot = typeof Worker === 'undefined' ? null : (OUT.life ? import('./life-boot') : import('./web-boot')).catch(() => null);
+  void Promise.all([OUT.life ? import('./life-far') : import('./out-far'), boot])
     .then(([its]) => {
       outs = its;
     })
@@ -69,6 +69,10 @@ export const webDoor: Engine<OmegaState> = {
   render: (state, values, pixels, palette, env) => now().render(state, values, pixels, palette, env),
   action: (state, name, values, env) => {
     if (underSaid(name)) return;
+    if (name === LIFE_ON) {
+      if (outs === null && !OUT.coming) OUT.life = true;
+      return;
+    }
     if (name === ROLL.on) {
       OUT.wanted = true;
       if (outs === null) return;

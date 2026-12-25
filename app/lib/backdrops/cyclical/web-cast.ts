@@ -29,7 +29,7 @@ export type Dots = { at: Float32Array; ink: Uint32Array; who: Int32Array; count:
  * rope climbs from violet to rose to gold as the web's own do. (Finished inks laid over one another, gold and blue and rose, give a yellow grey no matter has.) `much`: a dot's light in the web's measure, where a map is `wide` cells across; in a smaller window it covers less, as the web's own points do, or many in one cell would shine as a patch.
  */
 export const JOINS = { much: 1.7, veils: 0.5, wide: 600 };
-function joined(net: Float32Array, w: number, { at, ink, own, count, worth }: Dots): void {
+export function joined(net: Float32Array, w: number, { at, ink, own, count, worth }: Dots): void {
   const much = JOINS.much * worth;
   for (let i = 0; i < count; i += 1) {
     const rest = at[i * 4 + 2] * (1 - own[i]);

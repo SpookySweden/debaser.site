@@ -14,10 +14,10 @@ import { ease } from './web-ripples';
  *
  * THE DRAWING IS A MAP ROUND A PLACE: every other place in its own direction and at its own distance from it. That place is the centre (`slide` 0), or has moved round toward the last place (`slide` pi), on the side one came in by.
  */
-export const CAST = { gain: 15, dot: 1.1, hide: 0.3, haze: 3, /** Thin cloth's light, a knot's: shares of a thread's. */ mist: 0.03, lift: 1.4, /** And before the web has gathered, when thin cloth is nearly all there is (till 13:00, less and less). */ young: 0.3, /** How far what the drawing stretches keeps its light. */ spread: 0.5, most: 8, gold: 0.85, red: 0.9, /** Points a picture at most, in a window of 600 by 323; a smaller one has fewer, by the root of its cells. */ budget: 235_000, far: 3.5, lens: 0.42 };
+export const CAST = { gain: 15, dot: 1.1, hide: 0.3, haze: 3, /** Thin cloth's light, a knot's: shares of a thread's. */ mist: 0.03, lift: 1.4, /** And before the web has gathered, when thin cloth is nearly all there is (till 13:00, less and less). */ young: 0.3, /** How far what the drawing stretches keeps its light. */ spread: 0.5, most: 8, gold: 0.85, red: 0.9, /** Points a picture at most, in a window of 600 by 323; a smaller one has fewer, by the root of its cells. */ budget: 215_000, far: 3.5, lens: 0.42 };
 /** A moment ready to be drawn: its points (sixteen bytes each), lying in boxes by rank. */
 export type Boxed = { minute: number; count: number; points: Uint8Array; first: Uint32Array; mid: Float32Array };
-export const BOXES = { shells: 40, sides: 3 };
+export const BOXES = { shells: 56, sides: 5 };
 const EACH = 16;
 const STEPS = 2048;
 
@@ -75,7 +75,13 @@ export function boxedOf(p: RoundPoints, n: number): Boxed {
   return { minute: p.minute, count: p.count, points: new Uint8Array(memory.buffer, to, p.count * EACH).slice(), first: new Uint32Array(memory.buffer, first, boxes * 8).slice(), mid: new Float32Array(memory.buffer, mid, boxes * 8).slice() };
 }
 
-export type LifeView = { minute: number; turn: number; tip: number; /** How far the eye stands from the drawing's middle, and half the picture's width over the distance; none: as from outside. */ from?: number; lens?: number; /** How far round the drawing's middle has moved toward the last place, on the side `way`. */ slide?: number; way?: readonly [number, number, number]; /** Map widths to a radian of the drawing; none: as large as the minute has it. */ per?: number; light?: number; budget?: number; haze?: number; mist?: number; /** From the moment before to the one after. */ turned?: number; /** The dark at another minute than the look. */ fallen?: Fallen; /** The eye beside where it would stand (map widths), and how near it things are drawn. */ aside?: readonly [number, number, number]; near?: number };
+export type LifeView = { minute: number; turn: number; tip: number; /** How far the eye stands from the drawing's middle, and half the picture's width over the distance; none: as from outside. */ from?: number; lens?: number; /** How far round the drawing's middle has moved toward the last place, on the side `way`. */ slide?: number; way?: readonly [number, number, number]; /** Map widths to a radian of the drawing; none: as large as the minute has it. */ per?: number; light?: number; budget?: number; haze?: number; mist?: number; /** From the moment before to the one after. */ turned?: number; /** The dark at another minute than the look. */ fallen?: Fallen; /** The eye beside where it would stand (map widths), and how near it things are drawn. */ aside?: readonly [number, number, number]; near?: number; /** From here on all of what is there is drawn; and how far one sees: from where its light falls, and to a third in how much. */ clear?: number; from1?: number; third?: number; /** The drawing's middle moved: how far round it one sees (radians); none: to the end. */ round?: readonly [number, number]; /** 1: about its middle the drawing keeps angles, as the map's own block lies; 0: every place at its own distance. */ flat?: number; /** The page's own dots, laid into the sum of light before the ink is chosen. */ joins?: (net: Float32Array, veil: Float32Array) => void };
+/** How far from the drawing's middle a place `r` round from it is drawn (radians): as the map's block has it where `flat` is 1. */
+export const drawnAt = (r: number, flat: number): number => r + flat * ((r < 0.8 ? 2 * Math.tan(r / 2) : 0.845587 + (r - 0.8) * 1.178749) - r);
+const openAt = (i: number, flat: number): number => {
+  const r = 2 * Math.acos(i / 1023);
+  return i === 0 ? 1600 : r < 1e-4 ? 1 : drawnAt(r, flat) / Math.sin(r);
+};
 export type LifeCaster = { hold: (slot: 0 | 1, moment: Boxed | null) => void; paint: (pixels: Uint32Array, w: number, h: number, view: LifeView, palette: Palette, ground: number) => { drawn: number; boxes: number } };
 export function newLifeCaster(): LifeCaster {
   const { its, memory, from } = made();
@@ -89,7 +95,8 @@ export function newLifeCaster(): LifeCaster {
   const keys = up(table + INKS * (PAINT.tones + 2) * 4);
   const order = up(keys + boxes * 8);
   const parts = up(order + (boxes + 4200) * 4);
-  const screen = up(parts + boxes * 8);
+  const shares = up(parts + boxes * 8);
+  const screen = up(shares + boxes * 4);
   const slots: [Boxed | null, Boxed | null] = [null, null];
   const lies: [number, number] = [0, 0];
   let [w0, h0, held] = [0, 0, false];
@@ -116,10 +123,9 @@ export function newLifeCaster(): LifeCaster {
     });
   };
   new Float32Array(memory.buffer.byteLength >= small ? memory.buffer : (roomIn(memory, screen + 64), memory.buffer), opens, 1024).set(Float32Array.from({ length: 1024 }, (_, i) => {
-    const half = i / 1023;
-    const r = 2 * Math.acos(half);
-    return i === 0 ? 1600 : r < 1e-4 ? 1 : r / Math.sin(r);
+    return openAt(i, 0);
   }));
+  let flatNow = 0;
   return {
     hold: (slot, moment) => {
       slots[slot] = moment;
@@ -142,6 +148,10 @@ export function newLifeCaster(): LifeCaster {
       const far = view.from ?? CAST.far;
       const eye = eyeAt([0, 0, 0], far, view.turn, view.tip, lensH);
       const spread = moved ? 0 : 2 * CAST.spread * ease((minute - 40) / 8);
+      if ((view.flat ?? 0) !== flatNow) {
+        flatNow = view.flat ?? 0;
+        for (let i = 0; i < 1024; i += 1) F[opens / 4 + i] = openAt(i, flatNow);
+      }
       // The tables that go by how far round a place began.
       for (let i = 0, o = rows / 4; i <= STEPS + 1; i += 1, o += 8) {
         const g = to[Math.min(FALL.n, i)];
@@ -203,16 +213,18 @@ export function newLifeCaster(): LifeCaster {
       real(k, Math.cos(slide), Math.sin(slide), ...way);
       whole(moved ? 1 : 0);
       real(edge, moved ? (edge > 0 ? Math.cos(edge) : 2) : seen.full, moved ? 9 : seen.out);
-      real(CAST.gain * (view.light ?? 1) * (moved ? 1 : lightAt(minute)) * focal * focal * (1 / 65536) * (k / ROUND.radius) ** 2, CAST.dot, CAST.hide, about * k, far - about * k * 0.75, view.budget ?? CAST.budget * Math.sqrt((w * h) / 193_800), spread, CAST.most);
+      real(CAST.gain * (view.light ?? 1) * (moved ? 1 : lightAt(minute)) * focal * focal * (1 / 65536) * (k / ROUND.radius) ** 2, CAST.dot, CAST.hide, view.third === undefined ? about * k : view.third * 0.75 * (view.haze ?? CAST.haze), view.from1 ?? far - about * k * 0.75, view.budget ?? CAST.budget * Math.sqrt((w * h) / 193_800), spread, CAST.most);
       whole(rows, opens, worth, inked, glow, cool, mist, roll, table, INKS, PAINT.tones);
       real(PAINT.cap);
       view32.setUint32(o, ground, true);
       o += 4;
       real(...mix(inks[0], inks[1], 0.55), ...mix(inks[2], inks[3], 0.25), ground & 255, (ground >>> 8) & 255, (ground >>> 16) & 255);
-      whole(its2.net, its2.net2, its2.veil, its2.pixels, keys, order, parts, 0, edge > 0 ? 1 : 0);
+      real(...(view.round ?? [0, 0]), view.clear ?? 2 * (view.near ?? 0.02));
+      whole(its2.net, its2.net2, its2.veil, its2.pixels, keys, order, parts, shares, 0, edge > 0 ? 1 : 0);
       its.veil(HEAD);
       const n = its.look(HEAD);
       const drawn = its.lay(HEAD);
+      view.joins?.(new Float32Array(memory.buffer, its2.net, (w + 2) * (h + 2) * 4), new Float32Array(memory.buffer, its2.veil, w * h));
       its.ink(HEAD, thick);
       pixels.set(new Uint32Array(memory.buffer, its2.pixels, w * h));
       return { drawn, boxes: n };
