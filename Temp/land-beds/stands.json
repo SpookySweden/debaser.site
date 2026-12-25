@@ -1,0 +1,10 @@
+[
+ {"name": "table-15km", "at": "TABLES", "x": -9, "y": -25, "up": 15000, "yaw": 15, "pitch": 34, "sun": 105},
+ {"name": "wall-15km", "at": "GREEN", "x": -13, "y": -13, "up": 15000, "yaw": 30, "pitch": 34, "sun": 100},
+ {"name": "table-3km", "at": "TABLES", "x": -8, "y": -15.5, "up": 3000, "yaw": 25, "pitch": 16, "sun": 105},
+ {"name": "wall-3km", "at": "GREEN", "x": -8, "y": -3.5, "up": 3000, "yaw": 30, "pitch": 16, "sun": 105},
+ {"name": "table-300m", "at": "TABLES", "x": -6.5, "y": -11.6, "up": 300, "yaw": 15, "pitch": 2, "sun": 105},
+ {"name": "wall-300m", "at": "GREEN", "x": -5.6, "y": -0.4, "up": 300, "yaw": 20, "pitch": 0, "sun": 105},
+ {"name": "table-foot", "at": "TABLES", "x": -6.0, "y": -9.9, "up": 15, "yaw": 15, "pitch": -10, "sun": 105},
+ {"name": "wall-foot", "at": "GREEN", "x": -5.1, "y": 0.8, "up": 15, "yaw": 20, "pitch": -14, "sun": 105}
+]

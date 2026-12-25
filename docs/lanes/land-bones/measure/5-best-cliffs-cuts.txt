@@ -1,0 +1,18 @@
+3 of 50 places have a wall of 300 m by the river, 700 m within 4 to 15 km and tops 3 degrees over the middle of the skyline; 36 the first, 43 the second, 4 the third
+temperate:6 at 0.4432714, -0.5749096, -0.6877423, looking to 90: wall 967 m, middle 2924 m, tops 4.0 degrees over the eye and 4.6 over the middle of the skyline
+ocean:1 at -0.5641883, 0.1181045, 0.8171554, looking to 225: wall 716 m, middle 2391 m, tops 1.7 degrees over the eye and 3.1 over the middle of the skyline
+temperate:0 at 0.7025263, -0.7115598, -0.0118130, looking to 180: wall 601 m, middle 2794 m, tops 4.6 degrees over the eye and 3.0 over the middle of the skyline
+the most that one of the three highest tops moves from one level to the next (1.6 km to 389 to 97 to 24 m): 87 m in the middle place, 234 in nine of ten, 440 at the worst; of its height over the river 4.1 in 100, 11.7, 34.8; under a thirtieth in 20 of 50
+temperate:8 green PARISH  hard 336: 0.43 (nine tenths 0.62) | soft 2060: 0.41 (nine tenths 0.65) | thin 308: 0.52 (nine tenths 0.68)
+temperate:8 green FARM    hard 562: 0.78 (nine tenths 1.13) | soft 2146: 0.54 (nine tenths 0.99) | thin 244: 0.64 (nine tenths 0.98)
+temperate:8 green FIELD   hard 93: 1.31 (nine tenths 1.81) | soft 265: 0.90 (nine tenths 1.66) | thin 33: 1.33 (nine tenths 2.09)
+desert:5 4 PARISH  hard 52: 0.47 (nine tenths 0.62) | soft 220: 0.41 (nine tenths 0.60) | thin 46: 0.34 (nine tenths 0.53)
+desert:5 4 FARM    hard 114: 0.59 (nine tenths 1.01) | soft 490: 0.46 (nine tenths 0.77) | thin 68: 0.52 (nine tenths 0.80)
+desert:5 4 FIELD   hard 0: NaN (nine tenths NaN) | soft 0: NaN (nine tenths NaN) | thin 0: NaN (nine tenths NaN)
+desert:0 2 PARISH  hard 64: 0.44 (nine tenths 0.74) | soft 288: 0.39 (nine tenths 0.59) | thin 12: 0.52 (nine tenths 0.57)
+desert:0 2 FARM    hard 82: 0.63 (nine tenths 1.01) | soft 262: 0.38 (nine tenths 0.86) | thin 26: 0.52 (nine tenths 1.12)
+desert:0 2 FIELD   hard 12: 0.95 (nine tenths 2.11) | soft 15: 0.83 (nine tenths 1.15) | thin 4: 1.02 (nine tenths 1.51)
+temperate:3 1 PARISH  hard 168: 0.40 (nine tenths 0.60) | soft 1008: 0.28 (nine tenths 0.55) | thin 64: 0.29 (nine tenths 0.47)
+temperate:3 1 FARM    hard 148: 0.60 (nine tenths 0.89) | soft 690: 0.32 (nine tenths 0.71) | thin 46: 0.34 (nine tenths 0.76)
+temperate:3 1 FIELD   hard 0: NaN (nine tenths NaN) | soft 1: 0.64 (nine tenths 0.64) | thin 1: 0.74 (nine tenths 0.74)
+239 stretches in ranges: told 175.90 m deep and 1429.70 m wide in the middle; the grown land at that edge stands at 0.19 / 0.95 / 1.81 of the depth told (a tenth, the middle, nine tenths), its highest within 2.4 times as far at 0.34 / 1.54 / 2.91
