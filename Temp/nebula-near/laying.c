@@ -16,6 +16,8 @@ EX(asideX) i8 *asideX(void) { return ASIDE_X; }
 EX(asideY) i8 *asideY(void) { return ASIDE_Y; }
 EX(bayer) u8 *bayer(void) { return BAYER; }
 #define TONES 16
+/* the least light, of 255, that is drawn (`kept.ts` DARK) */
+#define FAINT 2
 static f64 LIFTS[(TONES + 1) * 256]; static u16 LEVELS[65536];
 /*
  * The same lifts for four cells at once, in single precision. A sum lands on the same whole number as in double but for exact ties, and of those only with the pairs of tone and brightness in `ODD` (every page's colour, every colour of a dot, all 134 million, were gone through: `laying-ties.c`): those are marked by a
@@ -425,7 +427,7 @@ static void tonesIn(u32 *sheet, const u32 *s, const u8 *c, int w, int i0, int i1
         hides = (int)((mine >> 24) * dust); its = LEVELS[(how << 8) + t];
       }
       u32 ink = 0;
-      if (t >= 9) {
+      if (t >= FAINT) {
         const int level = (its >> 8) + (lows[(i >> big) & 3] < (its & 255));
         if (level == toned) ink = shade;
         else if (level > 0) {
@@ -465,7 +467,7 @@ static inline void tones4(u32 *sheet, const u32 *s, const u8 *c, int row, int i0
     if (big) luck = wasm_i32x4_shuffle(luck, luck, 0, 0, 1, 1);
     const V part[3] = { wasm_v128_and(m, low), wasm_v128_and(wasm_u32x4_shr(m, 8), low), wasm_v128_and(wasm_u32x4_shr(m, 16), low) }, t = wasm_i16x8_max(wasm_i16x8_max(part[0], part[1]), part[2]), its = wasm_v128_or(wasm_i32x4_shl(how, 8), t);
 #define EACH4(from, v) wasm_i32x4_make(from[wasm_i32x4_extract_lane(v, 0)], from[wasm_i32x4_extract_lane(v, 1)], from[wasm_i32x4_extract_lane(v, 2)], from[wasm_i32x4_extract_lane(v, 3)])
-    const V said = EACH4(LEVELS, its), level = wasm_v128_and(wasm_i32x4_sub(wasm_u32x4_shr(said, 8), wasm_i32x4_lt(steps[big ? (i >> 2) & 1 : 0], wasm_v128_and(said, low))), wasm_i32x4_gt(t, wasm_i32x4_splat(8))), lit = wasm_i32x4_gt(level, none);
+    const V said = EACH4(LEVELS, its), level = wasm_v128_and(wasm_i32x4_sub(wasm_u32x4_shr(said, 8), wasm_i32x4_lt(steps[big ? (i >> 2) & 1 : 0], wasm_v128_and(said, low))), wasm_i32x4_gt(t, wasm_i32x4_splat(FAINT - 1))), lit = wasm_i32x4_gt(level, none);
     V shade = none;
     if (wasm_v128_any_true(lit)) {
       const V k = wasm_v128_or(wasm_i32x4_shl(level, 8), t), lift = wasm_f32x4_make(QUICK[wasm_i32x4_extract_lane(k, 0)], QUICK[wasm_i32x4_extract_lane(k, 1)], QUICK[wasm_i32x4_extract_lane(k, 2)], QUICK[wasm_i32x4_extract_lane(k, 3)]), by = wasm_f32x4_abs(lift), left = wasm_f32x4_mul(wasm_f32x4_convert_i32x4(wasm_i32x4_sub(sixteen, level)), part_);

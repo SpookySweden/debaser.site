@@ -125,8 +125,8 @@ const REST = 3;
 const REST_FLYING = 6;
 /** A need from here on can't wait. */
 const AT_ONCE = 40;
-/** While the sky stands still (moves by less than `still` cells a picture) its rows are gone over in four turns; by less than `moved` in three, up to `more` in two, and past that every other row stands for two. */
-const ROWS = { still: 0.05, moved: 0.5, more: 1.4 };
+/** While the sky stands still (moves by less than `still` cells a picture) its rows are gone over in four turns; by less than `moved` in three, up to `more` in two, and past that every other row stands for two. `rest`: standing at a star, whose view circles by itself, in so many however near the gas is that goes by. */
+const ROWS = { still: 0.05, moved: 0.5, more: 1.4, rest: 3 };
 /** The two small airs of a cloud: asked for from so many of its sizes off the one your star is in, or `near` one, made again when so many ticks old; what is looked through them comes up in `comes` seconds. */
 const SOFT = { from: 70, near: 3, old: 12, comes: 0.6 };
 /** Seconds a cloud out of sight keeps its picture. */
@@ -752,20 +752,21 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   const slide = views.reduce((most, v) => Math.max(most, v.shown === null ? 0 : slid(v)), 0);
   // (Where one gives way to another quickly, every row at once: with some rows still the old one's it was drawn in level hairs.)
   const gives = views.some((v) => v.gave > 0.12) || [...clouds.values()].some((c) => c.stands.gave > GIVES);
-  const wants = swing + slide > ROWS.moved ? 2 : swing + slide > ROWS.still ? 3 : 4;
+  // (STANDING AT A STAR the view goes slowly round it. By the near gas that is quicker than a flight, and it is none: nobody rolls, so there it is drawn as fine as it is, and its helper works on. Only where a cloud is met in the new ways.)
+  const nearer = how.to === undefined ? 0 : Math.hypot(camera.x - how.to.x, camera.y - how.to.y, camera.z - how.to.z);
+  const stands_ = anyMet() && !cut && Math.abs(Math.log(how.left ?? 1)) < 0.02 && held.away > 0 && Math.abs(nearer - held.away) < 0.1 * Math.max(dt, 1e-3) * nearer;
+  // (And there every row is never due but where one picture gives way to another: `rest`.)
+  const wants = stands_ && swing + slide > ROWS.moved ? ROWS.rest : swing + slide > ROWS.moved ? 2 : swing + slide > ROWS.still ? 3 : 4;
   // (A round of rows once begun is gone through to its end, the next begins with its first, and where it now moves quicker all that are left of it are gone over at once: turning just between two of these, some rows had their turn in neither for as long as it lasted, every sixth of them, and stood
   // there as the cloud had long gone by: level stripes far out beside it, 2026-12-24.)
   const begun = held.row + 1 < held.turns;
   const behind = begun && wants < held.turns;
-  const whole = gives || held.bare || held.sheet.length !== w * h || held.wide !== w || swing + slide > ROWS.more || dt >= 0.1;
+  const whole = gives || held.bare || held.sheet.length !== w * h || held.wide !== w || (swing + slide > ROWS.more && !stands_) || dt >= 0.1;
   const turns = begun && !whole ? held.turns : wants;
   const from = begun ? held.row + 1 : 0;
   if (held.sheet.length !== w * h) held.sheet = sheetIn(0, w * h).fill(0);
   Object.assign(held, { wide: w, swing, was: { ...camera }, turns, row: whole || behind ? turns - 1 : from });
   const { sheet } = held;
-  // (STANDING AT A STAR the view goes slowly round it. By the near gas that is quicker than a flight, and it is none: nobody rolls, so there it is drawn as fine as it is, and its helper works on. Only where a cloud is met in the new ways.)
-  const nearer = how.to === undefined ? 0 : Math.hypot(camera.x - how.to.x, camera.y - how.to.y, camera.z - how.to.z);
-  const stands_ = anyMet() && !cut && Math.abs(Math.log(how.left ?? 1)) < 0.02 && held.away > 0 && Math.abs(nearer - held.away) < 0.1 * Math.max(dt, 1e-3) * nearer;
   const flies = whole && !stands_ && swing + slide > ROWS.more;
   // (One gives way to another as you move: all of it every picture, in big dots: with every other row still as it was a picture ago, there and in how far it had given way, the cloud was combed in level hairs as you left it. Not where the view only turns on its place, by less than half a cell a picture, as it does by itself at a star: there are no hairs to see, and big dots are.)
   const big = flies || (!stands_ && (slide > ROWS.still || swing > ROWS.moved) && views.some((v) => v.gave > 0));

@@ -1670,8 +1670,8 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
 /** What a picture kept in depths is stacked on, a screen's worth: light, and (last eight bits) what is hidden behind it; and how clear its tones are. */
 let stacks = new Int32Array(0);
 let clears = new Uint8Array(0);
-/** The least light, of 255, that is drawn. */
-const DARK = Math.round(LEAST * 255);
+/** The least light, of 255, that is drawn of a picture kept in depths (`laying.c` has it too): so little that the faintest haze ends in ever fewer dots. (At `LEAST` half of its cells still had one, and there it stopped at a line.) */
+const DARK = 2;
 /** One of those laid in depths: its tiles, and where it was looked at from. */
 export type Deep = { readonly tiles: readonly Tile[]; readonly x: number; readonly y: number; readonly z: number; readonly fire?: Fire | null };
 /** The fine fire of one, where it is to be seen: in big dots, as you fly, nobody follows a thread. */

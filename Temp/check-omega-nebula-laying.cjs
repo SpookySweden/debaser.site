@@ -96,6 +96,8 @@ test('7 fine fire, its patches in the same cells', () => {
   for (let n = 0; n < 90; n += 1) {
     const off = between(0.15, 1.6), [made, now] = shot(off), k = pick(2, 3, 4, 5), bare = picture(made, 81, 47, 2), one = burnt(bare, k), second = picture(camera([made.x * 0.8, made.y * 0.8, made.z * 0.8], [0, 0, 0], 210), 77, 43, 2), two = pick(null, second, burnt(second, 3));
     const how = { light: 1, hides: pick(1, 0.7), ground, big: 0, scattered: true, full: true }, much = two === null ? 0 : luck(), some = pick(...rows);
+    // (While one gives way to the other only every other row is looked up, claim 4: here all of them.)
+    Q.LAYS.between = two === null;
     const ways = twice((s) => { for (const [first, every] of some) K.layBetween(s, w, h, now, one, two, much, 0, 256, first, every, how); }, pick(empty, sky));
     assert.deepEqual([ways[0][0], ways[1][0]], ['kernel', 'cells'], 'not laid the one way and the other');
     assert.equal(unlike(), 0, `picture ${n}: ${unlike()} cells differ`);
