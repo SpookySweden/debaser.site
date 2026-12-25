@@ -14,15 +14,32 @@ export type Caster = {
   /** The finer runs' points (`web-hairs.ts`), held beside. */
   strands: (shown: readonly Shown[]) => void;
   /** A picture into `pixels`; hands how many grains were looked at. `base`: how much of the web itself is there still; `over`: what is laid on it, each run in a measure of its own. */
-  paint: (pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base?: number, over?: readonly Layer[], stars?: Stars | null) => number;
+  paint: (pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base?: number, over?: readonly Layer[], stars?: Stars | null, /** Lists of the page's own dots whose light joins the web's before the ink is chosen, but for their `own` part. */ joins?: readonly Dots[]) => number;
   kernel: boolean;
   /** THE MAP'S OWN GALAXIES laid over the picture last painted (`out-map.ts`): each in one cell, in its own ink, with as much of its light as it is told. What stands before one takes at most `veils` of it, so none ever goes out. */
   dots: (pixels: Uint32Array, w: number, h: number, list: Dots, veils: number) => void;
 };
 /** A list of the page's own dots: where (cells), how much of its light, how far off, four each; its ink; and which of the page's it is (below 0: that one, shown again beside itself). */
-export type Dots = { at: Float32Array; ink: Uint32Array; who: Int32Array; count: number };
+export type Dots = { at: Float32Array; ink: Uint32Array; who: Int32Array; count: number; /** How much of its light has its own colour (0 to 1); the rest is the web's (`joined`). */ own: Float32Array };
+/**
+ * ONE MATTER, ONE INK: a galaxy one can tell apart has its own colour; a crowd one can't has the web's. So what a dot has beyond its own part goes into the web's sum, light and warmth, BEFORE any ink is chosen, and a full
+ * rope climbs from violet to rose to gold as the web's own do. (Finished inks laid over one another, gold and blue and rose, give a yellow grey no matter has.) `much`: a dot's light in the web's measure.
+ */
+export const JOINS = { much: 1.7, veils: 0.5 };
+function joined(net: Float32Array, w: number, { at, ink, own, count }: Dots): void {
+  for (let i = 0; i < count; i += 1) {
+    const rest = at[i * 4 + 2] * (1 - own[i]);
+    if (rest <= 0.002) continue;
+    const o = (((at[i * 4 + 1] | 0) + 1) * (w + 2) + (at[i * 4] | 0) + 1) * 4;
+    const its = ink[i];
+    const bright = ((its & 255) + ((its >>> 8) & 255) + ((its >>> 16) & 255)) / 765;
+    const v = JOINS.much * rest * bright * (1 - JOINS.veils * Math.min(1, net[o + 2]));
+    net[o] += v;
+    net[o + 1] += v * PAINT.thread;
+  }
+}
 /** `net`: what was laid (four a cell, one cell more on every side): its third number says how much of what lies behind is hidden. */
-function dotted(pixels: Uint32Array, net: Float32Array | null, w: number, { at, ink, count }: Dots, veils: number): void {
+function dotted(pixels: Uint32Array, net: Float32Array | null, w: number, { at, ink, own, count }: Dots, veils: number): void {
   const veiled = net !== null && veils > 0;
   // (As numbers with a sign: those a browser reckons with quickly.)
   const on = new Int32Array(pixels.buffer, pixels.byteOffset, pixels.length);
@@ -31,7 +48,8 @@ function dotted(pixels: Uint32Array, net: Float32Array | null, w: number, { at, 
     const x = at[o] | 0;
     const y = at[o + 1] | 0;
     const c = y * w + x;
-    let much = at[o + 2];
+    let much = at[o + 2] * own[i];
+    if (much <= 0.002) continue;
     if (veiled) {
       const veil = (net as Float32Array)[((y + 1) * (w + 2) + x + 1) * 4 + 2];
       much *= 1 - veils * (veil < 1 ? veil : 1);
@@ -66,9 +84,10 @@ export function plainCaster(): Caster {
     // (Without the kernel there are no strands: the web itself stands.)
     strands: () => undefined,
     dots: (pixels, w, h, list, veils) => dotted(pixels, canvas !== null && canvas.w === w && canvas.h === h ? canvas.at : null, w, list, veils),
-    paint: (pixels, w, h, turned, eye, look, scale, palette, ground, minute) => {
+    paint: (pixels, w, h, turned, eye, look, scale, palette, ground, minute, _base, _over, _stars, joins = []) => {
       if (canvas === null || canvas.w !== w || canvas.h !== h) canvas = newCanvas(w, h);
       const drawn = lay(canvas, shown, turned, eye, look, scale);
+      for (const list of joins) joined(canvas.at, w, list);
       ink(canvas, pixels, palette, ground, minute, look.cap);
       return drawn;
     },
@@ -259,7 +278,7 @@ export function newCaster(): Caster {
     whole(fade, cool, there, worth, strand ? inked2 : inked, strand ? glow2 : glow, thick, sorted.keys, sorted.order, bins, sorted.part, sized.net, roll, table, sized.pixels, on ? 1 : 0, 6);
   }
 
-  function paint(pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base = 1, over: readonly Layer[] = [], stars: Stars | null = null): number {
+  function paint(pixels: Uint32Array, w: number, h: number, turned: number, eye: Eye, look: Look, scale: Scale, palette: Palette, ground: number, minute: number, base = 1, over: readonly Layer[] = [], stars: Stars | null = null, joins: readonly Dots[] = []): number {
     size(w, h);
     inkTables();
     thickTable();
@@ -292,6 +311,7 @@ export function newCaster(): Caster {
       F.set(some, star / 4);
       its.glow(HEAD, star, some.length / 5, sized.lit, w / 2 / eye.lens, 1 - GAS.dim * look.open * ease((minute - 15) / 7), GAS.much, GAS.most);
     }
+    for (const list of joins) joined(new Float32Array(memory.buffer, sized.net, (w + 2) * (h + 2) * 4), w, list);
     its.ink(HEAD);
     if (stars !== null) dewed(new Uint32Array(memory.buffer, sized.pixels, w * h), new Float32Array(memory.buffer, sized.net, (w + 2) * (h + 2) * 4), w, h, stars, starInks(palette), ground);
     pixels.set(new Uint32Array(memory.buffer, sized.pixels, w * h));

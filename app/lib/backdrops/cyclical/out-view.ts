@@ -12,6 +12,8 @@ export const OUT = {
   all: 1.5, thin: 0.03,
   /** The web goes on past the window's sides up to the first of these; at the second it ends as the shape does. */
   ends: [1.45, 2.75] as const,
+  /** By here its galaxies stand as deep as they do in the block. */
+  deep: 1.4,
   /** By here the map's own dust has given way to the web's threads. */
   dust: 1.4,
   /** By here nothing is left of the map shown again beside itself; and so far off it (map widths) it is thinner sooner. */

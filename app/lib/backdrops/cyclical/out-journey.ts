@@ -2,7 +2,7 @@ import { pixel, type Engine, type EngineEnv, type Palette } from '../engine';
 import type { Values } from '../knobs';
 import { omegaDoor } from './block-door';
 import type { OmegaState } from './dive';
-import { chartOf, dotsOf, inkSome, layDust, newSheet, takeApart, type Sheet } from './out-map';
+import { chartOf, dotsOf, dustOf, inkSome, layDust, newSheet, takeApart, type Sheet } from './out-map';
 import { askWeb, clearSeats, endWeb, heldOf, inHour, minuteOf, newWeb, readyFor, turnWeb, type Web } from './out-web';
 import { deepAt, farOf, freeAt, lightAt, lookOut, newPose, OUT, rolledIn, ROLLS, standOf, type Chart, type Pose } from './out-view';
 import { charted, SURVEY_ACTION } from './survey';
@@ -17,7 +17,7 @@ import { HOMEWARD, ROLL, type WebSays } from './web-words';
  * takes the view out into the web the map lies in; ONE CAMERA (`out-view.ts`), and the map's own galaxies go along (`out-map.ts`). Rolled in again, or by W or ESC, one is home, and the chart stands as it was left.
  * At the map itself this is today's OMEGA: its picture, its hand, its words.
  */
-const REST = { /** At rest one picture in so many is made afresh. */ again: 12, /** While its dust is to be seen the chart is drawn afresh: at rest once in so many pictures, on one for which nothing else is made (so little of it changes at a time); on the way only once it is as old as `old`. */ chart: 12, old: 270, /** Steps after one is home, or after the chart stood unused, till the helper and all it made are let go. */ home: 3600, unused: 18000, /** How much of a dot what stands before it may take. */ veils: 0.5, /** About how many points a picture has: so many, and so many a cell. */ points: 36_000, percell: 0.61, /** Where the map's own dust need not be laid, so many times more; and where it must, so much less. */ more: 1.35, less: 0.35, /** And the most light one has. */ dot: 1.4 };
+const REST = { /** At rest one picture in so many is made afresh. */ again: 12, /** While its dust is to be seen the chart is drawn afresh: at rest once in so many pictures, on one for which nothing else is made (so little of it changes at a time); on the way only once it is as old as `old`. */ chart: 12, old: 270, /** Steps after one is home, or after the chart stood unused, till the helper and all it made are let go. */ home: 3600, unused: 18000, /** How much of a dot what stands before it may take. */ veils: 0.5, /** About how many points a picture has: so many, and so many a cell. */ points: 26_000, percell: 0.42, /** Where the map's own dust need not be laid, so many times more; and where it must, so much less. */ more: 1.35, less: 0.4, /** And the most light one has. */ dot: 1.4 };
 type Out = {
   web: Web | null;
   sheet: Sheet;
@@ -211,8 +211,11 @@ function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): v
   if (k >= Math.log(OUT.dust)) inkSome(sheet, state);
   const ground = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   const minute = minuteOf(state);
-  if (web === null || web.before === null || !readyFor(web, state)) pixels.fill(BLACK);
-  else {
+  const dots = dotsOf(sheet, state, out.chart, stand, k, w, h);
+  if (web === null || web.before === null || !readyFor(web, state)) {
+    pixels.fill(BLACK);
+    dots.own.fill(1, 0, dots.count);
+  } else {
     clearSeats(web, state, out.chart.per);
     const stars = starsOf(web.near, heldOf(web), stand, w, h, look, minute, env.still === true || k < 0.1 ? Infinity : out.steps);
     // (Of the depth that is not in yet its galaxies are not either.)
@@ -222,10 +225,10 @@ function paint(state: OmegaState, out: Out, palette: Palette, env: EngineEnv): v
       const inLayer = Math.min(ease((d - look.near) / Math.max(1e-6, look.clear - look.near)), Math.exp(-Math.max(0, d - look.from) / look.haze));
       stars.at[i * 5 + 2] *= inLayer;
     }
-    web.caster.paint(pixels, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), look, { light: web.before.scale.light * lightAt(k) }, palette, BLACK, minute, 1, [], stars);
+    web.caster.paint(pixels, w, h, web.after === null ? 0 : web.turned, eyeOf(stand, w, h), look, { light: web.before.scale.light * lightAt(k) }, palette, BLACK, minute, 1, [], stars, k > 0 ? [dots, dustOf(sheet, out.chart, stand, k, w, h, ground)] : []);
   }
   layDust(sheet, pixels, out.chart, stand, k, w, h, ground, BLACK);
-  if (web !== null) web.caster.dots(pixels, w, h, dotsOf(sheet, state, out.chart, stand, k, w, h), REST.veils * deepAt(k));
+  if (web !== null) web.caster.dots(pixels, w, h, dots, REST.veils * deepAt(k));
 }
 
 function render(state: OmegaState, values: Values, pixels: Uint32Array, palette: Palette, page: EngineEnv): void {
