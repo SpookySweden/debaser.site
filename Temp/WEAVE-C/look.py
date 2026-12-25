@@ -12,7 +12,7 @@ def lay(X, Y, Z, V, hot, there, w, h, weight, m, mv, mm):
             if k <= 0: continue
             ax, ay, bx, by, dx, dy, ex, ey = X[r, c], Y[r, c], X[r, c+1], Y[r, c+1], X[r+1, c], Y[r+1, c], X[r+1, c+1], Y[r+1, c+1]
             if max(ax, bx, dx, ex) < 0 or min(ax, bx, dx, ex) >= w or max(ay, by, dy, ey) < 0 or min(ay, by, dy, ey) >= h: continue
-            nu = min(400, max(1, int(np.ceil(1.3*max(np.hypot(bx-ax, by-ay), np.hypot(ex-dx, ey-dy)))))); nv = min(400, max(1, int(np.ceil(1.3*max(np.hypot(dx-ax, dy-ay), np.hypot(ex-bx, ey-by))))))
+            nu = min(1500, max(1, int(np.ceil(1.3*max(np.hypot(bx-ax, by-ay), np.hypot(ex-dx, ey-dy)))))); nv = min(1500, max(1, int(np.ceil(1.3*max(np.hypot(dx-ax, dy-ay), np.hypot(ex-bx, ey-by))))))
             each = weight*k/(nu*nv); v0, v1, v2 = V[r, c, 0], V[r, c, 1], V[r, c, 2]; e2 = v0*v0+v1*v1+v2*v2+hot[r, c]
             for j in range(nv):
                 v = (j+.5)/nv; lx, ly = ax*(1-v)+dx*v, ay*(1-v)+dy*v; rx, ry = bx*(1-v)+ex*v, by*(1-v)+ey*v
@@ -37,20 +37,22 @@ SCALE = np.array([mix(D['royal'], D['orchid'], .4), mix(D['royal'], D['orchid'],
 def along(t): t = np.clip(t, 0, 1)*(len(SCALE)-1); i = np.minimum(len(SCALE)-2, t.astype(int)); return SCALE[i]+(SCALE[i+1]-SCALE[i])*(t-i)[..., None]
 BAYER = (np.array([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5]).reshape(4, 4)+.5)/16
 THIN = [None, -2.5, -3.0, -3.7, -4.4, -5.0]; THICK = [None, 5.6, 5.7, 8.1, 8.6, 8.1]; GLOW = [None, 1, 1, 1, .75, .42]
-def paint(p, depth, own_scale=False, stars=True, tones=20):
-    l2 = lambda a: np.log2(a+.02); heat = p.heat(); m = p.cells(p.m); about = soft(p.m, round(p.w*.0045)); top = np.quantile(heat, .9995); gas = np.zeros_like(p.m)
+def between(a, d): i = min(4, max(1, int(d))); return a[i]+(a[i+1]-a[i])*(d-i)
+def paint(p, depth, own_scale=False, stars=True, tones=20, stats=None, tell=None):
+    l2 = lambda a: np.log2(a+.02); heat = p.heat(); m = p.cells(p.m); about = soft(p.m, round(p.w*.0045)); top = stats['top'] if stats else np.quantile(heat, .9995); gas = np.zeros_like(p.m)
     for lo, hi, reach in ((.015, .06, .0022), (.06, .25, .0055), (.25, 1e9, .013)): gas += soft(np.where((heat >= lo*top) & (heat < hi*top), p.m, 0), round(reach*p.w))
     mid = p.f//2; ab, gs = about[mid::p.f, mid::p.f], gas[mid::p.f, mid::p.f]; ht = np.log2(p.cells(p.m*heat)/(m+1e-12)+1e-12)
-    thin, thick = (l2(np.quantile(m, .01)), l2(np.quantile(m, .9991))) if own_scale else (THIN[depth], THICK[depth]); cold, hot = np.quantile(ht, .25), np.quantile(ht, .997)
+    thin, thick = (l2(np.quantile(m, .01)), l2(np.quantile(m, .9991))) if own_scale else (between(THIN, depth), between(THICK, depth)); cold, hot = (stats['cold'], stats['hot']) if stats else (np.quantile(ht, .25), np.quantile(ht, .997))
+    if tell is not None: tell.update(top=float(top), cold=float(cold), hot=float(hot))
     t = np.clip((l2(m)-thin)/(thick-thin), 0, 1); fine = np.clip((l2(m)-l2(ab))/3.2, 0, 1); warm = np.clip((ht-cold)/(hot-cold), 0, 1); skirt = np.clip(np.log2(1+gs*1.6)/7, 0, 1)
     ink = along(.2*warm+.9*t**1.55); part = np.minimum(1, .055+1.02*t**1.6+.3*fine*(1-t)); glow = .78*skirt**1.7*(1-.7*part); al = 1-(1-part)*(1-glow)
-    ink2 = mix(mix(D['orchid'], D['rose'], .6), D['amber'], (.9*skirt)[..., None]); col = mix(ink, ink2, (glow/np.maximum(1e-6, glow+part))[..., None]); al = al*GLOW[depth]
+    ink2 = mix(mix(D['orchid'], D['rose'], .6), D['amber'], (.9*skirt)[..., None]); col = mix(ink, ink2, (glow/np.maximum(1e-6, glow+part))[..., None]); al = al*between(GLOW, depth)
     al = np.floor(al*tones+np.tile(BAYER, (p.ch//4+1, p.cw//4+1))[:p.ch, :p.cw])/tones; g = np.array([3, 7, 5.]); px = np.rint(g+(col-g)*np.clip(al, 0, 1)[..., None])
-    if stars and p.stars: light(px, np.concatenate(p.stars), .55 if depth == 4 else 1.3)
+    if stars and p.stars: light(px, np.concatenate(p.stars), .55+.75*max(0, depth-4))
     return px.clip(0, 255).astype('u1')
 def light(px, st, gain):
     """Each its own light by its own number, few great and very many small; its ink by how much it has left to burn. Added to the web."""
-    h, w = px.shape[:2]; x, y, luck, left = st.T; lit = np.clip(.1*luck**-.8*gain, 0, 1); old = 1-np.clip(left/.9, 0, 1)
+    h, w = px.shape[:2]; x, y, luck, left = st.T[:4]; lit = np.clip(.1*luck**-.8*gain, 0, 1)*(st[:, 4] if st.shape[1] > 4 else 1); old = 1-np.clip(left/.9, 0, 1)
     ink = np.where((old < .35)[:, None], mix(D['blue'], D['pale'], (old/.35)[:, None]), np.where((old < .7)[:, None], mix(D['pale'], D['amber'], ((old-.35)/.35)[:, None]), mix(D['amber'], D['rose'], ((old-.7)/.3)[:, None])))
     for i in range(len(x)):
         a = px[int(y[i]), int(x[i])]; a[:] = np.minimum(255, a+(ink[i]-.4*a)*lit[i])

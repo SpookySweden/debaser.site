@@ -48,12 +48,13 @@ class Web:
         w.tiles = [(np.fromfile(f'{d}/tile-{k}.f32', 'f4').reshape(*t['dim'][::-1], 4)[..., :3].copy(), t['cell']) for k, t in enumerate(w.j['tiles'])]
         w.keep = {}
     def low(w, run, s):
+        run %= len(w.j['runs'])
         if (run, s) not in w.keep:
-            r = w.j['runs'][run]; l = r['low'][s]; n = 128; c = l['cell']/w.P; p = np.fromfile(f"{w.d}/low-{r['k']}-{s}.f32", 'f4').reshape(n, n, n)/w.P**2
+            r = w.j['runs'][run]; l = r['low'][s]; nx, ny, nz = r.get('dim', [128]*3); c = l['cell']/w.P; p = np.fromfile(f"{w.d}/low-{r['k']}-{s}.f32", 'f4').reshape(nz, ny, nx)/w.P**2
             fl = None
-            try: fl = np.fromfile(f"{w.d}/flow-{r['k']}-{s}.f32", 'f4').reshape(n, n, n, 4); fl[..., :3] /= w.P
+            try: fl = np.fromfile(f"{w.d}/flow-{r['k']}-{s}.f32", 'f4').reshape(nz, ny, nx, 4); fl[..., :3] /= w.P
             except FileNotFoundError: pass
-            w.keep[run, s] = (slope(p, c), fl, (np.array(l['from'])+np.array(r['middle'])-w.mid)/w.P, c)
+            w.keep[run, s] = (slope(p, c), fl, (np.array(l['from'])+np.array(r['middle'])-w.mid)/w.P+(c/2 if r.get('round') else 0), c, bool(r.get('round')))
         return w.keep[run, s]
 
 @nb.njit(nogil=True, fastmath=True, cache=True)
@@ -108,8 +109,8 @@ def gather(web, q0, es, et, wide, gap=1/500, mesh=.0014, strip=.5, calm=0., say=
     gs = web.gs; X = (Q+gs[0]*V).astype(np.float32); t0 = time.time(); e1, e2, e3 = es.astype(np.float32), et.astype(np.float32), np.cross(es, et).astype(np.float32); pool = ThreadPoolExecutor(nb.get_num_threads())
     for i in range(len(gs)-1):
         g, to = gs[i], gs[i+1]; mid = (g*to)**.5; keep = (g/to)**1.5; by = (1-keep)/mid; over = np.log(to/g)
-        X += np.float32(mid-g)*V; A = np.zeros_like(V); p, fl, o, c = web.low(1, i); ok = cubic(p, X[:, 0], X[:, 1], X[:, 2], *o, 1/c, A, 1., False)
-        out = np.flatnonzero(ok == 0); po, _, oo, co = web.low(0, i); Ao = np.zeros((len(out), 3), np.float32); cubic(po, X[out, 0], X[out, 1], X[out, 2], *oo, 1/co, Ao, 1., False); A[out] += Ao
+        X += np.float32(mid-g)*V; A = np.zeros_like(V); p, fl, o, c, rnd = web.low(-1, i); ok = cubic(p, X[:, 0], X[:, 1], X[:, 2], *o, 1/c, A, 1., rnd)
+        out = np.flatnonzero(ok == 0); po, _, oo, co, rnd = web.low(0, i); Ao = np.zeros((len(out), 3), np.float32); cubic(po, X[out, 0], X[out, 1], X[out, 2], *oo, 1/co, Ao, 1., rnd); A[out] += Ao
         hot *= np.float32(np.exp(-COOL*over))
         if fl is not None: fv = np.zeros((n, 4), np.float32); okf = cubic(fl, X[:, 0], X[:, 1], X[:, 2], *o, 1/c, fv, 1., False); meet3(V, hot, fv, okf, over, 1.8, 5.8)
         wide2 = (SOFT*c)**2/2

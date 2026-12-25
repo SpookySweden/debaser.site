@@ -4,6 +4,14 @@ from PIL import Image, ImageDraw
 T = '../../docs/lanes/web-fidelity/target/fall-%d.png'
 def target(k): return np.asarray(Image.open(T % k).convert('RGB'))[2::4, 2::4]
 def load(f): z = np.load(f); return (z['P'], z['V'], z['hot'], float(z['gap'])), z['es'], z['et'], z['en']
+def cells(f): return np.asarray(Image.open(f).convert('RGB'))[2::4, 2::4]
+def named(rows, out, by=2):
+    """rows of (words, picture in cells)"""
+    from PIL import ImageFont
+    f = ImageFont.load_default(18); w = max(len(r) for r in rows)*(384*by+8)-8; im = Image.new('RGB', (w, len(rows)*(216*by+26)), (0, 0, 0)); d = ImageDraw.Draw(im)
+    for j, r in enumerate(rows):
+        for i, (t, px) in enumerate(r): x, y = i*(384*by+8), j*(216*by+26); d.text((x+4, y+2), t, (255, 220, 120), f); im.paste(Image.fromarray(big(px, by)), (x, y+24))
+    im.save(out)
 def big(px, by): return px.repeat(by, 0).repeat(by, 1)
 def beside(rows, out, crop=(128, 72), by=3):
     """rows: (depth, mine, place of the enlarged piece in the original, in mine)"""
