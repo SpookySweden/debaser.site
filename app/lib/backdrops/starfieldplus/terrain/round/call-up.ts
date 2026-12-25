@@ -176,6 +176,8 @@ export class CallUp {
 
   private card: { gl: WebGL2RenderingContext; rows: WebGLTexture; list: WebGLBuffer } | null = null;
   lost(): void { this.card = null; }
+  /** Its places on the card given back. */
+  end(gl: WebGL2RenderingContext): void { if (this.card !== null && this.card.gl === gl) { gl.deleteTexture(this.card.rows); gl.deleteBuffer(this.card.list); } this.card = null; }
   /** All rows to the card, and the buffer the lists will lie in. */
   begin(gl: WebGL2RenderingContext): WebGLBuffer {
     const { rows } = this.cut, tall = rows.length / (ACROSS * 4), t = gl.createTexture() as WebGLTexture, list = gl.createBuffer() as WebGLBuffer; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, ACROSS, tall); if (this.cut.tiles > 1 || this.parts.length > 1) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, ACROSS, tall, gl.RGBA, gl.FLOAT, rows); // (THINGS ANYWHERE: an empty pool needn't be sent.)
