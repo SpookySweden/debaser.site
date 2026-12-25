@@ -256,7 +256,7 @@ function farDrawn(list: readonly Far[], by: number): Far[] {
 }
 
 /** The age at which its suns are as old as they get (`cyclical/phase-layer.ts`'s own number). */
-const RED_AGE = 0.85;
+export const RED_AGE = 0.85;
 
 /** How often the far stars' sky has changed (`drawField`), and whose it is. */
 const skyAsked = { of: null as Sky | null, times: 0 };
@@ -466,7 +466,7 @@ export function* drawBehind(f: OpenFrame) {
     const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
     if (body > 0) drawBody(pixels, w, h, camera, portrait, {
       // (NEAR WAYS: the band is this galaxy's own suns, seen from inside: as it comes this body goes, or they are there twice.)
-      count: Math.round((1 - bandNow.share) * bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * kept),
+      count: Math.round((1 - bandNow.share ** 2) * bodyCount(portrait, grainCount(portrait, camera, shown), shown, wave) * kept),
       stands: 1 / kept,
       haze: body * (1 - NIGHT_BODY.haze * along) * (1 - bandNow.share),
       sun: state.outer.sun,

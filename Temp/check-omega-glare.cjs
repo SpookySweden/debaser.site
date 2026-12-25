@@ -33,9 +33,10 @@ const HOOK = [
     'const spark = sunInFront && staged ? loud * sparkWeight(stageR, k) : 0;',
     'const spark = sunInFront && staged ? loud * (BEACONS.on && state.features.omega && spread ? sunTiers(stageR, k, gearG).spark : sparkWeight(stageR, k)) : 0;',
   ],
+  // (THE NEAR WAYS, 2026-12-25: their hard point, off with their switch, stands between the glare and the halo.)
   // (SUNS LIVE AND DIE, 2026-12-23: a sun's width, heat and disc are its own of now, and a dead one has no cross.)
   [
-    '      farCell(farCells, pixels, w, h, cx, cy + 1, armCol);\n    }\n    if (halo > 0.02) {',
+    '      farCell(farCells, pixels, w, h, cx, cy + 1, armCol);\n    }\n    if (ahead > 0 && mine > 0.02',
     '      farCell(farCells, pixels, w, h, cx, cy + 1, armCol);\n    }\n' +
       '    // SCALE STRETCH L1, the GLARE (OMEGA): a sun still one cell, far or inside the old reach, its cross lengthening and\n' +
       '    // brightening as you fall toward it (`beacons.ts` `glareFor`: in as the SPARK goes, out as the HALO opens). Only a sun drawn\n' +
@@ -56,7 +57,7 @@ const HOOK = [
       '      if (keep > 0) farCell(farCells, pixels, w, h, gx, gy, mix(farGround, signature, keep * fade));\n' +
       '      for (let c = 0; c < cells; c += 1) farCell(farCells, pixels, w, h, gx + GLARE_CELLS.dx[c], gy + GLARE_CELLS.dy[c], mix(farGround, signature, GLARE_CELLS.w[c] * fade));\n' +
       '    }\n' +
-      '    if (halo > 0.02) {',
+      '    if (ahead > 0 && mine > 0.02',
   ],
 ];
 
