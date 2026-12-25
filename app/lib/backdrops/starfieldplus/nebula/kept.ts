@@ -100,14 +100,14 @@ function setFor(eye: Eye): Eye & { dusty: { natural: number } } {
   return mine;
 }
 /** What one line of sight comes to: its colour (as light, unmeasured), how bright (0 to 1), and how much of what is behind it is hidden. */
-export type Sight = { r: number; g: number; b: number; most: number; hides: number; /** One over how far off what is seen is, on the whole; and how much is seen. */ near: number; seen: number };
-export const newSight = (): Sight => ({ r: 0, g: 0, b: 0, most: 0, hides: 0, near: 0, seen: 0 });
+export type Sight = { r: number; g: number; b: number; most: number; hides: number; /** One over how far off what is seen is, on the whole; and how much is seen. */ near: number; seen: number; /** How much of its light is left where dark clouds in it are paled (`sight` round): of the dots as they are made, not before, or a faint veil would be too faint for any. */ paled: number };
+export const newSight = (): Sight => ({ r: 0, g: 0, b: 0, most: 0, hides: 0, near: 0, seen: 0, paled: 1 });
 /**
  * Looks along the unit way (dx, dy, dz) through all of `clouds`, the farthest first. `round`: for the sky round you: there a dark cloud is paled here, it alone (`paleAt`), and a picture of one cloud where it is laid. (Till 2026-12-25 all of a sky
  * round you was paled where it was laid, if the nearest cloud in it was a dark one: a bright one beside it lost two thirds of its light as you came nearer to the dark.)
  */
 export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: number, aside: number, inks: Inks, long: number, out: Sight, round = false): Sight {
-  let [red, green, blue, pass, light, held, opened] = [0, 0, 0, 1, 0, 0, 0];
+  let [red, green, blue, pass, light, held, opened, left] = [0, 0, 0, 1, 0, 0, 0, 0];
   let [nears, much_] = [0, 0];
   const eye = setFor(inks.eye);
   for (let k = 0; k < clouds.length; k += 1) {
@@ -140,7 +140,8 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
     // (Several on one line: each has its say by how much of the light is its own.)
     const own = Math.max(r, g, b);
     light = light * through + own;
-    held = held * through + own * lightAt(off) * (pale === 1 ? 1 : pale ** OWN);
+    held = held * through + own * lightAt(off);
+    left = left * through + own * lightAt(off) * (pale === 1 ? 1 : pale ** OWN);
     opened = opened * through + own * eyeAt(off);
   }
   // (How bright it is goes by its logarithm, `INK`; its colour is its own till it burns out.)
@@ -153,6 +154,7 @@ export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: numbe
   out.g = green + (most - green) * (burnt / (most || 1));
   out.b = blue + (most - blue) * (burnt / (most || 1));
   out.hides = 1 - pass;
+  out.paled = held > 0 ? left / held : 1;
   out.near = much_ > 0 ? nears / much_ : 0;
   out.seen = much_;
   return out;
@@ -175,6 +177,7 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
   const over = new Int32Array(w * h);
   // (Four numbers a dot: its light in each colour, as much of a full ink as it is; and how much is hidden.)
   const dots = new Float32Array(w * h * 4);
+  const paled = new Float32Array(w * h).fill(1);
   PAINTED.dots += w * h;
   const flat = f.plane === 0;
   const [kw, kh] = flat ? [ROUND_KNOTS, ROUND_KNOTS] : [Math.ceil(w / KNOT) + 1, Math.ceil(h / KNOT) + 1];
@@ -198,6 +201,7 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
     dots[at + 1] = g * by;
     dots[at + 2] = blue * by;
     dots[at + 3] = hides;
+    paled[j * w + i] = sighted.paled;
   };
   /** What lies between two dots (so many numbers apart), if they are alike. */
   const between = (at: number, apart: number): boolean => {
@@ -206,6 +210,7 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
     const most = ALIKE.light;
     if (Math.abs(dots[p] - dots[q]) > most || Math.abs(dots[p + 1] - dots[q + 1]) > most || Math.abs(dots[p + 2] - dots[q + 2]) > most || Math.abs(dots[p + 3] - dots[q + 3]) > most * 2) return false;
     for (let c = 0; c < 4; c += 1) dots[at + c] = (dots[p + c] + dots[q + c]) / 2;
+    paled[at / 4] = (paled[p / 4] + paled[q / 4]) / 2;
     return true;
   };
   const whole = w < 24;
@@ -248,8 +253,8 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks: Inks, long = 1):
     const clear = INK.even + (INK.clear - INK.even) * Math.min(1, slope / INK.steep);
     const hue = (0xff000000 | (Math.round((blue / most) * 255) << 16) | (Math.round((green / most) * 255) << 8) | Math.round((red / most) * 255)) >>> 0;
     // (Light adds: no less than the page in any of its three colours, `../on-page.ts`.)
-    const second = onPage(mix(ground, hue, Math.min(TONES, whole0 + 1) / TONES), ground) & 0xffffff;
-    under[at] = (whole0 === 0 ? 0 : onPage(mix(ground, hue, whole0 / TONES), ground) & 0xffffff) | (Math.round(Math.max(0, Math.min(1, (tone - whole0 - clear / 2) / (1 - clear))) * 255) << 24);
+    const second = onPage(mix(ground, hue, (Math.min(TONES, whole0 + 1) / TONES) * paled[at]), ground) & 0xffffff;
+    under[at] = (whole0 === 0 ? 0 : onPage(mix(ground, hue, (whole0 / TONES) * paled[at]), ground) & 0xffffff) | (Math.round(Math.max(0, Math.min(1, (tone - whole0 - clear / 2) / (1 - clear))) * 255) << 24);
     over[at] = second | (hides << 24);
   }
   return { ...f, under, over, near: flat ? sums : knotted(sums, weighs, kw, kh, f.plane), much: flat ? weighs : undefined, kw, kh };
