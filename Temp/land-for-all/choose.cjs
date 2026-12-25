@@ -3,9 +3,11 @@
 // 4. On the best eight a bank, by the bench's rule, and what is in sight from it. A stretch with a top 2.5 degrees over the middle of the skyline goes before any without. Ties by seed. LAND_HANDS: how many helpers (2).
 const fs = require('node:fs'), path = require('node:path'), { fork } = require('node:child_process'), K = require('./sky.cjs'), OUT = path.join(__dirname, 'out', 'chosen'), opt = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? d : process.argv[i + 1]; };
 const HANDS = +(process.env.LAND_HANDS ?? 2), LOW = Math.sin((-6 * Math.PI) / 180), DAY = Math.sin((3 * Math.PI) / 180), THIRTY = 30, BEST = 8, MOUNTAINS = 2.5;
+/** Seconds that a flight there, a fall and a look round take: so long at the least a chosen world's sun has to shine, or in a universe of ten minutes one would be put out in the middle of it. */
+const VISIT = 150;
 /** The thirty, each with what its World is made from and when its sun shines (shares of the universe). */
-function pool(n) {
-  const all = K.galaxiesOf(n).flatMap((g) => K.worldsOf(g).map((w) => ({ g, w, long: w.day[1] - w.day[0] }))), best = Math.max(...all.map((a) => a.long));
+function pool(n, minutes = 60) {
+  const all = K.galaxiesOf(n).flatMap((g) => K.worldsOf(g).map((w) => ({ g, w, long: w.day[1] - w.day[0] }))).filter((a) => a.long * minutes * 60 >= VISIT), best = Math.max(...all.map((a) => a.long));
   return all.sort((a, b) => Math.floor((best - a.long) / 0.05) - Math.floor((best - b.long) / 0.05) || b.w.sun.heat - a.w.sun.heat || a.w.seed - b.w.seed || a.g.seed - b.g.seed).slice(0, THIRTY);
 }
 /** The sun's ways over a world while it shines, some 300 moments. */
@@ -28,7 +30,7 @@ async function crew(n, minutes, jobs) {
   const got = new Array(jobs.length); let next = 0; await Promise.all(Array.from({ length: Math.min(HANDS, jobs.length) }, () => new Promise((ok, no) => { const c = fork(__filename, [String(n), '--minutes', String(minutes), '--hand']); let at = -1; const go = () => { if (next >= jobs.length) { c.removeAllListeners('exit'); c.kill(); ok(); return; } at = next; next += 1; c.send(jobs[at]); }; c.on('message', (m) => { if (m === 'ready') return go(); if (m.wrong) console.log('  ', jobs[at].key, 'could not be looked through:', m.wrong); got[at] = m.wrong ? null : m; go(); }); c.on('exit', (e) => no(new Error(`a helper ended with ${e}`))); }))); return got;
 }
 async function choose(n, minutes = 60, { say = console.log, many = 1 } = {}) {
-  const t0 = Date.now(), at = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`, list = pool(n); say(`universe ${n} of ${minutes} minutes: ${list.length} worlds with the longest days, ${(list[0].long * minutes).toFixed(1)} to ${(Math.min(...list.map((o) => o.long)) * minutes).toFixed(1)} min of sun`, at());
+  const t0 = Date.now(), at = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`, list = pool(n, minutes); say(`universe ${n} of ${minutes} minutes: ${list.length} worlds with the longest days, ${(list[0].long * minutes).toFixed(1)} to ${(Math.min(...list.map((o) => o.long)) * minutes).toFixed(1)} min of sun`, at());
   const first = await crew(n, minutes, list.map((o) => ({ do: 'cheap', key: key(o) }))), marked = list.map((o, k) => ({ o, c: first[k] })).filter((v) => v.c && v.c.best.length > 0).sort((a, b) => (b.c.best[0].top >= MOUNTAINS) - (a.c.best[0].top >= MOUNTAINS) || Math.min(5, b.c.best[0].top) * b.c.best[0].day - Math.min(5, a.c.best[0].top) * a.c.best[0].day || a.o.w.seed - b.o.w.seed);
   for (const { o, c } of marked.slice(0, BEST)) say(`  ${key(o)} ${o.w.kind}: ${c.many} river stretches, ${c.mountains} with mountains, the best ${c.best[0].top.toFixed(1)} degrees over the middle, day ${(c.best[0].day * 100).toFixed(0)} in 100`);
   say('  looked through', at()); const top = marked.slice(0, BEST), second = await crew(n, minutes, top.map(({ o, c }) => ({ do: 'dear', key: key(o), best: c.best }))), ends = top.map(({ o, c }, k) => ({ o, c, b: second[k] })).filter((v) => v.b).sort((a, b) => b.b.all - a.b.all || a.o.w.seed - b.o.w.seed);
@@ -40,5 +42,5 @@ async function choose(n, minutes = 60, { say = console.log, many = 1 } = {}) {
 /** Kept, or chosen now. */
 const chosen = async (n, minutes) => { const f = path.join(OUT, `${minutes}-${n}.json`); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f)) : choose(n, minutes); };
 module.exports = { choose, chosen, pool, suns, lightAt, OUT, opt };
-if (process.argv.includes('--hand')) { const n = +process.argv[2], minutes = +opt('minutes', 60), all = new Map(pool(n).map((o) => [key(o), o])); process.on('message', (j) => { try { const o = all.get(j.key); process.send(j.do === 'cheap' ? cheap(o, minutes) : dear(o, minutes, j.best) ?? { wrong: 'no bank' }); } catch (e) { process.send({ wrong: String(e?.message ?? e).slice(0, 200) }); } }); process.send('ready'); }
+if (process.argv.includes('--hand')) { const n = +process.argv[2], minutes = +opt('minutes', 60), all = new Map(pool(n, minutes).map((o) => [key(o), o])); process.on('message', (j) => { try { const o = all.get(j.key); process.send(j.do === 'cheap' ? cheap(o, minutes) : dear(o, minutes, j.best) ?? { wrong: 'no bank' }); } catch (e) { process.send({ wrong: String(e?.message ?? e).slice(0, 200) }); } }); process.send('ready'); }
 else if (require.main === module) (async () => { const n = +(process.argv[2] ?? K.Y.cycleAt(Date.now(), +opt('minutes', 60)).n); const c = await choose(n, +opt('minutes', 60)); console.log(JSON.stringify({ ...c, marks: { ...c.marks, sight: undefined } })); process.exit(0); })().catch((e) => { console.error(e); process.exit(1); });
