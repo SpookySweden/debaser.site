@@ -61,7 +61,7 @@ All by the site's own engine, universe 456, a cycle of 10 minutes; no browser.
 
 `node Temp/check-omega-one-hole.cjs` (about 2 minutes): green, and its 17 planted faults red.
 
-- **Off** is main cell for cell with today's ending, and `claude/drawing-out` with that one: 72 pictures. In a galaxy's heart: 50 pictures (`Temp/SPLIT-OMEGA/same-sky.cjs`).
+- **Off** is main cell for cell with today's ending, and `claude/drawing-out` with that one: 72 pictures. In OMEGA's galaxies: 1,604 pictures in 27 scenes, against main (`Temp/SPLIT-OMEGA/same-sky.cjs`).
 - **Steps**, 44:00 to 50:36 at 30 pictures a second. The most from one to the next:
 
 | | This | film-2's code |
@@ -101,14 +101,15 @@ Finding out who meets whom (about 50 ms for the map, 240 for the ending) is done
 
 ## Other checks
 
-The 208 older OMEGA, galaxy and hole checks were run once, before the feedback's changes, with the switch off as it ships. 197 passed. The other 11:
+On the finished code, joined with main of 25 December, the switch off as it ships: `npm run verify` passes; `checks:changed` ran 176 checks, 169 green, one not judged (`build-trace` wants a finished build). The other six:
 
 | Check | Why |
 |---|---|
-| `rolls`, `cyclical-dive`, `cyclical`, `starfieldplus`, `starfieldplus-descent`, `starfieldplus-grand` | red as well on the commit before this lane's work, on this machine (three of them are times) |
-| `cyclical-nbody`, `cyclical-prefetch` | a race between two sums and a count of memory, in code this lane doesn't touch; `nbody` was red here twice and green once on the old commit, `prefetch` was green when run again |
-| `cyclical-uv1a`, `brief` | could not run: they read old commits this clone hasn't got |
-| `seeing` | mine: a line it looks for stood twice. Mended, green |
+| `cyclical-dive`, `cyclical`, `starfieldplus` | times: red on main as well, run alone and in turn on this machine |
+| `starfieldplus-descent`, `starfieldplus-grand` | red on main as well |
+| `cyclical-prefetch` | a count of memory: green when run alone |
+
+The whole suite says it is due (`FULL RUN DUE`); it was not run here.
 
 ## Not looked at
 
