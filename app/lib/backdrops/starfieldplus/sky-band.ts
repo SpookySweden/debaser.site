@@ -235,31 +235,52 @@ function crowdOfHeart(): Float32Array {
   crowdKept = new Float32Array((CROWD + WIDER) * 5);
   for (let n = 0; n < CROWD + WIDER; n += 1) {
     const r = -Math.log(1 - 0.985 * dealt(n, 21)) * (n < CROWD ? 0.075 : 0.13), turn = dealt(n, 22) * Math.PI * 2, u = dealt(n, 23) * 2 - 1, q = Math.sqrt(1 - u * u);
-    crowdKept.set([r * q * Math.cos(turn), r * u * 0.62, r * q * Math.sin(turn), dealt(n, 24), dealt(n, 25)], n * 5);
+    crowdKept.set([r * q * Math.cos(turn), r * u * 0.62, r * q * Math.sin(turn), 0.3 + 0.7 * dealt(n, 24) ** 3, dealt(n, 25) ** 1.4], n * 5);
   }
   return crowdKept;
 }
 /** `inks`: from its most to its fewest. `wider`: how many of an old one's are there (0 to 1). */
 export function heartSuns(pixels: Uint32Array, w: number, h: number, sky: Sky, camera: Camera, unit: number, share: number, inks: readonly number[], kept: Uint8Array | null, hidden: Int32Array | null, mark: number, wider = 0): void {
   if (share <= 0) return;
-  const { veil } = sky, { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera, ox = camera.x / unit, oy = camera.y / unit, oz = camera.z / unit;
+  const { fx, fy, fz, focal } = camera, ox = camera.x / unit, oy = camera.y / unit, oz = camera.z / unit;
   // (None of it in the picture: the ball it lies in is wholly to one side.)
   const off = Math.hypot(ox, oy, oz), ahead = -(ox * fx + oy * fy + oz * fz);
   if (ahead < off * Math.cos(Math.min(3, Math.atan(Math.hypot(w, h) / 2 / focal) + Math.asin(Math.min(1, 0.32 / Math.max(1e-6, off)))))) return;
-  const suns = crowdOfHeart(), end = (CROWD + Math.round(WIDER * wider)) * 5;
+  const { many, cells, told } = crowdFallen(sky, w, h, camera, ox, oy, oz, (CROWD + Math.round(WIDER * wider)) * 5, off);
+  for (let k = 0; k < many; k += 1) {
+    const light = share * told[k * 2];
+    if (light < 0.05) continue;
+    const at = cells[k], was = pixels[at];
+    if ((kept !== null && kept[at] === 1) || (hidden !== null && (hidden[at] & mark) !== 0)) continue;
+    const ink = inks[Math.min(inks.length - 1, (told[k * 2 + 1] * inks.length) | 0)];
+    pixels[at] = (0xff000000 | (Math.max((was >>> 16) & 255, Math.min(255, ((ink >>> 16) & 255) * light)) << 16) | (Math.max((was >>> 8) & 255, Math.min(255, ((ink >>> 8) & 255) * light)) << 8) | Math.max(was & 255, Math.min(255, (ink & 255) * light))) >>> 0;
+  }
+}
+/** Where the crowd's suns fall on a picture, how bright, and which ink: kept for each sky while the view doesn't turn and the camera hasn't moved so far that one of them could stand a quarter of a cell elsewhere (they are half a galaxy off: nearly always). */
+type CrowdFallen = { w: number; h: number; end: number; view: Float64Array; x: number; y: number; z: number; many: number; cells: Uint32Array; told: Float32Array };
+const CROWDS = new WeakMap<Sky, CrowdFallen>();
+function crowdFallen(sky: Sky, w: number, h: number, camera: Camera, ox: number, oy: number, oz: number, end: number, off: number): CrowdFallen {
+  const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera, view = [fx, fy, fz, rx, ry, rz, ux, uy, uz, focal];
+  let fallen = CROWDS.get(sky);
+  if (fallen !== undefined && fallen.w === w && fallen.h === h && fallen.end === end && Math.hypot(ox - fallen.x, oy - fallen.y, oz - fallen.z) * focal < 0.25 * Math.max(0.05, off - 0.55) && view.every((v, n) => v === (fallen as CrowdFallen).view[n])) return fallen;
+  if (fallen === undefined) CROWDS.set(sky, (fallen = { w, h, end, view: new Float64Array(10), x: 0, y: 0, z: 0, many: 0, cells: new Uint32Array(CROWD + WIDER), told: new Float32Array((CROWD + WIDER) * 2) }));
+  Object.assign(fallen, { w, h, end, x: ox, y: oy, z: oz });
+  fallen.view.set(view);
+  const { veil } = sky, { cells, told } = fallen, suns = crowdOfHeart();
+  let many = 0;
   for (let i = 0; i < end; i += 5) {
     const x = suns[i] - ox, y = suns[i + 1] - oy, z = suns[i + 2] - oz, depth = x * fx + y * fy + z * fz;
     if (depth < 0.01) continue;
     const sx = (w / 2 + ((x * rx + y * ry + z * rz) * focal) / depth) | 0, sy = (h / 2 - ((x * ux + y * uy + z * uz) * focal) / depth) | 0;
     if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
-    const at = sy * w + sx, was = pixels[at];
-    if ((kept !== null && kept[at] === 1) || (hidden !== null && (hidden[at] & mark) !== 0)) continue;
     tableAt(x, y, z);
-    const light = share * veil[ofTable.at] * (0.3 + 0.7 * suns[i + 3] ** 3) * 1.15;
-    if (light < 0.05) continue;
-    const ink = inks[Math.min(inks.length - 1, (suns[i + 4] ** 1.4 * inks.length) | 0)];
-    pixels[at] = (0xff000000 | (Math.max((was >>> 16) & 255, Math.min(255, ((ink >>> 16) & 255) * light)) << 16) | (Math.max((was >>> 8) & 255, Math.min(255, ((ink >>> 8) & 255) * light)) << 8) | Math.max(was & 255, Math.min(255, (ink & 255) * light))) >>> 0;
+    cells[many] = sy * w + sx;
+    told[many * 2] = veil[ofTable.at] * suns[i + 3] * 1.15;
+    told[many * 2 + 1] = suns[i + 4];
+    many += 1;
   }
+  fallen.many = many;
+  return fallen;
 }
 /**
  * BESIDE A SUN SEEN AS A DISC what is faint is drowned in its glare: the band, its heart and the dust, from its edge out to some radii (or they stood before its glow, with a ring of their own colour round it).
