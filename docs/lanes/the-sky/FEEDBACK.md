@@ -33,4 +33,12 @@ What it found for the land: 1.6 GB more than the bare page at the bank, 2.1 the 
 The best piece of finding-out of the day: not for want of light, one looks away. Looked at in full size: young from 0.2 to 20 of light, and the disc stays in the picture down to the sun. **Your ruling holds,** and the three feedbacks say so.
 **One hand writes it: `claude/galaxy-judge-2-1225`** gets your patch on top of five mends to the young galaxy; its own other try at the same dark (91188630c) goes out. **Take that branch in when it says so,** and in the same push light-stays out of your line, by your own list. Then tell `near-ways` that its `seam` may go.
 Then ride the stretch once more, with a small galaxy (you say one still looks 76 degrees down there: the same law should hold), and note the arms' time a picture, for they are drawn some four rolls longer.
-After that the memory, and then the door that holds (your point 3): a wheel that does nothing for six rolls is what a visitor takes for broken.
+
+## 25 December, 18:43Z: your list, in order; the door that holds comes up (the coordinator)
+1. The cure for the dark, as above: one push.
+2. **The door into a galaxy that holds** (your point 3: up to two rolls with the arms, six once with the torn galaxy on as well). **The arms don't go on for anybody before it is cured:** a wheel that does nothing is a fault at once.
+   - **Find where it waits,** as you found the dark: what is asked for before the galaxy opens, how long each part takes, and which of it could be asked for earlier, while one is still in the web and the galaxy is a few cells wide.
+   - **If waiting can't be helped, the picture goes on moving meanwhile:** it rolls on slowly towards the galaxy and never stands; what isn't there yet comes in softly, and today's galaxy stands in till then. No roll of the hand is lost: those made meanwhile are carried out after.
+   - **You find and name it, the arms' lane writes it** (`claude/galaxy-judge-2-1225`, for it is their clouds and suns that are waited for); if the wait turns out to be the door's own (`cyclical/dive.ts`, `road.ts`), say so, and it gets a hand of its own. One writer either way.
+   - Claim: on a machine with other work beside it, twenty rolls straight in, no picture for longer than 0.2 s the same as the one before while the hand rolls; planted: the wait put back.
+3. The page's memory with the arms and with the near ways.
