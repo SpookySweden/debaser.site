@@ -5,7 +5,7 @@
  * WHO WALKS sees new land ahead (the ring just outside the distance at which a piece is wanted). WHO TURNS sees new land at one edge: there it is asked for as far past the edge as one turns while it is made, and room for it is
  * made by giving up what one turns away from.
  */
-import { FAINT, MESHES, PASTS, RADIUS, SIDE, STEPS, cornersOf, dot, edgesOf, facePoint, meshFor, nameOf, pick, splitAt, unhidden, within, type Eye, type How, type Node, type Pick, type Skin, type Square, type Three } from './squares';
+import { FAINT, MESHES, PASTS, RADIUS, SIDE, STEPS, cornersOf, dot, edgesOf, facePoint, meshFor, nameOf, oldSplitAt, pick, unhidden, within, type Eye, type How, type Node, type Pick, type Skin, type Square, type Three } from './squares';
 import type { Row } from './land-helper';
 import type { Round } from './round';
 
@@ -117,7 +117,7 @@ export class Choice {
   /** A piece rises out of what it lies on. One that should have given way to its kids long ago is behind: it rises the faster, up to six times, the farther behind it is. Beside the picture nobody sees it: whole at once. */
   private rise(eye: Eye, dt: number): number {
     const { R } = this, D = R.drawn; let rising = 0;
-    for (let k = 0; k < D.length; k += 1) { const p = D[k], n = p.node; if (p.part >= 0 || n.risen >= 1) continue; if (n.shown !== R.frame) { n.risen = 1; continue; } rising += 1; if (!R.held.has(n)) n.risen = Math.min(1, n.risen + (dt / R.knobs.ease) * Math.min(6, Math.max(1, (splitAt(n.wide, eye.cell, R.step) / Math.max(1e-3, p.far) / 1.8) ** 2))); }
+    for (let k = 0; k < D.length; k += 1) { const p = D[k], n = p.node; if (p.part >= 0 || n.risen >= 1) continue; if (n.shown !== R.frame) { n.risen = 1; continue; } rising += 1; if (!R.held.has(n)) n.risen = Math.min(1, n.risen + (dt / R.knobs.ease) * Math.min(6, Math.max(1, (oldSplitAt(n.wide, eye.cell, R.step) / Math.max(1e-3, p.far) / 1.8) ** 2))); }
     return rising;
   }
 

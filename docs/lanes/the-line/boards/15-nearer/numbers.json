@@ -1,0 +1,142 @@
+{
+ "was": "445adec1ae65fca128151b3a54deae1b7e1b6ee9",
+ "now": "97c5e1799f516c39d33cd63a564053861619db78",
+ "views": {
+  "ball": {
+   "was": {
+    "crisp": 85,
+    "range": 205,
+    "shapes": 6
+   },
+   "now": {
+    "crisp": 85,
+    "range": 205,
+    "shapes": 6
+   }
+  },
+  "map": {
+   "was": {
+    "crisp": 86,
+    "range": 236,
+    "shapes": 21
+   },
+   "now": {
+    "crisp": 86,
+    "range": 236,
+    "shapes": 21
+   }
+  },
+  "coast": {
+   "was": {
+    "crisp": 80,
+    "range": 219,
+    "shapes": 11
+   },
+   "now": {
+    "crisp": 80,
+    "range": 219,
+    "shapes": 11
+   }
+  },
+  "country": {
+   "was": {
+    "crisp": 63,
+    "range": 86,
+    "shapes": 10
+   },
+   "now": {
+    "crisp": 64,
+    "range": 86,
+    "shapes": 9
+   }
+  },
+  "three": {
+   "was": {
+    "crisp": 59,
+    "range": 93,
+    "shapes": 20
+   },
+   "now": {
+    "crisp": 60,
+    "range": 94,
+    "shapes": 21
+   }
+  },
+  "mountains": {
+   "was": {
+    "crisp": 52,
+    "range": 124,
+    "shapes": 16
+   },
+   "now": {
+    "crisp": 52,
+    "range": 124,
+    "shapes": 16
+   }
+  },
+  "valley": {
+   "was": {
+    "crisp": 52,
+    "range": 129,
+    "shapes": 22
+   },
+   "now": {
+    "crisp": 52,
+    "range": 128,
+    "shapes": 22
+   }
+  },
+  "seventeen": {
+   "was": {
+    "crisp": 51,
+    "range": 118,
+    "shapes": 26
+   },
+   "now": {
+    "crisp": 52,
+    "range": 117,
+    "shapes": 26
+   }
+  },
+  "bank": {
+   "was": {
+    "crisp": 48,
+    "range": 150,
+    "shapes": 33
+   },
+   "now": {
+    "crisp": 48,
+    "range": 149,
+    "shapes": 34
+   }
+  },
+  "river": {
+   "was": {
+    "crisp": 44,
+    "range": 161,
+    "shapes": 17
+   },
+   "now": {
+    "crisp": 44,
+    "range": 161,
+    "shapes": 18
+   }
+  }
+ },
+ "changed": {
+  "ball": 0,
+  "map": 0,
+  "coast": 0,
+  "country": 2.75,
+  "three": 3.3,
+  "mountains": 4.65,
+  "valley": 4.23,
+  "seventeen": 3.48,
+  "bank": 2.59,
+  "river": 0.6
+ },
+ "sameLand": [
+  null,
+  null
+ ]
+}

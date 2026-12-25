@@ -17,7 +17,7 @@ import { PAPER_FROM, PAPER_LEVELS, RIVERS, paleOf, through, toLine } from './pap
 import { Far, farStrength } from './far';
 import { GREAT } from './great-switch';
 import { bare, places, thrownBack, type Way } from './shade';
-import { CORE, FAINT, FLOATS, FACES, RADIUS, SIDE, MESHES, cornersOf, dot, makeNode, meshFor, meshIndex, nameOf, placeIn, splitAt, type Eye, type Node, type Pick, type Skin, type Square, type Three } from './squares';
+import { COMES, CORE, FAINT, FLOATS, FACES, RADIUS, SIDE, MESHES, cornersOf, dot, makeNode, meshFor, meshIndex, nameOf, oldSplitAt, placeIn, skinFrom, splitAt, type Eye, type Node, type Pick, type Skin, type Square, type Three } from './squares';
 
 /** Where squares come from: what is there now, or null; `ask` tells what is wanted next, the first the most. */
 export type Source = { get(l: number, f: number, i: number, j: number): Square | null; ask(names: readonly string[]): void };
@@ -71,7 +71,7 @@ export class Round {
   private readonly dugLand: Source = { get: (l, f, i, j) => this.squareOf(l, f, i, j), ask: (names) => (this.helped ?? this.source).ask(names) };
   private readonly drawer: Drawer = {
     roots: this.roots, has: (name) => this.skins.has(name), shown: this.shown,
-    share: ({ node: n, far }) => { if (n.l === 0) return 0; const t = Math.min(1, Math.max(0, (((far + n.wide / 2) / splitAt(n.wide * 2, this.cell, this.step)) * (n.g === 2 * n.l + 1 ? 1 : 0.5) - 0.55) / 0.41)); return t * t * (3 - 2 * t); /* (as landV shares them out, vHow) */ },
+    share: ({ node: n, far }) => { if (n.l === 0) return 0; const t = Math.min(1, Math.max(0, (((far + n.wide / 2) / splitAt(n.wide * 2, this.cell, this.step)) * (n.g === 2 * n.l + 1 ? 1 : 0.5) - skinFrom(n.l)) / (COMES.skin[1] - skinFrom(n.l)))); return t * t * (3 - 2 * t); /* (as landV shares them out, vHow) */ },
     skin: (S, name) => { if (this.card !== null) this.bake(this.card.gl, S, name, (this.skins.get(name) as Skin).layer, false); },
     corners: (n, S, A) => { const base = cornersOf(n, S, A, this.row); this.drawer.row(n, this.row, base); },
     row: (n, row, base) => { if (this.card === null) return; this.base[n.slot] = base; this.sendCorners(this.card.gl, n.slot, row); },
@@ -172,7 +172,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     gl.uniform1i(at.uMany, many); gl.uniform1fv(at.uLayer, layers); gl.uniform3fv(at.uPlace, place); gl.uniform1f(at.uStep, step); gl.uniform3f(at.uAt, -1 + S.i * side, -1 + S.j * side, side / CORE);
     if (this.hand === null) gl.uniform1i(at.uStrokes, 0); else this.hand.tellSkin(gl, at, S, names);
     gl.uniform4f(at.uParent, many > 1 ? place[3] : 0, many > 1 ? place[4] : 0, 0, many > 1 ? layers[1] : -1);
-    gl.uniform4f(at.uSun, look.sun[0], look.sun[1], look.sun[2], tallAt(splitAt(side * RADIUS, 0.0025, this.knobs.stepCells) * 0.5));
+    gl.uniform4f(at.uSun, look.sun[0], look.sun[1], look.sun[2], tallAt(oldSplitAt(side * RADIUS, 0.0025, this.knobs.stepCells) * 0.5));
     if (S.layers !== undefined && S.cut !== undefined && S.up !== undefined) {
       const N = S.layers, A = lay0 as Float32Array, B = lay1 as Float32Array, net = 8192;
       [[c.lays[0], A, 'uLay0'], [c.lays[1], B, 'uLay1']].forEach(([t, v, u], k) => { gl.activeTexture(gl.TEXTURE5 + k); gl.bindTexture(gl.TEXTURE_2D, t as WebGLTexture); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SIDE, SIDE, gl.RGBA, gl.FLOAT, v as Float32Array); gl.uniform1i(at[u as string], 5 + k); });

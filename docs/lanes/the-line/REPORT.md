@@ -21,6 +21,26 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 | `claude/things-anywhere` | **in** (30d812a07), **on** for worlds without a packed list: section 14 |
 | `claude/land-bones` | the same (3bf23e224), switched off, and stays off |
 
+## 15. Turning's first cure: pieces come a little nearer (FEEDBACK 19:15Z and 19:35Z, point 1). On `claude/the-line-nearer`, NOT in the line yet
+**Kept:** ball, map and coast to the last cell; from 15 km down every river, patch, edge and shade where it was. **Better:** a fifth fewer pieces are made, kept and read (below); who jerks his head round sees a quarter of the late land he saw. **Worse, if anybody sees it:** from 15 km to the bank 1 to 5 cells in 100 differ by over 6 steps, 0.1 to 1.2 by over 24: the farthest stretch of each level is a hair softer. Looked at in full size, one above the other, I can't point at a place that is worse. In a fall one picture in twenty has 7 cells in 100 more that are late (157,000 of 194,000 for 143,000), the middle one 2 fewer.
+**It waits for the word of the one who guards the views,** as FEEDBACK asks. In full size, before above, now below: `boards/15-nearer/valley.png` (160 m), `seventeen.png`, `bank.png`; five views in three columns (before, now, the fade as it was ordered): `three-ways.png`; all ten: `board-1.png`, `board-2.png`. **Please time it meanwhile,** turning and the fall, against 18.9 and 13.8.
+
+**What it is** (`COMES` in `round/squares.ts`): a piece is asked for from 0.885 of the way on, where it was 1, and shows from 0.85 on, where it was 0.96. Three things aren't quite as ordered, each for a reason:
+1. **0.885 and not 0.85 for the asking:** the 4 in 100 between asking and showing are what lets a piece join its neighbour without a step. They were there before, too.
+2. **The skin is wholly itself from 0.55 on, as today, and not from 0.5.** It costs not one piece more, and the picture stays nearer to today's in every view I tried (160 m: 4.2 cells in 100 differ, with 0.5 5.1; 3 km: 3.3 and 4.6).
+3. **The paper map (levels 0 to 3) keeps the old way.** With the new one the ball lost the folds of its mountains and the small lakes; up there few pieces are wanted and nothing is dear.
+
+A piece rises as fast as it did: by the old distance. By the new one land came later in a fall.
+| Reckoned in the choice's simulator | before | now |
+|---|---|---|
+| skins made in one turn round | 432 | **352** |
+| cells late while turning, one picture in twenty | 82 | **0** |
+| falling: cells late, middle / one in twenty | 74,811 / 142,758 | 71,251 / 156,727 |
+| a jerk of the head, 120 degrees a second: middle / one in twenty / most | 9,564 / 39,904 / 41,826 | **2,211 / 13,831 / 15,050** |
+
+**Checks:** types, lint, all 32 shaders compile. `check-choose-land`: fifteen of sixteen hold, **TURNING among them, red till now.** **FAST is red,** 2,211 cells late in the middle where the way before has 1,752: it is held against the old way WITH the new distance, which gains by it even more; against the line as it is it is four times better (table). The claim stays as strict as it was. `check-round-ground` runs as this is pushed.
+**Next, one by one:** `LAYERS` 360; empty places for rivers and cuts; `LEAD`. **And counted beside it:** turning makes the sun's near square anew ten times as often as the turning asks for; what I tried against it made it worse and is out (`TURNING.md`).
+
 ## 14. Things anywhere switched on (30d812a07), where one lands without a packed list
 **Please time it:** turning and the fall, against 18.9 and 13.8. **Kept:** ten views, 0 cells differ: a packed landing keeps its lists and its hand. **Better:** on any other living world grass, stones and trees come by themselves as one falls (`boards/14-things-on/another-world.png`: a dry world nobody prepared, low red sun, 836 squares, 400,000 things). **Worse:** nothing in the views.
 - `ANYWHERE` is true; `round.anywhere` is set by the page (`fly-the-land-on.ts`) for every world but the prepared one. On the card one thing is new in each program: where the sheet of leaves lies is told (45 letters).
