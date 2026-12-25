@@ -934,11 +934,52 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
     return;
   }
 }
+/**
+ * How much comes through all the depths of a picture along one way: `placed` for each of them, in the same sums, but the way is worked out once and nothing is made for it. (Every sun on the screen asks this, of each cloud before it: a third of a millisecond a picture went on lists and notes of one depth.)
+ */
+function throughDeep(c: From, tiles: readonly Tile[], Dx: number, Dy: number, Dz: number, a: number, b: number, full: boolean): number {
+  const { focal } = c;
+  const dx = c.fx * focal + c.rx * a + c.ux * b;
+  const dy = c.fy * focal + c.ry * a + c.uy * b;
+  const dz = c.fz * focal + c.rz * a + c.uz * b;
+  const still = Dx * Dx + Dy * Dy + Dz * Dz;
+  let left = 1;
+  for (let n = 0; n < tiles.length; n += 1) {
+    const t = tiles[n];
+    const { nx, ny, nz } = t;
+    const along = dx * nx + dy * ny + dz * nz;
+    const gone = Dx * nx + Dy * ny + Dz * nz;
+    const far = t.plane - gone;
+    if (along <= 0 || far <= 0) continue;
+    let s = far / along;
+    for (let turn = 0; ; turn += 1) {
+      const x = Dx + dx * s;
+      const y = Dy + dy * s;
+      const z = Dz + dz * s;
+      const ahead = x * nx + y * ny + z * nz;
+      if (ahead <= 0) break;
+      const u = (((x * t.rx + y * t.ry + z * t.rz) / ahead - t.left) / t.wide) * t.w;
+      const v = (((x * t.ux + y * t.uy + z * t.uz) / ahead - t.low) / t.high) * t.h;
+      const near = nearAt(t, u, v);
+      if (turn < 3 && near > 0) {
+        const goes = full ? Math.max(BY, 1 / near - gone) : 1 / near - gone;
+        if (goes < BY) break;
+        s = goes / along;
+        continue;
+      }
+      if (near > 0 && still * near * near > 0.02 && Math.abs(ahead - 1 / near) > ASIDE && !full) break;
+      const [i, j] = [Math.floor(u), Math.floor(v)];
+      if (i >= 0 && j >= 0 && i < t.w && j < t.h) left *= 1 - (t.over[j * t.w + i] >>> 24) / 255;
+      break;
+    }
+  }
+  return left;
+}
 /** How much of what is behind it a picture looked at from (ex, ey, ez) hides (0 to 1) at the place (sx, sy) of the screen: one cell's worth, for a sun there; by the same sum its dots are laid by. */
 export function hiddenAt(w: number, h: number, at: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, sx: number, sy: number, full = false): number {
   if (tiles.length === 0) return 0;
   // (Kept in depths: what is left by each of them.)
-  if (tiles[0].deep === true && tiles[0].plane > 0 && tiles.length > 1) return hidesAt(Math.sqrt(ex * ex + ey * ey + ez * ez)) * (1 - tiles.reduce((left, t) => left * (1 - hiddenAt(w, h, at, [t], ex, ey, ez, sx, sy, full)), 1));
+  if (tiles[0].deep === true && tiles[0].plane > 0 && tiles.length > 1) return hidesAt(Math.sqrt(ex * ex + ey * ey + ez * ez)) * (1 - throughDeep(at, tiles, at.x - ex, at.y - ey, at.z - ez, sx - w / 2, h / 2 - sy, full));
   const c = tiles[0].deep === true ? at : asFrom(at, tiles, ex, ey, ez);
   Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal, full });
   placed(c, tiles, sx - w / 2, h / 2 - sy);

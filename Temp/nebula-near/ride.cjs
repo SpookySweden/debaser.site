@@ -51,6 +51,7 @@ function ride(opt, see, each = null) {
   let count = 0;
   const frame = () => {
     step();
+    const began = process.hrtime.bigint();
     L.aside(() => {
     for (let time = 1 / 60; line.length > 0; ) {
       const job = line.find((q) => !q.patient) ?? line.find((q) => q.fires) ?? line[0], spent = Math.min(time, job.left);
@@ -62,6 +63,7 @@ function ride(opt, see, each = null) {
     }
     hand?.();
     });
+    p.helped = Number(process.hrtime.bigint() - began) / 1e6;
     // (`thin=5`: farther off than so many of its sizes only every sixth picture is drawn: the way is the same, and the ride three times as quick.)
     const far = opt.thin !== undefined && (p.it === undefined || p.cell(p.it).off > p.it.size * Number(opt.thin));
     if ((opt.blind !== '1' && !far) || (count += 1) % (opt.blind === '1' ? 12 : 6) === 0) {
