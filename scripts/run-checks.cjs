@@ -162,6 +162,8 @@ if (!existsSync(join(ROOT, '.env.local'))) {
 const failures = [];
 /** Checks that ran but could not judge (exit 3 with their own NOT JUDGED line): { name, why }; never counted as passed. */
 const notJudged = [];
+const crashed = [];
+const skipped = [];
 
 /**
  * The `npx tsc ...` lines a check needs, read from its own header comment.
@@ -247,7 +249,9 @@ function sharedWith(dir, name, steps, outDirs) {
   const text = readFileSync(join(dir, name), 'utf8');
   const keys = new Set();
   for (const step of steps) for (const m of step.matchAll(/--outDir\s+(\S+)/g)) keys.add(`out:${m[1].replace(/\\/g, '/').replace(/\/$/, '').replace(/^Temp\//, '')}`);
-  for (const out of outDirs) if (new RegExp(`(^|[^\\w-])${out.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\w-]|$)`).test(text)) keys.add(`out:${out}`);
+  // (Every folder looked for in every check was 90 seconds on SERVER before a fleet run could be sent, 2026-12-25: the words of the text once, then only looked up. A name with a dot in it is no word: looked for as before.)
+  const words = new Set(text.match(/[\w-]+/g));
+  for (const out of outDirs) if (/^[\w-]+$/.test(out) ? words.has(out) : new RegExp(`(^|[^\\w-])${out.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^\\w-]|$)`).test(text)) keys.add(`out:${out}`);
   for (const m of text.matchAll(/(?:localhost|127\.0\.0\.1):(\d{4,5})|\blisten\(\s*(\d{4,5})|\bPORT\s*=\s*(\d{4,5})/g)) keys.add(`port:${m[1] || m[2] || m[3]}`);
   if (/--env-file|\.env\.local|process\.env\.(NEXT_PUBLIC_)?SUPABASE|createClient\(|api\.debaser|\bdb\.cjs\b|npm(\.cmd)?\s+run\s+db\b|web:fetch/.test(text)) keys.add('database');
   if (/\.next[/\\'"]|\bnext\s+(build|dev|start)\b|npm(\.cmd)?\s+run\s+(build|dev)\b/.test(text)) keys.add('build');
@@ -323,11 +327,37 @@ async function runOne(check, onChild) {
   }
 }
 
+/**
+ * A CRASH IS NOT A RED CLAIM (2026-12-25): check-cyclical-uv1a stopped on a TypeError before its first claim, and for two days everybody filed it under "red, as on main" while it tested nothing.
+ * So a check whose own code broke (or was never compiled) says so in its line and on the last one: TESTED NOTHING, or after how many claims. A plain `Error` stays a red claim: several checks
+ * throw one for theirs. And one that had to skip everything (no keys, not this system) is counted as skipped, not as passed.
+ */
+const BROKE = /^(?:Type|Reference|Range|Syntax|Eval|URI)Error\b|^Error: Cannot find module/;
+const claimsIn = (said) => said.split('\n').filter((line) => /^\s*(?:ok|pass|fail|red|holds?|held|caught|not ok|✓|\d+[.)])(?:\b|\s|$)/i.test(line)).length;
+const SKIPPED = /^skip(?:ped)?\b|^[\w-]+: skipped\b|so there is nothing to check/i;
+
+/**
+ * Why a check is red, in its own words (SHIPPER, 2026-12-25): the line that begins with the error's name, not the `throw new AssertionError(obj);` that Node prints above it, which says the same of every fault. Where that
+ * line only announces ("Expected values to be strictly equal:"), what comes after it as well.
+ */
+function whyRed(said) {
+  const at = said.findIndex((line) => /^\s*(?:Uncaught )?\w*Error(?: \[[\w-]+\])?: ?/.test(line) && !/Command failed/.test(line));
+  if (at === -1) return said.find((line) => /AssertionError|^\w*Error: |error TS\d/.test(line));
+  const more = /:\s*$/.test(said[at]) ? said.slice(at + 1).map((line) => line.trim()).filter(Boolean).slice(0, 4) : [];
+  const stack = more.findIndex((line) => line.startsWith('at '));
+  if (stack !== -1) more.length = stack;
+  return [said[at].trim(), ...more].join(' ').slice(0, 300);
+}
+
 async function runIt({ dir, name, steps }, onChild) {
+  let begun = false;
   try {
     for (const step of steps) await run(direct(step), onChild);
-    const output = (await run(`node "${join(dir, name)}"`, onChild)).split('\n')[0];
-    return { name, line: `ok   ${name.padEnd(34)} ${output.trim()}`, ok: true };
+    begun = true;
+    const said = await run(`node "${join(dir, name)}"`, onChild);
+    const output = (said.split('\n').find((line) => line.trim() !== '') ?? '').trim();
+    if (SKIPPED.test(output) && claimsIn(said) === 0) return { name, line: `skip ${name.padEnd(34)} ${output.replace(/^skip(?:ped)?:?\s+/i, '')}`, ok: true, skipped: true };
+    return { name, line: `ok   ${name.padEnd(34)} ${output}`, ok: true };
   } catch (error) {
     // NOT JUDGED (R1201-08, coordinator 2026-12-01): exit 3 AND the check's own "NOT JUDGED:" line (a check that merely
     // crashes with 3 is still a failure), never in a run that has just built (DEBASER_JUST_BUILT=1: there it fails).
@@ -338,9 +368,13 @@ async function runIt({ dir, name, steps }, onChild) {
     }
     // A check that throws says why on stderr; without it a failure printed an empty line.
     const said = `${error.stderr ?? ''}\n${error.stdout ?? error.message}`.split('\n');
-    const reason = said.find((line) => /AssertionError|^\w*Error: |error TS\d/.test(line));
-    const detail = (reason ? [reason] : said.filter(Boolean).slice(0, 4)).join(' / ');
-    return { name, line: `FAIL ${name.padEnd(34)} ${detail.trim()}`, ok: false };
+    const reason = whyRed(said);
+    const detail = (reason ? [reason] : said.filter(Boolean).slice(0, 4)).join(' / ').trim();
+    const broke = String(error.stderr ?? '').split('\n').find((line) => /AssertionError|^\w*Error: /.test(line));
+    if (begun && !BROKE.test(broke ?? '')) return { name, line: `FAIL ${name.padEnd(34)} ${detail}`, ok: false };
+    const told = begun ? claimsIn(String(error.stdout ?? '')) : 0;
+    const crashed = told > 0 ? `after ${told} claim${told === 1 ? '' : 's'}` : 'TESTED NOTHING';
+    return { name, line: `FAIL ${name.padEnd(34)} ${told > 0 ? `CRASHED ${crashed}` : `${crashed}: ${begun ? 'it crashed before it told of any claim' : 'it was not compiled'}`}: ${detail}`, ok: false, crashed };
   }
 }
 
@@ -354,6 +388,8 @@ async function runIt({ dir, name, steps }, onChild) {
       console.log(result.line);
       if (!result.ok) failures.push(result.name);
       if (result.notJudged) notJudged.push({ name: result.name, why: result.notJudged });
+      if (result.crashed) crashed.push({ name: result.name, why: result.crashed });
+      if (result.skipped) skipped.push(result.name);
     }
     return finishRun();
   }
@@ -375,6 +411,8 @@ async function runIt({ dir, name, steps }, onChild) {
       console.log(result.line);
       if (!result.ok) failures.push(result.name);
       if (result.notJudged) notJudged.push({ name: result.name, why: result.notJudged });
+      if (result.crashed) crashed.push({ name: result.name, why: result.crashed });
+      if (result.skipped) skipped.push(result.name);
       printed += 1;
     }
   };
@@ -442,20 +480,22 @@ async function runIt({ dir, name, steps }, onChild) {
 
 function finishRun() {
   if (WHOLE) {
-    const stamp ={ at: new Date().toISOString(), total: files.length, failed: failures.length, failedChecks: failures, notJudged: notJudged.map((n) => n.name), jobs: JOBS };
+    const stamp ={ at: new Date().toISOString(), total: files.length, failed: failures.length, failedChecks: failures, crashed: crashed.map((n) => n.name), skipped, notJudged: notJudged.map((n) => n.name), jobs: JOBS };
     writeFileSync(LAST_FULL_RUN, JSON.stringify(stamp));
   }
   // Every run, whole or not, leaves its failed names in Temp/.last-checks-run.json and on its last line, so a 27-minute
   // checks:changed whose log was cut short is never run again only to learn two names (R1201-01, 2026-12-01).
   try {
     const kind = WHOLE ? 'whole' : CHANGED ? 'changed' : BY_NAME ? 'by name' : 'only';
-    writeFileSync(LAST_RUN, JSON.stringify({ at: new Date().toISOString(), kind, args: process.argv.slice(2), total: files.length, failed: failures.length, failedChecks: failures, notJudged: notJudged.map((n) => n.name) }));
+    writeFileSync(LAST_RUN, JSON.stringify({ at: new Date().toISOString(), kind, args: process.argv.slice(2), total: files.length, failed: failures.length, failedChecks: failures, crashed: crashed.map((n) => n.name), skipped, notJudged: notJudged.map((n) => n.name) }));
   } catch {
     // no Temp folder to write in: the last line below still names them
   }
 
   // A not-judged check is named on the last line every time, never folded into passed (R1201-08).
   const unjudged = notJudged.length ? `; ${notJudged.length} not judged: ${notJudged.map((n) => `${n.name} (${n.why})`).join(', ')}` : '';
+  const broken = crashed.length ? `; ${crashed.length} CRASHED, no red claim: ${crashed.map((n) => `${n.name} (${n.why})`).join(', ')}` : '';
+  const left = skipped.length ? `; ${skipped.length} skipped everything: ${skipped.join(', ')}` : '';
   // A red in a check that times itself is judged alone before it counts (coordinator-1218, 2026-12-18): the exit stays red,
   // so nobody misses it, and the line says what settles it. It is printed whether or not this run was alone; the alone run
   // below is the verdict. A timing red that an alone run also shows is real (a regression, not load).
@@ -467,6 +507,6 @@ function finishRun() {
     console.log('  Red alone too: a real regression. Green alone: load. The run stays red either way until that alone run is green.');
   }
   if (process.env.FLEET === '1' && took.size) console.log(`\nTIMES ${[...took].map(([name, s]) => `${name} ${s}`).join(', ')}`);
-  console.log(`\n${files.length - failures.length - notJudged.length}/${files.length} checks passed${unjudged}${failures.length ? `; failed: ${failures.join(', ')}` : ''}`);
+  console.log(`\n${files.length - failures.length - notJudged.length - skipped.length}/${files.length} checks passed${unjudged}${left}${broken}${failures.length ? `; failed: ${failures.join(', ')}` : ''}`);
   if (failures.length > 0) process.exitCode = 1;
 }

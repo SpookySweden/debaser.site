@@ -24,6 +24,8 @@ function side(root, { hearth = null, plants = [], f = 0.3, hour = HOUR, w = 384,
   // (Near black: what the page is in OBSERVATORY.)
   const ground = E.pixel(3, 7, 5), env = { w, h, pointer: null, solids: [], random: () => 0.5, ground }, px = new Uint32Array(w * h);
   before(L);
+  // (DOTS AND GLOW: `GLOW=law` or `GLOW=0.1`, and a check made for HEARTH alone runs with the glow on, by the law or by so much of it.)
+  if (process.env.GLOW && hearth) { const G = L('cyclical/glow.ts'), n = Number(process.env.GLOW); G.GLOW.on = true; if (n >= 0) G.glowIn = () => ({ gas: n / 2, dust: n / 2, glow: n }); }
   const me = { gas, L, E, S, O, C, H, env, v, px, palette, ground, state: O.omegaEngine.init(env, v),
     get now() { return now; }, set now(t) { now = t; },
     step() { now += 1000 / 60; for (let k = gas.waits.length - 1; k >= 0; k -= 1) if ((gas.waits[k].left -= 1) < 0) gas.waits.splice(k, 1)[0].go(); O.omegaEngine.step(me.state, me.v, env); },

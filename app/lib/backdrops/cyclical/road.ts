@@ -3,7 +3,7 @@ import { bodyUnder } from '../starfieldplus/hands-picks';
 import { darkOf, HOLE_FAR } from '../starfieldplus/hole-far';
 import { gone } from '../starfieldplus/loose';
 import { endPitchOf, farEnd, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
-import { galaxyCameraOf, heartStep, keptAt, outOf, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
+import { galaxyCameraOf, heartStep, keptAt, outOf, viewOut, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Hole, type Projected, type Vec } from '../starfieldplus/universe';
 
 /**
@@ -356,7 +356,7 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
   turnFrom(bare, { x: bare.fx, y: bare.fy, z: bare.fz }, { x: lx / away, y: ly / away, z: lz / away });
   const flat = { ...bare, yaw: visit.yaw, pitch: visit.pitch };
   aimCamera(flat);
-  const round = Math.atan2(bare.rx * flat.ux + bare.ry * flat.uy + bare.rz * flat.uz, bare.rx * flat.rx + bare.ry * flat.ry + bare.rz * flat.rz) - rollOf(portrait, galaxy.outer.p);
+  const round = Math.atan2(bare.rx * flat.ux + bare.ry * flat.uy + bare.rz * flat.uz, bare.rx * flat.rx + bare.ry * flat.ry + bare.rz * flat.rz) - rollOf(portrait, viewOut(galaxy));
   visit.twist = Math.atan2(Math.sin(round), Math.cos(round));
   visit.arrive = 1;
   visit.swing = 0;
@@ -364,7 +364,7 @@ function follow(galaxy: StarState, visit: Visit, k: number, spot: Vec | undefine
   const far = zoomMost(galaxy, visit, values);
   visit.shown = (far * away) / farEnd(portrait, camera.focal);
   visit.zoom = visit.shown * asked;
-  visit.turned = settled(galaxy.outer.p);
+  visit.turned = settled(viewOut(galaxy));
   visit.off = off;
   visit.trail = trail;
   delete visit.held;

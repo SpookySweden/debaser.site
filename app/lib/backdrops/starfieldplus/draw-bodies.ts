@@ -309,7 +309,7 @@ export function drawBodies(f: AddBodies) {
     }
   };
   // The handed dots (C6), as far as this depth: each covers a body behind it, as a satellite does; over the open sky and its clouds it is a light, and darkens nothing (`on-page.ts`).
-  if (SUNS_LIVE.on) drawEnds(state, pixels, w, h, camera, f.farGround, white, still);
+  if (SUNS_LIVE.on) drawEnds(state, pixels, w, h, camera, f.farGround, white, still, f.hearth, palette);
   let handed = state.dots ? listDots(state, state.dots, w, h, planetColour, black, rf, gearG) : 0;
   for (let d = 0; d < handed; d += 1) dotSky[d] = pixels[dotAt[d]];
   const handedTo = (depth: number) => {
@@ -503,6 +503,7 @@ export function drawBodies(f: AddBodies) {
             ? {}
             : { second: { x: second.x, y: second.y, z: second.z, lit1: second.lit1, lit2: second.lit2, ink: landSun(palette, second.ink), ...heatsHere(n, system.heat), ...(terraHere && terrainNow !== null ? { discs: othersSeen(system, s.system[n], placeOnOrbit(system.planets[(s.which[n] - 1) % 16], simTime(state), HERE), simTime(state), terrainNow.face, drawn, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))), suns: othersThere(system, HERE, simTime(state), terrainNow.face, (heat) => landSun(palette, sunColour(heatSeen(state, s.system[n], heat, 0.7), (heat * 7.3) % 1, s.system[n]))) } : {}) } }),
           airHeight: s.air[n],
+          lived: state.age,
           palette: landPalette(palette),
           inks: groundInks(palette),
           clock: state.clock,

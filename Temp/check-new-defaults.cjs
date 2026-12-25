@@ -187,9 +187,9 @@ stored.set('debaser-modules', JSON.stringify({ on: { docs: true, web: false }, c
   const modules = fresh('lib/ui/modules-slot.js');
   assert.deepEqual(modules.modulesState(), { on: {}, colours: {} }, 'the old modules copy is not read: no ticks, no colours');
   modules.setModuleChoices({ on: { docs: true }, colours: { forum: 'violet' } });
-  assert.ok(stored.has('debaser-modules-v2'), 'a choice made after the reset is kept under the new key');
+  assert.ok(stored.has('debaser-modules-v3'), 'a choice made after the reset is kept under the new key');
   assert.deepEqual(fresh('lib/ui/modules-slot.js').modulesState(), { on: { docs: true }, colours: { forum: 'violet' } }, 'and read back');
-  console.log('  ok    the old modules copy is reset; a new choice is kept under debaser-modules-v2');
+  console.log('  ok    the old modules copy is reset; a new choice is kept under debaser-modules-v3');
 }
 
 /* ------------------------------------------------------------------ 3 and 4. the bar */

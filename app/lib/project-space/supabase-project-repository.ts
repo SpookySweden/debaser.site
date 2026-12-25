@@ -7,14 +7,14 @@
  * that hide somebody who has "show my name to visitors" off.
  */
 import { getSupabaseBrowserClient } from '../supabase/client';
-import { PROJECT_FILES_BUCKET, picturePath, pictureRefusal } from './files';
+import { PROJECT_FILES_BUCKET, picturePath, pictureRefusal, soundPath, soundRefusal } from './files';
 import { PICTURE_SHELVES, cleanItem, cleanPerson, cleanProject, isShelfId, tidyShelves } from './rules';
-import type { OpenProject, Project, ProjectCrew, ProjectItem, ProjectPerson, ProjectRepository, ProjectRole, ProjectViewer, ProjectVisibility, ShelfId } from './types';
+import type { ItemInput, Lane, OpenProject, Project, ProjectCrew, ProjectItem, ProjectPerson, ProjectRepository, ProjectRole, ProjectViewer, ProjectVisibility, ShelfId } from './types';
 
 const OPEN_COLUMNS = 'id, slug, name, line, cover, colour, visibility, shelves, created_at, updated_at';
 const PROJECT_COLUMNS = `${OPEN_COLUMNS}, owner, owner_label`;
-const OPEN_ITEM_COLUMNS = 'id, project, shelf, title, body, url, file, thumb, position, created_at, updated_at';
-const ITEM_COLUMNS = `${OPEN_ITEM_COLUMNS}, added_by, added_label`;
+const OPEN_ITEM_COLUMNS = 'id, project, shelf, title, body, url, file, thumb, seconds, lane, on_date, date_words, position, created_at, updated_at';
+const ITEM_COLUMNS = `${OPEN_ITEM_COLUMNS}, assignee, added_by, added_label`;
 
 /** Every folder a project's files can be in (the storage rules' own list). */
 const FOLDERS = ['concepts', 'gallery', 'music', 'cover'];
@@ -44,6 +44,11 @@ type ItemRow = {
   file: string | null;
   thumb: string | null;
   position: number;
+  lane: Lane | null;
+  assignee?: string | null;
+  on_date: string | null;
+  date_words: string;
+  seconds: number | null;
   created_at: string;
   updated_at: string;
   added_by?: string | null;
@@ -77,6 +82,11 @@ const toItem = (row: ItemRow): ProjectItem => ({
   file: row.file,
   thumb: row.thumb,
   position: row.position,
+  lane: row.lane,
+  assignee: row.assignee ?? null,
+  date: row.on_date,
+  dateWords: row.date_words,
+  seconds: row.seconds,
   addedById: row.added_by ?? '',
   addedByName: row.added_label ?? 'ANONYMOUS',
   createdAt: row.created_at,
@@ -91,6 +101,11 @@ const toPerson = (row: PersonRow): ProjectPerson => ({
   credit: row.credit,
   shelves: row.shelves === null ? null : row.shelves.filter(isShelfId),
 });
+
+/** A checked row's words under the database's own column names. */
+function toColumns({ date, dateWords, ...words }: ItemInput) {
+  return { ...words, ...(date === undefined ? {} : { on_date: date }), ...(dateWords === undefined ? {} : { date_words: dateWords }) };
+}
 
 /** The database's own words only where it wrote them for a person (its guards); anything else is said plainly. */
 function fault(error: { message: string }, otherwise: string): Error {
@@ -227,6 +242,15 @@ export function createSupabaseProjectRepository(viewer: ProjectViewer | null): P
       return { file, thumb: await send(small) };
     },
 
+    async fileSound(projectId, sound) {
+      const why = soundRefusal(sound);
+      if (why !== null) throw new Error(why);
+      const path = soundPath(projectId, sound.type);
+      const { error } = await client().storage.from(PROJECT_FILES_BUCKET).upload(path, sound, { contentType: sound.type, upsert: false });
+      if (error !== null) throw new Error(/row-level security|unauthorized/i.test(error.message) ? 'THE SONG WAS REFUSED: THE PROJECT MAY BE FULL, OR TRY AGAIN IN A FEW MINUTES.' : 'THE SONG WAS NOT FILED.');
+      return path;
+    },
+
     pictureUrl(path) {
       return client().storage.from(PROJECT_FILES_BUCKET).getPublicUrl(path).data.publicUrl;
     },
@@ -290,8 +314,10 @@ export function createSupabaseProjectRepository(viewer: ProjectViewer | null): P
       const clean = cleanItem(shelf, input);
       if (!clean.ok) throw new Error(clean.why);
       if (PICTURE_SHELVES.includes(shelf) !== (input.picture !== undefined)) throw new Error('CHOOSE A PICTURE.');
+      if ((shelf === 'music') !== (input.sound !== undefined)) throw new Error('CHOOSE A SOUND FILE.');
       const picture = input.picture === undefined ? {} : { file: input.picture.file, thumb: input.picture.thumb };
-      const { data, error } = await client().from('project_items').insert({ project: projectId, shelf, ...clean.value, ...picture }).select(ITEM_COLUMNS).single();
+      const sound = input.sound === undefined ? {} : { file: input.sound.file, seconds: input.sound.seconds, file_bytes: input.sound.bytes };
+      const { data, error } = await client().from('project_items').insert({ project: projectId, shelf, ...toColumns(clean.value), ...picture, ...sound }).select(ITEM_COLUMNS).single();
       if (error !== null) throw fault(error, 'IT WAS NOT ADDED.');
       return toItem(data as unknown as ItemRow);
     },
@@ -303,10 +329,16 @@ export function createSupabaseProjectRepository(viewer: ProjectViewer | null): P
       if (held.data === null) throw new Error('THAT ROW IS GONE.');
       const clean = cleanItem((held.data as { shelf: ShelfId }).shelf, input);
       if (!clean.ok) throw new Error(clean.why);
-      const { data, error } = await db.from('project_items').update(clean.value).eq('id', id).select(ITEM_COLUMNS).maybeSingle();
+      const { data, error } = await db.from('project_items').update(toColumns(clean.value)).eq('id', id).select(ITEM_COLUMNS).maybeSingle();
       if (error !== null) throw fault(error, 'IT WAS NOT KEPT.');
       if (data === null) throw new Error('YOU CAN\'T CHANGE THIS.');
       return toItem(data as unknown as ItemRow);
+    },
+
+    async moveItem(id, to) {
+      const { data, error } = await client().from('project_items').update(to.lane === undefined ? { position: to.position } : { lane: to.lane, position: to.position }).eq('id', id).select('id');
+      if (error !== null) throw fault(error, 'IT WAS NOT MOVED.');
+      if ((data ?? []).length === 0) throw new Error('YOU CAN\'T MOVE THIS.');
     },
 
     async removeItem(id) {

@@ -29,12 +29,14 @@ if (process.argv.includes('--plants')) {
     const rise = (on, key) => { let [least, most, at] = [Infinity, 0, ups[0]]; for (const up of ups) { const v = seen[`${on}/${up}`][key]; if (v - least > most) [most, at] = [v - least, up]; least = Math.min(least, v); } return { most, at }; };
     const [eye, light, old] = [rise(true, 'all'), rise(true, 'light'), rise(false, 'light')];
     claim('DOME', eye.most <= 0.5 && light.most <= old.most + 1, `air ${depth}: the whole dome grows lighter by ${eye.most.toFixed(1)} of 255 at most, the sun at ${eye.at} degrees (0.5); added up as light by ${light.most.toFixed(1)} thousandths of white, at ${light.at} (the old sky's own ${old.most.toFixed(1)}, and 1)`);
+    // (The gold by itself: the blue overhead, a law of its own (check-terrain-overhead), left out of both.)
+    const { seen: gilt } = domeOf(depth, edits, false);
     let [worse, behind] = [[0, 0, 0], [0, 0]];
-    for (const up of ups) { const gold = seen[`true/${up}`].bands.map((v, b) => v - seen[`false/${up}`].bands[b]); for (let b = 1; b < gold.length; b += 1) if (gold[b] - gold[b - 1] > worse[0]) worse = [gold[b] - gold[b - 1], up, b]; if (Math.abs(gold[gold.length - 1]) > behind[0]) behind = [Math.abs(gold[gold.length - 1]), up]; }
+    for (const up of ups) { const gold = gilt[`true/${up}`].bands.map((v, b) => v - gilt[`false/${up}`].bands[b]); for (let b = 1; b < gold.length; b += 1) if (gold[b] - gold[b - 1] > worse[0]) worse = [gold[b] - gold[b - 1], up, b]; if (Math.abs(gold[gold.length - 1]) > behind[0]) behind = [Math.abs(gold[gold.length - 1]), up]; }
     claim('THROWN', worse[0] <= 1 && behind[0] <= 1, `air ${depth}: nowhere more gold farther from the sun than nearer (${worse[0].toFixed(1)} of 255 at most, the sun at ${worse[1]} degrees, ${BANDS[worse[2]].join(' to ')} from it; 1); behind you ${behind[0].toFixed(1)} of it at most, at ${behind[1]} (1)`);
     const most = ups.map((up) => [seen[`true/${up}`].land.back - seen[`false/${up}`].land.back, up]).sort((a, b) => b[0] - a[0])[0], toward = Math.max(...ups.map((up) => seen[`true/${up}`].land.toward - seen[`false/${up}`].land.toward));
     claim('LAND', most[0] <= 1 && seen['true/5'].land.cells > 300, `air ${depth}: behind you the far land and sea are ${most[0].toFixed(2)} of 255 more golden for the evening at most, the sun at ${most[1]} degrees (1); toward the sun ${toward.toFixed(1)}; ${seen['true/5'].land.cells} cells of it`);
-    const near = seen['true/5'].bands[0] - seen['false/5'].bands[0];
+    const near = gilt['true/5'].bands[0] - gilt['false/5'].bands[0];
     if (depth >= 0.7) claim('THERE', near > 30, `air ${depth}: close round the sun, 5 degrees up, ${near.toFixed(0)} of 255 lighter than the old sky (30)`);
   }
   process.exit(red === 0 ? 0 : 1);

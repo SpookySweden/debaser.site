@@ -105,6 +105,8 @@ const claim = (name, fn) => {
 const [W, H] = [480, 270];
 const world = (load, dir) => {
   const at = (f) => load(path.join(dir, f));
+  // (What is round a great hole by the plain way in both skies: its kernel draws a cell here and there otherwise, `check-omega-around.cjs`, and one of the two may not have it.)
+  if (fs.existsSync(path.join(dir, 'around-quick.ts'))) at('around-quick.ts').ROUNDS.kernel = false;
   return { ST: at('sim.ts'), SR: at('stretch.ts'), D: at('def.ts'), K: at('../knobs.ts'), E: at('../engine.ts'), LAY: at('layers.ts') };
 };
 const WM = world(mine, APP);

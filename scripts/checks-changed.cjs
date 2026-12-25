@@ -7,7 +7,11 @@
  *   2. its own text names a changed file (a `codeOf('app/...')` read, or a compiled `render-out/components/X.js`), or
  *      an app/ file's own name when that can only be a name (`'MusicWindow'` in a list, `'WebStream.tsx'` in a join);
  *   3. a changed file is imported, at any depth, by a file its `npx tsc` lines compile;
- *   4. it walks the `app` folder itself, and anything under `app/` changed.
+ *   4. it walks the `app` folder itself, and anything under `app/` changed;
+ *   5. (2026-12-25) a helper of its own in Temp/ or scripts/, at any depth, is changed, or names or loads a changed file: HEARTH's checks draw the map through `Temp/hearth/kit.cjs`, the dive's film is
+ *      `scripts/omega-dive-film.cjs`, and a change of the map picked none of them (three were missed so in one day, and only the whole suite caught it). A file of the site that a check or its helper
+ *      loads by its short name (`'cyclical/dive.ts'`, `'starfieldplus/sim'`) counts with everything it imports; a page or window (`.tsx`) does not: it is read as text, and
+ *      what it imports changes no word of that. The files of EVERYTHING are nobody's helper (47 checks name this one, which names OMEGA's galaxy).
  * When in doubt it runs more, never less: a name that merely contains another picks the check too, and a change to the
  * build's own settings (or to this picking) picks everything. A file no check knows of picks nothing, and the run says so.
  */
@@ -87,6 +91,44 @@ function reachable(starts, root, memo) {
   return seen;
 }
 
+/** Folders a check's helpers name the site's files from. */
+const HOMES = ['', 'app/', 'app/lib/', 'app/lib/backdrops/'];
+const HELPER = /^(Temp|scripts)\/.+\.c?js$/;
+/** What a check, or a helper, says: the helpers it uses, and the site's files it loads. */
+function saysOf(file, root, memo) {
+  if (memo.has(file)) return memo.get(file);
+  const text = readFileSync(join(root, file), 'utf8');
+  const [helpers, loads] = [new Set(), new Set()];
+  for (const [, , said] of text.matchAll(/(['"`])((?:\.{1,2}\/)*[\w@-][\w@./[\]-]*)\1/g)) {
+    // A helper: by its way from here, or by its name alone (`join(ROOT, 'scripts', 'omega-dive-film.cjs')`). Another check is no helper, unless it is asked for by its way.
+    if (/\.c?js$/.test(said) || said.startsWith('.')) {
+      const named = basename(said).startsWith('check-') ? [] : [resolveImport(file, `./${said}`, root), said, `scripts/${said}`, `Temp/${said}`];
+      const one = (said.startsWith('.') ? [resolveImport(file, said, root)] : named).find((path) => path && HELPER.test(path) && !EVERYTHING.has(path) && isFile(join(root, path)));
+      if (one && one !== file) helpers.add(one);
+    }
+    if (said.includes('/') && !said.startsWith('.')) {
+      const key = `loads ${said}`;
+      if (!memo.has(key)) memo.set(key, HOMES.flatMap((home) => [`${home}${said}`, `${home}${said}.ts`]).filter((path) => /^app\/.+\.ts$/.test(path) && isFile(join(root, path))));
+      for (const path of memo.get(key)) loads.add(path);
+    }
+  }
+  const says = { helpers: [...helpers], loads: [...loads] };
+  memo.set(file, says);
+  return says;
+}
+/** A check's helpers, theirs, and so on, and what all of them and the check load. */
+function helpersOf(check, root, memo) {
+  const [seen, loads] = [new Set([check]), new Set()];
+  const stack = [check];
+  while (stack.length > 0) {
+    const says = saysOf(stack.pop(), root, memo);
+    for (const path of says.loads) loads.add(path);
+    for (const helper of says.helpers) if (!seen.has(helper)) { seen.add(helper); stack.push(helper); }
+  }
+  seen.delete(check);
+  return { helpers: [...seen], loads: [...loads] };
+}
+
 /**
  * Picks from `checks` (`{ name, path }`, `path` relative to `root`) the ones `changed` can affect.
  * Returns `{ all: reason | null, picked: Set<name> }`.
@@ -104,6 +146,7 @@ function pickChecks(changed, checks, root = ROOT) {
   const words = code.flatMap(needles);
   const names = code.map(nameNeedle).filter(Boolean);
   const memo = new Map();
+  const said = new Map();
   const picked = new Set();
 
   for (const check of checks) {
@@ -120,7 +163,12 @@ function pickChecks(changed, checks, root = ROOT) {
       .split('\n')
       .filter((line) => line.includes('tsc '))
       .flatMap((line) => line.match(/app\/[^\s"'`]+\.tsx?/g) ?? []);
-    const reach = reachable(compiled, root, memo);
+    const { helpers, loads } = helpersOf(check.path, root, said);
+    if (helpers.some((helper) => code.includes(helper))) {
+      picked.add(check.name);
+      continue;
+    }
+    const reach = reachable([...compiled, ...loads], root, memo);
     if (code.some((file) => reach.has(file))) picked.add(check.name);
   }
   return { all: null, picked };

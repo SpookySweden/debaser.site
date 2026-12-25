@@ -22,6 +22,9 @@ S.CYCLICAL_CLOCK.now = () => t;
 const [W, H] = [320, 180];
 const v = K.parseValues(CYCLICAL_DEF, {}), env = { w: W, h: H, pointer: null, solids: [], random: Math.random, ground: 0 };
 const e = O.omegaEngine, s = e.init(env, v), px = new Uint32Array(W * H);
+// (What is made in slices reads this clock: by the real one it got less done in a picture on a crowded machine, another way in was flown, and the check was red 30 times of 72 over nothing, 2026-12-25.)
+let tick = 0;
+S.CYCLICAL_CLOCK.perf = () => (tick += 0.02);
 const run = () => { t += 1000 / 60; e.step(s, v, env); e.render(s, v, px, {}, env); };
 run();
 const dot = Number(process.argv[3] ?? 5822);

@@ -10,14 +10,17 @@ import { PLATE, TITLE_BAR } from '../../lib/ui/controls';
 import { explain } from '../../lib/ui/explain';
 import ConfirmKey from '../ConfirmKey';
 import ProfileLink from '../ProfileLink';
+import BoardShelf from './BoardShelf';
 import ConceptsShelf from './ConceptsShelf';
 import GalleryShelf from './GalleryShelf';
 import LinksShelf from './LinksShelf';
+import MusicShelf from './MusicShelf';
 import NotesShelf from './NotesShelf';
 import PeopleShelf from './PeopleShelf';
 import ProjectName, { CoverSlot } from './ProjectName';
 import ProjectSettingsWindow, { removedWords } from './ProjectSettingsWindow';
 import ProjectShelfNav from './ProjectShelfNav';
+import TimelineShelf from './TimelineShelf';
 import { faultWords, useOpenProject } from './use-project-space';
 
 const SAYS = 'p-3 text-label font-bold text-ink';
@@ -77,6 +80,9 @@ export default function ProjectBody({ slug, shelf }: { slug: string; shelf?: She
           {project.shelves.includes(shelf) ? null : <p className={SAYS}>THIS SHELF IS OFF: NOBODY ELSE SEES IT. TURN IT ON IN SETTINGS.</p>}
           {shelf === 'notes' ? <NotesShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'links' ? <LinksShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
+          {shelf === 'board' ? <BoardShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
+          {shelf === 'timeline' ? <TimelineShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
+          {shelf === 'music' ? <MusicShelf repository={repository} projectId={project.id} projectName={project.name} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'concepts' ? <ConceptsShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'gallery' ? <GalleryShelf repository={repository} projectId={project.id} canEdit={canEdit} onChanged={refresh} /> : null}
           {shelf === 'people' ? <PeopleShelf repository={repository} projectId={project.id} viewerId={viewer?.id ?? null} manages={manages} onChanged={refresh} /> : null}

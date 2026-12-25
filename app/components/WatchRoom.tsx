@@ -135,6 +135,7 @@ import { HiddenNote, HideControl, ReportKey } from './ModerationKeys';
 import { useModeration } from './ModerationProvider';
 import { officialEmbedUrl, WEB_EMBED_SANDBOX } from '../lib/web/official-embed';
 import { isVidsrcEmbedUrl } from '../lib/web/vidsrc-embeds';
+import { isKnownEmbedUrl } from '../lib/web/embed-sources';
 import { useArchiveRoomFile } from '../lib/watch/archive-room-file';
 import { setRoomPicture } from '../lib/watch/room-fit';
 import { mediaServerForUrl, playerSandbox } from '../lib/web/media-servers';
@@ -2324,23 +2325,30 @@ export default function WatchRoom({ read, closing, onStay, onLeft, pictureFloats
     !officialOn && ((hasTransport && song === null) || songOnChannel) ? (
       <SpeakerKey muted={silent} volume={volume} onMuted={turnMuted} onVolume={turnVolume} followsYourDevices={user !== null} heldBy={heldMuted === null ? undefined : (heldMuted.by ?? 'THIS DEVICE')} />
     ) : null;
+  // SUBS, for every kind of player. Another site's own player (VidSrc, PeerTube, the Archive's) and a server's switch their
+  // subtitles inside themselves, so the bar says where (not while an Archive video is still being read: it may play in ours).
+  const subsKey = (
+    <SubsKey
+      key={entryId ?? 'none'}
+      source={officialOn ? null : subtitleSource}
+      play={entryId}
+      seriesId={entry?.series?.id ?? null}
+      textAudio={archiveList?.language ?? detectLanguage(subtitleTitle)}
+      burnedIn={burnedInSubtitles(subtitleTitle)}
+      inPlayer={link !== null && link.kind === 'embed' && !archiveRead.waiting}
+    />
+  );
   // Everything the picture has besides its sound: on the two-bar foot these are the dots menu's.
   const pictureOther = officialOn ? (
     <>
+      {subsKey}
       {floatKey}
       {fullKey}
     </>
   ) : hasTransport && song === null ? (
     <>
       <QualityKey source={qualitySource} />
-      <SubsKey
-        key={entryId ?? 'none'}
-        source={subtitleSource}
-        play={entryId}
-        seriesId={entry?.series?.id ?? null}
-        textAudio={archiveList?.language ?? detectLanguage(subtitleTitle)}
-        burnedIn={burnedInSubtitles(subtitleTitle)}
-      />
+      {subsKey}
       {pipKey}
       {fullKey}
     </>
@@ -3728,8 +3736,8 @@ function OfficialEmbedStage({
       take(player);
     };
   }, [serverOrigin]);
-  const vidsrc = isVidsrcEmbedUrl(link.url);
-  const checked = server !== undefined ? link.url : officialEmbedUrl(link.url) ?? (vidsrc ? link.url : null);
+  const knownEmbed = isVidsrcEmbedUrl(link.url) || isKnownEmbedUrl(link.url);
+  const checked = server !== undefined ? link.url : officialEmbedUrl(link.url) ?? (knownEmbed ? link.url : null);
   // A PeerTube player is asked to start with English subtitles on foreign audio (SPEC-subtitles.md): its own
   // menu is the way to change them, since the room cannot drive this player. Added after the check, never stored.
   const url = checked !== null && server === undefined && new URL(checked).pathname.startsWith('/videos/embed/') ? quietPeerTube(withEnglishSubtitles(checked, 'peertube', detectLanguage(link.title))) : checked;
@@ -3742,8 +3750,8 @@ function OfficialEmbedStage({
     );
   }
 
-  // A server's or VidSrc's player may start by itself; an official embed only on fullscreen.
-  const allowed = server !== undefined || vidsrc ? 'autoplay; fullscreen' : 'fullscreen';
+  // A server's or embed source's player may start by itself; an official embed only on fullscreen.
+  const allowed = server !== undefined || knownEmbed ? 'autoplay; fullscreen' : 'fullscreen';
 
   // What this player does and doesn't share is said once in the chat (`notInStepNote`), never over or under the picture (Luke, 2026-11-08).
   return (
@@ -3753,7 +3761,7 @@ function OfficialEmbedStage({
         src={url}
         title={`Player: ${link.title}`}
         referrerPolicy="no-referrer"
-        sandbox={vidsrc ? undefined : server !== undefined ? playerSandbox(server) : WEB_EMBED_SANDBOX}
+        sandbox={knownEmbed ? undefined : server !== undefined ? playerSandbox(server) : WEB_EMBED_SANDBOX}
         // No fullscreen of the player's own where the room's FULL works (`withoutFullscreen`): that one shows the background.
         allow={siteFullscreenWorks() ? withoutFullscreen(allowed) : allowed}
         className="min-h-0 w-full flex-1 bg-paper"

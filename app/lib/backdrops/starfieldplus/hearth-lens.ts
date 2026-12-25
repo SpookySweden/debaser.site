@@ -5,6 +5,7 @@
  */
 import type { Values } from '../knobs';
 import { SEEING, type LensId } from '../seeing/layers';
+import { glowIn } from '../cyclical/glow';
 import { END } from '../cyclical/sun-fate';
 import { unitOf } from '../cyclical/hearth-map';
 import type { AddBodies } from './draw-added';
@@ -59,7 +60,7 @@ function shutOf(state: StarState): Sealed[] {
   return out;
 }
 /** The way a galaxy is seen in has nothing to show of this one. */
-export const seesNothing = (state: StarState, values: Values, way: Seeing): boolean => nothingIn(way, kindOf(state.portrait) ?? 'spiral', shareOf(values, 'gasShare'), shareOf(values, 'youngShare'), way === 'sealed' ? holesOf(state, values).length : 1);
+export const seesNothing = (state: StarState, values: Values, way: Seeing): boolean => nothingIn(way, kindOf(state.portrait) ?? 'spiral', glowIn(values)?.gas ?? shareOf(values, 'gasShare'), shareOf(values, 'youngShare'), way === 'sealed' ? holesOf(state, values).length : 1);
 
 /** `k` parts of 256 of `b`, the rest of `a`. */
 const blend = (a: number, b: number, k: number): number => (0xff000000 | ((((a & 0xff00ff) * (256 - k) + (b & 0xff00ff) * k) >>> 8) & 0xff00ff) | ((((a & 0xff00) * (256 - k) + (b & 0xff00) * k) >>> 8) & 0xff00)) >>> 0;
@@ -71,7 +72,7 @@ export function lensOver(f: AddBodies, lens: LensId, by: number): void {
   if (portrait === null) return;
   if (own.length !== w * h) own = new Uint32Array(w * h);
   const at = by >= 1 ? pixels : own;
-  drawLens(state, portrait, gcam, at, w, h, { wave: 1, palette, still, ground: farGround, age: (state.age ?? 0) / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), way: lens }, by, lens === 'sealed' ? holesOf(state, values) : [], lens === 'sealed' ? shutOf(state) : []);
+  drawLens(state, portrait, gcam, at, w, h, { wave: 1, palette, still, ground: farGround, age: (state.age ?? 0) / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), way: lens, mist: glowIn(values) }, by, lens === 'sealed' ? holesOf(state, values) : [], lens === 'sealed' ? shutOf(state) : []);
   if (by >= 1) {
     // (The hover, the clicks and the meters read what was listed, whatever it is seen through.)
     drawnBy.is = state;

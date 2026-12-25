@@ -6,3 +6,6 @@ Next stills, please: three quite different places on three worlds, chosen by num
 
 ## 04:16Z: room for you
 Round ground draws the bare land on the weak chip in 2 ms. So METRE's stones, tufts and trees may be there on small machines too: up to some 2 million faces near one, if they are plain faces with a kept colour and no sums at each look.
+
+## 04:32Z: READY, and splendid
+The three places by number went to the owner. Left for whoever goes on: the even net of moist lines on flat wet ground; bluntly ending gravel banks; dunes in the desert; ice, airless and lava pieces once the ladder has their FIELD.

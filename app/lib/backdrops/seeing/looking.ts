@@ -214,6 +214,17 @@ export function wispSeen(layer: LayerId, palette: Palette, kind: 'lit' | 'blue',
 /** Clears the one description this file works with (thousands a picture: none is made for each). */
 const stuff = nothing();
 const out = newSeen();
+/**
+ * What a dead sun has let go of, one cell of it, in a way of seeing: red, green and blue, 0 to 255. Its gas glows by how `hard` the light on it is, and is rich in what the sun made; its dust is warm in that light
+ * (`lit`). A way that sees nothing of it (WEIGHT: it weighs next to nothing) gives black.
+ */
+export function shedInk(layer: LayerId, palette: Palette, hard: number, lit: number): readonly [number, number, number] {
+  clean();
+  Object.assign(stuff, { glow: 0.9, hard, rich: 1, dust: 0.6, lit, by: 14_000 });
+  const seen = see(stuff, eyeOf(layer, palette), out);
+  stuff.rich = 0;
+  return [255 * Math.min(1, seen.r), 255 * Math.min(1, seen.g), 255 * Math.min(1, seen.b)];
+}
 function clean(): void {
   stuff.shine = stuff.kelvin = stuff.lit = stuff.by = stuff.dust = stuff.glow = stuff.hard = stuff.weight = stuff.hot = 0;
 }

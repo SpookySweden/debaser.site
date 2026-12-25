@@ -19,7 +19,7 @@ import { DWARF, sunRadiusOf } from './powers';
 import { sunArcs } from './draw-behind';
 import type { DrawGas } from './draw-gas';
 import {
-  BLOOM_DOTS, CLUMP_X, CLUMP_Y, clumpOf, TWO_AT, at, came, cameFrom, comerFar, comersOf, companionsOf, depthBehind, farCells, farPick, haloAt, pairPicked, scratch, where,
+  BLOOM_DOTS, CLUMP_X, CLUMP_Y, TWO_AT, at, came, cameFrom, comerFar, comersOf, companionsOf, depthBehind, farCells, farPick, haloAt, pairPicked, scratch, where,
 } from './draw-lists';
 import { drawWorlds } from './draw-worlds';
 import { farNow, ownSun } from './faraway';
@@ -28,6 +28,7 @@ import { drawnAt } from './step-visit';
 import { IN_FRAME, LOG_ROLL, NO_MOON, arrivalHalf, bloomStretch, gearOfSystem, rulerAt, stretched, sunIn } from './whereabouts';
 import { overPage } from './on-page';
 import { GLIDE, endSeen, noEnds } from './draw-ends';
+import { bodyLeft } from './hearth-live';
 import { SUNS_LIVE, heatSeen, sunHere } from './sun-now';
 
 /**
@@ -145,7 +146,13 @@ export function drawSystems(f: DrawGas) {
           continue;
         }
         const cx = Math.round(where.sx - 0.5), cy = Math.round(where.sy - 0.5);
-        for (let c = 0; c < CLUMP_X.length; c += 1) farCell(farCells, pixels, w, h, cx + CLUMP_X[c], cy + CLUMP_Y[c], starless ? clumpInk : mix(clumpOf(farGround), 0xff2a3cb8, 0.6 * gathers));
+        if (starless) for (let c = 0; c < CLUMP_X.length; c += 1) farCell(farCells, pixels, w, h, cx + CLUMP_X[c], cy + CLUMP_Y[c], clumpInk);
+        else {
+          // (SUNS LIVE AND DIE: farther off its clump is one cell that comes up as it falls together, and from outside it goes with the galaxy's own grains; before that there is only the gas it will be made of, and nothing to
+          // see. Five cells in a cross stood for each sun not yet born, at any distance and long before: dark little crosses beside a galaxy seen whole, 2026-12-25.)
+          const glows = 0.6 * gathers * (1 - wave) * bodyLeft(f.hearth);
+          if (glows > 0.02) farCell(farCells, pixels, w, h, cx, cy, mix(farGround, 0xff2a3cb8, glows));
+        }
       }
       continue;
     }
@@ -157,8 +164,10 @@ export function drawSystems(f: DrawGas) {
       if (!dead) sunArcs(pixels, w, h, gcam, gbx, gby, gbz, bent.x, bent.y, bent.spread, sunColour(heatNow, (system.heat * 7.3) % 1, k), black, gas ? emberOf(k < EMBERS, wave) : 1);
     }
     if (left && sun !== null) {
+      // (As bright as a star is at that distance, and from outside as one that is seen from there.)
+      const starHere = (gas ? emberOf(true, wave) : 1) * Math.max(least, gd <= far ? Math.min(1, Math.max(rush ? 0 : 0.25, 1 - (gd - far * 0.5) / (far * 0.5))) : farFade(gd / reach));
       // (What it let go of is seen from any distance, one drawing of it: `draw-ends.ts` GLIDE.)
-      if (depth > NEAR_PLANE && (gd <= farSys || (GLIDE.on && !rush && sun.puffs > 0))) endSeen(k, sun, depth, where.sx, where.sy, (gearOfSystem(state, k, sunIn(state)) * focal) / depth, 1 - wave, k === visiting, k === visiting || !clouded ? 1 : throughNebulae(state, w, h, where.sx, where.sy, Math.hypot(gbx - gcam.x, gby - gcam.y, gbz - gcam.z)));
+      if (depth > NEAR_PLANE && (gd <= farSys || (GLIDE.on && !rush && sun.puffs > 0))) endSeen(k, sun, depth, where.sx, where.sy, (gearOfSystem(state, k, sunIn(state)) * focal) / depth, 1 - wave, k === visiting, k === visiting || !clouded ? 1 : throughNebulae(state, w, h, where.sx, where.sy, Math.hypot(gbx - gcam.x, gby - gcam.y, gbz - gcam.z)), starHere);
       if (gone(sb, k)) {
         state.lastX[k] = Number.NaN;
         continue;

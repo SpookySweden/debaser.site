@@ -47,11 +47,12 @@ import type { WorldFacts } from '../../life/where';
 import { armsOf, heartRadius, type Kind, LY_PER_UNIT, RADIUS } from './layout';
 import { quietReadings } from './quiet';
 import { surroundingsOf, surroundingsReadings } from './surroundings';
-import { HOME_HEART, patchIndexOf } from './places';
+import { HOME_HEART, KIND_IDS, patchIndexOf } from './places';
 import { heartGear, trulyOff } from '../starfieldplus/hole-far';
 import { LAG, lifePatchOf, webPlaceAt } from './rails';
 import { BY_EDGE } from './drawing-in';
 import { mapSpread, massPlace, trueRails } from './drawing-out';
+import { lightAt, lightOf, ONE_LIGHT } from './one-light';
 import type { MarkOut } from '../marks';
 import { AUTO_DOTS, COMES, newNear, resetNear, shedNear, watchNear, type NearPlace } from './auto-near';
 import { NEAR_GROUND, terrainAway } from '../starfieldplus/step-ground';
@@ -68,11 +69,12 @@ import { newPrefetch, prefetchAt, resetPrefetch, type Prefetch, type PrefetchVie
 import { OMEGA_ATLAS } from './omega-atlas';
 import { drawGoBracket, drawMapMarks, forgetVisited, markVisited, setHomeName } from './map-marks';
 import { clickedTo, goIn, goingIn, wheelMeansGo } from './click-go';
-import { drawMeetMarks, inMeeting, lensOf, MEET, railsSeen, riding } from './pair-map';
+import { drawMeetMarks, inMeeting, lensOf, MEET, passOf, railsSeen, riding } from './pair-map';
 import { drawMark, markAct, markAfter, markBefore, markPress } from './mark-live';
 import { phaseLayer } from './phase-layer';
 import { heartShareAt, yearsAt } from './cosmology';
 import { gasValues } from './field';
+import { GLOW, glowOf, glowValues, type Glow } from './glow';
 import { GROUND, SCALES, STRIPS, WAYS } from './readout';
 import { groundStep, LOW, never, newGroundWords, SHARE_MS, viewOf, type GroundWords } from './ground-words';
 import { awayOf, terrainWorld } from '../starfieldplus/terrain';
@@ -84,7 +86,7 @@ import { heightOf, liftsOf, refocus } from './lift';
 import { darken, dim, drawnOut, goneAt, HELD, holdsNow, WAY_OUT, whyGone, type Life, type Why } from './way-out';
 import { comingRound, fromWeb, letTurnGo, middleCell, roadIn, roadOut, stopFlight, toMiddle, turnCamera, webZoom } from './road';
 import { webMarksOf } from './web-crash-marks';
-import { swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
+import { allMeetings, stampsAgain, traitsOf, swallowWords, AUTO, aimDot, aimHeld, camForDot, focusDot, CYCLICAL_CLOCK, cyclicalEngine, dotAt, dotsNear, dotUnder, dotZoom, heartNow, heartSeedOf, openCam, keyReach, lifeDotOf, letWebGo, minutesOf, momentOf, panesShown, renderNeighbours, seenZoom, sizeAt, webColours, webInkOf, webOvalOf, webSeenIn, ZOOM, zoomPast, type CyclicalState , UNIVERSE_LY } from './sim';
 import { nightOf, shareAlight, skyLit } from './nightmap';
 import { skyIn, skyOf, type SkyGalaxy } from './websky';
 import { ASLEEP_S, follow, moveLine, newLine, type Hours, type Moved, type Running, type WorldLine } from './world-clock';
@@ -675,12 +677,22 @@ function galaxyRate(values: Values): number {
   return (values.backwards === true ? -1 : 1) * (typeof values.time === 'number' ? values.time : 1) * GALAXY_DAY_S;
 }
 
+/** DOTS AND GLOW: a place's gas, dust and glow now (`glow.ts`), for the phase layer, as `HEART_OF` has its heart. */
+const MIST_OF = new WeakMap<Place, Glow>();
+function mistAt(place: Place, cosmos: CyclicalState, dot: number, values: Values): void {
+  if (!GLOW.on || dot < 0) return;
+  const { cycle } = cosmos;
+  MIST_OF.set(place, glowOf(cycle, patchIndexOf(cycle.matter.qx[dot], cycle.matter.qy[dot]), shareNow(cosmos, values), allMeetings(cycle), (m, patch) => passOf(cycle, m, patch)));
+}
 /** The phase layer for this place and galaxy, over the reader's own `values`. */
 function layFor(place: Place, seed: number, values: Values): { laid: Values; age: number | undefined } {
   const lived = steppedAge(place.age);
   const out = phaseLayer({ stage: place.stage, age: lived, home: seed === HOME_SEED, pointB: false, heart: HEART_OF.get(place) }, values, { homeFollows: true });
   // LIVING SKY part 2: how much of its gas the galaxy has left by now (HOME too: Luke, 2026-12-22, "the inside of galaxies need to age and experience"), for its clouds.
   Object.assign(out.values, gasValues(place.stage, lived));
+  // (DOTS AND GLOW: how misty its gas and dust make it, where they have been asked: `mistAt`.)
+  const mist = MIST_OF.get(place);
+  if (GLOW.on && mist !== undefined) Object.assign(out.values, glowValues(mist));
   // (No shooting stars or flares once a hole has it.)
   if (place.stage === 'swallowed') out.values.moments = 0;
   // (SUNS LIVE AND DIE: how many suns there are is their own lives' to say, not its age's, till a hole has them.)
@@ -920,6 +932,7 @@ function rephase(state: OmegaState, values: Values, env: EngineEnv, whole: boole
   // (Gone: the picture you had goes dark as it was, `wayOut`.)
   if (gone) return;
   HEART_OF.set(phase.place, heartAt(cosmos, state.dot, f));
+  mistAt(phase.place, cosmos, state.dot, values);
   const time = paceTime(cosmos.root.sandbox.clock);
   const { laid, age } = layFor(phase.place, state.seed, paced(values, time));
   if (whole || phase.place.stage !== before) {
@@ -1090,6 +1103,7 @@ export function dive(state: OmegaState, dot: number, values: Values, env: Engine
   const { stand } = state;
   const { galaxy } = stand;
   const place = dotPlace(cosmos, dot, values);
+  mistAt(place, cosmos, dot, values);
   const { laid, age } = layFor(place, seed, values);
   if (age !== stand.age) ageStars(galaxy, age);
   Object.assign(stand, { place, age, own: values, laid });
@@ -1149,6 +1163,7 @@ function skyNow(state: OmegaState, env: EngineEnv): SkyGalaxy[] | null {
 function standOf({ cosmos, line }: OmegaState, dot: number, seed: number, values: Values, env: EngineEnv): Stand {
   rememberGalaxy(seed, specOfDot(cosmos.cycle, cosmos.cycle.matter, dot, seed));
   const place = dotPlace(cosmos, dot, values);
+  mistAt(place, cosmos, dot, values);
   const { laid, age } = layFor(place, seed, values);
   const galaxy = galaxyOf(seed, env, age, line?.orbit);
   inVault(galaxy, dotInVault(cosmos, dot));
@@ -1241,6 +1256,7 @@ function standStep(state: OmegaState, values: Values, env: EngineEnv): void {
   // (THE LONG RED GLOW: held in view on the web, it ages with its dot.)
   if (stand.steps % PHASE_EVERY === 0) {
     const place = dotPlace(cosmos, stand.dot, values);
+    mistAt(place, cosmos, stand.dot, values);
     const { laid, age } = layFor(place, stand.seed, values);
     if (stand.age !== age) {
       ageStars(stand.galaxy, age);
@@ -1482,6 +1498,7 @@ export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): vo
   // stepped frame moved a fifth of the picture at once), its camera easing half as far a step so it arrives as fast as before.
   state.cosmos.root.ease = WEB_EASE;
   if (state.rung !== 'galaxy') cyclicalEngine.step(state.cosmos, values, state.rung === 'cosmos' ? env : { ...env, pointer: null });
+  else stampsAgain(state.cosmos); // (The galaxies round it are the web's, which stands still meanwhile.)
   if (state.rung === 'cosmos') lookAhead(state, values, env);
   // MAP INTUITIVE N2: a clicked galaxy gone in to, as the + key goes in from there, once the web is drawn as far in as it goes.
   if (state.rung === 'cosmos' && goingIn(state.cosmos.root) && drawnIn(state) && madeFor(state.cosmos, clickedTo(state.cosmos.root))) actOmega(state, 'zoom-in', values, env);
@@ -1709,17 +1726,41 @@ function renderWeb(state: OmegaState, values: Values, pixels: Uint32Array, palet
   const { cosmos } = state;
   const stand = state.stand ?? null;
   const share = SEEING.layer === 'weight' ? 0 : standShare(state); // (WEIGHT: a galaxy on the web is its weight, not its picture)
-  cosmos.standIn = stand !== null && share > 0 ? { dot: stand.dot, left: 1 - share } : null;
-  cyclicalEngine.render(cosmos, values, pixels, palette, env);
-  cosmos.standIn = null;
-  if (stand === null || share <= 0) return;
+  if (stand === null || share <= 0) {
+    cosmos.standIn = null;
+    cyclicalEngine.render(cosmos, values, pixels, palette, env);
+    return;
+  }
   if (stood.length !== pixels.length) {
     stood = new Uint32Array(pixels.length);
     spots = Float32Array.from(stood, (_, n) => ((Math.imul(n + 1, 2654435761) ^ Math.imul(n + 7, 1597334677)) >>> 0) / 4294967296);
   }
   starfieldplusEngine.render(stand.galaxy, skyValues(stand.galaxy, stand.seed, stand.laid), stood, palette, env); // SKY
-  for (let n = 0; n < pixels.length; n += 1) if (stood[n] !== 0 && spots[n] < share) pixels[n] = stood[n];
+  cosmos.standIn = { dot: stand.dot, left: ONE_LIGHT.on ? grainsLeft(state, stand.dot, share, palette, env) : 1 - share };
+  cyclicalEngine.render(cosmos, values, pixels, palette, env);
+  cosmos.standIn = null;
+  // (Till it is wholly there its dim cells hide none of the map's grains.)
+  const over = ONE_LIGHT.on && share < 1;
+  for (let n = 0; n < pixels.length; n += 1) if (stood[n] !== 0 && spots[n] < share && (!over || lightOf(stood[n]) >= lightOf(pixels[n]))) pixels[n] = stood[n];
 }
+/**
+ * A GALAXY'S LIGHT IS ONE SUM (`one-light.ts`): how much of the map's own grains of dot `dot` still stand while `share` of its sky has come (`stood`): what that has not of the light it has
+ * at this distance. (From far off its own sky is dim; till 2026-12-25 the grains went by the share alone, and a dwarf lost half its light and more on the way.)
+ */
+export function grainsLeft(state: OmegaState, dot: number, share: number, palette: Palette, env: EngineEnv): number {
+  if (share >= 1) return 0;
+  const { cosmos } = state;
+  const zoom = dotZoom(cosmos, dot);
+  const { half } = webOvalOf(cosmos, dot, zoom);
+  webColours(cosmos, palette, env.ground ?? 0);
+  const want = lightAt(KIND_IDS[traitsOf(cosmos.cycle)[dot] & 3], webInkOf(cosmos, dot), zoom) * half * half;
+  let has = 0;
+  for (let n = 0; n < stood.length; n += 1) if (stood[n] !== 0 && spots[n] < share) has += lightOf(stood[n]);
+  // (And none at the last, whatever its sky has.)
+  return Math.max(0, Math.min(1, 1 - has / Math.max(1e-6, want))) * Math.min(1, (1 - share) / LAST_OF);
+}
+/** The last of the grains go over so much of the share. */
+const LAST_OF = 0.2;
 
 /** How far out (`StarState.outer.p`) the galaxies round the one you are in begin to show, and where they are all there. */
 export const AROUND = { from: 0.7, full: 0.9 };
@@ -1857,6 +1898,7 @@ export function sceneIn(state: OmegaState, part: { galaxy: unknown; bodies: unkn
   const gone = dot >= 0 || saved.place !== null ? whyGone(life, { n: cosmos.n, f: cosmos.rails.f }) : null;
   if (gone !== null) return overHole(state, life, gone);
   const place = dot >= 0 ? dotPlace(cosmos, dot, values) : saved.place;
+  if (place !== null) mistAt(place, cosmos, dot, values);
   const { laid, age } = place === null ? { laid: values, age: undefined } : layFor(place, seed, values);
   const galaxy = galaxyOf(seed, env, age);
   inVault(galaxy, dotInVault(cosmos, dot));

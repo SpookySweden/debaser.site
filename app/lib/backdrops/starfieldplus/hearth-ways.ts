@@ -92,6 +92,9 @@ const burns = (gas: number, young: number, births: number): number => (gas / (ga
 export function dressIn(way: Seeing, map: Float32Array, n: number, slant: number, inks: WayInks, left: Left, middle: Float32Array | null, out: Dress = newDress(n), from = 0, to = n): Dress {
   const p = out.rgb;
   const [all, lit] = [left.gas, left.young];
+  // (DOTS AND GLOW: what hides goes by the dust, what shines by itself by the gas; and in LEFT, whose suns are dots too, the suns' own light by the glow.)
+  const thick = left.dust ?? all;
+  const glow = left.glow ?? 1;
   // (Looked at flat one sees through more of it, but births are balls: as NATURAL has them.)
   const few = slant < 1.6 ? slant : 1.6 + 0.35 * (slant - 1.6);
   const thin = slant < 1.9 ? slant : 1.9;
@@ -103,14 +106,14 @@ export function dressIn(way: Seeing, map: Float32Array, n: number, slant: number
     const births = map[q + 3] * lit;
     const [old, mid] = [map[q], map[q + 1]];
     let [r, g, b] = [0, 0, 0];
-    const tau = gas * slant * 0.6;
+    const tau = map[q + 4] * thick * slant * 0.6;
     let comes = 0.5 + 0.5 * fades(tau);
     if (way === 'heat') {
       // Dust hides nothing here: every old sun is seen, and the dust itself glows where young ones warm it.
       comes = 1;
       const o = 0.7 * bright((0.42 * old + 0.1 * mid) * slant);
       const near = young + 0.9 * births;
-      const dust = gas * (near / (near + 1.1)) * few;
+      const dust = map[q + 4] * thick * (near / (near + 1.1)) * few;
       const f = bright(1.05 * dust * Math.sqrt(dust)) * 1.02;
       const hot = clamp01(0.75 * clamp01((births - 1) / 9) + 0.9 * (f - 0.45));
       const rest = 1 - clamp01(0.8 * f);
@@ -132,13 +135,13 @@ export function dressIn(way: Seeing, map: Float32Array, n: number, slant: number
       g = (inks.hydrogen[1] * h + inks.oxygen[1] * o + inks.sulphur[1] * s) * k + inks.grey[1] * star;
       b = (inks.hydrogen[2] * h + inks.oxygen[2] * o + inks.sulphur[2] * s) * k + inks.grey[2] * star;
     } else if (way === 'left') {
-      const full = 0.95 * gas + 0.75 * young + 0.12 * births;
+      const full = 0.95 * gas + glow * 0.75 * young + glow * 0.12 * births;
       let ball = 0;
       if (middle !== null) {
         const [u, v] = [(x + 0.5) / n - 0.5, (y + 0.5) / n - 0.5];
         ball = middle[Math.min(HEARTS - 1, (Math.sqrt(Math.sqrt(u * u + v * v) * BOX) * MIDDLE) | 0)];
       }
-      const spent = 0.62 * old + 0.2 * mid + ball;
+      const spent = glow * (0.62 * old + 0.2 * mid) + ball;
       const sum = full + spent;
       if (sum > 1e-3) {
         const t = ((full / sum) * (RAMP - 1)) | 0;
