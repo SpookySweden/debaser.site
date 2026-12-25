@@ -42,7 +42,9 @@ const shape = (tiles, made, at, full) => {
   return [Math.max(0, ...[...blocks.values()].filter((s) => s[1] > 200).map((s) => s[0] / s[1])), bad / Math.max(1, all)];
 };
 const AS = T.BENDS === undefined ? null : JSON.parse(JSON.stringify(T.BENDS)), bends = (more) => { if (AS !== null) Object.assign(T.BENDS, JSON.parse(JSON.stringify(AS)), more); };
-const WAYS = [['as it is', (t) => t, {}], ['relief 0.6', relief(0.6), {}], ['relief 0.3', relief(0.3), {}], ['smooth 4', smooth(4), {}], ['smooth 16', smooth(16), {}], ['smooth 60', smooth(60), {}], ['near 1.35', (t) => t, { near: [1.6, 1.35] }], ['smooth 16 near 1.35', smooth(16), { near: [1.6, 1.35] }], ['flat', relief(0), {}]];
+// (`old=1`: the ways tried on 2026-12-25, before `kept.ts` had STEEP.)
+const steep = (most) => (tiles) => { if (T.STEEP !== undefined) T.STEEP.most = most; return tiles.slice(); };
+const WAYS = opt.old === '1' ? [['as it is', (t) => t, {}], ['relief 0.6', relief(0.6), {}], ['relief 0.3', relief(0.3), {}], ['smooth 4', smooth(4), {}], ['smooth 16', smooth(16), {}], ['smooth 60', smooth(60), {}], ['near 1.35', (t) => t, { near: [1.6, 1.35] }], ['smooth 16 near 1.35', smooth(16), { near: [1.6, 1.35] }], ['flat', relief(0), {}]] : [['any', steep(1e9), {}], ['steep 1', steep(1), {}], ['steep 0.7', steep(0.7), {}], ['steep 0.5', steep(0.5), {}], ['steep 0.35', steep(0.35), {}], ['steep 0.2', steep(0.2), {}], ['flat', relief(0), {}]];
 const CASES = [[5, 1.94, 20], [5, 1.3, 20], [5, 0.91, 20], [1.7, 1.3, 20], [1.7, 1.08, 20], [1.7, 0.91, 20], [1.7, 0.91, 0], [1.7, 1.3, 0]];
 for (const seed of (opt.seeds ?? '3,11,27').split(',').map(Number)) {
   const block = { name: `b${seed}`, side: 56, making: { kind: 'birth', seed, along: 0.5, long: 1.5, thick: 0.5, dusty: 1, lamps: [{ x: 0.1, y: 0.25, z: 0, heat: 0.95, power: 1 }, { x: -0.3, y: -0.1, z: 0.2, heat: 0.8, power: 0.7 }] } }, looks = CASES.map(([made, , deg]) => look(block, turned(made, deg), [T.outside(...turned(made, deg), DOTS)])), cards = [];

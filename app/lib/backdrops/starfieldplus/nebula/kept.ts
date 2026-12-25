@@ -518,6 +518,94 @@ function bentAs(at: From, tiles: readonly Tile[], ex: number, ey: number, ez: nu
   const [[x, y, z], [fx, fy, fz], [rx, ry, rz], [ux, uy, uz]] = [to(c.x, c.y, c.z), to(c.fx, c.fy, c.fz), to(c.rx, c.ry, c.rz), to(c.ux, c.uy, c.uz)];
   return { ...c, x, y, z, fx, fy, fz, rx, ry, rz, ux, uy, uz };
 }
+/**
+ * ...AND KEEPS ITS SHAPE IN EVERY CORNER. Where a near fold meets a far one, the one goes along much farther than the other as you move: the patch between them was blown up and its rim squeezed, and the gas stood in boxes with bright rims (SHIPPER's flights, 2026-12-25;
+ * stopping farther off hardly helped). How far a place is drawn out is how steep its depths are there, times how far it is moved: so a picture that is moved so far that any place of it would be drawn out by more than `most` has its depths made as
+ * much smoother as that takes, and no more. Its dots stay as sharp as they are: only how they are moved is smoother. Seen from where it was made, it is what it was.
+ */
+export const STEEP = { most: 0.5 };
+type Level = { near: Float32Array; /** How steep it is at each knot, by a tangent of 1. */ steep: Float32Array };
+type Steadied = { levels: Level[]; x: number; y: number; z: number; tiles: readonly Tile[]; own: Tile[] };
+const steadied = new WeakMap<readonly Tile[], Steadied>();
+/** A picture's depths, each time twice as widely smoothed as the last (the first: as they are). */
+const WIDEST = 8;
+function levelAt(t: Tile, levels: Level[], n: number): Level {
+  const { kw, kh } = t;
+  while (levels.length <= n) {
+    let near = levels.length === 0 ? t.near : levels[levels.length - 1].near;
+    if (levels.length > 0) {
+      const step = 2 ** (levels.length - 1);
+      const across = new Float32Array(near.length);
+      for (let j = 0; j < kh; j += 1) for (let i = 0; i < kw; i += 1) across[j * kw + i] = (near[j * kw + Math.max(0, i - step)] + 2 * near[j * kw + i] + near[j * kw + Math.min(kw - 1, i + step)]) / 4;
+      near = new Float32Array(near.length);
+      for (let j = 0; j < kh; j += 1) for (let i = 0; i < kw; i += 1) near[j * kw + i] = (across[Math.max(0, j - step) * kw + i] + 2 * across[j * kw + i] + across[Math.min(kh - 1, j + step) * kw + i]) / 4;
+    }
+    const steep = new Float32Array(near.length);
+    const [a, b] = [(kw - 1) / t.wide, (kh - 1) / t.high];
+    for (let j = 0; j < kh; j += 1) {
+      for (let i = 0; i < kw; i += 1) {
+        const at = j * kw + i;
+        const right = (i < kw - 1 ? near[at + 1] - near[at] : near[at] - near[at - 1]) * a;
+        const up = (j < kh - 1 ? near[at + kw] - near[at] : near[at] - near[at - kw]) * b;
+        steep[at] = Math.sqrt(right * right + up * up);
+      }
+    }
+    levels.push({ near, steep });
+  }
+  return levels[n];
+}
+/** The most any place of it is drawn out, moved by (dx, dy, dz) in its own right, up and ahead. */
+function drawnOut(t: Tile, { near, steep }: Level, dx: number, dy: number, dz: number): number {
+  const { kw, kh } = t;
+  let most = 0;
+  for (let j = 0; j < kh; j += 1) {
+    const b = t.low + (j / (kh - 1)) * t.high;
+    for (let i = 0; i < kw; i += 1) {
+      const at = j * kw + i;
+      const n = near[at];
+      const left = 1 / Math.max(BY, 1 - dz * n);
+      const x = dz * (t.left + (i / (kw - 1)) * t.wide - dx * n) * left - dx;
+      const y = dz * (b - dy * n) * left - dy;
+      const much = steep[at] * steep[at] * (x * x + y * y);
+      if (much > most) most = much;
+    }
+  }
+  return Math.sqrt(most);
+}
+function steady(c: From, tiles: readonly Tile[], ex: number, ey: number, ez: number): readonly Tile[] {
+  const t = tiles[0];
+  if (t.plane === 0 || t.kw < 2 || t.kh < 2) return tiles;
+  const [x, y, z] = [c.x - ex, c.y - ey, c.z - ez];
+  let mine = steadied.get(tiles);
+  if (mine === undefined) steadied.set(tiles, (mine = { levels: [], x: NaN, y: NaN, z: NaN, tiles, own: [] }));
+  if (mine.x === x && mine.y === y && mine.z === z) return mine.tiles;
+  Object.assign(mine, { x, y, z, tiles });
+  const [dx, dy, dz] = [x * t.rx + y * t.ry + z * t.rz, x * t.ux + y * t.uy + z * t.uz, x * t.nx + y * t.ny + z * t.nz];
+  let last = drawnOut(t, levelAt(t, mine.levels, 0), dx, dy, dz);
+  if (last <= STEEP.most) return tiles;
+  // (Between two of them as far as it takes, so it comes on as slowly as you move.)
+  let n = 1;
+  let now = last;
+  for (; 2 ** (n - 1) <= WIDEST; n += 1) {
+    now = drawnOut(t, levelAt(t, mine.levels, n), dx, dy, dz);
+    if (now <= STEEP.most) break;
+    last = now;
+  }
+  if (mine.own.length === 0) mine.own = [{ ...t, near: new Float32Array(t.near.length) }];
+  const to = mine.own[0].near;
+  if (now <= STEEP.most) {
+    const [a, b] = [mine.levels[n - 1].near, mine.levels[n].near];
+    const part = (last - STEEP.most) / Math.max(1e-9, last - now);
+    for (let k = 0; k < to.length; k += 1) to[k] = a[k] + (b[k] - a[k]) * part;
+  } else {
+    // (Smooth as it is, still too steep for so long a way: less depth in it.)
+    const { near } = mine.levels[n - 1];
+    const middling = near.reduce((sum, v) => sum + v, 0) / near.length;
+    for (let k = 0; k < to.length; k += 1) to[k] = middling + ((near[k] - middling) * STEEP.most) / now;
+  }
+  mine.tiles = mine.own;
+  return mine.own;
+}
 /** The way itself, as it was seen from where the picture round you was looked at. */
 function asSeen(tiles: readonly Tile[], dx: number, dy: number, dz: number): void {
   putK = tileAt(tiles, dx, dy, dz);
@@ -616,9 +704,10 @@ function placed(c: From, tiles: readonly Tile[], a: number, b: number): void {
   }
 }
 /** How much of what is behind it a picture looked at from (ex, ey, ez) hides (0 to 1) at the place (sx, sy) of the screen: one cell's worth, for a sun there; by the same sum its dots are laid by. */
-export function hiddenAt(w: number, h: number, at: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, sx: number, sy: number, full = false): number {
-  if (tiles.length === 0) return 0;
-  const c = asFrom(at, tiles, ex, ey, ez);
+export function hiddenAt(w: number, h: number, at: From, kept: readonly Tile[], ex: number, ey: number, ez: number, sx: number, sy: number, full = false): number {
+  if (kept.length === 0) return 0;
+  const c = asFrom(at, kept, ex, ey, ez);
+  const tiles = steady(c, kept, ex, ey, ez);
   Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal, full });
   placed(c, tiles, sx - w / 2, h / 2 - sy);
   if (putK < 0) return 0;
@@ -642,9 +731,10 @@ let netY = new Float64Array(0);
  * ones as you go, and a picture from within and one from outside have every fold in the same place, so one can go over into the other unseen.
  * The place is worked out at the ends of short runs along a row and goes evenly between them; where the two ends are in different tiles the run is halved.
  */
-export function lay(sheet: Int32Array, w: number, h: number, at: From, tiles: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first = 0, every = 1, how: Laid = AS_IT_IS): number {
-  if (most <= least || tiles.length === 0) return 0;
-  const c = asFrom(at, tiles, ex, ey, ez);
+export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: readonly Tile[], ex: number, ey: number, ez: number, least: number, most: number, first = 0, every = 1, how: Laid = AS_IT_IS): number {
+  if (most <= least || kept.length === 0) return 0;
+  const c = asFrom(at, kept, ex, ey, ez);
+  const tiles = steady(c, kept, ex, ey, ez);
   Object.assign(flight, { Dx: c.x - ex, Dy: c.y - ey, Dz: c.z - ez, focal: c.focal, full: how.full === true });
   const flat = tiles[0].plane === 0;
   const { ground, big } = how;
