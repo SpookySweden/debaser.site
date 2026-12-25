@@ -94,3 +94,50 @@ Salt water and fresh water under a red sun are both rose: salt water is the dark
 ## 08:42Z, 24 December: point 1 of the cliffs: don't WALK up and down from the wall
 Tried in D's own code by the designers: the law is right (sand slabs half as tall, the lake cliff longer and whole), the way of measuring was not. **Going uphill and downhill step by step gets stuck in rough land and jumps at the edge between two tiles;** the strength of the walls came out patchy, and probably that is what cuts the long sand cliff's end. If your cec23270 walks, look at its walls from straight above: patches or leaps at tiles' edges say so. The better way, being tried now: no walk, but the amount of steep ground around the wall, the nearest counting most, above and below it apart; a wall then sinks evenly toward its ends, and it costs less. Lines and stills follow here. Also found: rock on steep ground (point 2) leaves many small scraps on sand: none there; elsewhere only on steeper ground; a block turns its light by ONE step, never two.
 Go on with the one list of kinds and the time meanwhile.
+
+## 09:02Z, 24 December: the times for D on a real machine, and what they ask of D2
+Scaled to Luke's laptop, 384 x 216, middle / one in twenty (limit 14 / 18): green close by **17.2 / 28.5** · green a little up 13.5 / **24.0** · green from orbit 9.5 / 13.7 (inside) · sand close by 11.7 / **19.3** · sand higher 12.1 / **21.9** · **coming down 19.7 / 33.5**. D costs what C does; the dear step was B to C, close to the ground (+3 ms), and even B wasn't inside on the way down (about 19 / 31).
+**Close to green, laying the ground's pieces takes about 9 of the 13 ms: look there first.** Then the way down; it is what he does most. Think about what a picture on the move needs at all: fewer, larger pieces while the ground goes by fast, laid once and shifted, not laid anew every picture; the walls and rock faces only where they are over two cells tall. Time is now as important as the list of kinds: nothing of the new ground goes live before it is inside.
+**Cliffs:** the way without a walk works on sand: two lone slabs turned out to be ONE cliff, half as tall, unbroken across the land. Two side effects are being mended (dunes gone beside it; the rock's colour stops partway). Lines and stills follow here; its maps belong on the helper threads.
+
+## 10:06Z, 24 December: D2 stands, looked at whole. **Next: D3, only time and four faults**
+One river from orbit to its bank, and one land all the way: that is what Luke has asked for since the first film. The lake's far cliff is one rocky shore now. The film goes to him.
+**D3, nothing new in it:**
+1. **THE WAY DOWN, first and most.** Your 10.3 / 18.5 will be about 18 / 28 on his laptop, where 14 / 18 is allowed. What you left undone is the way: **pieces laid ONCE and shifted** (a ring of pieces round the place he falls to, laid by the helper threads ahead of him, the picture only moves and drops them), and the cliffs' maps on the helpers. A picture on the move may lay at most a few new pieces; what isn't ready stands coarser and glides in, without anything coming from nowhere. Goal on your machine: 8 / 12 coming down, no single picture over 25.
+2. **The list of a world, 5 s on a helper, then the ground changes in ONE picture.** Not so: start it on the flight to the world, take the broad ones first (1 s), and let what differs glide in; he must never see the land jump.
+3. **Four faults:** the brown block by the lake at 0.004; bare rock too common on green worlds (8 to 15 in 100: go to a slope of 16, or 3.4 times the middle, so that coasts and mountain feet keep their green); scraps of cliff on white mountains; the two dark spikes on ice.
+4. Then the graphics card, by itself, as a trial of half a day at the most, only if 1 can't be had without it: say so and stop.
+**E (light, evening, everything lit by its sun: FITS.md part 8) opens after D3 READY.**
+A last commit **NEW GROUND D3 READY**, the times as in D2's table with D2 beside, and one film of 20 s: a fall at his real pace.
+
+## D2, 2, point 1, after trying it in D's code: A WALL IS AS TALL AS THE LAND CLIMBS THERE
+**This takes the place of point 1's "How" above.** On sand the two lone slabs become one long low cliff, unbroken, about half as tall; on green and ice little changes, and the peaks stay clean. The lines stand in `ROUNDS` in `Temp/ground-styles/c-try.cjs` on `claude/ground-styles-1223-164dbc` (read, don't merge; they go into `greatOf`, `standsOver`, `greatNet` and `foldNet`).
+**Don't walk up and down the slope from each wall** to measure the climb, as the page said: on rough land the walk gets stuck, and strengths came out in patches that jumped at tiles' edges. Count what lies ROUND a place instead:
+1. A coarser grid over the tile and 0.056 radii to every side, a sample every 0.004: height, steepness (both evened over three by three), and the share of it that is steep, by the limits where steps begin today (sand by sand's own). Water has none.
+2. For each place of it in the tile: `m`, the wall of its own step. Over all within 0.048 radii, the near counting most (1 - distance / 0.048), add up steepness x share: what lies from `m` to one step over it is UP, from `m` to one step under it DOWN.
+3. Each divided by what half the round would give if all of it lay at the steepness where a step stands whole today (at most 7.2 heights a radian): that is how far a step lifts, and how far it lets down, at most 1. Under 0.15 there is none: (v - 0.15) / 0.85.
+4. This takes the place of the local steepness in a step's strength. The other rules (peaks, lone tops, the land's width beside water, no short walls) are asked as before and multiplied in. Whether a tile has any step at all is asked of this too.
+5. **The sharp end in `greatNet` (0.2 to 0.75) goes,** and `standsOver` changes: a place goes TO the lip's height or the foot's and no further. On a ledge, with `half` half a step less half a wall's breadth: over a wall max(0, e - half x (1 - up)), under one min(0, e + half x (1 - down)). At full strength that is today's.
+6. **Where a step stands in loose sand there is rock:** hardness at least smooth(0.05, 0.25, strength). Else the rock's colour stops half way along a cliff.
+7. **Dunes keep off steep ground** (`says` 4: all of them up to 3.4, none from 4.2), not off all a step has a say in: strengths reach further now, and the dunes were gone.
+**Proved:** two tiles say the same of the places they share: of some 9,000 on a sand, a green and an ice world none stands more than 0.01 of height apart; the most is 0.002, at a tile whose neighbours were not all there yet (it is read again). Plant: leave out the reading again, or let the round reach past the grid. Keep that as a check. Not looked at: the edges between two faces of the world, evening, the way down in motion.
+**Costs,** D against this in one run: middle picture at most 0.45 ms more, coming down 0.75. It is the maps that cost, on the way down: they belong to the helper threads.
+**Not cured:** the dark wall at the lower left on sand still ends blunt, with a dark scrap past it (perhaps the pond of one sample beside it: not looked into); on ice a thin pale line crosses the far hill (a wall under two cells: the ground's ink); a pale upright line in the far lake cliff, D's own.
+
+(Coordinator, 10:18Z: for D3 this is a reference, not more work: D2 has a way without a walk already. Take from it only what mends a fault you have, and keep the time first.)
+
+## 12:18Z, 24 December: the light has its yes
+Luke has seen the ten pictures of the hours (dusk under a red, an orange, a yellow and a hot sun; after sunset; a night without a moon; full moon; two suns; the red sun's day; its wine sea) and likes them. So part E is decided in its look: build what E.md says, with FITS.md part 8 as it stands NOW (corrected today: don't multiply the day sky by the old table, it turned a red sun's sky lavender).
+The order stays: D3 first (the time, then the four faults), then E, each light map's cost counted before it is built. One thing is still being mended in the sheet: after sunset the brightest place lies on the horizon, flat and wide, without a core.
+New and worth a read: docs/cosmology.md, the reasons behind this universe.
+
+## 12:28Z, 24 December: D3 judged. Now E
+D3 is what was needed: half the time coming down, no jump when the list comes, the brown block, the scraps on the snow and the spikes gone. The real machine is timing it now; if it fails, that comes back to you first. Film and stills looked at in full.
+**Now E, the light, by E.md** (two additions today: water where the look leaves the picture; two heights of one sun), in its order of building, one step at a time, each with its cost beside D3's at the same place. The look is decided: Luke has seen the ten hours and said "good work".
+**With E, three things my eye missed in D3's film, small ones, none of them a new system:**
+1. **The land close by is one flat ink.** In the pictures he liked, every slope steps down in two or three bands of tone and a line of lighter ink runs along each shelf. In the film the whole foreground by the lake is a single dark green. That is what makes it look small. Bring the bands of FITS.md to the ground near one, from the slope and the sun, not painted on.
+2. **The lake's shores are long smooth curves,** like cut felt. A shore is broken by what comes down to it: a side valley, a spit, stones below a cliff. The ground knows these.
+3. **In the second fall the plain is striped with long flat lakes** that seem to lie at many heights. Fewer, and each lies in a hollow with a way out.
+Say at once if one of these costs more than 0.5 ms a picture: then it waits.
+Then a film for him: one world, from orbit to a river's bank, dusk coming on, night, the moon up; and one under a red sun. 40 seconds, on a near-black surround, with the sheet of stills.
+The reasons behind this universe are in docs/cosmology.md.

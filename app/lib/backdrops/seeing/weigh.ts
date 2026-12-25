@@ -80,6 +80,69 @@ const WORLD = 0.5;
 /** A body's pull is worth a dent of its own out to where it is this share of its sun's. */
 const DENT = 0.04;
 
+/** Which step each cell is on, from the rough grid. (These two go over every cell. They are handed numbers and rows of numbers alone, so that once practised they are quick whatever calls them: `practiseWeight`.) */
+function stepsOf(rough: Float32Array, steps: Uint8Array, w: number, h: number, gw: number, exact: number, close: number, sunX: number, sunY: number, perSun: number): void {
+  for (let q = 0; q < h; q += 1) {
+    const gy = q / COARSE;
+    const j = gy | 0;
+    const b = gy - j;
+    const row = j * gw;
+    const dy2 = (q + 0.5 - sunY) ** 2;
+    for (let p = 0; p < w; p += 1) {
+      const gx = p / COARSE;
+      const i = gx | 0;
+      const a = gx - i;
+      const n = row + i;
+      let v = (rough[n] * (1 - a) + rough[n + 1] * a) * (1 - b) + (rough[n + gw] * (1 - a) + rough[n + gw + 1] * a) * b;
+      if (exact > 0 && dy2 < exact * exact) {
+        const d2 = (p + 0.5 - sunX) ** 2 + dy2;
+        if (d2 < exact * exact) {
+          const own = Math.max(0, 1 - Math.log2(Math.max(1, d2 * perSun)) / 9);
+          const edge = Math.min(1, (exact - Math.sqrt(d2)) / COARSE);
+          v += (v * (1 - close) + own * close - v) * edge * close;
+        }
+      }
+      steps[q * w + p] = v <= 0 ? 0 : v >= 1 ? STEPS : 1 + ((v * STEPS) | 0);
+    }
+  }
+}
+/** Each step's tone, and a dotted line where the next one up begins. */
+function chartOf(pixels: Uint32Array, steps: Uint8Array, fill: Uint32Array, line: Uint32Array, w: number, h: number): void {
+  for (let q = 0, i = 0; q < h; q += 1) {
+    for (let p = 0; p < w; p += 1, i += 1) {
+      const k = steps[i];
+      if (((p + q) & 1) === 0) {
+        let up = k;
+        if (p + 1 < w && steps[i + 1] > up) up = steps[i + 1];
+        if (p > 0 && steps[i - 1] > up) up = steps[i - 1];
+        if (q + 1 < h && steps[i + w] > up) up = steps[i + w];
+        if (q > 0 && steps[i - w] > up) up = steps[i - w];
+        if (up > k) {
+          pixels[i] = line[up];
+          continue;
+        }
+      }
+      pixels[i] = fill[k];
+    }
+  }
+}
+
+/** WEIGHT gone through on a small sheet nobody sees, a galaxy from outside with nothing standing on it (`../starfieldplus/ways-ahead.ts` says why). What was drawn last, which a click asks for, is left as it was. */
+export function* practiseWeight(portrait: Portrait, sheet: Uint32Array, w: number, h: number): Generator<void, void> {
+  discOf(portrait);
+  yield;
+  const far = 2 * portrait.radius;
+  const [down, level] = [Math.sin(0.35), Math.cos(0.35)];
+  const gcam = { x: 0, y: far * down, z: -far * level, yaw: 0, pitch: -0.35, focal: w * 0.7, fx: 0, fy: -down, fz: level, rx: 1, ry: 0, rz: 0, ux: 0, uy: level, uz: down };
+  const nothing = { state: { dots: null }, pixels: sheet, w, h, gcam, palette: {}, farGround: 0, portrait, drawn: 0, visiting: -1, followedPlanet: -1, terrainNow: null, focal: gcam.focal, systemsInView: 0, bodiesInView: 0, holesShown: 0, rf: null, gearG: 1 };
+  for (let k = 0; k < 4; k += 1) {
+    const [by, many] = [drawnBy.is, drawnLast.is];
+    weighGalaxy(nothing as unknown as AddBodies);
+    [drawnBy.is, drawnLast.is] = [by, many];
+    yield;
+  }
+}
+
 /** What stands on the picture weighed, in place of its light: the places are the ones just listed (`draw-added.ts`). */
 export function weighGalaxy(f: AddBodies): void {
   const { state, pixels, w, h, gcam, palette, farGround, portrait, drawn, visiting, followedPlanet, terrainNow, focal: lens, systemsInView, bodiesInView } = f;
@@ -165,29 +228,7 @@ export function weighGalaxy(f: AddBodies): void {
 
   // Which step each cell is on. Beside a sun, exactly: there the steps are close.
   const exact = close > 0 ? Math.min(sunR * 5 + COARSE * 3, 90) : 0;
-  for (let q = 0; q < h; q += 1) {
-    const gy = q / COARSE;
-    const j = gy | 0;
-    const b = gy - j;
-    const row = j * gw;
-    const dy2 = (q + 0.5 - sunY) ** 2;
-    for (let p = 0; p < w; p += 1) {
-      const gx = p / COARSE;
-      const i = gx | 0;
-      const a = gx - i;
-      const n = row + i;
-      let v = (rough[n] * (1 - a) + rough[n + 1] * a) * (1 - b) + (rough[n + gw] * (1 - a) + rough[n + gw + 1] * a) * b;
-      if (exact > 0 && dy2 < exact * exact) {
-        const d2 = (p + 0.5 - sunX) ** 2 + dy2;
-        if (d2 < exact * exact) {
-          const own = Math.max(0, 1 - Math.log2(Math.max(1, d2 * perSun)) / 9);
-          const edge = Math.min(1, (exact - Math.sqrt(d2)) / COARSE);
-          v += (v * (1 - close) + own * close - v) * edge * close;
-        }
-      }
-      steps[q * w + p] = v <= 0 ? 0 : v >= 1 ? STEPS : 1 + ((v * STEPS) | 0);
-    }
-  }
+  stepsOf(rough, steps, w, h, gw, exact, close, sunX, sunY, perSun);
   // Down at a world its own camera draws it (`starfieldplus/terrain/camera.ts`: a horizon, not a ball straight ahead), so its ground is found through that
   // one and stays where every other layer has it. Each line of sight is on the ground, or goes by at its nearest: the rings are by that.
   const down = terrainNow === null ? null : terrainNow.basis;
@@ -246,23 +287,7 @@ export function weighGalaxy(f: AddBodies): void {
 
   // The chart: each step's tone, and a dotted line where the next one up begins.
   const { fill, line } = lines;
-  for (let q = 0, i = 0; q < h; q += 1) {
-    for (let p = 0; p < w; p += 1, i += 1) {
-      const k = steps[i];
-      if (((p + q) & 1) === 0) {
-        let up = k;
-        if (p + 1 < w && steps[i + 1] > up) up = steps[i + 1];
-        if (p > 0 && steps[i - 1] > up) up = steps[i - 1];
-        if (q + 1 < h && steps[i + w] > up) up = steps[i + w];
-        if (q > 0 && steps[i - w] > up) up = steps[i - w];
-        if (up > k) {
-          pixels[i] = line[up];
-          continue;
-        }
-      }
-      pixels[i] = fill[k];
-    }
-  }
+  chartOf(pixels, steps, fill, line, w, h);
 
   // The bodies themselves, the farthest first: suns and holes the top of the scale, worlds lower. One that fills the view is a plain dim field
   // with its edge: on the ground everything weighs alike, and there is nothing to map.

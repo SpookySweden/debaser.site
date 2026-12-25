@@ -47,6 +47,8 @@ for (let run = 0; run < RUNS; run += 1) {
     if (cosmos.rails.matterIn[i] === 1) continue;
     p = S.dotAt(cosmos, i, env);
     if (p.x > 100 && p.x < 380 && p.y > 60 && p.y < 210) dot = S.goDotAt(cosmos, p.x, p.y, env);
+    // (One that is not taken while he flies there: on the map that gathers gently the tenth had four seconds left.)
+    if (dot >= 0 && cosmos.cycle.swallow[dot] < cosmos.rails.f + 1 / 60) dot = -1;
   }
   click(p.x, p.y);
   const first = GO.clickedTo(cosmos.root);

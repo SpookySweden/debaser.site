@@ -1,5 +1,6 @@
 import type { Attributes } from '../attribute-filters';
 import type { FetchLike } from '../safe-fetch';
+import type { SourceFacts } from '../source-facts';
 import type { WebItem, WebPlatform } from '../types';
 
 /**
@@ -81,6 +82,10 @@ export type SearchPage = {
   next: ProviderPage | null;
   /** A plain note beside a good answer (KINO: "SORTED THE FIRST 500 MATCHES"); shown like a problem line. */
   note?: SearchProblem;
+  /** What the answer says beyond the items (providers/facts.ts), by item id; sent out only for SEARCH (`details=1`). */
+  facts?: Record<string, SourceFacts>;
+  /** Where each item's maker icon is, by item id: SERVER's to fetch, never sent to a browser. */
+  icons?: Record<string, string>;
 };
 
 /**

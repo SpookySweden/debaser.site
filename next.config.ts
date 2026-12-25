@@ -8,6 +8,10 @@ import type { NextConfig } from "next";
  */
 const ART_WATCHED = [
   "/assets/profiles/avatar-default.png",
+  // A member's project with no cover picture of its own (app/components/project-space/ProjectName.tsx).
+  "/assets/projects/no-cover.png",
+  // CYCLICAL OMEGA's cover (app/lib/projects/debaser.ts).
+  "/assets/projects/cyclical-omega.png",
   "/assets/icons/google-retro.png",
   // BROWSER's lens key (`mark-lens`, app/components/seeing/SeeingLenses.tsx).
   "/assets/icons/lens.png",

@@ -38,6 +38,8 @@ export const DWARFS = {
 export type Dwarfs = { is: Uint8Array; seed: Int32Array; phase: Float32Array };
 
 const KEPT = new WeakMap<object, Dwarfs>();
+/** A cut of THE BLOCK filled anew (`block-cut.ts`): which of its galaxies are dwarfs is asked again. */
+export const forgetDwarfs = (cycle: Cycle): void => void KEPT.delete(cycle);
 /** Made once a cycle (read it once a frame, not once a dot). */
 export function dwarfsOf(cycle: Cycle): Dwarfs {
   const kept = KEPT.get(cycle);

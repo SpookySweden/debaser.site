@@ -4,7 +4,7 @@ Branch `claude/nebula-look-1223-ec32a9`, joined with `main` of 2026-12-24 (SUNS 
 Luke, 2026-12-23: "for the nebula, it isnt quiete close enough to the referance pictures, it is a bit fizzled and messy, we can work on the nebula"; and of the live ones: "they are really buggy and zip around as you zoom and dont look cohesive at all".
 
 ## THE SWITCH (for whoever lands it)
-`NEBULAE` near the top of `app/lib/backdrops/starfieldplus/nebula/live.ts`: `true` on this branch. ON for visitors only with Luke's yes. Landed OFF: `false` there, and the line for `0.3/burning/gulf/still` goes back into
+`NEBULAE` near the top of `app/lib/backdrops/starfieldplus/nebula/live.ts`: `true` on this branch. Luke, 2026-12-24: "the nebula may go live, the pictures sent yesterday were great". THE COMMIT TO LAND: `c1340f880`. Off again: `false` there, and the line for `0.3/burning/gulf/still` goes back into
 `Temp/omega-laws/known.cjs` (two old near wisps drift while paused; they are not drawn beside these clouds: 0.029% of the picture against 0.843%).
 
 ## What was mended last (2026-12-23 and 24), and where
@@ -16,7 +16,17 @@ Luke, 2026-12-23: "for the nebula, it isnt quiete close enough to the referance 
 | Smooth smoke in dark crumbs | Each line of sight began a little deeper or shallower than the next, and met a thin veil or missed it | All begin alike (`kept.ts` `ALIKE.jitter` 0) |
 | Straight upright edges in the soft sky round you | Wide dots run into each other, but not over a tile's edge | Each tile one dot wider all round (`kept.ts` `within`) |
 | Dark clouds like holes, and only on the way out | Their dust was so thick that all of the gas was black to its rim; and they had no picture of the right side as you set off | Dust 1.2, 20 before (`makers.ts` `DUST`): veils and a black heart; a first small picture in a roll |
+| On the site's brown page dark clouds were holes, their edge broken up in rows | They gave no light of their own, and the veil's dots stood in step with the dots of the glow behind | A dark cloud is something in front of light: the galaxy's own starlight falls on its dust (`march.ts` `SKYLIT`), light rim, dark heart, folds; the edge thins out by a scatter with no pattern; what shines through is reddened; large near ones are paler. The cold dust of star-birth clouds has the same |
+| A pale line round small dark clouds | The lit rim, drawn small | From far off all their dust has the same light (`SKYLIT.far`, `plain`) |
+| A cloud torn into level stripes beside a great hole | Only some rows are gone over each picture; turning just between two paces, some never had their turn | Every round of rows is gone through from its first to its last (`live.ts` `from`, `behind`) |
+| The old clouds for a whole visit (seen once, cycle 463; why the helper was lost there is NOT known) | A helper silent for 20 seconds, or failing once, was given up for good | See "A slow helper" |
+| A cloud was a thin torn strip for some seconds on the way in, then suddenly whole (2026-12-25) | You had set off before the picture for afar was made, and `takeReady` looked at no other: an old one from quite another side stayed up, seen nearly edge on, while the one for close by lay ready | Where what is shown is more than 37 degrees aside, either ready picture that shows the right side is taken (`live.ts` `asideOf`). Check: "off before its pictures are all made", planted fault `strip` |
 | The sky went dark on the way through a dark cloud | Its whole outside picture stayed before you, what was behind you too | Only what is still before you hides (`live.ts` `passedBy`) |
+
+## A slow helper is never a dead one (`helper.ts` `createHelper`)
+Silent for 20 seconds, failing, or not to be started: another after a pause, asked for less each time; after three, small still pictures by the page's own thread (2 ms asked of each picture); then a helper again, all visit long. The old clouds only when that hand fails three times too.
+Measured by the check on GitHub's machines, two to four runs: slowed 10 times, the cloud is there after 5 to 6 s; 30 times, 15 to 19 s; one that never answers, the page's own after about 70 s; not to be started, 7 to 10 s. The old clouds in none.
+The page's own hand: nineteen pieces in twenty within 2.9 ms, the longest 6 to 7. A look that takes more than 8 s also makes the page ask for less. `NEBULAE_SEEN.why` and `.less` say what became of the helper.
 
 ## Which law was missing, for each thing that was not like them
 | What was seen | The law that was wrong | Now | Where |
@@ -36,6 +46,17 @@ GASES and HEAT follow by themselves: GASES is gold, sulphur red and teal; HEAT s
 than elsewhere (`Eye.dusty`); everything else that asks `seeing/layers.ts` is as it was.
 
 ## What it costs now
+On the gaming PC, scaled to the laptop (by 1.39 and 1.36), three runs, the middle one (NEBULA BODY, 2026-12-24, on `09d4b0901`), ms a picture, middle / one in twenty; 14 / 18 allowed:
+
+| Flight | in | out |
+|---|---|---|
+| bright cloud | 12.0 / 17.3 | 11.5 / 15.8 |
+| dark cloud | 11.1 / 16.3 | 11.4 / 16.5 |
+| a dark cloud's edge | 9.7 / 15.6 | 9.6 / 15.5 |
+| beside the great hole | 16.5 / 24.2 (over) | 15.6 / 24.6 (over) |
+
+Beside the great hole today's page is over as well; the clouds alone take 0.4 ms there, today's old ones 1.6.
+
 On Luke's laptop, DOT SIZE 5, a zoom into the star cloud (galaxy 3, 3329552733) after a short stand, pictures over 16.7 ms of about 510 (NEBULA BODY, at 4c572c09c; today / allowed / these): in 17/42/12, 31/56/7, 4/29/90 (over; the whole page was slower in that run, why is not proved); out 4/29/7, 2/27/8, 7/32/27. The middle run counts.
 
 ## What it cost at 542ebd6e (older)
@@ -74,6 +95,9 @@ The helper thread, the same laptop, the clouds before against these (`Temp/NEBUL
 - New: the gas glows through and through; clear steps of tone; no wrong guesses between looked-at dots; no gas at a cloud's wall. Each with a planted fault that turns it red.
 
 ## Not done, and open
+- FIRST, after the landing: of three laptop runs one was slow with these clouds up, in the parts nobody touched as well. Not explained (the coordinator's order is in the lane's notes: twenty short runs on the gaming PC, memory held small).
+- The cold dust of some star-birth clouds ends in a smooth round edge (cycle 466): the ball the cloud is worked out in shows.
+- Small dark clouds seen from far off are one plain patch with a clear outline.
 - **Dead suns' clouds** are SUNS' own drawing at every distance (2026-12-24; its look is being changed), and come by themselves. In HOME, whose suns live by no book, no dead sun has a shell once these are on.
 - Between two ticks one moment gives way to the next cell by cell; on a blast's edge that shows as slanted rows of dots. By brightness, for all clouds: next.
 - On the way in a dark cloud can stand before the star cloud, and it is dim for about two fifths of a second. It is really in the way.

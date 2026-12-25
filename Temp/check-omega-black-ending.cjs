@@ -25,7 +25,7 @@ const PLANTS = {
   'a turn that changes with the hour': [4, 'darkmatter.ts', 'if (turns[k] < risen)', 'if ((turns[k] + f * 997) % 1 < risen)'],
   'the rise in colours of its own': [4, 'darkmatter.ts', '< risen) pixels[cells[k]] = inks[k];', '< risen) pixels[cells[k]] = 0xffffffff;'],
   'the lights move as they come': [4, 'sim.ts', 'laid: rises ? ENDING.from : f,', 'laid: f,'],
-  'the map fitted as the shrink is': [4, 'survey.ts', 'const { black, laid: f } = endingAt(cosmos, env);', 'const { black } = endingAt(cosmos, env);\n  const f = cosmos.rails.f;'],
+  'the map fitted as the shrink is': [4, 'survey.ts', 'const { laid: f } = endingAt(cosmos, env);', 'const { f } = cosmos.rails;'],
   'the lights come evenly': [4, 'rim-look.ts', 'slow: 2.32', 'slow: 1'],
   'the new line in an old cycle': [5, 'cosmology.ts', "act.id === 'point-b' && drawnFrom(n)", "act.id === 'point-b'"],
   'the corner goes on asking for a click': [5, 'readout.ts', 'drawnFrom(n) && f >= LAST_SWALLOW', 'false'],

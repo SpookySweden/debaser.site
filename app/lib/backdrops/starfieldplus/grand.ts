@@ -13,9 +13,11 @@
  * The dark is as big as it truly looks from there: past a quarter of the sky from near by, and at the last more than the
  * screen. Dots and dithers only (the art rule: a simulated sky). STARFIELDPLUS has no such hole, so nothing here touches it.
  */
+import type { Steps } from '../shared/slices';
 import { mix } from '../engine';
 import type { Camera } from './universe';
-import { laidOn, overPage } from './on-page';
+import { discBlocks, discNodes, DISCS } from './disc';
+import { laidOn, onPage, overPage } from './on-page';
 
 /** For the checks, as `BURN` and `MOONS` are: off, a heart is drawn and bends the sky as it did (`heart.ts`, `bendRim`). */
 export const GRAND = { on: true };
@@ -568,6 +570,8 @@ export function arc(pixels: Uint32Array, w: number, h: number, sx: number, sy: n
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((n) => (n + 0.5) / 16);
 /** The plane the disc lies in: tipped this much from the galaxy's own. */
+/** Its steps as the disc's matter is held against them. */
+const LEVELS = BAYER.map((step) => step * 0.9);
 const TIP = 0.16;
 const PX = Math.cos(0.7), PZ = Math.sin(0.7);
 const QX = -Math.sin(0.7) * Math.cos(TIP), QY = Math.sin(TIP), QZ = Math.cos(0.7) * Math.cos(TIP);
@@ -581,7 +585,27 @@ const WIDE = Math.log(DISC_OUT / DISC_IN);
 const bandRadius = (b: number): number => DISC_IN * Math.exp((WIDE * (b + 0.5)) / BANDS);
 const ROUND = 1024;
 let matter: Float32Array | null = null;
+/** The brightest of its grains, and of the lanes they lie in (`wave`, times `fallen`), within `NEAR_BY` of a turn either way: what says that a stretch of the disc is empty without asking each cell of it (`emptyThere`). */
+const NEAR_BY = 0.045;
+const grainRoof = new Float32Array(BANDS * ROUND);
+function mostAbout(from: Float32Array, to: Float32Array, long: number, back: number, on: number, first = 0, last = BANDS): void {
+  for (let b = first; b < last; b += 1) {
+    for (let a = 0; a < long; a += 1) {
+      let most = 0;
+      for (let k = -back; k <= on; k += 1) most = Math.max(most, from[b * long + ((a + k) & (long - 1))]);
+      to[b * long + a] = most;
+    }
+  }
+}
 function matterOf(): Float32Array {
+  if (matter !== null) return matter;
+  const steps = matterSteps();
+  let step = steps.next();
+  while (step.done !== true) step = steps.next();
+  return step.value;
+}
+/** The disc's matter made ahead of the first hole seen (NO HITCH). */
+export function* matterSteps(): Steps<Float32Array> {
   if (matter !== null) return matter;
   const out = new Float32Array(BANDS * ROUND);
   let seed = 90210;
@@ -590,6 +614,7 @@ function matterOf(): Float32Array {
     return seed / 4294967296;
   };
   for (let b = 0; b < BANDS; b += 1) {
+    if (b % 10 === 9) yield;
     const whole = 0.45 + 0.55 * random();
     const waves = Array.from({ length: 7 }, (_, n) => ({ many: Math.round(1 + n * n * 0.9 + random() * 3), at: random() * 6.283, much: 1 / (1 + n * 0.55) }));
     for (let a = 0; a < ROUND; a += 1) {
@@ -600,6 +625,7 @@ function matterOf(): Float32Array {
   }
   // Each band a little of its neighbours, so they run into one another.
   for (let b = BANDS - 1; b > 0; b -= 1) for (let a = 0; a < ROUND; a += 1) out[b * ROUND + a] = out[b * ROUND + a] * 0.65 + out[(b - 1) * ROUND + a] * 0.35;
+  yield;
   // And all of it grains and streaks, not a glow: lit ones, and gaps.
   for (let b = 0; b < BANDS; b += 1) {
     let g = random();
@@ -609,6 +635,11 @@ function matterOf(): Float32Array {
       if (random() < 0.22) g = random();
       row[a] *= 1 - rough + rough * 2.1 * g * g;
     }
+  }
+  // (A few bands at a time: in one go it would be a long picture again, NO HITCH.)
+  for (let b = 0; b < BANDS; b += 8) {
+    mostAbout(out, grainRoof, ROUND, 8, 9, b, b + 8);
+    yield;
   }
   matter = out;
   return out;
@@ -621,9 +652,10 @@ function matterOf(): Float32Array {
 export const WIND = 1.7;
 const WAVES = 256;
 let wave = new Float32Array(BANDS * WAVES);
+let laneRoof = new Float32Array(BANDS * WAVES);
 let armsFor = '';
 /** Those of the last holes drawn. */
-const waves = new Map<string, Float32Array<ArrayBuffer>>();
+const waves = new Map<string, [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>]>();
 const MOST_WAVES = 6;
 /** The arms: how far round each would be at one radius off. */
 export function setArms(arms: readonly number[]): void {
@@ -632,32 +664,36 @@ export function setArms(arms: readonly number[]): void {
   armsFor = key;
   const kept = waves.get(key);
   if (kept !== undefined) {
-    wave = kept;
+    [wave, laneRoof] = kept;
     return;
   }
   wave = new Float32Array(BANDS * WAVES);
   if (waves.size >= MOST_WAVES) waves.clear();
-  waves.set(key, wave);
-  const strong = [1, 0.85, 0.75];
-  for (let b = 0; b < BANDS; b += 1) {
-    const r = bandRadius(b);
-    const deep = Math.log(r);
-    const x = clamp01((r - 4) / 3.4);
-    const frayed = x * x * (3 - 2 * x);
-    for (let n = 0; n < WAVES; n += 1) {
-      const turn = (n / WAVES) * Math.PI * 2;
-      const wound = turn + WIND * deep;
-      const lanes = Math.min(1.1, Math.max(0.12, 0.62 + 0.26 * Math.sin(2 * wound + 0.4) + 0.2 * Math.sin(3 * turn + 8 * deep + 1) + 0.14 * Math.sin(5 * wound + 5 * deep + 2)));
-      let arm = 0;
-      arms.forEach((at, k) => {
-        const off = (wound - at) / (Math.PI * 2);
-        const d = (off - Math.round(off)) * Math.PI * 2;
-        // (Sharp on the side it leads with, ragged behind.)
-        const broad = d > 0 ? 0.2 : 0.34 + 0.3 * frayed;
-        arm = Math.max(arm, strong[k % 3] * Math.exp(-((d / broad) ** 2)));
-      });
-      wave[b * WAVES + n] = lanes * (1 - frayed) * (0.75 + 0.35 * arm) + frayed * arm * (0.8 + 0.3 * lanes);
+  laneRoof = new Float32Array(BANDS * WAVES);
+  waves.set(key, [wave, laneRoof]);
+  for (let b = 0; b < BANDS; b += 1) armsBand(wave, b, arms);
+  mostAbout(wave.map((v, n) => v * fallen[(n / WAVES) | 0]), laneRoof, WAVES, 2, 2);
+}
+const STRONG = [1, 0.85, 0.75];
+/** One band of it. (A small plain loop of its own: NO HITCH, the first hole seen took 15 ms here.) */
+function armsBand(into: Float32Array, b: number, arms: readonly number[]): void {
+  const r = bandRadius(b);
+  const deep = Math.log(r);
+  const x = clamp01((r - 4) / 3.4);
+  const frayed = x * x * (3 - 2 * x);
+  for (let n = 0; n < WAVES; n += 1) {
+    const turn = (n / WAVES) * Math.PI * 2;
+    const wound = turn + WIND * deep;
+    const lanes = Math.min(1.1, Math.max(0.12, 0.62 + 0.26 * Math.sin(2 * wound + 0.4) + 0.2 * Math.sin(3 * turn + 8 * deep + 1) + 0.14 * Math.sin(5 * wound + 5 * deep + 2)));
+    let arm = 0;
+    for (let k = 0; k < arms.length; k += 1) {
+      const off = (wound - arms[k]) / (Math.PI * 2);
+      const d = (off - Math.round(off)) * Math.PI * 2;
+      // (Sharp on the side it leads with, ragged behind.)
+      const broad = d > 0 ? 0.2 : 0.34 + 0.3 * frayed;
+      arm = Math.max(arm, STRONG[k % 3] * Math.exp(-((d / broad) ** 2)));
     }
+    into[b * WAVES + n] = lanes * (1 - frayed) * (0.75 + 0.35 * arm) + frayed * arm * (0.8 + 0.3 * lanes);
   }
 }
 const WAVE_STEP = WAVES / (Math.PI * 2);
@@ -672,6 +708,27 @@ for (let b = 0; b < BANDS; b += 1) {
 
 const SHADES = 48;
 const shades = new Uint32Array(SHADES + 1);
+/** The same outside the hole's shadow: no darker than the page, where there is one (`GrandLook.page`). */
+const lights = new Uint32Array(SHADES + 1);
+/** What a cell of matter that its dither leaves unlit is painted, by how bright the matter is: the page with a little of the matter's own shade. */
+const veils = new Uint32Array(SHADES + 1);
+const VEIL_SHADE = 0.16;
+/**
+ * HOT DISC (2026-12-24): how bright matter has to be to hide the sky behind it, cell by cell: none does at `HIDES_FROM`, all at `HIDES_ALL`, and between
+ * them single cells give way, by a dither that keeps no step with the glow's (`BAYER`). So the disc thins out in dots: no line, no block.
+ */
+const HIDES_FROM = 0.04;
+const HIDES_ALL = 0.35;
+const VEIL = 64;
+const VEILED_AT = Float32Array.from({ length: VEIL * VEIL }, (_, n) => {
+  const slant = 0.06711056 * (n % VEIL) + 0.00583715 * Math.floor(n / VEIL);
+  const part = (52.9829189 * (slant % 1)) % 1;
+  // (Eased at both ends: the first cells to go are few, and the last.)
+  return HIDES_FROM + (HIDES_ALL - HIDES_FROM) * (0.5 - Math.sin(Math.asin(1 - 2 * part) / 3));
+});
+/** And which matter it asks: up to three quarters of a band nearer or farther than its own (or a row and a half, where that is more: `loose`), cell by cell, so a bright grain's edge to the next band breaks up too. */
+const ASKS = 1.5 * (WIDE / BANDS);
+const VEILED_BY = Float32Array.from({ length: VEIL * VEIL }, (_, n) => ((0.7548777 * (n % VEIL) + 0.5698403 * Math.floor(n / VEIL)) % 1) - 0.5);
 
 /** A quick angle of (x, y), -pi to pi, to a thousandth. */
 function turnOf(y: number, x: number): number {
@@ -687,7 +744,7 @@ function turnOf(y: number, x: number): number {
   return y < 0 ? -r : r;
 }
 
-export type GrandLook = { camera: Camera; clock: number; colour: number; white: number; black: number; light: number; /** Coming in, 0 to 1. */ part: number; /** How much of its detail (`CARE`; 1: all). */ share?: number };
+export type GrandLook = { camera: Camera; clock: number; colour: number; white: number; black: number; light: number; /** Coming in, 0 to 1. */ part: number; /** How much of its detail (`CARE`; 1: all). */ share?: number; /** OMEGA's: the page behind the sky. Given: matter hides by degrees and in a dim ink of its own (`VEILED_AT`), never in black. */ page?: number };
 
 /** One line of sight worked out (`lineAt`): its path, whether it ends in the dark; and for its first and second crossing of the disc's plane, 1 / how far from the hole, how far round it, how bright for coming or going, and how far along. */
 const ray = { path: 0, dark: false, u: [0, 0], turn: [0, 0], glow: [0, 0], round: [0, 0] };
@@ -711,11 +768,9 @@ let tapeKeep = false;
 let tapeHas = false;
 const tapeKey = new Float64Array(19);
 const tapeLast = new Float64Array(19);
-/** Whether the lines of sight are worked out the quicker way (where less is drawn). */
-let fastLines = false;
 
-/** The line of sight through (`dx`, `dy`) from the middle of the screen, into `ray` (from the last picture's, where it was laid the same). */
-function lineAt(dx: number, dy: number): void {
+/** The line of sight through (`dx`, `dy`) from the middle of the screen, into `ray` (from the last picture's, where it was laid the same). Not `whole`: a crossing that misses the disc says only how far off it is. */
+function lineAt(dx: number, dy: number, whole = true): void {
   const o = tapeAt * TAPE;
   tapeAt += 1;
   if (tapeSame && tapeAt <= tapeN && tape[o] === dx && tape[o + 1] === dy) {
@@ -733,7 +788,7 @@ function lineAt(dx: number, dy: number): void {
     return;
   }
   LAID.lines += 1;
-  lineFresh(dx, dy);
+  lineFresh(dx, dy, whole);
   if (!tapeKeep) return;
   if (o + TAPE > tape.length) {
     const more = new Float64Array(tape.length * 2);
@@ -756,7 +811,7 @@ function lineAt(dx: number, dy: number): void {
 }
 
 /** The line of sight through (`dx`, `dy`) from the middle of the screen, worked out, into `ray`. */
-function lineFresh(dx: number, dy: number): void {
+function lineFresh(dx: number, dy: number, whole: boolean): void {
   const { focal, Pe, Qe, tip, side } = view;
   const inv = 1 / Math.sqrt(dx * dx + dy * dy + focal * focal);
   const c = (view.Ef * focal + view.Er * dx - view.Eu * dy) * inv;
@@ -769,11 +824,12 @@ function lineFresh(dx: number, dy: number): void {
   ray.path = path;
   ray.dark = skyLook[look] === 0;
   const s = 2 * t * Math.sqrt(1 - t * t) + 1e-9;
-  let sine = 0;
-  let cosine = 0;
   const nd = (view.Nf * focal + view.Nr * dx - view.Nu * dy) * inv;
   const pd = (view.Pf * focal + view.Pr * dx - view.Pu * dy) * inv;
   const qd = (view.Qf * focal + view.Qr * dx - view.Qu * dy) * inv;
+  let sine = 0;
+  let cosine = 0;
+  let turnedYet = false;
   // How far round the hole this line first crosses the disc's plane (and again half way round from there).
   let round = turnOf(side * tip * s, side * (nd - tip * c));
   if (round < 0) round += Math.PI;
@@ -788,10 +844,12 @@ function lineFresh(dx: number, dy: number): void {
     // (Between a path that falls in and one that does not, the nearer of the two.)
     const u = u0 > 1 !== u1 > 1 ? (pf < 0.5 ? u0 : u1) : u0 + (u1 - u0) * pf;
     ray.u[hit] = u < 1.2 ? u : 1.2;
-    // (Where less is drawn the second crossing's sine and cosine are the first's turned half way round, to the last bit or so.)
-    if (hit === 0 || !fastLines) {
+    if (!whole && (ray.u[hit] <= UOUT || ray.u[hit] >= UIN)) continue;
+    // (The second crossing's sine and cosine are the first's turned half way round.)
+    if (hit === 0 || !turnedYet) {
       sine = Math.sin(round);
       cosine = Math.cos(round);
+      turnedYet = true;
     } else {
       sine = -sine;
       cosine = -cosine;
@@ -831,14 +889,76 @@ function matterAt(noise: Float32Array, u: number, turn: number, glow: number): n
   return lit > 0 ? lit : 0;
 }
 
+/** Matter no brighter than this leaves no cell lit and hides nothing: the dither's lowest step (`BAYER`), and less than `HIDES_FROM`. */
+const NOTHING = 0.028;
+/** Whether the disc is empty all through a stretch: from `uLow` to `uHigh` off, within `half` of `turn`, `glow` at the most. (Said only where it is sure.) */
+function emptyThere(uLow: number, uHigh: number, turn: number, half: number, glow: number): boolean {
+  if (uHigh <= UOUT || uLow >= UIN) return true;
+  if (half > NEAR_BY) return false;
+  const last = bandOfU[uLow <= UOUT ? 0 : Math.max(0, (((uLow - UOUT) * U_STEP) | 0) - 1)];
+  const lane = (((turn + Math.PI * 4) * WAVE_STEP) | 0) & (WAVES - 1);
+  const grain = turn * TURN_STEP + ROUND * 4;
+  const enough = (NOTHING + THIN) / (glow * 1.001);
+  for (let b = bandOfU[uHigh >= UIN ? BY_U : Math.min(BY_U, (((uHigh - UOUT) * U_STEP) | 0) + 1)]; b <= last; b += 1) {
+    if (laneRoof[b * WAVES + lane] * grainRoof[b * ROUND + (((grain - turned[b]) | 0) & (ROUND - 1))] > enough) return false;
+  }
+  return true;
+}
+
+/** How the hiding comes in from the disc's inner rim: whole at 3.1. */
+const RIM = 1 / (UIN - 1 / 3.1);
+
+/**
+ * The cells of one block that their dither left unlit with matter over them, still to be asked whether they hide. A pair of cells (and the pair under it) each:
+ * where, and which of its four (1 and 2, under them 4 and 8); and 1 / how far off, how that goes on to the next cell, how far round, how bright for its going, how far off goes on to the row below.
+ * (Kept here and asked together, in numbers alone: handed over one by one they cost as much again as all the disc.)
+ */
+const ASK_AT = 3;
+const ASK_OF = 5;
+const askAt = new Int32Array(ASK_AT * 80);
+const askOf = new Float64Array(ASK_OF * 80);
+/** The cells that hide (`VEILED_AT`), in the matter's dim ink; whether any did. */
+function layVeils(pixels: Uint32Array, w: number, noise: Float32Array, asked: number, loose: number): boolean {
+  let any = false;
+  for (let n = 0; n < asked; n += 1) {
+    const of = n * ASK_OF;
+    const turn = askOf[of + 2];
+    const glow = askOf[of + 3];
+    const lane = (((turn + Math.PI * 4) * WAVE_STEP) | 0) & (WAVES - 1);
+    const grain = turn * TURN_STEP + ROUND * 4;
+    for (let open = askAt[n * ASK_AT + 2], k = 0; open > 0; open >>= 1, k += 1) {
+      if ((open & 1) === 0) continue;
+      const x = askAt[n * ASK_AT] + (k & 1);
+      const y = askAt[n * ASK_AT + 1] + (k >> 1);
+      const at = (y & (VEIL - 1)) * VEIL + (x & (VEIL - 1));
+      const u = askOf[of] + ((k & 1) === 0 ? 0 : askOf[of + 1]) + (k < 2 ? 0 : askOf[of + 4]);
+      const by = u * (1 + VEILED_BY[at] * loose);
+      // (As `matterAt` has it; how far round is the same for all four.)
+      const band = bandOfU[((by < UOUT ? 0 : by > UIN ? UIN - UOUT : by - UOUT) * U_STEP) | 0];
+      const a = grain - turned[band];
+      const g = a | 0;
+      const row = band * ROUND;
+      const one = noise[row + (g & (ROUND - 1))];
+      const bright = fallen[band] * wave[band * WAVES + lane] * (one + (noise[row + ((g + 1) & (ROUND - 1))] - one) * (a - g)) * glow - THIN;
+      // (Its inner rim, where it begins all at once beside the open sky, hides little yet.)
+      const rim = (UIN - u) * RIM;
+      if (bright <= HIDES_FROM || (rim < 1 ? bright * rim : bright) <= VEILED_AT[at]) continue;
+      pixels[y * w + x] = veils[bright >= 1 ? SHADES : (bright * SHADES) | 0];
+      any = true;
+    }
+  }
+  return any;
+}
+
 /** The lines of sight worked out at every `BLOCK`th cell of this row of blocks and the next: 15 numbers each. */
 const BLOCK = 8;
 const NODE = 10;
-let nodes = new Float32Array(0);
+let nodes: Float32Array = new Float32Array(0);
 
 /** Draws the hole `setGrand` took, over `pixels`: the dark, and the matter round it (nothing else: it is seen by what it bends). `ink` gets every colour it put down. */
 export function drawGrand(pixels: Uint32Array, w: number, h: number, look: GrandLook, ink?: Set<number>): void {
-  const { camera, colour, white, black } = look;
+  const { camera, colour, white, black, page } = look;
+  const veiled = page !== undefined;
   const { focal } = camera;
   layLooks();
   // (Two rows at a time; and what is worked out cell by cell, four cells.)
@@ -855,6 +975,11 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     const k = Math.min(1, (n / SHADES) * (1 + 0.35 * clamp01(look.light)));
     shades[n] = k < 0.55 ? mix(black, colour, 0.22 + (k / 0.55) * 0.78) : mix(colour, white, ((k - 0.55) / 0.45) * 0.6);
     ink?.add(shades[n]);
+    lights[n] = veiled ? onPage(shades[n], page) : shades[n];
+    if (!veiled) continue;
+    veils[n] = onPage(mix(page, shades[n], VEIL_SHADE), page);
+    ink?.add(lights[n]);
+    ink?.add(veils[n]);
   }
   ink?.add(black);
   for (let b = 0; b < BANDS; b += 1) {
@@ -901,7 +1026,6 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   tk[14] = view.Qe;
   tk[15] = view.tip;
   tk[16] = view.side;
-  fastLines = coarse;
   tk[17] = epoch;
   tk[18] = coarse ? 1 : 0;
   let still = tapeHas;
@@ -927,8 +1051,12 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   const cols = Math.ceil((x1 - x0 + 1) / BLOCK);
   const rows = Math.ceil((y1 - y0 + 1) / BLOCK);
   const stride = (cols + 1) * NODE;
-  const spare = stride * 2;
-  if (nodes.length < spare + NODE * 9) nodes = new Float32Array(spare + NODE * 9);
+  // (By the kernel, `disc.ts`: every line of sight is laid first, then all the blocks between them. Coming in or going, cell by cell: here.)
+  const quick = held ? null : discNodes(pixels.length, stride * (rows + 1) + NODE * 9, cols * rows);
+  DISCS.last = quick === null ? 'plain' : 'kernel';
+  const spare = stride * (quick === null ? 2 : rows + 1);
+  if (quick !== null) nodes = quick;
+  else if (nodes.length < spare + NODE * 9) nodes = new Float32Array(spare + NODE * 9);
   const fillRow = (to: number, dy: number): void => {
     for (let c = 0; c <= cols; c += 1) node(to + c * NODE, x0 + c * BLOCK + 0.5 - w / 2, dy);
   };
@@ -948,7 +1076,7 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   };
   /** One cell, worked out by itself. */
   const exactly = (x: number, y: number, kept = -1): void => {
-    if (kept < 0) lineAt(x + 0.5 - w / 2, y + 0.5 - h / 2);
+    if (kept < 0) lineAt(x + 0.5 - w / 2, y + 0.5 - h / 2, false);
     else {
       // (A corner of the block: the line of sight is there already.)
       ray.path = nodes[kept];
@@ -968,20 +1096,204 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
   };
   const cellOf = (x: number, y: number): void => {
     if (!shown(x, y)) return;
+    const table = ray.dark ? shades : lights;
+    const thins = veiled && !ray.dark;
     for (let hit = 0; hit < 2; hit += 1) {
       const u = ray.u[hit];
       if (u <= UOUT || u >= UIN) continue;
       const bright = matterAt(noise, u, ray.turn[hit], ray.glow[hit]);
       if (bright > BAYER[(x & 3) + ((y & 3) << 2)] * 0.9) {
-        pixels[y * w + x] = shades[bright >= 1 ? SHADES : (bright * SHADES) | 0];
+        pixels[y * w + x] = table[bright >= 1 ? SHADES : (bright * SHADES) | 0];
         return;
       }
+      if (thins && bright > HIDES_FROM) {
+        askAt[0] = x;
+        askAt[1] = y;
+        askAt[2] = 1;
+        askOf[0] = u;
+        askOf[2] = ray.turn[hit];
+        askOf[3] = ray.glow[hit];
+        if (layVeils(pixels, w, noise, 1, ASKS)) return;
+      }
       if (bright > SOLID) {
-        pixels[y * w + x] = black;
+        if (!thins) pixels[y * w + x] = black;
         return;
       }
     }
     if (ray.dark) pixels[y * w + x] = black;
+  };
+  /** The cells of a block that meets the disc, its crossings in `share`, two by two. (By itself, and `layFours`: in one piece with `block` it is too much for the browser to put `matterAt` in its place, and every number handed over is a scrap to be swept up.) */
+  const layPairs = (bx: number, by: number, size: number, hits: number, dark: boolean): void => {
+    const xEnd = Math.min(x1, bx + size - 1);
+    const yEnd = Math.min(y1, by + size - 1);
+    const table = dark ? shades : lights;
+    const thins = veiled && !dark;
+    // (How far on the row below looks, for what hides there.)
+    const uDown = (share[2] + share[3] * 0.5) / size;
+    const vDown = (share[14] + share[15] * 0.5) / size;
+    const loose = Math.max(ASKS, (hits & 1) !== 0 ? (3 * Math.abs(uDown)) / Math.max(UOUT, share[0]) : 0, (hits & 2) !== 0 ? (3 * Math.abs(vDown)) / Math.max(UOUT, share[12]) : 0);
+    let asked = 0;
+    for (let y = by; y <= yEnd; y += coarse ? 2 : 1) {
+      const v = (y - by) / size;
+      let i = y * w + bx;
+      const bayerRow = (y & 3) << 2;
+      const under = coarse && y < yEnd ? ((y + 1) & 3) << 2 : -1;
+      let u0 = 0, us = 0, t0 = 0, ts = 0, g0 = 0, gs = 0, v0 = 0, vs = 0, q0 = 0, qs = 0, k0 = 0, ks = 0;
+      if ((hits & 1) !== 0) {
+        u0 = share[0] + share[2] * v;
+        us = (share[1] + share[3] * v - u0) / size;
+        t0 = share[4] + share[6] * v;
+        ts = (share[5] + share[7] * v - t0) / size;
+        g0 = share[8] + share[10] * v;
+        gs = (share[9] + share[11] * v - g0) / size;
+      }
+      if ((hits & 2) !== 0) {
+        v0 = share[12] + share[14] * v;
+        vs = (share[13] + share[15] * v - v0) / size;
+        q0 = share[16] + share[18] * v;
+        qs = (share[17] + share[19] * v - q0) / size;
+        k0 = share[20] + share[22] * v;
+        ks = (share[21] + share[23] * v - k0) / size;
+      }
+      us *= 2;
+      ts *= 2;
+      gs *= 2;
+      vs *= 2;
+      qs *= 2;
+      ks *= 2;
+      // Two cells at a time: the same matter, each with its own dither.
+      for (let x = bx; x <= xEnd; x += 2, i += 2, u0 += us, t0 += ts, g0 += gs, v0 += vs, q0 += qs, k0 += ks) {
+        const threshold = BAYER[(x & 3) + bayerRow] * 0.9;
+        const beside = BAYER[((x + 1) & 3) + bayerRow] * 0.9;
+        let bright = u0 > UOUT && u0 < UIN ? matterAt(noise, u0, t0, g0) : 0;
+        let solid = dark || bright > SOLID;
+        const front = bright;
+        if (bright <= SOLID && (bright <= threshold || bright <= beside) && v0 > UOUT && v0 < UIN) {
+          bright = matterAt(noise, v0, q0, k0);
+          if (bright > SOLID) solid = true;
+        }
+        const first = front >= bright;
+        const much = first ? front : bright;
+        // (Which of its cells are left unlit, for what hides there.)
+        let open = 0;
+        let lit = front > threshold ? front : bright;
+        if (!shown(x, y)) lit = -1;
+        else if (lit > threshold) pixels[i] = table[lit >= 1 ? SHADES : (lit * SHADES) | 0];
+        else if (thins) open = 1;
+        else if (solid) pixels[i] = black;
+        if (under >= 0) {
+          for (let k = 0; k < 2 && x + k <= xEnd; k += 1) {
+            const level = BAYER[((x + k) & 3) + under] * 0.9;
+            const seen = front > level ? front : bright;
+            if (!shown(x + k, y + 1)) continue;
+            if (seen > level) pixels[i + w + k] = table[seen >= 1 ? SHADES : (seen * SHADES) | 0];
+            else if (thins) open |= 4 << k;
+            else if (solid) pixels[i + w + k] = black;
+          }
+        }
+        if (x !== xEnd && shown(x + 1, y)) {
+          lit = front > beside ? front : bright;
+          if (lit > beside) pixels[i + 1] = table[lit >= 1 ? SHADES : (lit * SHADES) | 0];
+          else if (thins) open |= 2;
+          else if (solid) pixels[i + 1] = black;
+        }
+        if (open === 0 || much <= HIDES_FROM) continue;
+        const at = asked * ASK_AT;
+        const of = asked * ASK_OF;
+        asked += 1;
+        askAt[at] = x;
+        askAt[at + 1] = y;
+        askAt[at + 2] = open;
+        askOf[of] = first ? u0 : v0;
+        askOf[of + 1] = first ? us * 0.5 : vs * 0.5;
+        askOf[of + 2] = first ? t0 : q0;
+        askOf[of + 3] = first ? g0 : k0;
+        askOf[of + 4] = first ? uDown : vDown;
+      }
+    }
+    if (asked > 0) layVeils(pixels, w, noise, asked, loose);
+  };
+  /** The same, four cells across at one look. */
+  const layFours = (bx: number, by: number, size: number, hits: number, dark: boolean): void => {
+    const xEnd = Math.min(x1, bx + size - 1);
+    const yEnd = Math.min(y1, by + size - 1);
+    const table = dark ? shades : lights;
+    const thins = veiled && !dark;
+    // (How far on the row below looks, for what hides there.)
+    const uDown = (share[2] + share[3] * 0.5) / size;
+    const vDown = (share[14] + share[15] * 0.5) / size;
+    const loose = Math.max(ASKS, (hits & 1) !== 0 ? (3 * Math.abs(uDown)) / Math.max(UOUT, share[0]) : 0, (hits & 2) !== 0 ? (3 * Math.abs(vDown)) / Math.max(UOUT, share[12]) : 0);
+    let asked = 0;
+    for (let y = by; y <= yEnd; y += coarse ? 2 : 1) {
+      const v = (y - by) / size;
+      let i = y * w + bx;
+      const bayerRow = (y & 3) << 2;
+      const under = coarse && y < yEnd ? ((y + 1) & 3) << 2 : -1;
+      let u0 = 0, us = 0, t0 = 0, ts = 0, g0 = 0, gs = 0, v0 = 0, vs = 0, q0 = 0, qs = 0, k0 = 0, ks = 0;
+      if ((hits & 1) !== 0) {
+        u0 = share[0] + share[2] * v;
+        us = (share[1] + share[3] * v - u0) / size;
+        t0 = share[4] + share[6] * v;
+        ts = (share[5] + share[7] * v - t0) / size;
+        g0 = share[8] + share[10] * v;
+        gs = (share[9] + share[11] * v - g0) / size;
+      }
+      if ((hits & 2) !== 0) {
+        v0 = share[12] + share[14] * v;
+        vs = (share[13] + share[15] * v - v0) / size;
+        q0 = share[16] + share[18] * v;
+        qs = (share[17] + share[19] * v - q0) / size;
+        k0 = share[20] + share[22] * v;
+        ks = (share[21] + share[23] * v - k0) / size;
+      }
+      // Four cells at a time (the matter is taken from the middle of them), in two rows.
+      us *= 4;
+      ts *= 4;
+      gs *= 4;
+      vs *= 4;
+      qs *= 4;
+      ks *= 4;
+      u0 += us * 0.375;
+      t0 += ts * 0.375;
+      g0 += gs * 0.375;
+      v0 += vs * 0.375;
+      q0 += qs * 0.375;
+      k0 += ks * 0.375;
+      for (let x = bx; x <= xEnd; x += 4, i += 4, u0 += us, t0 += ts, g0 += gs, v0 += vs, q0 += qs, k0 += ks) {
+        let bright = u0 > UOUT && u0 < UIN ? matterAt(noise, u0, t0, g0) : 0;
+        let solid = dark || bright > SOLID;
+        const front = bright;
+        if (bright <= SOLID && v0 > UOUT && v0 < UIN) {
+          bright = matterAt(noise, v0, q0, k0);
+          if (bright > SOLID) solid = true;
+        }
+        const first = front >= bright;
+        const much = first ? front : bright;
+        for (let k = 0; k < 4 && x + k <= xEnd; k += 1) {
+          for (let row = 0; row < (under >= 0 ? 2 : 1); row += 1) {
+            const level = BAYER[((x + k) & 3) + (row === 0 ? bayerRow : under)] * 0.9;
+            const seen = front > level ? front : bright;
+            if (!shown(x + k, y + row)) continue;
+            if (seen > level) pixels[i + row * w + k] = table[seen >= 1 ? SHADES : (seen * SHADES) | 0];
+            else if (thins) {
+              if (much <= HIDES_FROM) continue;
+              // (Each cell at its own place: the four share the glow's look, not what hides.)
+              const own = (k - 1.5) / 4;
+              const at = asked * ASK_AT;
+              const of = asked * ASK_OF;
+              asked += 1;
+              askAt[at] = x + k;
+              askAt[at + 1] = y + row;
+              askAt[at + 2] = 1;
+              askOf[of] = first ? u0 + us * own + uDown * row : v0 + vs * own + vDown * row;
+              askOf[of + 2] = first ? t0 + ts * own : q0 + qs * own;
+              askOf[of + 3] = first ? g0 : k0;
+            } else if (solid) pixels[i + row * w + k] = black;
+          }
+        }
+      }
+    }
+    if (asked > 0) layVeils(pixels, w, noise, asked, loose);
   };
   /** One block of cells, `size` across, from its four corners. */
   const block = (bx: number, by: number, size: number, a: number, b: number, d: number, e: number): void => {
@@ -1005,7 +1317,12 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
       if (size === BLOCK) {
         // In quarters, each looked at again.
         const half = BLOCK / 2;
-        for (let r = 0; r < 3; r += 1) for (let c = 0; c < 3; c += 1) node(spare + (r * 3 + c) * NODE, bx + c * half + 0.5 - w / 2, by + r * half + 0.5 - h / 2);
+        // (Its own four corners are known.)
+        nodes.copyWithin(spare, a, a + NODE);
+        nodes.copyWithin(spare + 2 * NODE, b, b + NODE);
+        nodes.copyWithin(spare + 6 * NODE, d, d + NODE);
+        nodes.copyWithin(spare + 8 * NODE, e, e + NODE);
+        for (let r = 0; r < 3; r += 1) for (let c = r === 1 ? 0 : 1; c < (r === 1 ? 3 : 2); c += 1) node(spare + (r * 3 + c) * NODE, bx + c * half + 0.5 - w / 2, by + r * half + 0.5 - h / 2);
         for (let r = 0; r < 2; r += 1) {
           for (let c = 0; c < 2; c += 1) {
             const at = spare + (r * 3 + c) * NODE;
@@ -1030,100 +1347,27 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
     // The two crossings, shared out across the block.
     if ((hits & 1) !== 0) shareOut(0, a, b, d, e);
     if ((hits & 2) !== 0) shareOut(1, a, b, d, e);
-    for (let y = by; y <= yEnd; y += coarse ? 2 : 1) {
-      const v = (y - by) / size;
-      let i = y * w + bx;
-      const bayerRow = (y & 3) << 2;
-      const under = coarse && y < yEnd ? ((y + 1) & 3) << 2 : -1;
-      let u0 = 0, us = 0, t0 = 0, ts = 0, g0 = 0, gs = 0, v0 = 0, vs = 0, q0 = 0, qs = 0, k0 = 0, ks = 0;
-      if ((hits & 1) !== 0) {
-        u0 = share[0] + share[2] * v;
-        us = (share[1] + share[3] * v - u0) / size;
-        t0 = share[4] + share[6] * v;
-        ts = (share[5] + share[7] * v - t0) / size;
-        g0 = share[8] + share[10] * v;
-        gs = (share[9] + share[11] * v - g0) / size;
-      }
-      if ((hits & 2) !== 0) {
-        v0 = share[12] + share[14] * v;
-        vs = (share[13] + share[15] * v - v0) / size;
-        q0 = share[16] + share[18] * v;
-        qs = (share[17] + share[19] * v - q0) / size;
-        k0 = share[20] + share[22] * v;
-        ks = (share[21] + share[23] * v - k0) / size;
-      }
-      if (wide) {
-        // Four cells at a time (the matter is taken from the middle of them), in two rows.
-        us *= 4;
-        ts *= 4;
-        gs *= 4;
-        vs *= 4;
-        qs *= 4;
-        ks *= 4;
-        u0 += us * 0.375;
-        t0 += ts * 0.375;
-        g0 += gs * 0.375;
-        v0 += vs * 0.375;
-        q0 += qs * 0.375;
-        k0 += ks * 0.375;
-        for (let x = bx; x <= xEnd; x += 4, i += 4, u0 += us, t0 += ts, g0 += gs, v0 += vs, q0 += qs, k0 += ks) {
-          let bright = u0 > UOUT && u0 < UIN ? matterAt(noise, u0, t0, g0) : 0;
-          let solid = dark || bright > SOLID;
-          const front = bright;
-          if (bright <= SOLID && v0 > UOUT && v0 < UIN) {
-            bright = matterAt(noise, v0, q0, k0);
-            if (bright > SOLID) solid = true;
-          }
-          for (let k = 0; k < 4 && x + k <= xEnd; k += 1) {
-            for (let row = 0; row < (under >= 0 ? 2 : 1); row += 1) {
-              const level = BAYER[((x + k) & 3) + (row === 0 ? bayerRow : under)] * 0.9;
-              const seen = front > level ? front : bright;
-              if (!shown(x + k, y + row)) continue;
-              if (seen > level) pixels[i + row * w + k] = shades[seen >= 1 ? SHADES : (seen * SHADES) | 0];
-              else if (solid) pixels[i + row * w + k] = black;
-            }
-          }
-        }
-        continue;
-      }
-      us *= 2;
-      ts *= 2;
-      gs *= 2;
-      vs *= 2;
-      qs *= 2;
-      ks *= 2;
-      // Two cells at a time: the same matter, each with its own dither.
-      for (let x = bx; x <= xEnd; x += 2, i += 2, u0 += us, t0 += ts, g0 += gs, v0 += vs, q0 += qs, k0 += ks) {
-        const threshold = BAYER[(x & 3) + bayerRow] * 0.9;
-        const beside = BAYER[((x + 1) & 3) + bayerRow] * 0.9;
-        let bright = u0 > UOUT && u0 < UIN ? matterAt(noise, u0, t0, g0) : 0;
-        let solid = dark || bright > SOLID;
-        const front = bright;
-        if (bright <= SOLID && (bright <= threshold || bright <= beside) && v0 > UOUT && v0 < UIN) {
-          bright = matterAt(noise, v0, q0, k0);
-          if (bright > SOLID) solid = true;
-        }
-        let lit = front > threshold ? front : bright;
-        if (!shown(x, y)) lit = -1;
-        else if (lit > threshold) pixels[i] = shades[lit >= 1 ? SHADES : (lit * SHADES) | 0];
-        else if (solid) pixels[i] = black;
-        if (under >= 0) {
-          for (let k = 0; k < 2 && x + k <= xEnd; k += 1) {
-            const level = BAYER[((x + k) & 3) + under] * 0.9;
-            const seen = front > level ? front : bright;
-            if (!shown(x + k, y + 1)) continue;
-            if (seen > level) pixels[i + w + k] = shades[seen >= 1 ? SHADES : (seen * SHADES) | 0];
-            else if (solid) pixels[i + w + k] = black;
-          }
-        }
-        if (x === xEnd || !shown(x + 1, y)) continue;
-        lit = front > beside ? front : bright;
-        if (lit > beside) pixels[i + 1] = shades[lit >= 1 ? SHADES : (lit * SHADES) | 0];
-        else if (solid) pixels[i + 1] = black;
-      }
+    // (Nothing to lay all through it, as in one block of three: no cell of it is asked.)
+    if (!held && blockEmpty(0, (hits & 1) !== 0) && blockEmpty(12, (hits & 2) !== 0)) {
+      if (dark) for (let y = by; y <= yEnd; y += 1) pixels.fill(black, y * w + bx, y * w + xEnd + 1);
+      return;
     }
+    if (wide) layFours(bx, by, size, hits, dark);
+    else layPairs(bx, by, size, hits, dark);
   };
   fillRow(0, y0 + 0.5 - h / 2);
+  if (quick !== null) {
+    for (let r = 0; r < rows; r += 1) fillRow((r + 1) * stride, y0 + r * BLOCK + BLOCK + 0.5 - h / 2);
+    const left = discBlocks(pixels, { noise, grainRoof, wave, laneRoof, fallen, veiledAt: VEILED_AT, veiledBy: VEILED_BY, bandOfU, levels: LEVELS, asks: ASKS }, { turned, shades, lights, veils }, { w, x0, y0, x1, y1, cols, rows, coarse, wide, veiled, black });
+    // (Those whose corners do not tell enough, along the dark's edge.)
+    for (let n = 0; n < left.length; n += 1) {
+      const c = left[n] % cols;
+      const r = (left[n] - c) / cols;
+      const a = r * stride + c * NODE;
+      block(x0 + c * BLOCK, y0 + r * BLOCK, BLOCK, a, a + NODE, a + stride, a + stride + NODE);
+    }
+    return;
+  }
   let top = 0;
   for (let r = 0; r < rows; r += 1) {
     const by = y0 + r * BLOCK;
@@ -1136,11 +1380,23 @@ export function drawGrand(pixels: Uint32Array, w: number, h: number, look: Grand
 
 /** A block's two crossings, as `drawGrand` shares them out: for each, 1 / how far off, how far round and how bright, each at the block's left and right, and how it goes down. */
 const share = new Float64Array(24);
+/** Whether the crossing shared out at `o` in `share` meets no matter anywhere in its block. */
+function blockEmpty(o: number, meets: boolean): boolean {
+  if (!meets) return true;
+  const a = share[o], b = share[o + 1], c = a + share[o + 2], d = b + share[o + 3];
+  const ta = share[o + 4], tb = share[o + 5], tc = ta + share[o + 6], td = tb + share[o + 7];
+  const ga = share[o + 8], gb = share[o + 9], gc = ga + share[o + 10], gd = gb + share[o + 11];
+  const low = Math.min(ta, tb, tc, td), high = Math.max(ta, tb, tc, td);
+  return emptyThere(Math.min(a, b, c, d), Math.max(a, b, c, d), (low + high) / 2, (high - low) / 2, Math.max(ga, gb, gc, gd));
+}
 function shareOut(hit: number, a: number, b: number, d: number, e: number): void {
   const n = 2 + hit * 4;
   const o = hit * 12;
   for (let k = 0; k < 3; k += 1) {
-    const [p, q, r, s] = [nodes[a + n + k], nodes[b + n + k], nodes[d + n + k], nodes[e + n + k]];
+    const p = nodes[a + n + k];
+    const q = nodes[b + n + k];
+    const r = nodes[d + n + k];
+    const s = nodes[e + n + k];
     const at = o + k * 4;
     share[at] = p;
     if (k === 1) {
@@ -1155,7 +1411,7 @@ function shareOut(hit: number, a: number, b: number, d: number, e: number): void
   }
 }
 
-/** Matter at least this bright hides what is behind it. */
+/** Matter at least this bright hides what is behind it, all of it at once (STARFIELDPLUS; in OMEGA: `VEILED_AT`); and in both, the disc's own farther side. */
 const SOLID = 0.1;
 /** How many paths either side of the dark's edge are worked out cell by cell. */
 const EXACT_IN = 6;

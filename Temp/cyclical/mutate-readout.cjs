@@ -16,8 +16,7 @@ const MUTATIONS = [
   { name: 'PARALLEL ignored: no pane lines', from: 'asked === 2 || asked === 3 || asked === 4 ? asked : 1;', to: '1;' },
   { name: 'every pane line at the first pane corner', from: "'--pane': (j + 1) / panes", to: "'--pane': 0" },
   // Push 4b: the label above the windows, the pane lines in the sky, both hidden under 640 wide.
-  { name: 'the label left under the windows', from: ": 'z-sky-label'", to: ": 'z-backdrop'" },
-  { name: 'the label over its settings window', from: "'z-menu' : 'z-sky-label'", to: "'z-sky-label' : 'z-sky-label'" },
+  { name: 'the label over the windows again', from: ": 'z-sky-corner'", to: ": 'z-sky-label'" },
   { name: 'the pane lines lifted over the windows too', from: 'cyclical-readout cyclical-readout-pane z-backdrop', to: 'cyclical-readout cyclical-readout-pane z-sky-label' },
   { name: 'the label shown at phone width', from: 'bg-hardware text-label max-sm:hidden', to: 'bg-hardware text-label' },
   // SPEC-starfield-3 push 1: the time scale.
@@ -32,6 +31,9 @@ const MUTATIONS = [
   { file: READOUT_FILE, name: 'a cosmos line without its view width', from: 'if (view === null || !(view > 0))\n            return null;', to: '' },
   { file: READOUT_FILE, name: 'a galaxy line without its heart reading', from: 'if (kind === null || across === null || heart === null)', to: 'if (false)' },
   { file: READOUT_FILE, name: 'a dwarf is shown a heart', from: "kind === 'DWARF' ? 'THE MIDDLE' : 'THE HEART'", to: "'THE HEART'" },
+  // THE HOLE IS FAR (2026-12-24).
+  { file: READOUT_FILE, name: 'the corner says how far FROM the heart, not TO it', from: '} TO THE HEART`', to: '} FROM THE HEART`' },
+  { file: READOUT_FILE, name: 'the way down not told in AU at the last', from: 'const au = ly * 63241;', to: 'const au = ly;' },
   { file: READOUT_FILE, name: 'the court line drops the next sun', from: 'return next === null ? from :', to: 'return true ? from :' },
   { name: 'the line drawn among the meters', from: 'children: lines.status', to: "children: lines.status + ' · ' + (where ?? '')" },
   { name: 'the line drawn under the time scale', from: 'inside.galaxy === null ? null', to: 'where === null ? null : (0, jsx_runtime_1.jsx)("div", { "data-time-scale-after": "", children: where })' },

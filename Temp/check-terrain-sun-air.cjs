@@ -35,11 +35,11 @@ const PLANTS = [
   { n: 6, red: 'LAYERS', what: 'no layers', at: [[A, 'const cut = g.low > 0 ? 1 - 0.62 *', 'const cut = g.low > 0 ? 1 - 0 *']] },
   { n: 7, red: 'FIRE', what: 'the clouds as they were', at: [[A, '= 8 * (0.45 + 0.55 * g.low)', '= 0 * (0.45 + 0.55 * g.low)']] },
   { n: 8, red: 'BOTH', what: 'the second in the first one’s colours', at: [[A, 'over(ink, GLOWS[n].ramp[p], k / sum)', 'over(ink, GLOWS[0].ramp[p], k / sum)']] },
-  { n: 9, red: 'BOTH', what: 'one glow only', at: [[G, 'const glowing = glows();', 'const glowing = Math.min(1, glows());'], [A, 'n < GLOWS.length; n += 1) {\n    const p', 'n < 1; n += 1) {\n    const p']] },
+  { n: 9, red: 'BOTH', what: 'one glow only', at: [[A, 'for (const s of f.suns) {', 'for (const s of f.suns.slice(0, 1)) {']] },
   { n: 10, red: 'DIM', what: 'a dim one glows as a bright one', at: [[A, 'f.within * s.lit * (over', 'f.within * (over']] },
   { n: 11, red: 'THIN', what: 'every air the same', at: [[A, 'const soft = Math.min(1, smooth((f.depth - 0.25) / 0.65) + (f.dusty ? 0.3 : 0));', 'const soft = 0.8;']] },
   { n: 12, red: 'NONE', what: 'the land warm with no air to redden it', at: [[G, 'if (covered && EVENING.on) {\n    airSuns.push', 'if (true) {\n    airSuns.push'], [G, 'within: covered ? skyS : 0', 'within: 1']] },
-  { n: 13, red: 'CLEAR', what: 'its steps picked anew every picture', at: [[A, 'const off = offs[d];', 'const off = 0.5 + (((BAYER4[d] * 7919 + GLOWS[0].x * 1e6) % 1) - 0.47) * SOFT;'], [A, 'let key = (a + offs[d]) | 0;', 'let key = (a + 0.5 + (((BAYER4[d] * 7919 + GLOWS[0].x * 1e6) % 1) - 0.47) * SOFT) | 0;']] },
+  { n: 13, red: 'CLEAR', what: 'its steps picked anew every picture', at: [[A, 'const off = offs[d];', 'const off = 0.5 + (((BAYER4[d] * 7919 + GLOWS[0].x * 1e6) % 1) - 0.47) * SOFT;'], [A, 'const key = (a + offs[d]) | 0;', 'const key = (a + 0.5 + (((BAYER4[d] * 7919 + GLOWS[0].x * 1e6) % 1) - 0.47) * SOFT) | 0;']] },
   { n: 14, red: 'EVEN', what: 'its glow goes with its disc', at: [[A, '(over >= 0 ? 1 : over <= -GONE ? 0 : (1 + over / GONE) ** 2)', '(over >= 0 ? 1 : 0)']] },
   { n: 15, red: 'LAND', what: 'every slope alike', at: [[A, 'const lean = d < -0.22 ? 0 : d < 0.22 ? 0.34 : d < 0.55 ? 0.67 : 1;', 'const lean = 0.34;']] },
   { n: 16, red: 'LAND', what: 'warm at noon', at: [[A, '(1 - smooth(up / 0.4)) * smooth((up + 0.01) / 0.1)', '1'], [A, 'up <= -0.01 || up >= 0.4', 'false'], [A, 'SUNS.some((s) => s.red > 0)', 'SUNS.length > 0']] },
@@ -48,9 +48,9 @@ const PLANTS = [
   { n: 20, red: 'CLOUDED', what: 'the hills’ light on the clouds over them', at: [[G, 'if (!cloudHere(s00, (1 - fu) * (1 - fv), fu * (1 - fv), (1 - fu) * fv, fu * fv, x, y)) pixels', 'pixels']] },
   { n: 21, red: 'KEPT', what: 'the turn read again from where it was', at: [['rest.ts', '...(v.frame === undefined ? {} : { frame: Float64Array.from(v.frame) }), ', '']] },
   { n: 22, red: 'NET', what: 'a net far too wide', at: [[G, 'const NET_WIDE = 4;', 'const NET_WIDE = 32;']] },
-  { n: 23, red: 'STANDS', what: 'the net never made anew', at: [[A, '  return same;\n}\nfunction takeSuns', '  return true;\n}\nfunction takeSuns']] },
-  { n: 24, red: 'STANDS', what: 'colours kept from another hour', at: [[A, '    LAID.fill(0);\n', '']] },
-  { n: 25, red: 'STANDS', what: 'the clouds’ fire kept from another hour', at: [[A, '    FIRED.fill(0);\n', '']] },
+  { n: 23, red: 'STANDS', what: 'the net never made anew', at: [[A, '  return same;\n}', '  return true;\n}']] },
+  { n: 24, red: 'STANDS', what: 'colours kept from another hour', at: [[A, '      LAID.fill(0);\n      shadeless();\n', '']] },
+  { n: 25, red: 'STANDS', what: 'the clouds’ fire kept from another hour', at: [[A, '      FIRED.fill(0);\n', '']] },
   { n: 26, red: 'STANDS', what: 'worked out anew every picture', at: [[G, 'if (!airStands || net.some(', 'if (true || net.some(']] },
   { n: 27, red: 'STANDS', what: 'a kept sky never made anew', at: [[G, '      NET_NO += 1;\n', '']] },
   { n: 17, red: 'NUMBERS', what: 'the second sun not handed over', at: [[G, 'airSuns.length < MOST_SUNS && s.lit > 0', 'false']] },
@@ -177,11 +177,16 @@ if (process.argv.includes('--plants')) {
   if (wants('BOTH')) {
     const [a, b] = [[0.24, -22], [-0.03, 22]];
     const [both, one] = [shot({ user: 0.15 }, a, b), shot({ user: 0.15 }, a)];
+    // (What the glows add: against the same two suns with no evening, for the old sky is red round a low red sun by itself.)
+    const wasOn = L.Air.EVENING.on; L.Air.EVENING.on = false; const none = shot({ user: 0.15 }, a, b); L.Air.EVENING.on = wasOn;
     const [p, q] = [sunAt(both, a), sunAt(both, b)];
+    const added = (at) => [0, 8, 16].map((s) => mean(ring(both, at, 3, 12, (c) => (c >>> s) & 255)) - mean(ring(none, at, 3, 12, (c) => (c >>> s) & 255)));
+    const [byWhite, byRed] = [added(p), added(q)], tilt = ([r, , bl]) => r - bl;
     const [white, red, was] = [mean(ring(both, p, 0, 9, warm)), mean(ring(both, q, 3, 12, warm)), mean(ring(one, q, 3, 12, warm))];
     const mid = { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
     const cross = [mean(ring(both, mid, 0, 12, warm)), mean(ring(one, mid, 0, 12, warm))];
-    claim('BOTH', red > white + 0.12 && red > was + 0.1 && cross[0] > cross[1] + 0.03 && cross[0] < red - 0.03, `red over blue ${white.toFixed(2)} round the white one, ${red.toFixed(2)} round the red one (${was.toFixed(2)} there without it), ${cross[0].toFixed(2)} between them (${cross[1].toFixed(2)})`);
+    // (Measured: the red one's glow is redder than the white one's by 78 of 255; by 30 in the first one's colours, by -20 with one glow only.)
+    claim('BOTH', tilt(byRed) - tilt(byWhite) > 55 && byRed[0] > 20 && red > white + 0.12 && red > was + 0.1 && cross[0] > cross[1] + 0.03 && cross[0] < red - 0.03, `red over blue ${white.toFixed(2)} round the white one, ${red.toFixed(2)} round the red one (${was.toFixed(2)} there without it), ${cross[0].toFixed(2)} between them (${cross[1].toFixed(2)}); the glows add ${byWhite.map((v) => v.toFixed(0)).join('/')} round the white one, ${byRed.map((v) => v.toFixed(0)).join('/')} round the red one (its red over its blue ${(tilt(byRed) - tilt(byWhite)).toFixed(0)} more)`);
   }
   if (wants('THREE')) {
     const [b, c] = [[0.02, -28], [0.02, 28]];
@@ -289,9 +294,9 @@ if (process.argv.includes('--plants')) {
     claim('NET', ok, `cells of a sky other than with every place worked out, and the most their light is off, from two suns up to one long set: ${said.join('; ')} (2%, 40)`);
   }
   if (wants('STANDS')) {
-    const count = [A, 'number, z: number, out: Float32Array, at: number): void {', 'number, z: number, out: Float32Array, at: number): void {\n  (globalThis as unknown as { NET_ASKED: number }).NET_ASKED += 1;'];
+    const count = [A, '    if (out[at] === out[at]) continue;\n', '    if (out[at] === out[at]) continue;\n    (globalThis as unknown as { NET_ASKED: number }).NET_ASKED += 1;\n'];
     const plant = PLANTS.find((p) => p.n === PLANT)?.at ?? [];
-    const [own, anew] = [load({ plants: [count, ...plant] }), load({ plants: [[G, 'if (!airStands || net.some(', 'if (true || net.some('], [A, 'if (!same) {', 'if (true) {']] })];
+    const [own, anew] = [load({ plants: [count, ...plant] }), load({ plants: [[G, 'if (!airStands || net.some(', 'if (true || net.some('], [A, 'if (!same) {', 'if (true) {'], [A, 'if (inksMoved()) {', 'if (inksMoved() || true) {']] })];
     // (The suns stand for sixteen pictures, go down for sixteen, stand again. And `round`: one high sun goes round sideways meanwhile: the sky under its glow stays as it was.)
     const run = (from, round = false) => { const [out, asked] = [[], []]; globalThis.NET_ASKED = 0; fly(from, { kind: 'ocean', path: 'still', away: 1.006, frames: 48, W, H, clouds: true, sunInk: WHITE, user: round ? 0.5 : 0, suns: (n, at) => { const k = Math.min(16, Math.max(0, n - 16)); const [x, y, z] = way(at, [0.05 - k * 0.008, 25]); return round ? { first: way(at, [0.5, k * 0.5]) } : { first: way(at, [0.2 - k * 0.012, -15]), second: { x, y, z, lit1: 1, lit2: 1, ink: RED } }; } }, (f) => { out.push(f.px.slice()); asked.push(globalThis.NET_ASKED); globalThis.NET_ASKED = 0; }); return { out, asked }; };
     const [x, y, u, v] = [run(own), run(anew), run(own, true), run(anew, true)];

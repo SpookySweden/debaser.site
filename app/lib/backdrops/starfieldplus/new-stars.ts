@@ -20,10 +20,10 @@ const theUniverse = () => (universe ??= makeUniverse());
 let holesOut: Hole[] | null = null;
 const theHoles = () => (holesOut ??= makeHoles(theUniverse()));
 
-export function newStars(w: number, h: number, world: StarWorld = {}): StarState {
-  const own = world.systems !== undefined;
-  if (own && world.systems!.length > MOST_SYSTEMS) throw new Error(`a galaxy of ${world.systems!.length} systems: at most ${MOST_SYSTEMS}`);
-  const now = world.now ?? 0;
+/** The far stars' ways and tones, and where the dust begins: the same in every sky, so dealt once (NO HITCH: 5 ms of every way in; and `in-view.ts` keeps their lumps by them). Never written to. */
+let far: { stars: Float32Array; starTone: Float32Array; dust: Float32Array } | null = null;
+function theFar(): NonNullable<typeof far> {
+  if (far !== null) return far;
   const random = seeded(77);
   const stars = new Float32Array(MOST_STARS * 3);
   const starTone = new Float32Array(MOST_STARS);
@@ -36,6 +36,14 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     stars[n * 3 + 2] = r * Math.sin(turn);
     starTone[n] = random();
   }
+  return (far = { stars, starTone, dust: new Float32Array(MOST_DUST * 3).map(() => (random() - 0.5) * DUST_BOX) });
+}
+
+export function newStars(w: number, h: number, world: StarWorld = {}): StarState {
+  const own = world.systems !== undefined;
+  if (own && world.systems!.length > MOST_SYSTEMS) throw new Error(`a galaxy of ${world.systems!.length} systems: at most ${MOST_SYSTEMS}`);
+  const now = world.now ?? 0;
+  const { stars, starTone, dust } = theFar();
   const holes = world.holes ?? (own ? makeHoles(world.systems!) : theHoles());
   const span = world.span !== undefined && Number.isFinite(world.span) && world.span > 0 ? world.span : 1;
   const state: StarState = {
@@ -73,7 +81,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     flySide: { x: 0, y: 0, z: 0 },
     flyLast: -1,
     flyRest: 0,
-    dust: new Float32Array(MOST_DUST * 3).map(() => (random() - 0.5) * DUST_BOX),
+    dust: dust.slice(),
     dustX: new Float32Array(MOST_DUST).fill(Number.NaN),
     dustY: new Float32Array(MOST_DUST).fill(Number.NaN),
     lastCamera: { x: 0, y: 0, z: 0 },
@@ -96,7 +104,7 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     aim: { x: Number.NaN, y: 0, r: 0 },
     sb: newSandbox(span),
     clock: 0,
-    ease: 1,
+    ease: 0.5,
     // (What keeps its own pace, the twinkle and the like, still begins at nought.)
     heldT: 0 - now,
     heldClock: 0 - now,
@@ -126,6 +134,9 @@ export function newStars(w: number, h: number, world: StarWorld = {}): StarState
     stageAt: Number.NaN,
     terrain: makeTerrainState(),
   };
+  // (SOFT LANDING: said once to be any number, as terrain/globe.ts `loosen` does. Begun as a whole 1 it became a fraction as the ground's camera took
+  // over, and the engine threw away the quick code of all that reads the sky's state, some thirty functions, in the middle of a fall.)
+  state.ease = 1;
   placeCamera(state);
   loadAtlas(state);
   if (world.age !== undefined) ageStars(state, world.age);

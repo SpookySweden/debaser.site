@@ -54,6 +54,8 @@ export type HeartLook = {
   knot?: number;
   /** With a knot: how far it has come up, 0 to 1 (1 when absent): its gold and its white come up from nothing with it. */
   risen?: number;
+  /** THE HOLE IS FAR: the hole is too small to see in it: no dark cell in the knot's middle. */
+  undark?: boolean;
 };
 
 /** How far a knot (`HeartLook.knot`) reaches before the one dark cell shows in its middle. */
@@ -144,7 +146,7 @@ export function drawHeart(pixels: Uint32Array, w: number, h: number, look: Heart
         if (far <= solid) put(x + ox, y + oy, overPage(black, hottest, 0.82 + 0.18 * whole));
       }
     }
-    put(x, y, knot >= KNOT_DARK ? black : mix(hot, white, 0.6 + 0.4 * clamp01(look.light)));
+    put(x, y, knot >= KNOT_DARK && look.undark !== true ? black : mix(hot, white, 0.6 + 0.4 * clamp01(look.light)));
     return;
   }
   // The rings' plane as this camera sees it (the hole is far enough that a ring is an ellipse).

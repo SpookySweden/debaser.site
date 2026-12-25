@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatStamp } from '../../lib/forum/format';
 import { getEngine } from '../../lib/animate/engine';
 import type { ProjectListing } from '../../lib/animate/storage';
@@ -21,6 +21,15 @@ export default function AnimateStart() {
   const uiScale = useStudio((state) => state.settings.uiScale);
   const [pixel, setPixel] = useState(false);
   const [last, setLast] = useState<ProjectListing[]>([]);
+  const box = useRef<HTMLDivElement>(null);
+  const turned = useRef(false);
+
+  // The key just pressed has gone with its step, so the keyboard goes on from the first key of the new one. Never as the page opens.
+  useEffect(() => {
+    if (!turned.current) return;
+    turned.current = false;
+    box.current?.querySelector('button')?.focus({ preventScroll: true });
+  }, [pixel]);
 
   useEffect(() => {
     if (!shown) return undefined;
@@ -39,6 +48,10 @@ export default function AnimateStart() {
 
   if (!shown) return null;
 
+  const turn = (to: boolean) => {
+    turned.current = true;
+    setPixel(to);
+  };
   const close = () => useStudio.setState({ startOpen: false });
   // The blank sheet already there will do, unless it is a pixel one.
   const draw = () => {
@@ -49,13 +62,13 @@ export default function AnimateStart() {
   return (
     // Only the choice itself takes presses: round it is the sheet, and a press there draws.
     <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-2">
-      <div role="group" aria-label="Start with" data-animate-start className="pointer-events-auto flex max-h-full max-w-full flex-col gap-2 overflow-y-auto frame bg-paper p-3 text-title text-ink" style={{ zoom: uiScale }}>
+      <div ref={box} role="group" aria-label="Start with" data-animate-start className="pointer-events-auto flex max-h-full max-w-full flex-col gap-2 overflow-y-auto frame bg-paper p-3 text-title text-ink" style={{ zoom: uiScale }}>
         {pixel ? (
           <>
             <p>HOW BIG, IN PIXELS?</p>
             <AnimateNewPixel onMade={() => undefined} />
             <div>
-              <button type="button" className={PLATE_MEDIUM} onClick={() => setPixel(false)} {...explain('Goes back to the first choice.', 'Nothing has been started yet.')}>
+              <button type="button" className={PLATE_MEDIUM} onClick={() => turn(false)} {...explain('Goes back to the first choice.', 'Nothing has been started yet.')}>
                 [ BACK ]
               </button>
             </div>
@@ -63,7 +76,7 @@ export default function AnimateStart() {
         ) : (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" className={PLATE_LARGE} onClick={() => setPixel(true)} {...explain('Asks how big, then starts a pixel project: whole pixels, hard edges and a grid.', "For pixel art, and for drawing for the site's slots.")}>
+              <button type="button" className={PLATE_LARGE} onClick={() => turn(true)} {...explain('Asks how big, then starts a pixel project: whole pixels, hard edges and a grid.', "For pixel art, and for drawing for the site's slots.")}>
                 [ PIXEL ART ]
               </button>
               <button type="button" className={PLATE_LARGE} onClick={draw} {...explain("Starts a drawing with ANIMATE's brushes, on a white sheet.", 'For drawn animation. A press anywhere on the sheet does the same.')}>

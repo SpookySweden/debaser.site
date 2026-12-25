@@ -11,8 +11,8 @@ import { DAY_FROM, DAY_TO, LEVEL_SUN, NIGHT_FROM, NIGHT_TO, RELIEF_SHADE, TELL, 
 
 /** One of the other suns where it stands on the screen and the way to it (as SecondSun's), its own colour, and how bright its light is (`litShare`, and as much of it as has come: `shows`). */
 export type OtherSun = { x: number; y: number; r: number; dx: number; dy: number; dz: number; ink: number; lit: number; shows: number };
-/** A world's second sun: the way to it (the frame `GlobeView.lx` is in), how bright each sun's side is, and its colour; and every other sun's disc in the picture. */
-export type SecondSun = { x: number; y: number; z: number; lit1: number; lit2: number; ink: number; discs?: readonly OtherSun[]; suns?: readonly SunThere[] };
+/** A world's second sun: the way to it (the frame `GlobeView.lx` is in), how bright each sun's side is, and its colour; both suns' heats (0 to 1), where suns have the colour of their heat; and every other sun's disc in the picture. */
+export type SecondSun = { x: number; y: number; z: number; lit1: number; lit2: number; ink: number; heats?: readonly [number, number]; discs?: readonly OtherSun[]; suns?: readonly SunThere[] };
 /** One of a world's other suns, in the picture or not: the way to it (the same frame), its colour, and how bright its light is there (`litShare`). */
 export type SunThere = { x: number; y: number; z: number; ink: number; lit: number };
 
@@ -42,6 +42,33 @@ const HUE = new Float64Array(3);
 export const TWO_INK = new Uint16Array((SIDES + 1) * (LIGHTS + 1) * 3);
 
 const luma = (r: number, g: number, b: number): number => 0.3 * r + 0.59 * g + 0.11 * b;
+/**
+ * The light of a sun by its heat, in red, green and blue against our own sun's (heat 0.4): a glowing body's, with what the eye does not get used to (docs/lanes/new-ground/FITS.md, part 8, LIGHT; in linear light).
+ * The hotter sun of two is always the bluer: by their dyes a yellow one's light over a red one's came out green, for the yellow dye has less blue in it than the red.
+ */
+const LIGHT_AT = [0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1];
+const LIGHT_BY = [
+  [1.57, 1.39, 1.21, 1.13, 1.1, 1.05, 1, 0.96, 0.93, 0.9, 0.88, 0.84],
+  [0.87, 0.92, 0.97, 0.98, 0.99, 1, 1, 1, 1, 1.01, 1.01, 1.01],
+  [0.61, 0.66, 0.71, 0.76, 0.81, 0.91, 1, 1.09, 1.16, 1.24, 1.3, 1.41],
+];
+export function lightOf(heat: number): [number, number, number] {
+  const h = Math.max(0, Math.min(1, heat));
+  let k = 0;
+  while (k < LIGHT_AT.length - 2 && h > LIGHT_AT[k + 1]) k += 1;
+  const t = (h - LIGHT_AT[k]) / (LIGHT_AT[k + 1] - LIGHT_AT[k]);
+  const at = (row: readonly number[]): number => row[k] + (row[k + 1] - row[k]) * t;
+  return [at(LIGHT_BY[0]), at(LIGHT_BY[1]), at(LIGHT_BY[2])];
+}
+/** What the second sun's light is times the first's, in the picture's own red, green and blue. */
+function against(s: SecondSun, ink1: number): [number, number, number] {
+  if (s.heats === undefined) {
+    const of = (c: number, k: number): number => ((c >>> k) & 255) + 40;
+    return [of(s.ink, 0) / of(ink1, 0), of(s.ink, 8) / of(ink1, 8), of(s.ink, 16) / of(ink1, 16)];
+  }
+  const [a, b] = [lightOf(s.heats[0]), lightOf(s.heats[1])];
+  return [(b[0] / a[0]) ** (1 / 2.2), (b[1] / a[1]) ** (1 / 2.2), (b[2] / a[2]) ** (1 / 2.2)];
+}
 
 /** The frame's two suns: `M` the facing frame to the planet's, `ink1` the first's colour, `tint` false where colours are not light (HEAT). */
 export function twoFrame(M: ArrayLike<number>, l1: readonly [number, number, number], s: SecondSun, ink1: number, tint: boolean): void {
@@ -52,8 +79,7 @@ export function twoFrame(M: ArrayLike<number>, l1: readonly [number, number, num
   [bx, by, bz] = [M[0] * mx + M[1] * my + M[2] * mz, M[3] * mx + M[4] * my + M[5] * mz, M[6] * mx + M[7] * my + M[8] * mz];
   [lit1, lit2] = [s.lit1, s.lit2];
   groundTint = tint ? GROUND_TINT : 0;
-  const of = (c: number, k: number): number => ((c >>> k) & 255) + 40;
-  const [r, g, b] = [of(s.ink, 0) / of(ink1, 0), of(s.ink, 8) / of(ink1, 8), of(s.ink, 16) / of(ink1, 16)];
+  const [r, g, b] = against(s, ink1);
   const k = tint ? 1 / luma(r, g, b) : 0;
   for (let i = 0; i < 3; i += 1) HUE[i] = tint ? Math.min(1.6, Math.max(0.35, [r, g, b][i] * k)) : 1;
   for (let side = 0; side <= SIDES; side += 1) for (let l = 0; l <= LIGHTS; l += 1) for (let i = 0; i < 3; i += 1) {

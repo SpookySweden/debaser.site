@@ -21,6 +21,7 @@ import { safeFetchJson } from '../../safe-fetch';
 import { MAX_TEXT_LENGTH, plausibleIsoDate, sanitiseText } from '../../sanitise';
 import { buildUrl, isAllowedUrl } from '../../urls';
 import type { WebItem, WebItemKind } from '../../types';
+import { fileFacts, noteFacts } from './facts';
 import type { ProviderPage, SearchDeps, SearchKind, SearchOrder, SearchPage, SearchProvider } from '../types';
 
 const API_HOST = 'commons.wikimedia.org';
@@ -47,7 +48,7 @@ const COMMON_PARAMS: readonly (readonly [string, string])[] = [
   ['format', 'json'],
   ['formatversion', '2'],
   ['prop', 'imageinfo'],
-  ['iiprop', 'url|timestamp|user|extmetadata|mediatype'],
+  ['iiprop', 'url|timestamp|user|extmetadata|mediatype|size'],
   ['iiurlwidth', '320'],
   ['iiextmetadatafilter', 'Artist|ImageDescription|LicenseUrl|ObjectName'],
 ];
@@ -168,14 +169,21 @@ export function parseCommons(body: unknown, fetchedAt: string): SearchPage {
   if (!Array.isArray(pages)) throw new Error('unexpected response shape');
   const sorted = [...pages].sort((a, b) => (Number(record(a)?.index) || 0) - (Number(record(b)?.index) || 0));
   const items: WebItem[] = [];
+  const extra: Pick<SearchPage, 'facts' | 'icons'> = {};
   for (const doc of sorted) {
     const item = toWebItem(doc, fetchedAt);
-    if (item && !items.some((seen) => seen.id === item.id)) items.push(item);
+    if (item && !items.some((seen) => seen.id === item.id)) {
+      items.push(item);
+      const info = record(doc)?.imageinfo;
+      const file = record(Array.isArray(info) ? info.at(-1) : undefined);
+      noteFacts(extra, item.id, fileFacts(file?.width, file?.height, file?.size));
+    }
   }
   const offset = record(root.continue)?.gsroffset;
   return {
     items,
     next: typeof offset === 'number' && Number.isInteger(offset) && offset > 0 && offset < MAX_OFFSET ? offset : null,
+    ...extra,
   };
 }
 

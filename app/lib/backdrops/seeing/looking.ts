@@ -5,9 +5,10 @@
  */
 import { mix, pixel, type Palette } from '../engine';
 import type { Values } from '../knobs';
+import { HEARTH } from '../starfieldplus/hearth';
 import { BIOME, BIOMES } from '../starfieldplus/terrain/biome';
 import { TONES } from '../starfieldplus/terrain/palette';
-import { along, eyeOf, newSeen, SEEING, see, sunPlace, sunShare, type Eye, type LayerId, type Seen } from './layers';
+import { along, eyeOf, isLens, LENS_UNDER, newSeen, SEEING, see, sunPlace, sunShare, type Eye, type LayerId, type LensId, type Seen } from './layers';
 import { fades, nothing, strips } from './matter';
 
 export { SEEING };
@@ -22,8 +23,15 @@ export const looking = (): LayerId | null => (SEEING.layer === 'off' ? null : SE
  */
 export function seeThrough(values: Values | null): void {
   SEEING.layer = layerOfValues(values);
+  SEEING.lens = lensOfValues(values);
 }
-export const layerOfValues = (values: Values | null): LayerId | 'off' => (READY.includes(values?.layer) ? values?.layer : values?.colours === 'true' ? 'natural' : 'off') as LayerId | 'off';
+/** Which of the five a galaxy seen whole is asked for in (none while HEARTH is off). */
+export const lensOfValues = (values: Values | null): LensId | null => (HEARTH.on && isLens(values?.layer) ? values.layer : null);
+export function layerOfValues(values: Values | null): LayerId | 'off' {
+  const lens = lensOfValues(values);
+  if (lens !== null) return LENS_UNDER[lens];
+  return (READY.includes(values?.layer) ? values?.layer : values?.colours === 'true' ? 'natural' : 'off') as LayerId | 'off';
+}
 
 /** A sun's surface, kelvin, from its heat (`cyclical/variety.ts`'s `kelvinOf`). */
 const kelvinOf = (heat: number): number => 3200 * 4.4 ** Math.max(0, Math.min(1, heat));
@@ -51,12 +59,13 @@ function sunInkOf(eye: Eye, heat: number): number {
   return inked(along(eye.suns, sunPlace(kelvinOf(heat))), Math.min(1, sunShare(layer, kelvinOf(heat))));
 }
 /** Far stars: six kinds, the hottest first (`draw-marks.ts` STAR_HEAT). */
-export function starInks(layer: LayerId, palette: Palette, out: Uint32Array): void {
+export function starInks(layer: LayerId, palette: Palette, out: Uint32Array): Uint32Array {
   const eye = eyeOf(layer, palette);
   for (let n = 0; n < out.length; n += 1) {
     const kelvin = kelvinOf(1 - n / (out.length - 1));
     out[n] = inked(along(eye.suns, sunPlace(kelvin)), Math.min(1, sunShare(layer, kelvin)));
   }
+  return out;
 }
 /** The galaxy's own far suns (its body): the old ones cool and gold, the young ones hot and blue, and round the young ones the red of the gas they light. */
 export function grainInksInto(layer: LayerId, palette: Palette, outside: number, out: Uint32Array): void {
@@ -205,6 +214,17 @@ export function wispSeen(layer: LayerId, palette: Palette, kind: 'lit' | 'blue',
 /** Clears the one description this file works with (thousands a picture: none is made for each). */
 const stuff = nothing();
 const out = newSeen();
+/**
+ * What a dead sun has let go of, one cell of it, in a way of seeing: red, green and blue, 0 to 255. Its gas glows by how `hard` the light on it is, and is rich in what the sun made; its dust is warm in that light
+ * (`lit`). A way that sees nothing of it (WEIGHT: it weighs next to nothing) gives black.
+ */
+export function shedInk(layer: LayerId, palette: Palette, hard: number, lit: number): readonly [number, number, number] {
+  clean();
+  Object.assign(stuff, { glow: 0.9, hard, rich: 1, dust: 0.6, lit, by: 14_000 });
+  const seen = see(stuff, eyeOf(layer, palette), out);
+  stuff.rich = 0;
+  return [255 * Math.min(1, seen.r), 255 * Math.min(1, seen.g), 255 * Math.min(1, seen.b)];
+}
 function clean(): void {
   stuff.shine = stuff.kelvin = stuff.lit = stuff.by = stuff.dust = stuff.glow = stuff.hard = stuff.weight = stuff.hot = 0;
 }

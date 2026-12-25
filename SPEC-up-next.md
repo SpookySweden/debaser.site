@@ -55,6 +55,10 @@ Out-of-scope "Autoplay" of 2026-11-28.
   somebody without a crown in another person's room.
 - Only for an ending you were there for: nothing starts by itself on opening a room or a page that had already run out.
 - It counts only while its card is in sight (not a folded window, not under the canvas).
+- **It goes on** (Luke, 2026-12-24: the cards stopped coming after a few videos). What a thing is, is asked while it plays, and
+  what comes after is looked for in its last 20 s. A slow or failed answer is asked again within the two minutes, never kept as
+  "nothing". If the first pick's press fails or what it put on will not play, the second is pressed, then the third. With
+  nothing to show, the cards' place says why, with `[ LOOK AGAIN ]` (a press: nothing then starts by itself).
 - PLAY FOR YOU, repeat and following are unchanged (no cards).
 
 ### The three cards

@@ -13,6 +13,7 @@
  * off, from close by and from within, and its lobes slide past each other as you fly. The noise is three-dimensional and
  * stands still on the cloud, but for a slow stirring (none under reduced motion). PORTABLE: a pure function on a buffer.
  */
+import { allOf, type Steps } from '../shared/slices';
 import { dye, mix, wheel, type DYES, type Palette } from '../engine';
 import { seeded, type Camera } from './universe';
 import { lobesOf, WISPS as NEAR, type Wisps } from './wisps';
@@ -135,6 +136,10 @@ let noise: Uint8Array | null = null;
 
 /** The noise, made once from a seed (about 15 ms). `clouds.ts` asks for it with a galaxy's clouds, so no picture waits for it. */
 export function cloudNoise(): Uint8Array {
+  return noise ?? allOf(cloudNoiseSteps());
+}
+/** The same, a slab at a time (NO HITCH). */
+export function* cloudNoiseSteps(): Steps<Uint8Array> {
   if (noise !== null) return noise;
   const out = new Uint8Array(SIDE ** 3 * 2);
   const random = seeded(70717);
@@ -159,6 +164,7 @@ export function cloudNoise(): Uint8Array {
         return slope[n] * fx + slope[n + 1] * fy + slope[n + 2] * fz;
       };
       for (let z = 0, n = 0; z < SIDE; z += 1) {
+        if (z % 2 === 0) yield;
         const vz = ((z + 0.5) * cells) / SIDE;
         const iz = Math.floor(vz);
         const fz = vz - iz;
@@ -182,6 +188,7 @@ export function cloudNoise(): Uint8Array {
         }
       }
     }
+    yield;
     // Each value by how many are below it, so half of the noise is under a half.
     let [least, most] = [Infinity, -Infinity];
     for (const v of sum) {

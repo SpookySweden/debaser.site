@@ -41,7 +41,7 @@ function words(frame, w, text, x, y, by, ink) {
     for (let dy = 0; dy < by; dy += 1) for (let dx = 0; dx < by; dx += 1) frame[(y + cy * by + dy) * w + from + cx * by + dx] = ink;
   }
 }
-const plain = (line) => line.replace('°', ' DEGREES').replace(/\./g, ' POINT ');
+const plain = (line) => line.replace(' · ', '   ').replace('°', ' DEGREES').replace(/\./g, ' POINT ');
 /** A picture and its strip into a frame, each cell `by` dots, at (x, y). */
 function put(frame, w, pixels, x, y, by, lines, held) {
   for (let py = 0; py < CH * by; py += 1) {

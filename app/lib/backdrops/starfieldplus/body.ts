@@ -48,6 +48,10 @@ export type BodyView = {
   bend?: number;
   /** The heart: its hole's `r` (0 or none: a galaxy with no heart); the crowd round it wheels by `clock` (seconds). */
   heart?: number;
+  /** THE HOLE IS FAR: stars lie right up to it, however near one comes, each at its true distance: none wheels, and one is seen as near as it is. */
+  near?: boolean;
+  /** ...and the gulf round it (units): inside CORE of it the crowd keeps its haze in a night sky, behind a thin lane of dust. */
+  gulf?: number;
   clock?: number;
   /** How far the galaxy is seen from outside (`waveOf`): there only its `far` grains show, sharp and single, in their own colours, with no haze at all. */
   outside?: number;
@@ -55,8 +59,49 @@ export type BodyView = {
   haze?: number;
   /** How much of its detail a slow machine has time for (`CARE`, `grand.ts`: 1, down to its `least`); from outside, all of it always. */
   care?: number;
+  /** HEARTH (`./hearth-live.ts`), while a galaxy seen from outside and this body are both there: the disc's own colour where each grain stands, and how much of it a grain wears. */
+  tints?: Uint32Array;
+  tinted?: number;
 };
 
+/**
+ * THE HOLE IS FAR, THE HEART FROM A SUN: the crowd out to `reach` gulfs keeps `haze` of its glow however dark the night is (the rest of the galaxy's goes); and so far
+ * out (a share of the gulf) a thin ring of dust stands before it, so high to each side of the disc's plane, letting one in so many of those behind it through.
+ * Toward the one far point its stars are paler, up to `pale` of the way to white: so it is told by its light on a page of its own old suns' colour too.
+ */
+const CORE = { reach: 1, haze: 1, lane: 0.45, high: 0.0035, through: 8, pale: 0.7 };
+/** Whether the straight way from the camera to a place in the crowd goes through the ring of dust on its near side. */
+function laned(cx: number, cy: number, cz: number, dx: number, dy: number, dz: number, at: number, high: number): boolean {
+  const a = dx * dx + dz * dz;
+  const b = cx * dx + cz * dz;
+  const c = cx * cx + cz * cz - at * at;
+  // (Inside it already, or past it, or going by: nothing stands before what is seen.)
+  if (c <= 0 || b >= 0 || b * b <= a * c) return false;
+  const s = (-b - Math.sqrt(b * b - a * c)) / a;
+  return s < 1 && Math.abs(cy + dy * s) < high;
+}
+/** The ring of dust where the crowd's glow would be: the empty cells it stands on are the page's own colour, so no glow is laid there (`hazeRow`). */
+function layLane(pixels: Uint32Array, w: number, h: number, camera: Camera, gulf: number, ground: number): void {
+  const { x, y, z, focal, rx, ry, rz, ux, uy, uz, fx, fy, fz } = camera;
+  const off = Math.hypot(x, z);
+  const lane = CORE.lane * gulf;
+  if (off <= lane * 1.02 || Math.hypot(off, y) > 6 * gulf) return;
+  const ahead = -(x * fx + y * fy + z * fz);
+  if (ahead <= 0) return;
+  const cx = w / 2 - ((x * rx + y * ry + z * rz) / ahead) * focal;
+  const cy = h / 2 + ((x * ux + y * uy + z * uz) / ahead) * focal;
+  const wide = (focal * lane) / Math.sqrt(off * off - lane * lane) + 4;
+  const tall = (focal * (Math.abs(y) + CORE.high * gulf) * 2.5) / Math.max(1e-6, off - lane) + 4;
+  for (let sy = Math.max(0, Math.floor(cy - tall)); sy < Math.min(h, cy + tall); sy += 1) {
+    for (let sx = Math.max(0, Math.floor(cx - wide)); sx < Math.min(w, cx + wide); sx += 1) {
+      // (It thins out dot by dot to its ends, as the glow it stands before does.)
+      if (pixels[sy * w + sx] !== 0 || (BAYER[(sx & 3) + ((sy & 3) << 2)] + 0.5) / 16 < 1.4 * ((sx - cx) / wide) ** 2) continue;
+      const [a, b] = [(sx + 0.5 - w / 2) / focal, (h / 2 - sy - 0.5) / focal];
+      const far = 4 * gulf;
+      if (laned(x, y, z, (fx + rx * a + ux * b) * far, (fy + ry * a + uy * b) * far, (fz + rz * a + uz * b) * far, lane, CORE.high * gulf)) pixels[sy * w + sx] = ground;
+    }
+  }
+}
 /** None nearer the camera than this, or than this share of its distance to the sun followed; whole from here. */
 export const BODY_NEAR = 250;
 export const BODY_SHARE = 0.4;
@@ -432,9 +477,11 @@ function hazeRow(pixels: Uint32Array, sy: number, w: number, tw: number, th: num
 /** What the grains' loop needs of its picture (`drawBody`). */
 type Pass = {
   readonly count: number; readonly seen: Uint32Array; readonly camera: Camera; readonly w: number; readonly h: number; readonly tw: number; readonly th: number; readonly hw: number;
-  readonly x: Float32Array; readonly y: Float32Array; readonly z: Float32Array; readonly rank: Uint8Array; readonly light: Uint8Array; readonly heat: Uint8Array; readonly far: Uint8Array | undefined; readonly inkOf: Uint16Array;
+  readonly x: Float32Array; readonly y: Float32Array; readonly z: Float32Array; readonly rank: Uint8Array; readonly light: Uint8Array; readonly heat: Uint8Array; readonly far: Uint8Array | undefined; readonly inkOf: Uint16Array; readonly tints: Uint32Array;
   readonly shows: readonly number[]; readonly whites: readonly number[]; readonly tones: readonly number[]; readonly ground: number; readonly white: number; readonly groundRB: number; readonly groundG: number;
-} & { readonly [K in 'gone' | 'cx' | 'cy' | 'cz' | 'higher' | 'wheeling' | 'bend' | 'ex' | 'ey' | 'ez' | 'holeAt' | 'fx' | 'fy' | 'fz' | 'rx' | 'ry' | 'rz' | 'ux' | 'uy' | 'uz' | 'focal' | 'inView' | 'twins' | 'halfW' | 'halfH' | 'near' | 'near2' | 'whole' | 'whole2' | 'hotter' | 'hazeOf' | 'outside']: number } & { readonly [K in 'outward' | 'dusty' | 'hazy']: boolean };
+} & { readonly [K in 'gone' | 'cx' | 'cy' | 'cz' | 'higher' | 'wheeling' | 'bend' | 'ex' | 'ey' | 'ez' | 'holeAt' | 'fx' | 'fy' | 'fz' | 'rx' | 'ry' | 'rz' | 'ux' | 'uy' | 'uz' | 'focal' | 'inView' | 'twins' | 'halfW' | 'halfH' | 'near' | 'near2' | 'whole' | 'whole2' | 'hotter' | 'hazeOf' | 'outside' | 'least1' | 'core2' | 'lane' | 'high' | 'dusk' | 'tinted']: number } & { readonly [K in 'outward' | 'dusty' | 'hazy']: boolean };
+/** (None: every grain in its own.) */
+const NO_TINTS = new Uint32Array(1);
 /** So many words of `seen` at a time. */
 const WORDS = 16;
 /**
@@ -442,7 +489,7 @@ const WORDS = 16;
  * fast once and stays so. As one loop in `drawBody` it was made fast part way through, and thrown away at its end, picture after picture.)
  */
 function someGrains(pixels: Uint32Array, now: Pass, from: number, to: number): number {
-  const { count, far, gone, x, y, z, cx, cy, cz, higher, rank, wheeling, bend, ex, ey, ez, holeAt, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, inView, light, heat, twins, inkOf, shows, whites, tones, outward, halfW, halfH, near, near2, whole, whole2, dusty, tw, th, hw, hotter, hazy, hazeOf, outside, groundRB, groundG, w, h, camera, seen, ground, white } = now;
+  const { count, far, gone, x, y, z, cx, cy, cz, higher, rank, wheeling, bend, ex, ey, ez, holeAt, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, inView, light, heat, twins, inkOf, shows, whites, tones, outward, halfW, halfH, near, near2, whole, whole2, dusty, tw, th, hw, hotter, hazy, hazeOf, outside, groundRB, groundG, w, h, camera, seen, ground, white, least1, core2, lane, high, dusk, tints, tinted } = now;
   let drawn = 0;
   for (let word = from; word < to; word += 1) for (let bits = seen[word]; bits !== 0; bits &= bits - 1) {
     const n = (word << 5) + 31 - Math.clz32(bits & -bits);
@@ -470,7 +517,7 @@ function someGrains(pixels: Uint32Array, now: Pass, from: number, to: number): n
         const inv = 1 / length;
         // (Its twin, for the brighter ones.)
         if (light[n] > 0 && share > 0.2 && toward > length * twins) twinArc(pixels, w, h, camera, dx * inv, dy * inv, dz * inv, share, table[inkOf[n]], ground, shows[light[n]] / 256, tw, hw, TWIN_SOFT * between(n));
-        if (outward && (ahead <= 1 || Math.abs(dx * rx + dy * ry + dz * rz) * focal > halfW * ahead || Math.abs(dx * ux + dy * uy + dz * uz) * focal > halfH * ahead)) continue;
+        if (outward && (ahead <= least1 || Math.abs(dx * rx + dy * ry + dz * rz) * focal > halfW * ahead || Math.abs(dx * ux + dy * uy + dz * uz) * focal > halfH * ahead)) continue;
         // (`imageOf`, written out: there are tens of thousands of them.)
         const c = toward * inv;
         const t = c >= 1 ? 1e-4 : Math.sqrt((1 - c) / 2);
@@ -490,8 +537,11 @@ function someGrains(pixels: Uint32Array, now: Pass, from: number, to: number): n
         dz = hole * ez + drawnTo * dz;
       }
     }
+    const off2 = core2 > 0 ? x[n] * x[n] + y[n] * y[n] + z[n] * z[n] : 0;
+    const inCore = off2 < core2;
+    if (inCore && n % CORE.through !== 0 && laned(cx, cy, cz, dx, dy, dz, lane, high)) continue;
     const depth = dx * fx + dy * fy + dz * fz;
-    if (depth <= 1) continue;
+    if (depth <= least1) continue;
     const scale = focal / depth;
     const atX = halfW + (dx * rx + dy * ry + dz * rz) * scale;
     const sx = Math.floor(atX);
@@ -509,13 +559,17 @@ function someGrains(pixels: Uint32Array, now: Pass, from: number, to: number): n
       const t = ty * tw + tx;
       if (shut[t] > 0 && depth > shutAt[t] && (Math.imul(n + 7, 0x85ebca6b) >>> 24) < shut[t]) continue;
     }
-    const ink = far !== undefined && far[n] === 2 ? table[Math.min(HEATS - 1, inkOf[n] < HEATS ? inkOf[n] + hotter : (heat[n] >> 3) + hotter)] : table[inkOf[n]];
+    const own1 = far !== undefined && far[n] === 2 ? table[Math.min(HEATS - 1, inkOf[n] < HEATS ? inkOf[n] + hotter : (heat[n] >> 3) + hotter)] : table[inkOf[n]];
+    const asEver = inCore && outside < 1 ? mix(own1, white, CORE.pale * (1 - outside) * (1 - Math.sqrt(Math.sqrt(off2 / core2)))) : own1;
+    // (HEARTH: in the disc's own colour, `tinted` of 256, while both are there. Always worked out, none of it at 0 being its own to the last bit: a line first gone through as a galaxy is left cost that picture 10 ms.)
+    const worn = tints[tinted > 0 ? n : 0];
+    const ink = (0xff000000 | ((((asEver & 0xff00ff) * (256 - tinted) + (worn & 0xff00ff) * tinted) >>> 8) & 0xff00ff) | ((((asEver & 0xff00) * (256 - tinted) + (worn & 0xff00) * tinted) >>> 8) & 0xff00)) >>> 0;
     let fade = 1;
     if (d2 < whole2) fade = (Math.sqrt(d2) - near) / (whole - near);
     // (Bent round the hole, there is as much more of its light as it is drawn out.)
     if (hazy && n % hazeOf === 0) {
       const t = ((sy / TILE) | 0) * tw + ((sx / TILE) | 0);
-      const much = hazeOf * (drawnTo > 1 ? fade * Math.min(BENT_MOST, drawnTo) : fade);
+      const much = hazeOf * (drawnTo > 1 ? fade * Math.min(BENT_MOST, drawnTo) : fade) * (inCore ? 1 : dusk);
       many[t] += much;
       const u = ((sy / HUE) | 0) * hw + ((sx / HUE) | 0);
       red[u] += (ink & 255) * much;
@@ -583,7 +637,8 @@ export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Came
   // (Nothing this far round from straight ahead can be bent into view.)
   const inView = Math.cos(Math.min(Math.PI, Math.atan(Math.hypot(halfW, halfH) / focal) + grand.ring + 0.03));
   // The crowd round the heart, wheeling: how far round each is by now, by how far out it is (`rank`).
-  const wheeling = wheelOf(portrait.radius, heart, view.clock ?? 0);
+  const wheeling = view.near === true ? 0 : wheelOf(portrait.radius, heart, view.clock ?? 0);
+  const least1 = view.near === true ? Math.min(1, near) : 1;
   const { rank } = grains;
   const twins = bend > 0 ? Math.cos(Math.min(Math.PI, grand.ring * 2.2 + 0.03)) : 2;
 
@@ -689,13 +744,17 @@ export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Came
   // (With the hole in the picture a grain the bend moves goes straight out from it, so one out of the picture stays out.)
   const outward = bend > 0 && grand.front && grand.hx >= 0 && grand.hx < w && grand.hy >= 0 && grand.hy < h;
   let drawn = 0;
-  const haze = (view.haze ?? 1) * view.light * (1 - outside);
+  // (THE HOLE IS FAR: in a night sky the haze is the heart's crowd's alone: what is left of the rest's is told grain by grain.)
+  const gulf = view.gulf ?? 0;
+  const lit = view.haze ?? 1;
+  const dusk = gulf > 0 ? Math.min(1, lit / CORE.haze) : 1;
+  const haze = (gulf > 0 ? Math.max(lit, CORE.haze) : lit) * view.light * (1 - outside);
   const hazy = haze >= 0.03;
   // (Few of them, and every one makes some.)
   const hazeOf = count > 6000 ? HAZE_OF : 1;
   // (Only those of the lumps of them that may be in view, in their own order; from outside, where some stand higher, all.)
-  const seen = seenGrains(grains, count, outside > 0 ? null : { camera, w, h, wheeling, c: wheelC, s: wheelS, bend: bend > 0, inView, outward, twins });
-  const now: Pass = { count, far, gone, x, y, z, cx, cy, cz, higher, rank, wheeling, bend, ex, ey, ez, holeAt, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, inView, light, heat, twins, inkOf, shows, whites, tones, outward, halfW, halfH, near, near2, whole, whole2, dusty, tw, th, hw, hotter, hazy, hazeOf, outside, groundRB, groundG, w, h, camera, seen, ground: view.ground, white: view.white };
+  const seen = seenGrains(grains, count, outside > 0 ? null : { camera, w, h, wheeling, c: wheelC, s: wheelS, bend: bend > 0, inView, outward, twins, least: least1 });
+  const now: Pass = { count, far, gone, x, y, z, cx, cy, cz, higher, rank, wheeling, bend, ex, ey, ez, holeAt, fx, fy, fz, rx, ry, rz, ux, uy, uz, focal, inView, light, heat, twins, inkOf, shows, whites, tones, outward, halfW, halfH, near, near2, whole, whole2, dusty, tw, th, hw, hotter, hazy, hazeOf, outside, groundRB, groundG, w, h, camera, seen, ground: view.ground, white: view.white, least1, core2: (CORE.reach * gulf) ** 2, lane: CORE.lane * gulf, high: CORE.high * gulf, dusk, tints: view.tints ?? NO_TINTS, tinted: view.tints === undefined ? 0 : Math.round(256 * Math.min(1, 1.6 * (view.tinted ?? 0))) };
   for (let word = 0, words = (count + 31) >> 5; word < words; word += WORDS) drawn += someGrains(pixels, now, word, Math.min(words, word + WORDS));
 
   // The haze.
@@ -727,6 +786,7 @@ export function drawBody(pixels: Uint32Array, w: number, h: number, camera: Came
     }
   }
   for (let t = 0; t < hw * hh; t += 1) hazeInk(t, view.ground, haze);
+  if (gulf > 0 && outside <= 0) layLane(pixels, w, h, camera, gulf, view.ground);
   const inks = Uint32Array.from(hazeInks);
   const half = keepAcross(w, tw, hw);
   for (let sy = 0; sy < h; sy += 2) hazeRow(pixels, sy, w, tw, th, hw, hh, half, thick, inks);

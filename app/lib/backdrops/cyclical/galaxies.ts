@@ -1,10 +1,11 @@
+import { hearthAhead, hearthSteps } from '../starfieldplus/hearth-live';
 import { UNIVERSE_SEED, type Hole, type StarSystem } from '../starfieldplus/universe';
 import { get, has, newKeep, pin, put, unpin, type Keep } from './keep';
 import { heartOf, highPatchOf, HOME_HEART, KIND_IDS, patchIndexOf, patchMiddle, PATCHES_HIGH, placesOf, seatHeart, seatMass } from './places';
 import { CYCLICAL_SEED, H, hash, LATTICES, W, type Cycle, type HolePlaces, type Species } from './rails';
 import { sizeStepOf, traitsOf } from './sim';
 import { HOME } from './home-switch';
-import { buildSteps, finishBuild, homeAhead, tiltOf, type Building, type Built, type GalaxySpec, type Portrait, type Structure } from './structure';
+import { buildSteps, finishBuild, homeAhead, homeBuilt, tiltOf, type Building, type Built, type GalaxySpec, type Portrait, type Structure } from './structure';
 
 /**
  * CYCLICAL OMEGA's galaxies (SPEC-starfield-3, push 2b; "A galaxy's seed from (cycle seed, cycle number, dot index)"): which
@@ -60,6 +61,8 @@ export function patchSeed(u: number, n: number, c: number, r: number): number {
 
 /** The galaxy dot `i` of the web holds (`matter`: the cycle's matter, `u` and `n` its universe and cycle). */
 export function galaxySeed(u: number, n: number, matter: Species, i: number): number {
+  const own = matter.seeds?.[i] ?? 0;
+  if (own > 0) return own;
   const [c, r] = patchOf(matter.qx[i], matter.qy[i]);
   return patchSeed(u, n, c, r);
 }
@@ -90,8 +93,9 @@ export function specOfDot(cycle: Cycle & HolePlaces, matter: Species, i: number,
   const places = placesOf(cycle);
   const at = patchIndexOf(matter.qx[i], matter.qy[i]);
   const seat = places.seat[at];
-  const tilt = tiltOf(at);
-  const size = matter === cycle.matter ? sizeStepOf(traitsOf(cycle)[i]) : 0;
+  const trait = matter === cycle.matter ? traitsOf(cycle)[i] : 0;
+  const tilt = (matter.seeds?.[i] ?? 0) > 0 ? (((trait >> 3) & 31) * Math.PI) / 32 : tiltOf(at);
+  const size = sizeStepOf(trait);
   if (seat >= 0) return { kind: 'giant', heart: seatHeart(seatMass(cycle, seat)), tilt, size };
   const kind = KIND_IDS[places.kind[at]];
   return { kind, heart: heartOf(kind, seed), tilt, size };
@@ -120,17 +124,34 @@ export const MADE = { count: 0, ahead: 0 };
 
 /** The galaxy being made ahead (`makeAhead`), a piece at a time; one at a time, the last asked for. */
 let ahead: { seed: number; steps: Building } | null = null;
+/** NO HITCH: those begun and set aside for it, oldest first, as far as they had got: two galaxies asked for by turns would else both begin again each time. */
+let aside: { seed: number; steps: Building }[] = [];
+const ASIDE = 3;
+
+/** Galaxy `seed` in pieces, and (HEARTH) what its first picture from outside needs. */
+function* buildAll(seed: number): Building {
+  const spec = specOf(seed);
+  const built = yield* buildSteps(seed, spec);
+  yield* hearthSteps(spec.kind, seed, built);
+  return built;
+}
 
 /** Galaxy `seed` made (whatever of it was made ahead, finished) and kept (not pinned). */
 function make(seed: number): Galaxy {
   // Its systems are `makeUniverse(seed)`'s placed as lone islands (`layout.ts`); its holes are the layout's, the heart first.
-  const steps = ahead?.seed === seed ? ahead.steps : buildSteps(seed, specOf(seed));
+  const steps = (ahead?.seed === seed ? ahead : aside.find((each) => each.seed === seed))?.steps ?? buildAll(seed);
   return kept(seed, finishBuild(steps));
 }
 
+/** NO HITCH: what the warm-up practises on (`dive.ts`): while HOME is switched off, the last galaxy made, most likely the very one to be gone into; HOME else. */
+let model: Galaxy | null = null;
+export const modelGalaxy = (): Galaxy | Built | null => (HOME.on ? null : model) ?? homeBuilt(HOME_HEART);
+
 function kept(seed: number, built: Built): Galaxy {
   if (ahead?.seed === seed) ahead = null;
+  aside = aside.filter((each) => each.seed !== seed);
   const made: Galaxy = { seed, systems: built.systems, holes: built.holes, span: built.span, structure: built.structure, portrait: built.portrait };
+  model = made;
   put(GALAXIES, seed, made);
   return made;
 }
@@ -157,25 +178,34 @@ export const galaxyMade = (seed: number): boolean => (seed === HOME_SEED ? homeA
  */
 export function makeAhead(seed: number): boolean {
   if (seed === HOME_SEED || seed === ahead?.seed || has(GALAXIES, seed)) return false;
+  const begun = aside.find((each) => each.seed === seed) ?? null;
+  aside = aside.filter((each) => each !== begun);
+  if (ahead !== null) aside = [...aside, ahead].slice(-ASIDE);
+  ahead = begun ?? { seed, steps: buildAll(seed) };
+  if (begun !== null) return false;
+  hearthAhead(specOf(seed).kind, seed);
   MADE.ahead += 1;
-  ahead = { seed, steps: buildSteps(seed, specOf(seed)) };
   return true;
 }
 
+/** How long (ms) a picture's least may take. */
+const LEAST_MS = 8;
 /**
- * The galaxy asked for ahead, then HOME (while HOME is switched off, only the model `dive.ts`'s `warming` practises on), made for up to `ms` (a piece is never cut short, so a little over). Returns whether
+ * The galaxy asked for ahead, then HOME (while HOME is switched off, only what `dive.ts`'s `warming` practises on, and only if no other galaxy is made yet), made for up to `ms` (a piece is never cut short, so a little over; `least` of them if that is under `LEAST_MS`). Returns whether
  * there was nothing left to make (so a frame that made the last of it does nothing more).
  */
-export function workAhead(ms: number, now: () => number): boolean {
-  const until = now() + ms;
+export function workAhead(ms: number, now: () => number, least = 1): boolean {
+  const from = now();
   let worked = false;
+  let pieces = 0;
   do {
     if (ahead !== null) {
       const step = ahead.steps.next();
       if (step.done === true) kept(ahead.seed, step.value);
-    } else if (homeAhead(HOME_HEART)) return !worked;
+    } else if ((!HOME.on && model !== null) || homeAhead(HOME_HEART)) return !worked;
     worked = true;
-  } while (now() < until);
+    pieces += 1;
+  } while (now() - from < (pieces < least ? Math.max(ms, LEAST_MS) : ms));
   return false;
 }
 

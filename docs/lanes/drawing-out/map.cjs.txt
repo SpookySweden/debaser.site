@@ -1,0 +1,14 @@
+/* Draws MAP.png. */
+'use strict';
+const path = require('node:path'), make = require('./ending.cjs');
+const OUT = process.argv[2] || path.join(__dirname, 'MAP.png'), site = !process.env.GLOW;
+const E = make({ n: 456 }), GAP = 16, W = 2392, CW = 588, CH = 330, HH = 220, YEL = [255, 214, 90], INK = [235, 235, 235], clock = (m) => { const all = Math.round(m * 60); return `${Math.floor(all / 60)}:${String(all % 60).padStart(2, '0')}`; };
+const HEAD = 40, rowH = HEAD + CH * 2 + 38, H = 60 + 2 * rowH + 40 + HH * 2 + 44, s = make.sheet(W, H);
+s.words('YOUR OWN MAP, CYCLE 456: HOW IT ENDS', GAP, 16, 5, YEL);
+[[44, 'HALF THE GALAXIES ARE INSIDE THE GREAT DARKS BY NOW'], [46, 'EVERYTHING IS DRAWN LONG TOWARDS ONE SIDE'], [47.46, 'ONE EDGE OF DARK COMES. BEFORE IT, ONE LAST FLARE OF GOLD'], [47.8, 'GOLD, RED, DULL, DUST, A PALE LINE. THEN DARK']].forEach(([m, line], k) => { const pic = E.still({ m, w: CW, h: CH, frame: true, site }), x0 = GAP + (k % 2) * (CW * 2 + GAP - 1), y0 = 60 + Math.floor(k / 2) * rowH; s.words(clock(m), x0, y0 + 6, 5, YEL); s.paste(pic, x0, y0 + HEAD, 2); s.words(line, x0, y0 + HEAD + CH * 2 + 10, 4, INK); if (Number.isFinite(pic.top))
+    s.words('YOUR MAP', x0 + CW * 2 - 130, y0 + HEAD + pic.top * 2 - 26, 3, [255, 255, 255]); console.log(clock(m), pic.shines, 'of', pic.lit, 'lit galaxies in no hole'); });
+const HK = Number(process.env.HOLE || 24), SH = 1000, st = E.R.stateAt(E.cycle, 47.5 / 60), X = E.FAR - 0.5 + st.holeX[HK], Y = st.holeY[HK] - 0.25, when = E.dateOf(X), y1 = 60 + 2 * rowH, w2 = Math.floor((W - 2 * GAP - 40) / 5 / 2);
+s.words('CLOSE: A HOLE JOINS THE EDGE, THEN A THREAD IS DRAWN OUT. EARLIER IS LONGER, HEAVIER IS THICKER', GAP, y1 + 4, 5, YEL);
+[[-0.078, 'THE EDGE BULGES TO IT'], [-0.035, 'A NECK. THEY ARE ONE'], [0.06, 'A RIPPLE RUNS ALONG'], [0.3, 'A THREAD FROM THAT SPOT'], [0.42, 'IT FRAYS AND FADES']].forEach(([d, line], k) => { const t = when + d, pic = E.still({ m: E.TURN + t, w: w2, h: HH, zoom: SH / w2, cx: E.KAPPA * E.massIn(E.shellAt(t)) + (w2 / 2 - 50) / SH, cy: (Y * E.fallen(X, Math.min(t, when))) / X, focus: HK, site }), x0 = GAP + k * (w2 * 2 + 10); s.paste(pic, x0, y1 + 36, 2); s.words(line, x0, y1 + 36 + HH * 2 + 8, 4, INK); });
+s.save(OUT);
+console.log(OUT, W, H);

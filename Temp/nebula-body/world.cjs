@@ -90,13 +90,13 @@ const CURES3 = {
 };
 
 /** A spiral of OMEGA's, reached as a visitor reaches it (as `NEBULAE/fly.cjs` `home`, from the web of galaxies in; `watch` sees each picture of the way). */
-function home(L, { w, h, minute = 24, cycle = 60, which = 0, changes = {}, watch = null, first = false }) {
+function home(L, { ground = [3, 7, 5], w, h, minute = 24, cycle = 60, which = 0, changes = {}, watch = null, first = false }) {
   const E = L.of('engine.ts'), K = L.of('knobs.ts'), C = L.of('cyclical/cycle.ts'), S = L.of('cyclical/sim.ts'), O = L.of('cyclical/dive.ts'), P = L.of('starfieldplus/sim.ts');
   const def = L.of('cyclical/def.ts').CYCLICAL_DEF, engine = O.omegaEngine, clock = { ms: 0 };
   S.CYCLICAL_CLOCK.now = () => C.CYCLE_EPOCH + 24 * 3_600_000 + Math.round((minute / 60) * cycle * 60_000) + clock.ms;
   S.AUTO.on = false;
   const v = K.parseValues(def, { detail: 'high', minutes: cycle, ...changes });
-  const env = { w, h, pointer: null, solids: [], random: Math.random, ground: E.pixel(3, 7, 5) };
+  const env = { w, h, pointer: null, solids: [], random: Math.random, ground: E.pixel(...ground) };
   const D = require('../NEBULAE/png.cjs').dyes();
   const palette = Object.fromEntries(E.DYES.map((n) => [n, E.pixel(...D(n).map((q) => Math.round(q * 255)))]));
   const px = new Uint32Array(w * h), state = engine.init(env, v);

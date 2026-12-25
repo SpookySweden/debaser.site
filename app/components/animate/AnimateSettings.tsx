@@ -298,6 +298,7 @@ export default function AnimateSettings() {
         <Check label="LITTLE PICTURES ON THE TIMELINE" on={settings.showThumbnails} onChange={(showThumbnails) => updateSettings({ showThumbnails })} />
       </Group>
       <Group title="INTERFACE">
+        <Check label="COLOURS AND TOOL WORDS BESIDE PIXEL ART" on={settings.pixelBars} onChange={(pixelBars) => updateSettings({ pixelBars })} />
         <div role="group" aria-label="Interface size" className="flex flex-wrap items-center gap-1">
           <span>SIZE</span>
           {UI_SCALES.map((scale) => (

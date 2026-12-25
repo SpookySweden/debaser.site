@@ -6,8 +6,8 @@
  * stepped with each laying. Held here: the laid threads read a whole field (their own copy, taken when the laying starts).
  *
  * Run at Luke's own view (cycle 1169, the widest, 480 x 270, at the pace of his SMART setting, 61 times the cycle's own, from
- * 39.4 billion years): in no frame do the 20 busiest rows hold more of the lit cells than a web with no band does
- * (the band: 0.19 to 0.22; the copy: 0.10 to 0.11). Then the same run with the laying reading the live buffer (the plant) must
+ * 39.4 billion years): in no frame do 20 rows hold more of the lit cells than they do in the middle one of the run (the band: 0.08 to 0.11 more; the copy: 0.016, on the map as it
+ * was and on the one that gathers gently, 2026-12-24. Till then their whole share was asked, under 0.15: that map's knots hold 0.145 with no band at all). Then the same run with the laying reading the live buffer (the plant) must
  * be caught by that measure.
  *
  * Compiled fresh on every run:
@@ -20,9 +20,9 @@ const path = require('node:path');
 const REPO = path.join(__dirname, '..');
 const TOKENS = fs.readFileSync(path.join(REPO, 'app/theme/tokens.css'), 'utf8');
 const [W, H] = [480, 270];
-const LIMIT = 0.15;
+const LIMIT = 0.04;
 
-/** The most the 20 busiest rows hold of the lit cells, over frames 12 to 90 of a run from Luke's view. */
+/** The most any 20 rows hold of the lit cells over what they hold in the run's middle picture, over frames 12 to 90 of a run from Luke's view. */
 function busiest(dir) {
   const OUT = path.join(dir, 'backdrops');
   const C = require(OUT + '/cyclical/cycle.js');
@@ -59,21 +59,19 @@ function busiest(dir) {
   for (let j = 0; j < 8; j += 1) { t += 16; draw(); }
   s.cosmos.root.sandbox = { ...SB.CALM, on: true, clock: { ...SB.loadedClock(t, t, 1), speed: 61 } };
   let worst = 0;
+  const shares = [];
   for (let i = 0; i < 90; i += 1) {
     t += 1000 / 30;
     draw();
     if (i < 12) continue;
-    const rows = new Int32Array(H);
+    const rows = new Float64Array(H);
     let lit = 0;
     for (let y = 0; y < H; y += 1) for (let x = 0; x < W; x += 1) if (px[y * W + x] !== 0) { rows[y] += 1; lit += 1; }
-    let best = 0;
-    for (let y = 0; y + 20 <= H; y += 2) {
-      let sum = 0;
-      for (let q = 0; q < 20; q += 1) sum += rows[y + q];
-      if (sum > best) best = sum;
-    }
-    worst = Math.max(worst, best / lit);
+    shares.push(Array.from({ length: (H - 20) / 2 + 1 }, (_, k) => rows.subarray(2 * k, 2 * k + 20).reduce((sum, n) => sum + n, 0) / lit));
   }
+  // (Against what the same rows hold in the middle one of the run's pictures: a band is there for some of them, a knot of the web for all.)
+  const middle = shares[0].map((_, k) => shares.map((one) => one[k]).sort((a, b) => a - b)[shares.length >> 1]);
+  for (const one of shares) one.forEach((share, k) => { worst = Math.max(worst, share - middle[k]); });
   return worst;
 }
 
@@ -83,8 +81,8 @@ if (process.argv[2] === '--plant') {
 }
 const OUT = path.join(__dirname, 'omega-threadfield-out');
 const real = busiest(OUT);
-console.log(`the laid threads, the 20 busiest rows: ${real.toFixed(3)} of the lit cells at most (limit ${LIMIT})`);
-assert.ok(real < LIMIT, `a band: ${real.toFixed(3)} of the lit cells in 20 rows (the laying read a half-built field)`);
+console.log(`the laid threads: 20 rows hold ${real.toFixed(3)} of the lit cells more than usual at most (limit ${LIMIT})`);
+assert.ok(real < LIMIT, `a band: ${real.toFixed(3)} more of the lit cells in 20 rows (the laying read a half-built field)`);
 
 // The plant: the laying reads the live field (the buffer that is rebuilt), as it did.
 const PLANT = path.join(__dirname, 'omega-threadfield-plant');
@@ -92,9 +90,9 @@ fs.rmSync(PLANT, { recursive: true, force: true });
 fs.cpSync(OUT, PLANT, { recursive: true });
 const file = path.join(PLANT, 'backdrops', 'cyclical', 'darkmatter.js');
 const text = fs.readFileSync(file, 'utf8');
-const from = 'layThreads(own.next, own.snap, wide, tall)';
+const from = 'nextThreads(own.next, own.shown, own.snap, wide, tall, finer)';
 assert.ok(text.includes(from), 'the plant has something to break');
-fs.writeFileSync(file, text.replace(from, 'layThreads(own.next, field, wide, tall)'));
+fs.writeFileSync(file, text.replace(from, 'nextThreads(own.next, own.shown, field, wide, tall, finer)'));
 // (a fresh process: the engine keeps state)
 const { execFileSync } = require('node:child_process');
 const planted = Number(execFileSync(process.execPath, [__filename, '--plant', PLANT], { encoding: 'utf8' }).trim().split('\n').pop());
