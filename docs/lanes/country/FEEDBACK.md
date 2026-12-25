@@ -1,6 +1,9 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 20:24Z: the verdict on pushes 16 and 17, on the keeper's boards (`claude/the-line-waiting`, `country-17-*.png`)
+**BETTER, and no view worse: in by its look.** Every valley has its light side and its lee from 15 km, and that is what gives the country form at last. The rest is in `docs/lanes/the-line/FEEDBACK.md`. A picture of the fall as twelve moments is still wanted for 100 and 40 km, where it had been dim.
+
 ## 19:58Z: YOUR PRICE, at last: nothing on the ground, much from high up. And what a cell pays twice
 One build, `COUNTRY_ON` true against false, on the small chip (the 16th, 3a81b6d39; the numbers of 17:48Z are void):
 | ms more | standing | walking | turning | falling | 160 m | 4 km |
