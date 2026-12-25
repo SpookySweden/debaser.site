@@ -65,6 +65,8 @@ export type Anchor = {
   reach: number;
   /** A sun: it anchors whatever comes near it, however big (a dwarf is smaller than a giant). */
   sun?: boolean;
+  /** How big it and all about it is drawn (TRUE SIZES 2: `true-bodies.ts` `worldShare`); absent: 1. */
+  share?: number;
 };
 
 /**
@@ -90,9 +92,9 @@ export function seenNear(own: Vec, at: Vec, radius: number, id: number, anchors:
     const w = sphereWeight(Math.sqrt(dx * dx + dy * dy + dz * dz), inner, inner * SPHERE_SPAN);
     if (w <= 0) continue;
     total += w;
-    px += w * (a.drawn.x + dx / shrink - own.x);
-    py += w * (a.drawn.y + dy / shrink - own.y);
-    pz += w * (a.drawn.z + dz / shrink - own.z);
+    px += w * (a.drawn.x + (dx * (a.share ?? 1)) / shrink - own.x);
+    py += w * (a.drawn.y + (dy * (a.share ?? 1)) / shrink - own.y);
+    pz += w * (a.drawn.z + (dz * (a.share ?? 1)) / shrink - own.z);
   }
   if (total <= 0) {
     out.x = own.x;

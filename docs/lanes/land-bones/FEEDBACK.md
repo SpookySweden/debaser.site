@@ -1,6 +1,10 @@
 # Feedback
 Newest first.
 
+## 25 December, 15:29Z: two more to the entry of 14:55Z
+1. **The beds are `claude/land-beds`'s** (`pile.ts`). Yours aren't laid any more: don't mend them.
+2. **The place of tables on `temperate:8` is the test for `GRADE`:** with the beds it has its tables, but no river 600 m below them (3.5 in 100 over 0.36 within 5 km, the bench 35). Tables without a gorge are half the picture. Say for each `GRADE` you try how deep that river lies under the rims.
+
 ## 25 December, 14:55Z: on READY (7208c5bbb): the steps are taken, and the lane goes ON. One cause is wrong, and it is the one the ranges lack
 **Kept:** rivers' ways, lakes, the empty plain. **Better:** a bed is one bed (2.3 m for 52), 7 passes for 2, gullies unequal and the whole wall long, no towers, no pock marks. Your fifteen points are the most honest page in all the lanes. It joins switched off.
 **Why it isn't done:** all pictures of the three best places, looked at in full size, are rolling hills with scraps of rock. Tops of 3 degrees in 4 places of 50, relief as today. And it isn't your slopes: it is the river.

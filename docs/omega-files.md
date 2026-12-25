@@ -172,6 +172,18 @@ From among a galaxy's suns to a world's first air. One switch: `NEAR_WAYS.on` in
 Hooks: `draw-last.ts` (band, dust, passing suns), `draw-systems.ts` (the sun ahead), `draw-worlds.ts` (a small world's point), `draw-bodies.ts` (colours learnt), `draw-behind.ts` (the old body goes as the band comes), `hands-picks.ts` and `cyclical/road.ts` (the wheel), `step-visit.ts` (the camera), `nebula/live.ts` (far dark clouds have no light of their own).
 Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `Temp/near-ways/`; in a built page `Temp/NEAR-WAYS/page.cjs`.
 
+## True worlds (2026-12-25)
+
+A world as big against its sun as it is (nine times smaller than it was drawn), and its way behind it in dots. One switch: `TRUE_WORLDS.on` in `starfieldplus/true-worlds.ts` (off: every picture as it was; it does nothing unless
+`NEAR_WAYS.on` is), with two parts, `size` and `trails`. Brief and report: `docs/lanes/true-worlds/`.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/true-bodies.ts` | the one number, `worldShare`: whoever draws a world, its rings, its moons or stands the camera by it asks it, and nobody who moves them; how near things are still drawn (`setNear`, asked before each picture); the sunlight a far world throws at the eye, by which it is found (`lightOff`, `worldRays`, `lightOfWorld`) |
+| `starfieldplus/trails.ts` | each world's, moon's, thrown world's and comet's way behind it: worked out only where it is in view |
+
+Something new told in a world's radii: `planet.radius * size * worldShare(state)`, or `radiusOf` and `followedRadii`, which have it in them. Proof: `Temp/check-omega-true-worlds.cjs` (`--plants`); stills, films, cost: `Temp/true-worlds/`.
+
 ## What moves
 
 | File | What it does | Whose next work is here |
