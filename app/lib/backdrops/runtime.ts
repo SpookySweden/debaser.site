@@ -42,7 +42,8 @@ export function onBareBackground(target: EventTarget | null): boolean {
 
 /**
  * True while nothing of the page's background can be seen: something is fullscreen, or the site window fills the screen (the
- * reader's FILL WINDOW, or a page that fills by itself), from the width those apply at. A background's loop rests while this is so. Asked now and then, not a frame.
+ * reader's FILL WINDOW, or a page that fills by itself), from the width those apply at. Or while the page asks it to hold still (ANIMATE, a line under
+ * the pen or the animation playing: `animate/rest.ts`). A background's loop rests while this is so. Asked now and then, not a frame.
  */
 export function backgroundCovered(): boolean {
   // Something is fullscreen (a video): only what is inside it shows. The copy of the background drawn inside it
@@ -53,6 +54,7 @@ export function backgroundCovered(): boolean {
   // The site window put away (HIDE WINDOW): the background is all there is to see, whatever FILL WINDOW says and whatever
   // page this is. (It used to rest here as if the filled window were still over it.)
   if (siteWindowAway()) return false;
+  if ((document.documentElement.getAttribute('data-page-rest') ?? null) !== null) return true;
   if (!window.matchMedia('(min-width: 768px)').matches) return false;
   // BROWSER's GLASS lens (SPEC-seeing-machine.md xv) looks through the window at it.
   if ((document.documentElement.getAttribute('data-see-glass') ?? null) !== null) return false;

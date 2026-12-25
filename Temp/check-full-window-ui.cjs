@@ -189,7 +189,8 @@ async function test(name, run) {
     const { context, page } = await fresh();
     await go(page, '/forum');
     assert.equal(await isFilled(page), false);
-    for (const tool of ['/beatbox', '/animate']) {
+    // (ANIMATE opens at the usual size since 2026-12-25: `scripts/drive-animate-ui.cjs`.)
+    for (const tool of ['/beatbox']) {
       await go(page, tool);
       assert.equal(await isFilled(page), true, `${tool} fills by itself`);
       assert.equal(await page.locator(KEY).count(), 0, 'with no key to press there');
