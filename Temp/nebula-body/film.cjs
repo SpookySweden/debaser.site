@@ -101,6 +101,8 @@ for (const star of (opt.stars ?? 'in,out').split(',')) {
   if (opt.stand === undefined) wait(3, false);
   wait(Number(opt.stand ?? 0.8));
   roll('wheel-in', () => along() >= 0.97);
+  // (`turn=8`: he looks all the way round him there, in so many seconds.)
+  if (opt.turn !== undefined) { const from = held, all = Math.round(Number(opt.turn) * 60); for (let k = 1; k <= all; k += 1) { const t = k / all; held = from + 2 * Math.PI * t * t * (3 - 2 * t); frame(); } held = from; }
   wait(Number(opt.rest ?? 1.2));
   roll('wheel-out', () => g.visit.shown >= most() * 0.9);
   wait(0.5);
