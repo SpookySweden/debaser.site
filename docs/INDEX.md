@@ -53,7 +53,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-reading-places.md` | keeping your place in every book (Luke, 2026-11-13) | 1392 |
 | `SPEC-recommendations.md` | recommendations (Luke, 2026-11-10) | 1199 |
 | `SPEC-recommender.md` | FOR YOU, one recommender for the whole site (Luke, 2026-11-13) | 2649 |
-| `SPEC-subtitles.md` | audio and subtitle languages, and a SUBS key in the stream room | 2053 |
+| `SPEC-subtitles.md` | audio and subtitle languages, and a SUBS key in the stream room | 2231 |
 | `SPEC-web-search.md` | WEB search everywhere (SPEC, 2026-10-31) | 3154 |
 | `SPEC-web-sort.md` | WEB search sorting | 2029 |
 | `SPEC-web.md` | ARCHIVE (/archive), called WEB (/web) until 2026-11-03 | 1800 |
@@ -161,7 +161,7 @@ Sizes are rough tokens (characters / 4): read the sections you need, not the who
 | `SPEC-command-center.md` | the command center (helper agents, an agent cap, CLAUDE.md split into rules) | 5015 |
 | `SPEC-efficiency.md` | Efficiency pass ("say it once, say it short") | 5005 |
 | `SPEC-self-hosting.md` | hosting DEBASER_OS from Luke's PC (self-hosting) | 9161 |
-| `docs/STATE.md` | State of the site (the one current picture) | 71795 |
+| `docs/STATE.md` | State of the site (the one current picture) | 72056 |
 | `docs/commands.md` | Commands | 5896 |
 | `docs/decisions.md` | Luke's standing decisions | 9941 |
 | `docs/handoff-archive.md` | Older handoff notes, newest first | 22842 |

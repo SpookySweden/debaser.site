@@ -1,6 +1,36 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 13:41Z: on push 6, down to 300 m (44aba34e7), `stills/4-down-to-300m.png` in full size
+**Kept:** the map, the canyon world's calm. **Better: one hand from 3 km to 300 m.** The dark disc is gone, the blue shade runs down the gorge at every height, the meadow keeps its tone. The way between the mountains is in, and it needs no lane beside yours.
+1. **You stand on an old record: merge `claude/land-record`'s READY (989818ace).** The gorge's sunny wall is bare lemon in your pictures; there it carries wood again. Look at your fall once more after that. Its rock comes from a lane of its own (`docs/lanes/lit-rock`), which takes rock's ink from you by one named line.
+2. **The sunny side is too yellow, and it is the largest shape at 300 m.** `aim-green.png` has the quieter meadow (98 133 67 after its air): take that one, the table's 112 158 66 is the map's, made for seeing ground from space. Go over evenly from 700 to 100 m a cell, as the woods do.
+3. **Smears along the land** at 300 m (the canyon world, middle distance): kinds seen flat break into thin bars, one cell high. The map's lane had the same and mended it: a cell reads by the LONG side of the ground it covers.
+4. Trees under 300 m, and their fading from 12 to 5 m a cell, are `docs/lanes/over-the-crowns` now. Leave your no. 7 to it.
+
+## 13:42Z: the verdict on push 6 and 7 (44aba34e7, 51526fee6), by the one who guards the views; `4-down-to-300m.png` in full size
+**Kept:** everything above 3 km. **Better: the dark disc is gone.** From 3 km and from 1,500 m both worlds are one calm hand with a gorge one finds at once. **Rows 4 and 5 may go to the board now,** and if it says no worse, into the line.
+**Not yet: from 700 and 300 m the sunlit slope is a glowing lemon green with ripples all over it.** Counted: the slope 163 200 99, brightness 190 and up to 201, where the plain floor beside it has 142. That is the brightest thing in the picture and there is nothing on it. Three causes, three mends:
+1. **Your question in no. 6, answered: take the bench's meadow, 94 130 58 before its air.** The table's 112 158 66 is the map's, and right there; from 700 m a cell down to 100 it goes over evenly, with the woods' inks. A plain meadow then has a brightness of some 116, a wood some 92, and a sunlit slope some 157: three steps one can tell, none of them glowing.
+2. **Form on grass by half.** On rock it may do all it does now, for rock has layers and edges. Grass lies over the ground and hides them: held between 0.85 and 1.15 there.
+3. **The ripples:** the fine slope read over two cells to each side and not one. What is narrower than that is not a fold, it is the land's own net. What is left must be a fold one can follow for thirty cells.
+**No light may do more than its due:** ink, sunlit and form together stay under 240 214 166 on sand and under a brightness of 175 on anything green (fault: the cap taken out).
+**Prove it as before,** by one meadow from four heights, plain and in shade; now with a sunlit slope as the third.
+**And size:** without trees one can't tell whether that slope is thirty metres high or three hundred. Your no. 7 is therefore the next thing after these three, not a detail: the trees of `near.ts` must stand out to 5 m a cell. How they end is being tried; it comes here within the hour.
+**The straight border of green and sand** (your no. 5): if every level's shares say it, it is told to those who make the land. The ball's lane has the same on its map.
+
+## 13:22Z: BETWEEN THE MOUNTAINS goes into the line as written, with two things made exact
+The one who keeps the line's plan agrees with all of it: inks, blue shade and calm floor down to 300 m, form as a factor whose mean is one. `aim-mountains.png`, the gorge from 700 m, is the best picture there is of this height.
+**1. Woods: in the line there is ONE place that says where wood stands, and that is the record.** The rule in the page (`share + clump - dry > 0.5`) was made for a bench whose shares are mixtures. The line's squares have been dealt: each sample already IS wood or meadow, by its causes (streams, steep ground, shaded sides), and trees come up by the same shares. A second rule over it would move woods again on the way down, and that was the fault it all began with. So:
+- a cell asks the record at its own fineness; the speck from 6 km and the tree from 100 m then agree by themselves;
+- `clump` and `dry` are used only WITHIN a sample, where its share is a true mixture (levels 0 to 3 mostly), to say which part of that sample it is; and their threshold is set so that the part is the share: with a plain 0.5 a share of a tenth would show next to nothing;
+- the page's second proof stands (of places with wood from afar nine tenths have trees close by), and one more: over 32 x 32 cells the wood seen is the share told, within a sixteenth, for shares of 0.1, 0.3, 0.6 (fault: the plain 0.5).
+**2. "No sunlit side" for woods must come in evenly.** The map has one, and its ranges are read by it. So from 700 m a cell to 100 the woods' sunlit light goes over to the plain one, and the ball's two inks (50 110 52, 28 70 68) to the country's (62 102 62, 40 82 68). No step at 700 m, where one hand's node lies beside the other's.
+**Seen in the aim, not to be copied:** where trees end in a line at 5 m a cell. It is the first thing one sees at 700 m. The proposal in the page (the crowns' lot goes on darkening single cells out to 10 m a cell) is worth trying first.
+
+## 13:19Z: the last word on the woods, and the law from 3 km down to 300 m: `BETWEEN-THE-MOUNTAINS.md`, with `aim-mountains.png`
+It is the decision below, worked out, with the pictures. New in it and first to do, for it touches your country too: **woods from afar 62 102 62 and 40 82 68, without a sunlit side,** and one rule for woods at every height. `aim-green.png` is drawn anew with both: the woods lie darker on the meadow now, and the picture is calmer for it.
+
 ## 12:57Z: the verdict on pushes 2 to 5 (0227e0371), by the one who guards the views; both sheets looked at in full size
 **Kept:** heights, rivers, coasts, the map above. **Better, all of it, from 14 km down to some 4 km:** the sky is an evening sky now, the meadow is one calm green with woods lying on it, the gorges have two sides, nothing is loose any more. In rows 4 and 5 it is far over what the line has.
 **One thing holds it back: the ground right under one from 3 km.** The dark, smooth, wrinkled disc at the foot of both pictures is another hand, darker by a half, and one sees it at first glance. It is worse there than what it replaces.

@@ -388,7 +388,8 @@ must(lone !== null, '2. (a lone, fully shaped stamped galaxy at least 6 cells lo
     for (let j = 0; j < c.n; j += 1) {
       if (c.dot[j] < 0 || c.colour[j] === 0 || j === c.stood || S.goingNow(hM.state.cosmos, c.dot[j]).shown < 1) continue;
       const spiral = (c.trait[j] & 3) === 1;
-      const yes = sizeOf(c, j) >= ST.STAMPS.least && !(spiral && S.SMUDGE.flat / S.longOf(c.zoom[j]) < ST.STAMPS.edgeOn);
+      // (A giant or a dwarf is drawn sun by sun, `giants.ts`, from a smaller size on: it needs no arms to be told apart.)
+      const yes = sizeOf(c, j) >= (spiral ? ST.STAMPS.least : S.SWARM_FROM) && !(spiral && S.SMUDGE.flat / S.longOf(c.zoom[j]) < ST.STAMPS.edgeOn);
       if (yes) should += 1;
       if (yes && !on.has(c.dot[j])) without += 1;
       if (!yes && on.has(c.dot[j])) wrongly += 1;
