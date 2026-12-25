@@ -2,7 +2,7 @@
 // (measured by helpers.cjs at 600 x 323; so and so much a cell, one thing after another), counted by the world's own clock: the same picture every time, on any machine.
 'use strict';
 /** Nanoseconds a cell, and what each ring takes beside that (ms: the message there and back, the clouds set down). */
-const CELL = 130, BESIDE = 3;
+const CELL = 270, BESIDE = 3;
 module.exports = (kit, cost = { cell: CELL, beside: BESIDE }) => {
   const R = kit.of('starfieldplus', 'gas', 'rings.ts'), H = kit.of('starfieldplus', 'gas', 'ring-hand.ts'), all = [];
   let clock = 0;

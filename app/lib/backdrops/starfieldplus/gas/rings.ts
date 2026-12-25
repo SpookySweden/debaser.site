@@ -66,10 +66,10 @@ function planned(s: NearSight, v: InView, now: number, steps: number, fine: numb
 }
 const sightOf = (job: Job): NearSight => ({ ...job.light, focal: job.ring.focal, height: job.ring.height, x: job.ring.x, y: job.ring.y });
 /** Whether what is in view then is wanted anew: another place, other light, or finer. */
-function wanted(job: Job, before: Job | null, s: NearSight): boolean {
+function wanted(job: Job, before: Job | null, s: NearSight, goes = 0.6): boolean {
   if (before === null || before.ring.of !== s.skin || before.light.focal !== s.focal) return true;
   const a = job.ring, b = before.ring, l = before.light;
-  if (before.fine < job.fine || goneBy(s, a.height, a.x, a.y, b.height, b.x, b.y) > 0.6) return true;
+  if (before.fine < job.fine || goneBy(s, a.height, a.x, a.y, b.height, b.x, b.y) > goes) return true;
   if (l.look !== s.look || l.black.some((c, n) => c !== s.black[n]) || Math.abs(l.day - s.day) > 0.004 || Math.abs(l.sunUp - s.sunUp) + Math.abs(l.sunE - s.sunE) + Math.abs(l.sunN - s.sunN) > 0.006 || l.sun.some((c, n) => Math.abs(c - s.sun[n]) > 0.004)) return true;
   // (Does the one before hold what is in view then? By its own middle: the compass goes round.)
   const k = b.round / a.round, lap = Math.round((a.c0 * k - b.c0) / b.round) * b.round, spare = 3 * k;
@@ -87,10 +87,7 @@ export function tendRing(s: NearSight, v: InView): void {
   RING.made = 0;
   if (v.still || v.now === undefined) {
     // (At once, for this very place.)
-    const job = planned(s, v, 0, 0, 1), { ring } = job, n = ring.cols * (ring.r1 - ring.r0);
-    const room = fitting(n * STRETCH_BYTES) ?? new ArrayBuffer(n * STRETCH_BYTES);
-    ring.height = s.height; ring.cut = ring.cols; ring.a = stretchIn(room, n); job.rooms.push(room);
-    stretch(sightOf(job), ring.c0, ring.cols, ring.r0, ring.r1, ring.a);
+    const job = atOnce(s, v, 0, 1);
     own = null; last = null; forget(); show(job); RING.late = 0; RING.fine = 1;
     return;
   }
@@ -107,7 +104,9 @@ export function tendRing(s: NearSight, v: InView): void {
   const two = helpers();
   if (two === null) return onPage(s, v, now);
   own = null;
-  if (jobs.length < 2) ask(two, s, v, now);
+  // (The hand has turned the wheel, and what is on its way is for another place: a quick one after it.)
+  const off = last === null ? 0 : goneBy(s, last.ring.height, last.ring.x, last.ring.y, v.later?.(Math.max(0, last.at - now)) ?? s.height, last.ring.x, last.ring.y);
+  if (jobs.length < (off > 4 ? 3 : 2)) ask(two, s, v, now, off > 4);
 }
 const give = (job: Job): boolean => { for (const room of job.rooms) if (spare.length < 8) spare.push(room); return false; };
 /** Lets go of all that is asked for and not yet shown. */
@@ -170,12 +169,12 @@ function tell(helper: Helper, skin: Skin): void {
   helper.world = worldOf(skin);
   helper.worker.postMessage({ world: helper.world, air: skin.air, curls: skin.curls, whole: skin.levels[0].cells, streets: streets() });
 }
-function ask(two: Helper[], s: NearSight, v: InView, now: number): void {
-  const depth = jobs.length, picture = WENT.steps, lag = Math.max(1, Math.round(LAG[depth] / picture)) * picture;
+function ask(two: Helper[], s: NearSight, v: InView, now: number, hurry: boolean): void {
+  const depth = Math.min(1, jobs.length), picture = WENT.steps, lag = Math.max(1, Math.round(LAG[depth] / picture)) * picture;
   // While much goes by, a ring a picture, and as fine as that allows; else as fine as the picture is.
   let job = planned(s, v, now, lag, 1);
   const by = v.later === undefined ? 0 : goneBy(s, job.ring.height, job.ring.x, job.ring.y, v.later(lag + picture), job.ring.x + WENT.dx * picture, job.ring.y + WENT.dy * picture);
-  const costs = (job.ring.cols * (job.ring.r1 - job.ring.r0) * COSTS.cell) / 2e6, may = by > 3 ? (picture * 1000) / 60 : 90;
+  const costs = (job.ring.cols * (job.ring.r1 - job.ring.r0) * COSTS.cell) / 2e6, may = hurry ? 1 : by > 3 ? (picture * 1000) / 60 : 90;
   if (costs > may) job = planned(s, v, now, lag, Math.max(0.5, Math.floor(Math.sqrt(may / costs) * 8) / 8));
   if (!wanted(job, last, s)) return;
   const { ring } = job, { skin, ...sight } = sightOf(job), rows = ring.r1 - ring.r0;
@@ -206,22 +205,34 @@ const arrived: Job[] = [];
 
 /* ------------------------------------------------------------------ ON THE PAGE */
 
-let own: { job: Job; n: number; share: number } | null = null;
-/** Without helpers: the next ring here, some columns a picture. Half as fine while one moves; at rest the last of them whole. */
+let own: { job: Job; n: number } | null = null;
+/** A ring of one stretch, its room laid ready. */
+function alone(job: Job): Job {
+  const { ring } = job, n = ring.cols * (ring.r1 - ring.r0), room = fitting(n * STRETCH_BYTES) ?? new ArrayBuffer(n * STRETCH_BYTES);
+  ring.cut = ring.cols; ring.a = stretchIn(room, n); job.rooms.push(room);
+  return job;
+}
+function atOnce(s: NearSight, v: InView, now: number, fine: number): Job {
+  const job = alone(planned(s, v, now, 0, fine)), { ring } = job;
+  ring.height = s.height;
+  stretch(sightOf(job), ring.c0, ring.cols, ring.r0, ring.r1, ring.a);
+  own = null;
+  return job;
+}
+/** In how many pictures the page makes a whole one. */
+const FRESH = 24;
+/** Without helpers: while one moves a ring half as fine both ways, at once, as often as the last would have to be bent by more than some cells; at rest a whole one, some columns a picture. */
 function onPage(s: NearSight, v: InView, now: number): void {
-  const picture = WENT.steps, pictures = shown === null ? 2 : 4;
+  if (wanted(planned(s, v, now, 0, 0.5), shown, s, 3)) { last = atOnce(s, v, now, 0.5); RING.made = last.ring.cols; RING.late = 0; RING.fine = 0.5; return show(last); }
   if (own === null) {
-    const quick = planned(s, v, now, pictures * picture, 0.5), calm = goneBy(s, s.height, s.x, s.y, quick.ring.height, quick.ring.x, quick.ring.y) < 0.6;
-    const over = calm ? 24 : pictures, job = calm && shown !== null ? planned(s, v, now, over * picture, 1) : quick;
-    if (!wanted(job, last, s)) return;
-    const { ring } = job, n = ring.cols * (ring.r1 - ring.r0), room = fitting(n * STRETCH_BYTES) ?? new ArrayBuffer(n * STRETCH_BYTES);
-    ring.cut = ring.cols; ring.a = stretchIn(room, n); job.rooms.push(room); last = job;
-    begin(sightOf(job), ring.c0, ring.cols, ring.r0, ring.r1, ring.a);
-    own = { job, n: 0, share: Math.ceil(ring.cols / over) };
+    const job = planned(s, v, now, FRESH * WENT.steps, 1);
+    // (Only for where one comes to rest: it would be left before it is done.)
+    if (goneBy(s, s.height, s.x, s.y, job.ring.height, job.ring.x, job.ring.y) > 3 || !wanted(job, shown, s)) return;
+    alone(job); last = job;
+    begin(sightOf(job), job.ring.c0, job.ring.cols, job.ring.r0, job.ring.r1, job.ring.a);
+    own = { job, n: 0 };
   }
-  const { job, share } = own, { ring } = job;
-  // (One begun at rest, and now it moves: let go, for a quick one.)
-  if (job.fine === 1 && goneBy(s, ring.height, ring.x, ring.y, v.later?.(4) ?? s.height, s.x, s.y) > 6) { give(job); own = null; last = shown; return; }
-  for (let k = 0; k < share && own.n < ring.cols; k += 1, own.n += 1) { column(own.n); RING.made += 1; }
+  const { job } = own, { ring } = job;
+  for (const to = Math.min(ring.cols, own.n + Math.ceil(ring.cols / FRESH)); own.n < to; own.n += 1) { column(own.n); RING.made += 1; }
   if (own.n >= ring.cols) { here.push(job); own = null; }
 }

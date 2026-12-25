@@ -435,6 +435,22 @@ const LEVEL = { cells1: NOTHING, cells2: NOTHING, tops1: NOTHING, tops2: NOTHING
 /** A block with all four corners on near clouds: the ring's tones as they are. Says whether every cell was; should one look past them, the block is done another way. */
 function quickBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEnd: number, g: number, g1: number, g2: number, g3: number): boolean {
   const { w, inv, round, tall, now, loose } = PICTURE, { c0, cols, cut, r0, r1 } = now;
+  // (Nearly all of them lie within one stretch of the ring: known by the corners, no cell of those is asked whether it does.)
+  const left = Math.min(CO[g], CO[g1], CO[g2], CO[g3]) - 0.5 - c0, right = Math.max(CO[g], CO[g1], CO[g2], CO[g3]) + 0.5 - c0, second = left >= cut;
+  if ((second ? right < cols : left >= 0 && right < cut) && Math.min(UP[g], UP[g1], UP[g2], UP[g3]) - 0.5 >= r0 && Math.max(UP[g], UP[g1], UP[g2], UP[g3]) + 0.5 < r1) {
+    const { low, light, part, step } = second ? now.b : now.a, far = second ? c0 + cut : c0;
+    for (let y = by; y <= yEnd; y += 1) {
+      const ty = (y - by) * inv, uy = 1 - ty, line = y * w, row = (y & 3) << 2;
+      let co = CO[g] * uy + CO[g2] * ty - far, up = UP[g] * uy + UP[g2] * ty - r0;
+      const cod = (CO[g1] * uy + CO[g3] * ty - far - co) * inv, upd = (UP[g1] * uy + UP[g3] * ty - r0 - up) * inv;
+      for (let x = bx; x <= xEnd; x += 1, co += cod, up += upd) {
+        const p = (x & 3) + row, hit = ((co + SIDE2[p] * loose) | 0) * tall + ((up + SIDE1[p] * loose) | 0);
+        if (step[hit] === NONE) return false;
+        pixels[line + x] = BAYER255[p] < part[hit] ? light[hit] : low[hit];
+      }
+    }
+    return true;
+  }
   for (let y = by; y <= yEnd; y += 1) {
     const ty = (y - by) * inv, uy = 1 - ty, line = y * w, row = (y & 3) << 2;
     let co = CO[g] * uy + CO[g2] * ty, up = UP[g] * uy + UP[g2] * ty;
@@ -453,25 +469,25 @@ function quickBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, y
 }
 /**
  * A block over a cloud's edge while the ring is bent: its corners have gone different ways, and what lies between two ways is torn. So each cell goes each corner's way, and takes the
- * nearest that is there indeed; where none is, it is looked up between them as ever.
+ * nearest that is there indeed (each distance is tried once: a veil asked for by all four would lose its gaps); where none is, it is looked up between them as ever.
  */
 function edgeBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEnd: number, g: number, g1: number, g2: number, g3: number): boolean {
   const { w, inv, round, tall, now, loose } = PICTURE, { c0, cols, cut, r0, r1 } = now;
   WAYS[0] = g; WAYS[1] = g1; WAYS[2] = g2; WAYS[3] = g3;
+  for (let a = 1; a < 4; a += 1) for (let b = a; b > 0 && FA[WAYS[b]] < FA[WAYS[b - 1]]; b -= 1) { const q = WAYS[b]; WAYS[b] = WAYS[b - 1]; WAYS[b - 1] = q; }
+  let ways = 1;
+  for (let a = 1; a < 4; a += 1) if (FA[WAYS[a]] > FA[WAYS[ways - 1]] * 1.15) { WAYS[ways] = WAYS[a]; ways += 1; }
   for (let y = by; y <= yEnd; y += 1) for (let x = bx; x <= xEnd; x += 1) {
     const tx = (x - bx) * inv, ty = (y - by) * inv, d3 = tx * ty, d1 = tx - d3, d2 = ty - d3, d0 = 1 - tx - ty + d3, p = (x & 3) + ((y & 3) << 2), sc = SIDE2[p] * loose, sr = SIDE1[p] * loose;
     const co = CO0[g] * d0 + CO0[g1] * d1 + CO0[g2] * d2 + CO0[g3] * d3, up = UP0[g] * d0 + UP0[g1] * d1 + UP0[g2] * d2 + UP0[g3] * d3;
-    let best = 1e9, found: Ring['a'] = now.a, at = -1;
-    for (let k = 0; k < 5; k += 1) {
-      const q = k < 4 ? WAYS[k] : g, u = Math.floor((k < 4 ? up + UP[q] - UP0[q] : UP[g] * d0 + UP[g1] * d1 + UP[g2] * d2 + UP[g3] * d3) + sr);
-      let c = Math.floor((k < 4 ? co + CO[q] - CO0[q] : CO[g] * d0 + CO[g1] * d1 + CO[g2] * d2 + CO[g3] * d3) + sc) - c0;
-      if (k === 4 && at >= 0) break;
+    let found: Ring['a'] = now.a, at = -1;
+    for (let k = 0; k <= ways && at < 0; k += 1) {
+      const q = k < ways ? WAYS[k] : g, u = Math.floor((k < ways ? up + UP[q] - UP0[q] : UP[g] * d0 + UP[g1] * d1 + UP[g2] * d2 + UP[g3] * d3) + sr);
+      let c = Math.floor((k < ways ? co + CO[q] - CO0[q] : CO[g] * d0 + CO[g1] * d1 + CO[g2] * d2 + CO[g3] * d3) + sc) - c0;
       if (c < 0) c += round; else if (c >= round) c -= round;
       if (c < 0 || c >= cols || u < r0 || u >= r1) continue;
       const it = c < cut ? now.a : now.b, hit = (c < cut ? c : c - cut) * tall + u - r0, n = it.step[hit];
-      if (n === NONE) continue;
-      const far = FAR[n];
-      if (k === 4 || (far < best && Math.abs(far - FA[q]) < FA[q] * 0.12)) { best = far; found = it; at = hit; }
+      if (n !== NONE && (k === ways || Math.abs(FAR[n] - FA[q]) < FA[q] * 0.12)) { found = it; at = hit; }
     }
     if (at < 0) return false;
     pixels[y * w + x] = BAYER255[p] < found.part[at] ? found.light[at] : found.low[at];
