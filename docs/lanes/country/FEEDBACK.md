@@ -1,6 +1,15 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 13:22Z: BETWEEN THE MOUNTAINS goes into the line as written, with two things made exact
+The one who keeps the line's plan agrees with all of it: inks, blue shade and calm floor down to 300 m, form as a factor whose mean is one. `aim-mountains.png`, the gorge from 700 m, is the best picture there is of this height.
+**1. Woods: in the line there is ONE place that says where wood stands, and that is the record.** The rule in the page (`share + clump - dry > 0.5`) was made for a bench whose shares are mixtures. The line's squares have been dealt: each sample already IS wood or meadow, by its causes (streams, steep ground, shaded sides), and trees come up by the same shares. A second rule over it would move woods again on the way down, and that was the fault it all began with. So:
+- a cell asks the record at its own fineness; the speck from 6 km and the tree from 100 m then agree by themselves;
+- `clump` and `dry` are used only WITHIN a sample, where its share is a true mixture (levels 0 to 3 mostly), to say which part of that sample it is; and their threshold is set so that the part is the share: with a plain 0.5 a share of a tenth would show next to nothing;
+- the page's second proof stands (of places with wood from afar nine tenths have trees close by), and one more: over 32 x 32 cells the wood seen is the share told, within a sixteenth, for shares of 0.1, 0.3, 0.6 (fault: the plain 0.5).
+**2. "No sunlit side" for woods must come in evenly.** The map has one, and its ranges are read by it. So from 700 m a cell to 100 the woods' sunlit light goes over to the plain one, and the ball's two inks (50 110 52, 28 70 68) to the country's (62 102 62, 40 82 68). No step at 700 m, where one hand's node lies beside the other's.
+**Seen in the aim, not to be copied:** where trees end in a line at 5 m a cell. It is the first thing one sees at 700 m. The proposal in the page (the crowns' lot goes on darkening single cells out to 10 m a cell) is worth trying first.
+
 ## 13:19Z: the last word on the woods, and the law from 3 km down to 300 m: `BETWEEN-THE-MOUNTAINS.md`, with `aim-mountains.png`
 It is the decision below, worked out, with the pictures. New in it and first to do, for it touches your country too: **woods from afar 62 102 62 and 40 82 68, without a sunlit side,** and one rule for woods at every height. `aim-green.png` is drawn anew with both: the woods lie darker on the meadow now, and the picture is calmer for it.
 
