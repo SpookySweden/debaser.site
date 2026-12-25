@@ -87,20 +87,22 @@ function stampHeads(air: GasAir, curls: Curls, l: number, from: number, row: num
   }
 }
 
-/** How much of a level's tone is by its streets: from the whole ball (none: the grown air as it is) to near by. */
-const OWN = [0, 0.4, 0.75, 1];
+/** How strongly a level's streets stand out: from the whole ball (none yet) to near by. */
+const OWN = [0, 0.22, 0.5, 0.75, 0.95, 1];
 /**
- * What tone the tops are at a place, seen from over them: a low sheet and a high one, each in streets along the wind (`streets.ts`), the high one closing evenly from a belt, where but a few
- * streets of it lie, to a calm zone, where but a few gaps are left. No step and no crust: a belt's edge is where the streets thin out. The streets are bent as the grown ice lies.
- * (`s0`: the whole fields, `fieldAt`.)
+ * What tone the tops are at a place, seen from over them. The grown air leads at every nearness (`led`: the very tone the whole ball has there), so a belt, a fold and a storm's rim seen from
+ * afar are found again from near by, only bigger. In it lie two sheets, a low one a little darker than that and a high one paler, each in streets along the wind (`streets.ts`): the high one
+ * closes evenly from a belt, where but a few streets of it lie, to a calm zone, where but a few gaps are left; evened out they are the grown tone again. (Once the sheets had tones of their own and
+ * opened and closed as much by chance as by the air: other belts than the world's stood there, and of its whites and its darks nothing.) (`s0`: the whole fields, `fieldAt`.)
  */
-function topOver(l: number, x: number, y: number, ice: number, thread: number, s0: number): number {
+function topOver(l: number, x: number, y: number, ice: number, led: number, s0: number): number {
   const { lie, heaps } = streets(), wy = y + (ice - 128) * 0.014;
   // (Three sizes, each from the halving that fits this level: whole fields where the high sheet closes or opens, a street some ten squares long, and the swellings it is heaped of.)
   const s1 = street(lie, Math.max(0, 3 - l), x * 9, wy * 12) - 128, s2 = street(heaps, Math.max(0, 5 - l), x * 34 + 91, wy * 56 + 37) - 128;
-  const c = Math.min(1, Math.max(0, ((ice - 122) * 0.95 + s0 * 0.75 + s1 * 0.8 + s2 * 0.3 + (thread - 128) * 0.5) / 170 + 0.5)), high = c * c * (3 - 2 * c);
-  const low = 50 + ice * 0.2 + s0 * 0.16 + s1 * 0.2, top = 136 + ice * 0.3 + s2 * 0.3;
-  const tone = low + (top - low) * high, own = OWN[Math.min(3, l)], out = tone * own + (ice * 0.86 + 14 + (thread - 128) * 0.42) * (1 - own);
+  // (In the darkest belt a few streets are left yet, and in the palest zone a few gaps.)
+  const open = (led - 122) * 1.5, c = Math.min(1, Math.max(0, ((open < -75 ? -75 : open > 75 ? 75 : open) + s0 * 0.35 + s1 * 0.85 + s2 * 0.3) / 170 + 0.5)), high = c * c * (3 - 2 * c);
+  const low = 22 + led * 0.45 + s0 * 0.1 + s1 * 0.18, top = 124 + led * 0.42 + s2 * 0.3;
+  const out = led + (low + (top - low) * high - led) * OWN[Math.min(5, l)];
   return out < 0 ? 0 : out > 255 ? 255 : out;
 }
 /** How far the high sheet closes over a whole field (128: neither way). Broad enough to be asked at every eighth square of a level. */
@@ -146,17 +148,18 @@ function fillRow(air: GasAir, curls: Curls, l: number, from: number, row: number
     const dust = cells[p + 1] * w0 + cells[q + 1] * w1 + cells[p + down + 1] * w2 + cells[q + down + 1] * w3;
     const whirl = cells[p + 2] * w0 + cells[q + 2] * w1 + cells[p + down + 2] * w2 + cells[q + down + 2] * w3;
     const thread = cells[p + 3] * w0 + cells[q + 3] * w1 + cells[p + down + 3] * w2 + cells[q + down + 3] * w3;
-    if (tops !== null) {
-      if (n === 0 || (col & 7) === 0) { const c = col & ~7; field = fieldAt((c + 0.5) * k - 0.5, y); fields = (fieldAt((c + 8.5) * k - 0.5, y) - field) / 8; }
-      tops[(at >> 2) + (col & mask)] = topOver(l, x, y, ice, thread, field + fields * (col & 7));
-    }
     // (The finer the curl, the lower it stands; and calm ice is smoother than a belt that is torn open.)
     const torn = 0.55 + 0.45 * Math.max(0, 1 - Math.abs(ice - 120) / 130);
     // (And the great curls come in clumps, not all over.)
     const wild = 0.35 + 1.3 * Math.max(0, Math.min(1, (whirl2(cells, w, xi, yi) - 4) / 26));
     // (A great storm's edge is a wall: the air it turns away rises round it.)
     const wall = whirl > 146 ? Math.max(0, 1 - Math.abs(whirl - 166) / 20) : 0;
-    const high = ice * 0.86 + 14 + wall * 46 + (thread - 128) * 0.42 + (ay * 0.1 * wild + bx * rough + cy * rough * rough * 2.1) * torn;
+    const broad = ice * 0.86 + 14 + wall * 46 + (thread - 128) * 0.42 + ay * 0.1 * wild * torn, grain = (bx * rough + cy * rough * rough * 2.1) * torn, high = broad + grain;
+    if (tops !== null) {
+      if (n === 0 || (col & 7) === 0) { const c = col & ~7; field = fieldAt((c + 0.5) * k - 0.5, y); fields = (fieldAt((c + 8.5) * k - 0.5, y) - field) / 8; }
+      // (Its grain goes as the streets come: from near by they are what is fine on it.)
+      tops[(at >> 2) + (col & mask)] = topOver(l, x, y, ice, broad + (l < 3 ? grain * (1 - 0.33 * l) : 0), field + fields * (col & 7));
+    }
     const o = at + ((col & mask) << 2);
     out[o] = high < 0 ? 0 : high > 255 ? 255 : high;
     const dirt = dust + (ax * 0.1 + by * 0.1) * wild + (thread - 128) * 0.2;

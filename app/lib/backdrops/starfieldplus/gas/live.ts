@@ -10,7 +10,8 @@ import { scratch } from '../draw-lists';
 import { drawGas, drawGasRing, type GasView } from './draw';
 import { type GasLook, dyedBy, gasOf } from './looks';
 import { skinOf } from './helper';
-import { wakeRows } from './rows';
+import { zoomIn } from '../zoomfx';
+import { wakeRings } from './rings';
 import type { Skin } from './skin';
 import { DEEP, GAS_WAY, PAGE_LEAST, SHARE_LEAST, heightAt, ringPart, shareAt } from './way';
 
@@ -77,16 +78,14 @@ function practise(skin: Skin, look: GasLook): boolean {
   const [w, h] = [150, 81];
   if (PRACTICE.sheet.length === 0) PRACTICE.sheet = new Uint32Array(w * h);
   const height = [2, 0.4, 0.05, 0.004, 0.0025, 0.0008, -0.0015, -0.004][7 - Math.floor(PRACTICE.left / 15)] * (1 + (PRACTICE.left % 15) * 0.012), focal = w * 0.55, r = focal / Math.sqrt(Math.max(4e-5, (1 + height) ** 2 - 1));
-  drawGas(PRACTICE.sheet, w, h, { cx: w / 2, cy: height > 1 ? h / 2 : h / 3 + r, r, height, focal, lx: -0.5, ly: -0.4, lz: -0.75, frame: [1, 0, 0, 0, -1, 0, 0, 0, -1], sun: [1, 1, 1], black: 0xff000000, clock: PRACTICE.left * 0.3, goes: height * 0.8 }, look, skin, 48);
-  if (PRACTICE.left <= 0) PRACTICE.sheet = new Uint32Array(0);
+  drawGas(PRACTICE.sheet, w, h, { cx: w / 2, cy: height > 1 ? h / 2 : h / 3 + r, r, height, focal, lx: -0.5, ly: -0.4, lz: -0.75, frame: [1, 0, 0, 0, -1, 0, 0, 0, -1], sun: [1, 1, 1], black: 0xff000000, clock: PRACTICE.left * 0.3, goes: height * 0.8 }, look, skin, 30);
+  if (PRACTICE.left <= 0) { PRACTICE.sheet = new Uint32Array(0); skin.levels.length = 1; } // (Its windows lay round another place.)
   return PRACTICE.left > 0;
 }
 
 /** When each world's air came, so that it comes in over a moment and not at a blow. */
 const came = new WeakMap<Skin, number>();
 const COMES = 0.9;
-/** How high over the tops the windows' thread is woken (radii; the first window is wanted from some 1.2). */
-const WAKES = 6;
 let under = new Uint32Array(0);
 
 export type GasHere = { n: number; mine: boolean; focal: number; frame: ArrayLike<number>; facing: { rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; fx: number; fy: number; fz: number }; black: number; pale: number; sun: number; clock: number; still: boolean; second?: { x: number; y: number; z: number; lit2: number; ink: number }; size: number };
@@ -99,10 +98,11 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
   if (one === null) return false;
   const skin = skinOf(one);
   if (skin === null) return false;
+  const v = viewOf(w, h, state, here);
+  // (Seen whole already: the threads that make its windows, and near by the near clouds, are to know this world before they are asked.)
+  if (here.mine && !here.still && v.height < WAKES) wakeRings(skin);
   if (!here.still && practise(skin, one.look)) return false;
-  const v = viewOf(w, h, state, here), look = ownLook(one.look, s.colour[n]);
-  // (Its windows are made in a thread of their own, told of the world before the first is wanted.)
-  if (here.mine && !here.still && v.height < WAKES) wakeRows(skin);
+  const look = ownLook(one.look, s.colour[n]);
   let since = came.get(skin);
   if (since === undefined) came.set(skin, (since = here.still ? -Infinity : state.clock));
   const part = Math.min(1, Math.max(0, (state.clock - since) / COMES));
@@ -118,17 +118,23 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
   if (part < 1) for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (((x * 7 + y * 11 + ((x * y) & 5)) & 15) / 16 >= part) pixels[y * w + x] = under[y * w + x];
   return true;
 }
+/** How high over the tops the threads are woken (radii; the first window is wanted from some 1.2, the first ring of near clouds from under 3.6 of the decks' depth). */
+const WAKES = 6;
 function viewOf(w: number, h: number, state: StarState, here: GasHere): GasView {
   const s = scratch, { n, mine, focal } = here;
   let [cx, cy, r] = [s.sx[n], s.sy[n], s.rad[n]];
-  let height = Math.sqrt(1 + (focal / r) ** 2) - 1, goes: number | undefined;
+  let height = Math.sqrt(1 + (focal / r) ** 2) - 1, goes: number | undefined, later: GasView['later'];
   const low = mine ? state.visit?.under : undefined;
   if (low !== undefined && low < 0.1) {
     // Nearer than SKYLINE: the height is the way's own, and the disc's top edge stays where the page has it.
     height = low;
     // (`heightAt` turned round, the wheel's share of the way taken, and back.)
     const visit = state.visit;
-    if (visit !== null) goes = heightAt(shareAt(low) * (visit.zoom / Math.max(1e-9, visit.shown)));
+    if (visit !== null) {
+      const share = shareAt(low) / Math.max(1e-9, visit.shown), { zoom, shown, swing } = visit;
+      goes = heightAt(share * zoom);
+      later = (steps) => heightAt(share * zoomIn(zoom, shown, swing / 60, steps));
+    }
     const true_ = focal / Math.sqrt(Math.max(4e-5, (1 + low) ** 2 - 1));
     let [ex, ey] = [w / 2 - cx, h / 2 - cy];
     const el = Math.hypot(ex, ey) || 1;
@@ -161,7 +167,7 @@ function viewOf(w: number, h: number, state: StarState, here: GasHere): GasView 
   }
   const two = here.second;
   return {
-    cx, cy, r, height, focal, ...(goes === undefined ? {} : { goes }), lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame: here.frame, black: here.black, clock: here.clock, still: here.still,
+    cx, cy, r, height, focal, ...(goes === undefined ? {} : { goes }), ...(later === undefined ? {} : { later, now: Math.round(state.clock * 60) }), lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], frame: here.frame, black: here.black, clock: here.clock, still: here.still,
     sun: [1 - tint + (tint * sr) / most, 1 - tint + (tint * sg) / most, 1 - tint + (tint * sb) / most],
     ...(two === undefined ? {} : { two: { x: two.x, y: two.y, z: two.z, lit: two.lit2, sun: rgb(two.ink).map((c) => 0.5 + (0.5 * c) / 255) as [number, number, number] } }),
     ...(planet.ring ? { ring: [1.45, 2.3] as const, ringOf: s.which[n], sunWide: Math.min(0.05, Math.max(0.01, state.systems[s.system[n]].radius / planet.a)) } : {}), ...(moons.length > 0 ? { moons } : {}), ...(dye === undefined ? {} : { dye }),
