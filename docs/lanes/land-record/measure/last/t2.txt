@@ -1,0 +1,7 @@
+level 0 (99547 m) -> 1: other in 4.1% of the land; steep 0.00% -> 0.00%;  MEADOW->WOOD 1.5
+level 1 (24887 m) -> 2: other in 2.3% of the land; steep 0.00% -> 0.00%;  MEADOW->WOOD 0.7
+level 2 (6222 m) -> 3: other in 2.3% of the land; steep 0.00% -> 0.03%;  WOOD->MEADOW 0.9
+level 3 (1555 m) -> 4: other in 1.9% of the land; steep 0.01% -> 0.11%;  WOOD->MEADOW 0.7 · MEADOW->WOOD 0.5
+level 4 (389 m) -> 5: other in 2.1% of the land; steep 0.01% -> 0.15%;  MEADOW->WOOD 1.1 · WOOD->MEADOW 0.8
+level 5 (97 m) -> 6: other in 4.5% of the land; steep 0.25% -> 1.17%;  MEADOW->WOOD 4.1
+level 6 (24 m) -> 7: other in 3.5% of the land; steep 5.86% -> 9.90%;  MEADOW->WOOD 2.2 · WOOD->BARE 0.9

@@ -1,7 +1,5 @@
 // ROUND GROUND's bench: the ladder's real land as squares (round/squares.ts). Each is kept in out/squares/ once made (`.raw` the land, `.bin` with what grows there: `node world.cjs --kinds` tells that anew without growing any land); `many` makes a list of them in four helpers side by side, those that share parents together.
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { fork } = require('node:child_process'), ts = require('typescript');
-/** THE LAND'S RECORD waits outside the line until its gorge has its dark, wooded, rocky wall again (docs/lanes/the-line/REPORT.md): only the map (levels 0 to 3, paper.ts) is told by its shares; the land under it is, with LAND_RECORD=1. Whoever joins it strikes this line. */
-if (process.env.LAND_RECORD !== '1') process.env.LAND_RECORD = '0';
 const ROOT = path.join(__dirname, '..', '..'), T = path.join(ROOT, 'app/lib/backdrops/starfieldplus/terrain'), OUT = path.join(__dirname, 'out'), WORLD = process.env.ROUND_WORLD ?? 'temperate:3', KEPT = path.join(OUT, 'squares', `${WORLD.replace(':', '-')}${process.env.LAND_RECORD === '0' ? '-alone' : ''}`); TOLD = process.env.RECORD_AS ? `${KEPT}-${process.env.RECORD_AS}` : KEPT; fs.mkdirSync(TOLD, { recursive: true }); fs.mkdirSync(KEPT, { recursive: true });
 /** The folder's own files, read plainly (they need nothing of the page). `plants`: [file, from, to], each found once. */
 function code(plants = []) {
