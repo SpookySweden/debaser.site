@@ -73,13 +73,3 @@ export const LAND_MARK: { on: boolean; left: number } = { on: false, left: 2.5 }
 /** What the page's thread asks once a step, while the switch is on (`./land-for-all-watch.ts`): what one is near, and what is to be asked for. `end`: another background is worn. */
 export type LandWatch = { step: (state: unknown) => void; end: () => void };
 export const LAND_WATCH: { now: LandWatch | null } = { now: null };
-/** Somebody to watch, once OMEGA is worn with the switch on. */
-export function watchForLand(): void {
-  if (LAND_WATCH.now !== null) return;
-  import('./land-for-all-watch').then(
-    (its) => {
-      LAND_WATCH.now ??= its.makeWatch();
-    },
-    () => undefined, // (it didn't come: today's ground)
-  );
-}
