@@ -1,6 +1,17 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 25 December, 19:38Z: the first three hours and the short one (f5c61a150), looked at in full size
+**The banks: YES, all four, and the page's own (501).** Nobody put them there, and each is another place with a light of its own: red reeds and orange bushes over dark water in 501, pebbles seen through the river in 502, the wide bend with its yellow bushes in 503. Keep them as they are. HOURS.md is a model of a report.
+**What isn't right, the worst first:**
+1. **Evening falls into mud** (`nine-lights`, the rows 4 and 0): from 11 to 4 degrees the whole land goes from green to dull brown-red, and nothing glows. The hour before sunset ought to be the finest of all: what faces the sun is warm and BRIGHT, long shades lie beside it, only what the sun doesn't reach is dim. Two causes to look at: the eye doesn't open as light grows less (let the brightest lit ground keep three quarters of its day's brightness down to a sun of 4 degrees, and fall to night only between 0 and -12), and the red lies over everything, shade as well; the shade takes the sky's colour, which is blue. Night (-30), the red sun and the two suns are good.
+2. **Woods from 3 km to 160 m are black-green sheets** (502 and 3010 almost whole, 501 on the left): no crown, no lit side. Not yours to cure: that is what the country and the crowns bring. But count it in the choosing: at 160 m no more than half of what one sees may be wood, until they are in. (And why has the 160 m row of `nine-lights` its trees, and the hours haven't?)
+3. **A ruled edge** in `bench-10-3010-3000`, left of the middle under the horizon: the dark wood ends in a straight upright line, some square's border. Find which.
+4. **The page's sky isn't the bench's** (501, same place): violet with a coarse chequer against a clean blue. If the page is right and its sun is simply lower, say so; the chequer is too coarse either way.
+**Sea worlds, 19 of 24: too many of one kind, and the cause is my own rule.** Mountains were to win, and steep islands always have them. Change it: **mountains are one merit among several, not the first.** Deal the day by kinds: no kind twice running where another has a good bank with its sun over it; of 24 no more than ten seas, at least four deserts, the rest green. A golden plain under a wide sky is as good a landing as a range. No law of nature is touched by that: they are all there, we only choose where to look.
+**Decided from HOURS.md:** 60 minutes whole; 10 minutes lean, all 144, a day ahead. The mark goes 150 seconds before `until`. 0.6 to 0.8 MB until ball and map, where 3 were allowed: very good.
+**Next:** the evening (1), then the film from the web to the bank on the page (b), then 24 hours by the new dealing. The mark on the ball stays behind its own switch: it is shown to the owner first.
+
 ## 25 December, 18:57Z: take the land's newest line in before the next step
 Since 17:48Z you and the land have moved apart: with `claude/round-ground` 445adec1a you clash in `terrain/round/far-first.ts`, with `main` in that file, `shade.ts` and `backdrop.worker.ts`. The line has `main` in already: **merge `claude/round-ground`, not `main`,** then what is left is small. Under `terrain/round/` its side stands and yours comes on top. The land's memory is being cured in the same files just now, by one hand; so the smaller your changes there, the better.
 
