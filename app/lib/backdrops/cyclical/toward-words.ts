@@ -1,4 +1,4 @@
-import { journeyKey } from '../journey-key';
+import { journeyKey } from '../journey-asked';
 
 /**
  * FROM THE ROPE TO ONE GALAXY (docs/lanes/rope-to-galaxy/BRIEF.md): rolled in past the map's last zoom the wheel goes on, a true roll at a time, till one galaxy stands whole. ONE SWITCH, `TOWARD.on`: off, not a file

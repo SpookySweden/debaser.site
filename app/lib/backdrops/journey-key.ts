@@ -1,4 +1,5 @@
 import type { LandKey } from './fly-the-land';
+import { journeyKey, type JourneyKey } from './journey-asked';
 import { NEAR_WAYS } from './starfieldplus/near-ways';
 import { ARMS } from './starfieldplus/arms';
 import { STAYS } from './starfieldplus/light-stays';
@@ -18,9 +19,7 @@ import { POSTS } from './starfieldplus/posts';
  * THE LAND is one prepared world, and its files put the page over it as soon as they are there: with this key not before one is on the way to a
  * world, or it would throw one out of the web (`journey-land.ts`). `&land=soft` as ever: a card the processor imitates.
  */
-export type JourneyKey = 'all';
-const said = (search: string, name: string): string | null => new URLSearchParams(search).get(name);
-export const journeyKey = (search: string): JourneyKey | null => (said(search, 'journey') === '1' ? 'all' : null);
+export { journeyKey, type JourneyKey };
 
 const SWITCHES: Readonly<Record<string, () => void>> = {
   'galaxy-arms and galaxy-suns: into a galaxy, in among its arms, by the way down that is theirs': () => void (ARMS.on = POSTS.on = true),

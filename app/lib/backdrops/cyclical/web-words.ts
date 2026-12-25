@@ -1,4 +1,4 @@
-import { journeyKey } from '../journey-key';
+import { journeyKey } from '../journey-asked';
 
 /**
  * THE WEB IN DEPTH and the page: the words between them. One web, seen as a shape in black, as web behind web, and as a room one is in
