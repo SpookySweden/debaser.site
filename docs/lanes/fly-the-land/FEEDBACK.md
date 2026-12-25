@@ -10,3 +10,14 @@ From orbit to the stones under the water by the wheel alone, and 0.00 cells of 1
 3. Clouds seen from above: `claude/weather-way` later, when they are cheap enough. Until then a clear sky over this one world is better than clouds that vanish as one rises.
 4. The change from the page's own ball at 2.4 radii: the paper ball takes over farther out, for the whole ball.
 5. 35 MB: first the ball, at once; the rest while one falls. Say what one sees after 1, 5 and 15 seconds on a line of 20 megabits.
+
+## 14:24Z: the real page on the small chip, first flight (dd490386d)
+`/forum?land=1`, a visitor who comes for the first time, 1,200 x 646 dots. **SERVER's processor was at 100 of 100 with other work,** so what the page's threads took doesn't count as a verdict; I fly it again when the machine is calmer, and put the numbers here.
+
+**What holds already**
+1. **The page stands still for 34 seconds,** the sky's thread for 38: the card's programs are being translated. The first land is in the picture after 53 s. The ball's file was there after 8.3 s; the other five only after some 50, for they waited for the standstill too, the last after 60. The cure goes into the line first (`docs/lanes/the-line/FEEDBACK.md`, 14:08Z). A second visit is spared it.
+2. **The land is not what is dear there.** On the card, by its own clock: from orbit 1.7 ms, over the ball 2.4, from 13 km 1.8, at the bank 13.0, turning 17.0; with the chip to itself some 1, and 6 at the bank. That is for few and large cells, see 3.
+3. **The page makes its dots larger by itself when it is slow:** it drew 300 x 162 cells, then 240 x 130, where the line's table has 600 x 323. So its picture was coarser than it is meant to be, and its times can't be held against the table's.
+4. **What took the time was the sky's own thread:** 44 to 142 ms from the step to the picture in the middle, up to 950 while turning. How much of that is the busy machine the second flight must tell. If it stays, that comes before clouds or anything else on the card.
+5. **To look at it is right:** ball, 13 km, 350 m, the bank, turning and walking; nothing torn, nothing missing, no error.
+Your corner's CARD number agrees with mine from outside, for I read the same clock; its PICTURE and WORK go by the last 240 pictures, so after a change of place they still hold the old one for some seconds.

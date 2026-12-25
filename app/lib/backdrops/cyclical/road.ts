@@ -7,6 +7,7 @@ import { gulfRolled } from '../starfieldplus/long-roll';
 import { nearly } from '../starfieldplus/near-ways';
 import { bandNow } from '../starfieldplus/sky-band';
 import { SUN_TOLD } from '../starfieldplus/one-light';
+import { sunHere } from '../starfieldplus/sun-now';
 import { endPitchOf, farEnd, rollCamera, rollOf, settled } from '../starfieldplus/portrait';
 import { galaxyCameraOf, heartStep, keptAt, outOf, viewOut, ZOOM_SYSTEM, zoomLeast, zoomMost, type StarState, type Visit } from '../starfieldplus/sim';
 import { aimCamera, NEAR_PLANE, newCamera, project, type Camera, type Hole, type Projected, type Vec } from '../starfieldplus/universe';
@@ -232,6 +233,13 @@ function sunAt(galaxy: StarState, k: number): Vec {
 /** How many of the galaxy's suns are out. */
 const shownOf = (galaxy: StarState, values: Values): number => Math.min(galaxy.systems.length, Math.round(typeof values.systems === 'number' ? values.systems : galaxy.systems.length));
 
+/** NEAR WAYS: a sun with no light of its own to be seen (not lit yet, gone, or hid whole in the dust it is born in) is none a roll could mean: one rolled on to the very end of the way with nothing in the middle of the picture. */
+const UNSEEN = 0.05;
+function unseen(galaxy: StarState, k: number): boolean {
+  if (!nearly('way')) return false;
+  const sun = sunHere(galaxy, k);
+  return sun !== null && sun.light * (1 - sun.dust) < UNSEEN;
+}
 /** The sun drawn nearest a cell, within `reach` cells; -1: none. */
 function sunUnder(galaxy: StarState, values: Values, x: number, y: number, reach: number): number {
   const { w, h } = galaxy;
@@ -240,7 +248,7 @@ function sunUnder(galaxy: StarState, values: Values, x: number, y: number, reach
   let bestGap = reach;
   const count = shownOf(galaxy, values);
   for (let k = 0; k < count; k += 1) {
-    if (gone(galaxy.sb, k)) continue;
+    if (gone(galaxy.sb, k) || unseen(galaxy, k)) continue;
     const at = sunAt(galaxy, k);
     cellOf(camera, at, w, h);
     if (seen.depth * nearBy(galaxy, k) < 1) continue;
@@ -274,7 +282,7 @@ function sunNearest(galaxy: StarState, values: Values, to: Vec): number {
   let bestD = Infinity;
   const count = shownOf(galaxy, values);
   for (let k = 0; k < count; k += 1) {
-    if (gone(galaxy.sb, k)) continue;
+    if (gone(galaxy.sb, k) || unseen(galaxy, k)) continue;
     const at = sunAt(galaxy, k);
     const d = Math.hypot(at.x - to.x, at.y - to.y, at.z - to.z);
     if (d < bestD) [best, bestD] = [k, d];

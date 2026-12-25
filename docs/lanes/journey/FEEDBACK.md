@@ -6,8 +6,8 @@
 |---|---|---|
 | the whole web, into a rope | `claude/the-web` | `one-cloth` (one woven cloth, ONE roll: the CUTs in the web end with it), `weave-ribbon`, `one-more-roll` |
 | rope to one galaxy | `claude/rope-to-galaxy` (first push 13:51Z; clashes with `the-web` in seven files: leave it out until its keeper has `the-web` under it) | |
-| galaxy, suns, clouds, worlds | `claude/the-sky` from its first push on, instead of `near-ways` and `gas-world` one by one | `light-stays`, `nebula-near`, `near-ways` 2, `galaxy-map`, `galaxy-arms` and `galaxy-suns`, `true-sizes-2` |
-| ball to bank | `claude/round-ground`, then `claude/fly-the-land` (dd490386d) | `land-record`, `ball-and-map`, `country`, `clouds-cheap`, `lit-rock`, `over-the-crowns`, `hand-on-the-land`, `record-alive` |
+| galaxy, suns, clouds, worlds | `claude/the-sky` from its first push on, instead of `near-ways` and `gas-world` one by one | `light-stays`, `nebula-near`, `near-ways` 2, `galaxy-map`, `galaxy-arms` and `galaxy-suns`, `true-worlds`, `torn-galaxy` (**not** `true-sizes-2` or `galaxies-meet-map-2`: both are stopped) |
+| ball to bank | `claude/round-ground`, then `claude/fly-the-land` (dd490386d) | `land-record`, `ball-and-map`, `country`, `clouds-cheap`, `lit-rock`, `over-the-crowns`, `hand-on-the-land`, `record-alive`, `world-afar` |
 Until `claude/the-sky` has pushed, go on as your brief says. A line that hasn't moved since the last ride is no reason for a new one.
 
 ## 13:55Z, 25 December: your films and stills stay on your branch

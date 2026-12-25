@@ -214,7 +214,7 @@ export function drawSystems(f: DrawGas) {
     const glowing = (reach: number, light: number): void => bloomSun(camera, w, h, bx + camera.rx * aside + camera.ux * above, by + camera.ry * aside + camera.uy * above, bz + camera.rz * aside + camera.uz * above, reach, system.radius * wideNow * glowBy * discBy, dead ? white : bloomInk(palette, sunColour(heatNow, (system.heat * 7.3) % 1, k)), shineNow * (sun?.state === 'ember' ? 0.7 : 1) * veil * Math.min(1, glow * 1.8) * dimBy * light * (1 - wave) * (gas ? emberOf(k < EMBERS || k === visiting, wave) : 1));
     if (blooming && ahead > 0) {
       // (The mist each had among the arms fades where it is, as the band comes and one's own sun's rays grow: drawn in to a point it looked as if the suns went away, and the sky was dark for some rolls.)
-      if (ahead < 1) glowing(wide * offBy, (1 - ahead) ** 1.5 * (1 - mine));
+      if (ahead < 1) glowing(wide * offBy, (1 - ahead * ahead) * (1 - mine));
       if (mine > 0.02) {
         // (One's own keeps it, no wider than it was, till its rays are as long: the sun gone to never gets smaller on the way.)
         const mist = wide * offBy, held = Math.min(mist, (MIST * (w / 600) * outBy) / (focal * 0.55));

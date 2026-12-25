@@ -63,3 +63,11 @@ Your map of the highest cloud is right: falling it saves 1 to 4 ms. From below i
 - Far clouds near the skyline break into thin level streaks, from the ground and from 15 km.
 
 Pages: `Temp/swift-ground/weather.js`, `weather-parts.js`, `weather-floor.js` on `claude/think-swift-ground`. I time each of your pushes that touches the cost; say so in the push's subject.
+
+## 14:03Z, pushes 2 to 5 (421e98914): falls.png, upward.png, below.png in full size; the films not seen
+**Kept:** the land, and a clear sky to the last bit. **Better: this is the way the brief asked for.** One comes from an open field of clouds down on one tower, goes into it, sees it part, and the valley lies there. And the best came last: `below.png`, from the bank, grey floors with a gap in them, the hill in their shade, sun on the reeds. The feedback of 12:56Z is met.
+**The look may rest now. Only the cost keeps it out of the line** (13:30Z above: three times over, and on the ground 19 to 21 ms of 16). In this order:
+1. **The walk once for 4 x 4 cells,** only to say how far one can safely go. 2. **The shade as one number out of a map** (2.4 to 2.6 ms today). 3. One new map a picture, in strips.
+4. **On the ground, where the near things need the time:** the sky changes slowly and one looks at it from afar. Keep it as a picture of its own by direction and make a sixteenth of it anew each picture; the wind moves a cloud there by less than a cell in that time. It is made whole again when one has gone some 30 m or rises. Say what one sees of it when one turns fast.
+**Push after each with your own count of readings a cell;** it is timed at home the same hour. What fits goes in: from 4 km down to the deck first, if the ground takes longer.
+**Then, no hurry, from space (upward.png):** the ball's clouds are all one size, like lichen, with straight sides where the climate's map shows through. A weather has great pieces: broad bands and one or two storms that turn, then fields, then crumbs, few. Bend the climate's reading as `cloudAt` does for today's globe, and let nothing under 20 cells stand alone. From 110 km the field is right already.

@@ -1,16 +1,21 @@
 /**
- * THE RECORD, ALIVE (docs/lanes/record-alive/BRIEF.md): what lies on the land, made where the land is grown. A square of levels 2 to 7 whole, as the drawer takes it (`round/squares.ts` Square): heights, kinds, how wet, how much wood, rivers and the
- * cuts they lie in, and on levels 2 and 3 the map's inks. The sums are the bench's, moved over as they are (`Temp/round-ground/world.cjs` grow, `Temp/land-record/record.cjs`): byte for byte (`Temp/check-record-alive.cjs`). No law stands here: what
+ * THE RECORD, ALIVE (docs/lanes/record-alive/BRIEF.md): what lies on the land, made where the land is grown. A square of levels 2 to 8 whole, as the drawer takes it (`round/squares.ts` Square): heights, kinds, how wet, how much wood, rivers and the
+ * cuts they lie in, on levels 2 and 3 the map's inks, on level 8 METRE's layers. The sums are the bench's, moved over as they are (`Temp/round-ground/world.cjs` grow, `Temp/land-record/record.cjs`): byte for byte (`Temp/check-record-alive.cjs`). No law stands here: what
  * grows where is told by `life.ts`, `leads.ts`, `steep-table.ts`, and dealt by `shares.ts`.
  *
  * ALL IN STEPS (a generator), so that whoever runs it can hear a message in between. A step gives nothing, or the names of pieces of land it can't go on without: they must be there before the next step is asked for. The same square whoever asks, in
  * whatever order: what is remembered here is only what would be reckoned again.
  */
+import { between } from '../metre/field';
+import { LAYER, layersFor, leadsOfMetre, serves } from '../metre/by-record';
+import type { Metre } from '../metre/make';
+import { metric } from '../metre/net';
 import { snoise } from '../noise';
+import { LAYERS, dig, type Layers } from '../round/bed';
 import { LAND } from '../round/finer';
 import { paperOf } from '../round/paper';
-import { CORE, EDGE, RADIUS as R, SIDE, facePoint, nameOf, type Square, type Three } from '../round/squares';
-import { ACROSS, EDGE as PIECE, KEEPS, SIZE, WHO, nameOf as pieceOf, whoAt } from './ball';
+import { CORE, EDGE, FACES, RADIUS as R, SIDE, dot, facePoint, nameOf, type Square, type Three } from '../round/squares';
+import { ACROSS, EDGE as PIECE, KEEPS, SIZE, WHO, nameOf as pieceOf, whereIs, whoAt } from './ball';
 import { GROUND as G, aboveOf, channelOf, riversOf, type Above } from './deep';
 import { read } from './grid';
 import { HALO, RAST, SOIL_BESIDE, BESIDE, WATERS, cutOf, digsAt, hangsWithin, leadsOf, smooth, soilWithin, steepWithin, strawOf, wallsOf, wetnessOf, whiteWithin, type Land as Causes } from './leads';
@@ -30,6 +35,12 @@ const HERE: Readonly<Record<string, string>> = { TUNDRA: 'MOSS', GRASS: 'GRASS',
 const FOR: Readonly<Record<string, number>> = { MOSS: K.MOSS, STRAW: K.STRAW, MARSH: K.MARSH, CRUST: K.CRUST, SAND: K.SAND };
 const INK: Readonly<Record<string, keyof typeof LAND>> = { ROCK: 'ROCK', SCREE: 'SCREE', SAND: 'SAND', SOIL: 'SOIL', STRAW: 'STRAW', MEADOW: 'GRASS', MARSH: 'MARSH', MOSS: 'MOSS', CRUST: 'CRUST', SNOW: 'SNOW', ICE: 'ICE', FRESH: 'FRESH', SEA: 'SEA' };
 const AS = KINDS.map((k) => LAND[INK[k] ?? 'GRASS']);
+/** What METRE says lies there (`metre/make.ts` LIES), as the drawer's kinds. */
+const LIES: readonly (keyof typeof LAND)[] = ['ROCK', 'GRAVEL', 'SCREE', 'SAND', 'SOIL', 'GRASS', 'STRAW', 'HEATH', 'SEDGE', 'REED', 'SNOW', 'SOIL', 'SOIL', 'ICE', 'ROCK', 'SOIL', 'SAND', 'MOSS', 'SEA', 'FRESH'];
+/** METRE's level. */
+export const NEAREST = 8;
+/** So far past a piece of METRE's, in its own widths, the trees that may shade it are asked how much of their ground is wood. */
+const TREES_ROUND = 0.7;
 const sizeOf = (l: number): number => ((2 / 4 ** l) * R) / CORE;
 
 /** What a step asks for: pieces of land (their names in `ball.ts`) that must be there before the next. */
@@ -57,7 +68,10 @@ export class RecordMade {
   /** The pieces the square in hand reads: whoever lets land go asks here first. (Whoever goes on with a square puts that one's set here before.) */
   holds = new Set<number>();
   /** `top`: the shares of level 1, however they are known (`record-file.ts`, or told from above). */
-  constructor(readonly land: Land, private readonly top: (f: number, i: number, j: number) => Uint8Array) {}
+  constructor(readonly land: Land, private readonly top: (f: number, i: number, j: number) => Uint8Array) { land.wood = (x, y, z) => this.woodAt(x, y, z); }
+  /** METRE's pieces (whoever grows them puts them here, and lets them go), and level 7's shares for their trees. */
+  readonly metres = new Map<number, Metre>();
+  private readonly woods = new Map<string, Uint8Array>();
 
   /** What another helper has reckoned already, and what this one has: a square's shares and its land. */
   knows(name: string): boolean { return this.told.has(name) && this.handed.has(name); }
@@ -218,9 +232,10 @@ export class RecordMade {
     else { const leads = leadsOf(c.o, mixed(up, x, y)); yield; const walls = wallsOf(c.o, living(up, x, y)); yield; out = deal(up, x, y, leads, c.water, told, undefined, walls); }
     yield; return this.keep(this.told, name, out, SHARES);
   }
-  /** THE SQUARE, levels 2 to 7: everything the drawer takes. */
+  /** THE SQUARE, levels 2 to 8: everything the drawer takes. */
   *square(name: string): Steps<Square> {
-    const [l, f, i, j] = name.split('/').map(Number), up = yield* this.shares(nameOf(l - 1, f, i >> 2, j >> 2)), p = placeOf(l, f, i, j), big = yield* this.wide(name), c = yield* this.causes(p, big), u = this.told.get(name) ?? (yield* this.dealt(name, p, up, big, c));
+    const [l, f, i, j] = name.split('/').map(Number); if (l === NEAREST) return yield* this.nearest(name);
+    const up = yield* this.shares(nameOf(l - 1, f, i >> 2, j >> 2)), p = placeOf(l, f, i, j), big = yield* this.wide(name), c = yield* this.causes(p, big), u = this.told.get(name) ?? (yield* this.dealt(name, p, up, big, c));
     const h = new Float32Array(N), kind = new Uint8Array(N), wet = new Uint8Array(N), cover = new Uint8Array(N), T: Three = [0, 0, 0], { pole } = c.o, S: Square = { l, f, i, j, h, kind, wet, cover, lines: big.own }, H = big.h, two = 2 * p.step;
     for (let y = 0; y < SIDE; y += 1) {
       for (let x = 0; x < SIDE; x += 1) {
@@ -235,5 +250,55 @@ export class RecordMade {
     if (l < 5) { const cuts = new Float32Array(A.length / 6); for (let k = 0; k < cuts.length; k += 1) { const x = (A[k * 6] + A[k * 6 + 2]) / 2, y = (A[k * 6 + 1] + A[k * 6 + 3]) / 2; if (x < -16 || y < -16 || x > 144 || y > 144) continue; const [wide] = yield* this.cutAt(p, x, y, A[k * 6 + 5]); cuts[k] = wide < p.step ? wide / 2 : 0; } S.cuts = cuts; }
     if (l < 4) { const courses = new Float32Array((A.length / 6) * 5); for (let k = 0, o = 0; k < A.length; k += 6, o += 5) { courses[o] = A[k]; courses[o + 1] = A[k + 1]; courses[o + 2] = A[k + 2]; courses[o + 3] = A[k + 3]; courses[o + 4] = A[k + 5]; } S.courses = courses; yield; S.paper = paperOf(u, h, courses, p.step); }
     return S;
+  }
+
+  /** The square of a level a place (a unit way) lies in, and where in it: 0 to 1 each way. */
+  private under(l: number, x: number, y: number, z: number): { name: string; u: number; v: number } {
+    const P: Three = [x, y, z]; let f = 0, top = -1; for (let m = 0; m < 6; m += 1) { const d = dot(P, FACES[m]); if (d > top) { top = d; f = m; } }
+    const F = FACES[f], t = 4 ** l, a = (((x * F[3] + y * F[4] + z * F[5]) / top + 1) / 2) * t, b = (((x * F[6] + y * F[7] + z * F[8]) / top + 1) / 2) * t, i = Math.floor(a), j = Math.floor(b); return { name: nameOf(l, f, i, j), u: a - i, v: b - j };
+  }
+  /** How much of a place is wood by level 7, evenly between its samples; over 1 where it is needle wood. */
+  private woodAt(x: number, y: number, z: number): number {
+    const { name, u: s0, v: t0 } = this.under(7, x, y, z), u = this.woods.get(name); if (u === undefined) throw new Error(`nobody told the wood of ${name}`);
+    const X = s0 * CORE + EDGE, Y = t0 * CORE + EDGE, c = X | 0, r = Y | 0, s = X - c, q = Y - r, k = r * SIDE + c; let broad = 0, needle = 0;
+    for (let n = 0; n < 4; n += 1) { const o = (k + (n & 1) + (n >> 1) * SIDE) * MANY, w = ((n & 1) === 1 ? s : 1 - s) * (n > 1 ? q : 1 - q); broad += u[o + K.BROAD] * w; needle += u[o + K.NEEDLE] * w; }
+    const all = Math.min(1, (broad + needle) / WHOLE); return all > 0.001 && needle > broad ? 1 + all : all;
+  }
+  /** METRE by the record. What its own pieces say is where; how much, level 7 has said. */
+  private *nearest(name: string): Steps<Square> {
+    const [l, f, i, j] = name.split('/').map(Number), up = yield* this.shares(nameOf(7, f, i >> 2, j >> 2)), p = placeOf(l, f, i, j), { a0, b0, side, step } = p, P: Three = [0, 0, 0], own = pieceOf(l, f, i, j), found = new Set<number>([own]);
+    for (let y = 0; y <= SIDE - 1; y += 3) for (let x = 0; x <= SIDE - 1; x += 3) { facePoint(f, a0 + ((x - EDGE) / CORE) * side, b0 + ((y - EDGE) / CORE) * side, P); const n = whoAt(l, P[0], P[1], P[2]); for (let c = 0; c < n; c += 1) found.add(WHO.name[c]); }
+    // (Its trees ask how much of their ground is wood: that is told first.)
+    const lack = [...found].filter((n) => !this.metres.has(n)); for (const n of found) this.holds.add(n);
+    for (const n of lack) { const o = whereIs(n); for (let b = 0; b < 5; b += 1) for (let a = 0; a < 5; a += 1) { facePoint(o.f, o.a0 + (-TREES_ROUND + (a / 4) * (1 + 2 * TREES_ROUND)) * o.side, o.b0 + (-TREES_ROUND + (b / 4) * (1 + 2 * TREES_ROUND)) * o.side, P); const at = this.under(7, P[0], P[1], P[2]).name; if (!this.woods.has(at)) this.keep(this.woods, at, yield* this.shares(at), 24); } }
+    if (lack.some((n) => !this.metres.has(n))) yield lack.filter((n) => !this.metres.has(n));
+    const all = new Map<number, Metre>(); for (const n of found) { const m = this.metres.get(n); if (m === undefined) throw new Error(`no METRE piece ${n}`); all.set(n, m); }
+    const lay = Object.fromEntries(LAYERS.map((w) => [w, new Float32Array(N)])) as Pick<Layers, (typeof LAYERS)[number]>, ground = new Uint8Array(N), moist = new Float32Array(N);
+    for (let y = 0; y < SIDE; y += 1) {
+      for (let x = 0; x < SIDE; x += 1) {
+        const k = y * SIDE + x; facePoint(f, a0 + ((x - EDGE) / CORE) * side, b0 + ((y - EDGE) / CORE) * side, P); const many = whoAt(l, P[0], P[1], P[2]); let top = 0;
+        for (let c = 0; c < many; c += 1) {
+          const u = WHO.x[c], v = WHO.y[c], s = WHO.k[c], m = all.get(WHO.name[c]) as Metre, uu = Math.min(u, 158.99), vv = Math.min(v, 158.99), rd = (g: Float32Array | Uint16Array | Uint8Array): number => between(g as Float32Array, 160, uu, vv) * s;
+          lay.top[k] += rd(m.h); lay.soil[k] += rd(m.soil) / 1000; lay.sand[k] += rd(m.sand) / 1000; lay.gravel[k] += rd(m.gravel) / 1000; lay.sun[k] += rd(m.sun) / 255; lay.wet[k] += rd(m.wet) / 255;
+          if (s > top) { top = s; const e = Math.min(159, Math.round(v)) * 160 + Math.min(159, Math.round(u)); ground[k] = m.lies[e] & 127; moist[k] = m.wet[e] / 255; lay.worn[k] = (m.lies[e] & 128) !== 0 || m.gravel[e] > 1100 ? 1 : 0; }
+        }
+      }
+      if (y % ROWS === ROWS - 1) yield;
+    }
+    // WHERE by its own piece: rock where the soil is thin, wood under the crowns; and dealt level 7's shares.
+    const m = all.get(own) as Metre, T = m.trees, crowns = new Uint8Array(KEEPS * KEEPS), fray = new Float32Array(WIDE * WIDE), { hillNoise } = this.land.w;
+    for (let t = 0; t < T.length; t += 10) { if (T[t + 7] > 0) continue; const r = (T[t + 4] * 0.5) / step + 0.3; for (let y = Math.max(0, Math.ceil(T[t + 1] - r)); y <= Math.min(KEEPS - 1, T[t + 1] + r); y += 1) for (let x = Math.max(0, Math.ceil(T[t] - r)); x <= Math.min(KEEPS - 1, T[t] + r); x += 1) if (Math.hypot(x - T[t], y - T[t + 1]) <= r) crowns[y * KEEPS + x] = 1; }
+    for (let y = 0; y < WIDE; y += 1) for (let x = 0; x < WIDE; x += 1) { facePoint(f, a0 + ((x - REACH) / CORE) * side, b0 + ((y - REACH) / CORE) * side, P); fray[y * WIDE + x] = 0.7 * snoise(hillNoise, (P[0] * R) / 21, (P[1] * R) / 21, (P[2] * R) / 21) + 0.4 * snoise(hillNoise, (P[0] * R) / 8 + 5, (P[1] * R) / 8, (P[2] * R) / 8); }
+    yield;
+    const { leads, water } = leadsOfMetre(m, crowns, fray), u = deal(up, (i & 3) * 32, (j & 3) * 32, leads, water, toldNothing(), new Uint8Array(MANY)); yield;
+    const kind = new Uint8Array(N), wet = new Uint8Array(N), cover = new Uint8Array(N);
+    for (let k = 0; k < N; k += 1) {
+      const o = k * MANY; wet[k] = Math.round(255 * Math.min(1, moist[k])); kind[k] = LAND[LIES[ground[k]] ?? 'SOIL']; if (u[o + K.FRESH] > 0 || u[o + K.SEA] > 0) continue;
+      const q = leader(u, o), wood = u[o + K.BROAD] + u[o + K.NEEDLE]; cover[k] = Math.round((127 * wood) / WHOLE) + (wood > 0 && u[o + K.NEEDLE] >= u[o + K.BROAD] ? 128 : 0); if (serves(ground[k], q)) continue;
+      kind[k] = AS[q]; LAYER.soil = lay.soil[k]; LAYER.sand = lay.sand[k]; LAYER.gravel = lay.gravel[k]; LAYER.wet = lay.wet[k]; layersFor(q); lay.soil[k] = LAYER.soil; lay.sand[k] = LAYER.sand; lay.gravel[k] = LAYER.gravel; lay.wet[k] = LAYER.wet; wet[k] = Math.round(255 * Math.min(1, LAYER.wet));
+    }
+    const lines: number[] = [], A = m.lines, mt = metric(a0 + side / 2, b0 + side / 2), layers: Layers = { ...lay, knots: Float64Array.from(A), along: mt.along, skew: mt.skew, over: mt.over, x0: PIECE, y0: PIECE, per: 1 }, h = new Float32Array(N), cut = new Float32Array(N), over = new Float32Array(N);
+    for (let c = 0; c < A.length; c += 12) { const n = A[c + 8]; if (n < 0) continue; const x0 = A[c] - 16, y0 = A[c + 1] - 16, x1 = A[n * 12] - 16, y1 = A[n * 12 + 1] - 16, half = A[c + 3] / step + 3; if (Math.max(x0, x1) < -half || Math.max(y0, y1) < -half || Math.min(x0, x1) > CORE + half || Math.min(y0, y1) > CORE + half) continue; lines.push(x0, y0, x1, y1, A[c + 3], A[c + 7]); }
+    dig(layers, SIDE, EDGE, h, cut, over); return { l, f, i, j, h, kind, wet, cover, lines: Float32Array.from(lines), layers, cut, up: over };
   }
 }

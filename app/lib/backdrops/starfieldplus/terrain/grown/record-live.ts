@@ -5,20 +5,32 @@
  */
 import type { Source } from '../round/round';
 import { nameOf, type Square } from '../round/squares';
-import { DEEPEST } from './ball';
 import type { SharesHead } from './record-file';
 import type { FromRecord, Ingredients, Mate, ToRecord } from './record-helper';
 
 /** What the page needs of a thread (a `Worker` is one; a check puts its own there). */
 export type RecordThread = { postMessage(m: ToRecord, give?: Transferable[]): void; onmessage: ((e: { data: FromRecord }) => void) | null; onerror: ((e: ErrorEvent) => void) | null; terminate(): void };
-/** Squares kept, 0.15 MB each; the longest unasked go first. */
-const SQUARES = 220;
+/** Squares kept, so many bytes of them in all (0.15 MB each, on level 8 0.85); the longest unasked go first. */
+const BYTES = 60e6;
+const SMALL = 0.15e6;
+const LARGE = 0.85e6;
 /** The coarsest level made here: the two over it are the prepared world's file, or told from above. */
 const FROM = 2;
+/** ...and the finest: under it whoever draws makes them finer (`round/finer.ts`). */
+const TO = 8;
 
 export class RecordLand implements Source {
   private threads: (RecordThread | null)[] = [];
   private readonly squares = new Map<string, Square>();
+  /**
+   * Come, but not handed out yet. A LEVEL COMES IN WHOLE (`claude/fly-the-land` found it): a fine square beside one many times coarser stands over it or under it by hundreds of metres, a pit with straight walls. So it waits until nothing as
+   * coarse as itself or coarser is still wanted; till then what it lies in is drawn.
+   */
+  private readonly held = new Map<string, Square>();
+  private bytes = 0;
+  /** What was asked for last, and whether anything has come or gone since. */
+  private last: string[] = [];
+  private news = true;
   private want: string[] = [];
   private said = '';
   /** How many squares have come from each helper (one that is gone sends no more). */
@@ -26,7 +38,7 @@ export class RecordLand implements Source {
   /** Why both helpers are gone (null: they aren't): what is there stays, nothing more comes. */
   failed: string | null = null;
   /** Squares that have come and the helpers' milliseconds for them; those wanted now; when each helper's coarse world stood (its milliseconds). */
-  readonly told = { came: 0, ms: 0, want: 0, ready: [] as number[] };
+  readonly told = { came: 0, ms: 0, want: 0, ready: [] as number[], /** Pieces of land each helper has begun to grow, and the milliseconds of those it ended. */ grown: [[0, 0], [0, 0]] as [number, number][] };
   /**
    * `coarse`: who has levels 0 and 1, and whatever else is there beforehand (a square it has is never made). `line`: a new line between two threads, its two ends (a MessageChannel's).
    */
@@ -40,27 +52,41 @@ export class RecordLand implements Source {
   }
   /** One is gone: the other goes on alone. */
   private lose(hand: number, why: string): void {
-    const t = this.threads[hand]; if (t === null || t === undefined) return; t.onmessage = null; t.onerror = null; t.terminate(); this.threads[hand] = null; this.got[hand] = Infinity;
+    const t = this.threads[hand]; if (t === null || t === undefined) return; t.onmessage = null; t.onerror = null; t.terminate(); this.threads[hand] = null; this.got[hand] = Infinity; this.news = true; this.said = '';
     const left = this.threads.filter((o) => o !== null); if (left.length === 0) this.failed = why; for (const o of left) o.postMessage({ type: 'record-alone' });
   }
   private hear(m: FromRecord, hand: number): void {
     if (m.type === 'record-failed') { this.lose(hand, m.why); return; }
     if (m.type === 'record-ready') { this.told.ready.push(m.ms); return; }
-    this.got[hand] = m.no; this.told.came += 1; this.told.ms += m.ms; this.squares.delete(m.name); this.squares.set(m.name, m.square);
-    if (this.squares.size > SQUARES) this.squares.delete(this.squares.keys().next().value as string);
+    this.news = true; this.got[hand] = m.no; this.told.came += 1; this.told.ms += m.ms; this.told.grown[hand] = m.grown; this.held.set(m.name, m.square);
+  }
+  private keep(name: string, S: Square): void {
+    const size = (s: Square): number => (s.layers === undefined ? SMALL : LARGE);
+    if (!this.squares.delete(name)) this.bytes += size(S);
+    this.squares.set(name, S);
+    for (const [n, s] of this.squares) { if (this.bytes <= BYTES) break; this.squares.delete(n); this.bytes -= size(s); }
   }
   get(l: number, f: number, i: number, j: number): Square | null {
     const first = this.coarse.get(l, f, i, j); if (first !== null || l < FROM) return first;
     const name = nameOf(l, f, i, j), S = this.squares.get(name); if (S === undefined) return null;
     this.squares.delete(name); this.squares.set(name, S); return S;
   }
-  /** The drawer says in every picture what it lacks, the first the most. */
+  /** The drawer says in every picture what it lacks, the first the most. (A square finer than level 8 is made from the one of level 8 it lies in.) */
   ask(names: readonly string[]): void {
-    const over: string[] = []; this.want = [];
-    for (const n of names) { const l = Number(n.split('/')[0]); if (l < FROM || l > DEEPEST) over.push(n); else if (!this.squares.has(n)) this.want.push(n); }
+    // (Most pictures ask for just what the last one did, and nothing has come since.)
+    if (!this.news && names.length === this.last.length && names.every((n, k) => n === this.last[k])) return;
+    this.news = false; this.last = [...names];
+    const over: string[] = [], want = new Set<string>(); let least = Infinity;
+    for (const n of names) {
+      let l = Number.parseInt(n, 10), name = n; if (l < FROM) { over.push(n); continue; }
+      if (l > TO) { const [, f, i, j] = n.split('/').map(Number), k = 4 ** (l - TO); name = nameOf(TO, f, Math.floor(i / k), Math.floor(j / k)); l = TO; if (this.coarse.get(TO, f, Math.floor(i / k), Math.floor(j / k)) !== null) continue; }
+      if (this.squares.has(name) || this.held.has(name) || want.has(name)) continue;
+      want.add(name); least = Math.min(least, l);
+    }
+    for (const [n, S] of this.held) if (S.l < least) { this.held.delete(n); this.keep(n, S); }
     if (over.length > 0) this.coarse.ask(over);
-    this.told.want = this.want.length; const say = this.want.join(); if (say === this.said) return;
+    this.want = [...want]; this.told.want = want.size; const say = this.want.join(); if (say === this.said) return;
     this.said = say; for (const t of this.threads) t?.postMessage({ type: 'record-want', names: this.want, got: this.got });
   }
-  end(): void { this.threads.forEach((t) => { if (t !== null) { t.onmessage = null; t.onerror = null; t.terminate(); } }); this.threads = this.threads.map(() => null); this.squares.clear(); }
+  end(): void { this.threads.forEach((t) => { if (t !== null) { t.onmessage = null; t.onerror = null; t.terminate(); } }); this.threads = this.threads.map(() => null); this.squares.clear(); this.held.clear(); this.bytes = 0; }
 }
