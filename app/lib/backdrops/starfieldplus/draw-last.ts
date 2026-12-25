@@ -145,5 +145,5 @@ export function drawLast(f: DrawBodies): void {
 export function nearBand(state: StarState): string {
   const band = NEAR.get(state)?.band;
   if (band === undefined) return 'none';
-  return `${band.folds === null ? 'no block' : 'block'}/${band.at}/${band.next}/${band.now === null ? 'no sky' : `${band.now.grains.reduce((n, one) => n + one.length / 5, 0)} suns`}/${band.shown.toFixed(2)}`;
+  return `${band.folds === null ? 'no block' : 'block'}/${band.at}/${band.next}/${band.now === null ? 'no sky' : `${band.now.grains.reduce((n, one) => n + one.length / 6, 0)} suns`}/${band.shown.toFixed(2)}/eye ${band.open.toFixed(2)}`;
 }

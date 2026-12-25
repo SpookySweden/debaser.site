@@ -138,6 +138,9 @@ const GRAINS = 400_000;
 /** So many of them are dealt a picture, and they are kept by the way they lie (so those behind one cost nothing). */
 const DEALT = 12_000;
 const BINS = 8;
+/** Looking away from the heart the sky is darker, and the eye opens: so many times at the most, and so quickly (of the way, a picture). */
+const OPENS = 3;
+const OPENING = 0.025;
 type Sky = { old: Float32Array; young: Float32Array; eye: number; grains: Float32Array[] };
 export type Band = {
   old: Float32Array; young: Float32Array; field: SkyField | null; x: number; y: number; z: number; at: number;
@@ -148,9 +151,11 @@ export type Band = {
   next: number; bins: number[][];
   /** The sky that is seen: its table and its grains, and how far it has come in; and the next one, made and waiting for that to go. */
   now: Sky | null; wait: Sky | null; shown: number;
+  /** How far the eye has opened to the part of the sky it looks at (1: to the brightest there is; `OPENS` at the most). */
+  open: number;
   folds: Uint8Array | null; making: Generator<void, Uint8Array, void> | null;
 };
-export const newBand = (): Band => ({ old: new Float32Array(WAYS), young: new Float32Array(WAYS), field: null, x: Infinity, y: 0, z: 0, at: WAYS, eye: 0, next: GRAINS, bins: [], now: null, wait: null, shown: 0, folds: null, making: null });
+export const newBand = (): Band => ({ old: new Float32Array(WAYS), young: new Float32Array(WAYS), field: null, x: Infinity, y: 0, z: 0, at: WAYS, eye: 0, next: GRAINS, bins: [], now: null, wait: null, shown: 0, open: 1, folds: null, making: null });
 function wayOf(n: number, out: Float64Array): void {
   const face = Math.floor(n / (SIDE * SIDE));
   const u = (((n % SIDE) + 0.5) / SIDE) * 2 - 1;
@@ -220,10 +225,11 @@ function grainsOf(band: Band, many: number): void {
     const face = ax >= ay && ax >= az ? (x > 0 ? 0 : 1) : ay >= az ? (y > 0 ? 2 : 3) : z > 0 ? 4 : 5;
     const [u, v] = face < 2 ? [z / ax, y / ax] : face < 4 ? [x / ay, z / ay] : [x / az, y / az];
     const at = (face * SIDE + Math.min(SIDE - 1, ((v + 1) / 2) * SIDE | 0)) * SIDE + Math.min(SIDE - 1, ((u + 1) / 2) * SIDE | 0);
-    if (dealt(k, 3) > lightOfBand(band.old[at] / band.eye)) continue;
+    const seen = band.old[at] / band.eye, turn3 = dealt(k, 3);
+    if (turn3 > lightOfBand(seen * OPENS)) continue;
     // (Few bright and many faint, as suns are.)
     const bin = (face * BINS + Math.min(BINS - 1, ((v + 1) / 2) * BINS | 0)) * BINS + Math.min(BINS - 1, ((u + 1) / 2) * BINS | 0);
-    band.bins[bin].push(x, y, z, 0.2 + 0.7 * dealt(k, 4) ** 4, band.young[at] * 0.7 + 0.3 * dealt(k, 5) ** 3);
+    band.bins[bin].push(x, y, z, 0.2 + 0.7 * dealt(k, 4) ** 4, band.young[at] * 0.7 + 0.3 * dealt(k, 5) ** 3, neededFor(turn3) / Math.max(1e-6, seen));
   }
   band.next = end;
   // (The last sky's grains stand till all of this one's are dealt.)
@@ -233,12 +239,15 @@ function grainsOf(band: Band, many: number): void {
   }
 }
 const corner = new Float64Array(3);
+/** How much light a grain whose turn that is needs to be lit (`lightOfBand` turned round). */
+const neededFor = (turn: number): number => (-Math.log(Math.max(1e-9, 1 - turn)) / 0.45) ** (1 / LINE.bend) / LINE.gain;
 /** How much of all there could be a way of so much light has (1: as bright as the eye calls bright). */
 const lightOfBand = (seen: number): number => 1 - Math.exp(-((seen * LINE.gain) ** LINE.bend) * 0.45);
 /** The band's grains, each its own cell, on empty sky and through thin gas (never on a world: `kept`). */
 export function bandGrains(pixels: Uint32Array, w: number, h: number, band: Band, camera: Camera, share: number, old: number, young: number, kept: (x: number, y: number) => boolean): void {
   const sky = band.now;
   if (share <= 0 || sky === null) return;
+  const open = band.open;
   const wideEnough = Math.cos(Math.atan(Math.hypot(w, h) / 2 / camera.focal) + 0.16);
   const { fx, fy, fz, rx, ry, rz, ux, uy, uz, focal } = camera;
   const or = old & 255, og = (old >>> 8) & 255, ob = (old >>> 16) & 255, yr = young & 255, yg = (young >>> 8) & 255, yb = (young >>> 16) & 255;
@@ -247,7 +256,10 @@ export function bandGrains(pixels: Uint32Array, w: number, h: number, band: Band
    if (lit.length === 0) continue;
    binWay(bin, corner);
    if (corner[0] * fx + corner[1] * fy + corner[2] * fz < wideEnough) continue;
-   for (let i = 0; i < lit.length; i += 5) {
+   for (let i = 0; i < lit.length; i += 6) {
+    // (Not lit yet to an eye no wider open than this; and it comes up, not on, as the eye opens.)
+    const up = (open - lit[i + 5]) * 6;
+    if (up <= 0) continue;
     const x = lit[i], y = lit[i + 1], z = lit[i + 2];
     const depth = x * fx + y * fy + z * fz;
     if (depth < 0.2) continue;
@@ -256,7 +268,7 @@ export function bandGrains(pixels: Uint32Array, w: number, h: number, band: Band
     if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
     const at = sy * w + sx, was = pixels[at];
     if ((was & 0x808080) !== 0 || (was !== 0 && kept(sx, sy))) continue;
-    const light = lit[i + 3] * share, hot = lit[i + 4];
+    const light = lit[i + 3] * share * (up < 1 ? up : 1), hot = lit[i + 4];
     const r = Math.max(was & 255, light * (or + (yr - or) * hot)), g = Math.max((was >>> 8) & 255, light * (og + (yg - og) * hot)), b = Math.max((was >>> 16) & 255, light * (ob + (yb - ob) * hot));
     pixels[at] = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
    }
@@ -284,8 +296,9 @@ export function bandInto(sheet: Faint, band: Band, camera: Camera, w: number, h:
   const sky = band.now;
   if (share <= 0 || sky === null || sky.eye <= 0) return;
   sheet.any = true;
+  let brightest = 0;
   const { tile, across, down, r, g, b } = sheet;
-  const tableOld = sky.old, tableYoung = sky.young, by = LINE.gain / sky.eye, most = (LINE.most * share) / 255;
+  const tableOld = sky.old, tableYoung = sky.young, by = (LINE.gain * band.open) / sky.eye, most = (LINE.most * share) / 255;
   const or = old & 255, og = (old >>> 8) & 255, ob = (old >>> 16) & 255, yr = young & 255, yg = (young >>> 8) & 255, yb = (young >>> 16) & 255;
   for (let ty = 0, n = 0; ty < down; ty += 1) {
     const up = (h / 2 - ty * tile) / camera.focal;
@@ -301,15 +314,18 @@ export function bandInto(sheet: Faint, band: Band, camera: Camera, w: number, h:
       const iu = fu | 0, iv = fv | 0, du = fu - iu, dv = fv - iv;
       const at = (face * SIDE + iv) * SIDE + iu;
       const light = (tableOld[at] * (1 - du) + tableOld[at + 1] * du) * (1 - dv) + (tableOld[at + SIDE] * (1 - du) + tableOld[at + SIDE + 1] * du) * dv;
+      if (light > brightest) brightest = light;
       const seen = light * by;
       if (seen < 0.12) continue;
       const hot = (tableYoung[at] * (1 - du) + tableYoung[at + 1] * du) * (1 - dv) + (tableYoung[at + SIDE] * (1 - du) + tableYoung[at + SIDE + 1] * du) * dv;
-      const lit = most * lightOfBand(light / sky.eye);
+      const lit = most * lightOfBand((light * band.open) / sky.eye);
       r[n] += lit * (or + (yr - or) * hot);
       g[n] += lit * (og + (yg - og) * hot);
       b[n] += lit * (ob + (yb - ob) * hot);
     }
   }
+  const want = Math.max(1, Math.min(OPENS, (0.9 * sky.eye) / Math.max(1e-9, brightest)));
+  band.open += (want - band.open) * OPENING;
 }
 
 /* ------------------------------------------------------------------ 3. the dust of the worlds' plane */
