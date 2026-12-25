@@ -95,8 +95,8 @@ export function edgesOf(eye: Eye, wider: number, out: Float64Array): void {
 }
 /** Whether any of a node may lie in the picture with these edges. */
 export function within(n: Node, eye: Eye, edges: Float64Array): boolean {
-  const { hx, hy, mid: m, ea: a, eb: b } = n, low = n.low * eye.tall - (hx * hx + hy * hy) / (2 * RADIUS), hz = (n.high * eye.tall - low) / 2, r = RADIUS + low + hz, x = m[0] * r - eye.at[0], y = m[1] * r - eye.at[1], z = m[2] * r - eye.at[2];
-  for (let k = 0; k < 12; k += 3) { const p = edges[k], q = edges[k + 1], s = edges[k + 2]; if (-(x * p + y * q + z * s) > hx * Math.abs(a[0] * p + a[1] * q + a[2] * s) + hy * Math.abs(b[0] * p + b[1] * q + b[2] * s) + hz * Math.abs(m[0] * p + m[1] * q + m[2] * s)) return false; }
+  const { hx, hy, mid: m, ea: a, eb: b } = n, low = n.low * eye.tall - (hx * hx + hy * hy) / (2 * RADIUS), hz = (n.high * eye.tall - low) / 2, r = RADIUS + low + hz, x = m[0] * r - eye.at[0], y = m[1] * r - eye.at[1], z = m[2] * r - eye.at[2], reach = hx + hy + hz;
+  for (let k = 0; k < 12; k += 3) { const p = edges[k], q = edges[k + 1], s = edges[k + 2], d = -(x * p + y * q + z * s); if (d <= 0) continue; if (d > reach || d > hx * Math.abs(a[0] * p + a[1] * q + a[2] * s) + hy * Math.abs(b[0] * p + b[1] * q + b[2] * s) + hz * Math.abs(m[0] * p + m[1] * q + m[2] * s)) return false; }
   return true;
 }
 const UNDERS = 160, WIDE = new Float64Array(12), TRUE = new Float64Array(12), nearer = (a: Pick, b: Pick): number => a.far - b.far, sooner = (a: Node, b: Node): number => a.due - b.due, coarser = (a: Pick, b: Pick): number => Number(a.far >= 1e9) - Number(b.far >= 1e9) || a.node.g - b.node.g || a.far - b.far;

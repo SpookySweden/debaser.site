@@ -1,6 +1,6 @@
 // The land of this lane's bench: what lies packed in Temp/call-up/measure.html (eyes from 4 km down, turning forty degrees to either side near the ground and walking 22 m), and the drawer's own files as one script: as they are now, or as they were before this lane (old/).
 const fs = require('node:fs'), path = require('node:path'), ts = require('typescript'), { UNPACK } = require('../round-ground/pack.cjs'), PAGE = path.join(__dirname, '..', 'call-up', 'measure.html'), ROOT = path.join(__dirname, '..', '..'), ROUND = path.join(ROOT, 'app/lib/backdrops/starfieldplus/terrain/round');
-/** `plants`: [file, from, to], each found once; `old`: squares.ts and round.ts out of old/. */
+/** `plants`: [file, from, to], each found once; `old`: squares.ts, round.ts and words.ts out of old/. */
 function bundle(plants = [], old = false, name = 'ROUND') {
   const ids = new Map(), out = [], left = new Set(plants), add = (file) => { if (ids.has(file)) return ids.get(file); const id = ids.size, kept = path.join(__dirname, 'old', path.basename(file)); ids.set(file, id); let text = fs.readFileSync(old && fs.existsSync(kept) ? kept : file, 'utf8').replace(/\r\n/g, '\n');
     for (const p of plants) if (file.endsWith(p[0])) { if (text.split(p[1]).length !== 2) throw new Error(`not once in ${p[0]}: ${p[1]}`); text = text.replace(p[1], () => p[2]); left.delete(p); }
