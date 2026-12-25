@@ -528,7 +528,7 @@ const WIND_FAR = 0.25;
  * south of it from the north-west to the south-east, and on a world that turns the other way both the other way round. The more so the faster it turns and the farther from the equator (nothing is turned aside on it); a slow
  * world's weather is hardly drawn out at all. `LEANS`: how far east a streak runs for each step north, at the most.
  */
-const LEANS = 2.9;
+const LEANS = 2.2;
 const LEAN_ROWS = 128;
 const LEANT = new Float64Array(LEAN_ROWS + 2);
 function leanRows(belts: number, spin: number): void {
@@ -544,9 +544,11 @@ function leanRows(belts: number, spin: number): void {
   }
 }
 /** Where belts part the air comes down and dries: a clear lane, so much under the rest. */
-const PARTED = 0.3;
-const PATCHES_A_BELT = 1.7;
-const RISING = 0.16;
+const PARTED = 0.08;
+const PATCHES_A_BELT = 1.25;
+const RISING = 0.05;
+/** How much each finer patch has of the one before. */
+const SMALLER = 0.38;
 const SWINGS = 1.2;
 const SWING = 0.28;
 const WAVE_ASKED = 16;
@@ -589,11 +591,11 @@ function windRows(w: World, n: Noise, out: Float32Array, from: number, to: numbe
       const x = c * Math.cos(lon);
       const z = c * Math.sin(lon);
       let v = rises;
-      let amp = 0.5;
+      let amp = 0.72;
       let f = first;
       for (let o = 0; o < octaves; o += 1) {
         v += amp * snoise(n, x * f, s * f, z * f);
-        amp *= 0.5;
+        amp *= SMALLER;
         f *= 2.1;
       }
       out[j * DETAIL_W + i] = Math.min(1, Math.max(0, 0.5 + v));
@@ -5597,6 +5599,8 @@ const CLOUD_OUT = 0.15;
 const BENDS = 1.6;
 const SHUTS = 0.55;
 const SHUT_BY = 1.3;
+/** ...and how ragged its fine shapes make a cloud's edge (0.3 without the winds): few broad shapes, no crumbs. */
+const RAGGED = 0.12;
 /** ...and a great storm: its open eye (of its width), how far its air is wound (radians, at the middle), its arms: how many, how tightly, how strong; and the wall round the eye. */
 const EYE_OPEN = 0.075;
 const WOUND = 3.4;
@@ -5605,7 +5609,7 @@ const ARMS_WIND = 4.2;
 const ARMS = 0.4;
 const WALL = 0.3;
 /** (It lifts its own air, wherever it stands: the dry lane between two belts stops at its rim.) */
-const LIFTS = 0.16;
+const LIFTS = 0;
 
 /** The storm strength the last `cloudAt` found. */
 const STORM = new Float64Array(3);
@@ -5669,7 +5673,7 @@ function cloudOver(g: Weather, detail: Float32Array, lat: number, lon: number, s
   const out = cover < CLOUD_OUT ? 1 - cover / CLOUD_OUT : 0;
   // The grid says how much of the sky is cloud; the detail map says where: cloud wherever the map stands above the level
   // that leaves that share clear (so the shapes are the map's own, crisp-edged swirls, never a blurred grid square).
-  let d = whole ? coarse + (detailRead(detail, u * 4 + 137, mirror(vv * 4)) - 0.5) * 0.3 : coarse;
+  let d = whole ? coarse + (detailRead(detail, u * 4 + 137, mirror(vv * 4)) - 0.5) * (winds ? RAGGED : 0.3) : coarse;
   // (CLIMATE FIRST: a sky wholly under cloud is shut. Left at the old level it stood open wherever the map was under some 0.36.)
   if (winds) d += more + (cover > SHUTS ? (cover - SHUTS) * SHUT_BY : 0);
   return d - (0.72 - 0.42 * cover * 0.85) - out * out * 1.4;
