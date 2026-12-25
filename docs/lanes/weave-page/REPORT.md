@@ -13,3 +13,9 @@
 | 5 | 0.97 to 1.00 | 0.97 to 1.04 | **0.64 to 0.92** |
 
 *Fault:* every second leaf left out: 0.47 to 0.53 of the whole. Not within a tenth: the hollow at depth 5, and one way at depths 3 and 4.
+
+## Step 3: ten ordinary places by dice
+`Temp/WEAVE-PAGE/stills/ten-by-dice-3.png`, `-4.png`, `-5.png` (`ten.cjs`, one seed, none left out, nobody steers; the same ten at every depth, left to right and down: 1 to 5 anywhere in the matter, 6 to 8 anywhere in the room, 9 and 10 between two such). Growth 1, minute 27.
+**All thirty stand:** a net in every hollow, threads in every rope, no ragged end where a cloth runs out (a leaf reaches as far as its matter came from, by the coarse web's own word), no curtain. Cells with nothing in them: 0.2 to 4 in 100, but 12 at place 1 at depths 4 and 5. Gathering all leaves that face the eye: 2.8 to 7.5 s on one core, four such beside one another.
+**What isn't as good:** at depth 4 too many white specks in the hollows; few great ropes, for the dice seldom fall on one and growth 1 has fewer.
+**What it took:** light by the square of the thickness in eight slices through the layer (lane B's): without it six leaves behind one another are a wash. It is not the plain sum of matter any more; the matter itself is (step 2).

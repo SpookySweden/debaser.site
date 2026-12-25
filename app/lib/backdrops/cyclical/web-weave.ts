@@ -1,5 +1,4 @@
-import { type Piece, type View } from './web-still';
-import { LEAF, waysOf, type Leaf, type V3 } from './web-leaves';
+import { LEAF, waysOf, type Leaf } from './web-leaves';
 import { WEAVE_KERNEL } from './web-weave-kernel';
 import { TILE } from './web-zoom-law';
 import { tileAt, type Law, type Low, type Room, type Run } from './web-zoom';
@@ -7,10 +6,10 @@ import { tileAt, type Law, type Low, type Room, type Run } from './web-zoom';
 /**
  * THE WOVEN WEB: thin cloths, each a flat sheet of the even beginning (`web-leaves.ts`), folded by the same gravity as the web. The web's own run (`web-zoom.ts`) pushes a sheet all three ways: that bends, tilts and gathers it. What that run's mesh can't hold, the sheet's
  * own gravity does, strip by strip, on a mesh about half a cell wide; what meets is slowed to its neighbours' speed. So a hollow gets its close net and a rope its threads.
- * Three steps: `gather` (dear, once a sheet), `partsOf` (once a sheet: cut into parts of ten bytes, in boxes), `layWoven` (once a picture: only throws them).
+ * Three steps: `gather` (dear, once a sheet), `partsOf` (once a sheet: cut into parts of ten bytes, in boxes), `layWoven` (`web-throw.ts`, once a picture: only throws them).
  * The sums are lane A's (`Temp/WEAVE-A/maker.cjs`, `door.cjs`), after lane C's (`Temp/WEAVE-C/cloth.py`).
  */
-type WeaveKernel = Record<'even' | 'rippled' | 'coarse' | 'spans' | 'strip' | 'eased' | 'waves' | 'weighs' | 'told' | 'moved' | 'loose' | 'parted' | 'inboxes' | 'thrown' | 'dealt' | 'shining', (...a: number[]) => number>;
+type WeaveKernel = Record<'even' | 'rippled' | 'coarse' | 'spans' | 'strip' | 'eased' | 'waves' | 'weighs' | 'told' | 'moved' | 'loose' | 'parted' | 'inboxes' | 'thrown' | 'sliced' | 'dealt' | 'shining', (...a: number[]) => number>;
 export type WeaveRoom = Omit<Room, 'run'> & { run: WeaveKernel };
 let code: WebAssembly.Module | null = null;
 export function newWeaveRoom(pages = 256): WeaveRoom {
@@ -35,13 +34,13 @@ export function newWeaveRoom(pages = 256): WeaveRoom {
     most: () => most,
   };
 }
-const floats = (room: WeaveRoom): Float32Array => new Float32Array(room.memory.buffer);
-const put = (room: WeaveRoom, list: ArrayLike<number>): number => {
+export const floats = (room: WeaveRoom): Float32Array => new Float32Array(room.memory.buffer);
+export const put = (room: WeaveRoom, list: ArrayLike<number>): number => {
   const at = room.take(list.length * 4 + 16);
   floats(room).set(list, at / 4);
   return at;
 };
-const putWhole = (room: WeaveRoom, list: ArrayLike<number>): number => {
+export const putWhole = (room: WeaveRoom, list: ArrayLike<number>): number => {
   const at = room.take(list.length * 4 + 16);
   new Int32Array(room.memory.buffer, at, list.length).set(list);
   return at;
@@ -219,8 +218,8 @@ export function gather(room: WeaveRoom, { law, near, far, gs, wide: P, depth }: 
   return out;
 }
 
-/** How a sheet is cut and shown. `boxes`: so many a way over `reach` (picture widths) each way. `cells`: parts to a picture's width, `per`: so many at the most in one of a rope's cells, from one leaf. `half`: how deep in full light, before and behind; it dies away over as much again. */
-export const PARTS = { boxes: 24, reach: 0.8, cells: 380, per: 3, half: 0.2, loose: 96, seats: 200_000, shine: [0, 0, 0, 0, 0.55, 1.3, 1.3], gap: 1 / 2000 };
+/** How a sheet is cut and shown. `boxes`: so many a way over `reach` (picture widths) each way. `cells`: parts to a picture's width, `per`: so many at the most in one of a rope's cells, from one leaf. `gap`: a galaxy to a cube of even matter so wide (map widths). */
+export const PARTS = { boxes: 24, reach: 0.8, cells: 380, per: 3, loose: 96, seats: 200_000, gap: 1 / 2000 };
 /** A sheet ready to be thrown: five numbers a part, in boxes; and its galaxies (x, y, z, luck, dice). */
 export type Woven = { way: number; number: number; count: number; first: Int32Array; parts: Uint16Array; stars: Float32Array; many: number };
 /** A sheet cut into its parts: every piece between four dots a part to a cell. */
@@ -259,44 +258,4 @@ export function partsOf(room: WeaveRoom, { leaf, at: X, go: V }: Sheet, P: numbe
   const made: Woven = { way, number, count, first: new Int32Array(buffer, first, boxes ** 3 + 1).slice(), parts: new Uint16Array(buffer, out, ((count + 7) & ~3) * 5).slice(), stars: new Float32Array(buffer, stars, many * 5).slice(), many };
   room.back(start);
   return made;
-}
-
-/** A patch's leaves as the helper of the pictures holds them, in a kernel of their own. */
-export type Held = { room: WeaveRoom; leaves: { way: number; number: number; count: number; first: number; parts: number; stars: number; many: number }[]; wide: number };
-export const holdNone = (wide: number): Held => ({ room: newWeaveRoom(64), leaves: [], wide });
-export function holdLeaf({ room, leaves }: Held, { way, number, count, first, parts, stars, many }: Woven): void {
-  const p = room.take(parts.byteLength + 16);
-  new Uint16Array(room.memory.buffer, p, parts.length).set(parts);
-  leaves.push({ way, number, count, many, first: putWhole(room, first), parts: p, stars: put(room, stars) });
-}
-/** Once a picture and patch: its leaves thrown, ADDED to `lit` and `far` (`web-still.ts`). `shares`: how much each way's leaves count for. */
-export function layWoven({ room, leaves, wide: P }: Held, piece: Piece, view: View, lit: Float32Array, far: Float32Array, shares: readonly number[] = [1, 1, 1]): void {
-  const { run, take } = room;
-  const start = room.mark();
-  const { w, h, right, down, ahead, lens, size, depth } = view;
-  const width = 2 * lens * size;
-  const cells = w * h;
-  const L = take((cells + 1) * 16);
-  const D = take((cells + 1) * 4);
-  const F = (): Float32Array => floats(room);
-  F().fill(0, L / 4, L / 4 + (cells + 1) * 4);
-  F().fill(0, D / 4, D / 4 + cells + 1);
-  const zoom = P / width;
-  const off = (v: V3 | readonly number[]): number => -(v[0] * piece.at[0] + v[1] * piece.at[1] + v[2] * piece.at[2]) / width;
-  const e = take(80);
-  const { half } = PARTS;
-  // (Even matter weighs 1 in a cell: a leaf stands for a layer a quarter of its own picture thick, and what is lit is one and a half times twice `half` deep.)
-  const gain = (zoom * zoom * zoom) / LEAF.per / (3 * half);
-  const shine = PARTS.shine[Math.max(0, Math.min(6, Math.round(depth)))];
-  for (const leaf of leaves) {
-    const share = shares[leaf.way];
-    if (share < 0.004) continue;
-    F().set([...right.map((v) => v * zoom), off(right), ...down.map((v) => v * zoom), off(down), ...ahead.map((v) => v * zoom), off(ahead) - size / width, size / width, w / 2, h / 2, w, half, gain * share, piece.ball / P, 0], e / 4);
-    run.thrown(leaf.parts, leaf.count, leaf.first, PARTS.boxes, PARTS.reach, e, w, h, L, D);
-    if (leaf.many > 0 && shine > 0) run.shining(leaf.stars, leaf.many, e, shine * share, w, h, L);
-  }
-  const f = F();
-  for (let i = 0; i < cells * 4; i += 1) lit[i] += f[L / 4 + i];
-  for (let i = 0; i < cells; i += 1) far[i] += f[D / 4 + i];
-  room.back(start);
 }
