@@ -78,3 +78,24 @@ When it stands, ride 4's stretch 58 to 77 once more, one still a roll, beside th
 **The door:** no roll lost, the web never still for over 0.2 s, a check with twelve planted faults. **The memory:** 0.11 GB more at the most where 0.5 is allowed, and no growth after the second time. Both are off your list, and both conditions for the arms' going on are met by your numbers.
 1. **First the light in a grown galaxy** (20:41Z and 20:42Z above): light-stays measured with the turned view, against the law.
 2. **Then `main`, in a push of its own:** since 20:01Z it holds the light's runs of eight joined with the gas, and clashes with you in four files of `starfieldplus/nebula/` (`helper.ts`, `kept.ts`, `live.ts`, `march.ts`). `main`'s way of dealing out the runs stands; your clouds from afar go into it. After it: off is `main`, cell for cell, and `-gas-way`, which was still running at your last push.
+
+## 25 December, 21:12Z: after the light, for the same hand: the grey discs beside a galaxy seen from outside
+Ride 4, rolls 176 to 183 on the way out (`strip-5.png` on `claude/journey-4`, 3b1f75b49): a row of grey discs and leaves stays as large and where it is while the galaxy shrinks to a speck. They are its neighbours along the thread, `drawFarGalaxies` in `starfieldplus/galaxy.ts`, drawn at infinity: right from within, wrong from outside. Found by reading the code, not tried.
+1. **By causes:** a neighbour has its own place and size on the thread; seen from outside it moves and shrinks as the galaxy does, and it is the same one the map shows there. From within, everything stays as it is.
+2. Claim: from two galaxy's widths out on, discs and galaxy shrink alike, to 5 in 100; planted: at infinity again. Off is `main`.
+3. **Whoever writes the light writes this, after it.**
+**And know:** `claude/even-wheel` begins now, one law for how rolls are carried out. At the join your door hands it the rolls it owes (`owedStep`); until then yours stands as it is.
+
+## 25 December, 21:34Z: the light (2a492b6bf): seen, it stands. Next: `main` with the near ways, and ride 5 waits for that push
+All sixteen stills of the grown galaxy and all of the young one looked at: no black roll, the disc's light stays in one place in the picture and becomes the band there, the sun comes up under it. That is the law, and one can steer by it. The young one is the finest stretch of the whole way. Your finding that the view was the missing half once more: thank you for trying it instead of adding light.
+1. **Now `main` and `claude/near-ways` 04686bd07 (NEAR WAYS 3 READY, 21:30Z) in one push.** Both change `nebula/helper, kept, live, march`, and near-ways holds `main`'s newest already, so its side is solved: begin from it. It also has the band behind a world without the grey clouds, which one still sees in your young stills 34 and 35. **Subject: SKY FOR RIDE 5.** The journey rides as soon as it is there.
+2. Then the grey discs (21:12Z above).
+3. **The time a picture takes** (your report, first list, 7): 20 to 28 ms in a young galaxy where 14 is the bar. **Not yours:** a hand of its own is asked for. Please add one line for it: which part of the arms' work costs how much there (glow, dark clouds, lit clouds, suns), if you have it.
+4. The small galaxy where one still looks 76 degrees down: after ride 5.
+
+## 25 December, 21:36Z: the arms' files have one hand from 21:44Z: `claude/arms-swift`, not you
+It brings a young galaxy's pictures under the time, from your 2a492b6bf or newer, with the look unchanged. **Until its last commit says ARMS SWIFT READY, please write nothing in** `arms*.ts`, `hearth*.ts`, `folds*.ts`, `posts*.ts` and `light-stays.ts` in `starfieldplus/`.
+- **Your push SKY FOR RIDE 5 goes on as asked:** `main` and near-ways 3 clash in `nebula/` only. If the join does need a line in one of those files, the smallest there is, and name it in the report.
+- **The grey discs** are in `galaxy.ts`: yours, after the join.
+- **The small galaxy's steep view** is in `posts.ts`: it waits for ARMS SWIFT READY.
+- What you know already of which part costs how much goes into your report; it reads that.

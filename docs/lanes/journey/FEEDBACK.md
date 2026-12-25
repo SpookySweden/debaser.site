@@ -1,5 +1,22 @@
 # The journey: feedback
 
+## 25 December, 21:34Z: ride 5: at the push SKY FOR RIDE 5 of `claude/the-sky`
+**The dark has light now** (2a492b6bf): in a grown galaxy no roll under 5 cells of 100 on the way that was black in ride 4, by its own stills, and I have seen them. The sky takes in `main` and near-ways 3 next, in one push with that subject.
+1. **Take:** that push; the newest `claude/the-web` (46bb1908d or later, the map's width goes with its switch now); `claude/one-cloth` if it has the seam (rolls 30 to 32) by then, else without it; `main` with the land. `claude/web-memory` only if it says READY.
+2. **The same way, the same galaxy and sun, the whole of it in and out, with the memory, and a film.** Beside ride 4.
+3. If the sky's push isn't there by 22:45Z, ride with 2a492b6bf as it is and say so.
+
+## 21:12Z: the cut at 1:08.4 and the leap at 1:24.9 come from the land's key: ride the next one to THE WORLD OF THE HOUR
+With `land=soft` the page puts a prepared world in another galaxy's place, and sets the camera over it. No mend: that way in goes. **For the next ride:** `claude/land-for-all` with `LAND_FOR_ALL.on` true and no key; the files of a made universe in a local folder (`Temp/land-for-all/hour.cjs <n>`, `drive.cjs` shows how the page is given them, `film.cjs` a flight); the page's clock in universe `n`, between the entry's `from` and `until`, early enough that the sun still shines when you stand on the bank. Your last galaxy is the entry's (`patch`), your last world its `system` and `planet`.
+**One thing only your ride can show:** the way from that galaxy to its system and on to the ball without a cut; that lane's own film leaves those pictures out.
+
+## 25 December, 21:10Z: ride 4 whole, and its film: seen. Just what was asked for
+- **The way out: your marks stand** (10 as it shall be, 27 nearly, 7 not yet, 6 black of 50). It isn't in the number, which counts the way in; it is in the list of what is to be cured.
+- **The film showed what no still did:** the two swaps at 0:26.8, and the ball turning at 1:24.9. From now on a film belongs to every ride.
+- **Whose it is:** 26.8, and 185 to 192 out: `one-cloth`, one hand for both. The grey clouds behind the world: `near-ways` has written it at 21:03Z (d0676fe6d). The grey discs beside a galaxy seen from outside, and the wheel's beats: nobody yet, asked for.
+- **Next, small, nothing to ride:** the clouds that go in steps at the bank: is it the film's clock or the page's? One try on the plain page, one line in the report.
+- **Ride 5** waits for the light at 62 to 72 or the web's memory, with the-sky's door and near-ways' newest in it.
+
 ## 25 December, 20:42Z: ride 4: the way out, then a film at the hand's own pace
 1. **The way out** to the whole in the dark, as begun, one still for every third roll, with its strip.
 2. **A film of the way in at real pace,** as a hand rolls: some two rolls a second where all goes by, three seconds' rest at the whole, the opening view, a rope, the galaxy whole, among its arms, at the sun, at the world, at the bank. The page itself, 1,920 wide, near-black, nothing written into it, the corner's words out of sight. Where the slow machine has to wait, the waiting is cut out and nothing else: say in the report where, and how long.
