@@ -26,7 +26,8 @@ extern u8 __heap_base;
 #define MOST 1200
 #define EACH 16
 #define SHELVES 72
-#define NODES 1600000
+/* (How many places can be asked for in the clouds of two neighbouring shelves: by the window.) */
+static i32 NODES;
 static f32 *P, *CLOUDS, *T, *ROSE, *BLUE, *FAR_, *COARSE, *NODE; static u32 *PIX; static u8 *FOLD[FINE];
 static u32 top_, base_; static i32 WORK, TILES, DRAWN;
 static u32 room(u32 bytes) { const u32 at = (top_ + 63) & ~63u; top_ = at + bytes; return at; }
@@ -34,11 +35,11 @@ static i32 grown(void) { const u32 have = __builtin_wasm_memory_size(0) * 65536u
 #define EXPORT(n) __attribute__((export_name(n)))
 EXPORT("open") i32 open_(void) {
   top_ = (u32)&__heap_base; P = (f32 *)room(512); CLOUDS = (f32 *)room(MOST * EACH * 4); for (i32 k = 0; k < FINE; k += 1) { const i32 n = (SIDE >> k) + 1; FOLD[k] = (u8 *)room(n * n * n + 64); }
-  NODE = (f32 *)room(NODES * 4 + 64); base_ = top_; return grown();
+  base_ = top_; return grown();
 }
 /** Rooms for a window of so many dots (rows a whole number of fours wide). */
 EXPORT("window") i32 window_(i32 w, i32 h) {
-  top_ = base_; const u32 n = (u32)((w + 3) & ~3) * ((h + 3) & ~3); const u32 a = room(n * 4), b = room(n * 4), c = room(n * 4), d = room(n * 4), e = room(n / 4 + 64), f = room(n * 4); if (!grown()) return 0;
+  top_ = base_; const u32 n = (u32)((w + 3) & ~3) * ((h + 3) & ~3); const u32 a = room(n * 4), b = room(n * 4), c = room(n * 4), d = room(n * 4), e = room(n / 4 + 64), f = room(n * 4); NODES = (i32)n * 8 + 65536; const u32 g = room((u32)NODES * 4 + 64); if (!grown()) return 0; NODE = (f32 *)g;
   T = (f32 *)a; ROSE = (f32 *)b; BLUE = (f32 *)c; FAR_ = (f32 *)d; COARSE = (f32 *)e; PIX = (u32 *)f; return 1;
 }
 EXPORT("at") i32 at_(i32 what) { return what == 0 ? (i32)P : what == 1 ? (i32)CLOUDS : what == 2 ? (i32)FOLD[0] : what == 3 ? (i32)PIX : what == 4 ? (i32)T : what == 5 ? (i32)FAR_ : what == 6 ? (i32)ROSE : (i32)BLUE; }
@@ -67,11 +68,12 @@ static inline V foldsOf(f32 fine, V x, V y, V z) {
 static inline f32 log2_(f32 v) { union { f32 f; i32 i; } b; b.f = v; const f32 e = (f32)((b.i >> 23) - 127); b.i = (b.i & 0x7fffff) | 0x3f800000; const f32 m = b.f - 1; return e + m * (1.4249f + m * (-0.5890f + m * 0.1641f)); }
 static inline V smooth(f32 a, f32 b, V x) { const V t = MIN(MAX(MUL(SUB(x, F(a)), F(1 / (b - a))), F(0)), F(1)); return MUL(MUL(t, t), SUB(F(3), ADD(t, t))); }
 static inline f32 smooth1(f32 a, f32 b, f32 x) { f32 t = (x - a) / (b - a); t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); }
-/** The cuts: straight ahead each way, and through the corners of a cube. */
-#define C3 0.57735027f
-static const f32 AXES[7][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}, {C3, C3, C3}, {C3, C3, -C3}, {C3, -C3, C3}, {-C3, C3, C3}};
+/** The cuts, by which way they face: four round the horizon (one is nearly always level with a cloud), four half way up, one straight up. */
+#define CUTS 9
+#define C2 0.70710678f
+static const f32 AXES[CUTS][3] = {{1, 0, 0}, {C2, 0, C2}, {0, 0, 1}, {-C2, 0, C2}, {0, 1, 0}, {C2, C2, 0}, {-C2, C2, 0}, {0, C2, C2}, {0, C2, -C2}};
 /** One cloud as this picture has it. */
-typedef struct { i32 lit, blue, x0, y0, tw, th, step, node, did; f32 much, small, far, o[3], d0[3], dx[3], dy[3], cut[7], fine1, fine2, s[3]; } One;
+typedef struct { i32 lit, blue, x0, y0, tw, th, step, node, did; f32 much, small, far, o[3], d0[3], dx[3], dy[3], cut[CUTS], n[CUTS][3], fine1, fine2, s[3]; } One;
 static One ONES[MOST]; static i32 FIRST[SHELVES + 1], NEXT[MOST * 2]; static f32 PART[MOST * 2];
 /** Which part of the screen it covers, along one of its ways: `c` its middle, `rr`, `rf`, `ff` how far it reaches; nought when all of it. */
 static i32 spans(f32 cr, f32 cf, f32 rr, f32 rf, f32 ff, f32 *lo, f32 *hi) {
@@ -93,19 +95,20 @@ static void torn(One *c, i32 w4, i32 tx1) {
       // How much of it lies along the line, ahead of the eye: half the way through it, as it was outside.
       const V long_ = SQRT(dd), half = SQRT(MAX(q, zero)), out = ADD(MUL(tm, long_), half), in = SUB(MUL(tm, long_), half), ahead = MUL(MAX(zero, SUB(out, MAX(in, zero))), F(0.5f));
       const V may = wasm_v128_and(wasm_f32x4_gt(q, F(-0.12f)), wasm_f32x4_gt(out, zero)); if (!wasm_v128_any_true(may)) { PUT(to + j * wide + i, lit ? zero : none); if (lit) PUT(to + (ny + j) * wide + i, zero); continue; }
-      WORK += 1; V f1 = zero, f2 = zero, f3 = zero;
-      for (i32 k = 0; k < 7; k += 1) { if (c->cut[k] <= 0) continue; const f32 *n = AXES[k]; const V dn = ADD(ADD(MUL(F(n[0]), d[0]), MUL(F(n[1]), d[1])), MUL(F(n[2]), d[2])); const f32 on = o[0] * n[0] + o[1] * n[1] + o[2] * n[2];
+      WORK += 1; V f1 = zero, f2 = zero, f3 = zero, A_[CUTS], B_[CUTS], E_[CUTS], G_[CUTS];
+      for (i32 k = 0; k < CUTS; k += 1) { if (c->cut[k] <= 0) continue; const f32 *n = c->n[k]; const V dn = ADD(ADD(MUL(F(n[0]), d[0]), MUL(F(n[1]), d[1])), MUL(F(n[2]), d[2])); const f32 on = o[0] * n[0] + o[1] * n[1] + o[2] * n[2];
         // (Seen too flat, from close by: held inside the cloud.)
         const V safe = SEL(dn, F(1e-9f), wasm_f32x4_gt(wasm_f32x4_abs(dn), F(1e-9f))); V t = DIV(F(-on), safe); const V r = MUL(ADD(half, F(0.25f)), DIV(one, long_)); t = MIN(MAX(t, SUB(tm, r)), ADD(tm, r)); t = MAX(t, zero);
         const V a = ADD(F(o[0]), MUL(t, d[0])), b = ADD(F(o[1]), MUL(t, d[1])), e = ADD(F(o[2]), MUL(t, d[2])); const f32 sh = k * 0.371f;
-        const V g1 = foldsOf(c->fine1, ADD(F(c->s[0] + sh), MUL(a, F(lit ? 0.33f : 0.33f * P[15]))), ADD(F(c->s[1]), MUL(b, F(0.22f))), ADD(F(c->s[2] + sh), MUL(e, F(0.3f))));
-        const V g2 = foldsOf(c->fine2, ADD(ADD(F(c->s[1] + sh), MUL(a, F(1.05f))), MUL(g1, F(0.25f))), ADD(F(c->s[2]), MUL(b, F(0.75f))), SUB(ADD(F(c->s[0] + sh), MUL(e, F(0.95f))), MUL(g1, F(0.25f))));
-        const V m = F(c->cut[k]); f1 = ADD(f1, MUL(SUB(g1, F(0.52f)), m)); f2 = ADD(f2, MUL(SUB(g2, F(0.5f)), m));
+        const V g1 = foldsOf(c->fine1, ADD(F(c->s[0] + sh), MUL(a, F(lit ? 0.33f : 0.33f * P[15]))), ADD(F(c->s[1]), MUL(b, F(lit ? 0.26f : 0.5f))), ADD(F(c->s[2] + sh), MUL(e, F(0.3f))));
+        A_[k] = a; B_[k] = b; E_[k] = e; G_[k] = g1; f1 = ADD(f1, MUL(SUB(g1, F(0.52f)), F(c->cut[k]))); }
+      // (Right at the eye there is little of it; its rim thins out, never cut.)
+      const V rim = MUL(MIN(zero, SUB(MUL(q, F(3.2f)), one)), F(0.75f)), great = ADD(ADD(MUL(ahead, F(1.15f)), MUL(f1, F(2.1f))), ADD(rim, F(lit ? -0.16f : -0.34f))), near = smooth(0, 0.6f, out);
+      for (i32 k = 0; k < CUTS; k += 1) { if (c->cut[k] <= 0) continue; const f32 sh = k * 0.371f; const V a = A_[k], b = B_[k], e = E_[k], g1 = G_[k];
+        const V g2 = foldsOf(c->fine2, ADD(ADD(F(c->s[1] + sh), MUL(a, F(1.05f))), MUL(g1, F(0.25f))), ADD(F(c->s[2]), MUL(b, F(lit ? 0.8f : 1.05f))), SUB(ADD(F(c->s[0] + sh), MUL(e, F(0.95f))), MUL(g1, F(0.25f)))); f2 = ADD(f2, MUL(SUB(g2, F(0.5f)), F(c->cut[k])));
         // (Near by, small ones in what those have left: they come up from nothing as one comes near.)
         if (c->small > 0) f3 = ADD(f3, MUL(SUB(foldsOf(c->fine2 + 1.75f, ADD(ADD(F(c->s[2] + sh), MUL(a, F(3.5f))), MUL(g2, F(0.35f))), ADD(F(c->s[0]), MUL(b, F(2.4f))), SUB(ADD(F(c->s[1] + sh), MUL(e, F(3.2f))), MUL(g2, F(0.35f)))), F(0.5f)), F(c->cut[k] * c->small))); }
-      f2 = ADD(f2, f3);
-      // (Right at the eye there is little of it; its rim thins out, never cut.)
-      const V rim = MUL(MIN(zero, SUB(MUL(q, F(8)), one)), F(0.9f)), v = ADD(ADD(ADD(MUL(ahead, F(1.15f)), MUL(f1, F(2.1f))), MUL(f2, F(lit ? 0.55f : 1.0f))), ADD(rim, F(lit ? -0.3f : -0.3f))), near = smooth(0, 0.6f, out);
+      f2 = ADD(f2, f3); const V v = ADD(great, MUL(f2, F(lit ? 0.55f : 1.0f)));
       if (!lit) { PUT(to + j * wide + i, SEL(SUB(v, MUL(SUB(one, near), F(1.5f))), none, may)); continue; }
       const V much = MUL(smooth(0, 0.7f, v), wasm_v128_and(near, may)), qq = MAX(q, zero); PUT(to + j * wide + i, much); PUT(to + (ny + j) * wide + i, MUL(MUL(much, ADD(F(0.25f), MUL(F(0.95f), MUL(qq, qq)))), MAX(F(0.15f), ADD(F(0.8f), MUL(F(1.7f), f2)))));
     } }
@@ -126,11 +129,11 @@ static void laid(One *c, i32 w4, i32 tx1, i32 ty1, f32 part) {
     *coarse = wasm_f32x4_extract_lane(MAX(MAX(top, wasm_i32x4_shuffle(top, top, 2, 3, 0, 1)), wasm_i32x4_shuffle(MAX(top, wasm_i32x4_shuffle(top, top, 2, 3, 0, 1)), top, 1, 0, 0, 0)), 0);
   }
 }
-/** All `many` of them, near to far: what comes through, how far off what hides stands, and the light. CLOUDS: 0 to 2 where, 3, 4 which way (cosine, sine), 5 to 7 how large, 8 to 10 its own place in the folds, 11 what: 0 dark, 1 rose, 2 blue; 12: how much of it there is. */
+/** All `many` of them, near to far: what comes through, how far off what hides stands, and the light. CLOUDS: 0 to 2 where, 3, 4 which way (cosine, sine), 5 to 7 how large, 8 to 10 its own place in the folds, 11 what: 0 dark, 1 rose, 2 blue; 12: how much of it there is; 14: how many times as tall it stands. */
 EXPORT("clouds") void clouds(i32 w, i32 h, i32 many) {
   const i32 w4 = (w + 3) >> 2, h4 = (h + 3) >> 2, all = w4 * h4 * 16; WORK = TILES = DRAWN = 0; for (i32 i = 0; i < all; i += 4) { PUT(T + i, F(1)); PUT(ROSE + i, F(0)); PUT(BLUE + i, F(0)); PUT(FAR_ + i, F(0)); } for (i32 i = 0; i < w4 * h4; i += 1) COARSE[i] = 1;
   for (i32 k = 0; k <= SHELVES; k += 1) FIRST[k] = -1; i32 used = 0, n = 0; const f32 *R = P + 6, *U = P + 9, *A = P + 3; const f32 rl = 1 / __builtin_sqrtf(R[0] * R[0] + R[1] * R[1] + R[2] * R[2]), fine_ = P[14];
-  for (i32 i = 0; i < many; i += 1) { const f32 *q = CLOUDS + i * EACH; const f32 ca = q[3], sa = q[4]; f32 r[3] = {q[5], q[6], q[7]}; const f32 X = q[0] - P[0], Y = q[1] - P[1], Z = q[2] - P[2], far = __builtin_sqrtf(X * X + Y * Y + Z * Z);
+  for (i32 i = 0; i < many; i += 1) { const f32 *q = CLOUDS + i * EACH; const f32 ca = q[3], sa = q[4]; const f32 tall = q[14] > 0 ? q[14] : 1; f32 r[3] = {q[5], q[6] * tall, q[7]}; const f32 X = q[0] - P[0], Y = q[1] * tall - P[1], Z = q[2] - P[2], far = __builtin_sqrtf(X * X + Y * Y + Z * Z);
     // (In the cloud's own numbers: each way by its own size.)
 #define OWN(o, x, y, z) { (o)[0] = ((x) * ca + (z) * sa) / r[0]; (o)[1] = (y) / r[1]; (o)[2] = (-(x) * sa + (z) * ca) / r[2]; }
     const f32 reach = r[0]; const f32 cf = X * A[0] + Y * A[1] + Z * A[2]; if (cf < -reach || q[12] <= 0) continue; One *c = &ONES[n]; f32 a_[3] = {A[0], A[1], A[2]};
@@ -143,11 +146,14 @@ EXPORT("clouds") void clouds(i32 w, i32 h, i32 many) {
     x0 = x0 < 0 ? 0 : x0; y0 = y0 < 0 ? 0 : y0; x1 = x1 > w ? w : x1; y1 = y1 > h ? h : y1; c->x0 = (i32)x0 >> 2; c->y0 = (i32)y0 >> 2; c->tw = (((i32)x1 + 3) >> 2) - c->x0; c->th = (((i32)y1 + 3) >> 2) - c->y0; if (c->x0 + c->tw > w4) c->tw = w4 - c->x0; if (c->y0 + c->th > h4) c->th = h4 - c->y0; if (c->tw <= 0 || c->th <= 0) continue;
     c->lit = q[11] > 0; c->blue = q[11] > 1.5f; c->much = P[12] * q[12] * comes * (c->lit ? 0.95f : 0.93f); c->far = far;
     OWN(c->o, -X, -Y, -Z); for (i32 k = 0; k < 3; k += 1) { const f32 *d = ways[k == 0 ? 2 : k == 1 ? 0 : 1]; f32 *to = k == 0 ? c->d0 : k == 1 ? c->dx : c->dy; OWN(to, d[0], d[1], d[2]); } for (i32 k = 0; k < 3; k += 1) { c->dy[k] = -c->dy[k]; c->d0[k] -= c->dx[k] * w * 0.5f + c->dy[k] * h * 0.5f; }
+    // (What one comes close to one sees into, or the light goes out as one flies through: by how far off its middle one is, in its own sizes.)
+    { const f32 off_ = __builtin_sqrtf(DOT3(c->o, c->o)), least = c->lit ? 0.6f : 0.22f; c->much *= least + (1 - least) * smooth1(0.7f, 2.4f, off_); }
     // How large a dot is on it, in places of the folds' block: as fine as that they are asked. (Across, as one sees it: by its length and by its depth, whichever is the coarser to see.)
-    const f32 dot = P[17 + 10] * SIDE / big; c->step = big > P[28] ? 4 : big > P[29] ? 2 : 1; if (c->step > P[25]) c->step = (i32)P[25]; const f32 cells = 1.05f * dot * (c->step > 1 ? c->step * 0.6f : 1); c->fine2 = P[26] > 0 ? 0 : log2_(cells > 0.01f ? cells : 0.01f); c->fine1 = P[26] > 0 ? 0 : c->fine2 - 0.9f; if (c->fine2 < 0) c->fine2 = 0; if (c->fine1 < 0) c->fine1 = 0;
+    const f32 dot = P[17 + 10] * SIDE / big; c->step = big > P[28] ? 4 : big > (c->lit ? P[29] : P[29] * 0.5f) ? 2 : 1; if (c->step > P[25]) c->step = (i32)P[25]; /* (A flat one has more folds to a dot upward than along: a middle between the two.) */ const f32 apart = c->step > 1 ? c->step * (c->lit ? 0.6f : 0.85f) : 1, cells = 1.05f * dot * (c->lit || apart > P[31] ? apart : P[31]); c->fine2 = P[26] > 0 ? 0 : log2_(cells > 0.01f ? cells : 0.01f); c->fine1 = P[26] > 0 ? 0 : c->fine2 - 0.9f; if (c->fine2 < 0) c->fine2 = 0; if (c->fine1 < 0) c->fine1 = 0;
     c->small = P[30] * (1 - smooth1(0.6f, 2.6f, c->fine2 + 1.75f));
     // Which cuts one looks at squarely.
-    { const f32 l = 1 / __builtin_sqrtf(DOT3(c->o, c->o) + 1e-9f); f32 s1 = 0, s2 = 0; for (i32 k = 0; k < 7; k += 1) { f32 u = __builtin_fabsf(DOT3(c->o, AXES[k])) * l; u = (u - 0.8f) / 0.2f; u = u > 0 ? u * u : 0; c->cut[k] = u; s1 += u; } for (i32 k = 0; k < 7; k += 1) { c->cut[k] = c->cut[k] / s1 - 0.1f; if (c->cut[k] <= 0) c->cut[k] = 0; s2 += c->cut[k] * c->cut[k]; } s2 = 1 / __builtin_sqrtf(s2); for (i32 k = 0; k < 7; k += 1) c->cut[k] *= s2; }
+    // (By where one stands in true measure, not in the cloud's own, squashed one: there a hair's way past a flat cloud was a tenth of the way round it, and its painting boiled.)
+    { const f32 to_[3] = {c->o[0] * r[0], c->o[1] * r[1], c->o[2] * r[2]}, l = 1 / __builtin_sqrtf(DOT3(to_, to_) + 1e-12f); f32 s1 = 0, s2 = 0; for (i32 k = 0; k < CUTS; k += 1) { for (i32 j = 0; j < 3; j += 1) c->n[k][j] = AXES[k][j] * r[j] / r[0]; f32 u = __builtin_fabsf(DOT3(to_, AXES[k])) * l; u = (u - 0.8f) / 0.2f; u = u > 0 ? u * u * u : 0; u *= u; /* (Steep, so that mostly one cut is enough: it goes over from one to the next in a narrow band.) */ c->cut[k] = u; s1 += u; } for (i32 k = 0; k < CUTS; k += 1) { c->cut[k] = c->cut[k] / s1 - 0.1f; if (c->cut[k] <= 0) c->cut[k] = 0; s2 += c->cut[k] * c->cut[k]; } s2 = 1 / __builtin_sqrtf(s2); for (i32 k = 0; k < CUTS; k += 1) c->cut[k] *= s2; }
     c->s[0] = q[8]; c->s[1] = q[9]; c->s[2] = q[10]; c->did = 0;
     // Its two shelves, and how much on each.
     f32 s = (log2_(far > 2e-4f ? far : 2e-4f) + 12.3f) * (SHELVES / 14.5f); s = s < 0 ? 0 : s > SHELVES - 1.01f ? SHELVES - 1.01f : s; const i32 k = (i32)s; f32 p = smooth1(0.12f, 0.88f, s - k); NEXT[n * 2] = FIRST[k]; FIRST[k] = n * 2; PART[n * 2] = 1 - p; NEXT[n * 2 + 1] = FIRST[k + 1]; FIRST[k + 1] = n * 2 + 1; PART[n * 2 + 1] = -p; n += 1; if (n >= MOST) break;

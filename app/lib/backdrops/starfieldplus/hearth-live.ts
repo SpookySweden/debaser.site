@@ -13,11 +13,11 @@ import { askGas, gasAsked } from './hearth-helper';
 import { BOX, CLOUDS_GONE, HEARTH, MAPS, SIDE, drawDisc, dress, heartTable, inksAt, leavesNow, newDress, putBack, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
 import { drawRound, drawSealed, dressIn, heartIn, heartOf, lumpsOf, middleOf, readyWays, roundIn, wayInks, type Lens, type Lump, type Round, type Sealed, type Seeing, type WayInks } from './hearth-ways';
 import { starInks } from '../seeing/looking';
-import { POSTS, deepNow, hasWay, wholeNow } from './posts';
+import { POSTS, cloudsNow, deepNow, hasWay, wholeNow } from './posts';
 import { drawGrainsIn, foldsMade, hazeNow, hazeReady, readyFolds } from './posts-haze';
 import { ARMS } from './arms';
 import { SUNS } from './arms-seam';
-import { cloudsOf, drawClouds } from './arms-clouds';
+import { cloudsOf, cloudsReady, drawClouds } from './arms-clouds';
 import { GLOW, type Glow } from '../cyclical/glow';
 import { dotsOf, drawDots, leftInks, lightOf, newSown, sow, sownBetween, sunInks, type Dots, type Sown } from './hearth-dots';
 import type { Portrait, PortraitGrains } from './portrait';
@@ -605,24 +605,27 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
         drawDisc(pixels, w, h, camera, unit, look.dress, look.heart, way.there > 0 ? Math.min(share, 0.9995) : share, ask.ground);
         if (share > 0) drawSuns(pixels, w, h, camera, unit, look, share * (1 - deep), ask.ground, ask.palette);
       }
+      if (ARMS.on && deep <= 0 && share > 0 && way.there > 0) drawArms(pixels, w, h, camera, unit, look, share * way.there, 0, ask);
       if (deep <= 0 || share <= 0) return;
       hazeNow(pixels, w, h, camera, unit, look.inks as Inks, look.heart, share * deep, ask.ground, way.deep, `${look.seed}|${look.inked}`, share * deep);
-      if (ARMS.on && drawArms(pixels, w, h, camera, unit, look, share * deep, ask)) return;
+      if (ARMS.on && drawArms(pixels, w, h, camera, unit, look, share * way.there, share * deep, ask)) return;
       drawGrainsIn(pixels, w, h, camera, unit, portrait.grains, grainScale(ask.palette), share * deep, 1 - (look.mist?.glow ?? 1));
     },
   };
 }
 
 /** GALAXY ARMS (`arms.ts`): the clouds of its arms before the march, and what they hide left for the suns. Whether the suns are drawn too (`SUNS`: else the galaxy's own grains are). */
-function drawArms(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, look: Look, share: number, ask: HearthAsk): boolean {
+function drawArms(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, look: Look, clouds: number, share: number, ask: HearthAsk): boolean {
   const [map, folds] = [look.lit ?? look.map, foldsMade()];
   if (map === null || folds === null) return false;
-  const { gas, young } = leftNow(look, ask);
+  // (The gas it has left, not how much of that shows as cold.)
+  const [gas, young] = [fiftieth(ask.gas), fiftieth(ask.young)];
   const ink = (name: Parameters<typeof dye>[1]): [number, number, number] => {
     const c = dye(ask.palette, name);
     return [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
   };
-  drawClouds(pixels, w, h, camera, unit, cloudsOf(look.seed & 0xffff, map, gas, young), folds, { rose: ROSE, blue: ink('light-blue') }, share, ask.ground);
+  drawClouds(pixels, w, h, camera, unit, cloudsOf(look.seed & 0xffff, map, gas, young), folds, { rose: ROSE, blue: ink('light-blue') }, clouds * cloudsNow(camera, unit), ask.ground);
+  if (share <= 0) return false;
   if (SUNS.in === null) return false;
   SUNS.in(pixels, w, h, camera, unit, { seed: look.seed, map, gas, young, ground: ask.ground, dye: (name) => dye(ask.palette, name as Parameters<typeof dye>[1]) }, share);
   return true;
@@ -649,6 +652,7 @@ function throughNow(state: StarState, camera: Camera, unit: number, ask: HearthA
   const away = visit !== null && visit.planet >= 0 ? 0 : to === undefined ? undefined : Math.hypot(to.x - camera.x, to.y - camera.y, to.z - camera.z) / unit;
   const [whole, deep] = [wholeNow(away, ask.wave, Math.hypot(camera.x, camera.y, camera.z) / unit), deepNow(camera, unit)];
   if (!hazeReady(look.seed, map, leftNow(look, ask), whole > 0 && deep > 0 && look.last > 0)) return NO_WAY;
+  if (ARMS.on && !cloudsReady(look.seed & 0xffff, map, foldsMade(), whole > 0 && deep > 0 && look.last > 0)) return NO_WAY;
   let since = SINCE.get(look.seed);
   if (since === undefined || since > state.clock) SINCE.set(look.seed, (since = look.last > 0 && deep > 0 ? state.clock : state.clock - THERE));
   if (SINCE.size > KEPT) SINCE.delete(SINCE.keys().next().value as number);
