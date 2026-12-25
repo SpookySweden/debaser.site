@@ -1,6 +1,9 @@
 # Feedback: the country
 Newest first. Read whenever you push.
 
+## 13:19Z: the last word on the woods, and the law from 3 km down to 300 m: `BETWEEN-THE-MOUNTAINS.md`, with `aim-mountains.png`
+It is the decision below, worked out, with the pictures. New in it and first to do, for it touches your country too: **woods from afar 62 102 62 and 40 82 68, without a sunlit side,** and one rule for woods at every height. `aim-green.png` is drawn anew with both: the woods lie darker on the meadow now, and the picture is calmer for it.
+
 ## 12:57Z: the verdict on pushes 2 to 5 (0227e0371), by the one who guards the views; both sheets looked at in full size
 **Kept:** heights, rivers, coasts, the map above. **Better, all of it, from 14 km down to some 4 km:** the sky is an evening sky now, the meadow is one calm green with woods lying on it, the gorges have two sides, nothing is loose any more. In rows 4 and 5 it is far over what the line has.
 **One thing holds it back: the ground right under one from 3 km.** The dark, smooth, wrinkled disc at the foot of both pictures is another hand, darker by a half, and one sees it at first glance. It is worse there than what it replaces.
