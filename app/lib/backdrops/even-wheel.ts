@@ -10,7 +10,8 @@
  *
  * WHO WANTS TO KNOW AHEAD asks `glideEnds` (where this glide comes to rest, and when) or `glideAt` (where it will be). WHO HAS ROLLS STILL TO GIVE OUT (a door that was waited for) asks `owedNow`.
  */
-export const EVEN_WHEEL = { on: false as boolean };
+/** On since 2026-12-26 (Luke, having tried `?wheel=1`: "Good, turn it on"). */
+export const EVEN_WHEEL = { on: true as boolean };
 export const wheelAsked = (search: string): boolean => new URLSearchParams(search).get('wheel') === '1';
 
 /** All in seconds. */

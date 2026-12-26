@@ -129,7 +129,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
   const message = event.data;
   try {
     if (message.type === 'init') {
-      if (message.wheel === true) EVEN_WHEEL.on = true;
+      if (message.engine === 'cyclical') EVEN_WHEEL.on = message.wheel === true;
       if (message.canvas !== undefined) {
         canvas = message.canvas;
         context = canvas.getContext('2d');

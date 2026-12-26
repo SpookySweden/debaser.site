@@ -8,7 +8,7 @@
  *   6 a picture 200 ms late makes no leap of the eye of more than two usual ones, and nothing is lost
  *   7 a roll in the middle of a click's flight goes on from its pace
  *   8 whoever asks where a glide ends is told where it ends and when (`glideEnds`); rolls still owed (`owedNow`) are carried out at the hand's pace, all of them
- *   9 off (as it is shipped): ten ways by the wheel are the pictures of `--base` (else origin/main), cell for cell
+ *   9 switched off (it is shipped on since 2026-12-26): ten ways by the wheel are the pictures of `--base` (else origin/main, its switch off as well), cell for cell
  * node Temp/check-even-wheel.cjs [--only 1,4]     all at once, each claim in a process of its own, some four side by side
  * node Temp/check-even-wheel.cjs --plants         each planted fault must be seen by its claim
  */
@@ -37,14 +37,14 @@ const PLANTS = {
   seen: ['cyclical/sim.ts', "glideSeen(root, 'near', lz, Math.log(z), lt);", "glideSeen(root, 'near', lz, lz, lt);", '7:web'],
   told: [LAW, 'in: Math.max(0, plan.ends - CLOCK.now) }', 'in: Math.max(0, plan.ends - plan.t) }', '8:suns'],
   owed: [LAW, '  owed.next += beat();', '  owed.next += beat() * 1.6;', '8:suns'],
-  shipped: [LAW, 'on: false as boolean', 'on: true as boolean', '9:suns'],
+  shipped: [LAW, '{ on: true as boolean }', '{ get on() { return true; }, set on(v: boolean) { void v; } }', '9:suns'],
 };
 const PLANT = opt('--plant');
 let put = 0;
 /** An engine at a stage, the law on (or off), this run's fault in it. */
 function at(stage, { on = true, root = K.ROOT } = {}) {
   const ways = stage === 'way', plants = PLANT === null || root !== K.ROOT ? [] : [PLANTS[PLANT].slice(0, 3)];
-  const me = K.place(root, stage, { ways, plants, before: (L) => { if (root === K.ROOT) { if (on !== null) L(LAW).EVEN_WHEEL.on = on; } } });
+  const me = K.place(root, stage, { ways, plants, before: (L) => { L(LAW).EVEN_WHEEL.on = on; } });
   put += plants.length;
   return me;
 }
@@ -228,7 +228,7 @@ const test = {
     say(`ok 8  ${stage}: a glide's end is told ${told.in.toFixed(2)} s ahead; five rolls owed go on at the hand's pace, ${Math.min(...on).toFixed(2)} to ${Math.max(...on).toFixed(2)} a second`);
   },
   9(stage) {
-    const film = (root) => { const me = at(stage, { on: null, root }), list = []; for (const way of ['in', 'out']) K.ride(me, K.HANDS.uneven().slice(0, 7), `wheel-${way}`, { rest: 0.5, each: () => list.push(createHash('sha1').update(new Uint8Array(me.px.buffer)).digest('hex')) }); return list; };
+    const film = (root) => { const me = at(stage, { on: false, root }), list = []; for (const way of ['in', 'out']) K.ride(me, K.HANDS.uneven().slice(0, 7), `wheel-${way}`, { rest: 0.5, each: () => list.push(createHash('sha1').update(new Uint8Array(me.px.buffer)).digest('hex')) }); return list; };
     const base = opt('--base', 'origin/main'), [was, now] = [film(base), film(K.ROOT)];
     assert.ok(new Set(now).size > 40, '9 (there is something to compare)');
     assert.equal(now.findIndex((q, k) => q !== was[k]), -1, `9 ${stage}: off, a picture is another than ${base}'s`);

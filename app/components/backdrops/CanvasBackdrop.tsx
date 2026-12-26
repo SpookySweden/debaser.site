@@ -40,6 +40,8 @@ import { backdropState, subscribeToBackdrop, type BackdropState } from '../../li
  */
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+/** EVEN WHEEL as it is shipped, read before a page changes it. */
+const WHEEL_SHIPPED = EVEN_WHEEL.on;
 
 function subscribeToReducedMotion(listener: () => void) {
   const query = window.matchMedia(REDUCED_MOTION);
@@ -223,9 +225,9 @@ function Running<State>({ engine, still, stage, onPage, restart }: { engine: Eng
     };
     // FLY THE LAND: `?land=1` in the address, for OMEGA behind the page.
     const land = engine.id === 'cyclical' && !stage ? landAsked(window.location.search) : null;
-    // EVEN WHEEL: `?wheel=1` in the address. (Its thread is told with its first message.)
-    const even = engine.id === 'cyclical' && !still && (EVEN_WHEEL.on || wheelAsked(window.location.search));
-    if (even) EVEN_WHEEL.on = true;
+    // EVEN WHEEL, as it is shipped or by `?wheel=1` in the address; never for who asks for less motion. (Its thread is told with its first message.)
+    const even = engine.id === 'cyclical' && !still && (WHEEL_SHIPPED || wheelAsked(window.location.search));
+    if (engine.id === 'cyclical') EVEN_WHEEL.on = even;
     let line: HTMLElement | null = null;
     // (Its picture is always of one hour of the universe: OMEGA's own words say that hour too, not the real clock's.)
     const opened = Date.now();
