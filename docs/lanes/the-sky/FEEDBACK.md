@@ -136,3 +136,7 @@ The same ride went once more from the galaxy whole to its sun, in a young one an
 2. **The 5.7:** are both ways laid there, evenly and in dots, and mixed? Then lay both sheets in one pass, or let each cell choose one of the two by a fixed pattern of its share, fine as the lanes' own grain.
 3. Only where a cloud is: rows and columns without one need not be asked.
 Bar: at most 1 ms more than the dots at six tenths of the picture, 2 while the arms go. **This comes before the small galaxy's view, and after arms-swift's join if that is READY first.**
+
+## 26 December, 00:08Z: two things from ride 5's last report (`claude/journey-5` 125afc796), after the price of the dust
+1. **The young galaxy is the poorest at its sun:** 3.2 to 3.9 cells of 100, a thin band over an empty lower half, where grown and old have 9 to 10; and there the light falls to half in one roll, at 113 widths of the system off, where the arms hand over to the near ways. The law of the glow and the band, asked down to the sun.
+2. **In a small galaxy the grey blotches are still there** behind a world and round its sun (the way out, 158 to 169, and the film at 1:07): near ways 3 cured them in the great ones. The same grains there.
