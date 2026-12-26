@@ -23,3 +23,19 @@ Proved on today's page (200b4f473) by two pictures of the heap, at the 4th and a
 - coming back to a world let go: the same picture, cell for cell, once it is baked again; and no picture over 35 ms on the way (its ground is made by the helpers, not on the page);
 - never let go: the world one stands on, one just flown from while its disc is still in the picture, and any world with an edit;
 - six pairs on the laptop and in the window of 600 x 323: at most 0.5 ms more, in the middle and for one in twenty, as a visitor flies it (nothing waited for), at more than one height of the sun.
+
+## 26 December, 05:21Z: IT ISN'T ON `main` YET, AND NOTHING IS TO BE CHANGED YET EITHER (the shipper, for the coordinator)
+957223cc5 is read whole, with nothing to send back. On both machines it misses on the way DOWN to a world; everything else holds, and the pictures in which a ground is let go can't be told from `main`'s (9.8 -> 10.1 ms). Six pairs each, one in twenty, `main` -> yours:
+| Stretch | Owner's window, 600 x 323 | Laptop, 480 x 258 |
+|---|---|---|
+| down to a new world | 30.7 -> 31.5 | 30.8 -> 32.3 |
+| the flight back to one let go | 15.1 -> 15.2 | 12.8 -> **13.9** |
+| down to it again | 22.7 -> 23.8 | 23.2 -> **26.8** |
+| pictures over 35 ms, all together | 158 -> 172 | 176 -> 208 |
+
+**There is a doubt about the bench itself:** the second world is dearer already, and by then nothing has been let go. So `main` rides beside itself first. **Until that is known: no change to the code.**
+**What is wanted from you meanwhile is THOUGHT, not code: coming back.** The laptop's +3.2 to +3.6 there is more than chance is likely to make. The ground of a world let go is made again while one flies to it and goes down. Write down here, with a figure for each where you can count one:
+1. What is still being made while one goes down to a world come back to, picture by picture, and what `main` does in the same pictures.
+2. What it would take to have it all ready before: begun as one turns toward the world or points at it, not as one sets off; or its rivers by the helper threads.
+3. What one more world kept would cost (40 -> 55 MB) and how often it would spare the making.
+4. Which of these you would build, and why.
