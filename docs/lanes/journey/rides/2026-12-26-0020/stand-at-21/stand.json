@@ -1,0 +1,624 @@
+[
+ {
+  "t": 0,
+  "minute": 24.450206665038422,
+  "wide": 149.533581377536,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": {
+   "done": false,
+   "fresh": true,
+   "failed": 0,
+   "comes": false,
+   "says": "row 1: "
+  },
+  "helpers": [
+   {
+    "sent": 14,
+    "got": 13,
+    "owed": 1,
+    "kind": "u,n,spread,minute,toward",
+    "ended": false,
+    "quiet": 2916
+   },
+   {
+    "sent": 134,
+    "got": 134,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 2118
+   }
+  ]
+ },
+ {
+  "t": 10,
+  "minute": 25.64138999837087,
+  "wide": 149.533581377536,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": {
+   "done": false,
+   "fresh": true,
+   "failed": 0,
+   "comes": false,
+   "says": "row 1: 5.67 2.84 1.42 0.71 0.35 0.18 22.70 11.35"
+  },
+  "helpers": [
+   {
+    "sent": 28,
+    "got": 27,
+    "owed": 1,
+    "kind": "u,n,spread,minute,toward",
+    "ended": false,
+    "quiet": 27606
+   },
+   {
+    "sent": 142,
+    "got": 142,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 432
+   }
+  ]
+ },
+ {
+  "t": 20,
+  "minute": 25.808844999184657,
+  "wide": 149.533581377536,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": {
+   "done": false,
+   "fresh": true,
+   "failed": 0,
+   "comes": false,
+   "says": "row 1: 5.67 2.84 1.42 0.71 0.35 0.18 22.70 11.35"
+  },
+  "helpers": [
+   {
+    "sent": 28,
+    "got": 27,
+    "owed": 1,
+    "kind": "u,n,spread,minute,toward",
+    "ended": false,
+    "quiet": 37654
+   },
+   {
+    "sent": 143,
+    "got": 143,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 998
+   }
+  ]
+ },
+ {
+  "t": 30,
+  "minute": 25.976408333332074,
+  "wide": 149.533581377536,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": {
+   "done": false,
+   "fresh": true,
+   "failed": 0,
+   "comes": false,
+   "says": "row 1: "
+  },
+  "helpers": [
+   {
+    "sent": 29,
+    "got": 27,
+    "owed": 2,
+    "kind": "u,n,spread,minute,toward",
+    "ended": false,
+    "quiet": 2557
+   },
+   {
+    "sent": 144,
+    "got": 144,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 1365
+   }
+  ]
+ },
+ {
+  "t": 40,
+  "minute": 26.143850000000384,
+  "wide": 149.533581377536,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": {
+   "done": false,
+   "fresh": true,
+   "failed": 0,
+   "comes": false,
+   "says": "row 1: "
+  },
+  "helpers": [
+   {
+    "sent": 30,
+    "got": 28,
+    "owed": 1,
+    "kind": "u,n,spread,minute,toward",
+    "ended": false,
+    "quiet": 9803
+   },
+   {
+    "sent": 145,
+    "got": 145,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 1637
+   }
+  ]
+ },
+ {
+  "t": 50,
+  "minute": 26.311368334962026,
+  "wide": 149.533581377536,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": {
+   "done": false,
+   "fresh": true,
+   "failed": 0,
+   "comes": false,
+   "says": "row 1: "
+  },
+  "helpers": [
+   {
+    "sent": 32,
+    "got": 29,
+    "owed": 2,
+    "kind": "u,n,spread,minute,under",
+    "ended": false,
+    "quiet": 5086
+   },
+   {
+    "sent": 146,
+    "got": 146,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 1634
+   }
+  ]
+ },
+ {
+  "t": 60,
+  "minute": 26.450000000000728,
+  "wide": 149.533581377536,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": [
+    0,
+    1,
+    2,
+    3
+   ]
+  },
+  "toward": {
+   "done": false,
+   "fresh": true,
+   "failed": 0,
+   "comes": false,
+   "says": "row 1: 5.67"
+  },
+  "helpers": [
+   {
+    "sent": 37,
+    "got": 36,
+    "owed": 1,
+    "kind": "u,n,spread,minute,under",
+    "ended": false,
+    "quiet": 290
+   },
+   {
+    "sent": 146,
+    "got": 146,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 11684
+   }
+  ]
+ },
+ {
+  "t": 70,
+  "minute": 26.450000000000728,
+  "wide": 149.533581377536,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  "toward": {
+   "done": false,
+   "fresh": true,
+   "failed": 0,
+   "comes": false,
+   "says": "row 1: 5.67"
+  },
+  "helpers": [
+   {
+    "sent": 38,
+    "got": 37,
+    "owed": 1,
+    "kind": "u,n,spread,minute,under",
+    "ended": false,
+    "quiet": 4523
+   },
+   {
+    "sent": 146,
+    "got": 146,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 22833
+   }
+  ]
+ },
+ {
+  "t": 80,
+  "minute": 26.450000000000728,
+  "wide": 149.533581377536,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": {
+   "done": false,
+   "fresh": true,
+   "failed": 0,
+   "comes": false,
+   "says": "row 1: 5.67 2.84 1.42"
+  },
+  "helpers": [
+   {
+    "sent": 41,
+    "got": 40,
+    "owed": 1,
+    "kind": "u,n,spread,minute,toward",
+    "ended": false,
+    "quiet": 1109
+   },
+   {
+    "sent": 147,
+    "got": 147,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 4674
+   }
+  ]
+ },
+ {
+  "t": 90,
+  "minute": 26.450000000000728,
+  "wide": 149.533581377536,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": {
+   "done": false,
+   "fresh": true,
+   "failed": 0,
+   "comes": false,
+   "says": "row 1: 5.67 2.84 1.42 0.71 0.35 0.18"
+  },
+  "helpers": [
+   {
+    "sent": 45,
+    "got": 44,
+    "owed": 1,
+    "kind": "u,n,spread,minute,toward",
+    "ended": false,
+    "quiet": 269
+   },
+   {
+    "sent": 147,
+    "got": 147,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 14715
+   }
+  ]
+ },
+ {
+  "t": 100,
+  "minute": 26.450000000000728,
+  "wide": 149.533581377536,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": {
+   "done": false,
+   "fresh": true,
+   "failed": 0,
+   "comes": false,
+   "says": "row 1: 5.67 2.84 1.42 0.71 0.35 0.18"
+  },
+  "helpers": [
+   {
+    "sent": 45,
+    "got": 44,
+    "owed": 1,
+    "kind": "u,n,spread,minute,toward",
+    "ended": false,
+    "quiet": 10308
+   },
+   {
+    "sent": 147,
+    "got": 147,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 24754
+   }
+  ]
+ },
+ {
+  "t": 110,
+  "minute": 26.450000000000728,
+  "wide": 149.533581377536,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": {
+   "done": false,
+   "fresh": true,
+   "failed": 0,
+   "comes": false,
+   "says": "row 1: 5.67 2.84 1.42 0.71 0.35 0.18 22.70 11.35"
+  },
+  "helpers": [
+   {
+    "sent": 49,
+    "got": 48,
+    "owed": 1,
+    "kind": "u,n,spread,minute,toward",
+    "ended": false,
+    "quiet": 1766
+   },
+   {
+    "sent": 147,
+    "got": 147,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 34798
+   }
+  ]
+ },
+ {
+  "t": 120,
+  "minute": 26.450000000000728,
+  "wide": 149.533581377536,
+  "under": {
+   "failed": false,
+   "first": false,
+   "asked": false,
+   "came": 0,
+   "comes": false,
+   "cloth": false,
+   "depths": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "next": []
+  },
+  "toward": {
+   "done": false,
+   "fresh": true,
+   "failed": 0,
+   "comes": false,
+   "says": "row 1: 5.67 2.84 1.42 0.71 0.35 0.18 22.70 11.35"
+  },
+  "helpers": [
+   {
+    "sent": 49,
+    "got": 48,
+    "owed": 1,
+    "kind": "u,n,spread,minute,toward",
+    "ended": false,
+    "quiet": 11814
+   },
+   {
+    "sent": 147,
+    "got": 147,
+    "owed": 0,
+    "kind": "u,n,spread,minute,still",
+    "ended": false,
+    "quiet": 44846
+   }
+  ]
+ }
+]
