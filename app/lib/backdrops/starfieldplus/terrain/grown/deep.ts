@@ -1248,6 +1248,8 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     else if (near2[c] < 1) flat[c] = 1;
   }
   /* 4b. THE LAND'S BONES: A GREAT RIVER IS NO LINE. Its water lies half its width to either side, and beside that is ground it has laid down: a strip where one stands. Only then its valley's side goes up, as steeply as it holds. (Told by its middle alone the side stood 40 m high where the water ends.) */
+  /** (A brook that comes to it runs on that strip: so high its water may lie there, by the great one's; null: no great river here.) */
+  let under: Float32Array | null = null;
   if (bones && ARRIVES.wide) for (const r of list) {
     const water = 0.5 * CHANNEL * Math.sqrt(r.water);
     if (r.sea || water < WIDE_FROM || water < 0.6 * cell) continue;
@@ -1266,11 +1268,15 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
       ly = py;
       for (let y = Math.max(0, Math.ceil(py - R)); y <= Math.min(N - 1, py + R); y += 1) for (let x = Math.max(0, Math.ceil(px - R)); x <= Math.min(N - 1, px + R); x += 1) {
         const c = y * N + x;
-        if (fixed[c] !== 0) continue;
+        if (fixed[c] !== 0 && (fixed[c] !== GROUND.BED || area[c] * 2 > r.water)) continue;
         const d = apart(x - px, y - py);
         if (d > reachM) continue;
         const most = r.line[q + 2] + STRIP_OVER + d * FLOOR_RISE + (d > room ? (d - room) * SIDE_STANDS : 0);
-        if (most >= floor[c]) continue;
+        if (d < room) {
+          under ??= new Float32Array(N * N).fill(1e9);
+          if (most < under[c]) under[c] = most;
+        }
+        if (fixed[c] !== 0 || most >= floor[c]) continue;
         floor[c] = most;
         if (d < room && from[c] > most && flat[c] === 0) flat[c] = 1;
       }
@@ -1552,7 +1558,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     for (let c = 0; c < N * N; c += 1) if ((fixed[c] === 0 || own[c] >= 0) && to[c] >= 0 && fixed[to[c]] !== GROUND.ICE) way[c] = to[c];
     const run = runOf(way);
     cutInto(N, h, line, river, free, way, run, says.map((v, k) => (loose[k] === 0 ? NaN : v)), 1e9, BANKS * held * FINER * cell, far, held, holds);
-    if (ARRIVES.down) comeDown(N, h, line, river, free, way, run, (c) => nearJoint((c % N) - PAD + EDGE, Math.floor(c / N) - PAD + EDGE), far, held, holds);
+    if (ARRIVES.down) comeDown(N, h, line, river, free, way, run, (c) => nearJoint((c % N) - PAD + EDGE, Math.floor(c / N) - PAD + EDGE), far, held, holds, under);
     for (let c = 0; c < N * N; c += 1) if (river[c] === 0) line[c] = h[c];
     return line;
   };

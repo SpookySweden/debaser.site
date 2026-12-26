@@ -240,7 +240,7 @@ export function cutInto(n: number, h: Float32Array, line: Float32Array, river: U
  * NO RIVER RUNS ON A DAM. Its line is told by the level that first tells of it, and a finer level lays it a little aside of there, along the foot of steeper ground: so it stood over both its banks. From the mouth up each sample comes down to the higher of them (to the lower, and too many no longer lay as high as they were told), and to no more over any ground beside it than a slope holds, as far as what it runs into lets it: it never climbs.
  * By a joint of two pieces a line stays as the land above tells it to both (`kept`): there, and where the water below lies too high, the ground leans up to it as steeply as it holds: one bank alone, and the wall stood a sample farther out.
  */
-export function comeDown(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, to: Int32Array, run: Int32Array, kept: (k: number) => boolean, far: ArrayLike<number>, steep: number, holds: Float32Array): void {
+export function comeDown(n: number, h: Float32Array, line: Float32Array, river: Uint8Array, free: Uint8Array, to: Int32Array, run: Int32Array, kept: (k: number) => boolean, far: ArrayLike<number>, steep: number, holds: Float32Array, under: Float32Array | null = null): void {
   const cells = n * n;
   const step = Int32Array.from(DX, (x, d) => x + DY[d] * n);
   for (let q = cells - 1; q >= 0; q -= 1) {
@@ -264,7 +264,10 @@ export function comeDown(n: number, h: Float32Array, line: Float32Array, river: 
       const v = h[b] + ARRIVES.edge * steep * holds[b] * far[d];
       if (v < bank) bank = v;
     }
-    const least = t < 0 || (river[k] === 2 && kept(k)) ? line[k] : river[t] !== 0 ? Math.max(line[t], 0.02) : Math.max(h[t], 0.02);
+    // (In a great river's own room a lesser one runs on the strip that it has laid: by a joint too, for both pieces know the great one.)
+    const low = under !== null && under[k] < line[k];
+    if (low && under !== null && under[k] < bank) bank = under[k];
+    const least = t < 0 || (river[k] === 2 && kept(k) && !low) ? line[k] : river[t] !== 0 ? Math.max(line[t], 0.02) : Math.max(h[t], 0.02);
     const now = Math.max(least, Math.min(line[k], bank));
     if (now < line[k]) {
       h[k] = Math.max(now, h[k] - (line[k] - now), t < 0 ? now : h[t]);
