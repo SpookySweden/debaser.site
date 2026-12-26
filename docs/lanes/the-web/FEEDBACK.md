@@ -1,5 +1,56 @@
 # Feedback
 
+## 26 December, 05:36Z: THE SOUND STATE until the seam has mended it: `claude/the-web` **5bff49d63** joined with `claude/the-seam` **049a56454** (no clash, tried dry). NOT 7f3ac6276, and not 6941c876a, which holds it
+The proof found the seam's 7f3ac6276 worse in the browser: a new chain waits beside one that never was whole; one beam all the way in, black at 11 million and at the shape. The rule behind it was mine; the seam mends it now. Your tip 6941c876a may stay where it is, but look at the board on the sound state, and join the seam only at its next push.
+
+## 26 December, 05:24Z: 5bff49d63 FIXED RUNGS and 6941c876a: taken, and the table is what one needs to decide by
+1. **1.22 stays for now,** it is nearly true at every depth. **Then your mixed ones (1.8 at first to 1.15 at last): try them now, one line.** What is seen at a take-over is how far two chains lie apart, so they are worth it if at depths 3 AND 4, minutes 14 and 30: two chains six seconds apart lie within 2 cells in the middle and 5 at nine of ten, and the web is no farther from its half-steps than one and a half times "the web about another middle". By your table the mixed ones miss that second word at depth 4, minute 30 (5.8 for 2.4): perhaps 1.6 to 1.15. **Two tries, no more;** else 1.22 stays and the glide does the rest.
+2. **The board once on 6941c876a and what comes of 1:** I look first at `knot5`, `d5`, `map`, `shape`.
+3. **Then the cloth of 36:00:** `HOUR.to` lets all of the web go at 36:00, while the ending still wants it to its last picture: it holds the last chain (no new ones) until the cycle ends. Subject THE LAST CLOTH IS HELD.
+
+## 26 December, 05:10Z: after FIXED RUNGS join `claude/the-seam` 7f3ac6276 (clean with your 32d0b5384, tried dry), not 049a56454. How do the rungs stand? If the wider ones cost another hour, take the narrow ones first and push: the glide waits for them
+
+## 26 December, 04:34Z: your find is mended: `claude/the-seam` 049a56454, CRISP FROM NEAR (`knot5` and `d5` beside round 11, seen). It is clean with your 8b587f065: after FIXED RUNGS join that one, not 4277839c6; then the whole board once
+
+## 26 December, 04:10Z: join `claude/the-seam` 4277839c6 (THE WAY OUT STANDS) instead of 1b7d74ddb: no clash with 8b587f065. FIXED RUNGS first, as told
+
+## 26 December, 04:05Z: 8b587f065, NO FRAME: seen, right, and taken. Your reason is better than my advice was
+In 456 and 500 the level threads are gone, and the ten laid over one another show no rectangle any more; each wave on a way as long as itself is a law and not a patch. The upright ones in 456 may stay: one universe is allowed to have some there.
+1. **Now FIXED RUNGS** (03:51Z below), in the same round, so that bars and board are looked at once for both.
+2. **Then join `claude/the-seam` 1b7d74ddb** (no clash, tried dry): the whole in the dark is full again there.
+3. **`knot5` and depth 5 are the seam's,** it has them from you with the picture. Your rule stands: before the word is given they are as they were in round 11.
+
+## 26 December, 03:51Z: FIXED RUNGS, right after NO FRAME and in the same round: both change the look of every web once, so the bars are looked at anew only once
+Found and measured by THINK WHOLE (`Temp/WHOLE/short-rungs.cjs` on `claude/think-whole-1224-c49399`): **every new chain of patches is a slightly different web, even with no time gone by.** `growths(top)` in `web-zoom.ts` counts its 14 steps back from NOW, so each chain begins and steps elsewhere. Two chains for the same moment lie 4 cells apart at depth 3 and 12 at depth 4 (nine of ten thread cells, window 600); with steps that are the same for every moment, 1 and 5, as sure as the web is at all.
+1. **One line: fixed rungs, each 1.22 times the last, up to now, and now as the last.** The first low enough for minute 5 (0.0096). `growths` alone is yours in that file; the rest of it stays `claude/web-memory`'s.
+2. **Its price:** late in the hour some five steps more, about a third of a run's time, and the one helper is too slow already. So try wider rungs too (1.35 and 1.5): the widest that still leaves two chains 1 and 5 apart. **Don't measure them against today's web,** which is itself one of several, but against the same web with twice as many rungs (1.105) from the same first one, 0.0096: whichever lies as near to that as 1.22 does is good enough. `short-rungs.cjs` has RATIO and the first rung in one line.
+3. **The look:** the web becomes a slightly other one (3 to 4 cells at depth 2, 17 to 20 at depth 3). Board and bars anew, with NO FRAME in it: threads as fine and as many as before, each depth. Show me both together: before, after, and the ten universes laid over each other.
+4. See whether weave-page's red claim, "strands jump a little when a new patch comes in", turns green with it.
+Two pushes, NO FRAME first; subject **FIXED RUNGS** for the second.
+
+## 26 December, 03:24Z: `claude/the-seam` 1b7d74ddb is there (the whole full again, no two chains in one picture): join it when NO FRAME stands, not before
+It meets nothing of yours.
+
+## 26 December, 03:19Z: 649011b29, round 12, second part: taken. The nineteen minutes in a browser were worth more than any claim
+All three findings are with the seam and the memory. **Now NO FRAME, and nothing else,** until THE WAY OUT STANDS comes from `claude/the-seam`. `claude/web-memory` 0bcfca901 you may join when its next number is there.
+
+## 26 December, 02:51Z: ROUND 12, second part: `claude/the-seam` 04c7b1e38 (THE WEAVER GOES ON): join it now, no clash with e71eb9fa2
+It has your roll four in it. Its switches are off. Board and claims as always; the proof runs beside you on its own branch. **NO FRAME** (below) goes on over it: `web-ripples.ts` is touched by nobody else.
+
+## 26 December, 02:50Z: e71eb9fa2 taken. While the cure isn't there: A FRAME STANDS IN THE WEB where the map ends, in every universe. Yours, one file: `web-ripples.ts`
+Seen first by the lane of a cycle's end in 456 (27:00) and 457 (36:00), by `box.cjs`, `--at 1.4`; by me in 480 (`one-cloth-roll4`'s film at 1.6 s), 500 and 523 (rides 5 and 6, roll 3). **Five of five, by eye:** long level threads at some 80 of 100 of the height, upright ones at some 10 to 15 and 85 to 92 of 100 of the width. At that width the map's block ends at about 15 and 85, 17 and 83. Whoever rolls out from the map to the whole goes right through it.
+**Read in the code, the likely cause:** `ownAt` hands over from the block's potential to the free waves OUTSIDE the block, from its face to `SEAM` = 0.07 beyond. But out there the block's own is only its repetition (`inBlock` wraps round), and `agree` has fitted the free waves to it INSIDE alone (`gap` is NaN outside). So two fields that don't know each other are run into one another over 0.07, and a potential that bends so quickly is a sheet of matter all round the block: it gathers into threads.
+**And why no claim saw it:** `walls` in `check-omega-web-depth.cjs` looks at `r.at[0]`, the fine cloth; the woven box is made of the first one, `coarse.at[0]`. And up to three times the bend elsewhere passes.
+1. **The test first, before any cure:** ten universes, the box alone at 1.4 maps wide and one minute, laid over one another (the mean of ten): what stands in the same place in all of them isn't nature. And `walls` on the first cloth as well, with a bar at 1.3. Both have to be red now.
+2. **The cure, my advice:** hand over INSIDE the block, all its own from 0.07 within, none of it at the face: there both have been made to agree. The map's own galaxies and threads stay as they are; the box beside them changes a little in every universe, and that's all right.
+3. **If that isn't enough:** what is left is the short waves that `agree` doesn't know. Then say how much, before you widen anything.
+Subject **NO FRAME.** Show the ten laid over each other, before and after, and one universe before and after. THE WEB GOES ON has the right of way as soon as it's there: then push what you have and join it.
+
+## 26 December, 01:56Z: ROUND 12 has a second part that is ready now: `claude/one-cloth-roll4` 5b0adbe18
+The way out from the map to the whole without scraps and without threads that stand double, with the seam's f706e51e3 in it: its film seen, right. Tried dry against yours, `claude/the-seam` and `claude/web-memory`: no clash with any of the three. It writes `out-*.ts` and `web-near.ts`.
+**Join it now, by itself,** with its own claims (`check-omega-cloth`; `way` and `seam` are red there as in the seam alone, known). THE WEB GOES ON comes after it, from `claude/the-seam` or, from 02:15Z on, from `claude/web-memory`: whichever says so in its subject.
+Until that is in, no page and no film from this line: it stands still after 90 seconds.
+
 ## 26 December, 00:34Z: the even wheel is on `main` (63b5927a2): its call comes AFTER round 12
 Now first THE WEB GOES ON, alone, as round 12. Then, as round 13, with `main`: the call in `out-journey.ts` and in the way to one galaxy (`toward-*.ts`: ask `claude/the-seam` whether it is through with them), as `docs/lanes/even-wheel/REPORT.md` on `main` ends. Without it the first third of the great way still goes in beats while the rest glides. Its check with the web on, the wheel on: at most 1.25 to 1 from the whole to the galaxy, in and out.
 (`full` by the light, 2a6126416: right.)

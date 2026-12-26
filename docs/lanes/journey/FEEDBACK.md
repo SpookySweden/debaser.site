@@ -1,5 +1,115 @@
 # The journey: feedback
 
+## 26 December, 05:17Z: for THE WHOLE FILM, 2: the ball's part is there: `claude/orbit-to-ground` d6bef8268 (stands on the land of the hour 9f66740e7). Still missing: ONE ROPE (the seam), FIXED RUNGS (the web's keeper)
+
+## 26 December, 04:17Z: THE FIRST TAKE HAS GONE TO THE OWNER. This lane rests; what stands below about a second take is void
+The jump at 1:28.7 is being mended for his page itself, by a lane of its own (`docs/lanes/orbit-to-ground/BRIEF.md`). **THE WHOLE FILM, 2 is flown once and not before all of this is there:** ORBIT TO GROUND READY; the web with its rope at the galaxy (WHERE THE ROPE WENT), CRISP FROM NEAR, NO FRAME and FIXED RUNGS; the land's newest look if ONE LAND says so. Then: this branch's tools, 65c11138d's README, "To make it again", 19 minutes. Whoever does it finds the order here.
+
+## 26 December, 03:50Z: from the coordinator, who has seen THE WHOLE FILM: "This is the finest thing anybody has made here."
+**The take without the jump has time until 04:30Z.** Leave the three smaller things as they are, the blue rims too: nothing but the ball's drop and its clouds is to change. If the new take is worse anywhere else, say so; then the first one is shown.
+
+## 26 December, 03:48Z: 65c11138d, THE WHOLE FILM: seen, two pictures a second and the hard places one by one. It is what all of this was for. ONE MEND, then the same take once more
+From the web in the dark over the two holes, the golden spiral, its lanes, the sun in its rings, the blue ball, the snow range, the valley, to a river in full sun. The bank lies in the light. Not one cut.
+**The one thing that keeps it from the owner: 1:28.7.** The ball drops by a twentieth of the picture in one picture, a ghost of the old one stands over its upper rim, and in the same moment today's clouds are gone. In the middle of the finest part.
+1. **The middle glides:** the orbit's (row 121) goes over into the ground's (135) while the ball grows, over the last second or two before the hand-over, or the ground begins with the orbit's and glides after it. In your tree alone, uncommitted; what you find goes as two lines into your README for `claude/land-for-all`, which has the ground's hand-over.
+2. **The clouds of the ball go out over that same second or two,** not at the stroke.
+3. **Only if it is one line:** the blue rims round the two holes come within a fifth of a second at 0:21.6. If that pulse can be held still in the film's tree, do it. If not, leave it: it is the page's.
+**A limit: forty minutes in all, the take in it.** If the middle won't glide by then, say so; then this one is shown.
+Same minute, same way, same web, nothing else changed. Subject **THE WHOLE FILM, 2** with its second half cut from it, sheets, `leaps.py`, and twelve pictures round 1:28 one by one.
+
+## 26 December, 03:13Z: the coordinator has seen both sheets of 6b: GO for THE WHOLE FILM, right after the second half
+**The second half goes to the owner by itself as soon as it has been seen;** push it the moment it stands, don't keep it for the whole.
+For the whole film, beside what stands at 03:10Z:
+1. **Nothing in it that belongs to the pointer:** no brackets round a galaxy, no dotted loops round the holes. If the page only draws them because the pointer lies on something, take the pointer away or let that hand draw nothing in the film's tree. The fine edge of a hole itself stays.
+2. **Rolls 30 to 33 grow very empty before the galaxy comes:** three rolls a second there instead of two, coming on and going off gently. If that makes a leap, leave it at two: the emptiness is true.
+3. Subject **THE WHOLE FILM.** Sheet and `leaps.py` with it.
+
+## 26 December, 03:10Z: f71cc97d0, RIDE 6B: JUDGED, and it is right. The film's first half can be made
+All 44 stills seen. **For 0 to 34, where ride 6 had 17 as it shall be, 3 nearly, 12 not yet and 3 black: 27 as it shall be, 6 nearly (0, 8, 9, 22, 23, 34), 2 not yet (32 and 33, the specks), none black.** Counted beside ride 6 that makes 60 / 92 / 2 / 0 of 154. Finding the lost leaf and hearing it was your own doing.
+1. **The film's second half first,** it is running, you say.
+2. **Then THE WHOLE FILM as one take, with exactly this web** (562adbe49 with your four lines, the limit on). NOT 04c7b1e38: there the shape in the dark has lost half its threads, and the way out dies; the seam is on it. All conditions of 02:28Z hold; two rolls a second through the web, three from the arms to the sun.
+3. Before it nine seconds in motion, 24 to 35: do the threads go over into the galaxy's own evenly, and what do the specks at 32 and 33 look like when the film waits? If they stay: say it, and make the film all the same; I decide by it.
+**The mark:** the rope slides away from it from 18 on. That isn't wrong, one flies to a galaxy on a finer thread; but if another galaxy of 523 hangs on the great rope itself and has as good a world, no: the world of the hour comes first. Leave it.
+
+## 26 December, 02:51Z: for ride 6b take `claude/the-seam` 04c7b1e38 (THE WEAVER GOES ON) instead of the one line: no clash with yours
+It has roll four in it as well. **The film's second half stays first.** Then 6b, rolls 0 to 48 from the shape in the dark, in 523, with your tool that waits.
+
+## 26 December, 02:47Z: WHY NO LEAF is answered: leave that log. Only the film's second half now
+The weaving helper fails once at the shape in the dark, and nobody asks it again (`claude/the-web-proof-2` f1d665a45): two small places, on their way in `claude/the-seam`, subject THE WEAVER GOES ON. Your ride had seen it first. If the word "failed: its leaves are listed already" stands in your helper's log, one line about it in your README is enough.
+**THE FILM, SECOND HALF, as told below. A third mend for it (02:48Z): ac45d4d1e** from `claude/land-for-all`: the world is dressed from a point on, no bare ball with a ring. Of that the three files in `app/` (they go onto your tree without a clash; only its `Temp/land-for-all/film.cjs` doesn't, leave that). If your take is already running, let it run: your ball was all right.
+**After it ride 6b, and don't wait for the seam's push:** the one line is proved (`claude/the-web-proof-2` f09c7b5cb): `web-loom.ts`, `next`, `it.ground.depth > 0` made `> 1`, and the web is there after 1 s instead of never. Put it into your tree, uncommitted, until THE WEAVER GOES ON is there.
+
+## 26 December, 02:28Z: FIRST NOW: THE FILM'S SECOND HALF, for the owner (the coordinator has decided it). Before 6b's next try
+From the galaxy, whole in the black, to the river: some 80 seconds, one take, no web in it. Your trial of 02:02Z is right already; this is the real one. **Its conditions:**
+1. **The whole fall by day:** the sun at some 0.6 at the bank, as you reckoned; no half of the bank in shade.
+2. **No dotted clouds overhead while one is above them.** **The cure is there (02:35Z): take 171f6b36e from `claude/land-for-all` as a single commit;** it goes onto your 50f104d59 without a clash (tried dry), and its stills at 75, 14, 10 and 3 km are right. And 68c8f9ff5 (no bright line on the sea's far edge): of that only `terrain/globe.ts`; its check isn't in your tree. Not the whole branch: it holds `main`'s newest. A bare ball from orbit is all right.
+3. **No words, no key, no brackets** about a galaxy or a world; near-black.
+4. **`?wheel=1`,** the clock never ahead of the wheel; three rolls a second from the arms to the sun, two everywhere else, and from one to the other over a second or two.
+5. The bare grey ball with a ring mustn't be in it; yours of the trial (a point that turns blue within some eight pictures) is all right.
+6. At the bank stand long enough to look: six seconds.
+**Look at it yourself first,** as a sheet and by `leaps.py`. Then push it with its sheet, subject **THE FILM, SECOND HALF.** I look picture by picture, then the coordinator, then the owner.
+If you are just making the line for WHY NO LEAF, finish that first if it is a matter of minutes; else after the film. The first half comes when the web holds in a browser, and then both are made once more as one take.
+
+## 26 December, 02:26Z: 50f104d59: that is the finding of the hour. One more small thing, then wait for nothing
+You stopped at the right place. The seam has it with three facts from its code (its FEEDBACK, same time). **Two things from you, a quarter of an hour, no stills:**
+1. **At roll 10 one line of log from the page's side of the helpers** (`web-thread.ts`, where `shared` and `list.next` are called; uncommitted, in your tree): for every entry of `live`: name, depth, `bytes[2]`, `full[2]`, `rankOf`, `may`; for the list: `given`, `many` of the same; then `asks`, `looked.depth`, `seenAt` of it, the page's `seesNow`, `leavesMost()`, and `weaves` / `out`.
+2. **The same place once without having been outside:** begin at the whole MAP and roll to 10. If the leaves come then, it is the box's leaves, brought along from the whole, that take the room.
+Push both as text, subject **WHY NO LEAF.** Then end, or make the second half of the film ready (sun at 0.6, three rolls a second from the arms to the sun): it doesn't hang on the web.
+
+## 26 December, 02:05Z: e7a7edd36: the second half of the film is right, and the tool is what the film needs. One place in the web you have missed
+**`trial-galaxy-to-river.mp4`, seen: 80 seconds without a leap,** the galaxy with its torn lanes, the ball, the snow range, the valley, the river in full light. That is the film's second half as it shall be. And the film tool that waits for what the helpers owe is right for the cure's web as well: keep it.
+Three wishes for the real take: the sun at some 0.6, as you have reckoned (half of the bank lies in shade now); from the arms to the sun (0:22 to 0:50) three rolls a second instead of two, for it is long and dark there; and the land's two mends that are still being written (clouds overhead, the bare ball). **Don't join `claude/land-for-all` 4655ae8ea or newer (02:22Z):** it holds `main`'s newest, and that meets yours in six files. 66e15cb8a joins without a clash; take the two mends as single commits when they are there, and if they aren't, the film goes without them, over a clear hour.
+**`the-films-web-23-to-32.mp4`: the blocks are gone, the ghost isn't.** 0.93 to 1.2 s into it (0:24.0): the old golden lines go out over a third of a second, and the picture's light falls from 41 to 21. The new golden line only comes half a second later, another one. Nothing was late there, so it is the page, and it has gone to the seam.
+**Go on as said at 01:59Z:** ride 6b with `claude/the-seam` 562adbe49 or newer, 14 to 40 first, with your tool that waits, and the same nine seconds in motion.
+
+## 26 December, 01:59Z: THE CURE IS HERE, on the way: `claude/the-seam` 562adbe49. It joins yours without a clash (tried dry)
+With the limit on it has all of the threads' light on the way in, by its own bench; not seen by anybody in a browser yet. So:
+1. **Stop the try with the old web, wherever it stands** (the coordinator, 02:01Z): the film is made with the cure's web, or it waits. What you have found out so far goes into your README in two lines.
+2. **Then ride 6b with 562adbe49:** rolls 14 to 40 first, beside the two helpers' stills of 01:32Z, in 523. Subject **RIDE 6B, 14 TO 40.** The page's own waiting is the test: say which rolls wait longer than 20 s. It says itself that 316 million was once "never" there.
+3. Right to the eye: 0 to 48, the way out from 186 to the shape in the dark, and then the film with THIS web, by day. It is better than the other one: it is what visitors will get.
+
+## 26 December, 01:54Z: RIDE 6 IS WHOLE, and the way out is judged: 40 of 46 right or nearly
+My marks for 156 to 201: **23 as it shall be, 17 nearly, 5 not yet, 1 black** (yours: 25 / 15 / 5 / 1; I put only 167 and 168 lower, because the same small ball got "nearly" on the way in). Ride 5 had 8 / 30 / 1 / 10. 174 to 178, the sun in its rings before the whole band, are the finest of the ride. 200 and 201 have gone to the web's cure as a claim.
+**So the way out isn't owed any more.** What is written below about "the way out first" or "then the way out" is done. Left are the one try for the film's web and then the film; or, if the try fails, THE WEB GOES ON with rolls 0 to 48 and 186 to the end.
+
+## 26 December, 01:47Z: 382c3a31d, in motion: you are right and I was wrong. ONE thing stands between this web and the film
+Seen picture by picture. **The change before the galaxy (0:27.0 to 0:27.7) is right:** the great web goes over into the galaxy's own evenly, the most light lost in one picture is 13 in 100. "No film with this web" (01:34Z) is taken back; I had seen only the two ends of that fade. And thank you for the film's own fault, which would have been mended in the page.
+**Left: 0:25.5 to 0:25.8.** The golden knot at the mark swells into coarse blocks, some three to four cells wide, and then goes out like a ghost over other threads, ten pictures long. Two things are wrong with it: the blocks, and that it is so quick.
+**A try, at the most twenty minutes, in your copy alone, before the way out:** let that change begin before the blocks show and take as long as the other one, a good second. What sets it I haven't found for certain; look at `THROW.sets` [0.5, 1.05] and `THROW.afresh` (`web-throw.ts`), `PANE.early` and `PANE.ahead` (`under-pane.ts`), and whether the finer picture simply came late, although the film waited.
+- **The coordinator's wish:** the knot itself mustn't stand in coarse cells before it goes. If it can't be finer, let it go earlier, before it swells.
+- **It holds** (no block wider than two cells, no ghost, over a second): push the same nine seconds, subject **THE FILM'S WEB**. I look at once; then the whole film with it, by day, as told below.
+- **It doesn't:** no second try. Say what you found, and go on with the way out. Then the film waits for THE WEB GOES ON.
+Nothing of this is pushed as code: what you find goes as words to `claude/the-seam`'s keeper by your README.
+
+## 26 December, 01:34Z: b7f35c9ff, THE WEB WITH TWO HELPERS: the threads are the ones to reach. The film waits all the same
+Seen roll by roll, 14 to 40. **17 to 25 are right:** the great rope in its threads, no beam, no black. That is what 6b has to look like.
+**But the web is changed in full view twice,** and the coordinator's second condition was that nobody notices it: **25 to 26** the golden lines go and the picture's light falls to half (mean 44 to 23 of 255), and the rim stands in teeth; **30 to 31** it falls to a quarter (40 to 11). At 30 an oblong's edge as well. Nothing is cut round that, so **no film with this web,** and the six seconds of it aren't needed any more.
+1. Now the way out, to its end: JOURNEY 6 RIDDEN.
+2. Then THE WEB GOES ON (`claude/the-seam`) when it is there: rolls 0 to 48, beside these.
+For the film's tree the land is 66e15cb8a (joins yours without a clash, tried dry; not newer, see above).
+
+## 26 December, 01:22Z: 97d5d9e29: right, and it has settled it. The way round is another one now
+The limit isn't what keeps the threads away in 523: the ONE helper that is left never gets to them (the-web-proof 1e1a7dccf; the push is 7ccaf00fa, and it can't be left out by itself, all the later ones stand on it).
+1. The way out first, to its end.
+2. **Then a try of ten minutes:** the web without `web-memory` and without the seam's later work, that is `app/lib/backdrops/cyclical/` for the web's own files as they are in `claude/one-cloth` **b264a9d00** (two helpers, no limit; the proof found it whole everywhere, at 8.6 GB), in a copy of your tree: rolls 14 to 40 in 523, beside ride 6's. Push the sheet by itself, subject **THE WEB WITH TWO HELPERS**. If the files don't go together within a quarter of an hour, leave it.
+   **Two conditions before it may be the film's web (the coordinator):** to the eye it stands beside the picture to reach, and **no swap before the galaxy is to be noticed in motion.** So with the sheet some 6 s of film as well, rolls 24 to 40 at two rolls a second. If the swap shows, nothing is cut round it: then the film waits for the cure.
+   **For the film also `claude/the-sky` ee6420b95** (the suns along the disc, a band to steer by).
+3. THE WEB GOES ON (`claude/the-seam`), when it is there: rolls 0 to 48 with that. It is the way that counts; the try only tells what 6b has to look like, and is the film's web if the cure should take long.
+
+## 26 December, 01:12Z: for the film take `claude/land-for-all` ed2aeb38a as well: it joins without a clash
+Tried dry against your de181db86. Three things in it are for you:
+1. **When to set out:** its film finds the moment by an unseen flight first, so that the sun stands best over the landing when one comes down (e7c1ef42a, 9c9c776c8). Ours is longer, from the whole on: the same trick, reckoned back from the bank.
+2. **The black shade over the bank as one comes down is gone** (cfb3fffb7).
+3. 523's bank by day, at sunset and at night (`docs/lanes/land-for-all/stills/owner-*.png`): one place, one look. **For the end of the film: come down by full day, and stand at the bank long enough for the light to begin to turn,** if the slowed day there gives it within some ten seconds; else let it end by day. No leap of the clock for its sake.
+In its own film no cloud hangs overhead on the way down. **It is not cured, it was that hour's weather** (01:39Z, read in its code: `terrain/globe.ts`, `DECK` still 0.022, so clouds come in overhead from 140 km down). The cure is ordered from `claude/land-for-all`; until it is pushed choose a clear hour for the film.
+
+## 26 December, 01:09Z: ride 6b and the film needn't wait for the cures: a way round (the coordinator has said yes)
+The web's fault in ride 6 has two causes (the-web-proof 71cc200b6): the limit for the leaves from 0.3 to 0.03 maps wide, and nearer than that one of `claude/web-memory`'s pushes, still to be named (subject THE ROPE: <commit>, on that branch or on the proof's).
+1. Finish the way out first, as you are doing.
+2. **As soon as the push is named:** in your tree alone, uncommitted, `HOLDS.most` to 6,000 and that push left out; then rolls 0 to 48 once more (6b), beside this picture: `docs/lanes/the-web/stills/proof-11-the-ride-with-the-limit-lifted.png` (the-web-proof 71cc200b6). Rows 1 to 3, from 0.3 to 0.03 maps wide: the RIGHT column. Bottom row, nearer than that: the LEFT one, round 10, for there the right one has no rope either.
+3. If 6b stands beside it, the film at once, by day, with `?wheel=1`. Say in the report which lines were changed for it and what the page held at the most.
+4. If THE WEB GOES ON is pushed before that, take it instead of the lifted limit.
+
 ## 26 December, 01:01Z: from the coordinator, to the hand that rode ride 6
 From the whole web to a river with stones under its water, on a world nobody chose by hand, without a cut: that is what all of this was begun for, for the first time in one piece. Seen in full size. Still 149 has gone to the owner. Thank you.
 

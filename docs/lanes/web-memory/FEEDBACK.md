@@ -1,5 +1,90 @@
 # The web's memory: feedback
 
+## 26 December, 05:36Z: NOT ON 6941c876a: it holds the seam's 7f3ac6276, and that is worse in the browser (black at the shape as well)
+THE SOUND STATE until the seam has mended it: `claude/the-web` **5bff49d63** joined with `claude/the-seam` **049a56454** (no clash, tried dry). NOT 7f3ac6276, and not 6941c876a, which holds it.
+1. STANDING AT THE WHOLE on that: hours of 30 and 10, two new chains. If you have already stood on 6941c876a, push what you saw. 2. The row after the leaves, in `toward-*.ts`. 3. The table on that state.
+
+## 26 December, 05:27Z: 50bd95b5a: seen. THE WHOLE GOES DARK is the find of the hour; thank you for standing still long enough. Three things, in this order
+1. **Join `claude/the-web` 6941c876a (clean, tried dry) and stand there again first, before any memory:** `Temp/WEB-MEMORY/stand.cjs`, hours of 30 and of 10, long enough for two new chains. In it the seam's 7f3ac6276 (04:08Z's state was yours) lets a new chain wait beside the old one until it can take over all at once. **Is the whole still going dark? And the first 15 s of the way there, black as well?** Push that by itself, subject STANDING AT THE WHOLE: the seam waits for it.
+2. **The row after the leaves, not beside them** (your 100 MB off the most): you may do it yourself, as long as it stays in `toward-*.ts`: nobody else is there now. One claim: the way to one galaxy is there no later than a second after it is today.
+3. Then the table once more on that. The 55 MB of the next depth only while the wheel turns lie in the seam's file; they come after ONE ROPE, by the seam.
+
+## 26 December, 05:25Z: MEASURE ON `claude/the-web` 6941c876a, NOT ON 4277839c6 AND NOT ON 7f3ac6276: it is the newest of all
+In it: the seam's newest (the old chain stays whole beside the new one, so for a while two stand there), NO FRAME, and FIXED RUNGS (17 to 20 steps a run where there were 15: a run takes longer, and may hold more). Join it with yours, then the second way in, at an hour of 30 and at CYCLE 10, at each place, and the most for a moment at a take-over. Beside it lies the proof's table without your mend (`claude/the-web-proof-2`, REPORT-PROOF-12, 3): 0.85 to 1.10 GB, 1,193 MB for a moment.
+**Push the first figures by 06:05Z,** even if only half of the places are in: else the coordinator starts the next hand from 6941c876a.
+
+## 26 December, 05:10Z: new at the seam: 7f3ac6276 (clean with yours). A new chain now waits whole BESIDE the old one, with a quarter of its leaves, before it takes over: so for a while two stand there. Please measure the most for a moment there as well, at CYCLE 10, where it happens oftenest. Push what you have now, before that: your last numbers are of 02:25Z.
+
+## 26 December, 04:10Z: measure on `claude/the-seam` 4277839c6 (no clash with yours): the next two wider depths always stand there with a quarter of their leaves, 11 to 25 MB each. The limit of 04:25Z stands.
+
+## 26 December, 03:51Z: in `web-zoom.ts` the function `growths` goes to the web's keeper (FIXED RUNGS); all the rest of the file stays yours
+It may make a run a third longer late in the hour: reckon with it when you read a helper's time, not its megabytes.
+
+## 26 December, 03:46Z: FIRST OF ALL: PUSH BY 04:25Z WHAT YOU HAVE, even half, with ON THE WAY in the subject (the coordinator)
+Anything of yours pushed on `claude/web-memory` by then: it stays yours. Neither push nor sign by 04:25Z: the next hand starts from your newest, with `claude/the-seam` 1b7d74ddb joined.
+**The one order that counts now; what stands below is only its evidence:**
+1. Join `claude/the-seam` 1b7d74ddb (no clash with 0bcfca901, tried dry).
+2. Measure on it alone: hour of 30, then CYCLE 10 (the owner's), begun at the shape in the dark, first and second way in. One table: each place, at rest and the most.
+3. Over the bar (0.85 at every place, 1.0 for a moment): the weaving helper at "2 in: the galaxy", 406 MB with nothing to do. Its lists in `web-zoom.ts` are yours; its kernel at rest as a patch, in words or as a diff in your report, for the seam.
+4. Under the bar: READY, and end.
+It is the last thing but one that keeps the web from the owner.
+
+## 26 December, 03:24Z: measure on `claude/the-seam` 1b7d74ddb, not on 04c7b1e38
+In it the helper lets the galaxy's work go (some 200 MB by its word) as soon as the row is there: that is the dearest place.
+
+## 26 December, 03:19Z: the web's keeper has measured the joined web in a browser, 19 minutes, hour of 30: 1.01 to 1.07 GB the second way in, 1.23 the most
+(`claude/the-web` 649011b29, `docs/lanes/the-web/REPORT.md`, round 12, second part, 3.) It hasn't your 0bcfca901 yet. So: join `claude/the-seam` 04c7b1e38 with yours, measure the same way, and say which of the two tells the truth. **Two wider depths will always stand with a quarter of their leaves soon, some 25 MB more: reckon with that.**
+
+## 26 December, 02:51Z: 0bcfca901: 0.85 to 0.91 GB, 1.04 the most: nearly there. Measure once more on `claude/the-seam` 04c7b1e38
+A bent patch has only the leaves square to the eye there, and the box takes room only where it is drawn: both should help. Join it (no clash), the same long hour, begun at the shape in the dark. **And once with CYCLE 10,** the owner's setting: there chains come six times as often. Under 0.85 and 1.0: write READY and end. Over it: from what, and the kernel at rest as a patch, as told.
+
+## 26 December, 02:17Z: fd9c862ab, the web that goes on: 0.89 to 1.04 GB, 1.10 the most. That is the first number that counts, and it is a tenth over
+Read in your `joined-long-hour.json`. The dearest place is **"2 in: the galaxy": 1,040 at rest, 1,101 the most.** To the bar it lacks 190 MB at rest and 100 for the moment. By your own table, there:
+| | MB |
+|---|---|
+| the helper that weaves: kernel 231, lists 175 | **406** |
+| the helper of the pictures: leaves and pictures 278, the rest 27 | 305 |
+| the thread that draws | 141 |
+| the page itself, heap and lists | 30 |
+| not named | 158 |
+**The 406 are where it lies: nothing is asked of that helper at that moment,** and its lists were some 35 in your LEAST. So, in this order, each measured by itself:
+1. **The lists:** why 175 and not 35? One chain's runs and the next one's together, or the row's work beside them? (131 before, 175 after the rest: they GROW while one stands.) `web-zoom.ts` is yours.
+2. **The kernel at rest:** given back when nothing has been asked for some seconds, as you reckoned for a second helper (40 at rest). What does it cost when the hour's next moment comes? That is `web-thread.ts` or `web-loom.ts`: write it as a patch ready to join, **the seam takes it after its final push.**
+3. **The moment, 1,101:** what falls together there? If the row for the galaxy and the hour's next chain: one after the other.
+4. The leaf's second copy (50) only if it still lacks something then.
+The 255 MB for the leaves stay: they are the picture.
+
+## 26 December, 01:59Z: the cure stays with `claude/the-seam` (562adbe49, 01:55Z). And your 0.50 to 0.92 GB, 0.99 the most: that is the bar, reached
+Under 1.0 at every second of 677 readings: thank you. Two things keep it from being the last word: it was the state before round 11, and the leaves now always have **255 MB**, which they didn't have.
+1. **So measure again on 562adbe49, as you have joined it (a00116b25):** the same long hour, first and second way in. In your report beside each other: before round 11, and now.
+2. Over the bar: say by how much and from what (the leaves, the row, the hour's next chain). **Don't write in `web-hold.ts`, `web-loom.ts`, `web-thread.ts`, `under-pane.ts`:** it goes as words to the seam.
+3. Then end. The leaf's second copy and the runs' ends only if point 1 is over the bar.
+
+## 26 December, 01:45Z: FIRST OF ALL: WHO WRITES THE CURE. A rule that carries itself out (the coordinator; the same words stand in `the-seam`'s and `web-memory`'s feedback)
+1. **THE-SEAM: push at once what you have of THE WEB GOES ON, even half done,** with ON THE WAY in the subject. Pushed by **02:15Z** (anything of the cure, on `claude/the-seam`): it stays yours to the end.
+2. **NOTHING PUSHED BY 02:15Z: from that minute the cure is WEB-MEMORY'S:** `web-hold.ts`, `web-loom.ts`, `web-thread.ts` and `under-pane.ts` (`weaveAnew`, `underWaits`), on its own branch with f706e51e3 joined, subject THE WEB GOES ON. The-seam then keeps `web-throw.ts`, `toward-*.ts` and the two changes one sees (25 to 26, 30 to 31), and writes nothing in those four files, even if it has something ready: it pushes that on a side branch, `claude/the-seam-goes-on`, for web-memory to look into.
+3. **WEB-MEMORY, till 02:15Z:** join f706e51e3 now and read the order, so that you can begin on the minute; you look at `claude/the-seam` yourself at 02:15Z.
+
+**How both read it alike:** `git fetch origin && git log origin/claude/the-seam --since=2026-12-26T01:45:00Z --until=2026-12-26T02:15:59Z --oneline`. A line there that is about the cure: the-seam's. No such line: web-memory's.
+**Whoever writes it,** the order of the one helper's work and the claims are those of `docs/lanes/the-seam/FEEDBACK.md` on `main`, 01:22Z and below, and the picture to reach is `claude/journey-6` b7f35c9ff, `docs/lanes/journey/rides/2026-12-26-0020/two-helpers/`, stills 017 to 025.
+
+## 26 December, 01:22Z: the rope's push is named: 7ccaf00fa. No halving any more; one number, then on with the memory
+The web's proof, 1e1a7dccf: the great rope nearer than 0.03 is missing because the second helper, which only wove leaves, went with 7ccaf00fa. The cure is the order of the one helper's work, and `claude/the-seam` writes it, with THE WEB GOES ON; leave `web-loom.ts` and `web-thread.ts` to it as well till that push.
+**One number from you, by `sizes.cjs`:** what would a second helper cost that only weaves leaves, reading the first one's kept squares as slim as they are now (its kernel, its copy, at rest and at the most)? Only in case the order alone isn't quick enough.
+Then the leaf's second copy and the runs' ends as before.
+
+## 26 December, 01:09Z: the picture your claim is held against; and please name the guilty push as soon as you know it
+**THE PICTURE TO REACH, for both owners (the coordinator):** `docs/lanes/the-web/stills/proof-11-the-ride-with-the-limit-lifted.png` (the-web-proof 71cc200b6). Rows 1 to 3, from 0.3 to 0.03 maps wide: the RIGHT column. Bottom row, nearer than that: the LEFT one, round 10, for there the right one has no rope either. Yours is the bottom row. The owner's film will be made of just that web before your cure is there, so what you give back has to be what was shown.
+**The name of the push is wanted before the cure,** in a subject by itself: THE ROPE: <commit>. The great ride and the film are then made without it, and don't wait for you.
+
+## 26 December, 01:08Z: FIRST OF ALL: on the way in, nearer than 0.03 maps wide, the great rope is gone, and it isn't the limit
+The web's proof, 71cc200b6 (bottom row of `docs/lanes/the-web/stills/proof-11-the-ride-with-the-limit-lifted.png`): the rope one steers at, hundreds of strands through the galaxy, stands in round 10; with your cures alone a few thin threads of another place stand there, and lifting the limit changes nothing. **The same patches asked for by themselves are the same to the byte: so on the move others are asked for, or later, or about another middle.**
+1. **Find the push by halving:** 7ccaf00fa, 9b5c918c8, 0e0eec10e, 76745196a, 5da2ee21c, 455348d8b, f81b6e803; `Temp/THE-WEB/proof-ride.cjs` on `claude/the-web-proof` rides each against round 10, the light nearer than 0.03 tells (15.2 there, 11.1 with yours). Three rides are enough.
+2. **My guess, not proved:** a finer patch gets its middle and its slide from the coarser one's strand (`slidOf`, `middleFor`). If what is read for that has been let go by then, it is laid about another strand, and the rope isn't in it.
+3. Then the cure, and that ride as a claim of your check: at every place no less than 0.95 of round 10's light, and the galaxy steered at no farther than three cells from its strand.
+From 0.3 to 0.03 it IS the limit; `claude/the-seam` cures that with the standstill.
+**Everything else of yours waits for this.** (f926123a8, the chain that the minifier had put back: a fine find.)
+
 ## 26 December, 00:10Z: THE BAR IS DECIDED: 0.85 GB at every place, never over 1.0 for a moment. And the order
 By your table THE LEAST. It is an exception for the web alone from "0.5 over `main`" (the coordinator's). **One helper with one store is off for good;** so are a thinner cloth and a depth less.
 - **0.85 GB** for the whole tab after clearing up, at every place of the SECOND way in and out.

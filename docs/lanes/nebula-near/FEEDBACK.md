@@ -292,3 +292,92 @@ Seen by the one who runs all this, on `haze-cloud-3.jpg` in full size, and I agr
    - **the face is not one skin:** its light goes by how the gas lies toward the sun and how deep one sees into it; dark cracks are places where cold gas stands before it, soft at the edges, and not drawn lines.
    Please add ONE row to the sheet: a tenth of the gas, `calm` 0 with the light brought back to the average, AND light through the rims. *Guess:* the law has this for what is seen from afar (`stream`, the skins) and it is lost inside through `calm`, or by how near gas counts. Look there before you make anything new: it should be the same law, near and far.
 2. **The black must hold stars.** On a sheet of truths they are left out on purpose. On the page the galaxy's band, its suns and the other clouds have to stand in that black, as in today's row, which lives by them; dimmed and reddened only where dust is before them. When you build the tenth in, look at that first: a black that stays empty on the page is a fault. A still of each cloud by the star, today beside new, is enough to show it.
+
+## 01:14Z, 26 December: NEBULA FOLDS (87f97b5cb): chosen: YOUR LAST ROW, with the rims held back where a lump is small
+You were right to add that row, and right that the average I had asked for is the empty room. The straight cuts are gone; thank you for finding their cause.
+
+**The base, build it in: `calm` 0, half of the light brought back, light through the rims.** In cloud 3 the rock is gas now, and the pillar at 0.60 is the finest thing on all these sheets. Clouds 1 and 2 are right with it as well.
+
+**But not as it stands, for cloud 0.** The dark lump under the blue light (0.45 and 0.34, rows 2 to 5) is the best inside we have, and the picture people will be shown first. In your last two rows it is melted into a pale pink wash, and by its star everything is fog again (139 to 146 for the brightest fifth, today's page 101 to 105). Two things, one after the other:
+
+1. **A rim is thin against its own wall.** *What I read:* the rim is a fixed depth (`rim` 4 times `smoke`). A wall in cloud 3 is much thicker than that, so only its edge lets light through. A lump in cloud 0 is hardly thicker, so ALL of it is rim, and it goes. So let the rim be a share of how thick the gas is there, along the line or by how far in the densest of it lies, and no more than the fixed depth. If that can't be had cheaply: `rim` about 1.5 and `lets` about 0.5, and look whether cloud 3 stays gas.
+   *The test:* cloud 0 at 0.45 and 0.34: the lump stands, dark, with the bright edge above it, as in row 2; its darkest part no lighter than there. And cloud 3 at 0.60 and 0.42 beside it: no hard outline.
+2. **One number can't light a bright cloud and a faint one: an eye does.** From outside the eye is set by the bright gas already. Inside it should set itself too, by how bright the gas round that PLACE is: made once by the helper with the sky, and going over slowly with the place, never by the single picture (or it pumps as one turns). So cloud 0 comes down to about today's 100 to 105 for the brightest fifth by its star, and cloud 1 keeps what it has. Between them no more than about 3 to 1; a faint cloud stays a faint one.
+   If this costs more than an hour, leave it and say so: then `strands` and the brought-back light a little lower for all, so that cloud 0 is no more than 115, is good enough for the film.
+
+**Two small things:** the faces of the heads in cloud 2 (0.46, 0.42) and of the walls in cloud 3 have gone olive and dull, with a red line round them: still a little like an outline. Some of the skin back (`skins` 0.3 to about 0.5), and warmer.
+
+**Don't wait for me with this.** Hold it by the two tests above, build it in, and go on with the quick coarse walls, the drawn-out fold, the stars in the black and the brown wall. One sheet of the end state, the same four clouds, goes with the film. I look at both.
+
+## 04:04Z, 26 December: the verdict on 0174cf442 (round 6), and ROUND 7: sharp while one moves
+**THE LOOK IS RIGHT, on all four clouds: that part is done. Leave the law alone now** (`round6/end-cloud-0.jpg` to `-3.jpg`). Black space, walls that are gas, the dark lump of the first cloud under its light, threads in cloud 1 where there was an empty room. The fog between stops is gone, stars stand in the black, the straight cuts are gone. And again a report that puts what isn't right first. Thank you.
+
+**The film doesn't go to the owner yet, for one thing above all: IT IS OUT OF FOCUS.** I went through all twenty seconds, three pictures a second. Inside, from 7.3 to 9.2 s, from 11.6 to 14.3 and on the way out to 17 s, the new one is soft as if behind frosted glass, beside a page of today whose dots are crisp. For the owner crisp dots are what this universe is made of; a soft picture is worse to him than a coarse one. (`round7/soft-and-torn-….jpg`: 8.0, 11.3, 14.3 and 19.7 s.)
+
+### 1. The cause first: a fine picture takes the helper 0.7 to 0.9 s
+What you name as your next step is the round: **a compiled look for the helper,** as the laying has one (`march.ts` to a kernel, four lines of sight at a time).
+- First, by itself: today's sums in the kernel against the plain code, line by line, with planted faults, as you did for the laying. The plain code stays for browsers without it.
+- Then its times beside the plain one, for a quick picture, a fine one and a sky round you. **Wanted: a fine picture in a quarter of a second at the laptop's pace.** Say honestly what it comes to, for all else in the round hangs on it.
+- It serves the clouds of today's page as well: that alone would be worth landing.
+
+### 2. Nothing blurred, however coarse it has to be
+As long as a quick picture must stand: **coarse and crisp, not fine and smeared.** Dots of six cells that run into each other are the frosted glass. Two ways to try, truth and today's page beside:
+- one depth in place of three for the quick one (it stands for a third of a second), so its dots are near half as wide for the same time, and only for what is on the screen;
+- laid in the page's own big dots, scattered between their tones, as today's page does in a roll, not run into each other.
+*The measure:* how sharp a picture is by itself, from one cell to the next, held against today's page at the same moment and not against the truth: no less than three quarters of it, in every picture of the film.
+
+### 3. From afar today's page is the better one: 18.3 s and 19.7 s
+On the way out, the cloud small again, a quick soft picture takes the place of the fine one from outside: a pink blob beside a finished cloud. Outside, where the one from outside still holds, no quick one is to stand before it. That was point 1 of round 5, and it has come back through the quick ones.
+
+### 4. The torn fold is still there
+11.2 to 11.3 s: the blue fold pulled long, with a black, combed edge; 12.0 to 12.1 s: a ragged edge on the left. Your own lines show both (`gave` 12.5 and 15.8). It is the moment one sets off to go out: the picture of the place one stood at is carried too far before the next is up. With 1 it may go by itself; look at it after that.
+
+### 5. Three seconds of dark, 3.3 to 6.5 s
+The lump before the star is true, and I would not have it away. But so soft, its folds can't be seen, and it is an empty brown once more. Judge it again when 1 and 2 are done; if it is still empty then, its folds need more light from the side of the suns.
+
+### Then
+- the two red claims (limits stay as they are; they should turn green by 1);
+- times: one in twenty, the way out first (+3.1); two pictures giving way to each other need no soft look at their rim if they are crisp and wide enough;
+- `check-omega-nebula-live` to its end, and `npm run verify` as one command;
+- the stutter at 0.43 rolling out, picture by picture; the way in at 480 x 258; the memory ride.
+
+**READY means:** both films (cloud 0 and galaxy 3), the same flights, every picture's sharpness beside today's page; no film in the repository (they are handed over); and one still, 600 x 323, at each stop. The film may go to the owner when I can't tell at any moment that the new one is the softer of the two.
+
+## 04:17Z, 26 December: STANDING STILL, a goal of its own for round 7 (after its points 1 and 2)
+I had the page of round 6 rendered as it stands when the wheel is let go: all four clouds, fifteen stops, after 1.4 s and after 5.4 s, with the truth of that same moment. (`round7/standing-1.4s-5.4s-truth.jpg`: cloud 0 at 0.60, cloud 2 at 0.45, cloud 3 by its star; left to right 1.4 s, 5.4 s, truth. The tool: `Temp/NEBULA-LOOK/rest-look.cjs` on claude/nebula-restlook-1226, a branch for looking, never to be joined.)
+
+**Good: the stars.** They stand in the black in all four clouds, the band and the suns too, 88 to 107% of today's in the same places. Nothing to do there.
+
+**Not good: it doesn't come to rest.**
+- **It goes back.** Cloud 3 by its star is crisp after 1.4 s and frosted glass after 5.4 s. Cloud 2 at 0.45 is softer after 5.4 s than after 1.4 s.
+- **It isn't there after five seconds.** Cloud 0 at 0.60 stands in blocks, with dark upright slits in the violet hollow that the truth doesn't have. Cloud 1 at 0.60 is still haze where the truth has threads.
+- What I think is behind it, not proved: the view goes on circling the star when the wheel is let go (about a sixth of the picture's width in those four seconds), so a fine picture is worn before the next is made, and a quick soft one steps in.
+
+**The goal,** at the laptop's pace, 600 x 323, all four clouds, four stops each, measured as in `film-told.cjs` against the truth (fine threads, blocks of 4 cells):
+1. two seconds after the last turn of the wheel: at least half;
+2. four seconds after it: at least 65% (that's what your four good stops have already);
+3. **from there on never under it again for as long as one stands, thirty seconds long:** the next fine picture has to be up before the one that stands is worn. A quick one never takes the place of a fine one while the wheel is still.
+If a stop can't be brought there, say which and why, rather than an average.
+
+**In the report please keep apart what is truth and what is page.** The stills `end-cloud-*.jpg` said "as built" and are the truth, the gas alone, without stars; two of us took them for the page. READY's stills are the page's own, after four seconds of standing, with the truth beside them.
+
+## 05:36Z, 26 December: 7.3 looked at (f9efa8e41); no bricks
+**The frosted glass is gone. That's the greatest step this lane has made,** and in two hours. I had the page rendered on the flight of the film (clouds 0 and 3, sixteen moments each) and standing still (all four, after 1.4 and 5.4 s). Black space, torn walls, cloud 2 at rest close to its truth, and from afar the finished cloud again. By my own measure of sharpness cloud 3 holds what was asked at every moment, cloud 0 at twelve of sixteen (by blocks of 4 cells; the other four, 3.5 to 6.5 s, have 72 to 74%). 7.4 and 7.5 I haven't seen yet; they're being rendered now, so leave out whatever is mended already.
+
+### 1. BRICKS: what now stands where the glass was
+While one moves, a quick picture's dots lie as clean rectangles with straight edges, some four to eight cells wide. A torn edge becomes a flight of steps, the veils become masonry. (`round7/bricks-today-and-7.3-14s.jpg`: the same 260 cells at 14 s, today's page left, yours right.) Today's page has coarse dots too, and nobody sees them as squares, **because their edges are frayed:** which of two neighbouring dots a cell takes its colour from is decided by the scatter, the more evenly the nearer it is to the border between them.
+- So: no blending of tones (that was the glass), but a border scattered between neighbours, over about half a dot's width on each side.
+- It costs a lookup, no work for the helper. If the laying has a kernel for it already (today's dots go through one), take that.
+- *The measure:* how much of the picture's steps from cell to cell fall on straight lines of three cells or more, level or upright, beside today's page at the same moment: no more than a tenth over it. And sharpness as before, not to be lost over it.
+
+### 2. It still goes back at rest: cloud 3 by its star
+After 1.4 s fine, after 5.4 s in bricks (`round7/seen-7.3.jpg`, the lowest pair). The quick one must not take a fine one's place while the wheel is still: point 3 of "Standing still".
+Cloud 0 at 0.60 isn't through after 5.4 s either.
+
+### 3. The dust before the star: folds, not a lighter brown
+At 5.5 s (same sheet, top left) it's now a lighter, even brown, and as empty as before. More light everywhere doesn't draw a fold; what draws it is the difference: lit on the side towards the suns, black in the crease. Rather take half of that light away again and give it to the slopes. If from that near there truly is nothing in it to be seen, say so with a truth beside it, and I'll accept it as it is.
+
+### 4. Level streaks right of the star, 7.5 and 8.5 s (same sheet, top right)
+The bright fold is pulled sideways into level lines. If the bricks' cure takes them along, good; if not, it's one depth seen from too far off.
+
+**Everything else as it stands in round 7.** For me this order: 1, 2, 4, 3.
