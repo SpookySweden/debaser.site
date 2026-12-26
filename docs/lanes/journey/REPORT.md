@@ -5,7 +5,7 @@
 ## Ride 6, 26 December, 00:26Z to 01:12Z: `rides/2026-12-26-0020/`, on `claude/journey-6`
 **From the whole web in the dark to a river bank in a true world, by one wheel: 202 stills, NOT ONE CUT, in or out, no page error.** Universe 523, the galaxy, sun and world that are in it by themselves, the land of the hour made ahead on this machine. Beside ride 5 in `beside-1.png` and on (another galaxy; `beside.tsv` says for every roll which of ride 5's lies beside it); `marks.tsv` says what isn't right and whose it is.
 
-**Is the way whole? From the galaxy down, yes.** The CUT at the sun is gone, the ball turns no other face to one, no stone stands among the arms, and no flat green lies to the horizon. **Between the rope and the galaxy, no:** from 18 on the web's finer depths don't come, and from 29 to 31 there is nothing but a speck on black. That is the one hole left on the way in. **On the way out the web outside the map never comes:** at 1.05 maps wide the page waits for ever, and there I ended the ride. The whole in the dark was not reached again.
+**Is the way whole? From the galaxy down, yes.** The CUT at the sun is gone, the ball turns no other face to one, no stone stands among the arms, and no flat green lies to the horizon. **Between the rope and the galaxy, no:** from 18 on the web's finer depths don't come, and from 29 to 31 there is nothing but a speck on black. That is the one hole left on the way in. **Ridden once more with a lost leaf of the web heard, that hole is closed** (`6b-web-goes-on/WHY-NO-LEAF.md`), and with that web the film is made. **On the way out the web outside the map never comes:** at 1.05 maps wide the page waits for ever, and there I ended the ride. The whole in the dark was not reached again.
 
 | Marks | As it shall be | Nearly | Not yet | Black |
 |---|---|---|---|---|
@@ -23,15 +23,25 @@
 
 **The way out was judged at 01:54Z:** 23 as it shall be, 17 nearly, 5 not yet, 1 black (this lane had put 167 and 168 one higher).
 
-### Where the film stands
-| | |
-|---|---|
-| **Second half,** from the galaxy to the river | there, in motion, without a leap: below |
-| **First half,** from the whole to the galaxy | **not there: no web is good enough yet** |
-| The web as it is (round 11) | black before the galaxy, as in the ride |
-| Two helpers and no limit (`claude/one-cloth` b264a9d00) | the threads as they shall be, 8 to 9 GB; the old golden line goes out at 0:24.0 half a second before the new one comes: refused at 02:05Z. `two-helpers/` |
-| THE WEB GOES ON (`claude/the-seam` 562adbe49) | the first try at ride 6b ended at roll 10: from 8 on the page says that threads are lacking and asks for no leaf. `6b-web-goes-on/` |
-| **What is left to do, once the web weaves on** | 6b (0 to 48, and 186 to the end), nine seconds in motion, then the whole film. The tool is ready: one command, a quarter of an hour |
+### THE FILM: `film/the-whole-film.mp4` (1 minute 49) and `film/second-half.mp4` (its last 1 minute 16), 1,920 x 1,080
+**One take, from the whole web in the dark to a clear river in full day, without a cut.** The second half is the same take from 0:32.9 on, the galaxy whole. Sheets beside them.
+
+**Not right in it, the worst first**
+| Second | What | Whose |
+|---|---|---|
+| **1:28.7** (0:55.8 of the second half) | **the ball jumps down by 14 of 270 rows in one picture,** and back by 9 to the side within the next three: the orbit's camera has its middle at row 121, the ground's at 135, and one hands over to the other. `the-one-jump-1.28.7.png`. In the trial the ball was larger than the picture there, so nobody saw it | the hand-over from orbit to the ground (`step-visit.ts`, `step-ground.ts`; read off the picture, not tried in the code) |
+| 0:21 to 0:24.7 | a blue rim comes about the two holes and goes again; by the code the realm's pulse. A dotted yellow loop beside the larger: by the code (`drawStreams`) a galaxy winding into its hole, so the page's and not the pointer's; left in | the map |
+| 0:22 to 0:26 | the great rope slides out of the picture, up and to the left; the galaxy hangs on finer threads | `claude/the-seam` |
+| 1:21 to 1:28 | today's clouds lie over the ball and are gone as the finer one comes | `land-for-all` |
+| 0:07.2 | one faint leap on the map, 1.5 of 255 | `one-cloth` |
+
+- **`leaps.py`:** two in 3,282 pictures: 0:07.2 and 1:28.7. The wheel's beats: none.
+- **Looked at** as sheets of one to three pictures a second all the way, the jump picture by picture; not as a running film, which I can't see.
+- **The conditions of 02:28Z and 03:13Z:** day all the way down, the sun rises from 0.25 at the ball to 0.77 at the bank (its sine; 0.6 was asked for); no clouds overhead; no bracket, no words; `?wheel=1`; three rolls a second from the arms to the sun and in the empty stretch before the galaxy, coming on and going off by a picture or two a roll; six seconds at the bank.
+- **Its web:** `claude/the-seam` 562adbe49 with four lines of this lane (`--hear`: a lost leaf is heard), the limit on. With it `the-sky` ee6420b95, `land-for-all` 66e15cb8a and of it 171f6b36e and `globe.ts` of 68c8f9ff5. **All of that, the bracket left out and the switches on, in a copy alone; nothing of it is committed as code.**
+- **Waits cut out:** 46, 414 s, in `film.json`; 182 pictures of the web waited for the page's helpers, 20 s at the most. It shows a page that keeps up. This machine didn't.
+- **Why another minute than the ride's (25.31):** that world's year is 149 seconds. At the ride's minute the sun never stands higher than 0.38 over the landing; half a year on it goes up to 1.
+- **To make it again** (19 minutes): the hour's files, `ride.cjs --build --hear --bare --lift 0 --hours <folder>`, `film.cjs <folder> --in --way Temp/JOURNEY/way-523.json`. `film.cjs --scout --minute <m>` reads the sun beforehand, 4 minutes.
 
 **What went in**
 | | |
@@ -88,14 +98,14 @@
 | `young-1.png`, 0 to 9 | the web in giant blocks behind the young galaxy. **That build had round 11 without the-seam's newest;** in the great ride, with it, no such block was seen | cured, it seems, by c191cbb0c |
 
 ### In motion, from the galaxy to the river: `trial-galaxy-to-river.mp4` (1 minute 20, 1,920 x 1,080), for the builders
-**Not the film:** that waits for a web that goes on (FEEDBACK 01:34Z, 01:47Z). This is the second half of a take that began at the whole (0:33 of it, `trial.json` has its rolls, waits and the sun's height). Two rolls a second, `?wheel=1`, by day; the lanes' newest (`the-sky` ee6420b95, `land-for-all` ed2aeb38a, `main` as of 01:14Z).
+**Not the film, but the trial before it** (the film is above). This is the second half of a take that began at the whole (0:33 of it, `trial.json` has its rolls, waits and the sun's height). Two rolls a second, `?wheel=1`, by day; the lanes' newest (`the-sky` ee6420b95, `land-for-all` ed2aeb38a, `main` as of 01:14Z).
 - **`leaps.py` finds not one leap in these 80 seconds.** Ride 5's film had its CUT and the ball's turn here. The beats of the wheel are gone: 2 pictures by the count, 184 before.
 - **Looked at** as sheets of one to three pictures a second, the ball's coming picture by picture; not as a running film, which I can't see.
 - **The bare grey ball with a ring** (FEEDBACK 00:23Z): not here. A grey-blue point turns blue within some eight pictures (at 0:49 of the piece), four of them with a pale rim.
 - **The ground changing colour over the bank:** no leap; between 200 and 100 m (1:10 to 1:11) the valley's floor still goes from olive to bright green, evenly now.
 - **Clouds overhead from 75 km down** (1:04) are still there, in coarse dots. *`fly-the-land`.*
 - **The sky's shade goes over the snow range** at 1:06; from there to 1:10 much of the land lies in shade, for the sun is only 0.36 high (its sine).
-- **How to have a higher sun:** the second one sets out at says nothing of it, for the page keeps a followed world on its day side; and on the ground the day all but stands (a thousandth a second), so no evening comes in ten seconds. **The sun rises while one looks at the ball,** 0.04 a second. `film.sun` in `way-523.json`: the film looks at it till the sun stands at 0.5; from there to the bank it rises by 0.11 more.
+- **The sun is too low in it** (0.38 at the bank); how the film has a higher one stands above.
 - **Two faults of the film's own, mended** (both were in ride 5's as well): it never waited for the way to one galaxy; and it never asked whether a picture of the web was still being drawn. How much of ride 5's cut at 0:26.9 was the page's is open.
 - **To make it again:** `ride.cjs --build --hours <folder>`, `film.cjs <folder> --way Temp/JOURNEY/way-523.json`.
 

@@ -1,0 +1,1017 @@
+{
+ "frames": 3282,
+ "errors": [
+  "Error: the way in alone, as asked\n    at /home/user/w7/tree/Temp/JOURNEY/film.cjs:167:46"
+ ],
+ "rolls": [
+  {
+   "roll": 1,
+   "at": 3.4
+  },
+  {
+   "roll": 2,
+   "at": 3.9
+  },
+  {
+   "roll": 3,
+   "at": 4.4
+  },
+  {
+   "roll": 4,
+   "at": 4.9
+  },
+  {
+   "roll": 5,
+   "at": 5.4
+  },
+  {
+   "roll": 6,
+   "at": 5.9
+  },
+  {
+   "roll": 7,
+   "at": 6.4
+  },
+  {
+   "roll": 8,
+   "at": 6.9
+  },
+  {
+   "roll": 9,
+   "at": 7.4
+  },
+  {
+   "roll": 10,
+   "at": 7.9
+  },
+  {
+   "roll": 11,
+   "at": 8.4
+  },
+  {
+   "roll": 12,
+   "at": 8.9
+  },
+  {
+   "roll": 13,
+   "at": 9.4
+  },
+  {
+   "roll": 14,
+   "at": 13.3
+  },
+  {
+   "roll": 15,
+   "at": 13.8
+  },
+  {
+   "roll": 16,
+   "at": 14.3
+  },
+  {
+   "roll": 17,
+   "at": 14.8
+  },
+  {
+   "roll": 18,
+   "at": 15.3
+  },
+  {
+   "roll": 19,
+   "at": 15.8
+  },
+  {
+   "roll": 20,
+   "at": 16.3
+  },
+  {
+   "roll": 21,
+   "at": 16.8
+  },
+  {
+   "roll": 22,
+   "at": 17.3
+  },
+  {
+   "roll": 23,
+   "at": 21.2
+  },
+  {
+   "roll": 24,
+   "at": 21.7
+  },
+  {
+   "roll": 25,
+   "at": 22.2
+  },
+  {
+   "roll": 26,
+   "at": 22.7
+  },
+  {
+   "roll": 27,
+   "at": 23.2
+  },
+  {
+   "roll": 28,
+   "at": 23.7
+  },
+  {
+   "roll": 29,
+   "at": 24.2
+  },
+  {
+   "roll": 30,
+   "at": 24.7
+  },
+  {
+   "roll": 31,
+   "at": 25.2
+  },
+  {
+   "roll": 32,
+   "at": 25.7
+  },
+  {
+   "roll": 33,
+   "at": 26.2
+  },
+  {
+   "roll": 34,
+   "at": 26.6
+  },
+  {
+   "roll": 35,
+   "at": 27
+  },
+  {
+   "roll": 36,
+   "at": 27.3
+  },
+  {
+   "roll": 37,
+   "at": 27.7
+  },
+  {
+   "roll": 38,
+   "at": 28
+  },
+  {
+   "roll": 39,
+   "at": 28.4
+  },
+  {
+   "roll": 40,
+   "at": 28.9
+  },
+  {
+   "roll": 41,
+   "at": 29.4
+  },
+  {
+   "roll": 42,
+   "at": 29.9
+  },
+  {
+   "roll": 43,
+   "at": 30.4
+  },
+  {
+   "roll": 44,
+   "at": 30.9
+  },
+  {
+   "roll": 45,
+   "at": 31.4
+  },
+  {
+   "roll": 46,
+   "at": 31.9
+  },
+  {
+   "roll": 47,
+   "at": 32.4
+  },
+  {
+   "roll": 48,
+   "at": 36.3
+  },
+  {
+   "roll": 49,
+   "at": 36.8
+  },
+  {
+   "roll": 50,
+   "at": 37.3
+  },
+  {
+   "roll": 51,
+   "at": 37.8
+  },
+  {
+   "roll": 52,
+   "at": 41.7
+  },
+  {
+   "roll": 53,
+   "at": 42.1
+  },
+  {
+   "roll": 54,
+   "at": 42.6
+  },
+  {
+   "roll": 55,
+   "at": 43
+  },
+  {
+   "roll": 56,
+   "at": 43.3
+  },
+  {
+   "roll": 57,
+   "at": 43.7
+  },
+  {
+   "roll": 58,
+   "at": 44
+  },
+  {
+   "roll": 59,
+   "at": 44.3
+  },
+  {
+   "roll": 60,
+   "at": 44.7
+  },
+  {
+   "roll": 61,
+   "at": 45
+  },
+  {
+   "roll": 62,
+   "at": 45.3
+  },
+  {
+   "roll": 63,
+   "at": 45.7
+  },
+  {
+   "roll": 64,
+   "at": 46
+  },
+  {
+   "roll": 65,
+   "at": 46.3
+  },
+  {
+   "roll": 66,
+   "at": 46.7
+  },
+  {
+   "roll": 67,
+   "at": 47
+  },
+  {
+   "roll": 68,
+   "at": 47.3
+  },
+  {
+   "roll": 69,
+   "at": 47.7
+  },
+  {
+   "roll": 70,
+   "at": 48
+  },
+  {
+   "roll": 71,
+   "at": 48.3
+  },
+  {
+   "roll": 72,
+   "at": 48.7
+  },
+  {
+   "roll": 73,
+   "at": 49
+  },
+  {
+   "roll": 74,
+   "at": 49.3
+  },
+  {
+   "roll": 75,
+   "at": 49.7
+  },
+  {
+   "roll": 76,
+   "at": 50
+  },
+  {
+   "roll": 77,
+   "at": 50.3
+  },
+  {
+   "roll": 78,
+   "at": 50.7
+  },
+  {
+   "roll": 79,
+   "at": 51
+  },
+  {
+   "roll": 80,
+   "at": 51.3
+  },
+  {
+   "roll": 81,
+   "at": 51.7
+  },
+  {
+   "roll": 82,
+   "at": 52
+  },
+  {
+   "roll": 83,
+   "at": 52.3
+  },
+  {
+   "roll": 84,
+   "at": 52.7
+  },
+  {
+   "roll": 85,
+   "at": 53
+  },
+  {
+   "roll": 86,
+   "at": 53.3
+  },
+  {
+   "roll": 87,
+   "at": 53.7
+  },
+  {
+   "roll": 88,
+   "at": 54.1
+  },
+  {
+   "roll": 89,
+   "at": 54.5
+  },
+  {
+   "roll": 90,
+   "at": 58.4
+  },
+  {
+   "roll": 91,
+   "at": 58.9
+  },
+  {
+   "roll": 92,
+   "at": 59.4
+  },
+  {
+   "roll": 93,
+   "at": 59.9
+  },
+  {
+   "roll": 94,
+   "at": 60.4
+  },
+  {
+   "roll": 95,
+   "at": 60.9
+  },
+  {
+   "roll": 96,
+   "at": 64.4
+  },
+  {
+   "roll": 97,
+   "at": 64.9
+  },
+  {
+   "roll": 98,
+   "at": 65.4
+  },
+  {
+   "roll": 99,
+   "at": 65.9
+  },
+  {
+   "roll": 100,
+   "at": 66.4
+  },
+  {
+   "roll": 101,
+   "at": 66.9
+  },
+  {
+   "roll": 102,
+   "at": 67.4
+  },
+  {
+   "roll": 103,
+   "at": 67.9
+  },
+  {
+   "roll": 104,
+   "at": 68.4
+  },
+  {
+   "roll": 105,
+   "at": 68.9
+  },
+  {
+   "roll": 106,
+   "at": 69.4
+  },
+  {
+   "roll": 107,
+   "at": 69.9
+  },
+  {
+   "roll": 108,
+   "at": 70.4
+  },
+  {
+   "roll": 109,
+   "at": 70.9
+  },
+  {
+   "roll": 110,
+   "at": 71.4
+  },
+  {
+   "roll": 111,
+   "at": 71.9
+  },
+  {
+   "roll": 112,
+   "at": 72.4
+  },
+  {
+   "roll": 113,
+   "at": 72.9
+  },
+  {
+   "roll": 114,
+   "at": 73.4,
+   "sun": -0.68,
+   "share": 0.33333333333333326
+  },
+  {
+   "roll": 115,
+   "at": 73.9,
+   "sun": -0.73,
+   "share": 0.7878787878787874
+  },
+  {
+   "roll": 116,
+   "at": 74.4,
+   "sun": -0.79,
+   "share": 1
+  },
+  {
+   "roll": 117,
+   "at": 74.9,
+   "sun": -0.83,
+   "share": 1
+  },
+  {
+   "roll": 118,
+   "at": 75.4,
+   "sun": -0.87,
+   "share": 1
+  },
+  {
+   "roll": 119,
+   "at": 75.9,
+   "sun": -0.9,
+   "share": 1
+  },
+  {
+   "roll": 120,
+   "at": 76.4,
+   "sun": -0.92,
+   "share": 1
+  },
+  {
+   "roll": 121,
+   "at": 76.9,
+   "sun": -0.94,
+   "share": 1
+  },
+  {
+   "roll": 122,
+   "at": 77.4,
+   "sun": -0.95,
+   "share": 1
+  },
+  {
+   "roll": 123,
+   "at": 77.9,
+   "sun": -0.95,
+   "share": 1
+  },
+  {
+   "roll": 124,
+   "at": 78.4,
+   "sun": -0.94,
+   "share": 1
+  },
+  {
+   "roll": 125,
+   "at": 78.9,
+   "sun": -0.93,
+   "share": 1
+  },
+  {
+   "roll": 126,
+   "at": 88,
+   "sun": 0.25,
+   "share": 1
+  },
+  {
+   "roll": 127,
+   "at": 88.5,
+   "sun": 0.33,
+   "share": 1
+  },
+  {
+   "roll": 128,
+   "at": 89,
+   "away": 2.2257792285348343,
+   "sun": 0.4,
+   "share": 1
+  },
+  {
+   "roll": 129,
+   "at": 89.5,
+   "away": 1.6933986809016974,
+   "sun": 0.48,
+   "share": 1
+  },
+  {
+   "roll": 130,
+   "at": 90,
+   "away": 1.3820139632532173,
+   "sun": 0.55,
+   "share": 1
+  },
+  {
+   "roll": 131,
+   "at": 90.5,
+   "away": 1.210688165310575,
+   "sun": 0.6,
+   "share": 1
+  },
+  {
+   "roll": 132,
+   "at": 91,
+   "away": 1.1161936053001522,
+   "sun": 0.63,
+   "share": 1
+  },
+  {
+   "roll": 133,
+   "at": 91.5,
+   "away": 1.0640803795638372,
+   "sun": 0.64,
+   "share": 1
+  },
+  {
+   "roll": 134,
+   "at": 92,
+   "away": 1.035340109661366,
+   "sun": 0.65,
+   "share": 1
+  },
+  {
+   "roll": 135,
+   "at": 92.5,
+   "away": 1.0194899493881284,
+   "sun": 0.65,
+   "share": 1
+  },
+  {
+   "roll": 136,
+   "at": 93,
+   "away": 1.010748640305517,
+   "sun": 0.66,
+   "share": 1
+  },
+  {
+   "roll": 137,
+   "at": 93.5,
+   "away": 1.0059278382984567,
+   "sun": 0.67,
+   "share": 1
+  },
+  {
+   "roll": 138,
+   "at": 94,
+   "away": 1.0032691825099596,
+   "sun": 0.67,
+   "share": 1
+  },
+  {
+   "roll": 139,
+   "at": 94.5,
+   "away": 1.0018029429524433,
+   "sun": 0.68,
+   "share": 1
+  },
+  {
+   "roll": 140,
+   "at": 95,
+   "away": 1.0009943168605184,
+   "sun": 0.69,
+   "share": 1
+  },
+  {
+   "roll": 141,
+   "at": 95.5,
+   "away": 1.0005483623415659,
+   "sun": 0.69,
+   "share": 1
+  },
+  {
+   "roll": 142,
+   "at": 96,
+   "away": 1.000302419952419,
+   "sun": 0.7,
+   "share": 1
+  },
+  {
+   "roll": 143,
+   "at": 96.5,
+   "away": 1.0001667835675223,
+   "sun": 0.7,
+   "share": 1
+  },
+  {
+   "roll": 144,
+   "at": 97,
+   "away": 1.0000919805660073,
+   "sun": 0.71,
+   "share": 1
+  },
+  {
+   "roll": 145,
+   "at": 97.5,
+   "away": 1.0000507269669832,
+   "sun": 0.72,
+   "share": 1
+  },
+  {
+   "roll": 146,
+   "at": 98,
+   "away": 1.000027975748476,
+   "sun": 0.72,
+   "share": 1
+  },
+  {
+   "roll": 147,
+   "at": 98.5,
+   "away": 1.000015428529426,
+   "sun": 0.73,
+   "share": 1
+  },
+  {
+   "roll": 148,
+   "at": 99,
+   "away": 1.000008508781113,
+   "sun": 0.73,
+   "share": 1
+  },
+  {
+   "roll": 149,
+   "at": 99.5,
+   "away": 1.0000046925636286,
+   "sun": 0.74,
+   "share": 1
+  },
+  {
+   "roll": 150,
+   "at": 100,
+   "away": 1.000002587932762,
+   "sun": 0.75,
+   "share": 1
+  },
+  {
+   "roll": 151,
+   "at": 100.5,
+   "away": 1.000001427236051,
+   "sun": 0.75,
+   "share": 1
+  },
+  {
+   "roll": 152,
+   "at": 101,
+   "away": 1.0000007871157917,
+   "sun": 0.76,
+   "share": 1
+  },
+  {
+   "roll": 153,
+   "at": 101.5,
+   "away": 1.000000434091662,
+   "sun": 0.76,
+   "share": 1
+  },
+  {
+   "roll": 154,
+   "at": 102,
+   "away": 1.0000002746959185,
+   "sun": 0.77,
+   "share": 1
+  },
+  {
+   "roll": 155,
+   "at": 102.5,
+   "away": 1.000000266834092,
+   "sun": 0.77,
+   "share": 1
+  }
+ ],
+ "rests": [
+  {
+   "at": 0,
+   "name": "the whole, in the dark"
+  },
+  {
+   "at": 9.9,
+   "name": "the opening view, the whole map"
+  },
+  {
+   "at": 17.8,
+   "name": "a rope"
+  },
+  {
+   "at": 32.9,
+   "name": "the galaxy whole"
+  },
+  {
+   "at": 38.3,
+   "name": "among its arms"
+  },
+  {
+   "at": 55,
+   "name": "at its sun"
+  },
+  {
+   "at": 79.4,
+   "name": "at the world"
+  },
+  {
+   "at": 103,
+   "name": "the bank"
+  }
+ ],
+ "waits": [
+  {
+   "at": 4.5,
+   "s": 0.8,
+   "still": ""
+  },
+  {
+   "at": 8.5,
+   "s": 6,
+   "still": "the web under the map"
+  },
+  {
+   "at": 14.9,
+   "s": 6,
+   "still": "the web under the map"
+  },
+  {
+   "at": 27.1,
+   "s": 125.3,
+   "still": ""
+  },
+  {
+   "at": 29,
+   "s": 16.6,
+   "still": ""
+  },
+  {
+   "at": 29.5,
+   "s": 6,
+   "still": "helpers: u,n,spread,minute,toward"
+  },
+  {
+   "at": 30,
+   "s": 6,
+   "still": "helpers: u,n,spread,minute,toward"
+  },
+  {
+   "at": 30.5,
+   "s": 5.9,
+   "still": ""
+  },
+  {
+   "at": 31.5,
+   "s": 1.8,
+   "still": ""
+  },
+  {
+   "at": 73,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 73.5,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 74,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 78,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 78.5,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 79,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 79.8,
+   "s": 20.2,
+   "still": ""
+  },
+  {
+   "at": 88.1,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 88.6,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 89.1,
+   "s": 6.1,
+   "still": "helpers: want"
+  },
+  {
+   "at": 89.6,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 90.1,
+   "s": 6.1,
+   "still": "helpers: want"
+  },
+  {
+   "at": 90.6,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 91.1,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 91.6,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 92.1,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 92.6,
+   "s": 6,
+   "still": "helpers: want + record-want"
+  },
+  {
+   "at": 93.1,
+   "s": 6,
+   "still": "helpers: want"
+  },
+  {
+   "at": 93.6,
+   "s": 6.1,
+   "still": "helpers: want"
+  },
+  {
+   "at": 94.1,
+   "s": 6.1,
+   "still": "helpers: want"
+  },
+  {
+   "at": 94.6,
+   "s": 6.1,
+   "still": "helpers: want"
+  },
+  {
+   "at": 95.1,
+   "s": 6.1,
+   "still": "helpers: want"
+  },
+  {
+   "at": 95.6,
+   "s": 6.2,
+   "still": "helpers: want"
+  },
+  {
+   "at": 96.1,
+   "s": 6.1,
+   "still": "helpers: things"
+  },
+  {
+   "at": 96.6,
+   "s": 6,
+   "still": "helpers: things"
+  },
+  {
+   "at": 97.1,
+   "s": 6.5,
+   "still": "helpers: want"
+  },
+  {
+   "at": 97.6,
+   "s": 6.1,
+   "still": "helpers: things + record-want"
+  },
+  {
+   "at": 98.1,
+   "s": 6.2,
+   "still": "helpers: things + record-want"
+  },
+  {
+   "at": 98.6,
+   "s": 6.1,
+   "still": "helpers: things + want + record-want"
+  },
+  {
+   "at": 99.1,
+   "s": 6.3,
+   "still": "helpers: things + record-want"
+  },
+  {
+   "at": 99.6,
+   "s": 6.3,
+   "still": "helpers: want + things + record-want"
+  },
+  {
+   "at": 100.1,
+   "s": 6.2,
+   "still": "helpers: want"
+  },
+  {
+   "at": 100.6,
+   "s": 6.3,
+   "still": "helpers: want"
+  },
+  {
+   "at": 101.1,
+   "s": 6.3,
+   "still": "helpers: want"
+  },
+  {
+   "at": 101.6,
+   "s": 6.3,
+   "still": "helpers: want"
+  },
+  {
+   "at": 102.1,
+   "s": 6.3,
+   "still": "helpers: want"
+  },
+  {
+   "at": 102.6,
+   "s": 6,
+   "still": "helpers: want"
+  }
+ ],
+ "owing": {
+  "pictures": 182,
+  "most": 20015,
+  "asked": {
+   "still": 1546,
+   "leaf": 6094,
+   "under": 1041,
+   "toward": 526,
+   "hush": 272
+  }
+ }
+}
