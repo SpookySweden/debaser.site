@@ -329,3 +329,23 @@ All of them are among the first four pictures. A page that comes to 42:00 by its
 **From the right** it is as good as from the left, in both views. That a check of its own had a side is well found.
 **Your times:** yes, your machine is some 2.3 times slower than the one I measured on. A late helper costs time and never a wrong picture: that is what was wanted. Leave both.
 **Left, in this order:** join `claude/ending-on-holes` ("FIRST OF ALL"); the tiny rings by the moment (its own commit, `HOLES: `), for the holes wait for it; 7 WEIGHT; 9 PARALLEL's panes; 10 the first pictures; 8 HEAT and GASES; then 6, and `ENDING READY`.
+
+## 01:43Z, 26 December: point 10 is weightier than it said, a MUST. The way INTO the ending, at 36:00
+**A correction:** the ending begins at 36:00 (`WIDTH.turn`), and the page of the table in point 10 had been started at 40:30, inside it already. Measured again from 34:00 on (one run, EPYC 9V74, 600 x 323), the 60 pictures round 36:00:
+| | over 35 ms | the worst |
+|---|---|---|
+| live | 0 | 24 |
+| the holes, no helpers | 3 | 81 |
+| both helpers | **12** | **121** |
+
+So everybody who is watching meets it, once a cycle. And for the seconds after it the middle stays at 18 to 20 ms with both helpers (live 7): by the code because `comesOver` draws TWO whole pictures for 0.7 of a minute. Nobody has timed 36:00 to 43:00 yet; the table of the second landing begins at 42:15. (`node Temp/ending/cold-why.cjs --moments 43` on `claude/ending-on-holes`: cases map, into, into+1s, into+2s.)
+
+**10a. Be ready before it comes.** One knows beforehand that 36:00 is coming. At 35:00 (ten seconds before, at a cycle of 10 minutes) start both helpers, let them make their cycle and ask them for the first moments after 36:00; and practise the ending's own code in quiet pictures till then, a little each, into a picture nobody sees. What point 10 says of opening the page in the middle stays, as the smaller half.
+
+**10b. One picture, not two.** I laid the old and the new picture of the same moment beside one another. In the opening view at 36:00, 129,600 cells: 1,538 clearly apart, and by the look of it that is the dust. Galaxies, holes and rings stand at the very same places, as the law has it. So draw them ONCE, the new way, from the first picture on; and let only the DUST pass over, the old haze going out cell by cell as now and the new grains coming in one by one by their luck, over the same 0.7 of a minute. No second set of rings, no second bending.
+Check that nothing but dust differs at 36:00 before you build on it: say what else you find.
+
+**10c. Time it:** 35:00 to 43:00 like the rest, six pairs, middle, 95th, over 35 ms, the worst; the 60 pictures round 36:00 apart. **Enough is:** round 36:00 no more pictures over 35 ms than two, and from 36:00 to 36:42 no dearer than at 37:00.
+
+**Not yet for you:** one zoom step in from the opening view the web is a woven fabric before 36:00 and loose dust after it. That is a fault of the design, not of your work; it is being tried on a bench and comes here as point 11.
+Order: this comes right after the join and the tiny rings, before 7.
