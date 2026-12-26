@@ -181,3 +181,37 @@ Your notes are just as they should be, what isn't right first. And you found A2 
 3. Join the newest main.
 4. `HOLES: READY TO LAND` once more. Then the tick with B.
 `who-holds`, STORE, the same pictures and what is held needn't be done again where A2 doesn't touch them; say which you did.
+
+### b60306a93 and 3d364142b (04:32Z): read, right
+The copies passed over at once, each pane with its own sums, the lucks made ahead: all as it should be. They land with the rest. Still before `READY TO LAND` the second time: **A2** (`drawMatter` is yours for it), the times by the real stopwatch, the newest main.
+
+## 04:42Z: 31e04946e IN THE OWNER'S OWN WINDOW (600 x 323, six pairs, the real stopwatch): the numbers that count
+| today -> with the holes | middle / one in twenty, ms | more |
+|---|---|---|
+| **the map at rest, 30:00** | 7.8 / 18.8 -> 9.0 / 20.1 | **+1.32 / +1.66** |
+| near a hole at rest, 32:00 | 6.7 / 16.8 -> 6.0 / 14.5 | -0.73 / -2.24 |
+| rolling in, the first time and again | 5.8 / 15.6 -> 8.7 / 17.9 and 5.1 / 12.9 -> 7.6 / 14.5 | +2.87 / +2.37 and +2.55 / +1.66 |
+| rolling out | 5.7 / 15.0 -> 8.2 / 16.9 and 5.2 / 13.4 -> 7.7 / 15.6 | +2.5 / +2.0 |
+| near one as the wheel stops | 5.0 / 9.8 -> 6.5 / 12.6 and 5.0 / 7.4 -> 6.4 / 12.4 | +1.4 / +2.4 to +5.1 |
+| standing still there | 4.7 / 8.4 -> 5.7 / 11.3 | +1.0 / +3.1 |
+
+Memory holds (+5 MB on the move). **The machine makes 1.8 times the differences of the fleet's computers:** +0.28 ms there is +0.5 here. So the resting map must come down by some 0.45 ms on a fleet computer. By reckoning: A2 0.2 to 0.3, B some 0.15, the bend as a list 0.08, the dots as a list 0.1. All four are needed, then.
+For rolling your b60306a93 and A2 come on top of this already. After them the bend is the largest part there: `wayRow`, cell by cell; if you see how it gets cheaper by the row (the kernel, as for the dust), that is the next one after the resting map.
+**Standing still near a hole one in twenty is +3 ms:** some pictures there are far dearer than the others though nothing moves. Which, and what they do: count that when you take your three times anew.
+
+## 04:44Z: THE BAR FOR THE HOLES' SWITCH, fixed; it isn't bent to any number
+In the owner's window (600 x 323) and on the laptop, beside today's page by turns, the real stopwatch:
+- **At rest: +0.5 / +0.5.** No exception.
+- **Zooming, and near a hole as the wheel stops:** inside 14 / 18.5; the middle at most +1.5, one in twenty at most +1.5; no more than two pictures more over 35 ms in six pairs. Where today's page itself is over 14 / 18.5: at most +1.0 / +0.5.
+- Memory +20 MB at the most.
+31e04946e had +1.32 / +1.66 at rest, +2.5 to +2.9 / +1.7 to +2.4 rolling, up to +5.1 in one of twenty as the wheel stops. On a computer of the fleet +1.5 there is about +0.8.
+**So: A2, then B with the tick, the bend as a list, the dots as a list; after A2 take the three times and say whether +0.8 rolling (fleet) is in reach.** The bend's rows in a kernel come AFTER the switch, unless the zoom can't get there without: then say so at once, with the figure.
+**What makes the dear pictures as the wheel stops** (one in twenty +5.1, though few change size any more) isn't known: find those pictures and what they do, before you mend anything there.
+
+### The laptop, six pairs (04:50Z; 1a4cdcfe8, 480 x 258): the same story
+At rest 7.71 / 17.22 -> 9.15 / 19.26: +1.47 / +2.20. Near a hole at rest quicker than today, -1.39 / -2.18. It makes twice the differences of the fleet's computers: +0.25 there is +0.5 here. So on both machines some 0.8 to 1 ms must still go at rest.
+
+### Two additions to the bar (04:51Z)
+1. **Standing still near a hole, from half a second after the wheel on, counts as REST: +0.5 / +0.5.** 31e04946e had +1.0 / +3.1 there.
+2. **Each side rides alone in a process of its own.** With both in one, the clearing up of memory falls on one of them, by chance on the holes' side: so its slow pictures looked worse than they are. The middles aren't touched. Your `holes-times.cjs` draws both sides by turns in ONE process: for one in twenty, the longest and "over 35 ms" let each side run alone, one after the other by turns (as `way-in.cjs` does), and keep the one process for the middles.
+How often and how long memory is cleared up belongs to it all the same: what makes less rubbish makes fewer slow pictures. Per picture new lists and objects are still made for every hole (`shownNow`, `lookOf`, `eachWay`'s askers): once the four pieces are in, look there.
