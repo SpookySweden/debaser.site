@@ -698,6 +698,14 @@ const CREEP = 0.15;
 /** How a floor rises from its river to its foot, and its sides from there. */
 const FLOOR_RISE = 0.006;
 const SIDES = 0.5;
+/** THE LAND'S BONES, a great river's own room: from half so wide (metres) it begins to have one, and has it whole; the strip beside its water, and half of its half width more; so high over the line it may lie; its valley's side stands so steeply from there, and is held to it so far. */
+const WIDE_FROM = 5;
+const WIDE_FULL = 16;
+const STRIP = 14;
+const STRIP_OVER = 0.5;
+const STRIP_FADES = 30;
+const SIDE_STANDS = 1;
+const SIDE_REACH = 110;
 /** The banks of a river handed down stand over it by this much of a sample. */
 const BANK = 0.002;
 /** A river that breaks off is led on to water no farther than this (samples). */
@@ -1240,6 +1248,58 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     if (near2[c] === 9) floor[c] = 1e9;
     else if (near2[c] < 1) flat[c] = 1;
   }
+  /* 4b. THE LAND'S BONES: A GREAT RIVER IS NO LINE. Its water lies half its width to either side, and beside that is ground it has laid down: a strip where one stands. Only then its valley's side goes up, as steeply as it holds. (Told by its middle alone the side stood 40 m high where the water ends.) */
+  /** (A brook that comes to it runs on that strip: so high its water may lie there, by the great one's; null: no great river here.) */
+  let under: Float32Array | null = null;
+  /** How far the rock's beds show, 0 to 1: on a strip that a river has laid itself there is gravel and no step of rock, and they come up again where its valley's side does (null: they show everywhere). */
+  let rocky: Float32Array | null = null;
+  if (bones && ARRIVES.wide) {
+    /** How near the great river is, by its own room (1: where its valley's side begins), and how high ground may stand there by its height at the nearest place of it. (By the lowest within reach a steep one's strip lay as low as the river a hundred metres on, metres under the water beside it.) */
+    let near: Float32Array | null = null;
+    let most: Float32Array | null = null;
+    for (const r of list) {
+      const water = 0.5 * CHANNEL * Math.sqrt(r.water);
+      if (r.sea || water < WIDE_FROM || water < 0.6 * cell) continue;
+      const great = smooth(WIDE_FROM, WIDE_FULL, water);
+      const room = 1.15 * water + (STRIP + 0.5 * water) * great;
+      const reachM = room + Math.max(2 * cell, SIDE_REACH);
+      const R = Math.ceil((reachM / unit) * mm);
+      const step = Math.max(1, (room / cell) * 0.3);
+      near ??= new Float32Array(N * N).fill(1e9);
+      most ??= new Float32Array(N * N).fill(1e9);
+      rocky ??= new Float32Array(N * N).fill(1);
+      let was = 0;
+      for (let q = 3; q < r.line.length; q += 3) {
+        const [ax, ay, az] = [r.line[was], r.line[was + 1], r.line[was + 2]];
+        const [bx, by, bz] = [r.line[q], r.line[q + 1], r.line[q + 2]];
+        if (q + 3 < r.line.length && Math.abs(bx - ax) < step && Math.abs(by - ay) < step) continue;
+        was = q;
+        const long = (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
+        const [x0, x1] = [Math.max(0, Math.ceil(Math.min(ax, bx) - R)), Math.min(N - 1, Math.floor(Math.max(ax, bx) + R))];
+        const [y0, y1] = [Math.max(0, Math.ceil(Math.min(ay, by) - R)), Math.min(N - 1, Math.floor(Math.max(ay, by) + R))];
+        for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
+          const c = y * N + x;
+          if (fixed[c] !== 0 && (fixed[c] !== GROUND.BED || area[c] * 2 > r.water)) continue;
+          const t = long > 1e-9 ? clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / long, 0, 1) : 0;
+          const d = apart(x - ax - (bx - ax) * t, y - ay - (by - ay) * t);
+          if (d > reachM || d / room >= near[c]) continue;
+          near[c] = d / room;
+          most[c] = az + (bz - az) * t + STRIP_OVER + d * FLOOR_RISE + (d > room ? (d - room) * SIDE_STANDS : 0);
+          rocky[c] = 1 - great * (1 - smooth(room, room + STRIP_FADES, d));
+        }
+      }
+    }
+    if (near !== null && most !== null) for (let c = 0; c < N * N; c += 1) {
+      if (near[c] > 1e8) continue;
+      if (near[c] < 1) {
+        under ??= new Float32Array(N * N).fill(1e9);
+        under[c] = most[c];
+      }
+      if (fixed[c] !== 0 || most[c] >= floor[c]) continue;
+      floor[c] = most[c];
+      if (near[c] < 1 && from[c] > most[c] && flat[c] === 0) flat[c] = 1;
+    }
+  }
   const settle = (): void => {
     for (let c = 0; c < N * N; c += 1) {
       if (fixed[c] === 0) {
@@ -1516,7 +1576,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     for (let c = 0; c < N * N; c += 1) if ((fixed[c] === 0 || own[c] >= 0) && to[c] >= 0 && fixed[to[c]] !== GROUND.ICE) way[c] = to[c];
     const run = runOf(way);
     cutInto(N, h, line, river, free, way, run, says.map((v, k) => (loose[k] === 0 ? NaN : v)), 1e9, BANKS * held * FINER * cell, far, held, holds);
-    if (ARRIVES.down) comeDown(N, h, line, river, free, way, run, (c) => nearJoint((c % N) - PAD + EDGE, Math.floor(c / N) - PAD + EDGE), far, held, holds);
+    if (ARRIVES.down) comeDown(N, h, line, river, free, way, run, (c) => nearJoint((c % N) - PAD + EDGE, Math.floor(c / N) - PAD + EDGE), far, held, holds, under);
     for (let c = 0; c < N * N; c += 1) if (river[c] === 0) line[c] = h[c];
     return line;
   };
@@ -1595,6 +1655,7 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     const out = floor;
     const shown = beddedIn(w, here, h, from, cell, (x, y) => dryAt(y * N + x), at, (c) => fixed[c] === GROUND.SEA || fixed[c] === GROUND.LAKE || fixed[c] === GROUND.ICE || area[c] >= GREAT, (c) => area[c] >= GREAT || fixed[c] === GROUND.LAKE || fixed[c] === GROUND.SEA, even, above, curved, out);
     if (shown !== null) {
+      if (rocky !== null) for (let c = 0; c < N * N; c += 1) if (rocky[c] < 1) out[c] = h[c] + (out[c] - h[c]) * rocky[c];
       p.bare = p.h;
       p.h = new Float32Array(K2);
       p.lifts = new Float32Array(K2);
