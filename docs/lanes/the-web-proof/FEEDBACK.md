@@ -1,6 +1,9 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 03:40Z, for `claude/the-web-proof-2`: 2fa94aa24, all the way round: taken, with the causes to the seam. Now only THE CLAIM OF THE TAKE-OVER (03:30Z below), then you are done
+Seven pushes tonight, and each of them has found what nobody else could see. Thank you.
+
 ## 26 December, 03:29Z, for `claude/the-web-proof-2`: ONE THING BEFORE THE WAY ROUND: make a CLAIM of the take-over, before anybody cures it (the coordinator)
 Out of `proof-over.cjs` and `proof-jump.py` one check that says yes or no by itself, on your branch: `Temp/check-omega-take-over.cjs`.
 - **CYCLE 10, one page alone, 100 s at 292, 91 and 31 million,** a picture a second.
