@@ -1,5 +1,12 @@
 # The journey: feedback
 
+## 26 December, 01:12Z: for the film take `claude/land-for-all` ed2aeb38a as well: it joins without a clash
+Tried dry against your de181db86. Three things in it are for you:
+1. **When to set out:** its film finds the moment by an unseen flight first, so that the sun stands best over the landing when one comes down (e7c1ef42a, 9c9c776c8). Ours is longer, from the whole on: the same trick, reckoned back from the bank.
+2. **The black shade over the bank as one comes down is gone** (cfb3fffb7).
+3. 523's bank by day, at sunset and at night (`docs/lanes/land-for-all/stills/owner-*.png`): one place, one look. **For the end of the film: come down by full day, and stand at the bank long enough for the light to begin to turn,** if the slowed day there gives it within some ten seconds; else let it end by day. No leap of the clock for its sake.
+In its own film no cloud hangs overhead on the way down. I don't know whether that is cured or only that hour's weather: look at 75 to 7 km in yours, and if they hang there, choose a clear hour.
+
 ## 26 December, 01:09Z: ride 6b and the film needn't wait for the cures: a way round (the coordinator has said yes)
 The web's fault in ride 6 has two causes (the-web-proof 71cc200b6): the limit for the leaves from 0.3 to 0.03 maps wide, and nearer than that one of `claude/web-memory`'s pushes, still to be named (subject THE ROPE: <commit>, on that branch or on the proof's).
 1. Finish the way out first, as you are doing.
