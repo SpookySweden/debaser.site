@@ -1,4 +1,102 @@
-# A cloud in three ways: report 4, the dearest twentieth
+# A cloud in three ways: report 5, the look on four clouds
+Everything stands behind switches that are **off**: `MET` in `app/lib/backdrops/starfieldplus/nebula/live.ts` (`near`, `inside`, `dark`) and `CLOUD_ROAD` in `app/lib/backdrops/cyclical/road.ts`. Switch `near` and `inside` on together. `main` of 4dcc6bc75 is joined; **switched off, all 3,181 pictures of three rides are that `main`'s, cell for cell.**
+
+**Where it stands:** the six points of round 5 and the stutter (point 7) are mended or explained, each held against the truth on all four clouds. From afar the page is now nearly the truth. **It is not ready for the owner:** the round 6 verdict is right about the fog between stops. Of round 6 only the haze sheet is done.
+
+## Round 6 so far
+### The haze: please choose
+`round6/haze-cloud-0.jpg` to `-3.jpg`, truths only; numbers in `haze-numbers.txt` (the darkest fifth of the picture, fine edges). Each fifth's light, by the star, clouds 0 to 3; today's page has 9, 6, 10, 6:
+
+| Thin gas | Darkest fifth | What one sees |
+|---|---|---|
+| as it is | 63, 10, 26, 18 | mist everywhere |
+| a third | 34, 6, 10, 6 | walls clear, a blue light at the star |
+| a third, near suns alone | 34, 6, 10, 6 | nearly the same as a third |
+| a tenth | 19, 6, 6, 6 | black space, a small blue light |
+| none | 10, 6, 6, 6 | black space, no light round the star |
+| none, folds not calmed | 23, 6, 13, 6 | fine veils in black space |
+
+- **I would take a tenth.** Cloud 0 at its star is then still brighter than today's page; only "none" comes near it there.
+- **The folds not calmed** bring fine veils back, the liveliest of all by eye, but they lighten the dark. Calming half as much could be a middle way; I didn't draw that.
+- By your second number, no row has as many fine edges as today's page at most stops. Today's page counts its own torn dots and the galaxy behind, which a truth has none of. That number needs another measure.
+- Cloud 0's third stop is 0.34, not 0.45: its wheel stops there.
+
+### The fog between stops: one try, thrown away
+I let the last picture stand on at three quarters until the next one came. It holds walls of another place: the swap made the biggest jump of the whole film (29 of 255 on the mean, 13 before). So keeping an old picture is no cure. What is wanted is the next one in time, or the walls themselves looked at anew, coarsely.
+Points 3 and 4 of round 6 are untouched.
+
+## The six points of round 5, and the seventh
+| | Cause | Mend |
+|---|---|---|
+| 1. Too soft from afar | not `STAGES.begins`: a picture made ahead spent its dots on the whole screen and a rim round it, the cloud filling a third | cut to the cloud (`cutTo`): for the same time up to three times the fine edges. And the finest picture that still holds stands, whichever kind (`ownStands`) |
+| 2. The dark goes grey | not softness: dust lets more red through than green, but a depth let through of all three what it does of green. The red behind it was lost | what is short of it goes with the dust it comes through |
+| 3. The corner at 0.79 | a real ledge in the gas, the truth has it too; in dots three cells wide it is a box | time for the fine dots: no picture is made anew at a stop for a little wear. **At a quick stop the corner is still there.** The fine dots are now asked for at every stop within three seconds; I have no still of 0.79 with them up |
+| 4. The eye round a star | the star's glow stopped dead where the haze is over half bright | it goes over the haze softly (`bloom.ts`) |
+| 5. Pale specks | the grains and wisps, up to 156 of 255 brighter than what they hang before | 66 at the most |
+| 6. Flat rings | half of each tone stood outright, and in wide dots a slow slope was taken for a rim | scattered; the faintest haze ends in ever fewer dots |
+| 7. The stutter at 0.43 | one picture giving way to the next, all six depths, every row, with the fine dots of both | every other row there |
+
+- **`steady` on each depth, as you asked twice: tried and dropped.** On fourteen kept pictures it brought none nearer to the truth, and took one from 19% other to 29%.
+- **Why nothing holds in galaxy 1 at 0.60:** the haze begins right before the eye, so every kept picture is worn at once. The soft look belongs there (now 4% other than the truth); the specks were the grains.
+- 4 to 6 are the new page's own, as far as I looked: today's page showed none of them at these stops.
+
+## The numbers
+Every stop of all four clouds, in and out: `round5/numbers.txt`; sheets: `round5/cloud-0-way-in.jpg` and so on (today, new, truth). Only where the truth's cloud stands, one ride each. Mean over all stops:
+
+| Other than the truth | Today | Round 4 | Now |
+|---|---|---|---|
+| Cloud 0 | 33% | 19.5% | **16.4%** |
+| Cloud 1 | 52% | 18.6% | **13.9%** |
+| Cloud 2 | 41% | 16.2% | **14.7%** |
+| Cloud 3 | 46% | 18.5% | **15.0%** |
+
+| Fine edges, in 100 cells | Truth | Today | Round 4 | Now |
+|---|---|---|---|---|
+| Cloud 0 at 2.77 | 26.1 | 23.7 | 5.6 | **15.9** |
+| Cloud 0 at 1.71 | 13.7 | 9.5 | 1.9 | **4.6** |
+| Cloud 3 at 2.69 | 19.6 | 18.0 | 7.5 | **13.9** |
+| Cloud 0, the way out, 1.33 | 8.2 | 4.3 | 0.7 | **2.1** |
+
+- **Still short:** fine edges between 1.7 and 0.8 at a quick stop, a tenth to a third of the truth's. After four seconds of looking they are there: 83% at 1.64, 86% at 1.26.
+- **The bench had flattered the page:** it gave a deep picture from outside for a fifth of what it costs the helper. Mended, so "now" is judged more strictly than round 4 was in its own report.
+
+## The times
+GitHub's computers, today's page and the new one in turns, eight rides each. In ms, over today's page: the middle (1.5 allowed) / one in twenty (0.5 allowed).
+
+| | The way in | The way out | At rest |
+|---|---|---|---|
+| 600 x 323 | -0.2 / +0.3 | -0.5 / -0.4 | -0.9 / +0.1 |
+| 480 x 258 | -0.4 / +0.5 and 0.0 / **+0.9** | -1.2 / -1.3 and -0.6 / -0.5 | -0.8 / -0.5 |
+| 384 x 216 | -0.2 / +0.2 | -0.4 / -0.1 | -0.3 / -0.2 |
+
+- **Over the bar: the way in at 480 x 258.** Two runs of the last code gave +0.49 and +0.88; the four before it +0.28 to +0.74. It is not safely under. The dear ones are before the cloud, from 3 to 1 of its sizes, where today's page draws little.
+- The times at rest are from one commit earlier; the last one changes only how a roll is laid.
+- **The stutter:** the slowest picture rolling out from 0.36 to 0.5, the middle of eight rides, two runs: today 11.2 and 8.9, new 11.4 and 8.5. None over 13. The owner's window has to say whether it is gone there.
+- **At home:** `node Temp/nebula-near/where.cjs names=today,new size=600x323,480x258 rides=8` and `node Temp/nebula-near/out-at.cjs rides=8 names=today,new`
+
+**Fewer rows at rest:** a third of them a picture. Beside every row over five seconds, three clouds: combing up by 0.1 to 2 in 100, flicker less by 4 to 11. In one still of each of two clouds I could see no difference. I did not watch it as a film.
+
+## Memory: not proved
+- **Done:** once every cloud is more than 12 of its sizes off, the airs, the pictures made ahead and the kernels are let go, and after 12 seconds the helper is asked nothing. In the bench it falls silent after about 20 seconds.
+- **In a real browser I can't show it.** The memory ride never went far out: what it called "far out" was 0.2 to 0.6 of the cloud's size, and "the map" about 2 to 7. **So that part of the last report was wrong as well.** My mend of the ride did not make it roll out either. In the cloud the new page holds some 15 to 30 MB more in heap and arrays than `main`; the whole process swings too much to say.
+
+## Checks
+- On the last look, before the final join: types, lint, tokens, `check-omega-nebula-near`, `-live`, `-laying`, `-sheets`, `-nebulae`, `-cloud-road`, `-dead-lamp` and the new `-nebula-four`, all green. `-rolls` was green some commits earlier.
+- After the join and the last change to the laying: types, `-near`, `-laying` and `-four` once more, green.
+- **`check-omega-nebula-four`** (new): the faults of round 5, eight planted faults, each seen red.
+- Changed on purpose: `-near` compares the three depths with the one picture by blocks of 6 cells, not 3 (3.3% apart, 4 allowed; by 3 it was 4.7), for scattered tones differ cell by cell. `-laying` allows every other row while one picture gives way, and for finer dots.
+- Not run: `npm run verify` as one command, the whole suite, the planted faults of `-near`, and the built page in a browser for its look.
+- Commits 5.2 and 5.3 do not pass the types by themselves (two lines came with 5.4).
+
+## Films
+The two films are taken out of the branch's tree; they are still in its history (04f7eb78a, `round5/`), so take the branch as one commit. They show the page as judged, with the haze and the fog. Again: `node Temp/nebula-near/owner-film.cjs <out.mp4> galaxy=0 every=54 from=2.9 turns=38 rest=3` (galaxy 3: `turns=29`).
+
+## Tools
+New in `Temp/nebula-near/`: `four.cjs` (four clouds, both ways, against the truth), `haze.cjs`, `look-at.cjs` and `held.cjs` (one stop by itself, and what the page holds there), `out-at.cjs`, `rest-rows.cjs`, `owner-film.cjs`.
+
+---
+
+# Report 4, the dearest twentieth
 Everything stands behind switches that are **off**: `MET` in `app/lib/backdrops/starfieldplus/nebula/live.ts` (`near`, `inside`, `dark`) and `CLOUD_ROAD` in `app/lib/backdrops/cyclical/road.ts`. Switch `near` and `inside` on together. This session was speed only: **every cell is the same as 81f19a3e4**, switches on and off, up to 22935f3de. Then the newest `main` (424324f40, 21:28Z) was joined, as asked at 20:40Z: **switched off, every cell is that `main`'s.**
 
 **The bar of 18:54Z (14 in the middle, 18.5 for one in twenty, at 600 x 323) is met with a good deal of room. The sharper one of 19:58Z, against today's page on the same computer, is met on the way in and the way out in all three windows, and at rest in the two smaller ones. At rest at 600 x 323 it is met on the middle, but on one in twenty it lies ON the line, not safely under it:** five runs gave +0.34, +0.36, +0.49, +0.70 and +0.86 ms over today's, with 0.5 allowed. The owner's machines take about twice as long, so there it may be twice as much: only they can tell.
