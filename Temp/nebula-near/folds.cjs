@@ -2,6 +2,7 @@
  * THE FOLDS WITHIN, truths only (FEEDBACK, 00:45Z and 00:47Z on the 26th, NEBULA FOLDS): the four clouds and stops of `haze.cjs`, a tenth of the thin gas in every row, today's page beside the folds calmed and not, their light brought back, and light through the rims.
  *   node Temp/nebula-near/folds.cjs mean                                    the one number for each calm (`march.ts` NEARER.spent): half the logarithm of by how much the hollow's light grows with the folds, over that with calm 0.5
  *   node Temp/nebula-near/folds.cjs [out=Temp/shots/near/folds] [jobs=4] [laws=1,5] [clouds=3]     cloud-<n>.png and the numbers: darkest fifth / brightest fifth / fine edges
+ *   node Temp/nebula-near/folds.cjs as=is out=<folder>       the law as it is built, one row beside today
  *   (scenes as `haze.cjs` makes them: anew after a change to anything but the law.)
  */
 const fs = require('node:fs'), path = require('node:path'), v8 = require('node:v8'), { spawn } = require('node:child_process'), { truthOf } = require('./ride.cjs'), { ROOT, loader } = require('../nebula-body/world.cjs'), { png } = require('../NEBULAE/png.cjs');
@@ -19,10 +20,10 @@ function meanOf(calm) {
   }
   return Math.log(a / b) / 2;
 }
-const LAWS = [['calm 0.5 (built now)', 0.5, 0, 0], ['calm 0, light brought back', 0, 1, 0], ['calm 0.25, light brought back', 0.25, 1, 0], ['calm 0, half that light', 0, 1, 0, Math.log(2) / 2], ['calm 0, light back, light through the rims', 0, 1, 1], ['the same, only half the light brought back', 0, 1, 1, -0.556]];
+const LAWS = process.argv.includes('as=is') ? [['as built', null]] : [['calm 0.5 (built now)', 0.5, 0, 0], ['calm 0, light brought back', 0, 1, 0], ['calm 0.25, light brought back', 0.25, 1, 0], ['calm 0, half that light', 0, 1, 0, Math.log(2) / 2], ['calm 0, light back, light through the rims', 0, 1, 1], ['the same, only half the light brought back', 0, 1, 1, -0.556]];
 if (process.argv[2] === 'mean') { for (const c of [0, 0.25, 0.5]) console.log(`calm ${c}: ${meanOf(c).toFixed(3)}`); process.exit(0); }
 const text = fs.readFileSync(path.join(ROOT, 'app/lib/backdrops/starfieldplus', M), 'utf8'), own = (k) => new RegExp(`\n  ${k}: [\\d.]+,`).exec(text)[0], swap = (k, v) => [M, own(k), `\n  ${k}: ${v},`];
-const swapsOf = ([, calm, back, rims, more = 0]) => [swap('calm', calm), swap('spent', (back ? meanOf(calm) : 0) + more), swap('rims', rims)];
+const swapsOf = (law) => (law[1] === null ? [] : swapsFor(law)), swapsFor = ([, calm, back, rims, more = 0]) => [swap('calm', calm), swap('spent', (back ? meanOf(calm) : 0) + more), swap('rims', rims)];
 const light = (q) => 0.3 * (q & 255) + 0.59 * ((q >>> 8) & 255) + 0.11 * ((q >>> 16) & 255);
 function told(px) {
   const B = 6, l = [];

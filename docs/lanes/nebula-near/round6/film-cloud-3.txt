@@ -1,0 +1,600 @@
+  0.00 s 2.572 turn 16  fine  9.0  dark  5.6  gave  0.0  mean  18 (11)  walls 201% of 1474  rough 147%, coarse 198%  [2.80 worn 0.10 aside 0.05] 1.00 
+  0.03 s 2.422 turn 16  fine  9.1  dark  5.6  gave 10.4  mean  19  [2.80 worn 0.15 aside 0.05] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  0.07 s 2.322 turn 16  fine  9.1  dark  5.6  gave  9.2  mean  20  [2.80 worn 0.18 aside 0.05] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  0.10 s 2.254 turn 16  fine  9.2  dark  5.6  gave  7.8  mean  21  [2.80 worn 0.21 aside 0.05] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  0.13 s 2.208 turn 16  fine  9.0  dark  5.6  gave  6.6  mean  22  [2.80 worn 0.22 aside 0.04 > 2.22 worn 0.12 aside 0.10 0.07] 1.00 own 1.00 | 95@4.4
+  0.17 s 2.177 turn 16  fine  9.0  dark  5.6  gave  5.6  mean  22 (13)  walls 184% of 1949  rough 138%, coarse 179%  [2.80 worn 0.24 aside 0.04 > 2.22
+  0.20 s 2.155 turn 16  fine  8.8  dark  5.6  gave  4.5  mean  22  [2.80 worn 0.24 aside 0.04 > 2.22 worn 0.11 aside 0.09 0.20] 1.00 own 1.00 | 95@4.4
+  0.23 s 2.141 turn 16  fine  8.6  dark  5.6  gave  3.8  mean  23  [2.80 worn 0.25 aside 0.04 > 2.22 worn 0.11 aside 0.09 0.27] 1.00 own 1.00 | 95@4.4
+  0.27 s 2.131 turn 16  fine  8.6  dark  5.6  gave  3.3  mean  23  [2.80 worn 0.25 aside 0.03 > 2.22 worn 0.11 aside 0.09 0.33] 1.00 own 1.00 | 95@4.4
+  0.30 s 2.124 turn 16  fine  8.5  dark  5.6  gave  2.9  mean  23  [2.80 worn 0.26 aside 0.03 > 2.22 worn 0.11 aside 0.09 0.40] 1.00 own 1.00 | 95@4.4
+  0.33 s 2.120 turn 16  fine  8.4  dark  5.6  gave  3.0  mean  23 (13)  walls 192% of 1940  rough 144%, coarse 180%  [2.80 worn 0.26 aside 0.03 > 2.22
+  0.37 s 2.117 turn 16  fine  8.4  dark  5.6  gave  2.8  mean  23  [2.80 worn 0.26 aside 0.03 > 2.22 worn 0.10 aside 0.08 0.53] 1.00 own 1.00 | 95@4.4
+  0.40 s 2.115 turn 16  fine  8.4  dark  5.6  gave  2.8  mean  23  [2.80 worn 0.26 aside 0.03 > 2.22 worn 0.10 aside 0.08 0.60] 1.00 own 1.00 | 95@4.4
+  0.43 s 2.114 turn 16  fine  8.5  dark  5.6  gave  2.5  mean  23  [2.80 worn 0.26 aside 0.02 > 2.22 worn 0.10 aside 0.08 0.67] 1.00 own 1.00 | 95@4.4
+  0.47 s 2.113 turn 16  fine  8.5  dark  5.6  gave  2.4  mean  23  [2.80 worn 0.26 aside 0.02 > 2.22 worn 0.10 aside 0.07 0.73] 1.00 own 1.00 | 95@4.4
+  0.50 s 2.113 turn 16  fine  8.5  dark  5.6  gave  2.5  mean  23 (13)  walls 193% of 1965  rough 146%, coarse 182%  [2.80 worn 0.26 aside 0.02 > 2.22
+  0.53 s 2.113 turn 16  fine  8.5  dark  5.6  gave  2.5  mean  23  [2.80 worn 0.26 aside 0.02 > 2.22 worn 0.09 aside 0.07 0.87] 1.00 own 1.00 | 95@4.4
+  0.57 s 2.114 turn 16  fine  8.7  dark  5.6  gave  2.4  mean  23  [2.80 worn 0.26 aside 0.01 > 2.22 worn 0.09 aside 0.07 0.93] 1.00 own 1.00 | 95@4.4
+  0.60 s 2.114 turn 16  fine  8.6  dark  5.6  gave  2.4  mean  23  [2.22 worn 0.09 aside 0.07] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  0.63 s 2.115 turn 16  fine  8.6  dark  5.7  gave  2.5  mean  23  [2.22 worn 0.09 aside 0.06] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  0.67 s 2.115 turn 16  fine  8.8  dark  5.7  gave  2.5  mean  23 (13)  walls 193% of 2001  rough 148%, coarse 177%  [2.22 worn 0.08 aside 0.06] 1.00 
+  0.70 s 2.116 turn 16  fine  8.7  dark  5.7  gave  2.5  mean  23  [2.22 worn 0.08 aside 0.06] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  0.73 s 2.116 turn 16  fine  8.7  dark  5.7  gave  2.5  mean  23  [2.22 worn 0.08 aside 0.06] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  0.77 s 2.117 turn 16  fine  8.7  dark  5.7  gave  2.5  mean  23  [2.22 worn 0.08 aside 0.06] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  0.80 s 2.118 turn 16  fine  8.8  dark  5.7  gave  2.5  mean  23  [2.22 worn 0.07 aside 0.05] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  0.83 s 2.119 turn 16  fine  8.8  dark  5.6  gave  2.5  mean  23 (13)  walls 197% of 1977  rough 150%, coarse 183%  [2.22 worn 0.07 aside 0.05] 1.00 
+  0.87 s 2.119 turn 16  fine  8.8  dark  5.6  gave  2.5  mean  23  [2.22 worn 0.07 aside 0.05] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  0.90 s 2.038 turn 17  fine  9.1  dark  5.7  gave  9.3  mean  24  [2.22 worn 0.10 aside 0.05] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  0.93 s 1.919 turn 17  fine  9.0  dark  5.9  gave 12.1  mean  26  [2.22 worn 0.15 aside 0.04] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  0.97 s 1.839 turn 17  fine  8.8  dark  6.0  gave 10.1  mean  27  [2.22 worn 0.19 aside 0.04] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  1.00 s 1.786 turn 17  fine  8.6  dark  6.3  gave  8.3  mean  27 (15)  walls 177% of 2405  rough 135%, coarse 171%  [2.22 worn 0.21 aside 0.04] 1.00 
+  1.03 s 1.750 turn 17  fine  8.5  dark  6.4  gave  6.9  mean  28  [2.22 worn 0.23 aside 0.04 > 1.77 worn 0.12 aside 0.10 0.07] 1.00 own 1.00 | 95@4.4
+  1.07 s 1.725 turn 17  fine  8.4  dark  6.6  gave  5.6  mean  28  [2.22 worn 0.24 aside 0.04 > 1.77 worn 0.12 aside 0.09 0.13] 1.00 own 1.00 | 95@4.4
+  1.10 s 1.708 turn 17  fine  8.3  dark  6.7  gave  4.7  mean  28  [2.22 worn 0.25 aside 0.03 > 1.77 worn 0.12 aside 0.09 0.20] 1.00 own 1.00 | 95@4.4
+  1.13 s 1.697 turn 17  fine  8.2  dark  6.8  gave  3.9  mean  28  [2.22 worn 0.26 aside 0.03 > 1.77 worn 0.12 aside 0.09 0.27] 1.00 own 1.00 | 95@4.4
+  1.17 s 1.689 turn 17  fine  8.2  dark  6.9  gave  3.4  mean  28 (15)  walls 163% of 2548  rough 126%, coarse 164%  [2.22 worn 0.26 aside 0.03 > 1.77
+  1.20 s 1.684 turn 17  fine  8.0  dark  6.9  gave  3.1  mean  28  [2.22 worn 0.27 aside 0.03 > 1.77 worn 0.11 aside 0.09 0.40] 1.00 own 1.00 | 95@4.4
+  1.23 s 1.680 turn 17  fine  8.0  dark  6.9  gave  3.2  mean  27  [2.22 worn 0.27 aside 0.02 > 1.77 worn 0.11 aside 0.08 0.47] 1.00 own 1.00 | 95@4.4
+  1.27 s 1.678 turn 17  fine  8.0  dark  6.9  gave  3.0  mean  27  [2.22 worn 0.27 aside 0.02 > 1.77 worn 0.11 aside 0.08 0.53] 1.00 own 1.00 | 95@4.4
+  1.30 s 1.677 turn 17  fine  8.0  dark  6.9  gave  3.0  mean  27  [2.22 worn 0.27 aside 0.02 > 1.77 worn 0.11 aside 0.08 0.60] 1.00 own 1.00 | 95@4.4
+  1.33 s 1.676 turn 17  fine  8.0  dark  6.9  gave  2.7  mean  27 (16)  walls 161% of 2605  rough 124%, coarse 153%  [2.22 worn 0.27 aside 0.02 > 1.77
+  1.37 s 1.676 turn 17  fine  8.0  dark  7.0  gave  2.6  mean  27  [2.22 worn 0.27 aside 0.02 > 1.77 worn 0.10 aside 0.07 0.73] 1.00 own 1.00 | 95@4.4
+  1.40 s 1.676 turn 17  fine  8.1  dark  7.0  gave  3.1  mean  27  [2.22 worn 0.27 aside 0.01 > 1.77 worn 0.10 aside 0.07 0.80] 1.00 own 1.00 | 95@4.4
+  1.43 s 1.677 turn 17  fine  8.2  dark  6.9  gave  2.9  mean  27  [2.22 worn 0.27 aside 0.01 > 1.77 worn 0.10 aside 0.07 0.87] 1.00 own 1.00 | 95@4.4
+  1.47 s 1.677 turn 17  fine  8.2  dark  6.9  gave  2.6  mean  27  [2.22 worn 0.27 aside 0.01 > 1.77 worn 0.10 aside 0.07 0.93] 1.00 own 1.00 | 95@4.4
+  1.50 s 1.678 turn 17  fine  8.2  dark  7.0  gave  2.5  mean  27 (16)  walls 161% of 2624  rough 125%, coarse 152%  [1.77 worn 0.09 aside 0.07] 1.00 
+  1.53 s 1.678 turn 17  fine  8.2  dark  7.0  gave  2.5  mean  27  [1.77 worn 0.09 aside 0.06] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  1.57 s 1.679 turn 17  fine  8.1  dark  7.0  gave  2.5  mean  27  [1.77 worn 0.09 aside 0.06] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  1.60 s 1.680 turn 17  fine  8.2  dark  6.9  gave  2.5  mean  27  [1.77 worn 0.09 aside 0.06] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  1.63 s 1.680 turn 17  fine  8.1  dark  6.9  gave  2.5  mean  27  [1.77 worn 0.08 aside 0.06] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  1.67 s 1.681 turn 17  fine  8.2  dark  6.9  gave  2.5  mean  27 (16)  walls 162% of 2631  rough 124%, coarse 154%  [1.77 worn 0.08 aside 0.06] 1.00 
+  1.70 s 1.682 turn 17  fine  8.2  dark  6.9  gave  2.5  mean  27  [1.77 worn 0.08 aside 0.05] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  1.73 s 1.683 turn 17  fine  8.2  dark  6.9  gave  2.5  mean  27  [1.77 worn 0.08 aside 0.05] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  1.77 s 1.683 turn 17  fine  8.1  dark  6.9  gave  2.5  mean  27  [1.77 worn 0.08 aside 0.05] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  1.80 s 1.619 turn 18  fine  8.1  dark  7.5  gave  9.4  mean  27  [1.77 worn 0.10 aside 0.05] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  1.83 s 1.525 turn 18  fine  7.7  dark  8.5  gave 11.6  mean  27 (17)  walls 147% of 2849  rough 112%, coarse 143%  [1.77 worn 0.16 aside 0.04] 1.00 
+  1.87 s 1.462 turn 18  fine  7.1  dark  9.3  gave  9.6  mean  28  [1.77 worn 0.20 aside 0.04] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  1.90 s 1.420 turn 18  fine  6.9  dark  9.9  gave  7.6  mean  28  [1.77 worn 0.23 aside 0.04] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  1.93 s 1.392 turn 18  fine  6.6  dark 10.3  gave  6.2  mean  28  [1.77 worn 0.25 aside 0.04 > 1.42 worn 0.14 aside 0.10 0.03] 1.00 own 1.00 | 95@4.4
+  1.97 s 1.373 turn 18  fine  6.4  dark 10.6  gave  5.0  mean  28  [1.77 worn 0.26 aside 0.04 > 1.42 worn 0.13 aside 0.09 0.10] 1.00 own 1.00 | 95@4.4
+  2.00 s 1.359 turn 18  fine  6.4  dark 10.8  gave  4.1  mean  28 (19)  walls 128% of 3133  rough  92%, coarse 121%  [1.77 worn 0.27 aside 0.03 > 1.42
+  2.03 s 1.351 turn 18  fine  6.4  dark 11.0  gave  3.5  mean  28  [1.77 worn 0.27 aside 0.03 > 1.42 worn 0.13 aside 0.09 0.23] 1.00 own 1.00 | 95@4.4
+  2.07 s 1.345 turn 18  fine  6.2  dark 11.1  gave  3.2  mean  28  [1.77 worn 0.28 aside 0.03 > 1.42 worn 0.13 aside 0.09 0.30] 1.00 own 1.00 | 95@4.4
+  2.10 s 1.341 turn 18  fine  6.1  dark 11.2  gave  2.9  mean  28  [1.77 worn 0.28 aside 0.03 > 1.42 worn 0.12 aside 0.09 0.37] 1.00 own 1.00 | 95@4.4
+  2.13 s 1.338 turn 18  fine  6.0  dark 11.2  gave  3.1  mean  28  [1.77 worn 0.28 aside 0.02 > 1.42 worn 0.12 aside 0.08 0.43] 1.00 own 1.00 | 95@4.4
+  2.17 s 1.337 turn 18  fine  6.0  dark 11.2  gave  2.9  mean  28 (19)  walls 117% of 3138  rough  89%, coarse 116%  [1.77 worn 0.28 aside 0.02 > 1.42
+  2.20 s 1.336 turn 18  fine  5.9  dark 11.2  gave  2.9  mean  27  [1.77 worn 0.29 aside 0.02 > 1.42 worn 0.12 aside 0.08 0.57] 1.00 own 1.00 | 95@4.4
+  2.23 s 1.336 turn 18  fine  6.1  dark 11.2  gave  2.5  mean  27  [1.77 worn 0.29 aside 0.02 > 1.42 worn 0.12 aside 0.08 0.63] 1.00 own 1.00 | 95@4.4
+  2.27 s 1.336 turn 18  fine  6.1  dark 11.2  gave  2.5  mean  27  [1.77 worn 0.29 aside 0.02 > 1.42 worn 0.11 aside 0.07 0.70] 1.00 own 1.00 | 95@4.4
+  2.30 s 1.336 turn 18  fine  6.2  dark 11.1  gave  2.5  mean  26  [1.77 worn 0.29 aside 0.01 > 1.42 worn 0.11 aside 0.07 0.77] 1.00 own 1.00 | 95@4.4
+  2.33 s 1.337 turn 18  fine  6.4  dark 11.1  gave  2.4  mean  26 (20)  walls 119% of 3237  rough  90%, coarse 115%  [1.77 worn 0.29 aside 0.01 > 1.42
+  2.37 s 1.337 turn 18  fine  6.4  dark 11.0  gave  2.3  mean  26  [1.77 worn 0.29 aside 0.01 > 1.42 worn 0.11 aside 0.07 0.90] 1.00 own 1.00 | 95@4.4
+  2.40 s 1.338 turn 18  fine  6.5  dark 11.0  gave  2.3  mean  26  [1.77 worn 0.29 aside 0.01 > 1.42 worn 0.10 aside 0.07 0.97] 1.00 own 1.00 | 95@4.4
+  2.43 s 1.339 turn 18  fine  6.5  dark 11.1  gave  2.2  mean  26  [1.42 worn 0.10 aside 0.06] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  2.47 s 1.339 turn 18  fine  6.5  dark 11.1  gave  2.2  mean  26  [1.42 worn 0.10 aside 0.06] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  2.50 s 1.340 turn 18  fine  6.5  dark 11.1  gave  2.1  mean  26 (20)  walls 121% of 3268  rough  95%, coarse 118%  [1.42 worn 0.10 aside 0.06] 1.00 
+  2.53 s 1.341 turn 18  fine  6.6  dark 11.0  gave  2.1  mean  26  [1.42 worn 0.09 aside 0.06] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  2.57 s 1.342 turn 18  fine  6.6  dark 11.1  gave  2.1  mean  26  [1.42 worn 0.09 aside 0.06] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  2.60 s 1.342 turn 18  fine  6.6  dark 11.0  gave  2.2  mean  26  [1.42 worn 0.09 aside 0.05] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  2.63 s 1.343 turn 18  fine  6.6  dark 11.0  gave  2.1  mean  26  [1.42 worn 0.09 aside 0.05] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  2.67 s 1.344 turn 18  fine  6.6  dark 11.0  gave  2.1  mean  26 (20)  walls 124% of 3251  rough  94%, coarse 116%  [1.42 worn 0.08 aside 0.05] 1.00 
+  2.70 s 1.294 turn 19  fine  6.6  dark 12.1  gave  9.0  mean  27  [1.42 worn 0.12 aside 0.05] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  2.73 s 1.220 turn 19  fine  6.4  dark 13.4  gave 10.7  mean  29  [1.42 worn 0.18 aside 0.04] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  2.77 s 1.171 turn 19  fine  6.2  dark 14.2  gave  8.9  mean  30  [1.42 worn 0.22 aside 0.04] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  2.80 s 1.138 turn 19  fine  6.2  dark 14.6  gave  7.4  mean  31  [1.42 worn 0.25 aside 0.04] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  2.83 s 1.116 turn 19  fine  6.1  dark 14.8  gave  5.9  mean  32 (23)  walls 126% of 3169  rough  97%, coarse 122%  [1.42 worn 0.27 aside 0.04] 1.00 
+  2.87 s 1.101 turn 19  fine  6.0  dark 15.0  gave  4.9  mean  32  [1.42 worn 0.29 aside 0.04] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.80 308@
+  2.90 s 1.091 turn 19  fine  6.2  dark 15.0  gave  4.2  mean  32  [1.42 worn 0.30 aside 0.03 > quick 1.07 worn 0.05 aside 0.02 0.03] 1.00 own 1.00 | 
+  2.93 s 1.084 turn 19  fine  6.1  dark 15.1  gave  3.5  mean  32  [1.42 worn 0.30 aside 0.03 > quick 1.07 worn 0.04 aside 0.01 0.10] 1.00 own 1.00 | 
+  2.97 s 1.080 turn 19  fine  6.1  dark 15.1  gave  3.1  mean  32  [1.42 worn 0.31 aside 0.03 > quick 1.07 worn 0.03 aside 0.01 0.17] 1.00 own 1.00 | 
+  3.00 s 1.077 turn 19  fine  6.0  dark 15.1  gave  2.8  mean  32 (24)  walls 123% of 3155  rough  92%, coarse 117%  [1.42 worn 0.31 aside 0.03 > quic
+  3.03 s 1.075 turn 19  fine  5.7  dark 15.1  gave  3.2  mean  32  [1.42 worn 0.31 aside 0.02 > quick 1.07 worn 0.02 aside 0.01 0.30] 1.00 own 1.00 | 
+  3.07 s 1.074 turn 19  fine  5.6  dark 15.2  gave  2.8  mean  32  [1.42 worn 0.31 aside 0.02 > quick 1.07 worn 0.01 aside 0.01 0.37] 1.00 own 1.00 | 
+  3.10 s 1.074 turn 19  fine  5.5  dark 15.2  gave  2.7  mean  32  [1.42 worn 0.32 aside 0.02 > quick 1.07 worn 0.01 aside 0.00 0.43] 1.00 own 1.00 | 
+  3.13 s 1.074 turn 19  fine  5.5  dark 15.3  gave  2.7  mean  32  [1.42 worn 0.32 aside 0.02 > quick 1.07 worn 0.00 aside 0.00 0.50] 1.00 own 1.00 | 
+  3.17 s 1.074 turn 19  fine  5.5  dark 15.4  gave  2.4  mean  31 (25)  walls  89% of 3277  rough  71%, coarse  94%  [1.42 worn 0.32 aside 0.02 > quic
+  3.20 s 1.075 turn 19  fine  5.6  dark 15.4  gave  2.3  mean  31  [1.42 worn 0.32 aside 0.01 > quick 1.07 worn 0.01 aside 0.00 0.63] 1.00 own 1.00 | 
+  3.23 s 1.075 turn 19  fine  5.6  dark 15.4  gave  2.3  mean  31  [1.42 worn 0.32 aside 0.01 > quick 1.07 worn 0.01 aside 0.01 0.70] 1.00 own 1.00 | 
+  3.27 s 1.076 turn 19  fine  5.5  dark 15.3  gave  2.2  mean  31  [1.42 worn 0.32 aside 0.01 > quick 1.07 worn 0.01 aside 0.01 0.77] 1.00 own 1.00 | 
+  3.30 s 1.077 turn 19  fine  5.5  dark 15.3  gave  2.2  mean  30  [1.42 worn 0.32 aside 0.01 > quick 1.07 worn 0.02 aside 0.01 0.83] 1.00 own 1.00 | 
+  3.33 s 1.077 turn 19  fine  5.5  dark 15.2  gave  2.0  mean  30 (25)  walls  74% of 3297  rough  61%, coarse  85%  [1.42 worn 0.32 aside 0.00 > quic
+  3.37 s 1.078 turn 19  fine  5.6  dark 15.2  gave  1.9  mean  30  [1.42 worn 0.32 aside 0.00 > quick 1.07 worn 0.03 aside 0.01 0.97] 1.00 own 1.00 | 
+  3.40 s 1.079 turn 19  fine  5.5  dark 15.3  gave  1.8  mean  30  [quick 1.07 worn 0.03 aside 0.02] 1.00 own 1.00 | 95@4.42 779@4.45 547@3.53 408@2.8
+  3.43 s 1.080 turn 19  fine  5.5  dark 15.3  gave  2.0  mean  30  [quick 1.07 worn 0.03 aside 0.02 > 1.14 worn 0.10 aside 0.04 0.03] 1.00 own 1.00 | 
+  3.47 s 1.081 turn 19  fine  5.6  dark 15.2  gave  2.2  mean  30  [quick 1.07 worn 0.04 aside 0.02 > 1.14 worn 0.10 aside 0.04 0.10] 1.00 own 1.00 | 
+  3.50 s 1.081 turn 19  fine  5.5  dark 15.2  gave  1.8  mean  30 (25)  walls  75% of 3320  rough  59%, coarse  82%  [quick 1.07 worn 0.04 aside 0.02 
+  3.53 s 1.082 turn 19  fine  5.5  dark 15.2  gave  1.9  mean  30  [quick 1.07 worn 0.05 aside 0.03 > 1.14 worn 0.09 aside 0.04 0.23] 1.00 own 1.00 | 
+  3.57 s 1.083 turn 19  fine  5.6  dark 15.2  gave  2.0  mean  30  [quick 1.07 worn 0.05 aside 0.03 > 1.14 worn 0.09 aside 0.04 0.30] 1.00 own 1.00 | 
+  3.60 s 1.044 turn 20  fine  5.7  dark 15.6  gave  8.0  mean  32  [quick 1.07 worn 0.08 aside 0.03 > 1.14 worn 0.14 aside 0.03 0.37] 1.00 own 1.00 | 
+  3.63 s 0.987 turn 20  fine  5.8  dark 15.6  gave  9.4  mean  33  [quick 1.07 worn 0.17 aside 0.03 > 1.14 worn 0.22 aside 0.03 0.43] 1.00 own 1.00 | 
+  3.67 s 0.949 turn 20  fine  5.9  dark 15.2  gave  7.9  mean  35 (28)  walls  90% of 3559  rough  69%, coarse  91%  [quick 1.07 worn 0.23 aside 0.03 
+  3.70 s 0.924 turn 20  fine  5.9  dark 14.6  gave  7.2  mean  36  [quick 1.07 worn 0.28 aside 0.04 > 1.14 worn 0.32 aside 0.03 0.77] 1.00 own 1.00 | 
+  3.73 s 0.907 turn 20  fine  6.1  dark 14.3  gave  6.2  mean  37  [quick 1.07 worn 0.31 aside 0.04 > 1.14 worn 0.35 aside 0.02 0.97] 1.00 own 1.00 | 
+  3.77 s 0.896 turn 20  fine  6.3  dark 14.2  gave  5.4  mean  37  [1.14 worn 0.36 aside 0.02 > quick 0.91 worn 0.04 aside 0.02 0.03] 1.00 own 1.00 | 
+  3.80 s 0.888 turn 20  fine  6.3  dark 13.9  gave  4.3  mean  38  [1.14 worn 0.38 aside 0.02 > quick 0.91 worn 0.04 aside 0.02 0.10] 1.00 own 1.00 | 
+  3.83 s 0.883 turn 20  fine  6.1  dark 13.8  gave  3.8  mean  38 (28)  walls 108% of 3825  rough  81%, coarse 106%  [1.14 worn 0.39 aside 0.02 > quic
+  3.87 s 0.880 turn 20  fine  6.1  dark 13.9  gave  3.3  mean  38  [1.14 worn 0.39 aside 0.02 > quick 0.91 worn 0.05 aside 0.02 0.25] 1.00 own 1.00 | 
+  3.90 s 0.878 turn 20  fine  6.0  dark 13.9  gave  3.0  mean  37  [1.14 worn 0.40 aside 0.01 > quick 0.91 worn 0.05 aside 0.01 0.33] 1.00 own 1.00 | 
+  3.93 s 0.877 turn 20  fine  6.0  dark 13.8  gave  3.3  mean  37  [1.14 worn 0.40 aside 0.01 > quick 0.91 worn 0.05 aside 0.01 0.41] 1.00 own 1.00 | 
+  3.97 s 0.876 turn 20  fine  5.9  dark 13.8  gave  3.1  mean  37  [1.14 worn 0.40 aside 0.01 > quick 0.91 worn 0.06 aside 0.01 0.49] 1.00 own 1.00 | 
+  4.00 s 0.876 turn 20  fine  6.0  dark 13.7  gave  3.1  mean  36 (28)  walls  80% of 3881  rough  60%, coarse  85%  [1.14 worn 0.40 aside 0.01 > quic
+  4.03 s 0.876 turn 20  fine  6.1  dark 13.7  gave  2.7  mean  36  [1.14 worn 0.40 aside 0.00 > quick 0.91 worn 0.06 aside 0.00 0.66] 1.00 own 1.00 | 
+  4.07 s 0.877 turn 20  fine  6.1  dark 13.6  gave  2.6  mean  36  [1.14 worn 0.41 aside 0.00 > quick 0.91 worn 0.06 aside 0.00 0.74] 1.00 own 1.00 | 
+  4.10 s 0.877 turn 20  fine  6.1  dark 13.5  gave  2.5  mean  35  [1.14 worn 0.41 aside 0.00 > quick 0.91 worn 0.06 aside 0.00 0.83] 1.00 own 1.00 | 
+  4.13 s 0.878 turn 20  fine  6.1  dark 13.4  gave  2.3  mean  35  [1.14 worn 0.41 aside 0.00 > quick 0.91 worn 0.06 aside 0.00 0.91] 1.00 own 1.00 | 
+  4.17 s 0.879 turn 20  fine  6.0  dark 13.4  gave  2.1  mean  35 (29)  walls  68% of 3970  rough  53%, coarse  77%  [1.14 worn 0.41 aside 0.00 > quic
+  4.20 s 0.879 turn 20  fine  6.0  dark 13.4  gave  2.0  mean  36  [quick 0.91 worn 0.06 aside 0.01] 1.00 own 1.00 | 95@4.42 547@3.53 408@2.80 308@2.2
+  4.23 s 0.880 turn 20  fine  6.0  dark 13.4  gave  1.9  mean  36  [quick 0.91 worn 0.06 aside 0.01] 1.00 own 1.00 | 95@4.42 547@3.53 408@2.80 308@2.2
+  4.27 s 0.881 turn 20  fine  6.1  dark 13.3  gave  2.2  mean  35  [quick 0.91 worn 0.06 aside 0.01 > 0.94 worn 0.11 aside 0.06 0.07] 1.00 own 1.00 | 
+  4.30 s 0.882 turn 20  fine  6.1  dark 13.3  gave  2.1  mean  35  [quick 0.91 worn 0.06 aside 0.01 > 0.94 worn 0.10 aside 0.06 0.13] 1.00 own 1.00 | 
+  4.33 s 0.883 turn 20  fine  6.2  dark 13.2  gave  2.1  mean  35 (29)  walls  68% of 4091  rough  52%, coarse  76%  [quick 0.91 worn 0.07 aside 0.02 
+  4.37 s 0.884 turn 20  fine  6.2  dark 13.2  gave  2.2  mean  35  [quick 0.91 worn 0.07 aside 0.02 > 0.94 worn 0.10 aside 0.05 0.27] 1.00 own 1.00 | 
+  4.40 s 0.884 turn 20  fine  6.2  dark 13.2  gave  2.2  mean  35  [quick 0.91 worn 0.07 aside 0.02 > 0.94 worn 0.10 aside 0.05 0.33] 1.00 own 1.00 | 
+  4.43 s 0.885 turn 20  fine  6.2  dark 13.1  gave  2.3  mean  35  [quick 0.91 worn 0.07 aside 0.02 > 0.94 worn 0.09 aside 0.05 0.40] 1.00 own 1.00 | 
+  4.47 s 0.886 turn 20  fine  6.2  dark 13.1  gave  2.4  mean  35  [quick 0.91 worn 0.07 aside 0.02 > 0.94 worn 0.09 aside 0.05 0.47] 1.00 own 1.00 | 
+  4.50 s 0.856 turn 21  fine  6.3  dark 13.2  gave  8.8  mean  37 (29)  walls  82% of 4157  rough  62%, coarse  84%  [quick 0.91 worn 0.13 aside 0.03 
+  4.53 s 0.812 turn 21  fine  6.4  dark 13.5  gave 10.6  mean  38  [quick 0.91 worn 0.21 aside 0.03 > 0.94 worn 0.19 aside 0.04 0.60] 1.00 own 1.00 | 
+  4.57 s 0.784 turn 21  fine  6.3  dark 14.0  gave  9.1  mean  40  [quick 0.91 worn 0.26 aside 0.03 > 0.94 worn 0.24 aside 0.04 0.73] 1.00 own 1.00 | 
+  4.60 s 0.765 turn 21  fine  6.4  dark 14.4  gave  8.0  mean  40  [quick 0.91 worn 0.30 aside 0.03 > 0.94 worn 0.28 aside 0.04 0.93] 1.00 own 1.00 | 
+  4.63 s 0.752 turn 21  fine  6.6  dark 14.6  gave  6.7  mean  40  [0.94 worn 0.30 aside 0.04 > quick 0.75 worn 0.02 aside 0.01 0.03] 1.00 own 1.00 | 
+  4.67 s 0.744 turn 21  fine  6.6  dark 14.8  gave  5.3  mean  41 (28)  walls 119% of 4012  rough  84%, coarse 114%  [0.94 worn 0.31 aside 0.03 > quic
+  4.70 s 0.738 turn 21  fine  6.7  dark 15.0  gave  4.4  mean  41  [0.94 worn 0.32 aside 0.03 > quick 0.75 worn 0.02 aside 0.01 0.17] 1.00 own 1.00 | 
+  4.73 s 0.735 turn 21  fine  6.7  dark 15.1  gave  3.8  mean  40  [0.94 worn 0.33 aside 0.03 > quick 0.75 worn 0.03 aside 0.00 0.23] 1.00 own 1.00 | 
+  4.77 s 0.733 turn 21  fine  6.7  dark 15.1  gave  3.4  mean  40  [0.94 worn 0.34 aside 0.03 > quick 0.75 worn 0.03 aside 0.00 0.30] 1.00 own 1.00 | 
+  4.80 s 0.731 turn 21  fine  6.6  dark 15.0  gave  3.4  mean  39  [0.94 worn 0.34 aside 0.03 > quick 0.75 worn 0.04 aside 0.00 0.37] 1.00 own 1.00 | 
+  4.83 s 0.731 turn 21  fine  6.5  dark 15.0  gave  3.6  mean  39 (28)  walls 104% of 3970  rough  73%, coarse 101%  [0.94 worn 0.34 aside 0.02 > quic
+  4.87 s 0.731 turn 21  fine  6.4  dark 14.8  gave  3.6  mean  38  [0.94 worn 0.34 aside 0.02 > quick 0.75 worn 0.04 aside 0.00 0.50] 1.00 own 1.00 | 
+  4.90 s 0.731 turn 21  fine  6.4  dark 14.6  gave  3.5  mean  37  [0.94 worn 0.35 aside 0.02 > quick 0.75 worn 0.05 aside 0.01 0.57] 1.00 own 1.00 | 
+  4.93 s 0.731 turn 21  fine  6.5  dark 14.3  gave  3.1  mean  37  [0.94 worn 0.35 aside 0.02 > quick 0.75 worn 0.05 aside 0.01 0.63] 1.00 own 1.00 | 
+  4.97 s 0.732 turn 21  fine  6.4  dark 14.1  gave  2.9  mean  36  [0.94 worn 0.35 aside 0.02 > quick 0.75 worn 0.05 aside 0.01 0.70] 1.00 own 1.00 | 
+  5.00 s 0.732 turn 21  fine  6.6  dark 13.5  gave  4.6  mean  35 (28)  walls  76% of 4030  rough  58%, coarse  84%  [0.94 worn 0.35 aside 0.01 > quic
+  5.03 s 0.733 turn 21  fine  6.6  dark 13.4  gave  2.4  mean  35  [quick 0.75 worn 0.05 aside 0.02 > 0.78 worn 0.09 aside 0.06 0.03] 1.00 own 1.00 | 
+  5.07 s 0.734 turn 21  fine  6.6  dark 13.3  gave  2.4  mean  34  [quick 0.75 worn 0.05 aside 0.02 > 0.78 worn 0.08 aside 0.06 0.10] 1.00 own 1.00 | 
+  5.10 s 0.734 turn 21  fine  6.6  dark 13.3  gave  2.2  mean  34  [quick 0.75 worn 0.05 aside 0.02 > 0.78 worn 0.08 aside 0.05 0.17] 1.00 own 1.00 | 
+  5.13 s 0.735 turn 21  fine  6.6  dark 13.3  gave  2.3  mean  35  [quick 0.75 worn 0.06 aside 0.02 > 0.78 worn 0.08 aside 0.05 0.23] 1.00 own 1.00 | 
+  5.17 s 0.736 turn 21  fine  6.7  dark 13.3  gave  2.5  mean  35 (28)  walls  81% of 3948  rough  61%, coarse  86%  [quick 0.75 worn 0.06 aside 0.02 
+  5.20 s 0.737 turn 21  fine  6.7  dark 13.3  gave  2.6  mean  35  [quick 0.75 worn 0.06 aside 0.03 > 0.78 worn 0.08 aside 0.05 0.37] 1.00 own 1.00 | 
+  5.23 s 0.738 turn 21  fine  6.7  dark 13.3  gave  2.6  mean  35  [quick 0.75 worn 0.06 aside 0.03 > 0.78 worn 0.07 aside 0.05 0.43] 1.00 own 1.00 | 
+  5.27 s 0.738 turn 21  fine  6.7  dark 13.3  gave  2.8  mean  35  [quick 0.75 worn 0.06 aside 0.03 > 0.78 worn 0.07 aside 0.04 0.50] 1.00 own 1.00 | 
+  5.30 s 0.739 turn 21  fine  6.8  dark 13.2  gave  2.7  mean  35  [quick 0.75 worn 0.07 aside 0.03 > 0.78 worn 0.07 aside 0.04 0.57] 1.00 own 1.00 | 
+  5.33 s 0.740 turn 21  fine  6.7  dark 13.1  gave  2.6  mean  35 (28)  walls 103% of 3948  rough  73%, coarse  98%  [quick 0.75 worn 0.07 aside 0.04 
+  5.37 s 0.741 turn 21  fine  6.8  dark 13.1  gave  2.6  mean  35  [quick 0.75 worn 0.07 aside 0.04 > 0.78 worn 0.07 aside 0.04 0.70] 1.00 own 1.00 | 
+  5.40 s 0.719 turn 22  fine  7.1  dark 13.2  gave  9.8  mean  36  [quick 0.75 worn 0.11 aside 0.04 > 0.78 worn 0.10 aside 0.04 0.77] 1.00 own 1.00 | 
+  5.43 s 0.686 turn 22  fine  7.5  dark 12.6  gave 11.2  mean  36  [quick 0.75 worn 0.17 aside 0.04 > 0.78 worn 0.16 aside 0.03 0.83] 1.00 own 1.00 | 
+  5.47 s 0.665 turn 22  fine  7.7  dark 12.3  gave  9.1  mean  36  [quick 0.75 worn 0.22 aside 0.04 > 0.78 worn 0.20 aside 0.03 0.90] 1.00 own 1.00 | 
+  5.50 s 0.651 turn 22  fine  7.7  dark 12.0  gave  7.3  mean  37 (24)  walls 155% of 2959  rough 112%, coarse 141%  [quick 0.75 worn 0.25 aside 0.05 
+  5.53 s 0.642 turn 22  fine  7.8  dark 12.2  gave  6.0  mean  37  [0.78 worn 0.25 aside 0.03] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  5.57 s 0.636 turn 22  fine  7.8  dark 12.3  gave  5.0  mean  37  [0.78 worn 0.26 aside 0.02] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  5.60 s 0.632 turn 22  fine  7.9  dark 12.3  gave  4.2  mean  37  [0.78 worn 0.27 aside 0.02] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  5.63 s 0.629 turn 22  fine  7.9  dark 12.4  gave  3.7  mean  37  [0.78 worn 0.28 aside 0.02] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  5.67 s 0.628 turn 22  fine  7.8  dark 12.4  gave  3.3  mean  37 (23)  walls 160% of 2781  rough 120%, coarse 149%  [0.78 worn 0.28 aside 0.02] 1.00 
+  5.70 s 0.627 turn 22  fine  7.9  dark 12.4  gave  3.2  mean  38  [0.78 worn 0.28 aside 0.02] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  5.73 s 0.627 turn 22  fine  7.9  dark 12.4  gave  3.7  mean  38  [0.78 worn 0.29 aside 0.01] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  5.77 s 0.627 turn 22  fine  7.9  dark 12.4  gave  3.2  mean  38  [0.78 worn 0.29 aside 0.01] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  5.80 s 0.627 turn 22  fine  7.9  dark 12.3  gave  3.0  mean  38  [0.78 worn 0.29 aside 0.01] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  5.83 s 0.628 turn 22  fine  7.9  dark 12.3  gave  2.7  mean  38 (23)  walls 165% of 2775  rough 122%, coarse 158%  [0.78 worn 0.29 aside 0.01] 1.00 
+  5.87 s 0.628 turn 22  fine  7.9  dark 12.3  gave  2.7  mean  38  [0.78 worn 0.29 aside 0.00] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  5.90 s 0.629 turn 22  fine  7.9  dark 12.4  gave  2.6  mean  38  [0.78 worn 0.29 aside 0.00] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  5.93 s 0.629 turn 22  fine  7.9  dark 12.4  gave  2.6  mean  38  [0.78 worn 0.29 aside 0.00] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  5.97 s 0.630 turn 22  fine  7.9  dark 12.4  gave  2.6  mean  38  [0.78 worn 0.29 aside 0.00] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  6.00 s 0.631 turn 22  fine  7.9  dark 12.3  gave  2.6  mean  38 (23)  walls 166% of 2809  rough 122%, coarse 153%  [0.78 worn 0.29 aside 0.00] 1.00 
+  6.03 s 0.632 turn 22  fine  8.0  dark 12.4  gave  2.6  mean  38  [0.78 worn 0.29 aside 0.01] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  6.07 s 0.632 turn 22  fine  7.9  dark 12.3  gave  2.6  mean  38  [0.78 worn 0.29 aside 0.01] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  6.10 s 0.633 turn 22  fine  8.0  dark 12.3  gave  2.6  mean  38  [0.78 worn 0.29 aside 0.01] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  6.13 s 0.634 turn 22  fine  7.9  dark 12.4  gave  2.6  mean  38  [0.78 worn 0.29 aside 0.01] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  6.17 s 0.635 turn 22  fine  8.0  dark 12.3  gave  2.6  mean  38 (23)  walls 162% of 2839  rough 119%, coarse 151%  [0.78 worn 0.29 aside 0.02] 1.00 
+  6.20 s 0.636 turn 22  fine  8.0  dark 12.3  gave  2.6  mean  38  [0.78 worn 0.29 aside 0.02] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  6.23 s 0.636 turn 22  fine  7.9  dark 12.3  gave  2.6  mean  38  [0.78 worn 0.29 aside 0.02] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  6.27 s 0.637 turn 22  fine  7.9  dark 12.3  gave  2.6  mean  38  [0.78 worn 0.29 aside 0.02] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.77 207@
+  6.30 s 0.621 turn 23  fine  8.2  dark 12.3  gave  9.8  mean  38  [0.78 worn 0.33 aside 0.02 > quick 0.57 worn 0.14 aside 0.02 0.03] 1.00 soft own 1.
+  6.33 s 0.597 turn 23  fine  8.3  dark 12.2  gave 10.5  mean  38 (22)  walls 180% of 2456  rough 136%, coarse 165%  [0.78 worn 0.38 aside 0.03 > quic
+  6.37 s 0.582 turn 23  fine  8.5  dark 12.2  gave  7.9  mean  38  [0.78 worn 0.41 aside 0.03 > quick 0.57 worn 0.05 aside 0.02 0.19] 1.00 own 1.00 | 
+  6.40 s 0.572 turn 23  fine  8.4  dark 12.0  gave  6.5  mean  37  [0.78 worn 0.44 aside 0.03 > quick 0.57 worn 0.03 aside 0.01 0.29] 1.00 own 1.00 | 
+  6.43 s 0.565 turn 23  fine  8.4  dark 11.6  gave  5.9  mean  36  [0.78 worn 0.45 aside 0.03 > quick 0.57 worn 0.01 aside 0.01 0.43] 1.00 own 1.00 | 
+  6.47 s 0.561 turn 23  fine  8.5  dark 10.6  gave  6.1  mean  34  [0.78 worn 0.46 aside 0.04 > quick 0.57 worn 0.01 aside 0.01 0.58] 1.00 own 1.00 | 
+  6.50 s 0.559 turn 23  fine  8.5  dark  9.3  gave  5.5  mean  32 (23)  walls 123% of 2529  rough  97%, coarse 120%  [0.78 worn 0.47 aside 0.04 > quic
+  6.53 s 0.557 turn 23  fine  8.4  dark  8.6  gave  4.1  mean  31  [0.78 worn 0.48 aside 0.04 > quick 0.57 worn 0.02 aside 0.00 0.96] 1.00 own 1.00 | 
+  6.57 s 0.556 turn 23  fine  8.6  dark  8.7  gave  3.2  mean  31  [quick 0.57 worn 0.02 aside 0.00] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  6.60 s 0.556 turn 23  fine  8.4  dark  8.7  gave  3.3  mean  31  [quick 0.57 worn 0.02 aside 0.00] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  6.63 s 0.556 turn 23  fine  8.3  dark  8.7  gave  3.9  mean  31  [quick 0.57 worn 0.03 aside 0.00] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  6.67 s 0.556 turn 23  fine  8.4  dark  8.7  gave  3.4  mean  31 (23)  walls 117% of 2545  rough  92%, coarse 118%  [quick 0.57 worn 0.03 aside 0.00]
+  6.70 s 0.556 turn 23  fine  8.3  dark  8.7  gave  3.0  mean  31  [quick 0.57 worn 0.03 aside 0.01] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  6.73 s 0.557 turn 23  fine  8.3  dark  8.7  gave  2.7  mean  31  [quick 0.57 worn 0.03 aside 0.01] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  6.77 s 0.557 turn 23  fine  8.3  dark  8.7  gave  2.7  mean  31  [quick 0.57 worn 0.03 aside 0.01] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  6.80 s 0.558 turn 23  fine  8.4  dark  8.7  gave  2.7  mean  31  [quick 0.57 worn 0.03 aside 0.01] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  6.83 s 0.558 turn 23  fine  8.3  dark  8.6  gave  2.7  mean  31 (23)  walls 117% of 2566  rough  92%, coarse 119%  [quick 0.57 worn 0.03 aside 0.02]
+  6.87 s 0.559 turn 23  fine  8.4  dark  8.7  gave  2.7  mean  31  [quick 0.57 worn 0.03 aside 0.02] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  6.90 s 0.560 turn 23  fine  8.4  dark  8.7  gave  2.7  mean  31  [quick 0.57 worn 0.03 aside 0.02] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  6.93 s 0.561 turn 23  fine  8.4  dark  8.6  gave  2.7  mean  31  [quick 0.57 worn 0.04 aside 0.02] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  6.97 s 0.561 turn 23  fine  8.4  dark  8.6  gave  2.7  mean  31  [quick 0.57 worn 0.04 aside 0.02] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.00 s 0.562 turn 23  fine  8.4  dark  8.6  gave  2.7  mean  31 (23)  walls 123% of 2425  rough  94%, coarse 122%  [quick 0.57 worn 0.04 aside 0.03]
+  7.03 s 0.563 turn 23  fine  8.4  dark  8.6  gave  2.7  mean  31  [quick 0.57 worn 0.04 aside 0.03] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.07 s 0.563 turn 23  fine  8.4  dark  8.6  gave  2.7  mean  31  [quick 0.57 worn 0.04 aside 0.03] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.10 s 0.564 turn 23  fine  8.4  dark  8.6  gave  2.7  mean  31  [quick 0.57 worn 0.04 aside 0.03] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.13 s 0.565 turn 23  fine  8.4  dark  8.5  gave  2.7  mean  31  [quick 0.57 worn 0.04 aside 0.04] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.17 s 0.566 turn 23  fine  8.3  dark  8.5  gave  2.7  mean  32 (23)  walls 122% of 2472  rough  94%, coarse 121%  [quick 0.57 worn 0.04 aside 0.04]
+  7.20 s 0.554 turn 24  fine  8.7  dark  8.8  gave  7.8  mean  32  [quick 0.57 worn 0.07 aside 0.04] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.23 s 0.537 turn 24  fine  8.9  dark  8.9  gave  7.5  mean  32  [quick 0.57 worn 0.11 aside 0.04] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.27 s 0.526 turn 24  fine  9.1  dark  9.0  gave  6.0  mean  32  [quick 0.57 worn 0.14 aside 0.04] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.30 s 0.519 turn 24  fine  9.1  dark  9.1  gave  5.1  mean  32  [quick 0.57 worn 0.16 aside 0.05] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.33 s 0.515 turn 24  fine  9.1  dark  9.2  gave  4.5  mean  33 (23)  walls 137% of 2323  rough 105%, coarse 122%  [quick 0.57 worn 0.17 aside 0.05]
+  7.37 s 0.512 turn 24  fine  9.1  dark  9.2  gave  4.0  mean  33  [quick 0.57 worn 0.18 aside 0.05] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.40 s 0.510 turn 24  fine  9.2  dark  9.2  gave  3.7  mean  33  [quick 0.57 worn 0.19 aside 0.05] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.43 s 0.509 turn 24  fine  9.3  dark  9.2  gave  3.5  mean  33  [quick 0.57 worn 0.19 aside 0.06] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.47 s 0.509 turn 24  fine  9.2  dark  9.2  gave  3.3  mean  33  [quick 0.57 worn 0.19 aside 0.06] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.50 s 0.509 turn 24  fine  9.1  dark  9.2  gave  3.4  mean  33 (24)  walls 131% of 2412  rough 101%, coarse 119%  [quick 0.57 worn 0.20 aside 0.06]
+  7.53 s 0.509 turn 24  fine  8.9  dark  9.2  gave  4.2  mean  33  [quick 0.57 worn 0.20 aside 0.06] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.57 s 0.509 turn 24  fine  8.9  dark  9.1  gave  3.7  mean  33  [quick 0.57 worn 0.20 aside 0.06] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.60 s 0.509 turn 24  fine  8.9  dark  9.1  gave  3.3  mean  33  [quick 0.57 worn 0.20 aside 0.07] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.63 s 0.510 turn 24  fine  8.9  dark  9.1  gave  3.1  mean  33  [quick 0.57 worn 0.20 aside 0.07] 1.00 own 1.00 | 95@4.42 408@2.80 308@2.22 227@1.7
+  7.67 s 0.510 turn 24  fine  8.8  dark  9.1  gave  3.0  mean  33 (24)  walls 131% of 2397  rough 100%, coarse 124%  [quick 0.57 worn 0.20 aside 0.07]
+  7.70 s 0.511 turn 24  fine  8.9  dark  9.1  gave  3.0  mean  33  [quick 0.57 worn 0.20 aside 0.07] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  7.73 s 0.512 turn 24  fine  8.8  dark  9.0  gave  3.0  mean  33  [quick 0.57 worn 0.20 aside 0.07] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  7.77 s 0.512 turn 24  fine  8.8  dark  9.0  gave  2.9  mean  33  [quick 0.57 worn 0.20 aside 0.08] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  7.80 s 0.513 turn 24  fine  8.8  dark  9.0  gave  2.9  mean  33  [quick 0.57 worn 0.20 aside 0.08] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  7.83 s 0.513 turn 24  fine  8.8  dark  9.0  gave  3.0  mean  33 (24)  walls 129% of 2416  rough  98%, coarse 120%  [quick 0.57 worn 0.21 aside 0.08]
+  7.87 s 0.514 turn 24  fine  8.9  dark  9.0  gave  2.9  mean  33  [quick 0.57 worn 0.21 aside 0.08] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  7.90 s 0.515 turn 24  fine  8.9  dark  9.0  gave  3.0  mean  33  [quick 0.57 worn 0.21 aside 0.09] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  7.93 s 0.515 turn 24  fine  8.9  dark  9.0  gave  3.0  mean  33  [quick 0.57 worn 0.21 aside 0.09] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  7.97 s 0.516 turn 24  fine  8.9  dark  9.0  gave  2.9  mean  33  [quick 0.57 worn 0.21 aside 0.09] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  8.00 s 0.517 turn 24  fine  8.8  dark  9.0  gave  3.0  mean  33 (24)  walls 127% of 2438  rough  99%, coarse 118%  [quick 0.57 worn 0.21 aside 0.09]
+  8.03 s 0.517 turn 24  fine  8.8  dark  9.0  gave  2.9  mean  33  [quick 0.57 worn 0.21 aside 0.09] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  8.07 s 0.518 turn 24  fine  8.8  dark  8.9  gave  2.9  mean  33  [quick 0.57 worn 0.21 aside 0.10] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  8.10 s 0.510 turn 25  fine  9.1  dark  8.8  gave  7.7  mean  33  [quick 0.57 worn 0.23 aside 0.10 > quick 0.48 worn 0.11 aside 0.02 0.03] 1.00 soft 
+  8.13 s 0.498 turn 25  fine  9.2  dark  8.8  gave  7.1  mean  34  [quick 0.57 worn 0.26 aside 0.10 > quick 0.48 worn 0.07 aside 0.02 0.10] 1.00 own 1
+  8.17 s 0.490 turn 25  fine  9.1  dark  8.9  gave  5.8  mean  34 (25)  walls 141% of 2262  rough 107%, coarse 122%  [quick 0.57 worn 0.29 aside 0.10 
+  8.20 s 0.485 turn 25  fine  9.3  dark  9.0  gave  4.9  mean  34  [quick 0.57 worn 0.30 aside 0.11 > quick 0.48 worn 0.02 aside 0.01 0.23] 1.00 own 1
+  8.23 s 0.482 turn 25  fine  9.2  dark  9.2  gave  4.4  mean  34  [quick 0.57 worn 0.31 aside 0.11 > quick 0.48 worn 0.01 aside 0.01 0.30] 1.00 own 1
+  8.27 s 0.480 turn 25  fine  9.2  dark  9.3  gave  4.1  mean  34  [quick 0.57 worn 0.32 aside 0.11 > quick 0.48 worn 0.01 aside 0.01 0.37] 1.00 own 1
+  8.30 s 0.479 turn 25  fine  9.2  dark  9.5  gave  4.0  mean  34  [quick 0.57 worn 0.33 aside 0.11 > quick 0.48 worn 0.01 aside 0.01 0.43] 1.00 own 1
+  8.33 s 0.479 turn 25  fine  9.0  dark  9.6  gave  4.0  mean  35 (25)  walls 141% of 2171  rough 106%, coarse 121%  [quick 0.57 worn 0.33 aside 0.11 
+  8.37 s 0.479 turn 25  fine  9.1  dark  9.6  gave  3.8  mean  34  [quick 0.57 worn 0.33 aside 0.12 > quick 0.48 worn 0.02 aside 0.00 0.57] 1.00 own 1
+  8.40 s 0.479 turn 25  fine  9.0  dark  9.6  gave  3.8  mean  34  [quick 0.57 worn 0.33 aside 0.12 > quick 0.48 worn 0.02 aside 0.00 0.63] 1.00 own 1
+  8.43 s 0.479 turn 25  fine  8.9  dark  9.5  gave  4.4  mean  35  [quick 0.57 worn 0.34 aside 0.12 > quick 0.48 worn 0.02 aside 0.00 0.70] 1.00 own 1
+  8.47 s 0.479 turn 25  fine  8.8  dark  9.4  gave  4.0  mean  34  [quick 0.57 worn 0.34 aside 0.12 > quick 0.48 worn 0.02 aside 0.00 0.77] 1.00 own 1
+  8.50 s 0.479 turn 25  fine  8.8  dark  9.3  gave  3.7  mean  35 (25)  walls 143% of 2197  rough 108%, coarse 123%  [quick 0.57 worn 0.34 aside 0.13 
+  8.53 s 0.480 turn 25  fine  8.7  dark  9.3  gave  3.2  mean  35  [quick 0.57 worn 0.34 aside 0.13 > quick 0.48 worn 0.02 aside 0.01 0.90] 1.00 own 1
+  8.57 s 0.480 turn 25  fine  8.8  dark  9.2  gave  3.1  mean  35  [quick 0.57 worn 0.34 aside 0.13 > quick 0.48 worn 0.02 aside 0.01 0.97] 1.00 own 1
+  8.60 s 0.481 turn 25  fine  8.8  dark  9.5  gave  3.2  mean  35  [quick 0.48 worn 0.02 aside 0.01] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  8.63 s 0.481 turn 25  fine  8.7  dark  9.6  gave  3.1  mean  35  [quick 0.48 worn 0.03 aside 0.02] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  8.67 s 0.482 turn 25  fine  8.6  dark  9.5  gave  3.0  mean  35 (25)  walls 140% of 2224  rough 104%, coarse 122%  [quick 0.48 worn 0.03 aside 0.02]
+  8.70 s 0.482 turn 25  fine  8.6  dark  9.6  gave  2.9  mean  35  [quick 0.48 worn 0.03 aside 0.02] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  8.73 s 0.483 turn 25  fine  8.7  dark  9.5  gave  3.0  mean  35  [quick 0.48 worn 0.03 aside 0.02] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  8.77 s 0.484 turn 25  fine  8.5  dark  9.5  gave  2.9  mean  35  [quick 0.48 worn 0.03 aside 0.02] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  8.80 s 0.484 turn 25  fine  8.5  dark  9.5  gave  3.0  mean  35  [quick 0.48 worn 0.03 aside 0.03] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  8.83 s 0.485 turn 25  fine  8.6  dark  9.5  gave  3.0  mean  35 (25)  walls 141% of 2193  rough 107%, coarse 123%  [quick 0.48 worn 0.03 aside 0.03]
+  8.87 s 0.485 turn 25  fine  8.5  dark  9.5  gave  3.0  mean  35  [quick 0.48 worn 0.03 aside 0.03] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  8.90 s 0.486 turn 25  fine  8.5  dark  9.5  gave  2.9  mean  35  [quick 0.48 worn 0.03 aside 0.03] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  8.93 s 0.486 turn 25  fine  8.4  dark  9.5  gave  3.0  mean  35  [quick 0.48 worn 0.03 aside 0.04] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  8.97 s 0.487 turn 25  fine  8.4  dark  9.5  gave  2.9  mean  35  [quick 0.48 worn 0.03 aside 0.04] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.00 s 0.481 turn 26  fine  8.7  dark  9.9  gave  8.0  mean  35 (26)  walls 147% of 2096  rough 112%, coarse 123%  [quick 0.48 worn 0.05 aside 0.04]
+  9.03 s 0.473 turn 26  fine  8.7  dark 10.2  gave  6.7  mean  35  [quick 0.48 worn 0.08 aside 0.04] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.07 s 0.467 turn 26  fine  8.6  dark 10.4  gave  5.5  mean  35  [quick 0.48 worn 0.11 aside 0.04] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.10 s 0.464 turn 26  fine  8.5  dark 10.5  gave  4.8  mean  35  [quick 0.48 worn 0.12 aside 0.05] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.13 s 0.462 turn 26  fine  8.5  dark 10.5  gave  4.2  mean  35  [quick 0.48 worn 0.13 aside 0.05] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.17 s 0.461 turn 26  fine  8.5  dark 10.6  gave  3.9  mean  35 (26)  walls 138% of 2093  rough 105%, coarse 114%  [quick 0.48 worn 0.14 aside 0.05]
+  9.20 s 0.460 turn 26  fine  8.5  dark 10.6  gave  3.6  mean  35  [quick 0.48 worn 0.14 aside 0.05] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.23 s 0.460 turn 26  fine  8.5  dark 10.6  gave  3.4  mean  35  [quick 0.48 worn 0.15 aside 0.06] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.27 s 0.460 turn 26  fine  8.4  dark 10.7  gave  3.3  mean  35  [quick 0.48 worn 0.15 aside 0.06] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.30 s 0.460 turn 26  fine  8.2  dark 10.7  gave  3.7  mean  35  [quick 0.48 worn 0.15 aside 0.06] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.33 s 0.460 turn 26  fine  8.0  dark 10.7  gave  4.4  mean  35 (27)  walls 136% of 2061  rough 104%, coarse 120%  [quick 0.48 worn 0.15 aside 0.06]
+  9.37 s 0.460 turn 26  fine  8.0  dark 10.6  gave  3.8  mean  35  [quick 0.48 worn 0.15 aside 0.06] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.40 s 0.461 turn 26  fine  7.9  dark 10.6  gave  3.3  mean  35  [quick 0.48 worn 0.15 aside 0.07] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.43 s 0.461 turn 26  fine  8.0  dark 10.6  gave  3.0  mean  35  [quick 0.48 worn 0.15 aside 0.07] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.47 s 0.461 turn 26  fine  7.9  dark 10.7  gave  3.0  mean  35  [quick 0.48 worn 0.16 aside 0.07] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.50 s 0.462 turn 26  fine  7.8  dark 10.7  gave  3.0  mean  35 (27)  walls 131% of 2023  rough  98%, coarse 118%  [quick 0.48 worn 0.16 aside 0.07]
+  9.53 s 0.462 turn 26  fine  7.7  dark 10.7  gave  3.1  mean  35  [quick 0.48 worn 0.16 aside 0.07] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.57 s 0.463 turn 26  fine  7.6  dark 10.7  gave  3.0  mean  35  [quick 0.48 worn 0.16 aside 0.08] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.60 s 0.463 turn 26  fine  7.4  dark 10.7  gave  3.0  mean  35  [quick 0.48 worn 0.16 aside 0.08] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.63 s 0.464 turn 26  fine  7.3  dark 10.7  gave  3.0  mean  35  [quick 0.48 worn 0.16 aside 0.08] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.67 s 0.464 turn 26  fine  7.1  dark 10.7  gave  3.0  mean  35 (27)  walls 125% of 1995  rough  93%, coarse 111%  [quick 0.48 worn 0.16 aside 0.08]
+  9.70 s 0.464 turn 26  fine  7.0  dark 10.8  gave  2.9  mean  35  [quick 0.48 worn 0.16 aside 0.09] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.73 s 0.465 turn 26  fine  6.9  dark 10.8  gave  2.9  mean  35  [quick 0.48 worn 0.16 aside 0.09] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.77 s 0.465 turn 26  fine  6.7  dark 10.8  gave  2.9  mean  35  [quick 0.48 worn 0.16 aside 0.09] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.80 s 0.466 turn 26  fine  6.7  dark 10.8  gave  2.9  mean  35  [quick 0.48 worn 0.16 aside 0.09] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.83 s 0.466 turn 26  fine  6.6  dark 10.9  gave  2.9  mean  35 (27)  walls 115% of 1938  rough  86%, coarse 106%  [quick 0.48 worn 0.16 aside 0.09]
+  9.87 s 0.467 turn 26  fine  6.3  dark 10.9  gave  2.9  mean  35  [quick 0.48 worn 0.16 aside 0.10] 1.00 own 1.00 | 95@4.42 308@2.22 227@1.77 207@1.4
+  9.90 s 0.463 turn 27  fine  6.4  dark 10.7  gave  7.5  mean  35  [quick 0.48 worn 0.18 aside 0.10 > quick 0.46 worn 0.08 aside 0.06 0.03] 1.00 soft 
+  9.93 s 0.457 turn 27  fine  6.4  dark 10.7  gave  5.7  mean  35  [quick 0.48 worn 0.20 aside 0.10 > quick 0.46 worn 0.06 aside 0.06 0.10] 1.00 own 1
+  9.97 s 0.453 turn 27  fine  6.4  dark 10.7  gave  4.9  mean  35  [quick 0.48 worn 0.22 aside 0.10 > quick 0.46 worn 0.04 aside 0.06 0.17] 1.00 own 1
+ 10.00 s 0.451 turn 27  fine  6.3  dark 10.7  gave  4.4  mean  35 (27)  walls 107% of 1917  rough  89%, coarse  99%  [quick 0.48 worn 0.23 aside 0.11 
+ 10.03 s 0.449 turn 27  fine  6.1  dark 10.6  gave  4.2  mean  35  [quick 0.48 worn 0.24 aside 0.11 > quick 0.46 worn 0.03 aside 0.05 0.30] 1.00 own 1
+ 10.07 s 0.448 turn 27  fine  6.1  dark 10.6  gave  3.9  mean  35  [quick 0.48 worn 0.25 aside 0.11 > quick 0.46 worn 0.02 aside 0.05 0.37] 1.00 own 1
+ 10.10 s 0.448 turn 27  fine  6.1  dark 10.4  gave  3.9  mean  35  [quick 0.48 worn 0.25 aside 0.11 > quick 0.46 worn 0.02 aside 0.05 0.43] 1.00 own 1
+ 10.13 s 0.448 turn 27  fine  5.9  dark 10.5  gave  4.9  mean  35  [quick 0.48 worn 0.25 aside 0.11 > quick 0.46 worn 0.02 aside 0.05 0.50] 1.00 own 1
+ 10.17 s 0.448 turn 27  fine  5.8  dark 10.3  gave  4.9  mean  35 (27)  walls 104% of 1844  rough  83%, coarse 104%  [quick 0.48 worn 0.26 aside 0.12 
+ 10.20 s 0.448 turn 27  fine  5.9  dark 10.2  gave  3.4  mean  34  [quick 0.48 worn 0.26 aside 0.12 > quick 0.46 worn 0.02 aside 0.04 0.63] 1.00 own 1
+ 10.23 s 0.448 turn 27  fine  5.7  dark 10.1  gave  3.4  mean  34  [quick 0.48 worn 0.26 aside 0.12 > quick 0.46 worn 0.02 aside 0.04 0.70] 1.00 own 1
+ 10.27 s 0.448 turn 27  fine  5.7  dark 10.0  gave  3.3  mean  34  [quick 0.48 worn 0.26 aside 0.12 > quick 0.46 worn 0.02 aside 0.04 0.77] 1.00 own 1
+ 10.30 s 0.449 turn 27  fine  5.7  dark  9.9  gave  3.2  mean  34  [quick 0.48 worn 0.26 aside 0.13 > quick 0.46 worn 0.02 aside 0.04 0.83] 1.00 own 1
+ 10.33 s 0.449 turn 27  fine  5.7  dark  9.8  gave  3.1  mean  34 (28)  walls 107% of 1858  rough  86%, coarse 109%  [quick 0.48 worn 0.26 aside 0.13 
+ 10.37 s 0.449 turn 27  fine  5.7  dark  9.8  gave  3.0  mean  34  [quick 0.48 worn 0.26 aside 0.13 > quick 0.46 worn 0.02 aside 0.03 0.97] 1.00 own 1
+ 10.40 s 0.450 turn 27  fine  5.7  dark  9.9  gave  3.0  mean  34  [quick 0.46 worn 0.02 aside 0.03] 1.00 own 1.00 | 95@4.42 227@1.77 207@1.42 95@1.07
+ 10.43 s 0.450 turn 27  fine  5.7  dark 10.0  gave  3.0  mean  34  [quick 0.46 worn 0.02 aside 0.03] 1.00 own 1.00 | 95@4.42 227@1.77 207@1.42 95@1.07
+ 10.47 s 0.450 turn 27  fine  5.7  dark 10.0  gave  2.9  mean  34  [quick 0.46 worn 0.02 aside 0.02] 1.00 own 1.00 | 95@4.42 227@1.77 207@1.42 95@1.07
+ 10.50 s 0.451 turn 27  fine  5.6  dark 10.0  gave  2.9  mean  34 (28)  walls 112% of 1822  rough  87%, coarse 110%  [quick 0.46 worn 0.02 aside 0.02]
+ 10.53 s 0.451 turn 27  fine  5.6  dark 10.0  gave  2.9  mean  34  [quick 0.46 worn 0.02 aside 0.02] 1.00 own 1.00 | 95@4.42 227@1.77 207@1.42 95@1.07
+ 10.57 s 0.451 turn 27  fine  5.6  dark 10.0  gave  3.0  mean  34  [quick 0.46 worn 0.02 aside 0.02] 1.00 own 1.00 | 95@4.42 227@1.77 207@1.42 95@1.07
+ 10.60 s 0.452 turn 27  fine  5.6  dark 10.0  gave  2.9  mean  34  [quick 0.46 worn 0.02 aside 0.02] 1.00 own 1.00 | 95@4.42 227@1.77 207@1.42 95@1.07
+ 10.63 s 0.452 turn 27  fine  5.6  dark 10.0  gave  2.9  mean  34  [quick 0.46 worn 0.02 aside 0.01] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 
+ 10.67 s 0.453 turn 27  fine  5.6  dark 10.0  gave  2.9  mean  34 (28)  walls 111% of 1761  rough  87%, coarse 110%  [quick 0.46 worn 0.02 aside 0.01]
+ 10.70 s 0.453 turn 27  fine  5.5  dark 10.0  gave  2.9  mean  34  [quick 0.46 worn 0.02 aside 0.01] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 
+ 10.73 s 0.453 turn 27  fine  5.5  dark 10.0  gave  2.9  mean  34  [quick 0.46 worn 0.02 aside 0.01] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 
+ 10.77 s 0.454 turn 27  fine  5.5  dark 10.0  gave  2.9  mean  34  [quick 0.46 worn 0.02 aside 0.00] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 
+ 10.80 s 0.451 turn 28  fine  5.7  dark  9.7  gave  7.1  mean  33  [quick 0.46 worn 0.03 aside 0.00 > 0.46 worn 0.09 aside 0.12 0.03] 1.00 soft own 1.
+ 10.83 s 0.446 turn 28  fine  5.8  dark  9.6  gave  5.7  mean  33 (28)  walls 107% of 1749  rough  93%, coarse 108%  [quick 0.46 worn 0.06 aside 0.00 
+ 10.87 s 0.444 turn 28  fine  5.9  dark  9.5  gave  4.8  mean  34  [quick 0.46 worn 0.07 aside 0.00 > 0.46 worn 0.06 aside 0.12 0.17] 1.00 soft own 1.
+ 10.90 s 0.442 turn 28  fine  5.9  dark  9.5  gave  4.2  mean  34  [quick 0.46 worn 0.09 aside 0.00 > 0.46 worn 0.05 aside 0.11 0.23] 1.00 soft own 1.
+ 10.93 s 0.441 turn 28  fine  5.9  dark  9.6  gave  3.9  mean  34  [quick 0.46 worn 0.09 aside 0.01 > 0.46 worn 0.05 aside 0.11 0.30] 1.00 soft own 1.
+ 10.97 s 0.440 turn 28  fine  5.9  dark  9.7  gave  3.8  mean  34  [quick 0.46 worn 0.10 aside 0.01 > 0.46 worn 0.05 aside 0.11 0.37] 1.00 soft own 1.
+ 11.00 s 0.440 turn 28  fine  5.9  dark  9.8  gave  3.7  mean  34 (29)  walls 109% of 1732  rough  93%, coarse 109%  [quick 0.46 worn 0.10 aside 0.01 
+ 11.03 s 0.440 turn 28  fine  5.9  dark 10.0  gave  3.7  mean  34  [quick 0.46 worn 0.10 aside 0.01 > 0.46 worn 0.05 aside 0.11 0.50] 1.00 own 1.00 | 
+ 11.07 s 0.440 turn 28  fine  5.9  dark  9.9  gave  3.6  mean  34  [quick 0.46 worn 0.11 aside 0.02 > 0.46 worn 0.04 aside 0.10 0.57] 1.00 own 1.00 | 
+ 11.10 s 0.440 turn 28  fine  5.9  dark 10.0  gave  3.6  mean  34  [quick 0.46 worn 0.11 aside 0.02 > 0.46 worn 0.04 aside 0.10 0.63] 1.00 own 1.00 | 
+ 11.13 s 0.440 turn 28  fine  5.8  dark 10.0  gave  4.2  mean  34  [quick 0.46 worn 0.11 aside 0.02 > 0.46 worn 0.04 aside 0.10 0.70] 1.00 own 1.00 | 
+ 11.17 s 0.440 turn 28  fine  5.9  dark  9.9  gave  3.7  mean  34 (29)  walls 124% of 1691  rough 101%, coarse 119%  [quick 0.46 worn 0.11 aside 0.02 
+ 11.20 s 0.441 turn 28  fine  5.9  dark  9.9  gave  3.5  mean  35  [quick 0.46 worn 0.11 aside 0.02 > 0.46 worn 0.04 aside 0.09 0.83] 1.00 own 1.00 | 
+ 11.23 s 0.441 turn 28  fine  5.8  dark 10.0  gave  3.1  mean  35  [quick 0.46 worn 0.11 aside 0.03 > 0.46 worn 0.04 aside 0.09 0.90] 1.00 own 1.00 | 
+ 11.27 s 0.441 turn 28  fine  5.9  dark 10.0  gave  3.1  mean  35  [quick 0.46 worn 0.11 aside 0.03 > 0.46 worn 0.04 aside 0.09 0.97] 1.00 own 1.00 | 
+ 11.30 s 0.441 turn 28  fine  5.8  dark 10.3  gave  3.5  mean  35  [0.46 worn 0.04 aside 0.09] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 11.33 s 0.442 turn 28  fine  5.9  dark 10.3  gave  2.9  mean  35 (29)  walls 128% of 1700  rough 108%, coarse 122%  [0.46 worn 0.04 aside 0.09] 1.00 
+ 11.37 s 0.442 turn 28  fine  5.9  dark 10.3  gave  3.0  mean  35  [0.46 worn 0.04 aside 0.08] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 11.40 s 0.442 turn 28  fine  5.8  dark 10.3  gave  3.0  mean  35  [0.46 worn 0.04 aside 0.08] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 11.43 s 0.443 turn 28  fine  5.8  dark 10.3  gave  3.0  mean  35  [0.46 worn 0.04 aside 0.08] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 11.47 s 0.443 turn 28  fine  5.8  dark 10.3  gave  3.1  mean  35  [0.46 worn 0.04 aside 0.08] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 11.50 s 0.443 turn 28  fine  5.8  dark 10.3  gave  3.1  mean  35 (29)  walls 135% of 1616  rough 107%, coarse 124%  [0.46 worn 0.03 aside 0.07] 1.00 
+ 11.53 s 0.444 turn 28  fine  5.8  dark 10.3  gave  3.0  mean  35  [0.46 worn 0.03 aside 0.07] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 11.57 s 0.444 turn 28  fine  5.9  dark 10.3  gave  3.0  mean  35  [0.46 worn 0.03 aside 0.07] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 11.60 s 0.444 turn 28  fine  5.9  dark 10.3  gave  3.0  mean  35  [0.46 worn 0.03 aside 0.07] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 11.63 s 0.445 turn 28  fine  5.8  dark 10.3  gave  3.0  mean  35  [0.46 worn 0.03 aside 0.07] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 11.67 s 0.445 turn 28  fine  5.8  dark 10.3  gave  3.0  mean  35 (29)  walls 131% of 1647  rough 108%, coarse 124%  [0.46 worn 0.03 aside 0.06] 1.00 
+ 11.70 s 0.445 turn 29  fine  5.8  dark 10.3  gave  3.0  mean  35  [0.46 worn 0.03 aside 0.06] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 11.73 s 0.446 turn 29  fine  5.8  dark 10.3  gave  3.0  mean  35  [0.46 worn 0.03 aside 0.06] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 11.77 s 0.446 turn 29  fine  5.8  dark 10.3  gave  3.0  mean  35  [0.46 worn 0.03 aside 0.06] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 11.80 s 0.446 turn 29  fine  5.7  dark 10.3  gave  3.0  mean  34  [0.46 worn 0.03 aside 0.06] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 11.83 s 0.446 turn 29  fine  5.7  dark 10.3  gave  3.0  mean  34 (29)  walls 129% of 1636  rough 108%, coarse 123%  [0.46 worn 0.03 aside 0.05] 1.00 
+ 11.87 s 0.447 turn 29  fine  5.7  dark 10.3  gave  3.0  mean  34  [0.46 worn 0.03 aside 0.05] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 11.90 s 0.447 turn 29  fine  5.7  dark 10.3  gave  3.0  mean  34  [0.46 worn 0.03 aside 0.05] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 11.93 s 0.447 turn 29  fine  5.7  dark 10.3  gave  3.0  mean  34  [0.46 worn 0.02 aside 0.05] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 11.97 s 0.448 turn 29  fine  5.6  dark 10.3  gave  3.0  mean  34  [0.46 worn 0.02 aside 0.04] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.00 s 0.448 turn 29  fine  5.6  dark 10.3  gave  3.0  mean  34 (29)  walls 133% of 1556  rough 106%, coarse 122%  [0.46 worn 0.02 aside 0.04] 1.00 
+ 12.03 s 0.448 turn 29  fine  5.7  dark 10.3  gave  3.0  mean  34  [0.46 worn 0.02 aside 0.04] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.07 s 0.449 turn 29  fine  5.6  dark 10.3  gave  3.0  mean  34  [0.46 worn 0.02 aside 0.04] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.10 s 0.449 turn 29  fine  5.6  dark 10.3  gave  3.0  mean  34  [0.46 worn 0.02 aside 0.04] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.13 s 0.449 turn 29  fine  5.7  dark 10.3  gave  3.0  mean  34  [0.46 worn 0.02 aside 0.03] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.17 s 0.450 turn 29  fine  5.7  dark 10.3  gave  3.0  mean  34 (29)  walls 127% of 1609  rough 107%, coarse 123%  [0.46 worn 0.02 aside 0.03] 1.00 
+ 12.20 s 0.450 turn 29  fine  5.8  dark 10.3  gave  3.0  mean  34  [0.46 worn 0.02 aside 0.03] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.23 s 0.450 turn 29  fine  5.8  dark 10.3  gave  3.0  mean  34  [0.46 worn 0.02 aside 0.03] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.27 s 0.451 turn 29  fine  5.9  dark 10.2  gave  3.0  mean  34  [0.46 worn 0.02 aside 0.02] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.30 s 0.451 turn 29  fine  6.0  dark 10.3  gave  3.0  mean  34  [0.46 worn 0.02 aside 0.02] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.33 s 0.451 turn 29  fine  5.9  dark 10.3  gave  3.0  mean  34 (29)  walls 131% of 1562  rough 106%, coarse 121%  [0.46 worn 0.02 aside 0.02] 1.00 
+ 12.37 s 0.451 turn 29  fine  6.0  dark 10.3  gave  3.0  mean  34  [0.46 worn 0.02 aside 0.02] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.40 s 0.452 turn 29  fine  6.1  dark 10.2  gave  3.0  mean  34  [0.46 worn 0.02 aside 0.02] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.43 s 0.452 turn 29  fine  6.1  dark 10.2  gave  3.1  mean  34  [0.46 worn 0.02 aside 0.01] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.47 s 0.452 turn 29  fine  6.2  dark 10.2  gave  3.0  mean  34  [0.46 worn 0.02 aside 0.01] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.50 s 0.453 turn 29  fine  6.1  dark 10.2  gave  3.0  mean  34 (30)  walls 135% of 1493  rough 108%, coarse 120%  [0.46 worn 0.02 aside 0.01] 1.00 
+ 12.53 s 0.453 turn 29  fine  6.2  dark 10.3  gave  3.1  mean  34  [0.46 worn 0.02 aside 0.01] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.57 s 0.453 turn 29  fine  6.1  dark 10.2  gave  3.1  mean  34  [0.46 worn 0.02 aside 0.00] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.60 s 0.454 turn 29  fine  6.2  dark 10.2  gave  3.0  mean  34  [0.46 worn 0.02 aside 0.00] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.63 s 0.454 turn 29  fine  6.2  dark 10.2  gave  3.0  mean  34  [0.46 worn 0.02 aside 0.00] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.67 s 0.454 turn 29  fine  6.1  dark 10.2  gave  3.1  mean  34 (30)  walls 132% of 1555  rough 111%, coarse 122%  [0.46 worn 0.02 aside 0.00] 1.00 
+ 12.70 s 0.455 turn 29  fine  6.2  dark 10.2  gave  3.1  mean  34  [0.46 worn 0.02 aside 0.00] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.73 s 0.455 turn 29  fine  6.2  dark 10.2  gave  3.1  mean  34  [0.46 worn 0.02 aside 0.01] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.77 s 0.455 turn 29  fine  6.1  dark 10.2  gave  3.1  mean  34  [0.46 worn 0.02 aside 0.01] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.80 s 0.455 turn 29  fine  6.2  dark 10.2  gave  3.1  mean  34  [0.46 worn 0.02 aside 0.01] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.83 s 0.456 turn 29  fine  6.1  dark 10.2  gave  3.1  mean  34 (30)  walls 136% of 1532  rough 113%, coarse 122%  [0.46 worn 0.02 aside 0.01] 1.00 
+ 12.87 s 0.456 turn 29  fine  5.9  dark 10.1  gave  3.1  mean  34  [0.46 worn 0.02 aside 0.02] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.90 s 0.456 turn 29  fine  6.0  dark 10.1  gave  3.1  mean  34  [0.46 worn 0.02 aside 0.02] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.93 s 0.457 turn 29  fine  6.0  dark 10.1  gave  3.1  mean  34  [0.46 worn 0.02 aside 0.02] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 12.97 s 0.457 turn 29  fine  6.0  dark 10.1  gave  3.1  mean  34  [0.46 worn 0.02 aside 0.02] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 13.00 s 0.457 turn 29  fine  6.0  dark 10.0  gave  3.1  mean  34 (30)  walls 141% of 1520  rough 117%, coarse 123%  [0.46 worn 0.02 aside 0.02] 1.00 
+ 13.03 s 0.458 turn 29  fine  6.0  dark 10.0  gave  3.1  mean  33  [0.46 worn 0.02 aside 0.03] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 13.07 s 0.458 turn 29  fine  6.0  dark 10.0  gave  3.1  mean  33  [0.46 worn 0.02 aside 0.03] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 13.10 s 0.458 turn 29  fine  6.0  dark 10.0  gave  3.0  mean  33  [0.46 worn 0.02 aside 0.03] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 13.13 s 0.459 turn 29  fine  6.0  dark  9.9  gave  3.1  mean  33  [0.46 worn 0.02 aside 0.03] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 13.17 s 0.459 turn 29  fine  5.9  dark  9.9  gave  3.1  mean  33 (30)  walls 132% of 1590  rough 113%, coarse 121%  [0.46 worn 0.02 aside 0.04] 1.00 
+ 13.20 s 0.459 turn 29  fine  5.9  dark  9.9  gave  3.0  mean  33  [0.46 worn 0.02 aside 0.04] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 13.23 s 0.459 turn 29  fine  5.9  dark  9.9  gave  3.0  mean  33  [0.46 worn 0.02 aside 0.04] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 13.27 s 0.460 turn 29  fine  5.9  dark  9.9  gave  3.1  mean  33  [0.46 worn 0.02 aside 0.04] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 13.30 s 0.460 turn 29  fine  5.9  dark  9.9  gave  3.0  mean  33  [0.46 worn 0.02 aside 0.04] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 13.33 s 0.460 turn 29  fine  5.9  dark  9.9  gave  3.0  mean  33 (30)  walls 133% of 1561  rough 112%, coarse 120%  [0.46 worn 0.02 aside 0.05] 1.00 
+ 13.37 s 0.461 turn 29  fine  5.9  dark  9.8  gave  3.1  mean  33  [0.46 worn 0.03 aside 0.05] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 13.40 s 0.461 turn 29  fine  5.8  dark  9.8  gave  3.0  mean  33  [0.46 worn 0.03 aside 0.05] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 13.43 s 0.461 turn 29  fine  5.9  dark  9.8  gave  3.0  mean  33  [0.46 worn 0.03 aside 0.05] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 13.47 s 0.462 turn 29  fine  5.8  dark  9.8  gave  3.1  mean  33  [0.46 worn 0.03 aside 0.06] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 13.50 s 0.462 turn 29  fine  5.8  dark  9.8  gave  3.0  mean  33 (30)  walls 129% of 1571  rough 112%, coarse 118%  [0.46 worn 0.03 aside 0.06] 1.00 
+ 13.53 s 0.462 turn 29  fine  5.9  dark  9.7  gave  3.0  mean  33  [0.46 worn 0.03 aside 0.06] 1.00 own 1.00 | 95@4.42 207@1.42 95@1.07 95@0.91 187@1.
+ 13.57 s 0.462 turn 29  fine  5.8  dark  9.7  gave  3.0  mean  33  [0.46 worn 0.03 aside 0.06] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 13.60 s 0.463 turn 29  fine  5.8  dark  9.7  gave  3.0  mean  33  [0.46 worn 0.03 aside 0.06] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 13.63 s 0.463 turn 29  fine  5.8  dark  9.7  gave  3.0  mean  33  [0.46 worn 0.03 aside 0.07] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 13.67 s 0.463 turn 29  fine  5.8  dark  9.7  gave  3.0  mean  33 (30)  walls 121% of 1655  rough 109%, coarse 115%  [0.46 worn 0.03 aside 0.07] 1.00 
+ 13.70 s 0.464 turn 29  fine  5.8  dark  9.6  gave  3.0  mean  33  [0.46 worn 0.03 aside 0.07] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 13.73 s 0.464 turn 29  fine  5.8  dark  9.6  gave  3.0  mean  33  [0.46 worn 0.03 aside 0.07] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 13.77 s 0.464 turn 29  fine  5.6  dark  9.6  gave  3.0  mean  33  [0.46 worn 0.03 aside 0.07] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 13.80 s 0.464 turn 29  fine  5.8  dark  9.6  gave  3.0  mean  33  [0.46 worn 0.04 aside 0.08] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 13.83 s 0.465 turn 29  fine  5.7  dark  9.6  gave  3.0  mean  33 (30)  walls 126% of 1627  rough 111%, coarse 117%  [0.46 worn 0.04 aside 0.08] 1.00 
+ 13.87 s 0.465 turn 29  fine  5.7  dark  9.6  gave  3.0  mean  33  [0.46 worn 0.04 aside 0.08] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 13.90 s 0.465 turn 29  fine  5.7  dark  9.6  gave  3.0  mean  33  [0.46 worn 0.04 aside 0.08] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 13.93 s 0.466 turn 29  fine  5.8  dark  9.5  gave  3.0  mean  33  [0.46 worn 0.04 aside 0.09] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 13.97 s 0.466 turn 29  fine  5.8  dark  9.5  gave  3.0  mean  33  [0.46 worn 0.04 aside 0.09] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 14.00 s 0.466 turn 29  fine  5.7  dark  9.5  gave  3.0  mean  33 (31)  walls 124% of 1593  rough 111%, coarse 117%  [0.46 worn 0.04 aside 0.09] 1.00 
+ 14.03 s 0.467 turn 29  fine  5.7  dark  9.5  gave  3.0  mean  33  [0.46 worn 0.04 aside 0.09] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 14.07 s 0.467 turn 29  fine  5.7  dark  9.5  gave  3.0  mean  33  [0.46 worn 0.04 aside 0.09] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 14.10 s 0.467 turn 29  fine  5.7  dark  9.5  gave  3.0  mean  32  [0.46 worn 0.04 aside 0.10] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 14.13 s 0.467 turn 29  fine  5.7  dark  9.5  gave  3.0  mean  32  [0.46 worn 0.04 aside 0.10] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 14.17 s 0.468 turn 29  fine  5.7  dark  9.4  gave  3.0  mean  32 (31)  walls 122% of 1622  rough 112%, coarse 118%  [0.46 worn 0.04 aside 0.10] 1.00 
+ 14.20 s 0.468 turn 29  fine  5.7  dark  9.4  gave  2.9  mean  32  [0.46 worn 0.05 aside 0.10] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 14.23 s 0.468 turn 29  fine  5.7  dark  9.4  gave  3.0  mean  32  [0.46 worn 0.05 aside 0.11] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 14.27 s 0.469 turn 29  fine  5.7  dark  9.4  gave  3.0  mean  32  [0.46 worn 0.05 aside 0.11] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 14.30 s 0.469 turn 29  fine  5.8  dark  9.4  gave  3.0  mean  32  [0.46 worn 0.05 aside 0.11] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 95@0.7
+ 14.33 s 0.469 turn 29  fine  5.7  dark  9.4  gave  3.0  mean  32 (31)  walls 123% of 1639  rough 112%, coarse 116%  [0.46 worn 0.05 aside 0.11] 1.00 
+ 14.37 s 0.469 turn 29  fine  5.7  dark  9.4  gave  3.0  mean  32  [0.46 worn 0.05 aside 0.11] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 14.40 s 0.470 turn 29  fine  5.6  dark  9.3  gave  2.9  mean  32  [0.46 worn 0.05 aside 0.12] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 14.43 s 0.470 turn 29  fine  5.6  dark  9.3  gave  2.9  mean  32  [0.46 worn 0.05 aside 0.12] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 14.47 s 0.470 turn 29  fine  5.6  dark  9.3  gave  2.9  mean  32  [0.46 worn 0.05 aside 0.12] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 14.50 s 0.471 turn 29  fine  5.7  dark  9.3  gave  2.9  mean  32 (31)  walls 128% of 1591  rough 114%, coarse 118%  [0.46 worn 0.05 aside 0.12] 1.00 
+ 14.53 s 0.471 turn 29  fine  5.7  dark  9.3  gave  2.9  mean  32  [0.46 worn 0.05 aside 0.13] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 14.57 s 0.471 turn 29  fine  5.7  dark  9.3  gave  2.9  mean  32  [0.46 worn 0.06 aside 0.13] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 14.60 s 0.471 turn 29  fine  5.6  dark  9.3  gave  2.9  mean  32  [0.46 worn 0.06 aside 0.13] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 14.63 s 0.472 turn 29  fine  5.6  dark  9.2  gave  2.9  mean  32  [0.46 worn 0.06 aside 0.13] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 14.67 s 0.472 turn 29  fine  5.7  dark  9.2  gave  2.9  mean  32 (30)  walls 126% of 1574  rough 112%, coarse 121%  [0.46 worn 0.06 aside 0.13] 1.00 
+ 14.70 s 0.476 turn 30  fine  5.0  dark  9.3  gave  6.9  mean  31  [0.46 worn 0.06 aside 0.14] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 14.73 s 0.482 turn 30  fine  5.1  dark  9.3  gave  5.4  mean  31  [0.46 worn 0.06 aside 0.14] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 14.77 s 0.487 turn 30  fine  5.0  dark  9.4  gave  4.7  mean  31  [0.46 worn 0.08 aside 0.14] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 14.80 s 0.490 turn 30  fine  5.0  dark  9.4  gave  4.2  mean  31  [0.46 worn 0.08 aside 0.14] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 14.83 s 0.493 turn 30  fine  5.0  dark  9.4  gave  3.7  mean  31 (30)  walls 108% of 1685  rough 105%, coarse 116%  [0.46 worn 0.09 aside 0.15] 1.00 
+ 14.87 s 0.495 turn 30  fine  5.0  dark  9.4  gave  3.4  mean  31  [0.46 worn 0.10 aside 0.15] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 14.90 s 0.496 turn 30  fine  5.0  dark  9.3  gave  3.4  mean  31  [0.46 worn 0.10 aside 0.15 > 0.49 worn 0.11 aside 0.16 0.15] 1.00 soft own 1.00 | 9
+ 14.93 s 0.497 turn 30  fine  5.0  dark  9.8  gave  3.6  mean  31  [0.46 worn 0.11 aside 0.15 > 0.49 worn 0.12 aside 0.15 0.31] 1.00 soft own 1.00 | 9
+ 14.97 s 0.498 turn 30  fine  4.9  dark 10.3  gave  3.7  mean  31  [0.46 worn 0.11 aside 0.15 > 0.49 worn 0.12 aside 0.15 0.46] 1.00 soft own 1.00 | 9
+ 15.00 s 0.499 turn 30  fine  4.9  dark 10.6  gave  6.0  mean  32 (29)  walls 108% of 1674  rough 101%, coarse 112%  [0.46 worn 0.11 aside 0.16 > 0.49
+ 15.03 s 0.500 turn 30  fine  5.0  dark 10.8  gave  3.8  mean  32  [0.46 worn 0.11 aside 0.16 > 0.49 worn 0.12 aside 0.15 0.76] 1.00 soft own 1.00 | 9
+ 15.07 s 0.500 turn 30  fine  5.0  dark 10.8  gave  2.6  mean  32  [0.46 worn 0.11 aside 0.16 > 0.49 worn 0.12 aside 0.15 0.92] 1.00 soft own 1.00 | 9
+ 15.10 s 0.501 turn 30  fine  5.1  dark 11.0  gave  3.0  mean  32  [0.49 worn 0.12 aside 0.14] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.13 s 0.501 turn 30  fine  5.0  dark 11.1  gave  2.7  mean  32  [0.49 worn 0.12 aside 0.14] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.17 s 0.501 turn 30  fine  5.0  dark 11.1  gave  2.7  mean  32 (29)  walls 121% of 1694  rough 113%, coarse 122%  [0.49 worn 0.12 aside 0.14] 1.00 
+ 15.20 s 0.502 turn 30  fine  5.0  dark 11.1  gave  2.7  mean  32  [0.49 worn 0.12 aside 0.14] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.23 s 0.502 turn 30  fine  5.1  dark 11.1  gave  2.8  mean  32  [0.49 worn 0.12 aside 0.14] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.27 s 0.502 turn 30  fine  5.1  dark 11.1  gave  2.7  mean  32  [0.49 worn 0.12 aside 0.13] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.30 s 0.503 turn 30  fine  5.0  dark 11.0  gave  2.7  mean  32  [0.49 worn 0.12 aside 0.13] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.33 s 0.503 turn 30  fine  5.0  dark 11.0  gave  2.7  mean  32 (29)  walls 120% of 1689  rough 115%, coarse 121%  [0.49 worn 0.12 aside 0.13] 1.00 
+ 15.37 s 0.504 turn 30  fine  5.0  dark 11.0  gave  2.7  mean  32  [0.49 worn 0.12 aside 0.13] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.40 s 0.504 turn 30  fine  5.0  dark 10.9  gave  2.7  mean  32  [0.49 worn 0.12 aside 0.12] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.43 s 0.504 turn 30  fine  5.0  dark 10.9  gave  2.7  mean  32  [0.49 worn 0.12 aside 0.12] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.47 s 0.505 turn 30  fine  5.0  dark 10.9  gave  2.7  mean  32  [0.49 worn 0.11 aside 0.12] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.50 s 0.505 turn 30  fine  5.0  dark 10.9  gave  2.7  mean  32 (29)  walls 117% of 1719  rough 113%, coarse 122%  [0.49 worn 0.11 aside 0.12] 1.00 
+ 15.53 s 0.505 turn 30  fine  5.0  dark 10.9  gave  2.7  mean  32  [0.49 worn 0.11 aside 0.12] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.57 s 0.505 turn 30  fine  5.0  dark 10.8  gave  2.7  mean  32  [0.49 worn 0.11 aside 0.11] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.60 s 0.511 turn 31  fine  4.7  dark 10.8  gave  7.0  mean  31  [0.49 worn 0.13 aside 0.11] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.63 s 0.519 turn 31  fine  4.7  dark 10.8  gave  6.0  mean  31  [0.49 worn 0.16 aside 0.11] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.67 s 0.526 turn 31  fine  4.7  dark 10.7  gave  5.0  mean  31 (28)  walls 115% of 1687  rough 111%, coarse 125%  [0.49 worn 0.18 aside 0.11] 1.00 
+ 15.70 s 0.531 turn 31  fine  4.7  dark 10.6  gave  4.4  mean  31  [0.49 worn 0.19 aside 0.10] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.73 s 0.534 turn 31  fine  4.7  dark 10.6  gave  3.8  mean  31  [0.49 worn 0.21 aside 0.10] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.77 s 0.537 turn 31  fine  4.7  dark 10.5  gave  3.4  mean  31  [0.49 worn 0.21 aside 0.10] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.80 s 0.539 turn 31  fine  4.6  dark 10.5  gave  3.1  mean  31  [0.49 worn 0.22 aside 0.10] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 187@1.14 9
+ 15.83 s 0.541 turn 31  fine  4.7  dark 10.5  gave  2.9  mean  31 (28)  walls 124% of 1686  rough 112%, coarse 121%  [0.49 worn 0.22 aside 0.10] 1.00 
+ 15.87 s 0.542 turn 31  fine  4.7  dark 10.2  gave  3.0  mean  30  [0.49 worn 0.23 aside 0.09 > quick 0.55 worn 0.01 aside 0.01 0.15] 1.00 soft own 1.
+ 15.90 s 0.543 turn 31  fine  4.6  dark 10.2  gave  3.3  mean  30  [0.49 worn 0.23 aside 0.09 > quick 0.55 worn 0.01 aside 0.01 0.31] 1.00 soft own 1.
+ 15.93 s 0.543 turn 31  fine  4.6  dark 10.1  gave  3.8  mean  30  [0.49 worn 0.23 aside 0.09 > quick 0.55 worn 0.00 aside 0.01 0.46] 1.00 soft own 1.
+ 15.97 s 0.544 turn 31  fine  4.5  dark 10.0  gave  3.7  mean  29  [0.49 worn 0.23 aside 0.09 > quick 0.55 worn 0.00 aside 0.01 0.61] 1.00 soft own 1.
+ 16.00 s 0.545 turn 31  fine  4.4  dark  9.8  gave  3.8  mean  28 (28)  walls  74% of 1732  rough  76%, coarse  94%  [0.49 worn 0.23 aside 0.08 > quic
+ 16.03 s 0.545 turn 31  fine  4.4  dark  9.7  gave  3.0  mean  28  [0.49 worn 0.23 aside 0.08 > quick 0.55 worn 0.00 aside 0.00 0.92] 1.00 soft own 1.
+ 16.07 s 0.546 turn 31  fine  4.4  dark  9.7  gave  2.7  mean  28  [quick 0.55 worn 0.00 aside 0.00] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.10 s 0.546 turn 31  fine  4.4  dark  9.8  gave  2.3  mean  28  [quick 0.55 worn 0.00 aside 0.00] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.13 s 0.547 turn 31  fine  4.3  dark  9.8  gave  2.3  mean  28  [quick 0.55 worn 0.00 aside 0.01] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.17 s 0.547 turn 31  fine  4.4  dark  9.8  gave  2.3  mean  28 (27)  walls  72% of 1683  rough  74%, coarse  93%  [quick 0.55 worn 0.00 aside 0.01]
+ 16.20 s 0.547 turn 31  fine  4.3  dark  9.8  gave  2.3  mean  28  [quick 0.55 worn 0.01 aside 0.01] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.23 s 0.548 turn 31  fine  4.3  dark  9.8  gave  2.2  mean  28  [quick 0.55 worn 0.01 aside 0.01] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.27 s 0.548 turn 31  fine  4.4  dark  9.7  gave  2.3  mean  28  [quick 0.55 worn 0.01 aside 0.01] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.30 s 0.548 turn 31  fine  4.3  dark  9.7  gave  2.2  mean  28  [quick 0.55 worn 0.01 aside 0.02] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.33 s 0.549 turn 31  fine  4.4  dark  9.7  gave  2.2  mean  28 (27)  walls  70% of 1699  rough  74%, coarse  92%  [quick 0.55 worn 0.01 aside 0.02]
+ 16.37 s 0.549 turn 31  fine  4.3  dark  9.7  gave  2.2  mean  28  [quick 0.55 worn 0.01 aside 0.02] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.40 s 0.550 turn 31  fine  4.3  dark  9.7  gave  2.2  mean  28  [quick 0.55 worn 0.01 aside 0.02] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.43 s 0.550 turn 31  fine  4.3  dark  9.7  gave  2.5  mean  28  [quick 0.55 worn 0.01 aside 0.03] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.47 s 0.550 turn 31  fine  4.3  dark  9.7  gave  2.3  mean  28  [quick 0.55 worn 0.01 aside 0.03] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.50 s 0.558 turn 32  fine  4.4  dark  9.7  gave  6.1  mean  28 (27)  walls  68% of 1761  rough  81%, coarse  94%  [quick 0.55 worn 0.02 aside 0.03]
+ 16.53 s 0.569 turn 32  fine  4.5  dark  9.5  gave  4.8  mean  27  [quick 0.55 worn 0.05 aside 0.03] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.57 s 0.578 turn 32  fine  4.5  dark  9.4  gave  4.1  mean  27  [quick 0.55 worn 0.07 aside 0.03] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.60 s 0.585 turn 32  fine  4.4  dark  9.3  gave  3.5  mean  27  [quick 0.55 worn 0.09 aside 0.04] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.63 s 0.590 turn 32  fine  4.4  dark  9.3  gave  3.2  mean  27  [quick 0.55 worn 0.10 aside 0.04] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.67 s 0.593 turn 32  fine  4.4  dark  9.2  gave  3.0  mean  27 (26)  walls  76% of 1830  rough  79%, coarse  97%  [quick 0.55 worn 0.11 aside 0.04]
+ 16.70 s 0.596 turn 32  fine  4.4  dark  9.2  gave  2.7  mean  27  [quick 0.55 worn 0.12 aside 0.04] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.73 s 0.598 turn 32  fine  4.4  dark  9.1  gave  2.6  mean  27  [quick 0.55 worn 0.12 aside 0.05] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.77 s 0.599 turn 32  fine  4.4  dark  9.1  gave  2.5  mean  27  [quick 0.55 worn 0.12 aside 0.05] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.80 s 0.601 turn 32  fine  4.2  dark  9.1  gave  4.4  mean  27  [quick 0.55 worn 0.13 aside 0.05] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.83 s 0.602 turn 32  fine  4.2  dark  9.1  gave  2.9  mean  27 (26)  walls  76% of 1794  rough  73%, coarse  96%  [quick 0.55 worn 0.13 aside 0.05]
+ 16.87 s 0.602 turn 32  fine  4.1  dark  9.0  gave  2.4  mean  27  [quick 0.55 worn 0.13 aside 0.05] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.90 s 0.603 turn 32  fine  4.1  dark  9.0  gave  2.2  mean  27  [quick 0.55 worn 0.13 aside 0.06] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.93 s 0.604 turn 32  fine  4.1  dark  9.0  gave  2.2  mean  27  [quick 0.55 worn 0.13 aside 0.06] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 16.97 s 0.604 turn 32  fine  4.1  dark  9.0  gave  2.2  mean  27  [quick 0.55 worn 0.13 aside 0.06] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 1
+ 17.00 s 0.605 turn 32  fine  4.1  dark  8.8  gave  2.9  mean  26 (26)  walls  72% of 1842  rough  73%, coarse  96%  [quick 0.55 worn 0.13 aside 0.06 
+ 17.03 s 0.605 turn 32  fine  4.1  dark  8.8  gave  2.3  mean  26  [quick 0.55 worn 0.13 aside 0.06 > 0.56 worn 0.15 aside 0.10 0.13] 1.00 soft own 1.
+ 17.07 s 0.606 turn 32  fine  4.1  dark  8.8  gave  2.1  mean  26  [quick 0.55 worn 0.13 aside 0.07 > 0.56 worn 0.15 aside 0.09 0.20] 1.00 soft own 1.
+ 17.10 s 0.606 turn 32  fine  4.0  dark  8.8  gave  2.2  mean  26  [quick 0.55 worn 0.13 aside 0.07 > 0.56 worn 0.15 aside 0.09 0.27] 1.00 soft own 1.
+ 17.13 s 0.607 turn 32  fine  4.0  dark  8.8  gave  2.4  mean  27  [quick 0.55 worn 0.13 aside 0.07 > 0.56 worn 0.15 aside 0.09 0.33] 1.00 soft own 1.
+ 17.17 s 0.607 turn 32  fine  4.0  dark  8.8  gave  2.5  mean  27 (26)  walls  74% of 1861  rough  73%, coarse  95%  [quick 0.55 worn 0.13 aside 0.07 
+ 17.20 s 0.607 turn 32  fine  4.0  dark  8.8  gave  2.5  mean  27  [quick 0.55 worn 0.13 aside 0.08 > 0.56 worn 0.15 aside 0.09 0.47] 1.00 soft own 1.
+ 17.23 s 0.608 turn 32  fine  4.0  dark  8.9  gave  2.6  mean  27  [quick 0.55 worn 0.13 aside 0.08 > 0.56 worn 0.15 aside 0.08 0.53] 1.00 soft own 1.
+ 17.27 s 0.608 turn 32  fine  4.0  dark  8.9  gave  2.4  mean  27  [quick 0.55 worn 0.14 aside 0.08 > 0.56 worn 0.15 aside 0.08 0.60] 1.00 soft own 1.
+ 17.30 s 0.609 turn 32  fine  4.0  dark  8.8  gave  2.5  mean  27  [quick 0.55 worn 0.14 aside 0.08 > 0.56 worn 0.15 aside 0.08 0.67] 1.00 soft own 1.
+ 17.33 s 0.609 turn 32  fine  4.0  dark  8.8  gave  2.5  mean  27 (27)  walls  99% of 1797  rough  90%, coarse 108%  [quick 0.55 worn 0.14 aside 0.08 
+ 17.37 s 0.609 turn 32  fine  4.0  dark  8.8  gave  2.4  mean  27  [quick 0.55 worn 0.14 aside 0.09 > 0.56 worn 0.15 aside 0.07 0.80] 1.00 soft own 1.
+ 17.40 s 0.619 turn 33  fine  4.1  dark  8.7  gave  6.4  mean  27  [quick 0.55 worn 0.16 aside 0.09 > 0.56 worn 0.17 aside 0.07 0.87] 1.00 soft own 1.
+ 17.43 s 0.635 turn 33  fine  4.4  dark  8.6  gave  6.0  mean  27  [0.56 worn 0.21 aside 0.07] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 16
+ 17.47 s 0.647 turn 33  fine  4.4  dark  8.1  gave  5.4  mean  27  [0.56 worn 0.24 aside 0.07 > quick 0.67 worn 0.03 aside 0.02 0.15] 1.00 soft own 1.
+ 17.50 s 0.656 turn 33  fine  4.3  dark  8.3  gave  4.2  mean  27 (27)  walls  86% of 2153  rough  79%, coarse  95%  [0.56 worn 0.26 aside 0.07 > quic
+ 17.53 s 0.662 turn 33  fine  4.2  dark  8.5  gave  3.8  mean  27  [0.56 worn 0.27 aside 0.06 > quick 0.67 worn 0.01 aside 0.01 0.46] 1.00 soft own 1.
+ 17.57 s 0.667 turn 33  fine  4.2  dark  9.2  gave  3.9  mean  27  [0.56 worn 0.28 aside 0.06 > quick 0.67 worn 0.01 aside 0.01 0.61] 1.00 soft own 1.
+ 17.60 s 0.670 turn 33  fine  4.3  dark  9.3  gave  3.5  mean  27  [0.56 worn 0.29 aside 0.06 > quick 0.67 worn 0.01 aside 0.01 0.76] 1.00 soft own 1.
+ 17.63 s 0.673 turn 33  fine  4.2  dark  9.2  gave  2.9  mean  28  [0.56 worn 0.29 aside 0.06 > quick 0.67 worn 0.01 aside 0.00 0.92] 1.00 soft own 1.
+ 17.67 s 0.675 turn 33  fine  4.2  dark  9.6  gave  2.9  mean  28 (28)  walls  63% of 2395  rough  60%, coarse  80%  [quick 0.67 worn 0.02 aside 0.00]
+ 17.70 s 0.676 turn 33  fine  4.2  dark  9.4  gave  3.1  mean  28  [quick 0.67 worn 0.02 aside 0.00 > 0.68 worn 0.06 aside 0.09 0.07] 1.00 own 1.00 | 
+ 17.73 s 0.677 turn 33  fine  4.0  dark  9.3  gave  3.4  mean  28  [quick 0.67 worn 0.02 aside 0.00 > 0.68 worn 0.06 aside 0.08 0.13] 1.00 own 1.00 | 
+ 17.77 s 0.678 turn 33  fine  4.0  dark  9.3  gave  2.9  mean  28  [quick 0.67 worn 0.02 aside 0.00 > 0.68 worn 0.06 aside 0.08 0.20] 1.00 own 1.00 | 
+ 17.80 s 0.679 turn 33  fine  4.0  dark  9.3  gave  2.6  mean  28  [quick 0.67 worn 0.02 aside 0.01 > 0.68 worn 0.05 aside 0.08 0.27] 1.00 own 1.00 | 
+ 17.83 s 0.680 turn 33  fine  4.0  dark  9.2  gave  2.5  mean  28 (28)  walls  66% of 2293  rough  59%, coarse  81%  [quick 0.67 worn 0.02 aside 0.01 
+ 17.87 s 0.681 turn 33  fine  4.0  dark  9.3  gave  2.5  mean  28  [quick 0.67 worn 0.02 aside 0.01 > 0.68 worn 0.05 aside 0.07 0.40] 1.00 own 1.00 | 
+ 17.90 s 0.681 turn 33  fine  4.0  dark  9.3  gave  2.5  mean  28  [quick 0.67 worn 0.02 aside 0.01 > 0.68 worn 0.05 aside 0.07 0.47] 1.00 own 1.00 | 
+ 17.93 s 0.682 turn 33  fine  3.9  dark  9.7  gave  2.8  mean  28  [quick 0.67 worn 0.03 aside 0.02 > 0.68 worn 0.05 aside 0.07 0.53] 1.00 own 1.00 | 
+ 17.97 s 0.682 turn 33  fine  4.0  dark  9.7  gave  2.6  mean  29  [quick 0.67 worn 0.03 aside 0.02 > 0.68 worn 0.05 aside 0.07 0.60] 1.00 own 1.00 | 
+ 18.00 s 0.683 turn 33  fine  3.9  dark  9.6  gave  2.5  mean  29 (29)  walls  81% of 2361  rough  72%, coarse  92%  [quick 0.67 worn 0.03 aside 0.02 
+ 18.03 s 0.683 turn 33  fine  4.0  dark  9.6  gave  2.6  mean  29  [quick 0.67 worn 0.03 aside 0.02 > 0.68 worn 0.05 aside 0.06 0.73] 1.00 own 1.00 | 
+ 18.07 s 0.684 turn 33  fine  4.0  dark  9.6  gave  2.6  mean  29  [quick 0.67 worn 0.03 aside 0.02 > 0.68 worn 0.05 aside 0.06 0.80] 1.00 own 1.00 | 
+ 18.10 s 0.684 turn 33  fine  4.1  dark  9.6  gave  2.5  mean  29  [quick 0.67 worn 0.03 aside 0.03 > 0.68 worn 0.04 aside 0.06 0.87] 1.00 own 1.00 | 
+ 18.13 s 0.684 turn 33  fine  4.1  dark  9.6  gave  2.4  mean  29  [quick 0.67 worn 0.03 aside 0.03 > 0.68 worn 0.04 aside 0.06 0.93] 1.00 own 1.00 | 
+ 18.17 s 0.685 turn 33  fine  4.1  dark  9.7  gave  2.5  mean  29 (29)  walls 101% of 2250  rough  84%, coarse 104%  [0.68 worn 0.04 aside 0.06] 1.00 
+ 18.20 s 0.685 turn 33  fine  4.1  dark  9.2  gave  2.9  mean  30  [0.68 worn 0.04 aside 0.05] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 162@0.7
+ 18.23 s 0.686 turn 33  fine  4.0  dark  9.2  gave  2.4  mean  30  [0.68 worn 0.04 aside 0.05] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 162@0.7
+ 18.27 s 0.686 turn 33  fine  4.1  dark  9.0  gave  2.5  mean  30  [0.68 worn 0.04 aside 0.05] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 162@0.7
+ 18.30 s 0.699 turn 34  fine  4.2  dark  9.1  gave  6.8  mean  29  [0.68 worn 0.06 aside 0.05] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 162@0.7
+ 18.33 s 0.720 turn 34  fine  4.3  dark  9.1  gave  6.9  mean  29 (30)  walls  95% of 2621  rough  81%, coarse  97%  [0.68 worn 0.09 aside 0.04] 1.00 
+ 18.37 s 0.736 turn 34  fine  4.3  dark  9.4  gave  5.7  mean  29  [0.68 worn 0.12 aside 0.04] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 162@0.7
+ 18.40 s 0.747 turn 34  fine  4.3  dark  9.6  gave  4.7  mean  29  [0.68 worn 0.14 aside 0.04] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 162@0.7
+ 18.43 s 0.755 turn 34  fine  4.3  dark  9.6  gave  4.0  mean  29  [0.68 worn 0.15 aside 0.04] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 162@0.7
+ 18.47 s 0.761 turn 34  fine  4.4  dark  9.5  gave  3.6  mean  29  [0.68 worn 0.16 aside 0.04] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 16
+ 18.50 s 0.766 turn 34  fine  4.4  dark  9.6  gave  3.1  mean  29 (32)  walls  88% of 3007  rough  71%, coarse  88%  [0.68 worn 0.17 aside 0.03] 1.00 
+ 18.53 s 0.769 turn 34  fine  4.4  dark  9.6  gave  2.9  mean  29  [0.68 worn 0.17 aside 0.03] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 16
+ 18.57 s 0.772 turn 34  fine  4.3  dark  9.4  gave  2.8  mean  29  [0.68 worn 0.18 aside 0.03] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 16
+ 18.60 s 0.773 turn 34  fine  4.3  dark  9.5  gave  2.8  mean  29  [0.68 worn 0.18 aside 0.03] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 16
+ 18.63 s 0.775 turn 34  fine  4.2  dark  9.4  gave  3.3  mean  29  [0.68 worn 0.18 aside 0.02] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 16
+ 18.67 s 0.776 turn 34  fine  4.3  dark  9.4  gave  2.9  mean  29 (33)  walls  83% of 3207  rough  71%, coarse  88%  [0.68 worn 0.18 aside 0.02] 1.00 
+ 18.70 s 0.777 turn 34  fine  4.3  dark  9.5  gave  2.5  mean  29  [0.68 worn 0.18 aside 0.02] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 16
+ 18.73 s 0.778 turn 34  fine  4.3  dark  9.5  gave  2.4  mean  29  [0.68 worn 0.18 aside 0.02] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 16
+ 18.77 s 0.778 turn 34  fine  4.2  dark  9.5  gave  2.4  mean  29  [0.68 worn 0.18 aside 0.02] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 16
+ 18.80 s 0.779 turn 34  fine  4.2  dark  9.6  gave  2.4  mean  29  [0.68 worn 0.18 aside 0.01] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 16
+ 18.83 s 0.780 turn 34  fine  4.2  dark  9.6  gave  2.3  mean  29 (33)  walls  84% of 3181  rough  71%, coarse  87%  [0.68 worn 0.18 aside 0.01] 1.00 
+ 18.87 s 0.780 turn 34  fine  4.2  dark  9.6  gave  2.4  mean  29  [0.68 worn 0.18 aside 0.01] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 16
+ 18.90 s 0.781 turn 34  fine  4.1  dark  9.6  gave  2.5  mean  29  [0.68 worn 0.18 aside 0.01] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 162@0.7
+ 18.93 s 0.781 turn 34  fine  4.1  dark  9.7  gave  2.4  mean  29  [0.68 worn 0.18 aside 0.00] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 162@0.7
+ 18.97 s 0.782 turn 34  fine  4.2  dark  9.7  gave  2.3  mean  29  [0.68 worn 0.18 aside 0.00] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 162@0.7
+ 19.00 s 0.782 turn 34  fine  4.1  dark  9.7  gave  2.3  mean  29 (33)  walls  86% of 3106  rough  72%, coarse  89%  [0.68 worn 0.18 aside 0.00] 1.00 
+ 19.03 s 0.783 turn 34  fine  4.1  dark  9.7  gave  2.4  mean  29  [0.68 worn 0.18 aside 0.00] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 162@0.7
+ 19.07 s 0.783 turn 34  fine  4.1  dark  9.7  gave  2.4  mean  29  [0.68 worn 0.18 aside 0.00] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 162@0.7
+ 19.10 s 0.784 turn 34  fine  4.1  dark  9.7  gave  2.5  mean  29  [0.68 worn 0.18 aside 0.01] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 16
+ 19.13 s 0.784 turn 34  fine  4.1  dark  9.7  gave  2.3  mean  29  [0.68 worn 0.18 aside 0.01] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 16
+ 19.17 s 0.785 turn 34  fine  4.1  dark  9.7  gave  2.3  mean  29 (33)  walls  89% of 3106  rough  72%, coarse  88%  [0.68 worn 0.18 aside 0.01] 1.00 
+ 19.20 s 0.801 turn 35  fine  4.3  dark  9.7  gave  7.3  mean  29  [0.68 worn 0.21 aside 0.01] 1.00 soft own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 16
+ 19.23 s 0.828 turn 35  fine  4.3  dark  9.9  gave  8.9  mean  30  [0.68 worn 0.26 aside 0.02 > 0.90 worn 0.13 aside 0.10 0.07] 1.00 soft own 1.00 | 9
+ 19.27 s 0.849 turn 35  fine  4.1  dark 10.5  gave  7.6  mean  31  [0.68 worn 0.30 aside 0.02 > 0.90 worn 0.11 aside 0.10 0.22] 1.00 soft own 1.00 | 9
+ 19.30 s 0.863 turn 35  fine  3.8  dark 11.6  gave  6.1  mean  33  [0.68 worn 0.32 aside 0.02 > 0.90 worn 0.10 aside 0.10 0.37] 1.00 soft own 1.00 | 9
+ 19.33 s 0.874 turn 35  fine  3.7  dark 12.2  gave  5.4  mean  35 (38)  walls  64% of 4303  rough  54%, coarse  71%  [0.68 worn 0.34 aside 0.02 > 0.90
+ 19.37 s 0.882 turn 35  fine  3.6  dark 12.7  gave  5.1  mean  37  [0.68 worn 0.36 aside 0.02 > 0.90 worn 0.09 aside 0.09 0.68] 1.00 soft own 1.00 | 9
+ 19.40 s 0.887 turn 35  fine  3.7  dark 12.6  gave  4.8  mean  38  [0.68 worn 0.36 aside 0.03 > 0.90 worn 0.09 aside 0.09 0.83] 1.00 soft own 1.00 | 9
+ 19.43 s 0.892 turn 35  fine  3.7  dark 12.9  gave  4.0  mean  39  [0.68 worn 0.37 aside 0.03 > 0.90 worn 0.09 aside 0.09 0.99] 1.00 soft own 1.00 | 9
+ 19.47 s 0.895 turn 35  fine  3.9  dark 12.8  gave  3.2  mean  39  [0.90 worn 0.09 aside 0.09] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 95@0.57
+ 19.50 s 0.897 turn 35  fine  3.8  dark 12.8  gave  2.9  mean  39 (38)  walls  93% of 4432  rough  73%, coarse  92%  [0.90 worn 0.09 aside 0.09] 1.00 
+ 19.53 s 0.899 turn 35  fine  3.8  dark 12.7  gave  3.2  mean  39  [0.90 worn 0.09 aside 0.08] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 95@0.57
+ 19.57 s 0.900 turn 35  fine  3.8  dark 12.6  gave  2.9  mean  39  [0.90 worn 0.08 aside 0.08] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 95@0.57
+ 19.60 s 0.901 turn 35  fine  3.8  dark 12.6  gave  2.7  mean  39  [0.90 worn 0.08 aside 0.08] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 95@0.57
+ 19.63 s 0.902 turn 35  fine  3.8  dark 12.6  gave  2.4  mean  39  [0.90 worn 0.08 aside 0.08] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 95@0.57
+ 19.67 s 0.903 turn 35  fine  3.8  dark 12.6  gave  2.4  mean  39 (39)  walls  93% of 4415  rough  75%, coarse  94%  [0.90 worn 0.08 aside 0.07] 1.00 
+ 19.70 s 0.904 turn 35  fine  3.8  dark 12.6  gave  2.4  mean  39  [0.90 worn 0.08 aside 0.07] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 95@0.57
+ 19.73 s 0.904 turn 35  fine  3.8  dark 12.7  gave  2.4  mean  39  [0.90 worn 0.08 aside 0.07] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 95@0.57
+ 19.77 s 0.905 turn 35  fine  3.7  dark 12.6  gave  2.5  mean  39  [0.90 worn 0.07 aside 0.07] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 95@0.57
+ 19.80 s 0.905 turn 35  fine  3.7  dark 12.7  gave  2.4  mean  39  [0.90 worn 0.07 aside 0.07] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 95@0.57
+ 19.83 s 0.906 turn 35  fine  3.8  dark 12.6  gave  2.4  mean  39 (39)  walls  93% of 4409  rough  74%, coarse  94%  [0.90 worn 0.07 aside 0.06] 1.00 
+ 19.87 s 0.906 turn 35  fine  3.8  dark 12.6  gave  2.4  mean  39  [0.90 worn 0.07 aside 0.06] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 95@0.57
+ 19.90 s 0.907 turn 35  fine  3.8  dark 12.6  gave  2.4  mean  40  [0.90 worn 0.07 aside 0.06] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 95@0.57
+ 19.93 s 0.907 turn 35  fine  3.8  dark 12.7  gave  2.4  mean  40  [0.90 worn 0.07 aside 0.06] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 95@0.57
+ 19.97 s 0.908 turn 35  fine  3.7  dark 12.7  gave  2.4  mean  40  [0.90 worn 0.06 aside 0.06] 1.00 own 1.00 | 95@4.42 95@1.07 95@0.91 95@0.75 95@0.57
