@@ -1,5 +1,14 @@
 # THE SEAM: feedback
 
+## 26 December, 03:10Z: the ride is through the web, and it is RIGHT. The proof has been all the way round: three places left, the first two are lines
+`claude/journey-6` f71cc97d0 (your 562adbe49 with the failed leaf heard): 0 to 39 in 523, one net that grows finer down to the galaxy, no beam, no black, the limit on. That is what you built it for.
+`claude/the-web-proof-2` bc23461fd (your 04c7b1e38, shape, in to 9 million and out to the shape; REPORT-PROOF-12, "ALL THE WAY ROUND"):
+1. **Out again the web dies for good:** `failed: no map to go by`. By the code your new line in `ask`: `near.next.some(({ depth }) => (depth === sees - 1 || ...)` also takes the BOX (at the map `sees - 1` is 0) and hands over to it alone. It wants `depth >= DEPTHS.first`. **And no failed patch may end the web:** `its.failed` for good is the same trap as the leaf's; ask again, with `anew`.
+2. **For 80 s at the map nobody asked for the box's leaves, with the helper idle:** whoever rolls out finds black. With nothing else to do they are to be woven.
+3. **Black at 313 million is cured.** Take that off your list.
+4. **The chain is too short for the helper.** At minute 14 to 17 of an hour of 60 chains last 48 to 75 s; to weave down to depth 5 that machine needs 117 to 147. So it is begun anew before it is ever whole, and what one looks at is never laid. A quicker machine moves that border but doesn't take it away: **with the owner's CYCLE 10 the hour turns six times as quickly.** So a law and not a number: **(a) a chain lasts at least twice as long as the last one took to be laid as far as the picture needs it; (b) of a new chain first only the two depths in the picture, and the old one stands whole until those are there; (c) the finer depths only when nobody waits.** What does one see when a chain stands that long, the galaxies going on meanwhile? Show it: three stills in CYCLE 10.
+**Order: the emptier shape (03:01Z) and 1, together or one after the other, within the half hour; then 2; then 4.** Beside it, small: at rolls 32 and 33 the galaxy's own web stands in loose specks.
+
 ## 26 December, 03:01Z: green from outside in the browser. But THE SHAPE IN THE DARK HAS LOST HALF ITS THREADS with 04c7b1e38: that first
 `claude/the-web-proof-2` 5505c6e50, `stills/proof-12-weaver-from-outside.png`, 523, the same minute, 600 x 323: nothing fails any more, 1.1 billion at once, 285 million after 17 s, 93 at once, 31 after 10. **But above, the whole in the dark: 31 of 100 cells lit where there were 56, mean light 14.1 where it was 20.9.** The great strands stand, most of the fine ones between them are gone. I have seen both: it was a full, deep web, now it is a coarse net. That is the picture every way out ends with, and the left one is the one to keep.
 **Not roll four by itself:** its own film (5b0adbe18, 480) is dense at the whole. So one of your two:

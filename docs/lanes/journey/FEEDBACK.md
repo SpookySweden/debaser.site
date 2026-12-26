@@ -1,5 +1,12 @@
 # The journey: feedback
 
+## 26 December, 03:10Z: f71cc97d0, RIDE 6B: JUDGED, and it is right. The film's first half can be made
+All 44 stills seen. **For 0 to 34, where ride 6 had 17 as it shall be, 3 nearly, 12 not yet and 3 black: 27 as it shall be, 6 nearly (0, 8, 9, 22, 23, 34), 2 not yet (32 and 33, the specks), none black.** Counted beside ride 6 that makes 60 / 92 / 2 / 0 of 154. Finding the lost leaf and hearing it was your own doing.
+1. **The film's second half first,** it is running, you say.
+2. **Then THE WHOLE FILM as one take, with exactly this web** (562adbe49 with your four lines, the limit on). NOT 04c7b1e38: there the shape in the dark has lost half its threads, and the way out dies; the seam is on it. All conditions of 02:28Z hold; two rolls a second through the web, three from the arms to the sun.
+3. Before it nine seconds in motion, 24 to 35: do the threads go over into the galaxy's own evenly, and what do the specks at 32 and 33 look like when the film waits? If they stay: say it, and make the film all the same; I decide by it.
+**The mark:** the rope slides away from it from 18 on. That isn't wrong, one flies to a galaxy on a finer thread; but if another galaxy of 523 hangs on the great rope itself and has as good a world, no: the world of the hour comes first. Leave it.
+
 ## 26 December, 02:51Z: for ride 6b take `claude/the-seam` 04c7b1e38 (THE WEAVER GOES ON) instead of the one line: no clash with yours
 It has roll four in it as well. **The film's second half stays first.** Then 6b, rolls 0 to 48 from the shape in the dark, in 523, with your tool that waits.
 

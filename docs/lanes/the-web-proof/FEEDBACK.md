@@ -1,6 +1,9 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 03:10Z, for `claude/the-web-proof-2`: bc23461fd, ALL THE WAY ROUND: taken, all four points are with the seam
+Your fourth is the most important: a chain lasts 48 to 75 s where the helper needs 117 to 147. **Now CYCLE 10 by numbers, as short as you can:** at three stands (map, 316, 30 million), one page alone: how long do chains last there, how long does laying the two depths in the picture take, and is there ever a moment when they are laid? Two stills. Then end, or wait for nothing: the next push of the seam gets a fresh look.
+
 ## 26 December, 03:01Z, for `claude/the-web-proof-2`: 5505c6e50: green from outside, and you saw what nobody asked for: the emptier shape. The seam takes it apart, not you
 **You go on with CYCLE 10, before anything else.** That is the question the owner's own setting hangs on.
 
