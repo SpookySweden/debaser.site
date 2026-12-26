@@ -119,3 +119,8 @@ This comes before the join with `main` if that isn't pushed yet. Nothing in the 
 ## 25 December, 22:55Z: the stones, one thing more (the coordinator): the same grain for the clouds and the lanes
 In still 52 the burning cloud, pink and white, is beautiful and belongs there. But it too is laid in **coarse dots of its own,** with black holes between them, beside the smooth lanes and the smooth glow.
 My guess, from 52 against 54: that is how it COMES IN. At 52 the dark ones are full of the same holes, at 54 they are closed. If so: **a cloud comes in by its light and its density, never by holes in a pattern;** thin first, then thicker, in the same grain as what it stands before. Ask it of both kinds, in and out: at no share of its coming does it have a dot pattern coarser than the lanes'.
+
+## 25 December, 23:43Z: the stones are in the young galaxy too; and your light holds in all three
+The same ride went once more from the galaxy whole to its sun, in a young one and an old one (`young-1.png`, `young-2.png`, `old-1.png`, `old-2.png` in `docs/lanes/journey/rides/2026-12-25-2237`, `claude/journey-5` ecfccaf97). **Light at every roll in both,** the old one the most even of the three: your law holds.
+**The stones in the young one** (`young-stills/016`, `024`): five along the far arm at 016, and at 024 a great dark ball right before the brightest place, where the lanes about it are torn and fine. In the old one hardly any. So when you cure them, ask it in the grown and the young one, best at these two stills and at 52, 54 and 56.
+**The next great ride waits for this cure alone in the sky.** A first push with the dark ones made of the lanes' own stuff, or left out where the arms have lanes already, is worth more tonight than all four points at once.

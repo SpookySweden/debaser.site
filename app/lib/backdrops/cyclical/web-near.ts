@@ -41,11 +41,108 @@ function lightOf(ink: Uint32Array | undefined): number | undefined {
   for (let i = 0; i < ink.length; i += 23, n += 1) sum += 3 * (ink[i] & 255) + 6 * ((ink[i] >>> 8) & 255) + ((ink[i] >>> 16) & 255);
   return sum / n / 10;
 }
+/**
+ * PAST THE MAP A PICTURE IS CARRIED BY HOW DEEP ITS THREADS LIE, NOT ITS CELLS. All of the depth is lit there, and two neighbours in one strand may have come from its two ends: each carried by its own depth, the one went some cells this way and the other that way, and every strand lay in scraps
+ * as soon as the view had gone on a little. So the depths are evened out: read by squares of so many cells, what shines counting for more, run together with those about them, and between their middles they go over evenly.
+ * (`ground`: where it is black it is marked so by one bit, as `glide` in web-cast.ts does with the lowest: else what comes over it, about the shape in the dark, would stand there at once.)
+ */
+const EVENED = { square: 4, dark: 6 };
+let sums = new Float32Array(0);
+export function evened(deep: Uint8Array, ink: Uint32Array, w: number, h: number, ground = 0): Uint8Array {
+  const black = (ground ^ 0x010000) >>> 0;
+  const a = EVENED.square;
+  const [m, n] = [Math.ceil(w / a) + 2, Math.ceil(h / a) + 2];
+  if (sums.length < m * n * 4) sums = new Float32Array(m * n * 4);
+  sums.fill(0);
+  // (One cell in sixteen says enough.)
+  for (let y = 1, odd = 0; y < h; y += 4, odd ^= 2) for (let x = odd, o = (((y / a) | 0) + 1) * m + 1; x < w; x += 4) {
+    const v = ink[y * w + x];
+    const much = EVENED.dark + (v & 255) + ((v >>> 8) & 255);
+    const c = (o + ((x / a) | 0)) * 2;
+    sums[c] += much * much;
+    sums[c + 1] += much * much * deep[y * w + x];
+  }
+  // (Five squares by five: along the rows, then down the columns.)
+  const soft = sums.subarray(m * n * 2);
+  const at = (y: number, x: number): number => (Math.max(0, Math.min(n - 1, y)) * m + Math.max(0, Math.min(m - 1, x))) * 2;
+  for (let y = 0; y < n; y += 1) for (let x = 0, o = y * m * 2; x < m; x += 1, o += 2) for (let c = 0; c < 2; c += 1) soft[o + c] = sums[at(y, x - 2) + c] + sums[at(y, x - 1) + c] + sums[o + c] + sums[at(y, x + 1) + c] + sums[at(y, x + 2) + c];
+  for (let y = 0; y < n; y += 1) for (let x = 0; x < m; x += 1) {
+    const [p, q, r, u, v] = [at(y - 2, x), at(y - 1, x), at(y, x), at(y + 1, x), at(y + 2, x)];
+    const all = soft[p] + soft[q] + soft[r] + soft[u] + soft[v];
+    sums[y * m + x] = all > 0 ? (soft[p + 1] + soft[q + 1] + soft[r + 1] + soft[u + 1] + soft[v + 1]) / all : 128;
+  }
+  const out = new Uint8Array(w * h);
+  for (let y = 0, i = 0; y < h; y += 1) {
+    const v = (y + 0.5) / a + 0.5;
+    const o = (v | 0) * m;
+    const t = v - (v | 0);
+    for (let q = 0, x = 0; x < w; q += 1) {
+      const from = sums[o + q] + (sums[o + q + m] - sums[o + q]) * t;
+      const by = (sums[o + q + 1] + (sums[o + q + 1 + m] - sums[o + q + 1]) * t - from) / a;
+      let now = from + by * (q === 0 ? a / 2 + 0.5 : 0.5) + 0.5;
+      for (const end = Math.min(w, a / 2 + q * a); x < end; x += 1, i += 1, now += by) {
+        out[i] = now;
+        if (ink[i] === ground) ink[i] = black;
+      }
+    }
+  }
+  return out;
+}
+/**
+ * AND ONE INK ALL THE WAY. A leaf's parts are laid softly over the cells beside them only while a cloth's own width has so many `cells` or more (`soft` in web-throw.ts); from one picture to the next that ends, and crisp strands on black are loose dots on powder. So from there on the picture itself is laid as
+ * softly over the cells beside, less and less, till at `bare` of those cells nothing of it is left: for the map's own patch where the box alone goes on, for the box at the whole shape.
+ */
+const CRISP = { cells: 613, patch: 0.55, box: 0.8 };
+let softs = new Int32Array(0);
+function crisp(ink: Uint32Array, w: number, h: number, much: number): void {
+  if (softs.length < ink.length) softs = new Int32Array(ink.length);
+  const rows = softs;
+  const px = new Int32Array(ink.buffer, ink.byteOffset, ink.length);
+  const to = Math.round(256 * much);
+  const own = 256 - to;
+  // (A quarter from either side, half its own; along the rows, then down the columns. Red and blue at once, then green, as whole numbers of 32 bits; and what is all of one colour, as most of the hollows are, stays as it is.)
+  let a = px[0] & 0xfefefe;
+  let b = px[1] & 0xfefefe;
+  for (let i = 1; i < px.length - 1; i += 1) {
+    const c = px[i + 1] & 0xfefefe;
+    rows[i] = a === b && b === c ? b : ((((((a >>> 1) + (c >>> 1)) & 0xfefefe) >>> 1) + (b >>> 1)) & 0xfefefe);
+    a = b;
+    b = c;
+  }
+  for (let i = w + 1; i < px.length - w - 1; i += 1) {
+    const [p, q, d] = [rows[i - w], rows[i], rows[i + w]];
+    const v = px[i];
+    if (p === q && q === d && (v & 0xfefefe) === q) continue;
+    const s = ((((p >>> 1) + (d >>> 1)) & 0xfefefe) >>> 1) + (q >>> 1);
+    px[i] = 0xff000000 | (((Math.imul(s & 0xff00ff, to) + Math.imul(v & 0xff00ff, own)) >>> 8) & 0xff00ff) | (((Math.imul(s & 0xff00, to) + Math.imul(v & 0xff00, own)) >>> 8) & 0xff00);
+  }
+}
+/** How much of that a picture is given: by how many cells the finest cloth in it is wide, and which that is. */
+function crispBy(patch: Patch, { size, lens }: { size: number; lens: number }, w: number): number {
+  const all = ((wideOf(patch.depth) / (2 * lens * size)) * w) / CRISP.cells;
+  const bare = patch.depth === 0 ? CRISP.box : CRISP.patch;
+  return all >= 1 ? 0 : ease(clear((all - bare) / (1 - bare)));
+}
+/** WHAT A NEW PICTURE NEEDS BEFORE IT IS SEEN, one thing in each picture of the page: its ink laid softly, then its depths evened out. Both in the one it came in made that half as dear again. `all`: all of it now. */
+function readyNow(rest: Resting, all = false): void {
+  const { ready } = rest;
+  if (ready === null || ready === undefined) return;
+  const { it, came, soft, ground, done } = ready;
+  if (it.ink === undefined) return;
+  if (!done && soft > 0.02) {
+    crisp(it.ink, it.w, it.h, soft);
+    ready.done = true;
+    if (!all) return;
+  }
+  if (it.deeps !== undefined) it.deeps = evened(it.deeps, it.ink, it.w, it.h, ground);
+  rest.ready = null;
+  if (rest.last !== null) came(it, rest.last);
+}
 /** How much wider than the window it is. */
 const WIDER = 1.45;
 /** What is known of the pictures made of the cloth: the view last painted, those made (each lies over the one before it), whether one is awaited, and the steps since anything was asked. */
-type Made = { lit: Float32Array; far: Float32Array; patch: Patch; stand: Stand; runs: number; /** How far the patch had been moved with its galaxy then (`Patch.by`). */ by: V3; /** And of that by the galaxy steered at (`Patch.slid`); whether that has been looked for in it. */ slid: V3; looked?: boolean; w: number; h: number; lens: number; much: number; fine: number; /** The first, which takes over from the web itself, or one of the same view as the last, only later or finer: it may come slowly. */ slow: boolean; /** How deep its layer is, and how thick its thinnest tenth (`web-still.ts`). */ deep?: number; least?: number; /** And inked by its helper. */ ink?: Uint32Array; deeps?: Uint8Array; /** Made of other leaves than the one before it, or from much nearer or farther off, and inked by that. */ other?: boolean; /** So many pictures it takes to come, and how light it is (0 to 255, the middle of its cells). */ takes?: number; light?: number; /** How far off the galaxy asked for its nearest strand lay in it (cells). */ strand?: Strand | null; /** Where the nearest strand is from every place in it (`out-seats.ts`). */ strands?: Strands; /** Made of the woven leaves: quickly, so many follow one another; `turn`: with so many of them there. */ woven: boolean; turn: number; /** By which depth its leaves lay. */ depth: number; /** All leaves of one way are in it. */ whole: boolean };
-type Resting = { last: Stand | null; /** One that is wider than the others and lies under them. */ base: Made | null; /** The window it was in. */ w: number; h: number; made: Made[]; waits: boolean; since: number; /** How many pictures the helper takes for one, and how the view goes from picture to picture: what one looks at (3), turn, tip, size (on the logarithm). */ took: number; goings: number[]; /** How far the first of them has come: it takes over from the web itself. */ come: number; /** Something still goes over: the next picture is wanted at once. */ goes: boolean };
+type Made = { lit: Float32Array; far: Float32Array; patch: Patch; stand: Stand; runs: number; /** How far the patch had been moved with its galaxy then (`Patch.by`). */ by: V3; /** And of that by the galaxy steered at (`Patch.slid`); whether that has been looked for in it. */ slid: V3; looked?: boolean; w: number; h: number; lens: number; much: number; fine: number; /** The first, which takes over from the web itself, or one of the same view as the last, only later or finer: it may come slowly. */ slow: boolean; /** How deep its layer is, and how thick its thinnest tenth (`web-still.ts`). */ deep?: number; least?: number; /** And inked by its helper. */ ink?: Uint32Array; deeps?: Uint8Array; /** Made of other leaves than the one before it, or from much nearer or farther off, and inked by that. */ other?: boolean; /** So many pictures it takes to come, and how light it is (0 to 255, the middle of its cells). */ takes?: number; light?: number; /** By how much its light differs from the one seen when it came (on the logarithm). */ leaps?: number; /** How far off the galaxy asked for its nearest strand lay in it (cells). */ strand?: Strand | null; /** Where the nearest strand is from every place in it (`out-seats.ts`). */ strands?: Strands; /** Made of the woven leaves: quickly, so many follow one another; `turn`: with so many of them there. */ woven: boolean; turn: number; /** By which depth its leaves lay. */ depth: number; /** All leaves of one way are in it. */ whole: boolean };
+type Resting = { /** One that has come and isn't seen yet (`readyNow`). */ ready?: { it: Made; came: (made: Made, now: Stand) => void; ground: number | undefined; soft: number; done: boolean } | null; last: Stand | null; /** One that is wider than the others and lies under them. */ base: Made | null; /** The window it was in. */ w: number; h: number; made: Made[]; waits: boolean; since: number; /** How many pictures the helper takes for one, and how the view goes from picture to picture: what one looks at (3), turn, tip, size (on the logarithm). */ took: number; goings: number[]; /** How far the first of them has come: it takes over from the web itself. */ come: number; /** Something still goes over: the next picture is wanted at once. */ goes: boolean };
 export const newNear = (seats: Seats | null = null, first = DEPTHS.first): Near => ({ first, patches: [], next: [], names: new Map(seats === null ? [] : [...seats.name].map((name, i): [number, number] => [name, i]).filter(([name]) => name >= 0)), hers: new Uint8Array(seats?.name.length ?? 0), lit: new Float32Array(seats?.name.length ?? 0), dimmer: 1, rising: false, rest: { last: null, base: null, w: 0, h: 0, made: [], waits: false, since: 0, took: 30, goings: [0, 0, 0, 0, 0, 0], come: 0, goes: false }, glides: [], gives: NaN, to: 0, whole: false });
 const NONE = new Float32Array(0);
 /** How much a finer ball says of each box of a coarser patch. */
@@ -196,8 +293,8 @@ const inBlock = (stand: Stand): number => {
 /** Of that only what the helper needs. */
 function seenBy(told: Told | null): Partial<View> {
   if (told === null) return {};
-  const { atOnce, early, steps, ...rest } = told;
-  void [atOnce, early, steps];
+  const { atOnce, early, steps, on, ...rest } = told;
+  void [atOnce, early, steps, on];
   return rest;
 }
 /** Where a place of the map is in a picture that looks straight at it. */
@@ -207,7 +304,12 @@ function cellOf([x, y]: readonly [number, number], { at, size }: Stand, lens: nu
   return { x: w / 2 + near(x - at[0], 1) / cell, y: h / 2 + near(y - at[1], 0.5) / cell };
 }
 /** What a picture made of the leaves is told beside its eye (`View` in `web-still.ts`). */
-export type Told = Pick<View, 'square' | 'half' | 'shine' | 'box' | 'ends' | 'ink' | 'dot'> & { /** Motion is off: a picture that has come is there at once. */ atOnce?: boolean; /** The leaves go to their finer places so much earlier (depths). */ early?: number; /** Steps since the last picture. */ steps?: number };
+export type Told = Pick<View, 'square' | 'half' | 'shine' | 'box' | 'ends' | 'ink' | 'dot'> & { /** Motion is off: a picture that has come is there at once. */ atOnce?: boolean; /** The leaves go to their finer places so much earlier (depths). */ early?: number; /** Steps since the last picture. */ steps?: number; /** Past the map, whose way is known (`out-view.ts`): how the view stands there once it is so many times as wide, no farther than it is to go, and how the leaves are seen from there. */ on?: (wider: number) => { stand: Stand; seen: Partial<View> } };
+/**
+ * Past the map a picture is made for where the view will be in the middle of its time: when it has come, and half as long again (on the logarithm; no farther ahead than `most`, no less than `least`). So one follows the other in small steps, each almost where the last one is carried to: and it takes its place
+ * AT ONCE, for two of them laid over one another show every thread double.
+ */
+const AHEAD = { most: 0.14, least: 0.03, takes: 1.5, /** None is made again of a view that differs from the last one's by less than this. */ same: 0.02, /** By no picture more of another light than this comes at once (on the logarithm). */ light: 0.11, /** ALL LEAVES, though one moves: with half of them, as `throwWoven` has it for less than 1, the box alone is powder and loose dots. (A hair over 1, for 1 itself says that one rests.) */ fine: 1.001 };
 /** LATE, AND STILL ONE CLOTH: where finer leaves come only when one is already past the place where they go to their own places, they lie as the coarser ones do at first and go from there, in so many steps: a rope opens into its strands, and never do two webs lie over one another. */
 const OPENS = { steps: 75, from: 0.44 };
 const opened = new WeakMap<Patch, number>();
@@ -307,6 +409,9 @@ function asBy(s: Stand, { lens }: Stand, w: number, h: number): Stand {
   const size = (s.size * (s.lens ?? lensFor(w, h))) / (lens ?? lensFor(w, h));
   return { ...s, size, lens, at: moreOf(s, size) };
 }
+/** A picture whose patch has slid by more than so many cells since the last one, depth counted, shows another place: it comes in as slowly as one of other leaves. */
+const SLID = 2;
+const slidBy = (under: Made, patch: Patch): number => Math.hypot(...under.slid.map((v, c) => v - (patch.slid?.[c] ?? 0)));
 /** How far apart two views are, in shares of the picture's width. */
 function apart(a: Stand, b: Stand, w: number, h: number): number {
   const [e, f] = [eyeOf(a), eyeOf(b)];
@@ -337,17 +442,21 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
   }
   rest.last = stand;
   rest.since += 1;
+  readyNow(rest);
   // (Each comes in over those under it; what lies under a whole one is let go, and what is too far from what one sees now goes.)
   // (One is let go only when a later one that is all there covers the window; one of no more use thins away.)
   // (And of woven ones that don't cover the window, as when one rolls out, the oldest under two later ones goes quickly: five at once cost as much as all the rest of the page.)
   // (WHAT IS ON THE SCREEN STAYS: by the map's own eye the last one that fills the window neither thins away nor is let go, however far off it was made, till a later one fills it.)
   const fills = told === null ? -1 : rest.made.reduce((at, it, i) => (it.much > 0 && carriedTo(it, stand, w, h, minute).whole ? i : at), -1);
   const stays = fills >= 0 && rest.made[fills].much < 1 && rest.made.slice(0, fills).some((it) => it.much >= 1 && carriedTo(it, stand, w, h, minute).whole) ? rest.made.findIndex((it) => it.much >= 1 && carriedTo(it, stand, w, h, minute).whole) : fills;
-  for (const [i, it] of rest.made.entries()) if (i !== stays || it.much < 1) it.much = Math.max(0, Math.min(1, it.much + (it.woven && i < rest.made.length - NEAR.over1 && rest.made[i + 1].much >= 1 ? -1 / NEAR.wove : far(it.stand, stand, w, h) ? -1 / NEAR.follows : 1 / (it.slow && still ? NEAR.ripens : it.ink !== undefined ? (it.takes ?? NEAR.inked[it.other === true ? 1 : 0]) : it.woven ? NEAR.wove : NEAR.follows))));
+  // (While one rolls past the map each is there at once.)
+  const hastes = told?.on === undefined || still ? 0 : 1;
+  for (const [i, it] of rest.made.entries()) if (i !== stays || it.much < 1) it.much = Math.max(0, Math.min(1, it.much + (it.woven && i < rest.made.length - NEAR.over1 && rest.made[i + 1].much >= 1 ? -1 / NEAR.wove : far(it.stand, stand, w, h) ? -1 / NEAR.follows : 1 / (it.slow && still ? NEAR.ripens : it.ink !== undefined ? Math.max((it.leaps ?? 0) / AHEAD.light, 1 / Math.max(hastes, 1 / (it.takes ?? NEAR.inked[it.other === true ? 1 : 0]))) : it.woven ? NEAR.wove : NEAR.follows))));
   if (told?.atOnce === true) for (const it of rest.made) it.much = 1;
   const covers = rest.made.reduce((at, it, i) => (it.much >= 1 && carriedTo(it, stand, w, h, minute).whole ? i : at), 0);
   rest.made = rest.made.slice(covers).filter((it) => it.much > 0);
-  while (rest.made.length > 5) rest.made.splice(stays >= covers && rest.made[0].much >= 1 && carriedTo(rest.made[0], stand, w, h, minute).whole ? 1 : 0, 1);
+  // (Past the map one fewer: they follow quicker there, and the lowest are hidden.)
+  while (rest.made.length > (told?.on === undefined ? 5 : 4)) rest.made.splice(stays >= covers && rest.made[0].much >= 1 && carriedTo(rest.made[0], stand, w, h, minute).whole ? 1 : 0, 1);
   const newest = rest.made.at(-1);
   // (One that doesn't cover the window any more, as when one rolls out, never keeps the next from being made.)
   // (Past the map, rolling in, the newest is made for a nearer view and never covers this one, while one under it does: then there is no haste, and a fourth would push out the lowest of the three that are drawn, at once.)
@@ -358,7 +467,11 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
   // (Rolling out, a little wider still: it must cover the window till the next one is there.)
   // (By the map's own eye as wide as may be from the first notch on: how fast it goes isn't known yet.)
   const wider = rest.goings[5] > 1e-4 && !still ? (told !== null && deepOf(stand) > 0.6 ? 1.35 : Math.min(1.35, Math.exp(rest.goings[5] * (rest.took + 6)))) : 1;
-  const to = wider === 1 ? goes : { ...goes, size: goes.size * wider, at: moreOf(goes, goes.size * wider) };
+  // (Past the map the way is known: there it is made for just where the view will come by, its turn with it, or it would be right nowhere.)
+  const rolls = told?.on === undefined || still ? 0 : rest.goings[5];
+  // (And as it is seen from there: with the shape's end where it lies now, its rim would stand still and then leap.)
+  const there = told?.on === undefined || rolls === 0 ? null : told.on(Math.exp(Math.sign(rolls) * Math.max(AHEAD.least, Math.min(AHEAD.most, Math.abs(rolls) * rest.took * AHEAD.takes))));
+  const to = there !== null ? there.stand : wider === 1 ? goes : { ...goes, size: goes.size * wider, at: moreOf(goes, goes.size * wider) };
   const depth = told?.steps === undefined ? deepOf(to) : openedTo(near, deepOf(to) + (told.early ?? 0), told.atOnce === true ? Infinity : told.steps);
   const patch = shows === null ? null : (near.patches.filter((it) => !it.goes && comes(depth, it.patch.depth) > 0.5 && holds(it.patch, to) >= 0.4).at(-1)?.patch ?? shows);
   /** One is asked for; `came`: what is done with it. */
@@ -368,7 +481,7 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
     const eye = eyeOf(to, w, h);
     const lens = (eye.lens * w1) / w;
     const runs = runsAt(patch, minute);
-    const fine = still ? 1 : NEAR.moving;
+    const fine = still ? 1 : there !== null ? AHEAD.fine : NEAR.moving;
     const cloths: ClothOf[] = [{ patch, at: eyeFrom(patch, to), runs, middle: [0, 0, 0], ball: patch.ball }];
     // (Where it ends the coarser one goes on.)
     for (let k = patch.depth - 1, last = patch; k >= down && k >= patch.depth - 2; k -= 1) {
@@ -378,7 +491,7 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
       last = under;
     }
     const [turn, whole] = [wovenTurn(patch), wovenWhole(patch)];
-    rest.waits = askStill(cloths, { right: eye.right, down: eye.down, ahead: eye.ahead, lens, size: to.size, w: w1, h: h1, depth, fine, ...seenBy(told), ...(told?.dot === undefined ? {} : { dot: { ...told.dot, ...cellOf(told.dot.at, to, lens, w1, h1) } }) }, (made) => {
+    rest.waits = askStill(cloths, { right: eye.right, down: eye.down, ahead: eye.ahead, lens, size: to.size, w: w1, h: h1, depth, fine, ...seenBy(told), ...there?.seen, ...(told?.dot === undefined ? {} : { dot: { ...told.dot, ...cellOf(told.dot.at, to, lens, w1, h1) } }) }, (made) => {
       rest.waits = false;
       rest.took += (Math.min(120, rest.since) - rest.took) * 0.4;
       const now = rest.last;
@@ -386,15 +499,23 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
       const under = rest.made.at(-1);
       // (Against what one sees by now: over one that is still on its way the next would else overtake it, and the light would leap.)
       const seen = rest.made.filter(({ much }) => much >= 1).at(-1) ?? rest.made[0];
-      const others = under !== undefined && (under.patch !== patch || under.turn !== turn || Math.abs(Math.log(under.stand.size / to.size)) > 0.12);
+      const others = under !== undefined && (under.patch !== patch || under.turn !== turn || Math.abs(Math.log(under.stand.size / to.size)) > 0.12 || slidBy(under, patch) > (SLID * 2 * lens * to.size) / w1);
       const it: Made = { ...made, patch, stand: to, runs, depth, by: patch.by ?? [0, 0, 0], slid: patch.slid ?? [0, 0, 0], lens, much: 1e-6, fine, turn, whole, takes: under === undefined || seen === undefined ? undefined : told?.square !== false ? Math.max(NEAR.inked[others ? 1 : 0], Math.min(WAITS.under, afterOf(under, 0))) : takesFor(under, Math.abs(Math.log(seen.stand.size / to.size)), under.patch !== patch || under.turn !== turn), other: others, slow: under === undefined || under.woven !== made.woven || (still && made.woven && (under.turn !== turn || under.patch !== patch)) || (!made.woven && (apart(asBy(under.stand, to, w, h), to, w, h) < 0.02 && under.patch === patch)) };
-      // (One of another light comes by even shares of that; past the map `takesFor` has the word, or too many would lie over one another.)
+      // (One of another light comes by even shares of that.)
       it.light = lightOf(it.ink);
-      if (told?.square !== false && seen?.light !== undefined && it.light !== undefined) it.takes = Math.max(it.takes ?? 0, Math.min(EVEN.most, Math.abs(Math.log((it.light + EVEN.least) / (seen.light + EVEN.least))) / EVEN.by));
-      came(it, now);
+      if (seen?.light !== undefined && it.light !== undefined) it.takes = Math.max(it.takes ?? 0, Math.min(EVEN.most, Math.abs(Math.log((it.light + EVEN.least) / (seen.light + EVEN.least))) / EVEN.by));
+      if (told?.on !== undefined && seen?.light !== undefined && it.light !== undefined) it.leaps = Math.abs(Math.log((it.light + EVEN.least) / (seen.light + EVEN.least)));
+      // (Past the map it is made ready first, in the next two pictures.)
+      if (told?.square !== false || it.ink === undefined) return came(it, now);
+      readyNow(rest, true);
+      rest.ready = { it, came, ground: told.ink?.ground, soft: crispBy(patch, { size: to.size, lens }, w1), done: false };
+      if (told.atOnce === true) readyNow(rest, true);
     });
   };
-  if (patch !== null && !rest.waits && (short || rest.made.length < (still ? 2 : newest?.ink !== undefined ? 3 : newest?.woven === true ? NEAR.over1 : 4)) && !(still && newest !== undefined && newest.much < 1) && !(still && newest?.fine === 1 && newest.patch === patch && apart(asBy(newest.stand, stand, w, h), stand, w, h) < 0.004 && Math.abs(newest.depth - depth) < 0.01 && (newest.woven ? newest.turn === wovenTurn(patch) : rest.since < NEAR.anew))) {
+  // (While one rolls past the map the next is asked for as soon as the newest is half there: those hidden under it, on their way out, don't count.)
+  // (Where the newest is of just that view already, another would only cost.)
+  const had = rolls !== 0 && newest !== undefined && newest.patch === patch && newest.turn === wovenTurn(patch) && apart(newest.stand, to, w, h) < AHEAD.same;
+  if (patch !== null && !had && !rest.waits && (short || (rolls !== 0 && newest !== undefined && newest.much >= 0.5) || rest.made.length < (still ? 2 : newest?.ink !== undefined ? 3 : newest?.woven === true ? NEAR.over1 : 4)) && !(still && newest !== undefined && newest.much < 1) && !(still && newest?.fine === 1 && newest.patch === patch && apart(asBy(newest.stand, stand, w, h), stand, w, h) < 0.004 && Math.abs(newest.depth - depth) < 0.01 && (newest.woven ? newest.turn === wovenTurn(patch) : rest.since < NEAR.anew))) {
     rest.since = 0;
     ask(patch, to, (it, now) => {
       if (!far(to, now, w, h)) rest.made.push(it);
@@ -407,7 +528,7 @@ function restsOf(near: Near, shows: Patch | null, stand: Stand, w: number, h: nu
   if (told?.steps !== undefined && still && patch !== null && !rest.waits && newest !== undefined && newest.fine === 1 && depth < 1.3 && (rest.base === null || rest.base.patch !== patch || rest.base.turn !== wovenTurn(patch))) {
     ask(patch, wide1, (it) => void (rest.base = { ...it, much: 1 }), 0);
   }
-  rest.goes = rest.made.some((it) => it.much < 1);
+  rest.goes = rest.made.some((it) => it.much < 1) || (rest.ready ?? null) !== null;
   const covered = rest.made.some((it) => it.much >= 1 && carriedTo(it, stand, w, h, minute).whole);
   return [...(rest.base === null || covered || rest.made.length === 0 ? [] : [rest.base]), ...rest.made].map((it) => ({ lit: it.lit, far: it.far, w: it.w, h: it.h, much: ease(it.much), woven: it.woven, least: it.least, ink: it.ink, deep: it.deeps, /* (In a hurry only one of two alike is laid: never of two that differ in light.) */ other: it.other === true || (it.takes ?? 0) > NEAR.inked[0], ...carriedTo(it, stand, w, h, minute) }));
 }

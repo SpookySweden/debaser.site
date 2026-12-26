@@ -1,6 +1,8 @@
 /*
  * NEBULA LOOK: A DEAD SUN SHINING IN THE CLOUD, by single turns of the wheel, in and out again, with a helper as slow as a laptop's (the coordinator, 2026-12-25).
- *   node Temp/NEBULA-LOOK/dead-flight.cjs <out folder> name=<x> [late=1] [lamp=yes|no] [begins=22 (ticks after its end)] [galaxy=2] [sun=20] [cloud=1167491264] [rests=2.7] [stay=6 (seconds by the star)] [again=1 (in a second time)]
+ *   node Temp/NEBULA-LOOK/dead-flight.cjs <out folder> name=<x> [late=1] [lamp=yes|no] [begins=22 (ticks after its end)] [galaxy=2] [sun=20] [cloud=1167491264] [rests=2.7] [stay=6 (seconds by the star)] [again=1 (in a second time)] [turn=0 (degrees the view is turned by, slowly, in the first half of the stay by the star; it stays so)] [truth=1] [finer=1 (0: a coarse picture's dots in level runs, as till 2026-12-25)]
+ * `truth=1`: of every stop on the way in nearer than 0.3 to the star a pair on a second sheet: the page, and the cloud alone as it truly is from that very place at that hour (a fine block, fine dots, made where you stand).
+ * SKY: which skies round you were laid at a stop, how far from you and from the star each was made (the cloud's sizes), and how fine.
  * A real sun of galaxy 2 at CYCLE 60, dead in a real dark cloud (SUNS' own, `SHELL-LIGHT/way-in.cjs`). Every stop of the wheel is a card on the sheet, and a line: how far off, the lamp's power, the picture's light, the worst corner of the picture from outside (`whole.cjs` `shape`).
  * And of every picture drawn while nothing rolls: the greatest leap of the light from one to the next, in hundredths of what it is: a flare or a drop. `red`: how much more red than green the picture has, the glow itself.
  * STEP: the greatest change of that red and of the light from ANY picture to the next, rolling too. It does NOT see a glow that goes out in one click: one sky gives way to the next over some fifty pictures (2026-12-25: 0.47 with the fault and without). For that set `red` beside itself from STOP to STOP. (`standing`: the flight's own beginning, no fault.)
@@ -9,7 +11,7 @@
 const fs = require('node:fs'), path = require('node:path'), { home, clouds, ROOT } = require('../NEBULAE/fly.cjs'), { loader } = require('../NEBULAE/loader.cjs'), { png } = require('../NEBULAE/png.cjs'), { shape } = require('./whole.cjs');
 const [out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('='))), [W, H] = [600, 323], late = Number(opt.late ?? 1), sun = Number(opt.sun ?? 20), seed = Number(opt.cloud ?? 1167491264), beat = Math.round(Number(opt.rests ?? 2.7) * 60);
 const L = loader(ROOT), Y = L.of('starfieldplus/nebula/live.ts'), HP = L.of('starfieldplus/nebula/helper.ts'), T = L.of('starfieldplus/nebula/kept.ts'), DL = L.of('cyclical/dead-lamps.ts');
-DL.DEAD_LAMPS.on = opt.lamp !== 'no';
+DL.DEAD_LAMPS.on = opt.lamp !== 'no'; if (opt.finer !== undefined) { if (T.COARSE === undefined) throw new Error('no such switch here'); T.COARSE.finer = Number(opt.finer); }
 // The helper, answering as late as the laptop's own does (`nebula-body/film.cjs` `lag=laptop`), by a counted clock.
 const line = []; let hand = null;
 const lagOf = (m) => (m.type === 'make' ? 0 : m.type !== 'look' || m.parts.length === 0 ? 0.1 : late * (m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : 0.2 + (m.frames[0].w * m.frames[0].h) / 60000));
@@ -24,8 +26,8 @@ HP.nebulaThread.start = () => {
   return it;
 };
 const serve = (all) => { for (let time = all ? 1e9 : 1 / 60; line.length > 0; ) { const job = line.find((q) => !q.patient) ?? line[0], spent = Math.min(time, job.left); job.left -= spent; time -= spent; if (job.left > 1e-9) break; line.splice(line.indexOf(job), 1); job.go(); } hand?.(); };
-let laid = null; const was = T.lay;
-T.lay = (sheet, w, h, c, tiles, ex, ey, ez, least, most, ...more) => { if (tiles.length === 1 && tiles[0].plane > 0 && tiles[0].w >= 40 && (laid === null || (most - least) * tiles[0].w >= laid.much)) laid = { much: (most - least) * tiles[0].w, c: { ...c }, tiles, made: [ex, ey, ez], full: more[2]?.full === true }; return was(sheet, w, h, c, tiles, ex, ey, ez, least, most, ...more); };
+let laid = null, skies = []; const was = T.lay;
+T.lay = (sheet, w, h, c, tiles, ex, ey, ez, least, most, ...more) => { if (tiles.length === 54 && tiles[0].plane === 0) skies.push({ c: { x: c.x, y: c.y, z: c.z, fx: c.fx, fy: c.fy, fz: c.fz, rx: c.rx, ry: c.ry, rz: c.rz, ux: c.ux, uy: c.uy, uz: c.uz, focal: c.focal }, made: [ex, ey, ez], dots: Math.max(...tiles.map((t) => t.w)) }); if (tiles.length === 1 && tiles[0].plane > 0 && tiles[0].w >= 40 && (laid === null || (most - least) * tiles[0].w >= laid.much)) laid = { much: (most - least) * tiles[0].w, c: { ...c }, tiles, made: [ex, ey, ez], full: more[2]?.full === true }; return was(sheet, w, h, c, tiles, ex, ey, ez, least, most, ...more); };
 const p = home(L, { w: W, h: H, minute: 24, cycle: 60, which: Number(opt.galaxy ?? 2), changes: { cell: 4 } }), g = p.sky(), NOW = L.of('starfieldplus/sun-now.ts'), St = L.of('starfieldplus/sim.ts'), WH = L.of('starfieldplus/whereabouts.ts');
 for (let k = 0; k < 400 && NOW.livedBy(g) === null; k += 1) p.step();
 const { book } = NOW.livedBy(g), s = g.systems[sun];
@@ -35,7 +37,7 @@ const off = () => { const e = WH.galaxyCameraOf(g); return Math.hypot(e.x - all.
 const tick = () => NOW.livedBy(g).f * 1200, power = () => { const at = Y.standingNow?.(g)?.find((n) => String(n.name).includes(String(seed))) ?? null; return (at?.guestsAt?.(NOW.livedBy(g).f) ?? []).reduce((q, l) => q + l.power, 0); };
 St.goTo(g, sun, p.gv(), -1);
 for (let k = 0; k < 900 && (g.visit === null || g.visit.arrive < 1); k += 1) p.step(1000 / 60);
-const back = [s.x - all.x, s.y - all.y, s.z - all.z], long = Math.hypot(...back) || 1, yaw = Math.atan2(-back[0] / long, -back[2] / long) + 0.9;
+const back = [s.x - all.x, s.y - all.y, s.z - all.z], long = Math.hypot(...back) || 1; let yaw = Math.atan2(-back[0] / long, -back[2] / long) + 0.9;
 const hold = () => { if (g.visit !== null) Object.assign(g.visit, { yaw, pitch: -0.35 }); };
 for (let k = 0, zoom = 300; k < 60; k += 1) { hold(); Object.assign(g.visit, { zoom, shown: zoom }); p.step(1); zoom *= Math.min(4, Math.max(0.25, 4 / fromSun())); }
 const light = () => { let q = 0; for (const c of p.px) q += (c & 255) + ((c >>> 8) & 255) + ((c >>> 16) & 255); return q / (3 * p.px.length); };
@@ -47,13 +49,20 @@ const levelOf = () => {
   return side > 0 ? down / side : 0;
 };
 const steps = {}; let redBefore = null;
+const pairsOf = [], truthOf = (eye) => {
+  const of = (q) => L.of(q), V = of('starfieldplus/nebula/volume.ts'), M = of('starfieldplus/nebula/makers.ts'), HK = of('cyclical/nebula-hookup.ts'), f = NOW.livedBy(g).f, step = f * 1200, n = clouds(p)(f).find((q) => q.seed === seed), burns = n.suns.map((k) => book.born[k] <= step && book.dies[k] > step);
+  const D = require('../NEBULAE/png.cjs').dyes(), E = of('engine.ts'), palette = Object.fromEntries(E.DYES.map((q) => [q, E.pixel(...D(q).map((c) => Math.round(c * 255)))])), inks = { eye: of('seeing/layers.ts').eyeOf('natural', palette), ground: E.pixel(3, 7, 5), expose: 1 };
+  const v = V.finish(M.makeNebula({ kind: n.kind, seed: n.seed, along: n.along, long: n.long, thick: n.thick, dusty: Math.round(n.dusty * 8) / 8, lamps: n.suns.map((k) => HK.lampOf(g.systems[k], n)), sky: HK.skyLightOn(n, g.systems, g.portrait.field.radius), side: 96 })); V.finish(V.lightVolume(v, HK.frontAt(n.age), (k) => burns[k], [DL.guestLamp(s, n, DL.heartNow(book, sun, f) * HK.wideOf(n))]));
+  const q = [(eye.x - n.x) / n.size, (eye.y - n.y) / n.size, (eye.z - n.z) / n.size], tiles = T.joined(T.within((x, y, z) => (x * eye.fx + y * eye.fy + z * eye.fz > 0.2 ? 150 : 6)).map((fr) => V.finish(T.paint([{ v, on: burns, x: q[0], y: q[1], z: q[2] }], fr, inks, 1.4)))), sheet = new Int32Array(W * H), px = new Uint32Array(W * H).fill(inks.ground);
+  was(sheet, W, H, { ...eye, x: q[0], y: q[1], z: q[2] }, tiles, q[0], q[1], q[2], 0, 256, 0, 1, { light: 1, hides: 1, scattered: true, ground: inks.ground, big: 0, full: true }); T.putSheet(px, sheet); return px;
+};
 let before = null, rolls = 0; const leaps = [], cards = [], told = [];
-const frame = (way, stop) => { hold(); p.step(1000 / 60); serve(false); laid = null; p.draw(); const now = light(), red = redOf(), top = (steps[way] ??= { light: [0], red: [0] }); if (before !== null && Math.abs(now - before) > top.light[0]) top.light = [Math.abs(now - before), before, now, stop, off()]; if (redBefore !== null && Math.abs(red - redBefore) > top.red[0]) top.red = [Math.abs(red - redBefore), redBefore, red, stop, off()]; redBefore = red; rolls = Math.max(0, rolls - 1); if (before !== null && rolls === 0 && Math.abs(g.visit.shown / g.visit.zoom - 1) < 0.002) leaps.push({ way, stop, much: Math.abs(now - before) / Math.max(1, before), from: before, to: now, off: off() }); before = now; };
+const frame = (way, stop) => { hold(); p.step(1000 / 60); serve(false); laid = null; skies = []; p.draw(); const now = light(), red = redOf(), top = (steps[way] ??= { light: [0], red: [0] }); if (before !== null && Math.abs(now - before) > top.light[0]) top.light = [Math.abs(now - before), before, now, stop, off()]; if (redBefore !== null && Math.abs(red - redBefore) > top.red[0]) top.red = [Math.abs(red - redBefore), redBefore, red, stop, off()]; redBefore = red; rolls = Math.max(0, rolls - 1); if (before !== null && rolls === 0 && Math.abs(g.visit.shown / g.visit.zoom - 1) < 0.002) leaps.push({ way, stop, much: Math.abs(now - before) / Math.max(1, before), from: before, to: now, off: off() }); before = now; };
 for (let k = 0; k < 60 * 12; k += 1) frame('standing', 0);
-const go = (way, act, enough) => { for (let n = 1; n <= 40; n += 1) { p.act(act); rolls = 40; for (let k = 0; k < beat; k += 1) { frame(way, n); if (k === beat - 20) { cards.push(p.keep()); const q = laid, bad = q === null ? null : shape({ lay: was }, W, H, q.c, q.tiles, q.made, q.full); told.push({ way, n, off: off(), tick: tick(), power: power(), light: light(), red: redOf(), level: levelOf(), bad }); } } if (enough()) return; } };
+const go = (way, act, enough) => { for (let n = 1; n <= 40; n += 1) { p.act(act); rolls = 40; for (let k = 0; k < beat; k += 1) { frame(way, n); if (k === beat - 20) { cards.push(p.keep()); for (const [k2, q2] of [...new Map(skies.map((z) => [z.made.join(), z])).values()].entries()) console.log(`SKY ${opt.name} ${way} ${n} (${off().toFixed(2)} off, ${fromSun().toFixed(3)} from the star) sky ${k2 + 1}: made ${(Math.hypot(q2.c.x - q2.made[0], q2.c.y - q2.made[1], q2.c.z - q2.made[2]) / all.size).toFixed(3)} from you, ${(Math.hypot(s.x - q2.made[0], s.y - q2.made[1], s.z - q2.made[2]) / all.size).toFixed(3)} from the star, ${q2.dots} dots`); if (opt.truth === '1' && way === 'in' && fromSun() < 0.3 && skies.length > 0) pairsOf.push(p.keep(), truthOf(skies[0].c)); const q = laid, bad = q === null ? null : shape({ lay: was }, W, H, q.c, q.tiles, q.made, q.full); told.push({ way, n, off: off(), tick: tick(), power: power(), light: light(), red: redOf(), level: levelOf(), bad }); } } if (enough()) return; } };
 go('in', 'wheel-in', () => fromSun() < 0.12);
 const inside = cards.length;
-for (let k = 0; k < 60 * Number(opt.stay ?? 6); k += 1) frame('resting', 0);
+for (let k = 0; k < 60 * Number(opt.stay ?? 6); k += 1) { if (k < 30 * Number(opt.stay ?? 6)) yaw += (Number(opt.turn ?? 0) * Math.PI) / 180 / (30 * Number(opt.stay ?? 6)); frame('resting', 0); }
 go('out', 'wheel-out', () => fromSun() > (opt.again === '1' ? 1.6 : 4));
 const gone = cards.length;
 if (opt.again === '1') go('again', 'wheel-in', () => fromSun() < 0.12);
@@ -61,5 +70,5 @@ for (const q of told) console.log(`STOP ${opt.name} ${q.way.padEnd(3)} ${String(
 for (const way of ['in', 'resting', 'out', 'again']) { const l = leaps.filter((q) => q.way === way).sort((a, b) => b.much - a.much); if (l.length > 0) console.log(`LEAP ${opt.name} ${way}: the greatest at rest ${(100 * l[0].much).toFixed(1)}% in one picture (${l[0].from.toFixed(1)} to ${l[0].to.toFixed(1)}, stop ${l[0].stop}, ${l[0].off.toFixed(2)} off), then ${l.slice(1, 4).map((q) => (100 * q.much).toFixed(1)).join(', ')}; of ${l.length}`); }
 for (const [way, q] of Object.entries(steps)) for (const what of ['light', 'red']) { const [much, a, b, stop, o] = q[what]; if (a !== undefined) console.log(`STEP ${opt.name} ${way} ${what}: ${much.toFixed(2)} in one picture (${a.toFixed(1)} to ${b.toFixed(1)}, stop ${stop}, ${o.toFixed(2)} off)`); }
 console.log(`SEEN ${opt.name}: ${inside} stops in, ${gone - inside} out, ${cards.length - gone} in again; ${JSON.stringify(Y.NEBULAE_SEEN)}`);
-fs.mkdirSync(out, { recursive: true }); png(path.join(out, `dead-${opt.name}.png`), cards, 5, W, H, 1, 0xff404040);
+fs.mkdirSync(out, { recursive: true }); png(path.join(out, `dead-${opt.name}.png`), cards, 5, W, H, 1, 0xff404040); if (pairsOf.length > 0) png(path.join(out, `truth-${opt.name}.png`), pairsOf, 2, W, H, 1, 0xff404040);
 process.exit(0);
