@@ -1,5 +1,6 @@
 import { LEAF, perOf, rankOf, roundOf, waysOf, type Leaf, type V3 } from './web-leaves';
 import { DRAWN, readTide, tideHad, tideOf, type Laid } from './web-strands';
+import { cleared } from './web-room';
 import { WEAVE_KERNEL } from './web-weave-kernel';
 import { pow, TILE } from './web-zoom-law';
 import { bared, falls, readsOf, ready, slopeIn, tileAt, tried, type Law, type Reads, type Room, type Run, type Step } from './web-zoom';
@@ -187,6 +188,7 @@ export function gathered(room: WeaveRoom, ground: Ground, leaves: readonly Leaf[
     coarser?.keeps();
     // (Only the leaves are left there now.)
     room.back(laid);
+    cleared();
     const ms = (performance.now() - t0) / leaves.length;
     // (Room for what cutting them needs, so that the kernel doesn't grow under their lists.)
     room.back(room.take(CUTS(Math.max(...going.map(({ n }) => n)))));
