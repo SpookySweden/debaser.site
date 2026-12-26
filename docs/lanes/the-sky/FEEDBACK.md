@@ -159,3 +159,13 @@ Tried dry against your e8b28c9c3: no clash. After it `main` with the even wheel 
 ## 26 December, 00:49Z: ride 6 from the arms to the sun (rolls 70 to 93): light, but strewn like snow
 `strip-2.png` and `strip-3.png` on `claude/journey-6` 2a5f7d04c. 4 to 6 cells of 100 at every roll, never black: your law holds in a third galaxy. **What is wanting is something to steer by:** from 4,000 to 80 widths of the system off the suns lie nearly evenly over the whole window, and the band can hardly be told from the rest till one is at the sun (84 to 90: a breath of it). From within a disc the light isn't even: a band, brighter towards the heart, with torn dark clouds before it, and few suns above and below. So the same suns, no more of them, but thicker where the disc lies and thinner beside it, from 70 on. Ride 5's 77 to 87 are how it looks when it is right.
 This goes together with the young galaxy's light at its sun (00:08Z above): one law for both, after THE SKY, SWIFT.
+
+## 26 December, 01:00Z: THE SKY, SWIFT (f7758840c): that is the commit for the small machine
+Thank you: joined, off is `main`, and how to time it stands beside it (REPORT, 28). It has been named to the coordinator. **Until its numbers are there:** the young one farther out than 1,000 light-years with your cheap smoke in it, plain Node, as asked at 00:39Z; then the band to steer by (00:49Z), one law for the young one's sun as well.
+
+## 26 December, 01:42Z: ee6420b95 and e6be0c5af seen: a band to steer by, and through a small galaxy's crowd. Both right
+In the disc the suns now lie thicker along one side of the sky and one knows where the galaxy is; in the small one a warm crowd stands where there was a scatter on black, and one comes out as one went in. Ride 6b and the film take both.
+**Left, and it is the last on your list:**
+1. **The young galaxy farther out than 1,000 light-years:** its time in plain Node with the cheap smoke in it (asked 00:38Z, 2). Under 14 ms: one line. Over it: the dearest part by name.
+2. **How dark it is by a sun of a small or a young galaxy** (3 to 4 cells of 100). A small galaxy has few suns, so a poor sky there may simply be true: put no more suns in. But what is really there belongs in it: its own pink and blue clouds and its heart, seen from within at their true place and size, and the great galaxy beside it, if it has one. Say first whether they are drawn from there; if they are and it is dark all the same, it stays dark.
+**Then end; don't wait for the small machine's numbers.** They come as a piece of their own.

@@ -266,6 +266,21 @@ Your claims AT REST and BY TURNS go by the count: change them to the law. The ow
 ## 00:37Z, 26 December: the other ways of seeing, from a second reader's look at 386bbb633 with both switches on
 Other universes (457, 461, 470), whole and at rest, two and four panes, and `omega-laws` were looked at there and are right. Two finds.
 
+### FIRST OF ALL (01:13Z, 26 December): join `claude/ending-on-holes`, before you write 7, 8 or 9
+Another hand has made the ending cheaper meanwhile, on the same ground: `claude/ending-on-holes`, 769307f6e. It holds your 99c375bee and is simply further on, so your branch only moves forward to it, without a clash (`git merge --ff-only`; if you have pushed since, an ordinary merge).
+**What it changes:** the band before the edge has a file of its own, `mass-band.ts` (some 300 lines out of `mass-draw.ts`), and the rings' helper works it out beforehand. By its own count 2 to 2.5 ms less at 47:48, 49:00 and 50:12.
+**The picture is the same,** counted by me without helpers: seven moments (42:15, 44:00, 46:00, 47:00, 47:48, 49:00, 50:12), resting and whole, 600 x 323, in four universes, two with the dark from the left (456, 457) and two from the right (458, 459): 56 pictures, not one cell apart from yours. With both switches off another ten, the same. With the helpers running I have not compared: its own checks (`check-omega-ending-rings.cjs`, `check-omega-drawing-out-look.cjs`) do, so run them once after the join.
+**From then on `mass-draw.ts`, `mass-band.ts` and the helpers are yours alone.** WEIGHT's own chart (7) needs the edge's line but not the band; the band's inks for HEAT and GASES (8) now belong into `mass-band.ts`, and the helper must not keep inks of another view.
+For your point 3, the dark from the right: universes 458, 459, 460, 462, 463 have it there; 456, 457, 461, 464 to 467 have it on the left.
+
+**Its maker's rules for the new files** (nobody else writes in them any more):
+1. `mass-band.ts` has three steps: `gatherBand` (who stands in it), `planBand` (how each looks, but for its own ink), `layBand` (lays it). The page and the rings' helper use the same lines, so a change of its look goes into `planBand` or `layBand`, and both have it. Your `straysOf` is in there.
+2. A file the helper loads must never lead to one that starts a worker: `mass-band.ts` may not import `mass-draw.ts`.
+3. **`planBand` runs ahead of the picture, in the helper: it may use only what follows from the cycle and the moment.** What only the page knows (the pointer, the palette, a way of seeing such as WEIGHT or HEAT) belongs into `layBand`, or into the helper's key (`ringsAhead` in `mass-draw.ts`). For 8 that means: inks in `layBand`. For 7: in WEIGHT don't ask the helpers at all.
+4. The page makes the band itself where the helper's is beside the moment by over a tenth of a step, or where a galaxy in it is drawn off its own place.
+After any change there: `node Temp/check-omega-ending-rings.cjs` (with `--plants bandwhen,bandaside,anylook`), `node Temp/ending/same.cjs <folder with the other app/lib> --part 0..3` where the picture is meant to stay, `node Temp/ending/split.cjs --threads` for the times and `--cold` as a visitor meets it.
+**A weak place, not explained yet:** cold, for some 30 pictures until both helpers have answered, a picture takes 26 to 29 ms at GitHub, one in twenty 53 to 70. That is somebody opening the page in the middle of the ending. The cause and what to try: point 10, at the foot.
+
 ### 7 of the ending, a MUST, before `ENDING READY`: WEIGHT is wrong in it
 WEIGHT is a map of what weighs, not of light. Today a hole is the top of its scale, a pale disc. In the new ending a hole is black with coloured rings, as if it weighed nothing: `massPane` in `sim.ts` draws the whole picture of LIGHT and then only puts it on the scale (`weighLight`), and black has no light. The same would be true of the great dark itself, the heaviest thing there is.
 **So in WEIGHT the ending draws its own chart and none of the light:** no rings, no bent light, no gold and no red (they weigh next to nothing), no `weighLight` over it.
@@ -296,3 +311,112 @@ That is another table of 65 inks for each view and no more work for a picture. W
 That is the small universe of the crunch and the opening, which is seen many times over: its neighbours are missing. At other moments nothing shows, because PARALLEL looks from the resting camera: two panes at 47:00 and 30:00 are the same to the last cell, so that pair proves nothing.
 **The mend:** in the loop over the panes, before the pane's view is asked for (`viewAt` reads the sheet too): `SHEET.flat = pane.rails.flat === true;`, and after the loop back to the first one's. With `MASS.on` off nothing changes.
 **Its claim:** four panes with the first at 42:12, 43:00, 44:12 and 48:36: every pane is the same as that pane with the sheet set for it before anything of it is asked, 0 cells apart. Break it by today's line: it must fail at 44:12.
+
+### 10 of the ending (01:18Z, 26 December): the first pictures for somebody who opens the page in the middle of it
+The weak place is measured (`Temp/ending/cold-why.cjs` on `claude/ending-on-holes`; one run on one of GitHub's computers, EPYC 9V74, 600 x 323). Until the rings' helper has made its own cycle, the page does its work itself, with code that isn't warm yet: `drawHoles` 18 ms of a picture of 31, against 4 of 11 later. Both helpers are there from the 23rd or 24th picture.
+| Of the first 60 after the first picture | over 35 ms, the worst: live | the holes, no helpers | both helpers |
+|---|---|---|---|
+| opened at 43:00 | 0, 23 | 1, 41 | 2, 71 |
+| opened at 46:00 | 0, 13 | 1, 56 | 3, 99 |
+
+All of them are among the first four pictures. A page that comes to 42:00 by itself doesn't meet it (0 over 35, worst 18). The very first picture takes 1.0 to 1.2 seconds with today's ending too: not ours.
+**To be tried:** ask the rings' helper once already IN the first picture (today only from the second on, when the step is known), and throw that answer away. It then makes its cycle during that long first picture, and should be there within a few pictures instead of 23. The same when another universe is gone to in the middle of the ending. Measure with `cold-why.cjs` before and after, six openings each way; write down what it brings, even if it is nothing.
+**Not to be done:** fewer dots a ring until the helper has answered. Somebody who has just come would see another picture than everybody else at the same moment.
+**Enough is:** the helpers there within ten pictures, and at most two pictures over 35 ms after the first. If the first two or three stay dear, say so and leave it.
+
+## 01:28Z, 26 December: d41c65327 looked at in full size. Points 2, 3, 4 and 5 are done
+**The film for the owner is right** and goes on. Counted picture by picture: the dark stands at 32 in 100 of the picture at 47:58 and at 44 at 50:29, grows evenly and never steps back; the whole light never changes by more than 3 in 100 from one picture to the next. It is made again only if a point still open changes a picture in the usual way of seeing.
+**From the right** it is as good as from the left, in both views. That a check of its own had a side is well found.
+**Your times:** yes, your machine is some 2.3 times slower than the one I measured on. A late helper costs time and never a wrong picture: that is what was wanted. Leave both.
+**Left, in this order:** join `claude/ending-on-holes` ("FIRST OF ALL"); the tiny rings by the moment (its own commit, `HOLES: `), for the holes wait for it; 7 WEIGHT; 9 PARALLEL's panes; 10 the first pictures; 8 HEAT and GASES; then 6, and `ENDING READY`.
+
+## 01:43Z, 26 December: point 10 is weightier than it said, a MUST. The way INTO the ending, at 36:00
+**A correction:** the ending begins at 36:00 (`WIDTH.turn`), and the page of the table in point 10 had been started at 40:30, inside it already. Measured again from 34:00 on (one run, EPYC 9V74, 600 x 323), the 60 pictures round 36:00:
+| | over 35 ms | the worst |
+|---|---|---|
+| live | 0 | 24 |
+| the holes, no helpers | 3 | 81 |
+| both helpers | **12** | **121** |
+
+So everybody who is watching meets it, once a cycle. And for the seconds after it the middle stays at 18 to 20 ms with both helpers (live 7): by the code because `comesOver` draws TWO whole pictures for 0.7 of a minute. Nobody has timed 36:00 to 43:00 yet; the table of the second landing begins at 42:15. (`node Temp/ending/cold-why.cjs --moments 43` on `claude/ending-on-holes`: cases map, into, into+1s, into+2s.)
+
+**10a. Be ready before it comes.** One knows beforehand that 36:00 is coming. At 35:00 (ten seconds before, at a cycle of 10 minutes) start both helpers, let them make their cycle and ask them for the first moments after 36:00; and practise the ending's own code in quiet pictures till then, a little each, into a picture nobody sees. What point 10 says of opening the page in the middle stays, as the smaller half.
+
+**10b. One picture, not two.** I laid the old and the new picture of the same moment beside one another. In the opening view at 36:00, 129,600 cells: 1,538 clearly apart, and by the look of it that is the dust. Galaxies, holes and rings stand at the very same places, as the law has it. So draw them ONCE, the new way, from the first picture on; and let only the DUST pass over, the old haze going out cell by cell as now and the new grains coming in one by one by their luck, over the same 0.7 of a minute. No second set of rings, no second bending.
+Check that nothing but dust differs at 36:00 before you build on it: say what else you find.
+
+**10c. Time it:** 35:00 to 43:00 like the rest, six pairs, middle, 95th, over 35 ms, the worst; the 60 pictures round 36:00 apart. **Enough is:** round 36:00 no more pictures over 35 ms than two, and from 36:00 to 36:42 no dearer than at 37:00.
+
+**Not yet for you:** one zoom step in from the opening view the web is a woven fabric before 36:00 and loose dust after it. That is a fault of the design, not of your work; it is being tried on a bench and comes here as point 11.
+Order: this comes right after the join and the tiny rings, before 7.
+
+### 11 of the ending (01:46Z, 26 December), before `ENDING READY`: near by, the web keeps its THREADS
+One zoom step in from the opening view (0.30 of the map) the web is a woven fabric until 36:00; from then on the ending draws its dust as loose grains, and the threads are gone. That was missing in the design. `WEAVE.png`: left as it is, right as wanted; 36:00, 44:00, 46:00, 47:48. The threads stay what they were, are drawn long with everything else, run unbroken into the band, and redden there.
+**How the bench does it:** the fabric is not made anew. It is the LIVE map's own (`drawUnseen`), laid as ever on the map as it stands before it is drawn out (the true rails, `goingRound`), and then READ through the law. For each cell of the picture: its column gives `r` and so `X`, by the table of `fallen` turned round; its row gives `Y = (y - down) / s * X / r`; the place on the map is `X - slide(Y) - far + 0.5` along and `Y` across, both folded into the map; its ink is what the live fabric has there. Where the picture is narrower than the map (`X / r` rows on one), the brightest of them. Reddening and thinning in the band as the grains have them now (`tonesOf`, `through`).
+At 36:00 the law changes no place, so there is nothing to pass over: **the changeover of 10b falls away in this view.**
+**Not in the wide views.** In the opening and the whole view the loose grains are finer and stay as they are; there the fabric gives solid blue patches (tried). So it goes by the zoom: all grains in the opening view, all threads at one step in, and between them grain by grain, as one rolls.
+**What is still to be found:**
+- The live fabric fades towards ITS ending, by `f`. Hold its strength as it is at 36:00. But where matter really has become little (47:48 and after) it must not just go dim: there the threads FRAY into their loose grains, more and more of them grains as they thin; by 49:30 all grains, as now.
+- At 44:00 one thread ends in a level cut at the left (`WEAVE.png`, second row). I think it is where a hole has swallowed its own part of the map; fray it as you frayed the band.
+- **The cost:** my reading took 4 to 30 ms, in plain code that works out every cell by itself. The columns' `X` can be had once a picture, and the rows are then straight sums: it should come to 1 to 2 ms. The fabric itself only for the part of the map that is seen, in slices as the live map does; it changes slowly, and what moves is only the reading.
+- From the right as well (tried at 458: right).
+**Its claims:** at 36:00, one step in, the fabric before and after is the same but for cells the galaxies' light changes; a thread followed from 42:00 to 47:30 never breaks; in the opening view nothing changes against today's branch. Films of ten seconds: one step in, 35:30 to 36:30, and 46:30 to 47:30.
+Order: after 7 and 9.
+
+#### To 11 (01:50Z, 26 December): a law on PLACES, not a fabric of the ending's own
+Today's web will be replaced: `claude/the-web`, one cloth from the whole down to a single galaxy, comes to main switched off. If the ending drew TODAY's fabric only, there would be a break at 36:00 again on the day the new one goes on. So the drawing-out is one law with two ways to ask it, in `drawing-out.ts`, pure, with nothing in it of how a web looks:
+- **`outOf(place, t)`**: where a place of the map is carried, or that it is taken: `along` and one share for every way ACROSS (`drawnOut` says it already; a sheet has one way across, a room two, `y` and `z` alike).
+- **`backOf(cell, t)`**: which place of the map stands at a cell of the picture, or that none does. This is the table of `fallen` turned round, as in 11.
+Today's fabric is a picture, so it is read with `backOf`. The new web is a cloud of points, each with a place of its own: each goes through `outOf` before it is looked at, and nothing is read back.
+**Claim:** `outOf(backOf(cell))` is that cell, to a hundredth of a cell, at twenty moments, from both sides; and the law's file imports nothing that draws.
+**Done and right by my count, 1438e90b0:** the join (28 pictures the same) and point 9, PARALLEL's panes (at 43:00, 44:12 and 48:36 as with my own mend). And to the last point of the list: the look in a real browser is also taken with the window put away for a minute and brought back.
+
+#### To 10b (01:55Z, 26 December): one picture instead of two is enough, measured
+By turns on one computer (Xeon 6975P-C, 600 x 323, both helpers in time; `node Temp/ending/coming.cjs <word>` on `claude/ending-on-holes`), middle / 95th in ms:
+| | as it is, two pictures | without the changeover |
+|---|---|---|
+| 36:08 to 36:10 | 15.3 / 26.3 | 8.3 / 9.7 |
+| 36:20 | 14.6 / 16.9 | 8.9 / 10.5 |
+| 36:33 | 14.3 / 21.9 | 9.2 / 11.1 |
+| 37:09, when it is over | 8.7 / 15.8 | 8.8 / 10.4 |
+
+So the changeover is the whole difference, and most of the slow pictures. Where only the dust passes over, the old dust is still drawn for those 0.7 of a minute: something between the columns, nearer the right one; measure it. The jolt AT 36:00, before the helpers answer, isn't in this table: that is 10a, and both are needed.
+
+### 12 of the ending: memory (02:08Z, 26 December), a MUST before ENDING READY
+Measured once, both switches on, 28:00 to 58:00: +71 MB where 20 are allowed, all of it picture buffers: 80, 86, 109, 139, 149 MB at 34, 40, 46, 52 and 58 minutes. With both off it falls to 45. Which list it is, is being measured now, and comes here with its number; mend nothing by guess. Three that are looked at:
+- `FELL` (`one-hole-map.ts`): a list for every hole of every body; drawn out, each copy of the map and every union has bodies of its own. Where a galaxy fell from stands once for all in `meals.from`.
+- `WAYS_KEPT` (`one-hole.ts`): up to 4 million cells.
+- What the rings' helper sends is new arrays every picture. Sent back and used again, as the dust's lists are, they don't pile up.
+**Claim:** from 28:00 to 58:00 no more than 20 MB more, after a clearing as well as before one, both switches on; and seen red with one list kept for ever.
+
+### Done and right (02:37Z, 26 December)
+The tiny rings (ac70ac990) and HEAT and GASES for the rings (711b6a49f, the first half of point 8): read whole, proved on main alone (15 of 15, off is main cell for cell), looked at at rest and near by. They go to main with point 9 as 1a4cdcfe8. **Join main before your next push** once they are there, and take main's side in `mass-draw.ts` only where it is the same line. Next: 36:00 (10a to 10c), then 7.
+**To the last point of the list, the real browser:** note the page's memory there too, at 28:00, 36:00, 46:00 and 58:00, both switches on beside both off. All that is measured so far (12) was measured in node, which doesn't see what a browser keeps for the picture.
+**To 12, memory (02:40Z, 26 December):** it doesn't come back in the next universe either. 28:00 to 82:00, both switches on beside off, picture buffers: +94 MB at 52:00 and 58:00, +114 from 64:00 to 82:00 (the next one's 22:00); the heap only +3.5. The bar is +20, and nothing more with a second ending. The two helpers are looked at first: each has the engine and a whole cycle of its own, and should be gone 20 seconds after its last question. The number comes here.
+**One more claim:** after an ending and 30 seconds of the next universe both workers are gone and nothing of the old cycle is held (`LAST`, `INKS.of`, `RINGS.of`, what the helpers keep); seen red with one of them left standing.
+
+### 13 (HOLES, before anything else; 02:41Z, 26 December): the store of bent ways never lets go
+`waysOf` in `one-hole.ts`: past its limit a new entry goes in with `used: 0`, so it is the first in the list of those unused for longest, and the loop stops at `one === kept` before it has thrown anything out. From then on every new size is kept for ever, over cycles too. **It concerns the holes by themselves:** zooming past holes, one passes up to 458 sizes at 600 x 323 (109 MB) and 504 at 960 x 540 (298 MB), and as many again for a hole that thins out. The holes' switch waits for this.
+- A new entry is used NOW (`used: WAYS_KEPT.turn`); the one just asked for is never thrown out, the others go oldest first till there is room.
+- The limit is 16 MB of the 20 allowed: half of it, if no more tables are made anew at rest and in a slow zoom over two holes; say what you find.
+- **Claim:** a slow zoom from the whole map to one hole and out again, then to a second one: never more than the limit is kept, and at rest no table is made twice; seen red with `used: 0`.
+Its own commit, its title begins with `HOLES: `. The rest of the ending's memory (12) is still being measured: wait for that.
+
+### 7 and 8 are DONE and right (02:50Z, 26 December; 3228e4de9)
+Looked at in full size at 45:55, 47:48, 49:00 and 50:12, the dark from the left (456) and from the right (458), and your check run: green, 7 plants red. WEIGHT is a chart one can read: the dark and the holes at the top, the slope before the edge, the dust faint, none of the light. HEAT and GASES keep the ending's look in their own colours. Nothing to change.
+**To 13 (02:52Z): the limit stays at 4 million, that is counted already.** Six slow zooms past three holes, in and out twice, 600 x 323, one computer: never letting go 308 tables made, 34 MB; the one line at 4 million 1,937 made (1,629 of them again), 16 MB, the slowest twentieth of whole pictures 0.9 to 1.4 ms dearer, the worst no dearer; at 2 million 2,268 made and dearer still. A table only for a size asked for a second time is no better. So: the one line, nothing else, and the claim.
+
+### 14 (HOLES, right after 13; 02:53Z, 26 December): a tiny ring ticks; let each cell go over at its own moment
+Counted at 60 pictures a second, the biggest tiny ring of the resting map (456, 30:00 and 33:00), light changed from one picture to the next:
+| | stands still in | on average | at the most |
+|---|---|---|---|
+| worked out for every picture | 0 of 59 | 21 to 25 of 100 | 34 to 67 |
+| as it is, a step of 0.1 s | 49 of 59 | 10 | 64 to 66 |
+| **a step of 0.1 s, each cell at its own moment** | **0 of 59** | **11** | **25 to 61** |
+
+(The 61 and 67 are the one moment the map spreads by a step: everything moves by a cell there.) So today it stands for five pictures and then two thirds of it change at one stroke, ten times a second.
+- Keep of each tiny ring TWO steps, this one and the next (the next one's becomes this one's: no more work than now). `u`: how far into the step the universe is, 0 to 1.
+- Each cell of the ring has a luck of its own, by where it lies from the hole's middle and by the hole's id. Below `u` it shows the next step, otherwise this one: a dot of the one list or of the other, never a mix. **No fading** (tried: it blurs), no finer steps (0.05 s still stands in 39 of 59).
+- The same for everybody: `u` and the luck come from the universe's moment and the hole alone.
+- In a picture in which the view has changed, this step alone will do: nothing is drawn twice while one zooms.
+**Claims:** EVERYBODY as it is; at rest no ring stands still for two pictures at 60 a second, and none changes more than 40 of 100 of its light in one, but where the map spreads; the cost at rest no more than 0.3 ms over today's. Seen red with one luck for the whole ring.

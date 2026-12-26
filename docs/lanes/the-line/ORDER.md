@@ -1,5 +1,5 @@
 # WHO JOINS NEXT, AND WHAT HE MUST HAVE READY
-One page, kept by the one who plans the line (26 December, 00:52Z). It goes over every order named elsewhere.
+One page, kept by the one who plans the line (26 December, 01:41Z). It goes over every order named elsewhere.
 **Since 15:36Z the new land is on `main`, behind its key (`?land=1`), as it stood right after the dig joined.** So: `main` is the ground everybody stands on. `claude/round-ground` is where pieces are joined, looked at and timed. **What is under the bar in all six views (THE LAPTOP, 600 x 323: 14 ms in the middle, 18.5 for one in twenty) goes on to `main` by itself, small, at once,** never as one great heap. Without the key nothing may change; with it no view may get worse.
 
 # NOW: the owner has said "switch on the new land"
@@ -19,7 +19,7 @@ His yes holds for the look as it stands on the board, by day. Night, dawn, stran
 |---|---|---|---|
 | **P2** | went with A | | done with A |
 | **P3** | **hand-on-the-land** (READY, f144a7679) with its keys | somebody raises a rock himself, and a lake grows: the best thing the land can do. It costs nothing as long as nobody does | its row on the laptop (no rock, one, three), and its shade in deep blue |
-| **P4** | `claude/world-afar` | one world from a point to the map; nothing in the six views | its read-back timed; after P2 |
+| **P4** | `claude/world-afar` | one world from a point to the map | **in already:** in the line, in `main` and in `land-for-all` (only its last report isn't). Its one open number, READ BACK, is owed to the laptop and holds nothing up |
 | **P5** | `claude/things-anywhere` | goes with B; 13 of the 35 MB behind the key go too | a hand can't dig yet where things are made: join the two |
 | **P6** | `claude/country` with `claude/lit-rock` | calm, crisp, long shades, the gorge with its two faces | its two worse views mended (15 km, 160 m), and its row |
 
