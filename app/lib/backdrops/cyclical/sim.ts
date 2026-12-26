@@ -812,7 +812,7 @@ function holesAsk(state: CyclicalState, view: View, low: View, w: number, h: num
   const dwarfs = DWARFS.on ? dwarfsOf(cycle) : null;
   const flags = MEET.on ? (pairsAt(state)?.flags ?? null) : null;
   return {
-    w, h, f: rails.f, minutes: state.minutes, ground: state.ground === 0 ? pixel(0, 0, 0) : state.ground, s: low.s, flat: null,
+    w, h, f: rails.f, minutes: state.minutes, ground: state.ground === 0 ? pixel(0, 0, 0) : state.ground, s: low.s, flat: null, of: cycle,
     cell: (x, y) => ({ x: x * low.s - low.ox, y: y * low.s - low.oy }),
     // (`f`: at another moment than the picture's, a little before it: by that and the view alone.)
     disc: (mass, grown, f) => discOf(mass, f === undefined ? size : low.s / mapSpread(state.n, f), h) * grown, grown: (k, f = rails.f) => grownOf(cycle, f, k),

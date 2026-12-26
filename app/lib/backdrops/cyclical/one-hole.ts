@@ -768,12 +768,14 @@ export function bendCells(pixels: Uint32Array, w: number, h: number, cx: number,
   bendAll(pixels, w, h);
 }
 /** One hole's bend: its middle's cell, its ring of light, and the box it is in, columns and rows from and to. */
-type Bend = { mx: number; my: number; ring: number; thins: boolean; half: number; a0: number; a1: number; b0: number; b1: number };
+type Bend = { mx: number; my: number; ring: number; thins: boolean; a0: number; a1: number; b0: number; b1: number };
 /**
  * How far off each cell of the picture has its light from, of all holes together (`wayAt`: added up). They stand from one picture to the next: `was` says whose they are, `now` whose are asked for, and `bendAll` works out anew only those of a hole that is
- * another, by a cell or by its size. So at rest nearly nothing is worked out.
+ * another, by a cell or by its size. So at rest nearly nothing is worked out. (`now` is one for all; what stands, each universe on show has of its own: `sumsFor`.)
  */
-const SUMS = { of: new Int32Array(0), w: 0, h: 0, was: [] as Bend[], now: [] as Bend[] };
+export type Sums = { of: Int32Array; w: number; h: number; was: Bend[] };
+export const sumsFor = (): Sums => ({ of: new Int32Array(0), w: 0, h: 0, was: [] });
+const SUMS = { now: [] as Bend[], any: sumsFor() };
 /**
  * One more hole that bends: how far it moves each cell is added to what the others do (so light goes by several holes in one plane), and `bendAll` then looks
  * each cell up once, however many holes there are.
@@ -794,17 +796,15 @@ export function bendOne(w: number, h: number, cx: number, cy: number, ring: numb
   const [a0, a1] = [Math.max(0, mx - half), Math.min(w, mx + half + 1)];
   const [b0, b1] = [Math.max(0, my - half), Math.min(h, my + half + 1)];
   if (a0 >= a1 || b0 >= b1) return;
-  SUMS.now.push({ mx, my, ring, thins, half, a0, a1, b0, b1 });
+  SUMS.now.push({ mx, my, ring, thins, a0, a1, b0, b1 });
 }
 const sameBend = (a: Bend, b: Bend): boolean => a.mx === b.mx && a.my === b.my && a.ring === b.ring && a.thins === b.thins;
 const meetBoxes = (a: Bend, b: Bend): boolean => a.a0 < b.a1 && b.a0 < a.a1 && a.b0 < b.b1 && b.b0 < a.b1;
-/** `SUMS.of` from what it was to what is asked for now. */
-function sumsNow(w: number, h: number): void {
-  const { was, now } = SUMS;
-  if (SUMS.w !== w || SUMS.h !== h) {
-    Object.assign(SUMS, { of: new Int32Array(w * h), w, h });
-    was.length = 0;
-  }
+/** The sums from what they were to what is asked for now. */
+function sumsNow(sums: Sums, w: number, h: number): void {
+  const { now } = SUMS;
+  if (sums.w !== w || sums.h !== h) Object.assign(sums, { of: new Int32Array(w * h), w, h, was: [] });
+  const { was } = sums;
   // (Each that is asked for again stands for itself: two may be the very same.)
   const stands: Bend[] = [];
   const goes = [...was];
@@ -823,18 +823,18 @@ function sumsNow(w: number, h: number): void {
     comes.push(stands[k]);
     stands.splice(k, 1);
   }
-  for (const { a0, a1, b0, b1 } of goes) for (let y = b0; y < b1; y += 1) SUMS.of.fill(0, y * w + a0, y * w + a1);
-  for (const one of comes) addWays(w, one);
-  SUMS.was = now;
+  for (const { a0, a1, b0, b1 } of goes) for (let y = b0; y < b1; y += 1) sums.of.fill(0, y * w + a0, y * w + a1);
+  for (const one of comes) addWays(sums.of, w, one);
+  sums.was = now;
   SUMS.now = [];
 }
-function addWays(w: number, { mx, my, ring, thins, half, a0, a1, b0, b1 }: Bend): void {
-  for (let y = b0; y < b1; y += 1) wayRow(SUMS.of, y * w + a0, a0 - mx, a1 - 1 - mx, y - my, ring, thins);
+function addWays(sums: Int32Array, w: number, { mx, my, ring, thins, a0, a1, b0, b1 }: Bend): void {
+  for (let y = b0; y < b1; y += 1) wayRow(sums, y * w + a0, a0 - mx, a1 - 1 - mx, y - my, ring, thins);
 }
-export function bendAll(pixels: Uint32Array, w: number, h: number): void {
+export function bendAll(pixels: Uint32Array, w: number, h: number, own = SUMS.any): void {
   if (SUMS.now.length === 0) return;
-  sumsNow(w, h);
-  const { of: sums, was: boxes } = SUMS;
+  sumsNow(own, w, h);
+  const { of: sums, was: boxes } = own;
   if (sky.length < w * h) sky = new Uint32Array(w * h);
   sky.set(pixels.subarray(0, w * h));
   // (Box by box: a cell that is in two is looked up twice, and is the same.)
@@ -905,6 +905,18 @@ function luckRow(y: number, out: number): void {
   }
   CELLS.far[row] = to;
 }
+/** Some of that ahead of time, two rows a picture from the middle out: so that the first great hole one comes to has not all of it to ask for at once. */
+export function cellsAhead(): void {
+  if (CELLS.luck.length === 0) {
+    cellsMade();
+    return;
+  }
+  if (AHEAD.row > CELLS.half) return;
+  luckRow(AHEAD.row, CELLS.half);
+  luckRow(-AHEAD.row, CELLS.half);
+  AHEAD.row += 1;
+}
+const AHEAD = { row: 0 };
 /** The ways of the cells `x0` to `x1` of row `y` from a hole's, each added to `sums` from `i0` on: `wayAt`'s, to the last bit. */
 function wayRow(sums: Int32Array, i0: number, x0: number, x1: number, y: number, ring: number, thins: boolean): void {
   const reach = ring * BEND.reach;

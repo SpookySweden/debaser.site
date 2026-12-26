@@ -6,7 +6,7 @@ import { LIT_FROM } from './hole-look';
 import { FALL, fallFrom, H, LAST_SWALLOW, W, type Cycle, type HolePlaces } from './rails';
 import { discAcross } from './rim-look';
 import { add, begin, done, lay } from './one-hole-fast';
-import { anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, layDiscs, layDots, onlySeen, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, roomIn, SAME, shareAt, weightOf, sinceAll, soft, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
+import { cellsAhead, sumsFor, type Sums, anyLeft, BEAM, behind, BEND, bendAll, bendOne, BENDS, CLIP, discAt, DOTS, layDiscs, layDots, onlySeen, meet, MEET_HOLES, ONE_HOLE, planeOf, luck, RING, roomAt, roomIn, SAME, shareAt, weightOf, sinceAll, soft, starsOf, type Disc, type Hole, type Lens, type Plane, heatedLater, LATER, type Later } from './one-hole';
 
 /**
  * ONE BLACK HOLE, on the map (the law of one hole: `one-hole.ts`; docs/lanes/one-hole/BRIEF.md): which holes there are at a moment, who has become one with
@@ -323,6 +323,8 @@ export type HolesAsk = {
   ink: (i: number, f?: number) => number; size: (i: number) => number; one: (i: number, f?: number) => boolean;
   /** What the inks are made of: the page's colours, and the way of seeing. */
   palette?: unknown; layer?: string;
+  /** Whose picture it is: its cycle, by which what stands of its bend is kept. */
+  of?: object;
   /** How the picture goes round, in cells (0: it doesn't). */
   ws: number; hs: number;
   /** Galaxies are near enough to have a shape: one gives way to its own stars little by little (`TAKES`). */
@@ -640,11 +642,15 @@ export function eachWay(x: number, y: number, reach: number, { w, h, ws, hs }: P
   for (let j = y0; j <= y1; j += 1) for (let i = x0; i <= x1; i += 1) put(i * ws, j * hs);
 }
 
+const BENT = new WeakMap<object, Sums>();
 /** What is on the picture already, bent round every hole of it (its threads, its dust), by all of them together. */
 export function bendRound(pixels: Uint32Array, ask: HolesAsk, shown: readonly Shown[]): void {
   const lenses = shown.flatMap((one) => one.lenses).filter((l) => l.r >= 1);
   for (const l of lenses) eachWay(l.x, l.y, l.r * BENDS, ask, (dx, dy) => bendOne(ask.w, ask.h, l.x + dx, l.y + dy, l.r * BEND.ring, ask.flat === null));
-  bendAll(pixels, ask.w, ask.h);
+  cellsAhead();
+  let sums = ask.of === undefined ? undefined : BENT.get(ask.of);
+  if (sums === undefined && ask.of !== undefined) BENT.set(ask.of, (sums = sumsFor()));
+  bendAll(pixels, ask.w, ask.h, sums);
 }
 
 /**
