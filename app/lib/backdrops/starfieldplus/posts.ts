@@ -75,6 +75,15 @@ export const standsStill = (state: StarState, visit: Visit): boolean => POSTS.on
 const begun = (own: number, away: number, y: number, share: number): Low => ({ own, slip: -share * (slantTo(away, y, own > 0 ? 1 : -1) - own), at: away, share });
 /** Whether this galaxy has the way: a spiral, in OMEGA, seen from outside or among its arms. */
 export const hasWay = (state: StarState): boolean => POSTS.on && HEARTH.on && state.features.omega && !state.rushing && state.portrait !== null && (state.portrait.field as { readonly kind?: string } | undefined)?.kind === 'spiral';
+/** ...and whether the view goes the LOWER PATH: a spiral, and with GALAXY ARMS a small galaxy as well (its picture stays its own, `hasWay` is the drawing's). From the road's own slant one looked 76 degrees down on it to the last, a thin scatter with black under it. */
+const isSmall = (state: StarState): boolean => ARMS.on && POSTS.on && HEARTH.on && state.features.omega && !state.rushing && (state.portrait?.field as { readonly kind?: string } | undefined)?.kind === 'dwarf';
+const hasPath = (state: StarState): boolean => hasWay(state) || isSmall(state);
+/** So near a sun of a small galaxy (its radii) the path is done, and the slant one has come down to is the view's own from there on: given back to the road's, one tipped over to 78 degrees before the sun. */
+const SMALL_ENDS = 0.002;
+/** ...and it begins from farther off than a spiral's, for it comes down from a steeper slant: 70 degrees over eight rolls, or each turned the view by 25. */
+const SMALL_IN = [2.6, 0.4] as const;
+/** How much of the way is the lower path's: in a small galaxy, which has no disc and no post before it, by how far off one is alone. */
+const shareOf = (state: StarState, away: number, far: number): number => (!isSmall(state) ? lowShare(away, far) : away < SMALL_ENDS ? 0 : evenly(SMALL_IN[0], SMALL_IN[1], away));
 /**
  * AT THE END OF IT THE NEAR WAYS BRING THE VIEW LEVEL, for their band to stand behind the sun. In a galaxy with this way that too goes by how far off one is and by nothing else, from a long roll (`long-roll.ts`) within where
  * the lower path ends over three more, or the way out through the disc would not be the way in: so much of it is done `away` (radii) off.
@@ -87,15 +96,31 @@ export function steepOf(state: StarState, pitch: number, level: number, away: nu
 }
 /** The slant a visit is drawn at: `own`, the road's, brought down to the way. `away`, `to`: how far off what is followed is, and where, in the galaxy's own numbers. */
 export function wayDown(state: StarState, visit: Visit, own: number, away: number, to: Vec): number {
-  if (!hasWay(state) || visit.planet >= 0 || state.portrait === null) return own;
+  if (!hasPath(state) || visit.planet >= 0 || state.portrait === null) return own;
   const r = state.portrait.radius;
   const y = to.y;
-  const share = lowShare(away / r, farOff(to, r, visit.yaw, own, away / r));
+  const share = shareOf(state, away / r, farOff(to, r, visit.yaw, own, away / r));
+  if (share <= 0 && visit.low !== undefined && isSmall(state) && away / r < SMALL_ENDS) {
+    // (What it is drawn at, a hair before the end of the path: that is its own now.)
+    const at = SMALL_ENDS, was = visit.low;
+    visit.steepWas = visit.pitch;
+    visit.pitch += slantTo(at, y / r, was.own > 0 ? 1 : -1) - was.own + slipNow(was, at, 1);
+    delete visit.low;
+    return own + slantTo(at, y / r, was.own > 0 ? 1 : -1) - was.own + slipNow(was, at, 1);
+  }
   if (share <= 0 && !(visit.low !== undefined && (slipLeft(visit.low, away / r) || visit.low.was !== undefined))) {
     delete visit.low;
     return own;
   }
   // (Begun in the middle of the way, beside a sun say: from the slant it has there, and over to the way's within three rolls.)
+  if (visit.low === undefined && visit.steepWas !== undefined && isSmall(state)) {
+    // (Out again: the slant it came in with is its own once more, and what it is drawn at now is given over to the path within three rolls.)
+    const back = own + visit.steepWas - visit.pitch, side = back > 0 ? 1 : -1;
+    visit.pitch = visit.steepWas;
+    delete visit.steepWas;
+    visit.low = { own: back, slip: own - (back + share * (slantTo(away / r, y / r, side) - back)), at: away / r, share, now: share };
+    return own;
+  }
   const low = (visit.low ??= begun(own, away / r, y / r, share));
   low.now = share;
   return own + share * (slantTo(away / r, y / r, low.own > 0 ? 1 : -1) - low.own) + slipNow(low, away / r, share);
@@ -105,10 +130,10 @@ export function wayDown(state: StarState, visit: Visit, own: number, away: numbe
  * the way one came) and what is remembered.
  */
 export function wayKept(state: StarState, visit: Visit, was: { readonly pitch: number; readonly low?: Low }, now: number, away: number, to: Vec): void {
-  if (!hasWay(state) || state.portrait === null) return;
+  if (!hasPath(state) || state.portrait === null) return;
   const r = state.portrait.radius;
   const y = to.y;
-  const share = lowShare(away / r, farOff(to, r, visit.yaw, was.pitch, away / r));
+  const share = shareOf(state, away / r, farOff(to, r, visit.yaw, was.pitch, away / r));
   if (was.low === undefined && share <= 0) {
     delete visit.low;
     return;

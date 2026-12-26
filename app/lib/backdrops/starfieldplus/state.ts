@@ -426,6 +426,8 @@ export type Visit = {
   pick?: { x: number; y: number; at: number };
   /** THE POSTS: what its way down through the disc remembers (`posts.ts`). */
   low?: import('./posts').Low;
+  /** THE POSTS, a small galaxy: the slant it had before the lower path gave it the one it is seen at beside its sun; the way out has it again. */
+  steepWas?: number;
   /** ...and the slant it had at the end of that, given back rolling out while the near ways bring it level (`levelledAt`). */
   steep?: number;
 };
