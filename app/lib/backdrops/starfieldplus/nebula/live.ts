@@ -366,7 +366,9 @@ const smooth = (a: number, b: number, x: number): number => {
  * A PICTURE HOLDS NEAR WHERE IT WAS MADE, and no farther. Laid from elsewhere its near gas is drawn out, by how much nearer you are to that than it was seen from, till it tears and the sky behind the cloud stands in its holes. How far that is its own gas says (`kept.ts` `wornBy`): it holds whole till so `worn`, and not at all from so worn on,
  * or seen from so far aside (`aside`, a cosine); then what stands there is the cloud looked through anew: softer, and whole (`layAlone`). ONE rule for every picture there is: from outside, round you, open or not, and made ahead.
  */
-const HOLDS_TO = { worn: [0.2, 0.42], aside: [0.82, 0.94], /** ...and from so many of its sizes off on nothing stands in for it: small and far, any picture will do. */ far: [2.7, 3.4] } as const;
+const HOLDS_TO = { worn: [0.2, 0.42], aside: [0.82, 0.94], /** ...and from so many of its sizes off on nothing stands in for it: small and far, any picture will do. */ far: [2.7, 3.4], /** (One you only pass: its own picture, crisp and a little worn, till right before its edge. The soft one took its place from 2.7 of its sizes on: a smear beside a crisp pillar, 2026-12-26.) */ passed: [1.1, 1.5] } as const;
+/** How much a cloud so far off needs nothing to stand in for its picture. */
+const farEnough = (c: Cloud): number => { const [a, b] = holdsGoal(c) ? HOLDS_TO.far : HOLDS_TO.passed; return smooth(a, b, c.off); };
 /** How much a picture may be trusted from here, 0 to 1 (1 also where there is nothing to put in its place). */
 function trust(shot: Shot, c: Cloud | undefined): number {
   if (c === undefined || !goesIn(c) || c.soft === null || c.come <= 0) return 1;
@@ -381,7 +383,7 @@ function trust(shot: Shot, c: Cloud | undefined): number {
     const was = Math.hypot(shot.x, shot.y, shot.z);
     const facing = (shot.x * e.x + shot.y * e.y + shot.z * e.z) / Math.max(1e-6, was * off);
     holds = (1 - smooth(H.worn[0], H.worn[1], wornBy(shot.tiles, Math.hypot(e.x - shot.x, e.y - shot.y, e.z - shot.z)))) * smooth(H.aside[0], H.aside[1], facing);
-    holds += (1 - holds) * smooth(H.far[0], H.far[1], off);
+    holds += (1 - holds) * farEnough(c);
   }
   return 1 - (1 - holds) * c.come;
 }
@@ -1028,7 +1030,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
     nested -= 1;
   };
   /** (Where a cloud has no picture yet, or it is still coming up, it is looked through anew: soft, and there.) */
-  const stands = (v: View): number => { const c = v.members[0]; return !goesIn(c) || c.soft === null ? 0 : c.come * (1 - smooth(HOLDS_TO.far[0], HOLDS_TO.far[1], c.off)); };
+  const stands = (v: View): number => { const c = v.members[0]; return !goesIn(c) || c.soft === null ? 0 : c.come * (1 - farEnough(c)); };
   const seen = views.filter((v) => v !== round && v.members[0].ahead && ((v.shown !== null && v.risen > 0) || stands(v) > 0 || stageShare(v.members[0], now) > 0));
   const lone = (to: Int32Array, v: View, box = boxOf(w, h, v.members[0].e)): void => {
     const c = v.members[0];
