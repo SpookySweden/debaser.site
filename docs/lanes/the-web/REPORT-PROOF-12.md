@@ -1,19 +1,43 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
 Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined, and from 02:50Z on 04c7b1e38, from 03:26Z on 1b7d74ddb. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
-**Still being measured.** What stands here was seen by 03:52Z.
+**Still being measured.** What stands here was seen by 04:07Z.
+
+## 2. The ride of 758 pictures beside round 10's (1b7d74ddb; 562adbe49 gives the same to a cell's breadth of light)
+`stills/proof-12-the-ride-beside-round-10.png`, in pairs, left round 10, right now: 0.23, 0.12, 0.06, 0.03 maps wide in; 0.020, 0.013, 0.008, and standing at 0.0065. The bench's own clock, so nothing here hangs on this machine.
+| Mean light | Round 10 | Now | |
+|---|---|---|---|
+| in, 0.3 to 0.1 | 24.6 | 24.7 | **the rope is back** |
+| in, 0.1 to 0.03 | 24.1 | 30.0 | brighter by a quarter: from 0.06 on two pictures lie over one another, the threads soft and veiled |
+| **in, 0.03 to 0.006** | 15.2 | **11.6** | **76 in 100: the golden rope through the galaxy isn't there,** thin other strands beside it |
+| **standing there** | 15.7 | **8.7** | **55 in 100** |
+| back, 0.03 to 0.006 | 16.4 | 11.8 | 72 in 100 |
+| back, 0.1 to 0.03; 0.3 to 0.1 | 23.2; 22.4 | 27.0; 23.6 | |
+| the most from one picture to the next | 20 in 100 | 34 (back, 0.044), else 19 | |
+
+The bar of 0.95 is kept down to 0.03. **Nearer it isn't, as in round 11: one helper where round 10 had two** (`REPORT-PROOF.md`, proved there by leaving the second out).
+
+## 4. `leaps` and `hangs` beside round 10's (1b7d74ddb)
+| | Round 10 | Round 11 | Now |
+|---|---|---|---|
+| `leaps`, 300 pictures while the hour runs | red | red, 4,864 cells at once | **green: 0; the most 584** |
+| `hangs`, 27:00 | 70 of 72, the farthest 7 | 64, 12.7 | 69 of 72, 5.0 |
+| `hangs`, 12:00 | 59 of 63, 9 | 58, 13.0 | 58 of 63, **14.8** (galaxy 7091: 16 of 21, the other two hold at every roll) |
+
+`leaps` is a ride of ten seconds of one chain: it doesn't see a take-over. That is what the claim below is for.
 
 ## THE CLAIM OF THE TAKE-OVER: `Temp/check-omega-take-over.cjs`, red on 1b7d74ddb at all three widths
-CYCLE 10, universe 523, minute 9 to 19, one page alone, 100 s each, about four stills in five seconds. **The web is held against the galaxies of the very same stills:** the page says where each of some 3,000 stands, and every part of the window is looked for on the next still about the place its own galaxies have gone to.
+CYCLE 10, universe 523, minute 9 to 19, one page alone, 100 s each, about three stills in four seconds. **The web is held against the galaxies of the very same stills:** the page says where each of some 3,000 stands, and every part of the window is looked for on the next still about the place its own galaxies have gone to.
 | Wide | Quiet, a second | Over 2 cells, or another web | 20 s after coming, the depths in the picture without any leaves |
 |---|---|---|---|
 | 292 million | 0.3 cells | **23 cells** (75 to 77 s, the new chain's patches come), 4 (89 to 90 s, its leaves), 3 | at 2 stills of 58 |
 | 91 million | 0.6 | another web twice (77 and 92 s, the same two moments), 9, 8, 6, 5 cells | at 19 of 59 |
-| 31 million | 0.9 | 10 to 15 cells a second for the first 8 s, 13 steps in all | **at 49 of 65** |
+| 31 million | 0.9 | 8 to 15 cells a second for the first 10 s, 13 steps in all | **at 49 of 65** |
 
 - **The planted fault is seen:** at 292 million the web moved by 5 cells from the middle still on: 5 cells told, at just that second, everything else as before (`--plant 5`).
 - 45 and 36 cells were 04c7b1e38's, and counted from still to still; on 1b7d74ddb it is 23 and 4 at 292 million, against the galaxies. Less, not cured.
 - A finer depth woven for the first time (24 s, 45 s) is told and isn't red: that is no take-over.
+- The bar at 31 million is 6 cells since 03:51Z (the feedback's): 8 steps are over it still, all in the first 10 s. This place lies in the great rope; an ordinary place wasn't measured beside it.
 - **What it can't tell:** the bar of 2 cells has not been seen green over a whole ride, for there is no ride without a take-over that leaps. The quiet seconds between show that it can be.
 - By itself on a folder of stills: 20 s. With `--ride <built page>` the three rides first: seven minutes.
 
