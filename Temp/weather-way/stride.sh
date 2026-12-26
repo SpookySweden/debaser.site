@@ -1,0 +1,5 @@
+#!/bin/bash
+# Another stride beside a cloud, tried: stride.sh name 'words for the stride' : turns and looks, and how many cells of 100 differ from 400 looks (lk-*.png) from 3.3, 5, 8, 15 km at two hours.
+cd "$(dirname "$0")/../.."; export PLANTS="$(node -e "const c=require('fs').readFileSync('app/lib/backdrops/starfieldplus/terrain/round/cloud-words.ts','utf8');const a=c.match(/min\(-v - [0-9.]+, 0\.6\) \* [^)]*\)/)[0];console.log(JSON.stringify([['cloud-words.ts',a,process.argv[1]]]))" "$2")"
+(node Temp/weather-way/still.cjs 3300,5000,8000,15000 --name z$1 --clock 130.7, 2>&1 | grep -v "error 0 " | cut -c1-200 | head -3 & node Temp/weather-way/still.cjs 3300,5000,8000,15000 --name z$1 --clock 103, 2>&1 | grep -v "error 0 " | cut -c1-200 | head -3 & node Temp/weather-way/count.cjs 3300,5000,8000,15000 130.7 2>&1 | cut -c1-170 | head -4; wait)
+for c in 130.7 103; do for h in 3300 5000 8000 15000; do python3 -W ignore Temp/weather-way/differ.py Temp/weather-way/out/lk-$h-$c.png Temp/weather-way/out/z$1-$h-$c.png; done; done | awk '{printf "%s ",$2} END{print ""}'

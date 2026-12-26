@@ -1,0 +1,259 @@
+diff --git a/app/lib/backdrops/starfieldplus/terrain/round/cloud-words.ts b/app/lib/backdrops/starfieldplus/terrain/round/cloud-words.ts
+index cb42dc93a..d640f3896 100644
+--- a/app/lib/backdrops/starfieldplus/terrain/round/cloud-words.ts
++++ b/app/lib/backdrops/starfieldplus/terrain/round/cloud-words.ts
+@@ -1,5 +1,5 @@
+ /**
+- * THROUGH THE WEATHER: what the card is told of clouds, in its own language. CLOUD_BODY: how deep in a cloud a place is; the clouds' own program asks it step by step along a look, the land's once along the sun's way.
++ * THROUGH THE WEATHER: what the card is told of clouds, in its own language. CLOUD_BODY: how deep in a cloud a place is; the clouds' own program asks it step by step along a look. CLOUD_SHADE: the land's own question, one look into a map of the shade.
+  * Places are told from the eye, in metres as they are drawn, in the clouds' own air (clouds.ts).
+  */
+ import { VEIL_FOR_CARD } from '../one-air';
+@@ -92,10 +92,15 @@ void main() { ivec2 at = ivec2(gl_FragCoord.xy); vec2 q = (gl_FragCoord.xy / ${M
+     if (v - (1.0 - m.x) - ${THINS} * high * sqrt(high) > 0.0) { oC.x = m.y + min(1.0, u + reach / 14.0) * m.z + 8.0; oC.y = min(oC.y, m.y + max(0.0, u - reach / 14.0) * m.z - 8.0); } } }`;
+ export const coarserF = `${HEAD}uniform highp sampler2DArray uFiner; uniform int uLayer, uLevel; out vec4 oC;
+ void main() { ivec2 p = ivec2(gl_FragCoord.xy) * 2; vec2 a = texelFetch(uFiner, ivec3(p, uLayer), uLevel).xy, b = texelFetch(uFiner, ivec3(p + ivec2(1, 0), uLayer), uLevel).xy, c = texelFetch(uFiner, ivec3(p + ivec2(0, 1), uLayer), uLevel).xy, d = texelFetch(uFiner, ivec3(p + 1, uLayer), uLevel).xy; oC = vec4(max(max(a.x, b.x), max(c.x, d.x)), min(min(a.y, b.y), min(c.y, d.y)), 0, 0); }`;
+-/** The land's own question: whether a cloud stands between a place (told from the eye, as drawn, in the world's axes) and the sun. Two looks along the sun's way: low in the cloud and at its waist. */
+-const CLOUD_SHADE = `${CLOUD_BODY}uniform vec3 uSun;
+-float cloudLit(vec3 r) { vec3 o = uCTurn * r, sun = uCTurn * uSun; float s = dot(normalize(uCEye + o), sun); if (s < 0.03) return 1.0; float px = max(8.0, uCHow.w * length(r)); vec2 h = cHigh(o); vec4 m = textureLod(uCMap, cWhere(o, h.y), 0.0);
+-  for (int k = 0; k < 2; k += 1) { float far = ((m.y + m.z * (k == 0 ? 0.12 : 0.3)) * uCHow.z - h.x) / s; if (far > 0.0 && cBody(o + sun * far, px, true) > 0.0) return 0.0; } return 1.0; }
++/** THE CLOUDS' SHADE as the land asks for it: maps of it round the eye, each twice as wide as the one before (half as wide as each is, metres; the last holds the ball), and samples a side. A map is worked out by the helper (clouds.ts `makeShade`). */
++export const SHADES = Array.from({ length: 13 }, (_, k) => (k < 12 ? 2000 * 2 ** k : RADIUS * 1.02)), SHADE = 512;
++/** A place is looked up in the first map that is so much wider than it lies off: the rest is room for the eye to move before a new one is there. */
++export const HOLDS = 0.75;
++/** The land's own question: whether a cloud stands between a place (told from the eye, as drawn) and the sun. The sun's way through the place is followed to a level near the clouds' waist, and where it crosses that the map says how deep in a cloud the way is, low in the cloud and at its waist (over 0: inside), and how high both lie: land that stands over them has no shade of them.
++ * uSE, uSN: each map's two ways and where the eye lies in it, as shares of its width. uSZ: how high its level is (as drawn), its layer (under 0: not there). uSFoot: where the way through the ground under the eye crosses. uSHow: the eye over the sea, from the world's middle, times too tall, the level `uSFoot` is told at. uSOf: the narrowest map asked, the widest, the logarithm that begins. All in the world's own axes. */
++const CLOUD_SHADE = `uniform vec3 uSun; uniform highp sampler2DArray uSMap; uniform vec4 uSE[${SHADES.length}], uSN[${SHADES.length}]; uniform vec2 uSZ[${SHADES.length}]; uniform vec3 uSEye, uSFoot, uSOf; uniform vec4 uSHow;
++float cloudLit(vec3 o) { float b = 2.0 * dot(uSEye, o) + dot(o, o), r = sqrt(uSHow.y * uSHow.y + b), h = uSHow.x + b / (r + uSHow.y), s = dot(uSEye + o, uSun) / r; if (s < 0.03) return 1.0; vec3 v = o + uSun * ((uSHow.w - h) / s) - uSFoot;
++  int k = int(clamp(ceil(0.5 * log2(dot(v, v)) - uSOf.z), uSOf.x, uSOf.y)); vec2 z = uSZ[k]; if (z.y < 0.0) return 1.0; vec4 c = vec4(o + uSun * ((z.x - h) / s), 1.0), m = textureLod(uSMap, vec3(dot(uSE[k], c), dot(uSN[k], c), z.y), 0.0); return (m.x > 0.0 && h < m.z * uSHow.z) || (m.y > 0.0 && h < m.w * uSHow.z) ? 0.0 : 1.0; }
+ `;
+ /** THE SHADE IS AN INK, the paper's own (docs/lanes/country/BRIEF.md): deep blue over the ground's, whatever it runs across, so river and slope are still read in it; water only darker. It dims with the hour as lit level ground does. */
+ const SHADED = `  if (cloudLit(vR) < 0.5) { vec3 now = (uSkyInk + uSunInk * 1.22 * max(0.0, vSun.z)) / vec3(1.066, 1.064, 1.059); c = mix((0.52 * vec3(0.173, 0.235, 0.478) + a.rgb * (0.24 + 0.2 * max(0.0, facing_))) * (0.85 + 0.15 * up), a.rgb * vec3(0.66, 0.68, 0.8), wetNow) * now; }
+diff --git a/app/lib/backdrops/starfieldplus/terrain/round/clouds.ts b/app/lib/backdrops/starfieldplus/terrain/round/clouds.ts
+index ae3e9ed95..7419e18c7 100644
+--- a/app/lib/backdrops/starfieldplus/terrain/round/clouds.ts
++++ b/app/lib/backdrops/starfieldplus/terrain/round/clouds.ts
+@@ -6,7 +6,7 @@
+  */
+ import type { cloudAt, Weather } from '../globe';
+ import { makeNoise, snoise, type Noise } from '../noise';
+-import { COARSER, HALVES, HEAP, LUMP, MAP, MOST, ROUND_IN, THINS, cloudF, cloudV, coarserF, topsF } from './cloud-words';
++import { COARSER, HALVES, HEAP, HOLDS, LUMP, MAP, MOST, ROUND_IN, SHADE, SHADES, THINS, cloudF, cloudV, coarserF, topsF } from './cloud-words';
+ import { CORE, EDGE, FACES, RADIUS, SIDE, dot, type Eye, type Three } from './squares';
+ 
+ /** The climate as it stands (climate.ts, a step of it), the world's own pattern (`detailOf`), its sun's longitude and how far the pattern has drifted. */
+@@ -17,6 +17,10 @@ export type Broad = readonly Float32Array[];
+ export type Job = { layer: number; middle: Three; sky: Sky; seed: number; broad: Broad };
+ /** m (how much cloud: over a half the climate says cloud), floor and thickness (metres), and how much of it the gaps between groups take away, four numbers a place; the highest top and lowest floor of all. */
+ export type CloudMap = { layer: number; middle: Three; e: Three; n: Three; map: Float32Array; top: number; floor: number; any: boolean };
++/** A map of the clouds' shade asked of the helper: which (`SHADES`); round which way, and the level's height its places are told at (true metres); the sun, the eye (all in the clouds' own air), how high the ground under it lies, how many times too tall, a cell; the cloud maps it is to be made from, as they were asked. */
++export type ShadeJob = { shade: number; middle: Three; level: number; sun: Three; at: Three; ground: number; tall: number; cell: number; from: ({ middle: Three; drift: number } | null)[]; sky: Sky; seed: number; broad: Broad };
++/** For each place how deep in a cloud the sun's way is low in it and at its waist, and how high both lie (metres): four half floats. */
++export type ShadeMap = { shade: number; map: Uint16Array };
+ 
+ /** How thick a cloud may grow, and how much more a storm lets it (metres). Of this a place takes a quarter to all, by how much cloud there is. */
+ const THICK = 2900, STORMY = 6400;
+@@ -68,6 +72,69 @@ export function makeMap(told: typeof cloudAt, job: Job): CloudMap {
+   for (let o = 0; o < map.length; o += 4) if (Math.max(map[o], map[o] + map[o + 3]) > NONE) { top = Math.max(top, map[o + 1] + map[o + 2] * reachOf(Math.max(map[o], map[o] + map[o + 3])) + 20); floor = Math.min(floor, map[o + 1] - 10); }
+   return { layer, middle: c, e, n, map, top, floor, any: top > 0 };
+ }
++/** What a half float keeps of a number, as its bits; and the number again. */
++const F32 = new Float32Array(1), U32 = new Uint32Array(F32.buffer);
++const halfOf = (v: number): number => { const a = Math.min(65504, Math.abs(v)), sign = v < 0 ? 0x8000 : 0; if (a < 6.103515625e-5) return sign | Math.round(a * 16777216); F32[0] = a; return sign | ((U32[0] - 0x38000000 + 0x0fff + ((U32[0] >>> 13) & 1)) >>> 13); };
++const ofHalf = (h: number): number => { const e = (h >> 10) & 31, m = h & 1023; return (h & 0x8000 ? -1 : 1) * (e === 0 ? m / 16777216 : (1 + m / 1024) * 2 ** (e - 15)); };
++/** The lumps' picture and its smaller ones, as the card halves it. */
++const smaller = new WeakMap<Uint8Array, Uint8Array[]>();
++export function halvedOf(picture: Uint8Array): Uint8Array[] {
++  let all = smaller.get(picture); if (all !== undefined) return all; all = [picture]; smaller.set(picture, all);
++  for (let N = LUMP / 2; all.length < 4; N /= 2) { const p = all[all.length - 1], M = N * 2, out = new Uint8Array(N * N * N * 4); for (let z = 0, o = 0; z < N; z += 1) for (let y = 0; y < N; y += 1) for (let x = 0; x < N; x += 1) for (let k = 0; k < 4; k += 1, o += 1) { let s = 0; for (let q = 0; q < 8; q += 1) s += p[(((z * 2 + (q >> 2)) * M + y * 2 + ((q >> 1) & 1)) * M + x * 2 + (q & 1)) * 4 + k]; out[o] = (s + 4) >> 3; } all.push(out); } return all;
++}
++const smooth = (a: number, b: number, v: number): number => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
++/** How much each size of lump weighs where a cell is `px` metres wide (cloud-words.ts cLumps): four great, four fine. And which of the pictures the great ones are read from. */
++const ALL = 1.8 / 2.77, WEIGH = [1, 0.64, 0.41, 0.262] as const, N4 = new Float64Array(4), M4 = new Float64Array(4);
++/** Four numbers of the lumps' picture at a place (in its own rounds), between eight samples, less a half. */
++function lumpAt(p: Uint8Array, N: number, x: number, y: number, z: number): void {
++  const X = x * N - 0.5, Y = y * N - 0.5, Z = z * N - 0.5, i = Math.floor(X), j = Math.floor(Y), k = Math.floor(Z), a = X - i, b = Y - j, c = Z - k, m = N - 1, x0 = (i & m) * 4, x1 = ((i + 1) & m) * 4, y0 = (j & m) * N * 4, y1 = ((j + 1) & m) * N * 4, z0 = (k & m) * N * N * 4, z1 = ((k + 1) & m) * N * N * 4;
++  const c1 = c / 255, c0 = 1 / 255 - c1, d00 = c0 * (1 - b), d01 = c0 * b, d10 = c1 * (1 - b), d11 = c1 * b, a0 = 1 - a, q0 = z0 + y0, q1 = z0 + y1, q2 = z1 + y0, q3 = z1 + y1;
++  for (let s = 0; s < 4; s += 1) N4[s] = a0 * (d00 * p[q0 + x0 + s] + d01 * p[q1 + x0 + s] + d10 * p[q2 + x0 + s] + d11 * p[q3 + x0 + s]) + a * (d00 * p[q0 + x1 + s] + d01 * p[q1 + x1 + s] + d10 * p[q2 + x1 + s] + d11 * p[q3 + x1 + s]) - 0.5;
++}
++/** What the finest cloud map that holds a place says there, as the card reads it (cWhere, and between four samples). */
++function toldAt(maps: readonly (CloudMap | null)[], x: number, y: number, z: number, r: number): void {
++  for (let l = 0; l < maps.length; l += 1) { const m = maps[l]; if (m === null) continue; const k = RADIUS / r / HALVES[l], qx = (x * m.e[0] + y * m.e[1] + z * m.e[2]) * k, qy = (x * m.n[0] + y * m.n[1] + z * m.n[2]) * k; if (l < maps.length - 1 && Math.max(Math.abs(qx), Math.abs(qy)) >= 0.96) continue;
++    const u = Math.min(MAP - 1, Math.max(0, (qx * 0.5 + 0.5) * MAP - 0.5)), v = Math.min(MAP - 1, Math.max(0, (qy * 0.5 + 0.5) * MAP - 0.5)), i = Math.min(MAP - 2, Math.floor(u)), j = Math.min(MAP - 2, Math.floor(v)), a = u - i, b = v - j, o = (j * MAP + i) * 4, w = MAP * 4, t = m.map; for (let s = 0; s < 4; s += 1) M4[s] = (t[o + s] * (1 - a) + t[o + 4 + s] * a) * (1 - b) + (t[o + w + s] * (1 - a) + t[o + w + 4 + s] * a) * b; return; }
++  M4[0] = 0; M4[1] = 2000; M4[2] = THICK; M4[3] = 0;
++}
++/** THE SAME SUM AS THE CARD'S `cBody` (cloud-words.ts), fine lumps and all: how deep in a cloud a place is, told from the world's middle as it is drawn. `px`: metres to a cell there. */
++export function bodyAt(maps: readonly (CloudMap | null)[], pictures: readonly Uint8Array[], x: number, y: number, z: number, tall: number, px: number): number {
++  const r = Math.sqrt(x * x + y * y + z * z), alt = (r - RADIUS) / tall; toldAt(maps, x, y, z, r); const much = Math.max(0, M4[0] + M4[3] * (1 - smooth(1200, 3500, px))), u = (alt - M4[1]) / M4[2]; if (u <= 0) return -0.6; if (u >= 1 || much <= NONE) return -0.3;
++  const grown = 0.25 + 0.75 * Math.min(1, much * 1.25), high = Math.max(0, u / grown - 0.25), less = 1 - much + THINS * high * Math.sqrt(high) + 0.5 * smooth(0.07, 0, u), k = (1 - (alt * (tall - 1)) / r) / (HEAP * ROUND_IN), X = x * k, Y = y * k, Z = z * k, S = HEAP / px;
++  const level = Math.min(3, Math.max(0, Math.ceil(Math.log2(px * (LUMP / (HEAP * ROUND_IN))) + 0.5) - 1)); lumpAt(pictures[level], LUMP >> level, X, Y, Z);
++  let v = 0.5 + ALL * (N4[0] * smooth(4, 8, S) + N4[1] * WEIGH[1] * smooth(4, 8, S / 2)); v += Math.min(ALL * (N4[2] * WEIGH[2] * smooth(4, 8, S / 4) + N4[3] * WEIGH[3] * smooth(4, 8, S / 8)), Math.max(0, 1.5 * (v - less) + 0.18));
++  if (Math.abs(v - less) < 0.16 && S / 16 > 4) { lumpAt(pictures[0], LUMP, X * 16, Y * 16, Z * 16); v += Math.min(ALL * 0.2 * (N4[0] * smooth(4, 8, S / 16) + N4[1] * WEIGH[1] * smooth(4, 8, S / 32) + N4[2] * WEIGH[2] * smooth(4, 8, S / 64) + N4[3] * WEIGH[3] * smooth(4, 8, S / 128)) * (0.45 + 1.1 * Math.min(1, u / grown)), Math.max(0, v - less + 0.06)); }
++  return Math.min(MOST, v) - less;
++}
++/** Low in the cloud and at its waist: there the sun's way is asked (shares of its thickness). */
++const LOOKS = [0.12, 0.3] as const;
++/**
++ * THE HELPER'S OTHER WORK: ONE MAP OF THE CLOUDS' SHADE. It lies in the clouds' own air, by where the sun's way through a place of the ground crosses a level near their waist: so the ground's height, the wind and the sun's slow going on hardly touch it. What is kept is how deep in a cloud that way is, not yes or no: read between four
++ * samples its edge is a smooth line far finer than they are. The place on the ground is found back from there (the land's hills it needn't know: they lie on the same way), for by how far that is from the eye the card would have had its smallest lumps.
++ */
++export function makeShade(maps: readonly (CloudMap | null)[], picture: Uint8Array, job: Omit<ShadeJob, 'from' | 'seed' | 'sky'> & { sky: { drift: number } }): ShadeMap {
++  const { shade, middle: c, sun: S, at, tall } = job, half = SHADES[shade], [e, n] = across(c), out = new Uint16Array(SHADE * SHADE * 4), P = halvedOf(picture), R2 = RADIUS + job.level * tall, by = -windOf(job.sky.drift), se = dot(S, e), sn = dot(S, n), none = halfOf(-0.6);
++  // (The ground's broad height goes so evenly that it is asked at 33 x 33 places. Round the eye's foot it is as high as there.)
++  const C = 33, broad = new Float32Array(C * C), foot = turned(at, by), l = Math.sqrt(dot(at, at)), over = job.broad.length > 0 ? (v: Three): number => broadAt(job.broad, v[0], v[1], v[2]) : (): number => job.ground, off = job.ground - over([foot[0] / l, foot[1] / l, foot[2] / l]);
++  for (let j = 0; j < C; j += 1) for (let i = 0; i < C; i += 1) { let a = ((i / (C - 1)) * 2 - 1) * half / RADIUS, b = ((j / (C - 1)) * 2 - 1) * half / RADIUS; const q = Math.hypot(a, b); if (q > 0.999) { a *= 0.999 / q; b *= 0.999 / q; } const w = Math.sqrt(1 - a * a - b * b), v: Three = [c[0] * w + e[0] * a + n[0] * b, c[1] * w + e[1] * a + n[1] * b, c[2] * w + e[2] * a + n[2] * b], d = Math.hypot(v[0] - at[0] / l, v[1] - at[1] / l, v[2] - at[2] / l) * RADIUS / 40_000; broad[j * C + i] = Math.max(0, over(turned(v, by)) + off * Math.exp(-d * d)); }
++  for (let j = 0, o = 0; j < SHADE; j += 1) { const v = ((j + 0.5) / SHADE) * (C - 1), bj = Math.min(C - 2, Math.floor(v)), bv = v - bj;
++    for (let i = 0; i < SHADE; i += 1, o += 4) {
++      const u = ((i + 0.5) / SHADE) * (C - 1), bi = Math.min(C - 2, Math.floor(u)), bu = u - bi, k = bj * C + bi, high = tall * ((broad[k] * (1 - bu) + broad[k + 1] * bu) * (1 - bv) + (broad[k + C] * (1 - bu) + broad[k + C + 1] * bu) * bv), r = RADIUS + high; let a = ((i + 0.5) / SHADE * 2 - 1) * half, b = ((j + 0.5) / SHADE * 2 - 1) * half, x = 0, y = 0, z = 0, X = 0, Y = 0, Z = 0, s = -1; out[o] = out[o + 1] = none;
++      // Back along the sun's way to the ground; then on again as the card goes, by the sun's height there, and what the ball's bend makes of that (it is something only under a low sun) taken off.
++      for (let t = 0; t < 4; t += 1) { const q = R2 * R2 - a * a - b * b; if (q <= 0) { s = -1; break; } const w = Math.sqrt(q); x = c[0] * w + e[0] * a + n[0] * b; y = c[1] * w + e[1] * a + n[1] * b; z = c[2] * w + e[2] * a + n[2] * b; X = x; Y = y; Z = z; const B = x * S[0] + y * S[1] + z * S[2], D = B * B - (R2 * R2 - r * r); if (B <= 0 || D <= 0) { s = -1; break; } const back = B - Math.sqrt(D); x -= S[0] * back; y -= S[1] * back; z -= S[2] * back; s = (B - back) / r; if (s < 0.02) break; const more = (job.level * tall - high) / s - back; if (Math.abs(more) < 0.0005 * half) break; const A = ((i + 0.5) / SHADE * 2 - 1) * half, G = ((j + 0.5) / SHADE * 2 - 1) * half; a = A - se * more; b = G - sn * more; }
++      // (Floor and thickness are asked over the place itself, as the card did. Under a low sun, from 17 degrees down and wholly from 8, where its way goes through the clouds instead: that is many kilometres off by then, and all of one way gets one answer, however high its ground is.)
++      if (s < 0.02) continue; const px = Math.max(8, job.cell * Math.hypot(x - at[0], y - at[1], z - at[2])), t = smooth(0.14, 0.3, s), Q = X + (x - X) * t, V = Y + (y - Y) * t, W = Z + (z - Z) * t; toldAt(maps, Q, V, W, Math.sqrt(Q * Q + V * V + W * W)); const floor = M4[1], thick = M4[2];
++      for (let h = 0; h < 2; h += 1) { const up = floor + thick * LOOKS[h], far = (up * tall - high) / s; out[o + h] = halfOf(bodyAt(maps, P, x + S[0] * far, y + S[1] * far, z + S[2] * far, tall, px)); out[o + 2 + h] = halfOf(up); }
++    } }
++  return { shade, map: out };
++}
++/** What the helper keeps by it: the last cloud maps it made (as the card has them: in half floats), and the lumps' picture. */
++const kept: { map: CloudMap; drift: number; seed: number }[][] = HALVES.map(() => []); let lumpsKept: Uint8Array | null = null;
++/** ALL THE HELPER'S WORK, whatever kind of map is asked. A map of shade is made from the cloud maps made before it; one that is gone (a helper that was started anew) it makes again. */
++export function helperWork(told: typeof cloudAt, job: Job | ShadeJob): CloudMap | ShadeMap {
++  const make = (j: Job): CloudMap => { const m = makeMap(told, j), own = kept[j.layer]; own.unshift({ map: { ...m, map: m.map.map((v) => ofHalf(halfOf(v))) }, drift: j.sky.drift, seed: j.seed }); own.length = Math.min(own.length, 2); return m; }; if (!('shade' in job)) return make(job);
++  const maps = job.from.map((f, layer) => { if (f === null) return null; const find = (): CloudMap | undefined => kept[layer].find((k) => k.seed === job.seed && k.drift === f.drift && k.map.middle.every((v, c) => v === f.middle[c]))?.map; let m = find(); if (m === undefined) { make({ layer, middle: f.middle, sky: job.sky, seed: job.seed, broad: job.broad }); m = kept[layer][0].map; kept[layer][0].drift = f.drift; } return m; }); return makeShade(maps, (lumpsKept ??= lumps()), job);
++}
+ /** The lumps' picture: four sizes of them, each half of the one before, one in each number of a place; smooth, and without a seam where it comes round. The same for every world. */
+ export function lumps(): Uint8Array {
+   const N = LUMP, out = new Uint8Array(N * N * N * 4); let h = 0x2545f491; const next = (): number => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return (h >>> 0) / 4294967296; };
+@@ -82,6 +149,10 @@ export function lumps(): Uint8Array {
+ /** The dark light is bluer from high up: 124 138 178 against 148 156 172 near by, as counted in the aim from 110 km. */
+ const AFAR = [124 / 148, 138 / 156, 178 / 172] as const;
+ type Program = { p: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
++/** A map of shade that lies on the card, and what it was made for. */
++type Shade = { slot: number; step: number; job: ShadeJob; up: number };
++/** So many lie on the card at once (ten at the most are asked for from any one height, and one is being laid); rows of one that go up in a picture (a quarter of a megabyte). */
++const SLOTS = 11, ROWS = 64;
+ /** Colour and light as the cloud wants them (`look.ts`). */
+ type Lit = { cloud: number[]; sun: Three; there: Three; round: Three; air: { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } };
+ /** THE CLOUDS round an eye: which maps lie on the card, and the picture's own numbers. */
+@@ -91,25 +162,60 @@ export class Clouds {
+   private had: (string | null)[] = HALVES.map(() => null);
+   private come: { map: CloudMap; key: string }[] = [];
+   private sky: Sky | null = null;
++  /** THE SHADE: its maps on the card; the one asked of the helper; the one that is being laid, some rows a picture; the narrowest and the widest wanted now, and how many of those aren't as they should be. */
++  private shades: (Shade | null)[] = SHADES.map(() => null);
++  private wants: { job: ShadeJob; step: number; up: number } | null = null;
++  private laying: { map: ShadeMap; own: Shade; row: number } | null = null;
++  private span: [number, number] = [0, -1];
++  private late = 0;
++  private sun: Three | null = null;
+   private step = 0;
+-  private card: { gl: WebGL2RenderingContext; look: Program; tops: Program; coarser: Program; frame: WebGLFramebuffer; map: WebGLTexture; roof: WebGLTexture; lump: WebGLTexture; none: WebGLVertexArrayObject } | null = null;
+-  private numbers = { e: new Float32Array(12), n: new Float32Array(12), from: new Float32Array(8), half: new Float32Array(4), eye: new Float32Array(3), lump: new Float32Array(3), turn: new Float32Array(9), how: new Float32Array(4), shell: new Float32Array(2), cloud: new Float32Array(12) };
++  private card: { gl: WebGL2RenderingContext; look: Program; tops: Program; coarser: Program; frame: WebGLFramebuffer; map: WebGLTexture; roof: WebGLTexture; lump: WebGLTexture; none: WebGLVertexArrayObject; shade: WebGLTexture } | null = null;
++  private numbers = { e: new Float32Array(12), n: new Float32Array(12), from: new Float32Array(8), half: new Float32Array(4), eye: new Float32Array(3), lump: new Float32Array(3), turn: new Float32Array(9), how: new Float32Array(4), shell: new Float32Array(2), cloud: new Float32Array(12), se: new Float32Array(4 * SHADES.length), sn: new Float32Array(4 * SHADES.length), sz: new Float32Array(2 * SHADES.length) };
+   /** How many looks a cell near the deck and from high up; the most cloud there may be told (0: none is drawn). */
+   knobs = { near: 40, far: 16, fine: 0.02 };
+-  /** `helper` makes a map somewhere else and hands it back when it is whole. */
+-  constructor(readonly seed: number, readonly broad: Broad, private readonly helper: (job: Job) => Promise<CloudMap>, private readonly picture: Uint8Array) {}
+-  lost(): void { this.card = null; }
++  /** `helper` makes a map somewhere else (`helperWork`) and hands it back when it is whole. */
++  constructor(readonly seed: number, readonly broad: Broad, private readonly helper: (job: Job | ShadeJob) => Promise<CloudMap | ShadeMap>, private readonly picture: Uint8Array) {}
++  lost(): void { this.card = null; this.shades.fill(null); this.laying = null; }
+   /** The weather has gone a step (the same grid with only its drift gone on: no step; the maps drift with it). */
+   tell(sky: Sky): void { if (this.sky === null || this.sky.grid !== sky.grid || this.sky.sunLon !== sky.sunLon) this.step += 1; this.sky = sky; }
+-  get waiting(): number { return this.asked.filter((k) => k !== null).length; }
++  get waiting(): number { return this.asked.filter((k) => k !== null).length + this.late; }
+   /** Whether there is any cloud in sight at all. None: nothing of this file is asked, and the picture is the one without it. */
+   get any(): boolean { return this.maps.some((m) => m !== null && m.any); }
+   get drift(): number { return this.any && this.sky !== null ? this.sky.drift : 0; }
+   /** Before a picture: which maps want making anew (the eye has gone a tenth of one, or the weather a step), and those that have come. */
+-  prepare(gl: WebGL2RenderingContext, eye: Eye): void {
++  prepare(gl: WebGL2RenderingContext, eye: Eye, sun?: Three): void {
+     const { sky } = this; if (sky === null) return; const l = Math.sqrt(dot(eye.at, eye.at)), at = turned([eye.at[0] / l, eye.at[1] / l, eye.at[2] / l], windOf(sky.drift));
+     if (this.come.length > 0) this.start(gl); for (const { map, key } of this.come.splice(0)) { this.maps[map.layer] = map; this.had[map.layer] = key; this.asked[map.layer] = null; this.put(this.start(gl), map); }
+-    for (let k = 0; k < HALVES.length; k += 1) { const m = this.maps[k], gone = m === null ? 1e9 : Math.hypot(at[0] - m.middle[0], at[1] - m.middle[1], at[2] - m.middle[2]) * RADIUS; if (this.asked[k] !== null || (this.had[k] === String(this.step) && gone < 0.2 * HALVES[k])) continue; const key = String(this.step); this.asked[k] = key; void this.helper({ layer: k, middle: at, sky, seed: this.seed, broad: this.broad }).then((map) => { this.come.push({ map, key }); }); }
++    for (let k = 0; k < HALVES.length; k += 1) { const m = this.maps[k], gone = m === null ? 1e9 : Math.hypot(at[0] - m.middle[0], at[1] - m.middle[1], at[2] - m.middle[2]) * RADIUS; if (this.asked[k] !== null || (this.had[k] === String(this.step) && gone < 0.2 * HALVES[k])) continue; const key = String(this.step); this.asked[k] = key; void this.helper({ layer: k, middle: at, sky, seed: this.seed, broad: this.broad }).then((map) => { this.come.push({ map: map as CloudMap, key }); this.drifts[k] = sky.drift; }); }
++    if (sun !== undefined) this.sun = sun; this.shadeFor(gl, eye, sky);
++  }
++  /** How far each cloud map's pattern had drifted when it was asked. */
++  private readonly drifts = HALVES.map(() => 0);
++  /** Where the sun's way through the ground under the eye crosses a level (as drawn), from the world's middle, told as the land tells it (cloud-words.ts CLOUD_SHADE). */
++  private crossing(at: Three, l: number, high: number, sun: Three, level: number): Three { const r = RADIUS + high, far = (level - high) / Math.max(0.03, dot(at, sun) / l); return [0, 1, 2].map((c) => (at[c] / l) * r + sun[c] * far) as Three; }
++  /**
++   * Which maps of shade are wanted, and whether one is to be made anew. The narrowest is the one whose samples are some two cells wide right under the eye, the widest goes past the horizon. One is late when the weather has gone a step, the eye an eighth of its half width, the sun a quarter of a degree, or when the
++   * smallest lumps come in elsewhere by now, for the eye has risen or come down. One at a time is asked, what isn't there at all before what is only late, the nearest first; the old one lies there till the new is whole. Until there is any the land has none of the clouds' shade: for a second, on arriving.
++   */
++  private shadeFor(gl: WebGL2RenderingContext, eye: Eye, sky: Sky): void {
++    if (this.laying !== null) this.lay(gl); const { sun: S } = this; this.late = 0; if (S === null || !this.any) return;
++    const by = windOf(sky.drift), at = turned(eye.at, by), sun = turned(S, by), l = Math.sqrt(dot(at, at)), up = Math.max(1, eye.up ?? l - RADIUS), high = Math.max(0, l - RADIUS - up), lit = dot(at, sun) / l, foot = (RADIUS + high / eye.tall) / l, told = this.at(eye.at[0] * foot, eye.at[1] * foot, eye.at[2] * foot) ?? [LEAST, THICK], level = told[0] + told[1] * 0.21;
++    const lo = Math.min(SHADES.length - 1, Math.max(0, Math.floor(Math.log2((0.6 * up * eye.cell * SHADE) / SHADES[0])))), end = Math.sqrt(2 * RADIUS * (l - RADIUS)) + Math.sqrt(2 * RADIUS * 5000 * eye.tall), last = SHADES.findIndex((h) => h * HOLDS > end), hi = Math.max(lo, last < 0 ? SHADES.length - 1 : last); this.span = [lo, hi];
++    if (this.asked.some((k) => k !== null) || lit < -0.1 - Math.sqrt(Math.max(0, 1 - (RADIUS / l) ** 2))) return; /* (Cloud maps on their way come first; and where all that is in sight lies in the night there is no shade to tell.) */
++    let next = -1, there = true; for (let k = lo; k <= hi; k += 1) {
++      const m = this.shades[k]; let fresh = m !== null && m.step === this.step; if (m !== null && fresh) { const j = m.job, x = k === lo ? 0 : SHADES[k] * HOLDS * 0.5, p = Math.max(8, eye.cell * Math.hypot(up, x)) / Math.max(8, j.cell * Math.hypot(m.up, x)); fresh = this.away(m, at, l, high, sun, eye.tall) < (k === SHADES.length - 1 ? 0.04 : 0.125) * SHADES[k] && dot(j.sun, sun) > 1 - 1e-5 && Math.abs(Math.log(p)) < 0.2 && Math.abs(Math.log(j.tall / eye.tall)) < 0.1; }
++      if (fresh) continue; this.late += 1; if (this.laying?.own.job.shade === k) continue; if (next < 0 || (there && m === null)) { next = k; there = m !== null; }
++    }
++    if (next < 0 || this.wants !== null) return; const mid = this.crossing(at, l, high, sun, level * eye.tall), c = Math.sqrt(dot(mid, mid)), want = { step: this.step, up, job: { shade: next, middle: [mid[0] / c, mid[1] / c, mid[2] / c] as Three, level, sun, at, ground: high / eye.tall, tall: eye.tall, cell: eye.cell, from: this.maps.map((m, k) => (m === null ? null : { middle: m.middle, drift: this.drifts[k] })), sky, seed: this.seed, broad: this.broad } }; this.wants = want;
++    void this.helper(want.job).then((map) => { if (this.wants !== want) return; this.wants = null; this.laying = { map: map as ShadeMap, own: { ...want, slot: -1 }, row: 0 }; }, () => { if (this.wants === want) this.wants = null; });
++  }
++  /** How far a map's middle lies from where the sun's way through the ground under the eye crosses its level (metres). */
++  private away(m: Shade, at: Three, l: number, high: number, sun: Three, tall: number): number { const level = m.job.level * tall, P = this.crossing(at, l, high, sun, level), r = Math.hypot(...P); return Math.hypot(...P.map((v, c) => v / r - m.job.middle[c])) * RADIUS; }
++  /** Some rows of a new map on to the card; when it is whole it takes the old one's place. */
++  private lay(gl: WebGL2RenderingContext): void {
++    const c = this.start(gl), j = this.laying; if (j === null) return; const k = j.own.job.shade; if (j.own.slot < 0) { const used = (): number[] => this.shades.flatMap((s) => (s === null ? [] : [s.slot])); if (used().length === SLOTS) { const out = this.shades.findIndex((s, i) => s !== null && (i < this.span[0] || i > this.span[1])); this.shades[out < 0 ? k : out] = null; } const have = used(); j.own.slot = Array.from({ length: SLOTS }, (_, i) => i).find((i) => !have.includes(i)) ?? 0; }
++    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.shade); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, j.row, j.own.slot, SHADE, ROWS, 1, gl.RGBA, gl.HALF_FLOAT, j.map.map, j.row * SHADE * 4); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.activeTexture(gl.TEXTURE0); j.row += ROWS; if (j.row >= SHADE) { this.shades[k] = j.own; this.laying = null; }
+   }
+   /** A map on to the card, and out of it how high and low its clouds reach, halved again and again. */
+   private put(c: NonNullable<Clouds['card']>, m: CloudMap): void {
+@@ -122,19 +228,28 @@ export class Clouds {
+     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(null); this.clear(gl);
+   }
+   private start(gl: WebGL2RenderingContext): NonNullable<Clouds['card']> {
+-    if (this.card !== null && this.card.gl === gl) return this.card;
++    if (this.card !== null && this.card.gl === gl) return this.card; this.shades.fill(null); if (this.laying !== null) { this.laying.row = 0; this.laying.own.slot = -1; }
+     gl.getExtension('EXT_color_buffer_float');
+     const program = (f: string): Program => {
+       const p = gl.createProgram() as WebGLProgram; for (const [kind, text] of [[gl.VERTEX_SHADER, cloudV], [gl.FRAGMENT_SHADER, f]] as const) { const s = gl.createShader(kind) as WebGLShader; gl.shaderSource(s, text); gl.compileShader(s); gl.attachShader(p, s); } gl.linkProgram(p);
+       if (gl.getProgramParameter(p, gl.LINK_STATUS) !== true && !gl.isContextLost()) throw new Error(`clouds: ${gl.getProgramInfoLog(p)} ${(gl.getAttachedShaders(p) ?? []).map((s) => gl.getShaderInfoLog(s)).join(' ')}`);
+       const at: Program['at'] = {}, many = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number; for (let k = 0; k < (many || 0); k += 1) { const u = gl.getActiveUniform(p, k); if (u !== null) at[u.name.replace('[0]', '')] = gl.getUniformLocation(p, u.name); } return { p, at };
+     };
+-    gl.activeTexture(gl.TEXTURE4); const layers = (format: number, levels: number, min: number, filter: number): WebGLTexture => { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levels, format, MAP, MAP, HALVES.length); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, filter); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.CLAMP_TO_EDGE); return t; };
+-    const map = layers(gl.RGBA16F, 1, gl.LINEAR, gl.LINEAR), roof = layers(gl.RG16F, COARSER + 1, gl.NEAREST_MIPMAP_NEAREST, gl.NEAREST), aside = gl.createTexture() as WebGLTexture, frame = gl.createFramebuffer() as WebGLFramebuffer, lump = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.bindTexture(gl.TEXTURE_2D, aside); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, MAP, MAP); gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, aside, 0); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.bindTexture(gl.TEXTURE_3D, lump); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texStorage3D(gl.TEXTURE_3D, 4, gl.RGBA8, LUMP, LUMP, LUMP); gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, LUMP, LUMP, LUMP, gl.RGBA, gl.UNSIGNED_BYTE, this.picture); gl.generateMipmap(gl.TEXTURE_3D); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.bindTexture(gl.TEXTURE_3D, null); gl.activeTexture(gl.TEXTURE0);
+-    this.card = { gl, look: program(cloudF), tops: program(topsF), coarser: program(coarserF), frame, map, roof, lump, none: gl.createVertexArray() as WebGLVertexArrayObject }; for (const m of this.maps) if (m !== null) this.put(this.card, m); return this.card;
++    gl.activeTexture(gl.TEXTURE4); const layers = (format: number, levels: number, min: number, filter: number, side: number = MAP, many: number = HALVES.length): WebGLTexture => { const t = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, levels, format, side, side, many); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, min); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, filter); for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.CLAMP_TO_EDGE); return t; };
++    const map = layers(gl.RGBA16F, 1, gl.LINEAR, gl.LINEAR), roof = layers(gl.RG16F, COARSER + 1, gl.NEAREST_MIPMAP_NEAREST, gl.NEAREST), shade = layers(gl.RGBA16F, 1, gl.LINEAR, gl.LINEAR, SHADE, SLOTS), aside = gl.createTexture() as WebGLTexture, frame = gl.createFramebuffer() as WebGLFramebuffer, lump = gl.createTexture() as WebGLTexture; gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.bindTexture(gl.TEXTURE_2D, aside); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RG16F, MAP, MAP); gl.bindFramebuffer(gl.FRAMEBUFFER, frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, aside, 0); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindTexture(gl.TEXTURE_2D_ARRAY, null); gl.bindTexture(gl.TEXTURE_3D, lump); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); gl.texStorage3D(gl.TEXTURE_3D, 4, gl.RGBA8, LUMP, LUMP, LUMP); gl.texSubImage3D(gl.TEXTURE_3D, 0, 0, 0, 0, LUMP, LUMP, LUMP, gl.RGBA, gl.UNSIGNED_BYTE, this.picture); gl.generateMipmap(gl.TEXTURE_3D); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_NEAREST); gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.bindTexture(gl.TEXTURE_3D, null); gl.activeTexture(gl.TEXTURE0);
++    this.card = { gl, look: program(cloudF), tops: program(topsF), coarser: program(coarserF), frame, map, roof, lump, none: gl.createVertexArray() as WebGLVertexArrayObject, shade }; for (const m of this.maps) if (m !== null) this.put(this.card, m); return this.card;
++  }
++  /** What the land's program must be told for the clouds' shade (cloud-words.ts CLOUD_SHADE). A map that isn't there, or that the eye has gone too far from, is stood in for by the next wider one. */
++  private handShade(gl: WebGL2RenderingContext, at: Program['at'], eye: Eye): void {
++    const c = this.start(gl), sky = this.sky as Sky, N = this.numbers, by = windOf(sky.drift), S = this.sun, E = turned(eye.at, by), l = Math.sqrt(dot(E, E)), up = Math.max(1, eye.up ?? l - RADIUS), high = Math.max(0, l - RADIUS - up), [lo, hi] = this.span; let level = 0, foot: Three = E; N.sz.fill(-1);
++    if (S !== null) { const sun = turned(S, by), first = this.shades.find((m, k) => m !== null && k >= lo && k <= hi); if (first) level = first.job.level * eye.tall; foot = this.crossing(E, l, high, sun, level);
++      for (let k = lo; k <= hi; k += 1) for (let j = k; j <= hi; j += 1) { const m = this.shades[j]; if (m === null || this.away(m, E, l, high, sun, eye.tall) + SHADES[k] * HOLDS > SHADES[j] * 0.98) continue; const ways = across(m.job.middle); for (const [w, out] of [[ways[0], N.se], [ways[1], N.sn]] as const) { const back = turned(w, -by); for (let q = 0; q < 3; q += 1) out[k * 4 + q] = back[q] / (2 * SHADES[j]); out[k * 4 + 3] = 0.5 + dot(w, E) / (2 * SHADES[j]); } N.sz[k * 2] = m.job.level * eye.tall; N.sz[k * 2 + 1] = m.slot; break; } }
++    const from = turned(foot, -by); for (let q = 0; q < 3; q += 1) from[q] -= eye.at[q]; gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.shade); gl.uniform1i(at.uSMap, 5); gl.activeTexture(gl.TEXTURE0);
++    gl.uniform4fv(at.uSE, N.se); gl.uniform4fv(at.uSN, N.sn); gl.uniform2fv(at.uSZ, N.sz); gl.uniform3fv(at.uSEye, eye.at); gl.uniform3fv(at.uSFoot, from); gl.uniform4f(at.uSHow, l - RADIUS, l, eye.tall, level); gl.uniform3f(at.uSOf, lo, Math.max(lo, hi), Math.log2(SHADES[0] * HOLDS));
+   }
+-  /** What a program that looks clouds up must be told (cloud-words.ts CLOUD_BODY): the clouds' own program, and the land's for its shade. */
++  /** What a program that looks clouds up must be told: the clouds' own (cloud-words.ts CLOUD_BODY), or the land's for its shade. */
+   hand(gl: WebGL2RenderingContext, at: Program['at'], eye: Eye): void {
++    if ('uSMap' in at) { this.handShade(gl, at, eye); return; }
+     const c = this.start(gl), sky = this.sky as Sky, N = this.numbers, by = windOf(sky.drift), E = turned(eye.at, by), l = Math.sqrt(dot(eye.at, eye.at)); let top = 0, floor = 1e9;
+     for (let k = 0; k < HALVES.length; k += 1) { const m = this.maps[k]; N.half[k] = m === null ? 0 : 1 / HALVES[k]; if (m === null) continue; N.e.set(m.e, k * 3); N.n.set(m.n, k * 3); N.from[k * 2] = dot(E, m.e); N.from[k * 2 + 1] = dot(E, m.n); if (m.any) { top = Math.max(top, m.top); floor = Math.min(floor, m.floor); } }
+     const long = HEAP * ROUND_IN; for (let k = 0; k < 3; k += 1) { N.eye[k] = E[k]; N.lump[k] = E[k] / long - Math.floor(E[k] / long); } const co = Math.cos(by), si = Math.sin(by); N.turn.set([co, 0, si, 0, 1, 0, -si, 0, co]); N.how.set([l - RADIUS, l, eye.tall, eye.cell]); N.shell.set([floor, top]);
+@@ -166,5 +281,5 @@ export class Clouds {
+     gl.uniform4f(at.uSee, (eye.w * eye.cell) / 2, (eye.h * eye.cell) / 2, lens[0], lens[1]); gl.uniformMatrix3fv(at.uWay, false, [R[0], R[1], R[2], D[0], D[1], D[2], H[0], H[1], H[2]]); gl.uniform3fv(at.uSun, look.sun); for (let k = 0; k < 12; k += 1) N.cloud[k] = look.cloud[k] * (k < 3 ? 1 + (AFAR[k] - 1) * Math.min(1, Math.max(0, Math.log(Math.max(1, up) / 1e4) / Math.log(11))) : 1); gl.uniform3fv(at.uCloud, N.cloud); gl.uniform3fv(at.uThere, look.there); gl.uniform3fv(at.uRound, look.round); gl.uniform4fv(at.uAirClean, look.air.uAirClean); gl.uniform4fv(at.uAirLow, look.air.uAirLow); gl.uniform2fv(at.uAirBend, look.air.uAirBend);
+     gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null); this.clear(gl);
+   }
+-  clear(gl: WebGL2RenderingContext): void { for (const [t, k] of [[gl.TEXTURE_2D_ARRAY, 4], [gl.TEXTURE_3D, 6], [gl.TEXTURE_2D_ARRAY, 7]] as const) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(t, null); } gl.activeTexture(gl.TEXTURE0); }
++  clear(gl: WebGL2RenderingContext): void { for (const [t, k] of [[gl.TEXTURE_2D_ARRAY, 4], [gl.TEXTURE_2D_ARRAY, 5], [gl.TEXTURE_3D, 6], [gl.TEXTURE_2D_ARRAY, 7]] as const) { gl.activeTexture(gl.TEXTURE0 + k); gl.bindTexture(t, null); } gl.activeTexture(gl.TEXTURE0); }
+ }
+diff --git a/app/lib/backdrops/starfieldplus/terrain/round/round.ts b/app/lib/backdrops/starfieldplus/terrain/round/round.ts
+index 059d34a06..a2458efa3 100644
+--- a/app/lib/backdrops/starfieldplus/terrain/round/round.ts
++++ b/app/lib/backdrops/starfieldplus/terrain/round/round.ts
+@@ -191,7 +191,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) {
+   /** One picture's work before it is drawn: `dt` seconds since the last. Its canvas or frame is bound again after. */
+   prepare(gl: WebGL2RenderingContext, eye: Eye, dt: number, into: WebGLFramebuffer | null = null, most = this.knobs.skins): void {
+     this.start(gl); if (gl.isContextLost()) return;
+-    this.sky?.prepare(gl, eye);
++    this.sky?.prepare(gl, eye, this.look.sun);
+     this.frame += 1; this.told.made = this.told.corners = 0;
+     // THE BUDGET IS NEVER PASSED: where there is too much land in sight, first flat nodes may do with fewer corners, then all steps grow a little wider; and both go back when they may.
+     // They go back only as far as still fits, tried now and then: else a full picture would swing to and fro with the eye still.
