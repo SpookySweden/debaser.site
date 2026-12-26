@@ -43,7 +43,7 @@ export function* airing(v: Volume, on: readonly boolean[], eye: Eye, n = KNOTS, 
       const knots: number[] = [];
       for (let i = 0; i < n; i += 1) if ((i * step - 1) ** 2 + y * y + z * z <= 0.94) knots.push(i);
       knots.forEach((i, nth) => ways.set([i * step - 1 - step / 2, y, z, 1, 0, 0], nth * 6));
-      const looked = knots.length === 0 ? null : lookedMany(v, on, ways, knots.length, 0.5, 1, how, had);
+      const looked: Looked | null = knots.length === 0 ? null : lookedMany(v, on, ways, knots.length, 0.5, 1, how, had);
       had = looked ?? had;
       for (let nth = 0; nth < knots.length; nth += 1) {
         const i = knots[nth];
