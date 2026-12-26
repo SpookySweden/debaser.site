@@ -2,6 +2,7 @@
  * INTO A GAS WORLD, what is made ready out of sight, one piece a picture: on the way there its drawing is practised on a small world of no name, for the first pictures of anything are slow till the browser
  * has learned the code; and as a world's own air has come, its helper threads are told it and its kernel is laid out before it is shown. `live.ts` says when; till a world is ready the ball stays as it was.
  */
+import { bandedDisc } from '../closeup';
 import { drawGas, drawGasRing, roomAhead, viewed } from './draw';
 import { practiceSkin, practised } from './helper';
 import type { GasLook } from './looks';
@@ -35,6 +36,8 @@ const GROWS = 8;
 let laid = false;
 /** How it lies, a little aslant (as the page has it, in a list of its own kind). */
 const FRAME = Float64Array.from([0.998, 0.04, 0.05, 0.05, -0.98, -0.19, 0.04, 0.19, -0.98]);
+/** In how many of its pictures the striped ball is practised too. */
+const STRIPES = 60;
 /** One picture of it; false: there is none to do now. */
 export function practise(look: GasLook, clock: number, w: number, h: number): boolean {
   const skin = PRACTICE.left > 0 ? practiceSkin() : null;
@@ -56,6 +59,8 @@ export function practise(look: GasLook, clock: number, w: number, h: number): bo
   if (ringed && height > 0) drawGasRing(sheet, wide, high, v, look, 3, 1);
   drawGas(sheet, wide, high, v, look, skin, alone ? 6 : 80);
   if (ringed && height > 0.4) drawGasRing(sheet, wide, high, v, look, 3, 1, true);
+  // (And the striped ball as it always was, which stands till the air comes: from 200 cells across its radius up it is drawn a run at a time, seen as a cap, and the first picture of that took 70 ms.)
+  if (n < STRIPES) bandedDisc(PRACTICE.sheet, WIDE, HIGH, WIDE / 2 + 0.4, 190.3 + n * 0.7, 201.5 + n * 1.5, -0.5, -0.4, -0.75, 0xffa0b060, 0xff302418, 5, 0.21, 1.3 + n * 0.01, 116, 0xfff0f0e0, 0.021, 1.45 - n * 0.004, FRAME, undefined, null);
   if (PRACTICE.left <= 0) endPractice();
   return true;
 }
