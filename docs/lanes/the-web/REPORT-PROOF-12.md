@@ -1,9 +1,24 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
 Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
-**Still being measured.** What stands here was seen by 02:26Z.
+**Still being measured.** What stands here was seen by 02:43Z.
 
-## First, what isn't right
+## FROM OUTSIDE: red, and the cause is found: the helper that weaves fails once, and nobody ever asks it again
+Universe 523, hour of 60, minute 24, one page alone, `--way '["shape","past","map",1000,316,100,30]'`, twice:
+| | From the shape in the dark | From the map (minute 14, alone) |
+|---|---|---|
+| 285 to 313 million | **NEVER; not one leaf asked for; `LACKS` to the end** | laid at once |
+| Patches | 2, 3, 4, 5 come, none is woven | come and are woven |
+
+`stills/proof-12-from-outside.png`: left from the map, right from outside.
+**What happens** (every word to and from the helper, `asks.json`): at the shape it weaves the box (depth 0) in all three ways; then at 56.7 s the page asks for `leaf 1 way 0 from 0`, depth 1 in a second way, and 0.1 s later the helper answers **`failed: its leaves are listed already`** (first run: at 61.0 s, the same order). After that no leaf is ever asked for: patches only. So it is **neither the order nor the room.**
+1. **`web-loom.ts`, `next`:** `if (it.bend !== undefined && it.ground.depth > 0) it.over = null;` with the words "under the map one looks straight ahead: no other way of it is ever asked for". Past the map the eye turns, and depth 1 is asked for in its other ways; then `dotsFor(null)` throws. By the log of the file it came with web-memory's f926123a8.
+2. **`web-thread.ts`, `startWeaving`:** an order for leaves has the number 0, so its `failed` is nobody's (`data.id === id` never holds for it), `weaves` stays full, and `weave()` returns at once for good. **Any** single failure of a leaf ends the weaving for as long as the page is open. That one is to be cured whatever becomes of the first.
+
+`journey-6`'s ride begins at the shape as well: the same words in its helper would settle that it is the same fault. The counter-proof (the one line of 1 left out, same way) is running.
+
+## What else isn't right
+0. **BLACK ON THE WAY OUT in 523** (hour of 60, page alone; begun at the map, so not the fault above): at 313 million, minute 19.6 to 20.0, **no web at all for a whole stand of 25 s,** only the map's points, and still so on coming to 956 million. `stills/proof-12-black-on-the-way-out.png`: 316 in; 313 out after 4 s and after 25; 956 on coming there. The leaves of depths 1 and 2 of the chain of 14.4 had been let go while one was near; `patch 1 anew` came at 299 s, and nothing stood for it. (`web-hold.ts`, `under-pane.ts`.)
 1. **Threads stand double in 523 at 346 million light-years** (hour of 30 minutes, minute 10.2, after 25 s of rest). `stills/proof-12-threads-double.png`: left after 4 s, right after 25. Every thread is there twice, some ten cells apart. At that moment depth 1 was of a chain begun anew (minute 9.66), depths 0 and 2 still of the one before (8.23), and two pictures lay over each other. Seen once in two runs; whether it passes or stays isn't known yet. By the code it is `under-pane.ts` (a chain comes depth by depth) with `web-near.ts` (how the pictures are laid over each other).
 2. **When a chain's minutes run out, a new one is asked for before the leaves one is looking at.** `under-pane.ts`, `ask`: `if (minute > first.until + 0.25 * ...) return anew()` stands before the leaves of the depths in the picture. In 523 (hour of 60) the chain of minute 14.9 runs out at 15.8, and at 131 s depth 4, the one in the picture, waited for its leaves behind `patch 1 anew`.
 
