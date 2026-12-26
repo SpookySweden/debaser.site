@@ -42,4 +42,8 @@ module.exports = {
   tide: [['toward-make.ts', 'take(partsOf(room, sheet, many, true, laid));', 'void laid; take(partsOf(room, sheet, many, true));']],
   /** The way's eye stands as near as the map's would if it had not spread. */
   lens: [['toward-pane.ts', '(baseOf(w, h) * widthAt(f))', '(baseOf(w, h) + 0 * f)']],
+  /** What the picture waits for counts as any other: it may come only if there is room, and nobody ends the wait. */
+  stands: [['web-hold.ts', 'if (seen) return names.includes(name) ? 0 : 1;', 'if (seen) return 1 + 0 * names.length;'], ['under-pane.ts', 'const WAITS_MOST = [1200, 3600]', 'const WAITS_MOST = [1e9, 1e9]']],
+  /** (Not left out: what may come is written down each time it is asked.) */
+  told2: [['web-hold.ts', '  return { may: (name, way) => fits.has(`${name} ${way}`), goes };', '  (globalThis as { __shared?: (s: string) => void }).__shared?.(`sees ${looks.sees} names ${looks.names.join()} most ${(most / MB).toFixed(0)} | ${all.map((it) => `d${it.depth}n${it.name}:${(it.bytes[2] / MB).toFixed(0)}/${(it.full[2] / MB).toFixed(0)}${fits.has(`${it.name} 2`) ? "+" : "-"}`).join(" ")} goes ${goes.map((g) => g.name).join()}`);\n  return { may: (name, way) => fits.has(`${name} ${way}`), goes };']],
 };

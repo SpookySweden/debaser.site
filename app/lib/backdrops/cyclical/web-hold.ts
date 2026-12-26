@@ -25,22 +25,59 @@ function rankOf({ name, depth: k }: Holding, way: number, { sees, depth, ahead, 
   if (seen) return names.includes(name) ? 0 : 1;
   return k === sees + 1 ? 2 : k === 0 && depth < 1.6 ? 3 : 4 + Math.abs(k - depth);
 }
-/** Which ways of which patches may be there, the nearest first until the limit is reached (what is in the picture always), and which have to go for it. */
+/** All of a patch's leaves of a way are there. */
+const wholeOf = ({ bytes, full }: Holding, way: number): boolean => full[way] > 0 && bytes[way] >= full[way] * 0.999;
+/** Nobody waits without an end (`under-pane.ts`): what the picture has waited for too long may come, limit or none. */
+export const WAITS = { long: false };
+/**
+ * Which ways of which patches may be there, the nearest first until the limit is reached, and which have to go for it. WHAT ONE LOOKS AT COMES FIRST: the patches of the picture always may; nothing farther ahead while any of those isn't whole. ONE DEPTH AFTER THE OTHER: where a patch takes an older one's place,
+ * that one's leaves stand for it till its own are all there, and then go at once; and no other depth begins with that meanwhile. So no more than one depth is ever there twice.
+ */
 export function shared(all: readonly Holding[], looks: Looks): { may: (name: number, way: number) => boolean; goes: { name: number; way: number }[] } {
-  const list = all.flatMap((it) => [0, 1, 2].map((way) => ({ it, way, rank: rankOf(it, way, looks) }))).sort((a, b) => a.rank - b.rank || b.it.name - a.it.name || a.way - b.way);
-  const most = leavesMost();
+  const older = (it: Holding, way: number): Holding[] => all.filter((o) => o.depth === it.depth && o.name < it.name && o.bytes[way] > 0);
   const fits = new Set<string>();
-  let sum = 0;
+  const stands = new Set<string>();
+  const past = new Set<string>();
+  const list = all.flatMap((it) => [0, 1, 2].map((way) => ({ it, way, rank: rankOf(it, way, looks) }))).sort((a, b) => a.rank - b.rank || b.it.depth - a.it.depth || b.it.name - a.it.name || a.way - b.way);
+  // (The finest first: of that one sees most.)
+  let turns = 0;
+  let lacks = false;
   for (const { it, way, rank } of list) {
+    if (rank > 0) break;
+    // (One that a newer one has followed is never woven any more: nobody waits for it.)
+    if (all.some((o) => o.depth === it.depth && o.name > it.name)) continue;
+    const had = older(it, way);
+    if (wholeOf(it, way)) {
+      for (const o of had) past.add(`${o.name} ${way}`);
+      continue;
+    }
+    lacks = true;
+    // (Of the older ones the last stands for it.)
+    had.forEach((o, i) => (i === had.length - 1 ? stands : past).add(`${o.name} ${way}`));
+    if (had.length > 0) turns += 1;
+    if (had.length > 0 && turns > 1 && !WAITS.long && it.bytes[way] === 0) past.add(`wait ${it.name} ${way}`);
+  }
+  const most = leavesMost();
+  let sum = 0;
+  let over = false;
+  for (const { it, way, rank } of list) {
+    const its = `${it.name} ${way}`;
+    if (past.has(its) || past.has(`wait ${its}`)) continue;
+    const shown = rank === 0 || stands.has(its);
+    // (What is there already may stay while there is room; what isn't waits for the picture.)
+    if (!shown && (over || (lacks && it.bytes[way] === 0))) continue;
     sum += Math.max(it.bytes[way], it.full[way] > 0 ? it.full[way] : HOLDS.way * MB);
-    if (rank > 0 && sum > most) break;
-    fits.add(`${it.name} ${way}`);
+    if (!shown && sum > most) {
+      over = true;
+      continue;
+    }
+    fits.add(its);
   }
   let there = all.reduce((s, { bytes }) => s + bytes[0] + bytes[1] + bytes[2], 0);
   const goes: { name: number; way: number }[] = [];
   for (const { it, way } of list.reverse()) {
-    if (there <= most) break;
-    if (it.bytes[way] === 0 || fits.has(`${it.name} ${way}`)) continue;
+    const its = `${it.name} ${way}`;
+    if (it.bytes[way] === 0 || fits.has(its) || (there <= most && !past.has(its))) continue;
     there -= it.bytes[way];
     goes.push({ name: it.name, way });
   }
