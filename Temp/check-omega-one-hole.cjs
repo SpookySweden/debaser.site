@@ -31,7 +31,11 @@ const PLANTS = {
   'on when it is off': ['one-hole.ts', 'export const ONE_HOLE = { on: false };', 'export const ONE_HOLE = { on: true };', /SAME/],
   'a dot by chance': ['one-hole-fast.ts', 'k.dx[n] = dx;', 'k.dx[n] = dx + Math.random() * 0.01;', /TWICE/],
   'the kernel goes wrong': ['one-hole-fast.ts', 'RING.lag, RING.thick,', 'RING.lag, RING.thick * 1.001,', /KERNELS/],
+<<<<<<< HEAD
   'the dust kernel goes wrong': ['mass-draw.ts', 'THINS, stepsNow(), COPIES.up, COPIES.down', 'THINS, stepsNow(), COPIES.up, COPIES.down * 1.01', /KERNELS/],
+=======
+  'the dust kernel goes wrong': ['mass-draw.ts', 'THINS, perStep, COPIES.up, COPIES.down', 'THINS, perStep, COPIES.up, COPIES.down * 1.01', /KERNELS/],
+>>>>>>> origin/main
   'a light round the disc': ['one-hole.ts', 'x <= Math.min(w - 1, mx + half - 0.5); x += 1) pixels[y * w + x] = BLACK;', 'x <= Math.min(w - 1, mx + half - 0.5); x += 1) pixels[y * w + x] = x > mx + half - 1.5 ? 0xff888888 : BLACK;', /RUB OUT/],
   'gone as it touches the edge': ['mass-holes.ts', 'if (u >= 1) return null;', 'if (u > 0) return null;', /STEPS/],
   'one at once': ['one-hole-map.ts', 'if (!(f >= union.at && f < union.at + MEETS)) continue;', 'if (!(f >= union.at + MEETS / 2 && f < union.at + MEETS)) continue;', /STEPS/],
@@ -140,7 +144,13 @@ if (PART >= 1 && PART <= 4) {
   claim(`SAME: ${mass ? "claude/drawing-out's ending" : "main's map"}, ${PART % 2 === 1 ? 'resting' : 'whole'}`, () => {
     let base = '';
     try {
+<<<<<<< HEAD
       base = git('merge-base', 'HEAD', ref).trim();
+=======
+      // Joined on main as one commit, the shared ancestor is from before that ending: then its own commit is asked.
+      base = git('merge-base', 'HEAD', ref).trim();
+      if (mass && !git('show', `${base}:app/lib/backdrops/cyclical/drawing-in.ts`).includes('MASS =')) base = '939f5f85c';
+>>>>>>> origin/main
       git('show', `${base}:app/lib/backdrops/cyclical/sim.ts`);
     } catch {
       return `NOT LOOKED AT: there is no ${ref} here`;

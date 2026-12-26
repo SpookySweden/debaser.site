@@ -319,8 +319,11 @@ export type HolesAsk = {
   cell: (x: number, y: number) => { x: number; y: number };
   disc: (mass: number, grown: number, f?: number) => number; grown: ((k: number, f?: number) => number) | null;
   ink: (i: number, f?: number) => number; size: (i: number) => number; one: (i: number, f?: number) => boolean;
+<<<<<<< HEAD
   /** In the ending's first moments, how far they have come (0 to 1): round a hole the live map's dust thins out, the ending's doesn't, and each goes over at its own turn. */
   come?: number;
+=======
+>>>>>>> origin/main
   /** What the inks are made of: the page's colours, and the way of seeing. */
   palette?: unknown; layer?: string;
   /** How the picture goes round, in cells (0: it doesn't). */
@@ -611,7 +614,12 @@ export function eachWay(x: number, y: number, reach: number, { w, h, ws, hs }: P
 
 /** What is on the picture already, bent round every hole of it (its threads, its dust), by all of them together. */
 export function bendRound(pixels: Uint32Array, ask: HolesAsk, shown: readonly Shown[]): void {
+<<<<<<< HEAD
   for (const one of shown) for (const l of one.lenses) if (l.r >= 1) eachWay(l.x, l.y, l.r * BENDS, ask, (dx, dy) => bendOne(ask.w, ask.h, l.x + dx, l.y + dy, l.r * BEND.ring, ask.flat === null || (ask.come !== undefined && luck(one.id, 95) >= ask.come)));
+=======
+  const lenses = shown.flatMap((one) => one.lenses).filter((l) => l.r >= 1);
+  for (const l of lenses) eachWay(l.x, l.y, l.r * BENDS, ask, (dx, dy) => bendOne(ask.w, ask.h, l.x + dx, l.y + dy, l.r * BEND.ring, ask.flat === null));
+>>>>>>> origin/main
   bendAll(pixels, ask.w, ask.h);
 }
 

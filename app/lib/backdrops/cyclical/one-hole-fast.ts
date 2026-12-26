@@ -80,11 +80,14 @@ export function add(id: number, at: number, dx: number, dy: number, beam: number
   n += 1;
   if (n === MANY) lay();
 }
+<<<<<<< HEAD
 /** The ring last worked out is let go of: in the ending its pull knows the whole of its universe. */
 export function forgetHole(): void {
   hole = null;
   given = null;
 }
+=======
+>>>>>>> origin/main
 const SPOT = { x: 0, y: 0 };
 const LEANS = new Float64Array(SAME.ids).fill(NaN);
 const LEANT = new Float64Array(SAME.ids).fill(NaN);

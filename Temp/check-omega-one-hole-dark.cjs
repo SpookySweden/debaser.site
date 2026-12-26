@@ -8,7 +8,10 @@
  *   ONE STAGE: the same galaxy is at the same stage at the same moment in both views;
  *   LETS GO: what a hole bends comes back to its place over more than a second as the dark takes the hole, never at once;
  *   NECK: where a hole goes in the dark swells out round, with no ruled piece (no more than 30 rows one above the other at 49:36, resting);
+<<<<<<< HEAD
  *   BESIDE: a hole that all but touches the dark where that is swollen towards another one is reached for as well: the dark takes notice of it before it stands against it;
+=======
+>>>>>>> origin/main
  *   NO NAME: while the map is drawn out no name comes up by itself;
  *   EVERYBODY: three pages of the same moments, begun at others, at another pace, one of them rolled in and out on its way: every dot of every tiny ring is the same, 0 apart;
  *   AT REST: the tiny rings of the resting map, worked out every tenth of a second, are never behind by more than what changes from one picture to the next in any case;
@@ -31,7 +34,10 @@ const PLANTS = {
   'a band for each view': ['mass-holes.ts', 'wide: BAND_OUT.wide * c01', 'wide: (300 / s) * BAND_OUT.wide * c01', /ONE STAGE/],
   'the bend by nearness': ['mass-holes.ts', 'const bend = 1 - soft((since + LETS_GO.before) / (LETS_GO.before + LETS_GO.after));', 'const bend = 1 - 0.8 * near;', /LETS GO/],
   'the neck cut off': ['mass-draw.ts', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1 + swells)', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1)', /NECK/],
+<<<<<<< HEAD
   'the straight edge only': ['mass-holes.ts', 'darks.forEach((d, k) => (d.near = near[k]));', '', /BESIDE/],
+=======
+>>>>>>> origin/main
   'a name by itself': ['light-way.ts', 'if (massAt(state.cycle.n, state.rails.f)) return;', '', /NO NAME/],
   'tiny rings that stand still': ['one-hole-map.ts', 'under: 3.2, step: 0.1', 'under: 3.2, step: 2', /AT REST/],
   'all in one picture': ['one-hole-map.ts', 'const part = (id % TINY.turns) / TINY.turns;', 'const part = 0;', /BY TURNS/],
@@ -40,7 +46,11 @@ const PLANTS = {
   'a box too small': ['one-hole.ts', 'SUMS.boxes.push(a0, a1, b0, b1);', 'SUMS.boxes.push(a0, a1 - 1, b0, b1);', /BOXES/],
   'no dark in the block': ['block-dark.ts', 'coast.side !== undefined ? edgeDateAt(coast, x, y) : ', '', /BLOCK/],
 };
+<<<<<<< HEAD
 const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'BESIDE', 'NO NAME', 'EVERYBODY', 'AT REST', 'BY TURNS', 'BOXES', 'BLOCK'];
+=======
+const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'EVERYBODY', 'AT REST', 'BY TURNS', 'BOXES', 'BLOCK'];
+>>>>>>> origin/main
 const plant = PLANTS[process.env.DARK_PLANT ?? ''];
 if (process.env.DARK_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, DARK_CHILD: only, DARK_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -60,10 +70,14 @@ if (process.env.DARK_CHILD === undefined) {
   })();
   return;
 }
+<<<<<<< HEAD
 /** (The holes by the dark's edge in the picture last drawn, told for BESIDE.) */
 const told = (source) => { const end = 'return { ask, shown, bents: behindsOf(ask, shown), darks, marks };'; assert.ok(source.includes(end)); return source.replace(end, `globalThis.DARKS = darks; ${end}`); };
 const e = engine((file, given) => {
   const source = file.replace(/\\/g, '/').endsWith('cyclical/mass-holes.ts') ? told(given) : given;
+=======
+const e = engine((file, source) => {
+>>>>>>> origin/main
   if (plant === undefined || !file.replace(/\\/g, '/').endsWith(`cyclical/${plant[0]}`)) return source;
   assert.ok(source.includes(plant[1]), 'the plant finds its place');
   return source.split(plant[1]).join(plant[2]);
@@ -264,6 +278,7 @@ claim('NECK: the dark swells out round to a hole that goes in', () => {
   return `at the most ${most} rows one above the other`;
 });
 
+<<<<<<< HEAD
 claim('BESIDE: a hole beside a swelling is reached for too', () => {
   let [n, least] = [0, 1];
   const it = picture(46.5, 1);
@@ -285,6 +300,8 @@ claim('BESIDE: a hole beside a swelling is reached for too', () => {
   return `${n} times one all but touches: the dark has come at the least ${(least * 100).toFixed(0)} in 100 of its way to it`;
 });
 
+=======
+>>>>>>> origin/main
 claim('NO NAME: none comes up by itself in the ending', () => {
   const it = picture(47, 1);
   const { drawLightWay } = e.lib('cyclical/light-way.ts');

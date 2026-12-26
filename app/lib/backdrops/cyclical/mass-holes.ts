@@ -161,9 +161,12 @@ export function onesOf(cycle: Cycle & HolePlaces, now: Now, w: number, h: number
     const half = (GREAT_DARK.short + (GREAT_DARK.long - GREAT_DARK.short) * early ** 1.5) * s;
     if (gone < stays && y > -half * 2 && y < h + half * 2) marks.push({ y, r, k: body.id, gone, stays, half, grains: Math.round(GREAT_DARK.grains * heavy * heavy * (zoom > 1 ? 1.5 : 1)) + 4, swell: 0.403 * r * (1 - soft(gone / 0.3)) });
   }
+<<<<<<< HEAD
   // (Where the dark is swollen towards one hole, another beside it is as near as it is to THAT: or it would stand against the dark and the dark take no notice.)
   const near = darks.map((d) => Math.max(d.near, soft((2.6 - (d.x - ex - swollen(Math.floor(d.y), darks, marks, d)) / d.r) / 1.6)));
   darks.forEach((d, k) => (d.near = near[k]));
+=======
+>>>>>>> origin/main
   return { ask, shown, bents: behindsOf(ask, shown), darks, marks };
 }
 
@@ -175,6 +178,7 @@ export function layLineOf(now: Now, h: number, darks: readonly Dark[], marks: re
   layLine(h, ex, there, darks, marks);
   return there;
 }
+<<<<<<< HEAD
 /** How far the dark's edge bulges in row `y`: towards a hole that is near, about as wide as the hole; where one has just gone in it is a moment coming back. (`but`: without what it does towards that one.) */
 function swollen(y: number, darks: readonly Dark[], marks: readonly Mark[], but: Dark | null = null): number {
   let v = 0;
@@ -186,11 +190,27 @@ function swollen(y: number, darks: readonly Dark[], marks: readonly Mark[], but:
   for (const m of marks) if (m.swell > 0) v = Math.max(v, m.swell * Math.exp(-(((y + 0.5 - m.y) / (m.r * 1.2)) ** 2)));
   return v;
 }
+=======
+>>>>>>> origin/main
 /** The dark's edge in every row of the picture (`ex`, and bulging). */
 export function layLine(h: number, ex: number, there: boolean, darks: readonly Dark[], marks: readonly Mark[]): Float32Array {
   if (line.length !== h) line = new Float32Array(h);
   for (let y = 0; y < h; y += 1) {
+<<<<<<< HEAD
     line[y] = ex + (there ? swollen(y, darks, marks) : 0);
+=======
+    let v = 0;
+    if (there) {
+      // It bulges towards a hole that is near, about as wide as the hole; where one has just gone in it is a moment coming back.
+      for (const d of darks) if (d.near > 0) {
+        const q = (y + 0.5 - d.y) / (d.r * 1.15);
+        const sink = d.u > 0.5 ? 1 - soft((d.u - 0.5) * 2) * 0.35 : 1;
+        v = Math.max(v, 0.62 * d.r * d.near * sink * Math.exp(-q * q));
+      }
+      for (const m of marks) if (m.swell > 0) v = Math.max(v, m.swell * Math.exp(-(((y + 0.5 - m.y) / (m.r * 1.2)) ** 2)));
+    }
+    line[y] = ex + v;
+>>>>>>> origin/main
   }
   return line;
 }

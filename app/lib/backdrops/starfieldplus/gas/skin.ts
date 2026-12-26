@@ -176,8 +176,8 @@ function fillRow(air: GasAir, curls: Curls, l: number, from: number, row: number
   if (l >= HEADS_FROM) stampHeads(air, curls, l, from, row, many, out, at, mask);
 }
 
-/** A level's window with nothing in it yet. */
-export const newLevel = (l: number): Level => ({ cells: new Uint8Array(WINDOW * WINDOW * 4), tops: new Uint8Array(WINDOW * WINDOW), high: new Uint8Array(WINDOW * WINDOW), lit: new Uint8Array(WINDOW * WINDOW).fill(128), sun: -1, next: 0, dim: new Uint8Array(WINDOW * (WINDOW >> 5)), x: 0, y: 0, rowX: new Int32Array(WINDOW).fill(-(1 << 30)), rowY: new Int32Array(WINDOW).fill(-(1 << 30)), done: false, tile: Math.min(5, Math.max(2, l - 1)), row: new Uint8Array(WINDOW * (WINDOW >> 2)), stands: new Uint8Array((WINDOW >> 2) ** 2), fresh: new Uint8Array(WINDOW).fill(1) });
+/** A level's window with nothing in it yet. (So none of its rows is new to anyone: all 512 said and laid at once, empty, were a long picture for nothing.) */
+export const newLevel = (l: number): Level => ({ cells: new Uint8Array(WINDOW * WINDOW * 4), tops: new Uint8Array(WINDOW * WINDOW), high: new Uint8Array(WINDOW * WINDOW), lit: new Uint8Array(WINDOW * WINDOW).fill(128), sun: -1, next: 0, dim: new Uint8Array(WINDOW * (WINDOW >> 5)), x: 0, y: 0, rowX: new Int32Array(WINDOW).fill(-(1 << 30)), rowY: new Int32Array(WINDOW).fill(-(1 << 30)), done: false, tile: Math.min(5, Math.max(2, l - 1)), row: new Uint8Array(WINDOW * (WINDOW >> 2)), stands: new Uint8Array((WINDOW >> 2) ** 2), fresh: new Uint8Array(WINDOW) });
 /**
  * The windows brought round the place (`x`, `y`, in the map's squares) as far as level `want`, at most `rows` rows made; says how many it made. Coarse levels first: what is far is
  * wanted before what is near.

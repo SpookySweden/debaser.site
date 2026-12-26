@@ -20,6 +20,7 @@ import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus
 import { burnAt, fateAt, leftAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { BY_EDGE, massFrom } from './drawing-in';
+<<<<<<< HEAD
 import { COMES, drawMass, fetchHelpers, GREAT, letGoOfOld, greatDisc, type MassAsk } from './mass-draw';
 import { dropFabric, weaveAt, weaveOn, weaving } from './mass-weave';
 import { weighMass } from './mass-weigh';
@@ -31,6 +32,17 @@ import { bandAt, blackAt, discOf, dustShown, ENDS, goesOf, goingOf, holeThere, s
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM, universeTime } from './cycle';
 import { distanceShare } from './width-words';
 import { foldOn, goingRound, SHEET, wayOn } from './sheet';
+=======
+import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
+import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
+import { discAt, layDiscs, ONE_HOLE, planeOf } from './one-hole';
+import { seeRings } from './ring-inks';
+import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, fallingAt, gatherBehind, giveWay, givingWay, layBehinds, shownNow, type HolesAsk } from './one-hole-map';
+import { bandAt, blackAt, discOf, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
+import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM, universeTime } from './cycle';
+import { distanceShare } from './width-words';
+import { foldOn, SHEET, wayOn } from './sheet';
+>>>>>>> origin/main
 import { advance, CYCLICAL_SEED, gentleFrom, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, TAU_REF, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, thinOf, type Meeting } from './great';
@@ -44,7 +56,11 @@ import { dwarfSwarm, GIANT, giantOf, giantSwarm, readyGiants, swarmAt, type Swar
 import { lookOf, makeCache, stampable, stampAt, STAMPS, type Stamp } from './stamps';
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
 import { SOUP, webShows } from './soup';
+<<<<<<< HEAD
 import { putMass, weighLight, weighSmall, weighWeb, weightInks } from '../seeing/weigh-web';
+=======
+import { weighLight, weighSmall, weighWeb } from '../seeing/weigh-web';
+>>>>>>> origin/main
 import { burstInk, drawPairs, besideRide, inMeeting, lensFor, lensOf, markUnder, markWords, MEET, oneWith, oneWithAt, pairCam, pairJobs, pairLift, pairPlace, pairsAt, pairsInto, rideArm, rideEnd, riding, rideRoll, rideStep, rideTake, skyBehind } from './pair-map';
 import { clickedTo, forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
@@ -590,12 +606,15 @@ function buildPane(state: CyclicalState | null, values: Values, i: number, now: 
   };
   built.rails = seenRails(cycle, rails, built.rails);
   SHEET.flat = built.rails.flat === true;
+<<<<<<< HEAD
   // (What was kept of the universe before is let go of: a whole cycle hangs on each of these.)
   letGoOfOld();
   Object.assign(PRACTICE, { of: null, raw: null, seen: null });
   LAST_HOLES.ask = null;
   LAST_HOLES.shown = [];
   if (ONE_HOLE.on && SHEET.flat) fetchHelpers();
+=======
+>>>>>>> origin/main
   traitsOf(cycle);
   liftsOf(cycle);
   if (f >= STILL_FROM) makeNext(built);
@@ -2300,7 +2319,11 @@ export function endingAt(state: CyclicalState, env: EngineEnv): { black: boolean
 }
 /** THE DRAWING OUT: a picture of the map from the turn to POINT B. In its first moments the picture of before gives way to it, cell by cell. */
 let coming = new Uint32Array(0);
+<<<<<<< HEAD
 function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number, view: View, main: boolean, soon?: MassAsk['soon']): void {
+=======
+function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, pulse: number, view: View, main: boolean): void {
+>>>>>>> origin/main
   const { w, h } = env;
   const { cycle, rails, root } = state;
   MASS_K.is = main ? view.k / lensOf(state) : 1;
@@ -2314,7 +2337,11 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
   const shaped = view.z >= ZOOM.smudgeFrom || openAt(deep.height) > 0;
   const own = shaped ? (): void => drawMatter(state, pixels, w, h, view, heat, -1, seen, env.still === true) : null;
   pixels.fill(0);
+<<<<<<< HEAD
   const ask: MassAsk = {
+=======
+  drawMass(pixels, w, h, low, cycle, trueRails(rails), {
+>>>>>>> origin/main
     ink: (i) => (pairs === null ? inkOf(state, i, heat, 0, dwarfs) : burstInk(state, i, inkOf(state, i, heat, 0, dwarfs))),
     one: (i) => pairs !== null && oneWith(state, i) !== i,
     off: (i) => {
@@ -2326,6 +2353,7 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
     meal: (k) => holeInksOf(state, holeLookOf(cycle, k, rails.t, rails.f), 0, 0).meal,
     holes: ONE_HOLE.on ? { ...holesAsk(state, view, low, w, h), disc: (mass, grown) => greatDisc(rails.f, mass, grown, low.s / MASS_K.is, h, MASS_K.is), grown: null, ink: (i) => inkOf(state, i, heat, 0, dwarfs) } : null,
     helped: { made: { detail: state.detail, share: state.share, spread: state.spread }, cells: low.s / MASS_K.is, apart: MASS_K.is },
+<<<<<<< HEAD
     own: shaped, comes: soon === undefined ? hazeBefore(state, env, view, main) : undefined, soon, weave: soon === undefined ? weaveOf(state, view, low, env, main) : undefined,
   };
   // (WEIGHT is a chart of its own: what weighs, and none of the light.)
@@ -2339,10 +2367,15 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
   if (ask.comes === undefined && !weighs) dropThreads(cycle);
   // (Its threads are laid: the twin they were drawn of goes.)
   if (TWIN.of !== null && !weaving()) Object.assign(TWIN, { of: null, cycle: null, rails: null });
+=======
+    own: shaped,
+  }, palette, state.ground, env.still === true, own);
+>>>>>>> origin/main
   // Your black holes (POINTER's BLACK HOLE), as ever.
   if (main && !dropsHidden) for (const poke of root.pokes) {
     if (poke.kind !== 'hole') continue;
     const mass = pokeMass(CYCLICAL_CLOCK.now() - poke.at);
+<<<<<<< HEAD
     if (!(mass > 0)) continue;
     const [x, y, r] = [poke.x * low.s - low.ox, poke.y * low.s - low.oy, discOf(mass, low.s / MASS_K.is, h)];
     if (weighs) putMass(pixels, w, h, weightInks(palette, state.ground === 0 ? pixel(0, 0, 0) : state.ground), x, y, r, true);
@@ -2443,6 +2476,15 @@ function hazeBefore(state: CyclicalState, env: EngineEnv, view: View, main: bool
       if (state.detail !== 'low') drawBent(into, w, h, { ...low, tick: state.tick }, cycle, rails, state.palette as Palette, state.ground, behindLight(cycle) * webShows(rails.f));
     }),
   };
+=======
+    if (mass > 0) drawHole(state, pixels, w, h, poke.x * low.s - low.ox, poke.y * low.s - low.oy, discOf(mass, low.s / MASS_K.is, h), 0, dye(palette, PULSE_DYE), state.ground === 0 ? pixel(0, 0, 0) : state.ground);
+  }
+  if (SEEING.layer === 'weight') {
+    weighLight(pixels, w, palette, state.ground);
+  }
+  // (WHOLE lays its own chart round its box: `survey.ts` does this itself.)
+  if (root.charted !== true) comesOver(state, pixels, w, h, (before) => renderPane(state, before, palette, env, pulse, viewAt(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, view.k), main));
+>>>>>>> origin/main
 }
 /** In the first moments of the drawing out: `draw`, the picture of before, by the rails as they are and going round, where its cells have not given way yet. */
 export function comesOver(state: CyclicalState, pixels: Uint32Array, w: number, h: number, draw: (before: Uint32Array) => void): void {
@@ -2532,7 +2574,10 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
     massPane(state, pixels, palette, env, pulse, view, main);
     return;
   }
+<<<<<<< HEAD
   if (main) massSoon(state, palette, env, pulse, view);
+=======
+>>>>>>> origin/main
   if (SEEING.layer === 'weight' && rails.f >= WEIGHS.from) {
     weighed(state, pixels, palette, w, h, view, low, seen, cycle, rails, calm, momentOf(state) / Math.max(1, speed), main, env.still === true);
     return;

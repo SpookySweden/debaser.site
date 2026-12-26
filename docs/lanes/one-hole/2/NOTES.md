@@ -12,7 +12,11 @@
 
 | `ONE_HOLE` | `MASS` | |
 |---|---|---|
+<<<<<<< HEAD
 | off | off | main as it is now (d74f2349a, joined), cell for cell: 36 pictures, resting and whole (`check-omega-one-hole.cjs`, SAME) |
+=======
+| off | off | main as it is now (6bb9f3827, joined), cell for cell: 36 pictures, resting and whole (`check-omega-one-hole.cjs`, SAME) |
+>>>>>>> origin/main
 | **on** | **off** | `check-omega-holes-first.cjs`, all of it below |
 | off | on | the same cells as `claude/drawing-out` up to 46:00 and from 52:00 on. **From 47:00 to 51:00 not**: the band, the edge's place and the neck are changed by your own order, and they are the new ending's, not the holes' |
 | on | on | `check-omega-one-hole.cjs`, `check-omega-one-hole-dark.cjs` |
@@ -36,6 +40,7 @@
 
 ## `npm run verify` and the checks, on the joined code
 
+<<<<<<< HEAD
 Main is joined twice more: at 6bb9f3827 (954 commits) and at d74f2349a (200 more). THE BLOCK is main's own file whole; put back into it are `trueRails` in three places (the room's own galaxies, its holes, and before them the cut's own start in `block.ts`) and `goingRound` round both its `viewAt`. Its other new files read no place from the map's rails.
 
 - **`npm run verify` passes** on 386bbb633: lint without an error, tokens, types, build. A fresh copy first needs `npx next typegen`, or the types stop at Next's own `PageProps`.
@@ -52,6 +57,23 @@ Main is joined twice more: at 6bb9f3827 (954 commits) and at d74f2349a (200 more
 | `omega-where` | green | green here too, alone |
 
 - **Not run:** some 90 others the runner picks (the ground, ice, canyons, the forum, media): they read the same engine files or walk through `app/`, but nothing of the holes is in them.
+=======
+Main (6bb9f3827) is joined: 954 commits, only docs clashed, both sides kept.
+
+- **`verify`: its four parts pass** (lint without an error, tokens, types, build). A fresh copy first needs `npx next typegen`, or the types stop at Next's own `PageProps`.
+- **The twelve checks of black holes and of the ending:** eleven green, one red: `ending-dust`, its last claim, for the reason just below; its other three claims hold. Two of my own were red at first and it was the checks: RUB OUT drew one picture while the tiny rings now take turns over three; and since the freeze is mended a plant no longer showed, so there is a claim of its own now (GOES OUT: at 0.03 cells a ring has at most 1.3 in 100 of its light left).
+- **173 more that read this engine:** 163 green in one run, ten red. Each red one was run again, here and on main:
+
+| Red here | On main | |
+|---|---|---|
+| `omega-afterglow`, `omega-around`, `omega-disc`, `omega-slide` | red, the same | "another kernel than the .c makes": this machine's compiler makes other bytes. `ending-dust` is red for the same reason; its files are untouched since `claude/ending-swift` |
+| `starfieldplus-descent` | red, the same | a pinned print of the ground |
+| `starfieldplus-grand`, `cyclical-dive`, `starfieldplus` | red | too slow for their limits on this machine: 18.0 ms here and 17.5 on main, 15.6 and 17.1; the third stops at another of its speed limits each time |
+| `omega-where` | green | green here too, alone |
+| `omega-laws` | not judged | its test server (`next dev`) does not answer here, alone either |
+
+- **Not run:** the 86 others the runner picks (the ground, ice, canyons, the forum, media): they read the same engine files or walk through `app/`, but nothing of the holes is in them.
+>>>>>>> origin/main
 
 ## What it costs
 
@@ -97,6 +119,7 @@ It does not grow. The kernel for the stars holds another fixed 10.9 MB of its ow
 5. At 18 cells across 29 in 100 of a ring's lit cells come or go in one picture (66 before), at 6 cells 20 (36 before).
 6. Not looked at: a real browser; the look in other universes than 456 (three were only run for the freeze); PARALLEL's panes.
 
+<<<<<<< HEAD
 # The second landing: the new ending (`claude/new-ending`)
 
 `MASS.on` with `ONE_HOLE.on`; both **off** here.
@@ -197,6 +220,11 @@ During the ending the live map's threads and far dust stood by unused, 50 MB: dr
 
 
 **It goes on in `claude/new-ending`, from 386bbb633.** Not finished here: by your order it comes after the holes. What is there is right by its checks and was looked at: `ending-whole.mp4`, `ending-rest.mp4` (46:00 to 51:00).
+=======
+# The second landing: the new ending
+
+Not finished: by your order it comes after the holes. What is there is right by its checks and was looked at: `ending-whole.mp4`, `ending-rest.mp4` (46:00 to 51:00).
+>>>>>>> origin/main
 
 - **Cost** (middle / 95th, four skies picture by picture in turns, from before the last changes, which are to the live map's rings):
 

@@ -35,6 +35,8 @@ export function tendRows(skin: Skin, x: number, y: number, want: number, rows: n
   }
   return laid;
 }
+/** Nobody looks at this world any more: its windows are let go. */
+export function leaveRows(skin: Skin): void { if (serves === skin) { serves = null; came = null; skin.levels.length = 1; } }
 function lay(skin: Skin, made: RowsMade): number {
   const from = new Uint8Array(made.room as ArrayBuffer);
   let at = 0;

@@ -30,11 +30,19 @@ const PLANTS = {
 'far and many swapped': ['mass-draw.ts', 'const early = 1 - (born[k] - first) / Math.max(1e-6, last - first);', 'const early = heavy;', /RECORD/],
   'a line on the dark': ['mass-draw.ts', 'if (all <= 0) lay(x, y, BLACK);', 'if (all <= 0) lay(x, y, BLACK);\n      else if (all < 1) lay(x, y, inks.place, 0.5);', /NOTHING LAID ON/],
   'what stands at a hole bent too': ['mass-draw.ts', 'round(d, d.r + 0.7, (i) => (pixels[i] = 0));', '', /BEHIND/],
+<<<<<<< HEAD
   'the same flare for all': ['mass-band.ts', 'soft((together - 0.12) / 1.1)', '(0.8 + 0 * together)', /FLARE/],
   'red and dull swapped': ['mass-holes.ts', 'red: 0.2, light: 0.42', 'red: 0.42, light: 0.2', /STEPS/],
   'its form gone last': ['mass-holes.ts', 'form: 0.6, was: 0.8', 'form: 0.8, was: 0.6', /STEPS/],
   'the pale dot beside its place': ['mass-band.ts', 'lay(a, b, inks.place, 0.95);', 'lay(a + 1, b, inks.place, 0.95);', /STEPS/],
   'nothing comes in from behind': ['mass-band.ts', 'X <= MASS.end - THINS ||', 'X > 5.6 ? false : X <= MASS.end - THINS ||', /NO CUT/],
+=======
+  'the same flare for all': ['mass-draw.ts', 'soft((together - 0.12) / 1.1)', '(0.8 + 0 * together)', /FLARE/],
+  'red and dull swapped': ['mass-holes.ts', 'red: 0.2, light: 0.42', 'red: 0.42, light: 0.2', /STEPS/],
+  'its form gone last': ['mass-holes.ts', 'form: 0.6, was: 0.8', 'form: 0.8, was: 0.6', /STEPS/],
+  'the pale dot beside its place': ['mass-draw.ts', 'lay(a, b, inks.place, 0.95);', 'lay(a + 1, b, inks.place, 0.95);', /STEPS/],
+  'nothing comes in from behind': ['mass-draw.ts', 'X <= MASS.end - THINS ||', 'X > 5.6 ? false : X <= MASS.end - THINS ||', /NO CUT/],
+>>>>>>> origin/main
   'pointed at where it stood': ['drawing-out.ts', 'toX[i] = W / 2 + side * (r - middle);', 'toX[i] = fromX[i];', /POINT/],
   'who meets whom by the new dates': ['rails.ts', 'railsBy(cycle, MEET_RAILS, false)', 'patchRailsOf(cycle)', /SAME/],
 };
@@ -478,11 +486,19 @@ claim('POINT: pointed at and gone to where it is drawn', () => {
     assert.ok(seen > 300 && right > seen * 0.98, `at ${m}: ${right} of ${seen} galaxies are where they are pointed at`);
     const hole = S.holesShown(cosmos, env).find((d) => d.x > 0 && d.x < 480 && d.y > 0 && d.y < 270);
     assert.match(String(e.V.surveyEngine.probe(state, hole.x, hole.y, values, env)), /BLACK HOLE/);
+<<<<<<< HEAD
     // (On the side the dark is last to come to.) A click's glide, all the way: it ends with that galaxy in the middle of the screen.
     let dot = -1;
     for (let i = 0; dot < 0 && i < cosmos.cycle.matter.n; i += 1) {
       const p = S.dotAt(cosmos, i, env);
       if (cosmos.rails.matterIn[i] !== 1 && cosmos.cycle.swallow[i] > 0.8 && Math.abs(p.x - (D.massSide(cosmos.cycle) === 1 ? 330 : 150)) < 60 && Math.abs(p.y - 100) < 60) dot = i;
+=======
+    // A click's glide, all the way: it ends with that galaxy in the middle of the screen.
+    let dot = -1;
+    for (let i = 0; dot < 0 && i < cosmos.cycle.matter.n; i += 1) {
+      const p = S.dotAt(cosmos, i, env);
+      if (cosmos.rails.matterIn[i] !== 1 && cosmos.cycle.swallow[i] > 0.8 && Math.abs(p.x - 330) < 60 && Math.abs(p.y - 100) < 60) dot = i;
+>>>>>>> origin/main
     }
     assert.ok(dot >= 0, 'there is a galaxy to go to');
     cosmos.root.camTo = S.camForDot(cosmos, dot, 6, 240, 135, env);

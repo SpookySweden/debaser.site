@@ -2,6 +2,7 @@
  * THE NEW ENDING (`MASS.on` with `ONE_HOLE.on`) in the other ways of looking at the map (docs/lanes/one-hole/FEEDBACK.md, 26 December, 7 to 9), by the site's own code:
  *   PANES: PARALLEL's four panes, the first at 42:12, 43:00, 44:12 and 48:36: each is drawn as if its own moment alone said whether the map goes round;
  *   RINGS: the rings of today's map in HEAT and GASES: every star that glows does so in that view's own run and none in the plain one's; in NATURAL and without a view every picture is as it was, and so it is again after HEAT was looked through;
+<<<<<<< HEAD
  *   DUST: the new ending in HEAT and GASES has none of the plain picture's blue dust and none of its pale points, in the picture's own lines and in the helpers' alike; NATURAL and off as they were;
  *   WEIGHT: at 46:00, 49:00 and 50:12, resting and whole, the dark from the left and from the right: no cell has a colour that is not on WEIGHT's scale, all of the dark is at its top, every hole is as well and lies in something lighter, and no helper is asked;
  *   PASSES: in WEIGHT nothing comes or goes at once, at the turn (36:00), nor as the last of it goes (to POINT B);
@@ -9,6 +10,8 @@
  *   TURN: at 36:00 the picture goes on: from the last before it to the first after it hardly more changes than anywhere, resting, whole and near; with the old haze still there, and gone by 36:42;
  *   THREADS: one step in, the web's threads go on at 36:00 as they were, and one of them followed from 42:00 to 47:12 never breaks; in the opening and the whole view every picture is as without them, cell for cell;
  *   AGAIN: a helper that was lost, answered, was lost, answered and was lost is asked again; one lost twice with no answer between is not;
+=======
+>>>>>>> origin/main
  * Plants (each must fail its own claim). Run: node Temp/check-omega-ending-ways.cjs
  */
 'use strict';
@@ -18,6 +21,7 @@ const { engine, random } = require('./THE-VIEW/load.cjs');
 const PLANTS = {
   "the first pane's sheet for all": ['sim.ts', '    SHEET.flat = pane.rails.flat === true;\n', '', 'PANES'],
   'orange in every view': ['sim.ts', '  if (ONE_HOLE.on) seeRings(palette);\n', '', 'RINGS'],
+<<<<<<< HEAD
   'the dust stays blue': ['mass-draw.ts', "if (layer === 'heat' || layer === 'gases') {", 'if (false) {', 'DUST'],
   'the last points stay': ['mass-draw.ts', 'dull: mix(ground, run[0], 0.45), place: 0 }', 'dull: mix(ground, run[0], 0.45), place: pixel(190, 208, 255) }', 'DUST'],
   'the light on the scale': ['sim.ts', "  const weighs = SEEING.layer === 'weight';\n  if (weighs) {", "  const weighs = false;\n  if (SEEING.layer === 'weight') { drawMass(pixels, w, h, low, cycle, trueRails(rails), ask, palette, state.ground, env.still === true, own); weighLight(pixels, w, palette, state.ground); } else if (weighs) {", 'WEIGHT'],
@@ -33,6 +37,11 @@ const PLANTS = {
   'the tiny rings keep the last view': ['one-hole-map.ts', 'ask.ground, ask.palette, ask.layer]', 'ask.ground, ask.palette]', 'RINGS'],
 };
 const NAMES = ['PANES', 'RINGS', 'DUST', 'WEIGHT', 'PASSES', 'READY', 'TURN', 'THREADS', 'AGAIN'];
+=======
+  'the tiny rings keep the last view': ['one-hole-map.ts', 'ask.ground, ask.palette, ask.layer]', 'ask.ground, ask.palette]', 'RINGS'],
+};
+const NAMES = ['PANES', 'RINGS'];
+>>>>>>> origin/main
 const plant = PLANTS[process.env.WAYS_PLANT ?? ''];
 if (process.env.WAYS_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, WAYS_CHILD: only, WAYS_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -156,6 +165,7 @@ claim('RINGS: each view reads the heat of a ring in its own way', () => {
   assert.equal(kept(), 0, `${kept()} dots of the tiny rings still have HEAT's colours`);
   return `${said.join(', ')}, none in the plain one; off and NATURAL: ${same} pictures as they were; nothing of HEAT is left when it is gone`;
 });
+<<<<<<< HEAD
 
 /** Both helper threads of the ending, each with an engine of its own, answering before the next picture. */
 function helped(e) {
@@ -429,3 +439,5 @@ claim('AGAIN: a helper that works again is asked again', () => {
   }
   return 'the dust and the rings alike';
 });
+=======
+>>>>>>> origin/main
