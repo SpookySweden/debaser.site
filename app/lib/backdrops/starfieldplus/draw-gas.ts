@@ -27,6 +27,8 @@ import { NO_CLOUDS, glowOver, shareOf } from './draw-marks';
 import type { OpenSystems } from './draw-open';
 import { putBack } from './hearth';
 import { POSTS } from './posts';
+import { ARMS } from './arms';
+import { bandNow } from './sky-band';
 import { AGE_DWARFS, ageDraw } from './new-stars';
 import { type StarState, sunOn, gasTime, ownTime } from './state';
 import { heatSeen, livedBy, sunHere } from './sun-now';
@@ -242,6 +244,16 @@ export function novaInGas(state: StarState, k: number): void {
   novasHeld.blown.push({ x: s.x + state.sb.off[k * 3], y: s.y + state.sb.off[k * 3 + 1], z: s.z + state.sb.off[k * 3 + 2], k, sky: state });
 }
 
+/** GALAXY ARMS: the clouds come and go by their light and by what they hide, `left` of both, as the arms' own do, and not by holes in them (`putBack`). */
+function comeEvenly(pixels: Uint32Array, bare: Uint32Array, left: number, ground: number): void {
+  const t = Math.round(left * 256), o = 256 - t;
+  for (let i = 0; i < pixels.length; i += 1) {
+    if (pixels[i] === bare[i]) continue;
+    const [a, b] = [pixels[i] === 0 ? ground : pixels[i], bare[i] === 0 ? ground : bare[i]];
+    const ink = ((((a & 0xff00ff) * t + (b & 0xff00ff) * o) >>> 8) & 0xff00ff) | ((((a & 0xff00) * t + (b & 0xff00) * o) >>> 8) & 0xff00);
+    pixels[i] = ink === (ground & 0xffffff) ? 0 : ink | 0xff000000;
+  }
+}
 /** A picture kept for a moment (one buffer, used again). */
 let kept = new Uint32Array(0);
 const copyOf = (pixels: Uint32Array): Uint32Array => {
@@ -285,6 +297,7 @@ export function* drawGas(f: OpenSystems) {
   const on = left > 0 ? pixels : kept;
   // NEBULAE (`./nebula/live.ts`, one switch): clouds made and lit by the suns that are there, in place of the old coloured ones.
   const layer = SEEING.layer === 'off' ? 'natural' : SEEING.layer;
+  bandNow.arms = ARMS.on ? f.hearth : 0;
   const made = NEBULAE.on && SEEING.layer !== 'weight' && portrait?.clouds !== undefined && !rush && drawNebulae(state, on, w, h, camera, { to: goingTo(state.visit?.spot) ?? state.systems[visiting], left: state.visit !== null && state.visit.planet < 0 && state.visit.heart === undefined ? state.visit.zoom / state.visit.shown : 1, eye: eyeOf(layer, palette), inks: `${layer} ${farGround} ${palette.rose}`, ground: farGround, gone: left <= 0, expose: 1, now: performance.now() / 1000, still, night: nightOf(farNow.along) });
   const shown = made ? NO_CLOUDS : olden;
   if (portrait?.clouds !== undefined && !rush) {
@@ -364,7 +377,8 @@ export function* drawGas(f: OpenSystems) {
       // (Not beside NEBULAE's clouds: with none of the old ones to light them they were flat dotted discs, and the new ones are the gas you fly through.)
       if (!made && !f.shut && left > 0) drawWisps(pixels, w, h, camera, wisps, { ground: farGround, clock: still ? 0 : gas, hush });
     }
-    if (bare !== null) putBack(pixels, bare, w, left);
+    if (bare !== null && ARMS.on) comeEvenly(pixels, bare, left, farGround);
+    else if (bare !== null) putBack(pixels, bare, w, left);
   }
   // C8 part 2: the gas falling toward an unlit galaxy's heart (`unlitgas.ts`), over the far stars and under the bodies.
   if (starless && !rush && !unlitOff.on) {

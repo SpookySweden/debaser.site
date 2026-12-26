@@ -10,7 +10,7 @@ import { BYTE, HEARTS, type Heart } from './hearth';
 import type { Camera } from './universe';
 
 /** How much of the band is there in the picture drawn last: so much less of the galaxy's old body is drawn (the same suns, twice). */
-export const bandNow = { share: 0, /** ...and how far one is over the seam: from the galaxy's own drawing (0) into its night sky (1). */ seam: 0, /** The sun that is the one light ahead, before any is one's own by nearness; and how much it is that. */ goal: -1, lit: 0 };
+export const bandNow = { share: 0, /** ...and how far one is over the seam: from the galaxy's own drawing (0) into its night sky (1). */ seam: 0, /** The sun that is the one light ahead, before any is one's own by nearness; and how much it is that. */ goal: -1, lit: 0, /** GALAXY ARMS: how much of the picture is the galaxy's own arms, with their own dark lanes (`draw-gas.ts`). */ arms: 0 };
 /** THE SEAM: so far from the sun one goes to (in the galaxy's radii) its sky begins to come, and so near it is whole: some five rolls, over which the galaxy's own drawing goes. (Till then there were four dark rolls.) */
 const SEAM = { from: 0.21, whole: 0.065 };
 /** ...how far over it one is, `off` radii from that sun: evenly by the roll. */
