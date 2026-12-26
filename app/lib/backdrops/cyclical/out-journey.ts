@@ -236,7 +236,13 @@ function stale({ sheet, pose: { k }, to }: Out, still: boolean, w: number, h: nu
 function clothInto(out: Out, { near, caster, centre }: Wide, state: OmegaState, palette: Palette, w: number, h: number, still: boolean, joins: readonly Dots[]): void {
   const { stand, look } = viewNow(out, w, h);
   const minute = minuteOf(state);
-  const { over } = layersOf(near, stand, w, h, minute, { square: false, ...clothLook(out.pose.k, look.open, centre), ink: { palette, ground: BLACK, minute }, atOnce: still });
+  const { pose, chart, to } = out;
+  // (Where the view stands once it is so many times as wide: along the way it goes, and no farther than the hand has rolled.)
+  const on = (wider: number): Stand => {
+    const k = wider > 1 ? Math.min(Math.max(pose.k, to), pose.k + Math.log(wider)) : Math.max(Math.min(pose.k, out.home === null ? to : 0), pose.k + Math.log(wider));
+    return standOf(chart, k < pose.k ? rolledIn(pose, k) : { ...pose, k }, centre, w, h);
+  };
+  const { over } = layersOf(near, stand, w, h, minute, { square: false, on, ...clothLook(out.pose.k, look.open, centre), ink: { palette, ground: BLACK, minute }, atOnce: still });
   caster.glide(out.picture, w, h, over.rests ?? [], BLACK);
   for (const list of joins) joinedInked(out.picture, w, list, palette);
 }
