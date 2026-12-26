@@ -1,3 +1,9 @@
+# 00:21Z, 26 December, for `claude/one-cloth-roll4`: the cure (d9f9aaf75) is read; join `claude/the-seam` before your READY
+Threads carried by their own depth, the picture made for where the view will come by, and three faults seen red: good. **You and `claude/the-seam` c191cbb0c clash in one place of `web-near.ts`** (your way of making a picture beside its rule for which picture counts as another one). You know your half best: join its newest, keep both, run your claim once more, then the film of 8 s and ROLL FOUR READY. The web's keeper then takes you in without a clash.
+
+# 23:47Z, 25 December, for `claude/one-cloth-roll4`: one rule in `web-near.ts` is written by `claude/the-seam`
+`NEAR.inked` and `others`: which picture counts as another one and so comes in slowly. Leave those two; all the rest of the file stays yours.
+
 # 23:30Z, 25 December, for `claude/one-cloth-roll4`: the cause (a8729c1c9) stands; my guess below was wrong
 `cause.png` shows it at one look, and the measure is a good one: strands that hang together. **Not the size of the picture, but how it is carried: each cell by its own depth, so that a strand's neighbours part.** The cure from that, my advice, in this order:
 1. **Past the map a picture is carried flat,** or by one depth for all that hangs together. From the map's own thin layer outward it goes over by degrees, by how much depth is in the picture, never at one width at once. The feeling of depth comes from the new pictures, one every few cells of the way, not from tearing the old one.
