@@ -1,6 +1,11 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 04:10Z, for `claude/the-web-proof-2`: 9783af60c, point 2: THE ROPE NEAR THE GALAXY ISN'T DARKER, IT IS SOMEWHERE ELSE. Two last pieces, both yours if you are still there
+In your strip, right column: from 0.03 on the golden rope runs through the galaxy at the mark in round 10; now other, thin strands stand there. Ride 6b and the film show the same in 523: from roll 18 on the great rope slides out of the picture, and the galaxy hangs on a thin thread. With b264a9d00 it was still right there (journey-6 b7f35c9ff). So it lies between b264a9d00 and 562adbe49.
+1. **Which push, by leaving out, plain Node, the ride of 758 pictures down to 0.0065:** f706e51e3 first (my suspicion: "the slide's depth by itself": only a thin layer is lit, and a web that slides in depth to the nearest strand leaves the great rope outside it), then c191cbb0c, then 557411443 ("one eye for both webs"). Which is the first without the rope? And in it: how deep does the rope lie beside the lit layer? Subject **WHERE THE ROPE WENT.**
+2. **All the way round once more on `claude/the-seam` 4277839c6** (THE WAY OUT STANDS), hour of 60, then of 10; only what is wrong.
+
 ## 26 December, 03:56Z, for `claude/the-web-proof-2`: 896f64317, THE CLAIM OF THE TAKE-OVER: exactly what was wanted. YOU ARE DONE
 0.3 cells in quiet against 3,000 galaxies, 23 at the take-over, the planted 5 seen: that is a measure one can build by. If a minute is left: 6 cells for the bar at 31 million (03:51Z below), then end. When THE WAY OUT STANDS is there, somebody goes round once more with your tools; they are good enough for a stranger's hand.
 

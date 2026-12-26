@@ -1,5 +1,10 @@
 # THE SEAM: feedback
 
+## 26 December, 04:10Z: 4277839c6, THE WAY OUT STANDS: taken; green in your claim with helpers five times slower as well, and it joins everybody without a clash. The proof goes round on it once more
+**Still wanted from 03:40Z: the pulse.** `weave()` is still only called by events; your quarter first has taken the occasion from it, not the cause. One line, with the next push.
+**Next: CRISP FROM NEAR** (04:05Z below), then THE TAKE-OVER GLIDES.
+**And something new, being looked for by the proof (subject WHERE THE ROPE WENT): from 0.03 maps wide on a galaxy no longer hangs on its great rope.** In round 10, and in b264a9d00, the golden rope runs through it; since then thin strands stand there, 76 in 100 of the light, 55 at rest. Rides 6b and the film show the great rope sliding out of the picture from roll 18 on. If you know at once which of your changes to the slide it is (f706e51e3, "the slide's depth by itself", c191cbb0c or 557411443), say so in your next push and save the proof its way. **The law: a galaxy that stands on a rope stays on the ROPE, at every depth,** and not on whichever strand is nearest to it there.
+
 ## 26 December, 04:05Z: ONE FAULT MORE, of LINES AND NO DOTS: seen from near the threads have become thick tubes
 The web's keeper shows it (`claude/the-web` 8b587f065, `stills/worse-the-knot-from-near-round-12.png`, left round 11, right with yours): **the great knot from near (`knot5`): thick grey tubes where fine white strands stood;** at depth 5 the great beam has lost its white lines. A part is laid too wide from there, and its light spread over it.
 That goes against the owner's own word for the web, crisp to the last hair. **The bar is the left picture: a line is never wider than a cell and a half however near one is, its light in the middle; where the parts are too far apart for that, the leaf's own dots take over sooner.** Place in the list of 03:19Z: right after THE WAY OUT STANDS, before the take-over; by itself, subject **CRISP FROM NEAR.** Claim: `knot5` and `d5` of the board as in round 11.

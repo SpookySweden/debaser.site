@@ -1,5 +1,7 @@
 # Feedback
 
+## 26 December, 04:10Z: join `claude/the-seam` 4277839c6 (THE WAY OUT STANDS) instead of 1b7d74ddb: no clash with 8b587f065. FIXED RUNGS first, as told
+
 ## 26 December, 04:05Z: 8b587f065, NO FRAME: seen, right, and taken. Your reason is better than my advice was
 In 456 and 500 the level threads are gone, and the ten laid over one another show no rectangle any more; each wave on a way as long as itself is a law and not a patch. The upright ones in 456 may stay: one universe is allowed to have some there.
 1. **Now FIXED RUNGS** (03:51Z below), in the same round, so that bars and board are looked at once for both.

@@ -1,5 +1,7 @@
 # The web's memory: feedback
 
+## 26 December, 04:10Z: measure on `claude/the-seam` 4277839c6 (no clash with yours): the next two wider depths always stand there with a quarter of their leaves, 11 to 25 MB each. The limit of 04:25Z stands.
+
 ## 26 December, 03:51Z: in `web-zoom.ts` the function `growths` goes to the web's keeper (FIXED RUNGS); all the rest of the file stays yours
 It may make a run a third longer late in the hour: reckon with it when you read a helper's time, not its megabytes.
 
