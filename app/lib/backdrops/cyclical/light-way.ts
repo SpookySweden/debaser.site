@@ -1,10 +1,13 @@
 import { dye, mix, type EngineEnv, type Palette } from '../engine';
-import { measuresAt, spreadAt } from './cosmology';
+import { measuresAt } from './cosmology';
 import { heightOf, LIFT, liftsOf, zoomOf } from './lift';
 import { EDGE, edged, MARK_INK } from './map-marks';
 import { LETTER, wordCells, wordWidth } from './map-words';
 import { KIND_IDS, patchIndexOf, PLACE_IDS, placesOf } from './places';
 import { H, W } from './rails';
+import { massAt } from './drawing-in';
+import { mapSpread } from './drawing-out';
+import { wayOn } from './sheet';
 import { lyWords } from './readout';
 import { CYCLICAL_CLOCK, holesShown, UNIVERSE_LY, type CyclicalState } from './sim';
 import { distanceShare } from './width-words';
@@ -44,7 +47,7 @@ type Rect = { x0: number; y0: number; x1: number; y1: number };
 /** Where it points (`ux`, `uy`: a unit step), the line's outer end, its words and where they start, and how many cells a letter's cell is. */
 export type LightWay = { dot: number; x: number; y: number; ux: number; uy: number; size: number; words: { text: string; x: number; y: number }[] };
 
-const nearOn = (d: number, span: number): number => d - span * Math.round(d / span);
+const nearOn = wayOn;
 const meet = (a: Rect, b: Rect): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
 const within = (r: Rect, x: number, y: number): boolean => x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1;
@@ -60,7 +63,7 @@ export function wayTo(state: CyclicalState, env: EngineEnv, open: Rect, room: Re
   const { place } = placesOf(cycle);
   const { lift } = liftsOf(cycle);
   const height = heightOf(cam.z, cam.lift ?? 0);
-  const s = Math.max(env.w / W, env.h / H) * spreadAt(f);
+  const s = Math.max(env.w / W, env.h / H) * mapSpread(cycle.n, f);
   // (Before the first of them lights, one thread in view settles it: the rest need no looking at.)
   const dark = f < firstLight(cycle);
   let best = -1;
@@ -265,6 +268,8 @@ function clearOfLine(box: Rect, way: { x: number; y: number; ux: number; uy: num
 
 /** Drawn over the web (`map-marks.ts` `drawMapMarks`), each cell with a dark edge where the ground is bright. */
 export function drawLightWay(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, cell: number, ground: number): void {
+  // (While the map is drawn out into the dark the lit ones pass through the picture by themselves: a name came up for three pictures and was gone.)
+  if (massAt(state.cycle.n, state.rails.f)) return;
   // (Motion off, the picture is one still after another: each says what is right in it.)
   const way = lightWay(state, env, cell, env.still !== true);
   if (way === null) return;

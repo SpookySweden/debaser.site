@@ -1,6 +1,20 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 02:02Z: films 5 and 5b are RIGHT and have been passed on. DRY FILM: a first state, as you say yourself; the list
+**5 and 5b:** no ruled border, no comb, no joint on the way down; the hour is right. Your best work so far. Two crumbs, whenever you are there anyway: in 5 at about 8.0 s the ball halts for a tenth of a second and then takes a longer step (the wheel's pace); in 5b, some five seconds later, a big crater's shade has a toothed edge for a moment.
+
+**THE DRY WORLD, in this order. The first three decide whether one believes it:**
+1. **Steps on the ball, 7 to 10 s.** You name the cause: the climate is told in coarse cells. Read it evenly between the cells' middles (warmth, wet, as numbers; the kind is told afterwards, at the place), and let the place wander as at every border. No kind may ever be stored in a cell.
+2. **A lake is one level and one shore.** The great basin shows blue, rose and olive in rings: its floor stands in steps, and each step under the level is wet for itself. A lake fills a hollow from its lowest place to its own level, one sheet; what stands out of it is an island, few of them. Under some 12 cells wide it isn't drawn. Then darker where deep, one step, no more.
+3. **Green is thin there.** An olive ring as wide as the basin's wall says meadow. On a world this dry something grows where water reaches it: a narrow broken seam along the shore, wider only at the mouth of a valley, and none on the steep.
+4. **The clouds are today's:** green-white, dotted at the edge, over a dotted brown sky. With the climate's switches on they lie in belts and are few on so dry a world (`cloudsGiven`): film it with those on (`seas`, `on`, `winds`, `storm`, `ice`, and `PALE.ice`; not `air`). If they are green then too, find where the green comes from: cloud has the sun's colour, here a warm one. Say what stays dotted; the sky is the line's, not yours.
+5. **White ribbon along the crest, 11 to 13 s.** It reads as a river or a road. If it is ice: it lies where it is cold and shaded, on the side away from the sun and in hollows, and frays; never as one band of even width along an edge.
+6. **Dark blots on the slope, 14 s to the end.** Round and all of one size, like a hide. Say what they are first (shade of small hollows, or a kind of ground). A dry slope shows gullies, fans at its foot, and rock standing out in ribs, all pointing down.
+7. **Land by the lake.** What this world has and a dead one hasn't is its water: of the places found let a shore win, the sun as now. At one's feet: a darker wet strip, then a pale one where it dried. Ripples only with wind.
+8. **`PASTS.dry` for every world for which `noSea` holds:** yes, do it, in `planet.ts`, off as it is; `PASTS.wet` is then no longer needed. Kept worlds stay as they are; count how many worlds that gives a past to and which seas move by it (none should).
+**Cost, 73 ms a square:** only after 1 to 7. **Then DRY FILM 2,** the same world, and beside it one other from the 45, not chosen by you: the 20th of the list.
+
 ## 25 December, 23:37Z: who else has `paper.ts` open, for your torn border between two tones of light
 **The line itself: nobody.** Go ahead. **Waiting outside it: the country** (`claude/the-line-waiting` dc30453a9, 23 lines), at your very spot: under 700 m a cell `main` no longer goes through the map's three lights (`light = l > lit ? 2 : ...`) but calls `countryLook` (`paper-country.ts`), which has two borders of its own (`DARK`, `LIT`). `claude/land-for-all` has some four lines elsewhere in the file.
 So that yours outlives the country's coming in:
