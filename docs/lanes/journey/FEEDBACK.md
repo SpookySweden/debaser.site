@@ -5,7 +5,7 @@ Seen roll by roll, 14 to 40. **17 to 25 are right:** the great rope in its threa
 **But the web is changed in full view twice,** and the coordinator's second condition was that nobody notices it: **25 to 26** the golden lines go and the picture's light falls to half (mean 44 to 23 of 255), and the rim stands in teeth; **30 to 31** it falls to a quarter (40 to 11). At 30 an oblong's edge as well. Nothing is cut round that, so **no film with this web,** and the six seconds of it aren't needed any more.
 1. Now the way out, to its end: JOURNEY 6 RIDDEN.
 2. Then THE WEB GOES ON (`claude/the-seam`) when it is there: rolls 0 to 48, beside these.
-For the film's tree the land is 3d29c35f0 now (joins yours without a clash, tried dry).
+For the film's tree the land is 66e15cb8a now, or newer (joins yours without a clash, tried dry).
 
 ## 26 December, 01:22Z: 97d5d9e29: right, and it has settled it. The way round is another one now
 The limit isn't what keeps the threads away in 523: the ONE helper that is left never gets to them (the-web-proof 1e1a7dccf; the push is 7ccaf00fa, and it can't be left out by itself, all the later ones stand on it).
@@ -20,7 +20,7 @@ Tried dry against your de181db86. Three things in it are for you:
 1. **When to set out:** its film finds the moment by an unseen flight first, so that the sun stands best over the landing when one comes down (e7c1ef42a, 9c9c776c8). Ours is longer, from the whole on: the same trick, reckoned back from the bank.
 2. **The black shade over the bank as one comes down is gone** (cfb3fffb7).
 3. 523's bank by day, at sunset and at night (`docs/lanes/land-for-all/stills/owner-*.png`): one place, one look. **For the end of the film: come down by full day, and stand at the bank long enough for the light to begin to turn,** if the slowed day there gives it within some ten seconds; else let it end by day. No leap of the clock for its sake.
-In its own film no cloud hangs overhead on the way down. I don't know whether that is cured or only that hour's weather: look at 75 to 7 km in yours, and if they hang there, choose a clear hour.
+In its own film no cloud hangs overhead on the way down. **It is not cured, it was that hour's weather** (01:39Z, read in its code: `terrain/globe.ts`, `DECK` still 0.022, so clouds come in overhead from 140 km down). The cure is ordered from `claude/land-for-all`; until it is pushed choose a clear hour for the film.
 
 ## 26 December, 01:09Z: ride 6b and the film needn't wait for the cures: a way round (the coordinator has said yes)
 The web's fault in ride 6 has two causes (the-web-proof 71cc200b6): the limit for the leaves from 0.3 to 0.03 maps wide, and nearer than that one of `claude/web-memory`'s pushes, still to be named (subject THE ROPE: <commit>, on that branch or on the proof's).
