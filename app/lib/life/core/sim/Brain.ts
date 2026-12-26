@@ -597,8 +597,8 @@ export class Brain {
           const spot = npc.pouch?.hasFood ? undefined : h.foodFor(npc);
           if (spot === null && !h.larder(npc, c)) continue;
           const s = score(a.feed.weight, [curve(this.data.needs.hunger.curve, has)]);
-          // (As far as the child's hunger is theirs, it weighs as their own would: against eating it themselves, too.)
-          const felt = score(a.eat.weight, [curve(this.data.needs.hunger.curve, has)]) * h.care(npc, c);
+          // (Where the child's is the sharper hunger, it weighs as their own would, as far as it is theirs: against eating it themselves, too.)
+          const felt = h.before(npc, c) ? score(a.eat.weight, [curve(this.data.needs.hunger.curve, has)]) * h.care(npc, c) : 0;
           if (!best || Math.max(s, felt) > worth(best)) best = { kind: 'feed', felt, score: s, target: c, spot: spot ?? undefined, why: `${c.data.name} ${isSmall(c) ? "CAN'T FEED ITSELF" : 'IS STARVING'}, HEART ${pct(has)} FULL` };
         }
         if (best) out.push(best);

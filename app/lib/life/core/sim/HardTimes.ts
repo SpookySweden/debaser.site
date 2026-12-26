@@ -74,6 +74,7 @@ export interface HardTimesHooks {
   childInReach(npc: Npc, child: Npc): boolean;
   weighsChild(giver: Npc): number; // how much likelier one asked for a child says yes, by what a life is to them
   // ...asking somebody for food out of the store they keep (Farming.canGive, canSpare, handOut).
+  sharper(npc: Npc, child: Npc): boolean; // is that child's hunger, as far as it is its own, sharper than what it has itself?
   kept(npc: Npc, other?: Npc): boolean; // is the food on it wanted for a child of its own (not `other`)
   canGive(keeper: Npc, asker: Npc): boolean;
   canSpare(keeper: Npc, asker: Npc): number;
@@ -412,7 +413,8 @@ export class HardTimes {
       const nerve = inBand ? c.band.inBand.chance : 0;
       let best: Option | null = null;
       for (const o of others) {
-        if (isBaby(o) || !o.pouch?.hasFood || band.includes(o)) continue;
+        // (Nor out of the hand of a child of their own who is the hungrier of the two.)
+        if (isBaby(o) || !o.pouch?.hasFood || band.includes(o) || (h.young(npc).includes(o) && h.sharper(npc, o))) continue;
         const d = dist(o);
         if (d > c.steal.radius) continue;
         const seen = h.watchers(c.steal.act, o, [npc, o]).length + youSee(o);

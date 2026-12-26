@@ -433,6 +433,7 @@ export class Village implements Stage {
       // (Food for it the usual way: on a bush by the door, or out of a store it may be fed from.)
       childInReach: (npc, child) => !!this.nearestFood(npc, { x: npc.data.x, y: npc.data.y, radius: survival.hunger.npcSearchRadius }, (s) => !this.takenFirst(npc, s)) || !!this.farming.larder(npc, child) || !!this.farming.spares(npc),
       weighsChild: (giver) => (farmingData.join.life * Math.max(0, this.social.valuesOf(giver).LIFE)) / 100,
+      sharper: (npc, child) => this.sharper(npc, child),
       kept: (npc, other) => this.keptForChild(npc, other),
       canGive: (keeper, asker) => this.farming.canGive(keeper, asker),
       canSpare: (keeper, asker) => this.farming.canSpare(keeper, asker),

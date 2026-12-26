@@ -36,6 +36,8 @@ const PLANTS = {
   'hand-is-spare': [10, 'village.js', '&& !this.keptForChild(npc)', ''],
   'offers-it-about': [10, 'core/sim/Social.js', '|| this.kept?.(giver)', ''],
   'eats-first': [11, 'core/sim/Brain.js', 'if (o.felt)', 'if (false)'],
+  'felt-always': [11, 'core/sim/Brain.js', 'h.before(npc, c) ?', 'true ?'],
+  'snatched-back': [11, HARD, '|| (h.young(npc).includes(o) && h.sharper(npc, o))', ''],
   'sits-down-first': [11, 'core/sim/Brain.js', 'own.score = 0;', ';'],
   'hunger-overrides': [11, 'core/sim/Needs.js', '!e.holdsOff?.()', 'true'],
   'left-at-the-grave': [10, 'core/sim/Mourning.js', '!this.kept?.(npc) &&', ''],
@@ -500,9 +502,25 @@ claim(11, 'a child emptier than they are is fed before they eat', () => {
   const loose = weighed();
   assert.ok(loose.feed < own.feed, 'and less so in one who holds to nobody');
   a.values.LOYALTY = 0;
-  heart(a, 0.2);
-  heart(kid, 0.5);
-  assert.ok(weighed().eat > 0, 'but whoever is emptier than their child still eats');
+  heart(a, 0.1);
+  heart(kid, 0.25);
+  const emptier = weighed();
+  assert.ok(emptier.eat > emptier.feed, `but whoever is emptier than their child still eats first (${emptier.eat}, ${emptier.feed})`);
+  // Nor do they take back out of the hand of the hungrier child what they just gave.
+  aged(village, kid, 2);
+  const takes = (mine, theirs) => {
+    heart(a, mine);
+    heart(kid, theirs);
+    empty(a);
+    empty(kid);
+    kid.pouch.add('bread');
+    return choices(one).some((o) => o.kind === 'steal' && o.target === kid);
+  };
+  assert.ok(takes(0.12, 0.6), 'somebody starving would take from a child who is better fed');
+  assert.ok(!takes(0.2, 0.12), 'but not from one who is hungrier than they are');
+  aged(village, kid, 0);
+  empty(kid);
+  heart(a, 0.5);
   // And so it goes, minute by minute, when they are starving too: theirs eats first.
   heart(a, 0.45);
   heart(kid, 0.12);
