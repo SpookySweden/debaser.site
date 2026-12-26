@@ -39,10 +39,12 @@ export function finerOf(P: Square, i: number, j: number): Square {
       const dry = !isWater(own) && !isWater(P.kind[near]) && !isWater(P.kind[near + 1]) && !isWater(P.kind[near + SIDE]) && !isWater(P.kind[near + SIDE + 1]);
       if ((u !== 0 || v !== 0) && (N !== undefined || dry)) z += draw(X, Y, l * 7) * step * (N === undefined ? ROUGH[own] * grain : 0.02) * (u === 2 || v === 2 ? 0.5 : 0.36);
       h[k] = z;
+      // (A dry world's water lies by height alone, down to the last level: what the ground bends to under nought is water, what it bends to over it the nearest land's kind.)
+      if (P.lakes === true && own !== LAND.ICE && isWater(own) !== z < 0) { if (z < 0) kind[k] = LAND.SEA; else { const beside = [P.kind[near], P.kind[near + 1], P.kind[near + SIDE], P.kind[near + SIDE + 1]].find((q) => !isWater(q)); kind[k] = beside ?? LAND.SOIL; } }
     }
   }
   // METRE's layers go on too, evenly between its samples; the bed is cut anew, as fine as this square is.
-  let more: Pick<Square, 'layers' | 'cut' | 'up' | 'bare'> = {};
+  let more: Pick<Square, 'layers' | 'cut' | 'up' | 'bare' | 'lakes'> = {};
   if (N !== undefined) {
     const O = { ...N, x0: N.x0 + x0 * N.per, y0: N.y0 + y0 * N.per, per: N.per / 4 } as Layers; O.top = h.slice();
     for (const w of LAYERS) { if (w === 'top') continue; const A = N[w], B = new Float32Array(SIDE * SIDE); for (let r = 0; r < SIDE; r += 1) { const q = (r - EDGE) / 4, m = Math.floor(q), t = q - m, o = (y0 + EDGE + m) * SIDE + x0 + EDGE; for (let c = 0; c < SIDE; c += 1) { const p = (c - EDGE) / 4, n = Math.floor(p), u = p - n, k = o + n; B[r * SIDE + c] = (A[k] * (1 - u) + A[k + 1] * u) * (1 - t) + (A[k + SIDE] * (1 - u) + A[k + SIDE + 1] * u) * t; } } O[w] = B; }
@@ -52,6 +54,7 @@ export function finerOf(P: Square, i: number, j: number): Square {
   const lines: number[] = [], L = P.lines;
   for (let k = 0; k < L.length; k += 6) { const a = [(L[k] - x0) * 4, (L[k + 1] - y0) * 4, (L[k + 2] - x0) * 4, (L[k + 3] - y0) * 4], half = (L[k + 4] / step) * 4 + 4; if (Math.max(a[0], a[2]) < -half || Math.max(a[1], a[3]) < -half || Math.min(a[0], a[2]) > CORE + half || Math.min(a[1], a[3]) > CORE + half) continue; lines.push(...a, L[k + 4], L[k + 5]); }
   // (LAND WITHOUT WATER: small craters, and the blocks round the young ones.)
-  if (P.bare !== undefined) { pock(h, P.bare, l, P.f, i, j, step, (k) => { kind[k] = LAND.ROCK; }); more = { bare: P.bare }; }
+  // (Nothing of it lies on water: a dry world's lakes stay level.)
+  if (P.bare !== undefined) { const level = kind.some(isWater) ? h.slice() : null; pock(h, P.bare, l, P.f, i, j, step, (k) => { if (!isWater(kind[k])) kind[k] = LAND.ROCK; }); if (level !== null) for (let k = 0; k < h.length; k += 1) if (isWater(kind[k])) h[k] = level[k]; more = { bare: P.bare, ...(P.lakes === true ? { lakes: true as const } : {}) }; }
   return { l, f: P.f, i, j, h, kind, wet, cover, lines: Float32Array.from(lines), ...more };
 }

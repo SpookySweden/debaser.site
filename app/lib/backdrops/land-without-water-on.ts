@@ -11,21 +11,21 @@ import { COMES, FOOT, Files, SEEN, STAND, WAITS, before, bootUp, lightsIn, makeP
 import { LightNow, litOver, type Lights } from './starfieldplus/terrain/round/light-now';
 import { RULES } from './land-for-all';
 import { roomOf } from './land-for-all-memory';
-import { isDead } from './land-without-water';
+import { takesWorld } from './land-without-water';
 import type { OmegaState } from './cyclical/dive';
 import type { TerrainCamera } from './starfieldplus/terrain/camera';
 import { BIOME, BIOMES } from './starfieldplus/terrain/biome';
 import { SHOWN } from './starfieldplus/terrain/land-at';
 import { squareAt, liesAt } from './land-for-all-door';
+import { AIR_BINS, makeAir } from './starfieldplus/terrain/atmosphere';
 import { TONES, huedPaletteOf } from './starfieldplus/terrain/palette';
 import type { World } from './starfieldplus/terrain/planet';
 import type { GlobeView } from './starfieldplus/terrain/globe';
 import { AFAR, cellsOf, drawAfar, type From } from './starfieldplus/terrain/round/afar';
 import type { Stand } from './starfieldplus/terrain/round/dead-place';
-import { DEEP_AND_HIGH, deadLook, type Own } from './starfieldplus/terrain/round/dead-land';
-import { biomeOf } from './starfieldplus/terrain/round/dead-square';
+import { DEEP_AND_HIGH, LAKES_AND_HIGH, deadLook, dryLook, type Own } from './starfieldplus/terrain/round/dead-land';
+import { biomeOf, isDryGround, liftOf } from './starfieldplus/terrain/round/dead-square';
 import { LandHelpers } from './starfieldplus/terrain/round/land-helper';
-import { LIFTED } from './starfieldplus/terrain/round/paper-dead-card';
 import { Round, tallAt, type Look } from './starfieldplus/terrain/round/round';
 import { CORE, RADIUS, SIDE, dot, type Eye, type Three } from './starfieldplus/terrain/round/squares';
 import type { TerrainView } from './starfieldplus/state';
@@ -59,6 +59,8 @@ const leftOf = (high: number, falls: number): number => ((1 + HALF_AS_FAST / hig
 const LEAP = 0.2;
 /** ...and it is believed once it has gone the same way so many times running: in the first pictures over a world its sun was still another's, and one was sent into the night by it. */
 const STEADY = 4;
+/** The look of whichever it is. */
+const lookFor = (w: World, look: Look, own: Own, high: number): Look => (isDryGround(w) ? dryLook(look, own, w.thick) : deadLook(look, own, high));
 /** How often the pictures were too slow in this session, over all worlds. */
 let slowVisits = 0;
 
@@ -66,9 +68,13 @@ let slowVisits = 0;
 const owns = new WeakMap<World, Own>();
 function ownOf(w: World, view: Pick<GlobeView, 'colour' | 'sun' | 'palette'>): Own {
   const had = owns.get(w); if (had !== undefined) return had;
-  const all = huedPaletteOf({ ...w, past: undefined }, view.palette, { world: view.colour, sun: view.sun }), c = all[((all.length > BIOMES * TONES ? BIOMES : 0) + BIOME.REGOLITH) * TONES + 2], parts = (v: number): [number, number, number] => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255], of = (b: number): [number, number, number] => parts(all[((all.length > BIOMES * TONES ? BIOMES : 0) + b) * TONES + 2]);
+  const all = huedPaletteOf({ ...w, past: undefined }, view.palette, { world: view.colour, sun: view.sun }), c = all[((all.length > BIOMES * TONES ? BIOMES : 0) + (w.kind === 'desert' ? BIOME.DUNES : w.kind === 'volcanic' ? BIOME.ASH : BIOME.REGOLITH)) * TONES + 2], parts = (v: number): [number, number, number] => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255], of = (b: number): [number, number, number] => parts(all[((all.length > BIOMES * TONES ? BIOMES : 0) + b) * TONES + 2]);
   // (One of metal: its dust, high ground, floods, rays, frost and rock as today's ground has them for it, biome.ts; and a gorge's floor.)
   const own: Own = { colour: parts(c), inks: w.kind !== 'metal' ? null : [BIOME.METAL, BIOME.RUST, BIOME.MIRROR, BIOME.MIRROR, BIOME.FROST, BIOME.RUST].flatMap(of).concat(of(BIOME.RUST).map((v) => v * 0.2)) };
+  if (isDryGround(w) && w.thick > 0) {
+    // (The site's own air over such a world, against a mild one's: the light's sums know only that.)
+    const sky = (kind: World['kind']): [number, number, number] => parts(makeAir(view.palette, c, view.sun, w.thick, 0.02, kind).sky[AIR_BINS - 1]), a = sky(w.kind), b = sky('temperate'), y = (v: readonly number[]): number => Math.max(1, 0.3 * v[0] + 0.59 * v[1] + 0.11 * v[2]), by = y(b) / y(a); own.sky = [0, 1, 2].map((n) => (a[n] / Math.max(24, b[n])) * by) as unknown as Three;
+  }
   owns.set(w, own); return own;
 }
 
@@ -106,11 +112,11 @@ export function makeDeadHand(): DeadLandHand {
   const take = (world: World): void => { if (files !== null) drop(); mine = world; share = 0; rises = false; paces = []; files = new Files(room); files.dead(world); };
 
   /* ---- The light and the eye. */
-  const lookNow = (g: Three, L: Lights, way: Three, palette: Palette, world: World): Look => deadLook(hours.now(g, way, palette, L.heat ?? world.sunHeat ?? 0.4, world.thick, L), owns.get(world) ?? GREY, dot(g, L.sun));
+  const lookNow = (g: Three, L: Lights, way: Three, palette: Palette, world: World): Look => lookFor(world, hours.now(g, way, palette, L.heat ?? world.sunHeat ?? 0.4, world.thick, L), owns.get(world) ?? GREY, dot(g, L.sun));
   const drawer = (look: Look): Round => {
     if (round === null) { round = new Round(files as Files, look); ready = false; over = 0; ground = NaN; if (boot !== null) round.helpers = new LandHelpers(files as Files, boot.startLand, 2, FINER);
       // (Its land lies lifted: by a living world's bounds pieces close by would be taken for out of sight, and never asked for.)
-      for (const n of round.roots) [n.low, n.high] = DEEP_AND_HIGH; }
+      for (const n of round.roots) [n.low, n.high] = mine?.hasSea === true ? LAKES_AND_HIGH : DEEP_AND_HIGH; }
     round.look = look; SEEN.round = round; SEEN.files = files; return round;
   };
   /** The card is never asked for a second picture before it has drawn the first, until the land is ready: nobody waits for it. */
@@ -215,7 +221,7 @@ export function makeDeadHand(): DeadLandHand {
       const { lx, ly, lz } = stood, l = Math.hypot(lx, ly, lz) || 1, side = 2 * POINT + 4, cells = new Uint32Array(side * side), sum = [0, 0, 0]; let many = 0;
       for (let k = 0; k < 9; k += 1) {
         const cx = POINT + 1.5 + (k % 3) / 3, cy = POINT + 1.5 + Math.floor(k / 3) / 3, d = before({ ...stood, cx, cy, r: POINT, away: Math.max(60, stood.away), camera: undefined }, SAME); cells.fill(0);
-        drawAfar(cells, side, side, sheet, deadLook(points.now(litOver(unit(d.at), d.sun, 60), d.ahead, stood.palette, world.sunHeat ?? 0.4, world.thick, { sun: d.sun, heat: null, two: null, nights: [] }), owns.get(world) ?? GREY, 1), d);
+        drawAfar(cells, side, side, sheet, lookFor(world, points.now(litOver(unit(d.at), d.sun, 60), d.ahead, stood.palette, world.sunHeat ?? 0.4, world.thick, { sun: d.sun, heat: null, two: null, nights: [] }), owns.get(world) ?? GREY, 1), d);
         for (let y = 0; y < side; y += 1) for (let x = 0; x < side; x += 1) { const c = cells[y * side + x], u = (x + 0.5 - cx) / POINT, v = (y + 0.5 - cy) / POINT, deep = 1 - u * u - v * v; if (c === 0 || deep <= 0 || u * lx + v * ly - Math.sqrt(deep) * lz < 0.13 * l) continue; sum[0] += c & 255; sum[1] += (c >>> 8) & 255; sum[2] += (c >>> 16) & 255; many += 1; }
       }
       return many === 0 ? null : (its.point = pixel(Math.round(sum[0] / many), Math.round(sum[1] / many), Math.round(sum[2] / many)));
@@ -227,7 +233,7 @@ export function makeDeadHand(): DeadLandHand {
       const state = given as OmegaState, galaxy = state.cosmos !== undefined && state.rung !== 'cosmos' ? state.galaxy : null, visit = galaxy?.visit ?? null, its = visit === null ? null : (galaxy?.terrain.worlds.get(`${visit.system}:${visit.planet}:-1`) ?? null);
       if (dead) return given;
       // WHICH WORLD: the one that is followed, if nothing flows there. (On the way to another one, dead or living, the last one's is held until that one is there, or its two minutes are over.)
-      if (its !== null && its !== mine && isDead(its) && boot !== null && slowVisits < RULES.visits) { tired = false; take(its); } else if (its !== null && its === mine && files === null && !tired && boot !== null) { files = new Files(room); files.dead(its); }
+      if (its !== null && its !== mine && takesWorld(its) && boot !== null && slowVisits < RULES.visits) { tired = false; take(its); } else if (its !== null && its === mine && files === null && !tired && boot !== null) { files = new Files(room); files.dead(its); }
       const followed = its !== null && its === mine, t = followed && visit !== null ? (visit.terrain ?? null) : null; up = t === null ? Infinity : Math.exp(t.c.lh) * RADIUS;
       if (followed) lastThere = now; else if (its !== null && files !== null) { share = 0; drop(); } else if (files !== null && now - lastThere > RULES.left) drop();
       if (mine !== null && files !== null && !sheets.has(mine)) { if (round === null) files.ask([]); const small = files.get(0, 5, 0, 0)?.small; if (small !== undefined) sheets.set(mine, small); }
@@ -244,7 +250,7 @@ export function makeDeadHand(): DeadLandHand {
       if (t !== null) { if (shown) overLand(t, landing(t.c)); else { giveBack(t.c); aimed = NaN; } }
       if (shown && SHOWN.land === null && files !== null) {
         // (Told in the ground's own heights: the card's land lies lifted. And in today's kinds for it.)
-        const own = files; SHOWN.land = (w, x, y, z, wide, to) => { if (w !== mine || !liesAt(own, x, y, z, wide, to)) return false; const at = squareAt(own, [x, y, z], wide); to.h -= LIFTED; to.grown = false; if (at !== null) to.kind = biomeOf(at.S.kind[Math.round(at.v) * SIDE + Math.round(at.u)]); return true; };
+        const own = files; SHOWN.land = (w, x, y, z, wide, to) => { if (w !== mine || !liesAt(own, x, y, z, wide, to)) return false; const at = squareAt(own, [x, y, z], wide); to.h -= liftOf(w); to.grown = false; if (at !== null) to.kind = biomeOf(at.S.kind[Math.round(at.v) * SIDE + Math.round(at.u)]); return true; };
       } else if (!shown) SHOWN.land = null;
       return given;
     },
@@ -252,7 +258,7 @@ export function makeDeadHand(): DeadLandHand {
       if (beside !== null) beside.on = false;
       const sheet = sheets.get(world) ?? null; if (dead || (world !== mine && !(sheet !== null && beenOver.has(world)))) return false;
       // (Not the one that is followed, or drawn out of sight for its colour: its small sheet once the new land has been over it, else as ever.)
-      if (world !== mine || !Number.isFinite(view.away) || w <= 64) { if (sheet === null || !isOver(world)) return false; const d = before(view, SAME), L = lightsIn(view, d.sun, SAME); d.sun = L.sun; drawAfar(pixels, w, h, sheet, deadLook(aside.now(litOver(unit(d.at), d.sun, Math.hypot(...d.at)), d.ahead, view.palette, world.sunHeat ?? 0.4, world.thick, L), ownOf(world, view), 1), d); return true; }
+      if (world !== mine || !Number.isFinite(view.away) || w <= 64) { if (sheet === null || !isOver(world)) return false; const d = before(view, SAME), L = lightsIn(view, d.sun, SAME); d.sun = L.sun; drawAfar(pixels, w, h, sheet, lookFor(world, aside.now(litOver(unit(d.at), d.sun, Math.hypot(...d.at)), d.ahead, view.palette, world.sunHeat ?? 0.4, world.thick, L), ownOf(world, view), 1), d); return true; }
       ownOf(world, view); const came = beenOver.has(world); drawn = true; if (view.camera !== undefined && (ready || !came)) return false; // (the terrain camera's own way: `takes`)
       if (sheet === null || (files === null && !came)) return false;
       const d = before(view, SAME), r = cellsOf(d), L = lightsIn(view, d.sun, SAME); d.sun = L.sun; const look = lookNow(litOver(unit(d.at), d.sun, Math.hypot(...d.at)), L, d.ahead, view.palette, world); Object.assign(SEEN, { afar: { d, r, look }, look });
@@ -277,7 +283,7 @@ export function makeDeadHand(): DeadLandHand {
       ownOf(world, view); drawn = true; if (share <= 0 && ready && up < RULES.from) return null; // (lower than that nothing comes, so nothing is drawn for it)
       const M = view.frame, b = view.camera, sun = unit([0, 1, 2].map((r) => M[r * 3] * view.lx + M[r * 3 + 1] * view.ly + M[r * 3 + 2] * view.lz) as Three), L = lightsIn(view, sun, SAME);
       const away = Math.hypot(b.px, b.py, b.pz), g: Three = [b.px / away, b.py / away, b.pz / away], high = Math.max(STAND * 0.5, (away - 1) * RADIUS), tall = tallAt(high);
-      const want = files.height(g, Math.max(0, Math.min(10, Math.ceil(Math.log((2 * RADIUS) / CORE / Math.max(0.05, high / 60)) / Math.log(4)))));
+      const under_ = files.height(g, Math.max(0, Math.min(10, Math.ceil(Math.log((2 * RADIUS) / CORE / Math.max(0.05, high / 60)) / Math.log(4))))), want = mine?.hasSea === true ? Math.max(0, under_) : under_; // (Over a lake its face, not its floor.)
       ground = Number.isNaN(ground) || Math.abs(want - ground) < 1e-3 ? want : ground + (want - ground) * (1 - Math.exp(-gone / (Math.abs(want - ground) > 3 ? 0.4 : 0.12)));
       const r = RADIUS + ground * tall + high, ahead: Three = [b.fx, b.fy, b.fz];
       eye = { at: [g[0] * r, g[1] * r, g[2] * r], right: [b.rx, b.ry, b.rz], down: [b.dx, b.dy, b.dz], ahead, cell: Math.tan(view.fovHalf) / view.r, w, h, tall, up: high };

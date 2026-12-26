@@ -6,13 +6,20 @@
  * feet; two minutes after one has left, all of it gone but a small sheet; who can't, has today's.
  */
 import type { World } from './starfieldplus/terrain/planet';
+import { noSea } from './starfieldplus/terrain/past';
 import { LAND } from './fly-the-land';
 import type { DeadLandHand } from './land-without-water-on';
 import type { OmegaState } from './cyclical/dive';
 
-export const LAND_WITHOUT_WATER = { on: false as boolean };
+export const LAND_WITHOUT_WATER = { on: false as boolean, /** Beside `on`: the dry worlds too, with air and no sea to speak of (`dry-square.ts`). */ dry: false as boolean };
 /** A world on which nothing flows, whatever it is called: no sea, and less than a tenth of a full air. */
 export const isDead = (w: Pick<World, 'kind' | 'hasSea' | 'thick'>): boolean => !w.hasSea && w.thick < 0.1 && w.kind !== 'gas' && w.kind !== 'anomaly';
+
+/** A world with air and no sea to speak of (past.ts `noSea`: under a tenth of the ball; a frozen one under a fifth). Salt, eye, drowned and shattered worlds have lands of their own. */
+export const isDry = (w: Pick<World, 'kind' | 'hasSea' | 'thick' | 'water' | 'first'>): boolean => !isDead(w) && DRY_KINDS.includes(w.kind) && noSea(w.water, w.first?.global);
+const DRY_KINDS: readonly World['kind'][] = ['desert', 'volcanic', 'metal', 'ice', 'airless'];
+/** Whose ground this is, as the switches stand. */
+export const takesWorld = (w: World): boolean => isDead(w) || (LAND_WITHOUT_WATER.dry && isDry(w));
 
 /** A machine that isn't asked at all: a phone, or one with less than 4 GB (as `land-for-all-watch.ts` has it). */
 function mayNot(): boolean {
@@ -24,7 +31,7 @@ let hand: DeadLandHand | null = null, sent = false, none = false;
 export function watchDead(given: unknown): void {
   if (none) return;
   const state = given as OmegaState, galaxy = state.cosmos !== undefined && state.rung !== 'cosmos' ? state.galaxy : null, visit = galaxy?.visit ?? null;
-  const w = visit === null ? null : (galaxy?.terrain.worlds.get(`${visit.system}:${visit.planet}:-1`) ?? null), there = w !== null && isDead(w);
+  const w = visit === null ? null : (galaxy?.terrain.worlds.get(`${visit.system}:${visit.planet}:-1`) ?? null), there = w !== null && takesWorld(w);
   if (hand !== null) {
     // (Not before it has let go: its land gives way by the patch, and its threads and squares with it.)
     if (hand.over_ && !hand.holds) { none = true; if (LAND.hand === hand) LAND.hand = null; hand = null; return; }

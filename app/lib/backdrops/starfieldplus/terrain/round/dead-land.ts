@@ -7,16 +7,20 @@ import type { World } from '../planet';
 import { smallSheet, type Face } from './afar';
 import { fastLieOf } from './dead-fast';
 import { standNear, type Stand } from './dead-place';
-import { FINEST, METRES, bareOf, lieOf, squareOf } from './dead-square';
+import { FINEST, METRES, bareOf, isDryGround, liftOf, lieOf, squareOf } from './dead-square';
+import { dryLieOf, layWater } from './dry-square';
 import { LAND } from './finer';
 import { DEAD, deadInks, inLight } from './paper-dead';
 import { deadPaper, deadTable } from './paper-dead-card';
-import { LIGHTS, PAPER, SOFT } from './paper';
+import { LIGHTS, NUMBER, PAPER, SOFT } from './paper';
+import { airForCard, airOf } from '../one-air';
 import type { Look, Source } from './round';
 import { SIDE, dot, nameOf, type Square, type Three } from './squares';
 
 /** Between which heights (metres, lifted) any such land lies: what is thought of a piece whose own bounds aren't known yet. */
 export const DEEP_AND_HIGH: [number, number] = [METRES, 5 * METRES];
+/** ...and of a dry world with a sea, which isn't lifted. */
+export const LAKES_AND_HIGH: [number, number] = [-2 * METRES, 3 * METRES];
 
 /* ---- The helper. */
 /** `faces`: the six squares of level 0, their heights and inks: out of them comes the whole world's small sheet (A WORLD FROM AFAR). */
@@ -25,7 +29,9 @@ export type FromDead = { name: string; ms: number; square: Square } | { small: U
 export type DeadThread = { postMessage(m: ToDead): void; onmessage: ((e: { data: FromDead }) => void) | null; onerror: ((e: ErrorEvent) => void) | null; terminate(): void };
 const FACES_ = [0, 1, 2, 3, 4, 5].map((f) => nameOf(0, f, 0, 0));
 /** Where each of the six stands among the shares `smallSheet` reads (paper.ts OF_SHARE), and how many those are; and which one an ink of the map's is. */
-const SHARE: readonly number[] = [3, 10, 4, 2, 11, 0, 9], SHARES = 15, OF_INK = deadPaper([0, 1, 2, 3, 4, 5, 6]), shareOf = (ink: number): number => SHARE[OF_INK.indexOf(ink)];
+const SHARE: readonly number[] = [3, 10, 4, 2, 11, 0, 9], SHARES = 15, OF_INK = deadPaper([0, 1, 2, 3, 4, 5, 6]), GREENS = deadPaper([DEAD.LIFE])[0];
+/** (Water, of whatever depth, and what is green: a dry world's.) */
+const shareOf = (ink: number): number => ((ink & 15) > 12 ? 14 : ink === GREENS ? 5 : SHARE[OF_INK.indexOf(ink)]);
 
 /** The helper's own side, without its thread. */
 export class DeadHand {
@@ -36,8 +42,9 @@ export class DeadHand {
     if ('faces' in m) { const small = smallSheet(m.faces.map(({ h, paper }): Face => { const shares = new Uint8Array(paper.length * SHARES); for (let k = 0; k < paper.length; k += 1) shares[k * SHARES + shareOf(paper[k])] = 255; return { shares, h }; })); this.say({ small }, [small.buffer as ArrayBuffer]); return; }
     const w = this.world; if (w === null) return;
     if ('fall' in m) { this.say({ stand: standNear(w, m.fall.at, m.fall.sun, m.fall.wide, m.fall.later) }, []); return; }
+    // (One with air and not a drop has a dead one's past, and `dead-fast.ts` knows it: only its look is other.)
     // (Level 0 the plain way: it is as quick there, and what `dead-fast.ts` has to ask of a world before its first square comes after the ball.)
-    const from = performance.now(), [l, f, i, j] = m.make.split('/').map(Number), S = squareOf(l, f, i, j, l === 0 ? lieOf(w, l, f, i, j) : fastLieOf(w, l, f, i, j), bareOf(w, l, f, i, j));
+    const from = performance.now(), [l, f, i, j] = m.make.split('/').map(Number), dry = isDryGround(w) && w.past?.dead !== true, lie = dry ? dryLieOf(w, l, f, i, j) : l === 0 ? lieOf(w, l, f, i, j) : fastLieOf(w, l, f, i, j), S = squareOf(l, f, i, j, lie, bareOf(w, l, f, i, j), liftOf(w)); if (dry && w.hasSea) layWater(S, lie.h, lie.kinds);
     S.wet = S.cover = new Uint8Array(0); // (`NONE`, on the page's side)
     this.say({ name: m.make, ms: performance.now() - from, square: S }, [S.h, S.kind, S.wet, S.lines, S.paper].flatMap((v) => (v === undefined ? [] : [v.buffer as ArrayBuffer])));
   }
@@ -136,13 +143,13 @@ export class DeadLand implements Source {
 
 /* ---- Its look. */
 /** A world's own colour (red, green, blue of 255); for one of metal its own seven inks as well, three numbers each, in the order of `DEAD`: they stay what they are today. */
-export type Own = { colour: readonly [number, number, number]; inks: readonly number[] | null };
+export type Own = { colour: readonly [number, number, number]; inks: readonly number[] | null; /** (A dry world.) How its low sky's colour stands to a mild world's, one for each channel: what is far pales into the sky the site draws there. */ sky?: Three };
 /** The map's table for inks that are told one by one: as `deadTable` makes it out of a world's one colour. */
-function tableOf(inks: ArrayLike<number>): number[] {
+function tableOf(inks: ArrayLike<number>, thick = 0): number[] {
   const P = PAPER.length, out = new Array<number>(P * 18).fill(0);
   OF_INK.forEach((ink, kind) => {
     const half = ink & 15, place = half < 4 ? half : half < 14 ? half + 2 : half + 4, plain: [number, number, number] = [inks[kind * 3], inks[kind * 3 + 1], inks[kind * 3 + 2]];
-    for (let light = 0; light < 3; light += 1) inLight(plain, light).forEach((v, n) => { out[(light * P + place) * 3 + n] = Math.min(255, v) / 255; out[((3 + light) * P + place) * 3 + n] = Math.min(255, (v + (plain[n] - v) * SOFT.back) * SOFT.times) / 255; });
+    for (let light = 0; light < 3; light += 1) inLight(plain, light, thick).forEach((v, n) => { out[(light * P + place) * 3 + n] = Math.min(255, v) / 255; out[((3 + light) * P + place) * 3 + n] = Math.min(255, (v + (plain[n] - v) * SOFT.back) * SOFT.times) / 255; });
   });
   return out;
 }
@@ -181,4 +188,25 @@ export function deadLook(look: Look, own: Own, high: number): Look {
   // (Its sun is told here and not taken from `look`: that one has the evening's gold, which is air's.)
   const t = Math.min(1, Math.max(0, (high + 0.01) / 0.1)), sun = SUN * t * t * (3 - 2 * t), skyInk = T.shade.map((v) => v * fill) as unknown as Look['skyInk'], sunInk = T.shade.map((v) => sun * (1 - v)) as unknown as Look['sunInk'];
   const out: Look = { ...look, dead: true, words: airless, ink: T.ink, skyInk, sunInk, paper: T.paper }; made.set(look, { high, look: out }); return out;
+}
+
+/**
+ * A DRY WORLD'S LOOK is the line's own, with its evening, its sky and the air that pales what is far, and only the ground's inks are the world's (paper-dead.ts, softer in shade and sun the thicker its air). Water, its shallows and what is green keep the
+ * line's. `look.dead` stands for what such a world hasn't: rivers, cuts, lines of height, and their sheets on the card.
+ */
+const DUSTY_GREEN = 0.36;
+const dryMade = new WeakMap<Look, Look>(), dryTables = new WeakMap<Own, { from: readonly number[]; ink: Float32Array; paper: number[] }>();
+export function dryLook(look: Look, own: Own, thick: number): Look {
+  const was = dryMade.get(look); if (was !== undefined && was.paper === dryTables.get(own)?.paper) { was.sun = look.sun; was.night = look.night; return was; }
+  let T = dryTables.get(own);
+  if (T === undefined || T.from !== look.paper) {
+    const [r, g, b] = own.colour, six = own.inks ?? deadInks(r, g, b), ink = look.ink.slice(), its = own.inks === null ? deadTable(r, g, b, thick) : tableOf(own.inks, thick), paper = look.paper.slice(), P = PAPER.length;
+    for (const [kind, at] of PLACES) for (const k of at) for (let c = 0; c < 3; c += 1) ink[k * 3 + c] = Math.max(six[kind * 3 + c], LIGHTS.floor[c] * 1.08) / 255;
+    for (const one of OF_INK) { const half = one & 15, place = half < 4 ? half : half < 14 ? half + 2 : half + 4; for (let n = 0; n < 6; n += 1) for (let c = 0; c < 3; c += 1) paper[(n * P + place) * 3 + c] = its[(n * P + place) * 3 + c]; }
+    // (What is green there has a third of the dust in it: a lush one stood on the world's own colour like a sticker.)
+    const dust = OF_INK[DEAD.DUST] & 15, bare = dust < 4 ? dust : dust + 2; for (let c = 0; c < 3; c += 1) { ink[LAND.GRASS * 3 + c] += (ink[LAND.SOIL * 3 + c] - ink[LAND.GRASS * 3 + c]) * DUSTY_GREEN; ink[LAND.MOSS * 3 + c] = ink[LAND.GRASS * 3 + c]; for (let n = 0; n < 6; n += 1) { const o = n * P * 3 + c, g_ = o + NUMBER.GRASS * 3; paper[g_] += (paper[o + bare * 3] - paper[g_]) * DUSTY_GREEN; } }
+    T = { from: look.paper, ink, paper }; dryTables.set(own, T);
+  }
+  const sky = own.sky ?? [1, 1, 1], tinted = (v: Three): Three => v.map((x, c) => Math.min(1, x * sky[c])) as unknown as Three;
+  const out: Look = { ...look, dead: true, ink: T.ink, paper: T.paper, there: tinted(look.there), round: tinted(look.round), air: airForCard(airOf({ thick, wet: 0.25, dust: 0.6 })) }; dryMade.set(look, out); return out;
 }
