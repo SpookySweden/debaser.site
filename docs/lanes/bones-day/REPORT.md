@@ -1,32 +1,51 @@
 # THE DAY OF THE BONES, rehearsed: report
-Branch `claude/bones-day`: `claude/round-ground` (445adec1a), `claude/land-beds`, and the bones that are ready (`claude/bones-bound`, d60a55633). Two switches are on, bones and pile, **in this branch only**; the ceiling and my mend for land 28 km high are off, by order. Rain and seas, no ice.
+Branch `claude/bones-day`: `claude/round-ground` (445adec1a), `claude/land-beds`, the bones that are ready (d60a55633), the great rivers' banks (`claude/great-banks` fafaeb6c5) and the land of the hour (`claude/land-for-all` 9f66740e7). Two switches are on, bones and pile, **in this branch only**; the ceiling and my mend for land 28 km high are off, by order. Rain and seas, no ice.
 
-**Rehearsed: yes. Ready for the day: no, the measure that decides is NOT WON.** The chain works: from the switch to the landings about half an hour, to pictures an hour more, on one machine of four cores. But of the five worlds of the hour **two are better with the bones (3010, 502) and three worse (523, 501, 503).** Asked was: better in three of the other four, 523 no worse.
+**Rehearsed: yes. Ready for the day: NO. Of the five worlds one is better with the bones (502, narrowly), four are worse: 501, 503, 3010 and 523, the owner's, whose gorge loses its walls.** Asked was: better in three of the other four, 523 no worse. The chain itself works: from the switch to the landings about half an hour, to pictures an hour and more, on one machine of four cores.
 
-## The five worlds with the bones that are ready (`stills/hours-ready/`)
+## The five worlds, the last round (`stills/hours-banks/`: left without, right with)
+The chooser is the same for both sides (`7-near.cjs`), and no river is too wide any more, for great rivers have their banks. 523 is the same place on both sides, its height told anew (`7-old-place.cjs`).
+
+| Universe | 3 km | 700 m | 160 m | The bank | |
+|---|---|---|---|---|---|
+| **523** | same, softer | **worse** | **worse** | same | The golden sides, the green floor and the river stay, a snow range closes the view. **But the gorge is a mild valley now:** the dark towers and walls on both sides are gone but for some steps of rock |
+| **501** | **worse** | **worse** | **worse** | **worse** | without: golden hills, a gorge, the sea, orange trees by the water. With: a flat golden plain, a bare gravel meadow |
+| **503** | **worse** | **worse** | **worse** | same | without: a green country of wooded gorges. With: a sand plain with steps and trenches that hold no water |
+| **3010** | **worse** | same | better | **worse** | without: a green plain, half wood. With: one ochre plain; from 160 m a river in bends under a dark wall |
+| **502** | same | better | same | better | without: great rivers in bends on a plain. With: golden land with a cliff and hills behind; orange trees by the bank, but no river to be seen from 160 m |
+
+**Why, measured** (`7-relief.cjs`, `measure/7-relief.txt`: rise and fall within 3 km of the landing, and how much of it is steeper than 0.36):
+| | 523 | 501 | 503 | 3010 | 502 |
+|---|---|---|---|---|---|
+| without | 1,235 m, 49 in 100 | 1,065 m, 19 | 501 m, 7 | 209 m, 0.1 | 64 m, 0 |
+| with | 798 m, 26 in 100 | 116 m, 0.2 | 159 m, 1.4 | 223 m, 1.5 | 296 m, 3.5 |
+
+**The three worlds that lose the most are those where the land round the river became lower and smoother; the one that wins is where it became higher.** At 523, the same place on both sides, a third of the height is gone and very steep ground (over 0.7) falls from 16 to 4 in 100. So it is the land by SMALL rivers, no longer the banks: all four landings the rule chose with the bones lie on rivers 6 to 18 m wide, so the new banks weren't put to the test here. **What the bones' maker has to look at first is 523:** why a river 29 m wide no longer has its walls. My guess, not shown: how much wet ground may hold (`wet`), and how deep a middling river may cut.
+**A second thing seen on 503, 3010 and 502:** steps and trenches with sharp edges that stand alone in smooth land, with no river in them. They look like cuts whose river lies elsewhere. Not looked into.
+
+## The round before, without the great rivers' banks (`stills/hours-ready/`)
 Left without, right with. The chooser is the same for both sides (`7-near.cjs`): METRE's own bank looked at, no gutter and no heap, six tenths lit, the land close by counted, no river over 40 m, no view that is more than half one dark kind.
 
 | Universe | 3 km | 700 m | 160 m | The bank | |
 |---|---|---|---|---|---|
-| **523**, where it was dealt | same: the golden gorge country, more snow behind | a touch calmer, less dark rock | same: golden sides, rock walls, a green floor | **better**: a snow range at the end of it | **AS GOOD.** (`523-with-old-place.png`) |
+| **523**, where it was dealt | same: the golden gorge country, more snow behind | a touch calmer, less dark rock | same: golden sides, rock walls, a green floor | **better**: a snow range at the end of it | As good, I wrote; **side by side in the last round it isn't** (`523-with-old-place.png`) |
 | 523, where the rule would land now | far worse | far worse | far worse | same | a flat green plain (`523-with-new-place.png`). So 523 stays where it is |
 | **501** | **worse** | **worse** | **worse** | **worse** | **LOST.** Without: golden hills, a gorge, the sea, orange trees by the bank. With: a flat golden plain and a bare bank |
 | **503** | same | **worse** | **worse** | same | **LOST.** Without: green gorges with rock. With: a sand plain with odd trenches that hold no water |
 | **3010** | better | better | better | same | **WON.** A flat green plain became a sand country of dark-rimmed tables with a river in bends |
 | **502** | better | better | same | better | **WON.** An empty sand plain became golden land with cliffs, woods and far hills |
 
-_The old place of 523 with the bones is being drawn._
 
-**Why, as far as measured** (`measure/7-hours-ready.txt`): the land beside the banks the rule may choose from is calmer with the bones. Over 35 banks a side it rises and falls within 3 km by 58 m in the middle case where it was 79, and by 394 m at the best where it was 1,011. The finest views of the earlier rounds (503 from 160 m, the tables' country) stood by great rivers, and there one may not land until a great river's bank is a law of the ground (with the bones' maker). I take that for the likeliest thing to turn this; **it isn't shown.**
+Two were better then (3010, 502). 3010 landed elsewhere in the last round.
 
 ## What isn't right, the worst first
-1. **The deciding measure isn't won:** 523, 501 and 503 are worse. See above.
+1. **The deciding measure isn't won:** 523, 501, 503 and 3010 are worse. See above.
 1. **Landings already dealt stand at a wrong height.** 523's river runs 3 m from where it was dealt, but 234 m higher; with the old height the bench finds no bank there and stops. (I had written that no river runs there any more: wrong.) `7-old-place.cjs` tells a dealt landing its height anew, and every dealt world has to go through it.
 2. **In a gorge's shade water and stones are flat and dark** (`boards/new-landing/`, row 10, second pass: WORSE). The bench gives shade no light from the sky on stones (known since 12:25Z); with the bones there is far more shade. The landing's rule goes round it (six tenths of what lies before one is lit); the look isn't mended.
 3. **The first landing waits 1.3 to 1.6 s longer** (town 2.4 to 3.9 s, tables 1.8 to 3.1, film 2.7 to 4.2; two helpers, four cores, nothing beside; measured with the second pass' bones, only one turn each). Reckoned were 0.6 to 1 s. By FEEDBACK 15:29Z the two dear levels must come first in the queue: not done here, the queue is the page's (`fly-the-land-grow.ts`).
-4. **Close to a great river the drawing breaks** (`stills/tables-first-stand.png`): a ruled line across water and bed, a hole in the water at one's feet, sand on the bed like cut-out paper, the bank stretched like cloth. No earlier landing had a river over 15 m wide, so nobody had seen it.
+4. **Close to a great river the drawing broke** (`stills/tables-first-stand.png`; by its lane the new banks mend the stretched bank; the ruled line and the hole I haven't looked at again): a ruled line across water and bed, a hole in the water at one's feet, sand on the bed like cut-out paper, the bank stretched like cloth. No earlier landing had a river over 15 m wide, so nobody had seen it.
 5. **Rock is stretched down every wall like hung cloth** (160 m, 17 m). The ground's grain is laid from above; until now there were hardly any walls to show it.
-6. **Some small rivers run in a gutter** (`stills/town-in-a-gutter.png`, second pass): on 6 m land 6 to 10 m of ground stand close on both sides, while 40 m aside it lies 2 m *under* the water; the rim of the cut then has teeth. The landing's rule avoids such places; the land has them all the same. For the bones' lane. `Temp/bones-day/4-trench.cjs` shows any place.
+6. **Some small rivers run in a gutter** (`stills/town-in-a-gutter.png`, second pass): on 6 m land 6 to 10 m of ground stand close on both sides, while 40 m aside it lies 2 m *under* the water; the rim of the cut then has teeth. The landing's rule avoids such places; the land has them all the same. For the bones' lane. `Temp/bones-day/4-trench.cjs` shows any place. Asked with the bones before the ready ones; not again.
 7. **A coarse sample's slope no longer says well where rock lies.** See step 2.
 8. **A rock that dams no lake: found and mended, and it wasn't the ground's mean** (`round/lake.ts` basinOf). At the river the ground of level 7 lies within some 2 m of the river's line. But once the water stands over the rim, all lower ground beyond it has the same level and is flooded in no order; where that left the map before it met the river again, the lake was thrown away. Now it is asked to the end. `3-why.cjs` shows any place; `3-narrow.cjs` lays rocks into narrow valleys: 8 of 8 dam a lake (71 rivers looked through; with the old fault put back, `--plant`, 5 of 8). So bed and sill stay asked of the ground, not of the line: that wasn't the fault, and I left it. `check-hand-lake` still lays its rocks beside the river at a new landing: they have to be laid by the river before it can judge.
 9. **By METRE's own check the water climbs in 10 places** of 7,661 knots (0 on the line). Not looked into.

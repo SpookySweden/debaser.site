@@ -1,0 +1,10 @@
+off 10-3010: within 1 km: 91 m, steeper than 0.36 0.3 in 100, than 0.7 0.0 | within 3 km: 209 m, steeper than 0.36 0.1 in 100, than 0.7 0.0
+on 10-3010: within 1 km: 94 m, steeper than 0.36 2.9 in 100, than 0.7 0.0 | within 3 km: 223 m, steeper than 0.36 1.5 in 100, than 0.7 0.1
+on 60-501: within 1 km: 25 m, steeper than 0.36 0.0 in 100, than 0.7 0.0 | within 3 km: 116 m, steeper than 0.36 0.2 in 100, than 0.7 0.0
+off 60-501: within 1 km: 400 m, steeper than 0.36 25.5 in 100, than 0.7 1.4 | within 3 km: 1065 m, steeper than 0.36 18.8 in 100, than 0.7 3.9
+on 60-502: within 1 km: 101 m, steeper than 0.36 6.0 in 100, than 0.7 0.7 | within 3 km: 296 m, steeper than 0.36 3.5 in 100, than 0.7 1.2
+off 60-502: within 1 km: 16 m, steeper than 0.36 0.0 in 100, than 0.7 0.0 | within 3 km: 64 m, steeper than 0.36 0.0 in 100, than 0.7 0.0
+off 60-503: within 1 km: 202 m, steeper than 0.36 5.7 in 100, than 0.7 0.0 | within 3 km: 501 m, steeper than 0.36 7.4 in 100, than 0.7 0.1
+on 60-503: within 1 km: 67 m, steeper than 0.36 0.2 in 100, than 0.7 0.0 | within 3 km: 159 m, steeper than 0.36 1.4 in 100, than 0.7 0.8
+on 60-523: within 1 km: 333 m, steeper than 0.36 27.0 in 100, than 0.7 6.5 | within 3 km: 798 m, steeper than 0.36 26.0 in 100, than 0.7 4.1
+off 60-523: within 1 km: 593 m, steeper than 0.36 65.6 in 100, than 0.7 28.8 | within 3 km: 1235 m, steeper than 0.36 49.2 in 100, than 0.7 15.8
