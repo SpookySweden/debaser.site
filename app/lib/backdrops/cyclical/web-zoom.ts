@@ -268,8 +268,8 @@ export function slopeIn(room: Room, { at, dim, cell }: Tile): number {
 }
 
 /** What all runs of a cycle share. `tiles`: its ripples, the block's own first. */
-export type Law = { amp: number; tiles: Tile[]; kernel: Room; seed: (k: number) => number; /** The galaxy one steers at, whose dark halo pulls (`toward-pull.ts`); none: the web alone. */ pull?: Pull | null };
-export function lawOf(first: Float32Array, amp: number, seed: (k: number) => number, room: Room): Law {
+export type Law = { amp: number; tiles: Tile[]; kernel: Room; /** (None: ripples of its own alone.) */ seed: ((k: number) => number) | null; /** The galaxy one steers at, whose dark halo pulls (`toward-pull.ts`); none: the web alone. */ pull?: Pull | null };
+export function lawOf(first: Float32Array, amp: number, seed: ((k: number) => number) | null, room: Room): Law {
   const half = (first.length / 2) | 0;
   const at = new Float32Array(first.length);
   // (The block's lattice begins at its back face, half the block before depth 0.)
@@ -277,7 +277,7 @@ export function lawOf(first: Float32Array, amp: number, seed: (k: number) => num
   return { amp, tiles: [{ at, dim: [256, 128, 128], cell: 1 / 256 }], kernel: room, seed };
 }
 export function tileAt(law: Law, k: number): Tile {
-  while (law.tiles.length <= k) law.tiles.push(tileOf(law.tiles.length, law.seed(law.tiles.length)));
+  while (law.tiles.length <= k) law.tiles.push(tileOf(law.tiles.length, law.seed?.(law.tiles.length) ?? 0));
   return law.tiles[k];
 }
 
@@ -546,7 +546,7 @@ export function wholeRun(law: Law, top: number | readonly number[], n = 256, dim
   return fall(law, { q, d: W / n, r: 2, middle: [W / 2, H / 2, 0], dim, sure: 0 }, null, top, ahead);
 }
 /** The law of THE WHOLE BOX the block lies in (`web-ripples.ts`): its ripples in place of the block's own, on `n` squares each way. `from`: where its first square is. */
-export function boxLawOf(at0: Float32Array, n: number, wide: number, from: V3, amp: number, seed: (k: number) => number, room: Room): Law {
+export function boxLawOf(at0: Float32Array, n: number, wide: number, from: V3, amp: number, seed: ((k: number) => number) | null, room: Room): Law {
   const cell = wide / n;
   const by = from.map((v) => ((-Math.round(v / cell) % n) + n) % n);
   const at = new Float32Array(at0.length);

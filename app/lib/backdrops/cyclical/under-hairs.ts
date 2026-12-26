@@ -1,6 +1,6 @@
 import { GROW, movesAt } from './web-cloth';
 import { PATCHES as DEPTHS } from './under-words';
-import { HAIRS, NOTHING, unrolled, wideOf, type Patch } from './web-hairs';
+import { HAIRS, NOTHING, wideOf, type Patch } from './web-hairs';
 import type { Warp } from './web-loom';
 import { threadRoom } from './web-weave';
 import { LATTICES, SIDE } from './web-ripples';
@@ -186,7 +186,8 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
     const key = `${u} ${n}`;
     if (cycle === null || cycle.key !== key) {
       if (first === undefined || amp === undefined) throw new Error('no ripples to go on from');
-      cycle = { key, law: lawOf(first, amp, seedsOf(u, n), room), light: scaleOf(amp).light, box: null };
+      // (Bound, not written here: `Over` in web-loom.ts says why.)
+      cycle = { key, law: lawOf(first, amp, hash.bind(null, CYCLICAL_SEED, 53, u, n), room), light: scaleOf(amp).light, box: null };
       chain = null;
     }
     const { law } = cycle;
@@ -212,13 +213,13 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
     if (depth === 0) {
       const amp1 = law.amp;
       const [{ from }] = LATTICES;
-      if (box !== undefined) cycle.box = { law: boxLawOf(box.at, Math.round(Math.cbrt(box.at.length)), SIDE, from, amp1, () => 0, room), centre: box.centre };
+      if (box !== undefined) cycle.box = { law: boxLawOf(box.at, Math.round(Math.cbrt(box.at.length)), SIDE, from, amp1, null, room), centre: box.centre };
       if (cycle.box === null) throw new Error('no box to go on from');
       if (its.box === null) its.box = boxRun(cycle.box.law, its.gs, WHOLE, SIDE, from, top(its.until));
       else if (its.box.steps < its.gs.length - 1) its.box = boxRun(cycle.box.law, its.gs, WHOLE, SIDE, from, top(its.until));
       const run = its.box;
       const middle = run.middle;
-      warp?.({ over: itself(run), bend: { levels: [{ ...its.levels[0], beside: BESIDE }], to: middle }, ground: { law: cycle.box.law, near: run, far: run, gs: its.until > its.minute ? its.gs.slice(0, -1) : its.gs.slice(), middle, wide: SIDE, depth: 0 } });
+      warp?.({ over: { run, from: null, reach: 0 }, bend: { levels: [{ ...its.levels[0], beside: BESIDE }], to: middle }, ground: { law: cycle.box.law, near: run, far: run, gs: its.until > its.minute ? its.gs.slice(0, -1) : its.gs.slice(), middle, wide: SIDE, depth: 0 } });
       return { n, u, minute: its.minute, until: its.until, depth: 0, middle, asked: [0, 0, 0], ball: ROUND, grains: NOTHING(), galaxies: NONE(), ms: performance.now() - t0, dots: run.count, room: room.most(), pin, at: middle, goes: [0, 0, 0], depths: null, light: cycle.light, centre: cycle.box.centre };
     }
     // (The piece of cloth it stands on, where what is coarser has been moved under it.)
@@ -256,25 +257,13 @@ export function makeUnder(/** Told of every patch, for the looms. */ warp: ((its
     const middle: V3 = [now[0] + mine.by[0], now[1] + mine.by[1], now[2]];
     const from = unbent(levels, middle);
     // (Its dots about there are laid out only for as long as it takes to say which leaves end here.)
-    const over = depth < FINER ? wholeAbout(whole, from) : nearAbout(near, from);
+    const over = { run: depth < FINER ? whole : near, from, reach: depth < FINER ? DEPTHS.ball + 0.06 : 0 };
     // (The leaves are of the minute it begins with: without the step it runs on.)
     warp?.({ over, bend: { levels: levels.slice(), to: middle }, ground: { law, near: above, far: depth <= FINER ? its.whole : (its.runs[depth - 1] as Run), gs: its.until > its.minute ? its.gs.slice(0, -1) : its.gs.slice(), middle: from, wide: wideOf(depth), depth } });
     return { n, u, minute: its.minute, until: its.until, depth, middle, asked: mine.slid, ball, grains: NOTHING(), galaxies: NONE(), ms: performance.now() - t0, dots: above.count, room: room.most(), pin: mine.dot, at: now, goes: [0, 1, 2].map((c) => then[c] - now[c]) as unknown as V3, depths: told ? its.depths : null, light: cycle.light };
   };
   return { patch, cloth };
 }
-/**
- * WHAT IS HANDED ON AND LIVES LONGER THAN THE PATCH is made out here, where it sees only what it is given. Written inside `patch` such a function holds all that one has in hand there: the ripples' seeds held the first chain of runs for good, 100 MB (found in a heap's snapshot).
- */
-const seedsOf = (u: number, n: number) => (k: number): number => hash(CYCLICAL_SEED, 53, u, n, k);
-const itself = (run: Run) => (): Run => run;
-const wholeAbout = (whole: Run, from: V3) => (): ReturnType<typeof unrolled> => unrolled({ ...whole, on: whole.dots }, from, DEPTHS.ball + 0.06);
-const nearAbout = (near: Run, from: V3) => (): ReturnType<typeof fromThere> => fromThere(near, from);
-/** A run whose dots are counted from another middle: which of its pieces end near that is read off them (`leavesOf`). */
-const fromThere = (run: Run, from: V3): Pick<Run, 'q' | 'r' | 'd' | 'dots'> => {
-  const by = run.middle.map((v, c) => v - from[c]);
-  return { q: run.q, r: run.r, d: run.d, dots: run.dots.map((v, i) => (i % 4 === 3 ? v : v + by[i % 4])) };
-};
 const NONE = (): Patch['galaxies'] => ({ name: new Float64Array(0), light: new Float32Array(0), was: new Float32Array(0), at: new Float32Array(0), go: new Float32Array(0), weight: new Float32Array(0), known: new Uint8Array(0), lives: new Float32Array(0) });
 /** A patch's own level: for the galaxies in it, about the one steered at. */
 function newLevel({ levels, map, on }: Chain, run: Run, k: number, pin: number, at: V3, by: readonly [number, number]): Level {

@@ -17,7 +17,7 @@ const PLANTS = {
   stays: ['store', 'web-throw.ts', '  room.back(to);\n}\n/** The leaves of a patch told', '}\n/** The leaves of a patch told'],
   dropped: ['rests', 'web.worker.ts', 'if (heavy(asked)) rested();', 'if (heavy(asked)) laidDown();'],
   sleeps: ['rests', 'web.worker.ts', '        laidDown();\n', ''],
-  holds: ['anew', 'under-hairs.ts', 'lawOf(first, amp, seedsOf(u, n), room)', 'lawOf(first, amp, (k) => hash(CYCLICAL_SEED, 53, u, n, k), room)'],
+  holds: ['anew', 'under-hairs.ts', 'lawOf(first, amp, hash.bind(null, CYCLICAL_SEED, 53, u, n), room)', 'lawOf(first, amp, (k) => hash(CYCLICAL_SEED, 53, u, n, k), room)'],
   kept: ['runs', 'web-zoom.ts', 'its.at = new Float32Array(manyOn(its.on) * 512);', 'its.on.fill(1);\n    its.at = new Float32Array(manyOn(its.on) * 512);'],
 };
 const run = (args) => new Promise((done) => { let said = ''; const p = spawn(process.execPath, ['--expose-gc', '--max-old-space-size=5000', __filename, ...args]); p.stdout.on('data', (d) => { said += d; }); p.stderr.on('data', (d) => { said += d; }); p.on('close', (code) => done({ code, said })); });

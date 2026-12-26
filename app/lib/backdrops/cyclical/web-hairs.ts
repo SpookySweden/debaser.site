@@ -191,11 +191,6 @@ function driftIn({ dots, on }: Run, from: readonly number[], ball: number): numb
   }
   return sum.map((v) => (n === 0 ? 0 : v / n));
 }
-/** What is handed on and lives longer than the patch is made out here, where it holds only what it is given (`under-hairs.ts` says why). */
-const seedsOf = (u: number, n: number) => (k: number): number => hash(CYCLICAL_SEED, 53, u, n, k);
-function itself<T>(run: T): () => T {
-  return () => run;
-}
 /** The helper's side: what it has gathered, kept so that the next patch goes on from it. */
 export function makeHairs(/** Told of every patch that leaves can be woven of (`web-loom.ts`). */ warp: ((its: Omit<Warp, 'name'>) => void) | null = null): (asked: Steered) => Patch {
   let cycle: { key: string; first: Float32Array; law: Law; amp: number } | null = null;
@@ -217,7 +212,7 @@ export function makeHairs(/** Told of every patch that leaves can be woven of (`
     }
     if (cycle === null || cycle.key !== key) {
       if (first === undefined || amp === undefined) throw new Error('no ripples to go on from');
-      cycle = { key, first, amp, law: lawOf(first, amp, seedsOf(u, n), room) };
+      cycle = { key, first, amp, law: lawOf(first, amp, hash.bind(null, CYCLICAL_SEED, 53, u, n), room) };
       chain = null;
     }
     const top = movesAt(minute);
@@ -264,7 +259,7 @@ export function makeHairs(/** Told of every patch that leaves can be woven of (`
     const ball = DEPTHS.ball * wideOf(depth);
     const moved = its.moved[depth] ?? [0, 0, 0];
     // (The leaves are of the moment it begins with: without the step it runs on.)
-    if (depth >= DEPTHS.first) warp?.({ over: itself(mine), ground: { law: cycle.law, near: depth === DEPTHS.first ? its.whole : above, far: depth <= DEPTHS.first + 1 ? its.whole : (its.runs[depth - 1] as Run), gs: ahead > top ? its.gs.slice(0, -1) : its.gs.slice(), middle: middleOf(mine, moved), wide: wideOf(depth), depth } });
+    if (depth >= DEPTHS.first) warp?.({ over: { run: mine, from: null, reach: 0 }, ground: { law: cycle.law, near: depth === DEPTHS.first ? its.whole : above, far: depth <= DEPTHS.first + 1 ? its.whole : (its.runs[depth - 1] as Run), gs: ahead > top ? its.gs.slice(0, -1) : its.gs.slice(), middle: middleOf(mine, moved), wide: wideOf(depth), depth } });
     const about = mine.middle.map((v, c) => v + moved[c]) as unknown as V3;
     const cloth = clothFrom(mine, moved, [grownAt(minute), grownAt(until)]);
     const { grains, weigh } = strewn(room, net, cloth, ball, depth);
