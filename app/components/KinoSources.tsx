@@ -14,7 +14,8 @@ import { askKinoSources, type KinoWatch } from '../lib/web/kino-sources-client';
 import { officialEmbedUrl, WEB_EMBED_SANDBOX } from '../lib/web/official-embed';
 import { startingEmbed } from '../lib/web/row-addresses';
 import PlayerBox, { PipKey, usePlayingHere } from './PlayerBox';
-import { VidSrcKey, useVidsrcAvailable } from './VidSrcKeys';
+import { FallbackEmbedKeys, VidSrcKey, useVidsrcAvailable } from './VidSrcKeys';
+import { FALLBACK_EMBED_SOURCES } from '../lib/web/embed-sources';
 
 /**
  * A title's `[ WATCH ]` list (SPEC-kino-sources.md, Luke 2026-11-06): one key that opens every way to watch it. Friends' servers
@@ -177,9 +178,11 @@ export function WatchList({ sources, title, audio, servers, serverCount = 0, ser
   const services = offeredServices(sources?.watch);
   const vidsrcState = useVidsrcAvailable(vidsrc?.kinoTitle ?? null);
   const vidsrcCount = vidsrcState === 'available' ? 1 : 0;
+  const fallbackCount = vidsrc ? FALLBACK_EMBED_SOURCES.length : 0;
   // Every way listed counts, and VidSrc only once it has said it has the title, so the number is never more than there is.
-  const total = serverCount + copies.length + services.length + vidsrcCount;
-  const none = vidsrc && vidsrcState === 'unavailable' ? <p className="text-title font-bold text-ink">NO SERVER HAS THIS.</p> : null;
+  // Fallback sources are always listed (no availability check) so there is always something to try.
+  const total = serverCount + copies.length + services.length + vidsrcCount + fallbackCount;
+  const none = vidsrc && vidsrcState === 'unavailable' && fallbackCount === 0 ? <p className="text-title font-bold text-ink">NO SERVER HAS THIS.</p> : null;
   if (total === 0) return beside || none ? <div className="mt-2 flex flex-wrap items-center gap-2">{none}{beside}</div> : null;
   return (
     <div className="mt-2 flex flex-col items-start gap-2" data-watch>
@@ -193,6 +196,9 @@ export function WatchList({ sources, title, audio, servers, serverCount = 0, ser
       {open && !serversLast ? servers : null}
       {vidsrcState === 'available' && vidsrc ? (
         <VidSrcKey kinoTitle={vidsrc.kinoTitle} title={title} season={vidsrc.season} episode={vidsrc.episode} open={open} only={total === 1} />
+      ) : null}
+      {vidsrc && fallbackCount > 0 ? (
+        <FallbackEmbedKeys kinoTitle={vidsrc.kinoTitle} title={title} season={vidsrc.season} episode={vidsrc.episode} open={open} only={total === 1} />
       ) : null}
       {open && serversLast ? servers : null}
       {copies.map((copy) => (
