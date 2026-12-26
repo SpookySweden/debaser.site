@@ -87,6 +87,12 @@ Two rides of the line, one of each other. The card holds 389, 382 and 365. The h
 2. **A raised rock and its lake.** Not only missing: every square a rock touched came out as one dark blue sheet, for the lakes' maps lay in the country's own place on the card; and from 160 m the lake's face was torn into spikes, for it was still lifted by the old height law. Now the rock stands in the country's rock with its three lights, the lake has its pale rim, and the dry bed is gravel (`boards/19-country/rock-and-lake-700.png`). **Not right yet:** from 400 m under a low sun each block has a thin dark edge, like paving. Not looked at: a rock while it rises, reed, the stream over the sill, several lakes.
 3. **The page made no calm ground at all,** nobody had said so: only the bench did. The helpers that grow land tell it now (`grown/record-made.ts`), byte for byte the bench's (8 of 8 squares, levels 2 to 8: `Temp/country/calm.cjs`).
 
+**Checks, with the country on:** types, lint; `check-choose-land` 15 of 15; `check-call-up` all; `check-things-anywhere` all but THREAD (a clock, read with other jobs beside it); `check-fly-the-land` BENCH 0.00 at five heights (page and bench draw the same), LAND, LOST, NONE, ANY (220 pictures, 0 helpers started afresh); `check-country` on two worlds.
+**Red, and whose:**
+- `check-country` SHADOW at the fall's place: 38.7 in 1,000, 30 allowed. The same number on the lane's own tree.
+- `check-hand-lake` FITS: -10.86 in 100. The same number on the push before: it hangs on where the board pins the landing (the lane's landing, some 14 m on, holds). NOBODY holds the programs against a commit older than the country.
+- `check-fly-the-land` QUIET counted a small file `main` loads without the key; the check is mended. FIRST reads a clock and was run beside other work: to be read again.
+
 **On the card:** 14 pictures in the country's program, with a lake 15; 16 is all a card is bound to have.
 
 ## 18. NEXT BUT ONE, waiting outside on `claude/the-line-light`: the near things' memory (FEEDBACK 23:20Z)
