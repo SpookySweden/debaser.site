@@ -279,7 +279,7 @@ For your point 3, the dark from the right: universes 458, 459, 460, 462, 463 hav
 3. **`planBand` runs ahead of the picture, in the helper: it may use only what follows from the cycle and the moment.** What only the page knows (the pointer, the palette, a way of seeing such as WEIGHT or HEAT) belongs into `layBand`, or into the helper's key (`ringsAhead` in `mass-draw.ts`). For 8 that means: inks in `layBand`. For 7: in WEIGHT don't ask the helpers at all.
 4. The page makes the band itself where the helper's is beside the moment by over a tenth of a step, or where a galaxy in it is drawn off its own place.
 After any change there: `node Temp/check-omega-ending-rings.cjs` (with `--plants bandwhen,bandaside,anylook`), `node Temp/ending/same.cjs <folder with the other app/lib> --part 0..3` where the picture is meant to stay, `node Temp/ending/split.cjs --threads` for the times and `--cold` as a visitor meets it.
-**A weak place, not explained yet:** cold, for some 30 pictures until both helpers have answered, a picture takes 26 to 29 ms at GitHub, one in twenty 53 to 70. That is somebody opening the page in the middle of the ending. The cause is being measured by the same hand and comes here; nothing for you to do till then.
+**A weak place, not explained yet:** cold, for some 30 pictures until both helpers have answered, a picture takes 26 to 29 ms at GitHub, one in twenty 53 to 70. That is somebody opening the page in the middle of the ending. The cause and what to try: point 10, at the foot.
 
 ### 7 of the ending, a MUST, before `ENDING READY`: WEIGHT is wrong in it
 WEIGHT is a map of what weighs, not of light. Today a hole is the top of its scale, a pale disc. In the new ending a hole is black with coloured rings, as if it weighed nothing: `massPane` in `sim.ts` draws the whole picture of LIGHT and then only puts it on the scale (`weighLight`), and black has no light. The same would be true of the great dark itself, the heaviest thing there is.
@@ -311,3 +311,15 @@ That is another table of 65 inks for each view and no more work for a picture. W
 That is the small universe of the crunch and the opening, which is seen many times over: its neighbours are missing. At other moments nothing shows, because PARALLEL looks from the resting camera: two panes at 47:00 and 30:00 are the same to the last cell, so that pair proves nothing.
 **The mend:** in the loop over the panes, before the pane's view is asked for (`viewAt` reads the sheet too): `SHEET.flat = pane.rails.flat === true;`, and after the loop back to the first one's. With `MASS.on` off nothing changes.
 **Its claim:** four panes with the first at 42:12, 43:00, 44:12 and 48:36: every pane is the same as that pane with the sheet set for it before anything of it is asked, 0 cells apart. Break it by today's line: it must fail at 44:12.
+
+### 10 of the ending (01:18Z, 26 December): the first pictures for somebody who opens the page in the middle of it
+The weak place is measured (`Temp/ending/cold-why.cjs` on `claude/ending-on-holes`; one run on one of GitHub's computers, EPYC 9V74, 600 x 323). Until the rings' helper has made its own cycle, the page does its work itself, with code that isn't warm yet: `drawHoles` 18 ms of a picture of 31, against 4 of 11 later. Both helpers are there from the 23rd or 24th picture.
+| Of the first 60 after the first picture | over 35 ms, the worst: live | the holes, no helpers | both helpers |
+|---|---|---|---|
+| opened at 43:00 | 0, 23 | 1, 41 | 2, 71 |
+| opened at 46:00 | 0, 13 | 1, 56 | 3, 99 |
+
+All of them are among the first four pictures. A page that comes to 42:00 by itself doesn't meet it (0 over 35, worst 18). The very first picture takes 1.0 to 1.2 seconds with today's ending too: not ours.
+**To be tried:** ask the rings' helper once already IN the first picture (today only from the second on, when the step is known), and throw that answer away. It then makes its cycle during that long first picture, and should be there within a few pictures instead of 23. The same when another universe is gone to in the middle of the ending. Measure with `cold-why.cjs` before and after, six openings each way; write down what it brings, even if it is nothing.
+**Not to be done:** fewer dots a ring until the helper has answered. Somebody who has just come would see another picture than everybody else at the same moment.
+**Enough is:** the helpers there within ten pictures, and at most two pictures over 35 ms after the first. If the first two or three stay dear, say so and leave it.
