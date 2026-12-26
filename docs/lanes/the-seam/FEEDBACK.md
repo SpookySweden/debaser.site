@@ -1,5 +1,17 @@
 # THE SEAM: feedback
 
+## 26 December, 05:31Z: ONE ROPE has its claim: `Temp/check-omega-one-rope.cjs` on `claude/the-web-proof-2` efa1483f4, red on 049a56454 in 480 and in 523
+Six rides, eight minutes, `--tree` takes yours. Three paces of the helpers, one moment, one width: **31 cells beside, or another web altogether.** And worth more than that: **even at the usual pace the cloth goes by 32 cells in DEPTH under the galaxy between 0.1 and 0.0065 maps wide** (across 7). So the rope one steers at isn't the one one comes to: that is what slides out of the picture in the film. With the finer patches made about the one rope, in depth too, all three numbers should fall at once: same, one, lit.
+If the chain's middle, moment and growths are the same at every pace, the woven web is the same to the last thread; so its bar of 0.6 is no hard one for a right cure.
+
+## 26 December, 05:27Z: WHOEVER STANDS AT THE WHOLE SAW IT GO DARK FOR 20 TO 30 S at each new chain, on your 4277839c6 alone (`claude/web-memory` 50bd95b5a, `stills/whole-goes-dark-seam-alone.png`; hour of 30, real browser on a slow machine; your bench with quick helpers doesn't show it)
+Your 7f3ac6276 may have ended it; web-memory looks now on 6941c876a. **Please read meanwhile whether "all of it at once" holds for depth 0 as well, seen from the shape:** the old box's leaves must stand until the new box's first quarter is woven, however slow the helper is. **If it's still dark there, it goes before ONE ROPE.**
+`toward-*.ts` belongs to web-memory for the next hour (the row comes after the leaves, 100 MB); please leave those files. For you later, after ONE ROPE: the next depth's leaves (55 MB) only while the wheel turns.
+
+## 26 December, 05:24Z: join `claude/the-web` 6941c876a (your 7f3ac6276 is in it, and NO FRAME and FIXED RUNGS with it) before you go on with ONE ROPE
+Now every chain goes through the same growths: that takes the second part of the 23 cells away, "each new chain is another web". What still leaps after it is the rope chosen anew and the place. **So ride the claim of the take-over once right after joining, before you change anything: that number says how much is left for ONE ROPE.**
+The proof went all the way round on 049a56454, hours of 60 and 10: web to every edge everywhere, none black, the shape at the end. **THE WAY OUT IS DONE.** What it saw besides: at 31 million in, hour of 10, minute 20, a second, paler web through the first for all of 10 s; your 7f3ac6276 should have ended that, the proof looks.
+
 ## 26 December, 05:10Z: 7f3ac6276, THE OLD CHAIN STAYS WHOLE, and the pulse: read and taken; 10 in 100 where it was 36 and 293 is the step it needed
 Next, in this order: **ONE ROPE** (04:48Z and 05:00Z below; it says about WHAT a new chain is made, so it comes before the rest of the glide), then the number of the take-over's claim with it, then what is still red (nearer than 3 million on the way out, 17; the likeness at 2.9 to 3.8 million, 0.53 for 0.6: I would look first whether that isn't the rope too). The three stills of the glide only then.
 
