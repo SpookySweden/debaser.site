@@ -93,13 +93,16 @@ const RESTS = [
     const frames = async (many) => { for (let k = 0; k < many; k += 1) { await page.evaluate(() => window.__frame()); const px = Buffer.from(await inside(() => self.__grab()), 'base64'); if (!tape.stdin.write(px)) await new Promise((go) => tape.stdin.once('drain', go)); n += 1; } };
     const hold = async (cap, more = () => false) => {
       const from = Date.now(); let quiet = 0, left = '';
-      while (Date.now() - from < cap * 1000) { const l = await look(); left = needs(l) || (more(l) ? "the land's files" : ''); if (left === '') { if ((quiet += 1) >= 2) break; } else quiet = 0; await page.evaluate(() => window.__same()); }
+      while (Date.now() - from < (left.includes('the land of the hour') ? 90 : cap) * 1000) { // (the world of the hour: till the card has drawn its ball once, or today's ground is filmed)
+        const l = await look(); left = needs(l) || (more(l) ? "the land's files" : ''); if (left === '') { if ((quiet += 1) >= 2) break; } else quiet = 0; await page.evaluate(() => window.__same()); }
       const s = (Date.now() - from) / 1000;
       if (s > 0.8) told.waits.push({ at: Number((n / FPS).toFixed(1)), s: Number(s.toFixed(1)), still: left });
     };
     const says = async () => { const l = await look(), v = l.sky?.visit; return { ...l, z: l.map.z, shown: v?.shown ?? Infinity, planet: v?.planet ?? -1, radii: v && v.planet >= 0 && l.sky.size > 0 ? l.sky.focal / l.sky.size : Infinity }; };
     const point = async (p) => { if (p && Number.isFinite(p.x) && Number.isFinite(p.y) && (p.ahead === undefined || p.ahead > 0) && p.x > 3 && p.x < W - 3 && p.y > 3 && p.y < H - 3) await page.mouse.move(p.x * CELL + 2, p.y * CELL + 2); };
-    const rest = async (name, seconds) => { told.rests.push({ at: Number((n / FPS).toFixed(1)), name }); log('rest:', name, `${(n / FPS).toFixed(1)} s`); await frames(12); await hold(CAP.rest); await frames(Math.round(seconds * FPS)); fs.writeFileSync(path.join(out, 'film.json'), JSON.stringify({ frames: n, errors, ...told }, null, 1)); };
+    const rest = async (name, seconds) => { told.rests.push({ at: Number((n / FPS).toFixed(1)), name }); log('rest:', name, `${(n / FPS).toFixed(1)} s`, JSON.stringify(((l) => ({ hour: l.hour, away: l.sky?.away }))(await look())).slice(0, 260)); await frames(12); await hold(CAP.rest); await frames(Math.round(seconds * FPS)); fs.writeFileSync(path.join(out, 'film.json'), JSON.stringify({ frames: n, errors, ...told }, null, 1)); };
+    /** (The world of the hour: how high the sun stands over its landing, as a sine, and how much of its land is over today's.) */
+    const sunOf = ({ hour }) => (way.went.landing instanceof Array && hour?.sun ? { sun: Number(hour.sun.reduce((a, v, k) => a + v * way.went.landing[k], 0).toFixed(2)), share: hour.share } : {});
     await rest('the whole, in the dark', 3);
     let next = 0, same = 0, was = null, opened = false;
     for (let roll = 1; roll <= most && same < 2; roll += 1) {
@@ -108,7 +111,7 @@ const RESTS = [
       else if (!l.inside) await point(l.map);
       else if (!opened) { if (!v || v.system !== way.went.sun || v.shown > 3) await point(l.sky?.sun); else if (v.planet !== way.went.world) await point(l.sky?.world); else await page.mouse.move((W / 2) * CELL, (H / 2) * CELL); }
       await hide();
-      told.rolls.push({ roll, at: Number((n / FPS).toFixed(1)) });
+      told.rolls.push({ roll, at: Number((n / FPS).toFixed(1)), away: l.sky?.away ?? undefined, ...sunOf(l) });
       await page.mouse.wheel(0, -100);
       await sleep(40);
       const cap = !l.inside && !l.outside && l.z > 75 ? CAP.galaxy : CAP.plain;
