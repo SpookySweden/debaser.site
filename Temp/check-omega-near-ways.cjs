@@ -192,24 +192,51 @@ function one(c, planted) {
   if (c === '9') {
     // Asked of the engine cloud by cloud, not of the picture: each far cloud's own picture just as it is laid in the gulf, and once more with nothing taken from its light. What is faint in that has to be black in the first, and a dark cloud black altogether.
     // (Till 2026-12-25 every faint cell of the whole picture was counted, a tenth allowed. Those were the soft rims of BRIGHT gas, 9 to 13 in 100 by the moment, and its planted fault hid so much more sky that it had but 6.)
+    // (Till 2026-12-26 only what is laid was counted, and a dark cloud that has given way altogether is laid no more: it judged none. So WHICH dark clouds there are to judge is asked of the same clouds with the band's part off for the length of one laying,
+    // and two places are looked at. THE SEAM WHOLLY OVER: each of them leaves nothing, no light and no dark, laid or not. HALF WAY: each is laid, and has given way by the law: so much of its dark is left as of the seam, that much again of its light, and what is faint then is black.)
     let clouds = []; const T = stand('middle', { ...small, w: 600, h: 323, first: (K) => { const L = K.at('starfieldplus/nebula/live'), was = L.standNebulae; L.standNebulae = (sky, source) => was(sky, (helper) => { const s = source(helper); if (s !== null) clouds = s.clouds; return s; }); } });
-    const V = T.K.at('starfieldplus/nebula/live'), Ke = T.K.at('starfieldplus/nebula/kept'), { w, h } = T; inGulf(T, 60);
-    // (Till every cloud in view has its picture, however long that takes.)
-    for (let k = 0; k < 900 && (V.NEBULAE_SEEN.drawn === 0 || V.NEBULAE_SEEN.waited > 0); k += 1) T.go(1, 1);
-    const { lay } = Ke, { drawNebulae } = V, laid = new Map(); let camera = null;
-    V.drawNebulae = (...all) => { camera = { ...all[4] }; return drawNebulae(...all); };
-    Ke.lay = (...all) => { const [, , , from, tiles, ex, ey, ez, least, most_, , , how] = all; laid.set([from.x, from.y, from.z, ex, ey, ez, least, most_].join(), { from: { ...from }, tiles, ex, ey, ez, least, most_, how: { ...how } }); return lay(...all); };
-    T.go(1, 1); Ke.lay = lay; V.drawNebulae = drawNebulae;
-    const sum = { dark: { far: 0, faint: 0, lit: 0 }, birth: { far: 0, faint: 0, lit: 0 } };
-    for (const p of laid.values()) {
-      const at = clouds.find((s) => ['x', 'y', 'z'].every((k) => Math.abs((camera[k] - s[k]) / s.size - p.from[k]) < 1e-6)), off = Math.hypot(p.from.x, p.from.y, p.from.z);
-      if (at === undefined || off < 1.05 || (at.guests ?? '') !== '') continue;
-      const one = sum[at.name.split(' ')[0]], on = (how) => { const sheet = new Int32Array(w * h); lay(sheet, w, h, p.from, p.tiles, p.ex, p.ey, p.ez, p.least, p.most_, 0, 1, { ...how, big: 0 }); return sheet; };
-      const real = on(p.how), bare = on({ ...p.how, light: 1, floor: 0 }); one.far += 1;
-      for (let i = 0; i < bare.length; i += 1) { const l = most(bare[i]); if (l === 0 || (one === sum.birth && l > 36)) continue; one.faint += 1; if (most(real[i]) > 0) one.lit += 1; }
-    }
-    const { dark, birth } = sum;
-    say(dark.faint > 100 && birth.faint > 100 && dark.lit === 0 && birth.lit === 0, `${dark.far} dark clouds far off: ${dark.lit} of ${dark.faint} cells of their own light are lit; ${birth.far} of star birth: ${birth.lit} of ${birth.faint} of their faint ones`);
+    const V = T.K.at('starfieldplus/nebula/live'), Ke = T.K.at('starfieldplus/nebula/kept'), { bandNow } = T.K.at('starfieldplus/sky-band'), { farNow } = T.K.at('starfieldplus/faraway'), { w, h } = T, VEIL = 0x01000000;
+    /** (From two and a half of its sizes on a dark cloud gives way altogether.) The far clouds laid in the next picture, each with what it was laid by. `gives` false: as they would be if none gave way to the band. */
+    const laidNow = (gives) => {
+      const { lay } = Ke, { drawNebulae } = V, laid = new Map(); let camera = null;
+      V.drawNebulae = (...all) => { camera = { ...all[4] }; T.N.band = gives; const done = drawNebulae(...all); T.N.band = true; return done; };
+      Ke.lay = (...all) => { const [, , , from, tiles, ex, ey, ez, least, most_, , , how] = all; laid.set([from.x, from.y, from.z, ex, ey, ez, least, most_].join(), { from: { ...from }, tiles, ex, ey, ez, least, most_, how: { ...how } }); return lay(...all); };
+      T.go(1, 1); Ke.lay = lay; V.drawNebulae = drawNebulae;
+      return [...laid.values()].flatMap((p) => {
+        const at = clouds.find((s) => ['x', 'y', 'z'].every((k) => Math.abs((camera[k] - s[k]) / s.size - p.from[k]) < 1e-6)), off = Math.hypot(p.from.x, p.from.y, p.from.z);
+        if (at === undefined || off < 1.05 || (at.guests ?? '') !== '') return [];
+        const on = (how) => { const sheet = new Int32Array(w * h); lay(sheet, w, h, p.from, p.tiles, p.ex, p.ey, p.ez, p.least, p.most_, 0, 1, { ...how, big: 0 }); return sheet; };
+        return [{ name: at.name, kind: at.name.split(' ')[0], off, real: on(p.how), bare: on({ ...p.how, light: 1, hides: 1, floor: 0 }) }];
+      });
+    };
+    const judge = (place) => {
+      // (Till every cloud in view has its picture, however long that takes.)
+      for (let k = 0; k < 900 && (V.NEBULAE_SEEN.drawn === 0 || V.NEBULAE_SEEN.waited > 0); k += 1) T.go(1, 1);
+      const laid = laidNow(true), part = Math.max(bandNow.seam, Math.min(1, farNow.along * 2.5)), sheet = V.dustStands(w, h)?.slice() ?? [], there = laidNow(false).filter((p) => p.kind === 'dark' && p.off >= 2.5);
+      const sum = { dark: { faint: 0, lit: 0, over: 0 }, birth: { faint: 0, lit: 0 } }, names = (list, kind) => new Set(list.filter((p) => p.kind === kind).map((p) => p.name)); let [hid, hides, left] = [0, 0, 0];
+      for (const { kind, off, real, bare } of laid) {
+        const one = sum[kind], keeps = kind === 'dark' ? (1 - part) * (1 - part * Math.min(1, Math.max(0, off - 1.5))) : 1;
+        for (let i = 0; i < bare.length; i += 1) {
+          if (kind === 'dark' && off >= 2.5) { if ((bare[i] & VEIL) !== 0) hides += 1; if ((real[i] & VEIL) !== 0) hid += 1; }
+          const l = most(bare[i]); if (l === 0) continue;
+          if (kind === 'dark' && most(real[i]) > l * keeps + 1) one.over += 1;
+          if (l * keeps > 36 * part) continue; one.faint += 1; if (most(real[i]) > 0) one.lit += 1;
+        }
+      }
+      // What is on the picture's own sheet where a dark cloud would be, and no other is that may stay. (No sheet, no cells: red.)
+      let own = 0; const stay = laid.filter((p) => p.kind !== 'dark' || p.off < 2.5);
+      for (let i = 0; i < sheet.length; i += 1) if (there.some((p) => p.bare[i] !== 0) && !stay.some((p) => p.bare[i] !== 0)) { own += 1; if (sheet[i] !== 0) left += 1; }
+      const would = names(there, 'dark'), dark = names(laid, 'dark'), birth = names(laid, 'birth'), { dark: d, birth: b } = sum;
+      return { part, would: would.size, laid: [...would].filter((n) => dark.has(n)).length, birth: birth.size, d, b, own, left, hid, hides, words: `${place} (${part.toFixed(2)} over): ${would.size} dark clouds far off, ${dark.size} of them laid` };
+    };
+    inGulf(T, 60); const over = judge('the seam wholly over');
+    // (So far out one is half way over it.)
+    Object.assign(T.g.visit, { zoom: 1585, shown: 1585 }); T.go(150, 1); const half = judge('half way');
+    const ofIt = half.hid / half.hides;
+    say(over.part === 1 && over.would > 3 && over.own > 100 && over.left === 0 && over.d.lit === 0 && over.d.over === 0 && over.hid === 0 && over.b.faint > 100 && over.b.lit === 0
+      && Math.abs(half.part - 0.5) < 0.05 && half.would > 3 && half.laid === half.would && half.left > 0 && half.d.faint > 100 && half.d.lit === 0 && half.d.over === 0 && Math.abs(ofIt - (1 - half.part)) < 0.03 && half.b.faint > 100 && half.b.lit === 0,
+    `${over.words}; of ${over.own} cells they would stand at ${over.left} have anything of them, ${over.hid} are hidden and ${over.d.lit} lit by one that is laid; ${over.birth} of star birth: ${over.b.lit} of ${over.b.faint} of their faint cells are lit\n`
+      + `${half.words}; ${half.d.lit} of ${half.d.faint} faint cells of their own light are lit, ${half.d.over} lighter than the law, and they hide ${ofIt.toFixed(3)} of what they would (${half.hides} cells); ${half.birth} of star birth: ${half.b.lit} of ${half.b.faint} of their faint cells are lit`);
   }
   if (c === '24') {
     const T = stand('middle', { ...small, w: 600, h: 323 }), { g, who, St, w, h } = T, V = T.K.at('starfieldplus/nebula/live'), Ke = T.K.at('starfieldplus/nebula/kept'), s = g.systems[who.sun], yaw = Math.atan2(-s.x, -s.z);
