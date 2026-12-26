@@ -1,7 +1,7 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
 Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
-**Still being measured.** What stands here was seen by 02:43Z.
+**Still being measured.** What stands here was seen by 02:47Z.
 
 ## FROM OUTSIDE: red, and the cause is found: the helper that weaves fails once, and nobody ever asks it again
 Universe 523, hour of 60, minute 24, one page alone, `--way '["shape","past","map",1000,316,100,30]'`, twice:
@@ -10,12 +10,14 @@ Universe 523, hour of 60, minute 24, one page alone, `--way '["shape","past","ma
 | 285 to 313 million | **NEVER; not one leaf asked for; `LACKS` to the end** | laid at once |
 | Patches | 2, 3, 4, 5 come, none is woven | come and are woven |
 
-`stills/proof-12-from-outside.png`: left from the map, right from outside.
+`stills/proof-12-from-outside.png`: from the map; from outside; from outside with the one line changed.
 **What happens** (every word to and from the helper, `asks.json`): at the shape it weaves the box (depth 0) in all three ways; then at 56.7 s the page asks for `leaf 1 way 0 from 0`, depth 1 in a second way, and 0.1 s later the helper answers **`failed: its leaves are listed already`** (first run: at 61.0 s, the same order). After that no leaf is ever asked for: patches only. So it is **neither the order nor the room.**
 1. **`web-loom.ts`, `next`:** `if (it.bend !== undefined && it.ground.depth > 0) it.over = null;` with the words "under the map one looks straight ahead: no other way of it is ever asked for". Past the map the eye turns, and depth 1 is asked for in its other ways; then `dotsFor(null)` throws. By the log of the file it came with web-memory's f926123a8.
 2. **`web-thread.ts`, `startWeaving`:** an order for leaves has the number 0, so its `failed` is nobody's (`data.id === id` never holds for it), `weaves` stays full, and `weave()` returns at once for good. **Any** single failure of a leaf ends the weaving for as long as the page is open. That one is to be cured whatever becomes of the first.
 
-`journey-6`'s ride begins at the shape as well: the same words in its helper would settle that it is the same fault. The counter-proof (the one line of 1 left out, same way) is running.
+`journey-6`'s ride begins at the shape as well: the same words in its helper would settle that it is the same fault.
+
+**Proved by leaving out:** `it.ground.depth > 0` in that line made `> 1`, nothing else (`proof-goes-build.cjs --leave listed`), the same way, page alone: depth 1 is woven in its other ways at 73 and 82 s, nothing fails, leaves come to the end, and **285 million is laid after 1 s**. What keeping that list costs in memory is not measured yet; 2 is needed all the same.
 
 ## What else isn't right
 0. **BLACK ON THE WAY OUT in 523** (hour of 60, page alone; begun at the map, so not the fault above): at 313 million, minute 19.6 to 20.0, **no web at all for a whole stand of 25 s,** only the map's points, and still so on coming to 956 million. `stills/proof-12-black-on-the-way-out.png`: 316 in; 313 out after 4 s and after 25; 956 on coming there. The leaves of depths 1 and 2 of the chain of 14.4 had been let go while one was near; `patch 1 anew` came at 299 s, and nothing stood for it. (`web-hold.ts`, `under-pane.ts`.)
