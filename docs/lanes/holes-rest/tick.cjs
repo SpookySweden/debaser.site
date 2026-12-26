@@ -1,3 +1,4 @@
+/* eslint-disable */
 // Does a tiny ring tick? One second at 60 pictures a second, the same rings four ways, drawn alike from their dots; numbers and film pictures.
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), { engine, random, png } = require('./THE-VIEW/load.cjs');
