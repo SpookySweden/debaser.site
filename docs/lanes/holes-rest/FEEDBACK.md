@@ -27,3 +27,19 @@ A snapshot of the engine's memory ten minutes into the next cycle, the way back 
 
 ## 03:19Z: a fifth thing is coming, the ZOOM; begin nothing for it yet
 Rolling in to a hole and out is dearer than today's page: 2 to 5 ms in the middle, 5 to 9 in the slowest twentieth (600 x 323, one of the fleet's computers). Its parts are being measured. Commit 1 stays as ordered and goes first.
+
+## 03:25Z: commit 5, the bend WITHOUT A STORE (instead of 1, if 1 isn't pushed yet; otherwise right after it, before A)
+A table of bent ways needn't exist. Of all that is worked out for a cell only two things are dear, its luck and its wisp, and both go by the cell alone, not by the hole's size. Kept once for all sizes, the rest is a division, a root and a few products, and only for the cells on the picture.
+Tried: 1,440 pictures at 600 x 323, in and out past three holes, twice, the holes alone; two runs, each with all ways on one computer:
+| | tables made | kept | the bend: middle / one in twenty / worst, ms | whole picture: middle / one in twenty, ms |
+|---|---|---|---|---|
+| today's page, the holes off | - | - | - | 3.1 / 9.8 and 3.6 / 11.7 |
+| the one line (commit 1) | 1,937 | 16 MB | 0.62 / 5.25 / 18.8 and 0.75 / 6.61 / 10.7 | 4.7 / 10.7 and 5.7 / 13.0 |
+| **no store** | **0** | **2.5 MB, once** | **0.90 / 2.84 / 4.7 and 1.20 / 3.74 / 6.3** | **4.3 / 9.8 and 5.2 / 12.5** |
+
+**The pictures are the same, cell for cell, in all ways with the holes on.** The code as it was tried: `no-store.txt` beside this; the ride: `ways-ride3.cjs`.
+- The luck is kept as the whole number it is (`Uint32`, compared with `part * 2 ** 32`), so nothing is rounded; the wisp by its own lattice, one luck every six cells, by the very same sums. The third luck, for what stands right behind, goes by the size as well and stays where it is.
+- `waysOf`, `WAYS_KEPT` and `Ways` go. What is kept grows only with the largest box there has been, holds no cycle, and is made once: some 2.3 MB for the largest at this window. Make it little by little or before it is needed, if its making shows in a picture.
+- **Claim:** the same cells as with the tables, at rest and in a zoom past three holes and back; nothing kept but the two lists. Red with the luck rounded to `Float32`.
+- It comes out dearer than a table only where the same size is asked for again and again (0.3 ms in the middle, near by at rest). If A leaves you time: the row's sums in the kernel, as the dust's are.
+**If you have commit 1 done, push it as it is; it isn't in vain.** Whichever is first goes to be timed tonight.
