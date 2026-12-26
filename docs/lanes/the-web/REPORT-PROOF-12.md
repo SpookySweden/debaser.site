@@ -1,6 +1,6 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
-Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` joined, push by push: 562adbe49, 04c7b1e38 (from 02:50Z), 1b7d74ddb (03:26Z), 049a56454 (04:57Z, with 4277839c6 in it), 7f3ac6276 (05:25Z). Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it. Written up to 05:32Z. **Each section says which push it was measured on; the newest stand first.**
+Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` joined, push by push: 562adbe49, 04c7b1e38 (from 02:50Z), 1b7d74ddb (03:26Z), 049a56454 (04:57Z, with 4277839c6 in it), 7f3ac6276 (05:25Z). Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it. Written up to 05:48Z. **Each section says which push it was measured on; the newest stand first.**
 
 ## In short
 | Asked | Answer | On |
@@ -20,7 +20,7 @@ Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` joined, push b
 4. **In a quick hour (10 and 30 minutes) one can't roll out from the opening view:** 60 to 90 rolls at minutes 5 to 13 did nothing, three times of three. In the hour of 60, at minutes 6, 14 and 24, one goes out at once. Cause not looked for.
 5. Coarse for longer than one waits: a smooth beam where a hundred strands belong, 12 s and more, in the first third of the hour. One helper hasn't the time; the leaves take 57 to 64 in 100 of it.
 
-**Not asked over:** universe 500, the universe of the earlier proof: its run was broken off for more pressing orders (one stand, the map: right), and not taken up again. All of the browser's numbers here are 523's.
+**Universe 500,** that of the earlier proof, on 049a56454 (hour of 60, minutes 14 to 17.7, galaxy 8813, 12 s a stand): web to every edge at all twelve stands from the shape in to 11 million and out to the map, none black, no helper failed. 323 million in is smooth beams for the 12 s, as in 523. The last roll out to the shape wasn't reached there.
 
 ## 7f3ac6276, THE OLD CHAIN STAYS WHOLE, ALL THE WAY ROUND: worse than the push before it. **For a film: 049a56454, not this one**
 Universe 523, hour of 60 from minute 14, one page alone, 12 s a stand, the very same ride on both pushes. `stills/proof-12-old-chain-beside.png`, in pairs, left 049a56454, right 7f3ac6276: 106, 28, 11 million in; 106, 323 out; the shape.
@@ -33,8 +33,10 @@ Universe 523, hour of 60 from minute 14, one page alone, 12 s a stand, the very 
 | the shape at the end | there at once | **black for two stands (30 s), the way out waiting** |
 
 **Why, by the asks:** the chain of 14.1 had only its first depth woven when its minutes ran out. The new one of 15.1 was begun at 62 s and **waited beside it for 87 s,** till at 149 s it had what the picture needed, and meanwhile the hand had gone from the map down to 11 million: what stood was the old chain's depth 1 alone. "Whole" is what the old chain never was. The fault grows with the way: each roll asks for a deeper depth of the new one before it may come. **What would help by this:** let the new one take over depth by depth where the old one has nothing of that depth at all; whole at once only where the old one has it.
+**Its second round is good:** from minute 19 on, with a chain that was whole, every width from the map in to 26 million and out again was laid at once, strands to every edge; only 11 million not within 12 s. So the push does what it is for, once it has a whole chain to keep; it is the first way in that breaks. **The shape is black in the second round as well** (four stands of five).
 At the shape: the box of 14.1 had no leaves any more, and none were asked for a new one, as on 1b7d74ddb.
 No helper failed.
+**In the owner's hour of 10 minutes the same** (10 s a stand): one beam from 293 to 31 million in, **black at 10 million**, the chain of minute 5.4 still the only one in the picture at minute 22; from 31 million out strands again; the shape there at once.
 
 ## 049a56454, ALL THE WAY ROUND (`stills/proof-12-last-round-trip.png`: hour of 60: 323 million in, 11 in; hour of 10: 31 in, the shape at the end)
 No helper failed, nothing black, no oblong, and the shape stands at the end of both. **Only what isn't right:**
