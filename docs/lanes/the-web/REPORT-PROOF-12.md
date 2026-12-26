@@ -1,11 +1,11 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
-Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` joined, push by push: 562adbe49, 04c7b1e38 (from 02:50Z), 1b7d74ddb (03:26Z), 049a56454 (04:57Z, with 4277839c6 in it), 7f3ac6276 (05:25Z). Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it. Written up to 05:48Z. **Each section says which push it was measured on; the newest stand first.**
+Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` joined, push by push: 562adbe49, 04c7b1e38 (from 02:50Z), 1b7d74ddb (03:26Z), 049a56454 (04:57Z, with 4277839c6 in it), 7f3ac6276 (05:25Z), b98cf9455 (05:56Z). Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it. Written up to 06:07Z. **Each section says which push it was measured on; the newest stand first.**
 
 ## In short
 | Asked | Answer | On |
 |---|---|---|
-| **1. Does the web go on in a real browser?** | **Yes: in from the dark to 10 million and out to the dark again, hours of 60 and of 10 minutes, web to every edge at every stand, none black** | 049a56454; **not on 7f3ac6276, the push after it** |
+| **1. Does the web go on in a real browser?** | **Yes: in from the dark to 10 million and out to the dark again, hours of 60 and of 10 minutes, web to every edge at every stand, none black** | 049a56454; **not on 7f3ac6276; on b98cf9455 in the hour of 60, in that of 10 the galaxies run off the web** |
 | ... universe 523 at 316 million | the "never" is gone: laid at once to 17 s from minute 19 on; at minutes 15 to 16 not always within 12 or 25 s, but a web to every edge stands there | 04c7b1e38 on |
 | ... one roll past the map, and the shape | there at once | 049a56454 |
 | ... over two turns of the chain | yes, hours of 60, 20 and 10: it asks and gets leaves to the end | |
@@ -21,6 +21,15 @@ Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` joined, push b
 5. Coarse for longer than one waits: a smooth beam where a hundred strands belong, 12 s and more, in the first third of the hour. One helper hasn't the time; the leaves take 57 to 64 in 100 of it.
 
 **Universe 500,** that of the earlier proof, on 049a56454 (hour of 60, minutes 14 to 17.7, galaxy 8813, 12 s a stand): web to every edge at all twelve stands from the shape in to 11 million and out to the map, none black, no helper failed. 323 million in is smooth beams for the 12 s, as in 523. The last roll out to the shape wasn't reached there.
+
+## b98cf9455, WHAT STANDS STAYS, ALL THE WAY ROUND: the hour of 60 holds; **in the hour of 10 the web is left behind by its own galaxies**
+Universe 523, the same ride as on the two pushes before, one page alone. `stills/proof-12-what-stands-stays.png`: above the hour of 60, below that of 10: 100, 30, 10 million in; 30, 100, 316 out; the map; the shape.
+**1. RED, in the owner's hour of 10: the first depth is never made anew.** At minute 28.6 the map still stands in the web of minute 5.3, and **its galaxies and holes lie some 50 cells beside the knots they belong to:** the two great holes hang in empty voids. `stills/proof-12-the-old-web-stays.png`: left 049a56454 at minute 28.9 (its web is of minute 14.4, the holes on their knots), right b98cf9455. At 316 million out the same chain of 5.3 and 7.3 is used. By the asks: `patch 1 anew` goes out only at minute 23, and comes to nothing in the picture by 30. "What stands stays" has no end where the hour runs quicker than the helper. In the hour of 60 the first depth is of 14.1 at minute 17.9: there it hardly shows yet; longer than that wasn't ridden.
+2. **Black on coming to 10 million in, hour of 10:** nothing after 4 s; depth 4 is there at 9 s, and the web with it. Hour of 60: web at once, but for two thirds of the window empty and dark blue.
+3. 323 and 106 million in are smooth beams for 12 s, hour of 60, as before.
+
+**What is right:** no helper failed; web to every edge at every stand but the one of 2; **the whole way out laid within 10 s, most of it at once, in both hours, and the shape at once:** better than any push before it.
+**For what others build on: the hour of 60 yes; for the owner's page (10 minutes) not until 1 is mended.** 049a56454 has the better web there.
 
 ## 7f3ac6276, THE OLD CHAIN STAYS WHOLE, ALL THE WAY ROUND: worse than the push before it. **For a film: 049a56454, not this one**
 Universe 523, hour of 60 from minute 14, one page alone, 12 s a stand, the very same ride on both pushes. `stills/proof-12-old-chain-beside.png`, in pairs, left 049a56454, right 7f3ac6276: 106, 28, 11 million in; 106, 323 out; the shape.
