@@ -9,7 +9,7 @@ import { CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, type Volume } from './vo
  */
 
 /** The switch: `today` false leaves every line to `march.ts`, and the page's pictures are what they were, cell for cell. And which way the last batch was looked along (the checks). */
-export const LOOKS = { today: false, last: '' };
+export const LOOKS = { today: true, last: '' };
 /** The most lines at once. */
 export const LINES = 128;
 /** So many bytes of blocks lie in its memory at the most, but for what one look needs: one of the finest, or some small ones: no more than the lists it spares the helper itself (`airOf`) for a few clouds. What is asked for beyond that is carried in anew, in a thousandth of a second or two. (More of them there would be as much more memory, for good: it never shrinks.) */
