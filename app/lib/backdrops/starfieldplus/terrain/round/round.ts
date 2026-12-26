@@ -18,7 +18,7 @@ import { bare, places, thrownBack, type Way } from './shade';
 import { CORE, FAINT, FLOATS, FACES, RADIUS, SIDE, MESHES, cornersOf, dot, makeNode, meshFor, meshIndex, nameOf, placeIn, splitAt, type Eye, type Node, type Pick, type Skin, type Square, type Three } from './squares';
 
 /** Where squares come from: what is there now, or null; `ask` tells what is wanted next, the first the most. */
-export type Source = { get(l: number, f: number, i: number, j: number): Square | null; ask(names: readonly string[]): void };
+export type Source = { get(l: number, f: number, i: number, j: number): Square | null; ask(names: readonly string[]): void; /** Whether a square can be had again at any time, at once or in a moment (it lies in a file); not told: it can. What has to be grown again takes seconds. */ sure?(name: string): boolean };
 /** Everything about colour and light, as numbers: `inksFor`, `lightOn`, `airForCard` and the sky give them (`look.ts`). */
 export type Look = { /** The map's inks in its three lights (paper.ts). */ paper: readonly number[]; ink: Float32Array; grown: Float32Array; /** What lies close by, before what stands on it shades it (`MATTERS`). */ matters: Float32Array; sun: Three; sunInk: Three; skyInk: Three; there: Three; round: Three; air: { uAirClean: number[]; uAirLow: number[]; uAirBend: number[] } };
 export type Knobs = { stepCells: number; deepest: number; faces: number; skins: number; ease: number; most: number; looks: number };
@@ -157,7 +157,7 @@ export class Round {
   mapped(n: Node): boolean { if (this.maps !== 'coming') return this.maps === 'there'; const s = this.choice.skinOf(n), over = this.choice.skinOver(n); return s?.sheet === true && (over === null || over.sheet === true); }
   private mapsFor(gl: WebGL2RenderingContext, eye: Eye, dt: number): void {
     const c = this.card, { up } = eye; if (c === null || up === undefined || gl.isContextLost()) return;
-    if (this.maps === 'there') { this.low = up < MAP_GOES ? this.low + Math.min(0.1, dt) : 0; if (this.low < MAP_WAITS) return; for (const t of [c.sheets, c.ways, c.broad]) gl.deleteTexture(t); this.maps = 'gone'; this.low = 0; this.choice.wake(); return; }
+    if (this.maps === 'there') { this.low = up < MAP_GOES ? this.low + Math.min(0.1, dt) : 0; if (this.low < MAP_WAITS) return; /* (Never where the sheets' ground would have to be grown again: whoever flew out from there found a hole for seconds.) */ for (const s of this.skins.values()) if (Number.parseInt(s.name, 10) <= PAPER_LEVELS && this.source.sure?.(s.name) === false) { this.low = 0; return; } for (const t of [c.sheets, c.ways, c.broad]) gl.deleteTexture(t); this.maps = 'gone'; this.low = 0; this.choice.wake(); return; }
     if (this.maps === 'gone') { if (up < MAP_COMES) return; Object.assign(c, mapStores(gl)); for (const s of this.skins.values()) s.sheet = false; this.maps = 'coming'; }
     // (The coarsest first: from high up they are all there is to draw. One a picture down here, more the higher one is. What isn't in the sky's store any more is asked for, and made in one of the next.)
     const due = [...this.skins.values()].filter((s) => s.sheet !== true && Number.parseInt(s.name, 10) <= PAPER_LEVELS).sort((p, q) => Number.parseInt(p.name, 10) - Number.parseInt(q.name, 10)), lacks: string[] = []; let most = up > 20_000 ? 12 : up > 6000 ? 4 : 1;

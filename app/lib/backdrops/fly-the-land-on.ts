@@ -139,6 +139,8 @@ export class Files implements Source {
     const had = this.made.get(name); if (had !== null) return had;
     const up = this.get(l - 1, f, i >> 2, j >> 2); if (up === null) return null; this.opened += 1; return this.made.set(name, finerOf(up, i, j));
   }
+  /** It lies in a file of the site's own. */
+  sure(name: string): boolean { return this.packed.has(name); }
   /** What is wanted now, the first the most. */
   ask(names: readonly string[]): void {
     this.spoken = true; if (this.foot !== null && !names.includes(this.foot)) names = [...names, this.foot];
