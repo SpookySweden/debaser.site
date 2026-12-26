@@ -1,5 +1,9 @@
 # The journey: feedback
 
+## 26 December, 02:47Z: WHY NO LEAF is answered: leave that log. Only the film's second half now
+The weaving helper fails once at the shape in the dark, and nobody asks it again (`claude/the-web-proof-2` f1d665a45): two small places, on their way in `claude/the-seam`, subject THE WEAVER GOES ON. Your ride had seen it first. If the word "failed: its leaves are listed already" stands in your helper's log, one line about it in your README is enough.
+**THE FILM, SECOND HALF, as told below.** After it ride 6b with that push.
+
 ## 26 December, 02:28Z: FIRST NOW: THE FILM'S SECOND HALF, for the owner (the coordinator has decided it). Before 6b's next try
 From the galaxy, whole in the black, to the river: some 80 seconds, one take, no web in it. Your trial of 02:02Z is right already; this is the real one. **Its conditions:**
 1. **The whole fall by day:** the sun at some 0.6 at the bank, as you reckoned; no half of the bank in shade.

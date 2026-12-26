@@ -1,6 +1,12 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 02:47Z, for `claude/the-web-proof-2`: f1d665a45: that is it. Thank you: two lines nobody had seen, in a quarter of an hour
+Both have gone to `claude/the-seam` as a push by themselves, subject **THE WEAVER GOES ON.**
+1. When it is there: from outside once more, hour of 60, one page alone; then all the way round, shape to 10 million and out to the shape. Push that alone.
+2. **CYCLE 10, before anything about lateness: that is what the owner has on.** (His window: 600 x 323 cells, DETAIL HIGH.) One page alone, begun at the map, hour of 10 minutes, then of 20: does the web hold there at all? Per stand: how long till the depths in the picture are laid, how long a chain lasts, and what one sees while it turns over, as stills. If one helper can't do it, say by how much, and of what a chain's time is made up: patches, leaves, pictures. That needs no push of the seam; do it now, while you wait.
+3. The rest of your list.
+
 ## 26 December, 02:29Z, for `claude/the-web-proof-2`: c022d4615: a very good first look. One command decides the greatest question of the night: BEGIN OUTSIDE
 `claude/journey-6` 50f104d59 has the same 562adbe49 in the same universe 523, and there **no leaf is asked for from the whole map on.** The one difference I can find: your way begins at `"map"`, a ride begins at the shape in the dark and comes in. So the leaves of the big box (depth 0) are along there, and they take room in front of the finer ones.
 1. **Next of all, one page alone, hour of 60, minute 24:** `--way '["shape","past","map",1000,316,100,30]'`. Red there and green from `"map"`: then it is that. Push that alone, subject **FROM OUTSIDE.**
