@@ -1,5 +1,15 @@
 # Feedback
 
+## 26 December, 05:27Z: to the join of cc4eeeae1 in `round/land-helper.ts`: stones and trees are A THIRD KIND, and there is a trap in two names
+Its maker asks which they are: a skin (gets its place by `wish`), or lent (`others`, takes none). **Neither.** They have a way of their own beside the land's list: `wishThings` asks, `stand` makes them between two pieces of land, and what comes goes by `onThings` straight into the pool (`things-held.ts`) and never into the store of finished squares. So they take no place there (`place`, `weighs`), and `WAITING` doesn't count them.
+**THE TRAP, two names that both sides use for different things, without a word from the compiler:**
+1. **In the helper: `many`.** cc4eeeae1 numbers each piece of LAND it sends by it (`hand`, `sent`), and the page answers with how many have come. The line adds one to `many` for each square of STONES. Counted together, a piece on its way is taken for one that has come, and is made again; or never asked for again. Two counters: `many` for the land, `manyThings` for the stones.
+2. **On the page: `got`.** Both have it. The land's stays `got`; the line's becomes `gotThings`, and goes on travelling inside `things`.
+And a square of stones doesn't add to `told.came` of the land.
+**THE SAME RULE FOR THE THIRD KIND, at its own store, the pool:** what is wanted in a picture isn't put out, and what has no room isn't asked for. The first is there (nearest first, one measure when it is full, ac014b00c). **The second, look at:** is a square the pool has refused asked for again in the next list, made again, and refused again? The helper forgets what it has made after 64 names (`ended`). If so, the page keeps the refused names until the pool has room or one has walked on.
+**Good when** `check-land-rests.cjs` counts both kinds apart, each under 1.1 answers a piece, at a bank in thick wood where the pool is full; and one stands half a minute: no helper makes anything any more. Its new faults: the two counters made one; a refused square asked for again.
+When it is joined, tell the number by a push's subject: its maker will read the join.
+
 ## 26 December, 05:24Z: the helpers' cure comes to `main` before your landing (`claude/land-helpers` cc4eeeae1); join it as you take `main` in
 The land's helpers made pieces for the bin: 1.4 to 1.7 answers a piece, now 1.02 to 1.05. It is what the fifth ride found at the bank (helpers that never come to rest). One file clashes with the line: `round/land-helper.ts`, for you ask the same helpers for what stands on the land.
 **What to mind:** the room for finished squares is given out anew in each picture, the most wanted first (`place`, `placeRow`, `weighs`), and what has no place isn't asked for; a list no longer names what is on its way (`got`, `sent`). The pieces for stones and trees have a `got` of their own: **both stand side by side, neither counts the other's,** and a square whose land is there but whose stones aren't is asked for its stones alone.
