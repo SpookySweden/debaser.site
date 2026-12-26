@@ -23,7 +23,7 @@ export const SEATS = {
   /** By here (times the map's width) each has its seat; and from here to there it goes back to its own place, where the shape hangs in the dark. */
   sits: 1.13, back: [2.35, 2.7] as const,
   /** Of what is left to its seat, so much a step. */
-  eases: 0.07,
+  eases: 0.1,
   /** Which of them are seen: at the map all; by `few` those on the greatest `least` of the strands, the dice moving each by up to `dice`, and each comes over `soft`. */
   all: 1.6, few: 1.65, least: 0.12, dice: 0.3, soft: 0.25,
   /** One without a strand stands as low as this (1: the thinnest strand). */
@@ -175,7 +175,7 @@ export function planeIn({ right, down, ahead, lens }: Eye, { at }: Stand, w: num
 export const seatsAt = (k: number): boolean => k < Math.log(SEATS.back[1]);
 /** A share of them look for their strands in the newest picture there is, each first by the seat it has. `matterX`, `matterY`: where each stands, `gone`: which are no more; `deep` times `comes`: how far before the map's plane; `beside`: the map is seen again beside itself; `steps`: since this was last done. */
 export function seatSome(seated: Seated, of: string, n: number, pictures: readonly Seen[], stand: Stand, matterX: ArrayLike<number>, matterY: ArrayLike<number>, gone: ArrayLike<number>, deep: Float32Array, comes: number, beside: boolean, steps: number): void {
-  if (seated.of !== of || seated.n !== n) Object.assign(seated, { of, n, at: new Float32Array(n * 27), great: new Float32Array(n * 9), part: 0, since: new Array<number>(SEATS.part).fill(1e9), there: false });
+  if (seated.of !== of || seated.n !== n) Object.assign(seated, { of, n, at: new Float32Array(n * 27), great: new Float32Array(n * 9).fill(SEATS.lone), part: 0, since: new Array<number>(SEATS.part).fill(1e9), there: false });
   for (let i = 0; i < SEATS.part; i += 1) seated.since[i] += steps;
   let picture: Seen | undefined;
   // (The newest that is more there than not: its strands are the ones one sees.)
@@ -276,10 +276,12 @@ function seek(numbers: Float64Array, part: number, n: number, beside: boolean, t
         gx = (sx * (1 - left) + ((dice & 255) + ((dice >>> 8) & 255) - 255) * strewn) * cell;
         gy = (sy * (1 - left) + (((dice >>> 16) & 255) + (dice >>> 24) - 255) * strewn) * cell;
       }
-      to[o] += (r0 * gx + d0 * gy - to[o]) * by;
-      to[o + 1] += (r1 * gx + d1 * gy - to[o + 1]) * by;
-      to[o + 2] += (r2 * gx + d2 * gy - to[o + 2]) * by;
-      greats[its] += ((great === NONE ? SEATS.lone : great / 254) - greats[its]) * by;
+      // (One that has never looked, as it comes in at the window's edge, sits down at once: gliding there it would shine beside every strand. Till then it stands as low as one without any.)
+      const now = to[o] === 0 && to[o + 1] === 0 && to[o + 2] === 0 ? 1 : by;
+      to[o] += (r0 * gx + d0 * gy - to[o]) * now;
+      to[o + 1] += (r1 * gx + d1 * gy - to[o + 1]) * now;
+      to[o + 2] += (r2 * gx + d2 * gy - to[o + 2]) * now;
+      greats[its] += ((great === NONE ? SEATS.lone : great / 254) - greats[its]) * now;
     }
   }
 }

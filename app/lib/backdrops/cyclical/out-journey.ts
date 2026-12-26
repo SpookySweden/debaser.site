@@ -12,7 +12,7 @@ import { wideAsked, wideDoor } from './under-door';
 import type { Wide } from './under-pane';
 import { joinedInked, type Dots } from './web-cast';
 import { eyeOf, type Stand, type V3 } from './web-eye';
-import { layersOf, starsOf } from './web-near';
+import { layersOf, starsOf, type Told } from './web-near';
 import type { Look } from './web-paint';
 import { ease } from './web-ripples';
 import { HOMEWARD, ROLL, type WebSays } from './web-words';
@@ -236,7 +236,15 @@ function stale({ sheet, pose: { k }, to }: Out, still: boolean, w: number, h: nu
 function clothInto(out: Out, { near, caster, centre }: Wide, state: OmegaState, palette: Palette, w: number, h: number, still: boolean, joins: readonly Dots[]): void {
   const { stand, look } = viewNow(out, w, h);
   const minute = minuteOf(state);
-  const { over } = layersOf(near, stand, w, h, minute, { square: false, ...clothLook(out.pose.k, look.open, centre), ink: { palette, ground: BLACK, minute }, atOnce: still });
+  const { pose, chart, to } = out;
+  // (Where the view stands once it is so many times as wide: along the way it goes, and no farther than the hand has rolled.)
+  const on: NonNullable<Told['on']> = (wider) => {
+    const k = wider > 1 ? Math.min(Math.max(pose.k, to), pose.k + Math.log(wider)) : Math.max(Math.min(pose.k, out.home === null ? to : 0), pose.k + Math.log(wider));
+    const its = standOf(chart, k < pose.k ? rolledIn(pose, k) : { ...pose, k }, centre, w, h);
+    // (Where the shape has no end in the window yet that is said too, or the one of now would stay.)
+    return { stand: its, seen: { ends: undefined, ...clothLook(k, lookOut(its, k, centre).open, centre) } };
+  };
+  const { over } = layersOf(near, stand, w, h, minute, { square: false, on, ...clothLook(out.pose.k, look.open, centre), ink: { palette, ground: BLACK, minute }, atOnce: still });
   caster.glide(out.picture, w, h, over.rests ?? [], BLACK);
   for (const list of joins) joinedInked(out.picture, w, list, palette);
 }
