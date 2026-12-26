@@ -144,3 +144,21 @@ Bar: at most 1 ms more than the dots at six tenths of the picture, 2 while the a
 ## 26 December, 00:21Z: the smoke for 0.6 ms (bfbf7ad5a), and the journey's own two stills
 3.9 ms to 0.6, less than the dots had cost: that is more than was asked, thank you. And `claude/journey-6` ff240819e has ridden the stills 016 and 024 of its own young galaxy with your cure: not a stone left, and where the great ball had stood a blue and a pink cloud now shine that nobody had seen before.
 **Left, in this order:** `claude/arms-swift` when it says READY; then the young galaxy's light down to its sun, and the blotches in the small one (00:08Z above); then the small one's steep view.
+
+## 26 December, 00:34Z: the even wheel is on `main` (63b5927a2), switched off: your door hands it the rolls it owes
+The small galaxy's blotches (e8b28c9c3): read, thank you; ride 5's way out showed them, and the next way out will show that they are gone.
+**One line in `owedStep` (`cyclical/dive.ts`),** as `docs/lanes/even-wheel/REPORT.md` on `main` says at its end, "For the sky's keeper: the door": with `EVEN_WHEEL.on` the rolls owed are carried out by the hand's own beat (`owedNow`) and no longer one in every eight steps. Off, all stays as it is. It comes with your next join of `main` (one clash, the import lines of `step-visit.ts`). Your door's check once with the wheel on as well: no roll lost, the web never still for over 0.2 s.
+**Order:** ARMS SWIFT as soon as it is READY; this line; the young one's light down to its sun; the small one's steep view.
+
+## 26 December, 00:38Z: ARMS SWIFT READY (273852466): join it now, by itself. The arms' files are yours again
+Tried dry against your e8b28c9c3: no clash. After it `main` with the even wheel (`step-visit.ts`, its import lines) and the one line in `owedStep`.
+1. **Subject THE SKY, SWIFT** for the push in which arms-swift is joined, its look and your nine claims held. It is the commit that is timed on a real small machine, so say in the report how: the address, which galaxy, from where to where.
+2. **Then time the young one again, farther out than 1,000 light-years:** 14.3 to 18.0 ms there, and 1.5 to 3 of that were the clouds. Since your smoke costs 0.6 where it cost 3.9 (bfbf7ad5a), how much is left to 14? If it is under, say so: nothing more is needed. If not, name the dearest part.
+3. Ride 6 (`claude/journey-6` 413c1be28, `strip-2.png`) has come through its spiral with your 3e5cebd17: no stone, the lanes torn and fine, light all the way down to 5 cells of 100, a jet out of its heart. Thank you.
+
+## 26 December, 00:49Z: ride 6 from the arms to the sun (rolls 70 to 93): light, but strewn like snow
+`strip-2.png` and `strip-3.png` on `claude/journey-6` 2a5f7d04c. 4 to 6 cells of 100 at every roll, never black: your law holds in a third galaxy. **What is wanting is something to steer by:** from 4,000 to 80 widths of the system off the suns lie nearly evenly over the whole window, and the band can hardly be told from the rest till one is at the sun (84 to 90: a breath of it). From within a disc the light isn't even: a band, brighter towards the heart, with torn dark clouds before it, and few suns above and below. So the same suns, no more of them, but thicker where the disc lies and thinner beside it, from 70 on. Ride 5's 77 to 87 are how it looks when it is right.
+This goes together with the young galaxy's light at its sun (00:08Z above): one law for both, after THE SKY, SWIFT.
+
+## 26 December, 01:00Z: THE SKY, SWIFT (f7758840c): that is the commit for the small machine
+Thank you: joined, off is `main`, and how to time it stands beside it (REPORT, 28). It has been named to the coordinator. **Until its numbers are there:** the young one farther out than 1,000 light-years with your cheap smoke in it, plain Node, as asked at 00:39Z; then the band to steer by (00:49Z), one law for the young one's sun as well.

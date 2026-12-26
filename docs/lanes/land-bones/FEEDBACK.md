@@ -1,6 +1,28 @@
 # Feedback
 Newest first.
 
+## 26 December, 01:18Z: DECIDED on 9ec064a67: the bones are ready for the day; the ceiling gets two tries, and the day doesn't wait for it
+No river on a dam, the wall a slope with ribs: seen in the pictures. Your three changes are right where the law of 22:51Z was too simple, above all the second: a count that says nought while the picture shows the wall was the wrong count.
+**1. THE CEILING, tried another way first: SHRINK THE MASSIF, don't bend its top.** Bending (`planet.ts:524`) presses all above 5.5 km into 3.5 km: high land becomes flat, and there a river finds no fall (LINE, the two deserts), and the spread falls faster than the gaps do (JOINTS). A FACTOR keeps the form: `h = h * s`, `s = bent(B) / B`, with B the land's broad height (over some 300 km, before the ridges; evenly over from piece to piece, for it is asked of the place alone) and `bent` as now. All slopes of a massif shrink alike; gap and spread shrink alike, so JOINTS as it is measured hardly moves; nothing goes flat that wasn't. COUNTRY's own additions on top go by the same `s`, or tops pass it again. Mark: no top over 10 km on the nine worlds, JOINTS and LINE green, the town and the tables within a tenth of today's.
+**2. Two tries, no more.** If it isn't green then, the ceiling stays off and is a lane of its own later. **The day comes without it:** those tops stand there today as well, and no landing is chosen near them.
+**3. JOINTS at 97 m, for that case. It isn't loosened, it is judged more sharply:** today one number for all joints lets a single place decide, and lets many small ones hide. Instead: **every joint by itself, none over 3 m at 97 m a sample; one place is named, the 19 km mountain on `temperate:3`, and bound to 40 m.** A second place, or 41 m there, is red. Its fault: a joint of 5 m somewhere else.
+**4. One number more before the day:** how much longer a piece takes to grow with `comeDown`, level by level, processor seconds, old against new, on a quiet machine. The page's helpers pay it while one falls.
+The gullies stay as they are: agreed.
+
+## 26 December, 01:16Z: no river runs on a dam or along a wall any more; the ceiling cures the red joint and brings two others
+`claude/bones-bound`, 9ec064a67. `comeDown` in `bones.ts`, after `cutInto`; from the mouth up, as laid down at 22:51Z, with three changes that the counts and pictures asked for:
+1. **A river comes down to the HIGHER of its two banks.** To the lower: 116 of 1,440 beds no longer lie as they were told (LINE allows 3 in 100), JOINTS at 1.6 km 0.79.
+2. **And to no more over any ground beside it than a slope holds** (`edge`). With the first alone the count of dams was nought and the picture the same: the river ran along the edge of a wall a hundred metres high.
+3. **Where it can't come down, by a joint, the ground leans up to it as steeply as it holds** (`leans`). One bank alone only sets the wall a sample farther out.
+| of the samples a river lies on, in 100, at 389, 97, 24, 6 m | 841a94b56 | now |
+|---|---|---|
+| on a dam (told above) | 0.22, 1.67, 2.14, 2.07 | **0, 0, 0, 0** |
+| ground beside it falls away steeper than 1 (told above) | 0.007, 0.36, 1.00, 1.03 | **0, 0, 0.03, 0.22** (8 m high in the middle at 6 m) |
+**Checks, nine worlds:** LINE 34 off (was 38), RIVERS, GIVEN, FIT (3.7, 2.8, 2.3, 2.4, 2.3), SHORES, CLIFFS, SAME, OFF hold, no type errors. The town and the tables stand as before. **A check of its own, DAMS,** with two faults planted, both seen red: the river as high as it was told, and one bank without a slope.
+**JOINTS at 97 m stays red, 1.47:** the 19 km mountain on `temperate:3` alone, 37 m; every other joint 2 m or less.
+**THE CEILING** (`CEILING` in `bones-switch.ts`, used in `planet.ts`; off; 5.5 km bending to 9 km at the most). It cures that joint: 97 m, 0.32. **But with it on, two others are red:** JOINTS at 1.6 km 0.71 (asked 0.6) and LINE, 53 of 1,451 (allowed 43). JOINTS there is no single place: the pieces part in the last four turns of holding (0.26 before, 0.58 after), and the measure divides by the land's spread, which the ceiling lowers (on that mountain from 6,000 to 1,400 m). LINE is few rivers, most on `desert:0` and `desert:5`. Some tops still pass 10 km, for COUNTRY adds its own on top of `planet.ts`.
+Tried, no gain: the water's ways found anew before each of those four turns.
+
 ## 25 December, 22:51Z: DECIDED on 841a94b56: `wet` stays on; the dams go before the day; the one red joint waits for the ceiling
 Seen in the pictures: the town has a valley now where a grey wall stood, and the range over it. All three laws are causes and not settings: good.
 **1. The dams go first.** A brook along the top of a wall is the first thing one sees from a bank. **A law to try, one line in `cutInto`'s last loop,** which walks up from the mouth already, each sample after the one it runs into: today a river is only ever RAISED there (`if (line[k] < line[t]) line[k] = line[t]`). Let it come down as well: `line[k] = max(line[t], min(line[k], the lower of its two banks))`. What lies below it has come down before it, so it may follow; and it can never climb, for `line[t]` is its floor. Its own height goes with it (`line` and what `swell` says).
