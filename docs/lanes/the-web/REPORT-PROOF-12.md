@@ -1,7 +1,7 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
 Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined, and from 02:50Z on 04c7b1e38, from 03:26Z on 1b7d74ddb. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
-**Still being measured.** What stands here was seen by 04:07Z.
+**Still being measured.** What stands here was seen by 04:24Z.
 
 ## 2. The ride of 758 pictures beside round 10's (1b7d74ddb; 562adbe49 gives the same to a cell's breadth of light)
 `stills/proof-12-the-ride-beside-round-10.png`, in pairs, left round 10, right now: 0.23, 0.12, 0.06, 0.03 maps wide in; 0.020, 0.013, 0.008, and standing at 0.0065. The bench's own clock, so nothing here hangs on this machine.
@@ -16,6 +16,35 @@ Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 join
 | the most from one picture to the next | 20 in 100 | 34 (back, 0.044), else 19 | |
 
 The bar of 0.95 is kept down to 0.03. **Nearer it isn't, as in round 11: one helper where round 10 had two** (`REPORT-PROOF.md`, proved there by leaving the second out).
+
+## 3. The memory of a web that goes on (1b7d74ddb): over the bar on the second way in
+The same meter as before (`proof-page.cjs`), the page alone and nothing beside it, twice in and out, an hour of 30 minutes from minute 5, 25 s at each place. MB of the tab's own process: as it stood / after clearing up; the most since the place before. **The bar: 0.85 GB (870 MB) at every place of the second way, never over 1.0 (1,024 MB) for a moment.**
+| Place | Now | The most | Round 11, which stood still |
+|---|---|---|---|
+| the opening view | 761 / 725 | 788 | 929 / 877 |
+| 1 in: the whole | 801 / 575 | 822 | 1070 / 815 |
+| 1 in: 1 billion | 757 / 772 | 786 | 658 / 589 |
+| 1 in: 100 million | 856 / 936 | 947 | 909 / 927 |
+| 1 in: 10 million | 1026 / 984 | 1049 | 912 / 728 |
+| 1 in: the galaxy | 1008 / 827 | 1088 | 865 / 821 |
+| 1 out: 10 million | 984 / 900 | 974 | 833 / 814 |
+| 1 out: 100 million | 979 / 961 | 1070 | 833 / 822 |
+| 1 out: 1 billion | 902 / 895 | 996 | 835 / 815 |
+| 1 out: the whole | 896 / 895 | 1038 | 822 / 813 |
+| 2 in: 1 billion | 869 / 883 | 950 | 834 / 811 |
+| 2 in: 100 million | 989 / 982 | 1045 | 833 / 818 |
+| 2 in: 10 million | 1131 / 960 | 1193 | 862 / 816 |
+| 2 in: the galaxy | 1017 / 1024 | 1074 | 861 / 809 |
+| 2 out: 10 million | 891 / 932 | 1144 | 826 / 814 |
+| 2 out: 100 million | 890 / 897 | 1047 | 848 / 820 |
+| 2 out: 1 billion | 925 / 622 | 1109 | 828 / 814 |
+| 2 out: the whole | 632 / 620 | 892 | 823 / 819 |
+
+- **The second way in: 0.85 to 1.10 GB as it stood; six of the eight places of the second way are over the bar, the two within it (869 MB at 1 billion in, 632 at the last) hardly or because the web's part of the hour was running out.** The most for a moment **1,193 MB,** on the way in to 10 million; over 1,024 at six of the eight.
+- It doesn't grow from the first way to the second as a leak would: 1,026 then 1,131 at 10 million in, 979 then 890 at 100 million out.
+- Where it lies, by the threads' own count: 480 to 580 MB in kernels, 180 to 300 in rows of bytes, 40 in heaps.
+- "1 in: the whole" isn't the shape: the meter rolled out 90 times at minutes 7 to 9 and never left the map, just as one hand did in the hour of 10 (above). On the way out, at minute 25, it left at once. So **early in the hour one can't roll out past the map;** seen twice now. The cause is open: `step` in `out-journey.ts` asks for `charted` first.
+- 4277839c6 keeps the next two wider depths besides, 11 to 25 MB each by its own word: this table is from before that.
 
 ## 4. `leaps` and `hangs` beside round 10's (1b7d74ddb)
 | | Round 10 | Round 11 | Now |
