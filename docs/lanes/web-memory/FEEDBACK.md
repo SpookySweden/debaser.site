@@ -1,5 +1,10 @@
 # The web's memory: feedback
 
+## 26 December, 04:10Z: measure on `claude/the-seam` 4277839c6 (no clash with yours): the next two wider depths always stand there with a quarter of their leaves, 11 to 25 MB each. The limit of 04:25Z stands.
+
+## 26 December, 03:51Z: in `web-zoom.ts` the function `growths` goes to the web's keeper (FIXED RUNGS); all the rest of the file stays yours
+It may make a run a third longer late in the hour: reckon with it when you read a helper's time, not its megabytes.
+
 ## 26 December, 03:46Z: FIRST OF ALL: PUSH BY 04:25Z WHAT YOU HAVE, even half, with ON THE WAY in the subject (the coordinator)
 Anything of yours pushed on `claude/web-memory` by then: it stays yours. Neither push nor sign by 04:25Z: the next hand starts from your newest, with `claude/the-seam` 1b7d74ddb joined.
 **The one order that counts now; what stands below is only its evidence:**

@@ -479,3 +479,29 @@ Still open from the last reading: the haze by the universe's moment (1), and wha
 - Your checks and mine: green, 10 plants red in `ending-ways`.
 
 **What is left of it shows one step in: 11, THE THREADS.** Because everything else now stands still, one sees nothing but them going: at 36:00 a woven web, at 36:51 loose grains in its place. So 11 is next, and it is a MUST now, before the haze by the moment and 14. The rule and the law stand above (11, with "a law on PLACES"); `dropThreads` (c8b568287) then waits until the last picture that reads the live fabric: near by to the end of the web's light, in the wide views when the dust has come.
+
+### To 12, a correction (04:00Z): the table over two endings is WITHDRAWN
+It was flown in the view of the whole universe, not in the one the page opens with. In the opening view a second ending adds a good 60 MB more (769307f6e: 225 MB at 112:00, 245 at 130:00), nearly all of it tables of bent ways, some forty new large ones each time. They go altogether with the other lane's bend without a store. So nothing changes in what you have to do. But:
+- **The bar isn't met until it is measured in the OPENING VIEW**, as a page shows it, no `action('survey')` before it: memory over two endings, and the times round 36:00. If a bench of yours calls that action, fly both views.
+- The names of who holds the old universe stand, and so does the practising: its figures are being flown again in the opening view.
+
+### 36:00 in the WHOLE view (04:11Z): right as well
+My word above that I had looked at "whole" was wrong: those stills were the opening view again. Now truly drawn with `action('survey')` (456 and 458, c8b568287): in the first picture after 36:00 3.3 to 3.4 of 100 cells are another, 2.1 to 2.3 in those after it; nothing jumps, what the map shows of itself round its borders goes over cell by cell.
+
+### The times of the ending in the OPENING VIEW (04:17Z; ac70ac990, so before your last three mends; both helpers, one computer)
+The middle is as in WHOLE. **One in twenty is dearer than there at every moment: 17.0 to 18.0 ms, at 47:00 20.8** (WHOLE 10.4 to 15.6, 18.7), where the limit is 18. That is the number to watch now. My guess are the tables of bent ways, larger and more often anew in this view; they go with the other lane's bend. So: once `claude/holes-rest` is on main and joined, time 42:15, 45:00, 47:00, 48:30 and 50:12 again, opening view, and put middle and one in twenty into your notes.
+
+### 2fa5f0899 (04:19Z): read, right
+The practice in thirds, the haze's threads held as at the turn (25 ms saved, and it says something true: they live on no more), and who opens in the middle has both helpers from picture 8 to 15 instead of 29 to 39: so point 10 is as good as done. The haze still counts pictures (`HAZE.left`): with its threads held still that only shows where a galaxy has just moved, so it is small now; do it when you pass by there.
+**Next, and the last MUST of the picture: 11, the threads near by.**
+
+### One in twenty in the opening view (04:27Z): it is NOT the tables, my guess was wrong. Do nothing about it yet
+Timed inside each picture (240 at five moments): most of the slowest have no table in them, and no clearing of memory. **Today's page has them too** in this view (one in twenty 9.4 to 14.0), and at every moment they are the same pictures by their number since the page was opened (17, 21, 59, 71, 77, 85, 225). So they most likely are today's own opening, prepared piece by piece in its first seconds, and not the ending. It is being measured with a page that has been open for half a minute. For your own times: let the page run 30 seconds before you count.
+
+### HOW TIMES ARE TAKEN FROM NOW ON (04:28Z): the real stopwatch, the opening view, a page that has been open for a while
+`Temp/THE-VIEW/load.cjs` gives the engine a pretend stopwatch that goes on by a quarter of a millisecond each time it is ASKED. For pictures that is right (the same work in the same picture). For TIMES it is wrong: what the page makes ahead is held to its few ms by that watch, so with it the slow pictures come out dearer than they are, on both sides. All our timing benches had it, mine too.
+- **What stands:** the middles by turns, as differences. **What counts for nothing:** one in twenty, the longest, and how many over 35 ms, on either side.
+- **In a bench that times**, after `engine()`: `const S = own.lib('cyclical/sim.ts').CYCLICAL_CLOCK; S.perf = () => performance.now(); own.lib('starfieldplus/grand.ts').CARE.now = S.perf; own.lib('cyclical/aim-path.ts').AIM_CLOCK.now = S.perf;` In checks that compare pictures leave it as it is.
+- **The opening view** (no `action('survey')`), and 30 seconds of pictures before the first that counts; the first seconds after opening are a row of their own.
+- Main beside it by turns, on one computer, always.
+For you: `way-in.cjs` and `split.cjs` that way, and all times for `ENDING READY` anew: 35:00 to 36:50, 42:15, 45:00, 47:00, 48:30, 50:12, and who opens mid-ending. My "2 of 240 over 35 ms" round 36:00 was by the pretend watch, like the 12 of 60 before it: that it is much better stands, the numbers themselves don't. The threads (11) come first all the same.
