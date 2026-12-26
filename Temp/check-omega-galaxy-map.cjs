@@ -49,7 +49,7 @@ const test = {
     };
     // (Nor what SAME FOR ALL changed on the map, `check-same-for-all.cjs`: the dark matter left out on both sides, here the map's zoom and a feeding hole's ring as they were.)
     const DARK_OUT = ['cyclical/darkmatter.ts', "DREW.vaults = 0;\n  if (DARK.look === 'goo') return;", 'DREW.vaults = 0;\n  if (rails.f >= 0) return;'];
-    const MAP_AS_WAS = [DARK_OUT, ['cyclical/sim.ts', 'export const RESTS = { on: true };', 'export const RESTS = { on: false };'], ['cyclical/hole-look.ts', 'const t = SAME_FOR_ALL.on ? bucket * BUCKET : now;', 'const t = now;']];
+    const MAP_AS_WAS = [DARK_OUT, ['cyclical/sim.ts', 'export const RESTS = { on: true };', 'export const RESTS = { on: false };'], ['cyclical/hole-look.ts', 'const t = SAME_FOR_ALL.on ? begun : now;', 'const t = now;']];
     const [a, b] = [film(base, [DARK_OUT]), film(ROOT, [...plants, ...MAP_AS_WAS, ['starfieldplus/same-for-all.ts', 'on: true as boolean', 'on: false as boolean'] /* (SAME FOR ALL off, as it was drawn then) */])]; performance.now = own; assert.equal(a.length, b.length); const n = a.findIndex((x, k) => x !== b[k]); assert.equal(n, -1, `picture ${n} of ${a.length} is not the one ${base} draws`); return `${a.length} pictures, rests among them, cell for cell`;
   },
   2() {

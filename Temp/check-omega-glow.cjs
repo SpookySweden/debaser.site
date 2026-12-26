@@ -37,7 +37,7 @@ const GRAINS = (old) => (old ? ['cyclical/sim.ts', ' cells: 60_000,', ' cells: 1
 const SAME = ['starfieldplus/same-for-all.ts', 'on: true as boolean', 'on: false as boolean'];
 /** (Nor what SAME FOR ALL changed on the map, 2026-12-25, `check-same-for-all.cjs`: the dark matter left out on both sides, and here the map's zoom and a feeding hole's ring as they were.) */
 const DARK_OUT = ['cyclical/darkmatter.ts', "DREW.vaults = 0;\n  if (DARK.look === 'goo') return;", 'DREW.vaults = 0;\n  if (rails.f >= 0) return;'];
-const MAP = [DARK_OUT, ['cyclical/sim.ts', 'export const RESTS = { on: true };', 'export const RESTS = { on: false };'], ['cyclical/hole-look.ts', 'const t = SAME_FOR_ALL.on ? bucket * BUCKET : now;', 'const t = now;']];
+const MAP = [DARK_OUT, ['cyclical/sim.ts', 'export const RESTS = { on: true };', 'export const RESTS = { on: false };'], ['cyclical/hole-look.ts', 'const t = SAME_FOR_ALL.on ? begun : now;', 'const t = now;']];
 const ONE_LIGHT = ['cyclical/one-light.ts', '  on: true as boolean,', '  on: false as boolean,'];
 const hash = (a) => createHash('sha1').update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).digest('hex').slice(0, 16);
 

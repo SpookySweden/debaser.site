@@ -55,9 +55,11 @@ export type HoleLook = {
   left: number;
   /** The ring's lean (radians, a half turn), seeded for the hole. */
   tilt: number;
+  /** The universe time it was read at: at most a fifth of the window ago (held till then: asked of every moment its brightness changed twice as often, often within a second). */
+  at: number;
 };
 
-export const QUIET_LOOK: HoleLook = { state: 0, level: 0, taken: 0, galaxies: 0, gooShare: 0, left: 0, tilt: 0 };
+export const QUIET_LOOK: HoleLook = { state: 0, level: 0, taken: 0, galaxies: 0, gooShare: 0, left: 0, tilt: 0, at: 0 };
 
 const lowerBound = (list: Float32Array, t: number): number => {
   let lo = 0;
@@ -85,14 +87,17 @@ const BUCKET = WINDOW / 5;
 export function holeLookOf(cycle: Cycle, k: number, now: number, f: number): HoleLook {
   // (From its joining on, once the edge has reached it, a hole is quiet.)
   if (f >= STILL_FROM || f < LIT_FROM || f >= cycle.joins[k]) return QUIET_LOOK;
-  // SAME FOR ALL: as its bucket began, not as whoever looks came in the middle of it.
-  const bucket = Math.floor(now / BUCKET);
-  const t = SAME_FOR_ALL.on ? bucket * BUCKET : now;
   const list = cycle.feeds[k];
-  const upTo = lowerBound(list, t);
-  const from = lowerBound(list, t - WINDOW);
-  const taken = upTo - from;
-  if (taken <= 0) return QUIET_LOOK;
+  const upTo = lowerBound(list, now);
+  // (Whether it feeds at all is asked of this very moment.)
+  if (upTo === lowerBound(list, now - WINDOW)) return QUIET_LOOK;
+  // SAME FOR ALL: how it feeds, as its bucket began, not as whoever looks came in the middle of it; where nothing was in the window then, as the first since went in.
+  const bucket = Math.floor(now / BUCKET);
+  const start = bucket * BUCKET;
+  const next = lowerBound(list, start);
+  const begun = next > lowerBound(list, start - WINDOW) ? start : list[next];
+  const t = SAME_FOR_ALL.on ? begun : now;
+  const taken = lowerBound(list, t) - lowerBound(list, t - WINDOW);
   let cache = CACHE.get(cycle);
   if (cache === undefined) CACHE.set(cycle, (cache = new Map()));
   const hit = cache.get(k);
@@ -118,6 +123,7 @@ export function holeLookOf(cycle: Cycle, k: number, now: number, f: number): Hol
     gooShare: taken > 0 ? (taken - galaxies) / taken : 0,
     left: galaxies > 0 ? left / galaxies : 0,
     tilt: tiltOfHole(cycle.holes[k].id),
+    at: t,
   };
   cache.set(k, { key: bucket, look });
   return look;

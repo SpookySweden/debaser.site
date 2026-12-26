@@ -31,7 +31,7 @@ const PLANTS = {
   'a set in its place when it is made': ['map:10:32.1', D, 'if (waits && f >= due &&', 'if (waits &&'],
   'the field of the picture it was begun in': ['map:10:32.1', D, 'advance(alone, dots, bucket / MOMENTS, {', 'advance(alone, dots, ((globalThis as any).AT ?? 0) + bucket / MOMENTS + 0.0004 * Math.random(), {'],
   'the far specks from when their field was ready': ['map:10:20', D, 'field.was.bucket < field.bucket ? shownTurn(field, field.since, f) : 256;', 'field.was.bucket < field.bucket ? turned(Math.max(field.ready + 0.003, field.since), f) : 256;'],
-  'a hole as it was when first looked at': ['map:60:32.1', 'cyclical/hole-look.ts', 'const t = SAME_FOR_ALL.on ? bucket * BUCKET : now;', 'const t = now;'],
+  'a hole as it was when first looked at': ['map:60:32.1', 'cyclical/hole-look.ts', 'const t = SAME_FOR_ALL.on ? begun : now;', 'const t = now;'],
   'the threads behind after a galaxy': ['back', D, '  const away = follows(view) && (f - kept.at) * MOMENTS > 0.5;', '  const away = slept;'],
   'a slow page a moment behind for good': ['slow', D, 'own.next.bucket < field.bucket && !own.missed', 'own.next.bucket < field.bucket && false', D, 'if (due || came) bites = Math.max(due ? 2 : 1, Math.min(COMES.most, Math.round((pace * 60) / 1000)));', 'bites = 2;'],
   'a galaxy by its own time': ['depth:galaxy', 'starfieldplus/same-for-all.ts', '{ on: true as boolean }', '{ on: false as boolean }'],

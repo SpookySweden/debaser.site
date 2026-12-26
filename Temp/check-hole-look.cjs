@@ -3,7 +3,7 @@
  * Temp/OMEGA-ISLANDS/mutate-hole-look.cjs). Held, over three real cycles swept from f 0 to 1:
  *   1. NONE BEFORE DAWN, NONE FROM POINT B: every hole is QUIET below f 0.25 and from f 0.85 (STILL_FROM) on;
  *   2. THE STATES COME FROM THE TAKES: a hole is not quiet exactly when `takes` holds a take in the window before t; a feeding hole's
- *      level goes up with how much it took; both FEEDING and BLAZING turn up somewhere (the check is not vacuous);
+ *      level goes up with how much it took, counted at the moment the look is of, at most a fifth of the window ago; both FEEDING and BLAZING turn up somewhere (the check is not vacuous);
  *   3. THE SAME FOR EVERY VISITOR: looking twice, and from a second made copy of the same cycle, gives the same looks;
  *   4. A QUIET HOLE DRAWS NOTHING (it stays dot for dot today's): its light leaves a buffer untouched;
  *   5. NOTHING TOUCHES THE DISC: no pixel within r + CLEAR of the middle changes, in any state, at any tilt;
@@ -50,6 +50,13 @@ for (const n of [211, 212, 213]) {
       for (let j = 0; j < list.length; j += 1) if (list[j] > t - HL.WINDOW && list[j] <= t) any += 1;
       if (f >= HL.LIT_FROM && f < C.STILL_FROM) {
         must((look.state !== HL.QUIET) === (any > 0), `2: hole ${k} f ${f}: state ${look.state} but ${any} takes in the window`);
+        // (How much it takes is held for a fifth of the window, the same fifth for everybody, 2026-12-26: counted at the moment the look says it is of.)
+        if (any > 0) {
+          must(t - look.at >= 0 && t - look.at <= HL.WINDOW / 5 + 1e-12, `2: hole ${k} f ${f}: a look of ${t - look.at} ago`);
+          any = 0;
+          for (let j = 0; j < list.length; j += 1) if (list[j] > look.at - HL.WINDOW && list[j] <= look.at) any += 1;
+          must(any > 0, `2: hole ${k} f ${f}: read where nothing was taken`);
+        }
         if (any > 0) must(look.taken === any, `2: taken ${look.taken} != ${any}`);
         if (any >= HL.BLAZE_AT) must(look.state === HL.BLAZING, `2: ${any} takes but not blazing`);
         if (any > 0 && any < HL.BLAZE_AT) must(look.state === HL.FEEDING, `2: ${any} takes but not feeding`);
