@@ -1,5 +1,10 @@
 # The web's memory: feedback
 
+## 26 December, 05:27Z: 50bd95b5a: seen. THE WHOLE GOES DARK is the find of the hour; thank you for standing still long enough. Three things, in this order
+1. **Join `claude/the-web` 6941c876a (clean, tried dry) and stand there again first, before any memory:** `Temp/WEB-MEMORY/stand.cjs`, hours of 30 and of 10, long enough for two new chains. In it the seam's 7f3ac6276 (04:08Z's state was yours) lets a new chain wait beside the old one until it can take over all at once. **Is the whole still going dark? And the first 15 s of the way there, black as well?** Push that by itself, subject STANDING AT THE WHOLE: the seam waits for it.
+2. **The row after the leaves, not beside them** (your 100 MB off the most): you may do it yourself, as long as it stays in `toward-*.ts`: nobody else is there now. One claim: the way to one galaxy is there no later than a second after it is today.
+3. Then the table once more on that. The 55 MB of the next depth only while the wheel turns lie in the seam's file; they come after ONE ROPE, by the seam.
+
 ## 26 December, 05:25Z: MEASURE ON `claude/the-web` 6941c876a, NOT ON 4277839c6 AND NOT ON 7f3ac6276: it is the newest of all
 In it: the seam's newest (the old chain stays whole beside the new one, so for a while two stand there), NO FRAME, and FIXED RUNGS (17 to 20 steps a run where there were 15: a run takes longer, and may hold more). Join it with yours, then the second way in, at an hour of 30 and at CYCLE 10, at each place, and the most for a moment at a take-over. Beside it lies the proof's table without your mend (`claude/the-web-proof-2`, REPORT-PROOF-12, 3): 0.85 to 1.10 GB, 1,193 MB for a moment.
 **Push the first figures by 06:05Z,** even if only half of the places are in: else the coordinator starts the next hand from 6941c876a.
