@@ -1,7 +1,7 @@
 /*
  * THE NEW ENDING, what a middle doesn't show: the live ending (both switches off) against the new one with both helper threads, and against the new one whose helpers answer late every third time (a whole picture later than they would).
- * The ENGINE's time in plain node, not the page's; what a helper takes is not counted (its thread has a processor of its own). A cycle of 10 minutes, DETAIL HIGH, the whole view, 60 pictures a second.
- * Six rounds by turns, a hundred pictures at a time; every picture counts but those before the first is drawn and those until the helpers have made their cycle (their own first answers). For each: the middle, the 95th in 100, how many over 35 ms, the worst.
+ * The ENGINE's time in plain node, not the page's; what a helper takes is not counted (its thread has a processor of its own). A cycle of 10 minutes, DETAIL HIGH, the opening view (`--whole`: the whole one), 60 pictures a second.
+ * Six rounds by turns, a hundred pictures at a time; every picture counts but those of the first thirty seconds after the page was opened. For each: the middle, the 95th in 100, how many over 35 ms, the worst.
  *   node Temp/ending/jolts.cjs [--size 384x216,480x258,600x323] [--at 44,46,47,47.8,49,50.2] [--n 456] [--which: which pictures]     (nothing else may run)
  *   node Temp/ending/jolts.cjs --true      each picture of a sky whose helpers are late against the same picture of one without any: how many cells differ, and whether one is ever empty or its light gone
  */
@@ -13,6 +13,11 @@ const clock = (m) => `${Math.floor(m)}:${String(Math.round((m % 1) * 60)).padSta
 /** `kind`: live; helped: both helpers, each answer there for the next picture; late: every third one a picture after that; alone: the new ending without helpers. */
 function sky(kind, [w, h], m) {
   const e = engine();
+  // (By the real stopwatch: what a page makes ahead is held to its few ms by it, and the loader's own only counts how often it is asked.)
+  const watch = e.lib('cyclical/sim.ts').CYCLICAL_CLOCK;
+  watch.perf = () => performance.now();
+  e.lib('starfieldplus/grand.ts').CARE.now = watch.perf;
+  e.lib('cyclical/aim-path.ts').AIM_CLOCK.now = watch.perf;
   const law = e.lib('cyclical/drawing-in.ts');
   [law.DRAWN.from, law.MASS.on] = [0, kind !== 'live'];
   e.lib('cyclical/one-hole.ts').ONE_HOLE.on = kind !== 'live';
@@ -41,9 +46,10 @@ function sky(kind, [w, h], m) {
   const env = { w, h, pointer: null, solids: [], random: random(7), ground };
   const values = e.values({ minutes: 10 });
   const px = new Uint32Array(w * h);
-  e.clock.now = e.moment(N, m / 60, 10);
+  // (A page that has been open for thirty seconds.)
+  e.clock.now = e.moment(N, m / 60, 10) - 30_000;
   const state = e.V.surveyEngine.init(env, values);
-  e.V.surveyEngine.action(state, 'survey', values, { ...env, still: true });
+  if (process.argv.includes('--whole')) e.V.surveyEngine.action(state, 'survey', values, { ...env, still: true });
   const go = () => {
     // (What a helper answers comes between two pictures.)
     for (const job of line.splice(0)) if (job.due <= picture) job.go(); else line.push(job);
@@ -55,7 +61,7 @@ function sky(kind, [w, h], m) {
     e.V.surveyEngine.render(state, values, px, e.palette, env);
     return performance.now() - t;
   };
-  for (let k = 0; k < (kind === 'live' ? 1 : 12); k += 1) go();
+  for (let k = 0; k < 1800; k += 1) go();
   Object.assign(taken, { dust: 0, rings: 0 });
   return { px, go, took: [], taken };
 }

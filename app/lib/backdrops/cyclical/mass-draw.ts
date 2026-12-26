@@ -278,12 +278,12 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
   // (Everything else stands where it stood on the live map; only the dust is another, and the old haze gives way to it cell by cell. That lies round what is lit and keeps clear of it: so it comes after the galaxies.)
   if (comes !== undefined) {
     const { come, turn, haze } = comes;
-    // (It creeps: laid anew every third picture, and as it was in between, or at once on another view.)
-    const key = [w, h, view.s, view.ox, view.oy, inks.key].join(' ');
-    HAZE.left = HAZE.of === cycle && HAZE.key === key ? HAZE.left - 1 : 0;
+    // (It creeps: laid anew every twentieth of a second of the universe's time, the same steps for everybody, and as it was in between; at once on another view.)
+    const step = Math.floor(f * (ask.holes?.minutes ?? 60) * 60 * HAZE.each);
+    const key = [step, w, h, view.s, view.ox, view.oy, inks.key].join(' ');
     if (hazes.length !== w * h) hazes = new Uint32Array(w * h);
-    if (HAZE.left <= 0) {
-      Object.assign(HAZE, { of: cycle, key, left: HAZE.each });
+    if (HAZE.of !== cycle || HAZE.key !== key) {
+      Object.assign(HAZE, { of: cycle, key });
       hazes.set(pixels.subarray(0, w * h));
       haze(hazes);
       onlyHaze(hazes, pixels, w * h);
@@ -351,7 +351,8 @@ function shareOut(pixels: Uint32Array, w: number, h: number, side: 1 | -1, haze:
     }
   }
 }
-const HAZE = { each: 3, of: null as Cycle | null, key: '', left: 0 };
+/** (So many steps a second.) */
+const HAZE = { each: 20, of: null as Cycle | null, key: '' };
 /**
  * Beside the map, above it and below, the live map went round: there it was seen again, just as it is. Drawn out, its copies there stand elsewhere (`slide`). In the first moments those cells give way too, one by one: until its turn each
  * shows what the map itself has at that place. (Where that is not on the picture, near by, the new one is there at once.)
@@ -383,7 +384,7 @@ export function fetchHelpers(): void {
 /** Another universe has begun: nothing of the old one is kept here. */
 export function letGoOfOld(): void {
   Object.assign(RINGS, { of: null, f: -1, steps: [], key: '', shown: -1, asked: -1, woken: null });
-  Object.assign(HAZE, { of: null, key: '', left: 0 });
+  Object.assign(HAZE, { of: null, key: '' });
   forgetHole();
   dropFabric();
 }

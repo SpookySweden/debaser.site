@@ -1,5 +1,5 @@
 /*
- * THE WAY INTO THE NEW ENDING (docs/lanes/one-hole/FEEDBACK.md, 26 December, 10a to 10c): what a picture costs from 34:30 on, live against new, each in a process of its own, as a page comes to it by itself. The ENGINE's time in plain node; what a helper
+ * THE WAY INTO THE NEW ENDING (docs/lanes/one-hole/FEEDBACK.md, 26 December, 10a to 10c): what a picture costs from 35:00 on, by a page that has been open for thirty seconds, live against new, each in a process of its own, as a page comes to it by itself. The ENGINE's time in plain node; what a helper
  * takes is not counted, and each answer is there for the next picture. A cycle of 10 minutes, DETAIL HIGH, 600 x 323, the resting view, 60 pictures a second.
  *   node Temp/ending/way-in.cjs [--rounds 3] [--root <another checkout>] [--to 38]      the 60 pictures round 36:00, those to 36:42, and those after 36:50; middle, 95th in 100, how many over 35 ms, the worst
  */
@@ -30,6 +30,11 @@ if (!process.argv.includes('--kind')) {
 const fresh = opt('kind') === 'new';
 const { engine, random } = require(path.join(ROOT, 'Temp/THE-VIEW/load.cjs'));
 const e = engine();
+// (By the real stopwatch: what a page makes ahead is held to its few ms by it, and the loader's own only counts how often it is asked.)
+const watch = e.lib('cyclical/sim.ts').CYCLICAL_CLOCK;
+watch.perf = () => performance.now();
+e.lib('starfieldplus/grand.ts').CARE.now = watch.perf;
+e.lib('cyclical/aim-path.ts').AIM_CLOCK.now = watch.perf;
 const law = e.lib('cyclical/drawing-in.ts');
 [law.DRAWN.from, law.MASS.on] = [0, fresh];
 e.lib('cyclical/one-hole.ts').ONE_HOLE.on = fresh;
@@ -45,7 +50,7 @@ if (fresh) {
   rings.start = thread(engine().lib('cyclical/mass-rings-hand.ts').ringsHand());
 }
 const px = new Uint32Array(600 * 323);
-clock.now = at(34.5);
+clock.now = at(Number(opt('from', 32)));
 const state = V.surveyEngine.init(env, values);
 const took = [];
 for (let k = 0; clock.now < at(TO); k += 1) {

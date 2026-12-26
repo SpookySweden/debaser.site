@@ -8,6 +8,7 @@
  *   READY: what is practised before the turn leaves nothing behind: from 34:47 to 36:00 every picture is the one without it, cell for cell, and the helpers are asked before 36:00;
  *   TURN: at 36:00 the picture goes on: from the last before it to the first after it hardly more changes than anywhere, resting, whole and near; with the old haze still there, and gone by 36:42;
  *   THREADS: one step in, the web's threads go on at 36:00 as they were, and one of them followed from 42:00 to 47:12 never breaks; in the opening and the whole view every picture is as without them, cell for cell;
+ *   AGAIN: a helper that was lost, answered, was lost, answered and was lost is asked again; one lost twice with no answer between is not;
  * Plants (each must fail its own claim). Run: node Temp/check-omega-ending-ways.cjs
  */
 'use strict';
@@ -26,10 +27,12 @@ const PLANTS = {
   'loose grains near by': ['mass-weave.ts', '(WEAVE.on ? soft(', '(WEAVE.on && false ? soft(', 'THREADS'],
   'threads in every view': ['mass-weave.ts', 'from: 1.5, whole: 2.6', 'from: 0.5, whole: 2.6', 'THREADS'],
   'read a step aside': ['mass-weave.ts', 'colD[a] = colK[a] * s;', 'colD[a] = 1;', 'THREADS'],
+  'never forgiven': ['mass-rings-helper.ts', '  failed = 0;\n  const at', '  const at', 'AGAIN'],
+  'nor the dust': ['mass-dust-helper.ts', '  failed = 0;\n  // (The one before', '  // (The one before', 'AGAIN'],
   'all gone at once': ['mass-weigh.ts', '/ 16 < gone) pixels[i] = 0;', '/ 16 < gone - 9) pixels[i] = 0;', 'PASSES'],
   'the tiny rings keep the last view': ['one-hole-map.ts', 'ask.ground, ask.palette, ask.layer]', 'ask.ground, ask.palette]', 'RINGS'],
 };
-const NAMES = ['PANES', 'RINGS', 'DUST', 'WEIGHT', 'PASSES', 'READY', 'TURN', 'THREADS'];
+const NAMES = ['PANES', 'RINGS', 'DUST', 'WEIGHT', 'PASSES', 'READY', 'TURN', 'THREADS', 'AGAIN'];
 const plant = PLANTS[process.env.WAYS_PLANT ?? ''];
 if (process.env.WAYS_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, WAYS_CHILD: only, WAYS_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -393,9 +396,10 @@ claim('THREADS: near by the web keeps them', () => {
       const p = where(probe, m + 50 / 1200, x, y);
       if (!(p.x > 6 && p.x < 434 && p.y > 6 && p.y < 240) || p.v > 0.1) continue;
       all += 1;
-      let lit = false;
-      for (let b = -4; b <= 4 && !lit; b += 1) for (let a = -2; a <= 2 && !lit; a += 1) lit = thread(px[Math.floor(p.y + b) * 440 + Math.floor(p.x + a)]);
-      if (lit) mine += 1;
+      // (A thread and not a grain or two: of the 63 cells about it at the least eight.)
+      let lit = 0;
+      for (let b = -4; b <= 4; b += 1) for (let a = -3; a <= 3; a += 1) if (thread(px[Math.floor(p.y + b) * 440 + Math.floor(p.x + a)])) lit += 1;
+      if (lit >= 8) mine += 1;
     }
     assert.ok(all < 4 || mine >= all * 0.85, `at ${clock(m)} the thread is there at ${mine} of ${all} points`);
     asked += all;
@@ -403,4 +407,25 @@ claim('THREADS: near by the web keeps them', () => {
   }
   assert.ok(asked > 40, `only ${asked} points were on a picture`);
   return `${same} wide pictures as without; ${((100 * at) / was.length).toFixed(2)} in 100 cells change clearly at 36:00; a thread followed from 42:00 to 47:12 is there at ${there} of ${asked} points`;
+});
+
+claim('AGAIN: a helper that works again is asked again', () => {
+  const e = made();
+  for (const [file, name, ask, free, end, answer] of [
+    ['mass-dust-helper', 'dustThread', (H) => H.askDust({}, 'k', 0.7, { n: 1, w: 1, h: 1, x: new Float32Array(1), y: new Float32Array(1), in: new Uint8Array(1), by: new Uint8Array(1), falls: new Float32Array(1), num: [] }, 1, new Uint32Array(1), [0]), 'dustFree', 'endDust', { layer: new Uint32Array(1), x: new Float32Array(1), y: new Float32Array(1), in: new Uint8Array(1), by: new Uint8Array(1) }],
+    ['mass-rings-helper', 'ringsThread', (H) => H.askRings({}, 'k', { f: 0.7 }), 'ringsFree', 'endRings', { of: new Int32Array(0) }],
+  ]) {
+    const H = e.lib(`cyclical/${file}.ts`);
+    let [it, id] = [null, 0];
+    H[name].on = true;
+    H[name].start = () => (it = { onmessage: null, onerror: null, terminate() {}, postMessage(said) { id = said.id; } });
+    const [lost, heard] = [() => { ask(H); it.onerror({ preventDefault() {} }); }, () => { ask(H); it.onmessage({ data: { ...answer, id } }); }];
+    lost(); heard(); lost(); heard(); lost();
+    assert.equal(H[free](), true, `${file}: not asked again though it had answered`);
+    heard();
+    lost(); lost();
+    assert.equal(H[free](), false, `${file}: asked on and on`);
+    H[end]();
+  }
+  return 'the dust and the rings alike';
 });

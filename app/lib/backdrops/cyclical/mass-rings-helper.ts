@@ -64,6 +64,8 @@ function heard({ data }: MessageEvent<RingsMade>): void {
     failed = 2;
     return stop();
   }
+  // (It works: what went wrong before counts no more. A page left open starts one every cycle.)
+  failed = 0;
   const at = new Map<number, number>();
   for (let k = 0; k < data.of.length; k += 3) at.set(data.of[k], k);
   made = [...made.slice(-LINE), { whose, key, f, rings: data, at }];
