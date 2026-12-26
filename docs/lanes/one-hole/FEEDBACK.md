@@ -505,3 +505,18 @@ Timed inside each picture (240 at five moments): most of the slowest have no tab
 - **The opening view** (no `action('survey')`), and 30 seconds of pictures before the first that counts; the first seconds after opening are a row of their own.
 - Main beside it by turns, on one computer, always.
 For you: `way-in.cjs` and `split.cjs` that way, and all times for `ENDING READY` anew: 35:00 to 36:50, 42:15, 45:00, 47:00, 48:30, 50:12, and who opens mid-ending. My "2 of 240 over 35 ms" round 36:00 was by the pretend watch, like the 12 of 60 before it: that it is much better stands, the numbers themselves don't. The threads (11) come first all the same.
+
+### One in twenty in the opening view (04:46Z): most of it is the page's own first seconds; 47:00 is the ending's
+In its first seconds the page makes galaxies ready and practises the dive (`lookAhead` in `dive.ts`), today's page just the same: that is most of the slow pictures of a page just opened. Measured with the machine's own stopwatch, c8b568287, both helpers, opening view, on one of the fleet's slower computers, middle / one in twenty, ms:
+| | 43:00 | 45:00 | 47:00 | 49:00 | 50:12 |
+|---|---|---|---|---|---|
+| just opened | 14.2 / 18.6 | 14.5 / 21.3 | 15.5 / 26.3 | 12.7 / 19.8 | 9.0 / 15.4 |
+| open for 30 seconds | 13.3 / 16.8 | 14.6 / 16.8 | **15.3 / 20.3** | 10.8 / 18.1 | 8.8 / 11.5 |
+
+47:00 is over 14 / 18 there for everybody, and that is the ending's own: `drawHoles` 10.6 ms in the slow pictures against 6.3, `gatherBand` 2.3 against 1.1, some without the helper's rings. **Mend nothing yet:** the other lane takes the tables, much of the bend and the rings nobody sees out of `drawHoles`. When the two are joined, 47:00 is measured first.
+
+### To 14, weightier than I thought: the helper that gave up twice
+In all nine rides of 30 seconds the dust's helper was gone for good at 43:00, 45:00 and 47:00. A bench's thread starts slowly, a page's is ready sooner; but when it happens it is for the rest of the visit. So, besides `failed = 0` after a good answer: **count its patience in SECONDS, not in pictures** (240 pictures are 4 seconds at 60 a second and 2 at 120): 6 seconds, by the page's own watch. Claim as above, and at 120 pictures a second as well. Please do it before `ENDING READY`.
+
+### 9d07047df and da9ec7fb7 (04:46Z): read, right
+The haze by the universe's time, the helper that works again counts as new, the benches by the real stopwatch. Of 14 only the patience in seconds is left (above). My verdict on the threads comes as soon as they are drawn.
