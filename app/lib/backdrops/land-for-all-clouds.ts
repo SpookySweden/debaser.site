@@ -11,11 +11,14 @@ const FADES = { whole: 4.2, gone: 2.45 };
 /** On a ball of so few cells there are none, on one of so many all: as a point it has the ink of its land and sea, and that mustn't jump. */
 const SMALL = { none: 3, whole: 12 };
 const DETAIL = new WeakMap<World, Float32Array>();
+/** How far off (radii) a ball is that has so many cells of radius in a picture of that size: `starfieldplus`'s lens, 0.55 of its longer side. */
+export const awayBy = (r: number, w: number, h: number): number => Math.hypot(1, (Math.max(w, h) * 0.55) / Math.max(1e-3, r));
 /** How much of them there is, so many radii off. */
 export const cloudsFrom = (away: number): number => { const t = Math.min(1, Math.max(0, (away - FADES.gone) / (FADES.whole - FADES.gone))); return t * t * (3 - 2 * t); };
 /** Laid into the cells of `to`, over the ball as it stands there. */
 export function layClouds(world: World, view: Pick<GlobeView, 'weather' | 'clock' | 'airClock'>, d: From, r: number, to: Uint32Array, w: number, h: number): void {
-  const away = Math.hypot(...d.at), much = cloudsFrom(away) * Math.min(1, Math.max(0, (r - SMALL.none) / (SMALL.whole - SMALL.none))), { weather } = view; if (much <= 0 || weather === null || world.thick <= 0) return;
+  // (ORBIT TO GROUND: by how large the ball IS. `d.at` is as far off as the wheel has sent the eye, so each roll took its whole share of them in one picture.)
+  const away = Math.hypot(...d.at), much = cloudsFrom(awayBy(r, w, h)) * Math.min(1, Math.max(0, (r - SMALL.none) / (SMALL.whole - SMALL.none))), { weather } = view; if (much <= 0 || weather === null || world.thick <= 0) return;
   let detail = DETAIL.get(world); if (detail === undefined) DETAIL.set(world, (detail = detailOf(world)));
   const { at, right, down, ahead, cell, sun } = d, lon = Math.atan2(sun[2], sun[0]), drift = (view.airClock ?? view.clock) * 0.004, c = away * away - 1;
   const x0 = Math.max(0, Math.floor(d.cx - r - 1)), y0 = Math.max(0, Math.floor(d.cy - r - 1)), x1 = Math.min(w, Math.ceil(d.cx + r + 1)), y1 = Math.min(h, Math.ceil(d.cy + r + 1));

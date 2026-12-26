@@ -1,0 +1,30 @@
+/* eslint-disable */
+/**
+ * THE BALL'S CLOUDS AND THE GROUND (docs/lanes/orbit-to-ground/BRIEF.md, 2), with the land of the hour on.      node Temp/check-orbit-clouds.cjs [--plants] [<a folder of Temp/orbit-to-ground/film.cjs>...]
+ * It asks the page's own drawer (`land-for-all-clouds.ts` `layClouds`) along rides of the page's own wheel, over a black ball under a whole sky of cloud: how light its middle is, picture by picture. No browser, no land needed.
+ *   SIZE    they are as light as the ball's size asks and hang on nothing else: at one, two and five rolls a second, in and out, one size is one lightness; none where the ground's camera takes over
+ *   STROKE  no picture takes more of them than the ball's own growth in it does (each roll took its whole share in one picture: 60 of 100)
+ *   SEAM    (a film's folder) in the picture in which the ground's camera takes over the ball's look changes by no more than in the four beside it, and one cell of 100
+ */
+const fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process'), { open } = require('./orbit-to-ground/lib.cjs'); let reds = 0; const claim = (good, words) => { if (!good) reds += 1; console.log(`${good ? 'ok  ' : 'RED '} ${words}`); };
+/** The rides: [how far off by the camera, how light the middle of the ball, on the ground]. */
+function rides(spoil) {
+  const X = open({ n: 145, minutes: 10, f: 0.4, solids: [], spoil }), g = () => X.state.galaxy, C = X.at('backdrops/land-for-all-clouds'), A = X.at('backdrops/starfieldplus/terrain/round/afar'), { terrainWorld } = X.at('backdrops/starfieldplus/terrain/globe'); X.galaxy(1207029547); X.go(99, 0); X.arrive(); X.step(90);
+  const world = terrainWorld(g().terrain, g().systems, 99, 0), rows = 32, cols = 64, weather = { cloud: new Float32Array(4096).fill(1), storm: new Float32Array(4096), rows, cols, sunAt: 0 }, M = [1, 0, 0, 0, 1, 0, 0, 0, 1], all = [];
+  if (!world || !(world.thick > 0)) throw new Error('no world with air');
+  // (`away` as `draw-bodies.ts` hands it over: where the wheel has sent the eye.)
+  const light = (b) => { if (b.ground) return 0; const v = g().visit, sent = Math.max(1.02, (b.away * v.zoom) / v.shown), px = new Uint32Array(X.w * X.h).fill(0xff000000), d = A.fromDisc(b.x, b.y, b.r, sent, M, [0, 0, -1]); C.layClouds(world, { weather, clock: 0 }, d, b.r, px, X.w, X.h); let most = 0; for (let j = -6; j <= 6; j += 1) for (let i = -6; i <= 6; i += 1) most = Math.max(most, px[Math.round(b.y + j) * X.w + Math.round(b.x + i)] & 255); return most / 240; };
+  for (const per of [1, 2, 5]) for (const act of ['wheel-out', 'wheel-in', 'wheel-out']) { const seen = []; for (let k = 0; k < 900; k += 1) { if (k % Math.round(60 / per) === 0) X.act(act); X.step(); const b = X.ball(); if (k % 2) seen.push([b.away, light(b), b.ground, b.r]); if (act === 'wheel-in' ? b.away < 2.2 : b.away > 5.5) break; } all.push({ ride: `${per} a second, ${act === 'wheel-in' ? 'in' : 'out'}`, seen }); }
+  // One size, one lightness: all pictures of all rides by their size, neighbours beside one another.
+  const by = all.flatMap((r) => r.seen).filter((q) => !q[2] && q[0] < 4.6).sort((p, q) => p[0] - q[0]); let apart = 0, stroke = 0, where = ''; for (let k = 1; k < by.length; k += 1) if (by[k][0] - by[k - 1][0] < 0.01) apart = Math.max(apart, Math.abs(by[k][1] - by[k - 1][1]));
+  for (const r of all) for (let k = 1; k < r.seen.length; k += 1) { const [p, q] = [r.seen[k - 1], r.seen[k]], more = Math.abs(q[1] - p[1]) - 1.5 * Math.abs(q[3] / p[3] - 1) * 2; if (more > stroke) [stroke, where] = [more, `${r.ride}, ${p[0].toFixed(2)} to ${q[0].toFixed(2)} radii, ${(100 * p[1]).toFixed(0)} to ${(100 * q[1]).toFixed(0)} of 100`]; }
+  return { apart, stroke, where, n: by.length, last: by[0], whole: Math.max(...by.map((q) => q[1])) };
+}
+const args = process.argv.slice(2), dirs = args.filter((d) => !d.startsWith('--')), good = (r) => r.apart < 0.03, r = rides();
+claim(good(r) && r.whole > 0.95 && r.last[1] < 0.01, `SIZE: ${r.n} pictures of nine rides: at one size they are ${(100 * r.apart).toFixed(1)} of 100 apart at the most; whole far off (${(100 * r.whole).toFixed(0)}), ${(100 * r.last[1]).toFixed(1)} at ${r.last[0].toFixed(2)} radii`);
+claim(r.stroke < 0.02, `STROKE: beyond three times the share the ball grows by, a picture takes ${(100 * r.stroke).toFixed(1)} of 100 at the most${r.where ? ` (${r.where})` : ''}`);
+if (args.includes('--plants')) { const q = rides([['land-for-all-clouds.ts', 'cloudsFrom(awayBy(r, w, h))', 'cloudsFrom(away)']]); claim(!good(q) && q.stroke > 0.1, `  planted, asked by where the wheel sends the eye, as it was: ${(100 * q.apart).toFixed(0)} of 100 apart at one size, ${(100 * q.stroke).toFixed(0)} at a stroke (${q.where})`); }
+for (const dir of dirs) { const rows = JSON.parse(fs.readFileSync(path.join(dir, 'rows.json'))), [w, h] = execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path.join(dir, '0000.png')], { encoding: 'utf8' }).trim().split(',').map(Number), raw = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', path.join(dir, '%04d.png'), '-f', 'rawvideo', '-pix_fmt', 'gray', '-'], { maxBuffer: 1 << 30 });
+  const pale = rows.map(([k, , , x, y, r]) => { let n = 0, all = 0; const R = Math.min(r, 4000) * 0.9; for (let j = Math.max(0, Math.ceil(y - R)); j < Math.min(h, y + R); j += 1) for (let i = Math.max(0, Math.ceil(x - R)); i < Math.min(w, x + R); i += 1) if ((i - x) ** 2 + (j - y) ** 2 < R * R) { all += 1; if (raw[k * w * h + j * w + i] > 90) n += 1; } return (100 * n) / Math.max(1, all); }), by = (k) => Math.abs(pale[k] - pale[k - 1]);
+  for (let k = 1; k < rows.length; k += 1) if (rows[k][2] !== rows[k - 1][2]) { const beside = Math.max(...[k - 2, k - 1, k + 1, k + 2].filter((q) => q > 0 && q < rows.length).map(by)); claim(by(k) <= beside + 1, `SEAM ${path.basename(dir)}: ${rows[k][2] ? 'in' : 'out'}, picture ${k}: pale cells ${pale[k - 1].toFixed(1)} to ${pale[k].toFixed(1)} of 100; in the four beside it by up to ${beside.toFixed(1)}`); } }
+process.exit(reds === 0 ? 0 : 1);
