@@ -25,7 +25,7 @@ import type { Body, Sun, SystemBodies } from '../bodies';
 import { bodiesOf } from '../layers';
 import type { StarSystem } from '../universe';
 import { AIR_BINS, AIR_LOW, airBin, makeAir, type Air } from './atmosphere';
-import { BELTS, BIOME, BIOMES, isSea, lightsCanBe, meansOf, meansSteps } from './biome';
+import { BELTS, BIOME, BIOMES, beltsOf, isSea, isSeaIce, lightsCanBe, meansOf, meansSteps } from './biome';
 import { cameraBasis, makeCamera, type CameraBasis } from './camera';
 import { BAYER4, groundBayer, screenBayer } from './dither';
 import { heightAt } from './heights';
@@ -45,12 +45,15 @@ import { AURORA_H, AURORA_INK, COVER, SKYCOVER, airDepth, auroraAt, auroraInks, 
 import { restStep, twoLit, type Rest } from './rest';
 import { HIGH_AIR, HIGH_FROM, type HighAir, highAirOf, highAt, waysSteps } from './overhead';
 import { ozoneOf } from './ozone';
-import { EVENING, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litSome, nearRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
+import { EVENING, SECOND_SKY, HERE as GLOWS_HERE, MOST_SUNS, SUNLIGHT, WARMTHS, sunlightAt, airFrame, evenings, alight, burning, fireRow, coreAcross, coreAt, coreBetween, coresNear, coresOver, glowAt, glowsRow, glows, lit as litSky, litNear, litRows, litSome, nearRows, litEven, over as overInk, through, warmFrame, inWarmth, warmth, type AirSun, type NetRow, type PlainSky } from './sunair';
 import { DUSK_FROM, type NightLight, darkFrame, darkOf, EVEN_FROM, MIDDLE, evenBy, lowBy, toneBy, toneNear, duskLand, duskSea, SIDELESS, STARLIGHT, leads, lightsThere, shadowBy, thrownBy, upBy } from './nightlight';
 import { LEAN, SEA_KEEPS, SKY_HIGHS, SKY_ROUND, WAVE_LONG, WAVE_OF, leanAt, ownHue, seaInk, wavesBy } from './seaglass';
-import { LIGHTS, LIT, SIDES, TWO_INK, bothHigh, bothLit, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
+import { LIGHTS, LIT, SIDES, TWO_INK, beforeTwo, bothHigh, bothInk, bothLit, bothStrong, eyeOf, levelTone, glowWay, inTwo, levelLit, mainShare, mainSun, secondHigh, secondLit, shadedSide, skyInTwo, twoFrame, type OtherSun, type SecondSun } from './two';
 import { turnBody } from '../turns';
 import { LAND } from '../../fly-the-land';
+import { airOfWorld, isBurning, isDry, isMisty } from './by-cause';
+import { CLIMATE_FIRST, cloudsGiven } from './climate-first';
+import { isKept } from './kept';
 import { GROWN as BEDS } from './grown/bedded';
 import { GROWN, growFor, landAwaited } from './grown/switch';
 import { strongAt } from './grown/thirst';
@@ -321,7 +324,7 @@ export function* dressSteps(ts: TerrainState, world: World): Generator<undefined
   const tiles = yield* tilesSteps(world);
   (ts.made ??= new Map()).set(world.key, tiles);
   yield;
-  const clouds = new Float32Array(DETAIL_W * DETAIL_H);
+  const clouds = new Float32Array(DETAIL_ROOM);
   for (let j = 0; j < DETAIL_H; j += DETAIL_SLICE) {
     detailRows(world, clouds, j, j + DETAIL_SLICE);
     yield;
@@ -330,7 +333,7 @@ export function* dressSteps(ts: TerrainState, world: World): Generator<undefined
   return world;
 }
 
-export type Weather = { cloud: Float32Array; storm: Float32Array; rows: number; cols: number; sunAt: number };
+export type Weather = { cloud: Float32Array; storm: Float32Array; rows: number; cols: number; sunAt: number; /** CLIMATE FIRST: its one great storm (`../climate.ts` `eyeAt`): its latitude and its longitude on the grid, its width, the way it winds. */ eye?: { north: number; lon: number; wide: number; way: number } };
 
 /**
  * TERRAIN READABLE: the climate moves in steps (climate.ts CLIMATE_DT: ten a second, fewer near the ground where time is slow), and over their even drift the
@@ -368,6 +371,7 @@ function flowOf(seen: { flow?: Flow }, g: Weather, air: number): Weather {
     f.at = f.last;
   }
   f.last = clock;
+  f.shown.eye = g.eye;
   const t = Math.min(1, (clock - f.at) / f.long);
   const { from, to, shown } = f;
   if (t === 1 && f.whole === to) return shown;
@@ -472,6 +476,8 @@ export const RELIEF_SHADE = 1.8;
 /** The clouds' detail map. */
 const DETAIL_W = 512;
 const DETAIL_H = 256;
+/** ...and one number after it: 1 where its clouds lie by the winds (CLIMATE FIRST), so whoever reads the map (`cloudOver`, the one door) reads it by its law. */
+const DETAIL_ROOM = DETAIL_W * DETAIL_H + 1;
 
 /** `near`: the camera is inside round eight's wide cell-by-cell band (what a step-down of the ground would save is being spent): the sky's governor counts the ground's frames only then. */
 export type DrawStats = { cells: number; baked: number; tiles: number; wanted: number; deepest: number; near: boolean };
@@ -479,7 +485,7 @@ export type DrawStats = { cells: number; baked: number; tiles: number; wanted: n
 const now0 = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
 export function detailOf(w: World): Float32Array {
-  const out = new Float32Array(DETAIL_W * DETAIL_H);
+  const out = new Float32Array(DETAIL_ROOM);
   detailRows(w, out, 0, DETAIL_H);
   return out;
 }
@@ -489,6 +495,7 @@ const DETAIL_SHARES = 16;
 const DETAIL_SLICE = 8;
 function detailRows(w: World, out: Float32Array, from: number, to: number): void {
   const n = makeNoise(hash32(w.seed, 77));
+  if (CLIMATE_FIRST.winds && w.thick > 0 && !isEyed(w) && !isKept(w.key)) return windRows(w, n, out, from, to);
   for (let j = from; j < to; j += 1) {
     const lat = (0.5 - (j + 0.5) / DETAIL_H) * Math.PI;
     const c = Math.cos(lat);
@@ -508,6 +515,205 @@ function detailRows(w: World, out: Float32Array, from: number, to: number): void
       out[j * DETAIL_W + i] = Math.min(1, Math.max(0, 0.5 + v));
     }
   }
+}
+
+/**
+ * CLIMATE FIRST, THE WINDS: the same noise, asked where that air was some hours before. Air goes round with the wind of its latitude, west and east by turns (`biome.ts` `beltsOf`, `beltWind`), fastest in the
+ * middle of a belt, so what was a patch is drawn out: to streaks and commas where the wind changes from one latitude to the next, least where it doesn't. A little thicker where the air rises (the equator,
+ * between the second and third belt), thinner where it sinks. And the patches are as large as the turning makes them (Rhines 1975: many belts, small weather; few belts, great weather).
+ */
+const WIND_FAR = 0.25;
+/**
+ * THE LEAN, by the world's turning (Coriolis). Air on its way to the equator falls behind the ground there, air on its way to a pole runs ahead of it: so north of the equator every streak lies from the south-west to the north-east,
+ * south of it from the north-west to the south-east, and on a world that turns the other way both the other way round. The more so the faster it turns and the farther from the equator (nothing is turned aside on it); a slow
+ * world's weather is hardly drawn out at all. `LEANS`: how far east a streak runs for each step north, at the most.
+ */
+const LEANS = 2.2;
+const LEAN_ROWS = 128;
+const LEANT = new Float64Array(LEAN_ROWS + 2);
+function leanRows(belts: number, spin: number): void {
+  const turning = Math.min(1, Math.sqrt(Math.abs(spin) / 0.12)) * (spin < 0 ? -1 : 1);
+  let sum = 0;
+  for (let n = 0; n <= LEAN_ROWS + 1; n += 1) {
+    LEANT[n] = sum;
+    const lat = ((n + 0.5) / LEAN_ROWS) * 0.5 * Math.PI;
+    // (Hardest in the middle of a belt, where its wind is; and none round the pole itself, where all ways are south.)
+    const wind = (0.55 + 0.45 * Math.abs(Math.sin(lat * 2 * belts))) * (belts > 1 ? Math.min(1, Math.max(0, ((lat * 2 * belts) / Math.PI - 0.1) * 4)) : 1);
+    const pole = Math.min(1, Math.max(0, (1.45 - lat) / 0.35));
+    sum -= (LEANS * turning * Math.min(1, lat / 0.22) * wind * pole * (0.5 * Math.PI)) / LEAN_ROWS / Math.max(0.3, Math.cos(lat));
+  }
+}
+/** Where belts part the air comes down and dries: a clear lane, so much under the rest. */
+const PARTED = 0.08;
+const PATCHES_A_BELT = 1.5;
+const RISING = 0.1;
+/** How much each finer patch has of the one before. */
+const SMALLER = 0.5;
+const SWINGS = 1.2;
+const SWING = 0.28;
+const WAVE_ASKED = 16;
+const waveAt = (n: Noise, c: number, s: number, at: number): [number, number] => {
+  const [ax, az] = [c * Math.cos(at), c * Math.sin(at)];
+  return [snoise(n, ax * SWINGS + 7.3, s * SWINGS - 2.9, az * SWINGS + 4.1), snoise(n, ax * 1.3 - 5.7, s * 1.3 + 8.8, az * 1.3 + 1.6)];
+};
+/**
+ * FOUR MAKERS OF CLOUD, each in its place, by its cause (one shear for each latitude alone drew every cloud of half a ball the same way):
+ * 1. ON THE LINE, where air rises: HEAPS, round, of many sizes, in clusters. Nothing turns the air aside there, so nothing is drawn out.
+ * 2. WHERE IT SINKS: next to nothing; thin small flecks in rows (only where the weather still finds water: over sea).
+ * 3. IN THE MIDDLE LATITUDES: LOWS, three to seven round each half. Each is a whirl that winds the noise about itself; from it one long thin tail trails toward the line, behind the way it goes, and behind that lies a bay of
+ *    clear dry air. No two alike in size, slant or length.
+ * 4. The one great storm: `cloudOver`.
+ */
+const HEAPED = [0.16, 0.46] as const;
+const HEAPS = [0.8, 0.45] as const;
+const FLECKS = 0.55;
+const CARRIED = 2;
+const LOW_WINDS = 4.4;
+const LOW_HEAD = 0.75;
+const TAIL = 1.7;
+const BAY = 0.7;
+/** (`wet`: how much water it finds to make its cloud of, 0 to 1. It carries that along: its tail is cloud also where the belts are dry.) */
+type Low = { wet: number; lat: number; lon: number; wide: number; way: number; slant: number; bend: number; long: number; thin: number; reach: number };
+/** A world's lows, as its clouds' map has them: none on one whose winds have but one belt (a slow world), nor on the line. */
+export function lowsOf(w: Pick<World, 'seed' | 'spin' | 'first' | 'water'>): Low[] {
+  const belts = beltsOf(Math.abs(w.spin));
+  if (belts < 2) return [];
+  const many = Math.min(7, Math.max(3, 1 + belts));
+  const at = Math.min(0.98, Math.PI / belts);
+  const lows: Low[] = [];
+  const wet = Math.min(1, w.first === undefined ? w.water : 0.9 * cloudsGiven(w.first));
+  if (wet < 0.12) return lows;
+  for (const half of [1, -1]) {
+    for (let k = 0; k < many; k += 1) {
+      const u = (n: number): number => hash32(w.seed, half + 7, k * 10 + n) / 4294967296;
+      const wide = 0.15 + 0.2 * u(0) * u(1) + 0.07 * u(2);
+      const long = 0.28 + 0.4 * u(3);
+      const slant = 0.35 + 1.5 * u(4);
+      const bend = -0.6 + 2.4 * u(5);
+      lows.push({ wet: wet * (0.75 + 0.25 * u(9)), lat: half * (at + 0.02 - 0.24 * u(6)), lon: ((k + 0.72 * (u(7) - 0.5)) / many + (half > 0 ? 0.13 : 0.41)) * Math.PI * 2, wide, way: half * (w.spin < 0 ? -1 : 1), slant, bend, long, thin: 0.024 + 0.022 * u(8), reach: Math.max(wide, long * slant + Math.abs(bend) * long * long + 0.3) });
+    }
+  }
+  return lows;
+}
+/** What the lows make of a place (`up`, `lon`: its own): how far the noise is asked beside it, and how much more cloud there is. */
+const LOW = new Float64Array(3);
+function lowAt(lows: readonly Low[], many: number, spin: number, lat: number, c: number, lon: number): void {
+  LOW[0] = lat;
+  LOW[1] = lon;
+  LOW[2] = 0;
+  for (let k = 0; k < many; k += 1) {
+    const l = NEAR_LOWS[k];
+    let across = lon - l.lon;
+    across = (across - Math.round(across / (Math.PI * 2)) * Math.PI * 2) * c;
+    if (across > l.reach || across < -l.reach) continue;
+    const up = lat - l.lat;
+    const far = Math.sqrt(up * up + across * across) / l.wide;
+    if (far < 1) {
+      const by = 1 - far;
+      const wound = l.way * LOW_WINDS * by * by;
+      const [cs, sn] = [Math.cos(wound), Math.sin(wound)];
+      LOW[0] = l.lat + up * cs - across * sn;
+      LOW[1] = lon + (up * sn + across * cs - across) / Math.max(0.3, c);
+      // (One arm and a half: thick on the pole's side, thin where the dry air is drawn in.)
+      LOW[2] += l.wet * LOW_HEAD * Math.min(1, by * 3) * (0.35 + Math.cos(Math.atan2(up, across) + l.way * 2.6 * Math.log(far + 0.02) - l.way * 0.9));
+    }
+    // Its tail, from its middle toward the line, behind the way it goes.
+    const down = l.lat > 0 ? -up : up;
+    if (down < 0.25 * l.wide || down > l.long) continue;
+    const along = down / l.long;
+    const aside = (spin < 0 ? -1 : 1) * across + down * (l.slant + l.bend * down);
+    const ends = Math.min(1, (down - 0.25 * l.wide) * 14) * (1 - along) * (1 - along * along * 0.4);
+    const t = aside / (l.thin * (1.5 - along));
+    if (t > -9 && t < 3) LOW[2] += l.wet * TAIL * ends * Math.exp(-t * t);
+    if (aside < 0 && aside > -0.26) LOW[2] -= BAY * Math.sqrt(ends) * Math.min(1, -t * 0.4) * (1 + aside / 0.26);
+  }
+}
+const NEAR_LOWS: Low[] = [];
+/** A cosine out of a table (right to a millionth): a map asks some half a million of them. */
+const COSINES = 4096;
+const COSINE = Float64Array.from({ length: COSINES + 1 }, (_, n) => Math.cos((n / COSINES) * Math.PI * 2));
+const cosine = (a: number): number => {
+  const t = (a / (Math.PI * 2)) * COSINES;
+  const k = Math.floor(t);
+  const n = k & (COSINES - 1);
+  return COSINE[n] + (COSINE[n + 1] - COSINE[n]) * (t - k);
+};
+function windRows(w: World, n: Noise, out: Float32Array, from: number, to: number): void {
+  const belts = beltsOf(Math.abs(w.spin));
+  const first = PATCHES_A_BELT * belts;
+  const octaves = first < 4 ? 5 : 4;
+  leanRows(belts, w.spin);
+  const lows = lowsOf(w);
+  for (let j = from; j < to; j += 1) {
+    const lat = (0.5 - (j + 0.5) / DETAIL_H) * Math.PI;
+    NEAR_LOWS.length = 0;
+    for (const l of lows) if (l.lat * lat > 0 && Math.abs(lat) < Math.abs(l.lat) + l.wide && Math.abs(lat) > Math.abs(l.lat) - Math.max(l.wide, l.long)) NEAR_LOWS.push(l);
+    const c = Math.cos(lat);
+    const s = Math.sin(lat);
+    const slow = Math.sqrt(c);
+    // (Toward the poles the map's cells lie closer and closer on the ground: there every second is asked, or every fourth, and the others stand evenly between. No coarser than on the line.)
+    const every = c < 0.25 ? 4 : c < 0.5 ? 2 : 1;
+    let [swing, gust, swings, gusts] = [0, 0, 0, 0];
+    for (let i = 0; i < DETAIL_W; i += 1) {
+      const at = ((i + 0.5) / DETAIL_W) * Math.PI * 2;
+      // (No wind follows its latitude like a rail: it swings north and south as it goes round, by its own long waves, and is stronger here than there.)
+      // (Waves so long that they are asked for once in sixteen places, and go evenly between.)
+      if ((i & (WAVE_ASKED - 1)) === 0) {
+        if (i === 0) [swing, gust] = waveAt(n, c, s, at);
+        const [nextSwing, nextGust] = waveAt(n, c, s, at + (WAVE_ASKED / DETAIL_W) * Math.PI * 2);
+        swings = (nextSwing - swing) / WAVE_ASKED;
+        gusts = (nextGust - gust) / WAVE_ASKED;
+      } else {
+        swing += swings;
+        gust += gusts;
+      }
+      if ((i & (every - 1)) !== 0) continue;
+      const belt = (Math.abs(lat) * 2 * belts) / Math.PI + SWING * swing;
+      // (West in the first belt, east in the second: nought where one ends; and slower the nearer the pole, as the way round grows short.)
+      const up = cosine(belt * Math.PI);
+      const parts = belts > 1 && up < -0.5 ? (-0.5 - up) * 2 : 0;
+      let v = RISING * (up * (belts > 1 ? 1 : 0.5) - 0.1) - PARTED * parts * parts * (0.8 + 0.4 * gust);
+      // (How much of the line's own there is here: all of it, none, or some of both.)
+      const line = belts < 2 ? 0 : belt <= HEAPED[0] ? 1 : belt >= HEAPED[1] ? 0 : (HEAPED[1] - belt) / (HEAPED[1] - HEAPED[0]);
+      if (line > 0) {
+        // Heaps: their clusters, then round ones of three sizes, each the top of its noise.
+        const [x, z] = [c * cosine(at), c * cosine(at - 0.5 * Math.PI)];
+        let heap = 0.5 * snoise(n, x * 3.1 + 4.4, s * 4.2, z * 3.1) + 0.2 * swing;
+        const [a, b] = [snoise(n, x * 6.2, s * 6.2 + 3.3, z * 6.2), snoise(n, x * 13 - 6.1, s * 13, z * 13)];
+        heap += HEAPS[0] * a + HEAPS[1] * (b > 0 ? b * b : 0) - 0.02;
+        v += line * heap;
+      }
+      if (line < 1) {
+        lowAt(NEAR_LOWS, NEAR_LOWS.length, w.spin, lat, c, at);
+        const [asked, lonAsked, more] = [LOW[0], LOW[1], LOW[2]];
+        const row = Math.min(LEAN_ROWS, Math.max(0, ((Math.abs(asked) + 0.1 * swing * slow) * 2 * LEAN_ROWS) / Math.PI));
+        const lean = LEANT[row | 0] + (LEANT[(row | 0) + 1] - LEANT[row | 0]) * (row - (row | 0));
+        const lon = lonAsked + lean + (WIND_FAR / Math.sqrt(belts)) * cosine((belt - 0.5) * Math.PI) * slow * (0.8 + 0.35 * gust);
+        const [ca, sa] = asked === lat ? [c, s] : [Math.cos(asked), Math.sin(asked)];
+        const [x, z] = [ca * cosine(lon), ca * cosine(lon - 0.5 * Math.PI)];
+        let drawn = more;
+        let finest = 0;
+        let amp = 0.5;
+        let f = first;
+        for (let o = 0; o < octaves; o += 1) {
+          finest = snoise(n, x * f, sa * f, z * f);
+          drawn += amp * finest;
+          amp *= SMALLER;
+          f *= 2.1;
+        }
+        // (Flecks: the tops of the finest noise, small and thin, side by side along the wind.)
+        if (parts > 0 && finest > 0.25) drawn += FLECKS * parts * (finest - 0.25);
+        v += (1 - line) * drawn;
+      }
+      // (Over one: the cloud a low brings with it; `cloudOver` lets it stand where the belts have none.)
+      out[j * DETAIL_W + i] = Math.min(CARRIED, Math.max(0, 0.5 + v));
+    }
+    for (let i = 0; every > 1 && i < DETAIL_W; i += every) {
+      const [a, b] = [out[j * DETAIL_W + i], out[j * DETAIL_W + ((i + every) & (DETAIL_W - 1))]];
+      for (let k = 1; k < every; k += 1) out[j * DETAIL_W + i + k] = a + ((b - a) * k) / every;
+    }
+  }
+  out[DETAIL_W * DETAIL_H] = 1;
 }
 
 function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
@@ -547,13 +753,13 @@ function seenOf(ts: TerrainState, w: World, v: GlobeView): Seen {
       soft.near[n] = palNear[SOFT_AT[n]];
     }
   }
-  const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.kind);
+  const air = makeAir(v.palette, v.colour, v.sun, v.airHeight > 0 ? w.thick : 0, v.airHeight, w.first === undefined ? w.kind : airOfWorld(w));
   if (seen === undefined) {
     const ready = ts.made?.get(w.key);
     ts.made?.delete(w.key);
     const clouds = ts.madeDetail?.get(w.key);
     ts.madeDetail?.delete(w.key);
-    seen = { tiles: ready ?? makeWorldTiles(w, ts.riversAtOnce === true, ts.riversOff === true), pal, read, soft, nightPal, starPal, air, made, detail: clouds ?? new Float32Array(DETAIL_W * DETAIL_H).fill(0.5), detailed: clouds === undefined ? 0 : DETAIL_H };
+    seen = { tiles: ready ?? makeWorldTiles(w, ts.riversAtOnce === true, ts.riversOff === true), pal, read, soft, nightPal, starPal, air, made, detail: clouds ?? new Float32Array(DETAIL_ROOM).fill(0.5, 0, DETAIL_W * DETAIL_H), detailed: clouds === undefined ? 0 : DETAIL_H };
     ts.seen.set(w.key, seen);
   } else {
     seen.pal = pal;
@@ -685,7 +891,6 @@ export const FOG_NOON = 0.5;
 export const FOG_DAWN = 0.08;
 /** The fog's light from the air's (atmosphere.ts's light, 0 in the dark): full from 1 / FOG_LIT of it. */
 export const FOG_LIT = 2.5;
-const FOG_KINDS: ReadonlySet<string> = new Set(['temperate', 'ocean', 'ice', 'eye', 'drowned']);
 
 /**
  * The fog's share of a cell (0 to FOG_MOST): ground `deep` below its surroundings (height units), seen with footprint `fp`,
@@ -1166,7 +1371,7 @@ const ICE_FALLS = 0.125;
 /** The sun's height (sine) from which level ice is lit as by day (whole at twice that). */
 const ICE_DUSK = 0.09;
 const COLD_OF = new Uint8Array(256);
-for (const b of [BIOME.SNOW, BIOME.ICE, BIOME.SEA_ICE]) COLD_OF[b] = COLD_OF[b + BIOMES] = 1;
+for (const b of [BIOME.SNOW, BIOME.ICE, BIOME.SEA_ICE, BIOME.OLD_ICE, BIOME.DUST_ICE, BIOME.DARK_ICE]) COLD_OF[b] = COLD_OF[b + BIOMES] = 1;
 /** Round eight: snow and ice, where its few dark stones lie. */
 const LOOSE_OF = new Uint8Array(256);
 for (const b of [BIOME.SNOW, BIOME.ICE]) LOOSE_OF[b] = LOOSE_OF[b + BIOMES] = 1;
@@ -1196,7 +1401,7 @@ export function strataBetween(u: number, v: number, steep: number, part: number)
 }
 const CRISP_STEEP = 0.2;
 /** A steep face's rock, by the world's kind (rust-red cliffs on a desert or a metal world). */
-const cliffOf = (kind: World['kind']): number => (kind === 'desert' || kind === 'salt' || kind === 'metal' ? BIOME.RUST : kind === 'volcanic' || kind === 'shattered' ? BIOME.BASALT : BIOME.ROCK);
+const cliffOf = (w: World): number => (isDry(w) || w.kind === 'salt' || w.kind === 'metal' ? BIOME.RUST : isBurning(w) || w.kind === 'shattered' ? BIOME.BASALT : BIOME.ROCK);
 
 /**
  * PALE WORLDS, clean from orbit; both off until the owner has said yes. `ice`: THE FROZEN SEA in flat tones (it was dithered as water is; but water's tones lie close together and ice's far apart, so its dots shouted). `storm`: a storm's cloud dark or light by how strong
@@ -1277,7 +1482,7 @@ const iceTorn = (tv: number, t: IceTear, face: number, a: number, b: number, x: 
 const iceTone = (tv: number): number => (tv < 1 ? tv : tv < 1.7 ? 1 + (tv - 1) / 0.7 : tv < 2.3 ? 2 + (tv - 1.7) / 0.6 : 3 + tv - 2.3);
 /** ...and its inks for that. */
 const stepIce = (pal: Uint32Array): void => {
-  for (const k of [BIOME.SEA_ICE * TONES, (BIOME.SEA_ICE + BIOMES) * TONES]) {
+  for (const k of [BIOME.SEA_ICE, BIOME.OLD_ICE, BIOME.DUST_ICE, BIOME.DARK_ICE].flatMap((b) => [b * TONES, (b + BIOMES) * TONES])) {
     pal[k + 3] = pal[k + 2];
     pal[k + 2] = mix(pal[k + 1], pal[k + 2], 0.5);
   }
@@ -1765,9 +1970,12 @@ function glintTwo(hx: number, hy: number, hz: number, dx: number, dy: number, dz
   const mu = secondHigh(hx, hy, hz);
   if (mu <= 0) return 0;
   // (Half the way between the eye and the sun, less the eye's own way: |L - d|^2 = 2 - 2 L.d.)
-  const n = Math.sqrt(Math.max(1e-9, 2 - 2 * secondHigh(dx, dy, dz)));
-  const thin = (mu - (hx * dx + hy * dy + hz * dz)) / n;
-  const gl = thin > GLINT_NONE ? GLINT_MOST * Math.exp((thin - 1) * GLINT_THIN) * secondLit() : 0;
+  const half = mu - (hx * dx + hy * dy + hz * dz);
+  const far = Math.max(1e-9, 2 - 2 * secondHigh(dx, dy, dz));
+  // (Most of a sea has none: told without the root, squared.)
+  if (half <= 0 || half * half <= GLINT_NONE * GLINT_NONE * far) return 0;
+  const thin = half / Math.sqrt(far);
+  const gl = GLINT_MOST * Math.exp((thin - 1) * GLINT_THIN) * secondLit();
   return gl < GLINT_LEAST * 0.5 ? 0 : gl;
 }
 function anyCloud(g: Weather): boolean {
@@ -2104,8 +2312,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const Lx = v.lx / ll;
   const Ly = v.ly / ll;
   const Lz = v.lz / ll;
-  // SECOND SUNS: its other sun too, where its ground is drawn the readable way.
-  const second = read && v.second !== undefined && twoLit(v.second) ? { ...v.second, lit1: eyeOf(v.second.lit1), lit2: eyeOf(v.second.lit2) } : undefined;
+  // SECOND SUNS: its other sun too, where its ground is drawn the readable way, and on visitors' own by `SECOND_SKY` (without it a second sun lights neither their land nor their sky).
+  const second = (read || SECOND_SKY.on) && v.second !== undefined && twoLit(v.second) ? { ...v.second, lit1: eyeOf(v.second.lit1), lit2: eyeOf(v.second.lit2) } : undefined;
   const two = second !== undefined;
   if (second !== undefined) twoFrame(M, [Lx, Ly, Lz], second, v.sun, v.inks === undefined);
   // The sun in the planet's frame.
@@ -2130,7 +2338,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const edgeOn = thick > 0 && air.height > 0 && r >= EDGE_LEAST;
   const reach = edgeOn || (thick > 0 && air.height * r >= 0.75) ? 1 + Math.max(air.height, edgeOn ? EDGE / r : 0) : 1;
   const hazeK = 0.05 + 0.1 * thick;
-  const fogOn = thick > 0 && v.fog !== false && FOG_KINDS.has(w.kind);
+  const fogOn = thick > 0 && v.fog !== false && isMisty(w);
   // The warm band's share of cells: full from orbit, a third of it close in, where the same band covers a wide stretch of
   // the ground (T3: ATMOSPHERE LOW's sunset read as a heavy orange sweep).
   const duskK = 0.6 * thick * (1 - 0.65 * near);
@@ -2206,21 +2414,28 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     ofTwo = by2 / (by2 + second.lit1 * (0.05 * up1 + lightAt(air, mu1)) + 0.02);
     const high2 = second.lit2 * (0.05 * up2 + highLight(mu2));
     twoSky = up2;
-    skyTop = mix(skyTop, skyInTwo(highInk(mu2), up2), high2 / (high2 + second.lit1 * (0.05 * up1 + highLight(mu1)) + 0.02));
+    skyTop = bothInk(skyTop, second.lit1 * (0.05 * up1 + highLight(mu1)), skyInTwo(highInk(mu2), up2), high2);
   }
   // (SURFACE SKY: by night the sky takes the colour of what lights it: a moon's, a galaxy heart's.)
   if (covered && deepNight > 0 && COVER.tint !== 0) skyTop = mix(skyTop, COVER.tint, Math.min(0.35, COVER.scatter * 4) * deepNight);
   // (And its low sky, which the far ground goes off into, is this world's own air's colour, as bright as it was: a cold world's teal, not a grey.)
-  let airHue = air.sky[airBin(mu1)];
+  // (Under the evening's sky it goes from the one height's to the next: a bin at a time, a sun going down turned the whole low sky from violet to orange from one picture to the next.)
+  const skyHue = (mu: number): number => {
+    if (!covered || !EVENING.on || !SECOND_SKY.on) return air.sky[airBin(mu)];
+    const k = Math.min(AIR_BINS - 1, Math.max(0, ((mu - AIR_LOW) / (1 - AIR_LOW)) * (AIR_BINS - 1))), n = Math.min(AIR_BINS - 2, k | 0);
+    return mix(air.sky[n], air.sky[n + 1], k - n);
+  };
+  let airHue = skyHue(mu1);
   const lowOf = (mu: number, own: number): number => {
     const plain = mix(mix(mix(airAt(air, mu), own, 0.6), white, 0.4), mix(air.night, air.sky[AIR_BINS - 1], 0.6), deepNight);
     return mix(plain, asBright(own, plain), 0.4 * Math.min(1, Math.max(0, mu * 4)));
   };
   let skyLow = skyIn > 0 ? lowOf(mu1, airHue) : 0;
   if (second !== undefined && skyIn > 0) {
-    const hue2 = air.sky[airBin(mu2)];
-    skyLow = mix(skyLow, skyInTwo(lowOf(mu2, hue2), twoSky), ofTwo);
-    airHue = mix(airHue, skyInTwo(hue2, twoSky), ofTwo);
+    const hue2 = skyHue(mu2);
+    const [low1, low2] = [second.lit1 * (0.05 * Math.min(1, Math.max(0, (mu1 + 0.25) / 0.3)) + lightAt(air, mu1)), second.lit2 * (0.05 * twoSky + lightAt(air, mu2))];
+    skyLow = bothInk(skyLow, low1, skyInTwo(lowOf(mu2, hue2), twoSky), low2);
+    airHue = bothInk(airHue, low1, skyInTwo(hue2, twoSky), low2);
   }
   // (SURFACE SKY: the night sky's own light by what bears on it: thin air near black, deep air blue-black; a moon, a heart,
   // an aurora lift it.)
@@ -2230,12 +2445,12 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // (Before it has set as well as after, or it would set with a flash.)
   const duskAt = (mu: number): number => (!covered || mu <= -duskEnd ? 0 : mu >= 0 ? 0.5 : 0.5 * (1 + mu / duskEnd) * (1 + mu / duskEnd));
   const dayAt = (mu: number): number => Math.max(lightAt(air, mu), duskAt(mu));
-  const dayLit = second === undefined ? dayAt(mu1) : Math.max(dayAt(mu1) * second.lit1, dayAt(mu2) * second.lit2);
+  const dayLit = second === undefined ? dayAt(mu1) : bothStrong(dayAt(mu1) * second.lit1, dayAt(mu2) * second.lit2);
   const skyLit = skyIn > 0 ? nightLift + (1 - nightLift) * dayLit : 0;
   // (OVERHEAD: ...and how much more of the day there is up there than down here, at 25 degrees nothing: the sky's strength straight overhead, and against what is behind it.)
   const highDay = (mu: number): number => (mu >= HIGH_FROM ? dayAt(mu) : dayAt(HIGH_FROM) * highEye(mu));
   // (Never less than there was: from about 8 degrees under what is left of the old dusk stands for the light scattered twice, which this law leaves out.)
-  const highMore = !highOn || muCam >= HIGH_FROM ? 0 : 0.55 * Math.max(0, (second === undefined ? highDay(mu1) : Math.max(highDay(mu1) * second.lit1, highDay(mu2) * second.lit2)) - dayLit);
+  const highMore = !highOn || muCam >= HIGH_FROM ? 0 : 0.55 * Math.max(0, (second === undefined ? highDay(mu1) : bothStrong(highDay(mu1) * second.lit1, highDay(mu2) * second.lit2)) - dayLit);
   const highLit = (1 - nightLift) * highMore;
   // (Its finer tones come in a block at a time, over four degrees: all at once the whole sky changed its grain in one picture. And go out again so, from 8 degrees under to 12: the night is as it was.)
   const fine = highOn && muCam < HIGH_FROM ? Math.max(0, Math.min(1, (HIGH_FROM - muCam) / 0.07, (muCam + 0.208) / 0.07)) : 0;
@@ -2254,7 +2469,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       }
     }
   }
-  const airStands = airFrame({ suns: airSuns, up: [upX, upY, upZ], pole: [M[3], M[4], M[5]], dip, cam: CE, camK, depth, dusty: w.kind === 'desert', within: covered ? skyS : 0, seed: w.seed, sky: air.sky[AIR_BINS - 1], dusk: air.dusk, white, plain: v.inks !== undefined, unseen: warming });
+  const airStands = airFrame({ suns: airSuns, up: [upX, upY, upZ], pole: [M[3], M[4], M[5]], dip, cam: CE, camK, depth, dusty: isDry(w), within: covered ? skyS : 0, seed: w.seed, sky: air.sky[AIR_BINS - 1], dusk: air.dusk, white, plain: v.inks !== undefined, unseen: warming });
   const glowing = glows();
   // (In HEAT the ground's colours are its warmth: no sun colours them.)
   const evening = read && v.inks === undefined && evenings();
@@ -2274,6 +2489,23 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     glintSoft = mix(glint, pal[BIOME.SEA * TONES + 3], 0.45);
     glintFaint = mix(glint, pal[BIOME.SEA * TONES + 3], 0.8);
   }
+  // SECOND SUNS: the second one's path of light, by its own height and its own colour (it had the first one's: white under a red sun while the first was up, red under a white one once it was down).
+  const paths2 = [glint, glintSoft, glintFaint];
+  if (second !== undefined && !evening && v.inks === undefined) {
+    const low = evenings() ? (1 - Math.min(1, Math.max(0, (mu2 - dip) / 0.42))) * skyS : 0;
+    const own = mix(mix(white, second.ink, 0.3), mix(through(second.ink, (1 + 0.8 * low) / (Math.max(0, mu2 - dip) + 0.025), depth), white, 0.35 - 0.3 * low), low);
+    const sea = pal[BIOME.SEA * TONES + 3];
+    [paths2[0], paths2[1], paths2[2]] = [own, mix(own, sea, 0.45), mix(own, sea, 0.8)];
+  }
+  /** ...where `side` of the light laid over it after is the second's (in SIDES, each made once a picture). */
+  const pathInks: (number[] | undefined)[] = [];
+  const glints2 = (side: number): number[] => {
+    const n = (Math.min(1, side) * SIDES + 0.5) | 0;
+    return (pathInks[n] ??= evening || v.inks !== undefined ? paths2 : paths2.map((c) => beforeTwo(c, n / SIDES)));
+  };
+  /** Whether the light on the sea at a sample is the second sun's: the more of its side is that one's than level water there has. */
+  // (Of the light the haze leaves there: both shares are less by it, and far out on the water none was the second's.)
+  const secondPath = (s: number): boolean => two && sSide[s] > sLevel[s] + ((farHaze > 0 ? 1 - sPart[s] : 1) - sLevel[s]) * 0.15;
   // SECOND SUNS 4: the light that is left as the suns sink (`nightlight.ts`): asked for once any ground in the picture may be in it.
   const darkens = read && covered && v.inks === undefined && muCam < EVEN_FROM + 0.2;
   // (SECOND SUNS 7: under the evening's sky the live ground's slopes have a side by night only from a light that stands there: how much of that is in.)
@@ -2489,7 +2721,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const clearAt = 1 + Math.max(thick > 0 ? air.height : 0, ((Math.max(SN * 1.5, EDGE) + 0.01) * D) / focal);
   const clearOf = D * D - clearAt * clearAt;
   const spaced = viaCam && !rayOn && skyIn <= 0 && deck === null && clearOf > 0;
-  const cliff = cliffOf(w.kind);
+  const cliff = cliffOf(w);
   const GRAIN_PER = 1 / ROCK_CELLS / 2;
   // T7 SPEED: a row at a time in a function of its own (as the blocks below are): called many times a frame, it is
   // compiled whole; as loops inside this long function the engine kept entering and leaving half-compiled code.
@@ -2711,7 +2943,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       if (SEA_OF[biome] === 1) {
         // A SEA: flat, its tone by the sun's height; how near the sun's reflection falls (for its glint).
         tv = 0.7 + mu * (mu > 0 ? 2.4 : 5);
-        if (ICE_TEAR !== null && biome === BIOME.SEA_ICE) tv = iceTone(iceTorn(tv, ICE_TEAR, face, a, b, qx, qy, qz, fp));
+        if (ICE_TEAR !== null && isSeaIce(biome)) tv = iceTone(iceTorn(tv, ICE_TEAR, face, a, b, qx, qy, qz, fp));
         // (TERRAIN READABLE: one tone by day, darker only as its sun goes down: a line across open water read as a coast.)
         if (read && (mu > 0.12 || darkens)) tv += (2.2 - tv) * (mu > 0.12 ? 1 : skyS); // (Under air it keeps its day tone: what is left of its light then is the sky's, mirrored in it.)
         if (starIn > 0 && mu < DAY_FROM) {
@@ -2719,7 +2951,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           const day = mu < DAY_TO ? 0 : (mu - DAY_TO) / (DAY_FROM - DAY_TO);
           tv = tv * day + (0.55 + 0.9 * starIn) * (1 - day);
         }
-        if (mu > 0 && biome !== BIOME.SEA_ICE) {
+        if (mu > 0 && !isSeaIce(biome)) {
           const gx = Lx - dx;
           const gy = Ly - dy;
           const gz = Lz - dz;
@@ -2729,7 +2961,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
           if (thin > GLINT_NONE) gl = GLINT_MOST * Math.exp((((hx * gx + hy * gy + hz * gz) / gn) - 1) * GLINT_THIN);
           if (gl < GLINT_LEAST * 0.5) gl = 0;
         }
-        if (two && biome !== BIOME.SEA_ICE) {
+        if (two && !isSeaIce(biome)) {
           // (SECOND SUNS: and the second one's own path of light, in its own colour.)
           const gl2 = glintTwo(hx, hy, hz, dx, dy, dz);
           if (gl2 > gl) {
@@ -2791,7 +3023,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         // (TERRAIN READABLE: level ground stays at the middle tone however high the sun, and a slope is told from it more strongly the higher it stands: with the
         // sun overhead level ground and every face to it were one bright tone, and no hill could be seen.)
         // (Snow a little less so: it stays light, check-terrain-snow.cjs.)
-        const relit = two ? bothLit(nx * up, ny * up, nz * up, qx, qy, qz, COLD_OF[biome] === 1, day) : read && mu > LEVEL_SUN ? LEVEL_SUN + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? 1 : 0.15) + (lit - mu) * RELIEF_SHADE * (1 + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? TELL_SNOW : TELL)) : mu + (lit - mu) * RELIEF_SHADE;
+        const relit = two ? bothLit(nx * up, ny * up, nz * up, COLD_OF[biome] === 1, day) : read && mu > LEVEL_SUN ? LEVEL_SUN + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? 1 : 0.15) + (lit - mu) * RELIEF_SHADE * (1 + (mu - LEVEL_SUN) * (COLD_OF[biome] === 1 ? TELL_SNOW : TELL)) : mu + (lit - mu) * RELIEF_SHADE;
         tv = 0.55 + (relit > 0 ? relit * day : 0) * 3.9;
         // (Nor is level ice in shade because the sun is low: only well toward the evening does it go dark.)
         if (evened > 0 && mu > ICE_DUSK && tv < 2.05) tv += (2.05 - tv) * evened * Math.min(1, (mu - ICE_DUSK) / ICE_DUSK);
@@ -2811,7 +3043,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             let broad: number;
             if (two) {
               const { side } = LIT;
-              broad = bothLit(bx * flatUp, by * flatUp, bz * flatUp, qx, qy, qz, cold, day);
+              broad = bothLit(bx * flatUp, by * flatUp, bz * flatUp, cold, day);
               LIT.side = side;
             } else broad = relit - (lit - (bx * Px + by * Py + bz * Pz) * flatUp) * RELIEF_SHADE * (read && mu > LEVEL_SUN ? 1 + (mu - LEVEL_SUN) * (cold ? TELL_SNOW : TELL) : 1);
             const adds = lowBy(mu, (relit - broad) * day * 3.9);
@@ -3006,7 +3238,8 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       sH[s] = H[k] * w00 + H[k + 1] * w10 + H[k + TL] * w01 + H[k + TL + 1] * w11;
       // (Grown land: a river's own sample too, for its bank's sake: with none there the cells beside the water took the kind's plain ink, a fringe of bright dots.)
       if (read && graded && !plainInk && (SEA_OF[biome] === 0 || (GROWN.rain && sH[s] > 0))) sHued[s] = shareAt(hue, sH[s], mu);
-      sBiome[s] = read ? (sHued[s] > 0.5 ? biome + BIOMES : biome) : graded && !plainInk && biome !== OFF && SEA_OF[biome] === 0 && shareAt(hue, sH[s], mu) > gb ? biome + BIOMES : biome;
+      // (CLIMATE FIRST: where a graded world's own colour begins is a border, not dots: they strewed a cold desert with pink.)
+      sBiome[s] = read ? (sHued[s] > 0.5 ? biome + BIOMES : biome) : graded && !plainInk && biome !== OFF && SEA_OF[biome] === 0 && shareAt(hue, sH[s], mu) > (w.first !== undefined ? 0.5 : gb) ? biome + BIOMES : biome;
       if (read && sHued[s] > 0.5) sUnder[s] = biomeUnder(sUnder[s]);
       if (crisp > 0 || read) sSteep[s] = steepAt;
     }
@@ -3074,7 +3307,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   // glint) takes a short path; the rest go cell by cell.
 
   // GRAND part 6: the horizon's band is paler still by day: the far ground runs off into it.
-  const skyPale = skyIn > 0 ? 0.4 * (second === undefined ? lightAt(air, muCam) : Math.max(lightAt(air, mu1) * second.lit1, lightAt(air, mu2) * second.lit2)) : 0;
+  const skyPale = skyIn > 0 ? 0.4 * (second === undefined ? lightAt(air, muCam) : bothStrong(lightAt(air, mu1) * second.lit1, lightAt(air, mu2) * second.lit2)) : 0;
   // GRAND part 6: the world's own sun, where it stands on the screen: its disc shows through its air by day.
   const sunR = skyIn > 0 ? (now.sunDisc?.r ?? 0) : 0;
   const sunX = now.sunDisc?.x ?? 0;
@@ -3711,10 +3944,11 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         return;
       }
       // (The rim models the shell seen from outside it; as the camera sinks into the air the sky takes its place.)
-      const rimMu = two ? levelLit(RAY[3], RAY[4], RAY[5]) : RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz;
+      // (Two suns' light is only worked out where some rim may show: under a whole sky none does.)
+      const rimMu = two ? (rimCan && hgt < air.height ? levelLit(RAY[3], RAY[4], RAY[5]) : -1) : RAY[3] * Lx + RAY[4] * Ly + RAY[5] * Lz;
       const kR = rimCan && hgt < air.height ? rimK(air, rimMu, hgt) * (1 - skyS) : 0;
       if (!skyCell(i, bayer, a, sd, kR) && pixels[i] === 0) {
-        rim(pixels, i, air, rimMu, hgt, bayer, black);
+        rim(pixels, i, air, two && !(rimCan && hgt < air.height) ? levelLit(RAY[3], RAY[4], RAY[5]) : rimMu, hgt, bayer, black);
         if (two && pixels[i] !== 0) pixels[i] = inTwo(pixels[i], LIT.level, LIT.light);
       }
       if (others !== null) otherSuns(x, x, y, y);
@@ -3792,9 +4026,18 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const part = (sPart[s00] + sPart[s10] + sPart[s01] + sPart[s11]) * 0.25;
     const hazed = part >= 0.04;
     const sky = hazeAt(s00, (mu00 + mu10 + mu01 + mu11) * 0.25, part);
-    const bright = hazed ? veil(glint, sky, part) : glint;
-    const soft = hazed ? veil(glintSoft, sky, part) : glintSoft;
-    const faint = hazed ? veil(glintFaint, sky, part) : glintFaint;
+    let ink0 = glint;
+    let ink1 = glintSoft;
+    let ink2 = glintFaint;
+    if (two && (secondPath(s00) || secondPath(s10) || secondPath(s01) || secondPath(s11))) {
+      const theirs = glints2((sideAt(s00) + sideAt(s10) + sideAt(s01) + sideAt(s11)) * 0.25);
+      ink0 = theirs[0];
+      ink1 = theirs[1];
+      ink2 = theirs[2];
+    }
+    const bright = hazed ? veil(ink0, sky, part) : ink0;
+    const soft = hazed ? veil(ink1, sky, part) : ink1;
+    const faint = hazed ? veil(ink2, sky, part) : ink2;
     // The ripples' size here: the whole halving about RIPPLE_WIDE cells across.
     const dx = sQx[s10] - sQx[s00], dy = sQy[s10] - sQy[s00], dz = sQz[s10] - sQz[s00];
     const want = SN / (RIPPLE_WIDE * Math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-12);
@@ -3850,6 +4093,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   const glintOn = (c: number, s00: number, fu: number, fv: number, g: number): number => {
     const turned = turnedAt(s00, fu, fv);
     if (turned >= g * GLINT_SHEEN) return c;
+    if (secondPath(s00)) return glints2((sideAt(s00) + sideAt(s00 + 1)) * 0.5)[turned < g ? (turned < g * g * GLINT_BRIGHT ? 0 : 1) : 2];
     return turned < g ? (turned < g * g * GLINT_BRIGHT ? glint : glintSoft) : glintFaint;
   };
   /** ...and how much of the light is on a cell of its path, 0 to 1. */
@@ -3877,7 +4121,13 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
   };
 
   /** SECOND SUNS: the second sun's share of the light at a sample: its slope's, or level where a cloud lies over it. */
-  const sideAt = (s: number): number => (weather !== null && sCloud[s] > 0 ? sLevel[s] : sSide[s]);
+  const sideAt = (s: number): number => {
+    if (weather !== null && sCloud[s] > 0) return sLevel[s];
+    // (In a cloud's shadow what is left is the other sun's. Visitors' ground has none: `cast`.)
+    if (cast === null) return sSide[s];
+    const shade = sShade[s];
+    return shade > SHADOW_FROM && sMu[s] > 0 ? shadedSide(sSide[s], shade >= SHADOW_WHOLE ? 1 : (shade - SHADOW_FROM) / (SHADOW_WHOLE - SHADOW_FROM)) : sSide[s];
+  };
   /** Pixel i, drawn as by one sun, in the light of both: `side` the second's share of it, `light` how bright. */
   const twoCell = (i: number, side: number, light: number): void => {
     const k = (((side * SIDES + 0.5) | 0) * (LIGHTS + 1) + ((light * LIGHTS + 0.5) | 0)) * 3;
@@ -4155,7 +4405,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
     const w01 = (1 - fu) * fv;
     const w11 = fu * fv;
     const mu = sMu[s00] * w00 + sMu[s10] * w10 + sMu[s01] * w01 + sMu[s11] * w11;
-    const sea = SEA_OF[biome] === 1 && biome !== BIOME.SEA_ICE;
+    const sea = SEA_OF[biome] === 1 && !isSeaIce(biome);
     if (mu >= EVEN_FROM || GLOW_OF[biome] === 1 || cloudHere(s00, w00, w10, w01, w11, x, y)) return c;
     const e = (sea ? duskSea(mu) : duskLand(mu)) * skyS;
     // (All gone over to what is left of the light: nothing of what follows would show.)
@@ -4244,7 +4494,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       const xs = x0 + bi * SN;
       const xe = Math.min(xs + SN - 1, x1);
       const low = Math.min(sMu[s00], sMu[s10], sMu[s01], sMu[s11]);
-      const open = one && SEA_OF[b] === 1 && b !== BIOME.SEA_ICE && low < DUSK_FROM;
+      const open = one && SEA_OF[b] === 1 && !isSeaIce(b) && low < DUSK_FROM;
       // (Open sea with its sun down, no cloud before it: all of it what it mirrors.)
       const all = open && duskSea(Math.max(sMu[s00], sMu[s10], sMu[s01], sMu[s11])) * skyS >= 1 && (weather === null || sCloud[s00] + sCloud[s10] + sCloud[s01] + sCloud[s11] <= 0);
       for (let y = ys; y <= ye; y += 1) {
@@ -5218,7 +5468,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
             const s = fu > pick ? (fv > 1 - pick ? s11 : s10) : fv > 1 - pick ? s01 : s00;
             const biome = read ? KINDS[((y - ys) << 3) | (x - xs)] : sBiome[s];
             const sea = SEA_OF[biome];
-            const dot = calm || (ICE_TEAR !== null && biome === BIOME.SEA_ICE) ? 0 : bayer - 0.5;
+            const dot = calm || (ICE_TEAR !== null && isSeaIce(biome)) ? 0 : bayer - 0.5;
             let tv: number;
             if (one && sea === k00) tv = tl + (tr - tl) * fu + dot;
             else {
@@ -5265,7 +5515,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
         const part = (p00 + p10 + p01 + p11) * 0.25;
         const sky = hazeAt(s00, (m00 + m10 + m01 + m11) * 0.25, part);
         // (Round eight: flat tones but on the sea and the greens.)
-        const dithered = !read && (!eight || (SEA_OF[b00] === 1 && (ICE_TEAR === null || b00 !== BIOME.SEA_ICE)) || VEG_OF[b00] === 1);
+        const dithered = !read && (!eight || (SEA_OF[b00] === 1 && (ICE_TEAR === null || !isSeaIce(b00))) || VEG_OF[b00] === 1);
         const over = read && MARKS[b00] < 1 && clumpsOf(s00, GW, SN) ? MARKS[b00] : 9;
         const least = over < 1 && m00 > LEVEL_SUN && m10 > LEVEL_SUN && m01 > LEVEL_SUN && m11 > LEVEL_SUN ? 1 : 0;
         const tLow = Math.min(t00, t10, t01, t11) + (dithered ? BAYER_LOW : 0.5) - 1e-6 - (over < 1 ? 1 : 0);
@@ -5468,7 +5718,7 @@ export function practise(ts: TerrainState, palette: Palette, width: number, heig
 
 /** Its ground (`practiceTiles`), its clouds and its inks: made up, nothing worked out. */
 function standInDressed(it: NonNullable<typeof standIn>, w: World, ts: TerrainState, palette: Palette): void {
-  const clouds = Float32Array.from({ length: DETAIL_W * DETAIL_H }, (_, n) => 0.5 + 0.5 * Math.sin(n * 0.37) * Math.cos(Math.floor(n / DETAIL_W) * 0.41));
+  const clouds = Float32Array.from({ length: DETAIL_ROOM }, (_, n) => n === DETAIL_W * DETAIL_H ? 0 : 0.5 + 0.5 * Math.sin(n * 0.37) * Math.cos(Math.floor(n / DETAIL_W) * 0.41));
   it.ts = { ...ts, rest: undefined, retune: undefined, seen: new Map(), made: new Map([[w.key, practiceTiles(w, -DISSOLVE / 2)]]), madeDetail: new Map([[w.key, clouds]]) };
   const [rows, cols] = [16, 32];
   const cloud = Float32Array.from({ length: rows * cols }, (_, n) => 0.5 + 0.5 * Math.sin(n * 0.7));
@@ -5560,6 +5810,24 @@ function asBright(hue: number, ink: number): number {
 
 /** Under this much of the sky, the climate grid's cloud thins out to none. */
 const CLOUD_OUT = 0.15;
+/** CLIMATE FIRST: how far the map bends where the grid is read under the winds' law (cells; belts stay belts); from what cover on the sky shuts, and how fast. */
+const BENDS = 1.6;
+const SHUTS = 0.55;
+const SHUT_BY = 1.3;
+/** ...and how ragged its fine shapes make a cloud's edge (as without the winds). Its crumbs and torn ends are what makes a cloud one: made smooth it was a slab. */
+const RAGGED = 0.3;
+/** ...and where a sky is nearly shut its sheet is cut by lanes, thin and drawn out along the wind (where another part of the map goes through its middle): none is one smooth slab. A sky that is shut stays shut. */
+const LANES = 0.45;
+const LANE_WIDE = 0.06;
+/** ...and a great storm: its open eye (of its width), how far its air is wound (radians, at the middle), its arms: how many, how tightly, how strong; and the wall round the eye. */
+const EYE_OPEN = 0.075;
+const WOUND = 3.4;
+const ARMS_MANY = 3;
+const ARMS_WIND = 5.6;
+const ARMS = 0.78;
+const WALL = 0.3;
+/** (It lifts its own air, wherever it stands: the dry lane between two belts stops at its rim.) */
+const LIFTS = 0.1;
 
 /** The storm strength the last `cloudAt` found. */
 const STORM = new Float64Array(3);
@@ -5573,6 +5841,31 @@ export function cloudAt(g: Weather, detail: Float32Array, x: number, y: number, 
 }
 /** ...by its latitude and longitude. */
 function cloudOver(g: Weather, detail: Float32Array, lat: number, lon: number, sunLon: number, drift: number, whole: boolean): number {
+  const winds = detail[DETAIL_W * DETAIL_H] === 1;
+  // (CLIMATE FIRST, its one great storm: the air round its middle has been wound up, the more the nearer.)
+  let more = 0;
+  if (g.eye !== undefined) {
+    const e = g.eye;
+    const up = lat - e.north;
+    if (up < e.wide && up > -e.wide) {
+      let across = lon - sunLon + g.sunAt - e.lon;
+      across = (across - Math.round(across / (Math.PI * 2)) * Math.PI * 2) * Math.cos(e.north);
+      const far = Math.sqrt(up * up + across * across) / e.wide;
+      if (far < 1) {
+        if (far < EYE_OPEN) return -1.5;
+        const by = 1 - far;
+        const wound = e.way * WOUND * by * by;
+        const [cs, sn] = [Math.cos(wound), Math.sin(wound)];
+        lat = e.north + up * cs - across * sn;
+        lon += (up * sn + across * cs - across) / Math.cos(e.north);
+        // (ONE EYE: round it the cloud is whole, or the wound noise's own gaps stood there like a second one; from a third of its width outward lanes open between its arms, clear from half of it; their ends the noise frays.)
+        const arms = ARMS_MANY + (Math.floor(e.wide * 1000) & 1);
+        const body = far < 0.38 ? 1 - far / 0.38 : 0;
+        const open = Math.min(1, Math.max(0, (far - 0.22) / 0.22)) * Math.min(1, by * 4);
+        more = ARMS * open * (Math.cos(arms * Math.atan2(up, across) + e.way * ARMS_WIND * Math.log(far)) - 0.1) + (WALL + 0.6) * Math.sqrt(body) + LIFTS * Math.min(1, by * 2.5);
+      }
+    }
+  }
   // The detail map, read first: it also bends where the grid is read (by up to about two of its cells), so the grid's rows
   // and columns never show as straight edges close up.
   const u = ((lon + Math.PI) / (Math.PI * 2) + drift) * DETAIL_W;
@@ -5581,9 +5874,9 @@ function cloudOver(g: Weather, detail: Float32Array, lat: number, lon: number, s
   STORM[2] = vv;
   const coarse = detailRead(detail, u, vv);
   const bend = detailRead(detail, u + DETAIL_W / 2, DETAIL_H - 1 - vv);
-  let row = (Math.PI / 2 - lat) * (g.rows / Math.PI) - 0.5 + (coarse - 0.5) * 4;
+  let row = (Math.PI / 2 - lat) * (g.rows / Math.PI) - 0.5 + ((coarse < 1 ? coarse : 1) - 0.5) * (winds ? BENDS : 4);
   row = row < 0 ? 0 : row > g.rows - 1 ? g.rows - 1 : row;
-  let col = (lon - sunLon + g.sunAt) * (g.cols / (Math.PI * 2)) - 0.5 + (bend - 0.5) * 4;
+  let col = (lon - sunLon + g.sunAt) * (g.cols / (Math.PI * 2)) - 0.5 + ((bend < 1 ? bend : 1) - 0.5) * (winds ? BENDS : 4);
   col -= Math.floor(col / g.cols) * g.cols;
   if (col >= g.cols) col = 0;
   const r0 = row | 0;
@@ -5596,13 +5889,19 @@ function cloudOver(g: Weather, detail: Float32Array, lat: number, lon: number, s
   const st = g.storm;
   const cover = (cl[r0 * g.cols + c0] * (1 - fc) + cl[r0 * g.cols + c1] * fc) * (1 - fr) + (cl[r1 * g.cols + c0] * (1 - fc) + cl[r1 * g.cols + c1] * fc) * fr;
   STORM[0] = (st[r0 * g.cols + c0] * (1 - fc) + st[r0 * g.cols + c1] * fc) * (1 - fr) + (st[r1 * g.cols + c0] * (1 - fc) + st[r1 * g.cols + c1] * fc) * fr;
-  if (cover <= 0.02) return -1.5;
+  if (cover <= 0.02 && !(winds && coarse > 1.2)) return -1.5;
   // (Little by little less of it as the grid's cloud runs out: cut off where it ends, a cloud had the grid's own straight
   // sides and square corners.)
   const out = cover < CLOUD_OUT ? 1 - cover / CLOUD_OUT : 0;
   // The grid says how much of the sky is cloud; the detail map says where: cloud wherever the map stands above the level
   // that leaves that share clear (so the shapes are the map's own, crisp-edged swirls, never a blurred grid square).
-  const d = whole ? coarse + (detailRead(detail, u * 4 + 137, mirror(vv * 4)) - 0.5) * 0.3 : coarse;
+  let d = whole ? coarse + (detailRead(detail, u * 4 + 137, mirror(vv * 4)) - 0.5) * (winds ? RAGGED : 0.3) : coarse;
+  // (CLIMATE FIRST: a sky wholly under cloud is shut. Left at the old level it stood open wherever the map was under some 0.36.)
+  if (winds) {
+    d += more + (cover > SHUTS ? (cover - SHUTS) * SHUT_BY : 0);
+    const lane = Math.abs(bend - 0.5) / LANE_WIDE;
+    if (lane < 1 && cover > 0.35 && cover < 0.95 && more === 0) d -= LANES * (1 - lane) * Math.min(1, (cover - 0.35) * 5, (0.95 - cover) * 10);
+  }
   return d - (0.72 - 0.42 * cover * 0.85) - out * out * 1.4;
 }
 
