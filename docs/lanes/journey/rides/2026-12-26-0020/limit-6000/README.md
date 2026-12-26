@@ -1,0 +1,2 @@
+# The web's limit lifted to 6,000 instead of 1,600, rolls 0 to 31 (26 December, 01:15Z)
+`beside.png`: left ride 6 (`HOLDS.most` 1,600), right the same rolls with 6,000: 16, 19, 21, 24, 27, 30. **From 18 on they are the same:** the finer depths don't come, 30 is black. So in this universe the limit isn't what keeps them away; what is left is the other cause, the push of `claude/web-memory` that is still to be named.
