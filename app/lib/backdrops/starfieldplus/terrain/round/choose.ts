@@ -86,9 +86,9 @@ export class Choice {
 
   /** Has nothing moved, neither eye nor sun? And how fast does one turn? */
   private moved(eye: Eye, dt: number): boolean {
-    const w = this.was, { sun } = this.R.look, a = eye.ahead; let still = true;
+    const w = this.was, { sun } = this.R.look, a = eye.ahead, lit = this.R.light?.tells(this.R) === true; let still = true; /* (A sun that goes on asks no other land where `light-skins.ts` follows it.) */
     const side = a[0] * w[6] + a[1] * w[7] + a[2] * w[8], fast = side / Math.max(0.004, dt); if (this.R.frame > 0 && Math.abs(fast) > TURNS && Math.abs(side) < 0.5) { this.turn += (Math.max(-3, Math.min(3, fast)) - this.turn) * (this.turned > 0 && fast * this.turn > 0 ? 0.4 : 1); this.turned = REMEMBERED; } else { this.turned = Math.max(0, this.turned - dt); if (this.turned === 0) this.turn = 0; }
-    for (let k = 0; k < 3; k += 1) { if (w[k] !== eye.at[k] || w[k + 3] !== a[k] || w[k + 6] !== eye.right[k] || w[k + 9] !== sun[k]) still = false; w[k] = eye.at[k]; w[k + 3] = a[k]; w[k + 6] = eye.right[k]; w[k + 9] = sun[k]; }
+    for (let k = 0; k < 3; k += 1) { if (w[k] !== eye.at[k] || w[k + 3] !== a[k] || w[k + 6] !== eye.right[k] || (w[k + 9] !== sun[k] && !lit)) still = false; w[k] = eye.at[k]; w[k + 3] = a[k]; w[k + 6] = eye.right[k]; w[k + 9] = sun[k]; }
     const { knobs } = this.R, same = (k: number, v: number): void => { if (w[k] !== v) still = false; w[k] = v; }; same(12, eye.w); same(13, eye.h); same(14, eye.cell); same(15, eye.tall); same(16, knobs.deepest); same(17, knobs.faces); same(18, knobs.stepCells);
     return still;
   }
@@ -187,7 +187,7 @@ export class Choice {
     for (let k = 0; k < M.length; k += 1) one(M[k].node, M[k].far < 1e9, true);
     for (let k = 0; k < this.under.length; k += 1) one(this.under[k].node, this.under[k].far < 1e9, false);
     if (R.told.waiting === 0) skins = this.calmed(gl, H, skins, full);
-    if (skins > 0 && R.told.waiting === 0 && !full()) this.sunGone(gl, H);
+    if (skins > 0 && R.told.waiting === 0 && R.light?.tells(R) !== true && !full()) this.sunGone(gl, H);
     // The ring ahead: whoever turns, only when nothing else waits.
     if (this.turn === 0 || M.length === 0) for (let k = 0; k < this.soon.length; k += 1) one(this.soon[k], true, false);
     if (H.told.out > 0) this.busy = true; H.send();
@@ -202,7 +202,7 @@ export class Choice {
       if (n.slot < 0 && corners > 0) { const A = up === null ? null : get(up.l, up.f, up.si, up.sj); if ((up !== null && A === null) || !this.lay(gl, n, far < 1e9, null, S, A)) continue; corners -= 1; }
     }
     if (R.told.waiting === 0) skins = this.calmed(gl, null, skins, () => false);
-    if (skins > 0 && R.told.waiting === 0) this.sunGone(gl, null);
+    if (skins > 0 && R.told.waiting === 0 && R.light?.tells(R) !== true) this.sunGone(gl, null);
     if (ask.length > 0) R.source.ask(ask);
   }
   /** The eye has gone up or down: skins as calm as it wants them, those in sight and what they lie on. How many more skins this picture may make. */

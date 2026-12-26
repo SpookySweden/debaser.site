@@ -15,6 +15,7 @@ import { PAPER_FROM, PAPER_LEVELS, RIVERS, paleOf, through, toLine } from './pap
 import { Far, farStrength } from './far';
 import { GREAT } from './great-switch';
 import type { Night } from './light-now';
+import { SkinLight } from './light-skins';
 import { bare, places, thrownBack, type Way } from './shade';
 import { CORE, FAINT, FLOATS, FACES, RADIUS, SIDE, MESHES, cornersOf, dot, makeNode, meshFor, meshIndex, nameOf, placeIn, splitAt, type Eye, type Node, type Pick, type Skin, type Square, type Three } from './squares';
 
@@ -93,12 +94,16 @@ export class Round {
   step = KNOBS.stepCells;
   /** How wrong, in cells, a node may be drawn with fewer corners. */
   faint: number = FAINT[0];
-  private card: { gl: WebGL2RenderingContext; programs: Programs; P: Record<string, Program>; /** A skin as one picture of whole numbers, before it is taken apart. */ whole: WebGLTexture; wholeFrame: WebGLFramebuffer; corners: WebGLTexture; h: WebGLTexture; skin: WebGLTexture[]; /** The map's sheets (paper.ts): being made, every square's, whose each is (as `places`), and the frame it is made in. */ sheet: WebGLTexture; mapPlaces: WebGLTexture; sheets: WebGLTexture; sheetFrame: WebGLFramebuffer; /** ...the ways to its rivers; the broad land of level 1, a place for each of its 96 squares. */ ways: WebGLTexture; wayFrame: WebGLFramebuffer; broad: WebGLTexture; layers: number; kind: WebGLTexture; river: WebGLTexture; rivers: WebGLTexture; /** The rivers' cuts (THE LAND'S RECORD): being made, and every skin's; and the frame it is made in. */ cut: WebGLTexture; cuts: WebGLTexture; cutFrame: WebGLFramebuffer; /** The grain's chance numbers. */ chances: WebGLTexture; /** Each skin's square: its place on the face (of 1,024) and its level. */ places: WebGLTexture; lays: WebGLTexture[]; half: WebGLTexture[][]; frames: WebGLFramebuffer[]; riverFrame: WebGLFramebuffer; copy: WebGLFramebuffer; mesh: WebGLVertexArrayObject; each: WebGLBuffer; bars: WebGLVertexArrayObject; bar: WebGLBuffer; none: WebGLVertexArrayObject; /** Its own picture of the land, the one shown before, and their depth; made for a size. */ own: { w: number; h: number; t: WebGLTexture[]; f: WebGLFramebuffer[]; /** Where it is drawn, some looks a cell. */ m: WebGLFramebuffer; b: WebGLRenderbuffer[]; /** What lies under the water: the picture before it, and its depth. */ u: { t: WebGLTexture[]; f: WebGLFramebuffer } } | null } | null = null;
+  card: { gl: WebGL2RenderingContext; programs: Programs; P: Record<string, Program>; /** A skin as one picture of whole numbers, before it is taken apart. */ whole: WebGLTexture; wholeFrame: WebGLFramebuffer; corners: WebGLTexture; h: WebGLTexture; skin: WebGLTexture[]; /** The map's sheets (paper.ts): being made, every square's, whose each is (as `places`), and the frame it is made in. */ sheet: WebGLTexture; mapPlaces: WebGLTexture; sheets: WebGLTexture; sheetFrame: WebGLFramebuffer; /** ...the ways to its rivers; the broad land of level 1, a place for each of its 96 squares. */ ways: WebGLTexture; wayFrame: WebGLFramebuffer; broad: WebGLTexture; layers: number; kind: WebGLTexture; river: WebGLTexture; rivers: WebGLTexture; /** The rivers' cuts (THE LAND'S RECORD): being made, and every skin's; and the frame it is made in. */ cut: WebGLTexture; cuts: WebGLTexture; cutFrame: WebGLFramebuffer; /** The grain's chance numbers. */ chances: WebGLTexture; /** Each skin's square: its place on the face (of 1,024) and its level. */ places: WebGLTexture; lays: WebGLTexture[]; half: WebGLTexture[][]; frames: WebGLFramebuffer[]; riverFrame: WebGLFramebuffer; copy: WebGLFramebuffer; mesh: WebGLVertexArrayObject; each: WebGLBuffer; bars: WebGLVertexArrayObject; bar: WebGLBuffer; none: WebGLVertexArrayObject; /** Its own picture of the land, the one shown before, and their depth; made for a size. */ own: { w: number; h: number; t: WebGLTexture[]; f: WebGLFramebuffer[]; /** Where it is drawn, some looks a cell. */ m: WebGLFramebuffer; b: WebGLRenderbuffer[]; /** What lies under the water: the picture before it, and its depth. */ u: { t: WebGLTexture[]; f: WebGLFramebuffer } } | null } | null = null;
   row: Float32Array = new Float32Array(FLOATS);
   private rows = new Float32Array(SLOTS * 20);
   /** HOW HIGH THE SHADE STANDS over the land under the eye, anywhere on the ball (`far.ts`). */
   readonly far = new Far((l, f, i, j) => this.squareOf(l, f, i, j), (names) => (this.helped ?? this.source).ask(names));
-  constructor(readonly source: Source, public look: Look) {}
+  /** LAND WITHOUT WATER: its hills' shade told anew as the sun goes on (`light-skins.ts`); null: any other land, whose skins are made anew for that (`choose.ts` sunGone). */
+  readonly light: SkinLight | null;
+  constructor(readonly source: Source, public look: Look) { this.light = look.dead === true ? new SkinLight() : null; }
+  /** (For `light-skins.ts`, which mustn't ask this file for a sum while it is being read.) */
+  readonly tallOf = tallAt;
 
   /** The card was lost, or is another: all of it is made again as it is asked for. */
   lost(): void {
@@ -193,7 +198,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     gl.activeTexture(gl.TEXTURE0);
     for (let m = 0; m < 3; m += 1) { gl.bindFramebuffer(gl.FRAMEBUFFER, c.frames[m]); for (let k = 0; k < 3; k += 1) { gl.readBuffer(gl.COLOR_ATTACHMENT0 + (m === 0 && k === 2 ? 3 : k)); /* (THE LAND'S RECORD: the third is what lies there, as shares) */ gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.skin[k]); gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, m, 0, 0, layer, 0, 0, SKIN >> m, SKIN >> m); } }
     gl.bindFramebuffer(gl.FRAMEBUFFER, c.frames[0]); gl.readBuffer(gl.COLOR_ATTACHMENT2); gl.bindTexture(gl.TEXTURE_2D_ARRAY, c.rivers); if (look.dead !== true) gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, 0, 0, SKIN, SKIN);
-    this.choice.made(name, layer, S, map); this.hand?.madeSkin(name);
+    this.choice.made(name, layer, S, map); this.light?.made(this.skins.get(name), S, []); this.hand?.madeSkin(name);
     this.told.made += 1;
   }
 
@@ -242,7 +247,7 @@ const bars: number[] = [], L = S.lines; for (let k = 0; k < L.length; k += 6) { 
     this.start(gl); this.far.dt = dt; if (this.near !== null) this.near.far = this.far; if (gl.isContextLost()) return;
     if (!this.awake()) { this.told.waiting = 1; gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, eye.w, eye.h); return; } // (Its programs aren't translated yet: nothing is chosen, made or drawn, and nobody waits.)
     this.calm = calmFrom(eye.up ?? 0); this.cell = eye.cell; if (this.hand !== null) { this.hand.go(dt); this.hand.sink(this.roots); if (this.hand.fresh) this.choice.wake(); } // (What is dug changes how low and how high a piece is, and so what is chosen.)
-    this.choice.prepare(gl, eye, dt, most); this.hand?.water?.go(dt, this.raw, (names) => (this.helped ?? this.source).ask(names)); this.hand?.lakes?.work(this.raw, (names) => (this.helped ?? this.source).ask(names)); this.hand?.keep(this.drawer, this.raw, eye.at, this.look.sun);
+    this.choice.prepare(gl, eye, dt, most); this.light?.prepare(gl, this, this.card as NonNullable<Round['card']>, eye, dt, most > this.knobs.skins); this.hand?.water?.go(dt, this.raw, (names) => (this.helped ?? this.source).ask(names)); this.hand?.lakes?.work(this.raw, (names) => (this.helped ?? this.source).ask(names)); this.hand?.keep(this.drawer, this.raw, eye.at, this.look.sun);
     gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, eye.w, eye.h);
   }
 

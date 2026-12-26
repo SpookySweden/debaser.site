@@ -42,6 +42,27 @@ const cutF = `${HEAD}
 in vec2 vP; flat in vec4 vLine; flat in vec2 vWide; uniform vec2 uWay; uniform float uDeep; out vec4 oC; /* (vWide.y: the cut, in half samples; uWay: toward the sun, on the skin; uDeep: metres of depth to one of vWide.y. Shown a cell wide at the least, a shallow cut leans the less) */
 void main() { vec2 d = vLine.zw - vLine.xy, q = vP - vLine.xy; float t = clamp(dot(q, d) / max(1e-6, dot(d, d)), 0.0, 1.0); vec2 n = q - d * t; float l = length(n); if (l > vWide.x + 2.0) discard; oC = vec4(0.5 - 0.5 * min(1.0, vWide.y * uDeep / 40.0) * dot(n / max(l, 0.25), uWay), vWide.y, 0, 1); }`;
 
+/** What a sample's place on its face makes of its slopes; and the shade a hill throws there. (Said once: `light-skins.ts` tells the shade alone anew by the same words.) */
+export const LEANS = `  vec2 ab = uAt.xy + vec2(s) * uAt.z; float m = 1.0 + dot(ab, ab), w = sqrt(m);
+  float da = (own(s + ivec2(1, 0)) - own(s - ivec2(1, 0))) * 0.5 / uStep, db = (own(s + ivec2(0, 1)) - own(s - ivec2(0, 1))) * 0.5 / uStep;
+  /* d(place)/da has length sqrt(1 + b b) / m of a step, and leans on d(place)/db by -a b / (m m). */
+  float la = sqrt(1.0 + ab.y * ab.y) / m, lean = -ab.x * ab.y / (m * m) / la, lb = sqrt(max(1e-6, (1.0 + ab.x * ab.x) / (m * m) - lean * lean));
+`;
+export const HILLS = `  /* The sun behind a hill: along the way to it, in the square itself and, farther on, in those above it. */
+  vec3 up = normalize(uOut.xyz + ab.x * uRight.xyz + ab.y * uUp.xyz), ea = normalize(uRight.xyz - up * dot(uRight.xyz, up)), eb = cross(up, ea); if (dot(eb, uUp.xyz) < 0.0) eb = -eb;
+  float sup = dot(uSun.xyz, up), shade = 1.0; vec2 to = vec2(dot(uSun.xyz, ea), dot(uSun.xyz, eb));
+  float flatly = length(to);
+  if (sup > 0.004 && flatly > 1e-3) {
+    to /= flatly; vec2 dir; dir.y = to.y / lb; dir.x = (to.x - dir.y * lean) / la; float rise = sup / flatly * uStep / uSun.w, q = 1.5; int n = 0; /* (samples for a metre's worth of a step; the land stands uSun.w times too tall) */
+    for (int t = 0; t < 26; t += 1) {
+      vec2 p; for (int e = 0; e < ${ABOVE + 1}; e += 1) { p = uPlace[n].xy + (vec2(s) + dir * q) * uPlace[n].z; if (n + 1 < uMany && (q * uPlace[n].z > 40.0 || min(p.x, p.y) < -3.0 || max(p.x, p.y) > 130.0)) n += 1; else break; }
+      if (min(p.x, p.y) < -3.0 || max(p.x, p.y) > 130.0) break;
+      float over = z + river * 0.5 * uStep + q * rise + q * q * uStep * uStep / 12742000.0 - high(n, p) + dugOver(n, vec2(s) + dir * q); if (over > 26000.0 - z) break;
+      shade = min(shade, 0.5 + over / max(0.04 * q * uStep / uSun.w, 1e-4)); if (shade <= 0.0) { shade = 0.0; break; }
+      q *= 1.34;
+    }
+  }
+`;
 /** THE SKIN, drawn once: the ink, how much sun the hills leave it, its slope and its parent's. */
 const skinF = (close: boolean) => `${HEAD}${SLOPES}${CALM_RULE}${close ? calmed(GROUND_WORDS) : ''}
 ${close ? 'uniform highp sampler2D uLay0, uLay1; uniform vec4 uPlaceIn; /* METRE\'s layers: soil, sand, gravel, how deep a bed is cut; sun, wetness, whether a river made it, how high over the water. uPlaceIn: where sample 0 lies in the ground\'s own net, metres; a step of it */' : ''}
@@ -71,11 +92,7 @@ vec3 meadow(float wet, ivec2 s) {
 void main() {
   ivec2 s = ivec2(gl_FragCoord.xy) - 1; vec4 k = texelFetch(uKind, s + ${EDGE}, 0); int kind = int(k.r * 255.0 + 0.5); float wet = k.g, river = smoothstep(0.45, 0.55, texelFetch(uRiver, ivec2(gl_FragCoord.xy), 0).r), z = own(s);
   /* Its slope in metres to a metre, east-like and north-like: along the face's right (made level) and what stands square to that. */
-  vec2 ab = uAt.xy + vec2(s) * uAt.z; float m = 1.0 + dot(ab, ab), w = sqrt(m);
-  float da = (own(s + ivec2(1, 0)) - own(s - ivec2(1, 0))) * 0.5 / uStep, db = (own(s + ivec2(0, 1)) - own(s - ivec2(0, 1))) * 0.5 / uStep;
-  /* d(place)/da has length sqrt(1 + b b) / m of a step, and leans on d(place)/db by -a b / (m m). */
-  float la = sqrt(1.0 + ab.y * ab.y) / m, lean = -ab.x * ab.y / (m * m) / la, lb = sqrt(max(1e-6, (1.0 + ab.x * ab.x) / (m * m) - lean * lean));
-  vec2 g; g.x = da / la; g.y = (db - g.x * lean) / lb;
+${LEANS}  vec2 g; g.x = da / la; g.y = (db - g.x * lean) / lb;
   /* CLOSE BY each ground has its grain: gravel and broken stone a stone at a time, soil and sand hardly any, grass its tufts' feet. A texel at a time and three and eight at once, fixed to the ground. */
   float grain = 1.0; if (uGrain > 0.0) { const float ROUGH[22] = float[22](0.16, 0.18, 0.14, 0.14, 0.12, 0.12, 0.2, 0.26, 0.24, 0.1, 0.03, 0.05, 0.03, 0.0, 0.0, 0.0, 0.0, 0.5, 0.55, 0.18, 0.14, 0.14); ivec2 at_ = s + uBase; float n3 = noise(vec2(at_) / 3.0, 51) - 0.5, n8 = noise(vec2(at_) / 8.0, 52) - 0.5; grain = 1.0 + uGrain * ROUGH[min(kind, 21)] * ((even(at_, 53) - 0.5) * 0.7 + n3 * 1.1 + n8 * 0.8); }
   bool water = kind >= 13 && kind <= 16; if (water) g = vec2(0);
@@ -91,21 +108,7 @@ ${close ? `
   /* CLOSE BY the valley's own sums say what lies there, stone by stone, and how it is turned. */
   { vec4 a = texelFetch(uLay0, s + ${EDGE}, 0), b = texelFetch(uLay1, s + ${EDGE}, 0); uM = Matter(a.x, a.y, a.z, b.y, b.x, 0.0, 1.0, b.z > 0.5, 0); vec3 n = normalize(vec3(-g, 1.0));
     Skin k_ = skinOf(uPlaceIn.xy + vec2(s) * uPlaceIn.zw, z, n.xy, a.w, b.w, uStep * 0.9, 0.0, 0.0); on_ = k_.on; ink = k_.ink * clamp(1.0 + 0.30 * k_.s, 0.45, 1.5); if (k_.on >= 5 && k_.on <= 9) ink = mix(ink, (uGrown[0] * 0.6 + uGrown[1] * 0.25 + uGrown[3] * 0.15) * 0.92, 0.5 * smoothstep(0.08, 0.4, uStep)); /* (From above the patches of a meadow lie closer to each other than to one who stands in them; the grain comes at the look.) */ { float calm = calmAt(uStep * 0.9); if (calm > 0.0 && k_.on >= 5 && k_.on <= 9) ink = mix(ink, calmInk(k_.on != 7 ? calmPatch(s) : k_.on) * clamp(1.0 + 0.30 * k_.s, 0.45, 1.5), calm); } g = -k_.n / sqrt(max(0.03, 1.0 - dot(k_.n, k_.n))); river = 0.0; }` : ''}
-  /* The sun behind a hill: along the way to it, in the square itself and, farther on, in those above it. */
-  vec3 up = normalize(uOut.xyz + ab.x * uRight.xyz + ab.y * uUp.xyz), ea = normalize(uRight.xyz - up * dot(uRight.xyz, up)), eb = cross(up, ea); if (dot(eb, uUp.xyz) < 0.0) eb = -eb;
-  float sup = dot(uSun.xyz, up), shade = 1.0; vec2 to = vec2(dot(uSun.xyz, ea), dot(uSun.xyz, eb));
-  float flatly = length(to);
-  if (sup > 0.004 && flatly > 1e-3) {
-    to /= flatly; vec2 dir; dir.y = to.y / lb; dir.x = (to.x - dir.y * lean) / la; float rise = sup / flatly * uStep / uSun.w, q = 1.5; int n = 0; /* (samples for a metre's worth of a step; the land stands uSun.w times too tall) */
-    for (int t = 0; t < 26; t += 1) {
-      vec2 p; for (int e = 0; e < ${ABOVE + 1}; e += 1) { p = uPlace[n].xy + (vec2(s) + dir * q) * uPlace[n].z; if (n + 1 < uMany && (q * uPlace[n].z > 40.0 || min(p.x, p.y) < -3.0 || max(p.x, p.y) > 130.0)) n += 1; else break; }
-      if (min(p.x, p.y) < -3.0 || max(p.x, p.y) > 130.0) break;
-      float over = z + river * 0.5 * uStep + q * rise + q * q * uStep * uStep / 12742000.0 - high(n, p) + dugOver(n, vec2(s) + dir * q); if (over > 26000.0 - z) break;
-      shade = min(shade, 0.5 + over / max(0.04 * q * uStep / uSun.w, 1e-4)); if (shade <= 0.0) { shade = 0.0; break; }
-      q *= 1.34;
-    }
-  }
-  vec2 theirs = g;
+${HILLS}  vec2 theirs = g;
   if (uParent.w >= 0.0) { vec3 at = vec3((uParent.xy + vec2(s) * 0.25 + 1.5) / ${SKIN}.0, uParent.w); theirs = slopeOf(textureLod(uB, at, 0.0).xy) + dugLean(1, vec2(s), ea, eb); }
   /* THE SHORE is a line too: how many samples from it, by height and slope, told in the rivers' fourth number; on the land's side of it the ground's ink, on the sea's the shallows', and the look decides which. */
   float d = 9.0; { bool sea = false, land = false; for (int b = -1; b <= 1; b += 1) for (int a = -1; a <= 1; a += 1) { int o = int(texelFetch(uKind, s + ivec2(a, b) + ${EDGE}, 0).r * 255.0 + 0.5); if (o == 15) sea = true; else land = true; } if (sea) d = land ? z / max(length(vec2(da, db)) * uStep, 0.02 * uStep) : -2.0; } /* (A shore has land beside it: over a flat sea floor height by slope says nothing.) */
