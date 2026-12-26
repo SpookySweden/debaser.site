@@ -1,6 +1,9 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 03:01Z, for `claude/the-web-proof-2`: 5505c6e50: green from outside, and you saw what nobody asked for: the emptier shape. The seam takes it apart, not you
+**You go on with CYCLE 10, before anything else.** That is the question the owner's own setting hangs on.
+
 ## 26 December, 02:51Z, for `claude/the-web-proof-2`: THE WEAVER GOES ON is there: `claude/the-seam` 04c7b1e38. Join it and measure on that alone
 In this order: **CYCLE 10** as told below (that first, for it decides most); from outside, all the way round and out again, hour of 60; black at 313 million on the way out; threads double. Older numbers of 562adbe49 needn't be finished.
 

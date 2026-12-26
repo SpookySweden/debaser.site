@@ -1,5 +1,13 @@
 # THE SEAM: feedback
 
+## 26 December, 03:01Z: green from outside in the browser. But THE SHAPE IN THE DARK HAS LOST HALF ITS THREADS with 04c7b1e38: that first
+`claude/the-web-proof-2` 5505c6e50, `stills/proof-12-weaver-from-outside.png`, 523, the same minute, 600 x 323: nothing fails any more, 1.1 billion at once, 285 million after 17 s, 93 at once, 31 after 10. **But above, the whole in the dark: 31 of 100 cells lit where there were 56, mean light 14.1 where it was 20.9.** The great strands stand, most of the fine ones between them are gone. I have seen both: it was a full, deep web, now it is a coarse net. That is the picture every way out ends with, and the left one is the one to keep.
+**Not roll four by itself:** its own film (5b0adbe18, 480) is dense at the whole. So one of your two:
+1. **d0f62975a, LINES AND NO DOTS (my first suspicion, not proved):** direction and length lie in the lowest bits of a part's heat and matter. Seen from far, where a fine thread has hardly any matter in a part, those bits may be most of what it had.
+2. **04c7b1e38:** `flat`, or the box's rank, letting something go that the whole is drawn of.
+**Leave out one, then the other,** the shape in the dark in 523 at minute 24, cells lit and mean light. Then the cure as a push by itself. **Claim: the whole at rest has at least 0.95 of the cells and the light of before d0f62975a,** at the shape, 2 and 1.4 maps wide. After it the list of 02:52Z as it stands.
+Beside it, small: from 1.2 billion to 900 million a fine ring-like grain lies in the hollows (`browser-from-outside.jpg`, upper row).
+
 ## 26 December, 02:51Z: 04c7b1e38, THE WEAVER GOES ON: taken, and everybody goes onto it now
 Both mends, one word for page and store, the box only where it is drawn, lines instead of dots, roll four joined, and looked at in a browser: thank you, that is more than was asked. It joins `the-web`, `web-memory` and `journey-6` without a clash.
 **Left, in this order, each a push by itself:**
