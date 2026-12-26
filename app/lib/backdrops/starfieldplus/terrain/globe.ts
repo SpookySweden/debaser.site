@@ -1423,8 +1423,8 @@ const ICE_FINER = 2.1;
 /**
  * SPEED. The two coarsest patches stand still on the ground, so each is worked out once at the crossings of a net (ICE_NET steps along each of a cube's six faces) when somebody first looks there, and read between them from
  * then on. The finer ones are asked for only where they can still bring the place over a border between two tones. (Three and four looks into the noise for every sample cost 1.6 to 1.9 ms from afar.)
- * CLOSE BY those are up to ten, and where the sun stands so that a whole plain lies near a border every sample asked for all of them (1.7 to 2.6 ms). So each tile of the ground keeps their sum, as far as it can hold them, at the
- * crossings of a net of its own (ICE_CELLS a side), worked out where somebody first asks; what is finer still is asked for as before, and moves so little that hardly a sample needs it.
+ * CLOSE BY those are up to ten, and where the sun stands so that a whole plain lies near a border every sample asked for all of them (1.7 to 2.6 ms). So each tile of the ground keeps the sum of all patches it can hold, the
+ * two coarsest with them, at its own samples, worked out where somebody first asks: the ground's own weights read it, and nothing has to be found twice. What is finer still is asked for as before, and hardly a sample needs it.
  */
 const ICE_NET = 64;
 type IceTear = { noise: Noise; net: Float32Array };
@@ -1446,49 +1446,21 @@ const icePart = (f: number, fp: number): number => {
   const k = f * fp * 6.25;
   return k <= 1 ? 1 : k >= 2 ? 0 : 2 - k;
 };
-/** A tile's own net: its cells a side. A patch is held where it is over three of them wide: a cell is two to four of the picture's, so it is one that is shown whole (`icePart`), and what is finer has all but gone. */
-const ICE_CELLS = TILE - 1;
-const ICE_ROW = ICE_CELLS + 1;
+/** A patch is held by a tile where it is over three of its cells wide: a cell is two to four of the picture's, so it is one that is shown whole (`icePart`), and what is finer has all but gone. */
 const ICE_HELD = 3.1;
-/** For each level: how many patches after the two coarsest its tiles hold; and the wave and the share of the first they don't. */
+/** For each level: how many patches after the two coarsest its tiles hold (none: a tile that is no nearer than that keeps nothing); and the wave and the share of the first they don't. */
 const ICE_MANY = new Uint8Array(32);
 const ICE_NEXT = new Float64Array(32);
 const ICE_LEFT = new Float64Array(32);
 for (let l = 0; l < 32; l += 1) {
   let f = ICE_FROM * ICE_FINER * ICE_FINER;
   let amp = ICE_TORN / ICE_FROM / ICE_FALL / ICE_FALL;
-  for (; f * (2 / 2 ** l / ICE_CELLS) * ICE_HELD <= 1; f *= ICE_FINER, amp /= ICE_FALL) ICE_MANY[l] += 1;
+  for (; f * (2 / 2 ** l / STEPS) * ICE_HELD <= 1; f *= ICE_FINER, amp /= ICE_FALL) ICE_MANY[l] += 1;
   ICE_NEXT[l] = f;
   ICE_LEFT[l] = amp;
 }
-const iceHeld = (t: IceTear, tile: Tile, net: Float32Array, i: number, j: number): number => {
-  const o = j * ICE_ROW + i;
-  const had = net[o];
-  if (had === had) return had;
-  facePoint(tile.face, tile.a0 + (tile.side * i) / ICE_CELLS, tile.b0 + (tile.side * j) / ICE_CELLS, ICE_AT);
-  let sum = 0;
-  let f = ICE_FROM * ICE_FINER * ICE_FINER;
-  let amp = ICE_TORN / ICE_FROM / ICE_FALL / ICE_FALL;
-  for (let n = 0; n < ICE_MANY[tile.level]; n += 1, f *= ICE_FINER, amp /= ICE_FALL) sum += amp * snoise(t.noise, ICE_AT[0] * f, ICE_AT[1] * f, ICE_AT[2] * f);
-  return (net[o] = sum);
-};
-/** ...at a place on the tile, evenly between the crossings round it. */
-const iceKept = (t: IceTear, tile: Tile, a: number, b: number): number => {
-  const net = tile.tear ?? (tile.tear = new Float32Array(ICE_ROW * ICE_ROW).fill(NaN));
-  const u = ((a - tile.a0) / tile.side) * ICE_CELLS;
-  const v = ((b - tile.b0) / tile.side) * ICE_CELLS;
-  const i = u <= 0 ? 0 : u >= ICE_CELLS ? ICE_CELLS - 1 : u | 0;
-  const j = v <= 0 ? 0 : v >= ICE_CELLS ? ICE_CELLS - 1 : v | 0;
-  const fu = u - i;
-  const fv = v - j;
-  return (iceHeld(t, tile, net, i, j) * (1 - fu) + iceHeld(t, tile, net, i + 1, j) * fu) * (1 - fv) + (iceHeld(t, tile, net, i, j + 1) * (1 - fu) + iceHeld(t, tile, net, i + 1, j + 1) * fu) * fv;
-};
-/** The sea's tone `tv` at a place (its point, where that is on its cube's face, and the tile it is read from), asked for a little beside it. */
-const iceTorn = (tv: number, t: IceTear, face: number, a: number, b: number, x: number, y: number, z: number, fp: number, tile: Tile): number => {
-  const one = (ICE_TORN / ICE_FROM) * icePart(ICE_FROM, fp);
-  // (So light or so dark that no patch reaches a border.)
-  if (one <= 0 || tv > 2.3 + (ICE_TORN / ICE_FROM) * 2.7 || tv < 1 - (ICE_TORN / ICE_FROM) * 2.7) return tv;
-  const two = (ICE_TORN / ICE_FROM / ICE_FALL) * icePart(ICE_FROM * ICE_FINER, fp);
+/** The two coarsest patches of all, at a place of a face: `one` and `two` of each. */
+const iceCoarse = (t: IceTear, face: number, a: number, b: number, one: number, two: number): number => {
   const { net } = t;
   const u = (a + 1) * (ICE_NET / 2);
   const v = (b + 1) * (ICE_NET / 2);
@@ -1504,16 +1476,47 @@ const iceTorn = (tv: number, t: IceTear, face: number, a: number, b: number, x: 
   const w10 = u - i - w11;
   const w01 = v - j - w11;
   const w00 = 1 - w10 - w01 - w11;
-  let at = tv + one * (net[o00] * w00 + net[o00 + 2] * w10 + net[o01] * w01 + net[o01 + 2] * w11) + two * (net[o00 + 1] * w00 + net[o00 + 3] * w10 + net[o01 + 1] * w01 + net[o01 + 3] * w11);
-  let amp = ICE_TORN / ICE_FROM / ICE_FALL / ICE_FALL;
+  return one * (net[o00] * w00 + net[o00 + 2] * w10 + net[o01] * w01 + net[o01 + 2] * w11) + two * (net[o00 + 1] * w00 + net[o00 + 3] * w10 + net[o01 + 1] * w01 + net[o01 + 3] * w11);
+};
+/** What a tile keeps at its sample `k`: all patches it can hold, together. */
+const iceHeld = (t: IceTear, tile: Tile, net: Float32Array, k: number): void => {
+  if (net[k] === net[k]) return;
+  const a = tile.a0 + (tile.side * (k % TL)) / STEPS;
+  const b = tile.b0 + (tile.side * ((k / TL) | 0)) / STEPS;
+  facePoint(tile.face, a, b, ICE_AT);
+  const [x, y, z] = ICE_AT;
+  let sum = iceCoarse(t, tile.face, a, b, ICE_TORN / ICE_FROM, ICE_TORN / ICE_FROM / ICE_FALL);
   let f = ICE_FROM * ICE_FINER * ICE_FINER;
+  let amp = ICE_TORN / ICE_FROM / ICE_FALL / ICE_FALL;
+  for (let n = 0; n < ICE_MANY[tile.level]; n += 1, f *= ICE_FINER, amp /= ICE_FALL) sum += amp * snoise(t.noise, x * f, y * f, z * f);
+  net[k] = sum;
+};
+const iceRead = (net: Float32Array, k: number, w00: number, w10: number, w01: number, w11: number): number => net[k] * w00 + net[k + 1] * w10 + net[k + TL] * w01 + net[k + TL + 1] * w11;
+/**
+ * The sea's tone `tv` at a place (its point, where that is on its cube's face; the tile it is read from, the sample there and how much of it and of the three beside it counts), asked for a little beside it.
+ */
+const iceTorn = (tv: number, t: IceTear, face: number, a: number, b: number, x: number, y: number, z: number, fp: number, tile: Tile, k: number, w00: number, w10: number, w01: number, w11: number): number => {
+  const one = (ICE_TORN / ICE_FROM) * icePart(ICE_FROM, fp);
+  // (So light or so dark that no patch reaches a border.)
+  if (one <= 0 || tv > 2.3 + (ICE_TORN / ICE_FROM) * 2.7 || tv < 1 - (ICE_TORN / ICE_FROM) * 2.7) return tv;
+  let at = tv;
+  let f = ICE_FROM * ICE_FINER * ICE_FINER;
+  let amp = ICE_TORN / ICE_FROM / ICE_FALL / ICE_FALL;
   if (ICE_MANY[tile.level] > 0) {
-    const off = at < 1.35 ? at - 1 : at < 2 ? at - 1.7 : at - 2.3;
-    if (off > amp * 2.7 || off < -amp * 2.7) return at;
-    at += iceKept(t, tile, a, b);
+    const net = tile.tear ?? (tile.tear = new Float32Array(TL * TL).fill(NaN));
+    let aside = iceRead(net, k, w00, w10, w01, w11);
+    // (One of the four hasn't been asked for yet.)
+    if (aside !== aside) {
+      iceHeld(t, tile, net, k);
+      iceHeld(t, tile, net, k + 1);
+      iceHeld(t, tile, net, k + TL);
+      iceHeld(t, tile, net, k + TL + 1);
+      aside = iceRead(net, k, w00, w10, w01, w11);
+    }
+    at += aside;
     f = ICE_NEXT[tile.level];
     amp = ICE_LEFT[tile.level];
-  }
+  } else at += iceCoarse(t, face, a, b, one, (ICE_TORN / ICE_FROM / ICE_FALL) * icePart(ICE_FROM * ICE_FINER, fp));
   for (; f * fp < 0.32; f *= ICE_FINER) {
     // (What this patch and all finer ones can still move it by, and how far the nearest border is.)
     const part = icePart(f, fp);
@@ -2990,7 +2993,7 @@ function drawOnce(ts: TerrainState, w: World, pixels: Uint32Array, width: number
       if (SEA_OF[biome] === 1) {
         // A SEA: flat, its tone by the sun's height; how near the sun's reflection falls (for its glint).
         tv = 0.7 + mu * (mu > 0 ? 2.4 : 5);
-        if (ICE_TEAR !== null && isSeaIce(biome)) tv = iceTone(iceTorn(tv, ICE_TEAR, face, a, b, qx, qy, qz, fp, t));
+        if (ICE_TEAR !== null && isSeaIce(biome)) tv = iceTone(iceTorn(tv, ICE_TEAR, face, a, b, qx, qy, qz, fp, t, k, w00, w10, w01, w11));
         // (TERRAIN READABLE: one tone by day, darker only as its sun goes down: a line across open water read as a coast.)
         if (read && (mu > 0.12 || darkens)) tv += (2.2 - tv) * (mu > 0.12 ? 1 : skyS); // (Under air it keeps its day tone: what is left of its light then is the sky's, mirrored in it.)
         if (starIn > 0 && mu < DAY_FROM) {
