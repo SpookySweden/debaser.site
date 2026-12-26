@@ -7,7 +7,8 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 |---|---|---|
 | a5f7a088b | `the-line-next`: a skin drawn straight into its layer, `main`'s memory limits (section 17) | 0 cells differ |
 | 6482bfbd9 | `the-line-light`: the near things' memory (section 18) | 0 cells differ |
-| this one | the fall that sometimes hung (below) | no word of a program changed |
+| e617b321f | the fall that sometimes hung (below) | no word of a program changed |
+| the next | `main` taken in: the ground at one's feet is there at the edges of the ball's six faces too (`squares.ts`); climate first and the worlds' pasts, both switched off | 0 cells differ |
 
 ### ANY: why the fall to another world hung, and its cure
 `main`'s cure (a silent helper is started afresh) is in the line since a5f7a088b, and it hung all the same: two runs in three with other work beside it. **The cure was the cause:** a helper counted as silent when no finished SQUARE had come from it for five seconds. The first square of a world needs all of the ball told first, on a busy machine more than that: so a helper hard at work was ended, began its world again, and was ended again. Seen with `Temp/fly-the-land/any-watch.cjs`: seven restarts in one fall, no square at all in the first 63 s.
