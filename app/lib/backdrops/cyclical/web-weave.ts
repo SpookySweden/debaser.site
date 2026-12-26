@@ -597,7 +597,8 @@ export function partsOf(room: WeaveRoom, sheet: Sheet, laid = 9, /** Its heat is
   new Uint8Array(room.memory.buffer, balls, all * 32).fill(0);
   run.seated(parts, where, count, all, reach, first, out, balls);
   const { buffer } = room.memory;
-  const made: Woven = { rank: rankOf(number, stands), stands, step, depth, way, number, middle: sheet.middle, wide, blocks: which, begins, kept, count, first: new Int32Array(buffer, first, all + 1).slice(), balls: new Float32Array(buffer, balls, all * 8).slice(), parts: new Uint16Array(buffer, out, ((count + 7) & ~3) * 8).slice(), stars };
+  // (Its squares are a copy: what is handed over is gone here, and a leaf that was let go is woven again from the very same list.)
+  const made: Woven = { rank: rankOf(number, stands), stands, step, depth, way, number, middle: sheet.middle, wide, blocks: which.slice(), begins, kept, count, first: new Int32Array(buffer, first, all + 1).slice(), balls: new Float32Array(buffer, balls, all * 8).slice(), parts: new Uint16Array(buffer, out, ((count + 7) & ~3) * 8).slice(), stars };
   room.back(start);
   return made;
 }
