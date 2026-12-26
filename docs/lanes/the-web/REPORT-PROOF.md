@@ -56,6 +56,26 @@ The page's own helpers, asked for the same 48 patches and leaves and 15 pictures
 **So web-memory's doubt is settled: its cures change no picture.** That its kept sums all differ on the joined line is the seam's drawing of the leaves.
 **What the seam changes is to be seen** (`stills/proof-11-the-helpers-pictures.png`, left before, right joined; at depth 3, at 4, near 4). The threads lie where they lay. (a) Darker the deeper: mean light 38.6 to 32.1 at depth 4, 70.2 to 53.8 at 5; that is its "exactly twice theirs", meant so. (b) **At depths 3 and 4 the fine threads break into rows of dots, and loose specks stand in the hollows,** where before they were lines. **Cause, proved by putting one number back:** `THROW.afresh` in `web-throw.ts`, `[2.2, 3.2]`, was 1.6. Leaves are laid in small parts till they are seen that much nearer than they were cut for, and the parts come apart. With `[1.599, 1.6]` (`stills/proof-11-dots-and-one-threshold.png`: before, joined, that number back) the lines are lines again, depths 1 to 3 are the pictures of before to the last cell, and the halved light at depth 4, which is meant so, stays. For `claude/the-seam`: with the light now the same by both ways the change over need not be late; whether its place at 1.6 then shows on the move is for its bench.
 
+### The way in and out, picture by picture
+One-cloth's ride (`way.cjs`, 758 pictures at 384 x 216, the page's code in node, the helpers' times set and the same for all, so that nothing but the code differs), each state against *before* (`Temp/THE-WEB/proof-ride.cjs`). `stills/proof-11-the-ride-in-three-states.png`: left before, middle the memory's cures alone, right joined.
+
+| | *before* | *cures* | *joined* |
+|---|---|---|---|
+| Mean light, in, 0.3 to 0.1 maps wide | 24.6 | **17.9** | 19.1 |
+| 0.1 to 0.03 | 24.1 | **17.2** | 18.6 |
+| 0.03 to 0.006 | 15.2 | **11.1** | 11.0 |
+| standing there | 15.7 | **9.0** | 10.0 |
+| The light changes most from one picture to the next | 20 in 100 | **114** (back, 0.085), 57 (back, 0.36) | 29 |
+| Cells that differ from *before* by more than 24, in, 0.1 to 0.03 | | 26 in 100 | 27 |
+
+**On the move the cures do change the look, and much.** On the way in the great rope steered at isn't there: from 0.3 to 0.06 a few smooth beams on empty ground stand in place of its hundred strands, and at the end other, thinner threads. The helpers hand over the same pictures (above); other ones are asked for, later. On the way back an oblong of fine threads hangs in the black: the seam has cured that leap, not the rope that is missing. 
+
+**Cause, by lifting the limit alone** (`stills/proof-11-the-ride-with-the-limit-lifted.png`: before, joined, joined with the limit lifted):
+- **0.3 to 0.03 maps wide: it is the limit.** Without it the hundred strands are back, and the light: 24.7 before, 19.4 joined, 24.7 with the limit lifted; then 24.2, 18.3, 26.3. 140 MB for leaves aren't enough for what one passes on the way in.
+- **Nearer than 0.03 it is NOT the limit** (15.5, 11.4, 11.8): the rope one steers at stays away and other threads stand there. The memory's cures alone have it already, so it isn't the seam's; which of their other changes, I haven't found. For `claude/web-memory`.
+
+SEAMRIDE
+
 ## 2. The page's memory beside `main`'s: the joined line's numbers don't count yet
 Twice in and out, the web's part of the hour all the while (an hour of 30 minutes from minute 5), `Temp/WEB-MEMORY/meter.cjs`; MB of the tab's own process: as it stood / after clearing up. **From the first way in at 100 million on the web stood still (above): a page that makes nothing holds little.** To be measured anew on THE WEB GOES ON.
 | Place | The joined line | most on the way | `main` | most | More than `main`, cleared up |
