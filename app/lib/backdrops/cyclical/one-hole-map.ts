@@ -317,8 +317,10 @@ export function fallingAt(cycle: Cycle, f: number): Uint8Array {
 export type HolesAsk = {
   w: number; h: number; f: number; minutes: number; ground: number; s: number; flat: Great | null;
   cell: (x: number, y: number) => { x: number; y: number };
-  disc: (mass: number, grown: number) => number; grown: ((k: number) => number) | null;
-  ink: (i: number) => number; size: (i: number) => number; one: (i: number) => boolean;
+  disc: (mass: number, grown: number, f?: number) => number; grown: ((k: number, f?: number) => number) | null;
+  ink: (i: number, f?: number) => number; size: (i: number) => number; one: (i: number, f?: number) => boolean;
+  /** What the inks are made of: the page's colours, and the way of seeing. */
+  palette?: unknown; layer?: string;
   /** How the picture goes round, in cells (0: it doesn't). */
   ws: number; hs: number;
   /** Galaxies are near enough to have a shape: one gives way to its own stars little by little (`TAKES`). */
@@ -330,7 +332,9 @@ export type HolesAsk = {
 export type Fold = { dx: number; dy: number };
 const NO_FOLD: Fold = { dx: 0, dy: 0 };
 /** One hole on the picture, or two becoming one: its rings (with whose galaxies are in each), its discs, what bends. */
-export type Shown = { id: number; mass: number; rings: { hole: Hole; body: Body; fold: Fold }[]; discs: Disc[]; neck: number; lenses: Lens[]; near: number };
+export type Shown = { id: number; mass: number; rings: { hole: Hole; body: Body; fold: Fold }[]; discs: Disc[]; neck: number; lenses: Lens[]; near: number;
+  /** A TINY RING (`TINY`): what to ask for it, at its own moment. */
+  then?: HolesAsk };
 
 const WHITE = pixel(255, 255, 255);
 /** (A small hole's bend reaches farther for its size too, by half as much as its ring stands farther out.) */
@@ -338,13 +342,15 @@ const lensOf = ({ x, y, r }: Lens, bend = 1): Lens => ({ x, y, r: bend * r * (r 
 /** What was asked last, and what there was: for the check. */
 export const LAST = { ask: null as HolesAsk | null, shown: [] as Shown[] };
 /** Every hole of the picture now. */
-export function shownNow(cycle: Cycle & HolePlaces, ask: HolesAsk): Shown[] {
-  const { f, flat } = ask;
+export function shownNow(cycle: Cycle & HolePlaces, now: HolesAsk): Shown[] {
+  const { f, flat } = now;
+  const ask = now;
   const all = f < MEET_FROM ? aloneOf(cycle) : bodiesOf(cycle, flat);
   const out: Shown[] = [];
   const [zero, unit] = [ask.cell(0, 0), ask.cell(W, H)];
   const foldOf = (x: number, y: number): Fold => (flat !== null || ask.ws > 0 || ask.hs > 0 ? NO_FOLD : { dx: -Math.floor(x / W) * (unit.x - zero.x), dy: -Math.floor(y / H) * (unit.y - zero.y) });
-  const one = (body: Body, given: Fold | null = null): { hole: Hole; at: BodyAt; near: number; bend: number; fold: Fold } | null => {
+  const one = (body: Body, given: Fold | null = null, ask: HolesAsk = now): { hole: Hole; at: BodyAt; near: number; bend: number; fold: Fold } | null => {
+    const { f } = ask;
     const at = bodyAt(cycle, body, f, flat !== null, ask.grown);
     let r = ask.disc(at.mass, at.grown);
     if (!(r > 0) || !(holesAt(cycle, f, flat !== null).mass[body.lead] > 0)) return null;
@@ -366,7 +372,19 @@ export function shownNow(cycle: Cycle & HolePlaces, ask: HolesAsk): Shown[] {
   for (const body of all.bodies) {
     if (!(f >= body.from && f < body.to)) continue;
     const it = one(body);
-    if (it !== null) out.push({ id: body.id, mass: it.at.mass, rings: [{ hole: it.hole, body, fold: it.fold }], discs: [discAt(it.hole.x, it.hole.y, it.hole.r)], neck: 0, lenses: [lensOf(it.hole, it.bend)], near: it.near });
+    if (it === null) continue;
+    const alone = ({ at, hole, fold, bend, near }: NonNullable<typeof it>): Shown => ({ id: body.id, mass: at.mass, rings: [{ hole, body, fold }], discs: [discAt(hole.x, hole.y, hole.r)], neck: 0, lenses: [lensOf(hole, bend)], near });
+    if (!isTiny(ask, it.hole)) {
+      out.push(alone(it));
+      continue;
+    }
+    // (As it was at its own moment, all of it.)
+    const kept = tinyOf(cycle, ask, body);
+    if (kept.shown === undefined) {
+      const was = one(body, null, kept.then);
+      kept.shown = was === null ? null : { ...alone(was), then: kept.then };
+    }
+    if (kept.shown !== null) out.push(kept.shown);
   }
   for (const union of all.unions) {
     if (!(f >= union.at && f < union.at + MEETS)) continue;
@@ -684,8 +702,7 @@ export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: 
   if (!ONE_HOLE.on) return;
   const { w, h } = ask;
   const tinies = TINIES.get(cycle);
-  if (tinies === undefined) TINIES.set(cycle, { picture: 0, worked: 0, all: new Map() });
-  else Object.assign(tinies, { picture: tinies.picture + 1, worked: 0 });
+  if (tinies !== undefined) tinies.worked = 0;
   for (const one of [...shown].sort((a, b) => a.mass - b.mass)) {
     // Near by, where the map is far larger than the picture: each copy of it by itself, for next to nothing of it is on the picture. (A galaxy may come from half a map away: those falling are asked for as far.)
     if (ask.ws > w * NEAR_BY && ask.hs > h * NEAR_BY && one.rings.every(({ hole }) => hole.pull == null)) {
@@ -693,7 +710,7 @@ export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: 
       eachWay(x, y, r * 11 + 0.55 * ask.ws, ask, (dx, dy) => {
         DOTS.n = 0;
         Object.assign(CLIP, { w, h });
-        for (const ring of one.rings) ringOf(cycle, ask, ring, { dx, dy });
+        for (const ring of one.rings) ringOf(cycle, one.then ?? ask, ring, { dx, dy });
         CLIP.w = 0;
         layDots(pixels, w, h, ask.ground, false);
         layDiscs(pixels, w, h, one.discs.map((d) => ({ ...d, x: d.x + dx, y: d.y + dy })), one.neck);
@@ -701,7 +718,7 @@ export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: 
       });
       continue;
     }
-    if (laidAgain(cycle, ask, one)) {
+    if (laidAgain(cycle, one)) {
       layAll(pixels, ask, one);
       continue;
     }
@@ -709,44 +726,69 @@ export function drawBodies(pixels: Uint32Array, cycle: Cycle & HolePlaces, ask: 
     Object.assign(CLIP, ask.ws === 0 && ask.hs === 0 ? { w, h } : { w: 0, h: 0 });
     const later = ready === null ? null : ready(one.id);
     if (later !== null) inkLater(ask, later);
-    else for (const ring of one.rings) ringOf(cycle, ask, ring);
+    else for (const ring of one.rings) ringOf(cycle, one.then ?? ask, ring);
     CLIP.w = 0;
-    keepTiny(cycle, ask, one);
+    keepTiny(cycle, one);
     layAll(pixels, ask, one);
   }
 }
 /**
- * A TINY RING (under `TINY.under` cells of half width: nearly all of them on the resting map) turns by a sixth of a cell from one picture to the next. So each is worked out anew at every `TINY.each`th picture only, a third of them at a time, and laid as it
- * was in between, a dot for each cell one sees of it: never for longer than `TINY.within` seconds, nor on another view.
+ * A TINY RING (under `TINY.under` cells of half width: nearly all of them on the resting map) turns by a sixth of a cell from one picture to the next. So it is worked out anew only every `TINY.step` seconds, and laid as it was in between, a dot for each cell
+ * one sees of it. Everybody sees the same at the same moment: the steps go by the universe's own time, never by how many pictures a page has drawn; a ring is always drawn, all of it and its disc, as it is at the beginning of its step (`momentIn`), also by
+ * who comes to it in the middle of one; and it is laid again only on the very same view. Each ring's steps begin a third of one after the last one's, so that they are not all due in one picture.
  */
-export const TINY = { on: true, under: 3.2, each: 3, within: 0.07 };
-type Tiny = { f: number; w: number; h: number; ground: number; s: number; ax: number; ay: number; n: number; x: Float64Array; y: Float64Array; z: Float32Array; light: Float32Array; ink: Uint32Array; who: Int32Array };
-/** `picture`: how many were drawn; `worked`: how many tiny rings were worked out in the last one (for the check). */
-const TINIES = new WeakMap<Cycle, { picture: number; worked: number; all: Map<number, Tiny> }>();
+export const TINY = { on: true, under: 3.2, step: 0.1, turns: 3 };
+/** When ring `id`'s step began, `t` seconds into the universe. */
+export function momentIn(t: number, id: number): number {
+  const part = (id % TINY.turns) / TINY.turns;
+  return (Math.floor(t / TINY.step - part) + part) * TINY.step;
+}
+type Dots = { n: number; x: Float64Array; y: Float64Array; z: Float32Array; light: Float32Array; ink: Uint32Array; who: Int32Array };
+/** `then`: what is asked for it, at its moment. `shown`: how it stands then (null: it isn't there); `dots`: its ring. Neither until they are asked for. */
+type Tiny = { then: HolesAsk; look: readonly unknown[]; shown?: Shown | null; dots?: Dots };
+/** `worked`: how many tiny rings were worked out in the last picture (for the check). */
+const TINIES = new WeakMap<Cycle, { worked: number; all: Map<number, Tiny> }>();
 export const tiniesWorked = (cycle: Cycle): number => TINIES.get(cycle)?.worked ?? 0;
-/** The same view still: the map as large but for the small steps it spreads by, and the hole within a cell of where it was. */
-const sameView = (kept: Tiny, ask: HolesAsk, { x, y }: Disc): boolean => kept.w === ask.w && kept.h === ask.h && kept.ground === ask.ground && Math.abs(kept.s - ask.s) < 0.01 * ask.s && Math.abs(kept.ax - x) < 1 && Math.abs(kept.ay - y) < 1;
-const isTiny = (ask: HolesAsk, one: Shown): boolean => TINY.on && ask.flat === null && ask.near !== true && one.rings.length === 1 && one.discs[0].r < TINY.under && one.rings[0].hole.pull == null;
-function laidAgain(cycle: Cycle, ask: HolesAsk, one: Shown): boolean {
-  if (!isTiny(ask, one)) return false;
-  const tinies = TINIES.get(cycle);
-  const kept = tinies?.all.get(one.id);
-  if (tinies === undefined || kept === undefined) return false;
-  const since = (ask.f - kept.f) * ask.minutes * 60;
-  // (By the count of pictures and its own number, whatever else happened: so never all of them in one picture but the first of a view.)
-  if ((tinies.picture + one.id) % TINY.each === 0 || !(since >= 0 && since < TINY.within) || !sameView(kept, ask, one.discs[0])) return false;
-  DOTS.n = kept.n;
-  for (const list of ['x', 'y', 'z', 'light', 'ink', 'who'] as const) DOTS[list].set(kept[list]);
+/** What is laid of tiny ring `id` now (for the check). */
+export const tinyDots = (cycle: Cycle, id: number): Dots | undefined => TINIES.get(cycle)?.all.get(id)?.dots;
+const isTiny = (ask: HolesAsk, hole: Hole): boolean => TINY.on && ask.flat === null && ask.near !== true && hole.r < TINY.under && hole.pull == null;
+/** All that says where on the picture a thing lies and in what colours: the same view is the very same. */
+const lookOf = (ask: HolesAsk): readonly unknown[] => {
+  const { x, y } = ask.cell(0, 0);
+  return [ask.w, ask.h, ask.s, x, y, ask.ws, ask.hs, ask.minutes, ask.ground, ask.palette, ask.layer];
+};
+/** What is kept of a tiny ring for its moment and this view; begun anew where there is nothing. */
+function tinyOf(cycle: Cycle, ask: HolesAsk, body: Body): Tiny {
+  let tinies = TINIES.get(cycle);
+  if (tinies === undefined) TINIES.set(cycle, (tinies = { worked: 0, all: new Map() }));
+  const seconds = ask.minutes * 60;
+  // (Not before it was there: two have just become it.)
+  const f = Math.max(body.from, momentIn(ask.f * seconds, body.id) / seconds);
+  const look = lookOf(ask);
+  let kept = tinies.all.get(body.id);
+  if (kept === undefined || kept.then.f !== f || kept.look.some((v, k) => v !== look[k])) {
+    const { ink, one, disc, grown } = ask;
+    const then: HolesAsk = { ...ask, f, ink: (i) => ink(i, f), one: (i) => one(i, f), disc: (mass, much) => disc(mass, much, f), grown: grown === null ? null : (k) => grown(k, f) };
+    tinies.all.set(body.id, (kept = { then, look }));
+  }
+  return kept;
+}
+/** Its dots into `DOTS`, as they were worked out for this moment and view; false: they were not. */
+function laidAgain(cycle: Cycle, one: Shown): boolean {
+  const kept = one.then === undefined ? undefined : TINIES.get(cycle)?.all.get(one.id);
+  if (kept?.dots === undefined || kept.then !== one.then) return false;
+  DOTS.n = kept.dots.n;
+  for (const list of ['x', 'y', 'z', 'light', 'ink', 'who'] as const) DOTS[list].set(kept.dots[list]);
   return true;
 }
-function keepTiny(cycle: Cycle, ask: HolesAsk, one: Shown): void {
-  if (!isTiny(ask, one)) return;
-  const tinies = TINIES.get(cycle);
-  if (tinies === undefined) return;
+function keepTiny(cycle: Cycle, one: Shown): void {
+  const tinies = one.then === undefined ? undefined : TINIES.get(cycle);
+  if (tinies === undefined || one.then === undefined) return;
   tinies.worked += 1;
-  onlySeen(ask.ground);
+  onlySeen(one.then.ground);
+  const kept = tinies.all.get(one.id);
   const { n } = DOTS;
-  tinies.all.set(one.id, { f: ask.f, w: ask.w, h: ask.h, ground: ask.ground, s: ask.s, ax: one.discs[0].x, ay: one.discs[0].y, n, x: DOTS.x.slice(0, n), y: DOTS.y.slice(0, n), z: DOTS.z.slice(0, n), light: DOTS.light.slice(0, n), ink: DOTS.ink.slice(0, n), who: DOTS.who.slice(0, n) });
+  if (kept !== undefined && kept.then === one.then) kept.dots = { n, x: DOTS.x.slice(0, n), y: DOTS.y.slice(0, n), z: DOTS.z.slice(0, n), light: DOTS.light.slice(0, n), ink: DOTS.ink.slice(0, n), who: DOTS.who.slice(0, n) };
 }
 /** What is in `DOTS`, the hole's disc between: at every copy that shows. */
 function layAll(pixels: Uint32Array, ask: HolesAsk, one: Shown): void {
