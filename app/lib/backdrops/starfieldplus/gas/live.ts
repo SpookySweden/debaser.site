@@ -90,19 +90,20 @@ const came = new WeakMap<Skin, number>(), wasOld = new WeakMap<Known, number>();
 const COMES = 0.9;
 /**
  * The two balls while one goes over into the other. Both drawn in every picture were twice a picture's work for a second on end: so, from `BOTH` cells across the radius up, they are drawn by turns, one a
- * picture, and the other's cells are those of the picture before.
+ * picture, and the other's cells are those of a picture or two before. (`has`: the new one has been drawn.)
  */
 const BOTH = 30;
-const OVER = { of: null as Skin | null, turn: 0, old: new Uint32Array(0), own: new Uint32Array(0) };
+const OVER = { of: null as Skin | null, turn: 0, has: false, old: new Uint32Array(0), own: new Uint32Array(0) };
 /** Which cells are the new ball's already. */
 const isOwn = (x: number, y: number, part: number): boolean => ((x * 7 + y * 11 + ((x * y) & 5)) & 15) / 16 < part;
 function goOver(pixels: Uint32Array, w: number, h: number, skin: Skin, large: boolean, part: number, old: () => void, own: () => void): void {
-  if (OVER.of !== skin || OVER.old.length !== pixels.length) Object.assign(OVER, { of: skin, turn: 0, old: new Uint32Array(pixels.length), own: new Uint32Array(pixels.length) });
-  const olds = !large || OVER.turn % 2 === 0;
+  if (OVER.of !== skin || OVER.old.length !== pixels.length) Object.assign(OVER, { of: skin, turn: 0, has: false, old: new Uint32Array(pixels.length), own: new Uint32Array(pixels.length) });
+  // (The one most of the cells show is drawn two pictures of three, so that a roll stays even.)
+  const olds = !large || (part < 0.35 ? OVER.turn % 3 !== 2 : part > 0.65 ? OVER.turn % 3 === 2 : OVER.turn % 2 === 0);
   if (olds) { old(); OVER.old.set(pixels); }
-  if (!large || !olds) { own(); OVER.own.set(pixels); }
+  if (!large || !olds) { own(); OVER.own.set(pixels); OVER.has = true; }
   OVER.turn += 1;
-  if (OVER.turn < 2 && large) return;
+  if (!OVER.has && large) return;
   const other = olds && large ? OVER.own : OVER.old, takes = olds && large;
   for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (isOwn(x, y, part) === takes) pixels[y * w + x] = other[y * w + x];
 }

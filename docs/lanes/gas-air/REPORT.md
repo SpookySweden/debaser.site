@@ -8,7 +8,7 @@ Branch `claude/gas-air`, from `main` at a2120e7da. The switch, `GAS_WAY.on` in `
 2. **By the wheel the air can't be there in time.** Rolled to from its own sun a world is reached in 1.9 s, and its air takes some 5 s to grow: it stands 4.0 s after arriving. Until then one sees today's ball, as today; then the new one comes in over 0.9 s. Clicked, from another star or from its own sun, the flight is 7.8 to 9.2 s here and the air is there first.
 3. **The flight itself costs a little more than today's:** 7.6 ms in the middle and 17.4 one in twenty, today 5.1 / 12.6 (its first second left out, which is as dear on both). It is the growing beside it, the practising, and the new ball. Over 35 ms there is no picture in it on either side.
 4. The first near clouds of a page's life (zoom 0.024, on the way in) can still take 35 to 43 ms, once a flight at most. They were 52 to 54.
-5. While the two balls go over into one another, a cell of the one that wasn't drawn just now is a sixtieth of a second old. I have not looked at that moment as a film.
+5. While the two balls go over into one another (by the wheel alone), the cells of the one not drawn just now are one or two pictures old; the one most cells show is the fresh one two pictures of three. Looked at picture by picture, rolling (`Temp/gas-air/over.cjs`): even in form, but its rolling is a little less even than before or after, for 0.9 s.
 
 ## The heap: what lay in each picture over 35 ms
 `Temp/gas-air/flight.cjs` flies as a visitor does (a click, the flight, rolling in and out from the moment one is there, never waiting), each side on a page just opened, real threads, a screen's own beat; `--names` says what each long picture did.
@@ -17,7 +17,7 @@ Branch `claude/gas-air`, from `main` at a2120e7da. The switch, `GAS_WAY.on` in `
 |---|---|---|---|
 | Any time, once: as the first rows or ring were asked for | 88 to 148 | **Not a piece of work at all.** Chromium keeps quick code for arrays in the belief that no buffer is ever taken from under more than one of them. The first ring's buffer given to a thread was: over 200 functions of the whole page were thrown away and made anew in one picture | Brought about as the page opens, when there is nothing to lose (`giveOnce`, `ahead.ts`; `Temp/gas-air/given.cjs` shows which kind of buffer does it) |
 | As the air came | 107, then 44, 45 | The practising: it made whole rings of near clouds on the page | Done on the way there, on a small world of no name the helper makes first, with the real threads |
-| The 0.9 s after | 35 to 45 each | The old ball and the new, both drawn in every picture | By turns, one a picture |
+| The 0.9 s after | 35 to 45 each | The old ball and the new, both drawn in every picture | By turns, one a picture: the one that fills more of it twice as often |
 | Then | 58, 65 | A new window's 512 empty rows said and laid; the kernel laid out anew at every size the ball grew to | Only rows that are made; laid out once, before the world is shown |
 | First among its clouds | 52, 54 | The view handed to the drawer had another shape with a ring, a moon or the wheel's way, and each new shape threw the drawer's quick code away | One shape always |
 | **Zoom 0.26 to 0.22, before any air** (point 3) | 64 to 76 | The STRIPED ball: from 200 cells across its radius up it is drawn a run at a time, code the browser had never met. Today's page has the same picture, 52 to 69 | Practised with the rest: 34. On a flown visit that ball isn't drawn any more |
