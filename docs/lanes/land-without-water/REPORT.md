@@ -1,3 +1,50 @@
+# LAND WITHOUT WATER 2: report (the second session, branch `claude/land-without-water-2`)
+
+**Kept:** the switch off, off is main; living worlds; 4b's blocks, blue half shade, crater and wall; one land by one hand all the way down. **Better:** no ruled border on lava, young dust or light; one lands on light ground with the sun at 12 to 25 degrees; no comb; land and map keep one hue under a high sun; a film is the same on any machine.
+
+## DEAD FILM 5: judge `films/dead-film-5.mp4` and `films/dead-film-5b.mp4`
+The same two worlds and the same way as 4 and 4b (1998:s1p5, 1998:s48p0). The films' clock now goes by the picture (`tick_`) and no longer by the machine's own: before, a busy machine turned the world further and another film came of it. So the places aren't those of 4 and 4b.
+
+### A1. The straight border
+**The cause was not `TORN` alone.** Lava was asked for at the sample itself; only what is told by a place (rays, frost) and by the slope at large was moved aside, so a flood's edge had nothing but the last three samples' tear. Now (`dead-square.ts`):
+- The place is moved by fifteen waves from 40 km down to 64 m, each 1.6 times smaller, by up to half a wave (the three widest less, or lava left the holes that hold it). Bare rock keeps to its wall: a third of a fourth of that, and no wave over 5.2 km; where it ends on a gentle slope it frays by the slope.
+- **Lava goes by heights** (`lavaOf`): how far the ground lies over the lava's level, asked at large at the moved place, and what the ground itself has of low and high there added: it runs into the hollows and round the old rims.
+- **Young dust ends in streaks** (`streaked`): the edge of its bright blanket is moved toward the hole or away by waves round the turn, the same all along one line out of it.
+- Level 3 of the map is torn by the land too, so the border doesn't jump where the land takes over.
+
+**Measured** (`shores.cjs`, `borders.cjs`; three worlds, borders of lava and young dust from 100, 30, 10 and 4 km, 600 x 323, stretches 40 cells long):
+| | before | now |
+|---|---|---|
+| stray 4 cells and more | 28 in 100 (of 996) | **62** (of 1,500) |
+| of these seen from over 25 degrees | 37 | **68** |
+| stray under two cells: a ruler | 32 in 100 | **8** |
+
+**Not nine in ten.** Ground is seen aslant, so a bay as deep as it is wide is a fourth as deep on the picture; to come to nine of ten the tears would have to be wider than half a wave, and then a border breaks into islands. I looked at every view: no ruled line is left that one would point at. If you want more, it is one number (`FARTHER`).
+
+### A2. The second one, on the ball
+It was the last of the day: light is told while the sun stands over 0.01, and ground that leans to it was in full light until just there, along a great circle. `tearLight` in `paper.ts` is a function by itself, `l` in, `l` out, called right after `l` is known; the same for the small far ball (`afar.ts`, `look.dead`). Patches in space, so nothing shows at the cube's edges. Six heights from 8,000 to 1,000 km: 1998:s1p5 77 in 100 stretches strayed 4 cells and more, now 86; 1998:s48p0 67, now 72; straight stretches in a row 7 and 7, now 0 and 2. What stays straight on the second lies mostly on walls. `stills/light-torn.png`.
+**What a dead world is known by in the card's program: `uLined` is 0.** It is set in one place, `round.ts` `land()`, out of `look.dead === true`, and `deadLook` alone sets that.
+
+### A3. The hour
+12 to 25 degrees is best now (`SUNS`), of 93 searches 85 end there (38 before), none in the dark. Three things stood in the way: the first search reached 53 degrees round the ball in place of 77; what the world still turns was told in fixed seconds; and a place on a slope that leans away from the sun counted as light. It turns by h / (h + 744 km) of what it does far out, so with how fast one falls the rest is reckoned. Both films end with the sun at 16 degrees.
+Still so: a quarter to a half of the picture in shade is reached by one place in eight; mornings are 32 of 93.
+
+### A4. The comb
+Not the block's heights: **the mesh.** Its step is two samples or four and each corner took the one sample under it, so an edge that ran aslant was hit here and missed there. A corner among blocks has now half of the highest and half of the mean about it (`squares.ts` `overBlocks`, only where a square has `bare`, finer than level 8). 758 views of blocks: 21 with a comb before, 0 now, the height kept (0.89 for 0.91).
+
+### And of my own
+Over 34 degrees of sun the land near by went on growing lighter and yellower than the map: cream before violet at 100 km. Now it stays at noon's light, as the map does (`airless`). Pieces of rock under some 220 samples close by are gone: they lay like torn paper in soft hollows.
+
+### Seen, not cured
+- In 5b at 13.3 s the edge of the great shade ends in stripes at the right, where the middle square of shade goes over into the far one (seen once before).
+- The rims of holes some hundred metres wide have a fine even fringe from 1 km up: the same mesh, on coarser levels, where `overBlocks` isn't used.
+
+- In 5 at 14.3 s, some hundred metres up, the brow of the hole is a few straight pieces for a moment, till its finer land is there.
+
+## FOR THE LINE (new)
+`tearLight(l, ...)` in `paper.ts` gives `l` back untouched where `uLined` is over 0; the country's joiner sets the same call beside its own `l`. Claim LIGHT draws the look on a card with water: 0 of 192,000 cells differ. **Asked again after that join.** Green worlds have the same hard end of the day at 0.01, hidden more by their softer shade. `squares.ts` `cornersOf` asks `overBlocks` only where a square has `bare`.
+
+---
 # LAND WITHOUT WATER: report
 
 **Kept:** with the switch off (`LAND_WITHOUT_WATER.on`, `app/lib/backdrops/land-without-water.ts`, off in every push) nothing is fetched, no thread starts, 336 pictures of two journeys are main's to the last cell; a world's own hue; metal worlds' own inks; the past as `past.ts` tells it, height for height, with its new walls. **Better:** on any dead world, with no key and no file, one rolls from the system to the ground and it is one land by one hand all the way; the rope is gone; stones lie where something threw them; one lands by a young hole in a morning.
