@@ -7,7 +7,7 @@ const fs = require('node:fs'), path = require('node:path');
 const { COPY, NEXT, env, WAY, SEARCH } = require('./ride.cjs');
 const arg = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
 const out = path.resolve(process.argv[2]), most = Number(arg('--most', 999)), way = JSON.parse(fs.readFileSync(WAY, 'utf8')); way.minute = way.film?.minute ?? way.minute; // (another minute than the ride's: this way takes less of the hour, and the sun is to stand as high at the bank)
-const [CELL, W, H, FPS, PORT, A_ROLL] = [4, 480, 270, 30, 4597 + Number(arg('--port', 0)), 15], CAP = { plain: 6, galaxy: 40, rest: 60 }, sleep = (ms) => new Promise((go) => setTimeout(go, ms));
+const [CELL, W, H, FPS, PORT, A_ROLL] = [4, 480, 270, 30, 4597 + Number(arg('--port', 0)), 15], CAP = { plain: 6, galaxy: 40, rest: 60 }, LONG = { 'the land of the hour': 90, 'the way to one galaxy': 300 }, sleep = (ms) => new Promise((go) => setTimeout(go, ms));
 /** Where one rests, in this order: the first roll at which it is true. */
 const RESTS = [
   ['the opening view, the whole map', (s) => !s.outside && !s.inside && s.z >= 1],
@@ -75,7 +75,7 @@ const RESTS = [
       else if (galaxy) { if (owes.length > 0) left.push(`helpers: ${[...new Set(owes.map((it) => it.kind))].join(' + ')}`); if (land !== null && land.waiting > 0) left.push('squares of land'); if (hour !== null && hour.followed && !hour.dead && hour.high && sky?.size > 40 && !hour.ready) left.push('the land of the hour'); }
       else {
         if (under !== null && !under.failed && (under.first || under.asked || under.came > 0)) left.push('the web under the map');
-        if (toward !== null && toward.fresh && 2e9 / map.z < 2e7) { const wide = 2000 / map.z, [, row, list] = /row (\d): ([\d. ]*)/.exec(toward.says) ?? [, '2', ''], has = (a, b) => list.trim().split(' ').filter(Boolean).map(Number).some((v) => v >= a && v <= b); if (!toward.done && !(row === '2' && (wide >= 16 ? has(15, 17) : has(wide * 0.98, wide * 1.45)))) left.push('the way to one galaxy'); }
+        /* (Not by `fresh`: that asks whether the film's own moment has gone on, and while one waits it stands. By it the film, ride 5's too, never waited here, and outran the galaxy's web: a leap that no page that keeps up has.) */ if (toward !== null && !toward.failed && 2e9 / map.z < 2e7) { const wide = 2000 / map.z, [, row, list] = /row (\d): ([\d. ]*)/.exec(toward.says) ?? [, '2', ''], has = (a, b) => list.trim().split(' ').filter(Boolean).map(Number).some((v) => v >= a && v <= b); if (!toward.done && !(row === '2' && (wide >= 16 ? has(15, 17) : has(wide * 0.98, wide * 1.45)))) left.push('the way to one galaxy'); }
       }
       return left.join(', ');
     };
@@ -94,7 +94,7 @@ const RESTS = [
     const frames = async (many) => { for (let k = 0; k < many; k += 1) { await page.evaluate(() => window.__frame()); const px = Buffer.from(await inside(() => self.__grab()), 'base64'); if (!tape.stdin.write(px)) await new Promise((go) => tape.stdin.once('drain', go)); n += 1; } };
     const hold = async (cap, more = () => false) => {
       const from = Date.now(); let quiet = 0, left = '';
-      while (Date.now() - from < (left.includes('the land of the hour') ? 90 : cap) * 1000) { // (the world of the hour: till the card has drawn its ball once, or today's ground is filmed)
+      while (Date.now() - from < (Object.entries(LONG).find(([what]) => left.includes(what))?.[1] ?? cap) * 1000) { // (the world of the hour: till the card has drawn its ball once, or today's ground is filmed)
         const l = await look(); left = needs(l) || (more(l) ? "the land's files" : ''); if (left === '') { if ((quiet += 1) >= 2) break; } else quiet = 0; await page.evaluate(() => window.__same()); }
       const s = (Date.now() - from) / 1000;
       if (s > 0.8) told.waits.push({ at: Number((n / FPS).toFixed(1)), s: Number(s.toFixed(1)), still: left });
