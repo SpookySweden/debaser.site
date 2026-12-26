@@ -65,14 +65,14 @@ function planned(s: NearSight, v: InView, now: number, steps: number, fine: numb
   if (c1 - c0 + 1 > round) { c0 = Math.floor(v.from * per); c1 = c0 + round - 1; }
   const lowest = Math.min(v.lowest, v.lowest + w.dl * on), highest = Math.max(lowest + 0.05, Math.min(Math.max(v.highest, v.highest + w.dh * on), tallest(height) + 0.02));
   const r0 = Math.max(0, topRow(focal, highest) - Math.round(room)), r1 = endRow(focal, lowest - room / focal), cols = c1 - c0 + 1;
-  return { ring: { of: s.skin, focal, round, height, x, y, c0, cols, cut: cols >> 1, r0, r1: Math.max(r1, r0 + 1), a: NO_CELLS, b: NO_CELLS }, at: now + steps, fine, light: s, asked: now, depth: 0, rooms: [], ids: [0, 0], left: 2, ms: 0 };
+  return { ring: { of: s.skin, focal, round, height, x, y, c0, cols, cut: cols >> 1, r0, r1: Math.max(r1, r0 + 1), a: NO_CELLS, b: NO_CELLS }, at: now + steps, fine, light: s.comes === undefined || s.comes >= 1 ? s : { ...s, comes: Math.min(1, s.comes + steps * (s.comesIn ?? 0)) }, asked: now, depth: 0, rooms: [], ids: [0, 0], left: 2, ms: 0 };
 }
 const sightOf = (job: Job): NearSight => ({ ...job.light, focal: job.ring.focal, sees: job.light.focal, height: job.ring.height, x: job.ring.x, y: job.ring.y });
 /** Whether what is in view then is wanted anew: another place, other light, or finer. */
 function wanted(job: Job, before: Job | null, s: NearSight, goes = 0.6): boolean {
   if (before === null || before.ring.of !== s.skin || before.light.focal !== s.focal) return true;
   const a = job.ring, b = before.ring, l = before.light;
-  if (before.fine < job.fine || goneBy(s, a.height, a.x, a.y, b.height, b.x, b.y) > goes) return true;
+  if (Math.abs((l.comes ?? 1) - (job.light.comes ?? 1)) > 0.02 || before.fine < job.fine || goneBy(s, a.height, a.x, a.y, b.height, b.x, b.y) > goes) return true;
   if (l.look !== s.look || l.black.some((c, n) => c !== s.black[n]) || Math.abs(l.day - s.day) > 0.004 || Math.abs(l.sunUp - s.sunUp) + Math.abs(l.sunE - s.sunE) + Math.abs(l.sunN - s.sunN) > 0.006 || l.sun.some((c, n) => Math.abs(c - s.sun[n]) > 0.004)) return true;
   // (Does the one before hold what is in view then? By its own middle: the compass goes round.)
   const k = b.round / a.round, lap = Math.round((a.c0 * k - b.c0) / b.round) * b.round, spare = 3 * k;

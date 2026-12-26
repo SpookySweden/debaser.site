@@ -106,6 +106,8 @@ function ownLook(look: GasLook, ink: number): GasLook {
 /** When each world's air came, so that it comes in over a moment and not at a blow: where the ball as it always was has just been seen (`wasOld`: the clock when it was last drawn so). */
 const came = new WeakMap<Skin, number>(), wasOld = new WeakMap<Known, number>();
 const COMES = 0.9;
+/** And its near clouds only when the two balls have gone over into each other (`from`: so long after that, seconds), rising out of their decks for so long (`in`): the first of a page's life in the middle of it were its dearest pictures. */
+export const RISES = { from: 0.03, in: 0.7 };
 /**
  * The two balls while one goes over into the other. Both drawn in every picture were twice a picture's work for a second on end: so, from `BOTH` cells across the radius up, they are drawn by turns, one a
  * picture, and the other's cells are those of a picture or two before. (`has`: the new one has been drawn.)
@@ -144,6 +146,9 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
   if (since === undefined) came.set(skin, (since = here.still || !(Math.abs(clock - (wasOld.get(one) ?? -Infinity)) < 0.25) ? -Infinity : clock));
   const part = Math.min(1, Math.max(0, (clock - since) / COMES));
   if (here.mine) GAS_NEAR.part = Math.min(1, Math.max(0, (v.r - 20) / 30));
+  // (Slowly at first: the nearest heads, the largest in the picture, are the first to rise.)
+  const t = (clock - since - COMES - RISES.from) / RISES.in, risen = t >= 1 ? 1 : t <= 0 ? 0 : t;
+  v.comes = risen ** 1.5; v.comesIn = risen < 1 ? (1.5 * Math.sqrt(risen)) / 60 / RISES.in : 0;
   const own = (): void => {
     const ringed = v.ring === undefined || v.height < 0 ? 0 : ringPart(v.r); // (Under the tops the air hides it.)
     if (ringed > 0) drawGasRing(pixels, w, h, v, look, s.which[n], ringed);

@@ -17,6 +17,8 @@ export type GasView = {
   cx: number; cy: number; r: number; height: number; focal: number;
   /** The height the wheel is taking it to (absent: it hangs still). */
   goes?: number;
+  /** How far the near clouds have come (0: there are none yet, 1 or absent: wholly): as they come they rise out of their decks, the nearest first (`near.ts` `toldTo`), and `comesIn`: how much of that a step is. */
+  comes?: number; comesIn?: number;
   /** The clock, in steps of a sixtieth, and how high the camera will be so many steps on (absent: nothing is foretold, what is near is worked out at once). */
   now?: number; later?: (steps: number) => number;
   /** Toward its sun, and the world's own frame, both in the frame facing it: x right, y down, z away. */
@@ -40,7 +42,7 @@ export type GasView = {
 
 /** A view with every field there, in one order, whatever it has none of said so: the browser makes the drawer's quick code for one shape of it, and threw that away each time a ring, a moon or the wheel's way came or went. */
 export const viewed = (v: GasView): GasView => ({
-  cx: v.cx, cy: v.cy, r: v.r, height: v.height, focal: v.focal, goes: v.goes, now: v.now, later: v.later, lx: v.lx, ly: v.ly, lz: v.lz, frame: v.frame, sun: v.sun, black: v.black, clock: v.clock, ground: v.ground,
+  cx: v.cx, cy: v.cy, r: v.r, height: v.height, focal: v.focal, goes: v.goes, comes: v.comes ?? 1, comesIn: v.comesIn ?? 0, now: v.now, later: v.later, lx: v.lx, ly: v.ly, lz: v.lz, frame: v.frame, sun: v.sun, black: v.black, clock: v.clock, ground: v.ground,
   two: v.two, ring: v.ring, ringOf: v.ringOf, sunWide: v.sunWide, moons: v.moons, dye: v.dye, still: v.still,
 });
 
@@ -210,7 +212,7 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
   DONE.fine = finest;
   // How much the clouds' height is to be seen: nothing while they are thinner than a fraction of a cell.
   // (Told line by line, below: a cloud `FAR_OFF` away is a few cells high.)
-  const FAR_OFF = toldTo(height, focal);
+  const { comes = 1, comesIn = 0 } = v, FAR_OFF = toldTo(height, focal) * comes;
   const relief = FAR_OFF > 0.002 ? 1 : 0;
   const inAir = depthNow(height);
   const [sr, sg, sb] = v.sun;
@@ -239,7 +241,7 @@ export function drawGas(pixels: Uint32Array, w: number, h: number, v: GasView, l
       if (UP[g] > highest) highest = UP[g];
       if (UP[g] < lowest) lowest = UP[g];
     }
-    tendRing({ skin, look, ink, focal, height, x: camX, y: camY, perEast: perRad / cosLat, perNorth: perRad, sunUp, sunE, sunN, sun: v.sun, day: 1.04 * clamp01(sunUp + 0.1) ** 0.62, black: [v.black & 255, (v.black >>> 8) & 255, (v.black >>> 16) & 255], finest }, { from, to, highest, lowest, now: v.now, later: v.later, still: v.still === true });
+    tendRing({ skin, look, ink, focal, height, x: camX, y: camY, perEast: perRad / cosLat, perNorth: perRad, sunUp, sunE, sunN, comes, comesIn, sun: v.sun, day: 1.04 * clamp01(sunUp + 0.1) ** 0.62, black: [v.black & 255, (v.black >>> 8) & 255, (v.black >>> 16) & 255], finest }, { from, to, highest, lowest, now: v.now, later: v.later, still: v.still === true });
     struck = SPARKS.some((p) => p.light > 0);
     const it = ringShown();
     findAll(it, cols * lines, round, camX, camY, perRad / cosLat, perRad, height, ((camX - it.x) / perRad) * cosLat, (it.y - camY) / perRad, stands === Infinity ? Infinity : stands + 0.03, struck);

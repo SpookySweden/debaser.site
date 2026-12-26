@@ -55,6 +55,8 @@ export type NearSight = {
   skin: Skin; look: GasLook; ink: Float32Array; focal: number;
   /** The picture's own focal length, where the ring is a coarser one (`toldTo` goes by that). */
   sees?: number;
+  /** How far the near clouds have come (`draw.ts` GasView). */
+  comes?: number; comesIn?: number;
   /** The camera: its height over the middle top, its place on the map, and the map's squares a radian east and north. */
   height: number; x: number; y: number; perEast: number; perNorth: number;
   /** The sun as seen from there: up, east and north; its colour; how much day there is. */
@@ -207,7 +209,7 @@ function gather(s: NearSight, from: number, to: number): void {
   const mid = (from + to) / 2, half = (to - from) / 2 + 2, round = ringRound(s.focal), perTurn = round / (Math.PI * 2);
   const flat = Math.max(0.12, Math.hypot(s.sunE, s.sunN)), lx = (s.sunE / flat) * DEEP * s.perEast, ly = -(s.sunN / flat) * DEEP * s.perNorth, falls = Math.max(0.16, s.sunUp) / flat;
   const camera = s.height / DEEP;
-  told = toldTo(s.height, s.sees ?? s.focal) / DEEP;
+  told = (toldTo(s.height, s.sees ?? s.focal) * (s.comes ?? 1)) / DEEP;
   /** One head at (`e` east, `n` north), as wide as `r`, its middle `z` high. */
   const put = (e: number, n: number, r: number, z: number, thin: number, kind: number, ice: number, dust: number, lit: number, seed: number): void => {
     const far = Math.sqrt(e * e + n * n);
