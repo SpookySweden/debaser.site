@@ -10,6 +10,7 @@ import { BLOCK, CUTS, type BlockSays } from './block-words';
 import { forgetGo, goOf } from './click-go';
 import { ease, RESCALE_FROM, SPREAD_TO, STILL_FROM } from './cycle';
 import type { OmegaState } from './dive';
+import { trueRails } from './drawing-out';
 import { advance, H, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
 import { speedNow } from './sandbox';
 import { CYCLICAL_CLOCK, minutesOf, panesShown, sparkleOn, type CyclicalState } from './sim';
@@ -248,7 +249,8 @@ function askSlice(b: Block, cosmos: CyclicalState): void {
 
 /** The cut put in the universe's place: from here on WHOLE, the web and a galaxy's sky are of what lies on it. */
 function takeCut(b: Block, cosmos: CyclicalState, sliced: Sliced): void {
-  const first: Universe = { cycle: cosmos.cycle, rails: cosmos.rails };
+  // (THE DRAWING OUT: a cut is made from where things truly stand; WHOLE draws it out as it does the map.)
+  const first: Universe = { cycle: cosmos.cycle, rails: trueRails(cosmos.rails) };
   const map = makeCut(first, sliced.slice);
   b.cut = { first, map, entered: false, leaving: false, fresh: sliced.f };
   Object.assign(cosmos, { cycle: map.cycle, rails: map.rails, gooCell: new Int32Array(map.cycle.goo.n) });

@@ -73,3 +73,58 @@ The look is accepted and the film has been shown. On `main` it lies switched off
 **A claim for it, red first on today's code:** from setting off until ten seconds after arriving, no picture does more than its share, counted in pieces of work and not in milliseconds; and the air stands within a second of arriving.
 **Your own machine is no laptop:** measure by turns, off beside on, six pairs, and say what falls by how much; the laptop has the last word, and that isn't yours to run.
 **Branch: `claude/gas-air`,** from newest `main`. `claude/gas-world` is closed. Last subject: **`GAS AIR READY`**.
+
+## 26 December, 03:40Z: 22d80cbfd timed in the owner's window: BY A CLICK IT HOLDS, BY THE WHEEL NOT YET (coordinator)
+A report as one wishes them, and the find about the first buffer is helping two other lanes already. It lands switched off as it is. Six pairs each, plain node, 600 x 323, middle / one in twenty:
+| | Today | The way now |
+|---|---|---|
+| by a click | 9.1 / 17.6, over 35 ms 28 | **10.1 / 17.2, 26;** the air there on arriving six of six; the first second after arriving 17.5 / 40.9 -> 13.7 / 20.4 |
+| among the first near clouds (zoom under 0.03) | - | 12.2 / 20.1, six over 35, one of 75 ms |
+| **by the wheel** | 10.2 / 18.1, 13 | **11.2 / 23.9, 32** (two more allowed) |
+
+**What lies in the slow pictures, the same places in every run;** 98 of 100 of it is the page's own work, not waiting:
+1. **A second BEFORE the air, zoom 0.17 to 0.066, 37 to 42 ms:** the striped ball large (`bandedDisc`) AND a picture of practising (`practise`: `drawGas`) in one and the same picture. Never more than one of the two in a picture; and practising gives way to whatever the eye sees.
+2. **The picture in which the air comes, 38 to 58 ms.** Not named yet: name it first (`flight.cjs --names`, by the wheel).
+3. **0.4 to 0.8 s after it, zoom 0.027 to 0.02, 36 to 73 ms:** the FIRST NEAR CLOUDS of the page's life (`drawGas`: `paint`, `topsBlock`) in the middle of the two balls going over into each other (`goOver`). No near clouds until the going over has ended; and they are practised at the size they are first seen in, so that their first picture isn't the first one ever. By a click the same first near clouds take 39 to 75 ms.
+
+**Aim, by the wheel:** at most two more pictures over 35 ms than today, one in twenty under 18.5. By the click nothing gets worse. The look stays: at rest cell for cell, the going over as even as now; if the near clouds come half a second later by the wheel, that is allowed: say so.
+**Memory** stays where it is (134 MB; no more), and no growth the second time.
+**A claim for it, red first on 22d80cbfd:** rolled to from its own sun, no picture holds two of these three: the large striped ball, practising, the going over with near clouds.
+**Branch `claude/gas-air-2`, from 22d80cbfd with newest `main`;** `claude/gas-air` stays as it is, it is being landed. Last subject: **`GAS AIR 2 READY`**.
+
+## What each slow picture did, by name (the shipper, 26 December, 03:42Z)
+
+`Temp/gas-air/flight.cjs --wheel --names --over 25` at 22d80cbfd, 600 x 323, real Chrome on one of GitHub's computers, two flights alike
+(the tool asks for `playwright`, which isn't there: `playwright-core` with `channel: 'chrome'` works). Seconds after arriving; ms of the
+whole picture, then of its parts. A picture over 25 came 20 and 21 times in 14 seconds, today 1 to 4 times.
+
+| When | Zoom | ms | What lies in it |
+|---|---|---|---|
+| in the flight, 1.0 and 0.5 s before arriving | 0.43 | 28 to 30 | one practised picture takes 11 to 22 of it by itself |
+| 0.5 to 0.85 s | 0.26 to 0.2 | 26 to 34 | the striped ball 9 to 16 AND a practised picture 3 to 4, in most of them two steps |
+| 1.2 to 1.3 s | 0.16 to 0.14 | 25 to 36 | a practised picture 10 to 11 (`paint` 7 to 9, `anyBlock` 5) beside the ball's 5 to 7 |
+| 3.55 s, as the air comes | 0.019 | 30, 31 | `goOver` 23 to 25: the new ball 20 to 22, the kernel's first call (`js-to-wasm`) 5 to 6 |
+| 3.9 s | 0.024 to 0.026 | 41, 64 | THE DEAREST: `goOver` 34 and 51, all of it the new ball's first near clouds: `paint` 24 to 29, `findAll` 15, `followAll` 10, `edgeBlock` 5 to 8, `topsBlock` 7 |
+
+So the practising is no longer one small piece once the ball beside it is large, and the first near clouds are met for the first time
+while the two balls go over into each other. Luke's own computer has the same places, dearer (36 to 73 ms).
+
+## The ringed world in the owner's window, by a click: misses by its slow pictures, nearly all IN THE FLIGHT (the shipper, 26 December, 04:18Z)
+
+22d80cbfd, HOME 0 3, 600 x 323, in among its clouds to zoom 0.006, 26 s, six pairs. Off -> on, middle / one in twenty, ms:
+
+| Stretch | Off -> on | Over 35 ms, six pairs together | |
+|---|---|---|---|
+| the whole | 9.8 / 15.6 -> 10.4 / 17.6 | **32 -> 52** by the clock; by the thread's own work 31 -> 33 | **misses (two more allowed)** |
+| the flight's first second | 9.9 / 35.4 -> 10.5 / 39.3 | 16 -> 21 | |
+| **the flight after it** | 7.9 / 18.0 -> 9.8 / 22.4 | **2 -> 22** | here is most of it |
+| the first second there | 15.3 / 28.9 -> 12.6 / 17.0 | 12 -> 0 | today's hitch is gone |
+| among its clouds | 10.3 / 15.0 | 9, in six runs | fits |
+
+**Where, the same in every run:**
+1. **In the flight, 0.8 to 2.3 s after setting off** (8.6, 8.3, 8.1 and 7.0 s before arriving): 36 to 50 ms, up to 69 in the picture 8.5 s before. To the green world by a click there was hardly any of it (0 -> 1): so ask what the RINGED one makes there that the green one doesn't.
+2. **The first near clouds,** 3.0 to 3.4 s after arriving, zoom 0.025 to 0.023: 37 to 80 ms, once or twice in five runs of six. It is the very piece you have as point 3 above; by a click to the green world it lies at 3.1 to 3.4 s, by the wheel at 0.4 to 0.8 s after the air. **One piece behind all three flights: mended once it helps everywhere, so it comes first.**
+
+**Look at this before you mend the flight:** by the clock there are 20 more slow pictures, by the drawing thread's own work only 2. So in the flight most of what is new is not work of that thread: it is held up. By what isn't known (a helper that takes its turn, memory being cleared, waiting for the card are guesses). Name it first; smaller pieces of drawing won't mend a wait.
+
+**The three flights in the owner's window now:** the green world by a click holds (28 -> 26), by the wheel misses (13 -> 32), the ringed one by a click misses (32 -> 52). The laptop's six pairs follow. **GAS AIR 2 READY means all three hold,** none of them bought with another.

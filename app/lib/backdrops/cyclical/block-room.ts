@@ -6,7 +6,9 @@ import { newSlid, placeFound, SIXTHS, stillMine, type Slid } from './block-slid'
 import { fullOf, GRAIN, type RoomDust } from './block-thread';
 import { addRun, bringPart, FALLS, roomTurned, startRuns, turnRuns, type Kind } from './block-turned';
 import { spreadAt } from './cosmology';
+import { trueRails } from './drawing-out';
 import { ease } from './cycle';
+import { goingRound } from './sheet';
 import { BY_HOLE } from './drawing-in';
 import { dwarfInk, dwarfsOf, type Dwarfs } from './dwarfs';
 import { FALL, H, type Cycle } from './rails';
@@ -445,7 +447,8 @@ function swarmOf(of: object, make: () => Swarm): Swarm {
 type Seat = { ox: number; oy: number; middle: number; ws: number; hs: number };
 export function seatAt(cosmos: CyclicalState, x: number, y: number, { bw, bh, cells }: Chart): Seat {
   const k = spreadAt(cosmos.rails.f);
-  const view = viewAt(bw, bh, { x, y, z: 1 / k }, k);
+  // (THE DRAWING OUT is the map's: the room goes round as always, and has everything where it truly stands.)
+  const view = goingRound(() => viewAt(bw, bh, { x, y, z: 1 / k }, k));
   const middle = fold(y * cells - view.oy - bh / 2 + view.hs / 2, view.hs) - view.hs / 2 + bh / 2;
   return { ox: view.ox, oy: y * cells - middle, ws: view.ws, hs: view.hs, middle };
 }
@@ -472,7 +475,8 @@ const dustSwarm = (dust: RoomDust): Swarm =>
     const count = dust.tint.length;
     return { moves: dust.moves ?? null, count, x: dust.x, y: dust.y, z: dust.z, full: grainsAll(count, 0), reach: grainsAll(count, 1), luck: dust.order.luck, pack: dust.pack ?? packed(count, dust.x, dust.y, dust.z, dust.moves ?? null, () => GRAIN.full, () => GRAIN.reach, dust.order.luck), from: dust.order.from };
   });
-function ownSwarm({ rails, cycle }: CyclicalState): Swarm {
+function ownSwarm({ rails: seen, cycle }: CyclicalState): Swarm {
+  const rails = trueRails(seen);
   const { depth, reach, full } = standsOf(cycle);
   const own = swarmOf(cycle, () => ({ pack: null, moves: null, count: depth.length, x: rails.matterX, y: rails.matterY, z: new Float32Array(depth.length), full, reach, luck: Uint8Array.from(depth, (_, i) => Math.imul(i, 0x9e3779b1) >>> 24), from: null }));
   // (One falling into its hole goes to its hole's depth.)
@@ -1153,11 +1157,12 @@ export function layRoom({ ink: inks }: Room, pixels: Uint32Array, env: EngineEnv
 /** The black holes, as small and as quiet as the map has them: one on the cut whole; one off it less and less, the farther it is, to nothing at half the usual gap. */
 export function layHoles(things: Things, look: Look, chart: Chart, pixels: Uint32Array, env: EngineEnv): void {
   const { cosmos, places, spacing } = things;
-  const { cycle, rails } = cosmos;
+  const { cycle } = cosmos;
+  const rails = trueRails(cosmos.rails);
   const { x0, y0, bw, bh, cells } = chart;
   const [c, s] = [Math.cos(look.a), Math.sin(look.a)];
   const k = spreadAt(rails.f);
-  const view = viewAt(bw, bh, { x: look.x, y: look.y, z: 1 / k }, k);
+  const view = goingRound(() => viewAt(bw, bh, { x: look.x, y: look.y, z: 1 / k }, k));
   const middle = fold(look.y * cells - view.oy - bh / 2 + view.hs / 2, view.hs) - view.hs / 2 + bh / 2;
   const floor = env.ground === undefined || env.ground === 0 ? pixel(0, 0, 0) : env.ground;
   const goes = look.rings ? spacing / 2 : HALF_CUT;

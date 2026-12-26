@@ -1,6 +1,7 @@
 import { mix, pixel } from '../engine';
 import { LIFT, baseOf, liftsOf, openAt } from './lift';
 import { H, W, hash, type Cycle, type RailState } from './rails';
+import { wayOn } from './sheet';
 
 /**
  * CYCLICAL OMEGA, DIVE part 4, THE WAY YOU CAME: THE WEB IS THE SKY (DIVE.md; Luke, 2026-12-11: "you really feel yourself going
@@ -44,8 +45,6 @@ export type SkyCamera = {
 /** `k`: GL6b's spread, the web's places drawn that much further apart (`spreadAt`); 1 when left out. */
 export type SkyWeb = { readonly w: number; readonly h: number; readonly x: number; readonly y: number; readonly height: number; readonly k?: number };
 
-/** The shortest way round a thing that goes round. */
-const nearest = (v: number, span: number): number => v - span * Math.round(v / span);
 
 /**
  * The sky of galaxy `dot`, entered from the web as `web` stood, its far end seen by `camera`. `inkOf(i)`: the web's ink for dot
@@ -61,8 +60,8 @@ export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, 
   const scale = (base * (web.k ?? 1)) / camera.focal;
   // Where a dot is in the web camera's frame (across, down the screen, ahead), in units where the galaxy's camera draws it alike.
   const at = (i: number): [number, number, number] => [
-    nearest(matterX[i] - web.x, W) * scale,
-    nearest(matterY[i] - web.y, H) * scale,
+    wayOn(matterX[i] - web.x, W) * scale,
+    wayOn(matterY[i] - web.y, H) * scale,
     web.height - open * lift[i],
   ];
   // The web camera turned to look straight at the galaxy entered: its forward is the galaxy, its right kept level.
@@ -80,8 +79,8 @@ export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, 
   let there = 0;
   for (let i = 0; i < count; i += 1) {
     if (i === dot || matterIn[i] === 1) continue;
-    const x = nearest(matterX[i] - web.x, W) * scale;
-    const y = nearest(matterY[i] - web.y, H) * scale;
+    const x = wayOn(matterX[i] - web.x, W) * scale;
+    const y = wayOn(matterY[i] - web.y, H) * scale;
     const z = web.height - open * lift[i];
     gaps[i] = (x - gx) ** 2 + (y - gy) ** 2 + (z - gz) ** 2;
     there += 1;
