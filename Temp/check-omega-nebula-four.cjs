@@ -97,7 +97,7 @@ if (plant === null || plant === 'anew') {
   ride({ told: '0', size: '240x130', met: 'near,inside', rest: 2.6, rests: 3, thin: 5, stop: 0.75, watch: '1', swaps: plant === null ? [] : PLANTS[plant] }, (_, i) => { n = i.n + 1; off = i.off; });
   console.log = say;
   const stops = [...new Set(asked.filter((q) => q[1] < 2.3).map((q) => q[0]))], fires = stops.filter((k) => asked.some((q) => q[0] === k && q[2])).length, per = asked.filter((q) => q[1] < 2.3 && !q[2]).length / Math.max(1, stops.length);
-  lines.push({ ok: stops.length >= 3 && fires >= stops.length * 0.6 && per <= 2.2, say: `time for the fine dots: at ${fires} of ${stops.length} stops from 2.3 of its sizes inward they are asked for within three seconds (60% wanted), and ${per.toFixed(1)} new pictures a stop (2.2 allowed)` });
+  lines.push({ ok: stops.length >= 3 && fires >= stops.length * 0.6 && per <= 3, say: `time for the fine dots: at ${fires} of ${stops.length} stops from 2.3 of its sizes inward they are asked for within three seconds (60% wanted), and ${per.toFixed(1)} new pictures a stop (3 allowed)` });
 }
 for (const { ok, say } of lines) console.log(`${ok ? 'ok  ' : 'FAIL'} ${say}`);
 const bad = lines.filter((q) => !q.ok).length;
