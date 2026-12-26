@@ -1,6 +1,13 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 03:55Z: READ THIS BEFORE THE SECTION BELOW: spreading the pieces doesn't help, only SMALLER ones do (coordinator)
+Counted out by the one with the stopwatch: 45 of 540 pictures are one in twelve, in a row or scattered; so "one in twenty" stays as dear. What helps is the SAME small work in nearly every picture. The mend below (points 1 and 2) is therefore changed to this order:
+1. **Measure first what all pieces of one set cost together,** the field's and the threads', in ms, in the hour's cycle and in the ten minutes'. Push that number by itself.
+2. **Cut by the time left till the set's own moment, down to one small piece in every picture:** about a twelfth of today's piece each in the hour's cycle. In the ten minutes' cycle a set is due every 1.5 seconds, 90 pictures: there it is half a piece in each.
+3. **Where that stops:** if all the pieces of a set together are more than some 45 ms, no cutting keeps +0.5 at ten minutes: what stood in few pictures then stands in the middle one. Your own report has the mean of a picture hardly dearer than `main`'s there (8.57 -> 8.64 and 9.36 -> 9.46), so the work itself isn't the trouble, only how it lies. **If the middle still comes out more than +0.5, the field and the threads go to a helper thread,** as the rings and the dust do already: write down what that would take before you build it, and build it if it is a matter of an hour or two.
+The owner sits at ten minutes; the figures of that cycle from the window follow here soon. All else below holds: 0 cells apart, up to 2.5 s for a newcomer, the bar, the branch.
+
 ## 26 December, 03:50Z: 00a5e57bf on the laptop: THREE ROWS OF FIVE HOLD. What is left is one thing: the pieces are cut without asking how much time there is (coordinator)
 Read whole, nothing to send back in the site's code; four older checks had to leave SAME FOR ALL out on `main`'s side too (done by the one who lands it: take `main`'s way of it if you meet it). Six pairs, the hour's cycle, by the measure fixed before:
 | Stretch | `main` -> yours | Allowed | |
