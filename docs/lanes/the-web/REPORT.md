@@ -136,3 +136,19 @@ Branch `claude/the-web`. All switches are off (`JOURNEY`, `UNDER`, `LAST_GULF`);
 - **What isn't as in nature:** 1.20 against 1.01 at the level faces. In 456 an upright thread still stands near each side of the map; in 500 none.
 - **Claims:** `walls` in `check-omega-web-depth` asks both cloths now, the first at three universes, bar 1.3 (it was 3, on the fine one alone); planted: no waves made to agree, and the old short way: both red. All 84 claims of that check hold. **Cost:** the first cloth 4.8 s where it was 4.0, in a helper, on this slow machine.
 - **Board** (`board/13/`): everything inside the map cell for cell as before; `shape`, `2`, `1-4` have another web beyond the map, as full and as fine, without the boxy order of before. **Film** (`film/round-12-no-frame.mp4`): no light leaps by more than 19 in 100, 7.3 ms in the middle, 14.3 one in twenty. `npm run verify` and the way out's claims (`check-omega-out`) hold.
+
+## FIXED RUNGS (26 December; `growths` in `web-zoom.ts`, by the feedback of 03:51Z)
+A run goes by the same growths whatever the moment, each 1.22 times the last from 0.0096 on, and now as the last. Before, fourteen steps were counted back from now, so every new chain of patches was another web.
+**How far threads stand from the same web gone through with steps half as long** (cells of a picture 600 wide: the middle one, nine of ten; in brackets how many thread cells there are, of 100 of the true; `Temp/THE-WEB/rungs.cjs`, universe 456):
+| Minute, place, depth | As it was (15 steps) | 1.22 (17 to 20) | 1.35 (12 to 14) | 1.5 (9 to 11) | 1.8 at first to 1.15 at last (13, 14) | The web about another middle |
+|---|---|---|---|---|---|---|
+| 14, tenth, 2 | 3.0, 8.7 (76) | 0, 1.0 (96) | 0, 1.0 (94) | 0, 1.0 (91) | | 0, 2.0 |
+| 14, tenth, 3 | 36.6, 59.7 (50) | 0, 1.4 (104) | 0, 2.0 (105) | 1.0, 6.0 (134) | | 0, 2.4 |
+| 30, fourth, 3 | 6.7, 24.0 (63) | 0, 1.4 (97) | 0, 2.0 (98) | 1.0, 3.4 (99) | 1.0, 3.0 (92) | 1.0, 4.8 |
+| 30, fourth, 4 | 15.3, 46.7 (30) | **2.4, 5.4 (91)** | 6.2, 15.1 (50) | 7.8, 19.6 (46) | 5.8, 15.2 (85) | 2.4, 6.0 |
+| 14, sixth, 4 | 10.9, 28.9 (60) | **1.0, 2.8 (95)** | | | 2.4, 6.7 (88) | 2.4, 6.4 |
+
+- **1.22 was taken** (feedback of 05:10Z: the narrow ones first). Down to depth 3 rungs of 1.35 are as good and cost less than before; at depth 4 they aren't, half of the threads are missing. The web of before was farther from itself than any of these: it began at too late a growth.
+- **The price:** 17 to 20 steps where there were 15. A set of runs to depth 4 takes 26 to 31 s on this machine where it took 19 to 26.
+- **One thing against 1.22, measured:** two chains six seconds apart lie 5 and 13 cells apart at depth 4 at minute 30 (3 and 9 at minute 14), where the old ones lay 1 and 3, and rungs that begin at 1.8 and end at 1.15 lie 1 and 4. Why, I haven't looked into. **Those mixed ones are the next thing to try:** no more steps than before, nearly as true, and steadier. It is one line.
+
