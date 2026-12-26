@@ -22,7 +22,8 @@ function ride(nets) {
   for (const want of list('offs', '1.6,0.9,0.4')) {
     let zoom = g.visit.zoom, yaw = 0, pitch = 0; const hold = () => Object.assign(g.visit, { zoom, shown: zoom, yaw, pitch }), draw = () => { hold(); p.step(1000 / 60); hold(); p.draw(); while (line.length > 0) line.shift()(); };
     lookAt(p, c); [yaw, pitch] = [g.visit.yaw, g.visit.pitch];
-    let [lo, hi] = [1e-3, 1e5]; for (let k = 0; k < 40; k += 1) { zoom = Math.sqrt(lo * hi); hold(); p.step(1); if (off() < want) lo = zoom; else hi = zoom; }
+    // (No nearer than the page lets one: from 1e-3 on one stood INSIDE the star, and its face filled the screen from one picture to the next: a flash of 19 of 255 that no visitor can meet, 2026-12-26.)
+    let [lo, hi] = [0.5, 1e5]; for (let k = 0; k < 40; k += 1) { zoom = Math.sqrt(lo * hi); hold(); p.step(1); if (off() < want) lo = zoom; else hi = zoom; }
     for (let k = 0; k < 60 * 14; k += 1) draw();
     for (const speed of list('speeds', '0.004,0.01,0.02')) {
       for (let k = 0; k < 90; k += 1) { yaw += speed / 60; draw(); }
@@ -40,6 +41,7 @@ const told = (film) => {
 };
 const [on, no] = [ride(true), ride(false)];
 on.forEach((a, k) => { const b = no[k], [s, t] = [told(a.film), told(b.film)]; let [apart, most] = [0, 0]; for (let n = 0; n < N; n += 1) for (let i = 0; i < W * H; i += 1) { const d = Math.abs(a.film[n][i] - b.film[n][i]); apart += d; if (d > most) most = d; }
+  if (Math.abs(a.off - a.want) > 0.05) console.log(`TURN ${kind}: ${a.want} can't be had from its nearest sun, stood at ${a.off.toFixed(2)}`);
   const say = (q) => `middle ${q.mid.toFixed(3)}, most ${q.most.toFixed(3)}, jerk ${q.jerk.toFixed(4)}, there and back ${q.back.toFixed(1)}`;
   console.log(`TURN ${kind} ${a.off.toFixed(2)} off, ${a.speed} a second: KEPT ${say(s)} | ANEW ${say(t)} | apart ${(apart / N / W / H).toFixed(3)} on the mean, ${most} at most; clouds drawn ${a.seen.drawn}, within ${a.seen.within}`);
   if (a.speed === list('speeds', '0.004,0.01,0.02').at(-1)) { const map = new Uint32Array(W * H); for (let i = 0; i < W * H; i += 1) { const q = Math.min(255, 8 * Math.abs(a.film[N - 1][i] - b.film[N - 1][i])); map[i] = (0xff000000 | (q << 16) | (q << 8) | q) >>> 0; } cards.push(a.last, b.last, map); } });
