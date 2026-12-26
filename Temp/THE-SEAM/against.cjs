@@ -17,4 +17,6 @@ function compare(was, now, w, h, how) {
   const T = 32, R = 7, offs = []; for (let y0 = R; y0 + T < h - R; y0 += T) for (let x0 = R; x0 + T < w - R; x0 += T) { const at = (dx, dy) => { const c = []; for (let y = 0; y < T; y += 2) for (let x = 0; x < T; x += 2) c.push([(y0 + y) * w + x0 + x, (y0 + y + dy) * w + x0 + x + dx]); return corr(A, B, c); }; const zero = at(0, 0); if (zero === null || Math.min(zero.va, zero.vb) < 0.35) continue; let best = [zero.r + 0.02, 0]; for (let dy = -R; dy <= R; dy += 1) for (let dx = -R; dx <= R; dx += 1) { const c = at(dx, dy); if (c !== null && c.r > best[0]) best = [c.r, Math.hypot(dx, dy)]; } offs.push(best[1]); }
   offs.sort((p, q) => p - q); return { light, same, off: offs.length < 4 ? 0 : offs[Math.floor(offs.length * 0.9)], mean: sb / n, lit: (100 * lit) / b0.length };
 }
-module.exports = { compare };
+/** Two pictures of one place: how far they are the same web, a thread allowed to lie a cell or two beside (the threads run together over three). */
+function oneCloth(a, b, w, h, at) { const soft = (px) => { const s = Float32Array.from(px, (v) => Math.sqrt(grey(v))), p = blur(blur(s, w, h, 2), w, h, 2), q = blur(blur(s, w, h, 12), w, h, 12); return p.map((v, i) => v - q[i]); }, A = soft(a), B = soft(b), cells = []; for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (Math.abs(x - at.x) > 16 || Math.abs(y - at.y) > 16) cells.push([y * w + x, y * w + x]); return corr(A, B, cells).r; }
+module.exports = { compare, oneCloth };

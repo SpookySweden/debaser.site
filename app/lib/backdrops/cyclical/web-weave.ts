@@ -2,7 +2,7 @@ import { LEAF, perOf, rankOf, roundOf, waysOf, type Leaf, type V3 } from './web-
 import { DRAWN, readTide, tideHad, tideOf, type Laid } from './web-strands';
 import { WEAVE_KERNEL } from './web-weave-kernel';
 import { pow, TILE } from './web-zoom-law';
-import { bared, falls, readsOf, slopeIn, tileAt, tried, type Law, type Reads, type Room, type Run, type Step } from './web-zoom';
+import { bared, falls, readsOf, ready, slopeIn, tileAt, tried, type Law, type Reads, type Room, type Run, type Step } from './web-zoom';
 
 /**
  * THE WOVEN WEB: thin cloths, each a flat sheet of the even beginning (`web-leaves.ts`), folded by the same gravity as the web. The web's own run (`web-zoom.ts`) pushes a sheet all three ways: that bends, tilts and gathers it. What that run's mesh can't hold, the sheet's
@@ -141,6 +141,7 @@ export function gathered(room: WeaveRoom, ground: Ground, leaves: readonly Leaf[
   const { run, take } = room;
   const F = (): Float32Array => floats(room);
   const start = room.mark();
+  if (near.of !== far.of) ready(room, far);
   tried(room, (whole) => {
     const going = leaves.map((leaf) => laidOut(room, ground, leaf));
     // The ripples: every tile their dots can hold.

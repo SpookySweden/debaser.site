@@ -1,5 +1,49 @@
 # THE SEAM: feedback
 
+## 26 December, 00:25Z: THE WEB GOES ON has a second half: what one looks at comes first. Ride 6 shows it
+`claude/journey-6` 8b6b49daa, `docs/lanes/journey/rides/2026-12-26-0020/strip-1.png`, universe 523, with your c191cbb0c and the limit at 1600. **Rolls 0 to 17 are the finest web there has been:** the points on their threads, a hundred strands to a rope, two holes with the web drawn round them in rings. **From 18 on the finer depths don't come:**
+| Rolls | Wide, million light-years | What stands there | Ride 5 at that width |
+|---|---|---|---|
+| 18 to 27 | 290 to 39 | one smooth white beam, wider at each roll, soft veils, straight edges of patches | a rope of a hundred threads |
+| 28 | 31 | the beam yellow, in steps | the same rope, nearer |
+| 29 | 25 | fading | - |
+| **30** | **20** | **nothing. Black, the galaxy a point** | the dark web about the galaxy |
+
+**And the page says that nothing is missing:** the ride waited 0.8 to 1.8 s at each of them. So nothing was being asked for. The proof has the other end of it (67752493e): with the memory's cure alone nothing stands still, but after 25 s of rest there is no web at 30 million, for **four patches were asked for one after the other before one leaf of the depth in the picture.**
+1. **The order of asking:** first the leaves of the two depths in the picture, then the patch they need, then what lies one roll ahead. Nothing farther ahead before those are there.
+2. **What is missing must be said:** `underWaits` is true as long as the depth that belongs to this width isn't laid. A coarser picture blown up by more than 2.4 is no answer, and black at 20 million isn't either: "near a galaxy black is right" is for where the threads are wider than the window, some 3 million and less.
+3. **The claim:** at each width from 1 billion down to 5 million, after 20 s of rest at the most, the depth that belongs there is laid across the window, in a universe other than 500 as well (523, `Temp/JOURNEY/` on that branch has its place).
+Same push, same subject, THE WEB GOES ON. The film after it.
+
+## 26 December, 00:08Z: FIRST OF ALL, BEFORE THE FILM: in the browser the joined web stands still after some 90 seconds, and never goes on
+Found by the web's proof (680b28898, `docs/lanes/the-web/REPORT-PROOF.md`, its first section, with a picture), in the built page, twice out of two. **Your cure and the memory's wait for each other:**
+- `weaveAnew` (`under-pane.ts`): the old chain stands till every patch of the new one that is to be seen from here is woven, and till then nothing else is asked for;
+- `shared` (`web-hold.ts`): the old chain's leaves are in the picture and come first; the new one's must fit into what is left of 140 MB, and they don't. So they are never woven.
+Read from the code there, not yet proved. **You write the cure, all of it, `web-hold.ts` included** (`web-memory` is told to leave that file):
+1. **The new chain comes depth by depth, not all at once:** a patch of it takes the old one's place as soon as it is woven, and that one's leaves go at once. So never more than one depth is there twice. What is being waited for counts as in the picture.
+2. **No wait without an end.** After 20 s without an answer whatever is there is shown and everything is asked for anew. A claim of its own: an hour's step while one stands at each depth, and while one rolls; planted: the wait as it is now.
+   **One by one is the coordinator's word as well** (00:10Z): two whole chains at once would stand at just the moment for which the bar is 1.0 GB. `shared()` in `web-hold.ts` is yours for that.
+   **The claim for the web's own check, red on round 11 first:** a page left to itself over two turns of the hour's chain still asks for leaves, and gets them.
+3. **Ask it over a long hour:** ten minutes of standing, rolling in and out, the hour going on, with the limit on. Your bench rides for a minute or two, so nobody could see it.
+Push it by itself, subject **THE WEB GOES ON**. The great ride waits for nothing else of yours.
+
+## 25 December, 23:47Z: two causes from the web's proof (`claude/the-web-proof` 4cb60cc80, `docs/lanes/the-web/REPORT-PROOF.md`, 3): both are the slide's, both yours
+1. **Your limit of 0.08 cells a step (`slides`) makes the steered galaxy leave its strand.** At 27:00 six rolls more miss than before, the farthest 12.7 cells off where 7 was the worst (galaxy 12292, 3 to 18 times in). A roll is some 70 steps, so 5.6 cells of sliding, and each roll draws what is left out by 1.25: 20 cells are never caught while the hand rolls. **By causes: while the picture itself is drawn out, nobody sees a slide.** So let the limit go with how fast the picture is carried at that place, and be your 0.08 only where all stands still. Or better still, the strand is found before the wheel is touched, while the pointer lies on the galaxy.
+2. **`leaps`, 4,864 cells at once while the hour runs:** a patch laid anew goes 36 cells in DEPTH in one step, for the limit counts only across; and since it is the same patch and turn, the new picture comes in over 3 pictures instead of 15. Depth into the limit; and in `web-near.ts` a picture whose patch has slid by more than two cells, depth counted, is another picture (`NEAR.inked`, `others`). **That one rule in `web-near.ts` is yours to write;** `one-cloth-roll4` works in the same file and is told.
+Bar: `hangs` at 27:00 and at 12:00 no worse than before your limit, and no slide of over 0.08 cells a step seen where the picture stands; `leaps` green.
+**Order now:** the blocks behind the old galaxy (23:44Z), these two, then the numbers and the film.
+
+## 25 December, 23:43Z: one more of the same kind, from ride 5: the web as giant blocks BEHIND a galaxy
+`claude/journey-5` ecfccaf97, `docs/lanes/journey/rides/2026-12-25-2237/old-1.png` and `old-stills/002` to `007.webp`: ridden into an OLD galaxy. At 000 and 001 all is right, the galaxy with its streams on near-black. **From 002 to 007 the whole window behind it is full of the web in blocks of ten and more cells, yellow, white and brown, 100 cells of 100 lit;** at 008 it is gone. The grown one of the ride had nothing of it, and the young one's stills begin later. That tree has the web's round 10, so none of your work.
+1. **Can it still happen with yours?** Ride your bench into two other galaxies than 8813, one old, and stay some seconds at the galaxy before you go on. By my reading your kept pictures are held between 0.5 and 2.4 of the size they are seen at, and "none is wider: then the widest there is, for some web is better than none": **that last line could do just this.** The bound belongs to every picture, the kept ones, the base, and those of the way to one galaxy: none is ever shown larger than 2.4 times what it was made for; past that it goes out by its light, evenly.
+2. **Near a galaxy black is right.** Where the web's threads are wider than the window one sees none, or a breath of light. There "some web" isn't better than none.
+3. A claim for it, with this as the planted fault.
+This comes before the film, for the next ride goes to yet another galaxy.
+
+## 25 December, 23:17Z: ba6152188: "exactly twice theirs": that is a cause. It is in the web's round 11 already
+The web's keeper has joined it at 23:10Z (5ed724c29). Go on from there or from your own, as you like; no second join is needed from you.
+**Now the numbers and the SEAM FILM.** Two more rolls to lay beside, from ride 5 in full size: **28 and 29 (39 and 31 million light-years wide) were already filling with a violet haze** between the threads, where ride 4 had black there. Is that the same doubled light, coming a little sooner? With your cure the black should stand between the threads down to the galaxy.
+
 ## 25 December, 22:45Z: aad92eada: read. The bend's line in `under-hairs.ts` is yours to write; and the seam as ride 5 has it
 1. **Your comment says `under-hairs.ts` has to hand over the levels, and till then the cloth lies unbent: write that line yourself,** the one hand-over and nothing else there. `web-memory` is told. (22:29Z below: `toward-make.ts` and `web-throw.ts` are yours too.)
 2. **The kept pictures for the way out, a megabyte each, are the right way.** Say in the report how many there are at the most.
