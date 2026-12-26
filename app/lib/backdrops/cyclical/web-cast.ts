@@ -11,7 +11,7 @@ import { GLIDE, GLIDES, type Glide } from './web-glide';
  * THE WEB IN DEPTH, a picture as the page makes it: `web-paint.ts`'s sums done by the kernel (`web-kernel.ts`), with the points lying in the
  * kernel's own memory. Where a browser can't run it, the same sums as written there: slower, the same web.
  */
-type Kernel = { carried: (px: number, w: number, h: number, rest: number, deep: number, w0: number, h0: number, m: number, much: number, none: number) => void; matter: (at: number, lit: number, p: number, heats: number) => number; woven: (lit: number, pixels: number, w: number, h: number, p: number, scale: number, inks: number, room: number) => void; over: (lit: number, w: number, h: number, rest: number, far: number, w0: number, h0: number, m: number, much: number) => void; glow: (at: number, stars: number, count: number, room: number, focal: number, dim: number, much: number, most: number) => void; size_of: () => number; look: (at: number) => number; lay: (at: number) => number; ink: (at: number) => void };
+type Kernel = { carried: (px: number, w: number, h: number, rest: number, deep: number, w0: number, h0: number, m: number, much: number, none: number, own: number) => void; turned: (px: number, cells: number, from: number, to: number) => void; matter: (at: number, lit: number, p: number, heats: number) => number; woven: (lit: number, pixels: number, w: number, h: number, p: number, scale: number, inks: number, room: number) => void; over: (lit: number, w: number, h: number, rest: number, far: number, w0: number, h0: number, m: number, much: number) => void; glow: (at: number, stars: number, count: number, room: number, focal: number, dim: number, much: number, most: number) => void; size_of: () => number; look: (at: number) => number; lay: (at: number) => number; ink: (at: number) => void };
 export type Caster = {
   /** The grains to show from now on (three, or six while one moment goes over into the next). */
   hold: (shown: readonly Shown[]) => void;
@@ -131,7 +131,7 @@ export type Stars = { at: Float32Array; count: number };
 /** THE INKS OF THE FINER RUNS, out of the flat pictures they come from. By depth: from and to on the scale of thickness (doublings; even matter is 0), and how much of its own light the web has beside its galaxies. */
 export const STRAND = { thin: [-2, -2, -2.1, -1.6, -1.2, -4.5, -4.5], thick: [4.6, 4.6, 5.2, 7, 5, 6.9, 6.9], glow: [1, 1, 1, 1, 0.75, 0.42, 0.42], /** How much of the hot gas about ropes and knots, and of the light of the page's own galaxies. */ gas: [0.15, 0.15, 0.2, 0.7, 1, 1, 1], stars: [0.5, 0.5, 0.5, 0.5, 0.8, 1, 1], budget: 110_000 };
 /** The same for a picture woven of thin sheets: lane C's own scale (`Temp/WEAVE-C/look.py`), read off the flat pictures. */
-export const WOVEN = { /** (The first: the whole from outside, where all of its depth lies behind itself: what is thin there is nothing.) */ thin: [-0.6, -2.5, -3, -3.7, -4.4, -5, -5], thick: [1.9, 4.6, 5.7, 8.1, 8.6, 8.1, 8.1], gas: [1, 1, 1, 1, 1, 0.35, 0.35], /** (At the fifth so little of the hot gas: more is a brown veil between its threads.) And how much of its own light it has. */ glow: [1, 1, 1, 1, 0.75, 0.55, 0.55], /** Its beginning lies so far under the thinnest tenth of a picture, but goes no more than so far above its own. */ under: 0.8, most: 4.5 };
+export const WOVEN = { /** (The first: the whole from outside, where all of its depth lies behind itself: what is thin there is nothing.) */ thin: [-0.6, -2.5, -3, -3.7, -4.4, -5, -5], thick: [0.9, 4.6, 5.7, 8.1, 8.6, 8.1, 8.1], gas: [1, 1, 1, 1, 1, 0.35, 0.35], /** (At the fifth so little of the hot gas: more is a brown veil between its threads.) And how much of its own light it has. */ glow: [1, 1, 1, 1, 0.75, 0.55, 0.55], /** Its beginning lies so far under the thinnest tenth of a picture, but goes no more than so far above its own. */ under: 0.8, most: 4.5 };
 /** The inks of such a point by its byte, straight: 0 to 250 cold to hot; 255 a galaxy. */
 export const THREAD = { ink: Float32Array.from({ length: 256 }, (_, i) => (i > 250 ? 1 : 0.1 + 0.66 * (i / 250))), glow: Float32Array.from({ length: 256 }, () => 0), all: 1.5, budget: 45_000, hide: 0.02, dot: 1.6 };
 const HEATS = Float32Array.from({ length: 256 }, (_, i) => 2 ** (BYTES.heat.from + i / BYTES.heat.steps));
@@ -247,6 +247,7 @@ export function newCaster(/** How much of what has changed in the scale of its i
   const star = room(GAS.stars * 20);
   const [inked2, glow2] = [room(256 * 4), room(256 * 4)];
   const [heats, told, seven, seen, by] = [room(256 * 4), room(64), room(8 * 16), room(7 * 16), room(64)];
+  const columns = room((2 * 2048 + 512) * 4);
   /** The heats a picture goes by: read from it, and gone along with softly, so that the light never pumps. */
   let warmth: number[] | null = null;
   /** So far the scale begins above its own beginning (doublings); below 0: nothing was seen yet. */
@@ -534,18 +535,17 @@ export function newCaster(/** How much of what has changed in the scale of its i
         its1.of = ink;
       }
       new Float32Array(memory.buffer).set(by0, by / 4);
-      its.carried(sized.pixels, w, h, its1.at, its1.at + cells * 4, w0, h0, by, much, none);
+      its.carried(sized.pixels, w, h, its1.at, its1.at + cells * 4, w0, h0, by, much, none, columns);
       if (hurried !== undefined || i > 0 || rests.length < 2 || much < 1) continue;
       const cells1 = new Uint32Array(memory.buffer, sized.pixels, w * h);
       // (Where it covers a part of the window it is so in that part: else all that lies over it would be there at once as soon as one corner of it is in the window.)
       if (whole) {
-        for (let q = 0; q < cells1.length; q += 1) if (cells1[q] === none) cells1[q] = black;
+        its.turned(sized.pixels, w * h, none, black);
       } else blackIn(cells1, w, h, by0, w0, h0, none, black);
       marked = true;
     }
     if (marked) {
-      const cells1 = new Uint32Array(memory.buffer, sized.pixels, w * h);
-      for (let q = 0; q < cells1.length; q += 1) if (cells1[q] === black) cells1[q] = none;
+      its.turned(sized.pixels, w * h, black, none);
     }
     pixels.set(new Uint32Array(memory.buffer, sized.pixels, w * h));
     return true;

@@ -8,7 +8,7 @@ Branch `claude/the-web`. All switches are off (`JOURNEY`, `UNDER`, `LAST_GULF`);
 3b. **From outside the woven whole has shorter, more broken strands** than one-more-roll's (`docs/lanes/one-cloth/stills/the-whole-way.png`, first and last rows).
 4. **Where the woven web takes over from the points (rolling in with `?journey=1`, about depth 2):** since round 8 the powder glides to where the woven web has the same matter and only then gives way. By that lane's own word knots still lie 15 to 45 of 384 cells off their threads there, and the powder stands some two seconds longer. The way with `?journey=cloth` has no powder and no such place.
 4b. **Strands jump a little when a new patch's picture is laid over the last** (weave-page's strands, its own word: 6,653 cells at once beside 3,030). For `claude/weave-page`; its idea: lay each patch's mesh from the map's middle, not from its own.
-4c. **The page needs up to 9.1 GB for one tab** (found by `claude/web-memory` on the line's round 7). That lane writes the cure; it comes here as one commit. **Until then this is not for switching on.**
+4c. **The page still needs too much memory:** 9.1 GB for one tab in round 7; since round 11, with `claude/web-memory` in, some 0.9 to 1.4 GB by the coordinator's reading of that lane's rows, where 0.5 more than `main`'s 0.2 is allowed. That lane goes on. **Until it is there this is not for switching on.**
 4d. **On the way back out the wider web's thickest threads are still a little grey for a moment at about 1.05 maps wide, and at 1.5 a few strands end in small curls** (`stills/the-way-out-round-10.png`). For `claude/one-cloth`.
 5. Rolling in, the hand waits for the woven web some 20 s of 26 on this machine, in weave-page alone as in the line.
 6. The bars for the four outer views are one-more-roll's own stills of 10:42Z, for no older original of them exists. Its web is centred elsewhere since, so compare the look and not the place.
@@ -87,3 +87,12 @@ Branch `claude/the-web`. All switches are off (`JOURNEY`, `UNDER`, `LAST_GULF`);
 - **Worse:** nothing: all thirteen views cell for cell. (Nothing that weaves has changed; the leaves of the inner views came from round 9's store, the pictures were made anew.)
 - **Film** (`film/round-10.mp4`, 38 s; twenty moments in `stills/film-10-in-twenty.png`): 8.3 ms in the middle, 16.3 one in twenty at 480 x 270, under the bar of 18.
 - **Round 9's checks, before this join:** `npm run verify`, the web in depth, the way out and the way to one galaxy hold. They run again on this one now, with `check-omega-under` and 127 of `main`'s own checks that read the same files.
+- **Its checks, all run:** `npm run verify`, `check-omega-cloth`, the web in depth, the way out, the way to one galaxy, and of `check-omega-under` `off`, `without`, `early`, `still`, `hands` and `hangs34` hold. **Red:** `hangs12` (59 of 63 rolls, the farthest 9 cells), `hangs27` (70 of 72, 7 cells), `leaps` while the hour runs (4,248 cells at once beside 559). The 127 checks of `main`'s were broken off for round 11.
+
+### Round 11: `claude/the-seam` (ba6152188), `claude/one-cloth` (b264a9d00, ONE CLOTH 2 READY), `claude/web-memory` (455348d8b), `main`, in this order (feedback of 23:06Z)
+- **Kept:** all of all four. No clash. The kernels were built anew from the `.c` files and are the ones that came. `clots` 8.
+- **Better:** seen from outside the whole is a little larger and brighter. What the seam and the memory bring isn't on a board of rest.
+- **Worse:** nothing. `shape`, `2`, `1-4`: the same web from a little nearer; the map, depths 1 to 5, the dice's place, the knot and the ride's place cell for cell.
+- **The feedback's question (a), web-memory's finished pictures:** the nine inner views were made from empty stores, runs, leaves and pictures anew, and not a cell of them differs from round 10. They are made by the page's own runs, looms and painting, in one thread; the pictures the page's helpers hand over aren't compared by that.
+- **Off is `main`:** `check-omega-cloth` `off` and `check-omega-under` `off`, `without`: 0 cells apart, nothing fetched, no helper asked; `check-omega-web-width`: every word `main`'s. Types and lint hold (0 errors).
+- **Question (b)** (`hangs`, `full`, `leaps`, and `way` of `check-omega-toward`) and the rest of the checks: running, with the next push.

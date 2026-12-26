@@ -149,7 +149,7 @@ export function strandsIn(lit: Float32Array, w: number, h: number): Strands {
 }
 
 /** A picture of the cloth, as `web-near.ts` keeps it, as far as it is needed here. */
-type Seen = { stand: Stand; w: number; h: number; lens: number; strands?: Strands };
+type Seen = { stand: Stand; w: number; h: number; lens: number; much: number; strands?: Strands };
 /** How far each galaxy goes to its seat (map widths, three numbers), and how great its strand is (0 the greatest; `SEATS.lone`: none); nine times over: itself (4), and as the map shown again beside itself (all of one of the nine together, for so they are gone through). */
 export type Seated = { of: string; n: number; at: Float32Array; great: Float32Array; part: number; /** Steps since each part of them was last looked at. */ since: number[]; there: boolean };
 export const newSeated = (): Seated => ({ of: '', n: 0, at: new Float32Array(0), great: new Float32Array(0), part: 0, since: [], there: false });
@@ -178,7 +178,8 @@ export function seatSome(seated: Seated, of: string, n: number, pictures: readon
   if (seated.of !== of || seated.n !== n) Object.assign(seated, { of, n, at: new Float32Array(n * 27), great: new Float32Array(n * 9), part: 0, since: new Array<number>(SEATS.part).fill(1e9), there: false });
   for (let i = 0; i < SEATS.part; i += 1) seated.since[i] += steps;
   let picture: Seen | undefined;
-  for (const it of pictures) if (it.strands !== undefined) picture = it;
+  // (The newest that is more there than not: its strands are the ones one sees.)
+  for (const it of pictures) if (it.strands !== undefined && (picture === undefined || it.much >= 0.5)) picture = it;
   if (picture === undefined) return;
   look(seated, picture, stand, matterX, matterY, gone, deep, comes, beside);
   seated.part = (seated.part + 1) % SEATS.part;

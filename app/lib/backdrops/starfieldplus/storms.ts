@@ -484,6 +484,8 @@ export type StormView = {
   aim: { x: number; y: number; r: number };
   /** Where the windows are: no name is written over one. */
   solids: readonly Box[];
+  /** No dotted outline, at any distance: on a gas world one goes down into (`gas/`) a storm is told by its own swirl and tone. Its name stays, and a click where its ring would be. */
+  bare?: boolean;
 };
 
 export const seen = { x: 0, y: 0 };
@@ -588,6 +590,7 @@ export function stormRings(storms: Storms, weather: Weather, pixels: Uint32Array
       // (A light dot with a dark one at its foot: it reads on the night side and on the brightest cloud, dithered or not.)
       // (The brighter what lies there the less it is darkened: on white cloud, where the light ones are lost, it is a dark shade of the cloud and no black speck.)
       // (The dark one on the planet only, never on the sky past its edge: no speck there darker than the page, `on-page.ts`.)
+      if (view.bare === true) { marked.push(i, pixels[i]); continue; }
       pixels[i] = laidOn(pixels[i], mix(pixels[i], white, 0.9 * s.light));
       const foot = i + w + 1;
       const onPlanet = view.camera !== null || Math.hypot(x + 1.5 - view.cx, y + 1.5 - view.cy) <= view.r - 1;
