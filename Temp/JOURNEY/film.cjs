@@ -118,7 +118,7 @@ const RESTS = [
     /** (The world of the hour: how high the sun stands over its landing, as a sine, and how much of its land is over today's.) */
     const sunOf = ({ hour }) => (way.went.landing instanceof Array && hour?.sun ? { sun: Number(hour.sun.reduce((a, v, k) => a + v * way.went.landing[k], 0).toFixed(2)), share: hour.share } : {});
     await rest('the whole, in the dark', 3);
-    let next = 0, same = 0, was = null, opened = false;
+    let next = 0, same = 0, was = null, opened = false, since = 0;
     for (let roll = 1; roll <= most && same < 2; roll += 1) {
       // (A world that passed under the pointer in the last half second is the one that is meant, and none is taken up that isn't clear of its sun. So the hand rolls at the sun till its worlds stand apart, waits there till its own stands alone, as anyone's would, eight seconds at the most, and lays the
       // pointer on it twice, with the same moment drawn again between.)
@@ -130,6 +130,7 @@ const RESTS = [
         log(`its world stood alone after ${k} pictures, ${from.toFixed(2)} off`);
         for (let n_ = 0; n_ < 2; n_ += 1) { await point((await says()).sky?.world); await sleep(30); await page.evaluate(() => window.__same()); }
       }
+      if ((atSun(await says()) ?? 1) < 0.5) throw new Error('its world never stood clear of its sun: set out at another second (film.minute)');
       const l = await says(), v = l.sky?.visit;
       if (v && v.planet >= 0 && v.system === way.went.sun && v.planet !== way.went.world) throw new Error(`on the way to another world: ${v.planet}`);
       if (l.outside) await page.mouse.move((W / 2) * CELL, (H / 2) * CELL);
@@ -141,7 +142,10 @@ const RESTS = [
       await sleep(40);
       const cap = !l.inside && !l.outside && l.z > 75 ? CAP.galaxy : CAP.plain;
       // (From among its arms to its sun it is long and dark: three rolls a second there. FEEDBACK.md, 26 December, 02:05Z.)
-      const pace = next > 0 && next < RESTS.length && RESTS[next][0] === 'at its sun' ? 10 : A_ROLL;
+      // (From one pace to the other over a second or two: a picture fewer with each roll, and before the sun, by how near it is, one more with each.)
+      const dark = next > 0 && next < RESTS.length && RESTS[next][0] === 'at its sun', off = l.sky?.visit?.shown ?? Infinity;
+      since = dark ? since + 1 : 0;
+      const pace = dark ? Math.max(10, A_ROLL - since, off > 100 ? 10 : off > 63 ? 11 : off > 39 ? 12 : off > 24 ? 13 : 14) : A_ROLL;
       await frames(4); await hold(cap); await frames(pace - 4);
       const now = await says();
       if (now.sent && !opened) { await hold(90, (it) => !it.opened); opened = true; told.rests.push({ at: Number((n / FPS).toFixed(1)), name: 'CUT: the land has opened' }); }
@@ -156,7 +160,7 @@ const RESTS = [
     }
     log(`${owing} pictures waited for the web's own, ${slowest} ms at the most`); told.owing = { pictures: owing, most: slowest, asked }; log(JSON.stringify(told.owing));
     if (process.argv.includes('--short')) throw new Error('as many rolls as asked');
-    await rest('the bank', 4);
+    await rest('the bank', 6);
     if (process.argv.includes('--in')) throw new Error('the way in alone, as asked');
     // OUT AGAIN, without a stop but at the galaxy whole and at the end.
     turn = told.turn = n;

@@ -21,6 +21,18 @@
 | Black on the way out | 10 | 5: 186 to 190; to the eye only 190 |
 | LATE | 15 | 10: 31, 32, 125, 139, 150; out 184, 189, 190, 200, 201 |
 
+**The way out was judged at 01:54Z:** 23 as it shall be, 17 nearly, 5 not yet, 1 black (this lane had put 167 and 168 one higher).
+
+### Where the film stands
+| | |
+|---|---|
+| **Second half,** from the galaxy to the river | there, in motion, without a leap: below |
+| **First half,** from the whole to the galaxy | **not there: no web is good enough yet** |
+| The web as it is (round 11) | black before the galaxy, as in the ride |
+| Two helpers and no limit (`claude/one-cloth` b264a9d00) | the threads as they shall be, 8 to 9 GB; the old golden line goes out at 0:24.0 half a second before the new one comes: refused at 02:05Z. `two-helpers/` |
+| THE WEB GOES ON (`claude/the-seam` 562adbe49) | the first try at ride 6b ended at roll 10: from 8 on the page says that threads are lacking and asks for no leaf. `6b-web-goes-on/` |
+| **What is left to do, once the web weaves on** | 6b (0 to 48, and 186 to the end), nine seconds in motion, then the whole film. The tool is ready: one command, a quarter of an hour |
+
 **What went in**
 | | |
 |---|---|

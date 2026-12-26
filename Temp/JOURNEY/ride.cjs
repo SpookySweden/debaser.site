@@ -162,6 +162,30 @@ if (TOP) PROBES.push(['cyclical/toward-words.ts', "new URLSearchParams(search).g
 if (fs.readFileSync(path.join(ROOT, LIB, 'cyclical/toward-pane.ts'), 'utf8').includes('  const gone = CYCLICAL_CLOCK.now() - pane.tick;')) PROBES.splice(PROBES.findIndex(([, from]) => from.startsWith('  if (pane !== null && CYCLICAL_CLOCK.now() - pane.tick >')), 1, ['cyclical/toward-pane.ts', '  const gone = CYCLICAL_CLOCK.now() - pane.tick;', '  const gone = ((globalThis as { __filmDt?: number }).__filmDt === undefined ? CYCLICAL_CLOCK.perf() : CYCLICAL_CLOCK.now()) - pane.tick;']);
 // (And the page says itself now that threads are lacking where one is.)
 if (fs.readFileSync(path.join(ROOT, LIB, 'cyclical/under-pane.ts'), 'utf8').includes('const LACKS = {')) { const its = PROBES.find(([f, from]) => f === 'cyclical/under-pane.ts' && from === 'export const underWaits = '); its[2] = its[2].replace('const probeLacks = (): boolean => false;', 'const probeLacks = (): boolean => LACKS.now || LACKS.bare || LACKS.leaves;'); }
+// WHY NO LEAF (`--why`, FEEDBACK.md, 26 December, 02:26Z): what the page's side of the helpers knows, each time it asks for a leaf.
+const WHY = process.argv.includes('--why');
+if (WHY) PROBES.push(
+  ['cyclical/web-hold.ts', 'export function shared(', 'export const whyRank = rankOf;\nexport const whyMost = (): number => leavesMost() / MB;\nexport function shared('],
+  ['cyclical/web-thread.ts', "import { holding, shared, type Holding } from './web-hold';", "import { holding, HOLDS as whyHolds, PAGE as whyPage, shared, whyMost, whyRank, type Holding } from './web-hold';"],
+  ['cyclical/web-thread.ts', '      if (goes.length > 0 && !failed) {\n', `      {
+        const looks = { sees: seenAt(depth), depth, ahead, names: asks }, mb = (v: number): number => Math.round(v / 104857.6) / 10;
+        (globalThis as { __whyLive?: object }).__whyLive = { depth, sees: looks.sees, ahead: ahead.map((v) => Math.round(v * 100) / 100), asks: [...asks], most: Math.round(whyMost()), limit: whyHolds.most, page: { mb: mb(whyPage.bytes), makes: whyPage.makes }, goes: goes.map((g) => [g.name, g.way]), live: live.map(({ holds, stage, there }) => ({ name: holds.name, depth: holds.depth, mb: holds.bytes.map(mb), full: holds.full.map(mb), rank: [0, 1, 2].map((way) => Math.round(whyRank(holds, way, looks) * 10) / 10), may: [0, 1, 2].map((way) => may(holds.name, way)), stage: [...stage], there: [...there] })) };
+      }
+      if (goes.length > 0 && !failed) {
+`],
+  ['cyclical/web-thread.ts', '    const leaf = list.next(looked, may(looked));\n', `    const leaf = list.next(looked, may(looked));
+    { const G = globalThis as { __whyNext?: object; __whyAsked?: number }; G.__whyAsked = (G.__whyAsked ?? 0) + 1; G.__whyNext = { asked: G.__whyAsked, square: looked.square, leaf, list: list.why() }; }
+`],
+  ['cyclical/web-thread.ts', '    if (looked === null || weaves !== null || out) return;\n', `    (globalThis as { __whyHand?: object }).__whyHand = { looked: looked === null ? null : { depth: looked.depth, square: looked.square }, weaves: weaves === null ? null : { ...weaves }, out };
+    if (looked === null || weaves !== null || out) return;
+`],
+  ['cyclical/web-loom.ts', "    patch: (name, depth) => void there.set(depth, { name, ways:", "    why: () => [...there].map(([depth, { name, ways }]) => ({ depth, name, ways: ways.map(({ given, got, many }) => [given, got.size, many]) })),\n    patch: (name, depth) => void there.set(depth, { name, ways:"],
+  // (What the weaver raises on a leaf is answered as something that is no leaf: it is told here, out of its own thread.)
+  ['cyclical/web-thread.ts', '        const told = loom?.next(leaf) ?? {', `        let whyTold: ReturnType<NonNullable<typeof loom>['next']> | undefined;
+        try { whyTold = loom?.next(leaf); } catch (e) { console.log('WHY: the weaver on', JSON.stringify(leaf), String((e as Error).stack).slice(0, 700)); throw e; }
+        const told = whyTold ?? {`],
+  ['cyclical/web-loom.ts', 'export function makeList(): { ', 'export function makeList(): { why: () => object; '],
+);
 const treeOf = () => execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim() + '\n' + require('node:crypto').createHash('sha1').update(execFileSync('git', ['diff', 'HEAD', '--', 'app', 'public', 'package.json'], { cwd: ROOT, maxBuffer: 1e9 }) + JSON.stringify(PROBES)).digest('hex');
 function build() {
   const mark = path.join(COPY, '.journey'), tree = treeOf();
@@ -231,7 +255,7 @@ async function ride(part) {
     page.on('crash', () => errors.push('THE PAGE CRASHED'));
     page.on('worker', (w) => w.on('close', () => { if (w === thread && !closing) errors.push("the sky's thread was ended"); }));
     browser.on('disconnected', () => log('the browser is gone'));
-    page.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|Failed to load resource/.test(m.text())) errors.push(`console: ${m.text().slice(0, 300)}`); });
+    page.on('console', (m) => { if (m.text().startsWith('WHY:')) log(m.text()); if (m.type() === 'error' && !/ERR_FAILED|Failed to load resource/.test(m.text())) errors.push(`console: ${m.text().slice(0, 300)}`); });
     await page.goto(`http://localhost:${PORT}/forum${search}`, { waitUntil: 'load', timeout: 120_000 });
     await page.waitForSelector('.backdrop-canvas', { timeout: 40_000 });
     await page.addStyleTag({ content: '.bars-foot, .dock { visibility: hidden !important }' });
@@ -421,7 +445,7 @@ async function ride(part) {
       } else { const { map } = await look(); if (map.u !== way.went.u || map.n !== way.went.n) throw new Error(`another universe: ${map.u} ${map.n}`); }
       await inside((i) => { self.__want = i; }, way.went.galaxy);
       await sleep(400);
-      if (part === 'all') { await toTheWhole(); roll = 0; }
+      if (part === 'all' && !process.argv.includes('--from-map')) { await toTheWhole(); roll = 0; }
       if (part !== 'stretch') await still('down');
       let rolled = 0;
       for (; rolled < Math.min(most, 140) && !(await inGalaxy()); rolled += 1) { const now = await look(); if (outside(now)) await page.mouse.move((W / 2) * CELL, (H / 2) * CELL); else await point(now.map); await wheel('in', 15_000); if (part !== 'stretch') await still('down'); else await made(6000); }
@@ -430,7 +454,7 @@ async function ride(part) {
       if (stand > 0 && !(await inGalaxy())) {
         const told = [];
         await passes(stand * 1000);
-        for (let t = 0; t <= stand; t += 10) { const { map, under, toward, helpers } = await look(); told.push({ t, minute: await minuteNow(), wide: 2000 / map.z, under, toward, helpers }); fs.writeFileSync(path.join(out, 'stand.json'), JSON.stringify(told, null, 1)); log(`stands ${t} s`, JSON.stringify({ under, toward: toward?.says, helpers: helpers.map(({ kind, sent, got, owed, quiet }) => [kind.split(',').at(-1), sent, got, owed, quiet].join(' ')) })); if (t % 60 === 0) await still('down'); await sleep(10_000); }
+        for (let t = 0; t <= stand; t += 10) { const { map, under, toward, helpers } = await look(), why = !WHY ? undefined : await inside(() => ({ next: self.__whyNext, hand: self.__whyHand, live: self.__whyLive })); if (WHY) log(`why ${t} s`, JSON.stringify(why)); told.push({ t, why, minute: await minuteNow(), wide: 2000 / map.z, under, toward, helpers }); fs.writeFileSync(path.join(out, 'stand.json'), JSON.stringify(told, null, 1)); log(`stands ${t} s`, JSON.stringify({ under, toward: toward?.says, helpers: helpers.map(({ kind, sent, got, owed, quiet }) => [kind.split(',').at(-1), sent, got, owed, quiet].join(' ')) })); if (t % 60 === 0) await still('down'); await sleep(10_000); }
       }
       if (!(await inGalaxy())) throw new Error(rolled >= most ? 'as many rolls as asked' : 'the wheel never went in');
       await sleep(1500);
