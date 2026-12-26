@@ -20,7 +20,7 @@ import type { SunLife } from '../../cyclical/sun-lives';
 import type { Kind } from '../../cyclical/layout';
 import type { Making } from './makers';
 import { makeNebula } from './makers';
-import { AIR, brightRound, grainBySlices } from './march';
+import { AIR, brightBySlices, brightRound, grainBySlices } from './march';
 import { lightVolume, type Lamp, type NebulaKind, type Volume } from './volume';
 import { airing, KNOTS, SOFT_KNOTS } from './air';
 import { eyeWithin, joined, paint, paintDeep, firesIn, wearOf, type Fires, type Law, type Seen, type Frame, type Inks, type Tile, smoothed } from './kept';
@@ -120,6 +120,8 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         yield* lightVolume(mine.block, age, (k) => on[k], guests);
         mine.lit = lit;
       }
+      // (How far an eye closes there: looked up afterwards.)
+      if (mine.block.kind === 'birth' && (msg.law?.inside === true || (msg.air !== undefined && msg.air !== false))) yield* brightBySlices(mine.block, on);
       still();
       all.push({ v: mine.block, on, x, y, z, size, ...(later === undefined || mine.block.strong.some((k) => on[k]) ? {} : { later }) });
     }

@@ -310,6 +310,14 @@ const ROUND_WAYS = ((): readonly (readonly [number, number, number])[] => {
   return all;
 })();
 export function brightRound(v: Volume, on: readonly boolean[]): Float32Array {
+  const work = brightBySlices(v, on);
+  for (;;) {
+    const step = work.next();
+    if (step.done === true) return step.value;
+  }
+}
+/** ...a piece at a time: in one go it is some hundredths of a second. */
+export function* brightBySlices(v: Volume, on: readonly boolean[]): Generator<void, Float32Array, void> {
   const word = `${v.age}/${on.join()}/${v.lightings ?? 0}`;
   const known = eyesOf.get(v);
   if (known !== undefined && known.word === word) return known.bright;
@@ -319,6 +327,7 @@ export function brightRound(v: Volume, on: readonly boolean[]): Float32Array {
   for (let k = 0, to = 0; k < EYES; k += 1) for (let j = 0; j < EYES; j += 1) for (let i = 0; i < EYES; i += 1, to += 1) {
     const [x, y, z] = [((i + 0.5) / EYES) * 2 - 1, ((j + 0.5) / EYES) * 2 - 1, ((k + 0.5) / EYES) * 2 - 1];
     if (x * x + y * y + z * z > 1.3) continue;
+    yield;
     let sum = 0;
     for (const [a, b, c] of ROUND_WAYS) {
       look(v, on, x, y, z, a, b, c, 0.5, told, 3, how);
