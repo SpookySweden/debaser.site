@@ -1,0 +1,1 @@
+[{"id":"job-0","os":"ubuntu-latest","minutes":20,"keep":"","name":"check-cyclical-dive.cjs","command":"npm run -s checks -- --names check-cyclical-dive.cjs"}]
