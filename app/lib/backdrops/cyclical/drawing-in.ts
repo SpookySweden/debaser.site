@@ -1,6 +1,6 @@
 import { STILL_FROM } from './cycle';
 import { WIDTH, widthAt } from './cosmology';
-import { FALL as FALL_IN, GW, H, LAST_SWALLOW, W, evenRailsOf, patchesAt, type Ripples } from './rails';
+import { CYCLICAL_SEED, FALL as FALL_IN, GW, H, LAST_SWALLOW, W, evenRailsOf, hash, patchesAt, type Ripples } from './rails';
 
 /**
  * THE DRAWING IN (docs/lanes/drawing-in-law/BRIEF.md, D1): when each galaxy is taken once the universe has stopped spreading. As
@@ -108,8 +108,8 @@ export function apart(ax: number, ay: number, bx: number, by: number): number {
   return Math.sqrt(nx * nx + ny * ny);
 }
 
-/** What the edge is read by: where every hole ends, which is the heaviest (-1: no holes, so no edge), and the holes' spacing. */
-export type Coast = { x: Float32Array; y: Float32Array; heaviest: number; spacing: number };
+/** What the edge is read by: where every hole ends, which is the heaviest (-1: no holes, so no edge), and the holes' spacing. `side` (THE DRAWING OUT): the edge comes from there, and from no hole. */
+export type Coast = { x: Float32Array; y: Float32Array; heaviest: number; spacing: number; side?: 1 | -1 };
 
 /**
  * How far the edge has to come before it is at a place (its END place): the shortest way from the heaviest hole, less the reach
@@ -135,12 +135,13 @@ export function edgeWay(coast: Coast, x: number, y: number): number {
 }
 
 /** When the edge is at a place. */
-export const edgeDateAt = (coast: Coast, x: number, y: number): number => (coast.heaviest < 0 ? Infinity : edgeDate(edgeWay(coast, x, y)));
+export const edgeDateAt = (coast: Coast, x: number, y: number): number => (coast.side !== undefined ? WIDTH.turn + massDate(massFar(coast.side, x)) : coast.heaviest < 0 ? Infinity : edgeDate(edgeWay(coast, x, y)));
 /** Whether a place is inside the dark at `f`. */
 export const insideAt = (coast: Coast, x: number, y: number, f: number): boolean => edgeDateAt(coast, x, y) <= f;
 
 /** The way the edge runs at a place, one long: square to the way it is coming, read a ripple's cell apart. */
 export function coastWay(coast: Coast, x: number, y: number): [number, number] {
+  if (coast.side !== undefined) return [1, 0];
   const cell = W / GW;
   const here = edgeWay(coast, x, y);
   const across = edgeWay(coast, x + cell, y) - here;
@@ -155,33 +156,41 @@ export const shownAt = (date: number, lead: number, f: number): number => Math.m
 export const BY_HOLE = 0;
 export const BY_EDGE = 1;
 /** Every galaxy's date (by patch, as `patchRailsOf` numbers them), which law gave it, and when each hole joins the heaviest (its own: Infinity). */
-export type DrawnIn = { heaviest: number; coast: Coast; date: Float32Array; by: Uint8Array; joins: Float32Array };
+export type DrawnIn = { heaviest: number; coast: Coast; date: Float32Array; by: Uint8Array; joins: Float32Array;
+  /** THE DRAWING OUT: the law without it, for what falls right after the turn (`byEdgeOrHole`). */
+  before?: DrawnIn;
+};
 
 /** The first of a thing's two dates, and which it is. `distance` from its hole `h`, at its end place (`x`, `y`), and its own `share` of the way from `start`. */
-export function byEdgeOrHole({ coast, joins }: Pick<DrawnIn, 'coast' | 'joins'>, h: number, x: number, y: number, distance: number, start: number, share: number): [date: number, by: number] {
+export function byEdgeOrHole({ coast, joins, before }: Pick<DrawnIn, 'coast' | 'joins' | 'before'>, h: number, x: number, y: number, distance: number, start: number, share: number): [date: number, by: number] {
   const edge = edgeDateAt(coast, x, y);
   // Past a hole's reach it has no hold, and a hole that has joined takes no more.
-  const own = distance < coast.spacing ? byClock(start, share) : Infinity;
+  let own = distance < coast.spacing ? byClock(start, share) : Infinity;
+  // (THE DRAWING OUT: what a hole has now that the edge had before sets out for it at the turn, not in the moments before: until then every picture is as it was.)
+  if (before !== undefined && own > WIDTH.turn && own < WIDTH.turn + FALL_IN && byEdgeOrHole(before, h, x, y, distance, start, share)[1] === BY_EDGE) own = WIDTH.turn + FALL_IN;
   return own > edge || own > joins[h] ? [edge, BY_EDGE] : [own, BY_HOLE];
 }
 
 /** Kept by the cycle's ripples, for the `FALL.power` and `REACH_OUT.share` it was worked out with. */
-const KEPT = new WeakMap<Float64Array, { power: number; share: number; drawn: DrawnIn }>();
+const KEPT = [false, true].map(() => new WeakMap<Float64Array, { power: number; share: number; drawn: DrawnIn }>());
 
-export function drawnIn(cycle: Ripples): DrawnIn {
-  const kept = KEPT.get(cycle.ripples);
+/** `mass`: by THE DRAWING OUT's law, or as it is without it. */
+export function drawnIn(cycle: Ripples, mass = massFrom(cycle.n)): DrawnIn {
+  const kept = KEPT[mass ? 1 : 0].get(cycle.ripples);
   if (kept !== undefined && kept.power === FALL.power && kept.share === REACH_OUT.share) return kept.drawn;
   const rails = evenRailsOf(cycle);
   const { holes } = cycle;
-  const heaviest = heaviestOf(cycle);
+  // (THE DRAWING OUT: no hole is the edge's own; all of them go into it.)
+  const heaviest = mass ? -1 : heaviestOf(cycle);
   // Where everything would end with nothing taken: the places the rails pick a galaxy's hole by.
   const end = patchesAt(cycle, { ...rails, swallow: new Float32Array(rails.n).fill(Infinity) }, STILL_FROM);
   const reach = reachOf(holes.length);
-  const coast: Coast = { x: end.holeX, y: end.holeY, heaviest, spacing: reach };
+  const coast: Coast = { x: end.holeX, y: end.holeY, heaviest, spacing: reach, ...(mass ? { side: massSide(cycle) } : {}) };
   const joins = Float32Array.from(holes, (_, h) => (h === heaviest ? Infinity : edgeDateAt(coast, end.holeX[h], end.holeY[h])));
   const out: DrawnIn = { heaviest, coast, date: new Float32Array(rails.n).fill(Infinity), by: new Uint8Array(rails.n), joins };
-  KEPT.set(cycle.ripples, { power: FALL.power, share: REACH_OUT.share, drawn: out });
-  if (heaviest < 0) return out;
+  if (mass) out.before = drawnIn(cycle, false);
+  KEPT[mass ? 1 : 0].set(cycle.ripples, { power: FALL.power, share: REACH_OUT.share, drawn: out });
+  if (heaviest < 0 && !mass) return out;
   for (let i = 0; i < rails.n; i += 1) {
     const h = rails.owner[i];
     // The rails' own share of the way, read back from their date.
@@ -198,4 +207,108 @@ export function momentsOf(cycle: Ripples): Moments {
   const sorted = date.slice().sort();
   const by = (share: number): number => sorted[Math.ceil(share * sorted.length) - 1];
   return { firstJoin: joins.reduce((least, at) => Math.min(least, at), Infinity), half: by(0.5), most: by(0.97) };
+}
+
+/**
+ * THE DRAWING OUT (docs/lanes/drawing-out/BRIEF.md; the why: docs/cosmology.md, "The ending"): from the turn the whole map falls towards one
+ * side, so it is drawn out long along the fall and together across it, and one straight edge of dark comes in from there. Lengths are widths of
+ * the map as it stands at the turn, counted from where the fall goes to: `far`, how far off the map's middle is; `end`, the farthest there is
+ * anything; `share`, how much of its own fall that has done by the last swallow; `first`, the edge's weight before anything is in it.
+ * Off: every date and every picture is as before. (None of these numbers is ever said on the screen.)
+ */
+export const MASS = { on: false, far: 5, end: 6.5, share: 0.74, first: 0.02 };
+/** Whether cycle `n` is drawn out by this law. */
+export const massFrom = (n: number): boolean => MASS.on && drawnFrom(n);
+/** Whether the map of cycle `n` stands drawn out at `f`: from the turn to POINT B. */
+export const massAt = (n: number, f: number): boolean => f > WIDTH.turn && f < STILL_FROM && massFrom(n);
+/** Which side the dark comes from: 1, the map's left; -1, its right. */
+export const massSide = ({ u, n }: { u: number; n: number }): 1 | -1 => ((hash(CYCLICAL_SEED, 61, u, n) >>> 16) % 2 === 0 ? -1 : 1);
+/** How far off a place `x` along the map is at the turn (from the near side: never the short way round). */
+export const massFar = (side: 1 | -1, x: number): number => MASS.far - 0.5 + (side === 1 ? x : W - x);
+
+const FALL_STEPS = 4000;
+const SHELL_STEPS = 1600;
+type MassLaw = { of: number; falls: Float64Array; time: number; kappa: number; shells: Float64Array; to: number };
+let massLaw: MassLaw | null = null;
+/** The law's tables, made on the first question, the same for every cycle. */
+function massTables(): MassLaw {
+  // (Asked for thousands of times a picture: told by a sum of its numbers, no words made.)
+  const of = MASS.far * 1e6 + MASS.end * 1e4 + MASS.share * 100 + MASS.first;
+  if (massLaw !== null && massLaw.of === of) return massLaw;
+  const falls = new Float64Array(FALL_STEPS + 1);
+  for (let k = 0; k <= FALL_STEPS; k += 1) {
+    const want = (Math.PI * k) / FALL_STEPS;
+    let [lo, hi] = [0, Math.PI];
+    for (let n = 0; n < 40; n += 1) {
+      const mid = (lo + hi) / 2;
+      if (mid + Math.sin(mid) < want) lo = mid;
+      else hi = mid;
+    }
+    falls[k] = (1 + Math.cos((lo + hi) / 2)) / 2;
+  }
+  falls[FALL_STEPS] = 0;
+  const all = LAST_SWALLOW - WIDTH.turn;
+  // (A little past the last swallow, so that the date of the farthest place is inside the table.)
+  const law: MassLaw = { of, falls, time: all / MASS.share, kappa: 0, shells: new Float64Array(SHELL_STEPS + 1), to: all * 1.02 };
+  massLaw = law;
+  law.kappa = fallen(MASS.end, all) / massIn(MASS.end);
+  const over = (X: number, t: number): boolean => fallen(X, t) > law.kappa * massIn(X) + 1e-9;
+  // (The edge only ever goes outward: each search begins where the last one ended.)
+  let X = 0;
+  for (let k = 1; k <= SHELL_STEPS; k += 1) {
+    const t = (law.to * k) / SHELL_STEPS;
+    let from = X;
+    while (X < MASS.end + 0.01 && !over(X, t)) [from, X] = [X, X + 0.002];
+    let [lo, hi] = [from, X];
+    for (let n = 0; n < 24 && hi > lo; n += 1) {
+      const mid = (lo + hi) / 2;
+      if (over(mid, t)) hi = mid;
+      else lo = mid;
+    }
+    X = hi;
+    law.shells[k] = X;
+  }
+  return law;
+}
+/** Where a place `X` off at the turn is `t` after it (a share of the cycle): it falls by `X` alone, so what lies side by side stays so, and the edge is straight. */
+export function fallen(X: number, t: number): number {
+  if (t <= 0) return X;
+  const { falls, time } = massTables();
+  const v = (t / (time * (X / MASS.end) ** 1.5)) * FALL_STEPS;
+  if (!(v < FALL_STEPS)) return 0;
+  const k = Math.floor(v);
+  return X * (falls[k] + (falls[k + 1] - falls[k]) * (v - k));
+}
+/**
+ * A place `t` after the turn, by its way ALONG the fall (`X`, at the turn) and nothing else: where along it stands (`along`), and what is left of its
+ * way ACROSS (`across`: a share of it). However many ways across a map has (a sheet one, a room two), each is drawn in by that same share.
+ */
+export function drawnOut(X: number, t: number): { along: number; across: number } {
+  const along = fallen(X, t);
+  return { along, across: X > 0 ? along / X : 0 };
+}
+/** How heavy the dark is once everything out to `X` is in it, against the whole. */
+export const massIn = (X: number): number => MASS.first + (1 - MASS.first) * (Math.min(X, MASS.end) / MASS.end) ** 3;
+/** How far out at the turn stood what the edge reaches `t` after it. */
+export function shellAt(t: number): number {
+  const { shells, to } = massTables();
+  const v = Math.min(1, Math.max(0, t / to)) * SHELL_STEPS;
+  const k = Math.min(SHELL_STEPS - 1, Math.floor(v));
+  return shells[k] + (shells[k + 1] - shells[k]) * (v - k);
+}
+/** Where the edge stands `t` after the turn. */
+export const massEdge = (t: number): number => (t <= 0 ? 0 : massTables().kappa * massIn(shellAt(t)));
+/** When the edge is at what stood `X` off at the turn: a share of the cycle after it (Infinity: never). */
+export function massDate(X: number): number {
+  const { shells, to } = massTables();
+  if (!(X <= shells[SHELL_STEPS])) return Infinity;
+  let [lo, hi] = [0, SHELL_STEPS];
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (shells[mid] >= X) hi = mid;
+    else lo = mid + 1;
+  }
+  if (lo === 0) return 0;
+  const [a, b] = [shells[lo - 1], shells[lo]];
+  return ((lo - 1 + (b > a ? (X - a) / (b - a) : 1)) / SHELL_STEPS) * to;
 }

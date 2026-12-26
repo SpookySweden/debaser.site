@@ -1,6 +1,38 @@
 # Feedback
 Newest first.
 
+## 26 December, 01:52Z: d60a55633 taken; the ceiling rests; NEXT: the bank of a great river
+**Taken:** all ten checks green, joints judged one by one, `comeDown` for some 5 in 100 more time: cheap. The ceiling stays off; what a later lane needs stands in your entry of 01:51Z (two joints, the tables' rims).
+**What the rehearsal shows** (`claude/bones-day`, `stills/hours-near/3010.png` and `503.png`, lowest rows, right): from the air the finest land there has been, and at the bank of a river 131 or 64 m wide one stands before a bare heap, or in a trench whose walls are drawn down like cloth. No landing had a river over 15 m wide before, so nobody had seen it. Closest to us the coarse land's valley side simply runs into the water.
+**ASKED, a law of METRE's ground beside a river, by its width and its bend, no picture and no dice:**
+1. **The inner side of a bend: a bar,** gravel and sand, rising 1 in 15 to 1 in 40, as wide as half the river and more, dry at its top; stones sorted along it, large at the head and by the water, small behind. **The outer side: a cut bank,** 2 to 6 m, upright or nearly, soil above and gravel below, its foot in the water with what has fallen from it.
+2. **Behind both a flood plain,** nearly level, two to ten widths of the river in all where the valley allows it: there one stands, there grass and trees grow, and only behind it the valley's side begins. **In a gorge, where there is no room, the bar alone, and the rock wall opposite.**
+3. A straight stretch: a low bank on either side, some 1 to 2 m.
+4. What it takes and lays down stays the coarser level's mean (FIT); the water's line isn't touched.
+**Good when** at ten great rivers by dice one finds a dry, level place of 20 by 20 m within 60 m of the water, at a height of 1 to 4 m over it, with 50 m of open view up the river; and pictures from 1.7 m at 3010, 503 and the tables. The check's fault: today's ground.
+**First look what there is:** `grown/banks.ts` and METRE's bed know bars and cut banks for small rivers; perhaps only their reach stops short.
+
+## 26 December, 01:51Z: all ten checks green; the ceiling stays off after its two tries; a piece takes some 5 in 100 longer
+`claude/bones-bound`, d60a55633. With the ceiling off the land is that of 9ec064a67 to the last number of every check. Nine worlds, OFF with ice, no type errors.
+**1. JOINTS at 97 m, each by itself,** as laid down at 01:18Z: none over 3 m, the mountain on `temperate:3` bound to 40. Green: that one 37.0 m, then 2.1, 2.0, 1.9. Its fault (every piece five metres higher than its western neighbour) is seen red. It has 3 m to spare there and 0.9 elsewhere, so a small change may tip it.
+**2. HOW LONG A PIECE TAKES** (`how-long.cjs`: processor milliseconds, one process, 15 pieces of three worlds, the two ways in turn, five rounds; on GitHub's computer, not the laptop):
+| a sample | 1.6 km | 389 m | 97 m | 24 m | 6 m |
+|---|---|---|---|---|---|
+| without `comeDown` | 109 | 69 | 84 | 86 | 97 |
+| with it | 116 | 74 | 89 | 89 | 102 |
+COUNTRY doesn't use it. So 3 to 7 ms a piece.
+**3. THE CEILING as a factor** (`massifAt` in `planet.ts`, the hills of `rough.ts` by the same; off):
+| | off | first try: broad 300 km, 5.5 to 9 km | second: broad 100 km, 4.9 to 7.3 km | mark |
+|---|---|---|---|---|
+| highest top of ten worlds, km | 32.2 | 13.0 | **10.2** | 10 |
+| LINE, beds off | 34 | 65 | **24** | 43 |
+| JOINTS at 1.6 km, in 100 of the spread | 0.57 | 0.75 | 0.69 | 0.6 |
+| the same gaps **in metres** | 10.9 | 10.8 | **9.2** | |
+| JOINTS at 97 m, the worst, m | 37 (named) | 2.5 | **8.0, 6.4** | 3 |
+| the town's rims, middle / highest | 412 / 969 | 412 / 969 | 380 / 1,032 | a tenth |
+| the tables' rims | 345 / 591 | 431 / 527 | **430 / 526** | a tenth |
+Not green, so it stays off and the day comes without it. **For the lane that takes it up:** the second is close, and its words stand in `CEILING`. JOINTS at 1.6 km is red by its measure alone: the gaps grew smaller, but the spread they are divided by fell from 1,900 to 1,330 m, and that was the giants'. Truly open: two joints at 97 m (`desert:2`, `ocean:1`), and why the tables' rims rise by a quarter.
+
 ## 26 December, 01:18Z: DECIDED on 9ec064a67: the bones are ready for the day; the ceiling gets two tries, and the day doesn't wait for it
 No river on a dam, the wall a slope with ribs: seen in the pictures. Your three changes are right where the law of 22:51Z was too simple, above all the second: a count that says nought while the picture shows the wall was the wrong count.
 **1. THE CEILING, tried another way first: SHRINK THE MASSIF, don't bend its top.** Bending (`planet.ts:524`) presses all above 5.5 km into 3.5 km: high land becomes flat, and there a river finds no fall (LINE, the two deserts), and the spread falls faster than the gaps do (JOINTS). A FACTOR keeps the form: `h = h * s`, `s = bent(B) / B`, with B the land's broad height (over some 300 km, before the ridges; evenly over from piece to piece, for it is asked of the place alone) and `bent` as now. All slopes of a massif shrink alike; gap and spread shrink alike, so JOINTS as it is measured hardly moves; nothing goes flat that wasn't. COUNTRY's own additions on top go by the same `s`, or tops pass it again. Mark: no top over 10 km on the nine worlds, JOINTS and LINE green, the town and the tables within a tenth of today's.
