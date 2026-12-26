@@ -1,0 +1,8 @@
+/* THE HELPER'S PICTURES OF TWO STATES, field by field, and their inks cell for cell.   node Temp/THE-WEB/proof-fields.cjs <folder> <folder>   (folders of proof-same.cjs `--fields`) */
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), v8 = require('node:v8'), [a, b] = process.argv.slice(2, 4), read = (d, f) => v8.deserialize(fs.readFileSync(path.join(d, f))), bytes = (v) => (ArrayBuffer.isView(v) ? Buffer.from(v.buffer, v.byteOffset, v.byteLength).toString('latin1') : JSON.stringify(v));
+let off = 0; for (const f of fs.readdirSync(a).filter((n) => fs.existsSync(path.join(b, n))).sort()) {
+  const [x, y] = [read(a, f), read(b, f)], names = [...new Set([...Object.keys(x), ...Object.keys(y)])], other = names.filter((k) => bytes(x[k]) !== bytes(y[k])), only = other.filter((k) => x[k] === undefined || y[k] === undefined); let cells = '';
+  if (ArrayBuffer.isView(x.ink) && ArrayBuffer.isView(y.ink)) { const g = (v) => 0.3 * (v & 255) + 0.59 * ((v >> 8) & 255) + 0.11 * ((v >> 16) & 255); let [n, far, la, lb] = [0, 0, 0, 0]; x.ink.forEach((v, i) => { const [p, q] = [g(v), g(y.ink[i])]; la += p; lb += q; if (v !== y.ink[i]) { n += 1; if (Math.abs(p - q) > 24) far += 1; } }); if (n > 0) off += 1; cells = `; ink: ${n} of ${x.ink.length} cells differ, ${far} by more than 24, light ${(la / x.ink.length).toFixed(2)} | ${(lb / x.ink.length).toFixed(2)}`; }
+  console.log(`${f.replace('.v8', '')}: other: ${other.join(', ') || 'nothing'}${only.length ? ` (only in one: ${only.join(', ')})` : ''}${cells}`); }
+console.log(off ? `${off} pictures differ in their ink` : 'every ink is the same to the last cell'); process.exit(off ? 1 : 0);

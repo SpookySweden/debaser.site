@@ -43,9 +43,43 @@ So the join didn't make it; the seam's branch had it already. **And the limit co
 | `1-4`, `2`, `shape` | 64, 62 and 29 in 100 cells differ | **one-cloth's alone:** *before*, *cures* and *seam* are the same to the last cell; *cloth* and *joined* are the same to the last cell. It is one number: `OUT.near` 0.93, now 0.91, the whole 2 in 100 larger, as its report says. With that number put back the joined line gives the picture of before, not a cell apart. To the eye: the same web, from a little nearer |
 | `d4`, `d5`, `dice3`, `knot4`, `knot5`, `ride5` | still running | |
 
+### What the page's helpers hand over (the pictures the board doesn't see)
+The page's own helpers, asked for the same 48 patches and leaves and 15 pictures in each state (`Temp/THE-WEB/proof-same.cjs`, web-memory's `same.cjs` that keeps every picture; `proof-fields.cjs`):
+
+| Against *before* | Patches and leaves | The 15 pictures, field by field, 243,264 cells each |
+|---|---|---|
+| ***cures*** | the same to the byte | **the same to the last cell, all 15, in every field** |
+| *cloth* | the same | 14 the same; `the whole` 3,362 cells, a little brighter (7.8, now 8.3) |
+| *seam* | the same | **all 15 differ,** 154,000 to 241,000 cells each, 36,000 at the whole |
+| *joined* | the same | as the seam's, cell for cell, but the whole (both: 8.8) |
+
+**So web-memory's doubt is settled: its cures change no picture.** That its kept sums all differ on the joined line is the seam's drawing of the leaves.
+**What the seam changes is to be seen** (`stills/proof-11-the-helpers-pictures.png`, left before, right joined; at depth 3, at 4, near 4). The threads lie where they lay. (a) Darker the deeper: mean light 38.6 to 32.1 at depth 4, 70.2 to 53.8 at 5; that is its "exactly twice theirs", meant so. (b) **At depths 3 and 4 the fine threads break into rows of dots, and loose specks stand in the hollows,** where before they were lines. Not meant, I think: its leaves are laid in small parts for longer now (drawn whole from 2.2 to 3.2 times nearer than cut for, 1.6 before), and the parts come apart. For `claude/the-seam`.
+
 ## 2. The page's memory beside `main`'s: the joined line's numbers don't count yet
 Twice in and out, the web's part of the hour all the while (an hour of 30 minutes from minute 5), `Temp/WEB-MEMORY/meter.cjs`; MB of the tab's own process: as it stood / after clearing up. **From the first way in at 100 million on the web stood still (above): a page that makes nothing holds little.** To be measured anew on THE WEB GOES ON.
-MEMTABLE
+| Place | The joined line | most on the way | `main` | most | More than `main`, cleared up |
+|---|---|---|---|---|---|
+| the opening view | 929 / 877 | 930 | 261 / 198 | 285 | 679 |
+| 1 in: the whole | 1070 / 815 | 1084 | 203 / 182 | 215 | 633 |
+| 1 in: 1 billion | 658 / 589 | 897 | 196 / 190 | 199 | 399 |
+| 1 in: 100 million | 909 / 927 | 949 | 192 / 173 | 203 | 755 |
+| 1 in: 10 million | 912 / 728 | 952 | 195 / 177 | 195 | 551 |
+| 1 in: the galaxy | 865 / 821 | 1066 | 189 / 182 | 190 | 640 |
+| 1 out: 10 million | 833 / 814 | 838 | 213 / 210 | 216 | 604 |
+| 1 out: 100 million | 833 / 822 | 842 | 218 / 209 | 223 | 613 |
+| 1 out: 1 billion | 835 / 815 | 835 | 224 / 207 | 224 | 608 |
+| 1 out: the whole | 822 / 813 | 828 | 213 / 204 | 236 | 609 |
+| 2 in: 1 billion | 834 / 811 | 835 | 217 / 205 | 233 | 606 |
+| 2 in: 100 million | 833 / 818 | 844 | 202 / 196 | 214 | 622 |
+| 2 in: 10 million | 862 / 816 | 869 | 227 / 197 | 233 | 619 |
+| 2 in: the galaxy | 861 / 809 | 861 | 225 / 196 | 229 | 613 |
+| 2 out: 10 million | 826 / 814 | 830 | 201 / 196 | 203 | 617 |
+| 2 out: 100 million | 848 / 820 | 850 | 251 / 223 | 256 | 597 |
+| 2 out: 1 billion | 828 / 814 | 843 | 247 / 220 | 254 | 594 |
+| 2 out: the whole | 823 / 819 | 829 | 251 / 226 | 251 | 593 |
+
+At none of the places of the second way in and out does it grow (809 to 820 cleared up; the bar set at 00:10Z is 850), and the most for a moment was 1,084 (bar 1,000) on the first way, at the whole. **Neither number is a proof while the web stands still.** Round 10 by the same meter: over 9 GB after 172 s, stopped. One-cloth alone: 8.6 GB.
 
 ## 3. The red claims
 ### `leaps`, while the hour runs on: RED still (4,864 of 82,944 cells at once beside 469). No join cures it. Cause found
@@ -75,4 +109,4 @@ It is there so that no thread is seen to glide; this number alone can't give bot
 **What was red before all three joins and still is** (two rolls at 27:00, four at 12:00) isn't any join's.
 
 ### `check-omega-toward`, `way`: GREEN on the joined line
-All five parts hold: 22 rolls from zoom 24 to the galaxy whole, never more than 1.01 cells off its place, no roll over 1.25 times, **no picture more than 2.27 times as bright or dark as the one before (bar 3; one-cloth's report had 4.8 at the first roll in),** at the most 88 in 100 cells black. Which join cures it: still running.
+All five parts hold: 22 rolls from zoom 24 to the galaxy whole, never more than 1.01 cells off its place, no roll over 1.25 times, **no picture more than 2.27 times as bright or dark as the one before (bar 3; one-cloth's report had 4.8 at the first roll in),** at the most 88 in 100 cells black. **Cured before the joins:** on one-cloth's own last code it holds by itself (1.77 times). Its 4.8 was its first session's; the beginning of the seam it wrote in its second took it away. The seam's branch by itself: 2.23.
