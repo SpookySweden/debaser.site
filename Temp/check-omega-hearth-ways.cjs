@@ -13,7 +13,7 @@
  */
 'use strict';
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), { spawn } = require('node:child_process'), { createHash } = require('node:crypto');
-const { NINE, see, met, near, side, dotOf, into, ROOT } = require('./hearth/ways-kit.cjs'), { loader } = require('./no-hitch/kit.cjs'), { dye } = require('./hearth/look.cjs');
+const { NINE, see, met, near, side, dotOf, into, ROOT } = require('./hearth/ways-kit.cjs'), { loader, wheelOff } = require('./no-hitch/kit.cjs'), { dye } = require('./hearth/look.cjs');
 const argv = process.argv.slice(2), opt = (n, or) => { const i = argv.indexOf(n); return i < 0 ? or : argv[i + 1]; };
 const WAYS = 'starfieldplus/hearth-ways.ts', LIVE = 'starfieldplus/hearth-live.ts', BASE = opt('--base', '9f0a1733a'), FIVE = NINE.slice(4);
 /** name: [file, what is there, what is put there, the claim that must catch it, its part] */
@@ -57,7 +57,8 @@ const test = {
     // (The clouds fade in by the machine's own clock: here it ticks the same for both.)
     let tick = 0; const own = performance.now; performance.now = () => (tick += 0.01);
     const film = (root, way, hearth, p) => {
-      tick = 1000; const me = side(root, { hearth, plants: p, before: (L) => { try { L('cyclical/glow.ts').GLOW.on = false; } catch { /* code from before it */ } } }), g = [], keep = () => { const px = me.draw(); g.push([hearth ? wholeOf(me) : 0, hash(px)]); };
+      // (The way there is rolled as the commit it is held to rolled it: EVEN WHEEL off on both sides, for it moves the eye on every rolled way. What this claim asks is of ANOTHER switch.)
+      tick = 1000; const me = side(root, { hearth, plants: p, before: (L) => { wheelOff(L); try { L('cyclical/glow.ts').GLOW.on = false; } catch { /* code from before it */ } } }), g = [], keep = () => { const px = me.draw(); g.push([hearth ? wholeOf(me) : 0, hash(px)]); };
       // (Not the far sparks of dead suns: they were made smaller after it, 2026-12-25, `check-omega-one-shell.cjs`; on neither side.)
       me.L('starfieldplus/draw-ends.ts').GLIDE.on = false;
       // (Asked for as the page does: the settings' own reader lets no `layer` by.)

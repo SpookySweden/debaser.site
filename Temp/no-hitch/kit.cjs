@@ -166,4 +166,6 @@ function said(list) {
   const s = [...list].sort((a, b) => a - b);
   return [s[s.length >> 1], s[Math.floor(s.length * 0.95)], s[s.length - 1]];
 }
-module.exports = { ROADS, fly, loader, side, markAt, said, HOUR, MINUTES };
+/** EVEN WHEEL off, in a tree that has it: for a claim that holds pictures along a rolled way to those of a commit from before the wheel was even (2026-12-26). It says nothing about the wheel: `check-even-wheel.cjs` does. */
+const wheelOff = (L) => { try { L('even-wheel.ts').EVEN_WHEEL.on = false; } catch { /* code from before it */ } };
+module.exports = { ROADS, fly, loader, side, markAt, said, wheelOff, HOUR, MINUTES };

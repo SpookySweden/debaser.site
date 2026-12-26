@@ -53,7 +53,9 @@ function one(c, planted) {
   if (c === '1') {
     // The same ride by the newest `main` in this branch, and by this one switched off.
     const hash = (px) => { let h = 2166136261; for (let i = 0; i < px.length; i += 1) h = Math.imul(h ^ px[i], 16777619); return h >>> 0; };
-    const ride = (opts) => { const T = stand('middle', opts), { who, g } = T, list = []; const see = () => list.push(hash(T.pixels)); T.atSun(who.sun); see(); for (let n = 0; n < 4; n += 1) { T.act('wheel-out'); T.go(12, 6); see(); } for (let n = 0; n < 5; n += 1) { T.point(null); T.act('wheel-in'); T.go(12, 6); see(); } T.St.goTo(g, who.sun, T.gv(), who.planet); for (let n = 0; n < 12; n += 1) { T.go(20, 10); see(); } for (let n = 0; n < 6; n += 1) { T.act('wheel-out'); T.go(30, 10); see(); } return list; };
+    // (The way there is rolled as the commit it is held to rolled it: EVEN WHEEL off on both sides, for it moves the eye on every rolled way. What this claim asks is of ANOTHER switch.)
+    const first = (K) => { try { K.at('even-wheel').EVEN_WHEEL.on = false; } catch { /* code from before it */ } };
+    const ride = (opts) => { const T = stand('middle', { ...opts, first }), { who, g } = T, list = []; const see = () => list.push(hash(T.pixels)); T.atSun(who.sun); see(); for (let n = 0; n < 4; n += 1) { T.act('wheel-out'); T.go(12, 6); see(); } for (let n = 0; n < 5; n += 1) { T.point(null); T.act('wheel-in'); T.go(12, 6); see(); } T.St.goTo(g, who.sun, T.gv(), who.planet); for (let n = 0; n < 12; n += 1) { T.go(20, 10); see(); } for (let n = 0; n < 6; n += 1) { T.act('wheel-out'); T.go(30, 10); see(); } return list; };
     const before = beforeTree();
     const a = ride({ w: 300, h: 162, near: false, fixed: true, root: before }), b = ride({ ...small, near: false, fixed: true });
     const other = a.filter((v, i) => v !== b[i]).length;
@@ -62,8 +64,9 @@ function one(c, planted) {
   if (c === '2') {
     const T = stand('middle', small), { g, who } = T; T.N.dust = false;
     T.atSun(who.sun);
-    let worst = takeUp(T), last = T.away(who.sun, who.planet).d, n = 0;
-    for (; n < 60 && g.visit.zoom > (g.visit.first ?? 1) * 1.01; n += 1) { T.act('wheel-in'); T.go(16, 8); const d = T.away(who.sun, who.planet).d; worst = Math.max(worst, last / d); last = d; }
+    // (Each roll come to rest before the next, for it is how far ONE carries that is asked: rolled quicker, a part of the one before falls among this one's pictures. 40 steps: a glide is over in 36.)
+    let worst = takeUp(T, 40), last = T.away(who.sun, who.planet).d, n = 0;
+    for (; n < 60 && g.visit.zoom > (g.visit.first ?? 1) * 1.01; n += 1) { T.act('wheel-in'); T.go(40, 8); const d = T.away(who.sun, who.planet).d; worst = Math.max(worst, last / d); last = d; }
     say(g.visit.planet === who.planet && worst < 1.61, `a roll brings it ${worst.toFixed(2)} times nearer at the most; followed: ${g.visit.planet === who.planet ? 'the world' : 'something else'}`);
   }
   if (c === '3') {
