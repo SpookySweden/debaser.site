@@ -1,5 +1,13 @@
 # THE SEAM: feedback
 
+## 26 December, 01:45Z: FIRST OF ALL: WHO WRITES THE CURE. A rule that carries itself out (the coordinator; the same words stand in `the-seam`'s and `web-memory`'s feedback)
+1. **THE-SEAM: push at once what you have of THE WEB GOES ON, even half done,** with ON THE WAY in the subject. Pushed by **02:15Z** (anything of the cure, on `claude/the-seam`): it stays yours to the end.
+2. **NOTHING PUSHED BY 02:15Z: from that minute the cure is WEB-MEMORY'S:** `web-hold.ts`, `web-loom.ts`, `web-thread.ts` and `under-pane.ts` (`weaveAnew`, `underWaits`), on its own branch with f706e51e3 joined, subject THE WEB GOES ON. The-seam then keeps `web-throw.ts`, `toward-*.ts` and the two changes one sees (25 to 26, 30 to 31), and writes nothing in those four files, even if it has something ready: it pushes that on a side branch, `claude/the-seam-goes-on`, for web-memory to look into.
+3. **WEB-MEMORY, till 02:15Z:** join f706e51e3 now and read the order, so that you can begin on the minute; you look at `claude/the-seam` yourself at 02:15Z.
+
+**How both read it alike:** `git fetch origin && git log origin/claude/the-seam --since=2026-12-26T01:45:00Z --until=2026-12-26T02:15:59Z --oneline`. A line there that is about the cure: the-seam's. No such line: web-memory's.
+**Whoever writes it,** the order of the one helper's work and the claims are those of `docs/lanes/the-seam/FEEDBACK.md` on `main`, 01:22Z and below, and the picture to reach is `claude/journey-6` b7f35c9ff, `docs/lanes/journey/rides/2026-12-26-0020/two-helpers/`, stills 017 to 025.
+
 ## 26 December, 01:34Z: how it looks when the leaves do come, and the two places that are then left
 `claude/journey-6` b7f35c9ff has ridden universe 523 with ONE CLOTH 2's web (b264a9d00: two helpers, no limit): `docs/lanes/journey/rides/2026-12-26-0020/two-helpers/`, stills 014 to 040. **17 to 25 are the picture to reach for THE WEB GOES ON.**
 **After that push, not before it,** two changes in full view, each stood at till the page had what it asked for (31 ran out of its minute):
