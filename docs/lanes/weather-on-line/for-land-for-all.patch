@@ -1,0 +1,89 @@
+diff --git a/app/lib/backdrops/fly-the-land.ts b/app/lib/backdrops/fly-the-land.ts
+index ffbee3a4a..fd37d97c6 100644
+--- a/app/lib/backdrops/fly-the-land.ts
++++ b/app/lib/backdrops/fly-the-land.ts
+@@ -36,6 +36,8 @@ export type LandHand = {
+   bare?: (world: World | null | undefined) => boolean;
+   /** From how high up the clouds overhead come in over that world, and how much lower they are whole (radii); null: as over today's ground. */
+   deck?: (world: World) => { from: number; fade: number } | null;
++  /** THE WEATHER ON THE LINE (`starfieldplus/terrain/round/weather-hand.ts`): whether that world has the new clouds. Then none of today's sky asks today's: no storm is seen from inside, and none rains or flashes. */
++  clouded?: (world: World | null | undefined) => boolean;
+   /** The picture with its land onto the canvas. 'old': put it there as ever; 'again': the card failed under a picture that has no ground, so it is drawn once more with today's. */
+   show: (context: OffscreenCanvasRenderingContext2D, image: ImageData) => 'shown' | 'old' | 'again';
+ };
+diff --git a/app/lib/backdrops/land-for-all-on.ts b/app/lib/backdrops/land-for-all-on.ts
+index c8495c568..4bcd79c85 100644
+--- a/app/lib/backdrops/land-for-all-on.ts
++++ b/app/lib/backdrops/land-for-all-on.ts
+@@ -26,6 +26,7 @@ import { Near, type Things } from './starfieldplus/terrain/round/near';
+ import { Round, tallAt, type Look } from './starfieldplus/terrain/round/round';
+ import { CORE, RADIUS, dot, type Eye, type Three } from './starfieldplus/terrain/round/squares';
+ import { drawnBy, scratch } from './starfieldplus/draw-lists';
++import { NO_DECK, WeatherHand } from './starfieldplus/terrain/round/weather-hand';
+ import { bodiesOf } from './starfieldplus/layers';
+ import type { StarState, TerrainView } from './starfieldplus/state';
+ import { pixel, type Palette } from './engine';
+@@ -73,7 +74,7 @@ const cross = (a: ArrayLike<number>, b: ArrayLike<number>): Three => [a[1] * b[2
+ const apart = (a: ArrayLike<number>, b: ArrayLike<number>): number => Math.atan2(Math.hypot(...cross(a, b)), a[0] * b[0] + a[1] * b[1] + a[2] * b[2]);
+ 
+ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<ArrayBuffer>, refuse: (why: string, forGood?: boolean) => void): AllHand {
+-  const patches = makePatches();
++  const patches = makePatches(), /** The clouds between, and who makes them. */ weather = new WeatherHand();
+   let boot: Awaited<ReturnType<typeof bootUp>> = null;
+   /** What stays; and what can be let go and come again. `turn`: which taking this is (what comes late from one that was let go is thrown away). */
+   let sheet: Uint16Array | null = null, place: Place | null = null;
+@@ -87,7 +88,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
+ 
+   /* ---- Taking and letting go. */
+   const drop = (): void => {
+-    turn += 1; if (over_ !== null) giveBack(over_.c); round?.helpers?.end(); files?.end(); if (round !== null) { round.lost(); letGo(); }
++    turn += 1; if (over_ !== null) giveBack(over_.c); weather.end(); round?.helpers?.end(); files?.end(); if (round !== null) { round.lost(); letGo(); }
+     files = null; round = null; things = null; rest = null; grow = null; ready = false; fence = null; over = 0; eye = null; owes = false; hours.anew(); aside.anew(); ground = NaN; SHOWN.land = null; held = null;
+     Object.assign(SEEN, { eye: null, look: null, round: null, files: null, camera: null, land: false, come: 0, afar: null });
+   };
+@@ -154,9 +155,10 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
+   const stands = new WeakMap<World, { stood: Pick<GlobeView, 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'palette'>; point: number | null }>(), POINT = 3;
+   let empty: ImageData | null = null, bytes = new Uint8Array(0);
+   /** The card's ball laid into the cells of `to`. False: not yet. */
+-  const cardBall = (d: From, look: Look, r: number, to: Uint32Array | null, w: number, h: number): boolean => {
++  const cardBall = (world: World, view: GlobeView, d: From, look: Look, r: number, to: Uint32Array | null, w: number, h: number): boolean => {
+     const its = drawer(look), high = (Math.hypot(...d.at) - 1) * RADIUS, aside = (d.cx - w / 2) * d.cell, below = (d.cy - h / 2) * d.cell, lean = (v: Three, by: number): Three => [v[0] - by * d.ahead[0], v[1] - by * d.ahead[1], v[2] - by * d.ahead[2]];
+     const it: Eye = { at: d.at.map((v) => v * RADIUS) as Three, right: lean(d.right, -aside), down: lean(d.down, -below), ahead: d.ahead, cell: d.cell, w, h, tall: tallAt(high), up: high };
++    weather.over(its, world, view, look.sun, high);
+     if (empty === null || empty.width !== w || empty.height !== h) empty = new ImageData(w, h);
+     const x0 = Math.max(0, Math.floor(d.cx - r * 1.03 - 3)), y0 = Math.max(0, Math.floor(d.cy - r * 1.03 - 3)), x1 = Math.min(w, Math.ceil(d.cx + r * 1.03 + 3)), y1 = Math.min(h, Math.ceil(d.cy + r * 1.03 + 3)), wide = x1 - x0, tall = y1 - y0; if (wide <= 0 || tall <= 0) return ready;
+     if (!ready && !rested()) return false;
+@@ -223,7 +225,8 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
+       return view.r >= AFAR.point;
+     },
+     bare(world) { return !dead && !!world && world === mine && share >= 1; },
+-    deck(world) { return !dead && world === mine && share >= 1 ? OVERHEAD : null; },
++    clouded(world) { return !dead && !!world && world === mine && share >= 1 && weather.has(world); },
++    deck(world) { return dead || world !== mine || share < 1 ? null : weather.has(world) ? NO_DECK : OVERHEAD; },
+     ink(world) {
+       const its = world ? stands.get(world) : undefined; if (dead || sheet === null || !world || world !== mine || share < 1 || its === undefined) return null;
+       if (its.point !== null) return its.point; const { stood } = its;
+@@ -273,11 +276,11 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
+       const d = before(view, SAME), r = cellsOf(d), L = lightsIn(view, d.sun, SAME); d.sun = L.sun; const look = lookNow(litOver(unit(d.at), d.sun, Math.hypot(...d.at)), L, d.ahead, view.palette, world); Object.assign(SEEN, { afar: { d, r, look }, look });
+       if (view.camera === undefined) pace();
+       // (The card is busy with its programs meanwhile, out of sight.)
+-      const can = loaded && grow === null && files !== null && !tired; if (share <= 0) { if (can && !ready && view.camera === undefined) cardBall(d, look, r, null, w, h); return false; }
++      const can = loaded && grow === null && files !== null && !tired; if (share <= 0) { if (can && !ready && view.camera === undefined) cardBall(world, view, d, look, r, null, w, h); return false; }
+       const to = share >= 1 ? pixels : (beside !== null && beside.cells.length === pixels.length ? beside.cells : new Uint32Array(pixels.length)); if (to !== pixels) to.set(pixels);
+-      const laid = can && view.camera === undefined && (!ready || r > AFAR.from) && cardBall(d, look, r, ready ? to : null, w, h); if (dead) return false;
++      const laid = can && view.camera === undefined && (!ready || r > AFAR.from) && cardBall(world, view, d, look, r, ready ? to : null, w, h); if (dead) return false;
+       if (!laid) drawAfar(to, w, h, sheet, look, d);
+-      if (view.camera === undefined) layClouds(world, view, d, r, to, w, h); // (today's own, in both, so none of them goes with the old ball)
++      if (view.camera === undefined && !weather.has(world)) layClouds(world, view, d, r, to, w, h); // (today's own, in both, so none of them goes with the old ball)
+       stands.set(world, { stood: view, point: null }); SEEN.pictures += 1;
+       if (view.camera !== undefined) this.takes(world, view, w, h);
+       if (to === pixels) return true;
+@@ -297,7 +300,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
+       ground = Number.isNaN(ground) || Math.abs(want - ground) < 1e-3 ? want : ground + (want - ground) * (1 - Math.exp(-gone / (Math.abs(want - ground) > 3 ? 0.4 : 0.12)));
+       const r = RADIUS + ground * tall + high, ahead: Three = [b.fx, b.fy, b.fz];
+       eye = { at: [g[0] * r, g[1] * r, g[2] * r], right: [b.rx, b.ry, b.rz], down: [b.dx, b.dy, b.dz], ahead, cell: Math.tan(view.fovHalf) / view.r, w, h, tall, up: high };
+-      const look = lookNow(litOver(g, L.sun, away), L, ahead, view.palette, world); drawer(look); Object.assign(SEEN, { eye, look });
++      const look = lookNow(litOver(g, L.sun, away), L, ahead, view.palette, world); weather.over(drawer(look), world, view, L.sun, high); Object.assign(SEEN, { eye, look });
+       owes = ready && share >= 1; if (!owes) { patches.ready(w, h); return null; }
+       // (The page's ball a little smaller than the land's, or it stands out past it by a cell.)
+       const top = Math.max(r, RADIUS + high) / RADIUS, rim = Math.asin(1 / top) - 1.5 * eye.cell;
