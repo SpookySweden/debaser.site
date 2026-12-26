@@ -15,7 +15,7 @@ export type Ways = { readonly x: Int16Array; readonly dx: Int16Array; readonly y
  */
 export const inked = (i: number, part: number): boolean => Math.imul(i + 1, 0x9e3779b1) >>> 24 < part;
 /** Only for two sets on one grid (nearly always): there every place on the way is a whole 256th. A piece at a time (`AT_ONCE` specks): in one, for a wide window, it was 15 ms of a picture. */
-const AT_ONCE = 100_000;
+const AT_ONCE = 60_000;
 export function* waysIn(now: Set, was: Set): Generator<void, Ways | null> {
   if (was.wide !== now.wide || was.tall !== now.tall || now.pair === null || now.taken === null) return null;
   const { n, wide, tall, pair, taken } = now;
