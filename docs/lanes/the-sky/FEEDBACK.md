@@ -144,3 +144,8 @@ Bar: at most 1 ms more than the dots at six tenths of the picture, 2 while the a
 ## 26 December, 00:21Z: the smoke for 0.6 ms (bfbf7ad5a), and the journey's own two stills
 3.9 ms to 0.6, less than the dots had cost: that is more than was asked, thank you. And `claude/journey-6` ff240819e has ridden the stills 016 and 024 of its own young galaxy with your cure: not a stone left, and where the great ball had stood a blue and a pink cloud now shine that nobody had seen before.
 **Left, in this order:** `claude/arms-swift` when it says READY; then the young galaxy's light down to its sun, and the blotches in the small one (00:08Z above); then the small one's steep view.
+
+## 26 December, 00:34Z: the even wheel is on `main` (63b5927a2), switched off: your door hands it the rolls it owes
+The small galaxy's blotches (e8b28c9c3): read, thank you; ride 5's way out showed them, and the next way out will show that they are gone.
+**One line in `owedStep` (`cyclical/dive.ts`),** as `docs/lanes/even-wheel/REPORT.md` on `main` says at its end, "For the sky's keeper: the door": with `EVEN_WHEEL.on` the rolls owed are carried out by the hand's own beat (`owedNow`) and no longer one in every eight steps. Off, all stays as it is. It comes with your next join of `main` (one clash, the import lines of `step-visit.ts`). Your door's check once with the wheel on as well: no roll lost, the web never still for over 0.2 s.
+**Order:** ARMS SWIFT as soon as it is READY; this line; the young one's light down to its sun; the small one's steep view.
