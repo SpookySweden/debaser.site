@@ -19,6 +19,7 @@
  */
 import { nothing, type Stuff } from '../../seeing/matter';
 import { foldsAt, foldsBySlices, foldsTable } from './folds';
+import { lookedMany, tell, type Looked } from './looking';
 import { HOT } from './makers';
 import { coldOf, CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, sample, type SkyLight, type Volume } from './volume';
 
@@ -324,13 +325,20 @@ export function* brightBySlices(v: Volume, on: readonly boolean[]): Generator<vo
   const bright = new Float32Array(EYES ** 3);
   const told = newTold();
   const how: Phase = { near: 1, inside: 1, pixel: 0.03, cell: 0.03, to: Infinity };
+  const lines = new Float64Array(ROUND_WAYS.length * 6);
+  let had: Looked | null = null;
   for (let k = 0, to = 0; k < EYES; k += 1) for (let j = 0; j < EYES; j += 1) for (let i = 0; i < EYES; i += 1, to += 1) {
     const [x, y, z] = [((i + 0.5) / EYES) * 2 - 1, ((j + 0.5) / EYES) * 2 - 1, ((k + 0.5) / EYES) * 2 - 1];
     if (x * x + y * y + z * z > 1.3) continue;
     yield;
     let sum = 0;
-    for (const [a, b, c] of ROUND_WAYS) {
-      look(v, on, x, y, z, a, b, c, 0.5, told, 3, how);
+    ROUND_WAYS.forEach((to_, nth) => lines.set([x, y, z, ...to_], nth * 6));
+    const looked: Looked | null = lookedMany(v, on, lines, ROUND_WAYS.length, 0.5, 3, how, had);
+    had = looked ?? had;
+    for (let nth = 0; nth < ROUND_WAYS.length; nth += 1) {
+      const [a, b, c] = ROUND_WAYS[nth];
+      if (looked !== null) tell(looked, nth, told);
+      else look(v, on, x, y, z, a, b, c, 0.5, told, 3, how);
       let light = 0;
       for (let q = told.n - 1; q >= 0; q -= 1) { const { dust, glow, lit } = told.slab[q]; light = light * expOf(-0.92 * dust) + glow + 0.0016 * lit * Math.min(1, dust); }
       // (As an eye has it: twice as bright is a step more, or one blazing line would close it to all the others.)

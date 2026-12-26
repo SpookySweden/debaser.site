@@ -31,6 +31,9 @@ type Room = { readonly k: Kernel; readonly reals: Float32ArrayConstructor | Floa
 
 let made: WebAssembly.Module | null | undefined;
 let room: Room | null = null;
+let rooms = 0;
+/** How many times its memory was begun (the check). */
+export const roomMade = (): number => rooms;
 function roomNow(): Room | null {
   if (!LOOKS.kernel || made === null) return null;
   if (room !== null && room.used <= ROOM) return room;
@@ -44,6 +47,7 @@ function roomNow(): Room | null {
     k.fold(folds);
     new Float32Array(k.memory.buffer, k.thins(), THINS.length).set(THINS);
     new Float32Array(k.memory.buffer, k.stands(), STANDS.length).set(STANDS);
+    rooms += 1;
     room = { k, reals, says: k.says(), ways, told, used: 0, blocks: new WeakMap() };
   } catch {
     // (No WebAssembly, or none that takes several at a time, or no room for it.)

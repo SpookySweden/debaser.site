@@ -383,27 +383,38 @@ function* gone(f: Frame, lines: Lines, one: (i: number, j: number, nth: number) 
     lines.done();
     many = 0;
   };
-  // (With no kernel it rests after every eight of a row's second dots or sixteen of a row, looked at or not.)
+  // (With no kernel row by row, and a rest after every eight of a row's second dots or sixteen of a row, looked at or not. With one all of a kind together, so no batch is a row's short end.)
   const plain = lines.most === 8;
-  for (const odd of [0, 1]) for (let j = odd; j < h; j += 2) {
-    for (const [first, step] of odd === 0 ? [[0, 2], [1, 2]] : [[0, 1]]) {
-      for (let i = first; i < w; i += step) {
-        if (needs(i, j)) {
-          askFor(lines, f, i, j);
-          [is[many], js[many]] = [i, j];
-          many += 1;
-        }
-        const rests = plain && (i & 15) >= 16 - step;
-        if (many === lines.most || rests) {
-          all();
-          yield;
-        }
+  const rows = function* (j: number, first: number, step: number): Generator<void, void, void> {
+    for (let i = first; i < w; i += step) {
+      if (needs(i, j)) {
+        askFor(lines, f, i, j);
+        [is[many], js[many]] = [i, j];
+        many += 1;
       }
-      // (Those between two are told by both, so both have to be there.)
+      if (many < lines.most && !(plain && (i & 15) >= 16 - step)) continue;
       all();
+      yield;
     }
+    if (plain) all();
+  };
+  if (plain) {
+    for (let j = 0; j < h; j += 2) {
+      yield* rows(j, 0, 2);
+      yield* rows(j, 1, 2);
+      yield;
+    }
+  } else for (const first of [0, 1]) {
+    for (let j = 0; j < h; j += 2) yield* rows(j, first, 2);
+    // (Those between two are told by both, so both have to be there.)
+    all();
     yield;
   }
+  for (let j = 1; j < h; j += 2) {
+    yield* rows(j, 0, 1);
+    if (plain) yield;
+  }
+  all();
 }
 /** Its dots' light as it is, and what they hide. */
 function asLight(dots: Float32Array, paled: Float32Array, w: number, h: number): { under: Int32Array; over: Int32Array } {
@@ -545,7 +556,13 @@ export function* paintDeep(c: Seen, coarse: Frame, inks: Inks, long = 1, law?: L
         const mine = shareOf(ats[q] - middle, layer);
         if (mine <= 0.001) continue;
         const slab = slabs[q];
-        Object.assign(part, slab, { glow: slab.glow * mine, dust: slab.dust * mine });
+        part.glow = slab.glow * mine;
+        part.dust = slab.dust * mine;
+        part.hard = slab.hard;
+        part.lit = slab.lit;
+        part.by = slab.by;
+        part.rich = slab.rich;
+        part.hot = slab.hot;
         see(part, eye, seen);
         r = r * seen.passR + seen.r;
         g = g * seen.passG + seen.g;

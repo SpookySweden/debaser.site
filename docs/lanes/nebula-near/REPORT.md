@@ -1,3 +1,37 @@
+# Report 7, sharp while one moves (under way)
+Everything stands behind switches that are **off**, as before; the compiled look has one more for today's page (`LOOKS.today` in `app/lib/backdrops/starfieldplus/nebula/looking.ts`), off too. The law of the look is not touched.
+
+## What isn't right yet
+- **Only point 1 of the round is done.** The pictures on the page are still soft while one moves: nothing there uses the time won yet.
+- That a page with all switches off is `main`'s cell for cell: shown on 15 single pictures of clouds, not yet on whole rides with this code.
+- A dying sun's shell and a blast's sheet are not in the kernel; the plain code looks at those, as ever.
+- **It is not the same to the last digit.** It reckons in numbers half as long. Line by line one in a hundred is other by at most 0.13%; in whole pictures at most 6 dots in 10,000 are other by more than 3 of 255.
+
+## 1. The compiled look for the helper
+`looking.ts` with `looking-kernel.ts`, made from `Temp/nebula-near/looking.c` by `build-looking.sh`: four lines of sight at a time, each at its own step. No number of the law is written there: they are told with every batch.
+
+**The proof** (`Temp/check-omega-nebula-looking.cjs`, 7 lines green, 17 planted faults, each seen red, five of them in the kernel's own text):
+- the same text built with whole-length numbers is the plain code's to the sixth digit, on 6,656 lines through thirteen scenes: from afar, at the rim, within, dark clouds, a guest beside a sun of its own, several suns with one out, a knot of an air;
+- then what ships, with numbers half as long, beside it.
+- It caught a real fault: in the heart of a thick wall a power of e ran out of its range and the light on the dust came out below nothing.
+
+**The times,** on this session's rented computer, both in turns, nothing beside them, in ms (kernel / plain):
+
+| A picture | Cloud 0, from 1.57 to 0.27 | Clouds 1 to 3 | Times as quick |
+|---|---|---|---|
+| Quick, 100 x 54 dots, three depths | 25 to 60 / 67 to 198 | 19 to 42 / 48 to 157 | 2.5 to 3.8 |
+| **Fine, 200 x 108, three depths** | **94 to 243 / 288 to 911** | 67 to 169 / 203 to 712 | **2.9 to 4.4** |
+| Its fine fire, 1,811 patches of 3 x 3 | 301 to 387 / 1,330 to 1,455 | 291 / 1,368 | 4 to 4.7 |
+| A sky all round, 54 tiles of 28 x 28 | 162 to 241 / 689 to 995 | 155 to 203 / 842 to 945 | 4.1 to 5.4 |
+| An air, 64 knots a side | 163 / 460 | 140 / 380 | 2.6 to 2.9 |
+| **Today's page:** one cloud from outside, 240 x 240 | 140 / 430 | 84 / 220 | 2.5 to 3.1 |
+
+- **Wanted was a fine picture in a quarter of a second: it is there,** 243 ms at the dearest stop. That is this computer; by the old measurements a laptop is about a fifth quicker. I have no laptop here to time it on.
+- For today's page: `LOOKS.today` on. It is off because its dots are then not `main`'s to the last cell.
+- Again: `node Temp/nebula-near/look-times.cjs` (scenes first: `scenes-at.cjs <0-3> 1.6,1.0,0.6,0.42,0.3 r7-<0-3>`).
+
+---
+
 # A cloud in three ways: report 6, black space and glowing walls
 Everything stands behind switches that are **off**: `MET` in `app/lib/backdrops/starfieldplus/nebula/live.ts` (`near`, `inside`, `dark`) and `CLOUD_ROAD` in `app/lib/backdrops/cyclical/road.ts`. Switch `near` and `inside` on together. `main` of about 01:42Z is joined; **switched off, all 3,181 pictures of three rides are that `main`'s, cell for cell.**
 

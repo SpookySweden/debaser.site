@@ -24,7 +24,10 @@ function ride(opt, see, each = null) {
   const line = [];
   let hand = null;
   // (One from outside kept in depths takes five times what a flat one does: measured with `look-at.cjs`, 2026-12-25; till then the bench gave it for the flat one's price, and it stood there sooner than it can.)
-  const lagOf = (m) => slow * (m.fires !== undefined ? m.fires.at.length * m.fires.k ** 2 * 6.8e-5 : m.quick === true ? 0.03 + m.frames[0].w * m.frames[0].h * 3.2e-5 : m.stage === true ? m.frames[0].w * m.frames[0].h * 3.2e-5 * (m.gives === true ? 1.1 : 1) : m.parts.length === 0 ? 0.1 : m.air === 'soft' ? 1.8 : m.air === true ? 3 : m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : m.deep === true ? m.frames[0].w * m.frames[0].h * 1.5e-5 : 0.2 + (m.frames[0].w / 480) ** 2);
+  // (`pace=plain`: a helper with no kernel, as measured till 2026-12-26. With one (`look-times.cjs`, on the dearest of the four clouds, a laptop being a fifth quicker than a rented computer here): a picture in depths 1.0e-5 s a dot for 3.2e-5, the fine fire 1.7e-5 for 6.8e-5, a sky and an air a quarter to a third.)
+  const plain = opt.pace === 'plain' || (() => { try { return L.of('starfieldplus/nebula/looking.ts'); } catch { return null; } })()?.LOOKS.kernel !== true;
+  const [dot, fiery, sky_, airy, flat_, begun] = plain ? [3.2e-5, 6.8e-5, 1, 1, 1, 0.03] : [1.0e-5, 1.7e-5, 0.25, 0.38, 0.36, 0.01];
+  const lagOf = (m) => slow * (m.fires !== undefined ? m.fires.at.length * m.fires.k ** 2 * fiery : m.quick === true ? begun + m.frames[0].w * m.frames[0].h * dot : m.stage === true ? m.frames[0].w * m.frames[0].h * dot * (m.gives === true ? 1.1 : 1) : m.parts.length === 0 ? 0.1 : m.air === 'soft' ? 1.8 * airy : m.air === true ? 3 * airy : m.frames.length > 1 ? sky_ * (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : m.deep === true ? m.frames[0].w * m.frames[0].h * 1.5e-5 * flat_ : (m.law === undefined ? 1 : flat_) * (0.2 + (m.frames[0].w / 480) ** 2));
   H.nebulaThread.start = () => {
     let ticks = 0;
     const answers = [], helper = H.makeHelper((m) => answers.push(m), () => (ticks += 0.02));

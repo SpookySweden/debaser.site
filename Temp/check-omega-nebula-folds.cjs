@@ -16,6 +16,8 @@ const M = 'starfieldplus/nebula/march.ts', H = 'starfieldplus/nebula/helper.ts',
 };
 if (plant !== null && !(plant in PLANTS)) throw new Error(`no plant ${plant}`);
 const L = loader(ROOT, plant === null ? [] : PLANTS[plant]), of = (f) => L.of(`starfieldplus/nebula/${f}.ts`), MR = of('march'), KP = of('kept'), A = of('air'), V = of('volume'), MK = of('makers'), HP = of('helper'), inks = inksOf(L), lines = [], blocks = {};
+// (Planted in the plain text of the look, so judged by it: the helper's kernel has its own, held to that by `check-omega-nebula-looking.cjs`.)
+if (plant === 'cuts') of('looking').LOOKS.kernel = false;
 const CRACKS = 0.006;
 const blockOf = (name) => { const s = P[name], word = JSON.stringify([s.making, s.age]); return (blocks[word] ??= (() => { const v = V.finish(MK.makeNebula({ ...s.making, side: 96 })); V.finish(V.lightVolume(v, s.age, (k) => s.on[k])); return v; })()); };
 /** A patch of the page's own cells (of 600 x 323) from one of those places, every `step`th: how bright (of 255) and how red, cell by cell. */

@@ -11,6 +11,7 @@
 import { newSeen, see, type Eye } from '../../seeing/layers';
 import { nothing } from '../../seeing/matter';
 import { airByKernel, walkedByKernel } from './laying';
+import { LINES, lookedMany, tell, type Looked } from './looking';
 import { expOf, look, NEARER, newTold, SKYLIT, thinly, BALL_ROUND } from './march';
 import type { Volume } from './volume';
 
@@ -33,12 +34,21 @@ export function* airing(v: Volume, on: readonly boolean[], eye: Eye, n = KNOTS, 
   const [told, seen, part] = [newTold(), newSeen(), nothing()];
   const step = 2 / (n - 1);
   const how = { near: 1, inside, pixel: step, cell: step, to: step, whole: true as const };
+  const ways = new Float64Array(LINES * 6);
+  let had: Looked | null = null;
   for (let k = 0; k < n; k += 1) {
     for (let j = 0; j < n; j += 1) {
-      for (let i = 0; i < n; i += 1) {
-        const [x, y, z] = [i * step - 1, j * step - 1, k * step - 1];
-        if (x * x + y * y + z * z > 0.94) continue;
-        look(v, on, x - step / 2, y, z, 1, 0, 0, 0.5, told, 1, how);
+      // (A row of knots at a time, by the kernel where there is one.)
+      const [y, z] = [j * step - 1, k * step - 1];
+      const knots: number[] = [];
+      for (let i = 0; i < n; i += 1) if ((i * step - 1) ** 2 + y * y + z * z <= 0.94) knots.push(i);
+      knots.forEach((i, nth) => ways.set([i * step - 1 - step / 2, y, z, 1, 0, 0], nth * 6));
+      const looked = knots.length === 0 ? null : lookedMany(v, on, ways, knots.length, 0.5, 1, how, had);
+      had = looked ?? had;
+      for (let nth = 0; nth < knots.length; nth += 1) {
+        const i = knots[nth];
+        if (looked !== null) tell(looked, nth, told);
+        else look(v, on, i * step - 1 - step / 2, y, z, 1, 0, 0, 0.5, told, 1, how);
         if (told.n === 0) continue;
         let [r, g, b, own, all, left] = [0, 0, 0, 0, 0, 1];
         for (let q = told.n - 1; q >= 0; q -= 1) {
