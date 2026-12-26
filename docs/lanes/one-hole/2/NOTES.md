@@ -97,7 +97,67 @@ It does not grow. The kernel for the stars holds another fixed 10.9 MB of its ow
 5. At 18 cells across 29 in 100 of a ring's lit cells come or go in one picture (66 before), at 6 cells 20 (36 before).
 6. Not looked at: a real browser; the look in other universes than 456 (three were only run for the freeze); PARALLEL's panes.
 
-# The second landing: the new ending
+# The second landing: the new ending (`claude/new-ending`)
+
+`MASS.on` with `ONE_HOLE.on`; both **off** here.
+
+| Film | |
+|---|---|
+| **`ENDING-today-new.mp4`** | for the owner: 46:00 to 51:00 at real pace, the whole view, in one run; TODAY left, NEW right; 50 s |
+| `ending-today-new-rest.mp4` | for us: the same at rest |
+
+## 2. What a middle doesn't show
+
+The ENGINE's time in plain node on this machine (Xeon 2.1 GHz, about 2.3 times as slow as the one you measured on: 24.9 ms here at 46:00, 10.7 there), not the page's. Six rounds by turns, 600 pictures a side, none left out but those before the helpers' first answers; what a helper takes is not counted. DETAIL HIGH, a cycle of 10 minutes, universe 456, the whole view. `node Temp/ending/jolts.cjs --which`.
+
+| Window | Moment | Today's: middle / 95th | over 35 ms | worst | New, both helpers | over 35 ms | worst | New, late every third time | over 35 ms | worst |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 384 x 216 | 44:00 | 7.5 / 12.0 | 1 | 47 | 21.5 / 26.9 | 8 | 94 | 24.3 / 33.6 | 18 | 70 |
+| 384 x 216 | 46:00 | 6.0 / 10.3 | 1 | 74 | 21.8 / 26.3 | 2 | 44 | 25.4 / 35.9 | 43 | 50 |
+| 384 x 216 | 47:00 | 4.6 / 8.5 | 0 | 30 | 21.3 / 27.2 | 9 | 53 | 24.3 / 34.9 | 27 | 59 |
+| 384 x 216 | 47:48 | 3.6 / 6.2 | 0 | 32 | 18.0 / 22.6 | 3 | 44 | 20.3 / 27.1 | 2 | 58 |
+| 384 x 216 | 49:00 | 3.4 / 6.7 | 0 | 32 | 20.3 / 24.6 | 6 | 71 | 22.1 / 29.1 | 9 | 78 |
+| 384 x 216 | 50:12 | 2.9 / 4.8 | 1 | 410 | 12.5 / 19.3 | 2 | 405 | 12.6 / 20.1 | 1 | 413 |
+| 480 x 258 | 44:00 | 7.6 / 13.0 | 3 | 42 | 21.9 / 26.4 | 4 | 53 | 23.9 / 34.2 | 19 | 42 |
+| 480 x 258 | 46:00 | 5.8 / 9.0 | 0 | 24 | 21.1 / 27.1 | 2 | 41 | 22.5 / 33.9 | 14 | 48 |
+| 480 x 258 | 47:00 | 4.9 / 7.9 | 0 | 29 | 21.1 / 28.3 | 1 | 45 | 23.9 / 36.7 | 51 | 79 |
+| 480 x 258 | 47:48 | 3.4 / 6.8 | 0 | 30 | 17.2 / 25.6 | 1 | 58 | 19.3 / 28.6 | 5 | 59 |
+| 480 x 258 | 49:00 | 3.7 / 6.0 | 0 | 20 | 21.1 / 26.9 | 8 | 62 | 23.5 / 33.5 | 18 | 84 |
+| 480 x 258 | 50:12 | 3.2 / 5.1 | 1 | 417 | 13.6 / 21.5 | 2 | 488 | 12.6 / 20.8 | 1 | 410 |
+| 600 x 323 | 44:00 | 9.6 / 14.4 | 2 | 53 | 23.3 / 28.3 | 5 | 47 | 26.0 / 38.1 | 84 | 69 |
+| 600 x 323 | 46:00 | 7.6 / 11.9 | 2 | 56 | 24.9 / 30.2 | 6 | 61 | 28.1 / 41.4 | 183 | 102 |
+| 600 x 323 | 47:00 | 6.3 / 9.8 | 1 | 49 | 25.8 / 32.8 | 11 | 59 | 30.8 / 45.4 | 192 | 158 |
+| 600 x 323 | 47:48 | 5.4 / 9.4 | 1 | 47 | 25.2 / 32.0 | 11 | 65 | 29.1 / 39.4 | 96 | 100 |
+| 600 x 323 | 49:00 | 4.0 / 7.5 | 1 | 38 | 25.3 / 33.0 | 17 | 112 | 28.7 / 38.0 | 74 | 71 |
+| 600 x 323 | 50:12 | 3.2 / 4.9 | 2 | 422 | 14.9 / 23.8 | 2 | 412 | 15.0 / 26.4 | 3 | 501 |
+
+- **In time** 35 ms are passed by 1 to 17 pictures in 600, today by 0 to 3. On a machine twice as quick most of them would not be; how it is on the owner's I can't say.
+- **Late every third time:** that takes the rings' help from 42 in 100 pictures, not 33, for the thread is still busy when the next is to be asked for. Such a picture costs 8 to 12 ms more here, so at 600 x 323 there are 74 to 192 of them over 35 ms. The dust is taken always, a picture old.
+- **The 410 ms at 50:12** come once a run at 51:00, with today's ending as well (422): the next universe is made. It is main's.
+- **Never a wrong or an empty picture** (`--true`, 600 x 323, 60 pictures each at 46:00, 47:48, 49:00 and 50:12): in time at the most 0.24 cells in 100 are other than without a helper. Late at the most 12.2, always fewer than change from one picture to the next in any case (16.1 there), and never more than 0.7 in 100 of the light: it is behind by less than one picture.
+
+## 3. From the right
+
+Stills at 46:00, 47:48, 49:36 and 50:12 of universes 458 and 459 (the dark from the right) and 461 (from the left), resting and whole: `from-the-right-whole-458.png`, `from-the-right-rest-459.png`. **Nothing was wrong.** The dark stands as deep in the picture (whole: 30, 38 and 42 in 100), the streaks lie the right way, it swells towards its holes.
+
+The lane's checks, made for 456, were run on 458 as well, and the ones that went red on 457 and 459 too:
+- **One was a check's own fault:** POINT looked for its galaxy on the right, where the dark had been already. It looks on the far side now; pointing and going there are right from both sides.
+- **In the last second** (50:35) a large hole goes 1.7 and the edge 2.2 cells in a thirtieth of a second, where 456 has 1.1 and 1.7 and the limit is 2. 457, from the left, does the same: everything falls quicker there. Not changed.
+- NECK reads its picture from the left and can't judge 458. BEHIND, FLARE and STEPS found too little to count on 458 and FLARE and STEPS on 457; on 459, from the right, all hold. AT REST has 1,351 cells behind where 7,506 change.
+- The helpers' pictures from the right (458, 46:00) are the true ones as well: 0.18 cells in 100.
+
+## 4. The small hole beside the swelling
+
+**One did see it.** For a third of a second it stood against the dark, and then at once was part of it; at 49:16 a hole of 29 cells even stood 15 cells inside the swelling before the dark took notice. Its nearness counts from where the dark stands in its row now, swollen by the others (`swollen`, `mass-holes.ts`), so a neck grows: `beside-before.png`, `beside-now.png` (a fifth of a second from one to the next; the black shown grey). Claim BESIDE, its plant red.
+
+## What isn't right, or open
+
+1. **Not looked at in a browser**, nor in THE BLOCK while it turns with the new ending on main's new room, but for its check.
+2. **At 384 x 216 it costs nearly what it does at 600 x 323:** the rings' stars don't grow fewer with the window.
+3. The rings' helper when late, above.
+
+# The second landing as it stood before this branch
+
 
 **It goes on in `claude/new-ending`, from 386bbb633.** Not finished here: by your order it comes after the holes. What is there is right by its checks and was looked at: `ending-whole.mp4`, `ending-rest.mp4` (46:00 to 51:00).
 

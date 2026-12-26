@@ -1,7 +1,7 @@
 /*
  * ONE HOLE, filmed by the site's own engine, as it runs (every step taken, every picture drawn), without it on the left and with it on the
  * right, at a cycle's real pace. In parts side by side, then joined.
- *   node Temp/one-hole/film.cjs out.mp4 [--live: the map before the turn, today's ending off] [--n 456] [--from 34 --to 52] [--minutes 10] [--fps 15] [--parts 4] [--view whole|rest|<zoom> --x 0.5 --y 0.25] [--only: this one alone, large] [--plain: no clock, and TODAY and NEW the only words] (--parts 1: in one run; the parts' joints show as small steps, for a map goes by what was drawn before)
+ *   node Temp/one-hole/film.cjs out.mp4 [--live: today's ending on both sides] [--today: today's ending, without the new holes, on the left, the new one on the right] [--n 456] [--from 34 --to 52] [--minutes 10] [--fps 15] [--parts 4] [--view whole|rest|<zoom> --x 0.5 --y 0.25] [--only: this one alone, large] [--plain: no clock, and TODAY and NEW the only words] (--parts 1: in one run; the parts' joints show as small steps, for a map goes by what was drawn before)
  */
 'use strict';
 const fs = require('node:fs');
@@ -56,7 +56,7 @@ const sides = (ONLY ? [true] : [false, true]).map((on) => {
   const e = engine();
   const law = e.lib('cyclical/drawing-in.ts');
   law.DRAWN.from = 0;
-  law.MASS.on = !process.argv.includes('--live');
+  law.MASS.on = !process.argv.includes('--live') && (on || !process.argv.includes('--today'));
   e.lib('cyclical/one-hole.ts').ONE_HOLE.on = on;
   const GROUND = e.lib('theme.ts').themeGround('signal', true);
   const env = { w: CW, h: CH, pointer: null, solids: [], random: random(7), ground: GROUND };

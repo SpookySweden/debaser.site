@@ -478,11 +478,11 @@ claim('POINT: pointed at and gone to where it is drawn', () => {
     assert.ok(seen > 300 && right > seen * 0.98, `at ${m}: ${right} of ${seen} galaxies are where they are pointed at`);
     const hole = S.holesShown(cosmos, env).find((d) => d.x > 0 && d.x < 480 && d.y > 0 && d.y < 270);
     assert.match(String(e.V.surveyEngine.probe(state, hole.x, hole.y, values, env)), /BLACK HOLE/);
-    // A click's glide, all the way: it ends with that galaxy in the middle of the screen.
+    // (On the side the dark is last to come to.) A click's glide, all the way: it ends with that galaxy in the middle of the screen.
     let dot = -1;
     for (let i = 0; dot < 0 && i < cosmos.cycle.matter.n; i += 1) {
       const p = S.dotAt(cosmos, i, env);
-      if (cosmos.rails.matterIn[i] !== 1 && cosmos.cycle.swallow[i] > 0.8 && Math.abs(p.x - 330) < 60 && Math.abs(p.y - 100) < 60) dot = i;
+      if (cosmos.rails.matterIn[i] !== 1 && cosmos.cycle.swallow[i] > 0.8 && Math.abs(p.x - (D.massSide(cosmos.cycle) === 1 ? 330 : 150)) < 60 && Math.abs(p.y - 100) < 60) dot = i;
     }
     assert.ok(dot >= 0, 'there is a galaxy to go to');
     cosmos.root.camTo = S.camForDot(cosmos, dot, 6, 240, 135, env);
