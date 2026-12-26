@@ -95,7 +95,7 @@
 - **The ground changing colour over the bank:** no leap; between 200 and 100 m (1:10 to 1:11) the valley's floor still goes from olive to bright green, evenly now.
 - **Clouds overhead from 75 km down** (1:04) are still there, in coarse dots. *`fly-the-land`.*
 - **The sky's shade goes over the snow range** at 1:06; from there to 1:10 much of the land lies in shade, for the sun is only 0.36 high (its sine).
-- **How to have a higher sun:** the second one sets out at says nothing of it, for the page keeps a followed world on its day side; and on the ground the day all but stands (a thousandth a second), so no evening comes in ten seconds. **The sun rises while one looks at the ball,** 0.04 a second. `film.sun` in `way-523.json`: the film looks at it so long that some 0.6 should be left at the bank. Reckoned, not yet filmed.
+- **How to have a higher sun:** the second one sets out at says nothing of it, for the page keeps a followed world on its day side; and on the ground the day all but stands (a thousandth a second), so no evening comes in ten seconds. **The sun rises while one looks at the ball,** 0.04 a second. `film.sun` in `way-523.json`: the film looks at it till the sun stands at 0.5; from there to the bank it rises by 0.11 more.
 - **Two faults of the film's own, mended** (both were in ride 5's as well): it never waited for the way to one galaxy; and it never asked whether a picture of the web was still being drawn. How much of ride 5's cut at 0:26.9 was the page's is open.
 - **To make it again:** `ride.cjs --build --hours <folder>`, `film.cjs <folder> --way Temp/JOURNEY/way-523.json`.
 

@@ -164,6 +164,8 @@ if (fs.readFileSync(path.join(ROOT, LIB, 'cyclical/toward-pane.ts'), 'utf8').inc
 if (fs.readFileSync(path.join(ROOT, LIB, 'cyclical/under-pane.ts'), 'utf8').includes('const LACKS = {')) { const its = PROBES.find(([f, from]) => f === 'cyclical/under-pane.ts' && from === 'export const underWaits = '); its[2] = its[2].replace('const probeLacks = (): boolean => false;', 'const probeLacks = (): boolean => LACKS.now || LACKS.bare || LACKS.leaves;'); }
 // WHY NO LEAF (`--why`, FEEDBACK.md, 26 December, 02:26Z): what the page's side of the helpers knows, each time it asks for a leaf.
 const WHY = process.argv.includes('--why');
+// (`--hear`: a try in the copy alone, to see whether hearing an error on a leaf lets the web go on; the cure itself is the seam's.)
+if (process.argv.includes('--hear')) PROBES.push(['cyclical/web-thread.ts', "    if (data.type === 'leaf') return woven(data.told);\n", "    if (data.type === 'leaf') return woven(data.told);\n    if (data.type === 'failed' && data.id === 0 && weaves !== null) {\n      weaves = null;\n      return weave();\n    }\n"]);
 if (WHY) PROBES.push(
   ['cyclical/web-hold.ts', 'export function shared(', 'export const whyRank = rankOf;\nexport const whyMost = (): number => leavesMost() / MB;\nexport function shared('],
   ['cyclical/web-thread.ts', "import { holding, shared, type Holding } from './web-hold';", "import { holding, HOLDS as whyHolds, PAGE as whyPage, shared, whyMost, whyRank, type Holding } from './web-hold';"],

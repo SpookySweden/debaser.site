@@ -1,5 +1,5 @@
 {
-  "": "RIDE 6's WAY (docs/lanes/journey/FEEDBACK.md, 25 December, 23:20Z): universe 523 of 60 minutes, down to the world of the hour that is in it by itself. `minute` is that of way.json. `film.minute`: the film sets out 6.4 s later, so that its world stands clear of its sun when it comes there (minute 24 by the pace of two rolls a second, 24.1 since three are rolled among the arms; 24.015 was the good take of 01:51Z). `film.sun`: how high the sun is to stand over the landing before the film leaves the ball (film.cjs); it then rises by some 0.27 more till the bank. Stages and strides as in way.json. `near`: a day of that world is 18 seconds long, so from where one follows it on a roll takes `step` of a second, and at the first such roll one waits for the next of its `mornings` (minutes of the hour in which the sun rises through 30 degrees over the landing, read off the page's own world).",
+  "": "RIDE 6's WAY (docs/lanes/journey/FEEDBACK.md, 25 December, 23:20Z): universe 523 of 60 minutes, down to the world of the hour that is in it by itself. `minute` is that of way.json. `film.minute`: the film sets out 6.4 s later, so that its world stands clear of its sun when it comes there (minute 24 by the pace of two rolls a second, 24.1 since three are rolled among the arms; 24.015 was the good take of 01:51Z). `film.sun`: how high the sun is to stand over the landing before the film leaves the ball (film.cjs); it then rises by some 0.11 more till the bank. Stages and strides as in way.json. `near`: a day of that world is 18 seconds long, so from where one follows it on a roll takes `step` of a second, and at the first such roll one waits for the next of its `mornings` (minutes of the hour in which the sun rises through 30 degrees over the landing, read off the page's own world).",
   "cycle": 523,
   "minute": 24,
   "minutes": 60,
@@ -48,6 +48,6 @@
   },
   "film": {
     "minute": 24.107,
-    "sun": 0.33
+    "sun": 0.5
   }
 }
