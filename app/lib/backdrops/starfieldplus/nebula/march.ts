@@ -148,15 +148,23 @@ export const NEARER = {
   drawn: [0.72, 0.6, 0.35] as readonly number[],
   /** Inside: near gas counts from here on (in place of `NEAR`); the thin gas between the threads, as a share of what fills the hollow, where that is all but empty, and how uneven; how much weaker the threads stand out against it. */
   close: 0.05,
-  between: 0.85,
-  least: 0.08,
+  between: 0.085,
+  least: 0.008,
   drifts: 2.4,
   /** ...and how unevenly light falls on a wall of dust you stand before, by its small folds, where no sun faces it: a wall in the shade was a flat sheet of one colour (`even`: a fold as thick as that is as bright as without). */
   sheets: 3,
   even: 0.1,
   calm: 0.5,
+  /** ...and how much of the light the folds' own strength adds is taken back (the logarithm of it, for what fills the hollow): folds stand in an exponent, so sharper ones are brighter ones on the whole; they are to give shape and no more light. ONE number for the law (`Temp/nebula-near/folds.cjs mean`). */
+  spent: 0,
+  /** LIGHT GOES THROUGH A WALL WHERE IT IS THIN (0: a wall is one skin with a hard outline: a cave): how much of all this there is. Its rim, the front so near (`rim`, times `LOOK.smoke`), throws its sun's light on toward you as thin gas does, warmer (`warmer`: so much less blue) for the dust it came through; frays (`frays`: its threads so much stronger there); its skin burns edge on as it does from afar (6); and light comes round its small bumps (`round`), so no face is cut up by black lines. */
+  rims: 0,
+  rim: 1.6,
+  warmer: 0.3,
+  frays: 1.1,
+  round: 0.35,
   /** The dust in it, how strongly its threads show, how strongly it throws light on the way it was going (0: every way alike), how much of it against a wall's, and how much bluer than it came. */
-  dust: 0.6,
+  dust: 0.06,
   veils: 5,
   forward: 0.62,
   shine: 0.6,
@@ -357,6 +365,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
   const open = how.open ?? 0;
   const whole = how.whole === true;
   const { near: nears, inside } = how;
+  const rims = inside * NEARER.rims;
   const slabs = SLABS + Math.round((SLABS_NEAR - SLABS) * nears);
   // Where the line goes in and out of the ball the gas is in.
   const b = ox * dx + oy * dy + oz * dz;
@@ -481,13 +490,15 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
     f += GRAIN * fine;
     const cold = coldOf(f, age);
     let dusty = cold > 0 && !ember ? cold * (0.12 + 0.88 * smooth(0, LOOK.smoke, f - age)) : cold;
+    // (How much this is a wall's thin rim: 1 at its front, 0 a little way in.)
+    const thinRim = rims > 0 && cold > 0 && !ember ? rims * (1 - smooth(0, LOOK.smoke * NEARER.rim, f - age)) : 0;
     if (outside > 0 && dusty > 0) dusty *= 1 - outside * (1 - LOOK.left) * (1 - Math.exp(-Math.max(0, f - age) / LOOK.swept));
     // (The smallest threads only on a wall right before you: what glows is seen through and through, and of so many so small nothing would be left but grain.)
     const beside = cold > 0.2 && s < LOOK.far && !ember ? threads * (1 - s / LOOK.far) : 0;
     const walled = beside > 0 ? grainAt(x, y, z, threads, beside) : fine;
     const finer = nears > 0 && !ember ? nears * finerAt(x, y, z, s) : 0;
     const great = greatest[0];
-    const thick = g * (nears > 0 ? expOf(LOOK.threads * (walled + finer)) : Math.exp(LOOK.threads * walled));
+    const thick = g * (nears > 0 ? expOf(LOOK.threads * (1 + NEARER.frays * thinRim) * (walled + finer) - NEARER.frays * thinRim) : Math.exp(LOOK.threads * walled));
     // (It ends where the cloud does.)
     const rim = inside > 0 && !ember ? inside * smooth(0.95, 0.55, Math.sqrt(x * x + y * y + z * z)) : 0;
     if (ds > short * 0.35 && thick * dusty * ds * counts * dust > 0.35 && !ember) {
@@ -510,7 +521,7 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
         const share = (1 - cold) * ds;
         // (Eaten a moment ago it still stands off the skin, thick; then it spreads and fills the hollow, till it is blown away.)
         // (Inside, between them, lies what they came out of: thin, soft, everywhere.)
-        const hollow = nears > 0 ? spread * expOf(LOOK.folds * (1 - NEARER.calm * inside) * (fine + 0.55 * finer)) + (rim > 0 ? rim * (NEARER.least + (NEARER.between * Math.min(0.6, spread)) / 0.3) * expOf(NEARER.drifts * great) : 0) : spread * Math.exp(LOOK.folds * fine);
+        const hollow = nears > 0 ? spread * expOf(LOOK.folds * (1 - NEARER.calm * inside) * (fine + 0.55 * finer) - NEARER.spent * inside) + (rim > 0 ? rim * (NEARER.least + (NEARER.between * Math.min(0.6, spread)) / 0.3) * expOf(NEARER.drifts * great) : 0) : spread * Math.exp(LOOK.folds * fine);
         // (What streams off the skin and the skin itself share what light is left there; the hollow's own glow is the light it spends.)
         const [skins, fills] = [LOOK.glow * stream * lumps * share * here[5], LOOK.hollow * hollow * hollow * share * near];
         glows(skins, 0.32 + 0.1 * pale);
@@ -559,6 +570,11 @@ export function look(v: Volume, on: readonly boolean[], ox: number, oy: number, 
         const thin = inside * (1 - 2 * cold);
         thrown += thin * (NEARER.shine * (whole ? 1 : thrownAt(v, on, x, y, z, dx, dy, dz)) - 1);
         blue += thin * (NEARER.blue / LOOK.warm - 1);
+      }
+      if (thinRim > 0 && cold >= 0.5 && kind !== 'dark' && !whole && all > 0) {
+        const through = thrownAt(v, on, x, y, z, dx, dy, dz);
+        thrown += thinRim * NEARER.shine * through;
+        blue *= 1 - thinRim * NEARER.warmer;
       }
       sDust += stops;
       sAt += stops * s;
@@ -636,14 +652,16 @@ function skinAt(v: Volume, air: Float32Array, x: number, y: number, z: number, g
   if (here[5] <= 0) return 0;
   // (Each sun by itself: two that light a thin wall from both sides must not undo each other.)
   let falls = 0;
+  const round = NEARER.round * NEARER.rims * phase.inside;
   for (let k = 0; k < v.strong.length; k += 1) {
     const l = v.lamps[v.strong[k]];
     const [tx, ty, tz] = [l.x - x, l.y - y, l.z - z];
     const faces = (ax * tx + ay * ty + az * tz) / Math.sqrt(tx * tx + ty * ty + tz * tz + 1e-6);
-    if (faces > 0) falls += faces * sampleOf(v.falls, k * m ** 3, m, x + ax * off, y + ay * off, z + az * off);
+    const lit = round > 0 ? (faces + round) / (1 + round) : faces;
+    if (lit > 0) falls += lit * sampleOf(v.falls, k * m ** 3, m, x + ax * off, y + ay * off, z + az * off);
   }
   // (It is thin and clear: seen edge on there is more of it on the line, so ridges burn and broad faces are dim.)
-  const edge = Math.min(6 + (NEARER.edge - 6) * phase.inside, 1 / (Math.abs(ax * dx + ay * dy + az * dz) + 0.1));
+  const edge = Math.min(6 + (NEARER.edge - 6) * phase.inside * (1 - NEARER.rims), 1 / (Math.abs(ax * dx + ay * dy + az * dz) + 0.1));
   return falls * edge * smooth(0, 0.35, g);
 }
 

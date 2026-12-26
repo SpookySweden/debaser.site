@@ -38,7 +38,7 @@ export type ToHelper =
   /** The patient looks are not wanted any more: you have set off. */
   | { type: 'drop' }
   /** (`patient`: made a piece at a time between other work, and dropped when asked: a fine sky round you is six seconds' work on a small machine.) */
-  | { type: 'look'; id: number; parts: Part[]; frames: Frame[]; inks: Inks; long: number; patient?: boolean; /** Which ways of being met it is to know (left out: a thing in the sky and no more), and whether it is one cloud before you, to be kept in depths. */ law?: Law; deep?: boolean; /** One made ahead for the way in (`live.ts` `STAGES`). */ stage?: boolean; /** Of one there already, only these of its dots, each as many (`kept.ts` `Fires`). */ fires?: Fires; /** ...or, of one made ahead and so many times as wide as the screen (`spare`), where its fine fire is, no more than such a share of what the screen takes in. */ burns?: { readonly most: number; readonly spare: number }; /** No picture, but the air of its one cloud (`air.ts`): answered as one tile, `under` its cells and `near` what they stand for; `soft`: two small ones, there sooner, as it is from within and from before it. */ air?: boolean | 'soft' };
+  | { type: 'look'; id: number; parts: Part[]; frames: Frame[]; inks: Inks; long: number; patient?: boolean; /** Which ways of being met it is to know (left out: a thing in the sky and no more), and whether it is one cloud before you, to be kept in depths. */ law?: Law; deep?: boolean; /** One made ahead for the way in (`live.ts` `STAGES`); `quick`: the walls alone, coarsely (`WALLS`); `gives`: made a piece at a time, so one of those need not wait for it, and never dropped. */ stage?: boolean; quick?: boolean; gives?: boolean; /** Of one there already, only these of its dots, each as many (`kept.ts` `Fires`). */ fires?: Fires; /** ...or, of one made ahead and so many times as wide as the screen (`spare`), where its fine fire is, no more than such a share of what the screen takes in. */ burns?: { readonly most: number; readonly spare: number }; /** No picture, but the air of its one cloud (`air.ts`): answered as one tile, `under` its cells and `near` what they stand for; `soft`: two small ones, there sooner, as it is from within and from before it. */ air?: boolean | 'soft' };
 export type FromHelper = { type: 'dealt'; id: number; all: Standing[] } | { type: 'made'; id: number } | { type: 'seen'; id: number; tiles: Tile[] } | /** Still at a look: one round you, among several clouds, is many seconds' work on a small machine. */ { type: 'busy' } | { type: 'failed'; why?: string };
 
 /** The most bytes of blocks kept: the finest of the few clouds that matter most (some 15 million each), and the small ones of the rest. (With less, one was let go and made again on the spot in the middle of a roll: four seconds on a small machine.) */
@@ -49,6 +49,8 @@ const BUSY_MS = 2000;
 const PIECE = 12;
 /** ...and of a patient look: somebody stands there waiting for it. */
 const PATIENT = 40;
+/** ...and at one made ahead, that only gives way to a quick one. */
+const GIVING = 80;
 
 type Kept = { block: Volume; bytes: number; lit: string };
 
@@ -184,7 +186,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   /** Goes on with a patient look, or else the making, for so long (ms). */
   const goOn = (ms: number): void => {
     const first = patient[0];
-    const until = now() + (first === undefined || slices ? ms : Math.max(ms, PATIENT));
+    const until = now() + (first === undefined || slices ? ms : Math.max(ms, first.drops ? PATIENT : GIVING));
     if (first !== undefined) {
       for (;;) {
         const step = first.work.next();
@@ -224,10 +226,11 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
         for (let k = patient.length - 1; k >= 0; k -= 1) if (patient[k].drops) patient.splice(k, 1);
         return;
       }
-      if (msg.type === 'look' && (slices || msg.patient === true)) {
+      if (msg.type === 'look' && (slices || msg.patient === true || msg.gives === true)) {
         // (The fine fire of what one looks at goes before a sky that is six seconds' work.)
         const work = { id: msg.id, drops: msg.patient === true, work: patiently(msg) };
-        if (msg.fires !== undefined) patient.unshift(work);
+        // (And so does a picture made ahead: it only gives way to a quick one of where the wheel will stop.)
+        if (msg.fires !== undefined || msg.gives === true) patient.unshift(work);
         else patient.push(work);
         return;
       }

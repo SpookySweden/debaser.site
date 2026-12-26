@@ -24,7 +24,7 @@ function ride(opt, see, each = null) {
   const line = [];
   let hand = null;
   // (One from outside kept in depths takes five times what a flat one does: measured with `look-at.cjs`, 2026-12-25; till then the bench gave it for the flat one's price, and it stood there sooner than it can.)
-  const lagOf = (m) => slow * (m.fires !== undefined ? m.fires.at.length * m.fires.k ** 2 * 6.8e-5 : m.stage === true ? m.frames[0].w * m.frames[0].h * 3.2e-5 : m.parts.length === 0 ? 0.1 : m.air === 'soft' ? 1.8 : m.air === true ? 3 : m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : m.deep === true ? m.frames[0].w * m.frames[0].h * 1.5e-5 : 0.2 + (m.frames[0].w / 480) ** 2);
+  const lagOf = (m) => slow * (m.fires !== undefined ? m.fires.at.length * m.fires.k ** 2 * 6.8e-5 : m.quick === true ? 0.03 + m.frames[0].w * m.frames[0].h * 3.2e-5 : m.stage === true ? m.frames[0].w * m.frames[0].h * 3.2e-5 * (m.gives === true ? 1.1 : 1) : m.parts.length === 0 ? 0.1 : m.air === 'soft' ? 1.8 : m.air === true ? 3 : m.frames.length > 1 ? (Math.max(...m.frames.map((f) => f.w)) > 100 ? 6 : 3.7) : m.deep === true ? m.frames[0].w * m.frames[0].h * 1.5e-5 : 0.2 + (m.frames[0].w / 480) ** 2);
   H.nebulaThread.start = () => {
     let ticks = 0;
     const answers = [], helper = H.makeHelper((m) => answers.push(m), () => (ticks += 0.02));
@@ -35,8 +35,8 @@ function ride(opt, see, each = null) {
       if (m.type === 'hush') { helper.take(m); return; }
       if (m.type === 'look') p.inks = m.inks;
       if (opt.blind === '1' && m.type !== 'deal') return;
-      if (opt.watch !== undefined) console.log(`   ${(clock.ms / 1000).toFixed(2)} s: asked ${m.type}${m.fires ? ` fires ${m.fires.at.length}` : m.stage ? ' stage' : ''}${m.air ? ` air ${m.air}` : ''}${m.frames?.length > 1 ? ` sky ${m.frames.length}` : ''} ${m.frames?.[0]?.w ?? ''}${m.patient ? ' patient' : ''} ${m.parts?.[0]?.block.name ?? ''}, ${m.type === 'look' ? lagOf(m).toFixed(1) : 0} s; ${line.length} before it`);
-      line.push({ patient: m.patient === true, fires: m.fires !== undefined, left: m.type === 'look' ? lagOf(m) : m.type === 'make' ? 0 : 0.1, go: () => { helper.take(m); tell(); } });
+      if (opt.watch !== undefined) console.log(`   ${(clock.ms / 1000).toFixed(2)} s: asked ${m.type}${m.fires ? ` fires ${m.fires.at.length}` : m.quick ? ' quick' : m.stage ? ' stage' : ''}${m.air ? ` air ${m.air}` : ''}${m.frames?.length > 1 ? ` sky ${m.frames.length}` : ''} ${m.frames?.[0]?.w ?? ''}${m.patient ? ' patient' : ''} ${m.parts?.[0]?.block.name ?? ''}, ${m.type === 'look' ? lagOf(m).toFixed(1) : 0} s; ${line.length} before it`);
+      line.push({ patient: m.patient === true, fires: m.fires !== undefined, quick: m.quick === true, left: m.type === 'look' ? lagOf(m) : m.type === 'make' ? 0 : 0.1, go: () => { helper.take(m); tell(); } });
     } };
     return it;
   };
@@ -55,7 +55,7 @@ function ride(opt, see, each = null) {
     const began = process.hrtime.bigint();
     L.aside(() => {
     for (let time = 1 / 60; line.length > 0; ) {
-      const job = line.find((q) => !q.patient) ?? line.find((q) => q.fires) ?? line[0], spent = Math.min(time, job.left);
+      const job = line.find((q) => q.quick) ?? line.find((q) => !q.patient) ?? line.find((q) => q.fires) ?? line[0], spent = Math.min(time, job.left);
       job.left -= spent;
       time -= spent;
       if (job.left > 1e-9) break;
