@@ -48,7 +48,7 @@ const STANDS_IN = 1.6e6;
 /** No clouds overhead while one is above them: they come in from 12 km down and are whole at 8. (Today's come in from 140, for its ground is seen from no lower than 19.) */
 const OVERHEAD = { from: 12_000 / RADIUS, fade: 4000 / RADIUS };
 /** ONE COMES DOWN AT THE LANDING: over the land one is taken there at so many of one's own heights a second at the most, the look comes round so fast (radians a second), and one is let no lower than so much of the way that is left (and never so high that the orbit takes one back). */
-const GLIDES = 1.2, LOOKS_ROUND = 0.8, OFF = 0.7;
+const GLIDES = 1.2, LOOKS_ROUND = 0.8, OFF = 0.7, LIFTS = 1.8;
 /** How often the pictures were too slow in this session, over all worlds. */
 let slowVisits = 0;
 
@@ -197,7 +197,7 @@ export function makeAllHand(one: HourWorld, more: (name: string) => Promise<Arra
       if (left < h * 2) { const [e, n] = frameAt(p.at), to = [0, 1, 2].map((k) => Math.cos(p.yaw) * e[k] + Math.sin(p.yaw) * n[k]) as Three, g = [...c.gAim] as unknown as Three, w = apart(c.tAim, to), s = Math.sign(dot(cross(c.tAim, to), g)) || 1; if (w > 1e-9) c.tAim.set(turnedBy(c.tAim, g, s * Math.min(w, LOOKS_ROUND * Math.min(1, 0.03 / h) * dt))); }
       held = placeOf(c);
     }
-    const under: Three = [c.g[0], c.g[1], c.g[2]], finest = Math.min(files?.finest(under) ?? 0, round?.closeReady !== true ? 7 : 8), land = finest >= 8 ? c.floor : (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS, least = Math.max(c.floor, land, going ? Math.min(1.2, OFF * left) : 0);
+    const under: Three = [c.g[0], c.g[1], c.g[2]], finest = Math.min(files?.finest(under) ?? 0, round?.closeReady !== true ? 7 : 8), land = finest >= 8 ? c.floor : (WAITS * ((2 / 4 ** finest) * RADIUS)) / CORE / RADIUS, off = going ? Math.min(1.2, OFF * left) : 0, /* (Who rolled in while the page still swung round to the day comes in low and far away: lifted, but no faster than a look can follow.) */ least = Math.max(c.floor, land, off > h ? Math.min(off, h * LIFTS) : off);
     asked = Math.max(Math.log(c.floor), asked); c.lhAim = aimed = Math.max(asked, Math.log(least)); files?.waitsAt(asked < aimed && (files?.finest(under) ?? 8) < 8 ? under : null);
     c.idle = Math.min(c.idle, 1);
     if (up < FOOT && c.held === null && !lands) { const d = [0, 1, 2].map((k) => c.gAim[k] - c.g[k]), far = Math.hypot(...d) * RADIUS, most = Math.max(1, up * 0.6); if (far > most) { for (let k = 0; k < 3; k += 1) c.gAim[k] = c.g[k] + (d[k] * most) / far; const l = Math.hypot(...c.gAim); for (let k = 0; k < 3; k += 1) c.gAim[k] /= l; if (going) held = placeOf(c); } }
