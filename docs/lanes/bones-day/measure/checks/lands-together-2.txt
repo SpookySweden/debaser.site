@@ -1,0 +1,17 @@
+ok   SHIPPED  rain, seas, beds, ice, reefs, deltas, a dried sea, thirst, who lives where and dunes: all off
+ok   AIMED    15 plants, each still has its text, once
+ok   LEVEL    161 rivers come to the old shore of a sea that fell, on three sand worlds: 160 run on over its floor to the water or the pan that is left
+ok   SOIL     11 mouths lie below a lake, 11 of them build less than they would without it; the 15 others are as they were
+ok   CUT      1537 places of a dried floor, 0 cut or bedded; 2760 in lakes in dry land, 0, every one level; 794 places of the open rock about them are
+ok   MOUTH    9 deltas on four worlds: of 2217 places well inside their new land 32 were a dry floor before; open sea lies before every one
+ok   BARE     43879 samples under ice or in a trough it left, none shows a bed; 10397 in the same pieces do
+ok   COLD     5712 places where ice lies, on three green worlds and a frozen one: nothing grows on any, no sand lies on any
+ok   DUNES    999 places that rivers built and 835 of dried floors: loose sand on 0 and 10; none in a lake; 8562 places of it elsewhere
+ok   REEF     693 places of coral: none in cold water, none in a river's mud (4931 places looked at), none in what a dying sea left (7339)
+ok   SNOUT    960 places on tongues, no water on any; of 30 tongues that end on land 27 have a river from their foot
+RED  DOOR
+DOOR: these read the land past the door: app/lib/backdrops/fly-the-land-grow.ts
+ok   RULED    1757 runs of a border by the rain on three worlds, 0 ruled along its net
+ok   BEDS     432 places on cliffs, 376 in a hard bed; asked by the height 432 have the same one
+ok   NUMBERS  7 sets of switches, 204 tiles on up to six kinds of world, every number a number
+check-lands-together-2: 1 claims fail

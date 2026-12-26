@@ -1,0 +1,9 @@
+UNEVEN's measure finds an even wave in 120 of 120 lines made by hand
+ok   UNEVEN  204 stretches of wall (6.2 and 1.9 km): 14 with a peak that chance gives less than once in twenty; the middle peak 0.00 (spurs), 0.00 (folds), the highest 0.66
+ok   LEVEL   about 45 walls, 2 km square: height tells 45 in 100 of how steep the ground is in the middle one, 28 on the land without beds; more than there at 41
+ok   MEAN    88 windows of 25 km: moved by 0.21 in 100 of the land's spread in the middle one, 1.9 at one in ten, 7.3 at the worst
+ok   RIVERS  1216939 stretches by walls: 0 climb, 334 go on higher than the one before ended (without beds 546), 286 hang more than 3 m over all the ground round them (without beds 4)
+ok   FLAT    132 DISTRICT pieces anywhere: 39 in 100 of their ground is flat, 0.01 in 100 of that moved by more than 2 m; of all ground 5 in 100 moved by more than 10 m
+ok   UNDER   120 pieces, 120 with beds: 0 other than the land without
+ok   JOINTS  15600 places on joints: two pieces apart by 0.000, 0.008, 0.065 of a sample (the middle one, one in twenty, one in a hundred); without beds 0.000, 0.008, 0.050
+376 s

@@ -1,0 +1,11 @@
+ok   BELOW    4356 heights are the land as it is read, both sides of a rim alike; 32 ways are as long as on the ball; wetness goes with rain, bank and slope
+RED  BENDS: 15 rivers on flat floors are 1.39 times as long as their valleys in the middle, a wave 11 widths; 1 that fall steeply 1.17; 0 of 2258 places of the line told lie off the next level's bed
+ok   NAMES    16000 places on eight levels: every name leads back to its place, all shares add up to 1; PIECE.md says the code's numbers
+ok   SAME     40 pieces of five levels on two worlds, grown in two orders and by a helper: the same to the last bit
+ok   WANT     straight down from orbit: 18 DISTRICT, 17 VALE, 17 PARISH, 14 FARM asked for (the one under him among the first of each, from 3412, 850, 215, 53 km up), each after its parents; with the switch off none
+RED  OFF: these load the ladder whatever its switch says: record-above.ts,record-helper.ts,record-made.ts
+ok   JOINTS   3280 great rivers cross 995 joints on ten worlds (91 of them over a cube's edge): all but 3 go on
+RED  MEANS: level 3 1.35 % (worst piece 15.52 %, temperate:11; with a floor of its own 2.79 %); level 4 3.84 % (worst piece 7.90 %, desert:2; with a floor of its own 11.28 %); level 5 11.72 % (worst piece 22.67 %, desert:0; with a floor of its own 31.41 %); level 6 7.24 % (worst piece 41.47 %, desert:5; with a floor of its own 10.48 %); level 7 6.00 % (worst piece 45.61 %, temperate:3; with a floor of its own 4.69 %)
+RED  RIVERS: 56020 of 6518884 steps climb; 73 of 112438 stretches handed down are lost (the greatest of 7492.8 samples of the level above); 0 rivers stop on dry land
+ok   READ     2969 places on three worlds as the tiles read them: 0 not at the ladder's height; 16777 on its rivers, 0 dry; 0 wet where none runs
+check-world-ladder: 4 claims fail

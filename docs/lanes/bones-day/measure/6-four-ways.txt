@@ -1,0 +1,110 @@
+temperate:8 on  23 s down town 98 places 13 + 56 pieces
+temperate:8 on  32 s down tables 182 places 26 + 101 pieces
+temperate:8 on  41 s down river 266 places 39 + 155 pieces
+temperate:8 on  46 s down shore 350 places 52 + 210 pieces
+temperate:8 on  81 s the helper grew 262 pieces; 0 are not the page's
+temperate:8 on  85 s asked 350 at most 1427 MB
+temperate:3 on  22 s down film 98 places 13 + 61 pieces
+temperate:3 on  29 s down shore 182 places 26 + 118 pieces
+temperate:3 on  34 s down river 266 places 38 + 164 pieces
+temperate:3 on  40 s down lake 350 places 47 + 209 pieces
+temperate:3 on  77 s the helper grew 256 pieces; 0 are not the page's
+temperate:3 on  82 s asked 406 at most 1330 MB
+ocean:1 on  23 s down shore 98 places 11 + 66 pieces
+ocean:1 on  29 s down river 182 places 20 + 123 pieces
+ocean:1 on  40 s down wall 266 places 33 + 168 pieces
+ocean:1 on  48 s down lake 350 places 46 + 213 pieces
+ocean:1 on  87 s the helper grew 259 pieces; 0 are not the page's
+ocean:1 on  92 s asked 350 at most 1310 MB
+
+== THE THREE SWITCHES ON
+1008 places at levels 2 to 7, 490 on rivers, walls or shores; and 56 at REGION, 42 at METRE. Packed files cover 84 of the 1008 (154 of all). 0 of 780 helper's pieces are not the page's.
+-- LEVELS 2 TO 7
+door / pieces                   1008 places | height other  123 | middle 0.028 one in 20 2.64 worst 23.4 hundredths of a sample (-14.0 m at level 5, ocean:1 wall, wall) | water other 108
+pieces / kept squares           1008 places | height other    0 | middle 0.000 one in 20 0.00 worst 0.5 hundredths of a sample | water other 6
+door / kept squares             1008 places | height other  123 | middle 0.029 one in 20 2.64 worst 23.4 hundredths of a sample (-14.0 m at level 5, ocean:1 wall, wall) | water other 114
+packed / pieces                   84 places | height other   74 | middle 93.191 one in 20 5617.40 worst 6328.1 hundredths of a sample (-246 m at level 7, temperate:3 film, any) | water other 20
+packed / kept squares             84 places | height other   74 | middle 93.191 one in 20 5617.40 worst 6328.0 hundredths of a sample (-246 m at level 7, temperate:3 film, any) | water other 20
+packed / door                     84 places | height other   73 | middle 92.555 one in 20 5615.73 worst 6327.5 hundredths of a sample (-246 m at level 7, temperate:3 film, any) | water other 20
+a visitor's door / pieces       1008 places | height other  916 | middle 59.903 one in 20 2749.57 worst 9617.0 hundredths of a sample (467 m at level 7, temperate:8 town, any) | water other -
+-- METRE
+door / pieces                     42 places | height other   18 | middle 0.684 one in 20 282.45 worst 290.9 hundredths of a sample (3.5 m at level 8, temperate:8 town, any) | water other 0
+pieces / kept squares             42 places | height other    1 | middle 0.000 one in 20 0.45 worst 1.2 hundredths of a sample (0.015 m at level 8, temperate:8 town, any) | water other 0
+door / kept squares               42 places | height other   18 | middle 0.684 one in 20 282.44 worst 290.9 hundredths of a sample (3.5 m at level 8, temperate:8 town, any) | water other 0
+packed / pieces                   14 places | height other   14 | middle 21614.353 one in 20 22757.37 worst 22757.4 hundredths of a sample (-221 m at level 8, temperate:3 film, any) | water other 0
+packed / kept squares             14 places | height other   14 | middle 21614.353 one in 20 22757.37 worst 22757.4 hundredths of a sample (-221 m at level 8, temperate:3 film, any) | water other 1
+packed / door                     14 places | height other   14 | middle 21624.167 one in 20 22751.71 worst 22751.7 hundredths of a sample (-221 m at level 8, temperate:3 film, any) | water other 1
+a visitor's door / pieces         42 places | height other   42 | middle 27025.027 one in 20 38671.04 worst 38697.7 hundredths of a sample (470 m at level 8, temperate:8 town, any) | water other -
+-- REGION
+door / pieces                     56 places | height other    0 | middle 0.007 one in 20 0.14 worst 0.2 hundredths of a sample | water other 0
+packed / pieces                   56 places | height other   16 | middle 0.741 one in 20 12.70 worst 34.0 hundredths of a sample (4812 m at level 1, temperate:3 region, any) | water other 4
+packed / door                     56 places | height other   16 | middle 0.742 one in 20 12.88 worst 34.1 hundredths of a sample (4821 m at level 1, temperate:3 region, any) | water other 4
+a visitor's door / pieces         56 places | height other   19 | middle 0.625 one in 20 6.70 worst 30.7 hundredths of a sample (-4337 m at level 1, temperate:3 region, any) | water other -
+-- WHY the door's height isn't the piece's
+  100  the door reads by a curve, the others straight from sample to sample; by level {"3":15,"4":13,"5":28,"6":20,"7":24}; metres: middle 1.3, most 65.2
+   23  a lake: the door has its level face, and holds the land by it just over that face; by level {"6":10,"7":13}; metres: middle 0.458, most 0.606
+   18  the door ends at FIELD: it has no METRE; by level {"8":18}; metres: middle 0.132, most 3.5
+-- WATER, door / pieces
+   70  none / river: a river in cold country: to the door it lies under snow, the pieces have it run; by level {"2":6,"3":11,"4":16,"5":12,"6":10,"7":15}; metres: middle 0.148, most 26.9
+    8  sea / none: a shore: the door goes by the height, a piece by its nearest sample's word; by level {"2":1,"3":4,"4":1,"6":1,"7":1}; metres: middle 0.151, most 8.0
+    7  none / river: COUNTRY's river: the door draws its eased line, the pieces run from sample to sample; by level {"2":7}; metres: middle 0.417, most 4.8
+    6  lake / none: COUNTRY's pieces have no word for a lake; by level {"2":6}; metres: middle 0.553, most 7.4
+    5  lake / river: COUNTRY's river: the door draws its eased line, the pieces run from sample to sample; by level {"2":5}; metres: middle 0.524, most 1.4
+    3  lake / river: at a river's very edge; by level {"2":3}; metres: middle 0.765, most 1.7
+    2  none / river: at a river's very edge; by level {"2":2}; metres: middle 0.195, most 0.195
+    2  none / sea: a shore: the door goes by the height, a piece by its nearest sample's word; by level {"4":1,"5":1}; metres: middle 0.380, most 0.380
+    2  lake / none: a lake's shore, by its own line or by the nearest sample; by level {"3":1,"4":1}; metres: middle 2.0, most 2.0
+    2  none / lake: a lake's shore, by its own line or by the nearest sample; by level {"3":1,"5":1}; metres: middle 0.609, most 0.609
+    1  river / sea: a shore: the door goes by the height, a piece by its nearest sample's word; by level {"7":1}; metres: middle 0.000, most 0.000
+-- WATER, pieces / kept
+    2  none / river: at a river's very edge; by level {"5":1,"7":1}; metres: middle 3.9, most 3.9
+    2  sea / none: along COUNTRY's coast a square asks the finer land; by level {"2":2}; metres: middle 2.1, most 2.1
+    1  none / sea: along COUNTRY's coast a square asks the finer land; by level {"2":1}; metres: middle 3.8, most 3.8
+    1  sea / river: along COUNTRY's coast a square asks the finer land; by level {"2":1}; metres: middle 21.0, most 21.0
+-- WATER, packed / pieces
+   15  none / river; by level {"4":4,"5":3,"6":4,"7":4}; metres: middle 0.029, most 2.1
+    4  river / none; by level {"4":1,"5":1,"6":2}; metres: middle 0.211, most 0.273
+    3  none / sea; by level {"1":2,"2":1}; metres: middle 21.0, most 23.7
+    2  sea / none; by level {"1":2}; metres: middle 6.1, most 6.1
+-- door / pieces by kind of place [places, height other, water other]: {"river":[237,38,76],"wall":[175,37,5],"shore":[78,8,12],"any":[518,40,15]}
+   by level: {"2":[168,0,30],"3":[168,15,17],"4":[168,13,19],"5":[168,28,14],"6":[168,30,11],"7":[168,37,17]}
+   the door's own two answers (landAt and heightOf) differ at 0 
+-- the packed files, one by one, against the pieces: {"ball":{"places":70,"height":20,"past its rounding":18,"water":5,"most":4811.6},"far":{"places":28,"height":28,"past its rounding":28,"water":5,"most":431.16},"middle":{"places":28,"height":28,"past its rounding":28,"water":10,"most":244.36},"low":{"places":14,"height":14,"past its rounding":14,"water":4,"most":245.62},"near":{"places":14,"heig
+   COUNTRY, both read by the curve: the door off the pieces by over 1 m at 4 of 168 over 10 m at 1 most 13.8 m
+every difference has its cause | THE CLAIM AS ASKED (one height, one water by all four): DOES NOT HOLD, 876
+temperate:8 off helper 20 s down town 84 places 13 + 56 pieces
+temperate:8 off helper 39 s the helper grew 69 pieces; 70 are not the page's
+temperate:8 off helper 43 s asked 84 at most 755 MB
+
+== PLANTED: the switches on in the helper, off on the page (one way down)
+84 places at levels 2 to 7, 42 on rivers, walls or shores; and 0 at REGION, 0 at METRE. Packed files cover 0 of the 84 (0 of all). 70 of 70 helper's pieces are not the page's.
+-- LEVELS 2 TO 7
+door / pieces                     84 places | height other   70 | middle 78.053 one in 20 5643.27 worst 5781.6 hundredths of a sample (-281 m at level 7, temperate:8 town, wall) | water other 25
+pieces / kept squares             84 places | height other    0 | middle 0.000 one in 20 0.00 worst 0.0 hundredths of a sample | water other 0
+door / kept squares               84 places | height other   70 | middle 78.054 one in 20 5643.27 worst 5781.6 hundredths of a sample (-281 m at level 7, temperate:8 town, wall) | water other 25
+a visitor's door / pieces         84 places | height other   79 | middle 566.985 one in 20 3929.87 worst 4033.9 hundredths of a sample (196 m at level 7, temperate:8 town, river) | water other -
+-- WHY the door's height isn't the piece's
+   70  ?; by level {"2":2,"3":12,"4":14,"5":14,"6":14,"7":14}; metres: middle 177, most 342
+-- WATER, door / pieces
+   10  none / river: ?; by level {"3":1,"5":2,"6":3,"7":4}; metres: middle 240, most 279
+    4  none / river: at a river's very edge; by level {"6":2,"7":2}; metres: middle 195, most 277
+    3  none / river: COUNTRY's river: the door draws its eased line, the pieces run from sample to sample; by level {"2":3}; metres: middle 2.0, most 9.9
+    3  none / river: a river in cold country: to the door it lies under snow, the pieces have it run; by level {"4":3}; metres: middle 154, most 342
+    2  river / none: a river so wide that its middle is over 12 samples off, and the door looks no farther; by level {"6":1,"7":1}; metres: middle 277, most 277
+    2  none / river: a brook beside a great river: the door tells of one river only; by level {"7":2}; metres: middle 274, most 274
+    1  river / none: at a river's very edge; by level {"5":1}; metres: middle 339, most 339
+-- door / pieces by kind of place [places, height other, water other]: {"river":[23,19,16],"wall":[17,17,2],"shore":[2,0,0],"any":[42,34,7]}
+   by level: {"2":[14,2,3],"3":[14,12,1],"4":[14,14,3],"5":[14,14,3],"6":[14,14,6],"7":[14,14,9]}
+   the door's own two answers (landAt and heightOf) differ at 0 
+   COUNTRY, both read by the curve: the door off the pieces by over 1 m at 6 of 14 over 10 m at 3 most 104 m
+RED: 141 without a cause | THE CLAIM AS ASKED (one height, one water by all four): DOES NOT HOLD, 190
+SEEN RED, as it must be
+temperate:3 on packed 25 s down film 84 places 13 + 61 pieces
+temperate:3 on packed 44 s the helper grew 74 pieces; 0 are not the page's
+temperate:3 on packed 49 s asked 140 at most 944 MB
+
+== PLANTED: middle.bin of the old land left, all else packed anew. By file [places, height other by more than its rounding, most m]
+all new   {"ball":[14,0,46.97],"far":[28,0,9.65],"middle":[28,0,0.59],"low":[14,0,0.03]} 
+one old   {"ball":[14,0,46.97],"far":[28,0,9.65],"middle":[28,28,244.36],"low":[14,0,0.03]}
+SEEN RED, as it must be
+GREEN: nothing without a cause. (Not that all agree: see THE CLAIM AS ASKED, and `--strict`.)

@@ -1,0 +1,8 @@
+temperate:11 123195 ms
+ocean:4 65009 ms
+holds ORDER   102 squares and 10247 stretches of river asked for backwards, on land with other pieces grown: 0 unlike
+holds RIMS    of 56592 samples on shared rims, 4576 of them land, 0 unlike
+holds SUMS    6488 parents on dry land, 0 not the sum of their sixteen
+holds UNSEEN  temperate:11: level 0 5.5, level 1 10.2 in 100 of the land otherwise, sea 0.66 of the ball, most amiss on the whole BROAD by -0.2; ocean:4: level 0 5.5, level 1 9.5 in 100 of the land otherwise, sea 0.23 of the ball, most amiss on the whole SNOW by 0.4
+holds RIVERS  of the sum's, above within 25 and 100 km: 95.5, 99.7 in 100; of those above, in the sum: 95.6, 99.5
+all holds (230 s)

@@ -1,0 +1,8 @@
+ok   SAME    0 of 40 pieces are other when asked for in another order or in another thread
+ok   JOINTS  255 joints (15 over a cube's edge): of 4733 knots of rivers 0 other, of 5259 places in beds 0, of 340 stones 0, of 4791 trees 0; the ground at most 0.061 m apart, over 0.1 m at 0 of 89100 (over an edge: middle 0.0008, one in a hundred 0.0139)
+ok   MEANS   49853 fours by four: 99 in 100 within 0.032 m of FIELD, the worst 5.14; beds and banks, 18.9 in 100 of all, apart
+FAIL RIVER   7661 knots, 0 farther than a FIELD sample from the line (the farthest 2.7 m); the water climbs 10 times; of 4152 stretches 0 are missing
+ok   EARTH   10676 shed on 16 steep pieces, 10676 lie there; the worst piece off by 0.0000 in 100
+ok   ROUND   94 stones in a corner, 153 in a middle: longer than wide by 0.00 and 0.00 in 100; rolled 77.0 and 84.0 m (told within 0.00 m); 4.6 and 4.5 to the hectare; a bed of 12 m is 11.5 to 12.4 m wide whichever way it runs
+FAIL OFF     read by lib/backdrops/fly-the-land-grow.ts,lib/backdrops/starfieldplus/terrain/grown/record-helper.ts,lib/backdrops/starfieldplus/terrain/grown/record-made.ts
+2 not as they should be, 176 s

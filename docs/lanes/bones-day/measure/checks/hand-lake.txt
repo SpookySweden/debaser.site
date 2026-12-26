@@ -1,0 +1,10 @@
+RED  ABOVE  both at once: 0 lakes, not two (69 s)
+RED  HELD   one rock: no lake (69 s)
+RED  SILL   one rock: no lake (6 s)
+RED  TIME   Cannot read properties of undefined (reading 'stages') (12 s)
+RED  RIVER  one rock: no lake (7 s)
+RED  SAME   17 ways to the same three rocks and three pits, 10 more with all rocks at once; 0 lake, 0 maps, undefined basins; the same to the last bit (33 s)
+RED  FITS   stone in the squares against the shape's own: where a sample is finer than half the rock off by -10.26 in 100 at the most (level 6, a rock 120 m wide); as a mean: level 5 -9.09 at the most (a rock 120 m wide), -1.57 on the whole, level 6 -5.81 at the most (a rock 28 m wide), -1.94 on the whole; the card's words tell the same height at 1260 places (11 s)
+RED  NOBODY 32 squares, 0 not the very same; two pits change 1 of them, 0 coarser than level 7; no lakes and floor 7; the land's programs (160304 letters) and the near things' (137998) ARE NOT AS BEFORE: land is another text, dug is another text, count is another text, stone is another text, pebble is another text, blade is another text, wood is another text, leaf is another text, water is another text, pool is another text; the programs with lakes in them are put together only when asked for (15 s)
+ok   BACK   739 skins, nodes and tiles, 140 of them other with a rock; one rock, taken back: the same to the last bit after 45 pictures; one of four: the same to the last bit after 42 pictures; two new ones while the first is going: the same to the last bit after 69 pictures; all of them, at once: the same to the last bit after 79 pictures (49 s)
+8 do not hold, 152 s
