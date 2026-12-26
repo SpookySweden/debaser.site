@@ -370,3 +370,24 @@ Today's web will be replaced: `claude/the-web`, one cloth from the whole down to
 Today's fabric is a picture, so it is read with `backOf`. The new web is a cloud of points, each with a place of its own: each goes through `outOf` before it is looked at, and nothing is read back.
 **Claim:** `outOf(backOf(cell))` is that cell, to a hundredth of a cell, at twenty moments, from both sides; and the law's file imports nothing that draws.
 **Done and right by my count, 1438e90b0:** the join (28 pictures the same) and point 9, PARALLEL's panes (at 43:00, 44:12 and 48:36 as with my own mend). And to the last point of the list: the look in a real browser is also taken with the window put away for a minute and brought back.
+
+#### To 10b (01:55Z, 26 December): one picture instead of two is enough, measured
+By turns on one computer (Xeon 6975P-C, 600 x 323, both helpers in time; `node Temp/ending/coming.cjs <word>` on `claude/ending-on-holes`), middle / 95th in ms:
+| | as it is, two pictures | without the changeover |
+|---|---|---|
+| 36:08 to 36:10 | 15.3 / 26.3 | 8.3 / 9.7 |
+| 36:20 | 14.6 / 16.9 | 8.9 / 10.5 |
+| 36:33 | 14.3 / 21.9 | 9.2 / 11.1 |
+| 37:09, when it is over | 8.7 / 15.8 | 8.8 / 10.4 |
+
+So the changeover is the whole difference, and most of the slow pictures. Where only the dust passes over, the old dust is still drawn for those 0.7 of a minute: something between the columns, nearer the right one; measure it. The jolt AT 36:00, before the helpers answer, isn't in this table: that is 10a, and both are needed.
+
+### 12 of the ending: memory (02:08Z, 26 December), a MUST before ENDING READY
+Measured once, both switches on, 28:00 to 58:00: +71 MB where 20 are allowed, all of it picture buffers: 80, 86, 109, 139, 149 MB at 34, 40, 46, 52 and 58 minutes. With both off it falls to 45. Which list it is, is being measured now, and comes here with its number; mend nothing by guess. Three that are looked at:
+- `FELL` (`one-hole-map.ts`): a list for every hole of every body; drawn out, each copy of the map and every union has bodies of its own. Where a galaxy fell from stands once for all in `meals.from`.
+- `WAYS_KEPT` (`one-hole.ts`): up to 4 million cells.
+- What the rings' helper sends is new arrays every picture. Sent back and used again, as the dust's lists are, they don't pile up.
+**Claim:** from 28:00 to 58:00 no more than 20 MB more, after a clearing as well as before one, both switches on; and seen red with one list kept for ever.
+
+### Done and right (02:37Z, 26 December)
+The tiny rings (ac70ac990) and HEAT and GASES for the rings (711b6a49f, the first half of point 8): read whole, proved on main alone (15 of 15, off is main cell for cell), looked at at rest and near by. They go to main with point 9 as 1a4cdcfe8. **Join main before your next push** once they are there, and take main's side in `mass-draw.ts` only where it is the same line. Next: 36:00 (10a to 10c), then 7.
