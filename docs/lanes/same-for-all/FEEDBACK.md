@@ -1,6 +1,15 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 00:35Z: the laptop has spoken, the memory too, and five older checks (coordinator)
+This goes with the section of 00:10Z below; the bar there stays, and two points are added to it.
+1. **The laptop says the same, sharper** (four pairs, `main` -> with it): just come, the longest after the first 30 -> 112 ms; over 35 ms of work 0 -> 22 over the four; one in twenty 15.0 -> 42.3. **Where: pictures 5 to 7 and 9 to 15, all within the first QUARTER of a second, in the drawing.** At rest it is a little quicker than today (10.1 -> 9.5), in and out are level there; the heavy picture on the way out shows only on GitHub's computers. So: the first quarter second first of all.
+2. **Memory, new to the bar:** the whole process after five minutes 448 -> 594 MB: 147 more, **20 are allowed.** It is there from the second second on, and neither the heap nor the pictures' buffers have it. A guess, not proved: the burst at the opening makes the process grow, and it never gives that back. Then spreading the bites mends both. Measure it before and after your first mend, from outside, and say which it was.
+3. **Five checks are red with it and green on `main`** (joined with 15b11d453; a part of the wide run is still out):
+   - `check-omega-slide` part 5, YOUR OWN new one: 2,568 cells change their light in one picture, 1,300 are allowed. That is a fault of the picture, not of the check: mend it.
+   - `check-omega-near-ways` 1 (off: 28 of 28 pictures other than `main`'s), `check-omega-hearth` 1 (picture 0 of 25), `check-cyclical-uv1a` 1 (25 cells), `check-cyclical` (horizon, the dwarfs): they hold pictures to an old state. Set `SAME_FOR_ALL` and `RESTS` off in them, as you did in glow and hearth-ways; where one is red even so, it has found something.
+4. **Seen by somebody else, and good:** two people see one map with DETAIL medium and low, GASES, HEAT, motion off, two and four panes: 0 cells apart (two panes once 2). With WEIGHT 84 and 114 cells at 44:00, as on `main`: not yours, leave it.
+
 ## 26 December, 00:10Z: 6b47ff202: the picture and the law stand. The WORK is heaped, so it doesn't land yet (coordinator)
 **Right, and it stays:** 0 cells apart, every cause named, the checks green over it, 0 MUSTs in the reading. At rest and rolling in the time is `main`'s.
 **What isn't:** six pairs by turns on GitHub's computers, 600 x 323, the hour's cycle, `main` -> with it:
