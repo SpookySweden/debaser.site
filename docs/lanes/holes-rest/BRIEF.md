@@ -35,10 +35,9 @@ With the holes on, ten minutes into the next cycle +26 and +32 MB of number list
 | D. laying the kept dots | 0.12 |
 | what the old holes no longer cost | -0.5 |
 
-- **A:** at rest nothing there moves by a cell in seconds. Which galaxies stand behind a hole, and which cells the two arcs of each light and how strongly, is worked out once a step (by `momentIn`, a third of the holes at a time) and kept for the very same view. In each picture only today's ink goes into those cells, for galaxies sparkle; and those galaxies are marked for the web not to draw (`not`), as now.
-- **B:** a ring's step by its size: a dot goes about a cell in 0.1 s at a hole of 3.2 cells and in 0.2 s at one of 1.6. So 0.1 s from 2.4 cells up, 0.15 from 1.6, 0.2 below that. With the cells going over one by one nothing of it is seen.
+- **How A and B are done stands in `FEEDBACK.md` beside this, first section: read it before you begin.** In short: A keeps the candidates for a second and the arcs by rounded places, so that everybody has the same without looking back in time; B gives small rings a step of 0.2 s and spreads the work over six pictures.
 - C and D may stay.
-- **Claims:** the mean own time of A and B together under 0.25 ms by `rest-cost.cjs`; no galaxy behind a hole is drawn twice and none is missing; the view changed, everything is right in the very next picture. Red with a list kept over a change of view.
+- **Claims:** the mean own time of A and B together under 0.25 ms by `rest-cost.cjs`; no galaxy behind a hole is drawn twice and none is missing; nobody crosses the margin of the candidates in a second; a page that has just come has the same picture as one that has been there; the view changed, everything is right in the very next picture. Red with a list kept over a change of view.
 - What else you find cheaper: say so in your report first, then do it.
 
 ## Proving
