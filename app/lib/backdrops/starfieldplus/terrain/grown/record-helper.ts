@@ -16,6 +16,7 @@ import { makeLand, parentsOf as ladderParents, pieceSteps, worldSteps, type Land
 import { coursesOfFace, regionsAbove, tellFace, type FaceAbove } from './record-above';
 import { readShares, type SharesHead } from './record-file';
 import { FACE_FROM, NEAREST, RecordMade, faceOfName, type Asks, type Handed } from './record-made';
+import { LAW, LIT_ROCK } from './rock-switch';
 import { GROWN as SEAS } from './seas';
 
 /** What a world is made from (`planet.ts` makeWorld): it is made anew here, its old seas fallen as the new ground has them. Or `made`: a world as the page has it, for one that is already seen there and must keep its coasts. */
@@ -154,7 +155,7 @@ export function makeRecordHand(post: (m: FromRecord, give: Transferable[]) => vo
   };
   return (m) => {
     if (m.type === 'record-init') {
-      RAIN.rain = true; if (!('made' in m.world)) SEAS.seas = true;
+      RAIN.rain = true; if (!('made' in m.world)) SEAS.seas = true; LAW.lit = LIT_ROCK && (m.shares === null || m.shares.head.lit === true); /* (a prepared world goes on by the law it was packed by) */
       land = makeLand('made' in m.world ? m.world.made : makeWorld(m.world.body, m.world.sun, m.world.seed, m.world.age)); land.deep = new Map(); made = new RecordMade(land, m.shares === null ? null : readShares(m.shares.head, m.shares.body)); mate = m.mate; hand = m.hand;
       if (mate !== null) mate.onmessage = (e) => hear(e.data);
     } else if (m.type === 'record-alone') { mate = null; theirs.clear(); }

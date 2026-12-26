@@ -61,7 +61,7 @@ export function coursesBy(all: ArrayLike<number>): (l: number, f: number, i: num
   };
 }
 
-export type SharesHead = { /** Samples of dry land; how many numbers each kind has; rim samples two neighbours tell apart. */ dry: number; many: number[]; odd: number };
+export type SharesHead = { /** Samples of dry land; how many numbers each kind has; rim samples two neighbours tell apart. */ dry: number; many: number[]; odd: number; /** LIT ROCK (`rock-switch.ts`): packed by its law; no word of it: by the one before. */ lit?: boolean };
 /**
  * `body`: for every sample of the six faces (ALONG a side, the outer rim with them), then for every odd one, whether it is land (0), lake (1) or sea (2); for each dry one which kinds it holds (two bytes, their lower halves first); for each kind
  * how much, but for a sample's last kind, which is what is left of the whole. Gives level 1's shares as `shares.ts` deals from them.

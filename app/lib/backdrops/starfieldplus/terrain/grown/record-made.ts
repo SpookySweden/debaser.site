@@ -12,19 +12,22 @@ import { LAYER, layersFor, leadsOfMetre, serves } from '../metre/by-record';
 import { kindOf } from '../metre/kinds';
 import type { Metre } from '../metre/make';
 import { metric } from '../metre/net';
-import { snoise } from '../noise';
+import { pileAt } from '../metre/kinds';
+import { hash32, snoise } from '../noise';
 import { LAYERS, dig, type Layers } from '../round/bed';
 import { LAND } from '../round/finer';
 import { COUNTRY_ON } from '../round/country-switch';
 import { NUMBER, leadOf, nearOf, paperOf } from '../round/paper';
 import { countryOf } from '../round/paper-country';
+import { bedsOf, hardIn, type Beds } from '../round/rock-words';
 import { CORE, EDGE, FACES, RADIUS as R, SIDE, dot, facePoint, nameOf, type Square, type Three } from '../round/squares';
 import { ACROSS, EDGE as PIECE, KEEPS, SIZE, WHO, nameOf as pieceOf, faceIn, onFace, ON, pieceAt, whereIs, whoAt } from './ball';
 import { GROUND as G, aboveOf, channelOf, riversOf, type Above } from './deep';
 import { read } from './grid';
-import { HALO, RAST, SOIL_BESIDE, BESIDE, WATERS, cutOf, digsAt, hangsWithin, leadsOf, smooth, soilWithin, steepWithin, strawOf, wallsOf, wetnessOf, whiteWithin, type Land as Causes } from './leads';
+import { HALO, RAST, SOIL_BESIDE, BESIDE, WATERS, cutOf, digsAt, hangsWithin, leadsOf, rubbleSum, smooth, soilWithin, steepWithin, strawOf, wallsOf, wetnessOf, whiteWithin, type Land as Causes } from './leads';
 import { lives } from './life';
 import type { Land } from './pieces';
+import { LAW } from './rock-switch';
 import { SKY, skyAt } from './rough';
 import { GRID, faceAbove, handOver, letGo, sharesAbove, type FaceAbove } from './record-above';
 import { coursesBy } from './record-file';
@@ -90,7 +93,7 @@ function coursesOf(A: Float32Array): Float32Array {
   const courses = new Float32Array((A.length / 6) * 5); for (let k = 0, o = 0; k < A.length; k += 6, o += 5) { courses[o] = A[k]; courses[o + 1] = A[k + 1]; courses[o + 2] = A[k + 2]; courses[o + 3] = A[k + 3]; courses[o + 4] = A[k + 5]; } return courses;
 }
 /** THE COUNTRY's calm ground and its woods, for the finished square (`round/paper-country.ts` countryOf): out of the same shares its inks are, so the page draws what the bench does. */
-const calmOf = (S: Square, u: Uint8Array): Uint8Array => countryOf(S.l, u, (S.paper as Uint8Array).map(nearOf), S.courses as Float32Array, leadOf, NUMBER.FRESH);
+const calmOf = (S: Square, u: Uint8Array, hard: Uint8Array | null = null): Uint8Array => countryOf(S.l, u, (S.paper as Uint8Array).map(nearOf), S.courses as Float32Array, leadOf, NUMBER.FRESH, hard);
 
 export class RecordMade {
   private readonly told = new Map<string, Uint8Array>();
@@ -288,7 +291,7 @@ export class RecordMade {
       for (let x = 0; x < WIDE; x += 1) {
         const k = y * WIDE + x, q = k * Q, c = (y - REACH + HALO) * RAST + x - REACH + HALO, g = Math.hypot(h[c + 1] - h[c - 1], h[c + RAST] - h[c - RAST]) / (2 * step), heat = o.heat[k]; facePoint(f, a0 + ((x - REACH) / CORE) * side, b0 + ((y - REACH) / CORE) * side, P);
         const low = { stream: 1, lake: 0, sea: 0, up: (o.up[c] / 6100) * 8, run: () => 1, fp: Math.max(side / CORE, 2.4e-4) }, lived = lives(w, P[0], P[1], P[2], heat, rain[k], ((sl[k] * 0.2454) / 0.19583) * (w.eight ? 3 : 1), low), grassy = lived === 'GRASS' || lived === 'SAVANNA', who = grassy ? 'GRASS' : (HERE[lived] ?? 'GRASS'), hollow = 1 - smooth(1, 26, o.up[c]);
-        const white = whiteWithin(-9 + 5 * n[k] - heat, g, step), rock = steepWithin(l, g, o.cut[k]) * (1 - 0.7 * white), bare = soilWithin(l, g, o.cut[k]) * (1 - white); let left = 1; out[q + K.SNOW] = white * (1 - 0.3 * rock); left -= out[q + K.SNOW]; out[q + K.ROCK] = left * rock; left -= out[q + K.ROCK]; out[q + K.SOIL] = left * bare; left -= out[q + K.SOIL];
+        const white = whiteWithin(-9 + 5 * n[k] - heat, g, step), rock = steepWithin(l, g, o.cut[k]) * (1 - 0.7 * white), bare = soilWithin(l, g, o.cut[k]) * (1 - white); let left = 1; out[q + K.SNOW] = white * (1 - 0.3 * rock); left -= out[q + K.SNOW]; out[q + K.ROCK] = left * rock; left -= out[q + K.ROCK]; out[q + K.SOIL] = left * bare; left -= out[q + K.SOIL]; if (rubbleSum() > 0) { out[q + K.SCREE] = Math.min(left, rubbleSum() * out[q + K.ROCK]); left -= out[q + K.SCREE]; } /* (LIT ROCK) */
         if (grassy) { const straw = left * strawOf(rain[k], heat); out[q + K.STRAW] += straw; left -= straw; }
         if (who in FOR) { out[q + FOR[who]] += left; continue; }
         const river = Math.min(0.9, plain[k]), flats = Math.max(river, o.flat[k] < 1 ? 1 - smooth(0.55, 1.05, o.flat[k]) : 0), marsh = left * 0.03 * river; out[q + K.MARSH] += marsh; left -= marsh;
@@ -329,8 +332,15 @@ export class RecordMade {
     }
     const A = big.own;
     if (l < 5) { const cuts = new Float32Array(A.length / 6); for (let k = 0; k < cuts.length; k += 1) { const x = (A[k * 6] + A[k * 6 + 2]) / 2, y = (A[k * 6 + 1] + A[k * 6 + 3]) / 2; if (x < -16 || y < -16 || x > 144 || y > 144) continue; const [wide] = yield* this.cutAt(p, x, y, A[k * 6 + 5]); cuts[k] = wide < p.step ? wide / 2 : 0; } S.cuts = cuts; }
-    if (l < 4 || COUNTRY_ON) { S.courses = coursesOf(A); yield; S.paper = paperOf(u, h, S.courses, p.step); if (COUNTRY_ON) { yield; S.calm = calmOf(S, u); } }
+    if (l < 4 || COUNTRY_ON) { S.courses = coursesOf(A); yield; S.paper = paperOf(u, h, S.courses, p.step); if (COUNTRY_ON) { yield; S.calm = calmOf(S, u, LAW.lit ? this.hard(f, i, j, l, h, p.step) : null); } }
     return S;
+  }
+
+  /** LIT ROCK: which samples lie in a hard bed of the rock, by METRE's own pile (`round/rock-words.ts`; the bench asks the same in `Temp/lit-rock/beds.cjs`). */
+  private beds: Beds | null = null;
+  private hard(f: number, i: number, j: number, l: number, h: Float32Array, step: number): Uint8Array {
+    const { w } = this.land, side = 2 / 4 ** l, P: Three = [0, 0, 0], way = (k: number): Three => facePoint(f, -1 + (i + ((k % SIDE) - EDGE) / CORE) * side, -1 + (j + (((k / SIDE) | 0) - EDGE) / CORE) * side, P);
+    return hardIn((this.beds ??= bedsOf(hash32, snoise, w)), h, step, way, (q, high) => pileAt(w, q[0], q[1], q[2], high));
   }
 
   /** The square of a level a place (a unit way) lies in, and where in it: 0 to 1 each way. */
@@ -383,7 +393,7 @@ export class RecordMade {
     dig(layers, SIDE, EDGE, h, cut, over); const { w } = this.land, is = kindOf(w);
     // (THINGS ANYWHERE: METRE's own great stones and trees go along; without them its ground stays bare.)
     const S: Square = { l, f, i, j, h, kind, wet, cover, lines: Float32Array.from(lines), layers, cut, up: over, stands: { stones: Float64Array.from(m.stones), trees: Float64Array.from(T), life: is.life, dry: is.name === 'dry' ? 1 : 0, seed: w.seed } };
-    if (COUNTRY_ON) { yield; S.courses = coursesOf(S.lines); S.paper = paperOf(u, h, S.courses, step); yield; S.calm = calmOf(S, u); }
+    if (COUNTRY_ON) { yield; S.courses = coursesOf(S.lines); S.paper = paperOf(u, h, S.courses, step); yield; S.calm = calmOf(S, u, LAW.lit ? this.hard(f, i, j, l, h, step) : null); }
     return S;
   }
 }
