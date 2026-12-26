@@ -177,9 +177,9 @@ if (process.argv.includes('--plants')) {
         const stops = []; let was = 0.12; for (let d = 0.12; d < 3.2 && offOf(d) < 2; d *= 1.25) { for (let k = 1; k <= 24; k += 1) { Object.assign(p.camera, at(was + ((d - was) * k) / 24)); p.settle(1); } p.settle(60); was = d; stops.push({ off: offOf(d), d, f: reds(p) }); }
         const step = stops.slice(1).map((s, k) => (stops[k].off < 1.16 ? Math.max(...s.f.map((v, n) => Math.abs(v - stops[k].f[n]))) / Math.max(1, ...s.f, ...stops[k].f) : 0)), outside = stops.filter((s) => s.off > 1.2 && s.d > 0.5), worst = Math.max(...step);
         const over = outside.map((s) => { const q = made(); Object.assign(q.camera, at(s.d)); q.settle(900); return sum(s.f) / Math.max(0.05, sum(reds(q))); });
-        const all = stops.map((s) => sum(s.f)), lost = Math.max(...all.slice(1).map((v, k) => (all[k] - v) / Math.max(...all)));
+        const all = stops.map((s) => sum(s.f)), lost = Math.max(...all.slice(1).map((v, k) => (all[k] - v) / Math.max(...all.slice(Math.max(0, k - 3), k + 1))));
         /* (Right through the cloud more than a third of a field goes in a turn, as it does farther out, with nothing going over: the glow itself is that much farther off.) */
-        const [least, most] = [turn > 0 ? 0.65 : 0.42, 0.52], ok = worst < least && lost < most && Math.max(...over) < 1.5; good &&= ok; said.push(`${name}: ${stops.map((s) => `${sum(s.f).toFixed(1)}`).join(' ')} at ${stops.map((s) => s.off.toFixed(2)).join(' ')}; a field changes by ${worst.toFixed(2)} at most (${least}), a turn takes ${lost.toFixed(2)} of all the red (${most}), and outside there is ${over.map((v) => v.toFixed(2)).join(' ')} times the red there is from there (1.5)`);
+        const [least, most] = [turn > 0 ? 0.65 : 0.42, 0.52], ok = worst < least && lost < most && Math.max(...over) < 1.5; good &&= ok; said.push(`${name}: ${stops.map((s) => `${sum(s.f).toFixed(1)}`).join(' ')} at ${stops.map((s) => s.off.toFixed(2)).join(' ')}; a field changes by ${worst.toFixed(2)} at most (${least}), a turn takes ${lost.toFixed(2)} of the red there was just before (${most}), and outside there is ${over.map((v) => v.toFixed(2)).join(' ')} times the red there is from there (1.5)`);
       }
       claim('SIDES', good, `out of it on four sides, the red by single turns of the wheel: ${said.join('; ')}`);
     }
