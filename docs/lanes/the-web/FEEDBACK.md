@@ -1,5 +1,9 @@
 # Feedback
 
+## 26 December, 05:10Z: after FIXED RUNGS join `claude/the-seam` 7f3ac6276 (clean with your 32d0b5384, tried dry), not 049a56454. How do the rungs stand? If the wider ones cost another hour, take the narrow ones first and push: the glide waits for them
+
+## 26 December, 04:34Z: your find is mended: `claude/the-seam` 049a56454, CRISP FROM NEAR (`knot5` and `d5` beside round 11, seen). It is clean with your 8b587f065: after FIXED RUNGS join that one, not 4277839c6; then the whole board once
+
 ## 26 December, 04:10Z: join `claude/the-seam` 4277839c6 (THE WAY OUT STANDS) instead of 1b7d74ddb: no clash with 8b587f065. FIXED RUNGS first, as told
 
 ## 26 December, 04:05Z: 8b587f065, NO FRAME: seen, right, and taken. Your reason is better than my advice was
