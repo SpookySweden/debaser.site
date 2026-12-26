@@ -165,3 +165,10 @@ A run goes by the same growths whatever the moment, each 1.22 times the last fro
   So my reading, not proved: after a chain is begun anew the page takes what it has for enough. What it lacks (the box at the whole; a picture of the depth one stands at) isn't in the order of asking, or `LACKS` doesn't see it. (In the first row my own typecheck ran beside it for some seconds; not in the others.) The bench can't see it: it waits till nothing is asked for.
 - **Memory:** second way in 681, 689 and 885 MB, the most on the way 1,073 (round 12: 1,053, 1,022, 1,065). The bar is 850 and 1,000. No helper failed.
 
+## THE LAST CLOTH IS HELD (26 December; `tended` in `under-pane.ts`, by the feedback of 05:24Z)
+Past 36:00 no patch is made any more; those of the last chain stay, are drawn on and go with the map, till the cycle ends. Then all of it goes, helper and all. `stills/the-last-cloth.png`: universe 456, two notches in, 35:54, 36:06, 38:00, below 44:00, 47:00, 50:00.
+- **Claims** (`Temp/check-omega-last-cloth.cjs`): over 36:00 not a cell of the web is another; no patch is asked for after it, standing or rolling; it stands at 38:00, 44:00 and 50:00; in the next cycle it is gone; whoever comes only at 40:00 has none, as before. Three faults planted, each seen red: all let go at 36:00, asked for as ever, kept into the next cycle.
+- **For the ending's lane:** the web doesn't fade by itself, it stands in full light while the map draws in round it. How it is drawn out, frays and goes out is that lane's law (`outOf`). Till that is joined the web goes at the cycle's turn at once.
+- **What it costs:** the web's memory is held till the cycle ends, where it fell to 0.3 GB at 36:00. Leaves let go for the limit are still woven again for the patches there are.
+- Not touched: whoever is past the whole map is brought home before 36:00, as ever; the way to one galaxy ends at 36:00.
+

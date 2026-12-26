@@ -397,16 +397,25 @@ function tended(state: CyclicalState, env: EngineEnv, view: View, far = false): 
   if (PANE.shut) return null;
   const minute = state.rails.f * 60;
   // (Another way of seeing, another part of the hour, a meeting's lens: the map alone.)
-  // (Past its part of the hour it doesn't come back before the next cycle: all of it is let go.)
-  if (minute >= HOUR.to && pane !== null) endUnder();
-  if (minute < HOUR.from || minute >= HOUR.to || (SEEING.layer !== 'off' && SEEING.layer !== 'natural') || SEEING.lens !== null) return null;
   const key = `${state.u} ${state.n} ${state.spread} ${state.cycle.matter.n}`;
-  if (pane === null || pane.key !== key) {
+  // (With its cycle all of it is let go.)
+  if (pane !== null && (pane.key !== key || minute < HOUR.from)) endUnder();
+  // THE LAST CLOTH IS HELD: past its part of the hour no patch is made any more, and those of the last chain stay as they are till the cycle ends, for the ending is drawn with them. (Whoever comes only then has none.)
+  const last1 = minute >= HOUR.to;
+  if (last1 && !(pane?.near.patches.some(({ patch, goes }) => patch.depth === DEPTHS.first && !goes) ?? false)) {
     endUnder();
-    pane = fresh(key);
+    return null;
   }
+  if (minute < HOUR.from || (SEEING.layer !== 'off' && SEEING.layer !== 'natural') || SEEING.lens !== null) return null;
+  pane ??= fresh(key);
   const its = pane;
   const { near } = its;
+  // (What was on its way for the hour's next moment comes for nobody.)
+  if (last1) {
+    const of = near.patches.find((it) => !it.goes && it.patch.depth === DEPTHS.first)?.patch.minute;
+    its.came = its.came.filter((patch) => patch.minute === of);
+    near.next = [];
+  }
   const true1 = view.z * view.k;
   const height = heightOf(view.z, view.lift);
   const open = openAt(height);
@@ -439,11 +448,11 @@ function tended(state: CyclicalState, env: EngineEnv, view: View, far = false): 
     root.cam = { ...root.cam, lift: its1 };
     root.camTo = { ...root.camTo, lift: its1 };
   }
-  turnsOver(near, 1 + Math.log2(true1) / 2, minute);
+  if (!last1) turnsOver(near, 1 + Math.log2(true1) / 2, minute);
   for (const { patch, goes } of near.patches) if (!goes && !its.stood.includes(patch as UnderPatch)) its.stood.push(patch as UnderPatch);
   for (let i = 0; i < Math.max(steps, still ? 1 : 0); i += 1) aged(near, still);
   watched(its, 1 + Math.log2(true1) / 2, steps);
-  ask(its, state, env, view, true1, minute, plane, far);
+  if (!last1) ask(its, state, env, view, true1, minute, plane, far);
 
   const first = near.patches.find((it) => it.patch.depth === DEPTHS.first && !it.goes);
   if (first === undefined) return null;
