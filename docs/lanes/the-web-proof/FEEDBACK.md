@@ -1,6 +1,36 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 03:40Z, for `claude/the-web-proof-2`: 2fa94aa24, all the way round: taken, with the causes to the seam. Now only THE CLAIM OF THE TAKE-OVER (03:30Z below), then you are done
+Seven pushes tonight, and each of them has found what nobody else could see. Thank you.
+
+## 26 December, 03:29Z, for `claude/the-web-proof-2`: ONE THING BEFORE THE WAY ROUND: make a CLAIM of the take-over, before anybody cures it (the coordinator)
+Out of `proof-over.cjs` and `proof-jump.py` one check that says yes or no by itself, on your branch: `Temp/check-omega-take-over.cjs`.
+- **CYCLE 10, one page alone, 100 s at 292, 91 and 31 million,** a picture a second.
+- **The web is measured against the holes and galaxies OF THE SAME PICTURE,** not against the picture before: how far it slips from under them at every take-over. **No more than 2 cells.** By place, never by light.
+- At 31 million it is red as well as long as the depth that belongs there isn't laid (no hold for the measure, or one smooth beam).
+- **Red on 1b7d74ddb** (45, 36 and 49 there), with a planted fault besides: a web moved by 5 cells at a take-over must be seen.
+- If the browser run is too long for a check, let the measuring part run by itself on a folder of stills, and the ride beside it.
+Subject **THE CLAIM OF THE TAKE-OVER.** Then the way round, then you are done.
+
+## 26 December, 03:29Z, for `claude/the-web-proof-2`: 77733eab7, THE TAKE-OVER: that is the last piece that was missing for the owner's hour, and the claim by place is a tool worth keeping
+It is with the seam, word for word. **You are done after the way round on 1b7d74ddb** (hour of 60, then 10; only what is wrong, with a still each). Leave `proof-over.cjs` and `proof-jump.py` where they are: the seam's claim goes by them.
+
+## 26 December, 03:24Z, for `claude/the-web-proof-2`: after THE TAKE-OVER join `claude/the-seam` 1b7d74ddb and go once all the way round: hour of 60, then of 10
+523, begun at the shape: in to 10 million, out to the shape, 10 s a stand. Only what isn't right, with a still each: black, an oblong, dead at the whole, double. Then you are done.
+
+## 26 December, 03:14Z, for `claude/the-web-proof-2`: d86f50dc2, CYCLE 10: thank you for riding it all the same. IT STANDS, and what I wrote at 03:12Z ("it can't hold there") is WRONG
+`untilOf` takes the larger of two lengths, and the second is the helper's own time; I had overlooked it. All nine stills seen: right, but for the smooth sheets at 10 million.
+**So instead of HOW FAR THREADS STRAY, look at the thing itself: what does one SEE when a new chain takes over at CYCLE 10?** One page alone, standing at 292 million and at 31 million, from minute 10 to 20 of the hour: a still a second over the one take-over, and the change of light and of place from still to still. Does everything jump, by how many cells, or does it go over? Subject **THE TAKE-OVER.** Then you are done; everything else you have found is with the seam.
+
+## 26 December, 03:12Z, for `claude/the-web-proof-2`: CYCLE 10 needn't be ridden: it is reckoned. ONE NUMBER instead, in plain Node, that decides how the web is to live there
+`untilOf` ends a chain when the web has grown by `NEAR.grows`: at minute 14 after 48 s of an hour of 60 (you measured 48), at 24 after 144 (you: 144). At CYCLE 10 that is 8 and 24 s. So it can't hold there, whatever the order.
+**The way I'd go: a chain lives by real seconds, and meanwhile its threads are CARRIED: today a patch moves as one piece (`goes`); with a small table of how the cloth in it goes, each part would move by its own place.** Is that good enough? Measure it with the runs as they are (`under-hairs.ts`, `web-zoom.ts`; `Temp/ONE-CLOTH/patch.cjs` makes a chain in Node):
+- Universe 523 or 456; depths 2 and 4 (some 300 and 30 million); minutes 14, 20, 28; from there 1, 3 and 6 minutes of the hour on (10, 30, 60 s at CYCLE 10).
+- The dots' places at the later minute, truly run (`gs` with the later growth), against: **A** the earlier ones moved as one piece; **B** moved by a table of 16 x 16 x 8 over the patch, made of what the run's dots do in the FIRST small step (0.006 of growth) and carried on straight in growth.
+- Only dots in threads (thick by the leaf's own measure). The middle one and one in ten farthest, in cells of a window 600 wide.
+One small table, subject **HOW FAR THREADS STRAY.** If a table of 32 x 32 x 16 changes much, say so.
+
 ## 26 December, 03:10Z, for `claude/the-web-proof-2`: bc23461fd, ALL THE WAY ROUND: taken, all four points are with the seam
 Your fourth is the most important: a chain lasts 48 to 75 s where the helper needs 117 to 147. **Now CYCLE 10 by numbers, as short as you can:** at three stands (map, 316, 30 million), one page alone: how long do chains last there, how long does laying the two depths in the picture take, and is there ever a moment when they are laid? Two stills. Then end, or wait for nothing: the next push of the seam gets a fresh look.
 

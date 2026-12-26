@@ -1,3 +1,4 @@
+/* eslint-disable */
 // The store of bent ways while one zooms: how many tables are made, made again, and what the dearest picture costs; four ways of keeping them.
 'use strict';
 const { engine, random } = require('./THE-VIEW/load.cjs'), { performance } = require('node:perf_hooks');
