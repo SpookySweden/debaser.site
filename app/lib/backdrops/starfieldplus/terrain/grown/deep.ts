@@ -1253,41 +1253,51 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
   let under: Float32Array | null = null;
   /** How far the rock's beds show, 0 to 1: on a strip that a river has laid itself there is gravel and no step of rock, and they come up again where its valley's side does (null: they show everywhere). */
   let rocky: Float32Array | null = null;
-  if (bones && ARRIVES.wide) for (const r of list) {
-    const water = 0.5 * CHANNEL * Math.sqrt(r.water);
-    if (r.sea || water < WIDE_FROM || water < 0.6 * cell) continue;
-    const great = smooth(WIDE_FROM, WIDE_FULL, water);
-    const room = 1.15 * water + (STRIP + 0.5 * water) * great;
-    const reachM = room + Math.max(2 * cell, SIDE_REACH);
-    const R = Math.ceil((reachM / unit) * mm);
-    const apartFrom = Math.max(1, (room / cell) * 0.3);
-    let lx = -1e9;
-    let ly = -1e9;
-    for (let q = 0; q < r.line.length; q += 3) {
-      const px = r.line[q];
-      const py = r.line[q + 1];
-      if (q > 0 && q + 3 < r.line.length && Math.abs(px - lx) < apartFrom && Math.abs(py - ly) < apartFrom) continue;
-      lx = px;
-      ly = py;
-      for (let y = Math.max(0, Math.ceil(py - R)); y <= Math.min(N - 1, py + R); y += 1) for (let x = Math.max(0, Math.ceil(px - R)); x <= Math.min(N - 1, px + R); x += 1) {
-        const c = y * N + x;
-        if (fixed[c] !== 0 && (fixed[c] !== GROUND.BED || area[c] * 2 > r.water)) continue;
-        const d = apart(x - px, y - py);
-        if (d > reachM) continue;
-        const most = r.line[q + 2] + STRIP_OVER + d * FLOOR_RISE + (d > room ? (d - room) * SIDE_STANDS : 0);
-        const bare = 1 - great * (1 - smooth(room, room + STRIP_FADES, d));
-        if (bare < 1) {
-          rocky ??= new Float32Array(N * N).fill(1);
-          if (bare < rocky[c]) rocky[c] = bare;
+  if (bones && ARRIVES.wide) {
+    /** How near the great river is, by its own room (1: where its valley's side begins), and how high ground may stand there by its height at the nearest place of it. (By the lowest within reach a steep one's strip lay as low as the river a hundred metres on, metres under the water beside it.) */
+    let near: Float32Array | null = null;
+    let most: Float32Array | null = null;
+    for (const r of list) {
+      const water = 0.5 * CHANNEL * Math.sqrt(r.water);
+      if (r.sea || water < WIDE_FROM || water < 0.6 * cell) continue;
+      const great = smooth(WIDE_FROM, WIDE_FULL, water);
+      const room = 1.15 * water + (STRIP + 0.5 * water) * great;
+      const reachM = room + Math.max(2 * cell, SIDE_REACH);
+      const R = Math.ceil((reachM / unit) * mm);
+      const step = Math.max(1, (room / cell) * 0.3);
+      near ??= new Float32Array(N * N).fill(1e9);
+      most ??= new Float32Array(N * N).fill(1e9);
+      rocky ??= new Float32Array(N * N).fill(1);
+      let was = 0;
+      for (let q = 3; q < r.line.length; q += 3) {
+        const [ax, ay, az] = [r.line[was], r.line[was + 1], r.line[was + 2]];
+        const [bx, by, bz] = [r.line[q], r.line[q + 1], r.line[q + 2]];
+        if (q + 3 < r.line.length && Math.abs(bx - ax) < step && Math.abs(by - ay) < step) continue;
+        was = q;
+        const long = (bx - ax) * (bx - ax) + (by - ay) * (by - ay);
+        const [x0, x1] = [Math.max(0, Math.ceil(Math.min(ax, bx) - R)), Math.min(N - 1, Math.floor(Math.max(ax, bx) + R))];
+        const [y0, y1] = [Math.max(0, Math.ceil(Math.min(ay, by) - R)), Math.min(N - 1, Math.floor(Math.max(ay, by) + R))];
+        for (let y = y0; y <= y1; y += 1) for (let x = x0; x <= x1; x += 1) {
+          const c = y * N + x;
+          if (fixed[c] !== 0 && (fixed[c] !== GROUND.BED || area[c] * 2 > r.water)) continue;
+          const t = long > 1e-9 ? clamp(((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / long, 0, 1) : 0;
+          const d = apart(x - ax - (bx - ax) * t, y - ay - (by - ay) * t);
+          if (d > reachM || d / room >= near[c]) continue;
+          near[c] = d / room;
+          most[c] = az + (bz - az) * t + STRIP_OVER + d * FLOOR_RISE + (d > room ? (d - room) * SIDE_STANDS : 0);
+          rocky[c] = 1 - great * (1 - smooth(room, room + STRIP_FADES, d));
         }
-        if (d < room) {
-          under ??= new Float32Array(N * N).fill(1e9);
-          if (most < under[c]) under[c] = most;
-        }
-        if (fixed[c] !== 0 || most >= floor[c]) continue;
-        floor[c] = most;
-        if (d < room && from[c] > most && flat[c] === 0) flat[c] = 1;
       }
+    }
+    if (near !== null && most !== null) for (let c = 0; c < N * N; c += 1) {
+      if (near[c] > 1e8) continue;
+      if (near[c] < 1) {
+        under ??= new Float32Array(N * N).fill(1e9);
+        under[c] = most[c];
+      }
+      if (fixed[c] !== 0 || most[c] >= floor[c]) continue;
+      floor[c] = most[c];
+      if (near[c] < 1 && from[c] > most[c] && flat[c] === 0) flat[c] = 1;
     }
   }
   const settle = (): void => {
