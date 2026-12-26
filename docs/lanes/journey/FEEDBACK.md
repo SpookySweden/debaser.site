@@ -1,5 +1,14 @@
 # The journey: feedback
 
+## 26 December, 03:48Z: 65c11138d, THE WHOLE FILM: seen, two pictures a second and the hard places one by one. It is what all of this was for. ONE MEND, then the same take once more
+From the web in the dark over the two holes, the golden spiral, its lanes, the sun in its rings, the blue ball, the snow range, the valley, to a river in full sun. The bank lies in the light. Not one cut.
+**The one thing that keeps it from the owner: 1:28.7.** The ball drops by a twentieth of the picture in one picture, a ghost of the old one stands over its upper rim, and in the same moment today's clouds are gone. In the middle of the finest part.
+1. **The middle glides:** the orbit's (row 121) goes over into the ground's (135) while the ball grows, over the last second or two before the hand-over, or the ground begins with the orbit's and glides after it. In your tree alone, uncommitted; what you find goes as two lines into your README for `claude/land-for-all`, which has the ground's hand-over.
+2. **The clouds of the ball go out over that same second or two,** not at the stroke.
+3. **Only if it is one line:** the blue rims round the two holes come within a fifth of a second at 0:21.6. If that pulse can be held still in the film's tree, do it. If not, leave it: it is the page's.
+**A limit: forty minutes in all, the take in it.** If the middle won't glide by then, say so; then this one is shown.
+Same minute, same way, same web, nothing else changed. Subject **THE WHOLE FILM, 2** with its second half cut from it, sheets, `leaps.py`, and twelve pictures round 1:28 one by one.
+
 ## 26 December, 03:13Z: the coordinator has seen both sheets of 6b: GO for THE WHOLE FILM, right after the second half
 **The second half goes to the owner by itself as soon as it has been seen;** push it the moment it stands, don't keep it for the whole.
 For the whole film, beside what stands at 03:10Z:
