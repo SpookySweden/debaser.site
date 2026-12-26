@@ -17,3 +17,13 @@
 A snapshot of the engine's memory ten minutes into the next cycle, the way back from the old one: `INKS.of` in `one-hole-map.ts` holds an asking (`HolesAsk`), one of its functions holds the cycle: 75 MB against 49 with the switches off. `LAST.ask` is an asking of the same kind and may hold it too. (With the ending on, `ASIDE.cycle` as well, and `RINGS.of` in `mass-draw.ts`, which is the other lane's.) An older try, in which emptying them changed nothing, is doubted now; the proof is being run and comes here.
 **The rule for the mend, whatever comes out:** what remembers an asking or a cycle from one picture to the next hangs on the cycle by a `WeakMap`, or is emptied at the end of the picture that filled it. `INKS` is needed within one picture only. `LAST` is there for the checks: let it be filled only when a check asks for it.
 **Your claim decides:** the `WeakRef` to the old cycle is empty; if it isn't after `INKS`, `LAST`, `NOW` and `ASIDE` are done, somebody else holds it: say so, and don't go on guessing.
+
+## 03:19Z: every claim about the RESTING map is held on the map as it will be
+`claude/same-for-all-2` (00a5e57bf, on its way to main, and ON) makes the resting map the whole web of that very moment, the same for everybody. The holes' checks hold main's older map for now, with SAME FOR ALL left out. On the new one a small ring's light goes by 36 of 100 in one picture at 28:40.4, where `check-omega-holes-first` allows 30 (40 since the tiny rings' steps).
+- As soon as it is on main, join main. The tick's claims (commits 3 and 4) are then held on THAT resting map: a page as a visitor opens it, no camera put anywhere by hand; at 28:40.4 as well as at 30:00 and 33:00.
+- With each cell of a ring going over at its own moment that step should be far smaller. If one still goes by more than 30 of 100 where the map doesn't spread: say when, and which ring. Loosen no number for it.
+- The cost is measured on that map too: whole and at rest it may have more holes on the picture.
+- Until it is there, measure as before and say so in the commit.
+
+## 03:19Z: a fifth thing is coming, the ZOOM; begin nothing for it yet
+Rolling in to a hole and out is dearer than today's page: 2 to 5 ms in the middle, 5 to 9 in the slowest twentieth (600 x 323, one of the fleet's computers). Its parts are being measured. Commit 1 stays as ordered and goes first.
