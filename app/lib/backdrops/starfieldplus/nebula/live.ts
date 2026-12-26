@@ -912,6 +912,14 @@ function beforeStar(v: View, goal: { x: number; y: number; z: number }, camera: 
 const AT_HOME = 0.6;
 /** Which sky round your star is lacking and not asked for: the one before it first. */
 const homeLacks = (now: Now): View | null => (held === null ? null : ([held.before, held.home].find((v) => v.members.length > 0 && !v.asked && homeReady(now, false, v) === null) ?? null));
+/** At rest by your star, the one you stand in is that one, for when you come again. (True: it was saved.) */
+function saveHome(round: View, has: boolean, now: Now): boolean {
+  if (held === null) return false;
+  const { home, before } = held;
+  if (!(has && round.shown !== null && !home.asked && (before.members.length === 0 || (held.goal !== null && Math.hypot(round.shown.a.x - held.goal.x, round.shown.a.y - held.goal.y, round.shown.a.z - held.goal.z) < 0.05 * home.members[0].stood.size)) && !rolling(now) && round.out < OUT.round && round.swapped >= 1 && homeReady(now) === null)) return false;
+  home.shown = { a: round.shown.a, b: null, part: 0, turned: 0 };
+  return true;
+}
 /** THE SKY ROUND YOUR STAR IS ANOTHER ONE KEPT READY: made while you stand off, it is up as soon as you are near enough to your star, however slow the machine, and is no work in the roll. */
 function takeHome(clouds: readonly Cloud[], round: View, now: Now): void {
   if (held === null) return;
@@ -924,16 +932,17 @@ function takeHome(clouds: readonly Cloud[], round: View, now: Now): void {
   const [there, here] = [homeReady(now, true), homeReady(now, true, before)];
   // (Between the two both are up: how much of each you see goes by where you are, `starLeft`.)
   const up = round.shown?.a ?? null;
-  if (here !== null && up !== null && has && rolling(now) && round.old === null && round.swapped >= 1) {
+  if (here !== null && up !== null && has) {
     const { size } = before.members[0].stood;
     const byStar = up !== here && held.goal !== null && Math.hypot(up.x - held.goal.x, up.y - held.goal.y, up.z - held.goal.z) < 0.6 * BEFORE_STAR * size;
-    if (up === here ? there !== null && between(here, there, now.camera) > 0.02 : byStar && between(up, here, now.camera) > 0.02) return newer(round, up === here ? (there as Shot) : here);
-    if (up === here || byStar) return;
+    const other = up === here ? there : byStar ? here : null;
+    if (other !== null && rolling(now) && round.old === null && round.swapped >= 1 && between(up, other, now.camera) > 0.02) return newer(round, other);
+    // (Which of them is the nearer has no say then: at rest it had them take turns.)
+    if ((up === here && there !== null) || byStar) return void saveHome(round, has, now);
   }
   const ready = there === null || (here !== null && off_(here) < off_(there)) ? here : there;
-  // (At rest by your star, the one you stand in is that one, for when you come again.)
-  if (has && round.shown !== null && !home.asked && (before.members.length === 0 || (held.goal !== null && Math.hypot(round.shown.a.x - held.goal.x, round.shown.a.y - held.goal.y, round.shown.a.z - held.goal.z) < 0.05 * home.members[0].stood.size)) && !rolling(now) && round.out < OUT.round && round.swapped >= 1 && homeReady(now) === null) home.shown = { a: round.shown.a, b: null, part: 0, turned: 0 };
-  else if (ready !== null && round.here && round.waits !== ready && (held.nears || !rolling(now)) && round.members.some((c) => holdsGoal(c) && (litNow(c) ? shareIn(c) > 0 : c.off < OUTER))) {
+  if (saveHome(round, has, now)) return;
+  if (ready !== null && round.here && round.waits !== ready && (held.nears || !rolling(now)) && round.members.some((c) => holdsGoal(c) && (litNow(c) ? shareIn(c) > 0 : c.off < OUTER))) {
     // (Nor another place's kept up when you are nearer to this one.)
     const least = round.members.reduce((m, c) => Math.min(m, c.stood.size), Infinity);
     const far = (s: Shot): number => Math.hypot(s.x - now.camera.x, s.y - now.camera.y, s.z - now.camera.z) / least;
