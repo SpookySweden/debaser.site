@@ -12,7 +12,7 @@ import { RADIUS, dot, type Three } from './squares';
 export type Stand = { at: Three; to: Three; wall: number; /** What it was chosen for, and how much of the picture's ground lies in shade (0 to 1). */ why?: 'wall' | 'hole' | 'shore'; dark?: number; /** Whether the sun reaches it when one comes. */ lit?: boolean };
 
 /** How many places are looked at, how many of the steepest are walked over; a walk's step and half its length (metres). */
-const LOOKED = 6000, WALKED = 34, PACE = 1000, HALF = 42;
+const SHORES = 14, LOOKED = 6000, WALKED = 34, PACE = 1000, HALF = 42;
 /** SO FAR OFF THAT IT STANDS SOME TEN DEGREES UP: that is six times its height; no nearer and no farther than so (metres). Nearer it fills the view and loses its top, farther it lies flat. */
 const SEEN = 0.17, FROM = [2500, 28000] as const;
 /** AND ONE LOOKS ALONG IT, so much aside of straight at it (its sine, and what is left for the wall): it comes from high and near on one side and runs away low and far on the other. That gives depth where no air does. */
@@ -98,11 +98,12 @@ export function standNear(w: World, at: Three, sun: Three, wide: number, later: 
   const litAt = (p: Three): number => (!inSun(w, p, sun) ? 0 : inSun(w, p, later) ? 2 : 1);
   const light_ = (p: Three): number => NOW * SUNS(dot(p, sun)) + (1 - NOW) * SUNS(dot(p, later));
   const e = unit(Math.abs(at[1]) < 0.9 ? [at[2], 0, -at[0]] : [0, -at[2], at[1]]), n: Three = [at[1] * e[2] - at[2] * e[1], at[2] * e[0] - at[0] * e[2], at[0] * e[1] - at[1] * e[0]];
-  const steep: { p: Three; d: Three; much: number }[] = [];
+  const steep: { p: Three; d: Three; much: number }[] = [], low: { p: Three; d: Three; much: number }[] = [];
   for (let k = 0; k < LOOKED; k += 1) {
     // (So far round the ball: laid on the flat ground at one's feet 77 degrees came to 53, and from the night's middle the day was out of reach.)
-    const r = wide * Math.sqrt((k + 0.5) / LOOKED), a = k * 2.399963229728653, off = Math.tan(r), x = off * Math.cos(a), y = off * Math.sin(a), p = unit([0, 1, 2].map((c) => at[c] + e[c] * x + n[c] * y)); sample(w, p[0], p[1], p[2], 8e-4, true); const l = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]); if (l <= 0) continue;
+    const r = wide * Math.sqrt((k + 0.5) / LOOKED), a = k * 2.399963229728653, off = Math.tan(r), x = off * Math.cos(a), y = off * Math.sin(a), p = unit([0, 1, 2].map((c) => at[c] + e[c] * x + n[c] * y)), z = sample(w, p[0], p[1], p[2], 8e-4, true); const l = Math.sqrt(OUT[1] * OUT[1] + OUT[2] * OUT[2] + OUT[3] * OUT[3]); if (l <= 0) continue;
     const d: Three = [OUT[1] / l, OUT[2] / l, OUT[3] / l], high = dot(p, sun), flat = unit([0, 1, 2].map((c) => sun[c] - high * p[c])), across = dot(d, flat);
+    if (w.hasSea && z > 0 && z < 0.06) low.push({ p, d, much: light_(p) * (1 - (0.4 * r) / wide) }); if (w.hasSea && z < 0) continue;
     // (LIT FROM ALONG IT, or a little from behind: then each spur throws its shade over the next, and the wall its own over the floor. Straight on is the flattest light there is; from right behind all of it is dark.)
     steep.push({ p, d, much: l * light_(p) * (across > 0.8 ? 0.6 : across < -0.6 ? 0.55 : 1) * (1 - (0.4 * r) / wide) });
   }
@@ -127,6 +128,16 @@ export function standNear(w: World, at: Three, sun: Three, wide: number, later: 
       const good = (Math.min(12, sky.top) / 8 + Math.min(8, sky.spread) / 7 + sky.depths * 0.35) * light_(at_) * LIT[lit] * (Math.abs(ahead - 0.3) < 0.55 ? 1.2 : 0.85) * (sky.top > 16 ? 0.7 : 1) * scarp * Math.min(1.3, 0.7 + wall / 4000) * (by !== null ? 1.2 : shore ? 1.15 : 1) * groundIn(w, at_, to, sun) * (overWater(w, at_, to) ? 1.35 : 1); found.push({ at: at_, to, wall, why: by !== null ? 'hole' : shore ? 'shore' : 'wall', lit: lit > 0, good });
     }
   }
+  // A DRY WORLD'S LAKE is the best of its places: one stands some way up from the water, looking along the shore with the lake to one side.
+  if (w.hasSea) { let many = 0; for (const o of low.sort((a, b) => b.much - a.much)) {
+    if (many >= SHORES) break; let wet: Three | null = null, dry = o.p; for (let far = 400; far < 90000; far *= 1.6) { const q = along(o.p, o.d, -far); if (drowned(w, q)) { wet = q; break; } dry = q; } if (wet === null) continue; many += 1;
+    for (let k = 0; k < 18; k += 1) { const m = unit([wet[0] + dry[0], wet[1] + dry[1], wet[2] + dry[2]]); if (drowned(w, m)) wet = m; else dry = m; }
+    const e_ = dry, d = o.d, s: Three = [e_[1] * d[2] - e_[2] * d[1], e_[2] * d[0] - e_[0] * d[2], e_[0] * d[1] - e_[1] * d[0]];
+    for (const back of [35, 140]) { const at_ = along(dry, d, back); if (drowned(w, at_) || inSun(w, at_, sun) === false) continue; for (const turn of [-1, 1]) {
+      const way = [0, 1, 2].map((c) => -0.42 * d[c] + turn * 0.9 * s[c]), m = way[0] * at_[0] + way[1] * at_[1] + way[2] * at_[2], to = unit(way.map((v, c) => v - m * at_[c])), sky = skyline(w, at_, to); if (!overWater(w, at_, to)) continue;
+      found.push({ at: at_, to, wall: Math.max(0, sky.top * 100), why: 'shore', lit: true, good: (1 + Math.min(12, sky.top) / 8 + Math.min(8, sky.spread) / 7 + sky.depths * 0.35) * light_(at_) * groundIn(w, at_, to, sun) * 1.6 });
+    } }
+  } }
   // (How it is shaded takes longest to say: it is asked of the sixteen best alone.)
   found.sort((a, b) => b.good - a.good); let best: Stand | null = null, most = 0;
   for (const o of found.slice(0, 16)) { const dark = 0.5 * (inShade(w, o.at, o.to, sun) + inShade(w, o.at, o.to, later)), good = o.good * SHADES(dark); if (good > most) { most = good; best = { at: o.at, to: o.to, wall: o.wall, why: o.why, dark, lit: o.lit }; } }

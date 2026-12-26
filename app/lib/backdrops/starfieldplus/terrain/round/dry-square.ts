@@ -23,7 +23,7 @@ const GREEN: ReadonlySet<number> = new Set([BIOME.GRASS, BIOME.SAVANNA, BIOME.FO
 /** `sample` is asked for nothing finer than this (metres): under it a living ground's ridges stand up in needles as high as houses, which the site's own tiles never come near enough to show. */
 const SMOOTH = 60;
 /** What lies between is waves of these lengths (metres), each so much of its length high: enough that a shore on level ground isn't a ruled line. */
-const RUFFLES = [90, 40, 18, 8] as const, RUFFLED = 0.012;
+const RUFFLES = [90, 40, 18, 8] as const, RUFFLED = 0.004;
 const clamp = (v: number): number => (v < 0 ? 0 : v >= SIDE ? SIDE - 1 : v);
 
 export function dryLieOf(w: World, l: number, f: number, i: number, j: number): DeadLie {
