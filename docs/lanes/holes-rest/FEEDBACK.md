@@ -13,5 +13,7 @@
 - `lookOf` once a picture, not once a ring.
 **Order:** A first, by itself, and measure it (`rest-cost.cjs`); then the tick with B. By reckoning A saves some 0.3 of the 0.4 that must go. The claim stays: A and B together under 0.25 ms.
 
-## Commit 2 (03:08Z): WAIT with it, do 1 and A first
-Emptying `LAST`, `INKS`, `NOW`, `ASIDE` (and `RINGS` in `mass-draw.ts`) has been tried: ten minutes into the next cycle the old one is still held, 75 MB as before. Something else holds it, alone or as well. The engine is being asked for the names, by a snapshot of its memory; they come here. Mend nothing by guess.
+## Commit 2 (03:16Z): a name, not yet proved; still do 1 and A first
+A snapshot of the engine's memory ten minutes into the next cycle, the way back from the old one: `INKS.of` in `one-hole-map.ts` holds an asking (`HolesAsk`), one of its functions holds the cycle: 75 MB against 49 with the switches off. `LAST.ask` is an asking of the same kind and may hold it too. (With the ending on, `ASIDE.cycle` as well, and `RINGS.of` in `mass-draw.ts`, which is the other lane's.) An older try, in which emptying them changed nothing, is doubted now; the proof is being run and comes here.
+**The rule for the mend, whatever comes out:** what remembers an asking or a cycle from one picture to the next hangs on the cycle by a `WeakMap`, or is emptied at the end of the picture that filled it. `INKS` is needed within one picture only. `LAST` is there for the checks: let it be filled only when a check asks for it.
+**Your claim decides:** the `WeakRef` to the old cycle is empty; if it isn't after `INKS`, `LAST`, `NOW` and `ASIDE` are done, somebody else holds it: say so, and don't go on guessing.

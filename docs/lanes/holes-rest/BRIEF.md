@@ -14,7 +14,7 @@ The new holes (`ONE_HOLE.on`, `app/lib/backdrops/cyclical/one-hole.ts`) are on m
 - Only if the zoom turns out too dear on the owner's machine (you will hear it in FEEDBACK.md): leave out of a table the corners outside its circle and its outermost ring, where a way is a cell or none.
 
 ## 2. The old universe is held in the next one
-With the holes on, ten minutes into the next cycle +26 and +32 MB of number lists are held more than with them off (at other times +2 to +8). **Who holds it is being measured and comes into FEEDBACK.md: wait for that, and do 3 and 4 meanwhile.** It isn't `LAST`, `INKS`, `NOW` and `ASIDE` alone: emptying them changed nothing.
+With the holes on, ten minutes into the next cycle +26 and +32 MB of number lists are held more than with them off (at other times +2 to +8). **Who holds it is being measured and comes into FEEDBACK.md: wait for that, and do 3 and 4 meanwhile.**
 - **Claim:** after a cycle and 30 seconds of the next, with garbage collected, nothing of the old cycle is held (a `WeakRef` to it is empty). Red with one of them left.
 
 ## 3 and 4. The tick, and the cost at rest: one piece of code, two commits if you can
