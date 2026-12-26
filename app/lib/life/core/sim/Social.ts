@@ -559,7 +559,8 @@ export class Social extends Emitter {
     }
     const chance = this.shareChance(giver, asker, this.bySharing(giver, usual));
     // (`fetch` = it comes out of their store: what is in their hands stays there.)
-    if ((giver.pouch?.hasFood || fetch) && worldRandom() < chance) return this.handOver(giver, asker, child, fetch?.());
+    // (Asked again as they stand there: a child of theirs may have gone hungry while the asker was on the way.)
+    if (((giver.pouch?.hasFood && !this.kept?.(giver, asker)) || fetch) && worldRandom() < chance) return this.handOver(giver, asker, child, fetch?.());
     this.refuseFood(giver, asker, child);
     return false;
   }
@@ -571,7 +572,7 @@ export class Social extends Emitter {
   // `giver` hands `asker` one food from its pouch (false: it has none).
   handOver(giver: Npc, asker: Npc, child?: Npc, fromStore?: ItemDef | null): boolean {
     const t = this.data.trade;
-    const item = fromStore ?? (giver.pouch?.hasFood ? giver.pouch.takeFood() : null);
+    const item = fromStore ?? (giver.pouch?.hasFood && !this.kept?.(giver, asker) ? giver.pouch.takeFood() : null);
     if (!item) return false;
     asker.pouch?.add(item.id); // eaten from the pouch as soon as it's free
     this.say(giver, this.data.lines.give, asker.data.name, item.name.toLowerCase());

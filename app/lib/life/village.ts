@@ -33,7 +33,7 @@ import { Crowding, type CrowdingData } from './core/sim/Crowding';
 import { DayClock, darknessAt, type TimeData } from './core/sim/DayClock';
 import { Farming, type FarmingData } from './core/sim/Farming';
 import { FoodGrowth } from './core/sim/FoodGrowth';
-import { HardTimes, type HardTimesData } from './core/sim/HardTimes';
+import { HARD_KINDS, HardTimes, type HardTimesData } from './core/sim/HardTimes';
 import { Influence, type InfluenceData } from './core/sim/Influence';
 import { YOU, type MindsData } from './core/sim/Memories';
 import type { EventDetail } from './core/sim/MindLog';
@@ -316,6 +316,7 @@ export class Village implements Stage {
       values: (npc) => this.social.valuesOf(npc),
       young: (npc) => this.population.youngOf(npc),
       care: (npc, child) => this.careFor(npc, child),
+      before: (npc, child) => this.sharper(npc, child),
       foodFor: (npc) => this.nearestFood(npc, { x: npc.x, y: npc.y, radius: hard.choices.search.radius }, (s) => !this.takenFirst(npc, s)),
       gather: (npc, spot) => this.needs.get(npc)?.gather(spot) ?? false,
       larder: (npc, child) => this.farming.larder(npc, child),
@@ -379,6 +380,7 @@ export class Village implements Stage {
     };
     this.social.talkative = (a, b) => 1 + Math.max(this.brain.alone(a), this.brain.alone(b));
     this.social.kept = (npc, other) => this.keptForChild(npc, other);
+    this.mourning.kept = (npc) => this.keptForChild(npc);
     this.social.petty = (npc) => pettiness(this.social.valuesOf(npc), this.social.firmness(npc), this.brain.mood(npc));
     this.population.arrived = (npc) => this.social.newcomer(npc);
     this.upbringing = new Upbringing(minds.growing, this.clock, this, this.chat, {
@@ -648,6 +650,7 @@ export class Village implements Stage {
         return npc.asleep;
       },
       harvestable: (spot) => this.hasFood(spot),
+      holdsOff: () => this.providing(npc),
       starving: () => this.causes.blame(npc, 'starved', this.causes.event('starving', npc.id, 'STARVING', { detail: { heart: npc.life.value, of: npc.life.max, ...this.raisedBy(npc) } })),
     }, firstDrainMs));
   }
@@ -664,6 +667,20 @@ export class Village implements Stage {
   // How far a child's hunger is its carer's, 0-1: how close they are, and whether the carer is one to hold to their own.
   private careFor(npc: Npc, child: Npc): number {
     return Math.min(1, Math.max(0, this.raising.bond(npc, child) + this.social.valuesOf(npc).LOYALTY / 200));
+  }
+
+  // Is that child's hunger, as far as it is its carer's, sharper than what the carer has of their own?
+  private sharper(npc: Npc, child: Npc): boolean {
+    const empty = (n: Npc) => 1 - n.life.value / Math.max(1, n.life.max);
+    return empty(child) * this.careFor(npc, child) > empty(npc);
+  }
+
+  // Is the food somebody is after a child's just now: they are feeding one, or going the hard way for food, and one of theirs is emptier
+  // than they are with nothing on it?
+  private providing(npc: Npc): boolean {
+    const goal = this.brain.goals(npc)[0];
+    if (!goal || goal.duty || (goal.kind !== 'feed' && !(HARD_KINDS as readonly string[]).includes(goal.kind))) return false;
+    return this.population.youngOf(npc).some((c) => !c.pouch?.hasFood && this.sharper(npc, c));
   }
 
   // Who raises a child that has begun to starve, and, where its hunger is not wholly theirs, why not.

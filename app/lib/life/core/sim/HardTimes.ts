@@ -610,7 +610,7 @@ export class HardTimes {
   private trade(npc: Npc, other: Npc, id: string, child?: Npc): void {
     const h = this.hooks;
     const thing = h.items.get(id);
-    if (!thing || !npc.things.includes(id) || !other.pouch?.hasFood) return;
+    if (!thing || !npc.things.includes(id) || !other.pouch?.hasFood || h.kept(other, npc)) return;
     this.line(npc, 'trade', other.data.name, thing.name.toLowerCase());
     const a = this.data.choices.trade.agree;
     const chance = clamp01(a.base + a.perImpression * other.impressionOf(npc) + a.perLike * h.giftLikes(id) + (child ? h.weighsChild(other) : 0));

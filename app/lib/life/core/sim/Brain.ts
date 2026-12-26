@@ -180,6 +180,7 @@ export interface BrainHooks {
   values(npc: Npc): Values; // what it holds right or wrong (Values.ts)
   young(npc: Npc): Npc[]; // its young children here (population.json young)
   care(npc: Npc, child: Npc): number; // how far that child's hunger is its own, 0-1
+  before(npc: Npc, child: Npc): boolean; // is that child's hunger, as far as it is its own, sharper than what it has itself?
   foodFor(npc: Npc): Spot | null; // the nearest food it could fetch for one of them
   gather(npc: Npc, spot: Spot): boolean; // fetches it, into its pouch
   larder(npc: Npc, child: Npc): { x: number; y: number } | null; // the store it could take some from for a child (Farming.ts)
@@ -601,6 +602,9 @@ export class Brain {
           if (!best || Math.max(s, felt) > worth(best)) best = { kind: 'feed', felt, score: s, target: c, spot: spot ?? undefined, why: `${c.data.name} ${isSmall(c) ? "CAN'T FEED ITSELF" : 'IS STARVING'}, HEART ${pct(has)} FULL` };
         }
         if (best) out.push(best);
+        // (Where the child's is the sharper hunger, they don't sit down to eat first.)
+        const own = best && h.before(npc, best.target as Npc) ? out.find((o) => o.kind === 'eat') : undefined;
+        if (own) own.score = 0;
       }
       // VISIT THE DEAD: somebody it's still bound to, where they lived.
       const dead = off('mourn') ? null : h.toVisit(npc);

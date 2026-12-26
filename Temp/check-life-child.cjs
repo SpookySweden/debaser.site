@@ -13,7 +13,7 @@
  *   8. the seed kept back is such a promise too;
  *   9. at a shared table the word given to the others weighs, and so do their eyes;
  *  10. what a carer has in hand is their hungry child's before it is spare: they don't give or offer it about;
- *  11. a child emptier than themselves is fed before they eat, as far as its hunger is theirs.
+ *  11. a child emptier than themselves is fed before they eat, as far as its hunger is theirs, however hungry they are.
  *
  *   node Temp/check-life-child.cjs             (built first; `npm run checks -- --names check-life-child.cjs` does both)
  *   node Temp/check-life-child.cjs --plants    (each claim broken in turn must be caught)
@@ -36,6 +36,11 @@ const PLANTS = {
   'hand-is-spare': [10, 'village.js', '&& !this.keptForChild(npc)', ''],
   'offers-it-about': [10, 'core/sim/Social.js', '|| this.kept?.(giver)', ''],
   'eats-first': [11, 'core/sim/Brain.js', 'if (o.felt)', 'if (false)'],
+  'sits-down-first': [11, 'core/sim/Brain.js', 'own.score = 0;', ';'],
+  'hunger-overrides': [11, 'core/sim/Needs.js', '!e.holdsOff?.()', 'true'],
+  'left-at-the-grave': [10, 'core/sim/Mourning.js', '!this.kept?.(npc) &&', ''],
+  'given-on-arrival': [10, 'core/sim/Social.js', 'giver.pouch?.hasFood && !this.kept?.(giver, asker)) || fetch', 'giver.pouch?.hasFood) || fetch'],
+  'handed-anyway': [10, 'core/sim/Social.js', 'giver.pouch?.hasFood && !this.kept?.(giver, asker) ? ', 'giver.pouch?.hasFood ? '],
   'all-carers-alike': [1, 'village.js', '.LOYALTY / 200)', '.LOYALTY / 1e9)'],
   'anybodys-child': [1, 'core/sim/Raising.js', 'return this.blood(npc, child, null)?.much ??', 'return 1 ||'],
   'bush-forgotten': [1, HARD, '&& !this.hooks.childInReach(npc, child)', ''],
@@ -462,6 +467,14 @@ claim(10, "what is in their hand is the hungry child's before it is spare", () =
   village.social.offerFood([a], [b]);
   offer.chance = usual;
   assert.ok(a.pouch.hasFood && !b.pouch.hasFood, 'however generous they are');
+  // Asked for it as they stand there, or on the way to a grave: it stays with them.
+  spare(0.4);
+  assert.ok(!village.brain.hooks.shares(a, { hold: 0.9 }), 'none of it is left at a grave');
+  assert.ok(!village.social.handOver(a, b) && a.pouch.hasFood, 'nor handed over');
+  const noes = () => one.events.filter((e) => e.type === 'refused-food').length;
+  const before = noes();
+  village.social.askFor(b, a, 1);
+  assert.ok(a.pouch.hasFood && !b.pouch.hasFood && noes() === before + 1, 'and whoever asks is told no');
   a.values.LOYALTY = -100;
   kid.parents = ['SOMEBODY'];
   assert.deepEqual(spare(0.4), [true, true], "another's child that is nothing to them: the food is spare, and that is a cause one can name");
@@ -485,6 +498,23 @@ claim(11, 'a child emptier than they are is fed before they eat', () => {
   a.values.LOYALTY = -100;
   const loose = weighed();
   assert.ok(loose.feed < own.feed, 'and less so in one who holds to nobody');
+  a.values.LOYALTY = 0;
+  // And so it goes, minute by minute, when they are starving too: theirs eats first.
+  heart(a, 0.45);
+  heart(kid, 0.12);
+  empty(a);
+  empty(kid);
+  const mind = village.brain.mind(a);
+  Object.assign(mind, { goals: [], nextThink: 0, cooldown: {}, pending: null });
+  const [was, had] = [a.life.value, kid.life.value];
+  let first = '';
+  for (let i = 0; i < 180 && !first; i += 1) {
+    bare(village);
+    village.step(1);
+    if (kid.life.value > had) first = 'the child';
+    else if (a.life.value > was) first = 'themselves';
+  }
+  assert.equal(first, 'the child', 'a carer under half a heart feeds the emptier child before they eat');
 });
 
 console.log('check-life-child: all good');
