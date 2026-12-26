@@ -24,6 +24,8 @@ const PLANTS = {
   oldmix: [LAYING, 'if (mine.air !== air) {', 'if (mine.air.n === 0) {'],
   place: [LAYING, 'if (oldest === null || (like.length < most &&', 'if (oldest === null || (like.length < 1 &&'],
   between: [LAYING, "const WIDE = 1.2;", 'const WIDE = 0;'],
+  edges: [LAYING, 'k.edges(how.edge ?? 1);', 'k.edges(1);'],
+  frayed: [KEPT, 'blur > 60 && steep !== 0', 'blur > 60'],
 };
 if (process.argv.includes('--plants')) {
   // (Four at a time.)
@@ -72,7 +74,7 @@ test('1 pictures in depths, the same cells', () => {
   for (let n = 0; n < 160; n += 1) {
     const full = n % 3 !== 0, off = full ? between(0.15, 1.6) : between(1.3, 7), [made, now] = shot(off), fine = !full && luck() < 0.4;
     const size = fine ? [260, 220] : [81, 47], one = picture(made, ...size, full ? 2 : 2.3 / off), two = luck() < 0.5 ? null : picture(camera([made.x * 0.8, made.y * 0.8, made.z * 0.8], [0, 0, 0], 210), 77, 43, full ? 2 : 2.8 / off);
-    const how = { light: pick(1, 0.6), hides: pick(1, 0.7), ground, big: pick(0, 0, 1), scattered: pick(true, true, false), full }, much = two === null ? 0 : luck(), [least, most] = pick([0, 256], [0, 256], [40, 190]), some = how.big ? [[0, 2]] : pick(...rows);
+    const how = { light: pick(1, 0.6), hides: pick(1, 0.7), ground, big: pick(0, 0, 1), edge: pick(undefined, 0, 0, 1, 4, 16), scattered: pick(true, true, false), full }, much = two === null ? 0 : luck(), [least, most] = pick([0, 256], [0, 256], [40, 190]), some = how.big ? [[0, 2]] : pick(...rows);
     // (From a hair aside first: what is kept of that place must not be used for this one.)
     const ways = twice((s) => { K.layBetween(new Int32Array(w * h), w, h, { ...now, x: now.x + 0.03 }, one, two, much, 0, 256, 0, 1, how); for (const [first, every] of some) K.layBetween(s, w, h, now, one, two, much, least, most, first, every, how); }, pick(empty, sky));
     assert.deepEqual([ways[0][0], ways[1][0]], ['kernel', 'cells'], 'not laid the one way and the other');
@@ -95,7 +97,7 @@ test('7 fine fire, its patches in the same cells', () => {
   let other = 0;
   for (let n = 0; n < 90; n += 1) {
     const off = between(0.15, 1.6), [made, now] = shot(off), k = pick(2, 3, 4, 5), bare = picture(made, 81, 47, 2), one = burnt(bare, k), second = picture(camera([made.x * 0.8, made.y * 0.8, made.z * 0.8], [0, 0, 0], 210), 77, 43, 2), two = pick(null, second, burnt(second, 3));
-    const how = { light: 1, hides: pick(1, 0.7), ground, big: 0, scattered: true, full: true }, much = two === null ? 0 : luck(), some = pick(...rows);
+    const how = { light: 1, hides: pick(1, 0.7), ground, big: 0, edge: pick(undefined, 0, 0, 5), scattered: true, full: true }, much = two === null ? 0 : luck(), some = pick(...rows);
     // (While one gives way to the other only every other row is looked up, claim 4: here all of them.)
     Q.LAYS.between = two === null;
     const ways = twice((s) => { for (const [first, every] of some) K.layBetween(s, w, h, now, one, two, much, 0, 256, first, every, how); }, pick(empty, sky));

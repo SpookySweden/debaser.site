@@ -129,7 +129,7 @@ static inline V over(V was, V own, V keeps) {
 static const int *fireAt; static const u32 *fireDots; static const u8 *fireHows; static int fireK, fireThere, fireCome, fireRow;
 EX(fires) void fires(const int *at, const u32 *d, const u8 *h, int k, int there, int come) { fireAt = at; fireDots = d; fireHows = h; fireK = k; fireThere = there; fireCome = come; }
 #define EACH 0x0001000100010001ull
-/* how many times as steeply as evenly one wide dot goes over into the next (`kept.ts` `Laid.edge`; 1: evenly) */
+/* how many times as steeply as evenly one wide dot goes over into the next (`kept.ts` `Laid.edge`; 1: evenly; 0: not mixed at all, each cell has the one or the other, by the scatter: a frayed border) */
 static int EDGE = 1;
 EX(edges) void edges(int by) { EDGE = by; }
 static inline u32 edged(int f) { f = (f - 128) * EDGE + 128; return f < 0 ? 0 : f > 256 ? 256 : f; }
@@ -192,7 +192,19 @@ static inline void cells(int i0, int i1, int at, int x, int y, int dx, int dy, i
  */
 /* (numbers that need no more than fifteen bits, times each other) */
 #define TIMES(a, b) wasm_i32x4_dot_i16x8(a, b)
+/* the same with frayed borders: each has the one dot it falls on, read up to half a dot aside */
+static inline void frayed(int at, V vx, V vy, int many, V by, V wide, const u8 *noiseX, const u8 *noiseY) {
+  const V hx = wasm_i32x4_shr(wasm_i32x4_add(vx, TIMES(wasm_i32x4_extend_low_i16x8(wasm_i16x8_extend_low_i8x16(wasm_v128_load32_zero(noiseX))), by)), 16), hy = wasm_i32x4_shr(wasm_i32x4_add(vy, TIMES(wasm_i32x4_extend_low_i16x8(wasm_i16x8_extend_low_i8x16(wasm_v128_load32_zero(noiseY))), by)), 16);
+  const V t = wasm_i32x4_add(TIMES(hy, wide), hx);
+#define ONE(n) { const int o = wasm_i32x4_extract_lane(t, n); const u32 mine = dots[o]; if (mine) { \
+    const V own = wasm_u16x8_extend_low_u8x16(wasm_u32x4_splat(mine)), keeps = wasm_i16x8_splat(256 - (mine >> 24)); const u8 how = hows[o]; u32 *to = stack + at + many * n; \
+    if (many == 2) { *(u64 *)to = wasm_i64x2_extract_lane(over(wasm_u16x8_load8x8(to), own, keeps), 0); clears[at + 2 * n] = clears[at + 2 * n + 1] = how; } \
+    else { *to = wasm_i32x4_extract_lane(over(wasm_u16x8_extend_low_u8x16(wasm_v128_load32_zero(to)), own, keeps), 0); clears[at + n] = how; } } }
+  ONE(0) ONE(1) ONE(2) ONE(3)
+#undef ONE
+}
 static inline void four_(int at, V vx, V vy, int many, V by, V wide, const u8 *noiseX, const u8 *noiseY) {
+  if (EDGE == 0) { frayed(at, vx, vy, many, by, wide, noiseX, noiseY); return; }
   const V one = wasm_i32x4_splat(256), low = wasm_i32x4_splat(255), none = wasm_i32x4_splat(0);
   const V sx = wasm_i32x4_sub(vx, wasm_i32x4_splat(FINE >> 1)), sy = wasm_i32x4_sub(vy, wasm_i32x4_splat(FINE >> 1));
   const V o = wasm_i32x4_add(TIMES(wasm_i32x4_shr(sy, 16), wide), wasm_i32x4_shr(sx, 16));
@@ -303,11 +315,12 @@ static void run(int i0, int i1, f64 x0, f64 y0, f64 px, f64 py, int j, int big) 
     }
     return;
   }
-  if (fireAt && inner) cells(i0, i1, at, x, y, dx, dy, many, half, blur, row, blur > 60, 1, 1);
-  else if (fireAt) cells(i0, i1, at, x, y, dx, dy, many, half, blur, row, blur > 60, 0, 1);
-  else if (inner && blur > 60) cells(i0, i1, at, x, y, dx, dy, many, half, blur, row, 1, 1, 0);
+  const int smooth_ = blur > 60 && EDGE != 0;
+  if (fireAt && inner) cells(i0, i1, at, x, y, dx, dy, many, half, blur, row, smooth_, 1, 1);
+  else if (fireAt) cells(i0, i1, at, x, y, dx, dy, many, half, blur, row, smooth_, 0, 1);
+  else if (inner && smooth_) cells(i0, i1, at, x, y, dx, dy, many, half, blur, row, 1, 1, 0);
   else if (inner) cells(i0, i1, at, x, y, dx, dy, many, half, blur, row, 0, 1, 0);
-  else cells(i0, i1, at, x, y, dx, dy, many, half, blur, row, blur > 60, 0, 0);
+  else cells(i0, i1, at, x, y, dx, dy, many, half, blur, row, smooth_, 0, 0);
 }
 /*
  * The fine fire of a whole run, after its depth is laid: where a patch shows (`on`), its own dot stands there instead, before what was there (`behind`, `clear`). Four cells at once, and none of them asks which way to go: that nobody can guess, and it took longer than the sums.
