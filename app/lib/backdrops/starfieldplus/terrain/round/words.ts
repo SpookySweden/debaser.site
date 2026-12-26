@@ -123,9 +123,12 @@ ${close ? '  if (of_ != 4) { of_ = on_ == 0 || on_ == 1 || on_ == 2 || on_ == 4 
 const apartF = `${HEAD}uniform highp usampler2D uU; layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oD; layout(location = 3) out vec4 oK;
 vec4 u8(uint u) { return vec4(uvec4(u, u >> 8, u >> 16, u >> 24) & 255u) / 255.0; }
 void main() { uvec4 u = texelFetch(uU, ivec2(gl_FragCoord.xy), 0); oA = u8(u.x); oB = u8(u.y); oD = u8(u.z); oK = u8(u.w); }`;
-const halfF = `${HEAD}uniform sampler2D uP0, uP1, uP2; layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oK;
-vec4 four(sampler2D t) { ivec2 p = ivec2(gl_FragCoord.xy) * 2; return (texelFetch(t, p, 0) + texelFetch(t, p + ivec2(1, 0), 0) + texelFetch(t, p + ivec2(0, 1), 0) + texelFetch(t, p + ivec2(1, 1), 0)) * 0.25; }
-void main() { oA = four(uP0); oB = four(uP1); oK = four(uP2); }`;
+/* Made smaller, out of the packed sheet as well: once (uM 1), and twice (uM 2), rounded in between as a store of its own would have it. */
+const halfF = `${HEAD}uniform highp usampler2D uU; uniform int uM; layout(location = 0) out vec4 oA; layout(location = 1) out vec4 oB; layout(location = 2) out vec4 oK;
+vec4 u8(uint u) { return vec4(uvec4(u, u >> 8, u >> 16, u >> 24) & 255u) / 255.0; }
+void four(ivec2 p, out vec4 a, out vec4 b, out vec4 k) { uvec4 t[4] = uvec4[4](texelFetch(uU, p, 0), texelFetch(uU, p + ivec2(1, 0), 0), texelFetch(uU, p + ivec2(0, 1), 0), texelFetch(uU, p + ivec2(1, 1), 0)); a = b = k = vec4(0); for (int i = 0; i < 4; i += 1) { a += u8(t[i].x); b += u8(t[i].y); k += u8(t[i].w); } a *= 0.25; b *= 0.25; k *= 0.25; }
+vec4 stored(vec4 v) { return roundEven(v * 255.0) / 255.0; }
+void main() { ivec2 p = ivec2(gl_FragCoord.xy); if (uM == 1) { four(p * 2, oA, oB, oK); return; } oA = oB = oK = vec4(0); for (int i = 0; i < 4; i += 1) { vec4 a, b, k; four(p * 4 + ivec2(i & 1, i >> 1) * 2, a, b, k); oA += stored(a); oB += stored(b); oK += stored(k); } oA *= 0.25; oB *= 0.25; oK *= 0.25; }`;
 
 /** THE LAND. Everything told from the eye: a node's middle worked out in doubles, its corners from there. */
 /* THE DIG'S WORDS ONLY WHERE SOMEBODY HAS DUG (`dug`): what a corner hands on is the dearest thing there is on a small card, five bundles of it 2 to 4 ms a picture. So there are two of each, and round.ts takes the light one for every piece no stroke still has to be told to. */
