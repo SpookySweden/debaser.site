@@ -153,3 +153,34 @@ roll	stretch	distance	lit	counted	the last ride's roll	lit then	differ
 151	the bank	1.7 m up	97.8		143	99.8	100
 152	the bank	1.7 m up	97.9		143	99.8	100
 153	the bank	1.7 m up	97.9		143	99.8	99
+154	the bank	1.7 m up	97.8	same	143	99.8	99
+155	the bank	1.7 m up	97.7		143	99.8	99
+156	out: the bank	10.1 m up	98.1		148	100.0	99
+157	out: the bank	60.4 m up	96.8		149	99.9	100
+158	out: the country	0.4 km up	84.7		150	100.0	100
+159	out: the country	2.1 km up	85.3		151	100.0	100
+160	out: the clouds	13 km up	83.2		152	100.0	100
+161	out: the clouds	76 km up	56.1		153	100.0	100
+162	out: the ball	455 km up	12.8		154	84.4	85
+163	out: the ball	2713 km up	91.4		155	89.9	84
+164	out: the ball	2.2 radii off	36.4		156	28.5	52
+165	out: the ball	4.7 radii off	4.5		158	27.6	60
+166	out: the ball	9.2 radii off	5.8		159	28.7	66
+167	out: its worlds	17.9 radii off	7.0		160	32.2	73
+168	out: its worlds	34.9 radii off	7.7		161	34.7	76
+169	out: its worlds	97.0 radii off	8.4		162	35.0	79
+170	out: its worlds	397.4 radii off	9.4		163	30.7	73
+171	out: its worlds	its world not yet a cell	9.9		164	24.0	63
+172	out: its worlds	its world not yet a cell	12.4		165	17.7	59
+173	out: its worlds	its world not yet a cell	11.2		166	17.8	64
+174	out: its worlds	its world not yet a cell	27.7		167	21.0	70
+175	out: one sun	2.01 x the system off	21.6		168	15.2	55
+176	out: its suns	4.67 x the system off	17.4		169	13.9	52
+177	out: its suns	19.04 x the system off	17.3		170	24.4	79
+178	out: among the arms	77.99 x the system off	16.7		171	23.3	75
+179	out: among the arms	308.41 x the system off	10.3		172	25.3	75
+180	out: among the arms	666.47 x the system off	10.5		173	31.8	80
+181	out: among the arms	1301.70 x the system off	8.9		175	51.8	94
+182	out: among the arms	2542.38 x the system off	7.6		176	55.6	94
+183	out: among the arms	4965.59 x the system off	10.0		178	19.1	47
+184	out: among the arms	9698.41 x the system off	12.8	LATE	179	3.8	57

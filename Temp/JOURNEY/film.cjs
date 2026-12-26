@@ -107,18 +107,21 @@ const RESTS = [
     await rest('the whole, in the dark', 3);
     let next = 0, same = 0, was = null, opened = false;
     for (let roll = 1; roll <= most && same < 2; roll += 1) {
-      // (A world that passed under the pointer in the last half second is the one that is meant. So the hand waits till its own stands alone, as anyone's would, four seconds at the most; then the pointer is laid on it twice, with the same moment drawn again between.)
-      const near = (l) => { const its = l.sky?.visit; return !opened && its && its.shown <= 3 && its.system === way.went.sun && its.planet < 0; };
-      if (near(await says())) {
-        const apart = ({ sky: { xs, ys, world } }) => xs.every((x, k) => k === way.went.world || x === null || Number.isNaN(x) || Math.hypot(x - world.x, ys[k] - world.y) > 11);
-        for (let k = 0, alone = 0; k < 120 && alone < 15; k += 1) { alone = apart(await says()) ? alone + 1 : 0; await frames(1); }
-        for (let k = 0; k < 2; k += 1) { await point((await says()).sky?.world); await sleep(30); await page.evaluate(() => window.__same()); }
+      // (A world that passed under the pointer in the last half second is the one that is meant, and none is taken up that isn't clear of its sun. So the hand rolls at the sun till its worlds stand apart, waits there till its own stands alone, as anyone's would, eight seconds at the most, and lays the
+      // pointer on it twice, with the same moment drawn again between.)
+      const atSun = ({ sky }) => { const its = sky?.visit; return !opened && its && its.system === way.went.sun && its.planet < 0 ? its.shown : null; };
+      const from = atSun(await says());
+      if (from !== null && from <= 1.8) {
+        const apart = ({ sky: { xs, ys, world, sun } }) => Math.hypot(world.x - sun.x, world.y - sun.y) > 14 && world.x > 12 && world.x < W - 12 && world.y > 12 && world.y < H - 12 && xs.every((x, k) => k === way.went.world || x === null || Number.isNaN(x) || Math.hypot(x - world.x, ys[k] - world.y) > 9);
+        let k = 0; for (let alone = 0; k < 240 && alone < 10; k += 1) { alone = apart(await says()) ? alone + 1 : 0; await frames(1); }
+        log(`its world stood alone after ${k} pictures, ${from.toFixed(2)} off`);
+        for (let n_ = 0; n_ < 2; n_ += 1) { await point((await says()).sky?.world); await sleep(30); await page.evaluate(() => window.__same()); }
       }
       const l = await says(), v = l.sky?.visit;
       if (v && v.planet >= 0 && v.system === way.went.sun && v.planet !== way.went.world) throw new Error(`on the way to another world: ${v.planet}`);
       if (l.outside) await page.mouse.move((W / 2) * CELL, (H / 2) * CELL);
       else if (!l.inside) await point(l.map);
-      else if (!opened) { if (!v || v.system !== way.went.sun || v.shown > 3) await point(l.sky?.sun); else if (v.planet !== way.went.world) await point(l.sky?.world); else await page.mouse.move((W / 2) * CELL, (H / 2) * CELL); }
+      else if (!opened) { if (!v || v.system !== way.went.sun || (v.planet < 0 && v.shown > 1.8)) await point(l.sky?.sun); else if (v.planet !== way.went.world) await point(l.sky?.world); else await page.mouse.move((W / 2) * CELL, (H / 2) * CELL); }
       await hide();
       told.rolls.push({ roll, at: Number((n / FPS).toFixed(1)), away: l.sky?.away ?? undefined, ...sunOf(l) });
       await page.mouse.wheel(0, -100);

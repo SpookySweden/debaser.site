@@ -1,2 +1,2 @@
-all (?journey=1): 154 stills; 
+all (?journey=1): 185 stills; 
   no error

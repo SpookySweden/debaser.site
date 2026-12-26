@@ -152,4 +152,35 @@ roll	stretch	distance	lit	changes	counted	mark	waited	missing	moves	stand	memory
 150	the bank	3.0 m up	96.9	74.3	LATE		60.2	steps	0		2075
 151	the bank	1.7 m up	97.8	25.9			29.9		0		2054
 152	the bank	1.7 m up	97.9	23.0			8.8		0		2056
-153	the bank	1.7 m up	97.9				9.2		0		2004
+153	the bank	1.7 m up	97.9	8.5			9.2		0		2004
+154	the bank	1.7 m up	97.8	0.1	same		8.5		0		1992
+155	the bank	1.7 m up	97.7	87.6			8.7		0		1998
+156	out: the bank	10.1 m up	98.1	94.3			36.5		0		2260
+157	out: the bank	60.4 m up	96.8	95.7			21.1		0		2173
+158	out: the country	0.4 km up	84.7	74.0			3.8		0.2		2172
+159	out: the country	2.1 km up	85.3	77.1			20.4		0.2		2005
+160	out: the clouds	13 km up	83.2	80.0			37.8		0		1999
+161	out: the clouds	76 km up	56.1	74.9			13.8		2.4		2026
+162	out: the ball	455 km up	12.8	93.3			15.3		0.2		2025
+163	out: the ball	2713 km up	91.4	92.4			44.5		0.4		2042
+164	out: the ball	2.2 radii off	36.4	51.5			2.6		39.2		2036
+165	out: the ball	4.7 radii off	4.5	27.9			20.8		10.7		2069
+166	out: the ball	9.2 radii off	5.8	25.8			1.7		13.6		2107
+167	out: its worlds	17.9 radii off	7.0	25.7			1.0		16.4		2162
+168	out: its worlds	34.9 radii off	7.7	26.3			0.8		17.4		2158
+169	out: its worlds	97.0 radii off	8.4	26.4			0.8		18.4		2160
+170	out: its worlds	397.4 radii off	9.4	25.7			0.8		20.3		2167
+171	out: its worlds	its world not yet a cell	9.9	30.5			0.8		22.4		2164
+172	out: its worlds	its world not yet a cell	12.4	36.3			0.8		28.3		2159
+173	out: its worlds	its world not yet a cell	11.2	55.0			0.9		25.1		2230
+174	out: its worlds	its world not yet a cell	27.7	54.1			19.0		40.6		2234
+175	out: one sun	2.01 x the system off	21.6	33.1			0.8		27.9		2244
+176	out: its suns	4.67 x the system off	17.4	37.9			3.1		0.4		2245
+177	out: its suns	19.04 x the system off	17.3	36.5			2.1		0.2		2247
+178	out: among the arms	77.99 x the system off	16.7	48.0			1.1		0.2		2243
+179	out: among the arms	308.41 x the system off	10.3	37.2			1.1		0.1		2249
+180	out: among the arms	666.47 x the system off	10.5	36.0			1.1		0.1		2256
+181	out: among the arms	1301.70 x the system off	8.9	30.8			2.8		0		2254
+182	out: among the arms	2542.38 x the system off	7.6	27.0			2.6		0.1		2266
+183	out: among the arms	4965.59 x the system off	10.0	54.8			2.8		0.5		2278
+184	out: among the arms	9698.41 x the system off	12.8		LATE		60.0	helpers: u,n,spread,minute,toward	0.5		1991
