@@ -4,8 +4,10 @@
  */
 import type { Curls } from './curls';
 import type { GasAsked, GasMade } from './hand';
+import { copiesOf } from './rings';
 import { type Skin, makeSkin } from './skin';
 import { putStreets } from './streets';
+import { PRACTICE_KEY } from './way';
 
 /** Where the thread is started from (`boot.ts` fills it in; a check puts its own there). */
 export const gasThread: { start: (() => Worker) | null } = { start: null };
@@ -46,8 +48,12 @@ export function keep(key: string, skin: Skin): void {
   kept.set(key, skin);
   while (kept.size > KEEP) kept.delete(kept.keys().next().value as string);
 }
+/** The small world of no name the drawing is practised on (`ahead.ts`): it comes first of all, a second after the thread was started. */
+let practice: Skin | null = null;
+export const practiceSkin = (): Skin | null => practice;
+export const practised = (): void => void (practice = null);
 /** A world's air, if it is here. */
-function hereOf(key: string): Skin | null {
+export function hereOf(key: string): Skin | null {
   const has = kept.get(key);
   if (has === undefined) return null;
   // (The last looked at is the last to go.)
@@ -88,13 +94,16 @@ function ask(asked: GasAsked, ordered: boolean): void {
       // (A new thread knows no curls: it makes them again and says them again.)
       worker.onmessage = (e: MessageEvent<GasMade>) => {
         const { key, air, whole } = e.data;
-        // (One let go as it was done is a world like any other.)
-        if (out !== null && out.key === key) out = null;
-        rest();
         curls = e.data.curls ?? curls;
         if (e.data.streets !== undefined) putStreets(e.data.streets);
         if (air === null || whole === null || curls === null) return lost();
-        keep(key, makeSkin(air, curls, whole));
+        rest();
+        const skin = makeSkin(air, curls, whole);
+        if (key === PRACTICE_KEY) { practice = skin; return; }
+        // (One let go as it was done is a world like any other.)
+        if (out !== null && out.key === key) out = null;
+        if (e.data.copies !== undefined) copiesOf.set(skin, e.data.copies);
+        keep(key, skin);
       };
       worker.onerror = (e: ErrorEvent) => {
         e.preventDefault?.();
@@ -102,7 +111,7 @@ function ask(asked: GasAsked, ordered: boolean): void {
       };
     }
     out = { key: asked.key, ordered };
-    worker.postMessage({ key: asked.key, seed: asked.seed, turn: asked.turn } satisfies GasAsked);
+    worker.postMessage({ key: asked.key, seed: asked.seed, turn: asked.turn, goes: ordered } satisfies GasAsked);
     rest();
   } catch {
     lost();
@@ -112,6 +121,7 @@ function ask(asked: GasAsked, ordered: boolean): void {
 export function endGas(): void {
   stop();
   out = null;
+  practice = null;
   kept.clear();
   failed = 0;
 }

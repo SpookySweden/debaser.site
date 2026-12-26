@@ -4,7 +4,7 @@
 'use strict';
 const fs = require('node:fs'), path = require('node:path'), { pack, ROOT } = require('../hearth/pack.cjs'), { chromium } = require('playwright');
 const args = process.argv.slice(2), take = (name, or) => { const at = args.indexOf(name); return at < 0 ? or : args.splice(at, 2)[1]; }, flag = (name) => { const at = args.indexOf(name); if (at >= 0) args.splice(at, 1); return at >= 0; };
-const pairs = +take('--pairs', '1'), root = take('--root', ROOT), size = take('--size', '600x323'), after = +take('--after', '14'), over = +take('--over', '35'), names = flag('--names'), alone = flag('--on'), rest = flag('--rest'), json = take('--json', null), [k = '7', p = '3'] = args;
+const pairs = +take('--pairs', '1'), root = take('--root', ROOT), size = take('--size', '600x323'), after = +take('--after', '14'), over = +take('--over', '35'), names = flag('--names'), trace = flag('--trace'), alone = flag('--on'), rest = flag('--rest'), json = take('--json', null), [k = '7', p = '3'] = args;
 setTimeout(() => process.exit(3), (pairs * 2 * (after + 25) + 40) * 1000).unref();
 const css = fs.readFileSync(path.join(ROOT, 'app/theme/tokens.css'), 'utf8'), dyes = Object.fromEntries([...css.matchAll(/--dye-([a-z-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1], m[2]]));
 /** In the page: the engine as the page runs it, its three threads ready to be started, what each says timed as it comes. */
@@ -19,7 +19,7 @@ async function inPage({ dyes, size, k, p, on, after, rest }) {
   const palette = Object.fromEntries(E.DYES.filter((n) => dyes[n]).map((n) => [n, E.pixelFromHex(dyes[n])])), env = { w, h, pointer: null, solids: [], random: () => 0.5, ground: E.pixel(18, 8, 14) };
   const values = K.parseValues(L('cyclical/def.ts').CYCLICAL_DEF, { music: 0, moments: 0, detail: 'high', twinkle: 0, colours: 'true' }), px = new Uint32Array(w * h), en = S.starfieldplusEngine, state = L('cyclical/dive.ts').galaxyOf(L('cyclical/galaxies.ts').HOME_SEED, env);
   const pic = (steps) => { const t = performance.now(); for (let n = 0; n < steps; n += 1) en.step(state, values, env); SEE.seeThrough(values); px.fill(0); en.render(state, values, px, palette, env); SEE.seeThrough(null); return performance.now() - t; };
-  let last = performance.now(), owed = 0; const list = [], next = async (what) => { for (;;) { const now = await new Promise((r) => requestAnimationFrame(() => r(performance.now()))); owed += Math.min(0.25, (now - last) / 1000) * 60; last = now; if (owed < 0.95) continue; const n = Math.max(1, Math.min(3, Math.floor(owed + 0.05))); owed = Math.max(0, Math.min(1, owed - n)); const from = performance.now(), ms = pic(n); list.push({ at: from - t00, to: performance.now() - t00, ms, handed, steps: n, zoom: state.visit?.shown ?? 0, what }); handed = 0; return; } };
+  let last = performance.now(), owed = 0; const list = [], next = async (what) => { for (;;) { const now = await new Promise((r) => requestAnimationFrame(() => r(performance.now()))); owed += Math.min(0.25, (now - last) / 1000) * 60; last = now; if (owed < 0.95) continue; const n = Math.max(1, Math.min(3, Math.floor(owed + 0.05))); owed = Math.max(0, Math.min(1, owed - n)); const from = performance.now(), ms = pic(n); if (ms > 60) performance.mark('LONG'); list.push({ at: from - t00, to: performance.now() - t00, ms, handed, steps: n, zoom: state.visit?.shown ?? 0, what }); handed = 0; return; } };
   for (let n = 0; n < 90; n += 1) await next('before');
   const set = performance.now() - t00; S.goTo(state, k, values, p); while (state.visit.arrive < 1) await next('flight');
   const there = performance.now() - t00; let air = null; const one = V.gasKnown(state.systems, k, p);
@@ -41,20 +41,32 @@ function named(profile, t0, list) {
     return [...by].sort((a, b) => b[1] - a[1]).filter(([f, ms]) => ms > 1.5 && !/^(\((root|program|idle)\)|-|pic|inPage|next|render|renderSteps|drawStars|drawStages|evaluate|started)$/.test(f)).slice(0, 14).map(([f, ms]) => `${f} ${ms.toFixed(0)}`).join(', ');
   });
 }
+/** A thread's own files alone, as the site bundles them: a thread that must first read the whole page's code holds up the machine as no real one does. */
+function packed(entry) {
+  const ts = require('typescript'), git = (file) => require('node:child_process').execFileSync('git', ['show', `${root}:${file}`], { cwd: ROOT, encoding: 'utf8' }), here = fs.existsSync(path.join(root, 'app')), done = new Map(), queue = [entry];
+  while (queue.length > 0) { const name = queue.pop(); if (done.has(name)) continue; const text = here ? fs.readFileSync(path.join(root, 'app/lib/backdrops', name), 'utf8') : git(`app/lib/backdrops/${name}`); done.set(name, ts.transpileModule(text, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText.replace(/require\("(\.[^"]*)"\)/g, (_, spec) => { const at = `${path.posix.join(path.posix.dirname(name), spec)}.ts`; queue.push(at); return `require("${at}")`; })); }
+  return `self.__new=(()=>{const F={${[...done].map(([n, js]) => `${JSON.stringify(n)}:function(module,exports,require){${js}\n}`).join(',\n')}},C={};const req=(n)=>{if(C[n])return C[n].exports;const m=C[n]={exports:{}};F[n](m,m.exports,req);return m.exports;};return req;})()`;
+}
 (async () => {
-  const code = pack(root, '__new'), self = code.replaceAll('window.', 'self.'), browser = await chromium.launch(), sum = [[], []], all = [];
+  const code = pack(root, '__new'), browser = await chromium.launch(), sum = [[], []], all = [];
   const say = (a) => { const s = [...a].sort((x, y) => x - y); return [s[s.length >> 1], s[Math.floor(s.length * 0.95)], s[s.length - 1]].map((v) => (v ?? 0).toFixed(1).padStart(5)).join(' /'); };
   // (As that copy's own `gas.worker.ts` does it: a piece at a time, or some for forty milliseconds.)
   const worker = 'app/lib/backdrops/starfieldplus/gas/gas.worker.ts', stretches = /STRETCH/.test(fs.existsSync(path.join(root, worker)) ? fs.readFileSync(path.join(root, worker), 'utf8') : require('node:child_process').execFileSync('git', ['show', `${root}:${worker}`], { cwd: ROOT, encoding: 'utf8' }));
-  const gas = `${self};{const h=self.__new('starfieldplus/gas/hand.ts').gasHand((m)=>self.postMessage(m,m.air===null||m.whole===null?[]:[m.air.cells.buffer,m.whole.buffer]));let going=false;const on=()=>{${stretches ? 'const till=performance.now()+40;do going=h.goOn();while(going&&performance.now()<till);' : 'going=h.goOn();'}if(going)setTimeout(on,0)};self.onmessage=(e)=>{h.take(e.data);if(!going){going=true;setTimeout(on,0)}}}`;
-  const ring = `${self};{const take=self.__new('starfieldplus/gas/ring-hand.ts').ringHand((m)=>self.postMessage(m,m.room===null?[]:[m.room]));self.onmessage=(e)=>take(e.data);}`;
+  const gas = `${packed('starfieldplus/gas/hand.ts')};{const H=self.__new('starfieldplus/gas/hand.ts'),h=H.gasHand((m)=>self.postMessage(m,H.movesOf?H.movesOf(m):m.air===null||m.whole===null?[]:[m.air.cells.buffer,m.whole.buffer]));let going=false;const on=()=>{${stretches ? 'const till=performance.now()+40;do going=h.goOn();while(going&&performance.now()<till);' : 'going=h.goOn();'}if(going)setTimeout(on,0)};self.onmessage=(e)=>{h.take(e.data);if(!going){going=true;setTimeout(on,0)}}}`;
+  const ring = `${packed('starfieldplus/gas/ring-hand.ts')};{const take=self.__new('starfieldplus/gas/ring-hand.ts').ringHand((m)=>self.postMessage(m,m.room===null?[]:[m.room]));self.onmessage=(e)=>take(e.data);}`;
   for (let n = 0; n < pairs; n += 1) for (const on of alone ? [true] : n % 2 ? [true, false] : [false, true]) {
     const page = await browser.newPage(); page.on('pageerror', (e) => console.log(String(e)));
     await page.route('**/*', (r) => { const u = r.request().url(); return u.endsWith('gas.js') ? r.fulfill({ contentType: 'text/javascript', body: gas }) : u.endsWith('ring.js') ? r.fulfill({ contentType: 'text/javascript', body: ring }) : r.fulfill({ contentType: 'text/html', body: '<canvas></canvas>' }); });
     await page.goto('http://localhost/'); await page.addScriptTag({ content: code }); await page.evaluate(() => void (window.URLS = { gas: 'http://localhost/gas.js', ring: 'http://localhost/ring.js' }));
     let cdp = null, t0 = 0;
     if (names) { cdp = await page.context().newCDPSession(page); await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 250 }); await cdp.send('Profiler.start'); await page.evaluate(() => { const f = function theMark() { const t = performance.now(); while (performance.now() - t < 12) { /* told apart by its name */ } return performance.now(); }; window.MARK = f(); }); }
+    if (trace) await browser.startTracing(page, { screenshots: false, categories: ['v8', 'devtools.timeline', 'blink.user_timing', 'disabled-by-default-v8.gc', 'disabled-by-default-v8.compile', 'v8.wasm', 'disabled-by-default-v8.wasm.detailed'] });
     const o = await page.evaluate(inPage, { dyes, size, k: +k, p: +p, on, after, rest }), mark = await page.evaluate(() => window.MARK ?? 0);
+    if (trace) {
+      // (What the browser itself did in the hundred milliseconds before each picture over 60 was done.)
+      const { traceEvents: all } = JSON.parse((await browser.stopTracing()).toString()), ends = all.filter((e) => e.name === 'LONG');
+      for (const end of ends) { console.log(`   a picture that ended ${(end.ts / 1e3).toFixed(0)}:`); const sum = new Map(); for (const e of all) { if (e.pid !== end.pid || e.ts < end.ts - 110_000 || e.ts > end.ts || !(e.dur > 300)) continue; const key = `${e.tid === end.tid ? 'page  ' : 'aside '} ${e.name}`; const was = sum.get(key) ?? [0, 0]; sum.set(key, [was[0] + e.dur / 1e3, was[1] + 1]); } for (const [key, [ms, many]] of [...sum].sort((a, b) => b[1][0] - a[1][0]).slice(0, 18)) console.log(`      ${ms.toFixed(1).padStart(6)} ms in ${many}: ${key}`); }
+    }
     const cost = (q) => q.ms + q.handed, legs = ['flight', 'in', 'out', 'rest'], part = (what) => o.list.filter((q) => q.what === what).map(cost), there = o.list.filter((q) => q.what !== 'before'), long = there.filter((q) => cost(q) > over);
     sum[on ? 1 : 0].push(...there.map((q) => ({ what: q.what, ms: cost(q) }))); all.push({ on, ...o });
     console.log(`${on ? 'the way' : 'today  '} HOME ${k} ${p}: flight ${((o.there - o.set) / 1000).toFixed(1)} s${on ? `, its air ${o.air === null ? 'NOT AT ALL' : `${((o.air - o.there) / 1000).toFixed(2)} s after arriving`}` : ''}; ${legs.filter((l) => part(l).length > 0).map((l) => `${l} ${say(part(l))}`).join('   ')}; over ${over}: ${long.length} of ${there.length}`);

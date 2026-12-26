@@ -741,6 +741,10 @@ function anyBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEn
     }
   }
 }
+/** The most points its net can have in a picture so wide and high (`drawGas`: two cells apart for a ball under 130 across its radius, else four): a kernel is laid out for all of them at once, or it was laid out anew at every size the ball grew to. */
+const netMost = (w: number, h: number): number => Math.max((Math.ceil(w / NET) + 3) * (Math.ceil(h / NET) + 3), (Math.min(150, Math.ceil(w / 2)) + 3) * (Math.min(150, Math.ceil(h / 2)) + 3));
+/** A world's kernel laid out before it is first drawn. */
+export const roomAhead = (skin: Skin, w: number, h: number): void => void roomFor(skin, w * h, netMost(w, h));
 function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: Skin, ink: Float32Array, x0: number, x1: number, y0: number, y1: number, cols: number, step: number, finest: number, near: number, struck: boolean): void {
   const { black, dye } = v;
   const kr = black & 255, kg = (black >>> 8) & 255, kb = (black >>> 16) & 255;
@@ -757,7 +761,7 @@ function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: 
   const { ring } = v, blur = ((v.sunWide ?? SUN_WIDE) * 0.8) / Math.max(0.2, Math.abs(sun[1])), dark0 = ring === undefined ? 9 : ring[0] - blur, dark1 = ring === undefined ? 0 : ring[1] + blur;
   Object.assign(PICTURE, { w, inv, step, round: now.round, tall: now.r1 - now.r0, loose, black, ground: v.ground === undefined || v.ground === 0 ? black : v.ground, kr, kg, kb, hr, hg, hb, ink, mapW, mapH, now, quick, carve, ring, blur, dark0, dark1, near, finest, height: v.height, dye });
   // (What is far tops alone is but listed here, and painted all at one go: `tops.ts`.)
-  const nodes = cols * (Math.floor((y1 - y0) / step) + 2), room = quick ? roomFor(skin, pixels.length, nodes) : null, list = room === null ? NO_BLOCKS : room.list;
+  const nodes = cols * (Math.floor((y1 - y0) / step) + 2), most = netMost(w, Math.floor(pixels.length / w)), room = quick ? roomFor(skin, pixels.length, nodes <= most ? most : nodes) : null, list = room === null ? NO_BLOCKS : room.list;
   let tops = 0;
   // (Downward block by block, not across: the rings of near clouds lie in memory column by column.)
   for (let bx = x0, i = 0; bx <= x1; bx += step, i += 1) {

@@ -8,11 +8,12 @@ import type { StarSystem } from '../universe';
 import { looking } from '../../seeing/looking';
 import { GAS_DECK, deckOf } from '../giants';
 import { scratch } from '../draw-lists';
+import { isReady, makeReady, practise } from './ahead';
 import { drawGas, drawGasRing, type GasView } from './draw';
 import { type GasLook, dyedBy, gasOf } from './looks';
-import { letGo, orderGas, skinOf } from './helper';
+import { hereOf, letGo, orderGas, skinOf } from './helper';
 import { zoomIn } from '../zoomfx';
-import { wakeRings } from './rings';
+import { tellRings } from './rings';
 import type { Skin } from './skin';
 import { DEEP, GAS_NEAR, GAS_WAY, PAGE_LEAST, SHARE_LEAST, heightAt, ringPart, shareAt } from './way';
 
@@ -37,11 +38,15 @@ export const goesIn = (state: StarState, k: number, p: number): boolean => GAS_W
 
 /** Whose way the air was ordered for: another sky's picture (one made ahead, that nobody is in) says nothing of it. */
 let orders: WeakRef<StarState> | null = null;
-/** Once a picture, before it is drawn (`sim.ts`): the world one has set off for, by a click, a key or the wheel, has its air ordered at once; gone elsewhere, it is let go. */
+/**
+ * Once a picture, before it is drawn (`sim.ts`): the world one has set off for, by a click, a key or the wheel, has its air ordered at once; gone elsewhere, it is let go. Then one piece, and never more,
+ * of what is made ready out of sight (`ahead.ts`).
+ */
 export function gasAhead(state: StarState): void {
   if (!GAS_WAY.on || !state.features.omega) return;
   const { visit } = state, one = visit === null || visit.planet < 0 ? null : gasKnown(state.systems, visit.system, visit.planet);
   if (one !== null) { orderGas(one); if (orders?.deref() !== state) orders = new WeakRef(state); } else if (orders?.deref() === state) { letGo(); orders = null; }
+  if (!makeReady(one === null ? null : hereOf(one.key), one !== null, state.w, state.h) && one !== null) practise(one.look, state.clock);
 }
 
 /** The camera's distance from its middle on the way in, for `plain` (where the zoom alone would put it): the page's, and the true height over its clouds. */
@@ -77,26 +82,27 @@ function ownLook(look: GasLook, ink: number): GasLook {
   return has.look;
 }
 
-/**
- * The first pictures of anything are slow, till the browser has learned the code: so before a world's air is shown it is gone down into on a sheet nobody sees, a small one a picture.
- * Says whether it still is.
- */
-const PRACTICE = { left: 120, sheet: new Uint32Array(0) };
-function practise(skin: Skin, look: GasLook): boolean {
-  if (PRACTICE.left <= 0) return false;
-  PRACTICE.left -= 1;
-  const [w, h] = [150, 81];
-  if (PRACTICE.sheet.length === 0) PRACTICE.sheet = new Uint32Array(w * h);
-  const height = [2, 0.4, 0.05, 0.004, 0.0025, 0.0008, -0.0015, -0.004][7 - Math.floor(PRACTICE.left / 15)] * (1 + (PRACTICE.left % 15) * 0.012), focal = w * 0.55, r = focal / Math.sqrt(Math.max(4e-5, (1 + height) ** 2 - 1));
-  drawGas(PRACTICE.sheet, w, h, { cx: w / 2, cy: height > 1 ? h / 2 : h / 3 + r, r, height, focal, lx: -0.5, ly: -0.4, lz: -0.75, frame: [1, 0, 0, 0, -1, 0, 0, 0, -1], sun: [1, 1, 1], black: 0xff000000, clock: PRACTICE.left * 0.3, goes: height * 0.8 }, look, skin, 30);
-  if (PRACTICE.left <= 0) { PRACTICE.sheet = new Uint32Array(0); skin.levels.length = 1; } // (Its windows lay round another place.)
-  return PRACTICE.left > 0;
-}
-
-/** When each world's air came, so that it comes in over a moment and not at a blow. */
-const came = new WeakMap<Skin, number>();
+/** When each world's air came, so that it comes in over a moment and not at a blow: where the ball as it always was has just been seen (`wasOld`: the clock when it was last drawn so). */
+const came = new WeakMap<Skin, number>(), wasOld = new WeakMap<Known, number>();
 const COMES = 0.9;
-let under = new Uint32Array(0);
+/**
+ * The two balls while one goes over into the other. Both drawn in every picture were twice a picture's work for a second on end: so, from `BOTH` cells across the radius up, they are drawn by turns, one a
+ * picture, and the other's cells are those of the picture before.
+ */
+const BOTH = 30;
+const OVER = { of: null as Skin | null, turn: 0, old: new Uint32Array(0), own: new Uint32Array(0) };
+/** Which cells are the new ball's already. */
+const isOwn = (x: number, y: number, part: number): boolean => ((x * 7 + y * 11 + ((x * y) & 5)) & 15) / 16 < part;
+function goOver(pixels: Uint32Array, w: number, h: number, skin: Skin, large: boolean, part: number, old: () => void, own: () => void): void {
+  if (OVER.of !== skin || OVER.old.length !== pixels.length) Object.assign(OVER, { of: skin, turn: 0, old: new Uint32Array(pixels.length), own: new Uint32Array(pixels.length) });
+  const olds = !large || OVER.turn % 2 === 0;
+  if (olds) { old(); OVER.old.set(pixels); }
+  if (!large || !olds) { own(); OVER.own.set(pixels); }
+  OVER.turn += 1;
+  if (OVER.turn < 2 && large) return;
+  const other = olds && large ? OVER.own : OVER.old, takes = olds && large;
+  for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (isOwn(x, y, part) === takes) pixels[y * w + x] = other[y * w + x];
+}
 
 export type GasHere = { n: number; mine: boolean; focal: number; frame: ArrayLike<number>; facing: { rx: number; ry: number; rz: number; ux: number; uy: number; uz: number; fx: number; fy: number; fz: number }; black: number; ground: number; pale: number; sun: number; clock: number; still: boolean; second?: { x: number; y: number; z: number; lit2: number; ink: number }; size: number };
 /** Body `n` of the picture, if it is a gas world whose air is grown; `old` draws it as it always was, under one that is just coming. Says whether it did. */
@@ -106,27 +112,23 @@ export function drawGasWorld(pixels: Uint32Array, w: number, h: number, state: S
   const k = s.system[n], p = (s.which[n] - 1) % 16;
   const one = gasKnown(state.systems, k, p);
   if (one === null) return false;
-  const skin = skinOf(one);
-  if (skin === null) return false;
+  const skin = skinOf(one), { clock } = state;
+  if (skin === null || (!here.still && !isReady(skin))) { wasOld.set(one, clock); return false; }
   const v = viewOf(w, h, state, here);
   // (Seen whole already: the threads that make its windows, and near by the near clouds, are to know this world before they are asked.)
-  if (here.mine && !here.still && v.height < WAKES) wakeRings(skin);
-  if (!here.still && practise(skin, one.look)) return false;
+  if (here.mine && !here.still && v.height < WAKES) tellRings(skin);
   const look = ownLook(one.look, s.colour[n]);
   let since = came.get(skin);
-  if (since === undefined) came.set(skin, (since = here.still ? -Infinity : state.clock));
-  const part = Math.min(1, Math.max(0, (state.clock - since) / COMES));
-  if (part < 1) {
-    old();
-    if (under.length < pixels.length) under = new Uint32Array(pixels.length);
-    under.set(pixels);
-  }
+  if (since === undefined) came.set(skin, (since = here.still || !(Math.abs(clock - (wasOld.get(one) ?? -Infinity)) < 0.25) ? -Infinity : clock));
+  const part = Math.min(1, Math.max(0, (clock - since) / COMES));
   if (here.mine) GAS_NEAR.part = Math.min(1, Math.max(0, (v.r - 20) / 30));
-  const ringed = v.ring === undefined || v.height < 0 ? 0 : ringPart(v.r); // (Under the tops the air hides it.)
-  if (ringed > 0) drawGasRing(pixels, w, h, v, look, s.which[n], ringed);
-  drawGas(pixels, w, h, v, look, skin, here.mine ? (v.height > 0.05 ? 80 : 32) : 16);
-  if (ringed > 0 && v.height > 0.4) drawGasRing(pixels, w, h, v, look, s.which[n], ringed, true);
-  if (part < 1) for (let y = 0; y < h; y += 1) for (let x = 0; x < w; x += 1) if (((x * 7 + y * 11 + ((x * y) & 5)) & 15) / 16 >= part) pixels[y * w + x] = under[y * w + x];
+  const own = (): void => {
+    const ringed = v.ring === undefined || v.height < 0 ? 0 : ringPart(v.r); // (Under the tops the air hides it.)
+    if (ringed > 0) drawGasRing(pixels, w, h, v, look, s.which[n], ringed);
+    drawGas(pixels, w, h, v, look, skin, here.mine ? (v.height > 0.05 ? 80 : 32) : 16);
+    if (ringed > 0 && v.height > 0.4) drawGasRing(pixels, w, h, v, look, s.which[n], ringed, true);
+  };
+  if (part < 1) goOver(pixels, w, h, skin, v.r >= BOTH, part, old, own); else { if (OVER.of === skin) Object.assign(OVER, { of: null, old: new Uint32Array(0), own: new Uint32Array(0) }); own(); }
   if (here.mine) Object.assign(COVERS, { state, system: k, planet: p, at: state.clock, whole: v.height < 0 && part >= 1 });
   return true;
 }
