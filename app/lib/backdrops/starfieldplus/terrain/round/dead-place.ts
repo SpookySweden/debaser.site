@@ -2,7 +2,7 @@
  * LAND WITHOUT WATER: WHERE ONE COMES DOWN. An even plain is the poorest place such a world has; what one saw from space was a rim. So whoever falls is taken, if he lets himself fall, to the foot of the greatest wall within reach that
  * the sun stands on, far enough off to see its top. It is looked for in the land itself, by a helper (some 60 ms), and decides nothing but where a camera goes.
  */
-import { OUT, sample, type World } from '../planet';
+import { OUT, RELIEF, sample, type World } from '../planet';
 import { PAST } from '../past';
 import { METRES } from './dead-square';
 import { holesNear, type Hole } from './dead-stones';
@@ -51,6 +51,12 @@ function inSun(w: World, p: Three, sun: Three): boolean {
   const high = dot(p, sun); if (high <= 0.01) return false; const flat = unit([sun[0] - high * p[0], sun[1] - high * p[1], sun[2] - high * p[2]]), eye = sample(w, p[0], p[1], p[2], 1e-6, false) * METRES, up = high / Math.sqrt(1 - high * high);
   for (let far = 50; far < 1.2e5; far *= 1.4) { const q = along(p, flat, far); if ((sample(w, q[0], q[1], q[2], (far * 0.05) / RADIUS, false) * METRES - eye - (far * far) / (2 * RADIUS)) / far > up) return false; }
   return true;
+}
+/** HOW LIGHT THE GROUND LIES AT ONE'S FEET (0.35 to 1): the sun may stand high enough, and yet a slope that leans away from it is as dark as its own shades. What the ground gets here and a little ahead, wherever it is turned, against level ground under a sun of
+ * some fifteen degrees; and none so steeply lit that it shows no shade. */
+function groundIn(w: World, p: Three, to: Three, sun: Three): number {
+  let sum = 0; for (const [far, wide] of [[0, 12], [25, 12], [70, 25], [180, 50]]) { const q = along(p, to, far); sample(w, q[0], q[1], q[2], wide / RADIUS, true); const a = [0, 1, 2].map((c) => q[c] - OUT[c + 1] * RELIEF), l = Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); sum += Math.max(0, (a[0] * sun[0] + a[1] * sun[1] + a[2] * sun[2]) / l) / 4; }
+  return sum < 0.27 ? 0.35 + 0.65 * (sum / 0.27) ** 2 : sum < 0.48 ? 1 : Math.max(0.6, 1 - 1.5 * (sum - 0.48));
 }
 /** HOW MUCH OF THE GROUND ONE SEES LIES IN SHADE (0 to 1): what each stretch of five rays takes of the picture, from twenty degrees down to the skyline, and whether the sun reaches it or it is turned away from it. */
 function inShade(w: World, p: Three, to: Three, sun: Three): number {
@@ -114,7 +120,7 @@ export function standNear(w: World, at: Three, sun: Three, wide: number, later: 
       if (by !== null) { const m: Three = [by.x, by.y, by.z], t = flatten(way, m), r = by.r * RADIUS, b: Three = [m[1] * t[2] - m[2] * t[1], m[2] * t[0] - m[0] * t[2], m[0] * t[1] - m[1] * t[0]]; at_ = along(along(m, t, -1.75 * r), b, turn > 0 ? 0.35 * r : -0.35 * r); lit = litAt(at_); if (lit === 0) continue; }
       const to = flatten(way, at_), high = dot(at_, sun), flat = unit([0, 1, 2].map((c) => sun[c] - high * at_[c])), ahead = dot(to, flat), sky = skyline(w, at_, to);
       // (Eight degrees of wall and more, five from the highest to the lowest, something near, something far; the sun from the side. Best round a young hole, where blocks say how large all is; then where a flood ends.)
-      const good = (Math.min(12, sky.top) / 8 + Math.min(8, sky.spread) / 7 + sky.depths * 0.35) * light_(at_) * LIT[lit] * (Math.abs(ahead - 0.3) < 0.55 ? 1.2 : 0.85) * (sky.top > 16 ? 0.7 : 1) * scarp * Math.min(1.3, 0.7 + wall / 4000) * (by !== null ? 1.2 : shore ? 1.15 : 1); found.push({ at: at_, to, wall, why: by !== null ? 'hole' : shore ? 'shore' : 'wall', lit: lit > 0, good });
+      const good = (Math.min(12, sky.top) / 8 + Math.min(8, sky.spread) / 7 + sky.depths * 0.35) * light_(at_) * LIT[lit] * (Math.abs(ahead - 0.3) < 0.55 ? 1.2 : 0.85) * (sky.top > 16 ? 0.7 : 1) * scarp * Math.min(1.3, 0.7 + wall / 4000) * (by !== null ? 1.2 : shore ? 1.15 : 1) * groundIn(w, at_, to, sun); found.push({ at: at_, to, wall, why: by !== null ? 'hole' : shore ? 'shore' : 'wall', lit: lit > 0, good });
     }
   }
   // (How it is shaded takes longest to say: it is asked of the sixteen best alone.)

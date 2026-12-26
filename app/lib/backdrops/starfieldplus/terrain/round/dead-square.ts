@@ -68,6 +68,8 @@ export function aside(w: World, l: number, f: number, i: number, j: number): Flo
   for (let y = 0, k = 0; y < SIDE; y += 1) { const r = Math.min(M - 2, y >> 2), v = y / 4 - r; for (let x = 0; x < SIDE; x += 1) { const c = Math.min(M - 2, x >> 2), u = x / 4 - c, a = (r * M + c) * FIELDS, d = a + M * FIELDS; for (let n = 0; n < FIELDS; n += 1, k += 1) out[k] = (at[a + n] * (1 - u) + at[a + FIELDS + n] * u) * (1 - v) + (at[d + n] * (1 - u) + at[d + FIELDS + n] * u) * v; } }
   return out;
 }
+/** From this level on, a piece of rock of so many samples or fewer goes into what lies round it. */
+const NEARBY = 7, SCRAP = 220;
 /** ...the finest tearing: each sample's kind is one at most four samples off, by patches of eleven and of four samples that lie fast on the face; then what stands alone, or nearly, goes into what lies round it. */
 export function tornKinds(kinds: Uint8Array, l: number, i: number, j: number): Uint8Array {
   const was = kinds.slice(), gx = i * CORE - EDGE, gy = j * CORE - EDGE, even = (X: number, Y: number, s: number): number => (hash32(X, Y, s * 31 + l) & 0xffff) / 32768 - 1;
@@ -79,6 +81,12 @@ export function tornKinds(kinds: Uint8Array, l: number, i: number, j: number): U
   }
   was.set(kinds);
   for (let y = 1; y < SIDE - 1; y += 1) for (let x = 1; x < SIDE - 1; x += 1) { const k = y * SIDE + x, one = was[k]; let same = 0; for (let b = -1; b <= 1; b += 1) for (let a = -1; a <= 1; a += 1) if (was[k + b * SIDE + a] === one) same += 1; if (same < 4) { const n = was[k - SIDE], s = was[k + SIDE], e = was[k + 1], q = was[k - 1]; kinds[k] = n === s || n === e || n === q ? n : s === e || s === q ? s : e; } }
+  // (NO SCRAPS OF ROCK close by: where a small hole's side is only just steep enough, a few samples of it lay about on the dust like torn paper. What runs out of the square isn't seen whole, and stays.)
+  if (l >= NEARBY) { const seen = new Uint8Array(N), mine: number[] = []; for (let s = 0; s < N; s += 1) {
+    if (seen[s] === 1 || kinds[s] !== DEAD.ROCK) continue; mine.length = 0; mine.push(s); seen[s] = 1; let rim = false, to = -1;
+    for (let q = 0; q < mine.length; q += 1) { const c = mine[q], x = c % SIDE, y = (c - x) / SIDE; if (x === 0 || y === 0 || x === SIDE - 1 || y === SIDE - 1) { rim = true; continue; } for (const o of [c - 1, c + 1, c - SIDE, c + SIDE]) if (kinds[o] !== DEAD.ROCK) to = kinds[o]; else if (seen[o] === 0) { seen[o] = 1; mine.push(o); } }
+    if (!rim && to >= 0 && mine.length <= SCRAP) for (const c of mine) kinds[c] = to;
+  } }
   return kinds;
 }
 
