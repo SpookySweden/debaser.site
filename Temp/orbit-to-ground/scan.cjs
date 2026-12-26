@@ -1,0 +1,7 @@
+/* eslint-disable */
+// The first roll at every moment of the flight's end: the most the view turns in the hand-over's picture and in any other from then on.   node Temp/orbit-to-ground/scan.cjs <was or -> <first step> <last> <by> [every]
+const { open, angle } = require('./lib.cjs'), [was_, a, z, by, every_] = process.argv.slice(2), every = +(every_ ?? 12), out = [];
+for (let at = +a; at <= +z; at += +by) { const X = open({ n: 145, minutes: 10, f: 0.4, w: 160, h: 86, was: was_ === '-' ? undefined : was_, solids: [] }); X.galaxy(1207029547); X.go(99, 0); const g = X.state.galaxy; X.step(at); let was = X.ball(), hand = [0], most = [0], ended = false; const arr = g.visit.arrive;
+  for (let j = 0; j < 700; j += 1) { if (j % every === 0) X.act('wheel-in'); const bh = g.visit.behind; X.step(); const b = X.ball(); if (!b) { most = [NaN, 'left']; break; } const t = +Math.max(angle(b.look, was.look), angle(b.tall, was.tall)).toFixed(1), row = [t, j, `${was.away.toFixed(2)}>${b.away.toFixed(2)}`, `behind ${bh}`, 'place', +angle(b.out, was.out).toFixed(1)]; if (b.ground && !was.ground) hand = row; else if (t > most[0]) most = row; was = b; if (b.ground && b.away < 1.05) { ended = true; break; } }
+  out.push([at, +arr.toFixed(3), ended, hand, most]); }
+out.sort((p, q) => q[3][0] - p[3][0]); console.log(was_, out.length, 'rides; not come to the ground:', out.filter((o) => !o[2]).length); for (const o of out.slice(0, 4)) console.log('  ', JSON.stringify(o)); console.log('   else', JSON.stringify(out.reduce((p, q) => (q[4][0] > p[4][0] ? q : p))));

@@ -204,7 +204,9 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   }
   // TERRAIN H2, THE HAND-OVER: the first frame nearer than CAMERA_FROM radii, the terrain camera takes the view from here, from
   // just where the orbit put it (this frame drawn through it already).
-  if (radius > 0 && distance / radius < CAMERA_FROM && terrainCanFollow(state, visit)) {
+  // (ORBIT TO GROUND: and once the view has come round. Rolled in while it still turned after the world, no faster than a flight's may, all that was left of that turn was made in
+  // the one picture in which the ground's camera took over: up to 93 degrees.)
+  if (radius > 0 && distance / radius < CAMERA_FROM && terrainCanFollow(state, visit) && !(visit.behind === true && visit.arrive >= 1)) {
     // (Rolled back in while the view still turned upright from the last time: from how it is drawn.)
     if (drawn !== null) for (const k of ['rx', 'ry', 'rz', 'ux', 'uy', 'uz', 'fx', 'fy', 'fz'] as const) camera[k] = drawn[k];
     handOver(state, visit, target, radius, distance, [bare.y - state.h / 2 - high, high + near * (limb - (bare.r / 3) * across)]);
@@ -526,7 +528,7 @@ function highLeft(state: StarState, visit: Visit, away: number, off: number): nu
   return off * left * left * (3 - 2 * left);
 }
 const GROWS = 2.25;
-/** Those nearer than CAMERA_FROM whose ground isn't made yet: the orbit still has them. */
+/** Those nearer than CAMERA_FROM whose ground isn't made yet, or whose view still comes round: the orbit still has them. */
 const WAITED = new WeakSet<Visit>();
 
 /** H2: the terrain camera made from the orbit camera as it is now, and this frame's pose put through it. `glided`: the cells the ball was let down on the way in (`highLeft`); `stands`: how far under the screen's middle the orbit has it now. */

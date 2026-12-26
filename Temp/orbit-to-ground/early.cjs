@@ -1,0 +1,7 @@
+/* eslint-disable */
+// Rolled in at once as one arrives, while the page may still swing round to the day side: the most the look turns in a step, and what turned it.   node Temp/orbit-to-ground/early.cjs <n> <minutes> <f> <galaxy> <system> <planet> [was] [every]
+const { open, angle } = require('./lib.cjs'), [n, minutes, f, galaxy, system, planet, was_, every_] = process.argv.slice(2), every = +(every_ ?? 12), t0 = Date.now();
+for (const [w, h] of [[480, 270], [160, 86]]) for (const from of [1]) { const X = open({ n: +n, minutes: +minutes, f: +f, w, h, was: was_ || undefined, solids: [] }); X.galaxy(+galaxy); X.go(+system, +planet); const g = X.state.galaxy; if (process.env.SLICED) g.terrain.sliced = true; let k = 0; for (; k < 4000 && !(g.visit?.arrive >= from); k += 1) X.step(); let was = X.ball(); const rows = [];
+  for (let j = 0; j < 700; j += 1) { if (j % every === 0) X.act('wheel-in'); const v = g.visit, had = [v.arrive, v.behind, v.carrying]; X.step(); const b = X.ball(); rows.push([+Math.max(angle(b.look, was.look), angle(b.tall, was.tall)).toFixed(1), j, `${was.away.toFixed(2)}>${b.away.toFixed(2)}`, `${was.ground}>${b.ground}`, `xy ${was.x | 0},${was.y | 0}>${b.x | 0},${b.y | 0}`, 'place', +angle(b.out, was.out).toFixed(1), 'had', ...had]); was = b; if (b.ground && b.away < 1.6) break; }
+  rows.sort((a, b) => b[0] - a[0]); console.log(w, 'from', from, 'arrived after', k, rows.slice(0, 3).map((r) => r.join(' ')).join('\n      ')); }
+console.log(((Date.now() - t0) / 1000).toFixed(0), 's');
