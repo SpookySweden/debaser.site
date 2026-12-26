@@ -78,6 +78,8 @@ export function orderGas(asked: GasAsked): void {
   if (hereOf(asked.key) !== null) return;
   if (out === null || out.key !== asked.key || !out.ordered) ask(asked, true);
 }
+/** Whether an air is at work. */
+export const growing = (): boolean => out !== null;
 /** One goes elsewhere: the air that was ordered is let go, if it isn't here yet. */
 export function letGo(): void {
   if (out === null || !out.ordered) return;

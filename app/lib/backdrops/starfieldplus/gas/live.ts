@@ -8,12 +8,12 @@ import type { StarSystem } from '../universe';
 import { looking } from '../../seeing/looking';
 import { GAS_DECK, deckOf } from '../giants';
 import { scratch } from '../draw-lists';
-import { PRACTICE, dropSpare, giveOnce, isReady, makeReady, practise } from './ahead';
+import { PRACTICE, dropSpare, giveOnce, isReady, makeReady, nearestLeft, practise, wakePractice } from './ahead';
 import { drawGas, drawGasRing, type GasView, viewed } from './draw';
 import { type GasLook, dyedBy, gasOf } from './looks';
-import { hereOf, letGo, orderGas, orderPractice, skinOf } from './helper';
+import { growing, hereOf, letGo, orderGas, orderPractice, skinOf } from './helper';
 import { zoomIn } from '../zoomfx';
-import { tellRings } from './rings';
+import { LEAN, tellRings } from './rings';
 import type { Skin } from './skin';
 import { DEEP, GAS_NEAR, GAS_WAY, PAGE_LEAST, SHARE_LEAST, heightAt, ringPart, shareAt } from './way';
 
@@ -42,6 +42,12 @@ let orders: object | null = null;
 const marks = new WeakMap<StarState, object>();
 /** The first part of a flight has work enough of its own (a new system's ground and weather are made): nothing is practised in it. */
 const BUSY = 0.25;
+/** And by here in it whatever isn't practised yet gives way to the world's own air. */
+const DONE_BY = 0.88;
+/** Till here in it all but the nearest waits for the air to be grown; on a slower machine it goes on beside it from here. */
+const WAITS_TILL = 0.72;
+/** (It is practised in a dyed look, as every world's is that is seen: in its undyed numbers, whole ones, the drawer was made ready for another kind of list.) */
+const INK = 0xffa0b060;
 /** The first gas world of system `k` (null: it has none). */
 function firstOf(systems: readonly StarSystem[], k: number): Known | null {
   for (let p = 0; p < (systems[k]?.planets.length ?? 0) && p < 16; p += 1) { const one = gasKnown(systems, k, p); if (one !== null) return one; }
@@ -66,8 +72,15 @@ export function gasAhead(state: StarState): void {
   const near = visit === null ? null : one ?? firstOf(state.systems, visit.system);
   if (visit !== null && near === null) dropSpare();
   if (near !== null && PRACTICE.left > 0) orderPractice();
-  if (makeReady(one === null ? null : hereOf(one.key), one !== null, state.w, state.h) || near === null || (visit?.arrive ?? 1) <= BUSY) return;
-  if (!PRACTISES.waits || !(Math.abs(state.clock - largeAt) < 0.1)) practise(near.look, state.clock, state.w, state.h);
+  const arrive = visit?.arrive ?? 1, ball = Math.abs(state.clock - largeAt) < 0.1 && PRACTISES.waits;
+  const may = near !== null && PRACTICE.left > 0 && arrive > BUSY && !ball;
+  // One thing at a time beside the page: while the air grows nothing but the first near clouds is practised, for that keeps two threads more at work, and with three beside it the page's own was held up (a millisecond and more in every
+  // picture of the flight, forty in some). Is it here while one still flies, the practising comes first: what is met unpractised among the clouds is dearer than a few pictures more of the ball as it was, small yet.
+  if (may && wakePractice()) return;
+  const here = one === null ? null : hereOf(one.key);
+  LEAN.one = growing();
+  if (may && (arrive < DONE_BY || one === null) && (here !== null || !growing() || nearestLeft() || (one !== null && arrive > WAITS_TILL)) && practise(ownLook(near.look, INK), state.clock, state.w, state.h, one === null)) return;
+  makeReady(here, one !== null, state.w, state.h);
 }
 
 /** The camera's distance from its middle on the way in, for `plain` (where the zoom alone would put it): the page's, and the true height over its clouds. */

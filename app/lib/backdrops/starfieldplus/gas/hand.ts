@@ -23,12 +23,13 @@ function practiceAir(curls: Curls): GasAir {
   return { w, h, cells, belts: 5 };
 }
 
-// eslint-disable-next-line require-yield -- it is never begun
 function* nothing(): Generator<void, GasAir, void> { throw new Error('no air was asked for'); }
 /** The helper's own hand: `take` a world (null: none any more), `goOn` a piece; what is done is said. Only the one asked last is worked at: whatever was at work before it is let go. `practice`: who wants a world to practise on, first of all. */
 export function gasHand(say: (made: GasMade) => void, practice: ((made: GasMade) => void) | null = null): { take(asked: GasAsked | null): void; goOn(): boolean } {
   let job: { asked: GasAsked; work: Generator<void, GasAir, void> } | null = null;
   let curls: Curls | null = null, curling: Generator<void, Curls, void> | null = null, told = false;
+  /** An air that is grown, and what is still to be made of it: its map, then a copy a piece. */
+  let done: { asked: GasAsked; air: GasAir; whole: Uint8Array | null; copies: AirCopy[] } | null = null;
   let streets: Streets | null = null, laying: Generator<void, Streets, void> | null = null;
   return {
     take(asked) {
@@ -57,14 +58,19 @@ export function gasHand(say: (made: GasMade) => void, practice: ((made: GasMade)
         return true;
       }
       if (job.asked.key === PRACTICE_KEY) { job = null; return false; }
-      const { asked, work } = job, step = work.next();
-      if (step.done === true) {
-        job = null;
-        const air = step.value, whole = wholeOf(air, curls);
-        say({ key: asked.key, air, whole, ...(told ? {} : { curls, streets }), ...(asked.goes === true ? { copies: [0, 1].map(() => ({ cells: air.cells.slice(), whole: whole.slice() })) } : {}) });
+      if (done !== null && done.asked === job.asked) {
+        const { asked, air, copies } = done;
+        if (done.whole === null) { done.whole = wholeOf(air, curls); return true; }
+        const { whole } = done;
+        if (asked.goes === true && copies.length < 2) { copies.push({ cells: air.cells.slice(), whole: whole.slice() }); return true; }
+        job = null; done = null;
+        say({ key: asked.key, air, whole, ...(told ? {} : { curls, streets }), ...(asked.goes === true ? { copies } : {}) });
         told = true;
+        return false;
       }
-      return job !== null;
+      const { asked, work } = job, step = work.next();
+      if (step.done === true) done = { asked, air: step.value, whole: null, copies: [] };
+      return true;
     },
   };
 }
