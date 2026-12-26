@@ -145,4 +145,11 @@ roll	stretch	distance	lit	changes	counted	mark	waited	missing	moves	stand	memory
 143	the country	0.2 km up	99.8	91.4			27.6		0.2		2048
 144	the country	0.1 km up	99.6	91.3			31.8		0		2097
 145	the bank	59.1 m up	99.3	91.5			46.3		0		2072
-146	the bank	32.6 m up	99.5				31.2		0		2044
+146	the bank	32.6 m up	99.5	91.3			31.2		0		2044
+147	the bank	18.0 m up	99.5	88.8			40.5		0		2060
+148	the bank	9.9 m up	99.2	84.5			37.9		0		2039
+149	the bank	5.5 m up	96.5	78.4			50.5		0		3018
+150	the bank	3.0 m up	96.9	74.3	LATE		60.2	steps	0		2075
+151	the bank	1.7 m up	97.8	25.9			29.9		0		2054
+152	the bank	1.7 m up	97.9	23.0			8.8		0		2056
+153	the bank	1.7 m up	97.9				9.2		0		2004

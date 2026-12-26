@@ -131,6 +131,7 @@ function render(state: OmegaState, values: Values, pixels: Uint32Array, palette:
       visit: v === null ? null : { system: v.system, planet: v.planet, arrive: v.arrive, zoom: v.zoom, shown: v.shown, heart: v.heart !== undefined, off: v.system >= 0 ? sunAt(v.system).off : undefined },
       sun: G.__wantSun === undefined || state.systems[G.__wantSun] === undefined ? null : sunAt(G.__wantSun),
       world: G.__wantWorld === undefined ? null : { x: state.pickX[G.__wantWorld], y: state.pickY[G.__wantWorld], r: state.pickR[G.__wantWorld] },
+      xs: Array.from(state.pickX), ys: Array.from(state.pickY),
       size: v === null || v.planet < 0 ? undefined : state.pickR[v.planet], focal: gcam.focal,
       away: probeAway(state), ground: t === undefined || t === null ? null : { lh: t.c.lh, aim: t.c.lhAim },
     };
@@ -325,7 +326,7 @@ async function ride(part) {
       await sharp(px, { raw: { width: W, height: H, channels: 4 } }).webp({ lossless: true }).toFile(path.join(out, file));
       // (The page's memory, the largest tab on this machine, at every still since ride 4: one ride at a time, or it is another's.)
       const mb = Math.max(0, ...execFileSync('ps', ['-eo', 'rss,args'], { encoding: 'utf8', maxBuffer: 1e8 }).split('\n').filter((l) => l.includes('--type=renderer')).map((l) => Math.round(parseInt(l, 10) / 1000)));
-      stills.push({ file, part, mb, minute: Number((await minuteNow()).toFixed(4)), leg, roll, stretch, far, cut, late, waited, moves, now: { ...now, sky: now.sky && { ...now.sky, tick: undefined } } });
+      stills.push({ file, part, mb, minute: Number((await minuteNow()).toFixed(4)), leg, roll, stretch, far, cut, late, waited, moves, now: { ...now, sky: now.sky && { ...now.sky, tick: undefined, xs: undefined, ys: undefined } } });
       cut = '';
       log(`${file} roll ${roll} ${stretch} | ${far} | ${(waited / 1000).toFixed(1)} s${late ? ` LATE: ${late}` : ''} | moves ${stills.at(-1).moves}`);
       save();

@@ -107,8 +107,13 @@ const RESTS = [
     await rest('the whole, in the dark', 3);
     let next = 0, same = 0, was = null, opened = false;
     for (let roll = 1; roll <= most && same < 2; roll += 1) {
-      // (The pointer is laid on it twice, with the same moment drawn again between: where one looked a picture ago is another world by now.)
-      const before = (await says()).sky?.visit; if (!opened && before && before.shown <= 3 && before.system === way.went.sun && before.planet !== way.went.world) for (let k = 0; k < 2; k += 1) { await point((await says()).sky?.world); await sleep(30); await page.evaluate(() => window.__same()); }
+      // (A world that passed under the pointer in the last half second is the one that is meant. So the hand waits till its own stands alone, as anyone's would, four seconds at the most; then the pointer is laid on it twice, with the same moment drawn again between.)
+      const near = (l) => { const its = l.sky?.visit; return !opened && its && its.shown <= 3 && its.system === way.went.sun && its.planet < 0; };
+      if (near(await says())) {
+        const apart = ({ sky: { xs, ys, world } }) => xs.every((x, k) => k === way.went.world || x === null || Number.isNaN(x) || Math.hypot(x - world.x, ys[k] - world.y) > 11);
+        for (let k = 0, alone = 0; k < 120 && alone < 15; k += 1) { alone = apart(await says()) ? alone + 1 : 0; await frames(1); }
+        for (let k = 0; k < 2; k += 1) { await point((await says()).sky?.world); await sleep(30); await page.evaluate(() => window.__same()); }
+      }
       const l = await says(), v = l.sky?.visit;
       if (v && v.planet >= 0 && v.system === way.went.sun && v.planet !== way.went.world) throw new Error(`on the way to another world: ${v.planet}`);
       if (l.outside) await page.mouse.move((W / 2) * CELL, (H / 2) * CELL);
