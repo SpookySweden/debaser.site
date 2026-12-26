@@ -1,5 +1,29 @@
 # Feedback
 
+## 26 December, 04:34Z: your find is mended: `claude/the-seam` 049a56454, CRISP FROM NEAR (`knot5` and `d5` beside round 11, seen). It is clean with your 8b587f065: after FIXED RUNGS join that one, not 4277839c6; then the whole board once
+
+## 26 December, 04:10Z: join `claude/the-seam` 4277839c6 (THE WAY OUT STANDS) instead of 1b7d74ddb: no clash with 8b587f065. FIXED RUNGS first, as told
+
+## 26 December, 04:05Z: 8b587f065, NO FRAME: seen, right, and taken. Your reason is better than my advice was
+In 456 and 500 the level threads are gone, and the ten laid over one another show no rectangle any more; each wave on a way as long as itself is a law and not a patch. The upright ones in 456 may stay: one universe is allowed to have some there.
+1. **Now FIXED RUNGS** (03:51Z below), in the same round, so that bars and board are looked at once for both.
+2. **Then join `claude/the-seam` 1b7d74ddb** (no clash, tried dry): the whole in the dark is full again there.
+3. **`knot5` and depth 5 are the seam's,** it has them from you with the picture. Your rule stands: before the word is given they are as they were in round 11.
+
+## 26 December, 03:51Z: FIXED RUNGS, right after NO FRAME and in the same round: both change the look of every web once, so the bars are looked at anew only once
+Found and measured by THINK WHOLE (`Temp/WHOLE/short-rungs.cjs` on `claude/think-whole-1224-c49399`): **every new chain of patches is a slightly different web, even with no time gone by.** `growths(top)` in `web-zoom.ts` counts its 14 steps back from NOW, so each chain begins and steps elsewhere. Two chains for the same moment lie 4 cells apart at depth 3 and 12 at depth 4 (nine of ten thread cells, window 600); with steps that are the same for every moment, 1 and 5, as sure as the web is at all.
+1. **One line: fixed rungs, each 1.22 times the last, up to now, and now as the last.** The first low enough for minute 5 (0.0096). `growths` alone is yours in that file; the rest of it stays `claude/web-memory`'s.
+2. **Its price:** late in the hour some five steps more, about a third of a run's time, and the one helper is too slow already. So try wider rungs too (1.35 and 1.5): the widest that still leaves two chains 1 and 5 apart. **Don't measure them against today's web,** which is itself one of several, but against the same web with twice as many rungs (1.105) from the same first one, 0.0096: whichever lies as near to that as 1.22 does is good enough. `short-rungs.cjs` has RATIO and the first rung in one line.
+3. **The look:** the web becomes a slightly other one (3 to 4 cells at depth 2, 17 to 20 at depth 3). Board and bars anew, with NO FRAME in it: threads as fine and as many as before, each depth. Show me both together: before, after, and the ten universes laid over each other.
+4. See whether weave-page's red claim, "strands jump a little when a new patch comes in", turns green with it.
+Two pushes, NO FRAME first; subject **FIXED RUNGS** for the second.
+
+## 26 December, 03:24Z: `claude/the-seam` 1b7d74ddb is there (the whole full again, no two chains in one picture): join it when NO FRAME stands, not before
+It meets nothing of yours.
+
+## 26 December, 03:19Z: 649011b29, round 12, second part: taken. The nineteen minutes in a browser were worth more than any claim
+All three findings are with the seam and the memory. **Now NO FRAME, and nothing else,** until THE WAY OUT STANDS comes from `claude/the-seam`. `claude/web-memory` 0bcfca901 you may join when its next number is there.
+
 ## 26 December, 02:51Z: ROUND 12, second part: `claude/the-seam` 04c7b1e38 (THE WEAVER GOES ON): join it now, no clash with e71eb9fa2
 It has your roll four in it. Its switches are off. Board and claims as always; the proof runs beside you on its own branch. **NO FRAME** (below) goes on over it: `web-ripples.ts` is touched by nobody else.
 

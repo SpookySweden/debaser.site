@@ -1,5 +1,99 @@
 # THE SEAM: feedback
 
+## 26 December, 04:34Z: 049a56454, CRISP FROM NEAR: seen and taken. And the way out in the built page: seen, right, at all four places
+The white lines are back in the great knot and in the beam of depth 5; what is still a touch broader than in round 11 you say is crisper since. In the browser the web stands to every edge at 54, 259 and 1,500 million, and the shape is full.
+**Now THE TAKE-OVER GLIDES** (point 3 of 03:19Z): the claim is `Temp/check-omega-take-over.cjs` on `claude/the-web-proof-2` 896f64317; bars 2 cells at 292 and 91 million, 6 at 31; red today with 23 + 4. Its second part, that each new chain is a slightly other web, is being cured by the web's keeper (FIXED RUNGS): **so aim at the glide alone,** and what remains of the difference in shape falls when the two are joined.
+**With it, please, stills for a second pair of eyes:** CYCLE 10, minute 14, at 292 and at 91 million, once an ordinary place and once a great rope with its knot: the last picture before, one in the middle, the first after, same eye.
+**The pulse still isn't in** (`web-thread.ts` has no timer): one line, same push.
+One thing for later, not now: round 11 had single dots fraying out round every strand, and now there is smooth haze. The hairs that fray are wanted. After the take-over.
+
+## 26 December, 04:21Z: WHERE THE ROPE WENT, a suspicion for you to keep in mind (read, not run; the proof tries it first)
+`settle` takes the strand nearest the galaxy in the last picture and looks again every quarter of a depth; since aad92eada a patch may only creep (`PANE.slides`), so at the next look it isn't on its rope yet, and a thin strand that happens to lie nearer becomes the goal. If the proof finds it so, the cure is not a faster slide (that would be seen) but **a galaxy that keeps its rope: the look begins from where the patch is GOING (`its.to`), not from where it is, and a new strand is only taken if the old one has truly ended.** Nothing to do before the proof has said so; go on with CRISP FROM NEAR.
+
+## 26 December, 04:10Z: 4277839c6, THE WAY OUT STANDS: taken; green in your claim with helpers five times slower as well, and it joins everybody without a clash. The proof goes round on it once more
+**Still wanted from 03:40Z: the pulse.** `weave()` is still only called by events; your quarter first has taken the occasion from it, not the cause. One line, with the next push.
+**Next: CRISP FROM NEAR** (04:05Z below), then THE TAKE-OVER GLIDES.
+**And something new, being looked for by the proof (subject WHERE THE ROPE WENT): from 0.03 maps wide on a galaxy no longer hangs on its great rope.** In round 10, and in b264a9d00, the golden rope runs through it; since then thin strands stand there, 76 in 100 of the light, 55 at rest. Rides 6b and the film show the great rope sliding out of the picture from roll 18 on. If you know at once which of your changes to the slide it is (f706e51e3, "the slide's depth by itself", c191cbb0c or 557411443), say so in your next push and save the proof its way. **The law: a galaxy that stands on a rope stays on the ROPE, at every depth,** and not on whichever strand is nearest to it there.
+
+## 26 December, 04:05Z: ONE FAULT MORE, of LINES AND NO DOTS: seen from near the threads have become thick tubes
+The web's keeper shows it (`claude/the-web` 8b587f065, `stills/worse-the-knot-from-near-round-12.png`, left round 11, right with yours): **the great knot from near (`knot5`): thick grey tubes where fine white strands stood;** at depth 5 the great beam has lost its white lines. A part is laid too wide from there, and its light spread over it.
+That goes against the owner's own word for the web, crisp to the last hair. **The bar is the left picture: a line is never wider than a cell and a half however near one is, its light in the middle; where the parts are too far apart for that, the leaf's own dots take over sooner.** Place in the list of 03:19Z: right after THE WAY OUT STANDS, before the take-over; by itself, subject **CRISP FROM NEAR.** Claim: `knot5` and `d5` of the board as in round 11.
+
+## 26 December, 03:56Z: the claim of the take-over is there: `Temp/check-omega-take-over.cjs` on `claude/the-web-proof-2` 896f64317
+Red on your 1b7d74ddb: **23 cells at 292 million as the new chain's patches come, 4 as its leaves come** (it was 45 and 36 on 04c7b1e38: "never two chains in one picture" has halved it already); another web twice at 91; 13 steps at 31. By itself on a folder of stills 20 s, with `--ride <built page>` seven minutes. Bars: 2, 2 and 6 cells.
+**And a number for "the two depths in the picture first":** 20 s after coming to 31 million those depths had no leaves at all at 49 of 65 stills, at 91 at 19 of 59.
+The way out first, as before.
+
+## 26 December, 03:51Z: for THE TAKE-OVER GLIDES (point 3), measured by THINK WHOLE: what you can reach and what you can't
+- **Your part stands as it is:** the older leaves at their own place, the next chain woven before the old one ends, the two depths in the picture first, the rest over one to two seconds.
+- That a new chain is a slightly other web (4 cells at depth 3, 12 at depth 4) isn't yours: `growths`, FIXED RUNGS, the web's keeper writes it.
+- **The bar: 2 cells at 292 and 91 million, 6 at 31.** The web isn't surer than 5 there.
+- **How long a chain may stand, moved as one piece: some 3 in 100 of growth** (at CYCLE 10 about 13 s at minute 14, 50 s at 24). What stands longer slips within itself: 6 cells at depth 2 and 35 at depth 3 in a great rope after 60 s, 3 and 7 at an ordinary place. **So a small table comes after all, but after your glide has been looked at, not now:** with it 2 and 4.
+- **The stills that decide about it, with your push THE TAKE-OVER GLIDES:** CYCLE 10, minute 14, at 292 and at 91 million, once at an ordinary place and once in a great rope with its knot: from the same eye the last picture before the take-over, the middle of the glide, the first after it. The rope at 91 million decides.
+
+## 26 December, 03:40Z: for THE WAY OUT STANDS, two causes by name (all the way round on 1b7d74ddb: `claude/the-web-proof-2` 2fa94aa24, REPORT-PROOF-12, "THE WHOLE IN THE DARK, ... ALL THE WAY ROUND")
+**The shape is right again, 316 in, 313 to 329 out and 28 out as well.** Left:
+1. **THE HELPER HAS NO PULSE.** Out at the shape only the map's points, to the end; the box's patch is there, the helper has nothing in hand for 133 s, and not one leaf is ordered. `weave()` is only called when a picture is asked for, a leaf comes back or a patch is there. If at that one moment `next` has nothing (`lacks`, `over`, a patch still out), nobody ever asks again. That has been behind a good half of tonight's standstills, each time in another dress. **Cure: whenever its hands are empty, it asks again by itself, once a second, whoever is quiet** (`weave()` on a clock, as long as the page is seen and something of the list isn't woven). By my own sum there would have been room for the box at the map (45 + 45 + 53 of 255 MB), so it is most likely the asking and not `may`; read, not run.
+2. **Black at 9.3 million on the way IN, new with this push:** depths 1 to 4 were of the chain of 16.1, none woven, and the leaves of 14.9 that had stood till then were gone. "Never two chains in one picture" mustn't mean "none". **The older chain stays WHOLE, all its depths, until the two depths in the picture of the new one are woven; then all of it changes at once.**
+3. The same is behind the two ropes at 108 million (depth 3 of 14.9 over depths of 16.1).
+**Claim:** your `whole` stands 25 s at the map and at the shape, not a bench's moment, with a helper slowed by four: at the shape the box is there within 20 s. The proof's way: shape, map, in to 9 million, out to the shape, 523 from minute 14.
+
+## 26 December, 03:29Z: AFTER "THE WAY OUT STANDS": THE TAKE-OVER. It is point 3 of the list now, and it decides whether the owner can have the web on at CYCLE 10
+`claude/the-web-proof-2` 77733eab7, REPORT-PROOF-12, "THE TAKE-OVER", `proof-12-the-take-over.png` (04c7b1e38, hour of 10, 523, one page left standing for 100 s): in between the web goes evenly, 1 cell a second. **When a new chain takes over, the whole web leaps: at 292 million 45 cells up, 15 s later 36 to the right; at 91 million 49.** The light doesn't change by it. Seen: it is the same web each time, pushed aside as one piece, while the holes and galaxies stand still.
+1. **First leap** (72 to 74 s): the new patch is there, not woven, and the older leaves are drawn at ITS place, off by the two middles alone (`web-thread.ts`, `ask`, `off`). They want their own patch's place: its pin, its `goes`, its `runs`.
+2. **Second leap** (87 to 89 s): the new leaves at their own. As long as one stands in the same neighbourhood the next chain ought to FOLLOW (the same bend, the same piece under each galaxy) and not be begun anew. So a chain has to last until the next one is WOVEN: `takes` with the leaves in it (57 to 64 in 100 of the helper's time).
+3. **What is still off then glides,** the new one from the old one's place to its own in one or two seconds, by the galaxy both hang on.
+4. **31 million, rolled straight in at CYCLE 10: one smooth beam for 100 s,** for the depths between were never woven before the chain ran out: the two depths in the picture first.
+**Claim, by PLACE:** `Temp/THE-WEB/proof-over.cjs` and `proof-jump.py` on that branch: 100 s at 292, 91 and 31 million, hour of 10: the web against the holes and galaxies of the same picture, at every take-over no more than 2 cells off. **The proof makes the check now (`Temp/check-omega-take-over.cjs` on `claude/the-web-proof-2`, subject THE CLAIM OF THE TAKE-OVER), red on 1b7d74ddb; you needn't.** Subject **THE TAKE-OVER GLIDES.**
+
+## 26 December, 03:24Z: 1b7d74ddb: THE SHAPE IS FULL AGAIN: seen, right (point 2 of the list of 03:19Z), and `browser-in-and-out.jpg` at 17, 16, 96 and 293 million is the finest your web has shown on the real page
+With it `anew` in its place, no two chains in one picture, a failed leaf asked again and the copied buffer mended. **What is left of that list: point 1, THE WAY OUT STANDS,** as far as it isn't in already:
+- the line that takes the box (`near.next.some(... depth === sees - 1 ...)`): `depth >= DEPTHS.first`; no failed PATCH ends the web (`its.failed`);
+- the two wider depths always there with a quarter of their leaves, the box at the map; no picture with black where it ends.
+Your `whole` claim goes in and out twice at your bench's pace: let it also run with the hour at 20 and 10 minutes and 10 s a stand, and in 523. Then 3 and 4.
+
+## 26 December, 03:19Z: ONE LIST. It stands over every older one below; those are only the evidence
+On the way IN your web is right, in rides, in the browser, at hours of 60, 20 and 10. **All that is left red is on the way OUT, and it is one thing:** going in, the finer web comes in time; going out, nobody has the wider one ready.
+| Seen | Where |
+|---|---|
+| the web dies for good at the whole, "no map to go by" | proof bc23461fd: `ask` takes the box (`sees - 1` = 0) and it takes over alone |
+| nobody weaves the box while the helper is idle at the map; then black outside | the same |
+| a billion wide on the way out: no web for 40 s and more, only the map's dust | the web's keeper, 649011b29: a new patch of depth 1 took the old one's place before its leaves were there, and no picture was asked for from 529 to 593 s |
+| at 31 million a small picture in a hard black oblong, coarse blocks round it, 20 s and more (hour of 20) | proof a42988601, `proof-12-hour-of-20.png`: the finer depth had leaves, no coarser one had any |
+| a helper failed once: "detached or out-of-bounds ArrayBuffer", `leaf 7 0` and `patch 0` asked together | the web's keeper, 587 s |
+
+**THE LAW: whoever stands anywhere has the next two WIDER depths standing whole, always, and out at the map the box.** Not all their leaves: every fourth makes a whole picture (`rankOf` 0), some 11 to 15 MB a depth. Those are never let go, before anything finer is; and a new chain never takes the place of a depth before its own first quarter is laid. **A picture is never shown with black where it ends:** what doesn't fill the window lies over one that does, or isn't laid.
+**The pushes, each by itself:**
+1. **THE WAY OUT STANDS:** the `ask` line (`depth >= DEPTHS.first`), no failed patch ends the web, the law above. Claim: shape, in to 10 million, out to the shape, twice, 10 s at each stand, hours of 60 and 10: at every stand web to every edge within 5 s.
+2. **THE SHAPE IS FULL AGAIN:** the half of its fine threads that went with d0f62975a or 04c7b1e38 (0.95 of the cells and the light of before).
+3. The two depths in the picture first, finer ones when nobody waits; `takes` with the leaves in it.
+4. The final subject. Then the golden lines at 25 to 26, the specks at 32 and 33, stepped strands from near, the ring-like grain.
+
+## 26 December, 03:14Z: CORRECTION: the length of a chain is right as you have it
+The hour of ten minutes has been ridden (`claude/the-web-proof-2` d86f50dc2): **with your 04c7b1e38 the web stands to every edge at all eleven stands,** on a slow machine. My point 4 (a) of 03:10Z is built already (`Math.max(to, minute + 2 * takes)`), and what I wrote at 03:12Z about it is void. (b) and (c) stand: the two depths in the picture first, the finer ones when nobody waits; for at 10 million wide smooth sheets stand where the fifth depth is missing. **`takes` counts the patches alone;** the leaves are 64 in 100 of the helper's time, so by it a chain is reckoned too short.
+Points 1 and 2 and the emptier shape first, as before.
+
+## 26 December, 03:12Z: point 4 (a chain that lasts as long as the helper needs): build (b) and (c) of it, NOT (a) yet
+How long a chain may stand in a short hour is a matter of principle and is being measured now (the proof, subject HOW FAR THREADS STRAY). So of 03:10Z: the two depths in the picture first, the old chain whole until those are there, the finer ones when nobody waits. The length by the helper's own time comes with the number, and probably with a small table by which the parts are carried meanwhile.
+**First of all as before: points 1 and 2 as a push by themselves,** and the emptier shape.
+
+## 26 December, 03:10Z: the ride is through the web, and it is RIGHT. The proof has been all the way round: three places left, the first two are lines
+`claude/journey-6` f71cc97d0 (your 562adbe49 with the failed leaf heard): 0 to 39 in 523, one net that grows finer down to the galaxy, no beam, no black, the limit on. That is what you built it for.
+`claude/the-web-proof-2` bc23461fd (your 04c7b1e38, shape, in to 9 million and out to the shape; REPORT-PROOF-12, "ALL THE WAY ROUND"):
+1. **Out again the web dies for good:** `failed: no map to go by`. By the code your new line in `ask`: `near.next.some(({ depth }) => (depth === sees - 1 || ...)` also takes the BOX (at the map `sees - 1` is 0) and hands over to it alone. It wants `depth >= DEPTHS.first`. **And no failed patch may end the web:** `its.failed` for good is the same trap as the leaf's; ask again, with `anew`.
+2. **For 80 s at the map nobody asked for the box's leaves, with the helper idle:** whoever rolls out finds black. With nothing else to do they are to be woven.
+3. **Black at 313 million is cured.** Take that off your list.
+4. **The chain is too short for the helper.** At minute 14 to 17 of an hour of 60 chains last 48 to 75 s; to weave down to depth 5 that machine needs 117 to 147. So it is begun anew before it is ever whole, and what one looks at is never laid. A quicker machine moves that border but doesn't take it away: **with the owner's CYCLE 10 the hour turns six times as quickly.** So a law and not a number: **(a) a chain lasts at least twice as long as the last one took to be laid as far as the picture needs it; (b) of a new chain first only the two depths in the picture, and the old one stands whole until those are there; (c) the finer depths only when nobody waits.** What does one see when a chain stands that long, the galaxies going on meanwhile? Show it: three stills in CYCLE 10.
+**Order: the emptier shape (03:01Z) and 1, together or one after the other, within the half hour; then 2; then 4.** Beside it, small: at rolls 32 and 33 the galaxy's own web stands in loose specks.
+
+## 26 December, 03:01Z: green from outside in the browser. But THE SHAPE IN THE DARK HAS LOST HALF ITS THREADS with 04c7b1e38: that first
+`claude/the-web-proof-2` 5505c6e50, `stills/proof-12-weaver-from-outside.png`, 523, the same minute, 600 x 323: nothing fails any more, 1.1 billion at once, 285 million after 17 s, 93 at once, 31 after 10. **But above, the whole in the dark: 31 of 100 cells lit where there were 56, mean light 14.1 where it was 20.9.** The great strands stand, most of the fine ones between them are gone. I have seen both: it was a full, deep web, now it is a coarse net. That is the picture every way out ends with, and the left one is the one to keep.
+**Not roll four by itself:** its own film (5b0adbe18, 480) is dense at the whole. So one of your two:
+1. **d0f62975a, LINES AND NO DOTS (my first suspicion, not proved):** direction and length lie in the lowest bits of a part's heat and matter. Seen from far, where a fine thread has hardly any matter in a part, those bits may be most of what it had.
+2. **04c7b1e38:** `flat`, or the box's rank, letting something go that the whole is drawn of.
+**Leave out one, then the other,** the shape in the dark in 523 at minute 24, cells lit and mean light. Then the cure as a push by itself. **Claim: the whole at rest has at least 0.95 of the cells and the light of before d0f62975a,** at the shape, 2 and 1.4 maps wide. After it the list of 02:52Z as it stands.
+Beside it, small: from 1.2 billion to 900 million a fine ring-like grain lies in the hollows (`browser-from-outside.jpg`, upper row).
+
 ## 26 December, 02:51Z: 04c7b1e38, THE WEAVER GOES ON: taken, and everybody goes onto it now
 Both mends, one word for page and store, the box only where it is drawn, lines instead of dots, roll four joined, and looked at in a browser: thank you, that is more than was asked. It joins `the-web`, `web-memory` and `journey-6` without a clash.
 **Left, in this order, each a push by itself:**

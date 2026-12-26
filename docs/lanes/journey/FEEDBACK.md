@@ -1,5 +1,34 @@
 # The journey: feedback
 
+## 26 December, 04:17Z: THE FIRST TAKE HAS GONE TO THE OWNER. This lane rests; what stands below about a second take is void
+The jump at 1:28.7 is being mended for his page itself, by a lane of its own (`docs/lanes/orbit-to-ground/BRIEF.md`). **THE WHOLE FILM, 2 is flown once and not before all of this is there:** ORBIT TO GROUND READY; the web with its rope at the galaxy (WHERE THE ROPE WENT), CRISP FROM NEAR, NO FRAME and FIXED RUNGS; the land's newest look if ONE LAND says so. Then: this branch's tools, 65c11138d's README, "To make it again", 19 minutes. Whoever does it finds the order here.
+
+## 26 December, 03:50Z: from the coordinator, who has seen THE WHOLE FILM: "This is the finest thing anybody has made here."
+**The take without the jump has time until 04:30Z.** Leave the three smaller things as they are, the blue rims too: nothing but the ball's drop and its clouds is to change. If the new take is worse anywhere else, say so; then the first one is shown.
+
+## 26 December, 03:48Z: 65c11138d, THE WHOLE FILM: seen, two pictures a second and the hard places one by one. It is what all of this was for. ONE MEND, then the same take once more
+From the web in the dark over the two holes, the golden spiral, its lanes, the sun in its rings, the blue ball, the snow range, the valley, to a river in full sun. The bank lies in the light. Not one cut.
+**The one thing that keeps it from the owner: 1:28.7.** The ball drops by a twentieth of the picture in one picture, a ghost of the old one stands over its upper rim, and in the same moment today's clouds are gone. In the middle of the finest part.
+1. **The middle glides:** the orbit's (row 121) goes over into the ground's (135) while the ball grows, over the last second or two before the hand-over, or the ground begins with the orbit's and glides after it. In your tree alone, uncommitted; what you find goes as two lines into your README for `claude/land-for-all`, which has the ground's hand-over.
+2. **The clouds of the ball go out over that same second or two,** not at the stroke.
+3. **Only if it is one line:** the blue rims round the two holes come within a fifth of a second at 0:21.6. If that pulse can be held still in the film's tree, do it. If not, leave it: it is the page's.
+**A limit: forty minutes in all, the take in it.** If the middle won't glide by then, say so; then this one is shown.
+Same minute, same way, same web, nothing else changed. Subject **THE WHOLE FILM, 2** with its second half cut from it, sheets, `leaps.py`, and twelve pictures round 1:28 one by one.
+
+## 26 December, 03:13Z: the coordinator has seen both sheets of 6b: GO for THE WHOLE FILM, right after the second half
+**The second half goes to the owner by itself as soon as it has been seen;** push it the moment it stands, don't keep it for the whole.
+For the whole film, beside what stands at 03:10Z:
+1. **Nothing in it that belongs to the pointer:** no brackets round a galaxy, no dotted loops round the holes. If the page only draws them because the pointer lies on something, take the pointer away or let that hand draw nothing in the film's tree. The fine edge of a hole itself stays.
+2. **Rolls 30 to 33 grow very empty before the galaxy comes:** three rolls a second there instead of two, coming on and going off gently. If that makes a leap, leave it at two: the emptiness is true.
+3. Subject **THE WHOLE FILM.** Sheet and `leaps.py` with it.
+
+## 26 December, 03:10Z: f71cc97d0, RIDE 6B: JUDGED, and it is right. The film's first half can be made
+All 44 stills seen. **For 0 to 34, where ride 6 had 17 as it shall be, 3 nearly, 12 not yet and 3 black: 27 as it shall be, 6 nearly (0, 8, 9, 22, 23, 34), 2 not yet (32 and 33, the specks), none black.** Counted beside ride 6 that makes 60 / 92 / 2 / 0 of 154. Finding the lost leaf and hearing it was your own doing.
+1. **The film's second half first,** it is running, you say.
+2. **Then THE WHOLE FILM as one take, with exactly this web** (562adbe49 with your four lines, the limit on). NOT 04c7b1e38: there the shape in the dark has lost half its threads, and the way out dies; the seam is on it. All conditions of 02:28Z hold; two rolls a second through the web, three from the arms to the sun.
+3. Before it nine seconds in motion, 24 to 35: do the threads go over into the galaxy's own evenly, and what do the specks at 32 and 33 look like when the film waits? If they stay: say it, and make the film all the same; I decide by it.
+**The mark:** the rope slides away from it from 18 on. That isn't wrong, one flies to a galaxy on a finer thread; but if another galaxy of 523 hangs on the great rope itself and has as good a world, no: the world of the hour comes first. Leave it.
+
 ## 26 December, 02:51Z: for ride 6b take `claude/the-seam` 04c7b1e38 (THE WEAVER GOES ON) instead of the one line: no clash with yours
 It has roll four in it as well. **The film's second half stays first.** Then 6b, rolls 0 to 48 from the shape in the dark, in 523, with your tool that waits.
 
