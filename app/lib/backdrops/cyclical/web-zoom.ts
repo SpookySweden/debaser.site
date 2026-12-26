@@ -1,4 +1,5 @@
 import { ZOOM_KERNEL } from './web-zoom-kernel';
+import { cleared } from './web-room';
 import { D, H, pow, tileOf, TILE, W, type Tile } from './web-zoom-law';
 import { pathOf, pulledIn, weighIn, type Pull, type Pulled } from './toward-pull';
 
@@ -145,6 +146,8 @@ export function ready(room: Room, run: Run): void {
   }
   room.back(mark);
   used(run.low);
+  // (Seconds go by till this piece of work is done: what the run left behind goes now.)
+  cleared();
 }
 /** Read by what is kept of it, as long as that is enough; then, or `whole` from the start, it is gone through again beside. `adds`: what is read now is kept beside what was, not in its place. */
 export function readsOf(room: Room, run: Run, whole = false, adds = false): Reads {
@@ -239,7 +242,9 @@ export function slopeIn(room: Room, { at, dim, cell }: Tile): number {
   const out = room.take(n * 16);
   const [re, im] = [out, out + n * 4];
   const mark = room.mark();
-  const [ar, ai, br, bi] = [0, 1, 2, 3].map(() => room.take(n * 4));
+  // (Two of the four lie in its own second half, which is laid out last: from the front, so that nothing is written over before it has been read.)
+  const [ar, ai] = [0, 1].map(() => room.take(n * 4));
+  const [bi, br] = [out + n * 8, out + n * 12];
   const F = (): Float32Array => new Float32Array(room.memory.buffer);
   F().set(at, re / 4);
   F().fill(0, im / 4, im / 4 + n);
