@@ -40,3 +40,6 @@ Growth's share is counted as two thirds of what the rim grows. Planted and seen:
 
 ## Not checked
 No real card has drawn it: the films are from a processor imitating one, and nothing is said about speed. No hand on a mouse: the wheel is the script's. The films begin with the ball put at 4.6 radii, not flown to.
+
+## The older checks (at `d6bef8268`'s code)
+`npm run verify` passes (types, lint, build). Green: rolls, even wheel, near ways, pause view, mark live, hole far, ground words, STARFIELDPLUS in OMEGA, terrain, both storms, turns on the ground, and this lane's three. **Two are red, and red the same way on 9f66740e7, run beside it here:** `check-starfieldplus-descent` (a pinned print of the groundwork), and LEAP's early case in `check-land-for-all` (the bank isn't reached when one rolls in before the land is ready: land-for-all's report, 23). In that case the leap on the flight is 2.40 degrees now, 10.3 there.
