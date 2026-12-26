@@ -508,6 +508,7 @@ claim(11, 'a child emptier than they are is fed before they eat', () => {
   assert.ok(emptier.eat > emptier.feed, `but whoever is emptier than their child still eats first (${emptier.eat}, ${emptier.feed})`);
   // Nor do they take back out of the hand of the hungrier child what they just gave.
   aged(village, kid, 2);
+  farm.stores.splice(0); // (no store anywhere: what there is to take is in the child's hand)
   const takes = (mine, theirs) => {
     heart(a, mine);
     heart(kid, theirs);
