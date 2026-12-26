@@ -22,6 +22,7 @@ export const RULES = {
   slowFor: 3000,
   visits: 2,
 };
+/** (Whoever puts it on puts `PASTS.on` on with it, past.ts, in the file: who kneads a body is told when the bodies are made, bodies.ts, and never again.) */
 export const LAND_WITHOUT_WATER = { on: false as boolean, /** Beside `on`: the dry worlds too, with air and no sea to speak of (`dry-square.ts`). */ dry: false as boolean };
 /** A world on which nothing flows, whatever it is called: no sea, and less than a tenth of a full air. */
 export const isDead = (w: Pick<World, 'kind' | 'hasSea' | 'thick'>): boolean => !w.hasSea && w.thick < 0.1 && w.kind !== 'gas' && w.kind !== 'anomaly';

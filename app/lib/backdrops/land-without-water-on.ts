@@ -242,7 +242,9 @@ export function makeDeadHand(): DeadLandHand {
       if (its !== null && its !== mine && takesWorld(its) && boot !== null && slowVisits < RULES.visits) { tired = false; take(its); } else if (its !== null && its === mine && files === null && !tired && boot !== null) { files = new Files(); files.dead(its); }
       const followed = its !== null && its === mine, t = followed && visit !== null ? (visit.terrain ?? null) : null; up = t === null ? Infinity : Math.exp(t.c.lh) * RADIUS;
       if (followed) lastThere = now; else if (its !== null && files !== null) { share = 0; drop(); } else if (files !== null && now - lastThere > RULES.left) drop();
-      if (mine !== null && files !== null && !sheets.has(mine)) { if (round === null) files.ask([]); const small = files.get(0, 5, 0, 0)?.small; if (small !== undefined) sheets.set(mine, small); }
+      // (The six coarsest squares come before all else, and are asked for here till they are there: the drawer by itself wants nothing under a ball it has no square of. Back at a world whose small sheet is kept nobody asked, and its land never came.)
+      if (mine !== null && files !== null && files.get(0, 5, 0, 0) === null) files.ask([]);
+      if (mine !== null && files !== null && !sheets.has(mine)) { const small = files.get(0, 5, 0, 0)?.small; if (small !== undefined) sheets.set(mine, small); }
       if (!followed && tired && slowVisits < RULES.visits) tired = false; // (a new visit)
       if (files?.failed || round?.helpers?.failed === true) { tired = true; slowVisits = RULES.visits; SEEN.failed = 'a helper ended'; }
       // How much of it is over today's.
