@@ -267,3 +267,17 @@ Beside the darkest fifth and the fine edges please also the brightest fifth: it 
 **A fault in the folds themselves, on the way:** in cloud 1 at 0.6, "none, folds not calmed", right of the middle, there are straight cuts and a cracked patch, like broken glass. With `calm` 0.5 nobody saw them. Find them before the folds go in.
 
 Meanwhile 2 and 3 of round 6 (no fog between stops; the drawn-out fold) go on as they are.
+
+## 00:46Z, 26 December: your report 5 read (d445ebd22): three corrections to what I had asked, for whoever takes round 6
+A model of a report: what isn't proved stands there as not proved. It changes three things in round 6:
+
+1. **The fog between stops: my recipe was wrong, yours is right.** Letting the last picture stand on holds walls of ANOTHER place, and gave the biggest jump of the film (29 of 255 against 13). Don't try it again. What you name instead is the way: **the walls themselves looked at anew, coarsely, and in time.**
+   - As the wheel turns, where it will stop is known. The first thing asked of the helper is one quick picture for THAT place with the walls alone, in coarse dots (a quarter of the dots each way is a sixteenth of the work), before anything finer. It goes up as it comes, and the finer one takes its place in the same frame, so nothing jumps.
+   - It is the more needed now that the thin gas goes down to a tenth: the gap between two stops will no longer be violet fog but black, and a cloud that goes out altogether.
+   - Hold it by what you measured: the greatest change of the mean from a picture to the next no more than today's page has on the same ride; and by the walls: in every picture at least half of the fine edges the TRUTH has at that place, seen at the same coarseness.
+2. **The corner at 0.79 is the cloud's own ledge.** The truth has it, so I take that back; and `steady` stays out, for you tried it on fourteen pictures and it brought none nearer. Only the wide dots make a box of it: fine if they have gone finer by the time one stands.
+3. **Fine edges are held against the truth and not against today's page,** which counts its own torn dots and the galaxy behind. You're right.
+
+**Left over from round 5, in this order after the round's own points:** fine edges between 1.7 and 0.8 at a quick stop (a tenth to a third of the truth's); the way in at 480 x 258, one in twenty (+0.49 and +0.88, 0.5 allowed); the memory ride that never went far out, so what is given back out there is still unknown.
+
+The order of round 6 now: a tenth of the gas, built; the quick coarse walls; the drawn-out fold; the small sheet NEBULA FOLDS as soon as it can be drawn, for me; the brown wall; then the film.
