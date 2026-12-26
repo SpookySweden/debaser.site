@@ -25,7 +25,11 @@ function next(): void {
         breathes = false;
         next();
       }, BREATH);
-      idle = setTimeout(laidDown, IDLE);
+      idle = setTimeout(() => {
+        laidDown();
+        // (While it is being laid down it is still held here: looked through once more, or it lies beside the next one.)
+        idle = setTimeout(rested, BREATH);
+      }, IDLE);
     }
     if (heavy(asked)) rested();
     // (What a leaf or a picture came with is still held while it is worked on: it goes a moment after.)

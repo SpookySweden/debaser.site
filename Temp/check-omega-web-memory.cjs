@@ -14,8 +14,8 @@ const PLANTS = {
   forgets: ['share', 'web-hold.ts', 'if (rank > 0 && sum > most) break;', 'if (sum > most) break;'],
   moved: ['store', 'web-throw.ts', "for (const name of ['from', 'first', 'balls', 'parts', 'stars'] as const)", "for (const name of ['from', 'first', 'balls', 'stars'] as const)"],
   stays: ['store', 'web-throw.ts', '  room.back(to);\n}\n/** The leaves of a patch told', '}\n/** The leaves of a patch told'],
-  dropped: ['rests', 'web.worker.ts', 'goes !== undefined) rested();', 'goes !== undefined) laidDown();'],
-  sleeps: ['rests', 'web.worker.ts', 'idle = setTimeout(laidDown, IDLE);', ''],
+  dropped: ['rests', 'web.worker.ts', 'if (heavy(asked)) rested();', 'if (heavy(asked)) laidDown();'],
+  sleeps: ['rests', 'web.worker.ts', '        laidDown();\n', ''],
   kept: ['runs', 'web-zoom.ts', 'its.at = new Float32Array(manyOn(its.on) * 512);', 'its.on.fill(1);\n    its.at = new Float32Array(manyOn(its.on) * 512);'],
 };
 const run = (args) => new Promise((done) => { let said = ''; const p = spawn(process.execPath, ['--expose-gc', '--max-old-space-size=5000', __filename, ...args]); p.stdout.on('data', (d) => { said += d; }); p.stderr.on('data', (d) => { said += d; }); p.on('close', (code) => done({ code, said })); });
