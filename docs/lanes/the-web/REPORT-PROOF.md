@@ -21,7 +21,9 @@ Seen in the page itself (built, mock data, `?journey=cloth`, an hour of 30 minut
 | *joined* | **no: after 97 s** | threads there | 0.7 to 1.1 |
 | *joined*, the limit lifted | yes | threads there, to every edge | 1.0 to 1.3 |
 
-**At the page's own hour, 60 minutes, begun at minute 12, too:** the joined line asks for its last patch at 88 s, hears it at 94, and after that only the way to one galaxy is asked for, no patch and no leaf of the map's web, to the end of the run at 190 s and beyond.
+**At the page's own hour, 60 minutes, begun at minute 12, too:** the joined line asks for its last patch at 88 s and hears it at 94. Then for two minutes nothing is asked for but the way to one galaxy; at 216 s one single leaf, on the second way in; and nothing more of the map's web up to the end of the run at 305 s.
+
+`stills/proof-11-an-hour-of-60-minutes.png`, left the joined line, right web-memory alone; rows: 100 million in, 30 million, 100 million out (last row: the joined line's second round, out of place and at 30). Joined: at 100 million blocks, at 30 the web, on the way out a torn edge. Web-memory alone: **at 30 million black, after 25 s of rest,** and dim on the way out; it does go on asking.
 
 So the join didn't make it; the seam's branch had it already. **And the limit costs something by itself:** with web-memory alone nothing stands still, but in half a minute of rest the leaves of what one looks at don't come: four patches were asked for one after the other (77 to 109 s) before one leaf of the depth in the picture. This machine is slow (a patch 5 to 15 s), a visitor's is quicker; the order is the same.
 - **For the seam and web-memory together:** what the coming chain waits for has to count as in the picture, or the old chain's patches have to go one by one as the new ones come.
@@ -40,6 +42,10 @@ So the join didn't make it; the seam's branch had it already. **And the limit co
 | `map`, `d1`, `d2`, `d3` | the same to the last cell | |
 | `1-4`, `2`, `shape` | 64, 62 and 29 in 100 cells differ | **one-cloth's alone:** *before*, *cures* and *seam* are the same to the last cell; *cloth* and *joined* are the same to the last cell. It is one number: `OUT.near` 0.93, now 0.91, the whole 2 in 100 larger, as its report says. With that number put back the joined line gives the picture of before, not a cell apart. To the eye: the same web, from a little nearer |
 | `d4`, `d5`, `dice3`, `knot4`, `knot5`, `ride5` | still running | |
+
+## 2. The page's memory beside `main`'s: the joined line's numbers don't count yet
+Twice in and out, the web's part of the hour all the while (an hour of 30 minutes from minute 5), `Temp/WEB-MEMORY/meter.cjs`; MB of the tab's own process: as it stood / after clearing up. **From the first way in at 100 million on the web stood still (above): a page that makes nothing holds little.** To be measured anew on THE WEB GOES ON.
+MEMTABLE
 
 ## 3. The red claims
 ### `leaps`, while the hour runs on: RED still (4,864 of 82,944 cells at once beside 469). No join cures it. Cause found
