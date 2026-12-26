@@ -8,7 +8,7 @@ import type { StarSystem } from '../universe';
 import { looking } from '../../seeing/looking';
 import { GAS_DECK, deckOf } from '../giants';
 import { scratch } from '../draw-lists';
-import { isReady, makeReady, practise } from './ahead';
+import { giveOnce, isReady, makeReady, practise } from './ahead';
 import { drawGas, drawGasRing, type GasView } from './draw';
 import { type GasLook, dyedBy, gasOf } from './looks';
 import { hereOf, letGo, orderGas, skinOf } from './helper';
@@ -44,6 +44,7 @@ let orders: WeakRef<StarState> | null = null;
  */
 export function gasAhead(state: StarState): void {
   if (!GAS_WAY.on || !state.features.omega) return;
+  giveOnce();
   const { visit } = state, one = visit === null || visit.planet < 0 ? null : gasKnown(state.systems, visit.system, visit.planet);
   if (one !== null) { orderGas(one); if (orders?.deref() !== state) orders = new WeakRef(state); } else if (orders?.deref() === state) { letGo(); orders = null; }
   if (!makeReady(one === null ? null : hereOf(one.key), one !== null, state.w, state.h) && one !== null) practise(one.look, state.clock);

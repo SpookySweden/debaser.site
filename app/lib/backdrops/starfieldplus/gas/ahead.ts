@@ -8,6 +8,23 @@ import type { GasLook } from './looks';
 import { leaveRings, noRings, tellRings } from './rings';
 import { leaveRows } from './rows';
 import type { Skin } from './skin';
+import { GAS_WAY } from './way';
+
+/**
+ * A buffer goes to a helper thread and back with every ring and every asking for rows. The first one ever given away that more than one array looks into makes Chromium throw away ALL the quick code it has made
+ * over arrays (it was made believing no buffer is ever taken from under several of them), some two hundred functions of the whole page's, and make it again: one picture of 90 to 150 ms, wherever one was. It
+ * happens once in a page's life; so it is brought about as the page opens, when there is nothing to throw away yet. (Its name there: the ArrayBufferDetaching protector. `Temp/gas-air/given.cjs`.)
+ */
+let given = false;
+export function giveOnce(): void {
+  if (given) return;
+  given = true;
+  if (typeof structuredClone !== 'function') return;
+  const room = new ArrayBuffer(64), one = new Uint8Array(room), two = new Uint32Array(room, 32, 4);
+  one[0] = two.length;
+  structuredClone(room, { transfer: [room] });
+}
+if (GAS_WAY.on) giveOnce();
 
 /** The heights it is practised at (radii over the tops), from the whole ball to the deep; so many pictures at each, on a sheet so wide and high. */
 const HEIGHTS = [2, 0.4, 0.05, 0.004, 0.0025, 0.0008, -0.0015, -0.004], EACH = 15, WIDE = 150, HIGH = 81;
