@@ -135,4 +135,4 @@ Branch `claude/the-web`. All switches are off (`JOURNEY`, `UNDER`, `LAST_GULF`);
 - **What stays:** inside the block nothing is touched, the map keeps its galaxies and threads. The box about it is another one, in every universe. Up to 0.36 beyond a face the longest waves are the block's own over again.
 - **What isn't as in nature:** 1.20 against 1.01 at the level faces. In 456 an upright thread still stands near each side of the map; in 500 none.
 - **Claims:** `walls` in `check-omega-web-depth` asks both cloths now, the first at three universes, bar 1.3 (it was 3, on the fine one alone); planted: no waves made to agree, and the old short way: both red. All 84 claims of that check hold. **Cost:** the first cloth 4.8 s where it was 4.0, in a helper, on this slow machine.
-
+- **Board** (`board/13/`): everything inside the map cell for cell as before; `shape`, `2`, `1-4` have another web beyond the map, as full and as fine, without the boxy order of before. **Film** (`film/round-12-no-frame.mp4`): no light leaps by more than 19 in 100, 7.3 ms in the middle, 14.3 one in twenty. `npm run verify` and the way out's claims (`check-omega-out`) hold.
