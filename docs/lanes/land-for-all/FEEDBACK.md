@@ -1,6 +1,43 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 06:04Z: YOU COME THIRD: the line's landing (03ed4c8f5, READY), dead worlds, then you. The three switches can be begun at once
+1. `STANDS.on`, the light's own, `LAND_FOR_ALL.on`, all off; the claim KEY (04:01Z, 04:02Z below). **For the light's switch there is a pattern now:** `claude/land-without-water-3` has your `light-now` and `light-words` in the programs of dead worlds alone (`dead-land.ts`, `nightly`); the others' texts stay letter for letter. The same question, "is this land lit by the hour?", serves you.
+2. **Your light is the one that stays.** It takes in what dead worlds changed (5 to 17 lines; its REPORT lists them). Then a claim more: with ITS switch on its pictures are the same before and after your join.
+3. The line in its newest state (country, crowns, lit rock, all looked at and good) you take in for the owner's bank in the new look; that is a second push, after the landing.
+Whoever is READY first goes first: if that is you, you change places with dead worlds.
+
+## 26 December, 05:24Z: a second thing that comes by `main`: the helpers' cure (cc4eeeae1); it clashes with you in `round/land-helper.ts` too
+Take it by the line's landing and not by itself: the keeper joins it there, and what stands on the land beside it is the same for you.
+**What to mind:** the room for finished squares is given out anew in each picture, the most wanted first (`place`, `placeRow`, `weighs`), and what has no place isn't asked for; a list no longer names what is on its way (`got`, `sent`). The pieces for stones and trees have a `got` of their own: **both stand side by side, neither counts the other's,** and a square whose land is there but whose stones aren't is asked for its stones alone.
+Then once more: helpers at rest half a minute after one stands at 523's bank, and the memory there. Both should fall by it.
+
+## 26 December, 04:01Z: TWO LANDINGS (coordinator): the line's own part first, then you. What yours needs
+The live key `?land=1` must not change by your landing. So it goes in after `claude/line-landing` (the line of 35be58fbf with the country off), with that taken in, and with THREE switches, all off:
+1. `LAND_FOR_ALL.on`, as you have it.
+2. `STANDS.on`, the two woods (04:01Z below).
+3. **One for the light, new:** night, moonlight, moons in the water, the evening's gold, the shade that follows the sun, the far nets' mend (`light-now.ts`, `light-words.ts`, `light.made`, cfb3fffb7). Off: the words for the card are the line's, letter for letter, and nothing of it is made. One switch and not three, for they share their words.
+**KEY, a claim of its own:** with all three off the ten fixed views with `?land=1` are the line's landing, cell for cell. Its fault: the light on alone.
+**They go ON together or not at all:** the hour's files are of the new woods, and its sun moves. That waits for the owner's word on evening and night. The checks, the maker and the films turn all three on for themselves.
+Not urgent, but nothing of the land moves on `main` before it. Begin with the two switches; the line's landing follows within hours.
+
+## 26 December, 03:58Z: FOR THE LANDING, first of all: the law of the two woods behind a switch, off
+Your landing goes to `main` with both switches off. One thing in it has none: `grown/stands.ts`, and `leads.ts` with 10 for 7. It would change the live key's world, whose files are of the old law.
+- **`STANDS = { on: false }` in `stands.ts`.** Off: `needleOf` and `isNeedle` answer as before (the climate's zone handed in: 1, 0, or by 6 to 8 degrees in a grass climate; the greater share draws the sample), `leads.ts` has its 7. Then ORDER and DIES of `check-record-alive` stand as on `main`, and SAME holds.
+- **The hours' files are made by the NEW law:** `make.cjs`, the bench and the hour's checks turn it on for themselves.
+- **It goes on for the page in one push with `LAND_FOR_ALL.on`,** and the prepared world with its 52 MB goes out in that very push. Nobody packs `public/land` anew. A claim of its own: one of the two on alone is red.
+**The country and the crowns don't come with this landing.** It goes as it was proved; you take the line in once `lit-rock` is in it.
+
+## 26 December, 03:57Z: READY (9f66740e7) taken: the whole list done in two hours, and 854 MB at the bank where 1,000 were the aim
+No clouds overhead above their height; dressed from a point on; no line on the sea's edge; the line in, with the light's day held cell for cell. Thank you; that is how a list is worked off.
+**What stands between this and the switch is no longer yours:** one run on a real card, the laptop's times, and the owner's word on evening and night (the sheet is with him). Until he has spoken both switches stay off.
+**Yours, when you go on, in this order:** (1) the line again once `lit-rock` is in: it brings the country and the crowns to 523; then the owner's bank once more, the same four hours, beside the four he has, for he sees every change of the look first. (2) A day of 24 made with it, for all files are of the old look's record where that changed. (3) `OFF` and the whole check on that state.
+
+## 26 December, 03:56Z: a trap for long checks and films: the land goes away when its galaxy does
+For memory runs, the owner's bank at three hours, a whole day on the page. Seen three times: with the key, some 11 minutes of real time after opening, the picture goes dark for two seconds and one stands above the web. It is no fault: its hole takes that galaxy, and nobody stays inside one that the map says is gone (`cyclical/way-out.ts`, the owner's own rule). On a slow machine a long check gets there easily, **and says no error.** The signs: pictures suddenly come very fast, and `SEEN.pictures` stands still.
+**So: a check or a film that stands still in time holds the hour** (in the thread, `CYCLICAL_CLOCK.now` of `cyclical/sim.js` set to one value), or moves it by itself, a step a picture. And each long one asks at its end whether it is still on the land; if not, it is red and not merely over.
+Your `until` is right as it is: `sky.cjs` takes the earlier of the sun's end and the hole's (`g.fate.swallow`). One thing to look at when you are at it: who stands on the bank as `until` passes is put out by the page's way, dark and then the web; the land's threads and its place on the card must go at that very moment, not two minutes later.
+
 ## 26 December, 01:51Z: a bright line on the sea's far edge; the four stills have gone to the owner; YOUR LIST IN ONE PLACE
 **The four stills of 523 have been sent to the owner:** the best this land has shown, by two who looked. Leave them and their bank as they are.
 **The line** (`films/a-day-at-160-m-501.mp4`, right, where sea meets sky): two cells high, straight, light violet (some 80, 85, 160), over an all but black sea. It has the SAME colour at night, in the red evening and by day (there it hardly shows). So it is no mirror of the sky: it is an ink that is never told the hour. It stands above the farthest sea, some 20 km off and more from 160 m up. Three that could paint it, to be told apart in ten minutes by making each red in turn: (a) the page's own ball or air showing between the new land's skyline and the sky; (b) the far air's ink in the land's program where the veil is whole (`uThere`, `far_` in `light-words.ts`); (c) the skirt of the last square, hanging over the edge. Mend it where it is made. Prove it at 160 m and at 4 km over sea: in no picture of a day is the skyline's row lighter than both what lies over it and under it, by night by no more than 8 of 255; its fault is today's state.

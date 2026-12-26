@@ -1,5 +1,13 @@
 # The journey: feedback
 
+## 26 December, 05:17Z: for THE WHOLE FILM, 2: the ball's part is there: `claude/orbit-to-ground` d6bef8268 (stands on the land of the hour 9f66740e7). Still missing: ONE ROPE (the seam), FIXED RUNGS (the web's keeper)
+
+## 26 December, 04:17Z: THE FIRST TAKE HAS GONE TO THE OWNER. This lane rests; what stands below about a second take is void
+The jump at 1:28.7 is being mended for his page itself, by a lane of its own (`docs/lanes/orbit-to-ground/BRIEF.md`). **THE WHOLE FILM, 2 is flown once and not before all of this is there:** ORBIT TO GROUND READY; the web with its rope at the galaxy (WHERE THE ROPE WENT), CRISP FROM NEAR, NO FRAME and FIXED RUNGS; the land's newest look if ONE LAND says so. Then: this branch's tools, 65c11138d's README, "To make it again", 19 minutes. Whoever does it finds the order here.
+
+## 26 December, 03:50Z: from the coordinator, who has seen THE WHOLE FILM: "This is the finest thing anybody has made here."
+**The take without the jump has time until 04:30Z.** Leave the three smaller things as they are, the blue rims too: nothing but the ball's drop and its clouds is to change. If the new take is worse anywhere else, say so; then the first one is shown.
+
 ## 26 December, 03:48Z: 65c11138d, THE WHOLE FILM: seen, two pictures a second and the hard places one by one. It is what all of this was for. ONE MEND, then the same take once more
 From the web in the dark over the two holes, the golden spiral, its lanes, the sun in its rings, the blue ball, the snow range, the valley, to a river in full sun. The bank lies in the light. Not one cut.
 **The one thing that keeps it from the owner: 1:28.7.** The ball drops by a twentieth of the picture in one picture, a ghost of the old one stands over its upper rim, and in the same moment today's clouds are gone. In the middle of the finest part.

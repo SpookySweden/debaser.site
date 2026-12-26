@@ -108,3 +108,50 @@ whole picture, then of its parts. A picture over 25 came 20 and 21 times in 14 s
 
 So the practising is no longer one small piece once the ball beside it is large, and the first near clouds are met for the first time
 while the two balls go over into each other. Luke's own computer has the same places, dearer (36 to 73 ms).
+
+## The ringed world in the owner's window, by a click: misses by its slow pictures, nearly all IN THE FLIGHT (the shipper, 26 December, 04:18Z)
+
+22d80cbfd, HOME 0 3, 600 x 323, in among its clouds to zoom 0.006, 26 s, six pairs. Off -> on, middle / one in twenty, ms:
+
+| Stretch | Off -> on | Over 35 ms, six pairs together | |
+|---|---|---|---|
+| the whole | 9.8 / 15.6 -> 10.4 / 17.6 | **32 -> 52** by the clock; by the thread's own work 31 -> 33 | **misses (two more allowed)** |
+| the flight's first second | 9.9 / 35.4 -> 10.5 / 39.3 | 16 -> 21 | |
+| **the flight after it** | 7.9 / 18.0 -> 9.8 / 22.4 | **2 -> 22** | here is most of it |
+| the first second there | 15.3 / 28.9 -> 12.6 / 17.0 | 12 -> 0 | today's hitch is gone |
+| among its clouds | 10.3 / 15.0 | 9, in six runs | fits |
+
+**Where, the same in every run:**
+1. **In the flight, 0.8 to 2.3 s after setting off** (8.6, 8.3, 8.1 and 7.0 s before arriving): 36 to 50 ms, up to 69 in the picture 8.5 s before. To the green world by a click there was hardly any of it (0 -> 1): so ask what the RINGED one makes there that the green one doesn't.
+2. **The first near clouds,** 3.0 to 3.4 s after arriving, zoom 0.025 to 0.023: 37 to 80 ms, once or twice in five runs of six. It is the very piece you have as point 3 above; by a click to the green world it lies at 3.1 to 3.4 s, by the wheel at 0.4 to 0.8 s after the air. **One piece behind all three flights: mended once it helps everywhere, so it comes first.**
+
+**Look at this before you mend the flight:** by the clock there are 20 more slow pictures, by the drawing thread's own work only 2. So in the flight most of what is new is not work of that thread: it is held up. By what isn't known (a helper that takes its turn, memory being cleared, waiting for the card are guesses). Name it first; smaller pieces of drawing won't mend a wait.
+
+**The three flights in the owner's window now:** the green world by a click holds (28 -> 26), by the wheel misses (13 -> 32), the ringed one by a click misses (32 -> 52). The laptop's six pairs follow. **GAS AIR 2 READY means all three hold,** none of them bought with another.
+
+## The laptop: none of the three flights holds, and the root is one: THE AIR COMES LATER THERE THAN YOU RECKON WITH (the shipper, 26 December, 04:41Z)
+
+22d80cbfd beside `main`, 480 x 258, six pairs a flight, 44 to 58 pictures a second. The bar: at most two more pictures over 35 ms of the thread's own work.
+
+| Flight | Middle / one in twenty, ms | Over 35 ms, six pairs together | The air stands |
+|---|---|---|---|
+| green, by a click | 7.4 / 15.9 -> 10.0 / 21.6 | 32 -> 54 | 1.0 to 1.6 s AFTER arriving, six of six (owner's window: there already) |
+| green, by the wheel | 8.6 / 15.9 -> 10.6 / 30.0 | 12 -> 95 | 6.6 to 8.4 s after (owner's window: 4.0 to 4.4) |
+| ringed, by a click | 7.8 / 13.6 -> 10.0 / 20.7 | 51 -> 92 | in time, for its flight is longer |
+
+So on the laptop a click on the green world is flown as the wheel is: the old ball, the air growing beside it, practising and the going over, all while one is still rolling.
+
+**Where the slow ones lie:**
+1. **In the flight,** the places of the owner's window: 7.2, 6.8 and 6.0 s before arriving by a click; 8.8, 8.5 and 7.1 on the ringed one: 45 to 93 ms.
+2. **By the wheel, 1.0 to 2.1 s after arriving, zoom 0.22 to 0.13,** five to eight a run, 40 to 65 ms: before the air, and hardly there in the owner's window.
+3. **Zoom 0.066, still before the air** (3.4 to 3.8 s): 48 to 74 ms, five runs of six. **The first near clouds** (zoom 0.023, 3.6 to 3.8 s by a click): 44 to 88 ms, five of six.
+4. Among the clouds the ringed one has 9.9 / 16.4, but thirteen over 35; the green one 12.6 / 23.9.
+
+Between arriving and the air 98 of 100 of the slow pictures' time is the page's own thread. **Mind that figure:** with three helpers at work on few processors the same work takes the page's thread longer, and that counts as its own. It says "not idle", not "nothing to do with the helpers".
+
+**What this changes in your order:** the machine isn't quick enough for a plan that only works when the air is there in time.
+- **Reckon with an air that isn't ready:** whatever is made for it may then take only what a picture has to spare, however late the air gets. A late air is allowed; a jerking flight isn't.
+- **Ask whether three helpers are too many on four processors or fewer:** time the same flight with one and with two.
+- Then the first near clouds, as before: they are in all of it.
+
+**What holds everywhere is arriving itself** (the ringed one's first second there: 12 slow ones -> 0). Don't lose that. **READY means the three flights, on both machines.** The memory on the laptop is measured when the times hold.
