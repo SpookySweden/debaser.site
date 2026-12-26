@@ -147,15 +147,20 @@ export function lavaOf(w: World, l: number, f: number, i: number, j: number, off
   const side = 2 / 4 ** l, step = side / CORE, M = CORE / 4 + 5, P: Three = [0, 0, 0], had = [0, 1].map(() => new Float64Array(M * M).fill(9));
   /** The lie at large at a node (every fourth sample, eight before the first of the core), moved aside or not. */
   const at = (moved: number, r: number, c: number): number => {
-    const o = r * M + c, was = had[moved][o]; if (was !== 9) return was; const x = c * 4 - 8, y = r * 4 - 8; facePoint(f, -1 + i * side + x * step, -1 + j * side + y * step, P);
+    const o = r * M + c, was = had[moved][o]; if (was !== 9) return was; const x = c * 4 - 8, y = r * 4 - 8, X = x + EDGE, Y = y + EDGE;
+    // (On the map's finest level a sample is as wide as what is asked at large: the square has it already.)
+    const has = moved === 0 && l === MAPPED && X >= 0 && Y >= 0 && X < SIDE && Y < SIDE ? Y * SIDE + X : -1; facePoint(f, -1 + i * side + x * step, -1 + j * side + y * step, P);
     if (moved === 1) { const k = (Math.min(SIDE - 1, Math.max(0, y + EDGE)) * SIDE + Math.min(SIDE - 1, Math.max(0, x + EDGE))) * FIELDS; for (let n = 0; n < 3; n += 1) P[n] += off[k + n]; const len = Math.sqrt(P[0] * P[0] + P[1] * P[1] + P[2] * P[2]); for (let n = 0; n < 3; n += 1) P[n] /= len; }
+    if (has >= 0) return (had[0][o] = overLava(p, P[0], P[1], P[2], h[has], own[has] > 0));
     const z = sample(w, P[0], P[1], P[2], AT_LARGE, false); return (had[moved][o] = overLava(p, P[0], P[1], P[2], z, PAST[4] > 0));
   };
   for (let R = 0; R + 2 < M; R += 2) for (let C = 0; C + 2 < M; C += 2) {
     const a = at(1, R, C), b = at(1, R, C + 2), c = at(1, R + 2, C), d = at(1, R + 2, C + 2), dry = a >= MOST_OVER && b >= MOST_OVER && c >= MOST_OVER && d >= MOST_OVER; if (dry || (a <= -MOST_OVER && b <= -MOST_OVER && c <= -MOST_OVER && d <= -MOST_OVER)) continue;
     for (let y = Math.max(0, R * 4 - 8 + EDGE); y < Math.min(SIDE, R * 4 + EDGE); y += 1) for (let x = Math.max(0, C * 4 - 8 + EDGE); x < Math.min(SIDE, C * 4 + EDGE); x += 1) {
       const u = (x - EDGE + 8) / 4, v = (y - EDGE + 8) / 4, r = Math.min(R + 1, Math.floor(v)), c_ = Math.min(C + 1, Math.floor(u)), p_ = u - c_, q = v - r, even = (m: number): number => (at(m, r, c_) * (1 - p_) + at(m, r, c_ + 1) * p_) * (1 - q) + (at(m, r + 1, c_) * (1 - p_) + at(m, r + 1, c_ + 1) * p_) * q, k = y * SIDE + x;
-      facePoint(f, -1 + i * side + (x - EDGE) * step, -1 + j * side + (y - EDGE) * step, P); const its = overLava(p, P[0], P[1], P[2], h[k], own[k] > 0); out[k] = even(1) + its - even(0) < 0 ? 1 : 0;
+      facePoint(f, -1 + i * side + (x - EDGE) * step, -1 + j * side + (y - EDGE) * step, P); const its = overLava(p, P[0], P[1], P[2], h[k], own[k] > 0), U = (u - C) / 2, V = (v - R) / 2;
+      // (Where nothing is moved the lie at large is so even on finer levels that every eighth sample tells it.)
+      const large = l > MAPPED + 1 ? (at(0, R, C) * (1 - U) + at(0, R, C + 2) * U) * (1 - V) + (at(0, R + 2, C) * (1 - U) + at(0, R + 2, C + 2) * U) * V : even(0); out[k] = even(1) + its - large < 0 ? 1 : 0;
     }
   }
   return out;

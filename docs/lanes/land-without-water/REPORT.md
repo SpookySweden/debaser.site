@@ -41,6 +41,13 @@ Over 34 degrees of sun the land near by went on growing lighter and yellower tha
 
 - In 5 at 14.3 s, some hundred metres up, the brow of the hole is a few straight pieces for a moment, till its finer land is there.
 
+## B5. A square's 37 ms: tried once, left
+`past.ts` came to `main` byte for byte as this branch has it, so nothing had to be joined. In a copy `basin` and `scarp` took one word more, left out by everybody else: who tells them how a wall varies along its way (`varies`, `spurs`, `slid`). `dead-fast.ts` asked those three at every fourth sample where their waves are wide enough, laid them between by a cubic, eight samples at a time and only where a wall stands. It held against `sample` (0.017 of a sample at the most). **It saves 7 in 100, some 3 ms of 37, not 6: so it isn't in,** and `past.ts` needs no new word. The change is described here should somebody want it; nothing of it is kept.
+**What my torn borders cost:** measured in pairs in one process, old and new in turns, a square takes 10 in 100 longer than in the first session, some 4 ms: the lava's edge, asked at large twice, is most of it, and only in squares where a border lies.
+
+## FOR WORLDS 2 (new)
+In `varies` (`past.ts`) the loop's `o += 1` comes before `a = o === 0 ? 0.21 : a * 0.52`, so 0.21 is never taken: the waves stand 0.31, 0.16, 0.084, 0.044 high and not 0.31, 0.21, 0.11, 0.057. The walls look right as they are; only the words and the sums don't agree.
+
 ## FOR THE LINE (new)
 `tearLight(l, ...)` in `paper.ts` gives `l` back untouched where `uLined` is over 0; the country's joiner sets the same call beside its own `l`. Claim LIGHT draws the look on a card with water: 0 of 192,000 cells differ. **Asked again after that join.** Green worlds have the same hard end of the day at 0.01, hidden more by their softer shade. `squares.ts` `cornersOf` asks `overBlocks` only where a square has `bare`.
 
