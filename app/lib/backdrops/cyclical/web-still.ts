@@ -72,6 +72,26 @@ const NONE = new Float32Array(0);
 /** (There are no points in it.) */
 const NO_LOOK: Look = { about: [0, 0, 0], open: 1, near: 0, clear: 1e-3, haze: 1, from: 1, cap: 8, cut: null };
 export type Strand = { dot: number; off: readonly [number, number]; /** How far behind the plane one looks at it lies (picture widths). */ behind: number };
+/** A kernel never gives anything back. So where what lies in it has become so much less than it is large (`spare`, bytes, and `beside`, what a picture needs above the leaves), the leaves that stay move into another, and the old one goes. */
+const TIGHT = { spare: 5e7, beside: 4.5e7 };
+function tight(store: WeaveRoom, all: readonly Held[]): WeaveRoom {
+  const list = all.flatMap(({ leaves }) => leaves).sort((a, b) => a.from - b.from);
+  const bytes = list.reduce((sum, leaf) => sum + leaf.bytes, 0);
+  if (store.memory.buffer.byteLength < bytes + TIGHT.beside + TIGHT.spare) return store;
+  const to = newWeaveRoom(64);
+  const at = to.take(bytes + TIGHT.beside);
+  to.back(at);
+  const [from, into] = [new Uint8Array(store.memory.buffer), new Uint8Array(to.memory.buffer)];
+  for (const leaf of list) {
+    const place = to.take(leaf.bytes);
+    into.set(from.subarray(leaf.from, leaf.from + leaf.bytes), place);
+    const by = leaf.from - place;
+    for (const name of ['from', 'first', 'balls', 'parts', 'stars'] as const) leaf[name] -= by;
+    if (leaf.kept !== null) leaf.kept = { ...leaf.kept, at: leaf.kept.at - by, ids: leaf.kept.ids - by };
+  }
+  for (const held of all) held.room = to;
+  return to;
+}
 export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: Float32Array; ms: number; deep?: number; least?: number; ink?: Uint32Array; deeps?: Uint8Array; strand?: Strand | null; strands?: Strands } | null {
   const leaves = new Map<number, { held: Held; there: boolean[] }>();
   /** All leaves lie in it, and above them whatever a picture needs. */
@@ -97,6 +117,7 @@ export function makeStills(): (asked: StillAsked) => { lit: Float32Array; far: F
         for (let way = 0; way < 3; way += 1) if (gone(id, way)) [its.there[way], its.held.stage[way]] = [false, -1];
         if (live !== undefined && !live.includes(id)) leaves.delete(id);
       }
+      store = tight(store, [...leaves.values()].map(({ held }) => held));
     }
     if (leaf !== undefined && (live !== undefined || cloths.has(leaf.name))) {
       const its = leaves.get(leaf.name) ?? { held: holdNone(leaf.wide, (store ??= newWeaveRoom(64))), there: [false, false, false] };

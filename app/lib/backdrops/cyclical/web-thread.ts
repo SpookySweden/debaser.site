@@ -24,9 +24,11 @@ const leafLists = ({ first, balls, parts, stars, blocks, kept }: NonNullable<Tol
 const carried = ({ grains, places, falling, falls }: Moment): ArrayBuffer[] => [...grains.flatMap(listsOf), ...[...(falling ?? []), ...(places === null ? [] : [places.at]), ...(falls === undefined ? [] : [falls])].map((list) => list.buffer as ArrayBuffer)];
 /** After one of these a helper has much to give back (`web.worker.ts`): its kernel, and lists as large as what it made. A leaf laid beside the others for the pictures leaves only itself. */
 export const heavy = ({ under, hairs, leaf, toward }: ToWebThread): boolean => under !== undefined || hairs !== undefined || leaf !== undefined || toward !== undefined;
-/** All that can be is let go (`web-room.ts`). */
-export function rested(asked: ToWebThread): void {
-  if (heavy(asked)) restRoom();
+/** What a piece of work left behind goes (`web-room.ts`); its kernel stays for the next. */
+export const rested = (): void => cleared();
+/** Nothing more to do: the kernel goes too. */
+export function laidDown(): void {
+  restRoom();
   cleared();
 }
 /** The helper's side. `own`: this thread is the helper's alone, so its sines may be made everybody's (`web-same.ts`). */
@@ -355,8 +357,11 @@ function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
   const list = makeList();
   /** What it has in hand; null: nothing. */
   let weaves: Asks | null = null;
+  /** Which ways of which patches have been let go since the last leaves came. */
+  const went = new Set<string>();
   const may = (looked: Looked): ((name: number, way: number) => boolean) => rests?.room(looked, (name, way) => {
     list.forget(name, way);
+    went.add(`${name} ${way}`);
     if (weaves?.name === name && weaves.way === way) weaves = { ...weaves, name: NaN };
   }) ?? (() => true);
   const nothing = { id: 0, u: 0, n: 0, spread: 0, minute: 0 };
@@ -371,10 +376,15 @@ function startWeaving(heard: (patch: Patch | null) => void): Weaving | null {
     // (Its way was let go while it was woven: it is no part of anything.)
     const dropped = weaves !== null && Number.isNaN(weaves.name);
     weaves = null;
+    went.clear();
     if (!dropped) {
       for (const one of [told, ...(told.more ?? [])]) {
         const stage = list.told(one);
-        if (one.woven !== null) rests?.leaf(one, stage, { bytes: bytesOf(one.woven), got: one.at + 1 });
+        if (one.woven === null) continue;
+        rests?.leaf(one, stage, { bytes: bytesOf(one.woven), got: one.at + 1 });
+        // (Each is made room for as it comes, and not all together afterwards. Should this very way go for it, it begins again from its first leaf.)
+        if (looked !== null) may(looked);
+        if (went.has(`${one.name} ${one.way}`)) break;
       }
     }
     weave();
