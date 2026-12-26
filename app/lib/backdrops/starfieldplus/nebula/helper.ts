@@ -69,7 +69,7 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
   const nameOf = (b: Block): string => `${b.name}/${b.side}`;
   let hushed = false;
   const line: { id: number; block: Block; work: Generator<void, Volume, void> | null }[] = [];
-  const patient: { id: number; drops: boolean; work: Generator<void, Tile[], void> }[] = [];
+  const patient: { id: number; drops: boolean; gives?: boolean; work: Generator<void, Tile[], void> }[] = [];
   let word = now();
   /** A word now and then, or the page would take so long a silence for a helper that has failed, for good. */
   const still = (): void => {
@@ -228,9 +228,10 @@ export function makeHelper(say: (msg: FromHelper, transfer: ArrayBuffer[]) => vo
       }
       if (msg.type === 'look' && (slices || msg.patient === true || msg.gives === true)) {
         // (The fine fire of what one looks at goes before a sky that is six seconds' work.)
-        const work = { id: msg.id, drops: msg.patient === true, work: patiently(msg) };
-        // (And so does a picture made ahead: it only gives way to a quick one of where the wheel will stop.)
-        if (msg.fires !== undefined || msg.gives === true) patient.unshift(work);
+        const work = { id: msg.id, drops: msg.patient === true, gives: msg.gives === true, work: patiently(msg) };
+        // (And so does all that only gives way to a quick one of where the wheel will stop, one after another.)
+        // (The next picture before the rest of the fine fire of this one.)
+        if (msg.fires !== undefined || msg.gives === true) patient.splice(patient.findLastIndex((q) => q.gives === true) + 1, 0, work);
         else patient.push(work);
         return;
       }
