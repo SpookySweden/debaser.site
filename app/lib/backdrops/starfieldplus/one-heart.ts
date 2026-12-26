@@ -1,4 +1,4 @@
-import { cosTurn, discAt, DOTS, layDiscs, layDots, luck, ONE_HOLE, RING, roomIn, sinTurn, soft, starsOf, weightOf, type Meal, type Plane } from '../cyclical/one-hole';
+import { cosTurn, discAt, DOTS, HEATED, layDiscs, layDots, luck, ONE_HOLE, RING, roomIn, sinTurn, soft, starsOf, weightOf, type Meal, type Plane } from '../cyclical/one-hole';
 
 /**
  * ONE BLACK HOLE, EVERYWHERE (`cyclical/one-hole.ts`), in a galaxy: the hole in its middle, and those out between the suns. The same disc, the same ring of
@@ -33,6 +33,8 @@ export function drawOne(pixels: Uint32Array, w: number, h: number, look: { x: nu
   const clouds = ((RING.life + RING.longer) * GAS.life) / GAS.every;
   const mean = (0.7 * roomIn(r, plane)) / clouds;
   DOTS.n = 0;
+  // (In every way of seeing by its own heat: `grand.ts`, which takes over from near, knows no other.)
+  HEATED.now = HEATED.natural;
   for (let k = last; k > last - 90; k -= 1) {
     const own = id * 100003 + k;
     const stay = mean * weightOf(own);

@@ -270,8 +270,12 @@ function clearOfLine(box: Rect, way: { x: number; y: number; ux: number; uy: num
 export function drawLightWay(state: CyclicalState, pixels: Uint32Array, palette: Palette, env: EngineEnv, cell: number, ground: number): void {
   // (While the map is drawn out into the dark the lit ones pass through the picture by themselves: a name came up for three pictures and was gone.)
   if (massAt(state.cycle.n, state.rails.f)) return;
+<<<<<<< HEAD
   // (Motion off, the picture is one still after another: each says what is right in it.)
   const way = lightWay(state, env, cell, env.still !== true);
+=======
+  const way = lightWay(state, env, cell);
+>>>>>>> origin/main
   if (way === null) return;
   const { w, h } = env;
   const ink = dye(palette, 'moon-ink');

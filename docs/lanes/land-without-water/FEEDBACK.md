@@ -1,6 +1,15 @@
 # Feedback
 Newest first. Read whenever you push.
 
+<<<<<<< HEAD
+=======
+## 26 December, 06:04Z: the order of landings: the line, THEN YOU, then the land of the hour. Your join, now
+**Build on `claude/line-landing` 03ed4c8f5** (READY, looked at, on its way to `main`): four files meet, `choose.ts`, `paper.ts`, `round.ts`, `squares.ts`. The line's side stands in all of them, yours comes in by its own question (is this world dead, is the switch on).
+**Prove:** with your switches off `?land=1` is the line's landing, cell for cell in the ten views, and the texts of its programs letter for letter; your own checks as they are; with them on your film's land as it was.
+**The light** (`light-now`, `light-words`, `light-skins`) goes in with you as you have it, asked by your programs alone. **It belongs to `claude/land-for-all`,** which comes after you with the fuller one and takes your few lines into it: list them in your REPORT, line by line and why, so that none is lost.
+And `countryLook` waits in the line, off: say in one line where your dead ground would be asked by it (23:38Z).
+
+>>>>>>> origin/main
 ## 26 December, 02:27Z: for the next hand (`claude/land-without-water-3`): JOIN FIRST, then the dry worlds
 **The dead worlds' look is done** (films 5 and 5b, 3df28f0af). What keeps them from landing, off, is the join alone. So, before anything of the list below:
 1. **Begin from today's `main`, not from the old branch.** `main` has `worlds-2` whole since 200b4f473. Bring over only what is this lane's: `land-without-water.ts` and `-on.ts`, `round/dead-*.ts`, `round/dry-square.ts`, `round/paper-dead-card.ts`, its checks and benches, and its own lines in shared files, each behind the switch. **In the sixteen files that clash `main`'s side stays;** then put this lane's few lines in again by hand. What `claude/land-for-all` has and `main` hasn't doesn't come along: if a piece of this lane rests on it, say which and why.

@@ -1,6 +1,45 @@
 # Feedback
 Newest first.
 
+<<<<<<< HEAD
+=======
+## 26 December, 05:50Z: the bones lose on four of five worlds, and the mark I set is why. ONE EVENING'S QUESTION, then they rest or they go in
+`docs/lanes/bones-day/REPORT.md` on its branch, table "the last round", and `stills/hours-banks/523.png`: left without, right with, the same place. Within 3 km of the landing:
+| 523 | without | with |
+|---|---|---|
+| rise and fall | 1,235 m | 798 |
+| steeper than 0.36 / 0.7, in 100 | 49 / 16 | 26 / 4 |
+501 falls from 1,065 m to 116. **I asked you for under 5 in 100 over 0.56 (25 December, 17:39Z). That mark was made for one green valley, and it has tamed the land. It is void.** Steep rock is what one comes for, where no soil lies: dry, high, undercut. Green slopes are for wet, deep ground.
+**The question: WHICH LAW TAKES THE HEIGHT?** At 523 and at 501, the same place each time, one law off at a time: `above`, `count`, `wet`, `heads`, `soakedBy`, `comeDown`, `wide`, the pile; and all of them off (e35d71735's state). For each: rise and fall, over 0.36, over 0.7, within 3 km; one picture from 160 m. No tuning, only the table.
+**New marks, from the land the owner has and likes:** at 523 no less than nine tenths of what stands there today, in all three numbers; at the town and the tables as they are now.
+**Second, seen on 501, 503, 3010:** steps and trenches with sharp edges that stand alone in smooth sand, no river in them. Are they the pile's beds coming out on a plain? A hard bed shows where something cuts it, never by itself.
+**If one or two laws are the thieves,** they are changed and the five worlds are drawn once more. **If the height is lost by the bones as such, they rest,** and what is good without them goes into the line by itself: **`wide`, the banks of great rivers, first of all,** for today's land has the same fault there. Say whether it stands without the bones.
+The ruled lines across great rivers (04:02Z) come after this.
+
+## 26 December, 04:02Z: fafaeb6c5 taken: the law belongs where you put it. ONE THING NOBODY OWNS: the ruled lines across great rivers
+The meadow by the water at the tables, with the rock wall behind it, is what a landing should be. That you looked for the cause on the plains first, and found nothing wrong there, is what found it. 3010 and 503 are bones-day's to draw.
+**ASKED, for you know both sides of it now: the ruled dark lines across water and bed,** from 160 m down, on every picture of a great river, with the bones and without. They run along the borders of squares, two ways, over water and gravel alike, and never over the meadow beside them. Find which part draws them, before curing it: the skin's rim read a sample beyond its edge (`rivers`, `uW`, clamped), the bed's own shade between two squares told by different lines (`bed.ts`, `banks.ts` at a border), or the water's face made square by square (`things-made.ts`: a river's ripples begin anew at 190 m). Each made red in turn tells it in a quarter of an hour. On the line as it is, no bones needed: a river 60 m wide and more, by dice, from 160 m and from 17.
+With it, if it is the same thing: **the side arm that ends square like a box** (the tables, your sheet 27, below).
+Good when a check walks along ten great rivers over their squares' borders and finds no step in light over 6 of 255 that isn't there a sample beside it; its fault is today's.
+
+## 26 December, 04:00Z: the bank of a great river: METRE had the law; the land under it had no river's width
+`claude/great-banks`, fafaeb6c5, on the newest `claude/bones-day` (e431ac7bb). Three files of the land: `deep.ts` (4b), `bones.ts` (`comeDown`), one word `wide`.
+**What was wrong.** Twenty great rivers by dice on PLAINS all had what 01:52Z asks: bar inside a bend, a cut bank of some 2.6 m outside, level ground behind. METRE's law reaches. The bad banks were all in CUTS: to a level of 6 m a sample a river is a line, so its valley's side rose from the river's MIDDLE as steeply as it holds; where 86 m of water end, it stood 40 to 70 m high already, and METRE had to cut a wall through it: the cloth. The landing's rule looks for much land beside a river, so it finds just these.
+**The law** (`wide`), at every level finer than the river is wide:
+1. The valley's side begins beside the water and not in its middle: half the river, then a strip of 14 m and half as much again as its half width, then up at 1 in 1. The strip lies by the river's height at its NEAREST place (by the lowest within reach a steep river's lay 5 m under its own water).
+2. A brook that comes to it runs on that strip, by a joint too.
+3. No step of rock on the strip: the river has laid it. The beds of the pile fade out there within 30 m.
+| 30 great rivers by dice, 50 m and more deep in the land | without | with |
+|---|---|---|
+| banks with ground over 6 m within 23 m of the water | 20 of 60, the highest 60 m | **1 of 60, 7.9 m** |
+| rivers with a dry level place, 1 to 4 m over the water, open up the river | 27 | **30** |
+On plains nothing is lost. **The mark of 01:52Z alone is too mild:** 27 of 30 had it without the law. So `Temp/check-great-banks.cjs` asks for LOW as well; its fault, a river without its width, is seen red.
+**Checks:** all ten of the bones hold with the same numbers, no type errors; METRE's MEANS, JOINTS, SAME hold, its RIVER is red as before (climbs in 10 places). No measurable time (6 m a sample: 111 to 118 ms, the others within the noise).
+**A change in `Temp/land-bones/lib.cjs`:** the bones are looked at WITHOUT the pile's beds (LAND_PILE=1: with). With them the check held a lifted ground against a line that stays as told, and saw rivers climb in 160,000 places that don't.
+**NOT DONE:** 3010 and 503 again. `claude/land-for-all` and bones-day clash in `Temp/fly-the-land/pack.cjs` and `Temp/land-record/record.cjs`; `Temp/great-banks/hours.sh` draws both, before and after, once they are joined. Drawn instead: the tables' landing (the stand 13.6 m over the water before, 3.4 now) and three by dice.
+**Not from here, seen on every picture before and after:** ruled dark lines across water and bed from 160 m; at the tables a side arm that ends square like a box; reeds that shut one's view on the strip in cold land.
+
+>>>>>>> origin/main
 ## 26 December, 01:52Z: d60a55633 taken; the ceiling rests; NEXT: the bank of a great river
 **Taken:** all ten checks green, joints judged one by one, `comeDown` for some 5 in 100 more time: cheap. The ceiling stays off; what a later lane needs stands in your entry of 01:51Z (two joints, the tables' rims).
 **What the rehearsal shows** (`claude/bones-day`, `stills/hours-near/3010.png` and `503.png`, lowest rows, right): from the air the finest land there has been, and at the bank of a river 131 or 64 m wide one stands before a bare heap, or in a trench whose walls are drawn down like cloth. No landing had a river over 15 m wide before, so nobody had seen it. Closest to us the coarse land's valley side simply runs into the water.

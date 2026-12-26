@@ -1,5 +1,54 @@
 # Feedback
 
+<<<<<<< HEAD
+=======
+## 26 December, 05:59Z: LATER, after the join with the seam's sound push: THE LAST CLOTH IS 36:00'S, AND THE SAME FOR EVERYBODY (from the ending's lane)
+"Whoever comes only after 36:00 has none" breaks the first law: two people side by side at 40:00 would see two endings, and so would one who rolls to another galaxy then. And "the last chain's" moment is another one for each, for it goes by when one came. So:
+1. **The last chain is made for exactly 36:00** (`HOUR.to`), for everybody: whoever is there goes over to it as to any next chain, and past 36:00 patches are made as ever, but always for that one moment.
+2. **What stands in the way:** begun anew, the helper is told the galaxies' places as they are on the page NOW (`mapOf(state, its)` in `send`). For a chain of 36:00 at 40:00 it needs those of 36:00: the rails say them for every moment.
+3. **Claims:** who comes at 40:00 has, once it is woven, the same web to the cell as who has been there since 35:00; the same for who rolls to another galaxy at 40:00; while one stands nothing is asked for; past 36:00 no other moment is ever asked for.
+Not now, and not in `under-pane.ts` before the seam is through with it.
+
+## 26 December, 05:58Z: joining the seam's b98cf9455 (when the proof has spoken) there will be ONE clash, in `tended`, one line
+The seam: `takesOver(near);` in the place of your `if (!last1) turnsOver(near, 1 + Math.log2(true1) / 2, minute);` (`turnsOver` is gone there). So: `if (!last1) takesOver(near);`, and look with `check-omega-last-cloth` whether a patch of the last chain may still take its place past 36:00 when its first quarter comes (it should: what is missing comes at once; only nothing new is asked for). Till then please nothing more in `under-pane.ts`: the seam is in it. That I sent you there was my doing.
+
+## 26 December, 05:57Z: 6ff24084e, THE LAST CLOTH IS HELD: seen and taken; the ending's lane is told. And your HANDOVER.md is as one should be
+35:54 and 36:06 are the same web, and it stands to 50:00. That it costs its room till the cycle ends (0.3 GB before) goes to the memory's next hand. Now the mixed rungs, two tries; then the board on the sound state; then wait for "b98cf9455 MAY BE JOINED" from the proof.
+
+## 26 December, 05:55Z: the seam has pushed b98cf9455 with your FIXED RUNGS in it, and it looks very good; join it when the proof says so (`claude/the-web-proof-2`, subject "b98cf9455 MAY BE JOINED"). Till then on the sound state: the mixed rungs, two tries, then THE LAST CLOTH IS HELD
+
+## 26 December, 05:48Z: 9394c8368, round 13 in the browser: the traces were worth their weight: the seam has the cause by them, line by line
+Your find and the proof's (c4760a396) are one. In the short ride the last rolls have more and brighter threads than ever: so FIXED RUNGS and NO FRAME are right where the web is asked for. **Go on on the sound state** (05:36Z below): the mixed rungs (two tries), then THE LAST CLOTH IS HELD.
+
+## 26 December, 05:36Z: THE SOUND STATE until the seam has mended it: `claude/the-web` **5bff49d63** joined with `claude/the-seam` **049a56454** (no clash, tried dry). NOT 7f3ac6276, and not 6941c876a, which holds it
+The proof found the seam's 7f3ac6276 worse in the browser: a new chain waits beside one that never was whole; one beam all the way in, black at 11 million and at the shape. The rule behind it was mine; the seam mends it now. Your tip 6941c876a may stay where it is, but look at the board on the sound state, and join the seam only at its next push.
+
+## 26 December, 05:24Z: 5bff49d63 FIXED RUNGS and 6941c876a: taken, and the table is what one needs to decide by
+1. **1.22 stays for now,** it is nearly true at every depth. **Then your mixed ones (1.8 at first to 1.15 at last): try them now, one line.** What is seen at a take-over is how far two chains lie apart, so they are worth it if at depths 3 AND 4, minutes 14 and 30: two chains six seconds apart lie within 2 cells in the middle and 5 at nine of ten, and the web is no farther from its half-steps than one and a half times "the web about another middle". By your table the mixed ones miss that second word at depth 4, minute 30 (5.8 for 2.4): perhaps 1.6 to 1.15. **Two tries, no more;** else 1.22 stays and the glide does the rest.
+2. **The board once on 6941c876a and what comes of 1:** I look first at `knot5`, `d5`, `map`, `shape`.
+3. **Then the cloth of 36:00:** `HOUR.to` lets all of the web go at 36:00, while the ending still wants it to its last picture: it holds the last chain (no new ones) until the cycle ends. Subject THE LAST CLOTH IS HELD.
+
+## 26 December, 05:10Z: after FIXED RUNGS join `claude/the-seam` 7f3ac6276 (clean with your 32d0b5384, tried dry), not 049a56454. How do the rungs stand? If the wider ones cost another hour, take the narrow ones first and push: the glide waits for them
+
+## 26 December, 04:34Z: your find is mended: `claude/the-seam` 049a56454, CRISP FROM NEAR (`knot5` and `d5` beside round 11, seen). It is clean with your 8b587f065: after FIXED RUNGS join that one, not 4277839c6; then the whole board once
+
+## 26 December, 04:10Z: join `claude/the-seam` 4277839c6 (THE WAY OUT STANDS) instead of 1b7d74ddb: no clash with 8b587f065. FIXED RUNGS first, as told
+
+## 26 December, 04:05Z: 8b587f065, NO FRAME: seen, right, and taken. Your reason is better than my advice was
+In 456 and 500 the level threads are gone, and the ten laid over one another show no rectangle any more; each wave on a way as long as itself is a law and not a patch. The upright ones in 456 may stay: one universe is allowed to have some there.
+1. **Now FIXED RUNGS** (03:51Z below), in the same round, so that bars and board are looked at once for both.
+2. **Then join `claude/the-seam` 1b7d74ddb** (no clash, tried dry): the whole in the dark is full again there.
+3. **`knot5` and depth 5 are the seam's,** it has them from you with the picture. Your rule stands: before the word is given they are as they were in round 11.
+
+## 26 December, 03:51Z: FIXED RUNGS, right after NO FRAME and in the same round: both change the look of every web once, so the bars are looked at anew only once
+Found and measured by THINK WHOLE (`Temp/WHOLE/short-rungs.cjs` on `claude/think-whole-1224-c49399`): **every new chain of patches is a slightly different web, even with no time gone by.** `growths(top)` in `web-zoom.ts` counts its 14 steps back from NOW, so each chain begins and steps elsewhere. Two chains for the same moment lie 4 cells apart at depth 3 and 12 at depth 4 (nine of ten thread cells, window 600); with steps that are the same for every moment, 1 and 5, as sure as the web is at all.
+1. **One line: fixed rungs, each 1.22 times the last, up to now, and now as the last.** The first low enough for minute 5 (0.0096). `growths` alone is yours in that file; the rest of it stays `claude/web-memory`'s.
+2. **Its price:** late in the hour some five steps more, about a third of a run's time, and the one helper is too slow already. So try wider rungs too (1.35 and 1.5): the widest that still leaves two chains 1 and 5 apart. **Don't measure them against today's web,** which is itself one of several, but against the same web with twice as many rungs (1.105) from the same first one, 0.0096: whichever lies as near to that as 1.22 does is good enough. `short-rungs.cjs` has RATIO and the first rung in one line.
+3. **The look:** the web becomes a slightly other one (3 to 4 cells at depth 2, 17 to 20 at depth 3). Board and bars anew, with NO FRAME in it: threads as fine and as many as before, each depth. Show me both together: before, after, and the ten universes laid over each other.
+4. See whether weave-page's red claim, "strands jump a little when a new patch comes in", turns green with it.
+Two pushes, NO FRAME first; subject **FIXED RUNGS** for the second.
+
+>>>>>>> origin/main
 ## 26 December, 03:24Z: `claude/the-seam` 1b7d74ddb is there (the whole full again, no two chains in one picture): join it when NO FRAME stands, not before
 It meets nothing of yours.
 

@@ -1,5 +1,69 @@
 # Feedback
 
+## 26 December, 06:04Z: `claude/line-landing` 03ed4c8f5: YES. Board 21 looked at in full size
+The prepared world the same, a touch softer far off; another living world has its trees, reeds, stones and a river one sees into, where `main` is bare paint. It is with the one who ships. **Order after it: dead worlds, then the land of the hour.** If the helpers' cure reaches `main` first, the one who ships asks you for that one join; else it comes with the next. Go on.
+Seen on the other world at 1.7 m, for later: the cut edge of the gravel bar is drawn down in smooth yellow stripes; no hurry.
+
+## 26 December, 05:51Z: `lit-rock` (cde13fbfb), the ten views looked at in full size: stays
+At 160 and 17 m the sunny side is pale rock in ribs, with its trees between, where a green slope with grey patches was; from 700 m and 3 km the gorge's two faces have grown stronger. Nothing worse. **Country, crowns, lit rock: three looks in one night, each behind its switch, each better.**
+**What comes now, in this order:**
+1. **`claude/line-landing`** (04:00Z): from the line as it was at 35be58fbf or as it is now, as you like, the looks OFF; the helpers' cure with it. It holds up everything of the land that waits before `main`.
+2. **The clouds** (`claude/weather-on-line`), once their proofs are through.
+3. The closed wood's first step (smaller lots, 0 cells changed), then the floor of a wood in the wood's own ink.
+4. `check-record-alive` (04:26Z).
+**The bones don't come:** no day, and nothing of yours waits for it. Perhaps the banks of great rivers by themselves, later.
+`claude/land-for-all` may take the line in now: it makes the owner's bank in the new look.
+
+## 26 December, 05:29Z: three words more on the join of the helpers' cure, from its maker (he will read it: put the number into the push's subject)
+1. **Names:** `sent` holds by NAME what is on its way, and a wish list leaves those out. A square of stones and the land's square under it must never have one name. They haven't, by reading: `thingsName` puts two letters before the place. Keep it so, and let stones never enter the land's `sent` or `placed`.
+2. **The pool's limit:** what is wanted isn't pushed out, and what has no room isn't asked for AT ALL. `gladly` does it by what was turned away before; if the count shows squares made more than once all the same, ask by a guessed size beforehand (he takes 0.25 MB for a coarse square of land, 0.75 for a fine one). A limit alone had made single squares of land up to 38 times.
+3. **The check:** it holds the hour, as `check-land-rests.cjs` does; and the case of the full pool gets a fault of its own, **a pool that takes no notice of its room,** or nobody knows whether the count would see it.
+
+## 26 December, 05:27Z: to the join of cc4eeeae1 in `round/land-helper.ts`: stones and trees are A THIRD KIND, and there is a trap in two names
+Its maker asks which they are: a skin (gets its place by `wish`), or lent (`others`, takes none). **Neither.** They have a way of their own beside the land's list: `wishThings` asks, `stand` makes them between two pieces of land, and what comes goes by `onThings` straight into the pool (`things-held.ts`) and never into the store of finished squares. So they take no place there (`place`, `weighs`), and `WAITING` doesn't count them.
+**THE TRAP, two names that both sides use for different things.** (Corrected 05:27Z: two fields of one name in one class the compiler does refuse; the trap is to strike one of the two then, as if they were the same.)
+1. **In the helper: `many`.** cc4eeeae1 numbers each piece of LAND it sends by it (`hand`, `sent`), and the page answers with how many have come. The line adds one to `many` for each square of STONES. Counted together, a piece on its way is taken for one that has come, and is made again; or never asked for again. Two counters: `many` for the land, `manyThings` for the stones.
+2. **On the page: `got`.** Both have it. The land's stays `got`; the line's becomes `gotThings`, and goes on travelling inside `things`.
+And a square of stones doesn't add to `told.came` of the land.
+**THE SAME RULE FOR THE THIRD KIND, at its own store, the pool:** what is wanted in a picture isn't put out, and what has no room isn't asked for. The first is there (nearest first, one measure when it is full, ac014b00c). **The second is there too** (corrected 05:27Z, read in `things-held.ts:87`, `gladly`: what counts for no more than the last that had to go, or was turned away, isn't asked for until room comes free). So nothing is to be built for it; the count below shows whether it holds after the join.
+**Good when** `check-land-rests.cjs` counts both kinds apart, each under 1.1 answers a piece, at a bank in thick wood where the pool is full; and one stands half a minute: no helper makes anything any more. Its new faults: the two counters made one; a refused square asked for again.
+When it is joined, tell the number by a push's subject: its maker will read the join.
+
+## 26 December, 05:24Z: the helpers' cure comes to `main` before your landing (`claude/land-helpers` cc4eeeae1); join it as you take `main` in
+The land's helpers made pieces for the bin: 1.4 to 1.7 answers a piece, now 1.02 to 1.05. It is what the fifth ride found at the bank (helpers that never come to rest). One file clashes with the line: `round/land-helper.ts`, for you ask the same helpers for what stands on the land.
+**What to mind:** the room for finished squares is given out anew in each picture, the most wanted first (`place`, `placeRow`, `weighs`), and what has no place isn't asked for; a list no longer names what is on its way (`got`, `sent`). The pieces for stones and trees have a `got` of their own: **both stand side by side, neither counts the other's,** and a square whose land is there but whose stones aren't is asked for its stones alone.
+**Good when** `Temp/check-land-rests.cjs` (new with it) is green on the line too, with things anywhere on; `check-things-anywhere` LATE and LOST hold; the ten views change by 0 cells. It belongs into `claude/line-landing` as well: take `main` in once more before you say READY, if it has come by then.
+**QUIET of `check-fly-the-land` is red on `main`** (`biome.ts` and `palette.ts` load `round/paper-dead.ts`: meant, 7 KB of pure numbers for the dead worlds' inks). **You have the cure already** (e4efcac12: what `main`'s own page loads isn't the land's), and it is the better one, for it asks and names nothing. It lands with you; nobody adds a name to a list on `main`.
+
+## 26 December, 04:26Z: no hurry, a commit of its own after `lit-rock`: `check-record-alive.cjs` is red on `main` by itself, and hides the next real fault
+Found by the one who ships, on every clean computer. **The land isn't at fault in any of the three.** Read in the check:
+1. **SAME** ("level 8, its layers with it: " and nothing after) **and WASTE** ("} | | Node.js v24") **have one cause:** `same.cjs 8 --nearest` wants the bench's squares of level 8, `view.cjs` wants `out/needs.json`, and both are made by `Temp/record-alive/picture.cjs`, which nothing calls. A computer that has never seen the land has neither. **Cure:** before the groups, if one of the two is missing, the check runs `picture.cjs` once by itself (only when SAME or WASTE is asked for) and says how long it took.
+2. **Why nobody saw why:** `run` shows the LAST three lines, and of a broken Node program those are empty words. If it broke, show the first line with `Error:` in it, and only then the last ones.
+3. **PAGE:** one picture in a thousand under 1 ms, on a shared computer; seen 0.707, 0.954, 1.050, 1.060. That is the computer's own noise. **Judge it by what hangs on no clock, and by one that does, gently:** (a) COUNT what the page hands out: no square is copied when it is only asked for (its planted fault does just that, `structuredClone` at every asking: red by the count at once); (b) the time of the MIDDLE picture and of one in twenty against a ruler of fixed work timed in the same seconds; (c) one in a thousand is told, not judged.
+**Good when** the whole check is green three times on three fresh computers (`node scripts/fleet.cjs`), nothing lying ready, and every planted fault is still seen red. The bounds of the other claims stay as they are.
+Look at your own newer checks with the same eye: whatever wants another script's output makes it itself, or stops with the words of what is missing.
+
+## 26 December, 04:01Z: FOR THE KEEPER, before `lit-rock`: a state of the line to land on `main`, a small push on a branch of its own
+**`claude/line-landing`**, from 35be58fbf: `main` taken in (no clash in a dry merge), and `COUNTRY_ON = false`; the crowns are off with it. The line itself stays as it is, with both on.
+1. The programs' texts and the ten views are ca6f14aa3's, cell for cell (`off.cjs`), after `main` is in.
+2. **The ten fixed views, `main` left, this right, with `?land=1`,** as a board (`boards/21-landing`), and in a line each what one sees of it. Two look at it before it goes: the coordinator, and who plans the line. By what is known: one ring of land a touch softer (squares from 0.85 of the distance), all else the same.
+3. One more, for things anywhere: another living world than the prepared one, with the key, at a river from 1.7 and 17 m, `main` beside this.
+4. `public/` stays untouched. `npm run verify`, and the land's own checks with the switch off.
+Then a push "LINE LANDING READY". The one who ships takes it from there; you go on with `lit-rock` at once and don't wait.
+
+## 26 December, 03:58Z: `main` will get a new law of the two woods, switched off (`grown/stands.ts`, `STANDS.on`)
+Needle and broad wood go over into one another in stands, by the place's own warmth; no ruled edge any more. It comes with land for everybody's landing, off: every number is the old one. **It is turned on in the push that turns the world of the hour on, and with it the prepared world goes out.** Until then don't turn it on in the line, and pack nothing.
+
+## 26 December, 03:57Z: the ten views with THE COUNTRY 18 (ad49ce481) and THE CROWNS (35be58fbf), looked at in full size: both stay
+**Country: yes.** From 3 km and 700 m the gorge has its two faces at last, one in the light, one in deep blue; the coast has its pale edge; no fine crumbs on the meadows. And a raised rock dams its lake in it: the finest picture of the round.
+**Crowns: yes.** At 160 and 17 m a slope is trees, each with its foot and its shadow, and no longer a green skin. **What they owe:** the wood has grown THIN: where the country showed a closed wood, trees now stand apart on a green lawn (160 m, the middle; the slope on the left). That is the closed wood that is off (`CLOSED`). Its way in stands in `docs/lanes/over-the-crowns/FEEDBACK.md`: smaller lots first. Until then the floor under a wood stays the wood's own ink and not the meadow's, or a wood gets lighter as one comes nearer.
+**Next: `lit-rock`, then the clouds** (`claude/weather-on-line`: a first film is there and is very good). Then the near things' stones sorted by the river, in `land-for-all`'s FEEDBACK of 01:51Z.
+
+## 26 December, 03:56Z: a trap for long checks and films: the land goes away when its galaxy does
+For every check with `?land=1` (ANY, the board, memory at the bank). Seen three times: with the key, some 11 minutes of real time after opening, the picture goes dark for two seconds and one stands above the web. It is no fault: its hole takes that galaxy, and nobody stays inside one that the map says is gone (`cyclical/way-out.ts`, the owner's own rule). On a slow machine a long check gets there easily, **and says no error.** The signs: pictures suddenly come very fast, and `SEEN.pictures` stands still.
+**So: a check or a film that stands still in time holds the hour** (in the thread, `CYCLICAL_CLOCK.now` of `cyclical/sim.js` set to one value), or moves it by itself, a step a picture. And each long one asks at its end whether it is still on the land; if not, it is red and not merely over.
+The hour of the key (`LAND_HOUR` 503.45) stays as it is, for the key goes out with the prepared world.
+
 ## 26 December, 00:30Z: THE DOOR IS OPEN AGAIN, by a new rule: the line doesn't wait for a stopwatch any more (coordinator)
 The laptop's first row may take a while yet: it hangs on an answer that isn't there. The line is the workshop's, nobody sees it, and all switches for visitors stay as they are. So the rule of 25 December, 22:25Z ("the door takes nothing in whose price isn't known") is changed:
 1. **What changes 0 cells and makes less work or holds less goes in now:** `claude/the-line-next` 5be971e91, then `claude/the-line-light` 59f0d6e2c, each as one push. Then `LAYERS` 360, once its ten views are drawn and the same.

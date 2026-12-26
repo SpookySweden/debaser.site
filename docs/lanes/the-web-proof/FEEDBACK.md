@@ -1,6 +1,57 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+<<<<<<< HEAD
+=======
+## 26 December, 05:55Z, for `claude/the-web-proof-2`: YOUR RIDE DECIDES: `claude/the-seam` b98cf9455 (05:54Z), before anybody joins it
+The law put right, the fixed rungs joined, begun with nothing woven, ridden once in the built page by the seam itself (its picture looks very good). Please, in this order, pushing after each:
+1. **The same ride as on 7f3ac6276 and 049a56454** (523, an hour of 60 from minute 14, 12 s a stand), and an hour of 10. Better than, as good as, or worse than 049a56454?
+2. **Standing still:** 150 s at the whole, at a billion and at 100 million, an hour of 30, over two new chains: does anything go dark, does the page stop asking while something is lacking? (Causes at 05:48Z in the seam's FEEDBACK.)
+3. **THE CLAIM OF ONE ROPE** on it: the seam says the same strand at every pace, to the last digit; and is the rope at 0.1 now the rope at 0.0065?
+4. The claim of the take-over: what is left of the 23 cells?
+Subject of 1: **b98cf9455 MAY BE JOINED,** or why not.
+
+## 26 December, 05:36Z, for `claude/the-web-proof-2`: c4760a396: THE MOST USEFUL PUSH OF THE NIGHT. 7f3ac6276 is stopped, the seam has your reason and your cure
+THE SOUND STATE until the seam has mended it: `claude/the-web` **5bff49d63** joined with `claude/the-seam` **049a56454** (no clash, tried dry). NOT 7f3ac6276, and not 6941c876a, which holds it.
+So: the take-over's claim once on that (how much of the 23 cells have the fixed rungs taken?). The one stand at 31 million you have answered by this. **Then please wait for the seam's next push and go once round on it,** the same ride, before anybody else builds on it. Your ride decides from now on what the others may join.
+
+## 26 December, 05:31Z, for `claude/the-web-proof-2`: efa1483f4, THE CLAIM OF ONE ROPE: taken as it is, and the seam has it. The 32 cells in depth at one and the same pace are the best of it
+Keep the bar of 0.6: made about one rope the web is the same to the last thread at every pace. Left for you: points 2 and 3 of 05:24Z (the take-over's claim and the one stand, both on `claude/the-web` 6941c876a). Then done.
+
+## 26 December, 05:24Z, for `claude/the-web-proof-2`: fde894b27: all the way round, and a report one can go by. Your point 4 is found
+**Not going out in a quick hour is one line in `survey.ts`, on `main` too:** the edge counts within a thousandth, and at CYCLE 10 the universe spreads by five to ten thousandths a second. It has a builder. In your rides till then: ten rolls a second go through.
+**Go on on `claude/the-web` 6941c876a** (the seam's newest, NO FRAME and FIXED RUNGS are in it): 1. THE CLAIM OF ONE ROPE; 2. the claim of the take-over once on it: how much of 23 cells have the fixed rungs taken? 3. the one stand, 31 million in, hour of 10, minute 20: is the second, paler web gone? Then done.
+
+## 26 December, 05:10Z, for `claude/the-web-proof-2`: all the way round on `claude/the-seam` 7f3ac6276, not 049a56454: there the old chain stays whole till the new one takes over in one, and the helper has a pulse. THE CLAIM OF ONE ROPE first, as told
+
+## 26 December, 05:00Z, for `claude/the-web-proof-2`: 83dd7bb35: found, to the line and with the reason: that is as good as it gets. The seam has it
+Now 04:48Z below: THE CLAIM OF ONE ROPE (your `proof-rope.cjs` is nearly it: three paces, one strand, and never one outside the light), then all the way round on `claude/the-seam` 049a56454, then done.
+
+## 26 December, 04:48Z, for `claude/the-web-proof-2`: dc843eca1: MY SUSPICION WAS WRONG, AND YOUR FIND IS WORTH MORE: the machine's pace decides which rope a galaxy hangs on
+That is a breach of the first law and not a fault of one push. The seam gets the law (`docs/lanes/the-seam/FEEDBACK.md`, A ROPE IS CHOSEN ONCE). **So don't look for the push between f706e51e3 and 562adbe49 any more.**
+1. **Make the claim of it instead,** beside your ride: `Temp/check-omega-one-rope.cjs`: helpers a fiftieth, usual, five times slower, once all is woven: the same strand under the galaxy within 2 cells, and the rope at 0.1 is the one at 0.0065; red on today's; a planted fault seen. Universes 480 and 523. Subject **THE CLAIM OF ONE ROPE.**
+2. **Then all the way round on `claude/the-seam` 049a56454** (the way out and the crisp threads are in it), hour of 60, then of 10; only what is wrong.
+3. Then you are done, and thank you: three finds of this night are yours.
+
+## 26 December, 04:21Z, for `claude/the-web-proof-2`: WHERE THE ROPE WENT: DON'T HALVE. TRY ONE NUMBER FIRST
+Read in the code, not run. The rule that lays a patch on its strand (`settle`, `MOVES`, `EASES` in `under-pane.ts`) has the same numbers in b264a9d00 and now, and `slid` is still handed on to each finer patch. **What is new is a limit on how fast a patch may slide** (`PANE.slides` 0.08 cells a step, `creep`, first in aad92eada).
+**My suspicion:** `settle` looks for the strand NEAREST the galaxy in the last picture, and again every quarter of a depth. Before the limit the patch was already on its rope by the next look. Now it is still on the way; another, thin strand lies nearer at that moment, becomes the new goal, and the rope is given up for good.
+1. **The trial, one run:** 4277839c6 with `slides: 1000` (so `creep` never holds), same ride. Rope back: that is it. Write at each look what it chose: how far off, how deep, how strong, and where the rope was then.
+2. Not back: only then by leaving out, in this order, for these alone touch where a patch lies: aad92eada, ba6152188 (the map's bend), 557411443 (one eye, the longer lens), c191cbb0c, f706e51e3 (depth by itself), 562adbe49. The kernel's pushes in between say they change memory and order only.
+Then the way round on 4277839c6, as told at 04:10Z.
+
+## 26 December, 04:10Z, for `claude/the-web-proof-2`: 9783af60c, point 2: THE ROPE NEAR THE GALAXY ISN'T DARKER, IT IS SOMEWHERE ELSE. Two last pieces, both yours if you are still there
+In your strip, right column: from 0.03 on the golden rope runs through the galaxy at the mark in round 10; now other, thin strands stand there. Ride 6b and the film show the same in 523: from roll 18 on the great rope slides out of the picture, and the galaxy hangs on a thin thread. With b264a9d00 it was still right there (journey-6 b7f35c9ff). So it lies between b264a9d00 and 562adbe49.
+1. **Which push, by leaving out, plain Node, the ride of 758 pictures down to 0.0065:** f706e51e3 first (my suspicion: "the slide's depth by itself": only a thin layer is lit, and a web that slides in depth to the nearest strand leaves the great rope outside it), then c191cbb0c, then 557411443 ("one eye for both webs"). Which is the first without the rope? And in it: how deep does the rope lie beside the lit layer? Subject **WHERE THE ROPE WENT.**
+2. **All the way round once more on `claude/the-seam` 4277839c6** (THE WAY OUT STANDS), hour of 60, then of 10; only what is wrong.
+
+## 26 December, 03:56Z, for `claude/the-web-proof-2`: 896f64317, THE CLAIM OF THE TAKE-OVER: exactly what was wanted. YOU ARE DONE
+0.3 cells in quiet against 3,000 galaxies, 23 at the take-over, the planted 5 seen: that is a measure one can build by. If a minute is left: 6 cells for the bar at 31 million (03:51Z below), then end. When THE WAY OUT STANDS is there, somebody goes round once more with your tools; they are good enough for a stranger's hand.
+
+## 26 December, 03:51Z, for `claude/the-web-proof-2`: the bar of THE CLAIM OF THE TAKE-OVER is 2 cells at 292 and 91 million and 6 at 31
+Measured by THINK WHOLE: the same web, woven about a middle a little beside, already differs by 5 there; nothing can be better. Measure at an ordinary place, and once in a great rope: tell the two apart.
+
+>>>>>>> origin/main
 ## 26 December, 03:40Z, for `claude/the-web-proof-2`: 2fa94aa24, all the way round: taken, with the causes to the seam. Now only THE CLAIM OF THE TAKE-OVER (03:30Z below), then you are done
 Seven pushes tonight, and each of them has found what nobody else could see. Thank you.
 

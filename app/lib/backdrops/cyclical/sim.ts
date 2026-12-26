@@ -17,18 +17,23 @@ import { drawStreams } from './stream-look';
 import { BLAZING, BUBBLE_LONGEST, bubbleOf, drawBubbles, drawHoleLight, GLARE_REACH, holeLookOf, JET_LONGEST, nextTakeIn, QUIET_LOOK, type HoleInks, type HoleLook } from './hole-look';
 import { actAt, heartBornOf, heartShareAt, seedStage, seedSuns, shownSuns, WIDTH, type SeedStage } from './cosmology';
 import { heightOf, LIFT, liftsOf, newLifted, openAt, pickDot, placeDots, refocus, webLiftAt, zoomOf, type LiftView } from './lift';
-import { fateAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
+import { burnAt, fateAt, leftAt, newFate, newPlace, stageIntoBuf, stageWord } from './fate';
 import { holdsWords } from './way-out';
 import { BY_EDGE, massFrom } from './drawing-in';
 import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, ONE_HOLE, planeOf } from './one-hole';
+import { seeRings } from './ring-inks';
 import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, fallingAt, gatherBehind, giveWay, givingWay, layBehinds, shownNow, type HolesAsk } from './one-hole-map';
 import { bandAt, blackAt, discOf, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
-import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM } from './cycle';
+import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM, universeTime } from './cycle';
 import { distanceShare } from './width-words';
 import { foldOn, SHEET, wayOn } from './sheet';
+<<<<<<< HEAD
 import { advance, CYCLICAL_SEED, gentleFrom, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
+=======
+import { advance, CYCLICAL_SEED, gentleFrom, H, hash, lifePatchOf, makeCycle, newState, patchRailsOf, stateAt, TAU_REF, W, type Cycle, type Detail, type HolePlaces, type RailState } from './rails';
+>>>>>>> origin/main
 import { AFTER, glowAt, SETTLE, waveRun, waveStrength } from './momentum';
 import { keptOf, meetingsOf, meetingsSoon, meetingWords, thinOf, type Meeting } from './great';
 import { blueAt, lastBlueOf, makeLastBlue, type LastBlue } from './last-blue';
@@ -42,7 +47,7 @@ import { lookOf, makeCache, stampable, stampAt, STAMPS, type Stamp } from './sta
 import { SEEING, galaxyInk, looking } from '../seeing/looking';
 import { SOUP, webShows } from './soup';
 import { weighLight, weighSmall, weighWeb } from '../seeing/weigh-web';
-import { burstInk, drawPairs, besideRide, inMeeting, lensFor, lensOf, markUnder, markWords, MEET, oneWith, pairCam, pairJobs, pairLift, pairPlace, pairsAt, pairsInto, rideArm, rideEnd, riding, rideRoll, rideStep, rideTake, skyBehind } from './pair-map';
+import { burstInk, drawPairs, besideRide, inMeeting, lensFor, lensOf, markUnder, markWords, MEET, oneWith, oneWithAt, pairCam, pairJobs, pairLift, pairPlace, pairsAt, pairsInto, rideArm, rideEnd, riding, rideRoll, rideStep, rideTake, skyBehind } from './pair-map';
 import { clickedTo, forgetGo, GO, goHeld, goOf, goPress, goRelease, pressedDot, stopGo } from './click-go';
 
 export { DISC, discOf } from './rim-look';
@@ -648,8 +653,11 @@ function stepPane(state: CyclicalState, values: Values, env: EngineEnv, i: numbe
     return;
   }
   const creeping = state.rails.f >= 0 && f >= state.rails.f && f - state.rails.f < JUMP;
+<<<<<<< HEAD
   // (Unseen and at full size, and not seen by its WEIGHT, nothing reads the goo as it stands here: the map's threads have a goo of their own moments, `darkmatter.ts` `fieldThen`. Half as much a step pays for that.)
   const parts = DARK.look === 'goo' || scaleAt(f) < 1 || (state.seenIn ?? 'weight') === 'weight' ? GOO_PARTS : GOO_PARTS * 2;
+=======
+>>>>>>> origin/main
   const raw = trueRails(state.rails);
   advance(state.cycle, raw, f, creeping ? { part: state.tick % parts, parts } : undefined);
   state.rails = seenRails(state.cycle, raw, state.rails);
@@ -820,8 +828,9 @@ function holesAsk(state: CyclicalState, view: View, low: View, w: number, h: num
   return {
     w, h, f: rails.f, minutes: state.minutes, ground: state.ground === 0 ? pixel(0, 0, 0) : state.ground, s: low.s, flat: null,
     cell: (x, y) => ({ x: x * low.s - low.ox, y: y * low.s - low.oy }),
-    disc: (mass, grown) => discOf(mass, size, h) * grown, grown: (k) => grownOf(cycle, rails.f, k),
-    ink: (i) => inkOf(state, i, null, 0, dwarfs), size: (i) => (traits.length > i ? smudgeRadius(view.z, traits[i]) * longOf(view.z) * 0.7 : 0.6), one: (i) => flags !== null && flags[i] !== 0 && oneWith(state, i) !== i,
+    // (`f`: at another moment than the picture's, a little before it: by that and the view alone.)
+    disc: (mass, grown, f) => discOf(mass, f === undefined ? size : low.s / mapSpread(state.n, f), h) * grown, grown: (k, f = rails.f) => grownOf(cycle, f, k),
+    ink: (i, f) => (f === undefined ? inkOf(state, i, null, 0, dwarfs) : inkThen(state, i, dwarfs, f)), palette: state.palette, layer: SEEING.layer, size: (i) => (traits.length > i ? smudgeRadius(view.z, traits[i]) * longOf(view.z) * 0.7 : 0.6), one: (i, f) => (f === undefined ? flags !== null && flags[i] !== 0 && oneWith(state, i) !== i : flags !== null && oneWithAt(state, i, f)),
     // (Shown once but filling the picture, the map still has its holes at either border: every copy that shows is drawn, so none leaves at one side to come in at the other.)
     ...(low.free || (low.s * W >= w && low.s * H >= h) ? { ws: low.s * W, hs: low.s * H } : { ws: 0, hs: 0 }), near: view.z >= ZOOM.smudgeFrom,
   };
@@ -1435,6 +1444,8 @@ export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palett
     const { x0, pw, turned, bw, bh } = paneBox(w, h, k, i);
     if (pane.buf.length !== bw * bh) pane.buf = new Uint32Array(bw * bh);
     const buf = pane.buf;
+    // (Each pane has a moment of its own: whether the map goes round is that one's, THE DRAWING OUT.)
+    SHEET.flat = pane.rails.flat === true;
     renderPane(pane, buf, palette, { ...env, w: bw, h: bh }, pulse, viewAt(bw, bh, HOME_CAM), false);
     if (turned) {
       // On its side: the pane's column x is the buffer's row x.
@@ -1444,6 +1455,7 @@ export function renderCyclical(state: CyclicalState, pixels: Uint32Array, palett
       }
     } else for (let y = 0; y < h; y += 1) pixels.set(buf.subarray(y * bw, y * bw + pw), y * w + x0);
   }
+  SHEET.flat = state.rails.flat === true;
   // The panes' dividers: a dotted line in the theme's ink, every other cell down the first column of each pane after the first
   // (a tile line, not a drawing).
   const ink = mix(state.ground === 0 ? pixel(0, 0, 0) : state.ground, dye(palette, 'moon-ink'), DIVIDER);
@@ -1979,6 +1991,22 @@ function drawMatter(state: CyclicalState, pixels: Uint32Array, w: number, h: num
 /** A galaxy's ink: its colour by what it has left, its light by how hard it burns now (and how hard you stirred it). `older`
  * (UV1a): that many age steps on (`STAMP_LOOK.age` of the colour's steps each), as a stamp's core and swell are read. `dwarfs` (UV1b):
  * the web's own drawing, where a dwarf sparkles or sits dim (dwarfs.ts); without them (a stamp, the sky inside a galaxy) the ink is steady. */
+/** (And as it was at another moment of the cycle: worked out from the cycle alone, so that whoever asks has the same.) */
+function inkThen(state: CyclicalState, i: number, dwarfs: Dwarfs | null, f: number): number {
+  const { rails, cycle } = state;
+  const { f: now } = rails;
+  const [potential, friction, moment] = [rails.potential[i], rails.friction[i], SPARKLE.moment];
+  const [since, inverse] = [universeTime(f) - cycle.ignite[i], 1 / cycle.tau[i]];
+  rails.potential[i] = since >= 0 ? leftAt(since * inverse) : 1;
+  rails.friction[i] = since >= 0 ? burnAt(since * inverse) * TAU_REF * inverse : 0;
+  rails.f = f;
+  SPARKLE.moment = Math.round(moment - (now - f) * state.minutes * 60000);
+  try {
+    return inkOf(state, i, null, 0, dwarfs);
+  } finally {
+    [rails.potential[i], rails.friction[i], rails.f, SPARKLE.moment] = [potential, friction, now, moment];
+  }
+}
 export function inkOf(state: CyclicalState, i: number, heat: Float32Array | null, older = 0, dwarfs: Dwarfs | null = null): number {
   const { rails } = state;
   const going = goingNow(state, i);
@@ -2344,6 +2372,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const { w, h } = env;
   const seen = main ? view.z * Math.exp(-state.root.lag) : view.z;
   colours(state, palette, env.ground ?? 0, seen);
+  if (ONE_HOLE.on) seeRings(palette);
   const low = lowView(w, h, view);
   const { s, ox, oy, ws, hs, free } = low;
   const rails = state.rails;

@@ -27,7 +27,7 @@ async function open(folder, { wide = 1920, tall = 1040, address = '/forum', serv
 }
 /** Into a galaxy, and to a gas world there: one with a moon, the first. (`k`, `p`.) */
 async function toGas({ sky }) {
-  for (let n = 0; n < 60; n += 1) { const rung = await sky(() => globalThis.__gas.state.rung); if (rung === 'galaxy') break; if (rung === 'cosmos' && n % 10 === 0) await sky(() => { const g = globalThis.__gas, d = g.state.cosmos; void d; g.dive(g.state.dot >= 0 ? g.state.dot : 0); }); await nap(500); }
+  for (let n = 0; n < 60; n += 1) { const rung = await sky(() => globalThis.__gas.state.rung); if (rung === 'galaxy') break; if (rung === 'cosmos' && n % 4 === 0) await sky((dot) => { const g = globalThis.__gas; g.dive(g.state.dot >= 0 ? g.state.dot : dot); }, n / 4); /* (Another galaxy each time: one may be gone by this minute of the hour.) */ await nap(500); }
   const at = await sky(() => { const { state, gas } = globalThis.__gas, list = state.galaxy.systems; for (const moons of [1, 0]) for (let k = 0; k < list.length; k += 1) for (let p = 0; p < list[k].planets.length; p += 1) if (list[k].planets[p].moons.length >= moons && gas(k, p) !== null) { globalThis.__gas.go(k, p); return { k, p, moons: list[k].planets[p].moons.length, ring: !!list[k].planets[p].ring }; } return null; });
   if (at === null) throw new Error('no gas world here');
   for (let n = 0; n < 60 && !(await sky(() => (globalThis.__gas.state.galaxy.visit?.arrive ?? 0) >= 1)); n += 1) await nap(500);

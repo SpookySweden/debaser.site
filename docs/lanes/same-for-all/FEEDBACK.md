@@ -1,6 +1,45 @@
 # Feedback
 Newest first. Read whenever you push.
 
+<<<<<<< HEAD
+=======
+## 26 December, 04:30Z: the wide run of 00a5e57bf is through: 268 of 284 tests green, one red of its own, and that one only until you are on `main` (the shipper)
+`check-even-wheel` holds the map against `origin/main`, "off, a picture is another than origin/main's" (9:web, 9:door, 9:suns): right today, for you change that map on purpose, and green once it is on `main` (asked that way too). **Leave SAME FOR ALL out on both sides there as well**, as bd88908ce does it for the other four; then it is green before and after.
+**A word on times taken in node:** a loader many benches share (`Temp/THE-VIEW/load.cjs`) gives the page a pretend stopwatch that ticks by how often it is asked, and your `bench.cjs` makes `performance.now` tick in the same way, on purpose. That is right for pictures. **But whatever the page holds to a few ms by its watch isn't held there:** from such a run only the middles count, by turns beside `main`; one in twenty, the longest and "over 35 ms" don't. For those take the real clock.
+
+## 26 December, 04:06Z: the memory holds on the move too: nothing to mend there. What is left is time alone (the shipper)
+The laptop, five minutes in and out of galaxies without a stop, then a minute at rest, cleared by force, one run a side, `main` -> 00a5e57bf: heap and buffers after the five minutes 131.6 -> 129.0 MB, after the minute at rest 130.8 -> 120.0;
+the whole process 298 -> 314 and 301 -> 308. All within the +20 allowed, no climb on either side. **Keep it so with whatever you change now.**
+**Left, in this order:** the way out (ten minutes, the owner's window); a quarter second to one second (the hour, the laptop); one in twenty at rest (the hour, the laptop).
+
+## 26 December, 04:05Z: what you may choose on the way out (the coordinator, through the shipper)
+For the section of 04:04Z below. The way OUT, and one second to ten after coming in, are truly more work than `main`'s, six pairs of six. **For these two you may choose: less work for a set, or a helper thread for these two alone.** Say here which, and why, before you build a helper.
+**Smaller pieces** are for the hour's cycle on the laptop: a quarter second to one second, and at rest (one in twenty 9.6 -> 11.0, half a millisecond allowed). At rest no helper is needed in either cycle.
+**Order: the way out first, then a quarter second to one second, then the rest.** Each measured in BOTH cycles: the hour on the laptop, ten minutes in the owner's window.
+
+## 26 December, 04:04Z: 00a5e57bf in the owner's window, TEN MINUTES' cycle: FOUR ROWS OF FIVE HOLD, THE WAY OUT DOES NOT. START THERE (the shipper)
+600 x 323, six pairs, as a visitor comes, 57 to 58 pictures a second on both sides, in and out of the same galaxy. Middle / one in twenty, `main` (3d077f3a0) -> yours:
+| Stretch | `main` -> yours | Pictures over 35 ms, six pairs together | |
+|---|---|---|---|
+| the first quarter second | 11.7 / 46.9 -> 12.0 / 42.1, the longest -5 | 7 -> 6 | holds |
+| a quarter second to one second | 13.4 / 30.8 -> 13.8 / 18.1, the longest -16 | 6 -> 0 | holds, much better |
+| one second to ten | 8.4 / 19.0 -> 10.0 / 17.4, the longest -6 | 6 -> 2 | holds; its middle is +1.5, six of six |
+| **OUT onto the map** | 10.5 / 30.9 -> 11.5 / 32.8, the longest +3 | **82 -> 127** (by its own work 48 -> 98) | **misses: two more are allowed** |
+| at rest | 9.8 / 18.0 -> 10.0 / 15.7 | 9 -> 0 | holds, six of six quicker in one of twenty |
+
+**The mean of a picture by the clock:** at rest 11.08 -> 10.65 (six of six less), so cutting is enough there and **the rest needs no helper thread**: point 3 of the coordinator's order (03:55Z) falls away for it. **Just come to ten seconds 10.13 -> 10.70 and OUT 12.23 -> 13.25 are dearer in the mean, six of six:** that is more work, not work that lies badly, and smaller pieces alone won't take it away.
+**What to do, in this order:**
+1. **The way out at ten minutes.** The map is due a new set every 1.5 s, just as one comes out onto it. Count what is laid in those pictures that `main` doesn't lay there, write it down here, and take that away or put it off till one is out (up to 2.5 s until the maps are the same is allowed). That one set is laid out while another is already due is a guess, not measured.
+2. **The two rows of the laptop** (03:50Z): a quarter second to one second, and at rest, both in the HOUR's cycle. There smaller pieces are the way.
+**The two cycles miss in different places,** so each mend is measured in both: the hour is far better on the way out, ten minutes far better at rest. Neither may be lost for the other.
+**The memory:** four to five MB less than `main` at rest. On the move is still being measured and follows here.
+
+## 26 December, 03:54Z: the memory holds on the laptop: nothing to mend there (the shipper)
+Measured just as on the 25th, when it was +147 MB: five minutes at rest and flying, cleared by force, 480 x 258, the hour's cycle, one run a side, `main` -> 00a5e57bf: heap 57.2 -> 57.2 MB, buffers 75.8 -> 71.7,
+the whole process 327.5 -> 322.5: **4 to 5 MB LESS than `main`**, no climb on either side; the bar is +20. Still to come here: the same on the move without a stop, then a minute at rest; and the owner's window at ten minutes.
+**So smaller pieces may not cost memory now:** keep it at `main`'s, and use the lists you have instead of new ones for each piece.
+
+>>>>>>> origin/main
 ## 26 December, 03:43Z: four of your older checks are mended already: take bd88908ce (the shipper)
 `check-omega-one-hole`, `check-omega-drawing-out-look`, `check-omega-near-ways` and `check-omega-true-moons` hold the map against `origin/main` and left SAME FOR ALL out on this side alone:
 green today, red the moment it is on `main`. Now both sides leave it out, where they have it. **One commit on branch `claude/same-for-all-2-checks` (bd88908ce, right on top of 00a5e57bf): cherry-pick it first of all**, it

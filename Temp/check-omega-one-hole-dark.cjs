@@ -9,8 +9,9 @@
  *   LETS GO: what a hole bends comes back to its place over more than a second as the dark takes the hole, never at once;
  *   NECK: where a hole goes in the dark swells out round, with no ruled piece (no more than 30 rows one above the other at 49:36, resting);
  *   NO NAME: while the map is drawn out no name comes up by itself;
- *   AT REST: the tiny rings of the resting map, worked out every third picture, are never behind by more than what moves in two pictures, and on another view they are its own at once;
- *   BY TURNS: at rest no picture works out more than a third of the tiny rings and one, from the start and after a roll in and out: the work never comes in one lump;
+ *   EVERYBODY: three pages of the same moments, begun at others, at another pace, one of them rolled in and out on its way: every dot of every tiny ring is the same, 0 apart;
+ *   AT REST: the tiny rings of the resting map, worked out every tenth of a second, are never behind by more than what changes from one picture to the next in any case;
+ *   BY TURNS: a third of the tiny rings and hardly more is worked out in one picture, but where the map spreads by a step;
  *   BOXES: bending box by box gives the picture that bending all of it gives, cell for cell;
  *   BLOCK: with THE DRAWING OUT a place has the same date at every depth (x 0.5: 47:57).
  * Plants (each must fail its own claim). Run: node Temp/check-omega-one-hole-dark.cjs
@@ -29,14 +30,22 @@ const PLANTS = {
   'a band for each view': ['mass-holes.ts', 'wide: BAND_OUT.wide * c01', 'wide: (300 / s) * BAND_OUT.wide * c01', /ONE STAGE/],
   'the bend by nearness': ['mass-holes.ts', 'const bend = 1 - soft((since + LETS_GO.before) / (LETS_GO.before + LETS_GO.after));', 'const bend = 1 - 0.8 * near;', /LETS GO/],
   'the neck cut off': ['mass-draw.ts', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1 + swells)', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1)', /NECK/],
+<<<<<<< HEAD
   // (With what keeps any name from flashing up, SAME FOR ALL, 2026-12-26: with that one alone gone nothing flashes.)
   'a name by itself': ['light-way.ts', 'if (massAt(state.cycle.n, state.rails.f)) return;\n  // (Motion off, the picture is one still after another: each says what is right in it.)\n  const way = lightWay(state, env, cell, env.still !== true);', 'const way = lightWay(state, env, cell);', /NO NAME/],
   'tiny rings that stand still': ['one-hole-map.ts', 'each: 3, within: 0.07', 'each: 40, within: 9', /AT REST/],
   'all in one picture': ['one-hole-map.ts', '(tinies.picture + one.id) % TINY.each === 0', 'tinies.picture % TINY.each === 0', /BY TURNS/],
+=======
+  'a name by itself': ['light-way.ts', 'if (massAt(state.cycle.n, state.rails.f)) return;', '', /NO NAME/],
+  'tiny rings that stand still': ['one-hole-map.ts', 'under: 3.2, step: 0.1', 'under: 3.2, step: 2', /AT REST/],
+  'all in one picture': ['one-hole-map.ts', 'const part = (id % TINY.turns) / TINY.turns;', 'const part = 0;', /BY TURNS/],
+  'by the count of pictures': ['one-hole-map.ts', 'const f = Math.max(body.from, momentIn(ask.f * seconds, body.id) / seconds);', 'const own = tinies as unknown as { count?: Map<number, number> }; own.count ??= new Map(); const count = (own.count.get(body.id) ?? 0) + 1; own.count.set(body.id, count); const had = tinies.all.get(body.id); const f = had !== undefined && (count + body.id) % 3 !== 0 ? had.then.f : ask.f;', /EVERYBODY/],
+  'nearly the same view': ['one-hole-map.ts', 'kept.look.some((v, k) => v !== look[k])', 'kept.look.some((v, k) => typeof v === "number" && Math.abs(v - (look[k] as number)) > (k === 2 || k > 4 ? 0.01 * v : 1))', /EVERYBODY/],
+>>>>>>> origin/main
   'a box too small': ['one-hole.ts', 'SUMS.boxes.push(a0, a1, b0, b1);', 'SUMS.boxes.push(a0, a1 - 1, b0, b1);', /BOXES/],
   'no dark in the block': ['block-dark.ts', 'coast.side !== undefined ? edgeDateAt(coast, x, y) : ', '', /BLOCK/],
 };
-const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'AT REST', 'BY TURNS', 'BOXES', 'BLOCK'];
+const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'EVERYBODY', 'AT REST', 'BY TURNS', 'BOXES', 'BLOCK'];
 const plant = PLANTS[process.env.DARK_PLANT ?? ''];
 if (process.env.DARK_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, DARK_CHILD: only, DARK_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -291,41 +300,103 @@ function besides(m, z, mass, change, pictures, each) {
   for (let k = 0; k < pictures; k += 1) { for (const side of sides) side.go(); each(sides[0], sides[1], k); }
 }
 const apart = (a, b) => { let n = 0; for (let i = 0; i < a.length; i += 1) if (a[i] !== b[i]) n += 1; return n; };
+/** A page of its own at rest: `go` to a minute; `roll` it in or out; what it lays of each tiny ring. */
+function page(m) {
+  const own = engine((file, source) => (plant !== undefined && file.replace(/\\/g, '/').endsWith(`cyclical/${plant[0]}`) ? source.split(plant[1]).join(plant[2]) : source));
+  const map = own.lib('cyclical/one-hole-map.ts');
+  own.lib('cyclical/drawing-in.ts').DRAWN.from = 0;
+  own.lib('cyclical/one-hole.ts').ONE_HOLE.on = true;
+  const env = { w: 480, h: 270, pointer: null, solids: [], random: random(7), ground: own.lib('theme.ts').themeGround('signal', true) };
+  const values = own.values({ minutes: 10 });
+  const px = new Uint32Array(480 * 270);
+  own.clock.now = own.moment(N, m / 60, 10);
+  const state = own.V.surveyEngine.init(env, values);
+  const look = (z) => { const { root } = state.cosmos; root.cam = { x: 0.5, y: 0.25, z, lift: 0 }; root.camTo = { ...root.cam }; root.roamed = true; };
+  look(0.36);
+  const go = (at) => { own.clock.now = own.moment(N, at / 60, 10); own.V.surveyEngine.step(state, values, env); px.fill(0); own.V.surveyEngine.render(state, values, px, own.palette, env); };
+  // (Of those with a moment of their own: the disc, and every dot.)
+  const tinies = () => new Map(map.LAST.shown.filter((one) => one.rings.length === 1 && one.discs[0].r < map.TINY.under).map((one) => {
+    const dots = map.tinyDots(state.cosmos.cycle, one.id);
+    const { x, y, r } = one.discs[0];
+    return [one.id, [x, y, r, dots.n, ...dots.x, ...dots.y, ...dots.z, ...dots.ink]];
+  }));
+  return { go, look, tinies, px, worked: () => map.tiniesWorked(state.cosmos.cycle), at: m };
+}
+claim('EVERYBODY: the same tiny rings at the same moment', () => {
+  const pages = [[31, () => 30], [31 + 1 / 3, () => 60], [31 + 2 / 3, (k) => 13 + ((k * 11) % 28)]].map(([m, pace]) => ({ ...page(m), pace, k: 0 }));
+  const to = (one, m, roll) => {
+    for (;;) {
+      one.k += 1;
+      const next = one.at + 1 / (6 * one.pace(one.k)) * 0.6;
+      if (next >= m) break;
+      one.at = next;
+      // (In and out again on its way.)
+      if (roll) one.look(0.36 * (1 + 0.05 * Math.min(one.k, 24 - one.k > 0 ? 24 - one.k : 0)));
+      one.go(next);
+    }
+    one.at = m;
+    if (roll) one.look(0.36);
+    one.go(m);
+  };
+  // (And one that comes to each of those moments as if it had just been opened there: it has drawn nothing for half a second.)
+  pages.push({ ...page(31.8), pace: () => 2, k: 0 });
+  pages.forEach((one, n) => to(one, 31.84, n === 2));
+  // (Ten moments anywhere, and ten from a hundredth of a second after the map has spread by one of its small steps.)
+  const spreads = [];
+  for (let m = 31.86, was = V.mapSpread(N, m / 60); m < 33.5; m += 0.0002) { const now = V.mapSpread(N, m / 60); if (now !== was) spreads.push(m + 0.001); was = now; }
+  const moments = [...spreads.slice(0, 10), ...Array.from({ length: 10 }, (_, k) => 31.86 + k * 0.0837)].sort((a, b) => a - b);
+  assert.equal(moments.length, 20, 'twenty moments');
+  let [rings, dots] = [0, 0];
+  for (const m of moments) {
+    for (const one of pages) to(one, m, false);
+    const [a, ...others] = pages.map((one) => one.tinies());
+    assert.ok(a.size >= 12, `only ${a.size} tiny rings`);
+    for (const b of others) {
+      assert.equal(b.size, a.size, `at ${clock(m)}: as many`);
+      for (const [id, list] of a) {
+        const theirs = b.get(id) ?? [];
+        const off = list.reduce((sum, v, i) => sum + (Object.is(v, theirs[i]) ? 0 : 1), Math.abs(list.length - theirs.length));
+        assert.equal(off, 0, `at ${clock(m)} ring ${id} is another: ${off} of ${list.length} numbers`);
+      }
+    }
+    rings += a.size;
+    for (const list of a.values()) dots += list[3];
+  }
+  return `three pages at 30, 60 and an uneven 13 to 40 pictures a second, one of them rolled in and out, and one that has just come: at 20 moments ${rings} rings, ${dots} dots, 0 apart`;
+});
+
 claim('AT REST: tiny rings keep up', () => {
+  // (Beside a page whose tiny rings are worked out for every picture's own moment.)
   let [most, moves, was] = [0, 0, null];
   besides(33, 0.36, false, (file, source) => (/one-hole-map\.ts$/.test(file) ? source.replace('export const TINY = { on: true', 'export const TINY = { on: false') : source), 40, (kept, own, k) => {
-    if (k === 30) { kept.look(0.4); own.look(0.4); }
-    if (k === 31) assert.ok(apart(kept.px, own.px) < 100, `on another view ${apart(kept.px, own.px)} cells are not its own (a copy round the map may lie a cell aside)`);
-    if (k < 5 || k > 29) { was = own.px.slice(); return; }
+    if (k < 5) { was = own.px.slice(); return; }
     moves = Math.max(moves, apart(was, own.px));
     was = own.px.slice();
     most = Math.max(most, apart(kept.px, own.px));
   });
-  assert.ok(most > 0 && most < 1300 && most < moves, `${most} cells of 129,600 are behind, where ${moves} change from one picture to the next`);
+  assert.ok(most > 0 && most < 1700 && most < moves, `${most} cells of 129,600 are behind, where ${moves} change from one picture to the next`);
   return `at the most ${most} cells of 129,600 are another than without it; ${moves} change from one picture to the next in any case`;
 });
 
 claim('BY TURNS: never all tiny rings in one picture', () => {
-  D.MASS.on = false;
-  const it = picture(33, 0.36);
-  const { cycle } = it.state.cosmos;
-  let at = 33;
-  const worked = [];
-  const rest = (pictures) => { for (let k = 0; k < pictures; k += 1) { at += 1 / 600; it.go(at); worked.push(M.tiniesWorked(cycle)); } };
-  rest(30);
-  const { root } = it.state.cosmos;
-  const cam = { ...root.cam };
-  for (let k = 1; k <= 12; k += 1) { root.cam = { ...cam, z: cam.z * (1 + 0.1 * Math.min(k, 12 - k)) }; root.camTo = { ...root.cam }; at += 1 / 600; it.go(at); }
-  // (The first of a view works out all there are.)
-  rest(31);
-  const tiny = M.LAST.shown.filter((s) => s.rings.length === 1 && s.discs[0].r < M.TINY.under).length;
-  const later = worked.filter((_, k) => k !== 30);
-  D.MASS.on = true;
-  const most = Math.max(...later);
-  assert.ok(tiny >= 12, `${tiny} tiny rings`);
-  assert.ok(most <= Math.ceil(tiny / M.TINY.each) + 1, `${most} of ${tiny} in one picture`);
-  assert.ok(later.every((v, k) => k < 2 || k === 30 || k === 31 || v + later[k - 1] + later[k - 2] >= tiny * 0.9), 'every one in three pictures');
-  return `of ${tiny} at the most ${most} in one picture, over ${later.length}`;
+  // (Begun 7 ms into a step: on its very edge, at 30 a second, rounding alone would say in which picture a ring is due.)
+  const one = page(33.0007);
+  const said = [];
+  for (const pace of [60, 30, 15]) {
+    const worked = [];
+    for (let k = 0; k < 60; k += 1) { one.at += 1 / (10 * pace) ; one.go(one.at); worked.push(one.worked()); }
+    const tiny = one.tinies().size;
+    assert.ok(tiny >= 12, `${tiny} tiny rings`);
+    // (Where the map spreads by one of its small steps the view is another: then all of them.)
+    const all = worked.slice(1).filter((v) => v > tiny * 0.9).length;
+    const rest = worked.slice(1).filter((v) => v <= tiny * 0.9);
+    const most = Math.max(...rest);
+    const mean = rest.reduce((sum, v) => sum + v, 0) / rest.length;
+    assert.ok(most <= Math.ceil(tiny / 3) * (pace >= 30 ? 1 : 2) + 2, `at ${pace} a second ${most} of ${tiny} in one picture`);
+    assert.ok(all <= 60 / pace + 3, `at ${pace} a second ${all} times all of them`);
+    said.push(`at ${pace} a second ${mean.toFixed(1)}, at the most ${most}, ${all} times all`);
+  }
+  return `of ${one.tinies().size}: ${said.join('; ')}`;
 });
 
 claim('BOXES: the same picture', () => {
