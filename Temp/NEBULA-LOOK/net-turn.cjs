@@ -1,0 +1,46 @@
+/*
+ * DOES A CLOUD TREMBLE while the view turns slowly by itself? The places of its dots kept for a few pictures (`kept.ts` `SWIFT.nets`) beside places reckoned anew each time: the same stand, the same moments, one switch.
+ *   node Temp/NEBULA-LOOK/net-turn.cjs <out> [kind=birth|dark] [nth=0] [offs=1.6,0.9,0.4] [speeds=0.004,0.01,0.02 (radians a second)] [galaxy=0] [minute=24] [cycle=60]
+ * For each: how much a picture is other than the one before (the mean light, of 255): the middle, the most, and the JERK, how much that itself changes from one picture to the next; cells there and back by more than 3 within half a second (a tremble); and how far the two ways are apart.
+ * And a sheet: at the last speed the last picture of each way, and where they differ, eight times as bright.
+ */
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), { home, clouds, lookAt, ROOT } = require('../NEBULAE/fly.cjs'), { loader } = require('../NEBULAE/loader.cjs'), { png } = require('../NEBULAE/png.cjs');
+const [out, ...rest] = process.argv.slice(2), opt = Object.fromEntries(rest.map((a) => a.split('='))), [W, H] = [600, 323], list = (k, or) => (opt[k] ?? or).split(',').map(Number), kind = opt.kind ?? 'birth', N = 300, cards = [];
+/** One way through all stands: every picture's light, a byte a cell. */
+function ride(nets) {
+  const L = loader(ROOT), HP = L.of('starfieldplus/nebula/helper.ts'), K = L.of('starfieldplus/nebula/kept.ts'), line = [], films = [];
+  if (K.SWIFT === undefined) throw new Error('no such switch here');
+  K.SWIFT.nets = nets;
+  HP.nebulaThread.start = () => { let ticks = 0; const said = [], helper = HP.makeHelper((m) => said.push(m), () => (ticks += 0.02)), it = { onmessage: null, onerror: null, onmessageerror: null, terminate() {}, postMessage: (m) => { const c = structuredClone(m); line.push(() => { helper.take(c); while (helper.more()) helper.goOn(); while (said.length > 0) it.onmessage?.({ data: said.shift() }); }); } }; return it; };
+  const p = home(L, { w: W, h: H, minute: Number(opt.minute ?? 24), cycle: Number(opt.cycle ?? 60), which: Number(opt.galaxy ?? 0), changes: { cell: 4 } }), g = p.sky(), NOW = L.of('starfieldplus/sun-now.ts'), WH = L.of('starfieldplus/whereabouts.ts'), St = L.of('starfieldplus/sim.ts');
+  const f = () => NOW.livedBy(g)?.f ?? Number(opt.minute ?? 24) / 60, all = clouds(p)(f()).filter((c) => c.kind === kind).sort((a, b) => b.size - a.size), c = all[Number(opt.nth ?? 0)]; if (c === undefined) throw new Error(`no such cloud: ${all.length} of that kind`);
+  // (The sun nearest to it: from there out one stands so far off as is asked.)
+  const near = g.systems.map((s, k) => [Math.hypot(s.x - c.x, s.y - c.y, s.z - c.z), k]).sort((a, b) => a[0] - b[0])[0][1];
+  St.goTo(g, near, p.gv(), -1); for (let k = 0; k < 900 && (g.visit === null || g.visit.arrive < 1); k += 1) p.step(1000 / 60);
+  const off = () => { const e = WH.galaxyCameraOf(g); return Math.hypot(e.x - c.x, e.y - c.y, e.z - c.z) / c.size; };
+  for (const want of list('offs', '1.6,0.9,0.4')) {
+    let zoom = g.visit.zoom, yaw = 0, pitch = 0; const hold = () => Object.assign(g.visit, { zoom, shown: zoom, yaw, pitch }), draw = () => { hold(); p.step(1000 / 60); hold(); p.draw(); while (line.length > 0) line.shift()(); };
+    lookAt(p, c); [yaw, pitch] = [g.visit.yaw, g.visit.pitch];
+    let [lo, hi] = [1e-3, 1e5]; for (let k = 0; k < 40; k += 1) { zoom = Math.sqrt(lo * hi); hold(); p.step(1); if (off() < want) lo = zoom; else hi = zoom; }
+    for (let k = 0; k < 60 * 14; k += 1) draw();
+    for (const speed of list('speeds', '0.004,0.01,0.02')) {
+      for (let k = 0; k < 90; k += 1) { yaw += speed / 60; draw(); }
+      const film = []; for (let k = 0; k < N; k += 1) { yaw += speed / 60; draw(); film.push(Uint8Array.from(p.px, (q) => 0.3 * (q & 255) + 0.59 * ((q >>> 8) & 255) + 0.11 * ((q >>> 16) & 255))); }
+      films.push({ want, off: off(), speed, film, last: p.keep(), seen: { ...L.of('starfieldplus/nebula/live.ts').NEBULAE_SEEN } });
+    }
+  }
+  return films;
+}
+const told = (film) => {
+  const by = []; let back = 0; const last = new Float32Array(W * H), when = new Int32Array(W * H).fill(-999);
+  for (let k = 1; k < film.length; k += 1) { let s = 0; for (let i = 0; i < W * H; i += 1) { const d = film[k][i] - film[k - 1][i]; s += Math.abs(d); if (Math.abs(d) > 3) { if (d * last[i] < 0 && k - when[i] <= 30) back += 1; last[i] = d; when[i] = k; } } by.push(s / (W * H)); }
+  const sorted = [...by].sort((a, b) => a - b), jerk = by.slice(1).reduce((z, v, k) => z + Math.abs(v - by[k]), 0) / (by.length - 1);
+  return { mid: sorted[by.length >> 1], most: sorted[by.length - 1], jerk, back: back / by.length };
+};
+const [on, no] = [ride(true), ride(false)];
+on.forEach((a, k) => { const b = no[k], [s, t] = [told(a.film), told(b.film)]; let [apart, most] = [0, 0]; for (let n = 0; n < N; n += 1) for (let i = 0; i < W * H; i += 1) { const d = Math.abs(a.film[n][i] - b.film[n][i]); apart += d; if (d > most) most = d; }
+  const say = (q) => `middle ${q.mid.toFixed(3)}, most ${q.most.toFixed(3)}, jerk ${q.jerk.toFixed(4)}, there and back ${q.back.toFixed(1)}`;
+  console.log(`TURN ${kind} ${a.off.toFixed(2)} off, ${a.speed} a second: KEPT ${say(s)} | ANEW ${say(t)} | apart ${(apart / N / W / H).toFixed(3)} on the mean, ${most} at most; clouds drawn ${a.seen.drawn}, within ${a.seen.within}`);
+  if (a.speed === list('speeds', '0.004,0.01,0.02').at(-1)) { const map = new Uint32Array(W * H); for (let i = 0; i < W * H; i += 1) { const q = Math.min(255, 8 * Math.abs(a.film[N - 1][i] - b.film[N - 1][i])); map[i] = (0xff000000 | (q << 16) | (q << 8) | q) >>> 0; } cards.push(a.last, b.last, map); } });
+fs.mkdirSync(out, { recursive: true }); png(path.join(out, `net-${kind}.png`), cards, 3, W, H, 1, 0xff404040); process.exit(0);
