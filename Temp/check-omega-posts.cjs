@@ -1,13 +1,14 @@
 /**
  * THE POSTS (docs/lanes/the-posts/BRIEF.md), round 1: a galaxy's map at rest, and the way down through its disc.
- *   1 off, every picture is the one the code before it drew: into a galaxy, down among its arms, out, a dwarf (against the commit it was begun on; `--base <commit>`; a shallow copy without it says so)
+ *   1 off, every picture is the one the code before it drew: into a galaxy, down among its arms, out, a dwarf (against the commit of main it stands on; `--base <commit>`; on main itself there is none, and it says so)
  *   2 with GALAXY_MAP on beside it: the galaxy's map comes at rest outside, never at a rest on the way down, and again after the same rolls out, a place in the disc followed or the heart
  *   3 with both on: no word of that map lies on the heart
  *   (the rest of what 2 and 3 asked, when the map comes and goes and where its names stand, is Temp/check-omega-galaxy-map.cjs's now, claims 2 and 3)
- *   4 in and out by the same rolls: the same places, dot for dot the same disc; and the light changes by no more than 5 in 100 a roll
+ *   4 in and out by the same rolls: the same places, dot for dot the same disc. (How evenly the light goes is Temp/check-omega-arms.cjs's, claims 3 and 9: this one asked it with the arms off, and the page has the way down and the arms together or neither, `way-in.ts`)
  *   5 IT CLOSES: at the lowest point no square of the picture has more than a tenth of bare black; and along every line of sight the gas grows with the distance as the sum of a disc that thins out evenly has it: no step, no gap
  *   6 what one points at stays within two cells of its place all the way down and out
  *   7 every sun one can visit is where it was, with its name and its pointer
+ *   (Every claim by a counted clock: by the real one a busy computer had the galaxy half made, and 4 and 5 were red on it and green on a quiet one.)
  *   (the times: Temp/posts/browser.cjs; what pops: Temp/posts/slow.cjs, pops.cjs)
  * Run: node Temp/check-omega-posts.cjs [--only 1,3]        node Temp/check-omega-posts.cjs --plants (each planted fault must be caught). About a minute each on four cores.
  */
@@ -24,22 +25,21 @@ const PLANTS = {
   hearted: [MAP, 'visit.planet < 0 && visit.arrive >= 1;', 'visit.planet < 0 && visit.arrive >= 1 && visit.heart === undefined;', '2'],
   covered: ['post-names.ts', 'if (heart !== null && !off(heart.x, heart.y, heart.r * 0.9)) return false;', '', '3'],
   another: [POSTS, '  const low = (visit.low ??= begun(', '  if (visit.zoom > visit.shown * 1.0005) return own;\n  const low = (visit.low ??= begun(', '4'],
-  sheets: [HAZE, 'LOOK.until], 34);', '[0.05, 0.15, 0.35, 0.8, 9].findLast((v) => v <= LOOK.until) ?? 0.01], 34);', '5'],
-  black: [HAZE, 'old: [0.27, 0.12] as Two', 'old: [0.27, 0] as Two', '5'],
+  sheets: [HAZE, 'inIt, LOOKS.until,', 'inIt, [0.05, 0.15, 0.35, 0.8, 9].findLast((v) => v <= LOOKS.until) ?? 0.01,', '5'],
+  black: [HAZE, 'dust: [0.7, 1.55] as Two, lumps', 'dust: [0, 0] as Two, lumps', '5'],
   unturned: ['cyclical/road.ts', '  turnFrom(camera, rayOf(camera, w, h, wantX, wantY),', '  if (visit.low === undefined) turnFrom(camera, rayOf(camera, w, h, wantX, wantY),', '6'],
-  ring: [POSTS, '(hasWay(state) ? 1 - evenly(1.02, 1.12, 1 + state.outer.p) : 1)', '1', '8'],
-  moved: ['starfieldplus/draw-systems.ts', 'if (near && sunInFront && drawn < MOST_DRAWN) {\n      s.kind[drawn] = 0;\n      s.sx[drawn] = where.sx;', 'if (near && sunInFront && drawn < MOST_DRAWN) {\n      s.kind[drawn] = 0;\n      s.sx[drawn] = where.sx + (f.hearth >= 1 ? 3 : 0);', '7'],
+  ring: ['starfieldplus/cradle.ts', 'Math.min(CRADLE.least, way / CRADLE.ring);', 'CRADLE.least + 0 * way;', '8'],
+  moved: ['starfieldplus/draw-systems.ts', 'if (near && sunInFront && drawn < MOST_DRAWN) {\n      s.kind[drawn] = 0;\n      s.sx[drawn] = where.sx;', 'if (near && sunInFront && drawn < MOST_DRAWN) {\n      s.kind[drawn] = 0;\n      s.sx[drawn] = where.sx + (require("./posts").POSTS.on ? 3 : 0);', '7'],
 };
 const only = opt('--only', null)?.split(','), plant = opt('--plant', null), plants = plant ? [PLANTS[plant].slice(0, 3)] : [];
 const hash = (a) => createHash('sha1').update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).digest('hex').slice(0, 16);
-const light = (px, ground) => { let s = 0; for (const q of px) { const p = q || ground; s += 0.3 * (p & 255) + 0.5 * ((p >>> 8) & 255) + 0.2 * ((p >>> 16) & 255); } return (s / px.length / 255) * 100; };
 const rest = (me, many) => { for (let k = 0; k < many; k += 1) { me.step(); if (k % 3 === 0) me.draw(); } };
 const followed = (me) => { const v = me.g.visit; return v.heart ?? v.spot ?? me.g.systems[v.system]; };
 const cellOf = (c, p, w, h) => { const [x, y, z] = [p.x - c.x, p.y - c.y, p.z - c.z], d = x * c.fx + y * c.fy + z * c.fz; return [w / 2 + ((x * c.rx + y * c.ry + z * c.rz) * c.focal) / d, h / 2 - ((x * c.ux + y * c.uy + z * c.uz) * c.focal) / d, d]; };
 
 const test = {
   1() {
-    const base = opt('--base', 'e2e36f3d'), has = spawnSync('git', ['cat-file', '-e', `${base}^{commit}`], { cwd: ROOT }).status === 0; if (!has) return `NOT PROVED HERE: this copy has no commit ${base}`;
+    const git = (...a) => spawnSync('git', a, { cwd: ROOT, encoding: 'utf8' }).stdout.trim(), base = opt('--base', git('merge-base', 'HEAD', 'origin/main')); if (base === '' || base === git('rev-parse', 'HEAD')) return 'NOT PROVED HERE: this copy stands on no other commit of main'; const has = spawnSync('git', ['cat-file', '-e', `${base}^{commit}`], { cwd: ROOT }).status === 0; if (!has) return `NOT PROVED HERE: this copy has no commit ${base}`;
     let tick = 0; const own = performance.now; performance.now = () => (tick += 0.01);
     const film = (root, p) => {
       tick = 1000; const g = [], me = side(root, { hearth: true, plants: p }), keep = () => { me.draw(); g.push(hash(me.px)); };
@@ -69,14 +69,13 @@ const test = {
     return `${said.join(', ')}, none on the heart`;
   },
   4() {
-    const me = open({ nth: Number(opt('--nth', 3)), plants }), { w, h } = me, H = me.L(LIVE); { const [mx, my] = opt('--heart') ? cellOf(me.cam(), { x: 0, y: 0, z: 0 }, w, h) : [0.45 * w, 0.62 * h]; me.point(mx, my); } rest(me, 60); me.roll(1, 40); const at = [], lights = [];
+    const me = open({ nth: Number(opt('--nth', 3)), plants }), { w, h } = me, H = me.L(LIVE); { const [mx, my] = opt('--heart') ? cellOf(me.cam(), { x: 0, y: 0, z: 0 }, w, h) : [0.45 * w, 0.62 * h]; me.point(mx, my); } rest(me, 60); me.roll(1, 40); const at = [];
     // (The same disc, by itself, from where one stood: nine times over, so every row of it, and its dress, is of this place; its maps put in by hand.)
     const work = me.L('cyclical/hearth-gas.ts').gasSteps(me.g.portrait.field.seed); let made; do made = work.next(); while (!made.done); const gasMap = made.value, settle = () => { const Z = me.L(HAZE), it = Z.hazeMaps(me.g.portrait.field.seed, gasMap, { gas: 0.9, young: 0.7 }, me.L('starfieldplus/nebula/folds.ts').foldsTable()); while (!it.next().done); }, alone = ({ of, ...cam }) => { let px; const v = me.g.visit, was = { system: v.system, spot: v.spot, heart: v.heart }; Object.assign(v, of); for (let k = 0; k < 9; k += 1) { px = new Uint32Array(w * h); const it = H.hearthNow(me.g, me.g.portrait, cam, px, w, h, { wave: 1, palette: me.palette, still: false, ground: me.ground, age: 0.3, gas: 0.9, young: 0.7 }); it.draw(); it.last(); } Object.assign(v, was); for (const k of ['spot', 'heart']) if (was[k] === undefined) delete v[k]; return px; };
     const keep = () => { const c = { ...me.cam(), of: { system: me.g.visit.system, spot: me.g.visit.spot, heart: me.g.visit.heart } }; at.push(c); }; keep(); for (let n = 0; n < 8; n += 1) { me.roll(1, 34, (j) => j % 4 === 0 && me.draw()); keep(); } settle(); const down = at.map(alone); const back = []; for (let n = 8; n >= 0; n -= 1) { if (n < 8) me.roll(-1, 34, (j) => j % 4 === 0 && me.draw()); back[n] = { ...me.cam() }; }
     let off = 0; at.forEach((c, n) => { off = Math.max(off, Math.hypot(c.x - back[n].x, c.y - back[n].y, c.z - back[n].z) / Math.hypot(c.x, c.y, c.z)); }); if (argv.includes('--rolls')) console.log(at.map((c, n) => (Math.hypot(c.x - back[n].x, c.y - back[n].y, c.z - back[n].z) / Math.hypot(c.x, c.y, c.z)).toFixed(4)).join(' ')); assert.ok(off < 0.004, `the way out is not the way in: ${(off * 100).toFixed(1)} in 100 off it`);
     settle(); const up = at.map(alone); up.forEach((px, n) => assert.equal(hash(px), hash(down[n]), `from the same place, ${n} rolls down, another picture`));
-    down.forEach((px) => lights.push(light(px, me.ground))); const steps = lights.slice(1).map((v, n) => v - lights[n]), worst = Math.max(...steps.map(Math.abs)); if (argv.includes('--rolls')) console.log(lights.map((v) => v.toFixed(1)).join(' ')); assert.ok(worst <= 5, `one roll changes the light by ${worst.toFixed(1)} in 100 (${lights.map((v) => v.toFixed(1)).join(' ')})`);
-    return `the way out within ${(off * 100).toFixed(2)} in 100 of the way in, the same pictures; a roll changes the light by ${worst.toFixed(1)} in 100 at most`;
+    return `the way out within ${(off * 100).toFixed(2)} in 100 of the way in, the same pictures`;
   },
   5() {
     const said = [];
@@ -115,7 +114,7 @@ const JOBS = [['1'], ['2'], ['3'], ['4'], ['4', '--nth', '0'], ['4', '--nth', '3
 const child = (args) => new Promise((done) => { const c = spawn(process.execPath, [__filename, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('close', (code) => done([code, out])); });
 async function all(jobs, each) { const line = [...jobs]; await Promise.all(Array.from({ length: Math.max(1, Math.min(4, require('node:os').cpus().length)) }, async () => { while (line.length) await each(line.shift()); })); }
 (async () => {
-  if (argv.includes('--one')) { const k = opt('--one'); try { console.log(`ok ${k}: ${test[k]()}`); } catch (e) { console.log(`RED ${k}: ${e.message.split('\n')[0]}`); if (argv.includes('--stack')) console.log(e.stack); process.exit(1); } return; }
+  if (argv.includes('--one')) { const k = opt('--one'); let told = 1e6; performance.now = () => (told += 0.001); try { console.log(`ok ${k}: ${test[k]()}`); } catch (e) { console.log(`RED ${k}: ${e.message.split('\n')[0]}`); if (argv.includes('--stack')) console.log(e.stack); process.exit(1); } return; }
   let bad = 0;
   if (argv.includes('--plants')) await all(!opt('--plants') || opt('--plants').startsWith('--') ? Object.keys(PLANTS) : opt('--plants').split(','), async (name) => { const claim = PLANTS[name][3], got = await child(['--one', claim, '--plant', name]), red = got[0] !== 0 && got[1].includes(`RED ${claim}`) && !/plant's line/.test(got[1]); if (!red) bad += 1; console.log(`${red ? 'caught' : 'NOT CAUGHT'} ${name}: ${got[1].trim().split('\n')[0].slice(0, 200)}`); });
   else await all(JOBS.filter((j) => !only || only.includes(j[0])), async (job) => { const [code, out] = await child(['--one', ...job, ...(opt('--base') ? ['--base', opt('--base')] : []), ...(argv.includes('--rolls') ? ['--rolls'] : [])]); if (code !== 0) bad += 1; console.log(out.trim()); });
