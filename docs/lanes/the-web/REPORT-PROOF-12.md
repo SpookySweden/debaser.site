@@ -1,7 +1,16 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
-Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined, and from 02:50Z on 04c7b1e38, from 03:30Z on 1b7d74ddb. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
-**Still being measured.** What stands here was seen by 03:35Z.
+Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined, and from 02:50Z on 04c7b1e38, from 03:26Z on 1b7d74ddb. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
+**Still being measured.** What stands here was seen by 03:36Z.
+
+## THE WHOLE IN THE DARK, 1b7d74ddb, ALL THE WAY ROUND, hour of 60
+Universe 523, from minute 14, one page alone, 25 s a stand: shape, map, in to 9 million, out to the shape. `stills/proof-12-whole-round-trip.png`: 108 million in, 28 in, 9.3 in, the shape at the end. **Only what isn't right:**
+1. **Black at 9.3 million on the way in, for the whole stand** (minute 17.5 to 17.9): 5 in 100 cells lit, no web at all. 04c7b1e38 still had one there, ugly as it was. At that moment depths 1 to 4 were of the chain of 16.1 and none was woven; the leaves of 14.9 that had stood till then (2 and 3) were gone. One new thing in this push fits: "never two chains in one picture". Not taken apart.
+2. **Out at the shape: nothing but the map's points, to the end of two stands (60 s), and the page stands at 0.05 of the way out and waits.** This time no helper fails (the fault of 04c7b1e38, `no map to go by`, didn't come). **Nobody asks for the box's leaves:** its patch (18.5) is there from 340 s on, the helper has nothing in hand from 347 s to 480 s, and not one leaf is ordered, neither at the map nor out there. By the code either `may` refuses it (`web-hold.ts`: rank 3, behind what is `over`), or nobody asks the list again, for `weave` is only called when a picture is asked for or something comes back (`web-thread.ts`). The bench's claim `whole` is green, so it doesn't stand still long enough at the map, or its helper is quicker.
+3. **Two ropes at 108 million in, where there is one:** the coarse one to the upper right, and a second, golden and fine, to the lower right, of another depth (depth 3 of 14.9 over depths of 16.1).
+4. The depths of the picture were not laid within 25 s from 108 million in to 329 out. What stood there was whole to look at but for 1 and 3.
+
+**Right again:** the shape at the beginning has its fine threads (21 in 100 lit at minute 14, 17 before); 316 million in is laid at once; 313 to 329 on the way out isn't black; 28 million out has no blocks any more.
 
 ## THE TAKE-OVER at CYCLE 10: it doesn't go over, it leaps, and twice each time
 04c7b1e38, universe 523, hour of 10 minutes, one page alone, left standing 100 s, a still a second (`proof-over.cjs`, `proof-jump.py`; cells of 600 x 323).
