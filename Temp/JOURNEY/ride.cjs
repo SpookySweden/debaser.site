@@ -152,6 +152,7 @@ if (LIFT > 0) PROBES.push(['cyclical/web-hold.ts', 'most: 600,', `most: ${LIFT},
 const env = { ...process.env, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_ANON_KEY: '', NEXT_PUBLIC_AUTH_BACKEND: 'mock', NEXT_TELEMETRY_DISABLED: '1' };
 for (const one of 'AQUARIUM BEATBOX BOOKS COMIC COMMS DOCS FORUM GAMES HISTORY LEAGUEBOT LETTERS LORE MEDIA MUSIC NOTIFICATIONS PROFILE_CHARACTER PROFILE RECOMMENDATIONS SEEING WATCH WEB WINDOWS'.split(' ')) env[`NEXT_PUBLIC_${one}_DATA_SOURCE`] = 'mock';
 const NEXT = path.join('node_modules', 'next', 'dist', 'bin', 'next'), sleep = (ms) => new Promise((go) => setTimeout(go, ms));
+const LOOSE = process.argv.includes('--loose'); // (another state of some lane's files in the tree: a probe that has no place there is named and left out)
 const TOP = process.argv.includes('--top'); // (ride 3b's tree: the one cloth's switch opens the way to one galaxy as well, for the lane says that it goes on from it)
 // (With the one cloth in it `out-journey.ts` draws the whole map too, and is asked at another line.)
 const CLOTH = !fs.readFileSync(path.join(ROOT, LIB, 'cyclical/out-journey.ts'), 'utf8').includes('  if (out === undefined || out.pose.k <= 0) return omegaDoor.render(');
@@ -168,7 +169,7 @@ function build() {
   for (const [file, from, to] of PROBES) {
     const f = path.join(COPY, LIB, file), text = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n') : '';
     // (The one cloth's tree has no land and words a few places its own way: those it hasn't got are named here, and what they would tell is missing from its stills.)
-    if (TOP && !text.includes(from)) { console.log(`  not in this tree: ${file}: ${from.trim().slice(0, 70)}`); continue; }
+    if ((TOP || LOOSE) && !text.includes(from)) { console.log(`  not in this tree: ${file}: ${from.trim().slice(0, 70)}`); continue; }
     if (text.split(from).length !== 2) throw new Error(`${file} has moved: ${from.slice(0, 90)}`);
     fs.unlinkSync(f); // (its link only: the tree keeps its own)
     fs.writeFileSync(f, text.replace(from, () => to));
