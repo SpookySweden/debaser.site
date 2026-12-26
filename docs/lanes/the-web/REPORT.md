@@ -2,8 +2,7 @@
 Branch `claude/the-web`. All switches are off (`JOURNEY`, `UNDER`, `LAST_GULF`); an address ending in `?journey=1`, `=under` or `=out` shows each way for one tab. Growth is 2 everywhere. The board: `node Temp/THE-WEB/board.cjs <round> --before <round>`, its pictures in `board/<round>/`, the bars in `bars/`.
 
 ## What isn't right
-0. **Round 12 goes on where round 11 stood still, but isn't finished:** in the browser one rest had no web at all (on the way out, a billion light-years wide, see round 12, second part), and the tab holds 1.0 to 1.2 GB on the second way in where 0.85 is allowed.
-0b. **WORSE since round 12: the great knot from near (`knot5`)** is thick grey tubes where it was fine strands, and the great beam at depth 5 has lost its white lines (`stills/worse-the-knot-from-near-round-12.png`, left before, right after). It is the seam's "lines and no dots": seen from so near a part is laid too wide. For `claude/the-seam`.
+0. **IN THE BROWSER THE PAGE STOPS ASKING WHILE ONE STANDS (round 13, 6941c876a): at the whole all is black on the first way out and there are only points on the second, at 100 million light-years on the second way in it is nearly black.** Round 12's second part had web at all three. The traces are below, round 13. For `claude/the-seam`.
 1. **One cloth now, but only by its own key.** `?journey=cloth` has the woven web everywhere, by one wheel from the shape through the map into a rope and out again (since round 6). `?journey=1` and `=out` still show the older ways out there, in points: `JOURNEY.cloth` has to take their place.
 2. **Under the woven web the picture steps now and then:** each time a new picture is laid over the last, the coarser ropes at the edge move by a cell or two at once (`stills/leap-while-the-hour-runs.png`: before, after, and below what changed). 5,163 of 82,944 cells the first time, 1,200 to 2,400 each second or so after. For `claude/one-cloth`.
 3. **Not every galaxy steered at hangs on its thread at every roll** (the points of round 5 had it there). Better in round 8 than in 7: at 27:00 70 of 72 rolls hold, the farthest 7 cells off (66 and 21 before); at 12:00 59 of 63, the farthest 9 cells (62 and 17 before). `check-omega-under`, `hangs`: still red, asked for are 3 cells at each. For `claude/one-cloth`.
@@ -151,4 +150,18 @@ A run goes by the same growths whatever the moment, each 1.22 times the last fro
 - **1.22 was taken** (feedback of 05:10Z: the narrow ones first). Down to depth 3 rungs of 1.35 are as good and cost less than before; at depth 4 they aren't, half of the threads are missing. The web of before was farther from itself than any of these: it began at too late a growth.
 - **The price:** 17 to 20 steps where there were 15. A set of runs to depth 4 takes 26 to 31 s on this machine where it took 19 to 26.
 - **One thing against 1.22, measured:** two chains six seconds apart lie 5 and 13 cells apart at depth 4 at minute 30 (3 and 9 at minute 14), where the old ones lay 1 and 3, and rungs that begin at 1.8 and end at 1.15 lie 1 and 4. Why, I haven't looked into. **Those mixed ones are the next thing to try:** no more steps than before, nearly as true, and steadier. It is one line.
+
+## Round 13: `claude/the-seam` (7f3ac6276) over NO FRAME and FIXED RUNGS (6941c876a)
+- **Kept:** all of it, no clash.
+- **Better, in the short ride of the bench** (`stills/one-ride-rounds-10-12b-13.jpg`: round 10, 12's second part, now): the last rolls have more and brighter threads than ever, never under 12.7 in 100 cells lit (8.2 before); no light leaps by more than 19 in 100; 6.7 ms in the middle, 13.6 one in twenty. A little worse: at 0.1 maps wide the strands are softer at first.
+- **Worse, IN THE BROWSER** (`stills/browser-round-13.jpg`, row by row; the same ride as round 12's: 19 minutes, an hour of 30, 40 s of rest at each place):
+| Place, seconds in | What stands there | What the page asked for while one stood |
+|---|---|---|
+| the whole, first way out, 101 | **black** | a chain begun anew at 62 s; its last leaf at 83 s; from then on **nothing: no leaf, no patch, no picture.** The box (`patch 0`) was last asked for at 62 s, before the new chain |
+| the whole, second, 600 | **the map's points alone** | a chain begun anew at 555 s, the last leaf at 576 s, then nothing; no box for it either |
+| 100 million, second way in, 695 | **nearly black** | the last picture at 648 s, the last leaf at 664 s, nothing till one rolls on at 694 s |
+| a billion, first way back, 552 | coarse blocks, a finer oblong in them | pictures none after 538 s |
+
+  So my reading, not proved: after a chain is begun anew the page takes what it has for enough. What it lacks (the box at the whole; a picture of the depth one stands at) isn't in the order of asking, or `LACKS` doesn't see it. (In the first row my own typecheck ran beside it for some seconds; not in the others.) The bench can't see it: it waits till nothing is asked for.
+- **Memory:** second way in 681, 689 and 885 MB, the most on the way 1,073 (round 12: 1,053, 1,022, 1,065). The bar is 850 and 1,000. No helper failed.
 
