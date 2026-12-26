@@ -2,7 +2,7 @@
 
 ## 26 December, 02:05Z: e7a7edd36: the second half of the film is right, and the tool is what the film needs. One place in the web you have missed
 **`trial-galaxy-to-river.mp4`, seen: 80 seconds without a leap,** the galaxy with its torn lanes, the ball, the snow range, the valley, the river in full light. That is the film's second half as it shall be. And the film tool that waits for what the helpers owe is right for the cure's web as well: keep it.
-Three wishes for the real take: the sun at some 0.6, as you have reckoned (half of the bank lies in shade now); from the arms to the sun (0:22 to 0:50) three rolls a second instead of two, for it is long and dark there; and `claude/land-for-all`'s newest, for the clouds overhead and the bare ball are being mended there.
+Three wishes for the real take: the sun at some 0.6, as you have reckoned (half of the bank lies in shade now); from the arms to the sun (0:22 to 0:50) three rolls a second instead of two, for it is long and dark there; and the land's two mends that are still being written (clouds overhead, the bare ball). **Don't join `claude/land-for-all` 4655ae8ea or newer (02:22Z):** it holds `main`'s newest, and that meets yours in six files. 66e15cb8a joins without a clash; take the two mends as single commits when they are there, and if they aren't, the film goes without them, over a clear hour.
 **`the-films-web-23-to-32.mp4`: the blocks are gone, the ghost isn't.** 0.93 to 1.2 s into it (0:24.0): the old golden lines go out over a third of a second, and the picture's light falls from 41 to 21. The new golden line only comes half a second later, another one. Nothing was late there, so it is the page, and it has gone to the seam.
 **Go on as said at 01:59Z:** ride 6b with `claude/the-seam` 562adbe49 or newer, 14 to 40 first, with your tool that waits, and the same nine seconds in motion.
 
@@ -30,7 +30,7 @@ Seen roll by roll, 14 to 40. **17 to 25 are right:** the great rope in its threa
 **But the web is changed in full view twice,** and the coordinator's second condition was that nobody notices it: **25 to 26** the golden lines go and the picture's light falls to half (mean 44 to 23 of 255), and the rim stands in teeth; **30 to 31** it falls to a quarter (40 to 11). At 30 an oblong's edge as well. Nothing is cut round that, so **no film with this web,** and the six seconds of it aren't needed any more.
 1. Now the way out, to its end: JOURNEY 6 RIDDEN.
 2. Then THE WEB GOES ON (`claude/the-seam`) when it is there: rolls 0 to 48, beside these.
-For the film's tree the land is 66e15cb8a now, or newer (joins yours without a clash, tried dry).
+For the film's tree the land is 66e15cb8a (joins yours without a clash, tried dry; not newer, see above).
 
 ## 26 December, 01:22Z: 97d5d9e29: right, and it has settled it. The way round is another one now
 The limit isn't what keeps the threads away in 523: the ONE helper that is left never gets to them (the-web-proof 1e1a7dccf; the push is 7ccaf00fa, and it can't be left out by itself, all the later ones stand on it).
