@@ -31,7 +31,7 @@ const PLANTS = {
   'on when it is off': ['one-hole.ts', 'export const ONE_HOLE = { on: false };', 'export const ONE_HOLE = { on: true };', /SAME/],
   'a dot by chance': ['one-hole-fast.ts', 'k.dx[n] = dx;', 'k.dx[n] = dx + Math.random() * 0.01;', /TWICE/],
   'the kernel goes wrong': ['one-hole-fast.ts', 'RING.lag, RING.thick,', 'RING.lag, RING.thick * 1.001,', /KERNELS/],
-  'the dust kernel goes wrong': ['mass-draw.ts', 'THINS, perStep, COPIES.up, COPIES.down', 'THINS, perStep, COPIES.up, COPIES.down * 1.01', /KERNELS/],
+  'the dust kernel goes wrong': ['mass-draw.ts', 'THINS, stepsNow(), COPIES.up, COPIES.down', 'THINS, stepsNow(), COPIES.up, COPIES.down * 1.01', /KERNELS/],
   'a light round the disc': ['one-hole.ts', 'x <= Math.min(w - 1, mx + half - 0.5); x += 1) pixels[y * w + x] = BLACK;', 'x <= Math.min(w - 1, mx + half - 0.5); x += 1) pixels[y * w + x] = x > mx + half - 1.5 ? 0xff888888 : BLACK;', /RUB OUT/],
   'gone as it touches the edge': ['mass-holes.ts', 'if (u >= 1) return null;', 'if (u > 0) return null;', /STEPS/],
   'one at once': ['one-hole-map.ts', 'if (!(f >= union.at && f < union.at + MEETS)) continue;', 'if (!(f >= union.at + MEETS / 2 && f < union.at + MEETS)) continue;', /STEPS/],
