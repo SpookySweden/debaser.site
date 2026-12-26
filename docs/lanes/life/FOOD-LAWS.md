@@ -198,3 +198,34 @@ And two more, found when the finished laws were counted again, by looking at eve
   seed. Now a small child who is starving gets whoever raises it up, at the same line at which hunger wakes a grown-up, if there is food they would give it.
 - **The starving stopped at a line.** People looked for a bite within 20 tiles of home, but walked 30 to dry fruit. A child of five starved with
   five bushes bearing just past that line. Whoever is starving now goes all over the village's own ground, day or night.
+
+# LIFE SIX: a child's hunger, and one's own word
+
+No new number was made up: each one below was already in the game. None was changed after a count.
+
+## A child's hunger is its carer's hunger
+Whoever raises a child (and either parent in the village) feels its want as their own, before their own heart is low.
+
+| What | How | From |
+|---|---|---|
+| How hungry it feels to them | the same line as their own: nothing at 55% of a heart, all of it at 12% | hard times' own curve |
+| How close they are | their own child or their own blood: wholly (0.9 to 1). Somebody else's child they raise: by their fondness for it, and by how they hold life and sharing | the sums by which a child is taken in |
+| Who they are | a loyal one feels all of it; one who holds to nobody, half as much | loyalty counts as much here as in holding to what a table said |
+| When it isn't felt | while they or the child have food on them, or there is food for the child the usual way (a bush by the door, their own store) | the test their own hunger goes by |
+
+- **Then hard times are open to them** for the child: looking farther, moving, trading, asking, stealing, banding together, asking to live by a store. Guilt, grudges and refusals work as they did.
+- **Asking a neighbour for a child** is also asking somebody with nothing in their hands but a store. They give one measure of it, never the seed, and in the lean months by that much less readily as their store falls short of them.
+- **Whoever is asked** adds what a life is to them: up to 0.2 likelier, the weight a life has in letting somebody share a store. One to whom a life is nothing gives as they would to anybody.
+- **Asking to live by a store**, the children count: more lives in the balance, and more mouths against the bread, as at the door.
+- **At night**, a carer is up for a starving child when what they feel for it is as sharp as what would wake them for themselves.
+- **A carer may fail.** They may not care enough (another's child they aren't fond of, or no loyalty), may be refused, may hold taking to be wrong, may be asleep, too far, or too late.
+
+## A ration is a promise to oneself
+Somebody hungry whose own store is shut to them weighs opening it against robbing. Two things shut it: a ration, and a store with only the seed in it, not yet to be touched.
+- **What opening it costs:** how short they think the store will fall of the lean months, times how far they were ready to go hungry so it wouldn't. At a table they share, how far they hold to what was said counts if that's more, and the others' eyes count as a watcher's do at a theft.
+- **What it gives:** food, surely. Like guilt, the cost weighs less the more desperate they are.
+- **It comes to mind first:** they rob only if robbing still looks the better. Then the log says why: taking doesn't trouble them, the others at the table would see them at it, or their own has to last.
+- **Until the morning.** A new morning is a new promise.
+- **A child** was never held back by a ration. The seed could keep them from it, so the same choice is open for a child's sake.
+
+**What the count showed about this one:** under LIFE FIVE's laws, what people left shut while they robbed was, in the four villages looked at, always the seed, never a ration. See `REPORT-six.md`.

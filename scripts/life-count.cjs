@@ -1,5 +1,5 @@
 /*
- * The twenty villages, counted (app/lib/life; docs/lanes/life/REPORT-five.md):
+ * The twenty villages, counted (app/lib/life; docs/lanes/life/REPORT-six.md):
  *   node scripts/life-count.cjs --out counts.json                 the twenty, three years each, every law on
  *   node scripts/life-count.cjs --off alone --out no-alone.json   ...with one law switched off (OFF below)
  *   node scripts/life-count.cjs --seeds 88,2 --years 1            some of them, fewer years
@@ -15,7 +15,8 @@ const { fork } = require('node:child_process');
 const SEEDS = [...Array.from({ length: 19 }, (_, i) => i + 1), 88];
 const FARM = 'core/sim/Farming.js';
 /** law: [compiled file, from, to][]. `home` is no law but a mend (whoever strays knows the way home). With all
- * seven off the villages live LIFE FOUR's years, day for day. */
+ * seven of LIFE FIVE's off the villages live LIFE FOUR's years, day for day; with `child` and `ration` off, LIFE FIVE's.
+ * `seed` switches off the half of `ration` that is about the seed kept back. */
 const OFF = {
   alone: [['core/sim/Brain.js', 'return this.minds.get(who)?.alone ?? 0;', 'return 0;'], [FARM, 'this.hooks.spoke(by);', '']],
   leaving: [[FARM, 'this.roads(l, here);', ''], [FARM, 'return l && this.last(npc, l) ?', 'return false ?']],
@@ -24,6 +25,9 @@ const OFF = {
   ground: [[FARM, 'const worked = this.strips((p) => p.by === s && p.broken && this.handsOf(p, goers) > 0.5);', 'const worked = [];']],
   home: [[FARM, '|| this.homeAt(npc, s)', '']],
   calendar: [['village.js', ', (s, share) => this.farming.dateOver(s, share))', ')']],
+  child: [['village.js', 'care: (npc, child) => Math.min(1, Math.max(0, this.raising.bond(npc, child) + this.social.valuesOf(npc).LOYALTY / 200)),', 'care: () => 0,'], [FARM, 'const kids = this.hooks.raised(npc).filter((c) => !this.mayEat(c, s)).length;', 'const kids = 0;']],
+  ration: [['core/sim/HardTimes.js', 'const mine = h.rationed(npc, child ?? undefined);', 'const mine = null;']],
+  seed: [[FARM, 'return best && { s: best, seed: true };', 'return null;']],
 };
 
 const args = process.argv.slice(2);
@@ -102,11 +106,30 @@ function one(seed, years, built) {
   const ways = {};
   const goals = new Map();
   const log = [];
-  let own = 0; // thefts from a store by somebody with one of their own
+  let own = 0; // thefts by somebody with food in a store of their own
+  let forChild = 0; // thefts said to be for a child
+  const ownWhy = {}; // ...and of those with food of their own, what kept them from it
+  // (Asked as the village asks it, of its own food: why it was not eating out of its store when it took somebody else's.)
+  const shut = (n) => {
+    const f = v.farming;
+    const mine = f.stores.filter((s) => f.mayEat(n, s) && f.holds(s) >= 1);
+    const near = mine.filter((s) => f.near(n, s) || f.homeAt(n, s));
+    if (!near.length) return 'too far from it';
+    const s = f.stocked(n);
+    if (!s) return 'only seed in it, not yet to be touched';
+    if (f.holdsBack(n, s)) return s.keepers.length > 1 ? 'on rations, a shared store' : 'on rations, their own';
+    if (f.leaves(n, s)) return 'sparing it for the bushes';
+    return 'it was open to them';
+  };
   v.brain.log.on((e) => {
     if (e.type === 'goal-added') goals.set(e.actor, [...(goals.get(e.actor) ?? []).slice(-7), `${v.clock.timeText()} ${e.goal}: ${e.reason}`]);
     if (e.type === 'goal-added' || e.type === 'goal-dropped' || e.type === 'memory') return;
     events[e.type] = (events[e.type] ?? 0) + 1;
+    if (e.type === 'theft') {
+      const t = v.everyone.find((n) => n.id === e.actor);
+      if (t && v.farming.stores.some((s) => v.farming.mayEat(t, s) && v.farming.holds(s) >= 1)) { own += 1; const why = shut(t); ownWhy[why] = (ownWhy[why] ?? 0) + 1; }
+      if (e.detail?.for) forChild += 1;
+    }
     if (['sent-on', 'arrived', 'set-out', 'stays-on', 'parted', 'claimed'].includes(e.type)) {
       const key = `${e.type}: ${e.reason}`;
       ways[key] = (ways[key] ?? 0) + 1;
@@ -115,6 +138,17 @@ function one(seed, years, built) {
   });
   const reach = VILLAGE.tiles * 16;
   const removed = v.removeNpc.bind(v);
+  // Somebody who starved with a neighbour's store (more than 30 measures in all): who raised them, how that one stood, and how far the stores were.
+  const beside = (npc, others) => {
+    const f = v.farming;
+    if (others.reduce((a, s) => a + f.holds(s), 0) <= 30) return null;
+    const by = npc.carer ?? v.everyone.find((n) => npc.parents.includes(n.data.name)) ?? null;
+    const far = (a, s) => Math.round(Math.hypot(s.x - a.x, s.y - a.y));
+    return {
+      stores: others.map((s) => ({ holds: Math.round(f.holds(s)), fromThem: far(npc, s), fromCarer: by ? far(by, s) : null, keepers: s.keepers.map((k) => k.data.name) })),
+      carer: by && { name: by.data.name, years: by.years, heart: Math.round((100 * by.life.value) / by.life.max), food: !!by.pouch?.hasFood, asleep: by.asleep, goals: goals.get(by.id) ?? [] },
+    };
+  };
   v.removeNpc = (npc, left, cause) => {
     if (cause === 'starved') {
       const f = v.farming;
@@ -125,7 +159,7 @@ function one(seed, years, built) {
         day: v.clock.day, time: v.clock.timeText(), name: npc.data.name, years: npc.years, bushes: bushes.length,
         nearest: bushes.length ? Math.round(Math.min(...bushes.map((s) => Math.hypot(s.x - npc.x, s.y - npc.y)))) : null,
         own: mine.map((s) => ({ grain: Math.round(s.grain), dried: Math.round(s.dried), seed: Math.round(s.seed), far: Math.round(Math.hypot(s.x - npc.x, s.y - npc.y)) })),
-        others: others.map((s) => Math.round(f.holds(s))), asleep: npc.asleep, carer: npc.carer?.data.name ?? null, journey: !!npc.journey, goals: goals.get(npc.id) ?? [],
+        others: others.map((s) => Math.round(f.holds(s))), asleep: npc.asleep, beside: beside(npc, others), carer: npc.carer?.data.name ?? null, journey: !!npc.journey, goals: goals.get(npc.id) ?? [],
       });
     }
     removed(npc, left, cause);
@@ -147,7 +181,7 @@ function one(seed, years, built) {
     hour += v.everyone.length;
   }
   process.send({
-    seed, climate: v.farming.climateOf(v.farming.lands[0]), people, winters, lived: hour / 365, alone, events, ways, log, starved, stats: v.population.stats, farm: v.farming.stats, thefts: v.hardTimes.stats.stolen + v.hardTimes.stats.stolenStash, own,
+    seed, climate: v.farming.climateOf(v.farming.lands[0]), people, winters, lived: hour / 365, alone, events, ways, log, starved, stats: v.population.stats, farm: v.farming.stats, thefts: v.hardTimes.stats.stolen + v.hardTimes.stats.stolenStash, own, forChild, ownWhy,
     book: Object.fromEntries(Object.entries(v.farming.book).map(([k, n]) => [k, Math.round(n)])),
     left: v.everyone.map((n) => ({ name: n.data.name, years: n.years, alone: v.brain.alone?.(n) ?? null })),
   }, () => process.exit(0));
@@ -168,6 +202,14 @@ function table({ off, years, villages }) {
   say('went out of the world', sum((v) => v.stats.gone.left ?? 0) + sum((v) => v.stats.gone.hungry ?? 0));
   say('starved for each year lived', (sum((v) => v.stats.starved) / sum((v) => v.lived)).toFixed(2));
   say('thefts', sum((v) => v.thefts));
+  say('starved under five / under thirteen', [5, 13].map((y) => sum((v) => v.starved.filter((x) => x.years < y).length)).join(' / '));
+  say('opened their own, sooner than rob', sum((v) => v.events['broke-ration']));
+  say('thefts by somebody with food of their own', sum((v) => v.own));
+  say('thefts for a child', sum((v) => v.forChild));
+  const shut = {};
+  for (const v of villages) for (const [k, n] of Object.entries(v.ownWhy ?? {})) shut[k] = (shut[k] ?? 0) + n;
+  for (const [k, n] of Object.entries(shut).sort((a, b) => b[1] - a[1])) say('  ...their own not eaten: ' + k, n);
+  say('rationed (stores, each winter)', sum((v) => v.farm.rationed));
   say('sown / reaped / dried', ['sown', 'reaped', 'dried'].map((k) => sum((v) => v.book[k])).join(' / '));
   say('days somebody lived there alone', `${sum((v) => v.alone.days)}, the longest ${Math.max(...villages.map((v) => v.alone.most))}`);
   for (let w = 0; w < (villages[0].winters.length ?? 0); w += 1) say(`days of food, midwinter ${w + 1}`, mid((v) => v.winters[w]));
@@ -178,6 +220,9 @@ function table({ off, years, villages }) {
   const fed = villages.flatMap((v) => v.starved.filter((s) => s.bushes || s.own.length).map((s) => ({ seed: v.seed, ...s })));
   say('starved with food in reach', fed.length);
   for (const s of fed) console.log(`  village ${s.seed}, day ${s.day} ${s.time}: ${s.name} (${s.years}), ${s.bushes} bushes bearing (nearest ${s.nearest} px), own store ${JSON.stringify(s.own)}${s.asleep ? ', asleep' : ''}${s.carer ? `, raised by ${s.carer}` : ''}${s.journey ? ', on the road' : ''}; ${s.goals.slice(-2).join(' | ')}`);
+  const by = villages.flatMap((v) => v.starved.filter((s) => s.beside).map((s) => ({ seed: v.seed, ...s })));
+  say("starved beside a neighbour's store", `${by.length}, under five ${by.filter((s) => s.years < 5).length}`);
+  for (const s of by) console.log(`  village ${s.seed}, day ${s.day} ${s.time}: ${s.name} (${s.years}); stores ${JSON.stringify(s.beside.stores)}; carer ${s.beside.carer ? `${s.beside.carer.name}, heart ${s.beside.carer.heart}%${s.beside.carer.food ? ', food on them' : ''}${s.beside.carer.asleep ? ', asleep' : ''}; ${s.beside.carer.goals.slice(-3).join(' | ')}` : 'none'}`);
   console.log('| Village | People | Born, came, starved, left | Midwinter |\n|---|---|---|---|');
   for (const v of villages) console.log(`| ${v.seed} | ${v.people.join(', ')} | ${v.stats.born}, ${v.stats.arrived}, ${v.stats.starved}, ${(v.stats.gone.left ?? 0) + (v.stats.gone.hungry ?? 0)} | ${v.winters.join(', ')} |`);
 }

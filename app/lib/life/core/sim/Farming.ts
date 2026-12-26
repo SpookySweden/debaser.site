@@ -196,6 +196,7 @@ export interface Store {
   sour: Map<string, number>; // the mornings one who keeps it has woken up unable to stand another: `id id`
   out: Set<Npc>; // who left it, or was put out: kin or not, they don't eat here till they are let in again
   spoke: boolean; // it was told already this winter
+  broke: Set<Npc>; // who has broken their own ration since this morning: a new one is a new promise
 }
 
 type Task = 'breaking' | 'digging' | 'sowing' | 'weeding' | 'reaping' | 'gleaning' | 'drying';
@@ -225,6 +226,8 @@ export interface FarmingHooks {
   month(): number; // 1-12
   dayOfYear(): number; // 0-364
   alone(npc: Npc): number; // how much it needs people, after a long time without, 0-1 (Brain)
+  raised(npc: Npc): Npc[]; // the young it raises, who go where it goes
+  forChild(npc: Npc): { child: Npc; want: number } | null; // the hunger of one of them it feels as its own, 0-1 (HardTimes)
   spoke(npc: Npc): void; // it had somebody to speak to
   // They shut the door and set off (the first of them speaks for the rest): to other people, or, with none in this world, out of it.
   setOut(goers: Npc[], ev: number | null): void;
@@ -393,7 +396,7 @@ export class Farming implements LandBrain {
   }
 
   private start(npc: Npc, keepers: Npc[]): Store {
-    const s: Store = { id: this.nextId++, x: npc.data.x, y: npc.data.y, grain: 0, seed: 0, dried: 0, damp: 0, keepers: [...keepers], harvests: [], now: null, said: null, lines: new Map(), took: new Set(), sour: new Map(), out: new Set(), spoke: false };
+    const s: Store = { id: this.nextId++, x: npc.data.x, y: npc.data.y, grain: 0, seed: 0, dried: 0, damp: 0, keepers: [...keepers], harvests: [], now: null, said: null, lines: new Map(), took: new Set(), sour: new Map(), out: new Set(), spoke: false, broke: new Set() };
     this.stores.push(s);
     return s;
   }
@@ -438,6 +441,11 @@ export class Farming implements LandBrain {
     return heart < 0.5 - 0.4 * this.trust(npc);
   }
 
+  // ...or it has made up its mind to, sooner than take another's.
+  private mayTouchSeed(s: Store, npc: Npc, child?: Npc): boolean {
+    return this.touchesSeed(npc, child) || s.broke.has(npc);
+  }
+
   /** Where it would go for food out of a store now, for itself (or for a `child`, by how empty the child's heart is). */
   larder(npc: Npc, child?: Npc): Store | null {
     const s = this.stocked(npc, child);
@@ -453,7 +461,70 @@ export class Farming implements LandBrain {
   // On short rations: its heart is as full as it lets the store keep it.
   private holdsBack(npc: Npc, s: Store): boolean {
     const line = s.lines.get(npc);
-    return line !== undefined && line < 1 && heartOf(npc) >= line;
+    return line !== undefined && line < 1 && heartOf(npc) >= line && !s.broke.has(npc);
+  }
+
+  // ---------- a ration is a promise to oneself, and so is the seed ----------
+
+  // The store of its own that it is keeping itself from just now: by its ration, or because nothing but the seed is left in it. (A ration
+  // never keeps a child from a store: only the seed can, when it is for one.)
+  private promised(npc: Npc, child?: Npc): { s: Store; seed: boolean } | null {
+    const open = this.stocked(npc, child);
+    if (open) return !child && this.holdsBack(npc, open) ? { s: open, seed: false } : null;
+    let best: Store | null = null;
+    for (const s of this.stores) if (s.seed >= 1 && this.mayEat(npc, s) && (this.near(npc, s) || this.homeAt(npc, s)) && (!best || this.far(npc, s) < this.far(npc, best))) best = s;
+    return best && { s: best, seed: true };
+  }
+
+  /**
+   * What breaking its word to itself would be to it: the share of the lean months it thinks the store will fall short by (`short`), how far it
+   * is ready to go hungry so that it won't (`ready`), how far it holds to what was said (`keeps`), who else eats there by that word, and
+   * whether it is the seed. Null = nothing of its own is being kept from it.
+   */
+  rationed(npc: Npc, child?: Npc): { x: number; y: number; seed: boolean; short: number; ready: number; keeps: number; mates: Npc[] } | null {
+    const mine = this.promised(npc, child);
+    if (!mine) return null;
+    const { s, seed } = mine;
+    const table = this.atTable(s);
+    return {
+      x: s.x, y: s.y, seed, short: 1 - clamp01(this.daysLeft(s) / Math.max(1, this.ahead(npc))), ready: this.resolve(npc, table), keeps: this.keepsTo(npc, table),
+      mates: table.filter((n) => n !== npc && can(n, 'witness')),
+    };
+  }
+
+  /** It breaks its word until the morning, and goes to its store as anybody would (Needs). Whoever sees it eat takes it as they would. */
+  breakRation(npc: Npc, child?: Npc): void {
+    const mine = this.promised(npc, child);
+    if (!mine) return;
+    mine.s.broke.add(npc);
+    this.causes?.event('broke-ration', npc.id, mine.seed ? 'THE SEED, SOONER THAN ANOTHER\'S BREAD' : 'THEIR RATION, SOONER THAN ANOTHER\'S BREAD', { target: child?.id, detail: { ...(child && { for: child.data.name }), store: mine.s.id, seed: mine.seed ? 1 : 0, heart: Math.round(heartOf(npc) * 100), grown: this.atTable(mine.s).filter((n) => n !== npc && can(n, 'witness')).length } });
+  }
+
+  // ---------- asked for a child ----------
+
+  /** Does `keeper` keep a store with food in it, at hand, that `asker` has no claim on? (Never the seed: that is next year's.) */
+  canGive(keeper: Npc, asker: Npc): boolean {
+    return !!this.givingStore(keeper, asker);
+  }
+
+  /** How far `keeper` thinks that store will see its table through the lean months, 0-1 (1 = all of them, or they aren't on). */
+  canSpare(keeper: Npc, asker: Npc): number {
+    const s = this.givingStore(keeper, asker);
+    if (!s || (this.landOf(s)?.thin ?? 0) < 0.5) return 1;
+    return clamp01(this.daysLeft(s) / Math.max(1, this.ahead(keeper)));
+  }
+
+  /** `keeper` takes one measure out of it into its own hands, to give. */
+  handOut(keeper: Npc, asker: Npc): void {
+    const s = this.givingStore(keeper, asker);
+    const item = s && keeper.pouch && !keeper.pouch.full ? this.out(keeper, s) : null;
+    if (!item) return;
+    keeper.pouch!.add(item.id);
+    this.book.eaten++;
+  }
+
+  private givingStore(keeper: Npc, asker: Npc): Store | null {
+    return this.stores.find((s) => s.keepers.includes(keeper) && (s.dried >= 1 || s.grain >= 1) && this.near(keeper, s) && !this.mayEat(asker, s)) ?? null;
   }
 
   // It leaves the store be while any bush within a walk bears, unless there's more in it than it dreads needing. (A child goes
@@ -475,7 +546,7 @@ export class Farming implements LandBrain {
     for (const s of this.stores) {
       // (For a child that belongs there whoever raises it may take some, though they don't eat there themselves.)
       if (!(this.mayEat(npc, s) || (child && this.mayEat(child, s))) || !(this.near(npc, s) || this.homeAt(npc, s))) continue;
-      if (s.dried < 1 && s.grain < 1 && !(s.seed >= 1 && this.touchesSeed(npc, child))) continue;
+      if (s.dried < 1 && s.grain < 1 && !(s.seed >= 1 && this.mayTouchSeed(s, npc, child))) continue;
       if (!best || this.far(npc, s) < this.far(npc, best)) best = s;
     }
     return best;
@@ -520,7 +591,7 @@ export class Farming implements LandBrain {
     const item = this.hooks.items.get(dried ? this.data.store.driedItem : this.data.store.item) ?? null;
     if (dried) s.dried--;
     else if (s.grain >= 1) s.grain--;
-    else if (s.seed >= 1 && this.touchesSeed(npc, child)) {
+    else if (s.seed >= 1 && this.mayTouchSeed(s, npc, child)) {
       const first = this.stats.seedEaten;
       s.seed--;
       this.stats.seedEaten++;
@@ -645,6 +716,7 @@ export class Farming implements LandBrain {
       s.lines.delete(gone);
       s.took.delete(gone);
       s.out.delete(gone);
+      s.broke.delete(gone);
     }
     for (const l of this.lands) for (const p of l.strips) p.hands.delete(gone);
     if (!left && cause === 'starved') for (const n of this.main.everyone) if (n !== gone && can(n, 'witness') && n.settlement === gone.settlement) this.fear(n, this.data.mind.dreadPerDeath);
@@ -1229,6 +1301,7 @@ export class Farming implements LandBrain {
   // hungry, those who keep it agree on the middle of it, and each holds to that as far as they can.
   private reckon(s: Store, l: Land, height: boolean): void {
     s.lines.clear();
+    s.broke.clear();
     s.said = null;
     if (height) {
       s.took.clear();
@@ -1259,12 +1332,18 @@ export class Farming implements LandBrain {
   // How full a heart it would stop at (1 = it eats as ever). As empty as makes the store last, by what a body can spare, but only so far
   // as it's ready to go hungry for it: by its dread, its faith that there will be another harvest, and who else is at the table.
   private lineOf(npc: Npc, s: Store, table: Npc[]): number {
-    const { least, faith, child, liking } = this.data.ration;
+    const { least } = this.data.ration;
     const lasts = this.daysLeft(s) / Math.max(1, this.ahead(npc));
     if (lasts >= 1) return 1;
     const need = Math.max(least, 1 - (1 - lasts) / this.data.body.spares);
+    return 1 - this.resolve(npc, table) * (1 - need);
+  }
+
+  // How far it is ready to go hungry so that the store lasts, 0-1.
+  private resolve(npc: Npc, table: Npc[]): number {
+    const { faith, child, liking } = this.data.ration;
     const ready = this.mind(npc).dread - faith * (1 - this.trust(npc)) + (table.some((n) => !can(n, 'fend')) ? child : 0) + liking * this.fond(npc, table);
-    return 1 - clamp01(ready) * (1 - need);
+    return clamp01(ready);
   }
 
   // What it thinks of the others at the table, -1 to 1.
@@ -1517,14 +1596,16 @@ export class Farming implements LandBrain {
     const mine = this.storeOf(npc);
     if (npc.journey || now < this.mind(npc).outside || (mine && this.holds(mine) >= this.data.strip.seed)) return null;
     const m = this.mind(npc);
-    const need = Math.max(m.dread, 1 - npc.life.value / Math.max(1, npc.life.max));
+    const of = this.hooks.forChild(npc);
+    const need = Math.max(m.dread, 1 - npc.life.value / Math.max(1, npc.life.max), of?.want ?? 0);
+    const forThem = of && of.want >= need ? `, FOR ${of.child.data.name}` : '';
     let best: Option | null = null;
     for (const s of this.stores) {
       if (s === mine || !s.keepers.length || this.mayEat(npc, s) || this.holds(s) < this.data.strip.seed || s.keepers.some((k) => can(k, 'leave') && npc.impressionOf(k) <= this.hooks.hateAt) || now - (m.asked.get(s.id) ?? -Infinity) < j.againAfterMs) continue;
       const to = s.keepers.filter((k) => can(k, 'care') && !k.asleep && !k.journey && this.far(npc, k) <= j.radius && npc.impressionOf(k) > -4);
       if (!to.length) continue;
       const k = to.reduce((a, b) => (npc.impressionOf(b) > npc.impressionOf(a) ? b : a));
-      const o: Option = { kind: 'join', score: score(j.weight, [need, 0.5 + npc.impressionOf(k) / 20]), target: k, store: s, why: `${mine ? 'MY STORE IS EMPTY' : 'I HAVE NO STORE'}, ${k.data.name} HAS ONE, DREADS THE LEAN MONTHS ${pct(m.dread)}` };
+      const o: Option = { kind: 'join', score: score(j.weight, [need, 0.5 + npc.impressionOf(k) / 20]), target: k, store: s, why: `${mine ? 'MY STORE IS EMPTY' : 'I HAVE NO STORE'}, ${k.data.name} HAS ONE, DREADS THE LEAN MONTHS ${pct(m.dread)}${forThem}` };
       if (!best || o.score > best.score) best = o;
     }
     return best;
@@ -1534,10 +1615,12 @@ export class Farming implements LandBrain {
   lets(k: Npc, npc: Npc, s: Store): { much: number; yes: boolean; why: string } {
     const j = this.data.join;
     const mouths = this.atTable(s).length;
-    const lasts = (this.daysLeft(s) * mouths) / (mouths + 1) / this.toHarvest(s);
+    // (Whoever they raise comes with them: so many more mouths, and so many lives in the balance, as at the door.)
+    const kids = this.hooks.raised(npc).filter((c) => !this.mayEat(c, s)).length;
+    const lasts = (this.daysLeft(s) * mouths) / (mouths + 1 + kids) / this.toHarvest(s);
     // (Whoever else keeps it and can't stand them says so, too.)
     const worst = Math.min(0, ...s.keepers.filter((o) => o !== k && can(o, 'leave') && o.impressionOf(npc) <= this.hooks.hateAt).map((o) => o.impressionOf(npc)));
-    return this.weigh(k, [['SOMEBODY THERE CANNOT STAND THEM', (j.liking * worst) / 10], [k.impressionOf(npc) < 0 ? 'NO LOVE FOR THEM' : 'FOND OF THEM', (j.liking * k.impressionOf(npc)) / 10], ['THEY KNOW THE LAND', this.knows(npc) ? j.hands : 0]], lasts);
+    return this.weigh(k, [['SOMEBODY THERE CANNOT STAND THEM', (j.liking * worst) / 10], [k.impressionOf(npc) < 0 ? 'NO LOVE FOR THEM' : 'FOND OF THEM', (j.liking * k.impressionOf(npc)) / 10], ['THEY KNOW THE LAND', this.knows(npc) ? j.hands : 0]], lasts, 1 + kids);
   }
 
   // One more mouth: what `k` holds dear, how long the bread would last (`lasts`: 1 = long enough), its dread, and what it knows of them.

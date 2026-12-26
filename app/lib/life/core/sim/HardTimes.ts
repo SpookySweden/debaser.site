@@ -12,7 +12,7 @@ import { approval, type Act, type Values } from './Values';
 import { worldRandom } from './worldRandom';
 
 // The choices a character has in hard times (hardtimes.json choices).
-export const HARD_KINDS: readonly HardKind[] = ['search', 'move', 'trade', 'plead', 'steal', 'band'];
+export const HARD_KINDS: readonly HardKind[] = ['search', 'move', 'trade', 'plead', 'steal', 'band', 'ration'];
 
 interface Choice {
   label: string;
@@ -37,9 +37,10 @@ export interface HardTimesData {
     plead: Choice & { radius: number; againAfterMs: number; askYou: boolean; agree: { base: number; perImpression: number; perMember: number; paidBack: number } };
     steal: Choice & { act: string; radius: number; stash: boolean; awake: number; perWatcher: number; caught: number };
     band: Choice & { radius: number; likeFrom: number; most: number; near: number; shareEveryMs: number; breakAfterMs: number; mate: number; inBand: { guilt: number; chance: number } };
+    ration: Choice;
   };
   activity: Record<HardKind, Activity>;
-  text: Record<'moved' | 'banded' | 'joined' | 'leftBand' | 'stole' | 'stoleStash' | 'seenBy' | 'unseen' | 'traded' | 'pleaded' | 'pleadRefused', string>;
+  text: Record<'moved' | 'banded' | 'joined' | 'leftBand' | 'stole' | 'stoleStash' | 'seenBy' | 'unseen' | 'traded' | 'pleaded' | 'pleadRefused' | 'broke' | 'brokeSeed', string>;
   lines: Record<HardKind, string[]> & { sayChance: number };
 }
 
@@ -68,6 +69,17 @@ export interface HardTimesHooks {
   giftLikes(id: string): number;
   family(a: Npc, b: Npc): boolean;
   young(npc: Npc): Npc[];
+  // A child's hunger (the carer's): how far it is the carer's own, 0-1; and whether there is food for the child in the usual reach.
+  care(npc: Npc, child: Npc): number;
+  childInReach(npc: Npc, child: Npc): boolean;
+  weighsChild(giver: Npc): number; // how much likelier one asked for a child says yes, by what a life is to them
+  // ...asking somebody for food out of the store they keep (Farming.canGive, canSpare, handOut).
+  canGive(keeper: Npc, asker: Npc): boolean;
+  canSpare(keeper: Npc, asker: Npc): number;
+  handOut(keeper: Npc, asker: Npc): void;
+  // Its own food, kept from it by its ration (Farming.rationed, breakRation).
+  rationed(npc: Npc, child?: Npc): { x: number; y: number; seed: boolean; short: number; ready: number; keeps: number; mates: Npc[] } | null;
+  breakRation(npc: Npc, child?: Npc): void;
   countedIn(npc: Npc): string[]; // the dead it still counts as its own (Mourning.ts), by name
   // Your stash and your main character.
   // (`npc` = whose eyes: in a village, the nearest store that isn't its own, and `of`, the keeper it would be robbing.)
@@ -79,10 +91,11 @@ export interface HardTimesHooks {
   wouldYouGive(npc: Npc): number; // how likely your character gives it food (Dealings: 1 yes, 0 no, else asking you)
   askYou(npc: Npc): void; // it asks your character for food (Social.askPlayer: your character asks you)
   // What happens between them (Social.ts): memories, the Social log, acts judged by onlookers.
-  plead(asker: Npc, giver: Npc, chance: number): boolean; // asks for food, agreed with that chance (Social.askFor)
-  traded(asker: Npc, giver: Npc, thing: ItemDef, food: ItemDef): void;
-  refusedTrade(asker: Npc, giver: Npc, thing: ItemDef): void;
-  stole(thief: Npc, victim: Npc | null, item: ItemDef, at: { x: number; y: number }): Npc[];
+  // asks for food, agreed with that chance (Social.askFor); `fetch` puts some in the giver's hands first; `child` = who it is for
+  plead(asker: Npc, giver: Npc, chance: number, fetch?: () => void, child?: Npc): boolean;
+  traded(asker: Npc, giver: Npc, thing: ItemDef, food: ItemDef, child?: Npc): void;
+  refusedTrade(asker: Npc, giver: Npc, thing: ItemDef, child?: Npc): void;
+  stole(thief: Npc, victim: Npc | null, item: ItemDef, at: { x: number; y: number }, why?: { child?: Npc; own?: string }): Npc[];
   gave(giver: Npc, to: Npc, item: ItemDef): void;
   bandMates(a: Npc, b: Npc, by: number): void;
   random(): number; // the minds' seeded random numbers
@@ -128,6 +141,7 @@ export class HardTimes {
   private gathered = new Map<Npc, Spot>(); // SEARCH FURTHER: the food it set off for
   private asked = new Map<Npc, Map<string, number>>(); // whom it last traded with or asked for food, and when (by id)
   private need = new Map<Npc, { at: number; yes: boolean }>(); // inNeed, as worked out at that moment (world time)
+  private theirs = new Map<Npc, { at: number; of: { child: Npc; want: number } | null }>(); // ...and forChild
   private nextShare: number;
   private nextCheck = 0;
 
@@ -170,6 +184,31 @@ export class HardTimes {
   desperation(npc: Npc): number {
     if (!this.inNeed(npc)) return 0;
     return curve(this.data.desperation, npc.life.value / Math.max(1, npc.life.max));
+  }
+
+  // A CHILD'S HUNGER IS ITS CARER'S. The young one it raises whose want it feels most: the desperation that child's heart would be its own,
+  // as far as the child is one with it (care: how close they are, and who it is). Nothing while either has food on them, or there is food
+  // for the child the usual way. Null = none.
+  forChild(npc: Npc): { child: Npc; want: number } | null {
+    if (!this.data.enabled || npc.yours || npc.quest || npc.data.beast || !can(npc, 'care') || npc.pouch?.hasFood) return null;
+    const now = this.clock.elapsed;
+    const known = this.theirs.get(npc);
+    if (known && known.at === now) return known.of;
+    let of: { child: Npc; want: number } | null = null;
+    for (const child of this.hooks.young(npc)) {
+      if (child.pouch?.hasFood) continue;
+      const want = curve(this.data.desperation, child.life.value / Math.max(1, child.life.max)) * this.hooks.care(npc, child);
+      if (want > (of?.want ?? 0) && !this.hooks.childInReach(npc, child)) of = { child, want };
+    }
+    this.theirs.set(npc, { at: now, of });
+    return of;
+  }
+
+  // What it goes by: its own desperation, or that of a child it raises, whichever is more (`child` = whose it is).
+  felt(npc: Npc): { des: number; child: Npc | null } {
+    const own = this.desperation(npc);
+    const of = this.forChild(npc);
+    return of && of.want > own ? { des: of.want, child: of.child } : { des: own, child: null };
   }
 
   // What plain EAT is worth now (the brain multiplies its score by this): in hard times, little, since there's no food
@@ -215,6 +254,7 @@ export class HardTimes {
     this.gathered.delete(npc);
     this.asked.delete(npc);
     this.need.delete(npc);
+    this.theirs.delete(npc);
     const id = npc.band;
     npc.band = null;
     if (!id) return;
@@ -230,11 +270,11 @@ export class HardTimes {
     if (now < this.nextCheck) return;
     this.nextCheck = now + this.data.checkMs;
     for (const npc of this.hooks.others()) {
-      if (this.inNeed(npc)) {
-        if (!this.since.has(npc)) this.since.set(npc, now);
-        this.fed.delete(npc);
-      } else {
-        this.since.delete(npc);
+      const own = this.inNeed(npc);
+      if (own && !this.since.has(npc)) this.since.set(npc, now);
+      if (!own) this.since.delete(npc); // (how long it has had no hope here is its own hunger's: it leaves for that)
+      if (own || this.forChild(npc)) this.fed.delete(npc);
+      else {
         this.best.delete(npc);
         if (npc.band && !this.fed.has(npc)) this.fed.set(npc, now);
       }
@@ -257,9 +297,10 @@ export class HardTimes {
     this.nextShare = now + b.shareEveryMs;
     // (Done with what was worked out about each one this moment: nothing about a gone one lingers.)
     this.need.clear();
+    this.theirs.clear();
     // A band shares what it finds: one with food to spare gives one to the hungriest band-mate in hard times.
     for (const band of this.bands) {
-      const hungry = band.filter((n) => this.inNeed(n) && !n.asleep).sort((x, y) => x.life.value / x.life.max - y.life.value / y.life.max)[0];
+      const hungry = band.filter((n) => this.felt(n).des > 0 && !n.asleep).sort((x, y) => this.felt(y).des - this.felt(x).des || x.life.value / x.life.max - y.life.value / y.life.max)[0];
       const giver = hungry && band.find((n) => n !== hungry && n.pouch?.hasFood && !this.hooks.hungry(n) && !n.asleep);
       const item = giver?.pouch?.takeFood();
       if (!giver || !item) continue;
@@ -273,18 +314,18 @@ export class HardTimes {
 
   // Every hard-times choice it has now, scored (none when it isn't in hard times).
   options(npc: Npc, now: number): Option[] {
-    const des = this.desperation(npc);
+    const { des, child } = this.felt(npc);
     if (des <= 0) {
       this.best.delete(npc);
       return [];
     }
-    if (!this.since.has(npc)) this.since.set(npc, now);
+    if (this.inNeed(npc) && !this.since.has(npc)) this.since.set(npc, now);
     const c = this.data.choices;
     const h = this.hooks;
     const me = npc;
     const dist = (p: { x: number; y: number }) => hypot(p.x - me.x, p.y - me.y);
     const pct = (n: number) => `${Math.round(n * 100)}%`;
-    const hard = `DESPERATE ${pct(des)}`;
+    const hard = `DESPERATE ${pct(des)}${child ? ` FOR ${child.data.name}` : ''}`;
     const others = h.others().filter((o) => o !== npc && !o.data.beast);
     const band = this.bandOf(npc);
     const inBand = band.length > 1;
@@ -323,7 +364,7 @@ export class HardTimes {
       for (const o of withFood) {
         const d = dist(o);
         if (d > c.trade.radius || lately(o.id, c.trade.againAfterMs)) continue;
-        const chance = clamp01(a.base + a.perImpression * o.impressionOf(npc) + a.perLike * h.giftLikes(thing.id));
+        const chance = clamp01(a.base + a.perImpression * o.impressionOf(npc) + a.perLike * h.giftLikes(thing.id) + (child ? h.weighsChild(o) : 0));
         const s = hardScore(c.trade.weight, [des, chance, 1 - d / c.trade.radius / 2], 0, des);
         if (!best || s > best.score) best = { kind: 'trade', score: s, target: o, thing: thing.id, why: `${hard}, ${o.data.name} MIGHT TAKE MY ${thing.name.toUpperCase()} (${pct(chance)})` };
       }
@@ -336,13 +377,14 @@ export class HardTimes {
       // (Its dead stand behind it too, as it sees it; the one it asks sees who's there.)
       const dead = h.countedIn(npc);
       let best: Option | null = null;
-      for (const o of withFood) {
+      // (For a child, whoever keeps a store may be asked too, with nothing in their hands.)
+      const keepers = child ? others.filter((o) => !withFood.includes(o) && can(o, 'answer') && !o.asleep && o.impressionOf(npc) > h.hateAt && !band.includes(o) && h.canGive(o, npc)) : [];
+      for (const o of [...withFood, ...keepers]) {
         const d = dist(o);
         if (d > c.plead.radius || lately(o.id, c.plead.againAfterMs)) continue;
-        const paid = o.memories.has(npc, ['repaidMe']) ? a.paidBack : 0;
-        const chance = clamp01(a.base + a.perImpression * o.impressionOf(npc) + a.perMember * (Math.max(0, band.length - 1) + dead.length) + paid);
+        const chance = this.wouldShare(npc, o, child, Math.max(0, band.length - 1) + dead.length);
         const s = hardScore(c.plead.weight, [des, chance, 1 - d / c.plead.radius / 2], 0, des);
-        if (!best || s > best.score) best = { kind: 'plead', score: s, target: o, why: `${hard}, ${o.data.name} MIGHT SHARE (${pct(chance)})${dead.length ? `, COUNTING ${names(dead)}` : ''}` };
+        if (chance > 0 && (!best || s > best.score)) best = { kind: 'plead', score: s, target: o, why: `${hard}, ${o.data.name} MIGHT SHARE (${pct(chance)})${dead.length ? `, COUNTING ${names(dead)}` : ''}` };
       }
       const you = c.plead.askYou ? h.you() : null;
       if (you && you.hasFood && !you.asleep && dist(you) <= c.plead.radius && !lately(YOU, c.plead.againAfterMs)) {
@@ -378,7 +420,22 @@ export class HardTimes {
         const s = hardScore(c.steal.weight, [des, chance, 1 - dist(stash) / h.stashReach / 2], guilt, des);
         if (!best || s > best.score) best = { kind: 'steal', score: s, stash: true, why: `${hard}, ${stash.of ? `${stash.of.data.name}'S STORE` : 'YOUR STASH'} HAS FOOD${seen ? ` (${seen} WATCHING)` : ''}, GUILT ${guilt.toFixed(2)}` };
       }
+      // BREAK ITS OWN RATION comes to mind first: its own food, against what it promised itself about the lean months. It robs only if
+      // that still looks the better.
+      const mine = this.ration(npc, des, hard, child);
+      if (mine) {
+        if (mine.score > 0 && (!best || mine.score >= best.score)) {
+          out.push(mine);
+          best = null;
+        } else if (best && best.score > 0) {
+          best.own = guilt <= 0 ? 'TAKING DOES NOT TROUBLE THEM' : mine.seen ? 'THE OTHERS WOULD SEE THEM AT IT' : 'THEIR OWN HAS TO LAST';
+          best.why += `, SOONER THAN OPEN MY OWN: ${best.own}`;
+        }
+      }
       if (best && best.score > 0) out.push(best);
+    } else {
+      const mine = this.ration(npc, des, hard, child);
+      if (mine && mine.score > 0) out.push(mine);
     }
 
     // BAND TOGETHER: others in hard times close by whom it likes (or family), or a band one of them is in.
@@ -395,9 +452,39 @@ export class HardTimes {
       if (best) out.push({ kind: 'band', score: hardScore(c.band.weight, [des, Math.min(1, best.n / 3)], 0, des), target: best.o, why: `${hard}, ${best.o.data.name}${best.o.band ? "'S BAND" : ''} (${best.n} TOGETHER)` });
     }
 
+    if (child) for (const o of out) o.for = child;
     const top = out.reduce((m, o) => Math.max(m, o.score), 0);
     this.best.set(npc, top);
     return out;
+  }
+
+  // A RATION IS A PROMISE TO ONESELF. What opening its own store is worth: it is sure to get food, and it costs what the promise is to it
+  // (how short the store would fall, times how far it was ready to go hungry, or, at a shared table, how far it holds to what was said),
+  // the less the more desperate it is, as guilt is. The others at the table who would see it count against it as those who see a theft do.
+  private ration(npc: Npc, des: number, hard: string, child: Npc | null): (Option & { seen: number }) | null {
+    const h = this.hooks;
+    const mine = h.rationed(npc, child ?? undefined);
+    if (!mine) return null;
+    const c = this.data.choices;
+    const cost = mine.short * (mine.mates.length ? Math.max(mine.ready, mine.keeps) : mine.ready);
+    const seen = mine.mates.length ? h.watchers(c.steal.act, mine, [npc]).filter((n) => mine.mates.includes(n)).length : 0;
+    const d = Math.min(c.steal.radius, hypot(mine.x - npc.x, mine.y - npc.y));
+    const s = hardScore(c.steal.weight, [des, clamp01(1 - c.steal.perWatcher * seen), 1 - d / c.steal.radius / 2], cost, des);
+    return { kind: 'ration', score: s, seen, why: `${hard}, ${mine.seed ? 'MY OWN STORE HAS ONLY THE SEED' : 'MY OWN STORE IS ON RATIONS'}${seen ? ` (${seen} AT THE TABLE WOULD SEE)` : ''}, THE PROMISE ${cost.toFixed(2)}` };
+  }
+
+  // The chance `giver` shares with `asker`, as far as the asker can tell: what it thinks of them, who stands behind them, what was paid
+  // back; for a child, what a life is to the giver; and out of their store, how far it will see their own table through.
+  private wouldShare(asker: Npc, giver: Npc, child: Npc | null, behind: number): number {
+    const a = this.data.choices.plead.agree;
+    const paid = giver.memories.has(asker, ['repaidMe']) ? a.paidBack : 0;
+    const chance = clamp01(a.base + a.perImpression * giver.impressionOf(asker) + a.perMember * behind + paid + (child ? this.hooks.weighsChild(giver) : 0));
+    return child && this.fromStore(giver) ? chance * this.hooks.canSpare(giver, asker) : chance;
+  }
+
+  // Would what `o` gave come out of its store? (With food in its hands and not hungry, it gives that.)
+  private fromStore(o: Npc): boolean {
+    return !o.pouch?.hasFood || this.hooks.hungry(o);
   }
 
   // Is its hard-times choice done (or has it failed)? null = carry on. `o` = the option it was chosen with (null after
@@ -406,7 +493,7 @@ export class HardTimes {
     const kind = g.kind as HardKind;
     if (reached !== null) return { reason: 'DONE' };
     if (!o) return { reason: 'START AGAIN' };
-    if (!this.inNeed(npc) && kind !== 'band' && kind !== 'move') {
+    if (this.felt(npc).des <= 0 && kind !== 'band' && kind !== 'move') {
       if (kind === 'search' && this.gathered.has(npc)) {
         this.stats.done.search++;
         this.gathered.delete(npc);
@@ -429,6 +516,14 @@ export class HardTimes {
     this.active.set(npc, now);
     const kind = g.kind as HardKind;
     const h = this.hooks;
+    if (kind === 'ration') {
+      const seed = h.rationed(npc, o.for)?.seed;
+      h.breakRation(npc, o.for);
+      this.line(npc, 'ration');
+      this.note(seed ? this.data.text.brokeSeed : this.data.text.broke, { name: npc.data.name }, [npc.data.name]);
+      this.stats.done.ration++;
+      return true;
+    }
     const target = typeof o.target === 'object' ? o.target : null;
     const you = o.target === YOU ? h.you() : null;
     const at = o.place ?? o.spot ?? (o.stash ? h.stash(npc) : null) ?? target ?? you;
@@ -458,13 +553,13 @@ export class HardTimes {
         this.moveHouse(npc, o.place!);
         break;
       case 'trade':
-        if (target) this.trade(npc, target, o.thing ?? '');
+        if (target) this.trade(npc, target, o.thing ?? '', o.for);
         break;
       case 'plead':
-        this.plead(npc, target);
+        this.plead(npc, target, o.for);
         break;
       case 'steal':
-        this.steal(npc, target, !!o.stash);
+        this.steal(npc, target, !!o.stash, { child: o.for, own: o.own });
         break;
       case 'band':
         if (target) this.join(npc, target);
@@ -504,15 +599,15 @@ export class HardTimes {
     npc.data.y = Math.round(Math.min(bottom, Math.max(top, at.y + r * 0.4)));
   }
 
-  private trade(npc: Npc, other: Npc, id: string): void {
+  private trade(npc: Npc, other: Npc, id: string, child?: Npc): void {
     const h = this.hooks;
     const thing = h.items.get(id);
     if (!thing || !npc.things.includes(id) || !other.pouch?.hasFood) return;
     this.line(npc, 'trade', other.data.name, thing.name.toLowerCase());
     const a = this.data.choices.trade.agree;
-    const chance = clamp01(a.base + a.perImpression * other.impressionOf(npc) + a.perLike * h.giftLikes(id));
+    const chance = clamp01(a.base + a.perImpression * other.impressionOf(npc) + a.perLike * h.giftLikes(id) + (child ? h.weighsChild(other) : 0));
     if (worldRandom() >= chance) {
-      h.refusedTrade(npc, other, thing);
+      h.refusedTrade(npc, other, thing, child);
       this.stats.tradeRefused++;
       return;
     }
@@ -520,12 +615,12 @@ export class HardTimes {
     npc.things.splice(npc.things.indexOf(id), 1);
     other.things.push(id);
     npc.pouch?.add(food.id);
-    h.traded(npc, other, thing, food);
+    h.traded(npc, other, thing, food, child);
     this.stats.traded++;
     this.note(this.data.text.traded, { name: npc.data.name, other: other.data.name, item: thing.name.toUpperCase() }, [npc.data.name, other.data.name]);
   }
 
-  private plead(npc: Npc, other: Npc | null): void {
+  private plead(npc: Npc, other: Npc | null, child?: Npc): void {
     const h = this.hooks;
     const band = this.bandOf(npc);
     this.line(npc, 'plead', other?.data.name ?? '');
@@ -535,16 +630,16 @@ export class HardTimes {
       this.stats.askedYou++;
       return;
     }
-    const a = this.data.choices.plead.agree;
-    const paid = other.memories.has(npc, ['repaidMe']) ? a.paidBack : 0;
-    const yes = h.plead(npc, other, clamp01(a.base + a.perImpression * other.impressionOf(npc) + a.perMember * Math.max(0, band.length - 1) + paid));
+    const chance = this.wouldShare(npc, other, child ?? null, Math.max(0, band.length - 1));
+    const fetch = child && this.fromStore(other) && h.canGive(other, npc) ? () => h.handOut(other, npc) : undefined;
+    const yes = h.plead(npc, other, chance, fetch, child);
     if (yes) this.stats.pleaded++;
     else this.stats.pleadRefused++;
     const n = String(Math.max(1, band.length));
     this.note(yes ? this.data.text.pleaded : this.data.text.pleadRefused, { name: npc.data.name, other: other.data.name, n }, [npc.data.name, other.data.name]);
   }
 
-  private steal(npc: Npc, victim: Npc | null, fromStash: boolean): void {
+  private steal(npc: Npc, victim: Npc | null, fromStash: boolean, why: { child?: Npc; own?: string } = {}): void {
     const h = this.hooks;
     let item: ItemDef | null = null;
     const robbed = fromStash ? (h.stash(npc)?.of ?? null) : victim;
@@ -553,7 +648,7 @@ export class HardTimes {
     if (!item) return;
     npc.pouch?.add(item.id); // eaten from the pouch as soon as it's free
     this.line(npc, 'steal');
-    const saw = h.stole(npc, robbed, item, npc);
+    const saw = h.stole(npc, robbed, item, npc, why);
     const you = h.you();
     const youSaw = !!you && !you.asleep && h.sees(this.data.choices.steal.act, you, npc);
     this.stats[fromStash ? 'stolenStash' : 'stolen']++;

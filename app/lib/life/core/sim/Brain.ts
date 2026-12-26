@@ -57,7 +57,7 @@ export type ActionKind = 'eat' | 'sleep' | 'armour' | 'friend' | 'repay' | 'shar
 // On the land (Farming.ts, farming.json): work it, ask somebody to share their store.
 export type LandKind = 'field' | 'join';
 // In hard times (HardTimes.ts, hardtimes.json): search further, move house, trade, negotiate, steal, band together.
-export type HardKind = 'search' | 'move' | 'trade' | 'plead' | 'steal' | 'band';
+export type HardKind = 'search' | 'move' | 'trade' | 'plead' | 'steal' | 'band' | 'ration';
 export type GoalKind = DutyKind | ActionKind;
 type MoodFactor = 'fed' | 'lookedAfter' | 'company' | 'safe' | 'rested' | 'treated';
 type Who = Npc | typeof YOU;
@@ -110,6 +110,8 @@ export interface Option {
   thing?: string;
   dead?: Dead; // (VISIT THE DEAD) who it's going to
   stash?: boolean;
+  for?: Npc; // (hard times) the child whose hunger it goes by
+  own?: string; // (STEAL) why it would sooner do this than open its own rationed store
   idea?: DreamIdea; // (a user's dream: Dreams.ts)
   field?: FieldWork; // (WORK THE LAND) what there is to do, and where
   store?: Store; // (ASK TO SHARE A STORE) which

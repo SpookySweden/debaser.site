@@ -28,6 +28,7 @@ import type { Chat, GameEvent, GoneCause, ItemDef, NpcData, StageData, WorldData
 import { Brain, type BrainData, type DutyNow } from './core/sim/Brain';
 import { Causes } from './core/sim/Causes';
 import { isBaby, isSmall } from './core/sim/ages';
+import { curve } from './core/sim/brainMath';
 import { Crowding, type CrowdingData } from './core/sim/Crowding';
 import { DayClock, darknessAt, type TimeData } from './core/sim/DayClock';
 import { Farming, type FarmingData } from './core/sim/Farming';
@@ -219,6 +220,8 @@ export class Village implements Stage {
       },
       alone: (npc) => this.brain.alone(npc),
       spoke: (npc) => this.brain.spoke(npc),
+      raised: (npc) => this.population.youngOf(npc),
+      forChild: (npc) => this.hardTimes.forChild(npc),
       setOut: (goers, ev) => {
         if (!this.settlements.goToPeople(goers, ev)) this.outOfHere(goers, ev);
       },
@@ -422,6 +425,16 @@ export class Village implements Stage {
       },
       family: (a, b) => a.parents.includes(b.data.name) || b.parents.includes(a.data.name) || a.parents.some((p) => b.parents.includes(p)) || a.partner === b,
       young: (npc) => this.population.youngOf(npc),
+      // (How far a child's hunger is its carer's: how close they are, and whether the carer is one to hold to their own.)
+      care: (npc, child) => Math.min(1, Math.max(0, this.raising.bond(npc, child) + this.social.valuesOf(npc).LOYALTY / 200)),
+      // (Food for it the usual way: on a bush by the door, or out of a store it may be fed from.)
+      childInReach: (npc, child) => !!this.nearestFood(npc, { x: npc.data.x, y: npc.data.y, radius: survival.hunger.npcSearchRadius }, (s) => !this.takenFirst(npc, s)) || !!this.farming.larder(npc, child) || !!this.farming.spares(npc),
+      weighsChild: (giver) => (farmingData.join.life * Math.max(0, this.social.valuesOf(giver).LIFE)) / 100,
+      canGive: (keeper, asker) => this.farming.canGive(keeper, asker),
+      canSpare: (keeper, asker) => this.farming.canSpare(keeper, asker),
+      handOut: (keeper, asker) => this.farming.handOut(keeper, asker),
+      rationed: (npc, child) => this.farming.rationed(npc, child),
+      breakRation: (npc, child) => this.farming.breakRation(npc, child),
       countedIn: (npc) => this.mourning.countedIn(npc).map((d) => d.name),
       stash: (npc) => {
         const s = this.farming.storeToRob(npc, hard.choices.steal.radius);
@@ -436,10 +449,10 @@ export class Village implements Stage {
       you: () => null,
       wouldYouGive: () => 0,
       askYou: () => {},
-      plead: (asker, giver, chance) => this.social.askFor(asker, giver, chance),
-      traded: (asker, giver, thing, food) => this.social.traded(asker, giver, thing, food),
-      refusedTrade: (asker, giver, thing) => this.social.refusedTrade(asker, giver, thing),
-      stole: (thief, victim, item, at) => this.social.stole(thief, victim, item, at, hard.choices.steal.caught),
+      plead: (asker, giver, chance, fetch, child) => this.social.askFor(asker, giver, chance, fetch, child),
+      traded: (asker, giver, thing, food, child) => this.social.traded(asker, giver, thing, food, child),
+      refusedTrade: (asker, giver, thing, child) => this.social.refusedTrade(asker, giver, thing, child),
+      stole: (thief, victim, item, at, why) => this.social.stole(thief, victim, item, at, hard.choices.steal.caught, why),
       gave: (giver, to, item) => this.social.gave(giver, to, item),
       bandMates: (a, b, by) => this.social.bandMates(a, b, by),
       random: () => this.brain.random(),
@@ -638,8 +651,11 @@ export class Village implements Stage {
   }
 
   // Is a small child it raises too hungry to sleep, by the line it gets up at for itself, and is there food it would give it? Then it's no
-  // night for sleeping, whoever it is.
+  // night for sleeping, whoever it is. And with no food to give, it is up as it would be for its own hunger, which wakes it food or none,
+  // when the child's is as much its own as that (HardTimes.forChild).
   private cries(npc: Npc): boolean {
+    const of = this.hardTimes.forChild(npc);
+    if (of && isSmall(of.child) && of.want >= curve(this.hardTimes.data.desperation, this.sleep.data.wakeIfBelow)) return true;
     return this.npcs.some((child) => child.carer === npc && isSmall(child) && this.sleep.starving(child) && !child.pouch?.hasFood && (!!npc.pouch?.hasFood || !!this.nearestFood(npc, { x: npc.x, y: npc.y, radius: hardtimes.choices.search.radius }, (s) => !this.takenFirst(npc, s)) || !!this.farming.larder(npc, child)));
   }
 

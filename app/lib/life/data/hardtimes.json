@@ -39,9 +39,10 @@
       "breakAfterMs": 86400000,
       "mate": 2,
       "inBand": {"guilt":0.6,"chance":0.15}
-    }
+    },
+    "ration": {"label":"BREAK MY RATION","weight":1}
   },
-  "activity": {"search":"search","move":"move","trade":"trade","plead":"plead","steal":"steal","band":"band"},
+  "activity": {"search":"search","move":"move","trade":"trade","plead":"plead","steal":"steal","band":"band","ration":"stash"},
   "text": {
     "moved": "{name} MOVED HOUSE, TO WHERE THE FOOD IS",
     "banded": "{names} BANDED TOGETHER IN HARD TIMES",
@@ -53,7 +54,9 @@
     "unseen": " (NOBODY SAW)",
     "traded": "{name} TRADED A {item} WITH {other} FOR FOOD",
     "pleaded": "{other} GAVE {name} FOOD ({n} IN ITS BAND)",
-    "pleadRefused": "{other} WOULDN'T GIVE {name} FOOD"
+    "pleadRefused": "{other} WOULDN'T GIVE {name} FOOD",
+    "broke": "{name} BROKE THEIR OWN RATION",
+    "brokeSeed": "{name} OPENED THE SEED THEY HAD KEPT BACK"
   },
   "lines": {
     "sayChance": 0.5,
@@ -62,6 +65,7 @@
     "trade": ["i'll give you my {item} for some food","please, my {item} for a bite"],
     "plead": ["we're starving. please, share something","help us, {name}. we'll pay you back"],
     "steal": ["nobody's looking...","i'm sorry. i'm so hungry"],
-    "band": ["we should stick together","safety in numbers"]
+    "band": ["we should stick together","safety in numbers"],
+    "ration": ["it was for later. i'm hungry now","just this once"]
   }
 }

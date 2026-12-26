@@ -542,7 +542,8 @@ export class Social extends Emitter {
   // `asker` asks `giver` for food, and it gives some with `usual` chance (one of your characters by how you told it
   // to deal with them: Dealings). (Hard times' NEGOTIATE asks this way too, its band behind it: HardTimes.ts.) True =
   // it got some.
-  askFor(asker: Npc, giver: Npc, usual: number): boolean {
+  // (`fetch` puts food from its store in the giver's hands, if it says yes with none there; `child` = who it is asked for.)
+  askFor(asker: Npc, giver: Npc, usual: number, fetch?: () => void, child?: Npc): boolean {
     this.say(asker, this.data.lines.ask, giver.data.name);
     // (One still bound to its dead asks for them too.)
     for (const d of this.mourning?.countedIn(asker) ?? []) this.causes?.event('counted-in', asker.id, `ASKED FOR ${d.name} TOO`, { target: giver.id, detail: { dead: d.name, days: this.mourning!.daysDead(d) } });
@@ -550,13 +551,16 @@ export class Social extends Emitter {
     // it has decided already (true = it gives some).
     const asked = giver.owner ? this.question?.(giver, asker) : undefined;
     if (asked !== undefined) {
-      if (asked === true) return this.handOver(giver, asker);
-      if (asked === false) this.refuseFood(giver, asker);
+      if (asked === true) return this.handOver(giver, asker, child);
+      if (asked === false) this.refuseFood(giver, asker, child);
       return false;
     }
     const chance = this.shareChance(giver, asker, this.bySharing(giver, usual));
-    if (giver.pouch?.hasFood && worldRandom() < chance) return this.handOver(giver, asker);
-    this.refuseFood(giver, asker);
+    if ((giver.pouch?.hasFood || fetch) && worldRandom() < chance) {
+      if (!giver.pouch?.hasFood) fetch?.();
+      return this.handOver(giver, asker, child);
+    }
+    this.refuseFood(giver, asker, child);
     return false;
   }
 
@@ -565,13 +569,13 @@ export class Social extends Emitter {
   question: ((giver: Npc, asker: Npc) => boolean | 'waiting' | undefined) | null = null;
 
   // `giver` hands `asker` one food from its pouch (false: it has none).
-  handOver(giver: Npc, asker: Npc): boolean {
+  handOver(giver: Npc, asker: Npc, child?: Npc): boolean {
     const t = this.data.trade;
     if (!giver.pouch?.hasFood) return false;
     const item = giver.pouch.takeFood() as ItemDef;
     asker.pouch?.add(item.id); // eaten from the pouch as soon as it's free
     this.say(giver, this.data.lines.give, asker.data.name, item.name.toLowerCase());
-    const ev = this.gaveFood(giver, asker, item);
+    const ev = this.gaveFood(giver, asker, item, 'GAVE FOOD', child);
     this.remember(asker, giver, 'fedMe', t.thanks, { item: item.name.toUpperCase() }, ev);
     this.remember(giver, asker, 'iFedThem', t.given, { item: item.name.toUpperCase() }, ev);
     this.record('give', giver, asker, item.name.toUpperCase());
@@ -580,35 +584,35 @@ export class Social extends Emitter {
   }
 
   // `giver` won't give `asker` food.
-  refuseFood(giver: Npc, asker: Npc): void {
+  refuseFood(giver: Npc, asker: Npc, child?: Npc): void {
     const t = this.data.trade;
     this.say(giver, this.data.lines.refuse, asker.data.name);
-    const ev = this.causes?.event('refused-food', giver.id, 'REFUSED FOOD', { target: asker.id }) ?? null;
+    const ev = this.causes?.event('refused-food', giver.id, 'REFUSED FOOD', { target: asker.id, ...(child && { detail: { for: child.data.name } }) }) ?? null;
     this.remember(asker, giver, 'refusedMe', t.refused, {}, ev);
     this.record('refuse', giver, asker);
     this.act(giver, 'refuse_food', asker.data.name, giver, [asker], ev);
   }
 
   // Food given, in the event log (Causes.ts): the memories it leaves point back at it.
-  private gaveFood(giver: Npc | typeof YOU, to: Npc | typeof YOU, item: ItemDef, reason = 'GAVE FOOD'): number | null {
+  private gaveFood(giver: Npc | typeof YOU, to: Npc | typeof YOU, item: ItemDef, reason = 'GAVE FOOD', child?: Npc): number | null {
     this.emit('gave-food', giver, to); // (Skills.ts: CARING)
-    return this.causes?.event('gave-food', giver === YOU ? YOU : giver.id, reason, { target: to === YOU ? YOU : to.id, detail: { item: item.name.toUpperCase() } }) ?? null;
+    return this.causes?.event('gave-food', giver === YOU ? YOU : giver.id, reason, { target: to === YOU ? YOU : to.id, detail: { item: item.name.toUpperCase(), ...(child && { for: child.data.name }) } }) ?? null;
   }
 
   // ---------- hard times (HardTimes.ts, hardtimes.json) ----------
 
   // `asker` traded `giver` a thing (a coin...) for one of its food: the giver likes the gift (as any gift: gifts.likes),
   // the asker remembers the deal. In the Social log.
-  traded(asker: Npc, giver: Npc, thing: ItemDef, food: ItemDef): void {
-    const ev = this.causes?.event('trade', asker.id, 'TRADED FOR FOOD', { target: giver.id, detail: { gave: thing.name.toUpperCase(), got: food.name.toUpperCase() } }) ?? null;
+  traded(asker: Npc, giver: Npc, thing: ItemDef, food: ItemDef, child?: Npc): void {
+    const ev = this.causes?.event('trade', asker.id, 'TRADED FOR FOOD', { target: giver.id, detail: { gave: thing.name.toUpperCase(), got: food.name.toUpperCase(), ...(child && { for: child.data.name }) } }) ?? null;
     this.remember(giver, asker, 'gaveMe', this.giftLikes(thing), { item: thing.name.toUpperCase() }, ev);
     this.remember(asker, giver, 'tradedWithMe', this.data.barter.agreed, { item: thing.name.toUpperCase() }, ev);
     this.record('trade', asker, giver, thing.name.toUpperCase(), food.name.toUpperCase());
   }
 
   // `giver` wouldn't trade its food for `asker`'s thing: like a swap turned down.
-  refusedTrade(asker: Npc, giver: Npc, thing: ItemDef): void {
-    const ev = this.causes?.event('refused-trade', giver.id, 'REFUSED A TRADE', { target: asker.id, detail: { offered: thing.name.toUpperCase() } }) ?? null;
+  refusedTrade(asker: Npc, giver: Npc, thing: ItemDef, child?: Npc): void {
+    const ev = this.causes?.event('refused-trade', giver.id, 'REFUSED A TRADE', { target: asker.id, detail: { offered: thing.name.toUpperCase(), ...(child && { for: child.data.name }) } }) ?? null;
     this.remember(asker, giver, 'noSwap', this.data.barter.refused, {}, ev);
     this.record('noSwap', asker, giver, thing.name.toUpperCase(), 'FOOD');
   }
@@ -616,9 +620,9 @@ export class Social extends Emitter {
   // `thief` stole `item` (from `victim`'s pouch, or, with no victim, your stash) at `at`. Everyone awake who sees it
   // judges it by their own values (acts.json steal_food); the one robbed, if it sees (awake and near enough), also
   // remembers it was robbed (minds.json stoleFromMe, worth hardtimes.json steal.caught). Who saw it.
-  stole(thief: Npc, victim: Npc | null, item: ItemDef, at: { x: number; y: number }, caught: number): Npc[] {
+  stole(thief: Npc, victim: Npc | null, item: ItemDef, at: { x: number; y: number }, caught: number, why?: { child?: Npc; own?: string }): Npc[] {
     const name = victim ? victim.data.name : this.playerName;
-    const ev = this.causes?.event('theft', thief.id, 'STOLE FOOD', { target: victim ? victim.id : YOU, detail: { item: item.name.toUpperCase() } }) ?? null;
+    const ev = this.causes?.event('theft', thief.id, 'STOLE FOOD', { target: victim ? victim.id : YOU, detail: { item: item.name.toUpperCase(), ...(why?.child && { for: why.child.data.name }), ...(why?.own && { own: why.own }) } }) ?? null;
     const saw = this.act(thief, 'steal_food', name, at, victim ? [victim] : [], ev);
     const a = this.acts?.enabled ? this.acts.acts.steal_food : undefined;
     if (victim && !victim.asleep && distTo(victim, at) <= (a?.seenRadius ?? this.data.witness.radius)) {
