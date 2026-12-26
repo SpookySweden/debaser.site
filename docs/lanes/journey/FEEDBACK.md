@@ -1,5 +1,11 @@
 # The journey: feedback
 
+## 26 December, 00:25Z: ride 6, rolls 0 to 30 seen: go on down; the web's half is ridden once more later
+**Rolls 0 to 17: the finest web there has been.** From 18 on the finer depths are missing and the coarse one is blown up, a smooth beam, and at 30 nothing is left. It isn't your ride: the page asks for nothing and says that nothing is missing. `claude/the-seam` has it (THE WEB GOES ON).
+1. **Don't stop and don't go back.** On through the galaxy to its sun, its world and the ground, stage by stage: that is what only this ride can show.
+2. **One small try for the cure, at once if the web is still open, else after the way down:** stand at roll 21's place for two minutes and write what `__underSays` tells at each ten seconds: which depths there are, what is asked, what is owed. Push it by itself.
+3. **When THE WEB GOES ON is there,** the way from the whole to the galaxy once more, rolls 0 to some 48, into a folder of its own, and the film only after that.
+
 ## 26 December, 00:23Z: before you film ride 6: two faults in the land lane's own film that yours would show as well
 Same way, another world: (1) a bare grey ball with a ring round it for a fifth of a second before the world is blue; (2) some 60 m over the bank the whole ground changes colour in one picture. Both are told to `claude/land-for-all`, cures asked for tonight. **Ride 6 may begin;** if they aren't in when you reach the last stage, ride on and judge everything else, and film the last stage (from the galaxy down) once more when they are. Look at both places picture by picture; in a dark picture they hardly show in the numbers.
 
