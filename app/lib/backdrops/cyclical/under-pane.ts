@@ -217,7 +217,9 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
     its.waits = 0;
     return anew();
   }
-  if (minute > first.until + 0.25 * (first.until - first.minute) || minute < first.minute - Math.max(0.01, first.until - first.minute)) return anew();
+  // (One that has run out is begun anew at once only when it is quite out of date, or of a later hour; else after what one looks at.)
+  const [runs, late] = [first.until - first.minute, minute - first.until];
+  if (late > 1.5 * runs || minute < first.minute - Math.max(0.01, runs)) return anew();
   // WHAT ONE LOOKS AT COMES FIRST: the patches of the two depths in the picture, and then their leaves. Nothing that lies farther ahead before those are there: a helper makes one thing after the other, and four patches for later were four patches' time without a leaf.
   const sees = seesNow(near, deep);
   // (Of each depth only the newest patch can be woven. So where the picture lacks a depth that the hour's next moment has made already, that moment takes over at once and doesn't wait for its minute.)
@@ -229,6 +231,7 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
     if (patch === undefined || patch.minute !== first.minute) return send({ depth: k, dot, at: middleFor(k, at, view, true1), ...ends });
   }
   if (lacking(near, deep) && its.waits < WAITS_MOST[0]) return;
+  if (late > 0.25 * runs) return anew();
   // (Asked for as finer as one is near; the coarser one first.)
   if (near.next.length === 0) for (let k = DEPTHS.first; k <= DEPTHS.last && (k === DEPTHS.first || deep > 1.15) && (deep >= k - PANE.ahead || held); k += 1) {
     const patch = there.find((one) => one.depth === k);

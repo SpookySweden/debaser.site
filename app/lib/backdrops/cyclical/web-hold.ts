@@ -13,15 +13,15 @@ const MB = 1048576;
 const leavesMost = (): number => Math.max(HOLDS.least * MB, (HOLDS.most - HOLDS.weaver - (PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes);
 
 /** A patch whose leaves are there, or are to be: by the box's three ways, how many bytes, and how many when all of it was last there or will be. */
-export type Holding = { name: number; depth: number; bytes: [number, number, number]; full: [number, number, number]; /** Bent to the map's galaxies: it has leaves square to the eye there and no others (`web-loom.ts`). */ flat: boolean };
-export const holding = (name: number, depth: number, flat = false): Holding => ({ name, depth, bytes: [0, 0, 0], full: [0, 0, 0], flat });
+export type Holding = { name: number; depth: number; bytes: [number, number, number]; full: [number, number, number]; /** Which ways it has leaves at all. Bent to the map's galaxies (`flat`) it has those square to the eye there and no others (`web-loom.ts`); and one whose leaves can't be woven counts as having none. */ ways: [boolean, boolean, boolean] };
+export const holding = (name: number, depth: number, flat = false): Holding => ({ name, depth, bytes: [0, 0, 0], full: [0, 0, 0], ways: [!flat, !flat, true] });
 /** What one looks at: how deep, which way, and by which patches. */
 export type Looks = { sees: number; depth: number; ahead: readonly number[]; names: readonly (number | undefined)[] };
 /** ONE WORD FOR BOTH SIDES: which depths the page waits for (`under-pane.ts`). They are in the picture, whatever is reckoned here from how deep it is: by two words each waited for what the other didn't let in. */
 export const WANTS: { depths: readonly number[] } = { depths: [] };
 /** How far a way of a patch is from being seen: 0, it is in the picture. */
-function rankOf({ name, depth: k, flat }: Holding, way: number, { sees, depth, ahead, names }: Looks): number {
-  if (flat && way !== 2) return 30;
+function rankOf({ name, depth: k, ways }: Holding, way: number, { sees, depth, ahead, names }: Looks): number {
+  if (!ways[way]) return 30;
   // (A leaf nearly edge on has no share in a picture.)
   if (sharesOf(ahead, undefined, depth)[way] < THROW.least) return 20 + Math.abs(k - depth);
   if (names.includes(name) || WANTS.depths.includes(k)) return 0;

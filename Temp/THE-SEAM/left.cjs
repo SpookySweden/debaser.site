@@ -12,6 +12,12 @@ module.exports = {
   twice: [['web-throw.ts', 'KEEPS, (some * leaf.step * leaf.step)', 'KEEPS, (some * leaf.stands * leaf.step * leaf.step)'], ['web-throw.ts', 'afresh: [3.4, 4.8]', 'afresh: [1.599, 1.6]']],
   /** What that way keeps isn't taken off what the leaves may have. */
   none: [],
+  /** The whole box is laid in lines as well, over two cells each. */
+  thin: [['web-throw.ts', 'const long = P === SIDE ? 0 :', 'const long = P === SIDE ? 1 :']],
+  /** The first leaf of the second patch can't be woven, once. */
+  fault: [['web-thread.ts', "    if (data.type === 'leaf') return woven(data.told);\n", "    if (data.type === 'leaf') {\n      const own = globalThis as { __fault?: boolean };\n      if (data.told.name !== 2 || own.__fault === true) return woven(data.told);\n      own.__fault = true;\n      return worker.onmessage?.({ data: { type: 'failed', id: 0, message: 'planted' } } as MessageEvent<FromWebThread>);\n    }\n"]],
+  /** Nobody hears of a leaf that couldn't be woven. */
+  deaf: [['web-thread.ts', "if (data.type === 'failed' && data.id === 0) return unwoven();", '']],
   /** As it was: the leaves have what the others leave, and while the way to one galaxy is made that is nothing. */ tight: [['web-hold.ts', 'Math.max(HOLDS.least * MB, (HOLDS.most - HOLDS.weaver - (PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes)', '(HOLDS.most - 460 - (PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes']],
   hold: [['web-hold.ts', 'Math.max(HOLDS.least * MB, (HOLDS.most - HOLDS.weaver - (PAGE.makes ? HOLDS.toward : 0)) * MB - PAGE.bytes)', '1e12']],
   /** The leaves lie by the depth one is at, never earlier. */
@@ -23,7 +29,7 @@ module.exports = {
   /** The way's pictures as large as the map is at its widest, whatever the hour. */
   widest: [['toward-pane.ts', 'const by = WIDTH.widest / widthAt(f);', 'const by = 1 + 0 * f * WIDTH.widest * widthAt(f);']],
   /** Parts are laid as dots, however near one is. */
-  dots: [['web-throw.ts', 'const long = view.fine === 0 ? 1 :', 'const long = view.fine < 9 ? 0 :']],
+  dots: [['web-throw.ts', 'const long = P === SIDE ? 0 : view.fine === 0 ? 1 :', 'const long = view.fine < 9 ? 0 :']],
   /** Leaves are never drawn afresh from their dots, however near. */
   afresh: [['web-throw.ts', 'afresh: [3.4, 4.8]', 'afresh: [1e8, 1e9]']],
   /** The way's cloth isn't laid by the map's bend. */
