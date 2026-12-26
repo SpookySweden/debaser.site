@@ -1597,7 +1597,7 @@ function looksFor(clouds: readonly Cloud[], round: View, thread: Helper, now: No
   // (The sky round you, where there is none, or only another place's, before all else, and not behind what was asked for already.)
   const none = round.shown === null || round.out > OUT.rough * 3 || round.members.some((c) => holdsGoal(c) && round.shown?.a.names.includes(c.stood.name) !== true);
   // (The air of the cloud you stand in, or will at your star: right after the first rough sky, so the good one is made open at once; a piece at a time, and while you turn as well; and anew when it is `OLD`.)
-  if (MET.inside && thread.looks() < ASKED && (round.shown !== null || (!round.here && homeReady(now) !== null))) {
+  if (OPENED && MET.inside && thread.looks() < ASKED && (round.shown !== null || (!round.here && homeReady(now) !== null))) {
     const c = clouds.find((q) => q.view.here && !q.airs && q.stood.making.kind === 'birth' && (q.off < 1 || (holdsGoal(q) && (held?.nears === true || q.off < FAR_OFF.from))) && q.side >= INSIDE && (q.air === null || q.air.word !== airWord(q, now) || (q.stood.changes && thread.looks() === 0 && Math.abs(q.air.tick - now.tick) > OLD)));
     if (c !== undefined) askAir(c, thread, now);
   }
@@ -1707,12 +1707,14 @@ const sideNow = (c: Cloud, all: boolean): number => (c.side > sideFor(c.cells) ?
 const guestsOf = ({ stood }: Cloud, tick: number): { guests?: readonly Lamp[] } => (stood.guestsAt === undefined ? {} : { guests: stood.guestsAt(tick / TICKS) });
 const blockOf = (c: Cloud, side: number): Block => ({ name: `${c.stood.name} ${c.stood.made}`, side, making: c.stood.making });
 const wordOf = (v: View, now: Now): string => `${now.inks}${MET.near ? '|near' : ''}${MET.inside ? '|inside' : ''}${MET.dark ? '|dark' : ''}|${v.members.map(({ stood }) => `${stood.name} ${stood.made} ${stood.on.map(Number).join('')}${stood.guests ?? ''}`).join('|')}${v.members[0]?.view !== v && opensIn(v, now) !== null ? `|open ${opensIn(v, now)?.air?.word}` : ''}`;
+/** Whether the page looks through the gas right about you itself (`Shot.open`). NOT ANY MORE (2026-12-26): that was for haze. With a tenth of the thin gas what is near is threads, and a block of 96 places has none: a tenth of the cloud on it was 22% other than the truth, and the same sky kept whole 20%. */
+const OPENED = false as boolean;
 /** What a cloud's air is right by; and the cloud whose gas right round you the page can look through itself: the nearest, once its air is there. */
 const airWord = (c: Cloud, now: Now): string => `${now.inks} ${c.stood.made} ${c.stood.on.map(Number).join('')}${c.stood.guests ?? ''}`;
 function opensIn(v: View, now: Now): Cloud | null {
   const c = v.members[v.members.length - 1];
   // (One of its suns is born or gone, or it is made anew with one more: its air as it was goes on till the new one has come.)
-  return MET.inside && c !== undefined && c.stood.making.kind === 'birth' && c.air !== null && c.air.word.startsWith(`${now.inks} `) ? c : null;
+  return OPENED && MET.inside && c !== undefined && c.stood.making.kind === 'birth' && c.air !== null && c.air.word.startsWith(`${now.inks} `) ? c : null;
 }
 const fineOf = (v: View, all: boolean): number => v.members.reduce((sum, c) => sum + sideNow(c, all), 0);
 
