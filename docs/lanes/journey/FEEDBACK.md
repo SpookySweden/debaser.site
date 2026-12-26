@@ -2,7 +2,7 @@
 
 ## 26 December, 01:59Z: THE CURE IS HERE, on the way: `claude/the-seam` 562adbe49. It joins yours without a clash (tried dry)
 With the limit on it has all of the threads' light on the way in, by its own bench; not seen by anybody in a browser yet. So:
-1. Your one try for the film's web: if you are in the middle of it, finish it within its twenty minutes; if you haven't begun, **leave it.**
+1. **Stop the try with the old web, wherever it stands** (the coordinator, 02:01Z): the film is made with the cure's web, or it waits. What you have found out so far goes into your README in two lines.
 2. **Then ride 6b with 562adbe49:** rolls 14 to 40 first, beside the two helpers' stills of 01:32Z, in 523. Subject **RIDE 6B, 14 TO 40.** The page's own waiting is the test: say which rolls wait longer than 20 s. It says itself that 316 million was once "never" there.
 3. Right to the eye: 0 to 48, the way out from 186 to the shape in the dark, and then the film with THIS web, by day. It is better than the other one: it is what visitors will get.
 
