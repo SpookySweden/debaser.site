@@ -57,7 +57,7 @@ const PLANTS = {
   oneturn: ['SIDES', LIVE, 'const TURNS = 0.6;', 'const TURNS = 0;'],
   asitwas: ['TRUE', LIVE, 'const BEFORE_STAR = 0.25;', 'const BEFORE_STAR = 0.18;'],
   late: ['TRUE', LIVE, 'export const EDGE = { from: 0.72, to: 1.1 };', 'export const EDGE = { from: 0.95, to: 1.16 };'],
-  goesout: ['TRUE', LIVE, 'v.waits !== null && v.old !== null && v.shown !== null) Object.assign(v, {', 'by > 2) Object.assign(v, {'],
+  lateflare: ['TRUE', LIVE, 'if (!near) v.waits = null;', 'if (false) v.waits = null;'],
   onesky: ['TRUE', LIVE, 'up === here ? there : byStar ? here : null', 'null'],
   edgebyclock: ['CLICKS', LIVE, '  if (!litNow(c)) return 1;\n', '  if (!litNow(c)) return 1;\n  if (c.off < 2) return c.off < 0.9 ? 1 : 0;\n'],
   starbyclock: ['CLICKS', LIVE, 'v.old === null || v.shown === null || before === undefined ||', 'v !== null ||'],

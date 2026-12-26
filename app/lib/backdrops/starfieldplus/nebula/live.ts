@@ -371,13 +371,30 @@ function between(from: Shot, to: Shot, at: Camera): number {
   const long = x * x + y * y + z * z;
   return long <= 0 ? 1 : Math.max(0, Math.min(1, ((at.x - from.x) * x + (at.y - from.y) * y + (at.z - from.z) * z) / long));
 }
+/** Whether the sky before the star was looked at from your side of it (by the star itself: from the side the wheel takes you out to). */
+function onSide(shot: Shot, now: Now): boolean {
+  const goal = held?.goal ?? null;
+  const size = held?.before.members[0]?.stood.size ?? 0;
+  if (goal === null || size <= 0) return true;
+  let [x, y, z] = [now.camera.x - goal.x, now.camera.y - goal.y, now.camera.z - goal.z];
+  if (Math.hypot(x, y, z) < 0.03 * size) [x, y, z] = [-now.camera.fx, -now.camera.fy, -now.camera.fz];
+  const [bx, by, bz] = [shot.x - goal.x, shot.y - goal.y, shot.z - goal.z];
+  return x * bx + y * by + z * bz > 0.75 * Math.hypot(x, y, z) * Math.hypot(bx, by, bz);
+}
 /** Whether you go anywhere, however slowly (a roll's last bit is no roll any more, `rolling`): so many hundredths of the cloud your star is in a second. */
 const goes = (now: Now): boolean => held !== null && (rolling(now) || Math.hypot(held.speed.x, held.speed.y, held.speed.z) > 0.01 * (held.before.members[0]?.stood.size ?? Infinity));
 /** BETWEEN A DEAD SUN'S OWN SKY (or the one from where you rested by it) AND THE ONE BEFORE IT: how much of the newer there is, by where you are between the two places, coming and going alike (null: no such going over). So the glow is as bright as it is from there: brightest a little before the star, and calmer at it, where one looks through half the gas and not through all of it. */
 function starLeft(v: View, now: Now): number | null {
   const before = held?.before.shown?.a;
   if (held === null || v !== held.round || v.under !== null || v.old === null || v.shown === null || before === undefined || (v.shown.a !== before && v.old.a !== before)) return null;
-  return between(v.old.a, v.shown.a, now.camera);
+  const other = v.old.a === before ? v.shown.a : v.old.a;
+  // (Gone round the star, that one is on another side than you: each stays as much as it is till a sky from your own place comes.)
+  if (!onSide(before, now)) return v.swapped;
+  // (From the star itself its sky has next to nothing of the glow, and seen from beside it even less: so there is less of the other than the way alone would have it. By the truth, claim TRUE; from where you rested, just by the way.)
+  const { size } = held.before.members[0].stood;
+  const from = held.goal === null ? 1 : Math.min(1, Math.hypot(other.x - held.goal.x, other.y - held.goal.y, other.z - held.goal.z) / (0.12 * size));
+  const much = between(other, before, now.camera) ** (1.3 - 0.3 * from);
+  return v.shown.a === before ? much : 1 - much;
 }
 /** How much of a cloud lit by a dead sun the sky round you may have where you are, the rest being its own picture's from outside (1: all; every other cloud: all). */
 function shareIn(c: Cloud): number {
@@ -428,7 +445,13 @@ function goOn(v: View, now: Now, dt: number, up: boolean, quick = 1, most = 1): 
   // (Gone back all the way to the older of the two: that is what is up.)
   if (by !== null && by <= 0 && goes(now) && v.swapped <= dt / SWAP) Object.assign(v, { shown: v.old, old: null, swapped: 1 });
   // (Between the two at rest both stay, each as much as it is by one's place, till a sky from that very place has come, and that comes up over the both of them. Till 2026-12-26, on trial, it went on to the second of the two meanwhile, which is right in one place only: the glow by the star went out in five seconds and flared up again.)
-  else if (by !== null && v.waits !== null && v.old !== null && v.shown !== null) Object.assign(v, { under: { one: v.old, much: v.swapped }, old: v.shown, shown: { a: v.waits, b: null, part: 0, turned: 0 }, waits: null, swapped: 0 });
+  else if (by !== null && v.waits !== null && v.old !== null && v.shown !== null) {
+    // (One asked for on the way and come late is from another place: seen from here it flared.)
+    const { waits } = v;
+    const near = Math.hypot(waits.x - now.camera.x, waits.y - now.camera.y, waits.z - now.camera.z) < (onSide(held?.before.shown?.a ?? waits, now) ? 0.03 : 0.12) * (held?.before.members[0]?.stood.size ?? 0);
+    if (!near) v.waits = null;
+    else Object.assign(v, { under: { one: v.old, much: v.swapped }, old: v.shown, shown: { a: waits, b: null, part: 0, turned: 0 }, waits: null, swapped: 0 });
+  }
   if (v.old !== null && (v.swapped = by === null || v.under !== null ? Math.min(1, v.swapped + (dt / SWAP) * (1 + Math.min(4, v.drift / OUT.rough))) : Math.max(v.swapped - dt / SWAP, Math.min(by, v.swapped + dt / SWAP))) >= 1) {
     v.old = null;
     v.under = null;
@@ -904,7 +927,7 @@ function homeReady(now: Now, any = false, home = held?.home): Shot | null {
   const { x, y, z } = held.goal;
   const least = home.members.reduce((m, c) => Math.min(m, c.stood.size), Infinity);
   const off = Math.hypot(a.x - x, a.y - y, a.z - z) / least;
-  return (home === held.before ? off > BEFORE_STAR * 0.6 && off < BEFORE_STAR * 1.4 : off < 0.05) && a.word === wordOf(home, now) && (ageOf(a, now) <= OLD || (any && home.members.every((c) => !c.stood.changes || c.stood.making.kind === 'dark'))) ? a : null;
+  return (home === held.before ? off > BEFORE_STAR * 0.6 && off < BEFORE_STAR * 1.4 && onSide(a, now) : off < 0.05) && a.word === wordOf(home, now) && (ageOf(a, now) <= OLD || (any && home.members.every((c) => !c.stood.changes || c.stood.making.kind === 'dark'))) ? a : null;
 }
 /**
  * A CLOUD LIT BY A DEAD SUN has its light round that very star: from the star itself what glows is right before your eye and counts for little (`march.ts` NEAR), less than half as bright as from half a cloud off, and hardly red. A sky made there and shown on the way in put the glow out
@@ -963,6 +986,8 @@ function takeHome(clouds: readonly Cloud[], round: View, now: Now): void {
     const least = round.members.reduce((m, c) => Math.min(m, c.stood.size), Infinity);
     const far = (s: Shot): number => Math.hypot(s.x - now.camera.x, s.y - now.camera.y, s.z - now.camera.z) / least;
     const from = far(ready);
+    // (A dead sun's own sky, seen from beside the star, is next to dark: any other that is up is better.)
+    if (before.members.length > 0 && ready === there && has && from > 0.05) return;
     if (from < AT_HOME && (!has || (round.shown !== null && round.shown.a !== ready && far(round.shown.a) > from + (before.members.length === 0 ? 0.15 : 0.02)))) newer(round, ready);
   }
 }
