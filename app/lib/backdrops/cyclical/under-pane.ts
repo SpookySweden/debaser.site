@@ -13,8 +13,9 @@ import { wideOf, type Patch } from './web-hairs';
 import { goneAt } from './web-throw';
 import { aged, followed, following, layersOf, newNear, openedTo, runsAt, taken, untilOf, type Near } from './web-near';
 import type { Stand } from './web-eye';
-import { PAGE } from './web-hold';
-import { startUnderHelper, wovenFor, type UnderHelper } from './web-thread';
+import { seenAt } from './web-loom';
+import { PAGE, WAITS, WANTS } from './web-hold';
+import { startUnderHelper, wovenFor, wovenTurn, type UnderHelper } from './web-thread';
 import { HOUR } from './web-words';
 
 /**
@@ -64,10 +65,11 @@ export const PANE = {
 };
 type V3 = readonly [number, number, number];
 type Asking = { depth: number; next: boolean; minute: number; until: number; anew: boolean };
-type Pane = { key: string; helper: UnderHelper | null; failed: boolean; near: Near; caster: Caster; asking: Asking | null; /** What came, till the next picture. */ came: UnderPatch[]; tick: number; minute: number; pace: number; /** Steps the helper needs for a patch. */ takes: number; asked: number; /** Steps since it was last looked what is wanted. */ looked: number; rests: number; at: string; pin: number; depths: Float32Array | null; /** A chain begun anew is on its way, in `near.next`: it takes over only once it is woven, down to the depth one looks at. */ anew: boolean; ours: boolean; web: Uint32Array; had: Uint32Array; plane: number; /** `true1` of the last step. */ width: number; /** For a fourth picture: its own painter, and what it laid. */ second: Caster | null; over: Uint32Array };
-const fresh = (key: string): Pane => ({ key, helper: null, failed: false, near: newNear(null, 0), caster: newCaster(), asking: null, came: [], tick: -1, minute: NaN, pace: 0, takes: 240, asked: 0, looked: 0, rests: 0, at: '', pin: -1, depths: null, anew: false, ours: false, web: new Uint32Array(0), had: new Uint32Array(0), plane: NaN, width: 0, second: null, over: new Uint32Array(0) });
+type Pane = { key: string; helper: UnderHelper | null; failed: boolean; near: Near; caster: Caster; asking: Asking | null; /** What came, till the next picture. */ came: UnderPatch[]; tick: number; minute: number; pace: number; /** Steps the helper needs for a patch. */ takes: number; asked: number; /** Steps since it was last looked what is wanted. */ looked: number; rests: number; at: string; pin: number; depths: Float32Array | null; /** The patches there have been whose leaves may still lie there. */ stood: UnderPatch[]; /** Nothing is wanted before the row for a galaxy; and for how many steps that has waited for the depth one comes to. */ free: boolean; ahead: number; /** Steps for which the depths in the picture have lacked their patch or their leaves with nothing new come, and by what that is told (`lacking`). */ waits: number; seen: string; ours: boolean; web: Uint32Array; had: Uint32Array; plane: number; /** `true1` of the last step, and how fast that went of late (its logarithm, a step). */ width: number; drawn: number; /** For a fourth picture: its own painter, and what it laid. */ second: Caster | null; over: Uint32Array };
+const fresh = (key: string): Pane => ({ key, helper: null, failed: false, near: newNear(null, 0), caster: newCaster(), asking: null, came: [], tick: -1, minute: NaN, pace: 0, takes: 240, asked: 0, looked: 0, rests: 0, at: '', pin: -1, depths: null, stood: [], free: false, ahead: 0, waits: 0, seen: '', ours: false, web: new Uint32Array(0), had: new Uint32Array(0), plane: NaN, width: 0, drawn: 0, second: null, over: new Uint32Array(0) });
 let pane: Pane | null = null;
 export function endUnder(): void {
+  WANTS.depths = [];
   KEPT.all.clear();
   WIDE.centre = null;
   pane?.helper?.end();
@@ -75,12 +77,21 @@ export function endUnder(): void {
 }
 /** For the benches: the web of the last picture by itself. */
 export const underWeb = (): Uint32Array | null => pane?.web ?? null;
-export const underWaits = (): boolean => pane !== null && !pane.failed && pane.near.patches.length === 0;
+export const underWaits = (): boolean => pane !== null && !pane.failed && (pane.near.patches.length === 0 || LACKS.now || LACKS.bare);
+/** What belongs in the picture isn't laid across the window: the depth of this width, made for no more than `PANE.blocks[0]` times this one. */
+const LACKS = { now: false, /** One of the two depths in the picture has no patch or no leaves of its own yet; and none of an older patch either, that stand for them meanwhile. */ leaves: false, bare: false };
+/**
+ * ONE HELPER MAKES ALL OF IT, SO THERE IS ONE ORDER: first the leaves of the two depths in the picture; then the patches they need; then the depth one comes to with the next roll; then the row for one galaxy, where that is seen within two rolls (`toward-pane.ts` says so in `wanted`);
+ * and the hour's next moment last of all. Each is asked for piece by piece, so what comes later in this list gives way at the next piece.
+ */
+export const ROW = { wanted: false };
+/** So much deeper one is a roll on (`true1` goes by a quarter); and so long (steps) the row waits for what lies there. */
+const ROLL = { deep: 0.17, waits: 1200 };
 
 /** For whoever goes on from here to one galaxy (`toward-pane.ts`): the helper, while nobody waits for it, and which galaxy its finest patch hangs on. */
 export const underGoes = (): { helper: UnderHelper; pin: number; idle: boolean } | null => {
   const last = pane?.near.patches.filter((it) => !it.goes).at(-1)?.patch as UnderPatch | undefined;
-  return pane === null || pane.failed || pane.helper === null || last === undefined ? null : { helper: pane.helper, pin: last.pin, idle: pane.asking === null };
+  return pane === null || pane.failed || pane.helper === null || last === undefined ? null : { helper: pane.helper, pin: last.pin, idle: pane.asking === null && pane.free && !LACKS.now && !LACKS.leaves };
 };
 
 /** How far the galaxy's own piece of cloth lies beside it now (map widths, right, down and behind): the finest patch is slid so that the nearest strand runs through it. */
@@ -131,6 +142,41 @@ function shiftOf(state: CyclicalState, patch: UnderPatch, minute: number, plane:
   return [shortest(there[0] - patch.at[0] - runs * patch.goes[0], W), shortest(there[1] - patch.at[1] - runs * patch.goes[1], H), plane - patch.at[2] - runs * patch.goes[2]];
 }
 
+/** The finest depth that belongs in a picture so deep (`comes` in `web-near.ts`: half of it has come in there). */
+const belongs = (deep: number): number => Math.max(DEPTHS.first, Math.min(DEPTHS.last, Math.floor(openedAt(deep) + 0.5)));
+/** The finer of the two depths in the picture, by the same word the helpers go by (`seenAt`): of the last picture there is, for that says what is woven. (By two words each would wait for what the other doesn't ask for.) */
+const seesNow = (near: Near, deep: number): number => Math.max(belongs(deep), Math.min(DEPTHS.last, seenAt(near.rest.made.at(-1)?.depth ?? 0)));
+/** Whether there are leaves of a depth: a patch's own, or those of the one before it, which stand for it till its own are there. */
+function wovenAt(its: Pane, k: number): boolean {
+  its.stood = its.stood.filter((it) => near(it) || wovenFor(it, 2));
+  return its.stood.some((it) => it.depth === k && wovenFor(it, 2));
+  function near(it: UnderPatch): boolean {
+    return its.near.patches.some(({ patch, goes }) => patch === it && !goes);
+  }
+}
+/** Whether one of the two depths in the picture has no patch, or no leaves of its own yet. */
+const lacking = (near: Near, deep: number): boolean => {
+  const sees = seesNow(near, deep);
+  return [sees - 1, sees].some((k) => k >= DEPTHS.first && !near.patches.some(({ patch, goes }) => !goes && patch.depth === k && wovenFor(patch, 2)));
+};
+/** NOBODY WAITS WITHOUT AN END: after so many steps (20 s) without anything new for the picture its leaves may come whatever the limit says, and all else is asked for again; after three times as many all of it is begun anew. What there is stands meanwhile. */
+const WAITS_MOST = [1200, 3600] as const;
+function watched(its: Pane, deep: number, steps: number): void {
+  const { near } = its;
+  const lacks = lacking(near, deep);
+  LACKS.leaves = lacks && deep > 1.04 && PANE.left > 0;
+  const sees = seesNow(near, deep);
+  WANTS.depths = [sees - 1, sees].filter((k) => k >= DEPTHS.first);
+  LACKS.bare = LACKS.leaves && [sees - 1, sees].some((k) => k >= DEPTHS.first && !wovenAt(its, k));
+  its.ahead = lacks || !lacking(near, deep + ROLL.deep) ? 0 : its.ahead + steps;
+  const seen = `${near.patches.length} ${near.patches.at(-1)?.patch.minute ?? 0} ${near.patches.reduce((sum, { patch }) => sum + wovenTurn(patch), 0)} ${its.asking?.depth ?? '-'}`;
+  its.waits = lacks && seen === its.seen ? its.waits + steps : 0;
+  its.seen = seen;
+  WAITS.long = its.waits >= WAITS_MOST[0];
+  // (At rest no picture is asked for any more, and only with a picture the helper is told what may be woven: so it is asked for again, once a second, while something lacks.)
+  const last = near.rest.made.at(-1);
+  if (lacks && last !== undefined && !near.rest.waits && Math.floor(its.waits / 60) !== Math.floor((its.waits - steps) / 60)) last.turn = -1;
+}
 /** What is made next, if anything is wanted and the helper is free. */
 function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1: number, minute: number, plane: number, /** One stands past the map. */ far: boolean): void {
   const { near } = its;
@@ -139,6 +185,7 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
   // (Looked at a few times a second: nothing here is in such haste.)
   if (its.near.patches.length > 0 && its.looked < 6 && env.still !== true) return;
   its.looked = 0;
+  its.free = false;
   const looks = true1 > 1.05 || its.rests >= PANE.rests;
   const { dot, at } = looks ? steeredAt(state, env, view, true1) : { dot: -1, at: [0, 0] as const };
   const held = state.root.aim !== null && state.root.aim.dot === dot;
@@ -163,24 +210,25 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
     its.helper.ask({ u: state.u, n: state.n, spread: state.spread, minute: patch.minute, until: patch.until, depth: patch.depth, pin: patch.dot, by: [shortest(patch.at[0] - x, W), shortest(patch.at[1] - y, H)], follows: patch.follows, anew: patch.anew, map, slid: patch.slid });
   };
   const anew = (): void => send({ depth: DEPTHS.first, dot, at: middleFor(DEPTHS.first, at, view, true1), anew: true, minute, until: untilOf(minute, takes * 5, HOUR.to) });
-  /** WHAT IS ON THE SCREEN COMES BEFORE WHAT COMES NEXT: the old chain stands, whatever its minute, till the new one has a woven patch for every depth there is to be seen from here. */
-  const weaveAnew = (): void => {
-    const coming = near.next as UnderPatch[];
-    const [{ minute: from, until }] = coming;
-    const least = Math.max(DEPTHS.first, Math.min(DEPTHS.last, Math.floor(deep + 0.45)));
-    for (let k = DEPTHS.first; k <= least; k += 1) if (!coming.some((it) => it.depth === k)) return send({ depth: k, dot, at: middleFor(k, at, view, true1), minute: from, until, slid: slidOf(coming, k - 1) });
-    if (!coming.every((it) => wovenFor(it, 2))) return;
-    its.anew = false;
-    for (const it of near.patches) if (!it.goes && it.patch.depth > least) Object.assign(it, { goes: true, left: it.age });
-    for (const patch of near.next.splice(0)) taken(near, patch);
-  };
-  // (Nothing there, or all that is there has run out long ago while nobody looked.)
+  // (Nothing there, or all that is there has run out long ago while nobody looked. Or it was waited for too long.)
   const first = there.find((it) => it.depth === DEPTHS.first);
   if (first === undefined) return anew();
-  if (its.anew) return void weaveAnew();
-  if (minute > first.until + 0.25 * (first.until - first.minute) || minute < first.minute - 0.01) return anew();
-  const off = shiftOf(state, first, minute, plane);
-  if (true1 < PANE.anew[0] && Math.max(Math.abs(off[0]), Math.abs(off[1])) * true1 * baseOf(env.w, env.h) > PANE.anew[1] && its.rests < 600) return anew();
+  if (its.waits >= WAITS_MOST[1]) {
+    its.waits = 0;
+    return anew();
+  }
+  if (minute > first.until + 0.25 * (first.until - first.minute) || minute < first.minute - Math.max(0.01, first.until - first.minute)) return anew();
+  // WHAT ONE LOOKS AT COMES FIRST: the patches of the two depths in the picture, and then their leaves. Nothing that lies farther ahead before those are there: a helper makes one thing after the other, and four patches for later were four patches' time without a leaf.
+  const sees = seesNow(near, deep);
+  // (Of each depth only the newest patch can be woven. So where the picture lacks a depth that the hour's next moment has made already, that moment takes over at once and doesn't wait for its minute.)
+  if (near.next.some(({ depth }) => (depth === sees - 1 || depth === sees) && !there.some((it) => it.depth === depth && wovenFor(it, 2)))) return void followed(near, minute, true);
+  if (near.next.length === 0) for (const k of [sees - 1, sees]) {
+    if (k <= DEPTHS.first) continue;
+    const patch = there.find((one) => one.depth === k);
+    const ends = { minute: first.minute, until: first.until, slid: slidOf(there, k - 1) };
+    if (patch === undefined || patch.minute !== first.minute) return send({ depth: k, dot, at: middleFor(k, at, view, true1), ...ends });
+  }
+  if (lacking(near, deep) && its.waits < WAITS_MOST[0]) return;
   // (Asked for as finer as one is near; the coarser one first.)
   if (near.next.length === 0) for (let k = DEPTHS.first; k <= DEPTHS.last && (k === DEPTHS.first || deep > 1.15) && (deep >= k - PANE.ahead || held); k += 1) {
     const patch = there.find((one) => one.depth === k);
@@ -206,6 +254,13 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
     const by = patch === undefined ? null : shiftOf(state, patch, minute, plane);
     if (patch === undefined || by === null || patch.minute !== first.minute || Math.max(Math.abs(shortest(middle[0] - patch.middle[0] - by[0], W)), Math.abs(shortest(middle[1] - patch.middle[1] - by[1], H))) > PANE.off * wideOf(k)) return send({ depth: k, dot, at: middle, minute: first.minute, until: first.until, slid: slidOf(there, k - 1) });
   }
+  if (its.ahead > 0 && its.ahead < ROLL.waits) return;
+  its.free = true;
+  // (But not so long that the hour runs out of its patches: then all of them would be begun anew.)
+  if (ROW.wanted && minute < first.until - takes * (there.length - near.next.length)) return;
+  // (The map has run off its web by some cells: matched anew. It is no haste: asked for before what one looks at, it was all the helper did, a chain every ten seconds, and none of them ever whole.)
+  const off = shiftOf(state, first, minute, plane);
+  if (true1 < PANE.anew[0] && Math.max(Math.abs(off[0]), Math.abs(off[1])) * true1 * baseOf(env.w, env.h) > PANE.anew[1] && its.rests < 600) return anew();
   const next = following(near, minute, takes, HOUR.to) as UnderPatch | null;
   if (next === null) return;
   const until = near.next[0]?.until ?? untilOf(first.until, takes * (there.length + 1), HOUR.to);
@@ -239,15 +294,9 @@ function take(its: Pane, still: boolean): void {
     const { near } = its;
     const last = near.patches.find((it) => !it.goes && it.patch.depth === DEPTHS.first)?.patch;
     if (patch.centre !== undefined) WIDE.centre = patch.centre;
-    if (its.anew || (last !== undefined && !still && patch.depth === DEPTHS.first && patch.minute !== last.minute && patch.minute !== last.until)) {
-      // (Begun anew while the old one is seen.)
-      if (!its.anew) near.next = [];
-      its.anew = true;
-      near.next.push(patch);
-    } else if (last !== undefined && patch.minute === last.until && patch.minute > last.minute) near.next.push(patch);
+    if (last !== undefined && patch.minute === last.until && patch.minute > last.minute) near.next.push(patch);
     else {
-      // (Begun anew: what hung on the old one goes with it.)
-      if (last !== undefined && patch.minute !== last.minute) for (const it of near.patches) if (!it.goes && it.patch.depth > patch.depth) Object.assign(it, { goes: true, left: it.age });
+      // (Begun anew: IT COMES DEPTH BY DEPTH. A patch takes its place at once, but until it is woven the older one's leaves stand for it (`web-hold.ts`), and what is finer stays as it is till its own turn comes: so there is always the whole of a web, and never two of one.)
       if (last !== undefined && patch.minute !== last.minute) near.next = [];
       taken(near, patch);
     }
@@ -365,8 +414,10 @@ function tended(state: CyclicalState, env: EngineEnv, view: View, far = false): 
     root.cam = { ...root.cam, lift: its1 };
     root.camTo = { ...root.camTo, lift: its1 };
   }
-  if (!its.anew) followed(near, minute);
+  followed(near, minute);
+  for (const { patch, goes } of near.patches) if (!goes && !its.stood.includes(patch as UnderPatch)) its.stood.push(patch as UnderPatch);
   for (let i = 0; i < Math.max(steps, still ? 1 : 0); i += 1) aged(near, still);
+  watched(its, 1 + Math.log2(true1) / 2, steps);
   ask(its, state, env, view, true1, minute, plane, far);
 
   const first = near.patches.find((it) => it.patch.depth === DEPTHS.first && !it.goes);
@@ -377,10 +428,11 @@ function tended(state: CyclicalState, env: EngineEnv, view: View, far = false): 
   settle(near, still ? Infinity : steps, state);
   let last: V3 = [0, 0, 0];
   let lies: V3 = [0, 0, 0];
-  // (While the picture itself is drawn out nobody sees a slide: it may go as fast as what lies a quarter of the window off goes by then, but never by more than half a cell a step. At rest `slides` alone.)
+  // (While the picture itself is drawn out nobody sees a slide: it may go as fast as what lies a quarter of the window off goes by then, but never by more than a cell a step; and that dies away within a second after the wheel. At rest `slides` alone.)
   const drawn = its.width > 0 && steps > 0 ? Math.abs(Math.log(true1 / its.width)) / steps : 0;
   its.width = true1;
-  const creep = ((PANE.slides + Math.min(0.5, (drawn * env.w) / 4)) * Math.max(1, steps)) / (baseOf(env.w, env.h) * true1);
+  its.drawn = Math.max(drawn, its.drawn * 0.96 ** steps);
+  const creep = ((PANE.slides + Math.min(1, (its.drawn * env.w) / 4)) * Math.max(1, steps)) / (baseOf(env.w, env.h) * true1);
   for (const { patch, goes } of near.patches) {
     // (One whose own is not known yet lies as it was asked for: by the coarser one's slide then.)
     const { asked, pin } = patch as UnderPatch;
@@ -469,7 +521,7 @@ function keepSome(near: Near, stand: Stand, of: string, minute: number): void {
     }
   }
   const { base } = near.rest;
-  if (base !== null && !MINE.has(base)) return;
+  if (base !== null && base.kept !== true) return;
   const list = [...all.values()].filter((it) => it.stand.size > stand.size * 0.5 && it.stand.size < stand.size * PANE.blocks[1]).sort((a, b) => a.stand.size - b.stand.size);
   // (None is wider: then the widest there is, for some web is better than none.)
   const wider = list.find((it) => it.stand.size > stand.size * 1.02) ?? list.at(-1);
@@ -477,14 +529,13 @@ function keepSome(near: Near, stand: Stand, of: string, minute: number): void {
   else if (base === null || base.ink !== wider.ink || base.patch !== wider.patch) {
     // (The one that lay there doesn't go at once: it stands over the wider one, beneath all others, and gives way as they do.)
     if (base !== null && base.ink !== wider.ink && base.stand.size < wider.stand.size && near.rest.made.length > 0) {
-      const old = { ...base, much: 1 };
+      const old = { ...base, much: 1, kept: false };
       PLACED.add(old);
       near.rest.made.unshift(old);
     }
-    MINE.add((near.rest.base = { ...wider, much: 1 }));
+    near.rest.base = { ...wider, much: 1, kept: true };
   }
 }
-const MINE = new WeakSet<Made>();
 /** The picture: what is under the map, and how much of the dust is left beside it. */
 export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette, view: View): Under | null {
   if (OUTSIDE.on) return NOTHING_THERE;
@@ -531,6 +582,9 @@ export function underPane(state: CyclicalState, env: EngineEnv, palette: Palette
     all += seen;
     if (seen * stays > 0.03) most = Math.max(most, by);
   }
+  // (Blown up farther a picture is no answer; and not where the other web has the window.)
+  const wanted = belongs(1 + Math.log2(true2) / 2);
+  LACKS.now = PANE.left > 0 && true2 > 1.05 && (!wovenAt(its, wanted) || !near.rest.made.some((it) => it.much >= 1 && it.patch.depth >= wanted && it.stand.size < stand.size * PANE.blocks[0] && it.stand.size > stand.size * 0.85));
   Object.assign(PANE, { stays: all > 0 ? lights / all : 1, out: most });
   // (Nothing is laid then, and no dust comes back either.)
   if (PANE.left <= 0) return NOTHING_THERE;

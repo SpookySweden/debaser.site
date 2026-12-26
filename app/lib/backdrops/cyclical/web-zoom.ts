@@ -1,4 +1,5 @@
 import { ZOOM_KERNEL } from './web-zoom-kernel';
+import { cleared } from './web-room';
 import { D, H, pow, tileOf, TILE, W, type Tile } from './web-zoom-law';
 import { pathOf, pulledIn, weighIn, type Pull, type Pulled } from './toward-pull';
 
@@ -46,7 +47,7 @@ type Dim = readonly [number, number, number];
  * WHAT A RUN LEAVES FOR A FINER ONE at a step: its push's potential, without what is finer than its squares (8 MB a step), and how what lies there moves, for the woven cloths (33 MB a step). Kept for all steps of all runs that was 450 MB a run and most of what the page held.
  * So it is NOT kept: whoever needs it goes through the run again, step by step (`Again`), and has one step at a time; the sums are the same to the last digit. Only the few squares of the potential that the finer run read are kept (`Kept`): most often a thirtieth of them.
  */
-export type Low = { from: V3; cell: number; kept: Kept | null };
+export type Low = { from: V3; cell: number; kept: Kept | null; /** Which of its squares the finer run reads: known also when they have been let go (`ready`). */ on?: Uint8Array };
 /** In bricks of 8 by 8 by 8 squares: which (`on`, one for each there is), and their numbers, one after the other. */
 export type Kept = { on: Uint8Array; at: Float32Array };
 /** One step of a run as it lies in the kernel, till the next: the potential, and (x, y, z and how much, four a square) how matter moves; 0: nowhere told, for in the block and the box nothing is slowed by it. */
@@ -128,6 +129,26 @@ export type Reads = {
   /** The potential of this step, on all its squares; what isn't kept is nothing there. (Lies in the kernel till the caller's own mark.) */ hill: () => number;
   /** What was read, by step, is kept from now on. */ keeps: () => void;
 };
+/**
+ * WHAT WAS LET GO OF A RUN IS LAID READY AGAIN, before whoever reads it begins: which of its squares are read is known from the last time, so it is gone through by itself, and the one it reads before it (`falls` begins with that). Else each is gone through inside the next: four runs lay
+ * in the kernel at once for the deepest leaves, 386 MB.
+ */
+export function ready(room: Room, run: Run): void {
+  if (run.above === null || run.low.every(({ kept }) => kept !== null) || run.low.some(({ on }) => on === undefined)) return;
+  const mark = room.mark();
+  let s = 0;
+  for (const { hill } of falls(room, run.of, null)) {
+    const its = run.low[s++];
+    const on = its.on as Uint8Array;
+    const at = new Float32Array(manyOn(on) * 512);
+    bricked(new Float32Array(room.memory.buffer), hill, run.dim, on, at, false);
+    its.kept = { on, at };
+  }
+  room.back(mark);
+  used(run.low);
+  // (Seconds go by till this piece of work is done: what the run left behind goes now.)
+  cleared();
+}
 /** Read by what is kept of it, as long as that is enough; then, or `whole` from the start, it is gone through again beside. `adds`: what is read now is kept beside what was, not in its place. */
 export function readsOf(room: Room, run: Run, whole = false, adds = false): Reads {
   // (The block and the box go round: all of them is read, and they are gone through quickly.)
@@ -184,7 +205,9 @@ export function readsOf(room: Room, run: Run, whole = false, adds = false): Read
       if (again !== null) {
         save();
         read.forEach((its, s) => {
-          if (its.at !== null) low[s].kept = { on: its.on, at: its.at };
+          if (its.at === null) return;
+          low[s].kept = { on: its.on, at: its.at };
+          low[s].on = its.on;
         });
       }
       used(low);
@@ -219,7 +242,9 @@ export function slopeIn(room: Room, { at, dim, cell }: Tile): number {
   const out = room.take(n * 16);
   const [re, im] = [out, out + n * 4];
   const mark = room.mark();
-  const [ar, ai, br, bi] = [0, 1, 2, 3].map(() => room.take(n * 4));
+  // (Two of the four lie in its own second half, which is laid out last: from the front, so that nothing is written over before it has been read.)
+  const [ar, ai] = [0, 1].map(() => room.take(n * 4));
+  const [bi, br] = [out + n * 8, out + n * 12];
   const F = (): Float32Array => new Float32Array(room.memory.buffer);
   F().set(at, re / 4);
   F().fill(0, im / 4, im / 4 + n);
@@ -248,8 +273,8 @@ export function slopeIn(room: Room, { at, dim, cell }: Tile): number {
 }
 
 /** What all runs of a cycle share. `tiles`: its ripples, the block's own first. */
-export type Law = { amp: number; tiles: Tile[]; kernel: Room; seed: (k: number) => number; /** The galaxy one steers at, whose dark halo pulls (`toward-pull.ts`); none: the web alone. */ pull?: Pull | null };
-export function lawOf(first: Float32Array, amp: number, seed: (k: number) => number, room: Room): Law {
+export type Law = { amp: number; tiles: Tile[]; kernel: Room; /** (None: ripples of its own alone.) */ seed: ((k: number) => number) | null; /** The galaxy one steers at, whose dark halo pulls (`toward-pull.ts`); none: the web alone. */ pull?: Pull | null };
+export function lawOf(first: Float32Array, amp: number, seed: ((k: number) => number) | null, room: Room): Law {
   const half = (first.length / 2) | 0;
   const at = new Float32Array(first.length);
   // (The block's lattice begins at its back face, half the block before depth 0.)
@@ -257,7 +282,7 @@ export function lawOf(first: Float32Array, amp: number, seed: (k: number) => num
   return { amp, tiles: [{ at, dim: [256, 128, 128], cell: 1 / 256 }], kernel: room, seed };
 }
 export function tileAt(law: Law, k: number): Tile {
-  while (law.tiles.length <= k) law.tiles.push(tileOf(law.tiles.length, law.seed(law.tiles.length)));
+  while (law.tiles.length <= k) law.tiles.push(tileOf(law.tiles.length, law.seed?.(law.tiles.length) ?? 0));
   return law.tiles[k];
 }
 
@@ -334,6 +359,7 @@ export type Falling = { law: Law; /** (The law's own may be another's by then.) 
 type Ends = { at: number; go: number; count: number };
 /** A run, step by step, in `room`: after each its potential and how matter moves lie there till the next (whatever is taken from the kernel meanwhile has to be given back first). `begun`: it goes on where that one ended. */
 export function* falls(room: Room, { law, pull, pulled, above, q, d, r, middle, dim, sure, wide: round, gs }: Falling, begun: Run | null, /** Shown its dots at every step's middle, where the pushes are read. */ watch: ((dots: Float32Array, step: number) => void) | null = null, /** Told before its last step, and at the end, where its dots lie. */ ends: ((it: Ends, last: boolean) => void) | null = null, /** How matter moves is wanted after each step too; else that has its room only within one. */ tells = false): Generator<Step, void> {
+  if (above !== null) ready(room, above);
   const { run } = room;
   const parents = q.length / 3;
   const count = parents * r * r * r;
@@ -525,7 +551,7 @@ export function wholeRun(law: Law, top: number | readonly number[], n = 256, dim
   return fall(law, { q, d: W / n, r: 2, middle: [W / 2, H / 2, 0], dim, sure: 0 }, null, top, ahead);
 }
 /** The law of THE WHOLE BOX the block lies in (`web-ripples.ts`): its ripples in place of the block's own, on `n` squares each way. `from`: where its first square is. */
-export function boxLawOf(at0: Float32Array, n: number, wide: number, from: V3, amp: number, seed: (k: number) => number, room: Room): Law {
+export function boxLawOf(at0: Float32Array, n: number, wide: number, from: V3, amp: number, seed: ((k: number) => number) | null, room: Room): Law {
   const cell = wide / n;
   const by = from.map((v) => ((-Math.round(v / cell) % n) + n) % n);
   const at = new Float32Array(at0.length);

@@ -1,5 +1,53 @@
 # WEB MEMORY: report
-Branch `claude/web-memory`: `claude/the-web` c2adadfc8 with `claude/one-cloth` 36f44a8b2 joined.
+
+## THE ROPE: 7ccaf00fa
+**The push that lost the great rope nearer than 0.03 maps wide is 7ccaf00fa:** it took away the second helper that only wove leaves (up to there `web-thread.ts` starts one or two of them, from there on none). It isn't a patch laid about another strand: every patch and leaf is the same, but the finest leaves come later than the hand. The proof is the web's own (1e1a7dccf: round 10, ridden with one helper, shows the same poor picture); I have read the code for which push it was, not ridden it again.
+**It can't be left out by itself:** all later cures stand on it. A film without it is a film of the web before all of them (round 10: up to 9 GB in a tab). Or the joined web with the limit lifted: right down to 0.03 maps wide, poor nearer than that.
+
+**What a second helper would cost that only weaves leaves** (from the sizes, not run): **at rest 40 MB, at work up to 350.**
+| | At rest | At work, the deepest leaves |
+|---|---|---|
+| Its thread | 13 | 13 |
+| The ripples and each run's beginning, once more | 25 | 25 |
+| The first one's kept squares, copied | 0 (let go) | 35 |
+| Its kernel | 0 (given back) | 235 |
+| The leaves on their way | 0 | 40 |
+
+It would go through the coarser runs by itself, so nothing of the first helper's steps has to be handed over. But both at work together are over 1.0 GB in the deep: 1.3 for as long as the hand rolls in. So the order of the one helper first, as decided.
+
+## THE LEAST
+Reckoned from sizes (`Temp/WEB-MEMORY/sizes.cjs`: every list and every kernel's need, by the page's own code), for the dearest place: 10 million light-years and one galaxy, the second way in. The picture shows depths 4 and 5 there.
+
+| What must be there at one time | MB | Why it can't go |
+|---|---|---|
+| The leaves in the picture: depth 5 (110) and depth 4 (89) | 199 | They are the picture: each is thrown again at every roll |
+| Those one roll in or out | 0, at a border 55 | A depth is four times as wide as the next, so most rolls stay within the same two. At a border the third depth (55) is wanted too |
+| The run at work, in the one kernel | 266 | Weaving depth 5. Of it 128 are the ripples' slopes with the room to make them, 57 the leaves on the loom, 52 the run's own dots and mesh, 27 what it reads of the coarser one |
+| What the next step reads (kept squares) | 35 | Without them the coarser runs are gone through again |
+| The leaves just woven, on their way to the drawing | 40 | Two or three at a time; gone when they have arrived |
+| The runs' ends, so that each depth can go on with the hour | 103 | Can go: then every patch begins at its beginning, 5 to 9 s each time |
+| The drawing's store | 22 | Its sums; the leaves in it are the first row |
+| One picture above, one below, and the one shown | 15 | |
+| The two helpers themselves | 25 | A thread with its code |
+| What `main`'s page holds anyway | 230 | |
+| **Together** | **935**; without the runs' ends **832** | |
+
+**The sum is over 0.75 GB: 0.83 at the least, 0.94 as it is built.** At the other places it is less, for the leaves are smaller: 100 million light-years (depths 2 and 3: leaves 101, the run at work 245, on their way 25) 0.80 as built, 0.70 at the least; 1 billion (depths 0 and 1: 95, 170, 20, kept squares 10) 0.69 and 0.59.
+
+Leaves are measured on a map by dice; on the page's own map they came to 5 to 15 in 100 less.
+
+**Of today's 1.2 GB NOT in the table, by name:**
+1. Used lists and scripts' heaps that the browser hasn't cleared up yet, in four threads: 100 to 200, up and down.
+2. Lists of the maker with no name yet: it holds 290 to 350 MB on the second way in, by the sizes above it should be some 180. It isn't the hour alone: two stretches further on, plain node still holds 143 to 162. Next thing to find.
+3. A kernel laid down while the next is begun already: 227 for some seconds, only when a rest ends just then.
+
+**Three others, reckoned the same way:**
+
+| | Saved, MB | What one would see or wait for |
+|---|---|---|
+| (a) Making and drawing in ONE helper with one store | some 75: the way between them 40, one thread 13, the second sums 22 | **One would see it.** A piece of work lasts 2 to 34 s on this machine, and no picture can be laid meanwhile: after a roll the old one stays, stretched, for as long. Only if every run gave way between two of its steps would it be 1 to 2 s. And the store could never shrink while leaves lie above the run's room |
+| (b) One depth less at a time | 89 at the dearest place, 45 to 55 elsewhere | Round the finer ball there is nothing but the web of points; the change from depth to depth is a leap and not a slide |
+| (c) Half as many leaves a depth | some 145: 99 in the store, 28 on the loom, 20 on the way | A thinner cloth: every second thread of a rope gone; each depth there in about half the time |
 
 ## The first answer
 **The plain page does it, with a clock that runs.** Not the ride. One tab, 600 x 323, CYCLE 10, NATURAL, DETAIL HIGH, `?journey=cloth` (with the way to one galaxy open, as in ride 3b): 2.8 GB at the opening view, 6 to 8 on the map, 9.1 at the galaxy. It stays at 8.3 GB after the web has gone from the sky, till the next cycle begins; then it is 0.2.

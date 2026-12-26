@@ -20,7 +20,7 @@ const PLANTS = {
   strewn: ['points', 'out-seats.ts', 'ease(k / Math.log(SEATS.sits)) * (1 - backAt(k))', '0 * k'],
   framed: ['points', 'out-map.ts', 'const share = mine ? 1 : 1 - alone;', 'const share = mine ? 1 : 0;'],
   cuts: ['seam', 'toward-pane.ts', 'const most = steps * quick;', 'const most = 1;'],
-  sooner: ['seam', 'under-pane.ts', 'if (its.anew || (last !== undefined && !still &&', 'if (false && (last !== undefined && !still &&'],
+  sooner: ['seam', 'web-hold.ts', '(i === had.length - 1 ? stands : past)', '(i < 0 ? stands : past)'],
   torn: ['seam', 'web-near.ts', 'if (i !== stays || it.much < 1) it.much =', 'it.much ='],
   /* (As it was before: each cell by its own depth, and made ahead without knowing the way. And each of the two alone.) */
   aswas: ['rolls', 'web-near.ts', 'it.deeps = evened(it.deeps, it.ink, it.w, it.h, ground)', 'void evened', 'out-journey.ts', 'square: false, on,', 'square: false,'],

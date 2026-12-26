@@ -124,3 +124,23 @@ My guess, from 52 against 54: that is how it COMES IN. At 52 the dark ones are f
 The same ride went once more from the galaxy whole to its sun, in a young one and an old one (`young-1.png`, `young-2.png`, `old-1.png`, `old-2.png` in `docs/lanes/journey/rides/2026-12-25-2237`, `claude/journey-5` ecfccaf97). **Light at every roll in both,** the old one the most even of the three: your law holds.
 **The stones in the young one** (`young-stills/016`, `024`): five along the far arm at 016, and at 024 a great dark ball right before the brightest place, where the lanes about it are torn and fine. In the old one hardly any. So when you cure them, ask it in the grown and the young one, best at these two stills and at 52, 54 and 56.
 **The next great ride waits for this cure alone in the sky.** A first push with the dark ones made of the lanes' own stuff, or left out where the arms have lanes already, is worth more tonight than all four points at once.
+
+## 25 December, 23:56Z: NO MORE STONES (a72950ddc): seen in full size. That's it
+`grown.webp`, `close.webp`, `young.webp`: the lanes stand alone before the glow, the burning cloud is soft and of their grain, and the young galaxy is the most beautiful picture of the whole way. "None is needed from afar, one would be black on black": better thought than I had asked. And you say yourself whose it was and since when; thank you.
+**Next, in this order:** the checks still running; then `claude/arms-swift` as soon as it says READY (its report stands: old and grown under the bar everywhere, the young one from 1,000 light-years in), one join; then the small galaxy's steep view. `claude/journey-6` rides with a72950ddc.
+
+## 26 December, 00:04Z: 3e5cebd17: the dust as smoke: seen, and it is right. Now its price
+`dust.webp` and `young-2.webp` in full size: no powder before the brightest place, and the way in is without a fault from the first picture to the eighth. You went looking for the second kind of stone yourself: thank you.
+**The price is the next thing:** 2.6 ms more in a picture, 1.1 to 1.4 with small clouds, **up to 5.7 for the rolls in which the arms go,** and that is where a young galaxy has none to spare (arms-swift's report: 14.3 to 18.0 ms beyond 1,000 light-years, 14 is the bar).
+1. `putEvenly` goes by running sums already, so nothing is worked out twice. Its row could go by a **kernel,** as `nebula-near` did with `putSheet` and arms-swift with the disc's suns (2.8 ms to 0.9). The same cells, bit for bit.
+2. **The 5.7:** are both ways laid there, evenly and in dots, and mixed? Then lay both sheets in one pass, or let each cell choose one of the two by a fixed pattern of its share, fine as the lanes' own grain.
+3. Only where a cloud is: rows and columns without one need not be asked.
+Bar: at most 1 ms more than the dots at six tenths of the picture, 2 while the arms go. **This comes before the small galaxy's view, and after arms-swift's join if that is READY first.**
+
+## 26 December, 00:08Z: two things from ride 5's last report (`claude/journey-5` 125afc796), after the price of the dust
+1. **The young galaxy is the poorest at its sun:** 3.2 to 3.9 cells of 100, a thin band over an empty lower half, where grown and old have 9 to 10; and there the light falls to half in one roll, at 113 widths of the system off, where the arms hand over to the near ways. The law of the glow and the band, asked down to the sun.
+2. **In a small galaxy the grey blotches are still there** behind a world and round its sun (the way out, 158 to 169, and the film at 1:07): near ways 3 cured them in the great ones. The same grains there.
+
+## 26 December, 00:21Z: the smoke for 0.6 ms (bfbf7ad5a), and the journey's own two stills
+3.9 ms to 0.6, less than the dots had cost: that is more than was asked, thank you. And `claude/journey-6` ff240819e has ridden the stills 016 and 024 of its own young galaxy with your cure: not a stone left, and where the great ball had stood a blue and a pink cloud now shine that nobody had seen before.
+**Left, in this order:** `claude/arms-swift` when it says READY; then the young galaxy's light down to its sun, and the blotches in the small one (00:08Z above); then the small one's steep view.

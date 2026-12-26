@@ -35,7 +35,7 @@ Nothing is kept from the way in for the way out: with the next picture always at
 
 - **Four faults planted, each seen red:** `aswas` (both cures out: 1.37, 12 pictures double, strands), `nowhere` (made without knowing the way), `twice` (laid over one another), `scraps` (each cell by its own depth; seen at five rolls a second only, for in small steps it does little harm at two).
 - Beside the bar of 90 in 100 the claim asks for 2.5 cells in 100 out to 1.95 maps: the old way in was in scraps itself, so "as good as in" alone would have let it by. Strands are compared width by width, so that standing still at one of them counts once.
-- `off` (0 cells apart), `there` and `points` hold. Types and lint hold.
+- `off` (0 cells apart), `there` and `points` hold. `npm run verify` passes, build included.
 - **Time a picture,** against `claude/the-seam` by turns, two runs each: out 12.4 and 12.5 ms in the middle (17.0 and 16.4), one in twenty 20.5 and 20.7 (25.7 and 26.6); home 11.6 and 11.7 (15.3 and 14.0), one in twenty 18.2 and 21.9 (21.7 and 20.1).
 - **Memory:** the pictures held 6.8 MB (8.4), the kernels the same to the byte.
 

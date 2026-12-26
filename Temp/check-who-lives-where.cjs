@@ -36,7 +36,7 @@ const PLANTS = [
   { n: 7, red: 'TREES', what: 'warmth taken at the height of the sea', at: [['biome.ts', 'CLIMATE[0], CLIMATE[1], slope, water', 'CLIMATE[0] + LAPSE * h, CLIMATE[1], slope, water']] },
   { n: 8, red: 'REED', what: 'reed stands on any slope, by any water', at: [[LIFE, 'steep: FLAT,', 'steep: 0.3,'], [LIFE, 'const BANK_WET = 0.7;', 'const BANK_WET = 2;']] },
   { n: 9, red: 'CRUMBS', what: 'crumbs left lying', at: [['tiles.ts', 'if (w.grown) tidy(t.biome,', 'if (w.seed === -1.5) tidy(t.biome,']] },
-  { n: 10, red: 'STAYS', what: 'life asked before the volcanoes', at: [['biome.ts', "  if (w.kind === 'volcanic') {", "  if (w.grown) return BIOME[lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water)];\n  if (w.kind === 'volcanic') {"]] },
+  { n: 10, red: 'STAYS', what: 'life asked before the volcanoes', at: [['biome.ts', "  } else if (w.kind === 'volcanic') {", "  } else if (w.grown) return BIOME[lives(w, x, y, z, CLIMATE[0], CLIMATE[1], slope, water)];\n  else if (w.kind === 'volcanic') {"]] },
   { n: 11, red: 'SEAM', what: "crumbs on a tile's edge swept too", at: [[LIFE, 'outside = past;', 'outside = null;'], [LIFE, 'if (kind === FACE_END) blind = true;', 'if (kind === FACE_END) blind = false;']] },
   { n: 12, red: 'THREAD', what: "a helper's net comes without its rain", at: [['bake-thread.ts', 'delete data.noise;\n      const transfer', 'delete data.noise;\n      delete data.fed;\n      const transfer']] },
   { n: 13, red: 'THAW', what: 'water on moss always ice', at: [['biome.ts', "if (!FROZEN.has(b) || !w.grown || b !== BIOME.TUNDRA)", 'if (b >= 0)']] },

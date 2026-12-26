@@ -9,7 +9,7 @@ import { CYCLICAL_CLOCK } from './sim';
 import { inLight, inMaps, MAP_WIDE } from './toward-pull';
 import type { Way } from './toward-way';
 import { WIDTH, widthAt } from './cosmology';
-import { INKS, keptBytes, PANE as UNDER, underCovers, underGoes, underSlid, underWeb } from './under-pane';
+import { INKS, keptBytes, PANE as UNDER, ROW, underCovers, underGoes, underSlid, underWeb } from './under-pane';
 import { newCaster, type Caster } from './web-cast';
 import { PAGE } from './web-hold';
 import { ease } from './web-ripples';
@@ -42,28 +42,37 @@ export const PANE = {
   rises: 60,
   /** Of the hour that long after it was made, or with the galaxy elsewhere on the screen by so much of its width, they are made again. */
   lasts: 1.5, off: 0.12,
-  /** So long they are kept while one is elsewhere (ms): not all there yet, when its helper holds much more for them; and once they are. */
-  stays: [5_000, 30_000] as readonly number[],
+  /** While one is elsewhere (ms): so long its helper keeps its work (170 MB) for a row that isn't all there, and for one that is; and so long the pictures there are stay (2 MB each): whoever has stood among its stars for some minutes rolls out into them. */
+  stays: [5_000, 30_000, 600_000] as readonly number[],
   /** How heavy a galaxy's halo is (suns), and its scale radius against an ordinary spiral's: by kind (Behroozi 2019, from its suns' weight). */
   halo: { dwarf: 1e11, spiral: 1.3e12, giant: 6e12 } as Record<Way['kind'], number>,
   /** When its threads come whole, and from when on none do (minutes of the hour). */
   ages: [15, 31] as readonly number[],
 };
 type There = { station: Station; age: number; /** Of the row made of all leaves. */ whole: boolean };
-type Pane = { key: string; way: string; minute: number; off: readonly [number, number]; asked: TowardAsked; done: boolean; /** Which row is coming. */ phase: 1 | 2; out: boolean; failed: number; there: There[]; before: There[]; stars: Float32Array | null; tick: number; caster: Caster; /** How far the web under the map lies slid for the galaxy (`underSlid`). */ slid: readonly number[]; /** The last finished picture: how bright it was, how far this web had taken over in it, and by how much the light then changes for all of that (its logarithm). */ light: number; was: number; turn: number; /** How far this web has taken over (0 to 1), and the step's share of that. */ gone: number; steps: number; /** Steps since the last picture, how wide one saw then, and how fast that grows (its logarithm, a step). */ moved: number; wide: number; pace: number; /** The picture that stands, and the one that comes over it or that it gives way to: how far. */ stands: There | null; next: { it: There; much: number } | null };
+type Pane = { key: string; way: string; minute: number; off: readonly [number, number]; asked: TowardAsked; done: boolean; /** Its helper has let its work go. */ rests: boolean; /** Which row is coming. */ phase: 1 | 2; out: boolean; failed: number; there: There[]; before: There[]; stars: Float32Array | null; tick: number; caster: Caster; /** How far the web under the map lies slid for the galaxy (`underSlid`). */ slid: readonly number[]; /** The last finished picture: how bright it was, how far this web had taken over in it, and by how much the light then changes for all of that (its logarithm). */ light: number; was: number; turn: number; /** How far this web has taken over (0 to 1), and the step's share of that. */ gone: number; steps: number; /** Steps since the last picture, how wide one saw then, and how fast that grows (its logarithm, a step). */ moved: number; wide: number; pace: number; /** The picture that stands, and the one that comes over it or that it gives way to: how far. */ stands: There | null; next: { it: There; much: number } | null };
 let pane: Pane | null = null;
 export const endToward = (): void => {
   if (pane !== null) underGoes()?.helper.away();
   pane = null;
   UNDER.theirs = 0;
   Object.assign(PAGE, { bytes: keptBytes(), makes: false });
+  ROW.wanted = false;
   UNDER.left = 1;
 };
 /** On the map, or among the galaxy's stars: the web under the map is whole again. */
 export const towardAway = (): void => {
   UNDER.left = 1;
+  ROW.wanted = false;
   // (Nobody has been on this way for a while: its pictures go. They are made again as they were.)
-  if (pane !== null && CYCLICAL_CLOCK.now() - pane.tick > PANE.stays[pane.done ? 1 : 0]) endToward();
+  if (pane === null) return;
+  const gone = CYCLICAL_CLOCK.now() - pane.tick;
+  if (gone > PANE.stays[pane.there.length + pane.before.length > 0 ? 2 : 0]) endToward();
+  else if (!pane.rests && gone > PANE.stays[pane.done ? 1 : 0]) {
+    pane.rests = true;
+    PAGE.makes = false;
+    underGoes()?.helper.away();
+  }
 };
 /** Something is still to come. */
 export const towardMakes = (): boolean => pane !== null && !pane.done;
@@ -145,6 +154,8 @@ function byOf(it: Station, at: readonly number[], turned: number, focal: number,
 export function towardSoon(state: OmegaState, env: EngineEnv, palette: Palette, seen: Way): void {
   const way = atWidest(seen, state.cosmos.rails.f);
   const { w, h } = env;
+  // (Farther out than two rolls before any of it is seen nothing is made for it, and what there is stays as long as when one is on the map.)
+  if (way.wide > PANE.from) return towardAway();
   // (By the clock on the wall: the map's own steps stand still while one is in a galaxy's sky.)
   const now = CYCLICAL_CLOCK.now();
   const minute = state.cosmos.rails.f * 60;
@@ -162,13 +173,13 @@ export function towardSoon(state: OmegaState, env: EngineEnv, palette: Palette, 
   // (Another theme has other dyes: inked anew.)
   const name = `${state.cosmos.u} ${state.cosmos.n} ${way.dot} ${w} ${h} ${ground} ${palette.orchid} ${palette.tangerine}`;
   const moved = pane !== null && Math.max(Math.abs(off[0] - pane.off[0]), Math.abs(off[1] - pane.off[1])) > PANE.off * w;
-  if (pane === null || pane.way !== name || Math.abs(minute - pane.minute) > PANE.lasts || (moved && pane.done)) {
+  if (pane === null || pane.way !== name || (pane.rests && !pane.done) || Math.abs(minute - pane.minute) > PANE.lasts || (moved && pane.done)) {
     const suns = PANE.halo[way.kind];
     const galaxy: Galaxy = { seed: way.seed, suns, disc: way.size, up: upOf(way), age: ageAt(minute) };
     const key = `${name} ${minute.toFixed(3)} ${off.map(Math.round).join(' ')}`;
     // (The last row that is all there: of one just begun hardly a picture is.)
     const kept = pane !== null && pane.way === name ? (pane.done || pane.before.length === 0 ? pane.there : pane.before) : [];
-    pane = { key, way: name, minute, off, asked: { key, ly: WEB_LY, palette: { ...palette }, ground, pin: way.dot, galaxy, scale: haloWide(suns) / 12, minute, until: minute, w, h, lens: lensOf(w, h, state.cosmos.rails.f), off, wides: widesFrom(way.wide) }, done: false, phase: 1, out: false, failed: 0, there: [], before: kept, stars: pane !== null && pane.way === name ? pane.stars : null, tick: now, caster: pane?.caster ?? newCaster(), slid: pane !== null && pane.way === name ? pane.slid : [0, 0, 0], light: pane !== null && pane.way === name ? pane.light : 0, was: pane !== null && pane.way === name ? pane.gone : 0, turn: 1, gone: pane !== null && pane.way === name ? pane.gone : 0, steps: 0, moved: 0, wide: way.wide, pace: 0, stands: pane !== null && pane.way === name ? pane.stands : null, next: null };
+    pane = { key, way: name, minute, off, asked: { key, ly: WEB_LY, palette: { ...palette }, ground, pin: way.dot, galaxy, scale: haloWide(suns) / 12, minute, until: minute, w, h, lens: lensOf(w, h, state.cosmos.rails.f), off, wides: widesFrom(way.wide) }, done: false, rests: false, phase: 1, out: false, failed: 0, there: [], before: kept, stars: pane !== null && pane.way === name ? pane.stars : null, tick: now, caster: pane?.caster ?? newCaster(), slid: pane !== null && pane.way === name ? pane.slid : [0, 0, 0], light: pane !== null && pane.way === name ? pane.light : 0, was: pane !== null && pane.way === name ? pane.gone : 0, turn: 1, gone: pane !== null && pane.way === name ? pane.gone : 0, steps: 0, moved: 0, wide: way.wide, pace: 0, stands: pane !== null && pane.way === name ? pane.stands : null, next: null };
   }
   const its = pane;
   const steps = env.still === true ? 1000 : Math.max(0, Math.min(30, ((now - its.tick) * 60) / 1000));
@@ -180,6 +191,7 @@ export function towardSoon(state: OmegaState, env: EngineEnv, palette: Palette, 
   its.asked = { ...its.asked, slid: underSlid(), wides: widesFrom(way.wide) };
   if (its.failed === 0) ask(its);
   PAGE.makes = !its.done;
+  ROW.wanted = !its.done && its.failed === 0;
   UNDER.theirs = [...its.there, ...its.before].reduce((sum, { station }) => sum + station.ink.byteLength + station.far.byteLength, 0);
   PAGE.bytes = UNDER.theirs + keptBytes();
 }
