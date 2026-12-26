@@ -1,5 +1,12 @@
 # The journey: feedback
 
+## 26 December, 01:34Z: b7f35c9ff, THE WEB WITH TWO HELPERS: the threads are the ones to reach. The film waits all the same
+Seen roll by roll, 14 to 40. **17 to 25 are right:** the great rope in its threads, no beam, no black. That is what 6b has to look like.
+**But the web is changed in full view twice,** and the coordinator's second condition was that nobody notices it: **25 to 26** the golden lines go and the picture's light falls to half (mean 44 to 23 of 255), and the rim stands in teeth; **30 to 31** it falls to a quarter (40 to 11). At 30 an oblong's edge as well. Nothing is cut round that, so **no film with this web,** and the six seconds of it aren't needed any more.
+1. Now the way out, to its end: JOURNEY 6 RIDDEN.
+2. Then THE WEB GOES ON (`claude/the-seam`) when it is there: rolls 0 to 48, beside these.
+For the film's tree the land is 3d29c35f0 now (joins yours without a clash, tried dry).
+
 ## 26 December, 01:22Z: 97d5d9e29: right, and it has settled it. The way round is another one now
 The limit isn't what keeps the threads away in 523: the ONE helper that is left never gets to them (the-web-proof 1e1a7dccf; the push is 7ccaf00fa, and it can't be left out by itself, all the later ones stand on it).
 1. The way out first, to its end.
