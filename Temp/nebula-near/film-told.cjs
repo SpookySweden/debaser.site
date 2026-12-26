@@ -62,6 +62,7 @@ function told() {
     const mine = down(pic('sheet.px', n)), p = counts(mine), q = t[n] === undefined ? null : counts(wide(t[n])), [p2, q2] = q === null ? [] : [counts(half(mine)), counts(half(wide(t[n])))];
     out.push({ n, s: n / 30, off: r.off, turns: r.turns, fine: (100 * fine) / (w * h), dark: counts(down(px)).dark, gave: r.gave, mean: p.mean, ...(q ? { walls: (100 * p.edges) / Math.max(1, q.edges), its: q.edges, rough: (100 * p.rough) / Math.max(1, q.rough), coarse: (100 * p2.rough) / Math.max(1, q2.rough), trueMean: q.mean, trueDark: q.dark } : {}), stands: r.stands, stood: r.stood });
   });
+  if (!out.some((o) => o.walls !== undefined)) throw new Error("no truths: node film-told.cjs truth");
   const line = (o) => `${o.s.toFixed(2).padStart(6)} s ${o.off.toFixed(3)} turn ${String(o.turns).padStart(2)}  fine ${o.fine.toFixed(1).padStart(4)}  dark ${o.dark.toFixed(1).padStart(4)}  gave ${o.gave.toFixed(1).padStart(4)}  mean ${o.mean.toFixed(0).padStart(3)}${o.walls === undefined ? '' : ` (${o.trueMean.toFixed(0)})  walls ${o.walls.toFixed(0).padStart(3)}% of ${o.its}  rough ${o.rough.toFixed(0).padStart(3)}%, coarse ${o.coarse.toFixed(0).padStart(3)}%`}  ${o.stood} | ${o.stands}`;
   fs.writeFileSync(file('told.txt'), out.map(line).join('\n'));
   fs.writeFileSync(file('told.json'), JSON.stringify(out));

@@ -149,7 +149,9 @@ function truthOf(p) {
   // (How much it hides of what is behind it, by blocks of 6 cells: `four.cjs`.)
   truthOf.hides = () => { const out = []; for (let j = 0; j + 6 <= h; j += 6) for (let i = 0; i + 6 <= w; i += 6) { let s = 0; for (let y = 0; y < 6; y += 1) for (let x = 0; x < 6; x += 1) s += (tile.over[(h - 1 - j - y) * w + i + x] >>> 24) / 255; out.push(+(s / 36).toFixed(3)); } return out; };
   for (let j = 0; j < h; j += 1) for (let i = 0; i < w; i += 1) { const at = (h - 1 - j) * w + i; stack[j * w + i] = tile.under[at] | ((tile.over[at] >>> 24) << 24); }
-  A.layAir(sheet, stack, w, h, c, null, 0, 1, { tones: K.tonesFor(off, M.insideAt(off), p.inks.expose, it.making.kind === 'dark'), ground: p.env.ground & 0xffffff, light: 1, hides: 1, least: 0, most: 256, big: 0, levels: 16, scatter: K.WHICH, veil: 0x01000000, reds: 0x02000000 });
+  const V = L.of('starfieldplus/nebula/volume.ts'), on = [...it.on], birth = it.making.kind === 'birth', vol = birth ? V.finish(L.of('starfieldplus/nebula/makers.ts').makeNebula({ ...it.making, side: 96 })) : null;
+  if (birth) V.finish(V.lightVolume(vol, it.ageAt(p.hour()), (k) => on[k]));
+  A.layAir(sheet, stack, w, h, c, null, 0, 1, { tones: K.tonesFor(off, M.insideAt(off), p.inks.expose, it.making.kind === 'dark', birth ? M.eyeSets(M.brightRound(vol, on), c.x, c.y, c.z) : 1), ground: p.env.ground & 0xffffff, light: 1, hides: 1, least: 0, most: 256, big: 0, levels: 16, scatter: K.WHICH, veil: 0x01000000, reds: 0x02000000 });
   return Uint32Array.from(sheet, (q) => ((q & 0xffffff) === 0 ? p.env.ground : (q & 0xffffff) | 0xff000000) >>> 0);
 }
 module.exports = { ride, truthOf };
