@@ -84,3 +84,28 @@ Then push a commit whose subject begins with `HOLES: READY TO LAND` (your notes 
 - the claim STORE in its new sense: after many zooms nothing of the bend is kept but the two lists, and they don't grow;
 - `who-holds.cjs holes`: NOBODY;
 - three times beside today's page (both switches off), middle and one in twenty: at rest (`rest-cost.cjs`), near a hole at rest, rolling (`ways-ride3.cjs`, whose first row is today's page).
+
+### First times of 94114381f (03:32Z; one run, 600 x 323, a computer about twice as fast as the owner's; five holes in and out by the wheel, four times over)
+| off -> on | middle / one in twenty, ms | the longest |
+|---|---|---|
+| rolling in, the first time and again | 3.27 / 8.09 -> 5.08 / 12.13 and 2.59 / 6.91 -> 4.01 / 11.26 | 17 -> 32, 11 -> 23 |
+| **near a hole, the wheel standing still** | **2.57 / 4.19 -> 3.70 / 16.27** | 11 -> 33 |
+| rolling out, the first time and again | 3.17 / 8.02 -> 5.14 / 12.55 and 2.68 / 7.30 -> 4.34 / 11.66 | 18 -> 31, 24 -> 64 |
+
+The dearest place is the half second after the wheel stops. Most likely the view still glides, just where the hole is largest, and each new size makes a table of some 400,000 cells. Commit 5 should take that away: measure this very place with it, the 30 pictures after a roll in, and put it into your three times.
+
+### Commit 6 (the rings carried) is DROPPED (03:34Z)
+Counted by size: the tiny ones are a quarter of the rings' time on the way in, half on the way out; carrying them would save 0.15 to 0.2 ms, and bring gaps with it. Not worth it.
+What is looked at instead: near by, 90 rings are worked out in every picture where there are 28 holes: the map's copies (`drawBodies`, `eachWay` with `r * 11 + 0.55 * ask.ws`), most of which can hardly leave a dot on the picture. How many, and what they cost, is being measured and comes here. Build nothing on the rings for the zoom until then.
+
+### Commit 2, c856de422 (03:35Z): read, right
+Each place let go where it is no longer needed, and red with any one of the three left: just so. Next: commit 5, the bend without a store.
+
+## 03:43Z: commit 6, a new one: rings worked out for nothing (exact, the same picture)
+Near by, 54 to 90 rings are worked out in every picture, and 48 to 87 of them leave not one dot: they are the map's copies, far off it. That is 0.2 to 0.4 ms a picture on every leg of the zoom. For each of them `ringOf` makes its whole beginning (the hole anew, its ring's box, `feastOf`, `roomIn`) and then asks every galaxy falling just now by itself whether it can reach the picture (`away > (|dx| + |dy|) * 1.2 + size + wide`).
+**The same test, once:** `dx`, `dy` and `size` of a falling galaxy don't go by the copy. So once a picture for each body the LARGEST `(|dx| + |dy|) * 1.2 + size` over all that fall now, over the very stretch the loop goes through when `dark` (from `f - FALL * 0.5` to `f + FALL`). Then for each copy, before anything of it is made: if it is `dark` and `away` is more than that largest and `wide`, it is passed over. That is exactly when the loop would pass over every one.
+- `dark` is worked out as now, with the strip of its beams. A copy that is `off` but not `dark` goes the old way.
+- Those the loop leaves out (`ask.one`, `LIT_FROM`) may be counted in: that is only more careful. `fellThere` for those not asked yet, as the loop does it.
+- Best in the near branch of `drawBodies`, before `ringOf` is called.
+**Claim:** the same pictures cell for cell in a zoom past three holes, near a hole, at rest and with the drawn-out map; and next to none worked out for nothing (`node --expose-gc Temp/ending/zoom-ways.cjs 4000000 rings` on `claude/ending-on-holes` counts them). Red with the largest taken half as large.
+**When:** right after `HOLES: READY TO LAND`, before the tick.

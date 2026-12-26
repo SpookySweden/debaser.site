@@ -1,3 +1,4 @@
+/* eslint-disable */
 // The map at rest, the holes on beside off: what each function takes of a picture (its own time), by the engine's profiler; and the pictures by turns.
 'use strict';
 const { engine, random } = require('./THE-VIEW/load.cjs'), { performance } = require('node:perf_hooks'), { Session } = require('node:inspector/promises');
