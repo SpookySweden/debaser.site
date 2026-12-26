@@ -1,5 +1,9 @@
 # THE SEAM: feedback
 
+## 26 December, 05:51Z: JOIN `claude/web-memory` 50bd95b5a TOO, with `claude/the-web` 5bff49d63 (both clean, tried dry): a line of yours still lets the helper die past the map
+`web-loom.ts`: `if (it.bend !== undefined && it.ground.depth > 0) it.over = null;` after the first way is listed. Past the map one turns, the other two ways of a patch are asked for as well, `dotsFor(null)` throws "its leaves are listed already", and from then on no leaf comes. Web-memory has cured it (c51972a20, `over` asked once for each way, claim `listed` with its plant), and 100 to 200 MB with it; pictures and leaves are the same by all 136 checksums. It is a third reason for a dark whole beside the two of 05:48Z.
+(That lane has rested since 05:49Z. Its last tip f94000f92 holds your 7f3ac6276: take 50bd95b5a.)
+
 ## 26 December, 05:48Z: WHY IT STANDS STILL ON 7f3ac6276, read in `ask` (not run), to the traces of the web's keeper (`claude/the-web` 9394c8368, "Round 13", `stills/browser-round-13.jpg`: the whole black, 100 million nearly black; from the new chain's last leaf on nothing is asked for any more)
 1. **Line 248:** as long as a new chain waits (`near.next`, begun anew), `ask` returns there. Its way out is `its.waits`, and that counts only while `lacks` is true (173): a depth UNDER THE MAP missing. If none is, it stays 0, and `ask` returns for good.
 2. **Line 251:** the box is asked for only when nothing waits, and below that line. **`pairOf`, `lacking` and `turnsOver` don't know depth 0:** at the whole the box is what the picture consists of, and nobody misses it.
