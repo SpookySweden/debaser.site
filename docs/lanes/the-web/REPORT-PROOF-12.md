@@ -1,7 +1,33 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
-Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined, and from 02:50Z on 04c7b1e38, from 03:26Z on 1b7d74ddb. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
-**Still being measured.** What stands here was seen by 04:57Z.
+Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` joined, push by push: 562adbe49, 04c7b1e38 (from 02:50Z), 1b7d74ddb (03:26Z), 049a56454 (04:57Z, with 4277839c6 in it). Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it. Written up to 05:13Z. **Each section says which push it was measured on; the newest stand first.**
+
+## In short
+| Asked | Answer | On |
+|---|---|---|
+| **1. Does the web go on in a real browser?** | **Yes: in from the dark to 10 million and out to the dark again, hours of 60 and of 10 minutes, web to every edge at every stand, none black** | 049a56454 |
+| ... universe 523 at 316 million | the "never" is gone: laid at once to 17 s from minute 19 on; at minutes 15 to 16 not always within 12 or 25 s, but a web to every edge stands there | 04c7b1e38 on |
+| ... one roll past the map, and the shape | there at once | 049a56454 |
+| ... over two turns of the chain | yes, hours of 60, 20 and 10: it asks and gets leaves to the end | |
+| 2. The great rope beside round 10's | light 100 and 124 in 100 down to 0.03 maps wide; nearer 76, standing there 55: **the galaxy hangs on another strand**, cause found | 1b7d74ddb |
+| 3. Memory, the second way in | **over the bar: 0.85 to 1.10 GB, 1,193 MB for a moment** | 1b7d74ddb |
+| 4. `leaps`, `hangs` | `leaps` green; `hangs` 69 of 72 and 58 of 63 (round 10: 70 and 59) | 1b7d74ddb |
+
+**What isn't right still, the worst first:**
+1. **At a take-over the whole web leaps** under its galaxies (23 cells at 292 million, CYCLE 10): `check-omega-take-over.cjs`, red.
+2. **Which strand a galaxy hangs on is decided by the machine's pace** (WHERE THE ROPE WENT; THE CLAIM OF ONE ROPE).
+3. **Memory over the bar,** measured before the two wider depths were kept besides.
+4. **In a quick hour (10 and 30 minutes) one can't roll out from the opening view:** 60 to 90 rolls at minutes 5 to 13 did nothing, three times of three. In the hour of 60, at minutes 6, 14 and 24, one goes out at once. Cause not looked for.
+5. Coarse for longer than one waits: a smooth beam where a hundred strands belong, 12 s and more, in the first third of the hour. One helper hasn't the time; the leaves take 57 to 64 in 100 of it.
+
+**Not asked over:** universe 500, the universe of the earlier proof: its run was broken off for more pressing orders (one stand, the map: right), and not taken up again. All of the browser's numbers here are 523's.
+
+## 049a56454, ALL THE WAY ROUND (`stills/proof-12-last-round-trip.png`: hour of 60: 323 million in, 11 in; hour of 10: 31 in, the shape at the end)
+No helper failed, nothing black, no oblong, and the shape stands at the end of both. **Only what isn't right:**
+1. 11 million in, hour of 60 (minute 16): two thin strands, 11 in 100 lit. The rope isn't there (below).
+2. 323 million in (minute 15.5) and 28 out (16.6), hour of 60: smooth beams for all of the 12 s.
+3. **31 million in, hour of 10 (minute 20): a second, paler web shows through at the lower right,** still at the end of the 10 s.
+4. The opening view in the hour of 10: point 4 above.
 
 ## WHERE THE ROPE WENT: it hangs on when each patch comes; and between f706e51e3 and 562adbe49 one more thing took it
 The way in alone, plain Node (`Temp/THE-WEB/proof-rope.cjs`, 384 x 216, universe 480, down to 0.0065 maps wide), each tree twice: with the bench's usual helpers, and with helpers so quick (a fiftieth) that nothing is late. Mean light nearer than 0.01:
@@ -197,16 +223,15 @@ Universe 523, hour of 60, minute 24, one page alone, `--way '["shape","past","ma
 
 **Proved by leaving out:** `it.ground.depth > 0` in that line made `> 1`, nothing else (`proof-goes-build.cjs --leave listed`), the same way, page alone: depth 1 is woven in its other ways at 73 and 82 s, nothing fails, leaves come to the end, and **285 million is laid after 1 s**. What keeping that list costs in memory is not measured yet; 2 is needed all the same.
 
-## What else isn't right
+## What else wasn't right on 562adbe49
 0. **BLACK ON THE WAY OUT in 523** (hour of 60; begun at the map, so not the fault above; **corrected: the node ride ran beside the page here, so it is being asked again with the page alone**): at 313 million, minute 19.6 to 20.0, **no web at all for a whole stand of 25 s,** only the map's points, and still so on coming to 956 million. `stills/proof-12-black-on-the-way-out.png`: 316 in; 313 out after 4 s and after 25; 956 on coming there. The leaves of depths 1 and 2 of the chain of 14.4 had been let go while one was near; `patch 1 anew` came at 299 s, and nothing stood for it. (`web-hold.ts`, `under-pane.ts`.)
 1. **Threads stand double in 523 at 346 million light-years** (hour of 30 minutes, minute 10.2, after 25 s of rest). `stills/proof-12-threads-double.png`: left after 4 s, right after 25. Every thread is there twice, some ten cells apart. At that moment depth 1 was of a chain begun anew (minute 9.66), depths 0 and 2 still of the one before (8.23), and two pictures lay over each other. Seen once in two runs; whether it passes or stays isn't known yet. By the code it is `under-pane.ts` (a chain comes depth by depth) with `web-near.ts` (how the pictures are laid over each other).
 2. **When a chain's minutes run out, a new one is asked for before the leaves one is looking at.** `under-pane.ts`, `ask`: `if (minute > first.until + 0.25 * ...) return anew()` stands before the leaves of the depths in the picture. In 523 (hour of 60) the chain of minute 14.9 runs out at 15.8, and at 131 s depth 4, the one in the picture, waited for its leaves behind `patch 1 anew`.
 
-## Point 1, so far
+## Point 1, the first look (562adbe49)
 It **asks and gets on**: the old standstill after 90 s didn't come in either run, up to 250 s. **At 316 million in 523 the depth is laid after 14 and 16 s** (hour of 60, minute 15.7; two runs), so the "never" isn't there in that hour. In the hour of 30 minutes it was not laid within 25 s at 346, 275, 100, 30, 10 and 4 million: there the hour turns quicker than one helper fills a chain.
 **These lateness numbers don't count yet:** two pages ran side by side on four processors, and both slowed the one helper. They are being asked again, one page alone.
 `stills/proof-12-in-523.png`: 316, 100, 30 and 10 million, hour of 60.
 
-**Not yet seen:** two whole turns of the chain, universe 500, the way out past the whole map; points 2, 3 and 4.
 
 Tools: `Temp/THE-WEB/proof-goes-build.cjs`, `proof-goes.cjs`.
