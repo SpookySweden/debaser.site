@@ -23,6 +23,7 @@ import { BY_EDGE, massFrom } from './drawing-in';
 import { COMES, drawMass, GREAT, greatDisc } from './mass-draw';
 import { mapSpread, seenRails, trueRails, type SeenRails } from './drawing-out';
 import { discAt, layDiscs, ONE_HOLE, planeOf } from './one-hole';
+import { seeRings } from './ring-inks';
 import { behindsOf, bendRound, bodiesAhead, bodyOf, drawBodies, fallingAt, gatherBehind, giveWay, givingWay, layBehinds, shownNow, type HolesAsk } from './one-hole-map';
 import { bandAt, blackAt, discOf, dustShown, ENDS, goesOf, goingOf, holeThere, strokeOf, GOING, type Band, type Going, type Stroke } from './rim-look';
 import { CYCLE_EPOCH, CYCLE_MINUTES, cycleAt, DISSOLVE_FROM, ease, STILL_FROM, universeTime } from './cycle';
@@ -2351,6 +2352,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   const { w, h } = env;
   const seen = main ? view.z * Math.exp(-state.root.lag) : view.z;
   colours(state, palette, env.ground ?? 0, seen);
+  if (ONE_HOLE.on) seeRings(palette);
   const low = lowView(w, h, view);
   const { s, ox, oy, ws, hs, free } = low;
   const rails = state.rails;
