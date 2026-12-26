@@ -8,7 +8,7 @@
  */
 import { nightFrom } from './light-words';
 import { veil } from '../one-air';
-import { DEPTHS, LIGHTS, NUMBER, PAPER, leadOf, through } from './paper';
+import { DEPTHS, LIGHTS, NUMBER, PAPER, leadOf, tearLight, through } from './paper';
 import type { Look } from './round';
 import { CORE, EDGE, FACES, RADIUS, SIDE, dot, facePoint, type Three } from './squares';
 
@@ -197,7 +197,7 @@ export function drawAfar(pixels: Uint32Array, w: number, h: number, sheet: Uint1
       // (East-like and north-like there, as the card has them: along the face's right, and square to it.)
       const on = F[3] * X + F[4] * Y + F[5] * Z; let e0 = F[3] - X * on, e1 = F[4] - Y * on, e2 = F[5] - Z * on; const len = 1 / Math.sqrt(e0 * e0 + e1 * e1 + e2 * e2); e0 *= len; e1 *= len; e2 *= len;
       let n0 = Y * e2 - Z * e1, n1 = Z * e0 - X * e2, n2 = X * e1 - Y * e0; if (n0 * F[6] + n1 * F[7] + n2 * F[8] < 0) { n0 = -n0; n1 = -n1; n2 = -n2; }
-      const se = S[0] * e0 + S[1] * e1 + S[2] * e2, sn = S[0] * n0 + S[1] * n1 + S[2] * n2, flat = Math.sqrt(se * se + sn * sn) || 1, low = sz < 0.64 ? sz : 0.64, got = (low - ((gx * se + gy * sn) / flat) * Math.sqrt(1 - low * low)) / Math.sqrt(1 + gx * gx + gy * gy) / low;
+      const se = S[0] * e0 + S[1] * e1 + S[2] * e2, sn = S[0] * n0 + S[1] * n1 + S[2] * n2, flat = Math.sqrt(se * se + sn * sn) || 1, low = sz < 0.64 ? sz : 0.64, told_ = (low - ((gx * se + gy * sn) / flat) * Math.sqrt(1 - low * low)) / Math.sqrt(1 + gx * gx + gy * gy) / low, out = Math.sqrt(X * X + Y * Y + Z * Z), got = look.dead === true ? tearLight(told_, sz, X / out, Y / out, Z / out, 1 / r) : told_;
       light = got > LIT ? 2 : got < DARK ? 0 : 1;
     }
     let night = dark[k], tz = 0, t2 = 0, sun2 = 0, lamp = 0, grey = 0; if (N !== undefined && (night > 0 || two)) {

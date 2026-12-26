@@ -154,10 +154,49 @@ export const TO_LINE = 1;
 export const through = (air: { uAirClean: readonly number[]; uAirLow: readonly number[]; uAirBend: readonly number[] }): [number, number, number] => [0, 1, 2].map((c) => (air.uAirBend[1] < 0.5 ? 1 : Math.exp(air.uAirClean[c] * air.uAirClean[3] + air.uAirLow[c] * air.uAirLow[3]))) as [number, number, number];
 /** So many times sooner than the line's a finer square's own sheet leads. */
 const SOONER = 2.5;
+/**
+ * WITHOUT WATER THE LIGHT'S BORDERS ARE TORN TOO (docs/lanes/land-without-water): such a world has wide smooth walls, and light on one changes along a ruled line. How much light a place gets (`l`: 1 as level ground) goes in and comes out so much
+ * more or less, by patches fixed to the ground: the widest a sixth of the ball's radius, each next one `finer` times smaller and `less` times as much, down to `cells` cells; ground that lies level (`l` no farther from 1 than `level`) stays plain, for a patch of light on it would have no cause. They lie in space and not on a face, so nothing shows where two faces meet.
+ * AND THE LAST OF THE SUN: under one degree no light is told, and what leans toward the sun is full in it until just there: that cut the ball along a great circle. So toward night the sunlit ink ends where the sun stands so high (`dusk`, its sine), by
+ * the same patches up to `by` more or less: `dusk[0] - by` has to be over the 0.01 where telling ends. (Shade ends lower, `shade` and `shadeBy`: by then its ink has gone over to the plain one.) afar.ts says the same for the small ball (`tearLight`).
+ */
+export const TEAR = { from: 6, finer: 2.7, sizes: 8, much: 0.22, less: 0.6, level: [0.02, 0.13], cells: 2.5, dusk: [0.09, 0.2], by: 0.075, shade: [0.035, 0.07], shadeBy: 0.02, strong: 4.5 } as const;
+/** A number for a corner of the patches' lattice, -1 to 1: the same sums as the card's. */
+const cornerAt = (x: number, y: number, z: number): number => { let h = Math.imul(x, 0x8da6b343) ^ Math.imul(y, 0xd8163841) ^ Math.imul(z, 0xcb1ab31f); h = Math.imul(h ^ (h >>> 13), 0x5bd1e995); return ((h ^ (h >>> 15)) >>> 8) / 8388608 - 1; };
+/** The patches at a place (a unit way), `cell`: how much of the ball's radius a cell covers. */
+export function patchesAt(x: number, y: number, z: number, cell: number): number {
+  let sum = 0, f = TEAR.from as number, a = TEAR.much as number;
+  for (let o = 0; o < TEAR.sizes; o += 1, f *= TEAR.finer, a *= TEAR.less) {
+    const part = Math.min(1, 1 / (f * cell * TEAR.cells) - 1); if (part <= 0) break;
+    const X = x * f + o * 7.3, Y = y * f, Z = z * f, i = Math.floor(X), j = Math.floor(Y), k = Math.floor(Z), s = (t: number): number => t * t * (3 - 2 * t), u = s(X - i), v = s(Y - j), w = s(Z - k);
+    const row = (b: number, c: number): number => cornerAt(i, b, c) * (1 - u) + cornerAt(i + 1, b, c) * u;
+    sum += part * a * ((row(j, k) * (1 - v) + row(j + 1, k) * v) * (1 - w) + (row(j, k + 1) * (1 - v) + row(j + 1, k + 1) * v) * w);
+  }
+  return sum;
+}
+export function tearLight(l: number, high: number, x: number, y: number, z: number, cell: number): number {
+  const p = patchesAt(x, y, z, cell), t0 = Math.min(1, Math.max(0, (Math.abs(l - 1) - TEAR.level[0]) / (TEAR.level[1] - TEAR.level[0]))), m = l * (1 + p * t0 * t0 * (3 - 2 * t0)), [from, to] = m > 1 ? TEAR.dusk : TEAR.shade, by = m > 1 ? TEAR.by : TEAR.shadeBy;
+  const t = Math.min(1, Math.max(0, (high + by * Math.min(1, Math.max(-1, p * TEAR.strong)) - from) / (to - from))); return 1 + (m - 1) * t * t * (3 - 2 * t);
+}
+/* ...in the card's words. */
+const TEAR_WORDS = `
+float cornerAt(ivec3 p) { highp uint h = uint(p.x) * 0x8da6b343u ^ uint(p.y) * 0xd8163841u ^ uint(p.z) * 0xcb1ab31fu; h = (h ^ (h >> 13)) * 0x5bd1e995u; return float((h ^ (h >> 15)) >> 8) / 8388608.0 - 1.0; }
+float patchesAt(vec3 at, float cell) {
+  float sum = 0.0, f = ${TEAR.from}.0, a = ${TEAR.much};
+  for (int o = 0; o < ${TEAR.sizes}; o += 1) {
+    float part = min(1.0, 1.0 / (f * cell * ${TEAR.cells}) - 1.0); if (part <= 0.0) break;
+    vec3 p = at * f + vec3(float(o) * 7.3, 0, 0), q = floor(p), t = p - q; t = t * t * (3.0 - 2.0 * t); ivec3 i = ivec3(q);
+    vec4 r = mix(vec4(cornerAt(i), cornerAt(i + ivec3(0, 1, 0)), cornerAt(i + ivec3(0, 0, 1)), cornerAt(i + ivec3(0, 1, 1))), vec4(cornerAt(i + ivec3(1, 0, 0)), cornerAt(i + ivec3(1, 1, 0)), cornerAt(i + ivec3(1, 0, 1)), cornerAt(i + 1)), t.x);
+    sum += part * a * mix(mix(r.x, r.y, t.y), mix(r.z, r.w, t.y), t.z); f *= ${TEAR.finer}; a *= ${TEAR.less};
+  } return sum; }
+/* (A world with water is known by its lines of height, uLined: there what goes in comes out.) */
+float tearLight(float l, float high, vec3 at, float cell) {
+  if (uLined > 0.0) return l; float p = patchesAt(at, cell), m = l * (1.0 + p * smoothstep(${TEAR.level[0]}, ${TEAR.level[1]}, abs(l - 1.0))), by = clamp(p * ${TEAR.strong}, -1.0, 1.0);
+  return 1.0 + (m - 1.0) * (m > 1.0 ? smoothstep(${TEAR.dusk[0]}, ${TEAR.dusk[1]}, high + ${TEAR.by} * by) : smoothstep(${TEAR.shade[0]}, ${TEAR.shade[1]}, high + ${TEAR.shadeBy} * by)); }`;
 /** THE LOOK. `head`: the card's language, `patches`: words.ts' own patches fixed to the ground, `skin`: texels along a skin. */
 export const paperF = (head: string, patches: string, skin: number): string => `${head}${SLOPE}
 in vec3 vUV; in vec3 vWas; in vec3 vR; in vec3 vHow; in vec3 vSun; in vec3 vVeil; in float vDown; in vec2 vLie; uniform sampler2DArray uSheet, uWays; uniform highp sampler2DArray uBroad; uniform vec3 uInks[${PAPER.length * 6}]; uniform vec3 uPale; uniform vec3 uTurn[${PAPER.length}]; uniform float uTall, uCell, uLined; /* (0: a world without water. Its rings need no lines of height, and its shade, the hand's deep blue, gives way wholly toward night, or its edge showed) */ uniform vec3 uThrough; /* one over what comes through the air straight down */ uniform vec3 uSunInk, uSkyInk, uThere, uRound; uniform vec3 uSun, uFrom; ${LIGHT_WORDS} out vec4 oC; uniform highp usampler2D uPlaces; ivec3 vSquare;
-${patches}
+${patches}${TEAR_WORDS}
 /* An ink so many times darker as the eye counts it. */
 vec3 darker(vec3 c, float k) { float y = dot(pow(c, vec3(2.2)), vec3(0.2126, 0.7152, 0.0722)); return c * pow(max(0.02, ((y + 0.05) / k - 0.05) / max(y, 1e-3)), 1.0 / 2.2); }
 /* How far the place that is asked is moved: patches from a cell's size up to a sample's, each moving it by less than its own size, so a border bends and never breaks. px: samples to a cell; own: how far its own sheet has come (the parent's samples are four times as wide). */
@@ -192,7 +231,7 @@ void main() {
   vec4 afar = inks20(floor(a / 16.0)), here = inks20(mod(a, 16.0)); b = inks20(mod(b, 16.0)); bool sea = lie.z > 0.0; float share, ink = leader(here, b, wa, wb, sea, share), wide = smoothstep(1.1, 2.4, (own_ <= 0.0 ? 4.0 : 1.0) / long_); if (share * wide < 0.5 && any(notEqual(afar, here))) ink = leader(afar, b, wa, wb, sea, share);
   if (sea && lie.z < min(2.7 * px, 2.8 * mix(4.0, 1.0, own_))) ink = ${NUMBER.SHALLOWS}.0;
   /* THREE LIGHTS, told as if the sun stood no higher than 40 degrees; the land counted steeper than it is drawn. */
-  int light = 1; if (vSun.z > 0.01 && !sea) { float lg = log2(metres), T = ${steepWords()}, m = min(vSun.z, 0.64), level = sqrt(1.0 - m * m); vec2 g = lie.xy * T; float l = (m - dot(g, normalize(vSun.xy + 1e-5)) * level) / sqrt(1.0 + dot(g, g)) / m; light = l > ${LIGHTS.lit} ? 2 : l < ${LIGHTS.dark} ? 0 : 1; }
+  int light = 1; if (vSun.z > 0.01 && !sea) { float lg = log2(metres), T = ${steepWords()}, m = min(vSun.z, 0.64), level = sqrt(1.0 - m * m); vec2 g = lie.xy * T; float l = (m - dot(g, normalize(vSun.xy + 1e-5)) * level) / sqrt(1.0 + dot(g, g)) / m; l = tearLight(l, vSun.z, normalize(uFrom * 1000.0 + vR), metres * flat_ / ${RADIUS}.0); light = l > ${LIGHTS.lit} ? 2 : l < ${LIGHTS.dark} ? 0 : 1; }
   int one = light * ${PAPER.length} + int(ink); vec3 a_ = uInks[one];
   if (light == 0) a_ = mix(a_, uInks[${PAPER.length} + int(ink)], mix(1.0, 0.7, uLined) * (1.0 - smoothstep(mix(0.0, 0.08, uLined), mix(0.2, 0.5, uLined), vSun.z))); /* (Toward night the shade gives way: dark is told once.) */
   /* THE MAP: how much of it there is here (by how much a cell covers, and by day), softer land, its lines, the pale line in the water. */
