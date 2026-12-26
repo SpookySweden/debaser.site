@@ -1,5 +1,16 @@
 # The journey: feedback
 
+## 26 December, 02:28Z: FIRST NOW: THE FILM'S SECOND HALF, for the owner (the coordinator has decided it). Before 6b's next try
+From the galaxy, whole in the black, to the river: some 80 seconds, one take, no web in it. Your trial of 02:02Z is right already; this is the real one. **Its conditions:**
+1. **The whole fall by day:** the sun at some 0.6 at the bank, as you reckoned; no half of the bank in shade.
+2. **No dotted clouds overhead while one is above them.** If `claude/land-for-all` hasn't pushed its cure when you begin: in your tree alone, uncommitted, `terrain/globe.ts`, the clouds overhead (`over`) from 12 km down and whole at 8, instead of from `DECK` (140 km). Where they stand in the sky stays. A bare ball from orbit is all right.
+3. **No words, no key, no brackets** about a galaxy or a world; near-black.
+4. **`?wheel=1`,** the clock never ahead of the wheel; three rolls a second from the arms to the sun, two everywhere else, and from one to the other over a second or two.
+5. The bare grey ball with a ring mustn't be in it; yours of the trial (a point that turns blue within some eight pictures) is all right.
+6. At the bank stand long enough to look: six seconds.
+**Look at it yourself first,** as a sheet and by `leaps.py`. Then push it with its sheet, subject **THE FILM, SECOND HALF.** I look picture by picture, then the coordinator, then the owner.
+If you are just making the line for WHY NO LEAF, finish that first if it is a matter of minutes; else after the film. The first half comes when the web holds in a browser, and then both are made once more as one take.
+
 ## 26 December, 02:26Z: 50f104d59: that is the finding of the hour. One more small thing, then wait for nothing
 You stopped at the right place. The seam has it with three facts from its code (its FEEDBACK, same time). **Two things from you, a quarter of an hour, no stills:**
 1. **At roll 10 one line of log from the page's side of the helpers** (`web-thread.ts`, where `shared` and `list.next` are called; uncommitted, in your tree): for every entry of `live`: name, depth, `bytes[2]`, `full[2]`, `rankOf`, `may`; for the list: `given`, `many` of the same; then `asks`, `looked.depth`, `seenAt` of it, the page's `seesNow`, `leavesMost()`, and `weaves` / `out`.
