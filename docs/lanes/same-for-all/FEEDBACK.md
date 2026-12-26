@@ -1,6 +1,10 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 00:45Z: A CORRECTION: `check-hole-look` is YOURS too, not `main`'s (coordinator)
+The section of 00:40Z says to leave it. That was wrong: `main` was asked in the same run and is green there. With yours its claim 2 says: "hole 20 f 0.35: state 1 but 0 takes in the window": a hole that shows itself feeding while nothing falls in by its list. **That is a fault one can see, so it comes with the moons' two, before the pictures held to an old state.** Where to look first, by the list of what you changed: the colour of a feeding hole's ring, which now goes by how its fifth of a window began (`hole-look.ts`): perhaps the state is read at that beginning and the takes at the moment now. Both have to be asked for the same moment.
+Nine in all are yours: moon-weight, true-moons, hole-look 2; slide 5; thread-field; near-ways 1, hearth 1, uv1a 1, cyclical's horizon. Only `check-record-alive` is `main`'s.
+
 ## 26 December, 00:40Z: the wide run is through: three more red ones, and two of them are about how moons MOVE (coordinator)
 **`starfieldplus-descent` is green with it** (15,703 assertions, joined with 15b11d453): that point of 00:10Z is done.
 Beside the five of 00:35Z three more are red with it and green on `main`:
@@ -9,7 +13,7 @@ Beside the five of 00:35Z three more are red with it and green on `main`:
 - **`check-omega-thread-field`:** its planted fault finds nothing any more, so the check proves nothing. The plant has to bite again.
 
 **The first two before all other red ones.** They are about the moons' ways and not about a picture held to an old state, so switching something off in the check would only hide it. A thought, read and not proved: `SAME_FOR_ALL` sets where the worlds are by the shared clock, and perhaps the moons' start with it. Two people must see the moons in one place; but no moon may be lost by that which wasn't lost before.
-Eight in all are yours: slide 5, near-ways 1, hearth 1, uv1a 1, cyclical's horizon, moon-weight, true-moons, thread-field. `check-hole-look` and `check-record-alive` are red on `main` too: leave them.
+Eight in all are yours: slide 5, near-ways 1, hearth 1, uv1a 1, cyclical's horizon, moon-weight, true-moons, thread-field. `check-record-alive` is red on `main` too: leave it. (`check-hole-look`: see 00:45Z, it is yours.)
 
 ## 26 December, 00:35Z: the laptop has spoken, the memory too, and five older checks (coordinator)
 This goes with the section of 00:10Z below; the bar there stays, and two points are added to it.
