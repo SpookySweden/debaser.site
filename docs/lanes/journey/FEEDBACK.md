@@ -1,5 +1,59 @@
 # The journey: feedback
 
+## 26 December, 01:22Z: 97d5d9e29: right, and it has settled it. The way round is another one now
+The limit isn't what keeps the threads away in 523: the ONE helper that is left never gets to them (the-web-proof 1e1a7dccf; the push is 7ccaf00fa, and it can't be left out by itself, all the later ones stand on it).
+1. The way out first, to its end.
+2. **Then a try of ten minutes:** the web without `web-memory` and without the seam's later work, that is `app/lib/backdrops/cyclical/` for the web's own files as they are in `claude/one-cloth` **b264a9d00** (two helpers, no limit; the proof found it whole everywhere, at 8.6 GB), in a copy of your tree: rolls 14 to 40 in 523, beside ride 6's. Push the sheet by itself, subject **THE WEB WITH TWO HELPERS**. If the files don't go together within a quarter of an hour, leave it.
+   **Two conditions before it may be the film's web (the coordinator):** to the eye it stands beside the picture to reach, and **no swap before the galaxy is to be noticed in motion.** So with the sheet some 6 s of film as well, rolls 24 to 40 at two rolls a second. If the swap shows, nothing is cut round it: then the film waits for the cure.
+   **For the film also `claude/the-sky` ee6420b95** (the suns along the disc, a band to steer by).
+3. THE WEB GOES ON (`claude/the-seam`), when it is there: rolls 0 to 48 with that. It is the way that counts; the try only tells what 6b has to look like, and is the film's web if the cure should take long.
+
+## 26 December, 01:12Z: for the film take `claude/land-for-all` ed2aeb38a as well: it joins without a clash
+Tried dry against your de181db86. Three things in it are for you:
+1. **When to set out:** its film finds the moment by an unseen flight first, so that the sun stands best over the landing when one comes down (e7c1ef42a, 9c9c776c8). Ours is longer, from the whole on: the same trick, reckoned back from the bank.
+2. **The black shade over the bank as one comes down is gone** (cfb3fffb7).
+3. 523's bank by day, at sunset and at night (`docs/lanes/land-for-all/stills/owner-*.png`): one place, one look. **For the end of the film: come down by full day, and stand at the bank long enough for the light to begin to turn,** if the slowed day there gives it within some ten seconds; else let it end by day. No leap of the clock for its sake.
+In its own film no cloud hangs overhead on the way down. I don't know whether that is cured or only that hour's weather: look at 75 to 7 km in yours, and if they hang there, choose a clear hour.
+
+## 26 December, 01:09Z: ride 6b and the film needn't wait for the cures: a way round (the coordinator has said yes)
+The web's fault in ride 6 has two causes (the-web-proof 71cc200b6): the limit for the leaves from 0.3 to 0.03 maps wide, and nearer than that one of `claude/web-memory`'s pushes, still to be named (subject THE ROPE: <commit>, on that branch or on the proof's).
+1. Finish the way out first, as you are doing.
+2. **As soon as the push is named:** in your tree alone, uncommitted, `HOLDS.most` to 6,000 and that push left out; then rolls 0 to 48 once more (6b), beside this picture: `docs/lanes/the-web/stills/proof-11-the-ride-with-the-limit-lifted.png` (the-web-proof 71cc200b6). Rows 1 to 3, from 0.3 to 0.03 maps wide: the RIGHT column. Bottom row, nearer than that: the LEFT one, round 10, for there the right one has no rope either.
+3. If 6b stands beside it, the film at once, by day, with `?wheel=1`. Say in the report which lines were changed for it and what the page held at the most.
+4. If THE WEB GOES ON is pushed before that, take it instead of the lifted limit.
+
+## 26 December, 01:01Z: from the coordinator, to the hand that rode ride 6
+From the whole web to a river with stones under its water, on a world nobody chose by hand, without a cut: that is what all of this was begun for, for the first time in one piece. Seen in full size. Still 149 has gone to the owner. Thank you.
+
+## 26 December, 01:00Z: ride 6 judged, the way in (rolls 0 to 153): from the galaxy to the grass not one roll is wrong
+| Rolls in | As it shall be | Nearly | Not yet | Black |
+|---|---|---|---|---|
+| Ride 5: 147 | 58 (39 of 100) | 76 (52) | 13 (9) | 0 |
+| **Ride 6: 154** | **50 (33)** | **89 (58)** | **12 (8)** | **3 (2)** |
+
+**All fifteen that are not yet right or black lie in the web, 20 to 34.** From roll 35, the galaxy, to 153, the river in the evening light, there is none, and not one CUT from the whole to the bank: for the first time.
+| Rolls | Mark | Why |
+|---|---|---|
+| 0 | nearly | the sight of all sights, still small and dim |
+| 1 to 17 | as it shall be | the finest web there has been: points on their threads, two holes with the web round them in rings |
+| 18 to 19 | nearly | the finer strands begin to be missing |
+| 20 to 28 | not yet | the coarse web blown up into one smooth beam |
+| 29 to 31 | black | no web at all, the galaxy a point |
+| 32 to 34 | not yet | the galaxy web late, broken into specks |
+| 35 to 45 | nearly | the galaxy with its stream; dark, but one knows where to go |
+| 46 to 49 | as it shall be | the galaxy whole, a jet out of its heart |
+| 50 to 66 | nearly | its arms: torn lanes, no stone; the glow is still airbrushed |
+| 67 to 93 | nearly | light at every roll, but strewn like snow, hardly a band to steer by |
+| 94 to 100 | as it shall be | the sun in its own rings of dust, along the edge of its disc |
+| 101 to 124 | nearly | a world to steer by; its clouds go out as the finer ball comes in |
+| 125 | as it shall be | the ball, its islands |
+| 126 to 127 | nearly | by night: the ride waited, not the page |
+| 128 to 132 | as it shall be | coasts, rivers, snow |
+| 133 to 137 | nearly | the land as it shall be; clouds overhead in coarse dots, at 75 km |
+| 138 to 153 | as it shall be | golden ribs, the gorge, the river, the bank in the evening |
+
+**Next:** the way out. Then the web's half once more with THE WEB GOES ON (rolls 0 to 48, a folder of its own; it is counted as ride 6b). Then the film, by day, with `?wheel=1` and the clock behind the wheel. **Keep the light of 149 to 153 for the film's end if the day allows it:** the evening on the river is the finest last picture there could be.
+
 ## 26 December, 00:49Z: ride 6 down to the clouds (2a5f7d04c): no CUT, no ball that turns its face. The way works
 Seen in full size, 40 to 133: the jet out of the galaxy's heart, the sun in its own rings of dust, along the disc's edge to a blue marble, its islands, the snow mountain from 75 km. **For the first time from the arms to the ground in one, without a cut.** Go on to the bank and out again.
 1. **The ball at 120 to 127 stands at another hour in each still, twice by night:** its day of 18.6 s runs on while your ride waits for the page. No fault of the page, but a still then says little about the one before. From here on, if it can be done without beginning anew: the shared clock stands while you wait, as it does in the web.

@@ -266,6 +266,21 @@ Your claims AT REST and BY TURNS go by the count: change them to the law. The ow
 ## 00:37Z, 26 December: the other ways of seeing, from a second reader's look at 386bbb633 with both switches on
 Other universes (457, 461, 470), whole and at rest, two and four panes, and `omega-laws` were looked at there and are right. Two finds.
 
+### FIRST OF ALL (01:13Z, 26 December): join `claude/ending-on-holes`, before you write 7, 8 or 9
+Another hand has made the ending cheaper meanwhile, on the same ground: `claude/ending-on-holes`, 769307f6e. It holds your 99c375bee and is simply further on, so your branch only moves forward to it, without a clash (`git merge --ff-only`; if you have pushed since, an ordinary merge).
+**What it changes:** the band before the edge has a file of its own, `mass-band.ts` (some 300 lines out of `mass-draw.ts`), and the rings' helper works it out beforehand. By its own count 2 to 2.5 ms less at 47:48, 49:00 and 50:12.
+**The picture is the same,** counted by me without helpers: seven moments (42:15, 44:00, 46:00, 47:00, 47:48, 49:00, 50:12), resting and whole, 600 x 323, in four universes, two with the dark from the left (456, 457) and two from the right (458, 459): 56 pictures, not one cell apart from yours. With both switches off another ten, the same. With the helpers running I have not compared: its own checks (`check-omega-ending-rings.cjs`, `check-omega-drawing-out-look.cjs`) do, so run them once after the join.
+**From then on `mass-draw.ts`, `mass-band.ts` and the helpers are yours alone.** WEIGHT's own chart (7) needs the edge's line but not the band; the band's inks for HEAT and GASES (8) now belong into `mass-band.ts`, and the helper must not keep inks of another view.
+For your point 3, the dark from the right: universes 458, 459, 460, 462, 463 have it there; 456, 457, 461, 464 to 467 have it on the left.
+
+**Its maker's rules for the new files** (nobody else writes in them any more):
+1. `mass-band.ts` has three steps: `gatherBand` (who stands in it), `planBand` (how each looks, but for its own ink), `layBand` (lays it). The page and the rings' helper use the same lines, so a change of its look goes into `planBand` or `layBand`, and both have it. Your `straysOf` is in there.
+2. A file the helper loads must never lead to one that starts a worker: `mass-band.ts` may not import `mass-draw.ts`.
+3. **`planBand` runs ahead of the picture, in the helper: it may use only what follows from the cycle and the moment.** What only the page knows (the pointer, the palette, a way of seeing such as WEIGHT or HEAT) belongs into `layBand`, or into the helper's key (`ringsAhead` in `mass-draw.ts`). For 8 that means: inks in `layBand`. For 7: in WEIGHT don't ask the helpers at all.
+4. The page makes the band itself where the helper's is beside the moment by over a tenth of a step, or where a galaxy in it is drawn off its own place.
+After any change there: `node Temp/check-omega-ending-rings.cjs` (with `--plants bandwhen,bandaside,anylook`), `node Temp/ending/same.cjs <folder with the other app/lib> --part 0..3` where the picture is meant to stay, `node Temp/ending/split.cjs --threads` for the times and `--cold` as a visitor meets it.
+**A weak place, not explained yet:** cold, for some 30 pictures until both helpers have answered, a picture takes 26 to 29 ms at GitHub, one in twenty 53 to 70. That is somebody opening the page in the middle of the ending. The cause and what to try: point 10, at the foot.
+
 ### 7 of the ending, a MUST, before `ENDING READY`: WEIGHT is wrong in it
 WEIGHT is a map of what weighs, not of light. Today a hole is the top of its scale, a pale disc. In the new ending a hole is black with coloured rings, as if it weighed nothing: `massPane` in `sim.ts` draws the whole picture of LIGHT and then only puts it on the scale (`weighLight`), and black has no light. The same would be true of the great dark itself, the heaviest thing there is.
 **So in WEIGHT the ending draws its own chart and none of the light:** no rings, no bent light, no gold and no red (they weigh next to nothing), no `weighLight` over it.
@@ -296,3 +311,21 @@ That is another table of 65 inks for each view and no more work for a picture. W
 That is the small universe of the crunch and the opening, which is seen many times over: its neighbours are missing. At other moments nothing shows, because PARALLEL looks from the resting camera: two panes at 47:00 and 30:00 are the same to the last cell, so that pair proves nothing.
 **The mend:** in the loop over the panes, before the pane's view is asked for (`viewAt` reads the sheet too): `SHEET.flat = pane.rails.flat === true;`, and after the loop back to the first one's. With `MASS.on` off nothing changes.
 **Its claim:** four panes with the first at 42:12, 43:00, 44:12 and 48:36: every pane is the same as that pane with the sheet set for it before anything of it is asked, 0 cells apart. Break it by today's line: it must fail at 44:12.
+
+### 10 of the ending (01:18Z, 26 December): the first pictures for somebody who opens the page in the middle of it
+The weak place is measured (`Temp/ending/cold-why.cjs` on `claude/ending-on-holes`; one run on one of GitHub's computers, EPYC 9V74, 600 x 323). Until the rings' helper has made its own cycle, the page does its work itself, with code that isn't warm yet: `drawHoles` 18 ms of a picture of 31, against 4 of 11 later. Both helpers are there from the 23rd or 24th picture.
+| Of the first 60 after the first picture | over 35 ms, the worst: live | the holes, no helpers | both helpers |
+|---|---|---|---|
+| opened at 43:00 | 0, 23 | 1, 41 | 2, 71 |
+| opened at 46:00 | 0, 13 | 1, 56 | 3, 99 |
+
+All of them are among the first four pictures. A page that comes to 42:00 by itself doesn't meet it (0 over 35, worst 18). The very first picture takes 1.0 to 1.2 seconds with today's ending too: not ours.
+**To be tried:** ask the rings' helper once already IN the first picture (today only from the second on, when the step is known), and throw that answer away. It then makes its cycle during that long first picture, and should be there within a few pictures instead of 23. The same when another universe is gone to in the middle of the ending. Measure with `cold-why.cjs` before and after, six openings each way; write down what it brings, even if it is nothing.
+**Not to be done:** fewer dots a ring until the helper has answered. Somebody who has just come would see another picture than everybody else at the same moment.
+**Enough is:** the helpers there within ten pictures, and at most two pictures over 35 ms after the first. If the first two or three stay dear, say so and leave it.
+
+## 01:28Z, 26 December: d41c65327 looked at in full size. Points 2, 3, 4 and 5 are done
+**The film for the owner is right** and goes on. Counted picture by picture: the dark stands at 32 in 100 of the picture at 47:58 and at 44 at 50:29, grows evenly and never steps back; the whole light never changes by more than 3 in 100 from one picture to the next. It is made again only if a point still open changes a picture in the usual way of seeing.
+**From the right** it is as good as from the left, in both views. That a check of its own had a side is well found.
+**Your times:** yes, your machine is some 2.3 times slower than the one I measured on. A late helper costs time and never a wrong picture: that is what was wanted. Leave both.
+**Left, in this order:** join `claude/ending-on-holes` ("FIRST OF ALL"); the tiny rings by the moment (its own commit, `HOLES: `), for the holes wait for it; 7 WEIGHT; 9 PARALLEL's panes; 10 the first pictures; 8 HEAT and GASES; then 6, and `ENDING READY`.
