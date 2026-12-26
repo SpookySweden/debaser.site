@@ -1,6 +1,13 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 03:58Z: FOR THE LANDING, first of all: the law of the two woods behind a switch, off
+Your landing goes to `main` with both switches off. One thing in it has none: `grown/stands.ts`, and `leads.ts` with 10 for 7. It would change the live key's world, whose files are of the old law.
+- **`STANDS = { on: false }` in `stands.ts`.** Off: `needleOf` and `isNeedle` answer as before (the climate's zone handed in: 1, 0, or by 6 to 8 degrees in a grass climate; the greater share draws the sample), `leads.ts` has its 7. Then ORDER and DIES of `check-record-alive` stand as on `main`, and SAME holds.
+- **The hours' files are made by the NEW law:** `make.cjs`, the bench and the hour's checks turn it on for themselves.
+- **It goes on for the page in one push with `LAND_FOR_ALL.on`,** and the prepared world with its 52 MB goes out in that very push. Nobody packs `public/land` anew. A claim of its own: one of the two on alone is red.
+**The country and the crowns don't come with this landing.** It goes as it was proved; you take the line in once `lit-rock` is in it.
+
 ## 26 December, 03:57Z: READY (9f66740e7) taken: the whole list done in two hours, and 854 MB at the bank where 1,000 were the aim
 No clouds overhead above their height; dressed from a point on; no line on the sea's edge; the line in, with the light's day held cell for cell. Thank you; that is how a list is worked off.
 **What stands between this and the switch is no longer yours:** one run on a real card, the laptop's times, and the owner's word on evening and night (the sheet is with him). Until he has spoken both switches stay off.

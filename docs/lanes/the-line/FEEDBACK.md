@@ -1,5 +1,8 @@
 # Feedback
 
+## 26 December, 03:58Z: `main` will get a new law of the two woods, switched off (`grown/stands.ts`, `STANDS.on`)
+Needle and broad wood go over into one another in stands, by the place's own warmth; no ruled edge any more. It comes with land for everybody's landing, off: every number is the old one. **It is turned on in the push that turns the world of the hour on, and with it the prepared world goes out.** Until then don't turn it on in the line, and pack nothing.
+
 ## 26 December, 03:57Z: the ten views with THE COUNTRY 18 (ad49ce481) and THE CROWNS (35be58fbf), looked at in full size: both stay
 **Country: yes.** From 3 km and 700 m the gorge has its two faces at last, one in the light, one in deep blue; the coast has its pale edge; no fine crumbs on the meadows. And a raised rock dams its lake in it: the finest picture of the round.
 **Crowns: yes.** At 160 and 17 m a slope is trees, each with its foot and its shadow, and no longer a green skin. **What they owe:** the wood has grown THIN: where the country showed a closed wood, trees now stand apart on a green lawn (160 m, the middle; the slope on the left). That is the closed wood that is off (`CLOSED`). Its way in stands in `docs/lanes/over-the-crowns/FEEDBACK.md`: smaller lots first. Until then the floor under a wood stays the wood's own ink and not the meadow's, or a wood gets lighter as one comes nearer.
