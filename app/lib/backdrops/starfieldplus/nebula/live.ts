@@ -106,8 +106,6 @@ export const EDGE = { from: 0.72, to: 1.1 };
 const TURNS = 0.6;
 export const ROUND_STAR = { from: 0.18, to: 0.58 };
 export const RIM = { from: 1.02, to: 1.16 };
-/** ...and at rest between the two it goes on to the second in so many seconds. */
-const CREEPS = 13;
 /** The most dots across a tile. */
 const MOST = { outside: 480, within: 150 };
 /** How far out of place (cells) a picture may be before one from here is asked for; and so far that a rough one now is better than a fine one later. */
@@ -159,6 +157,8 @@ type View = {
   ready: (Shot | null)[];
   /** How far the shown pair has taken the old one's place, and how far up it has come: 0 to 1. */
   swapped: number;
+  /** What `shown` comes up over is two skies by one's place between them, and no one of them: the first, and how much of `old` there is over it. */
+  under: { one: Pair; much: number } | null;
   risen: number;
   asked: boolean;
   /** Seconds its looks take to come, lately. */
@@ -287,7 +287,7 @@ function isReady(c: Cloud, n: number, now: Now, old = Infinity): boolean {
 /** Which of the two is the one for where you are. */
 const whichNow = (c: Cloud): number => (1 / Math.max(LEAD, c.off) > (1 / FROM[0] + 1 / FROM[1]) / 2 ? 0 : 1);
 
-const newView = (now: number): View => ({ members: [], here: true, shown: null, old: null, waits: null, ready: [null, null], swapped: 1, risen: 0, asked: false, took: 0.3, out: 0, drift: 0, moved: 0, of: null, gave: 0, seenAt: now });
+const newView = (now: number): View => ({ members: [], here: true, shown: null, old: null, waits: null, ready: [null, null], swapped: 1, under: null, risen: 0, asked: false, took: 0.3, out: 0, drift: 0, moved: 0, of: null, gave: 0, seenAt: now });
 /** The camera, in the build every eye has (`kept.ts`). */
 const HERE = new Stand();
 function newCloud(stood: Stood, now: number): Cloud {
@@ -295,7 +295,7 @@ function newCloud(stood: Stood, now: number): Cloud {
   c.view.members.push(c);
   return c;
 }
-const forget = (v: View): void => void Object.assign(v, { shown: null, old: null, waits: null, ready: [null, null], swapped: 1, risen: 0 });
+const forget = (v: View): void => void Object.assign(v, { shown: null, old: null, waits: null, ready: [null, null], swapped: 1, under: null, risen: 0 });
 
 /** Laid by its own gas (`kept.ts` `lay`), a picture made elsewhere is only out by what now hides what: so much of how far its gas has moved on the screen. */
 const STALE = 0.35;
@@ -376,7 +376,7 @@ const goes = (now: Now): boolean => held !== null && (rolling(now) || Math.hypot
 /** BETWEEN A DEAD SUN'S OWN SKY (or the one from where you rested by it) AND THE ONE BEFORE IT: how much of the newer there is, by where you are between the two places, coming and going alike (null: no such going over). So the glow is as bright as it is from there: brightest a little before the star, and calmer at it, where one looks through half the gas and not through all of it. */
 function starLeft(v: View, now: Now): number | null {
   const before = held?.before.shown?.a;
-  if (held === null || v !== held.round || v.old === null || v.shown === null || before === undefined || (v.shown.a !== before && v.old.a !== before)) return null;
+  if (held === null || v !== held.round || v.under !== null || v.old === null || v.shown === null || before === undefined || (v.shown.a !== before && v.old.a !== before)) return null;
   return between(v.old.a, v.shown.a, now.camera);
 }
 /** How much of a cloud lit by a dead sun the sky round you may have where you are, the rest being its own picture's from outside (1: all; every other cloud: all). */
@@ -427,8 +427,11 @@ function goOn(v: View, now: Now, dt: number, up: boolean, quick = 1, most = 1): 
   const by = v.old === null ? null : starLeft(v, now);
   // (Gone back all the way to the older of the two: that is what is up.)
   if (by !== null && by <= 0 && goes(now) && v.swapped <= dt / SWAP) Object.assign(v, { shown: v.old, old: null, swapped: 1 });
-  if (v.old !== null && (v.swapped = by === null ? Math.min(1, v.swapped + (dt / SWAP) * (1 + Math.min(4, v.drift / OUT.rough))) : goes(now) ? Math.max(v.swapped - dt / SWAP, Math.min(by, v.swapped + dt / SWAP)) : Math.min(1, v.swapped + dt / CREEPS)) >= 1) {
+  // (Between the two at rest both stay, each as much as it is by one's place, till a sky from that very place has come, and that comes up over the both of them. Till 2026-12-26, on trial, it went on to the second of the two meanwhile, which is right in one place only: the glow by the star went out in five seconds and flared up again.)
+  else if (by !== null && v.waits !== null && v.old !== null && v.shown !== null) Object.assign(v, { under: { one: v.old, much: v.swapped }, old: v.shown, shown: { a: v.waits, b: null, part: 0, turned: 0 }, waits: null, swapped: 0 });
+  if (v.old !== null && (v.swapped = by === null || v.under !== null ? Math.min(1, v.swapped + (dt / SWAP) * (1 + Math.min(4, v.drift / OUT.rough))) : Math.max(v.swapped - dt / SWAP, Math.min(by, v.swapped + dt / SWAP))) >= 1) {
     v.old = null;
+    v.under = null;
     const { waits } = v;
     v.waits = null;
     if (waits !== null) newer(v, waits);
@@ -717,7 +720,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
       for (const v of inRound) if (!has(p, v)) lone(to, v, 2);
       put(to, round, p);
     };
-    over(sheet, up, (to) => inRound.forEach((v) => lone(to, v, 1)), (to) => over(to, roundWas === null ? 1 : round.swapped, with_(roundWas ?? roundNow), with_(roundNow), 1), 0);
+    over(sheet, up, (to) => inRound.forEach((v) => lone(to, v, 1)), (to) => over(to, roundWas === null ? 1 : round.swapped, round.under === null || roundWas === null ? with_(roundWas ?? roundNow) : (q) => over(q, round.under?.much ?? 1, with_(round.under?.one ?? roundWas), with_(roundWas), 4), with_(roundNow), 1), 0);
   }
   if (halves) for (let j = 0; j + 2 < h; j += 4) sheet.copyWithin((j + 2) * w, j * w, j * w + w);
   drawn = seen.length + (up > 0 ? 1 : 0);
@@ -1130,6 +1133,8 @@ function needOf(v: View, round: boolean, now: Now): [number, number] {
   if (!ahead) return [0, 0];
   const { a } = p;
   if (a.word !== wordOf(v, now)) return [60, 0];
+  // (At rest between a dead sun's two skies: one from this very place, so not both are laid for as long as you stay.)
+  if (round && !goes(now) && starLeft(v, now) !== null) return [60, 0];
   // (Come so near that what was a few dots is a blur across the screen: a rough one at once, however you fly.)
   // (Or so much nearer or farther than it was seen from that its near side and its far side no longer lie as they did.)
   if (!round && (a.dots < dotsFor(v, false, now, true) * 0.5 || (a.fine < v.members[0].side && heading(v.members[0])) || bent(v.members[0], a))) return [AT_ONCE + 2, 0];
