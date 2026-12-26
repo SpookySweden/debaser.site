@@ -7,7 +7,7 @@ Branch `claude/the-web-proof`, from `claude/the-web` 5ed724c29 (round 11's three
 | Asked | Answer | Whose |
 |---|---|---|
 | Does it run in a browser? | **No: it stands still after some 90 s** | seam and memory's limit, waiting for each other |
-| 1. Same look at rest? | board: 10 of 13 views to the last cell, 3 a little larger | one-cloth, meant so |
+| 1. Same look at rest? | board: the cures alone all 13 views to the last cell; joined 10 of 13 views to the last cell, 3 a little larger | one-cloth, meant so |
 | ... what the helpers hand over? | cures: the same to the last cell. Seam: all 15 differ, fine threads break into dots | seam, `THROW.afresh` |
 | ... on the move? | **No: the great rope is gone on the way in** | memory: the limit, and one helper where two were |
 | 2. Memory | 0.81 to 0.82 GB the second way, no growth; 1.08 for a moment. **Not a proof** while it stands still | to be measured anew |
