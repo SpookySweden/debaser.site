@@ -91,3 +91,20 @@ A report as one wishes them, and the find about the first buffer is helping two 
 **Memory** stays where it is (134 MB; no more), and no growth the second time.
 **A claim for it, red first on 22d80cbfd:** rolled to from its own sun, no picture holds two of these three: the large striped ball, practising, the going over with near clouds.
 **Branch `claude/gas-air-2`, from 22d80cbfd with newest `main`;** `claude/gas-air` stays as it is, it is being landed. Last subject: **`GAS AIR 2 READY`**.
+
+## What each slow picture did, by name (the shipper, 26 December, 03:42Z)
+
+`Temp/gas-air/flight.cjs --wheel --names --over 25` at 22d80cbfd, 600 x 323, real Chrome on one of GitHub's computers, two flights alike
+(the tool asks for `playwright`, which isn't there: `playwright-core` with `channel: 'chrome'` works). Seconds after arriving; ms of the
+whole picture, then of its parts. A picture over 25 came 20 and 21 times in 14 seconds, today 1 to 4 times.
+
+| When | Zoom | ms | What lies in it |
+|---|---|---|---|
+| in the flight, 1.0 and 0.5 s before arriving | 0.43 | 28 to 30 | one practised picture takes 11 to 22 of it by itself |
+| 0.5 to 0.85 s | 0.26 to 0.2 | 26 to 34 | the striped ball 9 to 16 AND a practised picture 3 to 4, in most of them two steps |
+| 1.2 to 1.3 s | 0.16 to 0.14 | 25 to 36 | a practised picture 10 to 11 (`paint` 7 to 9, `anyBlock` 5) beside the ball's 5 to 7 |
+| 3.55 s, as the air comes | 0.019 | 30, 31 | `goOver` 23 to 25: the new ball 20 to 22, the kernel's first call (`js-to-wasm`) 5 to 6 |
+| 3.9 s | 0.024 to 0.026 | 41, 64 | THE DEAREST: `goOver` 34 and 51, all of it the new ball's first near clouds: `paint` 24 to 29, `findAll` 15, `followAll` 10, `edgeBlock` 5 to 8, `topsBlock` 7 |
+
+So the practising is no longer one small piece once the ball beside it is large, and the first near clouds are met for the first time
+while the two balls go over into each other. Luke's own computer has the same places, dearer (36 to 73 ms).
