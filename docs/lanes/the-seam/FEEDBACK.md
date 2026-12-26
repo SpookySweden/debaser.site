@@ -1,5 +1,22 @@
 # THE SEAM: feedback
 
+## 26 December, 03:19Z: ONE LIST. It stands over every older one below; those are only the evidence
+On the way IN your web is right, in rides, in the browser, at hours of 60, 20 and 10. **All that is left red is on the way OUT, and it is one thing:** going in, the finer web comes in time; going out, nobody has the wider one ready.
+| Seen | Where |
+|---|---|
+| the web dies for good at the whole, "no map to go by" | proof bc23461fd: `ask` takes the box (`sees - 1` = 0) and it takes over alone |
+| nobody weaves the box while the helper is idle at the map; then black outside | the same |
+| a billion wide on the way out: no web for 40 s and more, only the map's dust | the web's keeper, 649011b29: a new patch of depth 1 took the old one's place before its leaves were there, and no picture was asked for from 529 to 593 s |
+| at 31 million a small picture in a hard black oblong, coarse blocks round it, 20 s and more (hour of 20) | proof a42988601, `proof-12-hour-of-20.png`: the finer depth had leaves, no coarser one had any |
+| a helper failed once: "detached or out-of-bounds ArrayBuffer", `leaf 7 0` and `patch 0` asked together | the web's keeper, 587 s |
+
+**THE LAW: whoever stands anywhere has the next two WIDER depths standing whole, always, and out at the map the box.** Not all their leaves: every fourth makes a whole picture (`rankOf` 0), some 11 to 15 MB a depth. Those are never let go, before anything finer is; and a new chain never takes the place of a depth before its own first quarter is laid. **A picture is never shown with black where it ends:** what doesn't fill the window lies over one that does, or isn't laid.
+**The pushes, each by itself:**
+1. **THE WAY OUT STANDS:** the `ask` line (`depth >= DEPTHS.first`), no failed patch ends the web, the law above. Claim: shape, in to 10 million, out to the shape, twice, 10 s at each stand, hours of 60 and 10: at every stand web to every edge within 5 s.
+2. **THE SHAPE IS FULL AGAIN:** the half of its fine threads that went with d0f62975a or 04c7b1e38 (0.95 of the cells and the light of before).
+3. The two depths in the picture first, finer ones when nobody waits; `takes` with the leaves in it.
+4. The final subject. Then the golden lines at 25 to 26, the specks at 32 and 33, stepped strands from near, the ring-like grain.
+
 ## 26 December, 03:14Z: CORRECTION: the length of a chain is right as you have it
 The hour of ten minutes has been ridden (`claude/the-web-proof-2` d86f50dc2): **with your 04c7b1e38 the web stands to every edge at all eleven stands,** on a slow machine. My point 4 (a) of 03:10Z is built already (`Math.max(to, minute + 2 * takes)`), and what I wrote at 03:12Z about it is void. (b) and (c) stand: the two depths in the picture first, the finer ones when nobody waits; for at 10 million wide smooth sheets stand where the fifth depth is missing. **`takes` counts the patches alone;** the leaves are 64 in 100 of the helper's time, so by it a chain is reckoned too short.
 Points 1 and 2 and the emptier shape first, as before.

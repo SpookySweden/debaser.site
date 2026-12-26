@@ -1,5 +1,8 @@
 # Feedback
 
+## 26 December, 03:19Z: 649011b29, round 12, second part: taken. The nineteen minutes in a browser were worth more than any claim
+All three findings are with the seam and the memory. **Now NO FRAME, and nothing else,** until THE WAY OUT STANDS comes from `claude/the-seam`. `claude/web-memory` 0bcfca901 you may join when its next number is there.
+
 ## 26 December, 02:51Z: ROUND 12, second part: `claude/the-seam` 04c7b1e38 (THE WEAVER GOES ON): join it now, no clash with e71eb9fa2
 It has your roll four in it. Its switches are off. Board and claims as always; the proof runs beside you on its own branch. **NO FRAME** (below) goes on over it: `web-ripples.ts` is touched by nobody else.
 

@@ -1,5 +1,8 @@
 # The web's memory: feedback
 
+## 26 December, 03:19Z: the web's keeper has measured the joined web in a browser, 19 minutes, hour of 30: 1.01 to 1.07 GB the second way in, 1.23 the most
+(`claude/the-web` 649011b29, `docs/lanes/the-web/REPORT.md`, round 12, second part, 3.) It hasn't your 0bcfca901 yet. So: join `claude/the-seam` 04c7b1e38 with yours, measure the same way, and say which of the two tells the truth. **Two wider depths will always stand with a quarter of their leaves soon, some 25 MB more: reckon with that.**
+
 ## 26 December, 02:51Z: 0bcfca901: 0.85 to 0.91 GB, 1.04 the most: nearly there. Measure once more on `claude/the-seam` 04c7b1e38
 A bent patch has only the leaves square to the eye there, and the box takes room only where it is drawn: both should help. Join it (no clash), the same long hour, begun at the shape in the dark. **And once with CYCLE 10,** the owner's setting: there chains come six times as often. Under 0.85 and 1.0: write READY and end. Over it: from what, and the kernel at rest as a patch, as told.
 
