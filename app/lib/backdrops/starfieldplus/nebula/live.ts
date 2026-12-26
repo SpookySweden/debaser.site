@@ -122,6 +122,8 @@ const REST_FLYING = 6;
 const AT_ONCE = 40;
 /** While the sky stands still (moves by less than `still` cells a picture) its rows are gone over in four turns; by less than `moved` in three, up to `more` in two, and past that every other row stands for two. */
 const ROWS = { still: 0.05, moved: 0.5, more: 1.4 };
+/** Cells a picture from which on a change of the dots is not seen for the movement. */
+const HIDES = 6;
 /** Its dots may be laid where they were so many pictures ago that nothing has moved by more than this since (cells; `kept.ts` `Net`). */
 const LAGS = 0.3;
 /** Seconds a cloud out of sight keeps its picture. */
@@ -631,6 +633,7 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   // (And once the dots have gone fine they stay so, but for a new roll or a quick move: in the last of a turn of the wheel all this was true once more for one picture, and what stood fine already blinked in big dots; NEBULA LOOK, 2026-12-26.)
   const again = held.coarse || flies || rolling(now) || slide > ROWS.moved || swing > ROWS.moved;
   const big = flies || (again && (slide > ROWS.still || swing > ROWS.moved) && views.some((v) => v.gave > 0));
+  const begins = big && !held.coarse;
   held.coarse = big;
   if (held.flies !== (flies && dt > 0)) {
     held.flies = !held.flies;
@@ -666,8 +669,8 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
   // (The sky round you in one picture and the clouds' own in the others.)
   const lasting = whole || big ? 1 : Math.min(turns, Math.floor(LAGS / Math.max(1e-6, swing + slide)));
   // (In a cloud lit by a dead sun both skies are up over many turns of the wheel, and two whole ones in a picture were two milliseconds more: so there, as you fly, all in big dots, only every other of the big rows is gone over, and the next is its double, 2026-12-26.)
-  // (They begin only while all moves fast, and once four rows high they stay so till they go fine: where the sharing begins or ends the camera may stand next to still, and there the change was seen by itself.)
-  held.tall = big && (held.tall || (share < 1 && swing + slide > ROWS.more));
+  // (They begin with the turn of the wheel, where the two skies will share the dots in it, or while all moves so fast that nobody sees it; and once four rows high they stay so till they go fine: where the sharing begins or ends the camera may stand next to still, and there the change was seen by itself.)
+  held.tall = big && (held.tall || (begins && [...clouds.values()].some((c) => litNow(c) && c.off > EDGE.from - 0.06 && c.off < ROUND)) || (share < 1 && swing + slide > HIDES));
   const halves = held.tall && how.gone !== true;
   if (halves) rows = [[0, 4]];
   /** One picture laid whole over what is on a sheet. */
