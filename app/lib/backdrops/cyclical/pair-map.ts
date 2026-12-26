@@ -287,6 +287,11 @@ export function oneWith(state: CyclicalState, i: number): number {
   const meets = pairsAt(state);
   return meets !== null && meets.flags[i] === MERGED ? (meets.of.get(i) as Meet).host : i;
 }
+/** The same at another moment `f` than the picture's, a little before it. */
+export function oneWithAt(state: CyclicalState, i: number, f: number): boolean {
+  const meet = pairsAt(state)?.of.get(i);
+  return meet !== undefined && meet.visitor === i && (f - meet.m.start) / meet.m.len >= meet.plan.swing.moments.meet;
+}
 
 /**
  * The zooms the two rails are seen at, for the place of one of them (`who`). A galaxy the view has all but gone by (past LIFT.fade) would
