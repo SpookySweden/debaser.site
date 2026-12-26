@@ -22,6 +22,7 @@ const PLANTS = {
   atonce: ['cyclical/galaxies.ts', '  FIRST.steps = null;\n  const made', '  const made', '3'],
   longer: [DIVE, 'const waits = state.rung === \'in\' && state.fade <= DIVE.unseen && PICTURE.late;', 'const waits = state.rung === \'in\' && state.fade <= DIVE.unseen && (PICTURE.late || (WARM.drawn < WARM.most && ((globalThis as any).HELD = ((globalThis as any).HELD ?? 0) + 1) < 9));', '2'],
   stuck: [DIVE, 'if (n >= WAITED_LEAST && now >= until) break;', 'if (now >= until) break;', '6'],
+  waits: [DIVE, 'WARM.drawn < Math.min(FIRST_DRAWN, WARM.most)', 'WARM.drawn < FIRST_DRAWN', '6'],
   rounds: ['starfieldplus/hearth-dots.ts', 'sorts[q] = byRound.flat();', 'sorts[q] = byRound.reverse().flat();', '5'],
 };
 const opt = (name) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? null : process.argv[i + 1]; };
@@ -164,10 +165,11 @@ if (only.includes('5')) {
     ok(of.length > 100 && off === 0, `5 a ${kind}'s ${of.length} dots are the ones the sort gave, in its order (${off} are not)`);
   }
 }
-if (only.includes('6')) for (const tick of [0.02, 12, 400]) {
+if (only.includes('6')) for (const [tick, off] of [[0.02, false], [12, false], [400, false], [0.02, true]]) {
   const p = page({ tick });
+  if (off) p.D.WARM.most = 0;
   const { rows } = dive(p, 1, 0, 400);
-  ok(rows.some((r) => r.shown), `6 each look at the clock ${tick} ms on: one is in after ${rows.length} pictures`);
+  ok(rows.some((r) => r.shown), `6 each look at the clock ${tick} ms on${off ? ', the warm-up switched off' : ''}: one is in after ${rows.length} pictures`);
 }
 console.log(`${claims} claims, ${bad} red`);
 process.exit(bad === 0 ? 0 : 1);

@@ -527,13 +527,15 @@ function warmUp(values: Values, env: EngineEnv, cosmos: CyclicalState, model: Ga
  * (One and no more: with two or four so early every later picture inside a galaxy cost up to a millisecond and a half more, and the way in was no smoother: 2026-12-26.)
  */
 const FIRST_DRAWN = 1;
+/** (With the warm-up switched off there's nothing to wait for.) */
+const firstToCome = (): boolean => WARM.drawn < Math.min(FIRST_DRAWN, WARM.most);
 /** Its pieces are the longer ones: each counts for so many of a picture's least (`WAITED_LEAST`, `WANTED_LEAST`). */
 const FIRST_COUNTS = 8;
 function firstReady(state: OmegaState, values: Values, env: EngineEnv): void {
-  FIRST.steps = WARM.drawn >= FIRST_DRAWN || env.still === true ? null : function* (made) {
+  FIRST.steps = !firstToCome() || env.still === true ? null : function* (made) {
     laidOut(env.w * env.h);
     yield;
-    while (WARM.drawn < FIRST_DRAWN && FIRST.steps !== null) {
+    while (firstToCome() && FIRST.steps !== null) {
       warmUp(values, env, state.cosmos, made);
       yield;
     }
@@ -1265,7 +1267,7 @@ function standWanted(state: OmegaState, env: EngineEnv): number {
   const { matterIn } = cosmos.rails;
   if (env.still === true || panesShown(cosmos) !== 1 || scaleAt(cosmos.rails.f) < 1) return -1;
   // (The page's first is asked for two rolls sooner: it takes so much longer, `firstReady`.)
-  const made = WARM.drawn < FIRST_DRAWN ? STAND.made / ZOOM.step ** 2 : STAND.made;
+  const made = firstToCome() ? STAND.made / ZOOM.step ** 2 : STAND.made;
   const near = (dot: number): boolean => matterIn[dot] !== 1 && dotZoom(cosmos, dot) > made;
   // (Riding a meeting, the two are seen in it, however near one goes by, till you roll in.)
   if (MEET.on && riding(cosmos) !== null && cam.z < STAND_MET.from) return -1;
@@ -1553,7 +1555,7 @@ function pullOut(state: OmegaState, values: Values): boolean {
 
 export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): void {
   if (PACE_METER.from < 0) PACE_METER.from = CYCLICAL_CLOCK.perf();
-  if (WARM.drawn < FIRST_DRAWN || FIRST.steps !== null) firstReady(state, values, env);
+  if (firstToCome() || FIRST.steps !== null) firstReady(state, values, env);
   PICTURE.late = env.behind === true && env.still !== true;
   if (!PICTURE.late) PICTURE.kept = MADE.kept;
   // Push 6: what a frame's work takes is timed from its first step (inside a galaxy; `roomWatch`).
