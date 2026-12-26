@@ -8,7 +8,8 @@ Left without, right with. The chooser is the same for both sides (`7-near.cjs`):
 
 | Universe | 3 km | 700 m | 160 m | The bank | |
 |---|---|---|---|---|---|
-| **523** | **far worse** | **far worse** | **far worse** | same: sunlit, flowers and pebbles, but no walls behind it | **LOST.** Without: the golden gorge between dark walls, a green floor, trees by the river. With, where the rule lands now: a flat green plain with small rivers, the sea far off |
+| **523**, where it was dealt | same: the golden gorge country, more snow behind | a touch calmer, less dark rock | same: golden sides, rock walls, a green floor | **better**: a snow range at the end of it | **AS GOOD.** (`523-with-old-place.png`) |
+| 523, where the rule would land now | far worse | far worse | far worse | same | a flat green plain (`523-with-new-place.png`). So 523 stays where it is |
 | **501** | **worse** | **worse** | **worse** | **worse** | **LOST.** Without: golden hills, a gorge, the sea, orange trees by the bank. With: a flat golden plain and a bare bank |
 | **503** | same | **worse** | **worse** | same | **LOST.** Without: green gorges with rock. With: a sand plain with odd trenches that hold no water |
 | **3010** | better | better | better | same | **WON.** A flat green plain became a sand country of dark-rimmed tables with a river in bends |
@@ -20,7 +21,7 @@ _The old place of 523 with the bones is being drawn._
 
 ## What isn't right, the worst first
 1. **The deciding measure isn't won:** 523, 501 and 503 are worse. See above.
-1. **Landings already dealt don't hold.** By 523's old bank no river runs any more; of the whole world's banks only two pass the rule (`7-same-world.cjs`). Every dealt landing of any world must be dealt anew on the day.
+1. **Landings already dealt stand at a wrong height.** 523's river runs 3 m from where it was dealt, but 234 m higher; with the old height the bench finds no bank there and stops. (I had written that no river runs there any more: wrong.) `7-old-place.cjs` tells a dealt landing its height anew, and every dealt world has to go through it.
 2. **In a gorge's shade water and stones are flat and dark** (`boards/new-landing/`, row 10, second pass: WORSE). The bench gives shade no light from the sky on stones (known since 12:25Z); with the bones there is far more shade. The landing's rule goes round it (six tenths of what lies before one is lit); the look isn't mended.
 3. **The first landing waits 1.3 to 1.6 s longer** (town 2.4 to 3.9 s, tables 1.8 to 3.1, film 2.7 to 4.2; two helpers, four cores, nothing beside; measured with the second pass' bones, only one turn each). Reckoned were 0.6 to 1 s. By FEEDBACK 15:29Z the two dear levels must come first in the queue: not done here, the queue is the page's (`fly-the-land-grow.ts`).
 4. **Close to a great river the drawing breaks** (`stills/tables-first-stand.png`): a ruled line across water and bed, a hole in the water at one's feet, sand on the bed like cut-out paper, the bank stretched like cloth. No earlier landing had a river over 15 m wide, so nobody had seen it.

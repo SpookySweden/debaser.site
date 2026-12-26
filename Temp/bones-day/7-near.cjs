@@ -1,7 +1,7 @@
 // THE HOUR'S CHOOSER ASKS WHAT STANDS BEFORE ONE'S EYES (FEEDBACK.md, 26 December, 01:52Z, 3), the same for both sides of the comparison: node Temp/bones-day/7-near.cjs <a copy of claude/land-for-all>
-// It puts Temp/land-for-all/near.cjs there (this file) and one call into its choose.cjs, each text found exactly once. REFUSED is a bank: on a river over 40 m wide (till great rivers have banks of their own); where the ground, METRE's own, stands before the view; that lies in a gutter; or of which less than six tenths before one's feet are lit at the hour it is drawn.
+// It puts Temp/land-for-all/near.cjs there (this file) and one call into its choose.cjs, each text found exactly once. REFUSED is a bank: on a river over NEAR_WIDE metres wide (it was 40 till great rivers had banks of their own; now none is too wide); where the ground, METRE's own, stands before the view; that lies in a gutter; or of which less than six tenths before one's feet are lit at the hour it is drawn.
 // COUNTED is the land close by: how much it rises and falls within 3 km, up to 1.5 marks at 450 m. (No more than half wood from 160 m: the chooser has that already.)
-const R = 6371000, WIDE = 40;
+const R = 6371000, WIDE = +(process.env.NEAR_WIDE ?? 1e9);
 function near(l, land, b, sunOf) {
   const X = require('../world-ladder/lib.cjs'), M = require('../metre/lib.cjs'), len = (v) => Math.hypot(...v), frame = (q) => { const m = Math.hypot(q[0], q[2]), e = [q[2] / m, 0, -q[0] / m]; return [e, [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]]]; }, [e, n] = frame(b.at), at = (x, y) => { const v = b.at.map((c, k) => c + (x * e[k] + y * n[k]) / R), m = len(v); return v.map((c) => c / m); };
   if (2 * b.half > WIDE) return { no: 'wide' };
