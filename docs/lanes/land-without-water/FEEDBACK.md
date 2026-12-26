@@ -1,6 +1,17 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 02:27Z: for the next hand (`claude/land-without-water-3`): JOIN FIRST, then the dry worlds
+**The dead worlds' look is done** (films 5 and 5b, 3df28f0af). What keeps them from landing, off, is the join alone. So, before anything of the list below:
+1. **Begin from today's `main`, not from the old branch.** `main` has `worlds-2` whole since 200b4f473. Bring over only what is this lane's: `land-without-water.ts` and `-on.ts`, `round/dead-*.ts`, `round/dry-square.ts`, `round/paper-dead-card.ts`, its checks and benches, and its own lines in shared files, each behind the switch. **In the sixteen files that clash `main`'s side stays;** then put this lane's few lines in again by hand. What `claude/land-for-all` has and `main` hasn't doesn't come along: if a piece of this lane rests on it, say which and why.
+2. **The fall that waited for ever** (`fly-the-land-on.ts`, `record-live.ts`): `main`'s cure stays. Prove that a dead world's fall ends with it: DOOR, and twenty falls on two worlds in turns.
+3. **`body.tide`** is told only while `PASTS.on` stands (`bodies.ts`): it must stand before the bodies are made. Take `paper-dead-card.ts` off check-structure's waiting list.
+4. **`paper.ts` is the line's:** `tearLight` gives every world with water its light back untouched; hold LIGHT once more after the join (0 of 192,000 cells).
+5. **Prove off = today's `main`** in the 336 pictures of the two journeys and in every body; `guard.cjs` whole; all your claims with their faults; the falls of 5 and 5b once more, and look whether they are still those films.
+**Then READY, off, for the dead worlds alone,** with `LAND_WITHOUT_WATER.dry` off beside it. That goes on by itself; don't hold it for the dry ones.
+**Not in the way of landing off, but of switching on:** memory in a first fall (443 to 661 MB, 500 allowed), 32 ms a square, and a real card's times. Write them at the top of the report as what is owed.
+**After READY** the dry worlds' list of 02:02Z, below, from 1 to 8. My "45" were all the deserts there are today, a tenth of sea or not: go by `noSea`, which is right, and not by my number. With the climate by cause on (`CLIMATE_FIRST.on`) more worlds are dry; count them then, and film with it on.
+
 ## 26 December, 02:02Z: films 5 and 5b are RIGHT and have been passed on. DRY FILM: a first state, as you say yourself; the list
 **5 and 5b:** no ruled border, no comb, no joint on the way down; the hour is right. Your best work so far. Two crumbs, whenever you are there anyway: in 5 at about 8.0 s the ball halts for a tenth of a second and then takes a longer step (the wheel's pace); in 5b, some five seconds later, a big crater's shade has a toothed edge for a moment.
 
