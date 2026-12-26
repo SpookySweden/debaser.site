@@ -553,7 +553,7 @@ const newLot = (): Lot => ({ n: 0, cells: new Int32Array(4096), ink: new Uint32A
 const TURN = 1 / 500;
 const turned = (from: number, f: number, over = TURN): number => (f < from ? 256 : Math.min(256, Math.floor(((f - from) / over) * 256)));
 /** `light`, `ringed`, `near`: as last drawn (`light` -1: not yet). */
-const OWNS = new WeakMap<object, { far: Far; threads: Threads; sparks: Spark[]; light: number; ringed: number; near: number; at: string; was: [number, number, number] }>();
+const OWNS = new WeakMap<object, { far: Far; threads: Threads; sparks: Spark[]; light: number; ringed: number; near: number; at: string; f: number; was: [number, number, number] }>();
 /**
  * A roll comes in steps, and where the far light thins (`THINS`) one step can change much of it in a frame while the galaxies
  * hardly change: so its light follows the step over a few frames. A new view (more than this far in or out at once) is at once.
@@ -587,11 +587,12 @@ function drawWeb(pixels: Uint32Array, w: number, h: number, view: DarkView, cycl
   const come = ease((rails.f - OPENING.dust) / OPENING.comes);
   const near = view.seen ?? view.z;
   let own = OWNS.get(cycle);
-  if (own === undefined) OWNS.set(cycle, (own = { far: { key: '', palette: null, now: newLot() }, threads: newThreads(), sparks: [], light: -1, ringed: 0, near: 1, at: '', was: [-1, 0, 1] }));
+  if (own === undefined) OWNS.set(cycle, (own = { far: { key: '', palette: null, now: newLot() }, threads: newThreads(), sparks: [], light: -1, ringed: 0, near: 1, at: '', f: -1, was: [-1, 0, 1] }));
   // (A step a frame: the same moment drawn again, at the same depth, is the same picture.)
   const at = `${view.tick ?? clock} ${near} ${view.cx} ${view.cy}`;
-  const again = at === own.at;
-  if (!again) Object.assign(own, { at, was: [own.light, own.ringed, own.near], near });
+  const again = at === own.at && rails.f === own.f;
+  own.f = rails.f;
+  if (at !== own.at) Object.assign(own, { at, was: [own.light, own.ringed, own.near], near });
   const [wasLight, wasRinged, wasNear] = own.was;
   const follow = !still && wasLight >= 0 && Math.abs(Math.log(near / wasNear)) < SETTLES.jump;
   const light = follow ? settle(wasLight, there * come * thinned(near, THINS)) : there * come * thinned(near, THINS);
