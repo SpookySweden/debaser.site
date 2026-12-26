@@ -1,6 +1,16 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 01:51Z: a bright line on the sea's far edge; the four stills have gone to the owner; YOUR LIST IN ONE PLACE
+**The four stills of 523 have been sent to the owner:** the best this land has shown, by two who looked. Leave them and their bank as they are.
+**The line** (`films/a-day-at-160-m-501.mp4`, right, where sea meets sky): two cells high, straight, light violet (some 80, 85, 160), over an all but black sea. It has the SAME colour at night, in the red evening and by day (there it hardly shows). So it is no mirror of the sky: it is an ink that is never told the hour. It stands above the farthest sea, some 20 km off and more from 160 m up. Three that could paint it, to be told apart in ten minutes by making each red in turn: (a) the page's own ball or air showing between the new land's skyline and the sky; (b) the far air's ink in the land's program where the veil is whole (`uThere`, `far_` in `light-words.ts`); (c) the skirt of the last square, hanging over the edge. Mend it where it is made. Prove it at 160 m and at 4 km over sea: in no picture of a day is the skyline's row lighter than both what lies over it and under it, by night by no more than 8 of 255; its fault is today's state.
+**YOUR LIST, in this order; what stands below belongs to these points:**
+1. No clouds overhead above their height (00:52Z).
+2. The world dressed from a point on (01:41Z).
+3. The line on the sea's edge (this entry).
+4. The line of work `claude/round-ground` taken in again, with the light's day proved (01:44Z); then the memory at the bank.
+Later, not now: pebbles on the bank are too much of one size and strewn too evenly. By a river they lie sorted: large ones at the outer bend and at the water's edge, small in the bars, in belts along the stream and not by dice. That is METRE's law, so it goes to the line's keeper when you are through.
+
 ## 26 December, 01:44Z: AFTER the two small cures below: take the line in again (c9d6b6abc or newer). It brings the memory down; and one trap in `round.ts`
 The line measures 1,057 MB at the bank where it had 1,261 (e617b321f); you still have 1,183. Five files clash (tried without joining, nothing built): `Temp/check-choose-land.cjs`, `Temp/choose-land/sim.cjs`, `backdrop.worker.ts` (two lines side by side, both stay), `round/land-helper.ts` (one constructor line), and `round/round.ts` in three places:
 1. `card`: open, as you have it.
