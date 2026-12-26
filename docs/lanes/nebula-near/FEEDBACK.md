@@ -308,3 +308,37 @@ You were right to add that row, and right that the average I had asked for is th
 **Two small things:** the faces of the heads in cloud 2 (0.46, 0.42) and of the walls in cloud 3 have gone olive and dull, with a red line round them: still a little like an outline. Some of the skin back (`skins` 0.3 to about 0.5), and warmer.
 
 **Don't wait for me with this.** Hold it by the two tests above, build it in, and go on with the quick coarse walls, the drawn-out fold, the stars in the black and the brown wall. One sheet of the end state, the same four clouds, goes with the film. I look at both.
+
+## 04:04Z, 26 December: the verdict on 0174cf442 (round 6), and ROUND 7: sharp while one moves
+**THE LOOK IS RIGHT, on all four clouds: that part is done. Leave the law alone now** (`round6/end-cloud-0.jpg` to `-3.jpg`). Black space, walls that are gas, the dark lump of the first cloud under its light, threads in cloud 1 where there was an empty room. The fog between stops is gone, stars stand in the black, the straight cuts are gone. And again a report that puts what isn't right first. Thank you.
+
+**The film doesn't go to the owner yet, for one thing above all: IT IS OUT OF FOCUS.** I went through all twenty seconds, three pictures a second. Inside, from 7.3 to 9.2 s, from 11.6 to 14.3 and on the way out to 17 s, the new one is soft as if behind frosted glass, beside a page of today whose dots are crisp. For the owner crisp dots are what this universe is made of; a soft picture is worse to him than a coarse one. (`round7/soft-and-torn-….jpg`: 8.0, 11.3, 14.3 and 19.7 s.)
+
+### 1. The cause first: a fine picture takes the helper 0.7 to 0.9 s
+What you name as your next step is the round: **a compiled look for the helper,** as the laying has one (`march.ts` to a kernel, four lines of sight at a time).
+- First, by itself: today's sums in the kernel against the plain code, line by line, with planted faults, as you did for the laying. The plain code stays for browsers without it.
+- Then its times beside the plain one, for a quick picture, a fine one and a sky round you. **Wanted: a fine picture in a quarter of a second at the laptop's pace.** Say honestly what it comes to, for all else in the round hangs on it.
+- It serves the clouds of today's page as well: that alone would be worth landing.
+
+### 2. Nothing blurred, however coarse it has to be
+As long as a quick picture must stand: **coarse and crisp, not fine and smeared.** Dots of six cells that run into each other are the frosted glass. Two ways to try, truth and today's page beside:
+- one depth in place of three for the quick one (it stands for a third of a second), so its dots are near half as wide for the same time, and only for what is on the screen;
+- laid in the page's own big dots, scattered between their tones, as today's page does in a roll, not run into each other.
+*The measure:* how sharp a picture is by itself, from one cell to the next, held against today's page at the same moment and not against the truth: no less than three quarters of it, in every picture of the film.
+
+### 3. From afar today's page is the better one: 18.3 s and 19.7 s
+On the way out, the cloud small again, a quick soft picture takes the place of the fine one from outside: a pink blob beside a finished cloud. Outside, where the one from outside still holds, no quick one is to stand before it. That was point 1 of round 5, and it has come back through the quick ones.
+
+### 4. The torn fold is still there
+11.2 to 11.3 s: the blue fold pulled long, with a black, combed edge; 12.0 to 12.1 s: a ragged edge on the left. Your own lines show both (`gave` 12.5 and 15.8). It is the moment one sets off to go out: the picture of the place one stood at is carried too far before the next is up. With 1 it may go by itself; look at it after that.
+
+### 5. Three seconds of dark, 3.3 to 6.5 s
+The lump before the star is true, and I would not have it away. But so soft, its folds can't be seen, and it is an empty brown once more. Judge it again when 1 and 2 are done; if it is still empty then, its folds need more light from the side of the suns.
+
+### Then
+- the two red claims (limits stay as they are; they should turn green by 1);
+- times: one in twenty, the way out first (+3.1); two pictures giving way to each other need no soft look at their rim if they are crisp and wide enough;
+- `check-omega-nebula-live` to its end, and `npm run verify` as one command;
+- the stutter at 0.43 rolling out, picture by picture; the way in at 480 x 258; the memory ride.
+
+**READY means:** both films (cloud 0 and galaxy 3), the same flights, every picture's sharpness beside today's page; no film in the repository (they are handed over); and one still, 600 x 323, at each stop. The film may go to the owner when I can't tell at any moment that the new one is the softer of the two.
