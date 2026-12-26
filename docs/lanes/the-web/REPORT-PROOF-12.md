@@ -1,7 +1,7 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
 Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined, and from 02:50Z on 04c7b1e38, from 03:26Z on 1b7d74ddb. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
-**Still being measured.** What stands here was seen by 04:43Z.
+**Still being measured.** What stands here was seen by 04:57Z.
 
 ## WHERE THE ROPE WENT: it hangs on when each patch comes; and between f706e51e3 and 562adbe49 one more thing took it
 The way in alone, plain Node (`Temp/THE-WEB/proof-rope.cjs`, 384 x 216, universe 480, down to 0.0065 maps wide), each tree twice: with the bench's usual helpers, and with helpers so quick (a fiftieth) that nothing is late. Mean light nearer than 0.01:
@@ -22,6 +22,23 @@ The way in alone, plain Node (`Temp/THE-WEB/proof-rope.cjs`, 384 x 216, universe
 2. **So as far as f706e51e3 it is lateness:** the same tree has 5.5 or 20.8 by its helpers' pace alone. Which strand the galaxy ends on hangs on when each patch came.
 3. **Between f706e51e3 and 562adbe49 something else is added:** from there on the knot is gone however quick the helpers are. Of the pushes named at 04:10Z none does that.
 4. **The limit on the slide (`slides`) changes nothing here.**
+
+### Found: 4020d7ab7 ("wip: the web goes on"), and in it ONE LINE of `ask` in `under-pane.ts`
+With quick helpers, every look of `settle` written down:
+| | Nearer than 0.01 | Depth 4's strand at the last look |
+|---|---|---|
+| a5f1e04af, the push before it | 20.8, the knot | 0.13 picture widths before the plane: in the light |
+| **4020d7ab7** | **6.8, gone** | **0.374 behind: the lit layer ends at 0.2** |
+| 6656c9fce, 8b695e0d8 (the joins after it: memory, round 11) | 6.8, the same looks | the same |
+| 4020d7ab7 with the slide as slow as before (`Math.min(0.5, ...)`) | 6.8 | the same |
+| **4020d7ab7 without `if (lacking(near, deep) && its.waits < WAITS_MOST[0]) return;`** | **20.1, the knot** | 0.13 before |
+| **4277839c6 without that line** | **20.7, the knot** (6.8 with it) | 0.13 before |
+
+`stills/proof-12-the-rope-by-one-line.png`: f706e51e3, 4020d7ab7, 4020d7ab7 without the line; 4277839c6, 4277839c6 without the line, b264a9d00.
+- **What the line does:** no patch lying ahead is asked for before the picture's own depths are woven. So depths 4 and 5 are asked for later, when the coarser one has gone after another strand; and each is made about where the coarser one lies then (`slid: slidOf(there, k - 1)`). By the looks depth 3 goes for a strand 0.85 widths behind, and what hangs on it follows.
+- **How deep the strand lies beside the light:** 0.374 of the picture's width behind the plane at depth 4, the light reaches 0.2. The patch can't come after it: it stands at the most it may be moved in depth already (`MOVES[1]`, 0.05 of its own width). So a strand is taken as the goal that can never be lit.
+- **The line itself is wanted** (it is the order that ended the standstill), so leaving it out is a proof and no cure. Two that wouldn't touch the order, not tried: a strand that would still lie outside the light after the furthest move isn't taken as a goal; or a finer patch is made about the galaxy's own strand as it was first found, not about where the coarser one happens to lie.
+- **It isn't all:** with the usual helpers the knot is gone in every tree, for want of time (above). How much the page's own helpers behave like the one or the other isn't known from here.
 
 ## 2. The ride of 758 pictures beside round 10's (1b7d74ddb; 562adbe49 gives the same to a cell's breadth of light)
 `stills/proof-12-the-ride-beside-round-10.png`, in pairs, left round 10, right now: 0.23, 0.12, 0.06, 0.03 maps wide in; 0.020, 0.013, 0.008, and standing at 0.0065. The bench's own clock, so nothing here hangs on this machine.
