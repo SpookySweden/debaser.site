@@ -13,6 +13,7 @@
  * so its sky never calls these and its own storms stay empty.
  */
 import { mix, pixel, type Box } from '../engine';
+import { wheelLetGo } from '../even-wheel';
 import { CELLS, LAT, LON, ready, type Climate, type Weather } from './climate';
 import { laidOn } from './on-page';
 import { hash } from './sky';
@@ -396,6 +397,8 @@ export function rideGround(storms: Storms, sky: Sky, c: TerrainCamera, taken: bo
 
 /** Sets off for a storm (again, for the one already ridden: down to it from wherever the view is now). */
 function rideTo(storms: Storms, storm: Storm): boolean {
+  // (EVEN WHEEL: what was still to be rolled is the ride's now, and no roll: else its whole way down was taken for one.)
+  wheelLetGo();
   if (storms.ride?.storm === storm) storms.ride.down = true;
   else {
     letGo(storms);

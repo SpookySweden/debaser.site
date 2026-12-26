@@ -74,11 +74,15 @@ const WAYS: Readonly<Record<string, 1 | -1>> = { 'wheel-in': 1, 'zoom-in': 1, 'w
 export function rollMoment(ms: number): void {
   HAND.next = ms / 1000;
 }
+/** Another has the eye from here (ESC's flight, a storm's ride): it goes as it always did, till the next roll. */
+export function wheelLetGo(): void {
+  HAND.own = false;
+}
 /** Every action of OMEGA's, before it is carried out: the rolls among them are the hand's beat; ESC flies as it always did. */
 export function wheelHeard(action: string): void {
   const told = HAND.next;
   HAND.next = null;
-  if (action === 'wide') HAND.own = false;
+  if (action === 'wide') wheelLetGo();
   const way = WAYS[action];
   if (way === undefined) return;
   // (Not before the last roll, nor from before what was drawn long ago.)
