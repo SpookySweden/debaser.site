@@ -285,6 +285,8 @@ export function comeDown(n: number, h: Float32Array, line: Float32Array, river: 
     const under = new Float32Array(cells).fill(-1e9);
     for (let k = 0; k < cells; k += 1) if (river[k] === 1 || river[k] === 2) under[k] = line[k];
     const from = (k: number, d: number): void => {
+      // (Through ground alone: water has no slope of its own to lose height by.)
+      if (free[k] !== 1 || river[k] !== 0 || !(holds[k] > 0)) return;
       const v = under[k + step[d]] - steep * holds[k] * far[d];
       if (v > under[k]) under[k] = v;
     };
