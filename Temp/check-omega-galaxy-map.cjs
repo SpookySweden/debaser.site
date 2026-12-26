@@ -6,6 +6,7 @@
  *   4 in and out by the same rolls, with no map between: with it on, cell for cell the pictures without it
  *   5 a map for each kind: a round one has no arms and no roads, a dwarf no heart, an old one only suns that shine, one in a meeting has its own; a dead one, and one not lit yet, none
  *   6 a click on a name is a click on that sun
+ *   7 GALAXY MAP in OMEGA's settings: off as it comes; on, the map comes and the page is told its words; off again, both go at the next step and the view turns again; an old saved look reads off; PARTY never turns it on; `?galaxymap=1` still works beside it
  *   (the times: Temp/galaxy-map/browser.cjs, in Chromium.)
  * Run: node Temp/check-omega-galaxy-map.cjs [--only 1,3]        node Temp/check-omega-galaxy-map.cjs --plants (each planted fault must be caught). About a minute each on four cores.
  */
@@ -13,7 +14,7 @@
 const assert = require('node:assert/strict'), path = require('node:path'), { spawn, spawnSync } = require('node:child_process'), { createHash } = require('node:crypto');
 const { open, side, dotOf, into } = require('./galaxy-map/kit.cjs');
 const ROOT = path.join(__dirname, '..'), argv = process.argv.slice(2), opt = (n, or) => { const i = argv.indexOf(n); return i < 0 ? or : argv[i + 1]; };
-const SWITCH = 'starfieldplus/posts.ts', MAP = 'cyclical/post-map.ts', NAMES = 'post-names.ts', DIVE = 'cyclical/dive.ts';
+const SWITCH = 'starfieldplus/posts.ts', MAP = 'cyclical/post-map.ts', NAMES = 'post-names.ts', DIVE = 'cyclical/dive.ts', DEF = 'cyclical/def.ts', LOOKS = 'cyclical/looks.ts';
 /** name: [file, what is there, what is put there, the claim that must catch it] */
 const PLANTS = {
   on: [SWITCH, 'export const GALAXY_MAP = { on: false as boolean };', 'export const GALAXY_MAP = { get on() { return true; }, set on(v: boolean) { void v; } };', '1'],
@@ -28,6 +29,14 @@ const PLANTS = {
   dead: [DIVE, "new Set(['unlit', 'spent', 'swallowed'])", 'new Set([])', '5'],
   roads: [MAP, "  if (kind === 'spiral') {\n    let gap", "  if (kind !== 'dwarf') {\n    let gap", '5'],
   deaf: [DIVE, 'markStar(state, galaxy, Number(', 'void (state, galaxy, Number(', '6'],
+  shipped: [DEF, "galaxymap: 'off',", "galaxymap: 'on',", '7'],
+  unheard: [DIVE, "MAP_SET.on = values.galaxymap === 'on';", 'MAP_SET.on = false;', '7'],
+  mute: [DIVE, 'const posts = mapOn() ||', 'const posts = GALAXY_MAP.on ||', '7'],
+  stays: [DIVE, 'if (galaxy !== null && !mapOn()) postPutAway(galaxy);', '', '7'],
+  stuck: [MAP, 'if (AT.get(galaxy)?.held) galaxy.waits = false;', '', '7'],
+  oldlook: [LOOKS, "galaxymap: 'off',", "galaxymap: 'on',", '7'],
+  party: [DEF, "label: 'GALAXY MAP',", "label: 'GALAXY MAP', party: true,", '7'],
+  fight: [DIVE, "MAP_SET.on = values.galaxymap === 'on';", "MAP_SET.on = values.galaxymap === 'on'; GALAXY_MAP.on = MAP_SET.on;", '7'],
 };
 const only = opt('--only', null)?.split(','), plant = opt('--plant', null), plants = plant ? [PLANTS[plant].slice(0, 3)] : [];
 const hash = (a) => createHash('sha1').update(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)).digest('hex').slice(0, 16);
@@ -113,8 +122,32 @@ const test = {
     const by = go((me, n) => me.act(me.L(NAMES).POST_ACTION + n.star)); assert.equal(by.at, by.star, `a click on ${by.name}, then the wheel, goes to ${by.at}, not ${by.star}`);
     const on = go((me, n) => { me.env.pointer = { x: n.x, y: n.y, down: false }; me.step(); me.O.omegaEngine.press(me.state, n.x, n.y, me.v, me.env, false); me.O.omegaEngine.release?.(me.state, n.x, n.y, me.v, me.env); }); return `${by.name}: a click on its name, and the wheel goes there; ${on.at === on.star ? 'so it does by a press on its ring' : 'a press on the sun itself was not followed in this drive'}`;
   },
+  7() {
+    // (As it comes: nothing asked for anywhere.)
+    const plain = open({ on: false, nth: 3, plants, far: null }), K = plain.L('knobs.ts'), D = plain.L(DEF).CYCLICAL_DEF, LK = plain.L(LOOKS);
+    assert.equal(plain.v.galaxymap, 'off', 'GALAXY MAP does not come off');
+    // An old saved look, an old stored copy: off. PARTY, whatever it rolls: never on.
+    const old = plain.L('cyclical/saved-settings.ts').parseSaved(D, [{ n: 'BEFORE', c: 'mint', v: { cell: 3 } }], LK.OMEGA_D5_BASE)[0];
+    assert.equal(old.values.galaxymap, 'off', 'a look saved before there was a GALAXY MAP turns it on'); assert.equal(K.parseValues(D, { cell: 3, _d: 4 }).galaxymap, 'off', 'a stored copy from before turns it on');
+    let seed = 1; const roll = () => (seed = (seed * 16807) % 2147483647) / 2147483647; for (let k = 0; k < 200; k += 1) assert.equal(K.partyValues(D, roll, { ...D.defaults }, []).galaxymap, 'off', 'PARTY turns GALAXY MAP on');
+    // (Where one stands to read it, found with the setting on; then as it comes.)
+    const me = open({ on: false, nth: 3, plants, over: { galaxymap: 'on' } }), M = me.L(MAP); let page = null;
+    const set = (to) => (me.v = { ...me.v, galaxymap: to }), tell = () => { const p = me.O.omegaEngine.marks(me.state, me.v, me.env)?.posts; if (p !== undefined) page = p; };
+    const go = (many) => { for (let k = 0; k < many; k += 1) { me.step(); if (k % 3 === 0) me.draw(); tell(); } };
+    const turned = () => { const was = { ...me.cam() }; go(60); return moves(was, { ...me.cam() }); };
+    const come = () => { for (let k = 0; k < 400 && M.mapNow(me.g).rest < 1; k += 1) { me.step(); me.draw(); tell(); } go(3); };
+    const there = (when) => { const now = M.mapNow(me.g); assert.ok(now.rest === 1 && now.says !== null, `${when}: no map comes`); assert.ok(page !== null && page.names.length > 0, `${when}: the page is told no words`); };
+    set('off'); go(200); const free = turned(); assert.equal(M.mapNow(me.g).suns, 0, 'off, a map comes'); assert.ok(free > 1, `off, the view stands still (${free.toFixed(2)} cells a second)`);
+    set('on'); come(); there('turned on'); const held = turned(); assert.ok(held < 0.1, `the map is up and the view still turns (${held.toFixed(2)} cells a second)`);
+    set('off'); go(1); assert.deepEqual([M.mapNow(me.g).suns, M.mapNow(me.g).says], [0, null], 'turned off, the map is still there'); assert.equal(page.names.length, 0, 'turned off, the page still has its words');
+    go(90); const again = turned(); assert.ok(again > free / 2, `turned off, the view's turn is not given back (${again.toFixed(2)} cells a second, ${free.toFixed(2)} before)`);
+    set('on'); come(); there('turned on again'); set('off'); go(60); assert.equal(M.mapNow(me.g).suns, 0, 'turned off again, it is still there');
+    // `?galaxymap=1` in the address: the map for this tab, whatever the setting says and however often it is turned.
+    me.act(me.L(NAMES).MAP_ON); come(); there('asked in the address, the setting off'); set('on'); go(30); set('off'); go(30); there('asked in the address, then the setting turned on and off');
+    return `off as it comes; on, ${page.names.length} words and the view still; off, gone at the next step and turning ${again.toFixed(1)} cells a second (${free.toFixed(1)} before); old looks and PARTY leave it off; the address still works`;
+  },
 };
-const JOBS = [['1'], ['2'], ['3', '--part', '0'], ['3', '--part', '1'], ['3', '--part', '2'], ['4'], ['5', '--part', '0'], ['5', '--part', '1'], ['6']];
+const JOBS = [['1'], ['2'], ['3', '--part', '0'], ['3', '--part', '1'], ['3', '--part', '2'], ['4'], ['5', '--part', '0'], ['5', '--part', '1'], ['6'], ['7']];
 const child = (args) => new Promise((done) => { const c = spawn(process.execPath, [__filename, ...args], { stdio: ['ignore', 'pipe', 'pipe'] }); let out = ''; c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (out += d)); c.on('close', (code) => done([code, out])); });
 async function all(jobs, each) { const line = [...jobs]; await Promise.all(Array.from({ length: Math.max(1, Math.min(4, require('node:os').cpus().length)) }, async () => { while (line.length) await each(line.shift()); })); }
 (async () => {
