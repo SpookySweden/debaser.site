@@ -29,12 +29,12 @@ const PLANTS = [
   { n: 2, red: 'ONE', what: 'a sun with no light lifts the night', at: [[T, 'UNDER + ((mu - UNDER) * lit) / WHOLE_LIT', 'mu']] },
   { n: 3, red: 'HALVES', what: 'the ground goes by its first sun alone', at: [[T, 'return u1 > u2 ? u1 : u2;', 'return m1;']] },
   { n: 4, red: 'OWN', what: "the second's light in no colour", at: [[T, '(HUE[i] - 1) * groundTint', '(HUE[i] - 1) * 0']] },
-  { n: 5, red: 'DIM', what: 'a dim sun as bright as the first', at: [[T, 'LIT.light = 1 - (d1 > d2 ? d1 : d2) + (g1 > g2 ? g1 : g2);', 'LIT.light = 1;']] },
+  { n: 5, red: 'DIM', what: 'a dim sun as bright as the first', at: [[T, 'LIT.light = 1 - day + day * most;', 'LIT.light = 1;']] },
   { n: 6, red: 'DIM', what: 'a dim sun lights its ground as dim as a disc far off', at: [[T, 'Math.max(0, lit) ** 0.35 * t', 'Math.max(0, lit) * t']] },
   { n: 7, red: 'SLOPES', what: 'every slope in the level ground’s colour', at: [[G, 'sSide[s] = LIT.side * bare;', 'sSide[s] = LIT.level * bare;']] },
   { n: 8, red: 'SEA', what: 'one path of light', at: [[G, 'if (gl2 > gl) {', 'if (false) {']] },
-  { n: 9, red: 'SKY', what: "the sky goes by the first sun's colours alone", at: [[G, 'ofTwo = by2 / (', 'ofTwo = 0 * by2 / ('], [G, 'const high2 = second.lit2 * (', 'const high2 = 0 * second.lit2 * (']] },
-  { n: 10, red: 'SKY', what: "the sky's light goes with the first sun", at: [[G, 'const dayLit = second === undefined ? dayAt(mu1) : Math.max(', 'const dayLit = second === undefined ? dayAt(mu1) : Math.min(']] },
+  { n: 9, red: 'SKY', what: "the sky goes by the first sun's colours alone", at: [[G, 'ofTwo = by2 / (', 'ofTwo = 0 * by2 / ('], [G, 'second.lit2 * (0.05 * twoSky + lightAt(air, mu2))];', '0];'], [G, 'const high2 = second.lit2 * (', 'const high2 = 0 * second.lit2 * (']] },
+  { n: 10, red: 'SKY', what: "the sky's light goes with the first sun", at: [[G, 'const dayLit = second === undefined ? dayAt(mu1) : bothStrong(', 'const dayLit = second === undefined ? dayAt(mu1) : Math.min(']] },
   { n: 11, red: 'DISC', what: 'the sky goes over it', at: [[G, 'if (others === null) return;', 'return;']] },
   { n: 13, red: 'SHADOW', what: 'the shadows stay when their sun has set', at: [[G, 'return high * k <= 0 ? -1 : sunward(g, detail, qx, qy, qz, p[0], p[1], p[2], mu, sunLon, drift) * high * k;', 'return sunward(g, detail, qx, qy, qz, p[0], p[1], p[2], Math.max(mu, 0), sunLon, drift);']] },
   { n: 20, red: 'REST', what: 'samples taken by one sun drawn by two', at: [['rest.ts', ' || twoLit(s) !== twoLit(t)', '']] },
@@ -177,9 +177,12 @@ if (process.argv.includes('--plants')) {
       const conf = { kind: 'ocean', away: 1.006, clouds: true, sunInk: inkAt(h1) };
       const s = shot(conf, [0.09, -25], [0.37, 25], { ink: inkAt(h2), heats: [h1, h2] });
       const alone = shot(conf, [0.09, -25]);
+      // (Two lights in one air are added since 2026-12-25: a colour the sky of either has when that sun is alone there may be in it; one that neither has may not. Against its light: the two's sky is the brighter.)
+      const his = shot({ ...conf, sunInk: inkAt(h2) }, [0.37, 25]);
+      const cast = (c) => by(rgb(c)) / (12 + 0.3 * (c & 255) + 0.59 * ((c >>> 8) & 255) + 0.11 * ((c >>> 16) & 255));
       const ground = groundOf(s);
       let [n, sky] = [0, 0];
-      for (let i = 0; i < W * H; i += 1) if (!ground[i]) { sky += 1; if (by(rgb(s.px[i])) > 12 && by(rgb(alone.px[i])) <= 12) n += 1; }
+      for (let i = 0; i < W * H; i += 1) if (!ground[i]) { sky += 1; if (by(rgb(s.px[i])) > 12 && cast(s.px[i]) > 0.04 + Math.max(0, cast(alone.px[i]), cast(his.px[i]))) n += 1; }
       return [n, sky];
     });
     claim('STARS', cast.every(([n, sky]) => sky > 5000 && n < 0.01 * sky), `cells of the sky and its clouds gone green under a red sun and a yellow one: ${cast[0].join(' of ')}; gone blue under a yellow one and a red: ${cast[1].join(' of ')} (under one in a hundred)`);

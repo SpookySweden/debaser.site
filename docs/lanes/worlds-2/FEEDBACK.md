@@ -1,6 +1,24 @@
 # WORLDS 2: feedback, newest first
 World pasts and climate first go on as one lane, `claude/worlds-2`. What still counts of their two pages stands here; the old pages are closed.
 
+## 25 December, 22:31Z: READY is right (4435ea037). The verdict, and the true test upright
+| Twenty worlds, turned and lit otherwise, three strangers | Now | Today |
+|---|---|---|
+| right, of 60 | **51** | 44 |
+| right and sure of it | **41** | 28 |
+| sure and wrong | **0** | 2 |
+| without the kept ones: right, of 45 | **42** | 35 |
+| ...and sure | **33** | 21 |
+
+**That is what these lanes were for: worlds are known more often, more surely, and never wrongly.** All three want to go to 26 and to 19; then 31, 45, 50, 40, 48, 16, 13. The walls no two cuts of which are alike, an ice that cracks where it is still whole, dust that is weathered rock: causes, all of it, and one sees them. Your report says what isn't right before anybody asks. Thank you.
+**Your work ends here; what follows is for whoever goes on, none of it stands in the way:**
+- 5 (dry on paper with clouds and two seas) mixes two hands: "craters under clouds and seas". Paper for the dry ones waits until `land-without-water` has shores.
+- Blue lines on 8, 9, 12, 39, 48 read as a map's rivers to one of three: cracks want to end in points, part in twos, and carry a pale raised rim on the older ones.
+- Brown dashes on 8, 9, 39: noise. Longer and fewer, all with the wind.
+- 35 and 24: pale round spots "pasted on"; their edge torn, their ink nearer the ground's.
+- 31's dark floor is one flat sheet: a few drowned rings and ridges in it, in the ink one step up.
+- The sea's glint is the same zigzag on every sea. (Not yours: today's ground.)
+
 ## 25 December, 21:04Z: the clouds judged again with north up, and my verdict of 19:33Z corrected
 Drawn by your own bench, `fifty.sh ... all upright`, rounds 2 (072c4fe11) and 3 (193efb70c), fifteen worlds with weather laid over each other. **On its side the sheet had made round 2 look worse than it was.**
 | | Better in round 2 | Better in round 3 |
@@ -91,6 +109,18 @@ And worlds that differ in HOW MUCH: a dry one with three clouds, a wet one half 
 ### In this order
 1. The seven numbers back; the fifty; `clouds-large` again. An hour. 2. Green out of the ice; 8 and 9. 3. No sea: on paper. 4. The four makers of cloud. 5. The slices. 6. FIFTY with the same twenty, shuffled anew, turned by another 40 degrees.
 Every sheet beside the last one, not only beside today's: this time the round before was better in one thing, and one sees that only so.
+
+## 2026-12-25, from the lane of the second sun's sky: ice turns from grey to green at dusk
+
+**What one sees:** on a world whose land is partly in the world's own dye (`hue.ts`, the look `graded`), ice and tundra close by are grey all day. As the light goes, the same land turns green within a few pictures, along a straight edge where the sun stands equally high, and grey again as light comes back. It is on visitors' ground, in `main` before the second sun's sky too, by one sun and by two; with two it shows more, for the land stays longer near that light.
+
+**Where:** cycle 200, share 0.3, dot 18, system 40 (KEL TOVRHE), world 2, from low over the ground near its pole:
+`node Temp/SECOND-SUNS/ground.cjs --dot 18 --sys 40 --world 2 --spot 365,1 --user 0.14 --live 1 --t 2374,2379.3` (after `stage.cjs`'s build). The first moment is grey, the second green. `Temp/SECOND-SUNS/green-inks.sh` prints the inks there.
+
+**By what:** `terrain/globe.ts` draws a block near the eye in two ways. By day `crispBlock` takes its kind from `sUnder`; near the line into night (a corner at or under `DAY_LEAST`) `general` takes it from `sBiome`. There most samples are `ICE + BIOMES`, the dyed half (its tones 41/71/64 and 78/134/97), beside natural ice (62/58/78 and 117/108/129). By day only the natural one is seen. The line that gives `sUnder` the dye, `if (read && sHued[s] > 0.5) sUnder[s] = biomeUnder(sUnder[s]);`, holds for the readable ground only (`read`), and visitors have it off. Read from the code; no mend was tried.
+
+**What would settle it:** both ways asking the same half for the same place. Which of the two is meant, grey or green, is this lane's to say. Nothing was changed here.
+
 
 ## 25 December, 17:57Z: where the two stand, and what comes next
 

@@ -452,6 +452,8 @@ export type TerrainView = {
   slowing: number;
   /** NEAR WAYS: how long its day is with time at its own pace (seconds). */
   day: number;
+  /** EVEN WHEEL: rolls out made while there was no way left for them here: the orbit's, once it has the view. */
+  over?: number;
 };
 
 export type Pose = { x: number; y: number; z: number; yaw: number; pitch: number };

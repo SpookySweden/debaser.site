@@ -1,6 +1,33 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 00:52Z: AT ONCE, for ride 6's film: no clouds overhead while one is above them
+At 75 km coarse dotted clouds hang over one. The cause is a number of today's ground: `globe.ts` `DECK = 0.022` radii is 140 km, `DECK_FADE` 32 more; so the deck comes in overhead from 140 km down. **Where the new land is all one sees, the deck comes in from 12 km down and is whole at 8:** let the view carry that (a height told by your hand, none told: today's number), and use it in `over` alone (line 2559); where the clouds stand in the sky (`deckAt`) stays as it is, or they would change their size on the ground.
+Off, or on any world without the new land: every cell as today. Prove it by the 1,008 pictures, and by one still each at 75, 14, 10 and 3 km on 523: none, none, some, all.
+A bare ball from orbit is all right in this film. The real clouds, one layer from orbit to the bank, are being joined beside the line (`docs/lanes/weather-way/FEEDBACK.md`) and reach you with it. Tell the journey when this is pushed.
+
+## 26 December, 00:23Z: `owner-film` and the `owner-` stills, seen picture by picture: the way holds; NOT YET for the owner. Four things
+**Right:** from the web to the bank without a cut, no leap, the woods' edge torn, today's clouds fading as the ball grows, the last three seconds at the bank. The mark is quiet and clear.
+1. **A bare grey ball** stands where the world will be, from 9.75 to 9.95 s, with a ring of light round it; then it is the blue world in one picture. Either the world is dressed before one is near enough to see it as a disc, or it comes out of a point in its own colour. If today's page does it everywhere, say so: then it belongs to whoever has the bodies.
+2. **At 18.5 s the ground changes in ONE picture:** a great dark shade on the right goes out, and a slope of dark green is a yellow-green meadow (scene score 0.063, three times anything else in the film). Something of the near ground comes all at once: the finest square's ink against its parent's, or the sun's near sheet. A finer square must say what the one above it said; what is left over comes in by patches, as everywhere.
+3. **From 160 to 20 m the wooded slope is green fur:** one long drawn-out weave over the whole hill, no crown, no trunk. The crowns are the cure (they come into the line tonight behind their switch); till then a film over open land hides it, one more reason for 523.
+4. **The three stills show the wrong thing.** The river, for whose sake one stands there, is a corner of blue on the right; by night it can't be seen at all. **Take 523's bank, and turn so that the river leads away through the middle, in all three.** Evening: the lit part of the sky over the river, its light in the water; as it fell, an evening without rain, never clouds taken away (there are many evenings while its sun shines; if none is clear, another world). The foreground is all but black at that sun: ask for some 6 degrees, not 3. Night: an hour with open sky and stars; and a moon in the water, if that world has one.
+**The film itself needn't be made twice:** ride 6 of the journey goes to 523 tonight, on the same way. Cure 1 and 2 first, or it has them too; tell the journey as soon as they are pushed. Yours are then the three stills.
+
+## 25 December, 23:20Z: day, dusk and night are right; 523 is the world for the owner; what still keeps the switch off
+**Seen in full size: yes.** The dusk toward the sunset and away from it, stars at -8, the moon in the river (that picture is the finest of all), 501 under its golden tree, a wood with crowns at 160 m, the woods' edge torn. 24 worlds made and checked in 25 minutes. And a report that begins with what isn't right.
+1. **THE OWNER'S FILM IS UNIVERSE 523,** not 3010 or 501: golden ranges, a green valley between walls, a clear river, snow behind. **Twenty seconds by day without a cut, and from the same bank three stills: day, evening toward the sunset, night with stars** (and with a moon, if one stands there at that hour; none is put there). All on the page, DETAIL HIGH, 600 x 323. The sun at 0.55 and more by day: lower, half the bank lies in the shade of the slope behind one. The journey's ride 6 goes there as well (`docs/lanes/journey/FEEDBACK.md`).
+2. **What keeps the switch off is memory: 1,261 MB at the bank where 1,000 are the aim.** You have named the largest piece, the near things' pools and lists; it goes to the line's keeper today.
+3. **The store: 200 lands for every short universe. Decided: yes, but after the day of the bones,** for a change of the land's laws makes all of it stale at once, as you say. Until then the short ones go without, or lean for a single day that is shown.
+4. **The files' way to the site's machine is found:** `gh run download` there brought all 24 in 57 seconds, with the sign-in it has. `hour.cjs --gather` puts them together. So keep `--keep` and that form.
+5. Point 6 of your report, reeds in snow, goes to the line. Points 5 and 8 stay as they are.
+
+## 25 December, 23:19Z: the great ride needs you: please join `main` now, and say in ten lines how a ride gets its world
+The journey's ride 6, from the whole web to the grass by one wheel, goes to **your** world of the hour, without `land=soft`: then the CUT and the ball that turns another face, both from that key, should be gone. It begins as soon as one thing in the sky is cured, perhaps within the hour, and its film is made as if it were the owner's.
+1. **Join `main`, in a push of its own.** Since the land's memory landed there (c214f242f, 21:39Z) you and `main` clash in five files: `fly-the-land-file.ts`, `fly-the-land-on.ts`, `grown/record-live.ts`, `round/land-helper.ts`, `round/round.ts`. You hold an earlier state of the same cure (4814efa17), so `main`'s side is most likely right wherever both have it. The sky and the web meet you in the very same files; when this is done they are free of them. After it: off is `main`, and one landing.
+2. **At the head of your REPORT, ten lines for whoever rides, "HOW A RIDE GETS ITS WORLD":** which universe (one whose galaxy is a spiral, its sun still up at the bank half an hour after the ride begins, a green world with a river), its galaxy, system and planet; how the files of it are made on a rented machine and how long that takes; how the page is given them; where the clock has to stand; which switch.
+3. **Tried once by you,** on the plain page: from that galaxy seen whole to its system and on to its ball. That is the piece your own film leaves out. One still each for the galaxy, the sun, the ball.
+
 ## 25 December, 21:32Z: WHAT ONE WORLD COSTS NOW (b83facaa7), measured on GitHub's computers; and a store of lands in place of 144 a day
 | universe | cores, helpers | choosing | making and packing | in all | processor time | most memory over before | files |
 |---|---|---|---|---|---|---|---|
@@ -89,3 +116,23 @@ So among an hour's candidates a landing with 2.5 and more wins over one without,
 - **Small machines keep today's ground until there is a lighter land for them** (a laptop with some 1.2 GB free can't hold this one). So rule 5, who can't, doesn't, takes the memory in: by what the page can know, the card's name and what it grants, `deviceMemory` where a browser tells it, and pictures that stay over 25 ms.
 - **The lighter land is only on paper so far:** the ground's coats at half their size beyond the near ring, and near things to a shorter distance. Not less for everybody. Nothing of it is built before 1.0 stands.
 - **For whoever builds here:** squares go into the one store with its limit in bytes (`terrain/round/kept.ts`, with that branch), never into a second one beside it; and each MB on the card counts two to three times on a small chip (`docs/lanes/fly-the-land/FEEDBACK.md`).
+
+## 22:30Z, 25 December: A LIGHTER LAND FOR SMALL MACHINES, ON PAPER (nothing of it is built or measured)
+**For 1.2 GB free. By these sums it needs some 450 MB over the page without the land; today's land needs 1.56 GB at the bank, once at rest.** With the page itself (some 410 MB) that makes about 860 of the 1,200. How far a card of another make goes over what is asked of it isn't known; the sums take 2.2 to 3.3 times, as measured on one small Intel chip.
+
+| On the card, MB asked for | today | lighter |
+|---|---|---|
+| coats, heights, rivers, cuts | 173 (400 places in full, 442 KB each) | 43 (48 near ones in full; 200 beyond at half size, 111 KB each) |
+| the map's three | 39 | 7 (half size; let go near the ground) |
+| corners of the pieces | 45 | 11 (half as many, 16 bits) |
+| near things' rows | 46 | 12 (to a shorter distance, 16 bits) |
+| shadows, far nets, roof | 80 | 36 (half as fine, one far net less, no roof) |
+| **together; really, at 2.2 to 3.3 times** | **383; 840 to 1,260** | **108; 240 to 360** |
+
+In the tab the land holds some 420 MB today; lighter it would be about 175 (the sky's store 45 for 90 MB, one helper with 40 for two with 85, half the things). That one is a guess, not a sum.
+
+**What one would see:** ground beyond the near ring half as finely coated, softer shadows, small things ending sooner, no shade under the leaves' roof. Heights, rivers, causes and what stands where stay the same: it is the same world.
+
+**Who gets it:** by what the page can know: the card's name and what it grants, `deviceMemory`, pictures over 25 ms. Until it exists, small machines keep today's ground.
+
+**The same sums for everybody's land,** at 2.5 times what is asked: the map's sheets let go near the ground 98 MB; corners in 16 bits 56; near things' rows in 16 bits 58; rivers and cuts only where there is water some 45; 360 places for 400 43; heights in 16 bits 32. Together some 330: from 1.56 to about **1.2 GB** over the page. The aim of 1.0 needs some 200 more, out of the tab or the shadows.

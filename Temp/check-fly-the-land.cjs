@@ -81,7 +81,7 @@ async function wheel(T, rolls, until = 0) {
   for (let roll = 0; roll < rolls || (until > 0 && !(low?.up < 3) && Date.now() - t < until); roll += 1) for (let k = 0; k < 4; k += 1) {
     low = await T.ask('steps', { n: 1, each: 3, act: k === 0 && roll < rolls ? 'wheel-in' : null, hold: 0.05 }); const a = await T.cells(), s = await T.cells('behind'); let same = 0, hole = 0;
     for (let i = 0; i < a.length; i += 3) { const other = a[i] !== s[i] || a[i + 1] !== s[i + 1] || a[i + 2] !== s[i + 2]; if (!other && i / 3 >= 240 * 100) hole += 1; if (other) same += 1; } /* (what the page itself put there is seen: no land over it) */
-    seen += 1; if (same < 240 * 135 * 0.2) bare += 1; if (roll > 6 && hole > 0) holes += 1;
+    seen += 1; if (same < 240 * 135 * 0.2 && !(low.up > 1.5e6)) bare += 1; /* (From higher up the whole ball is in the picture, and its dark sea has the very colour of the small ball behind it.) */ if (roll > 6 && hole > 0) holes += 1;
   }
   return { bare, holes, seen, low, kinds: await T.ask('kinds') };
 }
