@@ -16,10 +16,12 @@ Seen in the page itself (built, mock data, `?journey=cloth`, an hour of 30 minut
 |---|---|---|---|
 | *before* (round 10) | yes, till it was stopped | a full rope | **over 9 GB at 172 s: stopped** |
 | *cures* (web-memory alone) | yes | **no web, only the coarse blown up** (`stills/proof-11-round-10-and-the-memory-alone.png`: left round 10, right the memory's; third row the way out) | 0.8 to 1.0 GB |
-| *seam* (with most of web-memory) | **no: stands still after 95 s,** at the same patch | | 0.7 to 1.2 |
-| *cloth* | CLOTHROW | | |
+| *seam* (with most of web-memory) | **no: stands still after 95 s,** at the same patch | threads there; at 100 million in only blocks, out the oblong | 0.7 to 1.2 |
+| *cloth* (one-cloth 2, no limit) | yes | **a full rope; web to every edge at all three places** (`stills/proof-11-the-cloth-and-the-seam-alone.png`: left this, right the seam's branch) | **5.1 to 8.6 GB** |
 | *joined* | **no: after 97 s** | threads there | 0.7 to 1.1 |
 | *joined*, the limit lifted | yes | threads there, to every edge | 1.0 to 1.3 |
+
+**At the page's own hour, 60 minutes, begun at minute 12, too:** the joined line asks for its last patch at 88 s, hears it at 94, and after that only the way to one galaxy is asked for, no patch and no leaf of the map's web, to the end of the run at 190 s and beyond.
 
 So the join didn't make it; the seam's branch had it already. **And the limit costs something by itself:** with web-memory alone nothing stands still, but in half a minute of rest the leaves of what one looks at don't come: four patches were asked for one after the other (77 to 109 s) before one leaf of the depth in the picture. This machine is slow (a patch 5 to 15 s), a visitor's is quicker; the order is the same.
 - **For the seam and web-memory together:** what the coming chain waits for has to count as in the picture, or the old chain's patches have to go one by one as the new ones come.
