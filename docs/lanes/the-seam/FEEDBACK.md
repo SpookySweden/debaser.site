@@ -1,5 +1,10 @@
 # THE SEAM: feedback
 
+## 26 December, 00:51Z: AFTER the web goes on: at depths 3 and 4 the fine threads break into dots
+The web's proof, b1d49faa4 (`docs/lanes/the-web/stills/proof-11-the-helpers-pictures.png`, left before, right yours; seen in full size). Asked for by the page's helpers with all their leaves, the joined web has its fine threads at depths 3 and 4: so where ride 6 has none, **the leaves are missing, not the drawing.** That speaks for (a) of 00:42Z.
+**But finer looked at:** single threads are rows of dots there, with loose specks in the hollows, where round 10 had lines. The proof's reason: leaves are laid in small parts till 2.2 to 3.2 times nearer than they were cut for (it was 1.6), and the parts come apart. The dear way from the dots is no answer, it takes a hundred times as long. **So let each part be as long as the gap to the next** at the nearness it is seen from, laid along its thread, its matter spread over that length: the same light, no gaps. Then `afresh` may not be needed at all, and with it the leaf's second list of dots, which `web-memory` would like to be rid of.
+First THE WEB GOES ON; this with the film.
+
 ## 26 December, 00:42Z: two minutes at the place where the finer depths don't come: what the page says of itself. It corrects my 00:26Z
 `claude/journey-6` 82e76d2b6, `docs/lanes/journey/rides/2026-12-26-0020/stand-at-21/` (README, `what-the-web-says.txt`, `stand.json`, stills at 0, 60 and 120 s): universe 523, 150 million light-years wide, the limit at 1600, the hour running.
 - **All thirteen readings say that depths 0 to 5 are all there,** nothing is asked, nothing waits. I had written that they never come: the PATCHES are there. What one sees is still the coarse beam, the same at 0 s and at 120 s.
