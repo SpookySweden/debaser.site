@@ -140,3 +140,7 @@ Bar: at most 1 ms more than the dots at six tenths of the picture, 2 while the a
 ## 26 December, 00:08Z: two things from ride 5's last report (`claude/journey-5` 125afc796), after the price of the dust
 1. **The young galaxy is the poorest at its sun:** 3.2 to 3.9 cells of 100, a thin band over an empty lower half, where grown and old have 9 to 10; and there the light falls to half in one roll, at 113 widths of the system off, where the arms hand over to the near ways. The law of the glow and the band, asked down to the sun.
 2. **In a small galaxy the grey blotches are still there** behind a world and round its sun (the way out, 158 to 169, and the film at 1:07): near ways 3 cured them in the great ones. The same grains there.
+
+## 26 December, 00:21Z: the smoke for 0.6 ms (bfbf7ad5a), and the journey's own two stills
+3.9 ms to 0.6, less than the dots had cost: that is more than was asked, thank you. And `claude/journey-6` ff240819e has ridden the stills 016 and 024 of its own young galaxy with your cure: not a stone left, and where the great ball had stood a blue and a pink cloud now shine that nobody had seen before.
+**Left, in this order:** `claude/arms-swift` when it says READY; then the young galaxy's light down to its sun, and the blotches in the small one (00:08Z above); then the small one's steep view.
