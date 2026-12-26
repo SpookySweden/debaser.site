@@ -6,7 +6,7 @@
  *   LOST     both gone: what was there stays, the rest is null (the parent is drawn), nothing throws; one gone: the other is told
  *   DEAD     from 5 km, with helpers that never answer: cell for cell the parents' picture, no hole
  *   NEW      the ball of a world that has no file: all 102 squares come, none twice, and by two helpers they are to the last bit what one alone tells
- *   WASTE    the 224 squares of a view, levels 4 to 7: hardly any land is let go and grown again (some 440 pieces are needed; 650 at the most)
+ *   WASTE    the squares of a view, levels 4 to 7: hardly any land is let go and grown again: 2.9 pieces a square at the most (that was 650 for the 224 squares a view once had; told as a number it let the fault through when the view needed 174)
  *   FILE     the prepared world's two files give back every ink and every share, and are not over 1.1 MB
  *   ROOM     more wanted at once than the store holds: all of it comes all the same, and is let go once it has been used
  *   STILL    squares are asked for, none comes and no helper says it is at work for fifteen seconds: one is started afresh, the other told; not while a world is still being made, nor in a page nobody sees; patience grows, and with a real helper that hangs half way all squares come, the same
@@ -37,7 +37,7 @@ const CLAIMS = {
   },
   async DEAD(plant) { return run('dead.cjs', plant ? ['--empty'] : []); },
   async NEW(plant) { const a = plant ? ['--plant', plant] : [], [p, q] = await Promise.all([run('ball-new.cjs', ['ocean:1', ...a]), run('ball-new.cjs', ['ocean:1', '--one'])]), w = (t) => t.trim().split(' ').pop(); return [p[0] && q[0] && w(p[1]) === w(q[1]), `${p[1]} || one alone: ${w(q[1])}`]; },
-  async WASTE(plant) { const [ok, t] = await run('view.cjs', ['4567', ...(plant ? ['--plant', plant] : [])]), n = +(/(\d+) pieces grown/.exec(t)?.[1] ?? 1e9), all = /(\d+) of (\d+) squares/.exec(t); return [ok && n <= 650 && all !== null && all[1] === all[2], t]; },
+  async WASTE(plant) { const [ok, t] = await run('view.cjs', ['4567', ...(plant ? ['--plant', plant] : [])]), n = +(/(\d+) pieces grown/.exec(t)?.[1] ?? 1e9), all = /(\d+) of (\d+) squares/.exec(t); return [ok && all !== null && n <= 2.9 * +all[2] && all[1] === all[2], `${t} (${(n / +(all?.[2] ?? 1)).toFixed(2)} a square, 2.9 at the most)`]; },
   async FILE(plant) { const [ok, t] = await run('pack.cjs', ['--look', ...(plant ? ['--plant', plant] : [])]), kb = [...t.matchAll(/(\d+) KB/g)].reduce((s, m) => s + +m[1], 0); const size = ['paper.bin', 'shares.bin'].reduce((s, f) => s + fs.statSync(path.join(ROOT, 'public/land', f)).size, 0) / 1e6; void kb; return [ok && size < 1.1, `${size.toFixed(2)} MB; ${t.split(' | ').pop()}`]; },
   /** Helpers without work end, what came stays, and they begin anew when something is wanted, told all of it. */
   async REST(plant) {

@@ -45,7 +45,18 @@ Two rides of the line, one of each other. The card holds 389, 382 and 365. The h
 - **Of a program that broke** it shows the first line with its error, not the last three of nothing.
 - **PAGE** is judged by a count (is what the page hands out the very square that came? 0 of 16,050 are copies) and by its work in the middle and one in twenty against a ruler of fixed work beside it (0.2 and 0.3 rulers, 1 allowed). One in a thousand is only told. **Its planted fault had rotted:** the words it changes were long gone, so nothing was planted. It is seen again, by count and by ruler.
 - **With lit rock on** SAME told 36 parents that weren't the sum of their sixteen: rubble is told outright by walls, as rock is, and this reader didn't know. Now 0; all squares byte for byte.
+- **Green three times on three fresh computers** (GitHub, run 51902858511). The run with the faults told one unseen: **WASTE's bound** was a number, 650 pieces, made when a view needed 224 squares; it needs 174 now, and the fault (545) slipped under it. The same bound by the square, 2.9: true order 2.7, the fault 2.95 to 3.1.
 - **QUIET of `check-fly-the-land`** was red by my own mend of last night: `main` loads the switch's two files itself by now. It asks now that nothing else of the land comes without the key; its fault is seen (50 files).
+
+### The closed wood's first step, counted before it is built (`Temp/over-the-crowns/lots.cjs`): smaller lots save an eighth, not half
+The feedback reckoned nine faces a tree where seventeen are sent, and asked to count first. All round the landing, 30,752 trees on 295 squares (the thin wood, 104 trees a square):
+| From | a form for a whole square | for lots of 64 | of 32 | of 16 |
+|---|---|---|---|---|
+| 300 m | 437,730 faces, 349 calls | 380,802, 817 | 360,084, 1,535 | 340,608, 2,916 |
+| 100 m | 559,218, 353 | 485,088, 821 | 461,430, 1,546 | 439,764, 2,949 |
+| 17 m | 560,460, 352 | 490,374, 819 | 465,672, 1,537 | 445,128, 2,921 |
+
+So few trees go out in a form that isn't theirs: 1.1 forms a tree now, 1.07 with lots of 64. What costs is the forms themselves. **Not built, for that reason:** it saves 13 in 100 for more than twice the calls, and where a tree is still coming in (half seen through) another order of drawing is another picture, so "0 cells" can't be promised. The feedback's second step, the far wood as the land's own skin, is where the faces are.
 
 ## Where each branch stands
 | Branch | |
