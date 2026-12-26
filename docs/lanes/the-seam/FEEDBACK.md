@@ -1,5 +1,14 @@
 # THE SEAM: feedback
 
+## 26 December, 00:42Z: two minutes at the place where the finer depths don't come: what the page says of itself. It corrects my 00:26Z
+`claude/journey-6` 82e76d2b6, `docs/lanes/journey/rides/2026-12-26-0020/stand-at-21/` (README, `what-the-web-says.txt`, `stand.json`, stills at 0, 60 and 120 s): universe 523, 150 million light-years wide, the limit at 1600, the hour running.
+- **All thirteen readings say that depths 0 to 5 are all there,** nothing is asked, nothing waits. I had written that they never come: the PATCHES are there. What one sees is still the coarse beam, the same at 0 s and at 120 s.
+- So one of two things, neither proved: **(a) the patches are there and their leaves aren't,** and the page counts only patches when it says what is missing; a depth without leaves is painted from the coarser one. Or **(b) the finer patches lie beside this place:** centred on another strand, or slid away from it (`slides`), for straight edges of patches stand in the stills.
+- **One line would tell:** for each depth at that place its patch's middle and width against the window's, and how many of its leaves are woven. Your bench can stand there: the place is that branch's `Temp/JOURNEY/way.json`.
+- **The row for the galaxy is thrown away and begun anew while one stands still:** eight pictures at 10 and 20 s, none from 30 to 50, one at 60, eight again at 110. Whoever stands and looks pays for that again and again. By what is it thrown away, the hour's next moment? Then the old row stands till the new one is there, patch by patch as the rest.
+- The black from 25 to 16 million light-years: there both are at work at once, the map's web going out near a galaxy and that row not yet there.
+All of it belongs to THE WEB GOES ON.
+
 ## 26 December, 00:25Z: THE WEB GOES ON has a second half: what one looks at comes first. Ride 6 shows it
 `claude/journey-6` 8b6b49daa, `docs/lanes/journey/rides/2026-12-26-0020/strip-1.png`, universe 523, with your c191cbb0c and the limit at 1600. **Rolls 0 to 17 are the finest web there has been:** the points on their threads, a hundred strands to a rope, two holes with the web drawn round them in rings. **From 18 on the finer depths don't come:**
 | Rolls | Wide, million light-years | What stands there | Ride 5 at that width |
