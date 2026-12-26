@@ -113,11 +113,13 @@ export function kindAt(p: Past | undefined, x: number, y: number, z: number, h: 
   return steep > 0.03 ? DEAD.ROCK : h < 0 ? DEAD.FLOOD : h > 0.2 ? DEAD.HIGH : DEAD.DUST;
 }
 
+/** Bare rock ends where the ground gets gentler: so much more or less steep it counts there, by the same noise, or on a wide even slope it ended in a ruled line. */
+const FRAYED = 0.32;
 /** ...of sample `k` of a square that is torn (`off`). (A gorge's floor and a long scarp are told as a line on ball and map alone, `cell`, and stay where they are: below that they are ground like all other.) */
 export function tornAt(p: Past | undefined, x: number, y: number, z: number, h: number, slope: number, lava: boolean, tear: number, cell: number, step: number, off: Float64Array | null, k: number): DeadKind {
   if (off === null) return kindAt(p, x, y, z, h, slope, lava, tear, cell, step);
   if (cell > 0 && p !== undefined) { const line = lineAt(p, x, y, z, 0.75 * cell); if (line > 0) return line === 1 ? DEAD.GORGE : DEAD.ROCK; }
-  const o = k * FIELDS; return kindAt(p, x + off[o], y + off[o + 1], z + off[o + 2], h, slope, lava, tear + off[o + 3], 0, step);
+  const o = k * FIELDS; return kindAt(p, x + off[o], y + off[o + 1], z + off[o + 2], h, slope * Math.max(0.3, 1 - FRAYED * off[o + 3]), lava, tear + off[o + 3], 0, step);
 }
 
 /** Its small craters: as many as its past has; a world whose past isn't told has old ground's. */
