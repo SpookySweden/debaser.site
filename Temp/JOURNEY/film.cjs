@@ -7,7 +7,7 @@ const fs = require('node:fs'), path = require('node:path');
 const { COPY, NEXT, env, WAY, SEARCH } = require('./ride.cjs');
 const arg = (name, or) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : or);
 const out = path.resolve(process.argv[2]), most = Number(arg('--most', 999)), way = JSON.parse(fs.readFileSync(WAY, 'utf8')); way.minute = way.film?.minute ?? way.minute; // (another minute than the ride's: this way takes less of the hour, and the sun is to stand as high at the bank)
-const [CELL, W, H, FPS, PORT, A_ROLL] = [4, 480, 270, 30, 4597, 15], CAP = { plain: 6, galaxy: 40, rest: 60 }, sleep = (ms) => new Promise((go) => setTimeout(go, ms));
+const [CELL, W, H, FPS, PORT, A_ROLL] = [4, 480, 270, 30, 4597 + Number(arg('--port', 0)), 15], CAP = { plain: 6, galaxy: 40, rest: 60 }, sleep = (ms) => new Promise((go) => setTimeout(go, ms));
 /** Where one rests, in this order: the first roll at which it is true. */
 const RESTS = [
   ['the opening view, the whole map', (s) => !s.outside && !s.inside && s.z >= 1],
@@ -38,6 +38,7 @@ const RESTS = [
         constructor(...a) { super(...a); this.addEventListener('message', (e) => { if (e.data?.type === 'failed') window.__failed = String(e.data.message); if (this === sky && (e.data?.type === 'drawn' || e.data?.type === 'failed')) { drawn?.(); drawn = null; } }); }
         postMessage(m, ...rest) {
           if (m?.type === 'init' && m.engine === 'cyclical') { sky = this; super.postMessage({ type: '__clock', at: Date.now() }); }
+          if (this === sky && gated && m?.type === 'action' && m.at !== undefined) m = { ...m, at: moment }; // (EVEN WHEEL: a roll's own time, by the film's clock as the pictures')
           if (this === sky && m?.type === 'step') { pointer = m.pointer; if (gated && m.film === undefined) m = { ...m, film: { at: window.__at, dt: 1 / 30 } }; }
           super.postMessage(m, ...rest);
         }
@@ -53,7 +54,7 @@ const RESTS = [
     const page = await context.newPage();
     page.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));
     page.on('crash', () => errors.push('THE PAGE CRASHED'));
-    await page.goto(`http://localhost:${PORT}/forum${SEARCH(way, '?journey=1&land=soft')}`, { waitUntil: 'load', timeout: 120_000 });
+    await page.goto(`http://localhost:${PORT}/forum${SEARCH(way, '?journey=1&land=soft')}${process.argv.includes('--beats') ? '' : '&wheel=1'}`, { waitUntil: 'load', timeout: 120_000 });
     await page.waitForSelector('.backdrop-canvas', { timeout: 40_000 });
     let thread = null;
     for (let k = 0; k < 200 && thread === null; k += 1) { for (const w of page.workers()) if (await w.evaluate(() => self.__isSky === true && self.__map !== undefined).catch(() => false)) thread = w; if (thread === null) await sleep(300); }
