@@ -50,8 +50,11 @@ const STANDS_IN = 1.6e6;
  * lower than so much of the way that is left. */
 const GLIDES = 1.5, LOOKS_ROUND = 0.8, OFF = 0.7;
 /** WHERE ONE COMES DOWN IS ASKED FOUR TIMES, from under these heights (metres), each time so far about (radians) as one still can be taken: at first the day is in reach from the middle of the night. For from high up the world turns under one a hundred
- * times as fast as when one stands there, and how far on its sun will be hangs on how fast one falls: so it is told out of how fast it turns now, for so many seconds more (`LEFT`), and told again (`LEFT` measured on two worlds, one turning four times as fast as the other: 2.8 and 2.2 seconds of the first two rounds' turning were still to come, 0.86 and 0.4 of the others'). On the ground it goes on by `STAYS` while one looks round. */
-const ROUNDS = [Infinity, 2.5e6, 7e5, 1.3e5] as const, REACH = [1.35, 0.65, 0.19, 0.035] as const, LEFT = [2.6, 2.1, 0.86, 0.4] as const, MOST_LEFT = 2.3, STAYS = 0.3;
+ * times as fast as when one stands there, so how far on its sun will be hangs on how fast one falls. It turns by h / (h + `HALF_AS_FAST`) of what it does far out (measured on the way down, 8,000 to 11 km: within a few in a hundred), and one falls by so much of
+ * one's height a second (`FALLS`, until it is seen how fast): out of the two comes what is still to turn. On the ground it goes on by `STAYS` while one looks round. */
+const ROUNDS = [Infinity, 2.5e6, 7e5, 1.3e5] as const, REACH = [1.35, 0.65, 0.19, 0.035] as const, HALF_AS_FAST = 7.44e5, FALLS = 2, MOST_LEFT = 2.3, STAYS = 0.3;
+/** Seconds' worth of the present turning that are still to come for one so high up (metres) who falls so fast. */
+const leftOf = (high: number, falls: number): number => ((1 + HALF_AS_FAST / high) * Math.log(1 + high / HALF_AS_FAST)) / falls;
 /** A sun that has gone so far from one picture to the next (radians) hasn't turned: it was another view's, and what was asked for that one is asked anew. */
 const LEAP = 0.2;
 /** ...and it is believed once it has gone the same way so many times running: in the first pictures over a world its sun was still another's, and one was sent into the night by it. */
@@ -150,13 +153,15 @@ export function makeDeadHand(): DeadLandHand {
   /** The camera's own floor given back, and one who stood lower lifted to it. */
   const giveBack = (c: TerrainCamera): void => { if (floor > 0 && c.floor !== floor) { c.floor = floor; c.lhAim = Math.max(c.lhAim, Math.log(floor)); } };
   /** Where the fall goes: told by a helper for the sun as it will stand, and once more as one nears. */
-  let points_ = false, sunWas: Three | null = null, sunTurns: Three = [0, 0, 0], turning = 0, since = 0, steady = 0;
+  let points_ = false, sunWas: Three | null = null, sunTurns: Three = [0, 0, 0], turning = 0, since = 0, steady = 0, falls_ = FALLS, upWas = NaN;
   const landing = (c: TerrainCamera): Stand | null => {
     const sun = SEEN.look?.sun; if (sun === undefined || files === null) return null;
+    // (How fast one falls, over the last seconds; not while one stands still for land or hasn't begun.)
+    if (gone > 0) { const by = Math.log(upWas / up) / gone; if (by > 0.2 && by < 8) falls_ += (by - falls_) * Math.min(1, gone / 2.5); upWas = up; }
     since += gone; if (sunWas !== null) { const a = cross(sunWas, sun), l = Math.hypot(...a); if (l > LEAP || dot(sunWas, sun) < 0) { sunWas = null; turning = steady = 0; files.fallsTo('anew'); } else if (l > 1e-7) { const to: Three = [a[0] / l, a[1] / l, a[2] / l]; steady = dot(to, sunTurns) > 0.95 ? steady + 1 : 1; sunTurns = to; turning = l / Math.max(since, 0.016); since = 0; } }
     if (sunWas === null) since = 0; sunWas = [sun[0], sun[1], sun[2]];
     if (steady < STEADY && up > ROUNDS[3]) return files.fallsTo(null);
-    let n = 0; while (n < 3 && up < ROUNDS[n + 1]) n += 1; const on = Math.min(MOST_LEFT, turning * LEFT[n]); return files.fallsTo({ at: [c.g[0], c.g[1], c.g[2]], sun: unit(turnedBy(sun, sunTurns, on)), later: unit(turnedBy(sun, sunTurns, on + STAYS)), wide: REACH[n], round: n });
+    let n = 0; while (n < 3 && up < ROUNDS[n + 1]) n += 1; const on = Math.min(MOST_LEFT, turning * leftOf(up, falls_)); return files.fallsTo({ at: [c.g[0], c.g[1], c.g[2]], sun: unit(turnedBy(sun, sunTurns, on)), later: unit(turnedBy(sun, sunTurns, on + STAYS)), wide: REACH[n], round: n });
   };
   const overLand = (t: TerrainView, p: Stand | null): void => {
     const c = t.c, h = Math.exp(c.lh), dt = Math.min(0.1, gone); SEEN.camera = c; c.floor = STAND / RADIUS;
