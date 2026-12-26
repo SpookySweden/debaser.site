@@ -806,21 +806,32 @@ function seenHole(state: CyclicalState, k: number): { x: number; y: number; mass
   if (body === null) return { x: rails.holeX[k], y: rails.holeY[k], mass: rails.holeMass[k] };
   return body.first ? { x: fold(body.x, W), y: fold(body.y, H), mass: body.mass } : null;
 }
-/** What the map says of itself to its holes. */
-function holesAsk(state: CyclicalState, view: View, low: View, w: number, h: number): HolesAsk {
+/** What the map says of itself to its holes. `then`: at another moment than the picture's, a little before it or after: by that and the camera alone. */
+function holesAsk(state: CyclicalState, view: View, low: View, w: number, h: number, then: number | null = null): HolesAsk {
   const { cycle, rails } = state;
-  const size = low.s / (low.k / lensOf(state));
+  const lens = lensOf(state);
+  const size = low.s / (low.k / lens);
   const traits = view.z >= ZOOM.smudgeFrom ? traitsOf(cycle) : NO_TRAITS;
   const dwarfs = DWARFS.on ? dwarfsOf(cycle) : null;
   const flags = MEET.on ? (pairsAt(state)?.flags ?? null) : null;
+  const f = then ?? rails.f;
+  const ground = state.ground === 0 ? pixel(0, 0, 0) : state.ground;
+  // (The whole map stays the whole map as it spreads.)
+  const whole = Math.abs(view.z * view.k - 1) < 1e-9;
   return {
-    w, h, f: rails.f, minutes: state.minutes, ground: state.ground === 0 ? pixel(0, 0, 0) : state.ground, s: low.s, flat: null, of: cycle,
+    w, h, f, minutes: state.minutes, ground, s: low.s, flat: null, of: cycle,
     cell: (x, y) => ({ x: x * low.s - low.ox, y: y * low.s - low.oy }),
-    // (`f`: at another moment than the picture's, a little before it: by that and the view alone.)
-    disc: (mass, grown, f) => discOf(mass, f === undefined ? size : low.s / mapSpread(state.n, f), h) * grown, grown: (k, f = rails.f) => grownOf(cycle, f, k),
-    ink: (i, f) => (f === undefined ? inkOf(state, i, null, 0, dwarfs) : inkThen(state, i, dwarfs, f)), palette: state.palette, layer: SEEING.layer, size: (i) => (traits.length > i ? smudgeRadius(view.z, traits[i]) * longOf(view.z) * 0.7 : 0.6), one: (i, f) => (f === undefined ? flags !== null && flags[i] !== 0 && oneWith(state, i) !== i : flags !== null && oneWithAt(state, i, f)),
+    disc: (mass, grown) => discOf(mass, size, h) * grown, grown: (k) => grownOf(cycle, f, k),
+    ink: (i) => (then === null ? inkOf(state, i, null, 0, dwarfs) : inkThen(state, i, dwarfs, then)), size: (i) => (traits.length > i ? smudgeRadius(view.z, traits[i]) * longOf(view.z) * 0.7 : 0.6),
+    one: (i) => flags !== null && (then === null ? flags[i] !== 0 && oneWith(state, i) !== i : oneWithAt(state, i, then)),
     // (Shown once but filling the picture, the map still has its holes at either border: every copy that shows is drawn, so none leaves at one side to come in at the other.)
     ...(low.free || (low.s * W >= w && low.s * H >= h) ? { ws: low.s * W, hs: low.s * H } : { ws: 0, hs: 0 }), near: view.z >= ZOOM.smudgeFrom,
+    at: (t) => {
+      const k = mapSpread(state.n, t) * lens;
+      const seen = k === view.k ? view : viewAt(w, h, { x: view.cx, y: view.cy, z: whole ? 1 / k : view.z, lift: view.lift }, k);
+      return holesAsk(state, seen, k === view.k ? low : lowView(w, h, seen), w, h, t);
+    },
+    look: [w, h, whole ? 'whole' : view.z, view.cx, view.cy, view.lift, lens, state.minutes, ground, state.palette, SEEING.layer],
   };
 }
 const holeDisc = (cycle: Cycle & HolePlaces, rails: SeenRails, k: number, s: number, h = 0): number => (rails.flat === true ? darkDisc(cycle, rails, k, rails.holeMass[k], s, h) : discOf(rails.holeMass[k], s, h) * grownOf(cycle, rails.f, k));

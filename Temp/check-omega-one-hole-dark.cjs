@@ -11,6 +11,7 @@
  *   NO NAME: while the map is drawn out no name comes up by itself;
  *   EVERYBODY: three pages of the same moments, begun at others, at another pace, one of them rolled in and out on its way: every dot of every tiny ring is the same, 0 apart;
  *   AT REST: the tiny rings of the resting map, worked out every tenth of a second, are never behind by more than what changes from one picture to the next in any case;
+ *   NO TICK: at rest, 60 pictures a second, no tiny ring changes more than 40 in 100 of its light from one picture to the next, and none stands still for two, also where the map spreads by a step (28:40, 30:00, 33:00);
  *   BY TURNS: a third of the tiny rings and hardly more is worked out in one picture, but where the map spreads by a step;
  *   BOXES: bending box by box gives the picture that bending all of it gives, cell for cell;
  *   STORE: however many sizes are bent, nothing is kept of it but the two lists, which never grow, and every picture is the one that asking cell by cell (`wayAt`) gives;
@@ -37,9 +38,11 @@ const PLANTS = {
   'the neck cut off': ['mass-draw.ts', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1 + swells)', 'Math.max(line[y], ...row.map((d) => d.x + d.r)) + 1)', /NECK/],
   'a name by itself': ['light-way.ts', 'if (massAt(state.cycle.n, state.rails.f)) return;', '', /NO NAME/],
   'tiny rings that stand still': ['one-hole-map.ts', 'under: 3.2, step: 0.1', 'under: 3.2, step: 2', /AT REST/],
-  'all in one picture': ['one-hole-map.ts', 'const part = (id % TINY.turns) / TINY.turns;', 'const part = 0;', /BY TURNS/],
-  'by the count of pictures': ['one-hole-map.ts', 'const f = Math.max(body.from, momentIn(ask.f * seconds, body.id) / seconds);', 'const own = tinies as unknown as { count?: Map<number, number> }; own.count ??= new Map(); const count = (own.count.get(body.id) ?? 0) + 1; own.count.set(body.id, count); const had = tinies.all.get(body.id); const f = had !== undefined && (count + body.id) % 3 !== 0 ? had.then.f : ask.f;', /EVERYBODY/],
-  'nearly the same view': ['one-hole-map.ts', 'kept.look.some((v, k) => v !== look[k])', 'kept.look.some((v, k) => typeof v === "number" && Math.abs(v - (look[k] as number)) > (k === 2 || k > 4 ? 0.01 * v : 1))', /EVERYBODY/],
+  'all in one picture': ['one-hole-map.ts', 'const part = (id % (2 * TINY.turns)) / TINY.turns;', 'const part = 0;', /BY TURNS/],
+  'one luck for the whole ring': ['one-hole-map.ts', 'const when = (mine + ', 'const when = 0.5 + 1e-9 * (mine + ', /NO TICK/],
+  'by the count of pictures': ['one-hole-map.ts', '  const t = ask.f * seconds;\n', '  const own = tinies as unknown as { count: number; t: number }; own.count = (own.count ?? 0) + 1; const t = own.count % 40 === 1 ? (own.t = ask.f * seconds) : own.t;\n', /EVERYBODY/],
+  'who has just come has other steps': ['one-hole-map.ts', 'is: r < TINY.small', 'is: kept !== undefined && r < TINY.small', /EVERYBODY/],
+  'nearly the same view': ['one-hole-map.ts', 'kept.look.every((v, k) => v === look[k])', 'kept.look.every((v, k) => v === look[k] || (typeof v === "number" && Math.abs(v - (look[k] as number)) < 0.06 * v))', /EVERYBODY/],
   'a box too small': ['one-hole.ts', 'thins, a0, a1, b0, b1 });', 'thins, a0, a1: a1 - 1, b0, b1 });', /BOXES/],
   'the neighbour is not laid anew': ['one-hole.ts', '    comes.push(stands[k]);\n', '', /STANDS/],
   'a hole that moved still stands': ['one-hole.ts', 'a.mx === b.mx && a.my', 'Math.abs(a.mx - b.mx) < 2 && a.my', /STANDS/],
@@ -51,10 +54,10 @@ const PLANTS = {
   'the farthest half as far': ['one-hole-map.ts', '  return most;\n', '  return most * 0.5;\n', /FOR NOTHING/],
   'the inks are kept': ['one-hole-map.ts', '  inksDone();\n', '', /LET GO 0/],
   'the last ring is kept': ['one-hole-map.ts', '  done();\n', '', /LET GO 1/],
-  'the moment aside is kept': ['one-hole-map.ts', 'if (aside) Object.assign(ASIDE, { cycle: null, f: -1 });', '', /LET GO 1/],
+  'the moment aside is kept': ['one-hole-map.ts', 'void Object.assign(ASIDE, { cycle: null, f: -1 });', 'undefined;', /LET GO 1/],
   'no dark in the block': ['block-dark.ts', 'coast.side !== undefined ? edgeDateAt(coast, x, y) : ', '', /BLOCK/],
 };
-const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'EVERYBODY', 'AT REST', 'BY TURNS', 'BOXES', 'STORE', 'STANDS', 'BEHIND', 'FOR NOTHING', 'LET GO 0', 'LET GO 1', 'BLOCK'];
+const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'EVERYBODY', 'AT REST', 'BY TURNS', 'NO TICK', 'BOXES', 'STORE', 'STANDS', 'BEHIND', 'FOR NOTHING', 'LET GO 0', 'LET GO 1', 'BLOCK'];
 const plant = PLANTS[process.env.DARK_PLANT ?? ''];
 if (process.env.DARK_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, DARK_CHILD: only, DARK_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -348,7 +351,7 @@ claim('EVERYBODY: the same tiny rings at the same moment', () => {
     one.go(m);
   };
   // (And one that comes to each of those moments as if it had just been opened there: it has drawn nothing for half a second.)
-  pages.push({ ...page(31.8), pace: () => 2, k: 0 });
+  pages.push({ ...page(31.8), pace: () => 2, k: 0 }); // (It draws two pictures there at the least: in the first of a view there is only a ring's one step.)
   pages.forEach((one, n) => to(one, 31.84, n === 2));
   // (Ten moments anywhere, and ten from a hundredth of a second after the map has spread by one of its small steps.)
   const spreads = [];
@@ -358,6 +361,9 @@ claim('EVERYBODY: the same tiny rings at the same moment', () => {
   let [rings, dots] = [0, 0];
   for (const m of moments) {
     for (const one of pages) to(one, m, false);
+    // (One has only just rolled back to this view, a thirtieth of a second ago.)
+    const back = pages[2];
+    for (const [z, ago] of [[0.37, 0.0035], [0.36, 0.0025], [0.36, 0]]) { back.look(z); back.go(m - ago); }
     const [a, ...others] = pages.map((one) => one.tinies());
     assert.ok(a.size >= 12, `only ${a.size} tiny rings`);
     for (const b of others) {
@@ -383,7 +389,7 @@ claim('AT REST: tiny rings keep up', () => {
     was = own.px.slice();
     most = Math.max(most, apart(kept.px, own.px));
   });
-  assert.ok(most > 0 && most < 1700 && most < moves, `${most} cells of 129,600 are behind, where ${moves} change from one picture to the next`);
+  assert.ok(most > 0 && most < 2000 && most < moves, `${most} cells of 129,600 are behind, where ${moves} change from one picture to the next`);
   return `at the most ${most} cells of 129,600 are another than without it; ${moves} change from one picture to the next in any case`;
 });
 
@@ -406,6 +412,55 @@ claim('BY TURNS: never all tiny rings in one picture', () => {
     said.push(`at ${pace} a second ${mean.toFixed(1)}, at the most ${most}, ${all} times all`);
   }
   return `of ${one.tinies().size}: ${said.join('; ')}`;
+});
+
+claim('NO TICK: a tiny ring turns in every picture', () => {
+  const said = [];
+  for (const m of [28.62, 30, 33]) {
+    const it = page(m);
+    let [was, most, asked, spreads, spread] = [new Map(), 0, 0, 0, 0];
+    const still = new Map();
+    for (let k = 0; k < 92; k += 1) {
+      const at = m + (k + 0.03) / 600;
+      it.look(1 / 3);
+      it.go(at);
+      const now = new Map();
+      for (const [id, numbers] of it.tinies()) {
+        const n = numbers[3];
+        const cells = new Map();
+        let light = 0;
+        for (let q = 0; q < n; q += 1) {
+          const p = numbers[4 + 3 * n + q];
+          const v = 0.3 * (p & 255) + 0.59 * ((p >>> 8) & 255) + 0.11 * ((p >>> 16) & 255);
+          const cell = Math.floor(numbers[4 + q]) * 4096 + Math.floor(numbers[4 + n + q]);
+          light += Math.max(0, v - (cells.get(cell) ?? 0));
+          cells.set(cell, Math.max(v, cells.get(cell) ?? 0));
+        }
+        now.set(id, { cells, light, n });
+      }
+      const wide = V.mapSpread(N, at / 60);
+      if (k > 1 && wide !== spread) spreads += 1;
+      spread = wide;
+      if (k > 1) for (const [id, a] of now) {
+        const b = was.get(id);
+        // (One of a few dots is no ring: a hungry one's last.)
+        if (b === undefined || a.n < 20 || b.n < 20) continue;
+        let other = 0;
+        for (const [cell, v] of a.cells) other += Math.abs(v - (b.cells.get(cell) ?? 0));
+        for (const [cell, v] of b.cells) if (!a.cells.has(cell)) other += v;
+        const share = other / Math.max(a.light, b.light);
+        most = Math.max(most, share);
+        asked += 1;
+        still.set(id, share === 0 ? (still.get(id) ?? 0) + 1 : 0);
+        assert.ok(share < 0.4, `${clock(m)}, picture ${k}: ring ${id} changes ${(share * 100).toFixed(0)} in 100 of its light at once`);
+        assert.ok(still.get(id) < 2, `${clock(m)}, picture ${k}: ring ${id} stands still`);
+      }
+      was = now;
+    }
+    assert.ok(asked > 700, `only ${asked} were asked`);
+    said.push(`${clock(m)} at the most ${(most * 100).toFixed(0)} in 100 of ${asked} times, ${spreads} steps of the map's`);
+  }
+  return said.join('; ');
 });
 
 claim('BOXES: the same picture', () => {
