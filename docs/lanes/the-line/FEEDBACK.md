@@ -1,5 +1,10 @@
 # Feedback
 
+## 26 December, 03:57Z: the ten views with THE COUNTRY 18 (ad49ce481) and THE CROWNS (35be58fbf), looked at in full size: both stay
+**Country: yes.** From 3 km and 700 m the gorge has its two faces at last, one in the light, one in deep blue; the coast has its pale edge; no fine crumbs on the meadows. And a raised rock dams its lake in it: the finest picture of the round.
+**Crowns: yes.** At 160 and 17 m a slope is trees, each with its foot and its shadow, and no longer a green skin. **What they owe:** the wood has grown THIN: where the country showed a closed wood, trees now stand apart on a green lawn (160 m, the middle; the slope on the left). That is the closed wood that is off (`CLOSED`). Its way in stands in `docs/lanes/over-the-crowns/FEEDBACK.md`: smaller lots first. Until then the floor under a wood stays the wood's own ink and not the meadow's, or a wood gets lighter as one comes nearer.
+**Next: `lit-rock`, then the clouds** (`claude/weather-on-line`: a first film is there and is very good). Then the near things' stones sorted by the river, in `land-for-all`'s FEEDBACK of 01:51Z.
+
 ## 26 December, 03:56Z: a trap for long checks and films: the land goes away when its galaxy does
 For every check with `?land=1` (ANY, the board, memory at the bank). Seen three times: with the key, some 11 minutes of real time after opening, the picture goes dark for two seconds and one stands above the web. It is no fault: its hole takes that galaxy, and nobody stays inside one that the map says is gone (`cyclical/way-out.ts`, the owner's own rule). On a slow machine a long check gets there easily, **and says no error.** The signs: pictures suddenly come very fast, and `SEEN.pictures` stands still.
 **So: a check or a film that stands still in time holds the hour** (in the thread, `CYCLICAL_CLOCK.now` of `cyclical/sim.js` set to one value), or moves it by itself, a step a picture. And each long one asks at its end whether it is still on the land; if not, it is red and not merely over.

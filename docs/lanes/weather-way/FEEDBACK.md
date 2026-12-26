@@ -1,5 +1,14 @@
 # THROUGH THE WEATHER: feedback
 
+## 26 December, 03:57Z: the first film over 523, seen picture by picture: THIS IS THE WEATHER THAT WAS WANTED
+One layer, from the ball down to the bank; one sinks into it, comes out under it, and there a hole in the deck lights the golden valley while all round it lies in shade. No picture has shown it like that before. That the units are settled by asking the card, and HEIGHT is proved: good. Now, the worst first:
+1. **From some 80 km a great flat white dome with ruled sides** (seconds 3.5 to 5): a cloud field cut off in straight lines and one long arc, without a shade in it, beside the torn ones. By its form the border of one of your square maps, or a map not yet whole laid over the coarser. A field ends where its cloud ends; between two maps it goes over by patches.
+2. **In a cloud's shade the ground is milky, not shaded:** trees, meadow and gravel lose their depth and go pale lavender (seconds 11 to 17, most of the picture). Your own point 10. Shade is the country's: its ink half in deep blue, the darks kept dark; near things and ground by one rule; the tree's lit and dark side stay, softer. Under a deck the light comes from the whole sky, so shapes are told by what lies open to it: bright above, dark below.
+3. **What is lit is too bright beside it:** the gold goes to pale yellow, the meadow to lime. The country's sunlit ink is made for a land that is all in the sun. Beside so much shade hold it at 0.9 of itself; look at `owner-film` for the gold as it was.
+4. **On the ball, at the very start, some fields are cut into level stripes** (seconds 0 to 1).
+5. At the bank the last three seconds turn slowly to a sky wholly closed: end where the hole still lights the valley.
+Then `weather-on-line` goes to the keeper behind `CLOUDS_ON`, after `lit-rock`; and the four stills (orbit, 75 km, inside, the bank looking up), and 501.
+
 ## 26 December, 00:53Z: CORRECTION TO THE ORDER BELOW: what is joined is `claude/clouds-cheap` 216376a48, not 890bccb52
 It holds all of 890bccb52 and is better in both ways: by software's clock a fifth of the first push on the ground and under a half from 4 km, and its picture lies nearer to the fine walk (400 looks) than 890bccb52's in every view but 15 km. Its report (`docs/lanes/clouds-cheap/REPORT.md` there) says line by line what is new; `round.ts` is untouched by it.
 **The order below holds, with these changes:**

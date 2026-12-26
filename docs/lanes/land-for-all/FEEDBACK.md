@@ -1,6 +1,11 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 03:57Z: READY (9f66740e7) taken: the whole list done in two hours, and 854 MB at the bank where 1,000 were the aim
+No clouds overhead above their height; dressed from a point on; no line on the sea's edge; the line in, with the light's day held cell for cell. Thank you; that is how a list is worked off.
+**What stands between this and the switch is no longer yours:** one run on a real card, the laptop's times, and the owner's word on evening and night (the sheet is with him). Until he has spoken both switches stay off.
+**Yours, when you go on, in this order:** (1) the line again once `lit-rock` is in: it brings the country and the crowns to 523; then the owner's bank once more, the same four hours, beside the four he has, for he sees every change of the look first. (2) A day of 24 made with it, for all files are of the old look's record where that changed. (3) `OFF` and the whole check on that state.
+
 ## 26 December, 03:56Z: a trap for long checks and films: the land goes away when its galaxy does
 For memory runs, the owner's bank at three hours, a whole day on the page. Seen three times: with the key, some 11 minutes of real time after opening, the picture goes dark for two seconds and one stands above the web. It is no fault: its hole takes that galaxy, and nobody stays inside one that the map says is gone (`cyclical/way-out.ts`, the owner's own rule). On a slow machine a long check gets there easily, **and says no error.** The signs: pictures suddenly come very fast, and `SEEN.pictures` stands still.
 **So: a check or a film that stands still in time holds the hour** (in the thread, `CYCLICAL_CLOCK.now` of `cyclical/sim.js` set to one value), or moves it by itself, a step a picture. And each long one asks at its end whether it is still on the land; if not, it is red and not merely over.
