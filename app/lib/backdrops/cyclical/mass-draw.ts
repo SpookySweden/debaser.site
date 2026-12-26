@@ -60,8 +60,8 @@ export type MassAsk = { ink: (i: number) => number; off: (i: number) => { x: num
   helped?: { made: CycleOptions; cells: number; apart: number };
   /** In the first moments (`COMES`): how far the new dust has come (0 to 1), when a cell's turn is (0 to 1), and the live map's own haze laid round what is lit. */
   comes?: { come: number; turn: (x: number, y: number) => number; haze: (into: Uint32Array) => void };
-  /** Before the turn, for nobody to see. `ask`: only the helpers are asked for the first pictures after it; `practise`: a picture is drawn, but for its dust, so that this file's code is warm by then. */
-  soon?: 'ask' | 'practise' };
+  /** Before the turn, for nobody to see. `ask`: only the helpers are asked for the first pictures after it. `galaxies`, `holes`: these are practised, so that the code is warm by then (the dust needs none: a kernel makes it). */
+  soon?: 'ask' | 'galaxies' | 'holes' };
 
 /* ---------------------------------------------------------------- the dust */
 
@@ -239,11 +239,12 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
     dustOf(cycle, rails, now, w, h, rows, inks, false, (at2) => nowOf(cycle, at2, w, view), false, true);
     return;
   }
+  const practises = ask.soon !== undefined;
   const rings = ask.holes != null && ONE_HOLE.on && !still ? ringsAhead(cycle, now, w, h, view, ask, zoom, ground) : null;
 
   // The dust, under everything.
-  if (ask.soon === 'practise' && noDust.length !== w * h) noDust = new Uint32Array(w * h);
-  const dust = ask.soon === 'practise' ? noDust : dustOf(cycle, rails, now, w, h, rows, inks, still, (at2) => nowOf(cycle, at2, w, view));
+  if (practises && noDust.length !== w * h) noDust = new Uint32Array(w * h);
+  const dust = practises ? noDust : dustOf(cycle, rails, now, w, h, rows, inks, still, (at2) => nowOf(cycle, at2, w, view));
   const { comes } = ask;
   if (comes !== undefined) pixels.fill(0);
   else if (side === 1) pixels.set(dust);
@@ -262,13 +263,14 @@ export function drawMass(pixels: Uint32Array, w: number, h: number, view: MassVi
     pixels[cell(a, b)] = ink;
   };
   let plan = rings?.band ?? null;
-  const aside = gatherBand(cycle, rails, now, w, h, rows, ask, falling, plan === null, rest);
+  const aside = ask.soon !== 'holes' && gatherBand(cycle, rails, now, w, h, rows, ask, falling, plan === null, rest);
   // (One in a meeting is drawn off its own place, and stands in it: the helper knows nothing of that. On the whole map they all lie on it.)
   if (aside && plan !== null) {
     plan = null;
     gatherBand(cycle, rails, now, w, h, rows, ask, falling, true, null);
   }
-  layBand(plan ?? planBand(cycle, rails.friction, now, w, h, zoom), zoom, inks, ask.ink, lay);
+  if (ask.soon !== 'holes') layBand(plan ?? planBand(cycle, rails.friction, now, w, h, zoom), zoom, inks, ask.ink, lay);
+  if (ask.soon === 'galaxies') return;
   // (Everything else stands where it stood on the live map; only the dust is another, and the old haze gives way to it cell by cell. That lies round what is lit and keeps clear of it: so it comes after the galaxies.)
   if (comes !== undefined) {
     const { come, turn, haze } = comes;

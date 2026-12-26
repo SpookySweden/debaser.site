@@ -2349,9 +2349,9 @@ function massPane(state: CyclicalState, pixels: Uint32Array, palette: Palette, e
   if (weighs && root.charted !== true) comesOver(state, pixels, w, h, (before) => renderPane(state, before, palette, env, pulse, viewAt(w, h, { x: view.cx, y: view.cy, z: view.z, lift: view.lift }, view.k), main));
 }
 /** So many seconds before the turn THE DRAWING OUT gets ready, the last of them for its helpers alone; till then it draws a picture nobody sees at every so many-th one. */
-const READY = { from: 12, last: 1, each: 20 };
+const READY = { from: 12, last: 1, each: 5 };
 let unseen = new Uint32Array(0);
-const PRACTICE = { of: null as Cycle | null, raw: null as RailState | null, seen: null as SeenRails | null };
+const PRACTICE = { of: null as Cycle | null, raw: null as RailState | null, seen: null as SeenRails | null, turn: 0 };
 /**
  * THE DRAWING OUT is known to come: before it does its helper threads are woken and asked for its first pictures, and its own code is practised in quiet pictures (cold, its first ones take four times as long). What is drawn here nobody sees, and the picture
  * proper is drawn after it: nothing of this stays.
@@ -2369,11 +2369,17 @@ function massSoon(state: CyclicalState, palette: Palette, env: EngineEnv, pulse:
     // (WHOLE has another window after the turn than before it: there only the helper is woken.)
     massPane(state, unseen, palette, env, pulse, viewAt(w, h, cam, view.k), true, 'ask');
     if (left > READY.last && state.tick % READY.each === 0) {
-      // (Rails as the picture proper will have them, made the same way: another kind of thing in their place would spoil the code it is to warm.)
-      if (PRACTICE.of !== state.cycle) Object.assign(PRACTICE, { of: state.cycle, raw: newState(state.cycle), seen: newState(state.cycle) });
-      const raw = Object.assign(PRACTICE.raw as RailState, rails, { f: WIDTH.turn + 1e-5 * (1 + (state.tick % 7)) });
-      state.rails = PRACTICE.seen = seenRails(state.cycle, raw, PRACTICE.seen as SeenRails);
-      massPane(state, unseen, palette, { ...env, still: true }, pulse, viewAt(w, h, cam, view.k), true, 'practise');
+      // (Never all of one at once: where everything is, then the galaxies, then the holes, each in a picture of its own.)
+      if (PRACTICE.of !== state.cycle) Object.assign(PRACTICE, { of: state.cycle, raw: newState(state.cycle), seen: newState(state.cycle), turn: 0 });
+      const part = PRACTICE.turn % 3;
+      PRACTICE.turn += 1;
+      if (part === 0) {
+        // (Rails as the picture proper will have them, made the same way: another kind of thing in their place would spoil the code it is to warm.)
+        PRACTICE.seen = seenRails(state.cycle, Object.assign(PRACTICE.raw as RailState, rails, { f: WIDTH.turn + 1e-5 * (1 + (PRACTICE.turn % 7)) }), PRACTICE.seen as SeenRails);
+        return;
+      }
+      state.rails = PRACTICE.seen as SeenRails;
+      massPane(state, unseen, palette, { ...env, still: true }, pulse, viewAt(w, h, cam, view.k), true, part === 1 ? 'galaxies' : 'holes');
     }
   } finally {
     SHEET.flat = false;
@@ -2384,8 +2390,10 @@ function massSoon(state: CyclicalState, palette: Palette, env: EngineEnv, pulse:
 /** In the first moments of the drawing out: the live map's haze as it lay before, by the rails as they are and going round, for the new dust to come over (`drawMass`). */
 function hazeBefore(state: CyclicalState, env: EngineEnv, view: View, main: boolean): MassAsk['comes'] {
   const { cycle } = state;
-  const rails = trueRails(state.rails);
-  const come = ((rails.f - WIDTH.turn) * 60) / COMES;
+  // (Its threads live on no more: held as they were at the turn, nothing of them is laid anew, which takes 25 ms now and then. They only keep clear of the galaxies as those are now.)
+  const now = trueRails(state.rails);
+  const rails = { ...now, f: WIDTH.turn };
+  const come = ((now.f - WIDTH.turn) * 60) / COMES;
   if (come >= 1 || SEEING.layer === 'weight' || DARK.look === 'goo') return undefined;
   const { w, h } = env;
   const speed = speedNow(state.root.sandbox.clock, CYCLICAL_CLOCK.now());

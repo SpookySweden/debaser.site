@@ -20,6 +20,7 @@ if (!process.argv.includes('--kind')) {
   for (const [name, from, to] of PARTS) {
     const said = ['live', 'new'].map((kind) => {
       const list = all[kind].filter(([m]) => m >= from && m < to).map(([, ms]) => ms).sort((a, b) => a - b);
+      if (list.length === 0) return '- | - | -';
       return `${list[list.length >> 1].toFixed(1)} / ${list[Math.floor(list.length * 0.95)].toFixed(1)} | ${list.filter((ms) => ms > 35).length} of ${list.length} | ${list[list.length - 1].toFixed(0)}`;
     });
     console.log(`| ${name} | ${said.join(' | ')} |`);

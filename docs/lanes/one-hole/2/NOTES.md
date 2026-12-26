@@ -150,6 +150,28 @@ The lane's checks, made for 456, were run on 458 as well, and the ones that went
 
 **One did see it.** For a third of a second it stood against the dark, and then at once was part of it; at 49:16 a hole of 29 cells even stood 15 cells inside the swelling before the dark took notice. Its nearness counts from where the dark stands in its row now, swollen by the others (`swollen`, `mass-holes.ts`), so a neck grows: `beside-before.png`, `beside-now.png` (a fifth of a second from one to the next; the black shown grey). Claim BESIDE, its plant red.
 
+## 10. The way in, at 36:00
+
+- **One picture instead of two.** At 36:00 not only the dust is another: above and below the map its copies stand elsewhere (`slide`), so in the whole view the galaxies there would jump. Those strips take the map itself until each cell's turn. Round a hole the live dust thins out and the ending's doesn't: each hole goes over at its own turn. The old haze keeps clear of the galaxies, so it is laid after them; its threads are held as at the turn (living on they are laid anew now and then, 25 ms).
+- **Ready beforehand.** From 12 seconds before, the rings' helper is woken with a question whose answer is thrown away, and the ending's own code is practised at every fifth picture, a third of the work at a time: where everything is, the galaxies, the holes; nobody sees it, and every picture from 34:47 to 36:00 is cell for cell the one without it. A smaller practice picture is no cheaper: the 18,000 galaxies cost, not the cells.
+- **Opened in the middle** (`cold-why.cjs`, three openings each at 43:00 and 46:00): both helpers there from picture 8 to 15, before from 29 to 39. The first two or three pictures stay dear.
+
+`node Temp/ending/way-in.cjs --rounds 2 --to 43`, this machine, the resting view, 600 x 323:
+
+| From | Today's: middle / 95th | over 35 ms | worst | New, both helpers | over 35 ms | worst |
+|---|---|---|---|---|---|---|
+| 35:00 to 35:57 | 11.8 / 26.3 | 12 of 1140 | 51 | 14.0 / 29.0 | 28 of 1140 | 59 |
+| round 36:00 | 12.0 / 30.2 | 4 of 120 | 51 | 16.6 / 33.4 | 3 of 120 | 67 |
+| to 36:42 | 12.1 / 25.8 | 0 of 780 | 33 | 22.6 / 28.3 | 4 of 780 | 41 |
+| 37:00 | 11.9 / 25.9 | 0 of 1200 | 32 | 20.3 / 24.3 | 2 of 1200 | 36 |
+| 38:00 | 11.3 / 23.4 | 0 of 1200 | 30 | 21.0 / 24.1 | 0 of 1200 | 34 |
+| 39:00 | 11.6 / 24.3 | 0 of 1200 | 32 | 21.9 / 26.7 | 9 of 1200 | 42 |
+| 40:00 | 10.8 / 20.3 | 3 of 1200 | 53 | 21.8 / 26.1 | 3 of 1200 | 49 |
+| 41:00 | 11.4 / 20.8 | 0 of 1200 | 26 | 20.1 / 25.9 | 1 of 1200 | 40 |
+| 42:00 | 11.8 / 20.0 | 0 of 1200 | 29 | 21.5 / 25.9 | 4 of 1200 | 41 |
+
+Round 36:00 it was 40 of 120 and 139 ms. Claims READY and TURN in `check-omega-ending-ways.cjs`.
+
 ## 12. Memory: who holds the old universe
 
 Found by a snapshot of the heap at 64:00, 600 x 323. Four hold a whole old cycle, and 50 MB of its threads with it:
