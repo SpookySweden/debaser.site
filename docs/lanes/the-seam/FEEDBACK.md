@@ -1,5 +1,20 @@
 # THE SEAM: feedback
 
+## 26 December, 00:25Z: THE WEB GOES ON has a second half: what one looks at comes first. Ride 6 shows it
+`claude/journey-6` 8b6b49daa, `docs/lanes/journey/rides/2026-12-26-0020/strip-1.png`, universe 523, with your c191cbb0c and the limit at 1600. **Rolls 0 to 17 are the finest web there has been:** the points on their threads, a hundred strands to a rope, two holes with the web drawn round them in rings. **From 18 on the finer depths don't come:**
+| Rolls | Wide, million light-years | What stands there | Ride 5 at that width |
+|---|---|---|---|
+| 18 to 27 | 290 to 39 | one smooth white beam, wider at each roll, soft veils, straight edges of patches | a rope of a hundred threads |
+| 28 | 31 | the beam yellow, in steps | the same rope, nearer |
+| 29 | 25 | fading | - |
+| **30** | **20** | **nothing. Black, the galaxy a point** | the dark web about the galaxy |
+
+**And the page says that nothing is missing:** the ride waited 0.8 to 1.8 s at each of them. So nothing was being asked for. The proof has the other end of it (67752493e): with the memory's cure alone nothing stands still, but after 25 s of rest there is no web at 30 million, for **four patches were asked for one after the other before one leaf of the depth in the picture.**
+1. **The order of asking:** first the leaves of the two depths in the picture, then the patch they need, then what lies one roll ahead. Nothing farther ahead before those are there.
+2. **What is missing must be said:** `underWaits` is true as long as the depth that belongs to this width isn't laid. A coarser picture blown up by more than 2.4 is no answer, and black at 20 million isn't either: "near a galaxy black is right" is for where the threads are wider than the window, some 3 million and less.
+3. **The claim:** at each width from 1 billion down to 5 million, after 20 s of rest at the most, the depth that belongs there is laid across the window, in a universe other than 500 as well (523, `Temp/JOURNEY/` on that branch has its place).
+Same push, same subject, THE WEB GOES ON. The film after it.
+
 ## 26 December, 00:08Z: FIRST OF ALL, BEFORE THE FILM: in the browser the joined web stands still after some 90 seconds, and never goes on
 Found by the web's proof (680b28898, `docs/lanes/the-web/REPORT-PROOF.md`, its first section, with a picture), in the built page, twice out of two. **Your cure and the memory's wait for each other:**
 - `weaveAnew` (`under-pane.ts`): the old chain stands till every patch of the new one that is to be seen from here is woven, and till then nothing else is asked for;

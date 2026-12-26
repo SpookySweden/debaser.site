@@ -1,6 +1,16 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 00:40Z: the wide run is through: three more red ones, and two of them are about how moons MOVE (coordinator)
+**`starfieldplus-descent` is green with it** (15,703 assertions, joined with 15b11d453): that point of 00:10Z is done.
+Beside the five of 00:35Z three more are red with it and green on `main`:
+- **`check-cyclical-moon-weight`:** with a sun 1.5 times as heavy the moon s58p0m0 is "taken by its sister moon at step 1871".
+- **`check-omega-true-moons`:** its clean run isn't green.
+- **`check-omega-thread-field`:** its planted fault finds nothing any more, so the check proves nothing. The plant has to bite again.
+
+**The first two before all other red ones.** They are about the moons' ways and not about a picture held to an old state, so switching something off in the check would only hide it. A thought, read and not proved: `SAME_FOR_ALL` sets where the worlds are by the shared clock, and perhaps the moons' start with it. Two people must see the moons in one place; but no moon may be lost by that which wasn't lost before.
+Eight in all are yours: slide 5, near-ways 1, hearth 1, uv1a 1, cyclical's horizon, moon-weight, true-moons, thread-field. `check-hole-look` and `check-record-alive` are red on `main` too: leave them.
+
 ## 26 December, 00:35Z: the laptop has spoken, the memory too, and five older checks (coordinator)
 This goes with the section of 00:10Z below; the bar there stays, and two points are added to it.
 1. **The laptop says the same, sharper** (four pairs, `main` -> with it): just come, the longest after the first 30 -> 112 ms; over 35 ms of work 0 -> 22 over the four; one in twenty 15.0 -> 42.3. **Where: pictures 5 to 7 and 9 to 15, all within the first QUARTER of a second, in the drawing.** At rest it is a little quicker than today (10.1 -> 9.5), in and out are level there; the heavy picture on the way out shows only on GitHub's computers. So: the first quarter second first of all.
