@@ -510,13 +510,18 @@ export function drawBodies(f: AddBodies) {
         // (Its ring is a band, and its own; so small that one can't tell, the dots every ring is.)
         const dots = ring >= 0 && r < 22;
         if (dots && GAS_WAY.on) drawRing(pixels, state, n, ring, size, true, close);
-        gassy = drawGasWorld(pixels, w, h, state, { n, mine, focal, frame, facing: followedAway < LIMB_FROM && mine ? face : realCamera, black: black === 0 ? pixel(0, 0, 0) : black, ground: f.farGround, pale, sun: sunColour(heatSeen(state, s.system[n], planet.heat), (planet.heat * 7.3) % 1, s.system[n]), clock: airClock(state), still, second, size }, () => drawPlanetOld(close));
+        gassy = drawGasWorld(pixels, w, h, state, { n, mine, focal, frame, facing: followedAway < LIMB_FROM && mine ? face : realCamera, black: black === 0 ? pixel(0, 0, 0) : black, ground: f.farGround, pale, sun: sunColour(heatSeen(state, s.system[n], planet.heat), (planet.heat * 7.3) % 1, s.system[n]), clock: airClock(state), still, second, size }, () => { drawPlanetOld(close); goingSky(); });
         if (gassy) {
           if (dots) drawRing(pixels, state, n, ring, size, false, close);
           return;
         }
       }
       drawPlanetOld(close);
+    };
+    // (While the ball goes over into the new one, today's sky over its horizon goes with it: else it was gone in one picture.)
+    const goingSky = (): void => {
+      const d = AIR.on && mine && s.air[n] > 0 ? descentOf(followedAway) : 0;
+      if (d > 0) airSky(pixels, w, h, s.sx[n], s.sy[n], r, d, rungOf(state.rungs, -1 - s.which[n], state.clock, still, (was) => Math.max(0, was)).rung, s.colour[n], s.air[n], day, black, pale);
     };
     const drawPlanetOld = (close: boolean) => {
       const ringDots = ring >= 0 && (low === null || groundPart === 0);
