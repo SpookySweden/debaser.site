@@ -24,7 +24,7 @@ import { coldOf, CUBE, FRONT_BY, GAS_BY, LEAST_GAS, LEAST_TORN, sample, type Sky
 
 /** The most slabs a line is told in; and as many as that of a cloud that fills the picture or is round you (`Phase`), where one line goes by many small shapes. */
 export const SLABS = 14;
-const SLABS_NEAR = 48;
+export const SLABS_NEAR = 48;
 /** What a line goes through: `n` slabs, the nearest first. */
 export type Told = { n: number; slab: Stuff[]; /** How far off the middle of each is, along the line (the block's own measure). */ at: Float64Array; /** How much of each one's light is what the whole sky throws on it, and no sun's (0 to 1). */ own: Float64Array; /** What no guest lends, for `relit`: how much of what its dust throws back, how warm that part is (as `Stuff.by`, by its share), and how much of all its light. */ stays: Float64Array; warm: Float64Array; rest: Float64Array };
 export const newTold = (): Told => ({ n: 0, slab: Array.from({ length: SLABS_NEAR }, nothing), at: new Float64Array(SLABS_NEAR), own: new Float64Array(SLABS_NEAR).fill(1), stays: new Float64Array(SLABS_NEAR).fill(1), warm: new Float64Array(SLABS_NEAR), rest: new Float64Array(SLABS_NEAR).fill(1) });
@@ -115,9 +115,9 @@ export const strengthOf = (lent: number): number => OWN - (OWN - 1) * lent;
 /** Gas this far off (half a cloud's block) counts for half of what it does from afar; nearer, less, as the square of how near. */
 export const NEAR = 0.62;
 /** How far the front's fine grain (finer than the block is kept) moves it. */
-const GRAIN = 0.2;
+export const GRAIN = 0.2;
 /** A slab is closed when this much dust is in it (magnitudes), so what is behind it is dimmed by it. */
-const CLOSE = 0.6;
+export const CLOSE = 0.6;
 
 const smooth = (a: number, b: number, x: number): number => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -278,7 +278,7 @@ function thrownAt(v: Volume, on: readonly boolean[], x: number, y: number, z: nu
  */
 export const AIR = 6;
 const airs = new WeakMap<Volume, { word: string; air: Float32Array }>();
-function airOf(v: Volume, on: readonly boolean[]): Float32Array {
+export function airOf(v: Volume, on: readonly boolean[]): Float32Array {
   // (And which lighting of it this is: its guests change its light at the same age.)
   const word = `${v.age}/${on.join()}/${v.lightings ?? 0}`;
   const known = airs.get(v);
@@ -397,12 +397,16 @@ function airAt(air: Float32Array, n: number, x: number, y: number, z: number): v
   for (let c = 0; c < AIR; c += 1) here[c] = air[o + c] * wa + air[o + c + AIR] * wb + air[q + c] * wc + air[q + c + AIR] * wd + air[p + c] * we + air[p + c + AIR] * wf + air[r + c] * wg + air[r + c + AIR] * wh;
 }
 /** The suns that ate a cloud's hollows, whether or not they burn now: where a wall stands is what they left, and does not move when one goes out. */
+export const eatersOf = (v: Volume): Volume['lamps'] => {
+  let mine = eaters.get(v);
+  if (mine === undefined) eaters.set(v, (mine = v.lamps.filter((l) => l.heat >= HOT)));
+  return mine;
+};
 const eaters = new WeakMap<Volume, Volume['lamps']>();
 /** The way a wall at a place was eaten, into `finger`: from its suns, the nearer and the stronger the more; less than a whole way where they ate it from two sides at once, and none in a cloud no sun has eaten. */
 const finger = new Float64Array(3);
 function fingerAt(v: Volume, x: number, y: number, z: number): void {
-  let mine = eaters.get(v);
-  if (mine === undefined) eaters.set(v, (mine = v.lamps.filter((l) => l.heat >= HOT)));
+  const mine = eatersOf(v);
   let [a, b, c] = [0, 0, 0];
   for (let k = 0; k < mine.length; k += 1) {
     const l = mine[k];
@@ -419,8 +423,8 @@ function fingerAt(v: Volume, x: number, y: number, z: number): void {
   finger[2] = c * by;
 }
 /** Two curves asked for at every step, kept in tables: how fast the stream off the skin thins, and how lumps stand out. */
-const THINS = Float32Array.from({ length: 1025 }, (_, n) => Math.exp(-n / 128));
-const STANDS = Float32Array.from({ length: 1025 }, (_, n) => ((n / 1024) * 1.5) ** 1.35);
+export const THINS = Float32Array.from({ length: 1025 }, (_, n) => Math.exp(-n / 128));
+export const STANDS = Float32Array.from({ length: 1025 }, (_, n) => ((n / 1024) * 1.5) ** 1.35);
 
 /**
  * Looks from (ox, oy, oz) along the unit way (dx, dy, dz), all in the block's own places; `on`: which of its lamps burn; `aside`:

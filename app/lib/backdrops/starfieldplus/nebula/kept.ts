@@ -18,7 +18,8 @@ import { onPage } from '../on-page';
 import { seeded } from '../universe';
 import { layAir, tonesOf, type Ball } from './air';
 import { laidByKernel, readyLaying, turning } from './laying';
-import { AFAR, brightRound, eyeSets, insideAt, lentBy, look, nearAt as nearsAt, newTold, OWN, paleAt, relit, type Phase } from './march';
+import { byKernel, LINES, lookedMany, LOOKS, tell, type Looked } from './looking';
+import { AFAR, brightRound, eyeSets, insideAt, lentBy, look, nearAt as nearsAt, newTold, OWN, paleAt, relit, type Phase, type Told } from './march';
 import { crossedByKernel, putByKernel } from './sheets';
 import type { Volume } from './volume';
 
@@ -130,6 +131,45 @@ function setFor(eye: Eye): Eye & { dusty: { natural: number } } {
 }
 /** The same for one who stands in a cloud: what its air is made by (`air.ts`). */
 export const eyeWithin = (eye: Eye): Eye => { const mine = setFor(eye); mine.dusty.natural = DUSTY.natural; return mine; };
+/**
+ * THE LINES OF A PICTURE, MANY AT A TIME: asked for, looked along together by the kernel (`looking.ts`), cloud by cloud, and then told one by one. A cloud the kernel doesn't know, or all where there is none, is looked at when it is told, as ever.
+ */
+class Lines {
+  /** How many are asked for at once: with no kernel as few as there always were between two rests of the page's own hand. */
+  readonly most: number;
+  private readonly ways: Float64Array;
+  private many = 0;
+  private looked: (Looked | null)[] = [];
+  private readonly had: (Looked | null)[];
+  constructor(private readonly clouds: readonly Seen[], private readonly long: number, private readonly hows: readonly Phase[] | undefined, private readonly aside = 0) {
+    this.most = (hows !== undefined || LOOKS.today) && clouds.some((c) => byKernel(c.v)) ? LINES : 8;
+    this.ways = new Float64Array(this.most * 6);
+    this.had = clouds.map(() => null);
+  }
+  ask(dx: number, dy: number, dz: number): void {
+    this.ways.set([0, 0, 0, dx, dy, dz], this.many * 6);
+    this.many += 1;
+  }
+  look(): void {
+    if (this.most === 8) return;
+    this.looked = this.clouds.map((c, k) => {
+      for (let o = 0; o < this.many * 6; o += 6) [this.ways[o], this.ways[o + 1], this.ways[o + 2]] = [c.x, c.y, c.z];
+      const its = lookedMany(c.v, c.on, this.ways, this.many, this.aside, this.long, this.hows?.[k] ?? AFAR, this.had[k]);
+      if (its !== null) this.had[k] = its;
+      return its;
+    });
+  }
+  /** The `k`th cloud along the `nth` of them. */
+  told(k: number, nth: number, out: Told): Told {
+    const its = this.looked[k] ?? null;
+    if (its !== null) return tell(its, nth, out);
+    const [c, o] = [this.clouds[k], nth * 6];
+    return look(c.v, c.on, c.x, c.y, c.z, this.ways[o + 3], this.ways[o + 4], this.ways[o + 5], this.aside, out, this.long, this.hows?.[k]);
+  }
+  done(): void {
+    this.many = 0;
+  }
+}
 /** What one line of sight comes to: its colour (as light, unmeasured), how bright (0 to 1), and how much of what is behind it is hidden. */
 export type Sight = { r: number; g: number; b: number; most: number; hides: number; /** One over how far off what is seen is, on the whole; and how much is seen. */ near: number; seen: number; /** How much of its light is left where dark clouds in it are paled (`sight` round): of the dots as they are made, not before, or a faint veil would be too faint for any. */ paled: number };
 export const newSight = (): Sight => ({ r: 0, g: 0, b: 0, most: 0, hides: 0, near: 0, seen: 0, paled: 1 });
@@ -137,13 +177,14 @@ export const newSight = (): Sight => ({ r: 0, g: 0, b: 0, most: 0, hides: 0, nea
  * Looks along the unit way (dx, dy, dz) through all of `clouds`, the farthest first. `round`: for the sky round you: there a dark cloud is paled here, it alone (`paleAt`), and a picture of one cloud where it is laid. (Till 2026-12-25 all of a sky
  * round you was paled where it was laid, if the nearest cloud in it was a dark one: a bright one beside it lost two thirds of its light as you came nearer to the dark.)
  */
-export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: number, aside: number, inks: Inks, long: number, out: Sight, round = false, later: Sight | null = null, hows?: readonly Phase[]): Sight {
+export function sight(clouds: readonly Seen[], dx: number, dy: number, dz: number, aside: number, inks: Inks, long: number, out: Sight, round = false, later: Sight | null = null, hows?: readonly Phase[], lines: Lines | null = null, nth = 0): Sight {
   const eye = setFor(inks.eye);
   begin(sums);
   if (later !== null) begin(sumsLater);
   for (let k = 0; k < clouds.length; k += 1) {
     const c = clouds[k];
-    look(c.v, c.on, c.x, c.y, c.z, dx, dy, dz, aside, told, long, hows?.[k]);
+    if (lines === null) look(c.v, c.on, c.x, c.y, c.z, dx, dy, dz, aside, told, long, hows?.[k]);
+    else lines.told(k, nth, told);
     if (told.n === 0) continue;
     // (How much of a dark one's light a dead sun beside it can lend.)
     const dark = c.v.kind === 'dark';
@@ -262,14 +303,12 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks_: Inks, long = 1,
   const flat = f.plane === 0;
   const [kw, kh] = flat ? [ROUND_KNOTS, ROUND_KNOTS] : [Math.ceil(w / KNOT) + 1, Math.ceil(h / KNOT) + 1];
   const [sums_, weighs] = [new Float32Array(kw * kh), new Float32Array(kw * kh)];
-  const one = (i: number, j: number): void => {
+  const one = (i: number, j: number, nth: number): void => {
     PAINTED.looked += 1;
     const a = f.left + ((i + 0.5) / w) * f.wide;
     const b = f.low + ((j + 0.5) / h) * f.high;
     const unit = 1 / Math.sqrt(1 + a * a + b * b);
-    // (Spread evenly over those that are looked at: every second one.)
-    const aside = (WHICH[((((j + 1) >> 1) & (SPREAD - 1)) << 6) + (((i + 1) >> 1) & (SPREAD - 1))] / 256) * ALIKE.jitter;
-    const { r, g, b: blue, most, hides } = sight(clouds, (f.nx + f.rx * a + f.ux * b) * unit, (f.ny + f.ry * a + f.uy * b) * unit, (f.nz + f.rz * a + f.uz * b) * unit, aside, inks, long, sighted, flat, two ? sightedLater : null, hows);
+    const { r, g, b: blue, most, hides } = sight(clouds, 0, 0, 0, 0, inks, long, sighted, flat, two ? sightedLater : null, hows, lines, nth);
     if (sighted.seen > 0.01) {
       const k = Math.round(((j + 0.5) / h) * (kh - 1)) * kw + Math.round(((i + 0.5) / w) * (kw - 1)), weigh = Math.min(1, sighted.seen);
       sums_[k] += flat ? weigh * sighted.near : (weigh * sighted.near) / unit;
@@ -306,24 +345,8 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks_: Inks, long = 1,
     return true;
   };
   const whole = w < 24;
-  for (let j = 0; j < h; j += 2) {
-    for (let i = 0; i < w; i += 2) {
-      one(i, j);
-      if ((i & 15) === 14) yield;
-    }
-    for (let i = 1; i < w; i += 2) {
-      if (whole || i === w - 1 || !between((j * w + i) * 4, 4)) one(i, j);
-      if ((i & 15) === 15) yield;
-    }
-    yield;
-  }
-  for (let j = 1; j < h; j += 2) {
-    for (let i = 0; i < w; i += 1) {
-      if (whole || j === h - 1 || !between((j * w + i) * 4, w * 4)) one(i, j);
-      if ((i & 15) === 15) yield;
-    }
-    yield;
-  }
+  const lines = new Lines(clouds, long, hows);
+  yield* gone(f, lines, one, (i, j) => (j & 1) === 0 ? (i & 1) === 0 || whole || i === w - 1 || !between((j * w + i) * 4, 4) : whole || j === h - 1 || !between((j * w + i) * 4, w * 4));
   if (flat && law !== undefined) {
     // (A sky met as haze is kept as light: the page makes the tones, once what is right round you is before it, `laySky`. Its later hour likewise.)
     return { ...f, ...asLight(dots, paled, w, h), near: sums_, much: weighs, kw, kh, deep: true, ...(two ? { later: asLight(dotsLater, paledLater, w, h) } : {}) };
@@ -340,6 +363,47 @@ export function* paint(clouds: readonly Seen[], f: Frame, inks_: Inks, long = 1,
     yield;
   }
   return { ...made, levels };
+}
+/** The way the line through a dot goes, asked for. */
+function askFor(lines: Lines, f: Frame, i: number, j: number): void {
+  const a = f.left + ((i + 0.5) / f.w) * f.wide;
+  const b = f.low + ((j + 0.5) / f.h) * f.high;
+  const unit = 1 / Math.sqrt(1 + a * a + b * b);
+  lines.ask((f.nx + f.rx * a + f.ux * b) * unit, (f.ny + f.ry * a + f.uy * b) * unit, (f.nz + f.rz * a + f.uz * b) * unit);
+}
+/** The dots of a picture gone over: every second one of every second row, then those between them in it, then the rows between; those that `needs` a line of their own looked along, as many at a time as `lines` takes. */
+function* gone(f: Frame, lines: Lines, one: (i: number, j: number, nth: number) => void, needs: (i: number, j: number) => boolean): Generator<void, void, void> {
+  const { w, h } = f;
+  const [is, js] = [new Int32Array(lines.most), new Int32Array(lines.most)];
+  let many = 0;
+  const all = (): void => {
+    if (many === 0) return;
+    lines.look();
+    for (let q = 0; q < many; q += 1) one(is[q], js[q], q);
+    lines.done();
+    many = 0;
+  };
+  // (With no kernel it rests after every eight of a row's second dots or sixteen of a row, looked at or not.)
+  const plain = lines.most === 8;
+  for (const odd of [0, 1]) for (let j = odd; j < h; j += 2) {
+    for (const [first, step] of odd === 0 ? [[0, 2], [1, 2]] : [[0, 1]]) {
+      for (let i = first; i < w; i += step) {
+        if (needs(i, j)) {
+          askFor(lines, f, i, j);
+          [is[many], js[many]] = [i, j];
+          many += 1;
+        }
+        const rests = plain && (i & 15) >= 16 - step;
+        if (many === lines.most || rests) {
+          all();
+          yield;
+        }
+      }
+      // (Those between two are told by both, so both have to be there.)
+      all();
+    }
+    yield;
+  }
 }
 /** Its dots' light as it is, and what they hide. */
 function asLight(dots: Float32Array, paled: Float32Array, w: number, h: number): { under: Int32Array; over: Int32Array } {
@@ -421,17 +485,19 @@ export function* paintDeep(c: Seen, coarse: Frame, inks: Inks, long = 1, law?: L
   // (How steep a slope is, is told by the cells of the screen: from one wide dot to the next it is as many times as much, and slow haze was taken for a rim.)
   const cells = law?.cell === undefined ? 1 : Math.max(1, f.wide / w / law.cell);
   const STEEP_IS = INK.steep * cells;
-  const beside = others.map((o) => ({ o, told: newTold(), by: (o.size ?? 1) / (c.size ?? 1), how: metAt(law, o.v.kind, Math.sqrt(o.x * o.x + o.y * o.y + o.z * o.z), f.wide / w) }));
+  const beside = others.map((o) => ({ told: newTold(), by: (o.size ?? 1) / (c.size ?? 1), how: metAt(law, o.v.kind, Math.sqrt(o.x * o.x + o.y * o.y + o.z * o.z), f.wide / w) }));
+  const lines = new Lines([c, ...others], long, [how, ...beside.map((q) => q.how)]);
   const slabs: (typeof told.slab)[number][] = [];
   const ats: number[] = [];
   let many = 0;
   /** All that lies along one way, the nearest first. */
-  const gather = (dx: number, dy: number, dz: number): void => {
-    look(c.v, c.on, c.x, c.y, c.z, dx, dy, dz, 0, told, long, how);
+  const gather = (nth: number): void => {
+    lines.told(0, nth, told);
     many = told.n;
     for (let q = 0; q < told.n; q += 1) [slabs[q], ats[q]] = [told.slab[q], told.at[q]];
-    for (const { o, told: its, by, how: met } of beside) {
-      look(o.v, o.on, o.x, o.y, o.z, dx, dy, dz, 0, its, long, met);
+    for (let b = 0; b < beside.length; b += 1) {
+      const { told: its, by } = beside[b];
+      lines.told(b + 1, nth, its);
       for (let q = 0; q < its.n; q += 1) {
         const at = its.at[q] * by;
         let k = many;
@@ -453,13 +519,13 @@ export function* paintDeep(c: Seen, coarse: Frame, inks: Inks, long = 1, law?: L
   const full = Math.log(1 + INK.stretch * INK.full);
   /** So much light, as a share of a full ink. */
   const shows = (light: number): number => ceiling * Math.min(1, Math.max(0, (Math.log(1 + INK.stretch * light * open) / full - INK.black) / (1 - INK.black)));
-  const one = (i: number, j: number, slot = j * w + i): void => {
+  const one = (i: number, j: number, nth: number, slot = j * w + i): void => {
     PAINTED.looked += 1;
     const a = f.left + ((i + 0.5) / w) * f.wide;
     const b = f.low + ((j + 0.5) / h) * f.high;
     const unit = 1 / Math.sqrt(1 + a * a + b * b);
     const at = slot * NUMBERS;
-    gather((f.nx + f.rx * a + f.ux * b) * unit, (f.ny + f.ry * a + f.uy * b) * unit, (f.nz + f.rz * a + f.uz * b) * unit);
+    gather(nth);
     dots.fill(0, at, at + NUMBERS);
     if (many === 0) return;
     eye.dusty.natural = DUSTY.natural + (DUSTY.far - DUSTY.natural) * drawnOff(off);
@@ -526,9 +592,15 @@ export function* paintDeep(c: Seen, coarse: Frame, inks: Inks, long = 1, law?: L
   };
   if (fires !== undefined) {
     const { k, at } = fires;
-    for (let n = 0; n < at.length; n += 1) {
-      const [x, y] = [(at[n] % coarse.w) * k, Math.floor(at[n] / coarse.w) * k];
-      for (let q = 0; q < k * k; q += 1) one(x + (q % k), y + Math.floor(q / k), n * k * k + q);
+    // (As many at once as there is room for; with no kernel a patch, or a part of a large one.)
+    const some = lines.most === 8 ? Math.min(8, k * k) : lines.most;
+    const placeOf = (slot: number): [number, number] => { const [o, q] = [at[Math.floor(slot / (k * k))], slot % (k * k)]; return [(o % coarse.w) * k + (q % k), Math.floor(o / coarse.w) * k + Math.floor(q / k)]; };
+    for (let from = 0; from < all; from += some) {
+      const till = Math.min(all, from + some);
+      for (let slot = from; slot < till; slot += 1) askFor(lines, f, ...placeOf(slot));
+      lines.look();
+      for (let slot = from; slot < till; slot += 1) one(...placeOf(slot), slot - from, slot);
+      lines.done();
       yield;
     }
     // (Clear where it is steep, as any: by its own neighbours in the same patch.)
@@ -551,15 +623,7 @@ export function* paintDeep(c: Seen, coarse: Frame, inks: Inks, long = 1, law?: L
     for (let k = 0; k < NUMBERS; k += 1) dots[at + k] = (dots[p + k] + dots[q + k]) / 2;
     return true;
   };
-  for (let j = 0; j < h; j += 2) {
-    for (let i = 0; i < w; i += 2) { one(i, j); if ((i & 15) === 14) yield; }
-    for (let i = 1; i < w; i += 2) { if (i === w - 1 || !between((j * w + i) * NUMBERS, NUMBERS)) one(i, j); if ((i & 15) === 15) yield; }
-    yield;
-  }
-  for (let j = 1; j < h; j += 2) {
-    for (let i = 0; i < w; i += 1) { if (j === h - 1 || !between((j * w + i) * NUMBERS, w * NUMBERS)) one(i, j); if ((i & 15) === 15) yield; }
-    yield;
-  }
+  yield* gone(f, lines, one, (i, j) => (j & 1) === 0 ? (i & 1) === 0 || i === w - 1 || !between((j * w + i) * NUMBERS, NUMBERS) : j === h - 1 || !between((j * w + i) * NUMBERS, w * NUMBERS));
   const brightest = (at: number): number => Math.max(dots[at * NUMBERS], dots[at * NUMBERS + 1], dots[at * NUMBERS + 2]);
   const clears = Uint8Array.from({ length: w * h }, (_, at) => {
     const [i, j] = [at % w, Math.floor(at / w)];
