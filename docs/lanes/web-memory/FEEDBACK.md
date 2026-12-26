@@ -1,5 +1,8 @@
 # The web's memory: feedback
 
+## 26 December, 03:24Z: measure on `claude/the-seam` 1b7d74ddb, not on 04c7b1e38
+In it the helper lets the galaxy's work go (some 200 MB by its word) as soon as the row is there: that is the dearest place.
+
 ## 26 December, 03:19Z: the web's keeper has measured the joined web in a browser, 19 minutes, hour of 30: 1.01 to 1.07 GB the second way in, 1.23 the most
 (`claude/the-web` 649011b29, `docs/lanes/the-web/REPORT.md`, round 12, second part, 3.) It hasn't your 0bcfca901 yet. So: join `claude/the-seam` 04c7b1e38 with yours, measure the same way, and say which of the two tells the truth. **Two wider depths will always stand with a quarter of their leaves soon, some 25 MB more: reckon with that.**
 

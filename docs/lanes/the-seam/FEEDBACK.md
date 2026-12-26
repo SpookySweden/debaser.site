@@ -1,5 +1,11 @@
 # THE SEAM: feedback
 
+## 26 December, 03:24Z: 1b7d74ddb: THE SHAPE IS FULL AGAIN: seen, right (point 2 of the list of 03:19Z), and `browser-in-and-out.jpg` at 17, 16, 96 and 293 million is the finest your web has shown on the real page
+With it `anew` in its place, no two chains in one picture, a failed leaf asked again and the copied buffer mended. **What is left of that list: point 1, THE WAY OUT STANDS,** as far as it isn't in already:
+- the line that takes the box (`near.next.some(... depth === sees - 1 ...)`): `depth >= DEPTHS.first`; no failed PATCH ends the web (`its.failed`);
+- the two wider depths always there with a quarter of their leaves, the box at the map; no picture with black where it ends.
+Your `whole` claim goes in and out twice at your bench's pace: let it also run with the hour at 20 and 10 minutes and 10 s a stand, and in 523. Then 3 and 4.
+
 ## 26 December, 03:19Z: ONE LIST. It stands over every older one below; those are only the evidence
 On the way IN your web is right, in rides, in the browser, at hours of 60, 20 and 10. **All that is left red is on the way OUT, and it is one thing:** going in, the finer web comes in time; going out, nobody has the wider one ready.
 | Seen | Where |
