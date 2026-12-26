@@ -1,7 +1,7 @@
 # THE WEB'S PROOF 12: THE WEB GOES ON, in a real browser
 
 Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 joined, and from 02:50Z on 04c7b1e38. Only checked; no file of the site is changed. One container, four processors, 16 GB. No speed is claimed from it.
-**Still being measured.** What stands here was seen by 03:10Z.
+**Still being measured.** What stands here was seen by 03:20Z.
 
 ## CYCLE 10, the owner's own hour: the web holds, always one chain behind
 04c7b1e38, universe 523, hour of 10 minutes, begun at the map at minute 5, DETAIL HIGH, 600 x 323, one page alone, 12 s at each stand. `stills/proof-12-hour-of-10.png`, row by row: 891, 292, 96 million in; 31, 10 in, 31 out; 120, 292 million, 1.1 billion out.
@@ -15,8 +15,15 @@ Branch `claude/the-web-proof-2`: 4d8de8507 with `claude/the-seam` 562adbe49 join
 | 120, 292 out (20 to 22) | not within 12 s |
 | 1.1 billion out (23.5) | after 11 s |
 
-**One helper can't do it on this machine, by a factor of 1.8 at the least.** The chain of 8.6 to 15.4 lasts 68 s; from its asking its depths were woven after 16, 131, 56 and 85 s (1 to 4), the fifth not after 120. The chain of 5.4 lasts 44 s, and got no farther than depth 2. The third, 18.0 to 34.8, has 168 s.
+**One helper can't do it on this machine, by a factor of 1.8 at the least.** The chain of 8.6 to 15.4 lasts 68 s; from its asking its depths were woven after 23, 138, 63 and 88 s (1 to 4; corrected), the fifth not after 126. The chain of 5.4 lasts 44 s, and got no farther than depth 2. The third, 18.0 to 34.8, has 168 s.
 **What the helper's time is made up of** (`proof-chain.cjs`, 193 s): patches 11, 5.1 s each, 29 in 100; orders of leaves 16, 7.7 s each and 25 the longest, **64 in 100**; idle 3. Pictures come from the other helper, one every 0.6 s, and hold nobody up. So the leaves are the dear part, not the patches. **What a visitor's machine needs isn't known from here;** where it is twice as quick, one helper is just enough.
+
+### The hour of 20 minutes: a black oblong on the way out at 31 million
+The same page and way, 20 s at each stand, begun at minute 5. `stills/proof-12-hour-of-20.png`: 289 million in, 10 in, 31 out after 4 s and after 20.
+1. **31 million on the way out, minute 15 to 16: the picture of 10 million hangs small in the middle, a hard black oblong round it, and outside that an older picture in coarse blocks.** It stands so for all of the 20 s; three new pictures were asked for in that time. At that moment depth 4 had its leaves, depth 5 waited for its own, and none coarser had any (chain of 11.1 to 15.3). By the code: how pictures are laid over one another when none fills the window (`web-near.ts`, `restsOf`), and that nothing coarser is kept woven for the way back (`web-hold.ts`).
+2. At 289 million in (minute 11) only a few smooth strands, the box or depth 1 alone; at 10 million fire to the right and nearly nothing to the left.
+3. **Later in the hour it is right:** the second way in, minutes 22 to 24, is laid at once at 1.1 billion, 289 and 95 million. The chain is then 170 s long.
+4. The helper: patches 5.3 s each, 27 in 100; orders of leaves 7.5 s each, 57; idle 11.
 
 ## THE WEAVER GOES ON, 04c7b1e38, ALL THE WAY ROUND: out again the web dies for good, and in between it is late
 Universe 523, hour of 60, from minute 14, one page alone, 25 s at each stand: shape, map, in to 9 million, out to the shape. `stills/proof-12-weaver-round-trip.png`, row by row: 329, 108, 28 million in; 9.3 in, 28 and 108 out; 329 out, 1.05 maps wide, the shape.
