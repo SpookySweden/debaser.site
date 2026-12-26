@@ -64,10 +64,10 @@ const claims = {
     return `${Buffer.from(was, 'base64').length} bytes, made afresh the same`;
   },
   5() {
-    // (Eight seconds of a cycle of ten minutes, the map at rest: one set takes over at 44:30 and at 44:38.7, and the light passes 0.6 at 44:43.5. A cell counts when its light changes by 4 of 255 or more.)
+    // (Five seconds of a cycle of ten minutes, the map at rest: a set takes over at 44:33, on another grid, and at 44:42, and the light passes 0.6 at 44:49 (at 44:43.5 till 2026-12-26: it is asked of the hour, not the seconds, so look again where it passes when `tones` is caught no more). A cell counts when its light changes by 4 of 255 or more.)
     const B = require('./same-for-all/bench.cjs'); let was = null, most = 0;
-    B.come({ t: B.moment(2484, 44.75), before: 5, plants, go: ({ px, back }) => { if (back < 2.7) { if (was !== null) { let n = 0; for (let i = 0; i < px.length; i += 1) if (px[i] !== was[i] && Math.abs(B.lum(px[i]) - B.lum(was[i])) >= 4) n += 1; most = Math.max(most, n); } was = px.slice(); } } });
-    assert.ok(most < 1300, `${most} cells change their light in one picture (1,300 at most)`); return `at rest from 44:29 to 44:45 no picture changes the light of more than ${most} cells`;
+    B.come({ t: B.moment(2484, 44.845), before: 6.4, plants, go: ({ px, back }) => { if (back < 3.6) { if (was !== null) { let n = 0; for (let i = 0; i < px.length; i += 1) if (px[i] !== was[i] && Math.abs(B.lum(px[i]) - B.lum(was[i])) >= 4) n += 1; most = Math.max(most, n); } was = px.slice(); } } });
+    assert.ok(most < 1300, `${most} cells change their light in one picture (1,300 at most)`); return `at rest from 44:29 to 44:50 no picture changes the light of more than ${most} cells`;
   },
 };
 let red = 0; for (const [k, f] of Object.entries(claims)) try { console.log(`ok  ${k}: ${f()}`); } catch (e) { red += 1; console.log(`RED ${k}: ${e.message.split('\n')[0]}`); }

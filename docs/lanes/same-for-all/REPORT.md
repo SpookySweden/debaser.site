@@ -39,7 +39,7 @@ A page that was hidden still has its first picture made whole: nobody is watchin
 ### Found on the way
 - **A page opened in the very step the web took apart kept the old zoom for good:** 14,189 cells of 300 x 162. Mended (`newRoot`), with a claim.
 - **Whoever came just before a set's moment never had that set.** Mended (`OWN`).
-- **Slide, part 5** was right: the threads' step onto a new grid changed 2,568 cells in one picture; now 1,258, of 1,300 allowed.
+- **Slide, part 5** was right: the threads' step onto a new grid changed 2,568 cells in one picture; now 1,258, of 1,300 allowed. Behind that red its planted fault `tones` had gone blind (the light passes that tone some seconds later by now): its window goes on to 44:50 and it bites (4,875).
 - **A hole that showed itself feeding with nothing falling in** (`hole-look` 2): whether it feeds is asked of this very moment now. How bright its ring is stays held for a fifth of a window, the same fifth for all: asked of every moment it changed 1,591 times a cycle in place of 817, 628 of them within a second of
   the last. The check counts at the moment a look says it is of.
 - **No moon is lost by this.** `moon-weight` let its system go a sixtieth of a second earlier. At that one hour the same moon is taken at the same step, 1871, with the switch on and off alike; at the seven hours round it none is. The check lets go at the hour it was proved at.
@@ -49,7 +49,12 @@ A page that was hidden still has its first picture made whole: nobody is watchin
 - The 447 compiled files are out.
 
 ### The proof
-PROOF_HERE
+`Temp/check-same-for-all.cjs`, all 24 parts and 16 planted faults: every part holds, every fault is caught. New in it: `share` (pieces of work a picture, never milliseconds: at eight moments between two sets in both cycles, at 60 and 30 pictures a second, and home from a galaxy); seen red on the code of
+6b47ff202 first: 6 pieces in one picture just after coming, 40 (hour's cycle) and 32 (ten minutes') on the way home. And `map:10:20.15`, a page opened as the web takes a step. A page that was slow, one that slept, one that came home: 0 cells, as strict as before but for the 2 seconds.
+
+On the fleet, on commit a852c0125 with `main` of 02:00Z joined, 51 checks, types, lint and tokens: 50 of 51 green. Red is only `check-record-alive`, which is `main`'s own (FEEDBACK, 00:45Z). The one change after it is slide's window, run here. (Slide's part 4 is red in my own container only: another compiler; on the fleet it is green.)
+
+Not looked at: `npm run verify`, the laptop, other DETAILs than HIGH, PARALLEL's panes.
 
 ---
 
