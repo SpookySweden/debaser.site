@@ -50,8 +50,8 @@ const STANDS_IN = 1.6e6;
  * lower than so much of the way that is left. */
 const GLIDES = 1.5, LOOKS_ROUND = 0.8, OFF = 0.7;
 /** WHERE ONE COMES DOWN IS ASKED FOUR TIMES, from under these heights (metres), each time so far about (radians) as one still can be taken: at first the day is in reach from the middle of the night. For from high up the world turns under one a hundred
- * times as fast as when one stands there, and how far on its sun will be hangs on how fast one falls: so it is told out of how fast it turns now, for so many seconds more (`LEFT`), and told again. On the ground it goes on by `STAYS` while one looks round. */
-const ROUNDS = [Infinity, 2.5e6, 7e5, 1.3e5] as const, REACH = [1.35, 0.65, 0.19, 0.035] as const, LEFT = [1.6, 1.25, 0.7, 0.5] as const, MOST_LEFT = 1.3, STAYS = 0.3;
+ * times as fast as when one stands there, and how far on its sun will be hangs on how fast one falls: so it is told out of how fast it turns now, for so many seconds more (`LEFT`), and told again (`LEFT` measured on two worlds, one turning four times as fast as the other: 2.8 and 2.2 seconds of the first two rounds' turning were still to come, 0.86 and 0.4 of the others'). On the ground it goes on by `STAYS` while one looks round. */
+const ROUNDS = [Infinity, 2.5e6, 7e5, 1.3e5] as const, REACH = [1.35, 0.65, 0.19, 0.035] as const, LEFT = [2.6, 2.1, 0.86, 0.4] as const, MOST_LEFT = 2.3, STAYS = 0.3;
 /** A sun that has gone so far from one picture to the next (radians) hasn't turned: it was another view's, and what was asked for that one is asked anew. */
 const LEAP = 0.2;
 /** ...and it is believed once it has gone the same way so many times running: in the first pictures over a world its sun was still another's, and one was sent into the night by it. */
