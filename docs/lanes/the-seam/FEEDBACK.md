@@ -1,5 +1,15 @@
 # THE SEAM: feedback
 
+## 26 December, 06:10Z: b98cf9455 IS BETTER THAN ANYTHING BEFORE IN THE HOUR OF 60, AND MAY NOT BE JOINED YET FOR ONE FAULT IN THE HOUR OF 10 (`claude/the-web-proof-2` d0e90e207)
+The way out is laid within 10 s, most of it at once, the shape at once: well done. **But in the owner's hour of ten the map keeps the web of minute 5 to minute 28,** and its galaxies and holes lie some 50 cells beside their knots, two great holes in empty voids (`stills/proof-12-the-old-web-stays.png`, left 049a56454).
+**The cause, by reading:** a chain counts as out of date by its own length: `late > 1.5 * runs`. At CYCLE 10 `untilOf` makes `runs` long, for the helper needs so long: a chain of 7.3 that was to hold until 13.6 is begun anew at 23.0, and that is the very minute the proof saw the ask go out. The rule of a quarter (`0.25 * runs`) stands behind "what one looks at", which in a quick hour is never through.
+**The law: A WEB THE GALAXIES HAVE RUN OFF IS AS LACKING AS BLACK. It is measured in CELLS and not in minutes:**
+1. How far the map's galaxies have run off a chain's first depth (you have the measure: `shiftOf` and `PANE.anew[1]`, for the one galaxy; better the middle of those in the picture) decides when it is out of date, at every length of hour the same.
+2. From so many cells on (6?) the first depth counts among what is LACKING: it is asked for before any finer one. What stands goes on standing until its first quarter is there.
+3. And only one at a time: the old fault "a chain every ten seconds, none of them ever whole" mustn't come back. So a new first depth takes over as soon as it has its quarter, and the finer ones of the old chain stand on until their own come (with the fixed rungs they are nearly the same web).
+**Claim:** an hour of 10 and one of 60, from minute 5 to 35, standing at the map, at a billion and at 100 million, and once with a hand that rolls in and out all the time: the galaxies at their knots within 8 cells in the middle at every moment; red on b98cf9455 (50). What can't be reached at minutes 5 to 12 with one helper, say so with the number: there the flowing table is what bridges it.
+**This goes before ONE ROPE's second part.** Beside it, small: black for 4 to 9 s on coming to 10 million in, hour of 10.
+
 ## 26 December, 05:59Z: FOR LATER, after ONE ROPE and the glide, and please think of it already as you do them: A CHAIN'S MOMENT IS THE UNIVERSE'S, NOT THE VISITOR'S
 `anew` begins a chain at the minute the page happens to be at, and its end goes by what the machine needs (`untilOf`). So two people who came at different moments hang on two chains and see two webs, a few cells apart, for good: by the law of the same for everybody that mustn't be. **The way:** chains begin at fixed moments of the hour (steps of growth, like the rungs: the same for all); whoever comes takes the one that holds now; a slow machine leaves some out, but never makes one of its own in between. With the fixed rungs and the one rope the rest is the same to the last thread already. Nothing to do now; only don't build anything that stands against it.
 

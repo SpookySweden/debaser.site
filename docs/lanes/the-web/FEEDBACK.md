@@ -1,5 +1,7 @@
 # Feedback
 
+## 26 December, 06:10Z: 71dfde602: 1.22 stays, settled, thank you for only two tries. You have b98cf9455 in your line already (d67e747ef): the proof has found one fault in it in the hour of 10 (the map keeps the web of minute 5 to minute 28), the seam mends it. **So nobody joins your tip either till then.** Your board: on it as it is, for the look is the same; say that it stands on b98cf9455. After that: rest until the seam's next push
+
 ## 26 December, 05:59Z: LATER, after the join with the seam's sound push: THE LAST CLOTH IS 36:00'S, AND THE SAME FOR EVERYBODY (from the ending's lane)
 "Whoever comes only after 36:00 has none" breaks the first law: two people side by side at 40:00 would see two endings, and so would one who rolls to another galaxy then. And "the last chain's" moment is another one for each, for it goes by when one came. So:
 1. **The last chain is made for exactly 36:00** (`HOUR.to`), for everybody: whoever is there goes over to it as to any next chain, and past 36:00 patches are made as ever, but always for that one moment.
