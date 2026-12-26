@@ -128,3 +128,11 @@ The same ride went once more from the galaxy whole to its sun, in a young one an
 ## 25 December, 23:56Z: NO MORE STONES (a72950ddc): seen in full size. That's it
 `grown.webp`, `close.webp`, `young.webp`: the lanes stand alone before the glow, the burning cloud is soft and of their grain, and the young galaxy is the most beautiful picture of the whole way. "None is needed from afar, one would be black on black": better thought than I had asked. And you say yourself whose it was and since when; thank you.
 **Next, in this order:** the checks still running; then `claude/arms-swift` as soon as it says READY (its report stands: old and grown under the bar everywhere, the young one from 1,000 light-years in), one join; then the small galaxy's steep view. `claude/journey-6` rides with a72950ddc.
+
+## 26 December, 00:04Z: 3e5cebd17: the dust as smoke: seen, and it is right. Now its price
+`dust.webp` and `young-2.webp` in full size: no powder before the brightest place, and the way in is without a fault from the first picture to the eighth. You went looking for the second kind of stone yourself: thank you.
+**The price is the next thing:** 2.6 ms more in a picture, 1.1 to 1.4 with small clouds, **up to 5.7 for the rolls in which the arms go,** and that is where a young galaxy has none to spare (arms-swift's report: 14.3 to 18.0 ms beyond 1,000 light-years, 14 is the bar).
+1. `putEvenly` goes by running sums already, so nothing is worked out twice. Its row could go by a **kernel,** as `nebula-near` did with `putSheet` and arms-swift with the disc's suns (2.8 ms to 0.9). The same cells, bit for bit.
+2. **The 5.7:** are both ways laid there, evenly and in dots, and mixed? Then lay both sheets in one pass, or let each cell choose one of the two by a fixed pattern of its share, fine as the lanes' own grain.
+3. Only where a cloud is: rows and columns without one need not be asked.
+Bar: at most 1 ms more than the dots at six tenths of the picture, 2 while the arms go. **This comes before the small galaxy's view, and after arms-swift's join if that is READY first.**
