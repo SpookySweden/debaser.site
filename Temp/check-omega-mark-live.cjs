@@ -755,6 +755,9 @@ part('taken', inFour(() => {
     const all = stars(go);
     go.click(all[0].x, all[0].y);
     for (let n = 0; n < rolled * 5; n += 1) { if (n % 5 === 0) go.act('wheel-in'); go.step(); }
+    // (Under way, not still turning to it: three rolls made as quickly as this are there a few pictures later since EVEN WHEEL. NOT ASKED HERE, and wrong with the wheel even or not: a key that flies, pressed IN the turn, turns the view by up to
+    // 4.8 degrees in its first picture, the flight's own 2.4 and what is given back of the turn on top (`live.back`). Seen 2026-12-26, for whoever has `mark-live.ts` next: `Temp/even-wheel/why.cjs mark off turn`.)
+    for (let n = 0; n < 60 && rolled > 0 && go.mark().t < 1.25; n += 1) go.step();
     if (how === 'the web') {
       for (let n = 0; n < 900 && go.state.rung === 'galaxy'; n += 1) { if (n % 4 === 0) go.act('wheel-out'); go.step(); }
       if (go.state.rung === 'galaxy') { bad('7. rolled out and out and never got to the web', `after ${rolled} rolls`); continue; }
