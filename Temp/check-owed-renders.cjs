@@ -1195,21 +1195,27 @@ test('WatchList: the number never counts an embed nobody knows to play, and does
         useVidsrcAvailable: slots(state === 'loading' ? null : { type: 'movie', tmdbId, state }),
       }),
     );
-  assert.ok(list('loading', 2).includes('[ WATCH · 2 '), 'still asking: the two servers');
-  assert.ok(!list('loading', 2).includes('VIDSRC'), 'still asking: not offered yet');
-  assert.ok(list('unavailable', 2).includes('[ WATCH · 2 ') && !list('unavailable', 2).includes('VIDSRC'), 'VidSrc has not got it: the two servers');
+  // Updated on purpose 2026-12-26 (Luke: "we need some extra sources"): VIDLINK and NONTONGO always listed (no availability check), so
+  // VidSrc-loading or -unavailable still shows the 2 fallback sources alongside the servers.
+  assert.ok(list('loading', 2).includes('[ WATCH · 4 '), 'still asking: the two servers plus the two fallback sources');
+  assert.ok(!list('loading', 2).includes('VIDSRC'), 'still asking: VidSrc not offered yet');
+  assert.ok(list('loading', 2).includes('VIDLINK') && list('loading', 2).includes('NONTONGO'), 'still asking: fallback sources listed');
+  assert.ok(list('unavailable', 2).includes('[ WATCH · 4 ') && !list('unavailable', 2).includes('VIDSRC'), 'VidSrc has not got it: the two servers plus two fallback sources');
   assert.ok(!list('unavailable', 2).includes('NO SERVER HAS THIS.'), 'two servers have it');
-  assert.ok(list('available', 2).includes('[ WATCH · 3 ') && list('available', 2).includes('▶ VIDSRC'), 'VidSrc has it: listed and counted');
-  assert.ok(list('available', 2, 604).includes('[ WATCH · 2 ') && !list('available', 2, 604).includes('VIDSRC'), 'the answer kept is about another title: still asking');
-  assert.ok(!list('loading', 0).includes('WATCH') && !list('loading', 0).includes('NO SERVER'), 'nothing known yet: no key, and nothing said');
-  assert.ok(list('unavailable', 0).includes('NO SERVER HAS THIS.') && !list('unavailable', 0).includes('WATCH'), 'nobody has it: said, once everybody has answered');
+  assert.ok(list('available', 2).includes('[ WATCH · 5 ') && list('available', 2).includes('▶ VIDSRC'), 'VidSrc has it: listed and counted alongside fallback sources');
+  assert.ok(list('available', 2, 604).includes('[ WATCH · 4 ') && !list('available', 2, 604).includes('VIDSRC'), 'the answer kept is about another title: still asking, fallback sources still listed');
+  assert.ok(list('loading', 0).includes('[ WATCH · 2 '), 'no servers, VidSrc loading: the two fallback sources still shown');
+  assert.ok(list('unavailable', 0).includes('[ WATCH · 2 ') && !list('unavailable', 0).includes('VIDSRC'), 'nobody has it and VidSrc unavailable: fallback sources still listed as alternatives');
+  assert.ok(!list('unavailable', 0).includes('NO SERVER HAS THIS.'), 'NO SERVER HAS THIS. does not show when fallback sources are listed');
   for (const dead of ['2EMBED', 'EMBED.SU', 'MULTIEMBED', 'AUTOEMBED']) assert.ok(!list('available', 2).includes(dead), `${dead} is not offered: it can't play here`);
 });
-test('WatchList: best first: the server on top while it has the pick, under VidSrc when it has not', () => {
+test('WatchList: best first: the server on top while it has the pick, under VidSrc when it has not; fallback sources after VidSrc', () => {
   const { WatchList } = require('./owed-render/components/KinoSources.js');
   const order = (serversLast) => {
     const html = visible(draw(el(WatchList, { sources: null, title: 'A Show', audio: null, serverCount: 1, serversLast, servers: el('p', null, 'HIS SERVER'), vidsrc: { kinoTitle: { type: 'tv', tmdbId: 603 }, season: 1, episode: 2 } }), { WatchList: slots(true), useVidsrcAvailable: slots({ type: 'tv', tmdbId: 603, state: 'available' }) }));
     assert.ok(html.includes('▶ VIDSRC S1E2') && html.includes('HIS SERVER'), 'both listed, the episode named');
+    assert.ok(html.includes('VIDLINK') && html.includes('NONTONGO'), 'fallback sources listed');
+    assert.ok(html.indexOf('▶ VIDSRC') < html.indexOf('VIDLINK'), 'VidSrc before fallback sources (best quality first)');
     return html.indexOf('HIS SERVER') < html.indexOf('▶ VIDSRC');
   };
   assert.equal(order(false), true);
