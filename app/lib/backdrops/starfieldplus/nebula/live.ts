@@ -102,10 +102,10 @@ const ASKEW = 0.6;
 const BACK_IN = 0.08;
 /** INTO A CLOUD LIT BY A DEAD SUN AND OUT OF IT IT GOES BY WHERE YOU ARE, and not by the clock: each turn of the wheel hands over its share of the dots, from the star's own sky to the one before it (all of it so many sizes from the star), and from that to the cloud's own picture from outside (`EDGE`: of its sizes from its middle; or `ROUND_STAR`, from your star, whichever leaves you more of it: a star may stand near the edge; but none of it outside its `RIM`). By the clock each was another sky within one turn, and the glow another patch (the coordinator, 2026-12-25). */
 const STAR_LEFT = 0.2;
-const EDGE = { from: 0.82, to: 1.16 };
+const EDGE = { from: 0.82, to: 1.12 };
 /** ...and longer where a turn of the wheel takes you farther: so much of how far you are from your star (each turn is a share of that). Going out right through the cloud one turn is a quarter of it, and it was all in one. */
 const TURNS = 0.6;
-const ROUND_STAR = { from: 0.2, to: 0.5 };
+const ROUND_STAR = { from: 0.2, to: 0.46 };
 const RIM = { from: 1.02, to: 1.16 };
 /** ...and at rest between the two it goes on to the second in so many seconds. */
 const CREEPS = 13;
@@ -704,16 +704,11 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
       for (const v of inRound) if (!has(p, v)) lone(to, v, 2);
       put(to, round, p);
     };
-    // (In a cloud lit by a dead sun, where both are up over many turns of the wheel: as you fly, all in big dots, what shares the dots with the sky round you goes over every other of these rows, and the next is its double: two whole skies in one picture were a millisecond more, 2026-12-26.)
-    const own = (to: Int32Array): void => {
-      const all = rows;
-      const halves = big && share < 1;
-      if (halves) rows = [[0, 4]];
-      inRound.forEach((v) => lone(to, v, 1));
-      rows = all;
-      if (halves) for (let j = 0; j + 2 < h; j += 4) to.copyWithin((j + 2) * w, j * w, j * w + w);
-    };
-    over(sheet, up, own, (to) => over(to, roundWas === null ? 1 : round.swapped, with_(roundWas ?? roundNow), with_(roundNow), 1), 0);
+    // (In a cloud lit by a dead sun both are up over many turns of the wheel, and two whole skies in a picture were two milliseconds more: so there, as you fly, all in big dots, only every other of these rows is gone over, and the next is its double, 2026-12-26.)
+    const halves = big && share < 1;
+    if (halves) rows = [[0, 4]];
+    over(sheet, up, (to) => inRound.forEach((v) => lone(to, v, 1)), (to) => over(to, roundWas === null ? 1 : round.swapped, with_(roundWas ?? roundNow), with_(roundNow), 1), 0);
+    if (halves) for (let j = 0; j + 2 < h; j += 4) sheet.copyWithin((j + 2) * w, j * w, j * w + w);
   }
   drawn = seen.length + (up > 0 ? 1 : 0);
   held.bare = how.gone === true;
