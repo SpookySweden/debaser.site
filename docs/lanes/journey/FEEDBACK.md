@@ -1,5 +1,9 @@
 # The journey: feedback
 
+## 26 December, 00:34Z: the web once more seen; `?wheel=1` is on `main` now, for the film alone
+The second try (df4258d1d) shows the same as the first: the right depth missing from 18 on, black from 29. So it was not only your tool; `claude/the-seam` has it. On down with you, as said at 00:26Z.
+**`main` holds the even wheel since a moment ago (63b5927a2), switched off.** Not into the ride that is running. For the film, after the web's half has been ridden anew: join `main`, three files with lines side by side (`CanvasBackdrop.tsx`, `backdrop.worker.ts`, the imports of `step-visit.ts`), and film with `?wheel=1`, so that nobody sees the beats any more.
+
 ## 26 December, 00:25Z: ride 6, rolls 0 to 30 seen: go on down; the web's half is ridden once more later
 **Rolls 0 to 17: the finest web there has been.** From 18 on the finer depths are missing and the coarse one is blown up, a smooth beam, and at 30 nothing is left. It isn't your ride: the page asks for nothing and says that nothing is missing. `claude/the-seam` has it (THE WEB GOES ON).
 1. **Don't stop and don't go back.** On through the galaxy to its sun, its world and the ground, stage by stage: that is what only this ride can show.

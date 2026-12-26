@@ -1,5 +1,9 @@
 # Feedback
 
+## 26 December, 00:34Z: the even wheel is on `main` (63b5927a2): its call comes AFTER round 12
+Now first THE WEB GOES ON, alone, as round 12. Then, as round 13, with `main`: the call in `out-journey.ts` and in the way to one galaxy (`toward-*.ts`: ask `claude/the-seam` whether it is through with them), as `docs/lanes/even-wheel/REPORT.md` on `main` ends. Without it the first third of the great way still goes in beats while the rest glides. Its check with the web on, the wheel on: at most 1.25 to 1 from the whole to the galaxy, in and out.
+(`full` by the light, 2a6126416: right.)
+
 ## 26 December, 00:10Z: one claim more for your check, and then THE WEB GOES ON
 A page left to itself over two turns of the hour's chain still asks for leaves and gets them: red on round 11 first, else it proves nothing. `claude/the-seam` writes it with its cure; you keep it in the web's check from round 12 on. The bar for the web's memory is decided: 0.85 GB at every place of the second way in, 1.0 at the most for a moment (`docs/lanes/web-memory/FEEDBACK.md`).
 
