@@ -1,0 +1,10 @@
+/* eslint-disable */
+// DOES THE BALL TAKE A STEP WITH EACH ROLL? One moment, one eye, drawn at rest and drawn with a roll just sent: how many of the ball's cells differ, and how far its land has moved (the shift of a middle window that fits best).   node Temp/orbit-to-ground/sent.cjs <universe> [was: the line as it was]
+const { open } = require('./lib.cjs'), n = +process.argv[2], E = require('../land-for-all/day-60.json').worlds[n];
+const X = open({ n, f: (E.shines[0] + E.shines[1]) / 2, ...(process.argv[3] === 'was' ? { spoil: [['starfieldplus/draw-bodies.ts', 'away: terraHere ? away : stands,', 'away,']] } : {}) }); X.galaxy(E.galaxy); X.go(E.system, E.planet); X.arrive(); X.step(60); const g = X.state.galaxy, v = g.visit;
+const grey = (c) => (c & 255) + ((c >> 8) & 255) + ((c >> 16) & 255);
+for (const to of [3.6, 3.2, 2.9]) { const b0 = X.ball(); v.zoom = v.shown = (v.shown * to) / b0.away; X.step(2); const b = X.ball(); X.draw(); X.draw(); const a = X.draw(), a2 = X.draw(); v.zoom = v.shown / 1.25; const c = X.draw(); v.zoom = v.shown;
+  let all = 0, same = 0, sent = 0; for (let y = 0; y < X.h; y += 1) for (let x = 0; x < X.w; x += 1) if (Math.hypot(x - b.x, y - b.y) < b.r * 0.95) { all += 1; const i = y * X.w + x; if (a[i] !== a2[i]) same += 1; if (a2[i] !== c[i]) sent += 1; }
+  // (Four windows half way to the rim: where each lies in the other picture.)
+  const moved = [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].map(([p, q]) => { const cx = Math.round(b.x + p * b.r), cy = Math.round(b.y + q * b.r), R = 9; let best = [Infinity, 0, 0]; for (let dy = -7; dy <= 7; dy += 1) for (let dx = -7; dx <= 7; dx += 1) { let e = 0; for (let j = -R; j <= R; j += 1) for (let i = -R; i <= R; i += 1) e += Math.abs(grey(a2[(cy + j) * X.w + cx + i]) - grey(c[(cy + j + dy) * X.w + cx + i + dx])); if (e < best[0]) best = [e, dx, dy]; } return `${best[1]},${best[2]}`; });
+  console.log(n, process.argv[3] ?? '', b.away.toFixed(2), 'radii, ball', b.r.toFixed(0), `cells: at rest ${((100 * same) / all).toFixed(1)} of 100 differ, with a roll sent ${((100 * sent) / all).toFixed(1)}; the land moved (right, left, below, above)`, moved.join('  ')); }

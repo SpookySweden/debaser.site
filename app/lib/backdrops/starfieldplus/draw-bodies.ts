@@ -457,6 +457,8 @@ export function drawBodies(f: AddBodies) {
     const ring = s.ring[n];
     const r = s.rad[n];
     const away = mine ? followedAway / ah : Infinity;
+    // (ORBIT TO GROUND: how far off it IS, for its land: by where the wheel had sent the eye each roll moved the land on the ball by 4 cells in one picture. The rungs go by where it goes.)
+    const stands = mine ? followedAway : Infinity;
     // A planet's rungs: banded close up (CLOSE.planet), and for the planet followed, drawn true size (LIMB_FROM radii) and
     // tipped to its skyline (SKY_FROM): those two look as they did, so only the ripple's seam shows them coming in.
     const entry =
@@ -501,7 +503,7 @@ export function drawBodies(f: AddBodies) {
     const veil = INSIDE.on && deck === GAS_DECK && state.features.omega && (entry === null || rippleOf(entry, state.clock) >= 1) ? veilOf(state.storms, w, h, state.clock) : null;
     // (A WORLD FROM AFAR: with FLY THE LAND's key a world whose land it draws is its small ball from 2.5 cells on, followed or not.)
     const its = LAND.hand === null || s.kind[n] !== 1 || s.system[n] < 0 ? null : state.terrain.worlds.get(`${s.system[n]}:${(s.which[n] - 1) % 16}:-1`);
-    const afar = !terraHere && !!its && LAND.hand?.small(its, { r, away, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], spin: spun, tilt: s.tilt[n], frame, palette: landPalette(palette) }) === true;
+    const afar = !terraHere && !!its && LAND.hand?.small(its, { r, away: stands, lx: s.lx[n], ly: s.ly[n], lz: s.lz[n], spin: spun, tilt: s.tilt[n], frame, palette: landPalette(palette) }) === true;
     // INTO A GAS WORLD (`gas/`, `GAS_WAY.on`): one drawer from ball to deep, in place of the disc, its night, its weather, its cloud tops and its air.
     let gassy = false;
     const drawPlanet = (close: boolean) => {
@@ -538,7 +540,7 @@ export function drawBodies(f: AddBodies) {
           cx: terraHere ? w / 2 : s.sx[n],
           cy: terraHere ? h / 2 : s.sy[n],
           r: terraHere ? h / 2 : r,
-          away,
+          away: terraHere ? away : stands,
           ...(terraHere && terrainNow !== null ? { camera: terrainNow.basis, fovHalf: Math.atan(h / 2 / focal), sunDisc: sunDiscOf(visiting, drawn) } : {}),
           lx: s.lx[n],
           ly: s.ly[n],
