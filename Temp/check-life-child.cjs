@@ -494,11 +494,15 @@ claim(11, 'a child emptier than they are is fed before they eat', () => {
     return { eat: of('eat'), feed: of('feed') };
   };
   const own = weighed();
-  assert.ok(own.feed > own.eat * village.brain.data.commitBonus, `their own child's hunger is the sharper one, even while they are eating (${own.feed}, ${own.eat})`);
+  assert.ok(own.feed >= 1 - 1e-9, `their child's hunger weighs as their own would at its sharpest (${own.feed})`);
+  assert.equal(own.eat, 0, 'and where it is the sharper one they do not sit down to eat first, even if they were eating');
   a.values.LOYALTY = -100;
   const loose = weighed();
   assert.ok(loose.feed < own.feed, 'and less so in one who holds to nobody');
   a.values.LOYALTY = 0;
+  heart(a, 0.2);
+  heart(kid, 0.5);
+  assert.ok(weighed().eat > 0, 'but whoever is emptier than their child still eats');
   // And so it goes, minute by minute, when they are starving too: theirs eats first.
   heart(a, 0.45);
   heart(kid, 0.12);
