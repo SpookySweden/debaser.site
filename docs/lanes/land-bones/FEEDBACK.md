@@ -1,6 +1,23 @@
 # Feedback
 Newest first.
 
+## 26 December, 04:00Z: the bank of a great river: METRE had the law; the land under it had no river's width
+`claude/great-banks`, fafaeb6c5, on the newest `claude/bones-day` (e431ac7bb). Three files of the land: `deep.ts` (4b), `bones.ts` (`comeDown`), one word `wide`.
+**What was wrong.** Twenty great rivers by dice on PLAINS all had what 01:52Z asks: bar inside a bend, a cut bank of some 2.6 m outside, level ground behind. METRE's law reaches. The bad banks were all in CUTS: to a level of 6 m a sample a river is a line, so its valley's side rose from the river's MIDDLE as steeply as it holds; where 86 m of water end, it stood 40 to 70 m high already, and METRE had to cut a wall through it: the cloth. The landing's rule looks for much land beside a river, so it finds just these.
+**The law** (`wide`), at every level finer than the river is wide:
+1. The valley's side begins beside the water and not in its middle: half the river, then a strip of 14 m and half as much again as its half width, then up at 1 in 1. The strip lies by the river's height at its NEAREST place (by the lowest within reach a steep river's lay 5 m under its own water).
+2. A brook that comes to it runs on that strip, by a joint too.
+3. No step of rock on the strip: the river has laid it. The beds of the pile fade out there within 30 m.
+| 30 great rivers by dice, 50 m and more deep in the land | without | with |
+|---|---|---|
+| banks with ground over 6 m within 23 m of the water | 20 of 60, the highest 60 m | **1 of 60, 7.9 m** |
+| rivers with a dry level place, 1 to 4 m over the water, open up the river | 27 | **30** |
+On plains nothing is lost. **The mark of 01:52Z alone is too mild:** 27 of 30 had it without the law. So `Temp/check-great-banks.cjs` asks for LOW as well; its fault, a river without its width, is seen red.
+**Checks:** all ten of the bones hold with the same numbers, no type errors; METRE's MEANS, JOINTS, SAME hold, its RIVER is red as before (climbs in 10 places). No measurable time (6 m a sample: 111 to 118 ms, the others within the noise).
+**A change in `Temp/land-bones/lib.cjs`:** the bones are looked at WITHOUT the pile's beds (LAND_PILE=1: with). With them the check held a lifted ground against a line that stays as told, and saw rivers climb in 160,000 places that don't.
+**NOT DONE:** 3010 and 503 again. `claude/land-for-all` and bones-day clash in `Temp/fly-the-land/pack.cjs` and `Temp/land-record/record.cjs`; `Temp/great-banks/hours.sh` draws both, before and after, once they are joined. Drawn instead: the tables' landing (the stand 13.6 m over the water before, 3.4 now) and three by dice.
+**Not from here, seen on every picture before and after:** ruled dark lines across water and bed from 160 m; at the tables a side arm that ends square like a box; reeds that shut one's view on the strip in cold land.
+
 ## 26 December, 01:52Z: d60a55633 taken; the ceiling rests; NEXT: the bank of a great river
 **Taken:** all ten checks green, joints judged one by one, `comeDown` for some 5 in 100 more time: cheap. The ceiling stays off; what a later lane needs stands in your entry of 01:51Z (two joints, the tables' rims).
 **What the rehearsal shows** (`claude/bones-day`, `stills/hours-near/3010.png` and `503.png`, lowest rows, right): from the air the finest land there has been, and at the bank of a river 131 or 64 m wide one stands before a bare heap, or in a trench whose walls are drawn down like cloth. No landing had a river over 15 m wide before, so nobody had seen it. Closest to us the coarse land's valley side simply runs into the water.
