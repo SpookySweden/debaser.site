@@ -391,3 +391,13 @@ Measured once, both switches on, 28:00 to 58:00: +71 MB where 20 are allowed, al
 
 ### Done and right (02:37Z, 26 December)
 The tiny rings (ac70ac990) and HEAT and GASES for the rings (711b6a49f, the first half of point 8): read whole, proved on main alone (15 of 15, off is main cell for cell), looked at at rest and near by. They go to main with point 9 as 1a4cdcfe8. **Join main before your next push** once they are there, and take main's side in `mass-draw.ts` only where it is the same line. Next: 36:00 (10a to 10c), then 7.
+**To the last point of the list, the real browser:** note the page's memory there too, at 28:00, 36:00, 46:00 and 58:00, both switches on beside both off. All that is measured so far (12) was measured in node, which doesn't see what a browser keeps for the picture.
+**To 12, memory (02:40Z, 26 December):** it doesn't come back in the next universe either. 28:00 to 82:00, both switches on beside off, picture buffers: +94 MB at 52:00 and 58:00, +114 from 64:00 to 82:00 (the next one's 22:00); the heap only +3.5. The bar is +20, and nothing more with a second ending. The two helpers are looked at first: each has the engine and a whole cycle of its own, and should be gone 20 seconds after its last question. The number comes here.
+**One more claim:** after an ending and 30 seconds of the next universe both workers are gone and nothing of the old cycle is held (`LAST`, `INKS.of`, `RINGS.of`, what the helpers keep); seen red with one of them left standing.
+
+### 13 (HOLES, before anything else; 02:41Z, 26 December): the store of bent ways never lets go
+`waysOf` in `one-hole.ts`: past its limit a new entry goes in with `used: 0`, so it is the first in the list of those unused for longest, and the loop stops at `one === kept` before it has thrown anything out. From then on every new size is kept for ever, over cycles too. **It concerns the holes by themselves:** zooming past holes, one passes up to 458 sizes at 600 x 323 (109 MB) and 504 at 960 x 540 (298 MB), and as many again for a hole that thins out. The holes' switch waits for this.
+- A new entry is used NOW (`used: WAYS_KEPT.turn`); the one just asked for is never thrown out, the others go oldest first till there is room.
+- The limit is 16 MB of the 20 allowed: half of it, if no more tables are made anew at rest and in a slow zoom over two holes; say what you find.
+- **Claim:** a slow zoom from the whole map to one hole and out again, then to a second one: never more than the limit is kept, and at rest no table is made twice; seen red with `used: 0`.
+Its own commit, its title begins with `HOLES: `. The rest of the ending's memory (12) is still being measured: wait for that.
