@@ -22,7 +22,7 @@ const DIVE = 'cyclical/dive.ts';
 const PLANTS = {
   whole: [DARK, '    for (let i = twinsFrom(t, 0, bite * FIRST); i < now.n; i = twinsFrom(t, i, bite)) yield;', '    twinsFrom(t, 0, Infinity);', '1'],
   near: [DARK, 'if (d < near || (d === near && turn < rank)) {', 'if (d < near) {', '1'],
-  early: [DARK, '  for (; spent < pictures; spent += 1) yield;', '', '1'],
+  early: [DARK, 'if (waits && f >= due &&', 'if (waits &&', '1'],
   lump: ['cyclical/grains.ts', 'const AT_A_TIME = 300;', 'const AT_A_TIME = 300_000;', '2'],
   forgets: ['cyclical/galaxies.ts', 'if (ahead !== null) aside = [...aside, ahead].slice(-ASIDE);', '', '2'],
   waits: [DIVE, '    if (n >= WAITED_LEAST && CYCLICAL_CLOCK.perf() >= until) return false;\n', '', '3'],
@@ -41,6 +41,8 @@ const HAND = {
   grains: ['cyclical/pair-map.ts', 'function drawGrains(', '(globalThis as any).PRACTISED = 0;\nfunction drawGrains('],
 };
 
+/** Pieces the twins of a set are found in: 13 with the search itself in one bite, 16 as it is. */
+const PIECES = 15;
 const test = {
   1() {
     const { me } = map([HAND.threads]);
@@ -49,7 +51,7 @@ const test = {
     const own = OWNS.get(me.cosmos.cycle).threads;
     let shown = own.shown;
     const took = [];
-    let pairs = 0;
+    let [pairs, least] = [0, Infinity];
     for (let k = 0; k < 330 && took.length < 3; k += 1) {
       me.picture();
       if (own.shown === shown) continue;
@@ -67,10 +69,11 @@ const test = {
       const at = { ...now };
       let bites = 1;
       for (const _ of pairLaid(at, was, now.wide, now.tall)) bites += 1;
-      assert.ok(bites >= 4, `1 they are found over several pictures (${bites})`);
+      least = Math.min(least, bites);
     }
     assert.deepEqual(took, [true, true, true], `1 a new set takes the old one's place in the first picture of its own moment (${took})`);
-    console.log(`1 the threads: ${pairs} specks in three sets, every twin the plain search's; each set in its place at its own moment`);
+    assert.ok(least >= PIECES, `1 they are found over several pictures (${least}, ${PIECES} at the least)`);
+    console.log(`1 the threads: ${least} pieces or more each; ${pairs} specks in three sets, every twin the plain search's; each set in its place at its own moment`);
   },
   2() {
     const L = loader(ROOT, PLANTED);

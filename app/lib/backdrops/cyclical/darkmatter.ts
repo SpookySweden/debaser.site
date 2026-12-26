@@ -590,14 +590,16 @@ function drawWeb(pixels: Uint32Array, w: number, h: number, view: DarkView, cycl
   if (own === undefined) OWNS.set(cycle, (own = { far: { key: '', palette: null, now: newLot() }, threads: newThreads(), sparks: [], light: -1, ringed: 0, near: 1, at: '', was: [-1, 0, 1] }));
   // (A step a frame: the same moment drawn again, at the same depth, is the same picture.)
   const at = `${view.tick ?? clock} ${near} ${view.cx} ${view.cy}`;
-  if (at !== own.at) Object.assign(own, { at, was: [own.light, own.ringed, own.near], near });
+  const again = at === own.at;
+  if (!again) Object.assign(own, { at, was: [own.light, own.ringed, own.near], near });
   const [wasLight, wasRinged, wasNear] = own.was;
   const follow = !still && wasLight >= 0 && Math.abs(Math.log(near / wasNear)) < SETTLES.jump;
   const light = follow ? settle(wasLight, there * come * thinned(near, THINS)) : there * come * thinned(near, THINS);
   const ringed = follow ? settle(wasRinged, there * thinned(near, SHUTS)) : there * thinned(near, SHUTS);
   Object.assign(own, { light, ringed });
   // (The threads to come are worked on before any show, so that no picture has to wait for them. A picture works on them or on the field, not on both.)
-  for (let n = 0; n < bites; n += 1) {
+  // (And none for a step drawn again, or its two pictures were not one: 10 cells, in a window just resized.)
+  for (let n = 0; n < bites && !again; n += 1) {
     const busy = readyThreads(own.threads, view, cycle, field, rails.f, gentleFrom(cycle.n) ? FINER : 1, n > 0);
     if (!busy || (glides <= 0 && rails.f * MOMENTS - field.bucket > 0.5)) workOnField(cycle, rails.f);
   }
