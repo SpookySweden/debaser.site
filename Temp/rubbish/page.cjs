@@ -5,6 +5,8 @@
  *   node Temp/rubbish/page.cjs heap                 the engine's own sampler, with names kept in the build: MB a second by function, each thread by itself, what was thrown away counted as well
  *   node Temp/rubbish/page.cjs why [rounds=3]       what holds the pictures over 35 ms: the running function a thousand times a second, names kept: what they have more of than the stage's other pictures, whose work
  *                                                  it is, and how long the thread waited for a processor (by its own clock)
+ *   node Temp/rubbish/page.cjs thrown [rounds=3]    quick code thrown away, by V8's own log: one visit from the opening of the page into a galaxy, to a sun and down to a world; in which pictures, how many pieces, why;
+ *                                                  by turns as it is and with a buffer under two arrays given away before the sky's thread has done anything (claude/gas-air's giveOnce)
  * At GitHub, or on a worker of the lane in the copy it is given there (heavy-step --alone), never on SERVER: it changes the files it stands in (a handle into the sky's thread, one mark a picture) and puts them back at the end.
  */
 const { spawn, spawnSync } = require('node:child_process');
@@ -19,7 +21,7 @@ const patch = (file, pairs) => { WAS.set(file, fs.readFileSync(file)); let t = f
 const head = 'export function stepOmega(state: OmegaState, values: Values, env: EngineEnv): void {';
 patch('app/lib/backdrops/cyclical/dive.ts', [[head, `${head}\n  if ((globalThis as unknown as { __h?: unknown }).__h === undefined) (globalThis as unknown as { __h?: unknown }).__h = { state, dive: (dot: number) => dive(state, dot, values, env), go: (k: number, p: number) => goTo(state.galaxy as StarState, k, galaxyValues(state, values), p), away: () => (state.galaxy === null || state.galaxy === undefined ? null : terrainAway(state.galaxy)) };`]]);
 patch('app/lib/backdrops/starfieldplus/nebula/live.ts', [['  NEBULAE_SEEN.less = now.less.dots;\n', '  NEBULAE_SEEN.less = now.less.dots;\n  (globalThis as unknown as { __clouds?: unknown }).__clouds = clouds;\n']]);
-patch('app/lib/backdrops/backdrop.worker.ts', [["      draw();\n      say({ type: 'drawn'", "      draw();\n      performance.mark('PICTURE');\n      say({ type: 'drawn'"]]);
+patch('app/lib/backdrops/backdrop.worker.ts', [["      draw();\n      say({ type: 'drawn'", "      const began = performance.now();\n      draw();\n      performance.mark('PICTURE');\n      ((globalThis as unknown as { __pics?: number[][] }).__pics ??= []).push([began, performance.now()]);\n      say({ type: 'drawn'"]]);
 if (mode !== 'trace') {
   WAS.set('next.config.ts', fs.readFileSync('next.config.ts'));
   const t = fs.readFileSync('next.config.ts', 'utf8');
@@ -35,7 +37,7 @@ const site = spawn(process.execPath, [next, 'start', '-p', String(PORT)], { env,
 const mid = (v, at = 0.5) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * at))] ?? NaN;
 
 /* ---- the page, and the way to each stage ---- */
-async function open(browser) {
+async function open(browser, first = () => {}) {
   const context = await browser.newContext({ viewport: { width: 2400, height: 1292 } });
   const by = Date.UTC(2026, 11, 5) + (CYCLE + SHARE) * LENGTH - Date.now();
   const shift = (ms) => { const real = Date.now.bind(Date); Date.now = () => real() + ms; };
@@ -58,7 +60,7 @@ async function open(browser) {
   await context.route(/supabase\.co|api\.debaser\.site/, (route) => route.abort());
   const page = await context.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('worker', (w) => w.evaluate(shift, by).catch(() => {}).then(() => page.evaluate(() => void (window.__clockSet = true)).catch(() => {})));
+  page.on('worker', (w) => w.evaluate(shift, by).then(() => w.evaluate(first)).catch(() => {}).then(() => page.evaluate(() => void (window.__clockSet = true)).catch(() => {})));
   await page.goto(`http://localhost:${PORT}/forum`, { waitUntil: 'load', timeout: 120_000 });
   await page.waitForSelector('.backdrop-canvas', { timeout: 40_000 });
   await page.evaluate(() => document.documentElement.setAttribute('data-site-hidden', 'on'));
@@ -145,6 +147,34 @@ async function trace() {
   }
   console.log(`\nALL: ${total.n} pictures, over ${LONG} ms ${total.long}: a clearing in ${total.holds} (${Math.round((100 * total.holds) / Math.max(1, total.long))}%), a third or more of it clearing in ${total.much}, ${total.saved} would be under ${LONG} without it; clearing is ${((100 * (total.gc ?? 0)) / Math.max(1, total.ms)).toFixed(1)}% of their time. Picture to picture over ${LONG} ms: ${total.gapLong}, with a clearing ${total.gapHolds}`);
   fs.mkdirSync('Temp/shots', { recursive: true }); fs.writeFileSync('Temp/shots/rubbish-trace.json', JSON.stringify({ total, rows }, null, 1));
+}
+
+/* ---- quick code thrown away ---- */
+async function thrown() {
+  const give = () => { const room = new ArrayBuffer(64), one = new Uint8Array(room), two = new Uint32Array(room, 32, 4); one[0] = two.length; structuredClone(room, { transfer: [room] }); globalThis.__given = true; };
+  // (Its clock and the log's are laid on each other by one piece thrown away on purpose.)
+  const mark = () => { const f = new Function('o', `${'\n'.repeat(99990)}return o.a + 1;`); let z = 0; for (let k = 0; k < 400000; k += 1) z += f({ a: k }); const t0 = performance.now(); while (performance.now() - t0 < 60); for (let k = 0; k < 400000; k += 1) z += f({ a: k }); const at = performance.now(); f({ b: 1, a: 'x' }); globalThis.__z = z; return at; };
+  const flush = () => { let z = 0; for (let k = 0; k < 500; k += 1) { const f = new Function('o', `return o.a + ${k};\n//# sourceURL=fillofours.js`); for (let n = 0; n < 30000; n += 1) z += f({ a: n }); f({ b: 1, a: 'x' }); } globalThis.__z = z; };
+  for (let round = 0; round < Number(opt.rounds ?? 3); round += 1) for (const how of round % 2 ? ['given', 'as it is'] : ['as it is', 'given']) {
+    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'v8-')), browser = await launch(['--no-sandbox', `--js-flags=--log-deopt --logfile=${dir}/v8.log`]);
+    try {
+      const p = await open(browser, how === 'given' ? give : () => {}), legs = [], leg = async (name, act) => { const from = await p.sky.evaluate(() => performance.now()); await act(); legs.push([name, from]); };
+      legs.push(['the page opens', 0]); await sleep(12_000);
+      await leg('into a galaxy', async () => { await p.dive(); await p.until((s) => s.rung === 'galaxy'); await sleep(12_000); });
+      await leg('to a sun', async () => { await p.go(who.sun, -1); await p.until((s) => s.sun === who.sun && s.arrive >= 1); await sleep(6000); });
+      await leg('down to a world', async () => { await p.go(who.sun, who.planet); await p.until((s) => s.on === who.planet && s.arrive >= 1); await sleep(1500); await p.roll(50, -100, 220); await sleep(6000); });
+      const pics = await p.sky.evaluate(() => globalThis.__pics), given = await p.sky.evaluate(() => globalThis.__given === true), at = await p.sky.evaluate(mark); await p.sky.evaluate(flush); await sleep(500); await browser.close();
+      const logs = fs.readdirSync(dir).map((f) => fs.readFileSync(path.join(dir, f), 'utf8').split('\n').filter((l) => l.startsWith('code-deopt,')).map((l) => ({ t: Number(l.split(',')[1]) / 1000, why: l.split(',').pop().replace(/"/g, ''), ours: /<[^>]*:9999\d:/.test(l) }))), marked = logs.find((l) => l.some((d) => d.ours)), mine = marked ?? [...logs].sort((a, b) => b.length - a.length)[0];
+      const end = marked?.find((d) => d.ours).t ?? at; if (marked === undefined) console.log(`THROWN ${how}: NO MARK, so the longest log is taken and its clock for the thread's own (${logs.map((l) => l.length).join('+')} lines)`);
+      const off = at - end, list = mine.filter((d) => !d.ours && d.t < end - 1).map((d) => ({ ...d, t: d.t + off })), rows = pics.map(([a, b], k) => { const own = list.filter((d) => d.t >= a - 0.3 && d.t <= b + 0.3); return { k, a, ms: b - a, n: own.length, cell: own.filter((d) => /property cell/.test(d.why)).length, map: own.filter((d) => /wrong map/.test(d.why)).length, own, leg: legs.filter(([, from]) => from <= a).at(-1)[0] }; });
+      console.log(`\nTHROWN ${how}${given ? ' (given)' : ''}, round ${round + 1}: ${pics.length} pictures, ${list.length} pieces thrown away (before the first picture ${list.filter((d) => d.t < pics[0][0]).length})`);
+      for (const [name] of legs) { const own = rows.filter((r) => r.leg === name), s = own.map((r) => r.ms); console.log(`THROWN ${how} | ${name}: ${own.length} pictures, over ${LONG}: ${s.filter((v) => v > LONG).length}, worst ${Math.max(0, ...s).toFixed(0)}; thrown away ${own.reduce((a, r) => a + r.n, 0)}`); }
+      const said = (r) => { const by = new Map(); for (const d of r.own) by.set(d.why, (by.get(d.why) ?? 0) + 1); return `picture ${r.k} at ${(r.a / 1000).toFixed(1)} s (${r.leg}) ${r.ms.toFixed(0)} ms: ${r.n}${r.n ? ` = ${[...by].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([w, n]) => `${n} ${w}`).join(', ')}` : ''}`; };
+      for (const r of [...rows].sort((a, b) => b.cell - a.cell).slice(0, 2).filter((r) => r.cell > 4)) console.log(`THROWN ${how} |   THE FIRST KIND: ${said(r)}`);
+      for (const r of [...rows].sort((a, b) => b.n - a.n).slice(0, 6)) console.log(`THROWN ${how} |   most thrown away: ${said(r)}`);
+      for (const r of [...rows].sort((a, b) => b.ms - a.ms).slice(0, 8)) console.log(`THROWN ${how} |   longest: ${said(r)}`);
+    } catch (e) { console.log(`THROWN ${how}, round ${round + 1}: RED ${String(e.stack).slice(0, 500)}`); process.exitCode = 1; } finally { await browser.close().catch(() => {}); }
+  }
 }
 
 /* ---- what holds them ---- */
@@ -295,7 +325,7 @@ async function heap() {
 
 (async () => {
   for (let n = 0; n < 60; n += 1) { if (await fetch(`http://localhost:${PORT}/forum`).then((r) => r.ok, () => false)) break; await sleep(1000); }
-  await (mode === 'heap' ? heap() : mode === 'why' ? why() : trace());
+  await (mode === 'heap' ? heap() : mode === 'why' ? why() : mode === 'thrown' ? thrown() : trace());
   site.kill();
   process.exit(process.exitCode ?? 0);
 })().catch((e) => { site.kill(); console.log('RED ' + e.stack); process.exit(1); });
