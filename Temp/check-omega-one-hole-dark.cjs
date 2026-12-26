@@ -15,6 +15,8 @@
  *   BOXES: bending box by box gives the picture that bending all of it gives, cell for cell;
  *   STORE: however many sizes are bent, nothing is kept of it but the two lists, which never grow, and every picture is the one that asking cell by cell (`wayAt`) gives;
  *   STANDS: what stood from the picture before gives the very cells that working all of it out anew gives, however holes come, go, grow, move and overlap, and at rest nothing is worked out;
+ *   BEHIND: what stands behind the holes, kept at rest, is what working all of it out gives, for a page that has been there and for one that has just come, and in the very next picture of another view; no galaxy twice, none missing;
+ *   MARGIN: the list of those who may stand behind one is always young enough: the quickest galaxy that ends behind a hole, in three universes, is slower than it reckons with, by a third at the least;
  *   LET GO: thirty seconds into the next cycle nothing holds the old one any more, with today's ending and with the new one;
  *   BLOCK: with THE DRAWING OUT a place has the same date at every depth (x 0.5: 47:57).
  * Plants (each must fail its own claim). Run: node Temp/check-omega-one-hole-dark.cjs
@@ -43,12 +45,16 @@ const PLANTS = {
   'a hole that moved still stands': ['one-hole.ts', 'a.mx === b.mx && a.my', 'Math.abs(a.mx - b.mx) < 2 && a.my', /STANDS/],
   'a luck rounded': ['one-hole.ts', 'CELLS, { luck: new Uint32Array(', 'CELLS, { luck: new Float32Array(', /STORE/],
   'a wisp from the next row': ['one-hole.ts', 'const row = at[y + half] * wide;', 'const row = (at[y + half] + 1) * wide;', /STORE/],
+  'kept over a change of view': ['one-hole-map.ts', '  if (kept !== undefined && same && f >= kept.f', '  if (kept !== undefined && Math.abs(f - kept.f) < 0.002) return kept;\n  if (kept !== undefined && same && f >= kept.f', /BEHIND/],
+  'arcs that forget their hole': ['one-hole-map.ts', 'if (arcs.mark[q] !== mark || arcs.x[q]', 'if (arcs.mark[q] === 0 || arcs.x[q]', /BEHIND/],
+  'no tiles beside': ['one-hole-map.ts', 'for (let j = 0; j <= 2 * more; j += 1) near.fill(1, (y + j) * wide + x, (y + j) * wide + x + 2 * more + 1);', 'near[(y + more) * wide + x + more] = 1;', /BEHIND/],
+  'a list for a whole second': ['one-hole-map.ts', 'tiles: 2, pace: 0.48 }', 'tiles: 2, pace: 0.18 }', /MARGIN/],
   'the inks are kept': ['one-hole-map.ts', '  inksDone();\n', '', /LET GO 0/],
   'the last ring is kept': ['one-hole-map.ts', '  done();\n', '', /LET GO 1/],
   'the moment aside is kept': ['one-hole-map.ts', 'if (aside) Object.assign(ASIDE, { cycle: null, f: -1 });', '', /LET GO 1/],
   'no dark in the block': ['block-dark.ts', 'coast.side !== undefined ? edgeDateAt(coast, x, y) : ', '', /BLOCK/],
 };
-const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'EVERYBODY', 'AT REST', 'BY TURNS', 'BOXES', 'STORE', 'STANDS', 'LET GO 0', 'LET GO 1', 'BLOCK'];
+const NAMES = ['TURNS', 'SMALL', 'PIECES', 'GROWS', 'THE WAY', 'ONE STAGE', 'LETS GO', 'NECK', 'NO NAME', 'EVERYBODY', 'AT REST', 'BY TURNS', 'BOXES', 'STORE', 'STANDS', 'BEHIND', 'MARGIN', 'LET GO 0', 'LET GO 1', 'BLOCK'];
 const plant = PLANTS[process.env.DARK_PLANT ?? ''];
 if (process.env.DARK_CHILD === undefined) {
   const run = (name, only) => new Promise((done) => execFile(process.execPath, [__filename], { env: { ...process.env, DARK_CHILD: only, DARK_PLANT: name }, encoding: 'utf8', maxBuffer: 1 << 26 }, (error, out, err) => done({ name, only, code: error ? 1 : 0, out: `${out}${err}` })));
@@ -465,6 +471,88 @@ claim('STANDS: what stands from the picture before is right', () => {
   }
   assert.ok(own.SUMS.count < anew.SUMS.count * 0.8, 'most of them stood');
   return `${pictures} pictures of 12 holes that come, go, grow, move and overlap: the same as anew; ${own.SUMS.count} worked out instead of ${anew.SUMS.count}, none in ${same} at rest`;
+});
+
+/** A page at minute `m` whose list of what is behind can be read; `all`: it keeps nothing, and works everything out in every picture. */
+function behindPage(m, all, z, n = N) {
+  const own = engine((file, source) => {
+    if (!/cyclical[\\/]one-hole-map\.ts$/.test(file)) return source;
+    let text = plant !== undefined && !all ? source.split(plant[1]).join(plant[2]) : source;
+    for (const [from, to] of [['const BEHINDS:', 'export const BEHINDS:'], ['const ASIDE_OF =', 'export const ASIDE_OF ='], ['const NEAR_HOLES =', 'export const NEAR_HOLES ='], ...(all ? [['  if (kept !== undefined && same &&', '  if (kept !== undefined && false &&']] : [])]) { assert.ok(text.includes(from), from); text = text.replace(from, to); }
+    return text;
+  });
+  own.lib('cyclical/drawing-in.ts').DRAWN.from = 0;
+  own.lib('cyclical/drawing-in.ts').MASS.on = false;
+  own.lib('cyclical/one-hole.ts').ONE_HOLE.on = true;
+  const map = own.lib('cyclical/one-hole-map.ts');
+  const [w, h] = [480, 270];
+  const env = { w, h, pointer: null, solids: [], random: random(7), ground: own.lib('theme.ts').themeGround('signal', true) };
+  const values = own.values({ minutes: 10 });
+  const px = new Uint32Array(w * h);
+  own.clock.now = own.moment(n, m / 60, 10);
+  const state = own.V.surveyEngine.init(env, values);
+  return {
+    px, map, state,
+    go(at, zoom = z, x = 0.5) {
+      const { root } = state.cosmos;
+      root.roamed = true;
+      root.cam = { x, y: 0.25, z: zoom, lift: 0 };
+      root.camTo = { ...root.cam };
+      own.clock.now = own.moment(n, at / 60, 10);
+      own.V.surveyEngine.step(state, values, env);
+      px.fill(0);
+      own.V.surveyEngine.render(state, values, px, own.palette, env);
+    },
+    who() { const { who } = map.NEAR_HOLES.get(state.cosmos.cycle); return [...map.BEHINDS.who.subarray(0, map.BEHINDS.n)].map((q) => who[q]); },
+  };
+}
+claim('BEHIND: kept or not, the same', () => {
+  let [pictures, behind] = [0, 0];
+  for (const [m, z] of [[23.18, 1 / 3], [33, 0.36]]) {
+    const [kept, all] = [behindPage(m, false, z), behindPage(m, true, z)];
+    let at = m;
+    for (let k = 0; k < 150; k += 1) {
+      at = m + k / 600;
+      // (Another view for a while: out from nearer by, rolled in, moved aside a little, and back.)
+      const [zoom, x] = k < 6 ? [z * 2.5, 0.5] : k >= 90 && k < 95 ? [z * (1 + (k - 89) * 0.1), 0.5] : k >= 100 && k < 120 ? [z, 0.503] : [z, 0.5];
+      for (const page of [kept, all]) page.go(at, zoom, x);
+      const [a, b] = [kept.who(), all.who()];
+      assert.equal(new Set(a).size, a.length, `at ${clock(at)}: one twice`);
+      assert.equal(a.join(), b.join(), `at ${clock(at)}: ${a.length} are behind, and ${b.length} should be`);
+      assert.equal(apart(kept.px, all.px), 0, `picture ${k} from ${clock(m)}: ${apart(kept.px, all.px)} cells differ`);
+      pictures += 1;
+      behind += a.length;
+    }
+    const come = behindPage(at, false, z);
+    come.go(at);
+    assert.deepEqual(come.who(), kept.who(), 'one that has just come');
+    assert.ok(come.map.LAST.shown.length > 10, 'there are holes');
+  }
+  assert.ok(behind / pictures > 100, `only ${(behind / pictures).toFixed(0)} behind`);
+  return `${pictures} pictures, ${(behind / pictures).toFixed(0)} galaxies behind holes in each: the same ones, none twice, 0 cells apart; two views in between, and a page that has just come`;
+});
+claim('MARGIN: nobody comes from farther than is looked', () => {
+  const said = [];
+  for (const [n, from, to] of [[456, 18, 21], [456, 46, 48], [457, 17.75, 19], [461, 40, 45.5]]) {
+    const page = behindPage(from, false, 1 / 3, n);
+    let [quickest, when, many] = [0, 0, 0];
+    for (let m = from; m < to; m += 0.125) {
+      page.go(m);
+      const { rails } = page.state.cosmos;
+      const [x, y] = [rails.matterX.slice(), rails.matterY.slice()];
+      page.go(m + 0.02);
+      for (const i of page.who()) {
+        const far = Math.max(...[[rails.matterX[i] - x[i], 1], [rails.matterY[i] - y[i], R.H]].map(([d, span]) => Math.abs(d - span * Math.round(d / span))));
+        many += 1;
+        if (far / 0.02 * 0.6 > quickest) [quickest, when] = [far / 0.02 * 0.6, m];
+      }
+    }
+    assert.ok(many > 100, `only ${many}`);
+    const { pace } = page.map.ASIDE_OF;
+    assert.ok(quickest * 4 / 3 < pace, `universe ${n}, ${clock(when)}: ${quickest.toFixed(3)} of the map in a hundredth of a cycle, reckoned with is ${pace}`);
+    said.push(`${n} at ${clock(when)} ${quickest.toFixed(3)}`);
+  }
+  return `the quickest, in widths of the map in a hundredth of a cycle (${behindPage(33, false, 1 / 3).map.ASIDE_OF.pace} is reckoned with): ${said.join(', ')}`;
 });
 
 /** The cycle on show gets a weak hand on it at 28:00; from there into the next one, a few pictures a minute; then the engine clears up. (`WeakRef` from `globalThis`: the library the checks compile with doesn't know it.) */

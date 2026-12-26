@@ -2481,7 +2481,7 @@ function renderPane(state: CyclicalState, pixels: Uint32Array, palette: Palette,
   if (holes !== null) {
     atHoles = fallingAt(cycle, rails.f);
     for (const { i } of giving) atHoles[i] = 0;
-    if (bents !== null) gatherBehind(bents, rails, view, w, h, atHoles, pairsAt(state)?.flags ?? null, holes.ink);
+    if (bents !== null) gatherBehind(bents, cycle, rails.f, rails, view, w, h, atHoles, pairsAt(state)?.flags ?? null, holes.ink);
   }
   try {
     drawMatter(state, pixels, w, h, view, main && state.root.heated ? state.root.heat : null, -1, seen, env.still === true);

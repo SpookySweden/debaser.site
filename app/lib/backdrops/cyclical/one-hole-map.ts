@@ -627,22 +627,57 @@ export function bendRound(pixels: Uint32Array, ask: HolesAsk, shown: readonly Sh
  * bends what is at a cell at all (asked for each of thousands: by tiles); `add`: one of them, which is then not to be drawn otherwise; `lay`: all of them.
  */
 const TILE = 8;
-/** `tiles`: which list of holes each tile has (0: none), those lists; and the galaxies kept, `n` of them. */
-export type Behinds = { tiles: Uint16Array; lists: Lens[][]; across: number; n: number; x: Float64Array; y: Float64Array; ink: Uint32Array };
-const roomFor = (n: number): Pick<Behinds, 'x' | 'y' | 'ink'> => ({ x: new Float64Array(n), y: new Float64Array(n), ink: new Uint32Array(n) });
+/** `tiles`: which list of holes each tile has (0: none), those lists; and the galaxies kept, `n` of them (`who`: which of the list of `gatherBehind`, -1: of none); `arcs`: what is known already of how those are seen, else null. */
+export type Behinds = { tiles: Uint16Array; lists: Lens[][]; across: number; n: number; x: Float64Array; y: Float64Array; ink: Uint32Array; who: Int32Array; arcs: Near | null };
+const roomFor = (n: number): Pick<Behinds, 'x' | 'y' | 'ink' | 'who'> => ({ x: new Float64Array(n), y: new Float64Array(n), ink: new Uint32Array(n), who: new Int32Array(n) });
+/**
+ * AT REST hardly anything of it changes from one picture to the next, so it is kept (the live map alone), and everybody has the same at the same moment, also who has just come:
+ * - A place is taken in eighths of a cell (a hole's half width in 32nds), and how a galaxy is seen goes by those alone. So its arcs are worked out anew only when it, or a hole of its tile, comes into another eighth: each at its own time.
+ * - Which galaxies may stand behind a hole (`near`: those within `ASIDE_OF.tiles` tiles of one) is looked up among all of them only now and then, some three times a second at rest; in between only these are asked, by the very same test. It is looked up
+ *   again before the quickest could have come from farther (`ASIDE_OF.pace`, widths of the map in a hundredth of a cycle; the quickest there was, in four universes: 0.32), and at once where a hole has come into a tile that had none.
+ * On another view all of it is begun anew; while the view goes on changing nothing is kept.
+ */
+/** For each of the list: the eighth it was in (`x`, `y`: 0 is the first of the picture), the mark of its tile's holes (0: nothing is known), and its cells and their shares: `many` from `from` on in one long row of them. */
+type Arcs = { x: Int32Array; y: Int32Array; mark: Int32Array; from: Int32Array; many: Int32Array; cells: Int32Array; shares: Float64Array; used: number };
+const arcsFor = (n: number, room: number): Arcs => ({ x: new Int32Array(n), y: new Int32Array(n), mark: new Int32Array(n), from: new Int32Array(n), many: new Int32Array(n), cells: new Int32Array(room), shares: new Float64Array(room), used: 0 });
+/** The same arcs for another list, `now` (both go up): those of whoever is in both, moved together in a row with room for twice as many. */
+function arcsOver(old: Arcs, was: Int32Array, now: Int32Array): Arcs {
+  let room = 4096;
+  for (let q = 0; q < was.length; q += 1) if (old.mark[q] !== 0) room += 2 * old.many[q];
+  const out = arcsFor(now.length, room);
+  for (let q = 0, p = 0; q < now.length; q += 1) {
+    while (p < was.length && was[p] < now[q]) p += 1;
+    if (p >= was.length) break;
+    if (was[p] !== now[q] || old.mark[p] === 0) continue;
+    [out.x[q], out.y[q], out.mark[q], out.from[q], out.many[q]] = [old.x[p], old.y[p], old.mark[p], out.used, old.many[p]];
+    for (let k = 0; k < old.many[p]; k += 1) {
+      out.cells[out.used + k] = old.cells[old.from[p] + k];
+      out.shares[out.used + k] = old.shares[old.from[p] + k];
+    }
+    out.used += old.many[p];
+  }
+  return out;
+}
+type Near = { view: readonly unknown[]; f: number; with: Uint8Array; who: Int32Array; arcs: Arcs; holes: Int32Array; lists: Map<number, { mark: number; of: readonly Lens[] }>; marks: number };
+const NEAR_HOLES = new WeakMap<Cycle, Near>();
+const ASIDE_OF = { tiles: 2, pace: 0.48 };
+/** The middle of the eighth of a cell it is in: so it stays in its cell. */
+const eighth = (v: number): number => (Math.floor(v * 8) + 0.5) / 8;
 /** (One of these for each picture size, used again from picture to picture.) */
-const BEHINDS: Behinds = { tiles: new Uint16Array(0), lists: [[]], across: 0, n: 0, ...roomFor(4096) };
+const BEHINDS: Behinds = { tiles: new Uint16Array(0), lists: [[]], across: 0, n: 0, ...roomFor(4096), arcs: null };
 export function behindsOf(ask: HolesAsk, shown: readonly Shown[]): Behinds {
   const { w, h } = ask;
   const out = BEHINDS;
   out.across = Math.ceil(w / TILE);
   out.n = 0;
+  out.arcs = null;
   const down = Math.ceil(h / TILE);
   if (out.tiles.length !== out.across * down) out.tiles = new Uint16Array(out.across * down);
   else out.tiles.fill(0);
   let used = 0;
   for (const one of shown) for (const l of one.lenses) if (l.r > 0.5) eachWay(l.x, l.y, l.r * BENDS, ask, (dx, dy) => {
     const at = { x: l.x + dx, y: l.y + dy, r: l.r };
+    const even = ask.flat === null ? { x: eighth(at.x), y: eighth(at.y), r: Math.round(at.r * 32) / 32 } : at;
     const reach = l.r * BENDS;
     for (let y = Math.max(0, Math.floor((at.y - reach) / TILE)); y <= Math.min(down - 1, (at.y + reach) / TILE); y += 1) {
       // (Only the tiles its round reach comes to, not all of its square.)
@@ -656,52 +691,156 @@ export function behindsOf(ask: HolesAsk, shown: readonly Shown[]): Behinds {
           out.lists[used].length = 0;
           out.tiles[t] = used;
         }
-        out.lists[out.tiles[t]].push(at);
+        out.lists[out.tiles[t]].push(even);
       }
     }
   });
   return out;
 }
 export const isBehind = (b: Behinds, x: number, y: number): boolean => b.tiles[(y >> 3) * b.across + (x >> 3)] !== 0;
-export function addBehind(b: Behinds, x: number, y: number, ink: number): void {
+export function addBehind(b: Behinds, x: number, y: number, ink: number, who = -1): void {
   if (b.n === b.x.length) {
     const more = roomFor(b.n * 2);
     more.x.set(b.x);
     more.y.set(b.y);
     more.ink.set(b.ink);
+    more.who.set(b.who);
     Object.assign(b, more);
   }
   b.x[b.n] = x;
   b.y[b.n] = y;
   b.ink[b.n] = ink;
+  b.who[b.n] = who;
   b.n += 1;
 }
-/** The galaxies of the resting map, each a cell, that stand behind a hole: put with those to be bent, and marked in `not`: the web is not to draw them. `flags`: those in a meeting, or one with another, are drawn with that. */
-export function gatherBehind(b: Behinds, { matterX, matterY, matterIn }: { matterX: Float32Array; matterY: Float32Array; matterIn: Uint8Array }, view: { s: number; ox: number; oy: number; free: boolean; ws: number; hs: number }, w: number, h: number, not: Uint8Array, flags: Uint8Array | null, ink: (i: number) => number): void {
-  const { s, ox, oy, free, ws, hs } = view;
+type OnMap = { s: number; ox: number; oy: number; free: boolean; ws: number; hs: number };
+type Places = { matterX: Float32Array; matterY: Float32Array; matterIn: Uint8Array };
+/** The galaxies within `ASIDE_OF.tiles` tiles of one with a hole: also those that are not on the picture yet, by as much. */
+function nearHoles(b: Behinds, { matterX, matterY, matterIn }: Places, { s, ox, oy, free, ws, hs }: OnMap, w: number, h: number): Int32Array {
+  const [across, down] = [b.across, b.tiles.length / b.across];
+  // (With as many tiles more all round the picture.)
+  const { tiles: more } = ASIDE_OF;
+  const wide = across + 2 * more;
+  const near = new Uint8Array(wide * (down + 2 * more));
+  for (let y = 0, t = 0; y < down; y += 1) for (let x = 0; x < across; x += 1, t += 1) if (b.tiles[t] !== 0) for (let j = 0; j <= 2 * more; j += 1) near.fill(1, (y + j) * wide + x, (y + j) * wide + x + 2 * more + 1);
+  const edge = more * TILE;
+  const out: number[] = [];
   for (let i = 0; i < matterX.length; i += 1) {
+    // (Once it is taken it never comes out again.)
+    if (matterIn[i] === 1) continue;
+    let x = matterX[i] * s - ox;
+    let y = matterY[i] * s - oy;
+    if (free && (x < 0 || x >= ws)) x -= Math.floor(x / ws) * ws;
+    if (free && (y < 0 || y >= hs)) y -= Math.floor(y / hs) * hs;
+    if (asideOf(x, y, near, wide, w, h, edge) || (free && (asideOf(x - ws, y, near, wide, w, h, edge) || asideOf(x, y - hs, near, wide, w, h, edge) || asideOf(x - ws, y - hs, near, wide, w, h, edge)))) out.push(i);
+  }
+  return Int32Array.from(out);
+}
+const asideOf = (x: number, y: number, near: Uint8Array, wide: number, w: number, h: number, edge: number): boolean => x >= -edge && x < w + edge && y >= -edge && y < h + edge && near[((y + edge) >> 3) * wide + ((x + edge) >> 3)] !== 0;
+/** What is kept for this view at `f` of the cycle, looked up anew where it has to be. */
+function nearNow(cycle: Cycle, f: number, b: Behinds, rails: Places, map: OnMap, w: number, h: number): Near {
+  const view = [w, h, map.s, map.ox, map.oy, map.free, map.ws, map.hs];
+  let kept = NEAR_HOLES.get(cycle);
+  const same = kept !== undefined && kept.view.every((v, k) => v === view[k]);
+  if (kept !== undefined && same && f >= kept.f && (f - kept.f) * 100 * ASIDE_OF.pace * map.s < ASIDE_OF.tiles * TILE && holds(b, kept.with)) return kept;
+  const who = nearHoles(b, rails, map, w, h);
+  const tiles = Uint8Array.from(b.tiles, (v) => (v === 0 ? 0 : 1));
+  if (kept === undefined || !same) kept = { view, f, with: tiles, who, arcs: arcsFor(who.length, 4096), holes: new Int32Array(b.tiles.length), lists: new Map(), marks: 0 };
+  else Object.assign(kept, { f, with: tiles, arcs: arcsOver(kept.arcs, kept.who, who), who });
+  NEAR_HOLES.set(cycle, kept);
+  return kept;
+}
+function holds(b: Behinds, had: Uint8Array): boolean {
+  for (let t = 0; t < had.length; t += 1) if (b.tiles[t] !== 0 && had[t] === 0) return false;
+  return true;
+}
+/** Each tile's holes get a number, another one whenever one of them is in another eighth than it was. */
+function markHoles(b: Behinds, near: Near): void {
+  for (let t = 0; t < b.tiles.length; t += 1) {
+    if (b.tiles[t] === 0) continue;
+    const is = b.lists[b.tiles[t]];
+    let was = near.lists.get(t);
+    let alike = was !== undefined && was.of.length === is.length;
+    for (let k = 0; alike && was !== undefined && k < is.length; k += 1) alike = is[k].x === was.of[k].x && is[k].y === was.of[k].y && is[k].r === was.of[k].r;
+    if (was === undefined || !alike) near.lists.set(t, (was = { mark: (near.marks += 1), of: is.slice() }));
+    near.holes[t] = was.mark;
+  }
+}
+/** The galaxies of the resting map, each a cell, that stand behind a hole at `f` of the cycle: put with those to be bent, and marked in `not`: the web is not to draw them. `flags`: those in a meeting, or one with another, are drawn with that. */
+export function gatherBehind(b: Behinds, cycle: Cycle, f: number, rails: Places, view: OnMap, w: number, h: number, not: Uint8Array, flags: Uint8Array | null, ink: (i: number) => number): void {
+  const { matterX, matterY, matterIn } = rails;
+  const { s, ox, oy, free, ws, hs } = view;
+  const was = NEAR_HOLES.get(cycle);
+  const near = nearNow(cycle, f, b, rails, view, w, h);
+  // (Not in the first picture of a view: it may be the only one.)
+  if (near === was) {
+    markHoles(b, near);
+    b.arcs = near;
+  }
+  for (let q = 0; q < near.who.length; q += 1) {
+    const i = near.who[q];
     let x = matterX[i] * s - ox;
     let y = matterY[i] * s - oy;
     if (free && (x < 0 || x >= ws)) x -= Math.floor(x / ws) * ws;
     if (free && (y < 0 || y >= hs)) y -= Math.floor(y / hs) * hs;
     if (!(x >= 0 && x < w && y >= 0 && y < h) || b.tiles[(y >> 3) * b.across + (x >> 3)] === 0 || not[i] === 1 || matterIn[i] === 1 || (flags !== null && flags[i] !== 0)) continue;
     not[i] = 1;
-    addBehind(b, x, y, ink(i));
+    addBehind(b, x, y, ink(i), q);
   }
 }
 export function layBehinds(pixels: Uint32Array, ask: HolesAsk, b: Behinds): void {
   const { w, h, ground } = ask;
+  const near = b.arcs;
   let ink = 0;
   const put = (px: number, py: number, share: number): void => {
     if (px < 0 || py < 0 || px >= w || py >= h || !(share > 0.08)) return;
     const i = Math.floor(py) * w + Math.floor(px);
     pixels[i] = share >= 1 ? ink : mix(pixels[i] === 0 ? ground : pixels[i], ink, share);
   };
-  for (let n = 0; n < b.n; n += 1) {
+  const holesOf = (n: number): Lens[] => b.lists[b.tiles[(b.y[n] >> 3) * b.across + (b.x[n] >> 3)]];
+  if (near !== null) layKept(pixels, w, h, ground, b, near, holesOf);
+  else for (let n = 0; n < b.n; n += 1) {
     ink = b.ink[n];
-    behind(b.x[n], b.y[n], b.lists[b.tiles[(b.y[n] >> 3) * b.across + (b.x[n] >> 3)]], 1, put);
+    if (b.who[n] < 0) behind(b.x[n], b.y[n], holesOf(n), 1, put);
+    else behind(eighth(b.x[n]), eighth(b.y[n]), holesOf(n), 1, put);
+  }
+  b.arcs = null;
+}
+/** The same of what is kept, and whatever isn't known yet worked out and kept. */
+function layKept(pixels: Uint32Array, w: number, h: number, ground: number, b: Behinds, near: Near, holesOf: (n: number) => Lens[]): void {
+  let { arcs } = near;
+  const note = (px: number, py: number, share: number): void => {
+    if (px < 0 || py < 0 || px >= w || py >= h || !(share > 0.08)) return;
+    if (arcs.used === arcs.cells.length) near.arcs = arcs = { ...arcs, cells: grown(arcs.cells, new Int32Array(2 * arcs.used)), shares: grown(arcs.shares, new Float64Array(2 * arcs.used)) };
+    arcs.cells[arcs.used] = Math.floor(py) * w + Math.floor(px);
+    arcs.shares[arcs.used] = share;
+    arcs.used += 1;
+  };
+  for (let n = 0; n < b.n; n += 1) {
+    const q = b.who[n];
+    const [bx, by] = [b.x[n], b.y[n]];
+    const [x, y] = [Math.floor(bx * 8), Math.floor(by * 8)];
+    const mark = near.holes[(by >> 3) * b.across + (bx >> 3)];
+    if (arcs.mark[q] !== mark || arcs.x[q] !== x || arcs.y[q] !== y) {
+      // (The row is full: those that are of use yet are moved together.)
+      if (arcs.used + 256 > arcs.cells.length) near.arcs = arcs = arcsOver(arcs, near.who, near.who);
+      const from = arcs.used;
+      behind((x + 0.5) / 8, (y + 0.5) / 8, holesOf(n), 1, note);
+      [arcs.x[q], arcs.y[q], arcs.mark[q], arcs.from[q], arcs.many[q]] = [x, y, mark, from, arcs.used - from];
+    }
+    const { cells, shares } = arcs;
+    const ink = b.ink[n];
+    for (let k = arcs.from[q], end = k + arcs.many[q]; k < end; k += 1) {
+      const i = cells[k];
+      const share = shares[k];
+      pixels[i] = share >= 1 ? ink : mix(pixels[i] === 0 ? ground : pixels[i], ink, share);
+    }
   }
 }
+const grown = <T extends Int32Array | Float64Array>(from: T, to: T): T => {
+  to.set(from);
+  return to;
+};
 
 /** So many times as large as the picture the map is, from where each copy of a hole is worked out by itself. */
 export const NEAR_BY = 1.5;
