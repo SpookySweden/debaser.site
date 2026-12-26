@@ -38,6 +38,31 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 
 Two rides of the line, one of each other. The card holds 389, 382 and 365. The hour's branch (dc8a0556f) with the line merged in, for only there is a world of the hour. **The aim of 1,000 is met once one stands, missed by some 20 to 50 on arrival:** then one of the two helpers that grow still holds 118 MB of land it lets go of when it sleeps. On the card 382, the page 310, the helpers for finer land and near things 110 each, the growing ones 123 and 107.
 
+## LINE LANDING: the line of 35be58fbf, ready for `main`, with THE COUNTRY switched off (FEEDBACK 26 December, 04:01Z)
+**What isn't right, first:**
+- **It isn't cell for cell what `main` shows** (below): the far edges are a touch softer. That is the line's own choosing of land, meant so.
+- The page's camera can't look down as the board's tenth view does (the river close by): nine heights are laid beside `main`, not ten.
+- No time is known: the laptop's row for this state is ca6f14aa3's (`docs/lanes/round-ground/TIMES.md`).
+- `check-record-alive` is red by itself on a computer that never saw the land, as on `main`; its mend is a commit of its own on the line.
+
+**What it is:** `main` of 26 December taken in without a clash, and `COUNTRY_ON = false` in `round/country-switch.ts`; the crowns stand on the country and are off with it. `public/` is untouched. The key stays the key: without it nothing of this is reached.
+
+**It is ca6f14aa3, cell for cell:** all 40 program texts letter for letter (`Temp/country/off.cjs`), and the board's ten views, 0 cells differ in any.
+
+**Beside `main`, with `?land=1`, by the page's own camera** (`boards/21-landing/`: left `main`, right this; `Temp/fly-the-land/landing.cjs`, with the hour held). The clouds in the sky aren't the same, for they drift by pictures and the two needed not quite as many; what follows is the land's.
+| From | What one sees |
+|---|---|
+| 8,900 km | the same (under 1 cell in 100 differs, the stars among them) |
+| 1,800 km | the same |
+| 160 km | the same |
+| 15 km, 3 km, 700 m | the same places, woods and rivers; 4 cells in 100 differ, single ones along far edges and streams: the ring where finer land begins is a touch softer |
+| 160 m | the same; the river's far bends a touch softer |
+| 17 m, 1.7 m | the same trees, grass and stones, each in its place; far grass a touch softer |
+
+**On another living world than the prepared one, at a small river, from 17 and 1.7 m** (`other-17.png`, `other-1.7.png`: left `main`, right this, the same place and hour; `Temp/fly-the-land/river.cjs`): **`main` shows bare land and bare water there; this one has trees, reeds, grass, and stones on the bank and under the water.** That is things anywhere, and the largest difference a visitor with the key will see. **Not right there:** at 1.7 m, on the right, the gravel bank ends in a straight cut with stretched stripes down its side.
+
+**Checks with the country off:** `npm run verify` green (lint, types, tokens, build). `check-structure`; `check-choose-land`: all claims; `check-fly-the-land`: QUIET, LAND, LOST, NONE, ANY, GATE, AWAY, CLOSED hold. (QUIET was red by its own words: `main` loads the switch's two files itself by now. It asks for whatever else of the land comes without the key; its fault is seen, 50 files.)
+
 ## Where each branch stands
 | Branch | |
 |---|---|
