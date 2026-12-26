@@ -193,7 +193,9 @@ function driftIn({ dots, on }: Run, from: readonly number[], ball: number): numb
 }
 /** What is handed on and lives longer than the patch is made out here, where it holds only what it is given (`under-hairs.ts` says why). */
 const seedsOf = (u: number, n: number) => (k: number): number => hash(CYCLICAL_SEED, 53, u, n, k);
-const itself = <T>(run: T) => (): T => run;
+function itself<T>(run: T): () => T {
+  return () => run;
+}
 /** The helper's side: what it has gathered, kept so that the next patch goes on from it. */
 export function makeHairs(/** Told of every patch that leaves can be woven of (`web-loom.ts`). */ warp: ((its: Omit<Warp, 'name'>) => void) | null = null): (asked: Steered) => Patch {
   let cycle: { key: string; first: Float32Array; law: Law; amp: number } | null = null;
