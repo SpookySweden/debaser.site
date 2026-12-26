@@ -1,3 +1,52 @@
+# LAND WITHOUT WATER 3: report (the third session, branch `claude/land-without-water-3`)
+
+**Kept:** both switches off, and off is `main`; main's side in every shared file; films 5 and 5b's land, light and night. **Better:** the lane stands on today's `main` (3640c1471 and one commit of notes after it) and can go in by itself; a dead world's fall can't stand still for good; a film no longer hangs on how busy the machine is.
+
+## OWED BEFORE IT IS SWITCHED ON (none of it in the way of landing off)
+1. **Memory:** measured once on the joined state, every process of the browser over what it held before: 576 MB at the foot of a first fall, 659 of a second one on another world, 500 allowed; 191 stay after leaving. (443 to 661 on the second branch.) Main's helpers keep squares by bytes where this land had a count; that may be some of the second fall's.
+2. **A square costs 32 ms** with one helper, 25 were asked for.
+3. **No real card has drawn it.** Every picture here is by an imitated one, and no speed is claimed. Please time.
+
+## THE JOIN, your points 1 to 5
+1. **From today's `main`, only what is this lane's.** Its own files; and in shared ones, by hand:
+| File | What |
+|---|---|
+| `backdrop.worker.ts` | the two questions behind the switch |
+| `fly-the-land.ts`, `fly-the-land-boot.ts`, `fly-the-land-on.ts` | `over` in the hand's list; the helper's start; `Files.dead` and `fallsTo`, seven names exported, a cell's turn told |
+| `terrain/globe.ts` | one question after today's ball is drawn (`over`) |
+| `terrain/land-at.ts`, `cyclical/ground-words.ts` | the door: whoever asks for a height gets the shown land's |
+| `round/round.ts` | sheets a dry land has no use for aren't opened; its words, its grain, its light told |
+| `round/paper.ts`, `afar.ts` | `tearLight`, `uLined`; the small ball's night |
+| `round/squares.ts`, `finer.ts`, `choose.ts`, `words.ts` | blocks and craters; whose shade follows the sun; two stretches of words said once (the text the card gets is the same to the letter) |
+
+**What it rests on that `claude/land-for-all` has and `main` hasn't,** brought over as files of the same names so that they meet there: `light-now.ts` and `light-words.ts` word for word (the night: without it the ball is black at night, and film 5b begins there; the words go into the programs of dead worlds alone, `dead-land.ts` `nightly`), `light-skins.ts` but for a river's cuts (the shade told anew as the sun goes on: without it a new square beside an old one had another sun's shade, and a crater's floor stood in patches), `land-for-all-door.ts` (heights and kinds for whoever asks), and the numbers of its `RULES`, copied. When that lane goes in, its lines take the place of `nightly` and of `Round.light`'s question. Its memory limit, its marks, its things and its files did not come.
+2. **The fall that waited for ever:** main's cure stays whole. This land's own source has the same now (`dead-land.ts` `tidy`, `needs`): what was asked for isn't let go before it is used, and a helper that brings nothing for five seconds is started afresh. Claim DOOR, FALLS: see below.
+3. **`body.tide`:** `PASTS.on` stands in the file, so it is there before any body is made; the benches set it before the first sky. `paper-dead-card.ts` is off check-structure's list, and that check holds.
+4. **LIGHT:** 0 of 192,000 cells differ on a world with water, against the same file without the tear and against main's own words.
+5. **Off is main:** 336 of 336 pictures of the two journeys the same in every cell. No file that makes a body differs from main's (`planet.ts`, `past.ts`, `biome.ts`, `bodies.ts`: not a byte). `guard.cjs` whole: 279 of 279.
+
+## THE FILMS OVER THE JOINED STATE: are they still those films?
+**Yes: `films/dead-film-5-joined.mp4` and `dead-film-5b-joined.mp4`** (the old ones beside them). Looked at picture by picture.
+- **They land elsewhere than the old ones, and that isn't the join.** Where one lands is told by a helper, and the old bench didn't wait for its answer: on a busier machine it came some pictures later and another place won. The bench waits now, so a film is the same whoever makes it.
+- **So the old code was filmed once more by the same rule,** and the two held against each other. World 1998:s1p5: the same way and the same end, stone for stone; of the cells 2.5 in 100 at the most are more than a tenth lighter or darker on the way, 0.4 at the end (`stills/join-film-5-old-over-new.png`; standing at one place under one sun `stills/join-old-over-new.png`). World 1998:s48p0: the same ball, night and map; its day stood a little further on, so the search took another place under the same wall (`stills/join-film-5b-old-over-new.png`).
+- **What isn't right in them:** the first ends with a darker, plainer picture than the old 5 had: another place won. Seen from 8.6 to 9.6 s, the map's finest level comes a moment later than on the old branch.
+
+## THE FALLS (DOOR, FALLS)
+Twenty on two worlds in turns, each by one who asks for the ground all at once: **20 of 20 end at one's feet** on the finest land, after 18 to 25 s here, most of it the imitated card's programs. In three a helper was silenced on the way, and they end too. Two plants, each seen: the square one waits for asked by nobody; a silent helper never started afresh. **On the way a fault of our own was found and mended:** back at a world one had been to, nobody asked for its six coarsest squares.
+**For the line:** main's own hand has the same question behind the same condition (`fly-the-land-on.ts` `afar`: `source.ask([])` only while a world's small sheet isn't known). Whether a living world one comes back to can stand still by it I haven't tried.
+
+## PROVED ON THE JOINED STATE
+`node Temp/check-land-without-water.cjs`: OFF, LETGO, DOOR, FALLS, SAME, HEIGHT, RIMS, HUE, SUN, LIGHT, SMALL, STONES, TORN, COMB, GUARD, DRY hold, and every planted fault is seen; run in parts.
+**On GitHub's machines** (run 51898371981, on e2a83dff3): build and its trace, types, tokens, the laws whole, and 226 of the checks the change can affect are green. **Two red there:** `check-record-alive`, which is red on main too (it wants level 8 of its bench made first); and this lane's own, two claims of it by the clock of a slow machine (11 pictures in 9 s; four falls in over four minutes): given more time, and green here. **The rest of that run got no answer** (its 25 minutes were over). Of the line's own among them, run here:
+- **Green on GitHub's machines** (run 51901499744, on 65ccc25f8): `check-land-without-water` whole, cyclical and its readout, omega-uv1a, omega-ice, omega-land-by-rain, omega-nebula-live, omega-true-sun, omega-unlit-dark, starfieldplus dots, stages and zoomfx, terrain-snow, terrain-pale-ice and others: 22 checks.
+- **Green here:** `choose-land`, `last-hand`, `land-names`, `land-edges`, `land-kept`, `hills-nets`; `round-ground` and `fly-the-land` but for what follows.
+- **Red here and red on `main` with the same numbers:** `round-ground` FACES, PLACES (4.5 in 100), STILL; `fly-the-land` QUIET (`paper-dead.js` is loaded); `calm-table` lacks a file of its bench.
+- **Red once, on a machine I had overloaded:** `omega-ground-words` COST; green at GitHub.
+- **NO ANSWER, neither there nor here:** `terrain-night-light`, `omega-ending-rings`, `omega-one-hole`, `omega-one-life`, `omega-gentle-block`, `omega-gas-giants`, `omega-pause-view` (a part of the run was cancelled); `calm-meadow`, `land-in-the-picture`, `world-afar`, `lands-together-2`, `starfieldplus-descent` weren't run here. `verify` whole was not run on the last state.
+- **For whoever sends runs from such a machine:** `fleet.cjs` really sends them, but its waiter fails here ("GitHub refused the sign-in"); the answers are read with `gh api`.
+
+
+---
 # LAND WITHOUT WATER 2: report (the second session, branch `claude/land-without-water-2`)
 
 **Kept:** the switch off, off is main; living worlds; 4b's blocks, blue half shade, crater and wall; one land by one hand all the way down. **Better:** no ruled border on lava, young dust or light; one lands on light ground with the sun at 12 to 25 degrees; no comb; land and map keep one hue under a high sun; a film is the same on any machine.
