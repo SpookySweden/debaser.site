@@ -10,7 +10,7 @@ if (one !== null) {
   let clock = 0, kitMade = null, told = false; const said = [];
   const made = (asked) => { const air = K.air(asked.seed, asked.turn), whole = K.S.wholeOf(air, K.curlsOf()); return { key: asked.key, air, whole, copies: [0, 1].map(() => ({ cells: air.cells.slice(), whole: whole.slice() })) }; };
   { const hand = HAND.gasHand(() => {}, (m) => (kitMade = m)); hand.take({ key: 'x', seed: 1, turn: 1, goes: true }); while (kitMade === null && hand.goOn()); }
-  HELP.gasThread.start = () => { const it = { onmessage: null, terminate() {}, postMessage(asked) {
+  HELP.gasThread.start = () => { const it = { onmessage: null, terminate() {}, postMessage(asked) { if (asked !== null && 'hold' in asked) return;
     if (!told) { told = true; said.push({ due: clock + SECOND, made: kitMade }); }
     if (asked === null) { job = null; return; } if (asked.key !== 'practice') job = { asked, made: made(asked) }; } }; it.say = (m) => it.onmessage?.({ data: m }); helper = it; return it; };
   let helper = null, job = null, aside = 0;

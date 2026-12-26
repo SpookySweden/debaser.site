@@ -9,14 +9,15 @@
  *  7. BY THE WHEEL, as the air comes no memory is asked for: the kernel it was practised with goes over to it, and no picture lays more than a third of its map.
  *  8. THE NEAR CLOUDS COME AFTER the going over, all of them, and rise: from the first picture that has them to where they stand whole is a third of a second or more.
  *  9. NOTHING GOES OUT AT A BLOW: as the air comes no picture differs from the one before by more than a tenth of the light (today's pale sky over the horizon went from one picture to the next: 93 of 255).
- * Claims 6 to 9 were red on 22d80cbfd. Red first: claims 1 and 2 on the code before (`--root <a copy of main before this lane>`): 6.3 pieces in one picture, and the old ball there until 8.4 s after arriving. Each has its planted fault as well.
+ * 10. A LATE AIR, NOT A JERKING ROLL: while one rolls over today's ball where it is dearest (170 cells across its radius to SKYLINE) the growing rests, two and a half seconds at the most in all; and who hangs still has it grown on.
+ * Claims 6 to 10 were red on 22d80cbfd. Red first: claims 1 and 2 on the code before (`--root <a copy of main before this lane>`): 6.3 pieces in one picture, and the old ball there until 8.4 s after arriving. Each has its planted fault as well.
  * Run: npm run checks -- --only check-omega-gas-air     Plants: node Temp/check-omega-gas-air.cjs --plants
  */
 'use strict';
 setTimeout(() => process.exit(3), 170_000).unref();
 const path = require('node:path'), { spawn } = require('node:child_process');
 const args = process.argv.slice(2), take = (name, or) => { const at = args.indexOf(name); return at < 0 ? or : args.splice(at, 2)[1]; }, ROOT = path.resolve(take('--root', path.join(__dirname, '..'))), only = take('--only', null), PLANT = process.env.AIR_PLANT ?? '';
-const PLANTS = { 1: 'heap', 2: 'late', 3: 'keeps', 4: 'waits', 5: 'holds', 6: 'both', 7: 'anew', 8: 'at-once', 9: 'sky-out' }, MANY = Object.keys(PLANTS).length;
+const PLANTS = { 1: 'heap', 2: 'late', 3: 'keeps', 4: 'waits', 5: 'holds', 6: 'both', 7: 'anew', 8: 'at-once', 9: 'sky-out', 10: 'no-rest' }, MANY = Object.keys(PLANTS).length;
 if (only === null) {
   const plants = args.includes('--plants'); let bad = 0, left = MANY;
   for (const n of Object.keys(PLANTS)) { const p = spawn(process.execPath, [__filename, '--only', n, '--root', ROOT], { env: { ...process.env, AIR_PLANT: plants ? PLANTS[n] : '' } }); let said = ''; p.stdout.on('data', (d) => (said += d)); p.stderr.on('data', (d) => (said += d)); p.on('close', (code) => { const ok = plants ? code === 1 && said.includes(`FAIL ${n}`) : code === 0; if (!ok) bad += 1; console.log(plants ? `${ok ? 'seen red' : 'NOT SEEN'}: ${PLANTS[n]}: ${said.trim().split('\n')[0]}` : said.trim()); if (--left === 0) { console.log(bad ? `${bad} of ${MANY} ${plants ? 'plants not seen' : 'claims red'}` : `ok: all ${MANY} ${plants ? 'plants seen red' : 'claims'}`); process.exit(bad ? 1 : 0); } }); }
@@ -44,10 +45,10 @@ const heavy = () => { const { own, old, its, wide, tops, ...rest } = did; void o
 
 /* ---- The thread that grows, by the sky's clock: its first world to practise on a second after it was started, an air 6.6 seconds after it was asked (the laptop's). One is really grown; for the others that one stands in. */
 const bytes = (v, moved, seen = new Set()) => { if (v === null || typeof v !== 'object' || seen.has(v)) return 0; seen.add(v); if (ArrayBuffer.isView(v)) return moved.has(v.buffer) ? 0 : v.byteLength; return Object.values(v).reduce((n, one) => n + bytes(one, moved, seen), 0); };
-let clock = 0, grown = null, job = null, most = 0; const said = [], asks = [];
+let clock = 0, holds = false, rested = 0, grown = null, job = null, most = 0; const said = [], asks = [];
 const growOne = (asked) => { if (grown === null) { let kitOf = null; const hand = HAND.gasHand((m) => { if (m.key !== 'practice') grown = m; }, (m) => (kitOf = m)); hand.take(asked); while (hand.goOn()); grown.kitOf = kitOf; } return grown; };
 HELP.gasThread.start = () => {
-  const it = { onmessage: null, terminate() { job = null; it.gone = true; }, postMessage(asked) { asks.push(asked === null ? null : asked.key); if (asked === null) { job = null; return; }
+  const it = { onmessage: null, terminate() { job = null; it.gone = true; }, postMessage(asked) { if (asked !== null && 'hold' in asked) { holds = asked.hold; return; } holds = false; asks.push(asked === null ? null : asked.key); if (asked === null) { job = null; return; }
     // (Before this lane it kept a line: every one asked for was at work.)
     const waits = job !== null && AHEAD === null ? job.line + 1 : 1; most = Math.max(most, waits);
     if (AHEAD === null && job !== null) { job.line = waits; return; }
@@ -56,7 +57,7 @@ HELP.gasThread.start = () => {
   helper = it; return it;
 };
 let helper = null;
-const threads = (state) => { while (said.length > 0 && said[0].due <= clock) { const one = said.shift(); if (!one.it.gone) one.it.say(one.made); } if (job !== null && job.due <= clock) { const { asked } = job; job = null; const { kitOf, ...one } = grown; void kitOf; helper.say({ ...one, key: asked.key }); } aside = true; stand(state); aside = false; };
+const threads = (state) => { while (said.length > 0 && said[0].due <= clock) { const one = said.shift(); if (!one.it.gone) one.it.say(one.made); } if (job !== null && holds) { job.due += 1; rested += 1; } if (job !== null && job.due <= clock) { const { asked } = job; job = null; const { kitOf, ...one } = grown; void kitOf; helper.say({ ...one, key: asked.key }); } aside = true; stand(state); aside = false; };
 const start = RINGS.ringThread.start; RINGS.ringThread.start = () => { const it = start(), post = it.postMessage; it.postMessage = (m, t) => { if ('air' in m) add('a thread told a world'); const was = aside; aside = true; post(m, t); aside = was; }; return it; };
 
 const w = P.open(W, H), px = new Uint32Array(W * H);
@@ -122,4 +123,13 @@ if (only === '6' || only === '7' || only === '8' || only === '9') {
     if (only === '9') { const come = rows.filter((r) => r.n >= firstOwn - 8 && r.n <= lastOld + 4), worst = come.reduce((a, b) => (b.moved > a.moved ? b : a)); must(9, worst.moved <= 25.5, `the most that changes from one picture to the next is ${worst.moved.toFixed(0)} of 255, ${((worst.n - firstOwn) / SECOND).toFixed(2)} s from the new ball's first`); }
   const first = rows.findIndex((r) => r.n > 0 && r.near > 0), whole = rows.findIndex((r, i) => i >= first && r.near >= 1);
   must(8, first > lastOld && whole - first >= 20, first < 0 ? 'NO NEAR CLOUDS AT ALL' : `the first near clouds come ${((first - lastOld) / SECOND).toFixed(2)} s after the last of the old ball and stand whole ${((whole - first) / SECOND).toFixed(2)} s later`);
+}
+if (only === '10') {
+  // Rolled in from its own sun; then once more, hanging still over the dear ball.
+  if (PLANT === 'no-rest') LIVE.RESTS.on = false;
+  const go = (still) => { const st = w.make(); for (let n = 0; n < 20; n += 1) pic(st); ST.goTo(st, k, w.values, -1); for (let n = 0; n < 900 && st.visit.arrive < 1; n += 1) pic(st); for (let n = 0; n < 60; n += 1) pic(st); ST.goTo(st, k, w.values, p, true); HELP.endGas(); let there = null, dear = 0, worked = 0, air = null; rested = 0;
+    for (let n = 0; n < 16 * SECOND && air === null; n += 1) { if (st.visit.arrive >= 1) { there ??= n; if ((n - there) % 12 === 0 && st.visit.zoom > (still ? 0.21 : 0.021)) P.act(w, st, 'zoom-in'); } const was = rested; pic(st); const rolls = Math.abs(st.visit.zoom - st.visit.shown) > 0.01 * st.visit.shown; if (rolls && !still && did.its && did.wide >= 200 && (st.visit.under ?? 1) >= 0.1 && job !== null) { dear += 1; if (rested === was) worked += 1; } if (did.own) air = n; }
+    return { dear, worked, rested, air: air === null ? null : (air - there) / SECOND }; };
+  const a = go(false), b = go(true);
+  must(10, a.dear > 5 && a.worked <= 6 && a.rested <= 152 && a.air !== null && b.air !== null && b.rested <= 152, `of ${a.dear} pictures of the dear ball rolled over the air was grown in ${a.worked}; it rested ${(a.rested / SECOND).toFixed(1)} s and came ${a.air === null ? 'NEVER' : `${a.air.toFixed(1)} s after arriving`}; to one who hangs still ${b.air === null ? 'NEVER' : `${b.air.toFixed(1)} s after`}`);
 }

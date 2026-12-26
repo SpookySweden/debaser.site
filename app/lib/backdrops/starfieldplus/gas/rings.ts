@@ -141,7 +141,7 @@ const worlds = new WeakMap<Skin, number>();
 let many = 0;
 const worldOf = (skin: Skin): number => { let n = worlds.get(skin); if (n === undefined) worlds.set(skin, (n = many += 1)); return n; };
 /** The two threads, started if they can be; else null. */
-function helpers(): Helper[] | null {
+function helpers(upTo = 2): Helper[] | null {
   if (failed >= 2) return null;
   if (ringThread.start === null) {
     if (typeof Worker === 'undefined' || fetching) return null;
@@ -150,7 +150,7 @@ function helpers(): Helper[] | null {
     return null;
   }
   try {
-    while (team.length < 2) {
+    while (team.length < upTo) {
       const worker = ringThread.start(), n = team.length;
       worker.onmessage = (e: MessageEvent<RingMade | RowsMade>) => ('levels' in e.data ? rowsTo?.(e.data) : came(n, e.data));
       worker.onerror = (e: ErrorEvent) => { e.preventDefault?.(); lost(); };
@@ -177,10 +177,11 @@ function rest(): void {
 export const copiesOf = new WeakMap<Skin, AirCopy[]>();
 /** The threads are started and told the world, one a picture (it is some megabytes): at the latest on the way down, well over its clouds. Whether both knew it already. */
 export function tellRings(skin: Skin): boolean {
-  const two = helpers();
+  // (Started one at a time as well: a thread waking takes a processor most of a second.)
+  const mine = worldOf(skin), known = team.filter((helper) => helper.world === mine).length, two = helpers(Math.min(2, known + 1));
   if (two === null) return false;
-  const one = two.find((helper) => helper.world !== worldOf(skin));
-  if (one === undefined) return true;
+  const one = two.find((helper) => helper.world !== mine);
+  if (one === undefined) return two.length >= 2;
   tell(one, skin); rest();
   return false;
 }

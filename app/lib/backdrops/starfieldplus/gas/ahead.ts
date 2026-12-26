@@ -47,24 +47,19 @@ function turned(by: number): Float64Array {
   for (let n = 0; n < 9; n += 3) { out[n] = FRAME[n] * cos - FRAME[n + 1] * sin; out[n + 1] = FRAME[n] * sin + FRAME[n + 1] * cos; out[n + 2] = FRAME[n + 2]; }
   return out;
 }
-/** In how many of its pictures the striped ball is practised, in turn with the rest and never in the same one; and from which on its cloud tops. */
+/** In how many of its pictures the striped ball is practised, before all else; and from which on its cloud tops. */
 const STRIPES = 78, TOPS_FROM = 50;
 let stripes = 0;
 /** How many pictures were waited in for a ring, and how many are at most. */
 let waited = 0;
 const WAITS = 90;
-/** One picture of it; false: there is none to do now. (`ball`: the striped one too; who flies here by a click never sees it large.) */
+/** One picture of it; false: there is none to do now. (`ball`: the striped one too; whose air is here already never sees it large.) */
 export function practise(look: GasLook, clock: number, w: number, h: number, ball = true): boolean {
   const skin = PRACTICE.left > 0 ? practiceSkin() : null;
   if (skin === null) return false;
-  // (Its threads know it first, one told a picture: near clouds and windows' rows made here would be longer than any picture may be. No threads to be had: only from far, where there are none.)
-  const alone = noRings();
-  if (!alone && !tellRings(skin)) return true;
-  // (With room for a grown world's map: it is that one's kernel later.)
-  if (!laid) { laid = roomAhead(skin, w, h, GROWN.w * GROWN.h); return true; }
-  // (And the striped ball as it always was, which stands till the air comes: from 200 cells across its radius up it is drawn a run at a time, seen as a cap, and the first picture of that took 70 ms.)
+  // The striped ball as it always was, which stands till the air comes, first: it asks for no helper, so it can be done while the air grows. (From 200 cells across its radius up it is drawn a run at a time, seen as a cap, and the first picture of that took 70 ms.)
   if (PRACTICE.sheet.length === 0) PRACTICE.sheet = new Uint32Array(WIDE * HIGH);
-  if (ball && stripes < STRIPES && stripes <= (HEIGHTS.length * EACH - PRACTICE.left) / 2) {
+  if (ball && stripes < STRIPES) {
     const n = stripes, high = Math.round(HIGH * Math.min(1, (n % TOPS_FROM + 1) / GROWS)), sin = Math.sin(n * 0.21), cos = Math.cos(n * 0.21); stripes += 1;
     // (By light from every side, and its edge and its middle by turns: each asks for its own part of the drawing. Its cloud tops, close by, are met for the first time over a ball that fills the picture.)
     if (n < TOPS_FROM) bandedDisc(PRACTICE.sheet, WIDE, high, WIDE / 2 + 0.4, (n % 2 ? 190.3 : 70.3) + n * 0.7, 201.5 + n * 1.5, -0.8 * sin, -0.4, -0.85 * cos, 0xffa0b060, 0xff302418, 5, 0.21, 1.3 + n * 0.01, 2, 0xfff0f0e0, 0.021, (n % 4 < 2 ? 1 : 1.4) - n * 0.005, FRAME, undefined, null);
@@ -75,6 +70,11 @@ export function practise(look: GasLook, clock: number, w: number, h: number, bal
     }
     return true;
   }
+  // (Its threads know it first, one told a picture: near clouds and windows' rows made here would be longer than any picture may be. No threads to be had: only from far, where there are none.)
+  const alone = noRings();
+  if (!alone && !tellRings(skin)) return true;
+  // (With room for a grown world's map: it is that one's kernel later.)
+  if (!laid) { laid = roomAhead(skin, w, h, GROWN.w * GROWN.h); return true; }
   const n = HEIGHTS.length * EACH - PRACTICE.left, at = Math.floor(n / EACH), base = HEIGHTS[at], of = n % EACH;
   if (alone && base < 0.03) { PRACTICE.left -= 1; if (PRACTICE.left <= 0) endPractice(); return true; }
   // (Among the near clouds a picture counts when there is a ring of them to draw: the threads take most of a second to wake, and it was gone through without a single one. Not for ever.)
@@ -98,11 +98,16 @@ export function practise(look: GasLook, clock: number, w: number, h: number, bal
 }
 /** Whether the first near clouds are still to be practised: the one part that can't wait. */
 export const nearestLeft = (): boolean => PRACTICE.left > (HEIGHTS.length - NEAREST) * EACH;
-/** The threads it is practised with are woken and told its world, one a picture: early on the way, for that takes them most of a second. False: they know it. */
+/** The threads it is practised with are woken and told its world early on the way, for that takes them most of a second: one at the start, the other when the ball is half done. False: nothing was done. */
+let woken = false;
 export function wakePractice(): boolean {
   const skin = PRACTICE.left > 0 ? practiceSkin() : null;
-  return skin !== null && !noRings() && !tellRings(skin);
+  if (skin === null || noRings() || (woken && stripes < STRIPES / 2)) return false;
+  woken = true;
+  return !tellRings(skin);
 }
+/** Whether that ball is still to be practised. */
+export const ballLeft = (): boolean => PRACTICE.left > 0 && stripes < STRIPES;
 /** All of it is let go. */
 function endPractice(): void {
   const skin = practiceSkin();

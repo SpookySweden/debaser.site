@@ -10,6 +10,8 @@ import { PRACTICE_KEY } from './way';
 
 /** (`goes`: one goes there, so the two threads of the near clouds will want it as well.) */
 export type GasAsked = { readonly key: string; readonly seed: number; readonly turn: number; readonly goes?: boolean };
+/** It rests till it is told to go on (`helper.ts` `holdGas`). */
+export type GasHeld = { readonly hold: boolean };
 /** `whole`: the ball's own map with its curls (`skin.ts` level 0), made here so the page never has to. `curls` and `streets` come once, with the first; `copies`: the air and the map again for each of the near clouds' two threads, so the page only hands them on. */
 export type GasMade = { readonly key: string; readonly air: GasAir | null; readonly whole: Uint8Array | null; readonly curls?: Curls; readonly streets?: Streets; readonly copies?: AirCopy[] };
 export type AirCopy = { readonly cells: Uint8Array; readonly whole: Uint8Array };
@@ -25,19 +27,23 @@ function practiceAir(curls: Curls): GasAir {
 
 function* nothing(): Generator<void, GasAir, void> { throw new Error('no air was asked for'); }
 /** The helper's own hand: `take` a world (null: none any more), `goOn` a piece; what is done is said. Only the one asked last is worked at: whatever was at work before it is let go. `practice`: who wants a world to practise on, first of all. */
-export function gasHand(say: (made: GasMade) => void, practice: ((made: GasMade) => void) | null = null): { take(asked: GasAsked | null): void; goOn(): boolean } {
+export function gasHand(say: (made: GasMade) => void, practice: ((made: GasMade) => void) | null = null): { take(asked: GasAsked | GasHeld | null): void; goOn(): boolean } {
   let job: { asked: GasAsked; work: Generator<void, GasAir, void> } | null = null;
   let curls: Curls | null = null, curling: Generator<void, Curls, void> | null = null, told = false;
   /** An air that is grown, and what is still to be made of it: its map, then a copy a piece. */
   let done: { asked: GasAsked; air: GasAir; whole: Uint8Array | null; copies: AirCopy[] } | null = null;
+  let held = false;
   let streets: Streets | null = null, laying: Generator<void, Streets, void> | null = null;
   return {
     take(asked) {
+      if (asked !== null && 'hold' in asked) { held = asked.hold; return; }
+      held = false;
       // (The small world alone, by one who only goes to its sun: no air after it.)
       if (asked?.key === PRACTICE_KEY) job ??= { asked, work: nothing() }; else if (asked === null) job = null; else if (job?.asked.key !== asked.key) job = { asked, work: growSteps(asked) };
     },
     goOn() {
-      if (job === null) return false;
+      // (Held, it stands still: whoever tells it to go on wakes it again, as anything said to it does.)
+      if (job === null || held) return false;
       if (curls === null) {
         curling ??= curlSteps();
         const step = curling.next();

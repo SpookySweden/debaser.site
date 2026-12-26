@@ -3,7 +3,7 @@
  * no helper, the page draws the ball as it always did. It is ordered when one SETS OFF for the world (`orderGas`), so the flight there hides nearly all of it; and never are two at work.
  */
 import type { Curls } from './curls';
-import type { GasAsked, GasMade } from './hand';
+import type { GasAsked, GasHeld, GasMade } from './hand';
 import { copiesOf } from './rings';
 import { type Skin, makeSkin } from './skin';
 import { putStreets } from './streets';
@@ -24,7 +24,7 @@ let out: { readonly key: string; readonly ordered: boolean } | null = null;
 const kept = new Map<string, Skin>();
 
 function stop(): void {
-  asksPractice = false;
+  asksPractice = false; holds = false;
   if (worker !== null) {
     worker.onmessage = null;
     worker.onerror = (e: ErrorEvent) => e.preventDefault?.();
@@ -80,10 +80,17 @@ export function orderGas(asked: GasAsked): void {
 }
 /** Whether an air is at work. */
 export const growing = (): boolean => out !== null;
+/** The air at work rests, or goes on. (What it is told of an air orders it on as well.) */
+let holds = false;
+export function holdGas(hold: boolean): void {
+  if (hold === holds || worker === null || (hold && out === null)) return;
+  holds = hold;
+  worker.postMessage({ hold } satisfies GasHeld);
+}
 /** One goes elsewhere: the air that was ordered is let go, if it isn't here yet. */
 export function letGo(): void {
   if (out === null || !out.ordered) return;
-  out = null; asksPractice = false;
+  out = null; asksPractice = false; holds = false;
   worker?.postMessage(null);
 }
 function ask(asked: GasAsked, ordered: boolean): void {
@@ -120,6 +127,7 @@ function ask(asked: GasAsked, ordered: boolean): void {
       };
     }
     if (asked.key === PRACTICE_KEY) asksPractice = true; else out = { key: asked.key, ordered };
+    holds = false;
     worker.postMessage({ key: asked.key, seed: asked.seed, turn: asked.turn, goes: ordered } satisfies GasAsked);
     rest();
   } catch {
