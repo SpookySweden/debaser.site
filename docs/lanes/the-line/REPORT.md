@@ -40,6 +40,13 @@ Newest join first. "Same" for a view means: no cell differs by more than 6 of 25
 
 Two rides of the line, one of each other. The card holds 389, 382 and 365. The hour's branch (dc8a0556f) with the line merged in, for only there is a world of the hour. **The aim of 1,000 is met once one stands, missed by some 20 to 50 on arrival:** then one of the two helpers that grow still holds 118 MB of land it lets go of when it sleeps. On the card 382, the page 310, the helpers for finer land and near things 110 each, the growing ones 123 and 107.
 
+### `check-record-alive` red by itself (FEEDBACK 04:26Z): mended, the land was never at fault
+- **SAME and WASTE** wanted what only `picture.cjs` makes and nobody called: the check makes it first now where it isn't there, once, and says so.
+- **Of a program that broke** it shows the first line with its error, not the last three of nothing.
+- **PAGE** is judged by a count (is what the page hands out the very square that came? 0 of 16,050 are copies) and by its work in the middle and one in twenty against a ruler of fixed work beside it (0.2 and 0.3 rulers, 1 allowed). One in a thousand is only told. **Its planted fault had rotted:** the words it changes were long gone, so nothing was planted. It is seen again, by count and by ruler.
+- **With lit rock on** SAME told 36 parents that weren't the sum of their sixteen: rubble is told outright by walls, as rock is, and this reader didn't know. Now 0; all squares byte for byte.
+- **QUIET of `check-fly-the-land`** was red by my own mend of last night: `main` loads the switch's two files itself by now. It asks now that nothing else of the land comes without the key; its fault is seen (50 files).
+
 ## Where each branch stands
 | Branch | |
 |---|---|
