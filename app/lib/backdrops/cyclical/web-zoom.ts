@@ -536,6 +536,7 @@ export function fall(law: Law, { q, d, r, middle, dim, sure, wide = W }: { q: In
   };
   for (const step of falls(room, of, begun, watch, ends)) low.push({ from: step.from, cell: step.cell, kept: null });
   room.back(mark);
+  cleared();
   return { d, r, q, count, middle, dots: here ?? on, on, go: moves, steps: gs.length - 1, low, of, dim, sure, above: above === null ? null : true, beside: null, pulled, ms: performance.now() - t0 };
 }
 

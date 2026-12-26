@@ -5,304 +5,303 @@
  "rows": [
   {
    "name": "the opening view",
-   "t": 48.671,
-   "where": "IN VIEW 820 MILLION OF 43 BILLION LIGHT-YEARS",
+   "t": 55.114,
+   "where": "IN VIEW 820 MILLION OF 44 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 85.58984375,
-    "gpu-process": 27.48046875,
-    "utility": 30.1171875,
-    "renderer": 764.06640625
+    "browser": 86.12890625,
+    "gpu-process": 26.33203125,
+    "utility": 29.6796875,
+    "renderer": 725.43359375
    },
    "after": {
-    "browser": 85.58984375,
-    "gpu-process": 27.48046875,
-    "utility": 30.1171875,
-    "renderer": 685.76171875
+    "browser": 86.1328125,
+    "gpu-process": 26.33203125,
+    "utility": 29.6796875,
+    "renderer": 708.2109375
    },
-   "peak": 837.59765625,
+   "peak": 844.234375,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
       "under": 4,
       "leaf": 4
      },
-     "heap": 1.9051246643066406,
-     "rows": 88.23021602630615,
-     "rowsBefore": 88.23021602630615,
+     "heap": 2.0365333557128906,
+     "rows": 111.32822513580322,
+     "rowsBefore": 111.32822895050049,
      "kernels": [
-      194.75
+      194.9375
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 17
+      "still": 18
      },
-     "heap": 0.8743171691894531,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 0.8697624206542969,
+     "rows": 5.256098747253418,
+     "rowsBefore": 5.256098747253418,
      "kernels": [
-      104.75,
+      104.375,
       21.9375
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
       "type:action": 42,
-      "type:step": 2538,
+      "type:step": 2578,
       "type:probe": 44
      },
-     "heap": 14.778125762939453,
-     "rows": 47.77235794067383,
-     "rowsBefore": 64.14135646820068,
+     "heap": 14.808128356933594,
+     "rows": 47.77218246459961,
+     "rowsBefore": 52.669074058532715,
      "kernels": [
       16.1875
      ]
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 14.365745544433594,
+     "heap": 14.098304748535156,
      "rows": 14.496359825134277,
-     "rowsBefore": 14.979372024536133,
+     "rowsBefore": 14.979384422302246,
      "kernels": []
     }
    ]
   },
   {
    "name": "1 in: the whole",
-   "t": 114.264,
+   "t": 120.645,
    "where": "IN VIEW 1.0 OF 47 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 82.7109375,
-    "gpu-process": 25.28125,
-    "utility": 28.90234375,
-    "renderer": 558.91015625
+    "browser": 83.078125,
+    "gpu-process": 25.453125,
+    "utility": 28.49609375,
+    "renderer": 598.015625
    },
    "after": {
-    "browser": 82.7109375,
-    "gpu-process": 25.28125,
-    "utility": 28.90234375,
-    "renderer": 545.02734375
+    "browser": 83.17578125,
+    "gpu-process": 27.375,
+    "utility": 28.49609375,
+    "renderer": 585.390625
    },
-   "peak": 813.86328125,
+   "peak": 862.546875,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 70
+      "still": 88
      },
-     "heap": 1.0222625732421875,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 1.0277671813964844,
+     "rows": 5.256098747253418,
+     "rowsBefore": 5.256098747253418,
      "kernels": [
-      214.25,
+      253.1875,
       21.9375
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
-     "up": false,
-     "asked": {
-      "under": 8,
-      "leaf": 11
-     },
-     "heap": 2.074779510498047,
-     "rows": 83.43062114715576,
-     "rowsBefore": 83.43062114715576,
-     "kernels": []
-    },
-    {
-     "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
-      "type:action": 165,
-      "type:step": 6353,
-      "type:probe": 148
+      "type:action": 171,
+      "type:step": 6815,
+      "type:probe": 154
      },
-     "heap": 15.527397155761719,
-     "rows": 59.83305358886719,
-     "rowsBefore": 61.167205810546875,
+     "heap": 15.532325744628906,
+     "rows": 60.238868713378906,
+     "rowsBefore": 60.239051818847656,
      "kernels": [
-      17.375
+      18.5
      ]
     },
     {
+     "name": "turbopack-worker-2ru9m5gbh1na6",
+     "id": "7BF0F",
+     "up": false,
+     "asked": {
+      "under": 7,
+      "leaf": 11
+     },
+     "heap": 2.079753875732422,
+     "rows": 77.28661060333252,
+     "rowsBefore": 77.28661060333252,
+     "kernels": []
+    },
+    {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 14.21478271484375,
+     "heap": 14.227943420410156,
      "rows": 14.732046127319336,
-     "rowsBefore": 14.732266426086426,
+     "rowsBefore": 14.967806816101074,
      "kernels": []
     }
    ]
   },
   {
    "name": "1 in: 1 billion",
-   "t": 132.751,
+   "t": 139.006,
    "where": "IN VIEW 1.0 OF 48 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 82.5625,
-    "gpu-process": 26.40234375,
-    "utility": 29.46875,
-    "renderer": 497.75
+    "browser": 83.04296875,
+    "gpu-process": 26.47265625,
+    "utility": 29.11328125,
+    "renderer": 534.23828125
    },
    "after": {
-    "browser": 82.5625,
-    "gpu-process": 26.18359375,
-    "utility": 29.46875,
-    "renderer": 478.1640625
+    "browser": 83.04296875,
+    "gpu-process": 26.77734375,
+    "utility": 29.11328125,
+    "renderer": 536.01953125
    },
-   "peak": 572.140625,
+   "peak": 619.27734375,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 80
+      "still": 98
      },
-     "heap": 1.036895751953125,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 1.0399131774902344,
+     "rows": 5.256098747253418,
+     "rowsBefore": 5.256098747253418,
      "kernels": [
       21.9375,
-      153.6875
+      192.9375
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
-      "under": 8,
+      "under": 7,
       "leaf": 11
      },
-     "heap": 2.074779510498047,
-     "rows": 83.43062114715576,
-     "rowsBefore": 83.43062114715576,
+     "heap": 2.079753875732422,
+     "rows": 77.28661060333252,
+     "rowsBefore": 77.28661060333252,
      "kernels": []
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
-      "type:action": 185,
-      "type:step": 7353,
-      "type:probe": 157
+      "type:action": 188,
+      "type:step": 7862,
+      "type:probe": 163
      },
-     "heap": 16.16531753540039,
-     "rows": 57.94222068786621,
-     "rowsBefore": 66.38560485839844,
+     "heap": 15.594295501708984,
+     "rows": 57.94204521179199,
+     "rowsBefore": 64.08853912353516,
      "kernels": [
-      17.375
+      18.5
      ]
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 14.591575622558594,
-     "rows": 15.386984825134277,
-     "rowsBefore": 15.622743606567383,
+     "heap": 14.589981079101562,
+     "rows": 15.386987686157227,
+     "rowsBefore": 15.62273120880127,
      "kernels": []
     }
    ]
   },
   {
    "name": "1 in: 100 million",
-   "t": 165.695,
+   "t": 165.24,
    "where": "IN VIEW 82 MILLION OF 49 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 82.58984375,
-    "gpu-process": 26.1484375,
-    "utility": 29.46875,
-    "renderer": 710.3046875
+    "browser": 83.03515625,
+    "gpu-process": 26.26953125,
+    "utility": 29.11328125,
+    "renderer": 798.30859375
    },
    "after": {
-    "browser": 82.58984375,
-    "gpu-process": 26.15234375,
-    "utility": 29.46875,
-    "renderer": 760.5625
+    "browser": 83.0703125,
+    "gpu-process": 26.26953125,
+    "utility": 29.11328125,
+    "renderer": 810.1875
    },
-   "peak": 780.01171875,
+   "peak": 835.66796875,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
-      "under": 10,
+      "under": 9,
       "leaf": 12
      },
-     "heap": 2.1639747619628906,
-     "rows": 132.62369060516357,
-     "rowsBefore": 127.2574987411499,
+     "heap": 2.1245498657226562,
+     "rows": 125.29898929595947,
+     "rowsBefore": 125.29899311065674,
      "kernels": [
-      195.375
+      189.5
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 114
+      "still": 135
      },
-     "heap": 1.0388145446777344,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 1.045928955078125,
+     "rows": 5.256098747253418,
+     "rowsBefore": 5.256098747253418,
      "kernels": [
       21.9375,
-      153.6875
+      198.5625
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
-      "type:action": 205,
-      "type:step": 8408,
-      "type:probe": 182
+      "type:action": 211,
+      "type:step": 9008,
+      "type:probe": 187
      },
-     "heap": 16.19353485107422,
-     "rows": 65.55671501159668,
-     "rowsBefore": 65.79652214050293,
+     "heap": 16.081226348876953,
+     "rows": 63.96601104736328,
+     "rowsBefore": 70.70948028564453,
      "kernels": [
-      17.375,
-      16
+      18.5
      ]
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 14.626873016357422,
-     "rows": 15.387133598327637,
+     "heap": 14.644134521484375,
+     "rows": 15.3871431350708,
      "rowsBefore": 15.858606338500977,
      "kernels": []
     }
@@ -310,77 +309,76 @@
   },
   {
    "name": "1 in: 10 million",
-   "t": 186.805,
+   "t": 187.152,
    "where": "IN VIEW 11 MILLION OF 50 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 82.55859375,
-    "gpu-process": 26.15234375,
-    "utility": 29.53125,
-    "renderer": 906.25390625
+    "browser": 83.046875,
+    "gpu-process": 26.2734375,
+    "utility": 29.11328125,
+    "renderer": 884.09375
    },
    "after": {
-    "browser": 82.55859375,
-    "gpu-process": 26.15234375,
-    "utility": 29.53125,
-    "renderer": 931.5234375
+    "browser": 83.046875,
+    "gpu-process": 26.2734375,
+    "utility": 29.11328125,
+    "renderer": 889.42578125
    },
-   "peak": 963.01171875,
+   "peak": 911.76953125,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
-      "under": 12,
-      "leaf": 15
+      "under": 11,
+      "leaf": 14
      },
-     "heap": 2.2459793090820312,
-     "rows": 200.95794582366943,
-     "rowsBefore": 200.95794582366943,
+     "heap": 2.2463340759277344,
+     "rows": 149.76804065704346,
+     "rowsBefore": 149.76804065704346,
      "kernels": [
-      195.375
+      194.875
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 139
+      "still": 159
      },
-     "heap": 1.0385169982910156,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 1.0476722717285156,
+     "rows": 5.256098747253418,
+     "rowsBefore": 5.256098747253418,
      "kernels": [
       21.9375,
-      184.9375
+      198.5625
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
       "type:action": 232,
-      "type:step": 10056,
-      "type:probe": 217
+      "type:step": 10412,
+      "type:probe": 215
      },
-     "heap": 17.452556610107422,
-     "rows": 70.29746627807617,
-     "rowsBefore": 74.93735885620117,
+     "heap": 17.401599884033203,
+     "rows": 68.39802932739258,
+     "rowsBefore": 68.56110191345215,
      "kernels": [
-      17.375,
-      16,
+      18.5,
       16
      ]
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 14.74041748046875,
+     "heap": 14.739143371582031,
      "rows": 15.38713550567627,
      "rowsBefore": 15.622980117797852,
      "kernels": []
@@ -389,182 +387,181 @@
   },
   {
    "name": "1 in: the galaxy",
-   "t": 206.715,
+   "t": 223.148,
    "where": "- | GALAXY NO GALAXY HERE YET · ONE LIGHTS AT 30:08",
    "before": {
-    "browser": 82.5546875,
-    "gpu-process": 26.07421875,
-    "utility": 29.47265625,
-    "renderer": 924.04296875
+    "browser": 82.921875,
+    "gpu-process": 25.921875,
+    "utility": 29.1015625,
+    "renderer": 970.69140625
    },
    "after": {
-    "browser": 82.4765625,
-    "gpu-process": 26.07421875,
-    "utility": 29.47265625,
-    "renderer": 587.859375
+    "browser": 82.92578125,
+    "gpu-process": 26.17578125,
+    "utility": 29.1015625,
+    "renderer": 965.96875
    },
-   "peak": 944.51953125,
+   "peak": 1043.70703125,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
-      "under": 12,
-      "leaf": 16
+      "under": 11,
+      "leaf": 15
      },
-     "heap": 2.195171356201172,
-     "rows": 75.93985271453857,
-     "rowsBefore": 75.93985271453857,
+     "heap": 2.210468292236328,
+     "rows": 132.31217288970947,
+     "rowsBefore": 132.31217288970947,
      "kernels": [
-      195.375
+      234.1875
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 156
+      "still": 174
      },
-     "heap": 1.0393829345703125,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 1.0485038757324219,
+     "rows": 5.256098747253418,
+     "rowsBefore": 5.256098747253418,
      "kernels": [
       21.9375,
-      203.3125
+      231.125
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
       "type:action": 251,
-      "type:step": 10731,
-      "type:probe": 239
+      "type:step": 11149,
+      "type:probe": 238
      },
-     "heap": 23.045398712158203,
-     "rows": 84.23479175567627,
-     "rowsBefore": 84.23479175567627,
+     "heap": 22.98822021484375,
+     "rows": 85.58523273468018,
+     "rowsBefore": 85.58523273468018,
      "kernels": [
-      17.375,
-      16,
+      18.5,
       16
      ]
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 14.760505676269531,
+     "heap": 14.758895874023438,
      "rows": 15.387149810791016,
      "rowsBefore": 15.387373924255371,
      "kernels": []
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "30424",
+     "id": "17EE8",
      "up": false,
      "asked": {
       "type:deal": 1,
       "type:hush": 8
      },
-     "heap": 0.6358070373535156,
+     "heap": 0.6359519958496094,
      "rows": 0.16554832458496094,
-     "rowsBefore": 0.5468816757202148,
+     "rowsBefore": 0.5156316757202148,
      "kernels": []
     }
    ]
   },
   {
    "name": "1 out: 10 million",
-   "t": 230.253,
+   "t": 241.929,
    "where": "IN VIEW 11 MILLION OF 53 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 82.48828125,
-    "gpu-process": 26.07421875,
-    "utility": 29.47265625,
-    "renderer": 945.87109375
+    "browser": 83.21484375,
+    "gpu-process": 26.1796875,
+    "utility": 29.1015625,
+    "renderer": 1123.11328125
    },
    "after": {
-    "browser": 82.5,
-    "gpu-process": 26.07421875,
-    "utility": 29.47265625,
-    "renderer": 935.3125
+    "browser": 83.1875,
+    "gpu-process": 26.1796875,
+    "utility": 29.0390625,
+    "renderer": 1142.75
    },
-   "peak": 965.30078125,
+   "peak": 1139.828125,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
-      "under": 13,
+      "under": 12,
       "leaf": 16
      },
-     "heap": 2.236095428466797,
-     "rows": 159.67044353485107,
-     "rowsBefore": 159.67044734954834,
+     "heap": 2.2737274169921875,
+     "rows": 232.25270175933838,
+     "rowsBefore": 232.25270175933838,
      "kernels": [
-      153.5625
+      234.1875
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 181
+      "still": 199
      },
-     "heap": 1.05621337890625,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 1.0531120300292969,
+     "rows": 5.256098747253418,
+     "rowsBefore": 13.526728630065918,
      "kernels": [
       21.9375,
-      253.9375
+      285.25
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
-      "type:action": 267,
-      "type:step": 11613,
-      "type:probe": 261
+      "type:action": 276,
+      "type:step": 12561,
+      "type:probe": 276
      },
-     "heap": 23.060672760009766,
-     "rows": 82.64214038848877,
-     "rowsBefore": 83.57011890411377,
+     "heap": 23.299026489257812,
+     "rows": 85.62585163116455,
+     "rowsBefore": 105.74827480316162,
      "kernels": [
-      17.375,
+      18.5,
       16,
       16
      ]
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 14.767650604248047,
+     "heap": 14.779060363769531,
      "rows": 15.622775077819824,
-     "rowsBefore": 15.62299633026123,
+     "rowsBefore": 16.094280242919922,
      "kernels": []
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "30424",
+     "id": "17EE8",
      "up": false,
      "asked": {
       "type:deal": 1,
       "type:hush": 16
      },
-     "heap": 0.6354598999023438,
+     "heap": 0.6356048583984375,
      "rows": 0.16554832458496094,
      "rowsBefore": 0.16554832458496094,
      "kernels": []
@@ -573,90 +570,90 @@
   },
   {
    "name": "1 out: 100 million",
-   "t": 260.016,
-   "where": "IN VIEW 82 MILLION OF 54 BILLION LIGHT-YEARS",
+   "t": 264.053,
+   "where": "IN VIEW 103 MILLION OF 54 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 82.7265625,
-    "gpu-process": 25.9609375,
-    "utility": 29.41796875,
-    "renderer": 939.39453125
+    "browser": 83.06640625,
+    "gpu-process": 26.1796875,
+    "utility": 29.0390625,
+    "renderer": 947.5546875
    },
    "after": {
-    "browser": 82.6875,
-    "gpu-process": 25.76953125,
-    "utility": 29.41796875,
-    "renderer": 1005.6953125
+    "browser": 83.0703125,
+    "gpu-process": 26.1796875,
+    "utility": 29.0390625,
+    "renderer": 978.6640625
    },
-   "peak": 1043.3359375,
+   "peak": 1136.37890625,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
-      "under": 14,
+      "under": 13,
       "leaf": 17,
       "toward": 1
      },
-     "heap": 2.2490463256835938,
-     "rows": 224.10082912445068,
-     "rowsBefore": 224.10083293914795,
+     "heap": 2.2547454833984375,
+     "rows": 115.60497760772705,
+     "rowsBefore": 115.60498142242432,
      "kernels": [
-      193.875
+      234.1875
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 198
+      "still": 233
      },
-     "heap": 1.058380126953125,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 1.0511512756347656,
+     "rows": 5.256098747253418,
+     "rowsBefore": 5.256098747253418,
      "kernels": [
       21.9375,
-      253.9375
+      285.25
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
-      "type:action": 291,
-      "type:step": 12977,
-      "type:probe": 289
+      "type:action": 298,
+      "type:step": 13722,
+      "type:probe": 300
      },
-     "heap": 23.03219985961914,
-     "rows": 83.57012271881104,
-     "rowsBefore": 83.59356021881104,
+     "heap": 23.323307037353516,
+     "rows": 85.85785007476807,
+     "rowsBefore": 108.22348499298096,
      "kernels": [
-      17.375,
+      18.5,
       16
      ]
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 14.786201477050781,
+     "heap": 14.784191131591797,
      "rows": 15.38723373413086,
-     "rowsBefore": 15.623080253601074,
+     "rowsBefore": 15.623129844665527,
      "kernels": []
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "30424",
+     "id": "17EE8",
      "up": false,
      "asked": {
       "type:deal": 1,
       "type:hush": 16
      },
-     "heap": 0.635467529296875,
+     "heap": 0.6356124877929688,
      "rows": 0.16554832458496094,
      "rowsBefore": 0.16554832458496094,
      "kernels": []
@@ -665,145 +662,158 @@
   },
   {
    "name": "1 out: 1 billion",
-   "t": 288.582,
-   "where": "IN VIEW 953 MILLION OF 55 BILLION LIGHT-YEARS",
+   "t": 286.924,
+   "where": "IN VIEW 959 MILLION OF 55 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 82.68359375,
-    "gpu-process": 26.0234375,
-    "utility": 29.40234375,
-    "renderer": 927.3828125
+    "browser": 83.06640625,
+    "gpu-process": 26.1796875,
+    "utility": 29.0390625,
+    "renderer": 1071.77734375
    },
    "after": {
-    "browser": 82.7109375,
-    "gpu-process": 26.0234375,
-    "utility": 29.40234375,
-    "renderer": 992.07421875
+    "browser": 83.1015625,
+    "gpu-process": 26.1796875,
+    "utility": 29.0390625,
+    "renderer": 951.73828125
    },
-   "peak": 1034.90625,
+   "peak": 1071.5,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
-      "under": 15,
-      "leaf": 18,
+      "under": 14,
+      "leaf": 19,
       "toward": 1
      },
-     "heap": 2.27117919921875,
-     "rows": 132.08704662322998,
-     "rowsBefore": 132.08705043792725,
+     "heap": 2.418975830078125,
+     "rows": 126.37032413482666,
+     "rowsBefore": 126.37032413482666,
      "kernels": [
-      193.875
+      234.1875
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 240
+      "still": 275
      },
-     "heap": 1.05780029296875,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 1.0793571472167969,
+     "rows": 5.256098747253418,
+     "rowsBefore": 5.256098747253418,
      "kernels": [
       21.9375,
-      272.3125
+      287.5625
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
-      "type:action": 317,
-      "type:step": 14768,
-      "type:probe": 324
+      "type:action": 320,
+      "type:step": 14980,
+      "type:probe": 326
      },
-     "heap": 22.67620849609375,
-     "rows": 85.84670734405518,
-     "rowsBefore": 93.98214435577393,
+     "heap": 23.738147735595703,
+     "rows": 86.78583240509033,
+     "rowsBefore": 112.54504871368408,
      "kernels": [
-      17.375,
+      18.5,
       16
      ]
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 14.803665161132812,
-     "rows": 15.387221336364746,
-     "rowsBefore": 15.622943878173828,
+     "heap": 14.812541961669922,
+     "rows": 15.387218475341797,
+     "rowsBefore": 15.387467384338379,
+     "kernels": []
+    },
+    {
+     "name": "turbopack-worker-2ru9m5gbh1na6",
+     "id": "17EE8",
+     "up": false,
+     "asked": {
+      "type:deal": 1,
+      "type:hush": 16
+     },
+     "heap": 0.6356124877929688,
+     "rows": 0.16554832458496094,
+     "rowsBefore": 0.16554832458496094,
      "kernels": []
     }
    ]
   },
   {
    "name": "1 out: the whole",
-   "t": 314.963,
-   "where": "IN VIEW 1.2 OF 57 BILLION LIGHT-YEARS",
+   "t": 306.137,
+   "where": "IN VIEW 1.2 OF 56 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 83.609375,
-    "gpu-process": 25.875,
-    "utility": 29.40234375,
-    "renderer": 974.8671875
+    "browser": 83.90625,
+    "gpu-process": 26.0078125,
+    "utility": 29.0390625,
+    "renderer": 867.94140625
    },
    "after": {
-    "browser": 83.1171875,
-    "gpu-process": 25.7265625,
-    "utility": 29.38671875,
-    "renderer": 895.38671875
+    "browser": 83.90625,
+    "gpu-process": 26.0078125,
+    "utility": 29.0390625,
+    "renderer": 862.640625
    },
-   "peak": 1032.375,
+   "peak": 997.953125,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
-      "under": 18,
-      "leaf": 22,
+      "under": 15,
+      "leaf": 21,
       "toward": 1
      },
-     "heap": 2.298797607421875,
-     "rows": 125.17741680145264,
-     "rowsBefore": 125.17741680145264,
+     "heap": 2.4160842895507812,
+     "rows": 126.364914894104,
+     "rowsBefore": 126.364914894104,
      "kernels": [
-      214.0625
+      234.1875
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 278
+      "still": 289
      },
-     "heap": 1.0576858520507812,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 1.050994873046875,
+     "rows": 4.958796501159668,
+     "rowsBefore": 4.958796501159668,
      "kernels": [
       21.9375,
-      283.1875
+      230.75
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
-      "type:action": 342,
-      "type:step": 16105,
-      "type:probe": 355
+      "type:action": 341,
+      "type:step": 16260,
+      "type:probe": 351
      },
-     "heap": 22.742206573486328,
-     "rows": 74.98522663116455,
-     "rowsBefore": 100.96288394927979,
+     "heap": 23.50787353515625,
+     "rows": 73.8048906326294,
+     "rowsBefore": 73.80946826934814,
      "kernels": [
       18.5,
       16
@@ -811,78 +821,78 @@
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 14.97298812866211,
-     "rows": 15.38723087310791,
-     "rowsBefore": 15.38745403289795,
+     "heap": 14.968673706054688,
+     "rows": 15.387223243713379,
+     "rowsBefore": 15.387441635131836,
      "kernels": []
     }
    ]
   },
   {
    "name": "2 in: 1 billion",
-   "t": 343.866,
-   "where": "IN VIEW 908 MILLION OF 58 BILLION LIGHT-YEARS",
+   "t": 324.457,
+   "where": "IN VIEW 900 MILLION OF 57 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 82.859375,
-    "gpu-process": 26.0078125,
-    "utility": 29.48828125,
-    "renderer": 835.12109375
+    "browser": 83.12890625,
+    "gpu-process": 26.14453125,
+    "utility": 29.1328125,
+    "renderer": 903.78125
    },
    "after": {
-    "browser": 82.859375,
-    "gpu-process": 26.0078125,
-    "utility": 29.48828125,
-    "renderer": 894.4296875
+    "browser": 83.09375,
+    "gpu-process": 26.14453125,
+    "utility": 29.1328125,
+    "renderer": 858.41796875
    },
-   "peak": 974.6015625,
+   "peak": 944.40234375,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
-      "under": 19,
-      "leaf": 25,
+      "under": 16,
+      "leaf": 21,
       "toward": 1
      },
-     "heap": 2.4041366577148438,
-     "rows": 117.19979763031006,
-     "rowsBefore": 94.10450267791748,
+     "heap": 2.2986831665039062,
+     "rows": 125.02114200592041,
+     "rowsBefore": 125.02114200592041,
      "kernels": [
-      214.0625
+      234.1875
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 310
+      "still": 296
      },
-     "heap": 1.0579986572265625,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 1.0507659912109375,
+     "rows": 5.256098747253418,
+     "rowsBefore": 5.256098747253418,
      "kernels": [
       21.9375,
-      230.5625
+      230.75
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
-      "type:action": 366,
-      "type:step": 17367,
-      "type:probe": 383
+      "type:action": 358,
+      "type:step": 17338,
+      "type:probe": 371
      },
-     "heap": 22.839954376220703,
-     "rows": 76.41587543487549,
-     "rowsBefore": 77.81832599639893,
+     "heap": 23.441268920898438,
+     "rows": 75.26797580718994,
+     "rowsBefore": 77.58792209625244,
      "kernels": [
       18.5,
       16
@@ -890,78 +900,78 @@
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 15.07168197631836,
-     "rows": 15.38723373413086,
-     "rowsBefore": 15.622945785522461,
+     "heap": 15.072948455810547,
+     "rows": 15.622714042663574,
+     "rowsBefore": 15.622920989990234,
      "kernels": []
     }
    ]
   },
   {
    "name": "2 in: 100 million",
-   "t": 368.208,
-   "where": "IN VIEW 98 MILLION OF 59 BILLION LIGHT-YEARS",
+   "t": 344.364,
+   "where": "IN VIEW 97 MILLION OF 58 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 82.9921875,
-    "gpu-process": 26.1640625,
-    "utility": 29.48828125,
-    "renderer": 956.4140625
+    "browser": 83.09765625,
+    "gpu-process": 26.3125,
+    "utility": 29.13671875,
+    "renderer": 921.13671875
    },
    "after": {
-    "browser": 82.875,
-    "gpu-process": 26.0078125,
-    "utility": 29.48828125,
-    "renderer": 945.09765625
+    "browser": 83.09765625,
+    "gpu-process": 26.3125,
+    "utility": 29.13671875,
+    "renderer": 898.171875
    },
-   "peak": 977.3828125,
+   "peak": 910.44140625,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
-      "under": 21,
-      "leaf": 27,
+      "under": 16,
+      "leaf": 21,
       "toward": 1
      },
-     "heap": 2.3415756225585938,
-     "rows": 140.24222469329834,
-     "rowsBefore": 140.2422285079956,
+     "heap": 2.2986831665039062,
+     "rows": 125.02114200592041,
+     "rowsBefore": 125.02114200592041,
      "kernels": [
-      214.0625
+      234.1875
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 361
+      "still": 337
      },
-     "heap": 1.0876235961914062,
-     "rows": 5.256054878234863,
-     "rowsBefore": 9.903759956359863,
+     "heap": 1.0513877868652344,
+     "rows": 5.256098747253418,
+     "rowsBefore": 9.895991325378418,
      "kernels": [
       21.9375,
-      259.875
+      230.75
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
-      "type:action": 391,
-      "type:step": 18880,
-      "type:probe": 416
+      "type:action": 380,
+      "type:step": 18503,
+      "type:probe": 394
      },
-     "heap": 22.98248291015625,
-     "rows": 78.7499475479126,
-     "rowsBefore": 104.06080341339111,
+     "heap": 23.275253295898438,
+     "rows": 80.8948106765747,
+     "rowsBefore": 111.98380756378174,
      "kernels": [
       18.5,
       16
@@ -969,78 +979,78 @@
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 13.494640350341797,
-     "rows": 15.386468887329102,
-     "rowsBefore": 15.6221923828125,
+     "heap": 15.076480865478516,
+     "rows": 15.387231826782227,
+     "rowsBefore": 15.387391090393066,
      "kernels": []
     }
    ]
   },
   {
    "name": "2 in: 10 million",
-   "t": 442.317,
-   "where": "IN VIEW 13 MILLION OF 62 BILLION LIGHT-YEARS",
+   "t": 416.742,
+   "where": "IN VIEW 13 MILLION OF 61 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 82.88671875,
-    "gpu-process": 26.08984375,
-    "utility": 29.48828125,
-    "renderer": 969.984375
+    "browser": 83.1171875,
+    "gpu-process": 26.15625,
+    "utility": 29.140625,
+    "renderer": 1004.6328125
    },
    "after": {
-    "browser": 82.88671875,
-    "gpu-process": 26.01171875,
-    "utility": 29.48828125,
-    "renderer": 898.3828125
+    "browser": 83.11328125,
+    "gpu-process": 26.15625,
+    "utility": 29.140625,
+    "renderer": 899.1953125
    },
-   "peak": 1015.55078125,
+   "peak": 1036.828125,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
-      "under": 23,
-      "leaf": 29,
+      "under": 19,
+      "leaf": 21,
       "toward": 1
      },
-     "heap": 2.412506103515625,
-     "rows": 133.58574199676514,
-     "rowsBefore": 133.5857458114624,
+     "heap": 2.3911094665527344,
+     "rows": 126.72651767730713,
+     "rowsBefore": 126.7265214920044,
      "kernels": [
-      214.0625
+      234.1875
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 385
+      "still": 361
      },
-     "heap": 1.0595970153808594,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 1.0509109497070312,
+     "rows": 5.256098747253418,
+     "rowsBefore": 5.256098747253418,
      "kernels": [
       21.9375,
-      213.0625
+      230.75
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
-      "type:action": 520,
-      "type:step": 22579,
-      "type:probe": 524
+      "type:action": 503,
+      "type:step": 22450,
+      "type:probe": 497
      },
-     "heap": 22.896854400634766,
-     "rows": 82.22858715057373,
-     "rowsBefore": 82.3838472366333,
+     "heap": 23.883190155029297,
+     "rows": 82.24343204498291,
+     "rowsBefore": 83.02754497528076,
      "kernels": [
       18.5,
       16
@@ -1048,78 +1058,78 @@
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 13.531742095947266,
-     "rows": 15.386516571044922,
-     "rowsBefore": 15.386735916137695,
+     "heap": 13.531394958496094,
+     "rows": 15.386466979980469,
+     "rowsBefore": 15.857972145080566,
      "kernels": []
     }
    ]
   },
   {
    "name": "2 in: the galaxy",
-   "t": 544.207,
-   "where": "IN VIEW 13 MILLION OF 67 BILLION LIGHT-YEARS",
+   "t": 483.229,
+   "where": "IN VIEW 13 MILLION OF 64 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 82.89453125,
-    "gpu-process": 25.75,
-    "utility": 29.50390625,
-    "renderer": 1010.296875
+    "browser": 83.2109375,
+    "gpu-process": 26.1328125,
+    "utility": 29.12890625,
+    "renderer": 915.1875
    },
    "after": {
-    "browser": 82.921875,
-    "gpu-process": 26.00390625,
-    "utility": 29.50390625,
-    "renderer": 1040.37109375
+    "browser": 83.2265625,
+    "gpu-process": 26.1328125,
+    "utility": 29.12890625,
+    "renderer": 882.69140625
    },
-   "peak": 1100.74609375,
+   "peak": 1040.51171875,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
-      "under": 26,
-      "leaf": 32,
+      "under": 20,
+      "leaf": 21,
       "toward": 1
      },
-     "heap": 2.394824981689453,
-     "rows": 175.40576839447021,
-     "rowsBefore": 130.85863399505615,
+     "heap": 2.3585662841796875,
+     "rows": 128.01446628570557,
+     "rowsBefore": 128.01446628570557,
      "kernels": [
-      230.8125
+      234.1875
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 407
+      "still": 361
      },
-     "heap": 1.0607757568359375,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 1.0509109497070312,
+     "rows": 5.256098747253418,
+     "rowsBefore": 5.256098747253418,
      "kernels": [
       21.9375,
-      278.4375
+      230.75
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
-      "type:action": 649,
-      "type:step": 26318,
-      "type:probe": 634
+      "type:action": 632,
+      "type:step": 26762,
+      "type:probe": 606
      },
-     "heap": 23.039852142333984,
-     "rows": 82.60378456115723,
-     "rowsBefore": 82.61159706115723,
+     "heap": 23.287296295166016,
+     "rows": 82.6347246170044,
+     "rowsBefore": 89.50124263763428,
      "kernels": [
       18.5,
       16
@@ -1127,11 +1137,11 @@
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 13.547054290771484,
-     "rows": 15.622194290161133,
+     "heap": 13.543739318847656,
+     "rows": 15.386551856994629,
      "rowsBefore": 15.62240219116211,
      "kernels": []
     }
@@ -1139,66 +1149,66 @@
   },
   {
    "name": "2 out: 10 million",
-   "t": 575.567,
-   "where": "IN VIEW 13 MILLION OF 68 BILLION LIGHT-YEARS",
+   "t": 501.83,
+   "where": "IN VIEW 13 MILLION OF 65 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 82.90625,
-    "gpu-process": 25.99609375,
-    "utility": 29.49609375,
-    "renderer": 1000.83203125
+    "browser": 83.12109375,
+    "gpu-process": 26.13671875,
+    "utility": 29.12890625,
+    "renderer": 982.6015625
    },
    "after": {
-    "browser": 82.90625,
-    "gpu-process": 25.99609375,
-    "utility": 29.49609375,
-    "renderer": 982.203125
+    "browser": 83.1171875,
+    "gpu-process": 26.13671875,
+    "utility": 29.12890625,
+    "renderer": 871.20703125
    },
-   "peak": 1050.74609375,
+   "peak": 981.671875,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
-      "under": 26,
-      "leaf": 33,
+      "under": 21,
+      "leaf": 21,
       "toward": 1
      },
-     "heap": 2.3654251098632812,
-     "rows": 127.21364116668701,
-     "rowsBefore": 164.54461574554443,
+     "heap": 2.2438697814941406,
+     "rows": 128.9737787246704,
+     "rowsBefore": 128.97378253936768,
      "kernels": [
-      230.8125
+      234.1875
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 414
+      "still": 361
      },
-     "heap": 1.0604400634765625,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 1.0509109497070312,
+     "rows": 5.256098747253418,
+     "rowsBefore": 5.256098747253418,
      "kernels": [
       21.9375,
-      278.4375
+      230.75
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
-      "type:action": 676,
-      "type:step": 29016,
-      "type:probe": 682
+      "type:action": 641,
+      "type:step": 27569,
+      "type:probe": 620
      },
-     "heap": 23.057090759277344,
-     "rows": 82.60378456115723,
-     "rowsBefore": 83.0773811340332,
+     "heap": 23.35253143310547,
+     "rows": 82.6347246170044,
+     "rowsBefore": 82.94524478912354,
      "kernels": [
       18.5,
       16
@@ -1206,78 +1216,78 @@
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 13.551658630371094,
-     "rows": 15.622137069702148,
-     "rowsBefore": 15.622243881225586,
+     "heap": 13.544605255126953,
+     "rows": 15.622180938720703,
+     "rowsBefore": 15.62243938446045,
      "kernels": []
     }
    ]
   },
   {
    "name": "2 out: 100 million",
-   "t": 598.653,
-   "where": "IN VIEW 96 MILLION OF 69 BILLION LIGHT-YEARS",
+   "t": 520.991,
+   "where": "IN VIEW 96 MILLION OF 66 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 82.890625,
-    "gpu-process": 25.99609375,
-    "utility": 29.4765625,
-    "renderer": 1034.84765625
+    "browser": 83.1171875,
+    "gpu-process": 26.140625,
+    "utility": 29.12890625,
+    "renderer": 915.86328125
    },
    "after": {
-    "browser": 82.890625,
-    "gpu-process": 25.99609375,
-    "utility": 29.4765625,
-    "renderer": 968.83203125
+    "browser": 83.1171875,
+    "gpu-process": 26.140625,
+    "utility": 29.12890625,
+    "renderer": 909.17578125
    },
-   "peak": 1044.453125,
+   "peak": 927.234375,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
-      "under": 28,
-      "leaf": 34,
+      "under": 21,
+      "leaf": 21,
       "toward": 1
      },
-     "heap": 2.3719024658203125,
-     "rows": 132.61135387420654,
-     "rowsBefore": 132.6113576889038,
+     "heap": 2.2436447143554688,
+     "rows": 128.9737787246704,
+     "rowsBefore": 128.9737787246704,
      "kernels": [
-      230.8125
+      234.1875
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 451
+      "still": 394
      },
-     "heap": 1.0593910217285156,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 1.0784988403320312,
+     "rows": 5.256098747253418,
+     "rowsBefore": 10.142672538757324,
      "kernels": [
       21.9375,
-      278.4375
+      230.75
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
-      "type:action": 703,
-      "type:step": 31122,
-      "type:probe": 722
+      "type:action": 662,
+      "type:step": 28969,
+      "type:probe": 647
      },
-     "heap": 23.10485076904297,
-     "rows": 84.96602821350098,
-     "rowsBefore": 110.62724876403809,
+     "heap": 23.533782958984375,
+     "rows": 83.69576740264893,
+     "rowsBefore": 114.25480365753174,
      "kernels": [
       18.5,
       16
@@ -1285,78 +1295,78 @@
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 13.567230224609375,
-     "rows": 15.621965408325195,
-     "rowsBefore": 15.622212409973145,
+     "heap": 13.556819915771484,
+     "rows": 15.386551856994629,
+     "rowsBefore": 15.622235298156738,
      "kernels": []
     }
    ]
   },
   {
    "name": "2 out: 1 billion",
-   "t": 620.758,
-   "where": "IN VIEW 895 MILLION OF 70 BILLION LIGHT-YEARS",
+   "t": 540.789,
+   "where": "IN VIEW 895 MILLION OF 67 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 83.08984375,
-    "gpu-process": 26,
-    "utility": 29.48046875,
-    "renderer": 986.72265625
+    "browser": 83.1171875,
+    "gpu-process": 26.140625,
+    "utility": 29.12890625,
+    "renderer": 868.37890625
    },
    "after": {
-    "browser": 83.0625,
-    "gpu-process": 26,
-    "utility": 29.48046875,
-    "renderer": 973.421875
+    "browser": 83.12109375,
+    "gpu-process": 26.140625,
+    "utility": 29.12890625,
+    "renderer": 863.24609375
    },
-   "peak": 1070.30078125,
+   "peak": 974.265625,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
-      "under": 29,
-      "leaf": 38,
+      "under": 22,
+      "leaf": 21,
       "toward": 1
      },
-     "heap": 2.4834327697753906,
-     "rows": 137.98672008514404,
-     "rowsBefore": 137.98672008514404,
+     "heap": 2.4022903442382812,
+     "rows": 90.63693714141846,
+     "rowsBefore": 90.63693714141846,
      "kernels": [
-      230.8125
+      234.1875
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 495
+      "still": 425
      },
-     "heap": 1.0612030029296875,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 1.0516166687011719,
+     "rows": 5.256098747253418,
+     "rowsBefore": 5.256098747253418,
      "kernels": [
       21.9375,
-      278.4375
+      230.75
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
-      "type:action": 725,
-      "type:step": 32377,
-      "type:probe": 749
+      "type:action": 684,
+      "type:step": 30067,
+      "type:probe": 670
      },
-     "heap": 23.108924865722656,
-     "rows": 83.9781436920166,
-     "rowsBefore": 85.37792778015137,
+     "heap": 23.50615692138672,
+     "rows": 84.02067279815674,
+     "rowsBefore": 106.89523410797119,
      "kernels": [
       18.5,
       16
@@ -1364,78 +1374,78 @@
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 13.57004165649414,
-     "rows": 15.621966361999512,
-     "rowsBefore": 15.622176170349121,
+     "heap": 13.562625885009766,
+     "rows": 15.622014999389648,
+     "rowsBefore": 15.622211456298828,
      "kernels": []
     }
    ]
   },
   {
    "name": "2 out: the whole",
-   "t": 648.142,
-   "where": "IN VIEW 1.5 OF 71 BILLION LIGHT-YEARS",
+   "t": 560.594,
+   "where": "IN VIEW 1.5 OF 68 BILLION LIGHT-YEARS",
    "before": {
-    "browser": 83.06640625,
-    "gpu-process": 25.7109375,
-    "utility": 29.48046875,
-    "renderer": 905.8203125
+    "browser": 83.1171875,
+    "gpu-process": 25.8359375,
+    "utility": 29.125,
+    "renderer": 851.109375
    },
    "after": {
-    "browser": 83.08984375,
-    "gpu-process": 25.7109375,
-    "utility": 29.48046875,
-    "renderer": 949.7109375
+    "browser": 83.1171875,
+    "gpu-process": 25.8359375,
+    "utility": 29.125,
+    "renderer": 850.26953125
    },
-   "peak": 1000.22265625,
+   "peak": 868.83203125,
    "threads": [
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "2E9A3",
+     "id": "7BF0F",
      "up": false,
      "asked": {
-      "under": 32,
-      "leaf": 42,
+      "under": 23,
+      "leaf": 21,
       "toward": 1
      },
-     "heap": 2.4968223571777344,
-     "rows": 135.8527479171753,
-     "rowsBefore": 135.8527479171753,
+     "heap": 2.4022903442382812,
+     "rows": 90.63693714141846,
+     "rowsBefore": 90.63693714141846,
      "kernels": [
-      230.8125
+      234.1875
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "37A60",
+     "id": "7EEE1",
      "up": false,
      "asked": {
-      "still": 527
+      "still": 431
      },
-     "heap": 1.0622787475585938,
-     "rows": 5.256054878234863,
-     "rowsBefore": 5.256054878234863,
+     "heap": 1.0516166687011719,
+     "rows": 4.958796501159668,
+     "rowsBefore": 4.958796501159668,
      "kernels": [
       21.9375,
-      238.5
+      230.75
      ]
     },
     {
      "name": "turbopack-worker-2ru9m5gbh1na6",
-     "id": "E8E56",
+     "id": "B5A02",
      "up": true,
      "asked": {
       "type:init": 1,
-      "type:action": 751,
-      "type:step": 33640,
-      "type:probe": 776
+      "type:action": 703,
+      "type:step": 31208,
+      "type:probe": 693
      },
-     "heap": 23.092506408691406,
-     "rows": 76.00185966491699,
-     "rowsBefore": 78.26380729675293,
+     "heap": 23.421337127685547,
+     "rows": 74.2876558303833,
+     "rowsBefore": 93.70173358917236,
      "kernels": [
       18.5,
       16
@@ -1443,12 +1453,12 @@
     },
     {
      "name": "the page",
-     "id": "4B446",
+     "id": "92CB2",
      "up": false,
      "asked": {},
-     "heap": 13.574146270751953,
-     "rows": 15.386528015136719,
-     "rowsBefore": 15.857752799987793,
+     "heap": 13.602119445800781,
+     "rows": 15.622091293334961,
+     "rowsBefore": 15.622274398803711,
      "kernels": []
     }
    ]
@@ -1456,1639 +1466,1627 @@
  ],
  "script": [
   [
-   48.671,
+   55.114,
    "the opening view"
   ],
   [
-   49.132,
+   55.504,
    1
   ],
   [
-   49.714,
+   56.094,
    1
   ],
   [
-   50.33,
+   56.677,
    1
   ],
   [
-   50.93,
+   57.267,
    1
   ],
   [
-   51.525,
+   57.866,
    1
   ],
   [
-   52.09,
+   58.452,
    1
   ],
   [
-   52.652,
+   59.049,
    1
   ],
   [
-   53.223,
+   59.627,
    1
   ],
   [
-   53.792,
+   60.203,
    1
   ],
   [
-   54.367,
+   60.767,
    1
   ],
   [
-   54.934,
+   61.332,
    1
   ],
   [
-   55.502,
+   61.911,
    1
   ],
   [
-   56.066,
+   62.478,
    1
   ],
   [
-   56.633,
+   63.056,
    1
   ],
   [
-   57.201,
+   63.635,
    1
   ],
   [
-   57.766,
+   64.196,
    1
   ],
   [
-   58.333,
+   64.762,
    1
   ],
   [
-   58.902,
+   65.344,
    1
   ],
   [
-   59.468,
+   65.919,
    1
   ],
   [
-   60.037,
+   66.479,
    1
   ],
   [
-   60.607,
+   67.053,
    1
   ],
   [
-   61.166,
+   67.613,
    1
   ],
   [
-   61.732,
+   68.189,
    1
   ],
   [
-   62.32,
+   68.763,
    1
   ],
   [
-   62.884,
+   69.327,
    1
   ],
   [
-   63.454,
+   69.901,
    1
   ],
   [
-   64.049,
+   70.461,
    1
   ],
   [
-   64.616,
+   71.058,
    1
   ],
   [
-   65.181,
+   71.63,
    1
   ],
   [
-   65.76,
+   72.199,
    1
   ],
   [
-   66.333,
+   72.765,
    1
   ],
   [
-   66.898,
+   73.328,
    1
   ],
   [
-   67.465,
+   73.897,
    1
   ],
   [
-   68.038,
+   74.463,
    1
   ],
   [
-   68.598,
+   75.061,
    1
   ],
   [
-   69.165,
+   75.637,
    1
   ],
   [
-   69.734,
+   76.217,
    1
   ],
   [
-   70.334,
+   76.792,
    1
   ],
   [
-   70.898,
+   77.374,
    1
   ],
   [
-   71.466,
+   77.945,
    1
   ],
   [
-   72.04,
+   78.517,
    1
   ],
   [
-   72.614,
+   79.084,
    1
   ],
   [
-   73.181,
+   79.645,
    1
   ],
   [
-   73.753,
+   80.218,
    1
   ],
   [
-   74.328,
+   80.78,
    1
   ],
   [
-   74.906,
+   81.344,
    1
   ],
   [
-   75.465,
+   81.913,
    1
   ],
   [
-   76.044,
+   82.478,
    1
   ],
   [
-   76.613,
+   83.073,
    1
   ],
   [
-   77.183,
+   83.634,
    1
   ],
   [
-   77.753,
+   84.196,
    1
   ],
   [
-   78.321,
+   84.769,
    1
   ],
   [
-   78.886,
+   85.354,
    1
   ],
   [
-   79.448,
+   85.909,
    1
   ],
   [
-   80.047,
+   86.478,
    1
   ],
   [
-   80.612,
+   87.063,
    1
   ],
   [
-   81.18,
+   87.627,
    1
   ],
   [
-   81.748,
+   88.194,
    1
   ],
   [
-   82.333,
+   88.767,
    1
   ],
   [
-   82.906,
+   89.327,
    1
   ],
   [
-   83.463,
+   89.9,
    1
   ],
   [
-   84.045,
+   90.461,
    1
   ],
   [
-   84.616,
+   91.063,
    1
   ],
   [
-   85.182,
+   91.634,
    1
   ],
   [
-   85.748,
+   92.198,
    1
   ],
   [
-   86.326,
+   92.765,
    1
   ],
   [
-   86.901,
+   93.33,
    1
   ],
   [
-   87.466,
+   93.897,
    1
   ],
   [
-   88.051,
+   94.465,
    1
   ],
   [
-   88.614,
+   95.028,
    1
   ],
   [
-   89.179,
+   95.612,
    1
   ],
   [
-   89.746,
+   96.177,
    1
   ],
   [
-   90.34,
+   96.745,
    1
   ],
   [
-   90.911,
+   97.326,
    1
   ],
   [
-   91.481,
+   97.897,
    1
   ],
   [
-   92.055,
+   98.457,
    1
   ],
   [
-   92.617,
+   99.019,
    1
   ],
   [
-   93.179,
+   99.584,
    1
   ],
   [
-   93.745,
+   100.158,
    1
   ],
   [
-   94.342,
+   100.726,
    1
   ],
   [
-   94.906,
+   101.295,
    1
   ],
   [
-   95.48,
+   101.874,
    1
   ],
   [
-   96.085,
+   102.445,
    1
   ],
   [
-   96.651,
+   103.011,
    1
   ],
   [
-   97.215,
+   103.579,
    1
   ],
   [
-   97.78,
+   104.149,
    1
   ],
   [
-   98.342,
+   104.714,
    1
   ],
   [
-   98.905,
+   105.278,
    1
   ],
   [
-   99.466,
+   105.885,
    1
   ],
   [
-   100.064,
+   106.444,
    1
   ],
   [
-   114.264,
+   120.645,
    "1 in: the whole"
   ],
   [
-   114.525,
+   120.838,
    -1
   ],
   [
-   115.097,
+   121.415,
    -1
   ],
   [
-   115.664,
+   121.977,
    -1
   ],
   [
-   116.229,
+   122.547,
    -1
   ],
   [
-   116.797,
+   123.108,
    -1
   ],
   [
-   117.363,
+   123.674,
    -1
   ],
   [
-   117.932,
+   124.247,
    -1
   ],
   [
-   118.496,
+   124.812,
    -1
   ],
   [
-   132.751,
+   139.006,
    "1 in: 1 billion"
   ],
   [
-   133.126,
+   139.356,
    -1
   ],
   [
-   133.715,
+   139.944,
    -1
   ],
   [
-   134.344,
+   140.531,
    -1
   ],
   [
-   134.929,
+   141.107,
    -1
   ],
   [
-   135.52,
+   141.699,
    -1
   ],
   [
-   136.102,
+   142.276,
    -1
   ],
   [
-   136.686,
+   142.86,
    -1
   ],
   [
-   137.272,
+   143.455,
    -1
   ],
   [
-   137.859,
+   144.1,
    -1
   ],
   [
-   138.448,
+   144.675,
    -1
   ],
   [
-   139.038,
+   145.259,
    -1
   ],
   [
-   165.695,
+   165.24,
    "1 in: 100 million"
   ],
   [
-   166.034,
+   165.513,
    -1
   ],
   [
-   166.662,
+   166.118,
    -1
   ],
   [
-   167.248,
+   166.705,
    -1
   ],
   [
-   167.829,
+   167.297,
    -1
   ],
   [
-   168.42,
+   167.879,
    -1
   ],
   [
-   168.996,
+   168.463,
    -1
   ],
   [
-   169.587,
+   169.041,
    -1
   ],
   [
-   170.165,
+   169.659,
    -1
   ],
   [
-   170.759,
+   170.25,
    -1
   ],
   [
-   186.805,
+   187.152,
    "1 in: 10 million"
   ],
   [
-   187.205,
+   187.554,
    -1
   ],
   [
-   187.779,
+   188.148,
    -1
   ],
   [
-   188.38,
+   188.727,
    -1
   ],
   [
-   188.968,
+   189.31,
    -1
   ],
   [
-   189.571,
+   189.891,
    -1
   ],
   [
-   190.142,
+   190.49,
    -1
   ],
   [
-   190.752,
+   191.072,
    -1
   ],
   [
-   206.715,
+   223.148,
    "1 in: the galaxy"
   ],
   [
-   206.958,
+   223.427,
    1
   ],
   [
-   207.592,
+   224.007,
    1
   ],
   [
-   208.172,
+   224.597,
    1
   ],
   [
-   208.758,
+   225.184,
    1
   ],
   [
-   209.356,
+   225.78,
    1
   ],
   [
-   209.947,
+   226.384,
    1
   ],
   [
-   210.532,
+   226.972,
    1
   ],
   [
-   230.253,
+   241.929,
    "1 out: 10 million"
   ],
   [
-   230.515,
+   242.347,
    1
   ],
   [
-   231.092,
+   242.955,
    1
   ],
   [
-   231.72,
+   243.539,
    1
   ],
   [
-   232.314,
+   244.146,
    1
   ],
   [
-   232.893,
+   244.726,
    1
   ],
   [
-   233.482,
+   245.305,
    1
   ],
   [
-   234.067,
+   245.888,
    1
   ],
   [
-   234.645,
+   246.47,
    1
   ],
   [
-   235.228,
+   247.058,
    1
   ],
   [
-   260.016,
+   247.643,
+   1
+  ],
+  [
+   264.053,
    "1 out: 100 million"
   ],
   [
-   260.293,
+   264.479,
    1
   ],
   [
-   260.882,
+   265.079,
    1
   ],
   [
-   261.462,
+   265.658,
    1
   ],
   [
-   262.038,
+   266.237,
    1
   ],
   [
-   262.622,
+   266.823,
    1
   ],
   [
-   263.207,
+   267.426,
    1
   ],
   [
-   263.795,
+   268.005,
    1
   ],
   [
-   264.375,
+   268.588,
    1
   ],
   [
-   265.01,
+   269.18,
    1
   ],
   [
-   265.592,
+   269.769,
    1
   ],
   [
-   266.193,
-   1
-  ],
-  [
-   288.582,
+   286.924,
    "1 out: 1 billion"
   ],
   [
-   289.02,
+   287.345,
    1
   ],
   [
-   289.608,
+   287.927,
    1
   ],
   [
-   290.199,
+   288.504,
    1
   ],
   [
-   290.794,
+   289.085,
    1
   ],
   [
-   291.372,
+   289.669,
    1
   ],
   [
-   291.971,
+   290.241,
    1
   ],
   [
-   292.55,
+   290.808,
    1
   ],
   [
-   293.134,
+   291.37,
    1
   ],
   [
-   293.742,
+   291.935,
    1
   ],
   [
-   294.315,
-   1
-  ],
-  [
-   314.963,
+   306.137,
    "1 out: the whole"
   ],
   [
-   315.252,
+   306.258,
    -1
   ],
   [
-   315.82,
+   306.821,
    -1
   ],
   [
-   316.38,
+   307.387,
    -1
   ],
   [
-   316.936,
+   307.951,
    -1
   ],
   [
-   317.505,
+   308.517,
    -1
   ],
   [
-   318.074,
+   309.088,
    -1
   ],
   [
-   318.64,
+   309.655,
    -1
   ],
   [
-   319.252,
+   310.218,
    -1
   ],
   [
-   319.82,
-   -1
-  ],
-  [
-   343.866,
+   324.457,
    "2 in: 1 billion"
   ],
   [
-   344.278,
+   324.831,
    -1
   ],
   [
-   344.865,
+   325.457,
    -1
   ],
   [
-   345.46,
+   326.035,
    -1
   ],
   [
-   346.063,
+   326.619,
    -1
   ],
   [
-   346.64,
+   327.202,
    -1
   ],
   [
-   347.249,
+   327.785,
    -1
   ],
   [
-   347.836,
+   328.371,
    -1
   ],
   [
-   348.42,
+   328.955,
    -1
   ],
   [
-   348.986,
+   329.538,
    -1
   ],
   [
-   349.575,
+   330.119,
    -1
   ],
   [
-   368.208,
+   344.364,
    "2 in: 100 million"
   ],
   [
-   368.599,
+   344.683,
    -1
   ],
   [
-   369.172,
+   345.271,
    -1
   ],
   [
-   369.74,
+   345.85,
    -1
   ],
   [
-   370.331,
+   346.472,
    -1
   ],
   [
-   370.917,
+   347.054,
    -1
   ],
   [
-   371.552,
+   347.636,
    -1
   ],
   [
-   372.144,
+   348.218,
    -1
   ],
   [
-   372.724,
+   348.803,
    -1
   ],
   [
-   373.307,
+   349.384,
    -1
   ],
   [
-   373.894,
+   349.968,
    -1
   ],
   [
-   374.475,
+   350.552,
    -1
   ],
   [
-   375.092,
+   351.141,
    -1
   ],
   [
-   375.666,
+   351.738,
    -1
   ],
   [
-   376.234,
+   352.32,
    -1
   ],
   [
-   376.846,
+   352.904,
    -1
   ],
   [
-   377.421,
+   353.491,
    -1
   ],
   [
-   378.021,
+   354.077,
    -1
   ],
   [
-   378.603,
+   354.665,
    -1
   ],
   [
-   379.189,
+   355.249,
    -1
   ],
   [
-   379.781,
+   355.832,
    -1
   ],
   [
-   380.367,
+   356.473,
    -1
   ],
   [
-   380.975,
+   357.055,
    -1
   ],
   [
-   381.556,
+   357.659,
    -1
   ],
   [
-   382.17,
+   358.232,
    -1
   ],
   [
-   382.764,
+   358.816,
    -1
   ],
   [
-   383.347,
+   359.398,
    -1
   ],
   [
-   383.941,
+   360.005,
    -1
   ],
   [
-   384.532,
+   360.582,
    -1
   ],
   [
-   385.108,
+   361.192,
    -1
   ],
   [
-   385.69,
+   361.764,
    -1
   ],
   [
-   386.285,
+   362.348,
    -1
   ],
   [
-   386.877,
+   362.935,
    -1
   ],
   [
-   387.452,
+   363.517,
    -1
   ],
   [
-   388.054,
+   364.101,
    -1
   ],
   [
-   388.645,
+   364.682,
    -1
   ],
   [
-   389.284,
+   365.264,
    -1
   ],
   [
-   389.89,
+   365.848,
    -1
   ],
   [
-   390.467,
+   366.469,
    -1
   ],
   [
-   391.041,
+   367.049,
    -1
   ],
   [
-   391.62,
+   367.636,
    -1
   ],
   [
-   392.203,
+   368.217,
    -1
   ],
   [
-   392.787,
+   368.8,
    -1
   ],
   [
-   393.369,
+   369.384,
    -1
   ],
   [
-   393.952,
+   369.966,
    -1
   ],
   [
-   394.556,
+   370.549,
    -1
   ],
   [
-   395.12,
+   371.132,
    -1
   ],
   [
-   395.716,
+   371.747,
    -1
   ],
   [
-   396.303,
+   372.331,
    -1
   ],
   [
-   396.887,
+   372.916,
    -1
   ],
   [
-   397.454,
+   373.498,
    -1
   ],
   [
-   398.048,
+   374.082,
    -1
   ],
   [
-   398.651,
+   374.665,
    -1
   ],
   [
-   399.237,
+   375.249,
    -1
   ],
   [
-   399.851,
+   375.832,
    -1
   ],
   [
-   400.436,
+   376.414,
    -1
   ],
   [
-   401.022,
+   377.006,
    -1
   ],
   [
-   401.609,
+   377.581,
    -1
   ],
   [
-   402.208,
+   378.165,
    -1
   ],
   [
-   402.788,
+   378.749,
    -1
   ],
   [
-   403.376,
+   379.333,
    -1
   ],
   [
-   403.956,
+   379.915,
    -1
   ],
   [
-   404.55,
+   380.501,
    -1
   ],
   [
-   405.151,
+   381.081,
    -1
   ],
   [
-   405.741,
+   381.665,
    -1
   ],
   [
-   406.329,
+   382.249,
    -1
   ],
   [
-   406.906,
+   382.831,
    -1
   ],
   [
-   407.492,
+   383.415,
    -1
   ],
   [
-   408.105,
+   384.011,
    -1
   ],
   [
-   408.692,
+   384.601,
    -1
   ],
   [
-   409.269,
+   385.2,
    -1
   ],
   [
-   409.855,
+   385.781,
    -1
   ],
   [
-   410.439,
+   386.364,
    -1
   ],
   [
-   411.021,
+   386.952,
    -1
   ],
   [
-   411.609,
+   387.53,
    -1
   ],
   [
-   412.185,
+   388.116,
    -1
   ],
   [
-   412.77,
+   388.697,
    -1
   ],
   [
-   413.357,
+   389.28,
    -1
   ],
   [
-   413.957,
+   389.865,
    -1
   ],
   [
-   414.571,
+   390.472,
    -1
   ],
   [
-   415.153,
+   391.047,
    -1
   ],
   [
-   415.732,
+   391.633,
    -1
   ],
   [
-   416.315,
+   392.214,
    -1
   ],
   [
-   416.887,
+   392.801,
    -1
   ],
   [
-   417.47,
+   393.38,
    -1
   ],
   [
-   418.053,
+   393.964,
    -1
   ],
   [
-   418.645,
+   394.547,
    -1
   ],
   [
-   419.22,
+   395.132,
    -1
   ],
   [
-   419.803,
+   395.713,
    -1
   ],
   [
-   420.384,
+   396.3,
    -1
   ],
   [
-   420.974,
+   396.885,
    -1
   ],
   [
-   442.317,
+   416.742,
    "2 in: 10 million"
   ],
   [
-   442.495,
+   416.971,
    -1
   ],
   [
-   443.083,
+   417.546,
    -1
   ],
   [
-   443.667,
+   418.133,
    -1
   ],
   [
-   444.259,
+   418.717,
    -1
   ],
   [
-   444.835,
+   419.3,
    -1
   ],
   [
-   445.417,
+   419.88,
    -1
   ],
   [
-   446,
+   420.469,
    -1
   ],
   [
-   446.606,
+   421.049,
    -1
   ],
   [
-   447.187,
+   421.631,
    -1
   ],
   [
-   447.767,
+   422.216,
    -1
   ],
   [
-   448.355,
+   422.798,
    -1
   ],
   [
-   448.966,
+   423.382,
    -1
   ],
   [
-   449.568,
+   423.963,
    -1
   ],
   [
-   450.151,
+   424.546,
    -1
   ],
   [
-   450.736,
+   425.129,
    -1
   ],
   [
-   451.338,
+   425.713,
    -1
   ],
   [
-   451.922,
+   426.296,
    -1
   ],
   [
-   452.504,
+   426.88,
    -1
   ],
   [
-   453.09,
+   427.472,
    -1
   ],
   [
-   453.669,
+   428.046,
    -1
   ],
   [
-   454.249,
+   428.63,
    -1
   ],
   [
-   454.834,
+   429.213,
    -1
   ],
   [
-   455.439,
+   429.796,
    -1
   ],
   [
-   456.015,
+   430.379,
    -1
   ],
   [
-   456.619,
+   430.965,
    -1
   ],
   [
-   457.206,
+   431.544,
    -1
   ],
   [
-   457.79,
+   432.13,
    -1
   ],
   [
-   458.413,
+   432.712,
    -1
   ],
   [
-   458.984,
+   433.296,
    -1
   ],
   [
-   459.639,
+   433.881,
    -1
   ],
   [
-   460.235,
+   434.475,
    -1
   ],
   [
-   460.825,
+   435.067,
    -1
   ],
   [
-   461.419,
+   435.646,
    -1
   ],
   [
-   461.999,
+   436.243,
    -1
   ],
   [
-   462.595,
+   436.829,
    -1
   ],
   [
-   463.216,
+   437.413,
    -1
   ],
   [
-   463.804,
+   438.027,
    -1
   ],
   [
-   464.389,
+   438.616,
    -1
   ],
   [
-   464.989,
+   439.223,
    -1
   ],
   [
-   465.61,
+   439.802,
    -1
   ],
   [
-   466.219,
+   440.388,
    -1
   ],
   [
-   466.813,
+   440.97,
    -1
   ],
   [
-   467.411,
+   441.546,
    -1
   ],
   [
-   468.011,
+   442.13,
    -1
   ],
   [
-   468.599,
+   442.712,
    -1
   ],
   [
-   469.187,
+   443.296,
    -1
   ],
   [
-   469.763,
+   443.883,
    -1
   ],
   [
-   470.371,
+   444.485,
    -1
   ],
   [
-   470.955,
+   445.067,
    -1
   ],
   [
-   471.543,
+   445.647,
    -1
   ],
   [
-   472.168,
+   446.229,
    -1
   ],
   [
-   472.74,
+   446.816,
    -1
   ],
   [
-   473.363,
+   447.402,
    -1
   ],
   [
-   473.952,
+   447.984,
    -1
   ],
   [
-   474.55,
+   448.569,
    -1
   ],
   [
-   475.155,
+   449.149,
    -1
   ],
   [
-   475.747,
+   449.73,
    -1
   ],
   [
-   476.365,
+   450.312,
    -1
   ],
   [
-   476.947,
+   450.903,
    -1
   ],
   [
-   477.53,
+   451.483,
    -1
   ],
   [
-   478.169,
+   452.061,
    -1
   ],
   [
-   478.747,
+   452.644,
    -1
   ],
   [
-   479.359,
+   453.23,
    -1
   ],
   [
-   479.946,
+   453.816,
    -1
   ],
   [
-   480.539,
+   454.396,
    -1
   ],
   [
-   481.118,
+   454.978,
    -1
   ],
   [
-   481.695,
+   455.561,
    -1
   ],
   [
-   482.286,
+   456.144,
    -1
   ],
   [
-   482.878,
+   456.732,
    -1
   ],
   [
-   483.477,
+   457.316,
    -1
   ],
   [
-   484.052,
+   457.9,
    -1
   ],
   [
-   484.635,
+   458.491,
    -1
   ],
   [
-   485.217,
+   459.061,
    -1
   ],
   [
-   485.797,
+   459.648,
    -1
   ],
   [
-   486.399,
+   460.23,
    -1
   ],
   [
-   487,
+   460.811,
    -1
   ],
   [
-   487.6,
+   461.395,
    -1
   ],
   [
-   488.187,
+   461.985,
    -1
   ],
   [
-   488.768,
+   462.565,
    -1
   ],
   [
-   489.385,
+   463.149,
    -1
   ],
   [
-   489.964,
+   463.738,
    -1
   ],
   [
-   490.547,
+   464.312,
    -1
   ],
   [
-   491.172,
+   464.897,
    -1
   ],
   [
-   491.755,
+   465.497,
    -1
   ],
   [
-   492.332,
+   466.08,
    -1
   ],
   [
-   492.936,
+   466.661,
    -1
   ],
   [
-   493.531,
+   467.246,
    -1
   ],
   [
-   494.117,
+   467.828,
    -1
   ],
   [
-   494.705,
+   468.411,
    -1
   ],
   [
-   495.295,
+   468.996,
    -1
   ],
   [
-   544.207,
+   483.229,
    "2 in: the galaxy"
   ],
   [
-   575.567,
+   501.83,
    "2 out: 10 million"
   ],
   [
-   575.888,
+   502.043,
    1
   ],
   [
-   576.467,
+   502.626,
    1
   ],
   [
-   577.046,
+   503.209,
    1
   ],
   [
-   577.635,
+   503.793,
    1
   ],
   [
-   578.214,
+   504.376,
    1
   ],
   [
-   578.793,
+   504.959,
    1
   ],
   [
-   579.376,
+   505.542,
    1
   ],
   [
-   579.978,
+   506.128,
    1
   ],
   [
-   580.562,
+   506.712,
    1
   ],
   [
-   598.653,
+   520.991,
    "2 out: 100 million"
   ],
   [
-   598.905,
+   521.267,
    1
   ],
   [
-   599.492,
+   521.844,
    1
   ],
   [
-   600.09,
+   522.427,
    1
   ],
   [
-   600.676,
+   523.013,
    1
   ],
   [
-   601.245,
+   523.595,
    1
   ],
   [
-   601.824,
+   524.179,
    1
   ],
   [
-   602.431,
+   524.763,
    1
   ],
   [
-   603.011,
+   525.367,
    1
   ],
   [
-   603.595,
+   525.944,
    1
   ],
   [
-   604.176,
+   526.535,
    1
   ],
   [
-   620.758,
+   540.789,
    "2 out: 1 billion"
   ],
   [
-   621.163,
+   541.202,
    1
   ],
   [
-   621.741,
+   541.777,
    1
   ],
   [
-   622.325,
+   542.363,
    1
   ],
   [
-   622.898,
+   542.944,
    1
   ],
   [
-   623.476,
+   543.527,
    1
   ],
   [
-   624.063,
+   544.112,
    1
   ],
   [
-   624.668,
+   544.677,
    1
   ],
   [
-   625.262,
+   545.255,
    1
   ],
   [
-   625.837,
+   545.824,
    1
   ],
   [
-   626.468,
+   546.393,
    1
   ],
   [
-   627.051,
-   1
-  ],
-  [
-   648.142,
+   560.594,
    "2 out: the whole"
   ]
  ],
