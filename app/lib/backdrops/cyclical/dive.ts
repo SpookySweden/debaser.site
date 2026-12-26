@@ -37,7 +37,7 @@ import { joinSuns } from './suns-hookup';
 import { SUNS_LIVE } from '../starfieldplus/sun-now';
 import { heartVisit, homeBuilt, STRUCTURE_OF, structureReadings, TO_HEART } from './structure';
 import { CHART } from './chart';
-import { drawPostMap, postAfter, postBefore, postRoll, postSays, type Asked } from './post-map';
+import { drawPostMap, MAP_SET, mapOn, postAfter, postBefore, postPutAway, postRoll, postSays, type Asked } from './post-map';
 import { GALAXY_MAP } from '../starfieldplus/posts';
 import { markStar } from './mark-live';
 import { MAP_ON, POST_ACTION } from '../post-names';
@@ -1618,7 +1618,10 @@ function sparkleNow(state: OmegaState, galaxy: StarState, values: Values, whole:
 const DEAD: ReadonlySet<string> = new Set(['unlit', 'spent', 'swallowed']);
 function postAsked(state: OmegaState, values: Values): Asked | null {
   const { galaxy } = state;
-  const structure = !GALAXY_MAP.on || galaxy === null || state.rung !== 'galaxy' ? undefined : STRUCTURE_OF.get(galaxy);
+  // GALAXY MAP, as the settings have it now: at once, both ways.
+  MAP_SET.on = values.galaxymap === 'on';
+  if (galaxy !== null && !mapOn()) postPutAway(galaxy);
+  const structure = !mapOn() || galaxy === null || state.rung !== 'galaxy' ? undefined : STRUCTURE_OF.get(galaxy);
   if (galaxy === null || structure === undefined) return null;
   return { galaxy, kind: structure.kind, chart: structure.chart, skeleton: () => chartSkeleton(state.seed, structure.kind), values, lit: values.starless !== true && !state.dark && !DEAD.has(state.phase?.place.stage ?? 'burning'), cell: cyclicalEngine.cell(values) };
 }
@@ -2965,7 +2968,7 @@ export function seen(state: OmegaState, values: Values, pixels: Uint32Array, env
 
 /** THE GALAXY'S MAP: and the words of a galaxy's map, when they change (`post-map.ts`). */
 function withPosts(state: OmegaState, base: unknown): unknown {
-  const posts = GALAXY_MAP.on || state.postTold !== undefined ? postSays(state.galaxy, state.rung === 'galaxy' && !state.dark, (state.postTold ??= { told: '' })) : undefined;
+  const posts = mapOn() || state.postTold !== undefined ? postSays(state.galaxy, state.rung === 'galaxy' && !state.dark, (state.postTold ??= { told: '' })) : undefined;
   return posts === undefined ? base : { mode: state.crashes ?? 'smart', now: 0, rate: 1, marks: [], ...(base as object | undefined), posts };
 }
 

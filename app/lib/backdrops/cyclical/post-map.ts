@@ -1,5 +1,6 @@
 /**
- * THE GALAXY'S MAP (docs/lanes/galaxy-map/BRIEF.md): rest at a galaxy, where all of it is in the picture, and its map comes by itself; the first roll puts it out. No key, no mode.
+ * THE GALAXY'S MAP (docs/lanes/galaxy-map/BRIEF.md): rest at a galaxy, where all of it is in the picture, and its map comes by itself; the first roll puts it out. No mode.
+ * It is off as it comes (Luke, 2026-12-26: "Off, with a key"): GALAXY MAP in OMEGA's settings turns it on (`mapOn`).
  * What `skeleton.ts` and `chart.ts` have worked out for every galaxy: the heart, its great suns by name, the roads between them along the arms, two arms' names, the part nobody has charted and why, a ruler. What is there and shines, no more.
  * While one rests the view's own slow turn stops, so the map lies on a picture that stands. Its dots are laid into the picture here, worked out once a stand, a little a picture, while one waits; its words go to the page
  * (`../post-names.ts`, `PostNames.tsx`), each at its own thing. A great sun is ringed only if its name has room.
@@ -20,6 +21,15 @@ import { lyText } from './chart-lines';
 import { unitOf } from './hearth-map';
 import { armAngle, LY_PER_UNIT, type Kind } from './layout';
 import { CAUSE_WORD, type Skeleton } from './skeleton';
+
+/** GALAXY MAP in OMEGA's settings, as the sky was last told it (`dive.ts` `postAsked`). It stands beside the one switch and never writes over it, so `?galaxymap=1` keeps its tab. (One value for every pane: they share the settings.) */
+export const MAP_SET = { on: false };
+export const mapOn = (): boolean => GALAXY_MAP.on || MAP_SET.on;
+/** Switched off: the map is taken away, and the view's own turn given back. */
+export function postPutAway(galaxy: StarState): void {
+  if (AT.get(galaxy)?.held) galaxy.waits = false;
+  AT.delete(galaxy);
+}
 
 /** When it comes (seconds): so long after the view stands still; the great suns and the heart in so long, the rest in so much more; and out. */
 export const COMES = { after: 0.8, suns: 0.4, rest: 0.8, out: 0.15 };
@@ -80,7 +90,7 @@ function rollsOff(galaxy: StarState, kind: Kind): number {
 /** Whether there is a post here at all: natural light, a lit galaxy seen from outside, nothing else holding the view. */
 function onPost({ galaxy, lit }: Asked): boolean {
   const { visit } = galaxy;
-  return GALAXY_MAP.on && HEARTH.on && lit && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'off') && galaxy.portrait !== null && !galaxy.rushing && visit !== null && visit.planet < 0 && visit.arrive >= 1;
+  return mapOn() && HEARTH.on && lit && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'off') && galaxy.portrait !== null && !galaxy.rushing && visit !== null && visit.planet < 0 && visit.arrive >= 1;
 }
 /**
  * The galaxy is in the picture: its heart, and so much of its rim. (All of it, as the brief has it, left one spiral in some with no map at any distance: a sun near the rim is kept where it was pointed at, and the far side
@@ -120,7 +130,7 @@ export function postRoll(asked: Asked): void {
 
 /** Before the galaxy's step: how long one has rested here, and the view's own turn stopped for it. (`waits` is also the waiting's for a first light, `dive.ts` `waitStep`: there is no map there.) */
 export function postBefore(asked: Asked, env: EngineEnv): void {
-  if (!GALAXY_MAP.on) return;
+  if (!mapOn()) return;
   const { galaxy } = asked;
   const { visit } = galaxy;
   const post = postOf(galaxy);
@@ -135,7 +145,7 @@ export function postBefore(asked: Asked, env: EngineEnv): void {
 
 /** After it: whether the picture stands still, and how much of the map is there. */
 export function postAfter(asked: Asked, env: EngineEnv): void {
-  if (!GALAXY_MAP.on) return;
+  if (!mapOn()) return;
   const { galaxy } = asked;
   const post = postOf(galaxy);
   const c = galaxyCameraOf(galaxy);
@@ -407,7 +417,7 @@ function* drawn(asked: Asked, sheet: Sheet, palette: Palette): Generator<void, v
 const LEFT = new Uint16Array(256);
 /** Lays the map's dots into the picture (after everything else of the galaxy), and works at them while one waits. */
 export function drawPostMap(asked: Asked, pixels: Uint32Array, palette: Palette, ground: number, still: boolean): void {
-  if (!GALAXY_MAP.on) return;
+  if (!mapOn()) return;
   const post = AT.get(asked.galaxy);
   if (post === undefined) return;
   if (still && post.suns > 0) post.sheet ??= newSheet(pixels.length);
@@ -446,7 +456,7 @@ export function drawPostMap(asked: Asked, pixels: Uint32Array, palette: Palette,
 /** The great sun a press is on: itself or its rings. -1: none, or no map. */
 export function postSunAt(galaxy: StarState, x: number, y: number): number {
   const post = AT.get(galaxy);
-  if (!GALAXY_MAP.on || post === undefined || post.suns <= 0 || post.sheet?.done !== true) return -1;
+  if (!mapOn() || post === undefined || post.suns <= 0 || post.sheet?.done !== true) return -1;
   let [best, gap] = [-1, Math.max(1, galaxy.w / MARKED.wide) * MARKED.ring + 2];
   for (const name of post.sheet.says.names) if (name.star !== undefined) {
     const d = Math.hypot(name.x - x, name.y - y);
@@ -458,7 +468,7 @@ export function postSunAt(galaxy: StarState, x: number, y: number): number {
 /** What the page is told: only when it changes. Undefined: nothing new. */
 export function postSays(galaxy: StarState | null, shown: boolean, memory: { told: string }): PostSays | undefined {
   const post = galaxy === null ? undefined : AT.get(galaxy);
-  const there = GALAXY_MAP.on && shown && post !== undefined && post.sheet?.done === true && post.suns > 0 && (post.stands > 0 || post.more >= 1);
+  const there = mapOn() && shown && post !== undefined && post.sheet?.done === true && post.suns > 0 && (post.stands > 0 || post.more >= 1);
   const says = !there || post?.sheet == null ? null : { ...post.sheet.says, all: post.more > 0 };
   const told = says === null ? '' : `${says.all ? 2 : 1}|${says.names.map((n) => `${n.id}${Math.round(n.x)},${Math.round(n.y)}`).join()}`;
   if (told === memory.told) return undefined;
