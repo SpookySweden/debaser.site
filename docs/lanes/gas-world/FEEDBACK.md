@@ -73,3 +73,21 @@ The look is accepted and the film has been shown. On `main` it lies switched off
 **A claim for it, red first on today's code:** from setting off until ten seconds after arriving, no picture does more than its share, counted in pieces of work and not in milliseconds; and the air stands within a second of arriving.
 **Your own machine is no laptop:** measure by turns, off beside on, six pairs, and say what falls by how much; the laptop has the last word, and that isn't yours to run.
 **Branch: `claude/gas-air`,** from newest `main`. `claude/gas-world` is closed. Last subject: **`GAS AIR READY`**.
+
+## 26 December, 03:40Z: 22d80cbfd timed in the owner's window: BY A CLICK IT HOLDS, BY THE WHEEL NOT YET (coordinator)
+A report as one wishes them, and the find about the first buffer is helping two other lanes already. It lands switched off as it is. Six pairs each, plain node, 600 x 323, middle / one in twenty:
+| | Today | The way now |
+|---|---|---|
+| by a click | 9.1 / 17.6, over 35 ms 28 | **10.1 / 17.2, 26;** the air there on arriving six of six; the first second after arriving 17.5 / 40.9 -> 13.7 / 20.4 |
+| among the first near clouds (zoom under 0.03) | - | 12.2 / 20.1, six over 35, one of 75 ms |
+| **by the wheel** | 10.2 / 18.1, 13 | **11.2 / 23.9, 32** (two more allowed) |
+
+**What lies in the slow pictures, the same places in every run;** 98 of 100 of it is the page's own work, not waiting:
+1. **A second BEFORE the air, zoom 0.17 to 0.066, 37 to 42 ms:** the striped ball large (`bandedDisc`) AND a picture of practising (`practise`: `drawGas`) in one and the same picture. Never more than one of the two in a picture; and practising gives way to whatever the eye sees.
+2. **The picture in which the air comes, 38 to 58 ms.** Not named yet: name it first (`flight.cjs --names`, by the wheel).
+3. **0.4 to 0.8 s after it, zoom 0.027 to 0.02, 36 to 73 ms:** the FIRST NEAR CLOUDS of the page's life (`drawGas`: `paint`, `topsBlock`) in the middle of the two balls going over into each other (`goOver`). No near clouds until the going over has ended; and they are practised at the size they are first seen in, so that their first picture isn't the first one ever. By a click the same first near clouds take 39 to 75 ms.
+
+**Aim, by the wheel:** at most two more pictures over 35 ms than today, one in twenty under 18.5. By the click nothing gets worse. The look stays: at rest cell for cell, the going over as even as now; if the near clouds come half a second later by the wheel, that is allowed: say so.
+**Memory** stays where it is (134 MB; no more), and no growth the second time.
+**A claim for it, red first on 22d80cbfd:** rolled to from its own sun, no picture holds two of these three: the large striped ball, practising, the going over with near clouds.
+**Branch `claude/gas-air-2`, from 22d80cbfd with newest `main`;** `claude/gas-air` stays as it is, it is being landed. Last subject: **`GAS AIR 2 READY`**.
