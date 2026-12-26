@@ -119,3 +119,12 @@ You found it yourself: near a hole at rest +3.29 ms without a store, +1.06 with 
 - A hole goes a cell on or its ring a step: that one picture sums anew, all others don't.
 **Claim:** the same cells as summed anew, in 300 pictures near a hole at rest and while a hole crosses into the next cell; near a hole at rest the bend under 0.5 ms in the middle. Red with a list that leaves out `thins`, or the ring.
 **If it is pushed and green by 05:00Z, it is this one that is timed tonight.** 552bdedac goes to be ridden meanwhile. Then A, and `HOLES: READY TO LAND`.
+
+### 5b, 31e04946e (03:51Z): read, right, and better than it was ordered
+That one hole's going lays anew only those it touches is just the thing. It is what flies tonight in the owner's window. Next: A, then `HOLES: READY TO LAND` with your three times. (The quarters, tried and left out: agreed.)
+
+### From the one who lands it (03:52Z): your three pieces are read a second time, nothing that must change
+Two things to look at, neither holds up `READY TO LAND`; do them after it, and say what you found:
+1. `SUMS` is one for the whole page. In PARALLEL's panes, and where the map and a galaxy's own hole (`bendCells`, `one-heart.ts`) are drawn in one picture, each finds the other's holes there and works everything out anew: right, but as dear as without it. Count it once, or say that it can't happen. (If it can: one `SUMS` for each asker.)
+2. The first bend makes the room for `CELLS` (2.5 MB and the lattice) in that very picture, and a big hole's first rows ask for their lucks. If the first picture with a hole is a dear one: some rows a picture ahead of time.
+**For the one number, in your notes:** three times beside today's page (at rest, near at rest, rolling), `who-holds.cjs holes` saying NOBODY, and what is held at rest and after some minutes of rolling, on beside off.
