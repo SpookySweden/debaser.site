@@ -1,0 +1,2 @@
+// Pictures side by side on near-black. node Temp/worlds-2/lay.cjs <out.png> <across> <pictures...>
+const sharp = require('sharp'); const [out, across, ...all] = process.argv.slice(2); (async () => { const m = await sharp(all[0]).metadata(); const [W, H, n] = [m.width, m.height, +across]; await sharp({ create: { width: n * W, height: Math.ceil(all.length / n) * H, channels: 3, background: '#0b0d10' } }).composite(all.map((input, i) => ({ input, left: (i % n) * W, top: Math.floor(i / n) * H }))).png({ palette: true }).toFile(out); })();

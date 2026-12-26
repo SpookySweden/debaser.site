@@ -12,6 +12,7 @@
  *
  * What decides land uses only `+ - * /`, `floor`, `sqrt` and the world's own noise; `cos` and `sin` lay the islands once, rounded to millionths.
  */
+import { stringsOf } from '../by-cause';
 import { FB, RIM, octaves } from '../drowned';
 import { eyeHeat, eyeMu, twilightOf } from '../eye';
 import { GRAD, hash32, snoise } from '../noise';
@@ -93,8 +94,7 @@ export const FIELDS = { x: 0, y: 1, z: 2, r: 3, gone: 4, tall: 5, coral: 6, shor
 export const STRIDE = 21;
 const F = FIELDS;
 
-/** Strings a world has at most; tries for each; islands in one, least and how many more. */
-const STRINGS: Partial<Record<World['kind'], number>> = { ocean: 5, temperate: 2 };
+/** Tries for each string a world may have (`../by-cause.ts` `stringsOf`); islands in one, least and how many more. */
 const TRIES = 26;
 const ISLES_LEAST = 6;
 const ISLES_MORE = 4;
@@ -131,17 +131,17 @@ function along(p: readonly number[], t: readonly number[], way: number, aside: n
 export function* reefSteps(w: World, ask: (x: number, y: number, z: number, fp: number) => number): Generator<undefined, Reefs | undefined> {
   const none = new Float64Array(0);
   const eyed = w.kind === 'eye';
-  if (!w.hasSea || (HELD_BETWEEN[w.kind] === undefined && !eyed)) return undefined;
+  if (!w.hasSea || (w.first === undefined ? HELD_BETWEEN[w.kind] === undefined && !eyed : w.first.global < 4)) return undefined;
   const [least, most] = HELD_BETWEEN[w.kind] ?? [0, 0];
   const physics = 14 + 38 * Math.log2(w.light) + 10 * (w.thick - 0.5);
-  const mean = fixed((eyed ? twilightOf(w) : Math.min(most, Math.max(least, physics))) - (w.age > 0.85 ? (w.age - 0.85) * 200 : 0));
+  const mean = fixed((w.first !== undefined ? w.first.global : eyed ? twilightOf(w) : Math.min(most, Math.max(least, physics))) - (w.age > 0.85 ? (w.age - 0.85) * 200 : 0));
   const sa = Math.sin(w.axis);
-  const k = (0.6 - 0.75 * sa * sa) * 0.5 * 50 * (1 + 0.3 * (1 - w.thick));
+  const k = (0.6 - 0.75 * sa * sa) * 0.5 * (w.first !== undefined ? w.first.spread : 50 * (1 + 0.3 * (1 - w.thick)));
   const R: Reefs = { isles: none, strings: [], coasts: w.kind !== 'drowned', mean, base: fixed(mean + k), fall: fixed(3 * k), eyed };
   // (DROWNED worlds are the end of this story: their rings stand already. Only what lies on them is new.)
   if (w.kind === 'drowned') return R;
   const out: number[] = [];
-  const many = STRINGS[w.kind] ?? 0;
+  const many = stringsOf(w);
   let tried = 0;
   for (let n = 0; n < many * TRIES && R.strings.length < many; n += 1) {
     if ((n & 3) === 3) yield;

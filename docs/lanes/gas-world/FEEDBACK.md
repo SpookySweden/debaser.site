@@ -53,3 +53,23 @@ As soon as the film stands say GAS WORLD 3 READY: it is the next thing he sees.
 1. **The dotted circles on the ball** (first and last picture: a large dashed ring lies over the belts, a second one at the edge). They read as a mark of the screen and not as weather. A storm is told by its own swirl and tone; so no dotted outline at all, at any distance. If they come from the page's own drawing of storms, leave them out where the new way is on.
 2. **Loose white specks over the thunder head** (9.5 s: a short line of five or six cells hanging over its crown; 15.9 s again): nothing white without a cloud under it. And the short upright edge of 14 cells at 16.6 s, your own point 4.
 **Then:** the film anew, the same way, named `film.mp4`, with **GAS FILM** in the commit's subject. After it, not before: the six pairs by turns (pictures over 35 ms counted, the worst of all), and what the page holds in memory beside `main`'s before the fall, down there, and two minutes after one has left. Last commit's subject: **GAS WORLD READY**.
+
+## 26 December, 00:35Z: THE AIR COMES TOO LATE AND ALL AT ONCE: the one thing between the gas world and its switch (coordinator)
+The look is accepted and the film has been shown. On `main` it lies switched off (e6ccc5dd5). Timed on the laptop, the floor for everything here, 14 ms in the middle, 18.5 for one in twenty, against the thread's own work over 35 ms:
+| Flight | Today | Gas world |
+|---|---|---|
+| The way itself, six pairs, the green one | 11 pictures over 35 ms | 6; belts and streets 3 to 6 ms QUICKER |
+| The same, the ringed one | 6 | 7; among its clouds 11.6 / **20.5** (today's page stops above them, so there the bar itself counts) |
+| **Flown as a visitor flies, without waiting for the air** (two pairs a world, all alike) | **1** | **25** |
+| there, one in twenty, belts / streets | 17 / 14 | 31 to 35 / 28 |
+| the dearest pictures | | 70 to 99 ms on the way in, 40 to 108 on the way out as the air has come |
+
+**So the way is quick; it is the COMING OF THE AIR that costs.** It is there 6.5 s after arriving, for the page orders it only then. In this order:
+1. **Order the air when one SETS OFF for a gas world.** The flight there takes some 9.2 s and hides nearly all of it. Who turns back or goes elsewhere lets it go; two flights in a row never have two airs at work. By the wheel there is no flight: order it as soon as a gas world is the one being rolled to.
+2. **Share out what the page does as it comes:** what is handed over, what is made ready for the first use, what is let go. One piece a picture; the coarse air stands meanwhile, never a hole.
+3. **Find what draws 70 to 99 ms at zoom 0.22, before there is any air at all,** and mend it at its cause.
+4. **The ringed one among its clouds:** 20.5 to 18.5 or under, without a towered cloud less to be seen.
+**What stays:** the look, cell for cell with the air there and at rest (say where it isn't, and why); off is `main`, cell for cell; the memory's 131 MB over today is what it may have, no more, and no growth the second time.
+**A claim for it, red first on today's code:** from setting off until ten seconds after arriving, no picture does more than its share, counted in pieces of work and not in milliseconds; and the air stands within a second of arriving.
+**Your own machine is no laptop:** measure by turns, off beside on, six pairs, and say what falls by how much; the laptop has the last word, and that isn't yours to run.
+**Branch: `claude/gas-air`,** from newest `main`. `claude/gas-world` is closed. Last subject: **`GAS AIR READY`**.

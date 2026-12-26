@@ -2,6 +2,7 @@
  * INTO A GAS WORLD, on the page: which bodies are drawn by it, what it is told of them, and how it comes in. `draw-bodies.ts` calls `drawGasWorld` in place of the striped disc, its
  * night, its weather, its cloud tops and its air: one drawer from ball to deep. Off, or till a world's air is grown (`helper.ts`), it says no and today's are drawn.
  */
+import { EVEN_WHEEL, glideAt, glideGoal } from '../../even-wheel';
 import type { StarState } from '../state';
 import type { StarSystem } from '../universe';
 import { looking } from '../../seeing/looking';
@@ -129,6 +130,14 @@ export function gasCovers(state: StarState): boolean {
 }
 /** How high over the tops the threads are woken (radii; the first window is wanted from some 1.2, the first ring of near clouds from under 3.6 of the decks' depth). */
 const WAKES = 6;
+/** EVEN WHEEL: the zoom in so many steps by the one law, what the wheel said in the last `HEARD` steps still to come; null: it doesn't glide. */
+export function zoomLater(visit: { zoom: number; heard?: readonly number[] }, steps: number): number | null {
+  const { zoom, heard = [] } = visit, sent = glideGoal(visit);
+  if (!EVEN_WHEEL.on || sent === null) return null;
+  const n = [...heard, zoom].findIndex((z) => Math.abs(-Math.log(z) - sent) > 1e-9);
+  const at = glideAt(visit, steps / 60, n < 0 ? null : { goal: -Math.log(heard[n] ?? zoom), in: n / 60 });
+  return at === null ? null : Math.exp(-at);
+}
 function viewOf(w: number, h: number, state: StarState, here: GasHere): GasView {
   const s = scratch, { n, mine, focal } = here;
   let [cx, cy, r] = [s.sx[n], s.sy[n], s.rad[n]];
@@ -142,7 +151,7 @@ function viewOf(w: number, h: number, state: StarState, here: GasHere): GasView 
     if (visit !== null) {
       const share = shareAt(low) / Math.max(1e-9, visit.shown), { zoom, shown, swing, heard } = visit;
       goes = heightAt(share * zoom);
-      later = (steps) => heightAt(share * zoomIn(zoom, shown, swing / 60, steps, heard));
+      later = (steps) => heightAt(share * (zoomLater(visit, steps) ?? zoomIn(zoom, shown, swing / 60, steps, heard)));
     }
     const true_ = focal / Math.sqrt(Math.max(4e-5, (1 + low) ** 2 - 1));
     let [ex, ey] = [w / 2 - cx, h / 2 - cy];

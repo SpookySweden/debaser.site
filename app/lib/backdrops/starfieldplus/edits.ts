@@ -19,6 +19,7 @@
  */
 import type { Body, BodyKind } from './bodies';
 import { airOf } from './closeup';
+import { ownAir } from './terrain/climate-first';
 import { bodiesOf } from './layers';
 import { resetTurning, setTurning } from './turns';
 import type { Orbit, Planet, StarSystem } from './universe';
@@ -201,7 +202,7 @@ export function resetLook(systems: readonly StarSystem[], k: number): void {
 }
 
 /** The air the sky draws round a world: as an edit set it, else from its size and tone (`closeup.ts`'s `airOf`). */
-export const skyAir = (planet: Planet): number => airs.get(planet) ?? airOf(!bands.has(planet) ? planet.radius : isBanded(planet) ? Math.max(planet.radius, 0.3601) : Math.min(planet.radius, 0.36), planet.tone);
+export const skyAir = (planet: Planet): number => airs.get(planet) ?? (bands.get(planet) === true ? undefined : ownAir.get(planet)) ?? airOf(!bands.has(planet) ? planet.radius : isBanded(planet) ? Math.max(planet.radius, 0.3601) : Math.min(planet.radius, 0.36), planet.tone);
 
 /** A world's TYPE as the card's word, when a look edit set it (undefined: as the body list has it). */
 export const lookType = (body: Body): string | undefined => typed.get(body);

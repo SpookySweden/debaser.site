@@ -627,7 +627,9 @@ export function turnSlowly(a: Tile, b: Tile, steps: number, from: number, to: nu
 }
 
 /** How a picture is laid: how much of its light and of what it hides is left (1: all), over which ground; `big` 1: in dots two cells wide and high (rows drawn double). */
-export type Laid = { /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** Light fainter than this (of 255) is none: dust is seen by what it hides alone. */ readonly floor?: number; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean };
+/** What the way out by a dead sun brought to every cloud (2026-12-26); each off, and every picture is as it was, cell for cell (`check-omega-near-ways` 1). `ends`: the faintest dots go over with the rest, `crossOver`. `nets`: at rest the places are reckoned once for a few pictures, `Net`. */
+export const SWIFT = { ends: true, nets: true };
+export type Laid = { /** The places its dots are laid at may be those of a few pictures ago (`Net`): this picture's number, for how many they hold, and how far everything has moved in all till now (cells) and may move while they do. */ net?: { readonly now: number; readonly holds: number; readonly turn: number; readonly moved: number; readonly lags: number }; /** Its dust thins what is behind it by a scatter with no pattern in it, and reddens some of what it lets through: the glow of a galaxy is a pattern of dots itself, and by another as even as that whole rows of it went at once, in steps. */ readonly scattered?: boolean;  readonly light: number; readonly hides: number; readonly ground: number; readonly big: 0 | 1; /** Light fainter than this (of 255) is none: dust is seen by what it hides alone. */ readonly floor?: number; /** You stand in the cloud it is of: there is gas whichever way you look. */ readonly full?: boolean };
 const AS_IT_IS: Laid = { light: 1, hides: 1, ground: 0, big: 0 };
 /** On a sheet's cell: dust stands there, and hides what is behind it whatever that is; or lets it through, reddened; and both. */
 export const VEIL = 0x01000000;
@@ -1010,6 +1012,12 @@ let netK = new Int32Array(0);
 let netX = new Float64Array(0);
 let netY = new Float64Array(0);
 /**
+ * THE NET OF A PICTURE LAID WHILE THE SKY STANDS NEXT TO STILL is kept for as many pictures as one round of the rows takes (`live.ts` `turns`). Only every fourth row is gone over then, two of the eight between two rows of the net, and to reckon the net
+ * for those was nearly half of all the laying (2026-12-26). And no longer than till all has moved by a small part of a cell (by how far it has, and not by how many pictures: one from before a quick turn was taken up again right after it). Each picture's in its turn, so no one picture on the screen has all of them to do.
+ */
+type Net = { made: number; moved: number; w: number; h: number; full: boolean; tiles: readonly Tile[]; n0: number; n1: number; j0: number; j1: number; have: Uint8Array; k: Int32Array; x: Float64Array; y: Float64Array };
+const nets = new WeakMap<readonly Tile[], Net>();
+/**
  * Lays a kept picture, looked at from (ex, ey, ez), on a SHEET (a cell's ink, and `VEIL`), over what is on it, for the cells whose own
  * `WHICH` is from `least` up to `most` (0 to 256): so several pictures share the cells between them, and one can come in as another goes,
  * a few cells at a time. Only every `every`th row from `first` on; `how`: dimmer than it was looked at, or in bigger dots. Says how many cells it looked up.
@@ -1061,12 +1069,31 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
       j1 = Math.min(h - 1, Math.ceil(sy + reach));
     }
   }
+  let kept_: Net | null = null;
+  if (how.net !== undefined && SWIFT.nets) {
+    const { now, holds, turn, moved, lags } = how.net;
+    const last = nets.get(kept);
+    const good = last !== undefined && last.w === w && last.h === h && last.full === (how.full === true) && last.tiles === tiles && now >= last.made && now - last.made < holds && moved - last.moved <= lags && ((now + turn) % holds !== 0 || now === last.made);
+    if (good) [n0, n1, j0, j1] = [last.n0, last.n1, last.j0, last.j1];
+    const rows = Math.ceil(h / BAND) + 1;
+    kept_ = good ? last : { made: now, moved, w, h, full: how.full === true, tiles, n0, n1, j0, j1, have: last?.have.length === rows ? last.have.fill(0) : new Uint8Array(rows), k: last?.k.length === rows * across ? last.k : new Int32Array(rows * across), x: last?.x.length === rows * across ? last.x : new Float64Array(rows * across), y: last?.y.length === rows * across ? last.y : new Float64Array(rows * across) };
+    if (!good) nets.set(kept, kept_);
+  }
   if (netK.length < across * 2) {
     netK = new Int32Array(across * 2);
     netX = new Float64Array(across * 2);
     netY = new Float64Array(across * 2);
   }
   const net = (into: number, y: number): void => {
+    const row = kept_ === null ? -1 : (y / BAND) * across;
+    if (kept_ !== null && kept_.have[y / BAND] === 1) {
+      for (let n = n0; n <= n1; n += 1) {
+        netK[into + n] = kept_.k[row + n];
+        netX[into + n] = kept_.x[row + n];
+        netY[into + n] = kept_.y[row + n];
+      }
+      return;
+    }
     for (let n = n0; n <= n1; n += 1) {
       AT[0] = n * RUN + 0.5 - w / 2;
       AT[1] = h / 2 - y - 0.5;
@@ -1075,6 +1102,13 @@ export function lay(sheet: Int32Array, w: number, h: number, at: From, kept: rea
       netX[into + n] = PUT[0];
       netY[into + n] = PUT[1];
     }
+    if (kept_ === null) return;
+    for (let n = n0; n <= n1; n += 1) {
+      kept_.k[row + n] = netK[into + n];
+      kept_.x[row + n] = netX[into + n];
+      kept_.y[row + n] = netY[into + n];
+    }
+    kept_.have[y / BAND] = 1;
   };
   let band = -1;
   let looked = 0;
@@ -1255,7 +1289,7 @@ export function crossOver(sheet: Int32Array, other: Int32Array, w: number, h: nu
   if (t === 0) return;
   const page = ground & 0xffffff;
   // (In the last quarter ever less of it: or the faintest dots of the new one all came with the last picture, and those of the old one all went with the first. A hundredth of a whole cloud's light, 2026-12-25.)
-  const [comes, goes] = [FAINT * Math.min(1, (256 - t) / 64), FAINT * Math.min(1, t / 64)];
+  const [comes, goes] = SWIFT.ends ? [FAINT * Math.min(1, (256 - t) / 64), FAINT * Math.min(1, t / 64)] : [FAINT, FAINT];
   const [i0, i1, j0, j1] = box;
   for (let j = first + Math.max(0, Math.ceil((j0 - first) / every)) * every; j < j1; j += every) {
     const veils = (j & 3) << 2;
