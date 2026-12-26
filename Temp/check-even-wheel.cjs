@@ -1,6 +1,7 @@
 /**
  * EVEN WHEEL: many rolls are one glide (docs/lanes/even-wheel/BRIEF.md; `app/lib/backdrops/even-wheel.ts`). OMEGA itself, headless, rolled as a hand rolls; every number is read off the eye. A roll: 1.25 times nearer, or one notch over the ground.
  *   1 even rolls, at two, three and four a second, at every stage, in and out: from a moment after the second roll (it has told the hand's beat) to the last, the pace is never under 80 nor over 125 of 100 of its mean
+ *     (NOT asked, and not mended: a glide that goes over from a sun to a world with the near ways on, or back. A roll is twice as long there, so its pace goes from 57 to 111 of 100 in and 40 to 148 out; it hangs on how long a roll is, not on the wheel.)
  *   2 after n rolls one is where one is today, to a thousandth of a roll, at every stage (through the door to a hundredth: which star is meant, and how long a roll toward it is, is read from where the eye is just then, today too); and over the seam to the ground and back, where today loses what was still to go, every roll counts
  *   3 no one waits for the first roll: 40 ms after it the eye has moved; and the last glide is over within 0.6 s of the last roll, to a hundredth of a roll, and at rest there
  *   4 at 30, 60 and 144 pictures a second the same place at the same moment, to a hundredth of a roll
