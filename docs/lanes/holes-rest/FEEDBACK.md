@@ -132,3 +132,10 @@ Two things to look at, neither holds up `READY TO LAND`; do them after it, and s
 ### 31e04946e, ridden (04:11Z; 600 x 323, one computer, beside today's page)
 Rolling +1.2 to +1.4 ms in the middle, +0.9 to +1.2 in one of twenty; near a hole as the wheel stops +0.8 / +3.0 to +3.2 (before 5b +4.1 / +8.9); standing still there +0.55 / +1.5 to +1.9; the whole map at rest +0.72 / +0.65. **Memory on the move +4.8 MB** (with the store +16). So the holes pass on memory, with room; only time is left, and that is A first.
 The slow picture of 38 ms in the very first roll in is not yours: today's web makes its finer threads there, with the holes off as well.
+
+## 04:24Z: A, 301cae6e1: read, right, and thank you for the two corrections
+Four times a second and two tiles out, not once and one: you counted what I had only reckoned. That it saves less than was thought is no fault of yours: so many stand behind a hole. It is being timed beside 31e04946e and today's page; whether the rest is over the bar, and what B has to bring, comes here.
+**For `HOLES: READY TO LAND`:**
+1. **Join today's main.** Your first three commits are on it since now (1f8f54649), so only 94114381f and what came after is new.
+2. In your notes, on that very number: three times beside today's page (at rest, near at rest, rolling); `who-holds.cjs holes` saying NOBODY; and what is held, on beside off, at rest, after some minutes of rolling, **and at 62:00 to 64:00, as a new universe begins**: there it was +27 to +33 MB with the old one held, and that peak must be gone (your `holes-memory.cjs`, in the view the page opens with).
+3. Then the subject line. Don't wait for B or the tick: they land after.
