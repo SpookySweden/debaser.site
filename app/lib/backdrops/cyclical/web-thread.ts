@@ -189,8 +189,6 @@ export function startWebHelper(heard: (reply: FromWebThread) => void, told: (mad
 export type HairsHelper = { ask: (asked: Steered) => void; busy: () => boolean; end: () => void };
 type Heard = (made: { lit: Float32Array; far: Float32Array; woven: boolean; /** Its cells: fewer than asked for where the leaves there are can't fill as many. */ w: number; h: number; /** How deep its `far` reaches, before and behind (its widths), and how thick its thinnest tenth is (doublings). */ deep?: number; least?: number; ink?: Uint32Array; deeps?: Uint8Array; strand?: Strand | null; strands?: Strands } | null) => void;
 /** Which patches a picture made of the cloth can be asked of, and of whom. */
-/** NEVER TWO CHAINS IN ONE PICTURE: of the same moment, or the one goes on where the other ends. One begun anew has been matched to the map again, and lies some cells beside the old one: a thread would stand there twice. */
-const oneChain = (a: { minute: number; until: number }, b: { minute: number; until: number }): boolean => a.minute === b.minute || a.minute === b.until || a.until === b.minute;
 type Rests = { ask: (pieces: readonly ClothOf[], view: View, heard: Heard) => boolean; /** So many ways of patches have been woven whole: when it goes up, a finer picture can be had. */ turn: () => number; /** Whether a patch can be seen from this way at all by now. */ seen: (patch: Patch, way: number) => boolean; /** Whether all leaves of one of a patch's ways are there: with every fourth alone a knot may be missing. */ whole: (patch: Patch) => boolean };
 /** A patch's cloth in a view (`Piece`), before the helper's own names for them. */
 export type ClothOf = Omit<Piece, 'id' | 'width'> & { patch: Patch };
@@ -216,7 +214,7 @@ function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: P
   let failed = false;
   const names = new WeakMap<Patch, number>();
   /** The last two of each depth: one that comes, and the one it goes over from. */
-  let live: { name: number; depth: number; /** Which moments of the hour it runs through. */ minute: number; until: number; middle: readonly number[]; there: boolean[]; stage: number[]; holds: Holding }[] = [];
+  let live: { name: number; depth: number; middle: readonly number[]; there: boolean[]; stage: number[]; holds: Holding }[] = [];
   /** The patches of the last picture asked for. */
   let asks: (number | undefined)[] = [];
   let turn = 0;
@@ -280,7 +278,7 @@ function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: P
       names.set(patch, name);
       // (And of those before it the last that is woven: it stands until this one is.)
       const old = live.filter((it) => it.depth === patch.depth);
-      const mine = [...new Set([...old.filter((it) => it.there.includes(true)).slice(-1), ...old.slice(-1)]), { name, depth: patch.depth, minute: patch.minute, until: patch.until, middle: patch.middle, there: [false, false, false], stage: [-1, -1, -1], holds: holding(name, patch.depth, flat) }];
+      const mine = [...new Set([...old.filter((it) => it.there.includes(true)).slice(-1), ...old.slice(-1)]), { name, depth: patch.depth, middle: patch.middle, there: [false, false, false], stage: [-1, -1, -1], holds: holding(name, patch.depth, flat) }];
       live = [...live.filter((it) => it.depth !== patch.depth), ...mine];
       // (No thick cloth: it is seen by its leaves alone.)
       if (cloth === undefined) return;
@@ -296,8 +294,7 @@ function startRests(looks: (looked: Looked) => void): (Rests & { hold: (patch: P
       for (const { patch, at, runs } of asked) {
         const faces = (there: readonly boolean[]): boolean => there.some((on, c) => on && Math.abs(view.ahead[c]) >= ENOUGH.faces);
         const own = live.find((it) => it.name === names.get(patch));
-        const last = live.find((it) => it.name === leaves.at(-1)?.id);
-        const [its] = [own, ...live.filter((it) => it !== own && it.depth === patch.depth).reverse()].filter((it) => it !== undefined && faces(it.there) && (last === undefined || oneChain(it, last)) && it.middle.every((v, c) => Math.abs(nearest(v - patch.middle[c])) < 0.3 * wideOf(patch.depth)));
+        const [its] = [own, ...live.filter((it) => it !== own && it.depth === patch.depth).reverse()].filter((it) => it !== undefined && faces(it.there) && it.middle.every((v, c) => Math.abs(nearest(v - patch.middle[c])) < 0.3 * wideOf(patch.depth)));
         if (its === undefined) {
           if (leaves.length > 0) break;
           continue;

@@ -11,7 +11,7 @@ import { PATCHES as DEPTHS } from './under-words';
 import { ease } from './web-ripples';
 import { wideOf, type Patch } from './web-hairs';
 import { goneAt } from './web-throw';
-import { aged, followed, following, layersOf, newNear, openedTo, runsAt, taken, untilOf, type Near } from './web-near';
+import { aged, layersOf, newNear, openedTo, runsAt, taken, untilOf, type Near } from './web-near';
 import type { Stand } from './web-eye';
 import { seenAt } from './web-loom';
 import { PAGE, WAITS, WANTS } from './web-hold';
@@ -197,7 +197,8 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
   const { dot, at } = looks ? steeredAt(state, env, view, true1) : { dot: -1, at: [0, 0] as const };
   const held = state.root.aim !== null && state.root.aim.dot === dot;
   if (dot < 0) return;
-  const there = near.patches.filter((it) => !it.goes).map((it) => it.patch as UnderPatch);
+  // (Of each depth the newest: one that stands, or one that waits to take its place.)
+  const there = [...near.next, ...near.patches.filter((it) => !it.goes && !near.next.some(({ depth }) => depth === it.patch.depth)).map((it) => it.patch)].sort((a, b) => a.depth - b.depth) as UnderPatch[];
   const takes = Math.max(0.05, its.takes * its.pace);
   const send = (patch: { depth: number; dot: number; at: readonly [number, number]; follows?: boolean; anew?: boolean; minute: number; until: number }): void => {
     const map = patch.anew === true ? mapOf(state, its) : undefined;
@@ -221,40 +222,29 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
   const anew = (): void => send({ depth: DEPTHS.first, dot, at: middleFor(DEPTHS.first, at, view, true1), anew: true, minute, until: untilOf(minute, takes * 5, HOUR.to) });
   // (Nothing there, or all that is there has run out long ago while nobody looked. Or it was waited for too long.)
   const first = there.find((it) => it.depth === DEPTHS.first);
-  if (first === undefined || its.fails > 0) {
-    near.next = [];
-    return anew();
-  }
+  if (first === undefined || its.fails > 0) return anew();
   if (its.waits >= WAITS_MOST[1]) {
     its.waits = 0;
     return anew();
   }
   // (One that has run out is begun anew at once only when it is quite out of date, or of a later hour; else after what one looks at.)
   const [runs, late] = [first.until - first.minute, minute - first.until];
-  if ((late > 1.5 * runs && near.next.length === 0) || minute < first.minute - Math.max(0.01, runs)) return anew();
+  if (late > 1.5 * runs || minute < first.minute - Math.max(0.01, runs)) return anew();
+  // (What lies outside the map, before anybody rolls out to it; and before all else for whoever is out there, or while there is none.)
+  const box = there.find((it) => it.depth === 0);
+  if (WIDE.wanted && deep < 1.6 && (box === undefined || (box.minute !== first.minute && (far || !lacking(near, deep))))) return send({ depth: 0, dot: first.pin, at: [first.middle[0], first.middle[1]], minute: first.minute, until: first.until });
   // WHAT ONE LOOKS AT COMES FIRST: the patches of the two depths in the picture, and then their leaves. Nothing that lies farther ahead before those are there: a helper makes one thing after the other, and four patches for later were four patches' time without a leaf.
   const sees = seesNow(near, deep);
-  // (A new chain is on its way: of that too the depths in the picture first; as soon as they have their first leaves all of it takes over (`turnsOver`).)
-  if (near.next.length > 0 && near.next[0].minute !== first.until) for (const k of pairOf(sees)) {
-    if (near.next.some(({ depth }) => depth === k)) continue;
-    const { minute: begins, until: ends } = near.next[0];
-    return send({ depth: k, dot, at: middleFor(k, at, view, true1), minute: begins, until: ends });
-  }
-  if (near.next.length === 0) for (const k of [sees - 1, sees]) {
+  for (const k of [sees - 1, sees]) {
     if (k <= DEPTHS.first) continue;
     const patch = there.find((one) => one.depth === k);
     const ends = { minute: first.minute, until: first.until };
     if (patch === undefined || patch.minute !== first.minute) return send({ depth: k, dot, at: middleFor(k, at, view, true1), ...ends });
   }
-  if ((lacking(near, deep) || (near.next.length > 0 && near.next[0].minute !== first.until)) && its.waits < WAITS_MOST[0]) return;
+  if ((lacking(near, deep) || near.next.some(({ depth }) => depth === sees - 1 || depth === sees)) && its.waits < WAITS_MOST[0]) return;
   if (late > 0.25 * runs) return anew();
-  // (What lies outside the map, before anybody rolls out to it, and before anything finer.)
-  if (WIDE.wanted && near.next.length === 0 && deep < 1.6) {
-    const box = there.find((it) => it.depth === 0);
-    if (box === undefined || box.minute !== first.minute) return send({ depth: 0, dot: first.pin, at: [first.middle[0], first.middle[1]], minute: first.minute, until: first.until });
-  }
   // (Asked for as finer as one is near; the coarser one first.)
-  if (near.next.length === 0) for (let k = DEPTHS.first; k <= DEPTHS.last && (k === DEPTHS.first || deep > 1.15) && (deep >= k - PANE.ahead || held); k += 1) {
+  for (let k = DEPTHS.first; k <= DEPTHS.last && (k === DEPTHS.first || deep > 1.15) && (deep >= k - PANE.ahead || held); k += 1) {
     const patch = there.find((one) => one.depth === k);
     const middle = middleFor(k, at, view, true1);
     // (Made of the cloth that lies under it now, where the coarser one has been moved to.)
@@ -267,7 +257,7 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
     if (patch.minute !== first.minute || (k === DEPTHS.last && held && patch.pin !== dot)) return send({ depth: k, dot, at: middle, ...ends });
   }
   // (And whoever only stands there with the pointer on a galaxy will go in there: its own patches are begun.)
-  if (!far && deep < 1.6 && env.pointer !== null && its.rests >= PANE.lies && near.next.length === 0) for (let k = DEPTHS.first + 1; k <= PANE.before; k += 1) {
+  if (!far && deep < 1.6 && env.pointer !== null && its.rests >= PANE.lies) for (let k = DEPTHS.first + 1; k <= PANE.before; k += 1) {
     const patch = there.find((one) => one.depth === k);
     const middle = middleFor(k, at, view, true1);
     const by = patch === undefined ? null : shiftOf(state, patch, minute, plane);
@@ -276,16 +266,16 @@ function ask(its: Pane, state: CyclicalState, env: EngineEnv, view: View, true1:
   if (its.ahead > 0 && its.ahead < ROLL.waits) return;
   its.free = true;
   // (But not so long that the hour runs out of its patches: then all of them would be begun anew.)
-  if (ROW.wanted && minute < first.until - takes * (there.length - near.next.length)) return;
+  if (ROW.wanted && minute < first.until - takes * there.length) return;
   // (The map has run off its web by some cells: matched anew. It is no haste: asked for before what one looks at, it was all the helper did, a chain every ten seconds, and none of them ever whole.)
   const off = shiftOf(state, first, minute, plane);
-  if (near.next.length === 0 && true1 < PANE.anew[0] && Math.max(Math.abs(off[0]), Math.abs(off[1])) * true1 * baseOf(env.w, env.h) > PANE.anew[1] && its.rests < 600) return anew();
-  const next = following(near, minute, takes, HOUR.to) as UnderPatch | null;
-  if (next === null) return;
-  const until = near.next[0]?.until ?? untilOf(first.until, takes * (there.length + 1), HOUR.to);
+  if (true1 < PANE.anew[0] && Math.max(Math.abs(off[0]), Math.abs(off[1])) * true1 * baseOf(env.w, env.h) > PANE.anew[1] && its.rests < 600) return anew();
+  // (THE HOUR'S NEXT MOMENT: its first patch, and the others then follow by the order above.)
+  if (first.until >= HOUR.to || minute < first.until - 1.3 * takes * there.length) return;
+  const until = untilOf(first.until, takes * (there.length + 1), HOUR.to);
   if (until <= first.until) return;
-  const by = shiftOf(state, next, minute, plane);
-  send({ depth: next.depth, dot: next.pin, at: [next.middle[0] + by[0], next.middle[1] + by[1]], follows: true, minute: first.until, until });
+  const by = shiftOf(state, first, minute, plane);
+  send({ depth: DEPTHS.first, dot: first.pin, at: [first.middle[0] + by[0], first.middle[1] + by[1]], follows: true, minute: first.until, until });
 }
 /** The map as it is now, for a chain begun anew. */
 function mapOf(state: CyclicalState, its: Pane): Float32Array {
@@ -301,11 +291,16 @@ function mapOf(state: CyclicalState, its: Pane): Float32Array {
 
 /** So many patches may fail in a row. */
 const FAILS = 5;
-/** The depths in a picture whose finer one is this. */
-const pairOf = (sees: number): number[] => [sees - 1, sees].filter((k) => k >= DEPTHS.first);
-/** THE NEW CHAIN TAKES OVER, all of it at once: as soon as every depth in the picture has its first leaves of it (by the same word the older leaves go, `web-hold.ts`). */
-function turnsOver(near: Near, deep: number, minute: number): void {
-  if (near.next.length > 0 && pairOf(seesNow(near, deep)).every((k) => near.next.some((patch) => patch.depth === k && wovenFor(patch, 2)))) followed(near, minute, true);
+/**
+ * WHAT STANDS STAYS, WHAT IS MISSING COMES AT ONCE, depth by depth: a new patch takes the place of the one that stands as soon as it has its first leaves (by the same word the older leaves go, `web-hold.ts`); and where nothing stands, at once.
+ */
+function takesOver(near: Near): void {
+  for (const patch of near.next.slice()) {
+    const stands = near.patches.find((it) => !it.goes && it.patch.depth === patch.depth)?.patch;
+    if (stands !== undefined && wovenFor(stands, 2) && !wovenFor(patch, 2)) continue;
+    near.next = near.next.filter((it) => it !== patch);
+    taken(near, patch);
+  }
 }
 /** When this picture's step began (`web-door.ts`). */
 const BEGUN = { at: 0 };
@@ -319,13 +314,8 @@ function take(its: Pane, still: boolean): void {
     its.takes += (Math.min(1800, its.asked) - its.takes) * 0.4;
     if (patch.depths !== null) its.depths = patch.depths;
     const { near } = its;
-    const last = near.patches.find((it) => !it.goes && it.patch.depth === DEPTHS.first)?.patch;
     if (patch.centre !== undefined) WIDE.centre = patch.centre;
-    // (Of another chain, the hour's next or one begun anew: it waits beside the old one, which stays whole till this one can take its place, all of it at once.)
-    if (last !== undefined && patch.minute !== last.minute) {
-      if (near.next.length > 0 && near.next[0].minute !== patch.minute) near.next = [];
-      near.next.push(patch);
-    } else taken(near, patch);
+    near.next = [...near.next.filter(({ depth }) => depth !== patch.depth), patch];
   }
   if (still) for (const it of its.near.patches) it.age = 1;
 }
@@ -438,7 +428,7 @@ function tended(state: CyclicalState, env: EngineEnv, view: View, far = false): 
     root.cam = { ...root.cam, lift: its1 };
     root.camTo = { ...root.camTo, lift: its1 };
   }
-  turnsOver(near, 1 + Math.log2(true1) / 2, minute);
+  takesOver(near);
   for (const { patch, goes } of near.patches) if (!goes && !its.stood.includes(patch as UnderPatch)) its.stood.push(patch as UnderPatch);
   for (let i = 0; i < Math.max(steps, still ? 1 : 0); i += 1) aged(near, still);
   watched(its, 1 + Math.log2(true1) / 2, steps);

@@ -41,8 +41,8 @@ const QUARTER = 25;
 /** Nobody waits without an end (`under-pane.ts`): what the picture has waited for too long may come, limit or none. */
 export const WAITS = { long: false };
 /**
- * Which ways of which patches may be there, the nearest first until the limit is reached, and which have to go for it. WHAT ONE LOOKS AT COMES FIRST: the patches of the picture always may; nothing farther ahead while any of those isn't whole. THE OLDER CHAIN STAYS WHOLE, all its depths, until
- * the new one has a first quarter (a whole picture) of every depth in the picture; then all of the old goes at once, and the rest of the new is woven. So never more than those quarters are there beside a whole old chain.
+ * Which ways of which patches may be there, the nearest first until the limit is reached, and which have to go for it. WHAT ONE LOOKS AT COMES FIRST: the patches of the picture always may; nothing farther ahead while any of those isn't whole. WHAT STANDS STAYS, WHAT IS MISSING COMES AT ONCE:
+ * where a newer patch follows an older one the older's leaves stand till the newer has its first quarter (a whole picture), depth by depth; then they go, and the rest of the newer is woven. Where nothing stands the newer is woven whole.
  */
 export function shared(all: readonly Holding[], looks: Looks): { may: (name: number, way: number, /** One of its first quarter. */ first?: boolean) => boolean; goes: { name: number; way: number; /** But for its first quarter. */ but?: boolean }[] } {
   const older = (it: Holding, way: number): Holding[] => all.filter((o) => o.depth === it.depth && o.name < it.name && o.bytes[way] > 0);
@@ -51,8 +51,8 @@ export function shared(all: readonly Holding[], looks: Looks): { may: (name: num
   const past = new Set<string>();
   const list = all.flatMap((it) => [0, 1, 2].map((way) => ({ it, way, rank: rankOf(it, way, looks) }))).sort((a, b) => a.rank - b.rank || b.it.depth - a.it.depth || b.it.name - a.it.name || a.way - b.way);
   const newest = (it: Holding): boolean => !all.some((o) => o.depth === it.depth && o.name > it.name);
-  // (Of every depth in the picture the newest has its first quarter, or there is no older one that stands for it.)
-  const ready = list.every(({ it, way, rank }) => rank > 0 || !newest(it) || it.first[way] > 0 || wholeOf(it, way) || !older(it, way).some((o) => o.first[way] > 0));
+  /** It has its first quarter, or there is no older one that stands for it. */
+  const comes = (it: Holding, way: number): boolean => it.first[way] > 0 || wholeOf(it, way) || !older(it, way).some((o) => o.first[way] > 0);
   /** Only the first quarter of these, as yet. */
   const begins = new Set<string>();
   let lacks = false;
@@ -64,8 +64,8 @@ export function shared(all: readonly Holding[], looks: Looks): { may: (name: num
     if (!wholeOf(it, way)) lacks = true;
     // (Of the older ones the last that makes a picture stands for it; one that was only begun is no use to anybody.)
     const last = had.filter((o) => o.first[way] > 0).at(-1);
-    for (const o of had) (!ready && o === last ? stands : past).add(`${o.name} ${way}`);
-    if (!ready && !WAITS.long) begins.add(`${it.name} ${way}`);
+    for (const o of had) (!comes(it, way) && o === last ? stands : past).add(`${o.name} ${way}`);
+    if (!comes(it, way) && !WAITS.long) begins.add(`${it.name} ${way}`);
   }
   const most = leavesMost();
   let sum = 0;
