@@ -3,7 +3,7 @@
  * where). It comes in evenly, and the next sun's comes over it: there is no moment without one.
  */
 import { askSky } from './band-helper';
-import { BINS, LINE, OPENS, SIDE, type Sky, lightOfBand, skySteps } from './band-make';
+import { BINS, FAINT, LINE, OPENS, SIDE, type Sky, lightOfBand, skySteps } from './band-make';
 import type { Field } from '../cyclical/field';
 import { type Faint, SAME } from './system-dust';
 import { BYTE, HEARTS, type Heart } from './hearth';
@@ -52,8 +52,6 @@ export function bandStep(band: Band, field: Field, x: number, y: number, z: numb
 }
 /** How far a part of the sky reaches from its middle, at the most (the sine of it). */
 const BIN = 0.18;
-/** So faint a light under its suns is none (a share of all there is). */
-const FAINT = 0.008;
 const corner = new Float64Array(3);
 /**
  * Whether what was worked out for a view (its nine lines, then its focal length) may stand: for as long as that hasn't turned at all; and where it drifts, by 0.4 of a cell a picture at rest, for one picture more (`stood`: how many it
@@ -148,7 +146,7 @@ export function bandInto(sheet: Faint, band: Band, sky: Sky, camera: Camera, w: 
   sheet.any = true;
   let sum = 0, sum2 = 0;
   const { tile, across, down, r, g, b } = sheet;
-  const tableOld = sky.old, tableYoung = sky.young, by = (LINE.gain * band.open) / sky.eye, most = (LINE.most * share) / 255;
+  const tableOld = sky.old, tableYoung = sky.young, by = (LINE.gain * band.open) / sky.eye, most = (LINE.most * share * sky.even) / 255;
   const or = old & 255, og = (old >>> 8) & 255, ob = (old >>> 16) & 255, yr = young & 255, yg = (young >>> 8) & 255, yb = (young >>> 16) & 255;
   for (let ty = 0, n = 0; ty < down; ty += 1) {
     const up = (h / 2 - ty * tile) / camera.focal;

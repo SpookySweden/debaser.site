@@ -6,7 +6,7 @@ import { foldsAt, foldsBySlices } from './nebula/folds';
 import type { SkyField } from './starsky';
 
 /** A sky that is made: how bright each way is and how much of that is hot young suns' light; the light of its brightest seventieth, what an eye grown used to it calls bright; how much of the light of the galaxy's heart comes through as far as from there (`veil`); its grains, by the part of the sky they lie in: a way (three numbers), how bright, how hot, how wide the eye must be open. */
-export type Sky = { old: Float32Array; young: Float32Array; eye: number; veil: Float32Array; grains: Float32Array[] };
+export type Sky = { old: Float32Array; young: Float32Array; eye: number; veil: Float32Array; grains: Float32Array[]; /** How much of the even light under its points it has (`evenOf`). */ even: number };
 export const SIDE = 96;
 const WAYS = 6 * SIDE * SIDE;
 /**
@@ -66,8 +66,21 @@ export function* skySteps(field: SkyField, radius: number, x: number, y: number,
   for (let at = 0; at < WAYS; at += A_PIECE) { waysOf(band, at, Math.min(WAYS, at + A_PIECE)); yield; }
   band.eye = Float32Array.from(band.old).sort()[Math.floor(WAYS * 0.985)];
   for (let at = 0; at < GRAINS; at += DEALT) { grainsOf(band, at, Math.min(GRAINS, at + DEALT)); yield; }
-  return { old: band.old, young: band.young, eye: band.eye, veil: band.veil, grains: band.bins.map(byNeed) };
+  return { old: band.old, young: band.young, eye: band.eye, veil: band.veil, grains: band.bins.map(byNeed), even: (field as { readonly kind?: string }).kind === 'dwarf' ? evenOf(band.old, band.eye) : 1 };
 }
+/**
+ * The even light under a band's points (`LINE.most`) is for where its suns are too close together to tell apart: in a disc's sky, a narrow place. A SMALL GALAXY has no band: seen from inside it is nearly as bright one way as another,
+ * so all of it was "thickest", with the dust as holes in it, grey blotches over the whole sky. Such a sky has no more of that light on the whole than a disc's has (`DISC` of 1; those measured have 1.4 to 2.1 of 255, small galaxies 3 to 6), and the evener it is the sooner none.
+ */
+const DISC = 2.1 / 255;
+export function evenOf(old: Float32Array, eye: number): number {
+  if (eye <= 0) return 0;
+  let all = 0;
+  for (const light of old) all += Math.max(0, (LINE.most / 255) * lightOfBand(light / eye) ** 2 - FAINT);
+  return Math.min(1, ((DISC * old.length) / Math.max(1e-9, all)) ** 6);
+}
+/** So faint a light under its suns is none (a share of all there is). */
+export const FAINT = 0.008;
 /** A part's grains, those an eye sees first before the rest. */
 function byNeed(one: number[]): Float32Array {
   const many = one.length / 6, order = Array.from({ length: many }, (_, k) => k).sort((a, b) => one[a * 6 + 5] - one[b * 6 + 5]), out = new Float32Array(one.length);
