@@ -1,0 +1,4 @@
+/* Two rides' pictures side by side, the goal left: node Temp/arms/beside.cjs <goal folder> <mine> <out.png> [--rolls 11,15,21,26,31] [--name young] */
+'use strict';
+const sharp = require('sharp'), opt = (n, or) => { const i = process.argv.indexOf(`--${n}`); return i < 0 ? or : process.argv[i + 1]; }, [, , a, b, out] = process.argv, rolls = opt('rolls', '11,15,21,26,31').split(','), name = opt('name', 'young'), w = 600, h = 323, pad = 8;
+(async () => { const parts = []; for (const [n, r] of rolls.entries()) for (const [k, d] of [a, b].entries()) parts.push({ input: `${d}/${name}-in-${r.padStart(2, '0')}.png`, left: k * (w + pad), top: n * (h + pad) }); await sharp({ create: { width: 2 * w + pad, height: rolls.length * (h + pad), channels: 3, background: '#555' } }).composite(parts).png().toFile(out); })();

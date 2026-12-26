@@ -13,13 +13,14 @@
  * 11. NO GHOSTS on it: no cloud over the horizon where none stands in the same view drawn fresh, and no rows and scatters of single light dots under it. (A film's file by itself: `gas-way/faults.cjs`.)
  * 12. NO DOTTED OUTLINE of a storm on the ball, from any distance; its name stays, and a click where its ring would be.
  * 13. NOTHING LOOSE IN THE SKY: no scrap of 2 to 14 cells of cloud over the horizon that hangs together with no cloud, on the film's own ride, where the thunder head stands before the sky.
+ * 14. NO DUST ON ITS NIGHT: the near ways' faint light (`system-dust.ts` layFaint) is laid on black sky, and never on a world's own black cells.
  * Run: npm run checks -- --only check-omega-gas-way     Plants: node Temp/check-omega-gas-way.cjs --plants
  */
 'use strict';
 setTimeout(() => process.exit(3), 6 * 60_000).unref();
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), { execFileSync, spawn } = require('node:child_process');
 const PLANT = process.env.GAS_PLANT ?? '', ROOT = path.join(__dirname, '..'), BASE = '3faef4abda6ecd6b7ee68d63eda46dd123bff69d';
-const PLANTS = { 1: 'off', 2: 'drawer', 3: 'stair', 4: 'belts', 5: 'back', 6: 'leap', 7: 'sine', 8: 'crust', 9: 'specks', 10: 'upright', 11: 'ghost', 12: 'dotted', 13: 'loose' };
+const PLANTS = { 1: 'off', 2: 'drawer', 3: 'stair', 4: 'belts', 5: 'back', 6: 'leap', 7: 'sine', 8: 'crust', 9: 'specks', 10: 'upright', 11: 'ghost', 12: 'dotted', 13: 'loose', 14: 'night' };
 if (process.argv.includes('--plants')) {
   // (Side by side, four at a time.)
   const list = Object.entries(PLANTS); let bad = 0, at = 0;
@@ -84,7 +85,7 @@ if (wants(1)) {
 
 WAY.GAS_WAY.on = true;
 const w = P.open(W, H), state = world.follow(w, k, p), px = new Uint32Array(W * H);
-if (!['1', '4', '7', '8', '9', '10', '11', '13'].includes(only)) P.ready(state, k, p);
+if (!['1', '4', '7', '8', '9', '10', '11', '13', '14'].includes(only)) P.ready(state, k, p);
 const pics = (n) => { for (let i = 0; i < n; i += 1) { world.run(w, state, 1); P.draw(w, state, px); } };
 
 if (wants(2)) {
@@ -198,6 +199,14 @@ if (wants(7)) {
   must(7, made === want, `the air of world 23 sums to ${made}, not ${want}: it is another world than everybody's (grown differently on purpose? then write the new sum into Temp/gas-way/air.sum)`);
   const dir = path.join(ROOT, 'app/lib/backdrops/starfieldplus/gas');
   for (const f of ['grow.ts', 'curls.ts', 'skin.ts']) { const code = fs.readFileSync(path.join(dir, f), 'utf8') + (PLANT === 'sine' && f === 'grow.ts' ? '\nMath.sin(1)' : ''), found = [...code.matchAll(/Math\.(sin|cos|tan|exp|pow|atan2?|asin|acos|tanh|log)\b/g)].map((m) => m[0]); must(7, found.length === 0, `${f} asks the browser's own ${found}`); }
+}
+if (wants(14)) {
+  const D = kit.of('starfieldplus', 'system-dust.ts'), sheet = D.faintSheet(null, 40, 40), black = new Uint32Array(1600).fill(0xff000000), world = new Uint8Array(1600).fill(1, 0, 800);
+  for (const of of [sheet.r, sheet.g, sheet.b]) of.fill(60);
+  sheet.any = true;
+  D.layFaint(black, 40, 40, sheet, 1, PLANT === 'night' ? null : world);
+  const lit = (from) => black.subarray(from, from + 800).filter((c) => (c & 0xffffff) !== 0).length;
+  must(14, lit(0) === 0 && lit(800) > 400, `faint light on ${lit(0)} of a world's 800 black cells, and on ${lit(800)} of the sky's`);
 }
 if (wants(12)) {
   const Z = kit.of('starfieldplus', 'storms.ts'), was = Z.stormRings, seen = { cells: 0, named: 0, clicked: 0, storms: 0 };

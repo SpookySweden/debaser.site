@@ -35,8 +35,10 @@ import { followedRadii, starsOf, sunIn } from './whereabouts';
 import { laidOn, overPage, PAGE } from './on-page';
 import { seenWays, waysOf } from './in-view';
 import { HEARTH } from './hearth';
-import { hearthNow } from './hearth-live';
+import { POSTS } from './posts';
+import { amongShare, drawAmong, hearthNow } from './hearth-live';
 import { glowIn } from '../cyclical/glow';
+import { smallNow } from './arms-small';
 
 /**
  * Nebulae: great faint clouds of colour among the systems, drawn as a sparse ordered dither every other cell (so even one that
@@ -251,7 +253,7 @@ const FAR_DYES: readonly DyeName[] = ['vellum', 'salmon', 'light-blue', 'candy',
 const drawnFar: Far[] = [];
 function farDrawn(list: readonly Far[], by: number): Far[] {
   drawnFar.length = list.length;
-  for (let n = 0; n < list.length; n += 1) drawnFar[n] = Object.assign(drawnFar[n] ?? {}, list[n], { size: list[n].size / by, ink: list[n].ink });
+  for (let n = 0; n < list.length; n += 1) drawnFar[n] = Object.assign(drawnFar[n] ?? {}, list[n], { at: list[n].at, size: list[n].size / by, ink: list[n].ink });
   return drawnFar;
 }
 
@@ -430,6 +432,7 @@ export function* drawBehind(f: OpenFrame) {
   const web = farSky.list;
   // (A galaxy put back from a saved scene has no list of the web's: the painted ones it falls back to draw off like any.)
   if (along > 0) farSky.list = farDrawn(web ?? farGalaxies(), awayBy(along, Infinity));
+  farSky.from = POSTS.on && portrait !== null ? { x: gcam.x, y: gcam.y, z: gcam.z, r: portrait.radius } : null;
   if (!shut) drawGalaxy(camera, w, h, pixels, galaxy, palette, { sky: chosen === 'sky', set: fromSet }, portrait === null || rush ? 1 : 0, 1 - FAR_DIM * wave);
   farSky.list = web;
   yield;
@@ -458,12 +461,15 @@ export function* drawBehind(f: OpenFrame) {
     yield;
     const close = closeShare(followedRadii(state, size, realCamera));
     // HEARTH: seen from outside in its own light, today's body is what is left of it.
-    const asked = HEARTH.on && state.features.omega && !gasBody && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'gases' || SEEING.layer === 'heat') ? hearthNow(state, portrait, camera, pixels, w, h, { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), way: SEEING.layer, mist: glowIn(values) }) : null;
-    hearth = asked?.by ?? 0;
+    const ask = HEARTH.on && state.features.omega && !gasBody && SEEING.lens === null && (SEEING.layer === 'natural' || SEEING.layer === 'gases' || SEEING.layer === 'heat') ? { wave, palette, still, ground: farGround, age: old / RED_AGE, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), way: SEEING.layer, mist: glowIn(values) } : null;
+    const asked = ask === null ? null : hearthNow(state, portrait, camera, pixels, w, h, ask);
+    // GALAXY SUNS: a small galaxy from within, by its own suns (`arms-small.ts`): as it comes, today's round glows and body go, as they do for HEARTH; its clouds stay.
+    const small = asked !== null && SEEING.layer === 'natural' ? smallNow(state, portrait, camera, pixels, w, h, { palette, ground: farGround, gas: shareOf(values, 'gasShare'), young: shareOf(values, 'youngShare'), whole: asked.by }) : null;
+    hearth = Math.max(asked?.by ?? 0, small?.there ?? 0);
     cloudsLeft = asked?.clouds ?? 1;
     // (NIGHT SKY: with its haze gone the river is only its dots, so by a world more of them stay than there were.)
     // (HEARTH: as it comes the grains go one by one, each as bright as ever till it goes: dimmer and still there they cost as much, and hung before the disc as a veil.)
-    const body = asked?.body ?? 1;
+    const body = Math.min(asked?.body ?? 1, 1 - (small?.there ?? 0));
     const kept = Math.max(close, RIVER_KEPT * along) * (1 - NIGHT_BODY.count * along) * body * (1 - 0.85 * (1 - body));
     const shown = gasBody ? 1 : litShare(suns, coreOf(state.systems)) /* SKY */;
     if (body > 0) drawBody(pixels, w, h, camera, portrait, {
@@ -487,9 +493,12 @@ export function* drawBehind(f: OpenFrame) {
       tones: gasBody ? GAS_TONES : undefined,
       care: still ? 1 : state.care.share,
       tints: asked?.tints ?? undefined,
-      tinted: hearth,
+      tinted: asked?.by ?? 0,
     });
     asked?.draw();
+    // (GALAXY ARMS: the disc's glow told sun by sun, till the band has it.)
+    if (ask !== null) drawAmong(portrait, camera, pixels, w, h, ask, amongShare(portrait, ask));
+    small?.draw();
     const jetsOf = gasBody ? undefined : state.holes.find((hole) => hole.giant === true);
     if (jetsOf !== undefined) {
       const was = jetsOf.truly === undefined ? jetsOf : { ...jetsOf, truly: undefined };

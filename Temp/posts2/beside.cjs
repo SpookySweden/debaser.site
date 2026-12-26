@@ -1,0 +1,4 @@
+/* Pictures of the same places side by side: node Temp/posts2/beside.cjs <out.png> <left.png> <right.png> [--rows 1,2,3]  (columns as `five.cjs` makes them; rows of 329) */
+'use strict';
+const sharp = require('sharp'), [out, ...rest] = process.argv.slice(2), at = rest.indexOf('--rows'), rows = at < 0 ? [0, 1, 2, 3, 4] : rest[at + 1].split(',').map(Number), files = at < 0 ? rest : rest.slice(0, at);
+(async () => { const parts = []; for (const [x, f] of files.entries()) for (const [y, r] of rows.entries()) parts.push({ input: await sharp(f).extract({ left: 0, top: r * 329, width: 600, height: 323 }).png().toBuffer(), left: x * 606, top: y * 329 }); await sharp({ create: { width: files.length * 606 - 6, height: rows.length * 329 - 6, channels: 3, background: '#554' } }).composite(parts).png().toFile(out); })();

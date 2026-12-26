@@ -78,6 +78,23 @@ Proof: `Temp/check-omega-hearth-ways.cjs` (`--plants`), in a browser `Temp/heart
 Hooks: `draw-behind.ts` (beside `drawBody`; `f.hearth` says how much), `draw-gas.ts` (the great clouds go as it comes), `draw-last.ts` (no afterglow of it), `cyclical/galaxies.ts` (`buildAll`).
 Proof: `Temp/check-omega-hearth.cjs` (`--plants`), in a browser `Temp/hearth/browser.cjs`, times `Temp/hearth/laptop.cjs`, the film `Temp/hearth/film.cjs`.
 
+## The posts (a galaxy's map at rest, and the way down through its disc)
+
+One switch: `POSTS.on` in `starfieldplus/posts.ts` (off: every picture as it was). NATURAL only.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/posts.ts` | pure: where the post is (`POST`), the lower path by how far off one is (`PATH`, `wayDown`), what a visit remembers of it (`Visit.low`), the way out taken up again as the way in (`wayBack`), and whose hand draws a galaxy from where (`HAND`: the flat disc, the march, today's body) |
+| `starfieldplus/posts-haze.ts` | the march through the disc: what its kernel is told (`LOOK`: every number of its look), HEARTH's maps put in, which rows are new, the eye (`EYE`), the grains that stand in it |
+| `starfieldplus/posts-haze-kernel.ts` | the kernel, from `Temp/posts/haze.c` by `Temp/posts/build-haze.sh`; never edited by hand |
+| `cyclical/post-map.ts` | the map: when it comes and goes (`COMES`), the bed (`BED`), the great suns, roads, uncharted part, arms, ruler; its dots |
+| `post-names.ts` | pure: the map's words and where each goes (`placeNames`) |
+| `components/backdrops/PostNames.tsx` | the words on the page; a great sun's name takes a click |
+
+Hooks: `step-visit.ts` (the slant; no view turns by itself out there), `cyclical/road.ts` (what is followed on the way), `hearth-live.ts` (`throughNow`; the drawing), `draw-gas.ts` and `draw-last.ts` (no bloom in the march),
+`cyclical/dive.ts` (the map's steps, its click, its words), `mark-live.ts` (`markStar`), `marks.ts`. Proof: `Temp/check-omega-posts.cjs` (`--plants`); times `Temp/posts/browser.cjs`; what pops `Temp/posts/slow.cjs`; the film
+`Temp/posts/film.cjs`; one look at the way `Temp/posts/strip.cjs`, at a map `Temp/posts/map.cjs`.
+
 ## The galaxy's map (2026-12-25)
 
 One switch: `GALAXY_MAP.on` in `starfieldplus/posts.ts` (off: every picture as it was; `?galaxymap=1`: on for one tab). NATURAL only. Rest at a galaxy and its map comes; the first roll puts it out.
@@ -90,6 +107,22 @@ One switch: `GALAXY_MAP.on` in `starfieldplus/posts.ts` (off: every picture as i
 | `components/backdrops/PostNames.tsx` | the words on the page; a great sun's name takes a click |
 
 Hooks: `cyclical/dive.ts` (its steps, its click, its words), `mark-live.ts` (`markStar`), `marks.ts`, `--text-map-name` in the tokens. Proof: `Temp/check-omega-galaxy-map.cjs` (`--plants`); times `Temp/galaxy-map/browser.cjs`, `steps.cjs`; where it comes `stops.cjs`; one look `map.cjs`; the real page `copy.sh` and `page.cjs`; the film `film.cjs`.
+
+## Into a galaxy (GALAXY ARMS and GALAXY SUNS, 2026-12-25)
+
+One switch for both, `ARMS.on` in `starfieldplus/arms.ts` (off; `?arms=1` turns it on for one tab, and `POSTS.on` with it). NATURAL only, a lit spiral. What is not right yet: `docs/lanes/galaxy-arms/REPORT.md`.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/arms-clouds.ts` | where a galaxy's dark and lit clouds lie (`CLOUDS`; dealt once, some at a time: `cloudsReady`), how many it has by its gas and young suns, and one picture of them |
+| `starfieldplus/arms-kernel.ts` | how they are drawn, from `Temp/arms/clouds.c` by `Temp/arms/build.sh`; never edited by hand |
+| `starfieldplus/arms-seam.ts` | what the clouds leave for the suns: how much light comes through at a dot, and from how far off (`through`) |
+| `starfieldplus/arms-suns.ts`, `arms-knots.ts`, `arms-suns-kernel.ts` | the suns (docs/lanes/galaxy-suns) |
+| `starfieldplus/posts.ts` | the way down with them on (`PATH_ARMS`, `HAND_ARMS`, `LEAVES_ARMS`, `cloudsNow`) |
+| `starfieldplus/posts-haze.ts` | the far haze behind them (`LOOK_ARMS`, by age and by how high one is) |
+| `components/backdrops/ArmsAsked.tsx` | tells the sky what the address asks |
+
+Proof: `Temp/check-omega-arms.cjs` (`--plants`); times `Temp/arms/browser.cjs`; a ride roll by roll `Temp/arms/ride.cjs`; flashes against the dear truth `Temp/arms/count.cjs`; the film `Temp/arms/film.cjs`.
 
 ## Suns' lives (2026-12-23)
 
@@ -117,6 +150,7 @@ one; the shell of a dead sun before one dims it evenly, as they dim each other (
 |---|---|
 | `starfieldplus/nebula/live.ts` | the page's side: which picture is shown of each cloud, how one takes another's place, what the helper is asked for |
 | `nebula/kept.ts` | a kept picture: painted by the helper, laid on the screen by the page |
+| `nebula/laying.ts` | the kernel that lays pictures kept in depths and looks through soft gas (text in `laying-kernel.ts`; from `Temp/nebula-near/laying.c`, by `build-laying.sh`) |
 | `nebula/helper.ts`, `nebula.worker.ts`, `boot.ts` | the helper thread, its messages, where it starts |
 | `nebula/volume.ts`, `makers.ts`, `march.ts` | a cloud: its gas, when its suns' front reaches each place, its light; the kinds; what a line of sight goes through |
 | `cyclical/nebula-hookup.ts`, `nebula-deal.ts` | which clouds stand in a galaxy at this moment of the cycle |
@@ -234,24 +268,61 @@ From a point to the map one world: over 40 cells of radius the card draws the ba
 Hooks: `terrain/globe.ts` `drawOnce` (one question at its head), `draw-bodies.ts` (which world, from 2.5 cells on), `own-ink.ts`, `draw-open.ts`, `draw-worlds.ts` (the point's colour).
 Proof: `Temp/check-world-afar.cjs` (`--plants`); stills, film, times: `Temp/world-afar/`.
 
+## The way in: one switch, and a door that never stands (2026-12-25)
+
+`WAY_IN.on` in `starfieldplus/way-in.ts` (off) turns the arms (`ARMS`), the way down (`POSTS`) and the near ways (`NEAR_WAYS`) on together, as `?arms=1` does for one tab: the arms without the near ways end in the dark.
+The way down into a small galaxy: `posts.ts` `isSmall`, `shareOf`, `SMALL_ENDS`. Proof: `Temp/check-omega-small-way.cjs` (`--plants`).
+A galaxy's suns lie along its disc on the last way to one of them: `light-stays.ts` `STAYS.flat` (the page's way and the kernel, `Temp/arms-swift/stays.c`). Proof: `Temp/check-omega-steer.cjs` (`--plants`).
+The even light under the band's points in a small galaxy: `band-make.ts` `evenOf`. Proof: `Temp/check-omega-small-sky.cjs` (`--picture`).
+Clouds seen from among a galaxy's arms: `nebula/live.ts` `farPart` (a far dark cloud gives way to the arms' lanes, as in the gulf to the band), `nebula/evenly.ts` `putEvenly` (laid smoothly, as the lanes are, by a kernel: `Temp/evenly/evenly.c`, `build.sh`; proof `Temp/check-omega-evenly.cjs`), `draw-gas.ts` `comeEvenly` (they come by their light, not by holes). Proof: `Temp/check-omega-stones.cjs` (`--plants`).
+A galaxy's neighbours seen from outside it: `cyclical/websky.ts` `skyOf` gives each its place, `galaxy.ts` `seenFrom` sees it there; from within they are infinitely far. Proof: `Temp/check-omega-neighbours.cjs` (`--plants`).
+From the arms to the first sun: `light-stays.ts` tells the disc's glow sun by sun between the arms' own glow and the near ways' band (`hearth-live.ts` `amongShare`, `drawAmong`), with the arms alone; `Temp/check-omega-arms.cjs` claim 9.
+A galaxy rolled in on before it is made: `cyclical/dive.ts` `dueStep`, `creepOn` (the web goes on toward it), `owedStep` (the rolls made meanwhile), `folds-helper.ts`, `folds-boot.ts`, `folds.worker.ts` (what the arms' clouds are cut from, made in the web by a thread asked once; with none, `foldsOn`). A tool that begins INSIDE a galaxy has to make that itself first (`posts-haze.ts` `foldsAhead`), or its first pictures have no clouds. Proof: `Temp/check-omega-door.cjs` (`--plants`); on the page `Temp/the-sky/door-stands.cjs`.
+
 ## The near ways (2026-12-25)
 
 From among a galaxy's suns to a world's first air. One switch: `NEAR_WAYS.on` in `starfieldplus/near-ways.ts` (off: every picture as it was), and a part for each of its rows. Brief and report: `docs/lanes/near-ways/`.
 
 | File | What it does |
 |---|---|
-| `starfieldplus/world-way.ts` | `way`: a world rolled at is followed from where one is, one roll nearer, and rolled out of the same way (`Visit.way`); a click is a flight round its sun (`flyToWorld`) |
+| `starfieldplus/world-way.ts` | `way`: a world rolled at is followed from where one is, one roll nearer, and rolled out of the same way (`Visit.way`); round to its day side while it is still a point, and time slowed near it so that the view can go round with it (`turnOnWay`, `nearEase`, which `step.ts` asks); a click is a flight round its sun (`flyToWorld`) |
 | `starfieldplus/long-roll.ts` | `long`: a roll carries 1.6 where nothing is near; one out undoes one in to the last digit |
 | `starfieldplus/one-light.ts` | `light`, `pass`: the sun ahead as a hard point with rays; the suns one goes by |
-| `starfieldplus/sky-band.ts` | `band`: the galaxy one is in as the band of a night sky: how it comes in, its drawing |
+| `starfieldplus/sky-band.ts` | `band`: the galaxy one is in as the band of a night sky: how it comes in, its drawing; the galaxy's heart as light and as suns (`heartInto`, `heartSuns`) |
 | `starfieldplus/band-make.ts`, `band-hand.ts`, `band.worker.ts`, `band-boot.ts`, `band-helper.ts` | that sky being made (1.3 seconds' work), the helper thread it is made on, and the page's side of it; with none the page makes it itself, slowly |
-| `starfieldplus/system-dust.ts` | `dust`: the dust of the worlds' plane, smooth light and grains; the sheet all faint light is laid by (`layFaint`) |
+| `starfieldplus/system-dust.ts` | `dust`: the dust of the worlds' plane, smooth light and grains; the sheet all faint light is laid by (`layFaint`), dimmed by the share the clouds before it hide (`dustLets`; counted by `nebula/kept.ts` `putSheet`, handed on by `live.ts` `dustShares`: the mark `VEIL` is for points alone) |
 | `starfieldplus/dust-passing.ts` | `dust`: the nearest crumbs of that dust, going by as one goes through it |
-| `starfieldplus/dust-specks.ts` | `dust`: from inside it, its light as grains all round, thick toward the sun |
+| `starfieldplus/dust-specks.ts` | `dust`: its light as grains, thick toward the sun: how much of it is, by how large the disc is and how flat one sees it: `grainedOf` in `system-dust.ts` |
 | `starfieldplus/own-ink.ts` | `colour`: a far world wears the mean of its own near disc |
 
 Hooks: `draw-last.ts` (band, dust, passing suns), `draw-systems.ts` (the sun ahead), `draw-worlds.ts` (a small world's point), `draw-bodies.ts` (colours learnt), `draw-behind.ts` (the old body goes as the band comes), `hands-picks.ts` and `cyclical/road.ts` (the wheel), `step-visit.ts` (the camera), `nebula/live.ts` (far dark clouds have no light of their own).
-Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `Temp/near-ways/`; in a built page `Temp/NEAR-WAYS/page.cjs`.
+Proof: `Temp/check-omega-near-ways.cjs` (`--plants`); strips, films and costs: `Temp/near-ways/` (its kit goes by the told clock; what times pictures says `told: false`); in a built page `Temp/NEAR-WAYS/page.cjs`, on one's own machine `page-here.sh`.
+
+## True worlds (2026-12-25)
+
+A world as big against its sun as it is (nine times smaller than it was drawn), and its way behind it in dots. One switch: `TRUE_WORLDS.on` in `starfieldplus/true-worlds.ts` (off: every picture as it was; it does nothing unless
+`NEAR_WAYS.on` is), with two parts, `size` and `trails`. Brief and report: `docs/lanes/true-worlds/`.
+
+| File | What it does |
+|---|---|
+| `starfieldplus/true-bodies.ts` | the one number, `worldShare`: whoever draws a world, its rings, its moons or stands the camera by it asks it, and nobody who moves them; how near things are still drawn (`setNear`, asked before each picture); the sunlight a far world throws at the eye, by which it is found (`lightOff`, `worldRays`, `lightOfWorld`) |
+| `starfieldplus/trails.ts` | each world's, moon's, thrown world's and comet's way behind it: worked out only where it is in view. A moon's: once its world is a disc, a third of a round |
+
+Something new told in a world's radii: `planet.radius * size * worldShare(state)`, or `radiusOf` and `followedRadii`, which have it in them. Proof: `Temp/check-omega-true-worlds.cjs` (`--plants`); stills, films, cost: `Temp/true-worlds/`.
+
+## A galaxy torn by a hole (2026-12-25)
+
+One switch: `TORN.on` in `cyclical/torn.ts` (off: the map as it was, cell for cell; `?torn=1` for one tab). At each hole now and then one galaxy is seen torn: its own stars, falling. All others go as they always did, and every date is the rails'.
+
+| File | What it does |
+|---|---|
+| `cyclical/torn.ts` | pure: the law (`TORN`), one galaxy's 384 stars worked out (`tornSteps`, slices) and kept at 40 moments, where they are at any (`standAt`), the way in (`heartAt`) |
+| `cyclical/torn-draw.ts` | one moment drawn: each star a small clump drawn out with its neighbours, light bent behind the hole (`TORN_LOOK`); from far off a stroke of ten |
+| `cyclical/torn-live.ts` | which galaxies and when (`fallSteps`, the same for everybody), what is seen of them from where (`NEAR`), the way in from the web, the neighbours that stir (`STIR`), the ring after it (`TORN_MEAL` in `hole-look.ts`) |
+| `cyclical/torn-helper.ts`, `torn-boot.ts`; `torn-hand.ts`, `torn.worker.ts` | the helper thread: the page's side, and the thread's own; with none, galaxies go as they always did |
+| `cyclical/torn-word.ts`, `components/backdrops/OmegaTorn.tsx` | `?torn=1`, said to the sky's thread (`block-door.ts` hears it) |
+
+The galaxy on its way in is drawn after the sky is bent round the holes (`drawHeld` in `sim.ts`, `seenBent` in `lensing.ts`), or it and its own stars stand in two places. Proof: `Temp/check-omega-torn.cjs` (`--plants`); what it costs `Temp/TORN/cost.cjs`; the stills `Temp/TORN/four.cjs`, `moments.cjs`; the film `Temp/TORN/film.cjs`.
 
 ## What moves
 

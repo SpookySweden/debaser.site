@@ -14,7 +14,9 @@ import { starfieldplusEngine } from '../../lib/backdrops/starfieldplus/sim';
 import CanvasBackdrop from './CanvasBackdrop';
 import CyclicalReadout from './CyclicalReadout';
 import OmegaBlock from './OmegaBlock';
+import OmegaTorn from './OmegaTorn';
 import SkySound from './SkySound';
+import ArmsAsked from './ArmsAsked';
 import PostNames from './PostNames';
 import StormTags from './StormTags';
 
@@ -62,9 +64,11 @@ export default function Backdrops() {
       <Contained name="the MYSTIFY background"><CanvasBackdrop engine={mystifyEngine} /></Contained>
       <Contained name="the OMEGA background"><CanvasBackdrop engine={omegaDoor} /></Contained>
       <Contained name="the storms' names"><StormTags /></Contained>
+      <Contained name="the way into a galaxy"><ArmsAsked /></Contained>
       <Contained name="a galaxy's map"><PostNames /></Contained>
       <Contained name="OMEGA's corner words"><CyclicalReadout /></Contained>
       <Contained name="OMEGA's block"><OmegaBlock /></Contained>
+      <Contained name="OMEGA's torn galaxy"><OmegaTorn /></Contained>
       <Contained name="the sky's sound"><SkySound /></Contained>
     </>
   );

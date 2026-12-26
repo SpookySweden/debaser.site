@@ -9,6 +9,7 @@ import { gasDistance, goesIn } from './gas/live';
 import { NO_DECK, deckEase, deckOf } from './giants';
 import { CAMERA_FROM, cameraFromOrbit, notchOf } from './terrain';
 import { aimOf, pitchOf, roadPitch, rollOf, settled } from './portrait';
+import { levelledAt, standsStill, wayDown } from './posts';
 import { GLIDES, HEARD, MOST_ZOOM, ROAD_EASE, ROLL_PACE, softly, springStep } from './zoomfx';
 import { EVEN_WHEEL, glide, glideFlies, glidePace, glideSeen, glideTakes, handedPace } from '../even-wheel';
 import { type Camera, NEAR_PLANE, type Vec, aimCamera, placeOnOrbit } from './universe';
@@ -21,7 +22,7 @@ import {
 import { rideOrbit } from './storms';
 import { inGulf } from './long-roll';
 import { nearly } from './near-ways';
-import { flyToWorld, standOnWay, turnOnWay, wayTurns } from './world-way';
+import { byDay, flyToWorld, standOnWay, stayByDay, turnOnWay, wayTurns, waysHold } from './world-way';
 import {
   NEAR_LEAST, NO_MOON, PITCH_MOST_CLOSE, PITCH_MOST_ORBIT, aimAt, aimExactly, clampPitch, ease, face, facingFrame, galaxyCamera, orbitAt, projectNear,
   rulerAt, stretched, turnToward, visitAt, visitTarget,
@@ -42,7 +43,8 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   }
   if (visit.level !== undefined) {
     // (NEAR WAYS: only while a roll is still playing out, so at rest nothing turns.)
-    if (state.dragX !== null || visit.planet >= 0) delete visit.level;
+    if (state.dragX !== null || visit.planet >= 0 || visit.low !== undefined) { delete visit.level; delete visit.steep; }
+    else if (visit.steep !== undefined) { /* (By how far off one is: below, where that is known.) */ }
     else if (Math.abs(Math.log(visit.zoom / visit.shown)) > 0.01) visit.pitch += Math.max(-LEVELS, Math.min(LEVELS, (visit.level - visit.pitch) * 0.02));
   }
   if (state.dragX !== null) {
@@ -51,11 +53,15 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
     // (OMEGA: held and not moved, nothing turns. Come to from over a sun the view may look steeper than a hand may tip it, and a mere press threw it 7 degrees.)
     if (dy !== 0 || !state.features.omega) visit.pitch = clampPitch(visit.pitch - (dy / Math.max(1, state.h)) * 3.5);
     letEyeGo(visit);
-  } else if (wayTurns(visit)) turnOnWay(state, visit, env.still === true);
-  else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) keepDay(state, visit, values);
+  } else if (wayTurns(visit)) turnOnWay(state, visit, values, env.still === true);
+  else if (visit.aside !== undefined && visit.heading === visit.yaw && visit.lean === visit.pitch) {
+    if (visit.planet >= 0 && byDay(state, visit)) stayByDay(state, visit);
+    else keepDay(state, visit, values);
+  }
   else if (state.sb.grab === null) {
     // Nobody holding it: it turns slowly round by itself (faster or the other way with LOOK AROUND).
-    visit.yaw += ((0.05 + (num(values, 'spin') / 100) * 0.3) / 60) * deckEase(visit.deck) * (state.turns ?? 1);
+    // (THE POSTS: out over a galaxy or on the way through its disc it stands: a map is read there, and the way out is the way in.)
+    if (!standsStill(state, visit)) visit.yaw += ((0.05 + (num(values, 'spin') / 100) * 0.3) / 60) * deckEase(visit.deck) * (state.turns ?? 1);
     letEyeGo(visit);
   }
   // STORMS: the one ridden turns the view over it and brings it down; a drag ends the ride.
@@ -118,7 +124,10 @@ export function visitStep(state: StarState, values: Values, env: EngineEnv, dx: 
   }
   // Where the orbit puts the camera: out from the target, against the way it looks.
   if (road && settled(outside) <= 0) visit.turned = 0;
-  const pitch = state.portrait === null ? visit.pitch : road ? settling(visit, roadPitch(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT, visit.turned ?? 0), there) : pitchOf(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT);
+  if (visit.steep !== undefined && visit.level !== undefined && state.portrait !== null) visit.pitch = visit.steep + (visit.level - visit.steep) * levelledAt(distance / (state.ruler.of >= 0 ? state.ruler.g : 1) / state.portrait.radius);
+  const slant = state.portrait === null ? visit.pitch : road ? settling(visit, roadPitch(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT, visit.turned ?? 0), there) : pitchOf(state.portrait, outside, visit.pitch, state.outer.side, PITCH_MOST_ORBIT);
+  // (THE POSTS: on the way down through a galaxy's disc it goes lower, `posts.ts`. In the galaxy's own numbers: a sun's visit is in its ruler's.)
+  const pitch = road && visit.arrive >= 1 ? wayDown(state, visit, slant, distance / (state.ruler.of >= 0 ? state.ruler.g : 1), followedAt(state, visit)) : slant;
   const cos = Math.cos(pitch);
   const fx = Math.sin(visit.yaw) * cos;
   const fy = Math.sin(pitch);
@@ -221,6 +230,13 @@ export const stillSettling = (visit: Visit): boolean => SETTLES.get(visit)?.late
 
 /** NEAR WAYS: how fast the view comes level in the gulf, at the most (radians a step). */
 const LEVELS = 0.006;
+/** Where what is followed is, in the galaxy's own numbers. */
+const followedAt = (state: StarState, visit: Visit): Vec => {
+  const there = visit.heart ?? visit.spot;
+  if (there !== undefined) return there;
+  const [s, off, k] = [state.systems[visit.system], state.sb.off, visit.system * 3];
+  return { x: s.x + off[k], y: s.y + off[k + 1], z: s.z + off[k + 2] };
+};
 /** M1: the most a flight's view turns in a frame (the scale check holds every frame to 10 degrees). */
 const MOST_TURN = (2.4 * Math.PI) / 180;
 /** Turns the camera back toward the way it looked last frame so it has turned at most MOST_TURN; true when it was held. */
@@ -275,7 +291,7 @@ function easeZoom(visit: Visit, still: boolean, out: number, slow = Infinity): v
   const next = Math.abs(was) > 1e-4 ? goal + was * (1 - ROAD_EASE) : goal;
   // (NEAR WAYS: a roll that carries farther sets off no faster than a short one: by its first pictures alone a sun close by was flung out of the view.)
   const long = nearly('long') && visit.heart === undefined && visit.spot === undefined && (visit.planet >= 0 ? visit.way !== undefined && visit.shown > 5 * (visit.first ?? 1) : inGulf(visit.shown));
-  const top = long ? CALM : MOST_ZOOM;
+  const top = (long ? CALM : MOST_ZOOM) * (visit.way === undefined ? 1 : waysHold(visit));
   const most = top + (ROLL_PACE - top) * out;
   // (EVEN WHEEL: by the one law, where the wheel sent it; it sets off softly by itself.)
   const soft = visit.under !== undefined && visit.under < SOFT_UNDER;

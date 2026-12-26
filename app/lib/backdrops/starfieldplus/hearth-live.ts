@@ -13,8 +13,16 @@ import { askGas, gasAsked } from './hearth-helper';
 import { BOX, CLOUDS_GONE, HEARTH, MAPS, SIDE, drawDisc, dress, heartTable, inksAt, leavesNow, newDress, putBack, readyHeart, type Dress, type Heart, type Inks, type Left } from './hearth';
 import { drawRound, drawSealed, dressIn, heartIn, heartOf, lumpsOf, middleOf, readyWays, roundIn, wayInks, type Lens, type Lump, type Round, type Sealed, type Seeing, type WayInks } from './hearth-ways';
 import { starInks } from '../seeing/looking';
+import { cloudsNow, deepNow, hasWay, wholeNow } from './posts';
+import { drawGrainsIn, foldsMade, hazeNow, hazeReady } from './posts-haze';
+import { ARMS } from './arms';
+import { SUNS, type ArmsLook } from './arms-seam';
+import { HIDES, cloudsBefore, cloudsOf, cloudsReady, drawClouds } from './arms-clouds';
+import { sunsIn, sunsReady } from './arms-suns';
 import { GLOW, type Glow } from '../cyclical/glow';
 import { dotsOf, drawDots, leftInks, lightOf, newSown, sow, sownBetween, sunInks, type Dots, type Sown } from './hearth-dots';
+import { STAYS, crowdsOf, drawStays, dustRound, newCrowds, type Crowds } from './light-stays';
+import { bandNow } from './sky-band';
 import type { Portrait, PortraitGrains } from './portrait';
 import type { StarState } from './state';
 import type { Camera } from './universe';
@@ -74,6 +82,12 @@ type Look = {
   last: number;
   /** What its first picture will need, a piece a picture (`readying`), and for which maps. */
   readying: Generator<void, void> | null; readyFor: Float32Array | null;
+  /** THE LIGHT STAYS: its light by place, looked straight down on, and for what it was made; and the next one, so many rows of it made. */
+  stays: { readonly crowds: Crowds; readonly of: string; readonly map: Float32Array } | null; staying: { readonly dress: Dress; readonly crowds: Crowds; readonly heart: Heart | null; readonly of: Fit; rows: number } | null;
+  /** How much of that light is told sun by sun just now (`amongShare`). */
+  tells: number;
+  /** ...and how much of it lies along the disc (`light-stays.ts` STAYS.flat). */
+  level?: number;
 };
 /** By the galaxy: kept with it, for whoever looks at it again. */
 const LOOKS = new Map<number, Look>();
@@ -85,7 +99,7 @@ function lookOf(kind: Kind, seed: number): Look {
     LOOKS.set(seed, look);
     return look;
   }
-  look = { kind, seed, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, few: null, dots: null, suns: null, sown: new WeakMap(), turn: null, mid: null, mist: null, last: 0, readying: null, readyFor: null };
+  look = { kind, seed, map: null, gas: null, lit: null, from: Number.NaN, was: null, comes: null, dress: null, worn: '', next: null, spare: null, heart: null, inks: null, inked: '', way: 'natural', ways: null, olds: null, lumps: null, points: null, tints: null, few: null, dots: null, suns: null, sown: new WeakMap(), turn: null, stays: null, staying: null, tells: 0, mid: null, mist: null, last: 0, readying: null, readyFor: null };
   LOOKS.set(seed, look);
   if (LOOKS.size > KEPT) LOOKS.delete(LOOKS.keys().next().value as number);
   return look;
@@ -561,10 +575,13 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   if (!HEARTH.on || field?.kind === undefined) return NONE;
   const unit = unitOf(field.kind, portrait.radius);
   // (Never beside a sun one is at, however far out of the disc it stands.)
-  const by = over([0, 0.3], ask.wave) * outsideNow(field.kind, camera, unit);
   const kept = LOOKS.get(field.seed);
+  // THE POSTS (`posts.ts`): the way down through a spiral's disc: it is seen whole all the way to where one arrives among its arms, by the flat disc from outside and, nearer, by the march (`deep`).
+  const way = hasWay(state) && (ask.way ?? 'natural') === 'natural' ? throughNow(state, camera, unit, ask, kept) : NO_WAY;
+  const plain = over([0, 0.3], ask.wave) * outsideNow(field.kind, camera, unit);
+  const by = way.there <= 0 ? plain : plain + (way.whole - plain) * way.there;
   if (by <= 0) {
-    if (kept !== undefined) kept.last = 0;
+    if (kept !== undefined) Object.assign(kept, { last: 0, tells: 0 });
     else hearthAhead(field.kind, field.seed);
     // (Motion off, there is no picture after this one to be ready for. And only NATURAL is made ready: another way of seeing has inks and a middle of its own, and would be left with these.)
     if (kept !== undefined && kept.kind !== 'giant' && !ask.still && (ask.way ?? 'natural') === 'natural' && kept.way === 'natural') {
@@ -579,21 +596,151 @@ export function hearthNow(state: StarState, portrait: Portrait, camera: Camera, 
   look.last = by;
   hearthSeen.by = by;
   if (look.kind === 'giant') return { by, body: 1, shines: 1, clouds: cloudsLeft(by), tints: null, draw: () => undefined, last: () => drawDisc(pixels, w, h, camera, unit, null, look.heart, by, ask.ground) };
+  const off = Math.log(Math.max(1e-6, way.away ?? 9)), nearer = ([from, to]: readonly [number, number]): number => evenly([Math.log(from), Math.log(to)], off);
+  look.tells = way.away === undefined ? 0 : way.there * nearer(STAYS.tells) * (1 + STAYS.more * nearer(STAYS.moreAt));
+  look.level = way.away === undefined ? 0 : way.there * nearer(STAYS.moreAt);
   look.points ??= pointsOf(portrait.grains, unit);
   const dwarf = look.kind === 'dwarf';
-  const share = dwarf ? discShare(by, CLOUDS_GONE, 0.22) : discShare(by, DISC_FROM, 0.17);
+  // (GALAXY ARMS: on the way down as much as there is, evenly.)
+  const share = ARMS.on && way.there >= 1 ? by : dwarf ? discShare(by, CLOUDS_GONE, 0.22) : discShare(by, DISC_FROM, 0.17);
   return {
     by,
     body: bodyLeft(by),
-    clouds: cloudsLeft(by),
+    // (GALAXY ARMS: its clouds come from where they always came, or the one gone to is not there till the arms have gone, and then all at once.)
+    // (Evenly over the whole way in: come from where they always came, all of them in two rolls, they took 40 in 100 of a grown galaxy's light at once.)
+    clouds: ARMS.on ? (1 - plain) ** 1.5 : cloudsLeft(by),
     shines: dwarf ? 1 : lifted(by),
     tints: by < 1 ? tintsOf(look, portrait.grains, unit) : null,
     last: () => undefined,
     draw() {
-      drawDisc(pixels, w, h, camera, unit, look.dress, look.heart, share, ask.ground);
-      if (share > 0) drawSuns(pixels, w, h, camera, unit, look, share, ask.ground, ask.palette);
+      const deep = way.there * way.deep;
+      if (deep < 1) {
+        // (With the way there, all but a hair of it: that is the kernel's to draw, in half the time.)
+        drawDisc(pixels, w, h, camera, unit, look.dress, look.heart, way.there > 0 ? Math.min(share, 0.9995) : share, ask.ground);
+        if (share > 0) drawSuns(pixels, w, h, camera, unit, look, share * (1 - deep), ask.ground, ask.palette);
+      }
+      if (ARMS.on && deep <= 0 && share > 0 && way.there > 0) drawArms(pixels, w, h, camera, unit, look, share * way.there, 0, ask);
+      if (deep <= 0 || share <= 0) return;
+      hazeNow(pixels, w, h, camera, unit, look.inks as Inks, look.heart, share * deep, ask.ground, way.deep, `${look.seed}|${look.inked}`, share * deep, ARMS.on ? armsBefore(w, h, camera, unit, look, share * way.there, ask) : null);
+      if (ARMS.on && drawArms(pixels, w, h, camera, unit, look, share * way.there, share * deep, ask)) return;
+      drawGrainsIn(pixels, w, h, camera, unit, portrait.grains, grainScale(ask.palette), share * deep, 1 - (look.mist?.glow ?? 1));
     },
   };
+}
+
+/**
+ * THE GLOW AND THE BAND ARE ONE LIGHT (`light-stays.ts`; with GALAXY ARMS alone): come down among a galaxy's suns, the even glow of its disc is less and less a glow and more and more single suns, each in its place; close to the one gone to
+ * they are the near ways' band. Between the glow and the band these tell it, `share` of it (`amongShare`): over the arms, under the galaxy's jets.
+ */
+export function drawAmong(portrait: Portrait, camera: Camera, pixels: Uint32Array, w: number, h: number, ask: HearthAsk, share: number): void {
+  const field = portrait.field as { readonly kind?: Kind; readonly seed: number } | undefined;
+  if (share <= 0 || field?.kind === undefined) return;
+  const look = lookOf(field.kind, field.seed);
+  if (look.stays === null) return;
+  const unit = unitOf(field.kind, portrait.radius);
+  dustRound(look.stays.map, look.mist?.dust ?? ask.gas, camera.x / unit, camera.z / unit);
+  look.suns ??= sunInks(ask.palette);
+  drawStays(pixels, w, h, camera, unit, look.stays.crowds, look.suns, 64 * (1 - 0.5 * Math.min(1, ask.age)), 0.25, share, ask.ground, look.level ?? 0);
+}
+/** How much of it is told so in this picture: by how far off what is followed is, and less by what the band has. A step of what it needs is made: asked once a picture. */
+export function amongShare(portrait: Portrait, ask: HearthAsk): number {
+  const field = portrait.field as { readonly kind?: Kind; readonly seed: number } | undefined;
+  if (!ARMS.on || !HEARTH.on || field?.kind !== 'spiral' || (ask.way ?? 'natural') !== 'natural') return 0;
+  const look = LOOKS.get(field.seed);
+  if (look === undefined || look.tells <= 0 || !stayed(look, ask)) return 0;
+  return look.tells * (1 - STAYS.young * Math.min(1, ask.young)) * (1 - bandNow.share);
+}
+/** Sees to its light by place: whether there is one. (Of all its suns, those that are single dots from outside too: so the glow of `Left` is whole.) */
+function stayed(look: Look, ask: HearthAsk): boolean {
+  const map = look.lit ?? look.gas ?? look.map;
+  if (map === null) return false;
+  misted(look, ask.mist ?? null, look.mist === null);
+  const age = fiftieth(ask.age);
+  const { gas, young, dust } = leftNow(look, ask);
+  const name = `${age}|${gas}|${young}|${dust}`;
+  if (look.stays?.of === name && look.stays.map === map) return true;
+  if (look.staying === null || look.staying.of.name !== name || look.staying.of.map !== map) {
+    const inks = inksAt((n) => dye(ask.palette, n), age, look.kind === 'dwarf');
+    look.staying = { dress: look.staying?.dress ?? newDress(SIDE), crowds: look.staying?.crowds ?? newCrowds(), heart: look.kind === 'spiral' ? heartTable(inks) : null, of: { name, map, slant: 1, inks, left: dust === undefined ? { gas, young } : { gas, young, dust, glow: 1 }, in: null }, rows: 0 };
+  }
+  const job = look.staying;
+  const to = look.stays === null || ask.still ? SIDE : Math.min(SIDE, job.rows + ROWS / 2);
+  dress(map, SIDE, 1, job.of.inks, job.of.left, job.dress, job.rows, to);
+  crowdsOf(map, young, job.dress, job.heart, job.crowds, job.rows, to);
+  job.rows = to;
+  if (to < SIDE) return true;
+  look.stays = { crowds: job.crowds, of: name, map };
+  look.staying = null;
+  return true;
+}
+/** GALAXY ARMS: what of the picture their clouds hide, asked before the march is laid under them. */
+function armsBefore(w: number, h: number, camera: Camera, unit: number, look: Look, clouds: number, ask: HearthAsk): { readonly through: Float32Array; readonly hides: number } | null {
+  const [map, folds] = [look.lit ?? look.map, foldsMade()];
+  if (map === null || folds === null) return null;
+  const through = cloudsBefore(w, h, camera, unit, cloudsOf(look.seed & 0xffff, map, fiftieth(ask.gas), fiftieth(ask.young)), folds, clouds * cloudsNow(camera, unit));
+  return through === null ? null : { through, hides: HIDES };
+}
+/** GALAXY ARMS (`arms.ts`): the clouds of its arms before the march, and what they hide left for the suns. Whether the suns are drawn too (`SUNS`: else the galaxy's own grains are). */
+function drawArms(pixels: Uint32Array, w: number, h: number, camera: Camera, unit: number, look: Look, clouds: number, share: number, ask: HearthAsk): boolean {
+  const [map, folds] = [look.lit ?? look.map, foldsMade()];
+  if (map === null || folds === null) return false;
+  // (The gas it has left, not how much of that shows as cold.)
+  const [gas, young] = [fiftieth(ask.gas), fiftieth(ask.young)];
+  const ink = (name: Parameters<typeof dye>[1]): [number, number, number] => {
+    const c = dye(ask.palette, name);
+    return [c & 255, (c >>> 8) & 255, (c >>> 16) & 255];
+  };
+  drawClouds(pixels, w, h, camera, unit, cloudsOf(look.seed & 0xffff, map, gas, young), folds, { rose: ROSE, blue: ink('light-blue') }, clouds * cloudsNow(camera, unit), ask.ground);
+  if (share <= 0) return false;
+  if (SUNS.in === null) return false;
+  SUNS.in(pixels, w, h, camera, unit, sunsLook(look, map, ask), share);
+  return true;
+}
+// (The two lanes joined: who draws the suns, and who makes them ahead.)
+Object.assign(SUNS, { in: sunsIn, ready: sunsReady });
+/** What the suns are told of a galaxy. */
+const sunsLook = (look: Look, map: Float32Array, ask: HearthAsk): ArmsLook => ({ seed: look.seed, map, gas: fiftieth(ask.gas), young: fiftieth(ask.young), ground: ask.ground, dye: (name) => dye(ask.palette, name as Parameters<typeof dye>[1]) });
+/** A birth's rose, as HEARTH has it over the arms. */
+const ROSE: [number, number, number] = [255, 92, 150];
+/** What the checks ask: a galaxy's maps as they are drawn now. */
+export const armsLook = (seed: number): { readonly seed: number; readonly map: Float32Array | null } | null => {
+  const look = LOOKS.get(seed);
+  return look === undefined ? null : { seed: look.seed, map: look.lit ?? look.map };
+};
+
+/** How much of the way there is (`there`: it takes half a second to come where its maps were not ready in time), how much of the galaxy is drawn whole and how much of that is the march's. */
+type Through = { there: number; whole: number; deep: number; /** How far off what is followed is, in radii (none: undefined). */ away?: number };
+const NO_WAY: Through = { there: 0, whole: 0, deep: 0 };
+/** When a galaxy's maps were first ready for it, by the sky's clock. */
+const SINCE = new Map<number, number>();
+const THERE = 0.5;
+function throughNow(state: StarState, camera: Camera, unit: number, ask: HearthAsk, look: Look | undefined): Through {
+  const { visit } = state;
+  const map = look?.lit ?? look?.map ?? null;
+  if (look === undefined || map === null) return NO_WAY;
+  const to = visit === null || visit.arrive < 1 ? undefined : visit.heart ?? visit.spot ?? state.systems[visit.system];
+  const away = visit !== null && visit.planet >= 0 ? 0 : to === undefined ? undefined : Math.hypot(to.x - camera.x, to.y - camera.y, to.z - camera.z) / unit;
+  const [whole, deep] = [wholeNow(away, ask.wave, Math.hypot(camera.x, camera.y, camera.z) / unit), deepNow(camera, unit)];
+  if (!hazeReady(look.seed, map, leftNow(look, ask), whole > 0 && deep > 0 && look.last > 0)) return NO_WAY;
+  if (ARMS.on && !cloudsReady(look.seed & 0xffff, map, foldsMade(), whole > 0 && deep > 0 && look.last > 0)) return NO_WAY;
+  // (Where one is on the way already and what it needs came late, it doesn't begin before its suns stand.)
+  if (ARMS.on && !(whole > 0 && deep > 0 && look.last > 0 && SINCE.has(look.seed)) && SUNS.ready?.(sunsLook(look, map, ask)) === false) return NO_WAY;
+  let since = SINCE.get(look.seed);
+  if (since === undefined || since > state.clock) SINCE.set(look.seed, (since = look.last > 0 && deep > 0 ? state.clock : state.clock - THERE));
+  if (SINCE.size > KEPT) SINCE.delete(SINCE.keys().next().value as number);
+  return { there: ask.still ? 1 : Math.min(1, (state.clock - since) / THERE), whole, deep, away };
+}
+/** A grain's ink by its heat, 256 of them, for the palette last asked with. */
+const scaled = { of: null as Palette | null, inks: new Uint32Array(256) };
+function grainScale(palette: Palette): Uint32Array {
+  if (scaled.of === palette) return scaled.inks;
+  const inks = HEATS.map((name) => dye(palette, name));
+  for (let n = 0; n < 256; n += 1) {
+    const hot = (n / 256) * (inks.length - 1);
+    scaled.inks[n] = mix(inks[Math.floor(hot)], inks[Math.floor(hot) + 1], hot % 1);
+  }
+  scaled.of = palette;
+  return scaled.inks;
 }
 
 /** How much of the galaxy one of the five ways (the key I) draws, from here: as `hearthNow` has it. */

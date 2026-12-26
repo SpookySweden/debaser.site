@@ -31,7 +31,7 @@ export const WEBSKY = {
 
 /** A galaxy of the sky: its direction (a unit vector in the galaxy's world), how big (a sine of its half length), how flat, its
  * lean on the screen, its ink, and which dot of the web it is. The shape of STARFIELDPLUS's far galaxies (`galaxy.ts` Far). */
-export type SkyGalaxy = { x: number; y: number; z: number; size: number; flat: number; lean: number; tone: number; ink: number; dot: number };
+export type SkyGalaxy = { x: number; y: number; z: number; size: number; flat: number; lean: number; tone: number; ink: number; dot: number; /** Where it stands, in the galaxy's own numbers, and how far that was from where one came in (`starfieldplus/galaxy.ts` `seenFrom`: from outside it is seen there). */ at?: { readonly x: number; readonly y: number; readonly z: number; readonly off: number } };
 
 /** A camera's frame: right, up and forward (unit vectors in the galaxy's world) and its focal length in cells. */
 export type SkyCamera = {
@@ -49,9 +49,9 @@ export type SkyWeb = { readonly w: number; readonly h: number; readonly x: numbe
 /**
  * The sky of galaxy `dot`, entered from the web as `web` stood, its far end seen by `camera`. `inkOf(i)`: the web's ink for dot
  * `i`; `ovalOf(i, zoom)`: dot `i`'s oval as the web draws it at that zoom (long half in cells, short against long, tilt).
- * Holes of the web are not in it.
+ * Holes of the web are not in it. `stands`: where `camera` stands in the galaxy's own numbers: then each is told its place in them as well.
  */
-export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, camera: SkyCamera, inkOf: (i: number) => number, ovalOf: (i: number, zoom: number) => { half: number; flat: number; lean: number }, lift: Float32Array = liftsOf(cycle).lift): SkyGalaxy[] {
+export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, camera: SkyCamera, inkOf: (i: number) => number, ovalOf: (i: number, zoom: number) => { half: number; flat: number; lean: number }, lift: Float32Array = liftsOf(cycle).lift, stands: { readonly x: number; readonly y: number; readonly z: number } | null = null): SkyGalaxy[] {
   const { matterX, matterY, matterIn } = rails;
   const count = Math.min(lift.length, matterX.length);
   if (dot < 0 || dot >= count) return [];
@@ -67,6 +67,15 @@ export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, 
   // The web camera turned to look straight at the galaxy entered: its forward is the galaxy, its right kept level.
   const [gx, gy, gz] = at(dot);
   const gl = Math.hypot(gx, gy, gz) || 1;
+  // A neighbour's own place, seen from outside: on its line from here, as far ahead as the galaxy itself. (By the web's own depth they stand 1.6 to 5.6 times as far off: so they hardly shrank beside a galaxy that did. The map is flat to the
+  // eye, and in its plane they are the ones it shows as it takes over, each where and as large as it is there.)
+  const [measure, before] = stands === null ? [0, 0] : [Math.hypot(stands.x, stands.y, stands.z) / gl, -(stands.x * camera.fx + stands.y * camera.fy + stands.z * camera.fz)];
+  const placed = (x: number, y: number, z: number, length: number): object => {
+    if (stands === null) return {};
+    const along = x * camera.fx + y * camera.fy + z * camera.fz;
+    const off = along > 0.2 && before > 0 ? before / along : length * measure;
+    return { at: { x: stands.x + x * off, y: stands.y + y * off, z: stands.z + z * off, off } };
+  };
   const f = [gx / gl, gy / gl, gz / gl];
   // right = down-the-screen axis (0, 1, 0) x forward, made unit; up-the-screen = forward x right.
   let r = [f[2], 0, -f[0]];
@@ -119,6 +128,7 @@ export function skyOf(cycle: Cycle, rails: RailState, dot: number, web: SkyWeb, 
       tone: hash(i, 91, 7) / 4294967296,
       ink: mix(black, inkOf(i), WEBSKY.light),
       dot: i,
+      ...placed(wx, wy, wz, length),
     });
   }
   // The budget: the biggest `bigMost` keep their size; any other over `big` cells is drawn `big` long.

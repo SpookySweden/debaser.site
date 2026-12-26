@@ -156,6 +156,8 @@ const clamp01 = (v: number): number => (v > 0 ? (v < 1 ? v : 1) : 0);
 /** The paths of the light that reaches an eye `far` radii from the hole. */
 function paths(far: number): void {
   const last = owed > 0 ? owed : pathsFor;
+  // (So far off that nothing is bent (`grand.on`), then and now: what was worked out for the one does for the other. A galaxy's great hole seen from among its suns: a billionth of a dot, and its paths were laid anew in every picture.)
+  if (last >= FADE_TO && far >= FADE_TO) return;
   if (last > 0 && Math.abs(far / last - 1) < 5e-4) {
     if (owed > 0) layPaths(owed);
     return;

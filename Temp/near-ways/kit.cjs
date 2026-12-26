@@ -16,6 +16,8 @@ function stand(which, { told = true, near = true, worlds = process.env.WORLDS ==
   let N = null; try { N = K.at('starfieldplus/near-ways').NEAR_WAYS; N.on = near; } catch (e) { if (near) throw e; }
   // (And TRUE WORLDS over them: `worlds`.)
   let W = null; try { W = K.at('starfieldplus/true-worlds').TRUE_WORLDS; W.on = worlds; } catch (e) { if (worlds) throw e; }
+  // (ARMS=1: with the galaxy's arms.)
+  if (process.env.ARMS === '1') K.at('starfieldplus/arms').ARMS.on = true;
   const St = K.at('starfieldplus/sim'), Wh = K.at('starfieldplus/whereabouts'), Fr = K.at('starfieldplus/framing'), L = K.at('starfieldplus/draw-lists');
   const who = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'NEAR-WAYS', 'cast', `${which}.json`), 'utf8'));
   globalThis.__debaserDriveSeen = {};
