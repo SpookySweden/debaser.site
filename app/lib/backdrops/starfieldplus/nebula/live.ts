@@ -704,13 +704,14 @@ export function drawNebulae(sky: object, pixels: Uint32Array, w: number, h: numb
       for (const v of inRound) if (!has(p, v)) lone(to, v, 2);
       put(to, round, p);
     };
-    // (As you fly, all in big dots, what shares the dots with the sky round you goes over every other of these rows, and the next is its double: two whole skies in one picture were a millisecond more, 2026-12-26.)
+    // (In a cloud lit by a dead sun, where both are up over many turns of the wheel: as you fly, all in big dots, what shares the dots with the sky round you goes over every other of these rows, and the next is its double: two whole skies in one picture were a millisecond more, 2026-12-26.)
     const own = (to: Int32Array): void => {
       const all = rows;
-      if (big) rows = [[0, 4]];
+      const halves = big && share < 1;
+      if (halves) rows = [[0, 4]];
       inRound.forEach((v) => lone(to, v, 1));
       rows = all;
-      if (big) for (let j = 0; j + 2 < h; j += 4) to.copyWithin((j + 2) * w, j * w, j * w + w);
+      if (halves) for (let j = 0; j + 2 < h; j += 4) to.copyWithin((j + 2) * w, j * w, j * w + w);
     };
     over(sheet, up, own, (to) => over(to, roundWas === null ? 1 : round.swapped, with_(roundWas ?? roundNow), with_(roundNow), 1), 0);
   }
