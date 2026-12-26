@@ -281,3 +281,14 @@ A model of a report: what isn't proved stands there as not proved. It changes th
 **Left over from round 5, in this order after the round's own points:** fine edges between 1.7 and 0.8 at a quick stop (a tenth to a third of the truth's); the way in at 480 x 258, one in twenty (+0.49 and +0.88, 0.5 allowed); the memory ride that never went far out, so what is given back out there is still unknown.
 
 The order of round 6 now: a tenth of the gas, built; the quick coarse walls; the drawn-out fold; the small sheet NEBULA FOLDS as soon as it can be drawn, for me; the brown wall; then the film.
+
+## 00:47Z, 26 December: for NEBULA FOLDS: with less haze the walls read as ROCK; and the black must not be empty
+Seen by the one who runs all this, on `haze-cloud-3.jpg` in full size, and I agree with both:
+
+1. **From "a third" down to "none" the red walls of cloud 3 have hard edges, one dull skin and dark cracks: a cave, not gas.** Under the haze nobody saw it. In the two rows with the folds left alone it is gas again: threads fray off, and light goes through. So the folds are needed here as well, not in cloud 1 alone.
+   What makes a wall read as gas, and what the sheet should show:
+   - **light THROUGH the rims:** where a wall is thin, at its edge and in its frayed heads, the light behind it comes through, so the edge is brighter than the face, and warmer; no hard outline anywhere;
+   - **heads and rims fray** into threads that thin out to nothing, instead of ending in a cut;
+   - **the face is not one skin:** its light goes by how the gas lies toward the sun and how deep one sees into it; dark cracks are places where cold gas stands before it, soft at the edges, and not drawn lines.
+   Please add ONE row to the sheet: a tenth of the gas, `calm` 0 with the light brought back to the average, AND light through the rims. *Guess:* the law has this for what is seen from afar (`stream`, the skins) and it is lost inside through `calm`, or by how near gas counts. Look there before you make anything new: it should be the same law, near and far.
+2. **The black must hold stars.** On a sheet of truths they are left out on purpose. On the page the galaxy's band, its suns and the other clouds have to stand in that black, as in today's row, which lives by them; dimmed and reddened only where dust is before them. When you build the tenth in, look at that first: a black that stays empty on the page is a fault. A still of each cloud by the star, today beside new, is enough to show it.
