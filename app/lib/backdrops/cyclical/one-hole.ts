@@ -275,12 +275,14 @@ const HEAT = Uint32Array.from({ length: 65 }, (_, n) => {
   const [a, b] = [HEATS[k], HEATS[k + 1]];
   return mix(pixel(a[1], a[2], a[3]), pixel(b[1], b[2], b[3]), (v - a[0]) / (b[0] - a[0]));
 });
+/** The run of heat every ring is drawn by now, and the one it has by itself: a way of seeing has another (`ring-inks.ts`). */
+export const HEATED: { readonly natural: Uint32Array; now: Uint32Array } = { natural: HEAT, now: HEAT };
 /** A thing's own colour, giving way to the glow of its heat (0 to 1) as it is `pressed`: near a hole that is hungry it gives way too, but to a dull red. */
 export function heated(ink: number, heat: number, pressed = heat): number {
   const step = Math.round(64 * c01(heat));
   const gives = soft(pressed * 3.2);
-  if (gives >= 1) return HEAT[step];
-  if (!LATER.on) return mix(ink, HEAT[step], gives);
+  if (gives >= 1) return HEATED.now[step];
+  if (!LATER.on) return mix(ink, HEATED.now[step], gives);
   LATER.code.push(ink);
   LATER.heat.push(step);
   LATER.share.push(gives);
@@ -292,7 +294,7 @@ export function heated(ink: number, heat: number, pressed = heat): number {
  */
 export const LATER = { on: false, from: 0x01000000, done: 0xff000000, code: [] as number[], heat: [] as number[], share: [] as number[] };
 export type Later = { readonly code: Uint32Array; readonly heat: Uint8Array; readonly share: Float64Array };
-export const heatedLater = (ink: number, { heat, share }: Later, n: number): number => mix(ink, HEAT[heat[n]], share[n]);
+export const heatedLater = (ink: number, { heat, share }: Later, n: number): number => mix(ink, HEATED.now[heat[n]], share[n]);
 /**
  * The stars of one galaxy at `now` (seconds), laid into `DOTS`: `cycle`, the seconds a cycle has (a dot's life is a share of it). `each`: draw only every
  * star whose luck is under this (a small hole shows fewer).
