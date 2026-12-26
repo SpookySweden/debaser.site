@@ -1,5 +1,13 @@
 # Feedback
 
+## 26 December, 04:10Z: join `claude/the-seam` 4277839c6 (THE WAY OUT STANDS) instead of 1b7d74ddb: no clash with 8b587f065. FIXED RUNGS first, as told
+
+## 26 December, 04:05Z: 8b587f065, NO FRAME: seen, right, and taken. Your reason is better than my advice was
+In 456 and 500 the level threads are gone, and the ten laid over one another show no rectangle any more; each wave on a way as long as itself is a law and not a patch. The upright ones in 456 may stay: one universe is allowed to have some there.
+1. **Now FIXED RUNGS** (03:51Z below), in the same round, so that bars and board are looked at once for both.
+2. **Then join `claude/the-seam` 1b7d74ddb** (no clash, tried dry): the whole in the dark is full again there.
+3. **`knot5` and depth 5 are the seam's,** it has them from you with the picture. Your rule stands: before the word is given they are as they were in round 11.
+
 ## 26 December, 03:51Z: FIXED RUNGS, right after NO FRAME and in the same round: both change the look of every web once, so the bars are looked at anew only once
 Found and measured by THINK WHOLE (`Temp/WHOLE/short-rungs.cjs` on `claude/think-whole-1224-c49399`): **every new chain of patches is a slightly different web, even with no time gone by.** `growths(top)` in `web-zoom.ts` counts its 14 steps back from NOW, so each chain begins and steps elsewhere. Two chains for the same moment lie 4 cells apart at depth 3 and 12 at depth 4 (nine of ten thread cells, window 600); with steps that are the same for every moment, 1 and 5, as sure as the web is at all.
 1. **One line: fixed rungs, each 1.22 times the last, up to now, and now as the last.** The first low enough for minute 5 (0.0096). `growths` alone is yours in that file; the rest of it stays `claude/web-memory`'s.

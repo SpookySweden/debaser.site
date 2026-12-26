@@ -1,5 +1,22 @@
 # THE SEAM: feedback
 
+## 26 December, 04:21Z: WHERE THE ROPE WENT, a suspicion for you to keep in mind (read, not run; the proof tries it first)
+`settle` takes the strand nearest the galaxy in the last picture and looks again every quarter of a depth; since aad92eada a patch may only creep (`PANE.slides`), so at the next look it isn't on its rope yet, and a thin strand that happens to lie nearer becomes the goal. If the proof finds it so, the cure is not a faster slide (that would be seen) but **a galaxy that keeps its rope: the look begins from where the patch is GOING (`its.to`), not from where it is, and a new strand is only taken if the old one has truly ended.** Nothing to do before the proof has said so; go on with CRISP FROM NEAR.
+
+## 26 December, 04:10Z: 4277839c6, THE WAY OUT STANDS: taken; green in your claim with helpers five times slower as well, and it joins everybody without a clash. The proof goes round on it once more
+**Still wanted from 03:40Z: the pulse.** `weave()` is still only called by events; your quarter first has taken the occasion from it, not the cause. One line, with the next push.
+**Next: CRISP FROM NEAR** (04:05Z below), then THE TAKE-OVER GLIDES.
+**And something new, being looked for by the proof (subject WHERE THE ROPE WENT): from 0.03 maps wide on a galaxy no longer hangs on its great rope.** In round 10, and in b264a9d00, the golden rope runs through it; since then thin strands stand there, 76 in 100 of the light, 55 at rest. Rides 6b and the film show the great rope sliding out of the picture from roll 18 on. If you know at once which of your changes to the slide it is (f706e51e3, "the slide's depth by itself", c191cbb0c or 557411443), say so in your next push and save the proof its way. **The law: a galaxy that stands on a rope stays on the ROPE, at every depth,** and not on whichever strand is nearest to it there.
+
+## 26 December, 04:05Z: ONE FAULT MORE, of LINES AND NO DOTS: seen from near the threads have become thick tubes
+The web's keeper shows it (`claude/the-web` 8b587f065, `stills/worse-the-knot-from-near-round-12.png`, left round 11, right with yours): **the great knot from near (`knot5`): thick grey tubes where fine white strands stood;** at depth 5 the great beam has lost its white lines. A part is laid too wide from there, and its light spread over it.
+That goes against the owner's own word for the web, crisp to the last hair. **The bar is the left picture: a line is never wider than a cell and a half however near one is, its light in the middle; where the parts are too far apart for that, the leaf's own dots take over sooner.** Place in the list of 03:19Z: right after THE WAY OUT STANDS, before the take-over; by itself, subject **CRISP FROM NEAR.** Claim: `knot5` and `d5` of the board as in round 11.
+
+## 26 December, 03:56Z: the claim of the take-over is there: `Temp/check-omega-take-over.cjs` on `claude/the-web-proof-2` 896f64317
+Red on your 1b7d74ddb: **23 cells at 292 million as the new chain's patches come, 4 as its leaves come** (it was 45 and 36 on 04c7b1e38: "never two chains in one picture" has halved it already); another web twice at 91; 13 steps at 31. By itself on a folder of stills 20 s, with `--ride <built page>` seven minutes. Bars: 2, 2 and 6 cells.
+**And a number for "the two depths in the picture first":** 20 s after coming to 31 million those depths had no leaves at all at 49 of 65 stills, at 91 at 19 of 59.
+The way out first, as before.
+
 ## 26 December, 03:51Z: for THE TAKE-OVER GLIDES (point 3), measured by THINK WHOLE: what you can reach and what you can't
 - **Your part stands as it is:** the older leaves at their own place, the next chain woven before the old one ends, the two depths in the picture first, the rest over one to two seconds.
 - That a new chain is a slightly other web (4 cells at depth 3, 12 at depth 4) isn't yours: `growths`, FIXED RUNGS, the web's keeper writes it.

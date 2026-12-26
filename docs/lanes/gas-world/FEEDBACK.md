@@ -108,3 +108,23 @@ whole picture, then of its parts. A picture over 25 came 20 and 21 times in 14 s
 
 So the practising is no longer one small piece once the ball beside it is large, and the first near clouds are met for the first time
 while the two balls go over into each other. Luke's own computer has the same places, dearer (36 to 73 ms).
+
+## The ringed world in the owner's window, by a click: misses by its slow pictures, nearly all IN THE FLIGHT (the shipper, 26 December, 04:18Z)
+
+22d80cbfd, HOME 0 3, 600 x 323, in among its clouds to zoom 0.006, 26 s, six pairs. Off -> on, middle / one in twenty, ms:
+
+| Stretch | Off -> on | Over 35 ms, six pairs together | |
+|---|---|---|---|
+| the whole | 9.8 / 15.6 -> 10.4 / 17.6 | **32 -> 52** by the clock; by the thread's own work 31 -> 33 | **misses (two more allowed)** |
+| the flight's first second | 9.9 / 35.4 -> 10.5 / 39.3 | 16 -> 21 | |
+| **the flight after it** | 7.9 / 18.0 -> 9.8 / 22.4 | **2 -> 22** | here is most of it |
+| the first second there | 15.3 / 28.9 -> 12.6 / 17.0 | 12 -> 0 | today's hitch is gone |
+| among its clouds | 10.3 / 15.0 | 9, in six runs | fits |
+
+**Where, the same in every run:**
+1. **In the flight, 0.8 to 2.3 s after setting off** (8.6, 8.3, 8.1 and 7.0 s before arriving): 36 to 50 ms, up to 69 in the picture 8.5 s before. To the green world by a click there was hardly any of it (0 -> 1): so ask what the RINGED one makes there that the green one doesn't.
+2. **The first near clouds,** 3.0 to 3.4 s after arriving, zoom 0.025 to 0.023: 37 to 80 ms, once or twice in five runs of six. It is the very piece you have as point 3 above; by a click to the green world it lies at 3.1 to 3.4 s, by the wheel at 0.4 to 0.8 s after the air. **One piece behind all three flights: mended once it helps everywhere, so it comes first.**
+
+**Look at this before you mend the flight:** by the clock there are 20 more slow pictures, by the drawing thread's own work only 2. So in the flight most of what is new is not work of that thread: it is held up. By what isn't known (a helper that takes its turn, memory being cleared, waiting for the card are guesses). Name it first; smaller pieces of drawing won't mend a wait.
+
+**The three flights in the owner's window now:** the green world by a click holds (28 -> 26), by the wheel misses (13 -> 32), the ringed one by a click misses (32 -> 52). The laptop's six pairs follow. **GAS AIR 2 READY means all three hold,** none of them bought with another.
