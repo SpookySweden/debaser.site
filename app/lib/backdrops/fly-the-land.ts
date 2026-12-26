@@ -26,6 +26,8 @@ export type LandHand = {
   takes: (world: World, view: GlobeView, w: number, h: number) => number | null;
   /** A WORLD FROM AFAR: the ball laid into the page's cells, where the land's own drawer isn't under the terrain camera: small, by the page itself; larger, by the card. False: today's ball. */
   afar: (world: World, view: GlobeView, pixels: Uint32Array, w: number, h: number) => boolean;
+  /** LAND WITHOUT WATER: today's ball has just been drawn into the cells; what of the new one has come over it already is laid on it. */
+  over?: (world: World, pixels: Uint32Array, w: number, h: number) => void;
   /** ...whether that is what is drawn of this world where its disc is `r` cells wide to a side (under 2.5 it is a point); how it stands there is kept for its colour. */
   small: (world: World | null | undefined, view: Pick<GlobeView, 'r' | 'away' | 'lx' | 'ly' | 'lz' | 'spin' | 'tilt' | 'frame' | 'palette'>) => boolean;
   /** ...and a point's colour: the mean of that ball's lit half, as it stands now. Null: another world's. */

@@ -6,6 +6,7 @@
  * Which node: by its distance alone. A step is never wider than `stepCells` cells, and from half that on it is the coarser node's turn: with steps of eight a square comes in where its sample is one cell wide.
  */
 import type { Layers } from './bed';
+import type { Bare } from './dead-pock';
 import type { Side } from './land-helper';
 
 export type Three = [number, number, number];
@@ -32,7 +33,7 @@ export function facePoint(f: number, a: number, b: number, out: Three): Three {
 
 export const nameOf = (l: number, f: number, i: number, j: number): string => `${l}/${f}/${i}/${j}`;
 /** One square's land, SIDE samples a side, sample (0, 0) being the fourth before the square's own first. `lines`: its rivers, six to a stretch: x0, y0, x1, y1 (samples of the square's own), half as wide as it is (metres), water (square metres). `cover`: how much wood stands there, 0 to 127, and 128 more where it is needle wood. */
-export type Square = { l: number; f: number; i: number; j: number; h: Float32Array; kind: Uint8Array; wet: Uint8Array; cover: Uint8Array; /** Levels 0 to 3: which of the map's inks each sample is (paper.ts, `paperOf`). */ paper?: Uint8Array; /** ...and its rivers for the map, five to a stretch: x0, y0, x1, y1 (its samples), square metres they drain. */ courses?: Float32Array; /** (A WORLD FROM AFAR) With the last square of level 0 of a world that has no file: the whole world's small sheet (`afar.ts`). */ small?: Uint16Array; lines: Float32Array; /** (THE LAND'S RECORD) For each stretch half how wide the cut is it lies in, metres, while that is narrower than a sample; nought, or none at all: the heights show it. */ cuts?: Float32Array; /** From METRE down, where its layers are known. */ layers?: Layers; /** How deep a bed goes under the old ground, and how high it lies over the water (`bed.ts` dig). */ cut?: Float32Array; up?: Float32Array; /** All of it laid side by side for the card, where a helper made it (`land-helper.ts`); `kind`, `wet`, `cover` and the layers are empty then. */ side?: Side; /** Its numbers laid out as the card takes them, where a helper has done it already (`hand.ts`, numbersOf). */ ready?: { kind: Uint8Array; lays: [Float32Array, Float32Array] | null } };
+export type Square = { l: number; f: number; i: number; j: number; h: Float32Array; kind: Uint8Array; wet: Uint8Array; cover: Uint8Array; /** Levels 0 to 3: which of the map's inks each sample is (paper.ts, `paperOf`). */ paper?: Uint8Array; /** ...and its rivers for the map, five to a stretch: x0, y0, x1, y1 (its samples), square metres they drain. */ courses?: Float32Array; /** (A WORLD FROM AFAR) With the last square of level 0 of a world that has no file: the whole world's small sheet (`afar.ts`). */ small?: Uint16Array; lines: Float32Array; /** (LAND WITHOUT WATER, the dry worlds) Where its heights lie under nought there is water: its face is level, whatever its floor does. */ lakes?: true; /** (LAND WITHOUT WATER) What goes on under it: craters, down to a hand's breadth (`dead-pock.ts`). */ bare?: Bare; /** (THE LAND'S RECORD) For each stretch half how wide the cut is it lies in, metres, while that is narrower than a sample; nought, or none at all: the heights show it. */ cuts?: Float32Array; /** From METRE down, where its layers are known. */ layers?: Layers; /** How deep a bed goes under the old ground, and how high it lies over the water (`bed.ts` dig). */ cut?: Float32Array; up?: Float32Array; /** All of it laid side by side for the card, where a helper made it (`land-helper.ts`); `kind`, `wet`, `cover` and the layers are empty then. */ side?: Side; /** Its numbers laid out as the card takes them, where a helper has done it already (`hand.ts`, numbersOf). */ ready?: { kind: Uint8Array; lays: [Float32Array, Float32Array] | null } };
 
 export type Node = {
   g: number; f: number; i: number; j: number; name: string; /** Its square: name, level, place. */ square: string; l: number; si: number; sj: number; parent: Node | null; kids: Node[] | null;
@@ -167,18 +168,27 @@ export const placeIn = (n: Node): { step: number; x: number; y: number } => { co
 const UNDER = 0.35;
 export const FLOATS = CORNERS * CORNERS * 8;
 /**
+ * (LAND WITHOUT WATER) A CORNER AMONG BLOCKS. A step of the mesh is two samples or four; a block's edge is one. With the one sample a corner lies on, an edge that ran aslant was hit here and missed there, and stood as a comb of even teeth, a step apart.
+ * So a corner has half of the highest within half a step of it and half of the mean over a step to each side: the edge runs on, and the block keeps its height. Told by samples within a square's own rim, so two squares say the same.
+ */
+export function overBlocks(h: ArrayLike<number>, k: number, step: number): number {
+  let most = -1e9, sum = 0; const half = step / 2;
+  for (let b = 1 - step; b < step; b += 1) { const v = step - (b < 0 ? -b : b); for (let a = 1 - step; a < step; a += 1) { const z = h[k + b * SIDE + a]; sum += v * (step - (a < 0 ? -a : a)) * z; if (z > most && a <= half && -a <= half && b <= half && -b <= half) most = z; } }
+  return (most + sum / (step * step * step * step)) / 2;
+}
+/**
  * A node's corners, eight numbers each: where it lies on the ball from the node's middle there (metres; worked out in doubles), its height; its height on the parent's mesh, how far it hangs down (skirt), and two to spare.
  * Heights are told from the node's own middle one, `base`. Returns that.
  */
 export function cornersOf(n: Node, S: Square, parent: Square | null, out: Float32Array): number {
   const { step, x: x0, y: y0 } = placeIn(n), k = 2 / 2 ** n.g, a0 = -1 + n.i * k, b0 = -1 + n.j * k, P: Three = [0, 0, 0];
-  const at = (s: Square, x: number, y: number): number => s.h[(y + EDGE) * SIDE + x + EDGE], base = at(S, x0 + 8 * step, y0 + 8 * step);
+  const at = (s: Square, x: number, y: number, wide = step): number => (s.lakes === true ? Math.max(0, lies(s, x, y, wide)) : lies(s, x, y, wide)), lies = (s: Square, x: number, y: number, wide: number): number => (s.bare !== undefined && s.l > 8 ? overBlocks(s.h, (y + EDGE) * SIDE + x + EDGE, wide) : s.h[(y + EDGE) * SIDE + x + EDGE]); const base = at(S, x0 + 8 * step, y0 + 8 * step);
   let low = 1e9, high = -1e9;
   // The parent's mesh: every second corner of this one is one of its own; between them it is straight, over the same cross line as its two faces have.
   const pp = n.parent === null ? null : placeIn(n.parent), px = (n.i & 1) * 8, py = (n.j & 1) * 8;
   const above = (c: number, r: number): number => {
     if (parent === null || pp === null) return at(S, x0 + c * step, y0 + r * step);
-    const get = (u: number, v: number): number => at(parent, pp.x + u * pp.step, pp.y + v * pp.step), u = px + c / 2, v = py + r / 2, i = Math.floor(u), j = Math.floor(v), du = u - i, dv = v - j;
+    const get = (u: number, v: number): number => at(parent, pp.x + u * pp.step, pp.y + v * pp.step, pp.step), u = px + c / 2, v = py + r / 2, i = Math.floor(u), j = Math.floor(v), du = u - i, dv = v - j;
     if (du === 0 && dv === 0) return get(i, j);
     if (dv === 0) return (get(i, j) + get(i + 1, j)) / 2;
     if (du === 0) return (get(i, j) + get(i, j + 1)) / 2;

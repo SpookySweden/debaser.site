@@ -140,7 +140,6 @@ for (const [file, waitsFor] of [
   ['round/hand-keys.ts', 'the hand on the land: its keys, for the page\'s flight (docs/lanes/hand-on-a-world)'],
 ]) if (waitsFor) WAITING_WIRING.add(`app/lib/backdrops/starfieldplus/terrain/${file}`);
 WAITING_WIRING.add('app/lib/backdrops/fly-the-land-grow.ts'); // FLY THE LAND 2: land grown in the page, for docs/lanes/land-for-all
-WAITING_WIRING.add('app/lib/backdrops/starfieldplus/terrain/round/paper-dead-card.ts'); // WORLDS 2, 2026-12-25 (landed switched off): the paper of a world without water, on the card; the lane claude/land-without-water-2 calls it and takes it off (docs/lanes/land-without-water)
 for (const file of WAITING_WIRING) {
   const wiredBy = [...edges].filter(([from, to]) => !WAITING_WIRING.has(from) && to.includes(file)).map(([from]) => from);
   if (!sources.has(file) || wiredBy.length > 0 || toolReferenced.has(file)) fail(file, `take it off WAITING_WIRING (${wiredBy[0] || 'gone, or read by a tool'})`);

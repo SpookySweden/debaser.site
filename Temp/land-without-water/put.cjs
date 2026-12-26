@@ -1,0 +1,5 @@
+// Pictures from where a film's camera stood (roll.cjs writes them down): node Temp/land-without-water/put.cjs <film> <key> <picture,picture> [name]
+const fs = require('node:fs'), path = require('node:path'), { open, OUT, png } = require('./lib.cjs');
+(async () => { const [film, key, list, name = 'put'] = process.argv.slice(2), cams = JSON.parse(fs.readFileSync(path.join(OUT, `${film}.json`), 'utf8')), T = await open({ w: 600, h: 323 }); await T.ask('tick_', { ms: 9000 }); await T.ask('steps', { n: 2 }); await T.ask('dead', { key, least: 0.02 }); let first = true;
+  for (const n of list.split(',').map(Number)) { if (first) { await T.ask('put_', { ...cams[n], up: 5e6 }); await T.ask('steps', { n: 10, hold: 0.1 }); first = false; } await T.ask('put_', cams[n]); const r = await T.ask('land', { most: 25000 }); png(path.join(OUT, `${name}-${n}.png`), await T.cells(), T.w, T.h); console.log(n, r.up, r.ms, 'ms, the sun', await T.ask('sunNow')); }
+  await T.close(); process.exit(0); })().catch((e) => { console.error(e); process.exit(1); });

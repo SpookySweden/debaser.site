@@ -2174,7 +2174,11 @@ const WHOLE_MOST = 24;
 
 /** Draw a world over its disc (and its air's rim round it, on empty cells). Returns what it did. */
 export function terrainDraw(ts: TerrainState, w: World, pixels: Uint32Array, width: number, height: number, now: GlobeView): DrawStats {
-  if (ts.whole !== true) return drawOnce(ts, w, pixels, width, height, now);
+  if (ts.whole !== true) {
+    const did = drawOnce(ts, w, pixels, width, height, now);
+    LAND.hand?.over?.(w, pixels, width, height); // (LAND WITHOUT WATER: the new ball, by the patch)
+    return did;
+  }
   const behind = pixels.slice();
   for (let n = 1; ; n += 1) {
     // (Not a frame of a view at rest or of a fast move, `restStep`: sampled whole and fine.)

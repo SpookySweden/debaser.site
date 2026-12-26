@@ -6,6 +6,7 @@ import { fluidEngine } from './fluid/sim';
 import { LAND, LAND_HOUR, type LandKey } from './fly-the-land';
 import { EVEN_WHEEL, rollMoment, wheelTime } from './even-wheel';
 import { sendForLand } from './fly-the-land-send';
+import { LAND_WITHOUT_WATER, endDead, watchDead } from './land-without-water';
 import { byCard } from './last-hand-switch';
 import { loudness } from './starfieldplus/music';
 import { photographer, pictureOf, shutter, type Shot } from './starfieldplus/photo';
@@ -160,6 +161,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       image = context.createImageData(message.w, message.h);
       pixels = new Uint32Array(image.data.buffer);
       if (message.land !== undefined) sendForLand(message.land, (words) => say({ type: 'land', words }));
+      if (LAND_WITHOUT_WATER.on) endDead(); // (its hand comes with the first dead world one goes to)
       return;
     }
     if (engine === null || state === null) {
@@ -176,6 +178,7 @@ self.onmessage = (event: MessageEvent<ToBackdropThread>) => {
       env.pointer = message.pointer;
       env.trail = message.trail;
       if (message.time !== undefined) wheelTime(message.time);
+      if (LAND_WITHOUT_WATER.on && engine === ENGINES.cyclical) watchDead(state);
       if (LAND.hand !== null) state = LAND.hand.step(state, values, env, palette);
       for (let n = 0; n < message.steps; n += 1) {
         engine.step(state, values, env);

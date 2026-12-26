@@ -31,6 +31,8 @@ import { readPaper, type PaperHead, type SharesHead } from './starfieldplus/terr
 import type { Ingredients } from './starfieldplus/terrain/grown/record-helper';
 import { RecordLand } from './starfieldplus/terrain/grown/record-live';
 import { LAYERS, dig, type Layers } from './starfieldplus/terrain/round/bed';
+import { type Falls, DeadLand } from './starfieldplus/terrain/round/dead-land';
+import type { Stand } from './starfieldplus/terrain/round/dead-place';
 import { finerOf } from './starfieldplus/terrain/round/finer';
 import { Kept } from './starfieldplus/terrain/round/kept';
 import { LandHelpers } from './starfieldplus/terrain/round/land-helper';
@@ -80,6 +82,8 @@ function squaresIn(heads: readonly Head[], book: Book): Map<string, () => Square
 }
 /** What starts a thread, once it is known (`fly-the-land-boot.ts`; a Node check has none). */
 let boot: typeof import('./fly-the-land-boot') | null = null;
+/** (LAND WITHOUT WATER) The threads' starters sent for, by whoever has no files to fetch before them. */
+export const bootUp = (): Promise<typeof boot> => import('./fly-the-land-boot').then((its) => (boot = its), () => null);
 /** So many bytes of squares are kept at once: those made of the files, finer ones made here, and those the helpers grow, all together. (What one stands before asks for some 75 MB of them.) */
 const KEPT = 90e6;
 /** Nobody has seen the land for so long (ms): all of it is let go (`rest`). */
@@ -114,7 +118,7 @@ export class Files implements Source {
   private readonly books: Book[] = [];
   private readonly made = new Kept(KEPT, null, (n) => this.deep?.needs(n) === true);
   /** What isn't in the files: made as it is asked for, its record with it. A level comes in whole there. */
-  private deep: RecordLand | null = null;
+  private deep: RecordLand | DeadLand | null = null;
   /** What lies on the files' squares beside their land, for the map. */
   private readonly lies: ((name: string) => OnMap | null)[] = [];
   /** How often a square was opened from a file, or made finer here. */
@@ -127,6 +131,9 @@ export class Files implements Source {
   map(of: (name: string) => OnMap | null): void { this.lies.push(of); }
   /** From now on the rest is grown, by two threads. `shares`: what the prepared world's own record begins with; null: told from above. */
   grow(world: Ingredients, shares: { head: SharesHead; body: ArrayBuffer } | null): void { if (this.deep === null && boot !== null) this.deep = new RecordLand(world, shares, { get: (l, f, i, j) => this.filed(nameOf(l, f, i, j)), ask: () => undefined }, boot.startRecord, 2, undefined, this.made); }
+  /** LAND WITHOUT WATER: or made by helpers of its own, each square by itself. */
+  dead(world: World): void { if (this.deep === null && boot !== null) this.deep = new DeadLand(world, boot.startDead); }
+  fallsTo(asks: Falls | 'anew' | null): Stand | null { return this.deep instanceof DeadLand ? this.deep.fallsTo(asks) : null; }
   end(): void { this.deep?.end(); this.deep = null; this.made.clear(); }
   /** One of the files' own. */
   private filed(name: string): Square | null {
@@ -220,15 +227,15 @@ function lookAt(palette: Palette, q: Three, sun: Three, way: Three, heat: number
 /* ---- The hand. */
 /** Milliseconds of a picture that may go to finding the prepared world. */
 const SLICE = 12;
-type Turn = readonly [Three, Three, Three];
+export type Turn = readonly [Three, Three, Three];
 const turned = (Q: Turn, x: number, y: number, z: number): Three => [Q[0][0] * x + Q[0][1] * y + Q[0][2] * z, Q[1][0] * x + Q[1][1] * y + Q[1][2] * z, Q[2][0] * x + Q[2][1] * y + Q[2][2] * z];
 const back = (Q: Turn, v: Three): Three => [0, 1, 2].map((c) => Q[0][c] * v[0] + Q[1][c] * v[1] + Q[2][c] * v[2]) as Three;
-const unit = (v: Three): Three => { const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; };
+export const unit = (v: Three): Three => { const l = Math.hypot(...v); return [v[0] / l, v[1] / l, v[2] / l]; };
 const cross = (a: Three, b: Three): Three => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /** On foot: the lowest the eye comes over the ground (metres), and below which height the keys are steps. */
-const STAND = 1.7, FOOT = 12;
+export const STAND = 1.7, FOOT = 12;
 /** THE FALL WAITS FOR ITS LAND: no lower than so many samples of the finest square there is of the place under one. (Lower, one would stand beside walls between fine land and coarse.) */
-const WAITS = 9;
+export const WAITS = 9;
 /** What the check and the films read, and may hold still. */
 export const SEEN: { eye: Eye | null; look: Look | null; round: Round | null; files: Files | null; camera: TerrainCamera | null; land: boolean; pictures: number; failed: string | null; dt: number | null; /** How much of the new land has come over today's. */ come: number; /** A WORLD FROM AFAR: how the ball stood, how many cells wide to a side, its light. */ afar: { d: From; r: number; look: Look } | null } = { eye: null, look: null, round: null, files: null, camera: null, land: false, pictures: 0, failed: null, dt: null, come: 0, afar: null };
 
@@ -533,9 +540,9 @@ export function makeHand(key: LandKey, say: (words: string) => void): LandHand {
 let gone = 0;
 
 /** Seconds the new land takes to come over today's. */
-const COMES = 1.1;
+export const COMES = 1.1;
 /** Which cells go first: patches of 40 cells down to 5, a place's turn by how many others come before it, so that as much comes in each picture. */
-function makePatches() {
+export function makePatches() {
   let w = 0, h = 0, turn = new Uint8Array(0), mask: OffscreenCanvas | null = null, own: OffscreenCanvas | null = null, cells: ImageData | null = null;
   const draw = (x: number, y: number, s: number): number => { let v = Math.imul(x ^ 0x9e3779b9, 0x85ebca6b); v = Math.imul(v ^ (v >>> 13) ^ y, 0xc2b2ae35); v = Math.imul(v ^ (v >>> 16) ^ s, 0x27d4eb2f); return ((v ^ (v >>> 15)) >>> 0) / 4294967296; };
   return {
@@ -549,6 +556,8 @@ function makePatches() {
       for (let k = 0; k < v.length; k += 1) turn[k] = Math.floor(((count[v[k]] - 1) / v.length) * 255);
       mask = new OffscreenCanvas(w, h); own = new OffscreenCanvas(w, h); cells = null;
     },
+    /** Each cell's turn, 0 to 255 (LAND WITHOUT WATER lays a ball over today's by it). */
+    turn(): Uint8Array { return turn; },
     lay(context: OffscreenCanvasRenderingContext2D, picture: OffscreenCanvas, much: number): void {
       const m = mask?.getContext('2d') ?? null, o = own?.getContext('2d') ?? null; if (mask === null || own === null || m === null || o === null || picture.width !== w || picture.height !== h) return;
       cells ??= m.createImageData(w, h); const to = much * 256; for (let k = 0; k < turn.length; k += 1) cells.data[k * 4 + 3] = turn[k] < to ? 255 : 0; m.putImageData(cells, 0, 0);
