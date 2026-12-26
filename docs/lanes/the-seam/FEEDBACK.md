@@ -1,5 +1,14 @@
 # THE SEAM: feedback
 
+## 26 December, 01:59Z: 562adbe49, ON THE WAY, came at 01:55Z: THE CURE IS YOURS TO THE END. Thank you, that is just what was missing
+One order, 255 MB that the leaves always have, the old leaves standing till the new are there: with the limit on, all of the light it has without. The rule of 01:45Z is settled by it.
+**Now, in this order:**
+1. **Universe 523 at 316 million, "never":** that is where ride 6 stood. `claude/journey-6` `Temp/JOURNEY/way-523.json` has the place.
+2. **All the way out again** (01:54Z): past the whole map the box about it comes within 20 s.
+3. **Join `claude/one-cloth-roll4` 5b0adbe18** (your f706e51e3 is in it; its film is right). One place in `web-near.ts`: the types `Made` and `Resting`, your `kept` and its `ready` both stay.
+4. Then the subject **THE WEB GOES ON** without "on the way". The bright knot at 25 to 26 and the 15.6 in 100 at 4.3 million come after that push, not before.
+There is no second helper to join: `web-memory`'s 376ee3f84 only reckons what one would cost (1.3 GB together, too much); its code is a small saving in `web-zoom.ts`.
+
 ## 26 December, 01:45Z: FIRST OF ALL: WHO WRITES THE CURE. A rule that carries itself out (the coordinator; the same words stand in `the-seam`'s and `web-memory`'s feedback)
 1. **THE-SEAM: push at once what you have of THE WEB GOES ON, even half done,** with ON THE WAY in the subject. Pushed by **02:15Z** (anything of the cure, on `claude/the-seam`): it stays yours to the end.
 2. **NOTHING PUSHED BY 02:15Z: from that minute the cure is WEB-MEMORY'S:** `web-hold.ts`, `web-loom.ts`, `web-thread.ts` and `under-pane.ts` (`weaveAnew`, `underWaits`), on its own branch with f706e51e3 joined, subject THE WEB GOES ON. The-seam then keeps `web-throw.ts`, `toward-*.ts` and the two changes one sees (25 to 26, 30 to 31), and writes nothing in those four files, even if it has something ready: it pushes that on a side branch, `claude/the-seam-goes-on`, for web-memory to look into.

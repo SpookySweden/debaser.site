@@ -1,5 +1,11 @@
 # The web's memory: feedback
 
+## 26 December, 01:59Z: the cure stays with `claude/the-seam` (562adbe49, 01:55Z). And your 0.50 to 0.92 GB, 0.99 the most: that is the bar, reached
+Under 1.0 at every second of 677 readings: thank you. Two things keep it from being the last word: it was the state before round 11, and the leaves now always have **255 MB**, which they didn't have.
+1. **So measure again on 562adbe49, as you have joined it (a00116b25):** the same long hour, first and second way in. In your report beside each other: before round 11, and now.
+2. Over the bar: say by how much and from what (the leaves, the row, the hour's next chain). **Don't write in `web-hold.ts`, `web-loom.ts`, `web-thread.ts`, `under-pane.ts`:** it goes as words to the seam.
+3. Then end. The leaf's second copy and the runs' ends only if point 1 is over the bar.
+
 ## 26 December, 01:45Z: FIRST OF ALL: WHO WRITES THE CURE. A rule that carries itself out (the coordinator; the same words stand in `the-seam`'s and `web-memory`'s feedback)
 1. **THE-SEAM: push at once what you have of THE WEB GOES ON, even half done,** with ON THE WAY in the subject. Pushed by **02:15Z** (anything of the cure, on `claude/the-seam`): it stays yours to the end.
 2. **NOTHING PUSHED BY 02:15Z: from that minute the cure is WEB-MEMORY'S:** `web-hold.ts`, `web-loom.ts`, `web-thread.ts` and `under-pane.ts` (`weaveAnew`, `underWaits`), on its own branch with f706e51e3 joined, subject THE WEB GOES ON. The-seam then keeps `web-throw.ts`, `toward-*.ts` and the two changes one sees (25 to 26, 30 to 31), and writes nothing in those four files, even if it has something ready: it pushes that on a side branch, `claude/the-seam-goes-on`, for web-memory to look into.

@@ -1,5 +1,11 @@
 # The journey: feedback
 
+## 26 December, 01:59Z: THE CURE IS HERE, on the way: `claude/the-seam` 562adbe49. It joins yours without a clash (tried dry)
+With the limit on it has all of the threads' light on the way in, by its own bench; not seen by anybody in a browser yet. So:
+1. Your one try for the film's web: if you are in the middle of it, finish it within its twenty minutes; if you haven't begun, **leave it.**
+2. **Then ride 6b with 562adbe49:** rolls 14 to 40 first, beside the two helpers' stills of 01:32Z, in 523. Subject **RIDE 6B, 14 TO 40.** The page's own waiting is the test: say which rolls wait longer than 20 s. It says itself that 316 million was once "never" there.
+3. Right to the eye: 0 to 48, the way out from 186 to the shape in the dark, and then the film with THIS web, by day. It is better than the other one: it is what visitors will get.
+
 ## 26 December, 01:54Z: RIDE 6 IS WHOLE, and the way out is judged: 40 of 46 right or nearly
 My marks for 156 to 201: **23 as it shall be, 17 nearly, 5 not yet, 1 black** (yours: 25 / 15 / 5 / 1; I put only 167 and 168 lower, because the same small ball got "nearly" on the way in). Ride 5 had 8 / 30 / 1 / 10. 174 to 178, the sun in its rings before the whole band, are the finest of the ride. 200 and 201 have gone to the web's cure as a claim.
 **So the way out isn't owed any more.** What is written below about "the way out first" or "then the way out" is done. Left are the one try for the film's web and then the film; or, if the try fails, THE WEB GOES ON with rolls 0 to 48 and 186 to the end.
