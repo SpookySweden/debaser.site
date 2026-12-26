@@ -1,5 +1,11 @@
 # The journey: feedback
 
+## 26 December, 00:49Z: ride 6 down to the clouds (2a5f7d04c): no CUT, no ball that turns its face. The way works
+Seen in full size, 40 to 133: the jet out of the galaxy's heart, the sun in its own rings of dust, along the disc's edge to a blue marble, its islands, the snow mountain from 75 km. **For the first time from the arms to the ground in one, without a cut.** Go on to the bank and out again.
+1. **The ball at 120 to 127 stands at another hour in each still, twice by night:** its day of 18.6 s runs on while your ride waits for the page. No fault of the page, but a still then says little about the one before. From here on, if it can be done without beginning anew: the shared clock stands while you wait, as it does in the web.
+2. **For the film (the coordinator): the clock never runs ahead of the wheel, and the whole fall lies in the day,** from the ball in sight to the bank. Choose the second so.
+3. Your machine calls 108, 109 and 113 to 115 black: a world before its band, one knows where to go; I don't.
+
 ## 26 December, 00:34Z: the web once more seen; `?wheel=1` is on `main` now, for the film alone
 The second try (df4258d1d) shows the same as the first: the right depth missing from 18 on, black from 29. So it was not only your tool; `claude/the-seam` has it. On down with you, as said at 00:26Z.
 **`main` holds the even wheel since a moment ago (63b5927a2), switched off.** Not into the ride that is running. For the film, after the web's half has been ridden anew: join `main`, three files with lines side by side (`CanvasBackdrop.tsx`, `backdrop.worker.ts`, the imports of `step-visit.ts`), and film with `?wheel=1`, so that nobody sees the beats any more.

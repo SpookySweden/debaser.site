@@ -248,3 +248,47 @@ Don't choose another star or another cloud for the film to get round it: the own
 - For each film a line of numbers for EVERY picture: fine edges, the darkest fifth, how much changed from the picture before. Look at its worst five pictures yourself before you say READY.
 - **Films and large sheets are not for the repository's history.** Two films of 16 and 21 MB are in your branch now. Hand the next ones over as files of the run (`--keep`), and tell me when you report: this branch comes to `main` as one commit without them.
 - Your report's head is still that of round 4. Put round 5 and 6 at the top.
+
+## 00:45Z, 26 December: NEBULA HAZE (be301ecc7): chosen. A TENTH of the thin gas; and the folds come back, with a measure
+An excellent sheet, and the numbers beside it are just what was needed. I went through all four clouds.
+
+**1. The thin gas: A TENTH** (`between`, `least` and `dust` at 0.1 of what they are). Build that now. Black space, sharp walls, and by the star a small blue light that says where it stands. "None" loses that light; a third is still a veil in clouds 1 and 2. "Near suns alone" changes hardly anything beside the plain third, so leave it out: one rule less.
+
+**2. The folds must not be calmed away: in cloud 1 they ARE the cloud.** With a tenth and `calm` 0.5 it is an empty black room at 0.52, 0.46 and 0.43, where today's page shows a pillar and threads. In your row "none, folds not calmed" they stand there again, finer than today's page: cloud 1 at 0.46 and 0.43 is the best picture on the four sheets.
+**But not so much light with them.** At 0.6 in clouds 1 and 2, and by the star in cloud 2, the same row burns out into pale masses. *What I read:* the folds go into an exponent, so sharper folds are also brighter ones on the whole. They should give SHAPE and not more light: the same light as with `calm` 0.5 on the average, gathered into the threads, with black between them.
+
+**A second small sheet, truths only, then I choose again at once (NEBULA FOLDS):** all four clouds, the same stops, a tenth of the gas in every row:
+- `calm` 0.5 (what you build now);
+- `calm` 0, the light brought back to that average (by the mean of the exponent, one number for the law, not one for each picture);
+- the same with `calm` 0.25;
+- `calm` 0 with half that light.
+Beside the darkest fifth and the fine edges please also the brightest fifth: it should not be above today's page.
+
+**A fault in the folds themselves, on the way:** in cloud 1 at 0.6, "none, folds not calmed", right of the middle, there are straight cuts and a cracked patch, like broken glass. With `calm` 0.5 nobody saw them. Find them before the folds go in.
+
+Meanwhile 2 and 3 of round 6 (no fog between stops; the drawn-out fold) go on as they are.
+
+## 00:46Z, 26 December: your report 5 read (d445ebd22): three corrections to what I had asked, for whoever takes round 6
+A model of a report: what isn't proved stands there as not proved. It changes three things in round 6:
+
+1. **The fog between stops: my recipe was wrong, yours is right.** Letting the last picture stand on holds walls of ANOTHER place, and gave the biggest jump of the film (29 of 255 against 13). Don't try it again. What you name instead is the way: **the walls themselves looked at anew, coarsely, and in time.**
+   - As the wheel turns, where it will stop is known. The first thing asked of the helper is one quick picture for THAT place with the walls alone, in coarse dots (a quarter of the dots each way is a sixteenth of the work), before anything finer. It goes up as it comes, and the finer one takes its place in the same frame, so nothing jumps.
+   - It is the more needed now that the thin gas goes down to a tenth: the gap between two stops will no longer be violet fog but black, and a cloud that goes out altogether.
+   - Hold it by what you measured: the greatest change of the mean from a picture to the next no more than today's page has on the same ride; and by the walls: in every picture at least half of the fine edges the TRUTH has at that place, seen at the same coarseness.
+2. **The corner at 0.79 is the cloud's own ledge.** The truth has it, so I take that back; and `steady` stays out, for you tried it on fourteen pictures and it brought none nearer. Only the wide dots make a box of it: fine if they have gone finer by the time one stands.
+3. **Fine edges are held against the truth and not against today's page,** which counts its own torn dots and the galaxy behind. You're right.
+
+**Left over from round 5, in this order after the round's own points:** fine edges between 1.7 and 0.8 at a quick stop (a tenth to a third of the truth's); the way in at 480 x 258, one in twenty (+0.49 and +0.88, 0.5 allowed); the memory ride that never went far out, so what is given back out there is still unknown.
+
+The order of round 6 now: a tenth of the gas, built; the quick coarse walls; the drawn-out fold; the small sheet NEBULA FOLDS as soon as it can be drawn, for me; the brown wall; then the film.
+
+## 00:47Z, 26 December: for NEBULA FOLDS: with less haze the walls read as ROCK; and the black must not be empty
+Seen by the one who runs all this, on `haze-cloud-3.jpg` in full size, and I agree with both:
+
+1. **From "a third" down to "none" the red walls of cloud 3 have hard edges, one dull skin and dark cracks: a cave, not gas.** Under the haze nobody saw it. In the two rows with the folds left alone it is gas again: threads fray off, and light goes through. So the folds are needed here as well, not in cloud 1 alone.
+   What makes a wall read as gas, and what the sheet should show:
+   - **light THROUGH the rims:** where a wall is thin, at its edge and in its frayed heads, the light behind it comes through, so the edge is brighter than the face, and warmer; no hard outline anywhere;
+   - **heads and rims fray** into threads that thin out to nothing, instead of ending in a cut;
+   - **the face is not one skin:** its light goes by how the gas lies toward the sun and how deep one sees into it; dark cracks are places where cold gas stands before it, soft at the edges, and not drawn lines.
+   Please add ONE row to the sheet: a tenth of the gas, `calm` 0 with the light brought back to the average, AND light through the rims. *Guess:* the law has this for what is seen from afar (`stream`, the skins) and it is lost inside through `calm`, or by how near gas counts. Look there before you make anything new: it should be the same law, near and far.
+2. **The black must hold stars.** On a sheet of truths they are left out on purpose. On the page the galaxy's band, its suns and the other clouds have to stand in that black, as in today's row, which lives by them; dimmed and reddened only where dust is before them. When you build the tenth in, look at that first: a black that stays empty on the page is a fault. A still of each cloud by the star, today beside new, is enough to show it.

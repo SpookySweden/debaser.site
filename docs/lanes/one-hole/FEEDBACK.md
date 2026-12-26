@@ -262,3 +262,37 @@ At 30 pictures a second a third of them still falls to each picture. At other pa
 **Its own claim:** three pages of the same moments: one from 31:00 at 30 pictures a second, one from 31:20 at 60, one from 31:40 at an uneven 13 to 40, one of them with a roll in and out on the way. At twenty common moments after that **the dots of all tiny rings are the same: 0 apart.** (Compare the rings' dots, not whole pictures: today's map itself still differs by what was drawn before, and another lane is mending that.) Break it once by the count of pictures and once by the old allowance.
 Your claims AT REST and BY TURNS go by the count: change them to the law. The owner's film changes by single cells of the rings; it needn't be made again for that.
 **Push it so that it can be taken by itself:** on `claude/new-ending`, one commit, only `one-hole-map.ts` (and `one-hole.ts` if need be) and the check, title beginning `HOLES: `.
+
+## 00:37Z, 26 December: the other ways of seeing, from a second reader's look at 386bbb633 with both switches on
+Other universes (457, 461, 470), whole and at rest, two and four panes, and `omega-laws` were looked at there and are right. Two finds.
+
+### 7 of the ending, a MUST, before `ENDING READY`: WEIGHT is wrong in it
+WEIGHT is a map of what weighs, not of light. Today a hole is the top of its scale, a pale disc. In the new ending a hole is black with coloured rings, as if it weighed nothing: `massPane` in `sim.ts` draws the whole picture of LIGHT and then only puts it on the scale (`weighLight`), and black has no light. The same would be true of the great dark itself, the heaviest thing there is.
+**So in WEIGHT the ending draws its own chart and none of the light:** no rings, no bent light, no gold and no red (they weigh next to nothing), no `weighLight` over it.
+- **The great dark:** all of it, up to the edge as it stands in each row (`layLine`, swellings and necks with it), at the TOP of the scale. Before it a halo of its pull, falling off evenly outward and reaching the farther the more it has taken (`massIn(shellAt(t))`), so that one sees it grow heavier and not only wider.
+- **The holes:** each a disc at the top of the scale, as `putMass(..., hole = true)` draws them today, at the places and sizes the ending has them. One that flows into the dark flows into it here too: same tone, so no seam.
+- **The galaxies and the web:** small round weights as today, at their drawn-out places. Where the threads are pressed together it is thicker, and that shows by itself. If today's sheet (`weighWeb`) can't be laid drawn out at a fair price, leave the sheet out and lay each galaxy and grain of dust as its small weight; say which you did.
+- **From one to the other:** at the turn (36:00) today's chart passes into this one without a jump, and at the end into what WEIGHT shows of the black today.
+**Its claim:** in WEIGHT at 46:00, 49:00 and 50:12, resting and whole, dark from the left and from the right: the mean tone of the dark is not under that of anything else in the picture, every hole is brighter than what lies round it, and no cell has a colour that is not on WEIGHT's scale. Break it by today's way.
+
+### 8, smaller: HEAT and GASES say what they say of everything
+The rings keep their orange, and the ending's dust its blue, where all else has that view's colours. Each view reads the one thing we know of a ring's star, its heat (0 to 1), in its own way:
+- **HEAT:** by the view's own run (`eyeOf('heat', palette).scale`, `along`), cool to hot. The band before the dark goes the same way: as it reddens it gets cooler and then falls out of the view altogether; its last blue points are not seen there.
+- **GASES:** three gases for three heats: sulphur's red for the cool, hydrogen's gold, oxygen's teal for the hottest, passing over from one to the next. The ending's dust in the dyes `darkmatter.ts` gives the map's dust in this view (`GAS_DYES`), in HEAT likewise (`HEAT_DYES`).
+That is another table of 65 inks for each view and no more work for a picture. What is kept from picture to picture (the tiny rings, the inks) must be made anew when the view changes. If it turns out dear after all, say so and leave it.
+**The rings' half of 8 is a matter of the holes on today's map as well:** push it as a commit of its own, title beginning `HOLES: `, apart from the ending's dust and band. NATURAL and off stay as they are, cell for cell.
+
+### 9 of the ending, a MUST (00:42Z, 26 December): PARALLEL's other panes
+`renderCyclical` in `sim.ts` sets `SHEET.flat` once, by the first pane, and every pane is drawn with it. PARALLEL's panes stand at different moments of the cycle, so while the first is in the new ending the others are drawn as if they didn't go round either (and the other way about).
+**Seen**, at 386bbb633 with both switches on, four panes, 480 x 270, each pane 32,400 cells, the picture as it is against the same with the sheet set for each pane:
+| The first pane at | The second shows | Cells apart in the second |
+|---|---|---|
+| 42:12 | 57:12 | 429 |
+| 43:00 | 58:00 | 1,259 |
+| 44:12 | 59:12 | **4,603** |
+| 44:36 | 59:36 | 1,096 |
+| 48:36 | 3:36 of the next | 391 |
+
+That is the small universe of the crunch and the opening, which is seen many times over: its neighbours are missing. At other moments nothing shows, because PARALLEL looks from the resting camera: two panes at 47:00 and 30:00 are the same to the last cell, so that pair proves nothing.
+**The mend:** in the loop over the panes, before the pane's view is asked for (`viewAt` reads the sheet too): `SHEET.flat = pane.rails.flat === true;`, and after the loop back to the first one's. With `MASS.on` off nothing changes.
+**Its claim:** four panes with the first at 42:12, 43:00, 44:12 and 48:36: every pane is the same as that pane with the sheet set for it before anything of it is asked, 0 cells apart. Break it by today's line: it must fail at 44:12.
