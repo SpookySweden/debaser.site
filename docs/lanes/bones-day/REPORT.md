@@ -11,8 +11,9 @@ Branch `claude/bones-day`: the newest `claude/round-ground` (445adec1a), `claude
 5. **Rock is stretched down every wall like hung cloth** (160 m, 17 m). The ground's grain is laid from above; until now there were hardly any walls to show it.
 6. **Some small rivers run in a gutter** (`stills/town-in-a-gutter.png`, second pass): on 6 m land 6 to 10 m of ground stand close on both sides, while 40 m aside it lies 2 m *under* the water; the rim of the cut then has teeth. The landing's rule avoids such places; the land has them all the same. For the bones' lane. `Temp/bones-day/4-trench.cjs` shows any place.
 7. **A coarse sample's slope no longer says well where rock lies.** See step 2.
-8. **A hand's lake holds too little and fills too early** in a deep valley: `round/lake.ts` takes bed and sill from the ground's mean, which lies over the river now (at the town, nine in ten: 45 m at level 5). Found by reading, not by running. `lanes.md` has the list of who asks for water's height, and which are right.
-9. **JOINTS is red at 1.6 km** in the bones' own check (their word, 19:36Z): not looked into here.
+8. **A hand's rock dams no lake any more.** `check-hand-lake`: six claims red that hold on the line today (ABOVE, HELD, SILL, TIME, SAME, FITS): "one rock: no lake". `round/lake.ts` takes bed and sill from the ground's mean, which lies over the river now; that is the likely cause, from reading. The check also stands at another landing than before, and the two weren't told apart. `lanes.md` lists who asks for water's height and which are right.
+9. **By METRE's own check the water climbs in 10 places** of 7,661 knots (0 on the line). Not looked into.
+10. **Rivers on dams** (1.7 in 100 at 97 m) are the bones' own open fault, their word of 22:51Z.
 
 ## The worlds of the hour: NOT WON (`stills/hours/`, left without, right with; the newer bones; each landing chosen anew by the hour's own rule)
 | Universe | 3 km | 700 m | 160 m | The bank | |
@@ -65,13 +66,28 @@ The rivers' own cuts (`cutsOf`) replace the guess in the bench's record and in t
 | tables | 1,427 m, in the river | 6.9 km off | a river 68 m wide, 482 m |
 
 **Why the film's gorge isn't where it was** (`4-gorge.cjs`, second pass' bones): within 3 km of the old stand land rises and falls by 584 m without the bones and by 372 with them, for the river there may cut only some 60 m. At the new landing it is 464 without and 1,368 with.
-**The door** (`four-ways.md`). Off, 89 of 1,008 places differ between the door and the pieces, on, 143. The new part of it, the door without bones from COUNTRY up (up to 518 m), **is mended:** whoever grows a piece lays the bones into it (`bones.ts` bonesIn), and door and ladder read that. The rest was there before and is the line's.
+**The door** (`four-ways.md`). Off, 89 of 1,008 places differ between the door and the pieces, by 67 m at the most; on, 143, by 210, and by 518 above COUNTRY. **The door without bones is mended:** whoever grows a piece lays the bones into it (`bones.ts` bonesIn), and door and ladder read that. Asked again: 123 places, 14 m at the most (`measure/6-four-ways.txt`). The rest was there before and is the line's.
 
 ## The board (before: a2079d1fc)
 **With the newest bones, from the film's new landing (`boards/newest-bones/`): no view is worse. Kept:** ball, map, coast, the bank, the river close by. **Better:** 15 km, 3 km, 700 m, 160 m, 17 m.
 **The two others with the newest bones** (no "before" was drawn there): `stills/tables-newest-bones.png`, golden tops, dark rims, a river in bends, the finest country of all three from 15 km to 160 m; its bank is a gravel bar with the water far off. `stills/town-newest-bones.png`, a green valley of many folds, good down to the bank.
 The same board with the second pass' bones (`boards/new-landing/`) had one worse row, the river close by. From the old stands (`boards/old-stands/`) six of ten are worse, for the river has moved away from under them; by FEEDBACK 19:47Z that decides nothing.
 **Crisp edges fall** (`numbers.json`): great smooth slopes where woods stood.
+
+## The checks, with the bones on and on the line today (445adec1a)
+| Check | With the bones (newer ones, 55d2ce09f) | On the line |
+|---|---|---|
+| `land-beds`, `record-above` | hold | not run |
+| `hand-lake` | 8 red (above, 8) | RIVER and NOBODY red |
+| `metre` | RIVER red (above, 9); OFF red | OFF red, the same |
+| `world-ladder` | BENDS (1.39 where 1.44 was), MEANS (1.4 to 11.7 in 100, 0.2 to 0.4 before), RIVERS (0.9 in 100 steps climb) red; OFF red | OFF red, the same |
+| `lands-together-2` | DOOR red: `fly-the-land-grow.ts` reads the land past the door | the line's file, not run there |
+| `fly-the-land` | 4 red: FIRST (the sky's thread stood still for 1.1 s, on a busy machine), ANY (97 of 1,072 pictures with a hole at the foot), the page against old packed files | not run |
+| `things-anywhere` | PORT, WATER and THREAD red, though 0 of 25,144 things are unlike; four more judged nothing: they want the bench's squares first | not run |
+| `land-record`, `four-ways` | the first judged nothing, for want of squares; the second green, both planted faults seen | |
+
+**The ladder's MEANS and RIVERS measure the ground's mean;** the bones keep the river in its line, and their own check (`check-land-bones` FIT, RIVERS) asks that. So these two want new words, or the land isn't what they think; whose, the bones' lane should say.
+**Types and lint** are clean. `npm run verify` and the site-wide checks weren't run.
 
 ## Lanes that hadn't joined when this began (`lanes.md`)
 Record alive, things anywhere and a world from afar hold on the new land in every claim that was run, once the files are made anew and the cuts are the rivers' own. About half of their heavier claims were not run.
