@@ -40,7 +40,7 @@ const PLANTS = {
   'a small ring on its disc': ['one-hole.ts', 'RING.inner + 0.3 * tiny(r)', '0.6', /TURNS/],
   'a full ring for all': ['one-hole-map.ts', '/ (taken + STARS.few)', '/ Math.max(1, taken)', /FED/],
   'one side only': ['one-hole.ts', 'if (bright < 0.05) continue;', 'continue;', /BEHIND/],
-  'light made out of nothing': ['one-hole.ts', 'if (part < 1 && luck(x, y, 71) >= part) return NOTHING;', '', /CIRCLE/],
+  'light made out of nothing': ['one-hole.ts', '(part < 1 && lucks[j] >= part * 0x100000000) || ', '', /CIRCLE/],
   'as hot everywhere': ['one-hole.ts', 'hot = c01((RING.ring + RING.uneven - rho) / (RING.ring + RING.uneven - inner))', 'hot = c01(0.9)', /HEAT/],
   'the short way goes wrong': ['one-hole.ts', 'const rho0 = RING.ring + from[body ? at + 9 : at + 5];\n    const p0', 'const rho0 = RING.ring + from[body ? at + 9 : at + 5] * 0.999;\n    const p0', /SHORT WAY/],
   'all rings alike': ['one-hole-map.ts', 'return v * Math.sqrt(v);', 'return 0.7;', /DIFFER/],

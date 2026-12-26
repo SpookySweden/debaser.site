@@ -13,7 +13,7 @@
  *   AT REST: the tiny rings of the resting map, worked out every tenth of a second, are never behind by more than what changes from one picture to the next in any case;
  *   BY TURNS: a third of the tiny rings and hardly more is worked out in one picture, but where the map spreads by a step;
  *   BOXES: bending box by box gives the picture that bending all of it gives, cell for cell;
- *   STORE: the kept ways of the bend, asked for in far more sizes than fit, never take more room than they may, and the pictures are those of a store without a limit, cell for cell;
+ *   STORE: however many sizes are bent, nothing is kept of it but the two lists, which never grow, and every picture is the one that asking cell by cell (`wayAt`) gives;
  *   LET GO: thirty seconds into the next cycle nothing holds the old one any more, with today's ending and with the new one;
  *   BLOCK: with THE DRAWING OUT a place has the same date at every depth (x 0.5: 47:57).
  * Plants (each must fail its own claim). Run: node Temp/check-omega-one-hole-dark.cjs
@@ -38,7 +38,8 @@ const PLANTS = {
   'by the count of pictures': ['one-hole-map.ts', 'const f = Math.max(body.from, momentIn(ask.f * seconds, body.id) / seconds);', 'const own = tinies as unknown as { count?: Map<number, number> }; own.count ??= new Map(); const count = (own.count.get(body.id) ?? 0) + 1; own.count.set(body.id, count); const had = tinies.all.get(body.id); const f = had !== undefined && (count + body.id) % 3 !== 0 ? had.then.f : ask.f;', /EVERYBODY/],
   'nearly the same view': ['one-hole-map.ts', 'kept.look.some((v, k) => v !== look[k])', 'kept.look.some((v, k) => typeof v === "number" && Math.abs(v - (look[k] as number)) > (k === 2 || k > 4 ? 0.01 * v : 1))', /EVERYBODY/],
   'a box too small': ['one-hole.ts', 'SUMS.boxes.push(a0, a1, b0, b1);', 'SUMS.boxes.push(a0, a1 - 1, b0, b1);', /BOXES/],
-  'the newest goes first': ['one-hole.ts', 'kept = { half, way, used: WAYS_KEPT.turn };', 'kept = { half, way, used: 0 };', /STORE/],
+  'a luck rounded': ['one-hole.ts', 'CELLS, { luck: new Uint32Array(', 'CELLS, { luck: new Float32Array(', /STORE/],
+  'a wisp from the next row': ['one-hole.ts', 'const row = at[y + half] * wide;', 'const row = (at[y + half] + 1) * wide;', /STORE/],
   'the inks are kept': ['one-hole-map.ts', '  inksDone();\n', '', /LET GO 0/],
   'the last ring is kept': ['one-hole-map.ts', '  done();\n', '', /LET GO 1/],
   'the moment aside is kept': ['one-hole-map.ts', 'if (aside) Object.assign(ASIDE, { cycle: null, f: -1 });', '', /LET GO 1/],
@@ -404,31 +405,35 @@ claim('BOXES: the same picture', () => {
   return `${cells} cells alike`;
 });
 
-claim('STORE: the kept ways never take more room than they may', () => {
+claim('STORE: nothing is kept of the bend but two lists', () => {
   const [w, h] = [600, 323];
-  const [own, free] = [false, true].map((free) => engine((file, source) => {
+  const [own, plain] = [false, true].map((plain) => engine((file, source) => {
     if (!/cyclical[\\/]one-hole\.ts$/.test(file)) return source;
-    let text = plant !== undefined ? source.split(plant[1]).join(plant[2]) : source;
-    for (const [from, to] of [['const WAYS_KEPT = {', 'export const WAYS_KEPT = {'], ...(free ? [['most: 4_000_000', 'most: Infinity']] : [])]) { assert.ok(text.includes(from), from); text = text.replace(from, to); }
+    let text = plant !== undefined && !plain ? source.split(plant[1]).join(plant[2]) : source;
+    for (const [from, to] of [['const CELLS = {', 'export const CELLS = {'], ...(plain ? [['const kept = Math.abs(y) <= half;', 'const kept = false;']] : [])]) { assert.ok(text.includes(from), from); text = text.replace(from, to); }
     return text;
   }).lib('cyclical/one-hole.ts'));
   const dots = random(5);
   const sky = Uint32Array.from({ length: w * h }, () => (0xff000000 | (dots() * 0xffffff)) >>> 0);
-  let [most, sizes, asked] = [0, 0, 0];
-  // (In to a hole and out again, twice: sizes thrown out are asked for once more.)
-  for (let k = 0; k < 480; k += 1) {
-    const u = (k % 240 < 120 ? k % 120 : 119 - (k % 120)) / 119;
-    const [a, b] = [own, free].map((o) => { const px = sky.slice(); o.bendCells(px, w, h, 300, 160, 4 * 25 ** u, k % 2 === 0); return px; });
-    assert.equal(apart(a, b), 0, `picture ${k}: ${apart(a, b)} cells differ`);
-    const { all, cells } = own.WAYS_KEPT;
-    assert.equal([...all.values()].reduce((sum, one) => sum + one.way.length, 0), cells, 'the room is counted right');
-    most = Math.max(most, cells);
-    asked += 1;
+  const room = () => Object.values(own.CELLS).reduce((sum, v) => sum + (v.byteLength ?? 0), 0);
+  let [first, pictures, largest] = [0, 0, 0];
+  // (Past three holes, one of them off the picture; in to each and out again, till it is far larger than the picture.)
+  for (const [cx, cy] of [[300.4, 160.7], [40.2, 300.1], [-210, 100]]) for (let k = 0; k < 60; k += 1) {
+    const ring = 1.2 * 700 ** ((k < 30 ? k : 59 - k) / 29);
+    const [a, b] = [own, plain].map((o) => { const px = sky.slice(); o.bendCells(px, w, h, cx, cy, ring, k % 2 === 0); return px; });
+    assert.equal(apart(a, b), 0, `a ring of ${ring.toFixed(1)} cells at ${cx}, ${cy}: ${apart(a, b)} cells differ`);
+    if (first === 0) first = room();
+    assert.equal(room(), first, 'what is kept grows');
+    largest = Math.max(largest, ring);
+    pictures += 1;
   }
-  sizes = free.WAYS_KEPT.all.size;
-  assert.ok(free.WAYS_KEPT.cells > 2 * own.WAYS_KEPT.most, `more is asked for than fits: ${free.WAYS_KEPT.cells}`);
-  assert.ok(most <= own.WAYS_KEPT.most, `${(most / 1e6).toFixed(1)} million kept, where ${own.WAYS_KEPT.most / 1e6} may be`);
-  return `${sizes} sizes in ${asked} pictures, ${(free.WAYS_KEPT.cells / 1e6).toFixed(1)} million cells of ways: at the most ${(most / 1e6).toFixed(1)} million kept, every picture the same`;
+  assert.ok(first > 0 && first < 2.7e6, `${(first / 1e6).toFixed(1)} MB kept`);
+  // (Every luck that is kept is the very one.)
+  const { half, luck, far } = own.CELLS;
+  let lucks = 0;
+  for (let y = -half; y <= half; y += 1) for (let x = -far[y + half]; x <= far[y + half]; x += 1, lucks += 1) assert.equal(luck[(y + half) * (half * 2 + 1) + x + half], own.luck(x, y, 71) * 2 ** 32, `the luck at ${x}, ${y}`);
+  assert.ok(lucks > 100000, `${lucks} lucks`);
+  return `${pictures} pictures, rings of 1.2 to ${largest.toFixed(0)} cells past three holes: the same as cell by cell; ${(first / 1e6).toFixed(1)} MB kept from the first to the last, ${lucks} lucks, none rounded`;
 });
 
 /** The cycle on show gets a weak hand on it at 28:00; from there into the next one, a few pictures a minute; then the engine clears up. (`WeakRef` from `globalThis`: the library the checks compile with doesn't know it.) */
