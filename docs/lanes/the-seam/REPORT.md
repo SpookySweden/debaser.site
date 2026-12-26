@@ -43,7 +43,7 @@ and the galaxy's pull, which is meant, but was all there from the first picture 
 ## THE CURES
 | What | Where |
 |---|---|
-| **One light for one matter:** the double count is gone; leaves are drawn from their dots only from 3.4 to 4.8 times nearer on, by degrees and by nearness alone; till then in parts that are lines (see LINES AND NO DOTS) | `web-throw.ts`, `scripts/web-kernel/weave.c` |
+| **One light for one matter:** the double count is gone; leaves are drawn from their dots from 2.2 to 3.2 times nearer on, by degrees and by nearness alone; till then in parts that are lines (see LINES AND NO DOTS) | `web-throw.ts`, `scripts/web-kernel/weave.c` |
 | **One cloth:** the galaxy's web is asked for, bent, slid, drawn together and inked as the map's is, by an eye as far off | `toward-make.ts`, `toward-pane.ts`, one line in `under-hairs.ts` (the bend handed over) |
 | **Its own comes from nothing:** each of its threads sets out from where the map has it (`setsOut`), and goes to where the galaxy draws it between 10.5 and 1.1 million light-years, by nearness alone, the same out as in; so do the darker ground and what is hot | `ownAt` in `toward-make.ts` |
 | **Near a galaxy black is right:** the map's web, where it still has to stand for the other, gets darker as one comes nearer, down its own inks (gold, rose, violet, black: no olive) | `veilAt`, `INKS` |
@@ -79,4 +79,6 @@ Each part of a leaf now carries which way its thread runs and how far it is to t
 | 3 | 0.94 | | 448, 8,001 |
 | 3.6 | 0.92 | | 262, 6,544 |
 
-**The leaf's second list of dots can't go:** from some 4 times nearer on lines are no cloth any more (single strokes, crosswise), and there drawing it whole is quick (0.1 to 0.7 s). The finer leaves set out from it as well.
+**CRISP TO THE LAST HAIR:** whatever has some matter is a line about a cell wide, however near one is; only the thinnest haze is laid as broad as from its row to the next (else a hollow is a grid of dots). The first try laid heavy parts as broad strokes: a knot was a heap of grey tubes (`crisp-from-near.jpg`: left round 11, right now).
+
+**The leaf's second list of dots can't go:** from some 2.5 times nearer on single strokes lie crosswise in the hollows, so from 2.2 to 3.2 times the dots take over, as in round 11. The finer leaves set out from it as well.
