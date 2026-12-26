@@ -22,7 +22,7 @@ import {
 import { rideOrbit } from './storms';
 import { inGulf } from './long-roll';
 import { nearly } from './near-ways';
-import { byDay, flyToWorld, standOnWay, stayByDay, turnOnWay, wayTurns, waysHold } from './world-way';
+import { byDay, evenHold, flyToWorld, standOnWay, stayByDay, turnOnWay, wayTurns, waysHold } from './world-way';
 import {
   NEAR_LEAST, NO_MOON, PITCH_MOST_CLOSE, PITCH_MOST_ORBIT, aimAt, aimExactly, clampPitch, ease, face, facingFrame, galaxyCamera, orbitAt, projectNear,
   rulerAt, stretched, turnToward, visitAt, visitTarget,
@@ -291,7 +291,7 @@ function easeZoom(visit: Visit, still: boolean, out: number, slow = Infinity): v
   const next = Math.abs(was) > 1e-4 ? goal + was * (1 - ROAD_EASE) : goal;
   // (NEAR WAYS: a roll that carries farther sets off no faster than a short one: by its first pictures alone a sun close by was flung out of the view.)
   const long = nearly('long') && visit.heart === undefined && visit.spot === undefined && (visit.planet >= 0 ? visit.way !== undefined && visit.shown > 5 * (visit.first ?? 1) : inGulf(visit.shown));
-  const top = (long ? CALM : MOST_ZOOM) * (visit.way === undefined ? 1 : waysHold(visit));
+  const free = long ? CALM : MOST_ZOOM, top = visit.way === undefined ? free : EVEN_WHEEL.on ? evenHold(visit, free) : free * waysHold(visit);
   const most = top + (ROLL_PACE - top) * out;
   // (EVEN WHEEL: by the one law, where the wheel sent it; it sets off softly by itself.)
   const soft = visit.under !== undefined && visit.under < SOFT_UNDER;

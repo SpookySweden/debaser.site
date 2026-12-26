@@ -176,6 +176,12 @@ export const byDay = (state: StarState, visit: Visit): boolean => nearly('way') 
 /** How much of a roll's own speed is left where the view is late to a world's day side: a quick hand's rolls play out a little after it, or it saw the night come up. */
 export const waysHold = (visit: Visit): number => (visit.zoom < visit.shown && wayTurns(visit) ? 1 / (1 + (visit.way?.late ?? 0) / HOLD) : 1);
 const HOLD = 0.35;
+/**
+ * EVEN WHEEL: a glide takes that for the fastest it may go, and told anew in every picture it was another pace in every picture (four rolls a second fell to two thirds of their mean). So there it is told once for the whole way in, till rolls
+ * are short beside the world (`short`, in its arrival distances): however quick the hand, no faster (its logarithm, a step) than the view comes round to the day side in time from wherever it looked. `free`: how fast it might go else.
+ */
+export const evenHold = (visit: Visit, free: number): number => (visit.zoom < visit.shown && arrivals(visit) > EVENLY.short ? Math.min(free, EVENLY.most) : free);
+const EVENLY = { most: 0.02, short: 5 };
 
 /** Each sky's own pace of time by a world, as it was in the last step. */
 const EASES = new WeakMap<StarState, number>();
