@@ -5,7 +5,7 @@ The new holes (`ONE_HOLE.on`, `app/lib/backdrops/cyclical/one-hole.ts`) are on m
 
 **Yours alone:** `one-hole.ts`, `one-hole-map.ts` and `Temp/check-omega-one-hole-dark.cjs`, `Temp/check-omega-one-hole.cjs`, `Temp/check-omega-holes-first.cjs`. In `sim.ts` only what is asked and drawn for the holes (`holesAsk`, `inkThen`, the block from `const holes =` to `drawBodies`). Another lane works on the ending (`claude/new-ending`): `mass-*.ts`, `drawing-out.ts`, `drawing-in.ts` are its. What those files take from yours (`bendRound`, `drawBodies`, `shownNow`, `addBehind`, `isBehind`, `layBehinds`, `ringOf`, `fallingAt`, `LATER`, `HEATED`) keeps its name and its meaning.
 
-**Four commits, each pushed by itself as soon as its own check is green, in this order.** Each claim is seen red first, by a plant in the check. In each commit say what you counted, and whether the pictures are the same cell for cell.
+**Four commits, each pushed by itself as soon as its own check is green: 1 first, then as below; 2 as soon as its cause is known.** Each claim is seen red first, by a plant in the check. In each commit say what you counted, and whether the pictures are the same cell for cell.
 
 ## 1. The store of bent ways never lets go (`HOLES: ` first of all, it is awaited)
 `waysOf` in `one-hole.ts`: past its limit a new entry goes in with `used: 0`, so it is the first among those unused for longest, and the loop stops at `one === kept` before it has thrown anything out. From then on every new size is kept for ever: up to 109 MB at 600 x 323 while one zooms past holes.
@@ -14,8 +14,7 @@ The new holes (`ONE_HOLE.on`, `app/lib/backdrops/cyclical/one-hole.ts`) are on m
 - Only if the zoom turns out too dear on the owner's machine (you will hear it in FEEDBACK.md): leave out of a table the corners outside its circle and its outermost ring, where a way is a cell or none.
 
 ## 2. The old universe is held in the next one
-With the holes on, ten minutes into the next cycle +26 and +32 MB of number lists are held more than with them off (at other times +2 to +8). Single places keep the last thing they were asked for, and with it the state and the whole cycle, till they are next written: look at `LAST`, `INKS`, `NOW`, `ASIDE` in `one-hole-map.ts`. Which it is, is being measured and comes into FEEDBACK.md; you may be sooner.
-- Let go of them when the cycle is another one, or when the holes stop being drawn. Better still: keep only what is needed, not the whole asking.
+With the holes on, ten minutes into the next cycle +26 and +32 MB of number lists are held more than with them off (at other times +2 to +8). **Who holds it is being measured and comes into FEEDBACK.md: wait for that, and do 3 and 4 meanwhile.** It isn't `LAST`, `INKS`, `NOW` and `ASIDE` alone: emptying them changed nothing.
 - **Claim:** after a cycle and 30 seconds of the next, with garbage collected, nothing of the old cycle is held (a `WeakRef` to it is empty). Red with one of them left.
 
 ## 3 and 4. The tick, and the cost at rest: one piece of code, two commits if you can

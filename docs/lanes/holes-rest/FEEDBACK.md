@@ -13,5 +13,5 @@
 - `lookOf` once a picture, not once a ring.
 **Order:** A first, by itself, and measure it (`rest-cost.cjs`); then the tick with B. By reckoning A saves some 0.3 of the 0.4 that must go. The claim stays: A and B together under 0.25 ms.
 
-## Commit 2
-Who holds the old universe comes here as soon as it is measured.
+## Commit 2 (03:08Z): WAIT with it, do 1 and A first
+Emptying `LAST`, `INKS`, `NOW`, `ASIDE` (and `RINGS` in `mass-draw.ts`) has been tried: ten minutes into the next cycle the old one is still held, 75 MB as before. Something else holds it, alone or as well. The engine is being asked for the names, by a snapshot of its memory; they come here. Mend nothing by guess.
