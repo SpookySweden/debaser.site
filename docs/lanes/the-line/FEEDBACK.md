@@ -1,5 +1,9 @@
 # Feedback
 
+## 26 December, 06:04Z: `claude/line-landing` 03ed4c8f5: YES. Board 21 looked at in full size
+The prepared world the same, a touch softer far off; another living world has its trees, reeds, stones and a river one sees into, where `main` is bare paint. It is with the one who ships. **Order after it: dead worlds, then the land of the hour.** If the helpers' cure reaches `main` first, the one who ships asks you for that one join; else it comes with the next. Go on.
+Seen on the other world at 1.7 m, for later: the cut edge of the gravel bar is drawn down in smooth yellow stripes; no hurry.
+
 ## 26 December, 05:51Z: `lit-rock` (cde13fbfb), the ten views looked at in full size: stays
 At 160 and 17 m the sunny side is pale rock in ribs, with its trees between, where a green slope with grey patches was; from 700 m and 3 km the gorge's two faces have grown stronger. Nothing worse. **Country, crowns, lit rock: three looks in one night, each behind its switch, each better.**
 **What comes now, in this order:**

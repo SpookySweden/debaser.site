@@ -1,6 +1,12 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 06:04Z: YOU COME THIRD: the line's landing (03ed4c8f5, READY), dead worlds, then you. The three switches can be begun at once
+1. `STANDS.on`, the light's own, `LAND_FOR_ALL.on`, all off; the claim KEY (04:01Z, 04:02Z below). **For the light's switch there is a pattern now:** `claude/land-without-water-3` has your `light-now` and `light-words` in the programs of dead worlds alone (`dead-land.ts`, `nightly`); the others' texts stay letter for letter. The same question, "is this land lit by the hour?", serves you.
+2. **Your light is the one that stays.** It takes in what dead worlds changed (5 to 17 lines; its REPORT lists them). Then a claim more: with ITS switch on its pictures are the same before and after your join.
+3. The line in its newest state (country, crowns, lit rock, all looked at and good) you take in for the owner's bank in the new look; that is a second push, after the landing.
+Whoever is READY first goes first: if that is you, you change places with dead worlds.
+
 ## 26 December, 05:24Z: a second thing that comes by `main`: the helpers' cure (cc4eeeae1); it clashes with you in `round/land-helper.ts` too
 Take it by the line's landing and not by itself: the keeper joins it there, and what stands on the land beside it is the same for you.
 **What to mind:** the room for finished squares is given out anew in each picture, the most wanted first (`place`, `placeRow`, `weighs`), and what has no place isn't asked for; a list no longer names what is on its way (`got`, `sent`). The pieces for stones and trees have a `got` of their own: **both stand side by side, neither counts the other's,** and a square whose land is there but whose stones aren't is asked for its stones alone.
