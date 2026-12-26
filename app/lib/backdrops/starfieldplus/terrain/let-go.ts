@@ -37,13 +37,14 @@ export function worldBytes(ts: TerrainState, w: World): number {
   return WORLD_BYTES + groundBytes(seen?.tiles) + (seen?.detail.byteLength ?? 0) + groundBytes(ts.made?.get(w.key)) + (ts.madeDetail?.get(w.key)?.byteLength ?? 0);
 }
 
-/** The galaxy one is in, and those left whose worlds still have ground. */
-let here: TerrainState | null = null;
-let left: TerrainState[] = [];
-function inAnother(ts: TerrainState): void {
-  if (here !== null) left.push(here);
-  here = ts;
-  left = left.filter((each) => each !== ts);
+/** Every sky whose worlds have ground, and the step (of any of them) it last moved in: one that has stood still for STILL steps, while another moved, has been left. (Two may move side by side.) */
+const moved = new Map<TerrainState, number>();
+let steps = 0;
+const STILL = 120;
+function leftOne(ts: TerrainState): TerrainState | null {
+  moved.set(ts, (steps += 1));
+  for (const [each, at] of moved) if (steps - at > STILL) return each;
+  return null;
 }
 /** The world of a galaxy that goes next: those never followed first, then the one followed longest ago. */
 function nextOf(ts: TerrainState, key: string): [string, World] | null {
@@ -95,12 +96,11 @@ export function keepWorlds(ts: TerrainState, systems: readonly StarSystem[], to:
   }
   // (With FLY THE LAND's key worlds are drawn from afar by what is kept of them, and one of them is not of its seed: there all stay.)
   if (LAND.hand !== null) return;
-  if (here !== ts) inAnother(ts);
-  if (left.length > 0 && rests) {
-    const [old] = left;
+  const old = leftOne(ts);
+  if (old !== null && rests) {
     old.learns = old.retune = undefined;
     const goes = nextOf(old, '');
-    if (goes === null) left.shift();
+    if (goes === null) moved.delete(old);
     else letGo(old, ...goes);
     return;
   }

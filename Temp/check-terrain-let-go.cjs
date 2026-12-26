@@ -11,6 +11,7 @@
  * 7. QUIET: at most one world a step goes, and none while a flight or a fall is on.
  * 8. COLOURS: with room for none, every world of a system still gets its colour from afar, and none is made over and over for it.
  * 9. ANOTHER: in another galaxy, the ground of the one left goes, whoever still holds its sky.
+ * 10. BESIDE: two skies that move side by side leave each other's ground alone.
  */
 'use strict';
 const { spawn } = require('node:child_process');
@@ -24,9 +25,10 @@ const PLANTS = {
   edited: ['an edited world is not put aside', [[LET, 'if (ts.firstWorlds?.has(key) === true || ts.turning?.has(key) === true)', 'if (key === \'\')']]],
   same: ['a world come back to has its neighbour\'s rivers', [['globe.ts', '  const tiles = yield* tilesSteps(world);', '  const tiles = yield* tilesSteps(ts.gone === undefined ? world : { ...world, seed: world.seed + 1, sea: world.sea + 0.01 });']]],
   both: ['those made for their colour go last', [[LET, 'ts.followed?.has(k) !== true && may(k)) ?? [...(ts.followed ?? [])].find(may)', 'ts.followed?.has(k) === true && may(k)) ?? [...ts.worlds.keys()].find(may)']]],
-  another: ['the galaxy left keeps its ground', [[LET, 'left.length > 0 && rests', 'left.length > 1e9']]],
+  another: ['the galaxy left keeps its ground', [[LET, 'steps - at > STILL', 'steps - at > 1e9']]],
   soon: ['not asked for on the way', [[LET, 'madeAgain(ts, systems, to.system, to.planet, clock)', 'ts.worlds.has(key)']]],
   quiet: ['let go in the flight', [[LET, '(rests ? 1 : WORLDS_KEPT.waits)', '1']]],
+  beside: ['a sky is left as soon as another moves', [[LET, 'const STILL = 120;', 'const STILL = 0;']]],
   colours: ['the one whose colour is learnt may go', [[LET, ' && k !== ts.learns', '']]],
 };
 const keyOf = ([k, q]) => `${k}:${q}:-1`;
@@ -146,6 +148,14 @@ const RUNS = {
     const [one] = K.worldsOf(p, 1);
     K.visit(p, one, { look: 40, low: 0 });
     return [p.g.terrain !== old && was === 3 && old.seen.size === 0 && old.worlds.size === 0 && p.g.terrain.seen.size === 1, `${was} worlds with ground in the galaxy left, ${old.seen.size} once in another, where ${p.g.terrain.seen.size} has`];
+  },
+  async beside(o) {
+    const p = await K.open(o), [one] = K.worldsOf(p, 1), { keepWorlds, makeTerrainState } = p.L('starfieldplus/terrain/index.ts');
+    K.visit(p, one, { look: 20, low: 0 });
+    const ts = p.g.terrain, other = makeTerrainState();
+    let bare = 0;
+    for (let i = 0; i < 400; i += 1) { keepWorlds(other, p.g.systems, null, true, 0); p.step(); if (i % 4 === 0) p.draw(); if (!ts.worlds.has(keyOf(one)) || ts.seen.size === 0) bare += 1; }
+    return [ts.seen.size === 1 && bare === 0, `400 steps of two skies by turns: ${bare} with the world of the one gone`];
   },
   async colours(o) {
     const p = await K.open(room(ways(o))), systems = new Map(), ts = p.g.terrain, makes = new Map();
