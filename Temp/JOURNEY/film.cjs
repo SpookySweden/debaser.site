@@ -107,7 +107,10 @@ const RESTS = [
     await rest('the whole, in the dark', 3);
     let next = 0, same = 0, was = null, opened = false;
     for (let roll = 1; roll <= most && same < 2; roll += 1) {
+      // (The pointer is laid on it twice, with the same moment drawn again between: where one looked a picture ago is another world by now.)
+      const before = (await says()).sky?.visit; if (!opened && before && before.shown <= 3 && before.system === way.went.sun && before.planet !== way.went.world) for (let k = 0; k < 2; k += 1) { await point((await says()).sky?.world); await sleep(30); await page.evaluate(() => window.__same()); }
       const l = await says(), v = l.sky?.visit;
+      if (v && v.planet >= 0 && v.system === way.went.sun && v.planet !== way.went.world) throw new Error(`on the way to another world: ${v.planet}`);
       if (l.outside) await page.mouse.move((W / 2) * CELL, (H / 2) * CELL);
       else if (!l.inside) await point(l.map);
       else if (!opened) { if (!v || v.system !== way.went.sun || v.shown > 3) await point(l.sky?.sun); else if (v.planet !== way.went.world) await point(l.sky?.world); else await page.mouse.move((W / 2) * CELL, (H / 2) * CELL); }

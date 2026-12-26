@@ -66,11 +66,14 @@ async function sheets(name, tiles, tw, th, across, rows) {
       return ['?', 0];
     };
     const files = fs.readdirSync(path.join(before, 'stills')), was = fs.readFileSync(path.join(before, 'rolls.tsv'), 'utf8').trim().split('\n').slice(1).map((l) => l.split('\t')).map(([n, stretch, far, li]) => ({ n: Number(n), lit: Number(li), file: files.find((f) => f.startsWith(`${String(n).padStart(3, '0')}-`)), at: place(stretch.startsWith('out: ') ? 'out' : 'in', stretch.replace('out: ', ''), far) }));
+    // (A galaxy seen whole and a sun among its arms are both told in widths of a system: between them the number leaps, and from there on it is another stretch.)
+    const twice = (list) => { let last = null, part = ''; for (const it of list) { if (!/sun$/.test(it.at[0])) { last = null; part = ''; continue; } if (last !== null && Math.abs(it.at[1] - last) > 1.5) part = ' among'; last = it.at[1]; it.at = [it.at[0] + part, it.at[1]]; } return list; };
+    twice(was); for (const s of all) s.at = place(s.leg, s.stretch, s.far); twice(all);
     const pairs = [], table = ['roll\tstretch\tdistance\tlit\tcounted\tthe last ride\'s roll\tlit then\tdiffer'];
     let gone = 0, apart = 0;
     const seen = {};
     for (const [i, s] of all.entries()) {
-      const [kind, v] = place(s.leg, s.stretch, s.far), likely = was.filter((o) => o.at[0] === kind && Math.abs(o.at[1] - v) < (s.leg === 'out' ? 0.7 : 0.35));
+      const [kind, v] = s.at, likely = was.filter((o) => o.at[0] === kind && Math.abs(o.at[1] - v) < (s.leg === 'out' ? 0.7 : 0.35));
       let o = likely.sort((a, b) => Math.abs(a.at[1] - v) - Math.abs(b.at[1] - v))[0];
       // (Places told alike, roll after roll: in their order.)
       if (/map$|cell$/.test(kind)) { seen[kind] = (seen[kind] ?? -1) + 1; o = likely.sort((a, b) => a.n - b.n)[Math.min(seen[kind], likely.length - 1)]; }
