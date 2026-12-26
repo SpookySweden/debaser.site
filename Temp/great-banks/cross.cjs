@@ -3,7 +3,7 @@
 const X = require('../metre/lib.cjs'), path = require('node:path'), fs = require('node:fs'), { spawn } = require('node:child_process'), os = require('node:os'), args = process.argv.slice(2), opt = (n, d) => { const i = args.indexOf(`--${n}`); return i < 0 ? d : args[i + 1]; }, R = 6.371e6;
 const WORLDS = opt('worlds', 'temperate:0,temperate:2,temperate:3,temperate:6,temperate:8,temperate:11,ocean:1,desert:0,desert:2,desert:5').split(','), MANY = +opt('rivers', WORLDS.length), DS = [0.5, 2, 4, 7, 11, 16, 23, 32, 45, 60, 85, 120, 170];
 const unit = (v) => { const m = Math.hypot(...v); return v.map((c) => c / m); }, frame = (q) => { const l = Math.hypot(q[0], q[2]), e = [q[2] / l, 0, -q[0] / l]; return [e, [q[1] * e[2], q[2] * e[0] - q[0] * e[2], -q[1] * e[0]]]; };
-function open() { const L = X.open(); L.get(path.join(X.DIR, '..', 'grown', 'bones-switch.ts')).GROWN.bones = true; return L; }
+function open() { const L = X.open(), SW = L.get(path.join(X.DIR, '..', 'grown', 'bones-switch.ts')); SW.GROWN.bones = true; Object.assign(SW.ARRIVES, JSON.parse(process.env.ARRIVES ?? '{}')); return L; }
 /** Places where much water runs through high land: the coarse land's own cells. */
 const high = (L, land) => { const w = land.world, list = []; for (let c = 0; c < w.h.length; c += 1) if (w.area[c] * R ** 2 > 1.5e9 && w.area[c] * R ** 2 < 4e10 && w.h[c] > 0.08) list.push(c); const out = []; for (let t = 0; t < 14 && list.length > 0; t += 1) { const c = list[(t * 7919) % list.length]; out.push([w.at[c * 3], w.at[c * 3 + 1], w.at[c * 3 + 2]]); } return out; };
 /** A great river by dice in a world: of the rivers of that size on DISTRICT's pieces about its places, one; brought down to FIELD. */

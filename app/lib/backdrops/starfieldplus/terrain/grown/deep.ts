@@ -698,6 +698,13 @@ const CREEP = 0.15;
 /** How a floor rises from its river to its foot, and its sides from there. */
 const FLOOR_RISE = 0.006;
 const SIDES = 0.5;
+/** THE LAND'S BONES, a great river's own room: from half so wide (metres) it begins to have one, and has it whole; the strip beside its water, and half of its half width more; so high over the line it may lie; its valley's side stands so steeply from there, and is held to it so far. */
+const WIDE_FROM = 5;
+const WIDE_FULL = 16;
+const STRIP = 14;
+const STRIP_OVER = 0.5;
+const SIDE_STANDS = 1;
+const SIDE_REACH = 110;
 /** The banks of a river handed down stand over it by this much of a sample. */
 const BANK = 0.002;
 /** A river that breaks off is led on to water no farther than this (samples). */
@@ -1239,6 +1246,35 @@ export function* deepSteps(land: Land, name: number): Generator<undefined, Deep>
     if (whose[c] < 0) continue;
     if (near2[c] === 9) floor[c] = 1e9;
     else if (near2[c] < 1) flat[c] = 1;
+  }
+  /* 4b. THE LAND'S BONES: A GREAT RIVER IS NO LINE. Its water lies half its width to either side, and beside that is ground it has laid down: a strip where one stands. Only then its valley's side goes up, as steeply as it holds. (Told by its middle alone the side stood 40 m high where the water ends.) */
+  if (bones && ARRIVES.wide) for (const r of list) {
+    const water = 0.5 * CHANNEL * Math.sqrt(r.water);
+    if (r.sea || water < WIDE_FROM || water < 0.6 * cell) continue;
+    const great = smooth(WIDE_FROM, WIDE_FULL, water);
+    const room = 1.15 * water + (STRIP + 0.5 * water) * great;
+    const reachM = room + Math.max(2 * cell, SIDE_REACH);
+    const R = Math.ceil((reachM / unit) * mm);
+    const apartFrom = Math.max(1, (room / cell) * 0.3);
+    let lx = -1e9;
+    let ly = -1e9;
+    for (let q = 0; q < r.line.length; q += 3) {
+      const px = r.line[q];
+      const py = r.line[q + 1];
+      if (q > 0 && q + 3 < r.line.length && Math.abs(px - lx) < apartFrom && Math.abs(py - ly) < apartFrom) continue;
+      lx = px;
+      ly = py;
+      for (let y = Math.max(0, Math.ceil(py - R)); y <= Math.min(N - 1, py + R); y += 1) for (let x = Math.max(0, Math.ceil(px - R)); x <= Math.min(N - 1, px + R); x += 1) {
+        const c = y * N + x;
+        if (fixed[c] !== 0) continue;
+        const d = apart(x - px, y - py);
+        if (d > reachM) continue;
+        const most = r.line[q + 2] + STRIP_OVER + d * FLOOR_RISE + (d > room ? (d - room) * SIDE_STANDS : 0);
+        if (most >= floor[c]) continue;
+        floor[c] = most;
+        if (d < room && from[c] > most && flat[c] === 0) flat[c] = 1;
+      }
+    }
   }
   const settle = (): void => {
     for (let c = 0; c < N * N; c += 1) {
