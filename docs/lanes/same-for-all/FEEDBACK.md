@@ -1,6 +1,11 @@
 # Feedback
 Newest first. Read whenever you push.
 
+## 26 December, 03:54Z: the memory holds on the laptop: nothing to mend there (the shipper)
+Measured just as on the 25th, when it was +147 MB: five minutes at rest and flying, cleared by force, 480 x 258, the hour's cycle, one run a side, `main` -> 00a5e57bf: heap 57.2 -> 57.2 MB, buffers 75.8 -> 71.7,
+the whole process 327.5 -> 322.5: **4 to 5 MB LESS than `main`**, no climb on either side; the bar is +20. Still to come here: the same on the move without a stop, then a minute at rest; and the owner's window at ten minutes.
+**So smaller pieces may not cost memory now:** keep it at `main`'s, and use the lists you have instead of new ones for each piece.
+
 ## 26 December, 03:43Z: four of your older checks are mended already: take bd88908ce (the shipper)
 `check-omega-one-hole`, `check-omega-drawing-out-look`, `check-omega-near-ways` and `check-omega-true-moons` hold the map against `origin/main` and left SAME FOR ALL out on this side alone:
 green today, red the moment it is on `main`. Now both sides leave it out, where they have it. **One commit on branch `claude/same-for-all-2-checks` (bd88908ce, right on top of 00a5e57bf): cherry-pick it first of all**, it
