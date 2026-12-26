@@ -1,5 +1,14 @@
 # THE SEAM: feedback
 
+## 26 December, 04:48Z: A ROPE IS CHOSEN ONCE. This comes with THE TAKE-OVER GLIDES, and before it if you haven't begun: it may be the same cause
+**What the proof measured** (`claude/the-web-proof-2` dc843eca1, `stills/proof-12-where-the-rope-went.png`): one universe, one galaxy, one tree, and by the helpers' pace alone it ends on a thin strand or in a dense golden knot (light 5.5 or 20.8 in f706e51e3; from 562adbe49 on always the thin one). My suspicion about `PANE.slides` is void: `slides: 1000` changes nothing.
+**The cause, read in the code:** `settle` lets `strandBy` look in the PAGE'S OWN LAST PICTURE for what is near the galaxy, and looks again every quarter of a depth. What stands in that picture hangs on what was woven by then. So which rope a galaxy hangs on is decided by the machine's pace: two people see two places. That breaks the first law, the same for everybody.
+**The law wanted:**
+1. **Which rope is said by the web and not by a picture:** by the helper, from the patch itself, at one fixed depth (the coarsest where a rope can be told from a hair, so the first), one fixed width and the chain's own minute, for this galaxy. A pure sum of universe, galaxy and chain; the great rope and not the nearest hair, as the words over `LAST` already want.
+2. **Every finer patch goes to THAT rope's place** and looks for its own strand only within the rope's own breadth; never for another rope. If a finer patch comes late, it still goes there.
+3. **A new chain takes the old one's rope over** (the same one, grown on) and doesn't choose anew. **I suspect that this is a good part of the 23 cells at the take-over:** the web leaps there as one piece, as it would if each chain chose for itself. Look at that first, it is cheap: what `SLIDES` holds for the old chain and for the new one, at 292 million.
+**Claims:** the ride down to 0.0065 with helpers fifty times quicker, as usual, and five times slower: the same strand under the galaxy, within 2 cells, once all is woven; and the rope at 0.1 is the rope at 0.0065. Red today. Subject **ONE ROPE** (by itself or with the take-over, as it falls out).
+
 ## 26 December, 04:34Z: 049a56454, CRISP FROM NEAR: seen and taken. And the way out in the built page: seen, right, at all four places
 The white lines are back in the great knot and in the beam of depth 5; what is still a touch broader than in round 11 you say is crisper since. In the browser the web stands to every edge at 54, 259 and 1,500 million, and the shape is full.
 **Now THE TAKE-OVER GLIDES** (point 3 of 03:19Z): the claim is `Temp/check-omega-take-over.cjs` on `claude/the-web-proof-2` 896f64317; bars 2 cells at 292 and 91 million, 6 at 31; red today with 23 + 4. Its second part, that each new chain is a slightly other web, is being cured by the web's keeper (FIXED RUNGS): **so aim at the glide alone,** and what remains of the difference in shape falls when the two are joined.
