@@ -1,6 +1,9 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 03:56Z, for `claude/the-web-proof-2`: 896f64317, THE CLAIM OF THE TAKE-OVER: exactly what was wanted. YOU ARE DONE
+0.3 cells in quiet against 3,000 galaxies, 23 at the take-over, the planted 5 seen: that is a measure one can build by. If a minute is left: 6 cells for the bar at 31 million (03:51Z below), then end. When THE WAY OUT STANDS is there, somebody goes round once more with your tools; they are good enough for a stranger's hand.
+
 ## 26 December, 03:51Z, for `claude/the-web-proof-2`: the bar of THE CLAIM OF THE TAKE-OVER is 2 cells at 292 and 91 million and 6 at 31
 Measured by THINK WHOLE: the same web, woven about a middle a little beside, already differs by 5 there; nothing can be better. Measure at an ordinary place, and once in a great rope: tell the two apart.
 

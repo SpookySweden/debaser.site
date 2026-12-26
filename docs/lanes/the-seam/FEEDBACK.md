@@ -1,5 +1,10 @@
 # THE SEAM: feedback
 
+## 26 December, 03:56Z: the claim of the take-over is there: `Temp/check-omega-take-over.cjs` on `claude/the-web-proof-2` 896f64317
+Red on your 1b7d74ddb: **23 cells at 292 million as the new chain's patches come, 4 as its leaves come** (it was 45 and 36 on 04c7b1e38: "never two chains in one picture" has halved it already); another web twice at 91; 13 steps at 31. By itself on a folder of stills 20 s, with `--ride <built page>` seven minutes. Bars: 2, 2 and 6 cells.
+**And a number for "the two depths in the picture first":** 20 s after coming to 31 million those depths had no leaves at all at 49 of 65 stills, at 91 at 19 of 59.
+The way out first, as before.
+
 ## 26 December, 03:51Z: for THE TAKE-OVER GLIDES (point 3), measured by THINK WHOLE: what you can reach and what you can't
 - **Your part stands as it is:** the older leaves at their own place, the next chain woven before the old one ends, the two depths in the picture first, the rest over one to two seconds.
 - That a new chain is a slightly other web (4 cells at depth 3, 12 at depth 4) isn't yours: `growths`, FIXED RUNGS, the web's keeper writes it.
