@@ -1,5 +1,20 @@
 # WEB MEMORY: report
 
+## THE ROPE: 7ccaf00fa
+**The push that lost the great rope nearer than 0.03 maps wide is 7ccaf00fa:** it took away the second helper that only wove leaves (up to there `web-thread.ts` starts one or two of them, from there on none). It isn't a patch laid about another strand: every patch and leaf is the same, but the finest leaves come later than the hand. The proof is the web's own (1e1a7dccf: round 10, ridden with one helper, shows the same poor picture); I have read the code for which push it was, not ridden it again.
+**It can't be left out by itself:** all later cures stand on it. A film without it is a film of the web before all of them (round 10: up to 9 GB in a tab). Or the joined web with the limit lifted: right down to 0.03 maps wide, poor nearer than that.
+
+**What a second helper would cost that only weaves leaves** (from the sizes, not run): **at rest 40 MB, at work up to 350.**
+| | At rest | At work, the deepest leaves |
+|---|---|---|
+| Its thread | 13 | 13 |
+| The ripples and each run's beginning, once more | 25 | 25 |
+| The first one's kept squares, copied | 0 (let go) | 35 |
+| Its kernel | 0 (given back) | 235 |
+| The leaves on their way | 0 | 40 |
+
+It would go through the coarser runs by itself, so nothing of the first helper's steps has to be handed over. But both at work together are over 1.0 GB in the deep: 1.3 for as long as the hand rolls in. So the order of the one helper first, as decided.
+
 ## THE LEAST
 Reckoned from sizes (`Temp/WEB-MEMORY/sizes.cjs`: every list and every kernel's need, by the page's own code), for the dearest place: 10 million light-years and one galaxy, the second way in. The picture shows depths 4 and 5 there.
 
