@@ -9,7 +9,7 @@ import { FAR, GOES, NONE, type Ring, SURE, TONES, followAll, less, lookAll, ring
 import { RING, bentBy, ringShown, tallest, tendRing } from './rings';
 import { tendRows } from './rows';
 import { LEVELS, WINDOW, type Skin, calm, ready } from './skin';
-import { type Room, levelsTo, roomFor } from './tops';
+import { type Room, levelsTo, roomFor, roomPiece } from './tops';
 import { DEEP } from './way';
 
 export type GasView = {
@@ -750,8 +750,11 @@ function anyBlock(pixels: Uint32Array, bx: number, by: number, xEnd: number, yEn
 }
 /** The most points its net can have in a picture so wide and high (`drawGas`: two cells apart for a ball under 130 across its radius, else four): a kernel is laid out for all of them at once, or it was laid out anew at every size the ball grew to. */
 const netMost = (w: number, h: number): number => Math.max((Math.ceil(w / NET) + 3) * (Math.ceil(h / NET) + 3), (Math.min(150, Math.ceil(w / 2)) + 3) * (Math.min(150, Math.ceil(h / 2)) + 3));
-/** A world's kernel laid out before it is first drawn. */
-export function roomAhead(skin: Skin, w: number, h: number): void { if (R.length < netMost(w, h)) netOf(netMost(w, h)); roomFor(skin, w * h, netMost(w, h), SKY_TABLES); }
+/** A world's kernel laid out before it is first drawn, one piece a call; true: there is nothing left to lay. (`most`: with room for a map so large.) */
+export function roomAhead(skin: Skin, w: number, h: number, most = 0): boolean {
+  if (R.length < netMost(w, h)) { netOf(netMost(w, h)); return false; }
+  return roomPiece(skin, w * h, netMost(w, h), SKY_TABLES, most);
+}
 function paint(pixels: Uint32Array, w: number, v: GasView, look: GasLook, skin: Skin, ink: Float32Array, x0: number, x1: number, y0: number, y1: number, cols: number, step: number, finest: number, near: number, struck: boolean): void {
   const { black, dye } = v;
   const kr = black & 255, kg = (black >>> 8) & 255, kb = (black >>> 16) & 255;

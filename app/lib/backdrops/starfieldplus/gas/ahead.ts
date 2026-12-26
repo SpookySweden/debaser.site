@@ -9,6 +9,8 @@ import type { GasLook } from './looks';
 import { leaveRings, noRings, tellRings } from './rings';
 import { leaveRows } from './rows';
 import type { Skin } from './skin';
+import { SPARE, leaveRoom } from './tops';
+import { GROWN } from './grow';
 import { GAS_WAY } from './way';
 
 /**
@@ -46,7 +48,8 @@ export function practise(look: GasLook, clock: number, w: number, h: number): bo
   // (Its threads know it first, one told a picture: near clouds and windows' rows made here would be longer than any picture may be. No threads to be had: only from far, where there are none.)
   const alone = noRings();
   if (!alone && !tellRings(skin)) return true;
-  if (!laid) { laid = true; roomAhead(skin, w, h); return true; }
+  // (With room for a grown world's map: it is that one's kernel later.)
+  if (!laid) { laid = roomAhead(skin, w, h, GROWN.w * GROWN.h); return true; }
   // (And the striped ball as it always was, which stands till the air comes: from 200 cells across its radius up it is drawn a run at a time, seen as a cap, and the first picture of that took 70 ms.)
   if (PRACTICE.sheet.length === 0) PRACTICE.sheet = new Uint32Array(WIDE * HIGH);
   if (stripes < STRIPES && stripes <= HEIGHTS.length * EACH - PRACTICE.left) {
@@ -73,7 +76,7 @@ export function practise(look: GasLook, clock: number, w: number, h: number): bo
 function endPractice(): void {
   const skin = practiceSkin();
   PRACTICE.left = 0; PRACTICE.sheet = new Uint32Array(0);
-  if (skin !== null) { leaveRings(skin); leaveRows(skin); }
+  if (skin !== null) { leaveRings(skin); leaveRows(skin); leaveRoom(skin, true); }
   practised();
 }
 
@@ -86,13 +89,15 @@ export function isReady(skin: Skin): boolean {
   waits = skin;
   return false;
 }
-/** One piece of making a world ready: a thread told, or its kernel laid out; false: there is nothing left to do. (`goes`: one goes there, so the threads are to know it.) */
+/** Nobody is near a gas world: the room kept for the next goes too. */
+export function dropSpare(): void { SPARE.room = null; }
+/** One piece of making a world ready: a thread told, or some of its kernel laid out; false: there is nothing left to do. (`goes`: one goes there, so the threads are to know it.) */
 export function makeReady(skin: Skin | null, goes: boolean, w: number, h: number): boolean {
   const one = skin ?? waits;
   if (one === null || readied.has(one)) { waits = null; return false; }
   if (PRACTICE.left > 0 && practiceSkin() !== null) endPractice();
   if (goes && !noRings() && !tellRings(one)) return true;
-  roomAhead(one, w, h);
+  if (!roomAhead(one, w, h)) return true;
   readied.add(one);
   if (waits === one) waits = null;
   return true;

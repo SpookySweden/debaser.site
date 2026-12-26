@@ -8,7 +8,7 @@ import type { StarSystem } from '../universe';
 import { looking } from '../../seeing/looking';
 import { GAS_DECK, deckOf } from '../giants';
 import { scratch } from '../draw-lists';
-import { PRACTICE, giveOnce, isReady, makeReady, practise } from './ahead';
+import { PRACTICE, dropSpare, giveOnce, isReady, makeReady, practise } from './ahead';
 import { drawGas, drawGasRing, type GasView, viewed } from './draw';
 import { type GasLook, dyedBy, gasOf } from './looks';
 import { hereOf, letGo, orderGas, orderPractice, skinOf } from './helper';
@@ -64,6 +64,7 @@ export function gasAhead(state: StarState): void {
   if (one !== null) { orderGas(one); orders = marks.get(state) ?? {}; marks.set(state, orders); } else if (orders !== null && orders === marks.get(state)) { letGo(); orders = null; }
   // (Another sky's picture, that nobody is in, has nothing to say here.)
   const near = visit === null ? null : one ?? firstOf(state.systems, visit.system);
+  if (visit !== null && near === null) dropSpare();
   if (near !== null && PRACTICE.left > 0) orderPractice();
   if (makeReady(one === null ? null : hereOf(one.key), one !== null, state.w, state.h) || near === null || (visit?.arrive ?? 1) <= BUSY) return;
   if (!PRACTISES.waits || !(Math.abs(state.clock - largeAt) < 0.1)) practise(near.look, state.clock, state.w, state.h);
