@@ -1,5 +1,6 @@
 import { LEAF, leavesOf, rankOf, type Leaf, type V3 } from './web-leaves';
 import { bentLeaf, type Level } from './under-bend';
+import { unrolled } from './web-hairs';
 import { tideGone } from './web-strands';
 import { gathered, partsOf, threadRoom, type Ground, type Woven } from './web-weave';
 import { bareOf, type Run } from './web-zoom';
@@ -9,7 +10,19 @@ import { bareOf, type Run } from './web-zoom';
  * WHICH leaves there are is the web's own word and nobody else's (`web-leaves.ts`); only which come FIRST goes by what one looks at: those of the depth one sees, square to the eye; then the one before, from which they set out; then the next; then the ways one would turn to.
  */
 export type Bend = { levels: readonly Level[]; to: V3 };
-export type Warp = { /** The patch's own number. */ name: number; ground: Ground; /** The web under the map is bent to its galaxies (`under-bend.ts`): by these, and its middle lies there afterwards. */ bend?: Bend; /** The run whose dots say which leaves end here (at the first depth unrolled about the place). */ over: () => Pick<Run, 'q' | 'r' | 'd' | 'dots'> };
+export type Warp = { /** The patch's own number. */ name: number; ground: Ground; /** The web under the map is bent to its galaxies (`under-bend.ts`): by these, and its middle lies there afterwards. */ bend?: Bend; /** The run whose dots say which leaves end here (`dotsFor`); null: that has been said. */ over: Over | null };
+/**
+ * A run, counted from another middle (`from`), and at the first depth unrolled about it (`reach`). PLAIN DATA AND NO FUNCTION: one written where a patch is made holds all that is in hand there, whole chains of runs, for as long as it lives itself (a hundred megabytes and more, found in a snapshot of the page); and one written beside it is put back there by whoever makes the code small.
+ */
+export type Over = { run: Run; from: V3 | null; reach: number };
+function dotsFor(over: Over | null): Pick<Run, 'q' | 'r' | 'd' | 'dots'> {
+  if (over === null) throw new Error('its leaves are listed already');
+  const { run, from, reach } = over;
+  if (from === null) return run;
+  if (reach > 0) return unrolled({ ...run, on: run.dots }, from, reach);
+  const by = run.middle.map((v, c) => v - from[c]);
+  return { q: run.q, r: run.r, d: run.d, dots: run.dots.map((v, i) => (i % 4 === 3 ? v : v + by[i % 4])) };
+}
 export type Looked = { depth: number; ahead: readonly number[]; /** One rests: nobody will ask the web's own helper for a patch soon. */ rests: boolean; /** The eye never turns: only the leaves that face it are wanted. */ square?: boolean };
 /** One leaf asked for: of which patch, square to which way, and which of its list. */
 export type Asks = { name: number; way: number; at: number };
@@ -20,10 +33,6 @@ export const seenAt = (depth: number): number => Math.max(0, Math.min(5, Math.ce
 /** The ways of the leaves, the one squarest to the eye first. */
 const waysFor = (ahead: readonly number[]): number[] => [0, 1, 2].sort((a, b) => Math.abs(ahead[b]) - Math.abs(ahead[a]));
 /** LEAVES ARE WOVEN A FEW AT A TIME: for each such few the patch's run is gone through once more beside them (`gathered`), and of its pushes only one step is ever there. First those that come first (`rankOf`), then so many as have no more dots than this together. */
-/** (Said already.) */
-const GONE = (): never => {
-  throw new Error('its leaves are listed already');
-};
 export const TOGETHER = { dots: 2.4e6 };
 /** So many of these leaves are woven together, from the first on. */
 export function together(leaves: readonly Leaf[]): number {
@@ -38,14 +47,14 @@ export function makeLoom(): { warp: (warp: Warp) => void; next: (asks: Asks) => 
   const there = new Map<number, Warp & { ways: (Leaf[] | undefined)[] }>();
   return {
     // (Its runs' dots are asked for only while it is said which leaves end here.)
-    warp: (warp) => void there.set(warp.ground.depth, { ...warp, ground: { ...warp.ground, near: bareOf(warp.ground.near), far: warp.ground.far === warp.ground.near ? bareOf(warp.ground.near) : bareOf(warp.ground.far) }, ways: [] }),
+    warp: (warp) => void there.set(warp.ground.depth, { ...warp, over: warp.over === null ? null : { ...warp.over, run: { ...warp.over.run, on: warp.over.run.dots, go: null, beside: null } }, ground: { ...warp.ground, near: bareOf(warp.ground.near), far: warp.ground.far === warp.ground.near ? bareOf(warp.ground.near) : bareOf(warp.ground.far) }, ways: [] }),
     next: (asks) => {
       const t0 = performance.now();
       const it = [...there.values()].find(({ name }) => name === asks.name);
       if (it === undefined) return { ...asks, woven: null, many: 0, ranks: [], ms: 0 };
-      const leaves = (it.ways[asks.way] ??= leavesOf(it.over(), it.ground.depth, it.ground.wide, asks.way));
+      const leaves = (it.ways[asks.way] ??= leavesOf(dotsFor(it.over), it.ground.depth, it.ground.wide, asks.way));
       // (Under the map one looks straight ahead: no other way of it is ever asked for.)
-      if (it.bend !== undefined && it.ground.depth > 0) it.over = GONE;
+      if (it.bend !== undefined && it.ground.depth > 0) it.over = null;
       const many = leaves.length;
       const ranks = [0, 1, 2].map((r) => leaves.filter(({ number, stands }) => rankOf(number, stands) <= r).length);
       if (asks.at >= many) return { ...asks, woven: null, many, ranks, ms: 0 };

@@ -11,6 +11,7 @@ const handle = makeWebHelper(true);
 const scope = self as unknown as { onmessage: ((event: MessageEvent<ToWebThread>) => void) | null; postMessage(message: unknown, transfer: Transferable[]): void };
 const waits: ToWebThread[] = [];
 let breathes = false;
+let after: ReturnType<typeof setTimeout> | undefined;
 let idle: ReturnType<typeof setTimeout> | undefined;
 function next(): void {
   while (!breathes && waits.length > 0) {
@@ -24,9 +25,18 @@ function next(): void {
         breathes = false;
         next();
       }, BREATH);
-      idle = setTimeout(laidDown, IDLE);
+      idle = setTimeout(() => {
+        laidDown();
+        // (While it is being laid down it is still held here: looked through once more, or it lies beside the next one.)
+        idle = setTimeout(rested, BREATH);
+      }, IDLE);
     }
-    if (heavy(asked) || asked.still?.leaf !== undefined || asked.still?.goes !== undefined) rested();
+    if (heavy(asked)) rested();
+    // (What a leaf or a picture came with is still held while it is worked on: it goes a moment after.)
+    else if (asked.still !== undefined) after ??= setTimeout(() => {
+      after = undefined;
+      rested();
+    }, BREATH);
   }
 }
 scope.onmessage = (event) => {
