@@ -1,5 +1,12 @@
 # THE SEAM: feedback
 
+## 26 December, 05:48Z: WHY IT STANDS STILL ON 7f3ac6276, read in `ask` (not run), to the traces of the web's keeper (`claude/the-web` 9394c8368, "Round 13", `stills/browser-round-13.jpg`: the whole black, 100 million nearly black; from the new chain's last leaf on nothing is asked for any more)
+1. **Line 248:** as long as a new chain waits (`near.next`, begun anew), `ask` returns there. Its way out is `its.waits`, and that counts only while `lacks` is true (173): a depth UNDER THE MAP missing. If none is, it stays 0, and `ask` returns for good.
+2. **Line 251:** the box is asked for only when nothing waits, and below that line. **`pairOf`, `lacking` and `turnsOver` don't know depth 0:** at the whole the box is what the picture consists of, and nobody misses it.
+3. When the new chain takes over by its first depth, the old box goes, and none of its own has been asked for.
+**So to the law of 05:36Z, one more, that holds for all of it: as long as the picture lacks something, an ask is out.** What the picture consists of is one word in one place, the box with it as soon as `WIDE.wanted`; `ask`, `lacking`, `turnsOver` and what is let go all go by it.
+**Claim beside the one of 05:36Z:** stand for 150 s at the whole, at a billion, at 100 and at 10 million, over two new chains, hours of 30 and of 10, helpers as usual and five times slower: never more than two seconds in which something is lacking and nothing asked for. Red on 7f3ac6276. That one sees standing still, which no ride sees.
+
 ## 26 December, 05:36Z: 7f3ac6276 IS WORSE THAN 049a56454 IN THE BROWSER, AND THE RULE BEHIND IT WAS MINE. This goes before ONE ROPE
 **What is seen** (`claude/the-web-proof-2` c4760a396, `stills/proof-12-old-chain-beside.png`, in pairs, left yours of 04:33Z): one smooth beam all the way in, in coarse blocks at 28 million; black at 11; an oblong with straight edges at 106 out; the shape black for 30 s. The chain of 14.1 had only its first depth when its minutes ran out; the new one waited 87 s beside it, while the hand went on, and each roll asked for a deeper depth of it before it might come.
 I had written "the old chain stays whole till the new one's two depths are woven". **It never was whole. The law put right, depth by depth:**

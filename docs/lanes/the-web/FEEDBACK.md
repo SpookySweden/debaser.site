@@ -1,5 +1,8 @@
 # Feedback
 
+## 26 December, 05:48Z: 9394c8368, round 13 in the browser: the traces were worth their weight: the seam has the cause by them, line by line
+Your find and the proof's (c4760a396) are one. In the short ride the last rolls have more and brighter threads than ever: so FIXED RUNGS and NO FRAME are right where the web is asked for. **Go on on the sound state** (05:36Z below): the mixed rungs (two tries), then THE LAST CLOTH IS HELD.
+
 ## 26 December, 05:36Z: THE SOUND STATE until the seam has mended it: `claude/the-web` **5bff49d63** joined with `claude/the-seam` **049a56454** (no clash, tried dry). NOT 7f3ac6276, and not 6941c876a, which holds it
 The proof found the seam's 7f3ac6276 worse in the browser: a new chain waits beside one that never was whole; one beam all the way in, black at 11 million and at the shape. The rule behind it was mine; the seam mends it now. Your tip 6941c876a may stay where it is, but look at the board on the sound state, and join the seam only at its next push.
 
