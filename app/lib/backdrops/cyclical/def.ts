@@ -26,6 +26,8 @@ const DEFAULTS: Values = {
   // SKY (LIVING SKY part 9; Luke, 2026-12-11: "One SKY dial"): SPARSE 0 to RICH 100, 50 as designed.
   sky: 50,
   readout: 'on',
+  // GALAXY MAP (Luke, 2026-12-26: "Off, with a key"): the names, roads and ruler over a galaxy come only where asked for.
+  galaxymap: 'off',
   parallel: 'off',
   spread: 'spread',
   pbh: 'middle',
@@ -117,6 +119,17 @@ const OWN: BackdropDef = {
       options: [
         { value: 'on', label: 'ON', tip: 'THE CORNER NAMES THE PHASE' },
         { value: 'off', label: 'OFF', tip: 'THE SKY ALONE' },
+      ],
+    },
+    {
+      kind: 'choice',
+      key: 'galaxymap',
+      tab: 'look',
+      label: 'GALAXY MAP',
+      tip: 'REST OVER A GALAXY AND ITS NAMES, ROADS AND A RULER COME UP; A ROLL PUTS THEM OUT. SEEN IN NATURAL ONLY',
+      options: [
+        { value: 'off', label: 'OFF', tip: 'THE SKY ALONE, AS IT COMES' },
+        { value: 'on', label: 'ON', tip: 'A GALAXY RESTED OVER SAYS WHAT IS IN IT' },
       ],
     },
     {

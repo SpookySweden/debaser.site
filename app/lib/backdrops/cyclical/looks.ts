@@ -19,6 +19,7 @@ export const OMEGA_DEFAULT: Values = {
   detail: 'auto',
   cell: 4,
   readout: 'on',
+  galaxymap: 'off',
   skysound: 0,
   spacesound: 0,
   music: 50,
