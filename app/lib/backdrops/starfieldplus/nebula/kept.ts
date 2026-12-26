@@ -729,13 +729,15 @@ export function front(c: From, wide: number, high: number, spare: number, dots: 
   const [a, b] = [wide * spare, high * spare];
   return { nx: c.fx, ny: c.fy, nz: c.fz, rx: c.rx, ry: c.ry, rz: c.rz, ux: c.ux, uy: c.uy, uz: c.uz, plane: DEPTHS_WITHIN, left: -a, low: -b, wide: 2 * a, high: 2 * b, w: dots, h: Math.max(2, Math.round((dots * b) / a)), spare: true };
 }
+/** Which sides of a frame (left, right, low, high) are where its clouds end: beyond those there is nothing to see. */
+export type Ends = readonly [boolean, boolean, boolean, boolean];
 /** A cloud as a picture made ahead has it: where its middle is from the place that is looked at from, and how big it is. */
 export type Lies = { readonly x: number; readonly y: number; readonly z: number; readonly size: number };
 /**
  * That frame CUT TO THE CLOUDS IN IT, with as many dots to a tangent: far off a cloud fills a third of the screen, and two dots of three were spent on the empty sky round it, so what was made ahead was softer than the picture it took the place of (2026-12-25). `whole`: nothing of them is left out, so it holds whichever way one looks.
  * Its plane is where the middle of the last of them is, the one you go into: at `DEPTHS_WITHIN` it was behind you as soon as you had come nearer by that, and all of it gone.
  */
-export function cutTo(f: Frame, clouds: readonly Lies[]): { frame: Frame; whole: boolean } {
+export function cutTo(f: Frame, clouds: readonly Lies[]): { frame: Frame; whole: boolean; ends: Ends } {
   const mine = clouds[clouds.length - 1];
   const middle = mine === undefined ? 0 : mine.x * f.nx + mine.y * f.ny + mine.z * f.nz;
   const far = Math.max(DEPTHS_WITHIN, middle);
@@ -758,8 +760,8 @@ export function cutTo(f: Frame, clouds: readonly Lies[]): { frame: Frame; whole:
   const [left, right, low, high] = [Math.max(f.left, x0), Math.min(f.left + f.wide, x1), Math.max(f.low, y0), Math.min(f.low + f.high, y1)];
   const all = left === x0 && right === x1 && low === y0 && high === y1;
   // (Hardly any less, or next to none of it on the screen: as it is.)
-  if (!(right - left > 0.05 * f.wide && high - low > 0.05 * f.high) || (right - left) * (high - low) > 0.9 * f.wide * f.high) return { frame: far === DEPTHS_WITHIN ? f : { ...f, plane: far }, whole: false };
-  return { frame: { ...f, spare: false, plane: far, left, low, wide: right - left, high: high - low, w: Math.max(8, Math.round((f.w * (right - left)) / f.wide)), h: Math.max(8, Math.round((f.h * (high - low)) / f.high)) }, whole: all };
+  if (!(right - left > 0.05 * f.wide && high - low > 0.05 * f.high) || (right - left) * (high - low) > 0.9 * f.wide * f.high) return { frame: far === DEPTHS_WITHIN ? f : { ...f, plane: far }, whole: false, ends: [f.left <= x0, f.left + f.wide >= x1, f.low <= y0, f.low + f.high >= y1] };
+  return { frame: { ...f, spare: false, plane: far, left, low, wide: right - left, high: high - low, w: Math.max(8, Math.round((f.w * (right - left)) / f.wide)), h: Math.max(8, Math.round((f.h * (high - low)) / f.high)) }, whole: all, ends: [left === x0, right === x1, low === y0, high === y1] };
 }
 /** How far from its middle anything of a nebula is (its block goes from -1 to 1). */
 export const BALL = 0.98;

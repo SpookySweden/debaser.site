@@ -27,7 +27,7 @@ import { NIGHT, farNow } from '../faraway';
 import { bandNow } from '../sky-band';
 import { NEAR_WAYS } from '../near-ways';
 import { createHelper, nebulaThread, type Block, type Helper, type Less } from './helper';
-import { BALL, boxOf, type Box, crossOver, cutTo, type Lies, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, Piece, putSheet, readyDepths, Stand, shownAt, TILE_REACH, turnInto, turnSlowly, WHICH, within, wornBy, fireOf, type Fire, type From, type Frame, type Laid, type Tile } from './kept';
+import { BALL, boxOf, type Box, crossOver, cutTo, type Ends, type Lies, hiddenAt, hidesAt, front, lay, layAlone, layBetween, outside, Piece, putSheet, readyDepths, Stand, shownAt, TILE_REACH, turnInto, turnSlowly, WHICH, within, wornBy, fireOf, type Fire, type From, type Frame, type Laid, type Tile } from './kept';
 import type { Making } from './makers';
 import { expOf, eyeSets, insideAt, lentBy, nearAt, OWN, paleAt, strengthOf } from './march';
 import type { Lamp } from './volume';
@@ -173,7 +173,7 @@ type Cloud = {
   laid: { stage: Stage | null; share: number; soft: boolean };
 };
 /** One of those: kept in depths, of what the screen takes in from (x, y, z) looking (fx, fy, fz), the cloud's own places; `come`: how far it has come up. */
-type Stage = { tiles: Tile[]; x: number; y: number; z: number; fx: number; fy: number; fz: number; off: number; tick: number; word: string; dots: number; come: number; looks: readonly [number, number]; /** Which clouds are in it. */ names: readonly string[]; /** Its fine fire (`kept.ts` `Fires`), whether some is asked for, and whether it has all it will get. */ fire: Fire | null; firing: boolean; fired: boolean; /** Whether all of its clouds are in it, and nothing cut off: then only where they stand on the screen is it laid. */ whole: boolean; /** A quick one of the walls alone (`WALLS`): it stands till a fine one of that place is there. */ quick: boolean };
+type Stage = { tiles: Tile[]; x: number; y: number; z: number; fx: number; fy: number; fz: number; off: number; tick: number; word: string; dots: number; come: number; looks: readonly [number, number]; /** Which clouds are in it. */ names: readonly string[]; /** Its fine fire (`kept.ts` `Fires`), whether some is asked for, and whether it has all it will get. */ fire: Fire | null; firing: boolean; fired: boolean; /** Whether all of its clouds are in it, and nothing cut off: then only where they stand on the screen is it laid. */ whole: boolean; /** Which of its sides are where the clouds end. */ ends: Ends; /** A quick one of the walls alone (`WALLS`): it stands till a fine one of that place is there. */ quick: boolean };
 /** What has pictures: one cloud, or all those you are in and among, seen as one sky round you. */
 type View = {
   members: Cloud[];
@@ -391,7 +391,7 @@ function trust(shot: Shot, c: Cloud | undefined): number {
  * the sky round you is there, and good, that takes over in `settles`, once none of these is good here any more: it has not their fine fire. `begins`: so near the middle (made from before the cloud one holds the farther, the farther off that was); `stops`: so many of the places the wheel leaves you at, one made in `quick` seconds, `waits` seconds from one to the next, and none may be missing for so many more (`looksOn`); `soon`: no more seconds ahead than that; `dots`: so many of the screen's cells a dot has, at the least and at the most, by the time there is; `cost`: seconds a dot takes, till one is timed; `old`: ticks, and it is no good; `keeps`: so many.
  * (Measured, 2026-12-25, `Temp/nebula-near/stage.cjs`: where it is made 3 in 100 other than the truth, a tenth on 7 to 13; looked through softly, as it was till then, 20 to 60, and a blur.)
  */
-const STAGES = { turns: 0.7, leads: 0.6, leadsBy: 3.2, turned: 0.5, shows: 0.3, holds: [0.35, 0.6], wants: 0.2, rests: 0.25, plain: 0.2, /** (And one made for the next stop.) */ next: 0.08, /** (One that ends on the screen counts for so much more worn.) */ short: 0.2, last: 1.7, mid: 0.6, stops: 2, quick: 0.7, waits: 1.5, looksOn: 1.5, looks: [0.16, 0.27], stands: [0.3, 0.42], /** (...with all of the cloud in it.) */ round: [1.2, 1.5], spare: 1.42, stays: 1.65, comes: 0.1, settles: 1.2, begins: 4.5, soon: 6, /** (Seconds, and one stays: from then on the way out is thought of too. Sooner, it took the place of the next one in.) */ stayed: 2, dots: [0.19, 0.38], cost: 3.2e-5, old: 10, keeps: 7 } as const;
+const STAGES = { /** (Farther off than that, in its sizes, a cloud is before you and not round you.) */ before: 1.2, turns: 0.7, leads: 0.6, leadsBy: 3.2, turned: 0.5, shows: 0.3, holds: [0.35, 0.6], wants: 0.2, rests: 0.25, plain: 0.2, /** (And one made for the next stop.) */ next: 0.08, /** (One that ends on the screen counts for so much more worn.) */ short: 0.6, last: 1.7, mid: 0.6, stops: 2, quick: 0.7, waits: 1.5, looksOn: 1.5, looks: [0.16, 0.27], stands: [0.3, 0.42], /** (...with all of the cloud in it.) */ round: [1.2, 1.5], spare: 1.42, stays: 1.65, comes: 0.1, settles: 1.2, begins: 4.5, soon: 6, /** (Seconds, and one stays: from then on the way out is thought of too. Sooner, it took the place of the next one in.) */ stayed: 2, dots: [0.19, 0.38], cost: 3.2e-5, old: 10, keeps: 7 } as const;
 /** How far one not made yet will hold, each way, from what those so far off the middle did (`old.cjs`): the nearer the gas, the less far. */
 const willHold = (off: number): number => Math.max(0.07, (off - 0.5) * 0.25);
 /** How worn one is for somebody there; and how much it holds for one there who looks that way. */
@@ -412,6 +412,7 @@ const farOf = (tiles: readonly Tile[]): readonly number[] => {
 };
 function marginOf(s: Stage, x: number, y: number, z: number, dx: number, dy: number, dz: number): number {
   if (s.whole) return 1;
+  const { ends } = s;
   const [f] = s.tiles;
   const [px, py, pz] = [x - s.x, y - s.y, z - s.z];
   let least = 1;
@@ -421,7 +422,8 @@ function marginOf(s: Stage, x: number, y: number, z: number, dx: number, dy: num
     if (ahead <= 0.02) return -1;
     const u = ((a * f.rx + b * f.ry + c * f.rz) / ahead - f.left) / f.wide;
     const v = ((a * f.ux + b * f.uy + c * f.uz) / ahead - f.low) / f.high;
-    least = Math.min(least, u, 1 - u, v, 1 - v);
+    // (Where the clouds end is no edge: counted as one, no picture from right before a cloud was ever wide enough, and the same quick one was made over and over, seven times, till no fine one had its turn.)
+    least = Math.min(least, ends[0] ? 1 : u, ends[1] ? 1 : 1 - u, ends[2] ? 1 : v, ends[3] ? 1 : 1 - v);
   }
   return least;
 }
@@ -476,7 +478,7 @@ const forNext = (s: Stage, c: Cloud): boolean => { const g = goalIn(c); return g
 const mostWorn = (s: Stage, c: Cloud): number => (forNext(s, c) ? STAGES.next : s.fire !== null || s.firing || s.fired ? STAGES.rests : STAGES.plain);
 const heldBy = (s: Stage | undefined, { e, come }: Cloud, now: Now): number => (!s || !s.word.startsWith(now.inks) ? 0 : s.come * share(s, e.x, e.y, e.z, e.fx, e.fy, e.fz, 1 + (STAGES.last - 1) * (1 - come)));
 /** How far off a stage is from you, looking its way (Infinity: it does not hold here). */
-const stageOff = (s: Stage, c: Cloud, now: Now): number => (heldBy(s, c, now) <= 0 ? Infinity : (rests_(now) && !s.quick && forNext(s, c) ? WALLS.calm : 0) + (reaches(s, c.e.x, c.e.y, c.e.z, c.e.fx, c.e.fy, c.e.fz) ? 0 : STAGES.short) + (s.quick ? (rests_(now) ? WALLS.calm : WALLS.behind) : 0) + wornAt(s, c.e.x, c.e.y, c.e.z) + 0.6 * Math.acos(Math.max(-1, Math.min(1, s.fx * c.e.fx + s.fy * c.e.fy + s.fz * c.e.fz))));
+const stageOff = (s: Stage, c: Cloud, now: Now): number => (heldBy(s, c, now) <= 0 ? Infinity : (rests_(now) && !s.quick && forNext(s, c) ? 1.5 * WALLS.calm : 0) + (reaches(s, c.e.x, c.e.y, c.e.z, c.e.fx, c.e.fy, c.e.fz) ? 0 : STAGES.short) + (s.quick ? (rests_(now) ? WALLS.calm : c.off > STAGES.before ? WALLS.outside : WALLS.behind) : 0) + wornAt(s, c.e.x, c.e.y, c.e.z) + 0.6 * Math.acos(Math.max(-1, Math.min(1, s.fx * c.e.fx + s.fy * c.e.fy + s.fz * c.e.fz))));
 /** The one that stands, the one taking its place, and how far that has. */
 function stagesNear(c: Cloud, now: Now): [Stage, Stage | null, number] | null {
   const { on, to, much } = c.stands;
@@ -536,8 +538,10 @@ function standNow(c: Cloud, now: Now, dt: number): void {
   if (stands.to !== null) {
     // (Turned back meanwhile: back to the one before.)
     // (At the pace of the clock while the one that goes still holds; the less it does, the quicker, for the place it shows is gone by.)
-    const holds = stands.on === null ? 0 : heldBy(stands.on, c, now);
-    stands.much += ((best === stands.on ? -1 : 1) * dt) / (STAGES.turned * (0.12 + 0.88 * holds * holds));
+    // (One that ends on the screen is let go sooner; and with a third one better than both, they are done with each other three times as quickly: that one lay ready, and for half a second the two stood there in a frame of fog.)
+    const holds = stands.on === null ? 0 : heldBy(stands.on, c, now) * (reaches(stands.on, e.x, e.y, e.z, e.fx, e.fy, e.fz) ? 1 : 0.6);
+    const third = best !== null && best !== stands.on && best !== stands.to ? 3 : 1;
+    stands.much += ((best === stands.on ? -1 : 1) * third * dt) / (STAGES.turned * (0.12 + 0.88 * holds * holds));
     if (stands.much >= 1) Object.assign(stands, { on: stands.to, to: null, much: 0 });
     else if (stands.much <= 0) Object.assign(stands, { to: null, much: 0 });
   }
@@ -1386,7 +1390,7 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
   // (Only as much of the screen as the clouds fill there is looked at (`kept.ts` `cutTo`), and so many the finer are its dots: for the same time, never finer than the cells.)
   const [right_, up_] = [{ x: e.rx, y: e.ry, z: e.rz }, { x: e.ux, y: e.uy, z: e.uz }];
   const lies = (p: Ahead): Lies[] => all.map((m) => { const by = 1 / c.stood.size; return { x: (m.stood.x - c.stood.x) * by - p.x, y: (m.stood.y - c.stood.y) * by - p.y, z: (m.stood.z - c.stood.z) * by - p.z, size: m.stood.size * by }; });
-  const framed = (p: Ahead, dots: number, wide = 1): { frame: Frame; whole: boolean } => {
+  const framed = (p: Ahead, dots: number, wide = 1): { frame: Frame; whole: boolean; ends: Ends } => {
     const [f, r, u] = [turned(look_, p.by), turned(right_, p.by), turned(up_, p.by)];
     return cutTo(front({ ...e, fx: f.x, fy: f.y, fz: f.z, rx: r.x, ry: r.y, rz: r.z, ux: u.x, uy: u.y, uz: u.z }, across * wide, up * wide, STAGES.spare, Math.round(dots * wide)), lies(p));
   };
@@ -1450,10 +1454,10 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
   const at = stops ?? path(Math.max(first, takes) + STAGES.mid * long);
   // (One for a stop too: the view turns on while you look.)
   const stays = (stops !== null && rested) || Math.abs(held.nearing) < 0.15;
-  const wide = stays || held_.stride > 1 ? STAGES.stays / STAGES.spare : 1;
+  const wide = stays || (held_.stride > 1 && Math.hypot(at.x, at.y, at.z) < STAGES.before) ? STAGES.stays / STAGES.spare : 1;
   const [tick, asked] = [Math.round(now.tick), now.now];
   Object.assign(c, { stageTick: tick, walled: 0 });
-  const { frame, whole } = framed(at, dots, wide);
+  const { frame, whole, ends } = framed(at, dots, wide);
   c.staging = true;
   // (Where that is in each one's own places.)
   const parts = partsAt(all, c, at, tick);
@@ -1462,7 +1466,7 @@ function stagesFor(c: Cloud | undefined, clouds: readonly Cloud[], thread: Helpe
     if (tiles === null) return;
     for (const m of all) m.side = Math.max(m.side, INSIDE);
     if (held !== null) stageCost += (Math.max(1e-6, Math.min(4 * STAGES.cost, (held.at - asked - c.walled) / (frame.w * frame.h))) - stageCost) * 0.7;
-    c.stages.push({ tiles: tiles.map((t) => new Piece(t)), x: at.x, y: at.y, z: at.z, fx: frame.nx, fy: frame.ny, fz: frame.nz, off: Math.hypot(at.x, at.y, at.z), tick, word, dots, come: 0, looks: whole ? STAGES.round : stays ? STAGES.stands : STAGES.looks, names: all.map((m) => m.stood.name), fire: null, firing: false, fired: false, whole, quick: false });
+    c.stages.push({ tiles: tiles.map((t) => new Piece(t)), x: at.x, y: at.y, z: at.z, fx: frame.nx, fy: frame.ny, fz: frame.nz, off: Math.hypot(at.x, at.y, at.z), tick, word, dots, come: 0, looks: whole ? STAGES.round : stays ? STAGES.stands : STAGES.looks, names: all.map((m) => m.stood.name), fire: null, firing: false, fired: false, whole, ends, quick: false });
     keepStages(c);
   });
   return true;
@@ -1479,7 +1483,7 @@ function keepStages(c: Cloud): void {
  * `cells` of the screen's wide (a fraction of the work), and then of the middle of the way there, if nothing holds for that; and, while you stand, of the stop after it, and the one before. The fine one takes over when it comes, in the same place (`behind`: so much more worn it may be, and stands still).
  * (An old picture left standing instead was walls of another place, and the greatest jump of the film: 2026-12-26.) `wants`: from so worn on another is wanted there; `keeps`: so many.
  */
-const WALLS = { on: true as boolean, cells: 6, /** ...in a roll and while the wheel keeps so quick a beat (seconds), so wide: one that comes too late is a hole. */ hurried: 9, beat: 1.5, wants: 0.3, behind: 0.14, calm: 0.4, /** (Seconds, and one stays.) */ stays: 1.2, keeps: 10, till: 0.45 } as const;
+const WALLS = { on: true as boolean, cells: 6, /** ...in a roll and while the wheel keeps so quick a beat (seconds), so wide: one that comes too late is a hole. */ hurried: 9, beat: 1.5, wants: 0.3, behind: 0.14, /** (Before a cloud its gas is far off, and a fine picture a little worn is better than a fresh soft one: it went from sharp to soft and back at every stop.) */ outside: 0.36, calm: 0.4, /** (Seconds, and one stays.) */ stays: 1.2, keeps: 10, till: 0.45 } as const;
 function wallsFor(c: Cloud, clouds: readonly Cloud[], thread: Helper, now: Now): void {
   if (!WALLS.on || held === null || c.walling || c.settled > 0 || thread.looks() > ASKED + 1) return;
   const g = goalIn(c);
@@ -1517,10 +1521,11 @@ function wallsFor(c: Cloud, clouds: readonly Cloud[], thread: Helper, now: Now):
   const [r, u, d] = [turned({ x: e.rx, y: e.ry, z: e.rz }, at.by), turned({ x: e.ux, y: e.uy, z: e.uz }, at.by), turned(f, at.by)];
   // (And so is every one for who goes out: seen from farther and farther back a picture grows narrow.)
   const out = left > 1.03 || stride > 1;
-  const wide = long || out ? STAGES.stays / STAGES.spare : 1;
+  // (Not where all of the cloud is on the screen: there it is only the slower.)
+  const wide = (long || out) && Math.hypot(at.x, at.y, at.z) < STAGES.before ? STAGES.stays / STAGES.spare : 1;
   const dots = Math.max(24, Math.round(((2 * across * now.camera.focal * STAGES.spare) / (goes || now.now - held.turned < WALLS.beat ? WALLS.hurried : WALLS.cells)) * now.less.dots * wide));
   const by_ = 1 / c.stood.size;
-  const { frame, whole } = cutTo(front({ ...e, fx: d.x, fy: d.y, fz: d.z, rx: r.x, ry: r.y, rz: r.z, ux: u.x, uy: u.y, uz: u.z }, across * wide, up * wide, STAGES.spare, dots), all.map((m) => ({ x: (m.stood.x - c.stood.x) * by_ - at.x, y: (m.stood.y - c.stood.y) * by_ - at.y, z: (m.stood.z - c.stood.z) * by_ - at.z, size: m.stood.size * by_ })));
+  const { frame, whole, ends } = cutTo(front({ ...e, fx: d.x, fy: d.y, fz: d.z, rx: r.x, ry: r.y, rz: r.z, ux: u.x, uy: u.y, uz: u.z }, across * wide, up * wide, STAGES.spare, dots), all.map((m) => ({ x: (m.stood.x - c.stood.x) * by_ - at.x, y: (m.stood.y - c.stood.y) * by_ - at.y, z: (m.stood.z - c.stood.z) * by_ - at.z, size: m.stood.size * by_ })));
   const tick = c.staging ? c.stageTick : Math.round(now.tick);
   c.walling = true;
   const asked = now.now;
@@ -1528,7 +1533,7 @@ function wallsFor(c: Cloud, clouds: readonly Cloud[], thread: Helper, now: Now):
     c.walling = false;
     if (held !== null) c.walled += held.at - asked;
     if (tiles === null) return;
-    c.stages.push({ tiles: tiles.map((t) => new Piece(t)), x: at.x, y: at.y, z: at.z, fx: frame.nx, fy: frame.ny, fz: frame.nz, off: Math.hypot(at.x, at.y, at.z), tick, word, dots, come: 0, looks: whole ? STAGES.round : long ? STAGES.stands : STAGES.looks, names: all.map((m) => m.stood.name), fire: null, firing: false, fired: true, whole, quick: true });
+    c.stages.push({ tiles: tiles.map((t) => new Piece(t)), x: at.x, y: at.y, z: at.z, fx: frame.nx, fy: frame.ny, fz: frame.nz, off: Math.hypot(at.x, at.y, at.z), tick, word, dots, come: 0, looks: whole ? STAGES.round : long ? STAGES.stands : STAGES.looks, names: all.map((m) => m.stood.name), fire: null, firing: false, fired: true, whole, ends, quick: true });
     keepStages(c);
   });
 }
