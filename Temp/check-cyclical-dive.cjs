@@ -1008,7 +1008,11 @@ const rolledOut = (state, values, env, most = 80) => {
     for (const [what, a] of script) {
       if (what === 'action') engine.action(state, a, v, env);
       else {
-        for (let n = 0; n < a; n += 1) engine.step(state, v, env);
+        // (As the page and the thread do: a step that makes up for a late picture is told so.)
+        for (let n = 0; n < a; n += 1) {
+          env.behind = n > 0;
+          engine.step(state, v, env);
+        }
         px.fill(0);
         engine.render(state, v, px, palette, env);
         page.push(hash(new Uint8ClampedArray(px.buffer)));
