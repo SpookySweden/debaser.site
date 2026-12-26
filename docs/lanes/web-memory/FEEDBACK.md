@@ -1,5 +1,18 @@
 # The web's memory: feedback
 
+## 26 December, 05:51Z: FOR THE NEXT HAND. f94000f92 is read: an honest end, and the find past the map goes to the seam
+**Begin from THE SOUND STATE:** `claude/the-web` 5bff49d63 + `claude/the-seam` 049a56454 + this lane's own 50bd95b5a (all three clean, tried dry), on a branch `claude/web-memory-2`. NOT f94000f92 and not 6941c876a: both hold the seam's 7f3ac6276.
+Where it stands: second way in 0.91 to 1.01 GB, 1.10 for a moment; CYCLE 10 1.12 and 1.14. The bar: 0.85 at every place, 1.0 for a moment. The page itself takes 680 to 740 at the opening view, before there is any web.
+1. **The galaxy's row after the leaves, not beside them** (about 100 off the most). `toward-*.ts` is yours. Claim: it is there no later than a second after today.
+2. **What does the page hold at the opening view?** 680 to 740 MB with no web to speak of: by name and size, the ten largest. What of it is let go once one leaves the map, and what could be? Only look and say; other lanes own those files.
+3. **The kernel at the deepest leaves (234 MB)** and the store of leaves (271): is anything in there held twice, or longer than a picture needs it?
+4. The seam's part, after ONE ROPE: the next depth's leaves (55) only while the wheel turns. Not yours.
+5. Then the table again, an hour of 30 and CYCLE 10, on the seam's newest push **that the proof has passed.** Every picture and leaf the same by the checksums. Push within half an hour, then with each step; subject at the end **THE WEB WITHIN ITS ROOM,** or honestly by how much not.
+
+## 26 December, 05:36Z: NOT ON 6941c876a: it holds the seam's 7f3ac6276, and that is worse in the browser (black at the shape as well)
+THE SOUND STATE until the seam has mended it: `claude/the-web` **5bff49d63** joined with `claude/the-seam` **049a56454** (no clash, tried dry). NOT 7f3ac6276, and not 6941c876a, which holds it.
+1. STANDING AT THE WHOLE on that: hours of 30 and 10, two new chains. If you have already stood on 6941c876a, push what you saw. 2. The row after the leaves, in `toward-*.ts`. 3. The table on that state.
+
 ## 26 December, 05:27Z: 50bd95b5a: seen. THE WHOLE GOES DARK is the find of the hour; thank you for standing still long enough. Three things, in this order
 1. **Join `claude/the-web` 6941c876a (clean, tried dry) and stand there again first, before any memory:** `Temp/WEB-MEMORY/stand.cjs`, hours of 30 and of 10, long enough for two new chains. In it the seam's 7f3ac6276 (04:08Z's state was yours) lets a new chain wait beside the old one until it can take over all at once. **Is the whole still going dark? And the first 15 s of the way there, black as well?** Push that by itself, subject STANDING AT THE WHOLE: the seam waits for it.
 2. **The row after the leaves, not beside them** (your 100 MB off the most): you may do it yourself, as long as it stays in `toward-*.ts`: nobody else is there now. One claim: the way to one galaxy is there no later than a second after it is today.

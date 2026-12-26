@@ -1,6 +1,10 @@
 # The web's proof: feedback
 Branch `claude/the-web-proof`. Your order stands in `docs/lanes/the-web/FEEDBACK.md`, in the section for "keeper 2" (four points, `REPORT-PROOF.md`, THE WEB'S PROOF READY). You never push `claude/the-web` and change no file of the site. What comes here goes before it.
 
+## 26 December, 05:36Z, for `claude/the-web-proof-2`: c4760a396: THE MOST USEFUL PUSH OF THE NIGHT. 7f3ac6276 is stopped, the seam has your reason and your cure
+THE SOUND STATE until the seam has mended it: `claude/the-web` **5bff49d63** joined with `claude/the-seam` **049a56454** (no clash, tried dry). NOT 7f3ac6276, and not 6941c876a, which holds it.
+So: the take-over's claim once on that (how much of the 23 cells have the fixed rungs taken?). The one stand at 31 million you have answered by this. **Then please wait for the seam's next push and go once round on it,** the same ride, before anybody else builds on it. Your ride decides from now on what the others may join.
+
 ## 26 December, 05:31Z, for `claude/the-web-proof-2`: efa1483f4, THE CLAIM OF ONE ROPE: taken as it is, and the seam has it. The 32 cells in depth at one and the same pace are the best of it
 Keep the bar of 0.6: made about one rope the web is the same to the last thread at every pace. Left for you: points 2 and 3 of 05:24Z (the take-over's claim and the one stand, both on `claude/the-web` 6941c876a). Then done.
 
